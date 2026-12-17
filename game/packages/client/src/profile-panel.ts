@@ -15,6 +15,8 @@ import type { PanelButton } from './panel-bar';
 import { CATEGORIES, CATEGORY_LABEL, type Category, type Census, type DrawCategory, type DrawCount, type DrawRow } from './census';
 import { PASSES, PASS_HELP, PASS_LABEL, type CostSwitches, type Pass } from './cost-switches';
 import { CostRun, RUNS, targetKey, type CostResult, type CostTarget } from './cost-measure';
+import { cellText, compareRows, loadSpots, makeSpot, MAX_SPOTS, saveSpots, type Spot } from './spot-pins';
+import type { FrameRec } from './profiler';
 
 /**
  * The graph's stacks: scope paths (inclusive time) each, and the rest. 'draw, rest' is the draw less the stacks inside
@@ -33,6 +35,19 @@ const STACK: readonly { label: string; paths: string[]; color: string; inDraw?: 
   { label: 'other', paths: [], color: '#9887ef' },
 ];
 const DRAW = STACK.findIndex((s) => s.label === 'draw, rest'), OTHER = STACK.length - 1;
+
+/** A frame's ms by stack (STACK's order); `ids` are each stack's scope ids (prof.scopeId, -1: never seen). */
+function partsOf(f: FrameRec, ids: readonly number[][]): number[] {
+  const inc = (k: number) => ids[k].reduce((s, id) => s + (id >= 0 ? f.ms[id] : 0), 0);
+  const out = STACK.map((_, k) => inc(k)), draw = out[DRAW];
+  out[DRAW] = Math.max(0, draw - STACK.reduce((s, st, k) => s + (st.inDraw ? out[k] : 0), 0));
+  out[OTHER] = Math.max(0, f.cpu - out[0] - draw);
+  return out;
+}
+/** The frames a spot pin's split is averaged over (about two seconds). */
+const SPOT_FRAMES = 120;
+/** How far (sim u) from where a cost was measured a pin may stand and still keep it. */
+const SPOT_NEAR = 4;
 const FRAMES = 300;
 const BUDGET = 1000 / 60;
 
@@ -46,6 +61,10 @@ export interface ProfileHost {
   draws(): DrawCount;
   /** The hide and off switches. */
   switches(): CostSwitches;
+  /** Where the party stands, for a spot pin: the room and the party's middle (sim u). */
+  spot(): { room: string; at: [number, number] };
+  /** The build, for a spot pin (commit and sim build). */
+  build: string;
 }
 
 export class ProfilePanel extends DebugPanel {
@@ -58,9 +77,19 @@ export class ProfilePanel extends DebugPanel {
   private recBtn: HTMLButtonElement | null = null;
   private nextRender = 0;
   private hoverX = -1;
-  private tabs: { time: HTMLElement; census: HTMLElement } | null = null;
+  private tabs: HTMLElement[] = [];
   private tabBtns: HTMLButtonElement[] = [];
+  /** The tab shown: 0 Time, 1 Census, 2 Spots. */
+  private tab = 0;
   private censusOn = false;
+  private spotsEl: HTMLElement | null = null;
+  private spotNote: HTMLElement | null = null;
+  private spotLabel: HTMLInputElement | null = null;
+  private spots: Spot[] = loadSpots();
+  /** The baseline pin's id (null: the first). */
+  private baseSpot: number | null = null;
+  /** A pin asked for, waiting for one frame's draws to be counted. */
+  private pending: { label: string; counting: boolean } | null = null;
   private censusEl: HTMLElement | null = null;
   private nextCensus = 0;
   private nodes: Census | null = null;
@@ -71,6 +100,8 @@ export class ProfilePanel extends DebugPanel {
   private queue: CostTarget[] = [];
   /** Each target's last measurement, or why it failed. */
   private costs = new Map<string, CostResult | string>();
+  /** Where each cost was measured, so a pin takes only those measured where it stands. */
+  private costAt = new Map<string, { room: string; at: [number, number] }>();
 
   constructor(button: PanelButton, private host: ProfileHost) {
     super(button);
@@ -81,24 +112,25 @@ export class ProfilePanel extends DebugPanel {
     prof.on = this.isOpen || this.always;
     if (!prof.on) prof.reset();
     // the switches are the panel's: shut, everything is shown and on again
-    if (!this.isOpen) { this.stopMeasuring('the panel was shut'); this.stopDraws(); this.host.switches().clear(); }
+    if (!this.isOpen) { this.stopMeasuring('the panel was shut'); this.dropPin(); this.stopDraws(); this.host.switches().clear(); }
   }
 
-  /** Stop a draw count left running (the panel shut or the tab left between its two frames). */
+  /** Stop a draw count left running (the panel shut or the tab left between its two frames). A waiting pin keeps its count. */
   private stopDraws(): void {
-    if (!this.censusOn || this.run) return;
+    if (!this.censusOn || this.run || this.pending) return;
     const d = this.host.draws();
     if (d.counting) d.stop();
   }
 
-  private showTab(census: boolean): void {
-    if (!this.tabs) return;
-    if (!census) this.stopDraws();
-    this.censusOn = census;
-    this.tabs.time.style.display = census ? 'none' : '';
-    this.tabs.census.style.display = census ? '' : 'none';
-    this.tabBtns.forEach((b, i) => { b.style.opacity = (i === 1) === census ? '1' : '0.55'; });
+  private showTab(tab: number): void {
+    if (!this.tabs.length) return;
+    if (tab !== 1) this.stopDraws();
+    this.tab = tab;
+    this.censusOn = tab === 1;
+    this.tabs.forEach((el, i) => { el.style.display = i === tab ? '' : 'none'; });
+    this.tabBtns.forEach((b, i) => { b.style.opacity = i === tab ? '1' : '0.55'; });
     this.nextCensus = 0;
+    if (tab === 2) this.drawSpots();
   }
 
   /** Once per drawn frame (after the profiler closed it): redraw a few times a second, only while open. */
@@ -109,7 +141,9 @@ export class ProfilePanel extends DebugPanel {
       this.recBtn.textContent = r === null ? '● Record' : `■ Stop and save (${(r / 60).toFixed(0)} s)`;
     }
     if (this.run) this.stepRun();
+    if (this.pending) this.pinFrame();
     if (this.censusOn) { this.censusFrame(now); return; }
+    if (this.tab === 2) return;
     if (now < this.nextRender) return;
     this.nextRender = now + 250;
     this.draw();
@@ -121,7 +155,8 @@ export class ProfilePanel extends DebugPanel {
    */
   private censusFrame(now: number): void {
     const d = this.host.draws();
-    // a measurement counts draws with the same counter, so the tab's own count waits for it
+    // a measurement or a pin counts draws with the same counter, so the tab's own count waits for them
+    if (this.pending) return;
     if (d.counting && !this.run) { this.drawn = d.stop(); this.drawCensus(); }
     if (now < this.nextCensus) return;
     this.nextCensus = now + 1000;
@@ -146,6 +181,7 @@ export class ProfilePanel extends DebugPanel {
     const at = r.progress;
     if (!r.step()) { if (r.progress !== at) this.drawCost(); return; }
     this.costs.set(targetKey(r.target), r.result ?? r.failed ?? '?');
+    if (r.result) this.costAt.set(targetKey(r.target), this.host.spot());
     this.run = null;
     const next = this.queue.shift();
     if (next) this.measure([next, ...this.queue]); else this.drawCost();
@@ -217,15 +253,126 @@ export class ProfilePanel extends DebugPanel {
   }
 
   protected fill(root: HTMLDivElement): void {
-    const bar = h('div', 'tune-chips'), time = h('div'), census = h('div');
-    this.tabBtns = [h('button', '', 'Time'), h('button', '', 'Census')];
-    this.tabBtns.forEach((b, i) => b.addEventListener('click', () => this.showTab(i === 1)));
+    const bar = h('div', 'tune-chips'), time = h('div'), census = h('div'), spots = h('div');
+    this.tabBtns = [h('button', '', 'Time'), h('button', '', 'Census'), h('button', '', 'Spots')];
+    this.tabBtns.forEach((b, i) => b.addEventListener('click', () => this.showTab(i)));
     bar.append(...this.tabBtns);
-    root.append(bar, time, census);
-    this.tabs = { time, census };
+    root.append(bar, time, census, spots);
+    this.tabs = [time, census, spots];
     this.fillCensus(census);
     this.fillTime(time);
-    this.showTab(false);
+    this.fillSpots(spots);
+    this.showTab(0);
+  }
+
+  private fillSpots(root: HTMLElement): void {
+    const sec = panelSection('Spots: pin what this place costs, compare', true, root);
+    const label = this.spotLabel = h('input');
+    label.placeholder = 'label (e.g. walk, main)';
+    label.style.cssText = 'width:150px;margin-right:6px';
+    // keys typed here are the box's, not the game's
+    label.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') this.pin(); });
+    const pin = h('button', '', 'Pin this spot');
+    pin.title = 'Keep the time split (the last 2 s), the census by category and the costs measured here';
+    pin.addEventListener('click', () => this.pin());
+    const exp = h('button', '', 'Export JSON');
+    exp.addEventListener('click', () => this.exportSpots());
+    const clear = h('button', '', 'Clear');
+    clear.addEventListener('click', () => { this.spots = []; this.baseSpot = null; saveSpots(this.spots); this.drawSpots(); });
+    const acts = h('div', 'tune-chips');
+    acts.append(label, pin, exp, clear);
+    this.spotNote = h('div', 'tune-hint');
+    this.spotsEl = h('div');
+    this.spotsEl.style.cssText = 'overflow-x:auto';
+    this.spotsEl.addEventListener('click', (e) => this.spotsClick(e));
+    sec.append(acts, this.spotNote, this.spotsEl, h('div', 'tune-hint',
+      'Stand still a moment before pinning: the split is the last 2 s. Measure costs on the Census tab first, in the same place, to pin them too. ' +
+      'Pins stay in this browser across reloads, so you can pin, switch branch, reload and pin the same place again. ' +
+      'Click a pin\'s name to make it the baseline: the others show their difference from it. ✕ drops a pin.'));
+  }
+
+  /** Pin where you stand: the draws are counted over the next frame (pinFrame), then the pin is made. */
+  private pin(): void {
+    if (this.run) { this.setSpotNote('A measurement is running: pin when it ends.'); return; }
+    if (!prof.frames.length) { this.setSpotNote('No frames profiled yet.'); return; }
+    this.pending = { label: this.spotLabel?.value.trim() ?? '', counting: false };
+    this.setSpotNote('Pinning...');
+  }
+
+  /** Once a drawn frame while a pin waits: start the draw count, and a frame later make the pin. */
+  private pinFrame(): void {
+    const p = this.pending!, d = this.host.draws();
+    // a measurement took the counter: count again once it ends
+    if (this.run) { p.counting = false; return; }
+    if (!p.counting) { if (d.counting) d.stop(); d.start(); p.counting = true; return; }
+    const draws = d.counting ? d.stop() : null;
+    this.pending = null;
+    const fr = prof.frames.slice(-SPOT_FRAMES), ids = STACK.map((s) => s.paths.map((q) => prof.scopeId(q)));
+    const split: Record<string, number> = { frame: fr.reduce((s, f) => s + f.cpu, 0) / fr.length };
+    STACK.forEach((st, k) => { split[st.label] = fr.reduce((s, f) => s + partsOf(f, ids)[k], 0) / fr.length; });
+    const gpu: Record<string, number> = {};
+    prof.gpuPasses.forEach((name, i) => {
+      const v = fr.map((f) => f.gpu[i]).filter((x) => x !== undefined && !Number.isNaN(x));
+      if (v.length) gpu[name] = v.reduce((s, x) => s + x, 0) / v.length;
+    });
+    const { room, at } = this.host.spot();
+    const near = (k: string) => { const m = this.costAt.get(k); return !!m && m.room === room && Math.hypot(m.at[0] - at[0], m.at[1] - at[1]) <= SPOT_NEAR; };
+    const costs = new Map([...this.costs].filter(([k]) => near(k)));
+    const id = this.spots.reduce((m, s) => Math.max(m, s.id), 0) + 1;
+    this.spots.push(makeSpot(id, { label: p.label, build: this.host.build, room, at, frames: fr.length, split, gpu, nodes: this.host.census(), draws, costs }));
+    this.spots = this.spots.slice(-MAX_SPOTS);
+    saveSpots(this.spots);
+    if (this.spotLabel) this.spotLabel.value = '';
+    this.setSpotNote(`Pinned ${this.spots[this.spots.length - 1].label}.`);
+    this.drawSpots();
+  }
+
+  /** Drop a pin waiting on its draw count (the panel shut). */
+  private dropPin(): void {
+    if (!this.pending) return;
+    if (this.pending.counting && this.host.draws().counting) this.host.draws().stop();
+    this.pending = null;
+    this.setSpotNote('Not pinned: the panel was shut.');
+  }
+
+  private setSpotNote(text: string): void { if (this.spotNote) this.spotNote.textContent = text; }
+
+  /** The pins side by side: a column each, the baseline's values and the others' differences from it. */
+  private drawSpots(): void {
+    const el = this.spotsEl;
+    if (!el) return;
+    const sp = this.spots;
+    if (!sp.length) { el.innerHTML = '<div class="tune-hint">No pins yet.</div>'; return; }
+    const bi = Math.max(0, sp.findIndex((s) => s.id === this.baseSpot));
+    const head = sp.map((s, i) => `<th title="${esc(`${s.room} at ${s.at.join(', ')}; ${s.build}; ${s.made}; over ${s.frames} frames`)}">` +
+      `<span data-base="${s.id}" style="cursor:pointer;${i === bi ? 'text-decoration:underline' : ''}">${esc(s.label)}</span> <span data-drop="${s.id}" style="cursor:pointer;opacity:.6">✕</span></th>`).join('');
+    let group = '';
+    const body = compareRows(sp).map((r) => {
+      const g = r.group !== group ? `<tr><th colspan="${sp.length + 1}" style="text-align:left">${esc(r.group)}</th></tr>` : '';
+      group = r.group;
+      return g + `<tr><td>${esc(r.label)}</td>${r.values.map((v, i) => `<td>${cellText(v, r.values[bi], r.unit, i === bi)}</td>`).join('')}</tr>`;
+    }).join('');
+    el.innerHTML = `<table class="tune-tab census"><tr><th></th>${head}</tr>${body}</table>`;
+  }
+
+  private spotsClick(e: Event): void {
+    const t = e.target as HTMLElement;
+    if (t.dataset.base) { this.baseSpot = Number(t.dataset.base); this.drawSpots(); }
+    else if (t.dataset.drop) {
+      const id = Number(t.dataset.drop);
+      this.spots = this.spots.filter((s) => s.id !== id);
+      saveSpots(this.spots);
+      this.drawSpots();
+    }
+  }
+
+  /** The pins as a JSON download. */
+  private exportSpots(): void {
+    const url = URL.createObjectURL(new Blob([JSON.stringify({ spots: this.spots }, null, 2)], { type: 'application/json' }));
+    const a = h('a');
+    a.href = url; a.download = `spots-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   private fillCensus(root: HTMLElement): void {
@@ -296,13 +443,7 @@ export class ProfilePanel extends DebugPanel {
     g.strokeStyle = '#555'; g.lineWidth = 1; g.setLineDash([6, 6]);
     for (const ms of [BUDGET, 2 * BUDGET]) { g.beginPath(); g.moveTo(0, y(ms)); g.lineTo(W, y(ms)); g.stroke(); }
     g.setLineDash([]);
-    const parts = (f: typeof fr[number]): number[] => {
-      const inc = (k: number) => ids[k].reduce((s, id) => s + (id >= 0 ? f.ms[id] : 0), 0);
-      const out = STACK.map((_, k) => inc(k)), draw = out[DRAW];
-      out[DRAW] = Math.max(0, draw - STACK.reduce((s, st, k) => s + (st.inDraw ? out[k] : 0), 0));
-      out[OTHER] = Math.max(0, f.cpu - out[0] - draw);
-      return out;
-    };
+    const parts = (f: FrameRec): number[] => partsOf(f, ids);
     fr.forEach((f, i) => {
       let acc = 0;
       parts(f).forEach((ms, k) => {

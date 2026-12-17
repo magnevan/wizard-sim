@@ -775,8 +775,9 @@ float lwN(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f)
 vec3 lawnVary(vec3 c, vec2 p) {
   float big = lwN(p * 0.045) * 0.6 + lwN(p * 0.11 + 7.3) * 0.4, mid = lwN(p * 0.17 + 3.1) * 0.7 + lwN(p * 0.5 + 9.0) * 0.3;
   c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.9);
-  c *= mix(vec3(0.86, 0.94, 0.7), vec3(1.28, 1.08, 0.66), smoothstep(0.28, 0.78, big));
-  c *= mix(vec3(1.0), vec3(0.8, 0.9, 0.68), smoothstep(0.48, 0.8, mid));
+  // (a lush mood keeps the warm end near green and the dark patches faint: the leaf shade makes the lawn's darks)
+  c *= mix(vec3(0.86, 0.94, 0.7), mix(vec3(1.28, 1.08, 0.66), vec3(1.08, 1.06, 0.7), grLush), smoothstep(0.28, 0.78, big));
+  c *= mix(vec3(1.0), vec3(0.8, 0.9, 0.68), smoothstep(0.48, 0.8, mid) * (1.0 - 0.6 * grLush));
   return c * (0.95 + 0.3 * lwN(p * 0.8 + 1.7));
 }
 // hex tiling (Mikkelsen 2022, simplified): three samples at random offsets on a triangle lattice, blended by sharpened
@@ -1251,8 +1252,9 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   }
   if (canopy > 0.01) { vec4 lv = grLeaves(p, canopy * (0.65 + 0.35 * bare)); c = mix(c, lv.rgb, lv.a); }
   #endif
-  // a mood's lusher grass: greener and more saturated, the bare earth left alone
-  if (grLush > 0.0) { vec3 lc = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + 0.5 * grLush) * mix(vec3(1.0), vec3(0.9, 1.08, 0.78), grLush);
+  // a mood's lusher grass: a deep, saturated green (less red and far less blue, so a warm sun reads yellow-green and the
+  // cool leaf shade blue-green, not olive), the bare earth left alone
+  if (grLush > 0.0) { vec3 lc = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + 1.5 * grLush) * mix(vec3(1.0), vec3(0.52, 0.96, 0.3), grLush);
     c = mix(c, max(lc, 0.0), 1.0 - bare); }
   // contact shade at the foot of what stands on the lawn
   c *= 1.0 - 0.42 * s.b;
@@ -1608,45 +1610,64 @@ float clSh = 0.0;   // how shaded the sun's shadow left this point (clShadow set
 // leaves; y: how much of a gap between leaves in a patch under trees the point lies in (a sun pool). With clDapPave.y, only
 // where the height bake's canopy (lamp-bake.ts bakeContact, b) says leaves could hang: near trees and on open ground, not
 // in courts. soft: a softer edge to the leaf clusters (paving gets a hint, lawns the whole pattern)
-// trees out of view: soft round patches (up to two discs of 3 to 6 u in each 9 u cell, a few missing), 1 at a
-// disc's middle, blurred over its outer half; overlapping discs make a patch's rounded lobes, never a straight edge
-float clDrift(vec2 q, float sz) {
-  float C = 9.0 * sz, t = 0.0; vec2 i = floor(q / C);
+// trees out of view: their cast shadows, broad soft masses raked along the sun (a = the way to the sun on the ground):
+// up to two in each 38 u cell, about 30% missing, each 40 to 60 u long and 10 to 16 u wide, so one crosses half the frame
+// and neighbours overlap into raked bands with sunlit gaps between (about half of open lawn). Each is blurred over
+// the outer 60% of its width and its edge broken only by crown-sized bites raked along the sun; the leafiness inside comes
+// from leafShade's clusters and sun flecks, not from the outline (why: code/2026-12-17-raking-drift-shade)
+float clDrift(vec2 q, float sz, vec2 a) {
+  float C = 38.0 * sz, t = 0.0; vec2 b = vec2(-a.y, a.x), i = floor(q / C);
+  vec2 qr = vec2(dot(q, a) / 3.0, dot(q, b));   // (the edge's bites drawn out along the sun too, so they rake, not curl)
+  float crown = (clN(qr / (5.0 * sz) + 3.1) - 0.5) * 0.5 + (clN(qr / (10.0 * sz) + 7.7) - 0.5) * 0.3;
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) for (int k = 0; k < 2; k++) {
     vec2 g = i + vec2(float(x), float(y)); float fk = float(k);
-    if (clH(g + fk * 5.7 + 2.0) > 0.8) continue;
-    vec2 ctr = (g + vec2(clH(g + fk * 7.1), clH(g + fk * 3.3 + 11.0))) * C;
-    float r = (3.0 + 3.0 * clH(g + fk * 1.9 + 4.0)) * sz;
-    t = max(t, 1.0 - smoothstep(0.45 * r, r, length(q - ctr)));
+    if (clH(g + fk * 5.7 + 2.0) > 0.7) continue;
+    vec2 ctr = (g + vec2(clH(g + fk * 7.1), clH(g + fk * 3.3 + 11.0))) * C, e = q - ctr;
+    float L = (30.0 + 12.0 * clH(g + fk * 1.9 + 4.0)) * sz, W = (9.0 + 4.0 * clH(g + fk * 2.3 + 8.0)) * sz;   // (half-lengths 30 to 42 u, 10 to 16 u wide where it reads)
+    float r = length(vec2(dot(e, a) / L, dot(e, b) / W)) + crown;
+    // (tapered out by C from its middle: only the 3x3 cells round this one are visited, so a longer tip would be cut off
+    // in a straight line where the next cell's masses stop being looked at)
+    t = max(t, (1.0 - smoothstep(0.4, 1.0, r)) * (1.0 - smoothstep(0.7 * C, C, length(e))));
   }
   return t;
 }
 vec2 leafShade(vec3 wp, float soft, float lawn) {
   vec3 s = clSunD.xyz; float sy = max(s.y, 0.15), sz = clShadeK.z;
-  vec2 q = wp.xz - s.xz / sy * wp.y;
+  vec2 q = wp.xz - s.xz / sy * wp.y, sa = normalize(s.xz + vec2(1e-4, 0.0));
   // the pool: with the height map, where the crowns' shadows fall (its b, 1 at a pool's core, fading out at its rim; a
-  // face a little off the ground looks a step toward the sun), and on lawns at clDapPave.z the drifting patches of
-  // trees out of view; without the map, the drifting patches alone
-  // A drifting patch (clDrift: soft round discs) is held at a pool's middle density, never its solid core, so it carries
-  // the same sun flecks and soft clusters as a tree's pool, at 60% of its darkness; it crosses paths beside a lawn (at
-  // the paving's strength), never a plaza or a walled court
-  float cb, dk = 1.0;
+  // face a little off the ground looks a step toward the sun); without the map, the drifting masses at half strength.
+  // On lawns at clDapPave.z, the cast shadows of trees out of view (clDrift) as their own layer: solid shade inside, its
+  // edge eaten into leaf shapes by the same clusters, a few sun flecks through the crowns; it crosses paths beside a
+  // lawn (at the paving's strength), never a plaza or a walled court (why: code/2026-12-17-raking-drift-shade)
+  float cb, dm = 0.0;
   if (clShadeK.y > 0.0 && clDapPave.y > 0.0) {
-    vec2 ht = textureLod(clHt, (wp.xz + s.xz / sy * 0.6 - clHBox.xy) * clHBox.zw, 0.0).ba;
-    float dr = clDapPave.z * ht.y > 0.0 ? 0.6 * clDrift(q, sz) * clDapPave.z * ht.y : 0.0;
-    cb = max(ht.x, dr); dk = dr > ht.x ? 0.6 : 1.0;
-  } else cb = 0.5 * clDrift(q, sz);
-  if (cb <= 0.0) return vec2(0.0);
+    vec2 hp = wp.xz + s.xz / sy * 0.6 - clHBox.xy, ht = textureLod(clHt, hp * clHBox.zw, 0.0).ba;
+    cb = ht.x;
+    if (clDapPave.z > 0.0) {
+      // the open mask is drawn from the bake's texels and footprints, so its edge is square and stepped (and speckled near
+      // thin walls): read it as a blur over about 4 u, four taps turned by a noise, and fade the shade in across that
+      // blur, so a mass thins out across the mask's edge instead of ending on it in a straight line
+      float jr = clN(q * 0.35) * 6.2832; vec2 o1 = vec2(cos(jr), sin(jr)) * 4.0, o2 = vec2(-o1.y, o1.x);
+      float op = 0.2 * ht.y + 0.2 * (textureLod(clHt, (hp + o1) * clHBox.zw, 0.0).a + textureLod(clHt, (hp - o1) * clHBox.zw, 0.0).a
+                                   + textureLod(clHt, (hp + o2) * clHBox.zw, 0.0).a + textureLod(clHt, (hp - o2) * clHBox.zw, 0.0).a);
+      if (op > 0.0) dm = clDrift(q, sz, sa) * clDapPave.z * smoothstep(0.15, 0.7, op);
+    }
+  } else cb = 0.5 * clDrift(q, sz, sa);
+  if (cb <= 0.0 && dm <= 0.0) return vec2(0.0);
   vec2 a = normalize(s.xz + vec2(1e-4, 0.0)), b = vec2(-a.y, a.x);
   vec2 sway = vec2(sin(clWind * 0.9 + q.y * 0.07), cos(clWind * 0.7 + q.x * 0.05)) * 0.12;
   // leaf clusters of mixed size (about 0.5 to 2 u at size 1), drawn out a little along the sun (clDap.x) and clDap.w
   // across. The scale is the same everywhere: a scale that varies over the ground shears the pattern into rings
   vec2 l = (vec2(dot(q, a) * sy * 1.1 / clDap.x, dot(q, b)) + sway) / (0.9 * sz * clDap.w);
   float lv = clN(l * 0.5 + 2.9) * 0.4 + clN(l) * 0.3 + clN(l * 2.1 + 7.1) * 0.2 + clN(l * 4.7 + 3.3) * 0.1;
-  // dense at the pool's core, breaking up to scattered clusters at its rim (clDap.z: more leaf everywhere)
+  // a tree's pool: dense at its core, breaking up to scattered clusters at its rim (clDap.z: more leaf everywhere)
   float th = mix(0.72, 0.3, cb) - clDap.z, e = mix(0.11, 0.045, cb) + 0.04 * soft;   // softer where the pool thins out
-  float lfIn = smoothstep(th - e, th + e, lv);
-  return vec2(lfIn * smoothstep(0.0, 0.2, cb) * clShadeK.x * dk, cb * (1.0 - lfIn));   // holes in the crowns let flecks of sun through
+  float lfIn = smoothstep(th - e, th + e, lv), pl = cb > 0.0 ? lfIn * smoothstep(0.0, 0.2, cb) : 0.0;
+  // a drift mass: the leaf clusters bite its blurred edge (wider bites on paving's soft hint); inside, sun flecks where
+  // the clusters part most, about one patch in six
+  float dl = smoothstep(0.34, 0.56 + 0.12 * soft, dm + 0.8 * (lv - 0.5)), fl = smoothstep(0.6, 0.72, lv) * smoothstep(0.5, 0.9, dm);
+  dl *= (1.0 - 0.75 * fl) * mix(0.78, 1.0, smoothstep(0.32, 0.5, lv));   // (and thinner leaf between the clusters)
+  return vec2(max(pl, 0.9 * dl) * clShadeK.x, max(cb * (1.0 - lfIn), 0.7 * fl));   // holes in the crowns let flecks of sun through
 }
 float clHtAt(vec2 xz) { return textureLod(clHt, (xz - clHBox.xy) * clHBox.zw, 0.0).r; }
 // a wizard's own shade, which the height bake can't see (they move): soft round its feet and drawn out away from the
@@ -1735,9 +1756,10 @@ export function cloudify(root: THREE.Object3D) {
               reflectedLight.directDiffuse *= mix(vec3(1.0), pow(vec3(0.34, 0.41, 0.36), vec3(clDark)), clS); reflectedLight.directSpecular *= 1.0 - min(1.0, 0.8 * clDark) * clS;
               reflectedLight.indirectDiffuse *= mix(vec3(1.0), pow(vec3(0.8, 0.86, 0.76), vec3(clDark)), clS);
               #ifndef CL_CLEAR
-              if (clShadeK.x > 0.0 && clSh < 0.99) {   // (none to cut in full cast shadow)
-                #ifdef CL_LAWN
-                float pv = 1.0; vec2 lp = leafShade(clW, 0.0, 1.0);
+              float clLf = 0.0;   // how far into leaf shade: a cast shadow inside it takes no extra sky (below), so it is never lighter than the leaf shade round it
+              if (clShadeK.x > 0.0) {
+                #if defined(CL_LAWN) || defined(CL_NO_UPRIGHT)
+                float pv = 1.0; vec2 lp = leafShade(clW, 0.0, 1.0);   // (the plants' cards as the lawn they stand in, or a clump reads lit inside the shade)
                 #else
                 // paving, walls and props: a shallower hint at clDapPave.x, its edge softer as it gets shallower (pave 1: as the lawn)
                 float pv = min(clDapPave.x, 0.7); vec2 lp = leafShade(clW, min(1.0, 3.0 * (1.0 - pv)), 0.0);   // (never past 0.7 of the lawn's: the road stays readable)
@@ -1745,10 +1767,13 @@ export function cloudify(root: THREE.Object3D) {
                 // leaf shade keeps a cool share of the sun (blue-green on grass, lavender on stone), deeper at its core by clShadeK.w;
                 // the gaps between leaves in a patch are hot sun pools (clDap.y), and held
                 // under 1.6 times the sun so a pool on the brightest grass doesn't burn out to white
-                float pool = min(lp.y * clDap.y * pv, 0.6), lf = lp.x * pv;   // (on paving at its hint's strength, like the shade)
+                float pool = min(lp.y * clDap.y * pv, 0.6), lf = lp.x * pv; clLf = lf;   // (on paving at its hint's strength, like the shade)
                 // a fleck is the sun's own warmth: deeper gold than the open ground around it, not a white burn
-                reflectedLight.directDiffuse *= mix(vec3(1.0) + pool * vec3(1.0, 0.82, 0.5), vec3(0.25, 0.29, 0.52) * (1.0 - 0.45 * clShadeK.w), lf); reflectedLight.directSpecular *= 1.0 - lf;
-                reflectedLight.indirectDiffuse *= (1.0 - 0.3 * clShadeK.w * lf) * mix(vec3(1.0), vec3(0.88, 0.9, 1.12), lf); }   // its sky cool too: violet-blue shade, not darkened olive
+                reflectedLight.directDiffuse *= mix(vec3(1.0) + pool * vec3(1.0, 0.82, 0.5), vec3(0.16, 0.3, 0.56) * (1.0 - 0.45 * clShadeK.w), lf); reflectedLight.directSpecular *= 1.0 - lf;
+                #ifdef CL_LAWN
+                reflectedLight.directDiffuse *= mix(vec3(1.06, 0.9, 0.66), vec3(1.0), lf);   // the lawn in sun: golden, not lime (its shade stays blue-green)
+                #endif
+                reflectedLight.indirectDiffuse *= (1.0 - (0.2 + 0.25 * clShadeK.w) * lf) * mix(vec3(1.0), vec3(0.7, 0.94, 1.15), lf); }   // its sky cool too: blue-green shade on grass, not darkened olive
               if (clShadeK.y > 0.0) { float ct = contactShade(clW, inverseTransformDirection(normal, viewMatrix));
                 reflectedLight.indirectDiffuse *= 1.0 - 0.8 * ct; reflectedLight.directDiffuse *= 1.0 - 0.45 * ct;
                 float ft = feetShade(clW, inverseTransformDirection(normal, viewMatrix));   // most of the sun, some of the sky
@@ -1764,7 +1789,7 @@ export function cloudify(root: THREE.Object3D) {
               // shaded dark ground takes more of the blue sky, so a shadow on dark setts reads cool and luminous like the lawn's, not black;
               // pale ground in shade loses some sky to its caster instead, so sun and shade on the flags stay apart
               float clDk = 1.0 - smoothstep(0.05, 0.16, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)));   // dark (linear) albedo: the setts, not the flags
-              reflectedLight.indirectDiffuse *= 1.0 + clSh * smoothstep(0.5, 0.9, inverseTransformDirection(normal, viewMatrix).y) * mix(vec3(-0.3), clFill * vec3(0.8, 0.95, 1.25), clDk);
+              reflectedLight.indirectDiffuse *= 1.0 + clSh * (1.0 - clLf) * smoothstep(0.5, 0.9, inverseTransformDirection(normal, viewMatrix).y) * mix(vec3(-0.3), clFill * vec3(0.8, 0.95, 1.25), clDk);
               #endif
               #endif
             }`);

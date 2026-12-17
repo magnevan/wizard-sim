@@ -20,7 +20,7 @@ KIT = json.load(open(os.path.join(HERE, '..', '..', 'game', 'packages', 'client'
 DISTRICT = json.load(open(os.path.join(HERE, 'scenes', 'district.scene.json'), encoding='utf-8'))
 PIECES = json.load(open(os.path.join(HERE, 'kit.json'), encoding='utf-8'))['pieces']
 # paved ground a plant keeps planting.CLEAR u from: tess_layout.LAID (not imported: it needs Pillow, CI doesn't) and the plain pavings
-HARD = {'road', 'cobble', 'weathered', *stone_styles.STYLES, 'plaza', 'paving'}
+HARD = {'road', 'cobble', 'weathered', *stone_styles.STYLES, 'plaza', 'paving', 'basin'}
 BUILT = [s for s in planting.STRETCHES if s['built']]
 # a place's objects come into the opening as '<place>.<id>'
 IDS = re.compile(r'^(?:[a-z]+\.)?(%s)-\d+$' % '|'.join(re.escape(s['id']) for s in BUILT))

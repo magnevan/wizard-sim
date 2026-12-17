@@ -118,7 +118,7 @@ describe("a ramp's open side ends in a pier, the coping riding the slope on past
     const f = build(), b = f.block!, f0 = 20 - RAMP_FOOT.footBlock;
     const tops = f.cope.filter((x) => x.out[2] === 1).flatMap((x) => x.pts).filter((p) => along(p) > b.t + RAMP_FOOT.block / 2 + 0.01 && along(p) < f0 + 0.2 && p[2] < top(along(p)) + th + 0.01);
     expect(tops.length).toBeGreaterThan(0);
-    for (const p of tops) expect(p[2] - top(along(p))).toBeCloseTo(th, 6);
+    for (const p of tops) expect(p[2] - top(along(p))).toBeCloseTo(RAMP_FOOT.copeH, 6);
     expect(Math.max(...tops.map(along))).toBeGreaterThan(f0);   // (into the foot pier)
     // the foot pier: its base of the walls' stone from under the ground, its shaft and cap over the coping, on the lawn
     const footWall = f.wall.flatMap((x) => x.pts).filter((p) => along(p) > f0 - 0.2);

@@ -20,7 +20,7 @@ Output (x, y and lengths in u, heights in metres): {G, size, floors, instances, 
   midpoint, in corners) and o (the id of an edge override on it, if any).
 The greybox page (game/.../lab/kit3d.ts) and the map editor (game/.../editor/) draw it. Scene format: tools/kit/README.md.
 """
-import itertools, json, math, os, re, runpy, sys
+import itertools, json, math, os, random, re, runpy, sys
 from shapely.geometry import Polygon, Point, LineString
 from shapely.ops import unary_union
 
@@ -93,6 +93,31 @@ def blocking(piece):
     """A plant that stops a walker (room.py walls off what stands over 0.3 m): a shrub or a tree, not a drift or flowers."""
     pc = KIT['pieces'].get(piece, {})
     return bool((pc.get('grow') or {}).get('kind')) and pc.get('height', 0) > 0.3
+
+
+def crown_disc(it, G):
+    """A tree's forest floor in cells: a ragged patch under the heart of its crown, its size varied per tree (0.45 to 0.8
+    of the reach) and set a little off the trunk, with one to three bites of grass in it; or None for anything but a
+    tree. Returns (patch, bites). A grown tree's reach as planting.py crown() measures it (0.6 m to the u); a modelled
+    one's shade or footprint."""
+    pc = KIT['pieces'].get(it['p'], {})
+    if pc.get('class') != 'setpiece' or 'tree' not in it['p']: return None
+    g = pc.get('grow') or {}
+    if g.get('kind') == 'tree': r = g['r'] * (1.29 if g.get('birch') else 1.37) / 0.6
+    elif g: return None
+    else: r = pc.get('shade', pc.get('footprint', [0])[0]) / 2
+    rng = random.Random(f"floor:{it['x']:.2f}:{it['y']:.2f}")
+    r *= it.get('scale', 1) * rng.uniform(0.45, 0.8) / G   # the litter under the crown's heart; the meadow runs in between the trunks
+    cx, cy = it['x'] / G, it['y'] / G
+    oa = rng.uniform(0, math.tau); cx, cy = cx + math.cos(oa) * r * 0.2, cy + math.sin(oa) * r * 0.2
+    harm = [(k, rng.uniform(0.05, 0.2) / (k / 2), rng.uniform(0, math.tau)) for k in (2, 3, 5, 7, 11)]
+    rad = lambda a: r * (1 + sum(amp * math.sin(k * a + ph) for k, amp, ph in harm))
+    patch = Polygon([(cx + rad(a) * math.cos(a), cy + rad(a) * math.sin(a)) for a in (k * math.tau / 36 for k in range(36))]).buffer(0)
+    bites = []
+    for _ in range(rng.randint(1, 3)):     # grass breaking in: small meadow islands in the litter
+        a, d, br = rng.uniform(0, math.tau), r * rng.uniform(0.45, 0.95), r * rng.uniform(0.12, 0.25)
+        bites.append(Point(it['x'] / G + math.cos(a) * d, it['y'] / G + math.sin(a) * d).buffer(br, 6))
+    return patch, bites
 
 
 VARIANTS = {'wall': ('plain', 'window', 'door'), 'retain': ('plain', 'niche'), 'parapet': ('plain', 'niche')}
@@ -1402,7 +1427,12 @@ def compile_scene(sc):
             base_ = KIT['styles'].get(style['extends'])
             style = dict(style, rules=(base_['rules'] if base_ else []) + style['rules'])
         if not style: err('dress', f"{label(d_)}: no style {d_.get('style')!r} in kit.json", None, [d_['id']], 'warning'); continue
-        rng = random.Random(d_.get('seed', d_['id']))
+        dseed = f"{d_['id']}:{d_.get('seed', '')}"
+        def local(*key):
+            """A stream of its own for each place a rule works (a wall run, a section, a marker, a piece's spot), so
+            dressing added in one place never re-rolls another's (why: code/2026-12-17-killing-ground)."""
+            return random.Random(':'.join([dseed, str(ri)] + [f'{k:.3f}' if isinstance(k, float) else str(k) for k in key]))
+        ri = 0; rng = local()
         only_g = glyph_of.get(d_.get('terrace'), d_.get('terrace'))
         only = floor_u.get(only_g) if only_g else None
         if d_.get('area'):    # area: [x0, y0, x1, y1] (corners), a part of the map to dress on its own (a bay's cliffs)
@@ -1422,10 +1452,11 @@ def compile_scene(sc):
             ground = [u for c_, u in floor_u.items() if abs(T[c_]['h'] - h) < 1e-6 and T[c_].get('walk', True)]
             return bool(ground) and unary_union(ground).buffer(1e-6).contains(foot) and not any(s.intersects(foot) for s in solid)
         def put(pieces, px, py, h, rot, up=0.0, on_floor=False):
-            pc_ = rng.choice(pieces)
+            r_ = local(float(px), float(py))
+            pc_ = r_.choice(pieces)
             if on_floor and not fits(pc_, px, py, h): return
-            inst.append(dict(p=pc_, x=px * G, y=py * G, h=h, up=up, rot=rot, src=d_['id'], **vary(pc_, rng)))
-        for rule in style['rules']:
+            inst.append(dict(p=pc_, x=px * G, y=py * G, h=h, up=up, rot=rot, src=d_['id'], **vary(pc_, r_)))
+        for ri, rule in enumerate(style['rules']):
             if 'on' in rule:      # sockets on joints, spread evenly: a joint is taken only if no taken one is within 'gap' u
                 sock = KIT['pieces'][rule['on']].get('sockets', {}).get('cap', {})
                 js = sorted((j for j in joints.values() if j['p'] == rule['on']), key=lambda j: (round(j['y'], 3), round(j['x'], 3)))
@@ -1479,6 +1510,7 @@ def compile_scene(sc):
                     if id(s) not in seen_: seen_.add(id(s)); runs.append([s])
                 lens = lambda s: math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]) * G * 0.6      # m
                 for run in runs:
+                    rng = local(*map(float, run[0][0]), *map(float, run[0][1]))
                     drop = T[run[0][2]]['h'] - run[0][3]
                     i0 = 0
                     while i0 < len(run):
@@ -1529,6 +1561,7 @@ def compile_scene(sc):
                     (ax, ay), (bx, by) = s[0], s[1]; L = math.hypot(bx - ax, by - ay)
                     if L < 1e-6: continue
                     ux, uy = (bx - ax) / L, (by - ay) / L; nx_, ny_ = -uy, ux          # toward the lower floor
+                    rng = local(float(ax), float(ay), float(bx), float(by))
                     t = rng.uniform(0, step)
                     while t < L:
                         if rng.random() < rule.get('chance', 0.5):
@@ -1580,6 +1613,7 @@ def compile_scene(sc):
                     runs.append(run)
                 runs += [[s] for s in cand if id(s) not in seen_]     # (closed loops: each section its own run)
                 for run in runs:
+                    rng = local(*map(float, run[0][0]), *map(float, run[0][1]))
                     line = LineString([run[0][0]] + [s[1] for s in run]); L = line.length; h0 = run[0][3]
                     def frame(d):     # a point on the face and its along/out directions there
                         d = max(0.0, min(L, d)); acc = 0.0
@@ -1629,6 +1663,56 @@ def compile_scene(sc):
                             laid += [f.buffer(0.3 / G) for f in clump]
                             t = max(t, along)
                         t += step * rng.uniform(0.7, 1.3)
+            elif 'lanes' in rule:     # worn lanes trodden from markers (a treeline's gaps) to the nearest higher ground (a wall)
+                # {lanes: <marker tag>, w: [min, max] u wide, wander (cells), step (cells), stop (u), clear?: <marker tag>,
+                # clear_piece?: the piece drawn at those markers (its footprint)}: one ground.wear per
+                # marker in a slow S, its width wandering, thinning out short of the wall (no apron there)
+                # (why: code/2026-12-17-killing-ground)
+                from shapely.ops import nearest_points
+                clear_lines, clear_r = [], 0.0     # the markers to keep clear of, in lines (each within 1.5 cells of the next)
+                if rule.get('clear'):
+                    pc_ = KIT['pieces'].get(rule.get('clear_piece', ''), {}); clear_r = max(pc_.get('footprint', [1.0]) or [1.0]) / 2 / G
+                    for o in sorted((o for o in kind('marker') if o.get('tag') == rule['clear'] and o.get('at')), key=lambda o: (o['at'][1], o['at'][0])):
+                        near = next((l_ for l_ in clear_lines if any(math.dist(o['at'], q) < 1.5 for q in l_)), None)
+                        if near is None: clear_lines.append([tuple(o['at'])])
+                        else: near.append(tuple(o['at']))
+                for o in kind('marker'):
+                    if o.get('tag') != rule['lanes'] or not o.get('at') or not ok_at(*o['at']): continue    # (only the dress object's terrace/area)
+                    rng = local(str(o.get('id')))
+                    a = Point(o['at']); base_h = sorted(T[c_]['h'] for c_, u in floor_u.items() if u.buffer(1e-6).contains(a))
+                    if not base_h: continue
+                    higher = [u for c_, u in floor_u.items() if T[c_]['h'] > base_h[0] + 0.5]
+                    if not higher: continue
+                    b = nearest_points(a, unary_union(higher))[1]
+                    L = a.distance(b)
+                    if L < 1e-6: continue          # a marker on the higher ground's edge: nowhere to run
+                    ux, uy = (b.x - a.x) / L, (b.y - a.y) / L
+                    stop = rule.get('stop', 1.2) / G                   # it fades out this far short of the wall
+                    n = max(4, int((L - stop) / rule.get('step', 1.0)))
+                    amp = rule.get('wander', 1.2) * rng.uniform(0.6, 1.0); ph = rng.uniform(0, 2 * math.pi)
+                    bends = rng.uniform(0.8, 1.3)                       # a slow S: about one bend each way along the lane
+                    w0, w1 = rule.get('w', [1.6, 2.8]); wk = rng.uniform(w0, w1); pts, ws = [], []
+                    sides_ = [amp * math.sin(ph + k / n * bends * 2 * math.pi) * math.sin(math.pi * min(0.5, k / n * 1.6)) for k in range(n + 1)]
+                    # clear: the lane bends round each line of these markers (the barricades drawn at the battery's
+                    # stakes) through the nearer end, rather than running under it
+                    for line_ in clear_lines:
+                        ts = [(mx - a.x) * ux + (my - a.y) * uy for mx, my in line_]; ss = [-(mx - a.x) * uy + (my - a.y) * ux for mx, my in line_]
+                        tc = sum(ts) / len(ts)
+                        if not -2 < tc < L + 2: continue
+                        kc_ = min(range(n + 1), key=lambda k: abs(k / n * (L - stop) - tc)); sc_ = sides_[kc_]
+                        pad = w1 / 2 / G + clear_r + 0.6
+                        lo_, hi_ = min(ss) - pad, max(ss) + pad
+                        if not lo_ < sc_ < hi_: continue
+                        d = hi_ - sc_ if hi_ - sc_ < sc_ - lo_ else lo_ - sc_
+                        sides_ = [sv + d * math.exp(-((k / n * (L - stop) - tc) / 3.0) ** 2) for k, sv in enumerate(sides_)]
+                    for k in range(n + 1):
+                        f = k / n; along = f * (L - stop)
+                        side = sides_[k]
+                        pts.append([round((a.x + ux * along - uy * side) * G, 3), round((a.y + uy * along + ux * side) * G, 3)])
+                        wk = min(w1, max(w0, wk + rng.uniform(-0.35, 0.35)))      # its width wanders between w0 and w1
+                        ws.append(round(wk * (1.0 if f < 0.7 else max(0.25, 1 - (f - 0.7) / 0.3 * 0.75)), 2))   # thinning out to its end
+                    inst.append({'p': 'ground.wear', 'x': pts[0][0], 'y': pts[0][1], 'h': 0.0, 'rot': 0.0, 'pts': pts,
+                                 'w': max(ws), 'ws': ws, 'apron': [True, False], 'src': d_['id']})
             elif rule.get('along') == 'road':    # kerbs between a pavement and a road: lamps on the pavement side
                 step = rule.get('spacing', 9) / G; inset = rule.get('inset', 0.6); acc = step / 2
                 for s in allsegs:
@@ -1714,12 +1798,23 @@ def compile_scene(sc):
     for ch in list(floors):
         lead = first_water.get(wkey(ch)) if T[ch]['mat'] == 'water' else None
         if lead and lead != ch: floors[lead] = floors[lead] + floors[ch]; floors[ch] = []
-    for ch, ps in floors.items():
-        if not ps: continue
+    # ---- forest floor only under the crowns: a woods level is meadow except under the trees standing on it (each crown a
+    # ragged disc), so a treeless stretch of woods never reads as a flat band of leaf litter (why: code/2026-12-17-killing-ground)
+    crowns = None
+    if any(T[ch]['mat'] == 'woods' for ch in floors):
+        cds = [c for c in (crown_disc(i, G) for i in inst) if c is not None]
+        # neighbouring patches run into one irregular patch (closed over gaps under 1.2 cells), then the grass bites in
+        crowns = unary_union([p_ for p_, _ in cds]).buffer(0.6, 6).buffer(-0.6, 6).difference(unary_union([b_ for _, bs in cds for b_ in bs]))
+    def emit(ch, ps, mat):
         u = unary_union(ps).buffer(0)
         geoms = getattr(u, 'geoms', [u])
         polys = [[[[x * G, y * G] for x, y in g.exterior.coords]] + [[[x * G, y * G] for x, y in r.coords] for r in g.interiors] for g in geoms if g.area > 1e-6]
-        out_floors.append(dict(t=ch, id=gid[ch], h=T[ch]['h'], mat=T[ch]['mat'], polys=polys))
+        if polys: out_floors.append(dict(t=ch, id=gid[ch], h=T[ch]['h'], mat=mat, polys=polys))
+    for ch, ps in floors.items():
+        if not ps: continue
+        if T[ch]['mat'] != 'woods': emit(ch, ps, T[ch]['mat']); continue
+        u = unary_union(ps).buffer(0)
+        emit(ch, [u.intersection(crowns)], 'woods'); emit(ch, [u.difference(crowns)], 'meadow')
     counts = {}
     for it in inst: counts[it['p']] = counts.get(it['p'], 0) + 1
     # ---- a blocking plant in a gateway, or within 1 u of a door, a stair's head or foot: warn (planting.py keeps clear

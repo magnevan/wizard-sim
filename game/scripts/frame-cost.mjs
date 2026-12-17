@@ -5,12 +5,14 @@
 //   walked      scene nodes the renderer walks every pass (reachable through visible parents). The whole map's, not the
 //               view's: each costs a little processor time in the colour pass and again in the shadow pass
 //   updated     scene nodes whose matrices three recomputes every frame (not under a frozen subtree, view3d/kit-batch.ts freeze)
+//               (both by category too in the JSON, byCategory: the F7 census tab's count, client census.ts)
 //   calls, tris draw calls and triangles a frame, shadow pass included
 //   cpuMs       the script time of one render (the median of 30), the GPU not waited on
 //   frameMs     frames back to back with the GPU waited on at the end: the least and the median of five runs of 20
 //   fps         1000 / frameMs (the least): what the spot could reach with nothing else running
 // The counts are the same on any machine and any GPU, so they are what --check holds to scripts/frame-cost.budget.json
-// (a spot fails when a count is over its budget; --write sets the budget to what was measured plus a fifth). The times are
+// (a spot fails when a count is over its budget, or when over 2% of its walked nodes have no category; --write sets the
+// budget to what was measured plus a fifth). The times are
 // this machine's, now: say what else was running when quoting one. --soft draws with SwiftShader (the counts only: CI).
 // --shots saves each spot's picture beside the numbers (<room>-<spot>.png), to compare before and after a change.
 // Serves dist/ with vite preview on PREVIEW_PORT (default 4197).
@@ -28,6 +30,8 @@ const STATIONS = {
   court: { shot: 'plaza', at: { plaza: [91.5, 95.5], hall: [95.5, 25.5] } },
 };
 const COUNTS = ['walked', 'updated', 'calls', 'tris'];
+/** The most of the walked nodes that may have no category (--check). */
+const OTHER_SHARE = 0.02;
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -74,6 +78,9 @@ try {
       const b = budget[room]?.[name];
       if (check && b) for (const k of COUNTS) if (r[k] > b[k]) { failed++; console.log(`  OVER BUDGET: ${k} ${r[k]} > ${b[k]}`); }
       if (check && !b) console.log('  (no budget for this spot: --write sets one)');
+      // everything drawn has a category (client census.ts): an untagged builder shows up here
+      const other = r.byCategory.other.walked;
+      if (check && other > OTHER_SHARE * r.walked) { failed++; console.log(`  UNTAGGED: ${other} of ${r.walked} walked nodes are 'other' (over ${OTHER_SHARE * 100}%): tag their builder (census.ts tag)`); }
       if (write) (budget[room] ??= {})[name] = Object.fromEntries(COUNTS.map((k) => [k, Math.ceil((r[k] * 1.2) / 10) * 10]));
     }
   }
@@ -89,13 +96,8 @@ function measure([x, y], shotAt, timed, first) {
   // the shot stood seat 0 at shotAt (scene u): the sim's offset from the scene follows
   const off = (window.__frameCostOff ??= first ? [w.bodies.x[0] - shotAt[0], w.bodies.y[0] - shotAt[1]] : null), [ox, oy] = off;
   const seats = []; for (let s = 0; s < w.seats.active.length; s++) if (w.seats.active[s]) seats.push(s);
-  const nodes = () => {
-    let walked = 0, updated = 0;
-    const walk = (o) => { walked++; if (o.visible) for (const c of o.children) walk(c); };
-    const upd = (o) => { updated++; if (!o.userData.frozen) for (const c of o.children) upd(c); };
-    for (const s of [v.scene, v.spells.stage.scene]) { for (const c of s.children) if (c.visible) walk(c); upd(s); }
-    return { walked, updated };
-  };
+  // the same count as the F7 census tab (client census.ts)
+  const nodes = () => { const c = v.census(); return { walked: c.walked, updated: c.updated, byCategory: c.by }; };
   {
     seats.forEach((s, k) => { w.bodies.x[s] = x + ox + 2 * k; w.bodies.y[s] = y + oy + k; });
     v.beforeStep(w);

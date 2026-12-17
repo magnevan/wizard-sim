@@ -45,14 +45,15 @@ STYLES = {
                  jointc=(184, 164, 124), tone=0.08, sheet='weathered', grain=0.95),
         wear=dict(edge=1.6, patch=3.0, dirt=0.78, loose=0.025, gone=0.6), fray=('sand',),
         look=[0.4, 1.6, 0.7, 1.4, 0.9, 0.7, 1.0, 0.06, 0.9, 0.25, 0.8, 0.8]),
-    # the military battery: small dark granite setts in tight, regular courses, dark joints, soot; trodden flat, no
-    # garden in it
+    # the military battery: small dark setts in tight, regular courses, dark joints, a little soot; trodden flat. Each
+    # sett its own tone, warm brown or cool grey (as the B-11 repaint has them), moss and small weeds in the joints
+    # (why: code/2026-12-17-battery-setts)
     'setts': dict(
         lay=dict(a=0.25, b=0.21, vary=0.05, sizes=[1.0], joint=0.03, bevel=0.03, relax=6,
-                 pal=[(104, 100, 102), (96, 94, 98), (110, 106, 102), (98, 98, 94), (106, 98, 98), (112, 108, 104)],
-                 jointc=(72, 68, 64), tone=0.07, sheet='sett', grain=0.8, round=0.22),
+                 pal=[(122, 106, 96), (104, 100, 106), (130, 114, 100), (98, 98, 102), (118, 102, 94), (112, 108, 110)],
+                 jointc=(68, 66, 56), tone=0.12, sheet='sett', grain=0.8, round=0.22),
         wear=dict(edge=0.6, patch=6.0, dirt=0.99, loose=0.0),
-        look=[0.0, 0.5, 1.8, 0.6, 0.15, 1.0, 0.8, 0.05, 0.2, 0.2, 0.2, 0.4]),
+        look=[0.6, 0.45, 1.1, 0.6, 0.15, 1.0, 0.8, 0.08, 0.2, 0.35, 0.2, 0.4]),
     # an overgrown ruin: green-grey stones of every size, sunk in moss and grass, many gone
     'ruin': dict(
         lay=dict(a=0.42, b=0.32, vary=0.3, sizes=[0.5, 0.8, 1.0, 1.3, 1.7], joint=0.06, bevel=0.055, relax=4,

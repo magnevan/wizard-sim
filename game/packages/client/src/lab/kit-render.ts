@@ -33,7 +33,7 @@ import { smokeMesh, type SmokeSpec } from './kit-smoke';
 import { kerbRows, KERB_ROUND, KERB_W, type KerbSeg } from './kit-road';
 import { LAWN_VARY, STONE_MATS, STONE_PAINT, STONE_U, WORN, stoneDecl, stoneFrag } from './kit-stones';
 import { STONE_STYLES } from './stone-styles';
-import { basinJoints, buildGround, cliffScree, cloudify, groundFields, footGrass, GROUND_U, GROUND_VER, marginGrass, setGroundArt, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
+import { basinJoints, buildGround, cliffScree, type Scree, cloudify, groundFields, footGrass, GROUND_U, GROUND_VER, marginGrass, setGroundArt, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
 import { advanceWeather, WIND_TIME } from './weather';
 import { BAKE_LAYER, CACHE_GLSL, CACHE_U } from './ground-cache';
 import { tag } from '../census';
@@ -1192,6 +1192,8 @@ function cliffOnLawn(pts: number[][], low: number, inset: boolean): boolean {
 }
 let screeMat: THREE.MeshStandardMaterial | null = null;
 /** The fallen stones' rock: the cliff tile at this many u a repeat (a stone shows a stone's worth of it, not a flat wash of a 12 u tile), lifted as the sides. */
+/** u: the fallen stones are drawn in tiles this size, each its own mesh (culled out of view). */
+const SCREE_TILE = 48;
 export const SCREE_ROCK = { tile: 4, lift: 1.12, warm: [1.08, 1.03, 0.94], moss: [0.26, 0.4, 0.12], mossK: 0.9 };
 /**
  * The fallen stones' material (kit-scree.ts): the cliff's painted tile and its bump (as a side), at a stone's scale,
@@ -2182,8 +2184,15 @@ export function buildKit(data: KitData): THREE.Group {
   DRY_CLIFFS.clear();
   for (const it of data.instances) if (it.p === 'cliff.face' && it.pts && it.low != null && cliffOnLawn(it.pts, it.low, !!it.inset)) DRY_CLIFFS.add(it);
   // the fallen stones at the cliffs' feet on the lawn (kit-ground.ts cliffFoot), all in one mesh, in the sides' painted rock
-  const scree = SCREE_MAT() && cliffScree().length ? new THREE.Mesh(screeGeometry(cliffScree(), yOf), SCREE_MAT()!) : null;
-  if (scree) { scree.name = 'cliff-scree'; scree.castShadow = scree.receiveShadow = true; scree.raycast = () => undefined; root.add(tag(scree, 'ground')); }
+  // (in tiles of SCREE_TILE u, so the camera culls those out of view: one mesh over the whole map would draw them all)
+  if (SCREE_MAT() && cliffScree().length) {
+    const tiles = new Map<string, Scree[]>();
+    for (const st of cliffScree()) { const k = `${Math.floor(st.x / SCREE_TILE)},${Math.floor(st.y / SCREE_TILE)}`; (tiles.get(k) ?? tiles.set(k, []).get(k)!).push(st); }
+    for (const list of tiles.values()) {
+      const scree = new THREE.Mesh(screeGeometry(list, yOf), SCREE_MAT()!);
+      scree.name = 'cliff-scree'; scree.castShadow = scree.receiveShadow = true; scree.raycast = () => undefined; root.add(tag(scree, 'ground'));
+    }
+  }
   for (const it of data.instances) if (it.p.startsWith('joint.')) JOINTS.set(jkey(it.x, it.y), it);
   const bottom = yOf(Math.min(0, ...data.floors.map((f) => f.h)) - 0.4);
   // a lawn's lip over a cliff: the turf rolled over onto a band of earth, with tufts hanging over it (kit-lip.ts), drawn

@@ -108,6 +108,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### 3D view
 
 - 2026-12-17 · [The cliff kit follows a face's real line, and a lawn's side stands on earth over rock](code/2026-12-17-cliff-backing.md)
+- 2026-12-17 · [A cliff's foot on the lawn gets damp earth, tall grass and fallen stones by rule, and its rock sinks deeper there](code/2026-12-17-cliff-foot.md)
 - 2026-12-17 · [A cliff's bare side wears a painted cliff tile with its height in the alpha, and the rock run's ledges are lit](code/2026-12-17-cliff-side-relief.md)
 - 2026-12-17 · [Foliage takes the scene's light, as the ground does](code/2026-12-17-foliage-takes-the-scene-light.md)
 - 2026-12-17 · [The colour grade's spell mask: the effects drawn again, after the frame](code/2026-12-17-grade-mask-after-the-frame.md)
@@ -116,7 +117,8 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-17 · [The profiler counts by category, and the kit batches keep categories apart](code/2026-12-17-profiler-categories.md)
 - 2026-12-17 · [The profiler's cost switches take a category out for the render, and Measure alternates](code/2026-12-17-profiler-cost-switches.md)
 - 2026-12-17 · [Spot pins live in the browser; frame-cost budgets each category](code/2026-12-17-profiler-spots-and-budgets.md)
-- 2026-12-17 · [A ramp's open side ends in a pier: the plinth ends into it, a low kerb rides the slope down past it](code/2026-12-17-ramp-foot-one-piece.md)
+- 2026-12-17 · [Drift shade on open lawn as raking tree shadows](code/2026-12-17-raking-drift-shade.md)
+- 2026-12-17 · [A ramp's open side ends in a pier: the plinth ends into it, a slender coping rides the slope down past it into a foot pier](code/2026-12-17-ramp-foot-one-piece.md)
 - 2026-12-17 · [Ramp heads: walls end on the head's line, the slab meets the landing; a bridge's tail is drawn as the bridge](code/2026-12-17-ramp-heads-and-coping-ends.md)
 - 2026-12-17 · [Bare-earth patches on lawn: trodden brown, fewer out in the open](code/2026-12-17-trodden-earth-patches.md)
 - 2026-12-16 · [A building object may face any bearing; the yard's ranges stand round its arc](code/2026-12-16-building-turn.md)
@@ -229,6 +231,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Tools, checks and tests
 
+- 2026-12-17 · [One draw per still](code/2026-12-17-one-draw-stills.md)
 - 2026-12-17 · [Warm render server, two-draw stills, draft and subset renders](code/2026-12-17-warm-render-server.md)
 - 2026-12-16 · [Keeping the laptop's disk from filling: slim worktrees, no saved renders, render slots, gc by hand](code/2026-12-16-disk-budget.md)
 - 2026-12-16 · [New source meshes live outside git, in one folder every worktree shares](code/2026-12-16-source-meshes-outside-git.md)

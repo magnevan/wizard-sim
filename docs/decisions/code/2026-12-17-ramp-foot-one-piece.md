@@ -3,7 +3,7 @@ status: accepted
 date: 2026-12-17
 topic: 3D view
 ---
-# A ramp's open side ends in a pier: the plinth ends into it, a low kerb rides the slope down past it
+# A ramp's open side ends in a pier: the plinth ends into it, a slender coping rides the slope down past it into a foot pier
 
 **Context.** PR 250 round 3 ended a ramp's plinth where the sloped coping came down to it (`2026-12-17-kit-wall-plinths`). Past that end the coping and the side wall ran on down to the lawn, so at A-13 the angled coping looked as if it cut into the plinth, a dark void showed under the first sloped coping stones, the plinth ended in a sawn-off square end, and grass cards rooted under the plinth poked up through the stone (Magne, 2026-12-17). The A-13 repaint (`astra/2026-12-17b/A-13-paintover.jpg`) shows one continuous plinth with the balustrade ending on it.
 

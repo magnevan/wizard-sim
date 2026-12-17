@@ -1,4 +1,4 @@
-// usage: node scripts/walk-film.mjs [out-dir] [--warm] [--gpu] [--only S,A,...] [--frames 3,7-9] [--at x,y[,deg];...] [--near [margin]] [--draft] [--size 1280x720] [--settle 2] [--paths paths.json] [--every 22] [--cam 34] [--room district [--shot buildings]] [--mood morning] [--qs groundbake=0]   (npm run film:walks)
+// usage: node scripts/walk-film.mjs [out-dir] [--warm] [--gpu] [--only S,A,...] [--frames 3,7-9] [--at x,y[,deg];...] [--near [margin]] [--draft] [--size 1280x720] [--settle 1] [--paths paths.json] [--every 22] [--cam 34] [--room district [--shot buildings]] [--mood morning] [--qs groundbake=0]   (npm run film:walks)
 // Films the opening's grey walk (the `district` room) as a player walks it: for each of the seven walks (tools/opening-
 // paper-map/make.py WALKS), the shortest path walk_check.py finds through the built room, a point about every `--every` u,
 // and at each point seats 0 and 1 side by side facing along the walk, the camera snapped to them at the game's distance
@@ -16,7 +16,7 @@
 //   --near [margin]  builds only the kit pieces within margin u (default 40) of the frames' points (?kitnear=): faster
 //            loading; what stands outside is missing, its shadows too, so not for look checks either.
 // --size sets the frame (default 1920x1080): a basic GPU can fail its shaders at full HD and film white frames.
-// --settle: frames drawn at each point before the one saved (default 2: the ground bakes whole on the first).
+// --settle: frames drawn at each point, the last saved (default 1: the ground bakes and the fades land whole in it).
 // Serves the dev server on DEV_PORT (default 5296), or uses DEV_URL if one is running. --gpu asks Chrome for the real GPU.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -41,7 +41,7 @@ const room = takeOpt(args, 'room', 'district');
 const shot = takeOpt(args, 'shot', room === 'district' ? 'district' : `${room}-start`);   // the shot that loads the room
 const mood = takeOpt(args, 'mood', '');
 let qs = takeOpt(args, 'qs', '');   // more page options, joined with &
-const settle = Number(takeOpt(args, 'settle', '2'));
+const settle = Number(takeOpt(args, 'settle', '1'));
 // --near takes an optional margin
 const ni = args.indexOf('--near');
 const near = ni < 0 ? 0 : Number(/^\d+(\.\d+)?$/.test(args[ni + 1] ?? '') ? args.splice(ni, 2)[1] : (args.splice(ni, 1), 40));

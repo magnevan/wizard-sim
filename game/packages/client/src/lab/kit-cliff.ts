@@ -18,7 +18,7 @@ import type { Pt } from './building/model';
 export const CLIFF = { len: 26, tall: 6, deep: 9.3, depth: 3.2, sink: 0.8, lip: 0.02, inset: 1.2, fit: 0.75, top: 9.92, overlap: 0.3 };
 
 /** How the run is scaled up for a face dropping from h to low (m). */
-export const cliffScale = (h: number, low: number) => (h - low - CLIFF.lip + CLIFF.sink) / CLIFF.tall;
+export const cliffScale = (h: number, low: number, sink = CLIFF.sink) => (h - low - CLIFF.lip + sink) / CLIFF.tall;
 /** Where (m) a face's rock's tallest point stands. */
 export const cliffTop = (h: number, low: number) => low - CLIFF.sink + CLIFF.top * 0.6 * cliffScale(h, low);
 
@@ -76,8 +76,8 @@ export type CliffCopy = { p: Pt; d: Pt; t: number; each: number; span: number; f
  * every other one mirrored. Each straight runs on past its ends by most of the depth (an inset one only by
  * CLIFF.inset, so its rock stays off the stairs and ramps beside it), so an outside corner closes.
  */
-export function cliffCopies(pts: number[][], h: number, low: number, inset = false): CliffCopy[] {
-  const sh = cliffScale(h, low), out: CliffCopy[] = [];
+export function cliffCopies(pts: number[][], h: number, low: number, inset = false, sink = CLIFF.sink): CliffCopy[] {
+  const sh = cliffScale(h, low, sink), out: CliffCopy[] = [];
   let n0 = 0;
   for (const [p, q] of cliffStretches(pts, inset)) {
     const L = len(sub(q, p)), d: Pt = [(q[0] - p[0]) / L, (q[1] - p[1]) / L], ext = inset ? CLIFF.inset : CLIFF.depth * 0.8, full = L + ext * 2;
@@ -102,4 +102,31 @@ export function cliffCover(pts: number[][], h: number, low: number, inset = fals
     const n: Pt = [-d[1], d[0]], at = (a: number, b: number): Pt => [p[0] + d[0] * a + n[0] * b, p[1] + d[1] * a + n[1] * b];
     return [at(t - each / 2, z - hd), at(t + each / 2, z - hd), at(t + each / 2, z + hd), at(t - each / 2, z + hd)];
   });
+}
+
+/**
+ * Where a face meets the lawn at its foot (kit-ground.ts cliffFoot): how far (u) out from its line the rock stands at
+ * the ground (an inset face's rock mostly behind the line, a sea face's mostly in front); how far (m) its rock sinks
+ * under a lawn (deeper than under water, CLIFF.sink, so none of the run's lowest teeth stand above the turf); the band
+ * of damp, shaded earth out from there (u, least and most along the face; below 0 a gap, the grass up to the rock); the long grass past it (u); and the fallen stones (scree): one
+ * spot every `every` u along each fitted straight, a cluster at a share of them (`p`), its big stone's radius (u, least
+ * and most), up to `smalls` smaller stones round it, and how far (u, past its radius) a stone keeps from anything built.
+ * why: code/2026-12-17-cliff-foot
+ */
+export const CLIFF_FOOT = { sink: 1.6, earth: [-0.7, 1.9], grass: 1.3, every: 2.2, p: 0.65, big: [0.36, 0.95], small: [0.1, 0.28], smalls: 4, clear: 3.6 };
+/** How far out (u) from a face's traced line its rock meets the ground. */
+export const cliffFront = (inset: boolean) => cliffOut(inset) + CLIFF.depth / 2;
+
+/** A spot at a face's foot: the point on its fitted straight, the way out (unit, the drop's side), and a running number. */
+export type FootSpot = { p: Pt; out: Pt; n: number };
+/** Spots every CLIFF_FOOT.every u along a face's fitted straights (not past their ends), for the scree. */
+export function cliffFootSpots(pts: number[][], inset = false): FootSpot[] {
+  const out: FootSpot[] = [];
+  let n = 0;
+  for (const [a, b] of cliffStretches(pts, inset)) {
+    const L = len(sub(b, a)), d: Pt = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], o: Pt = [-d[1], d[0]];
+    const k = Math.max(1, Math.floor(L / CLIFF_FOOT.every));
+    for (let i = 0; i < k; i++) { const t = (L * (i + 0.5)) / k; out.push({ p: [a[0] + d[0] * t, a[1] + d[1] * t], out: o, n: n++ }); }
+  }
+  return out;
 }

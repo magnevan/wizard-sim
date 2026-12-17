@@ -5,6 +5,7 @@
  * userData.inst (its index in compiled.instances) and each floor userData.floor, so a click can find its source.
  * Coordinates: three's x is the scene's x (u), z its y (u), y is height (u; metres * M).
  */
+import { CLIFF, cliffCopies, cliffOut, cliffScale } from './kit-cliff';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -354,31 +355,37 @@ const cacheWrite = (lawn: boolean, stone: boolean, sand: boolean) => `
   grBakeX = vec4(${stone ? 'stLaid > 0.5 ? stNrm.xz * 0.5 + 0.5 : vec2(0.5)' : lawn ? 'vec2(grTuftK * 0.5, 0.0)' : 'vec2(0.5)'}, ${lawn ? 'grSheenK' : '0.0'}, ${sand ? 'grWetOut' : lawn ? '1.0' : '0.0'});
   }`;
 /**
- * A material that samples tex by world position, blended over the three axes by the surface's facing. stone: the
- * floor's place in STONE_MATS when it is laid stone by stone once a scene's stones are loaded (kit-stones.ts), else -1.
- */
-/**
  * A cliff lip's band of earth (kit-lip.ts: aSoil 1 at its top under the turf to 2 at its foot): warm brown, darkest
  * under the turf and lighter down the face, broken into clods, with a few pale stones and dark roots near the top; all
- * from the lawn tile read at other scales against its own mean, no geometry.
+ * from the lawn tile read at other scales against its own mean, no geometry. Read along the face (its own horizontal
+ * and the height), so a face at any bearing gets the same grain, never a line stretched across it; on the turf's roll,
+ * read from above.
  */
 const LIP_EARTH = `
 if (vTpSoil > 0.0) {
-  vec2 tpQ = vTpPos.xy + vTpPos.zy;
+  vec3 tpNn = normalize(vTpNrm);
+  vec2 tpTn = length(tpNn.xz) > 1e-3 ? normalize(vec2(-tpNn.z, tpNn.x)) : vec2(1.0, 0.0);
+  vec2 tpQ = abs(tpNn.y) > 0.7 ? vTpPos.xz : vec2(dot(vTpPos.xz, tpTn), vTpPos.y);
   float tpMu = max(0.05, dot(texture2D(tpMap, vec2(0.5), 20.0).rgb, vec3(0.333)));
   float tpN1 = dot(texture2D(tpMap, tpQ * tpScale * 2.7).rgb, vec3(0.333)) / tpMu;
   float tpN2 = dot(texture2D(tpMap, tpQ * tpScale * 6.1 + 0.37).rgb, vec3(0.333)) / tpMu;
   float tpN3 = dot(texture2D(tpMap, tpQ * tpScale * 13.0 + 0.71).rgb, vec3(0.333)) / tpMu;
-  float tpN4 = dot(texture2D(tpMap, vec2(vTpPos.x + vTpPos.z, vTpPos.y * 0.12) * tpScale * 9.0).rgb, vec3(0.333)) / tpMu;
+  float tpN4 = dot(texture2D(tpMap, vec2(tpQ.x, tpQ.y * 0.3) * tpScale * 9.0).rgb, vec3(0.333)) / tpMu;
+  float tpN5 = dot(texture2D(tpMap, tpQ * tpScale * 0.9 + 0.13).rgb, vec3(0.333)) / tpMu;
   float tpDep = smoothstep(0.0, 1.0, clamp(vTpSoil - 1.0, 0.0, 1.0));
   vec3 tpE = mix(vec3(0.25, 0.15, 0.08), vec3(0.55, 0.37, 0.22), tpDep) * (0.75 + 0.3 * tpN1);
   tpE *= mix(0.8, 1.2, smoothstep(1.02, 1.15, tpN2));
   tpE = mix(tpE, vec3(0.66, 0.6, 0.5) * (0.85 + 0.2 * tpN1), smoothstep(1.28, 1.36, tpN3) * 0.9);
-  tpE = mix(tpE, vec3(0.16, 0.1, 0.06), (1.0 - smoothstep(0.0, 0.04, abs(tpN4 - 1.0))) * (1.0 - tpDep) * 0.75);
+  tpE = mix(tpE, vec3(0.16, 0.1, 0.06), (1.0 - smoothstep(0.0, 0.04, abs(tpN4 - 1.0))) * (1.0 - tpDep) * 0.75 * smoothstep(1.05, 1.15, tpN5));
   diffuseColor.rgb = mix(diffuseColor.rgb, tpE, smoothstep(0.0, 1.0, vTpSoil));
 }`;
 
-function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0, 0], decal = true, macro = 0, stone = -1, vary = false, natural?: 'sand' | 'earth'): THREE.MeshStandardMaterial {
+/**
+ * A material that samples tex by world position, blended over the three axes by the surface's facing. stone: the
+ * floor's place in STONE_MATS when it is laid stone by stone once a scene's stones are loaded (kit-stones.ts), else -1.
+ */
+function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0, 0], decal = true, macro = 0, stone = -1, vary = false, natural?: 'sand' | 'earth', earthTop = false): THREE.MeshStandardMaterial {
+  const soil = vary || earthTop;   // (aSoil: a lip's or a side's band of earth, LIP_EARTH)
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: flow[0] || flow[1] ? 0.35 : 0.92 });
   const weath = stone >= 0 && WORN.has(STONE_MATS[stone]);   // (a fraying plain paving too: kit-stones.ts FRAYING)
   // the costly floors draw from the ground cache (ground-cache.ts) where it's baked, and bake into it
@@ -390,10 +397,11 @@ function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0
     if (stone >= 0) { const P = STONE_PAINT[STONE_MATS[stone]]; Object.assign(sh.uniforms, STONE_U, { stPal: P.pal, stJoint: P.joint, stK: P.k, stSheet: P.sheet, stMean: P.mean, stLk: P.lk, stLk2: P.lk2, stLk3: P.lk3 }); }
     if (vary || weath || natural) Object.assign(sh.uniforms, GROUND_U);
     if (bake) Object.assign(sh.uniforms, CACHE_U);
-    // (a lawn's floor may carry its cliff lip, kit-lip.ts: aSoil 1 on its band of earth; 0 elsewhere, and where unset)
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vTpPos;\nvarying vec3 vTpNrm;${vary ? '\nattribute float aSoil;\nvarying float vTpSoil;' : ''}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvTpPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTpNrm = normalize(mat3(modelMatrix) * objectNormal);${vary ? '\nvTpSoil = aSoil;' : ''}`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTpPos;\nvarying vec3 vTpNrm;\nuniform sampler2D tpMap;\nuniform float tpScale, tpTime;\nuniform vec2 tpFlow;' + (vary ? '\nvarying float vTpSoil;' : '') + (stone >= 0 ? '\n#define GR_NO_SOIL\n' + stoneDecl(stone) : '') + (vary || (natural && !weath) ? LAWN_VARY : '') + (bake ? CACHE_GLSL : ''))
+    // (a lawn's floor may carry its cliff lip, kit-lip.ts, and a floor's side its earth top, sides(): aSoil 1 on its
+    // band of earth; 0 elsewhere, and where unset)
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vTpPos;\nvarying vec3 vTpNrm;${soil ? '\nattribute float aSoil;\nvarying float vTpSoil;' : ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvTpPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTpNrm = normalize(mat3(modelMatrix) * objectNormal);${soil ? '\nvTpSoil = aSoil;' : ''}`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTpPos;\nvarying vec3 vTpNrm;\nuniform sampler2D tpMap;\nuniform float tpScale, tpTime;\nuniform vec2 tpFlow;' + (soil ? '\nvarying float vTpSoil;' : '') + (stone >= 0 ? '\n#define GR_NO_SOIL\n' + stoneDecl(stone) : '') + (vary || (natural && !weath) ? LAWN_VARY : '') + (bake ? CACHE_GLSL : ''))
       .replace('#include <map_fragment>', `vec3 tpW = pow(abs(normalize(vTpNrm)), vec3(4.0)); tpW /= (tpW.x + tpW.y + tpW.z);
         ${vary || weath || natural ? 'grDx = dFdx(vTpPos.xz); grDy = dFdy(vTpPos.xz);' : ''}
         ${stone >= 0 ? 'stDx = dFdx(vTpPos.xz); stDy = dFdy(vTpPos.xz);' : ''}
@@ -405,7 +413,7 @@ function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0
         ${natural === 'sand' ? 'if (tpW.y > 0.6) tpC.rgb = groundSand(tpMap, 1.0 / tpScale, vTpPos.xz);' : ''}
         ${natural === 'earth' ? 'if (tpW.y > 0.6) tpC.rgb = groundEarthT(tpMap, 1.0 / tpScale, vTpPos.xz, 0.0, 0.15);' : ''}
         diffuseColor *= tpC;
-        ${vary ? LIP_EARTH : ''}
+        ${soil ? LIP_EARTH : ''}
         ${stone >= 0 ? stoneFrag(stone) : ''}
         ${bake ? cacheWrite(vary, stone >= 0, natural === 'sand') : ''}
 `);
@@ -416,7 +424,7 @@ function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0
     // a laid stone's bevel, lit by the scene's own light
     if (stone >= 0) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (stLaid > 0.5) normal = normalize((viewMatrix * vec4(stNrm, 0.0)).xyz);');
   };
-  m.customProgramCacheKey = () => `tp${tile}m${macro}s${stone}v${vary ? 4 : 0}n${natural ?? ''}b${bake ? 1 : 0}d-${GROUND_VER}`;
+  m.customProgramCacheKey = () => `tp${tile}m${macro}s${stone}v${vary ? 4 : 0}e${earthTop ? 1 : 0}n${natural ?? ''}b${bake ? 1 : 0}d-${GROUND_VER}`;
   return decal ? decalable(m) : m;
 }
 /** An inlay's rim stone: the smooth stone, kept clear of the decal, so the rim reads as its own kerb round the picture. */
@@ -1041,64 +1049,77 @@ function piece(it: Inst): THREE.Group | null {
 // a floor's sides, down to the ground, in rock: where an edge has no piece (an 'open' edge: a cliff, a bank) this is
 // what shows; elsewhere the edge's piece stands in front of it (the offset keeps a wall face drawn over a side in its plane)
 const SIDE = decalable(new THREE.MeshStandardMaterial({ color: 0x7d7468, roughness: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
-/** The rock texture for floors' sides, with the same offset so a wall's face still draws over a side in its plane. */
+/**
+ * A side's rock: the rock tile world-mapped, toned to the cliff kit's own rock (cliff-run's colour over the tile's,
+ * linear means), so a side that shows past the rock run reads as more of it; with the earth top a lawn's side carries
+ * (aSoil, LIP_EARTH). The same offset as SIDE, so a wall's face still draws over a side in its plane.
+ * why: code/2026-12-17-cliff-backing
+ */
+const SIDE_TONE: [number, number, number] = [0.92, 0.87, 1.3];
 let sideTex: THREE.MeshStandardMaterial | null = null;
 const SIDE_TEX = () => {
-  if (!TEX.rock) return null;
-  if (!sideTex) { sideTex = TEX.rock.clone(); sideTex.onBeforeCompile = TEX.rock.onBeforeCompile; sideTex.customProgramCacheKey = TEX.rock.customProgramCacheKey; sideTex.side = THREE.DoubleSide; sideTex.polygonOffset = true; sideTex.polygonOffsetFactor = 2; sideTex.polygonOffsetUnits = 2; }
+  if (!RAW.rock) return null;
+  if (!sideTex) {
+    sideTex = triplanar(RAW.rock, TILE.rock ?? 6, undefined, true, 0, -1, false, undefined, true);
+    sideTex.color.setRGB(...SIDE_TONE); sideTex.side = THREE.DoubleSide; sideTex.polygonOffset = true; sideTex.polygonOffsetFactor = 2; sideTex.polygonOffsetUnits = 2;
+  }
   return sideTex;
 };
-function sides(rings: number[][][], top: number, bottom: number): THREE.Mesh | null {
+/** A lawn's side's earth top (m): how deep it hangs, least and most, broken point by point along the edge. */
+export const SIDE_EARTH: [number, number] = [0.25, 0.6];
+/** A hash of two numbers, 0..1. */
+const hash2 = (x: number, y: number) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
+/** How deep (u) a lawn's side's earth hangs at (x, y), held inside the side's height. */
+const earthAt = (x: number, y: number, tall: number) => Math.min(tall * 0.7, (SIDE_EARTH[0] + (SIDE_EARTH[1] - SIDE_EARTH[0]) * hash2(x * 1.37, y * 2.11)) * M);
+/**
+ * A floor's sides (rings in u, top and bottom in three's y). A lawn's (`earth`) carry a band of earth under the top,
+ * its foot broken at each corner and mid-edge, fading into the rock below (aSoil from 1.5 to 0), so where the rock run
+ * doesn't cover a lawn's edge the lawn still stands on earth over rock, not on a flat slab.
+ */
+export function sides(rings: number[][][], top: number, bottom: number, earth = false): THREE.Mesh | null {
   if (top - bottom < 0.02) return null;
-  const pos: number[] = [];
+  const pos: number[] = [], soil: number[] = [], tall = top - bottom;
+  // a span of side from (a) to (b), each with its top and foot height (three's y), its top aSoil s and its foot's 0
+  const quad = (ax: number, ay: number, at: number, ab: number, bx: number, by: number, bt: number, bb: number, s: number) => {
+    pos.push(ax, at, ay, bx, bt, by, bx, bb, by, ax, at, ay, bx, bb, by, ax, ab, ay);
+    soil.push(s, s, 0, s, 0, 0);
+  };
   for (const ring of rings) for (let i = 0; i < ring.length; i++) {
     const [ax, ay] = ring[i], [bx, by] = ring[(i + 1) % ring.length];
     if (onArchFace(ax, ay, bx, by) || onSegs(BLIND_SEGS, ax, ay, bx, by)) continue;   // an arch's face (open underneath) or a blind arch's recess
     if (ax === bx && ay === by) continue;
-    pos.push(ax, top, ay, bx, top, by, bx, bottom, by, ax, top, ay, bx, bottom, by, ax, bottom, ay);
+    if (!earth) { quad(ax, ay, top, bottom, bx, by, top, bottom, 0); continue; }
+    // the earth band, in two spans with a broken foot mid-edge, then the rock under it
+    const mx = (ax + bx) / 2, my = (ay + by) / 2, ea = top - earthAt(ax, ay, tall), em = top - earthAt(mx, my, tall) * (0.6 + 0.6 * hash2(mx, my)), eb = top - earthAt(bx, by, tall);
+    quad(ax, ay, top, ea, mx, my, top, em, 1.5);
+    quad(mx, my, top, em, bx, by, top, eb, 1.5);
+    quad(ax, ay, ea, bottom, mx, my, em, bottom, 0);
+    quad(mx, my, em, bottom, bx, by, eb, bottom, 0);
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, SIDE_TEX() ?? SIDE); m.castShadow = m.receiveShadow = true;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aSoil', new THREE.Float32BufferAttribute(soil, 1)); g.computeVertexNormals();
+  // a side casts no shadow: its double-sided faces would shade themselves in fine stripes (shadow acne), and the floor's
+  // top and the rock in front of it already cast the drop's shadow
+  const m = new THREE.Mesh(g, SIDE_TEX() ?? SIDE); m.castShadow = false; m.receiveShadow = true;
   return m;
 }
 
 // ---- sea cliffs: the cliff kit's run (Meshy, fitted 26 u long, 6 m tall, base centre at its pivot) laid along an
-// open edge over water (cliff.face), stretched to fill each straight stretch and scaled to the drop ----
-// the model's u/m, and how it is laid: depth u out, m under the water, m under the top; inset: how far an inland cliff's
-// face (over ground people walk on) stands out past its edge, the rest of it back under the floor above
-const CLIFF = { len: 26, tall: 6, deep: 9.3, depth: 3.2, sink: 0.8, lip: 0.15, inset: 1.2 };
+// open edge over water (cliff.face), stretched to fill each fitted straight and scaled to the drop (kit-cliff.ts) ----
 /**
- * Copies of the cliff run along each straight stretch of the line (the water on its right): as many as fit at their
- * scaled length, stretched to fill the stretch exactly, every other one mirrored. The face stands mostly in front of
- * the edge (its back a little behind, inside the level's rock side; an inland one's mostly behind it, as `inset`) with its depth held to CLIFF.depth u, so a tall
- * drop gets a tall face, not one pushed metres out to sea. Each stretch runs on past its ends by most of that depth, so an
- * outside corner closes; an inset one only by CLIFF.inset, so its rock stays off the stairs and ramps beside it. Its top sits just under the level's floor.
+ * Copies of the cliff run along the line's fitted straights (the water on its right; kit-cliff.ts cliffCopies). The
+ * face stands mostly in front of its straight (an inset one's mostly behind it) with its depth held to CLIFF.depth u,
+ * so a tall drop gets a tall face, not one pushed metres out to sea. Its top sits just under the level's floor.
  */
 function cliffFace(pts: number[][], h: number, low: number, inset = false): THREE.Group | null {
   if (!ART['cliff-run']) return null;
-  const g = new THREE.Group(), drop = h - low;
-  const sh = (drop - CLIFF.lip + CLIFF.sink) / CLIFF.tall, sd = CLIFF.depth / CLIFF.deep, y0 = yOf(low - CLIFF.sink);
-  // straight stretches (the grid cuts the line per cell)
-  const runs: [number[], number[]][] = [];
-  let a = pts[0];
-  for (let i = 1; i < pts.length; i++) {
-    const b = pts[i], c = pts[i + 1];
-    const turn = c ? Math.abs((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) > 0.05 * Math.hypot(b[0] - a[0], b[1] - a[1]) * Math.hypot(c[0] - b[0], c[1] - b[1]) : true;
-    if (turn) { runs.push([a, b]); a = b; }
-  }
-  let n0 = 0;
-  for (const [p, q] of runs) {
-    const L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L < 0.5) continue;
-    const dx = (q[0] - p[0]) / L, dy = (q[1] - p[1]) / L, ext = inset ? CLIFF.inset : CLIFF.depth * 0.8, full = L + ext * 2;
-    const n = Math.max(1, Math.round(full / (CLIFF.len * sh))), each = full / n;
-    for (let k = 0; k < n; k++, n0++) {
-      const o = ART['cliff-run'].clone(), t = -ext + each * (k + 0.5), flip = n0 % 2 ? -1 : 1;
-      const f = new THREE.Group(); f.matrixAutoUpdate = false;
-      f.matrix.makeBasis(new THREE.Vector3(dx, 0, dy), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-dy, 0, dx))
-        .setPosition(p[0] + dx * t, y0, p[1] + dy * t);
-      o.position.set(0, 0, inset ? CLIFF.inset - CLIFF.depth * 0.5 : CLIFF.depth * 0.5 - 0.4); o.scale.set(flip * each / CLIFF.len, sh, sd);
-      f.add(o); g.add(f);
-    }
+  const g = new THREE.Group();
+  const sh = cliffScale(h, low), sd = CLIFF.depth / CLIFF.deep, y0 = yOf(low - CLIFF.sink);
+  for (const { p, d: [dx, dy], t, each, flip } of cliffCopies(pts, h, low, inset)) {
+    const o = ART['cliff-run'].clone(), f = new THREE.Group(); f.matrixAutoUpdate = false;
+    f.matrix.makeBasis(new THREE.Vector3(dx, 0, dy), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-dy, 0, dx))
+      .setPosition(p[0] + dx * t, y0, p[1] + dy * t);
+    o.position.set(0, 0, cliffOut(inset)); o.scale.set((flip ? -1 : 1) * each / CLIFF.len, sh, sd);
+    f.add(o); g.add(f);
   }
   g.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = m.receiveShadow = true; });
   return g;
@@ -1978,7 +1999,7 @@ export function buildKit(data: KitData): THREE.Group {
   // a dry floor's top is one mesh however many pieces it has (every scene node costs every frame); its sides stay one
   // per piece, each a fade occluder with its own tight box (one map-wide box would put every side in every fade ray)
   for (const f of data.floors) if (f.mat !== 'water' && f.polys.length) {
-    if (!(f.mat === 'deck' && waters.length)) for (const p of f.polys) { const sd = sides(p, yOf(f.h), bottom); if (sd) root.add(sd); }
+    if (!(f.mat === 'deck' && waters.length)) for (const p of f.polys) { const sd = sides(p, yOf(f.h), bottom, VARY.has(f.mat)); if (sd) root.add(sd); }
     floorMesh(f, f.polys.map(shapeOf), f.polys.flatMap((_, pi) => lip.geos.get(`${data.floors.indexOf(f)}:${pi}`) ?? []));
   }
   data.floors.forEach((f, fi) => f.mat === 'water' && f.polys.forEach(([outer, ...holes], pi) => {

@@ -2127,7 +2127,8 @@ export function rampFoot(P: (c: number, t: number, z: number) => V3, top: (t: nu
     const cv = (t: number, dz: number): [number, number] => [(t * 0.6 - (top(t) + dz) * slopeT) / slopeK, dz / slopeK];   // (joints square to the slope)
     // (slender: F.copeW m wide over the wall's outer edge, F.lip proud of its face; the ramp's paving runs on to it)
     const ca = b1 - 0.1, cb = f0 + 0.1, ci = across(-F.copeW), co = across(F.lip);
-    cope.push({ pts: [q(ci, ca, F.copeH), q(co, ca, F.copeH), q(co, cb, F.copeH), q(ci, cb, F.copeH)], out: [0, 0, 1] },
+    const ct = (c: number, t: number): [number, number] => [cv(t, F.copeH)[0], c * 0.6 * sg];   // (its top laid along the slope: stones across it)
+    cope.push({ pts: [q(ci, ca, F.copeH), q(co, ca, F.copeH), q(co, cb, F.copeH), q(ci, cb, F.copeH)], out: [0, 0, 1], uv: [ct(ci, ca), ct(co, ca), ct(co, cb), ct(ci, cb)] },
       { pts: [q(co, ca, -0.02), q(co, cb, -0.02), q(co, cb, F.copeH), q(co, ca, F.copeH)], out: o3, uv: [cv(ca, -0.02), cv(cb, -0.02), cv(cb, F.copeH), cv(ca, F.copeH)] },
       { pts: [q(ci, ca, -0.02), q(ci, cb, -0.02), q(ci, cb, F.copeH), q(ci, ca, F.copeH)], out: [-o3[0], -o3[1], 0], uv: [cv(ca, -0.02), cv(cb, -0.02), cv(cb, F.copeH), cv(ca, F.copeH)] });
     const st = F.footStep / 0.6, sTop = floor + F.footBase, shTop = Math.max(top(f0) + F.copeH + F.rise, floor + F.footH), fo = across(F.footProud), fi = ci - sg * RAMP_FOOT.proud;
@@ -2214,7 +2215,8 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
       // (its sides' stone laid along the slope, its joints square to it, not plumb)
       const cT = (it.h - it.low!) / (L * 0.6), ck = Math.hypot(1, cT), cv = (t: number, dz: number): [number, number] => [(t * 0.6 - (top(t) + dz) * cT) / ck, dz / ck];
       // (its own plain stone: it rides the slope, so a foot's grime measured from the strip's floor would blacken it)
-      cope.push({ pts: [q(cin, t0, th), q(cpo, t0, th), q(cpo, t1, th), q(cin, t1, th)], out: [0, 0, 1] },
+      const ct = (c: number, t: number): [number, number] => [cv(t, th)[0], c * 0.6 * sg];   // (its top laid along the slope too: stones across it, no joint down its length)
+      cope.push({ pts: [q(cin, t0, th), q(cpo, t0, th), q(cpo, t1, th), q(cin, t1, th)], out: [0, 0, 1], uv: [ct(cin, t0), ct(cpo, t0), ct(cpo, t1), ct(cin, t1)] },
         { pts: [q(cpo, t0, -0.02), q(cpo, t1, -0.02), q(cpo, t1, th), q(cpo, t0, th)], out: o3, uv: [cv(t0, -0.02), cv(t1, -0.02), cv(t1, th), cv(t0, th)] },
         { pts: [q(cin, t0, -0.02), q(cin, t1, -0.02), q(cin, t1, th), q(cin, t0, th)], out: [-o3[0], -o3[1], 0], uv: [cv(t0, -0.02), cv(t1, -0.02), cv(t1, th), cv(t0, th)] },
         { pts: [q(cin, t0, -0.02), q(cpo, t0, -0.02), q(cpo, t0, th), q(cin, t0, th)], out: up3 },
@@ -2244,7 +2246,7 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
     }
     // drawn in the scene's own frame (the ramp's group may be mirrored), its foot at the strip's floor
     const back = new THREE.Matrix4().copy(g.matrix).invert().multiply(new THREE.Matrix4().makeTranslation(0, yOf(h.floor), 0));
-    for (const [faces, mat] of [[wall, mats.wall], [cope, plainStone('trim')]] as [Face[], THREE.Material][]) {
+    for (const [faces, mat] of [[wall, mats.wall], [cope, plainStone('dressed')]] as [Face[], THREE.Material][]) {
       if (!faces.length) continue;
       const lift = faces.map((f) => ({ ...f, pts: f.pts.map((p): V3 => [p[0], p[1], p[2] - h.floor]) }));
       const mesh = new THREE.Mesh(geometry(lift), mat);
@@ -2432,13 +2434,15 @@ function basinSteps(m: THREE.Material, riser: boolean, low: number, rise: number
   m.customProgramCacheKey = () => `${key()}|basin${riser ? 'r' : 't'}`;
   return m;
 }
-function plainStone(kind: 'wall' | 'trim' | 'tread' | 'riser', tint?: number, basin?: { low: number; rise: number }): THREE.Material {
+function plainStone(kind: 'wall' | 'trim' | 'dressed' | 'tread' | 'riser', tint?: number, basin?: { low: number; rise: number }): THREE.Material {
   PLAIN ??= {};
   const k = (tint == null ? kind : `${kind}:${tint}`) + (basin ? `:basin${basin.low}:${basin.rise}` : '');
   if (!PLAIN[k]) {
     // (treads: laid by their own coordinates, kit-steps.ts: stones along each tread, a tread and its riser a course apiece)
+    // ('dressed': the trim stone laid face by face, as the building system lays its dressed stone (surface.ts `each`): a
+    // coping's run cut into equal stones with joints square to it and no joint along it, a pier's faces in level courses)
     const m = kind === 'wall' ? bWallStone({ foot: 0, blocks: { l: 1.2, h: 0.6, joint: 0.012, shoulder: 0.04, tone: 0.75, dark: 0.45 } })
-      : bTrimStone({ foot: 0, ...(tint != null || kind === 'riser' ? { color: kind === 'riser' ? new THREE.Color(tint ?? 0xfff6e0 /* trimStone's own colour */).multiplyScalar(RISER_SHADE).getHex() : tint } : {}), blocks: { l: kind === 'tread' || kind === 'riser' ? STEP.block : 0.75, h: 0.6, joint: 0.006, shoulder: 0.015, tone: 0.3, dark: 0.55 } });
+      : bTrimStone({ foot: 0, ...(tint != null || kind === 'riser' ? { color: kind === 'riser' ? new THREE.Color(tint ?? 0xfff6e0 /* trimStone's own colour */).multiplyScalar(RISER_SHADE).getHex() : tint } : {}), blocks: { l: kind === 'tread' || kind === 'riser' ? STEP.block : 0.75, h: 0.6, joint: 0.006, shoulder: 0.015, tone: 0.3, dark: 0.55, each: kind === 'dressed' } });
     PLAIN[k] = basin ? basinSteps(m, kind === 'riser', basin.low, basin.rise) : m;
   }
   return PLAIN[k];

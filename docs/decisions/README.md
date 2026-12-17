@@ -116,6 +116,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-17 · [The colour grade's spell mask: the effects drawn again, after the frame](code/2026-12-17-grade-mask-after-the-frame.md)
 - 2026-12-17 · [Kit-drawn walls stand on a plinth course in the walls' stone, ringed by contact; a flight's cheek is a coursed wall](code/2026-12-17-kit-wall-plinths.md)
 - 2026-12-17 · [Leaf shade: each tree's pool along the sun, and drifting shade on lawns](code/2026-12-17-leaf-pools-from-tree-shadows.md)
+- 2026-12-17 · [Paving joints are pale lime-sand mortar by rule, with a thin, soft rim shadow](code/2026-12-17-light-joints.md)
 - 2026-12-17 · [Lit lanterns by day: a code-built iron lantern on every street lamp, and the battery well's crystal](code/2026-12-17-lit-lanterns.md)
 - 2026-12-17 · [The leaf shade's open mask is blurred once in the bake, and the lawn wears a painted grass-blade tile](code/2026-12-17-open-mask-blur.md)
 - 2026-12-17 · [The profiler counts by category, and the kit batches keep categories apart](code/2026-12-17-profiler-categories.md)

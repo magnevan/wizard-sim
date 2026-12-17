@@ -2063,7 +2063,7 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
     if (h.kind === 'rise') for (let k = 0; k < N; k++) wall.push({ pts: [P(c0, ts[k], top(ts[k]) - 0.004), P(c0, ts[k + 1], top(ts[k + 1]) - 0.004), P(c1, ts[k + 1], top(ts[k + 1]) - 0.004), P(c1, ts[k], top(ts[k]) - 0.004)], out: [0, 0, 1] });
     if (h.kind !== 'bank' && tEnd < L - 0.05) wall.push({ pts: [P(c0, tEnd, z0), P(c1, tEnd, z0), P(c1, tEnd, h.floor), P(c0, tEnd, h.floor)], out: down });
     // an open side's own wall stands on a plinth course at its foot, as a building does (wallPlinth)
-    if (h.kind === 'drop' && !h.secs.length) wall.push(...wallPlinth(P, cOut, sg, 0, tEnd, z0, h.floor, [ax, ay], [ox, oy]));
+    if (h.kind === 'drop' && !h.secs.length) wall.push(...wallPlinth(P, cOut, sg, 0, tEnd, z0, h.floor, [ax, ay], [ox, oy], (t) => top(t) - 0.02));   // (under the coping riding the slope)
     if (h.kind === 'drop' || h.kind === 'bank') {
       // the coping: a sloped slab of dressed stone along the outer edge, a little proud of the face
       // (from the paving's edge out, never over the paving itself, which the sim lets wizards walk to its edge)

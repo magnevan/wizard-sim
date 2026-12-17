@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-17
-topic: Client rendering
+topic: 3D view
 ---
 # Lit lanterns by day: a code-built iron lantern on every street lamp, and the battery well's crystal
 

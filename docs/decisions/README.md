@@ -114,6 +114,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-17 · [The colour grade's spell mask: the effects drawn again, after the frame](code/2026-12-17-grade-mask-after-the-frame.md)
 - 2026-12-17 · [Kit-drawn walls stand on a plinth course in the walls' stone, ringed by contact; a flight's cheek is a coursed wall](code/2026-12-17-kit-wall-plinths.md)
 - 2026-12-17 · [Leaf shade: each tree's pool along the sun, and drifting shade on lawns](code/2026-12-17-leaf-pools-from-tree-shadows.md)
+- 2026-12-17 · [Lit lanterns by day: a code-built iron lantern on every street lamp, and the battery well's crystal](code/2026-12-17-lit-lanterns.md)
 - 2026-12-17 · [The profiler counts by category, and the kit batches keep categories apart](code/2026-12-17-profiler-categories.md)
 - 2026-12-17 · [The profiler's cost switches take a category out for the render, and Measure alternates](code/2026-12-17-profiler-cost-switches.md)
 - 2026-12-17 · [Spot pins live in the browser; frame-cost budgets each category](code/2026-12-17-profiler-spots-and-budgets.md)

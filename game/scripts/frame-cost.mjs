@@ -1,0 +1,117 @@
+// usage: node scripts/frame-cost.mjs [district|opening|court ...] [--check] [--write] [--soft] [--shots] [--query "kitbatch=0"] [--size 1920x1200] [--out dir]
+//        (npm run frame-cost -- ... ; it needs a build: npm run build)
+// What a frame costs at fixed spots of a room (STATIONS below), on the built client in headless Chrome. One page a room:
+// the wizards are stood at each spot in turn, the view settles, and it prints and writes <out>/<room>.json with, a spot:
+//   walked      scene nodes the renderer walks every pass (reachable through visible parents). The whole map's, not the
+//               view's: each costs a little processor time in the colour pass and again in the shadow pass
+//   updated     scene nodes whose matrices three recomputes every frame (not under a frozen subtree, view3d/kit-batch.ts freeze)
+//   calls, tris draw calls and triangles a frame, shadow pass included
+//   cpuMs       the script time of one render (the median of 30), the GPU not waited on
+//   frameMs     frames back to back with the GPU waited on at the end: the least and the median of five runs of 20
+//   fps         1000 / frameMs (the least): what the spot could reach with nothing else running
+// The counts are the same on any machine and any GPU, so they are what --check holds to scripts/frame-cost.budget.json
+// (a spot fails when a count is over its budget; --write sets the budget to what was measured plus a fifth). The times are
+// this machine's, now: say what else was running when quoting one. --soft draws with SwiftShader (the counts only: CI).
+// --shots saves each spot's picture beside the numbers (<room>-<spot>.png), to compare before and after a change.
+// Serves dist/ with vite preview on PREVIEW_PORT (default 4197).
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+process.env.PREVIEW_PORT ??= '4197';
+const { ROOT, launchChrome, startPreview } = await import('./serve.mjs');
+
+/** A room's spots: the shot that loads it (client shots.ts), then scene points (u) the party is stood at. */
+const STATIONS = {
+  district: { shot: 'district', at: { 'start court': [342, 168], court: [310, 310], gorge: [520, 108], cliff: [90, 262], 'infirmary bend': [570, 244], 'harbor stair': [188, 262] } },
+  opening: { shot: 'opening-start', at: { 'start court': [342, 168], 'main gate': [412, 252], road: [572, 262], battery: [605, 114], 'drill yard': [226, 182] } },
+  court: { shot: 'plaza', at: { plaza: [95, 95.5], hall: [95.5, 25.5] } },
+};
+const COUNTS = ['walked', 'updated', 'calls', 'tris'];
+
+const here = dirname(fileURLToPath(import.meta.url));
+const args = process.argv.slice(2);
+const flag = (n) => { const i = args.indexOf('--' + n); if (i < 0) return false; args.splice(i, 1); return true; };
+const opt = (n, d) => { const i = args.indexOf('--' + n); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
+const check = flag('check'), write = flag('write'), soft = flag('soft'), shots = flag('shots');
+// SwiftShader draws a third of the size with a small shadow map and no MSAA: the same view, so the same counts, in a
+// fraction of the time
+const query = [opt('query', ''), soft ? 'shadows=low&msaa=0' : ''].filter(Boolean).join('&');
+const size = opt('size', soft ? '640x400' : '1920x1200').split('x').map(Number), out = resolve(opt('out', 'shots/frame-cost'));
+const rooms = args.length ? args : ['district'];
+for (const r of rooms) if (!STATIONS[r]) { console.log(`no stations for ${r}: one of ${Object.keys(STATIONS).join(', ')}`); process.exit(1); }
+const BUDGET = join(here, 'frame-cost.budget.json');
+const budget = existsSync(BUDGET) ? JSON.parse(readFileSync(BUDGET, 'utf8')) : {};
+mkdirSync(out, { recursive: true });
+
+const stop = await startPreview();
+let failed = 0;
+try {
+  const gl = soft ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit'];
+  const browser = await launchChrome({ headless: true, protocolTimeout: 1800000, args: gl });
+  for (const room of rooms) {
+    const page = await browser.newPage();
+    page.on('pageerror', (e) => console.log('page error:', e.message));
+    await page.setViewport({ width: size[0], height: size[1] });
+    const t0 = Date.now();
+    await page.goto(`${ROOT}index.html?shot=${STATIONS[room].shot}${soft ? '' : '&perf=1'}${query ? '&' + query : ''}`, { waitUntil: 'load', timeout: 180000 });
+    await page.waitForFunction('window.__ready === true || !!window.__error', { timeout: 1200000, polling: 500 });
+    const err = await page.evaluate(() => window.__error);
+    if (err) throw new Error(err);
+    const loadS = (Date.now() - t0) / 1000;
+    const rows = {}, first = Object.values(STATIONS[room].at)[0];
+    for (const [name, at] of Object.entries(STATIONS[room].at)) {
+      rows[name] = await page.evaluate(measure, at, first, !soft, name === Object.keys(STATIONS[room].at)[0]);
+      if (shots) await page.screenshot({ path: join(out, `${room}-${name.replace(/\W+/g, '-')}.png`) });
+    }
+    const gpu = await page.evaluate(() => { const g = window.wizardSim.view.renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'unknown'; });
+    await page.close();
+    writeFileSync(join(out, `${room}.json`), `${JSON.stringify({ room, made: new Date().toISOString(), gpu, size, query, loadS, spots: rows }, null, 2)}\n`);
+    console.log(`\n${room}: ${gpu}, ${size.join('x')}${query ? ', ' + query : ''}, ready in ${loadS.toFixed(0)} s`);
+    console.log(`${'spot'.padEnd(16)}${'walked'.padStart(8)}${'updated'.padStart(9)}${'calls'.padStart(7)}${'tris'.padStart(10)}${soft ? '' : `${'cpuMs'.padStart(8)}${'frameMs'.padStart(9)}${'(median)'.padStart(9)}${'fps'.padStart(6)}`}`);
+    for (const [name, r] of Object.entries(rows)) {
+      console.log(`${name.padEnd(16)}${String(r.walked).padStart(8)}${String(r.updated).padStart(9)}${String(r.calls).padStart(7)}${String(r.tris).padStart(10)}${soft ? '' : `${r.cpuMs.toFixed(1).padStart(8)}${r.frameMs.toFixed(1).padStart(9)}${r.frameMsMedian.toFixed(1).padStart(9)}${(1000 / r.frameMs).toFixed(0).padStart(6)}`}`);
+      const b = budget[room]?.[name];
+      if (check && b) for (const k of COUNTS) if (r[k] > b[k]) { failed++; console.log(`  OVER BUDGET: ${k} ${r[k]} > ${b[k]}`); }
+      if (check && !b) console.log('  (no budget for this spot: --write sets one)');
+      if (write) (budget[room] ??= {})[name] = Object.fromEntries(COUNTS.map((k) => [k, Math.ceil((r[k] * 1.2) / 10) * 10]));
+    }
+  }
+  await browser.close();
+} finally { stop(); }
+if (write) { writeFileSync(BUDGET, `${JSON.stringify(budget, null, 2)}\n`); console.log(`\nbudgets written: ${BUDGET}`); }
+if (failed) { console.log(`\n${failed} count(s) over budget (scripts/frame-cost.budget.json; docs/decisions/code/2026-12-16-frame-cost-by-map-size.md says what each count means and what to do)`); process.exit(1); }
+
+/** In the page: stand the party at a spot (scene u), let the view settle, count and time. `first`: the shot's own spot. */
+function measure([x, y], shotAt, timed, first) {
+  const W = window.wizardSim, v = W.view, w = W.world, R = v.renderer, g = R.getContext(), px = new Uint8Array(4);
+  const sync = () => g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px);   // can't return before the GPU is done
+  // the shot stood seat 0 at shotAt (scene u): the sim's offset from the scene follows
+  const off = (window.__frameCostOff ??= first ? [w.bodies.x[0] - shotAt[0], w.bodies.y[0] - shotAt[1]] : null), [ox, oy] = off;
+  const seats = []; for (let s = 0; s < w.seats.active.length; s++) if (w.seats.active[s]) seats.push(s);
+  const nodes = () => {
+    let walked = 0, updated = 0;
+    const walk = (o) => { walked++; if (o.visible) for (const c of o.children) walk(c); };
+    const upd = (o) => { updated++; if (!o.userData.frozen) for (const c of o.children) upd(c); };
+    for (const s of [v.scene, v.spells.stage.scene]) { for (const c of s.children) if (c.visible) walk(c); upd(s); }
+    return { walked, updated };
+  };
+  {
+    seats.forEach((s, k) => { w.bodies.x[s] = x + ox + 2 * k; w.bodies.y[s] = y + oy + k; });
+    v.beforeStep(w);
+    v.camera.reset();
+    for (let i = 0; i < (timed ? 40 : 6); i++) v.draw(w, 0, performance.now());
+    sync();
+    const r = { ...nodes(), calls: v.info.calls, tris: v.info.triangles };
+    if (timed) {
+      const cpu = [];
+      for (let i = 0; i < 30; i++) { const s = performance.now(); v.render(); cpu.push(performance.now() - s); sync(); }
+      const runs = [];
+      for (let k = 0; k < 5; k++) { const s = performance.now(); for (let i = 0; i < 20; i++) v.render(); sync(); runs.push((performance.now() - s) / 20); }
+      cpu.sort((a, b) => a - b); runs.sort((a, b) => a - b);
+      Object.assign(r, { cpuMs: +cpu[15].toFixed(2), frameMs: +runs[0].toFixed(2), frameMsMedian: +runs[2].toFixed(2) });
+    }
+    v.draw(w, 0, performance.now());
+    return r;
+  }
+}

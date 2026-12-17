@@ -1,0 +1,72 @@
+{
+  "district": {
+    "start court": {
+      "walked": 14200,
+      "updated": 15310,
+      "calls": 290,
+      "tris": 2201880
+    },
+    "court": {
+      "walked": 14200,
+      "updated": 15310,
+      "calls": 210,
+      "tris": 2242540
+    },
+    "gorge": {
+      "walked": 14200,
+      "updated": 15310,
+      "calls": 440,
+      "tris": 5983950
+    },
+    "cliff": {
+      "walked": 14200,
+      "updated": 15310,
+      "calls": 290,
+      "tris": 4472400
+    },
+    "infirmary bend": {
+      "walked": 14200,
+      "updated": 15310,
+      "calls": 410,
+      "tris": 4204740
+    },
+    "harbor stair": {
+      "walked": 14200,
+      "updated": 15310,
+      "calls": 300,
+      "tris": 4150270
+    }
+  },
+  "opening": {
+    "start court": {
+      "walked": 22490,
+      "updated": 23600,
+      "calls": 340,
+      "tris": 3132610
+    },
+    "main gate": {
+      "walked": 22490,
+      "updated": 23600,
+      "calls": 480,
+      "tris": 5931590
+    },
+    "road": {
+      "walked": 22490,
+      "updated": 23600,
+      "calls": 400,
+      "tris": 4930510
+    },
+    "battery": {
+      "walked": 22490,
+      "updated": 23600,
+      "calls": 540,
+      "tris": 7286590
+    },
+    "drill yard": {
+      "walked": 22490,
+      "updated": 23600,
+      "calls": 560,
+      "tris": 3756550
+    }
+  }
+}

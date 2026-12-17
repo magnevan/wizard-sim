@@ -393,19 +393,36 @@ export type SurfaceOpts = {
   moss?: number;
   /** How dark the streaks run down from a face's top in some strips (0: none): walls standing in the weather. */
   streak?: number;
+  /**
+   * A second stone the same material draws where a face's 'foot' attribute says so (its second number 2, mesh.ts
+   * geometry `alt`): its colour, relief, rounding, blocks, foot and moss in place of these. So a building's plinth
+   * course is drawn in its trim mesh, in a stone of its own, with no mesh or draw call of its own.
+   */
+  alt?: Pick<SurfaceOpts, 'color' | 'relief' | 'round' | 'foot' | 'moss' | 'blocks'>;
 };
 /** The building's wall stone: jointless sandstone, laid by the shader in regular courses, a little moss at its foot
  * where it meets the ground (the contact pass, docs/decisions/code/2026-12-16-contact-at-the-foot.md). */
 export const wallStone = (o: SurfaceOpts = {}) => surface('sandstone-plain', { color: 0xe6e1ee, relief: 1.6, round: 0.07, foot: 0.42, moss: 0.55, blocks: { l: 1.2, h: 0.6, joint: 0.007, shoulder: 0.035, tone: 0.22 }, ...o });
-/** A plinth's stone: the wall's sandstone a shade darker and rougher, in lower courses, with more moss at the foot (trim.ts coursesOf). */
-export const plinthStone = (o: SurfaceOpts = {}) => surface('sandstone-plain', { color: 0xeee4d2, relief: 1.9, round: 0.05, foot: 0.45, moss: 0.6, blocks: { l: 0.9, h: 0.42, joint: 0.01, shoulder: 0.04, tone: 0.35 }, ...o });
+/**
+ * A plinth's stone: the wall's sandstone a shade darker and rougher than the dressed stone, in lower courses, with more
+ * moss at the foot (trim.ts coursesOf). Drawn as the dressed stone's `alt` (trimStone), never a material of its own.
+ * why: code/2026-12-16-plinths-by-rule
+ */
+export const PLINTH: NonNullable<SurfaceOpts['alt']> = { color: 0xeee4d2, relief: 1.9, round: 0.05, foot: 0.45, moss: 0.6, blocks: { l: 0.9, h: 0.42, joint: 0.01, shoulder: 0.04, tone: 0.35 } };
 /** The building's dressed stone (cornices, piers, columns, surrounds): the same sandstone, paler, in long blocks with fine joints. */
-export const trimStone = (o: SurfaceOpts = {}) => surface('sandstone-plain', { color: 0xfff6e0, mottle: 0.8, relief: 0.5, round: 0.1, foot: 0.42, moss: 0.4, blocks: { l: 0.75, h: 0.6, joint: 0.004, shoulder: 0.012, tone: 0.07, each: true }, ...o });
+export const trimStone = (o: SurfaceOpts = {}) => surface('sandstone-plain', { color: 0xfff6e0, mottle: 0.8, relief: 0.5, round: 0.1, foot: 0.42, moss: 0.4, blocks: { l: 0.75, h: 0.6, joint: 0.004, shoulder: 0.012, tone: 0.07, each: true }, alt: PLINTH, ...o });
 /** A material for one surface. Its textures load in the background, and it is a plain colour until they are in (surfacesReady() settles then). */
+/** The stone's numbers a face with an alt reads (vAlt 1) in place of its own: each a mix of the two uniforms. */
+const ALTS = ['pDepth', 'pTone', 'pShoulder', 'pJoinDark', 'pBlock', 'pRound', 'pFoot', 'pMoss'];
+const altPars = (pars: string) => pars
+  // (the defines straight after the declarations: the functions after them read the numbers)
+  .replace('uniform float pDepth, pMottle, pTile, pTone, pShoulder, pJoinDark; uniform vec4 pBlock;', 'uniform float pDepthU, pDepthA, pMottle, pTile, pToneU, pToneA, pShoulderU, pShoulderA, pJoinDarkU, pJoinDarkA; uniform vec4 pBlockU, pBlockA; uniform vec3 pAltTint; varying float vAlt;\n' + ALTS.map((n) => `#define ${n} mix(${n}U, ${n}A, vAlt)`).join('\n'))
+  .replace('uniform float pRound, pLay;', 'uniform float pRoundU, pRoundA, pLay;');
+const ALT_FOOT = 'uniform float pFootU, pFootA, pMossU, pMossA, pStreak;';
 export function surface(name: SurfaceName, o: SurfaceOpts = {}): THREE.MeshStandardMaterial {
   const s = SURFACES[name], m = new THREE.MeshStandardMaterial({ color: o.paint === false ? o.color ?? 0xffffff : s.plain, roughness: o.roughness ?? 0.9 });
   const paint = o.paint !== false ? tex(name, s.tile, true) : null, from = o.reliefFrom && tex(`relief/${o.reliefFrom}-normal`, s.tile, false) ? o.reliefFrom : name, normal = tex(`relief/${from}-normal`, s.tile, false);
-  const height = tex(`relief/${from}-height`, s.tile, false), depth = ((o.relief ?? 1) * s.depth) / s.tile;
+  const height = tex(`relief/${from}-height`, s.tile, false), alt = o.alt;
   // its colour without its pattern: what the thin lip of a roofing wears (mesh.ts)
   m.userData.plain = o.paint === false ? new THREE.Color(o.color ?? 0xffffff) : new THREE.Color(s.plain).multiply(new THREE.Color(o.color ?? 0xffffff));
   if (!normal || !height) return m;
@@ -413,18 +430,29 @@ export function surface(name: SurfaceName, o: SurfaceOpts = {}): THREE.MeshStand
   void surfacesReady().then(() => { m.map = paint; m.normalMap = normal; if (o.bump != null) m.normalScale.set(o.bump, o.bump); m.color.set(o.color ?? 0xffffff); m.needsUpdate = true; });
   m.onBeforeCompile = (sh) => {
     if (!m.normalMap) return;
-    sh.uniforms.pHeight = { value: height }; sh.uniforms.pDepth = { value: depth }; sh.uniforms.pMottle = { value: o.mottle ?? 1.5 };
-    const b = o.blocks;
-    sh.uniforms.pTile = { value: s.tile }; sh.uniforms.pTone = { value: b?.tone ?? 0.1 }; sh.uniforms.pBlock = { value: new THREE.Vector4(b ? b.l || 1e4 : 0, b?.h ?? 1, b?.joint ?? 0.007, b?.bond ?? 0.5) };
-    sh.uniforms.pShoulder = { value: b?.shoulder ?? 0.02 }; sh.uniforms.pJoinDark = { value: b?.dark ?? 0.7 }; sh.uniforms.pRound = { value: o.round ?? 0 }; sh.uniforms.pLay = { value: b?.each ? 1 : 0 };
-    sh.uniforms.pFoot = { value: o.foot ?? 0 }; sh.uniforms.pMoss = { value: o.moss ?? 0 }; sh.uniforms.pStreak = { value: o.streak ?? 0 };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 edge, lay;\nattribute vec2 foot;\nvarying vec4 vEdge, vLay;\nvarying float vFoot;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvEdge = edge; vLay = lay; vFoot = foot.y > 0.5 ? foot.x : position.y * ${(1 / M).toFixed(4)};`);
+    sh.uniforms.pHeight = { value: height }; sh.uniforms.pMottle = { value: o.mottle ?? 1.5 }; sh.uniforms.pTile = { value: s.tile }; sh.uniforms.pLay = { value: o.blocks?.each ? 1 : 0 }; sh.uniforms.pStreak = { value: o.streak ?? 0 };
+    // the stone's own numbers, and with an alt the alt's under the same names ending A (the stone's ending U)
+    const set = (q: SurfaceOpts, end: string) => {
+      const b = q.blocks;
+      Object.assign(sh.uniforms, {
+        ['pDepth' + end]: { value: ((q.relief ?? 1) * s.depth) / s.tile }, ['pTone' + end]: { value: b?.tone ?? 0.1 }, ['pBlock' + end]: { value: new THREE.Vector4(b ? b.l || 1e4 : 0, b?.h ?? 1, b?.joint ?? 0.007, b?.bond ?? 0.5) },
+        ['pShoulder' + end]: { value: b?.shoulder ?? 0.02 }, ['pJoinDark' + end]: { value: b?.dark ?? 0.7 }, ['pRound' + end]: { value: q.round ?? 0 }, ['pFoot' + end]: { value: q.foot ?? 0 }, ['pMoss' + end]: { value: q.moss ?? 0 },
+      });
+    };
+    set(o, alt ? 'U' : '');
+    if (alt) {
+      set(alt, 'A');
+      // its colour against the stone's own
+      const c0 = new THREE.Color(o.color ?? 0xffffff), c1 = new THREE.Color(alt.color ?? o.color ?? 0xffffff);
+      sh.uniforms.pAltTint = { value: new THREE.Vector3(c1.r / Math.max(c0.r, 1e-3), c1.g / Math.max(c0.g, 1e-3), c1.b / Math.max(c0.b, 1e-3)) };
+    }
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 edge, lay;\nattribute vec2 foot;\nvarying vec4 vEdge, vLay;\nvarying float vFoot, vAlt;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvEdge = edge; vLay = lay; vFoot = foot.y > 0.5 ? foot.x : position.y * ${(1 / M).toFixed(4)}; vAlt = foot.y > 1.5 ? 1.0 : 0.0;`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n#define P_STONE\n${PARS}\nuniform float pFoot, pMoss, pStreak;\nvarying float vFoot;\nfloat pMossK = 0.0; vec3 pMossC = vec3(0.0);`)
+      .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n#define P_STONE\n${alt ? altPars(PARS) : PARS}\n${alt ? ALT_FOOT : 'uniform float pFoot, pMoss, pStreak;'}\nvarying float vFoot;\nfloat pMossK = 0.0; vec3 pMossC = vec3(0.0);`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${MARCH}\n${FOOT}`)
-      .replace('#include <map_fragment>', P_MAP)
+      .replace('#include <map_fragment>', alt ? `${P_MAP}\ndiffuseColor.rgb *= mix(vec3(1.0), pAltTint, vAlt);` : P_MAP)
       .replace('#include <normal_fragment_maps>', P_NORMAL);
   };
-  m.customProgramCacheKey = () => 'building-surface-18';
+  m.customProgramCacheKey = () => (alt ? 'building-surface-18-alt' : 'building-surface-18');
   return m;
 }

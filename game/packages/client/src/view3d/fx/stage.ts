@@ -130,7 +130,7 @@ const GRADE_MAT = new THREE.ShaderMaterial({
       }
       g = mix(g, g * mix(gCool, gWarm, smoothstep(gSplit.x, gSplit.y, l)), gA.w);
       float l2 = dot(g, Y);
-      g *= max(gTone.y + (l2 - gTone.y) * gTone.x, 0.0) / max(l2, 1e-4);
+      if (gTone.x != 1.0) g *= max(gTone.y + (l2 - gTone.y) * gTone.x, 0.0) / max(l2, 1e-4);
       g += gLift * (1.0 - smoothstep(0.0, 0.5, dot(g, Y)));
       float k = 1.0 - gA.z; vec3 over = max(g - k, 0.0);
       g = min(g, vec3(k)) + over / (1.0 + over / max(gA.z, 1e-3));

@@ -190,6 +190,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Content pipeline
 
+- 2026-12-17 · [Fight grounds: a floor of their own, frayed at the lawn, calm in the middle](code/2026-12-17-fight-grounds.md)
 - 2026-12-17 · [The battery's killing ground: a trampled meadow with lanes worn by rule](code/2026-12-17-killing-ground.md)
 - 2026-12-17 · [Standing pieces keep out of the ways](code/2026-12-17-pieces-in-the-way.md)
 - 2026-12-17 · [Road junctions are rounded by rule](code/2026-12-17-road-junction-fillets.md)

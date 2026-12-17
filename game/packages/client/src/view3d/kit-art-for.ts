@@ -24,6 +24,8 @@ export function kitArtFor(data: KitData, pieces: Record<string, KitPiece>, has: 
   // a meadow is natural ground (kit-ground.ts): its painted tufts (and the margin grass made of them), its wild flowers
   // and the earth its worn paths show; without them it falls back to flat paint
   if (data.floors.some((f) => f.mat === 'meadow')) for (const t of ['foliage-tufts', 'foliage-blossoms', 'weathered']) textures.add(t);
+  // a fight ground is drawn from the sand's tile, with tufts creeping in at its margins (kit-ground.ts groundArena)
+  if (data.floors.some((f) => f.mat === 'arena')) for (const t of ['sand', 'foliage-tufts']) textures.add(t);
   for (const it of data.instances) {
     const [cls, kind] = it.p.split('.');
     const k = pieces[it.p] as (KitPiece & { texture?: string; sheet?: string; channels?: { texture?: string } }) | undefined;

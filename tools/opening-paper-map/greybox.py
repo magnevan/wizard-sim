@@ -22,7 +22,9 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('Y', 't-yard', 'the drill yard', 0, 'plaza', 'parapet', True),
     ('p', 't-pit', "the yard's pit", -0.6, 'dirt', 'steps', True),
     ('G', 't-cistern', "the cistern's rim", 0, 'weathered', 'parapet', True),
-    ('K', 't-basin', "the cistern's basin", -0.9, 'paving', 'steps', True),
+    ('K', 't-basin', "the cistern's basin", -0.9, 'flags', 'steps', True),
+    ('c', 't-campus-yard', "the yard between the academy's ranges on the cistern's rise", 0, 'flags', 'open', True),
+    ('a', 't-campus-apron', "the apron of setts before the academy's front range", 0, 'setts', 'open', True),
     ('B', 't-campus', 'the academy buildings (placeholders)', 8, 'roof', 'wall', False),
     ('k', 't-halls', "the north road's academy halls' ground (the building academy-hall-rich stands on it)", 0, 'meadow', 'open', False),
     ('F', 't-ward', 'the ward line and its field', 4, 'meadow', 'parapet', True),
@@ -149,7 +151,8 @@ for c, r in GROVES:
 # the start, the yard, the cistern
 rect('H', 10, -148, 58, -116); rect('H', 12, -110, 38, -86)
 disc('Y', YC, 28); disc('p', (YC[0], YC[1] + 2), 19)
-disc('G', (165, -104), 36, only='ARG'); disc('K', (165, -104), 28, only='G')
+# the basin's radius leaves the rim 3 u or more between its steps and the academy's ranges (why: code/2026-12-17-stand-in-blocks-warn)
+disc('G', (165, -104), 36, only='ARG'); disc('K', (165, -104), 24, only='G')
 # the campus: placeholders for the academy's buildings, and the pylons
 # the north road's two halls, west of it either side of the road to the yard: real buildings from the kit (the objects
 # hall-1 and hall-2); the one south of the yard road is low, as the camera looks north over it onto the road
@@ -164,8 +167,12 @@ disc('B', (-272, -108), 12, only='A')
 # the academy's wing on the cistern's rise, east of the courtyard: real buildings (range-academy), each on flat ground of
 # its own ('k'); campus_buildings() below turns each rect into a building, its front to the nearest road and its
 # storeys climbing with distance from it (the camera looks north, so the one nearest the road is the lowest) (why: code/2026-12-17-stand-in-blocks-warn)
-CAMPUS = [(192, -104, 12, 8), (188, -88, 12, 8), (176, -78, 12, 8)]   # x, y, w, h (u)
-for x, y, w_, h_ in CAMPUS: rect('k', x, y, x + w_, y + h_, only='AG')
+CAMPUS = [(192, -94, 24, 8), (176, -78, 24, 8)]   # x, y, w, h (u): the range up the rise, the range by the road
+# between them a yard of the start court's flags, before the front one an apron of setts down to the road; lawn round
+# both. Painted first, the halls' ground over them, so each floor runs a little under the ranges' walls. The yard stops
+# on the cistern's rim, clear of the basin
+rect('c', 186, -88, 216, -76, only='AGz'); rect('a', 172, -70, 204, -65, only='AGz')
+for x, y, w_, h_ in CAMPUS: rect('k', x, y, x + w_, y + h_, only='AGzca')
 for i in range(9):
     px = 2 * round((-170 + 43 * i) / 2); rect('q' if i in (4, 5, 6) else 'P', px - 2, -218, px, -216)
 
@@ -223,7 +230,7 @@ def campus_buildings(rects, road='R', piece='range-academy'):
     near = min(d for d, _ in found)
     out = []
     for k, (d, (x, y, w_, h_, mx, my, front)) in enumerate(found, 1):
-        length = (w_ if front in 'NS' else h_) / G   # corners along the front
+        length = (w_ if front in 'NS' else h_) / G * 1.2   # metres along the front (a range's length is in metres, building_range.py)
         out.append({'kind': 'building', 'id': f'campus-{k}', 'building': piece, 'at': [cx(mx), cy(my)], 'front': front,
                     'range': {'length': length, 'storeys': 2 if d == near else 3},
                     'name': f"the academy's wing on the cistern's rise: {'its front range, by the road' if d == near else 'a range climbing the rise behind'}"})

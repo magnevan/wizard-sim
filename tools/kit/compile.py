@@ -29,6 +29,11 @@ from fences import fences  # noqa: E402  (walls and fences drawn as runs: fences
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KIT = json.load(open(os.path.join(HERE, 'kit.json'), encoding='utf-8'))
+import stone_styles  # noqa: E402
+# stone ground laid stone by stone (tess_layout.py LAID), and stone ground drawn as one flat colour (kit-render.ts FLOOR):
+# the flat kind is a stand-in, a compile warning (why: code/2026-12-17-stand-in-blocks-warn)
+LAID_STONE = ('road', 'cobble', 'weathered', *stone_styles.STYLES)
+FLAT_STONE = ('paving', 'plaza', 'plinth')
 RISE, GOING = 0.15, 0.5          # m per step, u per tread (kit.json connector.flight)
 RAMP_GRADE, M_PER_U = 0.1, 0.6   # a ramp's default rise over run (a flight with style ramp: a sloped road), metres per u
 CLIFF_MIN = 2.0                  # m: an open edge dropping this far is a cliff (cliff.face): out over the sea (water, or the rock and sand at its edge), set back over other ground
@@ -547,7 +552,17 @@ def buildings(objs, floor_u, T, G, err, label):
         if o.get('range') is not None:
             bad = range_problem(doc, o['range'])
             if bad: err('building-range', f"{label(o)}: {bad}; placed as its file stands", o.get('at'), [o['id']])
-            else: doc = range_of(doc, o['range'])
+            else:
+                # a length (metres) shorter than the file's ends and 30% of its middle is clamped there (range_of): the
+                # range stands longer than asked, so whatever was laid out round it no longer fits
+                if o['range'].get('length') is not None:
+                    xs0 = [p[0] for v in doc['volumes'] if len(v.get('poly') or []) >= 3 for p in v['poly']]
+                    x0, x1 = (doc['range'].get('stretch') or (min(xs0), max(xs0)))
+                    least = (max(xs0) - min(xs0) - 0.7 * (x1 - x0)) * doc.get('cell', 1.0)
+                    if o['range']['length'] < least - 1e-3:
+                        err('building-range', f"{label(o)}: range.length {o['range']['length']:g} m is shorter than {o.get('building')} can stand ({least:.1f} m: its ends and 30% of its middle); it stands {least:.1f} m long",
+                            o.get('at'), [o['id']], 'warning')
+                doc = range_of(doc, o['range'])
         cell = doc.get('cell', 1.0)
         own = [v for v in doc['volumes'] if len(v.get('poly') or []) >= 3]
         # centred on its own volumes (place.ts footprint); its features' ground parts (a porch, a tower, a pavilion) join them
@@ -1637,6 +1652,11 @@ def compile_scene(sc):
                 c = g.representative_point()
                 err('stand-in', f"{T[ch].get('name', ch)} at ({c.x:.1f},{c.y:.1f}): a block of {g.area * G * G:.0f} sq u stands in for a building; place the building (a range piece or a building file) and paint the ground under it",
                     (c.x, c.y), [gid[ch]], 'warning')
+        # and stone ground the renderer draws as one flat colour (no stones laid: tess_layout.py LAID) stands in for paving
+        if T[ch]['mat'] in FLAT_STONE and T[ch].get('walk', True):
+            c = max(geoms, key=lambda g: g.area).representative_point()
+            err('stand-in', f"{T[ch].get('name', ch)} at ({c.x:.1f},{c.y:.1f}): {T[ch]['mat']} is drawn as one flat colour; give it a laid stone ({', '.join(LAID_STONE)})",
+                (c.x, c.y), [gid[ch]], 'warning')
     counts = {}
     for it in inst: counts[it['p']] = counts.get(it['p'], 0) + 1
     # ---- a blocking plant in a gateway, or within 1 u of a door, a stair's head or foot: warn (planting.py keeps clear

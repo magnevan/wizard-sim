@@ -184,7 +184,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Content pipeline
 
-- 2026-12-17 · [A roof block standing in for a building is a compile warning; the campus at A-09 is three academy ranges](code/2026-12-17-stand-in-blocks-warn.md)
+- 2026-12-17 · [Stand-in blocks and flat stone floors are compile warnings; the campus at A-09 is two academy ranges](code/2026-12-17-stand-in-blocks-warn.md)
 - 2026-12-16 · [The battery dressed by the court's formal style; one vine per wall section across dressings](code/2026-12-16-battery-dressed.md)
 - 2026-12-16 · [A gatehouse on a road under the camera is a tower and lodge, a low pier, and two arched screens splayed between them](code/2026-12-16-gatehouse-splayed-screens.md)
 - 2026-12-16 · [Greybox lamps ship as the made lamp; a greybox piece left in a room is a warning](code/2026-12-16-greybox-lamps-made.md)

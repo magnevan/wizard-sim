@@ -191,6 +191,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Content pipeline
 
 - 2026-12-17 · [The battery's killing ground: a trampled meadow with lanes worn by rule](code/2026-12-17-killing-ground.md)
+- 2026-12-17 · [Standing pieces keep out of the ways](code/2026-12-17-pieces-in-the-way.md)
 - 2026-12-17 · [Road junctions are rounded by rule](code/2026-12-17-road-junction-fillets.md)
 - 2026-12-17 · [Scattered grown trees keep the planting recipe's room](code/2026-12-17-scatter-grown-trees.md)
 - 2026-12-17 · [An open paved square's margins dressed by rule: clumps of stores at the wall foot](code/2026-12-17-square-margins.md)

@@ -68,3 +68,7 @@ STYLES = {
         wear=dict(edge=1.2, patch=3.5, dirt=0.86, loose=0.01, gone=0.6),
         look=[0.5, 1.2, 0.8, 0.6, 0.7, 0.0, 1.0, 0.08, 0.6, 0.6, 0.3, 0.6]),
 }
+
+# every floor laid stone by stone (tess_layout.py lays these; compile.py LAID_STONE warns on the flat rest). Kept here,
+# free of Pillow, so the compiler and the CI tests can read it without tess_layout's imports.
+LAID = ('road', 'cobble', 'weathered', *STYLES)

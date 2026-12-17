@@ -4,6 +4,7 @@ import os, sys, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import compile as kc  # noqa: E402
+import stone_styles  # noqa: E402
 
 
 def compiled(piece):
@@ -54,8 +55,10 @@ class Greybox(unittest.TestCase):
         self.assertEqual(found(14.4), [])
 
     def test_the_laid_stones_are_tess_layouts(self):
-        import tess_layout
-        self.assertEqual(set(kc.LAID_STONE), set(tess_layout.LAID))
+        # tess_layout takes its LAID from stone_styles (no Pillow there, so this runs in CI); check it does, by source
+        src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tess_layout.py'), encoding='utf-8').read()
+        self.assertIn('LAID = stone_styles.LAID', src)
+        self.assertEqual(set(kc.LAID_STONE), set(stone_styles.LAID))
 
     def test_every_made_piece_exists(self):
         for name, pc in kc.KIT['pieces'].items():

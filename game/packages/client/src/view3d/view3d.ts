@@ -30,10 +30,11 @@ import { Bodies3D } from './bodies';
 import { Spells3D } from './spells3d';
 import { setGrade } from './fx/stage';
 import { Hud3D } from './hud3d';
-import { onOption, opt, optNum, optOn } from '../dev-options';
+import { onOption, opt, optNum, optOn, setOpt } from '../dev-options';
 import { lastInfusionTakes } from '../audio/recipes';
 import { prof } from '../profiler';
 import { censusOf, DrawCount, tag, type Census } from '../census';
+import { CostSwitches } from '../cost-switches';
 
 export interface View3DOptions {
   /** Draw the kit's fitted models and textures (false: its greybox placeholders, quick to load). */
@@ -110,6 +111,8 @@ export class View3D implements GameView {
   private lastDraw = 0;
   private def: RoomDef | null = null;
   private bufSize = new THREE.Vector2();
+  /** The F7 panel's hide and off switches (cost-switches.ts), in force during render(). */
+  readonly switches: CostSwitches;
   /** The last frame's render time (ms) and renderer.info. */
   renderMs = 0;
   info = { calls: 0, triangles: 0 };
@@ -148,6 +151,16 @@ export class View3D implements GameView {
     for (const c of this.scene.children) if ((c as THREE.Light).isLight || c === this.sun.target) tag(c, 'lamps');
     tag(this.lampGlow, 'lamps'); tag(this.bodies.group, 'bodies'); tag(this.folk.group, 'bodies'); tag(this.batteryView.group, 'props');
     tag(this.spells.lightRoot, 'effects'); tag(this.spells.stage.scene, 'effects'); tag(this.spells.stage.distort, 'effects');
+    // the sun and the sky's light light everything: hiding lamps leaves them
+    for (const c of this.scene.children) if (((c as THREE.Light).isLight && !(c as THREE.PointLight).isPointLight) || c === this.sun.target) c.userData.keep = true;
+    let was = { groundbake: null as string | null, msaa: 4, pr: 1 };
+    this.switches = new CostSwitches(() => [this.scene, this.spells.stage.scene, this.spells.stage.distort], {
+      shadows: (off) => { this.renderer.shadowMap.autoUpdate = !off; },
+      effects: (off) => { this.spells.stage.noEffects = off; },
+      groundbake: (off) => { if (off) { was = { ...was, groundbake: opt('groundbake') }; setOpt('groundbake', '0', false); } else setOpt('groundbake', was.groundbake, false); },
+      msaa: (off) => { if (off) { was = { ...was, msaa: this.spells.stage.samples }; this.spells.stage.samples = 0; } else this.spells.stage.samples = was.msaa; },
+      scale: (off) => { if (off) { was = { ...was, pr: this.renderer.getPixelRatio() }; this.renderer.setPixelRatio(was.pr / 2); } else this.renderer.setPixelRatio(was.pr); },
+    });
     setGrade(optNum('grade', 0)); onOption('grade', () => setGrade(optNum('grade', 0)));
     for (const k of ['mood', 'nightlevel', 'lamps', 'carry', 'moonshadow'] as const) onOption(k, () => { if (this.kit.name) { this.setMood(); this.spells.stage.rewarm(); } });
   }
@@ -452,7 +465,8 @@ export class View3D implements GameView {
     if (this.opts.noRender) return;
     const t0 = performance.now();
     this.renderer.info.reset();
-    this.spells.render(this.renderer, this.scene, this.camera.cam);
+    this.switches.begin();
+    try { this.spells.render(this.renderer, this.scene, this.camera.cam); } finally { this.switches.end(); }
     this.renderMs = performance.now() - t0;
     this.info = { calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles };
   }

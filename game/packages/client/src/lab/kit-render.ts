@@ -33,6 +33,7 @@ import { smokeMesh, type SmokeSpec } from './kit-smoke';
 import { kerbRows, KERB_ROUND, KERB_W, type KerbSeg } from './kit-road';
 import { LAWN_VARY, STONE_MATS, STONE_PAINT, STONE_U, WORN, stoneDecl, stoneFrag } from './kit-stones';
 import { STONE_STYLES } from './stone-styles';
+import { ironLantern, sharedLightGeometry, wellCrystal } from './kit-lights';
 import { basinJoints, buildGround, cliffScree, type Scree, cloudify, groundFields, footGrass, GROUND_U, GROUND_VER, marginGrass, setGroundArt, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
 import { advanceWeather, WIND_TIME } from './weather';
 import { BAKE_LAYER, CACHE_GLSL, CACHE_U } from './ground-cache';
@@ -1076,6 +1077,11 @@ function piece(it: Inst): THREE.Group | null {
     const slot = k.overgrowth && it.src ? overgrowthSlot(it.src, k.overgrowth.level ?? 1) : undefined;
     if (slot !== undefined) { const v = cageOvergrowth(k.overgrowth!, seedOf(it), slot); v.scale.setScalar(M); v.position.y = y; g.add(v); }
     if (art(g, kind, 0, y)) {
+      if (kind === 'battery-well') {   // its crystal lit (kit-lights.ts), the well's state dims it (view3d/battery.ts)
+        g.updateMatrixWorld(true);
+        const o = g.children[g.children.length - 1], b = new THREE.Box3().setFromObject(o).applyMatrix4(g.matrixWorld.clone().invert());
+        wellCrystal(g, b.min.y, b.max.y - b.min.y, Math.max(b.max.x - b.min.x, b.max.z - b.min.z));
+      }
       if (slot !== undefined) coreGlow(g.children[g.children.length - 1], g, k.overgrowth!, slot, M);   // its core dark till cleared
       if (k.shade) { const sh = groundShade((k.shade / 2) * M); sh.position.y += y; g.add(sh); } return g; }
     const [w, d] = k.footprint ?? [2, 2], H = yOf(k.height ?? 4), P = yOf(0.35);
@@ -1422,6 +1428,7 @@ function dressPiece(it: Inst, kind: string): THREE.Group {
     for (const slot of stack) {
       const part = String(parts[slot] ?? ''), y0 = topOf(g) - sink, before = g.children.length;
       sink = 0;
+      if (slot === 'lantern' && kind === 'lamp') { ironLantern(g, y0); continue; }   // a street lamp's lantern: iron, lit (kit-lights.ts)
       if (!art(g, part, 0, y0)) {
         if (PLANT_PARTS[part]) { growInto(g, PLANT_PARTS[part], seedOf(it), y0); continue; }   // a plant grown in code (foliage)
         // a stand-in in the slot's proportions (share of the width, share of the height, shape) until the part is made
@@ -2627,5 +2634,6 @@ export function groundPlane(data: KitData): THREE.Mesh {
 export function disposeKit(g: THREE.Object3D) {
   const shared = new Set<THREE.BufferGeometry>();
   for (const a of Object.values(ART)) a.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) shared.add(m.geometry); });
+  for (const geo of sharedLightGeometry()) shared.add(geo);
   g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.geometry && !shared.has(m.geometry)) m.geometry.dispose(); });
 }

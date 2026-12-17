@@ -22,7 +22,7 @@
     {"id": "t-halls", "glyph": "k", "name": "the north road's academy halls' ground (the building academy-hall-rich stands on it)", "h": 0, "mat": "meadow", "edge": "open", "walk": false},
     {"id": "t-ward", "glyph": "F", "name": "the ward line and its field", "h": 4, "mat": "meadow", "edge": "parapet"},
     {"id": "t-pylon", "glyph": "P", "name": "the pylons", "h": 10, "mat": "roof", "edge": "wall", "walk": false},
-    {"id": "t-battery", "glyph": "T", "name": "the battery", "h": 6, "mat": "setts", "edge": "parapet"},
+    {"id": "t-battery", "glyph": "T", "name": "the battery", "h": 6, "mat": "sandsetts", "edge": "parapet"},
     {"id": "t-battery-wall", "glyph": "t", "name": "the battery's wall", "h": 9, "mat": "roof", "edge": "wall", "walk": false},
     {"id": "t-wheel", "glyph": "L", "name": "the wheel house's ledge in the gorge", "h": -10, "mat": "rock", "edge": "open"},
     {"id": "t-wheel-house", "glyph": "w", "name": "the wheel house", "h": -5, "mat": "roof", "edge": "wall", "walk": false},

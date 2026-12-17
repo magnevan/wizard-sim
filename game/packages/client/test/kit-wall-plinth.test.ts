@@ -91,7 +91,7 @@ describe('scene findings read bridge tails without a built kit', () => {
   });
 });
 
-describe("a ramp's open side ends in a pier, a kerb riding the slope past it", () => {
+describe("a ramp's open side ends in a pier, the coping riding the slope on past it to a foot pier", () => {
   // a ramp side along plan y, t 0..20, its wall's outer face at c = 10 u (out toward +c), the paving falling 3 m to 0 at t 20
   const P = (c: number, t: number, z: number): V3 => [c * 0.6, t * 0.6, z];
   const top = (t: number) => 3 - 0.15 * Math.min(20, Math.max(0, t)), cOut = 10, cin = 9, cpo = 10.1, th = 0.16, floor = 0;
@@ -102,7 +102,8 @@ describe("a ramp's open side ends in a pier, a kerb riding the slope past it", (
     const f = build(), b = f.block!;
     for (let t = 0; t <= f.copeEnd; t += 0.05) expect(top(t) - 0.02).toBeGreaterThanOrEqual(ph + WALL_PLINTH.under - 1e-6);
     // (wall points over the paving past the pier: none; the plinth, the pier's base and nothing else is the wall stone here)
-    const past = f.wall.flatMap((x) => x.pts).filter((p) => along(p) > b.t + RAMP_FOOT.block / 2 + RAMP_FOOT.pierBase / 0.6 + 1e-6);
+    const toe = 20 - RAMP_FOOT.footBlock - RAMP_FOOT.footStep / 0.6 - 1e-6;
+    const past = f.wall.flatMap((x) => x.pts).filter((p) => along(p) > b.t + RAMP_FOOT.block / 2 + RAMP_FOOT.pierBase / 0.6 + 1e-6 && along(p) < toe);
     expect(past).toEqual([]);
   });
   test("the pier stands on the ground up to over the coping's end, wider than the plinth", () => {
@@ -113,12 +114,21 @@ describe("a ramp's open side ends in a pier, a kerb riding the slope past it", (
     expect(b.top).toBeGreaterThan(top(f.copeEnd) + th);
     expect(Math.max(...f.wall.flatMap((x) => x.pts).map(across))).toBeGreaterThan(cOut + WALL_PLINTH.out / 0.6);
   });
-  test('past the pier a kerb rides the paving down to the ground, a little over it', () => {
-    const f = build(), b = f.block!;
-    const kerbTops = f.cope.filter((x) => x.out[2] === 1).flatMap((x) => x.pts).filter((p) => along(p) > b.t + RAMP_FOOT.block / 2 + 0.01 && p[2] > top(along(p)) + 0.01);
-    expect(kerbTops.length).toBeGreaterThan(0);
-    for (const p of kerbTops) expect(p[2] - Math.max(floor, top(along(p)))).toBeCloseTo(RAMP_FOOT.kerb, 6);
-    expect(Math.max(...kerbTops.map(along))).toBeCloseTo(20, 6);
+  test('past the pier the same coping rides the paving down into a foot pier on the ground', () => {
+    const f = build(), b = f.block!, f0 = 20 - RAMP_FOOT.footBlock;
+    const tops = f.cope.filter((x) => x.out[2] === 1).flatMap((x) => x.pts).filter((p) => along(p) > b.t + RAMP_FOOT.block / 2 + 0.01 && along(p) < f0 + 0.2 && p[2] < top(along(p)) + th + 0.01);
+    expect(tops.length).toBeGreaterThan(0);
+    for (const p of tops) expect(p[2] - top(along(p))).toBeCloseTo(th, 6);
+    expect(Math.max(...tops.map(along))).toBeGreaterThan(f0);   // (into the foot pier)
+    // the foot pier: its base of the walls' stone from under the ground, its shaft and cap over the coping, on the lawn
+    const footWall = f.wall.flatMap((x) => x.pts).filter((p) => along(p) > f0 - 0.2);
+    expect(Math.min(...footWall.map((p) => p[2]))).toBeLessThanOrEqual(floor);
+    const footTop = Math.max(...f.cope.flatMap((x) => x.pts).filter((p) => along(p) > f0 - 0.2).map((p) => p[2]));
+    expect(footTop).toBeGreaterThanOrEqual(floor + RAMP_FOOT.footH);
+    expect(footTop).toBeGreaterThan(top(f0) + th);
+    // and no light stone stands on the wall's face below the coping (one wall stone down to the lawn)
+    const face = f.cope.filter((x) => x.out[0] === 1).flatMap((x) => x.pts).filter((p) => along(p) > b.t + RAMP_FOOT.block / 2 + 0.2 && along(p) < f0 - 0.2);
+    for (const p of face) expect(p[2]).toBeGreaterThanOrEqual(top(along(p)) - 0.02 - 1e-6);
   });
   test("no pier where the rail ends on a wall's pier", () => {
     const g = build(false);

@@ -2067,19 +2067,20 @@ export function wallPlinth(P: (c: number, t: number, z: number) => V3, c: number
   );
   return faces;
 }
-/** A ramp's foot on its open side: u the end pier runs along, m its top stands over the coping's, u it stands proud of the coping's inner side, m its plinth-course base stands out round the plinth, m the low kerb past it stands over the paving, m it is wide (in from the wall's face), m its outer face runs down (to the ground where the wall is lower), m it stands proud of the wall. */
-export const RAMP_FOOT = { block: 0.6, rise: 0.08, proud: 0.05, pierBase: 0.05, kerb: 0.08, kerbW: 0.2, deep: 0.3, lip: 0.03 };
+/** A ramp's foot on its open side: u the end pier runs along, m its top stands over the coping's, u it stands proud of the coping's inner side, m its plinth-course base stands out round the plinth; m the coping past it is wide (in from the wall's face), m it stands proud of the wall; the foot pier at the toe: u along, m its shaft's least height, m its base course's height, m the base steps out, m its shaft stands proud of the wall, m its cap, m the cap overhangs. */
+export const RAMP_FOOT = { block: 0.6, rise: 0.08, proud: 0.05, pierBase: 0.05, copeW: 0.34, lip: 0.03, footBlock: 0.7, footH: 0.48, footBase: 0.14, footStep: 0.05, footProud: 0.08, cap: 0.06, capOver: 0.025 };
 /**
  * A ramp's open side at its foot, as a builder would end it: the sloped coping stops where its underside comes down to
  * WALL_PLINTH.under over the plinth's top, into an end pier standing on the ground (its base the plinth course wrapped
  * round it, its shaft in the dressed stone, its top a little over the coping's). The level plinth runs from the head
- * and ends into the pier; past it the side wall stands on the ground with no plinth, under a low kerb of the dressed
- * stone (RAMP_FOOT.kerb over the paving) that rides the slope down to the lawn. So nothing level runs on beside the
+ * and ends into the pier; past it the side wall stands on the ground with no plinth, its face the walls' masonry down to
+ * the lawn, under the same slender coping riding the slope on into a low foot pier on the lawn at the toe (a stepped
+ * base course of the walls' stone, a dressed shaft and cap). So nothing level runs on beside the
  * falling paving and nothing sloped runs through the plinth. With no own end at the foot (`ownEnd` false: the rail
  * meets a wall's pier there) or a slope that never comes down to the plinth, the coping runs the full length and the
  * plinth ends under it. P, top, sg, a, o as wallPlinth's; cOut the wall's outer face, cin..cpo the coping's span
  * across, th its thickness (m), tStart..tEnd its run (u). Returns the masonry faces, the dressed stone's (coping, pier
- * shaft, kerb), where the coping ends, and the pier (its middle t, its top m) if any.
+ * shafts and caps, the coping past the pier), where the upper coping ends, and the pier (its middle t, its top m) if any.
  * why: code/2026-12-17-ramp-foot-one-piece
  */
 export function rampFoot(P: (c: number, t: number, z: number) => V3, top: (t: number) => number, sg: number, cOut: number, cin: number, cpo: number, th: number,
@@ -2116,19 +2117,25 @@ export function rampFoot(P: (c: number, t: number, z: number) => V3, top: (t: nu
   box(cope, ki, across(WALL_PLINTH.out - 0.02), b0, b1, ph - 0.01, bt);
   const ring = (c0: number, c1: number, t0: number, t1: number) => WALL_FEET.push({ pts: [P(c0, t0, 0), P(c1, t0, 0), P(c1, t1, 0), P(c0, t1, 0)].map((q): Pt => [q[0], q[1]]), h: floor, lap: false });
   ring(cOut, across(WALL_PLINTH.out + pb), b0 - pb / 0.6, b1 + pb / 0.6);
-  // past it: a low kerb of the dressed stone riding the slope down to the ground on the side wall's top
-  const slopeT = (top(tStart) - top(tEnd)) / Math.max(1e-6, (tEnd - tStart) * 0.6), slopeK = Math.hypot(1, slopeT), kh = RAMP_FOOT.kerb, kin = cOut - (sg * RAMP_FOOT.kerbW) / 0.6, kpo = cOut + (sg * RAMP_FOOT.lip) / 0.6, kd = (t: number) => Math.max(floor - 0.02, top(t) - RAMP_FOOT.deep), N = 8, kt = (t: number, dz: number) => Math.max(floor, top(t)) + dz;
-  for (let k = 0; k < N; k++) {
-    const ta = b1 - 0.05 + ((tEnd - b1 + 0.05) * k) / N, tb = b1 - 0.05 + ((tEnd - b1 + 0.05) * (k + 1)) / N;
-    // (the kerb a narrow stone on the wall's outer edge; the ramp's paving runs on to it; its sides laid along the slope)
-    const sv = (t: number, dz: number): [number, number] => [(t * 0.6 - (kt(t, 0) + dz) * slopeT) / slopeK, dz / slopeK];   // (u down the slope, v square to it: joints square to the slope)
-    cope.push({ pts: [P(kin, ta, kt(ta, kh)), P(kpo, ta, kt(ta, kh)), P(kpo, tb, kt(tb, kh)), P(kin, tb, kt(tb, kh))], out: [0, 0, 1] },
-      // (its outer face a little proud of the wall and RAMP_FOOT.deep deep, down to the ground where the wall is lower: a small lip
-      // casting a thin line, and no dark sliver of wall under it near the toe)
-      { pts: [P(kpo, ta, kd(ta)), P(kpo, tb, kd(tb)), P(kpo, tb, kt(tb, kh)), P(kpo, ta, kt(ta, kh))], out: o3, uv: [sv(ta, kd(ta) - kt(ta, 0)), sv(tb, kd(tb) - kt(tb, 0)), sv(tb, kh), sv(ta, kh)] },
-      { pts: [P(kin, ta, kt(ta, -0.02)), P(kin, tb, kt(tb, -0.02)), P(kin, tb, kt(tb, kh)), P(kin, ta, kt(ta, kh))], out: [-o3[0], -o3[1], 0], uv: [sv(ta, -0.02), sv(tb, -0.02), sv(tb, kh), sv(ta, kh)] });
+  // past it: the same slender coping rides the slope on down the side wall (its face the walls' masonry all the way to
+  // the lawn, no second stone under it) into a low foot pier standing on the lawn at the toe: a stepped base course of
+  // the walls' stone, a dressed shaft and cap
+  const F = RAMP_FOOT, f1 = tEnd, f0 = tEnd - F.footBlock;
+  if (f0 > b1 + 0.3) {
+    const q = (c: number, t: number, dz: number) => P(c, t, top(t) + dz);
+    const slopeT = (top(tStart) - top(tEnd)) / Math.max(1e-6, (tEnd - tStart) * 0.6), slopeK = Math.hypot(1, slopeT);
+    const cv = (t: number, dz: number): [number, number] => [(t * 0.6 - (top(t) + dz) * slopeT) / slopeK, dz / slopeK];   // (joints square to the slope)
+    // (slender: F.copeW m wide over the wall's outer edge, F.lip proud of its face; the ramp's paving runs on to it)
+    const ca = b1 - 0.1, cb = f0 + 0.1, ci = across(-F.copeW), co = across(F.lip);
+    cope.push({ pts: [q(ci, ca, th), q(co, ca, th), q(co, cb, th), q(ci, cb, th)], out: [0, 0, 1] },
+      { pts: [q(co, ca, -0.02), q(co, cb, -0.02), q(co, cb, th), q(co, ca, th)], out: o3, uv: [cv(ca, -0.02), cv(cb, -0.02), cv(cb, th), cv(ca, th)] },
+      { pts: [q(ci, ca, -0.02), q(ci, cb, -0.02), q(ci, cb, th), q(ci, ca, th)], out: [-o3[0], -o3[1], 0], uv: [cv(ca, -0.02), cv(cb, -0.02), cv(cb, th), cv(ca, th)] });
+    const st = F.footStep / 0.6, sTop = floor + F.footBase, shTop = Math.max(top(f0) + th + F.rise, floor + F.footH), fo = across(F.footProud), fi = ci - sg * RAMP_FOOT.proud;
+    box(wall, fi - sg * st, fo + sg * st, f0 - st, f1 + st, z0, sTop);
+    box(cope, fi, fo, f0, f1, sTop - 0.01, shTop);
+    box(cope, fi - sg * F.capOver / 0.6, fo + sg * F.capOver / 0.6, f0 - F.capOver / 0.6, f1 + F.capOver / 0.6, shTop - 0.005, shTop + F.cap);
+    ring(fi - sg * st, fo + sg * st, f0 - st, f1 + st);
   }
-  cope.push({ pts: [P(kin, tEnd, floor - 0.02), P(kpo, tEnd, floor - 0.02), P(kpo, tEnd, kt(tEnd, kh)), P(kin, tEnd, kt(tEnd, kh))], out: down });
   ring(cOut, across(0.03), b1, tEnd);   // (the side wall's own foot past the pier)
   return { wall, cope, copeEnd: b0 + 0.1, block: { t: (b0 + b1) / 2, top: bt } };   // (the coping's end inside the pier: no shared face)
 }

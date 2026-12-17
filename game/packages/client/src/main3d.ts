@@ -156,6 +156,7 @@ async function boot(): Promise<void> {
     recording: () => benchRec?.ticks ?? null,
     census: () => view.census(),
     draws: () => view.drawCount,
+    switches: () => view.switches,
   }, optOn('prof'));
 
   const inputsFor = (): PlayerInput[] => {

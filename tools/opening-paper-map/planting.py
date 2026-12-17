@@ -100,6 +100,26 @@ STRETCHES = [
              dict(kind='groves', side='far', line=[(-8, -154), (-52, -154)], ground=('F',), off=0.0, every=19.0, phase=2.0, size=2,
                   slide=4.0, back=4.0),
          ]),
+    # the two empty walks of the route review (walk-2026-12-17): walk A from the court's east gate past the cistern road's
+    # junction, and the shore walk down from the infirmary to the battery road's ramps. Groves on the far side (walk A: drifts on
+    # the near side; the shore's east strip is too narrow for them, between the road and its wall); the field walls, lamps and benches are greybox.py's
+    dict(id='s-gate-east', name="walk A east of the court: the gate to the gorge lawn", built=True, seed=21,
+         line=[(109, -47), (160, -62)],
+         # the junction with the cistern road; its lamps and bench
+         keep=[((109, -51), 8), ((117, -42), 7)],
+         # the walked line, 3 u each side: from the court's east kerb straight on east, then along the paving's south edge (the route cuts the curve)
+         lanes=[(94, -50, 136, -44), (134, -55, 152, -46), (150, -62, 172, -52)],
+         rules=[
+             dict(kind='groves', side='far', off=12.0, every=15.0, phase=10.0, slide=6.0, back=6.0),
+             dict(kind='borders', side='near', off=6.0, length=(5.0, 8.0), gap=(8.0, 12.0), step=1.7, phase=2.0),
+         ]),
+    dict(id='s-shore', name='the shore walk from the infirmary to the battery road', built=True, seed=22,
+         line=[(363, 55), (388, 22), (390, -48)],
+         # the widening and its bench; the standing stone's ground; the ramps' foot
+         keep=[((390, -5), 6), ((374, -6), 4), ((390, -46), 6)],
+         rules=[
+             dict(kind='groves', side='west', ground=('E',), off=9.0, every=22.0, phase=6.0, size=2, slide=6.0, back=6.0),
+         ]),
     dict(id='s-bridge', name='walk A at the gorge: the bridge and the ramp', built=True, seed=13,
          line=[(160, -62), (225, -58), (260, -58), (260, -50)],
          # the bridge tower's view from the road (its footprint itself is kept clear as a set piece); the lookout over the ramp

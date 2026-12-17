@@ -1394,6 +1394,42 @@ let FEET: readonly { x: number; y: number; h: number; nx: number; ny: number; s?
 /** The steps' feet (kit-steps.ts stepRuns: x, y in u, h the lower floor's height in metres, (nx, ny) the way out), grown by marginGrass where they meet a lawn. */
 export function setStepFeet(list: readonly { x: number; y: number; h: number; nx: number; ny: number; s?: number }[]) { FEET = list; }
 /** Raised grass fans along the margins of the last ground map (buildGround first), and the joint weeds; null where there are none. */
+/** u: how far a grass card's root keeps from a masonry foot (setMasonryFeet), so its blades don't rise out of the stone. */
+export const MASONRY_CLEAR = 0.2;
+let MASONRY: { pts: [number, number][]; x0: number; y0: number; x1: number; y1: number }[] = [];
+/** The outlines (u, in plan) of masonry standing on the ground that the ground map doesn't know (kit-drawn walls' plinths: kit-render WALL_FEET). */
+export function setMasonryFeet(polys: readonly (readonly (readonly [number, number])[])[]) {
+  MASONRY = polys.filter((p) => p.length >= 3).map((p) => {
+    const pts = p.map((q): [number, number] => [q[0], q[1]]);
+    return { pts, x0: Math.min(...pts.map((q) => q[0])), y0: Math.min(...pts.map((q) => q[1])), x1: Math.max(...pts.map((q) => q[0])), y1: Math.max(...pts.map((q) => q[1])) };
+  });
+}
+/** Whether (x, y) (u) lies in a masonry foot or within `pad` of one. */
+export function inMasonry(x: number, y: number, pad = MASONRY_CLEAR): boolean {
+  for (const m of MASONRY) {
+    if (x < m.x0 - pad || x > m.x1 + pad || y < m.y0 - pad || y > m.y1 + pad) continue;
+    let on = false, d = Infinity;
+    for (let i = 0, j = m.pts.length - 1; i < m.pts.length; j = i++) {
+      const [ax, ay] = m.pts[j], [bx, by] = m.pts[i];
+      if ((by > y) !== (ay > y) && x < ((ax - bx) * (y - by)) / (ay - by) + bx) on = !on;
+      const ex = bx - ax, ey = by - ay, l2 = ex * ex + ey * ey, t = l2 ? Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / l2)) : 0;
+      d = Math.min(d, Math.hypot(x - ax - ex * t, y - ay - ey * t));
+    }
+    if (on || d < pad) return true;
+  }
+  return false;
+}
+/** Drops the cards (roots x, y, z with z the plan's second axis; fans three each, the first its width u) rooted in masonry or within MASONRY_CLEAR and half their width of it, in place. */
+export function keepOutOfMasonry(roots: number[], fans: number[]) {
+  if (!MASONRY.length) return;
+  let w = 0;
+  for (let k = 0; k < roots.length / 3; k++) {
+    if (inMasonry(roots[k * 3], roots[k * 3 + 2], MASONRY_CLEAR + fans[k * 3] / 2)) continue;   // (a wide clump keeps half its width off too)
+    for (let c = 0; c < 3; c++) { roots[w * 3 + c] = roots[k * 3 + c]; fans[w * 3 + c] = fans[k * 3 + c]; }
+    w++;
+  }
+  roots.length = fans.length = w * 3;
+}
 export function marginGrass(): THREE.Mesh | null {
   const F = FIELDS;
   if (!F || !GROUND_U.grTuftOn.value) return null;
@@ -1503,6 +1539,9 @@ export function marginGrass(): THREE.Mesh | null {
     roots.push(wd.x, wd.h * UPM, wd.y);
     fans.push(wd.s, wd.s * (0.65 + 0.3 * hash(wd.x, wd.y + 6.6)), hash(wd.x + 2.2, wd.y) > 0.5 ? sp : -sp - 0.0001);
   }
+  // never rooted in masonry: a kit-drawn wall's plinth (wallPlinth) stands out over the lawn, which the ground map
+  // doesn't know, so a card rooted there pokes up through the stone
+  keepOutOfMasonry(roots, fans);
   const n = roots.length / 3;
   if (!n) return null;
   const quad = new THREE.InstancedBufferGeometry();

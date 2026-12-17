@@ -20,7 +20,7 @@ Output (x, y and lengths in u, heights in metres): {G, size, floors, instances, 
   midpoint, in corners) and o (the id of an edge override on it, if any).
 The greybox page (game/.../lab/kit3d.ts) and the map editor (game/.../editor/) draw it. Scene format: tools/kit/README.md.
 """
-import itertools, json, math, os, re, runpy, sys
+import itertools, json, math, os, random, re, runpy, sys
 from shapely.geometry import Polygon, Point, LineString
 from shapely.ops import unary_union
 
@@ -96,20 +96,28 @@ def blocking(piece):
 
 
 def crown_disc(it, G):
-    """A tree's crown as a ragged disc in cells (the forest floor under the heart of it), or None for anything but a tree. A grown
-    tree's reach as planting.py crown() measures it (0.6 m to the u); a modelled one's shade or footprint."""
+    """A tree's forest floor in cells: a ragged patch under the heart of its crown, its size varied per tree (0.45 to 0.8
+    of the reach) and set a little off the trunk, with one to three bites of grass in it; or None for anything but a
+    tree. Returns (patch, bites). A grown tree's reach as planting.py crown() measures it (0.6 m to the u); a modelled
+    one's shade or footprint."""
     pc = KIT['pieces'].get(it['p'], {})
     if pc.get('class') != 'setpiece' or 'tree' not in it['p']: return None
     g = pc.get('grow') or {}
     if g.get('kind') == 'tree': r = g['r'] * (1.29 if g.get('birch') else 1.37) / 0.6
     elif g: return None
     else: r = pc.get('shade', pc.get('footprint', [0])[0]) / 2
-    r *= it.get('scale', 1) * 0.55 / G   # the litter under the crown's heart; the meadow runs in between the trunks
-    seed = (int(it['x'] * 7.3) * 31 + int(it['y'] * 5.1)) % 997
-    pts = [((it['x'] / G) + r * (1 + 0.14 * math.sin(3 * a + seed) + 0.08 * math.sin(5 * a + seed * 1.7)) * math.cos(a),
-            (it['y'] / G) + r * (1 + 0.14 * math.sin(3 * a + seed) + 0.08 * math.sin(5 * a + seed * 1.7)) * math.sin(a))
-           for a in (k * math.tau / 20 for k in range(20))]
-    return Polygon(pts).buffer(0)
+    rng = random.Random(f"floor:{it['x']:.2f}:{it['y']:.2f}")
+    r *= it.get('scale', 1) * rng.uniform(0.45, 0.8) / G   # the litter under the crown's heart; the meadow runs in between the trunks
+    cx, cy = it['x'] / G, it['y'] / G
+    oa = rng.uniform(0, math.tau); cx, cy = cx + math.cos(oa) * r * 0.2, cy + math.sin(oa) * r * 0.2
+    harm = [(k, rng.uniform(0.05, 0.2) / (k / 2), rng.uniform(0, math.tau)) for k in (2, 3, 5, 7, 11)]
+    rad = lambda a: r * (1 + sum(amp * math.sin(k * a + ph) for k, amp, ph in harm))
+    patch = Polygon([(cx + rad(a) * math.cos(a), cy + rad(a) * math.sin(a)) for a in (k * math.tau / 36 for k in range(36))]).buffer(0)
+    bites = []
+    for _ in range(rng.randint(1, 3)):     # grass breaking in: small meadow islands in the litter
+        a, d, br = rng.uniform(0, math.tau), r * rng.uniform(0.45, 0.95), r * rng.uniform(0.12, 0.25)
+        bites.append(Point(it['x'] / G + math.cos(a) * d, it['y'] / G + math.sin(a) * d).buffer(br, 6))
+    return patch, bites
 
 
 VARIANTS = {'wall': ('plain', 'window', 'door'), 'retain': ('plain', 'niche'), 'parapet': ('plain', 'niche')}
@@ -1792,7 +1800,11 @@ def compile_scene(sc):
         if lead and lead != ch: floors[lead] = floors[lead] + floors[ch]; floors[ch] = []
     # ---- forest floor only under the crowns: a woods level is meadow except under the trees standing on it (each crown a
     # ragged disc), so a treeless stretch of woods never reads as a flat band of leaf litter (why: code/2026-12-17-killing-ground)
-    crowns = unary_union([c for c in (crown_disc(i, G) for i in inst) if c is not None]) if any(T[ch]['mat'] == 'woods' for ch in floors) else None
+    crowns = None
+    if any(T[ch]['mat'] == 'woods' for ch in floors):
+        cds = [c for c in (crown_disc(i, G) for i in inst) if c is not None]
+        # neighbouring patches run into one irregular patch (closed over gaps under 1.2 cells), then the grass bites in
+        crowns = unary_union([p_ for p_, _ in cds]).buffer(0.6, 6).buffer(-0.6, 6).difference(unary_union([b_ for _, bs in cds for b_ in bs]))
     def emit(ch, ps, mat):
         u = unary_union(ps).buffer(0)
         geoms = getattr(u, 'geoms', [u])

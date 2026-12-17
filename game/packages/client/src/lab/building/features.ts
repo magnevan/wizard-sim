@@ -8,7 +8,7 @@
  */
 import { defaultRoof, edgeKinds, ridge, wound, type Building, type Openings, type Pt, type Roof, type Volume } from './model';
 import { roofLines } from './roofs';
-import { pierSpans, roofLift, stoneOf, type Course } from './trim';
+import { coursesOf, isPlinth, pierSpans, roofLift, stoneOf, type Course } from './trim';
 import { doorOnWings, wings } from './wings';
 
 type Common = { id: string; name: string; hidden?: boolean };
@@ -303,7 +303,7 @@ export function footings(full: Building, drops: Record<string, number> | undefin
   for (const v of full.volumes) {
     const d = drops[v.id] ?? (v.id.includes('~wing~') && v.of ? drops[v.of] : undefined);
     if (!d || d < 0.01 || v.poly.length < 3) continue;
-    const plinth = (stoneOf(v, full).courses ?? []).filter((c) => !c.hidden && c.from === 'base' && c.at < 0.05).map(({ walls: _w, ...c }) => c);
+    const plinth = coursesOf(v, full).filter((c) => !c.hidden && isPlinth(c)).map(({ walls: _w, ...c }) => c);
     out.push({ id: `${v.id}~footing`, name: `${v.name}: footing`, of: ownerOf(v), poly: v.poly, base: R4(v.base - d), top: v.base, roof: { ...defaultRoof(), kind: 'flat', eave: 0, thick: 0 }, ...(plinth.length ? { courses: plinth } : {}), ...(v.paint ? { paint: v.paint } : {}) });
   }
   return out;

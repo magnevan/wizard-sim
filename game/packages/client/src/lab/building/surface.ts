@@ -397,6 +397,8 @@ export type SurfaceOpts = {
 /** The building's wall stone: jointless sandstone, laid by the shader in regular courses, a little moss at its foot
  * where it meets the ground (the contact pass, docs/decisions/code/2026-12-16-contact-at-the-foot.md). */
 export const wallStone = (o: SurfaceOpts = {}) => surface('sandstone-plain', { color: 0xe6e1ee, relief: 1.6, round: 0.07, foot: 0.42, moss: 0.55, blocks: { l: 1.2, h: 0.6, joint: 0.007, shoulder: 0.035, tone: 0.22 }, ...o });
+/** A plinth's stone: the wall's sandstone a shade darker and rougher, in lower courses, with more moss at the foot (trim.ts coursesOf). */
+export const plinthStone = (o: SurfaceOpts = {}) => surface('sandstone-plain', { color: 0xeee4d2, relief: 1.9, round: 0.05, foot: 0.45, moss: 0.6, blocks: { l: 0.9, h: 0.42, joint: 0.01, shoulder: 0.04, tone: 0.35 }, ...o });
 /** The building's dressed stone (cornices, piers, columns, surrounds): the same sandstone, paler, in long blocks with fine joints. */
 export const trimStone = (o: SurfaceOpts = {}) => surface('sandstone-plain', { color: 0xfff6e0, mottle: 0.8, relief: 0.5, round: 0.1, foot: 0.42, moss: 0.4, blocks: { l: 0.75, h: 0.6, joint: 0.004, shoulder: 0.012, tone: 0.07, each: true }, ...o });
 /** A material for one surface. Its textures load in the background, and it is a plain colour until they are in (surfacesReady() settles then). */

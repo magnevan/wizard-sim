@@ -166,11 +166,11 @@ export class ProfilePanel extends DebugPanel {
     const row = (t: CostTarget, label: string, help: string, off: boolean) => {
       const key = targetKey(t), r = this.costs.get(key), going = this.run && targetKey(this.run.target) === key;
       const res = typeof r === 'object' ? r : null;
-      const title = going ? `measuring: run ${this.run!.progress + 1} of ${RUNS}` : res
+      const title = going ? `measuring: run ${Math.min(this.run!.progress + 1, RUNS)} of ${RUNS}` : res
         ? `${label} on costs ${res.cpu.mean.toFixed(2)} ms of CPU work a frame (±${res.cpu.pm.toFixed(2)})` + (res.gpu ? `, ${res.gpu.mean.toFixed(2)} ms GPU (±${res.gpu.pm.toFixed(2)})` : ', GPU n/a') +
           `, ${res.calls} draw calls, ${res.tris} triangles; over ${res.frames} frames` : typeof r === 'string' ? `not measured: ${r}` : help;
       return `<tr title="${esc(title)}"><td>${esc(label)}</td><td><input type="checkbox" data-key="${key}" ${off ? 'checked' : ''}></td>` +
-        (going ? `<td colspan="3">${this.run!.progress + 1}/${RUNS}...</td>` : `<td>${ms(res?.cpu)}</td><td>${res?.gpu ? ms(res.gpu) : res ? 'n/a' : '-'}</td><td>${res ? res.calls : typeof r === 'string' ? '!' : '-'}</td>`) +
+        (going ? `<td colspan="3">${Math.min(this.run!.progress + 1, RUNS)}/${RUNS}...</td>` : `<td>${ms(res?.cpu)}</td><td>${res?.gpu ? ms(res.gpu) : res ? 'n/a' : '-'}</td><td>${res ? res.calls : typeof r === 'string' ? '!' : '-'}</td>`) +
         `<td><button data-measure="${key}" title="Measure: off and on 30 frames at a time, ${RUNS} times (about 6 s); stand still">▶</button></td></tr>`;
     };
     const cats = CATEGORIES.filter((k) => !c || c.by[k].walked > 0);

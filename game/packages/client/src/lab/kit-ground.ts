@@ -728,7 +728,7 @@ vec3 groundSand(sampler2D t, float tile, vec2 p) {
 }
 // A fight ground (floor mat "arena", the sand's tile t): what the walker reads as a cleared yard, not a beach, and what a
 // fight reads cleanly on. The middle is calm: the tile's grain under two soft scales of tone (damper and drier swells
-// over ~16 u, a ~4 u mottle), a few faint rings trodden round where fights stand, and lanes worn in from each way onto it
+// over 12 to 25 u, a ~4 u mottle), the leaf shade drifting over it as over paving (view3d.ts), and lanes worn in from each way onto it
 // (the map's R, from kit-ground.ts arenaLanes). Only within a margin band of the lawn (the dirt map's A: distance to the
 // lawn / 8) does the meadow creep in, in wandering fingers and loose tufts, with field stones among them; at the foot
 // of walls the sand's own damp, pebbled foot. (why: code/2026-12-17-fight-grounds)
@@ -738,22 +738,16 @@ vec3 groundArena(sampler2D t, float tile, vec2 p) {
   vec3 cm = textureLod(t, vec2(0.5), 12.0).rgb;
   c = mix(cm, c, 0.4);
   c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.88);
-  float big = lwN(p * 0.062 + 11.0), mid = lwN(p * 0.25 + 3.0) * 0.65 + lwN(p * 0.61 + 7.0) * 0.35;
-  c *= mix(vec3(0.88, 0.86, 0.84), vec3(1.05, 1.03, 0.99), big);               // damper, cooler swells and drier ones
-  c *= 0.94 + 0.1 * mid;                                                        // the mottle (low contrast: the fight reads on it)
+  // broad drift over 12 to 25 u: damp, darker, cooler stretches and sun-bleached paler ones, about 10% apart, soft-edged
+  float big = smoothstep(0.25, 0.75, lwN(p * 0.045 + 11.0) * 0.6 + lwN(p * 0.08 + 23.0) * 0.4);
+  float mid = lwN(p * 0.25 + 3.0) * 0.65 + lwN(p * 0.61 + 7.0) * 0.35;
+  c *= mix(vec3(0.92, 0.915, 0.93), vec3(1.035, 1.025, 0.99), big);
+  c *= 0.97 + 0.06 * mid;                                                       // a ~4 u mottle (low contrast: the fight reads on it)
   vec4 dt = grDirtAt(p), s = grOn > 0.5 ? grBand(p, 0.0) : vec4(0.0);
   float dL = dt.a * 8.0, dF = dt.b * 4.0;
-  // trodden rings, now and then: one in a 22 u cell with chance a third, a ring 2.5 to 4 u across, broken, faint
-  vec2 rc = floor(p / 22.0), rh = lwH2(rc + 41.0);
-  if (lwH(rc + 47.0) < 0.33) {
-    vec2 rp = (rc + 0.25 + 0.5 * rh) * 22.0;
-    float rr = 2.5 + 1.5 * lwH(rc + 53.0), d = abs(length(p - rp) - rr);
-    float ring = (1.0 - smoothstep(0.15, 0.55, d + (lwN(p * 1.7) - 0.5) * 0.3)) * smoothstep(0.3, 0.6, lwN(p * 0.9 + rc));
-    c *= 1.0 - 0.07 * ring;
-  }
   // lanes in from each way: packed, a little darker and smoother
   float lane = smoothstep(0.1, 0.6, s.r + (lwN(p * 0.8 + 5.0) - 0.5) * 0.25);
-  c *= mix(1.0, 0.91, lane) * mix(vec3(1.0), vec3(1.0, 0.98, 0.95), lane);
+  c *= mix(1.0, 0.89, lane) * mix(vec3(1.0), vec3(1.0, 0.98, 0.95), lane);
   // the margin band: the lawn's edge wanders in fingers 0 to ~3 u deep, with islands of grass and loose tufts past it
   float wander = (lwN(p * 0.21 + 17.0) - 0.5) * 3.2 + (lwN(p * 0.73 + 2.0) - 0.5) * 1.3 + (lwN(p * 2.6) - 0.5) * 0.6 + (lwN(p * 6.3 + 9.0) - 0.5) * 0.3;
   float edge = 1.0 - smoothstep(0.0, 0.7, dL - 1.2 + wander);
@@ -773,7 +767,7 @@ vec3 groundArena(sampler2D t, float tile, vec2 p) {
   // field stones only in the band (and the cliff foot's pebbles as the sand's own)
   float foot = 1.0 - smoothstep(0.3, 1.8, dF + (lwN(p * 0.9) - 0.5) * 0.9);
   c = mix(c, c * vec3(0.8, 0.75, 0.68), foot * 0.7);
-  vec3 st = grStones(p, 0.9, 0.06 + 0.16 * band * (1.0 - grass * 0.5), 0.16, 33.0, 0.4);
+  vec3 st = grStones(p, 0.9, 0.2 * band * (1.0 - grass * 0.5), 0.16, 33.0, 0.4);   // (none on the fighting floor)
   vec3 sf = grStones(p, 0.42, 0.5 * foot, 0.1, 5.0, 0.35);
   c *= st.x * sf.x;
   c = mix(c, vec3(0.6, 0.56, 0.5) * (0.8 + 0.4 * lwH(floor(p / 0.9) + 35.0)) * st.z, st.y * step(0.02, band));

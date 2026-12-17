@@ -175,9 +175,9 @@ export class View3D implements GameView {
         const inst = typeof o.userData.inst === 'number' ? this.kit.data.instances[o.userData.inst] : undefined;
         return !trees.includes(o) && !(inst && /^(cliff\.|edge\.(?!wall|parapet))/.test(inst.p));
       });
-      // the grass floors, so drift shade crosses a path through a lawn but not a plaza
+      // the grass floors and fight grounds, so drift shade crosses a path through a lawn but not a plaza
       const lawns: THREE.Object3D[] = [];
-      this.kit.root.traverse((o) => { const f = o.userData.floor as { mat?: string } | undefined; if (f && /^(lawn|meadow|woods)$/.test(f.mat ?? '')) lawns.push(o); });
+      this.kit.root.traverse((o) => { const f = o.userData.floor as { mat?: string } | undefined; if (f && /^(lawn|meadow|woods|arena)$/.test(f.mat ?? '')) lawns.push(o); });
       for (const o of built) batch?.cut(o, true);
       try { this.heightMap = bake(() => bakeContact(this.renderer, this.scene, this.kit.root, [0, 0, w, d], trees, crowns, sun, built, lawns)); } finally { for (const o of built) batch?.cut(o, false); }
       MOOD_U.mdHeight.value = this.heightMap.texture; MOOD_U.mdHBox.value.set(0, 0, 1 / w, 1 / d);

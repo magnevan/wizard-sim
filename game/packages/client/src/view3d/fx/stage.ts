@@ -41,7 +41,8 @@ const HAZE = new THREE.ShaderMaterial({
  * them (degrees), z their extra saturation (0.2: +20%). Warm hues (skin, wood, fire, stone) sit outside its band.
  * gSplit: where the warm/cool split turns (x shade end, y light end, by display luminance), and the greens split by light:
  * z degrees lit greens turn (negative: toward gold), w degrees shaded greens turn (positive: toward blue-green).
- * gTone: x contrast round y (1: as is), z shaded greens' extra saturation (negative: duller). gLift: added to the darks.
+ * gTone: x contrast round y (1: as is), z shaded greens' extra saturation (negative: duller), w how far lit greens brighten and
+ * shaded ones deepen (0: none; 0.35: +-17%). gLift: added to the darks.
  */
 export const GRADE = {
   gA: { value: new THREE.Vector4(0, 1, 0, 0) },
@@ -49,7 +50,7 @@ export const GRADE = {
   gCool: { value: new THREE.Vector3(0.94, 0.99, 1.08) },
   gGreen: { value: new THREE.Vector3(0, 0, 0) },
   gSplit: { value: new THREE.Vector4(0.2, 0.75, 0, 0) },
-  gTone: { value: new THREE.Vector3(1, 0.5, 0) },
+  gTone: { value: new THREE.Vector4(1, 0.5, 0, 0) },
   gLift: { value: new THREE.Vector3(0, 0, 0) },
   gDebug: { value: 0 },
 };
@@ -58,16 +59,19 @@ export const GRADE = {
  * 3 golden (gold light, violet shade, lifted darks; made with `?mood=golden` toward the Astra repaints). */
 export function setGrade(preset: number): void {
   const g = GRADE;
-  g.gSplit.value.set(0.2, 0.75, 0, 0); g.gTone.value.set(1, 0.5, 0); g.gLift.value.set(0, 0, 0);
+  g.gSplit.value.set(0.2, 0.75, 0, 0); g.gTone.value.set(1, 0.5, 0, 0); g.gLift.value.set(0, 0, 0);
   if (preset <= 0) { g.gA.value.set(0, 1, 0, 0); g.gGreen.value.set(0, 0, 0); return; }
-  if (preset > 2.5) {
+  if (preset > 2.5) {   // 3 golden, 4 golden strong (with ?mood=golden; why: code/2026-12-17-golden-grade)
+    const strong = preset > 3.5;
     g.gA.value.set(1, 1, 0.15, 1);
-    g.gWarm.value.set(1.05, 1.0, 0.88);   // gold in the light
-    g.gCool.value.set(0.95, 0.93, 1.1);   // violet in the shade
+    if (strong) { g.gWarm.value.set(1.08, 1.0, 0.84); g.gCool.value.set(0.92, 0.9, 1.17); }   // gold in the light, violet in the shade
+    else { g.gWarm.value.set(1.07, 1.0, 0.85); g.gCool.value.set(0.93, 0.91, 1.15); }
     g.gGreen.value.set(0, 0, 0);
-    g.gSplit.value.set(0.2, 0.65, -6, 6);   // lit lawn toward gold, shaded toward blue-green
-    g.gTone.value.set(0.92, 0.5, -0.08);   // a little flatter, so the darks lift
-    g.gLift.value.set(0.05, 0.035, 0.08);   // and lift violet
+    // the lawn: the amber sun leaves lit grass olive, so lit greens turn back toward green and shaded ones toward blue-green,
+    // lit brighter and shaded deeper so leaf shade reads on it
+    g.gSplit.value.set(0.18, 0.62, strong ? 16 : 10, strong ? 20 : 16);
+    g.gTone.value.set(strong ? 0.88 : 0.9, 0.5, -0.05, strong ? 0.45 : 0.35);   // a little flatter, so the darks lift
+    if (strong) g.gLift.value.set(0.08, 0.055, 0.12); else g.gLift.value.set(0.07, 0.05, 0.11);   // and lift violet
     return;
   }
   if (preset < 1.5) {   // round 1, as it was
@@ -82,7 +86,7 @@ const GRADE_MAT = new THREE.ShaderMaterial({
   uniforms: { tOut: { value: null }, tFin: { value: null }, tMask: { value: null }, ...GRADE },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: `
-    uniform sampler2D tOut, tFin, tMask; uniform vec4 gA; uniform vec3 gWarm, gCool, gGreen, gTone, gLift; uniform vec4 gSplit; uniform float gDebug; varying vec2 vUv;
+    uniform sampler2D tOut, tFin, tMask; uniform vec4 gA; uniform vec3 gWarm, gCool, gGreen, gLift; uniform vec4 gSplit, gTone; uniform float gDebug; varying vec2 vUv;
     vec3 rgb2hsv(vec3 c) {
       vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
       vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
@@ -118,6 +122,7 @@ const GRADE_MAT = new THREE.ShaderMaterial({
         float band = smoothstep(42.0, 62.0, deg) * (1.0 - smoothstep(150.0, 175.0, deg)) * smoothstep(0.08, 0.22, h.y);
         h.x = fract(h.x + band * mix(gSplit.w, gSplit.z, lit) / 360.0);
         h.y = min(h.y * (1.0 + band * gTone.z * (1.0 - lit)), 1.0);
+        h.z *= 1.0 + gTone.w * band * (lit - 0.5);
         g = mix(g, hsv2rgb(h), step(0.001, band));
       }
       g = mix(g, g * mix(gCool, gWarm, smoothstep(gSplit.x, gSplit.y, l)), gA.w);

@@ -84,6 +84,11 @@ const SHOTS = [
   { name: 'folk-north', q: 'shot=folk-north&cam=14' },
   { name: 'folk-field', q: 'shot=folk-field&cam=14' },
   { name: 'folk-road', q: 'shot=folk-road&cam=14' },
+  // the golden grade's spell check (--only grade-fire-off,grade-fire-on,grade-fight-off,grade-fight-on): spells under ?grade=3 and ?mood=golden against off
+  { name: 'grade-fire-off', q: 'shot=infirmary-fire&cam=26&mood=morning&runes=1&local=0' },
+  { name: 'grade-fire-on', q: 'shot=infirmary-fire&cam=26&mood=golden&grade=3&runes=1&local=0' },
+  { name: 'grade-fight-off', q: 'shot=fight&cam=26&mood=morning&local=0' },
+  { name: 'grade-fight-on', q: 'shot=fight&cam=26&mood=golden&grade=3&local=0' },
   // the perf note: 240 frames at the default distance (times are the last 120)
   { name: 'perf-plaza-26', q: 'shot=plaza&cam=26&perf=1' },
 ].filter((s) => !only || only.split(',').includes(s.name));

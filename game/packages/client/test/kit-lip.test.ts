@@ -33,4 +33,23 @@ describe('a cliff lip', () => {
     // nothing of it stands out over the edge within the wall's reach
     for (let i = 0; i < pos.count; i++) if (Math.abs(pos.getX(i) - 10) < 0.9) expect(pos.getZ(i) - 20).toBeLessThan(0.05);
   });
+  it('gives a low bank a lip in scale with it', () => {
+    const reach = (low: number) => {
+      const p = lipPlan({ floors: [lawn], instances: [{ ...cliff, low }] }), g = cliffLips(p.runs, p.ok).geos.get('0:0')!, pos = g.getAttribute('position');
+      let out = 0; for (let i = 0; i < pos.count; i++) out = Math.max(out, pos.getZ(i) - 20);
+      return out / M;
+    };
+    expect(reach(1)).toBeLessThan(reach(-6) * 0.4);
+    expect(reach(1)).toBeGreaterThan(0.03);
+  });
+
+  it('gives an inset face over a walked floor a shorter lip, so its rock still shows', () => {
+    const reach = (inset: boolean) => {
+      const p = lipPlan({ floors: [lawn], instances: [{ ...cliff, inset }] }), g = cliffLips(p.runs, p.ok).geos.get('0:0')!, pos = g.getAttribute('position');
+      let out = 0; for (let i = 0; i < pos.count; i++) out = Math.max(out, pos.getZ(i) - 20);
+      return out;
+    };
+    expect(reach(true)).toBeLessThan(reach(false) * 0.7);
+    expect(reach(true)).toBeGreaterThan(0);
+  });
 });

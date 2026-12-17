@@ -249,6 +249,35 @@ export function dropGroundSlab(root: THREE.Object3D, skip: number) {
  * brown checker stone; the gilt and blue enamel stay). why: code/2026-12-16-steps-as-runs, code/2026-12-16-old-models-retint
  */
 const TRIM_STONE = ['balustrade', 'pier', 'pier-round', 'gate-pier', 'defence-tower'];
+/** The cliff relief (side strata, the run's ledges) is on; ?relief=0 turns it off, for before/after stills. */
+const RELIEF_ON = typeof location === 'undefined' || new URLSearchParams(location.search).get('relief') !== '0';
+/**
+ * The cliff run's ledges, by the facet's world facing: a top (up past `top`) is lit warmer and carries moss in broad
+ * patches (`moss` of the tops, world-mapped so neighbouring copies agree); an undercut (facing down) is cooler and
+ * darker. Same mesh, its own program: no mesh, node or draw call. why: code/2026-12-17-cliff-side-relief
+ */
+export const CLIFF_LEDGE = { top: [0.35, 0.7], warm: [1.2, 1.07, 0.84], moss: 0.5, under: [0.8, 0.82, 0.96] };
+function cliffLedges(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  const L = CLIFF_LEDGE, v = (a: number[]) => `vec3(${a.map((x) => x.toFixed(3)).join(', ')})`;
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vClPos;\nvarying vec3 vClNrm;')
+      .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\nvClNrm = inverseTransformDirection(transformedNormal, viewMatrix);')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvClPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vClPos;\nvarying vec3 vClNrm;' + SIDE_RELIEF_DECL)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+  {
+    vec3 clN = normalize(vClNrm);
+    float clTop = smoothstep(${L.top[0].toFixed(2)}, ${L.top[1].toFixed(2)}, clN.y), clUnder = smoothstep(0.2, 0.6, -clN.y);
+    diffuseColor.rgb *= mix(vec3(1.0), ${v(L.warm)}, clTop) * mix(vec3(1.0), ${v(L.under)}, clUnder);
+    float clM = srNoise(vClPos.xz * 0.3) * 0.6 + srNoise(vClPos.xz * 1.6 + 7.3) * 0.4;
+    float clMoss = clTop * smoothstep(1.0 - ${L.moss.toFixed(2)}, 1.08 - ${L.moss.toFixed(2)}, clM);
+    vec3 clMc = mix(vec3(0.09, 0.16, 0.03), vec3(0.2, 0.27, 0.05), srNoise(vClPos.xz * 5.0));
+    diffuseColor.rgb = mix(diffuseColor.rgb, clMc, clMoss * 0.85);
+  }`);
+  };
+  m.customProgramCacheKey = () => 'cliff-ledges1';
+  return m;
+}
 /** Load the fitted models once (skip it for pure greybox). */
 export async function loadKitArt(): Promise<void> {
   const out: Record<string, THREE.Object3D> = {};
@@ -263,6 +292,8 @@ export async function loadKitArt(): Promise<void> {
   for (const n of ['retain-top', 'retain-course', 'tread', 'kerb', 'corner']) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = decalable((m.material as THREE.Material).clone()); });
   // made models in the academy's dressed stone, wherever they stand (TRIM_STONE)
   for (const n of TRIM_STONE) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = inTrimStone(m.material as THREE.MeshStandardMaterial); });
+  // the cliff run's ledges: warm lit tops with moss, cool undercuts (CLIFF_LEDGE)
+  if (RELIEF_ON) out['cliff-run']?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = cliffLedges((m.material as THREE.MeshStandardMaterial).clone()); });
   await loadTextures();
 }
 
@@ -1099,15 +1130,82 @@ const SIDE = decalable(new THREE.MeshStandardMaterial({ color: 0x7d7468, roughne
  * why: code/2026-12-17-cliff-backing
  */
 const SIDE_TONE: [number, number, number] = [0.92, 0.87, 1.3];
+/**
+ * A side's relief (u, along the face and up): bedded strata ~SIDE_RELIEF.bed u thick, warped and dipping along the
+ * face, each bed its own tone with a dark bedding seam under it and a lit ledge on its top; upright joints split each
+ * bed into blocks (staggered bed to bed, as the rock run's columns), some blocks set back darker and cooler; the
+ * seams and joints bend the normal, so the scene's sun lights ledges and shades undercuts. Only on upright faces, under
+ * the earth top. Drawn in the side's own program: no mesh, node or draw call. ?relief=0 turns it off.
+ * why: code/2026-12-17-cliff-side-relief
+ */
+export const SIDE_RELIEF = { bed: 1.15, joint: 2.1, lean: 0.35, dip: 0.05, seam: 0.55, recess: 0.7, bend: 0.55 };
+const SIDE_RELIEF_DECL = `
+vec3 srBend = vec3(0.0);
+float srHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float srNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(srHash(i), srHash(i + vec2(1.0, 0.0)), f.x), mix(srHash(i + vec2(0.0, 1.0)), srHash(i + vec2(1.0, 1.0)), f.x), f.y); }`;
+const sideReliefFrag = () => {
+  const R = SIDE_RELIEF, f = (v: number) => v.toFixed(3);
+  return `{
+  vec3 srN = normalize(vTpNrm);
+  float srUp = 1.0 - smoothstep(0.45, 0.7, abs(srN.y));   // upright faces only
+  if (srUp > 0.0) {
+    vec2 srT = normalize(vec2(-srN.z, srN.x) + 1e-5);
+    float srU = dot(vTpPos.xz, srT), srY = vTpPos.y;
+    // beds: warped and dipping along the face, thickness varying with a slow noise
+    float srW = (srNoise(vec2(srU * 0.07, 2.3)) - 0.5) * 2.2 + (srNoise(vec2(srU * 0.35, 5.9)) - 0.5) * 0.35 + srU * ${f(R.dip)};
+    float srL = (srY + srW) / ${f(R.bed)} * (0.85 + 0.3 * srNoise(vec2(srU * 0.03, srY * 0.05)));
+    float srI = floor(srL), srF = fract(srL), srAa = max(fwidth(srL), 1e-3);
+    float srH = srHash(vec2(srI, 4.7)), srH2 = srHash(vec2(srI, 9.1));
+    // joints: upright, staggered bed to bed, wobbling with height
+    float srJ = (srU + srY * (${f(R.lean)} * (srH * 2.0 - 1.0)) + (srNoise(vec2(srY * 0.9, srI)) - 0.5) * 0.5) / (${f(R.joint)} * (0.6 + 0.8 * srH)) + srH2 * 7.0;
+    float srK = floor(srJ), srG = fract(srJ), srAj = max(fwidth(srJ), 1e-3);
+    float srB = srHash(vec2(srI, srK));                     // this block's own hash
+    // bedding seam at the bed's foot (some faint), lit ledge at its top, undercut just above the seam
+    float srSeamW = 0.06 + 0.07 * srH2;
+    float srSeam = (1.0 - smoothstep(srSeamW, srSeamW + srAa * 1.5, srF)) * mix(0.45, 1.0, step(0.25, srH));
+    float srLedge = smoothstep(0.78, 0.97, srF);
+    float srUnder = (1.0 - smoothstep(srSeamW, 0.35, srF)) * (1.0 - srSeam);
+    // joint: a dark crack where the block ends (some joints only part-way up the bed)
+    float srJd = min(srG, 1.0 - srG), srJw = 0.025 + 0.03 * srB;
+    float srCrack = (1.0 - smoothstep(srJw, srJw + srAj * 1.5, srJd)) * step(0.2, srB) * smoothstep(0.0, 0.25, srF - srB * 0.5 + 0.3);
+    // a set-back block: darker and cooler, with a soft wide recess over the face
+    float srBack = step(1.0 - ${f(R.recess * 0.4)}, srB) + (1.0 - smoothstep(0.35, 0.62, srNoise(vec2(srU * 0.12, srY * 0.18)))) * 0.5;
+    float srSoil = 1.0 - smoothstep(0.0, 1.0, ${'vTpSoil'});
+    float srA = srUp * srSoil;
+    vec3 srC = diffuseColor.rgb * (0.86 + 0.26 * srH) * (0.94 + 0.12 * srB);
+    srC *= mix(vec3(1.0), vec3(0.78, 0.8, 0.9), clamp(srBack, 0.0, 1.0) * ${f(R.recess)});
+    srC *= 1.0 + 0.16 * srLedge - 0.22 * srUnder;
+    srC = mix(srC, srC * vec3(0.22, 0.2, 0.22), max(srSeam, srCrack) * ${f(R.seam / 0.55 * 0.85)});
+    diffuseColor.rgb = mix(diffuseColor.rgb, srC, srA);
+    // the normal bends: up on a ledge, down into an undercut, sideways at a crack's lips
+    float srCs = sign(srG - 0.5) * (1.0 - smoothstep(srJw, srJw + 0.12, srJd)) * step(0.2, srB);
+    srBend = (vec3(0.0, srLedge * 0.9 - srUnder * 0.8, 0.0) + vec3(srT.x, 0.0, srT.y) * -srCs * 0.7) * ${f(R.bend)} * srA;
+  }
+}`;
+};
 let sideTex: THREE.MeshStandardMaterial | null = null;
 const SIDE_TEX = () => {
   if (!RAW.rock) return null;
   if (!sideTex) {
     sideTex = triplanar(RAW.rock, TILE.rock ?? 6, undefined, true, 0, -1, false, undefined, true);
     sideTex.color.setRGB(...SIDE_TONE); sideTex.side = THREE.DoubleSide; sideTex.polygonOffset = true; sideTex.polygonOffsetFactor = 2; sideTex.polygonOffsetUnits = 2;
+    if (RELIEF_ON) sideRelief(sideTex);
   }
   return sideTex;
 };
+/** Puts the side relief (SIDE_RELIEF) into a side's material, after its rock and before its earth top. */
+export function sideRelief(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+  m.onBeforeCompile = (sh, r) => {
+    prev.call(m, sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + SIDE_RELIEF_DECL)
+      .replace('diffuseColor *= tpC;', 'diffuseColor *= tpC;\n' + sideReliefFrag())
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + (viewMatrix * vec4(srBend, 0.0)).xyz);');
+  };
+  m.customProgramCacheKey = () => key() + 'sr1';
+  return m;
+}
 /** A lawn's side's earth top (m): how deep it hangs, least and most, broken point by point along the edge. */
 export const SIDE_EARTH: [number, number] = [0.25, 0.6];
 /** A hash of two numbers, 0..1. */

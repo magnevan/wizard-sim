@@ -185,6 +185,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Content pipeline
 
+- 2026-12-17 · [The battery's killing ground: a trampled meadow with lanes worn by rule](code/2026-12-17-killing-ground.md)
 - 2026-12-17 · [An open paved square's margins dressed by rule: clumps of stores at the wall foot](code/2026-12-17-square-margins.md)
 - 2026-12-16 · [The battery dressed by the court's formal style; one vine per wall section across dressings](code/2026-12-16-battery-dressed.md)
 - 2026-12-16 · [A gatehouse on a road under the camera is a tower and lodge, a low pier, and two arched screens splayed between them](code/2026-12-16-gatehouse-splayed-screens.md)

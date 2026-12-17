@@ -5,7 +5,8 @@
  * userData.inst (its index in compiled.instances) and each floor userData.floor, so a click can find its source.
  * Coordinates: three's x is the scene's x (u), z its y (u), y is height (u; metres * M).
  */
-import { CLIFF, cliffCopies, cliffOut, cliffScale } from './kit-cliff';
+import { CLIFF, CLIFF_FOOT, cliffCopies, cliffFront, cliffOut, cliffScale } from './kit-cliff';
+import { screeGeometry } from './kit-scree';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -32,7 +33,7 @@ import { smokeMesh, type SmokeSpec } from './kit-smoke';
 import { kerbRows, KERB_ROUND, KERB_W, type KerbSeg } from './kit-road';
 import { LAWN_VARY, STONE_MATS, STONE_PAINT, STONE_U, WORN, stoneDecl, stoneFrag } from './kit-stones';
 import { STONE_STYLES } from './stone-styles';
-import { basinJoints, buildGround, cloudify, footGrass, GROUND_U, GROUND_VER, marginGrass, setGroundArt, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
+import { basinJoints, buildGround, cliffScree, type Scree, cloudify, groundFields, footGrass, GROUND_U, GROUND_VER, marginGrass, setGroundArt, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
 import { advanceWeather, WIND_TIME } from './weather';
 import { BAKE_LAYER, CACHE_GLSL, CACHE_U } from './ground-cache';
 import { tag } from '../census';
@@ -925,7 +926,7 @@ function piece(it: Inst): THREE.Group | null {
   if (cls === 'ground') return null;   // painted into the ground (kit-ground.ts): worn paths
   if (KIT_PIECES[it.p]?.class === 'inlay') return inlay(it);
   if (cls === 'fall') return it.pts && it.low != null ? fallMesh(it.pts, yOf(it.h), yOf(it.low), TP_TIME) : null;   // water pouring into lower water (kit-fall.ts)
-  if (cls === 'cliff') return it.pts && it.low != null ? cliffFace(it.pts, it.h, it.low, !!it.inset) : null;   // a sea cliff laid from the cliff kit
+  if (cls === 'cliff') return it.pts && it.low != null ? cliffFace(it.pts, it.h, it.low, !!it.inset, DRY_CLIFFS.has(it) ? CLIFF_FOOT.sink : CLIFF.sink) : null;   // a sea cliff laid from the cliff kit
   if (cls === 'pipe') return it.pts ? pipeMesh(it as Inst & PipeRun, yOf, pipeMats()) : null;   // a conduit pipe drawn along its route (kit-pipe.ts)
   if (cls === 'fence') return (it as Inst & FenceRun).spans ? fenceMesh(it as Inst & FenceRun, fenceArt()) : null;   // a wall or fence run, fitted from parts made in code (kit-fence.ts)
   if (cls === 'glyph') return it.pts ? glyphPick(it as Inst & GlyphRun, yOf) : null;   // a glyph path: its hidden copy for picking (all runs draw as one mesh, below)
@@ -1164,6 +1165,63 @@ const SIDE_TEX = () => {
   }
   return sideTex;
 };
+/** Every building volume's plan outline in a compiled scene (u): a cliff's foot keeps clear of them (kit-ground.ts). */
+function buildingBlocks(data: KitData): number[][][] {
+  const b = (data as KitData & { buildings?: { volumes?: { poly?: number[][] }[] }[] }).buildings ?? [];
+  return b.flatMap((x) => (x.volumes ?? []).map((v) => v.poly ?? [])).filter((p) => p.length >= 3);
+}
+/** The cliff faces standing on the lawn (buildKit, from the ground map), which sink their rock deeper. */
+const DRY_CLIFFS = new Set<Inst>();
+/** A face's foot is on the lawn at its low floor's height (most of the points just out past its rock), not water. */
+function cliffOnLawn(pts: number[][], low: number, inset: boolean): boolean {
+  const F = groundFields();
+  if (!F || pts.length < 2) return false;
+  const out = cliffFront(inset) + 0.75, at = Math.fround(low);
+  let lawn = 0, n = 0;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [ax, ay] = pts[i], [bx, by] = pts[i + 1], l = Math.hypot(bx - ax, by - ay) || 1;
+    const x = (ax + bx) / 2 - ((by - ay) / l) * out, y = (ay + by) / 2 + ((bx - ax) / l) * out;
+    const ci = Math.floor((x - F.x0) / 0.5), cj = Math.floor((y - F.y0) / 0.5);
+    if (ci < 0 || cj < 0 || ci >= F.nx || cj >= F.ny) continue;
+    const q = cj * F.nx + ci; n++;
+    if (F.lawn[q] && F.top[q] === at) lawn++;
+  }
+  return n > 0 && lawn / n > 0.5;
+}
+let screeMat: THREE.MeshStandardMaterial | null = null;
+/** The fallen stones' rock: the cliff tile at this many u a repeat (a stone shows a stone's worth of it, not a flat wash of a 12 u tile), lifted as the sides. */
+/** u: the fallen stones are drawn in tiles this size, each its own mesh (culled out of view). */
+const SCREE_TILE = 48;
+export const SCREE_ROCK = { tile: 4, lift: 1.12, warm: [1.08, 1.03, 0.94], moss: [0.26, 0.4, 0.12], mossK: 0.9 };
+/**
+ * The fallen stones' material (kit-scree.ts): the cliff's painted tile and its bump (as a side), at a stone's scale,
+ * lit about as the rock run's ledges (a little warmer on top, CLIFF_LEDGE's cool undercuts) so a stone reads as a piece
+ * fallen from it, and mossy on top (SCREE_ROCK.moss, in patches by the tile's own value).
+ * Front faces only, cast into the shadow map like any stone.
+ * why: code/2026-12-17-cliff-foot
+ */
+const SCREE_MAT = () => {
+  const cliff = RAW['cliff-rock'] ?? RAW.rock;
+  if (!cliff) return null;
+  if (!screeMat) {
+    const m = triplanar(cliff, SCREE_ROCK.tile, undefined, true, 0, -1, false, undefined, true);
+    if (RAW['cliff-rock']) cliffBump(m);
+    m.color.setScalar(SCREE_ROCK.lift);
+    const prev = m.onBeforeCompile, key = m.customProgramCacheKey, L = CLIFF_LEDGE, v = (a: number[]) => `vec3(${a.map((x) => x.toFixed(3)).join(', ')})`;
+    m.onBeforeCompile = (sh, r) => {
+      prev.call(m, sh, r);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  { vec3 clN = normalize(vTpNrm);
+    diffuseColor.rgb *= mix(vec3(1.0), ${v(SCREE_ROCK.warm)}, smoothstep(${L.top[0].toFixed(2)}, ${L.top[1].toFixed(2)}, clN.y)) * mix(vec3(1.0), ${v(L.under)}, smoothstep(0.2, 0.6, -clN.y));
+    float scMn = 0.5 + 0.25 * sin(vTpPos.x * 2.7 + 1.7 * sin(vTpPos.z * 3.1)) + 0.25 * sin(vTpPos.z * 2.3 + 1.3 * sin(vTpPos.x * 1.9));
+    float scMoss = smoothstep(0.0, 0.45, clN.y) * smoothstep(0.3, 0.55, scMn);
+    diffuseColor.rgb = mix(diffuseColor.rgb, ${v(SCREE_ROCK.moss)} * (0.7 + 0.6 * tpC.g), scMoss * ${SCREE_ROCK.mossK.toFixed(2)}); }`);
+    };
+    m.customProgramCacheKey = () => key.call(m) + `scree${JSON.stringify(CLIFF_LEDGE)}${JSON.stringify(SCREE_ROCK)}`;
+    screeMat = m;
+  }
+  return screeMat;
+};
 /** A lawn's side's earth top (m): how deep it hangs, least and most, broken point by point along the edge. */
 export const SIDE_EARTH: [number, number] = [0.25, 0.6];
 /** A hash of two numbers, 0..1. */
@@ -1209,11 +1267,11 @@ export function sides(rings: number[][][], top: number, bottom: number, earth = 
  * face stands mostly in front of its straight (an inset one's mostly behind it) with its depth held to CLIFF.depth u,
  * so a tall drop gets a tall face, not one pushed metres out to sea. Its top sits just under the level's floor.
  */
-function cliffFace(pts: number[][], h: number, low: number, inset = false): THREE.Group | null {
+function cliffFace(pts: number[][], h: number, low: number, inset = false, sink = CLIFF.sink): THREE.Group | null {
   if (!ART['cliff-run']) return null;
   const g = new THREE.Group();
-  const sh = cliffScale(h, low), sd = CLIFF.depth / CLIFF.deep, y0 = yOf(low - CLIFF.sink);
-  for (const { p, d: [dx, dy], t, span, flip } of cliffCopies(pts, h, low, inset)) {
+  const sh = cliffScale(h, low, sink), sd = CLIFF.depth / CLIFF.deep, y0 = yOf(low - sink);
+  for (const { p, d: [dx, dy], t, span, flip } of cliffCopies(pts, h, low, inset, sink)) {
     const o = ART['cliff-run'].clone(), f = new THREE.Group(); f.matrixAutoUpdate = false;
     f.matrix.makeBasis(new THREE.Vector3(dx, 0, dy), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-dy, 0, dx))
       .setPosition(p[0] + dx * t, y0, p[1] + dy * t);
@@ -2272,7 +2330,20 @@ export function buildKit(data: KitData): THREE.Group {
   ARCH_FACES.push(...archFacesOf(data.instances));   // an arch's two faces, before the floors and water are built
   FALL_LIPS.push(...fallLipsOf(data.instances));
   setDecal(data.instances.find((i) => isDecal(i.p)));
-  buildGround(data.floors, data.instances, kitPiece);   // the lawn's ground map: worn paths, long grass, contact shade (kit-ground.ts)
+  buildGround(data.floors, data.instances, kitPiece, buildingBlocks(data));   // the lawn's ground map: worn paths, long grass, contact shade (kit-ground.ts)
+  // the cliff faces whose foot is on the lawn, not in the water: their rock sinks deeper (CLIFF_FOOT.sink)
+  DRY_CLIFFS.clear();
+  for (const it of data.instances) if (it.p === 'cliff.face' && it.pts && it.low != null && cliffOnLawn(it.pts, it.low, !!it.inset)) DRY_CLIFFS.add(it);
+  // the fallen stones at the cliffs' feet on the lawn (kit-ground.ts cliffFoot), all in one mesh, in the sides' painted rock
+  // (in tiles of SCREE_TILE u, so the camera culls those out of view: one mesh over the whole map would draw them all)
+  if (SCREE_MAT() && cliffScree().length) {
+    const tiles = new Map<string, Scree[]>();
+    for (const st of cliffScree()) { const k = `${Math.floor(st.x / SCREE_TILE)},${Math.floor(st.y / SCREE_TILE)}`; (tiles.get(k) ?? tiles.set(k, []).get(k)!).push(st); }
+    for (const list of tiles.values()) {
+      const scree = new THREE.Mesh(screeGeometry(list, yOf), SCREE_MAT()!);
+      scree.name = 'cliff-scree'; scree.castShadow = scree.receiveShadow = true; scree.raycast = () => undefined; root.add(tag(scree, 'ground'));
+    }
+  }
   for (const it of data.instances) if (it.p.startsWith('joint.')) JOINTS.set(jkey(it.x, it.y), it);
   const bottom = yOf(Math.min(0, ...data.floors.map((f) => f.h)) - 0.4);
   // a lawn's lip over a cliff: the turf rolled over onto a band of earth, with tufts hanging over it (kit-lip.ts), drawn

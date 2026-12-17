@@ -17,6 +17,7 @@ import { FOLIAGE_TIME, PALETTES } from './foliage';
 import { CLOUD_TIME, WEATHER, WIND_TIME } from './weather';
 import { MOOD_U, moodLit } from './mood';
 import { CACHE_GLSL, CACHE_U } from './ground-cache';
+import { CLIFF_FOOT, cliffFootSpots, cliffFront, cliffStretches } from './kit-cliff';
 
 type Pt = number[];
 type GFloor = { h: number; mat: string; polys: number[][][][] };
@@ -184,6 +185,129 @@ const segDist = (px: number, py: number, a: Pt, b: Pt) => {
 };
 const smooth = (e0: number, e1: number, x: number) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
+/** A fallen stone at a cliff's foot (u; h the ground's height, m): kit-render.ts lays them as one mesh. */
+export type Scree = { x: number; y: number; h: number; r: number; seed: number };
+let SCREE: Scree[] = [];
+/** The ground map's cells a fallen stone stands on (marginGrass roots no tuft there). */
+let SCREE_CELLS = new Uint8Array(0);
+/** The fallen stones the last ground map laid at cliff feet (buildGround first). */
+export const cliffScree = (): readonly Scree[] => SCREE;
+type FootMaps = { nx: number; ny: number; x0: number; y0: number; top: Float32Array; lawn: Uint8Array; water: Uint8Array; dHard: Float32Array; dWear: Float32Array; patch: Float32Array; G: Float32Array; B: Float32Array };
+/**
+ * How far (u) each cell is from anything built: walls, parapets, steps and kerbs, piers and newels, flights, arches,
+ * the buildings' volumes, and the sides of raised hard ground (a terrace or ledge of paving stands on masonry). A
+ * cliff's foot keeps clear of it.
+ */
+function builtMask(instances: GInst[], blocks: readonly number[][][], F: FootMaps): Float32Array {
+  const { nx, ny, x0, y0, top, lawn, water } = F, built = new Uint8Array(nx * ny);
+  for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+    const q = j * nx + i;
+    if (lawn[q] || water[q] || !Number.isFinite(top[q])) continue;
+    if ([q - 1, q + 1, q - nx, q + nx].some((k) => top[k] < top[q] - 0.4)) built[q] = 1;
+  }
+  const mark = (x: number, y: number) => { const i = Math.floor((x - x0) / CELL), j = Math.floor((y - y0) / CELL); if (i >= 0 && j >= 0 && i < nx && j < ny) built[j * nx + i] = 1; };
+  for (const it of instances) {
+    if (!/^(edge|sweep|joint|connector|arch)\./.test(it.p)) continue;
+    const e = it as GInst & { x2?: number; y2?: number };
+    if (e.x2 === undefined || e.y2 === undefined) { mark(it.x, it.y); continue; }
+    const n = Math.ceil(Math.hypot(e.x2 - it.x, e.y2 - it.y) / (CELL / 2)) + 1;
+    for (let k = 0; k <= n; k++) mark(it.x + ((e.x2 - it.x) * k) / n, it.y + ((e.y2 - it.y) * k) / n);
+  }
+  for (const poly of blocks) if (poly.length >= 3) scanFill([poly], x0, y0, nx, ny, (k) => { built[k] = 1; });
+  return distField(built, nx, ny);
+}
+/**
+ * Where a cliff's rock stands on the lawn (each cliff.face whose lower floor is lawn), the foot as the Astra repaint of
+ * B-05 paints it: a broken, winding band of damp earth along the rock that comes and goes, the grass reaching into its
+ * gaps, dark in the rock's shade; long grass in clumps past it; and now and then a fallen boulder, most small, a few
+ * big, never on paving or a worn path, by anything built, or where something stands. Measured from where the rock meets
+ * the ground (each fitted straight the rock is laid along, pushed out by cliffFront), so an inset and a sea face read
+ * alike. All of it by rule from the compiled scene: no scene's file says where.
+ * why: code/2026-12-17-cliff-foot
+ */
+function cliffFoot(instances: GInst[], blocks: readonly number[][][], F: FootMaps) {
+  const { nx, ny, x0, y0, top, lawn, water, dHard, dWear, patch, G, B } = F, CF = CLIFF_FOOT;
+  const N = nx * ny, e = new Float32Array(N).fill(1e6), reach = CF.earth[1] + CF.grass + 1;
+  const faces = instances.filter((it) => it.p === 'cliff.face' && it.pts && it.pts.length > 1) as (GInst & { low?: number; inset?: number })[];
+  for (const f of faces) {
+    if (f.low == null) continue;
+    const low = Math.fround(f.low), front = cliffFront(!!f.inset);
+    for (const [a, b] of cliffStretches(f.pts!, !!f.inset)) {
+      const r = front + reach;
+      const i0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - r - x0) / CELL)), i1 = Math.min(nx - 1, Math.ceil((Math.max(a[0], b[0]) + r - x0) / CELL));
+      const j0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - r - y0) / CELL)), j1 = Math.min(ny - 1, Math.ceil((Math.max(a[1], b[1]) + r - y0) / CELL));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const q = j * nx + i;
+        if (!lawn[q] || top[q] !== low) continue;
+        e[q] = Math.min(e[q], segDist(x0 + (i + 0.5) * CELL, y0 + (j + 0.5) * CELL, a, b) - front);
+      }
+    }
+  }
+  if (!e.some((v) => v <= reach)) return;
+  const dBuilt = builtMask(instances, blocks, F);
+  for (let q = 0; q < N; q++) {
+    if (e[q] > reach) continue;
+    const x = x0 + ((q % nx) + 0.5) * CELL, y = y0 + (Math.floor(q / nx) + 0.5) * CELL;
+    // (never across paving, a worn path or against anything built: the band thins out toward them)
+    const keep = smooth(0.3, 1.5, dHard[q]) * smooth(0.2, 1.2, dWear[q]) * smooth(0.6, 1.8, dBuilt[q]);
+    if (keep <= 0) continue;
+    // in runs that come and go: wide where the rock shed most, gone where the grass reaches the rock; the edge wobbles
+    const run = vnoise(x * 0.2 + 71, y * 0.2 + 13) * 0.65 + vnoise(x * 0.6 + 5, y * 0.6 + 41) * 0.35;
+    const w = CF.earth[0] + (CF.earth[1] - CF.earth[0]) * smooth(0.35, 0.7, run);
+    const d = e[q] + (vnoise(x * 0.8 + 3, y * 0.8 + 29) - 0.5) * 0.9 + (vnoise(x * 2.2 + 9, y * 2.2) - 0.5) * 0.35;
+    if (w > 0) patch[q] = Math.max(patch[q], (1 - smooth(w * 0.4, w, d)) * 0.95 * keep);
+    B[q] = Math.max(B[q], (1 - smooth(-0.2, Math.max(w, 0.4) + 0.8, d)) * keep);   // (the rock's shade, and damp: darkest against it)
+    // (the tall grass in clumps with gaps between, not a hedge along the band; in the band's gaps it grows to the rock)
+    const clump = smooth(0.4, 0.6, vnoise(x * 0.45 + 17, y * 0.45 + 61)), w0 = Math.max(w, 0);
+    G[q] = Math.max(G[q], smooth(w0 * 0.55, w0 * 0.95 + 0.05, d) * (1 - smooth(w0 + CF.grass * 0.5, w0 + CF.grass, d)) * keep * clump);
+  }
+  // the fallen stones: at each spot along a face's foot, now and then a boulder with smaller stones round it, set where
+  // it lands on clear lawn
+  const cellAt = (x: number, y: number) => { const i = Math.floor((x - x0) / CELL), j = Math.floor((y - y0) / CELL); return i < 0 || j < 0 || i >= nx || j >= ny ? -1 : j * nx + i; };
+  const clear = (x: number, y: number, r: number, low: number) => {
+    const q = cellAt(x, y);
+    return q >= 0 && lawn[q] && !water[q] && top[q] === low && dHard[q] > r + 0.6 && dWear[q] > r + 0.8 && dBuilt[q] > r + CF.clear && B[q] < 0.9 && !SCREE.some((s) => Math.hypot(s.x - x, s.y - y) < (s.r + r) * 0.9);
+  };
+  const lerp = (r: number[], t: number) => r[0] + (r[1] - r[0]) * t;
+  for (const f of faces) {
+    if (f.low == null) continue;
+    const low = Math.fround(f.low), front = cliffFront(!!f.inset);
+    for (const sp of cliffFootSpots(f.pts!, !!f.inset)) {
+      const [px, py] = sp.p, hs = (k: number) => hash(px * 1.37 + k * 7.1, py * 2.11 - k * 3.3);
+      if (hs(0) > CF.p) continue;
+      const along: number[] = [sp.out[1], -sp.out[0]];
+      // (most clusters' first stone middling, a few big: the size squared)
+      const big = lerp(CF.big, hs(1) ** 1.4), t = (hs(2) - 0.5) * CF.every * 0.6, o = front + big * 0.3 + hs(3) * 0.7;
+      const bx = px + along[0] * t + sp.out[0] * o, by = py + along[1] * t + sp.out[1] * o;
+      if (!clear(bx, by, big, low)) continue;
+      SCREE.push({ x: bx, y: by, h: f.low, r: big, seed: hs(4) });
+      const n = Math.floor(hs(5) * (CF.smalls + 1));
+      for (let k = 0; k < n; k++) {
+        const r = lerp(CF.small, hs(6 + k)), a = hs(10 + k) * Math.PI * 2, dd = big + r + 0.1 + hs(14 + k) * 0.6;
+        const sx = bx + Math.cos(a) * dd, sy = by + Math.sin(a) * dd;
+        // (none back into the rock: a small stone lies out on the lawn side of its big one, or beside it)
+        if ((sx - px) * sp.out[0] + (sy - py) * sp.out[1] < front - 0.1 || !clear(sx, sy, r, low)) continue;
+        SCREE.push({ x: sx, y: sy, h: f.low, r, seed: hs(18 + k) });
+      }
+    }
+  }
+  // each stone sits in the ground: shade and damp earth tight round its foot, a little long grass grown up round it
+  SCREE_CELLS = new Uint8Array(N);
+  for (const st of SCREE) {
+    const R = st.r * 1.1 + 1.2;
+    const i0 = Math.max(0, Math.floor((st.x - R - x0) / CELL)), i1 = Math.min(nx - 1, Math.ceil((st.x + R - x0) / CELL));
+    const j0 = Math.max(0, Math.floor((st.y - R - y0) / CELL)), j1 = Math.min(ny - 1, Math.ceil((st.y + R - y0) / CELL));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const q = j * nx + i;
+      if (!lawn[q]) continue;
+      const x = x0 + (i + 0.5) * CELL, y = y0 + (j + 0.5) * CELL, dc = Math.hypot(x - st.x, y - st.y), d = dc - st.r * 1.1 + (vnoise(x * 1.3, y * 1.3) - 0.5) * 0.4;
+      if (dc < st.r * 0.95) SCREE_CELLS[q] = 1;
+      B[q] = Math.max(B[q], 1 - smooth(-0.3, 0.6, d));
+      patch[q] = Math.max(patch[q], (1 - smooth(-0.2, 0.35, d)) * 0.8);
+      G[q] = Math.max(G[q], smooth(0.1, 0.4, d) * (1 - smooth(0.6, 1.0, d)) * 0.6);
+    }
+  }
+}
 /**
  * Build the ground map for a compiled scene and hand it to every ground material. RGBA per half-u cell:
  * R worn (bare earth), G long grass, B contact shade, A distance from hard ground (u / 8).
@@ -271,7 +395,8 @@ function arenaLanes(arena: Uint8Array, top: Float32Array, lawn: Uint8Array, wate
     }
   }
 }
-export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: string) => GPiece | undefined) {
+export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: string) => GPiece | undefined, blocks: readonly number[][][] = []) {
+  SCREE = []; SCREE_CELLS = new Uint8Array(0);
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const f of floors) for (const poly of f.polys) for (const p of poly[0]) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
   if (!Number.isFinite(x0)) { GROUND_U.grOn.value = 0; return; }
@@ -491,6 +616,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     if (!lawn[q]) continue;
     G[q] = Math.max(G[q], smooth(2, 4.5, dHard[q]) * smooth(1.5, 4, dWear[q]));
   }
+  cliffFoot(instances, blocks, { nx, ny, x0, y0, top, lawn, water, dHard, dWear, patch, G, B });
   // a fight ground's lawn side: grazed short toward it (no straight wall of long grass along the sand), so the arena's own
   // frayed margin meets a thin lawn
   const dArena = arena.some((v) => v) ? distField(arena, nx, ny) : null;
@@ -576,6 +702,8 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   }
   FIELDS = { nx, ny, x0, y0, top, lawn, R, G, B, dHard, dWear, hems, soil, dSoil, patch, walled, arena, dArena };
 }
+/** The last ground map's per-cell fields (buildGround first), for tests. */
+export function groundFields() { return FIELDS; }
 /** A field's hilled ridges: the ground's own turned soil (groundEarthT), shaded by the mesh's vertex colours (crest light, furrow dark). */
 export function soilMaterial(): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, vertexColors: true });
@@ -647,8 +775,9 @@ float lwN(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f)
 vec3 lawnVary(vec3 c, vec2 p) {
   float big = lwN(p * 0.045) * 0.6 + lwN(p * 0.11 + 7.3) * 0.4, mid = lwN(p * 0.17 + 3.1) * 0.7 + lwN(p * 0.5 + 9.0) * 0.3;
   c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.9);
-  c *= mix(vec3(0.86, 0.94, 0.7), vec3(1.28, 1.08, 0.66), smoothstep(0.28, 0.78, big));
-  c *= mix(vec3(1.0), vec3(0.8, 0.9, 0.68), smoothstep(0.48, 0.8, mid));
+  // (a lush mood keeps the warm end near green and the dark patches faint: the leaf shade makes the lawn's darks)
+  c *= mix(vec3(0.86, 0.94, 0.7), mix(vec3(1.28, 1.08, 0.66), vec3(1.08, 1.06, 0.7), grLush), smoothstep(0.28, 0.78, big));
+  c *= mix(vec3(1.0), vec3(0.8, 0.9, 0.68), smoothstep(0.48, 0.8, mid) * (1.0 - 0.6 * grLush));
   return c * (0.95 + 0.3 * lwN(p * 0.8 + 1.7));
 }
 // hex tiling (Mikkelsen 2022, simplified): three samples at random offsets on a triangle lattice, blended by sharpened
@@ -1097,6 +1226,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   // (on unbroken lawn the earth is mixed in at nothing: skip it, it's the costliest part)
   vec3 earth = grEarthOn > 0.5 && bare > 0.004 ? groundEarthT(grEarth, grEarthS, p, max(soilB, mole), 0.12 * s.b + 0.18 * fringe + 0.1 * soilB + 0.45 * canopy)
                                : vec3(0.32, 0.27, 0.18);
+  earth = mix(earth, vec3(dot(earth, vec3(0.3, 0.59, 0.11))) * vec3(1.05, 0.88, 0.7), 0.6 * s.b * (1.0 - soilB));   // damp in the shade at the foot of things: browner, less red
   earth *= 1.0 + 0.25 * mole * clamp(dot(p - (mc + 0.2 + 0.6 * mh2) * 6.5, vec2(-0.8, 0.6)) * 2.0, -1.0, 1.0);   // the mound lit on its sunny side
   c *= 1.0 - 0.09 * fringe;
   #ifndef GR_CARD
@@ -1122,8 +1252,9 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   }
   if (canopy > 0.01) { vec4 lv = grLeaves(p, canopy * (0.65 + 0.35 * bare)); c = mix(c, lv.rgb, lv.a); }
   #endif
-  // a mood's lusher grass: greener and more saturated, the bare earth left alone
-  if (grLush > 0.0) { vec3 lc = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + 0.5 * grLush) * mix(vec3(1.0), vec3(0.9, 1.08, 0.78), grLush);
+  // a mood's lusher grass: a deep, saturated green (less red and far less blue, so a warm sun reads yellow-green and the
+  // cool leaf shade blue-green, not olive), the bare earth left alone
+  if (grLush > 0.0) { vec3 lc = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + 1.5 * grLush) * mix(vec3(1.0), vec3(0.52, 0.96, 0.3), grLush);
     c = mix(c, max(lc, 0.0), 1.0 - bare); }
   // contact shade at the foot of what stands on the lawn
   c *= 1.0 - 0.42 * s.b;
@@ -1329,6 +1460,7 @@ export function marginGrass(): THREE.Mesh | null {
     const i = Math.floor((jx - F.x0) / CELL), j = Math.floor((jy - F.y0) / CELL);
     if (i < 0 || j < 0 || i >= F.nx || j >= F.ny) continue;
     const q = j * F.nx + i;
+    if (SCREE_CELLS[q]) continue;   // (no tuft rooted in a fallen stone)
     // over the edge: the first strip of flat hard ground beside the lawn, so blades cross the line from both sides
     const over = !F.lawn[q] && lawnBeside(i, j, q);
     if ((!F.lawn[q] && !over) || F.R[q] > 0.35 || F.soil[q] > 0.5 || F.patch[q] > 0.45) continue;
@@ -1517,45 +1649,64 @@ float clSh = 0.0;   // how shaded the sun's shadow left this point (clShadow set
 // leaves; y: how much of a gap between leaves in a patch under trees the point lies in (a sun pool). With clDapPave.y, only
 // where the height bake's canopy (lamp-bake.ts bakeContact, b) says leaves could hang: near trees and on open ground, not
 // in courts. soft: a softer edge to the leaf clusters (paving gets a hint, lawns the whole pattern)
-// trees out of view: soft round patches (up to two discs of 3 to 6 u in each 9 u cell, a few missing), 1 at a
-// disc's middle, blurred over its outer half; overlapping discs make a patch's rounded lobes, never a straight edge
-float clDrift(vec2 q, float sz) {
-  float C = 9.0 * sz, t = 0.0; vec2 i = floor(q / C);
+// trees out of view: their cast shadows, broad soft masses raked along the sun (a = the way to the sun on the ground):
+// up to two in each 38 u cell, about 30% missing, each 40 to 60 u long and 10 to 16 u wide, so one crosses half the frame
+// and neighbours overlap into raked bands with sunlit gaps between (about half of open lawn). Each is blurred over
+// the outer 60% of its width and its edge broken only by crown-sized bites raked along the sun; the leafiness inside comes
+// from leafShade's clusters and sun flecks, not from the outline (why: code/2026-12-17-raking-drift-shade)
+float clDrift(vec2 q, float sz, vec2 a) {
+  float C = 38.0 * sz, t = 0.0; vec2 b = vec2(-a.y, a.x), i = floor(q / C);
+  vec2 qr = vec2(dot(q, a) / 3.0, dot(q, b));   // (the edge's bites drawn out along the sun too, so they rake, not curl)
+  float crown = (clN(qr / (5.0 * sz) + 3.1) - 0.5) * 0.5 + (clN(qr / (10.0 * sz) + 7.7) - 0.5) * 0.3;
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) for (int k = 0; k < 2; k++) {
     vec2 g = i + vec2(float(x), float(y)); float fk = float(k);
-    if (clH(g + fk * 5.7 + 2.0) > 0.8) continue;
-    vec2 ctr = (g + vec2(clH(g + fk * 7.1), clH(g + fk * 3.3 + 11.0))) * C;
-    float r = (3.0 + 3.0 * clH(g + fk * 1.9 + 4.0)) * sz;
-    t = max(t, 1.0 - smoothstep(0.45 * r, r, length(q - ctr)));
+    if (clH(g + fk * 5.7 + 2.0) > 0.7) continue;
+    vec2 ctr = (g + vec2(clH(g + fk * 7.1), clH(g + fk * 3.3 + 11.0))) * C, e = q - ctr;
+    float L = (30.0 + 12.0 * clH(g + fk * 1.9 + 4.0)) * sz, W = (9.0 + 4.0 * clH(g + fk * 2.3 + 8.0)) * sz;   // (half-lengths 30 to 42 u, 10 to 16 u wide where it reads)
+    float r = length(vec2(dot(e, a) / L, dot(e, b) / W)) + crown;
+    // (tapered out by C from its middle: only the 3x3 cells round this one are visited, so a longer tip would be cut off
+    // in a straight line where the next cell's masses stop being looked at)
+    t = max(t, (1.0 - smoothstep(0.4, 1.0, r)) * (1.0 - smoothstep(0.7 * C, C, length(e))));
   }
   return t;
 }
 vec2 leafShade(vec3 wp, float soft, float lawn) {
   vec3 s = clSunD.xyz; float sy = max(s.y, 0.15), sz = clShadeK.z;
-  vec2 q = wp.xz - s.xz / sy * wp.y;
+  vec2 q = wp.xz - s.xz / sy * wp.y, sa = normalize(s.xz + vec2(1e-4, 0.0));
   // the pool: with the height map, where the crowns' shadows fall (its b, 1 at a pool's core, fading out at its rim; a
-  // face a little off the ground looks a step toward the sun), and on lawns at clDapPave.z the drifting patches of
-  // trees out of view; without the map, the drifting patches alone
-  // A drifting patch (clDrift: soft round discs) is held at a pool's middle density, never its solid core, so it carries
-  // the same sun flecks and soft clusters as a tree's pool, at 60% of its darkness; it crosses paths beside a lawn (at
-  // the paving's strength), never a plaza or a walled court
-  float cb, dk = 1.0;
+  // face a little off the ground looks a step toward the sun); without the map, the drifting masses at half strength.
+  // On lawns at clDapPave.z, the cast shadows of trees out of view (clDrift) as their own layer: solid shade inside, its
+  // edge eaten into leaf shapes by the same clusters, a few sun flecks through the crowns; it crosses paths beside a
+  // lawn (at the paving's strength), never a plaza or a walled court (why: code/2026-12-17-raking-drift-shade)
+  float cb, dm = 0.0;
   if (clShadeK.y > 0.0 && clDapPave.y > 0.0) {
-    vec2 ht = textureLod(clHt, (wp.xz + s.xz / sy * 0.6 - clHBox.xy) * clHBox.zw, 0.0).ba;
-    float dr = clDapPave.z * ht.y > 0.0 ? 0.6 * clDrift(q, sz) * clDapPave.z * ht.y : 0.0;
-    cb = max(ht.x, dr); dk = dr > ht.x ? 0.6 : 1.0;
-  } else cb = 0.5 * clDrift(q, sz);
-  if (cb <= 0.0) return vec2(0.0);
+    vec2 hp = wp.xz + s.xz / sy * 0.6 - clHBox.xy, ht = textureLod(clHt, hp * clHBox.zw, 0.0).ba;
+    cb = ht.x;
+    if (clDapPave.z > 0.0) {
+      // the open mask is drawn from the bake's texels and footprints, so its edge is square and stepped (and speckled near
+      // thin walls): read it as a blur over about 4 u, four taps turned by a noise, and fade the shade in across that
+      // blur, so a mass thins out across the mask's edge instead of ending on it in a straight line
+      float jr = clN(q * 0.35) * 6.2832; vec2 o1 = vec2(cos(jr), sin(jr)) * 4.0, o2 = vec2(-o1.y, o1.x);
+      float op = 0.2 * ht.y + 0.2 * (textureLod(clHt, (hp + o1) * clHBox.zw, 0.0).a + textureLod(clHt, (hp - o1) * clHBox.zw, 0.0).a
+                                   + textureLod(clHt, (hp + o2) * clHBox.zw, 0.0).a + textureLod(clHt, (hp - o2) * clHBox.zw, 0.0).a);
+      if (op > 0.0) dm = clDrift(q, sz, sa) * clDapPave.z * smoothstep(0.15, 0.7, op);
+    }
+  } else cb = 0.5 * clDrift(q, sz, sa);
+  if (cb <= 0.0 && dm <= 0.0) return vec2(0.0);
   vec2 a = normalize(s.xz + vec2(1e-4, 0.0)), b = vec2(-a.y, a.x);
   vec2 sway = vec2(sin(clWind * 0.9 + q.y * 0.07), cos(clWind * 0.7 + q.x * 0.05)) * 0.12;
   // leaf clusters of mixed size (about 0.5 to 2 u at size 1), drawn out a little along the sun (clDap.x) and clDap.w
   // across. The scale is the same everywhere: a scale that varies over the ground shears the pattern into rings
   vec2 l = (vec2(dot(q, a) * sy * 1.1 / clDap.x, dot(q, b)) + sway) / (0.9 * sz * clDap.w);
   float lv = clN(l * 0.5 + 2.9) * 0.4 + clN(l) * 0.3 + clN(l * 2.1 + 7.1) * 0.2 + clN(l * 4.7 + 3.3) * 0.1;
-  // dense at the pool's core, breaking up to scattered clusters at its rim (clDap.z: more leaf everywhere)
+  // a tree's pool: dense at its core, breaking up to scattered clusters at its rim (clDap.z: more leaf everywhere)
   float th = mix(0.72, 0.3, cb) - clDap.z, e = mix(0.11, 0.045, cb) + 0.04 * soft;   // softer where the pool thins out
-  float lfIn = smoothstep(th - e, th + e, lv);
-  return vec2(lfIn * smoothstep(0.0, 0.2, cb) * clShadeK.x * dk, cb * (1.0 - lfIn));   // holes in the crowns let flecks of sun through
+  float lfIn = smoothstep(th - e, th + e, lv), pl = cb > 0.0 ? lfIn * smoothstep(0.0, 0.2, cb) : 0.0;
+  // a drift mass: the leaf clusters bite its blurred edge (wider bites on paving's soft hint); inside, sun flecks where
+  // the clusters part most, about one patch in six
+  float dl = smoothstep(0.34, 0.56 + 0.12 * soft, dm + 0.8 * (lv - 0.5)), fl = smoothstep(0.6, 0.72, lv) * smoothstep(0.5, 0.9, dm);
+  dl *= (1.0 - 0.75 * fl) * mix(0.78, 1.0, smoothstep(0.32, 0.5, lv));   // (and thinner leaf between the clusters)
+  return vec2(max(pl, 0.9 * dl) * clShadeK.x, max(cb * (1.0 - lfIn), 0.7 * fl));   // holes in the crowns let flecks of sun through
 }
 float clHtAt(vec2 xz) { return textureLod(clHt, (xz - clHBox.xy) * clHBox.zw, 0.0).r; }
 // a wizard's own shade, which the height bake can't see (they move): soft round its feet and drawn out away from the
@@ -1644,9 +1795,10 @@ export function cloudify(root: THREE.Object3D) {
               reflectedLight.directDiffuse *= mix(vec3(1.0), pow(vec3(0.34, 0.41, 0.36), vec3(clDark)), clS); reflectedLight.directSpecular *= 1.0 - min(1.0, 0.8 * clDark) * clS;
               reflectedLight.indirectDiffuse *= mix(vec3(1.0), pow(vec3(0.8, 0.86, 0.76), vec3(clDark)), clS);
               #ifndef CL_CLEAR
-              if (clShadeK.x > 0.0 && clSh < 0.99) {   // (none to cut in full cast shadow)
-                #ifdef CL_LAWN
-                float pv = 1.0; vec2 lp = leafShade(clW, 0.0, 1.0);
+              float clLf = 0.0;   // how far into leaf shade: a cast shadow inside it takes no extra sky (below), so it is never lighter than the leaf shade round it
+              if (clShadeK.x > 0.0) {
+                #if defined(CL_LAWN) || defined(CL_NO_UPRIGHT)
+                float pv = 1.0; vec2 lp = leafShade(clW, 0.0, 1.0);   // (the plants' cards as the lawn they stand in, or a clump reads lit inside the shade)
                 #else
                 // paving, walls and props: a shallower hint at clDapPave.x, its edge softer as it gets shallower (pave 1: as the lawn)
                 float pv = min(clDapPave.x, 0.7); vec2 lp = leafShade(clW, min(1.0, 3.0 * (1.0 - pv)), 0.0);   // (never past 0.7 of the lawn's: the road stays readable)
@@ -1654,10 +1806,13 @@ export function cloudify(root: THREE.Object3D) {
                 // leaf shade keeps a cool share of the sun (blue-green on grass, lavender on stone), deeper at its core by clShadeK.w;
                 // the gaps between leaves in a patch are hot sun pools (clDap.y), and held
                 // under 1.6 times the sun so a pool on the brightest grass doesn't burn out to white
-                float pool = min(lp.y * clDap.y * pv, 0.6), lf = lp.x * pv;   // (on paving at its hint's strength, like the shade)
+                float pool = min(lp.y * clDap.y * pv, 0.6), lf = lp.x * pv; clLf = lf;   // (on paving at its hint's strength, like the shade)
                 // a fleck is the sun's own warmth: deeper gold than the open ground around it, not a white burn
-                reflectedLight.directDiffuse *= mix(vec3(1.0) + pool * vec3(1.0, 0.82, 0.5), vec3(0.25, 0.29, 0.52) * (1.0 - 0.45 * clShadeK.w), lf); reflectedLight.directSpecular *= 1.0 - lf;
-                reflectedLight.indirectDiffuse *= (1.0 - 0.3 * clShadeK.w * lf) * mix(vec3(1.0), vec3(0.88, 0.9, 1.12), lf); }   // its sky cool too: violet-blue shade, not darkened olive
+                reflectedLight.directDiffuse *= mix(vec3(1.0) + pool * vec3(1.0, 0.82, 0.5), vec3(0.16, 0.3, 0.56) * (1.0 - 0.45 * clShadeK.w), lf); reflectedLight.directSpecular *= 1.0 - lf;
+                #ifdef CL_LAWN
+                reflectedLight.directDiffuse *= mix(vec3(1.06, 0.9, 0.66), vec3(1.0), lf);   // the lawn in sun: golden, not lime (its shade stays blue-green)
+                #endif
+                reflectedLight.indirectDiffuse *= (1.0 - (0.2 + 0.25 * clShadeK.w) * lf) * mix(vec3(1.0), vec3(0.7, 0.94, 1.15), lf); }   // its sky cool too: blue-green shade on grass, not darkened olive
               if (clShadeK.y > 0.0) { float ct = contactShade(clW, inverseTransformDirection(normal, viewMatrix));
                 reflectedLight.indirectDiffuse *= 1.0 - 0.8 * ct; reflectedLight.directDiffuse *= 1.0 - 0.45 * ct;
                 float ft = feetShade(clW, inverseTransformDirection(normal, viewMatrix));   // most of the sun, some of the sky
@@ -1673,7 +1828,7 @@ export function cloudify(root: THREE.Object3D) {
               // shaded dark ground takes more of the blue sky, so a shadow on dark setts reads cool and luminous like the lawn's, not black;
               // pale ground in shade loses some sky to its caster instead, so sun and shade on the flags stay apart
               float clDk = 1.0 - smoothstep(0.05, 0.16, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)));   // dark (linear) albedo: the setts, not the flags
-              reflectedLight.indirectDiffuse *= 1.0 + clSh * smoothstep(0.5, 0.9, inverseTransformDirection(normal, viewMatrix).y) * mix(vec3(-0.3), clFill * vec3(0.8, 0.95, 1.25), clDk);
+              reflectedLight.indirectDiffuse *= 1.0 + clSh * (1.0 - clLf) * smoothstep(0.5, 0.9, inverseTransformDirection(normal, viewMatrix).y) * mix(vec3(-0.3), clFill * vec3(0.8, 0.95, 1.25), clDk);
               #endif
               #endif
             }`);

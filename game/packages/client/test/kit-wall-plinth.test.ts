@@ -38,7 +38,7 @@ describe('kit wall plinths', () => {
     const bad: string[] = [];
     for (let i = 0; i < pos.count; i++) if (Math.abs(nor.getY(i)) < 0.05 && Math.abs(uv.getY(i) - pos.getY(i) * 0.6) > 1e-4) bad.push(`${i}: v ${uv.getY(i).toFixed(3)} at height ${(pos.getY(i) * 0.6).toFixed(3)}`);
     expect(bad).toEqual([]);
-    expect(wallFeet().length).toBe(n + 1);
+    expect(wallFeet().length).toBe(n + 2);   // (the plinth, and the wall's own foot past its end)
   });
   test("a cheek's top follows the flight's line in the world, and its plinth stays under it at the foot, on a turned, mirrored flight", () => {
     // a flight running -x down from a head along plan y 10..14 (the basis mirrored: across +z, out -x)
@@ -58,6 +58,25 @@ describe('kit wall plinths', () => {
     // the plinth stands outside the cheek (y below 9.4) and never above the cheek's top where it is
     const topAt = (x: number) => (3.1 - (3 * (20 - x)) / 6) * M;
     for (const v of ps) { expect(v.z).toBeGreaterThan(9.39 - 0.22 / 0.6 - 1e-6); expect(v.y).toBeLessThanOrEqual(topAt(v.x) + 1e-6); }
+  });
+});
+
+describe('plinth under a sloped wall top', () => {
+  const P = (c: number, t: number, z: number): V3 => [c * 0.6, t * 0.6, z];
+  test('ends where the slope comes down to it: no plinth point within WALL_PLINTH.under of the sloped top, and the rest of the foot still ringed', () => {
+    // a ramp side falling from 3 m at t 0 to the floor (0 m) at t 10
+    const topAt = (t: number) => 3 - 0.3 * t, n = wallFeet().length;
+    const faces = wallPlinth(P, 2, 1, 0, 10, -0.25, 0, [1, 0], [0, 1], topAt);
+    const bad = faces.flatMap((f) => f.pts).filter((p) => p[2] > topAt(p[1] / 0.6) - WALL_PLINTH.under + 1e-9);
+    expect(bad).toEqual([]);
+    const tEnd = Math.max(...faces.flatMap((f) => f.pts.map((p) => p[1] / 0.6)));
+    expect(tEnd).toBeCloseTo((3 - WALL_PLINTH.under - WALL_PLINTH.h) / 0.3, 6);
+    const feet = wallFeet().slice(n), reach = Math.max(...feet.flatMap((f) => f.pts.map((q) => q[1] / 0.6)));
+    expect(feet.length).toBe(2);
+    expect(reach).toBeCloseTo(10, 6);
+  });
+  test('a slope below the course all along leaves no plinth', () => {
+    expect(wallPlinth(P, 2, 1, 0, 10, -0.25, 0, [1, 0], [0, 1], () => 0.3)).toEqual([]);
   });
 });
 

@@ -12,7 +12,7 @@
 // next job comes; a job waits for that load to finish and never draws a page that is half there. Jobs run one at a time.
 // The server exits after --idle minutes with no job (default 30), which frees its render slot and memory.
 // It listens on RENDER_PORT, else a port picked from the worktree's path (renderPort), and its dev server on that + 1000.
-// why: code/2026-12-17-warm-render-server
+// why: code/2026-12-17-warm-render-server, code/2026-12-17-one-draw-stills
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
@@ -38,7 +38,7 @@ const pageQuery = ({ shot, cam, mood, qs }) => `shot=${shot}&cam=${cam}${mood ? 
  * job's page unless it already is and renders its stations, calling line() with each result, and close().
  * A job: {shot, cam, mood, qs, size: [w, h], settle, stations: [{file, x, y, ux, uy, caption}]}: at each station seats 0
  * and 1 stand side by side across (x, y) (sim u) facing (ux, uy), the camera snapped to them, `settle` frames are drawn
- * (default 2) and the last is saved to file. `log` gets the page's errors.
+ * (default 1) and the last is saved to file. `log` gets the page's errors.
  */
 export async function openRenderer({ gpu = false, devPort = 5296, devUrl = '', renderSlot = true, log = console.log } = {}) {
   const lab = devUrl ? { url: (qs) => `${devUrl}/index.html${qs ? `?${qs}` : ''}`, stop: () => {} } : await startLab('index', devPort, 'DEV_URL');
@@ -87,9 +87,11 @@ export async function openRenderer({ gpu = false, devPort = 5296, devUrl = '', r
     for (let s = 0; s < 2; s++) { b.x[s] = x + side[s][0]; b.y[s] = y + side[s][1]; b.face[s] = face; }
     view.beforeStep(world);   // the drawn position is the new one, not eased from the last frame
     view.camera.reset();
-    // a jump, not a walk: the ground cache bakes the whole view in the first draw, not 6 tiles a frame, so two draws
-    // (the second with the fade settled, its dt a long one) give the picture six used to
+    // a jump, not a walk: the ground cache bakes the whole view in the first draw, not 6 tiles a frame, and the fades
+    // (walls opening round the wizards) land in it whole, the draw taking a second as having passed: one draw gives
+    // the picture six used to
     view.ground.budget = 1e9;
+    view.lastDraw = performance.now() - 1000;
     document.getElementById('walk-caption').textContent = caption;
     for (let f = 0; f < settle; f++) { view.draw(world, 1, performance.now()); await new Promise((r) => setTimeout(r, 60)); }
   }, st.x, st.y, st.ux, st.uy, st.caption ?? '', settle);
@@ -106,7 +108,7 @@ export async function openRenderer({ gpu = false, devPort = 5296, devUrl = '', r
       for (let tries = 0; ; tries++) {
         try {
           const n0 = loads;
-          await station(st, job.settle ?? 2); await page.screenshot({ path: st.file });
+          await station(st, job.settle ?? 1); await page.screenshot({ path: st.file });
           if (loads === n0) break;
           throw new Error('navigated during the frame');   // a reload between the draws and the shot: take it again
         } catch (e) {

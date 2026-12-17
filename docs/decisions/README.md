@@ -220,6 +220,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Tools, checks and tests
 
+- 2026-12-17 · [Warm render server, two-draw stills, draft and subset renders](code/2026-12-17-warm-render-server.md)
 - 2026-12-16 · [Keeping the laptop's disk from filling: slim worktrees, no saved renders, render slots, gc by hand](code/2026-12-16-disk-budget.md)
 - 2026-12-16 · [New source meshes live outside git, in one folder every worktree shares](code/2026-12-16-source-meshes-outside-git.md)
 - 2026-12-14 · [fx-sheet reuses the server on 5199 only when it serves this checkout](code/2026-12-14-fx-sheet-reuses-only-its-own-server.md)

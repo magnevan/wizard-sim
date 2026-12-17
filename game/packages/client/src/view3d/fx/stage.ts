@@ -70,7 +70,7 @@ export function setGrade(preset: number): void {
     else { g.gWarm.value.set(1.07, 1.0, 0.85); g.gCool.value.set(0.93, 0.91, 1.15); }
     g.gGreen.value.set(0, 0, 0);
     // the lawn: the amber sun leaves lit grass olive, so lit greens turn back toward yellow-green and shaded ones toward blue-green
-    // (round 3: lit lawn read lime from its brightness, not its hue: all greens a little darker instead, warm yellow-green)
+    // lit lawn reads lime from its brightness, not its hue, so every green is a little darker (gLawn)
     g.gSplit.value.set(0.18, 0.62, 8, strong ? 16 : 12);
     g.gTone.value.set(strong ? 0.88 : 0.9, 0.5, -0.05, strong ? 0.15 : 0);   // a little flatter, so the darks lift
     g.gLawn.value.set(strong ? 0.85 : 0.87, 0.05);

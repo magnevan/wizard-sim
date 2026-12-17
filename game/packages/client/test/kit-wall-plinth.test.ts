@@ -108,7 +108,7 @@ describe("a ramp's open side ends in a pier, the coping riding the slope on past
   });
   test("the pier stands on the ground up to over the coping's end, wider than the plinth", () => {
     const f = build(), b = f.block!;
-    const pier = [...f.wall, ...f.cope].flatMap((x) => x.pts).filter((p) => Math.abs(along(p) - b.t) <= RAMP_FOOT.block / 2 + RAMP_FOOT.pierBase / 0.6 + 1e-6 && p[2] > top(along(p)) - 0.5);
+    const pier = [...f.wall, ...f.cope, ...f.piers].flatMap((x) => x.pts).filter((p) => Math.abs(along(p) - b.t) <= RAMP_FOOT.block / 2 + RAMP_FOOT.pierBase / 0.6 + 1e-6 && p[2] > top(along(p)) - 0.5);
     expect(Math.min(...[...f.wall].flatMap((x) => x.pts).filter((p) => Math.abs(along(p) - b.t) < RAMP_FOOT.block / 2).map((p) => p[2]))).toBeLessThanOrEqual(floor);
     expect(Math.max(...pier.map((p) => p[2]))).toBeCloseTo(b.top, 6);
     expect(b.top).toBeGreaterThan(top(f.copeEnd) + th);
@@ -123,7 +123,7 @@ describe("a ramp's open side ends in a pier, the coping riding the slope on past
     // the foot pier: its base of the walls' stone from under the ground, its shaft and cap over the coping, on the lawn
     const footWall = f.wall.flatMap((x) => x.pts).filter((p) => along(p) > f0 - 0.2);
     expect(Math.min(...footWall.map((p) => p[2]))).toBeLessThanOrEqual(floor);
-    const footTop = Math.max(...f.cope.flatMap((x) => x.pts).filter((p) => along(p) > f0 - 0.2).map((p) => p[2]));
+    const footTop = Math.max(...f.piers.flatMap((x) => x.pts).filter((p) => along(p) > f0 - 0.2).map((p) => p[2]));
     expect(footTop).toBeGreaterThanOrEqual(floor + RAMP_FOOT.footH);
     expect(footTop).toBeGreaterThan(top(f0) + th);
     // and no light stone stands on the wall's face below the coping (one wall stone down to the lawn)

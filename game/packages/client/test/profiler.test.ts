@@ -30,6 +30,21 @@ describe('profiler', () => {
     expect(d.frames.n[0]).toEqual([5, 5, 5]);
   });
 
+  it('times work done inside a scope as a sibling with aside, the scope reopening after', () => {
+    const p = new Profiler(); p.on = true;
+    p.frameStart(0, 0);
+    p.begin('world'); p.begin('colour pass');
+    const r = p.aside('shadow map', () => { expect(p.scopes.at(-1)!.path).toBe('world/shadow map'); return 7; });
+    p.end(); p.end();
+    p.frameEnd();
+    expect(r).toBe(7);
+    expect(p.scopes.map((s) => s.path)).toEqual(['world', 'world/colour pass', 'world/shadow map']);
+    // off, it only runs the work
+    const q = new Profiler();
+    expect(q.aside('x', () => 3)).toBe(3);
+    expect(q.scopes).toHaveLength(0);
+  });
+
   it('keeps only the last `keep` frames', () => {
     const p = new Profiler();
     p.on = true; p.keep = 4;

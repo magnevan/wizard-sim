@@ -42,13 +42,15 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('J', 't-tier-0', 'the cliff road, bottom tier', -12, 'dirt', 'open', True),
     ('M', 't-tier-1', 'the cliff road, middle tier', -8, 'dirt', 'parapet', True),
     ('N', 't-tier-2', 'the cliff road, top tier', -4, 'dirt', 'parapet', True),
-    # each stop's fight ground (sand, level with the ground round it) and its machine (a brass block with a parapet edge, as
+    # each stop's fight ground (`arena`: sand drawn as a fight ground, kit-ground.ts groundArena: clear and calm in the
+    # middle, frayed into the lawn and dressed at its margins; why: code/2026-12-17-fight-grounds), level with the ground
+    # round it, and its machine (a brass block with a parapet edge, as
     # a wall edge dresses it as a building with windows), from the sheet's
     # fight rectangles and machine marks (make.py), so a walker can tell where each stop's beat happens
-    ('f', 't-fight-ward', "the ward line's fight ground", 4, 'sand', 'parapet', True),
-    ('g', 't-fight-battery', "the battery's fight ground, north of its wall", 6, 'sand', 'parapet', True),
-    ('h', 't-fight-harbor', "the harbor's fight ground on the quay", -12, 'sand', 'open', True),
-    ('j', 't-fight-cliff', "the cliff road's fight ground on the middle tier", -8, 'sand', 'parapet', True),
+    ('f', 't-fight-ward', "the ward line's fight ground", 4, 'arena', 'parapet', True),
+    ('g', 't-fight-battery', "the battery's fight ground, north of its wall", 6, 'arena', 'parapet', True),
+    ('h', 't-fight-harbor', "the harbor's fight ground on the quay", -12, 'arena', 'open', True),
+    ('j', 't-fight-cliff', "the cliff road's fight ground on the middle tier", -8, 'arena', 'parapet', True),
     ('m', 't-m-bench', 'the bench machine that dies (the start)', 1.5, 'brass', 'parapet', False),
     ('n', 't-m-infirmary', "the infirmary's well (a stand-in)", -7, 'brass', 'parapet', False),
     ('o', 't-m-battery', "the battery's well (a stand-in)", 7.5, 'brass', 'parapet', False),

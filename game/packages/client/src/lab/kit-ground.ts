@@ -1683,12 +1683,9 @@ vec2 leafShade(vec3 wp, float soft, float lawn) {
     vec2 hp = wp.xz + s.xz / sy * 0.6 - clHBox.xy, ht = textureLod(clHt, hp * clHBox.zw, 0.0).ba;
     cb = ht.x;
     if (clDapPave.z > 0.0) {
-      // the open mask is drawn from the bake's texels and footprints, so its edge is square and stepped (and speckled near
-      // thin walls): read it as a blur over about 4 u, four taps turned by a noise, and fade the shade in across that
-      // blur, so a mass thins out across the mask's edge instead of ending on it in a straight line
-      float jr = clN(q * 0.35) * 6.2832; vec2 o1 = vec2(cos(jr), sin(jr)) * 4.0, o2 = vec2(-o1.y, o1.x);
-      float op = 0.2 * ht.y + 0.2 * (textureLod(clHt, (hp + o1) * clHBox.zw, 0.0).a + textureLod(clHt, (hp - o1) * clHBox.zw, 0.0).a
-                                   + textureLod(clHt, (hp + o2) * clHBox.zw, 0.0).a + textureLod(clHt, (hp - o2) * clHBox.zw, 0.0).a);
+      // the open mask, blurred over about 4 u in the bake (lamp-bake.ts bakeContact), so a mass thins out across the
+      // mask's edge instead of ending on it in a straight line
+      float op = ht.y;
       if (op > 0.0) dm = clDrift(q, sz, sa) * clDapPave.z * smoothstep(0.15, 0.7, op);
     }
   } else cb = 0.5 * clDrift(q, sz, sa);

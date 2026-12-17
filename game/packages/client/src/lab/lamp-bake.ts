@@ -201,10 +201,33 @@ export function bakeContact(renderer: THREE.WebGLRenderer, scene: THREE.Scene, r
   contactMat.uniforms.uBox.value.set(x0, z0, w, d);
   const quad = new FullScreenQuad(contactMat);
   renderer.setRenderTarget(out); quad.render(renderer); quad.dispose();
+  // the open mask (a) blurred here, once, over about 4 u (two passes, across then down), so the ground reads it in one
+  // tap. Its edge is stepped and its ring's misses speckle it; read raw, both show in the drift shade, and four taps
+  // turned by a noise at each fragment (the old blur) swept them into swirls on the lawn. (why: code/2026-12-17-open-mask-blur)
+  const tmp = out.clone();
+  const bq = new FullScreenQuad(blurMat), bu = blurMat.uniforms;
+  bu.uSrc.value = out.texture; bu.uStep.value.set(OPEN_BLUR_STEP / w, 0); renderer.setRenderTarget(tmp); bq.render(renderer);
+  bu.uSrc.value = tmp.texture; bu.uStep.value.set(0, OPEN_BLUR_STEP / d); renderer.setRenderTarget(out); bq.render(renderer);
+  bq.dispose(); tmp.dispose(); bu.uSrc.value = null;
   renderer.setRenderTarget(keep);
   heights.dispose(); walls.dispose(); lawnMap.dispose();
   return out;
 }
+
+/** u between the open mask's blur taps (9 a pass, Gaussian, sigma two steps: it reaches about 4 u either way). */
+const OPEN_BLUR_STEP = 1;
+const blurMat = new THREE.ShaderMaterial({
+  uniforms: { uSrc: { value: null as THREE.Texture | null }, uStep: { value: new THREE.Vector2() } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: `
+    uniform sampler2D uSrc; uniform vec2 uStep; varying vec2 vUv;
+    void main() {
+      vec4 c = texture2D(uSrc, vUv); float a = 0.0, ws = 0.0;
+      for (int i = -4; i <= 4; i++) { float f = float(i), w = exp(-f * f / 8.0); a += texture2D(uSrc, vUv + uStep * f).a * w; ws += w; }
+      gl_FragColor = vec4(c.rgb, a / ws);
+    }`,
+  depthTest: false, depthWrite: false,
+});
 
 /**
  * Bake `lamps` over the ground box (x0, z0, width, depth: u) of the scene under `root` (bakeHeights, with `skip`).

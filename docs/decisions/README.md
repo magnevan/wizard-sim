@@ -111,6 +111,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-17 · [The colour grade's spell mask: the effects drawn again, after the frame](code/2026-12-17-grade-mask-after-the-frame.md)
 - 2026-12-17 · [Kit-drawn walls stand on a plinth course in the walls' stone, ringed by contact; a flight's cheek is a coursed wall](code/2026-12-17-kit-wall-plinths.md)
 - 2026-12-17 · [Leaf shade: each tree's pool along the sun, and drifting shade on lawns](code/2026-12-17-leaf-pools-from-tree-shadows.md)
+- 2026-12-17 · [The profiler counts by category, and the kit batches keep categories apart](code/2026-12-17-profiler-categories.md)
 - 2026-12-17 · [A ramp's open side meets its foot as one piece of masonry: a full-length plinth, the coping ending on a dressed block](code/2026-12-17-ramp-foot-one-piece.md)
 - 2026-12-17 · [Ramp heads: walls end on the head's line, the slab meets the landing; a bridge's tail is drawn as the bridge](code/2026-12-17-ramp-heads-and-coping-ends.md)
 - 2026-12-17 · [Bare-earth patches on lawn: trodden brown, fewer out in the open](code/2026-12-17-trodden-earth-patches.md)
@@ -195,6 +196,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Content pipeline
 
+- 2026-12-17 · [Battery setts: a tone per sett, moss and weeds in the joints, warmer lit glyphs](code/2026-12-17-battery-setts.md)
 - 2026-12-17 · [A dry basin: water's marks drawn on a cistern's floor](code/2026-12-17-dry-basin.md)
 - 2026-12-17 · [The two empty walks dressed by recipe, and the lawn gap at the court's east gate](code/2026-12-17-empty-walks-dressed.md)
 - 2026-12-17 · [Fight grounds: a floor of their own, frayed at the lawn, calm in the middle](code/2026-12-17-fight-grounds.md)

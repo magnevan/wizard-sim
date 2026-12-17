@@ -23,6 +23,7 @@ import { optOn } from '../dev-options';
 import { KIT_URLS, kitArt } from './kit-assets';
 import { batchKit, type KitBatch } from './kit-batch';
 import { buildingsDrawn, landingsOf, useBuildings } from './kit-buildings';
+import { tag, tagKit } from '../census';
 
 /** Pieces a body stands on besides the floors: flights, and the plaza's disc and inlay (raised a little over the floor). Steps edges are drawn as runs (userData.walk). */
 const WALKABLE_PIECE = /^(connector\.flight|setpiece\.plaza-(disc|inlay))/;
@@ -118,7 +119,8 @@ export class KitScene {
     this.name = name;
     this.data = data;
     const kit = buildKit(this.data);
-    this.root.add(groundPlane(this.data), kit);
+    tagKit(kit, this.data.instances);
+    this.root.add(tag(groundPlane(this.data), 'ground'), kit);
     this.index(kit);
     await buildingsDrawn(data);
     this.timings.build = performance.now() - t1;

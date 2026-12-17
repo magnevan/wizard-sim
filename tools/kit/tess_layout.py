@@ -19,7 +19,7 @@ The pattern's code is tess_proof.py's (rows from the edges, relaxed along a dire
 import hashlib, json, os, sys, time
 import numpy as np
 import shapely
-from shapely.geometry import Point, Polygon
+from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -170,8 +170,31 @@ def thresholds(ps):
 
 def course_stones(m, h, band, ln, seed):
     """One course: long stones side by side along the meeting line, each as deep as the band."""
+    rr = np.random.default_rng(seed); out = []; taken = [Polygon()]
+    for run in straight_runs(ln):
+        out += _course_run(m, h, band, run, rr, taken)
+    return out
+
+
+def straight_runs(ln, bend=15.0):
+    """ln cut at every corner sharper than `bend` degrees, so each stone of a course is laid along a straight run and
+    none cuts across a corner of the meeting line."""
     import math
-    rr = np.random.default_rng(seed); L = T.LAY[m]; out = []
+    cs = list(ln.coords); runs, cur = [], [cs[0]]
+    for k in range(1, len(cs) - 1):
+        a, b, c = cs[k - 1], cs[k], cs[k + 1]
+        t0, t1 = math.atan2(b[1] - a[1], b[0] - a[0]), math.atan2(c[1] - b[1], c[0] - b[0])
+        d = abs((t1 - t0 + math.pi) % (2 * math.pi) - math.pi)
+        cur.append(b)
+        if math.degrees(d) > bend: runs.append(LineString(cur)); cur = [b]
+    cur.append(cs[-1]); runs.append(LineString(cur))
+    return [r for r in runs if r.length >= 0.5]
+
+
+def _course_run(m, h, band, ln, rr, taken):
+    """One straight run of a course. taken[0] holds the stones already laid, so two runs never overlap at a corner."""
+    import math
+    L = T.LAY[m]; out = []
     at, n = 0.0, ln.length
     while at < n - 0.3:
         step = min(rr.uniform(*COURSE_L), n - at)
@@ -181,12 +204,13 @@ def course_stones(m, h, band, ln, seed):
         mid = Point((p0.x + p1.x) / 2 + nx * COURSE_D / 2, (p0.y + p1.y) / 2 + ny * COURSE_D / 2)
         if not band.buffer(0.05).contains(mid): nx, ny = -nx, -ny
         rect = Polygon([(p0.x, p0.y), (p1.x, p1.y), (p1.x + nx * COURSE_D, p1.y + ny * COURSE_D), (p0.x + nx * COURSE_D, p0.y + ny * COURSE_D)])
-        g = rect.intersection(band)
+        g = rect.intersection(band).difference(taken[0])
         at += step
         if g.is_empty or g.geom_type != 'Polygon' or g.area < 0.2: continue
         r = L.get('round', T.ROUND) * rr.uniform(0.5, 1.0) * min(step, COURSE_D) / 2
         core = g.buffer(-(L['joint'] / 2 + r), join_style=2)
         if core.is_empty or core.geom_type != 'Polygon': continue
+        taken[0] = taken[0].union(g)
         core = core.simplify(0.002); c = g.centroid
         out.append(dict(m=m, h=h, q=[[round(x, 3), round(y, 3)] for x, y in list(core.exterior.coords)[:-1]], r=round(r, 3),
                         c=[round(c.x, 3), round(c.y, 3)], t=round(math.atan2(dy, dx), 3), a=round(step / 2, 3), b=round(COURSE_D / 2, 3), w=0.0))

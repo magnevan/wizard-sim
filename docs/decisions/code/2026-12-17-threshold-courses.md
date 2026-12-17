@@ -11,7 +11,9 @@ topic: Content pipeline
 - Along that line, the plainer side (weathered first, then the other weathered styles) gives up a band 0.9 u deep.
 - `course_stones()` lays the band as one course of long dressed stones, 0.9 to 1.5 u long, side by side along the line: a mason's threshold.
 - The course stones are unworn (w 0). They are painted in their floor's own stone, so they read as a course of that paving rather than a new material.
-- `test_thresholds.py` checks that the opening's setts-to-weathered meetings each carry a course.
+- A bent meeting line is laid as straight runs (cut at corners over 15°), and no stone overlaps another at a corner.
+- Between two styles of the same rank, the one first by name gives way, so the result is fixed.
+- `test_thresholds.py` checks that the opening's setts-to-weathered meetings each carry a course, on the weathered side, inside its floor, with no overlaps.
 
 **Why.** A course says the change is deliberate: the threshold of a gate, a new stretch of road. It is a rule in the layout, so every meeting in every scene gets one, and new ones do too.
 

@@ -19,7 +19,7 @@ topic: 3D view
 - *Procedural strata and joints in the shader* (round 1 of this PR). They read as coursed masonry and staggered bricks beside the painted columns, the lead said, and Magne found the jump between them jarring and not organic. However they are tuned, math-made shapes don't share the model's painted hand.
 - *The run's own texture triplanar on the sides.* It is a UV atlas, not a tile, so its islands would show.
 - *A separate normal map.* It costs a second texture and sampler for a gain the alpha-height bump already gives at game camera.
-- *KTX2/Basis compression.* The project has no KTX2 loader or encoder; adding one is its own task for every texture, not this one.
-- *A second row of rock copies to cover the gaps.* It adds meshes and triangles on every cliff.
+- *KTX2/Basis compression.* The project has no KTX2 loader or encoder; adding one is its own task for every texture, not this one (issue #260).
+- *A second row of rock copies to cover the gaps.* It adds meshes and triangles on every cliff. (The hard line where a side meets a column is still open: issue #261.)
 - *Reshaping the cliff into big stepped blocks* (an Astra repaint of B-05 read it so). Magne called it a sidegrade, a big rework that isn't needed (2026-12-17), so the form stays as it is.
 - *Moss patches on the run's ledge tops.* At game camera they read as smears (lead).

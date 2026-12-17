@@ -32,7 +32,7 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('L', 't-wheel', "the wheel house's ledge in the gorge", -10, 'rock', 'open', True),
     ('w', 't-wheel-house', 'the wheel house', -5, 'roof', 'wall', False),
     ('E', 't-shore', 'the low shore', -8.5, 'meadow', 'open', True),
-    ('z', 't-grove', 'groves of birch and oak along the coast road', 0, 'meadow', 'open', True),
+    ('z', 't-grove', 'groves of birch and cherry along the coast road', 0, 'meadow', 'open', True),
     ('r', 't-shore-road', 'the shore roads', -8.5, 'coast', 'open', True),
     ('l', 't-ledge', "the infirmary road's ledge, half way down the cliff", -4.25, 'coast', 'parapet', True),
     ('I', 't-infirmary', 'the infirmary (a stand-in for the built one)', -8.5, 'sand', 'open', True),
@@ -223,7 +223,8 @@ objects = [
     flight_s('f-cliff-mid', 'the cliff road: the west bend', -282, -274, -50),
     flight_s('f-cliff-low', 'the cliff road: the east bend', -180, -172, -26),
     {'kind': 'scatter', 'id': 'g-coast', 'name': 'the coast road groves', 'terrace': 't-grove', 'seed': 7, 'spacing': 3.5, 'margin': 0.5,
-     'pieces': ['setpiece.tree-birch', 'setpiece.tree-birch', 'setpiece.tree-oak', 'setpiece.tree-pine', 'setpiece.bush-yellow']},
+     # the newer, grown tree family (planting.py TREES), spaced by the recipe's crowns (compile.py scatter)
+     'pieces': ['setpiece.tree-birch', 'setpiece.tree-cherry', 'setpiece.tree-birch', 'setpiece.tree-bloom', 'setpiece.bush-yellow']},
     {'kind': 'dress', 'id': 'd-coast', 'name': 'the coast road: vines down the cliff, benches over the sea', 'style': 'coast-road', 'seed': 4,
      'area': [cx(120), cy(-140), cx(400), cy(-10)]},
     # every retaining wall settled into the ground (kit.json style wall-foot; why: code/2026-12-15-masonry-walls-by-rule)

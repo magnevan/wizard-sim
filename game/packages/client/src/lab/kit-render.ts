@@ -1144,7 +1144,7 @@ function cliffBump(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   {
     // the height's slope across the screen, laid onto the surface (Mikkelsen's bump step with unnormalised screen
-    // derivatives, so `bump` is per world u and holds at any zoom); fades under the earth top
+    // derivatives, so the bump is per world u and holds at any zoom); fades under the earth top
     vec2 crD = vec2(dFdx(crH), dFdy(crH)) * ${CLIFF_ROCK.bump.toFixed(2)} * (1.0 - smoothstep(0.0, 1.0, vTpSoil));
     vec3 crSx = dFdx(-vViewPosition), crSy = dFdy(-vViewPosition), crR1 = cross(crSy, normal), crR2 = cross(normal, crSx);
     float crDet = dot(crSx, crR1) * faceDirection;

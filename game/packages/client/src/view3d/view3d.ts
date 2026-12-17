@@ -173,13 +173,13 @@ export class View3D implements GameView {
   /** The frame's draws by category (census.ts), hooked into the renderer at the first ask. */
   get drawCount(): DrawCount { return (this.draws ??= new DrawCount(this.renderer, [this.scene, this.spells.stage.scene, this.spells.stage.distort])); }
 
+  /** The colour grade: ?grade= when set (0 off), else the mood's own (Mood.grade; the opening's golden takes 3). */
+  private setGrade(): void { setGrade(optNum('grade', this.mood.grade ?? 0)); }
+
   /**
    * Set the scene's hour from ?mood= (day without it) and the night's knobs: the stage's lights, the lamps' baked light
    * and their glows, the carried lights. Run at each scene's load; a change of mood recompiles the lit materials.
    */
-  /** The colour grade: ?grade= when set (0 off), else the mood's own (Mood.grade; the opening's golden takes 3). */
-  private setGrade(): void { setGrade(optNum('grade', this.mood.grade ?? 0)); }
-
   setMood(): void {
     MOOD.level = optNum('nightlevel', 1); MOOD.lampK = optNum('lamps', 1); MOOD.carryK = optNum('carry', 1); MOOD.shadows = optOn('moonshadow');
     const m = (this.mood = applyMood(opt('mood') ?? SCENE_MOOD[this.kit.name] ?? 'day', { renderer: this.renderer, scene: this.scene, sun: this.sun }));

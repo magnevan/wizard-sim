@@ -1178,12 +1178,16 @@ vec2 leafShade(vec3 wp, float soft) {
   vec2 a = normalize(s.xz + vec2(1e-4, 0.0)), b = vec2(-a.y, a.x);
   vec2 sway = vec2(sin(clWind * 0.9 + q.y * 0.07), cos(clWind * 0.7 + q.x * 0.05)) * 0.12;
   // leaf clusters, drawn out along the sun (clDap.x: how long the streaks are, 1 about a crown's width) and clDap.w wide.
-  // Away from any tree (the bake's open-ground third) the streaks vary in length and width, so far crowns don't print
-  // even parallel bars on a lawn
+  // Away from any tree (the bake's open-ground third) the clusters are short and round, so far crowns don't print even
+  // parallel bars on a lawn. The two patterns are blended, never one pattern at a scale that varies over the ground:
+  // that shears it into rings (why: code/2026-12-16-lawn-sweeps-and-open-leaf-shade)
   float far = 1.0 - smoothstep(0.36, 0.6, cb);
-  float len = clDap.x * mix(1.0, 0.3 + 0.6 * clN(q / 11.0 + 2.3), far), wid = clDap.w * mix(1.0, 0.55 + 0.9 * clN(q / 6.0 + 8.1), far);
-  vec2 l = (vec2(dot(q, a) * sy * 1.1 / len, dot(q, b)) + sway) / (0.9 * sz * wid);
+  vec2 l = (vec2(dot(q, a) * sy * 1.1 / clDap.x, dot(q, b)) + sway) / (0.9 * sz * clDap.w);
   float lv = clN(l) * 0.45 + clN(l * 2.1 + 7.1) * 0.35 + clN(l * 4.7 + 3.3) * 0.2;
+  if (far > 0.0) {
+    vec2 lr = (vec2(dot(q, a) * sy * 2.2, dot(q, b)) + sway) / (0.9 * sz * clDap.w);
+    lv = mix(lv, clN(lr + 4.1) * 0.45 + clN(lr * 2.1 + 9.3) * 0.35 + clN(lr * 4.7 + 1.9) * 0.2, far);
+  }
   float lfIn = smoothstep(0.38 - 0.03 * soft, 0.56 + 0.05 * soft, lv);
   return vec2(lfPatch * lfIn * clShadeK.x, lfPatch * (1.0 - lfIn));   // holes in the crowns let flecks of sun through
 }

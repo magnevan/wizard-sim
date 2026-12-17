@@ -115,6 +115,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-17 · [Leaf shade: each tree's pool along the sun, and drifting shade on lawns](code/2026-12-17-leaf-pools-from-tree-shadows.md)
 - 2026-12-17 · [The profiler counts by category, and the kit batches keep categories apart](code/2026-12-17-profiler-categories.md)
 - 2026-12-17 · [The profiler's cost switches take a category out for the render, and Measure alternates](code/2026-12-17-profiler-cost-switches.md)
+- 2026-12-17 · [Spot pins live in the browser; frame-cost budgets each category](code/2026-12-17-profiler-spots-and-budgets.md)
 - 2026-12-17 · [A ramp's open side ends in a pier: the plinth ends into it, a low kerb rides the slope down past it](code/2026-12-17-ramp-foot-one-piece.md)
 - 2026-12-17 · [Ramp heads: walls end on the head's line, the slab meets the landing; a bridge's tail is drawn as the bridge](code/2026-12-17-ramp-heads-and-coping-ends.md)
 - 2026-12-17 · [Bare-earth patches on lawn: trodden brown, fewer out in the open](code/2026-12-17-trodden-earth-patches.md)

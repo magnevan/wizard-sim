@@ -1,18 +1,25 @@
-// usage: node scripts/frame-cost.mjs [district|opening|court ...] [--check] [--write] [--soft] [--shots] [--query "kitbatch=0"] [--size 1920x1200] [--out dir]
+// usage: node scripts/frame-cost.mjs [district|opening|court ...] [--check] [--write] [--soft] [--shots] [--by-category] [--cost]
+//        [--runs 12] [--frames 30] [--only foliage,props] [--query "kitbatch=0"] [--size 1920x1200] [--out dir]
 //        (npm run frame-cost -- ... ; it needs a build: npm run build)
 // What a frame costs at fixed spots of a room (STATIONS below), on the built client in headless Chrome. One page a room:
 // the wizards are stood at each spot in turn, the view settles, and it prints and writes <out>/<room>.json with, a spot:
 //   walked      scene nodes the renderer walks every pass (reachable through visible parents). The whole map's, not the
 //               view's: each costs a little processor time in the colour pass and again in the shadow pass
 //   updated     scene nodes whose matrices three recomputes every frame (not under a frozen subtree, view3d/kit-batch.ts freeze)
-//               (both by category too in the JSON, byCategory: the F7 census tab's count, client census.ts)
 //   calls, tris draw calls and triangles a frame, shadow pass included
+//               (all four by category too in the JSON, byCategory: the F7 census tab's count, client census.ts;
+//               --by-category prints them)
 //   cpuMs       the script time of one render (the median of 30), the GPU not waited on
 //   frameMs     frames back to back with the GPU waited on at the end: the least and the median of five runs of 20
 //   fps         1000 / frameMs (the least): what the spot could reach with nothing else running
-// The counts are the same on any machine and any GPU, so they are what --check holds to scripts/frame-cost.budget.json
-// (a spot fails when a count is over its budget, or when over 2% of its walked nodes have no category; --write sets the
-// budget to what was measured plus a fifth). The times are
+// --cost: what each category costs at each spot, as the F7 panel's Measure cost (client cost-measure.ts): hidden and
+// shown in turn (--runs runs of --frames frames, the first frames of each dropped), on minus off, ± two standard errors:
+//   cpu         the script time of a render;  frame  the render with the GPU waited on (CPU and GPU together)
+// --only limits it to some categories. It takes about a minute a spot on a real GPU; on SwiftShader the times mean nothing.
+// The counts are the same on any machine and any GPU, so they are what --check holds to scripts/frame-cost.budget.json:
+// a spot fails when a count is over its budget, when one category's count is over that category's budget (so a change
+// that adds foliage nodes says so by name), or when over 2% of its walked nodes have no category. --write sets the
+// budgets to what was measured plus a fifth (a category's: plus a fifth or 20, whichever is more). The times are
 // this machine's, now: say what else was running when quoting one. --soft draws with SwiftShader (the counts only: CI).
 // --shots saves each spot's picture beside the numbers (<room>-<spot>.png), to compare before and after a change.
 // Serves dist/ with vite preview on PREVIEW_PORT (default 4197).
@@ -30,6 +37,8 @@ const STATIONS = {
   court: { shot: 'plaza', at: { plaza: [91.5, 95.5], hall: [95.5, 25.5] } },
 };
 const COUNTS = ['walked', 'updated', 'calls', 'tris'];
+/** A budget over a measured count: a fifth more, rounded up to tens; a category's at least 20 more, so small ones don't flap. */
+const headroom = (v, floor = 0) => Math.ceil(Math.max(v * 1.2, v + floor) / 10) * 10;
 /** The most of the walked nodes that may have no category (--check). */
 const OTHER_SHARE = 0.02;
 
@@ -37,7 +46,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const flag = (n) => { const i = args.indexOf('--' + n); if (i < 0) return false; args.splice(i, 1); return true; };
 const opt = (n, d) => { const i = args.indexOf('--' + n); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
-const check = flag('check'), write = flag('write'), soft = flag('soft'), shots = flag('shots');
+const check = flag('check'), write = flag('write'), soft = flag('soft'), shots = flag('shots'), byCat = flag('by-category'), cost = flag('cost');
+const runs = Number(opt('runs', 0)) || undefined, frames = Number(opt('frames', 0)) || undefined, only = opt('only', '').split(',').filter(Boolean);
+if (cost && soft) console.log('--cost with --soft: SwiftShader\'s times mean nothing (a test of the script only)');
 // SwiftShader draws a third of the size with a small shadow map and no MSAA: the same view, so the same counts, in a
 // fraction of the time
 const query = [opt('query', ''), soft ? 'shadows=low&msaa=0' : ''].filter(Boolean).join('&');
@@ -66,6 +77,7 @@ try {
     const rows = {}, first = Object.values(STATIONS[room].at)[0];
     for (const [name, at] of Object.entries(STATIONS[room].at)) {
       rows[name] = await page.evaluate(measure, at, first, !soft, name === Object.keys(STATIONS[room].at)[0]);
+      if (cost) rows[name].cost = await page.evaluate(measureCost, { runs, frames, only });
       if (shots) await page.screenshot({ path: join(out, `${room}-${name.replace(/\W+/g, '-')}.png`) });
     }
     const gpu = await page.evaluate(() => { const g = window.wizardSim.view.renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'unknown'; });
@@ -78,16 +90,71 @@ try {
       const b = budget[room]?.[name];
       if (check && b) for (const k of COUNTS) if (r[k] > b[k]) { failed++; console.log(`  OVER BUDGET: ${k} ${r[k]} > ${b[k]}`); }
       if (check && !b) console.log('  (no budget for this spot: --write sets one)');
+      if (check && b && !b.byCategory) console.log('  (no category budgets for this spot: --write sets them)');
+      if (check && b?.byCategory) for (const [cat, row] of Object.entries(r.byCategory)) {
+        const bc = b.byCategory[cat] ?? { walked: 0, updated: 0, calls: 0, tris: 0 };
+        for (const k of COUNTS) if (row[k] > bc[k]) { failed++; console.log(`  OVER BUDGET: ${cat} ${k} ${row[k]} > ${bc[k]}`); }
+      }
+      if (byCat || cost) printCategories(r);
       // everything drawn has a category (client census.ts): an untagged builder shows up here
       const other = r.byCategory.other.walked;
       if (check && other > OTHER_SHARE * r.walked) { failed++; console.log(`  UNTAGGED: ${other} of ${r.walked} walked nodes are 'other' (over ${OTHER_SHARE * 100}%): tag their builder (census.ts tag)`); }
-      if (write) (budget[room] ??= {})[name] = Object.fromEntries(COUNTS.map((k) => [k, Math.ceil((r[k] * 1.2) / 10) * 10]));
+      if (write) (budget[room] ??= {})[name] = {
+        ...Object.fromEntries(COUNTS.map((k) => [k, headroom(r[k])])),
+        byCategory: Object.fromEntries(Object.entries(r.byCategory).map(([cat, row]) => [cat, Object.fromEntries(COUNTS.map((k) => [k, headroom(row[k], 20)]))])),
+      };
     }
   }
   await browser.close();
 } finally { stop(); }
 if (write) { writeFileSync(BUDGET, `${JSON.stringify(budget, null, 2)}\n`); console.log(`\nbudgets written: ${BUDGET}`); }
 if (failed) { console.log(`\n${failed} count(s) over budget (scripts/frame-cost.budget.json; docs/decisions/code/2026-12-16-frame-cost-by-map-size.md says what each count means and what to do)`); process.exit(1); }
+
+/** A spot's categories: the counts, and the costs when measured. */
+function printCategories(r) {
+  const n = (v) => String(v).padStart(8);
+  // pm is null when it isn't known (one pair of runs: no spread)
+  const pm = (d) => (d && d.mean !== null ? `${d.mean.toFixed(2)}±${d.pm === null ? '?' : d.pm.toFixed(2)}`.padStart(13) : ''.padStart(13));
+  console.log(`  ${'category'.padEnd(12)}${'walked'.padStart(8)}${'updated'.padStart(8)}${'calls'.padStart(8)}${'tris'.padStart(8)}${r.cost ? `${'cpu ms'.padStart(13)}${'frame ms'.padStart(13)}` : ''}`);
+  const cats = Object.entries(r.byCategory).filter(([, x]) => x.walked || x.updated || x.calls).sort((a, b) => b[1].walked - a[1].walked);
+  for (const [cat, x] of cats) console.log(`  ${cat.padEnd(12)}${n(x.walked)}${n(x.updated)}${n(x.calls)}${n(x.tris)}${r.cost ? `${pm(r.cost[cat]?.cpu)}${pm(r.cost[cat]?.frame)}` : ''}`);
+}
+
+/**
+ * In the page, at a spot measure() stood the party in: each category's cost, by hiding it (View3D.switches) in turn
+ * with the F7 panel's order of runs and statistics (client cost-measure.ts, through window.wizardSim.costMeasure).
+ */
+function measureCost({ runs, frames, only }) {
+  const W = window.wizardSim, v = W.view, sw = v.switches, M = W.costMeasure, g = v.renderer.getContext(), px = new Uint8Array(4);
+  const sync = () => g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px);
+  const RUNS = runs ?? M.RUNS, N = frames ?? M.RUN_FRAMES, SKIP = Math.min(M.SKIP, Math.max(1, N >> 2));
+  const c = v.census(), out = {};
+  const cats = Object.keys(c.by).filter((k) => c.by[k].walked > 0 && k !== 'other' && (!only.length || only.includes(k)));
+  const mean = (xs) => xs.reduce((s, x) => s + x, 0) / xs.length;
+  sw.clear();
+  try { for (const cat of cats) {
+    const per = [];
+    for (let k = 0; k < RUNS; k++) {
+      const on = M.onInRun(k);
+      sw.hide(cat, !on); sw.hold = false;
+      for (let i = 0; i < SKIP; i++) { v.render(); sync(); }
+      sw.hold = true;
+      const cpu = [], fr = [];
+      for (let i = 0; i < N; i++) { const s = performance.now(); v.render(); const m = performance.now(); sync(); cpu.push(m - s); fr.push(performance.now() - s); }
+      per.push({ on, cpu: mean(cpu), frame: mean(fr) });
+    }
+    sw.hold = false; sw.hide(cat, false);
+    const dc = [], df = [];
+    for (let k = 0; k + 1 < per.length; k += 2) {
+      const a = per[k], b = per[k + 1], onR = a.on ? a : b, offR = a.on ? b : a;
+      dc.push(onR.cpu - offR.cpu); df.push(onR.frame - offR.frame);
+    }
+    const r = (d) => ({ mean: +d.mean.toFixed(3), pm: Number.isFinite(d.pm) ? +d.pm.toFixed(3) : null });
+    out[cat] = { cpu: r(M.meanPm(dc)), frame: r(M.meanPm(df)), runs: RUNS, frames: N };
+  } } finally { sw.hold = false; sw.clear(); }
+  v.render();
+  return out;
+}
 
 /** In the page: stand the party at a spot (scene u), let the view settle, count and time. `first`: the shot's own spot. */
 function measure([x, y], shotAt, timed, first) {
@@ -97,7 +164,14 @@ function measure([x, y], shotAt, timed, first) {
   const off = (window.__frameCostOff ??= first ? [w.bodies.x[0] - shotAt[0], w.bodies.y[0] - shotAt[1]] : null), [ox, oy] = off;
   const seats = []; for (let s = 0; s < w.seats.active.length; s++) if (w.seats.active[s]) seats.push(s);
   // the same count as the F7 census tab (client census.ts)
-  const nodes = () => { const c = v.census(); return { walked: c.walked, updated: c.updated, byCategory: c.by }; };
+  // and one frame's draws by category (census.ts DrawCount), merged into the census's rows
+  const nodes = () => {
+    const c = v.census(), d = v.drawCount;
+    d.start(); v.render(); sync();
+    const dr = d.stop(), by = {};
+    for (const k of new Set([...Object.keys(c.by), ...Object.keys(dr)])) by[k] = { walked: c.by[k]?.walked ?? 0, updated: c.by[k]?.updated ?? 0, calls: dr[k]?.calls ?? 0, tris: dr[k]?.tris ?? 0 };
+    return { walked: c.walked, updated: c.updated, byCategory: by };
+  };
   {
     seats.forEach((s, k) => { w.bodies.x[s] = x + ox + 2 * k; w.bodies.y[s] = y + oy + k; });
     v.beforeStep(w);

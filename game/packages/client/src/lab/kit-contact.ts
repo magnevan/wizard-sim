@@ -8,8 +8,6 @@
  */
 import * as THREE from 'three';
 import type { Pt } from './building/model';
-import type { Face } from './building/model';
-import { sweep } from './building/trim';
 import { footTufts, mitres, type FootTuft } from './kit-steps';
 
 const M = 1 / 0.6;
@@ -44,19 +42,17 @@ function thin(pts: Pt[], step: number): Pt[] {
 }
 
 /** A thing's foot as found: one piece of its outline where it meets the floor, in plan (metres, world x and z), and the floor's height there (metres). */
-export type Foot = { pts: Pt[]; h: number; /** a box standing square on the ground (its sides go straight up from its foot, no moulded base): it gets a base course (baseCourses) */ box?: boolean };
+export type Foot = { pts: Pt[]; h: number };
 
 /** m: the grain the ground contact is found at, how long a straight side may run before it is cut (so the noise wanders along it), and the most a foot piece may be across before a sparse one is cut up. */
 const GRAIN = 0.1, SIDE = 0.15, CHUNK = 0.8;
 /** m: the most a thing may be across for its foot to follow its own sides (smaller), not the grain's cells (a building-sized set piece: the grain is fine there, and following every side of it costs). */
 const EXACT = 3;
-/** m: the band a box's section is taken in to tell it has straight sides; m²: the least and most a box's foot may cover. */
-const BOX_BAND = [0.2, 0.32], BOX_AREA = [0.03, 6];
 /** A closed outline's area (its own units, squared). */
 const area = (pl: Pt[]) => Math.abs(pl.reduce((s, p, k) => { const q = pl[(k + 1) % pl.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
 
 /** Feet already found, in their thing's own frame, by piece and scale (every lamp of a scene is one lamp). */
-const LOCAL = new Map<string, { lo: number; outlines: Pt[][]; box: boolean }>();
+const LOCAL = new Map<string, { lo: number; outlines: Pt[][] }>();
 /** Forget the feet found (a new kit: pieces may have changed). */
 export function clearFeet() { LOCAL.clear(); }
 
@@ -182,27 +178,11 @@ export function feetOf(g: THREE.Object3D, floor: number, key: string): Foot[] {
       const bb = m.geometry.boundingBox!.clone().applyMatrix4(mat);
       lo = Math.min(lo, bb.min.y); wide = Math.max(wide, (bb.max.x - bb.min.x) * sc.x / M, (bb.max.z - bb.min.z) * sc.z / M); meshes.push({ m, at: mat });
     });
-    local = { lo, outlines: [], box: false };
+    local = { lo, outlines: [] };
     if (meshes.length && lo <= (0.2 * M) / (sc.y || 1)) {
       const base = Math.max(lo, 0), cut = base + (FOOT * M) / (sc.y || 1), cell = (GRAIN * M) / (sc.x || 1);
-      // (on the way, where the triangles that reach the foot cross the box band's two heights: a box's sides do)
-      const [b0, b1] = BOX_BAND.map((m) => base + (m * M) / (sc.y || 1)), band: Pt[] = [];
-      const cross = (p: THREE.Vector3, q: THREE.Vector3, h: number) => { if ((p.y < h) !== (q.y < h)) { const t = (h - p.y) / (q.y - p.y); band.push([p.x + (q.x - p.x) * t, p.z + (q.z - p.z) * t]); } };
-      const tris = (function* () {
-        // (a thing of a box's size: every triangle reaching the band, its sides may be cut into rows)
-        const reach = wide <= Math.sqrt(BOX_AREA[1]) * 1.2 ? b1 : cut;
-        for (const { m, at } of meshes) for (const t of trianglesOf(m, at, reach)) {
-          for (let k = 0; k < 3; k++) { cross(t[k], t[(k + 1) % 3], b0); cross(t[k], t[(k + 1) % 3], b1); }
-          yield t;
-        }
-      })();
+      const tris = (function* () { for (const { m, at } of meshes) yield* trianglesOf(m, at, cut); })();
       local.outlines = contactOutlines(tris, cut, cell, wide <= EXACT);
-      // a box: one foot, and its section a little higher up the same (sides going straight up from the foot: no
-      // moulded base to flare out at its foot, no legs), neither a pebble nor a building
-      if (local.outlines.length === 1) {
-        const m2 = (sc.x / M) ** 2, a = area(local.outlines[0]) * m2, b = band.length >= 3 ? area(hull(band)) * m2 : 0;
-        local.box = a >= BOX_AREA[0] && a <= BOX_AREA[1] && b >= a * 0.85 && b <= a * 1.15;
-      }
     }
     LOCAL.set(key, local);
   }
@@ -211,7 +191,7 @@ export function feetOf(g: THREE.Object3D, floor: number, key: string): Foot[] {
   if (local.outlines.length && v.set(0, Math.max(local.lo, 0), 0).applyMatrix4(g.matrixWorld).y / M - floor > 0.2) return [];
   return local.outlines.map((pl) => {
     const w = pl.map(([x, z]): Pt => { v.set(x, 0, z).applyMatrix4(g.matrixWorld); return [v.x / M, v.z / M]; });
-    return { pts: subdivide(thin(w, 0.04), SIDE), h: floor, ...(local.box ? { box: true } : {}) };
+    return { pts: subdivide(thin(w, 0.04), SIDE), h: floor };
   }).filter((f) => f.pts.length >= 3);
 }
 
@@ -325,25 +305,4 @@ export function buildingTufts(g: THREE.Object3D, h: number): FootTuft[] {
     for (const t of footTufts(line, true, h, FILM.tuftStep, FILM.tuft)) if (!inside([t.x / M + t.nx * 0.12, t.y / M + t.ny * 0.12])) out.push(t);
   }
   return out;
-}
-
-/** A box's base course: a low skirt standing out round its foot, its height by the box's size (m: least, most, out). */
-const BASE = { lo: 0.08, hi: 0.12, out: 0.035 };
-/**
- * The base course round every box's foot (planters, troughs, a topiary's tub, a plain pier), as faces for the building
- * system's geometry (metres; x and y the plan, z up): a low chamfered skirt swept round the foot's outline, in the
- * plinths' stone, so a box stands on a base as the buildings' walls do. Pieces with legs, or a moulded base of their own
- * (their section higher up is smaller than their foot), get none.
- */
-export function baseCourses(feet: Foot[]): Face[] {
-  const faces: Face[] = [];
-  for (const f of feet) {
-    if (!f.box) continue;
-    const a = area(f.pts), h = BASE.lo + (BASE.hi - BASE.lo) * Math.min(1, Math.sqrt(a)), d = BASE.out;
-    // (sweep stands its profile out to the right of the way the outline runs: outward when its area is positive)
-    const signed = f.pts.reduce((s, p, k) => { const q = f.pts[(k + 1) % f.pts.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0);
-    const pts = signed > 0 ? f.pts : [...f.pts].reverse();
-    faces.push(...sweep({ pts, closed: true }, [[0, 0], [d, 0], [d, h * 0.7], [d * 0.4, h], [0, h]], f.h));
-  }
-  return faces;
 }

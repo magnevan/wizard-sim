@@ -16,14 +16,14 @@ import { MASON, masonMats, masonryRuns, type WallSeg } from './kit-masonry';
 import { byFacing, COURSE, flightUpper, PAVE_TINT, STEP, stepPlan, stepRuns } from './kit-steps';
 import { rampAt, rampHugs, rampOpen, type Hug } from './kit-ramp';
 import { geometry } from './building/mesh';
-import { plinthStone as bPlinthStone, trimStone as bTrimStone, wallStone as bWallStone } from './building/surface';
+import { trimStone as bTrimStone, wallStone as bWallStone } from './building/surface';
 import type { Face, V3 } from './building/model';
 import { glyphMaterial, glyphPick, glyphScene, stepGlyphs, type GlyphRun } from './kit-glyph';
 import { waterMesh } from './kit-water';
 import { shoreFromBake, type KitBake } from './kit-bake';
 import { clearInlays, flowInlays, inlayInto, type InlaySpec } from './kit-inlay';
 import { FOLIAGE_TIME, grow, groundShade, type Recipe } from './foliage';
-import { baseCourses, buildingTufts, clearFeet, contactFilm, feetOf } from './kit-contact';
+import { buildingTufts, clearFeet, contactFilm, feetOf } from './kit-contact';
 import { hangLevels, hangPlan, rasterMax, rootPlan, rootZs } from './vine-hang';
 import { cageOvergrowth, clearOvergrowth, coreGlow, overgrowthSlot, pathOvergrowth, stepOvergrowth, type OvergrowthSpec } from './overgrowth';
 import { smokeMesh, type SmokeSpec } from './kit-smoke';
@@ -1970,13 +1970,10 @@ export function buildKit(data: KitData): THREE.Group {
   const feet = standing.flatMap(([it, g]) => feetOf(g, it.h, `${it.p}|${it.scale ?? 1}`));
   const film = contactFilm(feet);
   if (film.mesh) root.add(film.mesh);
-  // and a box standing square on the ground (a planter, a tub, a plain pier) on a low base course, as the buildings' walls on their plinth
-  const bases = baseCourses(feet);
-  if (bases.length) { const m = new THREE.Mesh(geometry(bases), plainStone('plinth')); m.name = 'base-courses'; m.castShadow = m.receiveShadow = true; root.add(m); }
   // and the lawn lapping the buildings' walls (their shade is their own: building/contact.ts)
   const walls = buildings.flatMap(([it, g]) => buildingTufts(g, it.h));
   setStepFeet([...steps.userData.feet, ...film.tufts, ...walls]);
-  console.info(`[kit-contact] ${feet.length} feet on ${standing.length} standing things, ${feet.filter((f) => f.box).length} base courses, ${buildings.length} buildings' walls, in ${Math.round(performance.now() - tFeet)} ms`);
+  console.info(`[kit-contact] ${feet.length} feet on ${standing.length} standing things, ${buildings.length} buildings' walls, in ${Math.round(performance.now() - tFeet)} ms`);
   // what set pieces bring beyond their own group: vines along the glyph paths near an overgrown one, smoke from a flue
   for (const it of data.instances) {
     const k = KIT_PIECES[it.p];
@@ -2020,12 +2017,12 @@ const RISER_SHADE = 0.72;
  * moss and streaks a run measures from its own ground (these shapes' origin is the scene's). (A mirrored shape needs
  * nothing more: three turns its winding, and so does view3d/kit-batch.ts when it merges one.)
  */
-function plainStone(kind: 'wall' | 'trim' | 'tread' | 'riser' | 'plinth', tint?: number): THREE.Material {
+function plainStone(kind: 'wall' | 'trim' | 'tread' | 'riser', tint?: number): THREE.Material {
   PLAIN ??= {};
   const k = tint == null ? kind : `${kind}:${tint}`;
   if (!PLAIN[k]) {
     // (treads: laid by their own coordinates, kit-steps.ts: stones along each tread, a tread and its riser a course apiece)
-    const m = kind === 'plinth' ? bPlinthStone() : kind === 'wall' ? bWallStone({ foot: 0, blocks: { l: 1.2, h: 0.6, joint: 0.012, shoulder: 0.04, tone: 0.75, dark: 0.45 } })
+    const m = kind === 'wall' ? bWallStone({ foot: 0, blocks: { l: 1.2, h: 0.6, joint: 0.012, shoulder: 0.04, tone: 0.75, dark: 0.45 } })
       : bTrimStone({ foot: 0, ...(tint != null || kind === 'riser' ? { color: kind === 'riser' ? new THREE.Color(tint ?? 0xfff6e0 /* trimStone's own colour */).multiplyScalar(RISER_SHADE).getHex() : tint } : {}), blocks: { l: kind === 'tread' || kind === 'riser' ? STEP.block : 0.75, h: 0.6, joint: 0.006, shoulder: 0.015, tone: 0.3, dark: 0.55 } });
     PLAIN[k] = m;
   }

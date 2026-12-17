@@ -84,3 +84,15 @@ describe('a building merged for the game', () => {
     setLibrary({});
   });
 });
+
+describe('a plinth in the trim mesh', () => {
+  it('adds no mesh to a merged building: its faces are in the trim, marked to wear the plinth stone', () => {
+    const v = box(), m = mats();
+    const count = (d: Building) => { const g = new THREE.Group(), inner = new THREE.Group(); inner.add(volumeGroup(v, d, m)); g.add(inner); mergeBuilding(g); let n = 0; g.traverse((o) => { if ((o as THREE.Mesh).isMesh) n++; }); return n; };
+    expect(count({ ...doc(v), plinth: undefined })).toBe(count(doc(v)));
+    const plinth = meshes(volumeGroup(v, { ...doc(v), plinth: undefined }, m)).find((c) => c.userData.stone === 'c:plinth')!;
+    expect(plinth.material).toBe(m.trim);
+    const foot = plinth.geometry.getAttribute('foot');
+    expect(Array.from({ length: foot.count }, (_, i) => foot.getY(i)).every((y) => y === 2)).toBe(true);
+  });
+});

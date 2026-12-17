@@ -43,6 +43,7 @@ describe('masonry plinth', () => {
     // from the lower floor (0) up its profile, never into the footing
     const z = f.plinth.flatMap((x) => x.pts.map((p) => p[2]));
     expect(Math.min(...z)).toBeGreaterThan(-1e-6);
+    expect(f.plinth.every((x) => x.alt)).toBe(true);
     const r = wallRuns(L)[0], made = runVolume(r.pts, r.closed, r.h - r.low)!;
     expect(coursesOf(made.v, made.doc).filter(isPlinth)).toHaveLength(0);
   });

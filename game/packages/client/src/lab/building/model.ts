@@ -118,7 +118,8 @@ export type RangeSpec = { stretch?: [number, number]; storey: number; storeys: n
 /** `plinth: false`: the building's walls stand on the ground with no plinth course unless a volume draws its own (trim.ts coursesOf). */
 export type Building = { schema: 1; name: string; cell: number; notes: string; concept?: { cam?: Camera; pairs?: Match[] }; profiles?: Record<string, Profile>; styles?: Record<string, Stone>; range?: RangeSpec; plinth?: false; volumes: Volume[] };
 /** A flat polygon and the way its outside faces; convex unless marked (a moulding's cut end). */
-export type Face = { pts: V3[]; out: V3; concave?: boolean; uv?: [number, number][]; nor?: V3[] };
+/** A flat face (metres); `alt`: it wears its material's second stone (surface.ts SurfaceOpts.alt, mesh.ts geometry). */
+export type Face = { pts: V3[]; out: V3; concave?: boolean; uv?: [number, number][]; nor?: V3[]; alt?: boolean };
 export type Shell = { walls: Face[]; roof: Face[] };
 
 const EPS = 1e-7;

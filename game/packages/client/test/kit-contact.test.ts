@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import * as fs from 'fs';
 import * as THREE from 'three';
-import { baseCourses, buildingTufts, clearFeet, contactFilm, feetOf, hull } from '../src/lab/kit-contact';
+import { buildingTufts, clearFeet, contactFilm, feetOf, hull } from '../src/lab/kit-contact';
 import { setKitPieces, standsOnFloor, type KitData } from '../src/lab/kit-render';
 import { groundSolids } from '../src/lab/building/contact';
 import type { Building } from '../src/lab/building/model';
@@ -104,28 +104,5 @@ describe('contact by rule on the shipped scenes', () => {
     const area = (pl: [number, number][]) => Math.abs(pl.reduce((s, p, k) => { const q = pl[(k + 1) % pl.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
     const foot = doc.volumes.filter((v) => v.poly.length >= 3 && v.base <= 0.05).reduce((s, v) => s + area(v.poly.map((p) => [p[0] * doc.cell, p[1] * doc.cell])), 0);
     expect(groundSolids(doc).reduce((s, pl) => s + area(pl), 0)).toBeLessThan(foot * 0.95);
-  });
-});
-
-describe('base courses', () => {
-  const feet = (g: THREE.Group, k: string) => { clearFeet(); return feetOf(g, 0, k); };
-  test('a box standing square on the ground (a planter) gets a low base course round its foot', () => {
-    const f = feet(group(box(0, 0, 1, 1, 0, 0.8)), 'planter');
-    expect(f).toHaveLength(1);
-    expect(f[0].box).toBe(true);
-    const faces = baseCourses(f), z = faces.flatMap((x) => x.pts.map((p) => p[2])), xs = faces.flatMap((x) => x.pts.map((p) => p[0]));
-    expect(faces.length).toBeGreaterThan(0);
-    expect(Math.max(...z)).toBeGreaterThan(0.08 - 1e-6);
-    expect(Math.max(...z)).toBeLessThan(0.121);
-    // standing out a few cm past the box's side (0.5 m from its middle)
-    expect(Math.max(...xs)).toBeGreaterThan(0.52);
-    expect(Math.max(...xs)).toBeLessThan(0.56);
-  });
-  test('legs, a moulded base of its own, or a building-sized foot get none', () => {
-    const legs = group(...[[-0.4, -0.4], [0.4, -0.4], [0.4, 0.4], [-0.4, 0.4]].map(([x, z]) => box(x, z, 0.08, 0.08, 0, 0.45)), box(0, 0, 1, 1, 0.45, 0.5));
-    expect(baseCourses(feet(legs, 'stool'))).toHaveLength(0);
-    const flared = group(box(0, 0, 1, 1, 0, 0.15), box(0, 0, 0.6, 0.6, 0.15, 1));
-    expect(baseCourses(feet(flared, 'urn'))).toHaveLength(0);
-    expect(baseCourses(feet(group(box(0, 0, 4, 4, 0, 3)), 'hut'))).toHaveLength(0);
   });
 });

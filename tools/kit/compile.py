@@ -1629,6 +1629,25 @@ def compile_scene(sc):
                             laid += [f.buffer(0.3 / G) for f in clump]
                             t = max(t, along)
                         t += step * rng.uniform(0.7, 1.3)
+            elif 'lanes' in rule:     # worn lanes trodden from markers (a treeline's gaps) to the nearest higher ground (a wall)
+                # {lanes: <marker tag>, w (u wide, default 1.6), wander (cells, default 0.6), step (cells, default 2.5)}:
+                # one ground.wear per marker, wandering a little, painted into the ground like a hand-drawn wear path
+                # (why: code/2026-12-17-killing-ground)
+                from shapely.ops import nearest_points
+                for o in kind('marker'):
+                    if o.get('tag') != rule['lanes'] or not o.get('at'): continue
+                    a = Point(o['at']); base_h = [T[c_]['h'] for c_, u in floor_u.items() if u.buffer(1e-6).contains(a)]
+                    if not base_h: continue
+                    higher = [u for c_, u in floor_u.items() if T[c_]['h'] > base_h[0] + 0.5]
+                    if not higher: continue
+                    b = nearest_points(a, unary_union(higher))[1]
+                    L = a.distance(b); n = max(2, int(L / rule.get('step', 2.5)))
+                    ux, uy = (b.x - a.x) / L, (b.y - a.y) / L; side = 0.0; pts = []
+                    for k in range(n + 1):
+                        f = k / n; side = side * 0.6 + rng.uniform(-1, 1) * rule.get('wander', 0.6) * (0 < k < n)
+                        pts.append([round((a.x + (b.x - a.x) * f - uy * side) * G, 3), round((a.y + (b.y - a.y) * f + ux * side) * G, 3)])
+                    inst.append({'p': 'ground.wear', 'x': pts[0][0], 'y': pts[0][1], 'h': 0.0, 'rot': 0.0, 'pts': pts,
+                                 'w': float(rule.get('w', 1.6)), 'src': d_['id']})
             elif rule.get('along') == 'road':    # kerbs between a pavement and a road: lamps on the pavement side
                 step = rule.get('spacing', 9) / G; inset = rule.get('inset', 0.6); acc = step / 2
                 for s in allsegs:

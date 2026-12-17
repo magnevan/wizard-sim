@@ -96,8 +96,8 @@
     {"id": "start.t-garth", "glyph": "ц", "name": "the cloister garth (start)", "h": 0, "mat": "flags", "edge": "parapet"},
     {"id": "start.t-cloister", "glyph": "ч", "name": "the cloister's ground (the start-cloister building stands on it) (start)", "h": 0, "mat": "flags", "edge": "open", "walk": false},
     {"id": "battery.t-woods", "glyph": "ш", "name": "the treeline (battery)", "h": 6, "mat": "woods", "edge": "open", "walk": false},
-    {"id": "battery.t-field", "glyph": "щ", "name": "the killing ground, north of the wall (battery)", "h": 6, "mat": "sand", "edge": "parapet"},
-    {"id": "battery.t-gaps", "glyph": "ъ", "name": "the gaps in the treeline, where the enemies come out (battery)", "h": 6, "mat": "dirt", "edge": "parapet"},
+    {"id": "battery.t-field", "glyph": "щ", "name": "the killing ground, north of the wall: meadow trampled by the enemies coming out of the treeline (battery)", "h": 6, "mat": "meadow", "edge": "parapet"},
+    {"id": "battery.t-gaps", "glyph": "ъ", "name": "the gaps in the treeline, where the enemies come out (battery)", "h": 6, "mat": "woods", "edge": "parapet"},
     {"id": "battery.t-wall", "glyph": "ы", "name": "the battery's wall (battery)", "h": 9, "mat": "setts", "edge": "parapet", "walk": false},
     {"id": "battery.t-yard", "glyph": "ь", "name": "the rear yard (battery)", "h": 6, "mat": "setts", "edge": "parapet"}
   ],
@@ -1136,6 +1136,7 @@
     {"kind": "marker", "id": "battery--gate-south", "at": [304, 61.5], "name": "the south gate (seam 10): the road up from the shore"},
     {"kind": "marker", "id": "battery--gate-west", "at": [282.5, 54], "name": "the west gate (seam 11): the gorge bridge to the ward line"},
     {"id": "battery.store", "kind": "building", "building": "battery-store", "at": [317, 53], "front": "W", "name": "the storehouse in the rear yard, its door toward the well"},
-    {"kind": "dress", "id": "battery.d-battery", "name": "the battery's dressing: lanterns and urns on the wall's piers, planters at the gates' heads and feet, vines over the wall", "style": "battery-court", "seed": 2, "area": [282, 24, 325, 62]}
+    {"kind": "dress", "id": "battery.d-battery", "name": "the battery's dressing: lanterns and urns on the wall's piers, planters at the gates' heads and feet, vines over the wall", "style": "battery-court", "seed": 2, "area": [282, 24, 325, 62]},
+    {"kind": "dress", "id": "battery.d-field", "name": "lanes trodden across the killing ground from each gap in the treeline to the wall", "style": "killing-ground", "seed": 3, "area": [282, 24, 325, 62]}
   ]
 }

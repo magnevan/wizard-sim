@@ -6,8 +6,8 @@
   "terraces": [
     {"id": "t-around", "glyph": "O", "name": "round the battery (the grey walk shows here)", "h": -6, "mat": "meadow", "edge": "open"},
     {"id": "t-woods", "glyph": "W", "name": "the treeline", "h": 0, "mat": "woods", "edge": "open", "walk": false},
-    {"id": "t-field", "glyph": "g", "name": "the killing ground, north of the wall", "h": 0, "mat": "sand", "edge": "parapet"},
-    {"id": "t-gaps", "glyph": "d", "name": "the gaps in the treeline, where the enemies come out", "h": 0, "mat": "dirt", "edge": "parapet"},
+    {"id": "t-field", "glyph": "g", "name": "the killing ground, north of the wall: meadow trampled by the enemies coming out of the treeline", "h": 0, "mat": "meadow", "edge": "parapet"},
+    {"id": "t-gaps", "glyph": "d", "name": "the gaps in the treeline, where the enemies come out", "h": 0, "mat": "woods", "edge": "parapet"},
     {"id": "t-wall", "glyph": "K", "name": "the battery's wall", "h": 3, "mat": "setts", "edge": "parapet", "walk": false},
     {"id": "t-yard", "glyph": "T", "name": "the rear yard", "h": 0, "mat": "setts", "edge": "parapet"}
   ],
@@ -104,6 +104,7 @@
     {"kind": "marker", "id": "gate-south", "at": [22, 37.5], "name": "the south gate (seam 10): the road up from the shore"},
     {"kind": "marker", "id": "gate-west", "at": [0.5, 30], "name": "the west gate (seam 11): the gorge bridge to the ward line"},
     {"id": "store", "kind": "building", "building": "battery-store", "at": [35, 29], "front": "W", "name": "the storehouse in the rear yard, its door toward the well"},
-    {"kind": "dress", "id": "d-battery", "name": "the battery's dressing: lanterns and urns on the wall's piers, planters at the gates' heads and feet, vines over the wall", "style": "battery-court", "seed": 2}
+    {"kind": "dress", "id": "d-battery", "name": "the battery's dressing: lanterns and urns on the wall's piers, planters at the gates' heads and feet, vines over the wall", "style": "battery-court", "seed": 2},
+    {"kind": "dress", "id": "d-field", "name": "lanes trodden across the killing ground from each gap in the treeline to the wall", "style": "killing-ground", "seed": 3}
   ]
 }

@@ -295,10 +295,14 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
         float fV = 0.48 + (fLit - 0.6) * 0.4 + (fTex.r - 0.55) * 0.75 + (vFa.y - 0.6) * 0.5;
         fV += dot(vFb.xy, vec2(-0.6, 0.8)) * 0.07;                          // each dab is lighter on its sunward side
         // blossoms hold their colour in shade, but still turn with the light: bright where the sun lands, deep under a neighbour
-        float fBl = 0.02 + fTex.r * 0.54 + fLit * 0.26 + (vFa.y - 0.6) * 0.3 + dot(vFb.xy, vec2(-0.6, 0.8)) * 0.1;
+        // (the sprite's own value only half as strong as on leaves: neighbouring florets differ softly at game camera)
+        float fBl = 0.17 + fTex.r * 0.27 + fLit * 0.26 + (vFa.y - 0.6) * 0.3 + dot(vFb.xy, vec2(-0.6, 0.8)) * 0.1;
         fV = mix(fV, fBl, vFa.z);
         vec3 fCol = texture2D(fPal, vec2(clamp(fV, 0.0, 1.0) * 0.875 + 0.0625, vFa.x)).rgb;
         fCol *= mix(vec3(0.86, 0.93, 1.1), vec3(1.1, 1.02, 0.88), fLit);   // cool shade, warm sun
+        // blossoms in the same light as their leaves: never paper white, the sun's warmth on their lit side and the
+        // sky's blue in their shade (why: code/2026-12-17-foliage-takes-the-scene-light)
+        fCol = mix(fCol, fCol * mix(vec3(0.74, 0.8, 0.96), vec3(0.95, 0.86, 0.7), fLit), vFa.z);
         fCol = mix(fCol, vec3(1.0, 0.72, 0.12) * (0.55 + 0.6 * fLit), fEye);
         fCol = mix(fCol, vec3(0.56, 0.42, 0.22) * (0.5 + 0.5 * fTex.r + 0.3 * fLit), vFw * 0.85);   // an overgrowth's cut leaves wither
         // the painted colour is day's; the mood's sun and sky dim and tint it, and local light (the baked lamps, the spells'
@@ -334,7 +338,7 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
       }
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => (over ? 'foliage-cards-over-f' : 'foliage-cards-6');
+  m.customProgramCacheKey = () => (over ? 'foliage-cards-over-g' : 'foliage-cards-7');
   moodLit(m, true);
   return (cardMats[over ? 1 : 0] = m);
 }
@@ -365,7 +369,7 @@ function contactMaterial(): THREE.Material {
   if (!contactTex) {
     const cv = document.createElement('canvas'); cv.width = cv.height = 64;
     const ctx = cv.getContext('2d')!, gr = ctx.createRadialGradient(32, 32, 4, 32, 32, 32);
-    gr.addColorStop(0, 'rgba(20,24,40,0.62)'); gr.addColorStop(0.6, 'rgba(20,24,40,0.3)'); gr.addColorStop(1, 'rgba(20,24,40,0)');
+    gr.addColorStop(0, 'rgba(20,24,40,0.7)'); gr.addColorStop(0.55, 'rgba(20,24,40,0.58)'); gr.addColorStop(0.8, 'rgba(22,28,46,0.32)'); gr.addColorStop(1, 'rgba(24,30,50,0)');   // dark out past the plant's edge, so it sits on the ground
     ctx.fillStyle = gr; ctx.fillRect(0, 0, 64, 64);
     contactTex = new THREE.CanvasTexture(cv); contactTex.colorSpace = THREE.SRGBColorSpace;
   }

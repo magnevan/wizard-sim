@@ -1413,6 +1413,9 @@ def compile_scene(sc):
     # docs/explorations/2026-11-24-dressing-variation.md): {kind: dress, style, seed, terrace? (only there), area? [x0, y0, x1, y1] (only inside)}
     for d_ in kind('dress'):
         style = KIT.get('styles', {}).get(d_.get('style'))
+        if style and style.get('extends'):    # a style built on another: its rules after the other's
+            base_ = KIT['styles'].get(style['extends'])
+            style = dict(style, rules=(base_['rules'] if base_ else []) + style['rules'])
         if not style: err('dress', f"{label(d_)}: no style {d_.get('style')!r} in kit.json", None, [d_['id']], 'warning'); continue
         rng = random.Random(d_.get('seed', d_['id']))
         only_g = glyph_of.get(d_.get('terrace'), d_.get('terrace'))
@@ -1552,6 +1555,94 @@ def compile_scene(sc):
                             if ok_at(px, py) and any(u.buffer(1e-6).contains(pt_) for u in g_) and not any(z.contains(pt_) for z in solid):
                                 put(rule['put'], px, py, s[3], rng.uniform(0, 2 * math.pi))
                                 inst[-1]['scale'] = round(inst[-1].get('scale', 1.0) * rule.get('scale', 1.0), 3)
+                        t += step * rng.uniform(0.7, 1.3)
+            elif rule.get('along') == 'inner-foot':    # an open paved square's margins: clumps of stores against its walls
+                # {along: inner-foot, edges: [edge kinds], sides: [lower/upper], min_drop (m), mats: [floor mats], spacing (u
+                # between clumps), chance, clump: [min, max], tall: [...], low: [...], upper: [...] (or put: [...])}: on the lower floor at a wall's foot, a clump of pieces side
+                # by side along the face, backs to it, every 'spacing' u by chance; never in the walked middle (each piece
+                # within 0.3 u of the face plus its own depth), and clear of markers (doors, circles, seams), glyph lines,
+                # flights and their landings, set pieces and what this rule already laid (why: code/2026-12-17-square-margins)
+                on_ = rule.get('edges', ['retain', 'parapet']); mats = rule.get('mats'); step = rule.get('spacing', 10.0) / G
+                lo_n, hi_n = rule.get('clump', [2, 3])
+                keep_out = [Point(o['at']).buffer((2.0 if o.get('tag') == 'circle' else 1.5) / G) for o in kind('marker') if o.get('at')]
+                keep_out += [LineString(o['pts']).buffer(1.2 / G) for o in kind('glyph') if len(o.get('pts', [])) >= 2]
+                keep_out += [Point(o['at']).buffer(KIT['pieces'][o['piece']]['footprint'][0] / 2 / G + 0.4 / G)
+                             for o in kind('vignette') if o.get('piece') in KIT['pieces']]
+                keep_out += [Point(i['x'] / G, i['y'] / G).buffer(max(KIT['pieces'][i['p']].get('footprint', [1, 1])) / 2 / G)
+                             for i in inst if i['p'].startswith('dress.') and i['p'] in KIT['pieces']]     # (benches, planters laid before)
+                laid = []
+                k4_ = lambda p: (round(p[0], 4), round(p[1], 4))
+                cand = []
+                sides = rule.get('sides', ['lower'])
+                for s in allsegs:
+                    if s[4] not in on_ or T[s[2]]['h'] - s[3] < rule.get('min_drop', 1.0): continue
+                    if math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]) < 1e-6: continue
+                    lg = low_of.get((round(s[0][0], 4), round(s[0][1], 4), round(s[1][0], 4), round(s[1][1], 4)))
+                    # lower: at a wall face's foot; upper: against a parapet's inner side, on the floor it guards
+                    if 'lower' in sides and (not mats or T.get(lg, {}).get('mat') in mats): cand.append(s)
+                    if 'upper' in sides and s[4] == 'parapet' and (not mats or T[s[2]].get('mat') in mats):
+                        cand.append((s[1], s[0], s[2], T[s[2]]['h'], s[4], 'upper'))   # reversed: its 'lower' side is now the upper floor
+                clear = rule.get('clear', 3.0) / G     # the walked middle: this much floor left beyond a piece
+                # runs: the sections of one wall face end to end (same upper floor, same foot), walked as one line
+                nxt = {(k4_(s[0]), s[2], s[3]): s for s in cand}
+                has_prev = {(k4_(s[1]), s[2], s[3]) for s in cand}
+                runs, seen_ = [], set()
+                for s0 in sorted(cand, key=lambda s: (k4_(s[0]), s[2])):
+                    if id(s0) in seen_ or (k4_(s0[0]), s0[2], s0[3]) in has_prev: continue
+                    run, cur = [], s0
+                    while cur is not None and id(cur) not in seen_:
+                        seen_.add(id(cur)); run.append(cur); cur = nxt.get((k4_(cur[1]), cur[2], cur[3]))
+                    runs.append(run)
+                runs += [[s] for s in cand if id(s) not in seen_]     # (closed loops: each section its own run)
+                for run in runs:
+                    line = LineString([run[0][0]] + [s[1] for s in run]); L = line.length; h0 = run[0][3]
+                    def frame(d):     # a point on the face and its along/out directions there
+                        d = max(0.0, min(L, d)); acc = 0.0
+                        for s in run:
+                            l_ = math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1])
+                            if acc + l_ >= d or s is run[-1]:
+                                ux, uy = (s[1][0] - s[0][0]) / l_, (s[1][1] - s[0][1]) / l_; f = d - acc
+                                return s[0][0] + ux * f, s[0][1] + uy * f, ux, uy, -uy, ux     # -uy, ux: toward the lower floor
+                            acc += l_
+                    t = rng.uniform(0, step)
+                    while t < L:
+                        if rng.random() < rule.get('chance', 0.5):
+                            along = t; clump = []
+                            # one tall piece (stacked crates) among low ones (barrel, bucket, coil); against a parapet,
+                            # whose floor the camera looks across, low pieces and benches only (`upper`)
+                            n_ = rng.randint(lo_n, hi_n)
+                            if run[0][5:]: seq = [rng.choice(rule.get('upper', rule.get('low', rule.get('put')))) for _ in range(n_)]
+                            elif rule.get('tall'):
+                                seq = [rng.choice(rule['tall'])] + [rng.choice(rule['low']) for _ in range(n_ - 1)]     # (the tall one first: it needs the room)
+                            else: seq = [rng.choice(rule['put']) for _ in range(n_)]
+                            tries, tried = 0, set()
+                            while seq:
+                                pc_ = seq[0]
+                                fw, fd = KIT['pieces'][pc_].get('footprint', [1, 1])
+                                hw, hd = fw / 2 / G, fd / 2 / G
+                                if along + 2 * hw > L: break
+                                fx, fy, ux, uy, nx_, ny_ = frame(along + hw)
+                                out = (0.6 if run[0][5:] else 0.15) / G + hd     # (a parapet stands on its floor's edge)
+                                px, py = fx + nx_ * out, fy + ny_ * out
+                                foot = Polygon([(px + ux * a + nx_ * b, py + uy * a + ny_ * b) for a, b in ((-hw, -hd), (hw, -hd), (hw, hd), (-hw, hd))])
+                                bx_, by_ = px + nx_ * (hd + clear), py + ny_ * (hd + clear)
+                                room_ = any(abs(T[c_]['h'] - h0) < 1e-6 and u.buffer(1e-6).contains(Point(bx_, by_)) for c_, u in floor_u.items())
+                                if (room_ and ok_at(px, py) and fits(pc_, px, py, h0) and not any(z.intersects(foot) for z in keep_out)
+                                        and not any(z.intersects(foot) for z in fl_zones) and not any(z.intersects(foot) for z in laid)):
+                                    v_ = vary(pc_, rng)
+                                    inst.append(dict(p=pc_, x=px * G, y=py * G, h=h0, up=0.0, rot=math.atan2(ny_, nx_) + rng.uniform(-0.3, 0.3),
+                                                     src=d_['id'], **v_))
+                                    clump.append(foot); seq.pop(0); tries = 0
+                                    # the next piece touches or overlaps this one in plan: a clump, not evenly spaced singles
+                                    along += 2 * hw - rng.uniform(0.05, 0.3) / G
+                                elif tries < 3 and not clump:     # (not clear here: the clump's first piece edges on along the wall)
+                                    tries += 1; along += 0.5 / G
+                                elif not clump and pc_ in rule.get('tall', ()) and [o for o in rule['tall'] if o not in tried | {pc_}]:
+                                    tried.add(pc_); seq[0] = next(o for o in rule['tall'] if o not in tried); tries = 0; along -= 1.5 / G   # (a smaller tall one)
+                                else: seq.pop(0); tries = 0
+                            if len(clump) < 2: del inst[len(inst) - len(clump):]; clump = []     # a clump or nothing: never a lone piece
+                            laid += [f.buffer(0.3 / G) for f in clump]
+                            t = max(t, along)
                         t += step * rng.uniform(0.7, 1.3)
             elif rule.get('along') == 'road':    # kerbs between a pavement and a road: lamps on the pavement side
                 step = rule.get('spacing', 9) / G; inset = rule.get('inset', 0.6); acc = step / 2

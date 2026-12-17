@@ -11,6 +11,7 @@ import type { CostSwitches, Pass } from './cost-switches';
 import type { FrameRec } from './profiler';
 
 export type CostTarget = { cat: Category } | { pass: Pass };
+/** A target's key in the panel and its results. */
 export const targetKey = (t: CostTarget): string => ('cat' in t ? `cat:${t.cat}` : `pass:${t.pass}`);
 
 /** One mean and its spread: `pm` is two standard errors of the per-pair differences (about 95% sure within). */
@@ -25,7 +26,7 @@ export interface CostResult {
 export const RUN_FRAMES = 30;
 export const RUNS = 12;
 /** Frames dropped at the start of each run; the last of them counts the draws. */
-export const SKIP = 6;
+export const SKIP = 8;
 /** Whether the thing is on in run k: on, off, off, on, on, off, off, on, ... */
 export const onInRun = (k: number): boolean => ((k + 1) >> 1) % 2 === 0;
 
@@ -39,6 +40,7 @@ export function meanPm(xs: readonly number[]): Diff {
   return { mean, pm: 2 * Math.sqrt(v / n) };
 }
 
+/** The mean (NaN of none). */
 const mean = (xs: readonly number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : NaN);
 
 /** The result, from each run's frames' CPU and GPU ms (GPU NaN where unknown) and its draws. Runs pair 0-1, 2-3, ... */
@@ -86,7 +88,7 @@ export class CostRun {
 
   constructor(readonly target: CostTarget, private host: MeasureHost) {
     this.was = this.isOn();
-    host.switches.hold = true;
+    host.switches.hold = false;
     this.set(onInRun(0));
   }
 
@@ -99,12 +101,15 @@ export class CostRun {
     if (this.done) return true;
     if (this.k >= RUNS) return this.finish();
     const f = this.host.lastFrame();
-    if (!f) { this.stop('the profiler is off'); return true; }
+    if (!f) { this.stop('the profile was cleared, or the profiler is off'); return true; }
     const d = this.host.draws;
     if (this.n === SKIP - 2) { if (!d.counting) d.start(); }
     else if (this.n === SKIP - 1) { this.draws[this.k] = d.counting ? drawSum(d.stop()) : { calls: NaN, tris: NaN }; }
     else if (this.n >= SKIP) this.seqs[this.k].push(f.seq);
-    if (++this.n < RUN_FRAMES) return false;
+    // the hide plan may be redone in a dropped frame (things added since), never in a timed one
+    this.host.switches.hold = ++this.n >= SKIP;
+    if (this.n < RUN_FRAMES) return false;
+    this.host.switches.hold = false;
     this.n = 0;
     if (++this.k < RUNS) this.set(onInRun(this.k));
     else this.set(this.was);

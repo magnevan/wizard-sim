@@ -153,13 +153,14 @@ export class View3D implements GameView {
     tag(this.spells.lightRoot, 'effects'); tag(this.spells.stage.scene, 'effects'); tag(this.spells.stage.distort, 'effects');
     // the sun and the sky's light light everything: hiding lamps leaves them
     for (const c of this.scene.children) if (((c as THREE.Light).isLight && !(c as THREE.PointLight).isPointLight) || c === this.sun.target) c.userData.keep = true;
+    // each pass is put back only if it is still as its switch left it: a setting changed meanwhile wins
     let was = { groundbake: null as string | null, msaa: 4, pr: 1 };
     this.switches = new CostSwitches(() => [this.scene, this.spells.stage.scene, this.spells.stage.distort], {
       shadows: (off) => { this.renderer.shadowMap.autoUpdate = !off; },
       effects: (off) => { this.spells.stage.noEffects = off; },
-      groundbake: (off) => { if (off) { was = { ...was, groundbake: opt('groundbake') }; setOpt('groundbake', '0', false); } else setOpt('groundbake', was.groundbake, false); },
-      msaa: (off) => { if (off) { was = { ...was, msaa: this.spells.stage.samples }; this.spells.stage.samples = 0; } else this.spells.stage.samples = was.msaa; },
-      scale: (off) => { if (off) { was = { ...was, pr: this.renderer.getPixelRatio() }; this.renderer.setPixelRatio(was.pr / 2); } else this.renderer.setPixelRatio(was.pr); },
+      groundbake: (off) => { if (off) { was = { ...was, groundbake: opt('groundbake') }; setOpt('groundbake', '0', false); } else if (opt('groundbake') === '0') setOpt('groundbake', was.groundbake, false); },
+      msaa: (off) => { if (off) { was = { ...was, msaa: this.spells.stage.samples }; this.spells.stage.samples = 0; } else if (this.spells.stage.samples === 0) this.spells.stage.samples = was.msaa; },
+      scale: (off) => { if (off) { was = { ...was, pr: this.renderer.getPixelRatio() }; this.renderer.setPixelRatio(was.pr / 2); } else if (this.renderer.getPixelRatio() === was.pr / 2) this.renderer.setPixelRatio(was.pr); },
     });
     setGrade(optNum('grade', 0)); onOption('grade', () => setGrade(optNum('grade', 0)));
     for (const k of ['mood', 'nightlevel', 'lamps', 'carry', 'moonshadow'] as const) onOption(k, () => { if (this.kit.name) { this.setMood(); this.spells.stage.rewarm(); } });

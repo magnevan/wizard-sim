@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import * as THREE from 'three';
-import { cheekWall, sceneFindings, WALL_PLINTH, wallFeet, wallPlinth, type KitData } from '../src/lab/kit-render';
+import { cheekWall, RAMP_FOOT, rampFoot, sceneFindings, WALL_PLINTH, wallFeet, wallPlinth, type KitData } from '../src/lab/kit-render';
+import { inMasonry, keepOutOfMasonry, setMasonryFeet } from '../src/lab/kit-ground';
 import type { V3 } from '../src/lab/building/model';
 
 // kit-drawn walls (a ramp's open side, a flight's cheek) stand on the buildings' plinth course, ringed by contact
@@ -87,5 +88,67 @@ describe('scene findings read bridge tails without a built kit', () => {
     const tail = { ...sec(0, 5, 1, 6), p: 'edge.parapet.chamfer' };
     const d = { G: 1, instances: [ramp, sec(-4, 5, -2, 5, 'bridge'), sec(-2, 5, 0, 5, 'bridge'), tail] } as unknown as KitData;
     expect(sceneFindings(d).filter((x) => x.code === 'coping-end')).toEqual([]);
+  });
+});
+
+describe("a ramp's open side at its foot is one piece of masonry", () => {
+  // a ramp side along plan y, t 0..20, its wall's outer face at c = 10 u (out toward +c), the paving falling 3 m to 0 at t 20
+  const P = (c: number, t: number, z: number): V3 => [c * 0.6, t * 0.6, z];
+  const top = (t: number) => 3 - 0.15 * Math.min(20, Math.max(0, t)), cOut = 10, cin = 9, cpo = 10.1, th = 0.16, floor = 0;
+  const build = (ownEnd = true) => rampFoot(P, top, 1, cOut, cin, cpo, th, 0, 20, -0.25, floor, [1, 0], [0, 1], ownEnd);
+  const across = (p: V3) => p[0] / 0.6, along = (p: V3) => p[1] / 0.6;
+  const ph = floor + WALL_PLINTH.h, pb = cOut + WALL_PLINTH.out / 0.6;
+  test('the plinth runs level the whole length; the coping never comes within WALL_PLINTH.under of it', () => {
+    const f = build();
+    expect(f.block).not.toBeNull();
+    const plinth = f.wall.filter((x) => x.out[0] > -0.5).flatMap((x) => x.pts).filter((p) => across(p) > cOut - 1e-6);
+    expect(Math.max(...plinth.map(along))).toBeCloseTo(20, 6);
+    expect(Math.max(...plinth.map((p) => p[2]))).toBeCloseTo(ph, 6);
+    // the overlap check: the coping as drawn (rampSides: from tStart to copeEnd, 0.02 under the paving to th over it)
+    // over the plinth's band never dips to within `under` of its top
+    for (let t = 0; t <= f.copeEnd; t += 0.05) expect(top(t) - 0.02).toBeGreaterThanOrEqual(ph + WALL_PLINTH.under - 1e-6);
+  });
+  test('the coping ends on a dressed block standing on the plinth, and the block reaches the plinth (no void under it)', () => {
+    const f = build(), b = f.block!;
+    const pts = f.cope.flatMap((x) => x.pts).filter((p) => p[2] > top(along(p)) + 0.01 || across(p) > cOut);   // (the block's points)
+    const bot = Math.min(...pts.map((p) => p[2])), hi = Math.max(...pts.map((p) => p[2]));
+    expect(bot).toBeLessThanOrEqual(ph + 1e-9);
+    expect(bot).toBeGreaterThan(ph - WALL_PLINTH.h / 2);
+    expect(hi).toBeCloseTo(b.top, 6);
+    expect(b.top).toBeGreaterThan(top(f.copeEnd) + th);
+    // its outer face stands over the plinth, not past it
+    expect(Math.max(...pts.map(across))).toBeLessThan(pb);
+    expect(f.copeEnd).toBeLessThan(b.t + RAMP_FOOT.block / 2);
+    expect(f.copeEnd).toBeGreaterThan(b.t - RAMP_FOOT.block / 2);
+  });
+  test('past the block the plinth is the kerb: its inner face rises from the paving wherever the paving is below its top', () => {
+    const f = build(), kerb = f.wall.filter((x) => x.out[0] < -0.5);
+    expect(kerb.length).toBeGreaterThan(0);
+    const tLow = (3 - ph) / 0.15;   // where the paving comes down to the plinth's top
+    const span = kerb.flatMap((x) => x.pts.map(along));
+    expect(Math.min(...span)).toBeLessThanOrEqual(tLow + 1e-6);
+    expect(Math.max(...span)).toBeCloseTo(20, 6);
+  });
+  test("a chamfered end at the toe, and no block where the rail ends on a wall's pier", () => {
+    const f = build(), end = f.wall.filter((x) => x.out[0] > -0.5).flatMap((x) => x.pts).filter((p) => across(p) > cOut - 1e-6 && along(p) > 20 - 1e-6);
+    expect(Math.max(...end.map((p) => p[2]))).toBeCloseTo(WALL_PLINTH.h - RAMP_FOOT.chamfer, 6);
+    expect(f.wall.some((x) => x.out[1] > 0.5 && x.out[2] > 0.5)).toBe(true);   // (the chamfer, facing down the ramp and up)
+    const g = build(false);
+    expect(g.block).toBeNull();
+    expect(g.copeEnd).toBe(20);
+  });
+});
+
+describe('grass keeps out of masonry the ground map does not know', () => {
+  test('a card rooted in a plinth or within MASONRY_CLEAR of it is dropped; one clear of it stays', () => {
+    setMasonryFeet([[[0, 0], [4, 0], [4, 1], [0, 1]]]);
+    expect(inMasonry(2, 0.5)).toBe(true);
+    expect(inMasonry(2, 1.1)).toBe(true);
+    expect(inMasonry(2, 1.5)).toBe(false);
+    const roots = [2, 0, 0.5, 2, 0, 1.1, 2, 0, 1.6], fans = [1, 1, 1, 2, 2, 2, 3, 3, 3];
+    keepOutOfMasonry(roots, fans);
+    expect(roots).toEqual([2, 0, 1.6]);
+    expect(fans).toEqual([3, 3, 3]);
+    setMasonryFeet([]);
   });
 });

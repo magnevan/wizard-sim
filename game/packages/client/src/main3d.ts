@@ -41,6 +41,7 @@ import { weatherControls } from './lab/weather';
 import { prof } from './profiler';
 import type { BenchFile, BenchOptions, BenchRecorder } from './bench';
 import { BUILD_COMMIT, SIM_BUILD } from './build-id';
+import { meanPm, onInRun, RUN_FRAMES, RUNS, SKIP } from './cost-measure';
 import { LoadingScreen } from './loading-screen';
 import { HelpPanel } from './help-panel';
 
@@ -156,6 +157,9 @@ async function boot(): Promise<void> {
     recording: () => benchRec?.ticks ?? null,
     census: () => view.census(),
     draws: () => view.drawCount,
+    switches: () => view.switches,
+    spot: () => ({ room: world.def.id, at: partyMid() }),
+    build: `${BUILD_COMMIT} ${SIM_BUILD}`,
   }, optOn('prof'));
 
   const inputsFor = (): PlayerInput[] => {
@@ -443,6 +447,8 @@ async function boot(): Promise<void> {
   }
   (window as unknown as { wizardSim: unknown }).wizardSim = {
     world, get recorder() { return recorder; }, tune, tools, stats, view, menu, audio, get net() { return net; }, perf, switchScenario, startWave: (n: number) => devStartWave(world, n, 1),
+    // scripts/frame-cost.mjs --cost measures as the F7 panel's Measure cost does
+    costMeasure: { meanPm, onInRun, RUNS, RUN_FRAMES, SKIP },
   };
 }
 

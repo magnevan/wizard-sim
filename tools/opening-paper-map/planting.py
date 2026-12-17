@@ -370,14 +370,14 @@ def plant(grid, OX, OY, G, cx, cy, objects=(), terraces=None, sheet='district', 
             n[0] += 1; return True
         def cluster(sx, sy, ix, iy, size, what, on=MEADOW, pieces=RIM):
             """2 to 4 (`size`) low plants about (sx, sy), stepped in along (ix, iy); none at all if fewer than size[0] fit."""
-            mark = (len(out), len(taken)); want = rng.randint(*size); laid = 0
+            mark = (len(out), len(taken), bush_n[:]); want = rng.randint(*size); laid = 0
             for _try in range(want * 4):
                 a = rng.uniform(0, 2 * math.pi); d = rng.uniform(0, 1.8); inn = rng.uniform(1.4, 2.6)
                 if put(sx + ix * inn + math.cos(a) * d, sy + iy * inn + math.sin(a) * d, rng.choice(pieces), what, on=on, touch=0.55,
                        nudge=(ix, iy) if (ix or iy) else None): laid += 1
                 if laid >= want: break
             if laid < size[0]:
-                del out[mark[0]:]; del taken[mark[1]:]; return False
+                del out[mark[0]:]; del taken[mark[1]:]; bush_n[:] = mark[2]; return False   # the white cap counts only what stays
             return True
         for rule in st['rules']:
             k, side = rule['kind'], rule.get('side')

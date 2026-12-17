@@ -29,7 +29,7 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('k', 't-halls', "the north road's academy halls' ground (the building academy-hall-rich stands on it)", 0, 'meadow', 'open', False),
     ('F', 't-ward', 'the ward line and its field', 4, 'meadow', 'parapet', True),
     ('P', 't-pylon', 'the pylons', 10, 'roof', 'wall', False),
-    ('T', 't-battery', 'the battery', 6, 'setts', 'parapet', True),
+    ('T', 't-battery', 'the battery', 6, 'sandsetts', 'parapet', True),
     ('t', 't-battery-wall', "the battery's wall", 9, 'roof', 'wall', False),
     ('L', 't-wheel', "the wheel house's ledge in the gorge", -10, 'rock', 'open', True),
     ('w', 't-wheel-house', 'the wheel house', -5, 'roof', 'wall', False),
@@ -166,8 +166,9 @@ disc('G', (165, -104), 36, only='ARG'); disc('K', (165, -104), 24, only='G')
 # hall-1 and hall-2); the one south of the yard road is low, as the camera looks north over it onto the road
 HALLS = [(-36, -146, 24, 24), (-36, -108, 24, 22)]
 for x, y, w_, h_ in HALLS: rect('k', x, y, x + w_, y + h_, only='A')
-FRONTS = [(-120, -74, 22, 18), (66, -146, 34, 12), (-196, -146, 54, 10), (-196, -136, 10, 46),
-          (-186, -100, 40, 10), (-310, -150, 104, 10), (-244, -140, 10, 26), (-310, -96, 22, 14), (296, -104, 34, 12)]
+# (only the far west's blocks are still stand-ins, left for the second half's build (M5); every block within sight of
+# the slice's walks is a range below, and test_stand_in_route.py keeps it so: why: code/2026-12-17-stand-in-blocks-warn)
+FRONTS = [(-310, -150, 104, 10), (-244, -140, 10, 26), (-310, -96, 22, 14)]
 for x, y, w_, h_ in FRONTS: rect('B', x, y, x + w_, y + h_, only='A')
 # the ring round the drill yard stops at the yard's east edge (x -62, where its place is set over it): past it a sliver stood on the lane gate's road
 paint('B', lambda p: 24 <= math.hypot(p[0] - YC[0], p[1] - YC[1]) <= 38 and p[1] < YC[1] - 8 and p[0] < -61, only='AY')
@@ -181,6 +182,18 @@ CAMPUS = [(192, -94, 24, 8), (176, -78, 24, 8)]   # x, y, w, h (u): the range up
 # on the cistern's rim, clear of the basin
 rect('c', 186, -88, 216, -76, only='AGz'); rect('a', 172, -70, 204, -65, only='AGz')
 for x, y, w_, h_ in CAMPUS: rect('k', x, y, x + w_, y + h_, only='AGzca')
+# the academy's other ranges, where the grey walk had blocks standing in for them (x, y, w, h in u, storeys, name[, front]): each a
+# range-academy on its own lawn, its front to the nearest road. Tall to the north, low to the south: a range north of
+# its road (front S) stands 3 storeys, as the camera looks north over the walkers at it; the one south of the drill
+# yard stands 2, as the yard's south rim is just north of it (why: code/2026-12-17-stand-in-blocks-warn)
+RANGES = [
+    (66, -146, 34, 12, 3, "east of the start court, north of the lawn to the cistern road"),
+    (-120, -74, 22, 18, 2, "above the harbor stair, south of the drill yard"),
+    (-198, -146, 30, 10, 3, "west of the drill yard, its north range"),
+    (-198, -100, 30, 10, 3, "west of the drill yard, its south range"),
+    (296, -104, 34, 12, 3, "in the meadow north of walk A, west of walk B's lawn run", 'S'),   # (its nearest road, the battery's, is north: it fronts walk A, which sees it)
+]
+for x, y, w_, h_, *_ in RANGES: rect('k', x, y, x + w_, y + h_, only='A')
 # a one-cell strip of lawn left between two paved floors (here between the apron and the road) is paved over by rule
 # (why: code/2026-12-17-stand-in-blocks-warn)
 pave_slivers(grid, ('a', 'c', 'H', 'Y', 'G', 'R', 'r'), 'A')
@@ -227,29 +240,33 @@ RAMP = 0.2   # the roads' ramps: rise over run, 1 in 5
 def flight_e(fid, name, col, y0, y1): return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(col) - 0.5, cy(y0)], [cx(col) - 0.5, cy(y1)]]}
 def flight_w(fid, name, col, y0, y1): return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(col) - 0.5, cy(y0)], [cx(col) - 0.5, cy(y1)]]}
 
-def campus_buildings(rects, road='R', piece='range-academy'):
-    """A building per rect (x, y, w, h in u): piece standing in its middle, its front to the side facing the nearest
-    road cell, its range as long as the rect along that front; storeys 2 for the rect nearest a road, 3 behind it."""
+def campus_buildings(rects, road='R', piece='range-academy', prefix='campus', names=None):
+    """A building per rect (x, y, w, h in u[, storeys[, front]]): piece standing in its middle, its front to the side
+    facing the nearest road cell unless the rect names one, its range as long as the rect along that front; storeys as
+    the rect gives them, else 2 for the rect nearest a road and 3 behind it."""
     roads = [wpt(i, j) for j in range(NY) for i in range(NX) if grid[j][i] == road]
     found = []
-    for x, y, w_, h_ in rects:
-        mx, my = x + w_ / 2, y + h_ / 2
+    for r_ in rects:
+        x, y, w_, h_ = r_[:4]; mx, my = x + w_ / 2, y + h_ / 2
         rx, ry = min(roads, key=lambda p: math.hypot(p[0] - mx, p[1] - my))
         dx, dy = rx - mx, ry - my
         front = ('E' if dx > 0 else 'W') if abs(dx) * h_ > abs(dy) * w_ else ('S' if dy > 0 else 'N')
+        if len(r_) > 5: front = r_[5]
         found.append((math.hypot(dx, dy), (x, y, w_, h_, mx, my, front)))
     near = min(d for d, _ in found)
     out = []
-    for k, (d, (x, y, w_, h_, mx, my, front)) in enumerate(found, 1):
+    for k, ((d, (x, y, w_, h_, mx, my, front)), r) in enumerate(zip(found, rects), 1):
         length = (w_ if front in 'NS' else h_) / G * 1.2   # metres along the front (a range's length is in metres, building_range.py)
-        out.append({'kind': 'building', 'id': f'campus-{k}', 'building': piece, 'at': [cx(mx), cy(my)], 'front': front,
-                    'range': {'length': length, 'storeys': 2 if d == near else 3},
-                    'name': f"the academy's wing on the cistern's rise: {'its front range, by the road' if d == near else 'a range climbing the rise behind'}"})
+        storeys = r[4] if len(r) > 4 else 2 if d == near else 3
+        name = names[k - 1] if names else f"the academy's wing on the cistern's rise: {'its front range, by the road' if d == near else 'a range climbing the rise behind'}"
+        out.append({'kind': 'building', 'id': f'{prefix}-{k}', 'building': piece, 'at': [cx(mx), cy(my)], 'front': front,
+                    'range': {'length': length, 'storeys': storeys}, 'name': name})
     return out
 
 
 objects = [
     *campus_buildings(CAMPUS),
+    *campus_buildings([r[:5] + r[6:] for r in RANGES], prefix='range', names=[f"an academy range {r[5]}" for r in RANGES]),
     *[{'kind': 'building', 'id': f'hall-{i}', 'building': 'academy-hall-rich' if i == 1 else 'academy-lodge', 'at': [cx(x + w_ / 2), cy(y + h_ / 2)], 'front': 'E' if i == 1 else 'N',
        'name': f"an academy {'hall' if i == 1 else 'lodge'} on the north road ({'north' if i == 1 else 'south'} of the road to the yard), its front to the {'north road' if i == 1 else 'road to the yard'}"}
       for i, (x, y, w_, h_) in enumerate(HALLS, 1)],

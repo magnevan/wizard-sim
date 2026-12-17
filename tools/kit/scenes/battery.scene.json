@@ -8,8 +8,8 @@
     {"id": "t-woods", "glyph": "W", "name": "the treeline", "h": 0, "mat": "meadow", "edge": "open", "walk": false},
     {"id": "t-field", "glyph": "g", "name": "the killing ground, north of the wall: meadow trampled by the enemies coming out of the treeline", "h": 0, "mat": "meadow", "edge": "parapet"},
     {"id": "t-gaps", "glyph": "d", "name": "the gaps in the treeline, where the enemies come out", "h": 0, "mat": "meadow", "edge": "parapet"},
-    {"id": "t-wall", "glyph": "K", "name": "the battery's wall", "h": 3, "mat": "setts", "edge": "parapet", "walk": false},
-    {"id": "t-yard", "glyph": "T", "name": "the rear yard", "h": 0, "mat": "setts", "edge": "parapet"}
+    {"id": "t-wall", "glyph": "K", "name": "the battery's wall", "h": 3, "mat": "sandsetts", "edge": "parapet", "walk": false},
+    {"id": "t-yard", "glyph": "T", "name": "the rear yard", "h": 0, "mat": "sandsetts", "edge": "parapet"}
   ],
   "corners": [
     "OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO",

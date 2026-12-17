@@ -63,6 +63,8 @@ export interface Mood {
   water?: { shallow: number; deep: number; sky: number };
   /** Contact shade where things meet the ground, from a height map baked at the scene's load (0 to 1); none without it. */
   contact?: number;
+  /** The colour grade preset it's made for (view3d/fx/stage.ts setGrade), when ?grade= names none; off without it. */
+  grade?: number;
 }
 
 /** Day is the kit's light as tuned (kit-render.ts setupStage). */
@@ -78,12 +80,19 @@ export const MOODS: Record<string, Mood> = {
     clouds: 0.35, sheen: 1.3, shadow: 4096, lamps: 0, carry: 0, carryRange: 0,
     haze: { col: 0x86cccc, top: 2, depth: 22, max: 0.15 }, glitter: 4.5, dapple: { k: 0.9, size: 1, core: 1, streak: 1.2, width: 1.2, cover: 0, pools: 1.8, pave: 0.5, canopy: true, drift: 1 }, contact: 0.8,
     water: { shallow: 0x18d8b0, deep: 0x006f80, sky: 0x3cb8a8 }, lush: 0.8, shadowLift: 0.1, softShadow: 0.7, shadeFill: 0.8, uprightShade: 0.42 },
+  // golden (the opening's; made toward the Astra repaints): the morning with a lower, more amber sun and a violet sky
+  // fill, so sun and shade sit further apart (golden stone, violet shade); exposure up so the lower sun doesn't darken the ground;
+  // finer, denser leaf shade; and its own colour grade, 3 (view3d/fx/stage.ts setGrade)
+  golden: { sun: 7.4, sunCol: 0xffc278, sunAt: [-44, 30, 14], sky: 0x9a9cf2, ground: 0x4c4a6a, hemi: 1.15, env: 0.22, bg: 0x2a2d3c, exposure: 1.2,
+    clouds: 0.35, sheen: 1.3, shadow: 4096, lamps: 0, carry: 0, carryRange: 0,
+    haze: { col: 0x86cccc, top: 2, depth: 22, max: 0.15 }, glitter: 4.5, dapple: { k: 1, size: 0.8, core: 1, streak: 1.3, width: 1.0, cover: 0.1, pools: 2.4, pave: 0.8, canopy: true, drift: 1 }, contact: 0.8, grade: 3,
+    water: { shallow: 0x18d8b0, deep: 0x006f80, sky: 0x3cb8a8 }, lush: 0.8, shadowLift: 0.06, softShadow: 0.7, shadeFill: 0.8, uprightShade: 0.42 },
   night: { sun: 0.16, sunCol: 0x8fa8ff, sunAt: [26, 40, 24], sky: 0x31447e, ground: 0x0c0d16, hemi: 0.13, env: 0, bg: 0x05060b, exposure: 1,
     clouds: 0, sheen: 0, shadow: 1024, lamps: 1, carry: 5, carryRange: 7 },
 };
 export type MoodName = keyof typeof MOODS;
 /** A scene's own mood when ?mood= names none (others: day). */
-export const SCENE_MOOD: Record<string, string> = { opening: 'morning' };
+export const SCENE_MOOD: Record<string, string> = { opening: 'golden' };
 
 /** The mood now, and the knobs the night's trade-offs turn on (the game's ?night*, ?lamps, ?carry options scale these). */
 export const MOOD = {

@@ -132,6 +132,23 @@ export class Profiler {
     try { return fn(); } finally { this.end(); }
   }
 
+  /**
+   * Run `fn` as a sibling of the innermost scope, with its own GPU query: for work a library does in the middle of one
+   * call that we time as a scope (three renders the shadow map inside renderer.render). The innermost scope and the open
+   * GPU query close before `fn` and reopen after, adding to the same rows, so neither counts `fn`'s time.
+   */
+  aside<T>(name: string, fn: () => T): T {
+    if (!this.on || !this.cur || !this.stack.length || this.stack[this.stack.length - 1] < 0) return fn();
+    const top = this.scopes[this.stack[this.stack.length - 1]].name;
+    const gpu = this.gpuOpen ? this.gpuPasses[this.gpuOpen.id] : null;
+    this.gpuEnd(); this.end();
+    this.begin(name); this.gpuBegin(name);
+    try { return fn(); } finally {
+      this.gpuEnd(); this.end();
+      this.begin(top); if (gpu) this.gpuBegin(gpu);
+    }
+  }
+
   /** Set a counter for this frame (`add`: add to it instead). */
   count(name: string, v: number, add = false): void {
     if (!this.on || !this.cur) return;

@@ -248,6 +248,20 @@ objects = [
     {'kind': 'vignette', 'id': 'standing-stone', 'piece': 'dress.standing-stone', 'at': [cx(374), cy(-6)], 'front': 'W', 'name': 'a standing stone on the shore'},
     {'kind': 'vignette', 'id': 'mossy-log', 'piece': 'dress.mossy-log', 'at': [cx(368), cy(-78)], 'front': 'S', 'name': "a fallen log beside walk B's lawn run"},
     {'kind': 'marker', 'id': 'armillary', 'at': [cx(0), cy(0)], 'tag': 'landmark', 'name': 'the armillary'},
+    # the two walks the route review found empty (walk-2026-12-17, A-08 to A-09 and B-03 to B-05), dressed by recipe: a
+    # field wall along one side (the far side on walk A), lamps at walk A's junction with the cistern road, a bench where each path widens
+    # (the planting is planting.py's s-gate-east and s-shore)
+    # (on the far side: the walked line keeps to the road's south edge, and the junction's fillet widens the paving south)
+    {'kind': 'fence', 'id': 'wall-gate-east', 'name': "a field wall along walk A's north side, past the cistern road", 'style': 'field',
+     'pts': [[cx(142.5), cy(-65.2)], [cx(154.0), cy(-68.6)]]},   # (clear of the junction's paving and the cistern disc)
+    {'kind': 'fence', 'id': 'wall-shore', 'name': "a field wall along the shore walk's east side", 'style': 'field',
+     'pts': [[cx(398.5), cy(14)], [cx(399), cy(-36)]]},
+    # (east of x 110: the court place's rectangle ends there and compose drops district objects inside it; the north
+    # corner is the junction's fillet, so both lamps stand on the south side, the bench between them)
+    {'kind': 'vignette', 'id': 'lamp-junction-w', 'piece': 'dress.lamp', 'at': [cx(112), cy(-40.5)], 'front': 'N', 'name': "a lamp at walk A's junction with the cistern road, west"},
+    {'kind': 'vignette', 'id': 'lamp-junction-e', 'piece': 'dress.lamp', 'at': [cx(122), cy(-43.5)], 'front': 'N', 'name': "a lamp at walk A's junction with the cistern road, east"},
+    {'kind': 'vignette', 'id': 'bench-junction', 'piece': 'dress.bench', 'at': [cx(117), cy(-41.5)], 'front': 'N', 'name': "a bench at walk A's junction, facing the road"},
+    {'kind': 'vignette', 'id': 'bench-shore', 'piece': 'dress.bench', 'at': [cx(394.5), cy(-5)], 'front': 'W', 'name': "a bench where the shore walk widens, facing the road"},
 ]
 # the pull-out test's lookouts (the client's ?lookout=; docs/decisions/design/2026-12-10-camera-pulls-out-at-lookouts.md):
 # the three the sheet drew, each with the spot it shows (<id>-at)

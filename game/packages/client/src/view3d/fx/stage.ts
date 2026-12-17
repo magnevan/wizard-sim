@@ -240,11 +240,22 @@ export class FxStage {
     if (this.hold && this.warming) return;
     const auto = renderer.autoClear;
     renderer.setRenderTarget(this.rt);
-    // the world pass includes the sun's shadow map
-    prof.begin('world'); prof.gpuBegin('world + shadows');
-    renderer.clear();
-    renderer.render(world, camera);
+    // the world pass, split for the profiler (F7): the scene's matrices first (three would do it inside render), then the
+    // colour pass, out of which the sun's shadow map is timed on its own (timeShadows)
+    prof.begin('world');
+    if (prof.on) {
+      timeShadows(renderer);
+      prof.begin('matrices'); world.updateMatrixWorld(); prof.end();
+    }
+    const autoM = world.matrixWorldAutoUpdate;
+    if (prof.on) world.matrixWorldAutoUpdate = false;
+    prof.begin('colour pass'); prof.gpuBegin('colour pass');
+    try {
+      renderer.clear();
+      renderer.render(world, camera);
+    } finally { world.matrixWorldAutoUpdate = autoM; }
     prof.gpuEnd(); prof.end();
+    prof.end();
     renderer.autoClear = false;
     const c0 = renderer.info.autoReset ? 0 : renderer.info.render.calls, t0 = renderer.info.autoReset ? 0 : renderer.info.render.triangles;
     if (this.pending) { this.pending = false; void this.warm(renderer, fxCamera); }
@@ -339,4 +350,20 @@ export class FxStage {
   }
 
   dispose(): void { this.last = null; this.rt?.dispose(); this.rtOff?.dispose(); this.rtBent?.dispose(); this.quad.dispose(); this.out.dispose(); this.freeGrade(); this.gradeQuad.dispose(); this.depthQuad.dispose(); }
+}
+
+const shadowTimed = new WeakSet<THREE.WebGLRenderer>();
+/**
+ * Time the renderer's shadow map as its own profiler row ('shadow map', beside 'colour pass'), CPU and GPU. three draws
+ * it inside renderer.render, through the public shadowMap.render, so that method is wrapped once per renderer; with the
+ * profiler off the wrapper only passes the call on.
+ */
+function timeShadows(renderer: THREE.WebGLRenderer): void {
+  if (shadowTimed.has(renderer)) return;
+  shadowTimed.add(renderer);
+  const sm = renderer.shadowMap, inner = sm.render.bind(sm);
+  sm.render = (lights, scene, camera) => {
+    if (!prof.on || !sm.enabled || !lights.length || (!sm.autoUpdate && !sm.needsUpdate)) return inner(lights, scene, camera);
+    prof.aside('shadow map', () => inner(lights, scene, camera));
+  };
 }

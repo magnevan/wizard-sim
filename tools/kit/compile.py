@@ -634,7 +634,7 @@ def buildings(objs, floor_u, T, G, err, label):
             if bad: err('building-range', f"{label(o)}: {bad}; placed as its file stands", o.get('at'), [o['id']])
             else:
                 # a length (metres) shorter than the file's ends and 30% of its middle is clamped there (range_of): the
-                # range stands longer than asked, so whatever was laid out round it no longer fits
+                # range stands longer than asked, so whatever was laid out round it no longer fits (why: code/2026-12-17-stand-in-blocks-warn)
                 if o['range'].get('length') is not None:
                     xs0 = [p[0] for v in doc['volumes'] if len(v.get('poly') or []) >= 3 for p in v['poly']]
                     x0, x1 = (doc['range'].get('stretch') or (min(xs0), max(xs0)))

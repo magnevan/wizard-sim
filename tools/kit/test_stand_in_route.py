@@ -1,7 +1,8 @@
 """No stand-in block within sight of the opening's slice route: on the compiled opening as the game draws it, every
 terrace of roofing nobody walks on (the white boxes compile.py names as `stand-in`) keeps SIGHT u from walks S, A and
 B (the start court to the yard, the yard by the armillary to the infirmary, the infirmary to the battery: make.py
-WALKS). Blocks further off are left for the second half's build. why: code/2026-12-17-stand-in-blocks-warn
+WALKS). Blocks further off are left for the second half's build. It reads the committed kit-opening.json, as test_planting.py
+does: a generator change counts once the opening is recompiled (compile.py opening --room). why: code/2026-12-17-stand-in-blocks-warn
 
   python tools/kit/test_stand_in_route.py
 """

@@ -1167,6 +1167,11 @@ const SIDE_TEX = () => {
   }
   return sideTex;
 };
+/** Every building volume's plan outline in a compiled scene (u): a cliff's foot keeps clear of them (kit-ground.ts). */
+function buildingBlocks(data: KitData): number[][][] {
+  const b = (data as KitData & { buildings?: { volumes?: { poly?: number[][] }[] }[] }).buildings ?? [];
+  return b.flatMap((x) => (x.volumes ?? []).map((v) => v.poly ?? [])).filter((p) => p.length >= 3);
+}
 /** The cliff faces standing on the lawn (buildKit, from the ground map), which sink their rock deeper. */
 const DRY_CLIFFS = new Set<Inst>();
 /** A face's foot is on the lawn at its low floor's height (most of the points just out past its rock), not water. */
@@ -1187,11 +1192,11 @@ function cliffOnLawn(pts: number[][], low: number, inset: boolean): boolean {
 }
 let screeMat: THREE.MeshStandardMaterial | null = null;
 /** The fallen stones' rock: the cliff tile at this many u a repeat (a stone shows a stone's worth of it, not a flat wash of a 12 u tile), lifted as the sides. */
-export const SCREE_ROCK = { tile: 4, lift: 1.12, warm: [1.08, 1.03, 0.94] };
+export const SCREE_ROCK = { tile: 4, lift: 1.12, warm: [1.08, 1.03, 0.94], moss: [0.26, 0.4, 0.12], mossK: 0.9 };
 /**
  * The fallen stones' material (kit-scree.ts): the cliff's painted tile and its bump (as a side), at a stone's scale,
  * lit about as the rock run's ledges (a little warmer on top, CLIFF_LEDGE's cool undercuts) so a stone reads as a piece
- * fallen from it (the run's full warmth turned the small stones orange).
+ * fallen from it, and mossy on top (SCREE_ROCK.moss, in patches by the tile's own value).
  * Front faces only, cast into the shadow map like any stone.
  * why: code/2026-12-17-cliff-foot
  */
@@ -1207,9 +1212,12 @@ const SCREE_MAT = () => {
       prev.call(m, sh, r);
       sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
   { vec3 clN = normalize(vTpNrm);
-    diffuseColor.rgb *= mix(vec3(1.0), ${v(SCREE_ROCK.warm)}, smoothstep(${L.top[0].toFixed(2)}, ${L.top[1].toFixed(2)}, clN.y)) * mix(vec3(1.0), ${v(L.under)}, smoothstep(0.2, 0.6, -clN.y)); }`);
+    diffuseColor.rgb *= mix(vec3(1.0), ${v(SCREE_ROCK.warm)}, smoothstep(${L.top[0].toFixed(2)}, ${L.top[1].toFixed(2)}, clN.y)) * mix(vec3(1.0), ${v(L.under)}, smoothstep(0.2, 0.6, -clN.y));
+    float scMn = 0.5 + 0.25 * sin(vTpPos.x * 2.7 + 1.7 * sin(vTpPos.z * 3.1)) + 0.25 * sin(vTpPos.z * 2.3 + 1.3 * sin(vTpPos.x * 1.9));
+    float scMoss = smoothstep(0.0, 0.45, clN.y) * smoothstep(0.3, 0.55, scMn);
+    diffuseColor.rgb = mix(diffuseColor.rgb, ${v(SCREE_ROCK.moss)} * (0.7 + 0.6 * tpC.g), scMoss * ${SCREE_ROCK.mossK.toFixed(2)}); }`);
     };
-    m.customProgramCacheKey = () => key.call(m) + `scree${JSON.stringify(CLIFF_LEDGE)}${SCREE_ROCK.warm}`;
+    m.customProgramCacheKey = () => key.call(m) + `scree${JSON.stringify(CLIFF_LEDGE)}${JSON.stringify(SCREE_ROCK)}`;
     screeMat = m;
   }
   return screeMat;
@@ -1263,7 +1271,7 @@ function cliffFace(pts: number[][], h: number, low: number, inset = false, sink 
   if (!ART['cliff-run']) return null;
   const g = new THREE.Group();
   const sh = cliffScale(h, low, sink), sd = CLIFF.depth / CLIFF.deep, y0 = yOf(low - sink);
-  for (const { p, d: [dx, dy], t, span, flip } of cliffCopies(pts, h, low, inset)) {
+  for (const { p, d: [dx, dy], t, span, flip } of cliffCopies(pts, h, low, inset, sink)) {
     const o = ART['cliff-run'].clone(), f = new THREE.Group(); f.matrixAutoUpdate = false;
     f.matrix.makeBasis(new THREE.Vector3(dx, 0, dy), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-dy, 0, dx))
       .setPosition(p[0] + dx * t, y0, p[1] + dy * t);
@@ -2169,7 +2177,7 @@ export function buildKit(data: KitData): THREE.Group {
   ARCH_FACES.push(...archFacesOf(data.instances));   // an arch's two faces, before the floors and water are built
   FALL_LIPS.push(...fallLipsOf(data.instances));
   setDecal(data.instances.find((i) => isDecal(i.p)));
-  buildGround(data.floors, data.instances, kitPiece);   // the lawn's ground map: worn paths, long grass, contact shade (kit-ground.ts)
+  buildGround(data.floors, data.instances, kitPiece, buildingBlocks(data));   // the lawn's ground map: worn paths, long grass, contact shade (kit-ground.ts)
   // the cliff faces whose foot is on the lawn, not in the water: their rock sinks deeper (CLIFF_FOOT.sink)
   DRY_CLIFFS.clear();
   for (const it of data.instances) if (it.p === 'cliff.face' && it.pts && it.low != null && cliffOnLawn(it.pts, it.low, !!it.inset)) DRY_CLIFFS.add(it);

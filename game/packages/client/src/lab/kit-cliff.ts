@@ -76,8 +76,8 @@ export type CliffCopy = { p: Pt; d: Pt; t: number; each: number; span: number; f
  * every other one mirrored. Each straight runs on past its ends by most of the depth (an inset one only by
  * CLIFF.inset, so its rock stays off the stairs and ramps beside it), so an outside corner closes.
  */
-export function cliffCopies(pts: number[][], h: number, low: number, inset = false): CliffCopy[] {
-  const sh = cliffScale(h, low), out: CliffCopy[] = [];
+export function cliffCopies(pts: number[][], h: number, low: number, inset = false, sink = CLIFF.sink): CliffCopy[] {
+  const sh = cliffScale(h, low, sink), out: CliffCopy[] = [];
   let n0 = 0;
   for (const [p, q] of cliffStretches(pts, inset)) {
     const L = len(sub(q, p)), d: Pt = [(q[0] - p[0]) / L, (q[1] - p[1]) / L], ext = inset ? CLIFF.inset : CLIFF.depth * 0.8, full = L + ext * 2;
@@ -107,13 +107,13 @@ export function cliffCover(pts: number[][], h: number, low: number, inset = fals
 /**
  * Where a face meets the lawn at its foot (kit-ground.ts cliffFoot): how far (u) out from its line the rock stands at
  * the ground (an inset face's rock mostly behind the line, a sea face's mostly in front); how far (m) its rock sinks
- * under a lawn (deeper than under water, CLIFF.sink: the run's lowest teeth poked up through the turf as pegs); the band of damp, shaded earth
- * out from there (u, least and most along the face); the long grass past it (u); and the fallen stones (scree): one
+ * under a lawn (deeper than under water, CLIFF.sink, so none of the run's lowest teeth stand above the turf); the band
+ * of damp, shaded earth out from there (u, least and most along the face; below 0 a gap, the grass up to the rock); the long grass past it (u); and the fallen stones (scree): one
  * spot every `every` u along each fitted straight, a cluster at a share of them (`p`), its big stone's radius (u, least
- * and most) and up to `smalls` smaller stones round it.
+ * and most), up to `smalls` smaller stones round it, and how far (u, past its radius) a stone keeps from anything built.
  * why: code/2026-12-17-cliff-foot
  */
-export const CLIFF_FOOT = { sink: 1.6, earth: [0, 1.9], grass: 1.3, every: 2.2, p: 0.6, big: [0.38, 0.8], small: [0.12, 0.3], smalls: 3 };
+export const CLIFF_FOOT = { sink: 1.6, earth: [-0.7, 1.9], grass: 1.3, every: 2.2, p: 0.65, big: [0.36, 0.95], small: [0.1, 0.28], smalls: 4, clear: 3.6 };
 /** How far out (u) from a face's traced line its rock meets the ground. */
 export const cliffFront = (inset: boolean) => cliffOut(inset) + CLIFF.depth / 2;
 

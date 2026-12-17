@@ -2044,7 +2044,7 @@ export function rampFoot(P: (c: number, t: number, z: number) => V3, top: (t: nu
   }
   // the plinth: level all along, its end at the toe chamfered
   wall.push(...wallPlinth(P, cOut, sg, 0, tEnd, z0, floor, a, o, undefined, WALL_PLINTH.h, RAMP_FOOT.chamfer));
-  const tCh = tEnd - RAMP_FOOT.chamfer / 0.6;
+  const tCh = tEnd - Math.min(RAMP_FOOT.chamfer, WALL_PLINTH.h / 2, (tEnd * 0.6) / 2) / 0.6;   // (as wallPlinth clamps it)
   // the end block: on the plinth, from the coping's end down to it
   const b1 = tStar, b0 = tStar - RAMP_FOOT.block, bt = top(b0) + th + RAMP_FOOT.rise;
   const ki = cin - sg * RAMP_FOOT.proud, ko = cpo + sg * RAMP_FOOT.proud, bb = ph - WALL_PLINTH.weather;   // (seated into the plinth's weathered top)
@@ -2168,7 +2168,7 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
           if (i || ownA) pier(ra + i * lb);
         }
         // (on the foot's end block, its own top)
-        if (ownB && foot?.block) { art(g, 'pier', cx, yOf(foot.block.top) - 0.02, 1, 1, 0.85); g.children[g.children.length - 1].position.z = rb; }
+        if (ownB && foot?.block) { art(g, 'pier', rail ? rail.c - sg * (RAIL_Z + PIER_SET) : cx, yOf(foot.block.top) - 0.02, 1, 1, rail ? 1 : 0.85); g.children[g.children.length - 1].position.z = rb; }   // (in line with the rail's other piers)
         else if (ownB) pier(rb);
       }
     }

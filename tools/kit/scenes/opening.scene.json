@@ -62,7 +62,7 @@
     {"id": "court.t-road-at-5-85-m", "glyph": "ξ", "name": "road at 5.85 m (court)", "h": -0.15, "mat": "road", "edge": "parapet"},
     {"id": "court.t-wood-at-5-85-m", "glyph": "ο", "name": "the stream bridge (court)", "h": -0.15, "mat": "road", "edge": "parapet"},
     {"id": "court.t-grass-at-6-m", "glyph": "π", "name": "grass at 6 m (court)", "h": 0, "mat": "meadow", "edge": "parapet"},
-    {"id": "court.t-path-at-6-m", "glyph": "ρ", "name": "the gorge path (court)", "h": 0, "mat": "dirt", "edge": "parapet"},
+    {"id": "court.t-path-at-6-m", "glyph": "ρ", "name": "the gorge path (court)", "h": 0, "mat": "ruin", "edge": "parapet"},
     {"id": "court.t-paving-at-6-m", "glyph": "ς", "name": "paving at 6 m (court)", "h": 0, "mat": "cobble", "edge": "parapet"},
     {"id": "court.t-road-at-6-m", "glyph": "σ", "name": "road at 6 m (court)", "h": 0, "mat": "road", "edge": "parapet"},
     {"id": "infirmary.t-sea", "glyph": "τ", "name": "the sea (infirmary)", "h": -13, "mat": "water", "edge": "open", "walk": false},

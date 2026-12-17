@@ -2,13 +2,16 @@
  * The profile panel (F7, or the Profile button): where the last frames' time went, live. Open, it turns the profiler
  * on (profiler.ts; ?prof=1 keeps it on from boot): a graph of the last 300 frames stacked by part (STACK below)
  * against the 16.7 ms line, the GPU passes' time as a line over it, the parts' self time over the last 600 frames, and the worst frames with a guess
- * at why. Record keeps what you play as a benchmark file (bench.ts) to run again with npm run profile.
+ * at why. Record keeps what you play as a benchmark file (bench.ts) to run again with npm run profile. The Census tab
+ * says what is in the frame by category (census.ts): nodes and matrices, counted once a second between frames, and one
+ * frame's draws in each second.
  */
 import { DebugPanel, esc, h, panelSection } from './debug-panel';
 import { prof } from './profiler';
 import { summarize, summaryText } from './profile-stats';
 import { downloadBench, type BenchFile } from './bench';
 import type { PanelButton } from './panel-bar';
+import { CATEGORIES, CATEGORY_LABEL, type Census, type DrawCategory, type DrawCount, type DrawRow } from './census';
 
 /**
  * The graph's stacks: scope paths (inclusive time) each, and the rest. 'draw, rest' is the draw less the stacks inside
@@ -35,6 +38,9 @@ export interface ProfileHost {
   startRecording(): void;
   stopRecording(): BenchFile | null;
   recording(): number | null;
+  /** The census tab's counts: the scenes' nodes now, and the draws counter. */
+  census(): Census;
+  draws(): DrawCount;
 }
 
 export class ProfilePanel extends DebugPanel {
@@ -47,6 +53,13 @@ export class ProfilePanel extends DebugPanel {
   private recBtn: HTMLButtonElement | null = null;
   private nextRender = 0;
   private hoverX = -1;
+  private tabs: { time: HTMLElement; census: HTMLElement } | null = null;
+  private tabBtns: HTMLButtonElement[] = [];
+  private censusOn = false;
+  private censusEl: HTMLElement | null = null;
+  private nextCensus = 0;
+  private nodes: Census | null = null;
+  private drawn: Record<DrawCategory, DrawRow> | null = null;
 
   constructor(button: PanelButton, private host: ProfileHost) {
     super(button);
@@ -56,6 +69,24 @@ export class ProfilePanel extends DebugPanel {
     super.toggle();
     prof.on = this.isOpen || this.always;
     if (!prof.on) prof.reset();
+    if (!this.isOpen) this.stopDraws();
+  }
+
+  /** Stop a draw count left running (the panel shut or the tab left between its two frames). */
+  private stopDraws(): void {
+    if (!this.censusOn) return;
+    const d = this.host.draws();
+    if (d.counting) d.stop();
+  }
+
+  private showTab(census: boolean): void {
+    if (!this.tabs) return;
+    if (!census) this.stopDraws();
+    this.censusOn = census;
+    this.tabs.time.style.display = census ? 'none' : '';
+    this.tabs.census.style.display = census ? '' : 'none';
+    this.tabBtns.forEach((b, i) => { b.style.opacity = (i === 1) === census ? '1' : '0.55'; });
+    this.nextCensus = 0;
   }
 
   /** Once per drawn frame (after the profiler closed it): redraw a few times a second, only while open. */
@@ -65,12 +96,68 @@ export class ProfilePanel extends DebugPanel {
       const r = this.host.recording();
       this.recBtn.textContent = r === null ? '● Record' : `■ Stop and save (${(r / 60).toFixed(0)} s)`;
     }
+    if (this.censusOn) { this.censusFrame(now); return; }
     if (now < this.nextRender) return;
     this.nextRender = now + 250;
     this.draw();
   }
 
+  /**
+   * The census tab, once a drawn frame: the draws counted over the frame just drawn are read, and once a second the
+   * scenes' nodes are counted (here, between frames) and the next frame's draws counted.
+   */
+  private censusFrame(now: number): void {
+    const d = this.host.draws();
+    if (d.counting) { this.drawn = d.stop(); this.drawCensus(); }
+    if (now < this.nextCensus) return;
+    this.nextCensus = now + 1000;
+    this.nodes = this.host.census();
+    d.start();
+  }
+
+  private drawCensus(): void {
+    const el = this.censusEl, c = this.nodes, d = this.drawn;
+    if (!el || !c) return;
+    const n = (v: number) => (v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e4 ? `${Math.round(v / 1e3)}k` : String(v));
+    const rows: { label: string; walked: number; updated: number; draw: DrawRow }[] = [...CATEGORIES, 'passes' as const].map((k) => ({
+      label: CATEGORY_LABEL[k], walked: k === 'passes' ? 0 : c.by[k].walked, updated: k === 'passes' ? 0 : c.by[k].updated,
+      draw: d?.[k] ?? { calls: 0, tris: 0, inView: 0 },
+    })).filter((r) => r.walked || r.updated || r.draw.calls).sort((a, b) => b.walked - a.walked || b.draw.calls - a.draw.calls);
+    const sum = (f: (r: typeof rows[number]) => number) => rows.reduce((s, r) => s + f(r), 0);
+    const tr = (r: { label: string; walked: number; updated: number; draw: DrawRow }, b = false) => {
+      const td = (v: string) => `<td>${b ? `<b>${v}</b>` : v}</td>`;
+      return `<tr><td>${b ? `<b>${esc(r.label)}</b>` : esc(r.label)}</td>${td(n(r.walked))}${td(n(r.updated))}${td(n(r.draw.inView))}${td(n(r.draw.calls))}${td(n(r.draw.tris))}</tr>`;
+    };
+    el.innerHTML = '<table class="tune-tab census"><tr><th>Category</th><th title="scene nodes walked every pass: the whole map, in view or not">nodes</th>' +
+      '<th title="matrices: nodes whose matrix is recomputed every frame (not frozen)">mat</th><th title="in view: objects drawn in the colour pass, so past the frustum test (a batch counts once)">view</th>' +
+      '<th title="draw calls, colour and shadow passes">calls</th><th title="triangles drawn, colour and shadow passes">tris</th></tr>' +
+      rows.map((r) => tr(r)).join('') +
+      tr({ label: 'total', walked: c.walked, updated: c.updated, draw: { inView: sum((r) => r.draw.inView), calls: sum((r) => r.draw.calls), tris: sum((r) => r.draw.tris) } }, true) +
+      '</table>';
+  }
+
   protected fill(root: HTMLDivElement): void {
+    const bar = h('div', 'tune-chips'), time = h('div'), census = h('div');
+    this.tabBtns = [h('button', '', 'Time'), h('button', '', 'Census')];
+    this.tabBtns.forEach((b, i) => b.addEventListener('click', () => this.showTab(i === 1)));
+    bar.append(...this.tabBtns);
+    root.append(bar, time, census);
+    this.tabs = { time, census };
+    this.fillCensus(census);
+    this.fillTime(time);
+    this.showTab(false);
+  }
+
+  private fillCensus(root: HTMLElement): void {
+    this.censusEl = h('div', 'tune-hint', 'Counting...');
+    const sec = panelSection('What is in the frame, by category', true, root);
+    sec.append(this.censusEl, h('div', 'tune-hint',
+      'Once a second. nodes: scene nodes walked; mat: matrices recomputed. Both cost processor time for the whole map, in view or not. ' +
+      'view: objects drawn (past the frustum test); calls and tris: one frame\'s, shadow pass included. Hover a heading for more. ' +
+      'scripts/frame-cost.mjs counts nodes and matrices the same way.'));
+  }
+
+  private fillTime(root: HTMLElement): void {
     const cv = this.canvas = h('canvas');
     cv.width = 600; cv.height = 260;
     cv.style.cssText = 'width:300px;height:130px;display:block;background:#191919;border-radius:4px';

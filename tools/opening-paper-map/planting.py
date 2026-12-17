@@ -49,6 +49,8 @@ FEATHER = 'setpiece.meadow-flowers'
 # pieces that bring their own planter, so they may stand on paving (a formal rule lays nothing else)
 CONTAINED = ('setpiece.topiary', 'setpiece.flowerbed', 'setpiece.flowerbed-long')
 RIM = ['setpiece.meadow-flowers', 'setpiece.lavender', 'setpiece.bush-white', 'setpiece.bush-pink', 'setpiece.meadow-flowers']
+WHITE, WHITE_SHARE = 'setpiece.bush-white', 0.25   # at most about one bush in four on a stretch is white (they read as pompoms en masse)
+COLOURED = ['setpiece.bush-pink', 'setpiece.bush-lilac', 'setpiece.bush-yellow']
 CLEAR = 0.3            # u of meadow kept between a plant's footprint and any other ground (a road's paving)
 PLACE_MARGIN = 2.0     # u kept clear around a built place's rectangle: its own scene plants its own ground
 WALL_GAP = 0.5         # u between a tree's crown and any building's wall: near a wall is fine, through it is not
@@ -315,9 +317,11 @@ def plant(grid, OX, OY, G, cx, cy, objects=(), terraces=None, sheet='district', 
         return all(pt.distance(c) >= r + LEVEL_GAP for c in ground_cells(grid, lv, x, y, r + LEVEL_GAP, OX, OY, G))
     out, taken, trees_laid = [], [], []   # trees_laid: (x, y, crown) of every tree; taken: (x, y, r) of every plant laid, so rules don't pile up
     for st in [s for s in STRETCHES if s['built'] and s.get('sheet', 'district') == sheet]:
-        rng = random.Random(st['seed']); n = [0]
+        rng = random.Random(st['seed']); n = [0]; bush_n = [0, 0]   # (bushes, white ones) laid on this stretch
         def put(x, y, piece, what, on=MEADOW, touch=None, avoid=(), nudge=None):
             """Lays a plant at (x, y), or `nudge`d (a unit vector) up to 1.5 u that way until all it draws fits."""
+            if piece == WHITE and bush_n[1] + 1 > max(1, round(WHITE_SHARE * (bush_n[0] + 1))):
+                piece = COLOURED[bush_n[0] % len(COLOURED)]     # white bushes read as pompoms en masse: a coloured one instead
             for k_ in range(4 if nudge else 1):
                 if fits(x + (nudge[0] * k_ * 0.5 if nudge else 0), y + (nudge[1] * k_ * 0.5 if nudge else 0), piece, on, touch, avoid):
                     return lay(x + (nudge[0] * k_ * 0.5 if nudge else 0), y + (nudge[1] * k_ * 0.5 if nudge else 0), piece, what, touch)
@@ -360,6 +364,7 @@ def plant(grid, OX, OY, G, cx, cy, objects=(), terraces=None, sheet='district', 
             r = ROOM[piece]; t = touch if touch is not None else r
             if crowns[piece] > r: trees_laid.append((x, y, crowns[piece]))
             taken.append((x, y, t))
+            if piece.startswith('setpiece.bush-'): bush_n[0] += 1; bush_n[1] += piece == WHITE
             out.append({'kind': 'setpiece', 'id': f"{st['id']}-{n[0]}", 'piece': piece, 'at': [round(cx(x), 2), round(cy(y), 2)],
                         'front': 'NESW'[rng.randrange(4)], 'name': f"{st['name']}: {what}"})
             n[0] += 1; return True

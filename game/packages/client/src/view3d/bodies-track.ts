@@ -43,6 +43,7 @@ export function rigOf(w: World, i: number): RigKind {
   if (k === KIND.wizard) return 'wizard';
   if (k === KIND.dummy) return 'dummy';
   const a = w.bodies.arch[i];
+  if (k === KIND.ally || a === ARCH.soldier) return 'soldier'; // an ally, or one that just fell (its kind is none by then)
   if (a === ARCH.bramble || a === ARCH.vine) return 'bramble';
   if (a === ARCH.straw && w.yard?.tag[i] === YTAG.sack) return 'sack';
   const yt = w.yard?.tag[i];
@@ -57,6 +58,7 @@ export function rigOf(w: World, i: number): RigKind {
 export function modelOf(s: RigState): string | null {
   if (s.kind === 'wizard') return s.pal < 4 ? 'wizard' : null;
   if (s.kind === 'archer') return 'archer';
+  if (s.kind === 'soldier') return s.variant === 1 ? 'guard' : null;
   if (s.kind === 'brute') return 'chieftain';
   if (s.kind !== 'goblin' || s.pal === 6) return null;
   if (s.variant === 5) return 'shieldbearer';
@@ -274,6 +276,7 @@ export class BodyTrack {
     s.guard = kind === 'wizard' && seat ? w.seats.guard[i] : 0;
     s.block = kind === 'wizard' && seat && w.seats.guard[i] ? w.seats.guardT[i] : 0;
     if (kind === 'wizard') s.pal = i % 4;
+    else if (arch === ARCH.soldier) s.variant = 1; // an ally soldier wears the academy guard's model (the yard's sparring soldiers have none yet)
     else if (b.kind[i] === KIND.enemy || b.kind[i] === KIND.none) {
       if (arch === ARCH.shieldbearer) { s.pal = 5; s.variant = 5; }
       else if (arch === ARCH.grabber) { s.pal = 4; s.variant = 4; }
@@ -307,7 +310,7 @@ export class BodyTrack {
     s.frozen = b.frozen[i] > 0 ? 1 : 0;
     s.chill = Math.round(b.chill[i] * 4) / 4;
     s.shock = b.stun[i] > 0 ? Math.floor(ct * 26) % 2 : 0;
-    if (b.kind[i] === KIND.enemy) {
+    if (b.kind[i] === KIND.enemy || b.kind[i] === KIND.ally) {
       s.atk = attackK(w, i);
       const h = hitT(w, i), was = this.lastHitT[i];
       if (h === h && !(was === was && h >= was - 0.3)) this.swingN[i] = (this.swingN[i] + 1) & 0xffff;

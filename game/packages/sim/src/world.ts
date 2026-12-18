@@ -62,10 +62,11 @@ export const navWindow = (d: Dims): [number, number, number] => {
   return [ww, wh, Math.max(1, Math.min(Math.round(NAV.windowSnap / CELL), ww >> 2, wh >> 2))];
 };
 
-export const KIND = { none: 0, wizard: 1, dummy: 2, enemy: 3 } as const;
+/** What a body is. An ally fights on the wizards' side (TEAM.players) with an enemy's archetype and AI (enemies.ts). */
+export const KIND = { none: 0, wizard: 1, dummy: 2, enemy: 3, ally: 4 } as const;
 export const TEAM = { players: 1, enemies: 2 } as const;
 
-/** Wizards, dummies and enemies: everything that can be hit. Seats 0-3 own bodies 0-3. */
+/** Wizards, dummies, enemies and allies: everything that can be hit. Seats 0-3 own bodies 0-3. */
 export interface Bodies {
   kind: Uint8Array;
   team: Uint8Array;

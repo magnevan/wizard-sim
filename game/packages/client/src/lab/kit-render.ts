@@ -1475,6 +1475,8 @@ const PLANT_PARTS: Record<string, Recipe & { box?: [number, number, number] }> =
   // a clipped lemon tree on a bare stem, its round head dotted with fruit, in a stone planter box (the court's tubs), and a pot of lavender
   'plant-citrus': { kind: 'tree', h: 2.0, r: 0.55, pal: ['deep', 'green'], bloom: { pal: 'yellow', amount: 0.9, size: 0.055, drifts: 6 }, box: [0.75, 0.75, 0.6] },
   'plant-lavender': { kind: 'bed', w: 0.7, d: 0.7, h: 0.5, back: 0, pal: ['sage'], spikes: ['lavender'] },
+  // a larger lemon tree in a wider tub, its head broad enough to shade a bench (an open square's corners)
+  'plant-lemon-tree': { kind: 'tree', h: 3.4, r: 1.3, pal: ['deep', 'green'], bloom: { pal: 'yellow', amount: 0.6, size: 0.06, drifts: 8 }, box: [1.1, 1.1, 0.65] },
 };
 /**
  * A field's bare earth (w by d m) lying flat on the ground at y0, its outline ragged: the lawn creeps in and the

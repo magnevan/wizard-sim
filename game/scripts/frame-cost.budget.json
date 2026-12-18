@@ -486,7 +486,7 @@
       "walked": 20080,
       "updated": 21190,
       "calls": 320,
-      "tris": 3209540,
+      "tris": 3374100,
       "byCategory": {
         "foliage": {
           "walked": 10530,
@@ -495,10 +495,10 @@
           "tris": 272750
         },
         "buildings": {
-          "walked": 410,
-          "updated": 410,
-          "calls": 70,
-          "tris": 372710
+          "walked": 440,
+          "updated": 440,
+          "calls": 80,
+          "tris": 561970
         },
         "walls": {
           "walked": 5600,
@@ -566,7 +566,7 @@
       "walked": 20090,
       "updated": 21190,
       "calls": 590,
-      "tris": 5515660,
+      "tris": 5614000,
       "byCategory": {
         "foliage": {
           "walked": 10530,
@@ -575,10 +575,10 @@
           "tris": 681710
         },
         "buildings": {
-          "walked": 410,
-          "updated": 410,
+          "walked": 440,
+          "updated": 440,
           "calls": 80,
-          "tris": 237600
+          "tris": 360630
         },
         "walls": {
           "walked": 5600,
@@ -655,8 +655,8 @@
           "tris": 382490
         },
         "buildings": {
-          "walked": 410,
-          "updated": 410,
+          "walked": 440,
+          "updated": 440,
           "calls": 40,
           "tris": 193600
         },
@@ -735,8 +735,8 @@
           "tris": 572020
         },
         "buildings": {
-          "walked": 410,
-          "updated": 410,
+          "walked": 440,
+          "updated": 440,
           "calls": 40,
           "tris": 40320
         },
@@ -806,7 +806,7 @@
       "walked": 20080,
       "updated": 21190,
       "calls": 520,
-      "tris": 4178750,
+      "tris": 4214090,
       "byCategory": {
         "foliage": {
           "walked": 10530,
@@ -815,10 +815,10 @@
           "tris": 381530
         },
         "buildings": {
-          "walked": 410,
-          "updated": 410,
+          "walked": 440,
+          "updated": 440,
           "calls": 130,
-          "tris": 346210
+          "tris": 406240
         },
         "walls": {
           "walked": 5600,

@@ -6,7 +6,9 @@ import { grow, foliageReady, FOLIAGE_TIME, type Recipe } from './foliage';
 import { foliageStage } from './foliage-stage';
 import { M } from './kit-render';
 import { WEATHER, CLOUD_TIME } from './weather';
-import { applyMood } from './mood';
+import { applyMood, hazeAt, MOOD_U, sunAt } from './mood';
+import { cloudify } from './kit-ground';
+import { bakeContact, type Crown } from './lamp-bake';
 import { modes, type PlantMode } from './plant-modes';
 import { costOf, onInRun, RUNS, RUN_FRAMES, SKIP } from '../cost-measure';
 
@@ -16,6 +18,8 @@ const stage = await foliageStage([w, h]);
 const { renderer, scene, world, cam, target, sun, wizard, frame } = stage;
 renderer.domElement.style.cssText = 'width:100vw;height:100vh;object-fit:contain';
 const root = new THREE.Group(); world.add(root);
+// ?light=game: the opening's light and shade on everything lit, as the game has it (a03 always; motion=night has its own).
+const golden = (q.get('light') === 'game' || cluster === 'a03') && motion !== 'night';
 const all = cluster === 'all';
 const pieces = kit.pieces as unknown as Record<string, { grow: Recipe }>;
 // Rebase kit-opening.json offsets from kit units to stage metres, keeping kit-render's seed.
@@ -27,6 +31,17 @@ function plantRow(into: THREE.Group, prefix: string, ids: number[], cx: number, 
     g.rotation.y = it.rot ?? 0; into.add(g);
   }
 }
+/** Every grown plant in the opening's view at its walk point A-03 (frame-cost's walk), as it stands there. */
+const A03 = { x: 268.36, y: 184.75, view: 30 };   // the view's middle and height (u)
+function inView(into: THREE.Group) {
+  for (const it of opening.instances) {
+    const piece = pieces[it.p], dx = it.x - A03.x, dz = it.y - A03.y;
+    if (!piece?.grow || Math.abs(dx) > 20 || dz < -17 || dz > 13) continue;
+    const g = grow(piece.grow, Math.round(it.x * 131 + it.y * 977 + it.h * 53));
+    g.position.set(dx / M, 0, dz / M); g.rotation.y = Math.atan2(Math.cos(it.rot ?? 0), Math.sin(it.rot ?? 0));   // (as kit-render.ts turns a set piece)
+    g.userData.tree = it.p.startsWith('setpiece.tree-'); into.add(g);
+  }
+}
 const CLUSTERS: Record<string, (g: THREE.Group) => void> = {
   // s-yard-10..20 and 47 form the double row along the road.
   bank: (g) => plantRow(g, 's-yard-', [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 47], 291.83, 192),
@@ -36,6 +51,7 @@ const CLUSTERS: Record<string, (g: THREE.Group) => void> = {
   shrubs: (g) => plantRow(g, 's-yard-', [31, 33, 50, 51, 52], 259.68, 191),
   // Repeat the s-yard-11..14,47 section at its own row pitch to stress depth.
   deep: (g) => { for (let i = 0; i < 5; i++) plantRow(g, 's-yard-', [11, 12, 13, 14, 47], 293.58, 192, (i - 2) * 1.3, i); },
+  a03: inView,
 };
 // 'all': two rows (the tall tree and deep bed at the back, so they don't hide the rest), each centred, a gap between
 // clusters measured from their real extents so nothing overlaps whatever the recipes grow to.
@@ -60,8 +76,10 @@ const focus = placed.bank ?? Object.values(placed)[0], bankX = (focus.min.x + fo
 // ?focus=bank (or any cluster) centres the camera on that cluster, for close-ups.
 const aim = placed[q.get('focus') ?? ''];
 if (aim) { target.x = (aim.min.x + aim.max.x) / 2 * M; target.z = (aim.min.z + aim.max.z) / 2 * M; }
+else if (cluster === 'a03') target.copy(built[0][0].g.position).multiplyScalar(M);   // (the group's origin is A-03)
 else if (!q.has('z')) target.z = layoutZ * M;
-frame();
+const VIEW = cluster === 'a03' && !q.has('view') ? A03.view : undefined;
+frame(VIEW);
 const meshes: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>[] = [];
 root.traverse(o => { if (o instanceof THREE.Mesh && o.userData.foliage) { meshes.push(o); o.layers.enable(1); } });
 const cards = meshes.reduce((s, o) => s + o.geometry.index!.count / 6, 0);
@@ -88,13 +106,30 @@ const reach = cam.position.distanceTo(target) * Math.tan(THREE.MathUtils.degToRa
 const pan = new THREE.Vector3(-cam.aspect, -1, 0).applyQuaternion(cam.quaternion);
 const origin = target.clone(), fire = new THREE.PointLight(0xff6a20, 3.5, 6 * M); // fire-floor.ts at ignition (its 6 m reach in the scene's u)
 if (motion === 'night') { applyMood('night', stage); scene.add(fire); }
+const sunTo = golden ? goldenLight() : undefined;
+/** The golden mood with its leaf, contact and cloud shade, baked as View3D.setMood does; returns the sun's place. */
+function goldenLight(): () => void {
+  const m = applyMood('golden', stage), size = 80 * M, boxAt: [number, number, number, number] = [-size / 2, -size / 2, size, size];
+  const place = () => { sunAt(m, target, sun.position); sun.target.position.copy(target); hazeAt(scene, world, 0, sun.position, target, M); };
+  place(); world.updateMatrixWorld(true);
+  const trees: THREE.Object3D[] = []; root.traverse(o => { if (o.userData.tree) trees.push(o); });
+  const crowns = trees.map((t): Crown => {
+    const b = new THREE.Box3().setFromObject(t);
+    return { x: (b.min.x + b.max.x) / 2, z: (b.min.z + b.max.z) / 2, r: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2, top: b.max.y, foot: b.min.y, under: b.min.y + 0.4 * (b.max.y - b.min.y) };
+  });
+  MOOD_U.mdHeight.value = bakeContact(renderer, scene, world, boxAt, trees, crowns, sun.position.clone().sub(target).normalize(), [], [world]).texture;
+  MOOD_U.mdHBox.value.set(boxAt[0], boxAt[1], 1 / size, 1 / size);
+  cloudify(world);
+  for (let i = 0; i < 8; i++) scene.add(new THREE.PointLight(0xffffff, 0));   // the spell effects' pool of lights, unlit
+  return place;
+}
 if (motion === 'wind') WEATHER.wind.value = 4;
 function pose(t: number) {
   FOLIAGE_TIME.value = CLOUD_TIME.value = t;
   const p = Math.min(t / 4, 1);
   target.copy(origin);
   if (motion === 'pan') target.addScaledVector(pan, reach * p);
-  frame(motion === 'pull' ? 26 + 14 * p : undefined);
+  frame(motion === 'pull' ? 26 + 14 * p : VIEW); sunTo?.();
   if (motion === 'sun') sun.position.x += 60 * t / 6;
   fire.position.set((bankX + 10 * p - 5) * M, 1.2 * M, (bankZ + 0.6) * M);   // the scene's u, not the stage's metres
   if (q.get('walk') === '1') {

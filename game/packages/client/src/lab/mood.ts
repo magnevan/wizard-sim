@@ -190,7 +190,7 @@ export function hazeAt(scene: THREE.Scene, world: THREE.Object3D, groundY: numbe
   const l = Math.hypot(d.x, d.y, d.z) || 1; d.x /= l; d.y /= l; d.z /= l;
 }
 
-/** The lamp map and its lookup, for a lit material's fragment shader (declared only while MOOD.local). */
+/** The lamp map and its lookup, for a lit material's shader (declared only while MOOD.local). */
 const LOCAL_PARS = `
 #define MOOD_LOCAL
 uniform sampler2D mdLamp; uniform vec4 mdLampBox; uniform float mdLampOn;
@@ -204,8 +204,8 @@ vec3 lampLight(vec3 wp, vec3 nW) {
 const patched = new Set<THREE.Material>();
 /**
  * Let a lit material take the mood's local light (the baked lamps), after any shader change it already makes. `own`:
- * the material works out its own colour (the foliage cards), so only the declarations go in and its shader adds
- * lampLight() itself under #ifdef MOOD_LOCAL.
+ * the material lights itself in its vertex stage (the foliage cards), so only the declarations go in, there, and it
+ * adds lampLight() itself under #ifdef MOOD_LOCAL.
  */
 export function moodLit(m: THREE.Material, own = false): void {
   if (patched.has(m)) return;
@@ -216,8 +216,9 @@ export function moodLit(m: THREE.Material, own = false): void {
     prev.call(m, sh, r);
     Object.assign(sh.uniforms, MOOD_U);
     if (!MOOD.local) return;
+    if (own) { sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${LOCAL_PARS}`); return; }
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${LOCAL_PARS}`);
-    if (!own) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       { vec3 mdW = (inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz;
         reflectedLight.directDiffuse += lampLight(mdW, inverseTransformDirection(normal, viewMatrix)) * material.diffuseColor * RECIPROCAL_PI; }`);
   };

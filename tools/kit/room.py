@@ -378,7 +378,8 @@ def export(name, r=None):
     prop_rock = []
     for it in foot:
         pc = kit.KIT['pieces'][it['p']]
-        fw, fd = pc['footprint']
+        k = 1 if 'vary' in pc else it.get('scale', 1)    # a placed piece's own scale; a varied piece blocks at its kit size
+        fw, fd = pc['footprint'][0] * k, pc['footprint'][1] * k
         for s in footprint_walls(it['x'], it['y'], it['rot'], fw, fd, pc.get('shape') == 'round', PASSAGES.get(it['p'], ())):
             prop_rock.append([snap(s[0] - ox), snap(s[1] - oy), snap(s[2] - ox), snap(s[3] - oy)])
     for b in r.get('buildings', []):

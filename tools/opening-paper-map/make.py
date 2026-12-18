@@ -28,14 +28,14 @@ cN0, cN, cNedge, plaza, landing = (0, -42), (0, -61), (0, -80), (0, 12), (0, 56)
 gorge_gate, back_gate, ward_mid = (57, -80), (0, -150), (45, -196)
 iN, well, iE = (IX + 70, IY), (IX + 70, IY + 36), (IX + 173, IY + 75)
 bat_start, wheel, cistern = (BX + 42, BY + 64), (213, -169), (165, -104)
-stair_top, quay_e = (-122, -36), (-132, 22)
+stair_top, quay_e = (-152, -36), (-162, 22)    # the harbor stair and quay, 30 u west of the first draft (court massing)
 roadA = [cEdge, (160, -62), (225, -58), (IX + 70, -38), iN]
 roadB = [iE, (388, 22), (394, -50), (362, -120), (318, -160), (BX + 42, BY + 72), bat_start]
 along_line = [bat_start, (262, -194), (242, -192), (201, -192), (176, -196), (110, -196), ward_mid]
 gorge_path = [cE1, (56, -62), gorge_gate, (74, -110), (118, -133), (170, -146), (200, -156), wheel]
 aqueduct_walk = [wheel, (202, -152), (184, -136), cistern]
 to_gate = [cistern, (140, -78), (124, -58), cEdge]
-stairs = [west_end, stair_top, (-114, -24), (-128, -10), (-118, 2), quay_e]
+stairs = [west_end, stair_top, (-152, -24), (-152, -10), (-152, 2), quay_e]
 quay_w, road_top = (-276, 22), (-150, -58)
 climb = [quay_w, (-294, 10), (-296, -8), (-282, -18), (-185, -18), (-173, -30), (-185, -42), (-262, -42), (-274, -54), (-262, -66), (-175, -66), road_top, west_end]
 

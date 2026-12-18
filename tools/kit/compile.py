@@ -298,7 +298,7 @@ def footprint(v, G):
     """A placed piece's footprint in corners (a box turned to its front and turn, or a circle) and its kit.json entry."""
     pc = KIT['pieces'].get(v.get('piece'))
     if not pc or 'footprint' not in pc: return None, pc
-    fw, fd = pc['footprint']; dx, dy = OUT[v.get('front', 'S')]
+    sc = v.get('scale', 1); fw, fd = pc['footprint'][0] * sc, pc['footprint'][1] * sc; dx, dy = OUT[v.get('front', 'S')]
     hw, hd = (fw / 2 / G, fd / 2 / G) if dy else (fd / 2 / G, fw / 2 / G)
     cx0, cy0 = v['at']
     if pc.get('shape') == 'round': return Point(v['at']).buffer(hw * 0.98, 24), pc
@@ -1489,7 +1489,9 @@ def compile_scene(sc):
         elif pc.get('class') == 'vignette':
             err('greybox', f"{v['piece']} at {v['at']}: a greybox stand-in ships as boxes; give it a made piece in kit.json ('made') or place a dress piece",
                 v['at'], [v['id']], 'warning')
-        fw, fd = pc['footprint']; dx, dy = OUT[v.get('front', 'S')]
+        sc = v.get('scale', 1)      # a placed set piece drawn larger or smaller than its kit.json size (the court's armillary and its dais)
+        fw, fd = pc['footprint'][0] * sc, pc['footprint'][1] * sc; dx, dy = OUT[v.get('front', 'S')]
+        scaled = {'scale': sc} if sc != 1 else {}
         hw, hd = (fw / 2 / G, fd / 2 / G) if dy else (fd / 2 / G, fw / 2 / G)
         box = Polygon([(v['at'][0] - hw, v['at'][1] - hd), (v['at'][0] + hw, v['at'][1] - hd), (v['at'][0] + hw, v['at'][1] + hd), (v['at'][0] - hw, v['at'][1] + hd)])
         if v.get('turn'):     # degrees past its front, clockwise on the map (the library faces the armillary, 2026-11-24)
@@ -1502,7 +1504,7 @@ def compile_scene(sc):
             # its ring of steps); it needs no flat ground, only walkable ground under its centre, whose height it carries
             under = [ch for ch, u in floor_u.items() if u.buffer(1e-6).contains(Point(v['at'])) and T[ch].get('walk', True)]
             if not under: err('vignette-ground', f"{v['piece']} at {v['at']}: no walkable ground under its centre", v['at'], [v['id']]); continue
-            inst.append(dict(p=v['piece'], x=v['at'][0] * G, y=v['at'][1] * G, h=T[under[0]]['h'], rot=math.atan2(dy, dx), src=v['id']))
+            inst.append(dict(p=v['piece'], x=v['at'][0] * G, y=v['at'][1] * G, h=T[under[0]]['h'], rot=math.atan2(dy, dx), src=v['id'], **scaled))
             continue
         on = [ch for ch, u in floor_u.items() if u.buffer(1e-6).contains(box)]
         if not on and v['kind'] == 'setpiece':     # a set piece's plinth takes up a kerb: ground within 0.35 m will do
@@ -1519,7 +1521,7 @@ def compile_scene(sc):
         # id (the infirmary's road lamps stood as bare stand-in poles: their parts were never picked)
         parts = v.get('parts') or ({k: __import__('random').Random(v['id'] + k).choice(o) for k, o in pc['parts'].items()} if pc.get('parts') else None)
         inst.append(dict(p=v['piece'], x=v['at'][0] * G, y=v['at'][1] * G, h=T[on[0]]['h'], rot=math.atan2(dy, dx), src=v['id'],
-                         **({'parts': parts} if parts else {})))
+                         **({'parts': parts} if parts else {}), **scaled))
 
     # ---- scatter: a level filled with pieces at a spacing (the woods' trees), jittered and seeded, so a scene always
     # gives the same woods: {kind: scatter, terrace, pieces: [...], spacing (u, default 7), margin (cells, default 1), seed,
@@ -1597,7 +1599,7 @@ def compile_scene(sc):
         def ok_at(px, py):    # in scope, clear of every flight's path, and out of the ways (path mouths, flight heads and feet)
             pt = Point(px, py)
             return (only is None or only.buffer(1e-6).contains(pt)) and not any(z.contains(pt) for z in fl_paths) and not any(z.contains(pt) for z in ways)
-        solid = [Point(o['at']).buffer(KIT['pieces'][o['piece']]['footprint'][0] / 2 / G) for o in kind('setpiece')
+        solid = [Point(o['at']).buffer(KIT['pieces'][o['piece']]['footprint'][0] * o.get('scale', 1) / 2 / G) for o in kind('setpiece')
                  if o.get('piece') in KIT['pieces'] and KIT['pieces'][o['piece']].get('class') in ('setpiece', 'inlay')]   # (an inlay's channels take no planter)
         def fits(pc_, px, py, h, post=False, rot=0.0):
             """A floor piece needs flat ground at its height under its whole footprint, clear of set pieces (no planter on a
@@ -1750,7 +1752,7 @@ def compile_scene(sc):
                 lo_n, hi_n = rule.get('clump', [2, 3])
                 keep_out = [Point(o['at']).buffer((2.0 if o.get('tag') == 'circle' else 1.5) / G) for o in kind('marker') if o.get('at')]
                 keep_out += [LineString(o['pts']).buffer(1.2 / G) for o in kind('glyph') if len(o.get('pts', [])) >= 2]
-                keep_out += [Point(o['at']).buffer(KIT['pieces'][o['piece']]['footprint'][0] / 2 / G + 0.4 / G)
+                keep_out += [Point(o['at']).buffer(KIT['pieces'][o['piece']]['footprint'][0] * o.get('scale', 1) / 2 / G + 0.4 / G)
                              for o in kind('vignette') if o.get('piece') in KIT['pieces']]
                 keep_out += [Point(i['x'] / G, i['y'] / G).buffer(max(KIT['pieces'][i['p']].get('footprint', [1, 1])) / 2 / G)
                              for i in inst if i['p'].startswith('dress.') and i['p'] in KIT['pieces']]     # (benches, planters laid before)

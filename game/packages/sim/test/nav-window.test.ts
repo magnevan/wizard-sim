@@ -3,7 +3,7 @@
  * court's buildings, one outside it walks straight and never batters rock, and the whole thing replays the same.
  */
 import { describe, expect, it } from 'vitest';
-import { ARCH, ARCHETYPES, AI, CELL, KIND, MAX_SEATS, NAV, NO_INPUT, STRUCT, TEAM, WALL, createWorld, hashWorld, hex, spawnBody, step, type World } from '../src';
+import { ARCH, ARCHETYPES, AI, CELL, KIND, MAX_SEATS, NAV, NO_INPUT, STRUCT, TEAM, WALL, createWorld, hashWorld, hex, spawnBody, step, type World, markerOf } from '../src';
 import { ROUTE, route, cutOff } from '../src/nav';
 
 const INF = 0x3fffffff;
@@ -52,7 +52,7 @@ describe('nav window', () => {
   });
 
   it('an enemy inside the window walks round a building to its wizard', () => {
-    const [sx, sy] = createWorld(5, 1, { room: 'court' }).def.starts[0];
+    const door = markerOf(createWorld(5, 1, { room: 'court' }).def, 'door-hall')!, sx = door.x, sy = door.y;
     const w = court(sx, sy);
     // the window cell whose way round is longest against the straight distance: behind a building
     const ww = w.nav.win[0], wh = w.nav.win[1], ox = w.nav.origin[0], oy = w.nav.origin[1];

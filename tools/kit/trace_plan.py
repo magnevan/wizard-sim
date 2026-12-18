@@ -604,7 +604,7 @@ def to_scene(P, scene_name):
         return bool(hs) and max(hs) - min(hs) <= 0.35 and (base is None or abs(max(hs) - base) <= 0.5)
 
     for n, sp in enumerate(setpieces, 1):
-        at = to_c(*sp['at']); rr = KITP[sp['piece']]['footprint'][0] / 2 / G
+        at = to_c(*sp['at']); rr = KITP[sp['piece']]['footprint'][0] * sp.get('scale', 1) / 2 / G
         if not level_ground(at, rr, sp.get('ground')):   # a pier the plan set on an edge: the nearest spot within 1.5 cells on one level
             offs = sorted({(dx / 2, dy / 2) for dx in range(-3, 4) for dy in range(-3, 4)}, key=lambda d: math.hypot(*d))
             found = next(([at[0] + dx, at[1] + dy] for dx, dy in offs if level_ground([at[0] + dx, at[1] + dy], rr, sp.get('ground'))), None)

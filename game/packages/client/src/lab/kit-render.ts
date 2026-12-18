@@ -139,7 +139,7 @@ function loadDecal(path: string): Promise<THREE.Texture | null> {
 function setDecal(it: Inst | undefined) {
   const k = it && KIT_PIECES[it.p] as KitPiece & { texture?: string; reach?: number };
   if (!it || !k?.texture) { DECAL.dcOn.value = 0; return; }
-  const [w, d] = k.footprint ?? [10, 10];
+  const [w, d] = (k.footprint ?? [10, 10]).map((v) => v * (it.scale ?? 1));
   DECAL.dcC.value.set(it.x, it.y); DECAL.dcH.value.set(w / 2, d / 2); DECAL.dcRound.value = k.shape === 'round' ? 1 : 0;
   DECAL.dcRot.value = it.rot - Math.PI / 2;   // its front (S by default) is the picture's bottom
   // from its floor up to reach (m; kit.json, default 0.5): steps within it take the picture, a tall wall in its footprint doesn't

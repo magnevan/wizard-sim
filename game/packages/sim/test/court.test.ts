@@ -17,7 +17,7 @@ describe('the courtyard', () => {
 
   it('is the kit scene\'s room: its gates and starts stand on walkable cells, its height edges are cliffs', () => {
     const w = createWorld(7, 1, { room: 'court' }), d = w.def;
-    expect([d.w, d.h]).toEqual([204, 162]);    // tools/kit/scenes/court.scene.json, 1 sim u = 1 kit u
+    expect([d.w, d.h]).toEqual([254, 230]);    // tools/kit/scenes/court.scene.json, 1 sim u = 1 kit u
     const cell = (x: number, y: number) => d.terrain[Math.floor((y + d.h / 2) / 0.5)][Math.floor((x + d.w / 2) / 0.5)];
     for (const id of ['gate-yard', 'gate-battery', 'gate-north', 'gate-sea']) { const m = markerOf(d, id)!; expect(cell(m.x, m.y), id).toBe('.'); }
     for (const [x, y] of d.starts) expect(cell(x, y)).toBe('.');

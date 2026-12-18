@@ -1334,8 +1334,8 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
       attribute vec3 aRoot; attribute vec3 aFan; attribute vec2 aCorner; uniform float grTime, grWind;
       ${PUSH_GLSL}
       ${CACHE_GLSL}
-      // the lawn's colour at a root, near enough to tell how dark it is (the ground cache's, or a lawn's middle green)
-      vec3 mgGround(vec2 p) { vec2 uv = grBkUv(p); return uv.x >= 0.0 ? grBkColAt(uv).rgb : vec3(0.09, 0.14, 0.02); }
+      // the lawn's colour at a root, near enough to tell how dark it is (the ground cache's where it holds the meadow, as for the colour below; else a lawn's middle green)
+      vec3 mgGround(vec2 p) { vec2 uv = grBkUv(p); vec4 x = uv.x >= 0.0 ? grBkAuxAt(uv) : vec4(0.0); return uv.x >= 0.0 && x.g < 0.1 && x.a > 0.9 ? grBkColAt(uv).rgb : vec3(0.09, 0.14, 0.02); }
       varying vec3 vMgL; varying vec2 vMgUv; varying vec2 vMgRoot; varying float vMgCol; varying float vMgFade;
       ${feet ? 'attribute float aFade;' : ''}
       float mgGust(vec2 p, float t) {
@@ -1570,10 +1570,10 @@ export function marginGrass(): THREE.Group | null {
     const quad = new THREE.InstancedBufferGeometry();
     quad.setAttribute('position', pos); quad.setAttribute('aCorner', corner); quad.setIndex([0, 1, 2, 0, 2, 3]);
     quad.setAttribute('aRoot', three(roots, of)); quad.setAttribute('aFan', three(fans, of)); quad.instanceCount = of.length;
-    // round the roots, and out past the tallest or widest tuft bent over by the wind or a walker
+    // round the roots, and out past the tallest or widest tuft bent over by a walker and the strongest wind (the Wind knob's 6)
     const box = new THREE.Box3(), p = new THREE.Vector3(); let reach = 0;
     for (const i of of) { box.expandByPoint(p.fromArray(roots, i * 3)); reach = Math.max(reach, fans[i * 3], fans[i * 3 + 1]); }
-    quad.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); quad.boundingSphere.radius += 2 * reach + 1;
+    quad.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); quad.boundingSphere.radius += 3 * reach + 1;
     const mesh = new THREE.Mesh(quad, marginMaterial());
     mesh.receiveShadow = true; mesh.raycast = () => undefined; mesh.name = `margin-grass tile (${of.length})`;
     all.add(mesh);

@@ -4,7 +4,7 @@
  * (scripts/arcane3d-clips.mjs's clips), and with ?clip=1 a shot's spell is filmed (window.__seek,
  * scripts/cold3d-clips.mjs).
  */
-import { ARCH, KIND, MAX_SEATS, NO_INPUT, PHASE, devRefillRunes, devSpawnEnemy, devStage, elementId, restore, snapshot, step, type World } from '@wizard-sim/sim';
+import { ARCH, KIND, MAX_SEATS, NO_INPUT, PHASE, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, restore, snapshot, step, type World } from '@wizard-sim/sim';
 import { demoInput, parseDemo } from './demo';
 import { optNum, optOn } from './dev-options';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
@@ -15,9 +15,9 @@ import type { View3D } from './view3d/view3d';
  * the offset). With `spell`, seat 0 casts it (demo.ts's notation, aimed at `at`, scene u) and the sim runs `ticks`
  * before the shot, the court's no-runes rule lifted for it; with `casts`, each seat casts its own (`lag` ticks behind the
  * clock; demoInput's own lag of 37 ticks a seat is undone); otherwise nobody moves. With `hold`, the goblins stand
- * where they were put (sim dev.ts devStage) instead of walking at the caster.
+ * where they were put (sim dev.ts devStage) instead of walking at the caster. `ally`: soldiers on the wizards' side.
  */
-export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean }
+export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][] }
 interface ShotCast { spell: string; at: [number, number]; lag?: number }
 
 const SHOTS: Record<string, Shot> = {
@@ -89,6 +89,8 @@ const SHOTS: Record<string, Shot> = {
   'folk-north': { room: 'infirmary', wiz: [[56, 30], [59, 30.5]], gob: [], face: 0.75 },
   'folk-field': { room: 'infirmary', wiz: [[32, 40], [34, 41]], gob: [], face: 0.75 },
   'folk-road': { room: 'infirmary', wiz: [[156, 75], [158, 75.5]], gob: [], face: 0.75 },
+  // an ally soldier set on by three goblins on the plaza, a wizard's Life beam on him 80 ticks in (sim spawn.ts spawnAlly)
+  ally: { wiz: [[95, 94.5], [100.5, 94]], gob: [[92.5, 90], [97.5, 89.5], [95, 87.5]], ally: [[95, 90]], face: 0.75, spell: 'life+life/force', at: [95, 90], ticks: 80 },
   // a three-rune Frost ring among goblins on the plaza, just after it went off (with ?clip=1, a film: scripts/cold3d-clips.mjs)
   cold: { wiz: [[95, 95], [106, 99]], gob: [[90.5, 91], [95, 90], [99.5, 91.5], [92, 98.5], [99, 98]], face: 0.75, spell: 'cold+cold+cold/area', at: [95, 95], ticks: 36 },
 };
@@ -120,6 +122,7 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
   let shotStep: (() => void) | null = null;
   setSceneOrigin(world.def);
   shot.wiz.forEach(([x, y], s) => { world.bodies.x[s] = simX(x); world.bodies.y[s] = simY(y); world.bodies.face[s] = shot.face ?? 0.75; });
+  for (const [x, y] of shot.ally ?? []) { const i = devSpawnAlly(world, ARCH.soldier, simX(x), simY(y)); if (i >= 0) world.bodies.face[i] = ((shot.face ?? 0.75) + 0.5) % 1; }
   for (const [x, y] of shot.gob) { const i = devSpawnEnemy(world, ARCH.swarmer, simX(x), simY(y)); if (i >= 0) world.bodies.face[i] = ((shot.face ?? 0.75) + 0.5) % 1; }
   view.beforeStep(world);
   const casts = shot.casts ?? (shot.spell ? [{ spell: shot.spell, at: shot.at! }] : []);

@@ -1,6 +1,6 @@
 /**
  * Enemy behaviour, ported from the skeleton (world/ai.ts) to typed arrays. Each enemy chases the
- * nearest wizard (steering around rock), winds up a telegraphed attack (the view draws it from
+ * nearest wizard or ally (steering around rock), winds up a telegraphed attack (the view draws it from
  * ai, aiT and lockX/Y), strikes, and cools down. Stuns and freezes interrupt a wind-up.
  *
  *   melee (goblin, shieldbearer, imp): a bite in front of it.
@@ -10,6 +10,10 @@
  *     locked: the dodge window), then looses a slow bolt.
  *   grab (grabber): dashes, holds a wizard and drags them toward the edge, then throws them.
  *     A hard shove on the held wizard, enough damage, a stun or a freeze breaks the hold.
+ *
+ * Allies (KIND.ally, spawn.ts spawnAlly: the soldier) run the same machine the other way round: each goes for the
+ * nearest enemy within its archetype's sight, strikes it as a goblin strikes a wizard, and otherwise stands, or walks
+ * back to its mode's post (EnemyRules.allyPost). The mode's other rules are for enemies only.
  */
 import { ARCHETYPES, ATTACK, ARCH } from './archetypes';
 import { STATUS, STRUCT, T } from './config';
@@ -52,19 +56,24 @@ function chillHolds(w: World, i: number): boolean {
 
 const canAct = (w: World, i: number) => !w.bodies.stun[i] && !w.bodies.frozen[i] && !w.bodies.down[i];
 
-/** The wizard to go after. */
-function nearestWizard(w: World, i: number): number {
+/** Can body i (an enemy or an ally) fight body t: a wizard still up or an ally for an enemy, a live enemy that fights for an ally? */
+function isPrey(w: World, i: number, t: number): boolean {
+  const b = w.bodies, k = b.kind[t];
+  if (b.kind[i] === KIND.ally) return k === KIND.enemy && b.hp[t] > 0 && !ARCHETYPES[b.arch[t]].passive;
+  return (k === KIND.wizard && !b.downed[t]) || (k === KIND.ally && b.hp[t] > 0);
+}
+
+/** The nearest body i can fight (isPrey); an ally looks only as far as its sight. -1: none. */
+function nearestPrey(w: World, i: number): number {
   const b = w.bodies;
-  let best = -1, bd = Infinity;
+  let best = -1, bd = b.kind[i] === KIND.ally ? ARCHETYPES[b.arch[i]].sight ?? 0 : Infinity;
   for (let s = 0; s < b.kind.length; s++) {
-    const k = b.kind[s];
-    if (!(k === KIND.wizard && !b.downed[s])) continue;
+    if (s === i || !isPrey(w, i, s)) continue;
     const d = len(b.x[s] - b.x[i], b.y[s] - b.y[i]);
     if (d < bd) { bd = d; best = s; }
   }
   return best;
 }
-const isPrey = (w: World, t: number) => w.bodies.kind[t] === KIND.wizard && !w.bodies.downed[t];
 
 function setAi(w: World, i: number, state: number): void { w.bodies.ai[i] = state; w.bodies.aiT[i] = 0; }
 
@@ -91,16 +100,18 @@ function strike(w: World, src: number, t: number, dmg: number, knock: number, dx
   }
   b.hp[t] -= d;
   b.lastHit[t] = w.clock[0];
+  // an ally's blow is what an enemy dies of: plain, physical, along the blow (the view picks the death from these)
+  if (b.kind[src] === KIND.ally) { b.lastEl[t] = EL.earth; b.lastMix[t] = 0; b.lastKind[t] = HIT_KIND.melee; b.lastDX[t] = dx; b.lastDY[t] = dy; }
   addKnock(w, t, dx, dy, knock);
   if (burn && !(t < MAX_SEATS && unburnable(w, t))) ignite(w, t, 18, src, T(3));
   w.events.push({ tick: w.clock[0], kind: 'hit', who: t, x: b.x[t], y: b.y[t], amount: d, look: 0 });
 }
 
 export function tickEnemies(w: World): void {
-  const b = w.bodies, rules = w.mode.enemies; // the mode's say in what they do (mode.ts EnemyRules)
+  const b = w.bodies, modeRules = w.mode.enemies; // the mode's say in what they do (mode.ts EnemyRules)
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
-    if (b.kind[i] !== KIND.enemy) continue;
-    const a = ARCHETYPES[b.arch[i]];
+    if (b.kind[i] !== KIND.enemy && b.kind[i] !== KIND.ally) continue;
+    const a = ARCHETYPES[b.arch[i]], ally = b.kind[i] === KIND.ally, rules = ally ? undefined : modeRules;
     b.vx[i] = 0; b.vy[i] = 0;
     if (a.passive) continue; // straw targets, brambles, vine knots
     if (!canAct(w, i)) {
@@ -119,13 +130,18 @@ export function tickEnemies(w: World): void {
     const rest = rules?.restAt?.(w, i);
     if (rest) { standAt(w, i, a, rest); continue; }
     let t = b.ai[i] === AI.windup ? b.target[i] : -1;
-    if (t < 0 || !isPrey(w, t)) {
+    if (t < 0 || !isPrey(w, i, t)) {
       if (b.ai[i] === AI.windup) setAi(w, i, AI.approach);
       t = rules?.target?.(w, i) ?? -1; // the mode's pick first (the battery: your own lane's defence)
-      if (t < 0) t = nearestWizard(w, i);
+      if (t < 0) t = nearestPrey(w, i);
     }
     b.target[i] = t;
-    if (t < 0) continue;
+    if (t < 0) {
+      const post = ally ? modeRules?.allyPost?.(w, i) : undefined;
+      if (post) standAt(w, i, a, post);
+      else if (ally && b.ai[i] !== AI.approach && (b.ai[i] !== AI.cooldown || b.aiT[i] >= T(a.cooldown))) setAi(w, i, AI.approach);
+      continue;
+    }
     const dx = b.x[t] - b.x[i], dy = b.y[t] - b.y[i], d = len(dx, dy), gap = d - b.r[i] - keepOut(w, t); // to the slabs, under stone armour
     turnToward(w, i, atan2Turns(dy, dx));
     const speed = a.speed * b.speedMult[i] * chillPace(b.chill[i]);
@@ -341,11 +357,11 @@ function release(w: World, i: number, why?: string): void {
   setAi(w, i, AI.cooldown);
 }
 
-/** Removes dead enemies. */
+/** Removes dead enemies and allies. */
 export function tickDeaths(w: World): void {
   const b = w.bodies;
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
-    if (b.kind[i] !== KIND.enemy || b.hp[i] > 0) continue;
+    if ((b.kind[i] !== KIND.enemy && b.kind[i] !== KIND.ally) || b.hp[i] > 0) continue;
     if (b.holding[i] >= 0) release(w, i);
     const status = (b.frozen[i] ? STATUS_BIT.frozen : 0) | (b.wet[i] ? STATUS_BIT.wet : 0) | (b.burn[i] ? STATUS_BIT.burning : 0) | (b.stun[i] ? STATUS_BIT.stunned : 0) | (b.chill[i] > 0.17 ? STATUS_BIT.chilled : 0);
     // look = archetype; el, status and the blow's direction (x2, y2) let the view pick a death that fits.

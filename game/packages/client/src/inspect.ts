@@ -102,7 +102,7 @@ export class Inspect {
     const w = this.world, b = w.bodies, s = w.seats;
     const k = b.kind[i];
     const a = ARCHETYPES[b.arch[i]];
-    const name = k === KIND.wizard ? `Player ${i + 1}` : k === KIND.dummy ? 'Training dummy' : a?.name || 'Enemy';
+    const name = k === KIND.wizard ? `Player ${i + 1}` : k === KIND.dummy ? 'Training dummy' : k === KIND.ally ? `${a?.name || 'Ally'} (on your side)` : a?.name || 'Enemy';
     const out = [name, `Health ${Math.ceil(b.hp[i])} / ${Math.round(b.maxHp[i])}`];
     const st: string[] = [];
     if (b.wet[i] > 0) st.push('wet (lightning hurts more, cold freezes)');

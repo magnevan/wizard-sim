@@ -19,6 +19,8 @@ topic: 3D view
 | S-06 | 21.5 ms | 20.4 ms | 19 ms |
 | B-07 | 15.3 ms | 14.8 ms | 14 ms |
 
+Rounds where the laptop ran at half speed (S-06 and B-07, the last of three) are left out. B-07 has little edge grass, and its gain is within the noise.
+
 Lighting the corners alone gained nothing at A-03, since all the tufts out of view then paid for their light too. The two changes belong together.
 
 **The look.** By day and by night the pictures match. Under a spell's light the grass behind a bed is now lit like the lawn it stands on. Before, tufts there went black.

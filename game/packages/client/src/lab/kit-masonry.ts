@@ -49,7 +49,7 @@ export type RunDress = { door?: boolean; climb?: boolean; rock?: [boolean, boole
 export type ClimbSpot = { at: Pt; out: Pt; w: number; h: number };
 
 let MATS: { wall: THREE.Material; trim: THREE.Material; door: THREE.Material } | undefined;
-/** The building system's own wall and dressed stone (one pair for every wall, so the game's batching merges them). */
+/** The building system's own wall and dressed stone, and the doorways' door leaves (one set for every wall, so the game's batching merges them). */
 export const masonMats = () => (MATS ??= {
   // the buildings' own cream sandstone in their own colours, the warmth left to the light; each block its own shade with dark
   // joints, the foot darker and mossy, rain streaks under the cornice, so a wall reads weathered at the game's distance
@@ -108,7 +108,11 @@ export function straighten(pts: Pt[], closed: boolean): Pt[] {
   return pts.filter((_, i) => keep(i));
 }
 
-/** One run as a building volume: its footprint (metres) wound as the building code expects, and which of its walls are the face. */
+/**
+ * One run as a building volume: its footprint (metres) wound as the building code expects, and which of its walls are
+ * the face. `dress` picks doorways over niches (RunDress); `front` is the face line as given (not wound), `arched`
+ * whether it has the row of blind arches.
+ */
 export function runVolume(pts: Pt[], closed: boolean, drop: number, plain = false, ends: [WallEnd | null, WallEnd | null] = [null, null], dress: RunDress = {}): { v: Volume; doc: Building; face: boolean[]; closed: boolean; front: Pt[]; arched: boolean } | null {
   const F = straighten(pts.map((p): Pt => [p[0] / M, p[1] / M]), closed);
   if (F.length < 2) return null;
@@ -159,7 +163,7 @@ export function runVolume(pts: Pt[], closed: boolean, drop: number, plain = fals
   // down both jambs): over walked ground each is a doorway (a door leaf in its reveal, standing on the floor), else a
   // niche sunk MASON.recess, standing on the plinth (why: code/2026-12-18-walls-dressed-by-rule)
   const ah = Math.min(3.4, drop - 1.2), dh = Math.min(3.0, drop - 0.9), openings: Openings[] = !arched ? [] : dress.door
-    ? [{ id: 'blind', name: 'doors', kind: 'door', walls, count: 1, place: 'bays', bayEvery: 3, width: Math.max(1.3, Math.min(1.7, dh * 0.55)), height: dh, sill: MASON.footing, head: 'round', depth: MASON.leaf, frame: 0.12, mullions: 0, hood: true }]
+    ? [{ id: 'blind', name: 'doors', kind: 'door', walls, count: 1, place: 'bays', bayEvery: 3, width: Math.max(1.4, Math.min(1.9, dh * 0.62)), height: dh, sill: MASON.footing, head: 'round', depth: MASON.leaf, frame: 0.12, mullions: 0, hood: true }]
     : [{ id: 'blind', name: 'blind arches', kind: 'window', walls, count: 1, place: 'bays', bayEvery: 3,
       width: Math.max(1.1, Math.min(2.0, ah * 0.55)), height: ah, sill: MASON.footing + 0.6, head: 'round', depth: MASON.recess, frame: 0.1, mullions: 0, hood: true, shafts: true }];
   // buttresses; along a ramp (which they would stand through) flat pilasters instead, so the long face still has bays
@@ -207,6 +211,8 @@ export function quoins(c: Pt, d: Pt, n: Pt, thick: number, drop: number): Face[]
       { pts: [P(len, f, z0), P(len, b, z0), P(len, b, z1), P(len, f, z1)], out: [d[0], d[1], 0] },
       { pts: [P(0, f, z1), P(len, f, z1), P(len, b, z1), P(0, b, z1)], out: [0, 0, 1] },
       { pts: [P(0, f, z0), P(0, b, z0), P(len, b, z0), P(len, f, z0)], out: [0, 0, -1] },
+      // (its proud sliver back along the wall's end)
+      { pts: [P(0, 0, z0), P(0, f, z0), P(0, f, z1), P(0, 0, z1)], out: [-d[0], -d[1], 0] },
     );
   }
   return out;
@@ -214,25 +220,57 @@ export function quoins(c: Pt, d: Pt, n: Pt, thick: number, drop: number): Face[]
 
 /**
  * Where climbers grow up a run's face: on each straight stretch of face at least MASON.climbMin long, in about every
- * MASON.climbEvery-th bay between its buttresses (or pilasters) that has no arch, at least one a stretch, never in the
- * end bays (a corner's buttress). Bays as the building code spaces its piers (trim.ts spans) and arches (every third
- * bay, from the middle: openings.ts placedOpenings).
+ * MASON.climbEvery-th bay between its buttresses (or pilasters), at least one a stretch, never in the end bays (a
+ * corner's buttress) nor in a bay with an opening. Bays as the building code spaces its piers (trim.ts spans); `holes`
+ * are points (m, plan) of the openings the building code placed, so a bay holding any is left bare (the code counts its
+ * bays from whichever end the wound outline starts, so they are read off what it built, not recounted here).
  */
-export function climbSpots(front: Pt[], closed: boolean, drop: number, arched: boolean): ClimbSpot[] {
+export function climbSpots(front: Pt[], closed: boolean, drop: number, holes: Pt[] = []): ClimbSpot[] {
   const out: ClimbSpot[] = [], n = closed ? front.length : front.length - 1;
   for (let i = 0; i < n; i++) {
     const a = front[i], b = front[(i + 1) % front.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (len < MASON.climbMin) continue;
     const d: Pt = [(b[0] - a[0]) / len, (b[1] - a[1]) / len], o: Pt = [-d[1], d[0]];
-    const bays = Math.max(1, Math.round(len / MASON.spacing)), arch = Math.floor((bays - 1) / 2) % 3;
-    const free = Array.from({ length: bays }, (_, j) => j).filter((j) => (!arched || j % 3 !== arch) && (bays < 3 || (j > 0 && j < bays - 1)));
+    const bays = Math.max(1, Math.round(len / MASON.spacing)), bay = len / bays;
+    // (a hole's place along this stretch, if it lies on it)
+    const along = holes.flatMap(([x, y]) => { const t = (x - a[0]) * d[0] + (y - a[1]) * d[1], s = (x - a[0]) * o[0] + (y - a[1]) * o[1]; return t > -0.5 && t < len + 0.5 && Math.abs(s) < 1.5 ? [t] : []; });
+    const open = (j: number) => along.some((t) => t > j * bay + 0.3 && t < (j + 1) * bay - 0.3);
+    const free = Array.from({ length: bays }, (_, j) => j).filter((j) => !open(j) && (bays < 3 || (j > 0 && j < bays - 1)));
     if (!free.length) continue;
-    // spread out: the free bays nearest every MASON.climbEvery-th, starting one in from the middle's arch
+    // spread out: pickN of the free bays, evenly through them
     const pickN = Math.max(1, Math.round(free.length / MASON.climbEvery)), seen = new Set<number>();
     for (let k = 0; k < pickN; k++) seen.add(free[Math.min(free.length - 1, Math.floor(((k + 0.5) * free.length) / pickN))]);
     for (const j of seen) {
       const t = ((j + 0.5) * len) / bays + (((i * 7 + j * 13) % 5) - 2) * 0.12;
       out.push({ at: [a[0] + d[0] * t, a[1] + d[1] * t], out: o, w: Math.min(3.2, len / bays - 0.9), h: Math.min(drop - 0.3, 4.5) });
+    }
+  }
+  return out;
+}
+
+/**
+ * A doorstep before each doorway: a slab of dressed stone across its foot, a little wider than it, standing out of the
+ * face onto the floor in front (the plinth course is broken there), so a door reads as a way in and the lawn's edge
+ * stops at the step, not at the leaf. `front`: the face line (m); `holes`: points (m, plan) of the doorways' parts.
+ */
+export function doorsteps(front: Pt[], closed: boolean, holes: Pt[]): Face[] {
+  const out: Face[] = [], n = closed ? front.length : front.length - 1, D = 0.5, H = 0.12;
+  for (let i = 0; i < n; i++) {
+    const a = front[i], b = front[(i + 1) % front.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (len < 1) continue;
+    const d: Pt = [(b[0] - a[0]) / len, (b[1] - a[1]) / len], o: Pt = [-d[1], d[0]];
+    const ts = holes.flatMap(([x, y]) => { const t = (x - a[0]) * d[0] + (y - a[1]) * d[1], s = (x - a[0]) * o[0] + (y - a[1]) * o[1]; return t > 0 && t < len && Math.abs(s) < 1.5 ? [t] : []; }).sort((p, q) => p - q);
+    // (each doorway: a cluster of its parts' points along the stretch)
+    const spans: [number, number][] = [];
+    for (const t of ts) { const l = spans[spans.length - 1]; if (l && t - l[1] < 1) l[1] = t; else spans.push([t, t]); }
+    for (const [t0, t1] of spans) {
+      const ta = Math.max(0, t0 - 0.1), tb = Math.min(len, t1 + 0.1), P = (t: number, s: number, z: number): V3 => [a[0] + d[0] * t + o[0] * s, a[1] + d[1] * t + o[1] * s, z];
+      out.push(
+        { pts: [P(ta, 0, H), P(ta, D, H), P(tb, D, H), P(tb, 0, H)], out: [0, 0, 1] },
+        { pts: [P(ta, D, -0.05), P(tb, D, -0.05), P(tb, D, H), P(ta, D, H)], out: [o[0], o[1], 0] },
+        { pts: [P(ta, 0, -0.05), P(ta, D, -0.05), P(ta, D, H), P(ta, 0, H)], out: [-d[0], -d[1], 0] },
+        { pts: [P(tb, D, -0.05), P(tb, 0, -0.05), P(tb, 0, H), P(tb, D, H)], out: [d[0], d[1], 0] },
+      );
     }
   }
   return out;
@@ -261,7 +299,9 @@ export function runFaces(r: { pts: Pt[]; closed: boolean; h: number; low: number
     const w: Pt = e ? [d[0], d[1]] : [-d[0], -d[1]];
     teeth.push(...quoins(c, d, [-w[1], w[0]], MASON.front + MASON.depth, drop));
   }
-  const climb = dress.climb && drop >= MASON.band ? climbSpots(F, made.closed, drop, made.arched) : [];
+  const holes = [...w.trim, ...w.door].flatMap((f) => f.pts.map((q): Pt => [q[0], q[1]]));
+  const climb = dress.climb && drop >= MASON.band ? climbSpots(F, made.closed, drop, holes) : [];
+  if (dress.door && w.door.length) teeth.push(...doorsteps(F, made.closed, w.door.flatMap((f) => f.pts.map((q): Pt => [q[0], q[1]]))));
   return { wall: w.wall, trim: [...w.trim, cap, ...teeth, ...parts.filter((p) => !isP(p)).flatMap((p) => p.faces)], plinth: parts.filter(isP).flatMap((p) => p.faces.map((f) => ({ ...f, alt: true }))), door: w.door, climb };
 }
 /**

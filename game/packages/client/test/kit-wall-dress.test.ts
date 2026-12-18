@@ -39,17 +39,30 @@ describe('masonry runs dressed by rule', () => {
     expect(Math.max(...q.flatMap((f) => f.pts.map((p) => p[2])))).toBeLessThanOrEqual(3);
   });
   test('climbers stand on the face line at the foot, in free bays, never in the end bays, at least one a long stretch', () => {
-    const front: [number, number][] = [[0, 6.32], [18, 6.32]], spots = climbSpots(front, false, 4, true);
+    const front: [number, number][] = [[0, 6.32], [18, 6.32]], spots = climbSpots(front, false, 4, [[18 / 4 * 2.5, 6.32]]);
     expect(spots.length).toBeGreaterThan(0);
     const bays = Math.round(18 / MASON.spacing), bay = 18 / bays;
     for (const s of spots) {
       expect(s.at[1]).toBeCloseTo(6.32, 6);
-      expect(s.out).toEqual([-0, 1]);
+      expect(s.out[0]).toBeCloseTo(0, 9);
+      expect(s.out[1]).toBeCloseTo(1, 9);
+      expect(Math.floor(s.at[0] / bay)).not.toBe(2);   // (the bay holding a hole)
       expect(s.at[0]).toBeGreaterThan(bay * 0.7);
       expect(s.at[0]).toBeLessThan(18 - bay * 0.7);
       expect(s.h).toBeLessThanOrEqual(4);
     }
-    expect(climbSpots([[0, 0], [MASON.climbMin - 0.5, 0]], false, 4, false)).toHaveLength(0);
+    expect(climbSpots([[0, 0], [MASON.climbMin - 0.5, 0]], false, 4)).toHaveLength(0);
+  });
+  test('climbers on a built wall stay out of its arch bays, whichever end the building code counts its bays from', () => {
+    for (const len of [18, 24, 28.8, 33.6]) for (const flip of [false, true]) {
+      const m = len / 0.6, pts: [number, number][] = flip ? [[m, 0], [0, 0]] : [[0, 0], [m, 0]];
+      const made = runFaces({ pts, closed: false, h: 4.5, low: 0 }, false, [null, null], { door: true, climb: true });
+      expect(made).not.toBeNull();
+      const holes = made!.door.flatMap((f) => f.pts.map((p) => [p[0], p[1]]));
+      expect(holes.length).toBeGreaterThan(0);
+      expect(made!.climb.length).toBeGreaterThan(0);
+      for (const c of made!.climb) for (const h of holes) expect(Math.hypot(h[0] - c.at[0], h[1] - c.at[1])).toBeGreaterThan(c.w / 2);
+    }
   });
 });
 

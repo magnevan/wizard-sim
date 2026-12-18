@@ -2238,18 +2238,21 @@ export function cheekWall(g: THREE.Group, it: Inst, side: number, W: number, L: 
     g.add(mesh);
   }
 }
-/** A ramp's open side wall's dressing (sideDress): pilasters about every RAMP_SIDE.spacing m, MASON.pilaster proud, `width` m wide, where the wall stands at least `min` m over its plinth; a string course `band` m tall, `bandOut` proud, at `bandAt` of the head's height. */
+/** A ramp's open side wall's dressing (sideDress): pilasters about every RAMP_SIDE.spacing m, MASON.pilaster proud, `width` m wide, where the wall stands at least `min` m over its plinth; a string course `band` m tall, `bandOut` proud, at `bandAt` of the head's height, ending where the top comes within `under` m of it. */
 export const RAMP_SIDE = { spacing: 4.8, width: 0.6, min: 1.0, band: 0.18, bandOut: 0.07, bandAt: 0.55, under: 0.15 };
-/** The climbers found on ramps' open side walls as a scene's ramps are drawn (buildKit grows them), and the soil test buildKit set for them. */
+/** The climbers found on ramps' open side walls as a scene's ramps are drawn (buildKit grows them). */
 const SIDE_CLIMBERS: { c: ClimbSpot; low: number }[] = [];
-let RUN_SOIL: ((x: number, y: number, low: number) => boolean) | null = null, RUN_PAVED: ((x: number, y: number, low: number) => boolean) | null = null;
+/** Whether a point (u) is lawn on a floor (m): runDresser's `soil`, set by buildKit for the ramps' climbers. */
+let RUN_SOIL: ((x: number, y: number, low: number) => boolean) | null = null;
+/** Whether a point (u) is paving on a floor (m): runDresser's `paved`, set by buildKit for the ramps' toe kerbs. */
+let RUN_PAVED: ((x: number, y: number, low: number) => boolean) | null = null;
 /** How far (u) past a ramp's toe a kerb runs on to meet paving (toeKerb); further, the toe stands on the lawn by itself. */
 export const TOE_REACH = 2.5;
 /**
  * The kerb at a ramp's toe on its open side: where the paving the ramp comes down to lies within TOE_REACH u past the
  * foot pier along the side wall's line, the toe's base course runs on level (RAMP_FOOT.footBase over the floor, the
  * coping's width across) to it, a kerb between lawn and paving, so the toe never stops square on a strip of lawn
- * short of the paving (B-05). `paved(c, t)` says whether the ground there is paving on the floor. Faces in plan metres
+ * short of the paving. `paved(c, t)` says whether the ground there is paving on the floor. Faces in plan metres
  * (P), dressed stone laid face by face.
  * why: code/2026-12-18-walls-dressed-by-rule
  */
@@ -2291,6 +2294,8 @@ export function sideDress(P: (c: number, t: number, z: number) => V3, top: (t: n
       { pts: [P(f, ta, seat), P(f, tb, seat), P(f, tb, zb), P(f, ta, za)], out: o3, uv: uvs(seat, Math.max(za, zb), 0, S.width).map((q, i) => (i === 2 ? [q[0], zb] : i === 3 ? [q[0], za] : q)) as [number, number][] },
       { pts: [P(cOut, ta, seat), P(f, ta, seat), P(f, ta, za), P(cOut, ta, za)], out: up3, uv: uvs(seat, za, 0, MASON.pilaster) },
       { pts: [P(f, tb, seat), P(cOut, tb, seat), P(cOut, tb, zb), P(f, tb, zb)], out: dn3, uv: uvs(seat, zb, 0, MASON.pilaster) },
+      // (its top, under the coping, which stands less proud: seen from above)
+      { pts: [P(cOut, ta, za), P(f, ta, za), P(f, tb, zb), P(cOut, tb, zb)], out: [0, 0, 1] },
     );
   }
   // the string course: level at S.bandAt of the head's height, out to where the falling top comes down to it
@@ -2304,6 +2309,7 @@ export function sideDress(P: (c: number, t: number, z: number) => V3, top: (t: n
       { pts: [P(cOut, t0, zb1), P(bo, t0, zb1), P(bo, te, zb1), P(cOut, te, zb1)], out: [0, 0, 1] },
       { pts: [P(cOut, t0, zb0), P(cOut, te, zb0), P(bo, te, zb0), P(bo, t0, zb0)], out: [0, 0, -1] },
       { pts: [P(bo, te, zb0), P(cOut, te, zb0), P(cOut, te, zb1), P(bo, te, zb1)], out: dn3 },
+      { pts: [P(cOut, t0, zb0), P(bo, t0, zb0), P(bo, t0, zb1), P(cOut, t0, zb1)], out: up3 },
     );
   }
   // a climber in the bay nearest the middle of the wall's tall part
@@ -2358,7 +2364,7 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
       const foot = h.kind === 'drop' && !h.secs.length ? rampFoot(P, top, sg, cOut, cin, cpo, th, tStart, tEnd, z0, h.floor, [ax, ay], [ox, oy], rail?.to == null) : null;
       if (foot) { wall.push(...foot.wall); cope.push(...foot.cope); piers.push(...foot.piers); }
       // its long face dressed as a masonry wall's: pilasters, a string course, a climber over soil (sideDress)
-      if (foot || (h.kind === 'drop' && !h.secs.length)) {
+      if (h.kind === 'drop' && !h.secs.length) {
         const sd = sideDress(P, top, sg, cOut, tStart, foot?.block ? foot.block.t - RAMP_FOOT.block : tEnd, h.floor, [ax, ay], [ox, oy]);
         wall.push(...sd.wall); piers.push(...sd.piers);
         for (const c of sd.climb) if (RUN_SOIL?.(c.at[0] * M + c.out[0] * 1.2, c.at[1] * M + c.out[1] * 1.2, h.floor)) SIDE_CLIMBERS.push({ c, low: h.floor });
@@ -2413,8 +2419,8 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
 /**
  * What each masonry run wears by what lies in front of it (kit-masonry RunDress), read from the ground's fields and the
  * floors: doorways where its foot is walked ground (its lower floor there, and no water), climbers where that ground is
- * lawn, quoins at a free end (one no other edge section meets, and not cut on a ramp's head: HEAD_ENDS), where the
- * wall stops against the ground it holds up (the upper floor's rock or earth side) or a cliff. `soil` says whether a
+ * lawn, quoins at a free end (one no other edge section or joint meets, not cut on a ramp's head: HEAD_ENDS, not on a
+ * run a ramp runs along, and with high ground just past it), where the wall stops against the ground it holds up (the upper floor's rock or earth side) or a cliff. `soil` says whether a
  * point (u) is lawn on the given floor (m), for each climber's own root.
  * why: code/2026-12-18-walls-dressed-by-rule
  */
@@ -2428,7 +2434,13 @@ function runDresser(data: KitData): { of: (r: Run) => RunDress; soil: (x: number
   // how many edge sections (any kind: walls, steps, kerbs) meet at each corner
   const meet = new Map<string, number>();
   for (const it of data.instances) if (it.p.startsWith('edge.') && it.x2 != null) for (const k of [jkey(it.x, it.y), jkey(it.x2, it.y2!)]) meet.set(k, (meet.get(k) ?? 0) + 1);
-  const free = (x: number, y: number) => meet.get(jkey(x, y)) === 1 && !HEAD_ENDS.has(jkey(x, y));
+  // (and the ground just past it stands up to the run's top: the wall stops against what it holds up, not open air)
+  const free = (r: Run, e: 0 | 1) => {
+    const n = r.pts.length, c = r.pts[e ? n - 1 : 0], p = r.pts[e ? n - 2 : 1], l = Math.hypot(c[0] - p[0], c[1] - p[1]) || 1, k = jkey(c[0], c[1]);
+    if (meet.get(k) !== 1 || HEAD_ENDS.has(k) || JOINTS.has(k)) return false;
+    const q = cell(c[0] + ((c[0] - p[0]) / l) * 1.2, c[1] + ((c[1] - p[1]) / l) * 1.2);
+    return q >= 0 && F!.top[q] > r.low + (r.h - r.low) * 0.6;
+  };
   const of = (r: Run): RunDress => {
     // the ground a little out in front of each stretch's middle (its lower floor is on its left as it runs)
     let walked = 0, lawn = 0, n = 0;
@@ -2438,15 +2450,18 @@ function runDresser(data: KitData): { of: (r: Run) => RunDress; soil: (x: number
       const x = (a[0] + b[0]) / 2 - ((b[1] - a[1]) / l) * 1.5, y = (a[1] + b[1]) / 2 + ((b[0] - a[0]) / l) * 1.5;
       n += l; if (on(x, y, r.low) && !wet(x, y, r.low)) walked += l; if (soil(x, y, r.low)) lawn += l;
     }
-    const rock: [boolean, boolean] = r.closed ? [false, false] : [free(...(r.pts[0] as [number, number])), free(...(r.pts[r.pts.length - 1] as [number, number]))];
+    // (not on a run a ramp runs along: its ends are the ramp's)
+    const rock: [boolean, boolean] = r.closed || r.segs.some((s) => ALONG_RAMP.has(s)) ? [false, false] : [free(r, 0), free(r, 1)];
     return { door: n > 0 && walked / n > 0.5, climb: n > 0 && lawn > 0, rock };
   };
   return { of, soil, paved };
 }
+/** How far out of a wall's face (m) a climber's root stands: clear of the plinth course at the foot (WALL_PLINTH.out, a masonry run's plinth). */
+const CLIMB_FOOT = 0.24;
 /** A climber grown up a wall from its root at the foot: spot c (m, on the face line, its way out), on lower floor `low` (m). */
 function climberAt(c: ClimbSpot, low: number): THREE.Group {
   const g = new THREE.Group(), seed = Math.round(c.at[0] * 71 + c.at[1] * 113);
-  const pals: Recipe = { kind: 'climb', w: c.w, h: c.h, pal: ['gold', 'green'], ...(seed % 3 === 0 ? { bloom: { pal: ['lilac', 'pink'], amount: 0.55 } } : {}) };
+  const pals: Recipe = { kind: 'climb', w: c.w, h: c.h, foot: CLIMB_FOOT, pal: ['gold', 'green'], ...(seed % 3 === 0 ? { bloom: { pal: ['lilac', 'pink'], amount: 0.55 } } : {}) };
   growInto(g, pals, seed, 0);
   // (its frame: x along the wall, y up, +z out of the face; stood on the face, a hair out of it)
   g.position.set((c.at[0] + c.out[0] * 0.04) * M, yOf(low), (c.at[1] + c.out[1] * 0.04) * M);

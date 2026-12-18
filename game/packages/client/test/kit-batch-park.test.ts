@@ -12,19 +12,23 @@ function host(): { scene: THREE.Scene; kit: THREE.Group } {
 const box = (mat: THREE.Material) => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat);
 
 describe('kit batching: parked pieces', () => {
-  it('hides and freezes a piece the batches draw whole, and leaves one with a part of its own alone', () => {
+  it('hides and freezes a piece the batches draw whole, freezes one with a part of its own but leaves it shown, and leaves a turning one live', () => {
     const { scene, kit } = host();
-    const whole = new THREE.Group(), mixed = new THREE.Group();
+    const whole = new THREE.Group(), mixed = new THREE.Group(), turning = new THREE.Group(), ring = box(new THREE.MeshStandardMaterial({ transparent: true }));
     whole.position.set(4, 0, 0); whole.add(box(new THREE.MeshStandardMaterial()));
     mixed.position.set(8, 0, 0); mixed.add(box(new THREE.MeshStandardMaterial()), box(new THREE.MeshStandardMaterial({ transparent: true })));
-    kit.add(whole, mixed);
+    ring.name = 'spin-0'; turning.add(ring);
+    kit.add(whole, mixed, turning);
     const b = batchKit(kit);
     scene.add(b.group);
     expect(b.stats.parked).toBe(1);
+    expect(b.stats.frozen).toBe(1);
     expect(whole.visible).toBe(false);
     expect(whole.userData.frozen).toBe(true);
     expect(mixed.visible).toBe(true);
-    expect(mixed.userData.frozen).toBeUndefined();
+    expect(mixed.userData.frozen).toBe(true);
+    expect(turning.userData.frozen).toBeUndefined();
+    expect(kit.userData.frozen).toBe(true);
     // fade.ts cutting it: shown on its own, and parked again after
     b.cut(whole, true); expect(whole.visible).toBe(true);
     b.cut(whole, false); expect(whole.visible).toBe(false);

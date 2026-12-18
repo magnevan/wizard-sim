@@ -36,6 +36,19 @@ const paneTex = canvasTex(64, 64, (x) => {
 /** The lantern's glass: lit from inside, bright enough to read in full sun. */
 const GLASS = new THREE.MeshStandardMaterial({ color: 0x2a1a0c, emissive: 0xffffff, emissiveMap: paneTex, emissiveIntensity: 1.0, roughness: 0.3 });
 
+/** The lantern's iron and lit glass as materials of their own (a building's lamps: building/place.ts buildingMats). */
+export const lanternIron = (): THREE.MeshStandardMaterial => IRON.clone();
+export const lanternGlass = (): THREE.MeshStandardMaterial => GLASS.clone();
+/**
+ * The warm light a lantern throws on the wall behind it: the soft round glow added over the stone, no depth written, no
+ * shadow (userData.noShadow: building/mesh.ts and place.ts leave its mesh out of the shadow map).
+ */
+export const lanternGlow = (): THREE.MeshBasicMaterial => {
+  const m = new THREE.MeshBasicMaterial({ color: 0xff9a3c, map: glowTex, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  m.userData.noShadow = true;
+  return m;
+};
+
 /**
  * The iron lantern's measures (m): the glass's width and height, the frame's bars, the floor plate, the cap's width
  * and height (a tall tapered roof over a flared brim) and the finial's. The whole lantern is about a fifth of the

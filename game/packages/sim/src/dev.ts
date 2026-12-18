@@ -13,6 +13,8 @@ import { openGates, restartRun } from './survive';
 import { AI, GUARD_NAME, KIND, MAX_PORTALS, MAX_SEATS, PHASE_ENC, runeMax, type World } from './world';
 import { spawnAlly, spawnEnemy } from './spawn';
 import { GUARD_EL, conjureGuard } from './guards';
+import { tickRules } from './director';
+import { DRILL_RULES, stageDrill } from './director-drill';
 
 export function devSpawnEnemy(w: World, arch: number, x: number, y: number): number {
   return spawnEnemy(w, arch, x, y);
@@ -162,3 +164,19 @@ export const DEV_WEAPONS: readonly [string, number | 'wand'][] = [
   ['wand', 'wand'], ['maul (earth)', EL.earth], ['focus (arcane)', EL.arcane], ['sword (fire)', EL.fire], ['spear (cold)', EL.cold],
   ['bow (ice)', EL.ice], ['whip (lightning)', EL.lightning], ['trident (water)', EL.water], ['hands (life)', EL.life],
 ];
+
+/** A mode wrapped by devDirectorDrill: it keeps the mode it wraps. */
+interface Drilled extends Mode { readonly drillOwn: Mode }
+
+/**
+ * The Tools panel's "Director drill" (director-drill.ts) round (x, y): a soldier, a scrum on him and skulkers busy
+ * nearby, and the drill's rules run after the mode's own director each tick until the room changes.
+ */
+export function devDirectorDrill(w: World, x: number, y: number): number {
+  if (!(w.mode as Drilled).drillOwn) {
+    const own = w.mode;
+    const wrap: Drilled = { ...own, drillOwn: own, director: (x2) => { own.director(x2); tickRules(x2, DRILL_RULES); } };
+    w.mode = wrap;
+  }
+  return stageDrill(w, x, y);
+}

@@ -53,6 +53,8 @@ Groups, orders and trigger timers live in sim state, so every peer computes the 
 
 ## Build list
 
+Built 2026-12-18 (items 1, 2, 4 and 5, proved on a sandbox drill; item 3 waits for walk B's staging): [the encounter director](../decisions/code/2026-12-18-encounter-director.md).
+
 1. **Groups and orders in the sim:** each enemy can belong to a group; the director sets a group's order. Orders to start: fight the party, fight a given body (the soldier), keep busy at a marker (wind-ups at nothing, like the battery's batterers), flee to a marker. The mode hooks in `EnemyRules` (`target`, `restAt`, `holdAt`) may already carry most of this.
 2. **Director triggers in the encounter script:** a wizard within d of a group or marker; a group in view for t seconds; a group member hit; a group down to k; a body dead. And an action that moves k bodies from one group to another with a new order, the nearest to each wizard first.
 3. **Walk B's ambush on it:** the scrum, the skulkers and the peel-off above.

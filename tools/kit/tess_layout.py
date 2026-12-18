@@ -355,7 +355,8 @@ def lay_scene(name, data, force=False, log=print):
     edges = [bare_edge(data, h, lawn_edge(data, h, poly)) if m in FRAYING else
              lawn_edge(data, h, poly, stone_styles.STYLES.get(m, {}).get('fray', LAWNS)) if m in WEAR else None for m, h, poly in ps]
     keys = [hashlib.md5(f'{CODE}|{m}|{h}|{poly.wkt}|{e.wkt if e is not None else ""}'.encode()).hexdigest()[:16] for (m, h, poly), e in zip(ps, edges)]
-    fp = hashlib.md5(''.join(keys).encode()).hexdigest()
+    ikeys = [hashlib.md5(f'inlay|{m}|{h}|{json.dumps(st, sort_keys=True)}'.encode()).hexdigest()[:16] for m, h, st in inlaid]   # (by their stones: an inlay-only change lays again)
+    fp = hashlib.md5(''.join(keys + ikeys).encode()).hexdigest()
     old = {}
     if not force and os.path.exists(out):
         with open(out, encoding='utf-8') as f: text = f.read()
@@ -377,8 +378,8 @@ def lay_scene(name, data, force=False, log=print):
     for m, h, band, ln in courses:   # the threshold courses (cheap: laid every time)
         st = course_stones(m, h, band, ln, int(hashlib.md5(f'{m}{h}{ln.wkt[:200]}'.encode()).hexdigest()[:8], 16))
         allst += st; parts.append([hashlib.md5(f'course|{m}|{h}|{ln.wkt}'.encode()).hexdigest()[:16], len(st)])
-    for m, h, st in inlaid:   # the inlays' bands and medallions (cheap: laid every time)
-        allst += st; parts.append([hashlib.md5(f'inlay|{m}|{h}|{len(st)}'.encode()).hexdigest()[:16], len(st)])
+    for (m, h, st), ik in zip(inlaid, ikeys):   # the inlays' bands and medallions (cheap: laid every time)
+        allst += st; parts.append([ik, len(st)])
     os.makedirs(OUT_DIR, exist_ok=True)
     mats = {m: {k: T.LAY[m][k] for k in ('pal', 'jointc', 'tone', 'bevel', 'joint', 'sheet')} | {'grain': T.LAY[m].get('grain', 0.7)} | ({'look': LOOK[m]} if m in LOOK else {}) for m in LAID if m in ('road', 'cobble', 'weathered') or any(pm == m for pm, _, _ in ps)}   # (a style only where it's laid)
     tmp = out + '.tmp'   # (written whole, then swapped in: the editor's server may be reading it)

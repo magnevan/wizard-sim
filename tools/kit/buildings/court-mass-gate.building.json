@@ -1,0 +1,164 @@
+{
+ "schema": 1,
+ "name": "court-mass-gate",
+ "cell": 1.2,
+ "notes": "Court massing (2026-12-18, scale pass): the east gatehouse, a grey block 8 x 5 cells with the road's arch through its front and two octagonal towers at its ends. Placed facing along its road.",
+ "volumes": [
+  {
+   "id": "g",
+   "name": "gatehouse",
+   "poly": [
+    [
+     -4,
+     -2.5
+    ],
+    [
+     4,
+     -2.5
+    ],
+    [
+     4,
+     2.5
+    ],
+    [
+     -4,
+     2.5
+    ]
+   ],
+   "base": 0,
+   "top": 12.0,
+   "roof": {
+    "kind": "gable",
+    "pitch": 45,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.3,
+    "verge": 0.25,
+    "thick": 0.2
+   },
+   "paint": {
+    "w:walls": "grey stone",
+    "w:gable": "grey stone",
+    "r:roof": "dark slate"
+   },
+   "passages": [
+    {
+     "id": "g1",
+     "name": "the east road",
+     "wall": 2,
+     "width": 4.8,
+     "height": 6.0,
+     "head": "round"
+    }
+   ]
+  },
+  {
+   "id": "t1",
+   "name": "tower",
+   "poly": [
+    [
+     -2.9522,
+     0.7654
+    ],
+    [
+     -4.0346,
+     1.8478
+    ],
+    [
+     -5.5654,
+     1.8478
+    ],
+    [
+     -6.6478,
+     0.7654
+    ],
+    [
+     -6.6478,
+     -0.7654
+    ],
+    [
+     -5.5654,
+     -1.8478
+    ],
+    [
+     -4.0346,
+     -1.8478
+    ],
+    [
+     -2.9522,
+     -0.7654
+    ]
+   ],
+   "base": 0,
+   "top": 16.0,
+   "roof": {
+    "kind": "hip",
+    "pitch": 45,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.3,
+    "verge": 0.25,
+    "thick": 0.2
+   },
+   "paint": {
+    "w:walls": "grey stone",
+    "w:gable": "grey stone",
+    "r:roof": "dark slate"
+   }
+  },
+  {
+   "id": "t2",
+   "name": "tower",
+   "poly": [
+    [
+     6.6478,
+     0.7654
+    ],
+    [
+     5.5654,
+     1.8478
+    ],
+    [
+     4.0346,
+     1.8478
+    ],
+    [
+     2.9522,
+     0.7654
+    ],
+    [
+     2.9522,
+     -0.7654
+    ],
+    [
+     4.0346,
+     -1.8478
+    ],
+    [
+     5.5654,
+     -1.8478
+    ],
+    [
+     6.6478,
+     -0.7654
+    ]
+   ],
+   "base": 0,
+   "top": 16.0,
+   "roof": {
+    "kind": "hip",
+    "pitch": 45,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.3,
+    "verge": 0.25,
+    "thick": 0.2
+   },
+   "paint": {
+    "w:walls": "grey stone",
+    "w:gable": "grey stone",
+    "r:roof": "dark slate"
+   }
+  }
+ ]
+}

@@ -117,9 +117,9 @@ disc('D', (0, 0), 6)
 rect('T', 256, -250, 340, -178); rect('t', 256, -216, 292, -214); rect('t', 304, -216, 340, -214)
 rect('I', 190, -20, 366, 82)
 # the harbor
-rect('Q', -288, 6, -112, 40); rect('Q', -126, -32, -118, 6); rect('Q', -172, 40, -166, 66); rect('Q', -148, 40, -142, 66)
+rect('Q', -288, 6, -142, 40); rect('Q', -156, -32, -148, 6); rect('Q', -202, 40, -196, 66); rect('Q', -178, 40, -172, 66)
 poly('Q', [(-238, 40), (-228, 40), (-218, 86), (-230, 86)]); disc('Q', (-224, 104), 22)
-rect('b', -280, 6, -244, 12); rect('b', -204, 6, -180, 14); rect('b', -174, 6, -150, 14)
+rect('b', -280, 6, -244, 12); rect('b', -204, 6, -180, 14); rect('b', -174, 6, -162, 14)
 
 # the roads (the walks' lines), on the plateau and on the shore
 lane, cW, cE1, cEdge, west_end = (0, -116), (-47, -47), (40, -47), (109, -47), (-128, -47)
@@ -130,7 +130,7 @@ ROADS = [
     [(390, -50), (392, -70), (362, -120), (318, -152), (298, -156)],                                          # B: the plateau east of the gorge
     [(57, -80), (74, -110), (118, -128), (170, -128), (208, -128)],                                           # D: the gorge path
     [(165, -104), (140, -78), (124, -58), cEdge],                                                             # E: the cistern to the main gate
-    [(-95, -47), west_end, (-122, -36)], [west_end, (-150, -58), (-156, -66)],                                # the harbor road, the west road
+    [(-95, -47), west_end, (-152, -36)], [west_end, (-150, -58), (-156, -66)],                                # the harbor road, the west road
 ]
 SHORE_ROADS = [[(260, -48), (260, -20)], [(363, 55), (388, 22), (390, -48)]]
 for r in ROADS: line('R', r, 4, only='A')
@@ -150,7 +150,7 @@ rect('R', 254, -62, 266, -54); rect('l', 268, -58, 306, -54); rect('l', 306, -58
 # up a ramp to the ledge, and back west up to the road's pad (r-battery-1 and -2)
 rect('R', 384, -62, 396, -54); rect('l', 346, -58, 382, -54); rect('l', 338, -58, 346, -48); rect('r', 348, -52, 396, -48)
 rect('r', 384, -48, 396, -10); rect('R', 290, -176, 306, -152)
-rect('R', 200, -128, 216, -122, only='AR'); rect('R', -130, -40, -114, -34, only='AR'); rect('R', -156, -72, -148, -60, only='AR')
+rect('R', 200, -128, 216, -122, only='AR'); rect('R', -160, -40, -144, -34, only='AR'); rect('R', -156, -72, -148, -60, only='AR')
 
 # groves along the coast road (walks A and B): trees by the main gate road, and round the lawn run up to the battery,
 # where walk B's ambush comes out of them (the scatter g-coast)
@@ -280,7 +280,7 @@ objects = [
     dict(flight_e('r-battery-2', 'the road up from the shore: the lower ramp', 348, -52, -48), style='ramp', gradient=RAMP),
     {'kind': 'marker', 'id': 'ambush-b', 'at': [cx(373), cy(-94)], 'name': "walk B's ambush (planned, not built): a few enemies on the lawn run up to the battery (pin p17)"},
     flight_n('f-gorge', 'down into the gorge to the wheel house', 204, 212, -128),
-    flight_s('f-harbor-stair', 'the stair down to the quay', -126, -118, -34),
+    flight_s('f-harbor-stair', 'the stair down to the quay', -156, -148, -34),
     flight_w('f-cliff-top', 'the cliff road: the top flight', -156, -70, -62),
     flight_s('f-cliff-mid', 'the cliff road: the west bend', -282, -274, -50),
     flight_s('f-cliff-low', 'the cliff road: the east bend', -180, -172, -26),
@@ -322,7 +322,7 @@ objects = [
 # the three the sheet drew, each with the spot it shows (<id>-at)
 LOOKOUTS = [
     ('lookout-infirmary', 'the last bend above the infirmary', (260, -56), (260, 16), 'the infirmary well'),
-    ('lookout-harbor', 'the head of the harbor stair', (-122, -38), (-200, 23), 'the quay'),
+    ('lookout-harbor', 'the head of the harbor stair', (-152, -38), (-200, 23), 'the quay'),
     ('lookout-ward', "the ward line's back gate", (0, -156), (0, -217), 'the pylons'),
 ]
 def posts(pts, every, off):    # lantern posts along a road, every `every` u, `off` u to alternate sides

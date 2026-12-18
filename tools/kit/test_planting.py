@@ -97,13 +97,10 @@ class Planting(unittest.TestCase):
                     f = planting.ROOM[i['p']] if planting.crown(i['p']) > planting.ROOM[i['p']] else planting.reach(i['p'])
                     self.assertGreaterEqual(d, f - 0.015, (i['src'], (x0, y0), round(d, 3)))
 
-    def test_gateways_found_and_kept_clear(self):
-        # compile's gateways (two piers along a lawn's paved edge): the court's road edges have them, and nothing a plant
-        # draws reaches into one (a planter in its own box may flank one: its middle stays out)
+    def test_gateways_kept_clear(self):
+        # nothing a plant draws reaches into one of compile's gateways (two piers along a lawn's paved edge; finding them is
+        # test_gateways.py's); a planter in its own box may flank one: its middle stays out
         gates = [Polygon(g) for g in KIT.get('gateways', [])]
-        from shapely.affinity import translate
-        court = translate(planting.standing([], OX, OY, 2)[0]['court'], -OX, -OY)   # in kit u
-        self.assertGreaterEqual(sum(1 for g in gates if court.contains(g.centroid)), 3)
         for i in PLANTS:
             for g in gates:
                 if i['p'] in planting.CONTAINED: self.assertFalse(g.contains(at(i)), i['src'])

@@ -1,0 +1,46 @@
+{
+ "schema": 1,
+ "name": "court-mass-block",
+ "cell": 1.2,
+ "notes": "Court massing (2026-12-18): a plain grey stand-in block 6 x 4 cells, one storey and a roof (the boathouse).",
+ "volumes": [
+  {
+   "id": "b",
+   "name": "block",
+   "poly": [
+    [
+     -3,
+     -2
+    ],
+    [
+     3,
+     -2
+    ],
+    [
+     3,
+     2
+    ],
+    [
+     -3,
+     2
+    ]
+   ],
+   "base": 0,
+   "top": 4.5,
+   "roof": {
+    "kind": "gable",
+    "pitch": 45,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.3,
+    "verge": 0.25,
+    "thick": 0.2
+   },
+   "paint": {
+    "w:walls": "grey stone",
+    "w:gable": "grey stone",
+    "r:roof": "dark slate"
+   }
+  }
+ ]
+}

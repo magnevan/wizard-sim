@@ -144,7 +144,10 @@ export class SurfGrid {
     const px = this.grid.image.data as Uint8Array, L = this.burning.image.data as Float32Array;
     let changed = false, m = 0, x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     let wx0 = Infinity, wz0 = Infinity, wx1 = -Infinity, wz1 = -Infinity;
+    const kind = s.kind, last = this.last;
     for (let c = 0; c < n; c++) {
+      // a bare cell already shown bare: nothing to write and nothing to gather (most of the floor, most frames)
+      if (kind[c] === SURF.none && (last[c * 4] | last[c * 4 + 1] | last[c * 4 + 2] | last[c * 4 + 3]) === 0) continue;
       const fire = s.kind[c] === SURF.fire, life = fire ? Math.min(1, s.life[c] / FLOOR_FADE) : 0, heat = fire ? Math.min(1, s.heat[c] / 5) : 0;
       const r = fire ? 255 : 0, g = Math.round(life * 255), b = Math.round(heat * 255);
       const a = s.kind[c] === SURF.water ? Math.round(Math.min(1, s.life[c] / FLOOR_FADE) * 255) : 0;

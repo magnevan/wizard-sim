@@ -25,7 +25,8 @@
 // --shots saves each spot's picture beside the numbers (<room>-<spot>.png), to compare before and after a change.
 // --walks: the spots are instead the points of those walks (sim u, named <walk>-<nn>), from a paths file that
 // tools/opening-paper-map/walk_check.py --paths wrote (scripts/walk-film.mjs keeps one in its out dir); --skip leaves
-// some out, --cost-at measures --cost at only those. Counts are not held to budgets there (--check and --write skip them).
+// some out, --cost-at measures --cost at only those. They have no budgets:
+// --check, --write and names the paths file lacks are refused.
 // Serves dist/ with vite preview on PREVIEW_PORT (default 4197).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -62,8 +63,13 @@ const costAt = new Set(opt('cost-at', '').split(',').filter(Boolean));
 const rooms = args.length ? args : ['district'];
 if (walks.length) {
   if (rooms.length !== 1 || !pathsFile) { console.log('--walks takes one room and --paths <walk_check.py --paths output>'); process.exit(1); }
+  if (check || write) { console.log('--walks has no budgets: leave out --check and --write'); process.exit(1); }
+  if (costAt.size && !cost) { console.log('--cost-at needs --cost'); process.exit(1); }
   const paths = JSON.parse(readFileSync(pathsFile, 'utf8')), at = {};
-  for (const id of walks) (paths[id]?.points ?? []).forEach((p, k) => { const name = `${id}-${String(k).padStart(2, '0')}`; if (!skip.has(name)) at[name] = p; });
+  for (const id of walks) (paths[id]?.points ?? []).forEach((p, k) => { at[`${id}-${String(k).padStart(2, '0')}`] = p; });
+  const missing = [...walks.filter((id) => !paths[id]?.points?.length), ...[...skip, ...costAt].filter((n) => !at[n])];
+  if (missing.length) { console.log(`not in ${pathsFile}: ${missing.join(', ')}`); process.exit(1); }
+  for (const n of skip) delete at[n];
   STATIONS[rooms[0]] = { ...STATIONS[rooms[0]], at, sim: true };
 }
 for (const r of rooms) if (!STATIONS[r]) { console.log(`no stations for ${r}: one of ${Object.keys(STATIONS).join(', ')}`); process.exit(1); }
@@ -99,9 +105,9 @@ try {
     console.log(`${'spot'.padEnd(16)}${'walked'.padStart(8)}${'updated'.padStart(9)}${'calls'.padStart(7)}${'tris'.padStart(10)}${soft ? '' : `${'cpuMs'.padStart(8)}${'frameMs'.padStart(9)}${'(median)'.padStart(9)}${'fps'.padStart(6)}`}`);
     for (const [name, r] of Object.entries(rows)) {
       console.log(`${name.padEnd(16)}${String(r.walked).padStart(8)}${String(r.updated).padStart(9)}${String(r.calls).padStart(7)}${String(r.tris).padStart(10)}${soft ? '' : `${r.cpuMs.toFixed(1).padStart(8)}${r.frameMs.toFixed(1).padStart(9)}${r.frameMsMedian.toFixed(1).padStart(9)}${(1000 / r.frameMs).toFixed(0).padStart(6)}`}`);
-      const b = STATIONS[room].sim ? null : budget[room]?.[name];
+      const b = budget[room]?.[name];
       if (check && b) for (const k of COUNTS) if (r[k] > b[k]) { failed++; console.log(`  OVER BUDGET: ${k} ${r[k]} > ${b[k]}`); }
-      if (check && !b && !STATIONS[room].sim) console.log('  (no budget for this spot: --write sets one)');
+      if (check && !b) console.log('  (no budget for this spot: --write sets one)');
       if (check && b && !b.byCategory) console.log('  (no category budgets for this spot: --write sets them)');
       if (check && b?.byCategory) for (const [cat, row] of Object.entries(r.byCategory)) {
         const bc = b.byCategory[cat] ?? { walked: 0, updated: 0, calls: 0, tris: 0 };
@@ -111,7 +117,7 @@ try {
       // everything drawn has a category (client census.ts): an untagged builder shows up here
       const other = r.byCategory.other.walked;
       if (check && other > OTHER_SHARE * r.walked) { failed++; console.log(`  UNTAGGED: ${other} of ${r.walked} walked nodes are 'other' (over ${OTHER_SHARE * 100}%): tag their builder (census.ts tag)`); }
-      if (write && !STATIONS[room].sim) (budget[room] ??= {})[name] = {
+      if (write) (budget[room] ??= {})[name] = {
         ...Object.fromEntries(COUNTS.map((k) => [k, headroom(r[k])])),
         byCategory: Object.fromEntries(Object.entries(r.byCategory).map(([cat, row]) => [cat, Object.fromEntries(COUNTS.map((k) => [k, headroom(row[k], 20)]))])),
       };

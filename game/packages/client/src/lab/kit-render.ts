@@ -652,7 +652,8 @@ function art(g: THREE.Group, name: string, x: number, y: number, sx = 1, sy = 1,
 
 // ---- parts that turn: a made model's nodes named "spin…" with glTF extras {axis: [x, y, z] (local), rpm} (the armillary's rings) ----
 const SPINNERS: { node: THREE.Object3D; rest: THREE.Quaternion; axis: THREE.Vector3; rpm: number }[] = [];
-function findSpinners(o: THREE.Object3D) {
+/** Find the turning parts in a placed model, for spinKit. */
+export function findSpinners(o: THREE.Object3D) {
   o.traverse((n) => {
     if (!n.name.toLowerCase().startsWith('spin')) return;
     const ax = n.userData.axis as number[] | undefined, rpm = Number(n.userData.rpm ?? 1);

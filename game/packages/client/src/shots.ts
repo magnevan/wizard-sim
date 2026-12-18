@@ -23,29 +23,29 @@ interface ShotCast { spell: string; at: [number, number]; lag?: number }
 
 const SHOTS: Record<string, Shot> = {
   // the plaza, south of the armillary's dais: two wizards facing an arc of six goblins
-  plaza: { wiz: [[91.5, 95.5], [98.5, 95.5]], gob: [[83, 91], [86.5, 89.5], [90.5, 88.8], [99.5, 88.8], [103.5, 89.5], [107, 91]], face: 0.75 },
-  // a wizard just north of the great hall (95.5, 34; 26 x 12 u, 16 m tall), with a goblin in front of the hall to compare
-  wall: { wiz: [[95.5, 25.5], [104, 46]], gob: [[90, 44], [100, 45]], face: 0.25 },
+  plaza: { wiz: [[141.5, 135.5], [148.5, 135.5]], gob: [[133, 131], [136.5, 129.5], [140.5, 128.8], [149.5, 128.8], [153.5, 129.5], [157, 131]], face: 0.75 },
+  // a wizard at the great hall's arch (the gate hall 24 x 35 u, 26 m to its eaves, towers 34 m), with goblins beside him to compare
+  wall: { wiz: [[147, 44], [154, 46]], gob: [[140, 44], [150, 45]], face: 0.25 },
   // Fire spray (three runes) at the goblins, 70 ticks in: the spray at its full length (the goblins held where they
   // stand, as the VFX Lab's crowd is), and the floor it set burning
-  fire: { wiz: [[95, 96]], gob: [[90, 89.5], [95, 88.8], [100, 89.5]], face: 0.75, spell: 'fire+fire+fire/force', at: [95, 89], ticks: 70, hold: true },
+  fire: { wiz: [[145, 136]], gob: [[140, 129.5], [145, 128.8], [150, 129.5]], face: 0.75, spell: 'fire+fire+fire/force', at: [145, 129], ticks: 70, hold: true },
   // the Arcane beam (three runes) along a file of goblins, 50 ticks in: it lands on the first, and moves on as each falls
-  arcane: { wiz: [[91, 97]], gob: [[96, 93.25], [99, 91], [102, 88.75], [105, 86.5], [108, 84.25], [111, 82], [93, 88.5], [100, 95]], face: 0.9, spell: 'arcane+arcane+arcane/force', at: [96, 93.25], ticks: 38, hold: true },
+  arcane: { wiz: [[141, 137]], gob: [[146, 133.25], [149, 131], [152, 128.75], [155, 126.5], [158, 124.25], [161, 122], [143, 128.5], [150, 135]], face: 0.9, spell: 'arcane+arcane+arcane/force', at: [146, 133.25], ticks: 38, hold: true },
   // an Earth rock (three runes, and one) tapped at a goblin (a quick throw: it breaks on what it hits), in flight; ?shotTicks= runs it on (the impact, a clip's frames)
-  earth: { wiz: [[95, 97], [104, 97.5]], gob: [[91, 89.5], [95, 88.8], [99, 89.5]], face: 0.75, spell: 'earth+earth+earth/strike', at: [95, 88.8], ticks: 40 },
-  earth1: { wiz: [[95, 97], [104, 97.5]], gob: [[91, 89.5], [95, 88.8], [99, 89.5]], face: 0.75, spell: 'earth/strike', at: [95, 88.8], ticks: 30 },
+  earth: { wiz: [[145, 137], [154, 137.5]], gob: [[141, 129.5], [145, 128.8], [149, 129.5]], face: 0.75, spell: 'earth+earth+earth/strike', at: [145, 128.8], ticks: 40 },
+  earth1: { wiz: [[145, 137], [154, 137.5]], gob: [[141, 129.5], [145, 128.8], [149, 129.5]], face: 0.75, spell: 'earth/strike', at: [145, 128.8], ticks: 30 },
   // a fight on the plaza, every spell a stand-in but the Fire: an arc, a beam, ice shards and a rock wall drawn, at a warband
   fight: {
-    wiz: [[87, 97], [93, 98.5], [99, 98.5], [105, 97]], gob: [[84, 89], [88, 88], [92, 88.5], [97, 88], [101, 88.5], [106, 89], [95, 85]], face: 0.75, ticks: 92,
+    wiz: [[137, 137], [143, 138.5], [149, 138.5], [155, 137]], gob: [[134, 129], [138, 128], [142, 128.5], [147, 128], [151, 128.5], [156, 129], [145, 127]], face: 0.75, ticks: 92,
     casts: [
-      { spell: 'lightning+lightning/force', at: [86, 89] },
-      { spell: 'arcane+arcane+water/force', at: [92, 88.5], lag: 6 },
-      { spell: 'water+cold+water+cold/force', at: [99, 88], lag: 30 },
-      { spell: 'shield+earth/drag', at: [105, 93] },
+      { spell: 'lightning+lightning/force', at: [136, 129] },
+      { spell: 'arcane+arcane+water/force', at: [142, 128.5], lag: 6 },
+      { spell: 'water+cold+water+cold/force', at: [149, 128], lag: 30 },
+      { spell: 'shield+earth/drag', at: [155, 133] },
     ],
   },
   // the HUD (view3d/hud3d.ts) mid-fight: seat 0 has sprayed Fire and queues Water + Cold, hurt and burning; seat 1 and a goblin are off screen
-  hud: { wiz: [[95, 96], [140, 96]], gob: [[90, 89.5], [95, 88.8], [100, 89.5], [50, 92]], face: 0.75, spell: 'fire+fire/force', at: [95, 89], ticks: 100, hud: true },
+  hud: { wiz: [[145, 136], [190, 136]], gob: [[140, 129.5], [145, 128.8], [150, 129.5], [100, 132]], face: 0.75, spell: 'fire+fire/force', at: [145, 129], ticks: 100, hud: true },
   // the practice ground (54 x 40 u; its dummies stand at 18,21 / 27,19 / 36,21): two wizards in the middle of the yard
   practice: { room: 'practice', wiz: [[23, 23.5], [31, 23.5]], gob: [], face: 0.75 },
   // Fire spray from the yard at the middle dummy, 70 ticks in
@@ -74,9 +74,9 @@ const SHOTS: Record<string, Shot> = {
   'district-cliff': { room: 'district', wiz: [[90, 262], [94, 263]], gob: [], face: 0.75 },
   // the pull-out test's lookouts (view3d/lookout.ts, with &lookout=3): the court's overlook bay above the plaza, and the grey
   // walk's three (the last bend above the infirmary, the harbor stair's head, the ward line's back gate)
-  'lookout-plaza': { wiz: [[103, 61], [105, 61.8]], gob: [], face: 0.75 },
+  'lookout-plaza': { wiz: [[153, 77], [155, 77.8]], gob: [], face: 0.75 },
   'lookout-infirmary': { room: 'district', wiz: [[570, 244], [572, 244.8]], gob: [], face: 0.75 },
-  'lookout-harbor': { room: 'district', wiz: [[188, 262], [190, 262.8]], gob: [], face: 0.75 },
+  'lookout-harbor': { room: 'district', wiz: [[158, 262], [160, 262.8]], gob: [], face: 0.75 },
   'lookout-ward': { room: 'district', wiz: [[310, 144], [312, 144.8]], gob: [], face: 0.25 },
   // the infirmary's lawn by the beds (the grass: kit-ground.ts), one wizard standing on it
   infirmary: { room: 'infirmary', wiz: [[150, 70], [152, 70.8]], gob: [], face: 0.75 },
@@ -93,13 +93,13 @@ const SHOTS: Record<string, Shot> = {
   // an ally soldier set on by three goblins on the plaza, a wizard's Life beam on him 80 ticks in (sim spawn.ts spawnAlly)
   // the director's drill on the plaza, 3.5 s in: wizard 0 near the scrum has drawn one goblin per wizard off the soldier,
   // and the skulkers, busy to the north-east, have turned on the party (with ?orders=1, each goblin's group and order)
-  director: { wiz: [[93, 95], [100, 97]], gob: [], drill: [95, 89], ticks: 210 },
-  ally: { wiz: [[95, 94.5], [100.5, 94]], gob: [[92.5, 90], [97.5, 89.5], [95, 87.5]], ally: [[95, 90]], face: 0.75, spell: 'life+life/force', at: [95, 90], ticks: 80 },
+  director: { wiz: [[143, 135], [150, 137]], gob: [], drill: [145, 129], ticks: 210 },
+  ally: { wiz: [[145, 134.5], [150.5, 134]], gob: [[142.5, 130], [147.5, 129.5], [145, 127.5]], ally: [[145, 130]], face: 0.75, spell: 'life+life/force', at: [145, 130], ticks: 80 },
   // the ally fight above with a fourth goblin and no heal on him (the wizard heals itself: a cast gives the shot its __advance), for filming his
   // blows, flinches and fall (scripts/ally-film.mjs)
-  'ally-fight': { wiz: [[95, 96], [130, 100]], gob: [[92.5, 90], [97.5, 89.5], [95, 87.5], [93, 87.8]], ally: [[95, 90]], face: 0.75, spell: 'life/self', at: [95, 96], ticks: 1 },
+  'ally-fight': { wiz: [[145, 136], [180, 140]], gob: [[142.5, 130], [147.5, 129.5], [145, 127.5], [143, 127.8]], ally: [[145, 130]], face: 0.75, spell: 'life/self', at: [145, 136], ticks: 1 },
   // a three-rune Frost ring among goblins on the plaza, just after it went off (with ?clip=1, a film: scripts/cold3d-clips.mjs)
-  cold: { wiz: [[95, 95], [106, 99]], gob: [[90.5, 91], [95, 90], [99.5, 91.5], [92, 98.5], [99, 98]], face: 0.75, spell: 'cold+cold+cold/area', at: [95, 95], ticks: 36 },
+  cold: { wiz: [[145, 135], [156, 139]], gob: [[140.5, 131], [145, 130], [149.5, 131.5], [142, 138.5], [149, 138]], face: 0.75, spell: 'cold+cold+cold/area', at: [145, 135], ticks: 36 },
 };
 
 /** The ?shot= scene asked for, if any (undefined for a name it doesn't know). */
@@ -117,7 +117,7 @@ function hudShot(w: World, gob: [number, number][]): void {
   for (let i = MAX_SEATS; i < b.kind.length && k < gob.length; i++) {
     if (b.kind[i] !== KIND.enemy) continue;
     b.x[i] = simX(gob[k][0]); b.y[i] = simY(gob[k][1]); k++;
-    if (b.x[i] > simX(98)) { b.chill[i] = 0.6; b.hp[i] = Math.min(b.hp[i], b.maxHp[i] * 0.7); }
+    if (b.x[i] > simX(148)) { b.chill[i] = 0.6; b.hp[i] = Math.min(b.hp[i], b.maxHp[i] * 0.7); }
   }
 }
 

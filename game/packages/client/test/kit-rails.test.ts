@@ -15,7 +15,7 @@ describe('rails', () => {
     const d = scenes.find((s) => s.f === 'kit-opening.json')!.d;
     sceneFindings(d);
     const heads = [...RAMP_RAILS.values()].flatMap((rails) => rails.filter((r) => r)).map((r) => r!.from);
-    expect(heads.length).toBe(4);
+    expect(heads.length).toBe(6);
     for (const t of heads) expect(t).toBeCloseTo(-1);
   });
 });

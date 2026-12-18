@@ -229,6 +229,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-18 · [An arcade's front is dressed by rule, from the buildings' own arcade geometry](code/2026-12-18-arcade-dressing.md)
 - 2026-12-18 · [Placement slips on the route: rails kept clear, lamps and towers by paving, warm paving, textured slate](code/2026-12-18-clear-of-the-rail.md)
+- 2026-12-18 · [The route's last slips: inlay bands, warmer coast paving, gateways in walls, no dirt rings, leafy climbers](code/2026-12-18-inlay-bands.md)
 - 2026-12-18 · [An open square's corners and a wide flight's cheeks are dressed by rule](code/2026-12-18-square-corners.md)
 - 2026-12-17 · [Sandstone setts for the battery court: a style of its own in the walls' warm stone](code/2026-12-17-academy-setts.md)
 - 2026-12-17 · [Battery setts: a tone per sett, moss and weeds in the joints, warmer lit glyphs](code/2026-12-17-battery-setts.md)

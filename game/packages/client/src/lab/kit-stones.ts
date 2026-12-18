@@ -27,11 +27,11 @@ const sheetUrls = import.meta.glob<string>(['../../../../content/generated/textu
 const SHEETS = Object.values(import.meta.glob<Record<string, Sheet>>('../../../../content/generated/textures/src/stones.json', { eager: true, import: 'default' }))[0] ?? {};
 
 const PER = 8, ROW = 128, MAXV = 12, CELL = 0.5, CANDS = 8;
-const MORTAR = 0.012;
+const MORTAR = 0.012;   // u: added to each joint, so it reads at the game camera
 // inlays (tess_layout.py inlays(), #281): a stone's kind k packed into its table row's last value as k * INLAY_K, and the
 // sRGB colours its kinds are painted: a band's lighter sandstone (a tone over the setts, not a painted line) and a medallion's warm boss
 const INLAY_K = 32768, INLAY_BAND = [178, 152, 140], INLAY_BOSS = [170, 124, 88];
-const v3 = (c: number[]) => { const k = new THREE.Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace); return `vec3(${k.r.toFixed(4)}, ${k.g.toFixed(4)}, ${k.b.toFixed(4)})`; };   // u: added to each joint, so it reads at the game camera
+const v3 = (c: number[]) => { const k = new THREE.Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace); return `vec3(${k.r.toFixed(4)}, ${k.g.toFixed(4)}, ${k.b.toFixed(4)})`; };
 /** The materials laid stone by stone, in the order the shader numbers them. */
 export const STONE_MATS = ['road', 'cobble', 'weathered', ...Object.keys(STONE_STYLES)];
 /** Each laid material's sheet of painted stones (textures/src/stones-<sheet>.png; tess_proof.py LAY's `sheet`). */

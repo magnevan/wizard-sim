@@ -13,6 +13,7 @@ import {
 import type { RigKind, RigState } from '../art/rig-state';
 import { comboNext } from '../art/live-pose';
 import { attackK, hitT } from '../art/enemy-attacks';
+import { HURT_S } from '../art/live-pose';
 import { infusion } from '../art/infuse';
 import { extrasOf } from '../art/accent';
 import { HitStops } from './hitstop';
@@ -33,7 +34,7 @@ export interface Fallen { who: number; tick: number; x: number; y: number; face:
 /** A fresh RigState (art/rig-state.ts). */
 const blankRig = (): RigState => ({
   kind: 'goblin', pal: 0, variant: 0, seed: 0, face: 0, spd: 0, ph: 0, idle: 0, vx: 0, vy: 0, prep: 0, cast: 0, sq: 0, dead: 0,
-  burn: 0, burnF: 0, wet: 0, wetF: 0, frozen: 0, chill: 0, shock: 0, flash: 0, punch: -1, smash: -1, draw: 0, atk: -1, hold: 0, hitT: NaN, swing: 0, faceT: 0, dist: 0, turnPh: 0, shot: 0, shotT: 0, blow: 0, charge: 0, tb: 0, tbSince: 0, tbTo: NaN, stage: 0, spinFace: NaN, spin: 0, combo: 0, aimed: 0, weapon: 0, guard: 0, infuse: 0, block: 0,
+  burn: 0, burnF: 0, wet: 0, wetF: 0, frozen: 0, chill: 0, shock: 0, flash: 0, punch: -1, smash: -1, draw: 0, atk: -1, hold: 0, hitT: NaN, hurtT: NaN, swing: 0, faceT: 0, dist: 0, turnPh: 0, shot: 0, shotT: 0, blow: 0, charge: 0, tb: 0, tbSince: 0, tbTo: NaN, stage: 0, spinFace: NaN, spin: 0, combo: 0, aimed: 0, weapon: 0, guard: 0, infuse: 0, block: 0,
   bare: 0,
 });
 
@@ -85,6 +86,8 @@ export class BodyTrack {
   private recX = new Float32Array(MAX_BODIES);
   private recY = new Float32Array(MAX_BODIES);
   private recK = new Float32Array(MAX_BODIES);
+  /** When each body's flinch (a `hurt` clip) last started: a full hit starts one once the last has played out (HURT_S). */
+  private hurtAt = new Float64Array(MAX_BODIES).fill(-9);
   private swingN = new Uint16Array(MAX_BODIES);
   private lastHitT = new Float64Array(MAX_BODIES).fill(NaN);
   private hitAt = new Float64Array(MAX_BODIES).fill(NaN);
@@ -174,6 +177,7 @@ export class BodyTrack {
         // flashes they keep burning goblins ghost-white
         this.flashSoft[e.who] = t - this.flashT[e.who] < 0.35 || b.burn[e.who] > 0 ? 1 : 0;
         this.flashT[e.who] = t;
+        if (!this.flashSoft[e.who] && !e.dot && !(t - this.hurtAt[e.who] < HURT_S)) this.hurtAt[e.who] = t;
         // the recoil: away from who dealt it (a burn's ticks and hits from the world don't push); a repeat only nudges
         const src = e.src ?? -1;
         if (!e.dot && src >= 0 && src !== e.who && b.kind[src]) {
@@ -221,7 +225,7 @@ export class BodyTrack {
     for (let i = 0; i < MAX_BODIES; i++) {
       if (!b.kind[i]) continue;
       if (this.prevKind[i] !== b.kind[i]) {
-        this.prevX[i] = b.x[i]; this.prevY[i] = b.y[i]; this.dist[i] = 0; this.flashT[i] = -9; this.hitAt[i] = NaN;
+        this.prevX[i] = b.x[i]; this.prevY[i] = b.y[i]; this.dist[i] = 0; this.flashT[i] = -9; this.hurtAt[i] = -9; this.hitAt[i] = NaN;
         this.prevFace[i] = b.face[i]; this.turnPh[i] = 0; this.turnOwe[i] = 0;
       }
       const d = Math.hypot(b.x[i] - this.prevX[i], b.y[i] - this.prevY[i]);
@@ -302,6 +306,8 @@ export class BodyTrack {
     }
     s.aimed = kind === 'wizard' && seat && w.seats.weapon[i] === EL.ice && bowDrawn(w, i) ? 1 : 0;
     const fa = t - this.flashT[i];
+    const ha = t - this.hurtAt[i];
+    s.hurtT = ha >= 0 && ha < HURT_S ? ha : NaN;
     s.flash = fa < 0 ? 0 : this.flashSoft[i] ? (fa < 0.08 ? 4 : 0) : fa < 0.05 ? 16 : fa < 0.1 ? 9 : fa < 0.18 ? 4 : 0;
     s.dead = b.downed[i] ? 1 : b.down[i] > 0 ? 0.7 : 0;
     s.burn = b.burn[i] > 0 ? (b.burnPool[i] < 10 ? 0.5 : 1) : 0;

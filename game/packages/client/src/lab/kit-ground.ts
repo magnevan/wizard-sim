@@ -1320,8 +1320,8 @@ const vnoise = (x: number, y: number) => {
   return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v;
 };
 const UPM = 1 / 0.6;   // u per metre (kit-render's M)
-/** u: the side of the squares the edge grass is drawn in (marginGrass), about half the game's view across. */
-const MARGIN_TILE = 16;
+/** u: the side of the squares the edge grass is drawn in (marginGrass): smaller ones leave out more grass, larger ones take fewer draw calls. */
+const MARGIN_TILE = 24;
 const marginMats: (THREE.MeshLambertMaterial | null)[] = [null, null];
 /** The edge grass's material; `feet`: the foot grass's (footGrass), each card fading by its own aFade, never pressed flat. */
 function marginMaterial(feet = false): THREE.MeshLambertMaterial {

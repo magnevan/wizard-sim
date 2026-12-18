@@ -14,9 +14,11 @@
  * Allies (KIND.ally, spawn.ts spawnAlly: the soldier) run the same machine the other way round: each goes for the
  * nearest enemy within its archetype's sight, strikes it as a goblin strikes a wizard, and otherwise stands, or walks
  * back to its mode's post (EnemyRules.allyPost). The mode's other rules are for enemies only.
+ *
+ * A body in a director's group with an order (director.ts) follows the order instead of the mode's rules.
  */
 import { ARCHETYPES, ATTACK, ARCH } from './archetypes';
-import { STATUS, STRUCT, T } from './config';
+import { DIRECTOR, STATUS, STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
 import { burstEvent, disc } from './effects';
 import { spawnMissile } from './missiles';
@@ -32,6 +34,7 @@ import { TERRAIN_HIT, damageWall, segDist } from './walls';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { EV, AI, KIND, MAX_SEATS, PU, STATUS_BIT, TEAM, WARD, stackOf, type World } from './world';
 import { possessed } from './possess';
+import { ORDER } from './director';
 
 const TRACK_SHARE = 0.55;
 const COVER_DIST = 2.2;
@@ -75,6 +78,26 @@ function nearestPrey(w: World, i: number): number {
   return best;
 }
 
+/** Who an ordered body fights: the nearest wizard still up (party), or the order's body while it can be fought. -1: the nearest foe, as ever. */
+function orderTarget(w: World, i: number, g: number, order: number): number {
+  if (order === ORDER.body) { const t = w.dir.body[g]; return t >= 0 && isPrey(w, i, t) ? t : -1; }
+  if (order !== ORDER.party || w.bodies.kind[i] !== KIND.enemy) return -1;
+  const b = w.bodies;
+  let best = -1, bd = Infinity;
+  for (let s = 0; s < MAX_SEATS; s++) {
+    if (b.kind[s] !== KIND.wizard || b.downed[s]) continue;
+    const d = len(b.x[s] - b.x[i], b.y[s] - b.y[i]);
+    if (d < bd) { bd = d; best = s; }
+  }
+  return best;
+}
+
+/** Where an ordered body keeps busy or stands: the order's spot, or where it is once it's within DIRECTOR.near of it (so a group spreads round the spot). */
+function orderSpot(w: World, i: number, g: number): [number, number] {
+  const b = w.bodies, x = w.dir.x[g], y = w.dir.y[g];
+  return len(x - b.x[i], y - b.y[i]) <= DIRECTOR.near ? [b.x[i], b.y[i]] : [x, y];
+}
+
 function setAi(w: World, i: number, state: number): void { w.bodies.ai[i] = state; w.bodies.aiT[i] = 0; }
 
 /** Plain damage from an enemy to a body, plus knockback. Stone armour's coat bites back. */
@@ -111,7 +134,8 @@ export function tickEnemies(w: World): void {
   const b = w.bodies, modeRules = w.mode.enemies; // the mode's say in what they do (mode.ts EnemyRules)
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
     if (b.kind[i] !== KIND.enemy && b.kind[i] !== KIND.ally) continue;
-    const a = ARCHETYPES[b.arch[i]], ally = b.kind[i] === KIND.ally, rules = ally ? undefined : modeRules;
+    const a = ARCHETYPES[b.arch[i]], ally = b.kind[i] === KIND.ally, g = b.grp[i], order = g >= 0 ? w.dir.order[g] : ORDER.none;
+    const rules = ally || order ? undefined : modeRules; // an order comes first: the mode's rules are for bodies without one
     b.vx[i] = 0; b.vy[i] = 0;
     if (a.passive) continue; // straw targets, brambles, vine knots
     if (!canAct(w, i)) {
@@ -124,6 +148,9 @@ export function tickEnemies(w: World): void {
     if (b.ai[i] === AI.dash) { dash(w, i); continue; }
     if (b.ai[i] === AI.grab) { grab(w, i); continue; }
 
+    // its group's order (director.ts): keep busy at a spot, or flee to one
+    if (order === ORDER.busy) { holdWall(w, i, a, orderSpot(w, i, g), w.dir.face[g]); continue; }
+    if (order === ORDER.flee) { standAt(w, i, a, orderSpot(w, i, g)); continue; }
     // the mode may have it hold a spot instead (the battery's lanes: harmless, they batter a wall)
     const hold = rules?.holdAt?.(w, i);
     if (hold) { holdWall(w, i, a, hold, rules?.holdFace?.(w, i) ?? 0.25); continue; }
@@ -132,7 +159,7 @@ export function tickEnemies(w: World): void {
     let t = b.ai[i] === AI.windup ? b.target[i] : -1;
     if (t < 0 || !isPrey(w, i, t)) {
       if (b.ai[i] === AI.windup) setAi(w, i, AI.approach);
-      t = rules?.target?.(w, i) ?? -1; // the mode's pick first (the battery: your own lane's defence)
+      t = order ? orderTarget(w, i, g, order) : rules?.target?.(w, i) ?? -1; // the order's pick, or the mode's (the battery: your own lane's defence)
       if (t < 0) t = nearestPrey(w, i);
     }
     b.target[i] = t;

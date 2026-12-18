@@ -90,6 +90,9 @@ describe('steps as runs', () => {
     const segs = d.instances.filter((i: { p: string; x2?: number; low?: number }) => /^(edge|sweep)\.steps/.test(i.p) && i.x2 != null && i.low != null) as WallSeg[];
     return { sc, plan: stepPlan(segs, d.floors) };
   });
+  // the court as it stood before its 2026-12-18 rebuild: paved runs meeting end to end, a road run traced with a jog
+  const oldCourt = JSON.parse(fs.readFileSync(new URL('./fixtures/old-court-steps.json', import.meta.url), 'utf8'));
+  const oldPlan = stepPlan(oldCourt.instances.filter((i: { p: string; x2?: number; low?: number }) => /^(edge|sweep)\.steps/.test(i.p) && i.x2 != null && i.low != null) as WallSeg[], oldCourt.floors);
   const cross = (p: number[], q: number[], r: number[]) => (q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0]);
 
   test('on every run of the opening and the district, each tread is one strip: its pieces meet at every joint, none folds', () => {
@@ -153,7 +156,7 @@ describe('steps as runs', () => {
   test('two runs meeting end to end share the point, with no cheek between them', () => {
     let met = 0;
     const bad: string[] = [];
-    for (const { sc, plan } of scenes) for (const { r, keep, pin } of plan) {
+    for (const { sc, plan } of [...scenes, { sc: 'old court', plan: oldPlan }]) for (const { r, keep, pin } of plan) {
       if (!pin.first && !pin.last) continue;
       met++;
       const { ends, line, traced } = stepRunParts(r, keep, pin);
@@ -180,7 +183,7 @@ describe('steps as runs', () => {
   });
 
   test('the start court\'s road run (traced with a jog) is drawn straight, and every run there takes the court\'s one tint', () => {
-    const { plan } = scenes[0];
+    const plan = oldPlan;
     const court = plan.filter(({ r }) => r.pts.some((p) => Math.hypot(p[0] - 373 + 55, p[1] - 233 - 45) < 8));
     expect(court.length).toBeGreaterThan(2);
     expect(new Set(court.map((c) => c.upper))).toEqual(new Set(['cobble']));
@@ -201,8 +204,7 @@ describe('steps as runs', () => {
     expect(Math.max(...backs.map((p) => Math.abs((e[0] - c[0]) * (p[1] - c[1]) - (e[1] - c[1]) * (p[0] - c[0])) / cl))).toBeLessThan(0.01);
   });
   test('the start court\'s straight flights take the court\'s tint too', () => {
-    const d = JSON.parse(fs.readFileSync(new URL('../src/lab/kit-opening.json', import.meta.url), 'utf8'));
-    const { plan } = scenes[0];
+    const d = oldCourt, plan = oldPlan;
     const court = d.instances.filter((i: { p: string; x: number; y: number; style?: string }) => i.p.startsWith('connector.flight') && i.style !== 'ramp' && Math.hypot(i.x - 373 + 65, i.y - 233 - 40) < 30);
     expect(court.length).toBeGreaterThan(1);
     for (const f of court) expect(flightUpper(f, plan, d.floors)).toBe('cobble');

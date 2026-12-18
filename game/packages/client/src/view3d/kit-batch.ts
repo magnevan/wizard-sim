@@ -112,7 +112,7 @@ export function batchKit(kit: THREE.Group): KitBatch {
   for (const s of srcs) {
     if (instanced.has(s)) continue;
     const g = s.mesh.geometry, sig = Object.keys(g.attributes).sort().map((n) => `${n}${g.attributes[n].itemSize}`).join(',');
-    const k = `${(s.mesh.material as THREE.Material).uuid}|${sig}|${flags(s)}|${s.s.toFixed(4)}|${cellOf(s)}`;
+    const k = `${(s.mesh.material as THREE.Material).uuid}|${sig}|${flags(s)}|${s.s.toFixed(4)}|${cellOf(s)}|${s.mesh.layers.mask}`;
     let l = merge.get(k); if (!l) merge.set(k, (l = [])); l.push(s);
   }
   const cards: { mesh: THREE.Mesh; near: number }[] = [];
@@ -122,6 +122,7 @@ export function batchKit(kit: THREE.Group): KitBatch {
     const mesh = merged(list, slot);
     if (leaves) cards.push({ mesh, near });
     else if ((mesh.material as THREE.Material).userData.drawLate) mesh.renderOrder = LATE;
+    mesh.layers.mask = list[0].mesh.layers.mask;   // (a ramp's slab is baked into the ground cache)
     group.add(mesh); stats.merged++;
   }
   // the leaves go before everything else solid, the nearest batch first (nearFirst)

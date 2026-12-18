@@ -11,7 +11,7 @@
  * Two pictures per tile, in one 8-bit texture (the cache's samplers count against the laid stones' shader, already at
  * its 16 texture units, so one sampler and the table in uniforms): colour in the lower half (square-root encoded over
  * 0..2, A the floor's height in 0.25 u steps, so a pixel under another floor never takes its colour) and aux in the
- * upper (RG a laid stone's bevel normal, B the sheen's strength, A wet sand), or on the meadow (R) how much the stamped
+ * upper (RG a laid stone's bevel normal, B the sheen's strength or 1 on a laid stone, A wet sand), or on the meadow (R) how much the stamped
  * tufts lightened or darkened it, so the margin grass can take the lawn's colour without them.
  * why: code/2026-12-03-ground-cache
  */
@@ -23,6 +23,24 @@ export const BAKE_LAYER = 7;
 const T = 4;
 /** Slots across and down: 72 x 52 u, room for the 30 u view (about 50 u wide at its far edge, 32 u deep) and a walk's worth round it (an even count). */
 const NX = 18, NZ = 13;
+
+/** A costly floor's material to the short one that only reads the cache (kit-render.ts triplanar). */
+export const BAKED_ONLY = new WeakMap<THREE.Material, THREE.Material>();
+/**
+ * Draw a costly floor in two passes: the mesh itself in the short material, which leaves out every pixel the cache
+ * doesn't hold, then a child in the floor's own material for just those (the depth test drops the rest, so it must draw
+ * second: the short material is made first, and three sorts by material id). Only the child is baked from.
+ * why: code/2026-12-18-cheaper-ground
+ */
+export function splitBaked(mesh: THREE.Mesh): void {
+  const full = mesh.material as THREE.Material, short = BAKED_ONLY.get(full);
+  if (!short) return;
+  const rest = new THREE.Mesh(mesh.geometry, full);
+  rest.name = 'ground-unbaked'; rest.receiveShadow = mesh.receiveShadow; rest.raycast = () => undefined;
+  rest.layers.enable(BAKE_LAYER);
+  mesh.material = short;
+  mesh.add(rest);
+}
 
 /** Uniforms every cached material shares (by reference). */
 export const CACHE_U = {
@@ -41,7 +59,9 @@ export const CACHE_GLSL = `
 uniform float grBkMode, grBkOn, grBkT; uniform vec2 grBkN, grBkD, grBkSize; uniform sampler2D grBkTex; uniform vec4 grBkTab[${(NX * NZ) / 2}];
 vec2 grBkUv(vec2 p) {
   if (grBkOn < 0.5 || grBkMode > 0.5) return vec2(-1.0);
-  vec2 tl = floor(p / grBkT), slot = mod(tl, grBkN);
+  // (the slot by hand, rounded from half a tile in: mod() of an exact multiple can come out as the divisor itself, 13 for
+  // row 26, past the table, so that whole row of tiles misses. why: code/2026-12-18-cheaper-ground)
+  vec2 tl = floor(p / grBkT), slot = tl - grBkN * floor((tl + 0.5) / grBkN);
   int s = int(slot.y * grBkN.x + slot.x);
   vec4 t2 = grBkTab[s / 2];
   if (any(notEqual((s & 1) == 0 ? t2.xy : t2.zw, tl))) return vec2(-1.0);

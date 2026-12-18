@@ -921,23 +921,25 @@ function wall(g: THREE.Group, L: number, h: number, low: number, v?: string, doo
 /** Makers for classes of piece drawn by code outside this module (the map editor's buildings), by the class in an instance's `p`. */
 const MAKERS: Record<string, (it: Inst) => THREE.Group | null> = {};
 export function setPieceMaker(cls: string, make: (it: Inst) => THREE.Group | null) { MAKERS[cls] = make; }
+/** Each shaded set piece's ground shade radius (u), from shadeRadii; 0: none. */
+const SHADE_R = new Map<Inst, number>();
+/** A shade cut below this share of its own radius is dropped. */
+const SHADE_MIN = 0.35;
 /**
- * Each shaded set piece's ground shade radius (u): its own `shade`, cut to half the way to the nearest other one so two
- * never overlap (the discs are see-through and stack: a wood's overlapping discs went near-opaque navy). One left
- * under SHADE_MIN of its own is dropped. Filled by buildKit.
+ * Fills SHADE_R: each shaded set piece's own `shade`, cut to half the way to the nearest other one at about its height
+ * so two never overlap (the discs are see-through and stack: a wood's overlapping discs went near-opaque navy).
  * why: code/2026-12-18-camera-side-ground
  */
-const SHADE_R = new Map<Inst, number>();
-const SHADE_MIN = 0.35;
 function shadeRadii(instances: readonly Inst[]) {
   SHADE_R.clear();
   const own = instances.flatMap((it) => { const sh = KIT_PIECES[it.p]?.shade; return sh ? [{ it, r: (sh / 2) * M * (it.scale ?? 1) }] : []; });
   // neighbours by a coarse grid, so a map of hundreds of trees isn't n squared
   const C = 16, grid = new Map<string, typeof own>();
   for (const o of own) { const k = `${Math.floor(o.it.x / C)},${Math.floor(o.it.y / C)}`; (grid.get(k) ?? grid.set(k, []).get(k)!).push(o); }
+  const maxR = Math.max(0, ...own.map((o) => o.r));
   for (const o of own) {
     let r = o.r;
-    const gx = Math.floor(o.it.x / C), gy = Math.floor(o.it.y / C), reach = Math.ceil((2 * o.r) / C);
+    const gx = Math.floor(o.it.x / C), gy = Math.floor(o.it.y / C), reach = Math.ceil((o.r + maxR) / C);
     for (let j = -reach; j <= reach; j++) for (let i = -reach; i <= reach; i++) for (const q of grid.get(`${gx + i},${gy + j}`) ?? []) {
       if (q === o || Math.abs(q.it.h - o.it.h) > 2) continue;
       const d = Math.hypot(q.it.x - o.it.x, q.it.y - o.it.y);

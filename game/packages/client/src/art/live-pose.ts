@@ -25,10 +25,10 @@ export function variantOf(who: number, swing: number, n: number): number {
 
 /**
  * A flinch (the ally soldier's Hit_Reaction, output/guard/attack-clips.glb): the clip's recoil, from the hands flung up
- * (0.45 s) to the body back and settling (1.3), played HURT.rate times fast, crossfading in from the standing pose over
- * HURT.in s and back out over HURT.out. Its whole length on the game's clock is HURT_S.
+ * (0.45 s) to the body back and settling (1.3), played HURT.rate times fast, blended in and out over the half-life
+ * HURT.hl (s). Its whole length on the game's clock is HURT_S.
  */
-const HURT = { from: 0.45, to: 1.3, rate: 1.6, in: 0.06, out: 0.18 };
+const HURT = { from: 0.45, to: 1.3, rate: 1.6, hl: 0.05 };
 export const HURT_S = (HURT.to - HURT.from) / HURT.rate;
 /** After an attack's hit: its follow-through plays this long before a moving body's legs take over, over BLEND (s). */
 const FOLLOW = 0.25, BLEND = 0.3;
@@ -380,30 +380,33 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
     if (s.spd > 0) return { move: legs, t: step(legs), face, flash, seat, props };
     return { move: 'walk', t: 0, face, flash, seat, props, ...turnSteps };
   }
-  // a flinch: on a model that has one, a full hit taken while not winding up a blow of its own (a swing already struck
-  // gives way to it); the legs keep walking under it
-  if (s.hurtT === s.hurtT && meta.clips.hurt && !(s.hitT < 0)) {
-    const k = Math.min(1, s.hurtT / HURT.in, (HURT_S - s.hurtT) / HURT.out), w = k * k * (3 - 2 * k);
-    return { move: 'hurt', t: HURT.from + s.hurtT * HURT.rate, face, flash, ...under, move2: s.spd > 0 ? legs : 'walk', t2: s.spd > 0 ? step(legs) : 0, w2: 1 - w };
+  // a model with a flinch blends between its moves (model-pose blendPose), so the flinch neither pops in over a swing
+  // nor snaps back out of it
+  const body = bodyPose();
+  return meta.clips.hurt ? { ...body, hl: HURT.hl } : body;
+  function bodyPose(): LivePose {
+    // a flinch: on a model that has one, from a full hit taken after its own blow's contact (bodies-track starts none in
+    // a wind-up, and a new wind-up takes over from it); the legs keep walking under it
+    if (s.hurtT === s.hurtT && meta.clips.hurt && !(s.hitT < s.hurtT)) return { move: 'hurt', t: HURT.from + s.hurtT * HURT.rate, face, flash, ...under };
+    if ((s.hitT === s.hitT || s.hold > 0) && meta.attacks.length) {
+      const a = meta.attacks[variantOf(who, s.swing, meta.attacks.length)];
+      const cut = a.cut, gap = cut ? cut[1] - cut[0] + 1 / meta.fps : 0;
+      // time on the clip with the cut hold taken out, then back to clip time
+      const kept = (t: number) => (cut && t > cut[1] ? t - gap : t);
+      const u = kept(a.hit) + (s.hold > 0 ? 1 / meta.fps : s.hitT);
+      const t = Math.max(a.first, cut && u >= cut[0] ? u + gap : u);
+      // the game creeps a goblin forward through its recovery: once the follow-through is done and it moves, its legs
+      // take over (a crossfade into the walk), so it doesn't slide on the attack's planted feet
+      const k = s.spd > 0 && s.hitT > FOLLOW ? Math.min(1, (s.hitT - FOLLOW) / BLEND) : 0;
+      const w2 = k * k * (3 - 2 * k);
+      if (t <= a.last && w2 < 1) return { move: a.clip, t, face, flash, ...(w2 > 0 ? { move2: legs, t2: step(legs), w2 } : {}) };
+      // past its last frame (a clip cut short, like the shieldbearer's thrust): ease into the legs instead of snapping
+      const out = w2 < 1 ? after(a.clip, a.last, t - a.last) : null;
+      if (out) return out;
+    }
+    if (s.spd > 0) return { move: legs, t: step(legs), face, flash };
+    return { move: 'walk', t: 0, face, flash, ...turnSteps };
   }
-  if ((s.hitT === s.hitT || s.hold > 0) && meta.attacks.length) {
-    const a = meta.attacks[variantOf(who, s.swing, meta.attacks.length)];
-    const cut = a.cut, gap = cut ? cut[1] - cut[0] + 1 / meta.fps : 0;
-    // time on the clip with the cut hold taken out, then back to clip time
-    const kept = (t: number) => (cut && t > cut[1] ? t - gap : t);
-    const u = kept(a.hit) + (s.hold > 0 ? 1 / meta.fps : s.hitT);
-    const t = Math.max(a.first, cut && u >= cut[0] ? u + gap : u);
-    // the game creeps a goblin forward through its recovery: once the follow-through is done and it moves, its legs
-    // take over (a crossfade into the walk), so it doesn't slide on the attack's planted feet
-    const k = s.spd > 0 && s.hitT > FOLLOW ? Math.min(1, (s.hitT - FOLLOW) / BLEND) : 0;
-    const w2 = k * k * (3 - 2 * k);
-    if (t <= a.last && w2 < 1) return { move: a.clip, t, face, flash, ...(w2 > 0 ? { move2: legs, t2: step(legs), w2 } : {}) };
-    // past its last frame (a clip cut short, like the shieldbearer's thrust): ease into the legs instead of snapping
-    const out = w2 < 1 ? after(a.clip, a.last, t - a.last) : null;
-    if (out) return out;
-  }
-  if (s.spd > 0) return { move: legs, t: step(legs), face, flash };
-  return { move: 'walk', t: 0, face, flash, ...turnSteps };
 }
 
 /** A multiply tint for a model's statuses (the code rigs paint them on the body): on a Pixi sprite, or into the 3D materials. */

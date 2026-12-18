@@ -177,7 +177,8 @@ export class BodyTrack {
         // flashes they keep burning goblins ghost-white
         this.flashSoft[e.who] = t - this.flashT[e.who] < 0.35 || b.burn[e.who] > 0 ? 1 : 0;
         this.flashT[e.who] = t;
-        if (!this.flashSoft[e.who] && !e.dot && !(t - this.hurtAt[e.who] < HURT_S)) this.hurtAt[e.who] = t;
+        // a flinch: never in the body's own wind-up (its blow would skip its contact), nor over one still playing
+        if (!this.flashSoft[e.who] && !e.dot && !(t - this.hurtAt[e.who] < HURT_S) && !(hitT(w, e.who) < 0)) this.hurtAt[e.who] = t;
         // the recoil: away from who dealt it (a burn's ticks and hits from the world don't push); a repeat only nudges
         const src = e.src ?? -1;
         if (!e.dot && src >= 0 && src !== e.who && b.kind[src]) {
@@ -306,7 +307,7 @@ export class BodyTrack {
     }
     s.aimed = kind === 'wizard' && seat && w.seats.weapon[i] === EL.ice && bowDrawn(w, i) ? 1 : 0;
     const fa = t - this.flashT[i];
-    const ha = t - this.hurtAt[i];
+    const ha = t - this.hurtAt[i] - this.stops.victimLag(i, t);   // held still through a hit-stop, as the recoil
     s.hurtT = ha >= 0 && ha < HURT_S ? ha : NaN;
     s.flash = fa < 0 ? 0 : this.flashSoft[i] ? (fa < 0.08 ? 4 : 0) : fa < 0.05 ? 16 : fa < 0.1 ? 9 : fa < 0.18 ? 4 : 0;
     s.dead = b.downed[i] ? 1 : b.down[i] > 0 ? 0.7 : 0;

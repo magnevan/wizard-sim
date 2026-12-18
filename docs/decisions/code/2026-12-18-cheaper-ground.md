@@ -17,6 +17,6 @@ topic: 3D view
 - Ramp slabs are split and baked too; `batchKit` keeps meshes on different layers apart. The aux picture's B says a laid stone lies there, so a flat stone on a ramp is lit as before.
 - `clDrift` passes over cells and masses too far across the sun to reach the point. The masses it keeps are worked out as before.
 
-Old against new in separate runs on the slowed laptop, the ground's GPU time: B-07 14.4 to 9.4 ms, A-20 5.2 to 3.7, B-02 6.6 to 4.7, B-13 7.9 to 5.7; S-02 is lower too, but its old time ran from 11.7 to 19.7. Whole-frame times were too noisy to show a change. The picture changes only where ground that was drawn live is now baked (slightly softer fine lines, and grass cards there take their root colour from the bake, as elsewhere).
+Main against this change in separate runs on the slowed laptop, the ground's GPU time: S-02 19.7 to 8.5 ms, A-20 5.1 to 3.3, B-02 6.4 to 4.9, B-13 8.2 to 5.4. The whole frame went from 64 to 48 ms at S-02 and 2 to 4 ms down at A-20 and B-02; B-13's showed no change over the runs' noise. The picture changes only where ground that was drawn live is now baked (slightly softer fine lines, and grass cards there take their root colour from the bake, as elsewhere).
 
 **Consequences.** Each costly floor is one more draw call. A floor mesh's `material` is the short one; its own is on the child `ground-unbaked`.

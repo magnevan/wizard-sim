@@ -273,6 +273,7 @@ function cliffLedges(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial 
   }`);
   };
   m.customProgramCacheKey = () => `cliff-ledges${JSON.stringify(CLIFF_LEDGE)}`;
+  m.userData.drawLate = true;   // lawns and roads hide much of it (kit-batch.ts)
   return m;
 }
 /** Load the fitted models once (skip it for pure greybox). */

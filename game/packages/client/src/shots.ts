@@ -90,10 +90,10 @@ const SHOTS: Record<string, Shot> = {
   'folk-field': { room: 'infirmary', wiz: [[32, 40], [34, 41]], gob: [], face: 0.75 },
   'folk-road': { room: 'infirmary', wiz: [[156, 75], [158, 75.5]], gob: [], face: 0.75 },
   // an ally soldier set on by three goblins on the plaza, a wizard's Life beam on him 80 ticks in (sim spawn.ts spawnAlly)
-  // the same fight with no heal on him (the wizard heals itself: a cast gives the shot its __advance), for filming his
+  ally: { wiz: [[95, 94.5], [100.5, 94]], gob: [[92.5, 90], [97.5, 89.5], [95, 87.5]], ally: [[95, 90]], face: 0.75, spell: 'life+life/force', at: [95, 90], ticks: 80 },
+  // the ally fight above with a fourth goblin and no heal on him (the wizard heals itself: a cast gives the shot its __advance), for filming his
   // blows, flinches and fall (scripts/ally-film.mjs)
   'ally-fight': { wiz: [[95, 96], [130, 100]], gob: [[92.5, 90], [97.5, 89.5], [95, 87.5], [93, 87.8]], ally: [[95, 90]], face: 0.75, spell: 'life/self', at: [95, 96], ticks: 1 },
-  ally: { wiz: [[95, 94.5], [100.5, 94]], gob: [[92.5, 90], [97.5, 89.5], [95, 87.5]], ally: [[95, 90]], face: 0.75, spell: 'life+life/force', at: [95, 90], ticks: 80 },
   // a three-rune Frost ring among goblins on the plaza, just after it went off (with ?clip=1, a film: scripts/cold3d-clips.mjs)
   cold: { wiz: [[95, 95], [106, 99]], gob: [[90.5, 91], [95, 90], [99.5, 91.5], [92, 98.5], [99, 98]], face: 0.75, spell: 'cold+cold+cold/area', at: [95, 95], ticks: 36 },
 };

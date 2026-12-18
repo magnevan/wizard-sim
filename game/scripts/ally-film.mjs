@@ -1,5 +1,5 @@
 // usage: node scripts/ally-film.mjs [out-dir] [--gpu] [--cam 12] [--every 4] [--ticks 600]
-// The ally soldier fighting three goblins (index.html ?shot=ally-fight), a frame every `every` ticks: his swings,
+// The ally soldier fighting four goblins (index.html ?shot=ally-fight), a frame every `every` ticks: his swings,
 // flinches and fall, to check his clips at play zoom. Frames: <out-dir>/fNNN.png (default shots/ally-film).
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';

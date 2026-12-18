@@ -60,7 +60,7 @@ const canAct = (w: World, i: number) => !w.bodies.stun[i] && !w.bodies.frozen[i]
 function isPrey(w: World, i: number, t: number): boolean {
   const b = w.bodies, k = b.kind[t];
   if (b.kind[i] === KIND.ally) return k === KIND.enemy && b.hp[t] > 0 && !ARCHETYPES[b.arch[t]].passive;
-  return (k === KIND.wizard && !b.downed[t]) || k === KIND.ally;
+  return (k === KIND.wizard && !b.downed[t]) || (k === KIND.ally && b.hp[t] > 0);
 }
 
 /** The nearest body i can fight (isPrey); an ally looks only as far as its sight. -1: none. */
@@ -100,6 +100,8 @@ function strike(w: World, src: number, t: number, dmg: number, knock: number, dx
   }
   b.hp[t] -= d;
   b.lastHit[t] = w.clock[0];
+  // an ally's blow is what an enemy dies of: plain, physical, along the blow (the view picks the death from these)
+  if (b.kind[src] === KIND.ally) { b.lastEl[t] = EL.earth; b.lastMix[t] = 0; b.lastKind[t] = HIT_KIND.melee; b.lastDX[t] = dx; b.lastDY[t] = dy; }
   addKnock(w, t, dx, dy, knock);
   if (burn && !(t < MAX_SEATS && unburnable(w, t))) ignite(w, t, 18, src, T(3));
   w.events.push({ tick: w.clock[0], kind: 'hit', who: t, x: b.x[t], y: b.y[t], amount: d, look: 0 });

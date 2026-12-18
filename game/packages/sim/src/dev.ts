@@ -34,7 +34,7 @@ export function devHeal(w: World, seat: number): void {
 
 export function devClearEnemies(w: World): void {
   const b = w.bodies;
-  for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy) b.kind[i] = KIND.none;
+  for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy || b.kind[i] === KIND.ally) b.kind[i] = KIND.none;
   for (let p = 0; p < MAX_PORTALS; p++) w.enc.left[p] = 0;
 }
 

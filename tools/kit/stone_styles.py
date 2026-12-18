@@ -23,6 +23,13 @@ and the shader's weathered half (kit-stones.ts) reads `look` as two vec4s:
 Every style keeps its bare holes few (`gone` in `wear`, tess_layout.WEAR) and its stones close in value with gentle hue
 variation (why: code/2026-12-16-calmer-roads).
 
+`inlay` (optional): a big field of the style (one laid piece of `min_area` u2 or more) is not left an even field of
+stones: a band of pale dressed stone `w` u wide frames it `border` u in from its edge, bands cross it about every
+`every` u along its long and short axes (centred on its middle, none nearer the frame than a third of that), and a
+round medallion (`ring` u across the middle) sits where two cross, unless something stands there. tess_layout.py
+inlays() lays them; the shader paints them by the stone's kind `k` (kit-stones.ts). (#281, the battery court's Astra
+repaint; why: code/2026-12-18-inlay-bands)
+
 `fray` (optional) lists the floors it frays into at its edge (else tess_layout.LAWNS: lawn and meadow); the client
 must fray into the same ground (stone-styles.ts `fray`). `round` (optional) is how far a stone's corners are rounded, as a share of its shorter half-size (tess_proof.ROUND,
 0.3, otherwise). `weathered` itself stays in tess_proof.py and tess_layout.py; the client's half of this table is
@@ -43,7 +50,7 @@ STYLES = {
     # it; it frays into the shore's sand, not the lawn
     'coast': dict(
         lay=dict(a=0.46, b=0.34, vary=0.3, sizes=[0.6, 0.8, 1.0, 1.2, 1.5], joint=0.055, bevel=0.05, relax=5,
-                 pal=[(170, 150, 124), (158, 140, 118), (176, 158, 130), (152, 138, 114), (166, 146, 122), (174, 156, 132)],
+                 pal=[(178, 142, 102), (166, 132, 96), (184, 150, 110), (160, 128, 94), (174, 138, 100), (182, 148, 108)],
                  jointc=(184, 164, 124), tone=0.08, sheet='weathered', grain=0.95),
         wear=dict(edge=1.6, patch=3.0, dirt=0.78, loose=0.025, gone=0.6), fray=('sand',),
         look=[0.4, 1.6, 0.7, 1.4, 0.9, 0.7, 1.0, 0.06, 0.9, 0.25, 0.8, 0.8]),
@@ -63,7 +70,9 @@ STYLES = {
                  pal=[(157, 131, 140), (146, 123, 134), (167, 140, 146), (140, 119, 130), (155, 127, 138), (163, 137, 146)],
                  jointc=(110, 94, 96), tone=0.11, sheet='sett', grain=0.8, round=0.22),
         wear=dict(edge=0.6, patch=6.0, dirt=0.99, loose=0.0),
-        look=[0.35, 0.4, 0.6, 0.5, 0.15, 1.0, 0.7, 0.06, 0.15, 0.25, 0.2, 0.3]),
+        look=[0.35, 0.4, 0.6, 0.5, 0.15, 1.0, 0.7, 0.06, 0.15, 0.25, 0.2, 0.3],
+        # a big field of it is framed and crossed by bands of pale dressed stone, medallions where they cross (#281)
+        inlay=dict(min_area=800, border=4.0, every=16.0, w=0.9, ring=1.5)),
     # an overgrown ruin: old warm stones of every size (the moss gives the green, not the stone: test_warm_palettes.py),
     # sunk in moss and grass, many gone
     'ruin': dict(
@@ -75,7 +84,7 @@ STYLES = {
     # village cobbles: small rounded river stones in warm mixed colours, packed in earth
     'cobbles': dict(
         lay=dict(a=0.19, b=0.16, vary=0.3, sizes=[0.75, 1.0, 1.0, 1.25], joint=0.04, bevel=0.06, relax=5,
-                 pal=[(164, 140, 118), (150, 136, 124), (170, 152, 128), (148, 130, 114), (156, 148, 134), (166, 142, 116)],
+                 pal=[(168, 140, 112), (156, 134, 116), (174, 150, 122), (154, 128, 108), (160, 142, 124), (170, 142, 112)],
                  jointc=(110, 92, 72), tone=0.1, sheet='weathered', grain=0.7, round=0.85),
         wear=dict(edge=1.2, patch=3.5, dirt=0.86, loose=0.01, gone=0.6),
         look=[0.5, 1.2, 0.8, 0.6, 0.7, 0.0, 1.0, 0.08, 0.6, 0.6, 0.3, 0.6]),

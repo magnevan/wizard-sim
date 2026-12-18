@@ -10,7 +10,8 @@ game/content/generated/layouts/<scene>-stones.json:
   {"fp": fingerprint, "v": 1, "mats": {mat: how its stones are painted (tess_proof.LAY)}, "stones": [{"m": mat, "h": metres, "q": [[x, y], ...], "r": u, "c": [x, y], "t": radians, "a": u, "b": u}]}
 Each stone's outline is q drawn out by r with round corners (its cut drawn in by half a joint plus r, so the shader
 gets exact rounded corners as distance to q minus r); c, t, a, b are its middle, row direction and half-sizes, for its
-grain; a weathered stone also has its wear w, and a missing one (a hole, x: 1) has no outline (WEAR, below). Every floor of a laid material (tess_proof.LAY: road, cobble, weathered) is laid per height and per connected piece, so a
+grain; a band or medallion stone of an inlay has its kind k (1 dressed stone, 2 a medallion's boss: inlays(), below);
+a weathered stone also has its wear w, and a missing one (a hole, x: 1) has no outline (WEAR, below). Every floor of a laid material (tess_proof.LAY: road, cobble, weathered) is laid per height and per connected piece, so a
 step between two terraces is an edge the rows follow, and paving beside a road stops at the kerb's back. A building
 (a set piece kit.json marks "paving": "edge") is an edge too: its floor is laid up to the base of its model
 (model_base.py), drawn in by INSET so the stones run a little under its walls, never under the whole building.
@@ -168,6 +169,102 @@ def thresholds(ps):
     return out, courses
 
 
+# Inlays (#281): a big field of a style with `inlay` (stone_styles.py) is framed and crossed by bands of pale dressed
+# stone, with a round medallion where two bands cross: carved out of the field like a threshold course and laid as long
+# stones (k 1) and a ring of segments round a boss (k 1 and k 2), which the shader paints by k (kit-stones.ts).
+# why: code/2026-12-18-inlay-bands
+INLAY_SEGS = 10      # stones round a medallion's ring
+INLAY_CLEAR = 2.5    # u: no medallion where a piece stands within this of the ring
+
+
+def inlays(ps, scene_data):
+    """ps with the bands and medallions carved out of every big field of an inlaid style, and their stones."""
+    import math
+    standing = [(float(i['x']), float(i['y'])) for i in scene_data.get('instances', [])
+                if str(i.get('p', '')).startswith(('setpiece.', 'building.', 'dress.', 'vignette.')) and 'x' in i]
+    out, extra = [], []
+    for m, h, g in ps:
+        cfg = stone_styles.STYLES.get(m, {}).get('inlay')
+        if not cfg or g.area < cfg['min_area']:
+            out.append((m, h, g)); continue
+        w, ring, every = cfg['w'], cfg['ring'], cfg['every']
+        rect = g.minimum_rotated_rectangle; cs = list(rect.exterior.coords)
+        e0 = (cs[1][0] - cs[0][0], cs[1][1] - cs[0][1]); e1 = (cs[2][0] - cs[1][0], cs[2][1] - cs[1][1])
+        if math.hypot(*e1) > math.hypot(*e0): e0, e1 = e1, e0
+        th = math.atan2(e0[1], e0[0]); ux, uy = math.cos(th), math.sin(th); vx, vy = -uy, ux
+        frame = g.buffer(-cfg['border'], join_style=2)
+        if frame.is_empty or frame.geom_type != 'Polygon':
+            out.append((m, h, g)); continue
+        c = frame.centroid
+        loc = [((x - c.x) * ux + (y - c.y) * uy, (x - c.x) * vx + (y - c.y) * vy) for x, y in frame.exterior.coords]
+        (s0, s1), (t0, t1) = [(min(q[k] for q in loc), max(q[k] for q in loc)) for k in (0, 1)]
+        keep = every / 3
+        offs = lambda lo, hi: [k * every for k in range(-int(hi / every) - 1, int(-lo / every) + 2) if lo + keep <= k * every <= hi - keep]
+        P = lambda s, t: (c.x + s * ux + t * vx, c.y + s * uy + t * vy)
+        lines = [LineString([P(s0 - 1, t), P(s1 + 1, t)]).intersection(frame) for t in offs(t0, t1)] + \
+                [LineString([P(s, t0 - 1), P(s, t1 + 1)]).intersection(frame) for s in offs(s0, s1)]
+        lines = [seg for ln in lines for seg in getattr(ln, 'geoms', [ln]) if seg.geom_type == 'LineString' and seg.length > 2]
+        border = LineString(frame.exterior.coords)
+        cross = [P(s, t) for s in offs(s0, s1) for t in offs(t0, t1)]
+        discs = [Point(p) for p in cross if g.buffer(-ring).contains(Point(p))
+                 and all(math.hypot(p[0] - x, p[1] - y) > ring + INLAY_CLEAR for x, y in standing)]
+        disc = unary_union([d.buffer(ring / 2 + w + 0.03, 32) for d in discs]) if discs else Polygon()   # (the ring's own edge: no gap of ground round it)
+        taken = [disc]; st = []
+        for ln in [border] + lines:
+            for run in straight_runs(ln):
+                st += _inlay_run(m, h, run, w, taken)
+        for d in discs: st += _medallion(m, h, d, ring, w)
+        bands = unary_union([ln.buffer(w / 2, cap_style=2, join_style=2) for ln in [border] + lines] + [disc])
+        rest = g.difference(bands.buffer(0.01, join_style=2))
+        for part in getattr(rest, 'geoms', [rest]):
+            if part.geom_type == 'Polygon' and part.area > 1.0: out.append((m, h, part))
+        extra.append((m, h, st))
+    return out, extra
+
+
+def _inlay_run(m, h, ln, w, taken):
+    """One straight run of a band: long stones centred on the line, w wide, none over what's already laid."""
+    import math
+    L = T.LAY[m]; out = []; n = ln.length; at = 0.0
+    while at < n - 0.3:
+        step = min(1.6, n - at)
+        if n - at - step < 0.9: step = n - at
+        p0, p1 = ln.interpolate(at), ln.interpolate(at + step); at += step
+        dx, dy = p1.x - p0.x, p1.y - p0.y; k = math.hypot(dx, dy) or 1.0; nx, ny = -dy / k * w / 2, dx / k * w / 2
+        rect = Polygon([(p0.x + nx, p0.y + ny), (p1.x + nx, p1.y + ny), (p1.x - nx, p1.y - ny), (p0.x - nx, p0.y - ny)])
+        g = rect.difference(taken[0])
+        if g.is_empty or g.geom_type != 'Polygon' or g.area < 0.2: continue
+        taken[0] = taken[0].union(rect)
+        out += _stone(m, h, g, L, math.atan2(dy, dx), step / 2, w / 2, 1)
+    return out
+
+
+def _medallion(m, h, d, ring, w):
+    """A round medallion: a ring of INLAY_SEGS dressed stones w wide round a boss of warmer stone, ring u across."""
+    import math
+    L = T.LAY[m]; out = []; r0, r1 = ring / 2, ring / 2 + w
+    for i in range(INLAY_SEGS):
+        a = [2 * math.pi * (i + f) / INLAY_SEGS for f in (0, 0.5, 1)]
+        q = [(d.x + r1 * math.cos(t), d.y + r1 * math.sin(t)) for t in a] + [(d.x + r0 * math.cos(t), d.y + r0 * math.sin(t)) for t in reversed(a)]
+        mid = a[1]
+        out += _stone(m, h, Polygon(q), L, mid + math.pi / 2, math.pi * r1 / INLAY_SEGS, w / 2, 1)
+    out += _stone(m, h, Polygon([(d.x + r0 * math.cos(2 * math.pi * k / 12), d.y + r0 * math.sin(2 * math.pi * k / 12)) for k in range(12)]), L, 0.0, r0, r0, 2)
+    return out
+
+
+def _stone(m, h, g, L, t, a, b, kind):
+    """g as one written stone of kind k (its core drawn in by half a joint, corners a little rounded)."""
+    r = min(0.06, min(a, b) * 0.3)
+    core = g.buffer(-(L['joint'] / 2 + r), join_style=2)
+    if core.is_empty or core.geom_type != 'Polygon': return []
+    core = core.simplify(0.002); q = list(core.exterior.coords)[:-1]
+    if len(q) > 12: core = core.simplify(0.03); q = list(core.exterior.coords)[:-1]
+    if len(q) < 3 or len(q) > 12: return []
+    c = g.centroid
+    return [dict(m=m, h=h, q=[[round(x, 3), round(y, 3)] for x, y in q], r=round(r, 3), c=[round(c.x, 3), round(c.y, 3)],
+                 t=round(t, 3), a=round(a, 3), b=round(b, 3), w=0.0, k=kind)]
+
+
 def course_stones(m, h, band, ln, seed):
     """One course: long stones side by side along the meeting line, each as deep as the band."""
     rr = np.random.default_rng(seed); out = []; taken = [Polygon()]
@@ -247,6 +344,7 @@ def lay_scene(name, data, force=False, log=print):
     again only when it or the pattern's code changed: its stones are kept in the file under a key made of both, so an
     edit re-lays only the pieces it touched. Returns {"path", "laid", "kept"} (path None with no laid floors)."""
     ps, courses = thresholds(pieces(data))
+    ps, inlaid = inlays(ps, data)
     out = os.path.join(OUT_DIR, f'{name}-stones.json')
     if not ps:
         if os.path.exists(out): os.remove(out)
@@ -276,6 +374,8 @@ def lay_scene(name, data, force=False, log=print):
     for m, h, band, ln in courses:   # the threshold courses (cheap: laid every time)
         st = course_stones(m, h, band, ln, int(hashlib.md5(f'{m}{h}{ln.wkt[:200]}'.encode()).hexdigest()[:8], 16))
         allst += st; parts.append([hashlib.md5(f'course|{m}|{h}|{ln.wkt}'.encode()).hexdigest()[:16], len(st)])
+    for m, h, st in inlaid:   # the inlays' bands and medallions (cheap: laid every time)
+        allst += st; parts.append([hashlib.md5(f'inlay|{m}|{h}|{len(st)}'.encode()).hexdigest()[:16], len(st)])
     os.makedirs(OUT_DIR, exist_ok=True)
     mats = {m: {k: T.LAY[m][k] for k in ('pal', 'jointc', 'tone', 'bevel', 'joint', 'sheet')} | {'grain': T.LAY[m].get('grain', 0.7)} | ({'look': LOOK[m]} if m in LOOK else {}) for m in LAID if m in ('road', 'cobble', 'weathered') or any(pm == m for pm, _, _ in ps)}   # (a style only where it's laid)
     tmp = out + '.tmp'   # (written whole, then swapped in: the editor's server may be reading it)

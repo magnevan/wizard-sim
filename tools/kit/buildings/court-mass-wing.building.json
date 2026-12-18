@@ -1,0 +1,54 @@
+{
+ "schema": 1,
+ "name": "court-mass-wing",
+ "cell": 1.2,
+ "notes": "Court massing (2026-12-18): a plain grey range 5 cells (6 m) deep, stood with its own length and storeys (3.4 m each): the 45 degree wings and the west road's range. No detailing.",
+ "range": {
+  "stretch": [
+   -5,
+   5
+  ],
+  "storey": 3.4,
+  "storeys": 1
+ },
+ "volumes": [
+  {
+   "id": "m",
+   "name": "range",
+   "poly": [
+    [
+     -5,
+     -2.5
+    ],
+    [
+     5,
+     -2.5
+    ],
+    [
+     5,
+     2.5
+    ],
+    [
+     -5,
+     2.5
+    ]
+   ],
+   "base": 0,
+   "top": 3.4,
+   "roof": {
+    "kind": "hip",
+    "pitch": 45,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.3,
+    "verge": 0.25,
+    "thick": 0.2
+   },
+   "paint": {
+    "w:walls": "grey stone",
+    "w:gable": "grey stone",
+    "r:roof": "dark slate"
+   }
+  }
+ ]
+}

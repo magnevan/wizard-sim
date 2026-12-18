@@ -164,7 +164,7 @@ const contactMat = new THREE.ShaderMaterial({
         o += clamp((heightAt(p + d * 0.9) - y) / 1.4, 0.0, 1.0) * 0.6 + clamp((heightAt(p + d * 2.2) - y) / 3.0, 0.0, 1.0) * 0.4;
       }
       // open: not shut in by built walls on most sides (a court), where trees out of view may shade
-      // (and on a lawn, or a path within about 8 u of one: a plaza or a court's paving stays clean)
+      // (and on a lawn, or a path within about 8 u of one; a plaza or a court's paving takes a lesser share in kit-ground.ts leafShade)
       // (the ring turned by a random angle at each texel: a fixed ring hits a thin wall only along lines parallel to it,
       // which drew pale streaks in the drift shade; turned, the misses are fine noise that the shade's blur takes out)
       float shut = 0.0, lawn = lawnAt(p), jt = fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453) * 0.7854;

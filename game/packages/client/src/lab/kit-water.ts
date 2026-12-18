@@ -236,7 +236,8 @@ vec2 wWind() { return wStream > 0.5 ? wDir : vec2(0.82, 0.57); }`;
         float crestN = -wWaves(xm, wt, wWind(), footM, 0.0).w / 0.21;      // the long waves' Laplacian against its peak: crests near 1
 
         // colour by depth: the bed seen through Beer-Lambert water, the water's own colour scattered in as the light goes
-        float depthM = 0.12 + max(d, 0.0) * ${fl(1 / U_PER_M)} * ${fl(L.slope)};
+        // a stream runs between steep banks (a gorge, a cut channel): it deepens three times as fast off its edge
+        float depthM = 0.12 + max(d, 0.0) * ${fl(1 / U_PER_M)} * ${fl(L.slope)} * mix(1.0, 3.0, wStream * (1.0 - sandy));
         vec3 bed = mix(wShallow, wSand, sandy);
         float shallowBed = 1.0 - smoothstep(0.4, 3.0, d);
         bed += causticLace(cp, t * 0.8, cFoot) * ${fl(L.caustic)} * shallowBed * sandy;   // a sandy bed keeps the old lace
@@ -257,23 +258,26 @@ vec2 wWind() { return wStream > 0.5 ? wDir : vec2(0.82, 0.57); }`;
         float cpatch = 0.4 + 0.6 * smoothstep(0.25, 0.7, valueNoise(cp * 0.3 + vec2(t * 0.04, -t * 0.03)));
         web = mix(web, 0.1, smoothstep(0.25, 0.6, cqFoot)) * cpatch;
         // strongest in the shallows along the edges, fading with the distance out (depth): a faint net over the deep
-        float reach = mix(${fl(L.webDeep)}, 1.0, 1.0 - smoothstep(0.3, 2.2, d));
+        float reach = mix(${fl(L.webDeep)}, 1.0, 1.0 - smoothstep(0.3, 2.2, d * mix(1.0, 2.5, wStream * (1.0 - sandy))));
         c += vec3(1.0, 0.98, 0.84) * web * ${fl(L.web)} * (1.0 + 0.1 * mdSun.w) * reach * (1.0 - sandy);
         c *= 1.0 + 0.1 * fbm(p * 0.35 + t * 0.03, 3);                     // a broad, slow variation, so no two places match
 
         // the bright cell lines, in patches that come and go (sparse highlights, not a net over everything)
         float l1 = 1.0 - smoothstep(0.01, 0.03 + 0.7 * qFoot, wCells(q * 0.75, t * 0.5));
         float wPatch = smoothstep(0.0, 0.45, fbm(p * 0.45 + vec2(t * 0.04, -t * 0.03), 3));
-        c = mix(c, wLine, l1 * ${fl(L.lines)} * (0.12 + 0.88 * wPatch) * (1.0 - 0.5 * sandy * shallowBed));
+        c = mix(c, wLine, l1 * ${fl(L.lines)} * (0.12 + 0.88 * wPatch) * (1.0 - 0.5 * sandy * shallowBed) * (1.0 - 0.6 * wStream));   // (a stream's run fast and broken: fainter, or seen from above they marble it)
 
         // shore foam: noise against a cutoff that falls toward the shore (solid at the edge, patches further out)
         float n = valueNoise(q * 3.2 + vec2(t * 0.35, -t * 0.25)) * 0.65 + valueNoise(q * 7.0 - t * 0.5) * 0.35;
         float nl = mix(n, n * 0.45 + valueNoise(q * 13.0 + vec2(t * 0.8, t * 0.5)) * 0.55, sandy);
-        float cut = clamp(d / mix(1.3, 0.8, sandy), 0.0, 1.0) * 0.85 + mix(0.08, 0.6, sandy);
-        float foam = smoothstep(cut - 0.04, cut + 0.04, nl) * mix(1.0, 0.85, sandy) * step(0.0, d);
+        // a hard shore (wall, pier, rock): a thin band that breaks into patches from the edge, never a solid strip, with a
+        // little darker water in contact with the stone (why: code/2026-12-18-hard-shore-foam)
+        float cut = clamp(d / mix(0.7, 0.8, sandy), 0.0, 1.0) * mix(0.5, 0.85, sandy) + mix(0.42, 0.6, sandy);
+        float foam = smoothstep(cut - 0.04, cut + 0.04, nl) * mix(0.8, 0.85, sandy) * step(0.0, d);
+        c *= 1.0 - 0.22 * (1.0 - smoothstep(0.0, 0.2, d)) * (1.0 - sandy);
         // rings rolling in toward a hard shore, broken up by the same noise
-        float ring = smoothstep(0.82, 0.92, 0.5 + 0.5 * sin(d * 3.4 + t * 1.7 + w.y * 1.5)) * (1.0 - smoothstep(0.4, 2.2, d)) * smoothstep(0.36, 0.5, n);
-        foam = max(foam, ring * (1.0 - 0.8 * sandy));
+        float ring = smoothstep(0.82, 0.92, 0.5 + 0.5 * sin(d * 3.4 + t * 1.7 + w.y * 1.5)) * (1.0 - smoothstep(0.4, 2.2, d)) * smoothstep(0.45, 0.62, n);
+        foam = max(foam, ring * mix(0.6, 0.2, sandy));
         // whitecap flecks on the swell's crests, away from the shore
         float fleck = smoothstep(0.55, 0.7, valueNoise(q * 11.0 + vec2(t * 0.6, -t * 0.4)));   // broken into small flecks
         foam = max(foam, smoothstep(0.7, 0.95, crestN + 0.4 * (n - 0.5)) * fleck * ${fl(L.crest)} * smoothstep(1.2, 3.0, d));
@@ -303,7 +307,7 @@ vec2 wWind() { return wStream > 0.5 ? wDir : vec2(0.82, 0.57); }`;
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n        normal = normalize(mat3(viewMatrix) * wN);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n        totalEmissiveRadiance += wSheen * diffuseColor.a;');
   };
-  mat.customProgramCacheKey = () => 'water-toon-5';
+  mat.customProgramCacheKey = () => 'water-toon-6';
   const m = new THREE.Mesh(geo, mat);
   m.position.set(box.x0 + bw / 2, y, box.y0 + bh / 2);
   m.receiveShadow = true;

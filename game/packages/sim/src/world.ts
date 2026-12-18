@@ -13,6 +13,7 @@ import { roomHash, type Pt, type RoomDef, type Seg } from './room';
 import { createTerrain, type Terrain } from './terrain';
 import { ROOM_DEFS } from './rooms.gen';
 import type { Mode, WorldOpts } from './mode';
+import { newDirector, type Director } from './director';
 
 export const SIM_HZ = 60;
 export const DT = 1 / SIM_HZ;
@@ -62,10 +63,11 @@ export const navWindow = (d: Dims): [number, number, number] => {
   return [ww, wh, Math.max(1, Math.min(Math.round(NAV.windowSnap / CELL), ww >> 2, wh >> 2))];
 };
 
-export const KIND = { none: 0, wizard: 1, dummy: 2, enemy: 3 } as const;
+/** What a body is. An ally fights on the wizards' side (TEAM.players) with an enemy's archetype and AI (enemies.ts). */
+export const KIND = { none: 0, wizard: 1, dummy: 2, enemy: 3, ally: 4 } as const;
 export const TEAM = { players: 1, enemies: 2 } as const;
 
-/** Wizards, dummies and enemies: everything that can be hit. Seats 0-3 own bodies 0-3. */
+/** Wizards, dummies, enemies and allies: everything that can be hit. Seats 0-3 own bodies 0-3. */
 export interface Bodies {
   kind: Uint8Array;
   team: Uint8Array;
@@ -106,6 +108,8 @@ export interface Bodies {
   lastEl: Uint8Array; lastDX: Float64Array; lastDY: Float64Array;
   /** The last damaging hit's mix: 1 scald (steam), 2 freeze, 0 none. */
   lastMix: Uint8Array;
+  /** The director's group this body belongs to (director.ts; -1: none). */
+  grp: Int8Array;
   /** How the last damaging hit was delivered (HIT_KIND in hit.ts): a boulder and an earthquake kill differently. */
   lastKind: Uint8Array;
   /** Pinned (the spear's javelin): ticks left it can't walk. It can still act. */
@@ -548,6 +552,8 @@ export interface World {
   waves: Waves;
   devices: Devices;
   enc: Encounter;
+  /** The encounter director's groups and orders (director.ts). */
+  dir: Director;
   nav: Nav;
   /** Survive only (null elsewhere, so the other rooms' state, and the golden hash, are untouched). */
   run: Run | null;
@@ -571,7 +577,7 @@ function bodies(n: number): Bodies {
     arch: u8(n), ai: u8(n), aiT: i32(n), target: new Int16Array(n), lockX: f64(n), lockY: f64(n),
     holding: new Int16Array(n).fill(-1), grabHp: f64(n), heldBy: new Int16Array(n).fill(-1),
     slamX: f64(n), slamY: f64(n), slamBy: new Int16Array(n).fill(-1), slamAt: i32(n),
-    dmgMult: f64(n).fill(1), speedMult: f64(n).fill(1), downed: u8(n), burnSrc: new Int16Array(n).fill(-1), lastEl: u8(n), lastDX: f64(n), lastDY: f64(n), lastMix: u8(n), lastKind: u8(n),
+    dmgMult: f64(n).fill(1), speedMult: f64(n).fill(1), downed: u8(n), burnSrc: new Int16Array(n).fill(-1), lastEl: u8(n), lastDX: f64(n), lastDY: f64(n), lastMix: u8(n), lastKind: u8(n), grp: new Int8Array(n).fill(-1),
     root: i32(n),
   };
 }
@@ -716,6 +722,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       state: i32(4), px: f64(MAX_PORTALS), py: f64(MAX_PORTALS), arch: u8(MAX_PORTALS),
       left: i32(MAX_PORTALS), next: i32(MAX_PORTALS), total: i32(MAX_PORTALS),
     },
+    dir: newDirector(),
     nav: { win: Int32Array.from(win), origin: i32(MAX_SEATS * 2), blocked: u8(MAX_SEATS * winCells), field: i32(MAX_SEATS * winCells), timer: i32(1) },
     devices: {
       type: u8(MAX_DEVICES), x: f64(MAX_DEVICES), y: f64(MAX_DEVICES), x2: f64(MAX_DEVICES), y2: f64(MAX_DEVICES), owner: new Int16Array(MAX_DEVICES),
@@ -750,7 +757,8 @@ export function spawnBody(w: World, slot: number, kind: number, team: number, x:
   b.r[i] = r; b.hp[i] = b.maxHp[i] = hp; b.face[i] = 0;
   b.wet[i] = b.burn[i] = b.frozen[i] = b.stun[i] = b.expose[i] = b.down[i] = b.blessT[i] = 0; b.bless.fill(0, i * 5, i * 5 + 5); b.chill[i] = 0; b.lastHit[i] = 0;
   b.arch[i] = 0; b.ai[i] = 0; b.aiT[i] = 0; b.target[i] = -1; b.holding[i] = -1; b.heldBy[i] = -1; b.grabHp[i] = 0; b.slamBy[i] = -1;
-  b.dmgMult[i] = 1; b.speedMult[i] = 1; b.downed[i] = 0; b.root[i] = 0;
+  b.dmgMult[i] = 1; b.speedMult[i] = 1; b.downed[i] = 0; b.root[i] = 0; b.grp[i] = -1;
+  for (let g = 0; g < w.dir.body.length; g++) if (w.dir.body[g] === i) w.dir.body[g] = -1; // a director's order named the slot's last body
   w.mode.onSpawn?.(w, i); // a reused slot drops what the mode knew of its last body (a yard tag, a battery lane)
   return i;
 }
@@ -765,7 +773,7 @@ export const alive = (w: World, i: number): boolean => w.bodies.kind[i] !== KIND
 /** Every typed array in the world, in a fixed order. Snapshot, restore and hash all walk this list. */
 export function buffers(w: World): ArrayBufferView[] {
   const out: ArrayBufferView[] = [w.clock, w.rng];
-  const pools: object[] = [w.bodies, w.seats, w.missiles, w.zones, w.surf, w.walls, w.waves, w.devices, w.enc, w.nav];
+  const pools: object[] = [w.bodies, w.seats, w.missiles, w.zones, w.surf, w.walls, w.waves, w.devices, w.enc, w.dir, w.nav];
   const own = w.mode.pools?.(w); // only a world of that mode has them, so the other rooms keep their layout (and hash) exactly
   if (own) pools.push(...own);
   if (w.party) pools.push(w.party); // a campaign area only, likewise

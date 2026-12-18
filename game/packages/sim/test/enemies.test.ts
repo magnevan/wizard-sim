@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import {
-  STRUCT,
+  STATUS, STRUCT, EL, N_EL,
   AI, ARCH, ARCHETYPES, BTN, KIND, WARD, NO_INPUT, PHASE_ENC, TEAM, WALL, createWorld, devWavesFromStart, elementId, hashWorld, quantize, spawnBody, step,
   type PlayerInput, type World,
 } from '../src';
-import { slabBlock } from '../src/hit';
+import { applyHit, slabBlock, type HitOpts } from '../src/hit';
+import { weaponBlow } from '../src/blows';
 
 class Driver {
   aim = { x: 1, y: 0 };
@@ -65,6 +66,54 @@ describe('enemies', () => {
     expect(w.seats.wardHp[0]).toBeCloseTo(slab); // and it never wears more than that one slab
     slabBlock(w, 0, slab);
     expect(w.seats.ward[0]).toBe(WARD.none);
+  });
+
+  it('a steam hit wears a stone slab by its scald-cut damage, not its full damage', () => {
+    const worn = (scald: boolean) => {
+      const { w, d } = pit(ARCH.swarmer, 30);
+      d.queue('shield', 'earth').cast(BTN.self, 1, 20);
+      const full = w.seats.wardHp[0];
+      const els = new Uint8Array(N_EL); els[EL.water - 1] = 1; els[EL.fire - 1] = 1;
+      const o: HitOpts = { scale: 1, heal: false, scald, freeze: false, source: -1, dirX: 1, dirY: 0, push: 0 };
+      expect(applyHit(w, 0, els, 0, o)).toBe(0); // within the allowance: the slab stops it whole
+      return full - w.seats.wardHp[0];
+    };
+    const plain = worn(false);
+    expect(plain).toBeGreaterThan(0);
+    expect(worn(true)).toBeCloseTo(plain * STATUS.steamDamage);
+  });
+
+  it('a weapon blow wears one stone slab: its elements and its physical damage meet the same one', () => {
+    const { w, d, e } = pit(ARCH.swarmer, 30);
+    d.queue('shield', 'earth').cast(BTN.self, 1, 20);
+    const slab = w.seats.wardMax[0] / STRUCT.slabs;
+    slabBlock(w, 0, slab * 0.9); // the first slab is nearly worn through
+    const counts = new Uint8Array(N_EL); counts[EL.fire - 1] = 2;
+    const p = { counts, at: 0, heal: false, scald: false, freeze: false, mod: null, look: EL.fire, formN: 1 };
+    // the elements alone break what is left of the first slab, and the physical damage alone would wear the next
+    weaponBlow(w, e, 0, { half: 0.2, reach: 2, dmg: slab * 0.5, knock: 0, scale: 1, look: EL.fire, p, move: 'strike', ox: -1, oy: 0 });
+    expect(w.seats.ward[0]).toBe(WARD.stone);
+    expect(w.seats.wardHp[0]).toBeCloseTo(slab * (STRUCT.slabs - 1)); // only the first slab is gone
+    expect(w.bodies.hp[0]).toBeLessThan(100); // and what got past it landed
+  });
+
+  it('a blow that breaks a stone slab lands its physical share as it is, whatever the elements do to theirs', () => {
+    const land = (frozen: boolean) => {
+      const { w, d } = pit(ARCH.swarmer, 30);
+      d.queue('shield', 'earth').cast(BTN.self, 1, 20);
+      const slab = w.seats.wardMax[0] / STRUCT.slabs;
+      if (frozen) w.bodies.frozen[0] = 60; // Earth shatters a frozen body: the elements' share, never the weapon's
+      const els = new Uint8Array(N_EL); els[EL.earth - 1] = 1;
+      // noDamage: the payload's own damage is cut, its physical blow isn't
+      const o: HitOpts = { scale: 1, heal: false, scald: false, freeze: false, source: -1, dirX: 1, dirY: 0, push: 0, noDamage: true, blow: { dmg: slab * 3, met: false } };
+      const hp = w.bodies.hp[0], dealt = applyHit(w, 0, els, 0, o);
+      expect(o.blow!.met).toBe(true);
+      expect(hp - w.bodies.hp[0]).toBeCloseTo(dealt);
+      return dealt;
+    };
+    const plain = land(false);
+    expect(plain).toBeGreaterThan(0);
+    expect(land(true)).toBeCloseTo(plain);
   });
 
   it('a goblin walks up and bites, after a visible wind-up', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import {
-  BTN, DEVICE, EL, KIND, NO_INPUT, PHASE, hasted, RUNES, STRUCT, WALL, WARD, compile, createWorld, elementId, orbitAngle, quantize, specOf, step,
+  BTN, DEVICE, EL, EV, KIND, NO_INPUT, PHASE, hasted, RUNES, STRUCT, WALL, WARD, compile, createWorld, elementId, orbitAngle, quantize, specOf, step,
   type PlayerInput, type World,
 } from '../src';
 import { damageWall } from '../src/walls';
@@ -81,6 +81,21 @@ describe('Shield', () => {
     expect(w.bodies.hp[1]).toBeLessThan(hp0);
     d.tick({}, 60 * (STRUCT.iceLife + 1));
     expect(walls(w, WALL.ice)).toBe(0);
+  });
+
+  it('a wall broken and a wall run out of life each tell the view so (EV.wallBreak, EV.wallExpired)', () => {
+    const { w, d } = arena();
+    d.aimAt(ARC, 0).queue('shield', 'water', 'cold').cast(BTN.area, 20, 20);
+    const ice = Array.from(w.walls.type).flatMap((t, k) => (t === WALL.ice ? [k] : []));
+    damageWall(w, ice[0], w.walls.hp[ice[0]] + 1);
+    expect(w.walls.type[ice[0]]).toBe(WALL.none);
+    expect(w.events.filter((e) => e.kind === 'burst' && e.ev === EV.wallBreak && e.look === EL.ice)).toHaveLength(1);
+    let expired = 0;
+    for (let t = 0; t < 60 * (STRUCT.iceLife + 1) && w.walls.type.some((ty) => ty === WALL.ice); t++) {
+      d.tick();
+      expired += w.events.filter((e) => e.kind === 'burst' && e.ev === EV.wallExpired && e.look === EL.ice).length;
+    }
+    expect(expired).toBe(ice.length - 1); // the rest melted away
   });
 
   it('fire melts an ice wall: a hit carrying Fire does STRUCT.iceMelt times the damage (not to stone)', () => {
@@ -452,9 +467,13 @@ describe('Sigil', () => {
     const { w, d, dummy } = arena();
     const t = dummy(4, 0);
     d.queue('sigil').place(4, 0);
+    const k = Array.from(w.devices.type).indexOf(DEVICE.glyph);
+    expect(w.devices.charges[k]).toBe(1); // its one charge
     d.tick({}, Math.round(60 * STRUCT.glyphArm) + 2);
     expect(w.bodies.root[t]).toBeGreaterThan(0);
     expect(w.bodies.hp[t]).toBe(400); // it holds, it doesn't hurt
+    expect(devices(w, DEVICE.glyph)).toBe(0); // spent
+    expect(w.devices.charges[k]).toBe(0); // its counter ran down to 0, not round to 255
   });
 
   it('your orbit is one device: more orbital casts add orbs to the ring, which binds one Sigil rune', () => {

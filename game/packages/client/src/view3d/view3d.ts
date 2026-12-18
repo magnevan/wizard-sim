@@ -264,7 +264,7 @@ export class View3D implements GameView {
   }
 
   /** A scene is loading or its shaders are compiling (with `hold`, nothing new is drawn meanwhile): the loading screen's cue. */
-  get busy(): boolean { return this.loading !== '' || this.spells.stage.busy; }
+  get busy(): boolean { return this.loading !== '' || this.spells.busy; }
 
   /** The scene being loaded now ('' when none). */
   private loading = '';
@@ -375,7 +375,8 @@ export class View3D implements GameView {
     // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)
     const [lx, ly] = this.drawnAt(w, Math.max(0, this.localSeat), alpha);
     this.hud.caption = this.spells.infusion.demo && this.spells.infusion.bodyFx(Math.max(0, this.localSeat), infT, lx, ly) && lastInfusionTakes() ? `TAKES: ${lastInfusionTakes().toUpperCase()}` : null;
-    prof.begin('bodies'); this.bodies.update(w, alpha, now, (x, y) => ground(x, y), this.smooth); prof.end();
+    // a beam's target shows its new statuses as the beam's line reaches it, on the body as in the effects (fx/status-hold.ts)
+    prof.begin('bodies'); this.bodies.update(this.spells.statusView(w, w.clock[0] / 60), alpha, now, (x, y) => ground(x, y), this.smooth); prof.end();
     prof.begin('spells');
     // the effects clock is sim time, as the FX lab runs it
     const hand = new THREE.Vector3();

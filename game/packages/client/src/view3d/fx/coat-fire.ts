@@ -785,7 +785,7 @@ class FireCoat implements CoatLook {
 
   reset(): void { this.mem.clear(); }
 
-  dispose(): void { this.crest.dispose(); this.curtain.dispose(); this.flames.dispose(); this.smoke.dispose(); this.embers.dispose(); this.char.material.dispose(); }
+  dispose(): void { this.crest.dispose(); this.curtain.dispose(); this.flames.dispose(); this.smoke.dispose(); this.embers.dispose(); this.char.dispose(); }
 }
 
 /** A fire coat of its own: it holds meshes and their state, so each force field makes one (they can't be shared). */

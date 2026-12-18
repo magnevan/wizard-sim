@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest';
 import * as THREE from 'three';
-import { EL, WALL, createWorld } from '@wizard-sim/sim';
+import { EL, EV, WALL, createWorld, type SimEvent } from '@wizard-sim/sim';
 import { damageWall } from '../../sim/src/walls';
 import { Standins } from '../src/view3d/fx/standins';
+import { FAMILIES, StandinNotes, type Family } from '../src/view3d/fx/standins-notes';
 
 test.each([WALL.rock, WALL.ice])('cast wall %i grows, fractures and sheds debris only until rewind', type => {
   const w = createWorld(7, 1, { room: 'sanctum', dummies: false });
@@ -37,4 +38,13 @@ test.each([WALL.rock, WALL.ice])('cast wall %i grows, fractures and sheds debris
   s.rewind(119);
   expect(draw(2.2).solid).toBeLessThan(broken.solid);
   s.dispose();
+});
+
+test('debris follows the sim\'s wall events (a break, a wall run out), not a burst\'s size', () => {
+  const w = createWorld(7, 1, { room: 'sanctum', dummies: false });
+  const notes = new StandinNotes(Object.fromEntries(FAMILIES.map((f) => [f, false])) as Record<Family, boolean>, () => false);
+  const burst = (x: number, ev?: number): SimEvent => ({ tick: w.clock[0], kind: 'burst', who: -1, x, y: 1, amount: 0.8, look: EL.earth, ev });
+  w.events.push(burst(1, EV.wallBreak), burst(3, EV.wallExpired), burst(5));
+  notes.afterStep(w);
+  expect(notes.recs.filter((r) => r.kind === 'wallBreak').map((r) => r.x)).toEqual([1, 3]);
 });

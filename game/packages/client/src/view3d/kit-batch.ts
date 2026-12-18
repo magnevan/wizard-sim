@@ -14,6 +14,7 @@
  * of its own, a draw order or a per-object hook. Shaders that read the model matrix (the triplanar stone, the decal, the
  * water) see world positions either way, since a merged mesh's matrix is the identity. The foliage cards also read its
  * scale, so they are merged per scale with that scale left on the mesh. Their cards are put nearest first (nearFirst).
+ * A material marked `userData.drawLate` (the cliff's rock) is drawn after the rest of the solid scene (LATE).
  */
 import * as THREE from 'three';
 import { PITCH } from './camera3d';
@@ -22,6 +23,12 @@ import { PITCH } from './camera3d';
 const CELL = 16;
 /** A geometry drawn at least this often with one stock material is batched copy by copy rather than merged. */
 const INST_MIN = 3;
+
+/**
+ * The draw order of a material marked `userData.drawLate`: after the solid scene at 0. For a dear one that much of the
+ * scene hides, so the GPU skips what is covered; the picture is the same in any order. why: code/2026-12-18-rock-after-ground
+ */
+const LATE = 0.1;
 
 type Slot = { mesh: THREE.Mesh; start: number; count: number } | { bm: THREE.BatchedMesh; i: number };
 
@@ -114,6 +121,7 @@ export function batchKit(kit: THREE.Group): KitBatch {
     const near = leaves ? nearFirst(list) : 0;
     const mesh = merged(list, slot);
     if (leaves) cards.push({ mesh, near });
+    else if ((mesh.material as THREE.Material).userData.drawLate) mesh.renderOrder = LATE;
     group.add(mesh); stats.merged++;
   }
   // the leaves go before everything else solid, the nearest batch first (nearFirst)

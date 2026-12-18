@@ -314,7 +314,11 @@ export class FxStage {
     const fx = !this.noEffects;
     if (fx) {
       prof.begin('effects'); prof.gpuBegin('effects');
+      // three copies the target's depth into the texture after each render; the effects' is left out when none of them
+      // writes depth, since the texture then already holds the same world. why: code/2026-12-18-rock-after-ground
+      this.rt.resolveDepthBuffer = writesDepth(this.scene);
       renderer.render(this.scene, fxCamera);   // with autoReset (the default) the counters now hold the effects alone
+      this.rt.resolveDepthBuffer = true;
       prof.gpuEnd(); prof.end();
     }
     this.stats.calls = renderer.info.render.calls - c0; this.stats.triangles = renderer.info.render.triangles - t0;
@@ -405,6 +409,14 @@ export class FxStage {
   }
 
   dispose(): void { this.last = null; this.rt?.dispose(); this.rtOff?.dispose(); this.rtBent?.dispose(); this.quad.dispose(); this.out.dispose(); this.freeGrade(); this.gradeQuad.dispose(); this.depthQuad.dispose(); }
+}
+
+/** Whether anything shown under `o` draws into the depth buffer (an ice spike, a frost missile). */
+export function writesDepth(o: THREE.Object3D): boolean {
+  if (!o.visible) return false;
+  const m = o as THREE.Mesh & { count?: number };
+  if (m.material && m.count !== 0 && m.geometry?.drawRange.count !== 0 && [m.material].flat().some((x) => x.visible && x.depthWrite)) return true;
+  return o.children.some(writesDepth);
 }
 
 const shadowTimed = new WeakSet<THREE.WebGLRenderer>();

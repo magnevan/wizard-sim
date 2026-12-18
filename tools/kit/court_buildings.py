@@ -8,10 +8,10 @@ Every footprint and height is the massing's (court-mass-*, Magne passed the scal
 this dresses them in the academy's stonework (start-cloister, range-academy: limestone, blue slate, traceried windows
 under blunt points, pilasters, cornice and brackets) and gives the hall the showpiece's extras:
 - court-hall: the deep gate hall (14 x 21 m, 26 m to its eaves), its gable end on the forecourt with the north road's
-  pointed arch (9 m), a great traceried window over it and a round emblem in the gable; clerestory windows down both
-  sides above the wings; two octagonal towers (34 m walls, spires); side wings (18 m) of five storeys of windows;
+  pointed arch (9 m) moulded in three orders on jamb shafts, its ribbed vault lit by lamps, a great traceried window
+  over it and a round emblem in the gable; clerestory windows down both sides above the wings; two octagonal towers (34 m walls, spires); side wings (18 m) of five storeys of windows;
 - court-wing: a range piece one range deep, three storeys over an arcade on its front with a lean-to roof, end
-  pavilions a storey lower under steep hipped roofs; stood with its own length (each wing's placement);
+  pavilions a storey taller under steep hipped roofs; stood with its own length (each wing's placement);
 - court-gatehouse: the east gate, its gables along the road, the road's arch through it, two octagonal towers;
 - court-boathouse: the quay's boathouse, a wide boat door on the water side.
 """
@@ -86,17 +86,17 @@ def hall():
     H, WING = 26.0, 18.0
     return {
         'schema': 1, 'name': 'court-hall', 'cell': 1.2,
-        'notes': "The court's great hall (2026-12-18), its grand north entrance: a deep gate hall 12 x 17.5 cells (14 x 21 m, 26 m to its eaves), its gable end on the forecourt (plan +y) with the north road's pointed arch through it (9 m), a great traceried window and a round emblem over the arch, clerestory windows down both sides above the wings; two octagonal towers at its front corners (34 m walls, spires); side wings 7 x 15 cells, 18 m, five storeys of windows. The massing's footprints and heights (court-mass-hall). Made by tools/kit/court_buildings.py.",
+        'notes': "The court's great hall (2026-12-18), its grand north entrance: a deep gate hall 12 x 17.5 cells (14 x 21 m, 26 m to its eaves), its gable end on the forecourt (plan +y) with the north road's pointed arch through it (9 m), moulded in three orders on jamb shafts, its ribbed vault lit by lamps; a great traceried window over the arch and a round emblem in the gable; clerestory windows down both sides above the wings; two octagonal towers at its front corners (34 m walls, spires); side wings 7 x 15 cells, 18 m, five storeys of windows. The massing's footprints and heights (court-mass-hall). Made by tools/kit/court_buildings.py.",
         'volumes': [
             vol('h', 'gate hall', rect(-6, 6, -10.5, 7), H,
                 roof('gable', 50, 'y', eave=0.4, verge=0.35, thick=0.25, cap=0.15, finial=1.8, rake=0.3, emblem=3.4, emblemAt=0.3,
                      dormers=[{'id': 'd1', 'name': 'dormers', 'count': 4, 'width': 1.4, 'height': 1.4, 'back': 0.6, 'pitch': 55, 'walls': [1, 3]}]),
-                courses=courses(10.2, WING, plinth=1.5), piers=piers(3.6, 0.8, 0.4, 1.6, spaced=False),   # no pilaster down the arch's middle
+                courses=courses(10.6, plinth=1.5), piers=piers(3.6, 0.8, 0.4, 1.6, spaced=False),   # no pilaster down the arch's middle; no band at the wings' eaves, where their roofs meet the hall
                 openings=[
-                    windows('o1', [2, 0], 1, 0, 11.6, width=5.2, height=8.0, place='wall', head='pointed', mullions=3, transom=4.6, shafts=True),
+                    windows('o1', [2, 0], 1, 0, 11.2, width=5.2, height=7.6, place='wall', head='pointed', mullions=3, transom=4.6, shafts=True),
                     windows('o2', [2], 1, 0, 20.6, width=1.0, height=3.4, place='wall', head='low', mullions=0, count=3),
                     windows('o3', [1, 3], 1, 0, WING + 1.2, width=1.5, height=5.0, place='wall', head='pointed', mullions=1, transom=2.8, count=5)],
-                passages=[{'id': 'g1', 'name': 'the north road', 'wall': 2, 'width': 4.8, 'height': 9.0, 'head': 'pointed', 'hood': True, 'impost': True, 'keystone': True}],
+                passages=[{'id': 'g1', 'name': 'the north road', 'wall': 2, 'width': 4.8, 'height': 9.0, 'head': 'pointed', 'impost': True, 'keystone': True, 'orders': 3, 'ribs': 2.6, 'lamps': True}],
                 paint=GOLD),
             vol('w1', 'west wing', rect(-13, -6, -10, 5), WING,
                 roof('gable', 50, 'x', rake=0.26, dormers=[{'id': 'd1', 'name': 'dormers', 'count': 3, 'width': 1.2, 'height': 1.1, 'back': 0.5, 'pitch': 52, 'walls': [0, 2]}]),
@@ -109,21 +109,23 @@ def hall():
                 openings=[windows('o1', [0, 1, 2], 5, ST, 1.0)],
                 features=[{'id': 'f1', 'name': 'chimneys', 'kind': 'chimneys', 'place': 'gables', 'count': 1, 'width': 1.2, 'depth': 0.7, 'rise': 1.4}]),
             # octagon faces: 0 SE, 1 S, 2 SW, 3 W, 4 NW, 5 N, 6 NE, 7 E; the towers' lancets look out, not into the hall
-            tower('t1', 'west tower', -6.6, 6, 2.2, 34.0, (10.2, WING, H), [1, 2, 3], 11.0, 5),
-            tower('t2', 'east tower', 6.6, 6, 2.2, 34.0, (10.2, WING, H), [7, 0, 1], 11.0, 5),
+            tower('t1', 'west tower', -6.6, 6, 2.2, 34.0, (10.6, H), [1, 2, 3], 11.0, 5),
+            tower('t2', 'east tower', 6.6, 6, 2.2, 34.0, (10.6, H), [7, 0, 1], 11.0, 5),
         ]}
 
 
 def wing():
     TOP = 3 * ST
-    END = 2 * ST + 0.8
+    # the end pavilions stand a storey taller than the range's ridge, so its roof dies into their plain walls under
+    # their cornice; no pilaster strips on them for that roof to cut
+    END = TOP + 4.0
     stone = dict(courses=courses(ST + 0.1, 2 * ST + 0.1), piers=piers(3.0))
     end = lambda id, name, x0, x1, faces: vol(id, name, rect(x0, x1, -3.5, 1.5), END, roof('hip', 58, finial=1.4, cap=0.12),
-                                               courses=courses(ST + 0.1), piers=piers(3.0, pinnacle=1.2, spaced=False),
-                                               openings=[windows('o1', faces, 2, ST, 1.0, place='wall')], paint=GOLD)
+                                               courses=courses(ST + 0.1, 3 * ST + 0.1), piers=[],
+                                               openings=[windows('o1', faces, 4, ST, 1.0, place='wall')], paint=GOLD)
     return {
         'schema': 1, 'name': 'court-wing', 'cell': 1.2,
-        'notes': "A wing of the court (2026-12-18), one range deep: a 3-storey range (10.2 m) with an arcade along its front (plan +y, the square) under a lean-to roof, its end pavilions a storey lower under steep hipped roofs. Stood with its own length; the pavilions keep their size. The massing's footprint and heights (court-mass-arm). Made by tools/kit/court_buildings.py.",
+        'notes': "A wing of the court (2026-12-18), one range deep: a 3-storey range (10.2 m) with an arcade along its front (plan +y, the square) under a lean-to roof, its end pavilions a storey taller than its ridge (14.2 m) under steep hipped roofs, the range's roof dying into their walls. Stood with its own length; the pavilions keep their size. The massing's footprint and heights (court-mass-arm). Made by tools/kit/court_buildings.py.",
         'range': {'stretch': [-7, 7], 'storey': ST, 'storeys': 3, 'main': ['m']},
         'volumes': [
             vol('m', 'range', rect(-7, 7, -3.5, 1.5), TOP,
@@ -142,12 +144,12 @@ def wing():
 def gatehouse():
     return {
         'schema': 1, 'name': 'court-gatehouse', 'cell': 1.2,
-        'notes': "The court's east gatehouse (2026-12-18) at the east wing's south end: a block 8 x 5 cells (12 m) with its gables along the road (plan +y and -y) and the road's arch through it, a window and a round emblem over each arch, two octagonal towers (16 m, spires) either side of the road. Placed facing along its road. The massing's footprint and heights (court-mass-gate). Made by tools/kit/court_buildings.py.",
+        'notes': "The court's east gatehouse (2026-12-18) at the east wing's south end: a block 8 x 5 cells (12 m) with its gables along the road (plan +y and -y) and the road's arch through it (two moulded orders, a ribbed and lamp-lit vault), a window and a round emblem over each arch, two octagonal towers (16 m, spires) either side of the road. Placed facing along its road. The massing's footprint and heights (court-mass-gate). Made by tools/kit/court_buildings.py.",
         'volumes': [
             vol('g', 'gatehouse', rect(-4, 4, -2.5, 2.5), 12.0, roof('gable', 52, 'y', rake=0.26, emblem=1.8, finial=1.4),
                 courses=courses(6.8, plinth=1.3), piers=piers(3.0, spaced=False, pinnacle=1.2),
                 openings=[windows('o1', [0, 2], 1, 0, 7.6, width=1.6, height=3.0, place='wall', mullions=1, transom=1.7)],
-                passages=[{'id': 'g1', 'name': 'the east road', 'wall': 2, 'width': 4.8, 'height': 6.0, 'head': 'round', 'hood': True, 'impost': True, 'keystone': True}],
+                passages=[{'id': 'g1', 'name': 'the east road', 'wall': 2, 'width': 4.8, 'height': 6.0, 'head': 'round', 'impost': True, 'keystone': True, 'orders': 2, 'ribs': 2.0, 'lamps': True}],
                 paint=GOLD),
             # octagon faces: 0 SE, 1 S, 2 SW, 3 W, 4 NW, 5 N, 6 NE, 7 E (plan); t1 stands at -x, t2 at +x
             tower('t1', 'tower', -4.8, 0, 2, 16.0, (6.8,), [1, 2, 3, 4, 5], 7.4, 2, every=4.0),

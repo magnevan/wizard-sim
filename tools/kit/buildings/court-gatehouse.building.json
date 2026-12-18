@@ -2,7 +2,7 @@
  "schema": 1,
  "name": "court-gatehouse",
  "cell": 1.2,
- "notes": "The court's east gatehouse (2026-12-18) at the east wing's south end: a block 8 x 5 cells (12 m) with its gables along the road (plan +y and -y) and the road's arch through it, a window and a round emblem over each arch, two octagonal towers (16 m, spires) either side of the road. Placed facing along its road. The massing's footprint and heights (court-mass-gate). Made by tools/kit/court_buildings.py.",
+ "notes": "The court's east gatehouse (2026-12-18) at the east wing's south end: a block 8 x 5 cells (12 m) with its gables along the road (plan +y and -y) and the road's arch through it (two moulded orders, a ribbed and lamp-lit vault), a window and a round emblem over each arch, two octagonal towers (16 m, spires) either side of the road. Placed facing along its road. The massing's footprint and heights (court-mass-gate). Made by tools/kit/court_buildings.py.",
  "volumes": [
   {
    "id": "g",
@@ -132,9 +132,11 @@
      "width": 4.8,
      "height": 6.0,
      "head": "round",
-     "hood": true,
      "impost": true,
-     "keystone": true
+     "keystone": true,
+     "orders": 2,
+     "ribs": 2.0,
+     "lamps": true
     }
    ],
    "paint": {

@@ -1189,6 +1189,7 @@ function drawInspect() {
         else if (k === 'name') g.name = i.value;
         else if (k === 'head') g.head = i.value as Passage['head'];
         else if (k === 'wall') g.wall = Number(i.value);
+        else if (k === 'orders' || k === 'ribs') { const x = Number(i.value); if (!Number.isFinite(x)) return; if (x > 0) rec[k] = k === 'orders' ? Math.min(4, Math.round(x)) : Math.max(1, x); else delete rec[k]; }
         else { const x = Number(i.value); if (!Number.isFinite(x)) return; rec[k] = k === 'shift' ? x : Math.max(0.6, x); }
         commit();
       };
@@ -1367,8 +1368,9 @@ function archesHTML(v: Volume): string {
       ${g.hidden || cuts.some((c) => c.p === g) ? '' : '<p class="meta lost" style="color:#b3541e" title="A passage must stay 0.3 m clear of its wall\'s ends and 0.2 m under the wall top, and spring at least 0.8 m up">Left out: it does not fit the wall</p>'}
       <div class="fields">${fld('Enters by', `<select data-gf="wall">${names.map((n, i) => `<option value="${i}" ${i === g.wall ? 'selected' : ''}>${n} wall</option>`).join('')}</select>`, '', 'The wall it enters by; it runs straight through and out of the wall on the far side')}${fld('Head', `<select data-gf="head">${heads(g.head, true)}</select>`, '', 'The shape of its arch')}
         ${fld('Width', `<input type="number" data-gf="width" value="${g.width}" step="0.1">`, 'm', 'How wide the way is')}${fld('Height', `<input type="number" data-gf="height" value="${g.height}" step="0.1">`, 'm', 'From the ground to the crown')}
-        ${fld('Moved along', `<input type="number" data-gf="shift" value="${g.shift ?? 0}" step="0.1">`, 'm', 'Moved this far along its wall from the middle')}<span></span></div>
-      ${chk('data-gf', 'hood', g.hood, 'Hood moulding', 'A moulding round its head on both faces')}${chk('data-gf', 'impost', g.impost, 'Imposts', 'A block either side where the arch springs')}${chk('data-gf', 'keystone', g.keystone, 'Gilt keystone', 'A gilt keystone at its crown on both faces')}
+        ${fld('Moved along', `<input type="number" data-gf="shift" value="${g.shift ?? 0}" step="0.1">`, 'm', 'Moved this far along its wall from the middle')}<span></span>
+        ${fld('Orders', `<input type="number" data-gf="orders" value="${g.orders ?? 0}" step="1" min="0" max="4">`, '', 'A grand entrance: rings of archivolt round its head on both faces, each on a jamb shaft with a gilt capital (0: none)')}${fld('Ribs every', `<input type="number" data-gf="ribs" value="${g.ribs ?? 0}" step="0.1" min="0">`, 'm', 'A rib under its vault about this often (0: none)')}</div>
+      ${chk('data-gf', 'hood', g.hood, 'Hood moulding', 'A moulding round its head on both faces')}${chk('data-gf', 'impost', g.impost, 'Imposts', 'A block either side where the arch springs')}${chk('data-gf', 'keystone', g.keystone, 'Gilt keystone', 'A gilt keystone at its crown on both faces')}${chk('data-gf', 'lamps', g.lamps, 'Lamps', 'A warm lamp on each side wall between the ribs (needs ribs)')}
     </div>`).join('')}
     <div class="row"><button class="btn" id="v-addg" title="An arched way straight through the volume, walked through in the game">Add a gate passage</button></div>`}`}
   </div>`;

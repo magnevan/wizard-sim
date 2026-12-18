@@ -2,7 +2,7 @@
  "schema": 1,
  "name": "court-hall",
  "cell": 1.2,
- "notes": "The court's great hall (2026-12-18), its grand north entrance: a deep gate hall 12 x 17.5 cells (14 x 21 m, 26 m to its eaves), its gable end on the forecourt (plan +y) with the north road's pointed arch through it (9 m), a great traceried window and a round emblem over the arch, clerestory windows down both sides above the wings; two octagonal towers at its front corners (34 m walls, spires); side wings 7 x 15 cells, 18 m, five storeys of windows. The massing's footprints and heights (court-mass-hall). Made by tools/kit/court_buildings.py.",
+ "notes": "The court's great hall (2026-12-18), its grand north entrance: a deep gate hall 12 x 17.5 cells (14 x 21 m, 26 m to its eaves), its gable end on the forecourt (plan +y) with the north road's pointed arch through it (9 m), moulded in three orders on jamb shafts, its ribbed vault lit by lamps; a great traceried window over the arch and a round emblem in the gable; clerestory windows down both sides above the wings; two octagonal towers at its front corners (34 m walls, spires); side wings 7 x 15 cells, 18 m, five storeys of windows. The massing's footprints and heights (court-mass-hall). Made by tools/kit/court_buildings.py.",
  "volumes": [
   {
    "id": "h",
@@ -92,16 +92,7 @@
      "id": "b1",
      "name": "stringcourse",
      "profile": "band",
-     "at": 10.2,
-     "from": "base",
-     "scale": 1.3,
-     "wrap": true
-    },
-    {
-     "id": "b2",
-     "name": "stringcourse",
-     "profile": "band",
-     "at": 18.0,
+     "at": 10.6,
      "from": "base",
      "scale": 1.3,
      "wrap": true
@@ -129,8 +120,8 @@
      "kind": "window",
      "count": 1,
      "width": 5.2,
-     "height": 8.0,
-     "sill": 11.6,
+     "height": 7.6,
+     "sill": 11.2,
      "head": "pointed",
      "depth": 0.3,
      "frame": 0.06,
@@ -207,9 +198,11 @@
      "width": 4.8,
      "height": 9.0,
      "head": "pointed",
-     "hood": true,
      "impost": true,
-     "keystone": true
+     "keystone": true,
+     "orders": 3,
+     "ribs": 2.6,
+     "lamps": true
     }
    ],
    "paint": {
@@ -639,22 +632,13 @@
      "id": "b1",
      "name": "stringcourse",
      "profile": "band",
-     "at": 10.2,
+     "at": 10.6,
      "from": "base",
      "scale": 1.3,
      "wrap": true
     },
     {
      "id": "b2",
-     "name": "stringcourse",
-     "profile": "band",
-     "at": 18.0,
-     "from": "base",
-     "scale": 1.3,
-     "wrap": true
-    },
-    {
-     "id": "b3",
      "name": "stringcourse",
      "profile": "band",
      "at": 26.0,
@@ -783,22 +767,13 @@
      "id": "b1",
      "name": "stringcourse",
      "profile": "band",
-     "at": 10.2,
+     "at": 10.6,
      "from": "base",
      "scale": 1.3,
      "wrap": true
     },
     {
      "id": "b2",
-     "name": "stringcourse",
-     "profile": "band",
-     "at": 18.0,
-     "from": "base",
-     "scale": 1.3,
-     "wrap": true
-    },
-    {
-     "id": "b3",
      "name": "stringcourse",
      "profile": "band",
      "at": 26.0,

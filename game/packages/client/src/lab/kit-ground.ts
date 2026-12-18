@@ -13,6 +13,7 @@
  *  - cloud shadows over the whole level, on every lit material (cloudify), so ground, plants and roofs darken together.
  */
 import * as THREE from 'three';
+import { CARD_LIGHT_PARS, CARD_LIGHT_SHADE, inVertex } from './card-light';
 import { FOLIAGE_TIME, PALETTES } from './foliage';
 import { CLOUD_TIME, WEATHER, WIND_TIME } from './weather';
 import { MOOD_U, moodLit } from './mood';
@@ -1787,6 +1788,49 @@ float clShadow(sampler2DShadow sm, vec2 size, float inten, float bias, float rad
 #define CL_SHADOW getShadow
 #endif
 `;
+/** The shade cloudify puts on a lit surface's `reflectedLight`: clouds, leaf shade, contact shade, upright faces (it reads `normal`, `diffuseColor`, `vViewPosition` and clShadow's clSh). */
+const CLOUD_LIGHT = `{ // a cloud takes most of the sun and some of the sky, and leaves what remains cooler
+  vec3 clW = (inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz; float clS = cloudShade(clW);
+  reflectedLight.directDiffuse *= mix(vec3(1.0), pow(vec3(0.34, 0.41, 0.36), vec3(clDark)), clS); reflectedLight.directSpecular *= 1.0 - min(1.0, 0.8 * clDark) * clS;
+  reflectedLight.indirectDiffuse *= mix(vec3(1.0), pow(vec3(0.8, 0.86, 0.76), vec3(clDark)), clS);
+  #ifndef CL_CLEAR
+  float clLf = 0.0;   // how far into leaf shade: a cast shadow inside it takes no extra sky (below), so it is never lighter than the leaf shade round it
+  if (clShadeK.x > 0.0) {
+    #if defined(CL_LAWN) || defined(CL_NO_UPRIGHT)
+    float pv = 1.0; vec2 lp = leafShade(clW, 0.0, 1.0);   // (the plants' cards as the lawn they stand in, or a clump reads lit inside the shade)
+    #else
+    // paving, walls and props: a shallower hint at clDapPave.x, its edge softer as it gets shallower (pave 1: as the lawn)
+    float pv = min(clDapPave.x, 0.7); vec2 lp = leafShade(clW, min(1.0, 3.0 * (1.0 - pv)), 0.0);   // (never past 0.7 of the lawn's: the road stays readable)
+    #endif
+    // leaf shade keeps a cool share of the sun (blue-green on grass, lavender on stone), deeper at its core by clShadeK.w;
+    // the gaps between leaves in a patch are hot sun pools (clDap.y), and held
+    // under 1.6 times the sun so a pool on the brightest grass doesn't burn out to white
+    float pool = min(lp.y * clDap.y * pv, 0.6), lf = lp.x * pv; clLf = lf;   // (on paving at its hint's strength, like the shade)
+    // a fleck is the sun's own warmth: deeper gold than the open ground around it, not a white burn
+    reflectedLight.directDiffuse *= mix(vec3(1.0) + pool * vec3(1.0, 0.82, 0.5), vec3(0.16, 0.3, 0.56) * (1.0 - 0.45 * clShadeK.w), lf); reflectedLight.directSpecular *= 1.0 - lf;
+    #ifdef CL_LAWN
+    reflectedLight.directDiffuse *= mix(vec3(1.14, 1.0, 0.64), vec3(1.0), lf);   // the lawn in sun: bright golden yellow-green, not lime (its shade stays blue-green)
+    #endif
+    reflectedLight.indirectDiffuse *= (1.0 - (0.2 + 0.25 * clShadeK.w) * lf) * mix(vec3(1.0), vec3(0.7, 0.94, 1.15), lf); }   // its sky cool too: blue-green shade on grass, not darkened olive
+  if (clShadeK.y > 0.0) { float ct = contactShade(clW, inverseTransformDirection(normal, viewMatrix));
+    reflectedLight.indirectDiffuse *= 1.0 - 0.8 * ct; reflectedLight.directDiffuse *= 1.0 - 0.45 * ct;
+    float ft = feetShade(clW, inverseTransformDirection(normal, viewMatrix));   // most of the sun, some of the sky
+    reflectedLight.directDiffuse *= 1.0 - 0.9 * ft; reflectedLight.indirectDiffuse *= 1.0 - 0.45 * ft; }
+  #ifndef CL_NO_UPRIGHT
+  if (clUpright > 0.0) {   // upright faces in shade (walls, cliffs) see half the sky and the ground's bounce: keep them darker,
+    // and those the sun only grazes too, so a face turned from the sun reads as a face, not as lit as the ground
+    vec3 clNw = inverseTransformDirection(normal, viewMatrix);
+    float clUp = clUpright * (1.0 - smoothstep(0.3, 0.7, clNw.y)), clAway = 1.0 - smoothstep(0.15, 0.6, dot(clNw, clSunD.xyz));
+    reflectedLight.indirectDiffuse *= 1.0 - clUp * max(clSh, clAway); reflectedLight.directDiffuse *= 1.0 - clUp * clAway; }
+  #endif
+  #if defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 0
+  // shaded dark ground takes more of the blue sky, so a shadow on dark setts reads cool and luminous like the lawn's, not black;
+  // pale ground in shade loses some sky to its caster instead, so sun and shade on the flags stay apart
+  float clDk = 1.0 - smoothstep(0.05, 0.16, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)));   // dark (linear) albedo: the setts, not the flags
+  reflectedLight.indirectDiffuse *= 1.0 + clSh * (1.0 - clLf) * smoothstep(0.5, 0.9, inverseTransformDirection(normal, viewMatrix).y) * mix(vec3(-0.3), clFill * vec3(0.92, 0.92, 1.0), clDk);
+  #endif
+  #endif
+}`;
 const cloudy = new WeakSet<THREE.Material>();
 /** Let every lit material under root take the clouds' shadow on its sunlight (after any shader change it already makes). */
 export function cloudify(root: THREE.Object3D) {
@@ -1801,50 +1845,16 @@ export function cloudify(root: THREE.Object3D) {
       m.onBeforeCompile = (sh, r) => {
         prev.call(m, sh, r);
         Object.assign(sh.uniforms, CLOUD_U);
+        // cards lit in their vertex stage (card-light.ts) take all of it there (plants' leaves: rounded normals, so never upright shade)
+        if (sh.vertexShader.includes(CARD_LIGHT_SHADE)) {
+          sh.vertexShader = `#define CL_NO_UPRIGHT\n${sh.vertexShader}`.replace('#include <common>', `#include <common>\n${CLOUD_GLSL}`)
+            .replace(CARD_LIGHT_PARS, inVertex(CL_SHADOW_GLSL)).replace('getShadow( directionalShadowMap[ i ]', 'CL_SHADOW( directionalShadowMap[ i ]')
+            .replace(CARD_LIGHT_SHADE, CLOUD_LIGHT);
+          return;
+        }
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${CLOUD_GLSL}`)
           .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-            { // a cloud takes most of the sun and some of the sky, and leaves what remains cooler
-              vec3 clW = (inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz; float clS = cloudShade(clW);
-              reflectedLight.directDiffuse *= mix(vec3(1.0), pow(vec3(0.34, 0.41, 0.36), vec3(clDark)), clS); reflectedLight.directSpecular *= 1.0 - min(1.0, 0.8 * clDark) * clS;
-              reflectedLight.indirectDiffuse *= mix(vec3(1.0), pow(vec3(0.8, 0.86, 0.76), vec3(clDark)), clS);
-              #ifndef CL_CLEAR
-              float clLf = 0.0;   // how far into leaf shade: a cast shadow inside it takes no extra sky (below), so it is never lighter than the leaf shade round it
-              if (clShadeK.x > 0.0) {
-                #if defined(CL_LAWN) || defined(CL_NO_UPRIGHT)
-                float pv = 1.0; vec2 lp = leafShade(clW, 0.0, 1.0);   // (the plants' cards as the lawn they stand in, or a clump reads lit inside the shade)
-                #else
-                // paving, walls and props: a shallower hint at clDapPave.x, its edge softer as it gets shallower (pave 1: as the lawn)
-                float pv = min(clDapPave.x, 0.7); vec2 lp = leafShade(clW, min(1.0, 3.0 * (1.0 - pv)), 0.0);   // (never past 0.7 of the lawn's: the road stays readable)
-                #endif
-                // leaf shade keeps a cool share of the sun (blue-green on grass, lavender on stone), deeper at its core by clShadeK.w;
-                // the gaps between leaves in a patch are hot sun pools (clDap.y), and held
-                // under 1.6 times the sun so a pool on the brightest grass doesn't burn out to white
-                float pool = min(lp.y * clDap.y * pv, 0.6), lf = lp.x * pv; clLf = lf;   // (on paving at its hint's strength, like the shade)
-                // a fleck is the sun's own warmth: deeper gold than the open ground around it, not a white burn
-                reflectedLight.directDiffuse *= mix(vec3(1.0) + pool * vec3(1.0, 0.82, 0.5), vec3(0.16, 0.3, 0.56) * (1.0 - 0.45 * clShadeK.w), lf); reflectedLight.directSpecular *= 1.0 - lf;
-                #ifdef CL_LAWN
-                reflectedLight.directDiffuse *= mix(vec3(1.14, 1.0, 0.64), vec3(1.0), lf);   // the lawn in sun: bright golden yellow-green, not lime (its shade stays blue-green)
-                #endif
-                reflectedLight.indirectDiffuse *= (1.0 - (0.2 + 0.25 * clShadeK.w) * lf) * mix(vec3(1.0), vec3(0.7, 0.94, 1.15), lf); }   // its sky cool too: blue-green shade on grass, not darkened olive
-              if (clShadeK.y > 0.0) { float ct = contactShade(clW, inverseTransformDirection(normal, viewMatrix));
-                reflectedLight.indirectDiffuse *= 1.0 - 0.8 * ct; reflectedLight.directDiffuse *= 1.0 - 0.45 * ct;
-                float ft = feetShade(clW, inverseTransformDirection(normal, viewMatrix));   // most of the sun, some of the sky
-                reflectedLight.directDiffuse *= 1.0 - 0.9 * ft; reflectedLight.indirectDiffuse *= 1.0 - 0.45 * ft; }
-              #ifndef CL_NO_UPRIGHT
-              if (clUpright > 0.0) {   // upright faces in shade (walls, cliffs) see half the sky and the ground's bounce: keep them darker,
-                // and those the sun only grazes too, so a face turned from the sun reads as a face, not as lit as the ground
-                vec3 clNw = inverseTransformDirection(normal, viewMatrix);
-                float clUp = clUpright * (1.0 - smoothstep(0.3, 0.7, clNw.y)), clAway = 1.0 - smoothstep(0.15, 0.6, dot(clNw, clSunD.xyz));
-                reflectedLight.indirectDiffuse *= 1.0 - clUp * max(clSh, clAway); reflectedLight.directDiffuse *= 1.0 - clUp * clAway; }
-              #endif
-              #if defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 0
-              // shaded dark ground takes more of the blue sky, so a shadow on dark setts reads cool and luminous like the lawn's, not black;
-              // pale ground in shade loses some sky to its caster instead, so sun and shade on the flags stay apart
-              float clDk = 1.0 - smoothstep(0.05, 0.16, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)));   // dark (linear) albedo: the setts, not the flags
-              reflectedLight.indirectDiffuse *= 1.0 + clSh * (1.0 - clLf) * smoothstep(0.5, 0.9, inverseTransformDirection(normal, viewMatrix).y) * mix(vec3(-0.3), clFill * vec3(0.92, 0.92, 1.0), clDk);
-              #endif
-              #endif
-            }`);
+            ${CLOUD_LIGHT}`);
         // see-through surfaces (the water) take the clouds but not the leaf or contact shade
         if (m.transparent) sh.fragmentShader = `#define CL_CLEAR\n${sh.fragmentShader}`;
         else if (sh.fragmentShader.includes('GR_SHADOW')) sh.fragmentShader = `#define CL_LAWN\n${sh.fragmentShader}`;

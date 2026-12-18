@@ -10,6 +10,7 @@
  * Units: recipes are in metres, y up, the plant's foot at the origin. Scale the returned group to the scene (kit: M).
  */
 import * as THREE from 'three';
+import { lightCards } from './card-light';
 import { WEATHER } from './weather';
 import { moodLit } from './mood';
 
@@ -207,6 +208,51 @@ function atlasTexture(): THREE.CanvasTexture {
 // ---------------------------------------------------------------------------------------------------------------
 // the material: cards turned to the camera in the vertex stage; colour from the palette ramp in the fragment stage
 // ---------------------------------------------------------------------------------------------------------------
+/**
+ * A card's light, worked out at its corners (card-light.ts): vFl.w how lit it is, for the palette ramp, and vFl.rgb the
+ * scene's light on it, which multiplies the painted colour.
+ */
+const PLANT_LIGHT = `
+        // how much light reaches this card (the material is white, so the lit colour is the light itself)
+        // A card has one shadow sample for its whole face, so a cast shadow switches it on or off as a piece. Its light
+        // therefore comes mostly from which way its lobe faces the sun (smooth, and still under a moving camera); the
+        // shadow map takes away only part of that, so a card at a shadow's edge shifts a little instead of flashing.
+        float fNdl = 1.0, fSh = 1.0;
+        #if NUM_DIR_LIGHTS > 0
+          fNdl = clamp(dot(normal, directionalLights[0].direction), 0.0, 1.0);
+          float fSun = dot(reflectedLight.directDiffuse, vec3(0.3, 0.6, 0.1)) / max(dot(directionalLights[0].color, vec3(0.3, 0.6, 0.1)) * 0.3183, 0.0001);
+          fSh = clamp(fSun / max(fNdl, 0.05), 0.0, 1.0);
+        #endif
+        float fLit = smoothstep(0.05, 0.8, fNdl * mix(1.0, fSh, 0.3));   // (the shadow's darkness itself comes with the scene's light below)
+        // the painted colour is day's; the mood's sun and sky dim and tint it, and local light (the baked lamps, the spells'
+        // and the carried point lights) adds to it, wrapped round the lobe so a bush lights as a soft mass
+        vec3 fLight = mdPlant;
+        #if NUM_DIR_LIGHTS > 0
+        {
+          // The scene's light, as the ground takes it: the sun as far as cast shadow, clouds, leaf shade and contact let it
+          // through (kit-ground.ts cloudify has already cut reflectedLight), and the sky as shaded there, over what the same
+          // card would get in open sun and sky. The ramp above gives the plant its form and hues; this gives it the scene's
+          // light, so a bush in a cast shadow or under leaves goes as dark and as cool as the lawn beside it.
+          // why: code/2026-12-17-foliage-takes-the-scene-light
+          vec3 fS = directionalLights[0].color * 0.3183, fA = fSky0 * 0.3183;
+          vec3 fVis = clamp(reflectedLight.directDiffuse / max(fS * max(fNdl, 0.05), vec3(1e-4)), 0.0, 1.6);   // sun let through (tinted)
+          vec3 fSky = reflectedLight.indirectDiffuse * (0.65 + 0.35 * clamp(vFa.y, 0.0, 1.0));   // less sky deep in the plant, toward its foot
+          // the lobe's turn from the sun is already in the ramp; only part of it again here, so the shade side stays soft
+          vec3 fK = (fVis * mix(0.6, 1.0, fNdl) * fS + fSky) / max(fS + fA, vec3(1e-4));
+          fK = mix(fK, max(fK, vec3(0.5)), vFa.z * 0.7);   // blossoms keep a floor in deep shade, but still drop
+          fLight *= fK;
+        }
+        #endif
+        #ifdef MOOD_LOCAL
+          fLight += lampLight((inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz, vec3(0.0)) * 0.3183 * 0.7;
+        #endif
+        #if NUM_POINT_LIGHTS > 0
+          for (int fI = 0; fI < NUM_POINT_LIGHTS; fI++) {
+            IncidentLight fIn; getPointLightInfo(pointLights[fI], -vViewPosition, fIn);
+            fLight += fIn.color * (0.4 + 0.6 * clamp(dot(normal, fIn.direction), 0.0, 1.0)) * 0.3183 * 0.7;
+          }
+        #endif
+        vFl = vec4(fLight, fLit);`;
 const cardMats: (THREE.MeshLambertMaterial | null)[] = [null, null];
 /**
  * The cards' material; `over` the overgrowth variant (lab/overgrowth.ts): each card also carries aGrow (its distance
@@ -223,7 +269,7 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec2 aCorner; attribute vec2 aUv; attribute vec4 aA; attribute vec4 aB; attribute vec2 aC;
-        uniform float fTime, fWind, fDens; varying vec2 vFuv; varying vec3 vFa; varying vec3 vFb; varying float vFw;
+        uniform float fTime, fWind, fDens; uniform vec3 mdPlant; varying vec2 vFuv; varying vec3 vFa; varying vec3 vFb; varying float vFw; varying vec4 vFl;
         const vec2 FWIND = vec2(0.93, 0.37);   // the wind's heading over the ground (x, z)
         ${over ? `attribute vec4 aGrow; attribute float aRest; uniform float uOver[${OVER_MAX}];` : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -271,25 +317,12 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
         gl_Position = projectionMatrix * mvPosition;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D fMap; uniform sampler2D fPal; uniform float fDebug; uniform vec3 mdPlant; varying vec2 vFuv; varying vec3 vFa; varying vec3 vFb; varying float vFw;`)
-      // the sky's light before the scene's shade touches it, as the reference for "fully lit" below
-      .replace('#include <lights_fragment_end>', `vec3 fSky0 = irradiance;
-      #include <lights_fragment_end>`)
+        uniform sampler2D fMap; uniform sampler2D fPal; uniform float fDebug; varying vec2 vFuv; varying vec3 vFa; varying vec3 vFb; varying float vFw; varying vec4 vFl;`)
       .replace('#include <map_fragment>', `vec4 fTex = texture2D(fMap, vFuv);
         diffuseColor.a = clamp((fTex.a - 0.42) / max(fwidth(fTex.a), 0.0001) + 0.5, 0.0, 1.0);
         if (diffuseColor.a < 0.02) discard;`)
       .replace('#include <opaque_fragment>', `{
-        // how much light reaches this card (the material is white, so the lit colour is the light itself)
-        // A card has one shadow sample for its whole face, so a cast shadow switches it on or off as a piece. Its light
-        // therefore comes mostly from which way its lobe faces the sun (smooth, and still under a moving camera); the
-        // shadow map takes away only part of that, so a card at a shadow's edge shifts a little instead of flashing.
-        float fNdl = 1.0, fSh = 1.0;
-        #if NUM_DIR_LIGHTS > 0
-          fNdl = clamp(dot(normal, directionalLights[0].direction), 0.0, 1.0);
-          float fSun = dot(reflectedLight.directDiffuse, vec3(0.3, 0.6, 0.1)) / max(dot(directionalLights[0].color, vec3(0.3, 0.6, 0.1)) * 0.3183, 0.0001);
-          fSh = clamp(fSun / max(fNdl, 0.05), 0.0, 1.0);
-        #endif
-        float fLit = smoothstep(0.05, 0.8, fNdl * mix(1.0, fSh, 0.3));   // (the shadow's darkness itself comes with the scene's light below)
+        float fLit = vFl.w;   // how lit the card is, for the ramp (PLANT_LIGHT)
         float fEye = clamp((fTex.r - fTex.b) * 1.6, 0.0, 1.0);
         // the ramp: light, the sprite's own value, and how deep in the plant the card sits (vFa.y: 0 buried, 1 crown)
         float fV = 0.48 + (fLit - 0.6) * 0.4 + (fTex.r - 0.55) * 0.75 + (vFa.y - 0.6) * 0.5;
@@ -305,39 +338,12 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
         fCol = mix(fCol, fCol * mix(vec3(0.74, 0.8, 0.96), vec3(0.95, 0.86, 0.7), fLit), vFa.z);
         fCol = mix(fCol, vec3(1.0, 0.72, 0.12) * (0.55 + 0.6 * fLit), fEye);
         fCol = mix(fCol, vec3(0.56, 0.42, 0.22) * (0.5 + 0.5 * fTex.r + 0.3 * fLit), vFw * 0.85);   // an overgrowth's cut leaves wither
-        // the painted colour is day's; the mood's sun and sky dim and tint it, and local light (the baked lamps, the spells'
-        // and the carried point lights) adds to it, wrapped round the lobe so a bush lights as a soft mass
-        vec3 fLight = mdPlant;
-        #if NUM_DIR_LIGHTS > 0
-        {
-          // The scene's light, as the ground takes it: the sun as far as cast shadow, clouds, leaf shade and contact let it
-          // through (kit-ground.ts cloudify has already cut reflectedLight), and the sky as shaded there, over what the same
-          // card would get in open sun and sky. The ramp above gives the plant its form and hues; this gives it the scene's
-          // light, so a bush in a cast shadow or under leaves goes as dark and as cool as the lawn beside it.
-          // why: code/2026-12-17-foliage-takes-the-scene-light
-          vec3 fS = directionalLights[0].color * 0.3183, fA = fSky0 * 0.3183;
-          vec3 fVis = clamp(reflectedLight.directDiffuse / max(fS * max(fNdl, 0.05), vec3(1e-4)), 0.0, 1.6);   // sun let through (tinted)
-          vec3 fSky = reflectedLight.indirectDiffuse * (0.65 + 0.35 * clamp(vFa.y, 0.0, 1.0));   // less sky deep in the plant, toward its foot
-          // the lobe's turn from the sun is already in the ramp; only part of it again here, so the shade side stays soft
-          vec3 fK = (fVis * mix(0.6, 1.0, fNdl) * fS + fSky) / max(fS + fA, vec3(1e-4));
-          fK = mix(fK, max(fK, vec3(0.5)), vFa.z * 0.7);   // blossoms keep a floor in deep shade, but still drop
-          fLight *= fK;
-        }
-        #endif
-        #ifdef MOOD_LOCAL
-          fLight += lampLight((inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz, vec3(0.0)) * 0.3183 * 0.7;
-        #endif
-        #if NUM_POINT_LIGHTS > 0
-          for (int fI = 0; fI < NUM_POINT_LIGHTS; fI++) {
-            IncidentLight fIn; getPointLightInfo(pointLights[fI], -vViewPosition, fIn);
-            fLight += fIn.color * (0.4 + 0.6 * clamp(dot(normal, fIn.direction), 0.0, 1.0)) * 0.3183 * 0.7;
-          }
-        #endif
-        outgoingLight = fCol * fLight;
+        outgoingLight = fCol * vFl.rgb;
         if (fDebug > 0.5) outgoingLight = vec3(fDebug > 1.5 ? vFa.y : fLit);
       }
       #include <opaque_fragment>`);
-    // Only the bench defines PLANT_SHADE. Keep the game's entire Lambert path intact.
+    lightCards(sh, PLANT_LIGHT);
+    // Only the bench defines PLANT_SHADE: a cheaper pixel, over the same vertex stage (so its light is still paid for there).
     const shade = sh.defines?.PLANT_SHADE;
     if (shade) sh.fragmentShader = `uniform sampler2D fMap, fPal;
       varying vec2 vFuv; varying vec3 vFa;
@@ -358,7 +364,7 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
         gl_FragColor = c;
       }`;
   };
-  m.customProgramCacheKey = () => (over ? 'foliage-cards-over-g' : 'foliage-cards-7');
+  m.customProgramCacheKey = () => (over ? 'foliage-cards-over-h' : 'foliage-cards-8');
   moodLit(m, true);
   return (cardMats[over ? 1 : 0] = m);
 }

@@ -43,7 +43,8 @@ const HAZE = new THREE.ShaderMaterial({
  * z degrees lit greens turn (negative: toward gold), w degrees shaded greens turn (positive: toward blue-green).
  * gTone: x contrast round y (1: as is), z shaded greens' extra saturation (negative: duller), w how far lit greens brighten and
  * shaded ones deepen (0: none; 0.35: +-17%). gLift: added to the darks. gLawn: x every green's value (1: as is; under 1 keeps
- * lit lawn from reading lime), y lit greens' extra saturation.
+ * lit lawn from reading lime), y lit greens' extra saturation. gStoneCool, gStoneLift: the shade multiplier and lift that warm
+ * hues (stone, sand, rose paving) take in place of gCool and gLift (x 0: off), so stone shade stays warm-neutral.
  */
 export const GRADE = {
   gA: { value: new THREE.Vector4(0, 1, 0, 0) },
@@ -54,6 +55,8 @@ export const GRADE = {
   gTone: { value: new THREE.Vector4(1, 0.5, 0, 0) },
   gLift: { value: new THREE.Vector3(0, 0, 0) },
   gLawn: { value: new THREE.Vector2(1, 0) },
+  gStoneCool: { value: new THREE.Vector3(0, 0, 0) },
+  gStoneLift: { value: new THREE.Vector3(0, 0, 0) },
   gDebug: { value: 0 },
 };
 
@@ -61,7 +64,7 @@ export const GRADE = {
  * 3 golden (gold light, violet shade, lifted darks; made with `?mood=golden` toward the Astra repaints). */
 export function setGrade(preset: number): void {
   const g = GRADE;
-  g.gSplit.value.set(0.2, 0.75, 0, 0); g.gTone.value.set(1, 0.5, 0, 0); g.gLift.value.set(0, 0, 0); g.gLawn.value.set(1, 0);
+  g.gSplit.value.set(0.2, 0.75, 0, 0); g.gTone.value.set(1, 0.5, 0, 0); g.gLift.value.set(0, 0, 0); g.gLawn.value.set(1, 0); g.gStoneCool.value.set(0, 0, 0); g.gStoneLift.value.set(0, 0, 0);
   if (preset <= 0) { g.gA.value.set(0, 1, 0, 0); g.gGreen.value.set(0, 0, 0); return; }
   if (preset > 2.5) {   // 3 golden, 4 golden strong (with ?mood=golden; why: code/2026-12-17-golden-grade)
     const strong = preset > 3.5;
@@ -75,6 +78,8 @@ export function setGrade(preset: number): void {
     g.gTone.value.set(strong ? 0.88 : 0.9, 0.5, -0.05, strong ? 0.15 : 0);   // a little flatter, so the darks lift
     g.gLawn.value.set(strong ? 0.85 : 0.87, 0.05);
     if (strong) g.gLift.value.set(0.08, 0.055, 0.12); else g.gLift.value.set(0.07, 0.05, 0.11);   // and lift violet
+    // warm stone in shade stays warm-neutral, as in the repaints, not lavender (why: code/2026-12-18-warm-stone-shade)
+    g.gStoneCool.value.set(1.04, 0.96, 0.98); g.gStoneLift.value.set(0.085, 0.06, 0.065);   // (a grey-brown, not olive)
     return;
   }
   if (preset < 1.5) {   // round 1, as it was
@@ -89,7 +94,7 @@ const GRADE_MAT = new THREE.ShaderMaterial({
   uniforms: { tOut: { value: null }, tFin: { value: null }, tMask: { value: null }, ...GRADE },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: `
-    uniform sampler2D tOut, tFin, tMask; uniform vec4 gA; uniform vec3 gWarm, gCool, gGreen, gLift; uniform vec4 gSplit, gTone; uniform vec2 gLawn; uniform float gDebug; varying vec2 vUv;
+    uniform sampler2D tOut, tFin, tMask; uniform vec4 gA; uniform vec3 gWarm, gCool, gGreen, gLift; uniform vec4 gSplit, gTone; uniform vec2 gLawn; uniform vec3 gStoneCool, gStoneLift; uniform float gDebug; varying vec2 vUv;
     vec3 rgb2hsv(vec3 c) {
       vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
       vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
@@ -128,10 +133,17 @@ const GRADE_MAT = new THREE.ShaderMaterial({
         h.z *= (1.0 + gTone.w * band * (lit - 0.5)) * (1.0 + band * (gLawn.x - 1.0));
         g = mix(g, hsv2rgb(h), step(0.001, band));
       }
-      g = mix(g, g * mix(gCool, gWarm, smoothstep(gSplit.x, gSplit.y, l)), gA.w);
+      vec3 cool = gCool, lift = gLift;
+      if (gStoneCool.x > 0.0) {
+        // warm hues (stone, sand, rose paving): their shade keeps a warm-neutral cast instead of the violet one
+        vec3 h = rgb2hsv(min(g, 1.0)); float deg = h.x * 360.0;
+        float st = clamp(1.0 - smoothstep(45.0, 70.0, deg) + smoothstep(320.0, 340.0, deg), 0.0, 1.0) * smoothstep(0.04, 0.12, h.y);
+        cool = mix(gCool, gStoneCool, st); lift = mix(gLift, gStoneLift, st);
+      }
+      g = mix(g, g * mix(cool, gWarm, smoothstep(gSplit.x, gSplit.y, l)), gA.w);
       float l2 = dot(g, Y);
       if (gTone.x != 1.0) g *= max(gTone.y + (l2 - gTone.y) * gTone.x, 0.0) / max(l2, 1e-4);
-      g += gLift * (1.0 - smoothstep(0.0, 0.5, dot(g, Y)));
+      g += lift * (1.0 - smoothstep(0.0, 0.5, dot(g, Y)));
       float k = 1.0 - gA.z; vec3 over = max(g - k, 0.0);
       g = min(g, vec3(k)) + over / (1.0 + over / max(gA.z, 1e-3));
       vec3 o = mix(c, mix(g, c, fx), gA.x);

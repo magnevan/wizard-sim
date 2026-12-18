@@ -260,11 +260,24 @@ function portal(f: Frame, shape: P2[], orders: number): { stone: Face[]; gilt: F
     for (const t of [tl - (d0 + d1) / 2, tr + (d0 + d1) / 2]) {
       const i = -pr + SHAFT + 0.02;
       stone.push(...box(f, t - ORDER / 2, t + ORDER / 2, z0, z0 + 0.55, -pr - 0.04, 0));
-      if (zs - 0.42 > z0 + 0.65) stone.push(...shaft(f, t, i, SHAFT, z0 + 0.55, zs - 0.42));
-      gilt.push(...box(f, t - ORDER / 2 - 0.04, t + ORDER / 2 + 0.04, zs - 0.42, zs, -pr - 0.06, 0));
+      if (zs - 0.43 > z0 + 0.65) stone.push(...shaft(f, t, i, SHAFT, z0 + 0.55, zs - 0.43));
+      gilt.push(...capital(f, t, i, zs, pr));
     }
+    // the ring's two ends, level at the springing, where it sits on its capital (else the hollow ring shows a dark slot)
+    for (const j of [2, m - 1]) { const a = inner[j], o: P2 = [outer[j][0], a[1]]; stone.push({ pts: [at(f, a, -pr), at(f, o, -pr), at(f, o), at(f, a)], out: [0, 0, -1] }); }
   }
   return { stone, gilt };
+}
+/**
+ * A jamb shaft's gilt capital under an order's end, its top at the springing zs: a square abacus slab the order's width,
+ * over a bell that narrows to the shaft (centred `i` in from the face, SHAFT round), and a thin necking ring where it
+ * meets the shaft. `pr`: how far the order stands out of the wall (the abacus runs back to the wall, and rises 5 cm
+ * into the ring's foot, prouder and wider than it, so no seam shows between them).
+ */
+function capital(f: Frame, t: number, i: number, zs: number, pr: number): Face[] {
+  const A = 0.11, top = zs - A, foot = zs - 0.38, h = ORDER / 2, n = SHAFT + 0.03, P = (a: number, z: number, d: number) => at(f, [a, z], d);
+  const bell = solid([P(t - n, foot, i - n), P(t + n, foot, i - n), P(t + n, foot, i + n), P(t - n, foot, i + n)], [P(t - h, top, -pr - 0.03), P(t + h, top, -pr - 0.03), P(t + h, top, 0), P(t - h, top, 0)]);
+  return [...box(f, t - h - 0.05, t + h + 0.05, top, zs + 0.05, -pr - 0.08, 0), ...bell, ...box(f, t - SHAFT - 0.04, t + SHAFT + 0.04, foot - 0.05, foot, i - SHAFT - 0.04, i + SHAFT + 0.04)];
 }
 /** A transverse rib under a passage's vault and down its walls, `s0` to `s1` in from the face it was cut on. */
 function rib(f: Frame, shape: P2[], s0: number, s1: number): Face[] {

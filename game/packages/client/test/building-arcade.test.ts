@@ -74,9 +74,15 @@ describe('gate passages', () => {
     const v = gate(); v.poly = [[0, 0], [5, 0], [5, 8], [0, 8]]; v.passages![0] = { ...v.passages![0], orders: 2, ribs: 2, lamps: true };
     const d = doc(v), r = withArches(v, d, cutOpenings(v, d, shell(v, 1, d.volumes).walls)), parts = r.parts.filter((p) => p.key === 'g:g1');
     const faces = (mat: string) => parts.filter((p) => p.mat === mat).flatMap((p) => p.faces);
-    // the capitals (gilt, both faces): two orders, two sides, two faces, six faces a box; the lamps' bodies: four ribs' gaps, two walls
+    // the capitals (gilt, both faces): two orders, two sides, two faces, six faces a box; a lantern on both walls of four ribs' gaps,
+    // each with lit glass (a box, uv 0..1 on every face), an iron bracket and cap, and gilt trim
     expect(faces('frame').length).toBeGreaterThanOrEqual(2 * 2 * 2 * 6 + 4 * 2 * 6);
-    expect(faces('glass')).toHaveLength(4 * 2 * 6);
+    expect(faces('lit')).toHaveLength(4 * 2 * 6);
+    expect(faces('lit').every((f) => f.uv?.length === 4)).toBe(true);
+    expect(faces('iron').length).toBeGreaterThan(4 * 2 * 6);
+    // the lanterns stand out of the side walls (x 1 and 4) into the way, but less than a metre, above a wizard's head and under the springing (2.5)
+    const lamp = [...faces('iron'), ...faces('lit')].flatMap((f) => f.pts);
+    expect(lamp.every((p) => p[0] > 0.9 && p[0] < 4.1 && (p[0] < 2 || p[0] > 3) && p[2] > 1 && p[2] < 2.45)).toBe(true);
     // the archivolts stand out of both faces (y < 0 north, y > 8 south); nothing of them stands inside the way
     const pts = faces('wall').flatMap((f) => f.pts);
     expect(pts.some((p) => p[1] < -0.2)).toBe(true); expect(pts.some((p) => p[1] > 8.2)).toBe(true);

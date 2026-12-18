@@ -337,6 +337,26 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
         if (fDebug > 0.5) outgoingLight = vec3(fDebug > 1.5 ? vFa.y : fLit);
       }
       #include <opaque_fragment>`);
+    // Only the bench defines PLANT_SHADE. Keep the game's entire Lambert path intact.
+    const shade = sh.defines?.PLANT_SHADE;
+    if (shade) sh.fragmentShader = `uniform sampler2D fMap, fPal;
+      varying vec2 vFuv; varying vec3 vFa;
+      void main() {
+        vec4 c = vec4(0.25, 0.55, 0.12, 1.);
+        #if PLANT_SHADE < 3 || PLANT_SHADE == 4
+          vec4 tex = texture2D(fMap, vFuv);
+          c.a = clamp((tex.a - 0.42) / max(fwidth(tex.a), 0.0001) + 0.5, 0., 1.);
+          if (c.a < 0.02) discard;
+          #if PLANT_SHADE == 1
+            float v = 0.48 + (tex.r - 0.55) * 0.75 + (vFa.y - 0.6) * 0.5;
+            c.rgb = texture2D(fPal, vec2(clamp(v, 0., 1.) * 0.875 + 0.0625, vFa.x)).rgb;
+          #endif
+        #endif
+        #if PLANT_SHADE == 4
+          c = vec4(1.);   // overdraw count: one per leaf pixel that survives the cut-out, summed additively
+        #endif
+        gl_FragColor = c;
+      }`;
   };
   m.customProgramCacheKey = () => (over ? 'foliage-cards-over-g' : 'foliage-cards-7');
   moodLit(m, true);

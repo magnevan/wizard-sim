@@ -31,8 +31,8 @@ export interface KitBatch {
   cut(piece: THREE.Object3D, on: boolean): void;
   /** Free the batches' GPU data (their geometry, and the BatchedMeshes' matrix textures). */
   dispose(): void;
-  /** parked: the pieces drawn wholly by batches, hidden and frozen (freeze). */
-  stats: { sources: number; merged: number; instanced: number; left: number; parked: number };
+  /** parked: the pieces drawn wholly by batches, hidden and frozen (freeze); frozen: the other pieces frozen (none turns). */
+  stats: { sources: number; merged: number; instanced: number; left: number; parked: number; frozen: number };
 }
 
 const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
@@ -44,7 +44,7 @@ export function batchKit(kit: THREE.Group): KitBatch {
   kit.updateMatrixWorld(true);
   const group = new THREE.Group();
   group.name = 'kit-batches';
-  const stats = { sources: 0, merged: 0, instanced: 0, left: 0, parked: 0 };
+  const stats = { sources: 0, merged: 0, instanced: 0, left: 0, parked: 0, frozen: 0 };
   type Src = { mesh: THREE.Mesh; piece: THREE.Object3D; m: THREE.Matrix4; s: number; cat: string };
   const srcs: Src[] = [];
   for (const piece of kit.children) {
@@ -122,8 +122,18 @@ export function batchKit(kit: THREE.Group): KitBatch {
     piece.visible = false; freeze(piece); parked.add(piece);
   }
   stats.parked = parked.size;
+  // the pieces still drawn on their own (foliage with its own shadow material, the buildings, the floors) never move
+  // either, but for a turning part (spinKit): frozen too, so no frame recomputes their matrices. why: code/2026-12-18-freeze-drawn-pieces
+  for (const piece of kit.children) {
+    if (parked.has(piece) || piece.userData.frozen) continue;
+    let turns = false;
+    piece.traverse((o) => { if (o.name.toLowerCase().startsWith('spin')) turns = true; });
+    if (!turns) { freeze(piece); stats.frozen++; }
+  }
   for (const o of group.children) { o.updateMatrix(); o.matrixAutoUpdate = false; }
   group.matrixAutoUpdate = false; kit.matrixAutoUpdate = false;
+  // and the batches and the kit as a whole: a frame's update stops at them, and spinKit updates its turning parts itself
+  group.updateMatrixWorld(true); freeze(group); freeze(kit);
   const cut = (piece: THREE.Object3D, on: boolean) => {
     for (const s of slots.get(piece) ?? []) {
       if ('bm' in s) { s.bm.setVisibleAt(s.i, !on); continue; }

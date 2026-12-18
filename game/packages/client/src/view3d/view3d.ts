@@ -125,7 +125,7 @@ export class View3D implements GameView {
     c.style.cssText = 'position:absolute;inset:0;display:block;width:100%;height:100%';
     this.hudCanvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
     host.append(c, this.hudCanvas);
-    this.scene.matrixAutoUpdate = false;   // it never moves: the kit's parked pieces stay frozen (kit-batch.ts freeze)
+    this.scene.matrixAutoUpdate = false;   // it never moves: the kit stays frozen (kit-batch.ts freeze)
     this.sun = setupStage(this.renderer, this.scene);
     this.camera = new Camera3D(this.kit);
     this.scene.add(this.kit.root);

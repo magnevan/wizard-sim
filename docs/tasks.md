@@ -85,7 +85,7 @@ Started 2026-12-14 at the user's request: an orchestrating session watches the i
 | Label | Meaning | Set by |
 |---|---|---|
 | `agent:ready` | Fixable without a design call and without a GPU (headless checks can verify it). Queued. | triage |
-| `agent:needs-you` | Needs a decision only the user can make: something a player would notice, a cost, or a step that can't be undone. Agents stop here. | triage, coder |
+| `agent:needs-you` | Needs a decision only the user can make: something a player would notice, a cost in money, or a step that can't be undone. Agents stop here. | triage, coder |
 | `agent:needs-gpu` | Needs a real GPU or a hands-on playtest to fix or verify. | triage, coder |
 | `agent:working` | Claimed by one coding agent; its claim comment names the branch. | orchestrator, at dispatch |
 | `agent:review` | PR open (`Fixes #n`); waiting for the reviewer agent and CI. | coder |

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { setOpt } from '../src/dev-options';
 import { blank, defaultRoof, type Building, type Pt, type Volume } from '../src/lab/building/model';
+import { newPassage } from '../src/lab/building/arcade';
 import { volumeGroup } from '../src/lab/building/mesh';
 import { mergeBuilding, rangeLinks } from '../src/lab/building/place';
 import { FADE, FADE_DEFAULTS, Fader, readKnobs } from '../src/view3d/fade';
@@ -64,6 +65,64 @@ describe('building fade', () => {
   it('ghosts a building standing between the camera and the wizard', () => {
     expect(cut(range('S', 0.6))).toBe(1);
     expect(cut(range('S', 2))).toBe(1);
+  });
+});
+
+describe('building fade, the camera side', () => {
+  it('fades a tower standing on the camera side beside the wizards, hiding the ground in front of them', () => {
+    // a tower to the south-east, clear of every ray to the wizard's body, over the ground 3 to 5 u in front of it
+    const { vols } = run(building(block(0, [5, 3, 6], [3, 6, 3])));
+    expect(vols[0]).toBeGreaterThan(0);
+  });
+  it('leaves a low block standing against a taller one behind it, which it would bare', () => {
+    // a low block on the camera side, a taller one right behind it beside the wizard, clear of the rays
+    const { vols } = run(building(block(0, [5, 1.5, 6], [3, 3, 3]), block(1, [5, 4, 3], [3, 8, 3])));
+    expect(vols[0] ?? 0).toBe(0);
+  });
+  it('leaves a building beside the wizards on the far side alone', () => {
+    expect(cut(building(block(0, [5, 3, -4], [3, 6, 3])))).toBe(0);
+  });
+});
+
+describe('building fade, a gate passage', () => {
+  const gate = (): Volume => ({ id: 'g', name: 'gate', poly: [[-2.5, -4], [2.5, -4], [2.5, 4], [-2.5, 4]] as Pt[], base: 0, top: 7, roof: { ...defaultRoof(), kind: 'gable', axis: 'y', pitch: 50 },
+    passages: [{ ...newPassage({} as Volume), wall: 0, width: 3, height: 4, orders: 2, ribs: 2, lamps: true }] });
+  it('marks the passage\'s tunnel, ribs, lanterns and archivolts apart from its volume (fadeVol -2 - the volume)', () => {
+    const v = gate(), d: Building = { ...blank('t'), cell: 1.2, volumes: [v] };
+    const m = { wall: new THREE.MeshBasicMaterial(), roof: new THREE.MeshBasicMaterial(), trim: new THREE.MeshBasicMaterial(), frame: new THREE.MeshBasicMaterial(), iron: new THREE.MeshBasicMaterial(), lit: new THREE.MeshBasicMaterial() };
+    const vg = volumeGroup(v, d, m), stay = vg.children.filter((c) => c.userData.fadeStay);
+    expect(stay.length).toBeGreaterThan(0);
+    expect(stay.every((c) => String(c.userData.paint).startsWith('g:'))).toBe(true);
+    const g = new THREE.Group(), inner = new THREE.Group();
+    inner.add(vg); g.add(inner); mergeBuilding(g);
+    const marks = new Set<number>();
+    g.traverse((o) => { const fv = (o as THREE.Mesh).geometry?.getAttribute('fadeVol'); if (fv) for (let i = 0; i < fv.count; i++) marks.add(fv.getX(i)); });
+    expect([...marks].sort()).toEqual([-2, 0]);
+  });
+  const gateRun = (o: ReturnType<typeof building>) => {
+    const fader = new Fader([o]);
+    for (let f = 0; f < 4; f++) fader.update(camera(), [{ x: 0, y: 0, z: 0, h: 2.7 }], 0.1, new THREE.Vector2(1920, 1080));
+    const c = [...(fader as unknown as { cutting: Map<unknown, { k: { value: number }; lin: number[]; glin: number[] }> }).cutting.values()][0];
+    const r = { vol: c.lin[0], gate: c.glin[0], k: c.k.value };
+    fader.dispose();
+    return r;
+  };
+  it('keeps the passage while a wizard stands in it, the circle cut through it', () => {
+    // the volume over the wizard, and a rib of its passage just south of it, between it and the camera
+    const r = gateRun(building(block(0, [0, 3, 1], [6, 6, 6]), block(-2, [0, 3, 0.5], [4, 0.6, 0.4])));
+    expect(r.vol).toBeGreaterThan(0);
+    expect(r.gate).toBe(0);
+    expect(r.k).toBeGreaterThan(0.5);
+  });
+  it('fades the passage with its volume when no wizard stands in it', () => {
+    const r = gateRun(building(block(0, [0, 3, 6], [6, 6, 2]), block(-2, [0, 3, 5.5], [4, 0.6, 0.4])));
+    expect(r.vol).toBeGreaterThan(0);
+    expect(r.gate).toBeGreaterThan(0);
+  });
+  it('fades the passage with its volume when the volume only hides the ground in front of the wizards', () => {
+    const r = gateRun(building(block(0, [5, 3, 6], [3, 6, 3]), block(-2, [5, 3, 5], [2, 0.6, 0.4])));
+    expect(r.vol).toBeGreaterThan(0);
+    expect(r.gate).toBeGreaterThan(0);
   });
 });
 

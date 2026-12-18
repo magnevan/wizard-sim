@@ -129,6 +129,58 @@ def standing_foot(i):
     return affinity.translate(affinity.rotate(Polygon([(-w, -d), (w, -d), (w, d), (-w, d)]), i.get('rot', 0.0), origin=(0, 0), use_radians=True), i['x'], i['y'])
 
 
+# u: how far a balustrade's own stone reaches back from its edge's line (why: code/2026-12-18-clear-of-the-rail)
+RAIL_U = 0.6
+# seats: never along a bridge's rail, where the deck is the way across (BRIDGE_SEAT_U: how near counts as along it)
+BRIDGE_SEAT_U = 2.5
+# street lamps, and how far off paving (u) one may stand: on its verge, not out on the lawn
+LAMPS = ('dress.lamp',)
+LAMP_VERGE = 1.5
+SEATS = ('dress.bench', 'dress.stone-bench', 'vignette.bench-planter')
+
+
+PARAPETS = ('edge.parapet', 'sweep.parapet')   # a balustrade's pieces, straight and curved
+BRIDGE_RUN = 24   # u: a parapet in line with a bridge's face this far along it still rails the crossing (its deck over the gorge)
+
+
+def bridge_rails(inst):
+    """The parapet sections (as their edge instances' midpoints, u) that rail a crossing: a bridge's own faces
+    (v: 'bridge') and those in line with one within BRIDGE_RUN u, where the deck runs on over the drop past its arch."""
+    pars = [i for i in inst if str(i['p']).startswith(PARAPETS) and 'x2' in i]
+    faces = [i for i in pars if i.get('v') == 'bridge']
+    out = set()
+    for i in pars:
+        mx, my = (i['x'] + i['x2']) / 2, (i['y'] + i['y2']) / 2
+        for f in faces:
+            fx, fy = f['x2'] - f['x'], f['y2'] - f['y']; L = math.hypot(fx, fy) or 1; ux, uy = fx / L, fy / L
+            if abs((i['x2'] - i['x']) * uy - (i['y2'] - i['y']) * ux) > 1e-3: continue      # not parallel
+            if abs((mx - f['x']) * uy - (my - f['y']) * ux) > 0.05 or abs(i['h'] - f['h']) > 0.35: continue   # not on its line and level
+            t = (mx - f['x']) * ux + (my - f['y']) * uy
+            if -BRIDGE_RUN <= t <= L + BRIDGE_RUN: out.add((round(mx, 3), round(my, 3))); break
+    return out
+
+
+def rail_foot(i):
+    """u: the ground a shrub or a seat standing by a balustrade must keep clear of the rail's line (its leaves' reach or
+    its footprint, grown by the rail's depth), and what it does there; (None, None) for anything else: a vine, a piece on
+    a socket (a pier cap's urn), a tree (its crown is above it), low drifts, lamps, piers and towers. A seat is also kept
+    off a bridge's rails (BRIDGE_SEAT_U)."""
+    pre = str(i['p']).split('.')[0]
+    pc = KIT['pieces'].get(i['p'], {})
+    if pre not in ('dress', 'setpiece', 'vignette') or i.get('up') or 'x2' in i or pc.get('socket') or not pc.get('footprint'): return None, None
+    g = pc.get('grow') or {}
+    if g.get('kind') in ('tree', 'patch', 'field') or pc.get('height', 1.0) <= 0.3 or pc.get('class') == 'inlay': return None, None
+    sc = i.get('scale', 1.0)
+    if g:   # a grown plant: its leaves' reach round its foot
+        return Point(i['x'], i['y']).buffer(pc['footprint'][0] * sc / 2 + RAIL_U, 16), 'a shrub grows through'
+    if i['p'] not in SEATS: return None, None   # (lamps, piers and towers may stand at a rail: a gateway, a newel's lamp)
+    from shapely import affinity
+    # (its width across its front, its depth along `rot`, the way it faces: a bench by a rail runs along it)
+    w, d = pc['footprint'][0] * sc / 2, pc['footprint'][1] * sc / 2
+    foot = affinity.translate(affinity.rotate(Polygon([(-d, -w), (d, -w), (d, w), (-d, w)]), i.get('rot', 0.0), origin=(0, 0), use_radians=True), i['x'], i['y'])
+    return foot.buffer(RAIL_U, join_style='mitre'), 'stands against'
+
+
 def narrows(foot, h, floors):
     """Whether a standing footprint (u) closes a way: it cuts the walkable ground round it (its level, within 0.3 m;
     a ring PASS + 1.5 u past it) into two parts each over PASS_PART u2 where a wizard (PASS across) fits, which
@@ -1482,6 +1534,8 @@ def compile_scene(sc):
         if pc_.get('parts'): out['parts'] = {k: rng.choice(opts) for k, opts in pc_['parts'].items()}
         return out
 
+    # (a scattered shrub keeps out of a balustrade: rail-crowded below; why: code/2026-12-18-clear-of-the-rail)
+    rails_s = [(LineString([(i['x'], i['y']), (i['x2'], i['y2'])]), i['h']) for i in inst if str(i['p']).startswith(PARAPETS) and 'x2' in i] if kind('scatter') else []
     for s_ in kind('scatter'):
         tg = glyph_of.get(s_.get('terrace'), s_.get('terrace'))
         ground = floor_u.get(tg)
@@ -1508,7 +1562,10 @@ def compile_scene(sc):
                             if not fit(small): xx += step; continue
                             pc_ = small
                         trees_.append((px * G, py * G, tree_reach(pc_)))
-                    inst.append(dict(p=pc_, x=px * G, y=py * G, h=T[tg]['h'], rot=rng.uniform(-math.pi, math.pi), src=s_['id'], **vary(pc_, rng)))
+                    it_ = dict(p=pc_, x=px * G, y=py * G, h=T[tg]['h'], rot=rng.uniform(-math.pi, math.pi), src=s_['id'], **vary(pc_, rng))
+                    clear_, _ = rail_foot(it_)
+                    if clear_ is not None and any(abs(rh - it_['h']) <= 0.35 and clear_.intersects(rl) for rl, rh in rails_s): xx += step; continue
+                    inst.append(it_)
                     n += 1
                 xx += step
             yy += step
@@ -1615,6 +1672,9 @@ def compile_scene(sc):
                 for s in cand:
                     if id(s) not in seen_: seen_.add(id(s)); runs.append([s])
                 lens = lambda s: math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]) * G * 0.6      # m
+                # a vine over a parapet hangs from under its balustrade: no crown or root clump on the top, where they'd
+                # grow up through the balusters (kit-render.ts vinePiece; why: code/2026-12-18-clear-of-the-rail)
+                rail_ = lambda s: {'rail': 1} if s[4] == 'parapet' else {}
                 for run in runs:
                     rng = local(*map(float, run[0][0]), *map(float, run[0][1]))
                     drop = T[run[0][2]]['h'] - run[0][3]
@@ -1631,7 +1691,7 @@ def compile_scene(sc):
                             for n_, s in enumerate(clump):
                                 inst.append(dict(p=pc_, x=s[0][0] * G, y=s[0][1] * G, x2=s[1][0] * G, y2=s[1][1] * G, h=T[s[2]]['h'],
                                                  low=s[3], src=d_['id'], len=ln, flip=flip, offset=round(acc % 1, 3),
-                                                 fade_l=n_ == 0, fade_r=n_ == len(clump) - 1, **v_))
+                                                 fade_l=n_ == 0, fade_r=n_ == len(clump) - 1, **rail_(s), **v_))
                                 acc += lens(s) / KIT['pieces'][pc_].get('size_m', [1, 3])[0]
                         else:     # grown vines: paths along the whole clump, in metres from its first section's start
                             total = sum(lens(s) for s in clump); paths = []
@@ -1654,7 +1714,7 @@ def compile_scene(sc):
                                     if len(seg) >= 2: mine.append(seg)
                                 if mine:
                                     inst.append(dict(p=pc_, x=s[0][0] * G, y=s[0][1] * G, x2=s[1][0] * G, y2=s[1][1] * G, h=T[s[2]]['h'],
-                                                     low=s[3], src=d_['id'], paths=mine, **v_))
+                                                     low=s[3], src=d_['id'], paths=mine, **rail_(s), **v_))
                                 at += L
             elif rule.get('along') == 'foot':    # planting against a wall's foot: tufts, flowers, small shrubs on the ground below
                 # {along: foot, edges: [edge kinds], min_drop (m), spacing (u), chance, inset (cells out from the face),
@@ -1839,8 +1899,14 @@ def compile_scene(sc):
                 # 'spacing' along each straight run long enough to hold it, centred on the run, clear of flights
                 on_ = rule.get('edges', ['parapet']); step = rule.get('spacing', 20) / G; inset = rule.get('inset', 1.0)
                 taken = []
+                # never on a bridge: its deck is the way across, and a seat there sits against the rail in the walkers'
+                # path (why: code/2026-12-18-clear-of-the-rail)
+                on_bridge = bridge_rails(inst)
+                rail_segs = [(LineString([(r[0][0] * G, r[0][1] * G), (r[1][0] * G, r[1][1] * G)]), T[r[2]]['h'],
+                              (round((r[0][0] + r[1][0]) / 2 * G, 3), round((r[0][1] + r[1][1]) / 2 * G, 3)) in on_bridge) for r in allsegs if r[4] == 'parapet']
                 for s in allsegs:
                     if s[4] not in on_ or T[s[2]]['h'] - s[3] < rule.get('min_drop', 2.0) or not T[s[2]].get('walk', True): continue
+                    if (round((s[0][0] + s[1][0]) / 2 * G, 3), round((s[0][1] + s[1][1]) / 2 * G, 3)) in on_bridge: continue
                     (ax, ay), (bx, by) = s[0], s[1]; L = math.hypot(bx - ax, by - ay)
                     if L < rule.get('min_run', 0.9): continue
                     nx_, ny_ = (by - ay) / L, -(bx - ax) / L          # toward the upper (walkable) side
@@ -1849,7 +1915,12 @@ def compile_scene(sc):
                     if any(z.contains(Point(px, py)) for z in fl_zones): continue
                     n0 = len(inst)
                     put(rule['put'], px, py, T[s[2]]['h'], math.atan2(-ny_, -nx_), on_floor=True)
-                    if len(inst) > n0: taken.append((px, py))
+                    if len(inst) > n0:
+                        # (in a corner, clear of the other rail too, and off a bridge's rail round the corner: rail-crowded below)
+                        clear_, _ = rail_foot(inst[-1]); near_ = clear_.buffer(BRIDGE_SEAT_U - RAIL_U) if clear_ is not None else None
+                        if clear_ is not None and any(abs(rh - inst[-1].get('h', 0)) <= 0.35 and (near_ if rb else clear_).intersects(rl) for rl, rh, rb in rail_segs):
+                            del inst[n0:]; continue
+                        taken.append((px, py))
 
     inst += pipes(kind('pipe'), floor_u, T, G, nx, ny, kind('setpiece') + kind('vignette'), err, label)
     inst += glyphs(kind('glyph'), floor_u, T, G, nx, ny, kind('setpiece') + kind('vignette'), err, label)
@@ -1973,6 +2044,49 @@ def compile_scene(sc):
         if narrows(foot, i.get('h', 0), walk_fl):
             err('narrows-path', f"{i['p']} at [{i['x'] / G:.1f}, {i['y'] / G:.1f}] ({i.get('src')}): leaves under {PASS} u to pass it",
                 (i['x'] / G, i['y'] / G), [i.get('src')], 'warning')
+    # ---- a shrub or seat crowding a balustrade (a parapet's rail) on its own level: an error. A shrub there grows
+    # through the balusters, a seat set against it leaves no room for legs (A-06, A-10 on the 2026-12-18 walk). Dress
+    # keeps its inset by rule (along: view, its benches never on a bridge); this catches what is set by hand or by
+    # another rule (why: code/2026-12-18-clear-of-the-rail)
+    crossing = bridge_rails(inst)
+    rails = [(LineString([(i['x'], i['y']), (i['x2'], i['y2'])]), i['h'], (round((i['x'] + i['x2']) / 2, 3), round((i['y'] + i['y2']) / 2, 3)) in crossing)
+             for i in inst if str(i['p']).startswith(PARAPETS) and 'x2' in i]
+    if rails:
+        from shapely.strtree import STRtree
+        rtree = STRtree([r[0] for r in rails])
+        for i in inst:
+            clear, what = rail_foot(i)
+            if clear is None: continue
+            near = clear.buffer(BRIDGE_SEAT_U - RAIL_U) if i['p'] in SEATS else clear
+            for k in rtree.query(near):
+                ln, h, bridge = rails[int(k)]
+                if abs(i.get('h', 0) - h) > 0.35: continue
+                if bridge and near is not clear and near.intersects(ln) and 0 < ln.project(Point(i['x'], i['y'])) < ln.length:   # (beside it on the deck, not off its end)
+                    what = 'a seat on a bridge, by'
+                elif not clear.intersects(ln): continue
+                err('rail-crowded', f"{i['p']} at [{i['x'] / G:.1f}, {i['y'] / G:.1f}] ({i.get('src')}): {what} the balustrade at "
+                    f"[{ln.centroid.x / G:.1f}, {ln.centroid.y / G:.1f}]", (i['x'] / G, i['y'] / G), [i.get('src')])
+                break
+    # ---- a street lamp or a tower off the paths: a lamp lights a way, so it stands on paving or its verge (within
+    # LAMP_VERGE u); a tower or building piece that lays paving to its base (kit.json paving: edge) stands on or by
+    # paving, not alone on the lawn (B-02, A-11 on the 2026-12-18 walk). A lamp is an error, a tower a warning (a
+    # landmark may stand in a meadow on purpose, as the court's armillary does). (why: code/2026-12-18-clear-of-the-rail)
+    paved = [Polygon(p_[0], p_[1:]).buffer(0) for f in out_floors if f['mat'] in LAID_STONE for p_ in f['polys']]
+    if paved:
+        from shapely.strtree import STRtree
+        ptree = STRtree(paved)
+        def by_paving(g):
+            return any(paved[int(k)].intersects(g) for k in ptree.query(g))
+        for i in inst:
+            pc = KIT['pieces'].get(i['p'], {})
+            if i['p'] in LAMPS and not i.get('up'):
+                if not by_paving(Point(i['x'], i['y']).buffer(LAMP_VERGE)):
+                    err('off-path', f"{i['p']} at [{i['x'] / G:.1f}, {i['y'] / G:.1f}] ({i.get('src')}): a street lamp on the lawn, "
+                        f"over {LAMP_VERGE} u from any paving: stand it by the way it lights", (i['x'] / G, i['y'] / G), [i.get('src')])
+            elif pc.get('class') == 'setpiece' and pc.get('paving') == 'edge' and pc.get('footprint'):
+                if not by_paving(Point(i['x'], i['y']).buffer(max(pc['footprint']) / 2 + LAMP_VERGE)):
+                    err('off-path', f"{i['p']} at [{i['x'] / G:.1f}, {i['y'] / G:.1f}] ({i.get('src')}): stands alone on the lawn, "
+                        f"no paving at its foot: pave a forecourt to the nearest way", (i['x'] / G, i['y'] / G), [i.get('src')], 'warning')
     return result(floors=out_floors, instances=inst, pieces=counts, **({'buildings': b_geo} if b_geo else {}),
                   **({'gateways': [[[round(x, 3), round(y, 3)] for x, y in g_.exterior.coords] for z in gates for g_ in getattr(z, 'geoms', [z]) if g_.geom_type == 'Polygon']} if gates else {}))
 

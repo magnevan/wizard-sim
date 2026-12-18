@@ -214,6 +214,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Content pipeline
 
+- 2026-12-18 · [Placement slips on the route: rails kept clear, lamps and towers by paving, warm paving, textured slate](code/2026-12-18-clear-of-the-rail.md)
 - 2026-12-17 · [Sandstone setts for the battery court: a style of its own in the walls' warm stone](code/2026-12-17-academy-setts.md)
 - 2026-12-17 · [Battery setts: a tone per sett, moss and weeds in the joints, warmer lit glyphs](code/2026-12-17-battery-setts.md)
 - 2026-12-17 · [A dry basin: water's marks drawn on a cistern's floor](code/2026-12-17-dry-basin.md)

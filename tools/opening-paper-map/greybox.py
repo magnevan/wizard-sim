@@ -109,6 +109,7 @@ line('V', RIVER, 9)
 rect('L', 198, -186, 214, -162); rect('L', 204, -162, 212, -130); rect('w', 198, -186, 204, -178)
 rect('F', 196, -196, 254, -188)                                      # the gorge bridge, at the ward field's height
 rect('R', 202, -64, 242, -56)                                        # the infirmary road's bridge
+rect('R', 246, -78, 258, -60)                                        # the bridge tower's forecourt, off the road and round its foot (compile off-path)
 # the courtyard's stand-in: the upper terrace, the plaza's half round on its headland, the sea landing
 rect('C', -94, -80, 108, -38); paint('C', lambda p: p[1] >= -38 and math.hypot(p[0] - 6, p[1] + 38) <= 80); rect('C', -6, 40, 6, 58)
 disc('D', (0, 0), 6)
@@ -164,7 +165,7 @@ disc('G', (165, -104), 36, only='ARG'); disc('K', (165, -104), 24, only='G')
 # the campus: placeholders for the academy's buildings, and the pylons
 # the north road's two halls, west of it either side of the road to the yard: real buildings from the kit (the objects
 # hall-1 and hall-2); the one south of the yard road is low, as the camera looks north over it onto the road
-HALLS = [(-36, -146, 24, 24), (-36, -108, 24, 22)]
+HALLS = [(-36, -146, 24, 24), (-36, -102, 24, 22)]   # (the lodge south of the road stands back from it behind its bed: low and set back on the camera side)
 for x, y, w_, h_ in HALLS: rect('k', x, y, x + w_, y + h_, only='A')
 # (only the far west's blocks are still stand-ins, left for the second half's build (M5); every block within sight of
 # the slice's walks is a range below, and test_stand_in_route.py keeps it so: why: code/2026-12-17-stand-in-blocks-warn)
@@ -310,10 +311,11 @@ objects = [
     {'kind': 'fence', 'id': 'wall-shore', 'name': "a field wall along the shore walk's east side", 'style': 'field',
      'pts': [[cx(398.5), cy(14)], [cx(399), cy(-36)]]},
     # (east of x 110: the court place's rectangle ends there and compose drops district objects inside it; the north
-    # corner is the junction's fillet, so both lamps stand on the south side, the bench between them)
-    {'kind': 'vignette', 'id': 'lamp-junction-w', 'piece': 'dress.lamp', 'at': [cx(112), cy(-40.5)], 'front': 'N', 'name': "a lamp at walk A's junction with the cistern road, west"},
-    {'kind': 'vignette', 'id': 'lamp-junction-e', 'piece': 'dress.lamp', 'at': [cx(122), cy(-43.5)], 'front': 'N', 'name': "a lamp at walk A's junction with the cistern road, east"},
-    {'kind': 'vignette', 'id': 'bench-junction', 'piece': 'dress.bench', 'at': [cx(117), cy(-41.5)], 'front': 'N', 'name': "a bench at walk A's junction, facing the road"},
+    # corner is the junction's fillet, so both lamps stand on the south side, the bench between them; the lamps on the
+    # road's paving, inside compile's LAMP_VERGE)
+    {'kind': 'vignette', 'id': 'lamp-junction-w', 'piece': 'dress.lamp', 'at': [cx(112), cy(-44.2)], 'front': 'N', 'name': "a lamp at walk A's junction with the cistern road, west"},
+    {'kind': 'vignette', 'id': 'lamp-junction-e', 'piece': 'dress.lamp', 'at': [cx(122), cy(-48.2)], 'front': 'N', 'name': "a lamp at walk A's junction with the cistern road, east"},
+    {'kind': 'vignette', 'id': 'bench-junction', 'piece': 'dress.bench', 'at': [cx(117), cy(-43.5)], 'front': 'N', 'name': "a bench at walk A's junction, facing the road"},
     {'kind': 'vignette', 'id': 'bench-shore', 'piece': 'dress.bench', 'at': [cx(394.5), cy(-5)], 'front': 'W', 'name': "a bench where the shore walk widens, facing the road"},
 ]
 # the pull-out test's lookouts (the client's ?lookout=; docs/decisions/design/2026-12-10-camera-pulls-out-at-lookouts.md):

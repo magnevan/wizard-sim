@@ -1945,13 +1945,23 @@ def compile_scene(sc):
                         taken.append((px, py))
             elif rule.get('along') == 'arcade':    # an arcade's front on a square: tubs and benches in front of its piers
                 # {along: arcade, out (m, the face to a piece's middle), every (piers), put: [pieces], seat: [pieces],
-                # door (m), door_put: [pieces]}: every 'every'-th pier, from the run's middle out, gets a piece standing
-                # 'out' in front of it, turns about between 'put' (a tree in a tub) and 'seat' (a bench, its back to the
-                # arcade); the bay before a door (a marker whose id starts door-, within 'door' m of the arcade's back) is
-                # kept clear and its two piers get 'door_put' (one each side). Nothing in a way, a flight's path, or where it
-                # would leave a wizard under PASS to get by (fits). why: code/2026-12-18-arcade-dressing
+                # seat_scale, door (m), door_put: [pieces], end_put: [pieces], board: {door, put}}: every 'every'-th pier
+                # but the corner ones (the arcade's entrances stay clear), counted from the run's middle out, gets a piece
+                # standing 'out' in front of it, turn about 'put' (a tree in a tub) and 'seat' (a bench, its back to the
+                # arcade). The bay before a door (a marker whose id starts door-, the bay nearest it within 'door' m) is kept
+                # clear and its two piers get 'door_put'; the door named in 'board' gets its piece (a notice board) at the
+                # next pier out. The piers next to the corners hold a group: a seat with an 'end_put' each side of it. Nothing
+                # in a way, a flight's path, or where it leaves a wizard under PASS to get by (fits). why: code/2026-12-18-arcade-dressing
                 every = max(1, int(rule.get('every', 2))); out_m = rule.get('out', 1.2); door_m = rule.get('door', 4.5)
-                doors = [Point(o['at']) for o in kind('marker') if str(o.get('id', '')).split('--')[-1].startswith('door-')]   # (a composed place's markers are <place>--<id>)
+                marks = {str(o.get('id', '')).split('--')[-1]: Point(o['at']) for o in kind('marker')}   # (a composed place's markers are <place>--<id>)
+                doors = {k_: v_ for k_, v_ in marks.items() if k_.startswith('door-')}
+                board = rule.get('board') or {}
+                def clear_of_doors(px, py): return not any(d.distance(Point(px, py)) < 1.0 for d in doors.values())   # (a door's way, 1 u, and a piece's half: cells)
+                def place(pieces, px, py, h, rot, scale=None):
+                    if not (ok_at(px, py) and clear_of_doors(px, py)): return
+                    n0 = len(inst)
+                    put(pieces, px, py, h, rot, on_floor=True)
+                    if scale and len(inst) > n0 and inst[-1]['p'] in rule.get('seat', []): inst[-1]['scale'] = scale
                 for b in b_geo:
                     for fr in b.get('arcades', []):
                         (ax, ay), (bx, by) = (fr['a'][0] / G, fr['a'][1] / G), (fr['b'][0] / G, fr['b'][1] / G)
@@ -1959,25 +1969,37 @@ def compile_scene(sc):
                         if L < 1e-6: continue
                         ux, uy = (bx - ax) / L, (by - ay) / L; nx_, ny_ = fr['n']; off = out_m / 0.6 / G
                         at_t = lambda t, o_: (ax + ux * t + nx_ * o_, ay + uy * t + ny_ * o_)
-                        piers = [t / G for t in fr['piers']]
+                        piers = [t / G for t in fr['piers']]; n = len(piers); mid = round((n - 1) / 2); face = math.atan2(ny_, nx_)
                         # the bay a door opens behind: the one nearest each door within door_m of the arcade's line
-                        door_bays = set()
-                        for d in doors:
+                        door_bays = {}
+                        for name, d in doors.items():
                             dist = [(d.distance(Point(*at_t((t0 + t1) / 2 / G, 0))), k) for k, (t0, t1) in enumerate(fr['bays'])]
-                            if dist and min(dist)[0] < door_m / 0.6 / G: door_bays.add(min(dist)[1])
-                        near_door = {k for k in door_bays} | {k + 1 for k in door_bays}    # pier k stands before bay k
-                        n = len(piers); mid = (n - 1) / 2
-                        # from the middle out, so the run reads even from end to end
-                        picks = [k for k in range(n) if (k - round(mid)) % every == 0 and 0 < k < n - 1 and k not in near_door]
-                        for j, k in enumerate(sorted(picks)):
+                            if dist and min(dist)[0] < door_m / 0.6 / G: door_bays[min(dist)[1]] = name
+                        near_door = set(door_bays) | {k + 1 for k in door_bays}    # pier k stands before bay k
+                        boards = {}
+                        for k, name in door_bays.items():
+                            if name == board.get('door'):     # the next pier out from the door's, toward the run's nearer end
+                                kb = k - 1 if k < mid else k + 2
+                                if 0 < kb < n - 1: boards[kb] = board['put']
+                        ends = {1, n - 2} if rule.get('end_put') and n > 4 else set()
+                        for k in range(1, n - 1):
+                            if k in near_door: continue
                             px, py = at_t(piers[k], off)
-                            if not ok_at(px, py) or any(d.distance(Point(px, py)) < 1.0 for d in doors): continue   # (a door's way, 1 u, and the piece's half: in cells)
-                            seat = rule.get('seat') and (k - round(mid)) // every % 2 != 0
-                            put(rule['seat'] if seat else rule['put'], px, py, b['h'], math.atan2(ny_, nx_), on_floor=True)
+                            if k in boards:     # (stood out far enough that its width clears the piers: fits takes its width round)
+                                ob = max(off, KIT['pieces'][boards[k]]['footprint'][0] / 2 / G + 0.15)
+                                place([boards[k]], *at_t(piers[k], ob), b['h'], face)
+                            elif k in ends:     # a seat with a pot each side, along the face
+                                place(rule['seat'], px, py, b['h'], face, rule.get('seat_scale'))
+                                for sg in (-1, 1):
+                                    qx, qy = at_t(piers[k] + sg * 1.5 / 0.6 / G, off)
+                                    place(rule['end_put'], qx, qy, b['h'], face)
+                            elif (k - mid) % every == 0:
+                                seat = rule.get('seat') and (k - mid) // every % 2 != 0
+                                place(rule['seat'] if seat else rule['put'], px, py, b['h'], face, rule.get('seat_scale'))
                         for k in sorted(near_door):
                             if rule.get('door_put') and 0 < k < n - 1:
                                 px, py = at_t(piers[k], off * 0.8)
-                                if ok_at(px, py) and not any(d.distance(Point(px, py)) < 1.0 for d in doors): put(rule['door_put'], px, py, b['h'], math.atan2(ny_, nx_), on_floor=True)
+                                place(rule['door_put'], px, py, b['h'], face)
 
     inst += pipes(kind('pipe'), floor_u, T, G, nx, ny, kind('setpiece') + kind('vignette'), err, label)
     inst += glyphs(kind('glyph'), floor_u, T, G, nx, ny, kind('setpiece') + kind('vignette'), err, label)

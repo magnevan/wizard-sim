@@ -182,6 +182,8 @@ export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Materi
     m.castShadow = m.receiveShadow = !worn.userData.noShadow;   // (a lantern's glow on the wall is light, not a thing)
     if (stone) m.userData.stone = stone;
     if (part === 'w:walls' || (stone && plinth.has(stone))) m.userData.fadeKeep = true;
+    // a gate passage (its tunnel, ribs, lanterns, archivolts) stays drawn when the volume fades, so the way still reads as a gate
+    if (stone?.startsWith('g:')) m.userData.fadeStay = true;
     g.add(m);
   }
   g.userData.vol = v.id;

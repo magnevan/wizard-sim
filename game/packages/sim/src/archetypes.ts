@@ -32,6 +32,11 @@ export interface Archetype {
   rooted?: boolean;
   /** Only fire hurts it (a bramble): every other element, and every blow, does nothing. */
   onlyFire?: boolean;
+  /**
+   * Fights on the wizards' side (spawn.ts spawnAlly): it goes for the nearest enemy within this many units of itself,
+   * and stands (or keeps its mode's post, mode.ts EnemyRules.allyPost) while none is.
+   */
+  sight?: number;
 }
 
 export const ARCHETYPES: readonly Archetype[] = [
@@ -48,6 +53,9 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'straw', name: 'Straw goblin', question: 'Can you hit it?', radius: 0.3, hp: 12, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true },
   // The infirmary's (infirmary.ts): a knot of the vines choking the well and its lines; blows cut it, and its thorns bite back.
   { id: 'vine', name: 'Vine knot', question: 'Can you cut it?', radius: 0.45, hp: 12, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true },
+  // An academy soldier on your side (walk B's ambush, the ward line's guards): spawned as an ally, never as a foe.
+  // Alone he loses to three goblins; with a wizard fighting or healing beside him he holds.
+  { id: 'soldier', name: 'Soldier', question: 'Can you keep him standing?', radius: 0.45, hp: 120, speed: 2.8, attack: ATTACK.melee, reach: 0.45, windup: 0.5, cooldown: 1.0, damage: 6, knockback: 4, sight: 9 },
 ];
 
-export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9 } as const;
+export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10 } as const;

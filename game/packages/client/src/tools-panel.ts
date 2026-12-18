@@ -8,7 +8,7 @@
  */
 import { perkOf } from './art/perks';
 import {
-  ARCHETYPES, KIND, MAX_SEATS, TEAM, devClearEnemies, devHeal, devRefillRunes, devSkipLull, devSpawnEnemy,
+  ARCH, ARCHETYPES, KIND, MAX_SEATS, TEAM, devClearEnemies, devHeal, devRefillRunes, devSkipLull, devSpawnAlly, devSpawnEnemy,
   devStartWave, devStopWaves, devRestartRun, grant, EL, N_PU, PU, type World,
 } from '@wizard-sim/sim';
 import type { ViewCamera } from './game-view';
@@ -76,14 +76,15 @@ export class ToolsPanel extends DebugPanel {
   private setPaused(p: boolean): void { this.paused = p; this.renderTime(); }
   private stepOnce(): void { this.setPaused(true); this.steps++; }
 
-  private spawn(): void {
+  private spawn(ally = false): void {
     if (!this.offline()) return;
     const w = this.world;
     let x = w.bodies.x[0] + 3, y = w.bodies.y[0];
     const c = this.cursor();
     if (c) ({ x, y } = this.camera.screenToWorld(c.x, c.y));
     const hx = w.dims.w / 2 - 0.6, hy = w.dims.h / 2 - 0.6;
-    devSpawnEnemy(w, this.arch, Math.max(-hx, Math.min(hx, x)), Math.max(-hy, Math.min(hy, y)));
+    const sx = Math.max(-hx, Math.min(hx, x)), sy = Math.max(-hy, Math.min(hy, y));
+    if (ally) devSpawnAlly(w, ARCH.soldier, sx, sy); else devSpawnEnemy(w, this.arch, sx, sy);
     this.cheat();
   }
 
@@ -129,12 +130,15 @@ export class ToolsPanel extends DebugPanel {
     const enemies = panelSection('Enemies and waves', true, root);
     const sp = h('div', 'tune-line');
     const sel = h('select');
-    ARCHETYPES.forEach((a, i) => { if (i === 0) return; const o = h('option', '', a.name); o.value = String(i); sel.appendChild(o); });
+    ARCHETYPES.forEach((a, i) => { if (i === 0 || a.sight) return; const o = h('option', '', a.name); o.value = String(i); sel.appendChild(o); });
     sel.addEventListener('change', () => { this.arch = Number(sel.value); });
     const spawnB = h('button', '', 'Spawn at cursor'); spawnB.title = 'N while the panel is open';
     spawnB.addEventListener('click', () => this.spawn());
     sp.append(h('span', 'tune-k', 'Enemy'), sel, spawnB);
-    enemies.appendChild(sp);
+    const allyB = h('button', '', 'Spawn ally soldier'); allyB.title = 'A soldier on your side at the cursor: goblins go for him, he fights them, your heals and blows reach him';
+    allyB.addEventListener('click', () => this.spawn(true));
+    const al = h('div', 'tune-line'); al.append(h('span', 'tune-k', 'Ally'), allyB);
+    enemies.append(sp, al);
 
     const wv = h('div', 'tune-line');
     const wn = h('input', 'tune-num'); wn.type = 'number'; wn.min = '1'; wn.step = '1'; wn.value = '1';

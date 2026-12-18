@@ -1611,7 +1611,7 @@ function seeded(...ns: number[]) {
  * stretched), shifted by `offset`, mirrored by `flip`, its foot leaning out a little; a grown vine is cluster stamps
  * from a sheet along its `paths` ([s, z] m along the wall and down from the coping), two abreast for the first third.
  */
-function vinePiece(it: Inst & { len?: number; span?: [number, number]; flip?: boolean; offset?: number; paths?: number[][][]; fade_l?: boolean; fade_r?: boolean }, track = true): THREE.Group {
+function vinePiece(it: Inst & { len?: number; span?: [number, number]; flip?: boolean; offset?: number; paths?: number[][][]; fade_l?: boolean; fade_r?: boolean; rail?: number }, track = true): THREE.Group {
   const k = (KIT_PIECES[it.p] ?? {}) as VinePiece;
   const L = Math.hypot(it.x2! - it.x, it.y2! - it.y), dx = (it.x2! - it.x) / L, dy = (it.y2! - it.y) / L;
   const g = new THREE.Group(); g.matrixAutoUpdate = false;   // x along the wall, z out of its face, y up (as edgeFrame)
@@ -1625,7 +1625,9 @@ function vinePiece(it: Inst & { len?: number; span?: [number, number]; flip?: bo
     const wallDrop = Math.max(0.3, it.h - (it.low ?? it.h - 3) - 0.3);
     const drop = Math.min(wallDrop, it.paths ? Math.max(0.6, ...it.paths.flat().map((p) => p[1])) : it.len ?? 1.5);
     const [sa, sb] = it.span ?? [0, L];   // (only over its bay, between piers: hangVines)
-    const f = grow({ ...k.grow, w: ((sb - sa) / M) * 0.96, drop }, seedOf(it)); f.scale.setScalar(M); f.position.set((sa + sb) / 2, top, 0); g.add(f);
+    // over a balustrade (compile's `rail`) it hangs from under the rail's foot with no crown, never up through the
+    // balusters (why: code/2026-12-18-clear-of-the-rail)
+    const f = grow({ ...k.grow, w: ((sb - sa) / M) * 0.96, drop, ...(it.rail ? { crown: 0 } : {}) } as Recipe, seedOf(it)); f.scale.setScalar(M); f.position.set((sa + sb) / 2, top, 0); g.add(f);
     return g;
   }
   const quad = (pts: number[][], uvs: number[][]) => { const b = pos.length / 3; for (const p of pts) pos.push(...p); for (const t of uvs) uv.push(...t); idx.push(b, b + 1, b + 2, b, b + 2, b + 3); };
@@ -1856,6 +1858,8 @@ function hangVines(root: THREE.Object3D, solids: THREE.Object3D[]): VineNotes {
       const again = vinePiece({ ...it, len: rest, span: cascade && plan.narrow ? [ua, ub] : undefined, paths: cascade ? undefined : paths?.map((p) => p.filter((q) => q[1] <= rest)).filter((p) => p.length > 1) } as Inst, false);
       clearGroup(g); g.add(...again.children);
     }
+    // over a balustrade: out to the face, no lift onto the top and no root clump there (vinePiece)
+    if ((it as { rail?: number }).rail) { for (const ch of g.children) ch.position.z += D; return; }
     // its root's room: the top seen from above across the clump's width, back from the edge
     const uc = (ua + ub) / 2, half = Math.min(yOf(ROOT_SIZE[0]), (ub - ua) * 0.8) / 2;
     const cu = [0, 1, 2, 3, 4].map((a) => uc - half + (2 * half * a) / 4), zs = rootZs(D, M, ROOT_W);

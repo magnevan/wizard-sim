@@ -317,8 +317,9 @@ export class FxStage {
       // three copies the target's depth into the texture after each render; the effects' is left out when none of them
       // writes depth, since the texture then already holds the same world. why: code/2026-12-18-rock-after-ground
       this.rt.resolveDepthBuffer = writesDepth(this.scene);
-      renderer.render(this.scene, fxCamera);   // with autoReset (the default) the counters now hold the effects alone
-      this.rt.resolveDepthBuffer = true;
+      try {
+        renderer.render(this.scene, fxCamera);   // with autoReset (the default) the counters now hold the effects alone
+      } finally { this.rt.resolveDepthBuffer = true; }
       prof.gpuEnd(); prof.end();
     }
     this.stats.calls = renderer.info.render.calls - c0; this.stats.triangles = renderer.info.render.triangles - t0;

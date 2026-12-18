@@ -5,7 +5,8 @@
  * round a downed wizard with its progress and RALLY over them. The ring lies on the ground,
  * as an ellipse fitted to the projected circle; it isn't hidden by what stands in front of it.
  */
-import { ARCH, KIND, MAX_BODIES, MAX_SEATS, PERKS, STATUS, T, type World } from '@wizard-sim/sim';
+import { ARCH, KIND, MAX_BODIES, MAX_SEATS, ORDER, ORDER_NAME, PERKS, STATUS, T, type World } from '@wizard-sim/sim';
+import { optOn } from '../dev-options';
 import * as X from '../art/px';
 import { clamp, easeOut, rand } from '../art/util';
 
@@ -15,6 +16,9 @@ export interface MarkView {
   /** Sim (x, y) at `h` u over the ground there -> HUD px (NaN when it is behind the camera). */
   toHud(x: number, y: number, h: number): { x: number; y: number };
 }
+
+/** The orders view's colour per group. */
+const GROUP_COL = ['#ffd36b', '#7fd0ff', '#ff8a7a', '#9cf09a', '#d8a0ff', '#ffb060', '#80f0e0', '#f0f0f0'];
 
 /** A body's drawn height (u, to the top of its head or hat): the models' (view3d/bodies.ts: the wizard 2.7, a goblin 2.1). */
 export function bodyHeight(w: World, i: number): number {
@@ -49,6 +53,21 @@ export class HudMarks {
     if (w.run) this.rallies(c, w, v, ct);
     this.bars(c, w, v);
     this.drawPops(c, w, v, t);
+    if (optOn('orders')) this.orders(c, w, v);
+  }
+
+  /** The dev view of the director (sim director.ts; ?orders=1): each grouped body's group and its order, over its head. */
+  private orders(c: X.Ctx, w: World, v: MarkView): void {
+    const b = w.bodies;
+    for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
+      const g = b.grp[i];
+      if (!b.kind[i] || g < 0) continue;
+      const [sx, sy] = v.at(i), p = v.toHud(sx, sy, bodyHeight(w, i));
+      if (Number.isNaN(p.x)) continue;
+      const o = w.dir.order[g], tgt = o === ORDER.body ? w.dir.body[g] : -1;
+      const str = `G${g} ${ORDER_NAME[o] ?? '?'}${tgt >= 0 ? ' ' + tgt : ''}`.toUpperCase();
+      X.text(c, str, Math.round(p.x - str.length * 2), Math.round(p.y) - 16, GROUP_COL[g % GROUP_COL.length], '#0a0810');
+    }
   }
 
   /** The health bar over each hurt (or burning, or chilled) body: 12 px wide (a brute's 18). */

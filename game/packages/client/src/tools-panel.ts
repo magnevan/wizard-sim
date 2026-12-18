@@ -8,7 +8,7 @@
  */
 import { perkOf } from './art/perks';
 import {
-  ARCH, ARCHETYPES, KIND, MAX_SEATS, TEAM, devClearEnemies, devHeal, devRefillRunes, devSkipLull, devSpawnAlly, devSpawnEnemy,
+  ARCH, ARCHETYPES, KIND, MAX_SEATS, TEAM, devClearEnemies, devDirectorDrill, devHeal, devRefillRunes, devSkipLull, devSpawnAlly, devSpawnEnemy,
   devStartWave, devStopWaves, devRestartRun, grant, EL, N_PU, PU, type World,
 } from '@wizard-sim/sim';
 import type { ViewCamera } from './game-view';
@@ -76,7 +76,7 @@ export class ToolsPanel extends DebugPanel {
   private setPaused(p: boolean): void { this.paused = p; this.renderTime(); }
   private stepOnce(): void { this.setPaused(true); this.steps++; }
 
-  private spawn(ally = false): void {
+  private spawn(ally: boolean | 'drill' = false): void {
     if (!this.offline()) return;
     const w = this.world;
     let x = w.bodies.x[0] + 3, y = w.bodies.y[0];
@@ -84,7 +84,9 @@ export class ToolsPanel extends DebugPanel {
     if (c) ({ x, y } = this.camera.screenToWorld(c.x, c.y));
     const hx = w.dims.w / 2 - 0.6, hy = w.dims.h / 2 - 0.6;
     const sx = Math.max(-hx, Math.min(hx, x)), sy = Math.max(-hy, Math.min(hy, y));
-    if (ally) devSpawnAlly(w, ARCH.soldier, sx, sy); else devSpawnEnemy(w, this.arch, sx, sy);
+    if (ally === 'drill') devDirectorDrill(w, sx, sy);
+    else if (ally) devSpawnAlly(w, ARCH.soldier, sx, sy);
+    else devSpawnEnemy(w, this.arch, sx, sy);
     this.cheat();
   }
 
@@ -137,7 +139,9 @@ export class ToolsPanel extends DebugPanel {
     sp.append(h('span', 'tune-k', 'Enemy'), sel, spawnB);
     const allyB = h('button', '', 'Spawn ally soldier'); allyB.title = 'A soldier on your side at the cursor: goblins go for him, he fights them, your heals and blows reach him';
     allyB.addEventListener('click', () => this.spawn(true));
-    const al = h('div', 'tune-line'); al.append(h('span', 'tune-k', 'Ally'), allyB);
+    const drillB = h('button', '', 'Director drill'); drillB.title = 'Walk B in miniature at the cursor: a soldier set on by a scrum, more goblins busy nearby; come near and one goblin per wizard peels off, the busy ones turn on you after 3 s in view or a hit (sim director-drill.ts). View › Enemy orders (?orders=1) shows each one\'s group and order';
+    drillB.addEventListener('click', () => this.spawn('drill'));
+    const al = h('div', 'tune-line'); al.append(h('span', 'tune-k', 'Ally'), allyB, drillB);
     enemies.append(sp, al);
 
     const wv = h('div', 'tune-line');

@@ -43,7 +43,11 @@ ROLES = {
     # the infirmary's people (2026-12-05): scenery, no attacks and no death; each clip a loop the scene picks by name
     'nurse': {'walk': 'walking', 'run': 'running', 'attack': [],
               'loops': {'idle': 'idle', 'kneel': 'kneel_on_one_knee', 'fetch': 'crouch_pick_up', 'look': 'long_breathe'}},
-    'guard': {'walk': 'walking', 'run': 'running', 'attack': [], 'loops': {'idle': 'idle', 'wave': 'wave_for_help'}},
+    # the guard is also the ally soldier (2026-12-18, output/guard/attack-clips.glb): the raiders' sword slash and the
+    # thrust (cut to its thrust, as the shieldbearer's), a hit reaction (`hurt`, played on a full hit) and Knock Down
+    'guard': {'walk': 'walking', 'run': 'running', 'attack': ['right_hand_sword_slash', 'thrust_slash'], 'death': 'knock_down',
+              'tune': {'thrust_slash': {'hit': 8, 'end': 10}},
+              'loops': {'idle': 'idle', 'wave': 'wave_for_help', 'hurt': 'hit_reaction'}},
     'groundskeeper': {'walk': 'walking', 'run': 'running', 'attack': [],
                       'loops': {'idle': 'idle', 'weed': 'pull_radish', 'look': 'long_breathe'}},
     # the wounded: Toss_and_Turn lies the other way round from the other bed clips (head to the feet's end; README)

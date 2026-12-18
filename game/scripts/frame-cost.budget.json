@@ -519,7 +519,7 @@
           "tris": 376890
         },
         "props": {
-          "walked": 960,
+          "walked": 1380,
           "updated": 70,
           "calls": 30,
           "tris": 67200
@@ -599,7 +599,7 @@
           "tris": 406260
         },
         "props": {
-          "walked": 960,
+          "walked": 1380,
           "updated": 70,
           "calls": 50,
           "tris": 159620
@@ -679,7 +679,7 @@
           "tris": 411090
         },
         "props": {
-          "walked": 960,
+          "walked": 1380,
           "updated": 70,
           "calls": 60,
           "tris": 289260
@@ -759,7 +759,7 @@
           "tris": 391220
         },
         "props": {
-          "walked": 960,
+          "walked": 1380,
           "updated": 70,
           "calls": 90,
           "tris": 453510
@@ -839,7 +839,7 @@
           "tris": 376890
         },
         "props": {
-          "walked": 960,
+          "walked": 1380,
           "updated": 70,
           "calls": 40,
           "tris": 57660

@@ -24,9 +24,10 @@ Every style keeps its bare holes few (`gone` in `wear`, tess_layout.WEAR) and it
 variation (why: code/2026-12-16-calmer-roads).
 
 `inlay` (optional): a big field of the style (one laid piece of `min_area` u2 or more) is not left an even field of
-stones: a band of pale dressed stone `w` u wide frames it `border` u in from its edge, bands cross it about every
-`every` u along its long and short axes (centred on its middle, none nearer the frame than a third of that), and a
-round medallion (`ring` u across the middle) sits where two cross, unless something stands there. tess_layout.py
+stones: a band of a lighter stone `w` u wide frames it `border` u in from its edge, one more crosses it along its short
+axis through its centrepiece (the biggest set piece standing in it, else its middle), and a round medallion (`ring` u
+across the middle) sits where that axis meets the frame, unless something stands there. Low contrast, as the Astra
+target lays it: a different tone of stone, not a painted line. tess_layout.py
 inlays() lays them; the shader paints them by the stone's kind `k` (kit-stones.ts). (#281, the battery court's Astra
 repaint; why: code/2026-12-18-inlay-bands)
 
@@ -71,8 +72,8 @@ STYLES = {
                  jointc=(110, 94, 96), tone=0.11, sheet='sett', grain=0.8, round=0.22),
         wear=dict(edge=0.6, patch=6.0, dirt=0.99, loose=0.0),
         look=[0.35, 0.4, 0.6, 0.5, 0.15, 1.0, 0.7, 0.06, 0.15, 0.25, 0.2, 0.3],
-        # a big field of it is framed and crossed by bands of pale dressed stone, medallions where they cross (#281)
-        inlay=dict(min_area=800, border=4.0, every=16.0, w=0.9, ring=1.5)),
+        # a big field of it is framed by a band of lighter stone, crossed once through its centrepiece (#281)
+        inlay=dict(min_area=800, border=4.0, w=0.6, ring=1.4)),
     # an overgrown ruin: old warm stones of every size (the moss gives the green, not the stone: test_warm_palettes.py),
     # sunk in moss and grass, many gone
     'ruin': dict(

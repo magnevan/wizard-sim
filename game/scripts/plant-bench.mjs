@@ -1,7 +1,7 @@
 // Usage: node scripts/plant-bench.mjs --cluster bank --modes cards,nearest --shots still,close,wind --time
 import { parseArgs } from 'node:util';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { launchChrome, spawnVite, portTaken, CLIENT } from './serve.mjs';
@@ -12,6 +12,8 @@ const { values: { cluster = 'all', modes = 'cards,nearest', shade = 'full', size
   parseArgs({ options: { cluster: str, modes: str, shade: str, size: str, shots: str, out: str, time: flag, gpu: flag } });
 const names = modes.split(','), [width, height] = size.split('x').map(Number);
 await mkdir(out, { recursive: true });
+/** Whether the dev server at u serves this checkout's client, not another worktree's (as fx-sheet.mjs does). */
+const ours = async (u) => { try { return resolve(await (await fetch(`${u}/__lab/root`, { signal: AbortSignal.timeout(3000) })).text()) === resolve(CLIENT); } catch { return false; } };
 let server, browser, url;
 try {
   for (let port = 5197; ; port++) {
@@ -24,7 +26,7 @@ try {
       }
       break;
     }
-    if (await (await fetch(url + '/__lab/root')).text() === CLIENT) break;
+    if (await ours(url)) break;
   }
   browser = await launchChrome({ headless: true, protocolTimeout: 0, args: gpu || process.platform === 'win32' ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await browser.newPage();

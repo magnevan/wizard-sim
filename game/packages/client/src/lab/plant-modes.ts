@@ -29,7 +29,7 @@ const nearest: PlantMode = {
     root.updateWorldMatrix(true, true);
     const forward = cam.getWorldDirection(new THREE.Vector3()), v = new THREE.Vector3();
     const meshes = foliage(root), centre = (o: THREE.Mesh) => {
-      o.geometry.computeBoundingSphere(); return v.copy(o.geometry.boundingSphere!.center).applyMatrix4(o.matrixWorld).dot(forward);
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); return v.copy(o.geometry.boundingSphere!.center).applyMatrix4(o.matrixWorld).dot(forward);
     };
     // Whole meshes front to back too (renderOrder beats three's own sort), then the cards inside each.
     meshes.map(o => [o, centre(o)] as const).sort((a, b) => a[1] - b[1]).forEach(([o], i) => {

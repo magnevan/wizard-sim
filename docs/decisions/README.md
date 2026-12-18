@@ -113,6 +113,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-18 · [The court at the game camera: a gate passage stays drawn, camera-side blocks fade, tree shade never stacks](code/2026-12-18-camera-side-ground.md)
 - 2026-12-18 · [Baked ground is drawn by a short shader, and the rest by the floor's own after it](code/2026-12-18-cheaper-ground.md)
 - 2026-12-18 · [Every kit piece that doesn't turn is frozen, drawn alone or not](code/2026-12-18-freeze-drawn-pieces.md)
 - 2026-12-18 · [Gate passages can be grand entrances: archivolt orders, jamb shafts, vault ribs and lamps](code/2026-12-18-grand-passages.md)

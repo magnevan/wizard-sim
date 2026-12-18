@@ -233,6 +233,8 @@ function quad(pts: V3[], from: V3): Face {
 }
 /** A grand entrance's archivolt: how wide each order is, how much prouder each is than the next one out, a shaft's radius, and a rib's width and depth. */
 const ORDER = 0.45, STEP = 0.16, SHAFT = 0.17, RIB = 0.28, RIB_D = 0.4;
+/** m: a gate passage's cutaway pier past its archivolt's outer order (withArches). */
+const PIER = 0.6;
 /** An upright octagonal shaft in a wall's frame: centred at t along the wall and `into` in from its face, z0 to z1. */
 function shaft(f: Frame, t: number, into: number, r: number, z0: number, z1: number): Face[] {
   const pts = Array.from({ length: 8 }, (_, k): [number, number] => { const a = (k + 0.5) * (Math.PI / 4); return [t + r * Math.cos(a), into + r * Math.sin(a)]; });
@@ -310,7 +312,7 @@ export function withArches(v: Volume, doc: Building, cut: { walls: Face[]; parts
   const bays = arcadeBays(v, doc), cuts = passageCuts(v, doc);
   if (!bays.length && !cuts.length && !v.arcade) return cut;
   const fs = frames(v, doc), holes: P2[][][] = fs.map(() => []), parts: OpeningPart[] = [...cut.parts], bucket = new Map<string, OpeningPart>();
-  const add = (key: string, mat: OpeningPart['mat'], faces: Face[]) => { const k = `${key}:${mat}`; if (!bucket.has(k)) { const p: OpeningPart = { key, faces: [], mat }; bucket.set(k, p); parts.push(p); } bucket.get(k)!.faces.push(...faces); };
+  const add = (key: string, mat: OpeningPart['mat'], faces: Face[], stay = false) => { const k = `${key}:${mat}:${stay}`; if (!bucket.has(k)) { const p: OpeningPart = { key, faces: [], mat, ...(stay ? { stay } : {}) }; bucket.set(k, p); parts.push(p); } bucket.get(k)!.faces.push(...faces); };
   const a = v.arcade, T = a ? Math.max(0.1, a.thick) : 0;
 
   for (const b of bays) {
@@ -326,9 +328,18 @@ export function withArches(v: Volume, doc: Building, cut: { walls: Face[]; parts
     const f = fs[c.wall], g = fs[c.far], key = `g:${c.p.id}`, depth = (t: number) => c.d0 + ((c.d1 - c.d0) * (t - c.t0)) / (c.t1 - c.t0);
     const zs = v.base + c.p.height - riseOf(c.p.head, c.t1 - c.t0), shape = archShape(c.t0, c.t1, v.base, zs, c.p.head), far = farShape(shape, f, g, depth), m = shape.length;
     holes[c.wall].push(shape); holes[c.far].push(far);
-    // the tunnel: its sides and vault, from the near face to the far one
-    for (let k = 1; k < m; k++) { const p = shape[k], q = shape[(k + 1) % m]; add(key, 'wall', [{ pts: [at(f, p), at(f, q), at(f, q, depth(q[0])), at(f, p, depth(p[0]))], out: inward(f, p, q) }]); }
-    if (c.p.impost) for (const [t, s] of [[c.t0, -1], [c.t1, 1]] as const) add(key, 'wall', box(f, s < 0 ? t - 0.2 : t - 0.06, s < 0 ? t + 0.06 : t + 0.2, zs - 0.18, zs, -0.06, depth(t) + 0.06));
+    // the tunnel: its sides and vault, from the near face to the far one (the sides, to the springing, stay in the game's
+    // cutaway; the vault goes with the volume)
+    for (let k = 1; k < m; k++) { const p = shape[k], q = shape[(k + 1) % m]; add(key, 'wall', [{ pts: [at(f, p), at(f, q), at(f, q, depth(q[0])), at(f, p, depth(p[0]))], out: inward(f, p, q) }], p[1] <= zs + 1e-6 && q[1] <= zs + 1e-6 && Math.abs(q[0] - p[0]) < 1e-6); }   // (a side: upright; a flat head's soffit is the vault)
+    if (c.p.impost) for (const [t, s] of [[c.t0, -1], [c.t1, 1]] as const) add(key, 'wall', box(f, s < 0 ? t - 0.2 : t - 0.06, s < 0 ? t + 0.06 : t + 0.2, zs - 0.18, zs, -0.06, depth(t) + 0.06), true);
+    // the cutaway: the passage's two side walls as solid piers to the springing, PIER thick (an order's reach past its
+    // shafts) and a hair in from both faces (0.1 m), so they show only once the volume round them has faded
+    // (each pier's face on the way is the tunnel's side, above; and none underneath)
+    // (kept 0.1 m inside the wall's ends, so a passage near a corner doesn't push one out of the building)
+    const pier = PIER + ORDER * (c.p.orders ?? 0), dIn = (t: number) => depth(t) - 0.1, zp = c.p.impost ? zs - 0.18 : zs;
+    for (const [t0, t1, way] of [[Math.max(0.1, c.t0 - pier), c.t0, 3], [c.t1, Math.min(f.len - 0.1, c.t1 + pier), 2]] as const) {
+      if (t1 - t0 >= 0.2) add(key, 'wall', box(f, t0, t1, v.base, zp, 0.1, Math.min(dIn(t0), dIn(t1))).filter((fc, i) => i !== way && i !== 5), true);
+    }
     // a grand entrance: ribs down the tunnel and lamps between them (on the near face's frame), archivolts on both faces
     const deep = Math.min(c.d0, c.d1);
     if (c.p.ribs && c.p.ribs >= 1 && deep > 2 * RIB_D) {
@@ -336,18 +347,18 @@ export function withArches(v: Volume, doc: Building, cut: { walls: Face[]; parts
       for (let k = 1; k < n; k++) {
         const s0 = k * gap - RIB_D / 2, s1 = k * gap + RIB_D / 2;
         // each rib on a plain base at the foot of both walls
-        add(key, 'wall', [...rib(f, shape, s0, s1), ...box(f, c.t0, c.t0 + RIB + 0.1, v.base, v.base + 0.5, s0 - 0.08, s1 + 0.08), ...box(f, c.t1 - RIB - 0.1, c.t1, v.base, v.base + 0.5, s0 - 0.08, s1 + 0.08)]);
+        add(key, 'wall', [...rib(f, shape, s0, s1), ...box(f, c.t0, c.t0 + RIB + 0.1, v.base, v.base + 0.5, s0 - 0.08, s1 + 0.08), ...box(f, c.t1 - RIB - 0.1, c.t1, v.base, v.base + 0.5, s0 - 0.08, s1 + 0.08)]);   // (with the vault: no hoops over open paving)
       }
       if (c.p.lamps) for (let k = 0; k < n; k++) {
         const s = (k + 0.5) * gap;
         // a wall lantern on each side wall between the ribs: an iron bracket, lit glass, a cap (wallLantern)
-        for (const [t, w] of [[c.t0, 1], [c.t1, -1]] as const) { const l = wallLantern(f, t, w, zl, s, gap / 2); add(key, 'iron', l.iron); add(key, 'lit', l.lit); add(key, 'frame', l.gilt); add(key, 'glow', [l.glow]); }
+        for (const [t, w] of [[c.t0, 1], [c.t1, -1]] as const) { const l = wallLantern(f, t, w, zl, s, gap / 2); add(key, 'iron', l.iron, true); add(key, 'lit', l.lit, true); add(key, 'frame', l.gilt, true); add(key, 'glow', [l.glow], true); }
       }
     }
     for (const [fr, sh] of [[f, shape], [g, far]] as const) {
-      if (c.p.orders && c.p.orders > 0 && c.p.head !== 'flat') { const pt = portal(fr, sh, Math.min(4, Math.round(c.p.orders))); add(key, 'wall', pt.stone); add(key, 'frame', pt.gilt); }
-      if (c.p.hood) add(key, 'wall', hood(fr, sh));
-      if (c.p.keystone && c.p.head !== 'flat') { const k = keystone(fr, sh, c.t1 - c.t0); add(key, 'frame', k.sides); add(key, 'keystone', [k.face]); }
+      if (c.p.orders && c.p.orders > 0 && c.p.head !== 'flat') { const pt = portal(fr, sh, Math.min(4, Math.round(c.p.orders))); add(key, 'wall', pt.stone, true); add(key, 'frame', pt.gilt, true); }
+      if (c.p.hood) add(key, 'wall', hood(fr, sh), true);
+      if (c.p.keystone && c.p.head !== 'flat') { const k = keystone(fr, sh, c.t1 - c.t0); add(key, 'frame', k.sides, true); add(key, 'keystone', [k.face], true); }
     }
   }
 

@@ -60,9 +60,10 @@ export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new S
       if (!m.isMesh) continue;
       m.updateMatrix();
       const at = new THREE.Matrix4().multiplyMatrices(vol.matrix, m.matrix), mat = m.material as THREE.Material, list = byMat.get(mat) ?? [];
-      // each vertex carries its volume's index, so the game fades a building volume by volume (view3d/fade.ts)
+      // each vertex carries its volume's index, so the game fades a building volume by volume (view3d/fade.ts); a
+      // gate passage's parts carry -2 - that index: they fade apart, staying while a wizard is seen through the gate
       const geo = at.equals(new THREE.Matrix4()) ? m.geometry.clone() : m.geometry.clone().applyMatrix4(at), n = geo.getAttribute('position').count;
-      geo.setAttribute('fadeVol', new THREE.BufferAttribute(new Float32Array(n).fill(index), 1));
+      geo.setAttribute('fadeVol', new THREE.BufferAttribute(new Float32Array(n).fill(m.userData.fadeStay ? -2 - index : index), 1));
       // and whether it's the part a faded building keeps at its foot (its walls and plinth course: mesh.ts)
       geo.setAttribute('fadeKeep', new THREE.BufferAttribute(new Float32Array(n).fill(m.userData.fadeKeep ? 1 : 0), 1));
       list.push(geo);

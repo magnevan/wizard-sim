@@ -7,7 +7,8 @@ import { courseRows, pierSpans, profileHeight, profileOf, stoneOf } from './trim
 import { solidFrom, wound, type Building, type Face, type Openings, type Pt, type V3, type Volume } from './model';
 
 type P2 = [number, number];
-export type OpeningPart = { key: string; faces: Face[]; mat: 'wall' | 'frame' | 'glass' | 'door' | 'room' | 'shelf' | 'plaque' | 'keystone' | 'doorArt' | 'iron' | 'lit' | 'glow' };
+/** `stay`: a gate passage's part the game keeps drawn while its volume fades round wizards in the passage (view3d/fade.ts): its walls to the springing, lanterns and archivolts. */
+export type OpeningPart = { key: string; faces: Face[]; mat: 'wall' | 'frame' | 'glass' | 'door' | 'room' | 'shelf' | 'plaque' | 'keystone' | 'doorArt' | 'iron' | 'lit' | 'glow'; stay?: boolean };
 
 const EPS = 1e-9;
 /** The part of a convex polygon where f <= 0 (f linear). */

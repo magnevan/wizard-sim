@@ -13,9 +13,10 @@
  * Left as they were: anything transparent, moving (a model's spinning parts), already instanced, with a depth material
  * of its own, a draw order or a per-object hook. Shaders that read the model matrix (the triplanar stone, the decal, the
  * water) see world positions either way, since a merged mesh's matrix is the identity. The foliage cards also read its
- * scale, so they are merged per scale with that scale left on the mesh.
+ * scale, so they are merged per scale with that scale left on the mesh. Their cards are put nearest first (nearFirst).
  */
 import * as THREE from 'three';
+import { PITCH } from './camera3d';
 
 /** A cell's side (u). */
 const CELL = 16;
@@ -45,7 +46,7 @@ export function batchKit(kit: THREE.Group): KitBatch {
   const group = new THREE.Group();
   group.name = 'kit-batches';
   const stats = { sources: 0, merged: 0, instanced: 0, left: 0, parked: 0, frozen: 0 };
-  type Src = { mesh: THREE.Mesh; piece: THREE.Object3D; m: THREE.Matrix4; s: number; cat: string };
+  type Src = { mesh: THREE.Mesh; piece: THREE.Object3D; m: THREE.Matrix4; s: number; cat: string; order?: Uint32Array };
   const srcs: Src[] = [];
   for (const piece of kit.children) {
     if (piece.userData.floor) continue;   // the floors: few, large, and what everything stands on
@@ -107,10 +108,16 @@ export function batchKit(kit: THREE.Group): KitBatch {
     const k = `${(s.mesh.material as THREE.Material).uuid}|${sig}|${flags(s)}|${s.s.toFixed(4)}|${cellOf(s)}`;
     let l = merge.get(k); if (!l) merge.set(k, (l = [])); l.push(s);
   }
+  const cards: { mesh: THREE.Mesh; near: number }[] = [];
   for (const list of merge.values()) {
+    const leaves = isCards(list[0].mesh);
+    const near = leaves ? nearFirst(list) : 0;
     const mesh = merged(list, slot);
+    if (leaves) cards.push({ mesh, near });
     group.add(mesh); stats.merged++;
   }
+  // the leaves go before everything else solid, the nearest batch first (nearFirst)
+  cards.sort((a, b) => a.near - b.near).forEach((c, i) => { c.mesh.renderOrder = -1 + i / (cards.length + 1); });
   for (const s of srcs) s.mesh.visible = false;
   const srcSet = new Set(srcs.map((s) => s.mesh));
   // a piece the batches draw whole is parked: hidden and frozen, so no pass walks into it and no frame recomputes it
@@ -197,8 +204,37 @@ function eligible(m: THREE.Mesh): boolean {
   return true;
 }
 
+/** The way the game camera looks (it never turns: camera3d.ts), in the scene's y and z; it has no x. */
+const LOOK_Y = -Math.sin(PITCH), LOOK_Z = -Math.cos(PITCH);
+/** Whether a mesh is a plant's leaf cards (lab/foliage.ts): quads, four vertices at the card's centre and six indices each. */
+const isCards = (m: THREE.Mesh): boolean => !!m.geometry.attributes.aCorner && !!m.geometry.index && m.geometry.index.count > 0 && m.geometry.index.count % 6 === 0;
+
+/** How far down the view each card of a mesh sits (its centre, placed by `m`), in index order. */
+function cardDepths(g: THREE.BufferGeometry, m: THREE.Matrix4): Float32Array {
+  const pos = g.attributes.position, ix = g.index!, out = new Float32Array(ix.count / 6), v = new THREE.Vector3();
+  for (let i = 0; i < out.length; i++) { v.fromBufferAttribute(pos, ix.getX(i * 6)).applyMatrix4(m); out[i] = v.y * LOOK_Y + v.z * LOOK_Z; }
+  return out;
+}
+
+/**
+ * Put a batch's plants, and the cards within each, nearest to the camera first, and return the nearest one's depth. A
+ * bush is many leaves deep and each leaf's colour is dear, so the GPU must meet the front ones first and skip what they
+ * hide; the picture is the same in any order. Each plant keeps a stretch of its own in the index, for cut().
+ * why: code/2026-12-18-leaves-near-first
+ */
+function nearFirst(list: { mesh: THREE.Mesh; m: THREE.Matrix4; order?: Uint32Array }[]): number {
+  const near = new Map<object, number>();
+  for (const s of list) {
+    const d = cardDepths(s.mesh.geometry, s.m);
+    s.order = Uint32Array.from(d.keys()).sort((a, b) => d[a] - d[b]);
+    near.set(s, d[s.order[0]]);
+  }
+  list.sort((a, b) => near.get(a)! - near.get(b)!);
+  return near.get(list[0])!;
+}
+
 /** One mesh of `list` (one material), each source baked into world space (less a foliage scale, kept on the mesh). */
-function merged(list: { mesh: THREE.Mesh; piece: THREE.Object3D; m: THREE.Matrix4; s: number; cat: string }[], slot: (p: THREE.Object3D, s: Slot) => void): THREE.Mesh {
+function merged(list: { mesh: THREE.Mesh; piece: THREE.Object3D; m: THREE.Matrix4; s: number; cat: string; order?: Uint32Array }[], slot: (p: THREE.Object3D, s: Slot) => void): THREE.Mesh {
   const first = list[0].mesh, names = Object.keys(first.geometry.attributes);
   let nv = 0, ni = 0;
   for (const { mesh } of list) { nv += mesh.geometry.attributes.position.count; ni += mesh.geometry.index ? mesh.geometry.index.count : mesh.geometry.attributes.position.count; }
@@ -227,7 +263,8 @@ function merged(list: { mesh: THREE.Mesh; piece: THREE.Object3D; m: THREE.Matrix
     const start = io;
     if (g.index) {
       const ix = g.index;
-      for (let t = 0; t < ix.count; t += 3) {
+      for (let k = 0; k < ix.count; k += 3) {
+        const t = src.order ? src.order[Math.floor(k / 6)] * 6 + (k % 6) : k;   // a plant's cards, nearest first
         const a = ix.getX(t) + vo, b = ix.getX(t + 1) + vo, c = ix.getX(t + 2) + vo;
         index[io++] = a; index[io++] = flip ? c : b; index[io++] = flip ? b : c;
       }

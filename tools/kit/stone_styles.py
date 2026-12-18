@@ -55,13 +55,13 @@ STYLES = {
                  jointc=(68, 66, 56), tone=0.12, sheet='sett', grain=0.8, round=0.22),
         wear=dict(edge=0.6, patch=6.0, dirt=0.99, loose=0.0),
         look=[0.6, 0.45, 1.1, 0.6, 0.15, 1.0, 0.8, 0.08, 0.2, 0.35, 0.2, 0.4]),
-    # the battery court's sandstone setts: warm buff and rose sandstone (the walls' stone family) in tight, regular
-    # courses of oblong setts, lime joints, a little soot; trodden flat. Each sett its own tone, moss and small weeds in
-    # the joints (why: code/2026-12-17-academy-setts)
+    # the battery court's sandstone setts: mauve-tan sandstone (the walls' stone family, as the B-11 repaint lights it under
+    # the golden sun) in tight, regular courses of oblong setts, lime joints, a little soot; trodden flat. Each sett its own
+    # tone, moss and small weeds in the joints (why: code/2026-12-17-academy-setts)
     'sandsetts': dict(
         lay=dict(a=0.4, b=0.28, vary=0.05, sizes=[1.0], joint=0.03, bevel=0.03, relax=6,
-                 pal=[(166, 130, 104), (154, 122, 100), (176, 140, 110), (146, 118, 98), (162, 126, 106), (170, 136, 112)],
-                 jointc=(112, 92, 72), tone=0.11, sheet='sett', grain=0.8, round=0.22),
+                 pal=[(157, 131, 140), (146, 123, 134), (167, 140, 146), (140, 119, 130), (155, 127, 138), (163, 137, 146)],
+                 jointc=(110, 94, 96), tone=0.11, sheet='sett', grain=0.8, round=0.22),
         wear=dict(edge=0.6, patch=6.0, dirt=0.99, loose=0.0),
         look=[0.35, 0.4, 0.6, 0.5, 0.15, 1.0, 0.7, 0.06, 0.15, 0.25, 0.2, 0.3]),
     # an overgrown ruin: old warm stones of every size (the moss gives the green, not the stone: test_warm_palettes.py),

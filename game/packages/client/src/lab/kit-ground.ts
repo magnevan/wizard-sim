@@ -1643,6 +1643,7 @@ float cloudShade(vec3 wp) {
 }
 uniform vec4 clSunD, clShadeK, clHBox, clDap; uniform vec4 clFeet[4]; uniform vec3 clDapPave; uniform float clFill, clUpright;
 uniform sampler2D clHt; uniform float clWind;
+const float PAVE_DRIFT = 0.45;   // how much of the trees-out-of-view shade a court or plaza takes, against open lawn's 1
 float clSh = 0.0;   // how shaded the sun's shadow left this point (clShadow sets it), for the cool fill on shaded ground
 // leaf shade: trees out of view cast their crowns along the sun, so the pattern is looked up where the sun's ray through
 // the point meets y = 0, and ground and walls share one shadow; it drifts in patches and sways. x: 0 in sun to 1 under
@@ -1677,7 +1678,7 @@ vec2 leafShade(vec3 wp, float soft, float lawn) {
   // face a little off the ground looks a step toward the sun); without the map, the drifting masses at half strength.
   // On lawns at clDapPave.z, the cast shadows of trees out of view (clDrift) as their own layer: solid shade inside, its
   // edge eaten into leaf shapes by the same clusters, a few sun flecks through the crowns; it crosses paths beside a
-  // lawn (at the paving's strength), never a plaza or a walled court (why: code/2026-12-17-raking-drift-shade)
+  // lawn (at the paving's strength); a plaza or a walled court takes it at PAVE_DRIFT (why: code/2026-12-17-raking-drift-shade)
   float cb, dm = 0.0;
   if (clShadeK.y > 0.0 && clDapPave.y > 0.0) {
     vec2 hp = wp.xz + s.xz / sy * 0.6 - clHBox.xy, ht = textureLod(clHt, hp * clHBox.zw, 0.0).ba;
@@ -1685,8 +1686,10 @@ vec2 leafShade(vec3 wp, float soft, float lawn) {
     if (clDapPave.z > 0.0) {
       // the open mask, blurred over about 4 u in the bake (lamp-bake.ts bakeContact), so a mass thins out across the
       // mask's edge instead of ending on it in a straight line
-      float op = ht.y;
-      if (op > 0.0) dm = clDrift(q, sz, sa) * clDapPave.z * smoothstep(0.15, 0.7, op);
+      // off the lawn (lawn 0: paving, walls) a court or plaza near open ground or under the crowns' pools keeps a share of
+      // it too, as the repaints dapple them; a court shut away from both stays clean (big paving reads dirty under it)
+      float op = max(smoothstep(0.15, 0.7, ht.y), (1.0 - lawn) * PAVE_DRIFT * max(smoothstep(0.0, 0.15, ht.y), smoothstep(0.0, 0.3, cb)));
+      if (op > 0.0) dm = clDrift(q, sz, sa) * clDapPave.z * op;
     }
   } else cb = 0.5 * clDrift(q, sz, sa);
   if (cb <= 0.0 && dm <= 0.0) return vec2(0.0);
@@ -1701,7 +1704,10 @@ vec2 leafShade(vec3 wp, float soft, float lawn) {
   float lfIn = smoothstep(th - e, th + e, lv), pl = cb > 0.0 ? lfIn * smoothstep(0.0, 0.2, cb) : 0.0;
   // a drift mass: the leaf clusters bite its blurred edge (wider bites on paving's soft hint); inside, sun flecks where
   // the clusters part most, about one patch in six
-  float dl = smoothstep(0.34, 0.56 + 0.12 * soft, dm + 0.8 * (lv - 0.5)), fl = smoothstep(0.6, 0.72, lv) * smoothstep(0.5, 0.9, dm);
+  // a finer leaf layer (about a third the clusters' size) breaks the mass into dapple, not a soft blot: its edge bitten
+  // finer and small sun flecks scattered through it
+  float lv2 = clN(l * 2.6 + 5.3) * 0.6 + clN(l * 5.3 + 1.7) * 0.4;
+  float dl = smoothstep(0.34, 0.56 + 0.12 * soft, dm + 0.8 * (lv - 0.5) + 0.3 * (lv2 - 0.6)), fl = max(smoothstep(0.6, 0.72, lv), 0.85 * smoothstep(0.58, 0.66, lv2)) * smoothstep(0.45, 0.9, dm);
   dl *= (1.0 - 0.75 * fl) * mix(0.78, 1.0, smoothstep(0.32, 0.5, lv));   // (and thinner leaf between the clusters)
   return vec2(max(pl, 0.9 * dl) * clShadeK.x, max(cb * (1.0 - lfIn), 0.7 * fl));   // holes in the crowns let flecks of sun through
 }
@@ -1733,12 +1739,12 @@ float contactShade(vec3 wp, vec3 n) {
   return mix(foot, o, smoothstep(0.3, 0.7, up)) * clShadeK.y;
 }
 `;
-// a far-cast shadow's soft edge. Four cheap lookups first (the point itself and three on the widest disc): where they
-// agree, the point is plainly lit or plainly shaded, and that's the answer (most of the screen). Near an edge, two
+// a far-cast shadow's soft edge. Five cheap lookups first (the point itself and four on the widest disc): where they
+// agree, the point is plainly lit or plainly shaded, and that's the answer (most of the screen). Near an edge, four
 // lookups with the surface lifted 4 u toward the sun ask whether the caster stands well above it (still shaded there)
 // or close by (lit), and the filter's disc grows from the sun's own radius to clSoft.x (in the map's uv, from a width
 // in u, so the edge is as wide on every shadow quality). The court's range shadow lands with an edge about a stone wide
-// while a wizard's, a cornice's or a buttress's stays tight. The edge filter takes 8, 6 or 4 lookups by the map's size
+// while a wizard's, a cornice's or a buttress's stays tight. The edge filter takes 16, 12 or 8 lookups by the map's size
 // (the Display menu's Shadows row).
 const CL_SHADOW_GLSL = `
 #if defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 0
@@ -1752,16 +1758,17 @@ float clShadow(sampler2DShadow sm, vec2 size, float inten, float bias, float rad
   sc.z += bias; float lift = -clSoft.y;
   #endif
   if (sc.x < 0.0 || sc.x > 1.0 || sc.y < 0.0 || sc.y > 1.0 || sc.z > 1.0) return 1.0;
+  // (the early-out and the caster-height taps at fixed angles, only the average turned per pixel: why: code/2026-12-18-steady-soft-shadow)
   float phi = interleavedGradientNoise(gl_FragCoord.xy) * PI2, wide = clSoft.x;
   float q = texture(sm, sc.xyz), q3 = 0.0;
-  for (int i = 0; i < 3; i++) q3 += texture(sm, vec3(sc.xy + vogelDiskSample(i, 3, phi) * wide, sc.z));
-  if (q3 == 3.0 * q && (q == 0.0 || q == 1.0)) { clSh = 1.0 - q; return mix(1.0, q, inten); }
+  for (int i = 0; i < 4; i++) q3 += texture(sm, vec3(sc.xy + vogelDiskSample(i, 4, 0.3) * wide, sc.z));
+  if (q3 == 4.0 * q && (q == 0.0 || q == 1.0)) { clSh = 1.0 - q; return mix(1.0, q, inten); }
   float far = 0.0;
-  for (int i = 0; i < 2; i++) far += 1.0 - texture(sm, vec3(sc.xy + vogelDiskSample(i, 2, phi + 1.0) * wide * 0.4, sc.z + lift * 4.0));
-  vec2 r = vec2(mix(max(rad, 1.0) / size.x, wide, far * 0.5));
-  int n = size.x >= 4096.0 ? 8 : size.x >= 2048.0 ? 6 : 4;
+  for (int i = 0; i < 4; i++) far += 1.0 - texture(sm, vec3(sc.xy + vogelDiskSample(i, 4, 0.7) * wide * 0.4, sc.z + lift * 4.0));
+  vec2 r = vec2(mix(max(rad, 1.0) / size.x, wide, far * 0.25));
+  int n = size.x >= 4096.0 ? 16 : size.x >= 2048.0 ? 12 : 8;
   float s = 0.0;
-  for (int i = 0; i < 8; i++) { if (i >= n) break; s += texture(sm, vec3(sc.xy + vogelDiskSample(i, n, phi) * r, sc.z)); }
+  for (int i = 0; i < 16; i++) { if (i >= n) break; s += texture(sm, vec3(sc.xy + vogelDiskSample(i, n, phi) * r, sc.z)); }
   s /= float(n);
   clSh = 1.0 - s;
   return mix(1.0, s, inten);
@@ -1807,7 +1814,7 @@ export function cloudify(root: THREE.Object3D) {
                 // a fleck is the sun's own warmth: deeper gold than the open ground around it, not a white burn
                 reflectedLight.directDiffuse *= mix(vec3(1.0) + pool * vec3(1.0, 0.82, 0.5), vec3(0.16, 0.3, 0.56) * (1.0 - 0.45 * clShadeK.w), lf); reflectedLight.directSpecular *= 1.0 - lf;
                 #ifdef CL_LAWN
-                reflectedLight.directDiffuse *= mix(vec3(1.06, 0.9, 0.66), vec3(1.0), lf);   // the lawn in sun: golden, not lime (its shade stays blue-green)
+                reflectedLight.directDiffuse *= mix(vec3(1.14, 1.0, 0.64), vec3(1.0), lf);   // the lawn in sun: bright golden yellow-green, not lime (its shade stays blue-green)
                 #endif
                 reflectedLight.indirectDiffuse *= (1.0 - (0.2 + 0.25 * clShadeK.w) * lf) * mix(vec3(1.0), vec3(0.7, 0.94, 1.15), lf); }   // its sky cool too: blue-green shade on grass, not darkened olive
               if (clShadeK.y > 0.0) { float ct = contactShade(clW, inverseTransformDirection(normal, viewMatrix));
@@ -1825,7 +1832,7 @@ export function cloudify(root: THREE.Object3D) {
               // shaded dark ground takes more of the blue sky, so a shadow on dark setts reads cool and luminous like the lawn's, not black;
               // pale ground in shade loses some sky to its caster instead, so sun and shade on the flags stay apart
               float clDk = 1.0 - smoothstep(0.05, 0.16, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)));   // dark (linear) albedo: the setts, not the flags
-              reflectedLight.indirectDiffuse *= 1.0 + clSh * (1.0 - clLf) * smoothstep(0.5, 0.9, inverseTransformDirection(normal, viewMatrix).y) * mix(vec3(-0.3), clFill * vec3(0.8, 0.95, 1.25), clDk);
+              reflectedLight.indirectDiffuse *= 1.0 + clSh * (1.0 - clLf) * smoothstep(0.5, 0.9, inverseTransformDirection(normal, viewMatrix).y) * mix(vec3(-0.3), clFill * vec3(0.92, 0.92, 1.0), clDk);
               #endif
               #endif
             }`);

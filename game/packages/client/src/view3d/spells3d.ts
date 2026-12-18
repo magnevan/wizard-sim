@@ -261,13 +261,13 @@ export class Spells3D {
     this.logs = [this.weapons, this.standins, this.standins.orbit, this.cold, this.fireWaves, this.arcWaves, this.arcNovas, this.earth, this.infusion, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies];
   }
 
-  /** Whether family f draws its real effects (not its stand-ins: fx/standins.ts Standins.standin). */
   /**
    * World `w` as the view draws it at effect time t: a beam's target holds its new statuses back until the beam's line
    * reaches it (fx/status-hold.ts). frame() draws the effects from it; the host draws the bodies from it too.
    */
   statusView(w: World, t: number): World { return this.hold.view(w, t, this.real('sigil')); }
 
+  /** Whether family f draws its real effects (not its stand-ins: fx/standins.ts Standins.standin). */
   private real(f: Family): boolean { return !this.standins.standin[f]; }
 
   /** Add an effect's group to the effects' scene; `name` is its ?fxoff= name (view3d/fx-off.ts). */

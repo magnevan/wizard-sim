@@ -97,6 +97,25 @@ describe('enemies', () => {
     expect(w.bodies.hp[0]).toBeLessThan(100); // and what got past it landed
   });
 
+  it('a blow that breaks a stone slab lands its physical share as it is, whatever the elements do to theirs', () => {
+    const land = (frozen: boolean) => {
+      const { w, d } = pit(ARCH.swarmer, 30);
+      d.queue('shield', 'earth').cast(BTN.self, 1, 20);
+      const slab = w.seats.wardMax[0] / STRUCT.slabs;
+      if (frozen) w.bodies.frozen[0] = 60; // Earth shatters a frozen body: the elements' share, never the weapon's
+      const els = new Uint8Array(N_EL); els[EL.earth - 1] = 1;
+      // noDamage: the payload's own damage is cut, its physical blow isn't
+      const o: HitOpts = { scale: 1, heal: false, scald: false, freeze: false, source: -1, dirX: 1, dirY: 0, push: 0, noDamage: true, blow: { dmg: slab * 3, met: false } };
+      const hp = w.bodies.hp[0], dealt = applyHit(w, 0, els, 0, o);
+      expect(o.blow!.met).toBe(true);
+      expect(hp - w.bodies.hp[0]).toBeCloseTo(dealt);
+      return dealt;
+    };
+    const plain = land(false);
+    expect(plain).toBeGreaterThan(0);
+    expect(land(true)).toBeCloseTo(plain);
+  });
+
   it('a goblin walks up and bites, after a visible wind-up', () => {
     const { w, d, e } = pit(ARCH.swarmer, 5);
     let sawWindup = false;

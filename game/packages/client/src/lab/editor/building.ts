@@ -13,6 +13,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { setupStage } from '../kit-render';
+import { lanternGlass, lanternGlow, lanternIron } from '../kit-lights';
 import { contactShade } from '../building/contact';
 import { disposeGroup, M, volumeGroup } from '../building/mesh';
 import { newColonnade } from '../building/columns';
@@ -90,10 +91,10 @@ let conceptMode: 'off' | 'side' | 'over' = viewer ? 'off' : 'side';
 let matching = false, spot: [number, number] | null = null;
 const U = () => doc.cell * M;                     // units per cell
 const std = (c: number, r = 0.85) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
-const MATS = { wall: std(0xdcc9a4), roof: std(0x5a6080, 0.7), clay: std(0xb4aea5, 0.9), glass: new THREE.MeshStandardMaterial({ color: 0xffd9a0, roughness: 0.15, transparent: true, opacity: 0.22, depthWrite: false, emissive: 0xffb04a, emissiveIntensity: 0.25 }), frame: std(0xc9a24a, 0.5), door: std(0x5b3d24, 0.8),
+const MATS = { wall: std(0xdcc9a4), roof: std(0x5a6080, 0.7), clay: std(0xb4aea5, 0.9), glass: new THREE.MeshStandardMaterial({ color: 0xffd9a0, roughness: 0.15, transparent: true, opacity: 0.22, depthWrite: false, emissive: 0xffb04a, emissiveIntensity: 0.25 }), frame: std(0xc9a24a, 0.5), door: std(0x5b3d24, 0.8), iron: lanternIron(), lit: lanternGlass(), glow: lanternGlow(),
   room: new THREE.MeshStandardMaterial({ color: 0x6a4a22, roughness: 0.9, emissive: 0xffb860, emissiveIntensity: 0.95 }), shelf: new THREE.MeshStandardMaterial({ color: 0x4a2f18, roughness: 0.9, emissive: 0x8a4a14, emissiveIntensity: 0.35 }) };
 // in clay the pane reads as a dark hole, the frame as the same clay
-const CLAY = { wall: MATS.clay, roof: MATS.clay, glass: std(0x5d5952, 0.6), frame: MATS.clay, door: std(0x8d8780, 0.9), room: std(0x5d5952, 0.6), shelf: std(0x5d5952, 0.6) };
+const CLAY = { wall: MATS.clay, roof: MATS.clay, iron: MATS.clay, lit: std(0x5d5952, 0.6), glass: std(0x5d5952, 0.6), frame: MATS.clay, door: std(0x8d8780, 0.9), room: std(0x5d5952, 0.6), shelf: std(0x5d5952, 0.6) };
 // textured: the kit's painted stone, slate and timber with their relief (surface.ts); in clay the relief alone
 let textured = q.get('tex') != null ? q.get('tex') !== '0' : localStorage.getItem('building.tex') !== 'off';
 const TEX0 = { ...MATS, room: undefined, shelf: undefined, glass: glazing(), frame: gilt(), plaque: plaque(), keystone: plaque('keystone'), doorArt: picture('door-arched', { rough: 0.7, metal: 0, glow: 0.08, plain: 0x7a5234, tint: 0xd6c8b4 }), capital: picture('capital-band', { wrap: 'band', depth: 0.06 }), frieze: picture('frieze-scroll', { wrap: 'band', rough: 0.75, metal: 0, glow: 0.05, plain: 0xdcc9a4, tint: 0xf4ead8 }), art: emblems(), gold: gilt(), wall: wallStone(), trim: trimStone(), roof: surface('slate', { color: 0xdcdcf2, roughness: 0.7, mottle: 0.5 }), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }) };

@@ -151,10 +151,10 @@ function parapet(top: Face, h: number): { carved: Face[]; plain: Face[] } {
 }
 /** The roof's metalwork: ridge capping, finials and a gable's emblem wear `mats.gold` when it is given. */
 const GILT = new Set(['r:cap', 'r:finial', 'r:emblem']);
-export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material; trim?: THREE.Material; gold?: THREE.Material; glass?: THREE.Material; frame?: THREE.Material; door?: THREE.Material; room?: THREE.Material; shelf?: THREE.Material; plaque?: THREE.Material; keystone?: THREE.Material; doorArt?: THREE.Material; capital?: THREE.Material; frieze?: THREE.Material; emblem?: THREE.Material; art?: Record<string, THREE.Material>; named?: Record<string, THREE.Material> }): THREE.Group {
+export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material; trim?: THREE.Material; gold?: THREE.Material; glass?: THREE.Material; frame?: THREE.Material; door?: THREE.Material; room?: THREE.Material; shelf?: THREE.Material; plaque?: THREE.Material; keystone?: THREE.Material; doorArt?: THREE.Material; iron?: THREE.Material; lit?: THREE.Material; glow?: THREE.Material; capital?: THREE.Material; frieze?: THREE.Material; emblem?: THREE.Material; art?: Record<string, THREE.Material>; named?: Record<string, THREE.Material> }): THREE.Group {
   const s = shell(v, doc.cell, doc.volumes, roofLift(v, doc)), g = new THREE.Group(), trim = mats.trim ?? mats.wall, col = v.colonnade ? colonnade(v, doc, s.walls) : null, cut = col ? { walls: col.walls, parts: [] } : withArches(v, doc, cutOpenings(v, doc, s.walls));
   // a flat top is the block's own lid (a landing, a tower's deck), not roofing
-  const low = v.roof.kind === 'flat' && v.top - v.base <= 0.75, drawn = cut.parts.filter((p) => (p.mat !== 'room' && p.mat !== 'shelf') || mats[p.mat]);
+  const low = v.roof.kind === 'flat' && v.top - v.base <= 0.75, drawn = cut.parts.filter((p) => (p.mat !== 'room' && p.mat !== 'shelf' && p.mat !== 'glow') || mats[p.mat]);
   // the walls in two: up to the wall top, and the gables above it, so a gable (a pediment's face) can be painted on its
   // own. A gable starts at the wall top, where its cornice ends; a wall under an eave is all wall, lifted roof or not
   const zg = v.top + 0.002, zr = v.top + roofLift(v, doc) + 0.05, isGable = (f: Face) => f.pts.some((p) => p[2] > zr), flatRoof = v.roof.kind === 'flat', wallMat = col || low ? trim : mats.wall;
@@ -171,7 +171,7 @@ export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Materi
     [[...some(carved.map((f) => band(f, LIP, false))).map(friezed), ...para.flatMap((p) => p.carved)], mats.frieze ?? trim], [para.flatMap((p) => p.plain), trim], ...trimParts(v, doc).map((p): [Face[], THREE.Material, string] => [plinthKeys.has(p.key) ? p.faces.map((f) => ({ ...f, alt: true })) : p.faces, trim, p.key]),
     ...roofParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, (p.mat ? mats[p.mat] : p.key === 'r:emblemArt' ? mats.art?.[emblemPicture(v.roof) ?? ''] ?? mats.emblem ?? mats.gold : GILT.has(p.key) ? mats.gold : undefined) ?? (p.roof ? mats.roof : trim), p.key]),
     ...(col ? [[col.faces, trim, 'k:columns'] as [Face[], THREE.Material, string], [col.caps, mats.capital ?? mats.gold ?? trim, 'k:capitals'] as [Face[], THREE.Material, string]] : []),
-    ...drawn.map((p): [Face[], THREE.Material, string] => [p.faces, (p.mat === 'wall' ? trim : mats[p.mat] ?? (p.mat === 'plaque' || p.mat === 'keystone' ? mats.frame : p.mat === 'doorArt' ? mats.door : undefined)) ?? mats.wall, p.key])];
+    ...drawn.map((p): [Face[], THREE.Material, string] => [p.faces, (p.mat === 'wall' ? trim : mats[p.mat] ?? (p.mat === 'plaque' || p.mat === 'keystone' || p.mat === 'iron' ? mats.frame : p.mat === 'doorArt' ? mats.door : p.mat === 'lit' ? mats.glass : undefined)) ?? mats.wall, p.key])];
   // what a faded building keeps of this volume (view3d/fade.ts): its walls' foot and its plinth course, one line round it
   const plinth = new Set(coursesOf(v, doc).filter(isPlinth).map((c) => `c:${c.id}`));
   for (const [faces, mat, stone, part, edge] of parts) {
@@ -179,7 +179,7 @@ export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Materi
     // a part the volume names a paint for wears it, where the view has paints
     const key = part ?? stone, worn = (key && mats.named?.[v.paint?.[key] ?? '']) || mat, m = new THREE.Mesh(geometry(faces), edge ? edgeOf(worn) : worn);
     if (key) m.userData.paint = key;
-    m.castShadow = m.receiveShadow = true;
+    m.castShadow = m.receiveShadow = !worn.userData.noShadow;   // (a lantern's glow on the wall is light, not a thing)
     if (stone) m.userData.stone = stone;
     if (part === 'w:walls' || (stone && plinth.has(stone))) m.userData.fadeKeep = true;
     g.add(m);

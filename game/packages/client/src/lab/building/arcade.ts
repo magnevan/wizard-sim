@@ -202,7 +202,7 @@ function portal(f: Frame, shape: P2[], orders: number): { stone: Face[]; gilt: F
     for (const t of [tl - (d0 + d1) / 2, tr + (d0 + d1) / 2]) {
       const i = -pr + SHAFT + 0.02;
       stone.push(...box(f, t - ORDER / 2, t + ORDER / 2, z0, z0 + 0.55, -pr - 0.04, 0));
-      stone.push(...shaft(f, t, i, SHAFT, z0 + 0.55, zs - 0.42));
+      if (zs - 0.42 > z0 + 0.65) stone.push(...shaft(f, t, i, SHAFT, z0 + 0.55, zs - 0.42));
       gilt.push(...box(f, t - ORDER / 2 - 0.04, t + ORDER / 2 + 0.04, zs - 0.42, zs, -pr - 0.06, 0));
     }
   }
@@ -212,7 +212,9 @@ function portal(f: Frame, shape: P2[], orders: number): { stone: Face[]; gilt: F
 function rib(f: Frame, shape: P2[], s0: number, s1: number): Face[] {
   const m = shape.length, inner = inset(shape, RIB), faces: Face[] = [], front: V3 = [f.n[0], f.n[1], 0], back: V3 = [-f.n[0], -f.n[1], 0];
   for (let j = 1; j < m; j++) {
-    const p = shape[j], q = shape[(j + 1) % m], ip = inner[j], iq = inner[(j + 1) % m], into = neg(inward(f, p, q));
+    const p = shape[j], q = shape[(j + 1) % m], into = inward(f, p, q);
+    // the inset lifts the foot corners off the floor: drop them back so the rib stands on the floor
+    const ip: P2 = j === 1 ? [inner[1][0], shape[1][1]] : inner[j], iq: P2 = (j + 1) % m === 0 ? [inner[0][0], shape[0][1]] : inner[(j + 1) % m];
     faces.push({ pts: [at(f, p, s0), at(f, ip, s0), at(f, iq, s0), at(f, q, s0)], out: front }, { pts: [at(f, q, s1), at(f, iq, s1), at(f, ip, s1), at(f, p, s1)], out: back },
       { pts: [at(f, ip, s0), at(f, ip, s1), at(f, iq, s1), at(f, iq, s0)], out: into });
   }
@@ -257,9 +259,13 @@ export function withArches(v: Volume, doc: Building, cut: { walls: Face[]; parts
     if (c.p.impost) for (const [t, s] of [[c.t0, -1], [c.t1, 1]] as const) add(key, 'wall', box(f, s < 0 ? t - 0.2 : t - 0.06, s < 0 ? t + 0.06 : t + 0.2, zs - 0.18, zs, -0.06, depth(t) + 0.06));
     // a grand entrance: ribs down the tunnel and lamps between them (on the near face's frame), archivolts on both faces
     const deep = Math.min(c.d0, c.d1);
-    if (c.p.ribs && c.p.ribs > 0.5 && deep > 2 * RIB_D) {
+    if (c.p.ribs && c.p.ribs >= 1 && deep > 2 * RIB_D) {
       const n = Math.max(1, Math.round(deep / c.p.ribs)), gap = deep / n, zl = Math.max(v.base + 1.8, zs - 1.2);
-      for (let k = 1; k < n; k++) add(key, 'wall', rib(f, shape, k * gap - RIB_D / 2, k * gap + RIB_D / 2));
+      for (let k = 1; k < n; k++) {
+        const s0 = k * gap - RIB_D / 2, s1 = k * gap + RIB_D / 2;
+        // each rib on a plain base at the foot of both walls
+        add(key, 'wall', [...rib(f, shape, s0, s1), ...box(f, c.t0, c.t0 + RIB + 0.1, v.base, v.base + 0.5, s0 - 0.08, s1 + 0.08), ...box(f, c.t1 - RIB - 0.1, c.t1, v.base, v.base + 0.5, s0 - 0.08, s1 + 0.08)]);
+      }
       if (c.p.lamps) for (let k = 0; k < n; k++) {
         const s = (k + 0.5) * gap;
         // each lamp a gilt body on the wall and a warm glass lantern standing a little further out of it

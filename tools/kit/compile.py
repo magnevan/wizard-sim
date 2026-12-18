@@ -1949,19 +1949,26 @@ def compile_scene(sc):
                 # but the corner ones (the arcade's entrances stay clear), counted from the run's middle out, gets a piece
                 # standing 'out' in front of it, turn about 'put' (a tree in a tub) and 'seat' (a bench, its back to the
                 # arcade). The bay before a door (a marker whose id starts door-, the bay nearest it within 'door' m) is kept
-                # clear and its two piers get 'door_put'; the door named in 'board' gets its piece (a notice board) at the
+                # clear and its two piers get 'door_put' where it fits; the door named in 'board' gets its piece (a notice board) at the
                 # next pier out. The piers next to the corners hold a group: a seat with an 'end_put' each side of it. Nothing
                 # in a way, a flight's path, or where it leaves a wizard under PASS to get by (fits). why: code/2026-12-18-arcade-dressing
                 every = max(1, int(rule.get('every', 2))); out_m = rule.get('out', 1.2); door_m = rule.get('door', 4.5)
                 marks = {str(o.get('id', '')).split('--')[-1]: Point(o['at']) for o in kind('marker')}   # (a composed place's markers are <place>--<id>)
                 doors = {k_: v_ for k_, v_ in marks.items() if k_.startswith('door-')}
                 board = rule.get('board') or {}
-                def clear_of_doors(px, py): return not any(d.distance(Point(px, py)) < 1.0 for d in doors.values())   # (a door's way, 1 u, and a piece's half: cells)
+                def clear_of_doors(px, py): return not any(d.distance(Point(px, py)) < 1.0 for d in doors.values())   # (1 cell: a door's way and a piece's half)
+                placed = []     # (x, y, half its footprint's width, cells) of what this rule stood, so no two overlap
+                def half(pc_, scale=None): return KIT['pieces'][pc_].get('footprint', [1, 1])[0] / 2 * (scale or 1) / G
                 def place(pieces, px, py, h, rot, scale=None):
                     if not (ok_at(px, py) and clear_of_doors(px, py)): return
                     n0 = len(inst)
                     put(pieces, px, py, h, rot, on_floor=True)
-                    if scale and len(inst) > n0 and inst[-1]['p'] in rule.get('seat', []): inst[-1]['scale'] = scale
+                    if len(inst) == n0: return
+                    it_ = inst[-1]
+                    if scale and it_['p'] in rule.get('seat', []): it_['scale'] = scale
+                    r_ = half(it_['p'], it_.get('scale'))
+                    if any(math.hypot(px - qx, py - qy) < r_ + qr - 1e-6 for qx, qy, qr in placed): del inst[n0:]; return
+                    placed.append((px, py, r_))
                 for b in b_geo:
                     for fr in b.get('arcades', []):
                         (ax, ay), (bx, by) = (fr['a'][0] / G, fr['a'][1] / G), (fr['b'][0] / G, fr['b'][1] / G)
@@ -1990,8 +1997,9 @@ def compile_scene(sc):
                                 place([boards[k]], *at_t(piers[k], ob), b['h'], face)
                             elif k in ends:     # a seat with a pot each side, along the face
                                 place(rule['seat'], px, py, b['h'], face, rule.get('seat_scale'))
-                                for sg in (-1, 1):
-                                    qx, qy = at_t(piers[k] + sg * 1.5 / 0.6 / G, off)
+                                reach = max(half(p_, rule.get('seat_scale')) for p_ in rule['seat']) + max(half(p_) for p_ in rule['end_put'])
+                                for sg in (-1, 1):     # (just clear of the longest seat's end)
+                                    qx, qy = at_t(piers[k] + sg * reach, off)
                                     place(rule['end_put'], qx, qy, b['h'], face)
                             elif (k - mid) % every == 0:
                                 seat = rule.get('seat') and (k - mid) // every % 2 != 0

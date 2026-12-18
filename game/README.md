@@ -73,6 +73,20 @@ One-off scripts with no npm entry (run after `npm run build`; each prints its us
 - **Clips:** `node scripts/clip-paths.mjs <file.glb> [clip]` prints where a clip moves the hands, chest and hips in the body's own frame (forward, up, side; the chest's turn; which way the right hand travels), to check that a bought clip does what its prompt said before it goes in.
 - **Performance:** `perf-sim` (sim timing in node), `gpu-info` (which GPU a `--gpu` perf run used).
 
+### Plant bench
+
+From `game/`, run `npm run bench:plants -- --cluster bank --modes cards,nearest --shots still,close --time`.
+The script starts or reuses Vite. JPEGs, labelled comparisons and timing.json go under `shots/bench/` or `--out <dir>`.
+Add `pan,pull,wind,sun,night,walk` to the shot list for 30 fps frames and MP4s (requires ffmpeg).
+Use `--size 1920x1200 --shade full` for the defaults. Windows uses hardware by default. Elsewhere pass `--gpu` for hardware.
+SwiftShader is useful for pictures only. Timing differences are A minus B in ms, with GPU null when unavailable.
+
+With `npm run dev`, open `/plants.html?cluster=all&split=1&modeB=nearest`. M cycles modes, S cycles shading.
+Choose `bank`, `tree`, `shrubs` or `deep` to isolate a cluster. Set `?focus=bank&view=8` (any cluster) to close in on one cluster in the group.
+Use `?motion=sun&t=2` to freeze a clip, `?walk=1` for the wizard or `?overdraw=1` for additive card coverage.
+In the console, `await window.plantBench.measure({modes:['cards','nearest']})` measures whole frames without the split.
+Sprite and hybrid currently display cards.
+
 ### Renders: stills from a cloud session
 
 A cloud container draws with SwiftShader, Chrome's CPU renderer, so a still of the opening costs seconds a draw, and a cold run first starts a dev server and Chrome and loads the room (about 2 min for `opening`). `scripts/walk-film.mjs` is the tool builders film with; how to keep it quick (measured on 2026-12-17: ten stills of walk S took 583 s before, 229 s warm; one changed still about 23 s warm):

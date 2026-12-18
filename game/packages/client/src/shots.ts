@@ -95,6 +95,9 @@ const SHOTS: Record<string, Shot> = {
   // and the skulkers, busy to the north-east, have turned on the party (with ?orders=1, each goblin's group and order)
   director: { wiz: [[93, 95], [100, 97]], gob: [], drill: [95, 89], ticks: 210 },
   ally: { wiz: [[95, 94.5], [100.5, 94]], gob: [[92.5, 90], [97.5, 89.5], [95, 87.5]], ally: [[95, 90]], face: 0.75, spell: 'life+life/force', at: [95, 90], ticks: 80 },
+  // the ally fight above with a fourth goblin and no heal on him (the wizard heals itself: a cast gives the shot its __advance), for filming his
+  // blows, flinches and fall (scripts/ally-film.mjs)
+  'ally-fight': { wiz: [[95, 96], [130, 100]], gob: [[92.5, 90], [97.5, 89.5], [95, 87.5], [93, 87.8]], ally: [[95, 90]], face: 0.75, spell: 'life/self', at: [95, 96], ticks: 1 },
   // a three-rune Frost ring among goblins on the plaza, just after it went off (with ?clip=1, a film: scripts/cold3d-clips.mjs)
   cold: { wiz: [[95, 95], [106, 99]], gob: [[90.5, 91], [95, 90], [99.5, 91.5], [92, 98.5], [99, 98]], face: 0.75, spell: 'cold+cold+cold/area', at: [95, 95], ticks: 36 },
 };

@@ -172,6 +172,64 @@ function hood(f: Frame, shape: P2[]): Face[] {
   for (const k of [2, m - 1]) { const s = shape[k], o: P2 = [outer[k][0], s[1]]; faces.push({ pts: [at(f, s, -pr), at(f, o, -pr), at(f, o), at(f, s)], out: [0, 0, -1] }); }
   return faces;
 }
+/**
+ * A wall lantern, as the street lamps' iron lantern (kit-lights.ts) hung on a wall: an iron back plate and a bracket
+ * arm with a diagonal brace, a short rod down to the lantern's finial, a pyramid cap over a flared brim, iron corner
+ * bars round glass lit from inside (its own pane picture on each face: uv 0..1), an iron floor plate on a gilt band, a
+ * gilt knob at the arm's end, and its warm light on the wall round it ('glow'). On the wall at `t` of frame `f`, standing out toward `w` (1: +t), its glass's middle at
+ * `zc` and `s` in from the face. It stands about 0.7 m out of the wall and reaches 0.9 m above `zc` (LAMP.top keeps
+ * it 0.1 m under the vault's springing) and 0.4 m below it.
+ */
+export const LAMP = { out: 0.42, glass: 0.18, tall: 0.25, cap: 0.27, capTall: 0.28, arm: 0.72, top: 1.0 };
+function wallLantern(f: Frame, t: number, w: 1 | -1, zc: number, s: number): { iron: Face[]; lit: Face[]; gilt: Face[]; glow: Face } {
+  const L = LAMP, T = (a: number) => t + a * w, bx = (a0: number, a1: number, z0: number, z1: number, h: number) => box(f, Math.min(T(a0), T(a1)), Math.max(T(a0), T(a1)), z0, z1, s - h, s + h);
+  const c = L.out, g = L.glass, za = zc + L.arm, iron: Face[] = [], gilt: Face[] = [];
+  const lit = bx(c - g, c + g, zc - L.tall, zc + L.tall, g).map((fc): Face => ({ ...fc, uv: [[0, 0], [1, 0], [1, 1], [0, 1]] }));
+  iron.push(...bx(-0.02, 0.04, zc + 0.1, za + 0.18, 0.08));                                   // the back plate
+  iron.push(...bar(f, [T(-0.02), za], [T(c + 0.05), za], s, 0.03));                           // the arm
+  iron.push(...bar(f, [T(0.02), zc + 0.24], [T(c * 0.62), za], s, 0.02));                      // its brace
+  iron.push(...bx(c - 0.015, c + 0.015, zc + L.tall + L.capTall - 0.04, za, 0.015));            // the hanging rod
+  for (const a of [-1, 1]) for (const b of [-1, 1]) iron.push(...bx(c + a * g - 0.02, c + a * g + 0.02, zc - L.tall, zc + L.tall, 0.02).map((fc) => shift(fc, f, b * g)));   // corner bars
+  iron.push(...bx(c - g - 0.04, c + g + 0.04, zc - L.tall - 0.06, zc - L.tall, g + 0.04));     // the floor plate
+  iron.push(...bx(c - L.cap, c + L.cap, zc + L.tall, zc + L.tall + 0.04, L.cap));              // the brim
+  iron.push(...pyramid(f, T(c), s, zc + L.tall + 0.04, zc + L.tall + L.capTall, L.cap - 0.02)); // the cap
+  iron.push(...bx(c - 0.04, c + 0.04, zc - L.tall - 0.16, zc - L.tall - 0.06, 0.04));         // a drop under the plate
+  gilt.push(...bx(c - g - 0.03, c + g + 0.03, zc - L.tall, zc - L.tall + 0.04, g + 0.03));     // the band under the glass
+  gilt.push(...bx(c - 0.035, c + 0.035, zc + L.tall + L.capTall - 0.06, zc + L.tall + L.capTall + 0.02, 0.035));   // the finial
+  gilt.push(...bx(c + 0.04, c + 0.12, za - 0.01, za + 0.07, 0.04));                            // the arm's knob
+  // its light on the wall: a square of the glow picture 1.8 m across, a hair off the stone, round the glass
+  const G = 0.9, P = (a: number, z: number, i: number) => at(f, [T(a), z], i);
+  const glow: Face = { pts: [P(0.012, zc - G, s - G), P(0.012, zc - G, s + G), P(0.012, zc + G, s + G), P(0.012, zc + G, s - G)], out: [f.d[0] * w, f.d[1] * w, 0], uv: [[0, 0], [1, 0], [1, 1], [0, 1]] };
+  return { iron, lit, gilt, glow };
+}
+/** A face moved `ds` along the passage (into the wall's plane: its frame's -n). */
+function shift(fc: Face, f: Frame, ds: number): Face { return { ...fc, pts: fc.pts.map((p): V3 => [p[0] - f.n[0] * ds, p[1] - f.n[1] * ds, p[2]]) }; }
+/** A square bar from p to q ((t, z) in the wall's plane), `h` either side of its line and of `s` in from the face. */
+function bar(f: Frame, p: P2, q: P2, s: number, h: number): Face[] {
+  const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nt = (-(q[1] - p[1]) / l) * h, nz = ((q[0] - p[0]) / l) * h;
+  const c = [[p[0] - nt, p[1] - nz], [q[0] - nt, q[1] - nz], [q[0] + nt, q[1] + nz], [p[0] + nt, p[1] + nz]] as P2[], P = (k: number, i: number) => at(f, c[k], i);
+  return solid([0, 1, 2, 3].map((k) => P(k, s - h)), [0, 1, 2, 3].map((k) => P(k, s + h)));
+}
+/** A four-sided pyramid: its square base `h` either side of (t, s) at z0, its point at z1. */
+function pyramid(f: Frame, t: number, s: number, z0: number, z1: number, h: number): Face[] {
+  const base: V3[] = [[t - h, z0, s - h], [t + h, z0, s - h], [t + h, z0, s + h], [t - h, z0, s + h]].map(([a, z, i]) => at(f, [a, z], i)), top = at(f, [t, z1], s), mid = at(f, [t, (z0 + z1) / 2], s);
+  return [...base.map((a, k): Face => tri([a, base[(k + 1) % 4], top], mid)), tri([base[0], base[1], base[2]], top), tri([base[0], base[2], base[3]], top)];
+}
+/** A prism between two quads (each a loop of the same four corners): its six faces, each facing away from its middle. */
+function solid(a: V3[], b: V3[]): Face[] {
+  const mid = [...a, ...b].reduce((m, p) => [m[0] + p[0] / 8, m[1] + p[1] / 8, m[2] + p[2] / 8] as V3, [0, 0, 0] as V3);
+  return [quad(a, mid), quad(b, mid), ...[0, 1, 2, 3].map((k) => quad([a[k], a[(k + 1) % 4], b[(k + 1) % 4], b[k]], mid))];
+}
+/** A flat face of these corners, facing away from `from`. */
+function tri(pts: V3[], from: V3): Face { return quad(pts, from); }
+function quad(pts: V3[], from: V3): Face {
+  const [a, b, c] = pts, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  let n: V3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  const l = Math.hypot(...n) || 1, m = pts.reduce((q, p) => [q[0] + p[0] / pts.length, q[1] + p[1] / pts.length, q[2] + p[2] / pts.length] as V3, [0, 0, 0] as V3);
+  n = [n[0] / l, n[1] / l, n[2] / l];
+  if (n[0] * (m[0] - from[0]) + n[1] * (m[1] - from[1]) + n[2] * (m[2] - from[2]) < 0) n = [-n[0], -n[1], -n[2]];
+  return { pts, out: n };
+}
 /** A grand entrance's archivolt: how wide each order is, how much prouder each is than the next one out, a shaft's radius, and a rib's width and depth. */
 const ORDER = 0.45, STEP = 0.16, SHAFT = 0.17, RIB = 0.28, RIB_D = 0.4;
 /** An upright octagonal shaft in a wall's frame: centred at t along the wall and `into` in from its face, z0 to z1. */
@@ -260,7 +318,7 @@ export function withArches(v: Volume, doc: Building, cut: { walls: Face[]; parts
     // a grand entrance: ribs down the tunnel and lamps between them (on the near face's frame), archivolts on both faces
     const deep = Math.min(c.d0, c.d1);
     if (c.p.ribs && c.p.ribs >= 1 && deep > 2 * RIB_D) {
-      const n = Math.max(1, Math.round(deep / c.p.ribs)), gap = deep / n, zl = Math.max(v.base + 1.8, zs - 1.2);
+      const n = Math.max(1, Math.round(deep / c.p.ribs)), gap = deep / n, zl = Math.min(zs - LAMP.top, Math.max(v.base + 2.0, zs - 1.6));   // the lanterns' glass: under the springing, high as fits
       for (let k = 1; k < n; k++) {
         const s0 = k * gap - RIB_D / 2, s1 = k * gap + RIB_D / 2;
         // each rib on a plain base at the foot of both walls
@@ -268,11 +326,8 @@ export function withArches(v: Volume, doc: Building, cut: { walls: Face[]; parts
       }
       if (c.p.lamps) for (let k = 0; k < n; k++) {
         const s = (k + 0.5) * gap;
-        // each lamp a gilt body on the wall and a warm glass lantern standing a little further out of it
-        for (const [t, w] of [[c.t0, 1], [c.t1, -1]]) {
-          add(key, 'frame', box(f, Math.min(t, t + 0.18 * w), Math.max(t, t + 0.18 * w), zl - 0.45, zl + 0.45, s - 0.24, s + 0.24));
-          add(key, 'glass', box(f, Math.min(t + 0.02 * w, t + 0.24 * w), Math.max(t + 0.02 * w, t + 0.24 * w), zl - 0.32, zl + 0.32, s - 0.16, s + 0.16));
-        }
+        // a wall lantern on each side wall between the ribs: an iron bracket, lit glass, a cap (wallLantern)
+        for (const [t, w] of [[c.t0, 1], [c.t1, -1]] as const) { const l = wallLantern(f, t, w, zl, s); add(key, 'iron', l.iron); add(key, 'lit', l.lit); add(key, 'frame', l.gilt); add(key, 'glow', [l.glow]); }
       }
     }
     for (const [fr, sh] of [[f, shape], [g, far]] as const) {

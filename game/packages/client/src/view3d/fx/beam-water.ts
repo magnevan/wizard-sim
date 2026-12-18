@@ -504,6 +504,7 @@ class WaterParts implements BeamParts {
 export const WATER_BEAM: BeamLookDef = {
   name: 'water',
   built: true,
+  front: FRONT_V,
   // Water's card: white foam, pale aqua, deep teal; no glow, no star; the shed sparks are drops falling ~0.5 s
   pal: {
     spH: [1.1, 1.2, 1.25], spC: [0.3, 0.65, 0.8],

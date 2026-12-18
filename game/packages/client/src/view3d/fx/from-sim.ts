@@ -128,10 +128,15 @@ export class SurfGrid {
   readonly dims = new THREE.Vector4();
   readonly gridSize = new THREE.Vector2();
   private last = new Uint8Array(0);
+  /** Every cell was uploaded as nothing (no fire, no water) at the last full read. */
+  private clear = false;
 
   constructor(public heightAt: HeightAt) {}
 
-  /** Reads w.surf; uploads only what changed. */
+  /**
+   * Reads w.surf; uploads only what changed. While nothing burns or is wet, and nothing did at the last read, a search
+   * for a fire or water cell is all it does. why: code/2026-12-14-idle-surface-grid
+   */
   update(w: World): void {
     const s = w.surf, d = w.dims, n = s.kind.length;
     if (!this.grid || this.grid.image.width !== d.gw || this.grid.image.height !== d.gh) {
@@ -139,8 +144,11 @@ export class SurfGrid {
       this.grid = new THREE.DataTexture(new Uint8Array(d.gw * d.gh * 4), d.gw, d.gh, THREE.RGBAFormat);
       this.grid.magFilter = this.grid.minFilter = THREE.LinearFilter;
       this.last = new Uint8Array(n * 4).fill(255);
+      this.clear = false;
     }
     this.dims.set(-d.w / 2, -d.h / 2, CELL, 0); this.gridSize.set(d.gw, d.gh);
+    if (this.clear && s.kind.indexOf(SURF.fire) < 0 && s.kind.indexOf(SURF.water) < 0) return;
+    let live = 0;
     const px = this.grid.image.data as Uint8Array, L = this.burning.image.data as Float32Array;
     let changed = false, m = 0, x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     let wx0 = Infinity, wz0 = Infinity, wx1 = -Infinity, wz1 = -Infinity;
@@ -153,6 +161,7 @@ export class SurfGrid {
         px[c * 4] = r; px[c * 4 + 1] = g; px[c * 4 + 2] = b; px[c * 4 + 3] = a;
         changed = true;
       }
+      if (r | g | b | a) live++;
       if (a) { const cx = c % d.gw, cz = Math.floor(c / d.gw); wx0 = Math.min(wx0, cx); wx1 = Math.max(wx1, cx); wz0 = Math.min(wz0, cz); wz1 = Math.max(wz1, cz); }
       if (!fire || m >= MAX_BURNING) continue;
       const x = -d.w / 2 + ((c % d.gw) + 0.5) * CELL, z = -d.h / 2 + (Math.floor(c / d.gw) + 0.5) * CELL;
@@ -163,6 +172,7 @@ export class SurfGrid {
     if (changed) this.grid.needsUpdate = true;
     if (m || this.count) this.burning.needsUpdate = true;
     this.count = m;
+    this.clear = live === 0;
     this.box = m ? { x0: x0 - 1.5, z0: z0 - 1.5, x1: x1 + 1.5, z1: z1 + 1.5 } : null;
     // a cell and a half round the wet cells: the puddle's ragged edge reaches past its cell
     this.wet = wx1 >= wx0 ? { x0: -d.w / 2 + (wx0 - 1.5) * CELL, z0: -d.h / 2 + (wz0 - 1.5) * CELL, x1: -d.w / 2 + (wx1 + 2.5) * CELL, z1: -d.h / 2 + (wz1 + 2.5) * CELL } : null;

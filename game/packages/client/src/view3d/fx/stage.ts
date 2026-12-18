@@ -61,7 +61,8 @@ export const GRADE = {
 };
 
 /** Grade presets for `?grade=` (Tune › URL options › Colour grade): 0 off, 2 round 2 (greener lawns, cooler shade),
- * 3 golden (gold light, violet shade, lifted darks; made with `?mood=golden` toward the Astra repaints). */
+ * 3 golden (gold light, violet shade on cool hues while warm stone's shade stays grey-brown, lifted darks; made with
+ * `?mood=golden` toward the Astra repaints). */
 export function setGrade(preset: number): void {
   const g = GRADE;
   g.gSplit.value.set(0.2, 0.75, 0, 0); g.gTone.value.set(1, 0.5, 0, 0); g.gLift.value.set(0, 0, 0); g.gLawn.value.set(1, 0); g.gStoneCool.value.set(0, 0, 0); g.gStoneLift.value.set(0, 0, 0);
@@ -135,7 +136,7 @@ const GRADE_MAT = new THREE.ShaderMaterial({
       }
       vec3 cool = gCool, lift = gLift;
       if (gStoneCool.x > 0.0) {
-        // warm hues (stone, sand, rose paving): their shade keeps a warm-neutral cast instead of the violet one
+        // warm hues (stone, sand, rose paving, and with them red cloth and skin): their shade keeps a warm-neutral cast instead of the violet one
         vec3 h = rgb2hsv(min(g, 1.0)); float deg = h.x * 360.0;
         float st = clamp(1.0 - smoothstep(45.0, 70.0, deg) + smoothstep(320.0, 340.0, deg), 0.0, 1.0) * smoothstep(0.04, 0.12, h.y);
         cool = mix(gCool, gStoneCool, st); lift = mix(gLift, gStoneLift, st);

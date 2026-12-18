@@ -12,3 +12,5 @@ topic: 3D view
 **Why.** One fix by hue in the grade reaches every stone surface on the map at once, and spells stay exact (the grade still fades out under the effects' mask). The sky change alone left the grade re-violeting the stone; the grade change alone left deep shade, which is mostly sky, blue.
 
 **Rejected.** Neutral cool and lift for everything: the lawn's blue-green shade and the violet accents Magne picked with golden (design/2026-12-17-golden-light) would go too.
+
+**Reach.** The dark-setts fill, the finer dapple, the courts' drift share (`PAVE_DRIFT`) and the brighter sunlit lawn live in the shared cloudify code. They act only in moods with leaf shade or a shade fill (golden and morning), so day, dusk and night are unchanged and morning takes them too. The `sandsetts` palette is shared, so the district room's battery setts turn mauve-tan as well, which is the same stone family.

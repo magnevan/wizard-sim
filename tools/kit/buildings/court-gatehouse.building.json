@@ -1,0 +1,402 @@
+{
+ "schema": 1,
+ "name": "court-gatehouse",
+ "cell": 1.2,
+ "notes": "The court's east gatehouse (2026-12-18) at the east wing's south end: a block 8 x 5 cells (12 m) with its gables along the road (plan +y and -y) and the road's arch through it, a window and a round emblem over each arch, two octagonal towers (16 m, spires) either side of the road. Placed facing along its road. The massing's footprint and heights (court-mass-gate). Made by tools/kit/court_buildings.py.",
+ "volumes": [
+  {
+   "id": "g",
+   "name": "gatehouse",
+   "poly": [
+    [
+     -4,
+     -2.5
+    ],
+    [
+     4,
+     -2.5
+    ],
+    [
+     4,
+     2.5
+    ],
+    [
+     -4,
+     2.5
+    ]
+   ],
+   "base": 0,
+   "top": 12.0,
+   "roof": {
+    "kind": "gable",
+    "pitch": 52,
+    "axis": "y",
+    "edge": 0,
+    "eave": 0.35,
+    "verge": 0.3,
+    "thick": 0.22,
+    "cap": 0.12,
+    "finial": 1.4,
+    "rake": 0.26,
+    "emblem": 1.8
+   },
+   "courses": [
+    {
+     "id": "c1",
+     "name": "plinth",
+     "profile": "plinth",
+     "at": 0,
+     "from": "base",
+     "scale": 1.3,
+     "wrap": true
+    },
+    {
+     "id": "c2",
+     "name": "cornice",
+     "profile": "cornice",
+     "at": 0,
+     "from": "top",
+     "scale": 1.25,
+     "wrap": true
+    },
+    {
+     "id": "c3",
+     "name": "brackets",
+     "profile": "modillion",
+     "at": 0.26,
+     "from": "top",
+     "scale": 1.2,
+     "wrap": true,
+     "dash": {
+      "width": 0.2,
+      "every": 0.7
+     }
+    },
+    {
+     "id": "b1",
+     "name": "stringcourse",
+     "profile": "band",
+     "at": 6.8,
+     "from": "base",
+     "scale": 1.3,
+     "wrap": true
+    }
+   ],
+   "piers": [
+    {
+     "id": "p2",
+     "name": "corners",
+     "kind": "pilaster",
+     "place": "corners",
+     "width": 0.6,
+     "depth": 0.24000000000000002,
+     "spacing": 3,
+     "from": 0,
+     "to": 0.5,
+     "pinnacle": 1.2,
+     "strip": true
+    }
+   ],
+   "openings": [
+    {
+     "id": "o1",
+     "name": "windows",
+     "kind": "window",
+     "count": 1,
+     "width": 1.6,
+     "height": 3.0,
+     "sill": 7.6,
+     "head": "low",
+     "depth": 0.3,
+     "frame": 0.06,
+     "mullions": 1,
+     "transom": 1.7,
+     "hood": true,
+     "walls": [
+      0,
+      2
+     ],
+     "rows": 1,
+     "every": 0,
+     "place": "wall",
+     "tracery": true,
+     "room": true,
+     "keystone": true
+    }
+   ],
+   "passages": [
+    {
+     "id": "g1",
+     "name": "the east road",
+     "wall": 2,
+     "width": 4.8,
+     "height": 6.0,
+     "head": "round",
+     "hood": true,
+     "impost": true,
+     "keystone": true
+    }
+   ],
+   "paint": {
+    "r:finial": "gold",
+    "r:cap": "gold"
+   }
+  },
+  {
+   "id": "t1",
+   "name": "tower",
+   "poly": [
+    [
+     -2.9522,
+     0.7654
+    ],
+    [
+     -4.0346,
+     1.8478
+    ],
+    [
+     -5.5654,
+     1.8478
+    ],
+    [
+     -6.6478,
+     0.7654
+    ],
+    [
+     -6.6478,
+     -0.7654
+    ],
+    [
+     -5.5654,
+     -1.8478
+    ],
+    [
+     -4.0346,
+     -1.8478
+    ],
+    [
+     -2.9522,
+     -0.7654
+    ]
+   ],
+   "base": 0,
+   "top": 16.0,
+   "roof": {
+    "kind": "hip",
+    "pitch": 72,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.25,
+    "verge": 0.3,
+    "thick": 0.22,
+    "cap": 0.1,
+    "finial": 2.0
+   },
+   "courses": [
+    {
+     "id": "c1",
+     "name": "plinth",
+     "profile": "plinth",
+     "at": 0,
+     "from": "base",
+     "scale": 1.3,
+     "wrap": true
+    },
+    {
+     "id": "c2",
+     "name": "cornice",
+     "profile": "cornice",
+     "at": 0,
+     "from": "top",
+     "scale": 1.25,
+     "wrap": true
+    },
+    {
+     "id": "c3",
+     "name": "brackets",
+     "profile": "modillion",
+     "at": 0.26,
+     "from": "top",
+     "scale": 1.2,
+     "wrap": true,
+     "dash": {
+      "width": 0.2,
+      "every": 0.7
+     }
+    },
+    {
+     "id": "b1",
+     "name": "stringcourse",
+     "profile": "band",
+     "at": 6.8,
+     "from": "base",
+     "scale": 1.3,
+     "wrap": true
+    }
+   ],
+   "piers": [],
+   "openings": [
+    {
+     "id": "o1",
+     "name": "windows",
+     "kind": "window",
+     "count": 1,
+     "width": 0.8,
+     "height": 2.6,
+     "sill": 7.4,
+     "head": "low",
+     "depth": 0.3,
+     "frame": 0.06,
+     "mullions": 0,
+     "transom": 0,
+     "hood": true,
+     "walls": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "rows": 2,
+     "every": 4.0,
+     "place": "wall",
+     "tracery": false,
+     "room": true,
+     "keystone": true
+    }
+   ],
+   "paint": {
+    "r:finial": "gold",
+    "r:cap": "gold"
+   }
+  },
+  {
+   "id": "t2",
+   "name": "tower",
+   "poly": [
+    [
+     6.6478,
+     0.7654
+    ],
+    [
+     5.5654,
+     1.8478
+    ],
+    [
+     4.0346,
+     1.8478
+    ],
+    [
+     2.9522,
+     0.7654
+    ],
+    [
+     2.9522,
+     -0.7654
+    ],
+    [
+     4.0346,
+     -1.8478
+    ],
+    [
+     5.5654,
+     -1.8478
+    ],
+    [
+     6.6478,
+     -0.7654
+    ]
+   ],
+   "base": 0,
+   "top": 16.0,
+   "roof": {
+    "kind": "hip",
+    "pitch": 72,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.25,
+    "verge": 0.3,
+    "thick": 0.22,
+    "cap": 0.1,
+    "finial": 2.0
+   },
+   "courses": [
+    {
+     "id": "c1",
+     "name": "plinth",
+     "profile": "plinth",
+     "at": 0,
+     "from": "base",
+     "scale": 1.3,
+     "wrap": true
+    },
+    {
+     "id": "c2",
+     "name": "cornice",
+     "profile": "cornice",
+     "at": 0,
+     "from": "top",
+     "scale": 1.25,
+     "wrap": true
+    },
+    {
+     "id": "c3",
+     "name": "brackets",
+     "profile": "modillion",
+     "at": 0.26,
+     "from": "top",
+     "scale": 1.2,
+     "wrap": true,
+     "dash": {
+      "width": 0.2,
+      "every": 0.7
+     }
+    },
+    {
+     "id": "b1",
+     "name": "stringcourse",
+     "profile": "band",
+     "at": 6.8,
+     "from": "base",
+     "scale": 1.3,
+     "wrap": true
+    }
+   ],
+   "piers": [],
+   "openings": [
+    {
+     "id": "o1",
+     "name": "windows",
+     "kind": "window",
+     "count": 1,
+     "width": 0.8,
+     "height": 2.6,
+     "sill": 7.4,
+     "head": "low",
+     "depth": 0.3,
+     "frame": 0.06,
+     "mullions": 0,
+     "transom": 0,
+     "hood": true,
+     "walls": [
+      5,
+      6,
+      7,
+      0,
+      1
+     ],
+     "rows": 2,
+     "every": 4.0,
+     "place": "wall",
+     "tracery": false,
+     "room": true,
+     "keystone": true
+    }
+   ],
+   "paint": {
+    "r:finial": "gold",
+    "r:cap": "gold"
+   }
+  }
+ ]
+}

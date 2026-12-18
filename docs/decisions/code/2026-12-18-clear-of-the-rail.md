@@ -22,8 +22,10 @@ by rule, with a check that fails compile where one fits.
   footprint, comes within `RAIL_U` (0.6 u, the balustrade's own stone) of a parapet's line on its own level (within
   0.35 m); and a seat within `BRIDGE_SEAT_U` (2.5 u) of a bridge's rail (`v: 'bridge'`). Lamps, piers, towers and pier
   caps may stand at a rail (a gateway, a newel's lamp), so they are left out.
-- **`along: view` benches** skip parapet sections within `BRIDGE_SEAT_U` of a bridge face, and drop a bench that would
-  crowd the other rail in a corner, so the rule never makes a `rail-crowded` error itself.
+- **`along: view` benches** skip parapet sections in line with a bridge face (`bridge_rails`: the deck runs on over
+  the drop past its arch, `BRIDGE_RUN` 24 u), and drop a bench that would crowd the other rail in a corner or come
+  within `BRIDGE_SEAT_U` of a bridge's rail round one; a `scatter` drops a shrub that would crowd a rail. So no rule
+  makes a `rail-crowded` error itself. Curved balustrades (`sweep.parapet`) count as rails too.
 - **`off-path`**: a street lamp (`LAMPS`) more than `LAMP_VERGE` (1.5 u) from any laid paving is an error; a set piece
   that lays paving to its base (`paving: edge`) with none within 1.5 u of its footprint is a warning, because a landmark
   may stand in a meadow on purpose (the court's armillary, which the court thread owns). Fixed by standing the
@@ -32,8 +34,9 @@ by rule, with a check that fails compile where one fits.
   bridge tower's foot from the road (`greybox.py`), so walk A passes through its arch on paving.
 - **Warm paving**: `coast` and `ruin` take warm buff palettes (the walls' stone family; the ruin's green now comes from
   its moss alone). `test_warm_palettes.py` holds every laid style warm: mean red over blue by at least 0.2 of its
-  brightness and over green by 6. The drill yard's `setts` are a deliberate warm-and-cool mix
-  ([code/2026-12-17-battery-setts](2026-12-17-battery-setts.md)) and are left out.
+  brightness and over green by 6. The drill yard's `setts` (warm and cool,
+  [code/2026-12-17-battery-setts](2026-12-17-battery-setts.md)) and the battery's mauve-tan `sandsetts`
+  ([code/2026-12-18-warm-stone-shade](2026-12-18-warm-stone-shade.md)) are deliberate mixes and are left out.
 - **Roof slate** (`building/place.ts` roofSlate): a greyer tint, the slates' relief and normal turned up and the broad
   tone patches stronger, so a roof near the camera reads as laid slate. One material for every building's roof.
 - **The north road's lodge** (`greybox.py` HALLS, hall-2, south of the road to the yard) stands 6 u further back from

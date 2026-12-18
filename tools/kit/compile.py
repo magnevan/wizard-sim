@@ -139,13 +139,14 @@ LAMP_VERGE = 1.5
 SEATS = ('dress.bench', 'dress.stone-bench', 'vignette.bench-planter')
 
 
+PARAPETS = ('edge.parapet', 'sweep.parapet')   # a balustrade's pieces, straight and curved
 BRIDGE_RUN = 24   # u: a parapet in line with a bridge's face this far along it still rails the crossing (its deck over the gorge)
 
 
 def bridge_rails(inst):
     """The parapet sections (as their edge instances' midpoints, u) that rail a crossing: a bridge's own faces
     (v: 'bridge') and those in line with one within BRIDGE_RUN u, where the deck runs on over the drop past its arch."""
-    pars = [i for i in inst if str(i['p']).startswith('edge.parapet') and 'x2' in i]
+    pars = [i for i in inst if str(i['p']).startswith(PARAPETS) and 'x2' in i]
     faces = [i for i in pars if i.get('v') == 'bridge']
     out = set()
     for i in pars:
@@ -153,8 +154,9 @@ def bridge_rails(inst):
         for f in faces:
             fx, fy = f['x2'] - f['x'], f['y2'] - f['y']; L = math.hypot(fx, fy) or 1; ux, uy = fx / L, fy / L
             if abs((i['x2'] - i['x']) * uy - (i['y2'] - i['y']) * ux) > 1e-3: continue      # not parallel
-            if abs((mx - f['x']) * uy - (my - f['y']) * ux) > 0.05: continue                 # not on its line
-            if abs((mx - f['x']) * ux + (my - f['y']) * uy) <= BRIDGE_RUN: out.add((round(mx, 3), round(my, 3))); break
+            if abs((mx - f['x']) * uy - (my - f['y']) * ux) > 0.05 or abs(i['h'] - f['h']) > 0.35: continue   # not on its line and level
+            t = (mx - f['x']) * ux + (my - f['y']) * uy
+            if -BRIDGE_RUN <= t <= L + BRIDGE_RUN: out.add((round(mx, 3), round(my, 3))); break
     return out
 
 
@@ -1532,6 +1534,8 @@ def compile_scene(sc):
         if pc_.get('parts'): out['parts'] = {k: rng.choice(opts) for k, opts in pc_['parts'].items()}
         return out
 
+    # (a scattered shrub keeps out of a balustrade: rail-crowded below; why: code/2026-12-18-clear-of-the-rail)
+    rails_s = [(LineString([(i['x'], i['y']), (i['x2'], i['y2'])]), i['h']) for i in inst if str(i['p']).startswith(PARAPETS) and 'x2' in i] if kind('scatter') else []
     for s_ in kind('scatter'):
         tg = glyph_of.get(s_.get('terrace'), s_.get('terrace'))
         ground = floor_u.get(tg)
@@ -1558,7 +1562,10 @@ def compile_scene(sc):
                             if not fit(small): xx += step; continue
                             pc_ = small
                         trees_.append((px * G, py * G, tree_reach(pc_)))
-                    inst.append(dict(p=pc_, x=px * G, y=py * G, h=T[tg]['h'], rot=rng.uniform(-math.pi, math.pi), src=s_['id'], **vary(pc_, rng)))
+                    it_ = dict(p=pc_, x=px * G, y=py * G, h=T[tg]['h'], rot=rng.uniform(-math.pi, math.pi), src=s_['id'], **vary(pc_, rng))
+                    clear_, _ = rail_foot(it_)
+                    if clear_ is not None and any(abs(rh - it_['h']) <= 0.35 and clear_.intersects(rl) for rl, rh in rails_s): xx += step; continue
+                    inst.append(it_)
                     n += 1
                 xx += step
             yy += step
@@ -1895,7 +1902,8 @@ def compile_scene(sc):
                 # never on a bridge: its deck is the way across, and a seat there sits against the rail in the walkers'
                 # path (why: code/2026-12-18-clear-of-the-rail)
                 on_bridge = bridge_rails(inst)
-                rail_segs = [(LineString([(r[0][0] * G, r[0][1] * G), (r[1][0] * G, r[1][1] * G)]), T[r[2]]['h']) for r in allsegs if r[4] == 'parapet']
+                rail_segs = [(LineString([(r[0][0] * G, r[0][1] * G), (r[1][0] * G, r[1][1] * G)]), T[r[2]]['h'],
+                              (round((r[0][0] + r[1][0]) / 2 * G, 3), round((r[0][1] + r[1][1]) / 2 * G, 3)) in on_bridge) for r in allsegs if r[4] == 'parapet']
                 for s in allsegs:
                     if s[4] not in on_ or T[s[2]]['h'] - s[3] < rule.get('min_drop', 2.0) or not T[s[2]].get('walk', True): continue
                     if (round((s[0][0] + s[1][0]) / 2 * G, 3), round((s[0][1] + s[1][1]) / 2 * G, 3)) in on_bridge: continue
@@ -1908,8 +1916,9 @@ def compile_scene(sc):
                     n0 = len(inst)
                     put(rule['put'], px, py, T[s[2]]['h'], math.atan2(-ny_, -nx_), on_floor=True)
                     if len(inst) > n0:
-                        clear_, _ = rail_foot(inst[-1])   # (in a corner, clear of the other rail too: rail-crowded below)
-                        if clear_ is not None and any(abs(rh - inst[-1].get('h', 0)) <= 0.35 and clear_.intersects(rl) for rl, rh in rail_segs):
+                        # (in a corner, clear of the other rail too, and off a bridge's rail round the corner: rail-crowded below)
+                        clear_, _ = rail_foot(inst[-1]); near_ = clear_.buffer(BRIDGE_SEAT_U - RAIL_U) if clear_ is not None else None
+                        if clear_ is not None and any(abs(rh - inst[-1].get('h', 0)) <= 0.35 and (near_ if rb else clear_).intersects(rl) for rl, rh, rb in rail_segs):
                             del inst[n0:]; continue
                         taken.append((px, py))
 
@@ -2041,7 +2050,7 @@ def compile_scene(sc):
     # another rule (why: code/2026-12-18-clear-of-the-rail)
     crossing = bridge_rails(inst)
     rails = [(LineString([(i['x'], i['y']), (i['x2'], i['y2'])]), i['h'], (round((i['x'] + i['x2']) / 2, 3), round((i['y'] + i['y2']) / 2, 3)) in crossing)
-             for i in inst if str(i['p']).startswith('edge.parapet') and 'x2' in i]
+             for i in inst if str(i['p']).startswith(PARAPETS) and 'x2' in i]
     if rails:
         from shapely.strtree import STRtree
         rtree = STRtree([r[0] for r in rails])

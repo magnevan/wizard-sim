@@ -1437,7 +1437,9 @@ def compile_scene(sc):
         elif pc.get('class') == 'vignette':
             err('greybox', f"{v['piece']} at {v['at']}: a greybox stand-in ships as boxes; give it a made piece in kit.json ('made') or place a dress piece",
                 v['at'], [v['id']], 'warning')
-        fw, fd = pc['footprint']; dx, dy = OUT[v.get('front', 'S')]
+        sc = v.get('scale', 1)      # a placed set piece drawn larger or smaller than its kit.json size (the court's armillary and its dais)
+        fw, fd = pc['footprint'][0] * sc, pc['footprint'][1] * sc; dx, dy = OUT[v.get('front', 'S')]
+        scaled = {'scale': sc} if sc != 1 else {}
         hw, hd = (fw / 2 / G, fd / 2 / G) if dy else (fd / 2 / G, fw / 2 / G)
         box = Polygon([(v['at'][0] - hw, v['at'][1] - hd), (v['at'][0] + hw, v['at'][1] - hd), (v['at'][0] + hw, v['at'][1] + hd), (v['at'][0] - hw, v['at'][1] + hd)])
         if v.get('turn'):     # degrees past its front, clockwise on the map (the library faces the armillary, 2026-11-24)
@@ -1450,7 +1452,7 @@ def compile_scene(sc):
             # its ring of steps); it needs no flat ground, only walkable ground under its centre, whose height it carries
             under = [ch for ch, u in floor_u.items() if u.buffer(1e-6).contains(Point(v['at'])) and T[ch].get('walk', True)]
             if not under: err('vignette-ground', f"{v['piece']} at {v['at']}: no walkable ground under its centre", v['at'], [v['id']]); continue
-            inst.append(dict(p=v['piece'], x=v['at'][0] * G, y=v['at'][1] * G, h=T[under[0]]['h'], rot=math.atan2(dy, dx), src=v['id']))
+            inst.append(dict(p=v['piece'], x=v['at'][0] * G, y=v['at'][1] * G, h=T[under[0]]['h'], rot=math.atan2(dy, dx), src=v['id'], **scaled))
             continue
         on = [ch for ch, u in floor_u.items() if u.buffer(1e-6).contains(box)]
         if not on and v['kind'] == 'setpiece':     # a set piece's plinth takes up a kerb: ground within 0.35 m will do
@@ -1467,7 +1469,7 @@ def compile_scene(sc):
         # id (the infirmary's road lamps stood as bare stand-in poles: their parts were never picked)
         parts = v.get('parts') or ({k: __import__('random').Random(v['id'] + k).choice(o) for k, o in pc['parts'].items()} if pc.get('parts') else None)
         inst.append(dict(p=v['piece'], x=v['at'][0] * G, y=v['at'][1] * G, h=T[on[0]]['h'], rot=math.atan2(dy, dx), src=v['id'],
-                         **({'parts': parts} if parts else {})))
+                         **({'parts': parts} if parts else {}), **scaled))
 
     # ---- scatter: a level filled with pieces at a spacing (the woods' trees), jittered and seeded, so a scene always
     # gives the same woods: {kind: scatter, terrace, pieces: [...], spacing (u, default 7), margin (cells, default 1), seed,

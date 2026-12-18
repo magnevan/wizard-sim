@@ -2321,6 +2321,18 @@ def compile_scene(sc):
                 if not by_paving(Point(i['x'], i['y']).buffer(max(pc['footprint']) / 2 + LAMP_VERGE)):
                     err('off-path', f"{i['p']} at [{i['x'] / G:.1f}, {i['y'] / G:.1f}] ({i.get('src')}): stands alone on the lawn, "
                         f"no paving at its foot: pave a forecourt to the nearest way", (i['x'] / G, i['y'] / G), [i.get('src')], 'warning')
+    # ---- a gateway standing alone: a set piece kit.json marks `gateway` (a tower on open arches the way runs through) is
+    # a gate in a wall, so two wall or fence runs end against its flanks; without them it reads as two lone piers on the
+    # path (A-11, walk-2026-12-18b gap 8). A warning: the scene flanks it with runs (kind fence). (why: code/2026-12-18-inlay-bands)
+    for i in inst:
+        pc = KIT['pieces'].get(i['p'], {})
+        if not (pc.get('gateway') and pc.get('footprint')): continue
+        foot = Point(i['x'], i['y']).buffer(max(pc['footprint']) / 2 * 1.45, 4)
+        butts = sum(1 for f in inst if f['p'] == 'fence.run' for k, e in ((0, f['pts'][0]), (1, f['pts'][-1]))
+                    if f.get('ends', ['end', 'end'])[k] == 'butt' and foot.contains(Point(e)))
+        if butts < 2:
+            err('lone-gateway', f"{i['p']} at [{i['x'] / G:.1f}, {i['y'] / G:.1f}] ({i.get('src')}): a gateway with {butts} wall runs "
+                f"ending at it: run a wall (kind fence) to each flank", (i['x'] / G, i['y'] / G), [i.get('src')], 'warning')
     return result(floors=out_floors, instances=inst, pieces=counts, **({'buildings': b_geo} if b_geo else {}),
                   **({'gateways': [[[round(x, 3), round(y, 3)] for x, y in g_.exterior.coords] for z in gates for g_ in getattr(z, 'geoms', [z]) if g_.geom_type == 'Polygon']} if gates else {}))
 

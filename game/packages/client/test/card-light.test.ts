@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CARD_LIGHT_PARS, CARD_LIGHT_SHADE } from '../src/lab/card-light';
 import { Foliage, rng } from '../src/lab/foliage';
-import { cloudify } from '../src/lab/kit-ground';
+import { cloudify, footGrass } from '../src/lab/kit-ground';
 
 // the sprites and palettes are painted on canvases, which node has none of; their pictures don't matter here
 const ctx: unknown = new Proxy(() => ctx, { get: (_, k) => (k === 'data' ? new Uint8ClampedArray(1 << 22) : k === Symbol.toPrimitive ? () => 0 : ctx), set: () => true });
@@ -34,6 +34,15 @@ describe('the leaf cards are lit in the vertex stage', () => {
     expect(sh.vertexShader).not.toContain(CARD_LIGHT_PARS);
     expect(sh.vertexShader).not.toContain(CARD_LIGHT_SHADE);
     expect(sh.vertexShader).not.toContain('gl_FragCoord');
+    expect(sh.fragmentShader).not.toContain('cloudShade(');
+  });
+  it('lights the edge and foot grass there as well', () => {
+    const mesh = footGrass(); cloudify(mesh);
+    const sh = { ...THREE.ShaderLib.lambert, uniforms: {}, defines: {} };
+    (mesh.material as THREE.Material).onBeforeCompile(sh as never, undefined as never);
+    expect(sh.vertexShader).toContain('vMgL = reflectedLight');
+    expect(sh.vertexShader).toContain('cloudShade(clW)');
+    expect(sh.fragmentShader).toContain('* vMgL');
     expect(sh.fragmentShader).not.toContain('cloudShade(');
   });
 });

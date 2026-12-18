@@ -1,5 +1,6 @@
 /**
- * Light worked out once a leaf card corner, in the vertex stage, instead of at every pixel of every card (foliage.ts).
+ * Light worked out once a leaf or grass card corner, in the vertex stage, instead of at every pixel of every card (foliage.ts,
+ * kit-ground.ts marginGrass).
  * A card has one normal and one shadow lookup for its whole face, so its light hardly changes across it; the pixels only
  * look up their sprite and palette. It gives what three's Lambert fragment gives a white surface, with the game's cloud,
  * leaf and contact shade (kit-ground.ts cloudify) and the baked lamps (mood.ts) put in at the marks below.
@@ -20,9 +21,10 @@ type Shader = { vertexShader: string; fragmentShader: string; envMap?: unknown; 
 /**
  * Light the cards in the vertex stage of a Lambert shader. `finish`: GLSL run last, with `reflectedLight` (what a white
  * surface reflects), `normal` (view space), `fSky0` (the sky's irradiance before any shade) and `vViewPosition` in hand,
- * to write the material's own varyings. The fragment stage is left with no light of its own.
+ * to write the material's own varyings. `albedo`: GLSL for the surface's colour, which only decides how cloudify fills
+ * its shade (dark ground takes more sky, pale ground less). The fragment stage is left with no light of its own.
  */
-export function lightCards(sh: Shader, finish: string): void {
+export function lightCards(sh: Shader, finish: string, albedo = 'vec3(1.0)'): void {
   const env = !!sh.envMap && !!sh.envMapPMREM;   // the scene's environment, where the mood has one
   sh.vertexShader = sh.vertexShader
     // the fragment stage's shadow chunk declares all the vertex one does but the matrix, and the map and its lookup too
@@ -36,7 +38,7 @@ export function lightCards(sh: Shader, finish: string): void {
     .replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>
       {
         vec3 normal = normalize(transformedNormal);
-        vec4 diffuseColor = vec4(1.0);
+        vec4 diffuseColor = vec4(${albedo}, 1.0);
         ReflectedLight reflectedLight = ReflectedLight(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));
         IncidentLight directLight;
         #if NUM_POINT_LIGHTS > 0

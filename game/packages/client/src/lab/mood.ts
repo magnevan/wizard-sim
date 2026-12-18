@@ -80,10 +80,10 @@ export const MOODS: Record<string, Mood> = {
     clouds: 0.35, sheen: 1.3, shadow: 4096, lamps: 0, carry: 0, carryRange: 0,
     haze: { col: 0x86cccc, top: 2, depth: 22, max: 0.15 }, glitter: 4.5, dapple: { k: 0.9, size: 1, core: 1, streak: 1.2, width: 1.2, cover: 0, pools: 1.8, pave: 0.5, canopy: true, drift: 1 }, contact: 0.8,
     water: { shallow: 0x18d8b0, deep: 0x006f80, sky: 0x3cb8a8 }, lush: 0.8, shadowLift: 0.1, softShadow: 0.7, shadeFill: 0.8, uprightShade: 0.42 },
-  // golden (the opening's; made toward the Astra repaints): the morning with a lower, more amber sun and a violet sky
-  // fill, so sun and shade sit further apart (golden stone, violet shade); exposure up so the lower sun doesn't darken the ground;
+  // golden (the opening's; made toward the Astra repaints): the morning with a lower, more amber sun and a mauve-grey sky
+  // fill over a warm ground bounce, so sun and shade sit apart while stone shade stays warm-neutral (why: code/2026-12-18-warm-stone-shade); exposure up so the lower sun doesn't darken the ground;
   // finer, denser leaf shade; and its own colour grade, 3 (view3d/fx/stage.ts setGrade)
-  golden: { sun: 7.4, sunCol: 0xffc278, sunAt: [-44, 30, 14], sky: 0x9a9cf2, ground: 0x4c4a6a, hemi: 1.15, env: 0.22, bg: 0x2a2d3c, exposure: 1.2,
+  golden: { sun: 7.4, sunCol: 0xffc278, sunAt: [-44, 30, 14], sky: 0xb8aec8, ground: 0x6a5848, hemi: 1.15, env: 0.22, bg: 0x2a2d3c, exposure: 1.2,
     clouds: 0.35, sheen: 1.3, shadow: 4096, lamps: 0, carry: 0, carryRange: 0,
     haze: { col: 0x86cccc, top: 2, depth: 22, max: 0.15 }, glitter: 4.5, dapple: { k: 1, size: 0.8, core: 1, streak: 1.3, width: 1.0, cover: 0.1, pools: 2.4, pave: 0.8, canopy: true, drift: 1 }, contact: 0.8, grade: 3,
     water: { shallow: 0x18d8b0, deep: 0x006f80, sky: 0x3cb8a8 }, lush: 0.8, shadowLift: 0.06, softShadow: 0.7, shadeFill: 0.8, uprightShade: 0.42 },

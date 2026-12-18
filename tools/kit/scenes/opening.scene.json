@@ -613,7 +613,7 @@
     {"kind": "setpiece", "name": "the sunk plaza floor", "piece": "setpiece.plaza-disc", "at": [155.5, 166.5], "front": "S", "id": "court.s19", "scale": 1.5},
     {"id": "court.w1", "kind": "scatter", "name": "the woods", "terrace": "court.t-woods", "pieces": ["setpiece.tree-oak", "setpiece.tree-pine", "setpiece.tree-blossom"], "spacing": 4.5, "margin": 1, "seed": 1},
     {"id": "court.w2", "kind": "scatter", "name": "the woods", "terrace": "court.t-woods-n", "pieces": ["setpiece.tree-oak", "setpiece.tree-pine", "setpiece.tree-blossom"], "spacing": 4.5, "margin": 1, "seed": 2},
-    {"id": "court.d1", "kind": "dress", "name": "courtyard formal", "style": "courtyard-formal", "seed": 1, "area": [83, 110, 210, 225]},
+    {"id": "court.d1", "kind": "dress", "name": "courtyard formal", "style": "court-everyday", "seed": 1, "area": [83, 110, 210, 225]},
     {"kind": "setpiece", "piece": "setpiece.plaza-inlay", "at": [155.5, 166.5], "front": "S", "name": "the sunk plaza inlay", "id": "court.s39", "scale": 1.5},
     {"kind": "marker", "id": "court--start-0", "at": [154.6, 175.5], "name": "seat 0 starts on the sunk plaza, south of the armillary"},
     {"kind": "marker", "id": "court--start-1", "at": [155.5, 174.6], "name": "seat 1's start"},

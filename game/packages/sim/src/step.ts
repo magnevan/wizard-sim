@@ -14,6 +14,7 @@ import { onIce, tickSurfaces } from './surfaces';
 import { tickMissiles } from './missiles';
 import { tickZones } from './zones';
 import { tickDeaths, tickEnemies } from './enemies';
+import { tickDirector } from './director';
 import { tickNav } from './nav';
 import { hasteOf, tickStructures } from './structures';
 import { HIT_KIND, setHitKind, tickStatuses } from './hit';
@@ -50,6 +51,7 @@ export function step(w: World, inputs: readonly PlayerInput[]): void {
     b.vy[i] += (my * speed - b.vy[i]) * grip;
   }
 
+  tickDirector(w);
   mode.director(w);
   tickNav(w);
   tickEnemies(w);

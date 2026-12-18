@@ -57,3 +57,4 @@
 {"task": "99498c9c-8b5a-490e-8401-49493ecd64e1", "kind": "agent image-to-3d", "name": "Fantasy Sage Mage Statue", "slug": "statue-founder", "credits": 30, "pool": "agent", "at": 1797360989282}
 {"task": "31f1cba9-b355-4ddd-a0f7-880fe2170da1", "kind": "agent image-to-3d", "name": "Fantasy Ruined Stone Tower Stair", "slug": "meadow-ruin", "credits": 30, "pool": "agent", "at": 1797360866750}
 {"task": "6a25a487-2bc0-4744-9d0c-0bdaa7e60c24", "kind": "agent image-to-3d", "name": "Fantasy Elemental Shrine", "slug": "wayside-shrine", "credits": 30, "pool": "agent", "at": 1797360786345}
+{"task": "01a286c9-a827-7565-8183-398c379c588a", "kind": "animation", "status": "SUCCEEDED", "credits": 12, "input": {"rig_task_id": "01a246e7-9491-74fe-b551-f83859e906d6", "action_ids": [219, 240, 178, 187]}, "error": null, "files": ["animation.glb"], "at": "2026-12-18T01:35:39Z", "output": "tools/sprites-3d/output/guard/attack-clips.glb"}

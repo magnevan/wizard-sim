@@ -8,7 +8,7 @@ Character sprites from 3D models, for any creature (the goblin warband was first
 tools/sprites-3d/run.sh <work-dir> "Codex 3D=tools/sprites-3d/raider_codex.py" "Meshy 3D=tools/sprites-3d/output/model.glb|--add=tools/sprites-3d/raider_codex.py:blade"
 ```
 
-That writes, per model, the 4x renders (`<name>/`), the game-size frames (`<name>-px/<move>/<direction>/fNN.png`), and, for all of them beside the PixelLab raider, `still.png` and `walk.gif`, `run.gif`, `attack.gif`. Needs Blender 5.2 (set `BLENDER` if it isn't in the default place) and Python with Pillow and numpy.
+That writes, per model, the 4x renders (`<name>/`), the game-size frames (`<name>-px/<move>/<direction>/fNN.png`), and, for all of them beside the PixelLab raider, `still.png` and `walk.gif`, `run.gif`, `attack.gif`. Needs Blender 5.2 (set `BLENDER` if it isn't in the default place) and Python with Pillow and numpy. In a cloud session, `BLENDER=tools/sprites-3d/bpy-blender.sh` runs the scripts with pip's `bpy` instead (set-up in its header; exports only, no Workbench renders).
 
 - `rig.py`: the skeleton (`JOINTS`), binding, and the moves as code. Facing -Y, `turn(rig, bone, FWD, +a)` swings a limb forward; turns compose in call order, so raise an arm before tilting it. Walk and run sway over the standing foot and turn the shoulders against the hips; the attack is poses on frames (`ATTACK_KEYS`: anticipation, strike, held impact, recovery). Parts named after a bone (`forearm.R_wrap`) ride it rigidly; a one-piece mesh gets nearest-bone weights measured from each bone's surface (Blender's automatic weights fail silently on meshes made of loose pieces).
 - `render.py`: loads a model (`.py` that builds named parts, or `.glb`/`.obj`/`.fbx`, which is thinned to about 20k vertices, stood on the ground centred on its feet and scaled to the skeleton's 2 units; `--add=<model.py>:blade` grafts a part from another model), squashes it a little (1.15 wide, 0.92 tall, as sprites are drawn), and renders every frame twice: lit, and flat (each part glowing its own base colour). `--preview` adds big smooth views of the model. `--elev=<deg>` sets the camera height (default 30, the ground's; characters may read better lower, see the exploration).
@@ -101,7 +101,7 @@ The downloads themselves are committed in `output/<slug>/` (`output/meshy-rig/` 
 | chieftain | `01a1e720-6d9b-73cf-8363-dbefe537101f` | `01a1e721-94ad-7048-9783-ccd9d07375a8` | `01a1e723-0e13-7124-8893-23f1811e01d3` |
 | wizard | `01a1e8a6-014d-71db-a48f-3a79516f85a1` | `01a1e8a6-cef9-7556-8eb0-2a3fa41b20c8` | `01a1e8a7-508f-7681-9bf5-acf5a21a970d` |
 | nurse (infirmary) | `01a246e4-be43-7369-9a52-2732d28149ea` | `01a246e7-82ca-7146-8d97-15865a74aca9` | `01a246e8-850c-7697-9945-a23ce23fb348` |
-| guard (infirmary) | `01a246e4-c9e7-70a9-8b5e-f3a3d0f05831` | `01a246e7-9491-74fe-b551-f83859e906d6` | `01a246e8-872b-75d3-af5c-30cd27ac3cfa` |
+| guard (infirmary) | `01a246e4-c9e7-70a9-8b5e-f3a3d0f05831` | `01a246e7-9491-74fe-b551-f83859e906d6` | `01a246e8-872b-75d3-af5c-30cd27ac3cfa`; fight clips `01a286c9-a827-7565-8183-398c379c588a` |
 | groundskeeper (infirmary) | `01a246e4-d5dd-7439-9a0b-85d9a5981fd6` | `01a246e7-ae52-7283-9bd2-91225c18e4d7` | `01a246e8-893f-70b1-9c23-3db213e72287` |
 | wounded (infirmary) | `01a246f2-e42a-734b-923a-07624f58b013` | `01a246f4-3a2a-77b3-bbcd-a5dc0565c8f3` | `01a246f4-a17f-72f7-8e89-cc6a1c9fd474` |
 | wounded2 (infirmary) | `01a246f2-eee3-74ad-91a0-6d0a797e7e1a` | `01a246f4-4c05-7143-8d10-8b397a2cb20b` | `01a246f4-a330-70ef-98ea-7d78d493d762` |
@@ -113,7 +113,7 @@ The downloads themselves are committed in `output/<slug>/` (`output/meshy-rig/` 
 
 The hooded raider's are listed above under `--anim`. Credits spent: 40 on the hooded raider, 142 on the five (75 models, 25 rigs, 42 clips); 128 on the five creatures of 2026-12-14 (75 models, 20 rigs, 33 clips).
 
-The infirmary's people (2026-12-05, 163 credits for five) are scenery characters, not yet in the game. The two wounded soldiers' bed clips don't all lie the same way. Sleep Normally, Groan Holding Stomach, Sit Lie Bed and Stand Up lie with the head 0.6 m behind the hips (−forward). Toss and Turn lies the other way (head 0.5 m forward), so it needs a 180° yaw on the cot; don't edit the clip. Stand Up ends 0.5 m forward of where it starts, stepping off the cot's foot. The hips stay within 5 cm in the lying clips.
+The infirmary's people (2026-12-05, 163 credits for five) are scenery characters (`view3d/townsfolk.ts`). The guard is also the ally soldier: on 2026-12-18 a cloud session bought him Right-hand Sword Slash (219), Thrust Slash (240), Hit Reaction (178) and Knock Down (187) through `tools/meshy/meshy.py animate` on his v1 rig (12 credits; v2's animate takes a v1 rig), saved as `output/guard/attack-clips.glb`, which `export.sh` picks up as it does the wizard's `attack-*.glb`. He holds `props.py` `shortsword`. The two wounded soldiers' bed clips don't all lie the same way. Sleep Normally, Groan Holding Stomach, Sit Lie Bed and Stand Up lie with the head 0.6 m behind the hips (−forward). Toss and Turn lies the other way (head 0.5 m forward), so it needs a 180° yaw on the cot; don't edit the clip. Stand Up ends 0.5 m forward of where it starts, stepping off the cot's foot. The hips stay within 5 cm in the lying clips.
 
 ## The wizard
 

@@ -23,6 +23,13 @@ export function variantOf(who: number, swing: number, n: number): number {
   return (h >>> 0) % n;
 }
 
+/**
+ * A flinch (the ally soldier's Hit_Reaction, output/guard/attack-clips.glb): the clip's recoil, from the hands flung up
+ * (0.45 s) to the body back and settling (1.3), played HURT.rate times fast, crossfading in from the standing pose over
+ * HURT.in s and back out over HURT.out. Its whole length on the game's clock is HURT_S.
+ */
+const HURT = { from: 0.45, to: 1.3, rate: 1.6, in: 0.06, out: 0.18 };
+export const HURT_S = (HURT.to - HURT.from) / HURT.rate;
 /** After an attack's hit: its follow-through plays this long before a moving body's legs take over, over BLEND (s). */
 const FOLLOW = 0.25, BLEND = 0.3;
 /** A wizard's one-shot starts this long (s) before its release, so the game's instant cast gets a moment's wind-up. */
@@ -372,6 +379,12 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
     if (c && s.cast > 0) { const held = c.hit + (c.last - c.hit) / 2; return { move: 'cast', t: c.first + (held - c.first) * Math.min(1, s.cast), face, flash, seat, props, ...under }; }
     if (s.spd > 0) return { move: legs, t: step(legs), face, flash, seat, props };
     return { move: 'walk', t: 0, face, flash, seat, props, ...turnSteps };
+  }
+  // a flinch: on a model that has one, a full hit taken while not winding up a blow of its own (a swing already struck
+  // gives way to it); the legs keep walking under it
+  if (s.hurtT === s.hurtT && meta.clips.hurt && !(s.hitT < 0)) {
+    const k = Math.min(1, s.hurtT / HURT.in, (HURT_S - s.hurtT) / HURT.out), w = k * k * (3 - 2 * k);
+    return { move: 'hurt', t: HURT.from + s.hurtT * HURT.rate, face, flash, ...under, move2: s.spd > 0 ? legs : 'walk', t2: s.spd > 0 ? step(legs) : 0, w2: 1 - w };
   }
   if ((s.hitT === s.hitT || s.hold > 0) && meta.attacks.length) {
     const a = meta.attacks[variantOf(who, s.swing, meta.attacks.length)];

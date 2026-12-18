@@ -659,6 +659,40 @@ export function cascade(F: Foliage, o: CascadeOpt) {
   }
 }
 
+export type ClimbOpt = { w: number; h: number; pal?: Pal | Pal[]; bloom?: Bloom };
+/**
+ * A climber trained up a wall from the ground (a wall's climber, kit-masonry climbSpots): its frame x along the wall, y up
+ * from the foot, +z out of the face. A woody stem rises from a root that shows (a flared foot, a low leafy heap beside
+ * it, a soft dark patch on the ground), splits low into a fan of arms pressed to the wall, up and out, and leaves cover
+ * the arms in flat masses, thinning toward their tips, so the stone shows between them. Within w wide and h tall (m).
+ */
+export function climb(F: Foliage, o: ClimbOpt) {
+  const r = F.r, W = Math.max(0.8, o.w), H = Math.max(1.2, o.h), z = 0.1, pals = Array.isArray(o.pal) ? o.pal : [o.pal ?? 'green'];
+  const x0 = (r() - 0.5) * W * 0.2, fork = 0.7 + r() * 0.4;
+  F.stem(x0, -0.05, z, fork + 0.1, 0.07);
+  // the root: short limbs flaring down into the ground either side of the stem's foot
+  for (const s of [-1, 1]) F.limb([x0, 0.18, z], [s * (0.9 + r() * 0.4), -0.8, 0.35 + r() * 0.3], 0.32, 0.04);
+  const lobes: Lobe[] = [];
+  // the arms: from the fork up and out, pressed to the wall, bare wood for their first third, then leaf masses along
+  // them that thin toward the tips; a fork of their own halfway, so they read as a plant trained on the wall, not a shape
+  const arms = 4 + Math.floor(r() * 2);
+  for (let i = 0; i < arms; i++) {
+    const k = arms === 1 ? 0.5 : i / (arms - 1), a = lerp(0.3, Math.PI - 0.3, k) + (r() - 0.5) * 0.25;
+    const reach = Math.min((W / 2) / Math.max(0.25, Math.abs(Math.cos(a))), (H - fork) / Math.max(0.25, Math.sin(a))) * (0.7 + r() * 0.25);
+    const d: V3 = [Math.cos(a), Math.sin(a), 0], mid: V3 = [x0 + d[0] * reach * 0.5, fork + d[1] * reach * 0.5, z];
+    F.limb([x0, fork, z], d, reach * 0.9, 0.035);
+    const b = a + (k < 0.5 ? -1 : 1) * (0.35 + r() * 0.25), e: V3 = [Math.cos(b), Math.sin(b), 0];
+    F.limb(mid, e, reach * 0.45, 0.022);
+    const leaf = (p: V3, rr: number) => lobes.push({ c: [p[0] + (r() - 0.5) * 0.1, p[1] + (r() - 0.5) * 0.1, z + 0.05], r: [rr * 1.15, rr * 0.8, 0.09] });
+    for (let t = 0.32; t <= 1.001; t += 0.1 + r() * 0.05) leaf([x0 + d[0] * reach * t + (r() - 0.5) * 0.2, fork + d[1] * reach * t + (r() - 0.5) * 0.2, z], lerp(0.27, 0.15, t) * (0.8 + r() * 0.4));
+    for (let t = 0.25; t <= 1.001; t += 0.22) leaf([mid[0] + e[0] * reach * 0.45 * t, mid[1] + e[1] * reach * 0.45 * t, z], 0.17 * (0.8 + r() * 0.4));
+  }
+  // a small leafy tuft beside the foot, off to one side, so the root reads as rooted in the bed and still shows
+  lobes.push({ c: [x0 + (r() < 0.5 ? -1 : 1) * 0.42, 0.12, z + 0.1], r: [0.22, 0.13, 0.15] });
+  fill(F, lobes, { pal: pals, sprites: [...LEAF_BROAD, ...LEAF_ROUND, ...LEAF_DROOP], size: 0.11, floor: 0.04, bloom: o.bloom, aoLo: 0.55, sway: 0.5, density: 0.9 });
+  F.contact(x0, z + 0.25, 0.5, 0.35, 0.012);
+}
+
 export type TreeOpt = { h?: number; r?: number; pal?: Pal | Pal[]; bloom?: Bloom; at?: [number, number]; y?: number;
   /** a birch: a tall pale stem with its bark marked, the crown high, narrow and loose, limbs showing into it */
   birch?: boolean;
@@ -760,13 +794,13 @@ export function field(F: Foliage, o: FieldOpt) {
 
 /** A plant as data (kit.json's "grow"): which recipe, and its options. */
 export type Recipe = ({ kind: 'bush' } & BushOpt) | ({ kind: 'bed' } & BedOpt) | ({ kind: 'cone' } & ConeOpt) | ({ kind: 'cascade' } & CascadeOpt) | ({ kind: 'tree' } & TreeOpt)
-  | ({ kind: 'patch' } & PatchOpt) | ({ kind: 'field' } & FieldOpt);
+  | ({ kind: 'patch' } & PatchOpt) | ({ kind: 'field' } & FieldOpt) | ({ kind: 'climb' } & ClimbOpt);
 /** Grow a recipe with a seed: a group in metres, its foot at the origin (a cascade: the wall's top, +z out of its face). */
 export function grow(recipe: Recipe, seed: number): THREE.Group {
   const F = new Foliage(rng(seed));
   if (recipe.kind === 'bush') bush(F, recipe); else if (recipe.kind === 'bed') bed(F, recipe); else if (recipe.kind === 'cone') cone(F, recipe);
   else if (recipe.kind === 'cascade') cascade(F, recipe); else if (recipe.kind === 'tree') tree(F, recipe);
-  else if (recipe.kind === 'patch') patch(F, recipe); else if (recipe.kind === 'field') field(F, recipe);
+  else if (recipe.kind === 'patch') patch(F, recipe); else if (recipe.kind === 'field') field(F, recipe); else if (recipe.kind === 'climb') climb(F, recipe);
   return F.build();
 }
 

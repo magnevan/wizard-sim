@@ -19,11 +19,13 @@ When one decision has both halves (a look the user chose and how the code gets i
 ## Waiting for the user
 
 - 2026-12-13 · [Spell text is written plainly, effect first, for the player](design/2026-12-13-plain-spell-text.md) · *proposed*
+- 2026-12-14 · [Every PR runs the two-page netcode check, and the deploy doesn't wait on it yet](design/2026-12-14-net-check-on-prs.md) · *proposed*
 
 ## Design
 
 ### Process and repo
 
+- 2026-12-14 · [Every PR runs the two-page netcode check, and the deploy doesn't wait on it yet](design/2026-12-14-net-check-on-prs.md) · *proposed*
 - 2026-12-12 · [The public page deploys only when both the tests and the browser check pass](design/2026-12-12-deploy-waits-for-checks.md)
 - 2026-12-10 · [Every PR runs the typecheck and the full test suite in CI](design/2026-12-10-pr-check-in-ci.md)
 - 2026-11-30 · [Decisions are one file each, split into design and code by who decides](design/2026-11-30-decision-records-split-by-owner.md)
@@ -111,6 +113,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-18 · [Every kit piece that doesn't turn is frozen, drawn alone or not](code/2026-12-18-freeze-drawn-pieces.md)
 - 2026-12-18 · [Gate passages can be grand entrances: archivolt orders, jamb shafts, vault ribs and lamps](code/2026-12-18-grand-passages.md)
 - 2026-12-18 · [Hard-shore foam breaks into patches; streams read deep between their banks](code/2026-12-18-hard-shore-foam.md)
 - 2026-12-18 · [The soft shadow's edge samples at fixed angles where it decides, rotated only where it averages](code/2026-12-18-steady-soft-shadow.md)
@@ -164,7 +167,13 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-15 · [Walls and fences are runs laid out by the compiler and fitted from parts made in code](code/2026-12-15-walls-and-fences-as-runs.md)
 - 2026-12-15 · [The whip's lash is a drawn rope, driven by the sim's blow countdown](code/2026-12-15-whip-rope.md)
 - 2026-12-15 · [Keep the wizard's attachment points with the rig](code/2026-12-15-wizard-arms.md)
+- 2026-12-14 · [A beam's target shows its new statuses and hit flash only once the beam's look reaches it](code/2026-12-14-beam-status-wait.md)
+- 2026-12-14 · [Each spell effect frees what it made, and a test holds Spells3D.dispose() to it](code/2026-12-14-effects-free-what-they-make.md)
+- 2026-12-14 · [Every spell effect exists before the loading screen's warm-up](code/2026-12-14-effects-ready-before-first-cast.md)
+- 2026-12-14 · [Behind the loading screen, the effects rehearse every spell once on a throwaway world](code/2026-12-14-effects-rehearsal.md)
+- 2026-12-14 · [The surface grid skips its read while nothing burns or is wet](code/2026-12-14-idle-surface-grid.md)
 - 2026-12-14 · [The lookout pull-out is a client-only trial, off unless asked for, placed by tagged markers](code/2026-12-14-lookout-pull-out-trial.md)
+- 2026-12-14 · [The sim tags a wall's end with an event, and both a break and a wall running out shed debris](code/2026-12-14-wall-break-events.md)
 - 2026-12-14 · [The stand-in kit draws Water in its card's colours, and real effects don't borrow its flat lines](code/2026-12-14-water-kit-palette.md)
 - 2026-12-13 · [The help preview draws with the game's renderer into a box of its canvas](code/2026-12-13-help-preview-shared-renderer.md)
 - 2026-12-10 · [A placed building draws as a mesh per material in the game: merged in its own space, welded bit for bit, its landings apart](code/2026-12-10-building-merge.md)
@@ -237,6 +246,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-15 · [The opening is one scene composed from its places at build time, loaded once](code/2026-12-15-world-scene-composed.md)
 - 2026-12-14 · [Cloud sessions call Meshy's v2 API through a small script](code/2026-12-14-meshy-api-from-cloud-sessions.md)
 - 2026-12-14 · [Review pins in the game are the map editor's pins, and Go starts the room at a point](code/2026-12-14-pins-in-the-game.md)
+- 2026-12-14 · [The Stone walls' relief is one packed map: height in R, slopes in G and B](code/2026-12-14-rock-relief-packed.md)
 - 2026-12-12 · [The room export samples floors with a tolerance, so it writes the same file on every machine](code/2026-12-12-room-export-seams.md)
 - 2026-12-12 · [Every scene file is kept in the editor's one layout, by a test; the two that weren't were rewritten once](code/2026-12-12-scene-files-one-layout.md)
 - 2026-12-11 · [The opening's grey walk is one generated room](code/2026-12-11-grey-walk-one-room.md)
@@ -252,6 +262,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-16 · [Keeping the laptop's disk from filling: slim worktrees, no saved renders, render slots, gc by hand](code/2026-12-16-disk-budget.md)
 - 2026-12-16 · [New source meshes live outside git, in one folder every worktree shares](code/2026-12-16-source-meshes-outside-git.md)
 - 2026-12-14 · [fx-sheet reuses the server on 5199 only when it serves this checkout](code/2026-12-14-fx-sheet-reuses-only-its-own-server.md)
+- 2026-12-14 · [The GPU-free netcode check runs the real 3D page with its render call skipped](code/2026-12-14-headless-net-check.md)
 - 2026-12-12 · [Every script launches Chrome through one function, without the sandbox when it can't start](code/2026-12-12-one-chrome-launcher.md)
 - 2026-12-12 · [The scripts start vite as node itself, so stopping it ends the server](code/2026-12-12-vite-without-a-shell.md)
 - 2026-12-06 · [Agent guidance lives in the folder it governs](code/2026-12-06-claude-md-by-folder.md)

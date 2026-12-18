@@ -652,7 +652,8 @@ function art(g: THREE.Group, name: string, x: number, y: number, sx = 1, sy = 1,
 
 // ---- parts that turn: a made model's nodes named "spin…" with glTF extras {axis: [x, y, z] (local), rpm} (the armillary's rings) ----
 const SPINNERS: { node: THREE.Object3D; rest: THREE.Quaternion; axis: THREE.Vector3; rpm: number }[] = [];
-function findSpinners(o: THREE.Object3D) {
+/** Find the turning parts in a placed model, for spinKit. */
+export function findSpinners(o: THREE.Object3D) {
   o.traverse((n) => {
     if (!n.name.toLowerCase().startsWith('spin')) return;
     const ax = n.userData.axis as number[] | undefined, rpm = Number(n.userData.rpm ?? 1);
@@ -668,7 +669,11 @@ export function spinKit(t: number) {
   advanceWeather(t); FOLIAGE_TIME.value = WIND_TIME.value;   // and the wind in the plants, and the clouds (weather.ts)
   stepGlyphs(t);            // and the glyph paths' pulse and brightness
   stepOvergrowth(t);        // and overgrowth being cut back (or growing again)
-  for (const s of SPINNERS) s.node.quaternion.copy(s.rest).multiply(spinQ.setFromAxisAngle(s.axis, ((t * s.rpm) / 60) * Math.PI * 2));
+  for (const s of SPINNERS) {
+    s.node.quaternion.copy(s.rest).multiply(spinQ.setFromAxisAngle(s.axis, ((t * s.rpm) / 60) * Math.PI * 2));
+    // the kit is frozen once batched (view3d/kit-batch.ts freeze): a frame's update no longer reaches the part
+    s.node.updateMatrix(); s.node.updateMatrixWorld(true);
+  }
 }
 
 /** A fitted model placed by a basis (x along, y up, z out): a non-orthogonal x shears it down a slope, balusters upright. */

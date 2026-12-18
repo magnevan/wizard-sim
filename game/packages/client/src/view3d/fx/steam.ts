@@ -175,7 +175,7 @@ export class SteamFx {
   private readonly rings = new RingTracker(isSteamNova, lifeOf);
   private readonly bursts = new BurstList<Rec>(lifeOf);
   private readonly geysers = new GeyserWatch();
-  private readonly slots = new SlotPool(this.group, (i) => new Slot(307 + i * 19, this.heightAt));
+  private readonly slots = new SlotPool(this.group, (i) => new Slot(307 + i * 19, (x, y) => this.heightAt(x, y)));
   /** The curls off scalded bodies (CURL_MOTION). */
   private readonly curls: ParticleBatch;
   private readonly CU = {
@@ -190,6 +190,7 @@ export class SteamFx {
     this.curls = new ParticleBatch({ motion: CURL_MOTION, look: PUFF_LOOK, cap: MAX_SCALD * CURLS, uniforms: this.CU, order: 3, soft: 0.3 });
     this.curls.u.uSeed.value = 97; this.curls.count = MAX_SCALD * CURLS;
     this.curls.mesh.name = 'steam.curls'; this.curls.mesh.frustumCulled = false;
+    this.slots.at(0).hide();   // one up front, for the warm-up. why: code/2026-12-14-effects-ready-before-first-cast
     this.group.add(this.curls.mesh);
   }
 

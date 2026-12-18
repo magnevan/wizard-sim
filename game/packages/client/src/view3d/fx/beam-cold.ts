@@ -718,6 +718,7 @@ class ColdParts implements BeamParts {
 export const COLD_BEAM: BeamLookDef = {
   name: 'cold',
   built: true,
+  front: FRONT_V,
   // Cold's card: white and pale cyan to deep steel blue, a dark steel line; flakes fall and settle
   pal: {
     spH: [1.3, 1.45, 1.55], spC: [0.35, 0.6, 0.9],

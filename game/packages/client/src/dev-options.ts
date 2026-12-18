@@ -112,6 +112,7 @@ export const OPTIONS = [
   { key: 'perf', group: 'Test runs', label: 'Record frame times', kind: 'flag', help: 'With ?shot=: 240 frames before the shot instead of 10, so window.__perf\'s frame times are past the first shader compiles (scripts/play3d-shot.mjs).' },
   { key: 'bench', group: 'Test runs', label: 'Benchmark page', kind: 'flag', help: 'The 3D page waits for window.__bench.run(file) and plays a benchmark (bench.ts: a recording or a scripted scene), profiled, one tick a frame (scripts/profile.mjs, npm run profile).' },
   { key: 'norender', group: 'Test runs', label: 'No drawing', kind: 'flag', help: 'The 3D page builds its scene but never draws a frame: sim, net and panels run as usual, so a netcode check needs no GPU (scripts/net-e2e.mjs --norender, npm run check:net:headless).' },
+  { key: 'norehearse', group: 'Test runs', label: 'No effects rehearsal', kind: 'flag', help: 'The loading screen skips the spell effects\' rehearsal (view3d/fx/rehearsal.ts: every spell cast once on a throwaway world before play), to measure what it saves on the first casts and what it costs at boot.' },
   { key: 'timerloop', group: 'Test runs', label: 'Timer loop', kind: 'flag', help: 'Timers instead of animation frames, so a background tab keeps running.' },
 ] as const satisfies readonly DevOption[];
 

@@ -5,7 +5,7 @@ import { turretZap } from './turret';
  * keyed by its tick, so a replayed step doesn't add one twice and a rewind drops what it undid. This file decides what
  * is noted and which families' real effects draw it (`real`); standins.ts only draws.
  */
-import { EL, EV, GUARD, MAX_SEATS, MAX_WALLS, N_EL, imbueLine, specOf, type SimEvent, type SpellSpec, type World } from '@wizard-sim/sim';
+import { EL, EV, GUARD, MAX_SEATS, N_EL, imbueLine, specOf, type SimEvent, type SpellSpec, type World } from '@wizard-sim/sim';
 import { GeyserWatch, type GeyserGo } from './geyser';
 import { blinkArea, burstSpec, selfDraws, GEYSER_STEAM, isWaterBurst, isWaterNova, isWaterRain, isShockBurst, isColdBurst, isColdFog, isColdNova, isScaldSelf, isSteamBurst, isSteamNova, isArcaneBurst, isArcaneNova, isFireBurst, isFireNova, isFirePatch, isZoneBlast, isIceBurst, isIceNova, isIcePatch, isEarthLine, isEarthQuake, isLifeBurst, isLifeNova, isLifePalm, isLifeThrown } from './from-sim';
 import { TickList } from './tick-list';
@@ -25,12 +25,6 @@ export type Family = typeof FAMILIES[number];
 const owners = (o: Partial<Record<Family, boolean>>): Family[] => FAMILIES.filter((f) => o[f]);
 
 /** Which family draws a geyser's burst, by the element it carries (geyser.ts; 0, plain Earth or a blast, is decided apart). */
-/** Is (x, y) the middle of a wall slot that has just gone (its ends are kept until the slot is reused)? */
-const brokenWallAt = (w: World, x: number, y: number): boolean => {
-  const wl = w.walls;
-  for (let k = 0; k < MAX_WALLS; k++) if (!wl.type[k] && Math.abs((wl.x1[k] + wl.x2[k]) / 2 - x) < 1e-6 && Math.abs((wl.y1[k] + wl.y2[k]) / 2 - y) < 1e-6) return true;
-  return false;
-};
 const GEYSER_FAMILY: Partial<Record<number, Family>> = { [EL.fire]: 'fire', [EL.cold]: 'cold', [EL.water]: 'water', [GEYSER_STEAM]: 'steam', [EL.ice]: 'ice', [EL.lightning]: 'lightning', [EL.arcane]: 'arcane' };
 
 
@@ -102,13 +96,14 @@ export class StandinNotes {
           // a blast's Arcane wave goes off beside its extra's burst
           if (!standin && !(go.blast && this.standin.arcane)) return;
         }
-        if (!this.standin.shield && (e.look === EL.ice || e.look === EL.earth) &&
-            (e.amount === 0.8 || e.amount === 0.5) && brokenWallAt(w, e.x, e.y)) {
+        // a stone or ice wall broken, or crumbled or melted away at the end of its life, sheds debris (solid-walls.ts)
+        // why: code/2026-12-14-wall-break-events
+        if (!this.standin.shield && (e.ev === EV.wallBreak || e.ev === EV.wallExpired) && (e.look === EL.ice || e.look === EL.earth)) {
           add('wallBreak', {});
           return;
         }
         // a barrier breaking: force-field.ts shatters it (the burst sits at the gone wall's middle)
-        if (e.look === EL.shield && !this.standin.shield && brokenWallAt(w, e.x ?? 0, e.y ?? 0)) return;
+        if (e.look === EL.shield && !this.standin.shield && e.ev === EV.wallBreak) return;
         add(e.who >= MAX_SEATS ? 'slam' : 'burst', { r: e.amount ?? 1, look: e.look ?? (sp ? sp.look || sp.form : 0), heal: !!sp?.heal, real: owners({
           cold: e.who < MAX_SEATS && (isColdNova(sp) || isColdFog(sp)),   // cold.ts
           fire: e.who < MAX_SEATS && (isFireNova(sp) || isFirePatch(sp)),   // fire-wave.ts

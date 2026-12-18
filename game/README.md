@@ -13,6 +13,8 @@ npm run check          # typecheck all packages + every test (sim determinism, r
 npm run check:browser  # build, then run the golden replay in headless Chrome; its hash must match node's
 npm run check:net      # build, then two headless pages host, join and play a co-op match, then over a
                        # simulated slow link, then one reloads and rejoins (BroadcastChannel); on the real GPU (--gpu), so it needs one
+npm run check:net:headless  # the same check with the 3D view never drawn (?norender=1): no GPU, software GL, about a minute after
+                       # the build; every PR runs it (.github/workflows/net-check.yml)
 npm run check:menu     # build, then the Esc menu in headless Chrome: Esc opens / pauses / clears / closes, hosting and
                        # switching the scenario from the keyboard; screenshots in shots/ (--out dir)
 npm run check:report   # build, then the F8 report box in headless Chrome (in the infirmary): it pauses, typing stays in it (from the first key, while it loads), Enter opens the issue
@@ -29,6 +31,8 @@ npm run film:walks -- --gpu   # the opening's grey walk as walked: a frame every
 npm run film:walks -- --warm --only S --frames 3-5   # the same through the warm render server: the room stays loaded between runs (Renders, below)
 npm run render:serve   # that server by hand (scripts/render-server.mjs; film:walks --warm starts it for you)
 npm run clip:fade -- shots/fade.mp4 --from -60,-49 --to -125,-49 --gpu   # two wizards walking a line, to judge what fades out of their way (scripts/fade-clip.mjs)
+npm run shot:route -- --room court --spots spots.json   # play-size shots along a place's journey, for the flow critic (after
+                       # npm run build; spots from tools/place-plans/journey_spots.py --room; scripts/route-shots.mjs's head)
 node scripts/foliage-shot.mjs out.png --q "floor=cobble"   # (--frames 60 --dt 0.1 films the wind) the foliage lab (foliage.html: plants grown in code, lab/foliage.ts) from a dev server on port 5197
 npm run shot:lab -- out 32,26 --query "layout=patch-b"   # a lab page (--page kit3d, the default) from the dev server, one shot per x,y (shots/lab)
 npm run fx-sheet -- "fire,fire,fire,fire,fire/place" --t 0.1,1.5,4   # a 3D effect frozen at each moment, one labelled sheet per job (shots/fx;
@@ -59,6 +63,8 @@ npm run frame-cost -- district opening   # what a frame costs at fixed spots of 
                        # --shots saves each spot's picture; npm run check:frame-cost holds the counts to
                        # scripts/frame-cost.budget.json (SwiftShader, as CI runs it), per category too; --write sets new budgets;
                        # --by-category prints each spot's categories; --cost measures each category's ms there (real GPU, ~1 min a spot)
+                       # --walks S,A,B --paths p.json: the spots are the walks' points (walk_check.py --paths), not held to budgets;
+                       # --skip A-07,... leaves some out, --cost-at S-06,... measures --cost at only those
 npm run profile -- court-horde --warm   # play a benchmark (bench/) on the real GPU, profiled: where each frame's ms go
                        # -> shots/profile/<bench>/<label>.json + .html; --cpuprof, --trace, --compare a.json b.json (Profiling, below)
 ```

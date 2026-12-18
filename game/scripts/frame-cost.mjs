@@ -1,5 +1,6 @@
 // usage: node scripts/frame-cost.mjs [district|opening|court ...] [--check] [--write] [--soft] [--shots] [--by-category] [--cost]
 //        [--runs 12] [--frames 30] [--only foliage,props] [--query "kitbatch=0"] [--size 1920x1200] [--out dir]
+//        [--walks S,A,B --paths paths.json [--skip A-07,A-08] [--cost-at S-03,B-10]]
 //        (npm run frame-cost -- ... ; it needs a build: npm run build)
 // What a frame costs at fixed spots of a room (STATIONS below), on the built client in headless Chrome. One page a room:
 // the wizards are stood at each spot in turn, the view settles, and it prints and writes <out>/<room>.json with, a spot:
@@ -22,6 +23,10 @@
 // budgets to what was measured plus a fifth (a category's: plus a fifth or 20, whichever is more). The times are
 // this machine's, now: say what else was running when quoting one. --soft draws with SwiftShader (the counts only: CI).
 // --shots saves each spot's picture beside the numbers (<room>-<spot>.png), to compare before and after a change.
+// --walks: the spots are instead the points of those walks (sim u, named <walk>-<nn>), from a paths file that
+// tools/opening-paper-map/walk_check.py --paths wrote (scripts/walk-film.mjs keeps one in its out dir); --skip leaves
+// some out, --cost-at measures --cost at only those. They have no budgets:
+// --check, --write and names the paths file lacks are refused.
 // Serves dist/ with vite preview on PREVIEW_PORT (default 4197).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -53,7 +58,20 @@ if (cost && soft) console.log('--cost with --soft: SwiftShader\'s times mean not
 // fraction of the time
 const query = [opt('query', ''), soft ? 'shadows=low&msaa=0' : ''].filter(Boolean).join('&');
 const size = opt('size', soft ? '640x400' : '1920x1200').split('x').map(Number), out = resolve(opt('out', 'shots/frame-cost'));
+const walks = opt('walks', '').split(',').filter(Boolean), pathsFile = opt('paths', ''), skip = new Set(opt('skip', '').split(',').filter(Boolean));
+const costAt = new Set(opt('cost-at', '').split(',').filter(Boolean));
 const rooms = args.length ? args : ['district'];
+if (walks.length) {
+  if (rooms.length !== 1 || !pathsFile) { console.log('--walks takes one room and --paths <walk_check.py --paths output>'); process.exit(1); }
+  if (check || write) { console.log('--walks has no budgets: leave out --check and --write'); process.exit(1); }
+  if (costAt.size && !cost) { console.log('--cost-at needs --cost'); process.exit(1); }
+  const paths = JSON.parse(readFileSync(pathsFile, 'utf8')), at = {};
+  for (const id of walks) (paths[id]?.points ?? []).forEach((p, k) => { at[`${id}-${String(k).padStart(2, '0')}`] = p; });
+  const missing = [...walks.filter((id) => !paths[id]?.points?.length), ...[...skip, ...costAt].filter((n) => !at[n])];
+  if (missing.length) { console.log(`not in ${pathsFile}: ${missing.join(', ')}`); process.exit(1); }
+  for (const n of skip) delete at[n];
+  STATIONS[rooms[0]] = { ...STATIONS[rooms[0]], at, sim: true };
+}
 for (const r of rooms) if (!STATIONS[r]) { console.log(`no stations for ${r}: one of ${Object.keys(STATIONS).join(', ')}`); process.exit(1); }
 const BUDGET = join(here, 'frame-cost.budget.json');
 const budget = existsSync(BUDGET) ? JSON.parse(readFileSync(BUDGET, 'utf8')) : {};
@@ -76,8 +94,8 @@ try {
     const loadS = (Date.now() - t0) / 1000;
     const rows = {}, first = Object.values(STATIONS[room].at)[0];
     for (const [name, at] of Object.entries(STATIONS[room].at)) {
-      rows[name] = await page.evaluate(measure, at, first, !soft, name === Object.keys(STATIONS[room].at)[0]);
-      if (cost) rows[name].cost = await page.evaluate(measureCost, { runs, frames, only });
+      rows[name] = await page.evaluate(measure, at, first, !soft, name === Object.keys(STATIONS[room].at)[0], !!STATIONS[room].sim);
+      if (cost && (!costAt.size || costAt.has(name))) rows[name].cost = await page.evaluate(measureCost, { runs, frames, only });
       if (shots) await page.screenshot({ path: join(out, `${room}-${name.replace(/\W+/g, '-')}.png`) });
     }
     const gpu = await page.evaluate(() => { const g = window.wizardSim.view.renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'unknown'; });
@@ -156,12 +174,12 @@ function measureCost({ runs, frames, only }) {
   return out;
 }
 
-/** In the page: stand the party at a spot (scene u), let the view settle, count and time. `first`: the shot's own spot. */
-function measure([x, y], shotAt, timed, first) {
+/** In the page: stand the party at a spot (scene u, or sim u with `sim`), let the view settle, count and time. `first`: the shot's own spot. */
+function measure([x, y], shotAt, timed, first, sim) {
   const W = window.wizardSim, v = W.view, w = W.world, R = v.renderer, g = R.getContext(), px = new Uint8Array(4);
   const sync = () => g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px);   // can't return before the GPU is done
   // the shot stood seat 0 at shotAt (scene u): the sim's offset from the scene follows
-  const off = (window.__frameCostOff ??= first ? [w.bodies.x[0] - shotAt[0], w.bodies.y[0] - shotAt[1]] : null), [ox, oy] = off;
+  const off = sim ? [0, 0] : (window.__frameCostOff ??= first ? [w.bodies.x[0] - shotAt[0], w.bodies.y[0] - shotAt[1]] : null), [ox, oy] = off;
   const seats = []; for (let s = 0; s < w.seats.active.length; s++) if (w.seats.active[s]) seats.push(s);
   // the same count as the F7 census tab (client census.ts)
   // and one frame's draws by category (census.ts DrawCount), merged into the census's rows

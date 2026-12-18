@@ -29,8 +29,8 @@ const SHEETS = Object.values(import.meta.glob<Record<string, Sheet>>('../../../.
 const PER = 8, ROW = 128, MAXV = 12, CELL = 0.5, CANDS = 8;
 const MORTAR = 0.012;
 // inlays (tess_layout.py inlays(), #281): a stone's kind k packed into its table row's last value as k * INLAY_K, and the
-// sRGB colours its kinds are painted: a band's pale dressed limestone (the kerbs' family) and a medallion's warm boss
-const INLAY_K = 32768, INLAY_BAND = [222, 204, 176], INLAY_BOSS = [182, 128, 84];
+// sRGB colours its kinds are painted: a band's lighter sandstone (a tone over the setts, not a painted line) and a medallion's warm boss
+const INLAY_K = 32768, INLAY_BAND = [178, 152, 140], INLAY_BOSS = [170, 124, 88];
 const v3 = (c: number[]) => { const k = new THREE.Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace); return `vec3(${k.r.toFixed(4)}, ${k.g.toFixed(4)}, ${k.b.toFixed(4)})`; };   // u: added to each joint, so it reads at the game camera
 /** The materials laid stone by stone, in the order the shader numbers them. */
 export const STONE_MATS = ['road', 'cobble', 'weathered', ...Object.keys(STONE_STYLES)];
@@ -397,7 +397,7 @@ const PAINT_W = (matId: number, SHEET: Sheet, fray: boolean, FS: string) => { co
       vec3 gr = tex / max(stMean[cellN], vec3(0.01));${weath && !fray ? `
       gr = mix(vec3(dot(gr, vec3(0.3, 0.59, 0.11))), gr, 0.35);   // (the sheet's grain mostly in value, not hue: no teal cast; why: code/2026-12-16-calmer-roads)` : ''}
       col *= 1.0 + (gr - 1.0) * stK.z;
-      // an inlay's stone (tess_layout.py inlays(): k 1 a band's pale dressed stone, k 2 a medallion's warm boss), its grain kept faint
+      // an inlay's stone (tess_layout.py inlays(): k 1 a band's lighter stone, k 2 a medallion's warm boss), its grain kept faint
       float inl = floor(h1.w / ${INLAY_K.toFixed(1)});
       if (inl > 0.5) col = (inl > 1.5 ? ${v3(INLAY_BOSS)} : ${v3(INLAY_BAND)}) * (1.0 + (lum - 1.0) * 0.5) * (1.0 + (gr - 1.0) * 0.3);
       col *= 1.0 + 0.07 * (stNoise(p / 1.6) * 2.0 - 1.0);   // broad, soft change over the ground
@@ -467,7 +467,7 @@ const PAINT_P = (mat: number, SHEET: Sheet) => { const weath = false, fray = fal
       vec3 gr = tex / max(stMean[cellN], vec3(0.01));${weath && !fray ? `
       gr = mix(vec3(dot(gr, vec3(0.3, 0.59, 0.11))), gr, 0.35);   // (the sheet's grain mostly in value, not hue: no teal cast; why: code/2026-12-16-calmer-roads)` : ''}
       col *= 1.0 + (gr - 1.0) * stK.z;
-      // an inlay's stone (tess_layout.py inlays(): k 1 a band's pale dressed stone, k 2 a medallion's warm boss), its grain kept faint
+      // an inlay's stone (tess_layout.py inlays(): k 1 a band's lighter stone, k 2 a medallion's warm boss), its grain kept faint
       float inl = floor(h1.w / ${INLAY_K.toFixed(1)});
       if (inl > 0.5) col = (inl > 1.5 ? ${v3(INLAY_BOSS)} : ${v3(INLAY_BAND)}) * (1.0 + (lum - 1.0) * 0.5) * (1.0 + (gr - 1.0) * 0.3);
       col *= 1.0 + 0.07 * (stNoise(p / 1.6) * 2.0 - 1.0);   // broad, soft change over the ground

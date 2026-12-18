@@ -15,14 +15,15 @@ the fork, so at the game camera the leaves float). The map lead asked for each f
 
 **Decision.**
 - **Inlays** (`tess_layout.py` inlays(), `stone_styles.py` `inlay`): a laid piece of a style with `inlay` and at least
-  `min_area` u2 is framed by a band of dressed stone `border` u in from its edge and crossed by bands about every
-  `every` u along its long and short axes (centred on its middle, none nearer the frame than a third of that), each
-  `w` u wide, laid as long stones; a medallion (a ring of ten stones round a boss) sits where two bands cross, unless a
-  piece stands within 2.5 u of the ring. The bands and medallions are carved out of the field before it is laid, so
-  the setts stop at them as at a threshold course. Each inlay stone carries its kind `k` (1 band, 2 boss), packed into
-  the stone table as `k * 32768` (`kit-stones.ts` INLAY_K; the wear is now read modulo 32), and the shader paints k 1
-  in pale dressed limestone and k 2 in warm sandstone, with the style's own wear over both. Only `sandsetts` opts in
-  (the battery court); `test_inlays.py` holds it.
+  `min_area` u2 is framed by a band of a lighter stone `border` u in from its edge and crossed by one more along its
+  short axis through its centrepiece (the set piece standing nearest its middle: the battery's crystal, so the axis
+  runs from the crystal to the stair); a medallion (a ring of ten stones round a boss) sits where that axis meets the
+  frame, unless a piece stands within 2.5 u of the ring. Bands are `w` (0.6) u wide and low in contrast, a tone over
+  the setts, as the Astra B-11 target lays them. They are carved out of the field before it is laid, so the setts stop
+  at them as at a threshold course. Each inlay stone carries its kind `k` (1 band, 2 boss), packed into the stone
+  table as `k * 32768` (`kit-stones.ts` INLAY_K; the wear is now read modulo 32), and the shader paints each kind its
+  own colour (INLAY_BAND, INLAY_BOSS) with the style's own wear over both. Only `sandsetts` opts in (the battery
+  court); `test_inlays.py` holds it.
 - **Warm paving bar raised to 0.3** (`test_warm_palettes.py` WARM): `coast` takes a warmer buff palette (0.42) and
   `cobbles` a warmer one (0.34); the other styles already pass.
 - **`lone-gateway`, a compile warning**: a set piece kit.json marks `gateway` (the bridge tower) needs two wall or
@@ -34,6 +35,8 @@ the fork, so at the game camera the leaves float). The map lead asked for each f
 - **Climbers leaf their lower stem** (`foliage.ts` climb): side shoots of leaves on alternate sides from the foot up to
   the fork, so the green runs down to the ground.
 
-**Rejected.** Removing the bridge tower (it is walk A's cue at the gorge, seen from the main gate). Painting the bands
+**Rejected.** A grid of pale bands every 16 u with medallions at every crossing (round 2): the lead's look check
+found it read as a painted grid on a car park, crossing the play space, with a medallion by a lamp on no axis.
+Removing the bridge tower (it is walk A's cue at the gorge, seen from the main gate). Painting the bands
 in the shader by position (no laid stones to stop the setts at the band, so it reads as a stain, not an inlay).
 Warming `coast` alone without raising the bar (the next grey style would slip through the same way).

@@ -169,52 +169,55 @@ def thresholds(ps):
     return out, courses
 
 
-# Inlays (#281): a big field of a style with `inlay` (stone_styles.py) is framed and crossed by bands of pale dressed
-# stone, with a round medallion where two bands cross: carved out of the field like a threshold course and laid as long
-# stones (k 1) and a ring of segments round a boss (k 1 and k 2), which the shader paints by k (kit-stones.ts).
+# Inlays (#281): a big field of a style with `inlay` (stone_styles.py) is framed by a band of a lighter stone and crossed
+# by one more along its short axis through its centrepiece, with a round medallion where that axis meets the frame:
+# carved out of the field like a threshold course and laid as long stones (k 1) and a ring of segments round a boss (k 1
+# and k 2), which the shader paints by k (kit-stones.ts).
 # why: code/2026-12-18-inlay-bands
 INLAY_SEGS = 10      # stones round a medallion's ring
 INLAY_CLEAR = 2.5    # u: no medallion where a piece stands within this of the ring
 
 
 def inlays(ps, scene_data):
-    """ps with the bands and medallions carved out of every big field of an inlaid style, and their stones."""
+    """ps with the band and medallions carved out of every big field of an inlaid style, and their stones."""
     import math
-    standing = [(float(i['x']), float(i['y'])) for i in scene_data.get('instances', [])
-                if str(i.get('p', '')).startswith(('setpiece.', 'building.', 'dress.', 'vignette.')) and 'x' in i]
+    items = [i for i in scene_data.get('instances', []) if str(i.get('p', '')).startswith(('setpiece.', 'building.', 'dress.', 'vignette.')) and 'x' in i]
+    standing = [(float(i['x']), float(i['y'])) for i in items]
     out, extra = [], []
     for m, h, g in ps:
         cfg = stone_styles.STYLES.get(m, {}).get('inlay')
         if not cfg or g.area < cfg['min_area']:
             out.append((m, h, g)); continue
-        w, ring, every = cfg['w'], cfg['ring'], cfg['every']
-        rect = g.minimum_rotated_rectangle; cs = list(rect.exterior.coords)
-        e0 = (cs[1][0] - cs[0][0], cs[1][1] - cs[0][1]); e1 = (cs[2][0] - cs[1][0], cs[2][1] - cs[1][1])
-        if math.hypot(*e1) > math.hypot(*e0): e0, e1 = e1, e0
-        th = math.atan2(e0[1], e0[0]); ux, uy = math.cos(th), math.sin(th); vx, vy = -uy, ux
+        w, ring = cfg['w'], cfg['ring']
         frame = g.buffer(-cfg['border'], join_style=2)
         if frame.is_empty or frame.geom_type != 'Polygon':
             out.append((m, h, g)); continue
-        c = frame.centroid
-        loc = [((x - c.x) * ux + (y - c.y) * uy, (x - c.x) * vx + (y - c.y) * vy) for x, y in frame.exterior.coords]
-        (s0, s1), (t0, t1) = [(min(q[k] for q in loc), max(q[k] for q in loc)) for k in (0, 1)]
-        keep = every / 3
-        offs = lambda lo, hi: [k * every for k in range(-int(hi / every) - 1, int(-lo / every) + 2) if lo + keep <= k * every <= hi - keep]
-        P = lambda s, t: (c.x + s * ux + t * vx, c.y + s * uy + t * vy)
-        lines = [LineString([P(s0 - 1, t), P(s1 + 1, t)]).intersection(frame) for t in offs(t0, t1)] + \
-                [LineString([P(s, t0 - 1), P(s, t1 + 1)]).intersection(frame) for s in offs(s0, s1)]
-        lines = [seg for ln in lines for seg in getattr(ln, 'geoms', [ln]) if seg.geom_type == 'LineString' and seg.length > 2]
+        # the field's short axis (its rectangle's shorter side), through its centrepiece: the set piece standing nearest
+        # its middle, within a quarter of its short side (the battery's well and crystal), else its middle
+        rect = g.minimum_rotated_rectangle; cs = list(rect.exterior.coords)
+        e0 = (cs[1][0] - cs[0][0], cs[1][1] - cs[0][1]); e1 = (cs[2][0] - cs[1][0], cs[2][1] - cs[1][1])
+        if math.hypot(*e1) < math.hypot(*e0): e0 = e1
+        k = math.hypot(*e0) or 1.0; vx, vy = e0[0] / k, e0[1] / k
+        mid = frame.centroid
+        near = [i for i in items if str(i['p']).startswith('setpiece.') and mid.distance(Point(i['x'], i['y'])) < k / 4]
+        big = min(near, key=lambda i: mid.distance(Point(i['x'], i['y'])), default=None)
+        c = Point(big['x'], big['y']) if big else mid
+        span = math.hypot(*e1) + math.hypot(*e0)
+        axis = LineString([(c.x - vx * span, c.y - vy * span), (c.x + vx * span, c.y + vy * span)]).intersection(frame)
+        axes = [seg for seg in getattr(axis, 'geoms', [axis]) if seg.geom_type == 'LineString' and seg.length > 2]
         border = LineString(frame.exterior.coords)
-        cross = [P(s, t) for s in offs(s0, s1) for t in offs(t0, t1)]
-        discs = [Point(p) for p in cross if g.buffer(-ring).contains(Point(p))
-                 and all(math.hypot(p[0] - x, p[1] - y) > ring + INLAY_CLEAR for x, y in standing)]
-        disc = unary_union([d.buffer(ring / 2 + w + 0.03, 32) for d in discs]) if discs else Polygon()   # (the ring's own edge: no gap of ground round it)
+        # medallions where the axis meets the border, unless something stands there
+        meet = border.intersection(LineString([(c.x - vx * span, c.y - vy * span), (c.x + vx * span, c.y + vy * span)]))
+        pts = [q for q in getattr(meet, 'geoms', [meet]) if q.geom_type == 'Point']
+        r1 = ring / 2 + w
+        discs = [q for q in pts if g.buffer(-r1).contains(q) and all(math.hypot(q.x - x, q.y - y) > r1 + INLAY_CLEAR for x, y in standing)]
+        disc = unary_union([d.buffer(r1 + 0.03, 32) for d in discs]) if discs else Polygon()   # (the ring's own edge: no gap of ground round it)
         taken = [disc]; st = []
-        for ln in [border] + lines:
+        for ln in [border] + axes:
             for run in straight_runs(ln):
                 st += _inlay_run(m, h, run, w, taken)
         for d in discs: st += _medallion(m, h, d, ring, w)
-        bands = unary_union([ln.buffer(w / 2, cap_style=2, join_style=2) for ln in [border] + lines] + [disc])
+        bands = unary_union([ln.buffer(w / 2, cap_style=2, join_style=2) for ln in [border] + axes] + [disc])
         rest = g.difference(bands.buffer(0.01, join_style=2))
         for part in getattr(rest, 'geoms', [rest]):
             if part.geom_type == 'Polygon' and part.area > 1.0: out.append((m, h, part))

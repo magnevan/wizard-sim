@@ -91,11 +91,20 @@ export function setGrade(preset: number): void {
   g.gCool.value.set(0.94, 0.93, 1.13);  // violet-blue shade
   g.gGreen.value.set(1, 9, 0.12);
 }
+/** The grade's tone map by the renderer's setting, as three's OutputPass picks it (the shader's TONE). */
+const TONES: Partial<Record<THREE.ToneMapping, string>> = {
+  [THREE.LinearToneMapping]: 'LinearToneMapping', [THREE.ReinhardToneMapping]: 'ReinhardToneMapping', [THREE.CineonToneMapping]: 'CineonToneMapping',
+  [THREE.ACESFilmicToneMapping]: 'ACESFilmicToneMapping', [THREE.AgXToneMapping]: 'AgXToneMapping', [THREE.NeutralToneMapping]: 'NeutralToneMapping',
+};
+/** Tone-maps the frame as OutputPass does and grades it, in one pass to the screen. why: code/2026-12-18-grade-in-one-pass */
 const GRADE_MAT = new THREE.ShaderMaterial({
-  uniforms: { tOut: { value: null }, tFin: { value: null }, tMask: { value: null }, ...GRADE },
+  toneMapped: false,   // (three's own prefix would declare the tone maps a second time)
+  defines: { TONE: '' },
+  uniforms: { toneMappingExposure: { value: 1 }, tFin: { value: null }, tMask: { value: null }, ...GRADE },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: `
-    uniform sampler2D tOut, tFin, tMask; uniform vec4 gA; uniform vec3 gWarm, gCool, gGreen, gLift; uniform vec4 gSplit, gTone; uniform vec2 gLawn; uniform vec3 gStoneCool, gStoneLift; uniform float gDebug; varying vec2 vUv;
+    #include <tonemapping_pars_fragment>
+    uniform sampler2D tFin, tMask; uniform vec4 gA; uniform vec3 gWarm, gCool, gGreen, gLift; uniform vec4 gSplit, gTone; uniform vec2 gLawn; uniform vec3 gStoneCool, gStoneLift; uniform float gDebug; varying vec2 vUv;
     vec3 rgb2hsv(vec3 c) {
       vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
       vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
@@ -108,7 +117,7 @@ const GRADE_MAT = new THREE.ShaderMaterial({
       return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);
     }
     void main() {
-      vec3 c = texture2D(tOut, vUv).rgb, fin = texture2D(tFin, vUv).rgb; vec4 m = texture2D(tMask, vUv);
+      vec3 fin = texture2D(tFin, vUv).rgb, c = sRGBTransferOETF(vec4(TONE(fin), 1.0)).rgb; vec4 m = texture2D(tMask, vUv);
       const vec3 Y = vec3(0.2126, 0.7152, 0.0722);
       // where the effects drew (their own picture on black, occluded by the world): by their brightest channel against
       // the frame's, so a faint blue or violet effect counts as much as a green one, and by their coverage
@@ -203,9 +212,8 @@ export class FxStage {
   /** Scale the picture up by the nearest pixel, not smoothly: a picture made to match pixel art. Read when the target is made. */
   pixelated = false;
   private out = new OutputPass();
-  /** The grade's targets: the effects alone on black (the mask), and the tone-mapped frame. Made while grading, freed when it stops. */
+  /** The grade's mask: the effects alone on black. Made while grading, freed when it stops. */
   private rtMask: THREE.WebGLRenderTarget | null = null;
-  private rtOut: THREE.WebGLRenderTarget | null = null;
   private gradeQuad = new FullScreenQuad(GRADE_MAT);
   private depthQuad = new FullScreenQuad(DEPTH_COPY);
   /** The last picture drawn, for present(). */
@@ -353,37 +361,46 @@ export class FxStage {
     if (!this.rtMask || this.rtMask.width !== size.x || this.rtMask.height !== size.y || this.rtMask.texture.magFilter !== mag) {
       this.freeGrade();
       this.rtMask = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, magFilter: mag, depthBuffer: true });
-      this.rtOut = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, magFilter: mag, depthBuffer: false });
     }
     const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
     renderer.setRenderTarget(this.rtMask); renderer.setClearColor(0x000000, 0); renderer.clear(true, true, false);
     renderer.setClearColor(cc, ca);
     DEPTH_COPY.uniforms.tDepth.value = this.rt!.depthTexture; this.depthQuad.render(renderer);
-    renderer.render(this.scene, fxCamera);
+    // nothing has moved since the effects were drawn into the frame: keep their matrices
+    const auto = this.scene.matrixWorldAutoUpdate;
+    this.scene.matrixWorldAutoUpdate = false;
+    try { renderer.render(this.scene, fxCamera); } finally { this.scene.matrixWorldAutoUpdate = auto; }
+  }
+
+  /** Draw the graded picture of `src` into the bound target. */
+  private grade(renderer: THREE.WebGLRenderer, src: THREE.Texture, mask: THREE.Texture): void {
+    const tone = TONES[renderer.toneMapping] ?? '';
+    if (GRADE_MAT.defines.TONE !== tone) { GRADE_MAT.defines.TONE = tone; GRADE_MAT.needsUpdate = true; }
+    GRADE_MAT.uniforms.toneMappingExposure.value = renderer.toneMappingExposure;
+    GRADE_MAT.uniforms.tFin.value = src; GRADE_MAT.uniforms.tMask.value = mask;
+    this.gradeQuad.render(renderer);
   }
 
   /**
-   * Compile the grade's passes (mask depth, tone map into a target, the grade to the screen) by drawing each once with
+   * Compile the grade's passes (mask depth, the grade to the screen) by drawing each once with
    * the scissor shut, so switching the grade on doesn't hitch. Leaves the bound target and scissor as they were.
    */
   private warmGrade(renderer: THREE.WebGLRenderer): void {
     const keep = renderer.getRenderTarget(), sc = renderer.getScissor(new THREE.Vector4()), st = renderer.getScissorTest();
-    const mask = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: true }), out = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
-    for (const t of [mask, out]) { t.scissor.set(0, 0, 0, 0); t.scissorTest = true; }
+    const mask = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: true });
+    mask.scissor.set(0, 0, 0, 0); mask.scissorTest = true;
     try {
       renderer.setRenderTarget(mask); this.depthQuad.render(renderer);
-      this.out.render(renderer, out, mask, 0, false);
       renderer.setRenderTarget(null); renderer.setScissor(0, 0, 0, 0); renderer.setScissorTest(true);
-      GRADE_MAT.uniforms.tOut.value = out.texture; GRADE_MAT.uniforms.tFin.value = mask.texture; GRADE_MAT.uniforms.tMask.value = mask.texture;
-      this.gradeQuad.render(renderer);
+      this.grade(renderer, mask.texture, mask.texture);
     } catch { /* a failed warm-up only costs the hitch */ } finally {
       renderer.setScissor(sc); renderer.setScissorTest(st); renderer.setRenderTarget(keep);
-      mask.dispose(); out.dispose();
+      mask.dispose();
     }
   }
 
-  /** Free the grade's targets (the grade is off). */
-  private freeGrade(): void { this.rtMask?.dispose(); this.rtOut?.dispose(); this.rtMask = this.rtOut = null; }
+  /** Free the grade's mask (the grade is off). */
+  private freeGrade(): void { this.rtMask?.dispose(); this.rtMask = null; }
 
   /** The last picture again, tone-mapped into `box` (or the whole canvas), without drawing the world or the effects. */
   present(renderer: THREE.WebGLRenderer, box?: { x: number; y: number; w: number; h: number }): void {
@@ -391,15 +408,12 @@ export class FxStage {
   }
 
   private output(renderer: THREE.WebGLRenderer, src: THREE.WebGLRenderTarget, box?: { x: number; y: number; w: number; h: number }): void {
-    const grading = GRADE.gA.value.x > 0 && this.rtOut && this.rtMask && this.rtOut.width === src.width && this.rtOut.height === src.height;
-    if (grading) this.out.render(renderer, this.rtOut!, src, 0, false);
+    const mask = GRADE.gA.value.x > 0 && this.rtMask && this.rtMask.width === src.width && this.rtMask.height === src.height ? this.rtMask : null;
     renderer.setRenderTarget(null);
     if (box) { renderer.setViewport(box.x, box.y, box.w, box.h); renderer.setScissor(box.x, box.y, box.w, box.h); renderer.setScissorTest(true); }
     prof.begin('output'); prof.gpuBegin('output');
-    if (grading) {
-      GRADE_MAT.uniforms.tOut.value = this.rtOut!.texture; GRADE_MAT.uniforms.tFin.value = src.texture; GRADE_MAT.uniforms.tMask.value = this.rtMask!.texture;
-      this.gradeQuad.render(renderer);
-    } else this.out.render(renderer, null as unknown as THREE.WebGLRenderTarget, src, 0, false);
+    if (mask) this.grade(renderer, src.texture, mask.texture);
+    else this.out.render(renderer, null as unknown as THREE.WebGLRenderTarget, src, 0, false);
     prof.gpuEnd(); prof.end();
     if (box) { const s = renderer.getSize(new THREE.Vector2()); renderer.setViewport(0, 0, s.x, s.y); renderer.setScissorTest(false); }
   }

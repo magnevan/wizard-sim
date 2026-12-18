@@ -1,0 +1,181 @@
+{
+ "schema": 1,
+ "name": "court-mass-arm",
+ "cell": 1.2,
+ "notes": "Court massing (2026-12-18): a wing of the court, one range deep: a 2-storey range with a 1-storey arcade along its front (plan +y, the square), its end bays a storey lower. Stood with its own length; the ends keep their size.",
+ "range": {
+  "stretch": [
+   -7,
+   7
+  ],
+  "storey": 3.4,
+  "storeys": 2,
+  "main": [
+   "m"
+  ]
+ },
+ "volumes": [
+  {
+   "id": "m",
+   "name": "range",
+   "poly": [
+    [
+     -7,
+     -2.5
+    ],
+    [
+     7,
+     -2.5
+    ],
+    [
+     7,
+     1
+    ],
+    [
+     -7,
+     1
+    ]
+   ],
+   "base": 0,
+   "top": 6.8,
+   "roof": {
+    "kind": "hip",
+    "pitch": 45,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.3,
+    "verge": 0.25,
+    "thick": 0.2
+   },
+   "paint": {
+    "w:walls": "grey stone",
+    "w:gable": "grey stone",
+    "r:roof": "dark slate"
+   }
+  },
+  {
+   "id": "e0",
+   "name": "west end bay",
+   "poly": [
+    [
+     -10,
+     -2.5
+    ],
+    [
+     -7,
+     -2.5
+    ],
+    [
+     -7,
+     1
+    ],
+    [
+     -10,
+     1
+    ]
+   ],
+   "base": 0,
+   "top": 4.2,
+   "roof": {
+    "kind": "hip",
+    "pitch": 45,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.3,
+    "verge": 0.25,
+    "thick": 0.2
+   },
+   "paint": {
+    "w:walls": "grey stone",
+    "w:gable": "grey stone",
+    "r:roof": "dark slate"
+   }
+  },
+  {
+   "id": "e1",
+   "name": "east end bay",
+   "poly": [
+    [
+     7,
+     -2.5
+    ],
+    [
+     10,
+     -2.5
+    ],
+    [
+     10,
+     1
+    ],
+    [
+     7,
+     1
+    ]
+   ],
+   "base": 0,
+   "top": 4.2,
+   "roof": {
+    "kind": "hip",
+    "pitch": 45,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.3,
+    "verge": 0.25,
+    "thick": 0.2
+   },
+   "paint": {
+    "w:walls": "grey stone",
+    "w:gable": "grey stone",
+    "r:roof": "dark slate"
+   }
+  },
+  {
+   "id": "a",
+   "name": "arcade",
+   "poly": [
+    [
+     -10,
+     1
+    ],
+    [
+     10,
+     1
+    ],
+    [
+     10,
+     2.5
+    ],
+    [
+     -10,
+     2.5
+    ]
+   ],
+   "base": 0,
+   "top": 4.2,
+   "roof": {
+    "kind": "flat",
+    "pitch": 45,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.3,
+    "verge": 0.25,
+    "thick": 0.2
+   },
+   "paint": {
+    "w:walls": "grey stone",
+    "w:gable": "grey stone",
+    "r:roof": "dark slate"
+   },
+   "arcade": {
+    "bay": 3.0,
+    "pier": 0.6,
+    "thick": 0.35,
+    "spring": 2.4,
+    "head": "round",
+    "walls": [
+     2
+    ]
+   }
+  }
+ ]
+}

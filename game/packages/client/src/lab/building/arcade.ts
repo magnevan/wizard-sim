@@ -172,6 +172,54 @@ function hood(f: Frame, shape: P2[]): Face[] {
   for (const k of [2, m - 1]) { const s = shape[k], o: P2 = [outer[k][0], s[1]]; faces.push({ pts: [at(f, s, -pr), at(f, o, -pr), at(f, o), at(f, s)], out: [0, 0, -1] }); }
   return faces;
 }
+/** A grand entrance's archivolt: how wide each order is, how much prouder each is than the next one out, a shaft's radius, and a rib's width and depth. */
+const ORDER = 0.45, STEP = 0.16, SHAFT = 0.17, RIB = 0.28, RIB_D = 0.4;
+/** An upright octagonal shaft in a wall's frame: centred at t along the wall and `into` in from its face, z0 to z1. */
+function shaft(f: Frame, t: number, into: number, r: number, z0: number, z1: number): Face[] {
+  const pts = Array.from({ length: 8 }, (_, k): [number, number] => { const a = (k + 0.5) * (Math.PI / 4); return [t + r * Math.cos(a), into + r * Math.sin(a)]; });
+  return pts.map(([t0, i0], k) => {
+    const [t1, i1] = pts[(k + 1) % 8], a = (k + 1) * (Math.PI / 4), dt = Math.cos(a), di = Math.sin(a);
+    return { pts: [at(f, [t0, z0], i0), at(f, [t1, z0], i1), at(f, [t1, z1], i1), at(f, [t0, z1], i0)], out: [f.d[0] * dt - f.n[0] * di, f.d[1] * dt - f.n[1] * di, 0] };
+  });
+}
+/**
+ * why: code/2026-12-18-grand-passages
+ * A grand entrance round an arch on one face (Passage `orders`): rings of archivolt round its head, order k standing
+ * out STEP less than the one inside it, and under each ring's two ends a jamb shaft from a plain base to a gilt
+ * capital at the springing. Returns the stone and the gilt faces.
+ */
+function portal(f: Frame, shape: P2[], orders: number): { stone: Face[]; gilt: Face[] } {
+  const stone: Face[] = [], gilt: Face[] = [], m = shape.length, wallOut: V3 = [f.n[0], f.n[1], 0];
+  const z0 = shape[0][1], zs = shape[2][1], tl = shape[0][0], tr = shape[1][0];
+  for (let k = 0; k < orders; k++) {
+    const d0 = k * ORDER, d1 = d0 + ORDER, pr = STEP * (orders - k) + 0.06, inner = inset(shape, -d0), outer = inset(shape, -d1);
+    for (let j = 2; j + 1 < m; j++) {
+      const p = inner[j], q = inner[j + 1], op = outer[j], oq = outer[j + 1];
+      stone.push({ pts: [at(f, p, -pr), at(f, q, -pr), at(f, oq, -pr), at(f, op, -pr)], out: wallOut }, { pts: [at(f, op, -pr), at(f, oq, -pr), at(f, oq), at(f, op)], out: neg(inward(f, shape[j], shape[j + 1])) });
+      if (k === 0) stone.push({ pts: [at(f, p, -pr), at(f, q, -pr), at(f, q), at(f, p)], out: inward(f, shape[j], shape[j + 1]) });
+    }
+    // the shafts, their bases and capitals, under the ring's two ends
+    for (const t of [tl - (d0 + d1) / 2, tr + (d0 + d1) / 2]) {
+      const i = -pr + SHAFT + 0.02;
+      stone.push(...box(f, t - ORDER / 2, t + ORDER / 2, z0, z0 + 0.55, -pr - 0.04, 0));
+      if (zs - 0.42 > z0 + 0.65) stone.push(...shaft(f, t, i, SHAFT, z0 + 0.55, zs - 0.42));
+      gilt.push(...box(f, t - ORDER / 2 - 0.04, t + ORDER / 2 + 0.04, zs - 0.42, zs, -pr - 0.06, 0));
+    }
+  }
+  return { stone, gilt };
+}
+/** A transverse rib under a passage's vault and down its walls, `s0` to `s1` in from the face it was cut on. */
+function rib(f: Frame, shape: P2[], s0: number, s1: number): Face[] {
+  const m = shape.length, inner = inset(shape, RIB), faces: Face[] = [], front: V3 = [f.n[0], f.n[1], 0], back: V3 = [-f.n[0], -f.n[1], 0];
+  for (let j = 1; j < m; j++) {
+    const p = shape[j], q = shape[(j + 1) % m], into = inward(f, p, q);
+    // the inset lifts the foot corners off the floor: drop them back so the rib stands on the floor
+    const ip: P2 = j === 1 ? [inner[1][0], shape[1][1]] : inner[j], iq: P2 = (j + 1) % m === 0 ? [inner[0][0], shape[0][1]] : inner[(j + 1) % m];
+    faces.push({ pts: [at(f, p, s0), at(f, ip, s0), at(f, iq, s0), at(f, q, s0)], out: front }, { pts: [at(f, q, s1), at(f, iq, s1), at(f, ip, s1), at(f, p, s1)], out: back },
+      { pts: [at(f, ip, s0), at(f, ip, s1), at(f, iq, s1), at(f, iq, s0)], out: into });
+  }
+  return faces;
+}
 /** A gilt keystone at an arch's crown, as openings.ts sets one: its sides in the frame's gold, its face a painted panel. */
 function keystone(f: Frame, shape: P2[], w: number): { sides: Face[]; face: Face } {
   const az = Math.max(...shape.map((p) => p[1])), tk = (shape[0][0] + shape[1][0]) / 2, ks = Math.max(0.7, Math.min(1.4, w / 1.7));
@@ -209,7 +257,26 @@ export function withArches(v: Volume, doc: Building, cut: { walls: Face[]; parts
     // the tunnel: its sides and vault, from the near face to the far one
     for (let k = 1; k < m; k++) { const p = shape[k], q = shape[(k + 1) % m]; add(key, 'wall', [{ pts: [at(f, p), at(f, q), at(f, q, depth(q[0])), at(f, p, depth(p[0]))], out: inward(f, p, q) }]); }
     if (c.p.impost) for (const [t, s] of [[c.t0, -1], [c.t1, 1]] as const) add(key, 'wall', box(f, s < 0 ? t - 0.2 : t - 0.06, s < 0 ? t + 0.06 : t + 0.2, zs - 0.18, zs, -0.06, depth(t) + 0.06));
+    // a grand entrance: ribs down the tunnel and lamps between them (on the near face's frame), archivolts on both faces
+    const deep = Math.min(c.d0, c.d1);
+    if (c.p.ribs && c.p.ribs >= 1 && deep > 2 * RIB_D) {
+      const n = Math.max(1, Math.round(deep / c.p.ribs)), gap = deep / n, zl = Math.max(v.base + 1.8, zs - 1.2);
+      for (let k = 1; k < n; k++) {
+        const s0 = k * gap - RIB_D / 2, s1 = k * gap + RIB_D / 2;
+        // each rib on a plain base at the foot of both walls
+        add(key, 'wall', [...rib(f, shape, s0, s1), ...box(f, c.t0, c.t0 + RIB + 0.1, v.base, v.base + 0.5, s0 - 0.08, s1 + 0.08), ...box(f, c.t1 - RIB - 0.1, c.t1, v.base, v.base + 0.5, s0 - 0.08, s1 + 0.08)]);
+      }
+      if (c.p.lamps) for (let k = 0; k < n; k++) {
+        const s = (k + 0.5) * gap;
+        // each lamp a gilt body on the wall and a warm glass lantern standing a little further out of it
+        for (const [t, w] of [[c.t0, 1], [c.t1, -1]]) {
+          add(key, 'frame', box(f, Math.min(t, t + 0.18 * w), Math.max(t, t + 0.18 * w), zl - 0.45, zl + 0.45, s - 0.24, s + 0.24));
+          add(key, 'glass', box(f, Math.min(t + 0.02 * w, t + 0.24 * w), Math.max(t + 0.02 * w, t + 0.24 * w), zl - 0.32, zl + 0.32, s - 0.16, s + 0.16));
+        }
+      }
+    }
     for (const [fr, sh] of [[f, shape], [g, far]] as const) {
+      if (c.p.orders && c.p.orders > 0 && c.p.head !== 'flat') { const pt = portal(fr, sh, Math.min(4, Math.round(c.p.orders))); add(key, 'wall', pt.stone); add(key, 'frame', pt.gilt); }
       if (c.p.hood) add(key, 'wall', hood(fr, sh));
       if (c.p.keystone && c.p.head !== 'flat') { const k = keystone(fr, sh, c.t1 - c.t0); add(key, 'frame', k.sides); add(key, 'keystone', [k.face]); }
     }

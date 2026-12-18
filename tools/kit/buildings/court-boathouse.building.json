@@ -1,0 +1,124 @@
+{
+ "schema": 1,
+ "name": "court-boathouse",
+ "cell": 1.2,
+ "notes": "The boathouse on the court's quay (2026-12-18): one storey and a steep gable, a wide boat door in its front (plan +y, the water), small windows down its sides. The massing's footprint and height (court-mass-block). Made by tools/kit/court_buildings.py.",
+ "volumes": [
+  {
+   "id": "b",
+   "name": "boathouse",
+   "poly": [
+    [
+     -3,
+     -2
+    ],
+    [
+     3,
+     -2
+    ],
+    [
+     3,
+     2
+    ],
+    [
+     -3,
+     2
+    ]
+   ],
+   "base": 0,
+   "top": 4.5,
+   "roof": {
+    "kind": "gable",
+    "pitch": 52,
+    "axis": "y",
+    "edge": 0,
+    "eave": 0.35,
+    "verge": 0.3,
+    "thick": 0.22,
+    "cap": 0.12,
+    "finial": 0.8,
+    "rake": 0.2
+   },
+   "courses": [
+    {
+     "id": "c1",
+     "name": "plinth",
+     "profile": "plinth",
+     "at": 0,
+     "from": "base",
+     "scale": 1.1,
+     "wrap": true
+    },
+    {
+     "id": "c2",
+     "name": "cornice",
+     "profile": "cornice",
+     "at": 0,
+     "from": "top",
+     "scale": 1.25,
+     "wrap": true
+    }
+   ],
+   "piers": [
+    {
+     "id": "p2",
+     "name": "corners",
+     "kind": "pilaster",
+     "place": "corners",
+     "width": 0.6,
+     "depth": 0.24000000000000002,
+     "spacing": 3,
+     "from": 0,
+     "to": 0.5,
+     "pinnacle": 0,
+     "strip": true
+    }
+   ],
+   "openings": [
+    {
+     "id": "o1",
+     "name": "boat door",
+     "kind": "door",
+     "walls": [
+      2
+     ],
+     "count": 1,
+     "width": 3.2,
+     "height": 3.4,
+     "sill": 0,
+     "head": "round",
+     "depth": 0.3,
+     "frame": 0.1,
+     "mullions": 0,
+     "hood": true,
+     "keystone": true
+    },
+    {
+     "id": "o2",
+     "name": "windows",
+     "kind": "window",
+     "count": 2,
+     "width": 0.8,
+     "height": 1.3,
+     "sill": 1.4,
+     "head": "round",
+     "depth": 0.3,
+     "frame": 0.06,
+     "mullions": 0,
+     "transom": 0,
+     "hood": true,
+     "walls": [
+      1,
+      3
+     ],
+     "rows": 1,
+     "every": 0,
+     "place": "wall",
+     "tracery": false,
+     "room": false,
+     "keystone": true
+    }
+   ]
+  }
+ ]
+}

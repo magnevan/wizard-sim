@@ -9,7 +9,9 @@
  * band at its foot, so the whole roof and upper wall of the range in the way go, and its footprint stays readable.
  * Each volume eases in and out on its own, and its shadow goes with it. A building gets the circle only where its
  * volumes can't say: a part a ray meets outside the walls it went through (an eave, a volume past the 32 the shader
- * holds, one without a wall to take an outline from).
+ * holds, one without a wall to take an outline from), or a gate passage's tunnel, ribs, lanterns and archivolts, marked
+ * apart (`fadeVol` -2 - its volume), which stay drawn while a wizard stands in the passage, so the way still reads as a
+ * gate, and go with the volume otherwise (a portal left hanging in the air past a faded hall reads as debris).
  *
  * A piece is found by rays from the camera to points on the wizard (feet, middle, head, either side within its body)
  * and on the ground just in front of it toward the camera, each ray ending short of its point, so a wall a visible
@@ -56,6 +58,13 @@ const SIDE = 0.4;
 const FRONT = 1.2;
 /** Where the rays from the camera go, round a wizard's feet: across (u), up (wizard heights), toward the camera (u). */
 const RAYS: readonly [number, number, number][] = [[0, 0.07, 0], [0, 0.5, 0], [0, 0.95, 0], [-SIDE, 0.5, 0], [SIDE, 0.5, 0], [0, 0.03, FRONT]];
+/**
+ * The ground round a wizard on the camera's side (across, toward the camera, u): a building volume hiding any of it
+ * fades too, so a range or tower standing just in front of the walkers doesn't fill that side of the frame. Only
+ * building volumes count; another piece there is left whole (no circle).
+ * why: code/2026-12-18-camera-side-ground
+ */
+const NEAR: readonly [number, number][] = [[0, 4], [-5, 3], [5, 3], [0, 8], [-9, 6], [9, 6]];
 /** At most this many holes (one per seat). */
 const MAX_CUTS = 4;
 /** A building's volumes past this many don't fade on their own: the circle cuts them instead. */
@@ -96,13 +105,16 @@ const HOLE_FRAG = `
  * is left drawn round the volume's foot.
  */
 const VOL_DECL = `
-uniform float cutVol[${MAX_VOLS}]; uniform float cutBase[${MAX_VOLS}]; uniform vec3 cutGhost;
+uniform float cutVol[${MAX_VOLS}]; uniform float cutGate[${MAX_VOLS}]; uniform float cutBase[${MAX_VOLS}]; uniform vec3 cutGhost;
 varying float vFadeVol; varying float vFadeKeep; varying float vCutY;`;
 const VOL_FRAG = `
-  int vi = int(vFadeVol + 0.5);
+  int vi = int(floor(vFadeVol + 0.5));
   if (vi >= 0 && vi < ${MAX_VOLS}) {
     float up = vFadeKeep > 0.5 && cutGhost.y > 0.0 ? smoothstep(cutGhost.y, cutGhost.y + max(0.01, cutGhost.z), vCutY - cutBase[vi]) : 1.0;
     keep = min(keep, mix(1.0, cutGhost.x, cutVol[vi] * up));
+  } else if (vi <= -2 && -vi - 2 < ${MAX_VOLS}) {
+    // a gate passage's parts (-2 - its volume): gone with the volume, unless a wizard stands in it (cutGate)
+    keep = min(keep, mix(1.0, cutGhost.x, cutGate[-vi - 2]));
   }`;
 
 /**
@@ -122,6 +134,8 @@ interface Cutting {
   depth: Map<THREE.Mesh, THREE.Material | undefined>;
   /** a building's volumes: each one's eased amount (the shader's cutVol), and the linear ramp it is eased from */
   vol: { value: number[] } | null; lin: number[];
+  /** each volume's gate passage: its eased amount (cutGate) and ramp, faded with the volume only while no wizard stands in it; and its box */
+  gate: { value: number[] }; glin: number[]; gates: (THREE.Box3 | undefined)[] | undefined;
 }
 
 /** A building volume as the fade tests it: its box, its wall's outline (world x, z; convex, anticlockwise) and its range. */
@@ -129,7 +143,9 @@ interface Vol { box: THREE.Box3; hull: [number, number][]; links: number[] }
 /** A building's parts outside its volumes' walls, by volume (-1: past MAX_VOLS): their box and triangles (world, 9 a triangle). */
 interface Outer { v: number; box: THREE.Box3; tri: number[] }
 /** A building's volumes by index, and its parts outside their walls (eaves, cornices, volumes with no outline or past MAX_VOLS). */
-interface Vols { vols: (Vol | undefined)[]; outer: Outer[] }
+interface Vols { vols: (Vol | undefined)[]; outer: Outer[]; gates: (THREE.Box3 | undefined)[] }
+/** How far (u) round a gate passage's parts a wizard still counts as in it (its archivolts stand on both faces). */
+const GATE = 1;
 /** How far (u) a corner may stand outside its volume's wall outline and still count as the wall's. */
 const OUTSIDE = 0.05;
 /**
@@ -155,7 +171,7 @@ function hull(pts: [number, number][]): [number, number][] {
  * 56k-corner building: a stall the first time a wizard walks up to it, if left till then).
  */
 function volumesOf(obj: THREE.Object3D): Vols | null {
-  const boxes: THREE.Box3[] = [], meshes: THREE.Mesh[] = [], p = new THREE.Vector3();
+  const boxes: THREE.Box3[] = [], gates: THREE.Box3[] = [], meshes: THREE.Mesh[] = [], p = new THREE.Vector3();
   let links: number[][] = [];
   obj.updateWorldMatrix(true, true);
   obj.traverse((x) => {
@@ -172,6 +188,7 @@ function volumesOf(obj: THREE.Object3D): Vols | null {
       p.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).toArray(w, i * 3);
       const v = (vol[i] = Math.round(fv.getX(i)));
       if (v >= 0 && v < MAX_VOLS) (boxes[v] ??= new THREE.Box3()).expandByPoint(p);
+      else if (v <= -2 && -v - 2 < MAX_VOLS) (gates[-v - 2] ??= new THREE.Box3()).expandByPoint(p);   // a gate passage's parts
     }
     const n = idx ? idx.count : pos.count;
     const corner = idx ? Uint32Array.from({ length: n }, (_, k) => idx.getX(k)) : Uint32Array.from({ length: n }, (_, k) => k);
@@ -224,7 +241,7 @@ function volumesOf(obj: THREE.Object3D): Vols | null {
       for (let e = 0; e < 3; e++) { const c = corner[k + e] * 3; o.tri.push(w[c], w[c + 1], w[c + 2]); o.box.expandByPoint(p.fromArray(w, c)); }
     }
   }
-  return { vols, outer: [...outer.values()] };
+  return { vols, outer: [...outer.values()], gates };
 }
 
 /**
@@ -318,6 +335,24 @@ export class Fader {
             if (this.hits.length) cover(o);
           }
         }
+        // the ground on the camera's side of the wizard: building volumes hiding it fade
+        for (const [dx, dz] of NEAR) {
+          this.to.set(t.x, t.y + 0.05, t.z).addScaledVector(right, dx).addScaledVector(this.front, dz);
+          const far = this.dir.subVectors(this.to, this.from).length() - 0.3;
+          this.dir.normalize();
+          this.rc.set(this.from, this.dir); this.rc.far = far;
+          for (const o of this.occluders) {
+            const vs = this.vols.get(o.obj);
+            if (!vs || !this.onPath(o.box, far)) continue;
+            for (let i = 0; i < vs.vols.length; i++) {
+              const v = vs.vols[i];
+              if (!v || !this.onPath(v.box, far) || !throughPrism(this.from, this.dir, far, v)) continue;
+              const c = cover(o);
+              c.vols.add(i);
+              for (const j of v.links) c.vols.add(j);
+            }
+          }
+        }
         // the hole: round the wizard's middle, sized by its height on screen, cutting only what's nearer than its front
         if (CUT.cutN.value >= MAX_CUTS) continue;
         this.a.set(t.x, t.y, t.z).project(cam); this.b.set(t.x, t.y + t.h, t.z).project(cam);
@@ -341,7 +376,11 @@ export class Fader {
         const lin = f.lin[i], next = vols?.has(i) ? Math.min(1, lin + kin) : Math.max(0, lin - kout);
         f.lin[i] = next;
         f.vol.value[i] = next * next * (3 - 2 * next);
-        if (next > 0) open = true;
+        const gb = f.gates?.[i], inGate = !!gb && targets.some((t) => t.x >= gb.min.x - GATE && t.x <= gb.max.x + GATE && t.z >= gb.min.z - GATE && t.z <= gb.max.z + GATE);
+        const gl = f.glin[i], gn = vols?.has(i) && !inGate ? Math.min(1, gl + kin) : Math.max(0, gl - kout);
+        f.glin[i] = gn;
+        f.gate.value[i] = gn * gn * (3 - 2 * gn);
+        if (next > 0 || gn > 0) open = true;
       }
       if (!c && f.k.value < 0.03 && !open) { this.end(f); this.cutting.delete(obj); continue; }
       n++;
@@ -371,7 +410,7 @@ export class Fader {
   private start(o: Occluder): Cutting {
     const mats = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>(), k = { value: 0 };
     const vs = this.vols.get(o.obj)?.vols ?? null;
-    const vol = vs ? { value: new Array<number>(MAX_VOLS).fill(0) } : null;
+    const vol = vs ? { value: new Array<number>(MAX_VOLS).fill(0) } : null, gate = { value: new Array<number>(MAX_VOLS).fill(0) };
     // each volume thins from its own foot
     const base = { value: Array.from({ length: MAX_VOLS }, (_, i) => vs?.[i]?.box.min.y ?? o.box.min.y) };
     const cut = (m: THREE.Material, byVol: boolean): THREE.Material => {
@@ -379,7 +418,7 @@ export class Fader {
       // a kit material may carry a shader patch of its own (decals, laid stones, triplanar stone): run it first
       c.onBeforeCompile = (sh, r) => {
         prev.call(m, sh, r);
-        Object.assign(sh.uniforms, CUT, { cutK: k }, byVol ? { cutVol: vol, cutBase: base } : {});
+        Object.assign(sh.uniforms, CUT, { cutK: k }, byVol ? { cutVol: vol, cutGate: gate, cutBase: base } : {});
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${CUT_DECL}${byVol ? VOL_DECL : ''}`)
           .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>${CUT_FRAG.replace('CUT_HOLE', HOLE_FRAG).replace('CUT_VOL', byVol ? VOL_FRAG : '')}`);
         if (byVol) VERT(sh);
@@ -395,7 +434,7 @@ export class Fader {
     const shadow = (): THREE.Material => {
       const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
       d.onBeforeCompile = (sh) => {
-        Object.assign(sh.uniforms, { cutVol: vol, cutBase: base, cutGhost: CUT.cutGhost });
+        Object.assign(sh.uniforms, { cutVol: vol, cutGate: gate, cutBase: base, cutGhost: CUT.cutGhost });
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${CUT_DECL}${VOL_DECL}`)
           .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>${SHADOW_FRAG}`);
         VERT(sh);
@@ -413,7 +452,7 @@ export class Fader {
       if (byVol && m.castShadow) { depth.set(m, m.customDepthMaterial); m.customDepthMaterial = shadow(); }
     });
     o.cut?.(true);   // a batched piece: drawn on its own (with these materials) while it's cut (kit-batch.ts)
-    return { o, k, mats, depth, vol, lin: new Array<number>(MAX_VOLS).fill(0) };
+    return { o, k, mats, depth, vol, lin: new Array<number>(MAX_VOLS).fill(0), gate, glin: new Array<number>(MAX_VOLS).fill(0), gates: this.vols.get(o.obj)?.gates };
   }
 
   /** Hands back every cut piece's own materials (the scene is being replaced). */

@@ -921,6 +921,33 @@ function wall(g: THREE.Group, L: number, h: number, low: number, v?: string, doo
 /** Makers for classes of piece drawn by code outside this module (the map editor's buildings), by the class in an instance's `p`. */
 const MAKERS: Record<string, (it: Inst) => THREE.Group | null> = {};
 export function setPieceMaker(cls: string, make: (it: Inst) => THREE.Group | null) { MAKERS[cls] = make; }
+/** Each shaded set piece's ground shade radius (u), from shadeRadii; 0: none. */
+const SHADE_R = new Map<Inst, number>();
+/** A shade cut below this share of its own radius is dropped. */
+const SHADE_MIN = 0.35;
+/**
+ * Fills SHADE_R: each shaded set piece's own `shade`, cut to half the way to the nearest other one at about its height
+ * so two never overlap (the discs are see-through and stack: a wood's overlapping discs went near-opaque navy).
+ * why: code/2026-12-18-camera-side-ground
+ */
+function shadeRadii(instances: readonly Inst[]) {
+  SHADE_R.clear();
+  const own = instances.flatMap((it) => { const sh = KIT_PIECES[it.p]?.shade; return sh ? [{ it, r: (sh / 2) * M * (it.scale ?? 1) }] : []; });
+  // neighbours by a coarse grid, so a map of hundreds of trees isn't n squared
+  const C = 16, grid = new Map<string, typeof own>();
+  for (const o of own) { const k = `${Math.floor(o.it.x / C)},${Math.floor(o.it.y / C)}`; (grid.get(k) ?? grid.set(k, []).get(k)!).push(o); }
+  const maxR = Math.max(0, ...own.map((o) => o.r));
+  for (const o of own) {
+    let r = o.r;
+    const gx = Math.floor(o.it.x / C), gy = Math.floor(o.it.y / C), reach = Math.ceil((o.r + maxR) / C);
+    for (let j = -reach; j <= reach; j++) for (let i = -reach; i <= reach; i++) for (const q of grid.get(`${gx + i},${gy + j}`) ?? []) {
+      if (q === o || Math.abs(q.it.h - o.it.h) > 2) continue;
+      const d = Math.hypot(q.it.x - o.it.x, q.it.y - o.it.y);
+      if (d < o.r + q.r) r = Math.min(r, d / 2);
+    }
+    SHADE_R.set(o.it, r < SHADE_MIN * o.r ? 0 : r);
+  }
+}
 function piece(it: Inst): THREE.Group | null {
   const [cls, kind, shape] = it.p.split('.');
   if (MAKERS[cls]) {
@@ -1089,7 +1116,7 @@ function piece(it: Inst): THREE.Group | null {
         wellCrystal(g, b.min.y, b.max.y - b.min.y, Math.max(b.max.x - b.min.x, b.max.z - b.min.z));
       }
       if (slot !== undefined) coreGlow(g.children[g.children.length - 1], g, k.overgrowth!, slot, M);   // its core dark till cleared
-      if (k.shade) { const sh = groundShade((k.shade / 2) * M); sh.position.y += y; g.add(sh); } return g; }
+      if (k.shade) { const r = SHADE_R.get(it) ?? (k.shade / 2) * M; if (r > 0) { const sh = groundShade(r / (it.scale ?? 1)); sh.position.y += y; g.add(sh); } } return g; }
     const [w, d] = k.footprint ?? [2, 2], H = yOf(k.height ?? 4), P = yOf(0.35);
     const solid = (sx: number, sz: number, y0: number, y1: number, m: THREE.Material) => {
       if (k.shape === 'round') {
@@ -2493,7 +2520,7 @@ export function buildKit(data: KitData): THREE.Group {
   MASON_ENDS.clear(); for (const it of data.instances) if (isMasonry(it)) { MASON_ENDS.add(jkey(it.x, it.y)); MASON_ENDS.add(jkey(it.x2!, it.y2!)); }
   JOINTS.clear(); SPINNERS.length = 0; VINES.length = 0; CLUMPS.clear(); clearFeet(); clearInlays(); clearOvergrowth(); ARCH_FACES.length = 0; BLIND_SEGS.length = 0; FALL_LIPS.length = 0;
   for (const it of data.instances) if ((it.v === 'blind' || it.v === 'blind-side') && it.x2 != null) BLIND_SEGS.push([it.x, it.y, it.x2, it.y2!]);
-  findBays(data.instances);
+  findBays(data.instances); shadeRadii(data.instances);
   ARCH_FACES.push(...archFacesOf(data.instances));   // an arch's two faces, before the floors and water are built
   FALL_LIPS.push(...fallLipsOf(data.instances));
   setDecal(data.instances.find((i) => isDecal(i.p)));

@@ -24,8 +24,8 @@ interface ShotCast { spell: string; at: [number, number]; lag?: number }
 const SHOTS: Record<string, Shot> = {
   // the plaza, south of the armillary's dais: two wizards facing an arc of six goblins
   plaza: { wiz: [[141.5, 135.5], [148.5, 135.5]], gob: [[133, 131], [136.5, 129.5], [140.5, 128.8], [149.5, 128.8], [153.5, 129.5], [157, 131]], face: 0.75 },
-  // a wizard just north of the great hall (145, 25; 52 x 20 u, 24 m tall), with goblins in front of the hall to compare
-  wall: { wiz: [[154, 13], [154, 46]], gob: [[140, 44], [150, 45]], face: 0.25 },
+  // a wizard at the great hall's arch (the gate hall 24 x 35 u, 26 m to its eaves, towers 34 m), with goblins beside him to compare
+  wall: { wiz: [[147, 44], [154, 46]], gob: [[140, 44], [150, 45]], face: 0.25 },
   // Fire spray (three runes) at the goblins, 70 ticks in: the spray at its full length (the goblins held where they
   // stand, as the VFX Lab's crowd is), and the floor it set burning
   fire: { wiz: [[145, 136]], gob: [[140, 129.5], [145, 128.8], [150, 129.5]], face: 0.75, spell: 'fire+fire+fire/force', at: [145, 129], ticks: 70, hold: true },

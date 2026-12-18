@@ -10,7 +10,7 @@
  */
 import { T } from './config';
 import { inRegion, markersTagged, regionOf } from './room';
-import { tickRules, type Rule } from './director';
+import { resetDirector, tickRules, type Rule } from './director';
 import { KIND, MAX_PORTALS, MAX_SEATS, type World } from './world';
 
 /** A group: [archetype, count] pairs, coming out in that order. */
@@ -66,7 +66,7 @@ export interface Script {
   readonly start?: (w: World) => void;
   /** Each tick, before the runner: the room's own clockwork. True: the runner sits this tick out. */
   readonly before?: (w: World) => boolean;
-  /** The director's rules (director.ts): triggers asked every tick once the script has started, each firing once. */
+  /** The director's rules (director.ts): triggers asked every tick once the script has started, each firing once. A script with rules starts the director over (groups, orders, fired rules) as it starts. */
   readonly rules?: readonly Rule[];
   /** Opens a group: sets the slots it comes out of (px, py, left, next, total). */
   readonly open: (w: World, g: Group) => void;
@@ -131,7 +131,7 @@ export function goStep(w: World, script: Script, s: number, open = true): void {
 export function runScript(w: World, script: Script): void {
   const e = w.enc, st = e.state, slots = script.slots ?? DEFAULT_SLOTS;
   if (script.before?.(w)) return;
-  if (slots.started >= 0 && !st[slots.started]) { script.start?.(w); st[slots.started] = 1; st[slots.step] = 0; st[2] = 0; st[3] = 0; return; }
+  if (slots.started >= 0 && !st[slots.started]) { if (script.rules) resetDirector(w); script.start?.(w); st[slots.started] = 1; st[slots.step] = 0; st[2] = 0; st[3] = 0; return; }
   if (script.rules) tickRules(w, script.rules);
   const s = st[slots.step], step = script.steps[s];
   if (!step) return;

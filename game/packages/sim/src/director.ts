@@ -158,14 +158,14 @@ export const ruleFired = (w: World, k: number): boolean => (w.dir.fired[0] & (1 
 
 /**
  * Each tick, before the mode's director: counts the ticks each ordered group is in view (a member within DIRECTOR.view
- * of a wizard still up), and drops a body order whose body is gone.
+ * of a wizard still up), and drops a body order whose body is gone (spawnBody drops it too, when the slot is reused).
  */
 export function tickDirector(w: World): void {
   const d = w.dir, b = w.bodies;
   for (let g = 0; g < MAX_GROUPS; g++) {
     if (!d.order[g]) continue;
     const t = d.body[g];
-    if (t >= 0 && (b.kind[t] === KIND.none || b.hp[t] <= 0)) d.body[g] = -1;
+    if (t >= 0 && (b.kind[t] === KIND.none || (b.kind[t] !== KIND.wizard && b.hp[t] <= 0))) d.body[g] = -1; // a downed wizard can get up: isPrey skips them meanwhile
     if (inView(w, g)) d.seen[g]++;
   }
 }

@@ -85,7 +85,7 @@ Started 2026-12-14 at the user's request: an orchestrating session watches the i
 | Label | Meaning | Set by |
 |---|---|---|
 | `agent:ready` | Fixable without a design call and without a GPU (headless checks can verify it). Queued. | triage |
-| `agent:needs-you` | Needs a design decision or the user's input. Agents stop here. | triage, coder |
+| `agent:needs-you` | Needs a decision only the user can make: something a player would notice, a cost, or a step that can't be undone. Agents stop here. | triage, coder |
 | `agent:needs-gpu` | Needs a real GPU or a hands-on playtest to fix or verify. | triage, coder |
 | `agent:working` | Claimed by one coding agent; its claim comment names the branch. | orchestrator, at dispatch |
 | `agent:review` | PR open (`Fixes #n`); waiting for the reviewer agent and CI. | coder |
@@ -100,3 +100,4 @@ Rules:
 - **Merge.** When the reviewer approved and both CI checks (Check, Browser check) are green, the orchestrator squash-merges. `agent:hold` on the PR stops it.
 - **Scope.** Agents fix only what the issue asks. Anything else they find gets filed with the `file` skill. A fix that turns out to need a design call goes to `agent:needs-you` with the question, not a guess.
 - PRs without an `agent:*` label belong to other sessions; the pipeline leaves them alone.
+- **Logistics never need the user.** Work waiting on an unmerged branch, a missing PR, a stale branch, a code-only trade-off (record it in `docs/decisions/code/`) or a re-measure is the agents' to sort out: land or port the branch, decide and record, or use `agent:needs-gpu`. A question the user already answered is not asked again; carry out the answer. Each `agent:needs-you` comment asks one question in plain words, with the options. (The user, 2026-12-18.)

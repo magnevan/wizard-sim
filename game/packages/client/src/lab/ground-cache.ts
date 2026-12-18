@@ -60,7 +60,7 @@ uniform float grBkMode, grBkOn, grBkT; uniform vec2 grBkN, grBkD, grBkSize; unif
 vec2 grBkUv(vec2 p) {
   if (grBkOn < 0.5 || grBkMode > 0.5) return vec2(-1.0);
   // (the slot by hand, rounded from half a tile in: mod() of an exact multiple can come out as the divisor itself, 13 for
-  // row 26, past the table, so that whole row of tiles misses. why: code/2026-12-18-ground-cache-slots)
+  // row 26, past the table, so that whole row of tiles misses. why: code/2026-12-18-cheaper-ground)
   vec2 tl = floor(p / grBkT), slot = tl - grBkN * floor((tl + 0.5) / grBkN);
   int s = int(slot.y * grBkN.x + slot.x);
   vec4 t2 = grBkTab[s / 2];

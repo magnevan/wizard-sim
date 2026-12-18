@@ -170,7 +170,9 @@ interface Drilled extends Mode { readonly drillOwn: Mode }
 
 /**
  * The Tools panel's "Director drill" (director-drill.ts) round (x, y): a soldier, a scrum on him and skulkers busy
- * nearby, and the drill's rules run after the mode's own director each tick until the room changes.
+ * nearby, and the drill's rules run after the mode's own director each tick until the room changes. For rooms without
+ * director rules of their own: the drill starts the director over and its rules share the fired bits. Turn the dev
+ * stage off before starting a drill, not after (devStageOff puts back the mode the stage wrapped).
  */
 export function devDirectorDrill(w: World, x: number, y: number): number {
   if (!(w.mode as Drilled).drillOwn) {

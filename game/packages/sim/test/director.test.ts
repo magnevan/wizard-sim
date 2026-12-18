@@ -58,6 +58,19 @@ describe('director: groups and orders', () => {
     expect(w.bodies.target[g]).toBe(0);
   });
 
+  it('a body order is dropped when its slot is reused, and kept while a wizard it names is down', () => {
+    const w = arena([6, 0]);
+    const s = spawnAlly(w, ARCH.soldier, 0, 0);
+    setOrder(w, 0, ORDER.body, { body: s });
+    w.bodies.kind[s] = KIND.none; // freed at the end of a tick
+    expect(spawnAlly(w, ARCH.soldier, 3, 0)).toBe(s); // and filled before the director looks
+    expect(w.dir.body[0]).toBe(-1);
+    setOrder(w, 1, ORDER.body, { body: 0 });
+    w.bodies.downed[0] = 1; w.bodies.hp[0] = 0;
+    step(w, idle(w));
+    expect(w.dir.body[1]).toBe(0);
+  });
+
   it('a group ordered to fight the party goes for the nearest wizard, past an ally beside it', () => {
     const w = arena([5, 0]);
     spawnAlly(w, ARCH.soldier, -1, 0); const g = spawnEnemy(w, ARCH.swarmer, 0, 0);

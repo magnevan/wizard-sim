@@ -23,7 +23,8 @@ type Pt = number[];
 type GFloor = { h: number; mat: string; polys: number[][][][] };
 type GInst = { p: string; x: number; y: number; rot: number; scale?: number; pts?: number[][]; w?: number; ws?: number[]; apron?: [boolean, boolean] };
 type GPiece = { class?: string; shape?: string; footprint?: [number, number]; height?: number;
-  /** worn bare round its foot whatever its size (kit.json; otherwise only pieces up to about 3 u across are) */
+  /** worn bare round its foot whatever its size (kit.json; otherwise only pieces up to about 3 u across are); false:
+   *  never (a seat or a lamp on a kept lawn: no dirt circle at its feet, walk-2026-12-18b gap 8) */
   scuff?: boolean;
   grow?: { kind?: string; blooms?: readonly string[]; spikes?: readonly string[]; bloom?: unknown } };
 
@@ -587,7 +588,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
       });
       continue;
     }
-    if (s.k.grow || (s.r > 1.6 && !s.k.scuff)) continue;
+    if (s.k.grow || s.k.scuff === false || (s.r > 1.6 && !s.k.scuff)) continue;
     each(s.it, s.r + 2, (q, x, y) => {
       if (!lawn[q]) return;
       // an irregular oval: the footprint's oval, its edge wandering slowly round it and frayed finely

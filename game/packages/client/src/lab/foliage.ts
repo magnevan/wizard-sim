@@ -717,6 +717,11 @@ export function climb(F: Foliage, o: ClimbOpt) {
   }
   // a small leafy tuft beside the foot, off to one side, so the root reads as rooted in the bed and still shows
   lobes.push({ c: [x0 + (lean < 0 ? 1 : -1) * 0.42, 0.12, zf + 0.1], r: [0.22, 0.13, 0.15] });
+  // and side shoots leafing the stem's lower half, alternate sides up to the fork, so at the game camera the green runs
+  // down to the ground and the plant never reads as a clump hung on the wall (walk-2026-12-18b gap 9; why:
+  // code/2026-12-18-inlay-bands)
+  for (let y = 0.3, s = lean < 0 ? -1 : 1; y < fork - 0.1; y += 0.24 + r() * 0.08, s = -s)
+    lobes.push({ c: [kx + s * (0.14 + r() * 0.08), y, z + 0.06], r: [0.2 + r() * 0.06, 0.15, 0.1] });
   fill(F, lobes, { pal: pals, sprites: [...LEAF_BROAD, ...LEAF_ROUND, ...LEAF_DROOP], size: 0.11, floor: 0.04, bloom: o.bloom, aoLo: 0.55, sway: 0.5, density: 0.9 });
   F.contact(x0, zf + 0.25, 0.5, 0.35, 0.012);
 }

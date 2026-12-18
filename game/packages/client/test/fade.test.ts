@@ -74,6 +74,11 @@ describe('building fade, the camera side', () => {
     const { vols } = run(building(block(0, [5, 3, 6], [3, 6, 3])));
     expect(vols[0]).toBeGreaterThan(0);
   });
+  it('leaves a low block standing against a taller one behind it, which it would bare', () => {
+    // a low block on the camera side, a taller one right behind it beside the wizard, clear of the rays
+    const { vols } = run(building(block(0, [5, 1.5, 6], [3, 3, 3]), block(1, [5, 4, 3], [3, 8, 3])));
+    expect(vols[0] ?? 0).toBe(0);
+  });
   it('leaves a building beside the wizards on the far side alone', () => {
     expect(cut(building(block(0, [5, 3, -4], [3, 6, 3])))).toBe(0);
   });

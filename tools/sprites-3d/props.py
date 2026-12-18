@@ -73,6 +73,17 @@ def knife():
             box('knife blade', g + d * 0.30, (0.04, 0.12, 0.40), STEEL(), toward=d)]
 
 
+def shortsword():
+    # the academy guard's arming sword (the ally soldier, 2026-12-18): the knife's build, a blade long enough to read
+    # beside a goblin's at play zoom, a crossguard wide enough to see
+    g = GRIP; d = DOWNFWD
+    return [rod('shortsword grip', g - d * 0.09, g + d * 0.09, 0.032, LEATHER()),
+            rod('shortsword pommel', g - d * 0.13, g - d * 0.09, 0.05, IRON()),
+            box('shortsword guard', g + d * 0.11, (0.24, 0.06, 0.04), IRON(), toward=d),
+            box('shortsword blade', g + d * 0.43, (0.06, 0.15, 0.60), STEEL(), toward=d),
+            cone('shortsword tip', g + d * 0.73, g + d * 0.85, 0.075, STEEL(), verts=4)]
+
+
 def _empty(name, p):
     o = bpy.data.objects.new(name, None); bpy.context.scene.collection.objects.link(o); o.location = p
     return o
@@ -209,4 +220,4 @@ def staff():
 # a soft prop's main axis (render.py --prop=props.py:<name>~k@<Bone>), straightened toward upright each frame
 PROP_AXIS = {'staff': tuple(STAFF_DIR)}
 
-PROPS = {'knife': knife, 'bow': bow, 'spear': spear, 'shield': shield, 'hook': hook, 'maul': maul, 'staff': staff}
+PROPS = {'knife': knife, 'shortsword': shortsword, 'bow': bow, 'spear': spear, 'shield': shield, 'hook': hook, 'maul': maul, 'staff': staff}

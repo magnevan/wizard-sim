@@ -45,6 +45,8 @@ export interface RigState {
    * isn't attacking.
    */
   hitT: number;
+  /** Seconds since the body last took a full hit (a model with a `hurt` clip flinches through it: live-pose.ts HURT); NaN for none. */
+  hurtT: number;
   /** The body's swing count, so each attack picks its own variant (live-pose.ts variantOf). */
   swing: number;
   /**

@@ -80,7 +80,7 @@ STRETCHES = [
     dict(id='s-yard', name='walk S: the start to the drill yard', built=True, seed=11,
          line=[(25, -98), (10, -98), (0, -102), (0, -116), (-62, -116)],
          # the north road's crossings; the yard's gate in view; the lodge's door (hall-2 faces the road)
-         keep=[((0, -116), 7), ((0, -102), 6), ((-62, -116), 9), ((-24, -109), 2.5)],
+         keep=[((0, -116), 7), ((0, -102), 6), ((-62, -116), 9), ((-24, -103), 2.5)],
          rules=[
              dict(kind='groves', side='far', off=7.5, every=8.5, phase=2.0, slide=8.0, back=8.0),
              dict(kind='borders', side='near', off=7.5, length=(6.0, 10.0), gap=(7.0, 11.0), step=1.7, phase=1.0),

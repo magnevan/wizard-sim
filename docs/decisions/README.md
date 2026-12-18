@@ -64,6 +64,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### World, map and story
 
+- 2026-12-18 · [Walk B's ambush: the first goblins, and a soldier who fights beside you](design/2026-12-18-walk-b-ambush.md)
 - 2026-12-15 · [In the seamless world, the first wizard to arrive starts a place's beat](design/2026-12-15-first-to-arrive-starts-a-beat.md)
 - 2026-12-15 · [The opening is one seamless world, built a slice at a time](design/2026-12-15-seamless-world-slice-first.md)
 - 2026-12-11 · [The cliff road climbs in three tiers and brings you home by the west gate](design/2026-12-11-cliff-road-in-three-tiers.md)
@@ -98,6 +99,8 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sim and determinism
 
+- 2026-12-18 · [Allies are their own body kind on the wizards' team, driven by the enemies' AI](code/2026-12-18-ally-bodies.md)
+- 2026-12-18 · [The encounter director: groups with orders in sim state, rules that fire once](code/2026-12-18-encounter-director.md)
 - 2026-12-15 · [The battery's fight runs in the one world, its parts read from markers, under an `opening` mode](code/2026-12-15-battery-in-the-one-world.md)
 - 2026-12-14 · [A party walking through a gate comes in by the next room's matching gate, carried as the checkpoint `arrive:<marker>`](code/2026-12-14-arrive-by-gate.md)
 - 2026-12-13 · [The Steam rune is a Water and a Fire in every payload](code/2026-12-13-steam-rune-as-scald.md)
@@ -109,6 +112,10 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### 3D view
 
 - 2026-12-18 · [Every kit piece that doesn't turn is frozen, drawn alone or not](code/2026-12-18-freeze-drawn-pieces.md)
+- 2026-12-18 · [Hard-shore foam breaks into patches; streams read deep between their banks](code/2026-12-18-hard-shore-foam.md)
+- 2026-12-18 · [The soft shadow's edge samples at fixed angles where it decides, rotated only where it averages](code/2026-12-18-steady-soft-shadow.md)
+- 2026-12-18 · [Retaining walls dressed by what lies in front of them: doorways, pilasters, string courses, climbers, quoins, toe kerbs](code/2026-12-18-walls-dressed-by-rule.md)
+- 2026-12-18 · [Warm stone keeps a warm-neutral shade under the golden light](code/2026-12-18-warm-stone-shade.md)
 - 2026-12-17 · [The cliff kit follows a face's real line, and a lawn's side stands on earth over rock](code/2026-12-17-cliff-backing.md)
 - 2026-12-17 · [A cliff's foot on the lawn gets damp earth, tall grass and fallen stones by rule, and its rock sinks deeper there](code/2026-12-17-cliff-foot.md)
 - 2026-12-17 · [A cliff's bare side wears a painted cliff tile with its height in the alpha, and the rock run's ledges are lit](code/2026-12-17-cliff-side-relief.md)
@@ -208,6 +215,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Content pipeline
 
+- 2026-12-18 · [Placement slips on the route: rails kept clear, lamps and towers by paving, warm paving, textured slate](code/2026-12-18-clear-of-the-rail.md)
 - 2026-12-17 · [Sandstone setts for the battery court: a style of its own in the walls' warm stone](code/2026-12-17-academy-setts.md)
 - 2026-12-17 · [Battery setts: a tone per sett, moss and weeds in the joints, warmer lit glyphs](code/2026-12-17-battery-setts.md)
 - 2026-12-17 · [A dry basin: water's marks drawn on a cistern's floor](code/2026-12-17-dry-basin.md)

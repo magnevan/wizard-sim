@@ -12,6 +12,18 @@
    "duration": 0.6333,
    "stride": 1.6914
   },
+  "attack0": {
+   "source": "Right_Hand_Sword_Slash",
+   "duration": 1.5
+  },
+  "attack1": {
+   "source": "Thrust_Slash",
+   "duration": 3.0
+  },
+  "death": {
+   "source": "Knock_Down",
+   "duration": 2.5
+  },
   "idle": {
    "source": "Idle",
    "duration": 4.0
@@ -19,15 +31,41 @@
   "wave": {
    "source": "Wave_for_Help",
    "duration": 5.0333
+  },
+  "hurt": {
+   "source": "Hit_Reaction",
+   "duration": 1.6333
   }
  },
- "attacks": [],
+ "attacks": [
+  {
+   "clip": "attack0",
+   "first": 0.0,
+   "hit": 0.5416666666666666,
+   "last": 1.3333333333333333,
+   "cut": null
+  },
+  {
+   "clip": "attack1",
+   "first": 0.0,
+   "hit": 0.6666666666666666,
+   "last": 0.8333333333333334,
+   "cut": null
+  }
+ ],
  "casts": {},
  "yaw": {},
  "release": {},
  "soft": [],
  "height": 2.574,
- "props": [],
+ "props": [
+  {
+   "node": "shortsword carrier",
+   "name": "shortsword",
+   "bone": "RightHand",
+   "drop": true
+  }
+ ],
  "tris": 4999,
  "bones": [
   "Hips",

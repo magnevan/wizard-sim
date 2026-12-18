@@ -3,7 +3,7 @@ export { createWorld } from './create';
 export { ARRIVE, arrivalOf, arrivalSpots, arriveCheckpoint, hereCheckpoint, hereOf, hereSpots } from './arrive';
 export { MODES, modeOf } from './modes';
 export type { Checkpoint, EnemyRules, Leave, Mode, ModeId, Possession, WorldOpts } from './mode';
-export { spawnEnemy, type EnemyOpts } from './spawn';
+export { spawnEnemy, spawnAlly, type EnemyOpts } from './spawn';
 export { possessed } from './possess';
 export { archAt, goStep, groupNow, openAtMarkers, partyIn, remaining, runScript, type Group, type Script, type Step } from './encounter';
 export { BATTERY, drivePlace, driving, pedestalNear, siteOf, sprayReach, type BatterySite } from './battery';
@@ -35,4 +35,7 @@ export { INF, INFIRMARY_CHECKPOINTS, lineLit, vineGroups, vineLevels, vineSceneI
 export { survivePlan, SURVIVE_TIMES, grant, restartRun, raiseAltars, chooseElement, keyWave } from './survive';
 export { botInput, newBotMemory, type BotMemory } from './bot';
 export { tunables, findTunable, overrides, applyOverrides, resetTuning, tuningHash, type Tunable } from './tuning';
-export { devSpawnEnemy, devRefillRunes, devHeal, devClearEnemies, devWavesFromStart, devStartWave, devSkipLull, devStopWaves, devRestartRun, devStage, devStageOff, devPuppetAttack, devConjure, DEV_WEAPONS, devGuard, DEV_GUARDS, type DevStage } from './dev';
+export { devSpawnEnemy, devSpawnAlly, devRefillRunes, devHeal, devClearEnemies, devWavesFromStart, devStartWave, devSkipLull, devStopWaves, devRestartRun, devStage, devStageOff, devPuppetAttack, devConjure, DEV_WEAPONS, devGuard, DEV_GUARDS, type DevStage } from './dev';
+export { devDirectorDrill } from './dev';
+export { MAX_GROUPS, ORDER, ORDER_NAME, groupHit, groupSeen, groupSize, joinGroup, peel, resetDirector, ruleFired, setOrder, tickRules, wizardCount, wizardNear, wizardNearGroup, type Director, type OrderOpts, type Rule } from './director';
+export { DRILL, DRILL_RULES, stageDrill } from './director-drill';

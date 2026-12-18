@@ -82,7 +82,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   const water = c(els, at, EL.water), fire = c(els, at, EL.fire), cold = c(els, at, EL.cold), ice = c(els, at, EL.ice);
   const lightning = c(els, at, EL.lightning), arcane = c(els, at, EL.arcane), earth = c(els, at, EL.earth), life = c(els, at, EL.life);
   const s = w.seats, src = o.source;
-  const arch = b.kind[t] === KIND.enemy ? ARCHETYPES[b.arch[t]] : null;
+  const arch = b.kind[t] === KIND.enemy || b.kind[t] === KIND.ally ? ARCHETYPES[b.arch[t]] : null;
   // The shieldbearer's guard blocks shots, beams and sprays that come from in front of it.
   if (arch?.guard && o.frontal && (o.dirX || o.dirY) && !b.frozen[t] && !b.stun[t]) {
     if (Math.abs(angleDiff(atan2Turns(-o.dirY, -o.dirX), b.face[t])) <= arch.guard.half) {

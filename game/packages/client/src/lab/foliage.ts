@@ -630,10 +630,11 @@ export type CascadeOpt = { w: number; drop: number; pal?: Pal | Pal[]; bloom?: B
 export function cascade(F: Foliage, o: CascadeOpt) {
   const r = F.r, w = o.w, pals = Array.isArray(o.pal) ? o.pal : [o.pal ?? 'gold'], crown = o.crown ?? 0.26, leafS = 0.13;
   const lobes: Lobe[] = [];
-  for (let x = -w / 2 + crown * 0.6; x < w / 2 - crown * 0.3; x += crown * (0.7 + r() * 1.1)) {
+  // (crown 0: no heap on the top, the strands hang from under it: a vine over a balustrade, kit-render.ts vinePiece)
+  for (let x = -w / 2 + crown * 0.6; crown > 0 && x < w / 2 - crown * 0.3; x += crown * (0.7 + r() * 1.1)) {
     const rr = crown * (0.45 + r() * 0.75); lobes.push({ c: [x, rr * 0.35, 0.05 + r() * 0.08], r: [rr, rr * 0.75, rr * 0.8] });
   }
-  fill(F, lobes, { pal: pals, sprites: [...LEAF_BROAD, ...LEAF_DROOP], size: leafS, floor: -0.12, bloom: o.bloom ? { ...o.bloom, amount: (o.bloom.amount ?? 0.5) * 0.7 } : undefined, aoLo: 0.45 });
+  if (lobes.length) fill(F, lobes, { pal: pals, sprites: [...LEAF_BROAD, ...LEAF_DROOP], size: leafS, floor: -0.12, bloom: o.bloom ? { ...o.bloom, amount: (o.bloom.amount ?? 0.5) * 0.7 } : undefined, aoLo: 0.45 });
   // where the strands hang long
   const clumps = Array.from({ length: o.clumps ?? Math.max(2, Math.round(w / 0.9)) }, (_, i) => ({ x: (r() - 0.5) * w * 0.8, w: 0.3 + r() * 0.55, len: i ? 0.3 + r() * 0.55 : 0.85 + r() * 0.15 }));
   const bpals = o.bloom ? (Array.isArray(o.bloom.pal) ? o.bloom.pal : [o.bloom.pal]) : [];

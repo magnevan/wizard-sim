@@ -38,11 +38,12 @@ STYLES = {
                  jointc=(146, 126, 96), tone=0.07, sheet='weathered', grain=0.5, round=0.14),
         wear=dict(edge=0.8, patch=5.0, dirt=0.99, loose=0.004),
         look=[0.25, 0.35, 0.5, 0.5, 0.4, 0.85, 0.6, 0.04, 0.0, 0.12, 0.35, 0.2]),
-    # the worn coast road: salt-bleached grey flags of mixed sizes, sand in the joints, broken up in patches where the
-    # sea wind and carts have had it; it frays into the shore's sand, not the lawn
+    # the worn coast road: sun-bleached buff flags of mixed sizes (the walls' warm stone family, never grey-blue under
+    # the grade: test_warm_palettes.py), sand in the joints, broken up in patches where the sea wind and carts have had
+    # it; it frays into the shore's sand, not the lawn
     'coast': dict(
         lay=dict(a=0.46, b=0.34, vary=0.3, sizes=[0.6, 0.8, 1.0, 1.2, 1.5], joint=0.055, bevel=0.05, relax=5,
-                 pal=[(156, 146, 134), (144, 136, 126), (162, 154, 136), (140, 134, 120), (154, 140, 130), (160, 152, 140)],
+                 pal=[(170, 150, 124), (158, 140, 118), (176, 158, 130), (152, 138, 114), (166, 146, 122), (174, 156, 132)],
                  jointc=(184, 164, 124), tone=0.08, sheet='weathered', grain=0.95),
         wear=dict(edge=1.6, patch=3.0, dirt=0.78, loose=0.025, gone=0.6), fray=('sand',),
         look=[0.4, 1.6, 0.7, 1.4, 0.9, 0.7, 1.0, 0.06, 0.9, 0.25, 0.8, 0.8]),
@@ -63,10 +64,11 @@ STYLES = {
                  jointc=(112, 92, 72), tone=0.11, sheet='sett', grain=0.8, round=0.22),
         wear=dict(edge=0.6, patch=6.0, dirt=0.99, loose=0.0),
         look=[0.35, 0.4, 0.6, 0.5, 0.15, 1.0, 0.7, 0.06, 0.15, 0.25, 0.2, 0.3]),
-    # an overgrown ruin: green-grey stones of every size, sunk in moss and grass, many gone
+    # an overgrown ruin: old warm stones of every size (the moss gives the green, not the stone: test_warm_palettes.py),
+    # sunk in moss and grass, many gone
     'ruin': dict(
         lay=dict(a=0.42, b=0.32, vary=0.3, sizes=[0.5, 0.8, 1.0, 1.3, 1.7], joint=0.06, bevel=0.055, relax=4,
-                 pal=[(130, 128, 104), (118, 120, 98), (142, 138, 112), (108, 110, 92), (136, 130, 104), (124, 124, 100)],
+                 pal=[(152, 136, 110), (140, 126, 102), (162, 146, 116), (130, 118, 96), (156, 138, 110), (146, 132, 106)],
                  jointc=(90, 96, 70), tone=0.1, sheet='weathered', grain=1.0),
         wear=dict(edge=2.2, patch=2.6, dirt=0.8, loose=0.025, gone=0.7),
         look=[1.9, 0.6, 1.3, 1.7, 1.8, 0.0, 1.0, 0.05, 1.6, 1.4, 1.2, 1.4]),

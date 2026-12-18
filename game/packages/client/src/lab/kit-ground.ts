@@ -1858,7 +1858,7 @@ export function cloudify(root: THREE.Object3D) {
         // see-through surfaces (the water) take the clouds but not the leaf or contact shade
         if (m.transparent) sh.fragmentShader = `#define CL_CLEAR\n${sh.fragmentShader}`;
         else if (sh.fragmentShader.includes('GR_SHADOW')) sh.fragmentShader = `#define CL_LAWN\n${sh.fragmentShader}`;
-        // leaf cards (foliage.ts) have rounded lobe normals, not faces: upright shade would only dull the plants
+        // the lawns' edge grass cards (marginGrass) have rounded normals, not faces: upright shade would only dull them
         if (m.alphaToCoverage) sh.fragmentShader = `#define CL_NO_UPRIGHT\n${sh.fragmentShader}`;
         // the sun's shadow softens with its caster's height (clShadow); a lawn has its own (softLawnShadow) and keeps it
         const dir = 'getShadow( directionalShadowMap[ i ]';

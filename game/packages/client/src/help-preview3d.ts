@@ -158,19 +158,8 @@ export class Preview3D {
 
   /** Frees everything the preview made on the GPU and in the heap; it can't be drawn after. */
   dispose(): void {
-    // the renderer keeps every geometry and material it has drawn until it is disposed, and the effects' own dispose()
-    // misses some, #145: so every one left in the effects' scenes goes too, once (the bodies' models are shared)
-    const left = new Set<THREE.BufferGeometry | THREE.Material>();
-    const gone = (e: { target: unknown }) => left.delete(e.target as THREE.Material);
-    for (const root of [this.spells.stage.scene, this.spells.stage.distort, this.spells.lightRoot]) root.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (m.geometry) left.add(m.geometry);
-      for (const x of m.material ? [m.material].flat() : []) left.add(x);
-    });
-    for (const x of left) x.addEventListener('dispose', gone);
     this.bodies.dispose();
     this.spells.dispose();
-    for (const x of left) { x.removeEventListener('dispose', gone); x.dispose(); }
     this.floor.geometry.dispose(); (this.floor.material as THREE.Material).dispose();
     this.scene.environment?.dispose(); this.scene.environment = null;
     this.sun.shadow.dispose();

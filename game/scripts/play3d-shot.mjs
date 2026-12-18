@@ -34,6 +34,8 @@ const SHOTS = [
   // an ally soldier on the plaza, set on by goblins and healed by a Life beam (--only ally-20,ally-12)
   { name: 'ally-20', q: 'shot=ally&cam=20&local=0' },
   { name: 'ally-12', q: 'shot=ally&cam=12&local=0' },
+  // the director's drill (sim director-drill.ts) with each goblin's group and order over it (--only director-26)
+  { name: 'director-26', q: 'shot=director&cam=26&local=0&orders=1' },
   // the practice ground (out-dir shots/port-3d/practice, --only practice-26,practice-34,practice-fire)
   { name: 'practice-26', q: 'shot=practice&cam=26' },
   { name: 'practice-34', q: 'shot=practice&cam=34' },

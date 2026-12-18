@@ -331,6 +331,13 @@ export const CELL = 0.5;
  */
 export const NAV = { windowW: 64, windowH: 48, windowSnap: 4 };
 
+/**
+ * The encounter director (director.ts): a group is in a wizard's view while a member is within viewHalfW across and
+ * viewHalfH up or down of them, about the play camera's ground at its usual distance (30 u tall, 16:9), a little inside.
+ * A group sent to keep busy at a spot, or to flee to one: each member stops once within `near` u of it, so they spread round it.
+ */
+export const DIRECTOR = { viewHalfW: 24, viewHalfH: 13, near: 2 } as const;
+
 /** Shield and Sigil structures. */
 export const STRUCT = {
   rockHp: 120, rockHpPerRune: 40, energyHp: 80, energyHpPerRune: 20,

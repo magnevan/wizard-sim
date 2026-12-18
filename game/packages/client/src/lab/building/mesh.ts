@@ -174,6 +174,7 @@ export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Materi
     ...drawn.map((p): [Face[], THREE.Material, string] => [p.faces, (p.mat === 'wall' ? trim : mats[p.mat] ?? (p.mat === 'plaque' || p.mat === 'keystone' || p.mat === 'iron' ? mats.frame : p.mat === 'doorArt' ? mats.door : p.mat === 'lit' ? mats.glass : undefined)) ?? mats.wall, p.key])];
   // what a faded building keeps of this volume (view3d/fade.ts): its walls' foot and its plinth course, one line round it
   const plinth = new Set(coursesOf(v, doc).filter(isPlinth).map((c) => `c:${c.id}`));
+  const stays = new Set(drawn.filter((p) => p.stay).map((p) => p.faces));
   for (const [faces, mat, stone, part, edge] of parts) {
     if (!faces.length) continue;
     // a part the volume names a paint for wears it, where the view has paints
@@ -182,8 +183,8 @@ export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Materi
     m.castShadow = m.receiveShadow = !worn.userData.noShadow;   // (a lantern's glow on the wall is light, not a thing)
     if (stone) m.userData.stone = stone;
     if (part === 'w:walls' || (stone && plinth.has(stone))) m.userData.fadeKeep = true;
-    // a gate passage (its tunnel, ribs, lanterns, archivolts) stays drawn when the volume fades, so the way still reads as a gate
-    if (stone?.startsWith('g:')) m.userData.fadeStay = true;
+    // a gate passage's cutaway (its walls to the springing, lanterns, archivolts) fades apart from the volume (view3d/fade.ts)
+    if (stays.has(faces)) m.userData.fadeStay = true;
     g.add(m);
   }
   g.userData.vol = v.id;

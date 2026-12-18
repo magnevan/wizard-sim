@@ -60,8 +60,9 @@ const FRONT = 1.2;
 const RAYS: readonly [number, number, number][] = [[0, 0.07, 0], [0, 0.5, 0], [0, 0.95, 0], [-SIDE, 0.5, 0], [SIDE, 0.5, 0], [0, 0.03, FRONT]];
 /**
  * The ground round a wizard on the camera's side (across, toward the camera, u): a building volume hiding any of it
- * fades too, so a range or tower standing just in front of the walkers doesn't fill that side of the frame. Only
- * building volumes count; another piece there is left whole (no circle).
+ * fades too (with its range), so a range or tower standing just in front of the walkers doesn't fill that side of the
+ * frame, unless a taller volume stands against it from behind (`backs`). Only buildings count; another piece there is
+ * left whole (no circle).
  * why: code/2026-12-18-camera-side-ground
  */
 const NEAR: readonly [number, number][] = [[0, 4], [-5, 3], [5, 3], [0, 8], [-9, 6], [9, 6]];
@@ -245,6 +246,17 @@ function volumesOf(obj: THREE.Object3D): Vols | null {
 }
 
 /**
+ * Whether volume `w` stands against `v` from behind, seen from the camera (`toCam`: the level way to it): their boxes
+ * meet or overlap in plan (within 0.5 u), `w` is the taller, and its middle lies further from the camera.
+ */
+function backs(w: Vol, v: Vol, toCam: THREE.Vector3): boolean {
+  const a = w.box, b = v.box, gap = 0.5;
+  if (a.min.x > b.max.x + gap || b.min.x > a.max.x + gap || a.min.z > b.max.z + gap || b.min.z > a.max.z + gap) return false;
+  if (a.max.y <= b.max.y + 0.5) return false;
+  return ((a.min.x + a.max.x) / 2 - (b.min.x + b.max.x) / 2) * toCam.x + ((a.min.z + a.max.z) / 2 - (b.min.z + b.max.z) / 2) * toCam.z < 0;
+}
+
+/**
  * Whether the segment from `o` along unit `d` for `far` passes through a volume's prism (its wall's outline, from its
  * foot to its top): the segment clipped by the outline's edges and the height slab (Cyrus-Beck).
  */
@@ -347,6 +359,9 @@ export class Fader {
             for (let i = 0; i < vs.vols.length; i++) {
               const v = vs.vols[i];
               if (!v || !this.onPath(v.box, far) || !throughPrism(this.from, this.dir, far, v)) continue;
+              // one standing against a taller volume behind it stays: gone, it would bare that one's plain wall and the
+              // empty floor where it stood
+              if (vs.vols.some((w) => w && w !== v && backs(w, v, this.front))) continue;
               const c = cover(o);
               c.vols.add(i);
               for (const j of v.links) c.vols.add(j);

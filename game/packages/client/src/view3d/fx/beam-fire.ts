@@ -306,6 +306,7 @@ class FireParts implements BeamParts {
 export const FIRE_BEAM: BeamLookDef = {
   name: 'fire',
   built: true,
+  front: FRONT_V,
   // Fire's card: white-yellow through orange to deep red, near-black soot; embers rise and live longer
   pal: {
     spH: [4.4, 2.9, 0.9], spC: [1.5, 0.22, 0.04],

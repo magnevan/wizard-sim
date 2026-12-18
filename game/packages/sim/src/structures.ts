@@ -213,7 +213,8 @@ export function castStructure(w: World, src: number, spec: SpellSpec, face: numb
     case 'motes': s.motes[src] = STRUCT.motes; break;
     case 'glyph': case 'lineglyph': {
       const k = spec.shape === 'glyph' ? spawnDevice(w, src, DEVICE.glyph, spec, tx, ty) : spawnDevice(w, src, DEVICE.lineglyph, spec, hx, hy, tx, ty);
-      if (k >= 0) { w.devices.timer[k] = T(STRUCT.glyphArm); w.devices.charges[k] = runesIn(w.devices.els, k); }
+      // one charge an element rune; the snare glyph (Sigil alone) has one
+      if (k >= 0) { w.devices.timer[k] = T(STRUCT.glyphArm); w.devices.charges[k] = Math.max(1, runesIn(w.devices.els, k)); }
       break;
     }
     case 'wand': s.wand[src] = 1; s.weapon[src] = 0; s.wandBorn[src] = w.clock[0]; break;
@@ -368,7 +369,7 @@ export function tickStructures(w: World): void {
       : T(STRUCT.rockLife + STRUCT.rockLifePerEarth * Math.max(0, wl.els[k * N_EL + EL.earth - 1] - 1));
     const life = Math.round((!ice && stackOf(w, wl.owner[k], PU.bedrock) ? base * 2 : base) * lingerLife(w, wl.owner[k]));
     const left = life - (tick - wl.born[k]);
-    if (left <= 0) { w.events.push({ tick, kind: 'burst', who: wl.owner[k], x: (wl.x1[k] + wl.x2[k]) / 2, y: (wl.y1[k] + wl.y2[k]) / 2, amount: 0.5, look: ice ? EL.ice : EL.earth }); wl.type[k] = WALL.none; continue; }
+    if (left <= 0) { w.events.push({ tick, kind: 'burst', who: wl.owner[k], x: (wl.x1[k] + wl.x2[k]) / 2, y: (wl.y1[k] + wl.y2[k]) / 2, amount: 0.5, look: ice ? EL.ice : EL.earth, ev: EV.wallExpired }); wl.type[k] = WALL.none; continue; }
     const crumble = T(ice ? STRUCT.iceMeltAway : STRUCT.rockCrumble);
     if (left < crumble) wl.hp[k] = Math.min(wl.hp[k], (wl.maxHp[k] * left) / crumble);
   }
@@ -387,7 +388,7 @@ export function tickStructures(w: World): void {
         const born = wl.born[oldest];
         for (let k = 0; k < MAX_WALLS; k++) {
           if (!(wl.type[k] === WALL.barrier || wl.type[k] === WALL.curtain) || wl.owner[k] !== i || wl.born[k] !== born) continue;
-          w.events.push({ tick: w.clock[0], kind: 'burst', who: i, x: (wl.x1[k] + wl.x2[k]) / 2, y: (wl.y1[k] + wl.y2[k]) / 2, amount: 0.8, look: EL.shield });
+          w.events.push({ tick: w.clock[0], kind: 'burst', who: i, x: (wl.x1[k] + wl.x2[k]) / 2, y: (wl.y1[k] + wl.y2[k]) / 2, amount: 0.8, look: EL.shield, ev: EV.wallBreak });
           wl.type[k] = WALL.none;
         }
       } else for (let j = 0; j < s.ward.length; j++) if (s.wardBy[j] === i && s.ward[j] !== WARD.stone) s.ward[j] = WARD.none;

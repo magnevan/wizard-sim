@@ -217,6 +217,8 @@ export class EarthGround {
   private jets: DustMesh[] = [];
   private veils: DustMesh[] = [];
   private marks: GroundDecal[] = [];
+  /** The dust's shapes, each shared by several DustMeshes. */
+  private grids: THREE.BufferGeometry[];
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private e = new THREE.Euler(); private v = new THREE.Vector3(); private s = new THREE.Vector3();
   private ax = new THREE.Vector3(); private q2 = new THREE.Quaternion();
 
@@ -227,7 +229,7 @@ export class EarthGround {
     this.chips = new THREE.InstancedMesh(rockGeometry(57, 0, [1, 0.8, 0.9], 2), stoneMaterial(0.5), CHIP_CAP);
     this.fists = new THREE.InstancedMesh(rockGeometry(1003, 1), stoneMaterial(0.6), FIST_CAP);
     for (const im of [this.tiles, this.spines, this.chips, this.fists]) { im.castShadow = true; im.frustumCulled = false; im.count = 0; this.meshes.add(im); }
-    const torus = paramGrid(48, 10), tube = paramGrid(48, 10), col = paramGrid(32, 20), veil = paramGrid(64, 16);
+    const [torus, tube, col, veil] = this.grids = [paramGrid(48, 10), paramGrid(48, 10), paramGrid(32, 20), paramGrid(64, 16)];
     for (let i = 0; i < 4; i++) {
       const r = sandy(new DustMesh(RING, torus, { uC: { value: new THREE.Vector3() }, uFront: { value: 1 }, uT: { value: 0 }, uLife: { value: 1 }, uTube: { value: 0.3 } }, { freq: 2.1, body: 0.06, order: 2 }));
       const b = sandy(new DustMesh(RIBBON, tube, { uC: { value: new THREE.Vector3() }, uU: { value: new THREE.Vector2(1, 0) }, uLen: { value: 1 }, uFront: { value: 1 }, uT: { value: 0 }, uLife: { value: 1 }, uTube: { value: 0.3 }, uLineT: { value: Q.line } }, { freq: 2.2, body: 0.06, order: 2 }));
@@ -569,5 +571,6 @@ export class EarthGround {
     for (const im of [this.tiles, this.spines, this.chips, this.fists]) { im.geometry.dispose(); (im.material as THREE.Material).dispose(); }
     for (const d of [...this.rings, ...this.ribbons, ...this.columns, ...this.jets, ...this.veils]) d.dispose();
     for (const d of this.marks) d.dispose();
+    for (const g of this.grids) g.dispose();
   }
 }

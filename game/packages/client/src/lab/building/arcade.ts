@@ -177,11 +177,11 @@ function hood(f: Frame, shape: P2[]): Face[] {
  * arm with a diagonal brace, a short rod down to the lantern's finial, a pyramid cap over a flared brim, iron corner
  * bars round glass lit from inside (its own pane picture on each face: uv 0..1), an iron floor plate on a gilt band, a
  * gilt knob at the arm's end, and its warm light on the wall round it ('glow'). On the wall at `t` of frame `f`, standing out toward `w` (1: +t), its glass's middle at
- * `zc` and `s` in from the face. It stands about 0.7 m out of the wall and reaches 0.9 m above `zc` (LAMP.top keeps
+ * `zc` and `s` in from the face, its bay `room` either side of it. It stands about 0.7 m out of the wall and reaches 0.9 m above `zc` (LAMP.top keeps
  * it 0.1 m under the vault's springing) and 0.4 m below it.
  */
 export const LAMP = { out: 0.42, glass: 0.18, tall: 0.25, cap: 0.27, capTall: 0.28, arm: 0.72, top: 1.0 };
-function wallLantern(f: Frame, t: number, w: 1 | -1, zc: number, s: number): { iron: Face[]; lit: Face[]; gilt: Face[]; glow: Face } {
+function wallLantern(f: Frame, t: number, w: 1 | -1, zc: number, s: number, room = 0.9): { iron: Face[]; lit: Face[]; gilt: Face[]; glow: Face } {
   const L = LAMP, T = (a: number) => t + a * w, bx = (a0: number, a1: number, z0: number, z1: number, h: number) => box(f, Math.min(T(a0), T(a1)), Math.max(T(a0), T(a1)), z0, z1, s - h, s + h);
   const c = L.out, g = L.glass, za = zc + L.arm, iron: Face[] = [], gilt: Face[] = [];
   const lit = bx(c - g, c + g, zc - L.tall, zc + L.tall, g).map((fc): Face => ({ ...fc, uv: [[0, 0], [1, 0], [1, 1], [0, 1]] }));
@@ -197,8 +197,9 @@ function wallLantern(f: Frame, t: number, w: 1 | -1, zc: number, s: number): { i
   gilt.push(...bx(c - g - 0.03, c + g + 0.03, zc - L.tall, zc - L.tall + 0.04, g + 0.03));     // the band under the glass
   gilt.push(...bx(c - 0.035, c + 0.035, zc + L.tall + L.capTall - 0.06, zc + L.tall + L.capTall + 0.02, 0.035));   // the finial
   gilt.push(...bx(c + 0.04, c + 0.12, za - 0.01, za + 0.07, 0.04));                            // the arm's knob
-  // its light on the wall: a square of the glow picture 1.8 m across, a hair off the stone, round the glass
-  const G = 0.9, P = (a: number, z: number, i: number) => at(f, [T(a), z], i);
+  // its light on the wall: a square of the glow picture up to 1.8 m across (no wider than its bay, `room` either side,
+  // so it never hangs past the passage's face or doubles over the next one's), a hair off the stone, round the glass
+  const G = Math.min(0.9, room), P = (a: number, z: number, i: number) => at(f, [T(a), z], i);
   const glow: Face = { pts: [P(0.012, zc - G, s - G), P(0.012, zc - G, s + G), P(0.012, zc + G, s + G), P(0.012, zc + G, s - G)], out: [f.d[0] * w, f.d[1] * w, 0], uv: [[0, 0], [1, 0], [1, 1], [0, 1]] };
   return { iron, lit, gilt, glow };
 }
@@ -340,7 +341,7 @@ export function withArches(v: Volume, doc: Building, cut: { walls: Face[]; parts
       if (c.p.lamps) for (let k = 0; k < n; k++) {
         const s = (k + 0.5) * gap;
         // a wall lantern on each side wall between the ribs: an iron bracket, lit glass, a cap (wallLantern)
-        for (const [t, w] of [[c.t0, 1], [c.t1, -1]] as const) { const l = wallLantern(f, t, w, zl, s); add(key, 'iron', l.iron); add(key, 'lit', l.lit); add(key, 'frame', l.gilt); add(key, 'glow', [l.glow]); }
+        for (const [t, w] of [[c.t0, 1], [c.t1, -1]] as const) { const l = wallLantern(f, t, w, zl, s, gap / 2); add(key, 'iron', l.iron); add(key, 'lit', l.lit); add(key, 'frame', l.gilt); add(key, 'glow', [l.glow]); }
       }
     }
     for (const [fr, sh] of [[f, shape], [g, far]] as const) {

@@ -165,7 +165,7 @@ disc('G', (165, -104), 36, only='ARG'); disc('K', (165, -104), 24, only='G')
 # the campus: placeholders for the academy's buildings, and the pylons
 # the north road's two halls, west of it either side of the road to the yard: real buildings from the kit (the objects
 # hall-1 and hall-2); the one south of the yard road is low, as the camera looks north over it onto the road
-HALLS = [(-36, -146, 24, 24), (-36, -102, 24, 22)]   # (the lodge south of the road set 6 u back from it: low and set back on the camera side, S-02)
+HALLS = [(-36, -146, 24, 24), (-36, -102, 24, 22)]   # (the lodge south of the road stands back from it behind its bed: low and set back on the camera side)
 for x, y, w_, h_ in HALLS: rect('k', x, y, x + w_, y + h_, only='A')
 # (only the far west's blocks are still stand-ins, left for the second half's build (M5); every block within sight of
 # the slice's walks is a range below, and test_stand_in_route.py keeps it so: why: code/2026-12-17-stand-in-blocks-warn)
@@ -311,8 +311,8 @@ objects = [
     {'kind': 'fence', 'id': 'wall-shore', 'name': "a field wall along the shore walk's east side", 'style': 'field',
      'pts': [[cx(398.5), cy(14)], [cx(399), cy(-36)]]},
     # (east of x 110: the court place's rectangle ends there and compose drops district objects inside it; the north
-    # corner is the junction's fillet, so both lamps stand on the south side, the bench between them; each on the
-    # road's verge, under compile's LAMP_VERGE)
+    # corner is the junction's fillet, so both lamps stand on the south side, the bench between them; the lamps on the
+    # road's paving, inside compile's LAMP_VERGE)
     {'kind': 'vignette', 'id': 'lamp-junction-w', 'piece': 'dress.lamp', 'at': [cx(112), cy(-44.2)], 'front': 'N', 'name': "a lamp at walk A's junction with the cistern road, west"},
     {'kind': 'vignette', 'id': 'lamp-junction-e', 'piece': 'dress.lamp', 'at': [cx(122), cy(-48.2)], 'front': 'N', 'name': "a lamp at walk A's junction with the cistern road, east"},
     {'kind': 'vignette', 'id': 'bench-junction', 'piece': 'dress.bench', 'at': [cx(117), cy(-43.5)], 'front': 'N', 'name': "a bench at walk A's junction, facing the road"},

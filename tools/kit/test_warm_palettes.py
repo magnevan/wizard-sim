@@ -1,7 +1,7 @@
 """Every laid paving style sits in the warm stone family: its stones' mean colour leans red over blue by WARM (as a
 share of its brightness) and red over green by RED_OVER_GREEN, so no paving reads grey-blue or green-grey under the golden
-grade (the coast setts and the court's ruin path on the 2026-12-18 walk). The drill yard's setts are a deliberate mix
-of warm brown and cool grey (code/2026-12-17-battery-setts) and are left out. why: code/2026-12-18-clear-of-the-rail
+grade. Left out, as deliberate mixes: the drill yard's setts, warm brown and cool grey (code/2026-12-17-battery-setts),
+and the battery's mauve-tan sandstone setts (code/2026-12-18-warm-stone-shade). why: code/2026-12-18-clear-of-the-rail
 
   python tools/kit/test_warm_palettes.py
 """
@@ -12,7 +12,7 @@ import stone_styles  # noqa: E402
 
 WARM = 0.2        # (mean R - mean B) / mean brightness, at least
 RED_OVER_GREEN = 6   # mean R - mean G, at least (a stone, not moss)
-MIXED = {'setts'}
+MIXED = {'setts', 'sandsetts'}
 
 
 class WarmPalettes(unittest.TestCase):

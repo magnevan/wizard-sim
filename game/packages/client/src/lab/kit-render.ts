@@ -1466,7 +1466,7 @@ const PLANT_PARTS: Record<string, Recipe & { box?: [number, number, number] }> =
   'plant-topiary': { kind: 'cone', h: 1.2, r: 0.3 }, 'plant-cypress': { kind: 'cone', h: 1.7, r: 0.26 },
   'plant-flowers': { kind: 'bed', w: 0.7, d: 0.7, h: 0.45, back: 0, blooms: ['pink', 'blue', 'lilac'] },
   'plant-blossom': { kind: 'bush', r: 0.42, pal: ['green', 'gold'], bloom: { pal: 'pink', amount: 0.8 } },
-  // a clipped lemon tree on a bare stem, its round head dotted with fruit (the court's tubs, 2026-12-18), and a pot of lavender
+  // a clipped lemon tree on a bare stem, its round head dotted with fruit, in a stone planter box (the court's tubs), and a pot of lavender
   'plant-citrus': { kind: 'tree', h: 2.0, r: 0.55, pal: ['deep', 'green'], bloom: { pal: 'yellow', amount: 0.9, size: 0.055, drifts: 6 }, box: [0.75, 0.75, 0.6] },
   'plant-lavender': { kind: 'bed', w: 0.7, d: 0.7, h: 0.5, back: 0, pal: ['sage'], spikes: ['lavender'] },
 };

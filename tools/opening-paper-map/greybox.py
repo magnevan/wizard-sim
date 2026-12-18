@@ -296,6 +296,13 @@ objects = [
     {'kind': 'setpiece', 'id': 'bend-beacon', 'piece': 'setpiece.road-beacon', 'at': [cx(374), cy(-122)], 'front': 'W', 'name': "the beacon at walk B's bend"},
     # walk A's cue at the gorge bridge, seen from the main gate (pin p4): a bell tower at the bridge's east head
     {'kind': 'setpiece', 'id': 'bridge-tower', 'piece': 'setpiece.bridge-tower', 'at': [cx(252), cy(-72)], 'front': 'S', 'name': 'the tower at the gorge bridge'},
+    # its open arches are a gate (kit.json gateway: compile's lone-gateway): a garden wall runs from each flank, west to the
+    # gorge's rim and east along the plateau, so the tower stands as the gate of the walled lawn north of the road, not as
+    # two lone piers on the path (walk-2026-12-18b gap 8, A-11; why: code/2026-12-18-inlay-bands)
+    {'kind': 'fence', 'id': 'wall-bridge-tower-w', 'name': "the bridge tower's garden wall, west to the gorge", 'style': 'garden',
+     'pts': [[cx(237), cy(-72)], [cx(252), cy(-72)]]},
+    {'kind': 'fence', 'id': 'wall-bridge-tower-e', 'name': "the bridge tower's garden wall, east along the plateau", 'style': 'garden',
+     'pts': [[cx(252), cy(-72)], [cx(280), cy(-72)]]},
     # dressing in the meadows the walks cross (2026-12-15 Meshy batch): something to look at in the long open runs
     {'kind': 'setpiece', 'id': 'meadow-ruin', 'piece': 'setpiece.meadow-ruin', 'at': [cx(345), cy(-160)], 'front': 'S', 'name': "a ruined tower in the meadow under the battery's wall"},
     {'kind': 'vignette', 'id': 'wayside-shrine', 'piece': 'dress.wayside-shrine', 'at': [cx(308), cy(-66)], 'front': 'N', 'name': 'a wayside shrine above the road down to the infirmary'},
@@ -315,7 +322,7 @@ objects = [
     # road's paving, inside compile's LAMP_VERGE)
     {'kind': 'vignette', 'id': 'lamp-junction-w', 'piece': 'dress.lamp', 'at': [cx(112), cy(-44.2)], 'front': 'N', 'name': "a lamp at walk A's junction with the cistern road, west"},
     {'kind': 'vignette', 'id': 'lamp-junction-e', 'piece': 'dress.lamp', 'at': [cx(122), cy(-48.2)], 'front': 'N', 'name': "a lamp at walk A's junction with the cistern road, east"},
-    {'kind': 'vignette', 'id': 'bench-junction', 'piece': 'dress.bench', 'at': [cx(117), cy(-43.5)], 'front': 'N', 'name': "a bench at walk A's junction, facing the road"},
+    {'kind': 'vignette', 'id': 'bench-junction', 'piece': 'dress.bench', 'at': [cx(117), cy(-46.1)], 'front': 'N', 'name': "a bench at walk A's junction, facing the road"},   # (on the paving's edge, as the lamps: on the verge it read as a seat dumped on the lawn, A-08)
     {'kind': 'vignette', 'id': 'bench-shore', 'piece': 'dress.bench', 'at': [cx(394.5), cy(-5)], 'front': 'W', 'name': "a bench where the shore walk widens, facing the road"},
 ]
 # the pull-out test's lookouts (the client's ?lookout=; docs/decisions/design/2026-12-10-camera-pulls-out-at-lookouts.md):

@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { GROUND_GLSL, setJointWeeds } from './kit-ground';
 import { STONE_STYLES } from './stone-styles';
 
-type Stone = { m: string; h: number; q: number[][]; r: number; c: number[]; t: number; a: number; b: number; w?: number; x?: number };
+type Stone = { m: string; h: number; q: number[][]; r: number; c: number[]; t: number; a: number; b: number; w?: number; x?: number; k?: number };
 /** How a material's stones are painted (tess_proof.py LAY). */
 type MatPaint = { pal: number[][]; jointc: number[]; tone: number; bevel: number; joint: number; grain: number; sheet: string; look?: number[] };
 type Layout = { v: number; mats: Record<string, MatPaint>; stones: Stone[] };
@@ -27,7 +27,11 @@ const sheetUrls = import.meta.glob<string>(['../../../../content/generated/textu
 const SHEETS = Object.values(import.meta.glob<Record<string, Sheet>>('../../../../content/generated/textures/src/stones.json', { eager: true, import: 'default' }))[0] ?? {};
 
 const PER = 8, ROW = 128, MAXV = 12, CELL = 0.5, CANDS = 8;
-const MORTAR = 0.012;   // u: added to each joint, so it reads at the game camera
+const MORTAR = 0.012;
+// inlays (tess_layout.py inlays(), #281): a stone's kind k packed into its table row's last value as k * INLAY_K, and the
+// sRGB colours its kinds are painted: a band's pale dressed limestone (the kerbs' family) and a medallion's warm boss
+const INLAY_K = 32768, INLAY_BAND = [222, 204, 176], INLAY_BOSS = [182, 128, 84];
+const v3 = (c: number[]) => { const k = new THREE.Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace); return `vec3(${k.r.toFixed(4)}, ${k.g.toFixed(4)}, ${k.b.toFixed(4)})`; };   // u: added to each joint, so it reads at the game camera
 /** The materials laid stone by stone, in the order the shader numbers them. */
 export const STONE_MATS = ['road', 'cobble', 'weathered', ...Object.keys(STONE_STYLES)];
 /** Each laid material's sheet of painted stones (textures/src/stones-<sheet>.png; tess_proof.py LAY's `sheet`). */
@@ -122,8 +126,8 @@ export async function loadStones(scene: string, server = false): Promise<boolean
   const rows = Math.ceil(st.length / ROW), tab = new Float32Array(ROW * PER * rows * 4);
   st.forEach((s, i) => {
     const o = ((Math.floor(i / ROW) * ROW * PER) + (i % ROW) * PER) * 4;
-    // (the last value packs the corner count, the material * 32 and the wear, in 32 steps, * 1024)
-    tab.set([s.c[0], s.c[1], Math.cos(s.t), Math.sin(s.t), s.a, s.b, s.r, s.q.length + 32 * STONE_MATS.indexOf(s.m) + 1024 * Math.round((s.w ?? 0) * 31)], o);
+    // (the last value packs the corner count, the material * 32, the wear, in 32 steps, * 1024 and an inlay's kind * 32768)
+    tab.set([s.c[0], s.c[1], Math.cos(s.t), Math.sin(s.t), s.a, s.b, s.r, s.q.length + 32 * STONE_MATS.indexOf(s.m) + 1024 * Math.round((s.w ?? 0) * 31) + INLAY_K * (s.k ?? 0)], o);
     s.q.forEach((p, k) => { tab[o + 8 + k * 2] = p[0]; tab[o + 9 + k * 2] = p[1]; });
   });
   const tabT = new THREE.DataTexture(tab, ROW * PER, rows, THREE.RGBAFormat, THREE.FloatType);
@@ -335,7 +339,7 @@ ${fray ? `    ground = mix(stTile, ground, fz);
 ` : ''}    diffuseColor.rgb = ground;
     float sw = 0.0, fs = 0.0;
     if (bestI >= 0.0) {
-      sw = floor(stTx(bestI, 1).w / 1024.0) / 31.0;
+      sw = mod(floor(stTx(bestI, 1).w / 1024.0), 32.0) / 31.0;
       fs = max(smoothstep(0.08, 0.35, sw), ${FZ});
       float ch = (stNoise(p * 9.0 + bestI) - 0.4) * (0.025 + 0.09 * sw) * stLk.w;          // chipped, uneven rims: more on worn stones
       ch += smoothstep(0.7, 1.05, wf + (gN - 0.5) * 0.7) * 0.3 * stLk2.x;                  // grass growing over them toward the lawn
@@ -363,7 +367,7 @@ ${fray ? `    ground = mix(stTile, ground, fz);
     }${!weath ? paint(false) : fray ? `
     // worn here? (the field's G channel: only the fraying paving's own wear)
     float wf = textureLod(stWear, (p - stGridO) / (${CELL.toFixed(2)} * stGridN), 0.0).g;
-    if (wf > 0.2 || (bestI >= 0.0 && floor(stTx(bestI, 1).w / 1024.0) / 31.0 > 0.08)) {${ground}${paint(true)}
+    if (wf > 0.2 || (bestI >= 0.0 && mod(floor(stTx(bestI, 1).w / 1024.0), 32.0) / 31.0 > 0.08)) {${ground}${paint(true)}
     } else {${paint(false)}
     }` : `
     float wf = textureLod(stWear, (p - stGridO) / (${CELL.toFixed(2)} * stGridN), 0.0).r;${ground}${paint(true)}`}
@@ -393,6 +397,9 @@ const PAINT_W = (matId: number, SHEET: Sheet, fray: boolean, FS: string) => { co
       vec3 gr = tex / max(stMean[cellN], vec3(0.01));${weath && !fray ? `
       gr = mix(vec3(dot(gr, vec3(0.3, 0.59, 0.11))), gr, 0.35);   // (the sheet's grain mostly in value, not hue: no teal cast; why: code/2026-12-16-calmer-roads)` : ''}
       col *= 1.0 + (gr - 1.0) * stK.z;
+      // an inlay's stone (tess_layout.py inlays(): k 1 a band's pale dressed stone, k 2 a medallion's warm boss), its grain kept faint
+      float inl = floor(h1.w / ${INLAY_K.toFixed(1)});
+      if (inl > 0.5) col = (inl > 1.5 ? ${v3(INLAY_BOSS)} : ${v3(INLAY_BAND)}) * (1.0 + (lum - 1.0) * 0.5) * (1.0 + (gr - 1.0) * 0.3);
       col *= 1.0 + 0.07 * (stNoise(p / 1.6) * 2.0 - 1.0);   // broad, soft change over the ground
       // the joint, and the bevel: depth into the stone, rounded over across stK.y
       // (the joint a little wider than the cut's, so it reads at the game camera as the proof's does)
@@ -460,6 +467,9 @@ const PAINT_P = (mat: number, SHEET: Sheet) => { const weath = false, fray = fal
       vec3 gr = tex / max(stMean[cellN], vec3(0.01));${weath && !fray ? `
       gr = mix(vec3(dot(gr, vec3(0.3, 0.59, 0.11))), gr, 0.35);   // (the sheet's grain mostly in value, not hue: no teal cast; why: code/2026-12-16-calmer-roads)` : ''}
       col *= 1.0 + (gr - 1.0) * stK.z;
+      // an inlay's stone (tess_layout.py inlays(): k 1 a band's pale dressed stone, k 2 a medallion's warm boss), its grain kept faint
+      float inl = floor(h1.w / ${INLAY_K.toFixed(1)});
+      if (inl > 0.5) col = (inl > 1.5 ? ${v3(INLAY_BOSS)} : ${v3(INLAY_BAND)}) * (1.0 + (lum - 1.0) * 0.5) * (1.0 + (gr - 1.0) * 0.3);
       col *= 1.0 + 0.07 * (stNoise(p / 1.6) * 2.0 - 1.0);   // broad, soft change over the ground
       // the joint, and the bevel: depth into the stone, rounded over across stK.y
       // (the joint a little wider than the cut's, so it reads at the game camera as the proof's does)

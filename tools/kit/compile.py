@@ -1976,7 +1976,11 @@ def compile_scene(sc):
                             px, py = ex + ux * sg * o_ + dx_ * along_, ey + uy * sg * o_ + dy_ * along_
                             paved = any(abs(T[c_]['h'] - h) < 1e-6 and T[c_]['mat'] not in LAWN_MATS and T[c_]['mat'] != 'water' and u_.buffer(1e-6).contains(Point(px, py))
                                         for c_, u_ in floor_u.items())     # (a street lamp stands on paving: off-path)
-                            if paved and ok_at(px, py): put(rule['lamp'], px, py, h, math.atan2(dy_, dx_), on_floor=True, post=True)
+                            # (clear of what already stands there: the flight's planters, another flight's lamps)
+                            near = any(not b.get('up') and 'x2' not in b and abs(b.get('h', 0) - h) < 0.3 and str(b['p']).startswith(('dress.', 'vignette.'))
+                                       and math.hypot(b['x'] - px * G, b['y'] - py * G) < (KIT['pieces'].get(b['p'], {}).get('footprint', [1, 1])[0] + KIT['pieces'][rule['lamp'][0]]['footprint'][0]) / 2
+                                       for b in inst)
+                            if paved and not near and ok_at(px, py): put(rule['lamp'], px, py, h, math.atan2(dy_, dx_), on_floor=True, post=True)
                         if len(inst) - n0 < 2: del inst[n0:]
             elif rule.get('at') == 'square-corner':    # an open square's corners: a shade tree in a tub, a bench, lavender
                 # {at: square-corner, mats: [floor mats], edges: [edge kinds], min_side (cells), angle: [min, max] (deg, the
@@ -2007,6 +2011,7 @@ def compile_scene(sc):
                     return False
                 def put_free(pieces, px, py, h, rot, scale=None):
                     """put, on the floor, then taken back if it stands on what is there: whether it stands."""
+                    if not ok_at(px, py): return False      # (in scope, off every flight's path and out of the ways)
                     n0 = len(inst)
                     put(pieces, px, py, h, rot, on_floor=True)
                     if len(inst) == n0: return False
@@ -2060,7 +2065,7 @@ def compile_scene(sc):
                                 if nx_ * bx_ + ny_ * by_ < 0: nx_, ny_ = -nx_, -ny_
                                 seat_half = max(KIT['pieces'][p_]['footprint'][0] for p_ in rule['seat']) * (sc_ or 1) / 2 / G
                                 tree_half = KIT['pieces'][inst[n0]['p']]['footprint'][0] * inst[n0].get('scale', 1) / 2 / G
-                                sa = along_ + tree_half + 0.3 + seat_half
+                                sa = along_ + tree_half + 0.6 + seat_half
                                 sd = rule.get('seat_out', 1.1)
                                 put_free(rule['seat'], C[0] + ua[0] * sa + nx_ * sd, C[1] + ua[1] * sa + ny_ * sd, h, math.atan2(ny_, nx_), sc_)
                                 for p_a, uu, dd in ((sa + seat_half + 0.75, ua, sd), (along_ + tree_half + 0.9, ub, None)):
@@ -2084,7 +2089,7 @@ def compile_scene(sc):
                                 seat_half = max(KIT['pieces'][p_]['footprint'][0] for p_ in rule['seat']) * (sc_ or 1) / 2 / G
                                 sd = rule.get('seat_out', 1.1)
                                 for sg in (-1, 1):
-                                    a_ = sg * (tree_half + 0.3 + seat_half)
+                                    a_ = sg * (tree_half + 0.6 + seat_half)
                                     put_free(rule['seat'], Mx + ux_ * a_ + nx_ * sd, My + uy_ * a_ + ny_ * sd, h, math.atan2(ny_, nx_), sc_)
             elif rule.get('along') == 'arcade':    # an arcade's front on a square: tubs and benches in front of its piers
                 # {along: arcade, out (m, the face to a piece's middle), every (piers), put: [pieces], seat: [pieces],

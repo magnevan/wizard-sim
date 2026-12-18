@@ -2,14 +2,14 @@
  "schema": 1,
  "name": "court-mass-arm",
  "cell": 1.2,
- "notes": "Court massing (2026-12-18): a wing of the court, one range deep: a 2-storey range with a 1-storey arcade along its front (plan +y, the square), its end bays a storey lower. Stood with its own length; the ends keep their size.",
+ "notes": "Court massing (2026-12-18, scale pass): a wing of the court, one range deep: a 3-storey range with an arcade along its front (plan +y, the square), its end bays a storey lower. Stood with its own length; the ends keep their size.",
  "range": {
   "stretch": [
    -7,
    7
   ],
   "storey": 3.4,
-  "storeys": 2,
+  "storeys": 3,
   "main": [
    "m"
   ]
@@ -21,23 +21,23 @@
    "poly": [
     [
      -7,
-     -2.5
+     -3.5
     ],
     [
      7,
-     -2.5
+     -3.5
     ],
     [
      7,
-     1
+     1.5
     ],
     [
      -7,
-     1
+     1.5
     ]
    ],
    "base": 0,
-   "top": 6.8,
+   "top": 10.2,
    "roof": {
     "kind": "hip",
     "pitch": 45,
@@ -59,23 +59,23 @@
    "poly": [
     [
      -10,
-     -2.5
+     -3.5
     ],
     [
      -7,
-     -2.5
+     -3.5
     ],
     [
      -7,
-     1
+     1.5
     ],
     [
      -10,
-     1
+     1.5
     ]
    ],
    "base": 0,
-   "top": 4.2,
+   "top": 7.6,
    "roof": {
     "kind": "hip",
     "pitch": 45,
@@ -97,23 +97,23 @@
    "poly": [
     [
      7,
-     -2.5
+     -3.5
     ],
     [
      10,
-     -2.5
+     -3.5
     ],
     [
      10,
-     1
+     1.5
     ],
     [
      7,
-     1
+     1.5
     ]
    ],
    "base": 0,
-   "top": 4.2,
+   "top": 7.6,
    "roof": {
     "kind": "hip",
     "pitch": 45,
@@ -135,23 +135,23 @@
    "poly": [
     [
      -10,
-     1
+     1.5
     ],
     [
      10,
-     1
+     1.5
     ],
     [
      10,
-     2.5
+     4
     ],
     [
      -10,
-     2.5
+     4
     ]
    ],
    "base": 0,
-   "top": 4.2,
+   "top": 4.5,
    "roof": {
     "kind": "flat",
     "pitch": 45,

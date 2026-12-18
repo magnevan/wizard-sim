@@ -75,7 +75,7 @@ const SHOTS: Record<string, Shot> = {
   // walk's three (the last bend above the infirmary, the harbor stair's head, the ward line's back gate)
   'lookout-plaza': { wiz: [[103, 61], [105, 61.8]], gob: [], face: 0.75 },
   'lookout-infirmary': { room: 'district', wiz: [[570, 244], [572, 244.8]], gob: [], face: 0.75 },
-  'lookout-harbor': { room: 'district', wiz: [[188, 262], [190, 262.8]], gob: [], face: 0.75 },
+  'lookout-harbor': { room: 'district', wiz: [[158, 262], [160, 262.8]], gob: [], face: 0.75 },
   'lookout-ward': { room: 'district', wiz: [[310, 144], [312, 144.8]], gob: [], face: 0.25 },
   // the infirmary's lawn by the beds (the grass: kit-ground.ts), one wizard standing on it
   infirmary: { room: 'infirmary', wiz: [[150, 70], [152, 70.8]], gob: [], face: 0.75 },

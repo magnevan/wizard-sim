@@ -330,13 +330,16 @@ export function withArches(v: Volume, doc: Building, cut: { walls: Face[]; parts
     holes[c.wall].push(shape); holes[c.far].push(far);
     // the tunnel: its sides and vault, from the near face to the far one (the sides, to the springing, stay in the game's
     // cutaway; the vault goes with the volume)
-    for (let k = 1; k < m; k++) { const p = shape[k], q = shape[(k + 1) % m]; add(key, 'wall', [{ pts: [at(f, p), at(f, q), at(f, q, depth(q[0])), at(f, p, depth(p[0]))], out: inward(f, p, q) }], p[1] <= zs + 1e-6 && q[1] <= zs + 1e-6); }
+    for (let k = 1; k < m; k++) { const p = shape[k], q = shape[(k + 1) % m]; add(key, 'wall', [{ pts: [at(f, p), at(f, q), at(f, q, depth(q[0])), at(f, p, depth(p[0]))], out: inward(f, p, q) }], p[1] <= zs + 1e-6 && q[1] <= zs + 1e-6 && Math.abs(q[0] - p[0]) < 1e-6); }   // (a side: upright; a flat head's soffit is the vault)
     if (c.p.impost) for (const [t, s] of [[c.t0, -1], [c.t1, 1]] as const) add(key, 'wall', box(f, s < 0 ? t - 0.2 : t - 0.06, s < 0 ? t + 0.06 : t + 0.2, zs - 0.18, zs, -0.06, depth(t) + 0.06), true);
     // the cutaway: the passage's two side walls as solid piers to the springing, PIER thick (an order's reach past its
     // shafts) and a hair in from both faces (0.1 m), so they show only once the volume round them has faded
     // (each pier's face on the way is the tunnel's side, above; and none underneath)
-    const T = PIER + ORDER * (c.p.orders ?? 0), dIn = (t: number) => depth(t) - 0.1;
-    for (const [a, b, way] of [[c.t0 - T, c.t0, 3], [c.t1, c.t1 + T, 2]] as const) add(key, 'wall', box(f, a, b, v.base, zs - 0.18, 0.1, Math.min(dIn(a), dIn(b))).filter((fc, i) => i !== way && i !== 5), true);
+    // (kept 0.1 m inside the wall's ends, so a passage near a corner doesn't push one out of the building)
+    const pier = PIER + ORDER * (c.p.orders ?? 0), dIn = (t: number) => depth(t) - 0.1, zp = c.p.impost ? zs - 0.18 : zs;
+    for (const [t0, t1, way] of [[Math.max(0.1, c.t0 - pier), c.t0, 3], [c.t1, Math.min(f.len - 0.1, c.t1 + pier), 2]] as const) {
+      if (t1 - t0 >= 0.2) add(key, 'wall', box(f, t0, t1, v.base, zp, 0.1, Math.min(dIn(t0), dIn(t1))).filter((fc, i) => i !== way && i !== 5), true);
+    }
     // a grand entrance: ribs down the tunnel and lamps between them (on the near face's frame), archivolts on both faces
     const deep = Math.min(c.d0, c.d1);
     if (c.p.ribs && c.p.ribs >= 1 && deep > 2 * RIB_D) {

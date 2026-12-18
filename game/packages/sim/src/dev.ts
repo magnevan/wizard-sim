@@ -11,11 +11,16 @@ import type { Mode } from './mode';
 import { openPortals } from './waves';
 import { openGates, restartRun } from './survive';
 import { AI, GUARD_NAME, KIND, MAX_PORTALS, MAX_SEATS, PHASE_ENC, runeMax, type World } from './world';
-import { spawnEnemy } from './spawn';
+import { spawnAlly, spawnEnemy } from './spawn';
 import { GUARD_EL, conjureGuard } from './guards';
 
 export function devSpawnEnemy(w: World, arch: number, x: number, y: number): number {
   return spawnEnemy(w, arch, x, y);
+}
+
+/** An ally (the soldier) at (x, y): the tools panel's "Spawn ally". */
+export function devSpawnAlly(w: World, arch: number, x: number, y: number): number {
+  return spawnAlly(w, arch, x, y);
 }
 
 export function devRefillRunes(w: World, seat: number): void {

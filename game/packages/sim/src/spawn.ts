@@ -1,5 +1,5 @@
 /**
- * The one way an enemy enters the world. Every director (waves, Survive, the battery, the yard, dev tools) calls
+ * The one way an enemy (or an ally) enters the world. Every director (waves, Survive, the battery, the yard, dev tools) calls
  * this, so a new per-enemy column or setup rule is written once, here, and can't be missed in one of them.
  */
 import { ARCHETYPES } from './archetypes';
@@ -20,9 +20,23 @@ export interface EnemyOpts {
 
 /** Spawns an enemy of archetype `arch` at (x, y) in the first free slot. Returns the slot, or -1 when full or `arch` is no enemy. */
 export function spawnEnemy(w: World, arch: number, x: number, y: number, o: EnemyOpts = {}): number {
+  return spawnFighter(w, KIND.enemy, TEAM.enemies, arch, x, y, o);
+}
+
+/**
+ * Spawns an ally of archetype `arch` (one with a `sight`, the soldier) at (x, y): on the wizards' side, so enemies go
+ * for it as for a wizard, and your heals and your friendly fire reach it as they reach your partner. It fights with its
+ * archetype's attack (enemies.ts) and dies like an enemy. Returns the slot, or -1.
+ */
+export function spawnAlly(w: World, arch: number, x: number, y: number, o: EnemyOpts = {}): number {
+  if (!ARCHETYPES[arch]?.sight) return -1;
+  return spawnFighter(w, KIND.ally, TEAM.players, arch, x, y, o);
+}
+
+function spawnFighter(w: World, kind: number, team: number, arch: number, x: number, y: number, o: EnemyOpts): number {
   const a = ARCHETYPES[arch];
   if (!a || arch === 0) return -1;
-  const i = spawnBody(w, -1, KIND.enemy, TEAM.enemies, x, y, o.hp ?? a.hp * (o.hpMult ?? 1), o.r ?? a.radius);
+  const i = spawnBody(w, -1, kind, team, x, y, o.hp ?? a.hp * (o.hpMult ?? 1), o.r ?? a.radius);
   if (i < 0) return -1;
   const b = w.bodies;
   b.arch[i] = arch;

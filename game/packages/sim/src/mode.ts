@@ -69,7 +69,9 @@ export interface EnemyRules {
   holdFace?(w: World, i: number): number | undefined;
   /** Enemy i walks to a spot and stands there, doing nothing (the yard's sparring soldiers, waiting their turn). */
   restAt?(w: World, i: number): [number, number] | undefined;
-  /** Who enemy i goes for, before the nearest wizard (-1: nobody in particular). */
+  /** Where ally i stands while no enemy is in its sight (a guard's post); undefined: it stands where it is. */
+  allyPost?(w: World, i: number): [number, number] | undefined;
+  /** Who enemy i goes for, before the nearest wizard or ally (-1: nobody in particular). */
   target?(w: World, i: number): number;
   /** Where an archer stands against target t. */
   standoff?(w: World, i: number, t: number): [number, number] | undefined;

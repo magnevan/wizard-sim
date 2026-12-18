@@ -70,6 +70,20 @@ describe('gate passages', () => {
     const solid = walkSolids(v, d)!;
     expect(solid).toHaveLength(2);
   });
+  it('a grand entrance adds archivolts and shafts on both faces, ribs and lamps inside, and still walks the same', () => {
+    const v = gate(); v.poly = [[0, 0], [5, 0], [5, 8], [0, 8]]; v.passages![0] = { ...v.passages![0], orders: 2, ribs: 2, lamps: true };
+    const d = doc(v), r = withArches(v, d, cutOpenings(v, d, shell(v, 1, d.volumes).walls)), parts = r.parts.filter((p) => p.key === 'g:g1');
+    const faces = (mat: string) => parts.filter((p) => p.mat === mat).flatMap((p) => p.faces);
+    // the capitals (gilt, both faces): two orders, two sides, two faces, six faces a box; the lamps' bodies: four ribs' gaps, two walls
+    expect(faces('frame').length).toBeGreaterThanOrEqual(2 * 2 * 2 * 6 + 4 * 2 * 6);
+    expect(faces('glass')).toHaveLength(4 * 2 * 6);
+    // the archivolts stand out of both faces (y < 0 north, y > 8 south); nothing of them stands inside the way
+    const pts = faces('wall').flatMap((f) => f.pts);
+    expect(pts.some((p) => p[1] < -0.2)).toBe(true); expect(pts.some((p) => p[1] > 8.2)).toBe(true);
+    expect(pts.filter((p) => p[0] > 1.01 && p[0] < 3.99 && p[2] < 1.7 && p[1] < -0.01)).toEqual([]);
+    expect(finite(r.parts.flatMap((p) => p.faces) as never)).toBe(true);
+    expect(walkSolids(v, d)).toEqual(walkSolids({ ...v, passages: [{ ...v.passages![0], orders: 0, ribs: 0, lamps: false }] }, d));
+  });
   it('is left out where it does not fit', () => {
     const v = gate(); v.passages![0].width = 4.6; expect(passageCuts(v, doc(v))).toHaveLength(0);
     v.passages![0].width = 3; v.passages![0].height = 6.9; expect(passageCuts(v, doc(v))).toHaveLength(0);

@@ -91,8 +91,11 @@ export type Arcade = { walls?: number[]; bay: number; pier: number; thick: numbe
  * wound footprint) at its middle moved `shift` metres along it, `width` wide and `height` tall to the crown, out
  * through whichever wall it meets on the far side. A vaulted tunnel joins the two arches; `hood` and `keystone` dress
  * both faces as an arcade's arches. The volume is solid either side of it and walked through it (compile.py).
+ * A grand entrance (arcade.ts portal): `orders` rings of archivolt round the head on both faces, the innermost standing
+ * proudest, each on a jamb shaft with a gilt capital at the springing; `ribs`: a transverse rib under the vault about
+ * every this many metres; `lamps`: a warm lamp on each side wall between the ribs. Dressing only: none of it narrows the way.
  */
-export type Passage = { id: string; name: string; wall: number; shift?: number; width: number; height: number; head: 'round' | 'pointed' | 'low' | 'flat'; hood?: boolean; impost?: boolean; keystone?: boolean; hidden?: boolean };
+export type Passage = { id: string; name: string; wall: number; shift?: number; width: number; height: number; head: 'round' | 'pointed' | 'low' | 'flat'; hood?: boolean; impost?: boolean; keystone?: boolean; orders?: number; ribs?: number; lamps?: boolean; hidden?: boolean };
 /**
  * The parts of a volume that can be painted, by key, and what each is called. `paint` on a volume names a paint
  * (surface.ts paints()) for any of them; a part with none wears what it is built with.

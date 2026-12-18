@@ -298,7 +298,7 @@ def footprint(v, G):
     """A placed piece's footprint in corners (a box turned to its front and turn, or a circle) and its kit.json entry."""
     pc = KIT['pieces'].get(v.get('piece'))
     if not pc or 'footprint' not in pc: return None, pc
-    fw, fd = pc['footprint']; dx, dy = OUT[v.get('front', 'S')]
+    sc = v.get('scale', 1); fw, fd = pc['footprint'][0] * sc, pc['footprint'][1] * sc; dx, dy = OUT[v.get('front', 'S')]
     hw, hd = (fw / 2 / G, fd / 2 / G) if dy else (fd / 2 / G, fw / 2 / G)
     cx0, cy0 = v['at']
     if pc.get('shape') == 'round': return Point(v['at']).buffer(hw * 0.98, 24), pc
@@ -1599,7 +1599,7 @@ def compile_scene(sc):
         def ok_at(px, py):    # in scope, clear of every flight's path, and out of the ways (path mouths, flight heads and feet)
             pt = Point(px, py)
             return (only is None or only.buffer(1e-6).contains(pt)) and not any(z.contains(pt) for z in fl_paths) and not any(z.contains(pt) for z in ways)
-        solid = [Point(o['at']).buffer(KIT['pieces'][o['piece']]['footprint'][0] / 2 / G) for o in kind('setpiece')
+        solid = [Point(o['at']).buffer(KIT['pieces'][o['piece']]['footprint'][0] * o.get('scale', 1) / 2 / G) for o in kind('setpiece')
                  if o.get('piece') in KIT['pieces'] and KIT['pieces'][o['piece']].get('class') in ('setpiece', 'inlay')]   # (an inlay's channels take no planter)
         def fits(pc_, px, py, h, post=False, rot=0.0):
             """A floor piece needs flat ground at its height under its whole footprint, clear of set pieces (no planter on a
@@ -1752,7 +1752,7 @@ def compile_scene(sc):
                 lo_n, hi_n = rule.get('clump', [2, 3])
                 keep_out = [Point(o['at']).buffer((2.0 if o.get('tag') == 'circle' else 1.5) / G) for o in kind('marker') if o.get('at')]
                 keep_out += [LineString(o['pts']).buffer(1.2 / G) for o in kind('glyph') if len(o.get('pts', [])) >= 2]
-                keep_out += [Point(o['at']).buffer(KIT['pieces'][o['piece']]['footprint'][0] / 2 / G + 0.4 / G)
+                keep_out += [Point(o['at']).buffer(KIT['pieces'][o['piece']]['footprint'][0] * o.get('scale', 1) / 2 / G + 0.4 / G)
                              for o in kind('vignette') if o.get('piece') in KIT['pieces']]
                 keep_out += [Point(i['x'] / G, i['y'] / G).buffer(max(KIT['pieces'][i['p']].get('footprint', [1, 1])) / 2 / G)
                              for i in inst if i['p'].startswith('dress.') and i['p'] in KIT['pieces']]     # (benches, planters laid before)

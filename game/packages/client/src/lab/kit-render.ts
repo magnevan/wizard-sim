@@ -1462,10 +1462,13 @@ function dressPiece(it: Inst, kind: string): THREE.Group {
 // ---- plants grown in code (lab/foliage.ts): set pieces with a "grow" recipe, a planter's plant, and vines on walls ----
 const seedOf = (it: Inst) => Math.round(it.x * 131 + it.y * 977 + it.h * 53 + (it.x2 ?? 0) * 17);
 /** A planter's plant part, grown until (unless) a model is made for it. */
-const PLANT_PARTS: Record<string, Recipe> = {
+const PLANT_PARTS: Record<string, Recipe & { box?: [number, number, number] }> = {
   'plant-topiary': { kind: 'cone', h: 1.2, r: 0.3 }, 'plant-cypress': { kind: 'cone', h: 1.7, r: 0.26 },
   'plant-flowers': { kind: 'bed', w: 0.7, d: 0.7, h: 0.45, back: 0, blooms: ['pink', 'blue', 'lilac'] },
   'plant-blossom': { kind: 'bush', r: 0.42, pal: ['green', 'gold'], bloom: { pal: 'pink', amount: 0.8 } },
+  // a clipped lemon tree on a bare stem, its round head dotted with fruit, in a stone planter box (the court's tubs), and a pot of lavender
+  'plant-citrus': { kind: 'tree', h: 2.0, r: 0.55, pal: ['deep', 'green'], bloom: { pal: 'yellow', amount: 0.9, size: 0.055, drifts: 6 }, box: [0.75, 0.75, 0.6] },
+  'plant-lavender': { kind: 'bed', w: 0.7, d: 0.7, h: 0.5, back: 0, pal: ['sage'], spikes: ['lavender'] },
 };
 /**
  * A field's bare earth (w by d m) lying flat on the ground at y0, its outline ragged: the lawn creeps in and the
@@ -1913,7 +1916,9 @@ function tintGroup(g: THREE.Object3D, tint: string) {
   const c = new THREE.Color(tint);
   g.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (!m.isMesh) return;
+    // a plant grown in code keeps its own material: a clone drops the cards' shader hooks, and the crown vanishes
+    // (a tinted planter's plant). why: code/2026-12-18-arcade-dressing
+    if (!m.isMesh || m.userData.foliage || m.userData.foliageProxy) return;
     const tintOne = (src: THREE.Material) => {
       const key = `${src.uuid}|${tint}`;
       let t = tinted.get(key);

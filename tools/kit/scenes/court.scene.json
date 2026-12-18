@@ -162,7 +162,7 @@
     {"id": "w1", "kind": "scatter", "name": "the woods", "terrace": "t-woods", "pieces": ["setpiece.tree-oak", "setpiece.tree-pine", "setpiece.tree-blossom"], "spacing": 4.5, "margin": 1, "seed": 1},
     {"id": "w2", "kind": "scatter", "name": "the woods", "terrace": "t-woods-n", "pieces": ["setpiece.tree-oak", "setpiece.tree-pine", "setpiece.tree-blossom"], "spacing": 4.5, "margin": 1, "seed": 2},
     {"id": "w3", "kind": "scatter", "name": "the woods", "terrace": "t-woods-z", "pieces": ["setpiece.tree-oak", "setpiece.tree-pine", "setpiece.tree-blossom"], "spacing": 4.5, "margin": 1, "seed": 3},
-    {"id": "d1", "kind": "dress", "name": "courtyard formal", "style": "courtyard-formal", "seed": 1},
+    {"id": "d1", "kind": "dress", "name": "courtyard formal", "style": "court-everyday", "seed": 1},
     {"kind": "setpiece", "piece": "setpiece.plaza-inlay", "at": [72.5, 56.5], "front": "S", "name": "the sunk plaza inlay", "id": "s39", "scale": 1.5},
     {"kind": "marker", "id": "start-0", "at": [71.6, 65.5], "name": "seat 0 starts on the sunk plaza, south of the armillary"},
     {"kind": "marker", "id": "start-1", "at": [72.5, 64.6], "name": "seat 1's start"},

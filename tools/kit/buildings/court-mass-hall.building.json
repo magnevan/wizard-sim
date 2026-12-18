@@ -2,31 +2,31 @@
  "schema": 1,
  "name": "court-mass-hall",
  "cell": 1.2,
- "notes": "Court massing (2026-12-18): the great hall, a plain grey block 15 x 7 cells facing the grand stair, with the north road's gate passage straight through it. No detailing.",
+ "notes": "Court massing (2026-12-18, scale pass): the great hall, a plain grey block 26 x 10 cells facing the grand stair, the north road's gate passage straight through it. No detailing.",
  "volumes": [
   {
    "id": "h",
    "name": "great hall",
    "poly": [
     [
-     -7.5,
-     -3.5
+     -13,
+     -5
     ],
     [
-     7.5,
-     -3.5
+     13,
+     -5
     ],
     [
-     7.5,
-     3.5
+     13,
+     5
     ],
     [
-     -7.5,
-     3.5
+     -13,
+     5
     ]
    ],
    "base": 0,
-   "top": 17.0,
+   "top": 24.0,
    "roof": {
     "kind": "gable",
     "pitch": 45,
@@ -46,8 +46,8 @@
      "id": "g1",
      "name": "the north road",
      "wall": 2,
-     "width": 3.6,
-     "height": 6.0,
+     "width": 4.8,
+     "height": 7.0,
      "head": "round"
     }
    ]

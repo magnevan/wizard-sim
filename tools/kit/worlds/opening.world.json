@@ -10,8 +10,8 @@
       "id": "court",
       "scene": "court",
       "centre": [
-        7,
-        1
+        -2,
+        35
       ],
       "dz": -6,
       "outside": [
@@ -20,7 +20,10 @@
       ],
       "under": {
         "t-court": "t-plateau"
-      }
+      },
+      "spare": [
+        "range-2"
+      ]
     },
     {
       "id": "infirmary",

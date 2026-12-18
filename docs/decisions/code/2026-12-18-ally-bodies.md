@@ -13,13 +13,13 @@ topic: Sim and determinism
 - Heals and friendly fire needed nothing: spells already reach every body, and chain heals and the sculpting wand go by team.
 - The client draws an ally as the `soldier` rig wearing the infirmary guard's model (`guard.glb`; `view3d/bodies-track.ts`), with a green health bar (team colour). The F3 Tools panel has "Spawn ally soldier"; `?shot=ally` is a 3D shot of one set on by goblins.
 
-**Why.** A kind of its own keeps every count of enemies (waves, encounters, the HUD's foes, edge marks, the bots' targets) right without touching them, while the team carries what friendliness already meant to spells. Reusing the enemies' AI gives allies the wind-up, the telegraph the view draws and the knockback for free. No new per-body column: the buffers, and so every room's golden and mode hashes, stay as they were.
+**Why.** A kind of its own keeps every count of enemies (waves, encounters, the HUD's foes, edge marks, the bots' targets) right without touching them, while the team carries what friendliness already meant to spells. Reusing the enemies' AI gives allies the wind-up, the reach and the knockback for free. The view's red attack telegraph and the enemies' attack sounds stay enemy-only, so an ally's blow reads as friendly (it has neither yet). No new per-body column: the buffers, and so every room's golden and mode hashes, stay as they were.
 
 **Rejected.**
 - An enemy on the players' team: every place that counts `KIND.enemy` would count him as a foe (the encounter would wait for him to die).
 - A post per body (`postX/postY` columns): changes every world's buffers and hashes for one encounter; a mode hook does the same where it's needed.
 - Nav fields toward allies: enemies walk straight at an ally (like a wizard outside its path window), which is fine on an open lawn. Revisit if a fight puts walls between goblins and a guard.
 
-**Consequences.** The guard model has walk, run, idle and wave clips but no attack or death clips, so the soldier's blows land without a swing and he sinks where he falls standing. Clips for him are a follow-up. Grabbers don't grab allies (they dash and miss). Archers' bolts and brutes' slams do hit them.
+**Consequences.** The guard model has walk, run, idle and wave clips but no attack or death clips, so the soldier's blows land without a swing and he sinks where he falls standing. Clips for him are a follow-up. Grabbers don't grab allies (they dash and miss). Archers' bolts and brutes' slams do hit them. An ally's blow is plain damage, like a goblin's: a shieldbearer's guard doesn't stop it. An ally goes for any enemy that fights, the yard's sparring soldiers and the battery's batterers included, so a room with scripted enemies needs its own rule before it gets allies. The dev panel's Clear enemies clears allies too; a Survive run's reset leaves them.
 
 **Record.** Thread "Add an allied soldier who fights beside you", from the map lead's build list (item 1).

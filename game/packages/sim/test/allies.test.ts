@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
-import { ARCH, ARCHETYPES, BTN, EV, KIND, NO_INPUT, TEAM, createWorld, elementId, hashWorld, quantize, spawnAlly, spawnEnemy, step, type World } from '../src';
+import { ARCH, ARCHETYPES, BTN, EV, HIT_KIND, KIND, NO_INPUT, TEAM, createWorld, elementId, hashWorld, quantize, spawnAlly, spawnEnemy, step, type World } from '../src';
 
 /** A quiet arena (no wave director) with one wizard at the origin, far from the fight unless the test moves it. */
 function arena(wx = 0, wy = 0): World {
@@ -36,6 +36,7 @@ describe('allies', () => {
     expect(soldierHit).toBe(true);
     expect(goblinHit).toBe(true);
     expect(w.bodies.kind[g]).toBe(KIND.none); // one goblin loses to him
+    expect(w.bodies.lastKind[g]).toBe(HIT_KIND.melee); // he killed it with a blow, and its death says so
     expect(w.bodies.kind[s]).toBe(KIND.ally);
     expect(w.bodies.hp[0]).toBe(w.bodies.maxHp[0]); // the far wizard was never touched
   });

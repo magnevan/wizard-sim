@@ -1943,6 +1943,154 @@ def compile_scene(sc):
                         if clear_ is not None and any(abs(rh - inst[-1].get('h', 0)) <= 0.35 and (near_ if rb else clear_).intersects(rl) for rl, rh, rb in rail_segs):
                             del inst[n0:]; continue
                         taken.append((px, py))
+            elif rule.get('at') == 'flight-cheek':    # a wide flight: urns along its cheeks, lamps flanking its head and foot
+                # {at: flight-cheek, min_w (cells, the flight's width), urn: [pieces], every (cheek piers), lamp: [pieces],
+                # out (cells: a lamp's middle beyond the cheek's outer face), back (cells onto the landing)}: the renderer
+                # (kit-render.ts, connector) stands a pier on each cheek every ~1.75 u down the slope (0.85 of a joint's pier)
+                # and a newel at the foot (1.25): an urn goes on every 'every'-th cheek pier and on each foot newel, never on a
+                # tread; a lamp stands on the landing outside each cheek at the head and the foot, where the ground is flat
+                # (fits) and clear of the flight's way (ok_at). why: code/2026-12-18-square-corners
+                PIER_TOP, NEWEL_TOP = 1.2, 1.45      # m: a cheek pier's cap over its foot at scale 1, a foot newel's (joint.newel's socket)
+                for f in flights:
+                    if f.get('style') == 'ramp': continue
+                    (ax, ay), (bx, by) = f['a'], f['b']; w = math.hypot(bx - ax, by - ay)
+                    if w < rule.get('min_w', 6.0): continue
+                    if only is not None and not only.buffer(1e-6).contains(Point((ax + bx) / 2, (ay + by) / 2)): continue
+                    ux, uy = (bx - ax) / w, (by - ay) / w; dx_, dy_ = f['dx'], f['dy']
+                    Lu = f['length'] * G; top, low = f['top_h'], f['bot_h']
+                    nb = max(1, round(Lu / 1.75)); lb = Lu / nb
+                    for ex, ey, sg in ((ax, ay, -1), (bx, by, 1)):
+                        cx_, cy_ = ex + ux * sg * 0.3 / G, ey + uy * sg * 0.3 / G      # the cheek's middle line (0.6 u wide, outside the treads)
+                        for i in range(1, nb):
+                            z = i * lb
+                            if i % max(1, int(rule.get('every', 2))) or z > Lu - 2.5: continue    # (none crowding the foot newel's urn)
+                            base = top + 0.1 - (top - low) * z / Lu - 0.06
+                            put(rule['urn'], cx_ + dx_ * z / G, cy_ + dy_ * z / G, low, 0.0, round(base + PIER_TOP * 0.85 - low, 3))
+                        zf = Lu - 0.4
+                        put(rule['urn'], cx_ + dx_ * zf / G, cy_ + dy_ * zf / G, low, 0.0, NEWEL_TOP)
+                    if not rule.get('lamp'): continue
+                    o_ = rule.get('out', 1.6); bk = rule.get('back', 1.0)
+                    for along_, h in ((-bk, top), (f['length'] + bk, low)):    # the head's landing, then the foot's: a pair or none
+                        n0 = len(inst)
+                        for ex, ey, sg in ((ax, ay, -1), (bx, by, 1)):
+                            px, py = ex + ux * sg * o_ + dx_ * along_, ey + uy * sg * o_ + dy_ * along_
+                            paved = any(abs(T[c_]['h'] - h) < 1e-6 and T[c_]['mat'] not in LAWN_MATS and T[c_]['mat'] != 'water' and u_.buffer(1e-6).contains(Point(px, py))
+                                        for c_, u_ in floor_u.items())     # (a street lamp stands on paving: off-path)
+                            # (clear of what already stands there: the flight's planters, another flight's lamps)
+                            near = any(not b.get('up') and 'x2' not in b and abs(b.get('h', 0) - h) < 0.3 and str(b['p']).startswith(('dress.', 'vignette.'))
+                                       and math.hypot(b['x'] - px * G, b['y'] - py * G) < (KIT['pieces'].get(b['p'], {}).get('footprint', [1, 1])[0] + KIT['pieces'][rule['lamp'][0]]['footprint'][0]) / 2
+                                       for b in inst)
+                            if paved and not near and ok_at(px, py): put(rule['lamp'], px, py, h, math.atan2(dy_, dx_), on_floor=True, post=True)
+                        if len(inst) - n0 < 2: del inst[n0:]
+            elif rule.get('at') == 'square-corner':    # an open square's corners: a shade tree in a tub, a bench, lavender
+                # {at: square-corner, mats: [floor mats], edges: [edge kinds], min_side (cells), angle: [min, max] (deg, the
+                # inside angle), clear (cells from a building, a flight or a way), tree: [pieces], seat: [pieces], seat_scale,
+                # pots: [pieces], inset (cells, the tree's middle from each edge)}: where two straight edges of a walkable paved
+                # level meet at a convex corner and both are guarded drops (a parapet or retaining wall, never a building's
+                # face, steps or a kerb), the corner gets a group: the tree on the corner's bisector, a bench against the
+                # longer edge beside it facing the square, a pot of lavender past the bench's far end and one along the other
+                # edge. With mid_min (cells), a guarded side at least that long also gets the tree at its middle with a seat
+                # each side (a long parapet between two corners). The square's middle stays open (fights); every piece still
+                # passes ok_at and fits.
+                # why: code/2026-12-18-square-corners
+                mats = rule.get('mats', ['cobble', 'paving', 'plaza', 'flags']); on_ = set(rule.get('edges', ['parapet', 'retain']))
+                lo_a, hi_a = rule.get('angle', [45, 150]); min_side = rule.get('min_side', 6.0); clear_c = rule.get('clear', 3.0)
+                inset = rule.get('inset', 1.7); sc_ = rule.get('seat_scale')
+                b_polys = unary_union([Polygon([(p_[0] / G, p_[1] / G) for p_ in v['poly']]).buffer(0) for b in b_geo for v in b['volumes'] if v['role'] != 'above'])
+                keep_off = unary_union([b_polys] + fl_zones + mouths) if not b_polys.is_empty or fl_zones or mouths else None
+                def crowded(i0):
+                    """Whether the piece just put (inst[i0]) stands on another floor piece already put (a bench of along: view,
+                    a lamp): their footprints' half widths overlap."""
+                    a = inst[i0]; ra = KIT['pieces'][a['p']].get('footprint', [1, 1])[0] * a.get('scale', 1) / 2
+                    for b in inst[:i0]:
+                        if b.get('up') or 'x2' in b or not str(b['p']).startswith(('dress.', 'vignette.', 'setpiece.')) or abs(b.get('h', 0) - a['h']) > 0.3: continue
+                        pc = KIT['pieces'].get(b['p'], {})
+                        if pc.get('socket') or pc.get('class') == 'inlay': continue
+                        rb = pc.get('footprint', [1, 1])[0] * b.get('scale', 1) / 2
+                        if math.hypot(a['x'] - b['x'], a['y'] - b['y']) < ra + rb: return True
+                    return False
+                def put_free(pieces, px, py, h, rot, scale=None):
+                    """put, on the floor, then taken back if it stands on what is there: whether it stands."""
+                    if not ok_at(px, py): return False      # (in scope, off every flight's path and out of the ways)
+                    n0 = len(inst)
+                    put(pieces, px, py, h, rot, on_floor=True)
+                    if len(inst) == n0: return False
+                    if scale: inst[-1]['scale'] = scale
+                    if crowded(n0): del inst[n0:]; return False
+                    return True
+                edge_at = {}
+                for s in allsegs:
+                    edge_at.setdefault(s[2], []).append((LineString([s[0], s[1]]), s[4]))
+                def guarded(g, p, q):
+                    """Whether the edge p-q of level g (simplified: within 0.75 cells of the true one) is a guarded drop along at
+                    least 0.6 of its length (a flight's head along the rest is kept clear by 'clear')."""
+                    L = math.hypot(q[0] - p[0], q[1] - p[1]); n_ = max(2, int(L))
+                    good = 0
+                    for k in range(n_):
+                        t = (k + 0.5) / n_; pt = Point(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)
+                        best = min(((ls.distance(pt), kd) for ls, kd in edge_at.get(g, [])), default=(9, None))
+                        good += best[0] < 0.9 and best[1] in on_
+                    return good >= 0.6 * n_
+                for g, u_ in sorted(floor_u.items()):
+                    if T[g]['mat'] not in mats or not T[g].get('walk', True) or u_.is_empty: continue
+                    if only is not None and not only.intersects(u_): continue
+                    for poly in getattr(u_, 'geoms', [u_]):
+                        if poly.geom_type != 'Polygon': continue
+                        ring = poly.simplify(0.75)
+                        if ring.is_empty or ring.geom_type != 'Polygon': continue
+                        for ring_ in [ring.exterior]:
+                            pts = list(ring_.coords)[:-1]
+                            ccw = ring_.is_ccw; m_ = len(pts)
+                            for k in range(m_):
+                                P0, C, P1 = pts[k - 1], pts[k], pts[(k + 1) % m_]
+                                e0 = (P0[0] - C[0], P0[1] - C[1]); e1 = (P1[0] - C[0], P1[1] - C[1])
+                                l0, l1 = math.hypot(*e0), math.hypot(*e1)
+                                if min(l0, l1) < min_side: continue
+                                cross = e1[0] * e0[1] - e1[1] * e0[0]   # (convex on a ccw ring when the turn at C is to the left)
+                                convex = (cross > 0) if ccw else (cross < 0)
+                                ang = math.degrees(math.acos(max(-1, min(1, (e0[0] * e1[0] + e0[1] * e1[1]) / (l0 * l1)))))
+                                if not convex or not (lo_a <= ang <= hi_a): continue
+                                if not (guarded(g, P0, C) and guarded(g, C, P1)): continue
+                                if keep_off is not None and keep_off.distance(Point(C)) < clear_c: continue
+                                u0, u1 = (e0[0] / l0, e0[1] / l0), (e1[0] / l1, e1[1] / l1)
+                                bx_, by_ = u0[0] + u1[0], u0[1] + u1[1]; bl = math.hypot(bx_, by_) or 1; bx_, by_ = bx_ / bl, by_ / bl
+                                half_ = math.radians(ang) / 2
+                                tx, ty = C[0] + bx_ * inset / math.sin(half_), C[1] + by_ * inset / math.sin(half_)
+                                along_ = inset / math.tan(half_)      # where the tree stands along each edge, from the corner
+                                h = T[g]['h']; n0 = len(inst)
+                                if not put_free(rule['tree'], tx, ty, h, 0.0): continue
+                                # the bench against the longer edge, facing in; its inward normal: the bisector's side of the edge
+                                (ua, la, ub) = (u0, l0, u1) if l0 >= l1 else (u1, l1, u0)
+                                nx_, ny_ = -ua[1], ua[0]
+                                if nx_ * bx_ + ny_ * by_ < 0: nx_, ny_ = -nx_, -ny_
+                                seat_half = max(KIT['pieces'][p_]['footprint'][0] for p_ in rule['seat']) * (sc_ or 1) / 2 / G
+                                tree_half = KIT['pieces'][inst[n0]['p']]['footprint'][0] * inst[n0].get('scale', 1) / 2 / G
+                                sa = along_ + tree_half + 0.6 + seat_half
+                                sd = rule.get('seat_out', 1.1)
+                                put_free(rule['seat'], C[0] + ua[0] * sa + nx_ * sd, C[1] + ua[1] * sa + ny_ * sd, h, math.atan2(ny_, nx_), sc_)
+                                for p_a, uu, dd in ((sa + seat_half + 0.75, ua, sd), (along_ + tree_half + 0.9, ub, None)):
+                                    if dd is None:
+                                        mx, my = -uu[1], uu[0]
+                                        if mx * bx_ + my * by_ < 0: mx, my = -mx, -my
+                                        dd = inset * 0.8
+                                    else: mx, my = nx_, ny_
+                                    put_free(rule['pots'], C[0] + uu[0] * p_a + mx * dd, C[1] + uu[1] * p_a + my * dd, h, 0.0)
+                            # a long guarded side (mid_min cells or more) gets a tree at its middle with a seat each side of it
+                            for k in range(m_ if rule.get('mid_min') else 0):
+                                P, Q = pts[k], pts[(k + 1) % m_]; L = math.hypot(Q[0] - P[0], Q[1] - P[1])
+                                if L < rule['mid_min'] or not guarded(g, P, Q): continue
+                                ux_, uy_ = (Q[0] - P[0]) / L, (Q[1] - P[1]) / L; Mx, My = (P[0] + Q[0]) / 2, (P[1] + Q[1]) / 2
+                                nx_, ny_ = -uy_, ux_
+                                if not poly.contains(Point(Mx + nx_ * 0.5, My + ny_ * 0.5)): nx_, ny_ = -nx_, -ny_
+                                if keep_off is not None and keep_off.distance(Point(Mx, My)) < clear_c: continue
+                                h = T[g]['h']; n0 = len(inst)
+                                if not put_free(rule['tree'], Mx + nx_ * inset, My + ny_ * inset, h, 0.0): continue
+                                tree_half = KIT['pieces'][inst[n0]['p']]['footprint'][0] * inst[n0].get('scale', 1) / 2 / G
+                                seat_half = max(KIT['pieces'][p_]['footprint'][0] for p_ in rule['seat']) * (sc_ or 1) / 2 / G
+                                sd = rule.get('seat_out', 1.1)
+                                for sg in (-1, 1):
+                                    a_ = sg * (tree_half + 0.6 + seat_half)
+                                    put_free(rule['seat'], Mx + ux_ * a_ + nx_ * sd, My + uy_ * a_ + ny_ * sd, h, math.atan2(ny_, nx_), sc_)
             elif rule.get('along') == 'arcade':    # an arcade's front on a square: tubs and benches in front of its piers
                 # {along: arcade, out (m, the face to a piece's middle), every (piers), put: [pieces], seat: [pieces],
                 # seat_scale, door (m), door_put: [pieces], end_put: [pieces], board: {door, put}}: every 'every'-th pier

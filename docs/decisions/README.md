@@ -113,6 +113,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-18 · [Every kit piece that doesn't turn is frozen, drawn alone or not](code/2026-12-18-freeze-drawn-pieces.md)
 - 2026-12-18 · [Hard-shore foam breaks into patches; streams read deep between their banks](code/2026-12-18-hard-shore-foam.md)
 - 2026-12-18 · [The soft shadow's edge samples at fixed angles where it decides, rotated only where it averages](code/2026-12-18-steady-soft-shadow.md)
 - 2026-12-18 · [Retaining walls dressed by what lies in front of them: doorways, pilasters, string courses, climbers, quoins, toe kerbs](code/2026-12-18-walls-dressed-by-rule.md)

@@ -63,6 +63,8 @@ function glowTex(): THREE.CanvasTexture {
 /** A wizard's drawn height (u): bodies.ts, 17/16 of the model's 2.54 u. */
 const WIZ_H = 2.7;
 
+const SNAP_X = new THREE.Vector3(), SNAP_Y = new THREE.Vector3(), SNAP_Z = new THREE.Vector3(), SNAP_T = new THREE.Vector3();
+
 export class View3D implements GameView {
   readonly renderer: THREE.WebGLRenderer;
   /** The 2D canvas over the 3D one, for the HUD (transparent, takes no pointer events). */
@@ -428,7 +430,12 @@ export class View3D implements GameView {
     prof.begin('grass pushers');
     // the sun and its shadow box ride along with the view
     const t = this.camera.target;
-    sunAt(this.mood, t, this.sun.position); this.sun.target.position.copy(t);
+    // the shadow box moves in whole shadow-map texels (in the light's own right/up), or every edge swims as the view glides. why: code/2026-12-19-shadow-texel-snap
+    const sc = this.sun.shadow.camera, texel = (sc.right - sc.left) / this.sun.shadow.mapSize.x, sm = this.mood.sunAt;
+    const snz = SNAP_Z.set(sm[0], sm[1], sm[2]).normalize(), snx = SNAP_X.set(snz.z, 0, -snz.x).normalize(), sny = SNAP_Y.crossVectors(snz, snx);
+    const sx = Math.round(SNAP_T.copy(t).dot(snx) / texel) * texel, sy = Math.round(SNAP_T.copy(t).dot(sny) / texel) * texel, sz = SNAP_T.copy(t).dot(snz);
+    const snapped = SNAP_T.set(0, 0, 0).addScaledVector(snx, sx).addScaledVector(sny, sy).addScaledVector(snz, sz);
+    sunAt(this.mood, snapped, this.sun.position); this.sun.target.position.copy(snapped);
     // in a hazy mood: the haze below the lowest ground any wizard stands on, and the sun's way for the water's glitter (mood.ts)
     if (this.scene.fog) {
       let low = Infinity;

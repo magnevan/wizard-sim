@@ -164,11 +164,12 @@ async function boot(): Promise<void> {
 
   const inputsFor = (): PlayerInput[] => {
     const out: PlayerInput[] = [];
-    pads.poll((seat) => world.seats.active[seat] === 1 || (ally && seat === 1));
+    // (each its own profiler scope, under sim/input: the cursor's ground, the gamepads, the ally's bot)
+    prof.begin('pads'); pads.poll((seat) => world.seats.active[seat] === 1 || (ally && seat === 1)); prof.end();
     for (let p = 0; p < MAX_SEATS; p++) {
-      if (p === 0) out.push(lab?.input(world) ?? keyboard.sample(world, 0));
-      else if (ally && p === 1) out.push(botInput(world, 1, bots[1]));
-      else out.push(pads.sample(p) ?? NO_INPUT);
+      if (p === 0) { prof.begin('aim'); out.push(lab?.input(world) ?? keyboard.sample(world, 0)); prof.end(); }
+      else if (ally && p === 1) { prof.begin('ally'); out.push(botInput(world, 1, bots[1])); prof.end(); }
+      else { prof.begin('pads'); out.push(pads.sample(p) ?? NO_INPUT); prof.end(); }
     }
     return out;
   };

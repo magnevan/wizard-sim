@@ -91,6 +91,19 @@ export class Camera3D implements ViewCamera {
 
   /** The cursor's ray dropped onto the walkable ground; with nothing walkable under it, onto the local wizard's level. */
   screenToWorld(sx: number, sy: number): { x: number; y: number } {
+    // the same cursor through the same view lands on the same ground: a frame's catch-up steps ask again and again
+    const c = this.cam.position, k0 = this.kickK(), kx = this.kickX * k0, kz = this.kickZ * k0, key = this.aimKey;
+    if (key[0] === sx && key[1] === sy && key[2] === c.x && key[3] === c.y && key[4] === c.z && key[5] === kx && key[6] === kz && key[7] === this.sw && key[8] === this.sh && key[9] === this.fallbackY && key[10] === this.kit.loadedAt) return { x: this.aimAt.x, y: this.aimAt.y };
+    key[0] = sx; key[1] = sy; key[2] = c.x; key[3] = c.y; key[4] = c.z; key[5] = kx; key[6] = kz; key[7] = this.sw; key[8] = this.sh; key[9] = this.fallbackY; key[10] = this.kit.loadedAt;
+    const p = this.groundUnder(sx, sy);
+    this.aimAt.x = p.x; this.aimAt.y = p.y;
+    return p;
+  }
+  /** screenToWorld's last question (cursor, camera, kick, size, fallback, scene) and answer. */
+  private aimKey = new Float64Array(11).fill(NaN);
+  private aimAt = { x: 0, y: 0 };
+
+  private groundUnder(sx: number, sy: number): { x: number; y: number } {
     this.ndc.set((sx / this.sw) * 2 - 1, 1 - (sy / this.sh) * 2);
     this.rc.setFromCamera(this.ndc, this.cam);
     // the kick only translates the drawn view: cast from the unkicked camera, so it never moves the aim

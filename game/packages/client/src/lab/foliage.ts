@@ -248,6 +248,7 @@ const PLANT_LIGHT = `
         #endif
         #if NUM_POINT_LIGHTS > 0
           for (int fI = 0; fI < NUM_POINT_LIGHTS; fI++) {
+            if (pointLights[fI].color == vec3(0.0)) continue;   // (off: lab/dark-lights.ts)
             IncidentLight fIn; getPointLightInfo(pointLights[fI], -vViewPosition, fIn);
             fLight += fIn.color * (0.4 + 0.6 * clamp(dot(normal, fIn.direction), 0.0, 1.0)) * 0.3183 * 0.7;
           }

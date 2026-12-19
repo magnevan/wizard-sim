@@ -10,7 +10,8 @@
  * what is in view and not how many pieces the map has. A piece fade.ts is cutting is shown again on its own and taken out of its batches (cut()), so the
  * hole goes through that piece and not through everything that shares its material.
  *
- * Left as they were: anything transparent, moving (a model's spinning parts), already instanced, with a depth material
+ * Left as they were: anything transparent (but a material marked `userData.anyOrder`, the plants' contact shade, which is
+ * merged with its draw order kept), moving (a model's spinning parts), already instanced, with a depth material
  * of its own, a draw order or a per-object hook. Shaders that read the model matrix (the triplanar stone, the decal, the
  * water) see world positions either way, since a merged mesh's matrix is the identity. The foliage cards also read its
  * scale, so they are merged per scale with that scale left on the mesh. Their cards are put nearest first (nearFirst).
@@ -46,6 +47,9 @@ export interface KitBatch {
 const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 /** Whether a material's shader is the stock one (so an instance matrix in the vertex stage is all it needs). */
 const plain = (m: THREE.Material) => !own(m, 'onBeforeCompile');
+
+/** Whether a see-through material's meshes look the same drawn in any order, so they may be merged. why: code/2026-12-18-merge-plant-ground-shade */
+const anyOrder = (m: THREE.Material) => !!m.userData.anyOrder;
 
 /** Gather the static meshes under `kit` (buildKit's group: its children are the pieces) into batches. */
 export function batchKit(kit: THREE.Group): KitBatch {
@@ -88,7 +92,7 @@ export function batchKit(kit: THREE.Group): KitBatch {
   // repeated models: by geometry, material and shadow flags (mirrored ones are merged: an instance can't turn its faces)
   const uses = new Map<string, Src[]>();
   for (const s of srcs) {
-    if (!plain(s.mesh.material as THREE.Material) || s.m.determinant() <= 0 || sheared(s.m)) continue;
+    if (anyOrder(s.mesh.material as THREE.Material) || !plain(s.mesh.material as THREE.Material) || s.m.determinant() <= 0 || sheared(s.m)) continue;
     const k = `${s.mesh.geometry.uuid}|${(s.mesh.material as THREE.Material).uuid}|${flags(s)}`;
     let l = uses.get(k); if (!l) uses.set(k, (l = [])); l.push(s);
   }
@@ -112,7 +116,7 @@ export function batchKit(kit: THREE.Group): KitBatch {
   for (const s of srcs) {
     if (instanced.has(s)) continue;
     const g = s.mesh.geometry, sig = Object.keys(g.attributes).sort().map((n) => `${n}${g.attributes[n].itemSize}`).join(',');
-    const k = `${(s.mesh.material as THREE.Material).uuid}|${sig}|${flags(s)}|${s.s.toFixed(4)}|${cellOf(s)}|${s.mesh.layers.mask}`;
+    const k = `${(s.mesh.material as THREE.Material).uuid}|${sig}|${flags(s)}|${s.s.toFixed(4)}|${cellOf(s)}|${s.mesh.layers.mask}|${s.mesh.renderOrder}`;
     let l = merge.get(k); if (!l) merge.set(k, (l = [])); l.push(s);
   }
   const cards: { mesh: THREE.Mesh; near: number }[] = [];
@@ -121,6 +125,7 @@ export function batchKit(kit: THREE.Group): KitBatch {
     const near = leaves ? nearFirst(list) : 0;
     const mesh = merged(list, slot);
     if (leaves) cards.push({ mesh, near });
+    else if (anyOrder(mesh.material as THREE.Material)) mesh.renderOrder = list[0].mesh.renderOrder;
     else if ((mesh.material as THREE.Material).userData.drawLate) mesh.renderOrder = LATE;
     mesh.layers.mask = list[0].mesh.layers.mask;   // (a ramp's slab is baked into the ground cache)
     group.add(mesh); stats.merged++;
@@ -204,7 +209,8 @@ function eligible(m: THREE.Mesh): boolean {
   if (Array.isArray(mat) || (m as THREE.InstancedMesh).isInstancedMesh || (m as THREE.SkinnedMesh).isSkinnedMesh) return false;
   // instanced geometry on a plain mesh (kit-ground.ts's margin grass): merging would keep one copy of its stand-in quad
   if ((m.geometry as THREE.InstancedBufferGeometry).isInstancedBufferGeometry) return false;
-  if (mat.transparent || m.customDepthMaterial || m.customDistanceMaterial || m.renderOrder !== 0) return false;
+  if (m.customDepthMaterial || m.customDistanceMaterial) return false;
+  if ((mat.transparent || m.renderOrder !== 0) && !anyOrder(mat)) return false;
   if (own(m, 'onBeforeRender') || own(m, 'onAfterRender')) return false;
   const g = m.geometry;
   // (groups don't matter with one material: three draws the whole geometry once)

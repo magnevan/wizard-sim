@@ -15,7 +15,8 @@
  *
  * A piece is found by rays from the camera to points on the wizard (feet, middle, head, either side within its body)
  * and on the ground just in front of it toward the camera, each ray ending short of its point, so a wall a visible
- * wizard stands beside never counts. A ray is tested against a piece's box, then its meshes; a building's volumes are
+ * wizard stands beside never counts. A ray is tested against a piece's box, then its meshes (a big one through its
+ * triangle index, ray-index.ts); a building's volumes are
  * tested by their walls' prisms (found once from their faces: the outline of a section through the wall, from foot to
  * top), so an eave or cornice reaching out over a wizard beside the wall doesn't count. A volume fades with the ones
  * that make its range with it (place.ts rangeLinks), all to the same ghost. Its materials are cloned the first time it's cut (kit pieces share theirs),
@@ -25,6 +26,7 @@
 import * as THREE from 'three';
 import { onOption, opt } from '../dev-options';
 import type { Occluder } from './kit-scene';
+import { RayIndex, type Facing, type Triangles } from './ray-index';
 
 /**
  * The fade's knobs, in one place; `?fadeKnobs=ghost=0.1,in=0.2` (Tune › URL options › Fade knobs) overrides any of them live.
@@ -141,8 +143,8 @@ interface Cutting {
 
 /** A building volume as the fade tests it: its box, its wall's outline (world x, z; convex, anticlockwise) and its range. */
 interface Vol { box: THREE.Box3; hull: [number, number][]; links: number[] }
-/** A building's parts outside its volumes' walls, by volume (-1: past MAX_VOLS): their box and triangles (world, 9 a triangle). */
-interface Outer { v: number; box: THREE.Box3; tri: number[] }
+/** A building's parts outside its volumes' walls, by volume (-1: past MAX_VOLS): their box and triangles (world), indexed. */
+interface Outer { v: number; box: THREE.Box3; tri: RayIndex }
 /** A building's volumes by index, and its parts outside their walls (eaves, cornices, volumes with no outline or past MAX_VOLS). */
 interface Vols { vols: (Vol | undefined)[]; outer: Outer[]; gates: (THREE.Box3 | undefined)[] }
 /** How far (u) round a gate passage's parts a wizard still counts as in it (its archivolts stand on both faces). */
@@ -231,7 +233,7 @@ function volumesOf(obj: THREE.Object3D): Vols | null {
     }
     return false;
   };
-  const outer = new Map<number, Outer>();
+  const outer = new Map<number, { v: number; box: THREE.Box3; tri: number[] }>();
   for (const { w, vol, corner } of parts) {
     const out = Uint8Array.from({ length: vol.length }, (_, i) => { const h = vols[vol[i]]?.hull; return !h || outside(h, w[i * 3], w[i * 3 + 2]) ? 1 : 0; });
     for (let k = 0; k + 2 < corner.length; k += 3) {
@@ -242,7 +244,8 @@ function volumesOf(obj: THREE.Object3D): Vols | null {
       for (let e = 0; e < 3; e++) { const c = corner[k + e] * 3; o.tri.push(w[c], w[c + 1], w[c + 2]); o.box.expandByPoint(p.fromArray(w, c)); }
     }
   }
-  return { vols, outer: [...outer.values()], gates };
+  const indexed = [...outer.values()].map(({ v, box, tri }) => ({ v, box, tri: new RayIndex({ pos: Float32Array.from(tri), corners: null, count: tri.length / 9, facing: 1 }) }));
+  return { vols, outer: indexed, gates };
 }
 
 /**
@@ -279,6 +282,69 @@ function throughPrism(o: THREE.Vector3, d: THREE.Vector3, far: number, v: Vol): 
   return true;
 }
 
+/** A mesh under a piece the fader tests, with a triangle index if it's big (its own space, and its box in the world). */
+interface Part { obj: THREE.Object3D; idx: { tri: RayIndex; box: THREE.Box3 } | null }
+/** A mesh with fewer triangles than this is tested by three's own raycast. */
+const INDEX_FROM = 256;
+
+/**
+ * Every object under a piece, each with a triangle index if it is a plain mesh of INDEX_FROM triangles or more: the
+ * triangles Mesh.raycast would try (its draw range, and with several materials its groups'), each facing as its
+ * material's side says. Anything else (instanced, skinned, morphed, one with a raycast of its own, a line or sprite) keeps
+ * its own raycast.
+ */
+function partsOf(piece: THREE.Object3D): Part[] {
+  const out: Part[] = [];
+  piece.updateWorldMatrix(true, true);
+  piece.traverse((x) => {
+    const m = x as THREE.Mesh, g = m.geometry as THREE.BufferGeometry | undefined;
+    const plain = m.isMesh && !(m as unknown as THREE.InstancedMesh).isInstancedMesh && !(m as unknown as THREE.SkinnedMesh).isSkinnedMesh
+      && !(m as unknown as { isBatchedMesh?: boolean }).isBatchedMesh && m.raycast === THREE.Mesh.prototype.raycast && !!g && !!g.getAttribute('position') && !g.morphAttributes.position;
+    const tri = plain ? trianglesOf(m) : null;
+    if (!tri || tri.count < INDEX_FROM) { out.push({ obj: x, idx: null }); return; }
+    if (!g!.boundingBox) g!.computeBoundingBox();
+    out.push({ obj: x, idx: { tri: new RayIndex(tri), box: g!.boundingBox!.clone().applyMatrix4(m.matrixWorld) } });
+  });
+  return out;
+}
+
+/**
+ * A mesh's triangles as Mesh.raycast walks them, with each one's facing: its own positions and index where they can be
+ * read as they are (one material, the whole draw range), else copied.
+ */
+function trianglesOf(m: THREE.Mesh): Triangles | null {
+  const g = m.geometry, position = g.getAttribute('position') as THREE.BufferAttribute | THREE.InterleavedBufferAttribute, index = g.index, dr = g.drawRange;
+  const direct = !(position as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute && position.itemSize === 3 && !position.normalized && position.array instanceof Float32Array;
+  let pos: ArrayLike<number> = position.array;
+  if (!direct) {
+    const p = new Float64Array(position.count * 3);   // as getX reads them
+    for (let i = 0; i < position.count; i++) { p[i * 3] = position.getX(i); p[i * 3 + 1] = position.getY(i); p[i * 3 + 2] = position.getZ(i); }
+    pos = p;
+  }
+  const total = index ? index.count : position.count, at = (i: number) => (index ? index.getX(i) : i);
+  const face = (mt: THREE.Material): Facing => (mt.side === THREE.BackSide ? 2 : mt.side === THREE.FrontSide ? 0 : 1);
+  if (!Array.isArray(m.material)) {
+    if (!m.material) return null;
+    const start = Math.max(0, dr.start), end = Math.min(total, dr.start + dr.count);
+    // the whole of it, as it is: three walks i = 0, 3, ... while i < end
+    if (start === 0 && end === total && total % 3 === 0) return { pos, corners: index ? index.array : null, count: total / 3, facing: face(m.material) };
+  }
+  const corners: number[] = [], facing: number[] = [];
+  const run = (start: number, end: number, f: Facing) => {
+    for (let i = start; i < end; i += 3) {
+      if (i + 2 >= total) break;   // a corner past the last: three reads NaN there (no kit mesh has one)
+      corners.push(at(i), at(i + 1), at(i + 2)); facing.push(f);
+    }
+  };
+  if (Array.isArray(m.material)) {
+    for (const gr of g.groups) {
+      const mt = m.material[gr.materialIndex ?? 0];
+      if (mt) run(Math.max(gr.start, dr.start), Math.min(total, Math.min(gr.start + gr.count, dr.start + dr.count)), face(mt));
+    }
+  } else run(Math.max(0, dr.start), Math.min(total, dr.start + dr.count), face(m.material));
+  return { pos, corners: Uint32Array.from(corners), count: corners.length / 3, facing: Uint8Array.from(facing) };
+}
+
 export class Fader {
   enabled = true;
   private cutting = new Map<THREE.Object3D, Cutting>();
@@ -293,7 +359,19 @@ export class Fader {
   private front = new THREE.Vector3();
   /** each piece's building volumes, or null (volumesOf) */
   private vols = new Map<THREE.Object3D, Vols | null>();
-  private tri = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  /** each other piece's meshes, with a triangle index for a big one (pieceMeets), made the first time a ray reaches the piece */
+  private parts = new Map<THREE.Object3D, Part[]>();
+  private local = new THREE.Ray();
+  private inv = new THREE.Matrix4();
+  private end3 = new THREE.Vector3();
+  private world = new THREE.Vector3();
+  /** the mesh pieceMeets is testing, for inReach */
+  private hitMesh: THREE.Mesh | null = null;
+  /** Whether a hit on hitMesh (its own space) lies within the ray's reach in the world, as Mesh.raycast counts it. */
+  private inReach = (p: THREE.Vector3): boolean => {
+    const d = this.world.copy(p).applyMatrix4(this.hitMesh!.matrixWorld).distanceTo(this.rc.ray.origin);
+    return d >= this.rc.near && d <= this.rc.far;
+  };
   /** Pieces cut last frame (for the Stats panel). */
   count = 0;
 
@@ -342,9 +420,7 @@ export class Fader {
               continue;
             }
             if (covering.has(o)) continue;
-            this.hits.length = 0;
-            this.rc.intersectObject(o.obj, true, this.hits);
-            if (this.hits.length) cover(o);
+            if (this.pieceMeets(o.obj, far)) cover(o);
           }
         }
         // the ground on the camera's side of the wizard: building volumes hiding it fade
@@ -405,13 +481,38 @@ export class Fader {
 
   /** Whether the current ray meets one of a building's parts outside its walls before `far`, of a volume not fading. */
   private meets(outer: readonly Outer[], far: number, fading: ReadonlySet<number> | undefined): boolean {
-    const [a, b, c] = this.tri;
     for (const o of outer) {
       if ((o.v >= 0 && fading?.has(o.v)) || !this.onPath(o.box, far)) continue;
-      for (let i = 0; i < o.tri.length; i += 9) {
-        a.fromArray(o.tri, i); b.fromArray(o.tri, i + 3); c.fromArray(o.tri, i + 6);
-        if (this.rc.ray.intersectTriangle(a, b, c, false, this.hit) && this.hit.distanceTo(this.from) <= far) return true;
+      if (o.tri.any(this.rc.ray, far)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Whether the current ray meets the piece before `far`: what `rc.intersectObject(obj, true)` finds, a hit or none,
+   * with a big mesh's triangles found through its index instead of tried one by one.
+   */
+  private pieceMeets(obj: THREE.Object3D, far: number): boolean {
+    let parts = this.parts.get(obj);
+    if (!parts) this.parts.set(obj, (parts = partsOf(obj)));
+    for (const { obj: x, idx } of parts) {
+      if (!x.layers.test(this.rc.layers)) continue;
+      if (!idx) {
+        this.hits.length = 0;
+        x.raycast(this.rc, this.hits);
+        if (this.hits.length) return true;
+        continue;
       }
+      // as Mesh.raycast: in the mesh's own space, a hit counted by its distance in the world
+      const m = x as THREE.Mesh;
+      if (m.material === undefined) continue;
+      if (!this.onPath(idx.box, far)) continue;   // the mesh's world box
+      this.inv.copy(m.matrixWorld).invert();
+      this.local.copy(this.rc.ray).applyMatrix4(this.inv);
+      this.end3.copy(this.rc.ray.direction).multiplyScalar(far).add(this.from).applyMatrix4(this.inv);
+      const len = this.end3.distanceTo(this.local.origin) * (1 + 1e-6) + 1e-6;
+      this.hitMesh = m;
+      if (idx.tri.any(this.local, len, this.inReach)) return true;
     }
     return false;
   }

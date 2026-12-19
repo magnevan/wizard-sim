@@ -65,6 +65,8 @@ npm run frame-cost -- district opening   # what a frame costs at fixed spots of 
                        # --by-category prints each spot's categories; --cost measures each category's ms there (real GPU, ~1 min a spot)
                        # --walks S,A,B --paths p.json: the spots are the walks' points (walk_check.py --paths), not held to budgets;
                        # --skip A-07,... leaves some out, --cost-at S-06,... measures --cost at only those
+npm run fade-cost -- --soft --out a.json   # the camera fader's own ms a frame at the opening's pins (scripts/fade-cost.mjs, needs
+                       # npm run build) and what it fades there: run before and after a fader change, compare the files
 npm run profile -- court-horde --warm   # play a benchmark (bench/) on the real GPU, profiled: where each frame's ms go
                        # -> shots/profile/<bench>/<label>.json + .html; --cpuprof, --trace, --compare a.json b.json (Profiling, below)
 ```

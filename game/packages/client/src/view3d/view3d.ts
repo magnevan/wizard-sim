@@ -19,7 +19,7 @@ import { GroundCache } from '../lab/ground-cache';
 import { WEATHER } from '../lab/weather';
 import { setWaterColours } from '../lab/kit-water';
 import { applyMood, hazeAt, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../lab/mood';
-import { bakeContact, bakeLamps, type Crown } from '../lab/lamp-bake';
+import { bakeContact, bakeLamps, useContact, type Crown } from '../lab/lamp-bake';
 import { syncInfirmary } from './infirmary';
 import { BatteryView } from './battery';
 import { Townsfolk } from './townsfolk';
@@ -231,8 +231,8 @@ export class View3D implements GameView {
       const lawns: THREE.Object3D[] = [];
       this.kit.root.traverse((o) => { const f = o.userData.floor as { mat?: string } | undefined; if (f && /^(lawn|meadow|woods|arena)$/.test(f.mat ?? '')) lawns.push(o); });
       for (const o of built) batch?.cut(o, true);
-      try { this.heightMap = bake(() => bakeContact(this.renderer, this.scene, this.kit.root, [0, 0, w, d], trees, crowns, sun, built, lawns)); } finally { for (const o of built) batch?.cut(o, false); }
-      MOOD_U.mdHeight.value = this.heightMap.texture; MOOD_U.mdHBox.value.set(0, 0, 1 / w, 1 / d);
+      try { this.heightMap = bake(() => bakeContact(this.renderer, this.scene, this.kit.root, [0, 0, w, d], trees, crowns, sun, built, lawns, sunAt(m, new THREE.Vector3(), new THREE.Vector3()).normalize())); } finally { for (const o of built) batch?.cut(o, false); }
+      useContact(this.heightMap, [0, 0, w, d]);
     }
     if (m.lamps > 0 && lamps.length) {
       this.lampMap = bake(() => bakeLamps(this.renderer, this.scene, this.kit.root, [0, 0, w, d], lamps, trees));

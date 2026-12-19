@@ -121,6 +121,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-18 · [Hard-shore foam breaks into patches; streams read deep between their banks](code/2026-12-18-hard-shore-foam.md)
 - 2026-12-18 · [Leaf cards are drawn nearest first](code/2026-12-18-leaves-near-first.md)
 - 2026-12-18 · [Leaf cards are lit at their corners, not at every pixel](code/2026-12-18-light-per-leaf-card.md)
+- 2026-12-18 · [The dark patches under plants are merged](code/2026-12-18-merge-plant-ground-shade.md)
 - 2026-12-18 · [Compare plant drawing methods on a shared stage](code/2026-12-18-plant-bench.md)
 - 2026-12-18 · [The cliffs' rock is drawn after the ground, and the effects skip a depth copy](code/2026-12-18-rock-after-ground.md)
 - 2026-12-18 · [The soft shadow's edge samples at fixed angles where it decides, rotated only where it averages](code/2026-12-18-steady-soft-shadow.md)

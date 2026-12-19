@@ -35,6 +35,22 @@ describe('kit batching: parked pieces', () => {
     b.cut(whole, false); expect(whole.visible).toBe(false);
   });
 
+  it('merges see-through shade marked as drawable in any order, keeping its draw order, so its plant is parked', () => {
+    const { scene, kit } = host();
+    const shade = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }); shade.userData.anyOrder = true;
+    const flat = new THREE.PlaneGeometry(1, 1);   // shared, as a repeated model's is: still merged, not batched copy by copy
+    for (let i = 0; i < 4; i++) {
+      const plant = new THREE.Group(), patch = new THREE.Mesh(flat, shade);
+      patch.renderOrder = 2; plant.position.set(2 + i, 0, 2); plant.add(box(new THREE.MeshStandardMaterial()), patch); kit.add(plant);
+    }
+    const b = batchKit(kit);
+    scene.add(b.group);
+    expect(b.stats.parked).toBe(4);
+    const shades = b.group.children.filter((o) => (o as THREE.Mesh).material === shade);
+    expect(shades.length).toBe(1);
+    expect(shades[0].renderOrder).toBe(2);
+  });
+
   it('a turning part still turns under the frozen kit', () => {
     const { scene, kit } = host();
     const piece = new THREE.Group(), ring = box(new THREE.MeshStandardMaterial());

@@ -7,6 +7,7 @@
  * is set (MOOD.local), so day costs what it did. why: code/2026-12-09-night-lighting
  */
 import * as THREE from 'three';
+import './dark-lights';
 import { WEATHER, WEATHER_DEFAULTS } from './weather';
 import { optNum } from '../dev-options';
 

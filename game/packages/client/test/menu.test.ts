@@ -26,13 +26,13 @@ describe('the scenario registry', () => {
   });
 
   it('reads the URL: ?room=, the #anchor (which wins), and the ally', () => {
-    expect(fromLocation('', '')).toMatchObject({ scenario: { id: 'court' }, ally: false });
+    expect(fromLocation('', '')).toMatchObject({ scenario: { id: 'opening' }, ally: false });
     expect(fromLocation('?room=practice', '').scenario.id).toBe('practice');
     expect(fromLocation('?room=practice', '#infirmary').scenario.id).toBe('infirmary');
     expect(fromLocation('', '#practice-ally')).toMatchObject({ scenario: { id: 'practice' }, ally: true });
     expect(fromLocation('?ally=1', '#court').ally).toBe(true);
-    expect(fromLocation('?room=nowhere', '').scenario.id).toBe('court');
-    expect(fromLocation('?room=sanctum', '').scenario.id).toBe('court');
+    expect(fromLocation('?room=nowhere', '').scenario.id).toBe('opening');
+    expect(fromLocation('?room=sanctum', '').scenario.id).toBe('opening');
     // and back: the anchor a switch writes reads as the same place
     for (const s of SCENARIOS) for (const ally of [false, true]) expect(fromLocation('', hashFor(s, ally))).toMatchObject({ scenario: { id: s.id }, ally });
   });
@@ -40,9 +40,9 @@ describe('the scenario registry', () => {
   it('turns a room name from the network into a safe room', () => {
     expect(roomOf('practice')).toBe('practice');
     expect(roomOf('infirmary')).toBe('infirmary');
-    expect(roomOf('survive')).toBe('court');
-    expect(roomOf('garbage')).toBe('court');
-    expect(roomOf(undefined)).toBe('court');
+    expect(roomOf('survive')).toBe('opening');
+    expect(roomOf('garbage')).toBe('opening');
+    expect(roomOf(undefined)).toBe('opening');
     expect(scenarioOfRoom('practice').name).toBe('The practice ground');
   });
 

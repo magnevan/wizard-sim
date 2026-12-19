@@ -37,7 +37,7 @@ export const SCENARIOS: readonly Scenario[] = [
 ];
 
 /** Where the game starts when the URL names nothing (or something it doesn't offer). */
-const DEFAULT_ID = 'court';
+const DEFAULT_ID = 'opening';
 
 /** The menu's groups, in order. */
 export const KINDS: readonly { kind: Scenario['kind']; title: string }[] = [

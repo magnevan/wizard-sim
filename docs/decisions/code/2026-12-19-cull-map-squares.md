@@ -9,9 +9,10 @@ topic: 3D view
 
 **Decision.**
 - `batchKit` puts its merged meshes under one node per 32 u square of the map, each with a sphere round all its meshes. `KitBatch.cull` hides the squares that neither the camera nor the sun's shadow box sees; `uncull` shows them again.
-- View3D calls them from `scene.onBeforeRender` and `onAfterRender`, which three calls inside every render with the camera it really uses. So a jolted camera is judged right, and between renders nothing is hidden from the bakes, the raycasts or the effects' warm-up.
+- View3D calls them from `scene.onBeforeRender` and `onAfterRender`, which three calls inside every render with the camera it really uses. So a jolted camera is judged right, and after a render nothing is left hidden from the bakes, the raycasts or the effects' warm-up.
 - A square's sphere holds its meshes' spheres, so whatever three would have drawn is in a square that stays.
-- The plants' shadow lobes (`proxyMat`) write no colour and no depth, yet were drawn in the colour pass too. Their material is invisible but for the shadow pass.
+- The plants' shadow lobes (`proxyMat`) write no colour and no depth, yet were drawn in the colour pass too. Their material is invisible but for the shadow pass, and the contact shade's bake, which takes the lobes for the bushes' bulk.
+- The sun is left out of the test when its map isn't redrawn (the profiler's shadow switch): working its box out again would move the old map's shadows.
 - The census counts what a render from here would walk, so `walked` now varies by spot.
 
 **Left whole.** The BatchedMeshes (a model repeated all over the map, each copy culled by three), the edge grass's squares, and the pieces no batch takes, buildings among them. A new light that casts shadows must be given to `cull`, or squares only it sees would drop out of its shadow.

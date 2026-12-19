@@ -9,7 +9,7 @@ describe('drawLate', () => {
     const kit = new THREE.Group(), rock = new THREE.MeshStandardMaterial(), wall = new THREE.MeshStandardMaterial();
     rock.userData.drawLate = true;
     for (const m of [rock, wall]) { const p = new THREE.Group(); p.add(new THREE.Mesh(new THREE.BoxGeometry(), m)); kit.add(p); }
-    const order = (m: THREE.Material) => batch.group.children.filter((o) => (o as THREE.Mesh).material === m).map((o) => o.renderOrder);
+    const order = (m: THREE.Material) => batch.meshes.filter((o) => (o as THREE.Mesh).material === m).map((o) => o.renderOrder);
     const batch = batchKit(kit);
     expect(order(wall)).toEqual([0]);
     expect(order(rock)[0]).toBeGreaterThan(0);

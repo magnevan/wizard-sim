@@ -59,7 +59,7 @@ export function tagKit(kit: THREE.Object3D, instances: readonly { p: string }[])
   }
 }
 
-/** A category's census row. walked: nodes three walks every pass (whole map, in view or not); updated: matrices it recomputes every frame. */
+/** A category's census row. walked: nodes three walks every pass (the batches of the map squares in sight, and everything unbatched on the whole map); updated: matrices it recomputes every frame. */
 export interface CensusRow { walked: number; updated: number }
 export interface Census { walked: number; updated: number; by: Record<Category, CensusRow> }
 

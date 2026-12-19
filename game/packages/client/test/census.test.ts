@@ -56,7 +56,7 @@ describe('census: counting', () => {
     const piece = (cat: 'walls' | 'ground', x: number) => { const g = tag(new THREE.Group(), cat); g.position.x = x; g.add(new THREE.Mesh(geo, mat)); return g; };
     kit.add(piece('walls', 1), piece('ground', 2), piece('walls', 3), piece('ground', 4));
     const b = batchKit(kit);
-    expect(b.group.children.map((o) => o.userData.cat).sort()).toEqual(['ground', 'walls']);
+    expect(b.meshes.map((o) => o.userData.cat).sort()).toEqual(['ground', 'walls']);
   });
 
   it('counts a frame\'s draws by category: calls and triangles from renderer.info, colour-pass objects once', () => {

@@ -46,7 +46,7 @@ describe('kit batching: parked pieces', () => {
     const b = batchKit(kit);
     scene.add(b.group);
     expect(b.stats.parked).toBe(4);
-    const shades = b.group.children.filter((o) => (o as THREE.Mesh).material === shade);
+    const shades = b.meshes.filter((o) => (o as THREE.Mesh).material === shade);
     expect(shades.length).toBe(1);
     expect(shades[0].renderOrder).toBe(2);
   });

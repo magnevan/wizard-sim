@@ -55,6 +55,7 @@
     "artifact": "npm run build && node scripts/make-artifact.mjs",
     "perf:3d": "npm run build && node scripts/perf3d.mjs",
     "frame-cost": "node scripts/frame-cost.mjs",
+    "fade-cost": "node scripts/fade-cost.mjs",
     "check:frame-cost": "npm run build && node scripts/frame-cost.mjs district opening --soft --check",
     "profile": "node scripts/profile.mjs",
     "fx-sheet": "node scripts/fx-sheet.mjs",

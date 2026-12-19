@@ -107,7 +107,10 @@ export class KitScene {
   private floorGrid: ReturnType<typeof heightGrid> | null = null;
   /** The walkable pieces (flights, steps, the plaza's disc), with their boxes: raycast where the floor grid can't tell. */
   private walkPieces: { obj: THREE.Object3D; box: THREE.Box3 }[] = [];
+  /** Every walkable object's box (walkable's order): hitGround raycasts only the ones its ray crosses. */
+  private walkBoxes: THREE.Box3[] = [];
   private ray = new THREE.Raycaster();
+  private hits: THREE.Intersection[] = [];
   /** The art loads so far, in order (each loads only what the ones before didn't). */
   private art: Promise<void> = Promise.resolve();
 
@@ -161,7 +164,7 @@ export class KitScene {
     this.batch?.dispose();
     this.batch = null;
     for (const o of [...this.root.children]) { this.root.remove(o); disposeKit(o); }
-    this.walkable.length = 0; this.occluders.length = 0; this.lamps.length = 0; this.canopies.length = 0; this.heights.clear(); this.walkPieces.length = 0; this.floorGrid = null;
+    this.walkable.length = 0; this.occluders.length = 0; this.lamps.length = 0; this.canopies.length = 0; this.heights.clear(); this.walkPieces.length = 0; this.walkBoxes.length = 0; this.floorGrid = null;
   }
 
   private index(kit: THREE.Group): void {
@@ -192,6 +195,7 @@ export class KitScene {
       if (box.isEmpty() || box.max.y - box.min.y < LOW) continue;
       this.occluders.push({ obj: o, box, hole: !!inst?.p.startsWith('building.') && box.max.y - box.min.y <= LOW_BUILDING });
     }
+    for (const o of this.walkable) this.walkBoxes.push(new THREE.Box3().setFromObject(o));
   }
 
   /**
@@ -221,7 +225,16 @@ export class KitScene {
 
   /** Where a ray first meets the walkable ground, or null. */
   hitGround(ray: THREE.Ray): THREE.Vector3 | null {
+    // only the pieces whose box the ray crosses: three would otherwise walk all of the map's walkable meshes (3.6M
+    // triangles in the opening, most of them the flights' stones)
+    // why: code/2026-12-19-aim-ray-cost
     this.ray.ray.copy(ray);
-    return this.ray.intersectObjects(this.walkable, true)[0]?.point ?? null;
+    const hits = this.hits;
+    hits.length = 0;
+    for (let i = 0; i < this.walkable.length; i++) if (ray.intersectsBox(this.walkBoxes[i])) this.ray.intersectObject(this.walkable[i], true, hits);
+    if (!hits.length) return null;
+    let best = hits[0];
+    for (const h of hits) if (h.distance < best.distance) best = h;
+    return best.point;
   }
 }

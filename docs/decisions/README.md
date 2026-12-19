@@ -115,6 +115,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-19 · [Batches out of sight are left out a map square at a time](code/2026-12-19-cull-map-squares.md)
 - 2026-12-19 · [The plants' shadow shapes and stems are merged by larger squares](code/2026-12-19-plant-shadows-in-fewer-draws.md)
+- 2026-12-19 · [A point light that is off, or out of reach, is not worked out](code/2026-12-19-skip-dark-lights.md)
 - 2026-12-18 · [The court at the game camera: a gate passage stays drawn, camera-side blocks fade, tree shade never stacks](code/2026-12-18-camera-side-ground.md)
 - 2026-12-18 · [Baked ground is drawn by a short shader, and the rest by the floor's own after it](code/2026-12-18-cheaper-ground.md)
 - 2026-12-18 · [Edge grass is drawn in map squares and lit at its corners](code/2026-12-18-edge-grass-in-tiles.md)

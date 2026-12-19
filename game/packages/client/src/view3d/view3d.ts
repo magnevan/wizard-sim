@@ -8,6 +8,7 @@
  * same correction (Bodies3D.update's nudge), so a body and what follows it stay together.
  */
 import * as THREE from 'three';
+import '../lab/dark-lights';
 import { KIND, MAX_BODIES, MAX_SEATS, type RoomDef, type World } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';

@@ -43,6 +43,7 @@ export function lightCards(sh: Shader, finish: string, albedo = 'vec3(1.0)'): vo
         IncidentLight directLight;
         #if NUM_POINT_LIGHTS > 0
           for (int k = 0; k < NUM_POINT_LIGHTS; k++) {
+            if (pointLights[k].color == vec3(0.0)) continue;   // (off: lab/dark-lights.ts)
             getPointLightInfo(pointLights[k], -vViewPosition, directLight);
             reflectedLight.directDiffuse += saturate(dot(normal, directLight.direction)) * directLight.color * RECIPROCAL_PI;
           }

@@ -94,12 +94,19 @@ export function simplify(pts: RailPt[], closed = false, keep: (i: number) => boo
 /** Sweep a profile along a run's spans [i0, i1) into faces. */
 function sweep(pts: RailPt[], m: [number, number][], prof: [number, number][], i0: number, i1: number, closed: boolean, out: Face[]) {
   const n = pts.length, at = (i: number, [o, z]: [number, number]): V3 => { const p = pts[i % n], q = m[i % n]; return [p[0] + q[0] * o, p[1] + q[1] * o, p[2] + z]; };
+  // the stone laid along the run: u its length so far (m, along the slope), v round the profile (m); so its joints
+  // stand square to the run on every face, mitred bends and slopes too
+  const along = [0];
+  for (let i = 1; i <= n; i++) { const a = pts[i - 1], b = pts[i % n]; along.push(along[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])); }
+  const round = [0];
+  for (let k = 1; k < prof.length; k++) round.push(round[k - 1] + Math.hypot(prof[k][0] - prof[k - 1][0], prof[k][1] - prof[k - 1][1]));
   for (let i = i0; i < i1; i++) {
     const j = closed ? (i + 1) % n : i + 1, a = pts[i], b = pts[j], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l;
+    const ua = along[i], ub = along[i + 1];
     for (let k = 0; k + 1 < prof.length; k++) {
       const p = prof[k], q = prof[k + 1], dO = q[0] - p[0], dZ = q[1] - p[1];
       if (Math.abs(dO) + Math.abs(dZ) < 1e-6) continue;
-      out.push({ pts: [at(i, p), at(j, p), at(j, q), at(i, q)], out: [nx * -dZ, ny * -dZ, dO] });
+      out.push({ pts: [at(i, p), at(j, p), at(j, q), at(i, q)], out: [nx * -dZ, ny * -dZ, dO], uv: [[ua, round[k]], [ub, round[k]], [ub, round[k + 1]], [ua, round[k + 1]]] });
     }
   }
 }
@@ -117,15 +124,17 @@ export function post(x: number, y: number, z: number, ang: number, s: number, fi
     const q: [number, number][] = [[-w, -w], [w, -w], [w, w], [-w, w]];
     for (let k = 0; k < 4; k++) {
       const [u0, v0] = q[k], [u1, v1] = q[(k + 1) % 4], mu = (u0 + u1) / 2, mv = (v0 + v1) / 2;
-      out.push({ pts: [P(u0, v0, z0), P(u1, v1, z0), P(u1, v1, z1), P(u0, v0, z1)], out: [mu * c - mv * sn, mu * sn + mv * c, 0] });
+      // (laid square to the post: along each face, and in its own frame on top)
+      out.push({ pts: [P(u0, v0, z0), P(u1, v1, z0), P(u1, v1, z1), P(u0, v0, z1)], out: [mu * c - mv * sn, mu * sn + mv * c, 0], uv: [[0, z0], [2 * w, z0], [2 * w, z1], [0, z1]] });
     }
-    if (top) out.push({ pts: q.map(([u, v]) => P(u, v, z1)), out: [0, 0, 1] });
-    else out.push({ pts: q.map(([u, v]) => P(u, v, z0)), out: [0, 0, -1] });
+    const flat = q.map(([u, v]): [number, number] => [u + w, v + w]);
+    if (top) out.push({ pts: q.map(([u, v]) => P(u, v, z1)), out: [0, 0, 1], uv: flat });
+    else out.push({ pts: q.map(([u, v]) => P(u, v, z0)), out: [0, 0, -1], uv: flat });
   };
   const w = RAIL.post * s, cw = RAIL.cap * s, h = RAIL.postH * s, ch = RAIL.capH * s;
   block(w, -RAIL.sink, h - ch, false); out.pop();   // (its body: no bottom, no top: the cap sits on it)
   block(cw, h - ch, h, true);
-  out.push({ pts: [[-cw, -cw], [cw, -cw], [cw, cw], [-cw, cw]].map(([u, v]) => P(u, v, h - ch)), out: [0, 0, -1] });
+  out.push({ pts: [[-cw, -cw], [cw, -cw], [cw, cw], [-cw, cw]].map(([u, v]) => P(u, v, h - ch)), out: [0, 0, -1], uv: [[0, 0], [2 * cw, 0], [2 * cw, 2 * cw], [0, 2 * cw]] });
   if (finial) {
     // a squat urn: a ring of six round a neck, closing to a point
     const ring = (r: number, hh: number) => Array.from({ length: 6 }, (_, k) => P(Math.cos((k * Math.PI) / 3) * r, Math.sin((k * Math.PI) / 3) * r, hh));

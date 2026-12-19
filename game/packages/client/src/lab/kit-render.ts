@@ -860,10 +860,12 @@ export function onSegs(list: number[][], ax: number, ay: number, bx: number, by:
 }
 /** Railing faces (kit-rail.ts) as a mesh in the railings' dressed stone, casting and taking shadow. */
 function railMesh(faces: Face[]): THREE.Mesh {
-  const m = new THREE.Mesh(geometry(faces), plainStone('dressed'));
+  const m = new THREE.Mesh(geometry(faces), plainStone('dressed', RAIL_TINT));
   m.name = 'rail'; m.castShadow = m.receiveShadow = true;
   return m;
 }
+/** The railings' stone: the dressed trim stone, warmed to the sandstone the made balustrades wore. */
+const RAIL_TINT = 0xf2d6b4;
 /** Wall joints whose post a ramp's railing runs from or to (rampRail): drawn by their joint piece, which no wall run's own post repeats. */
 const RAIL_POSTS = new Set<string>();
 /** How far (m) a wall's railing stands in from the wall's edge line (its middle). */

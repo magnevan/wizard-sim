@@ -62,6 +62,11 @@ const plain = (m: THREE.Material) => !own(m, 'onBeforeCompile');
 /** Whether a see-through material's meshes look the same drawn in any order, so they may be merged. why: code/2026-12-18-merge-plant-ground-shade */
 const anyOrder = (m: THREE.Material) => !!m.userData.anyOrder;
 
+/** Whether a material only casts (the plants' shadow lobes). */
+const castsOnly = (m: THREE.Material) => !m.colorWrite;
+/** A plant's part with at most this many vertices (a trunk, a twig) is merged by SQUARE. */
+const SMALL = 64;
+
 /** Gather the static meshes under `kit` (buildKit's group: its children are the pieces) into batches. */
 export function batchKit(kit: THREE.Group): KitBatch {
   kit.updateMatrixWorld(true);
@@ -96,14 +101,16 @@ export function batchKit(kit: THREE.Group): KitBatch {
     const g = s.mesh.geometry;
     if (!g.boundingSphere) g.computeBoundingSphere();
     const c = g.boundingSphere!.center.clone().applyMatrix4(s.m);
-    return `${Math.floor(c.x / CELL)},${Math.floor(c.z / CELL)}`;
+    // the plants' shadow lobes and stems: so few triangles that fewer, larger draws cost least. why: code/2026-12-19-plant-shadows-in-fewer-draws
+    const side = castsOnly(s.mesh.material as THREE.Material) || (s.cat === 'foliage' && !isCards(s.mesh) && g.attributes.position.count <= SMALL) ? SQUARE : CELL;
+    return `${Math.floor(c.x / side)},${Math.floor(c.z / side)}`;
   };
   // a batch holds one category (census.ts), so the profiler can count and hide each on its own. why: code/2026-12-17-profiler-categories
   const flags = (s: Src) => `${s.mesh.castShadow ? 1 : 0}${s.mesh.receiveShadow ? 1 : 0}|${s.cat}`;
   // repeated models: by geometry, material and shadow flags (mirrored ones are merged: an instance can't turn its faces)
   const uses = new Map<string, Src[]>();
   for (const s of srcs) {
-    if (anyOrder(s.mesh.material as THREE.Material) || !plain(s.mesh.material as THREE.Material) || s.m.determinant() <= 0 || sheared(s.m)) continue;
+    if (anyOrder(s.mesh.material as THREE.Material) || castsOnly(s.mesh.material as THREE.Material) || !plain(s.mesh.material as THREE.Material) || s.m.determinant() <= 0 || sheared(s.m)) continue;
     const k = `${s.mesh.geometry.uuid}|${(s.mesh.material as THREE.Material).uuid}|${flags(s)}`;
     let l = uses.get(k); if (!l) uses.set(k, (l = [])); l.push(s);
   }

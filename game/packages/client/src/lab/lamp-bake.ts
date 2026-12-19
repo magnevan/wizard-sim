@@ -213,7 +213,7 @@ export function bakeContact(renderer: THREE.WebGLRenderer, scene: THREE.Scene, r
   bu.uSrc.value = tmp.texture; bu.uStep.value.set(0, OPEN_BLUR_STEP / d); renderer.setRenderTarget(out); bq.render(renderer);
   bq.dispose(); tmp.dispose(); bu.uSrc.value = null;
   // the contact map and, in half as many rows again below it, the drift shade (drift-shade.ts)
-  const both = new THREE.WebGLRenderTarget(out.width, out.height + (out.height >> 1), { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false });
+  const both = new THREE.WebGLRenderTarget(out.width, withDrift(out.height), { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false });
   both.texture.wrapS = both.texture.wrapT = THREE.ClampToEdgeWrapping;
   const pu = packMat.uniforms, pq = new FullScreenQuad(packMat);
   pu.uSrc.value = out.texture; pu.uRows.value = out.height; pu.uAll.value = both.height; pu.uBox.value.set(x0, z0, w, d); pu.uSun.value.copy(driftSun); pu.uSize.value = MOOD_U.mdShade.value.z;
@@ -229,7 +229,9 @@ export function useContact(map: THREE.WebGLRenderTarget, [x0, z0, w, d]: [number
   MOOD_U.mdHeight.value = map.texture; MOOD_U.mdHBox.value.set(x0, z0, 1 / w, 1 / d);
   MOOD_U.mdHtK.value.set(contactRows(map.height) / map.height, 0.5 / map.height);
 }
-/** The contact map's rows in a picture this tall (h rows, and h >> 1 of drift shade below). */
+/** The rows of the whole picture for a contact map of h: the drift shade takes half as many again. */
+export const withDrift = (h: number): number => h + (h >> 1);
+/** The contact map's rows in a picture this tall (withDrift's inverse). */
 export const contactRows = (tall: number): number => Math.ceil((tall * 2) / 3);
 
 const packMat = new THREE.ShaderMaterial({

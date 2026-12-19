@@ -196,7 +196,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       // (chill goes by rune, so the Frost ring's chill leaves out the blast factor that turns Cold's per-second damage into one hit)
       const axis = spec.heal || spec.scald || spec.freeze ? 1 : spec.form === EL.cold ? SHAPES.ringChill / blast : spec.form === EL.water ? SHAPES.ringPush : 1;
       const struck: number[] | undefined = carriesOnHit(spec) ? [] : undefined, scale = k * blast * close * (spec.heal ? SHAPES.healRingPower : 1);
-      disc(w, p, src, x, y, r, scale, spec.heal ? -1 : src, fixed ? y : undefined, axis, struck); // the Healing ring heals you too; a fixture's covers only the side it faces
+      disc(w, p, src, x, y, r, scale, spec.heal ? -1 : src, fixed && !possession(w).fullRing ? y : undefined, axis, struck); // the Healing ring heals you too; a wall fixture covers only the field
       if (struck) carryOnHit(w, p, src, struck);
       burstEvent(w, src, x, y, r, spec.look);
       break;

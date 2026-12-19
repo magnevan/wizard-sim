@@ -1,12 +1,12 @@
 # The campaign opening (the morning everything breaks)
 
-Status: active · Last touched: 2026-12-14
+Status: active · Last touched: 2026-12-19
 Where each stop stands: the board at the top of the [Opening Segment](https://claude.ai/artifact/22rU6WpjmMRHrToc5YbiPi) page. The working rules: [staying on track](../campaign/README.md#staying-on-track).
 Record: [brief and route](../campaign/01-opening/brief.md) · [element order](../explorations/2026-11-16-element-order.md) · [encounters](../explorations/2026-11-16-opening-encounters.md) · [battery playtest todo](../explorations/2026-11-10-battery-playtest-todo.md) · [Opening Segment review](https://claude.ai/artifact/22rU6WpjmMRHrToc5YbiPi) (beats 1 to 7, source `tools/segments/01-opening/`) · [The Morning Everything Breaks](https://claude.ai/artifact/9DwUCZHa8ibckf2vWiFews) (the route, source `tools/element-order/`) · [canon](../campaign/canon.md) · [stylised 3D](../explorations/2026-11-23-stylised-3d.md) · [flexible building](../explorations/2026-11-23-flexible-building.md)
 
 ## Where it stands
 
-The opening is now a chain of eight stops: at each one you fix a machine and get its element, Life first ([route](../campaign/01-opening/brief.md#the-route)). Two places are built and merged to main: the drill yard (`#yard`, key 7, beats 2 and 3) and the battery (`#battery`, key 6, beats 4 to 7, `BSTEP` in `sim/src/battery.ts`, prompts in `client/src/battery-text.ts`). The other six stops are designed on paper, with Codex concept images, and not built. The battery is still written as your first cast; with Life first it's your second.
+The [lotus battery](../decisions/design/2026-12-19-lotus.md) runs in the continuous opening. The standalone battery remains a walled sim fixture. See [current state](../current-state.md) for controls and checkpoints.
 
 **The art direction is stylised 3D** (2026-11-23): Meshy models from Codex pictures, at Magicka's camera; code-drawn art is rejected ([decisions](../decisions/log.md#2026-11-23-stylised-3d-render-for-the-opening-pixel-and-painted-rejected-explorations2026-11-23-stylised-3dmd)). Places are built from a modular kit on a square grid (`tools/kit/`): the layout is written, code places the made pieces and refuses broken joins. The plan-made levels (court, yard, infirmary) and the pipeline compiler (steps 0 to 4) are on main; the 3D spike that drew the court is archived on tag `archive/kit-test-2026-11-23`.
 
@@ -29,6 +29,7 @@ The opening is now a chain of eight stops: at each one you fix a machine and get
 - [ ] What the yard's rewrite dropped, for its dressing: the old blockout's 153 props and 21 scenery people (`client/src/art/extras.ts`), the old academy grey boxes (`client/src/art/massing.ts`, `?massing=off`), and `tools/segments/01-opening/yard-level.py` (superseded, still referenced by `extras.ts`, `rigs.ts` and `massing-shots.mjs`).
 - [ ] The yard's open questions (`r5-yard-prompts`, `r5-yard-etched`, `r5-yard-soldiers`, in its chapter on the segment page).
 - [ ] The rule for etched glyphs.
+- [ ] Follow the battery with the shield encounter to the west.
 - [ ] The battery's repair beat: the well's third state (the `repair` animation is cut and waiting) and "press X to stabilize".
 - [ ] The quiet beat's sound. Its proposal and prompts are in the playtest todo doc, not signed off yet.
 - [ ] **Models on hand from the 2026-12-14 Meshy batch** (merged to main in [#162](https://github.com/magnevan/wizard-sim/pull/162)): a fountain, a guardian lion, a harbor crane and sheets of boats, dock, ward and waterworks props, all unfitted; and five candidate creatures that are **not** decided for the game. Fit or split each only when its place is built; the steps are in [the batch's next steps](../explorations/2026-12-14-meshy-batch.md#next-steps).

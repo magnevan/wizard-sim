@@ -38,3 +38,14 @@ export const OWN_FIRE: Partial<Record<number, BatteryPrompt>> = {
   [BSTEP.hands]: { head: 'You\'ve learned to channel fire', keys: [F, 'then', { key: 'rmb' }] },
   [BSTEP.after]: { head: 'Stabilize the well', keys: [{ key: 'x' }] },
 };
+
+const LOTUS_STEP_UP: BatteryPrompt = { ...STEP_UP, head: 'Turrets failing! Take manual control' };
+const LOTUS_RING: BatteryPrompt = { ...DRIVING[BSTEP.ring]!, head: 'Shield down! Fire nova' };
+const LOTUS_REPAIR: BatteryPrompt = { head: 'Shield still down! Follow the road west', keys: [] };
+
+export function lessonPrompt(step: number, driving: boolean, lotus: boolean): BatteryPrompt | undefined {
+  if (lotus && step === BSTEP.repair) return LOTUS_REPAIR;
+  if (step >= BSTEP.dry) return OWN_FIRE[step];
+  if (driving) return lotus && step === BSTEP.ring ? LOTUS_RING : DRIVING[step];
+  if (step <= BSTEP.brute) return lotus ? LOTUS_STEP_UP : STEP_UP;
+}

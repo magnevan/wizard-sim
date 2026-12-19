@@ -15,7 +15,7 @@ import { DAMAGE, STRUCT } from './config';
 import { EL, N_EL, elementName } from './elements';
 import { len } from './geom';
 import { terrainAlong, terrainNear } from './terrain';
-import { DEVICE, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, TERRAIN, WARD, freeDevice, type Bodies, type World } from './world';
+import { DEVICE, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, TEAM, TERRAIN, WARD, freeDevice, type Bodies, type World } from './world';
 
 /** What clipRay and wallAt return for the room's terrain: never a slot in w.walls. (Which segment it was never matters.) */
 export const TERRAIN_HIT = MAX_WALLS;
@@ -64,10 +64,11 @@ function raySeg(ox: number, oy: number, dx: number, dy: number, x1: number, y1: 
  * wizard? It stops the other side's bodies, shots and beams and lets its own team through. A curtain that belongs to
  * the place (the battery's gate fire) is not one: it stops nothing and burns whoever crosses.
  */
-export const isField = (w: World, k: number): boolean => k < MAX_WALLS && (w.walls.type[k] === WALL.barrier || w.walls.type[k] === WALL.curtain) && w.walls.owner[k] >= 0;
+export const isField = (w: World, k: number): boolean => k < MAX_WALLS && (w.walls.type[k] === WALL.barrier || (w.walls.type[k] === WALL.curtain && w.walls.owner[k] >= 0));
+const fieldTeam = (w: World, k: number) => w.walls.owner[k] === TERRAIN ? TEAM.players : w.bodies.team[w.walls.owner[k]];
 const blocksShots = (w: World, k: number) => solidWall(w.walls.type[k]) || isField(w, k);
 /** Does wall k stop something of `team` (-1: anyone's)? A force field lets its own team through. */
-const stops = (w: World, k: number, team: number): boolean => blocksShots(w, k) && !(team >= 0 && isField(w, k) && w.bodies.team[w.walls.owner[k]] === team);
+const stops = (w: World, k: number, team: number): boolean => blocksShots(w, k) && !(team >= 0 && isField(w, k) && fieldTeam(w, k) === team);
 
 /** Resistance points a coated force field has against element id: STRUCT.wardPerRune a rune of it, as a ward (Cold and Ice one family). */
 function fieldPoints(w: World, k: number, id: number): number {
@@ -208,7 +209,7 @@ export function collideWalls(w: World): void {
     }
     for (let q = 0; q < nr; q++) {
       const k = rocks[q];
-      if (!solidWall(wl.type[k]) && b.team[i] === b.team[wl.owner[k]]) continue; // your team walks through your force field
+      if (!solidWall(wl.type[k]) && b.team[i] === fieldTeam(w, k)) continue; // your team walks through your force field
       pushOut(b, i, min, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
     }
   }

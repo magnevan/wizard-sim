@@ -322,7 +322,7 @@ export class Spells3D {
       const ground = this.groundUnder(w, s);
       SPRAYS.forEach((d, k) => {
         if (only && !only(k)) return;
-        this.spraysBy[k][s].update(t, all.find((p) => p.seat === s && p.kind === d.kind) ?? null, ground, lights, castAt?.(s) ?? null);
+        this.spraysBy[k][s].update(t, all.find((p) => p.seat === s && p.kind === d.kind) ?? null, ground, lights, castAt?.(s) ?? null, (w.battery?.drive[s] ?? -1) >= 0);
       });
     }
   }

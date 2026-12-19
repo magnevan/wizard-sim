@@ -59,6 +59,7 @@ export interface Possession {
   readonly splash: number;
   /** Its one close blast: Area, and the Weapon's imbued burst too, make a ring this wide on the side it faces. */
   readonly ring: number;
+  readonly fullRing?: boolean;
 }
 
 /** A mode's say in what enemies do (enemies.ts); each is asked first, and undefined leaves it to the core. */

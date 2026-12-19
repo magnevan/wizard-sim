@@ -13,8 +13,6 @@ The 64 vertices take in the trunks (46) and twigs (34), and the dark patches on 
 
 **Numbers.** The plants' shadow draws fall from 64 to 27 at A-03 and S-06. The lobes' triangles there rise by about a fifth, to 142,000 and 133,000, since larger squares reach further out of the shadow box. Plants that shared one lobe shape now each have a copy of it, about 5 KB a lobe.
 
-The time saved is too small to prove. Hiding the plants' casters and showing them again in one page (Radeon 780M laptop, cooled first, script ms a render at A-03): 1.1 ± 0.9 and 1.5 ± 1.4 before, 0.5 ± 2.0 after.
+The time saved is too small to prove. Hiding the plants' casters and showing them again in one page (Radeon 780M laptop, script ms a render at A-03): 1.1 ± 0.9 and 1.5 ± 1.4 before, 0.5 ± 2.0 after.
 
 Pictures at A-03, S-06 and B-07 differ from before by at most 8 levels of 255, in about 0.1% of pixels.
-
-**Timing on this laptop.** It drops to about a fifth of its processor speed after a page load or a build, and recovers with some 15 seconds of rest. Time a short fixed loop first, and start only when it is back at its best.

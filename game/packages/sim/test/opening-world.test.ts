@@ -137,6 +137,24 @@ describe('the battery in the one world, and its fight', () => {
     expect(w.enc.state[1]).toBe(BSTEP.arrive);
   });
 
+  it('blinks two drivers independently through the breach and back under attack', () => {
+    const w = createWorld(1, 2, { room: 'opening', checkpoint: 'battery' }), b = w.bodies;
+    idle(w, 1);
+    const use = { ...NO_INPUT, buttons: BTN.use };
+    for (const i of [0, 1]) [b.x[i], b.y[i]] = site.circles[i];
+    step(w, [use, use, NO_INPUT, NO_INPUT]);
+    expect(w.events.filter(e => e.kind === 'blink').map(e => e.who)).toEqual([0, 1]);
+    const hp = [b.hp[0], b.hp[1]];
+    idle(w, 16);
+    for (const i of [0, 1]) {
+      expect([b.x[i], b.y[i]]).toEqual(site.towers[i]);
+      expect(b.hp[i]).toBe(hp[i]);
+    }
+    step(w, [NO_INPUT, use, NO_INPUT, NO_INPUT]);
+    expect(w.events.find(e => e.kind === 'blink')).toMatchObject({ who: 1, x2: site.circles[1][0], y2: site.circles[1][1] });
+    expect(Array.from(w.battery!.drive.slice(0, 2))).toEqual([0, -1]);
+  });
+
   it('drives a defence from its circle, Fire only, and stepping away gives your own pools back full', () => {
     const w = createWorld(1, 1, { room: 'opening', checkpoint: 'battery' });
     idle(w, 1);

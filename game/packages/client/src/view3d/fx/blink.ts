@@ -1,3 +1,4 @@
+import { EL } from '@wizard-sim/sim';
 import * as THREE from 'three';
 import { instance, model, pose } from '../../art/model-pose';
 import { BODY_SCALE } from '../bodies';
@@ -120,6 +121,17 @@ export class Blink {
     if (t < .28) {
       this.body ??= silhouette();
       if (this.body) this.glass(this.body, t, x, b.ground(x,y), y, -Math.atan2(y2-y, x2-x));
+    }
+    // A lotus hides the departing silhouette. Carry its fire up around the returning wizard.
+    if (r.look === EL.fire && t < .4) {
+      const base = b.ground(x2, y2), k = t / .4;
+      for (let i = 0; i < 24; i++) {
+        const a = i * 2.4 + k, radius = .85 + .25 * Math.sin(i * 7);
+        const px = x2 + radius * Math.cos(a), pz = y2 + radius * Math.sin(a);
+        const h = base + .22 + (2 + i % 5) * k;
+        b.blob(g, px, h, pz, .22, gold, 1 - k);
+        b.blob(g, px, h, pz, .09, hot, 1 - k);
+      }
     }
     const trail = 1-ramp(t,0,.21);
     if (trail > 0) {

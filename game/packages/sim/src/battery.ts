@@ -2,8 +2,8 @@
  * The battery: stepping up to a defence and casting from it (docs/campaign/01-opening, beats 4 to 6).
  *
  * While you drive a defence your body is moved to the muzzle, the lotus centre or a point just outside the wall, so
- * every spell, the camera and whatever comes for you work from there unchanged. The client draws your wizard at the
- * pedestal you stepped up to (homeX, homeY). You can't be hurt or moved there, only wall mounts limit the turn, and
+ * every spell, the camera and whatever comes for you work from there unchanged. Only wall mounts leave your wizard visible at the
+ * pedestal. A lotus takes you inside and returns you to (homeX, homeY). You can't be hurt or moved there, only wall mounts limit the turn, and
  * the pool on your bar is the defence's: Fire only. Your hands are put away.
  */
 import { len } from './geom';
@@ -115,7 +115,10 @@ function clearHands(w: World, i: number): void {
 
 function takeDefence(w: World, i: number, k: number): void {
   const b = w.bodies, d = w.battery!, site = siteW(w), tower = site.towers[k];
-  if (site.lotus) b.burn[i] = 0;
+  if (site.lotus) {
+    b.burn[i] = 0;
+    w.events.push({ tick: w.clock[0], kind: 'blink', who: i, x: b.x[i], y: b.y[i], x2: tower[0], y2: tower[1] });
+  }
   d.drive[i] = k; d.homeX[i] = b.x[i]; d.homeY[i] = b.y[i];
   b.x[i] = tower[0]; b.y[i] = site.lotus ? tower[1] : site.wallY - BATTERY.muzzleGap; b.vx[i] = b.vy[i] = 0;
   clearHands(w, i);
@@ -129,6 +132,7 @@ function takeDefence(w: World, i: number, k: number): void {
  */
 export function stepAway(w: World, i: number): void {
   const b = w.bodies, d = w.battery!;
+  if (siteW(w).lotus) w.events.push({ tick: w.clock[0], kind: 'blink', look: EL.fire, who: i, x: b.x[i], y: b.y[i], x2: d.homeX[i], y2: d.homeY[i] });
   b.x[i] = d.homeX[i]; b.y[i] = d.homeY[i]; b.vx[i] = b.vy[i] = 0;
   d.drive[i] = -1;
   clearHands(w, i);
@@ -145,7 +149,7 @@ export function batteryPress(w: World, inputs: readonly PlayerInput[]): void {
     if (!inp || !s.active[i] || !alive(w, i) || !(inp.buttons & ~s.prevButtons[i] & BTN.use)) continue;
     if (d.drive[i] >= 0) { stepAway(w, i); continue; }
     const k = pedestalNear(w, i);
-    if (k >= 0) takeDefence(w, i, k);
+    if (k >= 0 && w.bodies.heldBy[i] < 0) takeDefence(w, i, k);
   }
 }
 

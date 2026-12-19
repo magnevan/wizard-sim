@@ -210,7 +210,7 @@ export function railRun(input: RailPt[], style: RailStyle, opts: RunOpts = {}): 
     for (let i = i0; i <= (c + 2 === cuts.length && !closed ? i1 : i1 - 1); i++) {
       const k = i % n;
       if (!postSet.has(k) || borrowed.has(k)) continue;
-      const a = pts[k], b = pts[k + 1] ?? pts[k - 1], ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      const a = pts[k], b = pts[(k + 1) % n] === a || (!closed && k === n - 1) ? pts[k - 1] : pts[(k + 1) % n], ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
       post(a[0], a[1], a[2], ang, opts.postScale?.(k) ?? 1, style === 'balustrade' || (!closed && (k === 0 || k === n - 1)), out);
     }
     // an open end with no post: closed by an end face

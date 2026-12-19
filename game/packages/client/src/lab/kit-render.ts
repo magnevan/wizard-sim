@@ -884,7 +884,9 @@ function wallRails(insts: Inst[]): THREE.Mesh[] {
   }
   const out: THREE.Mesh[] = [];
   for (const r of joinRuns(segs)) {
-    const keys = r.pts.map(([x, y]) => jkey(x, y)), lent = (i: number) => RAIL_POSTS.has(keys[i]) || PIERS_UNDER.has(keys[i]);
+    const keys = r.pts.map(([x, y]) => jkey(x, y));
+    // (a post a ramp's rail borrows, or a pier a ramp buries: that joint's own, at this run's height, never a terrace above or below)
+    const lent = (i: number) => (RAIL_POSTS.has(keys[i]) || PIERS_UNDER.has(keys[i])) && Math.abs((JOINTS.get(keys[i])?.h ?? r.z - 0.05) - (r.z - 0.05)) < 0.05;
     const raw = r.pts.map(([x, y]): RailPt => [x / M, y / M, r.z]);
     const s = simplify(raw, r.closed, lent), pts = inset(s.pts, RAIL_IN, r.closed);
     const borrowed = new Set(s.from.map((i, k) => (lent(i) ? k : -1)).filter((k) => k >= 0));
@@ -1094,7 +1096,7 @@ function piece(it: Inst): THREE.Group | null {
       // (in the flight's own frame: x across, z down it, y up; as plan metres (x, z) and height (y))
       const at = (z: number): RailPt => [cx / M, z / M, (topAt(z) + yOf(0.02)) / M];
       const run = spans(at(0), at(L - 0.4), RAIL_EVERY), last = run.length - 1, f: Face[] = [];
-      for (const faces of railRun(run, 'balustrade', { posts: run.map((_, i) => i), borrowed: new Set([0, last]) })) f.push(...faces);
+      for (const faces of railRun(run, 'balustrade', { posts: run.map((_, i) => i).slice(1), borrowed: new Set([last]) })) f.push(...faces);   // (its head: an end face against the terrace's own post)
       railPost(cx / M, (L - 0.4) / M, it.low!, 0, 1.2, true, f);
       g.add(railMesh(f));
     }
@@ -2438,6 +2440,7 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
         const cx = rail ? rail.c : (cin + cpo) / 2;
         const ra = rail?.from ?? 0, rb = rail?.to ?? foot?.block?.t ?? tEnd, ownA = rail?.from == null, ownB = rail?.to == null;
         const run = spans(P(cx, ra, top(ra) + th), P(cx, rb, top(rb) + th), RAIL_EVERY), last = run.length - 1;
+        if (ownB && foot?.block) run[last][2] = foot.block.top - 0.02;   // (its own end post on the foot's end block, as the block's top)
         const lent = new Set([...(ownA ? [] : [0]), ...(ownB ? [] : [last])]);
         for (const faces of railRun(run, 'balustrade', { posts: run.map((_, i) => i), borrowed: lent })) piers.push(...faces);
       }

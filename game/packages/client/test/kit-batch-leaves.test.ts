@@ -40,7 +40,7 @@ describe('kit batching: leaves nearest first', () => {
     for (const p of pieces) want.push(...drawn(p.children[0] as THREE.Mesh).map(key));
     const b = batchKit(kit);
     b.group.updateMatrixWorld(true);
-    const ms = b.group.children.filter((o) => (o as THREE.Mesh).geometry.attributes.aCorner) as THREE.Mesh[];
+    const ms = b.meshes.filter((o) => (o as THREE.Mesh).geometry.attributes.aCorner) as THREE.Mesh[];
     expect(ms.length).toBe(3);
     expect(ms.flatMap(drawn).map(key).sort()).toEqual(want.sort());
     const bad: string[] = [];

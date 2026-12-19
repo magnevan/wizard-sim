@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { KIND, MAX_BODIES, MAX_SEATS, type RoomDef, type World } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
+import { proxyMat } from '../lab/foliage';
 import { setupStage, spinKit } from '../lab/kit-render';
 import { GROUND_U, setGrassPushers } from '../lab/kit-ground';
 import { GroundCache } from '../lab/ground-cache';
@@ -127,6 +128,15 @@ export class View3D implements GameView {
     host.append(c, this.hudCanvas);
     this.scene.matrixAutoUpdate = false;   // it never moves: the kit stays frozen (kit-batch.ts freeze)
     this.sun = setupStage(this.renderer, this.scene);
+    // three calls these round each render of the scene, whatever the camera, before it walks it: what nobody sees is
+    // left out for that render, and the plants' shadow lobes are there for the shadow pass alone. why: code/2026-12-19-cull-map-squares
+    this.scene.onBeforeRender = (_r, _s, cam) => {
+      this.kit.batch?.cull(cam, this.casting());
+      if (!this.scene.overrideMaterial) proxyMat.visible = false;   // (a bake draws the lobes as the plants' bulk: lab/lamp-bake.ts)
+    };
+    this.scene.onAfterRender = () => { this.kit.batch?.uncull(); proxyMat.visible = true; };
+    const shadows = this.renderer.shadowMap as unknown as { render(...a: unknown[]): void }, castAll = shadows.render;
+    shadows.render = (...a) => { const was = proxyMat.visible; proxyMat.visible = true; castAll.apply(shadows, a); proxyMat.visible = was; };
     this.camera = new Camera3D(this.kit);
     this.scene.add(this.kit.root);
     this.bodies = new Bodies3D(this.scene);
@@ -166,8 +176,18 @@ export class View3D implements GameView {
     for (const k of ['mood', 'nightlevel', 'lamps', 'carry', 'moonshadow'] as const) onOption(k, () => { if (this.kit.name) { this.setMood(); this.spells.stage.rewarm(); } });
   }
 
+  /** The sun, if its shadow map is redrawn in the next render; a map left as it was must keep the matrices it was drawn with. */
+  private casting(): THREE.DirectionalLight | null {
+    const m = this.renderer.shadowMap;
+    return m.enabled && (m.autoUpdate || m.needsUpdate) ? this.sun : null;
+  }
+
   /** The scenes' nodes by category (census.ts): what the F7 census tab and scripts/frame-cost.mjs count. */
-  census(): Census { return censusOf([this.scene, this.spells.stage.scene]); }
+  census(): Census {
+    // as a render from here walks it: the map squares out of sight left out (kit-batch.ts cull)
+    this.kit.batch?.cull(this.camera.cam, this.casting());
+    try { return censusOf([this.scene, this.spells.stage.scene]); } finally { this.kit.batch?.uncull(); }
+  }
 
   private draws: DrawCount | null = null;
   /** The frame's draws by category (census.ts), hooked into the renderer at the first ask. */

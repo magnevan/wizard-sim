@@ -22,6 +22,8 @@ import { PITCH } from './camera3d';
 
 /** A cell's side (u). */
 const CELL = 16;
+/** The side (u) of the squares the merged meshes are left out by when nothing sees them (KitBatch.cull). */
+const SQUARE = 32;
 /** A geometry drawn at least this often with one stock material is batched copy by copy rather than merged. */
 const INST_MIN = 3;
 
@@ -34,8 +36,17 @@ const LATE = 0.1;
 type Slot = { mesh: THREE.Mesh; start: number; count: number } | { bm: THREE.BatchedMesh; i: number };
 
 export interface KitBatch {
-  /** The batched meshes (add to the scene beside the hidden pieces). */
+  /** The batched meshes (add to the scene beside the hidden pieces), the merged ones under a node per square of the map. */
   group: THREE.Group;
+  /** Every batched mesh, whatever square it is in. */
+  meshes: THREE.Mesh[];
+  /**
+   * Leave out, for one render, the squares that neither the camera nor the sun's shadow box sees, so three tests a
+   * square once and not each of its meshes in each pass. `sun`: null when its shadow map isn't redrawn. `uncull` puts them back: nothing is hidden between renders.
+   * why: code/2026-12-19-cull-map-squares
+   */
+  cull(camera: THREE.Camera, sun: THREE.DirectionalLight | null): void;
+  uncull(): void;
   /** Show a piece on its own (on) and take it out of its batches, or put it back. */
   cut(piece: THREE.Object3D, on: boolean): void;
   /** Free the batches' GPU data (their geometry, and the BatchedMeshes' matrix textures). */
@@ -54,7 +65,7 @@ const anyOrder = (m: THREE.Material) => !!m.userData.anyOrder;
 /** Gather the static meshes under `kit` (buildKit's group: its children are the pieces) into batches. */
 export function batchKit(kit: THREE.Group): KitBatch {
   kit.updateMatrixWorld(true);
-  const group = new THREE.Group();
+  const group = new THREE.Group(), meshes: THREE.Mesh[] = [];
   group.name = 'kit-batches';
   const stats = { sources: 0, merged: 0, instanced: 0, left: 0, parked: 0, frozen: 0 };
   type Src = { mesh: THREE.Mesh; piece: THREE.Object3D; m: THREE.Matrix4; s: number; cat: string; order?: Uint32Array };
@@ -109,7 +120,7 @@ export function batchKit(kit: THREE.Group): KitBatch {
     for (const s of list) { const i = bm.addInstance(gid); bm.setMatrixAt(i, s.m); slot(s.piece, { bm, i }); instanced.add(s); }
     bm.computeBoundingSphere();
     bm.raycast = () => {};
-    group.add(bm); stats.instanced++;
+    group.add(bm); meshes.push(bm); stats.instanced++;
   }
   // the rest: merged by material, attributes, shadow flags, scale and cell
   const merge = new Map<string, Src[]>();
@@ -120,6 +131,15 @@ export function batchKit(kit: THREE.Group): KitBatch {
     let l = merge.get(k); if (!l) merge.set(k, (l = [])); l.push(s);
   }
   const cards: { mesh: THREE.Mesh; near: number }[] = [];
+  const squares = new Map<string, { node: THREE.Object3D; ball: THREE.Sphere }>(), ball = new THREE.Sphere();
+  const toSquare = (mesh: THREE.Mesh) => {
+    mesh.updateMatrix(); ball.copy(mesh.geometry.boundingSphere!).applyMatrix4(mesh.matrix);
+    const k = `${Math.floor(ball.center.x / SQUARE)},${Math.floor(ball.center.z / SQUARE)}`;
+    let q = squares.get(k);
+    if (!q) { squares.set(k, (q = { node: new THREE.Object3D(), ball: ball.clone() })); q.node.name = `kit-square ${k}`; group.add(q.node); }
+    else q.ball.union(ball);
+    q.node.add(mesh); meshes.push(mesh);
+  };
   for (const list of merge.values()) {
     const leaves = isCards(list[0].mesh);
     const near = leaves ? nearFirst(list) : 0;
@@ -128,7 +148,7 @@ export function batchKit(kit: THREE.Group): KitBatch {
     else if (anyOrder(mesh.material as THREE.Material)) mesh.renderOrder = list[0].mesh.renderOrder;
     else if ((mesh.material as THREE.Material).userData.drawLate) mesh.renderOrder = LATE;
     mesh.layers.mask = list[0].mesh.layers.mask;   // (a ramp's slab is baked into the ground cache)
-    group.add(mesh); stats.merged++;
+    toSquare(mesh); stats.merged++;
   }
   // the leaves go before everything else solid, the nearest batch first (nearFirst)
   cards.sort((a, b) => a.near - b.near).forEach((c, i) => { c.mesh.renderOrder = -1 + i / (cards.length + 1); });
@@ -151,7 +171,7 @@ export function batchKit(kit: THREE.Group): KitBatch {
     piece.traverse((o) => { if (o.name.toLowerCase().startsWith('spin')) turns = true; });
     if (!turns) { freeze(piece); stats.frozen++; }
   }
-  for (const o of group.children) { o.updateMatrix(); o.matrixAutoUpdate = false; }
+  group.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; });
   group.matrixAutoUpdate = false; kit.matrixAutoUpdate = false;
   // and the batches and the kit as a whole: a frame's update stops at them, and spinKit updates its turning parts itself
   group.updateMatrixWorld(true); freeze(group); freeze(kit);
@@ -166,8 +186,22 @@ export function batchKit(kit: THREE.Group): KitBatch {
     piece.traverse((o) => { if ((o as THREE.Mesh).isMesh && srcSet.has(o as THREE.Mesh)) o.visible = on; });
     if (parked.has(piece)) piece.visible = on;
   };
-  const dispose = () => { for (const o of group.children) { if ((o as THREE.BatchedMesh).isBatchedMesh) (o as THREE.BatchedMesh).dispose(); else (o as THREE.Mesh).geometry.dispose(); } };
-  return { group, cut, dispose, stats };
+  const dispose = () => { for (const o of meshes) { if ((o as THREE.BatchedMesh).isBatchedMesh) (o as THREE.BatchedMesh).dispose(); else o.geometry.dispose(); } };
+  // a square holds several categories: it counts as the one most of its meshes have
+  for (const { node } of squares.values()) {
+    const n: Record<string, number> = {};
+    for (const m of node.children) { const c = (m.userData.cat ??= 'other'); n[c] = (n[c] ?? 0) + 1; }
+    node.userData.cat = Object.keys(n).sort((a, b) => n[b] - n[a])[0];
+  }
+  const all = [...squares.values()], view = new THREE.Frustum(), toClip = new THREE.Matrix4();
+  const cull = (camera: THREE.Camera, sun: THREE.DirectionalLight | null) => {
+    view.setFromProjectionMatrix(toClip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
+    let cast: THREE.Frustum | null = null;
+    if (sun?.castShadow) { sun.shadow.updateMatrices(sun); cast = sun.shadow.getFrustum(); }
+    for (const q of all) q.node.visible = view.intersectsSphere(q.ball) || !!cast?.intersectsSphere(q.ball);
+  };
+  const uncull = () => { for (const q of all) q.node.visible = true; };
+  return { group, meshes, cull, uncull, cut, dispose, stats };
 }
 
 /** Whether three draws this node or lights with it: what keeps a piece from being parked unless a batch draws it instead. */

@@ -4,8 +4,9 @@
 //        (npm run frame-cost -- ... ; it needs a build: npm run build)
 // What a frame costs at fixed spots of a room (STATIONS below), on the built client in headless Chrome. One page a room:
 // the wizards are stood at each spot in turn, the view settles, and it prints and writes <out>/<room>.json with, a spot:
-//   walked      scene nodes the renderer walks every pass (reachable through visible parents). The whole map's, not the
-//               view's: each costs a little processor time in the colour pass and again in the shadow pass
+//   walked      scene nodes the renderer walks every pass (reachable through visible parents): the batches of the map
+//               squares in sight (view3d/kit-batch.ts cull), and everything unbatched on the whole map. Each costs a
+//               little processor time in the colour pass and again in the shadow pass
 //   updated     scene nodes whose matrices three recomputes every frame (not under a frozen subtree, view3d/kit-batch.ts freeze)
 //   calls, tris draw calls and triangles a frame, shadow pass included
 //               (all four by category too in the JSON, byCategory: the F7 census tab's count, client census.ts;

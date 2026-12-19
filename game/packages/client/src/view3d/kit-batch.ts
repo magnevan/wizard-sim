@@ -42,7 +42,7 @@ export interface KitBatch {
   meshes: THREE.Mesh[];
   /**
    * Leave out, for one render, the squares that neither the camera nor the sun's shadow box sees, so three tests a
-   * square once and not each of its meshes in each pass. `uncull` puts them back: nothing is hidden between renders.
+   * square once and not each of its meshes in each pass. `sun`: null when its shadow map isn't redrawn. `uncull` puts them back: nothing is hidden between renders.
    * why: code/2026-12-19-cull-map-squares
    */
   cull(camera: THREE.Camera, sun: THREE.DirectionalLight | null): void;

@@ -10,7 +10,7 @@ import { screeGeometry } from './kit-scree';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { RAIL_MOD, railFit } from './kit-fit';
+import { inset, joinRuns, post as railPost, postPoints, railRun, simplify, spans, type RailPt, type RailSeg } from './kit-rail';
 import { fallMesh } from './kit-fall';
 import { pipeMesh, type PipeMats, type PipeRun } from './kit-pipe';
 import { fenceMesh, type FenceArt, type FenceRun } from './kit-fence';
@@ -251,7 +251,7 @@ export function dropGroundSlab(root: THREE.Object3D, skip: number) {
  * piers, the round banner column and the square gate pier, and the battery's defence towers' pedestals (their pink and
  * brown checker stone; the gilt and blue enamel stay). why: code/2026-12-16-steps-as-runs, code/2026-12-16-old-models-retint
  */
-const TRIM_STONE = ['balustrade', 'pier', 'pier-round', 'gate-pier', 'defence-tower'];
+const TRIM_STONE = ['pier-round', 'gate-pier', 'defence-tower'];
 /** The cliff relief (the painted cliff tile on sides, the run's ledges) is on; ?relief=0 turns it off, for before/after stills. */
 const RELIEF_ON = typeof location === 'undefined' || new URLSearchParams(location.search).get('relief') !== '0';
 /**
@@ -858,19 +858,41 @@ export function onSegs(list: number[][], ax: number, ay: number, bx: number, by:
   }
   return false;
 }
-function balustrade(g: THREE.Group, L: number, h: number, i0: number, i1 = i0) {
-  const y0 = yOf(h), z0 = -0.36, z1 = -0.04;
-  box(g, MAT.stone, i0, L - i1, y0, y0 + yOf(0.12), z0, z1);                         // the plinth
-  box(g, MAT.stone, i0, L - i1, y0 + yOf(0.82), y0 + yOf(0.95), z0 - 0.03, z1 + 0.03);   // the rail
-  const n = Math.max(1, Math.round((L - i0 - i1) / 0.32));
-  for (let k = 0; k < n; k++) { const x = i0 + ((k + 0.5) * (L - i0 - i1)) / n; box(g, MAT.stone, x - 0.07, x + 0.07, y0 + yOf(0.12), y0 + yOf(0.82), -0.27, -0.13); }
+/** Railing faces (kit-rail.ts) as a mesh in the railings' dressed stone, casting and taking shadow. */
+function railMesh(faces: Face[]): THREE.Mesh {
+  const m = new THREE.Mesh(geometry(faces), plainStone('dressed'));
+  m.name = 'rail'; m.castShadow = m.receiveShadow = true;
+  return m;
 }
-/** The made balustrade between two piers' faces, in whole modules at nearly their own size (kit-fit.ts, railFit). */
-function railModules(g: THREE.Group, x0: number, span: number, y: number): boolean {
-  if (!ART.balustrade || span <= 0.05) return !!ART.balustrade;
-  const f = railFit(span), start = x0 - (f.shown - span) / 2;
-  for (let k = 0; k < f.n; k++) art(g, 'balustrade', start + k * RAIL_MOD * f.sx, y, f.sx);
-  return true;
+/** Wall joints whose post a ramp's railing runs from or to (rampRail): drawn by their joint piece, which no wall run's own post repeats. */
+const RAIL_POSTS = new Set<string>();
+/** How far (m) a wall's railing stands in from the wall's edge line (its middle). */
+const RAIL_IN = 0.15;
+/** A balustrade's posts (flights, ramps): at most this far apart (m). */
+const RAIL_EVERY = 2.4;
+/**
+ * Every parapet's railing, joined into whole runs along the walls (kit-rail.ts joinRuns), as a solid parapet under a
+ * moulded coping, in pieces of a few metres so each is culled on its own. why: code/2026-12-19-railings-as-lines
+ */
+function wallRails(insts: Inst[]): THREE.Mesh[] {
+  const segs: (RailSeg & { it: Inst })[] = [];
+  for (const it of insts) {
+    if (!/^(edge|sweep)\.parapet/.test(it.p) || it.x2 == null || it.low == null || UNDER_RAMP.has(it)) continue;
+    const L = Math.hypot(it.x2 - it.x, it.y2! - it.y); if (L < 1e-4) continue;
+    const dx = (it.x2 - it.x) / L, dy = (it.y2! - it.y) / L;
+    segs.push({ a: [it.x, it.y], b: [it.x2, it.y2!], z: it.h + 0.05, out: [-dy, dx], it });
+  }
+  const out: THREE.Mesh[] = [];
+  for (const r of joinRuns(segs)) {
+    const keys = r.pts.map(([x, y]) => jkey(x, y)), lent = (i: number) => RAIL_POSTS.has(keys[i]) || PIERS_UNDER.has(keys[i]);
+    const raw = r.pts.map(([x, y]): RailPt => [x / M, y / M, r.z]);
+    const s = simplify(raw, r.closed, lent), pts = inset(s.pts, RAIL_IN, r.closed);
+    const borrowed = new Set(s.from.map((i, k) => (lent(i) ? k : -1)).filter((k) => k >= 0));
+    const posts = [...new Set([...postPoints(pts, r.closed), ...borrowed])];
+    const end = (k: number) => !r.closed && (k === 0 || k === pts.length - 1);
+    for (const faces of railRun(pts, 'parapet', { closed: r.closed, posts, borrowed, postScale: (k) => (end(k) ? 1.2 : 1), piece: 6 })) if (faces.length) out.push(railMesh(faces));
+  }
+  return out;
 }
 // the joints of the kit being built, by corner: a balustrade runs to its piers' faces (buildKit fills it)
 const JOINTS = new Map<string, Inst>();
@@ -892,25 +914,7 @@ const HEAD_ENDS = new Map<string, WallEnd>();
 /** A wall pier's turn where a ramp's rail now runs on straight from it (the corner cut across beside it left out). */
 const PIER_TURN = new Map<string, number>();
 const jkey = (x: number, y: number) => `${Math.round(x * 1000)},${Math.round(y * 1000)}`;
-const RAIL_Z = -0.2, PIER_SET = 0.3, PIER_HALF = 0.275, NEWEL_HALF = 0.275 * 1.25;
-/**
- * How far along a section, from its end at corner (vx, vy) going in direction (dx, dy), its balustrade meets the face
- * of the pier there. A pier is square and turned to the bisector of its two sections, so on a bend its face is
- * oblique to each: a balustrade at depth RAIL_Z behind the front line meets it nearer on one side, further on the
- * other. On a straight run it is the pier's half-width, as before.
- */
-function railInset(vx: number, vy: number, dx: number, dy: number, nx: number, ny: number): number {
-  const j = JOINTS.get(jkey(vx, vy));
-  if (!j || (j.p !== 'joint.pier' && j.p !== 'joint.newel')) return PIER_HALF;
-  const half = j.p === 'joint.newel' ? NEWEL_HALF : PIER_HALF;
-  const a: [number, number][] = [[Math.cos(j.rot), Math.sin(j.rot)], [-Math.sin(j.rot), Math.cos(j.rot)]];
-  let [tx, ty] = a[0];
-  if (Math.abs(a[1][0] * dx + a[1][1] * dy) > Math.abs(tx * dx + ty * dy)) [tx, ty] = a[1];   // the face this section meets
-  const along = tx * dx + ty * dy, s = Math.sign(along) || 1;
-  // the post stands PIER_SET inside the edge line (compile.py), so the rail lies RAIL_Z + PIER_SET from its centre
-  const x = (half - s * (RAIL_Z + PIER_SET) * (tx * nx + ty * ny)) / Math.abs(along);
-  return Math.max(0.05, Math.min(x, 1.2));
-}
+const RAIL_Z = -0.2, PIER_SET = 0.3;
 function wall(g: THREE.Group, L: number, h: number, low: number, v?: string, door = false) {
   box(g, MAT.wall, 0, L, yOf(low) - 0.4, yOf(h), -0.6, 0);
   box(g, MAT.coping, 0, L, yOf(low) - 0.4, yOf(low) + yOf(0.5), -0.6, 0.08);              // a plinth course
@@ -990,11 +994,8 @@ function piece(it: Inst): THREE.Group | null {
     }
     if (kind === 'retain') { if (!madeRetain) wallBody(g, L, it.h, low, vOf(it), BAYS.get(segKey(it))); }
     else if (kind === 'parapet') {
+      // (its railing is drawn with its whole run along the wall: wallRails)
       if (!madeRetain) wallBody(g, L, it.h, low, vOf(it), BAYS.get(segKey(it)));
-      // pier face to pier face: on a straight run 0.275 at each end; on a bend, where the turned pier's face is
-      const dx = (it.x2! - it.x) / L, dy = (it.y2! - it.y) / L, nx = -dy, ny = dx;
-      const i0 = railInset(it.x, it.y, dx, dy, nx, ny), i1 = railInset(it.x2!, it.y2!, -dx, -dy, nx, ny);
-      if (!UNDER_RAMP.has(it) && !railModules(g, i0, L - i0 - i1, yOf(it.h + 0.05))) balustrade(g, L, it.h, i0, i1);
     }
     else if (kind === 'kerb') {
       // laid as blocks, all a scene's kerbs at once (buildKit, kit-road.ts, mortar bed and all): the piece itself is
@@ -1011,11 +1012,11 @@ function piece(it: Inst): THREE.Group | null {
     const turn = PIER_TURN.get(jkey(it.x, it.y)), set: [number, number] = turn == null ? [it.ox ?? 0, it.oy ?? 0] : [Math.sin(turn - Math.PI / 2) * PIER_SET, -Math.cos(turn - Math.PI / 2) * PIER_SET];
     const g = new THREE.Group(); g.position.set(it.x + set[0], 0, it.y + set[1]); g.rotation.y = -(turn ?? it.rot);
     const y = yOf(it.h);
-    if ((kind === 'pier' || kind === 'newel') && art(g, 'pier', 0, y, 1, 1, kind === 'newel' ? 1.25 : 1)) return g;
-    if (kind === 'pier') { box(g, MAT.stone, -0.275, 0.275, y, y + yOf(1.08), -0.275, 0.275); box(g, MAT.coping, -0.33, 0.33, y + yOf(1.08), y + yOf(1.2), -0.33, 0.33); }
-    if (kind === 'newel') {
-      box(g, MAT.stone, -0.35, 0.35, y - 0.2, y + yOf(1.25), -0.35, 0.35); box(g, MAT.coping, -0.42, 0.42, y + yOf(1.25), y + yOf(1.4), -0.42, 0.42);
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.26, 20, 14), MAT.stone); ball.position.y = y + yOf(1.4) + 0.24; ball.castShadow = true; g.add(ball);
+    // a wall's posts stand where its railing's run puts them (wallRails); a joint draws its own only where a ramp's railing runs from it
+    if (kind === 'pier' || kind === 'newel') {
+      if (!RAIL_POSTS.has(jkey(it.x, it.y))) return null;
+      const f: Face[] = []; railPost(0, 0, it.h + 0.05, 0, 1, true, f); g.add(railMesh(f));
+      return g;
     }
     if (kind === 'corner' && art(g, 'corner', 0, y + yOf(PROUD))) return g;
     if (kind === 'corner') box(g, MAT.coping, -0.36, 0.36, y - yOf(COP), y + yOf(PROUD + 0.04), -0.36, 0.36);
@@ -1067,9 +1068,8 @@ function piece(it: Inst): THREE.Group | null {
     if (!madeTreads) for (const o of g.children) if ((o as THREE.Mesh).isMesh) { o.userData.tread = FLIGHT_UPPER.get(it) ?? ''; o.castShadow = false; }
     const sl = yOf(it.h - it.low!) / L, topAt = (z: number) => yOf(it.h + 0.1) - sl * z;
     // the cheek walls: made courses (retain-top, retain-course) unless there is an ashlar texture, then a plain wall
-    // wearing it; the balustrade and its piers on top are made whenever they exist
-    const madeRails = !!(ART.balustrade && ART.pier);
-    const madeWalls = madeRails && !!(ART['retain-top'] && ART['retain-course']) && !TEX.ashlar;
+    // wearing it; a balustrade on top (kit-rail.ts)
+    const madeWalls = !!(ART['retain-top'] && ART['retain-course']) && !TEX.ashlar;
     for (const side of [-1, 1]) {
       const x0 = side < 0 ? -0.6 : W, x1 = x0 + 0.6, cx = x0 + 0.3, Z = new THREE.Vector3(side, 0, 0);
       // left (side -1) runs from the head down; right runs from the foot up, so neither side is mirrored inside out
@@ -1083,22 +1083,20 @@ function piece(it: Inst): THREE.Group | null {
           for (let y = topAt(zs) - 1.1; y > yOf(it.low!) - 1.6 - sl * lm; y -= 0.78) artBasis(g, 'retain-course', along(z0, z1, 2), Z, new THREE.Vector3(wx, y, zs));
         }
       } else {
-        // a plain cheek: up to the coping line under the rails (or a solid parapet, 0.9 m, without them)
-        const cap = madeRails ? 0.1 : 0.9;
+        // a plain cheek: up to the coping line under the balustrade
+        const cap = 0.1;
         cheekWall(g, it, side, W, L, cap);
         const len = Math.hypot(L + 0.1, yOf(it.h - it.low!)), cop = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.16, len), copeFace());
         cop.position.set((x0 + x1) / 2, (yOf(it.h + cap) + yOf(it.low! + cap) - sl * 0.1) / 2 + 0.02, (L + 0.1) / 2);
         cop.rotation.x = Math.atan2(yOf(it.h - it.low!), L + 0.1); cop.castShadow = true; g.add(cop);
       }
-      if (!madeRails) continue;
-      const nb = Math.max(1, Math.round(L / 1.75)), lb = L / nb;
-      for (let i = 0; i < nb; i++) {
-        const z0 = i * lb + 0.15, z1 = (i + 1) * lb - 0.15, zs = start(z0, z1);
-        // Z (the model's depth axis) points out (side): its middle depth -0.2 lands on the cheek wall's line, cx, from cx + side*0.2
-        artBasis(g, 'balustrade', along(z0, z1, 1.45), Z, new THREE.Vector3(cx + side * 0.2, topAt(zs) + yOf(0.05), zs));
-        if (i > 0) { const pz = i * lb; art(g, 'pier', cx, topAt(pz) - 0.1, 1, 1, 0.85); g.children[g.children.length - 1].position.z = pz; }
-      }
-      art(g, 'pier', cx, yOf(it.low!), 1, 1, 1.25); g.children[g.children.length - 1].position.z = L - 0.4;   // the newel at the foot
+      // the balustrade down the cheek's coping, a post at each joint about RAIL_EVERY apart, a newel on the ground at the foot
+      // (in the flight's own frame: x across, z down it, y up; as plan metres (x, z) and height (y))
+      const at = (z: number): RailPt => [cx / M, z / M, (topAt(z) + yOf(0.02)) / M];
+      const run = spans(at(0), at(L - 0.4), RAIL_EVERY), last = run.length - 1, f: Face[] = [];
+      for (const faces of railRun(run, 'balustrade', { posts: run.map((_, i) => i), borrowed: new Set([0, last]) })) f.push(...faces);
+      railPost(cx / M, (L - 0.4) / M, it.low!, 0, 1.2, true, f);
+      g.add(railMesh(f));
     }
     return g;
   }
@@ -1967,7 +1965,7 @@ function tintGroup(g: THREE.Object3D, tint: string) {
 /** Which ramps run against a wall, and what of the walls they cover (kit-ramp.ts). */
 const OPEN_SIDE = 0.6;
 function findRampHugs(insts: Inst[]) {
-  RAMP_HUGS.clear(); UNDER_RAMP.clear(); PIERS_UNDER.clear(); ALONG_RAMP.clear(); RAMP_RAILS.clear(); RAMP_CORNERS.clear(); RAMP_CORNERS_ENDS.clear(); HEAD_ENDS.clear(); PIER_TURN.clear();
+  RAMP_HUGS.clear(); UNDER_RAMP.clear(); PIERS_UNDER.clear(); RAIL_POSTS.clear(); ALONG_RAMP.clear(); RAMP_RAILS.clear(); RAMP_CORNERS.clear(); RAMP_CORNERS_ENDS.clear(); HEAD_ENDS.clear(); PIER_TURN.clear();
   const parapets = insts.filter((i) => i.p.startsWith('edge.parapet') && i.x2 != null && i.low != null), joints = insts.filter((i) => i.p === 'joint.pier' || i.p === 'joint.newel');
   const edges = insts.filter((i) => i.p.startsWith('edge.') && i.x2 != null && i.low != null), cliffs = insts.filter((i) => i.p === 'cliff.face');
   for (const r of insts) {
@@ -2121,9 +2119,11 @@ function rampRail(r: Inst, side: number, h: Hug, parapets: Inst[], joints: Inst[
   for (const j of standing) PIERS_UNDER.delete(jkey(j.x, j.y));
   const near = (t: number, not: number | null = null) => standing.map((j) => along(j.x, j.y)).filter((a) => Math.abs(a - t) < RAIL_MEET && a !== not).sort((a, b) => Math.abs(a - t) - Math.abs(b - t))[0] ?? null;
   // (the rail's middle on the wall's rail line: RAIL_Z behind the wall's line, toward the ramp)
-  const from = near(0), to = near(tEnd, from);
+  const from = near(0), near2 = near(tEnd, from), to = near2 != null && near2 - (from ?? 0) > 1 ? near2 : null;
+  // (its posts at those piers are the joints' own: RAIL_POSTS)
+  for (const j of standing) { const a = along(j.x, j.y); if (a === from || a === to) RAIL_POSTS.add(jkey(j.x, j.y)); }
   // (a ramp too short for two piers apart: its foot keeps its own pier, never a rail from a pier to itself)
-  return { from, to: to != null && to - (from ?? 0) > 1 ? to : null, c: cWall + sg * RAIL_Z };
+  return { from, to, c: cWall + sg * RAIL_Z };
 }
 /**
  * A ramp's slab (a box `thick` u through, tilted to the slope): where its middle stands (u, from the head along the ramp,
@@ -2431,26 +2431,15 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
         { pts: [q(cin, t0, -0.02), q(cpo, t0, -0.02), q(cpo, t0, th), q(cin, t0, th)], out: up3 },
         { pts: [q(cin, t1, -0.02), q(cpo, t1, -0.02), q(cpo, t1, th), q(cin, t1, th)], out: down });
       // the balustrade on it, following the slope, with piers between (as on a flight's cheeks)
-      if (h.kind === 'drop' && ART.balustrade && ART.pier) {
-        // (local x across, z down the ramp; the start side runs from the head down, the end side from the foot up, so
-        // neither is mirrored inside out; the model's middle depth, 0.2 behind its origin, lands on the coping's middle)
-        // on a wall it rides: on the wall's rail line, from the wall's pier at the head (or its own) to the wall's at the
-        // foot (or its own), the wall's own pier standing at each end it meets (rampRail)
-        const sl = yOf(it.h - it.low!) / L, cx = rail ? rail.c : (cin + cpo) / 2, Z = new THREE.Vector3(sg, 0, 0);
-        const alongV = (za: number, zb: number, len: number) => (side ? new THREE.Vector3(0, sl, -1) : new THREE.Vector3(0, -sl, 1)).multiplyScalar((zb - za) / len);
-        const railAt = (t: number) => yOf(top(t) + th);
+      if (h.kind === 'drop') {
+        // the balustrade on it down the slope, a post at each joint about RAIL_EVERY apart: on a wall it rides, on the
+        // wall's rail line, from the wall's post at the head (or its own) to the wall's at the foot (or its own), those
+        // drawn by their joints (rampRail, RAIL_POSTS)
+        const cx = rail ? rail.c : (cin + cpo) / 2;
         const ra = rail?.from ?? 0, rb = rail?.to ?? foot?.block?.t ?? tEnd, ownA = rail?.from == null, ownB = rail?.to == null;
-        // (a wall's pier is narrower than the ramp's own end piers: the rail starts at its face)
-        const nb = Math.max(1, Math.round((rb - ra) / 1.75)), lb = (rb - ra) / nb;
-        const pier = (t: number) => { art(g, 'pier', rail ? rail.c - sg * (RAIL_Z + PIER_SET) : cx, railAt(t) - (rail ? yOf(0.16) : 0.1), 1, 1, rail ? 1 : 0.85); g.children[g.children.length - 1].position.z = t; };
-        for (let i = 0; i < nb; i++) {
-          const za = ra + i * lb + (i || ownA ? 0.15 : PIER_HALF), zb = ra + (i + 1) * lb - (i < nb - 1 || ownB ? 0.15 : PIER_HALF), zs = side ? zb : za;
-          artBasis(g, 'balustrade', alongV(za, zb, 1.45), Z, new THREE.Vector3(cx + sg * 0.2, railAt(zs), zs));
-          if (i || ownA) pier(ra + i * lb);
-        }
-        // (on the foot's end block, its own top)
-        if (ownB && foot?.block) { art(g, 'pier', rail ? rail.c - sg * (RAIL_Z + PIER_SET) : cx, yOf(foot.block.top) - 0.02, 1, 1, rail ? 1 : 0.85); g.children[g.children.length - 1].position.z = rb; }   // (in line with the rail's other piers)
-        else if (ownB) pier(rb);
+        const run = spans(P(cx, ra, top(ra) + th), P(cx, rb, top(rb) + th), RAIL_EVERY), last = run.length - 1;
+        const lent = new Set([...(ownA ? [] : [0]), ...(ownB ? [] : [last])]);
+        for (const faces of railRun(run, 'balustrade', { posts: run.map((_, i) => i), borrowed: lent })) piers.push(...faces);
       }
     }
     // drawn in the scene's own frame (the ramp's group may be mirrored), its foot at the strip's floor
@@ -2627,6 +2616,8 @@ export function buildKit(data: KitData): THREE.Group {
   // the glyph paths, every run in one mesh (kit-glyph.ts), in the Codex-painted runes and medallion
   const glyphs = glyphScene(data.instances.filter((it) => it.p.startsWith('glyph.') && it.pts) as (Inst & GlyphRun)[], yOf, glyphMaterial(RAW['glyph-runes'], RAW['glyph-medallion']));
   if (glyphs) root.add(tag(glyphs, 'glyphs'));
+  // the walls' railings, each run whole (after the ramps' rails are found: RAIL_POSTS, UNDER_RAMP)
+  for (const m of wallRails(data.instances)) { root.add(tag(m, 'walls')); solids.push(m); }
   data.instances.forEach((it, i) => {
     const g = piece(it);
     if (!g) return;

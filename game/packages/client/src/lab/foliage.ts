@@ -399,7 +399,9 @@ function contactMaterial(): THREE.Material {
     ctx.fillStyle = gr; ctx.fillRect(0, 0, 64, 64);
     contactTex = new THREE.CanvasTexture(cv); contactTex.colorSpace = THREE.SRGBColorSpace;
   }
-  return new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const m = new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  m.userData.anyOrder = true;   // one dark tone, so overlapping patches look the same drawn in any order (kit-batch.ts merges them)
+  return m;
 }
 let contactMat: THREE.Material | null = null;
 

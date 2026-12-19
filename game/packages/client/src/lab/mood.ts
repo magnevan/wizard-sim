@@ -126,6 +126,8 @@ export const MOOD_U = {
   /** The scene's heights seen from above (lamp-bake.ts bakeHeights) and their box: x0, z0, 1 / width, 1 / depth (u). */
   mdHeight: { value: null as THREE.Texture | null },
   mdHBox: { value: new THREE.Vector4(0, 0, 1, 1) },
+  /** How far down its picture the contact map reaches (the drift shade has the rest), and half a row (lamp-bake.ts useContact). */
+  mdHtK: { value: new THREE.Vector2(1, 0) },
   /** The sun's soft far-cast shadow (kit-ground.ts clShadow): x the widest edge's radius in the shadow map's uv (0: the
    * stock filter), y the map's depth per u. */
   mdSoft: { value: new THREE.Vector2(0, 0) },

@@ -17,6 +17,7 @@ import { CARD_LIGHT_PARS, CARD_LIGHT_SHADE, inVertex, lightCards } from './card-
 import { FOLIAGE_TIME, PALETTES } from './foliage';
 import { CLOUD_TIME, WEATHER, WIND_TIME } from './weather';
 import { MOOD_U, moodLit } from './mood';
+import { DRIFT_GLSL, DRIFT_MARGIN, NOISE_GLSL } from './drift-shade';
 import { CACHE_GLSL, CACHE_U } from './ground-cache';
 import { CLIFF_FOOT, cliffFootSpots, cliffFront, cliffStretches } from './kit-cliff';
 
@@ -138,7 +139,7 @@ export function setGrassPushers(list: readonly { x: number; z: number; r: number
 /** The clouds: on (1) or off, their clock, cover, darkness and size (weather.ts; at their defaults a picture at &t= is as before). */
 export const CLOUD_U = { clOn: WEATHER.clouds, clT: CLOUD_TIME, clCover: WEATHER.cover, clDark: WEATHER.dark, clSize: WEATHER.size,
   /** the mood's leaf and contact shade (mood.ts MOOD_U; under names of their own, as the water declares mdSun itself) */
-  clSunD: MOOD_U.mdSun, clShadeK: MOOD_U.mdShade, clHt: MOOD_U.mdHeight, clHBox: MOOD_U.mdHBox, clFeet: MOOD_U.mdFeet, clDap: MOOD_U.mdDapple, clDapPave: MOOD_U.mdDapPave, clUpright: MOOD_U.mdUpright, clSoft: MOOD_U.mdSoft, clFill: MOOD_U.mdFill, clWind: WIND_TIME };
+  clSunD: MOOD_U.mdSun, clShadeK: MOOD_U.mdShade, clHt: MOOD_U.mdHeight, clHBox: MOOD_U.mdHBox, clHtK: MOOD_U.mdHtK, clFeet: MOOD_U.mdFeet, clDap: MOOD_U.mdDapple, clDapPave: MOOD_U.mdDapPave, clUpright: MOOD_U.mdUpright, clSoft: MOOD_U.mdSoft, clFill: MOOD_U.mdFill, clWind: WIND_TIME };
 
 // ---------------------------------------------------------------------------------------------------------------
 // the ground map
@@ -1654,10 +1655,7 @@ function fillFootGrass(list: readonly { x: number; z: number; r: number }[]) {
 // ---------------------------------------------------------------------------------------------------------------
 const CLOUD_GLSL = `
 uniform float clOn, clT, clCover, clDark, clSize;
-float clH(vec2 q) { return fract(sin(dot(q, vec2(41.3, 289.1))) * 15731.7431); }
-float clN(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(clH(i), clH(i + vec2(1.0, 0.0)), f.x), mix(clH(i + vec2(0.0, 1.0)), clH(i + vec2(1.0, 1.0)), f.x), f.y); }
-// 0 in sun to 1 under a cloud, at a world point (u)
+${NOISE_GLSL}// 0 in sun to 1 under a cloud, at a world point (u)
 float cloudShade(vec3 wp) {
   vec2 p = wp.xz / (19.0 * clSize) - vec2(0.93, 0.37) * clT * 0.08 / clSize;
   float n = clN(p) * 0.55 + clN(p * 2.07 + 3.7) * 0.3 + clN(p * 4.3 + 9.1) * 0.15;
@@ -1665,43 +1663,21 @@ float cloudShade(vec3 wp) {
   return smoothstep(0.38 + o, 0.54 + o, n) * clOn;
 }
 uniform vec4 clSunD, clShadeK, clHBox, clDap; uniform vec4 clFeet[4]; uniform vec3 clDapPave; uniform float clFill, clUpright;
-uniform sampler2D clHt; uniform float clWind;
+uniform sampler2D clHt; uniform vec2 clHtK; uniform float clWind;
+// the baked map (lamp-bake.ts bakeContact) holds the contact map in its first clHtK.x, and the drift shade in the rest
+// (clHtK.y half a row, so neither reads the other): at a world point, and at a point on y = 0 along the sun
+vec4 clHtTex(vec2 xz) { vec2 t = (xz - clHBox.xy) * clHBox.zw; return textureLod(clHt, vec2(t.x, clamp(t.y * clHtK.x, clHtK.y, clHtK.x - clHtK.y)), 0.0); }
+float clDriftAt(vec2 q) {
+  vec2 t = (q - clHBox.xy + ${DRIFT_MARGIN.toFixed(1)}) / (1.0 / clHBox.zw + 2.0 * ${DRIFT_MARGIN.toFixed(1)});
+  return textureLod(clHt, vec2(t.x, clamp(mix(clHtK.x, 1.0, t.y), clHtK.x + clHtK.y, 1.0)), 0.0).r;
+}
 const float PAVE_DRIFT = 0.45;   // how much of the trees-out-of-view shade a court or plaza takes, against open lawn's 1
 float clSh = 0.0;   // how shaded the sun's shadow left this point (clShadow sets it), for the cool fill on shaded ground
-// leaf shade: trees out of view cast their crowns along the sun, so the pattern is looked up where the sun's ray through
+${DRIFT_GLSL}// leaf shade: trees out of view cast their crowns along the sun, so the pattern is looked up where the sun's ray through
 // the point meets y = 0, and ground and walls share one shadow; it drifts in patches and sways. x: 0 in sun to 1 under
 // leaves; y: how much of a gap between leaves in a patch under trees the point lies in (a sun pool). With clDapPave.y, only
 // where the height bake's canopy (lamp-bake.ts bakeContact, b) says leaves could hang: near trees and on open ground, not
 // in courts. soft: a softer edge to the leaf clusters (paving gets a hint, lawns the whole pattern)
-// trees out of view: their cast shadows, broad soft masses raked along the sun (a = the way to the sun on the ground):
-// up to two in each 38 u cell, about 30% missing, each 40 to 60 u long and 10 to 16 u wide, so one crosses half the frame
-// and neighbours overlap into raked bands with sunlit gaps between (about half of open lawn). Each is blurred over
-// the outer 60% of its width and its edge broken only by crown-sized bites raked along the sun; the leafiness inside comes
-// from leafShade's clusters and sun flecks, not from the outline (why: code/2026-12-17-raking-drift-shade)
-float clDrift(vec2 q, float sz, vec2 a) {
-  float C = 38.0 * sz, t = 0.0; vec2 b = vec2(-a.y, a.x), i = floor(q / C);
-  vec2 qr = vec2(dot(q, a) / 3.0, dot(q, b));   // (the edge's bites drawn out along the sun too, so they rake, not curl)
-  float crown = (clN(qr / (5.0 * sz) + 3.1) - 0.5) * 0.5 + (clN(qr / (10.0 * sz) + 7.7) - 0.5) * 0.3;
-  // how far across the sun the widest mass can reach this point, and a cell's half-size across it: cells and masses
-  // that can't reach add nothing, so they are passed over before their hashes (why: code/2026-12-18-cheaper-ground)
-  float reach = 13.0 * sz * (1.0 - crown), hb = 0.5 * C * (abs(b.x) + abs(b.y));
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-   vec2 g = i + vec2(float(x), float(y));
-   if (abs(dot(q - (g + 0.5) * C, b)) > reach + hb) continue;
-   for (int k = 0; k < 2; k++) {
-    float fk = float(k);
-    if (clH(g + fk * 5.7 + 2.0) > 0.7) continue;
-    vec2 ctr = (g + vec2(clH(g + fk * 7.1), clH(g + fk * 3.3 + 11.0))) * C, e = q - ctr;
-    if (abs(dot(e, b)) > reach || dot(e, e) > C * C) continue;
-    float L = (30.0 + 12.0 * clH(g + fk * 1.9 + 4.0)) * sz, W = (9.0 + 4.0 * clH(g + fk * 2.3 + 8.0)) * sz;   // (half-lengths 30 to 42 u, 10 to 16 u wide where it reads)
-    float r = length(vec2(dot(e, a) / L, dot(e, b) / W)) + crown;
-    // (tapered out by C from its middle: only the 3x3 cells round this one are visited, so a longer tip would be cut off
-    // in a straight line where the next cell's masses stop being looked at)
-    t = max(t, (1.0 - smoothstep(0.4, 1.0, r)) * (1.0 - smoothstep(0.7 * C, C, length(e))));
-   }
-  }
-  return t;
-}
 vec2 leafShade(vec3 wp, float soft, float lawn) {
   vec3 s = clSunD.xyz; float sy = max(s.y, 0.15), sz = clShadeK.z;
   vec2 q = wp.xz - s.xz / sy * wp.y, sa = normalize(s.xz + vec2(1e-4, 0.0));
@@ -1712,7 +1688,7 @@ vec2 leafShade(vec3 wp, float soft, float lawn) {
   // lawn (at the paving's strength); a plaza or a walled court takes it at PAVE_DRIFT (why: code/2026-12-17-raking-drift-shade)
   float cb, dm = 0.0;
   if (clShadeK.y > 0.0 && clDapPave.y > 0.0) {
-    vec2 hp = wp.xz + s.xz / sy * 0.6 - clHBox.xy, ht = textureLod(clHt, hp * clHBox.zw, 0.0).ba;
+    vec2 ht = clHtTex(wp.xz + s.xz / sy * 0.6).ba;
     cb = ht.x;
     if (clDapPave.z > 0.0) {
       // the open mask, blurred over about 4 u in the bake (lamp-bake.ts bakeContact), so a mass thins out across the
@@ -1720,7 +1696,7 @@ vec2 leafShade(vec3 wp, float soft, float lawn) {
       // off the lawn (lawn 0: paving, walls) a court or plaza near open ground or under the crowns' pools keeps a share of
       // it too, as the repaints dapple them; a court shut away from both stays clean (big paving reads dirty under it)
       float op = max(smoothstep(0.15, 0.7, ht.y), (1.0 - lawn) * PAVE_DRIFT * max(smoothstep(0.0, 0.15, ht.y), smoothstep(0.0, 0.3, cb)));
-      if (op > 0.0) dm = clDrift(q, sz, sa) * clDapPave.z * op;
+      if (op > 0.0) dm = clDriftAt(q) * clDapPave.z * op;
     }
   } else cb = 0.5 * clDrift(q, sz, sa);
   if (cb <= 0.0 && dm <= 0.0) return vec2(0.0);
@@ -1742,7 +1718,7 @@ vec2 leafShade(vec3 wp, float soft, float lawn) {
   dl *= (1.0 - 0.75 * fl) * mix(0.78, 1.0, smoothstep(0.32, 0.5, lv));   // (and thinner leaf between the clusters)
   return vec2(max(pl, 0.9 * dl) * clShadeK.x, max(cb * (1.0 - lfIn), 0.7 * fl));   // holes in the crowns let flecks of sun through
 }
-float clHtAt(vec2 xz) { return textureLod(clHt, (xz - clHBox.xy) * clHBox.zw, 0.0).r; }
+float clHtAt(vec2 xz) { return clHtTex(xz).r; }
 // a wizard's own shade, which the height bake can't see (they move): soft round its feet and drawn out away from the
 // sun about a wizard's height, so it stays grounded in leaf shade (where its cast shadow is lost) and reads in the sun.
 // One foot (0 when unset), then all four by constant indices.
@@ -1763,7 +1739,7 @@ float feetShade(vec3 wp, vec3 n) {
 float contactShade(vec3 wp, vec3 n) {
   float up = clamp(n.y, 0.0, 1.0), o = 0.0, foot = 0.0;
   vec2 p = wp.xz + n.xz * 0.7;
-  if (up > 0.3) { vec2 t = textureLod(clHt, (p - clHBox.xy) * clHBox.zw, 0.0).rg; o = wp.y < t.x - 0.6 ? 1.0 : t.y; }
+  if (up > 0.3) { vec2 t = clHtTex(p).rg; o = wp.y < t.x - 0.6 ? 1.0 : t.y; }
   // a wall's foot: the ground is the lower of two lookups out from the face, as the coarse height map carries a
   // wall's own height (or a ledge's) a texel out
   if (up < 0.7) { float h = wp.y - min(clHtAt(p), clHtAt(wp.xz + n.xz * 2.2)); foot = h > -0.25 ? 1.0 - smoothstep(0.0, 1.5, h) : 0.0; }

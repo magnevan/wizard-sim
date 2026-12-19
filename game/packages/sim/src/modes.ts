@@ -12,6 +12,7 @@ import { WALL } from './compile';
 import { EL, N_EL, elementName } from './elements';
 import { tickWaves } from './waves';
 import { survivePress, tickSurvive } from './survive';
+import { atan2Turns } from './trig';
 import { BATTERY, batteryPress, driveButtons, driveSpray, driveTarget, driving, hasBattery, siteOf } from './battery';
 import { BATTERY_CHECKPOINTS, BWAVES, batteryReached, batteryStandoff, holdSpot, laneTarget, repairPress, tickBatteryWaves } from './battery-waves';
 import { ARCHETYPES, ATTACK } from './archetypes';
@@ -51,7 +52,7 @@ const SURVIVE: Mode = {
   pools: (w) => [w.run!],
 };
 
-/** A defence: possessed from its circle, Fire only, a flamethrower that lands where you aim, a half-ring (battery.ts). */
+/** Fire-only fixtures share their controls. The opening overrides the wall mount’s half-ring. */
 const DEFENCES: Possession = {
   of: (w, i) => w.battery!.drive[i],
   buttons: driveButtons,
@@ -68,6 +69,10 @@ const LANES: EnemyRules = {
     if (!w.battery || w.battery.lane[i] < 0) return undefined;
     const lt = laneTarget(w, i);
     return lt < 0 || ARCHETYPES[w.bodies.arch[i]].attack !== ATTACK.bolt ? holdSpot(w, i, lt) : undefined;
+  },
+  holdFace: (w, i) => {
+    const t = laneTarget(w, i), b = w.bodies;
+    return t >= 0 && siteOf(w.def).lotus ? atan2Turns(b.y[t] - b.y[i], b.x[t] - b.x[i]) : 0.25;
   },
   target: laneTarget,
   standoff: (w, i, t) => (driving(w, t) ? batteryStandoff(w, i, t) : undefined),
@@ -86,7 +91,7 @@ const BATTERY_MODE: Mode = {
   possession: DEFENCES,
   enemies: LANES,
   state: (w) => { w.battery = newBattery(); },
-  setup: (w, opts) => { dummies(w, opts); raiseGateFire(w); },
+  setup: (w, opts) => { dummies(w, opts); raiseDefenceLine(w); },
   press: (w, inputs) => { batteryPress(w, inputs); repairPress(w, inputs); },
   director: (w) => tickBatteryWaves(w),
   // a defence's pool is Fire only; your own is the Life you brought from the infirmary, and once the well has infused
@@ -175,6 +180,8 @@ function toBattery(w: World, then?: Checkpoint): void {
     w.bodies.x[i] = m.x; w.bodies.y[i] = m.y;
   }
   then?.apply(w);
+  // Both later checkpoints start beyond the breach, with no shatter to replay.
+  if (then && w.walls.owner[0] === TERRAIN && w.walls.type[0] === WALL.barrier) w.walls.type[0] = WALL.none;
 }
 
 /**
@@ -186,16 +193,30 @@ function toBattery(w: World, then?: Checkpoint): void {
  */
 const OPENING_MODE: Mode = {
   id: 'opening',
-  possession: DEFENCES,
+  possession: { ...DEFENCES, fullRing: true },
   enemies: {
     ...LANES,
     shotRange: (w, i) => (w.battery && w.battery.lane[i] >= 0 ? BWAVES.archerStandoff + 1.5 : undefined),
   },
   state: (w) => { if (hasBattery(w.def)) w.battery = newBattery(); },
-  setup: (w, opts) => { dummies(w, opts); if (w.battery) raiseGateFire(w); },
+  setup: (w, opts) => { dummies(w, opts); if (w.battery) raiseDefenceLine(w); },
   press: (w, inputs) => { if (w.battery) { batteryPress(w, inputs); repairPress(w, inputs); } },
   // the battery's lesson, once someone has come up to it (the encounter is the battery's here: no dev waves)
   director: (w) => { if (batteryOn(w) || atBattery(w)) tickBatteryWaves(w); },
+  // The lotus base blocks walking. Spells and the mounted driver use its centre.
+  late: (w) => {
+    if (!w.battery) return;
+    const b = w.bodies;
+    for (let i = 0; i < MAX_SEATS; i++) {
+      if (!w.seats.active[i] || driving(w, i)) continue;
+      for (const [x, y] of siteOf(w.def).towers) {
+        const dx = b.x[i] - x, dy = b.y[i] - y, d = len(dx, dy), edge = BATTERY.baseRadius + b.r[i];
+        if (d >= edge) continue;
+        b.x[i] = x + (d ? dx / d : 0) * edge;
+        b.y[i] = y + (d ? dy / d : 1) * edge;
+      }
+    }
+  },
   // a defence's pool is Fire only, filling as fast as the well still gives
   runeMax: (w, i, id) => (w.battery && w.battery.drive[i] >= 0 ? (id === EL.fire ? RUNES.max.fire : 0) : RUNES.max[elementName(id)]),
   regen: (w, i) => (w.battery && i >= 0 && i < MAX_SEATS && w.battery.drive[i] >= 0 ? RUNES.regen * w.battery.flow[0] : undefined),
@@ -216,16 +237,12 @@ const ROOM_MODE: Readonly<Record<Room, ModeId>> = {
 
 export const modeOf = (room: Room): Mode => MODES[ROOM_MODE[room]];
 
-/**
- * The battery's gate is closed by a standing wall of fire: Shield + Fire + Fire, the same curtain a wizard casts, so it
- * burns whoever crosses it and stops nothing. It belongs to the place, so it never drains anyone or breaks. The span is
- * the gate's opening: the battery room's BATTERY.gate on its wall's line, a kit scene's between its gate-fire markers (siteOf).
- */
-function raiseGateFire(w: World): void {
+/** Slot zero belongs to the academy until the breach. The standalone gate uses a burning curtain. */
+function raiseDefenceLine(w: World): void {
   const wl = w.walls, k = 0, { gate, wallY } = siteOf(w.def);
-  wl.type[k] = WALL.curtain; wl.owner[k] = TERRAIN;
+  wl.type[k] = siteOf(w.def).lotus ? WALL.barrier : WALL.curtain; wl.owner[k] = TERRAIN;
   wl.x1[k] = gate[0]; wl.y1[k] = wallY; wl.x2[k] = gate[1]; wl.y2[k] = wallY;
   wl.hp[k] = wl.maxHp[k] = 100;
   wl.els[k * N_EL + EL.shield - 1] = 1;
-  wl.els[k * N_EL + EL.fire - 1] = 2;
+  if (wl.type[k] === WALL.curtain) wl.els[k * N_EL + EL.fire - 1] = 2;
 }

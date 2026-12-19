@@ -64,7 +64,7 @@ const anyOrder = (m: THREE.Material) => !!m.userData.anyOrder;
 
 /** Whether a material only casts (the plants' shadow lobes). */
 const castsOnly = (m: THREE.Material) => !m.colorWrite;
-/** A plant's part with at most this many vertices (a trunk, a twig) is merged by SQUARE. */
+/** A plant's part with at most this many vertices (a trunk, a twig), when merged, is merged by SQUARE. */
 const SMALL = 64;
 
 /** Gather the static meshes under `kit` (buildKit's group: its children are the pieces) into batches. */
@@ -101,7 +101,7 @@ export function batchKit(kit: THREE.Group): KitBatch {
     const g = s.mesh.geometry;
     if (!g.boundingSphere) g.computeBoundingSphere();
     const c = g.boundingSphere!.center.clone().applyMatrix4(s.m);
-    // the plants' shadow lobes and stems: so few triangles that fewer, larger draws cost least. why: code/2026-12-19-plant-shadows-in-fewer-draws
+    // the plants' shadow lobes and stems: fewer, larger draws cost less than the triangles they add. why: code/2026-12-19-plant-shadows-in-fewer-draws
     const side = castsOnly(s.mesh.material as THREE.Material) || (s.cat === 'foliage' && !isCards(s.mesh) && g.attributes.position.count <= SMALL) ? SQUARE : CELL;
     return `${Math.floor(c.x / side)},${Math.floor(c.z / side)}`;
   };

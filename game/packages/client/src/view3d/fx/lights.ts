@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 
-/** Lights in the pool: each one costs every lit fragment of the world a little, so keep it small. */
+/** Lights in the pool: a lit one costs most within its reach and a little everywhere, so keep it small. */
 export const LIGHT_BUDGET = 8;
 
 interface Req { x: number; y: number; z: number; color: THREE.Color; intensity: number; range: number }

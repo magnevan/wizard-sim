@@ -432,9 +432,9 @@ export class View3D implements GameView {
     const t = this.camera.target;
     // the shadow box moves in whole shadow-map texels (in the light's own right/up), or every edge swims as the view glides. why: code/2026-12-19-shadow-texel-snap
     const sc = this.sun.shadow.camera, texel = (sc.right - sc.left) / this.sun.shadow.mapSize.x, sm = this.mood.sunAt;
-    const lz = SNAP_Z.set(sm[0], sm[1], sm[2]).normalize(), lx = SNAP_X.set(lz.z, 0, -lz.x).normalize(), ly = SNAP_Y.crossVectors(lz, lx);
-    const sx = Math.round(SNAP_T.copy(t).dot(lx) / texel) * texel, sy = Math.round(SNAP_T.copy(t).dot(ly) / texel) * texel, sz = SNAP_T.copy(t).dot(lz);
-    const snapped = SNAP_T.set(0, 0, 0).addScaledVector(lx, sx).addScaledVector(ly, sy).addScaledVector(lz, sz);
+    const snz = SNAP_Z.set(sm[0], sm[1], sm[2]).normalize(), snx = SNAP_X.set(snz.z, 0, -snz.x).normalize(), sny = SNAP_Y.crossVectors(snz, snx);
+    const sx = Math.round(SNAP_T.copy(t).dot(snx) / texel) * texel, sy = Math.round(SNAP_T.copy(t).dot(sny) / texel) * texel, sz = SNAP_T.copy(t).dot(snz);
+    const snapped = SNAP_T.set(0, 0, 0).addScaledVector(snx, sx).addScaledVector(sny, sy).addScaledVector(snz, sz);
     sunAt(this.mood, snapped, this.sun.position); this.sun.target.position.copy(snapped);
     // in a hazy mood: the haze below the lowest ground any wizard stands on, and the sun's way for the water's glitter (mood.ts)
     if (this.scene.fog) {

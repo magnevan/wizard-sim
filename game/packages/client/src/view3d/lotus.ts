@@ -187,6 +187,7 @@ export class Lotus extends T.Group {
   private sparks = new T.InstancedMesh(spark, ember, 12);
   private last = -1;
   private open = 0.5;
+  private vent = 0;
   private flash = -100;
 
   constructor() {
@@ -235,8 +236,14 @@ export class Lotus extends T.Group {
     const dt = this.last < 0 || tick < this.last ? 1 : (tick - this.last) / 60;
     this.last = tick;
     this.open += (target - this.open) * (1 - Math.exp(-dt * (nova ? 32 : 12)));
+    const firing = cast === CAST_ID.force;
+    if (firing) {
+      this.flash = -100;
+      this.open = 0;
+    }
+    this.vent = firing ? 1 : this.vent * Math.exp(-dt * 16);
     const yaw = active ? -tau * w.mode.possession!.face(w, seat) : Math.PI / 2;
-    const pitch = active ? -(1 - this.open) * (cast === CAST_ID.force ? 1.06 : cast === CAST_ID.place ? 0.74 : 0.36) : 0;
+    const pitch = active ? -(1 - this.open) * (firing ? 0.48 : cast === CAST_ID.place ? 0.74 : 0.36) : 0;
     if (yaw !== this.swivel.rotation.y) {
       this.swivel.rotation.y = yaw;
       this.swivel.updateMatrix();
@@ -249,7 +256,9 @@ export class Lotus extends T.Group {
     for (let i = 0; i < 6; i++) {
       const angle = i * tau / 6;
       m.position.set(hinge * Math.cos(angle), 0, -hinge * Math.sin(angle));
-      m.rotation.set(0, angle, -1.31 * this.open * (failing ? 1 + 0.63 * Math.sin(2.4 * i + this.position.x) : 1));
+      // The swivel keeps petals 5, 0 and 1 facing downrange.
+      const spread = i === 5 || i < 2 ? Math.max(this.open, this.vent) : this.open;
+      m.rotation.set(0, angle, -1.31 * spread * (failing ? 1 + 0.63 * Math.sin(2.4 * i + this.position.x) : 1));
       m.updateMatrix();
       for (const leaves of this.petals) leaves.setMatrixAt(i, m.matrix);
     }

@@ -6,9 +6,9 @@ import { grow, foliageReady, FOLIAGE_TIME, type Recipe } from './foliage';
 import { foliageStage } from './foliage-stage';
 import { M } from './kit-render';
 import { WEATHER, CLOUD_TIME } from './weather';
-import { applyMood, hazeAt, MOOD_U, sunAt } from './mood';
+import { applyMood, hazeAt, sunAt } from './mood';
 import { cloudify } from './kit-ground';
-import { bakeContact, type Crown } from './lamp-bake';
+import { bakeContact, useContact, type Crown } from './lamp-bake';
 import { modes, type PlantMode } from './plant-modes';
 import { costOf, onInRun, RUNS, RUN_FRAMES, SKIP } from '../cost-measure';
 
@@ -117,8 +117,7 @@ function goldenLight(): () => void {
     const b = new THREE.Box3().setFromObject(t);
     return { x: (b.min.x + b.max.x) / 2, z: (b.min.z + b.max.z) / 2, r: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2, top: b.max.y, foot: b.min.y, under: b.min.y + 0.4 * (b.max.y - b.min.y) };
   });
-  MOOD_U.mdHeight.value = bakeContact(renderer, scene, world, boxAt, trees, crowns, sun.position.clone().sub(target).normalize(), [], [world]).texture;
-  MOOD_U.mdHBox.value.set(boxAt[0], boxAt[1], 1 / size, 1 / size);
+  useContact(bakeContact(renderer, scene, world, boxAt, trees, crowns, sun.position.clone().sub(target).normalize(), [], [world]), boxAt);
   cloudify(world);
   for (let i = 0; i < 8; i++) scene.add(new THREE.PointLight(0xffffff, 0));   // the spell effects' pool of lights, unlit
   return place;

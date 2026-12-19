@@ -113,6 +113,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-19 · [The shade of trees out of view is worked out once a scene](code/2026-12-19-bake-drift-shade.md)
 - 2026-12-19 · [Batches out of sight are left out a map square at a time](code/2026-12-19-cull-map-squares.md)
 - 2026-12-19 · [The plants' shadow shapes and stems are merged by larger squares](code/2026-12-19-plant-shadows-in-fewer-draws.md)
 - 2026-12-19 · [A point light that is off is passed over, and one out of reach is not shaded](code/2026-12-19-skip-dark-lights.md)

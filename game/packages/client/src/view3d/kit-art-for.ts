@@ -34,10 +34,9 @@ export function kitArtFor(data: KitData, pieces: Record<string, KitPiece>, has: 
     if (k?.class === 'inlay') { textures.add(k.channels?.texture ?? 'magic-flow'); textures.add('plaza'); }
     if (k?.texture) files.add(has(k.texture) ? k.texture : k.texture.replace(/^textures\/([^/]+)$/, 'textures/src/tex-$1'));   // a decal (or its stand-in picture) or a vine strip
     if (k?.sheet) files.add(k.sheet);                                                                                         // a grown vine's stamps
-    if (kind) models.add(kind);
+    if (kind && !(cls === 'joint' && (kind === 'pier' || kind === 'newel'))) models.add(kind);   // (a wall's posts are drawn with its railing: lab/kit-rail.ts)
     for (const part of Object.values(it.parts ?? {})) models.add(String(part));
     if (kind === 'banner') { models.add(String(it.parts?.cloth ?? 'banner-cloth')); files.add(`textures/banner-${it.parts?.emblem ?? ''}.png`); }
-    if (cls === 'joint') models.add(kind === 'newel' ? 'pier' : kind);
     if (cls === 'cliff') models.add('cliff-run');
     if (it.p === 'setpiece.defence-tower') { models.add('battery-flame-head'); models.add('spiked-barricade'); }   // drawn by view3d/battery.ts
     if (cls === 'glyph') { textures.add('glyph-runes'); textures.add('glyph-medallion'); }   // kit-glyph.ts
@@ -45,7 +44,6 @@ export function kitArtFor(data: KitData, pieces: Record<string, KitPiece>, has: 
     if (cls === 'arch') { textures.add('limestone'); textures.add('dressed-stone'); }   // bridges in the walls' stone
     if (cls === 'pipe') for (const t of ['brass', 'pipe-band', 'pipe-collar', 'smooth-stone']) textures.add(t);   // kit-pipe.ts
     if (cls === 'edge' || cls === 'sweep' || cls === 'connector') {
-      if (kind === 'parapet' || cls === 'connector') { models.add('balustrade'); models.add('pier'); }
       if (it.v === 'niche') models.add('niche');
       if (kind === 'retain' || kind === 'parapet' || cls === 'connector') { textures.add('limestone'); textures.add('dressed-stone'); }   // the shaped walls' stone (blind arches, bridges, cheeks)
       // a made piece stands in only where its texture is missing (kit-render: retain courses under ashlar, treads, kerbs)

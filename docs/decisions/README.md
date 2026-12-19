@@ -66,6 +66,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### World, map and story
 
+- 2026-12-19 · [Railings: solid parapets on terrace edges, balustrades on stairs and ramps](design/2026-12-19-railings.md)
 - 2026-12-18 · [Walk B's ambush: the first goblins, and a soldier who fights beside you](design/2026-12-18-walk-b-ambush.md)
 - 2026-12-15 · [In the seamless world, the first wizard to arrive starts a place's beat](design/2026-12-15-first-to-arrive-starts-a-beat.md)
 - 2026-12-15 · [The opening is one seamless world, built a slice at a time](design/2026-12-15-seamless-world-slice-first.md)
@@ -118,6 +119,8 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-19 · [Batches out of sight are left out a map square at a time](code/2026-12-19-cull-map-squares.md)
 - 2026-12-19 · [The fader finds what a ray meets through a triangle index per big mesh](code/2026-12-19-fade-ray-index.md)
 - 2026-12-19 · [The plants' shadow shapes and stems are merged by larger squares](code/2026-12-19-plant-shadows-in-fewer-draws.md)
+- 2026-12-19 · [Railings are swept along whole runs, in code, not fitted modules](code/2026-12-19-railings-as-lines.md)
+- 2026-12-19 · [The sun's shadow box moves in whole shadow-map texels](code/2026-12-19-shadow-texel-snap.md)
 - 2026-12-19 · [A point light that is off is passed over, and one out of reach is not shaded](code/2026-12-19-skip-dark-lights.md)
 - 2026-12-18 · [The court at the game camera: a gate passage stays drawn, camera-side blocks fade, tree shade never stacks](code/2026-12-18-camera-side-ground.md)
 - 2026-12-18 · [Baked ground is drawn by a short shader, and the rest by the floor's own after it](code/2026-12-18-cheaper-ground.md)

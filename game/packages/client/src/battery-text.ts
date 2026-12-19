@@ -12,14 +12,14 @@ export interface BatteryPrompt { keys: Token[]; head?: string }
 const F: Token = { key: 'fire' };
 
 /** For a seat away from the defences while the lesson is on: stand in a glyph circle, press X. */
-export const STEP_UP: BatteryPrompt = { head: 'Turrets failing! Take manual control', keys: [{ key: 'circle' }, 'then', { key: 'x' }] };
+export const STEP_UP: BatteryPrompt = { head: 'Possess a defence', keys: [{ key: 'circle' }, 'then', { key: 'x' }] };
 
 /**
  * For a seat driving a defence, by step. A step with none shows nothing. Each has a few words over its keys for what
  * the cast is for.
  */
 export const DRIVING: Partial<Record<number, BatteryPrompt>> = {
-  [BSTEP.ring]: { head: 'Shield down! Fire nova', keys: [F, 'then', { key: 'shift' }, 'plus', { key: 'lmb' }] },
+  [BSTEP.ring]: { head: 'Fire ring: clear the wall', keys: [F, 'then', { key: 'shift' }, 'plus', { key: 'lmb' }] },
   [BSTEP.spray]: { head: 'Flamethrower', keys: [F, 'then', { key: 'rmb', hold: true }] },
   [BSTEP.place]: { head: 'Drop fire on the archers', keys: [F, 'then', { key: 'shift' }, 'plus', { key: 'rmb' }] },
   [BSTEP.brute]: { head: 'More runes, more fire', keys: [F, F, F, 'then', { key: 'rmb', hold: true }] },
@@ -36,6 +36,16 @@ export const HURT = 0.6;
  */
 export const OWN_FIRE: Partial<Record<number, BatteryPrompt>> = {
   [BSTEP.hands]: { head: 'You\'ve learned to channel fire', keys: [F, 'then', { key: 'rmb' }] },
-  [BSTEP.repair]: { head: 'Shield still down! Follow the road west', keys: [] },
   [BSTEP.after]: { head: 'Stabilize the well', keys: [{ key: 'x' }] },
 };
+
+const LOTUS_STEP_UP: BatteryPrompt = { ...STEP_UP, head: 'Turrets failing! Take manual control' };
+const LOTUS_RING: BatteryPrompt = { ...DRIVING[BSTEP.ring]!, head: 'Shield down! Fire nova' };
+const LOTUS_REPAIR: BatteryPrompt = { head: 'Shield still down! Follow the road west', keys: [] };
+
+export function lessonPrompt(step: number, driving: boolean, lotus: boolean): BatteryPrompt | undefined {
+  if (lotus && step === BSTEP.repair) return LOTUS_REPAIR;
+  if (step >= BSTEP.dry) return OWN_FIRE[step];
+  if (driving) return lotus && step === BSTEP.ring ? LOTUS_RING : DRIVING[step];
+  if (step <= BSTEP.brute) return lotus ? LOTUS_STEP_UP : STEP_UP;
+}

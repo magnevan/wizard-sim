@@ -211,6 +211,8 @@ function burstArms(w: World, i: number): boolean {
  * motes. Possessed fixtures keep their own shapes.
  */
 function onYou(w: World, i: number, c: number): number {
+  // The lotus always emits a nova, including when the cursor is off the island.
+  if (c === CAST_ID.conjure && possessed(w, i) && possession(w).fullRing) return CAST_ID.area;
   if (!aimOnYou(w, i)) return c;
   const made = madeOnYou(w, i);
   if (c === CAST_ID.conjure) return made ? c : CAST_ID.area;

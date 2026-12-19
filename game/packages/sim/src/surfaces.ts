@@ -6,6 +6,7 @@ import { EL } from './elements';
 import { addChill, drench, ignite, tryFreeze } from './hit';
 import { ARCHETYPES } from './archetypes';
 import { warm } from './guards';
+import { possessed } from './possess';
 import { KIND, MAX_SEATS, SURF, alive, type World } from './world';
 
 /** The surface cell under (x, y) in this world's grid, or -1 off the floor. */
@@ -44,7 +45,7 @@ export function tickSurfaces(w: World): void {
   const s = w.surf, b = w.bodies;
   for (let c = 0; c < s.kind.length; c++) if (s.kind[c] && --s.life[c] <= 0) s.kind[c] = SURF.none;
   for (let i = 0; i < b.kind.length; i++) {
-    if (!alive(w, i)) continue;
+    if (!alive(w, i) || possessed(w, i)) continue;
     const k = surfAt(w, b.x[i], b.y[i]);
     if (k === SURF.water) { drench(w, i); b.burn[i] = 0; } // standing in water soaks you through
     // ice bites at the feet: it chills, and a wet body standing on it freezes

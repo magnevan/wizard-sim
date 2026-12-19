@@ -132,6 +132,7 @@ function layout(segs: Seg[], groups: Map<string, number>): Map<Seg, Lay> {
  * its own; it weakens as that drains and gives way whole at the reserve (the sim's structures.ts).
  */
 export const holdOf = (w: World, owner: number): number => {
+  if (owner < 0 && w.battery) return 0.24 + 0.16 * Math.sin(w.clock[0] * 0.23) + 0.08 * Math.cos(w.clock[0] * 0.51);
   if (owner < 0 || owner >= MAX_SEATS) return 1;
   const max = runeMax(w, owner, EL.shield);
   if (max <= STRUCT.reserve) return 1;

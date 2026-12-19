@@ -1,11 +1,5 @@
-/**
- * A battery set into a kit scene, drawn (sim battery.ts, battery-waves.ts): what the kit scene can't say. Each
- * defence's flame head (the kit's battery-flame-head model, a grey stand-in without it) on its tower turns to where its driver aims; a wizard driving one is drawn at the
- * circle they stepped up from, and its fire leaves the head's muzzle (the sim keeps their body there, past the wall); the
- * possession circles glow while a defence can be taken; spiked barricades stand at the stakes on the killing ground until the lesson moves
- * on; and the feed lines (the scene's `feed-*` glyph paths) follow the well's flow, out when it runs dry, lit again by
- * the repair, and the well's crystal with them. The battery room has no kit scene, so this draws only a battery in one (the opening's one world).
- */
+/** Wall-mounted defences and opening lotuses share possession circles and well feeds. */
+import { Lotus } from './lotus';
 import * as THREE from 'three';
 import { BSTEP, MAX_SEATS, WELL, pedestalNear, possessed, siteOf, wellDry, type BatterySite, type World } from '@wizard-sim/sim';
 import { glyphIds, setGlyphState } from '../lab/kit-glyph';
@@ -42,6 +36,7 @@ export class BatteryView {
 
   constructor(parent: THREE.Object3D) {
     this.group.name = 'battery';
+    this.group.matrixAutoUpdate = false;
     parent.add(this.group);
   }
 
@@ -54,7 +49,9 @@ export class BatteryView {
   castAt(w: World, i: number, ground: Ground): [number, number, number] | null {
     if (!w.battery || i >= MAX_SEATS || w.battery.drive[i] < 0) return null;
     const x = w.bodies.x[i], y = w.bodies.y[i];
-    return [x, ground(x, y).y + MUZZLE_H, y];
+    if (!siteOf(w.def).lotus) return [x, ground(x, y).y + MUZZLE_H, y];
+    const a = w.mode.possession!.face(w, i) * Math.PI * 2;
+    return [x + 2.45 * Math.cos(a), ground(x, y).y + 3.2, y + 2.45 * Math.sin(a)];
   }
 
   /** Bring the battery's stand-ins up to the world (built once per room that has one). */
@@ -64,18 +61,23 @@ export class BatteryView {
       this.group.visible = false; this.world = null; return;
     }
     // a room entered before its art loaded is built with stand-ins, and again once the models arrive
-    if (siteOf(w.def) !== this.site || madeModels() !== this.made) this.build(w, ground);
+    if (siteOf(w.def) !== this.site || (!this.site.lotus && madeModels() !== this.made)) this.build(w, ground);
     if (this.world !== w) { this.world = w; this.feedLevel = -1; }
     this.group.visible = true;
     const b = w.battery, step = w.enc.state[1], on = w.enc.state[0] !== 0;
+    const live = !wellDry(w) || b.wellT[2] >= Math.round(WELL.relit * 60);
     // each head points where its driver aims, else straight out
     for (let k = 0; k < this.heads.length; k++) {
       const s = b.drive.indexOf(k);
+      const head = this.heads[k];
+      if (head instanceof Lotus) {
+        head.pose(w, s, live, b.wellT[2] > 0);
+        continue;
+      }
       const f = s >= 0 && possessed(w, s) ? w.mode.possession!.face(w, s) : OUT;
-      this.heads[k].rotation.y = -f * Math.PI * 2;
+      head.rotation.y = -f * Math.PI * 2;
     }
     // a circle glows while its defence can be taken (someone near it could step up), dim while it's taken or dead
-    const live = !wellDry(w) || b.wellT[2] >= Math.round(WELL.relit * 60);
     for (let k = 0; k < this.circles.length; k++) {
       let near = false;
       for (let s = 0; s < MAX_SEATS && !near; s++) if (w.seats.active[s] && pedestalNear(w, s) === k) near = true;
@@ -101,8 +103,16 @@ export class BatteryView {
     const site = siteOf(w.def);
     this.site = site; this.made = madeModels(); this.feedLevel = -1;
     const p = new THREE.Vector3();
-    const tower = kitModel('defence-tower'), towerH = tower ? new THREE.Box3().setFromObject(tower).max.y : TOWER_H;
+    const tower = site.lotus ? null : kitModel('defence-tower'), towerH = tower ? new THREE.Box3().setFromObject(tower).max.y : TOWER_H;
     for (const [x, y] of site.towers) {
+      if (site.lotus) {
+        const head = new Lotus();
+        ground(x, y, head.position);
+        head.updateMatrix();
+        head.updateMatrixWorld(true);
+        this.heads.push(head); this.group.add(head);
+        continue;
+      }
       const head = new THREE.Group();
       ground(x, y, p);
       head.position.set(p.x, p.y + towerH, p.z);
@@ -119,13 +129,13 @@ export class BatteryView {
       this.heads.push(head); this.group.add(head);
     }
     for (const [x, y] of site.circles) {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(1.25, 1.6, 40), new THREE.MeshBasicMaterial({ color: 0xff8a3a, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }));
+      const ring = new THREE.Mesh(new THREE.RingGeometry(site.lotus ? 1.12 : 1.25, site.lotus ? 1.24 : 1.6, 40), new THREE.MeshBasicMaterial({ color: 0xff8a3a, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }));
       ground(x, y, p);
-      ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, p.y + 0.04, p.z);
+      ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, p.y + (site.lotus ? 0.105 : 0.04), p.z);
       this.circles.push(ring); this.group.add(ring);
     }
     const stake = new THREE.CylinderGeometry(0.09, 0.12, 1.3, 6);
-    for (const [x, y] of site.stakes) {
+    for (const [x, y] of site.lotus ? [] : site.stakes) {
       ground(x, y, p);
       // a spiked barricade per stake (kit.json dress.spiked-barricade), its line along the wall, its spikes toward the field
       const made = kitModel('spiked-barricade');

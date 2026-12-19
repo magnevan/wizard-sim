@@ -1,9 +1,9 @@
 /**
  * The battery: stepping up to a defence and casting from it (docs/campaign/01-opening, beats 4 to 6).
  *
- * While you drive a defence your body is moved to the muzzle, a point just outside the wall in front of the tower, so
+ * While you drive a defence your body is moved to the muzzle, the lotus centre or a point just outside the wall, so
  * every spell, the camera and whatever comes for you work from there unchanged. The client draws your wizard at the
- * pedestal you stepped up to (homeX, homeY). You can't be hurt or moved there, you can only turn the head so far, and
+ * pedestal you stepped up to (homeX, homeY). You can't be hurt or moved there, only wall mounts limit the turn, and
  * the pool on your bar is the defence's: Fire only. Your hands are put away.
  */
 import { len } from './geom';
@@ -17,7 +17,8 @@ import { MAX_SEATS, PHASE, alive, infused, runeMax, wellDry, type World } from '
 export const BATTERY = {
   /** How near a possession circle's middle you have to stand: inside it (its radius is 1.6, client art/feed-lines.ts), and a little. */
   reach: 2.0,
-  /** The battery room's wall line, world y (tools/segments/01-opening/battery-level.py: WALL_Y); a kit scene's is its gate-fire markers' (siteOf). */
+  baseRadius: 1.9,
+  /** The battery room's wall line, world y (tools/segments/01-opening/battery-level.py: WALL_Y); the opening uses shield endpoints (siteOf). */
   wallY: -1,
   /** The battery room's gate fire spans x from -gate to gate on the wall's line. */
   gate: 3,
@@ -49,20 +50,20 @@ const STRAIGHT_OUT = 0.75;
 /**
  * Where a battery's parts stand. The battery room names them with tagged props and its portals; a kit scene (the
  * battery set into the opening's one world) has only markers, so they are its markers with the same tags, the gaps its
- * `gap` markers beside them (the same place's: the towers' id prefix, `battery--` there), and the wall's line and the
- * gate's fire from its two `gate-fire` markers. You possess a defence from the glyph circle at its foot (magic, not
+ * `gap` markers beside them (the same place's: the towers' id prefix, `battery--` there), and the defence line from two shield endpoints. You possess a defence from the glyph circle at its foot (magic, not
  * knobs and levers), in the towers' order. Code, not state: fixed by the room, like `def`.
  */
 export interface BatterySite {
+  readonly lotus: boolean;
   readonly towers: readonly Pt[];
   readonly circles: readonly Pt[];
   readonly stakes: readonly Pt[];
   readonly well: Pt | undefined;
   /** Where each lane's groups come out of the trees. */
   readonly gaps: readonly Pt[];
-  /** The wall's line (its outer face in a kit scene), world y: the muzzles stand just past it. */
+  /** World y of the academy shield or the standalone gate. */
   readonly wallY: number;
-  /** The gate's fire, from x to x on the wall's line. */
+  /** Extent of the shield or gate fire along x. */
   readonly gate: readonly [number, number];
 }
 
@@ -75,12 +76,13 @@ export function siteOf(def: RoomDef): BatterySite {
   const parts = (tag: string): Pt[] => [...propsTagged(def, tag), ...markersTagged(def, tag)].map((p) => [p.x, p.y] as const);
   const towerMarks = markersTagged(def, 'tower'), cut = towerMarks.length ? towerMarks[0].id.lastIndexOf('--') : -1;
   const prefix = cut >= 0 ? towerMarks[0].id.slice(0, cut + 2) : '';
-  const fire = markersTagged(def, 'gate-fire');
+  const shield = markersTagged(def, 'shield-line');
+  const line = shield.length ? shield : markersTagged(def, 'gate-fire');
   s = {
-    towers: parts('tower'), circles: parts('circle'), stakes: parts('stakes'), well: parts('well')[0],
+    lotus: shield.length === 2, towers: parts('tower'), circles: parts('circle'), stakes: parts('stakes'), well: parts('well')[0],
     gaps: def.portals.length ? def.portals : markersTagged(def, 'gap').filter((m) => m.id.startsWith(prefix)).map((m) => [m.x, m.y] as const),
-    wallY: fire.length ? fire[0].y : BATTERY.wallY,
-    gate: fire.length >= 2 ? [Math.min(fire[0].x, fire[1].x), Math.max(fire[0].x, fire[1].x)] : [-BATTERY.gate, BATTERY.gate],
+    wallY: line.length ? line[0].y : BATTERY.wallY,
+    gate: line.length >= 2 ? [Math.min(line[0].x, line[1].x), Math.max(line[0].x, line[1].x)] : [-BATTERY.gate, BATTERY.gate],
   };
   lastDef = def; lastSite = s;
   return s;
@@ -113,8 +115,9 @@ function clearHands(w: World, i: number): void {
 
 function takeDefence(w: World, i: number, k: number): void {
   const b = w.bodies, d = w.battery!, site = siteW(w), tower = site.towers[k];
+  if (site.lotus) b.burn[i] = 0;
   d.drive[i] = k; d.homeX[i] = b.x[i]; d.homeY[i] = b.y[i];
-  b.x[i] = tower[0]; b.y[i] = site.wallY - BATTERY.muzzleGap; b.vx[i] = b.vy[i] = 0;
+  b.x[i] = tower[0]; b.y[i] = site.lotus ? tower[1] : site.wallY - BATTERY.muzzleGap; b.vx[i] = b.vy[i] = 0;
   clearHands(w, i);
   w.seats.runes.fill(0, i * N_EL, i * N_EL + N_EL);
   w.seats.runes[i * N_EL + EL.fire - 1] = RUNES.max.fire; // the defence's pool, full
@@ -148,7 +151,7 @@ export function batteryPress(w: World, inputs: readonly PlayerInput[]): void {
 
 /**
  * What a seat's buttons do while driving: spells only. With nothing queued and nothing going, your hands stay put away.
- * The Weapon cast is let through for its imbued burst, which from a defence is the same half-ring as Area (effects.ts).
+ * The Weapon cast is let through for its imbued burst, which from a defence is the same ring as Area (effects.ts).
  */
 export function driveButtons(w: World, i: number, buttons: number): number {
   const s = w.seats;
@@ -171,6 +174,7 @@ export function aimFromTower(w: World, i: number): [number, number] {
 export function driveFace(w: World, i: number): number {
   const [ax, ay] = aimFromTower(w, i);
   if (len(ax, ay) < 1e-6) return STRAIGHT_OUT;
+  if (siteW(w).lotus) return atan2Turns(ay, ax);
   const a = atan2Turns(ax, -ay); // 0 is straight out, north; positive turns east; in (-0.5, 0.5]
   return STRAIGHT_OUT + Math.max(-BATTERY.swing, Math.min(BATTERY.swing, a));
 }
@@ -187,6 +191,7 @@ export function driveFace(w: World, i: number): number {
  */
 export function driveSpray(w: World, i: number): { face: number; range: number } {
   const b = w.bodies, s = w.seats, site = siteW(w), [tx, ty] = site.towers[w.battery!.drive[i]], f = driveFace(w, i), dx = cosTurns(f), dy = sinTurns(f);
+  if (site.lotus) return { face: f, range: Math.max(BATTERY.landClear, Math.min(sprayReach(dx, dy), len(s.aimX[i], s.aimY[i]))) };
   const out = (b.x[i] - tx) * dx + (b.y[i] - ty) * dy, most = out + sprayReach(dx, dy);
   const aimed = (b.x[i] + s.aimX[i] - tx) * dx + (b.y[i] + s.aimY[i] - ty) * dy;
   const least = Math.min(most, -dy > 0.05 ? (ty - (site.wallY - BATTERY.landClear)) / -dy : most);
@@ -207,7 +212,7 @@ export function sprayReach(dx: number, dy: number): number {
 
 /** Where a defence's placed spell lands: the aim point on the enemy's side of the wall, within its own range. */
 export function driveTarget(w: World, i: number): [number, number] {
-  return drivePlace(w.bodies.x[i], w.bodies.y[i], w.seats.aimX[i], w.seats.aimY[i], siteW(w).wallY);
+  return drivePlace(w.bodies.x[i], w.bodies.y[i], w.seats.aimX[i], w.seats.aimY[i], siteW(w).lotus ? Infinity : siteW(w).wallY);
 }
 
 /** The same from a body at (x, y) aiming (ax, ay), in the real world's axes, against a wall's line at `wallY`: the client's reticle uses it too. */

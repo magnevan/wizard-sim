@@ -783,7 +783,7 @@ export class FireSpray {
    * One frame at time t (seconds, the effect clock): `spray` is this seat's spray from the sim (from-sim.ts sprays()),
    * or null when it isn't channelling. The floor's height under the caster is `groundY`.
    */
-  update(t: number, spray: SprayIn | null, groundY: number, lights: SpellLights | null, hand: [number, number, number] | null = null): void {
+  update(t: number, spray: SprayIn | null, groundY: number, lights: SpellLights | null, hand: [number, number, number] | null = null, fixture = false): void {
     let r = this.rec;
     if (r && t < r.t0) { r = this.rec = null; this.trail.clear(); }
     if (spray) {
@@ -831,7 +831,8 @@ export class FireSpray {
     const at0 = this.trail.at(t), noz = this.U.uNoz.value;
     if (hand) {
       const fwd = (hand[0] - at0.x) * Math.cos(at0.ang) + (hand[2] - at0.z) * Math.sin(at0.ang);
-      noz.x = Math.min(1.1, Math.max(0.15, fwd)); noz.y = Math.min(1.9, Math.max(0.5, hand[1] - groundY));
+      noz.x = fixture ? fwd : Math.min(1.1, Math.max(0.15, fwd));
+      noz.y = fixture ? hand[1] - groundY : Math.min(1.9, Math.max(0.5, hand[1] - groundY));
     } else { noz.x = NOZZLE.forward; noz.y = NOZZLE.height; }
     this.F.uNozF.value = noz.x + 0.6;
     for (const l of this.layers) { l.b.u.uRate.value = l.rate(n) * (l.dens ? l.dens.v : 1); l.b.u.uLife.value = l.life(n); }

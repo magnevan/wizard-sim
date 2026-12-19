@@ -13,7 +13,7 @@
  *  - cloud shadows over the whole level, on every lit material (cloudify), so ground, plants and roofs darken together.
  */
 import * as THREE from 'three';
-import { CARD_LIGHT_PARS, CARD_LIGHT_SHADE, inVertex } from './card-light';
+import { CARD_LIGHT_PARS, CARD_LIGHT_SHADE, inVertex, lightCards } from './card-light';
 import { FOLIAGE_TIME, PALETTES } from './foliage';
 import { CLOUD_TIME, WEATHER, WIND_TIME } from './weather';
 import { MOOD_U, moodLit } from './mood';
@@ -1320,6 +1320,8 @@ const vnoise = (x: number, y: number) => {
   return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v;
 };
 const UPM = 1 / 0.6;   // u per metre (kit-render's M)
+/** u: the side of the squares the edge grass is drawn in (marginGrass): smaller ones leave out more grass, larger ones take fewer draw calls. */
+const MARGIN_TILE = 24;
 const marginMats: (THREE.MeshLambertMaterial | null)[] = [null, null];
 /** The edge grass's material; `feet`: the foot grass's (footGrass), each card fading by its own aFade, never pressed flat. */
 function marginMaterial(feet = false): THREE.MeshLambertMaterial {
@@ -1331,7 +1333,10 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
       attribute vec3 aRoot; attribute vec3 aFan; attribute vec2 aCorner; uniform float grTime, grWind;
       ${PUSH_GLSL}
-      varying vec2 vMgUv; varying vec2 vMgRoot; varying float vMgCol; varying float vMgFade;
+      ${CACHE_GLSL}
+      // the lawn's colour at a root, near enough to tell how dark it is (the ground cache's where it holds the meadow, as for the colour below; else a lawn's middle green)
+      vec3 mgGround(vec2 p) { vec2 uv = grBkUv(p); vec4 x = uv.x >= 0.0 ? grBkAuxAt(uv) : vec4(0.0); return uv.x >= 0.0 && x.g < 0.1 && x.a > 0.9 ? grBkColAt(uv).rgb : vec3(0.09, 0.14, 0.02); }
+      varying vec3 vMgL; varying vec2 vMgUv; varying vec2 vMgRoot; varying float vMgCol; varying float vMgFade;
       ${feet ? 'attribute float aFade;' : ''}
       float mgGust(vec2 p, float t) {
         vec2 W = vec2(0.93, 0.37); float al = dot(p, W), ac = dot(p, vec2(-W.y, W.x));
@@ -1363,7 +1368,7 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
       ${GROUND_GLSL}
       ${CACHE_GLSL}
       uniform sampler2D grLawn; uniform float grLawnS;
-      varying vec2 vMgUv; varying vec2 vMgRoot; varying float vMgCol; varying float vMgFade;`)
+      varying vec3 vMgL; varying vec2 vMgUv; varying vec2 vMgRoot; varying float vMgCol; varying float vMgFade;`)
       .replace('#include <map_fragment>', `{
         float sp = floor(vMgCol + 0.5), col = mod(sp, 4.0), row = floor(sp / 4.0);
         // the sprite's own cell, its foot (painted about a tenth up the cell) at the card's foot
@@ -1382,9 +1387,15 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
         // the ground's colour at its root, lifted toward the tips as the painted blades catch the light
         diffuseColor.rgb = g * mix(0.82, 1.5, tx.r) * mix(0.95, 1.08, vMgUv.y);
         diffuseColor.rgb = mix(g * 0.95, diffuseColor.rgb, vMgFade * vMgFade);   // a foot tuft growing in starts as the ground's own colour
-      }`);
+      }`)
+      .replace('#include <opaque_fragment>', 'outgoingLight = diffuseColor.rgb * vMgL;\n#include <opaque_fragment>');
+    lightCards(sh, `vMgL = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
+      #ifdef MOOD_LOCAL
+        vMgL += lampLight((inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz, inverseTransformDirection(normal, viewMatrix)) * RECIPROCAL_PI;
+      #endif`, 'mgGround(aRoot.xz)');
   };
-  m.customProgramCacheKey = () => `${feet ? 'foot-grass-4' : 'margin-grass-8'}-bk-${GROUND_VER}`;
+  m.customProgramCacheKey = () => `${feet ? 'foot-grass-5' : 'margin-grass-9'}-bk-${GROUND_VER}`;
+  moodLit(m, true);
   return (marginMats[feet ? 1 : 0] = m);
 }
 /** m: a drop this deep under a lawn's edge grows a lip of long grass (marginGrass), rooted LIP_OUT u out over it. */
@@ -1432,7 +1443,7 @@ export function keepOutOfMasonry(roots: number[], fans: number[]) {
   }
   roots.length = fans.length = w * 3;
 }
-export function marginGrass(): THREE.Mesh | null {
+export function marginGrass(): THREE.Group | null {
   const F = FIELDS;
   if (!F || !GROUND_U.grTuftOn.value) return null;
   const roots: number[] = [], fans: number[] = [];
@@ -1546,18 +1557,28 @@ export function marginGrass(): THREE.Mesh | null {
   keepOutOfMasonry(roots, fans);
   const n = roots.length / 3;
   if (!n) return null;
-  const quad = new THREE.InstancedBufferGeometry();
-  quad.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 3));
-  quad.setAttribute('aCorner', new THREE.Float32BufferAttribute([-0.5, 0, 0.5, 0, 0.5, 1, -0.5, 1], 2));
-  quad.setIndex([0, 1, 2, 0, 2, 3]);
-  quad.setAttribute('aRoot', new THREE.InstancedBufferAttribute(new Float32Array(roots), 3));
-  quad.setAttribute('aFan', new THREE.InstancedBufferAttribute(new Float32Array(fans), 3));
-  quad.instanceCount = n;
-  quad.boundingSphere = new THREE.Sphere(new THREE.Vector3(F.x0 + (F.nx * CELL) / 2, 0, F.y0 + (F.ny * CELL) / 2), Math.hypot(F.nx, F.ny) * CELL);
-  const mesh = new THREE.Mesh(quad, marginMaterial());
-  mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.raycast = () => undefined;
-  mesh.name = `margin-grass (${n})`;
-  return mesh;
+  // one mesh a square of the map, each left out while it is out of view (a tuft is lit at its corners, seen or not) why: code/2026-12-18-edge-grass-in-tiles
+  const tiles = new Map<string, number[]>();
+  for (let i = 0; i < n; i++) {
+    const k = `${Math.floor(roots[i * 3] / MARGIN_TILE)},${Math.floor(roots[i * 3 + 2] / MARGIN_TILE)}`, l = tiles.get(k);
+    if (l) l.push(i); else tiles.set(k, [i]);
+  }
+  const pos = new THREE.Float32BufferAttribute(new Array(12).fill(0), 3), corner = new THREE.Float32BufferAttribute([-0.5, 0, 0.5, 0, 0.5, 1, -0.5, 1], 2);
+  const all = new THREE.Group(); all.name = `margin-grass (${n})`;
+  const three = (from: number[], of: number[]) => new THREE.InstancedBufferAttribute(new Float32Array(of.flatMap((i) => from.slice(i * 3, i * 3 + 3))), 3);
+  for (const of of tiles.values()) {
+    const quad = new THREE.InstancedBufferGeometry();
+    quad.setAttribute('position', pos); quad.setAttribute('aCorner', corner); quad.setIndex([0, 1, 2, 0, 2, 3]);
+    quad.setAttribute('aRoot', three(roots, of)); quad.setAttribute('aFan', three(fans, of)); quad.instanceCount = of.length;
+    // round the roots, and out past the tallest or widest tuft bent over by a walker and the strongest wind (the Wind knob's 6)
+    const box = new THREE.Box3(), p = new THREE.Vector3(); let reach = 0;
+    for (const i of of) { box.expandByPoint(p.fromArray(roots, i * 3)); reach = Math.max(reach, fans[i * 3], fans[i * 3 + 1]); }
+    quad.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); quad.boundingSphere.radius += 3 * reach + 1;
+    const mesh = new THREE.Mesh(quad, marginMaterial());
+    mesh.receiveShadow = true; mesh.raycast = () => undefined; mesh.name = `margin-grass tile (${of.length})`;
+    all.add(mesh);
+  }
+  return all;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1845,7 +1866,7 @@ export function cloudify(root: THREE.Object3D) {
       m.onBeforeCompile = (sh, r) => {
         prev.call(m, sh, r);
         Object.assign(sh.uniforms, CLOUD_U);
-        // cards lit in their vertex stage (card-light.ts) take all of it there (plants' leaves: rounded normals, so never upright shade)
+        // cards lit in their vertex stage (card-light.ts) take all of it there (leaves and edge grass: rounded or upward normals, so never upright shade)
         if (sh.vertexShader.includes(CARD_LIGHT_SHADE)) {
           sh.vertexShader = `#define CL_NO_UPRIGHT\n${sh.vertexShader}`.replace('#include <common>', `#include <common>\n${CLOUD_GLSL}`)
             .replace(CARD_LIGHT_PARS, inVertex(CL_SHADOW_GLSL)).replace('getShadow( directionalShadowMap[ i ]', 'CL_SHADOW( directionalShadowMap[ i ]')
@@ -1858,8 +1879,6 @@ export function cloudify(root: THREE.Object3D) {
         // see-through surfaces (the water) take the clouds but not the leaf or contact shade
         if (m.transparent) sh.fragmentShader = `#define CL_CLEAR\n${sh.fragmentShader}`;
         else if (sh.fragmentShader.includes('GR_SHADOW')) sh.fragmentShader = `#define CL_LAWN\n${sh.fragmentShader}`;
-        // the lawns' edge grass cards (marginGrass) have rounded normals, not faces: upright shade would only dull them
-        if (m.alphaToCoverage) sh.fragmentShader = `#define CL_NO_UPRIGHT\n${sh.fragmentShader}`;
         // the sun's shadow softens with its caster's height (clShadow); a lawn has its own (softLawnShadow) and keeps it
         const dir = 'getShadow( directionalShadowMap[ i ]';
         if (!m.transparent && sh.fragmentShader.includes('#include <lights_fragment_begin>') && THREE.ShaderChunk.lights_fragment_begin.includes(dir))

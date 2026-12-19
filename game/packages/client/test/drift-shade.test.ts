@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { CLOUD_U } from '../src/lab/kit-ground';
-import { contactRows, useContact } from '../src/lab/lamp-bake';
+import { contactRows, useContact, withDrift } from '../src/lab/lamp-bake';
 import { MOOD_U } from '../src/lab/mood';
 
 describe('the drift shade, baked below the contact map', () => {
   it('finds the contact map\'s rows again from the whole picture\'s height, odd or even', () => {
     const bad: number[] = [];
-    for (let h = 4; h <= 2048; h++) if (contactRows(h + (h >> 1)) !== h) bad.push(h);
+    for (let h = 4; h <= 2048; h++) if (contactRows(withDrift(h)) !== h) bad.push(h);
     expect(bad).toEqual([]);
   });
   it('tells the shaders where the contact map ends and half a row', () => {

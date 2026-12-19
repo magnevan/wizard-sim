@@ -389,7 +389,8 @@ function birchBark(): THREE.CanvasTexture {
 }
 const birchMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
 const twigMat = new THREE.MeshStandardMaterial({ color: 0x6a5c52, roughness: 1 });
-const proxyMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+/** The lobes that cast the plants' shadows: nothing of them shows, so a view may leave them out of its colour pass (view3d.ts). */
+export const proxyMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 let contactTex: THREE.CanvasTexture | null = null;
 function contactMaterial(): THREE.Material {
   if (!contactTex) {

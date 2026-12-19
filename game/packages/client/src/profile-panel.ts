@@ -244,7 +244,7 @@ export class ProfilePanel extends DebugPanel {
       const td = (v: string) => `<td>${b ? `<b>${v}</b>` : v}</td>`;
       return `<tr><td>${b ? `<b>${esc(r.label)}</b>` : esc(r.label)}</td>${td(n(r.walked))}${td(n(r.updated))}${td(n(r.draw.inView))}${td(n(r.draw.calls))}${td(n(r.draw.tris))}</tr>`;
     };
-    el.innerHTML = '<table class="tune-tab census"><tr><th>Category</th><th title="scene nodes walked every pass: the whole map, in view or not">nodes</th>' +
+    el.innerHTML = '<table class="tune-tab census"><tr><th>Category</th><th title="scene nodes walked every pass: the batches near the view, and everything unbatched on the whole map">nodes</th>' +
       '<th title="matrices: nodes whose matrix is recomputed every frame (not frozen)">mat</th><th title="in view: objects drawn in the colour pass, so past the frustum test (a batch counts once)">view</th>' +
       '<th title="draw calls, colour and shadow passes">calls</th><th title="triangles drawn, colour and shadow passes">tris</th></tr>' +
       rows.map((r) => tr(r)).join('') +
@@ -379,7 +379,7 @@ export class ProfilePanel extends DebugPanel {
     this.censusEl = h('div', 'tune-hint', 'Counting...');
     const sec = panelSection('What is in the frame, by category', true, root);
     sec.append(this.censusEl, h('div', 'tune-hint',
-      'Once a second. nodes: scene nodes walked; mat: matrices recomputed. Both cost processor time for the whole map, in view or not. ' +
+      'Once a second. nodes: scene nodes walked; mat: matrices recomputed. Both cost processor time, in view or not. ' +
       'view: objects drawn (past the frustum test); calls and tris: one frame\'s, shadow pass included. Hover a heading for more. ' +
       'scripts/frame-cost.mjs counts nodes and matrices the same way.'));
     const cost = panelSection('Cost: hide it, or measure it', true, root);

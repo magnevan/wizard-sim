@@ -1,7 +1,8 @@
 /** Wall-mounted defences and opening lotuses share possession circles and well feeds. */
+import { shieldPylons } from './shield-pylons';
 import { Lotus } from './lotus';
 import * as THREE from 'three';
-import { BSTEP, MAX_SEATS, WELL, pedestalNear, possessed, siteOf, wellDry, type BatterySite, type World } from '@wizard-sim/sim';
+import { TERRAIN, WALL, BSTEP, MAX_SEATS, WELL, pedestalNear, possessed, siteOf, wellDry, type BatterySite, type World } from '@wizard-sim/sim';
 import { glyphIds, setGlyphState } from '../lab/kit-glyph';
 import { hasKitModel, kitModel, M } from '../lab/kit-render';
 import { setWellLight } from '../lab/kit-lights';
@@ -25,6 +26,7 @@ const madeModels = (): number =>
 export class BatteryView {
   readonly group = new THREE.Group();
   private site: BatterySite | null = null;
+  private pylons?: ReturnType<typeof shieldPylons>;
   private heads: THREE.Object3D[] = [];
   private circles: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
   private stakes = new THREE.Group();
@@ -40,9 +42,10 @@ export class BatteryView {
     parent.add(this.group);
   }
 
-  /** Where seat i is drawn while it drives a defence (Bodies3D.standAt), or null. */
-  standAt(w: World, i: number): readonly [number, number] | null {
-    return w.battery && i < MAX_SEATS && w.battery.drive[i] >= 0 ? [w.battery.homeX[i], w.battery.homeY[i]] : null;
+  /** Where seat i is drawn while it drives a defence (false inside a lotus), or null. */
+  standAt(w: World, i: number): readonly [number, number] | false | null {
+    if (!w.battery || i >= MAX_SEATS || w.battery.drive[i] < 0) return null;
+    return siteOf(w.def).lotus ? false : [w.battery.homeX[i], w.battery.homeY[i]];
   }
 
   /** Where seat i's spells leave while it drives a defence (sim x, height m, sim y), or null. */
@@ -64,6 +67,7 @@ export class BatteryView {
     if (siteOf(w.def) !== this.site || (!this.site.lotus && madeModels() !== this.made)) this.build(w, ground);
     if (this.world !== w) { this.world = w; this.feedLevel = -1; }
     this.group.visible = true;
+    this.pylons?.power(w.walls.type[0] === WALL.barrier && w.walls.owner[0] === TERRAIN);
     const b = w.battery, step = w.enc.state[1], on = w.enc.state[0] !== 0;
     const live = !wellDry(w) || b.wellT[2] >= Math.round(WELL.relit * 60);
     // each head points where its driver aims, else straight out
@@ -102,6 +106,8 @@ export class BatteryView {
     this.heads = []; this.circles = []; this.stakes = new THREE.Group();
     const site = siteOf(w.def);
     this.site = site; this.made = madeModels(); this.feedLevel = -1;
+    this.pylons = site.lotus ? shieldPylons(site, ground) : undefined;
+    if (this.pylons) this.group.add(this.pylons.group);
     const p = new THREE.Vector3();
     const tower = site.lotus ? null : kitModel('defence-tower'), towerH = tower ? new THREE.Box3().setFromObject(tower).max.y : TOWER_H;
     for (const [x, y] of site.towers) {

@@ -393,7 +393,7 @@ export class View3D implements GameView {
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
     this.bodies.fx = (i, x, y) => this.spells.infusion.bodyFx(i, infT, x, y);
-    this.bodies.standAt = (i) => this.batteryView.standAt(w, i);   // a wizard driving a defence stands at its circle (view3d/battery.ts)
+    this.bodies.standAt = (i) => this.batteryView.standAt(w, i);
     this.hud.rune = this.localSeat >= 0 ? this.spells.infusion.rune(this.localSeat, infT, (i) => this.drawnAt(w, i, alpha)) : null;
     // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)
     const [lx, ly] = this.drawnAt(w, Math.max(0, this.localSeat), alpha);

@@ -55,6 +55,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### The opening and the battery
 
+- 2026-12-19 · [Wizards take manual control of fire lotuses as the shield breaks](design/2026-12-19-lotus.md)
 - 2026-12-11 · [The battery stands at the east end of the ward line, across the river from it](design/2026-12-11-battery-at-the-end-of-the-ward-line.md)
 - 2026-12-10 · [The waterworks is not tied to the battery by a spreading fire; fire creatures are the likely fight there](design/2026-12-10-waterworks-fire-creatures-not-spreading-fire.md)
 
@@ -102,6 +103,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sim and determinism
 
+- 2026-12-19 · [Shield endpoints identify an open battery](code/2026-12-19-lotus.md)
 - 2026-12-18 · [Allies are their own body kind on the wizards' team, driven by the enemies' AI](code/2026-12-18-ally-bodies.md)
 - 2026-12-18 · [The encounter director: groups with orders in sim state, rules that fire once](code/2026-12-18-encounter-director.md)
 - 2026-12-15 · [The battery's fight runs in the one world, its parts read from markers, under an `opening` mode](code/2026-12-15-battery-in-the-one-world.md)

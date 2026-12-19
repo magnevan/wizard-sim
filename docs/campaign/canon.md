@@ -9,6 +9,8 @@ Only the user approves story facts. Edit the approved facts here and record revi
 
 ## Approved
 
+The academy's failing shield has already let attackers through, wounding the guards in the infirmary. It breaks while the wizards take manual control of the [fire lotuses](../decisions/design/2026-12-19-lotus.md). The shield encounter follows.
+
 ### Tone and shape
 
 - Classic fantasy with a light touch: warmth and the odd dry joke, not slapstick. Friendly fire makes its own comedy. (`vision.md` pillar 5; "Your Go" rejected as "too goofy and slapstick".)

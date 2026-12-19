@@ -75,8 +75,11 @@ export const BWAVES = {
 } as const;
 
 const towersOf = (w: World) => siteOf(w.def).towers;
-/** The spot in front of defence k's tower, just outside the wall: its muzzle, where a driver's body stands. */
-export const muzzleOf = (w: World, k: number): [number, number] => [towersOf(w)[k][0], siteOf(w.def).wallY - BATTERY.muzzleGap];
+/** The casting origin at the centre of a lotus or in front of a wall mount. */
+export const muzzleOf = (w: World, k: number): [number, number] => {
+  const site = siteOf(w.def), [x, y] = site.towers[k];
+  return [x, site.lotus ? y : site.wallY - BATTERY.muzzleGap];
+};
 
 /** The stake nearest defence k's tower across the field, or undefined in a battery with none. */
 function stakeOf(w: World, k: number): readonly [number, number] | undefined {
@@ -95,6 +98,12 @@ export const driverOf = (w: World, k: number): number => (w.battery ? w.battery.
  */
 export function holdSpot(w: World, i: number, t: number): [number, number] {
   const d = w.battery!, k = t >= 0 ? d.drive[t] : d.lane[i], across = ((i % 5) - 2) * 0.8;
+  if (siteOf(w.def).lotus) {
+    const [x, y] = towersOf(w)[k];
+    if (w.enc.state[1] === BSTEP.arrive) return [x + across, siteOf(w.def).wallY - 1.2];
+    const dx = w.bodies.x[i] - x, dy = w.bodies.y[i] - y, r = len(dx, dy) || 1;
+    return [x + 3.8 * dx / r, y + 3.8 * dy / r];
+  }
   if (t < 0 && w.enc.state[1] === BSTEP.arrive) {
     const s = stakeOf(w, k);
     if (s) return [s[0] + across * 1.2, s[1] - BWAVES.stakeStand];
@@ -123,13 +132,24 @@ export function laneTarget(w: World, i: number): number {
 
 /** An enemy out of the trees, sent at defence `k`'s lane (-1: none, it hunts wizards as anywhere else). */
 function spawnAt(w: World, k: number, arch: number, x: number, y: number, loop: number): void {
-  const i = spawnEnemy(w, arch, x, y, { hpMult: 1 + 0.3 * loop, face: 0.25 });
+  // The opening has no campaign health bonus. Keep the final attackers within reach of hand casts.
+  const hpMult = siteOf(w.def).lotus ? (arch === ARCH.brute ? 0.36 : arch === ARCH.caster ? 0.52 : 0.65) : 1 + 0.3 * loop;
+  const i = spawnEnemy(w, arch, x, y, { hpMult, face: 0.25 });
   if (i >= 0) w.battery!.lane[i] = k;
 }
 
 /** The j-th of slot k's group, out of its gap in a loose knot; once the well is dry they come for the wizards, not a lane. */
 function spawnFromGap(w: World, k: number, arch: number, j: number, lap: number): void {
   const e = w.enc;
+  if (siteOf(w.def).lotus && w.enc.state[1] < BSTEP.dry) {
+    const [x, y] = towersOf(w)[k];
+    const side = w.enc.state[1] === BSTEP.free ? (j + e.state[3]) % 4 : 0;
+    const across = (j % 3 - 1) * BWAVES.spread;
+    const dx = side === 1 ? 11 : side === 3 ? -11 : across;
+    const dy = side === 2 ? 11 : side === 0 ? -19 : across;
+    spawnAt(w, k, arch, x + dx, y + dy, lap);
+    return;
+  }
   spawnAt(w, w.enc.state[1] === BSTEP.hands ? -1 : k, arch, e.px[k] + ((j % 3) - 1) * BWAVES.spread, e.py[k] - (j % 2) * 0.8, lap);
 }
 
@@ -227,8 +247,28 @@ function arrivals(w: World): void {
   const towers = towersOf(w);
   for (let k = 0; k < towers.length; k++) {
     const s = stakeOf(w, k);
-    const [x, y] = s ? [s[0], s[1] - 2] : muzzleOf(w, k);
+    const site = siteOf(w.def);
+    const [x, y] = site.lotus ? [towers[k][0], site.wallY - 4] : s ? [s[0], s[1] - 2] : muzzleOf(w, k);
     for (let j = 0; j < BWAVES.arrivals; j++) spawnAt(w, k, ARCH.swarmer, x + (j - (BWAVES.arrivals - 1) / 2) * 1.4, y - (j % 2) * 0.5, 0);
+  }
+}
+
+function breakShield(w: World): void {
+  const wl = w.walls;
+  if (wl.type[0] !== WALL.barrier || wl.owner[0] !== TERRAIN) return;
+  wl.type[0] = WALL.none;
+  w.events.push({ tick: w.clock[0], kind: 'burst', who: TERRAIN, x: (wl.x1[0] + wl.x2[0]) / 2,
+    y: wl.y1[0], amount: 1, look: EL.shield, ev: EV.wallBreak });
+}
+
+/** Raiders flank each occupied island while the front rank rushes through the breach. */
+function breach(w: World): void {
+  if (!siteOf(w.def).lotus) return;
+  breakShield(w);
+  for (const k of w.battery!.drive) {
+    if (k < 0) continue;
+    const [x, y] = towersOf(w)[k];
+    for (const dx of [-6, 0, 6]) spawnAt(w, k, ARCH.swarmer, x + dx, y + (dx ? 4 : 8), 0);
   }
 }
 
@@ -256,7 +296,7 @@ export const LESSON: Script = {
   spawn: spawnFromGap,
   steps: [
     { id: 'arrive', until: driven },
-    { id: 'ring', hold: nobodyAtADefence },
+    { id: 'ring', enter: breach, hold: nobodyAtADefence },
     { id: 'spray', groups: [GROUPS[BSTEP.spray]], hold: nobodyAtADefence },
     { id: 'place', groups: [GROUPS[BSTEP.place]], hold: nobodyAtADefence },
     { id: 'brute', groups: [GROUPS[BSTEP.brute]], hold: nobodyAtADefence },

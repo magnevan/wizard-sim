@@ -31,7 +31,7 @@ import * as THREE from 'three';
 import {
   AI, ARCHETYPES, ATTACK, ARCH, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
   N_EL, PHASE, SHAPES, STRUCT, SURF, T, WALL, WARD, ZONE, arcShape, compile, glyphRadiusOf, imbueHalf, imbueLine, imbueReach, imbueStretch, orbitAngle,
-  placeRadius, queueOf, specOf, type SpellSpec, type World,
+  placeRadius, possessed, queueOf, specOf, type SpellSpec, type World,
 } from '@wizard-sim/sim';
 import * as X from '../../art/px';
 import { beamLook } from './arcane';
@@ -536,12 +536,12 @@ export class Standins {
     // every seat's held imbued burst (Shift+LMB held): its ring on yourself, else its cone or line toward the aim
     for (let i = 0; i < MAX_SEATS; i++) {
       if (!s.active[i] || !s.weaponArm[i] || !(s.prevButtons[i] & BTN.weapon) || !s.queueLen[i] || s.phase[i] !== PHASE.idle) continue;
-      const d = Math.hypot(s.aimX[i], s.aimY[i]), onMe = d <= SHAPES.selfAim;
+      const d = Math.hypot(s.aimX[i], s.aimY[i]), onMe = d <= SHAPES.selfAim || (possessed(w, i) && w.mode.possession!.fullRing);
       let spec: SpellSpec;
       try { spec = compile(queueOf(w, i), onMe ? 'area' : 'conjure'); } catch { continue; }
       if (spec.shape === 'todo') continue;
       const P = specPal(spec), [x, y] = at(i), a = i === f.localSeat ? 0.8 : 0.5;
-      if (onMe) { const r = SHAPES.novaRadius + (spec.shape === 'quake' ? 1 : 0) + SHAPES.novaPerRune * Math.max(0, spec.power - 1); B.circle(B.tintBuf, x, y, r, 0.1, P.deep, a); B.ring(B.tintBuf, x, y, 0, r, P.mid, 0.12 * a); continue; }
+      if (onMe) { const r = (possessed(w, i) ? w.mode.possession!.ring : SHAPES.novaRadius) + (spec.shape === 'quake' ? 1 : 0) + SHAPES.novaPerRune * Math.max(0, spec.power - 1); B.circle(B.tintBuf, x, y, r, 0.1, P.deep, a); B.ring(B.tintBuf, x, y, 0, r, P.mid, 0.12 * a); continue; }
       const st = imbueStretch(d), reach = imbueReach(spec, st), face = Math.atan2(s.aimY[i], s.aimX[i]);
       if (imbueLine(spec)) {
         const ex = x + Math.cos(face) * reach, ey = y + Math.sin(face) * reach, nx = -Math.sin(face) * SHAPES.imbueLineHalf, ny = Math.cos(face) * SHAPES.imbueLineHalf;
@@ -560,7 +560,8 @@ export class Standins {
     const held = !!(s.prevButtons[i] & BTN.area), aiming = !held && !!(s.prevButtons[i] & BTN.force);
     if (!held && !aiming) return;
     const [bx, by] = at(i), dd = Math.hypot(s.aimX[i], s.aimY[i]), lim = dd > SHAPES.placeRange ? SHAPES.placeRange / dd : 1;
-    const cx = w.bodies.x[i] + s.aimX[i] * lim, cy = w.bodies.y[i] + s.aimY[i] * lim, team = lin(X.TEAMS[i % 4].main);
+    const [cx, cy] = possessed(w, i) ? w.mode.possession!.target(w, i) : [w.bodies.x[i] + s.aimX[i] * lim, w.bodies.y[i] + s.aimY[i] * lim];
+    const team = lin(X.TEAMS[i % 4].main);
     const reticle = () => { B.circle(B.aimBuf, cx, cy, 0.28, 0.06, team, 0.75); B.ring(B.aimBuf, cx, cy, 0, 0.07, team, 0.7); };
     if (aiming) {
       let spec: SpellSpec;

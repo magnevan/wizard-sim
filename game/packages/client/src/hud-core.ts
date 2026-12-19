@@ -11,7 +11,7 @@
  * (view3d/hud3d.ts) blits them onto its 2D overlay.
  */
 import { rules, type Element } from '@wizard-sim/rules';
-import { BSTEP, RUNES, infused, ARCHETYPES, ARMS, GUARD_NAME, KIND, guardSize, MAX_PORTALS, MAX_SEATS, N_ALTARS, N_EL, PERKS, PHASE, PHASE_ENC, PICK_LOG, QUEUE_MAX, RHYTHM, SURVIVE_TIMES, T, elementId, elementName, fullMask, possessed, regenOf, runeRate, runeMax, specOf, type World } from '@wizard-sim/sim';
+import { BSTEP, WELL, RUNES, infused, ARCHETYPES, ARMS, GUARD_NAME, KIND, guardSize, MAX_PORTALS, MAX_SEATS, N_ALTARS, N_EL, PERKS, PHASE, PHASE_ENC, PICK_LOG, QUEUE_MAX, RHYTHM, SURVIVE_TIMES, T, elementId, elementName, fullMask, possessed, regenOf, runeRate, runeMax, specOf, type World } from '@wizard-sim/sim';
 import { badge, perkOf } from './art/perks';
 import { DRIVING, HEAL, HURT, OWN_FIRE, STEP_UP } from './battery-text';
 import { drawKeys, rowWidth, type Token } from './key-caps';
@@ -162,7 +162,8 @@ export class HudCore {
     const b = w.bodies, low = b.hp[this.seat] < HURT * b.maxHp[this.seat];
     const healing = !driving && low ? HEAL : undefined;
     const p = healing ?? (step >= BSTEP.dry ? OWN_FIRE[step] : driving ? DRIVING[step] : step <= BSTEP.brute ? STEP_UP : undefined);
-    this.drawPrompt(w.enc.state[0] !== 0 ? p : undefined, t, viewW);
+    const repaired = step === BSTEP.repair && w.battery!.wellT[2] > T(WELL.relit + 7);
+    this.drawPrompt(w.enc.state[0] !== 0 && !repaired ? p : undefined, t, viewW);
   }
 
   /** A lesson's prompt at the top (a mode's banner: the battery's, the yard's), or nothing for none. */

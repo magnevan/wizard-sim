@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BATTERY, BODY, BSTEP, BTN, EL, KIND, MAX_SEATS, NO_INPUT, ROOMS, RUNES, WALL, createTerrain, createWorld, markerOf, runeMax, step, terrainNear,
+  BATTERY, BODY, TEAM, BSTEP, BTN, EL, KIND, MAX_SEATS, NO_INPUT, ROOMS, RUNES, WALL, createTerrain, createWorld, markerOf, runeMax, specOf, step, terrainNear,
   wellDry, type RoomDef,
 } from '../src';
 import { siteOf } from '../src/battery';
 import { BWAVES } from '../src/battery-waves';
-import { segLen } from '../src/walls';
+import { clipRay, segLen } from '../src/walls';
 
 /** The cells (1 u) a wizard can stand in, and a walk over them from a to b, or null if there's none. */
 function walk(def: RoomDef, a: readonly [number, number], b: readonly [number, number]): number | null {
@@ -99,18 +99,16 @@ describe('the battery in the one world, and its fight', () => {
     step(w, NO_INPUTS);
   };
 
-  it('stands where the district puts it, laid out as the battery room is', () => {
+  it('has four open islands behind one friendly force field', () => {
     expect(site.towers).toHaveLength(4);
     expect(site.circles).toHaveLength(4);
     expect(site.gaps).toHaveLength(3);
-    expect(site.stakes.length).toBeGreaterThan(10);
-    // the room's parts, against its well, are where the kit scene put them, to within a corner of its lattice
-    const own = siteOf(ROOMS.battery), [wx, wy] = site.well!, [ox, oy] = own.well!;
-    own.towers.forEach(([x, y], k) => {
-      expect(Math.abs(site.towers[k][0] - wx - (x - ox)), `tower ${k}`).toBeLessThan(1.1);
-      expect(Math.abs(site.towers[k][1] - wy - (y - oy)), `tower ${k}`).toBeLessThan(1.6);
-    });
-    expect(site.gate[1] - site.gate[0]).toBeGreaterThan(6);
+    expect(site.stakes).toHaveLength(0);
+    const w = createWorld(1, 1, { room: 'opening' });
+    for (const [x, y] of site.towers) {
+      expect(clipRay(w, x, site.wallY - 2, 0, 1, 4, TEAM.enemies)[1]).toBe(0);
+      expect(clipRay(w, x, y, 0, -1, y - site.wallY + 2, TEAM.players)[1]).toBe(-1);
+    }
   });
 
   it('is walked to up the road from the infirmary, in by its south gate, and through its gate to the killing ground', () => {
@@ -120,10 +118,10 @@ describe('the battery in the one world, and its fight', () => {
     for (const [k, g] of site.gaps.entries()) expect(walk(def, [site.towers[1][0], site.wallY - 6], [g[0], g[1]]), `gap ${k}`).not.toBeNull();
   });
 
-  it('waits for the party, with its gate\'s fire up, then has goblins at the stakes as the first wizard comes up', () => {
+  it('waits for the party, with its shield up, then has goblins at the shield as the first wizard comes up', () => {
     const w = createWorld(1, 1, { room: 'opening' });
     expect(w.battery).toBeTruthy();
-    expect(w.walls.type[0]).toBe(WALL.curtain);
+    expect(w.walls.type[0]).toBe(WALL.barrier);
     expect(w.walls.y1[0]).toBe(site.wallY);
     idle(w, 3);
     expect(enemies(w)).toHaveLength(0);
@@ -135,7 +133,7 @@ describe('the battery in the one world, and its fight', () => {
     idle(w, 12);
     const es = enemies(w);
     expect(es).toHaveLength(4 * BWAVES.arrivals);
-    for (const i of es) expect(w.bodies.y[i]).toBeLessThan(site.wallY - 6);
+    for (const i of es) expect(w.bodies.y[i]).toBeLessThan(site.wallY);
     expect(w.enc.state[1]).toBe(BSTEP.arrive);
   });
 
@@ -145,13 +143,44 @@ describe('the battery in the one world, and its fight', () => {
     take(w);
     expect(w.battery!.drive[0]).toBe(1);
     expect(w.bodies.x[0]).toBeCloseTo(site.towers[1][0], 5);
-    expect(w.bodies.y[0]).toBeLessThan(site.wallY);
+    expect(w.bodies.y[0]).toBe(site.towers[1][1]);
+    expect(w.walls.type[0]).toBe(WALL.none);
+    expect(enemies(w).some(i => w.bodies.y[i] > w.bodies.y[0])).toBe(true);
     expect(runeMax(w, 0, EL.cold)).toBe(0);
     expect(w.enc.state[1]).toBe(BSTEP.ring);
     step(w, [{ ...NO_INPUT, buttons: BTN.use }, NO_INPUT, NO_INPUT, NO_INPUT]);
     expect(w.battery!.drive[0]).toBe(-1);
     expect(w.bodies.y[0]).toBeGreaterThan(site.wallY);
     expect(w.seats.runes[EL.cold - 1]).toBe(RUNES.max.cold);
+  });
+
+  it.each([BTN.force, BTN.weapon, BTN.area])('fires behind the lotus with gesture %i', (buttons) => {
+    const w = createWorld(1, 1, { room: 'opening', checkpoint: 'battery' });
+    idle(w, 1);
+    take(w);
+    const b = w.bodies, rear = enemies(w).find(i => b.y[i] > b.y[0] && b.x[i] === b.x[0])!;
+    b.y[rear] = b.y[0] + 4;
+    const hp = b.hp[rear];
+    for (let t = 0; t < 60; t++) {
+      step(w, [{ ...NO_INPUT, aimY: 4 * 32, press0: t === 0 ? EL.fire : 0,
+        buttons: t > 0 && (t === 1 || buttons === BTN.force) ? buttons : 0 }, NO_INPUT, NO_INPUT, NO_INPUT]);
+    }
+    if (buttons === BTN.weapon) expect(specOf(w, 0).shape).toBe('nova');
+    expect(b.hp[rear]).toBeLessThan(hp);
+  });
+
+  it('keeps a walking wizard outside the plinth and a driver above their own fire floor', () => {
+    const w = createWorld(1, 1, { room: 'opening', checkpoint: 'battery' });
+    const [x, y] = site.towers[1], b = w.bodies;
+    b.x[0] = x; b.y[0] = y;
+    step(w, NO_INPUTS);
+    expect(b.y[0] - y).toBeGreaterThan(BATTERY.baseRadius);
+    take(w);
+    const hp = b.hp[0];
+    for (let t = 0; t < 90; t++) step(w, [{ ...NO_INPUT, press0: t === 0 ? EL.fire : 0,
+      buttons: t === 1 ? BTN.area : 0 }, NO_INPUT, NO_INPUT, NO_INPUT]);
+    expect(specOf(w, 0).shape).toBe('patch');
+    expect(b.hp[0]).toBe(hp);
   });
 
   it('teaches the ring, the flamethrower, Place and the brute down the driven lane, then the free fights', () => {
@@ -173,6 +202,7 @@ describe('the battery in the one world, and its fight', () => {
     expect(wellDry(w)).toBe(true);
     expect(w.battery!.drive[0]).toBe(-1);
     const r = createWorld(1, 1, { room: 'opening', checkpoint: 'battery-repair' });
+    expect(r.walls.type[0]).toBe(WALL.none);
     const [x, y] = site.well!;
     r.bodies.x[0] = x; r.bodies.y[0] = y + 3;
     step(r, NO_INPUTS);

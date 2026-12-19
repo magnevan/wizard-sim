@@ -1901,7 +1901,7 @@ function hangVines(root: THREE.Object3D, solids: THREE.Object3D[]): VineNotes {
       // grown again to that length and over that bay (the strands' and strips' own drop), in place of the first
       const cascade = k.grow?.kind === 'cascade';
       const again = vinePiece({ ...it, len: rest, span: cascade && plan.narrow ? [ua, ub] : undefined, paths: cascade ? undefined : paths?.map((p) => p.filter((q) => q[1] <= rest)).filter((p) => p.length > 1) } as Inst, false);
-      clearGroup(g); g.add(...again.children);
+      clearGroup(g); if (again.children.length) g.add(...again.children);
     }
     // over a balustrade: out to the face, no lift onto the top and no root clump there (vinePiece)
     if ((it as { rail?: number }).rail) { for (const ch of g.children) ch.position.z += D; return; }
@@ -2602,7 +2602,7 @@ export function buildKit(data: KitData): THREE.Group {
     return plainStone(riser ? 'riser' : 'tread', upper ? PAVE_TINT[upper] : undefined, basin);
   });
   setStepFeet(steps.userData.feet);   // grass lapping their foot where it meets a lawn (marginGrass, below)
-  root.add(...steps.children);
+  if (steps.children.length) root.add(...steps.children);
   // the straight flights take the runs' tint by the same rule
   FLIGHT_UPPER.clear();
   for (const it of data.instances) if (it.p.startsWith('connector.flight') && it.style !== 'ramp') FLIGHT_UPPER.set(it, flightUpper(it, plan, data.floors));
@@ -2649,7 +2649,7 @@ export function buildKit(data: KitData): THREE.Group {
   for (const it of data.instances) {
     const k = KIT_PIECES[it.p];
     if (!it.p.startsWith('setpiece.') || !k) continue;
-    if (k.overgrowth?.paths) root.add(...glyphVines(it, k.overgrowth, data.instances).map((v) => tag(v, 'foliage')));
+    if (k.overgrowth?.paths) for (const vine of glyphVines(it, k.overgrowth, data.instances)) root.add(tag(vine, 'foliage'));
     if (k.smoke) {
       const th = Math.atan2(Math.cos(it.rot), Math.sin(it.rot)), [lx, lz] = (k.smoke.at ?? [0, 0]).map((v) => v * M);
       const s = smokeMesh(k.smoke, M, seedOf(it));

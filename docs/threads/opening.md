@@ -6,7 +6,7 @@ Record: [brief and route](../campaign/01-opening/brief.md) · [element order](..
 
 ## Where it stands
 
-The [lotus battery](../decisions/design/2026-12-19-lotus.md) runs in the continuous opening. The standalone battery remains a walled sim fixture. See [current state](../current-state.md) for controls and checkpoints.
+The [lotus battery](../decisions/design/2026-12-19-lotus.md) runs in the continuous opening with [teleporting drivers and shield pylons](../decisions/design/2026-12-19-lotus-blink.md). The standalone battery remains a walled sim fixture. See [current state](../current-state.md) for controls and checkpoints.
 
 **The art direction is stylised 3D** (2026-11-23): Meshy models from Codex pictures, at Magicka's camera; code-drawn art is rejected ([decisions](../decisions/log.md#2026-11-23-stylised-3d-render-for-the-opening-pixel-and-painted-rejected-explorations2026-11-23-stylised-3dmd)). Places are built from a modular kit on a square grid (`tools/kit/`): the layout is written, code places the made pieces and refuses broken joins. The plan-made levels (court, yard, infirmary) and the pipeline compiler (steps 0 to 4) are on main; the 3D spike that drew the court is archived on tag `archive/kit-test-2026-11-23`.
 

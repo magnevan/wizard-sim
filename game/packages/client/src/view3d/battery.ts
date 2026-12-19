@@ -36,6 +36,7 @@ export class BatteryView {
 
   constructor(parent: THREE.Object3D) {
     this.group.name = 'battery';
+    this.group.matrixAutoUpdate = false;
     parent.add(this.group);
   }
 
@@ -107,6 +108,8 @@ export class BatteryView {
       if (site.lotus) {
         const head = new Lotus();
         ground(x, y, head.position);
+        head.updateMatrix();
+        head.updateMatrixWorld(true);
         this.heads.push(head); this.group.add(head);
         continue;
       }

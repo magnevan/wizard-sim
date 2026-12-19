@@ -1,5 +1,6 @@
 /** The opening's fire battery. Local +X is downrange. One hinged shell repeated six times.
  * why: code/2026-12-19-lotus */
+import { freeze } from './kit-batch';
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CAST_ID, PHASE, type World } from '@wizard-sim/sim';
@@ -9,6 +10,8 @@ const metal = (color: number, metalness = 0.42, roughness = 0.34) =>
   new T.MeshStandardMaterial({ color, metalness, roughness, side: T.DoubleSide });
 const gold = metal(0xdf8b24), bright = metal(0xffd66a), bronze = metal(0x63321e);
 const blue = metal(0x101c54, 0.18), ruby = metal(0x921127, 0.22, 0.27);
+const paving = metal(0xffffff, 0, 0.91);
+paving.vertexColors = true;
 const stone = [0xab7766, 0xb57b61, 0xba856c, 0x9f6955].map(c => metal(c, 0, 0.91));
 const V = T.Vector3;
 const polar = (r: number, h: number, a: number) => new V(r * Math.cos(a), h, r * Math.sin(a));
@@ -17,6 +20,12 @@ const polar = (r: number, h: number, a: number) => new V(r * Math.cos(a), h, r *
 class Part {
   private byFinish = new Map<T.Material, T.BufferGeometry[]>();
   add(mat: T.Material, g: T.BufferGeometry) {
+    if (mat instanceof T.MeshStandardMaterial && stone.includes(mat)) {
+      const colors = new Float32Array(g.attributes.position.count * 3);
+      for (let i = 0; i < colors.length; i += 3) mat.color.toArray(colors, i);
+      g.setAttribute('color', new T.BufferAttribute(colors, 3));
+      mat = paving;
+    }
     if (!this.byFinish.has(mat)) this.byFinish.set(mat, []);
     this.byFinish.get(mat)!.push(g.index ? g.toNonIndexed() : g);
   }
@@ -145,11 +154,37 @@ function sunlight() {
 export class Lotus extends T.Group {
   private swivel = new T.Group();
   private head = new T.Group();
-  private petals: T.Group[] = [];
+  private petals: T.InstancedMesh[] = [];
+  private transform = new T.Object3D();
   private core = new T.Mesh(new T.SphereGeometry(0.69, 24, 16), sunlight());
   private glow = new T.Sprite(new T.SpriteMaterial({ map: plume ??= haze(), color: 0xff8e16, blending: T.AdditiveBlending, depthWrite: false }));
-  private smoke = Array.from({ length: 9 }, () => new T.Sprite(new T.SpriteMaterial({ map: plume, color: 0x2b2022, depthWrite: false })));
-  private sparks = Array.from({ length: 12 }, () => new T.Mesh(spark, ember));
+  // Billboard the nine puffs in view space, with age controlling each puff's opacity.
+  private smoke = new T.InstancedMesh(new T.PlaneGeometry(), new T.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { plume: { value: plume }, tint: { value: new T.Color(0x2b2022) } },
+    vertexShader: `
+      varying vec2 vUv;
+      varying float opacity;
+      void main() {
+        vUv = uv;
+        float age = instanceMatrix[2].z;
+        opacity = 0.94 * (1. - age * age);
+        vec4 center = modelViewMatrix * instanceMatrix[3];
+        center.xy += position.xy * instanceMatrix[0].x;
+        gl_Position = projectionMatrix * center;
+      }`,
+    fragmentShader: `
+      uniform sampler2D plume;
+      uniform vec3 tint;
+      varying vec2 vUv;
+      varying float opacity;
+      void main() {
+        gl_FragColor = vec4(tint, opacity * texture2D(plume, vUv).a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  }), 9);
+  private sparks = new T.InstancedMesh(spark, ember, 12);
   private last = -1;
   private open = 0.5;
   private flash = -100;
@@ -157,27 +192,36 @@ export class Lotus extends T.Group {
   constructor() {
     super();
     base ??= dais(); petal ??= shell();
-    this.add(base.clone(), this.swivel, ...this.smoke, ...this.sparks);
+    this.matrixAutoUpdate = false;
+    const platform = base.clone();
+    freeze(platform);
+    this.add(platform, this.swivel, this.smoke, this.sparks);
+    this.smoke.boundingSphere = new T.Sphere(new V(1, 6, 0), 6);
+    this.sparks.boundingSphere = new T.Sphere(new V(0, 5, 0), 4);
+    this.swivel.matrixAutoUpdate = this.head.matrixAutoUpdate = false;
     this.swivel.add(this.head);
     this.head.position.y = 1.78;
+    this.head.updateMatrix();
     this.core.position.y = 0.72;
-    for (let i = 0; i < 3; i++) {
-      const band = new T.Mesh(new T.TorusGeometry(0.695, 0.024, 5, 40), ember);
-      band.rotation.set(0.72, i * tau / 3, 0);
-      this.core.add(band);
-    }
+    const bands = Array.from({ length: 3 }, (_, i) =>
+      new T.TorusGeometry(0.695, 0.024, 5, 40).rotateY(i * tau / 3).rotateX(0.72));
+    this.core.add(new T.Mesh(mergeGeometries(bands), ember));
     this.glow.position.y = 1.42;
     const cup = new Part();
     cup.disk(bronze, 0.55, 0, 0.5, 0.83);
     cup.hoop(gold, 0.8, 0.23, 0.09);
     cup.hoop(bright, 0.7, 0.55, 0.05);
-    this.head.add(cup.finish(), this.core, this.glow);
-    for (let i = 0; i < 6; i++) {
-      const socket = new T.Group(), leaf = petal.clone();
-      socket.rotation.y = i * tau / 6;
-      leaf.position.x = hinge;
-      socket.add(leaf); this.head.add(socket); this.petals.push(leaf);
+    const rigid = cup.finish();
+    rigid.add(this.core);
+    for (const part of petal.children as T.Mesh[]) {
+      const leaves = new T.InstancedMesh(part.geometry, part.material, 6);
+      leaves.castShadow = leaves.receiveShadow = true;
+      leaves.boundingSphere = new T.Sphere(new V(), 4);
+      rigid.add(leaves);
+      this.petals.push(leaves);
     }
+    freeze(rigid);
+    this.head.add(rigid, this.glow);
   }
 
   pose(w: World, seat: number, live: boolean, repaired: boolean) {
@@ -191,27 +235,54 @@ export class Lotus extends T.Group {
     const dt = this.last < 0 || tick < this.last ? 1 : (tick - this.last) / 60;
     this.last = tick;
     this.open += (target - this.open) * (1 - Math.exp(-dt * (nova ? 32 : 12)));
-    this.swivel.rotation.y = active ? -tau * w.mode.possession!.face(w, seat) : Math.PI / 2;
-    this.head.rotation.z = active ? -(1 - this.open) * (cast === CAST_ID.force ? 1.06 : cast === CAST_ID.place ? 0.74 : 0.36) : 0;
-    for (const [i, leaf] of this.petals.entries()) leaf.rotation.z = -1.31 * this.open * (failing ? 1 + 0.63 * Math.sin(2.4 * i + this.position.x) : 1);
+    const yaw = active ? -tau * w.mode.possession!.face(w, seat) : Math.PI / 2;
+    const pitch = active ? -(1 - this.open) * (cast === CAST_ID.force ? 1.06 : cast === CAST_ID.place ? 0.74 : 0.36) : 0;
+    if (yaw !== this.swivel.rotation.y) {
+      this.swivel.rotation.y = yaw;
+      this.swivel.updateMatrix();
+    }
+    if (pitch !== this.head.rotation.z) {
+      this.head.rotation.z = pitch;
+      this.head.updateMatrix();
+    }
+    const m = this.transform;
+    for (let i = 0; i < 6; i++) {
+      const angle = i * tau / 6;
+      m.position.set(hinge * Math.cos(angle), 0, -hinge * Math.sin(angle));
+      m.rotation.set(0, angle, -1.31 * this.open * (failing ? 1 + 0.63 * Math.sin(2.4 * i + this.position.x) : 1));
+      m.updateMatrix();
+      for (const leaves of this.petals) leaves.setMatrixAt(i, m.matrix);
+    }
+    for (const leaves of this.petals) leaves.instanceMatrix.needsUpdate = true;
     const pulse = Math.max(0, Math.sin(t * 9) * Math.cos(t * 5));
     this.core.material.uniforms.heat.value = !live ? 0 : failing ? 0.25 + pulse * 0.75 : 1;
     this.core.material.uniforms.time.value = t * 2;
     this.core.children.forEach(band => { band.visible = live; });
     this.glow.visible = live;
     this.glow.scale.setScalar(failing ? 2.5 + pulse * 3 : cast || this.open > 0.65 ? 4 : 2);
-    this.smoke.forEach((m, i) => {
-      m.visible = failing;
-      const a = (t * 0.61 + i / 9) % 1;
-      m.position.set(a * 2.35 + Math.sin(i * 25 + t) * 0.32, 3.4 + a * 4.8, -a);
-      m.scale.setScalar(1.32 + a * 2.6);
-      m.material.opacity = 0.94 * (1 - a * a);
-    });
-    this.sparks.forEach((m, i) => {
-      m.visible = failing || !!cast;
-      const a = (t * 1.7 + i * 0.17) % 1;
-      m.position.set(Math.sin(i * 37) * a * 1.7, 3.1 + a * (2.6 + Math.cos(i * 9)), Math.cos(i * 37) * a * 1.7);
-      m.scale.setScalar((1 - a) * (1 + pulse * 2));
-    });
+    m.rotation.set(0, 0, 0);
+    this.smoke.visible = failing;
+    if (failing) {
+      for (let i = 0; i < this.smoke.count; i++) {
+        const a = (t * 0.61 + i / 9) % 1;
+        m.position.set(a * 2.35 + Math.sin(i * 25 + t) * 0.32, 3.4 + a * 4.8, -a);
+        m.scale.set(1.32 + a * 2.6, 1.32 + a * 2.6, a);
+        m.updateMatrix();
+        this.smoke.setMatrixAt(i, m.matrix);
+      }
+      this.smoke.instanceMatrix.needsUpdate = true;
+    }
+    this.sparks.visible = failing || !!cast;
+    if (this.sparks.visible) {
+      for (let i = 0; i < this.sparks.count; i++) {
+        const a = (t * 1.7 + i * 0.17) % 1;
+        m.position.set(Math.sin(i * 37) * a * 1.7, 3.1 + a * (2.6 + Math.cos(i * 9)), Math.cos(i * 37) * a * 1.7);
+        m.scale.setScalar((1 - a) * (1 + pulse * 2));
+        m.updateMatrix();
+        this.sparks.setMatrixAt(i, m.matrix);
+      }
+      this.sparks.instanceMatrix.needsUpdate = true;
+    }
+    m.scale.setScalar(1);
   }
 }

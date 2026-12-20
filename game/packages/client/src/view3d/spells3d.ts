@@ -20,7 +20,7 @@ import { FireWaves } from './fx/fire-wave';
 import { EarthFx } from './fx/earth';
 import { FireSpray } from './fx/fire';
 import { FireFloor } from './fx/fire-floor';
-import { SurfGrid, sprays, type SprayKind, ICE_VOLLEY, rockKey, ROCK_STEAM } from './fx/from-sim';
+import { floorWindow, SurfGrid, sprays, type SprayKind, ICE_VOLLEY, rockKey, ROCK_STEAM } from './fx/from-sim';
 import { SpellLights } from './fx/lights';
 import { Infusion } from './fx/infusion';
 import { FxStage } from './fx/stage';
@@ -70,6 +70,7 @@ export interface SpellFrame {
   localSeat?: number;
   /** The world camera (scene space): the effects' camera is made from it. */
   cam?: THREE.PerspectiveCamera;
+  groundY?: number;
   /** Where body i is drawn (sim u), when the view interpolates. */
   wardMesh?: (i: number) => THREE.Mesh | null;
   guardAt?: Bodies3D['guardAt'];
@@ -376,9 +377,11 @@ export class Spells3D {
     this.spraysBy.forEach((row, k) => row.forEach(f => { f.group.visible &&= sprayOn[k]; }));
     const fireB = this.real('fire');
     if (this.floor) this.floor.group.visible &&= fireB;
+    const view = floorWindow(w, o.cam && !this.rehearsal ? this.fxCam : undefined, o.groundY);
     if (this.grid && this.floor) {
       prof.begin('sprays'); this.updateSprays(w, t, this.lights, o.castAt, (k) => sprayOn[k]); prof.end();
-      if (fireB) { prof.begin('fire floor'); this.grid.update(w); this.floor.update(t, this.lights); prof.end(); }
+      prof.begin('surface grid'); this.grid.update(w, view); prof.end();
+      if (fireB) { prof.begin('fire floor'); this.floor.update(t, this.lights); prof.end(); }
     }
     this.arcane.group.visible = this.arcane.haze.visible = this.real('arcane');
     prof.begin('arcane beam'); if (this.arcane.group.visible) this.arcane.update(w, t, this.lights, this.real('sigil')); prof.end();
@@ -438,7 +441,7 @@ export class Spells3D {
     this.guards.batch.group.visible = this.real('guards');
     if (this.guards.batch.group.visible) this.guards.draw(w, t, this.fxCam, o.guardAt);
     this.weapons.draw(w, { t, alpha, weaponAt: o.weaponAt, weaponBase: o.weaponBase, lights: this.lights, wardMesh: o.wardMesh, castAt: o.castAt, bodyAt });
-    prof.begin('stand-ins'); this.standins.draw(w, { t, alpha, localSeat: o.localSeat ?? -1, cam: this.fxCam, lights: this.lights, wardMesh: o.wardMesh, staffTip: o.staffTip, castAt: o.castAt, bodyAt: o.bodyAt }); prof.end();
+    prof.begin('stand-ins'); this.standins.draw(w, { t, alpha, view, ice: this.grid?.ice, localSeat: o.localSeat ?? -1, cam: this.fxCam, lights: this.lights, wardMesh: o.wardMesh, staffTip: o.staffTip, castAt: o.castAt, bodyAt: o.bodyAt }); prof.end();
     if (fxOff('lights')) this.lights.begin();
     this.lights.end();
     applyFxOff([this.stage.scene, this.stage.distort, this.lightRoot]);

@@ -2,7 +2,7 @@
 // shaders), the screen goes once the view is ready and the world then runs; a room switch (key 1) is held the same way.
 // Screenshots of the screen mid-load and of the first frame after it. Prints each load's time by stage (load-timing.ts);
 // --query adds URL options, such as norehearse=1, to compare; --profile keeps Chrome's profile (and its shader cache) in dir, so a second run shows a returning visit.
-// Usage (after npm run build): node scripts/loading-check.mjs [--out dir] [--gpu] [--query "norehearse=1"] [--profile dir]
+// Usage (after npm run build): node scripts/loading-check.mjs [--out dir] [--gpu] [--query "norehearse=1"] [--profile dir] [--room name]
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ROOT, launchChrome, startPreview } from './serve.mjs';
@@ -13,6 +13,8 @@ mkdirSync(out, { recursive: true });
 const gpu = process.argv.includes('--gpu');
 const profileArg = process.argv.indexOf('--profile');
 const userDataDir = profileArg > 0 ? resolve(process.argv[profileArg + 1]) : undefined;
+const roomArg = process.argv.indexOf('--room');
+const room = roomArg > 0 ? process.argv[roomArg + 1] : 'court';
 const queryArg = process.argv.indexOf('--query');
 const query = queryArg > 0 ? `&${process.argv[queryArg + 1]}` : '';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -28,7 +30,7 @@ try {
   p.on('console', (m) => { if (m.text().startsWith('[load]')) console.log(m.text()); });
   await p.setViewport({ width: 1280, height: 800 });
   const t0 = Date.now();
-  await p.goto(`${ROOT}?timerloop=1${query}#court`);
+  await p.goto(`${ROOT}?timerloop=1${query}#${room}`);
   const covering = () => { const el = document.querySelector('[role=status]'); return el ? getComputedStyle(el).display !== 'none' && el.style.opacity !== '0' : false; };
   const cover = () => p.evaluate(covering);
   // the screen goes on the first frame after the view is ready; under SwiftShader a frame can take over half a second

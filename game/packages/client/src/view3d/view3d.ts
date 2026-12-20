@@ -443,7 +443,7 @@ export class View3D implements GameView {
         if (b.kind[s] !== KIND.wizard || !w.seats.active[s]) continue;
         const [x, y] = this.drawnAt(w, s, alpha); low = Math.min(low, ground(x, y).y);
       }
-      hazeAt(this.scene, this.kit.root, Number.isFinite(low) ? low : t.y, this.sun.position, t, 1 / 0.6);
+      hazeAt(this.scene, this.kit.root, Number.isFinite(low) ? low : t.y, this.sun.position, snapped, 1 / 0.6);
     }
     // the light each wizard carries at night, a little over the head
     if (this.mood.carry > 0) for (let s = 0; s < MAX_SEATS; s++) {

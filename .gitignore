@@ -49,3 +49,11 @@ game/content/generated/meshy/kit-src/**/*.obj
 game/content/generated/meshy/kit-src/**/*.usdz
 game/content/generated/meshy/kit-src/**/*.stl
 game/content/generated/meshy/kit-full/
+
+# Codex's local copy of the Claude setup (CLAUDE.md and .claude/ are the originals); .codex/config.toml holds an API key
+/AGENTS.md
+/.agents/
+/.codex/
+
+# pictures of the game's F9 pins: kept on the machine that took them
+tools/kit/scenes/shots/

@@ -3,7 +3,7 @@ Status: active · Last touched: 2026-12-20 at 9bcd6137
 Record: [first measurement](../explorations/2026-12-20-load-time.md), [code/2026-12-20-load-timing](../decisions/code/2026-12-20-load-timing.md). Related: [code/2026-12-14-effects-rehearsal](../decisions/code/2026-12-14-effects-rehearsal.md), [code/2026-12-03-loading-screen](../decisions/code/2026-12-03-loading-screen.md)
 
 ## Where it stands
-The user finds loading slow, on a fresh load and on room switches, locally too. Every load now times its stages (`[load]` console lines, F4 Stats, `npm run check:loading -- --gpu`). One headless run with a cold shader cache: boot 88 s (shaders 26, rehearsal 18, ground bake 17, settle 12), switch to practice 27 s (shaders 15, fetch 12). The rehearsal is one large cost among several. Nothing has been made faster yet.
+The user finds loading slow, on a fresh load and on room switches, locally too. Every load times its stages (`[load]` console lines, F4 Stats, `npm run check:loading -- --gpu`, `--profile dir` for a returning visit). Headless on the laptop GPU: a **cold** shader cache boots in 88 s (shaders 26, rehearsal 18, ground bake 17, settle 12: all shader compile); a **warm** one in 28 s. The shader warm-up used to wait out its 15 s cap on every load for programs that only finish when drawn; it now moves on after 2 s without progress, taking a warm room switch from 27 s to 3.8 s. Left on a warm boot: shaders 13 s, build 5.4 s, batch 1.6 s, rehearsal 2.9 s.
 
 ## Where the time may go
 
@@ -23,10 +23,11 @@ The scenario-change rows also run when switching rooms in a running game. A room
 
 ## Next
 - [ ] Measure in a visible browser window, first visit and reload: the numbers so far are headless with a cold shader cache. The user can read their own from F4 Stats or the console.
-- [ ] Ground bake (15 to 17 s at boot): find what it waits on; try warming the shaders before it.
-- [ ] Settle (11 to 12 s for two frames at boot) and the room switch's fetch (12 to 14 s against 1.5 s at boot): explain.
+- [ ] Build 5.4 s and batch 1.6 s on every warm boot: compute buildings and batches at content-build time ([#219](https://github.com/magnevan/wizard-sim/issues/219)); the scene never changes between loads.
+- [ ] Cold cache (a first visit, or after Chrome updates): cut the number and weight of programs. About 250 programs; the effects' depth-faded sprite shaders are 13 to 15 KB each. Find variants that could be uniforms, and effects the first minute never uses that could compile after play begins.
+- [ ] Why the world's 143 materials take 9 s to report ready from a warm cache.
+- [ ] The cold room switch's fetch (12 to 14 s against 1.2 s warm): explain.
 - [ ] Decide on the rehearsal from the numbers: keep, skip in dev, or spread over frames after play begins. The cost is a possible first-cast hitch, and weapons and guards are not warmed by it anyway.
-- [ ] Shader warm-up: skip it when a room change needs no new programs, and find which programs really must be ready up front.
 - [ ] [#107](https://github.com/magnevan/wizard-sim/issues/107): split the generated room data so a room loads with its scene (agrees with the world-streaming work; record in `docs/decisions/code/`).
 - [ ] [#219](https://github.com/magnevan/wizard-sim/issues/219), then [#260](https://github.com/magnevan/wizard-sim/issues/260), only if the numbers show scene construction or texture decode matter.
 
@@ -34,3 +35,4 @@ The scenario-change rows also run when switching rooms in a running game. A room
 - [x] Asked the user: fresh loads and room switches both.
 - [x] Stage timing in the console, F4 Stats and `check:loading`.
 - [x] First run with and without `?norehearse=1` on the laptop GPU: the rehearsal is 18 s of an 88 s cold boot.
+- [x] Shader warm-up stall rule ([code/2026-12-20-warm-stall](../decisions/code/2026-12-20-warm-stall.md)).

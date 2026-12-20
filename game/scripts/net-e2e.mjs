@@ -38,7 +38,7 @@ const browser = await launchChrome({
 try {
   // the court as its greybox (kitart=0): the art's build blocks a page for longer than the check's polling waits, and
   // this is a test of the netcode, not of the art
-  const url = `${base}?timerloop=1${webrtc ? '' : '&net=bc'}&kitart=0${norender ? '&norender=1' : ''}`; // small and light: two pages share one machine
+  const url = `${base}?timerloop=1${webrtc ? '' : '&net=bc'}&kitart=0${norender ? '&norender=1' : ''}#court`; // small and light: two pages share one machine
   const [a, b] = await Promise.all([browser.newPage(), browser.newPage()]);
   for (const p of [a, b]) {
     await p.setViewport({ width: 640, height: 400 }); p.on('pageerror', (e) => console.error('page error:', e.message));

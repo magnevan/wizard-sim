@@ -222,7 +222,7 @@ export default defineConfig({
     chunkSizeWarningLimit: 600,
     // The registry's images stay files, fetched when a room needs them, however small.
     assetsInlineLimit: (file) => (file.replace(/\\/g, '/').includes('/content/assets/') ? false : undefined),
-    // One page: the game in 3D (index.html, main3d.ts). The lab pages stay dev-only. Vite's preload helper gets a chunk
+    // One page: the game in 3D (index.html, entry.ts -> main3d.ts, or the landing page for a bare address). The lab pages stay dev-only. Vite's preload helper gets a chunk
     // of its own.
     rolldownOptions: {
       input: { index: join(here, 'index.html') },

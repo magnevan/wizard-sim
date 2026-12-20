@@ -58,6 +58,7 @@ import type { Bodies3D } from './bodies';
 import { IceBodiesFx } from './fx/ice-bodies';
 import { WindupTells } from './fx/windup';
 import { Rehearsal } from './fx/rehearsal';
+import { loadTiming } from '../load-timing';
 import { applyFxOff, fxOff } from './fx-off';
 import { sceneX, sceneZ } from './scene-map';
 import { prof } from '../profiler';
@@ -170,6 +171,9 @@ export class Spells3D {
   /** The effects' rehearsal behind the loading screen (fx/rehearsal.ts), while it plays; once a page, with the stage's hold. */
   private rehearsal: Rehearsal | null = null;
   private rehearsed = optOn('norehearse');
+  /** The rehearsal's start (performance.now) and the frames it has drawn, for the load's timing. */
+  private rehearsalAt = 0;
+  private rehearsalFrames = 0;
   /** The rehearsal draws the effects alone, small: what it warms doesn't depend on the scene or the size. */
   private readonly bare = new THREE.Scene();
   /** The lit meshes' materials the rehearsal has drawn with the world (newLit). */
@@ -363,9 +367,11 @@ export class Spells3D {
   /** Each frame, before render: effect time `t` (s). */
   frame(w: World, t: number, o: SpellFrame = {}): void {
     // once the loading screen's shaders are compiled and settled, the rehearsal's world is drawn in place of the game's
-    if (!this.rehearsed && this.stage.hold && !this.stage.busy && this.grid) { this.rehearsed = true; this.rehearsal = new Rehearsal(); }
+    if (!this.rehearsed && this.stage.hold && !this.stage.busy && this.grid) { this.rehearsed = true; this.rehearsal = new Rehearsal(); this.rehearsalAt = performance.now(); this.rehearsalFrames = 0; }
     if (this.rehearsal?.advance((x) => this.shownStep(x))) { w = this.rehearsal.world; t = w.clock[0] / 60; o = { cam: o.cam }; }
-    else if (this.rehearsal) { this.rehearsal = null; this.litDrawn.clear(); this.reset(); }
+    else if (this.rehearsal) {
+      loadTiming.add('rehearsal', performance.now() - this.rehearsalAt, `${this.rehearsal.ticks} ticks, ${this.rehearsalFrames} frames`);
+      this.rehearsal = null; this.litDrawn.clear(); this.reset(); }
     w = this.statusView(w, t);
     this.lightRoot.position.set(sceneX(0), 0, sceneZ(0));
     if (o.cam) this.syncCam(o.cam);
@@ -474,6 +480,7 @@ export class Spells3D {
   private renderRehearsal(renderer: THREE.WebGLRenderer, world: THREE.Scene, cam: THREE.PerspectiveCamera): void {
     for (let k = 0; ; k++) {
       this.syncCam(cam);
+      this.rehearsalFrames++;
       this.stage.render(renderer, this.newLit() ? world : this.bare, cam, { x: 0, y: 0, w: 64, h: 64 }, this.fxCam);
       if (k === 3 || !this.rehearsal || this.rehearsal.done) return;
       this.frame(this.rehearsal.world, 0, { cam });

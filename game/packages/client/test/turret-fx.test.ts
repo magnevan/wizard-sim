@@ -1,3 +1,4 @@
+import { PerspectiveCamera } from 'three';
 import { describe, expect, it } from 'vitest';
 import { DEVICE, EL, N_EL, RHYTHM, STRUCT, T, createWorld } from '@wizard-sim/sim';
 import { Sigil } from '../src/view3d/fx/sigil';
@@ -7,6 +8,57 @@ import { sprays } from '../src/view3d/fx/from-sim';
 import { FIRST_TURRET, turretDry, turretSpell, turretZap } from '../src/view3d/fx/turret';
 
 describe('turret effects', () => {
+  it('animates the base on the terrain before transparent spell volumes', () => {
+    const w = createWorld(7, 1, { room: 'sanctum', dummies: false });
+    const fx = new Sigil(), batch = new Batch(), camera = new PerspectiveCamera();
+    camera.position.set(0, 12, 10);
+    camera.lookAt(0, 0, 0);
+    batch.ground = (x, y) => x * 0.2 - y * 0.3;
+    const pal: Pal = { deep: [0, 0, 0], mid: [1, 0, 0], light: [1, 1, 1] };
+    w.devices.type[0] = DEVICE.turret;
+    w.devices.els[EL.fire - 1] = 1;
+    w.clock[0] = 60;
+    fx.afterStep(w, () => pal, pal);
+    const floor = batch.floorBuf;
+    const draw = (t: number) => {
+      batch.begin(camera);
+      fx.draw(w, batch, t, () => [0, 0]);
+      batch.end();
+      return floor.pos.slice(0, floor.n * 3);
+    };
+    const first = draw(1);
+    expect(floor.mesh.renderOrder).toBeLessThan(0);
+    expect(first.length).toBeGreaterThan(0);
+    for (let i = 0; i < first.length; i += 3)
+      expect(first[i + 1]).toBeCloseTo(batch.gy(first[i], first[i + 2]), 5);
+    expect(draw(1.25)).not.toEqual(first);
+    expect(draw(1)).toEqual(first);
+    batch.dispose();
+  });
+
+  it('shows a secondary element even when the primary look is unchanged', () => {
+    const w = createWorld(7, 1, { room: 'sanctum', dummies: false });
+    const batch = new Batch();
+    batch.eye.set(0, 12, 10);
+    const pal: Pal = { deep: [0, 0, 0], mid: [1, 0, 0], light: [1, 1, 1] };
+    w.devices.type[0] = DEVICE.turret;
+    w.devices.look[0] = EL.fire;
+    w.devices.els[EL.fire - 1] = 1;
+    w.seats.runes.fill(10);
+    w.clock[0] = 60;
+    const draw = () => {
+      const fx = new Sigil();
+      fx.afterStep(w, () => pal, pal);
+      batch.veilBuf.n = 0;
+      fx.draw(w, batch, 1, () => [0, 0]);
+      return batch.veilBuf.n;
+    };
+    const fire = draw();
+    w.devices.els[EL.lightning - 1] = 1;
+    expect(draw()).toBeGreaterThan(fire);
+    batch.dispose();
+  });
+
   it("checks the device owner's component pools, including equality at the shot price", () => {
     const w = createWorld(7, 2, { room: 'sanctum', dummies: false });
     const k = 3, cost = STRUCT.turretShotCost;

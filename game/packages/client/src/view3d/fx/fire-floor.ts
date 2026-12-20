@@ -202,13 +202,13 @@ const FLOOR_EMBER = /* glsl */ `${FLOOR_HEAD}
 Particle emitParticle(float slot, float back) {
   float ci = floor(slot / ${EMBERS_PER_CELL}.0), j = slot - ci * ${EMBERS_PER_CELL}.0;
   vec4 B = burnAt(ci);
-  float cell = B.x, life = 1.1, rate = 1.3, ph = rnd(cell, 80.0) * 2.0;
+  float cell = worldCell(B.x), life = 1.1, rate = 1.3, ph = rnd(cell, 80.0) * 2.0;
   float kk = floor(uClock * rate + ph) - j, ts = (kk - ph) / rate, age = (uClock - back - ts) / life;
   if (back > 0.0) age = max(age, 0.0);
   if (age < 0.0 || age >= 1.0 || rnd(kk * 4099.0 + cell, 9.0) > 0.4 * B.y) return P0();
   float id = kk * 4099.0 + cell;
   Particle p = P0(); p.alive = true;
-  p.pos = cellAt(cell, B.w) + vec3((rnd(id, 1.0) - 0.5) * 0.5 + sin(age * 6.0 + kk) * 0.15 + age * 0.25, 0.3 + age * 1.6, (rnd(id, 2.0) - 0.5) * 0.5);
+  p.pos = cellAt(B.x, B.w) + vec3((rnd(id, 1.0) - 0.5) * 0.5 + sin(age * 6.0 + kk) * 0.15 + age * 0.25, 0.3 + age * 1.6, (rnd(id, 2.0) - 0.5) * 0.5);
   p.size = 0.026; p.stretch = 0.05;
   p.col = vec4(0.1 + age * 0.4, 0.0, age, 1.0 - age);
   return p;
@@ -227,11 +227,11 @@ uniform sampler2D uSmoke; uniform float uClock;
 Particle emitParticle(float slot, float back) {
   float ci = floor(slot / ${WISPS}.0), j = slot - ci * ${WISPS}.0;
   vec4 S = texelFetch(uSmoke, ivec2(int(mod(ci, 32.0)), int(ci / 32.0)), 0);
-  float cell = S.x, id = cell * 3.0 + j, life = 2.0 + 0.7 * rnd(id, 81.0);
+  float cell = worldCell(S.x), id = cell * 3.0 + j, life = 2.0 + 0.7 * rnd(id, 81.0);
   float ts = -0.9 + j * 0.5 + 0.4 * rnd(id, 82.0), a = (S.y - back - ts) / life;
   if (a < 0.0 || a >= 1.0) return P0();
   Particle p = P0(); p.alive = true;
-  p.pos = cellAt(cell, S.z) + vec3((rnd(id, 83.0) - 0.5) * 0.4 + sin(a * 4.0 + id) * 0.12 + a * 0.3, 0.2 + a * 1.5, (rnd(id, 84.0) - 0.5) * 0.4);
+  p.pos = cellAt(S.x, S.z) + vec3((rnd(id, 83.0) - 0.5) * 0.4 + sin(a * 4.0 + id) * 0.12 + a * 0.3, 0.2 + a * 1.5, (rnd(id, 84.0) - 0.5) * 0.4);
   p.size = 0.35 + 0.6 * a; p.aspect = 0.55; p.rot = (rnd(id, 85.0) - 0.5) * 0.6 + a * 0.4;
   p.col = vec4(a, 1.0, 0.0, 1.0);
   p.data = vec4(rnd(id, 86.0), rnd(id, 87.0), 0.0, 0.0);
@@ -382,7 +382,7 @@ export class FireFloor {
 
   constructor(private grid: SurfGrid, seed: number) {
     this.U = {
-      uClock: { value: 0 }, uBurn: { value: grid.burning }, uAge: { value: this.ages }, uSurf: { value: null }, uSurfDims: { value: grid.dims }, uSurfSize: { value: grid.gridSize },
+      uClock: { value: 0 }, uBurn: { value: grid.burning }, uAge: { value: this.ages }, uSurf: { value: null }, uSurfDims: { value: grid.dims }, uSurfSize: { value: grid.gridSize }, uOrigin: { value: grid.origin },
     };
     this.bed = new GroundDecal({ look: BED, uniforms: { ...this.U, uChar: { value: null }, uCracks: { value: FIRE_TEX.cracks } } }, grid.heightAt);
     this.G = { ...this.U, ...FX_U, uSeed: { value: seed }, uChar: { value: null }, uGy: { value: 0 }, uH: { value: FLAME_H }, uBoxC: { value: new THREE.Vector3() }, uBoxH: { value: new THREE.Vector3(1, 1, 1) } };
@@ -449,7 +449,7 @@ export class FireFloor {
       this.char?.dispose();
       this.char = new THREE.DataTexture(new Uint8Array(gw * gh * 4), gw, gh, THREE.RGBAFormat);
       this.char.magFilter = this.char.minFilter = THREE.LinearFilter;
-      this.lit.clear(); this.out.clear(); this.blank = false;
+      this.blank = false;
     }
     // a cell new since the last frame just lit; one the view finds after a gap (its first frame, a frozen shot, a jump)
     // has been burning a while, and is drawn grown
@@ -458,7 +458,7 @@ export class FireFloor {
     const px = this.char.image.data as Uint8Array, now = new Set<number>();
     this.youngest = Infinity;
     for (let i = 0; i < g.count; i++) {
-      const c = L[i * 4];
+      const c = g.worldCell(L[i * 4]);
       now.add(c);
       let t0 = this.lit.get(c);
       if (t0 === undefined || t0 > t) { t0 = watching ? t : -1e9; this.lit.set(c, t0); }
@@ -466,7 +466,7 @@ export class FireFloor {
       A[i * 4] = t - t0;
       this.youngest = Math.min(this.youngest, t - t0);
     }
-    for (const [c, t0] of this.lit) if (!now.has(c)) { this.lit.delete(c); if (t0 <= t) this.out.set(c, t); }
+    for (const [c, t0] of this.lit) if (!now.has(c)) { this.lit.delete(c); if (t0 <= t && g.localCell(c) >= 0) this.out.set(c, t); }
     if (!this.lit.size && !this.out.size && this.blank) return null;
     this.blank = !this.lit.size && !this.out.size;
     px.fill(0);
@@ -479,20 +479,21 @@ export class FireFloor {
       x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
     };
     // the char comes in behind the ignition's flash, not with it
-    for (const [c, t0] of this.lit) mark(c, (t - t0) / GROW, Math.max(0, Math.min(1, (t - t0 - 0.06) / CHAR_IN)), 1 - (t - t0) / GROW);
+    for (const [c, t0] of this.lit) mark(g.localCell(c), (t - t0) / GROW, Math.max(0, Math.min(1, (t - t0 - 0.06) / CHAR_IN)), 1 - (t - t0) / GROW);
     // the smoke list: some of the cells dying (their last second) or gone out
     const S = this.smokeList.image.data as Float32Array, pick = (c: number) => (Math.imul(c, 2654435761) >>> 0) % 100 < 22;
     let sn = 0;
     for (let i = 0; i < g.count && sn < SMOKE_CELLS; i++) {
       const c = L[i * 4], life = L[i * 4 + 1];
-      if (life >= 1 || !pick(c)) continue;
+      if (life >= 1 || !pick(g.worldCell(c))) continue;
       S[sn * 4] = c; S[sn * 4 + 1] = -life; S[sn * 4 + 2] = L[i * 4 + 3]; sn++;
     }
-    for (const [c, t1] of this.out) {
+    for (const [world, t1] of this.out) {
+      const c = g.localCell(world);
       const k = (t - t1) / CHAR_LIFE;
-      if (k >= 1 || k < 0) { this.out.delete(c); continue; }
+      if (c < 0 || k >= 1 || k < 0) { this.out.delete(world); continue; }
       mark(c, 1, 1 - k);
-      if (sn < SMOKE_CELLS && pick(c)) {
+      if (sn < SMOKE_CELLS && pick(world)) {
         S[sn * 4] = c; S[sn * 4 + 1] = t - t1; S[sn * 4 + 2] = g.heightAt(g.dims.x + ((c % gw) + 0.5) * g.dims.z, g.dims.y + (Math.floor(c / gw) + 0.5) * g.dims.z); sn++;
       }
     }

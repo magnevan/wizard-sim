@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from 'vitest';
 import * as THREE from 'three';
-import { ARCH, KEYED_EL, MAX_SEATS, NO_INPUT, QUEUE_MAX, createWorld, devRefillRunes, devSpawnEnemy, devStage, step } from '@wizard-sim/sim';
+import { ARCH, KEYED_EL, MAX_SEATS, NO_INPUT, QUEUE_MAX, SURF, createWorld, devRefillRunes, devSpawnEnemy, devStage, step } from '@wizard-sim/sim';
 import { demoInput, parseDemo } from '../src/demo';
 import { Standins } from '../src/view3d/fx/standins';
 import { FAMILIES } from '../src/view3d/fx/standins-notes';
@@ -22,6 +22,28 @@ const RECIPES = [
 ];
 
 describe('3D stand-ins', () => {
+  test('floor picks up sparse ice each frame and leaves weapon frost to the weapon', () => {
+    const w = createWorld(7, 1, { room: 'sanctum', dummies: false });
+    const s = new Standins(), cam = new THREE.PerspectiveCamera();
+    const draw = () => {
+      s.draw(w, { t: 1, alpha: 0, localSeat: -1, cam });
+      return s.batch.counts.tint;
+    };
+    const { kind, life } = w.surf;
+    life.fill(60);
+    kind[0] = kind[1] = kind[2] = kind[kind.length - 1] = SURF.ice;
+    kind[3] = SURF.fire;
+    kind[4] = SURF.water;
+    s.weaponFrost = new Set([2]);
+    expect(draw()).toBe(6); // three quads
+    s.standin.fire = s.standin.water = true;
+    expect(draw()).toBe(10);
+    s.standin.fire = s.standin.water = false;
+    kind.fill(SURF.none);
+    expect(draw()).toBe(0);
+    s.dispose();
+  });
+
   test('every family draws, and never throws', () => {
     const cam = new THREE.PerspectiveCamera(28, 16 / 9, 0.5, 500);
     cam.position.set(0, 14, 13); cam.lookAt(0, 0, 0);

@@ -6,7 +6,7 @@ import { turretChannels } from './turret';
  *
  * - `sprays()`: every channelling spray, with the sim's own shape (effects.ts channelTick: range and half-angle both grow
  *   per extra rune of its size; the channel's far end, cut short by a wall).
- * - `SurfGrid`: the sim's floor grid (w.surf) as textures: the whole grid for decals, and a list of the burning cells
+ * - `SurfGrid`: the sim's floor grid (w.surf) as textures: the visible grid for decals, and a list of the burning cells
  *   for the flames standing on them.
  * - The classifiers: which effect draws a cast, a burst, a zone or a missile (`isFireNova`, `isLifeSeed`, `rockKey`, ...),
  *   and what a mix carries (`selfDraws`, `burstLead`, `stoneExtra`, `placeExtra`, `carriedOf`, `streamExtraOf`, `specExtraOf`).
@@ -114,8 +114,32 @@ function sprayHits(w: World, src: number, x: number, y: number, ang: number, ran
 /** Cells the burning-cell list holds at most (a 64 × 64 texture): about four five-rune Fire patches. */
 export const MAX_BURNING = 4096;
 
+export interface FloorWindow { x: number; z: number; width: number; height: number }
+
+/** Project the corners onto the local floor. Pad for slopes, camera shake, decal edges and firelight.
+ * Snap the centre, not the edges, so panning doesn't keep resizing the textures. */
+export function floorWindow(w: World, cam?: THREE.PerspectiveCamera, ground = 0): FloorWindow {
+  const d = w.dims;
+  if (!cam) return { x: 0, z: 0, width: d.gw, height: d.gh }; // offline lab
+  const p = new THREE.Vector3(), eye = cam.position;
+  let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+  for (const u of [-1, 1]) for (const v of [-1, 1]) {
+    p.set(u, v, 1).unproject(cam).sub(eye);
+    const t = p.y < 0 ? Math.min(1, Math.max(0, (ground - eye.y) / p.y)) : 1;
+    const x = eye.x + p.x * t, z = eye.z + p.z * t;
+    left = Math.min(left, x); right = Math.max(right, x);
+    top = Math.min(top, z); bottom = Math.max(bottom, z);
+  }
+  const snap = 8, pad = 10 / CELL;
+  const size = (span: number) => Math.ceil((span / CELL + 2 * pad) / snap) * snap;
+  const width = Math.min(d.gw, size(right - left)), height = Math.min(d.gh, size(bottom - top));
+  const start = (centre: number, n: number, limit: number) =>
+    Math.max(0, Math.min(limit - n, Math.round((centre / CELL - n / 2) / snap) * snap));
+  return { x: start((left + right + d.w) / 2, width, d.gw), z: start((top + bottom + d.h) / 2, height, d.gh), width, height };
+}
+
 export class SurfGrid {
-  /** The whole grid, one texel a cell, linear filtered: r fire, g its life left (0..1 over its last second), b its heat (Fire runes / 5), a water (its puddle, 0..1 over its last second: water.ts). */
+  /** The camera window, one texel a cell, linear filtered: r fire, g its life left (0..1 over its last second), b its heat (Fire runes / 5), a water (its puddle, 0..1 over its last second: water.ts). */
   grid: THREE.DataTexture | null = null;
   /** The burning cells, packed from texel 0: (cell index, life 0..1, heat 0..1, floor height). */
   readonly burning = new THREE.DataTexture(new Float32Array(MAX_BURNING * 4), 64, 64, THREE.RGBAFormat, THREE.FloatType);
@@ -127,55 +151,60 @@ export class SurfGrid {
   /** The grid's shape: x, z of its corner, cell size, cells across and down. */
   readonly dims = new THREE.Vector4();
   readonly gridSize = new THREE.Vector2();
-  private last = new Uint8Array(0);
-  /** Every cell was uploaded as nothing (no fire, no water) at the last full read. */
-  private clear = false;
+  /** Texture origin in sim cells and the sim stride. Particle seeds and fire ages stay in world space. */
+  readonly origin = new THREE.Vector3();
+  readonly ice: number[] = [];
 
   constructor(public heightAt: HeightAt) {}
 
-  /**
-   * Reads w.surf; uploads only what changed. While nothing burns or is wet, and nothing did at the last read, a search
-   * for a fire or water cell is all it does. why: code/2026-12-14-idle-surface-grid
-   */
-  update(w: World): void {
-    const s = w.surf, d = w.dims, n = s.kind.length;
-    if (!this.grid || this.grid.image.width !== d.gw || this.grid.image.height !== d.gh) {
+  worldCell(i: number): number {
+    return (this.origin.y + Math.floor(i / this.gridSize.x)) * this.origin.z + this.origin.x + i % this.gridSize.x;
+  }
+
+  localCell(c: number): number {
+    const x = c % this.origin.z - this.origin.x, z = Math.floor(c / this.origin.z) - this.origin.y;
+    return x < 0 || z < 0 || x >= this.gridSize.x || z >= this.gridSize.y ? -1 : z * this.gridSize.x + x;
+  }
+
+  update(w: World, view = floorWindow(w)): void {
+    const s = w.surf, d = w.dims, { width, height } = view;
+    if (!this.grid || this.grid.image.width !== width || this.grid.image.height !== height) {
       this.grid?.dispose();
-      this.grid = new THREE.DataTexture(new Uint8Array(d.gw * d.gh * 4), d.gw, d.gh, THREE.RGBAFormat);
+      this.grid = new THREE.DataTexture(new Uint8Array(width * height * 4), width, height, THREE.RGBAFormat);
       this.grid.magFilter = this.grid.minFilter = THREE.LinearFilter;
-      this.last = new Uint8Array(n * 4).fill(255);
-      this.clear = false;
+      this.grid.needsUpdate = true;
     }
-    this.dims.set(-d.w / 2, -d.h / 2, CELL, 0); this.gridSize.set(d.gw, d.gh);
-    if (this.clear && s.kind.indexOf(SURF.fire) < 0 && s.kind.indexOf(SURF.water) < 0) return;
-    let live = 0;
+    this.origin.set(view.x, view.z, d.gw);
+    this.dims.set(-d.w / 2 + view.x * CELL, -d.h / 2 + view.z * CELL, CELL, 0);
+    this.gridSize.set(width, height);
+    this.ice.length = 0;
     const px = this.grid.image.data as Uint8Array, L = this.burning.image.data as Float32Array;
     let changed = false, m = 0, x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     let wx0 = Infinity, wz0 = Infinity, wx1 = -Infinity, wz1 = -Infinity;
-    const kind = s.kind, last = this.last;
-    for (let c = 0; c < n; c++) {
-      // a bare cell already shown bare: nothing to write and nothing to gather (most of the floor, most frames)
-      if (kind[c] === SURF.none && (last[c * 4] | last[c * 4 + 1] | last[c * 4 + 2] | last[c * 4 + 3]) === 0) continue;
-      const fire = s.kind[c] === SURF.fire, life = fire ? Math.min(1, s.life[c] / FLOOR_FADE) : 0, heat = fire ? Math.min(1, s.heat[c] / 5) : 0;
-      const r = fire ? 255 : 0, g = Math.round(life * 255), b = Math.round(heat * 255);
-      const a = s.kind[c] === SURF.water ? Math.round(Math.min(1, s.life[c] / FLOOR_FADE) * 255) : 0;
-      if (this.last[c * 4] !== r || this.last[c * 4 + 1] !== g || this.last[c * 4 + 2] !== b || this.last[c * 4 + 3] !== a) {
-        this.last[c * 4] = r; this.last[c * 4 + 1] = g; this.last[c * 4 + 2] = b; this.last[c * 4 + 3] = a;
-        px[c * 4] = r; px[c * 4 + 1] = g; px[c * 4 + 2] = b; px[c * 4 + 3] = a;
-        changed = true;
+    // Read each visible cell once for fire, puddles and ice. Never search beyond a row's right edge.
+    for (let row = 0, i = 0; row < height; row++) {
+      const start = (view.z + row) * d.gw + view.x;
+      for (let c = start; c < start + width; c++, i++) {
+        if (s.kind[c] === SURF.ice) this.ice.push(c);
+        if (s.kind[c] === SURF.none && (px[i * 4] | px[i * 4 + 3]) === 0) continue;
+        const fire = s.kind[c] === SURF.fire, life = fire ? Math.min(1, s.life[c] / FLOOR_FADE) : 0, heat = fire ? Math.min(1, s.heat[c] / 5) : 0;
+        const r = fire ? 255 : 0, g = Math.round(life * 255), b = Math.round(heat * 255);
+        const a = s.kind[c] === SURF.water ? Math.round(Math.min(1, s.life[c] / FLOOR_FADE) * 255) : 0;
+        if (px[i * 4] !== r || px[i * 4 + 1] !== g || px[i * 4 + 2] !== b || px[i * 4 + 3] !== a) {
+          px[i * 4] = r; px[i * 4 + 1] = g; px[i * 4 + 2] = b; px[i * 4 + 3] = a;
+          changed = true;
+        }
+        if (a) { const cx = c % d.gw, cz = Math.floor(c / d.gw); wx0 = Math.min(wx0, cx); wx1 = Math.max(wx1, cx); wz0 = Math.min(wz0, cz); wz1 = Math.max(wz1, cz); }
+        if (!fire || m >= MAX_BURNING) continue;
+        const x = -d.w / 2 + ((c % d.gw) + 0.5) * CELL, z = -d.h / 2 + (Math.floor(c / d.gw) + 0.5) * CELL;
+        L[m * 4] = i; L[m * 4 + 1] = life; L[m * 4 + 2] = heat; L[m * 4 + 3] = this.heightAt(x, z);
+        m++;
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
       }
-      if (r | g | b | a) live++;
-      if (a) { const cx = c % d.gw, cz = Math.floor(c / d.gw); wx0 = Math.min(wx0, cx); wx1 = Math.max(wx1, cx); wz0 = Math.min(wz0, cz); wz1 = Math.max(wz1, cz); }
-      if (!fire || m >= MAX_BURNING) continue;
-      const x = -d.w / 2 + ((c % d.gw) + 0.5) * CELL, z = -d.h / 2 + (Math.floor(c / d.gw) + 0.5) * CELL;
-      L[m * 4] = c; L[m * 4 + 1] = life; L[m * 4 + 2] = heat; L[m * 4 + 3] = this.heightAt(x, z);
-      m++;
-      x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
     }
     if (changed) this.grid.needsUpdate = true;
     if (m || this.count) this.burning.needsUpdate = true;
     this.count = m;
-    this.clear = live === 0;
     this.box = m ? { x0: x0 - 1.5, z0: z0 - 1.5, x1: x1 + 1.5, z1: z1 + 1.5 } : null;
     // a cell and a half round the wet cells: the puddle's ragged edge reaches past its cell
     this.wet = wx1 >= wx0 ? { x0: -d.w / 2 + (wx0 - 1.5) * CELL, z0: -d.h / 2 + (wz0 - 1.5) * CELL, x1: -d.w / 2 + (wx1 + 2.5) * CELL, z1: -d.h / 2 + (wz1 + 2.5) * CELL } : null;
@@ -187,6 +216,10 @@ export class SurfGrid {
 /** GLSL for a burning cell's middle, from its index: `vec3 cellAt(float c, float groundY)` (needs uSurfDims, uSurfSize). */
 export const CELL_GLSL = /* glsl */ `
 uniform vec4 uSurfDims; uniform vec2 uSurfSize;
+uniform vec3 uOrigin;
+float worldCell(float c) {
+  return (uOrigin.y + floor(c / uSurfSize.x)) * uOrigin.z + uOrigin.x + mod(c, uSurfSize.x);
+}
 vec3 cellAt(float c, float gy) {
   float cx = mod(c, uSurfSize.x), cz = floor(c / uSurfSize.x);
   return vec3(uSurfDims.x + (cx + 0.5) * uSurfDims.z, gy, uSurfDims.y + (cz + 0.5) * uSurfDims.z);

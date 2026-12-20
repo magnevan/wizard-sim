@@ -1,0 +1,309 @@
+{
+ "next": 17,
+ "pins": [
+  {
+   "id": "p1",
+   "note": "Shadow on windows jitter when I walk around",
+   "author": "user",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-19T11:19:12.401Z",
+   "anchor": {
+    "x": 174.5,
+    "y": 81.8,
+    "sim": [
+     -24,
+     -69.5
+    ]
+   },
+   "thread": [],
+   "shot": "p1.jpg"
+  },
+  {
+   "id": "p2",
+   "note": "Building boundaries are hard to spot when they're faded. Maybe they shouldn't have the same stone under them?",
+   "author": "user",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-19T11:20:35.566Z",
+   "anchor": {
+    "x": 165.1,
+    "y": 90.2,
+    "sim": [
+     -42.8,
+     -52.7
+    ]
+   },
+   "thread": [],
+   "shot": "p2.jpg"
+  },
+  {
+   "id": "p3",
+   "note": "This area doesn't look right. We have some walls and a gate that just cover this small area for no clear reason. The south tower is also shorter than the north.",
+   "author": "user",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-19T11:25:44.056Z",
+   "anchor": {
+    "x": 123.8,
+    "y": 91.3,
+    "sim": [
+     -125.4,
+     -50.4
+    ]
+   },
+   "thread": [],
+   "shot": "p3.jpg"
+  },
+  {
+   "id": "p4",
+   "note": "Road doesn't merge smoothly",
+   "author": "user",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-19T11:26:29.634Z",
+   "anchor": {
+    "x": 113.6,
+    "y": 91.7,
+    "sim": [
+     -145.8,
+     -49.6
+    ]
+   },
+   "thread": [],
+   "shot": "p4.jpg"
+  },
+  {
+   "id": "p5",
+   "note": "seems like there's an invisible wall blocking me from going on the grass",
+   "author": "user",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-19T11:27:25.406Z",
+   "anchor": {
+    "x": 87.7,
+    "y": 96.4,
+    "sim": [
+     -197.7,
+     -40.2
+    ]
+   },
+   "thread": [],
+   "shot": "p5.jpg"
+  },
+  {
+   "id": "p6",
+   "note": "Misc railing problems:\n\n1. Some of the shadows cast look a bit disjointed. On top of the railing that goes down the stairs you can see these individual squares where half of the squares are covered in a shadow\n2. The railings don't always go into the bollards fully, leaving a gap\n3. I'm questioning if there's a massive amount of triangles going to these railings, and if we need to rethink how we draw these or change design to something simpler.",
+   "author": "user",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-19T11:35:10.425Z",
+   "anchor": {
+    "x": 89.7,
+    "y": 88.6,
+    "sim": [
+     -193.7,
+     -55.8
+    ]
+   },
+   "thread": [],
+   "shot": "p6.jpg"
+  },
+  {
+   "id": "p7",
+   "note": "Glitching wall (I can see the back of it)\nWeird spot for a well\nWall is really uneven, curving in a zig-zag looks strange",
+   "author": "user",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-19T11:36:14.089Z",
+   "anchor": {
+    "x": 103.9,
+    "y": 75.9,
+    "sim": [
+     -165.2,
+     -81.2
+    ]
+   },
+   "thread": [],
+   "shot": "p7.jpg"
+  },
+  {
+   "id": "p8",
+   "note": "weird transition",
+   "author": "user",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-19T11:40:19.625Z",
+   "anchor": {
+    "x": 154.9,
+    "y": 110.2,
+    "sim": [
+     -63.2,
+     -12.6
+    ]
+   },
+   "thread": [],
+   "shot": "p8.jpg"
+  },
+  {
+   "id": "p9",
+   "note": "invisible wall",
+   "author": "user",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-19T11:43:21.635Z",
+   "anchor": {
+    "x": 281.1,
+    "y": 116.2,
+    "sim": [
+     189.1,
+     -0.5
+    ]
+   },
+   "thread": [],
+   "shot": "p9.jpg"
+  },
+  {
+   "id": "p10",
+   "note": "I can't walk inside of the vegetable fields",
+   "author": "user",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-19T11:45:55.582Z",
+   "anchor": {
+    "x": 260.7,
+    "y": 167.7,
+    "sim": [
+     148.4,
+     102.5
+    ]
+   },
+   "thread": [],
+   "shot": "p10.jpg"
+  },
+  {
+   "id": "p11",
+   "note": "weird transition",
+   "author": "user",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-19T11:47:01.662Z",
+   "anchor": {
+    "x": 337.2,
+    "y": 176.8,
+    "sim": [
+     301.5,
+     120.6
+    ]
+   },
+   "thread": [],
+   "shot": "p11.jpg"
+  },
+  {
+   "id": "p12",
+   "note": "road should just be 45 degrees, not have this correction",
+   "author": "user",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-19T11:47:40.097Z",
+   "anchor": {
+    "x": 346.1,
+    "y": 165.6,
+    "sim": [
+     319.2,
+     98.2
+    ]
+   },
+   "thread": [],
+   "shot": "p12.jpg"
+  },
+  {
+   "id": "p13",
+   "note": "draw/fader is working overtime in this region for no clear reason",
+   "author": "user",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-19T11:48:40.073Z",
+   "anchor": {
+    "x": 330.4,
+    "y": 122.1,
+    "sim": [
+     287.8,
+     11.1
+    ]
+   },
+   "thread": [],
+   "shot": "p13.jpg"
+  },
+  {
+   "id": "p14",
+   "note": "turret uses some placeholder spells. The height of the wall blocks a lot of your vision. turret looks bad. flame wall uses placeholder graphics",
+   "author": "user",
+   "rev": 0,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-19T11:51:50.275Z",
+   "anchor": {
+    "x": 310,
+    "y": 41.1,
+    "sim": [
+     247,
+     -150.9
+    ]
+   },
+   "thread": [],
+   "shot": "p14.jpg"
+  },
+  {
+   "id": "p15",
+   "note": "its spending a lot of rendering time on draw/spell/fields here",
+   "author": "user",
+   "rev": 1,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-19T19:00:05.115Z",
+   "anchor": {
+    "x": 204.8,
+    "y": 137.5,
+    "sim": [
+     36.6,
+     42.1
+    ]
+   },
+   "thread": [],
+   "shot": "p15.jpg"
+  },
+  {
+   "id": "p16",
+   "note": "enemies needs to all come from the top, not spawn in randomly. Tooltip shouldn't be up top where enemies are. Camera should be centered a little more north",
+   "author": "user",
+   "rev": 1,
+   "status": "open",
+   "seen": false,
+   "time": "2026-12-20T00:45:43.391Z",
+   "anchor": {
+    "x": 304.9,
+    "y": 44.5,
+    "sim": [
+     236.8,
+     -144
+    ]
+   },
+   "thread": [],
+   "shot": "p16.jpg"
+  }
+ ]
+}

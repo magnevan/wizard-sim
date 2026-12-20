@@ -283,10 +283,15 @@ export class Batch {
       const fa = j / rings, fb = (j + 1) / rings;
       const mix = (f: number): [RGB, number] => [[cIn[0] + (cOut[0] - cIn[0]) * f, cIn[1] + (cOut[1] - cIn[1]) * f, cIn[2] + (cOut[2] - cIn[2]) * f], aIn + (aOut - aIn) * f];
       const [ca, aa] = mix(fa), [cb, ab] = mix(fb);
-      for (let k = 0; k < n; k++) {
-        const t0 = a0 + ((a1 - a0) * k) / n, t1 = a0 + ((a1 - a0) * (k + 1)) / n;
-        const p = (r: number, t: number): V3 => { const px = x + Math.cos(t) * r, py = y + Math.sin(t) * r; return [px, this.gy(px, py), py]; };
-        this.quad(buf, p(ra, t0), p(ra, t1), p(rb, t1), p(rb, t0), ca, aa, cb, ab);
+      // Adjacent quads share an edge, and every wedge of a disc shares its centre.
+      const p = (r: number, t: number): V3 => { const px = x + Math.cos(t) * r, py = y + Math.sin(t) * r; return [px, this.gy(px, py), py]; };
+      let inner = p(ra, a0), outer = p(rb, a0);
+      for (let k = 1; k <= n; k++) {
+        const t = a0 + ((a1 - a0) * k) / n;
+        const nextInner = ra === 0 ? inner : p(ra, t), nextOuter = p(rb, t);
+        this.quad(buf, inner, nextInner, nextOuter, outer, ca, aa, cb, ab);
+        inner = nextInner;
+        outer = nextOuter;
       }
     }
   }

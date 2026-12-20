@@ -26,6 +26,7 @@ import { socketHeight, turretSpell } from './turret';
  * "freeze at t" stay right.
  */
 import { shotKind } from './weapons';
+import { prof } from '../../profiler';
 import { WardFx } from './ward';
 import * as THREE from 'three';
 import {
@@ -45,7 +46,7 @@ import { BodySigils } from './sigil-body';
 import { SigilOrbit } from './sigil-orbit';
 import { FAMILIES, StandinNotes, type Family, type Rec } from './standins-notes';
 import { sprayDrop } from '../../spray-drop';
-import { sprayKind, inFlight, isEarthGeyser, plainRock, isLifeBeam, isLifeCharge, isLifeSeed, isLifeSpray, isLifeSpring } from './from-sim';
+import { floorWindow, type FloorWindow, sprayKind, inFlight, isEarthGeyser, plainRock, isLifeBeam, isLifeCharge, isLifeSeed, isLifeSpray, isLifeSpring } from './from-sim';
 
 
 const TAU = Math.PI * 2;
@@ -86,6 +87,8 @@ const hash = (a: number, b = 0, c = 0): number => { const s = Math.sin(a * 127.1
 
 /** What the host passes each frame. */
 export interface StandinFrame {
+  view?: FloorWindow;
+  ice?: readonly number[];
   /** Sim time (s) of this frame and how far toward the next step (0..1). */
   t: number; alpha: number;
   /** The seat whose placement preview shows (-1: none). */
@@ -152,31 +155,44 @@ export class Standins {
     B.begin(f.cam);
     this.blink.begin();
     const at = (i: number): [number, number] => f.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]];
-    this.surfaces(w, f.t);
+    prof.begin('surfaces'); this.surfaces(w, f); prof.end();
+    prof.begin('structures');
     this.zones(w, f.t);
     this.walls(w, f.t);
     this.devices(w, f, at);
+    prof.end();
+    prof.begin('casts');
     this.orbit.draw(w, B, f.t, at, palOf, this.standin.orbit);
     if (!this.standin.sigil) this.sigil.draw(w, B, f.t, at);
     this.channels(w, f, at);
     this.missiles(w, f);
+    prof.end();
+    prof.begin('wards and statuses');
     this.wards.group.visible = !this.standin.shield;
     if (!this.standin.shield) this.wards.draw(w, f, at, B);
     this.onBodies(w, f, at);
     this.bodySigils.draw(w, B, f.t, at, this.standin, palOf, f.wardMesh, leadOf);
     if (!this.standin.shield) this.armour.draw(B, w, f.t, at);
+    prof.end();
+    prof.begin('telegraphs and previews');
     this.telegraphs(w, f.t);
     this.previews(w, f, at);
-    this.events(w, f);
+    prof.end();
+    prof.begin('events'); this.events(w, f); prof.end();
     B.end();
   }
 
   // ---- the floor ------------------------------------------------------------------------------------------------------
   weaponFrost?: ReadonlySet<number>;
-  private surfaces(w: World, t: number): void {
+  private surfaces(w: World, f: StandinFrame): void {
+    const { t, view = floorWindow(w) } = f;
     const s = w.surf, d = w.dims, B = this.batch;
     const water = palOf(EL.water), ice = palOf(EL.ice);
-    for (let c = 0; c < s.kind.length; c++) {
+    // The shared grid has already gathered ice in draw order. Lab overrides also need fire or water.
+    const cells = !this.standin.fire && !this.standin.water ? f.ice : undefined;
+    const n = cells ? cells.length : view.width * view.height;
+    for (let i = 0; i < n; i++) {
+      const c = cells ? cells[i] : (view.z + Math.floor(i / view.width)) * d.gw + view.x + i % view.width;
       const k = s.kind[c];
       if (k === SURF.fire && this.standin.fire) {
         const x0 = -d.w / 2 + (c % d.gw) * CELL, y0 = -d.h / 2 + Math.floor(c / d.gw) * CELL, fire = palOf(EL.fire);
@@ -493,10 +509,11 @@ export class Standins {
     // statuses, on every body
     for (let i = 0; i < MAX_BODIES; i++) {
       if (!b.kind[i]) continue;
+      const frost = this.standin.cold && (b.frozen[i] > 0 || b.chill[i] > 0.05);
+      if (!frost && !b.burn[i] && !b.wet[i] && !b.stun[i]) continue;
       const [x, y] = at(i), g = this.ground(x, y), r = b.r[i], h = b.kind[i] === KIND.wizard ? 2.7 : Math.max(1.6, Math.min(3.8, r * 6));
-      if ((b.frozen[i] > 0 || b.chill[i] > 0.05) && !this.standin.cold) { /* body-frost.ts */ }
-      else if (b.frozen[i] > 0) { const P = palOf(EL.ice); B.band(B.tintBuf, x, g, y, r + 0.25, g + h * 0.95, P.mid, 0.55, 0.4, r + 0.15); B.band(B.glowBuf, x, g, y, r + 0.26, g + h * 0.95, P.light, 0.15, 0.35, r + 0.16); }
-      else if (b.chill[i] > 0.05) B.circle(B.tintBuf, x, y, r + 0.2, 0.1, palOf(EL.cold).mid, 0.4 + 0.5 * b.chill[i]);
+      if (frost && b.frozen[i] > 0) { const P = palOf(EL.ice); B.band(B.tintBuf, x, g, y, r + 0.25, g + h * 0.95, P.mid, 0.55, 0.4, r + 0.15); B.band(B.glowBuf, x, g, y, r + 0.26, g + h * 0.95, P.light, 0.15, 0.35, r + 0.16); }
+      else if (frost) B.circle(B.tintBuf, x, y, r + 0.2, 0.1, palOf(EL.cold).mid, 0.4 + 0.5 * b.chill[i]);
       if (b.burn[i] > 0) {
         const P = palOf(EL.fire);
         for (let p = 0; p < 5; p++) { const ph = (t * 1.6 + hash(p, i)) % 1, a = hash(p, i, 1) * TAU; B.blob(B.glowBuf, x + Math.cos(a) * r * 0.7, g + h * (0.3 + 0.7 * ph), y + Math.sin(a) * r * 0.7, 0.22 * (1 - ph) + 0.06, ph < 0.4 ? P.light : P.mid, 1 - ph); }

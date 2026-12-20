@@ -1290,7 +1290,8 @@ float grShadow(sampler2DShadow sm, vec2 size, float inten, float bias, float rad
   // the ragged edge: blade-scale wobble, about half the blur
   vec2 q = vTpPos.xz;
   sc.xy += (vec2(lwN(q * 3.3), lwN(q * 3.3 + 17.0)) - 0.5) * grShadowBlur * 0.9 * up * tx;
-  float phi = interleavedGradientNoise(gl_FragCoord.xy) * PI2, s = 0.0;
+  // Keep the sampling disc anchored to the grass as the camera moves.
+  float phi = lwN(q * 4.0) * PI2, s = 0.0;
   for (int i = 0; i < 16; i++) s += texture(sm, vec3(sc.xy + vogelDiskSample(i, 16, phi) * r, sc.z));
   return mix(1.0, s / 16.0, inten);
 }
@@ -1757,7 +1758,6 @@ const CL_SHADOW_GLSL = `
 #if defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 0
 uniform vec2 clSoft;
 float clShadow(sampler2DShadow sm, vec2 size, float inten, float bias, float rad, vec4 sc) {
-  if (clSoft.x <= 0.0) return getShadow(sm, size, inten, bias, rad, sc);
   sc.xyz /= sc.w;
   #ifdef USE_REVERSED_DEPTH_BUFFER
   sc.z -= bias; float lift = clSoft.y;
@@ -1765,14 +1765,23 @@ float clShadow(sampler2DShadow sm, vec2 size, float inten, float bias, float rad
   sc.z += bias; float lift = -clSoft.y;
   #endif
   if (sc.x < 0.0 || sc.x > 1.0 || sc.y < 0.0 || sc.y > 1.0 || sc.z > 1.0) return 1.0;
-  // (the early-out and the caster-height taps at fixed angles, only the average turned per pixel: why: code/2026-12-18-steady-soft-shadow)
-  float phi = interleavedGradientNoise(gl_FragCoord.xy) * PI2, wide = clSoft.x;
+  // Three's narrow PCF disc, with a fixed angle instead of screen-space noise.
+  if (clSoft.x <= 0.0) {
+    float sum = 0.0;
+    for (int i = 0; i < 5; i++) sum += texture(sm, vec3(sc.xy + vogelDiskSample(i, 5, 0.0) * rad / size, sc.z));
+    return mix(1.0, sum * 0.2, inten);
+  }
+  // The early-out and caster-height taps stay at fixed angles. why: code/2026-12-18-steady-soft-shadow
+  float wide = clSoft.x;
   float q = texture(sm, sc.xyz), q3 = 0.0;
   for (int i = 0; i < 4; i++) q3 += texture(sm, vec3(sc.xy + vogelDiskSample(i, 4, 0.3) * wide, sc.z));
   if (q3 == 4.0 * q && (q == 0.0 || q == 1.0)) { clSh = 1.0 - q; return mix(1.0, q, inten); }
   float far = 0.0;
   for (int i = 0; i < 4; i++) far += 1.0 - texture(sm, vec3(sc.xy + vogelDiskSample(i, 4, 0.7) * wide * 0.4, sc.z + lift * 4.0));
   vec2 r = vec2(mix(max(rad, 1.0) / size.x, wide, far * 0.25));
+  // Vary the wide disc across the surface, including vertical walls. why: code/2026-12-19-shadow-texel-snap
+  vec3 wp = (inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz;
+  float phi = clN((wp.xz + wp.y * vec2(0.6, 0.8)) * 4.0) * PI2;
   int n = size.x >= 4096.0 ? 16 : size.x >= 2048.0 ? 12 : 8;
   float s = 0.0;
   for (int i = 0; i < 16; i++) { if (i >= n) break; s += texture(sm, vec3(sc.xy + vogelDiskSample(i, n, phi) * r, sc.z)); }

@@ -1,0 +1,30 @@
+/**
+ * The scenario list as plain data, with no imports, so the landing page (landing.ts) can show it without loading the
+ * sim. scenarios.ts adds what needs the sim (which scenarios are playable, the URL, checkpoints) and re-exports these.
+ */
+
+export interface Scenario {
+  id: string;
+  name: string;
+  /** One line for the menu. */
+  blurb: string;
+  room: string;
+  /** campaign: a chapter (it has checkpoints, and is saved as you pass them); sandbox: dev and tests. */
+  kind: 'campaign' | 'sandbox';
+  key?: string;
+}
+
+/** The scenarios the game offers, in menu order. */
+export const SCENARIOS: readonly Scenario[] = [
+  { id: 'infirmary', name: 'The opening: the infirmary', blurb: 'Outside the main gate on the battery road: the wounded under tents round a failing well (grey-box).', room: 'infirmary', kind: 'campaign' },
+  { id: 'court', name: 'The opening: the courtyard', blurb: 'The academy\'s central court and its great armillary: the hub every road leaves from.', room: 'court', kind: 'campaign', key: '8' },
+  { id: 'practice', name: 'The practice ground', blurb: 'The sandbox in 3D: three practice dummies, a platform and a dais, the tuning panel (F2).', room: 'practice', kind: 'sandbox', key: '1' },
+  { id: 'buildings', name: 'The buildings yard', blurb: 'A building made in the map editor, standing in the game: walk round it and up its porch steps.', room: 'buildings', kind: 'sandbox' },
+  { id: 'district', name: 'The opening: the grey walk', blurb: 'The whole opening district as grey boxes, to walk the hour end to end: every stop at its place and height, joined by roads and flights.', room: 'district', kind: 'sandbox' },
+  { id: 'opening', name: 'The opening: one world', blurb: 'The grey walk with the built courtyard and infirmary set in at their places: walk out of the courtyard\'s main gate and down to the infirmary with no loading on the way.', room: 'opening', kind: 'sandbox' },
+];
+
+/** The menu's groups, in order. */
+export const KINDS: readonly { kind: Scenario['kind']; title: string }[] = [
+  { kind: 'campaign', title: 'Campaign' }, { kind: 'sandbox', title: 'Sandbox and tests' },
+];

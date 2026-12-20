@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { prof } from '../../profiler';
+import { loadTiming } from '../../load-timing';
 
 /** Uniforms every effect reads, shared by reference: the world's resolved depth, the target's size and the camera's range. */
 export const FX_U = {
@@ -227,6 +228,8 @@ export class FxStage {
    * programs, the passes after the effects) compiles as they draw.
    */
   private settle = 0;
+  /** When those frames began (performance.now), for the load's timing. */
+  private settleAt = 0;
 
   /** Shaders are compiling and the picture is held back, or the first frames after are drawing (only with `hold`). */
   get busy(): boolean { return this.hold && (this.pending || this.warming !== null || this.settle > 0); }
@@ -284,7 +287,12 @@ export class FxStage {
     if (this.hold && this.pending) {
       this.pending = false;
       renderer.setRenderTarget(this.rt);
-      const job = this.warm(renderer, fxCamera, world, camera).finally(() => { if (this.warming === job) { this.warming = null; this.settle = 2; } });
+      const started = performance.now();
+      const job = this.warm(renderer, fxCamera, world, camera).finally(() => {
+        if (this.warming !== job) return;
+        this.warming = null; this.settle = 2; this.settleAt = performance.now();
+        loadTiming.add('shaders', this.settleAt - started, `${renderer.info.programs?.length ?? 0} programs`);
+      });
       this.warming = job;
       renderer.setRenderTarget(null);
     }
@@ -345,7 +353,7 @@ export class FxStage {
     renderer.autoClear = auto;
     this.last = src;
     this.output(renderer, src, box);
-    if (this.settle > 0) this.settle--;
+    if (this.settle > 0 && --this.settle === 0) loadTiming.add('settle', performance.now() - this.settleAt);
   }
 
   /**

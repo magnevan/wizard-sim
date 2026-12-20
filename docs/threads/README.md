@@ -23,6 +23,6 @@ One file per line of work that runs across sessions. How they work: [tasks.md](.
 | [Building spell rules D](spell-rules-d.md) | not started | the swap: `sync-rules` reads `rules-d.js`, and the Steam rune in the queue |
 | [Time of day and night lighting](time-of-day.md) | active | the user plays the night checklist in the infirmary |
 | [Spell sounds, music and ambience](sound.md) | active | the Astra sound pass, piloted on the Life beam ([#339](https://github.com/magnevan/wizard-sim/issues/339)) |
-| [Load time](load-time.md) | active | measure each loading stage on a GPU, with and without the effects rehearsal |
+| [Load time](load-time.md) | active | read the timings in a visible window; then the ground bake and shader warm-up |
 
 Finished threads move to `docs/archive/`.

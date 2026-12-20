@@ -35,6 +35,7 @@ import { Hud3D } from './hud3d';
 import { onOption, opt, optNum, optOn, setOpt } from '../dev-options';
 import { lastInfusionTakes } from '../audio/recipes';
 import { prof } from '../profiler';
+import { loadLines, loadTiming } from '../load-timing';
 import { censusOf, DrawCount, tag, type Census } from '../census';
 import { CostSwitches } from '../cost-switches';
 
@@ -275,15 +276,20 @@ export class View3D implements GameView {
   async load(scene: string): Promise<void> {
     const enabled = this.fader.enabled;
     this.loading = scene;
+    loadTiming.begin(scene);
     try {
       await Promise.all([this.kit.load(scene, this.opts.art !== false), this.spellsLoaded ??= this.spells.load()]);
     } finally { if (this.loading === scene) this.loading = ''; }
+    const { fetch, build, batch } = this.kit.timings;
+    loadTiming.add('fetch', fetch); loadTiming.add('build', build); loadTiming.add('batch', batch);
+    const baking = performance.now();
     this.setMood();
     this.fader.dispose();   // the old scene's cut pieces get their own materials back
     (this as { fader: Fader }).fader = new Fader(this.kit.occluders);
     this.ground.invalidate();
     this.fader.enabled = enabled;
     this.spells.stage.rewarm();
+    loadTiming.add('bake', performance.now() - baking);
   }
 
   /** A scene is loading or its shaders are compiling (with `hold`, nothing new is drawn meanwhile): the loading screen's cue. */
@@ -467,10 +473,14 @@ export class View3D implements GameView {
     this.folk.update(now / 1000);
     spinKit(now / 1000);
     prof.end();
+    const grounding = performance.now();
     prof.begin('ground bake'); prof.gpuBegin('ground bake'); this.bakeGround(); prof.gpuEnd(); prof.end();
+    loadTiming.add('ground', performance.now() - grounding);
     prof.begin('render'); this.render(); prof.end();
     prof.begin('hud'); this.hud.draw(w, alpha, now, this.camera, (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y)); prof.end();
     this.ready = true;
+    // the first frame with nothing left to wait for ends the load being timed
+    if (!this.busy) { const load = loadTiming.finish(); if (load) console.info(loadLines(load).join('\n')); }
     const me = this.localSeat;
     prof.begin('sound');
     this.sound?.frame(w, { cx: t.x - sceneX(0), cy: t.z - sceneZ(0), halfW: this.camera.halfWidth(), earX: b.x[me], earY: b.y[me] }, now / 1000);

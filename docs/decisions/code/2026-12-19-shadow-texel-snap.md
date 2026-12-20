@@ -10,3 +10,9 @@ topic: 3D view
 **Decision.** `view3d.ts` draw() rounds the target to whole texels along the light's own right and up axes (texel = box width / map size) before placing the sun; the along-the-light part is left alone. Box size is unchanged.
 
 **Rejected.** Snapping in world x/z: the light is slanted, so that still leaves a sub-texel shift in light space.
+
+## Keep the filter steady as well
+
+Even with the map snapped, the shadow filter rotated its samples according to the screen pixel. Walking moved each stone through different patterns. The sun direction for leaf shade also mixed the snapped sun with the unsnapped target. Both now use the same snapped target.
+
+In `kit-ground.ts`, the wide filters vary their angle smoothly with world position. The lawn uses the grass coordinates and other surfaces include height so the pattern varies up walls. A single fixed angle on a wide disc would repeat thin casters as [ghost images](2026-12-18-steady-soft-shadow.md). The narrow five-sample filter can use a fixed angle. The map resolution and sample counts stay the same.

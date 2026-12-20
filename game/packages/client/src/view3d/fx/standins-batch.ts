@@ -197,6 +197,7 @@ export class Batch {
 
   readonly glowBuf: Buf;
   readonly tintBuf: Buf;
+  readonly floorBuf: Buf;
   readonly solidBuf: Buf;
   private stone?: Buf;
   get stoneBuf(): Buf {
@@ -219,6 +220,8 @@ export class Batch {
     const base = { vertexColors: true, side: THREE.DoubleSide, toneMapped: false } as const;
     this.solidBuf = new Buf(new THREE.MeshBasicMaterial({ ...base }), 4);
     const tint = new THREE.MeshBasicMaterial({ ...base, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    // Above surface stains (-1), below transparent spell volumes (0 and up).
+    this.floorBuf = new Buf(tint.clone(), -0.5);
     this.tintBuf = new Buf(tint, 5);
     this.tintBuf.alphaK = TINT_K;
     const glow = new THREE.MeshBasicMaterial({ ...base, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
@@ -231,15 +234,15 @@ export class Batch {
     this.aimGhost = new THREE.Mesh(this.aimBuf.geo, new THREE.MeshBasicMaterial({ ...base, transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, opacity: AIM_GHOST }));
     this.aimGhost.frustumCulled = false;
     this.aimGhost.renderOrder = 7;
-    this.group.add(this.solidBuf.mesh, this.tintBuf.mesh, this.veilBuf.mesh, this.chalkBuf.mesh, this.glowBuf.mesh, this.aimGhost, this.aimBuf.mesh);
+    this.group.add(this.solidBuf.mesh, this.floorBuf.mesh, this.tintBuf.mesh, this.veilBuf.mesh, this.chalkBuf.mesh, this.glowBuf.mesh, this.aimGhost, this.aimBuf.mesh);
     this.group.name = 'standins';
   }
 
-  dispose(): void { this.stone?.dispose(); for (const b of [this.solidBuf, this.tintBuf, this.veilBuf, this.chalkBuf, this.glowBuf, this.aimBuf]) b.dispose(); (this.aimGhost.material as THREE.Material).dispose(); }
+  dispose(): void { this.stone?.dispose(); for (const b of [this.solidBuf, this.floorBuf, this.tintBuf, this.veilBuf, this.chalkBuf, this.glowBuf, this.aimBuf]) b.dispose(); (this.aimGhost.material as THREE.Material).dispose(); }
 
   /** Starts a frame: `cam` is the effects' camera (fx space). */
   begin(cam: THREE.Camera): void {
-    this.veilBuf.n = this.chalkBuf.n = this.glowBuf.n = this.tintBuf.n = this.solidBuf.n = this.aimBuf.n = 0;
+    this.floorBuf.n = this.veilBuf.n = this.chalkBuf.n = this.glowBuf.n = this.tintBuf.n = this.solidBuf.n = this.aimBuf.n = 0;
     if (this.stone) this.stone.n = 0;
     cam.updateMatrixWorld();
     this.eye.setFromMatrixPosition(cam.matrixWorld);
@@ -247,10 +250,10 @@ export class Batch {
     this.right.set(e[0], e[1], e[2]).normalize(); this.up.set(e[4], e[5], e[6]).normalize();
   }
 
-  end(): void { this.veilBuf.upload(); this.chalkBuf.upload(); this.glowBuf.upload(); this.tintBuf.upload(); this.solidBuf.upload(); this.stone?.upload(); this.aimBuf.upload(); this.aimGhost.visible = this.aimBuf.mesh.visible; }
+  end(): void { this.floorBuf.upload(); this.veilBuf.upload(); this.chalkBuf.upload(); this.glowBuf.upload(); this.tintBuf.upload(); this.solidBuf.upload(); this.stone?.upload(); this.aimBuf.upload(); this.aimGhost.visible = this.aimBuf.mesh.visible; }
 
   /** Triangles drawn this frame, by batch. */
-  get counts(): { glow: number; tint: number; solid: number; aim: number } { return { glow: (this.glowBuf.n + this.veilBuf.n + this.chalkBuf.n) / 3, tint: this.tintBuf.n / 3, solid: (this.solidBuf.n + (this.stone?.n ?? 0)) / 3, aim: this.aimBuf.n / 3 }; }
+  get counts(): { glow: number; tint: number; solid: number; aim: number } { return { glow: (this.glowBuf.n + this.veilBuf.n + this.chalkBuf.n) / 3, tint: (this.floorBuf.n + this.tintBuf.n) / 3, solid: (this.solidBuf.n + (this.stone?.n ?? 0)) / 3, aim: this.aimBuf.n / 3 }; }
 
   /** The floor's height at sim (x, y), plus the lift. */
   gy(x: number, y: number): number { return this.ground(x, y) + LIFT; }

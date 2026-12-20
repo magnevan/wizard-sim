@@ -101,8 +101,120 @@ function crackle(s: number, r: Rand, density: number, hz: number): Float32Array 
 
 const saw = (p: number) => ((p / TAU) % 1) * 2 - 1;
 
+/** An arc repeatedly breaks and reconnects. Irregular pulse spacing keeps it from settling on a note. */
+function arcCurrent(r: Rand, seconds: number): Float32Array {
+  const x = buf(seconds);
+  const core = sweep(noise(x.length, r), t => 580 + 190 * Math.sin(43 * t + 2 * Math.sin(18 * t)), 0.85);
+  const edge = sweep(noise(x.length, r), t => 3200 + 1300 * Math.sin(71 * t + 3 * Math.sin(27 * t)), 1.1);
+  for (let i = 0; i < x.length;) {
+    const gap = Math.floor(SR * (0.004 + r() ** 3 * 0.008));
+    const power = 0.42 + r() ** 2, bite = 0.12 + r() * 0.5;
+    for (let j = 0; j < gap && i < x.length; j++, i++) {
+      const u = j / gap;
+      const spark = Math.sin(2 * Math.PI * j * 960 / SR) * 0.23;
+      x[i] = power * (core[i] * (1 - u) + (bite * edge[i] + spark) * (1 - u) ** 4);
+    }
+  }
+  return normal(x);
+}
+
+/** A brief bright arc followed by the pressure wave from the heated air. */
+function bolt(r: Rand, seconds: number): Float32Array {
+  const flash = sweep(noise(buf(seconds).length, r), t => 340 + 5100 * Math.exp(-22 * t), 1.45);
+  const body = sweep(noise(flash.length, r), t => 110 + 640 * Math.exp(-15 * t), 1);
+  const snap = tone(seconds, t => 270 + 2100 * Math.exp(-34 * t), t => hit(t) * Math.exp(-14 * t), saw);
+  return normal(mix(normal(shape(flash, 0.001, 5)), normal(shape(body, 0.009, 3), 0.64),
+    shape(arcCurrent(r, seconds), 0.002, 1.45), normal(snap, 0.39)));
+}
+
+/** Ice fractures in clusters. Each splinter has its own size, pitch and short, noisy decay. */
+function frostCracks(r: Rand, seconds: number, density: number): Float32Array {
+  const out = buf(seconds);
+  for (let at = 0; at < out.length; at += Math.floor(SR * (0.2 + 1.6 * r()) / density)) {
+    const size = 0.25 + 0.75 * r(), count = 3 + Math.floor(9 * r());
+    for (let j = 0; j < count; j++) {
+      const start = at + Math.floor(j * SR * 0.009 * r());
+      const hz = (900 + r() * 4200) / (0.65 + size);
+      const n = Math.floor(SR * (0.004 + 0.035 * r()) * size);
+      const chip = sweep(noise(n, r), t => hz * (1 - 0.25 * t), 2.5);
+      const gain = size / Math.sqrt(j + 1);
+      for (let i = 0; i < n && start + i < out.length; i++) out[start + i] += gain * chip[i] * (1 - i / n) ** 4;
+    }
+  }
+  return normal(out);
+}
+
+/** Broad wind with a finer stream of spindrift above it. */
+function frostWind(r: Rand, seconds: number, hz: (t: number) => number): Float32Array {
+  const n = Math.ceil(seconds * SR);
+  return normal(mix(normal(sweep(noise(n, r), hz, 0.85)),
+    normal(sweep(noise(n, r), t => 2900 + 3 * hz(t), 0.8), 0.62)));
+}
+
 /** The recipes. Each returns samples at SYNTH_RATE, peak at most 1. */
 const MAKERS: Record<string, (r: Rand) => Float32Array> = {
+  'y-arc-current': r => {
+    const current = arcCurrent(r, 3.8);
+    const hiss = sweep(noise(current.length, r), t => 1950 + 490 * Math.sin(75 * t + 5 * Math.sin(13 * t)), 1.35);
+    for (let i = 0; i < hiss.length; i++) {
+      // The pitch of the electrical rasp wanders as the channel length changes.
+      const t = i / SR;
+      hiss[i] *= 0.6 + 0.4 * Math.sin(TAU * 107 * t + 7 * Math.sin(41 * t) + 2 * Math.sin(67 * t));
+    }
+    return makeLoop(normal(mix(current, normal(hiss, 0.44))), Math.floor(SR * 0.25));
+  },
+  'y-arc-sparks': r => makeLoop(normal(crackle(2.9, r, 115, 4600)), Math.floor(SR * 0.2)),
+  'y-arc-hop-1': r => bolt(r, 0.13),
+  'y-arc-hop-2': r => bolt(r, 0.17),
+  'y-arc-hop-3': r => bolt(r, 0.11),
+  'y-arc-flash': r => {
+    const zip = sweep(noise(buf(0.22).length, r), t => 400 + 4000 * Math.exp(-5 * t), 4);
+    return normal(mix(normal(bolt(r, 0.44), 0.73), normal(shape(zip, 0.006, 1.6)),
+      normal(shape(crackle(0.32, r, 760, 3500), 0.002, 1.4), 0.55)));
+  },
+  'y-arc-strike': r => bolt(r, 0.82),
+  'y-arc-discharge': r => normal(mix(shape(arcCurrent(r, 0.85), 0.025, 1.45),
+    shape(normal(crackle(0.74, r, 580, 3700)), 0.01, 1.6), normal(bolt(r, 0.24), 0.58))),
+  'y-frost-wind': (r) => {
+    const wind = frostWind(r, 3.7, t => 320 + 38 * Math.sin(13 * t) + 24 * Math.sin(31 * t));
+    const hiss = sweep(noise(wind.length, r), t => 4700 + 650 * Math.sin(19 * t), 1.4);
+    return makeLoop(normal(mix(wind, normal(hiss, 0.78))), SR * 0.4);
+  },
+  'y-frost-crackle': (r) => makeLoop(frostCracks(r, 5.5, 20), SR * 0.4),
+  'y-frost-puff': (r) => normal(mix(shape(frostWind(r, 0.35, t => 1100 - 800 * t), 0.012, 1.9),
+    shape(frostCracks(r, 0.24, 55), 0.002, 1.5))),
+  'y-frost-fog': (r) => {
+    const air = frostWind(r, 1.55, t => 180 + 550 * Math.exp(-((t - 0.18) ** 2) * 48));
+    const ice = frostCracks(r, 1.55, 34);
+    return normal(mix(shape(air, 0.19, 2.5), shape(ice, 0.29, 1.85)));
+  },
+  'y-frost-ring': (r) => normal(mix(
+    shape(frostWind(r, 0.68, t => 130 + 660 * Math.exp(-18 * t)), 0.008, 3),
+    shape(frostCracks(r, 1.25, 75), 0.001, 2.6),
+    normal(shape(sweep(noise(buf(0.28).length, r), t => 2300 * Math.exp(-25 * t) + 130, 1.6), 0.002, 4), 0.82),
+  )),
+  'y-frost-snap': (r) => normal(mix(shape(frostCracks(r, 0.46, 95), 0.001, 3),
+    normal(shape(sweep(noise(buf(0.14).length, r), t => 700 + 3200 * Math.exp(-20 * t)), 0.001, 5), 0.66))),
+  // Turret: fine grit over a resonating stone base, air drawn up through the blades, then a short latch.
+  'y-turret-base': (r) => {
+    const hum = [1, 1.508, 2.01, 3.02, 4.03].map((k, i) => tone(0.46,
+      (t) => k * (98 + 31 * Math.exp(-40 * t) + 8 * t * t),
+      (t) => Math.min(1, t * 16) * (1 - t * t) ** 2 / (1 + i)));
+    const stone = sweep(noise(buf(0.28).length, r), (t) => 900 - 750 * t);
+    return normal(mix(normal(mix(...hum), 0.55), normal(shape(stone, 0.003, 3), 0.38),
+      normal(shape(crackle(0.38, r, 260, 2900), 0.005, 2), 0.27)));
+  },
+  'y-turret-lift': (r) => {
+    const air = sweep(noise(buf(0.22).length, r), (t) => 210 + 2300 * t ** 3, 2.2);
+    const light = [1, 1.5, 2.02].map((k) => tone(0.22, (t) => k * (460 + 290 * t * t),
+      (t) => Math.sin(Math.PI * t) ** 3 / k));
+    return normal(mix(normal(shape(air, 0.125, 1.2)), normal(mix(...light), 0.24)));
+  },
+  'y-turret-lock': (r) => normal(mix(
+    bell(0.44, 740, [[1, 1, 5], [1.505, 0.8, 5.5], [2.73, 0.32, 12], [4.15, 0.2, 19]]),
+    normal(shape(sweep(noise(buf(0.11).length, r), () => 2100), 0.001, 5), 1.25),
+    normal(tone(0.25, (t) => 74 + 145 * Math.exp(-t * 20), (t) => hit(t) * Math.exp(-6 * t)), 1.45),
+  )),
   // ---- the shape layers: the structure of a cast -----------------------------------------------
   /** A long whoosh: a noise band rising and falling, the flight of a missile. */
   'y-whoosh': (r) => normal(shape(sweep(noise(buf(0.6).length, r), (t) => 280 + 2100 * Math.sin(Math.PI * Math.pow(t, 0.7)), 1.1), 0.1, 1.2)),
@@ -137,7 +249,7 @@ const MAKERS: Record<string, (r: Rand) => Float32Array> = {
   )),
 
   // ---- element layers the recordings don't cover ----------------------------------------------
-  /** Lightning's buzz: a hard mains-hum with crackle on it (loop). */
+  /** A pitched buzz under generic beams. */
   'y-buzz': (r) => {
     const s = 1.5, h = tone(s, () => 118, () => 0.42, (p) => Math.sign(Math.sin(p)) * 0.5 + Math.sin(p * 3) * 0.3);
     return normal(makeLoop(mix(sweep(h, () => 1500, 0.7), crackle(s, r, 120, 3600)), Math.floor(SR * 0.2)), 0.85);
@@ -240,4 +352,4 @@ export function renderSynth(id: string): Float32Array | null {
 }
 
 /** Which clips are seamless loops (their ends join). */
-export const SYNTH_LOOPS: ReadonlySet<string> = new Set(['y-flow', 'y-buzz', 'y-arcane', 'y-shimmer', 'y-life', 'y-shield', 'y-steam']);
+export const SYNTH_LOOPS: ReadonlySet<string> = new Set(['y-flow', 'y-buzz', 'y-arcane', 'y-shimmer', 'y-life', 'y-shield', 'y-steam', 'y-frost-wind', 'y-frost-crackle', 'y-arc-current', 'y-arc-sparks']);

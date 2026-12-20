@@ -418,12 +418,10 @@ export class SoundDirector {
       const snd = spellSoundOf(compile(queueFromCounts(dv.els, k), 'force'));
       add(`chan:device${k}|${snd.shape}`, { plan: () => composeSustain(sustainOf(snd), this.rand), tail: () => composeStop(sustainOf(snd), this.rand), x: dv.x[k], y: dv.y[k], gain: 0.8 });
     }
-    // the freezing fog is silent until Cold's kit has a sound for it
-    const fog = composeFrostFog();
     for (let k = 0; k < MAX_ZONES; k++) {
       const t = z.type[k];
       const plan = t === ZONE.rain ? composeRain : t === ZONE.steam ? composeSteamCloud : t === ZONE.spring ? composeSpring : t === ZONE.spark ? composeSparkField
-        : t === ZONE.frost && fog ? () => fog : null;
+        : t === ZONE.frost ? () => composeFrostFog(this.rand) : null;
       if (plan) add(`zone:${k}|${t}`, { plan, x: z.x[k], y: z.y[k], gain: 1 });
     }
     // missiles in flight, a thin trail of their element; a few are enough

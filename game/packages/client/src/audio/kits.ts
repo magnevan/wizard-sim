@@ -4,7 +4,7 @@
  * flame are not the same noise at two lengths: they need their own starts, bodies and ends, and a kit
  * says so. The clips are shared, so a kit is about a dozen files, not one recording per spell.
  *
- * A kit takes over for spells its element leads. The public game has SIGIL_KIT below; the rest wait for useKit: on the dev server
+ * A kit takes over for spells its element leads. Built-in kits are registered below. Other kits wait for useKit: on the dev server
  * that's the local baseline (baseline.ts) and the Sound Lab (lab.ts). An element's kit joins the public
  * game once its own clips are approved.
  */
@@ -24,6 +24,8 @@ export interface KitLayer {
   rate?: number;
   glide?: number;
   attack?: number;
+  /** For a one-shot that should fade out before the end of the recording. */
+  hold?: number;
   release?: number;
   /** A loop that starts at a random point in its clip each time, so it never opens the same way. */
   scatter?: boolean;
@@ -105,18 +107,66 @@ export const layersOf = (kit: Kit): readonly KitLayer[] => {
 };
 
 /**
- * Sigil's sounds that are approved for the public game (bank clips, content/audio/README.md): the rune blop
- * (every element's, at its own pitch: composeQueue) and Haste's hum. The dev server's local kit replaces it.
+ * Sigil's built-in sounds. The Sound Lab can compare them with a local kit.
  */
 export const SIGIL_KIT: Kit = {
   spells: {
     queue: [{ clips: ['rune-blop'], gain: 0.063 }],
+    // Match the plinth drawing and the obelisk rising at 0.19–0.40 s (view3d/fx/sigil.ts).
+    turret: [
+      { clips: ['y-turret-base'], gain: 0.44 },
+      { clips: ['y-turret-lift'], gain: 0.42, at: 0.14 },
+      { clips: ['y-turret-lock'], gain: 0.34, at: 0.33 },
+    ],
     // temporary: a placeholder until Haste has a sound of its own (content/audio/README.md)
     'hold:aura+lightning': [{ clips: ['haste-hum'], gain: 0.13, loop: true, at: 0.5, attack: 0.8, release: 0.8 }],
   },
 };
 
-const live: Partial<Record<ElementName, Kit>> = { sigil: SIGIL_KIT };
+/** Offset the wind and the ice independently so the spray never starts on the same crack. */
+export const COLD_KIT = {
+  start: [{ clips: ['y-frost-puff'], gain: 0.52, cents: 120 }],
+  hold: [
+    { clips: ['y-frost-wind'], gain: 0.54, loop: true, scatter: true, attack: 0.075, release: 0.18 },
+    { clips: ['y-frost-crackle'], gain: 0.52, loop: true, scatter: true, cents: 110, attack: 0.08, release: 0.14 },
+  ],
+  place: [{ clips: ['y-frost-fog'], gain: 0.64, cents: 75 }],
+  ground: [{ clips: ['y-frost-crackle'], gain: 0.085, rate: 0.91, cents: 90, loop: true, scatter: true, attack: 0.65, release: 0.65 }],
+  burst: [
+    { clips: ['y-frost-ring'], gain: 0.84, cents: 95 },
+    { clips: ['y-frost-snap'], gain: 0.57, rate: 0.73, cents: 125, at: 0.025 },
+    { clips: ['y-sub'], gain: 0.29 },
+  ],
+  land: [{ clips: ['y-frost-snap'], gain: 0.39, rate: 1.25, cents: 185 }],
+} satisfies Kit;
+
+/** A zap can recur on every chain tick. Save the thunder tail for the sky strike. */
+export const LIGHTNING_KIT = {
+  beamStart: [{ clips: ['y-arc-flash'], gain: 0.79, cents: 100 }],
+  beam: [
+    { clips: ['y-arc-current'], gain: 0.89, scatter: true, loop: true, attack: 0.04, release: 0.09 },
+    { clips: ['y-arc-sparks'], gain: 0.41, scatter: true, loop: true, cents: 150, attack: 0.07, release: 0.14 },
+  ],
+  land: [{ clips: ['y-arc-hop-1', 'y-arc-hop-2', 'y-arc-hop-3'], gain: 0.54, cents: 280 }],
+  place: [
+    { clips: ['y-arc-strike'], gain: 0.93, cents: 95 },
+    { clips: ['y-sub'], gain: 0.54, at: 0.022 },
+    { clips: ['thunder-crack'], gain: 0.48, at: 0.045, rate: 1.38, cents: 80, hold: 0.17, release: 1.05 },
+  ],
+  burst: [
+    { clips: ['y-arc-discharge'], gain: 0.9, cents: 100 },
+    { clips: ['y-arc-flash'], gain: 0.38, at: 0.055, rate: 0.78, cents: 120 },
+    { clips: ['y-sub'], gain: 0.21 },
+  ],
+  force: [
+    { clips: ['y-arc-flash'], gain: 0.68, rate: 1.18, cents: 160 },
+    { clips: ['y-arc-hop-3'], gain: 0.4, at: 0.074, cents: 240 },
+  ],
+  self: [{ clips: ['y-arc-discharge'], gain: 0.59, rate: 1.1, cents: 160 }],
+} satisfies Kit;
+
+export const BUILT_IN_KITS = { sigil: SIGIL_KIT, cold: COLD_KIT, lightning: LIGHTNING_KIT };
+const live: Partial<Record<ElementName, Kit>> = { ...BUILT_IN_KITS };
 
 /** A kit without its layers under review: what the game plays while they're judged. */
 export function settled(kit: Kit): Kit {
@@ -140,7 +190,7 @@ export function kitPlan(name: string, ls: readonly KitLayer[], rand: Rand, rate 
     rateTo: l.glide ? rate * l.glide : undefined,
     at: l.at ?? 0,
     attack: l.attack ?? 0.002,
-    hold: 0,
+    hold: l.hold ?? 0,
     release: l.release ?? 0.1,
     loop: l.loop,
     offset: l.scatter ? rand() : undefined,

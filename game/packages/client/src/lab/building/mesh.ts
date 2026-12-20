@@ -25,10 +25,25 @@ export const M = 1 / 0.6;
  * `alt`: the faces wear their material's second stone (surface.ts SurfaceOpts.alt: a plinth in the trim mesh).
  */
 export function geometry(faces: Face[], alt = false): THREE.BufferGeometry {
-  const pos: number[] = [], nor: number[] = [], uv: number[] = [], edge: number[] = [], lay: number[] = [], foot: number[] = [];
-  type Made = { f: Face; p: number[][]; n: [number, number, number] };
-  const made: Made[] = [], shared = new Map<string, Made[]>();
-  const pk = (q: number[]) => Math.round(q[0] * 500) + ',' + Math.round(q[1] * 500) + ',' + Math.round(q[2] * 500), ek = (a: number[], b: number[]) => { const x = pk(a), y = pk(b); return x < y ? x + '|' + y : y + '|' + x; };
+  // (each corner's numbers go straight into arrays sized for a triangle fan to each face; one that needs more grows them)
+  let cap = 3, n = 0;
+  for (const f of faces) cap += Math.max(1, f.pts.length - 2) * 3;
+  let pos = new Float32Array(cap * 3), nor = new Float32Array(cap * 3), uv = new Float32Array(cap * 2), edge = new Float32Array(cap * 4), lay = new Float32Array(cap * 4), foot = new Float32Array(cap * 2);
+  const grown = (a: Float32Array, size: number) => { const b = new Float32Array(size); b.set(a); return b; };
+  // (`ek`: the key of each of its edges, which two faces share where their ends lie within 1/500 of a unit; `c`: its middle)
+  type Made = { f: Face; p: number[][]; n: [number, number, number]; ek: number[]; c: [number, number, number] };
+  const made: Made[] = [], shared = new Map<number, Made[]>();
+  // (a point is one with another when all three coordinates round alike: each such point has an id, and an edge's key is its two ends' ids, the lower first)
+  const ids = new Map<number, { x: number; y: number; z: number; id: number }[]>();
+  let nextId = 0;
+  const pk = (q: number[]): number => {
+    const x = Math.round(q[0] * 500), y = Math.round(q[1] * 500), z = Math.round(q[2] * 500), h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791);
+    let bucket = ids.get(h);
+    if (!bucket) ids.set(h, (bucket = []));
+    for (const e of bucket) if (e.x === x && e.y === y && e.z === z) return e.id;
+    bucket.push({ x, y, z, id: nextId });
+    return nextId++;
+  };
   for (const f of faces) {
     // a face may carry its own texture coordinates, one for each point (a picture fitted to it), and its own normals (a round bar)
     const p = f.pts.map((v, i) => { const u = f.uv?.[i] ?? [0, 0], w = f.nor?.[i] ?? [0, 0, 0]; return [v[0] * M, v[2] * M, v[1] * M, u[0], u[1], w[0], w[2], w[1]]; });
@@ -42,26 +57,27 @@ export function geometry(faces: Face[], alt = false): THREE.BufferGeometry {
     if (l < 1e-9) continue;
     nx /= l; ny /= l; nz /= l;
     if (nx * f.out[0] + ny * f.out[2] + nz * f.out[1] < 0) { p.reverse(); nx = -nx; ny = -ny; nz = -nz; }
-    const m: Made = { f, p, n: [nx, ny, nz] };
+    const keys = p.map(pk), ek = keys.map((x, i) => { const y = keys[(i + 1) % p.length]; return x < y ? x * 0x4000000 + y : y * 0x4000000 + x; });
+    let cx = 0, cy = 0, cz = 0; for (const q of p) { cx += q[0]; cy += q[1]; cz += q[2]; }
+    const m: Made = { f, p, n: [nx, ny, nz], ek, c: [cx / p.length, cy / p.length, cz / p.length] };
     made.push(m);
-    for (let i = 0; i < p.length; i++) { const k = ek(p[i], p[(i + 1) % p.length]), at = shared.get(k); if (at) at.push(m); else shared.set(k, [m]); }
+    for (let i = 0; i < p.length; i++) { const k = ek[i], at = shared.get(k); if (at) at.push(m); else shared.set(k, [m]); }
   }
   for (const me of made) {
     const { f, p } = me, [nx, ny, nz] = me.n;
     // its outside corners: the edges another face shares and turns away behind (never a round's own sides, nor a face with a hollow outline, whose edges' lines cross it)
     const arris: { a: number[]; d: number[] }[] = [];
     if (!f.nor && !f.concave) for (let i = 0; i < p.length && arris.length < 4; i++) {
-      const a = p[i], b = p[(i + 1) % p.length], others = (shared.get(ek(a, b)) ?? []).filter((o) => o !== me);
+      const a = p[i], b = p[(i + 1) % p.length], others = (shared.get(me.ek[i]) ?? []).filter((o) => o !== me);
       if (!others.length) continue;
       const outside = others.every((o) => {
         if (o.n[0] * nx + o.n[1] * ny + o.n[2] * nz > 0.97) return false;
-        let cx = 0, cy = 0, cz = 0; for (const q of o.p) { cx += q[0]; cy += q[1]; cz += q[2]; }
-        return ((cx / o.p.length - a[0]) * nx + (cy / o.p.length - a[1]) * ny + (cz / o.p.length - a[2]) * nz) < -1e-4;
+        return ((o.c[0] - a[0]) * nx + (o.c[1] - a[1]) * ny + (o.c[2] - a[2]) * nz) < -1e-4;
       });
       const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
       if (outside && l > 1e-6) arris.push({ a, d: [(b[0] - a[0]) / l, (b[1] - a[1]) / l, (b[2] - a[2]) / l] });
     }
-    const far = (q: number[]) => [0, 1, 2, 3].map((i) => { const e = arris[i]; if (!e) return 1000; const x = q[0] - e.a[0], y = q[1] - e.a[1], z = q[2] - e.a[2]; return Math.hypot(y * e.d[2] - z * e.d[1], z * e.d[0] - x * e.d[2], x * e.d[1] - y * e.d[0]) / M; });
+    const far = (q: number[], at: number) => { for (let i = 0; i < 4; i++) { const e = arris[i]; if (!e) { edge[at + i] = 1000; continue; } const x = q[0] - e.a[0], y = q[1] - e.a[1], z = q[2] - e.a[2]; edge[at + i] = Math.hypot(y * e.d[2] - z * e.d[1], z * e.d[0] - x * e.d[2], x * e.d[1] - y * e.d[0]) / M; } };
     // texture coordinates in metres on the face's own plane: across it level, and up it (a wall's v is its height, so
     // courses of stone line up from wall to wall; a flat face takes the plan's x and y)
     const flat = Math.abs(ny) > 0.97, hl = Math.hypot(nx, nz) || 1, ux = flat ? 1 : nz / hl, uz = flat ? 0 : -nx / hl;
@@ -78,16 +94,24 @@ export function geometry(faces: Face[], alt = false): THREE.BufferGeometry {
       // each triangle wound to face the same way as the polygon, whichever way the cutter turned it
       const [a, b, c] = t.map((k) => p[k]), ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
       const facing = (uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz;
-      for (const k of facing < 0 ? [t[0], t[2], t[1]] : t) { pos.push(p[k][0], p[k][1], p[k][2]); if (f.nor) { const l = Math.hypot(p[k][5], p[k][6], p[k][7]) || 1; nor.push(p[k][5] / l, p[k][6] / l, p[k][7] / l); } else nor.push(nx, ny, nz); uv.push(...uvs[k]); edge.push(...far(p[k])); lay.push(...span); foot.push(p[k][1] / M, alt || f.alt ? 2 : 1); }
+      if (n + 3 > cap) { cap *= 2; pos = grown(pos, cap * 3); nor = grown(nor, cap * 3); uv = grown(uv, cap * 2); edge = grown(edge, cap * 4); lay = grown(lay, cap * 4); foot = grown(foot, cap * 2); }
+      for (let j = 0; j < 3; j++, n++) {
+        const k = facing < 0 ? t[j === 0 ? 0 : 3 - j] : t[j], q = p[k];
+        pos[n * 3] = q[0]; pos[n * 3 + 1] = q[1]; pos[n * 3 + 2] = q[2];
+        if (f.nor) { const l = Math.hypot(q[5], q[6], q[7]) || 1; nor[n * 3] = q[5] / l; nor[n * 3 + 1] = q[6] / l; nor[n * 3 + 2] = q[7] / l; } else { nor[n * 3] = nx; nor[n * 3 + 1] = ny; nor[n * 3 + 2] = nz; }
+        uv[n * 2] = uvs[k][0]; uv[n * 2 + 1] = uvs[k][1]; far(q, n * 4);
+        lay[n * 4] = span[0]; lay[n * 4 + 1] = span[1]; lay[n * 4 + 2] = span[2]; lay[n * 4 + 3] = span[3];
+        foot[n * 2] = q[1] / M; foot[n * 2 + 1] = alt || f.alt ? 2 : 1;
+      }
     }
   }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setAttribute('edge', new THREE.Float32BufferAttribute(edge, 4));
-  g.setAttribute('lay', new THREE.Float32BufferAttribute(lay, 4));
-  g.setAttribute('foot', new THREE.Float32BufferAttribute(foot, 2));
+  g.setAttribute('position', new THREE.BufferAttribute(pos.slice(0, n * 3), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor.slice(0, n * 3), 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv.slice(0, n * 2), 2));
+  g.setAttribute('edge', new THREE.BufferAttribute(edge.slice(0, n * 4), 4));
+  g.setAttribute('lay', new THREE.BufferAttribute(lay.slice(0, n * 4), 4));
+  g.setAttribute('foot', new THREE.BufferAttribute(foot.slice(0, n * 2), 2));
   return g;
 }
 

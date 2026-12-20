@@ -1,8 +1,8 @@
 // The loading screen in real Chrome: it covers the page at boot, the sim waits while the view is busy (scene, art,
 // shaders), the screen goes once the view is ready and the world then runs; a room switch (key 1) is held the same way.
 // Screenshots of the screen mid-load and of the first frame after it. Prints each load's time by stage (load-timing.ts);
-// --query adds URL options, such as norehearse=1, to compare.
-// Usage (after npm run build): node scripts/loading-check.mjs [--out dir] [--gpu] [--query "norehearse=1"]
+// --query adds URL options, such as norehearse=1, to compare; --profile keeps Chrome's profile (and its shader cache) in dir, so a second run shows a returning visit.
+// Usage (after npm run build): node scripts/loading-check.mjs [--out dir] [--gpu] [--query "norehearse=1"] [--profile dir]
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ROOT, launchChrome, startPreview } from './serve.mjs';
@@ -11,6 +11,8 @@ const outArg = process.argv.indexOf('--out');
 const out = resolve(outArg > 0 ? process.argv[outArg + 1] : 'shots');
 mkdirSync(out, { recursive: true });
 const gpu = process.argv.includes('--gpu');
+const profileArg = process.argv.indexOf('--profile');
+const userDataDir = profileArg > 0 ? resolve(process.argv[profileArg + 1]) : undefined;
 const queryArg = process.argv.indexOf('--query');
 const query = queryArg > 0 ? `&${process.argv[queryArg + 1]}` : '';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -18,7 +20,7 @@ const fail = (msg) => { console.error('FAIL:', msg); process.exitCode = 1; };
 
 const stop = await startPreview();
 const args = gpu ? ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])] :['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
-const browser = await launchChrome({ headless: true, args });
+const browser = await launchChrome({ headless: true, args, userDataDir });
 try {
   const p = await browser.newPage();
   p.on('pageerror', (e) => fail('page error: ' + e.message));

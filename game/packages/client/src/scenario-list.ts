@@ -12,6 +12,8 @@ export interface Scenario {
   /** campaign: a chapter (it has checkpoints, and is saved as you pass them); sandbox: dev and tests. */
   kind: 'campaign' | 'sandbox';
   key?: string;
+  /** Reachable by URL (the walk, frame-cost and shot scripts use it) but not offered in the menu or on the landing page. */
+  hidden?: boolean;
 }
 
 /** The scenarios the game offers, in menu order. */
@@ -20,9 +22,24 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: 'court', name: 'The opening: the courtyard', blurb: 'The academy\'s central court and its great armillary: the hub every road leaves from.', room: 'court', kind: 'campaign', key: '8' },
   { id: 'practice', name: 'The practice ground', blurb: 'The sandbox in 3D: three practice dummies, a platform and a dais, the tuning panel (F2).', room: 'practice', kind: 'sandbox', key: '1' },
   { id: 'buildings', name: 'The buildings yard', blurb: 'A building made in the map editor, standing in the game: walk round it and up its porch steps.', room: 'buildings', kind: 'sandbox' },
-  { id: 'district', name: 'The opening: the grey walk', blurb: 'The whole opening district as grey boxes, to walk the hour end to end: every stop at its place and height, joined by roads and flights.', room: 'district', kind: 'sandbox' },
+  { id: 'district', name: 'The opening: the grey walk', blurb: 'The whole opening district as grey boxes, to walk the hour end to end: every stop at its place and height, joined by roads and flights.', room: 'district', kind: 'sandbox', hidden: true },
   { id: 'opening', name: 'The opening: one world', blurb: 'The grey walk with the built courtyard and infirmary set in at their places: walk out of the courtyard\'s main gate and down to the infirmary with no loading on the way.', room: 'opening', kind: 'sandbox' },
 ];
+
+/** The scenarios the menu and the landing page offer. */
+export const OFFERED: readonly Scenario[] = SCENARIOS.filter((s) => !s.hidden);
+
+/**
+ * Where a scenario can be started part-way, for the landing page (which can't load the sim): the checkpoints after its
+ * first, as ?at= ids. test/menu.test.ts holds these to the sim's own (scenarios.ts checkpointsOf).
+ */
+export const CHECKPOINT_NAMES: Readonly<Record<string, readonly { id: string; name: string }[]>> = {
+  opening: [
+    { id: 'court', name: 'The courtyard' }, { id: 'infirmary', name: 'The infirmary' }, { id: 'battery', name: 'The battery: arriving at its south gate' },
+    { id: 'battery-well-failing', name: 'The battery: the well failing' }, { id: 'battery-repair', name: 'The battery: the repair' },
+  ],
+  infirmary: [{ id: 'free', name: 'The well cut free' }, { id: 'lit', name: 'Every line relit' }],
+};
 
 /** The menu's groups, in order. */
 export const KINDS: readonly { kind: Scenario['kind']; title: string }[] = [

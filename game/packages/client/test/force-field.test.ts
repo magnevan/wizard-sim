@@ -3,11 +3,39 @@
  * hit records (EV.wallHit), a replayed step adds none twice, and a rewind drops what came after.
  */
 import { describe, expect, test } from 'vitest';
+import { Mesh, PerspectiveCamera } from 'three';
 import { ARCH, KEYED_EL, MAX_SEATS, NO_INPUT, QUEUE_MAX, createWorld, devRefillRunes, devSpawnEnemy, step } from '@wizard-sim/sim';
 import { demoInput, parseDemo } from '../src/demo';
 import { ForceFields } from '../src/view3d/fx/force-field';
 
 describe('force field', () => {
+  test('skips the distant opening gate and draws it again when the camera returns', () => {
+    const w = createWorld(7, 1, { room: 'opening', dummies: false });
+    const f = new ForceFields(), cam = new PerspectiveCamera(60, 1, 0.1, 500);
+    const pane = (f.group.getObjectByName('field.pane') as Mesh).geometry;
+    const x = (w.walls.x1[0] + w.walls.x2[0]) / 2, z = w.walls.y1[0];
+    let samples = 0;
+    const draw = (offset: number) => {
+      cam.position.set(x + offset, 2, z + 20);
+      cam.updateMatrixWorld();
+      samples = 0;
+      f.update(w, 2, () => { samples++; return 0; }, null, cam);
+    };
+    draw(0);
+    expect(f.group.visible).toBe(true);
+    expect(pane.drawRange.count).toBeGreaterThan(0);
+    expect(samples).toBeLessThan(pane.drawRange.count / 10);
+    const version = pane.index!.version;
+    draw(200);
+    expect(samples).toBe(1);
+    expect(f.group.visible || f.haze.visible || f.coatHaze.visible).toBe(false);
+    expect(pane.index!.version).toBe(version);
+    draw(0);
+    expect(f.group.visible).toBe(true);
+    expect(pane.index!.version).toBeGreaterThan(version);
+    f.dispose();
+  });
+
   test('draws a barrier, records its hits once, rewinds', () => {
     const w = createWorld(7, 1, { room: 'sanctum', dummies: false });
     w.bodies.x[0] = -4; w.bodies.y[0] = 0;

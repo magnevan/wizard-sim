@@ -390,7 +390,10 @@ export class Spells3D {
     prof.begin('steam clouds'); if (this.steamClouds.group.visible) this.steamClouds.update(w, t, (x, z) => this.simHeight(x, z), this.lights); prof.end();
     this.sigils.group.visible = this.real('arcane');
     prof.begin('sigils'); if (this.sigils.group.visible) this.sigils.update(w, t, (x, z) => this.simHeight(x, z), this.lights); prof.end();
-    prof.begin('fields'); if (this.real('shield')) this.fields.update(w, t, (x, z) => this.simHeight(x, z), this.lights); else this.fields.group.visible = this.fields.haze.visible = false; prof.end();
+    prof.begin('fields');
+    if (this.real('shield')) this.fields.update(w, t, (x, z) => this.simHeight(x, z), this.lights, o.cam && !this.rehearsal ? this.fxCam : undefined);
+    else this.fields.hide();
+    prof.end();
     this.fireWaves.group.visible = fireB;
     prof.begin('fire waves'); if (fireB) this.fireWaves.update(t, this.lights); prof.end();
     const arcWave = opt('arcnova') === 'wave';

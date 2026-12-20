@@ -537,15 +537,16 @@ class Dyn {
   private caps = new Map<string, number>();
   set(name: string, data: number[], size: number): void {
     const n = data.length / size, cap = this.caps.get(name) ?? 0;
-    let attr = this.geometry.getAttribute(name) as THREE.BufferAttribute | undefined;
+    let attr = name === 'index' ? this.geometry.index : this.geometry.getAttribute(name) as THREE.BufferAttribute | undefined;
     if (!attr || n > cap) {
       const c = Math.max(64, 1 << Math.ceil(Math.log2(Math.max(1, n))));
-      attr = new THREE.BufferAttribute(new Float32Array(c * size), size);
+      attr = new THREE.BufferAttribute(name === 'index' ? new Uint32Array(c) : new Float32Array(c * size), size);
       attr.setUsage(THREE.DynamicDrawUsage);
-      this.geometry.setAttribute(name, attr);
+      if (name === 'index') this.geometry.setIndex(attr);
+      else this.geometry.setAttribute(name, attr);
       this.caps.set(name, c);
     }
-    (attr.array as Float32Array).set(data);
+    attr.array.set(data);
     attr.needsUpdate = true;
   }
   draw(n: number): void { this.geometry.setDrawRange(0, n); }
@@ -711,11 +712,31 @@ export class ForceFields {
     for (const s of this.segments(w)) this.prev.set(s.k, { seg: s, hpK: holdOf(w, s.owner) });
   }
 
-  reset(): void { this.hits = []; this.ends = []; this.prev.clear(); this.shots.clear(); this.group.visible = false; for (const l of this.looks) l.reset?.(); }
+  hide(): void { this.group.visible = this.haze.visible = this.coatHaze.visible = false; }
+
+  reset(): void { this.hits = []; this.ends = []; this.prev.clear(); this.shots.clear(); this.hide(); for (const l of this.looks) l.reset?.(); }
+
+  private readonly frustum = new THREE.Frustum();
+  private readonly clip = new THREE.Matrix4();
+  private readonly bounds = new THREE.Box3();
+
+  /** The academy gate stands even when the camera is rooms away. Keep its sim and hit history intact. */
+  private gateInView(s: Seg, cam: THREE.PerspectiveCamera, heightAt: HeightAt): boolean {
+    const ground = heightAt((s.ax + s.bx) / 2, (s.ay + s.by) / 2);
+    this.bounds.min.set(Math.min(s.ax, s.bx), ground, Math.min(s.ay, s.by));
+    this.bounds.max.set(Math.max(s.ax, s.bx), ground + FIELD_H, Math.max(s.ay, s.by));
+    this.bounds.expandByScalar(8); // include the seam, light spill, ground variation and camera shake
+    this.frustum.setFromProjectionMatrix(this.clip.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    return this.frustum.intersectsBox(this.bounds);
+  }
 
   /** Draw at time t (s, the sim clock). */
-  update(w: World, t: number, heightAt: HeightAt, lights: SpellLights | null): void {
+  update(w: World, t: number, heightAt: HeightAt, lights: SpellLights | null, cam?: THREE.PerspectiveCamera): void {
     const segs = this.segments(w);
+    if (cam && segs.length && segs[0].owner < 0 && !this.gateInView(segs[0], cam, heightAt)) segs.shift();
+    if (!segs.length && !this.ends.length) { this.hide(); return; }
+    this.coatHaze.visible = true;
+    const indices: number[] = [];
     const P: number[] = [], N: number[] = [], W: number[] = [], UV: number[] = [], C: number[] = [];
     const SP: number[] = [], SW: number[] = [], SUV: number[] = [];
     const groups = new Map<string, number>(), lays = layout([...segs, ...this.ends.map((e) => e.seg)], groups);
@@ -725,14 +746,18 @@ export class ForceFields {
       const nAt = (f: number): [number, number] => (f <= 0 ? [ly.nAx, ly.nAy] : f >= 1 ? [ly.nBx, ly.nBy] : [nx, ny]);
       const cols = Math.max(2, Math.ceil(L / 0.25)), rows = 20;   // fine enough that a spell's tent through it has a shape
       if (live > 0 && rise > 0) {
-        for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
-          const quad = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i, j + 1]];
-          for (const [ci, rj] of quad) {
-            const f = ci / cols, v = rj / rows, x = s.ax + dx * f, y = s.ay + dy * f, g = heightAt(x, y);
-            const n = nAt(f);
+        // Adjacent quads share vertices. A whole vertical column shares one ground sample.
+        for (let i = 0; i <= cols; i++) {
+          const f = i / cols, x = s.ax + dx * f, y = s.ay + dy * f, g = heightAt(x, y), n = nAt(f);
+          const toEnd = Math.min(s.endA ? f * L : 99, s.endB ? (1 - f) * L : 99);
+          for (let j = 0; j <= rows; j++) {
+            const v = j / rows;
+            if (i < cols && j < rows) {
+              const a = P.length / 3, b = a + rows + 1;
+              indices.push(a, b, b + 1, a, b + 1, a + 1);
+            }
             P.push(x, g + v * FIELD_H, y); N.push(n[0], intro, n[1]);
             W.push(hpK, rise, live, ly.gid);
-            const toEnd = Math.min(s.endA ? f * L : 99, s.endB ? (1 - f) * L : 99);
             UV.push(ly.u0 + f * L + seed * 10, v, toEnd, seed);
             C.push(s.coat[0], s.coat[1], s.coat[2], s.coat[3]);
           }
@@ -825,7 +850,8 @@ export class ForceFields {
     }
     this.U.uNHits.value = nh; this.U.uNScars.value = ns; this.U.uTime.value = t;
     this.haze.visible = nh > 0 && P.length > 0;   // the distortion pass runs only while something flexes the glass
-    this.pane.set('position', P, 3); this.pane.set('aNormal', N, 3); this.pane.set('aWall', W, 4); this.pane.set('aUV', UV, 4); this.pane.set('aCoat', C, 4); this.pane.draw(P.length / 3);
+    this.pane.set('position', P, 3); this.pane.set('aNormal', N, 3); this.pane.set('aWall', W, 4); this.pane.set('aUV', UV, 4); this.pane.set('aCoat', C, 4);
+    this.pane.set('index', indices, 1); this.pane.draw(indices.length);
     this.seam.set('position', SP, 3); this.seam.set('aWall', SW, 4); this.seam.set('aUV', SUV, 4); this.seam.draw(SP.length / 3);
     this.shards.set('position', SH, 3); this.shards.set('aBary', SB, 3); this.shards.set('aAlpha', SA, 1); this.shards.draw(SH.length / 3);
     // the coats' layers off the glass: every hit and pass on the fields they're worn on

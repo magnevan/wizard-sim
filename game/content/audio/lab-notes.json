@@ -1397,5 +1397,81 @@
     "mark": "Right",
     "note": "take 2 feels good, its the only one that has the burst. But its not very well synced. Wizard floats for a while before the sound starts playing. Maybe we can adjust the float to match the sound?",
     "at": "2026-11-30T15:01:29.170Z"
+  },
+  "sigil/turret-spawn/turret/take1": {
+    "mark": "Right",
+    "at": "2026-12-20T17:12:38.819Z"
+  },
+  "cold/spray-r2/start/take1": {
+    "mark": "Right",
+    "at": "2026-12-20T17:27:21.395Z"
+  },
+  "cold/spray-r2/hold/take1": {
+    "mark": "Right",
+    "at": "2026-12-20T17:27:24.608Z"
+  },
+  "cold/spray-r2": {
+    "mark": "Right",
+    "at": "2026-12-20T17:27:26.146Z"
+  },
+  "cold/fog-r4": {
+    "mark": "Right",
+    "at": "2026-12-20T17:27:38.981Z"
+  },
+  "cold/fog-r4/ground/take1": {
+    "mark": "Right",
+    "at": "2026-12-20T17:27:39.978Z"
+  },
+  "cold/fog-r4/place/take1": {
+    "mark": "Right",
+    "at": "2026-12-20T17:27:40.793Z"
+  },
+  "lightning/arc-r2": {
+    "mark": "Right",
+    "at": "2026-12-20T17:37:28.060Z"
+  },
+  "lightning/arc-r2/land/take1": {
+    "mark": "Right",
+    "at": "2026-12-20T17:37:28.744Z"
+  },
+  "lightning/arc-r2/beam/take1": {
+    "mark": "Right",
+    "at": "2026-12-20T17:37:29.933Z"
+  },
+  "lightning/arc-r2/beamStart/take1": {
+    "mark": "Right",
+    "at": "2026-12-20T17:37:31.049Z"
+  },
+  "lightning/strike-r2/place/take1": {
+    "mark": "Right",
+    "at": "2026-12-20T17:38:26.120Z"
+  },
+  "lightning/strike-r2": {
+    "mark": "Right",
+    "at": "2026-12-20T17:38:27.129Z"
+  },
+  "lightning/discharge-r2/burst/take1": {
+    "mark": "Right",
+    "at": "2026-12-20T17:38:35.163Z"
+  },
+  "lightning/discharge-r2": {
+    "mark": "Right",
+    "at": "2026-12-20T17:38:35.899Z"
+  },
+  "lightning/fork-r1": {
+    "mark": "Right",
+    "at": "2026-12-20T17:38:45.326Z"
+  },
+  "lightning/fork-r1/force/take1": {
+    "mark": "Right",
+    "at": "2026-12-20T17:38:47.409Z"
+  },
+  "lightning/shock-r1/self/take1": {
+    "mark": "Right",
+    "at": "2026-12-20T17:38:52.814Z"
+  },
+  "lightning/shock-r1": {
+    "mark": "Right",
+    "at": "2026-12-20T17:38:54.078Z"
   }
 }

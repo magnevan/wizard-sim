@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { KIND, ROOM_DIMS, createWorld, joinSeat } from '@wizard-sim/sim';
-import { SCENARIOS, fromLocation, hashFor, isPlayable, roomOf, scenarioById, scenarioForKey, scenarioOfRoom, worldFor } from '../src/scenarios';
+import { CHECKPOINT_NAMES } from '../src/scenario-list';
+import { OFFERED, SCENARIOS, checkpointsOf, fromLocation, hashFor, isPlayable, roomOf, scenarioById, scenarioForKey, scenarioOfRoom, worldFor } from '../src/scenarios';
 import { escAction, keyToNav, menuScenarioKey, navigate, padMenuKeys, type NavItem, type NavState } from '../src/menu-nav';
 import { PAD, type PadState } from '../src/gamepad';
 
@@ -16,6 +17,18 @@ describe('the scenario registry', () => {
   it('offers only the rooms with a kit scene: the court, the infirmary, the practice ground, the buildings yard and the grey walk', () => {
     expect(SCENARIOS.map((s) => s.id).sort()).toEqual(['buildings', 'court', 'district', 'infirmary', 'opening', 'practice']);
     expect(scenarioById('sanctum')).toBeUndefined();
+  });
+
+  it('keeps the grey walk reachable by URL for the scripts but does not offer it', () => {
+    expect(scenarioById('district')?.hidden).toBe(true);
+    expect(OFFERED.map((s) => s.id).sort()).toEqual(['buildings', 'court', 'infirmary', 'opening', 'practice']);
+  });
+
+  it('lists on the landing page the checkpoints the sim has, in order', () => {
+    for (const s of OFFERED) {
+      const sim = checkpointsOf(s).slice(1).map((c) => ({ id: c.id, name: c.name }));
+      expect(CHECKPOINT_NAMES[s.id] ?? []).toEqual(sim);
+    }
   });
 
   it('maps 1 / 8 to the practice ground and the court', () => {

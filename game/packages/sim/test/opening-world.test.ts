@@ -137,6 +137,16 @@ describe('the battery in the one world, and its fight', () => {
     expect(w.enc.state[1]).toBe(BSTEP.arrive);
   });
 
+  it('starts the party at the courtyard or the infirmary where the opening puts them', () => {
+    for (const place of ['court', 'infirmary']) {
+      const w = createWorld(1, 2, { room: 'opening', checkpoint: place });
+      for (const i of [0, 1]) {
+        const m = markerOf(w.def, `${place}--start-${i}`)!;
+        expect([w.bodies.x[i], w.bodies.y[i]]).toEqual([m.x, m.y]);
+      }
+    }
+  });
+
   it('blinks two drivers independently through the breach and back under attack', () => {
     const w = createWorld(1, 2, { room: 'opening', checkpoint: 'battery' }), b = w.bodies;
     idle(w, 1);

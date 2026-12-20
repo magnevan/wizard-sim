@@ -43,6 +43,7 @@ import type { BenchFile, BenchOptions, BenchRecorder } from './bench';
 import { BUILD_COMMIT, SIM_BUILD } from './build-id';
 import { meanPm, onInRun, RUN_FRAMES, RUNS, SKIP } from './cost-measure';
 import { LoadingScreen } from './loading-screen';
+import { loadRows, loadTiming } from './load-timing';
 import { HelpPanel } from './help-panel';
 
 const start = fromLocation(location.search, location.hash);
@@ -50,6 +51,9 @@ if (start.ally) seedOpt('ally', '1');
 const hud = document.getElementById('hud')!;
 
 async function boot(): Promise<void> {
+  const jsAt = performance.now();
+  const scripts = performance.getEntriesByType('resource').filter((e) => (e as PerformanceResourceTiming).initiatorType === 'script' || /\.(js|ts)(\?|$)/.test(e.name));
+  loadTiming.boot(jsAt, jsAt - Math.min(jsAt, scripts.reduce((a, e) => Math.max(a, (e as PerformanceResourceTiming).responseEnd), 0)));
   const shotName = opt('shot');
   const shots = shotName ? await import('./shots') : null;
   const shot = shots?.shotNamed(shotName!);
@@ -397,7 +401,7 @@ async function boot(): Promise<void> {
     rows: [
       ['tick', String(world.clock[0])], ['hash', hex(hashWorld(world))], ['renderer', 'three.js (3D)'],
       ['room', scenario.name], ...chunks(view.debug()), ...chunks(net?.flags() ?? ''),
-      ...missingClipRows(audio?.engine ?? null),
+      ...missingClipRows(audio?.engine ?? null), ...lastLoadRows(),
     ],
     flags: tune.flags() + tools.flags(),
   });
@@ -447,10 +451,16 @@ async function boot(): Promise<void> {
     };
   }
   (window as unknown as { wizardSim: unknown }).wizardSim = {
-    world, get recorder() { return recorder; }, tune, tools, stats, view, menu, audio, get net() { return net; }, perf, switchScenario, startWave: (n: number) => devStartWave(world, n, 1),
+    world, loads: loadTiming.loads, get recorder() { return recorder; }, tune, tools, stats, view, menu, audio, get net() { return net; }, perf, switchScenario, startWave: (n: number) => devStartWave(world, n, 1),
     // scripts/frame-cost.mjs --cost measures as the F7 panel's Measure cost does
     costMeasure: { meanPm, onInRun, RUNS, RUN_FRAMES, SKIP },
   };
+}
+
+/** The Stats panel's rows for the last load's stages (load-timing.ts). */
+function lastLoadRows(): [string, string][] {
+  const load = loadTiming.loads.at(-1);
+  return load ? loadRows(load).map(([k, v]) => [`load ${k}`, v]) : [];
 }
 
 /** The Stats panel's row naming the sound clips that were asked for and missing; no row while there are none. */

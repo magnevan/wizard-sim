@@ -1,7 +1,8 @@
 // The loading screen in real Chrome: it covers the page at boot, the sim waits while the view is busy (scene, art,
 // shaders), the screen goes once the view is ready and the world then runs; a room switch (key 1) is held the same way.
-// Screenshots of the screen mid-load and of the first frame after it.
-// Usage (after npm run build): node scripts/loading-check.mjs [--out dir] [--gpu]
+// Screenshots of the screen mid-load and of the first frame after it. Prints each load's time by stage (load-timing.ts);
+// --query adds URL options, such as norehearse=1, to compare.
+// Usage (after npm run build): node scripts/loading-check.mjs [--out dir] [--gpu] [--query "norehearse=1"]
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ROOT, launchChrome, startPreview } from './serve.mjs';
@@ -10,6 +11,8 @@ const outArg = process.argv.indexOf('--out');
 const out = resolve(outArg > 0 ? process.argv[outArg + 1] : 'shots');
 mkdirSync(out, { recursive: true });
 const gpu = process.argv.includes('--gpu');
+const queryArg = process.argv.indexOf('--query');
+const query = queryArg > 0 ? `&${process.argv[queryArg + 1]}` : '';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const fail = (msg) => { console.error('FAIL:', msg); process.exitCode = 1; };
 
@@ -19,9 +22,11 @@ const browser = await launchChrome({ headless: true, args });
 try {
   const p = await browser.newPage();
   p.on('pageerror', (e) => fail('page error: ' + e.message));
+  // the page's own timing lines, printed once each load is ready
+  p.on('console', (m) => { if (m.text().startsWith('[load]')) console.log(m.text()); });
   await p.setViewport({ width: 1280, height: 800 });
   const t0 = Date.now();
-  await p.goto(`${ROOT}?timerloop=1#court`);
+  await p.goto(`${ROOT}?timerloop=1${query}#court`);
   const covering = () => { const el = document.querySelector('[role=status]'); return el ? getComputedStyle(el).display !== 'none' && el.style.opacity !== '0' : false; };
   const cover = () => p.evaluate(covering);
   // the screen goes on the first frame after the view is ready; under SwiftShader a frame can take over half a second
@@ -50,6 +55,15 @@ try {
   console.log(`ready after ${readyMs} ms, ${programs} shader programs compiled; ticks ${a} -> ${b}`);
   if (!ran) fail('the world did not run after loading');
   await p.screenshot({ path: `${out}/loading-after-1280.png` });
+  const gl = await p.evaluate(() => { const g = window.wizardSim.view.renderer.getContext(), ext = g.getExtension('WEBGL_debug_renderer_info'); return ext ? String(g.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : 'unknown'; });
+  console.log(`GPU: ${gl}`);
+  const timed = () => p.evaluate(() => window.wizardSim.loads.length);
+  if (!(await timed())) fail('the boot load was never timed');
+  // and F4 Stats lists it
+  await p.keyboard.press('F4');
+  if (!(await p.waitForFunction(() => document.body.innerText.includes('load total'), { timeout: 20000, polling: 100 }).then(() => true, () => false))) fail('F4 Stats never listed the stages of the load');
+  await p.screenshot({ path: `${out}/loading-stats-1280.png` });
+  await p.keyboard.press('F4');
 
   // a room switch: the view gets busy and, offline, the world waits for it
   await p.keyboard.press('Digit1');
@@ -65,6 +79,7 @@ try {
   if (!sawBusy) fail('switching rooms never made the view busy');
   if (!heldTick) fail('the world ran on while the new room loaded');
   if (!(await gone())) fail('the loading screen stayed up after the room switch');
+  if ((await timed()) < 2) fail('the room switch was never timed');
 } finally {
   await browser.close();
   stop();

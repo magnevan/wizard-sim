@@ -3,7 +3,7 @@
  * the base URL costs no game load. Temporary, for development; it imports only plain data (scenario-list.ts), never the sim.
  * A scenario link is a #anchor and a reload: the same address the game writes back, so a reload there stays in the game.
  */
-import { KINDS, SCENARIOS } from './scenario-list';
+import { CHECKPOINT_NAMES, KINDS, OFFERED } from './scenario-list';
 
 interface Tool { href: string; name: string; blurb: string }
 
@@ -34,6 +34,19 @@ function row(name: string, blurb: string, link: HTMLElement | null, extra = ''):
   return li;
 }
 
+/** A link into the game: the scenario's #anchor, with ?at=<checkpoint> to start part-way. */
+function go(scenario: string, at?: string): HTMLElement {
+  const a = el('a', { href: `./${at ? `?at=${at}` : ''}#${scenario}` });
+  // a hash-only change doesn't reload the page, so the game wouldn't load
+  a.addEventListener('click', (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    location.href = a.getAttribute('href')!;
+    location.reload();
+  });
+  return a;
+}
+
 function render(): void {
   document.title = 'Wizard Sim: dev';
   document.getElementById('hud')?.remove();
@@ -45,6 +58,7 @@ function render(): void {
     p.note { margin: 0; color: #8d93a6; font-size: 13px; }
     ul { list-style: none; margin: 0; padding: 0; } li { display: flex; gap: 12px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid #2a2e39; }
     a { color: #8ec5ff; text-decoration: none; min-width: 230px; } a:hover { text-decoration: underline; }
+    li.cp { padding-left: 18px; } li.cp a { min-width: 280px; font-size: 14px; }
     .off { color: #6d7384; min-width: 230px; } .blurb { color: #9aa0b2; font-size: 13px; flex: 1; } .tag { font-size: 11px; color: #6d7384; }
   `;
   document.head.append(style);
@@ -54,16 +68,13 @@ function render(): void {
   for (const { kind, title } of KINDS) {
     app.append(el('h2', {}, title));
     const ul = el('ul');
-    for (const s of SCENARIOS.filter((x) => x.kind === kind)) {
-      const a = el('a', { href: `./#${s.id}` });
-      // a hash-only change doesn't reload the page, so the game wouldn't load
-      a.addEventListener('click', (e) => {
-        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-        e.preventDefault();
-        location.hash = s.id;
-        location.reload();
-      });
-      ul.append(row(s.name, s.blurb, a, s.key ? `key ${s.key}` : ''));
+    for (const s of OFFERED.filter((x) => x.kind === kind)) {
+      ul.append(row(s.name, s.blurb, go(s.id), s.key ? `key ${s.key}` : ''));
+      for (const c of CHECKPOINT_NAMES[s.id] ?? []) {
+        const li = row(`> ${c.name}`, `Start ${s.name} here.`, go(s.id, c.id));
+        li.classList.add('cp');
+        ul.append(li);
+      }
     }
     app.append(ul);
   }

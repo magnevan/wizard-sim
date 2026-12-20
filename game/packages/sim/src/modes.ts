@@ -172,15 +172,19 @@ function atBattery(w: World): boolean {
   return false;
 }
 
-/** The party at the battery's own starts (`battery--start-<n>`), inside its south gate: then the battery's checkpoint. */
-function toBattery(w: World, then?: Checkpoint): void {
+/** The party at a place's own starts in the opening (`<place>--start-<n>`), then that place's checkpoint if it has one. */
+function toPlace(w: World, place: string, then?: Checkpoint): void {
   for (let i = 0; i < MAX_SEATS; i++) {
-    const m = markerOf(w.def, `battery--start-${i}`);
+    const m = markerOf(w.def, `${place}--start-${i}`);
     if (!w.seats.active[i] || !m) continue;
     w.bodies.x[i] = m.x; w.bodies.y[i] = m.y;
   }
   then?.apply(w);
-  // Both later checkpoints start beyond the breach, with no shatter to replay.
+}
+
+/** The battery's south gate, then its checkpoint: the later ones start beyond the breach, with no shatter to replay. */
+function toBattery(w: World, then?: Checkpoint): void {
+  toPlace(w, 'battery', then);
   if (then && w.walls.owner[0] === TERRAIN && w.walls.type[0] === WALL.barrier) w.walls.type[0] = WALL.none;
 }
 
@@ -224,6 +228,8 @@ const OPENING_MODE: Mode = {
   onSpawn: (w, i) => { if (w.battery) w.battery.lane[i] = -1; },
   checkpoints: [
     { id: 'start', name: 'The start court', apply: () => {} },
+    { id: 'court', name: 'The courtyard', apply: (w) => toPlace(w, 'court') },
+    { id: 'infirmary', name: 'The infirmary', apply: (w) => toPlace(w, 'infirmary') },
     { id: 'battery', name: 'The battery: arriving at its south gate', apply: (w) => toBattery(w) },
     ...BATTERY_CHECKPOINTS.slice(1).map((c): Checkpoint => ({ id: `battery-${c.id}`, name: `The battery: ${c.name.toLowerCase()}`, apply: (w) => toBattery(w, c) })),
   ],

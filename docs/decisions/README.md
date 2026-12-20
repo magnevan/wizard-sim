@@ -119,6 +119,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### 3D view
 
 - 2026-12-20 · [Each load times its own stages, from start to the first frame with nothing left to wait for](code/2026-12-20-load-timing.md)
+- 2026-12-20 · [The shader warm-up moves on when no program has become ready for 2 s](code/2026-12-20-warm-stall.md)
 - 2026-12-19 · [The cursor's ground is raycast once a frame, through only the walkable pieces its ray crosses](code/2026-12-19-aim-ray-cost.md)
 - 2026-12-19 · [The shade of trees out of view is worked out once a scene](code/2026-12-19-bake-drift-shade.md)
 - 2026-12-19 · [Batches out of sight are left out a map square at a time](code/2026-12-19-cull-map-squares.md)

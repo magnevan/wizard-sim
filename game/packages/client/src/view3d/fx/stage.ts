@@ -163,21 +163,32 @@ const DEPTH_COPY = new THREE.ShaderMaterial({
 
 /** The longest a warm-up holds the picture (ms). */
 const WARM_CAP_MS = 15_000;
+/** A warm-up moves on once no program has become ready for this long (ms): what's left compiles as it first draws. */
+const WARM_STALL_MS = 2000;
+/** Programs the last warm-up moved on from, still not ready (FxStage.warm's jobs add to it). */
+let skipped = 0;
 
 /**
- * Compile a scene's shaders and resolve when every program reports ready, or at WARM_CAP_MS. three's compileAsync
- * asks every 10 ms with no end, and a program nothing draws yet may never report: each ask is a round trip to the GPU
- * process (about 290 a second, measured in the district, until something else finishes those programs). why: code/2026-12-16-frame-cost-by-map-size
+ * Compile a scene's shaders and resolve when every program reports ready, when none has for WARM_STALL_MS, or at
+ * WARM_CAP_MS. three's compileAsync asks every 10 ms with no end, and a program nothing draws yet may never report:
+ * each ask is a round trip to the GPU process (about 290 a second, measured in the district, until something else
+ * finishes those programs). Such programs only finish when drawn (with Chrome's shader cache warm, the settle frames
+ * and the rehearsal do it in about a second; left to report, they took 80 s), so waiting on them is waste.
+ * why: code/2026-12-16-frame-cost-by-map-size, code/2026-12-20-warm-stall
  */
 function compiled(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera): Promise<void> {
   const waiting = renderer.compile(scene, cam) as unknown as Set<THREE.Material>, t0 = performance.now();
+  let progress = t0, left = waiting.size;
   return new Promise((ok) => {
     const ask = () => {
       for (const m of waiting) {
         const p = (renderer.properties.get(m) as { currentProgram?: { isReady(): boolean } }).currentProgram;
         if (!p || p.isReady()) waiting.delete(m);
       }
-      if (!waiting.size || performance.now() - t0 > WARM_CAP_MS) ok(); else setTimeout(ask, 10);
+      const now = performance.now();
+      if (waiting.size < left) { left = waiting.size; progress = now; }
+      if (waiting.size && (now - t0 > WARM_CAP_MS || now - progress > WARM_STALL_MS)) { skipped += waiting.size; ok(); return; }
+      if (!waiting.size) ok(); else setTimeout(ask, 10);
     };
     ask();
   });
@@ -288,10 +299,11 @@ export class FxStage {
       this.pending = false;
       renderer.setRenderTarget(this.rt);
       const started = performance.now();
+      skipped = 0;
       const job = this.warm(renderer, fxCamera, world, camera).finally(() => {
         if (this.warming !== job) return;
         this.warming = null; this.settle = 2; this.settleAt = performance.now();
-        loadTiming.add('shaders', this.settleAt - started, `${renderer.info.programs?.length ?? 0} programs`);
+        loadTiming.add('shaders', this.settleAt - started, `${renderer.info.programs?.length ?? 0} programs, ${skipped} not ready when it moved on`);
       });
       this.warming = job;
       renderer.setRenderTarget(null);

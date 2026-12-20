@@ -6,7 +6,7 @@
 import { describe, expect, test } from 'vitest';
 import { ELEMENT_NAMES, ENEMY_KINDS, INTERACTIONS, SHAPE_NAMES, UI_SOUNDS, WEAPON_MOVES, clipsOf, composeCharge, composeAuraLoop, composeDeath, composeDismiss, composeDowned, composeDry, composeElement, composeFlight, composeFootstep, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak, composeShape, composeSpell, composeStop, composeSpring, composeSteamCloud, composeStrike, composeSustain, composeTelegraph, composeUi, composeBurning, composeFloorFire, composeSparkField, composeBlink, composeBlocked, composeHeal, composeStinger, runesOf, shapeOf, type ElementName, type Plan, type SpellSound } from '../src/audio/recipes';
 import { BANK } from '../src/audio/bank.gen';
-import { FIRE_KIT, useKit, SIGIL_KIT, layersOf } from '../src/audio/kits';
+import { BUILT_IN_KITS, FIRE_KIT, useKit, layersOf } from '../src/audio/kits';
 import { SYNTH_IDS, SYNTH_LOOPS, renderSynth } from '../src/audio/synth';
 import { ENVS, LOOP_GRACE, Limiter, LoopTable, OPEN_HZ, envOfRoom, impulse, jitter, occlusion, pick, placeOf, runeMod, seeded, wallsBetween, type EnvName, type Listener, type WallSet } from '../src/audio/variation';
 import { SoundDirector, type SoundSink } from '../src/audio/director';
@@ -178,7 +178,10 @@ describe('synth', () => {
 /** Every plan any recipe can make: to hold them to the clips that exist. */
 function everyPlan(): Plan[] {
   const out: Plan[] = [], r = seeded(1);
-  for (let round = 0; round < 12; round++) {
+  const rounds = 12;
+  for (let round = 0; round < rounds; round++) {
+    // Sample all footstep variants independently of how many random draws the spell recipes use.
+    out.push(composeFootstep(() => round / rounds));
     for (const el of ELEMENT_NAMES) {
       out.push(composeElement(el, r), composeCharge(el), composeFlight(el), composeImpact(el, 0.4, r), composeImpact(el, 2, r), composeHit(el, 20, r), composeQueue(el, 2), composeDeath('small', el, r), composeDeath('big', el, r));
       for (const m of WEAPON_MOVES) out.push(composeMove(m, el, r));
@@ -188,18 +191,77 @@ function everyPlan(): Plan[] {
     for (const k of INTERACTIONS) out.push(composeInteraction(k, r));
     for (const k of ENEMY_KINDS) out.push(composeTelegraph(k, r), composeStrike(k, r));
     for (const k of UI_SOUNDS) out.push(composeUi(k));
-    out.push(composeHit(null, 3, r), composeHeal(r), composeDowned(), composeDry(), composeFootstep(r), composeFootstep(r, true), composeBlink(), composeBlocked(r), composeRockBreak(r), composeRain(), composeSteamCloud(), composeSpring(), composeSparkField(), composeBurning(), composeFloorFire(), composeStinger('wave'), composeStinger('clear'), composeStinger('lose'));
+    out.push(composeHit(null, 3, r), composeHeal(r), composeDowned(), composeDry(), composeFootstep(r, true), composeBlink(), composeBlocked(r), composeRockBreak(r), composeRain(), composeSteamCloud(), composeSpring(), composeSparkField(), composeBurning(), composeFloorFire(), composeStinger('wave'), composeStinger('clear'), composeStinger('lose'));
   }
   return out;
 }
 
 describe('recipes', () => {
   test('every clip a recipe names exists, and every bank clip is used', () => {
-    const kitClips = [...Object.values(FIRE_KIT).flat(), ...layersOf(SIGIL_KIT)].flatMap((l) => l.clips);
+    const kitClips = [FIRE_KIT, ...Object.values(BUILT_IN_KITS)].flatMap(layersOf).flatMap((l) => l.clips);
     const known = new Set([...BANK.map((c) => c.id), ...SYNTH_IDS]), used = new Set([...everyPlan().flatMap(clipsOf), ...kitClips]);
     expect([...used].filter((c) => !known.has(c))).toEqual([]);
     expect(BANK.map((c) => c.id).filter((c) => !used.has(c))).toEqual([]);
   });
+  test.each([
+    ['force', 'y-frost-puff'], ['place', 'y-frost-fog'], ['area', 'y-frost-ring'],
+  ])('the Frost Lab %s demo plays its own cast without glass or shimmer', (cast, clip) => {
+    const { sink } = online(`cold,cold/${cast}`, 170);
+    const clips = [...sink.plays, ...sink.live.values()].flatMap(clipsOf);
+    expect(clips).toContain(clip);
+    expect(clips.some(id => id === 'y-shimmer' || id.startsWith('ice-hit-'))).toBe(false);
+    if (cast === 'place') expect(clips).toContain('y-frost-crackle');
+  });
+
+  test('spray wind and ice have independent starting points and loop lengths', () => {
+    const spray: SpellSound = { els: { cold: 2 }, shape: 'spray' };
+    const r = seeded(41), a = composeSustain(spray, r), b = composeSustain(spray, r);
+    expect(clipsOf(a)).toEqual(['y-frost-wind', 'y-frost-crackle']);
+    expect(new Set([...a.layers, ...b.layers].map(l => l.offset)).size).toBe(4);
+    expect(a.layers.every(l => l.loop && SYNTH_LOOPS.has(l.clip))).toBe(true);
+    expect(new Set(clipsOf(a).map(id => renderSynth(id)!.length)).size).toBe(2);
+  });
+
+  test.each([
+    ['lightning,lightning/force', 'kit:beam', 'y-arc-flash'],
+    ['lightning,lightning/place', 'kit:place', 'y-arc-strike'],
+    ['lightning,lightning/area', 'kit:nova', 'y-arc-discharge'],
+    ['lightning,lightning/weapon', 'kit:force', 'y-arc-flash'],
+    ['lightning/self', 'kit:self', 'y-arc-discharge'],
+  ])('Lightning demo %s plays its own cue and only the strike rolls thunder', (spell, name, clip) => {
+    const { sink } = online(spell, 170);
+    const cast = sink.plays.find(p => p.name === name);
+    expect(cast?.layers.map(l => l.clip)).toContain(clip);
+    const thunder = sink.plays.flatMap(p => p.layers).filter(l => l.clip === 'thunder-crack');
+    expect(thunder).toHaveLength(name === 'kit:place' ? 1 : 0);
+    if (thunder.length) expect(thunder[0].hold).toBeGreaterThan(0);
+    if (name === 'kit:beam') {
+      expect(sink.started.some(id => id.startsWith('chan:'))).toBe(true);
+      expect(sink.plays.flatMap(clipsOf).filter(id => id.startsWith('y-arc-hop-')).length).toBeGreaterThan(1);
+    }
+  });
+
+  test('the Lab turret demo plays the spawn once', () => {
+    const { sink, truth } = online('sigil,cold/tap', 170);
+    expect(truth).toBe(1);
+    expect(sink.plays.filter(p => p.layers.some(l => l.clip === 'y-turret-base'))).toHaveLength(1);
+  });
+
+  test('the turret spawn follows the obelisk animation and stays out of glyphs and firing', () => {
+    for (const el of ['fire', 'cold', 'arcane'] as const) {
+      const spawn: SpellSound = { shape: 'place', form: 'turret', lead: el, els: { sigil: 1, [el]: 1 } };
+      const plan = composeSpell(spawn);
+      expect(plan.layers.map(l => [l.clip, l.at])).toEqual([
+        ['y-turret-base', 0], ['y-turret-lift', 0.14], ['y-turret-lock', 0.33],
+      ]);
+      expect(plan.layers.every(l => !l.loop)).toBe(true);
+      const shot: SpellSound = { shape: el === 'arcane' ? 'beam' : 'spray', lead: el, els: { [el]: 1 } };
+      for (const p of [composeSpell({ ...spawn, form: 'glyph' }), composeSpell(shot), composeSustain(shot)]) {
+        expect(p.layers.some(l => l.clip.startsWith('y-turret-'))).toBe(false);
+      }
+    }
+  });
+
   test('a kit takes over only while it is in use, and only the spells its element leads', () => {
     const flame: SpellSound = { els: { fire: 3 }, shape: 'spray', lead: 'fire' }, wet: SpellSound = { els: { water: 3 }, shape: 'spray', lead: 'water' };
     const before = composeSustain(flame).name;

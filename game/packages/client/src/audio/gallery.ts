@@ -12,7 +12,7 @@ import { spellSoundOf } from './director';
 import {
   ELEMENTS, ELEMENT_NAMES, ENEMY_KINDS, SHAPE_NAMES, SUSTAINS, composeBlink, composeBurning, composeDeath, composeDowned, composeDry, composeElement, composeFloorFire,
   composeFootstep, composeHeal, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak, composeShape, composeSparkField, composeSpell,
-  composeSpring, composeSteamCloud, composeStinger, composeStrike, composeSustain, composeTelegraph, composeUi, runesOf, type ElementName, type Plan,
+  composeFrostFog, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeSustain, composeTelegraph, composeUi, runesOf, type ElementName, type Plan,
 } from './recipes';
 import { CENTRE, ENVS, Limiter, jitter, occlusion, seeded, type EnvName, type Place, type Rand } from './variation';
 
@@ -33,7 +33,8 @@ const once = (plan: Plan, at = 0): Step => ({ plan, at });
 /** A spell as the game makes it: the rules pick its shape, the recipes make its sound. */
 export function mix(queue: readonly ElementName[], cast: Cast, r: Rand = seeded(5)): { title: string; shape: string; steps: Step[] } {
   const spec = compile(queue as Element[], cast), s = spellSoundOf(spec), steps = [once(composeSpell(s, r))];
-  if (SUSTAINS.has(s.shape)) steps.push(once(held(composeSustain(s), 1.5), 0.14));
+  if (SUSTAINS.has(s.shape)) steps.push(once(held(composeSustain(s, r), 1.5), 0.14));
+  if (s.form === 'patch' && s.lead === 'cold') steps.push(once(held(composeFrostFog(r), 2)));
   if (s.shape === 'missile') steps.push(once(composeImpact(s.lead ?? 'arcane', 0.6 + runesOf(s.els) * 0.28, r), 0.56));
   return { title: spec.title, shape: s.shape, steps };
 }
@@ -49,8 +50,8 @@ const EL_BLURB: Record<ElementName, string> = {
   water: 'Rushing water with a gurgle under it; splashes for the attack.',
   life: 'A warm open chord and wind chimes.',
   shield: 'A low humming field; struck bells and plate for the attack.',
-  cold: 'Frost shimmer and creaking ice; breaking glass for the attack.',
-  lightning: 'A hard electric buzz and crackling zaps.',
+  cold: 'Blowing frost with fine ice crackling underneath.',
+  lightning: 'An uneven electric current with bright snapping sparks.',
   arcane: 'Detuned, slowly turning saws; a falling, ringing bolt for the attack.',
   sigil: 'A glassy rune tone and gong over thin shimmer.',
   fire: 'A jet roar and crackling flame.',
@@ -99,7 +100,9 @@ export const ITEMS: readonly Item[] = [
   { id: 'spell-flame', group: 'spells', title: 'Flame spray', blurb: 'Fire, Fire, Force.', steps: demo(['fire', 'fire'], 'force') },
   { id: 'spell-frost', group: 'spells', title: 'Ice shards', blurb: 'Water, Cold (they make Ice), Force.', steps: demo(['ice'], 'force') },
   { id: 'spell-beam', group: 'spells', title: 'Arcane beam', blurb: 'Arcane, Arcane, Force.', steps: demo(['arcane', 'arcane'], 'force') },
-  { id: 'spell-arc', group: 'spells', title: 'Lightning arc', blurb: 'Lightning, Force. It shares the beam\'s structure.', steps: demo(['lightning'], 'force') },
+  { id: 'spell-arc', group: 'spells', title: 'Lightning arc', blurb: 'Lightning, Force. A snap becomes a sustained arc.', steps: demo(['lightning'], 'force') },
+  { id: 'spell-strike', group: 'spells', title: 'Lightning strike', blurb: 'Lightning, Place. A bolt from above and rolling thunder.', steps: demo(['lightning'], 'place') },
+  { id: 'spell-discharge', group: 'spells', title: 'Discharge', blurb: 'Lightning, Area. A burst of sparks in all directions.', steps: demo(['lightning'], 'area') },
   { id: 'spell-quake', group: 'spells', title: 'Quake', blurb: 'Earth, Earth, Earth, Area.', steps: demo(['earth', 'earth', 'earth']) },
   { id: 'spell-wall', group: 'spells', title: 'Rock wall', blurb: 'Shield, Earth, Place.', steps: demo(['shield', 'earth'], 'place') },
   { id: 'spell-ward', group: 'spells', title: 'Ward', blurb: 'Shield on yourself.', steps: demo(['shield'], 'self') },
@@ -228,15 +231,20 @@ function lengthOf(steps: readonly Step[], env: EnvName): number {
 
 export interface Measured { secs: number; peak: number; rms: number; ringing: number; zcr: number; clipped: number; left: number; right: number; low: number }
 
-/** Renders steps offline through the game's graph and measures the result. */
-async function measure(steps: readonly Step[], env: EnvName): Promise<Measured> {
+/** Listening exports and measurements use the same room, limiter and lead-in. */
+async function render(steps: readonly Step[], env: EnvName) {
   // the limiter takes a moment to settle after it's made, which the game never hears: start a little in
   const lead = 0.3, secs = lengthOf(steps, env) + lead, rate = 44100, ctx = new OfflineAudioContext(2, Math.ceil(secs * rate), rate), e = new AudioEngine(ctx);
   e.setVolumes({ master: 1, effects: 1, music: 1 });
   e.setEnv(env);
   await fill(e);
   start(e, steps, lead);
-  const out = await ctx.startRendering(), L = out.getChannelData(0), R = out.getChannelData(1), n = L.length;
+  return { out: await ctx.startRendering(), lead, secs, rate };
+}
+
+async function measure(steps: readonly Step[], env: EnvName): Promise<Measured> {
+  const { out, lead, secs, rate } = await render(steps, env);
+  const L = out.getChannelData(0), R = out.getChannelData(1), n = L.length;
   let peak = 0, sq = 0, cross = 0, clipped = 0, sl = 0, sr = 0, lastLoud = 0, lp = 0, low = 0;
   for (let i = 0; i < n; i++) { peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i])); }
   const floor = peak * 0.003; // -50 dB under the peak
@@ -273,6 +281,7 @@ export const SoundLab = {
   /** For the checks: every item rendered offline, or one mix. */
   measureItem: (id: string, seed = 7) => { const it = itemById.get(id)!; return measure(it.steps(seeded(seed)), it.env ?? 'hall'); },
   measureMix: (q: ElementName[], cast: Cast, env: EnvName = 'hall', seed = 7) => measure(mix(q, cast, seeded(seed)).steps, env),
+  renderMix: (q: ElementName[], cast: Cast, env: EnvName = 'hall', seed = 7) => render(mix(q, cast, seeded(seed)).steps, env),
   /** The bank's clips that decoded, so the check knows the page really has them. */
   async clipCount(): Promise<number> { return (await decodeBank(new OfflineAudioContext(1, 1, 44100))).size; },
 };

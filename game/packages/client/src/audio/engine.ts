@@ -202,7 +202,7 @@ export class AudioEngine {
     src.buffer = b;
     src.playbackRate.value = l.rate;
     const natural = b.duration / Math.max(0.1, Math.min(l.rate, l.rateTo ?? l.rate));
-    // a looped layer with a hold has its length set by the shape; a one-shot plays its clip out
+    // An explicit hold can also fade a one-shot early, e.g. the rain after a thunderclap.
     const sustained = !!l.loop && this.loopClips.has(l.clip);
     src.loop = sustained;
     const body = l.hold > 0 ? l.hold : sustained ? 1e6 : natural - l.attack;

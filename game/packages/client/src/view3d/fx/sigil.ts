@@ -31,6 +31,7 @@ export function glyphProgress(w: World, k: number, runes = glyphRunes(w, k)): nu
 }
 
 interface Device {
+  elements: { id: number; pal: Pal }[];
   runes: number;
   snared?: number;
   powerHistory?: Uint8Array;
@@ -94,7 +95,20 @@ export class Sigil {
       if (type !== DEVICE.turret && type !== DEVICE.glyph && type !== DEVICE.lineglyph) continue;
       if (this.records.some((d) => d.slot === k && d.end === Infinity)) continue;
       const has = (id: number) => v.els[k * N_EL + id - 1];
+      // Snapshot the payload for the dismissal fade, even if the slot is reused.
+      const elements = [];
+      if (type === DEVICE.turret) {
+        const pairs = Math.min(has(EL.water), has(EL.fire));
+        for (let id = 1; id <= N_EL; id++) {
+          if (id === EL.sigil) continue;
+          const paired = id === EL.water || id === EL.fire ? pairs : 0;
+          if (has(id) > paired || (id === EL.steam && pairs)) {
+            elements.push({ id, pal: id === EL.steam ? steam : palette(id) });
+          }
+        }
+      }
       this.records.push({
+        elements,
         slot: k,
         type,
         runes: glyphRunes(w, k),
@@ -177,7 +191,7 @@ export class Sigil {
             if (sample === POWER.dryIdle) idle++;
           }
           const dry = ease(count / FADE_TICKS);
-          chalk.plinth(d, radius, draw, dry);
+          chalk.plinth(d, radius, draw, dry, time);
           const rise = ease((age - 0.19) / 0.21) * (1 - ease(spent / 0.3));
           chalk.obelisk(d, rise, time, live ? w.devices.chan[d.slot] : 0, dry, ease(idle / FADE_TICKS));
         } else chalk.diagram(d, radius, draw, pulse);
@@ -365,42 +379,33 @@ class Chalk {
     this.node(at(0, 0), 0.067);
   }
 
-  plinth(d: Device, r: number, draw: number, dry: number): void {
-    const fade = this.fade;
-    this.fade *= 1 - 0.92 * dry;
-    const { x, y } = d,
-      B = this.B;
-    const at = (u: number, v: number) => this.floor(x + u, y + 0.7 * v);
-    const onRing = (f: number, radius: number) => at(radius * Math.sin(tau * f), -radius * Math.cos(tau * f));
-    for (const radius of [r, r * 0.92]) {
-      const f = sat(draw * (radius === r ? 1.6 : 1.32));
-      // Leave gaps for the four diamond inlays.
-      for (let i = 0; i < 4; i++) {
-        const start = i / 4 + 0.025;
-        const arc = Math.min(0.2, f - start);
-        if (arc > 0) this.stroke(Array.from({ length: 11 }, (_, j) => onRing(start + arc * j / 10, radius)), 0.037);
-      }
+  plinth(d: Device, r: number, draw: number, dry: number, time: number): void {
+    const { x, y, palette } = d, B = this.B, floor = B.floorBuf;
+    const power = this.fade * draw * (1 - 0.92 * dry);
+    const phase = time * 0.85 + d.slot;
+    const pulse = 0.5 + 0.5 * Math.sin(phase * 4);
+    const radius = r * ease(draw);
+    if (!radius) return;
+    B.ring(floor, x, y, 0, radius * 1.18, palette.deep, 0.74 * power, violet, 0);
+    B.ring(floor, x, y, 0, radius * (0.36 + 0.09 * pulse), lit(palette.light), power, palette.mid, 0);
+    // Counter-rotating broken rings. All edges sample terrain, including the
+    // width of the strokes, so they stay flat at shallow camera angles.
+    for (let i = 0; i < 4; ++i) {
+      const a = i * tau / 4 + phase * 0.46;
+      const b = i * tau / 4 - phase;
+      const color = d.elements.length ? d.elements[i % d.elements.length].pal : palette;
+      B.circle(floor, x, y, radius, 0.036 * K.uKWidth.v, lit(lilac), power * 0.78, a + 0.16, a + tau / 4 - 0.16);
+      B.circle(floor, x, y, radius * 0.85, 0.065 * K.uKWidth.v, lit(color.mid, 2), power, b, b + 1.12);
+      B.circle(floor, x, y, radius * 0.85, 0.045 * K.uKWidth.v, lit(color.light), power, b, b + 0.24);
+      const at = (u: number, v: number): V3 => this.floor(
+        x + radius * (u * Math.cos(a) - v * Math.sin(a)),
+        y + radius * (u * Math.sin(a) + v * Math.cos(a)),
+      );
+      const tip = at(1.16, 0), left = at(1, -0.11), right = at(1, 0.11), base = at(0.78, 0);
+      B.quad(floor, tip, left, base, right, lit(color.light), power, color.deep, power);
+      const p = at(0.65, 0), q = at(0, 0.65);
+      B.strip(floor, p[0], p[2], q[0], q[2], 0.033, lit(lilac), power * (0.45 + 0.35 * pulse));
     }
-    B.ring(B.tintBuf, x, y, 0, r * 1.18, violet, 0.42 * this.fade * draw, violet, 0);
-    for (let i = 0; i < 4; i++) {
-      const f = sat(draw * 6 - 2 - i);
-      if (!f) break;
-      for (const radius of [r * 0.8, 0.57]) {
-        const a = onRing(i / 4, radius),
-          b = onRing((i + 1) / 4, radius);
-        this.stroke([a, this.floor(a[0] + (b[0] - a[0]) * f, a[2] + (b[2] - a[2]) * f)], 0.032);
-      }
-      const u = r * Math.sin((i * tau) / 4),
-        v = -r * Math.cos((i * tau) / 4);
-      for (const size of [0.2, 0.08]) {
-        const corners = [0, 1, 2, 3, 4].map((j) => at(u + size * Math.sin((j * tau) / 4), v + size * Math.cos((j * tau) / 4)));
-        B.quad(B.tintBuf, corners[0], corners[1], corners[2], corners[3], ink, 0.55 * this.fade);
-        this.stroke(corners, 0.04);
-      }
-    }
-    B.ring(B.glowBuf, x, y, 0, 0.41, lit(lilac), draw * this.fade, violet, 0);
-    B.ring(B.glowBuf, x, y, 0, 0.21, lit(lilac, 3), draw * this.fade, lilac, 0);
-    this.fade = fade;
   }
 
   chord(d: Device, draw: number, pulse: number): void {
@@ -439,6 +444,72 @@ class Chalk {
     if (this.spring) for (const f of [0, 0.5, 1]) this.flash(at(f)[0], at(f)[2], 0.48);
   }
 
+  // Work in the same projected coordinates as the clamps, so the effects
+  // follow recoil and remain visible on both sides of the socket.
+  aura(d: Device, point: (x: number, y: number, z: number) => V3, scale: number, t: number, spread: number, power: number): void {
+    const B = this.B, elements = d.elements;
+    if (!power || !elements.length) return;
+    for (let i = 0; i < Math.max(2, elements.length); i++) {
+      const { id, pal } = elements[i % elements.length];
+      const side = i % 2 ? 1 : -1;
+      const clock = t + hash(d.slot * 7 + i) * 5;
+      const at = (x: number, y: number) => point(side * (x + 12 * spread), y + (i >= 2 ? -48 : 0), 9);
+      const mid = lit(pal.mid, 1.7), light = lit(pal.light, 2);
+      const puff = (p: V3, r: number, c: RGB, a: number) => B.blob(B.glowBuf, ...p, scale * r, c, a * power);
+      if (id === EL.lightning) {
+        const frame = Math.floor(clock * 13);
+        const jitter = (j: number) => hash(frame * 17 + j) * 24 - 12;
+        const path = [at(48, 4), at(72, 21 + jitter(1)), at(57 + jitter(2), 36),
+          at(70 + jitter(3), 53), at(42, 63 + jitter(4)), at(22, 83)];
+        const a = power * (0.55 + 0.45 * hash(frame));
+        B.ribbon(B.veilBuf, path, scale * 28, mid, a);
+        B.ribbon(B.glowBuf, path, scale * 4, light, a, light, a, scale);
+        B.ribbon(B.glowBuf, [path[2], at(84, 43), at(92 + jitter(5), 31)], scale * 2, light, a, mid, 0);
+        continue;
+      }
+      for (let j = 0; j < 4; j++) {
+        const f = (clock * (id === EL.fire ? 1.8 : 0.72) + j / 4) % 1;
+        const a = Math.sin(Math.PI * f), sway = Math.sin(clock * 6 + j * 4);
+        const x = 52 + 20 * a + 6 * sway;
+        if (id === EL.fire) {
+          const h = 48 + 51 * a, u = 40 + j * 7;
+          const flame = [at(u, 3), at(u + 7, h * 0.33), at(u + 9 * sway, h * 0.64), at(u - 14 + 13 * sway, h)];
+          B.ribbon(B.glowBuf, flame, scale * 17, light, power * a, mid, power * a, 0);
+          puff(flame[1], 31, mid, a * 0.58);
+          puff(at(x + 17 * Math.sin(11 * f + i), 50 + 74 * f), 2 + 3 * a, light, a);
+        } else if (id === EL.cold || id === EL.steam) {
+          const y = id === EL.cold ? 10 - 63 * f : 18 + 83 * f;
+          const p = at(44 + 42 * f + 7 * sway, y);
+          puff(p, 23 + 25 * f, mid, a * 0.68);
+          puff(p, 15 + 16 * f, light, a * 0.42);
+          if (id === EL.cold) puff(at(x, 55 - 115 * f), 4, light, a);
+        } else if (id === EL.water) {
+          const drop = (u: number) => at(46 + 34 * u, 9 + 140 * u * (1 - u) - 54 * u);
+          B.ribbon(B.glowBuf, [drop(f - 0.16), drop(f)], scale, mid, 0, mid, a * power, scale * 10);
+          puff(drop(f), 7, light, a);
+        } else {
+          const y = 117 * f - 52;
+          const p = (u: number, v: number) => at(x + u * a, y + v * a);
+          if (id === EL.life) {
+            for (const [u, v] of [[8, 0], [0, 8]])
+              B.ribbon(B.glowBuf, [p(-u, -v), p(u, v)], scale * 5, light, power * a);
+            puff(p(0, 0), 21, mid, a);
+          } else if (id === EL.arcane) {
+            const trail = Array.from({ length: 6 }, (_, k) => at(x - k * k, y - 6 * k));
+            B.ribbon(B.glowBuf, trail, scale * 8, mid, power * a, mid, 0);
+            puff(trail[0], 8, light, a);
+          } else {
+            // Long ice splinters and squat, tumbling chips of stone.
+            const h = id === EL.ice ? 23 : 9;
+            const tip = p(6 * sway, h), base = p(-4 * sway, -h);
+            B.tri(B.glowBuf, tip, p(-9, 2), base, light, power, mid, power, pal.deep, power);
+            B.tri(B.glowBuf, tip, p(8, -3), base, mid, power, pal.deep, power);
+          }
+        }
+      }
+    }
+  }
+
   obelisk(d: Device, rise: number, t: number, channel: number, dry: number, settled: number): void {
     if (!rise) return;
     const B = this.B,
@@ -471,15 +542,16 @@ class Chalk {
         d.y + scale * (B.right.z * x + B.up.z * y + normal.z * z),
       ];
     };
+    this.aura(d, point, scale, t, spread, charge * rise);
     const edge = (path: V3[], width = 1, power = 0.8) =>
       B.ribbon(B.glowBuf, path, width * scale, lit(lilac), power * charge, lit(lilac), power * charge);
     const glow = (p: V3, r: number, color: RGB, a: number) => B.blob(B.glowBuf, ...p, scale * r, lit(color), a * charge);
     const cool = (c: RGB, stone: RGB): RGB => dry ? [
       c[0] * charge + stone[0] * dry, c[1] * charge + stone[1] * dry, c[2] * charge + stone[2] * dry,
     ] : c;
-    const amethyst = cool([0.24, 0.014, 0.35], [0.055, 0.044, 0.09]),
-      pink = cool([1.15, 0.28, 1.65], [0.47, 0.43, 0.57]),
-      crystal = cool(violet, [0.18, 0.145, 0.25]);
+    const amethyst = cool(lit(pal.deep, 0.7), [0.055, 0.044, 0.09]),
+      pink = cool(lit(pal.light, 1.4), [0.47, 0.43, 0.57]),
+      crystal = cool(lit(pal.mid, 1.35), [0.18, 0.145, 0.25]);
     const breath = (hover - 1.76) * 5 * charge;
     for (const sign of [1, -1]) {
       const top = sign > 0;

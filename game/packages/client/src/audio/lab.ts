@@ -9,11 +9,11 @@
  * whose kit entry has the reference's or today's layers too (KitLayer.set) offers them beside the takes.
  * Notes go through the dev server into content/audio/lab-notes.json, where Claude reads them.
  */
-import { KIND, NO_INPUT, type PlayerInput, type World } from '@wizard-sim/sim';
+import { KIND, NO_INPUT, ZONE, type PlayerInput, type World } from '@wizard-sim/sim';
 import { demoInput, parseDemo, PERIOD, type Demo } from '../demo';
 import { loadBaseline } from './baseline';
 import type { GameAudio } from './game-audio';
-import { kitPlan, useKit, type Kit, type KitLayer } from './kits';
+import { BUILT_IN_KITS, kitPlan, SIGIL_KIT, useKit, type Kit, type KitLayer } from './kits';
 import { INFUSION_CLIPS, type ElementName, type Plan } from './recipes';
 import { CENTRE } from './variation';
 
@@ -58,8 +58,12 @@ const LABS: Readonly<Record<string, { el: ElementName; moments: Moment[] }>> = {
   cold: {
     el: 'cold',
     moments: [
-      { id: 'fog-r3', name: 'Freezing fog', spell: 'cold,cold/place', listen: 'The loop while the fog lies (16 s), after its cast (settled, take 3). You asked for "more of a crackling sound of freezing", static rather than busy. Three generated takes of frost forming and crackling with a faint cold hush, each cut to its steady part and made into a loop.',
-        sections: [{ name: 'Lying fog', key: 'ground', takes: 3 }] },
+      { id: 'spray-r2', name: 'Frost spray', spell: 'cold,cold/force', listen: 'Listen for a continuous rush of air. Loop the spell to compare the ice crackles across casts.',
+        sections: [{ name: 'Onset', key: 'start', takes: 1 }, { name: 'Held spray', key: 'hold', takes: 1 }] },
+      { id: 'fog-r4', name: 'Freezing fog', spell: 'cold,cold/place', listen: 'A low rush spreads along the ground. Quiet cracks continue as the frost settles.',
+        sections: [{ name: 'Placement', key: 'place', takes: 1 }, { name: 'Lying fog', key: 'ground', takes: 1 }] },
+      { id: 'ring-r2', name: 'Frost ring', spell: 'cold,cold/area', listen: 'A sharp break spreads into a scatter of ice.',
+        sections: [{ name: 'Burst', key: 'burst', takes: 1 }] },
     ],
   },
   arcane: {
@@ -76,11 +80,24 @@ const LABS: Readonly<Record<string, { el: ElementName; moments: Moment[] }>> = {
   lightning: {
     el: 'lightning',
     moments: [
+      { id: 'arc-r2', name: 'Lightning arc', spell: 'lightning,lightning/force', listen: 'A snap opens into a sustained current. The shorter sparks follow the bolt as it jumps between targets.',
+        sections: [{ name: 'Onset', key: 'beamStart', takes: 1 }, { name: 'Held arc', key: 'beam', takes: 1 }, { name: 'Chain hits', key: 'land', takes: 1 }] },
+      { id: 'strike-r2', name: 'Lightning strike', spell: 'lightning,lightning/place', listen: 'A bolt hits the ground immediately. The low thunder rolls away behind it.',
+        sections: [{ name: 'Strike', key: 'place', takes: 1 }] },
+      { id: 'discharge-r2', name: 'Discharge', spell: 'lightning,lightning/area', near: 3, listen: 'A burst in all directions breaks into a short electrical sizzle.',
+        sections: [{ name: 'Discharge', key: 'burst', takes: 1 }] },
+      { id: 'fork-r1', name: 'Lightning fork', spell: 'lightning,lightning/weapon', near: 3, listen: 'A short snap as the bolts fan out in front of you.',
+        sections: [{ name: 'Fork', key: 'force', takes: 1 }] },
+      { id: 'shock-r1', name: 'Shock', spell: 'lightning/self', listen: 'A close crackle over the caster.',
+        sections: [{ name: 'Shock', key: 'self', takes: 1 }] },
     ],
   },
   sigil: {
     el: 'sigil',
     moments: [
+      { id: 'turret-spawn', name: 'Turret spawn', spell: 'sigil,cold/tap',
+        listen: 'The plinth draws, the obelisk rises and the blades lock. Use Just the spawn to mute firing.',
+        sections: [{ name: 'Spawn', key: 'turret', takes: 1 }] },
       // other elements' glyphs arming, made from the elements' round 1 clips; one Sigil rune each, as two cancel
       { id: 'glyph-arm-r2', name: 'Glyphs arming', spell: 'sigil,life/place;sigil,lightning/place;sigil,arcane/place;sigil,fire/place', listen: 'A Life, Lightning, Arcane and Fire glyph, in turn: each etches, then arms 0.8 s later. Arming played the same click for all but Cold. Each now has a small sound of its element (one take), with the click to compare: Life a soft breath of light, Lightning a zap, Arcane the thump of its beam, Fire its soft hit.',
         sections: [{ name: 'Life', key: 'glyph+life', takes: 1, other: 'Click' }, { name: 'Lightning', key: 'glyph+lightning', takes: 1, other: 'Click' }, { name: 'Arcane', key: 'glyph+arcane', takes: 1, other: 'Click' }, { name: 'Fire', key: 'glyph+fire', takes: 1, other: 'Click' }] },
@@ -151,7 +168,10 @@ function pickTake(clips: readonly string[], n: number): readonly string[] {
 function kitAt(kit: Kit, take: (key: string) => number, level: (key: string) => number = () => 1): Kit {
   const one = (key: string, ls: readonly KitLayer[]) => {
     const n = take(key), g = level(key);
-    return ls.filter((l) => !l.set || (l.set === 'ref') === (n === 0)).map((l) => ({ ...(l.set === 'ref' ? l : { ...l, clips: pickTake(l.clips, n || 1) }), gain: l.gain * g }));
+    // Numbered clips in a settled layer are random variations, not separate review takes.
+    return ls.filter((l) => !l.set || (l.set === 'ref') === (n === 0)).map((l) => ({
+      ...l, clips: l.set === 'takes' ? pickTake(l.clips, n || 1) : l.clips, gain: l.gain * g,
+    }));
   };
   const all = (ls: Readonly<Record<string, readonly KitLayer[]>>) => Object.fromEntries(Object.entries(ls).map(([k, v]) => [k, one(k, v)]));
   const { spells, ...roles } = kit;
@@ -255,6 +275,10 @@ export class SoundLab {
     for (let k = 0; k < 9; k++) w.seats.runes[k] = 5;
     w.bodies.hp[0] = 100;
     if (this.hurt) for (let i = 0; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.wizard || w.bodies.kind[i] === KIND.dummy) w.bodies.hp[i] = w.bodies.maxHp[i] / 2;
+    // A fog patch outlasts several demo cycles. Keep it out of the next audition.
+    if (this.lab.el === 'cold' && (this.clear || (this.demo && this.tick % PERIOD === 0))) {
+      for (let i = 0; i < w.zones.type.length; i++) if (w.zones.type[i] === ZONE.frost) w.zones.type[i] = ZONE.none;
+    }
     if (this.clear) { w.devices.type.fill(0); w.devices.chan.fill(0); w.seats.aura.fill(0); this.clear = false; }
     // a single play ends with the wizard put out, so the burn's loop ends with it and the next play starts from quiet
     // a moment of several spells in turn (a;b) plays each of them once
@@ -306,9 +330,20 @@ export class SoundLab {
     if (!LABS[this.name]) this.name = firstToReview(this.notes);
     this.lab = LABS[this.name];
     this.build();
+    if (this.lab.el === 'cold' || this.lab.el === 'lightning') {
+      this.ref = BUILT_IN_KITS[this.lab.el];
+      this.apply();
+      return;
+    }
     const kits = await loadBaseline(this.audio);
     this.ref = kits?.[this.lab.el] ?? null;
     if (this.status) this.status.textContent = this.ref ? '' : 'The local kits are not on this machine, so there is nothing to compare.';
+    // Older local kits have their own summon. Audition the built-in spawn even without a reference folder.
+    if (this.lab.el === 'sigil') {
+      if (!this.ref && this.status) this.status.textContent = 'Turret spawn is available. Glyph comparisons need a local kit.';
+      const kit = this.ref ?? SIGIL_KIT;
+      this.ref = { ...kit, spells: { ...kit.spells, turret: SIGIL_KIT.spells!.turret } };
+    }
     this.apply();
   }
 
@@ -316,7 +351,11 @@ export class SoundLab {
    * A part's level in the Lab's mix (1 as it is, 0 off), kept in the notes as `<el>/level/<kit key>` so it lasts and Claude can read
    * the level set.
    */
-  private levelOf(key: string): number { return this.notes[`${this.lab.el}/level/${key}`]?.level ?? 1; }
+  private levelKey(key: string): string {
+    // The previous recording's placement trim doesn't apply to the synthesized fog.
+    return this.lab.el === 'cold' ? `cold/level/synth/${key}` : `${this.lab.el}/level/${key}`;
+  }
+  private levelOf(key: string): number { return this.notes[this.levelKey(key)]?.level ?? 1; }
   private notesLevels(): number[] { return this.lab.moments.flatMap((m) => m.sections.map((s) => this.levelOf(s.key))); }
 
   /** The element's kit at the chosen takes, and what "just this part" lets through. */
@@ -451,7 +490,7 @@ export class SoundLab {
         }) : [];
         if (!picks.length) pick.remove();
         // its level in the whole spell, to mix it yourself: all the way down turns this part off
-        const mix = el('div', '', sec, 'row'), lk = `${this.lab.el}/level/${s.key}`;
+        const mix = el('div', '', sec, 'row'), lk = this.levelKey(s.key);
         const lvl = el('span', '', mix, 'lbl');
         const say = (v: number) => { lvl.textContent = v === 0 ? 'Level: off' : `Level: ${Math.round(v * 100)}%`; };
         const slider = el('input', '', mix) as HTMLInputElement;

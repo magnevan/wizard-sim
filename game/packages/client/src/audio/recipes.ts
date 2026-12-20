@@ -8,7 +8,7 @@
  * A Plan is what the engine plays: a list of clip layers with their timing. Clip ids starting `y-`
  * are code-made (synth.ts); the others are tuned samples (the bank: content/audio/bank.json).
  */
-import { kitOf, kitPlan, type Kit } from './kits';
+import { COLD_KIT, kitOf, kitPlan, type Kit } from './kits';
 import { clamp, pick, runeMod, seeded, type Rand } from './variation';
 import { INF, realOf } from '../infusion-beats';
 
@@ -70,9 +70,8 @@ export const ELEMENTS: Readonly<Record<ElementName, ElementVoice>> = {
   shield: { body: [['y-shield', 0.55], ['shield-field', 0.5]], hit: ['shield-hit-1', 'shield-hit-2', 'shield-hit-3'], impact: ['shield-hit-1', 'shield-hit-2'], rate: 1, gain: 0.85, blip: 0.8333 },
   arcane: { body: [['y-arcane', 0.7]], hit: ['y-arcane-hit', 'arcane-bolt-1', 'arcane-bolt-2'], impact: ['y-arcane-hit', 'arcane-bolt-2'], rate: 1, gain: 0.9, blip: 1 },
   sigil: { body: [['y-shimmer', 0.32], ['y-arcane', 0.22]], hit: ['y-sigil', 'sigil-gong'], impact: ['y-sigil'], rate: 1.1, gain: 0.85, blip: 1.125 },
-  lightning: { body: [['y-buzz', 0.95]], hit: ['y-zap-1', 'y-zap-2', 'y-zap-3'], impact: ['y-zap-2', 'thunder-crack'], rate: 1, gain: 1, blip: 1.3333 },
-  cold: { body: [['y-shimmer', 0.42], ['ice-creak', 0.65]], hit: ['ice-hit-1', 'ice-hit-2', 'ice-hit-3'], impact: ['ice-hit-1', 'ice-hit-2', 'ice-hit-4'], rate: 1.05, gain: 1, blip: 1.5 },
-  // Ice (Water + Cold in one rune): Cold's clips, heavier and glassier (more creak, a lower rate, debris on impact). A first pass: its own sound is open.
+  lightning: { body: [['y-arc-current', 0.94], ['y-arc-sparks', 0.47]], hit: ['y-arc-flash'], impact: ['y-arc-hop-1', 'y-arc-hop-2', 'y-arc-hop-3'], rate: 1, gain: 1, blip: 1.3333 },
+  cold: { body: [['y-frost-wind', 0.58], ['y-frost-crackle', 0.52]], hit: ['y-frost-puff'], impact: ['y-frost-snap'], rate: 1.05, gain: 1, blip: 1.5 },
   // Steam (Water + Fire in one rune): a placeholder, the scald's hiss over Water's gurgle, pitched between the two
   steam: { body: [['y-steam', 0.8], ['water-gurgle', 0.3]], hit: ['y-hiss', 'water-splash-1', 'fire-burst-1'], impact: ['y-hiss', 'water-splash-2'], rate: 1.05, gain: 0.8, blip: 0.6111 },
   ice: { body: [['ice-creak', 0.85], ['y-shimmer', 0.25]], hit: ['ice-hit-2', 'ice-hit-3', 'ice-hit-4'], impact: ['ice-hit-3', 'ice-hit-4', 'debris'], rate: 0.9, gain: 1, blip: 1.6667 },
@@ -255,7 +254,7 @@ export function composeInteraction(kind: Interaction, rand: Rand = Math.random):
     case 'cancel': return many('cancel', 0, ['y-cancel', 0.7], ['y-hiss', 0.22, 1.5]);
     case 'douse': return many('douse', 0.03, ['y-hiss', 0.75], [pick(['water-splash-2', 'water-splash-3'], rand), 0.5, 1.2]);
     case 'steam': return many('steam', 0.05, ['y-hiss', 0.9, 0.8], ['water-gurgle', 0.3, 1.3]);
-    case 'freeze': return many('freeze', 0.04, [pick(['ice-hit-1', 'ice-hit-3'], rand), 0.8, 0.8], ['y-shimmer', 0.2, 1, 0.02]);
+    case 'freeze': return many('freeze', 0.04, ['y-frost-snap', 0.62, 0.78 + rand() * 0.2]);
     case 'shatter': return many('shatter', 0.06, [pick(['ice-hit-2', 'ice-hit-3', 'ice-hit-4'], rand), 1, 0.85], ['y-sub', 0.55], ['ice-hit-1', 0.6, 1.3, 0.04]);
   }
 }
@@ -406,15 +405,15 @@ export const composeRain = (): Plan => ({ name: 'zone:rain', wet: 0, layers: [
   { clip: 'y-flow', gain: 0.2, rate: 2, at: 0, attack: 0.2, hold: 0, release: 0.3, loop: true },
 ] });
 export const composeSteamCloud = (): Plan => ({ name: 'zone:steam', wet: 0, layers: [{ clip: 'y-steam', gain: 0.36, rate: 1, at: 0, attack: 0.2, hold: 0, release: 0.3, loop: true }] });
-/** The freezing fog, while it lies: Cold's kit's `ground`, or nothing. */
-export function composeFrostFog(): Plan | null {
-  const k = kitOf('cold')?.ground;
-  return k?.length ? kitPlan('kit:fog', k, Math.random) : null;
+/** Each new patch gets its own starting point, even when several appear together. */
+export function composeFrostFog(rand: Rand = Math.random): Plan {
+  const ground = kitOf('cold')?.ground;
+  return kitPlan('kit:fog', ground?.length ? ground : COLD_KIT.ground, rand);
 }
 /** A healing spring, while it wells: Life's kit's `ground`, where it has one. */
 export const composeSpring = (): Plan => { const k = kitOf('life')?.ground; return k?.length ? kitPlan('kit:spring', k, Math.random) : springPlan(); };
 const springPlan = (): Plan => ({ name: 'zone:spring', wet: 0, layers: [{ clip: 'water-gurgle', gain: 0.32, rate: 1.1, at: 0, attack: 0.2, hold: 0, release: 0.3, loop: true }, { clip: 'y-life', gain: 0.16, rate: 1, at: 0, attack: 0.2, hold: 0, release: 0.3, loop: true }] });
-export const composeSparkField = (): Plan => ({ name: 'zone:spark', wet: 0, layers: [{ clip: 'y-buzz', gain: 0.4, rate: 1.2, at: 0, attack: 0.1, hold: 0, release: 0.2, loop: true }] });
+export const composeSparkField = (): Plan => ({ name: 'zone:spark', wet: 0, layers: [{ clip: 'y-arc-sparks', gain: 0.42, rate: 0.8, at: 0, attack: 0.04, hold: 0, release: 0.2, loop: true }] });
 
 /**
  * The battery's well overloading, heard as it builds before the burst. A drone that

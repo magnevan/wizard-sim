@@ -24,7 +24,7 @@ The scenario-change rows also run when switching rooms in a running game. A room
 ## Next
 - [ ] Measure in a visible browser window, first visit and reload: the numbers so far are headless with a cold shader cache. The user can read their own from F4 Stats or the console.
 - [ ] Build 5.4 s and batch 1.6 s on every warm boot. Baking buildings was rejected on size (the opening's geometry is about 119 MB); meshing itself is 35% faster. Next: `weld`, a worker for meshing, batches.
-- [ ] Cold cache (a first visit, or after Chrome updates): cut the number and weight of programs. `npm run audit:shaders` lists them: the court has 260, 3.3 MB of them 30 standard-material variants (about 109 KB each, mostly the kit's own patched floors, stone and building surfaces), 182 effect programs (about 8 KB, one per effect), 24 that no live material uses. Next: find more variants that differ only in a uniform; effects the first minute never uses compiled after play begins; the unused 24.
+- [ ] Cold cache (a first visit, or after Chrome updates): cut the number and weight of programs. `npm run audit:shaders` lists them: the court has 258 and the opening 320, 3.3 MB of them 30 standard-material variants (about 109 KB each, mostly the kit's own patched floors, stone and building surfaces), 182 effect programs (about 8 KB, one per effect), 24 that no live material uses. Next: the remaining standard variants differ in real code (stone style, bake mode), so merging needs the stone style as a uniform; effects the first minute never uses compiled after play begins; the unused 24.
 - [ ] Why the world's 143 materials take 9 s to report ready from a warm cache.
 - [ ] The cold room switch's fetch (12 to 14 s against 1.2 s warm): explain.
 - [ ] Decide on the rehearsal from the numbers: keep, skip in dev, or spread over frames after play begins. The cost is a possible first-cast hitch, and weapons and guards are not warmed by it anyway.
@@ -36,5 +36,5 @@ The scenario-change rows also run when switching rooms in a running game. A room
 - [x] Stage timing in the console, F4 Stats and `check:loading`.
 - [x] First run with and without `?norehearse=1` on the laptop GPU: the rehearsal is 18 s of an 88 s cold boot.
 - [x] [#219](https://github.com/magnevan/wizard-sim/issues/219): bake rejected on size, `geometry()` meshing 6.4 s to 4.2 s, output identical ([code/2026-12-20-building-mesh-speed](../decisions/code/2026-12-20-building-mesh-speed.md)).
-- [x] Shader audit; floors share one program whatever their texture size, court 267 to 260 programs ([code/2026-12-20-floor-program-key](../decisions/code/2026-12-20-floor-program-key.md)).
+- [x] Shader audit; floors and stone rims share programs whatever their texture size or rim, court 267 to 258 programs ([code/2026-12-20-floor-program-key](../decisions/code/2026-12-20-floor-program-key.md)).
 - [x] Shader warm-up stall rule ([code/2026-12-20-warm-stall](../decisions/code/2026-12-20-warm-stall.md)).

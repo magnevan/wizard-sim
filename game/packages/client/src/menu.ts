@@ -13,7 +13,7 @@
  * The Multiplayer section drives the same lobby as the Co-op panel (net/netplay.ts), through its
  * lobbyView() and its host / join / start / leave calls; nothing about the netcode lives here.
  */
-import { KINDS, SCENARIOS, checkpointsOf, isPlayable, scenarioById, type Scenario } from './scenarios';
+import { KINDS, OFFERED, checkpointsOf, isPlayable, scenarioById, type Scenario } from './scenarios';
 import { loadSave } from './saves';
 import type { PartyState } from '@wizard-sim/sim';
 import { escAction, keyToNav, menuScenarioKey, navigate, padMenuKeys, type NavItem, type NavKey, type NavState } from './menu-nav';
@@ -278,7 +278,7 @@ export class EscMenu {
         });
       }
       for (const { kind, title } of KINDS) {
-        const group = SCENARIOS.filter((s) => s.kind === kind);
+        const group = OFFERED.filter((s) => s.kind === kind);
         if (!group.length) continue;
         out.push({ text: title.toUpperCase(), col: COL.gold });
         for (const s of group) {

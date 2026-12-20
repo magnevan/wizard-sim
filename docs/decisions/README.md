@@ -92,6 +92,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Menus, UI and onboarding
 
+- 2026-12-20 · [The grey walk leaves the pickers, and the opening gets checkpoints; the infirmary scenario stays for now](design/2026-12-20-scenario-cleanup-opening-checkpoints.md)
 - 2026-12-13 · [The help panel comes back in 3D, with one live preview](design/2026-12-13-help-panel-3d.md)
 - 2026-12-13 · [Spell text is written plainly, effect first, for the player](design/2026-12-13-plain-spell-text.md) · *proposed*
 - 2026-11-12 · [Lesson prompts are keys drawn as pictures, with a few words over them](design/2026-11-12-key-prompts-as-pictures.md)
@@ -240,6 +241,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Client and UI
 
+- 2026-12-20 · [A bare address opens a dev landing page; the game loads only when the URL names something](code/2026-12-20-bare-url-landing-page.md)
 - 2026-12-12 · [The report box's stand-in keeps what is typed while the box loads](code/2026-12-12-report-type-ahead.md)
 
 ### Content pipeline

@@ -111,6 +111,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-21 · [Concentration and Bindings are derived from what stands, not stored as pools](code/2026-12-21-concentration-and-bindings.md)
 - 2026-12-21 · [Disruption: Arcane acts on held magic by amounts, and Expose is gone](code/2026-12-21-disruption.md)
 - 2026-12-21 · [Lightning in rule set D: one jump picker, the wettest then the nearest](code/2026-12-21-lightning-d.md)
+- 2026-12-21 · [Self rings stand twice as far out; the burst stretches further](code/2026-12-21-self-ring-and-burst-reach.md)
 - 2026-12-21 · [The Shield rework: general and specific wards, coats as ammunition, the charged wall, the hedge](code/2026-12-21-shield-rework.md)
 - 2026-12-21 · [The spell pass in the game: swapped Shift casts, friendly auras, the plain blade, spell shaping as a technique](code/2026-12-21-spell-pass-d.md)
 - 2026-12-21 · [Water's states: ice is matter, steam hides, water moves between states](code/2026-12-21-water-states.md)
@@ -257,6 +258,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Client and UI
 
+- 2026-12-21 · [HUD delta cues, Binding order and the HUD's rebind entry](code/2026-12-21-hud-delta-cues.md)
 - 2026-12-21 · [The painted HUD is DOM over the view, and rune keys are a client-side map](code/2026-12-21-painted-hud-dom.md)
 - 2026-12-20 · [A bare address opens a dev landing page; the game loads only when the URL names something](code/2026-12-20-bare-url-landing-page.md)
 - 2026-12-12 · [The report box's stand-in keeps what is typed while the box loads](code/2026-12-12-report-type-ahead.md)
@@ -300,6 +302,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Tools, checks and tests
 
 - 2026-12-21 · [Generated files are kept as-is in a merge and rebuilt by one command](code/2026-12-21-regen-after-merge.md)
+- 2026-12-21 · [The warm render server drops the old page before a reload and survives a crashed page](code/2026-12-21-warm-render-reload.md)
 - 2026-12-17 · [One draw per still](code/2026-12-17-one-draw-stills.md)
 - 2026-12-17 · [Warm render server, two-draw stills, draft and subset renders](code/2026-12-17-warm-render-server.md)
 - 2026-12-16 · [Keeping the laptop's disk from filling: slim worktrees, no saved renders, render slots, gc by hand](code/2026-12-16-disk-budget.md)

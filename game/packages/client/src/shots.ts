@@ -112,6 +112,8 @@ export function shotNamed(name: string): Shot | undefined { return SHOTS[name]; 
 function hudShot(w: World, gob: [number, number][]): void {
   const b = w.bodies, s = w.seats;
   b.hp[0] = b.maxHp[0] * 0.55; b.burn[0] = 120; b.burnPool[0] = 18;
+  // the casting styles' bars: Concentration spent, a conjured weapon and an aura held, one Binding coming back
+  s.conc[0] = 62; s.weapon[0] = elementId('fire'); s.weaponUses[0] = 4; s.aura[0] = 600; s.bindCool[0] = 150; s.bindHeld[0] = 2;
   s.phase[0] = PHASE.idle; s.queue[0] = elementId('water'); s.queue[1] = elementId('cold'); s.queueLen[0] = 2;
   let k = 0;
   for (let i = MAX_SEATS; i < b.kind.length && k < gob.length; i++) {

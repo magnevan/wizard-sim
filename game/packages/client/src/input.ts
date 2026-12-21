@@ -5,13 +5,13 @@
  * Bindings follow the skeleton and the Atlas: hold LMB to walk toward the cursor; RMB Force (hold to
  * channel or charge); Shift+RMB Place (drag to draw); Space Self; Shift+LMB Weapon (the burst on release, the ring aimed
  * at yourself); X Use;
- * element keys from the rules (Q W E R / A S D F G); Esc clears the queue. With an empty queue Esc
+ * element keys from rune-keys.ts (Q W E R / A S D F G by default, swappable in the menu); Esc clears the queue. With an empty queue Esc
  * opens the menu instead: menu.ts catches that press before it gets here (menu-nav.ts escAction).
  */
-import { rules, type Element } from '@wizard-sim/rules';
 import { AIM_UNIT, BTN, elementId, quantize, type PlayerInput, type World } from '@wizard-sim/sim';
 import type { ViewCamera } from './game-view';
 import { liftAtWorld } from './art/heights';
+import { runeKeys } from './rune-keys';
 
 export class KeyboardMouse {
   private presses: number[] = [];
@@ -25,14 +25,13 @@ export class KeyboardMouse {
   private sy = 0;
   /** Use was tapped since the last tick: a tap between two ticks still counts. */
   private tapUse = false;
-  private keyToElement = new Map<string, number>();
 
   constructor(target: HTMLElement, private camera: ViewCamera) {
-    for (const el of rules.BASE) this.keyToElement.set('Key' + rules.ELEMENTS[el as Element].key, elementId(el));
     addEventListener('keydown', (e) => {
       if (e.repeat) return;
-      const id = this.keyToElement.get(e.code);
-      if (id) this.presses.push(id);
+      // the rune on this key (rune-keys.ts: the player may have swapped them)
+      const el = /^Key[A-Z]$/.test(e.code) ? runeKeys.elementAt(e.code.slice(3)) : undefined;
+      if (el) this.presses.push(elementId(el));
       if (e.code === 'Escape') { this.held |= BTN.clear; this.tapClear = true; }
       if (e.code === 'Space') this.held |= BTN.self;
       if (e.code === 'KeyX') { this.held |= BTN.use; this.tapUse = true; }

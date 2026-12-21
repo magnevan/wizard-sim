@@ -20,6 +20,8 @@ import { escAction, keyToNav, menuScenarioKey, navigate, padMenuKeys, type NavIt
 import { readPad, type PadState } from './gamepad';
 import type { LobbyView, NetPlay } from './net/netplay';
 import * as X from './art/px';
+import { RebindScreen } from './rebind-screen';
+import { runeKeys } from './rune-keys';
 
 /** What the menu needs from the game (main3d.ts fills it in). */
 export interface MenuHost {
@@ -53,7 +55,7 @@ const COL = {
 /** The key reference (docs/current-state/controls.md; gamepad.ts). Header rows have no key. */
 const CONTROLS: [string, string][] = [
   ['', 'Runes'],
-  ['Q W E R', 'Water Life Shield Cold'],
+  ['Q W E R', 'Water Life Shield Cold (swap them: Rebind runes)'],
   ['A S D F G', 'Lightning Arcane Sigil Fire Earth'],
   ['Esc', 'Clear the queue (empty: this menu)'],
   ['', 'Casting (runes queued)'],
@@ -119,6 +121,8 @@ export class EscMenu {
   private hits: { x: number; y: number; w: number; h: number; tab?: number; item?: number }[] = [];
   private panel = { x: 0, y: 0, w: 0, h: 0 };
   private items: Item[] = [];
+  /** The paused screen for swapping runes between keys (rebind-screen.ts), opened from Controls. */
+  private rebind = new RebindScreen();
 
   constructor(private host: MenuHost, private readPads: (i: number) => PadState | null = readPad) {
     const c = document.createElement('canvas');
@@ -152,6 +156,7 @@ export class EscMenu {
   hide(): void {
     if (!this.open) return;
     this.open = false;
+    this.rebind.dismiss();
     this.cvs.style.display = 'none';
     this.host.onToggle(false);
   }
@@ -170,7 +175,7 @@ export class EscMenu {
         else if (this.open) this.press(key);
       }
     }
-    if (!this.open) return;
+    if (!this.open || this.rebind.isOpen) return;
     if (this.dirty || now - this.lastDraw > 250) { this.draw(now); this.lastDraw = now; this.dirty = false; }
   }
 
@@ -178,6 +183,12 @@ export class EscMenu {
 
   private onKey(e: KeyboardEvent): void {
     const stop = () => { e.stopImmediatePropagation(); e.preventDefault(); };
+    if (this.open && this.rebind.isOpen) { // the rebind screen keeps every key but the browser's; Esc lets go of a held rune, then goes back
+      if (/^F(5|11|12)$/.test(e.code) || e.ctrlKey || e.metaKey) { e.stopImmediatePropagation(); return; }
+      stop();
+      if (e.code === 'Escape' && !e.repeat && !this.rebind.cancel()) this.rebind.close();
+      return;
+    }
     if (e.code === 'Escape') {
       if (e.repeat) { if (this.open) stop(); return; }
       const a = escAction(this.open, this.host.queued());
@@ -305,9 +316,17 @@ export class EscMenu {
       return out;
     }
     if (section === 'Multiplayer') return net ? this.lobbyBlocks(net, net.lobbyView()) : [{ text: 'Online play is not available on this page.', col: COL.sub }];
-    if (section === 'Controls') return [];
+    if (section === 'Controls') {
+      return [{ item: { label: 'Rebind runes', blurb: 'Drag a rune onto another key to swap them. Kept in this browser.', tag: runeKeys.isDefault() ? 'DEFAULT' : 'CHANGED', tagCol: runeKeys.isDefault() ? COL.dim : COL.gold, enabled: true, act: () => this.openRebind() } }];
+    }
     // Settings
     return this.host.settings.map((s) => ({ item: { label: s.label, blurb: s.blurb, tag: `< ${s.value()} >`, tagCol: COL.gold, enabled: true, adjustable: true, adjust: (by) => s.adjust(by), act: () => s.adjust(1) } }));
+  }
+
+  /** Swaps the menu for the rebind screen; closing it brings the menu back on Controls. */
+  private openRebind(): void {
+    this.cvs.style.display = 'none';
+    this.rebind.open(() => { this.cvs.style.display = 'block'; this.dirty = true; });
   }
 
   private lobbyBlocks(net: NetPlay, v: LobbyView): Block[] {
@@ -405,8 +424,7 @@ export class EscMenu {
     const cx0 = tx + tw + 10, cw = px0 + pw - 6 - cx0, cy0 = py0 + 25, cyMax = py0 + ph - 15;
     c.save();
     c.beginPath(); c.rect(cx0 - 2, cy0 - 2, cw + 4, cyMax - cy0 + 2); c.clip();
-    if (section === 'Controls') this.drawControls(c, cx0, cy0, cw, cyMax);
-    else {
+    {
       let y = cy0, n = 0;
       const chars = Math.max(8, Math.floor(cw / 4));
       for (const b of blocks) {
@@ -430,6 +448,7 @@ export class EscMenu {
         this.hits.push({ x: cx0 - 2, y, w: cw + 4, h, item: idx });
         y += h + 3;
       }
+      if (section === 'Controls') this.drawControls(c, cx0, y + 3, cw, cyMax);
     }
     c.restore();
 

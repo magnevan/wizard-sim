@@ -4,19 +4,20 @@
  * stays crisp in whole art pixels (screen height / 270, rounded down).
  *
  * Back to front: the marks attached to the world (hud-marks.ts: health bars, numbers, the rally ring), the arrows at the
- * edge to what's off screen (edge-marks-core.ts), and the rune HUD's canvases (hud-core.ts: the bar, the queue and spell
- * chips, the wave strip or a mode's banner, Survive's power-ups and run-over card).
+ * edge to what's off screen (edge-marks-core.ts), and the HUD's canvases (hud-core.ts: the wave strip or a mode's banner,
+ * Survive's power-ups and run-over card, the device bar). The painted HUD (painted-hud.ts) is DOM over all of it.
  */
 import * as THREE from 'three';
 import type { World } from '@wizard-sim/sim';
 import * as X from '../art/px';
 import { HudCore } from '../hud-core';
+import { PaintedHud } from '../painted-hud';
 import { EdgeMarksCore, type EdgeCamera, type RectSink } from '../edge-marks-core';
 import { HudMarks } from './hud-marks';
 import type { Camera3D } from './camera3d';
 import type { RuneFlight } from './fx/infusion';
 
-/** HUD px the rune HUD takes at the bottom of the view: the edge arrows keep above it. */
+/** HUD px the pixel bar takes at the bottom of the view while a defence is driven (the painted HUD sets its own): the edge arrows keep above it. */
 const HUD_H = 74;
 /** The height (u) off-screen arrows aim at: a body's middle. */
 const AIM_H = 1.3;
@@ -27,6 +28,9 @@ export class Hud3D {
   /** The rune HUD; its seat is the local player's. */
   readonly core = new HudCore(0);
   readonly marks = new HudMarks();
+  /** The painted rune keyboard, health, Concentration and Bindings (DOM over the view). */
+  readonly paint: PaintedHud;
+  private paintBox = { x: 0, y: 0, w: 0, h: 0 };
   private edges = new EdgeMarksCore();
   private art = X.canvas(1, 1);
   private out: CanvasRenderingContext2D;
@@ -49,6 +53,9 @@ export class Hud3D {
   constructor(private canvas: HTMLCanvasElement) {
     this.out = canvas.getContext('2d')!;
     canvas.style.imageRendering = 'pixelated';
+    this.paint = new PaintedHud(canvas.parentElement!);
+    this.core.capCentre = (id) => { const p = this.paint.capCentre(id); return p ? { x: p.x / this.base, y: p.y / this.base } : null; };
+    this.core.paintRect = () => { const r = this.paint.rect, k = this.base; return { x: r.x / k, y: r.y / k, w: r.w / k, h: r.h / k, shown: r.shown }; };
   }
 
   set seat(s: number) { this.core.seat = s; }
@@ -61,6 +68,7 @@ export class Hud3D {
     this.hudW = Math.ceil(screenW / this.base); this.hudH = Math.ceil(screenH / this.base);
     this.art.c.width = this.hudW; this.art.c.height = this.hudH;
     this.art.x.imageSmoothingEnabled = false; this.art.x._fs = null;
+    this.paintBox = this.paint.resize(screenW, screenH);
   }
 
   /** After each shown sim step: its events (dry runes, casts, hits). */
@@ -88,11 +96,12 @@ export class Hud3D {
     this.marks.draw(c, w, { at, toHud }, t, ct);
     const edgeCam: EdgeCamera = {
       following: true, base: k, aimLift: 0,
-      playRect: () => ({ x0: 0, y0: 0, x1: this.sw, y1: this.sh - HUD_H * k }),
+      playRect: () => ({ x0: 0, y0: 0, x1: this.sw, y1: this.sh - (this.core.layers.bar.visible || !this.paint.rect.shown ? HUD_H * k : this.paintBox.h) }),
       viewToScreen: (x, y) => { const g = ground(x, y); return this.project(cam, g.x, g.y + AIM_H, g.z, true); },
     };
     this.edges.draw(w, edgeCam, ct, at, this.sink);
     this.core.draw(w, t, this.hudW, this.hudH);
+    this.paint.update(w, t, this.core);
     const L = this.core.layers;
     for (const l of [L.top, L.bar, L.perks, L.over]) { if (l.visible) c.drawImage(l.c, l.x, l.y); l.dirty = false; }
     this.drawRune(c, t, toHud);

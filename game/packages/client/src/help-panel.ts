@@ -27,6 +27,7 @@ import { clip, helpModel, wrap, type HandsState, type HelpModel, type HelpRow, t
 import { Preview3D, type Setup } from './help-preview3d';
 import { topBarAdd } from './panel-bar';
 import { PAD, type PadSeats } from './gamepad';
+import { runeKeys } from './rune-keys';
 import type { View3D } from './view3d/view3d';
 
 const clean = X.fontText;
@@ -331,7 +332,7 @@ export class HelpPanel {
       m.queue.forEach((el, k) => {
         if (k) { X.text(c, '+', x, y + 1, COL.faint); x += 5; }
         X.icon(c, el, x, y, X.EL[el][2]); x += 8;
-        X.text(c, rules.ELEMENTS[el].key, x, y + 1, COL.white); x += 6;
+        X.text(c, runeKeys.keyOf(el), x, y + 1, COL.white); x += 6;
       });
     } else {
       X.text(c, 'NOTHING QUEUED: YOUR HANDS', 4, y + 1, COL.dim);
@@ -341,7 +342,7 @@ export class HelpPanel {
     LEGEND.forEach((el, k) => {
       const lx = 4 + k * 20;
       X.icon(c, el, lx, 29, X.EL[el][2]);
-      X.text(c, rules.ELEMENTS[el].key, lx + 9, 30, COL.dim);
+      X.text(c, runeKeys.keyOf(el), lx + 9, 30, COL.dim);
     });
     X.rect(c, 3, HEAD - 3, PW - 6, 1, COL.hi);
 

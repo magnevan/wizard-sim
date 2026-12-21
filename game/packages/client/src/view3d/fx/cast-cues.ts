@@ -23,14 +23,14 @@ const STAR = 0, DOT = 1;
 
 const VERT = /* glsl */ `
 attribute vec4 aColor;
-attribute vec4 aData;   // uv, shade kind, seed
+attribute vec3 aData;   // uv, shade kind
 varying vec4 vColor;
-varying vec4 vData;
+varying vec3 vData;
 void main() { vColor = aColor; vData = aData; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
 
 const FRAG = /* glsl */ `
 varying vec4 vColor;   // rgb (linear), strength
-varying vec4 vData;
+varying vec3 vData;
 void main() {
   vec2 p = vData.xy;
   float k = vData.z, s = vColor.a;
@@ -115,28 +115,28 @@ export class CastCues {
     const h = this.heightAt(bx, by) + SPARK_H + age * 0.35;
     const x = bx + this.right.x * 0.55, z = by + this.right.z * 0.55;
     const fade = 1 - clamp01((k - 0.75) / 0.25);
-    this.sprite([x, h, z], size, VIOLET, fade, STAR, 0, age * 0.5);
-    this.sprite([x, h, z], size * 0.6, VIOLET, fade, DOT, 0);   // a deep violet bloom, so it reads at the game's zoom on pale stone
-    this.sprite([x, h, z], size * 0.35, LILAC, fade * 0.8, STAR, 0, Math.PI / 4);
+    this.sprite([x, h, z], size, VIOLET, fade, STAR, age * 0.5);
+    this.sprite([x, h, z], size * 0.6, VIOLET, fade, DOT);   // a deep violet bloom, so it reads at the game's zoom on pale stone
+    this.sprite([x, h, z], size * 0.35, LILAC, fade * 0.8, STAR, Math.PI / 4);
     for (let i = 0; i < 5; i++) {
       const r = (n: number) => hash(c.tick + i * 31, c.who * 7 + n);
       const a = r(1) * Math.PI * 2, out = 0.25 + (0.6 + r(2) * 0.7) * (1 - (1 - clamp01(age / 0.5)) ** 2);
       const u = Math.cos(a) * out, v = Math.sin(a) * out * 0.8 - age * age * 0.9;
       const p: V3 = [x + this.right.x * u + this.up.x * v, h + this.up.y * v, z + this.right.z * u + this.up.z * v];
-      this.sprite(p, 0.13 * (1 - k) + 0.03, LILAC, 1 - k, i % 2 ? DOT : STAR, i);
+      this.sprite(p, 0.13 * (1 - k) + 0.03, LILAC, 1 - k, i % 2 ? DOT : STAR);
     }
     lights?.add(x, h, z, 0x9b4dff, 1.4 * fade * Math.min(1, age / 0.1), 4);
   }
 
   /** A camera-facing quad of half-size r at p, turned `rot` on screen. */
-  private sprite(p: V3, r: number, c: RGB, a: number, shade: number, seed: number, rot = 0): void {
+  private sprite(p: V3, r: number, c: RGB, a: number, shade: number, rot = 0): void {
     if (r <= 0 || a <= 0) return;
     const base = this.P.length / 3, ca = Math.cos(rot) * r, sa = Math.sin(rot) * r, R = this.right, U = this.up;
     for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       const x = u * ca - v * sa, y = u * sa + v * ca;
       this.P.push(p[0] + R.x * x + U.x * y, p[1] + R.y * x + U.y * y, p[2] + R.z * x + U.z * y);
       this.C.push(c[0], c[1], c[2], a);
-      this.D.push(u, v, shade, seed);
+      this.D.push(u, v, shade);
     }
     this.I.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
@@ -149,7 +149,7 @@ export class CastCues {
       this.geo.dispose();
       this.geo.setAttribute('position', dyn(new Float32Array(this.cap * 3), 3));
       this.geo.setAttribute('aColor', dyn(new Float32Array(this.cap * 4), 4));
-      this.geo.setAttribute('aData', dyn(new Float32Array(this.cap * 4), 4));
+      this.geo.setAttribute('aData', dyn(new Float32Array(this.cap * 3), 3));
       this.geo.setIndex(dyn(new Uint32Array(this.cap * 2), 1));
     }
     for (const [name, data] of [['position', this.P], ['aColor', this.C], ['aData', this.D]] as const) {

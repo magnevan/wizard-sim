@@ -16,4 +16,4 @@ topic: Tools, checks and tests
 - `merge=union` or `-merge`: union interleaves JSON lines into invalid files, and `-merge` stops the merge on every generated file.
 - Regenerating inside the driver: it runs per file, before the sources are fully merged.
 
-**Not covered.** GitHub's merge button ignores drivers. A PR that shows a conflict is merged with main locally, then regenerated. Since #360 `.github/workflows/regen-check.yml` runs the full regen on PRs that touch the pipeline sources or generated files and fails on any diff (about 10 min, so not on every PR). A PR that changes neither stays unchecked.
+**Not covered.** GitHub's merge button ignores drivers. A PR that shows a conflict is merged with main locally, then regenerated. Since #360 `.github/workflows/regen-check.yml` runs the full regen on PRs that touch the pipeline sources or generated files and fails on any diff (about 10 min, so not on every PR; stone layouts depend on scipy and Pillow, pinned in the workflow). A PR that changes neither stays unchecked.

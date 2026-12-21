@@ -158,4 +158,6 @@ export async function unpackSnap(b64: string, cap = MAX_SNAP_BYTES): Promise<Sna
 }
 
 /** Does a snapshot fit a world whose own snapshot is `like` (same buffers, same sizes)? */
-export const snapFits = (s: Snapshot, like: Snapshot): boolean => s.length === like.length && s.every((b, i) => b.byteLength === like[i].byteLength);
+export const snapFits = (s: Snapshot, like: Snapshot): boolean => s.length === like.length && s.every((b, i) => i === s.length - 1 ? b.byteLength >= 8 && like[i].byteLength >= 8 && cells(b) === cells(like[i]) : b.byteLength === like[i].byteLength);
+/** The floor's cell count, first word of a snapshot's last entry (the live floor cells: its length varies). */
+const cells = (b: Uint8Array): number => new DataView(b.buffer, b.byteOffset, b.byteLength).getUint32(0, true);

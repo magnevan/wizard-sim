@@ -27,6 +27,7 @@ import { len } from './geom';
 import { BTN, type PlayerInput } from './input';
 import { nextInt } from './rng';
 import { snapshot } from './state';
+import { decodeSurf } from './surf-state';
 import { poolCap } from './structures';
 import { atan2Turns } from './trig';
 import {
@@ -352,6 +353,7 @@ export function restartRun(w: World): void {
   fresh.run!.state[2] = w.run!.state[2] + 1;
   const src = snapshot(fresh), dst = buffers(w);
   for (let k = 0; k < dst.length; k++) new Uint8Array(dst[k].buffer, dst[k].byteOffset, dst[k].byteLength).set(src[k]);
+  decodeSurf(w, src[dst.length]);
   w.events.push({ tick: w.clock[0], kind: 'cast', who: -1, x: 0, y: 0, ev: EV.newRun, text: 'New run' });
 }
 

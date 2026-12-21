@@ -59,6 +59,8 @@ const SHOTS: Record<string, Shot> = {
   // down to the infirmary, and the infirmary's north gate
   'opening-gate': { room: 'opening', wiz: [[412, 252], [414, 253]], gob: [], face: 0 },
   'opening-road': { room: 'opening', wiz: [[572, 262], [574, 263]], gob: [], face: 0.25 },
+  // the infirmary's well in the one world (&at=infirmary-free for after)
+  'opening-well': { room: 'opening', wiz: [[567, 320], [573, 320.5]], gob: [], face: 0.75 },
   'opening-infirmary': { room: 'opening', wiz: [[570, 292], [572, 293]], gob: [], face: 0.25 },
   // the start court and the drill yard set into the one world: the court's bench, and the yard's arrival on its rim
   'opening-start': { room: 'opening', wiz: [[342, 168], [344, 169]], gob: [], face: 0.25 },

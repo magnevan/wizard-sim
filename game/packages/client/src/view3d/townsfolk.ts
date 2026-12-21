@@ -55,6 +55,11 @@ const FOLK: Record<string, Person[]> = {
     { slug: 'guard', at: 'road-lamp-4', move: 'wave', along: 1.6, turn: Math.PI / 2, from: 1 },
   ],
 };
+// the one world has the infirmary's scene set into it, its pieces named `infirmary.<src>` (tools/kit/compose.py)
+FOLK.opening = FOLK.infirmary.map((p) => ({ ...p, at: `infirmary.${p.at}` }));
+
+/** How far from what the camera looks at people are drawn, in heights of the view (Camera3D.viewH): past the screen's corners, and their shadows. */
+const REACH = 2;
 
 interface Shown { p: Person; inst: Inst; holder: THREE.Group; face: number }
 
@@ -86,10 +91,16 @@ export class Townsfolk {
     }
   }
 
-  /** Pose everyone for this moment (s, the page's clock); people whose model hasn't loaded yet join when it has. */
-  update(now: number): void {
+  /**
+   * Pose everyone near the view for this moment (s, the page's clock); people whose model hasn't loaded yet join when it
+   * has. Those out of reach leave the scene, so a place across the map costs nothing. `at` is what the camera looks at.
+   */
+  update(now: number, at: { x: number; z: number }, viewH: number): void {
+    const reach2 = (REACH * viewH) ** 2, near = (x: number, z: number) => (x - at.x) ** 2 + (z - at.z) ** 2 < reach2;
     for (let k = this.waiting.length - 1; k >= 0; k--) {
-      const w = this.waiting[k], m = model(w.p.slug);
+      const w = this.waiting[k];
+      if (!near(w.x, w.z)) continue;
+      const m = model(w.p.slug);
       if (!m) continue;
       const inst = instance(w.p.slug, m, litLook);
       inst.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
@@ -97,11 +108,12 @@ export class Townsfolk {
       holder.position.set(w.x, w.y, w.z);
       holder.scale.setScalar(BODY_SCALE);
       holder.add(inst.root);
-      this.group.add(holder);
       this.shown.push({ p: w.p, inst, holder, face: w.face });
       this.waiting.splice(k, 1);
     }
     for (const s of this.shown) {
+      if (!near(s.holder.position.x, s.holder.position.z)) { s.holder.removeFromParent(); continue; }
+      if (!s.holder.parent) this.group.add(s.holder);
       const m = model(s.p.slug)!, dur = m.meta.clips[s.p.move]?.duration ?? 1;
       const t = s.p.hold ?? ((now + (s.p.from ?? 0)) % dur);
       s.holder.updateMatrixWorld(true);

@@ -13,6 +13,6 @@ topic: Sim and determinism
 
 **Rejected.** A `battery` room cut out of the world and joined by a gate: the user wants the opening seamless. Running the lesson from the start of the world: its goblins would stand at the stakes for the whole walk, and its script owns the encounter, so the dev panel's waves don't run in `#opening`.
 
-**Consequences.** The siteOf cache holds the last room asked about (the sim may not use a Map). The battery's lesson is the only one running in the one world; the yard's and the infirmary's wait for step 3 of [the streaming plan](../../explorations/2026-12-15-world-streaming.md).
+**Consequences.** The siteOf cache holds the last room asked about (the sim may not use a Map). The battery's lesson is the only one running in the one world; the yard's waits for step 3 of [the streaming plan](../../explorations/2026-12-15-world-streaming.md); the infirmary's [was added later](2026-12-21-infirmary-in-the-one-world.md).
 
 **Record.** [The battery plan](../../explorations/2026-12-15-battery-plan.md).

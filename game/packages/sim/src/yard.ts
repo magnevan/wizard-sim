@@ -1,8 +1,8 @@
 /**
  * The drill yard (docs/campaign/01-opening, beats 2 and 3): the crash course in fighting, as stations along one worn
- * path through a real place (the level: plan D, written by tools/place-plans/to_ldtk.py yard-d). Nothing is a gate but the last: each
+ * path through a real place (the level: plan D, written by tools/place-plans/to_ldtk.py yard-d). Nothing is a gate: each
  * station wakes as you walk up to it, its keys show while you're there and it isn't done, and you can always walk on
- * (a returning player gets through by walking). The way out north waits for a charged focus from the rack.
+ * (a returning player gets through by walking).
  *
  *   WALK     move (done once anyone has walked a few units from where they started)
  *   STRIKE   knock down the straw goblins in the lanes (they stand back up a while after)
@@ -10,24 +10,23 @@
  *   RETREAT  a hired soldier with a mallet slams; hop out of two
  *   PARRY    a soldier at the end of the lane shoots blunt bolts; send one back (a training buckler is yours there)
  *   HANDS    four straw goblins, animated, rush whoever steps into the ring; Sweep catches them all (again once cleared)
- *   FOCUS    Use at the rack: a focus charged from the academy's store, one Fire and one Sigil and no regen; the flame
- *            sword is the lesson (beat 3). Use again for a fresh charge.
- *   GATE     with a focus taken, the north gate: the party leaves for the battery (Mode.leaveTo).
+ *   FOCUS    at the rack: conjure the plain blade (Sigil alone, then the Weapon cast), with the limited Sigil you have
+ *            (route.ts). Done once anyone holds one.
  *
  * A station that acts on you (the slam, the bolts, the rush) waits until someone has stood in it for YARD.ready, so
  * you see it and its keys first. The sparring soldiers can't be beaten and never leave their station: with nobody there they wait at their spot
  * (EnemyRules.restAt). Nobody dies here: no encounter runs (enc.state[0] stays 0), so a wizard at 0 hp gets up whole
- * (effects.ts tickHealth), and lies still a moment first (below).
+ * (body-ticks.ts tickHealth), and lies still a moment first (below). In the opening's one world the yard is laid out as
+ * a wizard comes near (atYard), and shelters whoever is in it while the battery's fight runs (inYard).
  *
  * Spots are the level's Markers, by id: straw-0..3, heavy, heavy-ring, retreat, parry, parry-home, hands, hands-in-0..3,
- * focus, gate. Everything is state in w.yard and runs inside step(), so it rolls back and replays like the rest.
+ * focus, gate (the way in from the north road). Everything is state in w.yard and runs inside step(), so it rolls back and replays like the rest.
  */
 import { ARCH } from './archetypes';
 import { ARMS, SHAPES, T } from './config';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
 import { conjureGuard } from './guards';
-import { BTN, type PlayerInput } from './input';
 import { markerOf, type MarkerDef } from './room';
 import { spawnEnemy } from './spawn';
 import { EV, KIND, MAX_BODIES, MAX_SEATS, type World, type Yard } from './world';
@@ -49,14 +48,12 @@ export const YS = {
   hands: 4,
   /** STRIKE: ticks until the fallen straw goblins stand again (0: none down / not counting). */
   strikeT: 5,
-  /** 1: the party is leaving through the gate. */
-  leave: 6,
   /** Set up (the first tick lays the yard out). */
-  laid: 7,
+  laid: 6,
   /** Ticks someone has stood in the slam ring, the parry lane, the hands ring: a station acts only after YARD.ready. */
-  ringT: 8, laneT: 9, handsT: 10,
+  ringT: 7, laneT: 8, handsT: 9,
 } as const;
-const YS_LEN = 11;
+const YS_LEN = 10;
 /** What a body is to the yard. */
 export const YTAG = { none: 0, straw: 1, sack: 2, mallet: 3, bow: 4, goblin: 5 } as const;
 
@@ -73,14 +70,12 @@ export const YARD = {
   ring: 6, rearm: 10,
   /** s before knocked-down straw goblins stand again. */
   strikeBack: 12,
-  /** How near the rack Use takes a focus, and the gate the way out. */
-  reach: 2.2,
+  /** In the one world: the yard is laid out once a wizard is this near a station, and shelters those this near one. */
+  wake: 50, shelter: 35,
   /** s a wizard lies still after fainting. */
   faint: 1.5,
   /** The training buckler's guard HP, times a Mirror buckler's. */
   buckler: 4,
-  /** The charged focus: what it holds. */
-  focusFire: 1, focusSigil: 1,
   /**
    * s someone must stand in a station before it acts (the slam, the first bolt, the straw goblins' rush): you see
    * what it does and its keys first, and nothing happens to you just for walking past.
@@ -89,11 +84,19 @@ export const YARD = {
 } as const;
 
 export function newYard(): Yard {
-  return { state: new Int32Array(YS_LEN), tag: new Uint8Array(MAX_BODIES), focus: new Uint8Array(MAX_SEATS) };
+  return { state: new Int32Array(YS_LEN), tag: new Uint8Array(MAX_BODIES) };
 }
 
 /** A station's spot: the yard's own room names it `id`, the opening's one world `yard--id` (tools/kit/compose.py). */
-const at = (w: World, id: string): MarkerDef | undefined => markerOf(w.def, id) ?? markerOf(w.def, `yard--${id}`);
+export const yardMarker = (w: World, id: string): MarkerDef | undefined => markerOf(w.def, `yard--${id}`) ?? (w.def.id === 'yard' ? markerOf(w.def, id) : undefined);
+const at = yardMarker;
+/** The stations' markers, for how near the yard a wizard is. */
+const SPOTS = ['strike', 'heavy', 'retreat', 'parry', 'parry-home', 'hands', 'focus'] as const;
+const within = (w: World, i: number, r: number): boolean => SPOTS.some((id) => near(w, i, at(w, id), r));
+/** Is wizard i in the yard (no downing there)? */
+export const inYard = (w: World, i: number): boolean => within(w, i, YARD.shelter);
+/** Is anyone near enough to lay the yard out? */
+export const atYard = (w: World): boolean => wizards(w).some((i) => within(w, i, YARD.wake));
 const wizards = (w: World): number[] => {
   const out: number[] = [];
   for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && w.bodies.kind[s] === KIND.wizard) out.push(s);
@@ -128,18 +131,6 @@ function layOut(w: World): void {
   spawn(w, ARCH.brute, YTAG.mallet, at(w, 'retreat'), { hp: 99999, r: 0.45, dmg: 0.25, speed: 0.8 });
   spawn(w, ARCH.caster, YTAG.bow, at(w, 'parry-home'), { hp: 99999, r: 0.4, dmg: 0.25 });
   w.yard!.state[YS.laid] = 1;
-}
-
-/** The mode's buttons: Use at the rack takes a charged focus (a fresh one each time). */
-export function yardPress(w: World, inputs: readonly PlayerInput[]): void {
-  const y = w.yard!, s = w.seats, rack = at(w, 'focus');
-  for (const i of wizards(w)) {
-    const inp = inputs[i];
-    if (!inp || !(inp.buttons & ~s.prevButtons[i] & BTN.use) || !near(w, i, rack, YARD.reach)) continue;
-    y.focus[i] = 1;
-    s.runes[i * N_EL + EL.fire - 1] = YARD.focusFire;
-    w.events.push({ tick: w.clock[0], kind: 'burst', who: i, x: w.bodies.x[i], y: w.bodies.y[i], amount: 0.5, look: EL.fire, ev: EV.infuse, text: 'focus' });
-  }
 }
 
 /** Is wizard i in the parry lane (between the shooter's spot and where you stand, near its line)? */
@@ -208,9 +199,11 @@ export function tickYard(w: World): void {
 /** Last in the step, so the checks see every event of the tick. */
 export function lateYard(w: World): void {
   const y = w.yard!, st = y.state, b = w.bodies, ws = wizards(w);
+  if (!yardDone(w, YST.walk)) for (const i of ws) if (len(b.x[i] - w.def.starts[i][0], b.y[i] - w.def.starts[i][1]) > YARD.walked) finish(w, YST.walk);
+  if (!st[YS.laid]) return;
   for (const e of w.events) {
     // a wizard who fainted lies still a moment (they're already up at full hp)
-    if (e.kind === 'fizzle' && e.ev === EV.downed && e.who >= 0 && e.who < MAX_SEATS) b.down[e.who] = Math.max(b.down[e.who], T(YARD.faint));
+    if (e.kind === 'fizzle' && e.ev === EV.downed && e.who >= 0 && e.who < MAX_SEATS && inYard(w, e.who)) b.down[e.who] = Math.max(b.down[e.who], T(YARD.faint));
     // RETREAT: the mallet's slams that hit nobody, in a row
     if (e.kind === 'note' && e.ev === EV.slamDone && y.tag[e.who] === YTAG.mallet) st[YS.dodged] = e.amount === 1 ? 0 : st[YS.dodged] + 1;
     // PARRY: a bolt sent back
@@ -218,29 +211,28 @@ export function lateYard(w: World): void {
     // HEAVY: a Heavy is the staff's long shove (a 'strike' move with the Heavy's longer reach)
     if (e.kind === 'move' && e.text === 'strike' && e.who >= 0 && e.who < MAX_SEATS && (e.amount ?? 0) > (SHAPES.swingRange * (1 + ARMS.heavyReach)) / 2 && near(w, e.who, at(w, 'heavy'), YARD.near)) st[YS.heavy] = 1;
   }
-  if (!yardDone(w, YST.walk)) for (let i = 0; i < MAX_SEATS; i++) if (ws.includes(i) && len(b.x[i] - w.def.starts[i][0], b.y[i] - w.def.starts[i][1]) > YARD.walked) finish(w, YST.walk);
   if (!tagged(w, YTAG.straw).length) { finish(w, YST.strike); if (!st[YS.strikeT]) st[YS.strikeT] = T(YARD.strikeBack); }
   const sack = tagged(w, YTAG.sack)[0], ring = at(w, 'heavy-ring');
   if (st[YS.heavy] && sack !== undefined && ring && len(b.x[sack] - ring.x, b.y[sack] - ring.y) < YARD.ringR) finish(w, YST.heavy);
   if (st[YS.dodged] >= 2) finish(w, YST.retreat);
   if (st[YS.parried] >= 1) finish(w, YST.parry);
   if (st[YS.hands] === 1 && !tagged(w, YTAG.goblin).length) { st[YS.hands] = 2; finish(w, YST.hands); }
-  if (ws.some((i) => y.focus[i])) finish(w, YST.focus);
-  // GATE: with a focus taken, anyone at the gate takes everyone on
-  if (yardDone(w, YST.focus) && ws.some((i) => near(w, i, at(w, 'gate'), YARD.reach))) st[YS.leave] = 1;
+  // FOCUS: the plain blade is in someone's hand
+  if (ws.some((i) => w.seats.weapon[i] === EL.sigil && w.seats.weaponUses[i] > 0)) finish(w, YST.focus);
 }
 
-/** Seat i's most runes: the charged focus's, once taken; nothing before (melee only). */
-export function yardRuneMax(w: World, i: number, id: number): number {
-  if (!w.yard || i < 0 || i >= MAX_SEATS || !w.yard.focus[i]) return 0;
-  return id === EL.fire ? YARD.focusFire : id === EL.sigil ? YARD.focusSigil : 0;
+/** The party just inside the yard's way in (the one world's `yard` checkpoint). */
+export function toYardGate(w: World): void {
+  const gate = at(w, 'gate');
+  if (!gate) return;
+  for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) { w.bodies.x[i] = gate.x - 1.5 - Math.floor(i / 2) * 1.2; w.bodies.y[i] = gate.y - 0.6 + (i % 2) * 1.2; }
 }
 
 /** The yard's places to start from: the beginning, and at the rack with every lesson done. */
 export const YARD_CHECKPOINTS: readonly Checkpoint[] = [
   { id: 'start', name: 'Into the yard', apply: () => {} },
   {
-    id: 'focus', name: 'The charged focus',
+    id: 'focus', name: 'The rack',
     apply: (w) => {
       w.yard!.state[YS.done] = (1 << N_YST) - 1 & ~(1 << YST.focus);
       const rack = at(w, 'focus');

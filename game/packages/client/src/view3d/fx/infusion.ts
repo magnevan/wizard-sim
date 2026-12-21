@@ -11,7 +11,7 @@
  * the effect's own clock (`beatOf`): the world never waits.
  */
 import * as THREE from 'three';
-import { EL, EV, MAX_SEATS, KIND, type World } from '@wizard-sim/sim';
+import { EL, EV, MAX_SEATS, KIND, type World, infirmaryWell } from '@wizard-sim/sim';
 import * as X from '../../art/px';
 import { INF, REAL_END, beatOf } from '../../infusion-beats';
 import { HASH, NOISE } from './glsl';
@@ -380,7 +380,7 @@ export class Infusion {
     if ((!this.demo && !this.force) || !w.inf) return;
     const last = this.recs.items.at(-1), every = Math.max(this.demo, REAL_END + INF.stagger * 3);
     if (!this.force && last && t - last.tick / 60 < every) return;
-    const m = w.def.markers.find((k) => k.id === 'well');
+    const m = infirmaryWell(w.def);
     if (!m) return;
     const tick = Math.floor(t * 60);
     this.force = false;

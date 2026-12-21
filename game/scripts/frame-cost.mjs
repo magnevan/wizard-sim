@@ -201,8 +201,8 @@ if (failed) { console.log(`\n${failed} count(s) over budget (scripts/frame-cost.
 
 /**
  * In the page: each painted texture the client loaded (world/tex-ktx2.ts): its format, and bytes downloaded and held in
- * video memory, mips included. Headless Chrome with SwiftShader has no compressed formats, so the transcoder falls back to
- * RGBA8 there: scripts/textures-ktx2.mjs --report gives what a GPU with BC7/ASTC holds.
+ * video memory, mips included. Headless Chrome with SwiftShader reports BC7, so the sizes there are the packed ones;
+ * a GPU with no compressed format gets RGBA8 (scripts/textures-ktx2.mjs --report gives the packed sizes without a page).
  */
 function texturesOf() { return window.wizardSim.textures(); }
 /** The table of texturesOf, and its totals. */

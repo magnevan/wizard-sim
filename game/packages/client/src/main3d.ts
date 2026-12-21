@@ -515,9 +515,9 @@ async function boot(): Promise<void> {
   (window as unknown as { wizardSim: unknown }).wizardSim = {
     world, loads: loadTiming.loads, get recorder() { return recorder; }, tune, tools, stats, view, menu, audio, get net() { return net; }, perf, switchScenario, startWave: (n: number) => devStartWave(world, n, 1),
     // scripts/frame-cost.mjs --cost measures as the F7 panel's Measure cost does
+    costMeasure: { meanPm, onInRun, RUNS, RUN_FRAMES, SKIP },
     // scripts/frame-cost.mjs reports each painted texture's download and video memory (world/tex-ktx2.ts)
     textures: texStats,
-    costMeasure: { meanPm, onInRun, RUNS, RUN_FRAMES, SKIP },
     // scripts/frame-cost.mjs counts the work of n sim steps with nobody pressing anything (the world is put back after)
     workTake,
     measureWork: (yes: boolean) => { workHeld = yes; workCount(yes); },

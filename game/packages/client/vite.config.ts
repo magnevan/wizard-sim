@@ -117,11 +117,6 @@ function labRoot(): Plugin {
 }
 
 /**
- * The game's lockstep fingerprint: a hash over the sim, the rules and the net code, as text with LF line ends (so a
- * Windows checkout and the Linux deploy agree). Two pages may play one match only if theirs match (net/netplay.ts):
- * any change to how the world steps makes builds drift apart at the first input, which looks like a dropped link.
- */
-/**
  * The KTX2 transcoder (three's basis_transcoder.js + .wasm) at <base>basis/, where world/tex-ktx2.ts loads it: served in
  * dev, copied into dist on a build. It is three's own copy, so it can't drift from the loader.
  * why: code/2026-12-21-ktx2-textures
@@ -145,6 +140,11 @@ function basisTranscoder(): Plugin {
   };
 }
 
+/**
+ * The game's lockstep fingerprint: a hash over the sim, the rules and the net code, as text with LF line ends (so a
+ * Windows checkout and the Linux deploy agree). Two pages may play one match only if theirs match (net/netplay.ts):
+ * any change to how the world steps makes builds drift apart at the first input, which looks like a dropped link.
+ */
 function simBuild(): string {
   const h = createHash('sha1');
   const walk = (dir: string, rel: string): void => {

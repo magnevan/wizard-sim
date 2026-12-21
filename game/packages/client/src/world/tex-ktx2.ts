@@ -17,12 +17,14 @@ export interface TexStat {
   format: string;
   width: number;
   height: number;
-  /** Bytes fetched. */
+  /** Bytes fetched (a PNG's: from the browser's resource timing, 0 if it has dropped the entry). */
   download: number;
   /** Bytes in video memory, mips included. */
   gpu: number;
 }
 const stats = new Map<string, TexStat>();
+// (a PNG's size comes from resource timing, whose default buffer of 250 entries the kit's models and sounds fill first)
+if (typeof performance !== 'undefined') performance.setResourceTimingBufferSize?.(3000);
 /** Every texture loaded through here so far. */
 export const texStats = (): TexStat[] => [...stats.values()];
 
@@ -65,12 +67,9 @@ export async function loadPainted(name: string, url: string): Promise<THREE.Text
     download = buf.byteLength;
     t = await new Promise<THREE.Texture>((ok, no) => (ktx2() as unknown as { parse: (b: ArrayBuffer, f: (t: THREE.Texture) => void, e: (e: unknown) => void) => void }).parse(buf, ok, no));
   } else {
-    // (fetched here so its size is known; the picture is then decoded from the same bytes)
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`${url}: ${res.status}`);
-    const blob = await res.blob(), obj = URL.createObjectURL(blob);
-    download = blob.size;
-    try { t = await new THREE.TextureLoader().loadAsync(obj); } finally { URL.revokeObjectURL(obj); }
+    // (an <img> load, not fetch, so a PNG still loads from a file:// page; its size, where the browser keeps it, is the transfer)
+    t = await new THREE.TextureLoader().loadAsync(url);
+    download = (performance.getEntriesByName(new URL(url, location.href).href).pop() as PerformanceResourceTiming | undefined)?.encodedBodySize ?? 0;
   }
   const { width, height } = t.image as { width: number; height: number };
   stats.set(name, { name, format: FORMAT_NAMES[t.format] ?? `format ${t.format}`, width, height, download, gpu: gpuBytes(t) });

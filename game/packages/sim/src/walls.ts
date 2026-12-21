@@ -138,24 +138,65 @@ export function payloadDamage(els: Uint8Array, at: number, scale: number): numbe
   return Math.max(4, d) * scale;
 }
 
+/** Runes of coat in a force field's elements at slot `at` of `els` (every rune but Shield and Sigil): what its coat budget is made of. */
+export function coatRunes(els: Uint8Array, at: number): number {
+  let n = 0;
+  for (let id = 1; id <= N_EL; id++) if (id !== EL.shield && id !== EL.sigil) n += els[at * N_EL + id - 1];
+  return n;
+}
+
+/** How much magic a payload (els at `at`) hands a charged rock wall it hits: its plain damage at `scale`, nothing for a rock (anything with Earth in it is matter). */
+export function magicOf(els: Uint8Array, at: number, scale: number): number {
+  if (els[at * N_EL + EL.earth - 1]) return 0;
+  let d = 0;
+  for (let id = 1; id <= N_EL; id++) if (id !== EL.shield && id !== EL.sigil) d += DAMAGE[elementName(id)] * els[at * N_EL + id - 1];
+  return d * scale;
+}
+
+/** What rock wall segment k can hold of stored magic: STRUCT.chargePerArcane a rune of Arcane in it; 0 for any other wall. why: code/2026-12-21-shield-rework */
+export function chargeCap(w: World, k: number): number {
+  const wl = w.walls;
+  return wl.type[k] === WALL.rock && wl.owner[k] >= 0 ? wl.els[k * N_EL + EL.arcane - 1] * STRUCT.chargePerArcane : 0;
+}
+
+/** How full (0..1) the charged rock wall segment k is, for the view's glow; 0 for a wall that can't hold a charge. */
+export function chargeOf(w: World, k: number): number {
+  const cap = chargeCap(w, k);
+  return cap > 0 ? Math.min(1, w.walls.charge[k] / cap) : 0;
+}
+
+/** A coated force field's coat is spent: the segment is a plain barrier from now on (its coat's resistances, bites and lent elements go). */
+export function spendCoat(w: World, k: number): void {
+  const wl = w.walls;
+  wl.type[k] = WALL.barrier; wl.hp[k] = wl.maxHp[k] = 0;
+  const keep = wl.els[k * N_EL + EL.shield - 1];
+  wl.els.fill(0, k * N_EL, (k + 1) * N_EL);
+  wl.els[k * N_EL + EL.shield - 1] = keep;
+  w.events.push({ tick: w.clock[0], kind: 'burst', who: wl.owner[k], x: (wl.x1[k] + wl.x2[k]) / 2, y: (wl.y1[k] + wl.y2[k]) / 2, amount: 0.5, look: EL.shield, ev: EV.coatSpent });
+}
+
 /**
- * Damages wall k. `fire`: Fire runes in what hit it; Fire melts an ice wall (STRUCT.iceMelt). (px, py): where the blow
- * came from, for the view's note (EV.wallHit) at the nearest point of the wall; the wall's middle when not given.
- * `turned`: the shot was turned back. `disrupt`: the hit's disruption (disruptOf): a force field's holder loses that much more
- * Concentration (less an Arcane coat's share); rock and ice are matter and take none.
+ * Damages wall k. `fire`: Fire runes in what hit it; Fire melts an ice wall (STRUCT.iceMelt) and burns a hedge (STRUCT.hedgeBurn).
+ * (px, py): where the blow came from, for the view's note (EV.wallHit) at the nearest point of the wall; the wall's middle when
+ * not given. `disrupt`: the hit's disruption (disruptOf): a force field's holder loses that much more Concentration (less an Arcane
+ * coat's share); rock and ice are matter and take none. `magic`: the magic the blow carries (magicOf): a charged rock wall stores
+ * it, up to its cap, to burst later (structures.ts). A coated field's attacker is bitten by wallblow.ts batterWall.
  */
-export function damageWall(w: World, k: number, dmg: number, fire = 0, px = NaN, py = NaN, turned = false, disrupt = 0): void {
+export function damageWall(w: World, k: number, dmg: number, fire = 0, px = NaN, py = NaN, disrupt = 0, magic = 0): void {
   const wl = w.walls;
   if (k === TERRAIN_HIT || wl.owner[k] === TERRAIN) return; // the room's own rock doesn't break
   const at = px === px ? segT(px, py, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]) : 0.5;
-  w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.wallHit, who: k, x: wl.x1[k] + (wl.x2[k] - wl.x1[k]) * at, y: wl.y1[k] + (wl.y2[k] - wl.y1[k]) * at, amount: dmg, src: turned ? 1 : 0 });
+  w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.wallHit, who: k, x: wl.x1[k] + (wl.x2[k] - wl.x1[k]) * at, y: wl.y1[k] + (wl.y2[k] - wl.y1[k]) * at, amount: dmg, src: 0 });
   // a force field has no hp of its own: it is held by its caster's concentration, which the blow drains, and it gives
   // way whole when that runs out (structures.ts)
   if (!solidWall(wl.type[k])) { drainShield(w, wl.owner[k], CASTING.barrierBlow * dmg + DISRUPT.shield * disrupt / (1 + fieldPoints(w, k, EL.arcane))); return; }
-  wl.hp[k] -= wl.type[k] === WALL.ice && fire > 0 ? dmg * STRUCT.iceMelt : dmg;
+  const hedge = wl.type[k] === WALL.rock && wl.els[k * N_EL + EL.life - 1] > 0;
+  wl.hp[k] -= fire > 0 ? dmg * (wl.type[k] === WALL.ice ? STRUCT.iceMelt : hedge ? STRUCT.hedgeBurn : 1) : dmg;
+  const cap = magic > 0 ? chargeCap(w, k) : 0;
+  if (cap > 0) wl.charge[k] = Math.min(cap, wl.charge[k] + magic);
   if (wl.hp[k] <= 0) {
     w.events.push({ tick: w.clock[0], kind: 'burst', who: wl.owner[k], x: (wl.x1[k] + wl.x2[k]) / 2, y: (wl.y1[k] + wl.y2[k]) / 2, amount: 0.8, look: wl.type[k] === WALL.rock ? EL.earth : wl.type[k] === WALL.ice ? EL.ice : EL.shield, ev: EV.wallBreak });
-    wl.type[k] = WALL.none;
+    wl.type[k] = WALL.none; // a charge it held stays on the slot until structures.ts bursts it
   }
 }
 

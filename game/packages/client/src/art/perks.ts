@@ -30,7 +30,7 @@ export const PERKS: Record<number, PerkArt> = {
   [PU.shieldSigil]: { name: 'Shield and Sigil', rule: '+25 Concentration and +1 Binding', ramp: X.EL.shield, glyph: X.ICON.sigil },
   [PU.bedrock]: { name: 'Bedrock', rule: 'Your rock walls last twice as long', ramp: X.EL.earth, glyph: WALL },
   [PU.pyre]: { name: 'Pyre', rule: 'Foes you set burning explode on death', ramp: X.EL.fire, glyph: X.ICON.fire },
-  [PU.charm]: { name: 'Mirror charm', rule: 'A mirror ward regrows on you', ramp: X.EL.shield, glyph: MIRROR },
+  [PU.charm]: { name: 'Charm', rule: 'A ward regrows on you, softening all magic', ramp: X.EL.shield, glyph: MIRROR },
   [PU.clockwork]: { name: 'Clockwork', rule: 'Your turrets hold no Binding', ramp: X.EL.shield, glyph: GEAR },
   [PU.echo]: { name: 'Echo', rule: 'Next wave, every spell goes off twice', ramp: X.EL.sigil, glyph: ECHO },
   [PU.lingering]: { name: 'Lingering', rule: `What you place lasts ${Math.round((SIM_PERKS.lingerLife - 1) * 100)}% longer, ${Math.round((SIM_PERKS.lingerSize - 1) * 100)}% bigger`, ramp: X.EL.earth, glyph: LINGER },

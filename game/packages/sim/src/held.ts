@@ -25,7 +25,7 @@ export const HELD = { field: 1, ward: 2, turret: 3, glyph: 4, orbital: 5, weapon
 export function heldMagic(w: World, seat: number): [number, number][] {
   const s = w.seats, dv = w.devices, wl = w.walls, out: [number, number][] = [];
   for (let k = 0; k < MAX_WALLS; k++) if (wl.owner[k] === seat && (wl.type[k] === WALL.barrier || wl.type[k] === WALL.curtain)) out.push([HELD.field, k]);
-  for (let j = 0; j < MAX_SEATS; j++) if (s.wardBy[j] === seat && (s.ward[j] === WARD.ward || s.ward[j] === WARD.mirror)) out.push([HELD.ward, j]);
+  for (let j = 0; j < MAX_SEATS; j++) if (s.wardBy[j] === seat && (s.ward[j] === WARD.ward)) out.push([HELD.ward, j]);
   for (let k = 0; k < MAX_DEVICES; k++) {
     if (!dv.type[k] || dv.owner[k] !== seat) continue;
     out.push([dv.type[k] === DEVICE.turret ? HELD.turret : dv.type[k] === DEVICE.orbital ? HELD.orbital : HELD.glyph, k]);
@@ -52,7 +52,7 @@ export function holdsMagic(w: World, i: number): boolean {
 /** Does seat t hold something Siphon strips through `disruptSeat`: a ward, an aura or Haste, a conjured weapon, an imbue? */
 export function strippable(w: World, t: number): boolean {
   const s = w.seats;
-  return t >= 0 && t < MAX_SEATS && s.active[t] === 1 && (s.ward[t] === WARD.ward || s.ward[t] === WARD.mirror || s.aura[t] > 0 || (s.weapon[t] > 0 && s.weaponUses[t] > 0) || w.bodies.blessT[t] > 0);
+  return t >= 0 && t < MAX_SEATS && s.active[t] === 1 && (s.ward[t] === WARD.ward || s.aura[t] > 0 || (s.weapon[t] > 0 && s.weaponUses[t] > 0) || w.bodies.blessT[t] > 0);
 }
 
 /**
@@ -82,7 +82,7 @@ export function siphon(w: World, i: number, t: number): void {
 /** Is seat i opened (Sigil + Arcane aura on it)? Its regen, damage taken and disruption change, and no ward holds (OPENING). */
 export const opened = (w: World, i: number): boolean => i >= 0 && i < MAX_SEATS && w.seats.aura[i] > 0 && w.seats.auraEls[i * N_EL + EL.arcane - 1] > 0;
 
-/** Drops whatever ward seat t wears (an elemental or mirror ward, or stone armour). */
+/** Drops whatever ward seat t wears (a ward, or stone armour). */
 export const dropWard = (w: World, t: number): void => { w.seats.ward[t] = WARD.none; };
 
 /**
@@ -109,11 +109,11 @@ export function disruptSeat(w: World, t: number, d: number): number {
   const s = w.seats, b = w.bodies, strips = strippable(w, t);
   if (opened(w, t)) d *= OPENING.disrupt;
   // what there was to strip, in points of D, so Siphon never gains more than it took (a ward drains its holder, so it takes all of d)
-  const room = s.ward[t] === WARD.ward || s.ward[t] === WARD.mirror ? d
+  const room = s.ward[t] === WARD.ward ? d
     : (s.aura[t] > 0 ? s.aura[t] / T(DISRUPT.auraSecPerD) : 0)
       + (s.weapon[t] && s.weaponUses[t] > 0 ? (s.weaponUses[t] - s.useDebt[t]) * DISRUPT.perUse : 0)
       + (b.blessT[t] > 0 ? 1 / DISRUPT.imbueCut : 0);
-  if (s.ward[t] === WARD.ward || s.ward[t] === WARD.mirror) drainShield(w, s.wardBy[t], DISRUPT.shield * d * wardCoat(w, t));
+  if (s.ward[t] === WARD.ward) drainShield(w, s.wardBy[t], DISRUPT.shield * d * wardCoat(w, t));
   if (s.aura[t] > 0) s.aura[t] = Math.max(0, s.aura[t] - Math.round(T(DISRUPT.auraSecPerD) * d));
   if (s.weapon[t] && s.weaponUses[t] > 0) {
     // carried between hits, so a beam's trickle costs uses too

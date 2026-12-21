@@ -31,7 +31,7 @@ import { WardFx } from './ward';
 import * as THREE from 'three';
 import {
   AI, ARCHETYPES, ATTACK, ARCH, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
-  N_EL, PHASE, SHAPES, STRUCT, SURF, T, WALL, WARD, ZONE, arcShape, compile, glyphRadiusOf, imbueHalf, imbueLine, imbueReach, imbueStretch, orbitAngle,
+  N_EL, PHASE, SHAPES, STRUCT, SURF, T, WALL, WARD, ZONE, arcShape, chargeOf, compile, glyphRadiusOf, imbueHalf, imbueLine, imbueReach, imbueStretch, orbitAngle,
   placeRadius, possessed, queueOf, specOf, type SpellSpec, type World,
   workAdd,
 } from '@wizard-sim/sim';
@@ -286,12 +286,14 @@ export class Standins {
       if (!ty) continue;
       const hpK = wl.maxHp[k] > 0 ? Math.max(0, Math.min(1, wl.hp[k] / wl.maxHp[k])) : 1, h = (WALL_H[ty] ?? 2) * (0.45 + 0.55 * hpK);
       const ax = wl.x1[k], ay = wl.y1[k], bx = wl.x2[k], by = wl.y2[k];
+      // a charged rock wall glows Arcane as it fills with the magic that hit it (it bursts with it when it goes)
+      const fill = ty === WALL.rock ? chargeOf(w, k) : 0;
       if ((ty === WALL.rock || ty === WALL.ice) && wl.owner[k] >= 0 && !this.standin.shield) {
         const ice = ty === WALL.ice;
         const extra = leadOf(wl.els, k, EL.shield, ice ? EL.ice : EL.earth);
         const steam = has(wl.els, k, EL.water) && has(wl.els, k, EL.fire);
-        const tint = steam ? STEAM.mid : extra ? palOf(extra).mid : undefined;
-        solidSegment(B, ax, ay, bx, by, ice, hpK, t - wl.born[k] / 60, k * 311 + wl.born[k], tint);
+        const tint = steam ? STEAM.mid : fill > 0 ? palOf(EL.arcane).mid : extra ? palOf(extra).mid : undefined;
+        solidSegment(B, ax, ay, bx, by, ice, hpK, t - wl.born[k] / 60, k * 311 + wl.born[k], tint, fill);
         continue;
       }
       if (ty === WALL.rock) { B.slab(ax, ay, bx, by, 0.55, h, scale(ROCK_COL, 0.7 + 0.3 * hpK), ROCK_TOP); continue; }
@@ -484,7 +486,7 @@ export class Standins {
       if (!s.active[i] || !b.kind[i]) continue;
       const [x, y] = at(i), g = this.ground(x, y), r = b.r[i];
       if (s.ward[i] && this.standin.shield) {
-        const kind = s.ward[i], P = kind === WARD.stone ? palOf(EL.earth) : kind === WARD.mirror ? palOf(0) : palOf(leadOf(s.wardEls, i, EL.shield) || EL.shield);
+        const kind = s.ward[i], P = kind === WARD.stone ? palOf(EL.earth) : palOf(leadOf(s.wardEls, i, EL.shield) || EL.shield);
         const sh = 0.85 + 0.15 * Math.sin(t * 5 + i);
         B.band(B.tintBuf, x, g, y, r + 0.35, g + 2.6, P.mid, 0.5 * sh, 0.12, r + 0.15);
         B.circle(B.tintBuf, x, y, r + 0.35, 0.1, P.deep, 0.9);

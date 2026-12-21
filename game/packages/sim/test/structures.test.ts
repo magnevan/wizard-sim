@@ -107,14 +107,13 @@ describe('Shield', () => {
     expect(h2 - w.walls.hp[k2]).toBeCloseTo(10 * STRUCT.iceMelt, 6);
   });
 
-  it('coated rock acts on whoever touches it: a Life stone arc heals, a plain one does not', () => {
+  it('coated rock acts on whoever touches it, but a Life stone arc (a hedge) no longer heals those sheltering against it', () => {
     for (const life of [true, false]) {
       const { w, d } = arena(2);
       w.bodies.x[1] = ARC + 0.55; w.bodies.y[1] = 0; w.bodies.hp[1] = 50;
       d.aimAt(ARC, 0).queue(...((life ? ['shield', 'life', 'earth'] : ['shield', 'earth']) as Element[])).cast(BTN.area, 20, 90);
       expect(walls(w, WALL.rock)).toBe(STRUCT.arcSegs);
-      if (life) expect(w.bodies.hp[1]).toBeGreaterThan(50);
-      else expect(w.bodies.hp[1]).toBe(50);
+      expect(w.bodies.hp[1]).toBe(50);
     }
   });
 
@@ -260,19 +259,20 @@ describe('Shield', () => {
     expect(w.bodies.x[1]).toBeGreaterThan(ARC);
   });
 
-  it('a barrier of Shield alone turns shots back, and drains the Shield pool', () => {
+  it('a barrier of Shield alone only blocks: a shot is stopped, not turned back, and the blow drains the Concentration', () => {
     const { w, d } = arena(2);
     d.aimAt(4, 0).queue('shield').cast(BTN.area, 20, 20);
     expect(walls(w, WALL.barrier)).toBe(STRUCT.arcSegs);
-    const before = rune(w, 'shield');
-    // A wizard of the other team throws a rock at the barrier from outside: it comes back at them.
+    const ctl = arena(2); // the same barrier with nobody shooting it
+    ctl.d.aimAt(4, 0).queue('shield').cast(BTN.area, 20, 20);
+    // A wizard of the other team throws a rock at the barrier from outside: it stops there.
     w.bodies.team[1] = 9;
     const foe = new Driver(w, 1).aimAt(-5, 0);
     foe.queue('earth').cast(BTN.force, 30, 40);
-    expect(w.bodies.hp[1]).toBeLessThan(100);
+    expect(w.bodies.hp[1]).toBe(100);
     expect(w.bodies.hp[0]).toBe(100);
-    d.tick({}, 120);
-    expect(rune(w, 'shield')).toBeLessThan(before + 2.5 * RUNES.regen);
+    ctl.d.tick({}, 70);
+    expect(w.seats.conc[0]).toBeLessThan(ctl.w.seats.conc[0]);
   });
 
   it('enemies break through a barrier when the way round is long, and walk round when it is short', async () => {

@@ -4,7 +4,7 @@
  * (scripts/arcane3d-clips.mjs's clips), and with ?clip=1 a shot's spell is filmed (window.__seek,
  * scripts/cold3d-clips.mjs).
  */
-import { ARCH, KIND, MAX_SEATS, NO_INPUT, PHASE, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, restore, snapshot, step, type World } from '@wizard-sim/sim';
+import { ARCH, KIND, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, restore, snapshot, step, type World } from '@wizard-sim/sim';
 import { demoInput, parseDemo } from './demo';
 import { optNum, optOn } from './dev-options';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
@@ -94,6 +94,8 @@ const SHOTS: Record<string, Shot> = {
   // the director's drill on the plaza, 3.5 s in: wizard 0 near the scrum has drawn one goblin per wizard off the soldier,
   // and the skulkers, busy to the north-east, have turned on the party (with ?orders=1, each goblin's group and order)
   director: { wiz: [[143, 135], [150, 137]], gob: [], drill: [145, 129], ticks: 210 },
+  // a charged rock wall (Shield + Earth + Arcane, dragged) beside its caster; ?chwall=<0..1> fills its stored charge for the look check
+  chwall: { wiz: [[145, 137], [154, 139]], gob: [], face: 0.75, spell: 'shield+earth+arcane/drag', at: [150, 132], ticks: 100 },
   ally: { wiz: [[145, 134.5], [150.5, 134]], gob: [[142.5, 130], [147.5, 129.5], [145, 127.5]], ally: [[145, 130]], face: 0.75, spell: 'life+life/force', at: [145, 130], ticks: 80 },
   // the ally fight above with a fourth goblin and no heal on him (the wizard heals itself: a cast gives the shot its __advance), for filming his
   // blows, flinches and fall (scripts/ally-film.mjs)
@@ -172,6 +174,8 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
     }
     shotStep = () => stepShot(true);
     while (k < end) stepShot(true);
+    const fill = optNum('chwall', -1);
+    if (fill >= 0) for (let w = 0; w < MAX_WALLS; w++) if (world.walls.type[w]) world.walls.charge[w] = fill * chargeCap(world, w);
   }
   if (shot.hud) { hudShot(world, shot.gob); view.beforeStep(world); }
   return shotStep;

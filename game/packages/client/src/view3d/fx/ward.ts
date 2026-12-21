@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ARMS, EL, MAX_SEATS, N_EL, STRUCT, WARD, type World } from '@wizard-sim/sim';
+import { ARMS, EL, MAX_SEATS, N_EL, WARD, type World } from '@wizard-sim/sim';
 import { bodyHeight } from '../hud-marks';
 import { glassCoats, holdOf } from './force-field';
 import type { StandinFrame } from './standins';
@@ -54,7 +54,7 @@ export class WardFx {
       tick = w.clock[0];
     for (let i = 0; i < b.kind.length; i++) {
       const kind = i < MAX_SEATS && b.kind[i] && s.active[i] ? s.ward[i] : 0;
-      if (kind === WARD.mirror || kind === WARD.ward || this.log.has(2 * i)) {
+      if (kind === WARD.ward || this.log.has(2 * i)) {
         this.record(w, i, false, kind === WARD.stone ? 0 : kind, kind === WARD.ward ? glassCoats(s.wardEls, i * N_EL)[0] : 0);
       }
       if (b.kind[i] && b.blessT[i]) {
@@ -71,17 +71,15 @@ export class WardFx {
       history = this.log.get(key) ?? [],
       prev = history.at(-1);
     const tick = w.clock[0],
-      b = w.bodies,
-      m = w.missiles;
+      b = w.bodies;
     while (history.length > 1 && history[1].tick < tick - 1800) history.shift();
     if (!kind && !prev?.kind) {
       if (prev && tick - prev.tick > 1800) this.log.delete(key);
       return;
     }
     const shots = faint ? 0 : w.seats.wardHp[i];
-    const reflect = prev?.kind === WARD.mirror && shots < prev.shots && !faint;
     const raise = kind && (kind !== prev?.kind || (!faint && (prev.dye !== dye || shots > prev.shots)));
-    const hit = reflect || (b.lastHit[i] > 0 && b.lastHit[i] === tick - 1 && prev?.hit !== tick);
+    const hit = (b.lastHit[i] > 0 && b.lastHit[i] === tick - 1 && prev?.hit !== tick);
     if (!raise && !hit && prev?.kind === kind && prev.dye === dye) return;
     let dx = prev?.dx ?? 1,
       dz = prev?.dz ?? 0;
@@ -92,19 +90,6 @@ export class WardFx {
       if (Math.hypot(b.kx[i], b.ky[i]) > 0.01) {
         dx = -b.kx[i];
         dz = -b.ky[i];
-      }
-      if (reflect) {
-        // The sim turns shots in place. Several can spend charges during a single tick.
-        const candidates: (Contact & { dist: number })[] = [];
-        for (let j = 0; j < m.alive.length; j++) {
-          if (!m.alive[j] || m.owner[j] !== i || m.lastHit[j] !== i) continue;
-          candidates.push({ dx: m.vx[j], dz: m.vy[j], dist: Math.hypot(m.x[j] - b.x[i], m.y[j] - b.y[i]) });
-        }
-        candidates.sort((a, b) => a.dist - b.dist);
-        if (candidates.length) {
-          ({ dx, dz } = candidates[0]);
-          simultaneous = candidates.slice(1, prev.shots - shots);
-        }
       }
     }
     if (prev?.kind && (!kind || raise)) {
@@ -204,7 +189,7 @@ export class WardFx {
       mesh.visible = true;
       const strength = faint
         ? Math.sqrt(Math.min(1, b.bless[i * 5 + resistance.indexOf(a.dye)] / ARMS.blessRate))
-        : Math.min(holdOf(w, s.wardBy[i]), a.kind === WARD.mirror ? a.shots / STRUCT.mirrorShots : 1);
+        : holdOf(w, s.wardBy[i]);
       const r = 0.66, halfHeight = h * 0.5;
       const y = B.ground(x, z) + halfHeight;
       const U = material.uniforms, dt = Math.max(0, f.t - a.hit / 60);

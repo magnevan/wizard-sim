@@ -475,17 +475,17 @@ describe('survive: power-ups', () => {
     expect(run(true)).toBeGreaterThan(5);
   });
 
-  it('Charm: a mirror ward grows on you, and regrows after it breaks', () => {
+  it('Charm: a general ward grows on you, and regrows after it breaks', () => {
     const { w, d } = quiet();
     grant(w, 0, PU.charm);
     d.tick({}, 70);
-    expect(w.seats.ward[0]).toBe(WARD.mirror);
+    expect(w.seats.ward[0]).toBe(WARD.ward);
     expect(w.seats.wardBy[0]).toBe(-1); // nobody keeps it up: no Shield drain
     w.seats.ward[0] = WARD.none;
     d.tick({}, 60 * 6);
     expect(w.seats.ward[0]).toBe(WARD.none);
     d.tick({}, 60 * (SURVIVE_TIMES.charm - 5));
-    expect(w.seats.ward[0]).toBe(WARD.mirror);
+    expect(w.seats.ward[0]).toBe(WARD.ward);
   });
 
   it('Glass heart: more damage dealt, less max health, per stack (two at most)', () => {

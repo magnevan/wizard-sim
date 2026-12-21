@@ -2,15 +2,15 @@
  * Missiles in flight: spawning them, their per-tick update (seeking, arcing, coating, hitting) and the splash an
  * Earth rock carrying an element makes where it ends.
  */
-import { ARMS, CASTING, DISRUPT, SHAPES, T } from './config';
+import { ARMS, SHAPES, T } from './config';
 import { EL, N_EL, cancelOpposed } from './elements';
 import { len } from './geom';
 import { HIT_KIND, setHitKind } from './hit';
 import { cosTurns, sinTurns } from './trig';
-import { TERRAIN_HIT, damageWall, disruptOf, drainShield, wardCoat, payloadDamage, fieldAt, wallAt, wallDamage } from './walls';
-import { WALL } from './compile';
+import { disruptOf, magicOf, fieldAt, wallAt, wallDamage } from './walls';
+import { batterWall } from './wallblow';
 import { guardMissile } from './guards';
-import { DT, KIND, MAX_MISSILES, MAX_SEATS, PF, WARD, alive, type World } from './world';
+import { DT, KIND, MAX_MISSILES, MAX_SEATS, PF, alive, type World } from './world';
 import { flagsOf, hit, hitOpts, modId, type Payload, stored } from './payload';
 import { burstEvent, disc, nearest, zap } from './effects';
 import { floorDisc } from './surfaces';
@@ -66,12 +66,10 @@ export function tickMissiles(w: World): void {
       const ex = m.tx[j] - m.x[j], ey = m.ty[j] - m.y[j];
       if (ex * m.vx[j] + ey * m.vy[j] <= 0 || len(ex, ey) < m.r[j]) dead = true;
     }
-    // Rock and barriers stop shots (a barrier of Shield alone turns them back).
+    // Rock and barriers stop shots; nothing turns back (the parry's job)
     const wk = dead ? -1 : wallAt(w, m.x[j], m.y[j], m.r[j], b.team[m.owner[j]]);
     if (wk >= 0) {
-      const mirror = wk !== TERRAIN_HIT && w.walls.type[wk] === WALL.barrier && m.owner[j] !== w.walls.owner[wk];
-      damageWall(w, wk, wallDamage(w, wk, m.els, j, m.scale[j]) * (mirror ? 0.5 : 1), m.els[j * N_EL + EL.fire - 1], m.x[j], m.y[j], mirror, disruptOf(m.els, j, m.scale[j] * (mirror ? 0.5 : 1)));
-      if (mirror) { m.vx[j] = -m.vx[j]; m.vy[j] = -m.vy[j]; m.owner[j] = w.walls.owner[wk]; m.lastHit[j] = -1; continue; }
+      batterWall(w, wk, wallDamage(w, wk, m.els, j, m.scale[j]), m.els[j * N_EL + EL.fire - 1], m.x[j], m.y[j], disruptOf(m.els, j, m.scale[j]), m.owner[j], magicOf(m.els, j, m.scale[j]));
       dead = true;
     }
     // Passing out through your team's coated force field, a shot picks up its elements, once (not a heal's, and never Life or Shield)
@@ -91,13 +89,6 @@ export function tickMissiles(w: World): void {
           const g = guardMissile(w, i, j, ux, uy);
           if (g === 2) break;
           if (g === 1) { dead = true; break; }
-        }
-        // A mirror ward (Shield alone on yourself) turns the next few shots back.
-        if (i < MAX_SEATS && w.seats.ward[i] === WARD.mirror) {
-          drainShield(w, w.seats.wardBy[i], CASTING.wardGeneral * payloadDamage(p.counts, p.at, m.scale[j]) + DISRUPT.shield * disruptOf(p.counts, p.at, m.scale[j]) * wardCoat(w, i)); // what it turns away is paid in Concentration, a point for a point, and Arcane pours in
-          m.vx[j] = -m.vx[j]; m.vy[j] = -m.vy[j]; m.owner[j] = i; m.lastHit[j] = i;
-          if (--w.seats.wardHp[i] <= 0) w.seats.ward[i] = WARD.none;
-          break;
         }
         setHitKind(HIT_KIND.missile);
         hit(w, i, p, hitOpts(p, m.owner[j], m.scale[j], ux, uy, 1, true));

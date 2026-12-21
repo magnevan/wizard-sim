@@ -120,7 +120,7 @@ export class Inspect {
     }
     if (k === KIND.wizard && i < MAX_SEATS) {
       const ward = s.ward[i];
-      if (ward) out.push(`· ${ward === WARD.mirror ? 'mirror ward (sends shots back)' : ward === WARD.stone ? 'stone ward' : 'ward'}${elements(s.wardEls, i, [ID('shield')]) ? `: resists ${elements(s.wardEls, i, [ID('shield'), ID('earth')])}` : ''}`);
+      if (ward) out.push(`· ${ward === WARD.stone ? 'stone ward' : elements(s.wardEls, i, [ID('shield')]) ? 'ward' : 'general ward (softens all magic a little)'}${elements(s.wardEls, i, [ID('shield')]) ? `: resists ${elements(s.wardEls, i, [ID('shield'), ID('earth')])}` : ''}`);
       if (s.aura[i] > 0) out.push(`· aura: ${elements(s.auraEls, i, [ID('sigil')])}`);
       if (s.guard[i]) {
         const gd = GUARD_TEXT[GUARD_NAME[s.guard[i]]];

@@ -249,7 +249,7 @@ function raiseDefenceLine(w: World): void {
   const wl = w.walls, k = 0, { gate, wallY } = siteOf(w.def);
   wl.type[k] = siteOf(w.def).lotus ? WALL.barrier : WALL.curtain; wl.owner[k] = TERRAIN;
   wl.x1[k] = gate[0]; wl.y1[k] = wallY; wl.x2[k] = gate[1]; wl.y2[k] = wallY;
-  wl.hp[k] = wl.maxHp[k] = 100;
+  wl.hp[k] = wl.maxHp[k] = 100; wl.charge[k] = 0;
   wl.els[k * N_EL + EL.shield - 1] = 1;
   if (wl.type[k] === WALL.curtain) wl.els[k * N_EL + EL.fire - 1] = 2;
 }

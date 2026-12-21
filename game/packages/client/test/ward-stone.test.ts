@@ -61,7 +61,7 @@ test('stone follows the warded ally and leaves glass wards to their own renderer
   const w = createWorld(7, 2, { room: 'sanctum', dummies: false });
   const fx = new Standins(), cam = new THREE.PerspectiveCamera();
   cam.position.set(2, 7, 10);
-  w.seats.ward[0] = WARD.mirror;
+  w.seats.ward[0] = WARD.ward;
   w.seats.ward[1] = WARD.stone;
   w.seats.wardBy[1] = 0;
   w.seats.wardHp[1] = 80;

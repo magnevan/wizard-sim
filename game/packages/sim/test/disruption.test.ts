@@ -22,7 +22,7 @@ describe('Arcane disruption', () => {
 
   it('a hit on a warded wizard drains the holder an extra point per D, and still deals its damage', () => {
     const w = world(), s = w.seats;
-    s.ward[1] = WARD.mirror; s.wardBy[1] = 0; s.wardHp[1] = 3;
+    s.ward[1] = WARD.ward; s.wardBy[1] = 0; s.wardHp[1] = 60;
     const before = s.conc[0], hp = w.bodies.hp[1];
     applyHit(w, 1, els({ arcane: 1 }), 0, opts());
     expect(hp - w.bodies.hp[1]).toBeCloseTo(DAMAGE.arcane);
@@ -53,10 +53,10 @@ describe('Arcane disruption', () => {
     wl.type[0] = WALL.barrier; wl.owner[0] = 0; wl.type[1] = WALL.rock; wl.owner[1] = 0; wl.hp[1] = 100; wl.maxHp[1] = 100;
     const d = disruptOf(els({ arcane: 1 }), 0, 1), dmg = DAMAGE.arcane;
     let c = s.conc[0];
-    damageWall(w, 0, dmg, 0, NaN, NaN, false, d);
+    damageWall(w, 0, dmg, 0, NaN, NaN, d);
     expect(c - s.conc[0]).toBeCloseTo(CASTING.barrierBlow * dmg + DISRUPT.shield * d);
     c = s.conc[0];
-    damageWall(w, 1, dmg, 0, NaN, NaN, false, d);
+    damageWall(w, 1, dmg, 0, NaN, NaN, d);
     expect(s.conc[0]).toBe(c);
     expect(wl.hp[1]).toBeCloseTo(100 - dmg);
   });

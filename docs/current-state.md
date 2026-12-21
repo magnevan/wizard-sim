@@ -17,7 +17,7 @@ Each page holds the implemented behaviour for one area; the code and data own th
 
 - [Controls and spell grammar](current-state/controls.md): Keys, mouse, gamepad, the spell grammar (form × cast + payload) and what every plain form does.
 - [Runes and regen](current-state/runes.md): Rune pools, shared regen, and per-form stacking.
-- [Shield and Sigil](current-state/shield-sigil.md): Barriers, wards and walls; Sigil devices, turrets, glyphs, the Double and auras.
+- [Shield and Sigil](current-state/shield-sigil.md): Barriers, wards and walls; Concentration and Bindings; wards, coats and walls; Sigil devices, turrets, glyphs, Haste and auras.
 - [Weapons and guards](current-state/weapons.md): Weapons, the imbued burst, the nine guards, mixing, resistance.
 - [Rooms](current-state/rooms.md): Every room and scenario: LDtk maps, the courtyard, the infirmary, the practice ground, the yard, the battery, Survive.
 - [Statuses](current-state/statuses.md): Chill, wet, burning, shock and the other statuses, with their numbers.

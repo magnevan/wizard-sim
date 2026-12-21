@@ -4,7 +4,7 @@
   const state = { queue: ['sigil', 'fire', 'earth'], cast: 'place', drag: false, onAlly: false, event: '', overlay: [] };
   const CAST_NAME = Object.fromEntries(C.CASTS.map((c) => [c[0], c[1]]));
   const ROW_HINT = {
-    shield: 'Shield in the queue: barriers (alone: a mirror)', sigil: 'Sigil in the queue: devices that bind a Sigil rune (alone: lens, motes, snare glyph, Haste, wand)', earth: 'Earth, no Shield, Sigil or Ligil', arcane: 'Arcane, none of the above', life: 'Life, no Shield or Sigil: support spells; the others lend their shape',
+    shield: 'Shield in the queue: barriers and wards (alone: a general ward)', sigil: 'Sigil in the queue: devices that hold a Binding (alone: motes, snare glyph, Haste, plain blade)', earth: 'Earth, no Shield, Sigil or Ligil', arcane: 'Arcane, none of the above', life: 'Life, no Shield or Sigil: support spells; the others lend their shape',
     ice: 'Ice (Water + Cold make one rune), none of the above: shards', lightning: 'Lightning, none of the above', water: 'only spray elements, mostly Water', fire: 'only spray elements, mostly Fire', cold: 'only spray elements, mostly Cold',
   };
 
@@ -205,8 +205,8 @@
     $('payloads').append(d);
   }
   const FORM_CARDS = [
-    ['shield', 'Barrier', 'Never a payload: Shield always takes the form and makes something defensive in the world (wave, ring, arc or wall, ward, shield in hand). It costs upkeep while it stands. Alone it is a mirror that turns their magic back. It never stacks.'],
-    ['sigil', 'Device', 'Never a payload: Sigil always takes the form and manifests something in the world (turret, orbitals, glyph, aura, weapon). Each one binds a Sigil rune. Glyphs and orbitals are paid once; a turret draws each shot from your pool. Alone it shapes your own magic: a lens, rune motes, a waypoint, a Double, a sculpting wand. It never stacks, and Shield and Sigil cancel.'],
+    ['shield', 'Barrier', 'Never a payload: Shield always takes the form and makes something defensive in the world (wave, ring, arc or wall, ward, shield in hand). Walls of stone or ice hold a Binding, and fields and wards drain your Concentration for every hit they hold off. Alone it is a general ward that softens all magic, and nothing is turned back. It never stacks.'],
+    ['sigil', 'Device', 'Never a payload: Sigil always takes the form and manifests something in the world (turret, orbitals, glyph, aura, weapon). Each one holds a Binding, and the runes in it are paid once; a turret draws each shot from your runes. Alone it shapes your own magic: rune motes, a snare glyph, Haste, a plain blade. It never stacks, and Shield and Sigil cancel.'],
   ];
   for (const [e, k, text] of FORM_CARDS) {
     const d = document.createElement('div'); d.className = 'card';
@@ -219,8 +219,8 @@
     .concat(C.ALL.filter((x) => !FORM_ONLY.includes(x)).map((e) => [`Sigil + ${C.ELEMENTS[e].name}`, ...C.AURA[e], ['sigil', e]]))
     .concat([
       ['Sigil + Earth + Fire', 'Burning bulldoze', 'earth is the material, so fire coats the bulldoze: whoever you shove catches fire', ['sigil', 'earth', 'fire']],
-      ['Shield', 'Ward', 'a bubble that reflects the next few shots: Shield alone is a mirror', ['shield']],
-      ['Shield + Fire', 'Ward', 'a bubble that resists fire. Without earth, each element is its own resistance', ['shield', 'fire']],
+      ['Shield', 'Ward', 'a general ward that softens all magic a little, and drains your Concentration for what it holds off', ['shield']],
+      ['Shield + Fire', 'Ward', 'a specific ward that resists fire, at a third of the Concentration. Each element is its own resistance', ['shield', 'fire']],
       ['Shield + Earth', 'Stone armour', 'stone around you that resists physical hits', ['shield', 'earth']],
       ['Shield + Earth + Fire', 'Stone armour coated in fire', 'resists physical hits and fire, and melee attackers catch fire', ['shield', 'earth', 'fire']],
       ['Life alone', 'Heal', 'no Shield or Sigil: the element simply hits you, as in Magicka', ['life']],

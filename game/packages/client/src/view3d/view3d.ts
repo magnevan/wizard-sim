@@ -225,7 +225,8 @@ export class View3D implements GameView {
         const b = new THREE.Box3().setFromObject(t);
         return { x: (b.min.x + b.max.x) / 2, z: (b.min.z + b.max.z) / 2, r: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2, top: b.max.y, foot: b.min.y, under: b.min.y + 0.4 * (b.max.y - b.min.y) };
       }).filter((c) => Number.isFinite(c.r) && c.r > 0);
-      const sun = this.sun.position.clone().sub(this.sun.target.position).normalize();   // toward the sun
+      // toward the sun, from the mood's own direction: draw() only moves the light there later, so the light's position is still the previous scene's
+      const sun = sunAt(m, new THREE.Vector3(), new THREE.Vector3()).normalize();
       // what closes a court in, so trees out of view leave it clean: the built pieces (walls, buildings), not cliffs or trees
       const built = this.kit.occluders.map((o) => o.obj).filter((o) => {
         const inst = typeof o.userData.inst === 'number' ? this.kit.data.instances[o.userData.inst] : undefined;
@@ -235,7 +236,7 @@ export class View3D implements GameView {
       const lawns: THREE.Object3D[] = [];
       this.kit.root.traverse((o) => { const f = o.userData.floor as { mat?: string } | undefined; if (f && /^(lawn|meadow|woods|arena)$/.test(f.mat ?? '')) lawns.push(o); });
       for (const o of built) batch?.cut(o, true);
-      try { this.heightMap = bake(() => bakeContact(this.renderer, this.scene, this.kit.root, [0, 0, w, d], trees, crowns, sun, built, lawns, sunAt(m, new THREE.Vector3(), new THREE.Vector3()).normalize())); } finally { for (const o of built) batch?.cut(o, false); }
+      try { this.heightMap = bake(() => bakeContact(this.renderer, this.scene, this.kit.root, [0, 0, w, d], trees, crowns, sun, built, lawns, sun)); } finally { for (const o of built) batch?.cut(o, false); }
       useContact(this.heightMap, [0, 0, w, d]);
     }
     if (m.lamps > 0 && lamps.length) {

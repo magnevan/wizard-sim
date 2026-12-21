@@ -5,7 +5,7 @@ Places are built from made pieces on a square grid ([flexible building](../../do
 | File | What it is |
 |---|---|
 | `kit.json` | The asset contract: each piece's class, size, pivot and front |
-| `scenes/<name>.scene.json` | The scenes: the source of truth (beside each, the editor's `.pins.json`, and its undo history `.history.jsonl`, not in git) |
+| `scenes/<name>.scene.json` | The scenes: the source of truth (beside each, the editor's `.pins.json`, and its undo history `.history.jsonl`, both not in git) |
 | `buildings/<name>.building.json` | A building made from volumes in the map editor's building mode, with its concept picture beside it. See [the editor's README](../map-editor/README.md#buildings) |
 | `compile.py` | Scene → pieces and findings. `python tools/kit/compile.py patch-b` writes `game/packages/client/src/world/kit-patch-b.json` for the greybox page (`kit3d.html`) |
 | `bake.py` | The static ground data a compiled scene carries, so the game doesn't compute it at load: the floors' height grid and the water's shore fields (`bake` in `kit-<scene>.json`, read by `world/kit-bake.ts`). `compile.py` runs it on every file it writes; `python tools/kit/bake.py court` re-bakes a compiled file in place, `--check` compares. Why: [code/2026-12-05-baked-ground](../../docs/decisions/code/2026-12-05-baked-ground.md) |

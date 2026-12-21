@@ -9,10 +9,11 @@
  * - `flow`: a tileable texture of flame tongues streaming upward, scrolled through the body mesh (fire-body.ts).
  * - `rise`: upright ground flames (prep.py parts2), the Fire coat's flames (coat-fire.ts).
  *
- * They load as this module loads (a top-level await), so anything that imports the fire has them before its first
- * frame: a frozen shot never catches a flame without its picture. Outside a browser (tests) they stay null.
+ * Their loads start as this module loads; the game and the cast lab wait for them (tex-ready.ts) before making the
+ * effects, so a frozen shot never catches a flame without its picture. Outside a browser (tests) they stay null.
  */
 import * as THREE from 'three';
+import { fxTexLoad } from './tex-ready';
 
 const urls = import.meta.glob<string>('../../../../../content/generated/fx/fire-{cracks,flow,burn,smokeburn,rise}.png', { eager: true, query: '?url', import: 'default' });
 
@@ -32,7 +33,7 @@ async function load(name: keyof FireTex, tile = false): Promise<void> {
   } catch { /* drawn without it */ }
 }
 
-if (typeof document !== 'undefined') await Promise.all([load('cracks', true), load('flow', true), load('burn'), load('smokeburn'), load('rise')]);
+if (typeof document !== 'undefined') fxTexLoad(Promise.all([load('cracks', true), load('flow', true), load('burn'), load('smokeburn'), load('rise')]));   // (awaited all together: tex-ready.ts)
 
 /**
  * GLSL: one cell of a sheet of `cols` × `rows` cells, `q` 0..1 across it (y up), picked by `pick` (0..1) and mirrored

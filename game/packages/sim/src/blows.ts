@@ -4,7 +4,7 @@
 import { ARMS, DISRUPT, PERKS, SHAPES, STRUCT } from './config';
 import { EL, queueFromCounts, weaponKey } from './elements';
 import { inCone, len } from './geom';
-import { HIT_KIND, addKnock, setHitKind, slabBlock } from './hit';
+import { HIT_KIND, addKnock, setHitKind, slabBlock, softenBlow } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { compile } from './compile';
 import { RES, taken } from './guards';
@@ -59,7 +59,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): void {
     const arcane = o.p && strikes && i < MAX_SEATS && !spared ? disruptShare(o.p.counts, o.p.at) : 0;
     if (arcane > 0) disruptSeat(w, i, blow.dmg * arcane * DISRUPT.blow);
     if (strikes && !blow.met) {
-      const d = slabBlock(w, i, physical(i)); // after the elements
+      const d = softenBlow(w, i, slabBlock(w, i, physical(i))); // after the elements
       if (d <= 0 && blow.dmg > 0) blow.stopped = true; // only a slab returns 0 for a real blow
       b.hp[i] -= d;
       if (dealt <= 0) { b.lastEl[i] = o.look || EL.earth; b.lastMix[i] = 0; }

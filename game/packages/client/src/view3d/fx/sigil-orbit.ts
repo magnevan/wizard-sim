@@ -14,7 +14,11 @@ const TAU = Math.PI * 2,
 const violet: RGB = [0.658, 0, 1],
   lilac: RGB = [1, 0.68, 1];
 const unit = (v: number) => Math.max(0, Math.min(1, v));
-const polar = (x: number, h: number, z: number, r: number, a: number): Point => [x + r * Math.cos(a), h, z + r * Math.sin(a)];
+const polar = (x: number, h: number, z: number, r: number, a: number): Point => [
+  x + r * Math.cos(a),
+  h,
+  z + r * Math.sin(a),
+];
 function offset(B: Batch, [x, h, z]: Point, u: number, v: number): Point {
   const r = B.right,
     s = B.up;
@@ -26,7 +30,7 @@ const steps = 32,
 const point = (): Point => [0, 0, 0];
 const amber: RGB = [4, 1.85, 0.18],
   smoke: RGB = [0.14, 0.033, 0.015],
-  rose: RGB = [0.61, 0.003, 0.19];
+  rose: RGB = [0.24, 0.001, 0.084];
 
 class Swarm {
   time: number;
@@ -39,6 +43,7 @@ class Swarm {
   centres = Array.from({ length: steps + 1 }, point);
   remainder = 0;
   constructor(
+    readonly slot: number,
     readonly born: number,
     readonly owner: number,
     readonly look: number,
@@ -89,75 +94,103 @@ class Swarm {
 }
 
 function trail(B: Batch, path: Point[], s: Swarm, id: number, h: number, el: number, light: number) {
-  const [rim, core] = cores[el] ?? cores[EL.steam],
+  const [base, core] = cores[el] ?? cores[EL.steam],
     electric = el === EL.lightning,
     water = el === EL.water,
     fire = el === EL.fire,
     pink = el === EL.arcane;
-  const seed = id * 2.39 + s.owner * 0.91 + s.born * 0.17,
+  const seed = id * 2.39 + s.owner * 0.91 + s.born * 0.17 + s.slot * 1.73 + el * 0.73,
     age = s.time - s.born / 60;
-  const hot = fire ? amber : core,
+  const rim: RGB = electric ? [0.09, 0.15, 1] : base,
+    hot: RGB = electric ? [4, 4, 5] : fire ? amber : core,
     ink = pink ? rose : rim;
   for (let i = 0; i <= steps; i++) {
     const f = i / steps,
       t = age - duration * f,
-      a = seed + (id % 2 ? -1 : 1) * (5.6 + 0.31 * id) * t + 0.35 * Math.sin(3 * t + seed),
-      r = R * (1.19 + 0.17 * Math.cos(2 * a + seed + t)),
-      jitter = electric && i ? 0.037 * Math.sin(i * 71.3 + Math.floor(age * 22) * 13 + seed) : 0;
+      phase = 3 * t + seed,
+      snap = Math.tanh(5 * Math.sin(13 * t + seed)),
+      swing = electric ? 0.11 * snap : water ? 0.18 * Math.sin(phase) : 0.35 * Math.sin(phase),
+      a = seed + (id % 2 ? -1 : 1) * ((electric ? 7 : 5.6) + 0.31 * id) * t + swing,
+      pulse = pink ? 0.29 * Math.sin(7 * t + seed) + 0.09 * Math.sin(17 * t - seed) : electric ? 0.12 * snap : 0,
+      r = R * (1.19 + pulse + 0.17 * Math.cos(2 * a + seed + t)),
+      lift = fire ? 0.38 * Math.sin(phase * 1.6) + 0.046 * Math.sin(43 * t + seed) : water ? 0.2 * Math.sin(phase) : 0,
+      jitter = electric && i ? 0.046 * Math.sin(i * i * 71.3 + Math.floor(age * 18) * 13 + seed) : 0;
     const c = s.centres[i],
       prev = i ? s.centres[i - 1] : c,
       blend = (s.remainder * steps) / duration;
     const p = path[i];
     p[0] = (i ? c[0] + (prev[0] - c[0]) * blend : s.x) + r * Math.cos(a) + jitter;
-    p[1] = h + 0.86 * Math.sin(a + seed * 1.7 + 1.8 * t) + 0.24 * Math.sin(2 * a - 2.3 * t) + jitter;
+    p[1] = h + lift + 0.78 * Math.sin(a + seed * 1.7 + 1.8 * t) + 0.24 * Math.sin(2 * a - 2.3 * t) + jitter;
     p[2] = (i ? c[2] + (prev[2] - c[2]) * blend : s.z) + r * Math.sin(a) - jitter;
   }
   const head = s.heads[id];
-  let left = point(),
-    right = point(),
-    alpha = 0;
-  for (let i = 0; i <= steps; i++) {
-    const p = path[i],
-      a = path[Math.max(0, i - 1)],
-      b = path[Math.min(steps, i + 1)],
-      f = i / steps,
-      u = 1 - f;
-    const dx = b[0] - a[0],
-      dy = b[1] - a[1],
-      dz = b[2] - a[2],
-      R = B.right,
-      U = B.up;
-    const x = dx * R.x + dy * R.y + dz * R.z,
-      y = dx * U.x + dy * U.y + dz * U.z;
-    const w = ((electric ? 0.017 : 0.014) * (1 - f * 0.86)) / Math.max(0.001, Math.hypot(x, y));
-    const l = offset(B, p, -y * w, x * w),
-      r = offset(B, p, y * w, -x * w),
-      power = light * u * unit((age - f * duration) * 12);
-    if (i) B.quad(B.glowBuf, left, right, r, l, hot, alpha, hot, power * 0.83);
-    left = l;
-    right = r;
-    alpha = power * 0.83;
-    const wave = Math.sin(13 * f + seed + age * 9);
-    B.blob(B.tintBuf, ...p, 0.088 + 0.04 * f, ink, power * 0.65);
-    B.blob(B.glowBuf, ...p, 0.155, rim, power * 0.28);
-    if (i % 2 === 0) {
-      const q = offset(
-        B,
-        p,
-        f * 0.13 * wave,
-        f * (fire ? 0.19 : 0.11) * Math.cos(f * 9 + age * 7 + seed) + (fire ? f * 0.16 : 0),
-      );
-      B.blob(B.tintBuf, ...q, 0.064 + f * 0.16, fire ? smoke : ink, power * (fire ? 0.58 : 0.23));
-      const j = seed + i * 17 + age * 5;
-      const dust = offset(B, p, 0.2 * f * Math.cos(j), 0.26 * f * Math.sin(j * 1.7));
-      B.blob(B.glowBuf, ...dust, water ? 0.023 : 0.017, hot, power);
+  // Trim the newborn wake before drawing the layered, tapered ribbons.
+  const wake = path.slice(0, 1 + Math.floor(unit(age / duration) * steps));
+  B.ribbon(B.veilBuf, wake, electric ? 0.38 : 0.54, ink, light * 0.92, rim, 0, 0.12);
+  B.ribbon(B.glowBuf, wake, pink ? 0.085 : 0.07, ink, light * 0.84, rim, 0, 0.008);
+  if (!pink) B.ribbon(B.glowBuf, wake, electric ? 0.041 : 0.032, hot, light, hot, 0.05 * light, 0.004);
+
+  if (!electric) {
+    for (const sign of [-1, 1]) {
+      const strand = wake.map((p, i) => {
+        const f = i / steps,
+          phase = seed + age * 8 + f * 11 + sign;
+        const spread = sign * (0.018 + f * (pink ? 0.23 : 0.13));
+        return offset(B, p, spread * Math.sin(phase), spread * Math.cos(phase * 0.8));
+      });
+      B.ribbon(B.glowBuf, strand, pink ? 0.026 : 0.016, hot, light * (pink ? 0.95 : 0.68), rim, 0, 0.004);
     }
   }
+  for (let i = 2; i < wake.length; i++) {
+    const p = wake[i],
+      f = i / steps,
+      power = light * Math.sin(Math.PI * f);
+    if (pink && i % 3) continue;
+    if (electric) {
+      if (i % 9 === 5) {
+        const j = seed + i + Math.floor(age * 18) * 3.7;
+        const fork = [p];
+        for (let k = 1; k <= 5; k++)
+          fork.push(
+            offset(
+              B,
+              p,
+              0.09 * k * Math.cos(j) + 0.04 * Math.sin(k * j),
+              0.09 * k * Math.sin(j) + 0.04 * Math.cos(k * j),
+            ),
+          );
+        B.ribbon(B.veilBuf, fork, 0.13, rim, power, rim, 0, 0.02);
+        B.ribbon(B.glowBuf, fork, 0.024, hot, power, hot, 0, 0.003);
+      }
+      continue;
+    }
+    const j = seed + i * 17 + age * 5;
+    if (fire && i % 2 === 0) {
+      const haze = offset(B, p, 0.09 * f * Math.sin(j), f * (0.22 + 0.1 * Math.cos(j)));
+      B.blob(B.tintBuf, ...haze, 0.11 + 0.23 * f, smoke, power * f * 0.65);
+    }
+    const dust = offset(
+      B,
+      p,
+      0.29 * f * Math.cos(j),
+      0.32 * f * Math.sin(j * 1.7) + (fire ? 0.32 : water ? -0.46 : 0) * f * f,
+    );
+    const size = (water ? 0.026 : 0.021) * (0.75 + 0.36 * Math.sin(i * 12.9));
+    B.blob(B.tintBuf, ...dust, size * 2, ink, power * 0.85);
+    B.blob(B.glowBuf, ...dust, size, hot, power, 0.35);
+  }
   for (let k = 0; k < 3; k++) head[k] = path[0][k];
-  B.blob(B.glowBuf, ...head, 0.21, rim, light * 0.63);
-  B.blob(B.tintBuf, ...head, water ? 0.059 : 0.048, rim, light, 0.7);
-  B.blob(B.glowBuf, ...head, 0.037, hot, light * 1.6, 0.4);
-  B.blob(B.glowBuf, ...offset(B, head, -0.012, 0.014), 0.021, lilac, light * 1.7);
+  B.blob(B.tintBuf, ...head, 0.31, ink, light * 0.82);
+  B.blob(B.glowBuf, ...head, 0.165, rim, light, 0.38);
+  B.blob(B.glowBuf, ...head, water ? 0.102 : 0.096, water ? [0.04, 0.74, 1.3] : hot, light, 0.52);
+  B.blob(
+    B.glowBuf,
+    ...offset(B, head, water ? -0.033 : 0, water ? 0.039 : 0),
+    water ? 0.049 : 0.065,
+    [5, 5, 5],
+    light,
+    0.55,
+  );
 }
 interface Strike {
   owner: number;
@@ -217,7 +250,14 @@ export class SigilOrbit {
     }
   }
 
-  draw(w: World, B: Batch, t: number, at: (i: number) => [number, number], palette: (el: number) => Pal, standin: boolean) {
+  draw(
+    w: World,
+    B: Batch,
+    t: number,
+    at: (i: number) => [number, number],
+    palette: (el: number) => Pal,
+    standin: boolean,
+  ) {
     if (standin) return;
     const d = w.devices,
       light = K.uKOrbit.v;
@@ -255,12 +295,13 @@ export class SigilOrbit {
       const [x, z] = at(owner),
         h = B.ground(x, z) + H;
       if (!s || s.born !== d.born[k] || s.owner !== owner || s.look !== d.look[k] || Math.hypot(s.x - x, s.z - z) > 4)
-        s = this.swarms[k] = new Swarm(d.born[k], owner, d.look[k], count, x, z, t);
+        s = this.swarms[k] = new Swarm(k, d.born[k], owner, d.look[k], count, x, z, t);
       s.follow(x, z, t);
       s.lastTick = w.clock[0];
       s.count = count;
       const el = steamCore(w, k) ? EL.steam : d.look[k];
-      for (let i = 0; i < count; i++) trail(B, this.path, s, s.order[i], h, el, light * unit((s.time - s.born / 60) * 10));
+      for (let i = 0; i < count; i++)
+        trail(B, this.path, s, s.order[i], h, el, light * unit((s.time - s.born / 60) * 10));
     }
     for (let i = 0; i < MAX_SEATS; i++) {
       const n = w.seats.motes[i];
@@ -282,7 +323,11 @@ export class SigilOrbit {
       const start: Point = s.start ?? [s.x, B.ground(s.x, s.z) + H, s.z],
         end: Point = [s.x2, B.ground(s.x2, s.z2) + 1, s.z2];
       const u = unit(age / 0.07),
-        p: Point = [start[0] + (s.x2 - start[0]) * u, start[1] + (end[1] - start[1]) * u, start[2] + (s.z2 - start[2]) * u];
+        p: Point = [
+          start[0] + (s.x2 - start[0]) * u,
+          start[1] + (end[1] - start[1]) * u,
+          start[2] + (s.z2 - start[2]) * u,
+        ];
       const power = light * (1 - age / 0.24),
         [mid, hot] = cores[s.el] ?? [palette(s.el).mid, palette(s.el).light];
       B.ribbon(B.glowBuf, [start, p], 0.16, mid, 0, hot, power, 0.04);

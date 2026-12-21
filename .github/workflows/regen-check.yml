@@ -15,6 +15,7 @@ on:
       - 'game/packages/content/**'
       - 'game/packages/client/src/world/kit-*.json'
       - 'game/packages/sim/src/rooms.gen.ts'
+      - 'game/packages/sim/src/rooms/**'
       - '.github/workflows/regen-check.yml'
   workflow_dispatch:
 

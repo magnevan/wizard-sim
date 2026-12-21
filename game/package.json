@@ -57,6 +57,7 @@
     "perf:3d": "npm run build && node scripts/perf3d.mjs",
     "frame-cost": "node scripts/frame-cost.mjs",
     "fade-cost": "node scripts/fade-cost.mjs",
+    "audit:occlusion": "node scripts/occlusion-audit.mjs",
     "check:frame-cost": "npm run build && node scripts/frame-cost.mjs district opening --soft --check",
     "check:frame-cost-crop": "npm run build && node scripts/frame-cost.mjs district opening --soft --check --crop",
     "profile": "node scripts/profile.mjs",

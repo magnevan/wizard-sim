@@ -7,10 +7,11 @@
  * disrupts less than pure Arcane. The effects are DISRUPT's. Nothing here is stored: `heldMagic` derives the registry from
  * what stands, as the Bindings do. why: code/2026-12-21-disruption
  */
-import { DISPEL, DISRUPT, OPENING, STRUCT, T } from './config';
-import { EL, N_EL } from './elements';
+import { DISPEL, DISRUPT, OPENING, SIPHON, STRUCT, T } from './config';
+import { EL, KEYED_EL, N_EL } from './elements';
+import { len } from './geom';
 import { drainShield, wardCoat } from './walls';
-import { DEVICE, MAX_DEVICES, MAX_SEATS, MAX_WALLS, WARD, type World } from './world';
+import { DEVICE, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, WARD, runeMax, type World } from './world';
 import { WALL } from './compile';
 
 /** What a caster can hold that Arcane can disrupt (matter is not here). */
@@ -36,6 +37,48 @@ export function heldMagic(w: World, seat: number): [number, number][] {
   return out;
 }
 
+/**
+ * Does body i hold magic Arcane could wake on: a seat wearing a ward, an aura or Haste, an imbue or a conjured weapon, or paying
+ * for motes, an orbital ring, a ward on another or a held field (the registry above, less the turrets and glyphs it stands apart from)? Plain bodies hold none.
+ * why: code/2026-12-21-arcane-gear
+ */
+export function holdsMagic(w: World, i: number): boolean {
+  if (i < 0 || i >= MAX_SEATS || !w.seats.active[i]) return false;
+  if (strippable(w, i)) return true;
+  for (const [kind] of heldMagic(w, i)) if (kind !== HELD.turret && kind !== HELD.glyph) return true;
+  return false;
+}
+
+/** Does seat t hold something Siphon strips through `disruptSeat`: a ward, an aura or Haste, a conjured weapon, an imbue? */
+export function strippable(w: World, t: number): boolean {
+  const s = w.seats;
+  return t >= 0 && t < MAX_SEATS && s.active[t] === 1 && (s.ward[t] === WARD.ward || s.ward[t] === WARD.mirror || s.aura[t] > 0 || (s.weapon[t] > 0 && s.weaponUses[t] > 0) || w.bodies.blessT[t] > 0);
+}
+
+/**
+ * Who seat i's Siphon is drawing on: the nearest other wizard to the cursor, within SIPHON.range of you, holding something
+ * to strip; -1 when the cursor is on nothing of the kind. why: code/2026-12-21-arcane-gear
+ */
+export function siphonTarget(w: World, i: number): number {
+  const b = w.bodies, s = w.seats, cx = b.x[i] + s.aimX[i], cy = b.y[i] + s.aimY[i];
+  let best = -1, bd = Infinity;
+  for (let j = 0; j < MAX_SEATS; j++) {
+    if (j === i || b.kind[j] !== KIND.wizard || b.downed[j] || !strippable(w, j) || len(b.x[j] - b.x[i], b.y[j] - b.y[i]) > SIPHON.range + b.r[j]) continue;
+    const d = len(b.x[j] - cx, b.y[j] - cy);
+    if (d < b.r[j] + SIPHON.pick && d < bd) { bd = d; best = j; }
+  }
+  return best;
+}
+
+/** What Siphon strips from t this beat (D = SIPHON.perSec x SIPHON.every), handed to i's pools that are not full: SIPHON.runePerD a point. */
+export function siphon(w: World, i: number, t: number): void {
+  const d = disruptSeat(w, t, SIPHON.perSec * SIPHON.every), gain = d * SIPHON.runePerD;
+  if (gain <= 0) return;
+  const s = w.seats, open: number[] = [];
+  for (let e = 1; e <= KEYED_EL; e++) if (e !== EL.shield && e !== EL.sigil && runeMax(w, i, e) > 0 && s.runes[i * N_EL + e - 1] < runeMax(w, i, e)) open.push(e);
+  for (const e of open) s.runes[i * N_EL + e - 1] = Math.min(runeMax(w, i, e), s.runes[i * N_EL + e - 1] + gain / open.length);
+}
+
 /** Is seat i opened (Sigil + Arcane aura on it)? Its regen, damage taken and disruption change, and no ward holds (OPENING). */
 export const opened = (w: World, i: number): boolean => i >= 0 && i < MAX_SEATS && w.seats.aura[i] > 0 && w.seats.auraEls[i * N_EL + EL.arcane - 1] > 0;
 
@@ -58,11 +101,12 @@ export function dispel(w: World, t: number, runes: number): void {
 /**
  * Seat t has been hit with disruption `d` (the hit's Arcane amount; x OPENING.disrupt when t is opened): the ward it wears drains its holder's Concentration an
  * extra DISRUPT.shield a point (less an Arcane coat's share), an aura or Haste loses time, a conjured weapon loses uses, and an
- * imbue weakens. Stone armour and the rest of the matter are untouched.
+ * imbue weakens. Stone armour and the rest of the matter are untouched. Returns the D that met something to strip (0 for a body
+ * holding nothing of the kind), which Siphon turns into regen.
  */
-export function disruptSeat(w: World, t: number, d: number): void {
-  if (d <= 0 || t < 0 || t >= MAX_SEATS) return;
-  const s = w.seats, b = w.bodies;
+export function disruptSeat(w: World, t: number, d: number): number {
+  if (d <= 0 || t < 0 || t >= MAX_SEATS) return 0;
+  const s = w.seats, b = w.bodies, strips = strippable(w, t);
   if (opened(w, t)) d *= OPENING.disrupt;
   if (s.ward[t] === WARD.ward || s.ward[t] === WARD.mirror) drainShield(w, s.wardBy[t], DISRUPT.shield * d * wardCoat(w, t));
   if (s.aura[t] > 0) s.aura[t] = Math.max(0, s.aura[t] - Math.round(T(DISRUPT.auraSecPerD) * d));
@@ -74,6 +118,7 @@ export function disruptSeat(w: World, t: number, d: number): void {
     if (s.weaponUses[t] <= 0) { s.weapon[t] = 0; s.linkTo[t] = -1; }
   }
   if (b.blessT[t] > 0) { const k = Math.max(0, 1 - DISRUPT.imbueCut * d); for (let col = 0; col < 5; col++) b.bless[t * 5 + col] *= k; }
+  return strips ? d : 0;
 }
 
 /**

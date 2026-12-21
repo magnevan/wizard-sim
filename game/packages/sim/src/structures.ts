@@ -20,7 +20,7 @@
  */
 import { compile, WALL, solidWall, type SpellSpec } from './compile';
 import { CASTING, DISRUPT, PERKS, RHYTHM, SHAPES, STATUS, STRUCT, T } from './config';
-import { EL, KEYED_EL, N_EL, poolCost, queueFromCounts, slotHolds } from './elements';
+import { EL, KEYED_EL, N_EL, formOf, poolCost, queueFromCounts, slotHolds } from './elements';
 import { burstEvent, channelTick, fireSpell, nearest, oneShotBlast } from './effects';
 import { heldBlow } from './blows';
 import { hit, hitOpts, payloadOf, stored } from './payload';
@@ -28,7 +28,7 @@ import { len } from './geom';
 import { HIT_KIND, addChill, addKnock, addSoak, ignite, setHitKind, tryFreeze } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { drainShield, heldBindings, energyLoad, segDist, stoneCasts } from './walls';
-import { dropWard, opened } from './held';
+import { dropWard, holdsMagic, opened } from './held';
 import { conjureGuard, grounded } from './guards';
 import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, TERRAIN, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, regenOf, runeMax, stackOf, type World } from './world';
 
@@ -510,12 +510,14 @@ export function tickStructures(w: World): void {
       dv.timer[k] = T(turretGap(w, k));
     } else if (type === DEVICE.glyph || type === DEVICE.lineglyph) {
       if (dv.timer[k] > 0) { dv.timer[k]--; continue; }
+      const dormant = runesIn(dv.els, k) > 0 && formOf(dv.els, k) === EL.arcane; // why: code/2026-12-21-arcane-gear
       const allies = dv.heal[k] === 1; // the Life glyph is for allies only; the rest wait for enemies
       for (let i = 0; i < b.kind.length; i++) {
         if (!alive(w, i)) continue;
         if (allies ? b.team[i] !== b.team[owner] : b.team[i] === b.team[owner]) continue;
         const d = type === DEVICE.glyph ? len(b.x[i] - dv.x[k], b.y[i] - dv.y[k]) : segDist(b.x[i], b.y[i], dv.x[k], dv.y[k], dv.x2[k], dv.y2[k])[0];
         if (d > glyphRadiusOf(w, owner) + b.r[i]) continue;
+        if (dormant && !holdsMagic(w, i)) continue; // an Arcane glyph sleeps under bodies that hold no magic
         if (!runesIn(dv.els, k)) b.root[i] = Math.max(b.root[i], T(STRUCT.snareTime)); // the snare glyph (Sigil alone) holds them
         else {
           const spec = deviceSpell(w, k, 'place');

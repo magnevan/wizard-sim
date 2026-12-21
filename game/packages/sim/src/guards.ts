@@ -41,6 +41,7 @@ import { zap } from './effects';
 import { inCone, len } from './geom';
 import { addChill, addKnock, applyHit, ignite } from './hit';
 import { cosTurns, sinTurns } from './trig';
+import { siphonTarget } from './held';
 import { isRockHit, payloadDamage, wallAt } from './walls';
 import { EV, GUARD, GUARD_NAME, KIND, MAX_SEATS, ZONE, alive, type World } from './world';
 
@@ -60,7 +61,7 @@ const RES_TABLE: readonly (readonly number[])[] = [
   /* rime    */ [1 / 3, -0.25, 3, 0, 0],
   /* spark   */ [-0.25, 0, 0, 3, 0],
   /* tide    */ [0, 1, -0.25, -0.5, 0],
-  /* prism   */ [-0.25, 0, 0, 0, 1],
+  /* prism   */ [0, 0, 0, 0, 1],
   /* leaf    */ [0, -0.25, 0, 0, 1],
   /* spike   */ [1 / 3, -0.25, 1, 0, 0],
 ];
@@ -226,6 +227,8 @@ export const phased = (w: World, i: number): boolean => i < MAX_SEATS && ((guard
  * passive and its Retreat but not its block (docs/explorations/2026-11-20-weapon-motion-flow.md).
  */
 export const twoHanded = (weapon: number): boolean => weapon === EL.ice || weapon === EL.earth;
+/** Is seat i's Prism raised: it blocks ARMS.prismBlock of the Arcane in what hits it (hit.ts). why: code/2026-12-21-arcane-gear */
+export const prismRaised = (w: World, i: number): boolean => i >= 0 && i < MAX_SEATS && guardOf(w, i) === GUARD.prism && w.seats.guardT[i] > 0;
 export const blocking = (w: World, i: number): boolean => guardOf(w, i) !== 0 && w.seats.guardT[i] > 0;
 
 /**
@@ -235,7 +238,7 @@ export const blocking = (w: World, i: number): boolean => guardOf(w, i) !== 0 &&
 export function walkMult(w: World, i: number): number {
   const s = w.seats;
   let k = s.weapon[i] && s.weaponUses[i] > 0 ? ARMS.carryWalk : 1;
-  if (s.specT[i] > 0) k *= s.weapon[i] === EL.arcane ? 0 : ARMS.auraWalk; // Siphon roots you; Mend slows you
+  if (s.specT[i] > 0) k *= s.weapon[i] === EL.arcane && siphonTarget(w, i) < 0 ? 0 : ARMS.auraWalk; // Siphon on nothing roots you, on a target slows you; Mend slows you
   const g = guardOf(w, i);
   if (!g) return k;
   k *= ARMS.carryWalk;

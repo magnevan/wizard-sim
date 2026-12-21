@@ -1,14 +1,16 @@
 /**
  * Weapon blows: a weapon's or the bare staff's melee cone, swung by a wizard or held by a structure.
  */
-import { ARMS, PERKS, SHAPES, STRUCT } from './config';
+import { ARMS, DISRUPT, PERKS, SHAPES, STRUCT } from './config';
 import { EL, elementName, queueFromCounts } from './elements';
 import { inCone, len } from './geom';
 import { HIT_KIND, addKnock, setHitKind, slabBlock } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { compile } from './compile';
 import { RES, taken } from './guards';
-import { PU, alive, stackOf, type World } from './world';
+import { disruptSeat } from './held';
+import { disruptShare } from './walls';
+import { MAX_SEATS, PU, alive, stackOf, type World } from './world';
 import { hit, hitEvent, hitOpts, type Payload, payloadOf } from './payload';
 
 /** One blow of a weapon, or of the bare staff (p null). */
@@ -51,6 +53,9 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): void {
     // stone armour meets the elements and the physical damage as one blow, so it wears one slab (STRUCT.slabs)
     const blow = { dmg: strikes ? physical(i) : 0, met: false };
     let dealt = o.p ? hit(w, i, o.p, { ...hitOpts(o.p, src, o.scale * ARMS.blowPayload, ux, uy), blow }, false) : 0;
+    // A weapon with Arcane in it disrupts a little with every blow, on top of its payload's own (DISRUPT.blow). why: code/2026-12-21-arcane-gear
+    const arcane = o.p && strikes && i < MAX_SEATS ? disruptShare(o.p.counts, o.p.at) : 0;
+    if (arcane > 0) disruptSeat(w, i, blow.dmg * arcane * DISRUPT.blow);
     if (strikes && !blow.met) {
       const d = slabBlock(w, i, physical(i)); // after the elements
       b.hp[i] -= d;

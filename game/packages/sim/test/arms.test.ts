@@ -522,7 +522,7 @@ describe('the Arcane wand (Sigil + Arcane) and Mend', () => {
     expect(w.bodies.hp[b]).toBeLessThan(400);
   });
 
-  it('Siphon: hold Shift+RMB, rooted, runes regenerate several times as fast, a use a second', () => {
+  it('Siphon on nothing: hold Shift+RMB, rooted, runes regenerate half as much again, a use a second', () => {
     const regen: number[] = [];
     for (const siphon of [false, true]) {
       const { w, d } = arena();
@@ -536,7 +536,28 @@ describe('the Arcane wand (Sigil + Arcane) and Mend', () => {
       regen.push(w.seats.runes[EL.fire - 1]);
       if (siphon) { expect(Math.abs(w.bodies.x[0] - x)).toBeLessThan(0.1); expect(w.seats.weaponUses[0]).toBe(uses - 2 * ARMS.siphonUses); }
     }
-    expect(regen[1]).toBeGreaterThan(regen[0] * 3);
+    expect(regen[1] / regen[0]).toBeGreaterThan(1.3);
+    expect(regen[1] / regen[0]).toBeLessThan(1.7);
+  });
+
+  it('Siphon on a wizard holding magic strips it into your regen, and you can still walk', () => {
+    const run = (aim: boolean) => {
+      const { w, d } = arena(2);
+      d.aimAt(5, 0).conjure('sigil', 'arcane');
+      w.bodies.x[1] = 3; w.bodies.y[1] = 0;
+      w.seats.aura[1] = 600; w.seats.weapon[1] = EL.fire; w.seats.weaponUses[1] = 30;
+      for (let e = 0; e < 9; e++) if (e !== EL.sigil - 1) w.seats.runes[e] = 0;
+      d.aimAt(aim ? 3 : 8, aim ? 0 : 5);
+      const x = w.bodies.x[0];
+      d.tick({ buttons: BTN.area, moveY: 127 }, 120);
+      return { w, moved: Math.abs(w.bodies.y[0]) + Math.abs(w.bodies.x[0] - x), runes: w.seats.runes.slice(0, 9).reduce((a, v) => a + v, 0) };
+    };
+    const on = run(true), off = run(false);
+    expect(on.w.seats.aura[1]).toBeLessThan(off.w.seats.aura[1] - 100);
+    expect(on.w.seats.weaponUses[1]).toBeLessThan(30);
+    expect(off.w.seats.weaponUses[1]).toBe(30);
+    expect(on.moved).toBeGreaterThan(off.moved);
+    expect(on.runes).toBeGreaterThan(off.runes * 0.5); // what it strips is regen, not a cost
   });
 
   it('Mend (Healing hands, Shift+RMB held) heals allies around you', () => {
@@ -546,17 +567,6 @@ describe('the Arcane wand (Sigil + Arcane) and Mend', () => {
     d.tick({ buttons: BTN.area }, 120);
     expect(w.bodies.hp[1]).toBeGreaterThan(48);
     expect(w.seats.weapon[0]).toBe(EL.life);
-  });
-
-  it('Siphon refills the elements in the wand faster still', () => {
-    const fire = (q: Element[]) => {
-      const { w, d } = arena();
-      d.aimAt(5, 0).conjure(...q);
-      w.seats.runes[EL.fire - 1] = 0;
-      d.tick({ buttons: BTN.area }, 40); // short of full: the shared budget pours most of R into the one empty pool
-      return w.seats.runes[EL.fire - 1];
-    };
-    expect(fire(['sigil', 'arcane', 'fire'])).toBeGreaterThan(fire(['sigil', 'arcane']) * 1.5);
   });
 
   it('Mend scales with every rune, and Water in the hands puts out a burning ally', () => {

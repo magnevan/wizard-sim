@@ -106,8 +106,8 @@ def main():
     pad = 8
     # the side panels carry three baked troughs / rings: paint those over, the HUD lays out its own
     k2 = kit.copy()
-    fill_rect(k2, 60, 452, 408, 577)      # left panel: three bars
-    fill_rect(k2, 566, 1018, 410, 566)    # right panel: three rings
+    fill_rect(k2, 60, 452, 408, 574)      # left panel: three bars
+    fill_rect(k2, 566, 1018, 410, 574)    # right panel: three rings
     cut = {}
     for name, (x0, x1, y0, y1) in box.items():
         src = k2 if name.startswith('panel') else kit

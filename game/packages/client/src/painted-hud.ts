@@ -17,9 +17,9 @@ import type { HudCore, PaintInfo } from './hud-core';
 import { styleCap } from './hud-core';
 
 /** The box the HUD is laid out in (base px) and where its parts sit in it. */
-const ROOT_W = 1190, ROOT_H = 243;
-const LEFT = { x: 0, y: 74, w: 310, h: 165 }, MAIN = { x: 300, y: 51, w: 580, h: 192 }, RIGHT = { x: 870, y: 84, w: 320, h: 155 };
-const BANNER = { x: 400, y: 0 };
+const ROOT_W = 1130, ROOT_H = 243;
+const LEFT = { x: 0, y: 74, w: 310, h: 165 }, MAIN = { x: 270, y: 51, w: 580, h: 192 }, RIGHT = { x: 810, y: 84, w: 320, h: 155 };
+const BANNER = { x: 370, y: 0 };
 const CAP_W = 76, CAP_H = 72, GAP = 6, STAG = Math.round(CAP_W / 3);
 /** The box's share of the window: at most this fraction of its height and width, never below MIN_SCALE. */
 const SHARE_H = 0.25, SHARE_W = 0.94, MIN_SCALE = 0.5;

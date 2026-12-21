@@ -25,7 +25,7 @@ Rune keys are a map in `rune-keys.ts` (`RuneKeys`: key letter to element), saved
 - DOM text and pointer events cost a little in a game page that is mostly canvas; the HUD sets `pointer-events: none`, and the rebind screen only exists while open.
 - The painted HUD hides while a defence is driven, so health and Concentration are not shown then (the pixel bar was only the device's, as before).
 - The pip colours are the kit's cyan pip turned by `hue-rotate` per element, which is close, not exact; a per-element pip from Astra would replace it.
-- The menu's Controls list and the gamepad text still name the default letters. Pads do not use the map.
+- The menu's Controls list reads the key map; the gamepad rows name pad buttons, and pads do not use the map.
 - A guard in your hands (no Binding yet) is a small chip over the left panel, not part of Astra's concept.
 
 Rejected: drawing the painted pieces into the existing pixel canvas (they would be quantised to art pixels); a canvas HUD at device resolution (redraws every frame; its text would not match the DOM's); a free key remap with duplicates (a rune with no key).

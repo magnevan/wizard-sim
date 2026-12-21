@@ -84,8 +84,7 @@ const CSS = `
 .rb .pause { position: absolute; left: 0; right: 0; top: 0; text-align: center; font-size: 15px; letter-spacing: 6px; color: #d9b472; }
 .rb h1 { position: absolute; left: 0; right: 0; top: 14px; margin: 0; text-align: center; font: 700 42px/1.1 'Palatino Linotype', Georgia, serif; color: #f6e8cc; text-shadow: 0 2px 6px #000; }
 .rb .cap { cursor: grab; pointer-events: auto; transform-origin: 0 0; transform: scale(var(--z)); transition: transform .12s ease-out; }
-.rb .cap.target { transform: scale(calc(var(--z) * 1.08)); }
-.rb .cap.target .c-n { opacity: 0; } .rb .cap.target .c-l { opacity: 1; }
+.rb .cap.target { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(var(--z)); z-index: 2; transition: transform .18s ease-out; }
 .rb .cap.from .face { opacity: .3; }
 .cap.fly { position: fixed; z-index: 60; pointer-events: none; transform-origin: 50% 50%; filter: drop-shadow(0 14px 12px rgba(0,0,0,.6)) drop-shadow(0 0 14px #ffb04a); transition: none; }
 .rb .msg { position: absolute; left: 0; right: 0; top: 410px; text-align: center; font-size: 24px; color: #f2dfbd; text-shadow: 0 1px 3px #000; }

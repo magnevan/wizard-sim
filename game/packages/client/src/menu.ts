@@ -21,7 +21,8 @@ import { readPad, type PadState } from './gamepad';
 import type { LobbyView, NetPlay } from './net/netplay';
 import * as X from './art/px';
 import { RebindScreen } from './rebind-screen';
-import { runeKeys } from './rune-keys';
+import { rules } from '@wizard-sim/rules';
+import { KEY_ROWS, runeKeys } from './rune-keys';
 
 /** What the menu needs from the game (main3d.ts fills it in). */
 export interface MenuHost {
@@ -55,8 +56,7 @@ const COL = {
 /** The key reference (docs/current-state/controls.md; gamepad.ts). Header rows have no key. */
 const CONTROLS: [string, string][] = [
   ['', 'Runes'],
-  ['Q W E R', 'Water Life Shield Cold (swap them: Rebind runes)'],
-  ['A S D F G', 'Lightning Arcane Sigil Fire Earth'],
+  ['', ''], ['', ''], // the two rune rows, from the key map (runeRows)
   ['Esc', 'Clear the queue (empty: this menu)'],
   ['', 'Casting (runes queued)'],
   ['Hold LMB', 'Walk toward the cursor'],
@@ -88,6 +88,12 @@ const CONTROLS: [string, string][] = [
   ['F10', 'Grey walk: next walk on the route line (Shift: hide)'],
   ['Hold Alt', 'Inspect what is under the cursor'],
 ];
+
+/** The Controls rows for the runes, from the key map: each row's keys, and the runes on them in that order. */
+function runeRows(): [string, string][] {
+  const nm = (k: string): string => { const e = runeKeys.elementAt(k); const n = e ? rules.ELEMENTS[e].name : ''; return n.charAt(0).toUpperCase() + n.slice(1); };
+  return KEY_ROWS.map((row, i) => [row.join(' '), row.map(nm).join(' ') + (i === 0 ? ' (swap them: Rebind runes)' : '')]);
+}
 
 interface Item extends NavItem {
   label: string;
@@ -465,7 +471,11 @@ export class EscMenu {
     const keyW = 56;
     let x = x0, y = y0;
     const groups: [string, string][][] = [];
-    for (const row of CONTROLS) { if (!row[0]) groups.push([row]); else groups[groups.length - 1].push(row); }
+    const rr = runeRows(); let ri = 0;
+    for (const row0 of CONTROLS) {
+      const row = row0[0] === '' && row0[1] === '' ? rr[ri++] : row0;
+      if (!row[0]) groups.push([row]); else groups[groups.length - 1].push(row);
+    }
     const half = twoCols ? 3 : groups.length;
     groups.forEach((g, gi) => {
       if (twoCols && gi === half) { x = x0 + colW + 8; y = y0; }

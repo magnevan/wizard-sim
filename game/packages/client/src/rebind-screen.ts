@@ -131,15 +131,23 @@ export class RebindScreen {
     if (!d || e.pointerId !== d.id) return;
     this.place(e);
     let over: string | null = null;
+    // hit-test the keys' home slots (not where a previewing cap has slid to), or the preview would flicker
+    const st = this.stage.getBoundingClientRect(), k = this.scale;
     for (const [letter, c] of this.caps) {
       if (letter === d.from) continue;
-      const b = c.root.getBoundingClientRect();
-      if (e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom) { over = letter; break; }
+      const l = st.left + parseFloat(c.root.style.left) * k, t = st.top + parseFloat(c.root.style.top) * k;
+      if (e.clientX >= l && e.clientX <= l + CAP_W * k && e.clientY >= t && e.clientY <= t + CAP_H * k) { over = letter; break; }
     }
     if (over === d.target) return;
     if (d.target) this.caps.get(d.target)!.root.classList.remove('target');
     d.target = over;
-    if (over) this.caps.get(over)!.root.classList.add('target');
+    if (over) {
+      // the target slides to the dragged cap's home key: a preview of the swap, and it snaps back when the drag leaves
+      const t = this.caps.get(over)!.root, f = this.caps.get(d.from)!.root;
+      t.style.setProperty('--dx', `${parseFloat(f.style.left) - parseFloat(t.style.left)}px`);
+      t.style.setProperty('--dy', `${parseFloat(f.style.top) - parseFloat(t.style.top)}px`);
+      t.classList.add('target');
+    }
     this.say(over ? [runeKeys.elementAt(d.from) as Element, runeKeys.elementAt(over) as Element] : null);
   }
 
@@ -155,7 +163,7 @@ export class RebindScreen {
     const d = this.drag!;
     this.drag = null;
     d.clone.root.remove();
-    for (const c of this.caps.values()) c.root.classList.remove('from', 'target');
+    for (const c of this.caps.values()) { c.root.classList.remove('from', 'target'); c.root.style.removeProperty('--dx'); c.root.style.removeProperty('--dy'); }
     try { this.root.releasePointerCapture(d.id); } catch { /* already released */ }
     this.say(null);
   }

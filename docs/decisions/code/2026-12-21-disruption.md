@@ -11,7 +11,7 @@ topic: Sim and determinism
 
 A hit's disruption D is Arcane's share of the runes in it (Shield and Sigil are styles, not runes) times its plain damage, so Arcane + Fire disrupts half of pure Arcane. Arcane's damage is untouched: it still ignores wards as before, and D comes on top. All numbers are `DISRUPT`, the lead's first pass:
 
-- **Barrier, coated field, ward** (Concentration): the holder loses `shield` 1.0 x D on top of the per-kind drain, because shields are weak to Arcane. An Arcane coat divides it by 1 + 0.67 a rune (40 / 57 / 67 % less, as an elemental ward resists). A mirror ward turning an Arcane shot back pays the same.
+- **Barrier, coated field, ward** (Concentration): the holder loses `shield` 0.5 x D (1.0 first, halved by the lead so archer bolts don't erase shields) on top of the per-kind drain, because shields are weak to Arcane. An Arcane coat divides it by 1 + 0.67 a rune (40 / 57 / 67 % less, as an elemental ward resists). A mirror ward turning an Arcane shot back pays the same.
 - **Turret:** `turretHp` 60, which is new (a device had no HP and nothing harmed it); it loses D. **Glyph, orbital ring:** one charge per `perCharge` 15 D, at least one. Both only from a burst (`disc`: rings, blasts, bursts, a glyph's own explosion) that reaches the device and was not cast by its owner; a beam or a missile passing through does not.
 - **A wizard hit by Arcane:** a conjured weapon loses a use per `perUse` 10 D (a 16-damage bolt: one), an aura or Haste `auraSecPerD` 0.1 s a point, an imbue `imbueCut` 2 % a point.
 - **Out of reach:** rock and ice walls, stone armour, caltrops, burning, wet. A solid wall takes the damage only.

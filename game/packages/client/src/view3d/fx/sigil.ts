@@ -151,7 +151,7 @@ void main(){
   vec2 uv=st+.003*ripple/size+(.006+.021*chip)*(vec2(noise(detail*29.),noise(detail*32.+4.))-.5)/size;
   vec2 lip=texture2D(cuts,uv).rg;
   float spill=textureLod(cuts,uv,3.6).r;
-  if(lip.r<.01) discard;
+  if(max(lip.r,spill)<.01) discard;
   // Sample down the sightline. The fraction inside the cut gives
   // the height of the visible stone face above the flowing bed.
   float depth=0.;
@@ -185,7 +185,7 @@ void main(){
     float swirl=noise(q*14.+vec2(-t*1.7,t));
     vein=vein*(.23+wave)+core*swirl*wave*wave;
   }
-  float light=power*(1.+3.*flare);
+  float light=power*(1.65+3.*flare);
   vec2 stone=p-shift*depth;
   float seam=fract((stone.x+stone.y*.66)*11.);
   // Project the daytime sun through the aperture in local glyph coordinates.
@@ -209,7 +209,7 @@ void main(){
   float sheen=smoothstep(.78,1.,sin(dot(detail,vec2(4.,3.))-age*2.3+seed));
   color+=sheen*vec3(.065,.026,.14);
   float edge=mix(lip.r,texture2D(cuts,uv,1.25).r,.32);
-  gl_FragColor=vec4(color,alpha*edge*(1.-.07*sheen));
+  gl_FragColor=vec4(color,alpha*max(edge,spill*.65)*(1.-.07*sheen));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   // Compensate for the final HDR pass compressing bright currents. Keep sunlit stone steady.
@@ -462,7 +462,7 @@ export class Sigil {
         u.age.value = age + spent;
         u.alpha.value = fade * ease(age / .18);
         const charges = d.charges + (rearming ? 1 - ease((since - .045) / .32) : 0);
-        u.charge.value = d.runes <= 1 ? 1 : .55 + .45 * sat((charges - 1) / (d.runes - 1));
+        u.charge.value = d.runes <= 1 ? 1 : .78 + .22 * sat((charges - 1) / (d.runes - 1));
         u.power.value = K.uKBrightness.v * (.48 + .52 * ease(age / STRUCT.glyphArm));
         u.flare.value = spring;
         riseFromCuts(B, d, d.carving.roots, age + spent, u.alpha.value * u.power.value * u.charge.value);
@@ -491,8 +491,8 @@ function riseFromCuts(B: Batch, d: Device, roots: V3[], time: number, power: num
   if (!roots.length || !power) return;
   const id = d.lead, seed = d.slot * 137 + d.born * 31;
   const arc = id === EL.lightning, fire = id === EL.fire;
-  const rate = arc ? 2.6 : fire ? 1.25 : id === EL.arcane ? .46 : .68;
-  const count = (arc ? 3 : 7) + (d.type === DEVICE.lineglyph ? 3 : 0);
+  const rate = arc ? 1.85 : fire ? 1.25 : id === EL.arcane ? .46 : .68;
+  const count = (arc ? 2 : fire ? 4 : 6) + (d.type === DEVICE.lineglyph ? 3 : 0);
   const pick = (n: number) => roots[Math.floor(hash(n) * roots.length)];
   // Cache terrain height only for points that actually emit.
   const ground = (p: V3) => {
@@ -503,11 +503,11 @@ function riseFromCuts(B: Batch, d: Device, roots: V3[], time: number, power: num
   for (let i = 0; i < count; i++) {
     const clock = time * rate + hash(seed) + i / count;
     const cycle = Math.floor(clock), key = seed + cycle * 113 + i * 17;
-    const f = (clock - cycle) * (arc ? 1.65 : 1.23);
+    const f = (clock - cycle) * (arc ? 1.32 : 1.14);
     if (f >= 1) continue;
-    const pulse = Math.sin(Math.PI * f), a = pulse * power;
+    const pulse = Math.sin(Math.PI * f), a = Math.sqrt(pulse) * power;
     const [x, h, z] = ground(pick(key));
-    const height = .25 + .12 * hash(key + 1);
+    const height = .42 + .09 * hash(key + 1);
     const phase = tau * hash(key + 2);
     const at = (u: number, side = 0): V3 => [x + B.right.x * side, h + height * u, z + B.right.z * side];
     if (arc) {
@@ -515,44 +515,44 @@ function riseFromCuts(B: Batch, d: Device, roots: V3[], time: number, power: num
       let target = pick(key + 3), error = Infinity;
       for (let j = 0; j < 16; j++) {
         const p = pick(key + 3 + j);
-        const delta = Math.abs(Math.hypot(p[0] - x, p[2] - z) - .43);
+        const delta = Math.abs(Math.hypot(p[0] - x, p[2] - z) - .96);
         if (delta < error) { target = p; error = delta; }
       }
       ground(target);
       const frame = Math.floor(time * 17) * 37 + key;
       const path = Array.from({ length: 9 }, (_, j): V3 => {
         const t = j / 8, lift = Math.sin(t * Math.PI);
-        const jitter = (k: number) => (hash(frame + j * 3 + k) - .5) * .12 * lift;
+        const jitter = (k: number) => (hash(frame + j * 3 + k) - .5) * .21 * lift;
         return [x + (target[0] - x) * t + jitter(0), h + (target[1] - h) * t + height * lift + jitter(1),
           z + (target[2] - z) * t + jitter(2)];
       });
-      B.ribbon(B.veilBuf, path, .085, [.16, .28, 2], a);
-      B.ribbon(B.glowBuf, path, .013, [2, 3, 6], a);
+      B.ribbon(B.veilBuf, path, .27, [.032, .11, 1.6], a);
+      B.ribbon(B.glowBuf, path, .036, [2, 3, 6], a);
       continue;
     }
-    const curl = (t: number) => .058 * Math.sin(phase + t * 7 - f * 6) * Math.sqrt(t);
+    const curl = (t: number) => .085 * Math.sin(phase + t * 7 - f * 6) * Math.sqrt(t);
     const tip = at(f, curl(f));
     if (fire || id === EL.arcane || id === EL.sigil) {
       const hot: RGB = fire ? [3, 1.1, .06] : id === EL.arcane ? [.94, .006, .15] : violet;
       const tint: RGB = fire ? [1.45, .065, .001] : hot;
       const path = Array.from({ length: 10 }, (_, j) => {
         const t = j / 9;
-        return at(t * (fire ? .42 + .58 * pulse : f), curl(t));
+        return at(t * (fire ? .55 + .45 * pulse : .35 + .65 * f), curl(t));
       });
-      B.ribbon(B.veilBuf, path, fire ? .21 : .12, tint, a, tint, a * .28, .045);
-      B.ribbon(B.glowBuf, path, fire ? .061 : .022, hot, a, tint, a * .58, 0);
-      B.blob(B.glowBuf, ...tip, fire ? .018 : .033, hot, a, .55);
+      B.ribbon(B.veilBuf, path, fire ? .41 : .29, tint, a, tint, a * .62, .055);
+      B.ribbon(B.glowBuf, path, fire ? .12 : .047, hot, a, tint, a * .58, 0);
+      B.blob(B.glowBuf, ...tip, fire ? .041 : .071, hot, a * 2, .55);
       continue;
     }
     if (id === EL.cold || id === EL.ice || id === EL.steam) {
       const mist: RGB = id === EL.steam ? [1, .94, .89] : [.47, 1, 1.45];
       const path = Array.from({ length: 8 }, (_, j) => at(j / 8, curl(j / 8)));
-      B.ribbon(B.veilBuf, path, .14, mist, a * .82, mist, 0, .35);
-      B.blob(B.glowBuf, ...tip, .095, mist, a * .48);
+      B.ribbon(B.veilBuf, path, .25, [.08, .58, 1], a, mist, .18 * a, .48);
+      B.blob(B.glowBuf, ...tip, .16, mist, a * .8);
       if (id === EL.steam || (id === EL.cold && i % 2)) continue;
-      const r = id === EL.ice ? .057 : .036;
-      B.quad(B.glowBuf, at(f + r / height, curl(f)), at(f, curl(f) + .016),
-        at(f - r / height, curl(f)), at(f, curl(f) - .016), [2, 3, 4], a, [.1, .72, 1], a);
+      const r = id === EL.ice ? .081 : .063;
+      B.quad(B.glowBuf, at(f + r / height, curl(f)), at(f, curl(f) + .035),
+        at(f - r / height, curl(f)), at(f, curl(f) - .035), [2, 3, 4], a, [.1, .72, 1], a);
       B.blob(B.glowBuf, ...tip, .065, mist, a * .48);
     } else if (id === EL.water) {
       const drop = (t: number) => at(4 * t * (1 - t), .14 * t * Math.cos(phase));

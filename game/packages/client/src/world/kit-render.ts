@@ -2325,11 +2325,17 @@ export function kerbReturn(P: (c: number, t: number, z: number) => V3, sg: numbe
   if (pts.length < 2 || pts.every((q) => q.t <= tEnd + 0.15)) return [];
   const faces: Face[] = [], o3: V3 = [sg * a[0], sg * a[1], 0], w = K.width;
   const wedge = pts.map((q) => ({ c: q.c, t: q.t + 0.02, b: Math.min(q.t - w, tEnd - 0.05) }));
+  let u0 = 0;
   for (let k = 0; k + 1 < wedge.length; k++) {
-    const p = wedge[k], q = wedge[k + 1], d = Math.hypot((q.c - p.c) * 0.6, (q.t - p.t) * 0.6) || 1, u0 = k * K.step * 0.6;
+    const p = wedge[k], q = wedge[k + 1], dc = (q.c - p.c) * 0.6, dt = (q.t - p.t) * 0.6, d = Math.hypot(dc, dt) || 1;
+    // (the edge's normal on the paving side: along +t, turned with the edge's slant)
+    let nc = -dt / d, nt = dc / d; if (nt < 0) { nc = -nc; nt = -nt; }
+    const n: V3 = [nc * a[0] + nt * o[0], nc * a[1] + nt * o[1], 0], u1 = u0 + d;
     faces.push(
-      { pts: [P(p.c, p.b, zt), P(q.c, q.b, zt), P(q.c, q.t, zt), P(p.c, p.t, zt)], out: [0, 0, 1], uv: [[u0, 0], [u0 + d, 0], [u0 + d, w], [u0, w]] },
-      { pts: [P(p.c, p.b, z0), P(q.c, q.b, z0), P(q.c, q.b, zt), P(p.c, p.b, zt)], out: [-o[0], -o[1], 0], uv: [[u0, z0], [u0 + d, z0], [u0 + d, zt], [u0, zt]] });
+      { pts: [P(p.c, p.b, zt), P(q.c, q.b, zt), P(q.c, q.t, zt), P(p.c, p.t, zt)], out: [0, 0, 1], uv: [[u0, 0], [u1, 0], [u1, (q.t - q.b) * 0.6], [u0, (p.t - p.b) * 0.6]] },
+      { pts: [P(p.c, p.b, z0), P(q.c, q.b, z0), P(q.c, q.b, zt), P(p.c, p.b, zt)], out: [-o[0], -o[1], 0], uv: [[u0, z0], [u1, z0], [u1, zt], [u0, zt]] },
+      { pts: [P(p.c, p.t, z0), P(q.c, q.t, z0), P(q.c, q.t, zt), P(p.c, p.t, zt)], out: n, uv: [[u0, z0], [u1, z0], [u1, zt], [u0, zt]] });
+    u0 = u1;
   }
   const e = wedge[wedge.length - 1];
   faces.push({ pts: [P(e.c, e.b, z0), P(e.c, e.t, z0), P(e.c, e.t, zt), P(e.c, e.b, zt)], out: o3, uv: [[0, z0], [w, z0], [w, zt], [0, zt]] });

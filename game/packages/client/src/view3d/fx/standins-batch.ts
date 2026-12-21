@@ -35,14 +35,26 @@ class Buf {
   n = 0;
   /** Every alpha written is scaled by this (the tint batch's, so fills read on bright stone; one knob for all of them). */
   alphaK = 1;
+  /**
+   * The frame the rock texture is pinned to (x, y, z, yaw), for stone that moves: a flying slab carries its grain with it.
+   * Zero is the world frame, where cast walls sit. Only a buffer made `anchored` keeps it.
+   */
+  anchor: [number, number, number, number] = [0, 0, 0, 0];
+  private anc?: Float32Array;
+  private aa?: THREE.BufferAttribute;
   readonly geo = new THREE.BufferGeometry();
   readonly mesh: THREE.Mesh;
   private pa = new THREE.BufferAttribute(this.pos, 3);
   private ca = new THREE.BufferAttribute(this.col, 4);
 
-  constructor(mat: THREE.Material, order: number) {
+  constructor(mat: THREE.Material, order: number, anchored = false) {
     this.pa.setUsage(THREE.DynamicDrawUsage); this.ca.setUsage(THREE.DynamicDrawUsage);
     this.geo.setAttribute('position', this.pa); this.geo.setAttribute('color', this.ca);
+    if (anchored) {
+      this.anc = new Float32Array(4 * 4096);
+      this.aa = new THREE.BufferAttribute(this.anc, 4); this.aa.setUsage(THREE.DynamicDrawUsage);
+      this.geo.setAttribute('anchor', this.aa);
+    }
     this.mesh = new THREE.Mesh(this.geo, mat);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = order;
@@ -55,6 +67,7 @@ class Buf {
     const i = this.n++;
     this.pos[i * 3] = x; this.pos[i * 3 + 1] = y; this.pos[i * 3 + 2] = z;
     this.col[i * 4] = r; this.col[i * 4 + 1] = g; this.col[i * 4 + 2] = b; this.col[i * 4 + 3] = Math.min(1, a * this.alphaK);
+    if (this.anc) this.anc.set(this.anchor, i * 4);
   }
 
   private grow(): void {
@@ -64,10 +77,16 @@ class Buf {
     this.pa = new THREE.BufferAttribute(p, 3); this.ca = new THREE.BufferAttribute(c, 4);
     this.pa.setUsage(THREE.DynamicDrawUsage); this.ca.setUsage(THREE.DynamicDrawUsage);
     this.geo.setAttribute('position', this.pa); this.geo.setAttribute('color', this.ca);
+    if (this.anc) {
+      const a = new Float32Array(this.anc.length * 2); a.set(this.anc);
+      this.anc = a; this.aa = new THREE.BufferAttribute(a, 4); this.aa.setUsage(THREE.DynamicDrawUsage);
+      this.geo.setAttribute('anchor', this.aa);
+    }
   }
 
   upload(): void {
     this.pa.needsUpdate = true; this.ca.needsUpdate = true;
+    if (this.aa) { this.aa.needsUpdate = true; this.aa.clearUpdateRanges(); this.aa.addUpdateRange(0, this.n * 4); }
     this.pa.clearUpdateRanges(); this.pa.addUpdateRange(0, this.n * 3);
     this.ca.clearUpdateRanges(); this.ca.addUpdateRange(0, this.n * 4);
     this.geo.setDrawRange(0, this.n);
@@ -107,12 +126,16 @@ function stoneMaterial(): THREE.MeshBasicMaterial {
   });
   mat.addEventListener('dispose', () => { map.dispose(); relief.dispose(); });
   mat.onBeforeCompile = shader => {
-    shader.vertexShader = 'varying vec3 vRock;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+    // why: code/2026-12-21-slab-spacing. A moving slab pins the grain to itself (anchor.xyz, yaw anchor.w); the sun turns with it.
+    shader.vertexShader = 'attribute vec4 anchor; varying vec3 vRock; varying vec3 vSun;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
-      vRock = position * 0.38;
+      float cy = cos(anchor.w), sy = sin(anchor.w);
+      mat3 toSlab = mat3(cy, 0.0, -sy, 0.0, 1.0, 0.0, sy, 0.0, cy);
+      vRock = toSlab * (position - anchor.xyz) * 0.38;
+      vSun = toSlab * normalize(vec3(-0.55, 0.75, 0.4));
     `);
     shader.uniforms.rockHeight = { value: relief };
-    shader.fragmentShader = 'uniform sampler2D rockHeight; varying vec3 vRock;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
+    shader.fragmentShader = 'uniform sampler2D rockHeight; varying vec3 vRock; varying vec3 vSun;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
       #ifdef USE_MAP
         vec3 dx = dFdx(vRock), dy = dFdy(vRock);
         vec3 area = cross(dx, dy);
@@ -141,7 +164,7 @@ function stoneMaterial(): THREE.MeshBasicMaterial {
                    + vec3(rz.gb - bias, 0.0) * w.z;
         vec3 n = normalize(area);
         vec3 bumped = normalize(n - 7.4 * (slope - n * dot(n, slope)));
-        vec3 sun = normalize(vec3(-0.55, 0.75, 0.4));
+        vec3 sun = normalize(vSun);
         float bounce = dot(bumped - n, sun);
         diffuseColor.rgb *= clamp(1.0 + bounce * 0.88 + (h - 0.54) * 0.4, 0.42, 1.48);
       #endif
@@ -202,7 +225,7 @@ export class Batch {
   private stone?: Buf;
   get stoneBuf(): Buf {
     if (!this.stone) {
-      this.stone = new Buf(stoneMaterial(), 4);
+      this.stone = new Buf(stoneMaterial(), 4, true);
       this.group.add(this.stone.mesh);
     }
     return this.stone;

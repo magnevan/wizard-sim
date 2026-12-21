@@ -205,10 +205,10 @@ function volumesOf(obj: THREE.Object3D): Vols | null {
     for (let k = 0; k + 2 < corner.length; k += 3) {
       const v = vol[corner[k]], b = boxes[v];
       if (!b) continue;
+      const h = wall[v] > 0 ? Math.min(wall[v], b.max.y - b.min.y) : b.max.y - b.min.y;
       const lo = Math.min(w[corner[k] * 3 + 1], w[corner[k + 1] * 3 + 1], w[corner[k + 2] * 3 + 1]);
       const hi = Math.max(w[corner[k] * 3 + 1], w[corner[k + 1] * 3 + 1], w[corner[k + 2] * 3 + 1]);
       for (let li = 0; li < LEVELS.length; li++) {
-        const h = wall[v] > 0 ? Math.min(wall[v], b.max.y - b.min.y) : b.max.y - b.min.y;
         const y = b.min.y + LEVELS[li] * h;
         if (y < lo || y > hi) continue;
         for (let e = 0; e < 3; e++) {

@@ -467,7 +467,8 @@ function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0
     // a laid stone's bevel, lit by the scene's own light
     if (stone >= 0) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (stLaid > 0.5) normal = normalize((viewMatrix * vec4(stNrm, 0.0)).xyz);');
   };
-  m.customProgramCacheKey = () => `tp${tile}m${macro}s${stone}v${vary ? 4 : 0}e${earthTop ? 1 : 0}n${natural ?? ''}b${bakedOnly ? 2 : bake ? 1 : 0}d-${GROUND_VER}`;
+  // the key leaves out `tile` (a uniform), so floors of any size share a program; why: code/2026-12-20-floor-program-key
+  m.customProgramCacheKey = () => `tpm${macro}s${stone}v${vary ? 4 : 0}e${earthTop ? 1 : 0}n${natural ?? ''}b${bakedOnly ? 2 : bake ? 1 : 0}d-${GROUND_VER}`;
   return decal ? decalable(m) : m;
 }
 /** An inlay's rim stone: the smooth stone, kept clear of the decal, so the rim reads as its own kerb round the picture. */

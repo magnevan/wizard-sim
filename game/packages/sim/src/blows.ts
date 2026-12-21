@@ -51,7 +51,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): void {
     // a full-circle sweep pushes outward from you, not along your facing
     const ox = b.x[i] - x, oy = b.y[i] - y, ol = len(ox, oy) || 1, ux = full ? ox / ol : dx, uy = full ? oy / ol : dy;
     // stone armour meets the elements and the physical damage as one blow, so it wears one slab (STRUCT.slabs)
-    const blow = { dmg: strikes ? physical(i) : 0, met: false };
+    const blow: { dmg: number; met: boolean; stopped?: boolean } = { dmg: strikes ? physical(i) : 0, met: false };
     let dealt = o.p ? hit(w, i, o.p, { ...hitOpts(o.p, src, o.scale * ARMS.blowPayload, ux, uy), blow }, false) : 0;
     // A weapon with Arcane in it disrupts a little with every blow, on top of its payload's own (DISRUPT.blow). why: code/2026-12-21-arcane-gear
     // the sculpting wand spares allies here as it does in hit()
@@ -60,12 +60,13 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): void {
     if (arcane > 0) disruptSeat(w, i, blow.dmg * arcane * DISRUPT.blow);
     if (strikes && !blow.met) {
       const d = slabBlock(w, i, physical(i)); // after the elements
+      if (d <= 0 && blow.dmg > 0) blow.stopped = true; // only a slab returns 0 for a real blow
       b.hp[i] -= d;
       if (dealt <= 0) { b.lastEl[i] = o.look || EL.earth; b.lastMix[i] = 0; }
       b.lastHit[i] = tick; b.lastDX[i] = ux; b.lastDY[i] = uy; b.lastKind[i] = HIT_KIND.melee;
       dealt += d;
     }
-    if (!heal) addKnock(w, i, ux, uy, o.knock);
+    if (!heal && !blow.stopped) addKnock(w, i, ux, uy, o.knock);
     hitEvent(w, i, dealt, o.look, src);
   }
   if (!o.arc || o.arc[0] === 0) w.events.push({ tick, kind: 'move', who: src, x, y, x2: x + dx * o.reach, y2: y + dy * o.reach, text: o.move, look: o.look, amount: o.reach });

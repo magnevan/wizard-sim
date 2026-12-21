@@ -16,6 +16,7 @@
  * hit bursts are records (where, which tick, a seed) taken in afterStep and cut back on a rewind; their look is a pure
  * function of the record and the clock, so frozen frames and rollback draw the same. Knobs: 3d.ice.stream, 3d.ice.mist.
  */
+import { fxTexLoad } from './tex-ready';
 import * as THREE from 'three';
 
 // Ice's painted sprites: content/generated/fx/ice-shards.png (4 x 4 shards
@@ -31,7 +32,7 @@ async function loadTex(name: 'shards' | 'glitter'): Promise<void> {
     ICE_TEX[name] = t;
   } catch { /* drawn without it */ }
 }
-if (typeof document !== 'undefined') await Promise.all([loadTex('shards'), loadTex('glitter')]);
+if (typeof document !== 'undefined') fxTexLoad(Promise.all([loadTex('shards'), loadTex('glitter')]));   // (awaited all together: tex-ready.ts)
 import { EL, MAX_MISSILES, MAX_SEATS, PF, specOf, type World } from '@wizard-sim/sim';
 import { iceHitWait, iceZapWait } from './ice-spikes';
 import { type StreamExtra, type StreamLand, type StreamShard, type StreamZap } from './stream-extra';

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { geometry } from '../src/lab/building/mesh';
-import type { Face } from '../src/lab/building/model';
+import { geometry } from '../src/world/building/mesh';
+import type { Face } from '../src/world/building/model';
 import { batchKit } from '../src/view3d/kit-batch';
 
 // a 2 m square of wall standing on its own ground, its piece placed 8 m below the scene's 0 (as in a pit)

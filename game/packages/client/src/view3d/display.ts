@@ -4,7 +4,7 @@
  * as the volumes do. A frame-rate counter rides along to judge them by.
  * why: code/2026-12-03-display-settings
  */
-import { FOLIAGE_DENSITY } from '../lab/foliage';
+import { FOLIAGE_DENSITY } from '../world/foliage';
 import { opt, optNum, setOpt } from '../dev-options';
 import type { View3D } from './view3d';
 

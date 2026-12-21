@@ -62,7 +62,7 @@ def _kit():
 
 
 def reach(piece):
-    """u: how far a low plant draws from its foot (lab/kit-ground.ts and foliage.ts): a drift's spilled flowers to its
+    """u: how far a low plant draws from its foot (world/kit-ground.ts and foliage.ts): a drift's spilled flowers to its
     recipe's r, a shrub's leaves; never less than its ROOM or its kit footprint. Recipes in metres, 0.6 m to the u."""
     pc = _kit()[piece]; g = pc.get('grow') or {}
     return max(ROOM[piece], max(pc.get('footprint', [0])) / 2, g.get('r', 0) / 0.6)
@@ -70,7 +70,7 @@ def reach(piece):
 
 def crown(piece):
     """u: how far a piece's leaves reach from its foot as the game grows it (a tree's crown; anything else its ROOM).
-    lab/foliage.ts tree(): the side lobes reach 0.75 r out plus their own 0.62 r (a birch's 0.54 r); a set piece stands
+    world/foliage.ts tree(): the side lobes reach 0.75 r out plus their own 0.62 r (a birch's 0.54 r); a set piece stands
     at scale 1 (compile.py gives set pieces no `vary`); recipes are in metres, 0.6 m to the u."""
     pc = _kit()[piece]; g = pc.get('grow') or {}
     if g.get('kind') != 'tree': return ROOM[piece]

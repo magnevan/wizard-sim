@@ -5,7 +5,7 @@
 // (cam 34, as the district shots), one frame as <walk>-<nn>.png in out-dir (default shots/walk-film). A caption in the
 // corner names the walk, the frame and the sim point. The paths come from `python ../tools/opening-paper-map/walk_check.py
 // --paths`, run here unless --paths names a file it wrote; its answer is kept (by the room file and --every) and reused.
-// --mood names the scene's hour (lab/mood.ts), day without it. --room opening films the one world of built places instead (the same coordinates; loaded by its shot opening-start).
+// --mood names the scene's hour (world/mood.ts), day without it. --room opening films the one world of built places instead (the same coordinates; loaded by its shot opening-start).
 // Fewer frames: --only names walks, --frames picks frames of each by number (3,7-9), --at films only the given sim points
 // (x,y facing deg, 0 = +x, 90 = +y; default 0), as at-<n>.png.
 // Faster (game/README.md, Renders, says when each fits):

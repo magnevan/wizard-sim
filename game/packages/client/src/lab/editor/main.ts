@@ -7,18 +7,18 @@
  * Dev only: the build never includes this page.
  */
 import * as THREE from 'three';
-import { foliageReady } from '../foliage';
-import { overgrowthIds, overgrowthLevel, setOvergrowth } from '../overgrowth';
+import { foliageReady } from '../../world/foliage';
+import { overgrowthIds, overgrowthLevel, setOvergrowth } from '../../world/overgrowth';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { loadStones } from '../kit-stones';
-import { buildKit, disposeKit, floorMats, groundPlane, kitFindings, kitPiece, vineNotes, loadKitArt, setKitPieces, setPieceMaker, setupStage, spinKit, yOf, type Inst, type KitData, type KitPiece } from '../kit-render';
+import { loadStones } from '../../world/kit-stones';
+import { buildKit, disposeKit, floorMats, groundPlane, kitFindings, kitPiece, vineNotes, loadKitArt, setKitPieces, setPieceMaker, setupStage, spinKit, yOf, type Inst, type KitData, type KitPiece } from '../../world/kit-render';
 import { eachPoint, type Obj, type Op, type Scene, type Terrace } from '../../../map-editor/ops';
 import type { Compiled, Finding } from '../../../map-editor/compile-worker';
 import type { Draft, Pin } from '../../../map-editor/store';
-import { buildingGroup, buildingMats, footprint } from '../building/place';
-import { rangeOf, rangeProblem, rangeLength, MAX_LENGTH, MAX_STOREYS } from '../building/range';
-import { setLibrary } from '../building/trim';
-import type { Building } from '../building/model';
+import { buildingGroup, buildingMats, footprint } from '../../world/building/place';
+import { rangeOf, rangeProblem, rangeLength, MAX_LENGTH, MAX_STOREYS } from '../../world/building/range';
+import { setLibrary } from '../../world/building/trim';
+import type { Building } from '../../world/building/model';
 import { Concepts } from './concepts';
 import { angleOf, roundFrom, roundHandles, roundPoints, roundThrough, type RoundShape } from './round';
 import { apexOf, arcPoints, edgeAt, fromSag, lineOf, runOn, sagFor, sagOf, type CurveShape, type EdgeLine, type Pt } from './curve';

@@ -15,7 +15,7 @@ import sys; sys.path.insert(0, HERE)
 import paving_edges as PE  # noqa: E402
 
 ROOT = os.path.join(HERE, '..', '..', 'game')
-COURT = json.load(open(os.path.join(ROOT, 'packages', 'client', 'src', 'lab', 'kit-court.json'), encoding='utf-8'))
+COURT = json.load(open(os.path.join(ROOT, 'packages', 'client', 'src', 'world', 'kit-court.json'), encoding='utf-8'))
 STONES = json.load(open(os.path.join(ROOT, 'content', 'generated', 'layouts', 'court-stones.json'), encoding='utf-8'))['stones']
 EDGE = 1.4 + 0.6   # u: tess_layout.WEAR['cobble'] edge, and a stone's half-size
 

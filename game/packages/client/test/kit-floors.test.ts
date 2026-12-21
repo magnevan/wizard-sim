@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { floorMats } from '../src/lab/kit-render';
+import { floorMats } from '../src/world/kit-render';
 
 describe('kit floors', () => {
   it('offers every flat-tone floor, and never a wall, step or prop texture', () => {

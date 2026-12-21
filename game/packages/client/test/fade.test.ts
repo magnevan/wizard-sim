@@ -5,10 +5,10 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { setOpt } from '../src/dev-options';
-import { blank, defaultRoof, type Building, type Pt, type Volume } from '../src/lab/building/model';
-import { newPassage } from '../src/lab/building/arcade';
-import { volumeGroup } from '../src/lab/building/mesh';
-import { mergeBuilding, rangeLinks } from '../src/lab/building/place';
+import { blank, defaultRoof, type Building, type Pt, type Volume } from '../src/world/building/model';
+import { newPassage } from '../src/world/building/arcade';
+import { volumeGroup } from '../src/world/building/mesh';
+import { mergeBuilding, rangeLinks } from '../src/world/building/place';
 import { FADE, FADE_DEFAULTS, Fader, readKnobs } from '../src/view3d/fade';
 
 /** The game's camera at cam 34: up and toward +z from the wizard, looking at it. */

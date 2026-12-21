@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { buildGround, cliffScree, groundFields } from '../src/lab/kit-ground';
-import { CLIFF_FOOT, cliffFootSpots, cliffFront } from '../src/lab/kit-cliff';
-import { screeGeometry } from '../src/lab/kit-scree';
+import { buildGround, cliffScree, groundFields } from '../src/world/kit-ground';
+import { CLIFF_FOOT, cliffFootSpots, cliffFront } from '../src/world/kit-cliff';
+import { screeGeometry } from '../src/world/kit-scree';
 
 // the opening's compiled scene: its cliffs stand on the lawn along the walk from the infirmary to the battery (B-05)
-const data = JSON.parse(readFileSync(new URL('../src/lab/kit-opening.json', import.meta.url), 'utf8'));
+const data = JSON.parse(readFileSync(new URL('../src/world/kit-opening.json', import.meta.url), 'utf8'));
 buildGround(data.floors, data.instances, (p: string) => data.pieces?.[p]);
 const F = groundFields()!;
 const cell = (x: number, y: number) => Math.floor((y - F.y0) / 0.5) * F.nx + Math.floor((x - F.x0) / 0.5);

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { climbSpots, MASON, quoins, runFaces, wallRuns, type WallSeg } from '../src/lab/kit-masonry';
-import { RAMP_FOOT, sideDress, toeKerb, TOE_REACH } from '../src/lab/kit-render';
-import type { V3 } from '../src/lab/building/model';
+import { climbSpots, MASON, quoins, runFaces, wallRuns, type WallSeg } from '../src/world/kit-masonry';
+import { RAMP_FOOT, sideDress, toeKerb, TOE_REACH } from '../src/world/kit-render';
+import type { V3 } from '../src/world/building/model';
 
 // Walls dressed by rule (why: code/2026-12-18-walls-dressed-by-rule): what a run wears by what lies in front of it.
 // A straight wall 30 u (18 m) long along y = 10 u, 4 m tall, its lower floor on +y.

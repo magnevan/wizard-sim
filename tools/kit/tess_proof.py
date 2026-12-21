@@ -2,7 +2,7 @@
 
   python tools/kit/tess_proof.py <out.png> [--ppu 64] [--rect x0,y0,x1,y1] [--seed 1] [--debug]
 
-Takes a rectangle of the compiled court (game/packages/client/src/lab/kit-court.json), and for each ground surface in
+Takes a rectangle of the compiled court (game/packages/client/src/world/kit-court.json), and for each ground surface in
 it (the road, the kerb strip along the road's edge, the paving):
   1. a direction field: parallel to the surface's edge at every edge, blended inside. It is kept four-fold (a
      direction and the one square to it count as the same), so stones stay in line through square corners;
@@ -78,7 +78,7 @@ LAY['road']['a'] *= ROAD_SCALE; LAY['road']['b'] *= ROAD_SCALE
 
 def surfaces():
     """The rectangle's ground as shapely surfaces: {name: geometry}, the kerb strip cut out of the paving beside the road."""
-    d = json.load(open(os.path.join(ROOT, 'game', 'packages', 'client', 'src', 'lab', 'kit-court.json')))
+    d = json.load(open(os.path.join(ROOT, 'game', 'packages', 'client', 'src', 'world', 'kit-court.json')))
     area = box(*RECT); by = {}
     for f in d['floors']:
         g = unary_union([Polygon(p[0], p[1:]).buffer(0) for p in f['polys']])

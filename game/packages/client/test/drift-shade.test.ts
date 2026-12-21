@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CLOUD_U } from '../src/lab/kit-ground';
-import { contactRows, useContact, withDrift } from '../src/lab/lamp-bake';
-import { MOOD_U } from '../src/lab/mood';
+import { CLOUD_U } from '../src/world/kit-ground';
+import { contactRows, useContact, withDrift } from '../src/world/lamp-bake';
+import { MOOD_U } from '../src/world/mood';
 
 describe('the drift shade, baked below the contact map', () => {
   it('finds the contact map\'s rows again from the whole picture\'s height, odd or even', () => {

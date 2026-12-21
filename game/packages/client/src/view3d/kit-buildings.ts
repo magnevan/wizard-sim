@@ -1,11 +1,11 @@
 /**
  * Buildings made in the map editor's building mode, drawn in the game: a scene's `building.<name>` instances
  * (tools/kit/compile.py buildings()) are built from their files in tools/kit/buildings, the way the map editor draws
- * them (lab/building/place.ts). The building code, its files and its surfaces load only for a scene that has one.
+ * them (world/building/place.ts). The building code, its files and its surfaces load only for a scene that has one.
  * why: code/2026-12-10-buildings-in-the-game
  */
 import * as THREE from 'three';
-import type { KitData } from '../lab/kit-render';
+import type { KitData } from '../world/kit-render';
 
 const FILES = import.meta.glob('../../../../../tools/kit/buildings/*.building.json', { import: 'default' });
 const fileOf = (name: string) => `../../../../../tools/kit/buildings/${name}.building.json`;
@@ -25,7 +25,7 @@ export function landingsOf(data: KitData, src: unknown): Set<string> {
 
 /** Wait for the building surfaces' pictures (they load as the buildings are built); at once for a scene without one. */
 export async function buildingsDrawn(data: KitData): Promise<void> {
-  if (buildingsIn(data).length) await (await import('../lab/building/surface')).surfacesReady();
+  if (buildingsIn(data).length) await (await import('../world/building/surface')).surfacesReady();
 }
 
 /**
@@ -40,7 +40,7 @@ export async function useBuildings(data: KitData): Promise<void> {
   const names = buildingsIn(data);
   if (!names.length) return;
   const [{ setPieceMaker }, place, trim, range, lib] = await Promise.all([
-    import('../lab/kit-render'), import('../lab/building/place'), import('../lab/building/trim'), import('../lab/building/range'),
+    import('../world/kit-render'), import('../world/building/place'), import('../world/building/trim'), import('../world/building/range'),
     import('../../../../../tools/kit/buildings/mouldings.json'),
   ]);
   trim.setLibrary((lib.default as unknown as { profiles: Parameters<typeof trim.setLibrary>[0] }).profiles);

@@ -5,8 +5,8 @@
  * with no vines of its own (the fields, the tents' branches and leads) lights once a lit line meets it.
  */
 import { lineLit, vineGroups, vineLevels, vineSceneId, wellFree, type World } from '@wizard-sim/sim';
-import { glyphIds, glyphPoints, setGlyphState } from '../lab/kit-glyph';
-import { setOvergrowth } from '../lab/overgrowth';
+import { glyphIds, glyphPoints, setGlyphState } from '../world/kit-glyph';
+import { setOvergrowth } from '../world/overgrowth';
 
 /** s for a cut's vines to draw back, and a line to light. */
 const CUT_FADE = 1.2, LIGHT_FADE = 1.6;

@@ -13,7 +13,7 @@ from shapely.ops import unary_union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..', '..', 'game')
-KIT = json.load(open(os.path.join(ROOT, 'packages', 'client', 'src', 'lab', 'kit-opening.json'), encoding='utf-8'))
+KIT = json.load(open(os.path.join(ROOT, 'packages', 'client', 'src', 'world', 'kit-opening.json'), encoding='utf-8'))
 STONES = json.load(open(os.path.join(ROOT, 'content', 'generated', 'layouts', 'opening-stones.json'), encoding='utf-8'))['stones']
 MAXV = 12   # kit-stones.ts MAXV: the most corners a stone may have
 

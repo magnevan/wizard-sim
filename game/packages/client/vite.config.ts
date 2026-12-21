@@ -164,7 +164,7 @@ function buildInfo(): Plugin {
 }
 
 /**
- * The 3D game's kit art in the build: lab/kit-render.ts globs every original model and texture (the map editor wants
+ * The 3D game's kit art in the build: world/kit-render.ts globs every original model and texture (the map editor wants
  * them all), and a glob's files land in dist/ whether or not they're ever loaded (over 170 MB, with the textures'
  * source pictures). The game hands kit-render its own URLs instead (view3d/kit-assets.ts, useKitArt), so here the
  * build drops kit-render's URL globs and narrows kit-assets' two globs to the files the shipped scenes use
@@ -180,10 +180,10 @@ function kitGameArt(): Plugin {
     const pieces = JSON.parse(readFileSync(join(here, '../../../tools/kit/kit.json'), 'utf8')).pieces;
     const out = new Set<string>();
     // the scenes the game imports (kit-scene.ts SCENES)
-    const scenes = [...readFileSync(join(here, 'src/view3d/kit-scene.ts'), 'utf8').matchAll(/import\('\.\.\/lab\/kit-([\w-]+)\.json'\)/g)].map((m) => m[1]);
+    const scenes = [...readFileSync(join(here, 'src/view3d/kit-scene.ts'), 'utf8').matchAll(/import\('\.\.\/world\/kit-([\w-]+)\.json'\)/g)].map((m) => m[1]);
     if (!scenes.length) throw new Error('kitGameArt: no scene imports found in view3d/kit-scene.ts');
     for (const scene of scenes) {
-      const data = JSON.parse(readFileSync(join(here, `src/lab/kit-${scene}.json`), 'utf8'));
+      const data = JSON.parse(readFileSync(join(here, `src/world/kit-${scene}.json`), 'utf8'));
       for (const p of kitArtPaths(kitArtFor(data, pieces, (f) => existsSync(join(gen, f))))) out.add(p);
     }
     return [...out].sort();
@@ -191,7 +191,7 @@ function kitGameArt(): Plugin {
   return {
     name: 'kit-game-art', apply: 'build', enforce: 'pre',
     transform(code, id) {
-      if (/[\\/]lab[\\/]kit-render\.ts$/.test(id)) {
+      if (/[\\/]world[\\/]kit-render\.ts$/.test(id)) {
         let n = 0;
         const out = code.replace(RENDER_GLOB, () => { n++; return '({} as Record<string, string>)'; });
         if (!n) this.error('kit-render.ts: found no art globs to leave out of the build; has their form changed? (vite.config.ts kitGameArt)');

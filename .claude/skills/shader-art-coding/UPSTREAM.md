@@ -6,7 +6,7 @@ Reviewed before install: `scripts/glsl_tools.py` only starts `glslangValidator` 
 
 ## How it fits this game
 
-The skill is written for Shadertoy (`mainImage`, `iTime`, no custom uniforms). The game's shaders aren't: they are Three.js materials (`glslVersion: THREE.GLSL3`) patched through `onBeforeCompile`, for example `game/packages/client/src/lab/kit-water.ts` and `kit-fall.ts`. So use the library functions, references and checks, but:
+The skill is written for Shadertoy (`mainImage`, `iTime`, no custom uniforms). The game's shaders aren't: they are Three.js materials (`glslVersion: THREE.GLSL3`) patched through `onBeforeCompile`, for example `game/packages/client/src/world/kit-water.ts` and `kit-fall.ts`. So use the library functions, references and checks, but:
 
 - write the result as chunk injections or a `ShaderMaterial` with our own uniforms, not as `mainImage`;
 - the hard rules about `#version` and custom uniforms are Shadertoy-only and don't apply here;

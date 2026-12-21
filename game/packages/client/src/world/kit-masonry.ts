@@ -1,6 +1,6 @@
 /**
  * Terrace retaining walls and parapets, dressed as the academy's buildings are: every run of plain wall sections in a
- * scene becomes one wall of the building system (lab/building), so it wears the same wall stone and dressed stone
+ * scene becomes one wall of the building system (world/building), so it wears the same wall stone and dressed stone
  * (surface.ts), a plinth, a string course and a cornice from the same mouldings (trim.ts PRESETS), and buttresses from
  * the same pier builder, at its turns, at its ends and spaced along it, with the courses wrapping round them. The
  * balustrade above stands on the cornice. Nothing is placed at random, so a long wall reads as built.

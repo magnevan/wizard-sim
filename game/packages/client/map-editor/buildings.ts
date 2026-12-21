@@ -8,7 +8,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, watch, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ServerResponse } from 'node:http';
-import { blank, dumpBuilding, type Building } from '../src/lab/building/model';
+import { blank, dumpBuilding, type Building } from '../src/world/building/model';
 import { HttpError } from './store';
 
 const NAME = /^[a-z0-9][a-z0-9-]*$/;

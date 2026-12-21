@@ -13,8 +13,8 @@ const files = (dir: string, ext: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? files(join(dir, d.name), ext) : d.name.endsWith(ext) ? [join(dir, d.name)] : []));
 const rel = (f: string) => relative(SRC, f).replace(/\\/g, '/');
 
-/** Files allowed to parse a query string: the registry, scenarios.ts (handed the string), and the labs (pages of their own). */
-const MAY_PARSE = (f: string) => ['dev-options.ts', 'scenarios.ts'].includes(rel(f)) || rel(f).startsWith('lab/');
+/** Files allowed to parse a query string: the registry, scenarios.ts (handed the string), the labs (pages of their own), and world/kit-render.ts (its stage options, shared with the kit lab). */
+const MAY_PARSE = (f: string) => ['dev-options.ts', 'scenarios.ts', 'world/kit-render.ts'].includes(rel(f)) || rel(f).startsWith('lab/');
 
 describe('URL options', () => {
   afterEach(() => { for (const o of OPTIONS) setOpt(o.key, null, false); });
@@ -37,7 +37,7 @@ describe('URL options', () => {
   });
 
   it('every ?key a script loads the game with is registered (lab pages excepted)', () => {
-    const labKeys = new Set(files(join(SRC, 'lab'), '.ts').flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/q\.(?:get|has)\('([\w-]+)'\)/g)].map((m) => m[1])));
+    const labKeys = new Set([...files(join(SRC, 'lab'), '.ts'), join(SRC, 'world/kit-render.ts')].flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/q\.(?:get|has)\('([\w-]+)'\)/g)].map((m) => m[1])));
     const unknown = new Set<string>();
     for (const f of files(SCRIPTS, '.mjs')) {
       for (const m of readFileSync(f, 'utf8').matchAll(/[?&]([a-zA-Z][\w-]*)=/g)) if (!optionOf(m[1]) && !labKeys.has(m[1])) unknown.add(`${m[1]} (${f.split(/[\\/]/).pop()})`);

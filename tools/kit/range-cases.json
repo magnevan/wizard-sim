@@ -1,5 +1,5 @@
 {
-  "about": "Malformed ranges and what both range_problem (compile.py) and rangeProblem (lab/building/range.ts) say of them; read by tools/kit/test_range.py and game/packages/client/test/building-in-game.test.ts. file: changes to range-academy's range (null deletes it); opts: the placement's range.",
+  "about": "Malformed ranges and what both range_problem (compile.py) and rangeProblem (world/building/range.ts) say of them; read by tools/kit/test_range.py and game/packages/client/test/building-in-game.test.ts. file: changes to range-academy's range (null deletes it); opts: the placement's range.",
   "cases": [
     {"opts": {"length": 22, "storeys": 3, "roof": "hip"}, "problem": null},
     {"opts": {"length": 1e5}, "problem": "range.length is over 200"},

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chamferAll, defaultRoof, edgeKinds, isConvex, leans, pushEdge, ridge, shell, type Pt, type Volume } from '../src/lab/building/model';
+import { chamferAll, defaultRoof, edgeKinds, isConvex, leans, pushEdge, ridge, shell, type Pt, type Volume } from '../src/world/building/model';
 
 const box: Pt[] = [[0, 0], [10, 0], [10, 6], [0, 6]];
 const vol = (poly: Pt[], roof: Partial<Volume['roof']>): Volume => ({ id: 'v', name: 'v', poly, base: 0, top: 4, roof: { ...defaultRoof(), eave: 0, verge: 0, thick: 0, ...roof } });

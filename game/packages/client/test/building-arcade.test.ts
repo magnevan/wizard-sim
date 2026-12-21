@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { arcadeBays, newArcade, newPassage, passageCuts, walkSolids, withArches } from '../src/lab/building/arcade';
-import { blank, defaultRoof, shell, wound, type Building, type Pt, type Volume } from '../src/lab/building/model';
-import { cutOpenings } from '../src/lab/building/openings';
-import { newCourse, trimParts } from '../src/lab/building/trim';
+import { arcadeBays, newArcade, newPassage, passageCuts, walkSolids, withArches } from '../src/world/building/arcade';
+import { blank, defaultRoof, shell, wound, type Building, type Pt, type Volume } from '../src/world/building/model';
+import { cutOpenings } from '../src/world/building/openings';
+import { newCourse, trimParts } from '../src/world/building/trim';
 
 // a cloister walk 12 m by 3.6 m, 4 m to the eaves, open to the north (wall 0) and the west (wall 3)
 const walk = (): Volume => ({ id: 'a', name: 'walk', poly: [[0, 0], [12, 0], [12, 3.6], [0, 3.6]] as Pt[], base: 0, top: 4, roof: { ...defaultRoof(), kind: 'shed', edge: 0, pitch: 22 }, arcade: { ...newArcade(), walls: [0, 3] } });
@@ -101,7 +101,7 @@ describe('gate passages', () => {
 // compiled (run compose.py opening, compile.py opening --room, then npm run content:build).
 describe('arcades in the game', () => {
   it('the opening walls in the cloister walk and the gate passage where the building file puts them', async () => {
-    const scene = (await import('../src/lab/kit-opening.json')).default as unknown as { instances: { p: string; x: number; y: number; rot: number; src: string }[]; buildings: { src: string; building: string; solid?: { vol: string; poly: number[][] }[] }[] };
+    const scene = (await import('../src/world/kit-opening.json')).default as unknown as { instances: { p: string; x: number; y: number; rot: number; src: string }[]; buildings: { src: string; building: string; solid?: { vol: string; poly: number[][] }[] }[] };
     const b = scene.buildings.find((x) => x.building === 'start-cloister')!;
     const file = JSON.parse(readFileSync(join(__dirname, '../../../../tools/kit/buildings/start-cloister.building.json'), 'utf8')) as Building;
     const it = scene.instances.find((i) => i.src === b.src)!, dd: Pt = [Math.cos(it.rot), Math.sin(it.rot)];

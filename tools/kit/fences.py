@@ -2,7 +2,7 @@
 
 A run is a path of corners on the map: {kind: fence, id, name?, style, pts: [[x, y], ...], gates?: [{at: [x, y], w?, kind?,
 shut?, swing?}], h?}. The compiler (compile.py calls fences()) turns each into one `fence.run` instance; the renderer
-(game/packages/client/src/lab/kit-fence.ts) draws its parts to size from repeated pieces made in code (posts, piers,
+(game/packages/client/src/world/kit-fence.ts) draws its parts to size from repeated pieces made in code (posts, piers,
 panels, coping, caps, gate leaves), and room.py turns its solid stretches into walls. Nothing here is a model: a run
 changes with the layout, so its parts are fitted to it, the way a pipe is.
 

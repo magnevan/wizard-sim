@@ -1,6 +1,6 @@
 """Bake a compiled kit scene's static ground data into it, so the game doesn't compute it at every load.
 
-  python tools/kit/bake.py court          # bakes game/packages/client/src/lab/kit-court.json in place
+  python tools/kit/bake.py court          # bakes game/packages/client/src/world/kit-court.json in place
   python tools/kit/bake.py court --check  # fails unless the committed bake is what a fresh bake gives
 
 compile.py bakes every scene it writes (main()); this re-bakes a compiled file without compiling it again. The map
@@ -11,7 +11,7 @@ Adds `bake` to the compiled scene:
     (size[0] * 4 + 1) x (size[1] * 4 + 1) points, row-major by y; each the highest floor there (a point on a floor's
     outline is on it). `hs` the floors' heights (m), `runs` run-length pairs [index into hs + 1 (0: no floor), count].
     The walkable pieces (flights, steps, the plaza's disc) are raycast live: their shapes live in the models.
-  shore: each body of water's shore field (shoreField in lab/kit-water.ts, the same rules ported here), keyed
+  shore: each body of water's shore field (shoreField in world/kit-water.ts, the same rules ported here), keyed
     '<floor index>:<poly index>': {W, H, r, g}, its two channels as run-length pairs [value, count].
 The client checks W and H against its own and computes the field itself when they differ;
 game/packages/client/test/kit-bake.test.ts checks the bake against the TypeScript.
@@ -21,7 +21,7 @@ import json, math, os, sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-LAB = os.path.join(HERE, '..', '..', 'game', 'packages', 'client', 'src', 'lab')
+WORLD = os.path.join(HERE, '..', '..', 'game', 'packages', 'client', 'src', 'world')
 STEP = 0.25            # u between height samples (KitScene.heightAt's cache key)
 CELL, MAX_D = 0.5, 4   # the shore field's cell (u) and its range (u): kit-water.ts's waterMesh and MAX_D
 EPS = 1e-6
@@ -163,7 +163,7 @@ def bake(r):
 
 
 def path_of(name):
-    return os.path.join(LAB, f'kit-{name}.json')
+    return os.path.join(WORLD, f'kit-{name}.json')
 
 
 def main():

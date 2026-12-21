@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { blank, defaultRoof, shell, type Building, type Face, type Pt, type Volume } from '../src/lab/building/model';
-import { cutOpenings, newOpenings, outline, placedOpenings } from '../src/lab/building/openings';
-import { newCourse, newPiers, trimParts } from '../src/lab/building/trim';
+import { blank, defaultRoof, shell, type Building, type Face, type Pt, type Volume } from '../src/world/building/model';
+import { cutOpenings, newOpenings, outline, placedOpenings } from '../src/world/building/openings';
+import { newCourse, newPiers, trimParts } from '../src/world/building/trim';
 
 // 10 m east–west by 6 m, walls to 8 m; wall 0 is the south one (y = 0), facing -y
 const box = (id: string, x0 = 0, x1 = 10): Volume => ({ id, name: id, poly: [[x0, 0], [x1, 0], [x1, 6], [x0, 6]] as Pt[], base: 0, top: 8, roof: defaultRoof() });

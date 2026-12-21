@@ -14,10 +14,10 @@ export const ROOM_META = {
   yard: { w: 173, h: 173, hash: 0x5bd80d77 },
   court: { w: 254, h: 230, hash: 0x4a111203 },
   terraces: { w: 32, h: 24, hash: 0x9843504f },
-  infirmary: { w: 176, h: 102, hash: 0xb8339864 },
+  infirmary: { w: 176, h: 102, hash: 0x646ba820 },
   buildings: { w: 188, h: 80, hash: 0xcce23b54 },
-  district: { w: 746, h: 466, hash: 0xe04c22ba },
-  opening: { w: 746, h: 466, hash: 0x8910f72c },
+  district: { w: 746, h: 466, hash: 0x844fc4a9 },
+  opening: { w: 746, h: 466, hash: 0xb24d2bfd },
   practice: { w: 54, h: 40, hash: 0xcaa5789d },
 } as const;
 

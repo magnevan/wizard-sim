@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { CLIFF, cliffCopies, cliffCover, cliffStretches, cliffTop } from '../src/world/kit-cliff';
+import { CLIFF, CLIFF_MAP, cliffCopies, cliffCover, cliffDepthMap, cliffOut, cliffStops, cliffStretches, cliffTop, cliffViews, rockAlong } from '../src/world/kit-cliff';
 import { SIDE_EARTH, sides } from '../src/world/kit-render';
 
 // a staircase traced on the grid: 1 u east, 1 u south, twenty times (the drop on the run's right: south-west)
@@ -20,6 +20,32 @@ function samples(pts: number[][], back: number) {
   return out;
 }
 
+describe('the shade a side takes close to the rock', () => {
+  it('maps how far the rock stands out, sloping off past its edge', () => {
+    // a flat plate at z 2, 6 u wide and 10 tall, round the model's middle
+    const D = cliffDepthMap([-3, 0, 2, 3, 0, 2, 3, 10, 2, -3, 0, 2, 3, 10, 2, -3, 10, 2]), { W, H, x, y, none } = CLIFF_MAP;
+    const at = (u: number, v: number) => D[Math.floor(((v - y[0]) / (y[1] - y[0])) * H) * W + Math.floor(((u - x[0]) / (x[1] - x[0])) * W)];
+    expect(at(0, 5)).toBeCloseTo(2, 3);
+    expect(at(8, 5)).toBeCloseTo(none, 3);
+    expect(at(3.3, 5)).toBeLessThan(at(2.7, 5)); expect(at(3.8, 5)).toBeLessThan(at(3.3, 5)); expect(at(3.8, 5)).toBeGreaterThan(none);
+  });
+  it('places a side on the copies as cliffFace draws them', () => {
+    const M = 1 / 0.6;
+    for (const inset of [false, true]) for (const v of cliffViews([[0, 0], [60, 0]], 4, -4, inset, CLIFF.sink, M)) {
+      const { p, d, t, span, flip } = v.copy, end = [p[0] + d[0] * (t + span / 2), p[1] + d[1] * (t + span / 2)];
+      const [x, y, z] = v.at(end[0], end[1], (-4 - CLIFF.sink) * M);
+      expect(x).toBeCloseTo((flip ? -1 : 1) * CLIFF.len / 2, 6); expect(y).toBeCloseTo(0, 6);
+      expect(z).toBeCloseTo(-cliffOut(inset) * CLIFF.deep / CLIFF.depth, 6);
+    }
+  });
+  it('gives an edge the copies beside it, none across it or away from it', () => {
+    const v = cliffViews([[0, 0], [60, 0]], 4, -4, true, CLIFF.sink, 1 / 0.6);
+    expect(rockAlong(v, 10, 0, 11, 0).length).toBeGreaterThan(0);
+    expect(rockAlong(v, 10, 0, 10, 1)).toEqual([]);
+    expect(rockAlong(v, 10, 8, 11, 8)).toEqual([]);
+  });
+});
+
 describe('the cliff kit along a traced edge', () => {
   it('lays a staircase traced on the grid as one straight, not a stretch per jog', () => {
     for (const inset of [false, true]) {
@@ -28,6 +54,19 @@ describe('the cliff kit along a traced edge', () => {
       const [[ax, ay], [bx, by]] = s[0];
       expect(Math.abs(Math.atan2(by - ay, bx - ax) - Math.PI / 4)).toBeLessThan(0.1);
     }
+  });
+  it('stops a face short of its corner where it meets a deeper one, and nowhere else', () => {
+    const low = { pts: [[0, 0], [30, 0]], h: 0, low: -4 }, deep = { pts: [[30, 0], [30, 30]], h: 0, low: -8 }, level = { pts: [[-30, 0], [0, 0]], h: 0, low: -4 };
+    const stops = cliffStops([low, deep, level]);
+    expect([...stops]).toEqual([[low, [false, true]]]);
+    // a deeper face whose top is below this one's foot closes nothing here
+    const under = { pts: [[30, 0], [30, 30]], h: -4, low: -8 };
+    expect(cliffStops([low, under]).size).toBe(0);
+    // stopped at both ends, a face as short as one step still has a copy of some length
+    for (const c of cliffCopies([[0, 0], [1, 0]], 0, -4, true, CLIFF.sink, [true, true])) expect(c.span).toBeGreaterThan(0);
+    const reach = (stop?: [boolean, boolean]) => { const c = cliffCopies(low.pts, 0, -4, true, CLIFF.sink, stop); return [Math.min(...c.map((k) => k.t - k.span / 2)), Math.max(...c.map((k) => k.t + k.span / 2))]; };
+    expect(reach([false, true])[1]).toBeCloseTo(30 - CLIFF.stop, 6); expect(reach([false, true])[0]).toBeCloseTo(-CLIFF.inset, 6);
+    expect(reach()[1]).toBeCloseTo(30 + CLIFF.inset, 6);
   });
   it('keeps a straight edge and a real corner as they are', () => {
     expect(cliffStretches([[0, 0], [10, 0], [20, 0]], false)).toEqual([[[0, 0], [20, 0]]]);

@@ -46,7 +46,10 @@ export function disruptSeat(w: World, t: number, d: number): void {
   if (s.ward[t] === WARD.ward || s.ward[t] === WARD.mirror) drainShield(w, s.wardBy[t], DISRUPT.shield * d * wardCoat(w, t));
   if (s.aura[t] > 0) s.aura[t] = Math.max(0, s.aura[t] - Math.round(T(DISRUPT.auraSecPerD) * d));
   if (s.weapon[t] && s.weaponUses[t] > 0) {
-    s.weaponUses[t] -= Math.floor(d / DISRUPT.perUse);
+    // carried between hits, so a beam's trickle costs uses too
+    s.useDebt[t] += d / DISRUPT.perUse;
+    const n = Math.floor(s.useDebt[t]);
+    s.useDebt[t] -= n; s.weaponUses[t] -= n;
     if (s.weaponUses[t] <= 0) { s.weapon[t] = 0; s.linkTo[t] = -1; }
   }
   if (b.blessT[t] > 0) { const k = Math.max(0, 1 - DISRUPT.imbueCut * d); for (let col = 0; col < 5; col++) b.bless[t * 5 + col] *= k; }

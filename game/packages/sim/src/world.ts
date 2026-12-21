@@ -174,6 +174,8 @@ export interface Seats {
   conc: Float64Array;
   /** Bindings cooling down: ticks left per slot (MAX_BIND per seat; 0 = none), and how many things the seat held last tick (structures.ts tickBindings). */
   bindCool: Int32Array; bindHeld: Uint8Array;
+  /** Disruption landed on a wielder not yet taken as a weapon use (held.ts disruptSeat): beams land a little a tick. */
+  useDebt: Float64Array;
   /** Ghost runes: per queue slot, what it still owes (bit 1 its element, or Ice's Water; bit 2 Ice's Cold). cast.ts. */
   owe: Uint8Array;
   /** A conjured shield: GUARD kind, what it can still take, and ticks the Weapon button has been held (0 = not blocking). */
@@ -599,7 +601,7 @@ function seats(n: number): Seats {
     aimX: f64(n), aimY: f64(n), phase: u8(n), timer: i32(n), castId: u8(n), castQueue: u8(n * QUEUE_MAX), castLen: u8(n),
     areaHeld: i32(n), holdX: f64(n), holdY: f64(n), dragged: u8(n), weaponArm: u8(n), chanTicks: i32(n), chanTimer: i32(n), chanEndX: f64(n), chanEndY: f64(n), attune: i32(n), bufCast: u8(n), bufTicks: i32(n), bufHand: u8(n), cancelAt: i32(n),
     ward: u8(n), wardEls: u8(n * N_EL), wardHp: f64(n), wardMax: f64(n), wardBy: new Int16Array(n).fill(-1), auraEls: u8(n * N_EL), aura: i32(n), wand: u8(n),
-    weapon: u8(n), weaponEls: u8(n * N_EL), weaponUses: i32(n), motes: u8(n), drySigil: i32(n), conc: f64(n), bindCool: i32(n * MAX_BIND), bindHeld: u8(n), owe: u8(n * QUEUE_MAX),
+    weapon: u8(n), weaponEls: u8(n * N_EL), weaponUses: i32(n), motes: u8(n), drySigil: i32(n), conc: f64(n), bindCool: i32(n * MAX_BIND), bindHeld: u8(n), useDebt: f64(n), owe: u8(n * QUEUE_MAX),
     guard: u8(n), guardHp: f64(n), guardT: i32(n), guardCharge: f64(n), handT: i32(n), blowT: i32(n), blowK: u8(n), blowQ: f64(n), bowShot: i32(n), wandBorn: i32(n),
     guardEls: u8(n * N_EL), guardCd: i32(n), retreatT: i32(n), dashT: i32(n), linkTo: new Int16Array(n).fill(-1), linkT: i32(n),
     specT: i32(n),

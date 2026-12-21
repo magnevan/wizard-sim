@@ -7,7 +7,7 @@ import { EL, N_EL, cancelOpposed } from './elements';
 import { len } from './geom';
 import { HIT_KIND, setHitKind } from './hit';
 import { cosTurns, sinTurns } from './trig';
-import { TERRAIN_HIT, damageWall, disruptOf, drainShield, payloadDamage, fieldAt, wallAt, wallDamage } from './walls';
+import { TERRAIN_HIT, damageWall, disruptOf, drainShield, wardCoat, payloadDamage, fieldAt, wallAt, wallDamage } from './walls';
 import { WALL } from './compile';
 import { guardMissile } from './guards';
 import { DT, KIND, MAX_MISSILES, MAX_SEATS, PF, WARD, alive, type World } from './world';
@@ -94,7 +94,7 @@ export function tickMissiles(w: World): void {
         }
         // A mirror ward (Shield alone on yourself) turns the next few shots back.
         if (i < MAX_SEATS && w.seats.ward[i] === WARD.mirror) {
-          drainShield(w, w.seats.wardBy[i], CASTING.wardGeneral * payloadDamage(p.counts, p.at, m.scale[j]) + DISRUPT.shield * disruptOf(p.counts, p.at, m.scale[j])); // what it turns away is paid in Concentration, a point for a point, and Arcane pours in
+          drainShield(w, w.seats.wardBy[i], CASTING.wardGeneral * payloadDamage(p.counts, p.at, m.scale[j]) + DISRUPT.shield * disruptOf(p.counts, p.at, m.scale[j]) * wardCoat(w, i)); // what it turns away is paid in Concentration, a point for a point, and Arcane pours in
           m.vx[j] = -m.vx[j]; m.vy[j] = -m.vy[j]; m.owner[j] = i; m.lastHit[j] = i;
           if (--w.seats.wardHp[i] <= 0) w.seats.ward[i] = WARD.none;
           break;

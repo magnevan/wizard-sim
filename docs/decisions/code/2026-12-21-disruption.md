@@ -29,3 +29,9 @@ Expose is removed: `bodies.expose`, `STATUS.expose` / `exposeMult`, the 30 % ext
 - **Friendly fire:** an ally's ring strips your ward and your devices (not its caster's own). The exploration left this open; it stays.
 - The state hash moved for every mode and the golden replay (the `expose` buffer is gone from the state, `golden.json` 6de346d9 to 34889cd9, `mode-hashes.json` re-recorded); the browser check agrees. The balance bot's Survive numbers moved with them (`balance-report.json`); the audit, weapons and scaling reports did not.
 - Not changed: `rules-d.js` already read "Expose is gone", so its audit has nothing new. The Atlas page's draft table still shows C's Expose (step 7).
+
+Review notes (PR 372):
+- A weapon's lost uses carry a remainder between hits (`seats.useDebt`), so a beam's trickle of disruption costs uses too.
+- An Arcane coat on a mirror ward resists the disruption of a shot it turns back, as on other wards.
+- Friendly fire stays: an ally's Arcane burst disrupts your devices, as it hurts you.
+- On a body D is taken from the damage after resistances; on a barrier or mirror ward from the payload before them (they have no resistances of their own).

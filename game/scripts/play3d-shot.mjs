@@ -69,6 +69,9 @@ const SHOTS = [
   { name: 'opening-gate', q: 'shot=opening-gate&cam=34' },
   { name: 'opening-road', q: 'shot=opening-road&cam=34' },
   { name: 'opening-infirmary', q: 'shot=opening-infirmary&cam=34' },
+  // the infirmary's vines in the one world (--only opening-well,opening-well-lit)
+  { name: 'opening-well', q: 'shot=opening-well&cam=20' },
+  { name: 'opening-well-lit', q: 'shot=opening-well&cam=20&at=infirmary-lit' },
   { name: 'opening-start', q: 'shot=opening-start&cam=34' },   // (--only opening-start,opening-yard)
   { name: 'opening-yard', q: 'shot=opening-yard&cam=34' },
   { name: 'opening-battery', q: 'shot=opening-battery&cam=60' },   // (--only opening-battery,opening-battery-wall)

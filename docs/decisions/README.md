@@ -57,6 +57,8 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### The opening and the battery
 
+- 2026-12-21 · [You start with a weapons-only Sigil, and elements arrive along the route](design/2026-12-21-route-progression.md)
+- 2026-12-21 · [The drill yard ends on the plain blade](design/2026-12-21-yard-ends-on-the-plain-blade.md)
 - 2026-12-19 · [Wizards blink inside the lotus and pylons hold up the shield](design/2026-12-19-lotus-blink.md)
 - 2026-12-19 · [Wizards take manual control of fire lotuses as the shield breaks](design/2026-12-19-lotus.md)
 - 2026-12-11 · [The battery stands at the east end of the ward line, across the river from it](design/2026-12-11-battery-at-the-end-of-the-ward-line.md)
@@ -112,8 +114,10 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-21 · [Arcane in devices and gear: the dormant glyph, Siphon, the Prism, Arcane weapons and guards](code/2026-12-21-arcane-gear.md)
 - 2026-12-21 · [Concentration and Bindings are derived from what stands, not stored as pools](code/2026-12-21-concentration-and-bindings.md)
 - 2026-12-21 · [Disruption: Arcane acts on held magic by amounts, and Expose is gone](code/2026-12-21-disruption.md)
+- 2026-12-21 · [The infirmary's lesson is a wrapper on the opening's mode, woken by position](code/2026-12-21-infirmary-in-the-one-world.md)
 - 2026-12-21 · [Lightning in rule set D: one jump picker, the wettest then the nearest](code/2026-12-21-lightning-d.md)
 - 2026-12-21 · [A room's layout is its own module, fetched when the room is entered](code/2026-12-21-rooms-load-on-entry.md)
+- 2026-12-21 · [The route's unlocks are the party's pools plus one Sigil flag](code/2026-12-21-route-progression.md)
 - 2026-12-21 · [Self rings stand twice as far out; the burst stretches further](code/2026-12-21-self-ring-and-burst-reach.md)
 - 2026-12-21 · [The Shield rework: general and specific wards, coats as ammunition, the charged wall, the hedge](code/2026-12-21-shield-rework.md)
 - 2026-12-21 · [The floor's surfaces are a list of live cells, saved sparsely](code/2026-12-21-sparse-surfaces.md)
@@ -133,7 +137,11 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-21 · [Cues for a Binding back, a refused Sigil or Shield, and Concentration running out](code/2026-12-21-cast-cues.md)
+- 2026-12-21 · [A cliff's side is shaded close to the rock by a depth map of the rock run](code/2026-12-21-cliff-contact-shade.md)
+- 2026-12-21 · [A cliff run stops at the corner where it meets a deeper one](code/2026-12-21-cliff-corner-stop.md)
 - 2026-12-21 · [The effects' textures load all at once, behind the loading screen](code/2026-12-21-fx-textures-in-parallel.md)
+- 2026-12-21 · [Dressed stone hashes a quantised face origin, never a raw varying](code/2026-12-21-hash-quantised-face-origin.md)
 - 2026-12-21 · [Painted textures ship as KTX2 where only the GPU reads them](code/2026-12-21-ktx2-textures.md)
 - 2026-12-21 · [Counting the work that grows with the map, and holding it](code/2026-12-21-perf-work-gate.md)
 - 2026-12-21 · [A ramp toe on the paving's edge gets a kerb return that follows its curve](code/2026-12-21-ramp-kerb-return.md)

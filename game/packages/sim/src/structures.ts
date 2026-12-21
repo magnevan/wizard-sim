@@ -730,7 +730,7 @@ export function bindingSlots(w: World, seat: number): [number, number][] {
  */
 function tickBindings(w: World, seat: number): void {
   const s = w.seats, at = seat * MAX_BIND, held = heldBindings(w, seat);
-  for (let j = 0; j < MAX_BIND; j++) if (s.bindCool[at + j] > 0) s.bindCool[at + j]--;
+  for (let j = 0; j < MAX_BIND; j++) if (s.bindCool[at + j] > 0 && --s.bindCool[at + j] === 0) w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.bindingBack, who: seat, x: w.bodies.x[seat], y: w.bodies.y[seat] });
   for (let n = s.bindHeld[seat] - held; n > 0; n--) {
     let j = 0;
     while (j < MAX_BIND && s.bindCool[at + j] > 0) j++;

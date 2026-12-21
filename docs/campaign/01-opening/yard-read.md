@@ -1,5 +1,7 @@
 # The drill yard: the read (stage 0)
 
+Since 2026-12-21 the rack no longer hands out a focus: the yard [ends on the plain blade](../../decisions/design/2026-12-21-yard-ends-on-the-plain-blade.md). The flame sword below is the earlier design.
+
 The concept art read as a plan: stage 0 of [making a place](../making-a-place.md). The source is `docs/reference/opening-yard-walks/w1-yard.jpg`, approved with [the weapons section](../../explorations/2026-11-22-weapons-yard-and-walks.md#1-the-weapons-section) on 2026-11-22. The academy overview (`docs/reference/wizard-academy-with-training-grounds.png`) shows where it sits. Written 2026-11-22. The yard as built (`#yard`) predates the cycle, so its plan isn't reused. Its stations, their order and their rules (`sim/src/yard.ts`) carry over.
 
 Directions are screen directions: "down" is towards the camera.

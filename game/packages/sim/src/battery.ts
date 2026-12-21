@@ -128,7 +128,7 @@ function takeDefence(w: World, i: number, k: number): void {
 
 /**
  * Back to where you stepped up from, with your own pools: in a campaign area none until the infusion, its Fire pool
- * after (a defence relit by the repair); in free play (the opening's one world) your pools full.
+ * after (a defence relit by the repair); in free play and the opening's one world your pools full.
  */
 export function stepAway(w: World, i: number): void {
   const b = w.bodies, d = w.battery!;
@@ -138,7 +138,7 @@ export function stepAway(w: World, i: number): void {
   clearHands(w, i);
   w.seats.runes.fill(0, i * N_EL, i * N_EL + N_EL);
   w.seats.conc[i] = 0;
-  if (!w.mode.campaign) { for (let id = 1; id <= KEYED_EL; id++) w.seats.runes[i * N_EL + id - 1] = runeMax(w, i, id); w.seats.conc[i] = concMax(w, i); return; }
+  if (!w.mode.campaign || w.mode.possession?.refill) { for (let id = 1; id <= KEYED_EL; id++) w.seats.runes[i * N_EL + id - 1] = runeMax(w, i, id); w.seats.conc[i] = concMax(w, i); return; }
   if (infused(w)) w.seats.runes[i * N_EL + EL.fire - 1] = WELL.own;
 }
 

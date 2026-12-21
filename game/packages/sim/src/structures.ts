@@ -19,7 +19,7 @@
  *   Self   an aura around you (fire burns, cold chills, life regenerates, lightning arcs...). Alone: Haste.
  */
 import { compile, WALL, solidWall, type SpellSpec } from './compile';
-import { CASTING, PERKS, RHYTHM, SHAPES, STATUS, STRUCT, T } from './config';
+import { CASTING, DISRUPT, PERKS, RHYTHM, SHAPES, STATUS, STRUCT, T } from './config';
 import { EL, KEYED_EL, N_EL, poolCost, queueFromCounts, slotHolds } from './elements';
 import { burstEvent, channelTick, fireSpell, nearest, oneShotBlast } from './effects';
 import { heldBlow } from './blows';
@@ -145,7 +145,7 @@ function spawnDevice(w: World, src: number, type: number, spec: SpellSpec, x: nu
     if (dv.type[k]) continue;
     dv.type[k] = type; dv.owner[k] = src; dv.x[k] = x; dv.y[k] = y; dv.x2[k] = x2; dv.y2[k] = y2;
     dv.els.set(restCounts(spec), k * N_EL);
-    dv.timer[k] = 0; dv.life[k] = 0; dv.charges[k] = 0; dv.phase[k] = 0; dv.chan[k] = 0;
+    dv.timer[k] = 0; dv.life[k] = type === DEVICE.turret ? DISRUPT.turretHp : 0; dv.charges[k] = 0; dv.phase[k] = 0; dv.chan[k] = 0;
     dv.heal[k] = spec.sub === EL.life ? 1 : 0;
     dv.born[k] = w.clock[0];
     dv.look[k] = spec.sub || spec.look;

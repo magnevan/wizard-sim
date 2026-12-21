@@ -61,7 +61,7 @@ function fingerprint(w: World): string {
   const b = w.bodies, s = w.seats, parts: (string | number)[] = [];
   for (let i = 0; i < b.kind.length; i++) {
     if (!b.kind[i]) continue;
-    parts.push(i, b.kind[i], r2(b.hp[i]), r2(b.x[i]), r2(b.y[i]), b.wet[i] > 0 ? 1 : 0, b.burn[i] > 0 ? 1 : 0, b.frozen[i] > 0 ? 1 : 0, b.stun[i] > 0 ? 1 : 0, b.expose[i] > 0 ? 1 : 0, r2(b.chill[i]));
+    parts.push(i, b.kind[i], r2(b.hp[i]), r2(b.x[i]), r2(b.y[i]), b.wet[i] > 0 ? 1 : 0, b.burn[i] > 0 ? 1 : 0, b.frozen[i] > 0 ? 1 : 0, b.stun[i] > 0 ? 1 : 0, r2(b.chill[i]));
   }
   parts.push('|surf', Array.from(w.surf.kind).join(''));
   const wl = w.walls;

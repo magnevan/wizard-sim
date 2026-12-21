@@ -26,7 +26,7 @@ const SHARE_H = 0.25, SHARE_W = 0.94, MIN_SCALE = 0.5;
 const ELEMENT_BY_ID = (id: number): Element => ELS[id - 1];
 const ELS: Element[] = ['water', 'life', 'shield', 'cold', 'lightning', 'arcane', 'sigil', 'fire', 'earth', 'ice', 'steam'];
 /** What each kind of Binding holds, as its icon. */
-const BIND_ICON: Record<number, string> = { [BIND.turret]: 'b-turret', [BIND.glyph]: 'b-glyph', [BIND.orbital]: 'b-orbital', [BIND.aura]: 'b-aura', [BIND.motes]: 'b-orbital', [BIND.weapon]: 'b-weapon', [BIND.wand]: 'b-weapon' };
+const BIND_ICON: Record<number, string> = { [BIND.turret]: 'b-turret', [BIND.glyph]: 'b-glyph', [BIND.orbital]: 'b-orbital', [BIND.aura]: 'b-aura', [BIND.motes]: 'b-orbital', [BIND.weapon]: 'b-weapon', [BIND.wand]: 'b-weapon', [BIND.wall]: 'b-rockwall', [BIND.stone]: 'b-rockwall', [BIND.guard]: 'shield' };
 
 const place = (e: HTMLElement, x: number, y: number, w?: number, h?: number): HTMLElement => {
   e.style.left = `${x}px`; e.style.top = `${y}px`;

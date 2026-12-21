@@ -139,14 +139,17 @@ export class RebindScreen {
       if (e.clientX >= l && e.clientX <= l + CAP_W * k && e.clientY >= t && e.clientY <= t + CAP_H * k) { over = letter; break; }
     }
     if (over === d.target) return;
-    if (d.target) this.caps.get(d.target)!.root.classList.remove('target');
+    if (d.target) { const c = this.caps.get(d.target)!; c.root.classList.remove('target'); c.set(runeKeys.elementAt(d.target) as Element, d.target); }
     d.target = over;
+    // the letters show the swap too: the dragged rune answers the key it's over, the slid one the dragged rune's key
+    d.clone.set(runeKeys.elementAt(d.from) as Element, over ?? d.from);
     if (over) {
       // the target slides to the dragged cap's home key: a preview of the swap, and it snaps back when the drag leaves
       const t = this.caps.get(over)!.root, f = this.caps.get(d.from)!.root;
       t.style.setProperty('--dx', `${parseFloat(f.style.left) - parseFloat(t.style.left)}px`);
       t.style.setProperty('--dy', `${parseFloat(f.style.top) - parseFloat(t.style.top)}px`);
       t.classList.add('target');
+      this.caps.get(over)!.set(runeKeys.elementAt(over) as Element, d.from);
     }
     this.say(over ? [runeKeys.elementAt(d.from) as Element, runeKeys.elementAt(over) as Element] : null);
   }
@@ -163,7 +166,7 @@ export class RebindScreen {
     const d = this.drag!;
     this.drag = null;
     d.clone.root.remove();
-    for (const c of this.caps.values()) { c.root.classList.remove('from', 'target'); c.root.style.removeProperty('--dx'); c.root.style.removeProperty('--dy'); }
+    for (const [letter, c] of this.caps) { c.set(runeKeys.elementAt(letter) as Element, letter); c.root.classList.remove('from', 'target'); c.root.style.removeProperty('--dx'); c.root.style.removeProperty('--dy'); }
     try { this.root.releasePointerCapture(d.id); } catch { /* already released */ }
     this.say(null);
   }

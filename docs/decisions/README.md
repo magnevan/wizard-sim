@@ -25,6 +25,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Process and repo
 
+- 2026-12-15 · [Agents merge their own PRs once reviewed and green](design/2026-12-15-merge-on-green.md)
 - 2026-12-14 · [Every PR runs the two-page netcode check, and the deploy doesn't wait on it yet](design/2026-12-14-net-check-on-prs.md) · *proposed*
 - 2026-12-12 · [The public page deploys only when both the tests and the browser check pass](design/2026-12-12-deploy-waits-for-checks.md)
 - 2026-12-10 · [Every PR runs the typecheck and the full test suite in CI](design/2026-12-10-pr-check-in-ci.md)

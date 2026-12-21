@@ -81,22 +81,19 @@ function engraving(id: number, span: number) {
       cut(diamond, 10);
       cut('M0 -64V64 M-43 -23L0 11 43 -23 M-29 29H29', 12);
   }
-  // Red is the aperture, green measures distance into the cut. Erode
-  // filled silhouettes after painting so their tapered tips survive.
+  // Red is the aperture, green measures distance into the cut. Keep
+  // the tapered silhouettes at their native width without extra padding.
   ctx.fillRect(-extent, -106, extent * 2, 212);
   ctx.lineJoin = 'round';
   for (const [path, , solid] of paths) {
     if (!solid) continue;
-    ctx.strokeStyle = 'red';
-    ctx.lineWidth = 8;
-    ctx.stroke(path);
     ctx.fillStyle = 'yellow';
     ctx.fill(path);
     ctx.save();
     ctx.clip(path);
     for (let i = 8; i >= 1; i--) {
       ctx.strokeStyle = 'rgb(255,' + (60 + i * 24) + ',0)';
-      ctx.lineWidth = i * 2;
+      ctx.lineWidth = i * 1.2;
       ctx.stroke(path);
     }
     ctx.restore();
@@ -106,7 +103,7 @@ function engraving(id: number, span: number) {
     for (const [path, width, solid] of paths) {
       const w = width + (width >= 10 ? (id === EL.earth ? 6 : 11) : 6) - i * 2;
       if (solid || w <= 0) continue;
-      ctx.lineWidth = w;
+      ctx.lineWidth = w * .6;
       ctx.stroke(path);
     }
   }
@@ -144,9 +141,9 @@ void main(){
   vec2 p=(st-.5)*size;
   vec3 eye=cameraPosition-world;
   vec2 slope=vec2(dot(axis,eye.xz),dot(vec2(-axis.y,axis.x),eye.xz))/max(.01,eye.y);
-  vec2 shift=.139*slope/sqrt(1.+dot(slope,slope));
+  vec2 shift=.066*slope/sqrt(1.+dot(slope,slope));
   float chip=smoothstep(.76,.96,noise(p*35.));
-  vec2 uv=st+(.011+.045*chip)*(vec2(noise(p*29.),noise(p*32.+4.))-.5)/size;
+  vec2 uv=st+(.008+.028*chip)*(vec2(noise(p*29.),noise(p*32.+4.))-.5)/size;
   vec2 lip=texture2D(cuts,uv).rg;
   float spill=textureLod(cuts,uv,3.6).r;
   if(lip.r<.01) discard;
@@ -163,24 +160,25 @@ void main(){
   if(element==${EL.water} || element==${EL.arcane}) along=q.x*13.-q.y*5.;
   float phase=along-t*(element==${EL.lightning} ? 9. : 3.);
   float wave=.5+.5*sin(phase+1.3*sin(phase*.5+t*.6));
-  float core=smoothstep(.06,.86,bed.g);
-  float ridge=abs(bed.g-.76-.18*sin(phase)-.14*sin(phase*2.+q.y*9.));
+  float core=smoothstep(.02,.57,bed.g/max(.01,bed.r));
+  float ridge=abs(bed.g-.58-.18*sin(phase)-.14*sin(phase*2.+q.y*9.));
   float vein=1.-smoothstep(.02,.23,ridge);
   vec3 hot=mix(hue,vec3(1.),.71);
   float mist=0.;
   if(element==${EL.fire}){
-    hot=vec3(2.,.68,.012);
-    vein+=core*(.26+.59*wave);
+    hot=vec3(2.4,.86,.045);
+    vein+=core*(.09+.28*wave);
   } else if(element==${EL.lightning}){
-    vein=vein*.42+core*pow(wave,10.)*1.6;
+    vein=vein*.72+core*pow(wave,10.)*1.6;
     hot=vec3(.72,1.,2.);
   } else if(element==${EL.cold} || element==${EL.ice}){
     float facet=abs(fract((q.x+abs(q.y)*.58)*9.)-.5);
-    vein=.45*vein+core*(1.-smoothstep(.01,.16,facet));
+    vein=.65*vein+core*(1.-smoothstep(.01,.16,facet));
     mist=spill*noise(p*5.+vec2(t,-t))*.21;
   } else if(element==${EL.arcane}){
     hot=vec3(.95,.18,.32);
-    vein*=.18+.85*wave;
+    float swirl=noise(q*14.+vec2(-t*1.7,t));
+    vein=vein*(.23+wave)+core*swirl*wave*wave;
   }
   float light=power*(1.+3.*flare);
   vec2 stone=p-shift*depth;
@@ -191,20 +189,23 @@ void main(){
   float direct=texture2D(cuts,uv+(ray-shift)*depth/size).r;
   vec3 rock=vec3(.78,.41,.19)*(.62+.64*noise(stone*19.))
     *(.58+.42*smoothstep(.01,.12,seam))*(.28+.72*direct);
-  vec3 wall=rock*(1.-.86*depth)+hue*light*.14*depth*depth*depth;
   vec3 tint=hue;
-  if(element==${EL.arcane}) tint=vec3(.36,.022,.075);
-  if(element==${EL.lightning}) tint=vec3(.036,.077,.33);
+  if(element==${EL.arcane}) tint=vec3(.64,.024,.13);
+  if(element==${EL.lightning}) tint=vec3(.044,.112,.58);
+  if(element==${EL.fire}) tint=vec3(1.,.115,.006);
+  vec3 current=tint*(.52+.68*wave)+hot*vein;
+  // Bounce the moving current onto the lower stone, leaving the lip sunlit.
+  vec3 wall=rock*(1.-.86*depth)+light*depth*depth*(.32*tint+.24*current);
   vec3 pool=vec3(.026,.014,.014)+direct*vec3(.07,.038,.017)
-    +light*core*(tint*(.22+.48*wave)+hot*vein);
-  float floorMix=bed.r*smoothstep(.78,.99,depth);
+    +light*(.38+.62*core)*current;
+  float floorMix=bed.r*smoothstep(.60,.95,depth);
   vec3 color=mix(wall,pool,floorMix);
   color+=light*(mist*vec3(.54,.91,1.)+flare*.32);
   gl_FragColor=vec4(color,alpha*lip.r);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   // Compensate for the final HDR pass compressing bright currents. Keep sunlit stone steady.
-  gl_FragColor.rgb*=mix(1.,pow(charge,2.45),max(floorMix,depth*depth*.55));
+  gl_FragColor.rgb*=mix(1.,pow(charge,1.65),max(floorMix,smoothstep(.22,.93,depth)));
 }`;
 
 function carve(d: Device, radius: number, B: Batch) {

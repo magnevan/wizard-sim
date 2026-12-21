@@ -235,6 +235,8 @@ function quad(pts: V3[], from: V3): Face {
 const ORDER = 0.45, STEP = 0.16, SHAFT = 0.17, RIB = 0.28, RIB_D = 0.4;
 /** m: a gate passage's cutaway pier past its archivolt's outer order (withArches). */
 const PIER = 0.6;
+/** m: the coping slab on a cutaway pier's top: how far it overhangs, and how thick it is. */
+const COPE_OUT = 0.08, COPE_H = 0.2;
 /** An upright octagonal shaft in a wall's frame: centred at t along the wall and `into` in from its face, z0 to z1. */
 function shaft(f: Frame, t: number, into: number, r: number, z0: number, z1: number): Face[] {
   const pts = Array.from({ length: 8 }, (_, k): [number, number] => { const a = (k + 0.5) * (Math.PI / 4); return [t + r * Math.cos(a), into + r * Math.sin(a)]; });
@@ -338,7 +340,12 @@ export function withArches(v: Volume, doc: Building, cut: { walls: Face[]; parts
     // (kept 0.1 m inside the wall's ends, so a passage near a corner doesn't push one out of the building)
     const pier = PIER + ORDER * (c.p.orders ?? 0), dIn = (t: number) => depth(t) - 0.1, zp = c.p.impost ? zs - 0.18 : zs;
     for (const [t0, t1, way] of [[Math.max(0.1, c.t0 - pier), c.t0, 3], [c.t1, Math.min(f.len - 0.1, c.t1 + pier), 2]] as const) {
-      if (t1 - t0 >= 0.2) add(key, 'wall', box(f, t0, t1, v.base, zp, 0.1, Math.min(dIn(t0), dIn(t1))).filter((fc, i) => i !== way && i !== 5), true);
+      if (t1 - t0 < 0.2) continue;
+      const i1 = Math.min(dIn(t0), dIn(t1)), lo = way === 3 ? t0 - COPE_OUT : t0, hi = way === 3 ? t1 : t1 + COPE_OUT;
+      add(key, 'wall', box(f, t0, t1, v.base, zp, 0.1, i1).filter((fc, i) => i !== way && i !== 5), true);
+      // a coping slab over the pier overhanging its outer end and both faces, and a string course half way up (the pier reads as masonry, not a strip)
+      add(key, 'wall', box(f, lo, hi, zp, zp + COPE_H, 0.1 - COPE_OUT, i1 + COPE_OUT).filter((fc, i) => i !== way && i !== 5), true);
+      add(key, 'wall', box(f, lo, hi, v.base + (zp - v.base) * 0.5, v.base + (zp - v.base) * 0.5 + 0.16, 0.1 - 0.06, i1 + 0.06).filter((fc, i) => i !== way && i !== 5), true);
     }
     // a grand entrance: ribs down the tunnel and lamps between them (on the near face's frame), archivolts on both faces
     const deep = Math.min(c.d0, c.d1);

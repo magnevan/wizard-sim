@@ -151,7 +151,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   }
   dmg *= o.scale; absorbed *= o.scale;
   if (absorbed > 0 && tSeat >= 0) {
-    // an elemental ward is a battery: what it absorbs drains its caster's Shield pool (structures.ts breaks it at the floor)
+    // an elemental ward is a battery: what it absorbs drains its caster's Concentration (structures.ts breaks it at the floor)
     drainShield(w, s.wardBy[tSeat], STRUCT.wardAbsorb * absorbed);
   }
   // Glass cannon (Sigil + Arcane aura): you deal more and take more.

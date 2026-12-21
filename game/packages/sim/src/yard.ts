@@ -138,7 +138,6 @@ export function yardPress(w: World, inputs: readonly PlayerInput[]): void {
     if (!inp || !(inp.buttons & ~s.prevButtons[i] & BTN.use) || !near(w, i, rack, YARD.reach)) continue;
     y.focus[i] = 1;
     s.runes[i * N_EL + EL.fire - 1] = YARD.focusFire;
-    s.runes[i * N_EL + EL.sigil - 1] = YARD.focusSigil;
     w.events.push({ tick: w.clock[0], kind: 'burst', who: i, x: w.bodies.x[i], y: w.bodies.y[i], amount: 0.5, look: EL.fire, ev: EV.infuse, text: 'focus' });
   }
 }

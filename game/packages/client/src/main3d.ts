@@ -17,7 +17,7 @@
  */
 import { TEAMS } from './art/px';
 import {
-  DT, KEYED_EL, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, RUNES, elementName, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, devRefillRunes, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step,
+  CASTING, DT, EL, KEYED_EL, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, RUNES, elementName, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, devRefillRunes, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step,
   type Mode, type PartyState, type PlayerInput, type Room, type World,
 } from '@wizard-sim/sim';
 import { PadSeats } from './gamepad';
@@ -121,7 +121,7 @@ async function boot(): Promise<void> {
   let benchRunes = false;
   const grantRunes = () => {
     if (!(optOn('runes') || benchRunes) || world.mode === runesMode) return;
-    runesMode = { ...world.mode, runeMax: (_w, _i, id) => (id > KEYED_EL ? 0 : RUNES.max[elementName(id)]) };
+    runesMode = { ...world.mode, runeMax: (_w, _i, id) => (id > KEYED_EL ? 0 : id === EL.shield ? CASTING.concMax / CASTING.concPerRune : id === EL.sigil ? CASTING.bindings : RUNES.max[elementName(id)]) };
     world.mode = runesMode;
     for (let s = 0; s < MAX_SEATS; s++) if (world.seats.active[s]) devRefillRunes(world, s);
   };

@@ -33,14 +33,14 @@ export const CAMPAIGN = { regen: 0.25, hardy: 2, life: 2 } as const;
 export const RUNES = {
   // Ice (Water + Cold combined) has no pool of its own: its runes come from Water's and Cold's.
   // Water and Cold hold 5 so a full queue of Ice fits (an Ice is a Water and a Cold)
-  max: { water: 5, life: 4, shield: 4, cold: 5, lightning: 4, arcane: 4, sigil: 3, fire: 5, earth: 4, ice: 0, steam: 0 } as Record<Element, number>,
-  /** R: runes per second in total, shared among the pools that aren't full. */
-  regen: 1.0,
+  // Shield and Sigil are casting styles, not pools (max 0): CASTING gives their Concentration and Bindings.
+  max: { water: 5, life: 4, shield: 0, cold: 5, lightning: 4, arcane: 4, sigil: 0, fire: 5, earth: 4, ice: 0, steam: 0 } as Record<Element, number>,
+  /** R: runes per second in total, shared among the seven element pools that aren't full (placeholder: 1.0 over nine pools, scaled to seven so each pool's rate stays about the same). */
+  regen: 0.8,
   /** An empty pool (under a whole rune) takes this many shares of R; every other pool that isn't full takes one (world.ts regenRate). */
   emptyShare: 2,
-  /** Survive starts weak: this many runes per element, Sigil surviveSigil. */
+  /** Survive starts weak: this many runes per element (Concentration: that many times CASTING.concPerRune; Bindings: CASTING.surviveBindings). */
   surviveStart: 2,
-  surviveSigil: 1,
   /**
    * Attune (Arcane on yourself): regen x attuneMult for attuneTime s a rune of Arcane, a sting of attuneSting HP a rune,
    * and while it lasts you take attuneVuln x the damage.
@@ -51,9 +51,31 @@ export const RUNES = {
   attuneVuln: 1.25,
 };
 
+/**
+ * Shield and Sigil as casting styles (docs/ideas/casting-styles.md). All placeholders (the lead's first pass).
+ * Concentration is a per-player pool held against pressure; Bindings are discrete slots held by made things.
+ * A mode or the party that speaks in the old rune units for Shield (Survive's start, a power-up) converts at concPerRune. why: code/2026-12-21-concentration-and-bindings
+ */
+export const CASTING = {
+  /** Concentration's size: about a player's HP (docs/ideas/casting-styles.md). */
+  concMax: 100,
+  /** Concentration regained a second, its own pool apart from the rune budget (full in 10 s). */
+  concRegen: 10,
+  /** One old Shield rune is this much Concentration, so the drain rates (STRUCT.idleDrain...) keep their feel. */
+  concPerRune: 25,
+  /** Blink's lump of Concentration: the one Shield rune it cost before. */
+  blinkCost: 25,
+  /** Bindings a wizard has: three, so a prepared wizard can hold a weapon, an aura and a device. */
+  bindings: 3,
+  /** Survive starts with one (it replaces RUNES.surviveSigil). */
+  surviveBindings: 1,
+  /** Seconds a Binding takes to come back once what it held has ended (spent, broken, dismissed or timed out). */
+  bindCooldown: 4,
+};
+
 /** Cast rhythm: a property of the spell, not of the keys. */
 export const RHYTHM = {
-  /** Two Sigil presses with no free Sigil rune within this many seconds are a double-tap: dismiss what's under the cursor, or recall your oldest. */
+  /** Two Sigil presses with no free Binding within this many seconds are a double-tap: dismiss what's under the cursor, or recall your oldest. */
   dryTap: 0.4,
   // seconds, plus windupPerRune for each rune in the spell (the 3D view draws the windup, view3d/fx/windup.ts)
   windup: 0.08,
@@ -360,16 +382,16 @@ export const STRUCT = {
   /** A coated force field bites the enemies pressing on it or battering it with its elements, each half second, at this scale (on the strong side: defensive spells are strong). */
   fieldBite: 0.5,
   waveSpeed: 7, waveRange: 6, waveHalf: 1.6, waveHalfPerRune: 0.4, shove: 8,
-  /** Model A: energy structures drain the Shield pool; at the reserve floor the oldest breaks. */
-  idleDrain: 0.03, wardDrainMult: 2, absorbPerHp: 0.01, reserve: 0.5,
+  /** Model A: energy structures drain Concentration; at the reserve floor the oldest breaks. (The old Shield-rune rates times CASTING.concPerRune.) */
+  idleDrain: 0.75, wardDrainMult: 2, absorbPerHp: 0.25, reserve: 12.5,
   /**
-   * Wards (the Shield rune is a battery that can wear out if overloaded). An
+   * Wards (a ward is a battery that can wear out if overloaded). An
    * elemental ward gives wardPerRune resistance points a rune of each element, on the guards' and the imbue's hyperbolic
    * scale and added to them (1 / 2 / 3 runes: 40 / 57 / 67 % less), and never decays. It has no HP of its own: what it
-   * absorbs drains its caster's Shield pool, wardAbsorb a point, on top of the idle drain, and at the reserve floor it
+   * absorbs drains its caster's Concentration, wardAbsorb a point, on top of the idle drain, and at the reserve floor it
    * breaks. Stone armour (with Earth) is stuff, paid once: what it absorbs comes off its own wardHp.
    */
-  wardHp: 60, wardHpPerRune: 20, wardPerRune: 0.67, wardAbsorb: 0.015, mirrorShots: 3, mendPerSec: 2,
+  wardHp: 60, wardHpPerRune: 20, wardPerRune: 0.67, wardAbsorb: 0.375, mirrorShots: 3, mendPerSec: 2,
   /**
    * Stone armour is slabs: its wardHp split into `slabs` equal slabs, circling slabRing (u) from the wearer's centre, where
    * enemies stop. Every blow that would harm the wearer (allies' too; not Arcane, not heals) meets the current slab: a blow up
@@ -385,11 +407,11 @@ export const STRUCT = {
   glyphArm: 0.8, glyphRadius: 0.8,
   /** A glyph has one charge per element rune in it (at least one); after each goes off it re-arms in glyphRearm s. The snare glyph (Sigil alone) holds whoever steps on it for snareTime s. */
   glyphRearm: 1.5, snareTime: 1.5,
-  /** A glyph goes off as its Place spell at this power: the trap earns a little for its delay and the Sigil rune it binds until then. */
+  /** A glyph goes off as its Place spell at this power: the trap earns a little for its delay and the Binding it holds until then. */
   glyphPower: 1.25,
   /** Orbitals: ring radius, turns a second, and how far from an orb (to the enemy's edge) it strikes: 1.6 u, so a foe is struck as it closes to about 3 u of you, not when it walks into the orb. */
   orbitRadius: 1.3, orbitSpeed: 0.5, orbitStrike: 1.6,
-  /** All the orbs one orbital cast makes strike this many times its spell between them (Discharge's 1.6); your ring holds at most orbitMax orbs, and binds one Sigil rune. */
+  /** All the orbs one orbital cast makes strike this many times its spell between them (Discharge's 1.6); your ring holds at most orbitMax orbs, and holds one Binding. */
   orbitPower: 1.6, orbitMax: 4, // what one full cast (Sigil + 4) makes: feeding the ring refills it, it never banks more than a cast could
   auraTime: 12, auraRadius: 2.5,
   /** Regeneration (Sigil + Life on yourself): health each half second a Life rune. */

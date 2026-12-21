@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import {
-  BTN, DEVICE, EL, EV, KIND, NO_INPUT, PHASE, hasted, RUNES, STRUCT, WALL, WARD, compile, createWorld, elementId, orbitAngle, quantize, specOf, step,
+  BTN, CASTING, DEVICE, EL, EV, KIND, NO_INPUT, PHASE, T, concMax, freeBindings, hasted, RUNES, STRUCT, WALL, WARD, compile, createWorld, elementId, orbitAngle, quantize, specOf, step,
   type PlayerInput, type World,
 } from '../src';
 import { damageWall } from '../src/walls';
@@ -405,18 +405,56 @@ describe('Shield', () => {
   });
 });
 
-describe('Sigil', () => {
-  it('Sigil alone on Force is no spell: nothing happens and the rune stays queued', () => {
+describe('casting styles: Concentration and Bindings', () => {
+  it('Shield and Sigil have no rune pool; Concentration and Bindings start full', () => {
+    const { w } = arena();
+    expect(rune(w, 'shield')).toBe(0);
+    expect(rune(w, 'sigil')).toBe(0);
+    expect(w.seats.conc[0]).toBe(concMax(w, 0));
+    expect(freeBindings(w, 0)).toBe(CASTING.bindings);
+  });
+
+  it('a Shield cast needs Concentration above the reserve; pressing it costs nothing', () => {
     const { w, d } = arena();
-    const before = rune(w, 'sigil');
+    w.seats.conc[0] = 0;
+    d.aimAt(5, 0).queue('shield', 'earth');
+    expect(w.seats.queueLen[0]).toBe(2);
+    d.cast(BTN.area, 20, 20);
+    expect(Array.from(w.walls.type).some((t) => t === WALL.rock)).toBe(false);
+    expect(w.seats.queueLen[0]).toBe(2); // dry: the queue stays
+    w.seats.conc[0] = concMax(w, 0);
+    d.cast(BTN.area, 20, 20);
+    expect(Array.from(w.walls.type).some((t) => t === WALL.rock)).toBe(true);
+  });
+
+  it('Blink takes a lump of Concentration, and Concentration regenerates on its own', () => {
+    const { w, d } = arena();
+    d.aimAt(5, 0).queue('shield').tick({ buttons: BTN.force });
+    expect(w.bodies.x[0]).toBeGreaterThan(3);
+    expect(w.seats.conc[0]).toBeLessThan(concMax(w, 0) - CASTING.blinkCost + 1);
+    d.tick({}, 60);
+    expect(w.seats.conc[0]).toBeGreaterThan(concMax(w, 0) - CASTING.blinkCost + CASTING.concRegen - 1);
+  });
+
+  it('with every Binding held or cooling, a Sigil cast fails and leaves the queue', () => {
+    const { w, d } = arena();
+    for (let k = 0; k < CASTING.bindings; k++) d.aimAt(3, -3 + k * 1.5).queue('sigil', 'fire').cast(BTN.area, 30, 20);
+    expect(devices(w, DEVICE.glyph)).toBe(CASTING.bindings);
+    expect(freeBindings(w, 0)).toBe(0);
+    d.aimAt(3, 4).queue('sigil');
+    expect(w.seats.queueLen[0]).toBe(0); // no free Binding: the press is dry
+  });
+});
+
+describe('Sigil', () => {
+  it('Sigil alone on Force is no spell: nothing happens, the Sigil stays queued and holds no Binding', () => {
+    const { w, d } = arena();
     d.aimAt(4, 1).queue('sigil');
-    const queued = rune(w, 'sigil');
     d.cast(BTN.force, 1, 20);
     expect(Array.from(w.devices.type).every((t) => t === DEVICE.none)).toBe(true);
     expect(w.seats.queueLen[0]).toBe(1);
     expect(w.seats.phase[0]).toBe(PHASE.idle);
-    expect(rune(w, 'sigil')).toBeGreaterThanOrEqual(queued);
-    expect(before).toBeGreaterThan(queued); // queueing it took the rune; casting spent nothing more
+    expect(freeBindings(w, 0)).toBe(CASTING.bindings);
   });
 
   it('Sigil alone on yourself is Haste: faster walking; on an ally, theirs', () => {
@@ -501,7 +539,7 @@ describe('Sigil', () => {
     expect(far.w.devices.x[j] - far.w.bodies.x[0]).toBeCloseTo(9);
   });
 
-  it('a fire turret shoots the nearest enemy, drawing fire runes from you, and binds a Sigil rune', () => {
+  it('a fire turret shoots the nearest enemy, drawing fire runes from you, and holds a Binding', () => {
     const { w, d, dummy } = arena();
     const t = dummy(6, 0);
     d.aimAt(6, 0).queue('sigil', 'fire').cast(BTN.force, 1, 20);
@@ -514,7 +552,7 @@ describe('Sigil', () => {
     expect(climbed).toBeLessThan((RUNES.regen * 300) / 60 - 0.1);
     expect(climbed).toBeGreaterThan(0);
     d.tick({}, 600);
-    expect(rune(w, 'sigil')).toBeLessThanOrEqual(RUNES.max.sigil - 1 + 1e-9);
+    expect(freeBindings(w, 0)).toBe(CASTING.bindings - 1);
   });
 
   it('a Fire turret sprays fire (the spell you made it with), not a bolt', () => {
@@ -707,14 +745,17 @@ describe('Sigil', () => {
     expect(w.bodies.x[0]).toBeGreaterThan(6);
   });
 
-  it('double-tapping Sigil over one of your creations dismisses it and gives its rune back', () => {
+  it('double-tapping Sigil over one of your creations dismisses it, and its Binding comes back after the cooldown', () => {
     const { w, d } = arena();
     d.aimAt(3, 0).queue('sigil', 'fire').cast(BTN.force, 1, 20); // a turret at (3, 0)
     expect(devices(w, DEVICE.turret)).toBe(1);
-    const before = rune(w, 'sigil');
+    expect(freeBindings(w, 0)).toBe(CASTING.bindings - 1);
     d.aimAt(3, 0).queue('sigil', 'sigil');
     expect(devices(w, DEVICE.turret)).toBe(0);
-    expect(rune(w, 'sigil')).toBeGreaterThan(before + 0.9);
+    d.tick({}, 2);
+    expect(freeBindings(w, 0)).toBe(CASTING.bindings - 1); // cooling down
+    d.tick({}, T(CASTING.bindCooldown));
+    expect(freeBindings(w, 0)).toBe(CASTING.bindings);
   });
 
   it('double-tapping Shield over your wall brings the whole arc down', () => {

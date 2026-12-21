@@ -11,7 +11,7 @@
  * (view3d/hud3d.ts) blits them onto its 2D overlay.
  */
 import { rules, type Element } from '@wizard-sim/rules';
-import { BSTEP, siteOf, WELL, RUNES, infused, ARCHETYPES, ARMS, GUARD_NAME, KIND, guardSize, MAX_PORTALS, MAX_SEATS, N_ALTARS, N_EL, PERKS, PHASE, PHASE_ENC, PICK_LOG, QUEUE_MAX, RHYTHM, SURVIVE_TIMES, T, elementId, elementName, fullMask, possessed, regenOf, runeRate, runeMax, specOf, type World } from '@wizard-sim/sim';
+import { BIND, BSTEP, CASTING, STRUCT, bindMax, bindingSlots, concMax, siteOf, WELL, RUNES, infused, ARCHETYPES, ARMS, GUARD_NAME, KIND, guardSize, MAX_PORTALS, MAX_SEATS, N_ALTARS, N_EL, PERKS, PHASE, PHASE_ENC, PICK_LOG, QUEUE_MAX, RHYTHM, SURVIVE_TIMES, T, elementId, elementName, fullMask, possessed, regenOf, runeRate, runeMax, specOf, type World } from '@wizard-sim/sim';
 import { badge, perkOf } from './art/perks';
 import { HEAL, HURT, lessonPrompt } from './battery-text';
 import { drawKeys, rowWidth, type Token } from './key-caps';
@@ -24,6 +24,8 @@ const BOT: Element[] = ['lightning', 'arcane', 'sigil', 'fire', 'earth'];
 const SLOT = 24, RH = 21, STAG = Math.round(SLOT / 3);
 /** A refilling pool's colour by its share of the shared regen budget: dim when it gets a trickle, bright when most of R flows into it. */
 const flowCol = (ramp: readonly string[], share: number): string => (share >= 0.35 ? ramp[1] : share >= 0.15 ? ramp[2] : ramp[3]);
+/** What element `id` has to give: runes for most, Concentration for Shield (E), Bindings for Sigil (D); 0 means locked. */
+const styleCap = (w: World, i: number, id: number): number => (id === elementId('shield') ? concMax(w, i) : id === elementId('sigil') ? bindMax(w, i) : runeMax(w, i, id));
 const PW = Math.max(TOP.length * SLOT, STAG + BOT.length * SLOT) + 6, PH = RH * 2 + 7;
 const CW = 240, CH = PH + 22;
 
@@ -279,7 +281,7 @@ export class HudCore {
     // they're given; the bar shows once any rune is.
     let unlocked = 0;
     for (let e = 1; e <= N_EL; e++) {
-      const open = runeMax(w, i, e) > 0;
+      const open = styleCap(w, i, e) > 0;
       if (open) unlocked++;
       // an element this beat gives (the last one didn't): its socket fills with a flash
       if (open && !this.unlocked[e] && infused(w) && !possessed(w, i)) this.unlockAt[e] = t; // the battery's infusion: your own first rune
@@ -323,7 +325,7 @@ export class HudCore {
       const row = k < TOP.length ? 0 : 1, col = row ? k - TOP.length : k, id = elementId(el), ramp = X.EL[el];
       if (!bar) return;
       const sx = x0 + 3 + col * SLOT + (row ? STAG : 0), sy = y0 + 3 + row * (RH + 3);
-      if (runeMax(w, i, id) <= 0) {
+      if (styleCap(w, i, id) <= 0) {
         // locked: an empty socket, sunk into the plate
         X.rect(c, sx, sy, SLOT - 2, RH - 1, '#0c0a14'); X.rect(c, sx, sy + RH - 2, SLOT - 2, 1, '#221e30');
         X.rect(c, sx + SLOT - 3, sy, 1, RH - 1, '#1c1828');
@@ -338,6 +340,11 @@ export class HudCore {
       X.icon(c, el, sx + 2, sy + 2 - pulse, ramp[drain ? 1 : 2]);
       X.text(c, rules.ELEMENTS[el].key, sx + 13, sy + 3, dryK ? '#ff6a6a' : '#6a6484');
       if (drain) { X.rect(c, sx + 13, sy + 9, 3, 1, '#ff6a6a'); X.px(c, sx + 18, sy + 9 + mod(t * 2.2, 1) * 4, ramp[2]); }
+      if (id === elementId('shield') || id === elementId('sigil')) { // casting styles: Concentration (E) and Bindings (D), not pips
+        if (id === elementId('shield')) this.concentration(c, sx, sy + 11, w, i, ramp);
+        else this.bindings(c, sx, sy + 11, w, i, ramp);
+        return;
+      }
       const v = s.runes[i * N_EL + id - 1], max = Math.round(runeMax(w, i, id));
       const share = R > 0 ? runeRate(w, i, id, full) / R : 0; // ghosts and debt take all of it while owed
       this.pips(c, sx, sy + 11, v, max, ramp, t, share);
@@ -432,6 +439,27 @@ export class HudCore {
    * One cap's runes. Up to 5: a row of pips (the regenerating one fills from the bottom). 6 to 10:
    * two rows of shorter pips, the first five on top. More: a bar with a tick every 5 runes, and the count.
    */
+  /** The E cap: Concentration as a bar (with its reserve floor marked) and its whole number; it blinks below the floor. */
+  private concentration(c: X.Ctx, sx: number, py: number, w: World, i: number, ramp: readonly string[]): void {
+    const max = concMax(w, i), v = Math.max(0, Math.min(max, w.seats.conc[i])), bw = 11, fill = Math.round((v / max) * bw);
+    X.rect(c, sx + 2, py + 1, bw, 4, '#0e0c16');
+    if (fill > 0) { X.rect(c, sx + 2, py + 1, fill, 4, v <= STRUCT.reserve ? ramp[3] : ramp[2]); X.rect(c, sx + 2, py + 1, fill, 1, ramp[1]); }
+    X.rect(c, sx + 2 + Math.round((STRUCT.reserve / max) * bw), py + 1, 1, 4, '#0e0c16');
+    X.text(c, String(Math.round(v)), sx + 14, py, '#cfc9e6');
+  }
+
+  /** The D cap: each Binding as a pip: free (bright), holding something (dim, a dot on top), cooling (filling back up). */
+  private bindings(c: X.Ctx, sx: number, py: number, w: World, i: number, ramp: readonly string[]): void {
+    const slots = bindingSlots(w, i), wide = slots.length > 5 ? 2 : 3, step = wide + 1, h = 6;
+    slots.forEach(([kind, left], p) => {
+      const px = sx + 2 + p * step;
+      X.rect(c, px, py, wide, h, '#0e0c16');
+      if (kind === BIND.free) { X.rect(c, px, py, wide, h, ramp[2]); X.rect(c, px, py, 1, h, ramp[1]); }
+      else if (kind === BIND.cooling) { const fh = Math.max(1, Math.round((1 - left / T(CASTING.bindCooldown)) * h)); X.rect(c, px, py + h - fh, wide, fh, ramp[3]); }
+      else { X.rect(c, px, py + 2, wide, h - 2, ramp[3]); X.px(c, px, py, ramp[0]); }
+    });
+  }
+
   private pips(c: X.Ctx, sx: number, py: number, v: number, max: number, ramp: readonly string[], t: number, share = 0): void {
     const full = Math.floor(v + 1e-6), frac = v - full;
     if (max > 10) {

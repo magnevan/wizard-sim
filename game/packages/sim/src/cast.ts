@@ -1,6 +1,8 @@
 /**
  * Per-player casting: the rune economy, the element queue and the cast state machine.
  *
+ * Shield and Sigil are casting styles, not runes: they take a queue slot and cost nothing to press, and the cast pays in
+ * Concentration (Shield; structures.ts) or a Binding (Sigil).
  * Runes: pressing an element reserves one rune of it (you need a whole one). A cast spends what
  * the queue reserved; clearing the queue, or an element cancelling another, gives the runes back.
  * Pools regenerate slowly; Attune (Arcane on yourself) speeds that up for a while.
@@ -16,10 +18,10 @@
  */
 import { rules, type Cast, type Element } from '@wizard-sim/rules';
 import { compile, type SpellSpec } from './compile';
-import { ARMS, RHYTHM, RUNES, SHAPES, STRUCT, T } from './config';
+import { ARMS, CASTING, RHYTHM, RUNES, SHAPES, STRUCT, T } from './config';
 import { EL, KEYED_EL, N_EL, PARTS, elementName, poolCost } from './elements';
 import { channelTick, fireSpell } from './effects';
-import { STRUCTURE_SHAPES, castStructure, dismissAt, dismissShieldAt, hasteOf, fullMask, poolCap, recallOldest, sigilCap, spendMote, weaponSwing } from './structures';
+import { STRUCTURE_SHAPES, castStructure, dismissAt, dismissShieldAt, hasteOf, fullMask, freeBindings, needsBinding, poolCap, recallOldest, spendMote, weaponSwing } from './structures';
 import { len } from './geom';
 import { guardRelease, twoHanded } from './guards';
 import { AIM_UNIT, BTN, type PlayerInput } from './input';
@@ -27,7 +29,7 @@ import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, 
 import { atan2Turns } from './trig';
 import { chooseElement, echoChannel, echoLater } from './survive';
 import { possessed, possession } from './possess';
-import { CAST_ID, KIND, PHASE, QUEUE_MAX, runeMax, runeRate, type World } from './world';
+import { CAST_ID, KIND, PHASE, QUEUE_MAX, concMax, runeMax, runeRate, type World } from './world';
 
 /** The rules' cast for each CAST_ID (index 0, no cast, reads as Force). */
 export const CASTS: readonly Cast[] = ['force', 'force', 'area', 'place', 'self', 'conjure'];
@@ -60,8 +62,11 @@ const parts = (el: Element): [number, number][] => (PARTS[EL[el]].length ? [[PAR
 
 /** Gives back the paid runes a queue element was made of (Ice: a Water and a Cold), not what it still owed. */
 function refund(w: World, i: number, el: Element, owe = 0): void {
-  for (const [id, bit] of parts(el)) if (!(owe & bit)) w.seats.runes[rune(w, i, id)] += 1;
+  for (const [id, bit] of parts(el)) if (!(owe & bit) && !isStyle(id)) w.seats.runes[rune(w, i, id)] += 1;
 }
+
+/** Shield and Sigil: styles with no rune to spend or refund. */
+const isStyle = (id: number): boolean => id === EL.shield || id === EL.sigil;
 
 const oweAt = (w: World, i: number, k: number): number => w.seats.owe[i * QUEUE_MAX + k];
 
@@ -79,7 +84,7 @@ function ghostable(w: World, i: number, id: number): boolean {
   const s = w.seats;
   let held = 0;
   for (let k = 0; k < s.queueLen[i]; k++) for (const [p] of parts(elementName(s.queue[i * QUEUE_MAX + k]))) if (p === id) held++;
-  const room = id === EL.sigil ? sigilCap(w, i) : runeMax(w, i, id); // a locked element (max 0) has none
+  const room = id === EL.sigil ? freeBindings(w, i) : runeMax(w, i, id); // a locked element (max 0) has none
   return room - held >= 1;
 }
 
@@ -89,10 +94,10 @@ function pressElement(w: World, i: number, id: number): void {
   const before = queueOf(w, i), owes = before.map((_, k) => oweAt(w, i, k));
   const { queue, event, kind } = rules.addElement(before, elementName(id));
   const cancels = kind === 'cancel'; // a cancel costs nothing, so it needs no rune
-  const ghost = !cancels && s.runes[rune(w, i, id)] < 1;
-  // Sigil that can't even be a ghost (every Sigil rune bound): two such presses close together are the double-tap. Over a
-  // creation of yours it's dismissed; over nothing, your oldest is recalled
-  if (ghost && !ghostable(w, i, id)) {
+  const ghost = !cancels && !isStyle(id) && s.runes[rune(w, i, id)] < 1;
+  // Sigil with no free Binding: two such presses close together are the double-tap. Over a creation of yours it's
+  // dismissed; over nothing, your oldest is recalled. (Shield always queues: its Concentration is checked when it's cast.)
+  if ((ghost && !ghostable(w, i, id)) || (!cancels && id === EL.sigil && freeBindings(w, i) < 1)) {
     if (id === EL.sigil && s.drySigil[i] && tick + 1 - s.drySigil[i] <= T(RHYTHM.dryTap)) {
       s.drySigil[i] = 0;
       if (!dismissAt(w, i, b.x[i] + s.aimX[i], b.y[i] + s.aimY[i])) recallOldest(w, i);
@@ -124,7 +129,7 @@ function pressElement(w: World, i: number, id: number): void {
     next[k] = EL[before[k]] === PARTS[EL[queue[k]]][0] ? old * OWE_A | now * OWE_B : now * OWE_A | old * OWE_B; // the first part is bit 1
     w.events.push({ tick, kind: 'queue', who: i, x: b.x[i], y: b.y[i], look: EL[queue[k]], text: event ?? undefined });
   } else {
-    if (!ghost) s.runes[rune(w, i, id)] -= 1;
+    if (!ghost && !isStyle(id)) s.runes[rune(w, i, id)] -= 1;
     next = owes.concat(ghost ? OWE_A : 0);
     w.events.push({ tick, kind: 'queue', who: i, x: b.x[i], y: b.y[i], look: id, text: ghost ? 'ghost' : undefined });
   }
@@ -151,6 +156,16 @@ function owing(w: World, i: number): boolean {
   return false;
 }
 
+/**
+ * Can seat i pay for `spec`'s style? A Shield cast needs Concentration above the reserve (Blink: its lump); a Sigil cast that
+ * makes something new needs a free Binding. Anything else is paid in runes, already.
+ */
+function stylePays(w: World, i: number, spec: SpellSpec): boolean {
+  if (spec.form === EL.shield) return w.seats.conc[i] > (spec.shape === 'blink' ? CASTING.blinkCost : STRUCT.reserve);
+  if (spec.form === EL.sigil) return !needsBinding(w, i, spec) || freeBindings(w, i) >= 1;
+  return true;
+}
+
 function startCast(w: World, i: number, castId: number): void {
   const s = w.seats;
   s.owe.fill(0, i * QUEUE_MAX, (i + 1) * QUEUE_MAX);
@@ -160,6 +175,7 @@ function startCast(w: World, i: number, castId: number): void {
   setQueue(w, i, []); // the reserved runes are now spent
   const spec = specOf(w, i);
   spendMote(w, i, spec.form);
+  if (spec.shape === 'blink') s.conc[i] -= CASTING.blinkCost;
   s.phase[i] = PHASE.windup;
   // Blink is instant: it must feel snappy. Haste speeds every wind-up.
   s.timer[i] = spec.shape === 'blink' ? 0 : Math.round(T(RHYTHM.windup + RHYTHM.windupPerRune * s.castLen[i]) / hasteOf(w, i));
@@ -341,6 +357,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
     // Sigil runes bound in devices don't come back while those devices stand.
     s.runes[k] = Math.min(poolCap(w, i, e), s.runes[k] + (runeRate(w, i, e, full) * mult) / 60);
   }
+  s.conc[i] = Math.min(concMax(w, i), s.conc[i] + CASTING.concRegen / 60);
   payGhosts(w, i);
 
   // A conjured guard blocks while Space is held with an empty queue (Defend, grammar v2; guards.ts).
@@ -453,8 +470,10 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       const c = s.bufCast[i];
       if (!act || !c || (s.queueLen[i] === 0 && c !== CAST_ID.conjure)) break;
       if (owing(w, i)) break; // ghost runes not yet paid: the cast waits for them (it stays buffered)
-      if (compile(queueOf(w, i), CASTS[c]).shape === 'none') { s.bufCast[i] = 0; s.bufTicks[i] = 0; break; } // no spell (Sigil alone on Force): nothing happens, the runes stay queued
+      const queued = compile(queueOf(w, i), CASTS[c]);
+      if (queued.shape === 'none') { s.bufCast[i] = 0; s.bufTicks[i] = 0; break; } // no spell (Sigil alone on Force): nothing happens, the runes stay queued
       s.bufCast[i] = 0; s.bufTicks[i] = 0;
+      if (!stylePays(w, i, queued)) { w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form }); break; } // dry: the queue stays, as with no spell
       startCast(w, i, c);
       // Instant spells (Blink) go off this very tick.
       if ((s.phase[i] as number) === PHASE.windup && s.timer[i] === 0) windupTick(w, i, held, act);
@@ -479,7 +498,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       if (s.chanTicks[i] >= T(RHYTHM.naturalChannel) && spec.form) {
         let dry = false;
         for (let e = 1; e <= KEYED_EL; e++) {
-          const c = poolCost(spec.counts, 0, e); // an Ice rune has no pool: it is paid from Water and from Cold
+          const c = isStyle(e) ? 0 : poolCost(spec.counts, 0, e); // an Ice rune has no pool: it is paid from Water and from Cold
           if (!c) continue;
           const k = rune(w, i, e);
           s.runes[k] -= (RHYTHM.upkeep * c) / 60;

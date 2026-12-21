@@ -50,7 +50,7 @@
  */
 import * as THREE from 'three';
 import {
-  AIM_UNIT, ARCH, BTN, EL, KIND, KEYED_EL, MAX_SEATS, N_EL, NO_INPUT, STRUCT, WALL, runeMax, PHASE, QUEUE_MAX, atan2Turns, createWorld, devRefillRunes, devSpawnEnemy, devStage, restore, quantize, snapshot, specOf, step,
+  AIM_UNIT, ARCH, BTN, EL, KIND, KEYED_EL, MAX_SEATS, N_EL, NO_INPUT, STRUCT, WALL, concMax, PHASE, QUEUE_MAX, atan2Turns, createWorld, devRefillRunes, devSpawnEnemy, devStage, restore, quantize, snapshot, specOf, step,
   type World,
 } from '@wizard-sim/sim';
 import { rules, type Element } from '@wizard-sim/rules';
@@ -374,9 +374,9 @@ function stepTo(run: Run, d: Demo, end: number): void {
     stepLab(w, run.next, d, run.t0 - 12);
     // Start the lab ward at a fraction of the pool above reserve. The sim still pays upkeep and decides when to break.
     if (SCENE === 'ward' && WALL_HP < 1 && w.seats.ward[0]) {
-      const at = EL.shield - 1, start = STRUCT.reserve + (runeMax(w, 0, EL.shield) - STRUCT.reserve) * WALL_HP;
-      w.seats.runes[at] = Math.min(w.seats.runes[at], heldPool.get(0) ?? start);
-      heldPool.set(0, w.seats.runes[at]);
+      const start = STRUCT.reserve + (concMax(w, 0) - STRUCT.reserve) * WALL_HP;
+      w.seats.conc[0] = Math.min(w.seats.conc[0], heldPool.get(0) ?? start);
+      heldPool.set(0, w.seats.conc[0]);
     }
     // ?wallhp=0.2: so a break comes within a clip's length
     if (WALL_HP !== 1) for (let k = 0; k < w.walls.type.length; k++) {
@@ -386,9 +386,9 @@ function stepTo(run: Run, d: Demo, end: number): void {
       if (wallScaled.has(id) && !field) continue;
       wallScaled.add(id);
       if (field) {
-        const r = STRUCT.reserve, max = runeMax(w, o, EL.shield), at = o * N_EL + EL.shield - 1;
-        w.seats.runes[at] = Math.min(w.seats.runes[at], heldPool.get(o) ?? r + (max - r) * WALL_HP);
-        heldPool.set(o, w.seats.runes[at]);
+        const r = STRUCT.reserve, max = concMax(w, o);
+        w.seats.conc[o] = Math.min(w.seats.conc[o], heldPool.get(o) ?? r + (max - r) * WALL_HP);
+        heldPool.set(o, w.seats.conc[o]);
       } else w.walls.hp[k] = w.walls.maxHp[k] *= WALL_HP;
     }
     bodies.afterStep(w);

@@ -89,15 +89,15 @@ export class PaintedHud {
     const panel = (name: string, p: { x: number; y: number; w: number; h: number }) => { const i = img(name); place(i, p.x, p.y, p.w, p.h); r.append(i); };
     panel('panel-left', LEFT); panel('panel-right', RIGHT); panel('frame', MAIN);
     // left: health and Concentration
-    const row = (icon: string, label: string, top: number, bar: Bar, num: HTMLElement) => {
+    // no labels (Magne 2026-12-21: the icons and context say what each is)
+    const row = (icon: string, top: number, bar: Bar, num: HTMLElement) => {
       const ic = img(icon); place(ic, LEFT.x + 30, LEFT.y + top + 4, 32, 32);
-      const lab = mk('div', 'lab', label); place(lab, LEFT.x + 70, LEFT.y + top - 2);
-      place(num, LEFT.x + 176, LEFT.y + top - 2, 100); num.style.textAlign = 'right';
-      place(bar.root, LEFT.x + 70, LEFT.y + top + 20);
-      r.append(ic, lab, num, bar.root);
+      place(num, LEFT.x + 176, LEFT.y + top - 8, 100); num.style.textAlign = 'right';
+      place(bar.root, LEFT.x + 70, LEFT.y + top + 10);
+      r.append(ic, num, bar.root);
     };
-    row('health', 'HEALTH', 26, this.health, this.hpNum);
-    row('shield', 'CONCENTRATION', 92, this.conc, this.concNum);
+    row('health', 36, this.health, this.hpNum);
+    row('shield', 92, this.conc, this.concNum);
     this.tag.style.cssText += ';left:262px;top:96px;font-size:13px;letter-spacing:1px;display:none';
     // the rune keyboard: Q W E R over A S D F G, the lower row shifted a third of a key right
     KEY_ROWS.forEach((keys, rowN) => {
@@ -110,10 +110,8 @@ export class PaintedHud {
       });
     });
     // right: the Bindings
-    const title = mk('div', 'lab', 'BINDINGS'); place(title, RIGHT.x + 112, RIGHT.y + 22); title.style.fontSize = '16px';
-    const sig = img('sigil'); place(sig, RIGHT.x + 80, RIGHT.y + 17, 28, 28);
-    place(this.slotsBox, RIGHT.x, RIGHT.y + 54, RIGHT.w, 70);
-    r.append(sig, title, this.slotsBox);
+    place(this.slotsBox, RIGHT.x, RIGHT.y + 46, RIGHT.w, 70); // no title: the rings say what they are
+    r.append(this.slotsBox);
     // the banner over the keyboard
     const bn = this.banner;
     place(bn, BANNER.x, BANNER.y); bn.style.opacity = '0';
@@ -251,7 +249,7 @@ export class PaintedHud {
     if (key !== this.bannerKey) {
       this.bannerKey = key;
       const kids: Node[] = info.els.map((id, k) => { const e = mk('i', info.ghosts[k] && blink ? 'ghost' : ''); e.append(img(ELEMENT_BY_ID(id))); return e; });
-      const ttl = mk('b', '', info.title);
+      const ttl = mk('b', '', info.mode === 'queue' ? '' : info.title); // a queue shows its runes alone; a cast names its spell
       ttl.style.fontSize = info.title.length > 26 ? '14px' : info.title.length > 20 ? '17px' : '20px';
       ttl.style.opacity = info.mode === 'fade' ? '.7' : '1';
       this.bannerTitle.replaceChildren(...kids, ttl);

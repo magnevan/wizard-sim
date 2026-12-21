@@ -4,7 +4,7 @@
 
 A design sandbox for a cooperative spellcasting game inspired by Magicka, plus the game itself (Wizard Sim). The design writing and review pages decide what the game should be; `game/` builds it. The game is public at https://magnevan.github.io/wizard-sim/ (repo https://github.com/magnevan/wizard-sim), deployed on every push to main, so keep main working. It's still early: ideas matter more than polish.
 
-Start at `docs/start-here.md`. Implemented controls, rules, rooms and netcode: `docs/current-state.md`. Active reviews: `docs/work-in-progress.md`. What the game is trying to be: `docs/vision.md`; read it before proposing or judging a mechanic, and when an idea conflicts with a pillar, say so plainly rather than bending the pillar.
+Start at `docs/start-here.md`. Implemented controls, rules, rooms and netcode: `docs/current-state.md` (a short index; one page per area in `docs/current-state/`). Active reviews: `docs/work-in-progress.md`. What the game is trying to be: `docs/vision.md`; read it before proposing or judging a mechanic, and when an idea conflicts with a pillar, say so plainly rather than bending the pillar.
 
 ## Layout
 
@@ -15,7 +15,7 @@ Start at `docs/start-here.md`. Implemented controls, rules, rooms and netcode: `
 - `docs/explorations/`: dated brainstorms, playtests and review records (`YYYY-MM-DD-topic.md`). `docs/ideas/`: one file per mechanic idea from `_template.md`, with a status (`raw` → `developing` → `prototyping` → `adopted` / `parked` / `rejected`).
 - `docs/world/` (living setting pages; `elements.md` holds each element's essence), `docs/campaign/` (how segments get made; `canon.md` lists the story facts the user approved, so read it before writing story), `docs/reference/` (Magicka and other games; recalled facts marked *(unverified)*), `docs/archive/` (old records).
 - `tools/`: review pages and scripts; `tools/CLAUDE.md` is the index. **Feedback lives in artifact dbs**: read the review's artifact before working on it; keep individual ratings in the review record and promote accepted decisions to the owning topic.
-- `game/`: the real game, in 3D (Three.js) since the pixel game was retired on 2026-11-30. Its `README.md` and `CLAUDE.md` cover commands, checks and the determinism rules; rooms and keys are in `docs/current-state.md` and the Esc menu (`game/packages/client/src/menu.ts`).
+- `game/`: the real game, in 3D (Three.js) since the pixel game was retired on 2026-11-30. Its `README.md` (run, determinism rules, index of `game/docs/`) and `CLAUDE.md` cover checks and rules; commands are in `game/docs/commands.md`; rooms and keys are in `docs/current-state.md` and the Esc menu (`game/packages/client/src/menu.ts`).
 - `prototypes/`: self-contained one-question prototypes (`prototypes/README.md`).
 
 ## Working here

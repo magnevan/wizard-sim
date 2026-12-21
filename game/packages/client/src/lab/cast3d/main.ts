@@ -15,7 +15,7 @@
  *                            sparse (the old four goblins), empty, ward (incoming bolts, &wallhp=0.04 to drain), attack (a warband winding up
  *                            its attacks at the caster: the telegraphs), melee (three in a weapon's reach ahead), ring (four all round the caster), partner (a second wizard 2 u ahead: the Link), range (four 8 to 10 u ahead: the bow)
  *   &cool=0.5                one of the caster's Bindings cooling, back 0.5 s into the run (its spark)
- *   &bound=1                 every Binding cooling, so a Sigil is refused (its fizzle)
+ *   &bound=1                 every Binding cooling, so a Sigil is refused
  *   &conc=0                  the caster's Concentration pinned at that share of its headroom over the reserve (0 or less:
  *                            none, so a Shield is refused)
  *   &hit=1                   the sim's hit shapes dotted over it in white (spray cones, beam lines, missiles and their

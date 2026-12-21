@@ -652,7 +652,7 @@ export class ForceFields {
       if (still && still.seg.born === p.seg.born) continue;
       if (this.ends.some((e) => e.tick === tick && e.seg.k === k)) continue;
       const mx = (p.seg.ax + p.seg.bx) / 2, my = (p.seg.ay + p.seg.by) / 2;
-      const broke = w.events.some((e) => e.kind === 'burst' && e.look === EL.shield && e.ev !== EV.dismiss && Math.abs((e.x ?? 0) - mx) < 1e-6 && Math.abs((e.y ?? 0) - my) < 1e-6);
+      const broke = w.events.some((e) => e.kind === 'burst' && e.ev === EV.wallBreak && e.look === EL.shield && Math.abs((e.x ?? 0) - mx) < 1e-6 && Math.abs((e.y ?? 0) - my) < 1e-6);
       this.ends.push({ tick, seg: p.seg, broke, hpK: p.hpK });
     }
     this.prev = now;

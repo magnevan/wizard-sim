@@ -20,6 +20,6 @@ topic: Content pipeline
 - **Pausing the game while the panel is open,** as the F8 report box does: you couldn't walk to the next pin with its flag in view.
 - **Moving the party in place for Go** (writing the bodies' positions): it isn't an input, so online peers would disagree, and it skips the room's own start-up.
 
-**Consequences.** Pins need the dev server (`npm run dev`, which hosts the map editor's server); on the public build the panel says so. Pins belong to a kit scene, so rooms made from LDtk (the yard, the battery) have none. Pictures are committed with the pins (about 150 KB each).
+**Consequences.** Pins need the dev server (`npm run dev`, which hosts the map editor's server); on the public build the panel says so. Pins belong to a kit scene, so rooms made from LDtk (the yard, the battery) have none. Pictures are about 150 KB each. *Since 2026-12-21 the pins and pictures are not in git* ([record](2026-12-21-pins-out-of-git.md)).
 
 **Record.** [Building out the map](../../explorations/2026-12-14-building-out-the-map.md).

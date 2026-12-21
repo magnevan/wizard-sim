@@ -18,6 +18,8 @@ Concept pictures and ledgers in `kit-src` stay committed, and so do the slimmed 
 
 **Rejected.**
 - Git LFS: it still downloads on checkout unless every clone is configured, it costs storage quota, and nothing outside the laptop needs the files.
-- Keeping history and relying on sparse checkout (`disk-tidy.mjs`): this saves working-tree space but not clone size or the `.git` folder.
+- Keeping history and relying on sparse checkout (what `disk-tidy.mjs` did for new worktrees): this saves working-tree space but not clone size or the `.git` folder. That step is now off.
+
+**Consequences.** The sources folder on the laptop is the only working copy of these meshes. Back it up with the rest of the laptop.
 
 **Record.** Retro pick 3, approved by the user on 2026-12-21. Every commit hash changed. Old PR refs on GitHub (`refs/pull/*`) still point at the old commits, so the removed files can be recovered from there by hash, as well as from the laptop's old checkout, kept until the user deletes it.

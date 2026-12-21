@@ -21,7 +21,7 @@ import { ARCH } from './archetypes';
 import { CASTS, canAct } from './cast';
 import { compile, type SpellSpec } from './compile';
 import { CASTING, PERKS, SHAPES, STRUCT, T } from './config';
-import { chain, channelTick, fireSpell } from './effects';
+import { chain, channelTick, chargeShare, fireSpell } from './effects';
 import { EL, KEYED_EL, N_EL, elementName } from './elements';
 import { len } from './geom';
 import { BTN, type PlayerInput } from './input';
@@ -233,7 +233,11 @@ function tickEchoes(w: World): void {
     const face = ax || ay ? atan2Turns(ay, ax) : b.face[i];
     w.events.push({ tick, kind: 'burst', who: i, x: b.x[i], y: b.y[i], amount: 0.5, look: EL.sigil });
     if (spec.shape === 'arc') chain(w, i, spec, face, 0.5);
-    else fireSpell(w, i, spec, face, b.x[i] + ax * c, b.y[i] + ay * c, r.echoCharge[k]);
+    else {
+      // an echoed Arcane nova or burst repeats at the share its cast charged (the Rock reads the charge itself)
+      const arcaneCharge = !spec.charge && spec.form === EL.arcane && !spec.heal && (spec.shape === 'imbue' || spec.shape === 'nova');
+      fireSpell(w, i, spec, face, b.x[i] + ax * c, b.y[i] + ay * c, r.echoCharge[k], arcaneCharge ? { share: chargeShare(r.echoCharge[k]) } : undefined);
+    }
   }
 }
 

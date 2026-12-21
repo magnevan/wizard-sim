@@ -92,7 +92,7 @@ const main = async () => {
   const names = args.filter((a) => !a.startsWith('--'));
   const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8'));
   let bad = 0, pngTot = 0, ktxTot = 0, gpuBefore = 0, gpuAfter = 0;
-  const rows = [], stats = {};
+  const rows = [], stats = {}, onDisk = existsSync(STATS) ? JSON.parse(readFileSync(STATS, 'utf8')) : {};
   for (const [name, e] of Object.entries(manifest)) {
     if (names.length && !names.includes(name)) continue;
     if (!SETTINGS[e.mode]) { console.error(`${name}: unknown mode "${e.mode}" (etc1s | uastc)`); bad++; continue; }
@@ -107,6 +107,7 @@ const main = async () => {
     let alpha = false;
     for (let i = 3; i < decoded.data.length; i += 4) if (decoded.data[i] !== 255) { alpha = true; break; }
     if (check) {
+      if (e.stats && JSON.stringify(stats[name]) !== JSON.stringify(onDisk[name])) { console.error(`${name}: ktx2-stats.json is stale or missing its entry (run npm run textures:ktx2 ${name})`); bad++; }
       if (!existsSync(ktxFile)) { console.error(`${name}: no ${name}.ktx2 (run npm run textures:ktx2)`); bad++; }
       else if (e.src !== stamp(png, e, readFileSync(ktxFile))) { console.error(`${name}: ${name}.ktx2 is stale against its PNG or settings (run npm run textures:ktx2 ${name})`); bad++; }
       continue;
@@ -133,7 +134,7 @@ const main = async () => {
     for (const f of readdirSync(TEX_DIR)) if (f.endsWith('.ktx2') && !manifest[f.slice(0, -5)]) { console.error(`${f}: no entry in ktx2.json (add it, or delete the file)`); bad++; }
     if (bad) process.exit(1); console.log('textures-ktx2: every listed texture has a current .ktx2'); return; }
   if (bad) process.exit(1);
-  if (!report) writeFileSync(STATS, `${JSON.stringify({ ...(existsSync(STATS) ? JSON.parse(readFileSync(STATS, 'utf8')) : {}), ...stats }, null, 1)}\n`);
+  if (!report) writeFileSync(STATS, `${JSON.stringify(Object.fromEntries(Object.entries({ ...onDisk, ...stats }).filter(([k]) => manifest[k]?.stats)), null, 1)}\n`);
   if (!report) writeFileSync(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`);
   const kb = (n) => `${(n / 1024).toFixed(0)} KB`, mb = (n) => `${(n / 1048576).toFixed(1)} MB`;
   console.log(`\n${'texture'.padEnd(18)}${'mode'.padEnd(7)}${'size'.padEnd(11)}${'PNG'.padStart(9)}${'KTX2'.padStart(9)}${'GPU RGBA8'.padStart(11)}${'GPU packed'.padStart(12)}`);

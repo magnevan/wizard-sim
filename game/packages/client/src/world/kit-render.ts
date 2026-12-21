@@ -371,8 +371,8 @@ async function loadTextures() {
   STONE_U.stLawn.value = RAW[lawn] ?? RAW.weathered ?? null; STONE_U.stLawnS.value = TILE[lawn] ?? 4; STONE_U.stLawnV.value = VARY.has(lawn) ? 1 : 0;
   STONE_U.stSand.value = RAW.sand ?? STONE_U.stLawn.value; STONE_U.stSandS.value = TILE.sand ?? 4;
   // (the earth: the painted trodden-earth tile, else the weathered paving's own)
-  setGroundArt(RAW['foliage-tufts'], RAW.earth ?? RAW.weathered, (RAW.earth ? TILE.earth : TILE.weathered) ?? 3, RAW.meadow, TILE.meadow ?? 5, RAW['foliage-blossoms']);
-  if (RAW.meadow) setLawnMean(TEX_STATS.meadow.mean);   // (the sidecar: a compressed tile has no picture to average)   // the ground's painted tufts and its earth (kit-ground.ts)
+  setGroundArt(RAW['foliage-tufts'], RAW.earth ?? RAW.weathered, (RAW.earth ? TILE.earth : TILE.weathered) ?? 3, RAW.meadow, TILE.meadow ?? 5, RAW['foliage-blossoms']);   // the ground's painted tufts and its earth (kit-ground.ts)
+  if (RAW.meadow) setLawnMean(TEX_STATS.meadow.mean);   // (the sidecar: a compressed tile has no picture to average)
   setSoilArt(RAW.soil, TILE.soil ?? 2.5);   // the fields' turned soil
 }
 /**
@@ -603,6 +603,7 @@ const GREYED: Record<string, THREE.Texture> = {};
 const GREY: Record<string, [number, number]> = { rock: [0.12, 1.25], deck: [0.3, 1.18] };
 async function loadGreys() {
   await Promise.all(Object.entries(GREY).map(async ([name, [sat, bright]]) => {
+    if (GREYED[name]) return;
     const key = `${name}-grey`, packed = !optOn('ktx2') ? undefined : GIVEN ? GIVEN.urls[`textures/${key}.ktx2`] : ktx2Urls[`../../../../content/generated/textures/${key}.ktx2`];
     let t = packed ? await loadPainted(key, packed).catch(() => null) : null;
     if (!t) {

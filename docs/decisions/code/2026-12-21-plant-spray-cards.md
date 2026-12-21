@@ -13,7 +13,9 @@ topic: 3D view
 
 ## Trade-offs and surprises
 
-- Far fewer cards: a 3 m bed went from about 1,100 to under 100, a cherry from about 2,450 to under 300, a birch from about 2,100 to about 350 (seed 42). `foliage-garden.test.ts` holds the budgets by count and by summed card area.
+- Far fewer cards: a 3 m bed went from about 1,100 to under 100, a cherry from about 2,450 to about 200, a birch from about 2,100 to about 830 (seed 42). `foliage-garden.test.ts` holds the budgets by count and by summed card area.
 - Cards are larger, so one wrong tone shows. The base goes black if its cards sit too deep in the ramp and washes to mint if they face the sky too much; tune `mound`'s depth and normal together, at the game camera.
+- The card shader draws plants a step darker and less saturated than their palette, blossoms most, because the user found the flowers far brighter than the concept. Compare the share of near-white pixels in a bed with the concept's before changing it: both are near 9 % at the yard road.
+- A birch keeps smaller leaves than the other trees: at a larger size its crown read as ground cover.
 - `card` has an `aspect` for narrow sprites (lupins, racemes), so they don't pay for empty width.
 - Bushes that set their own leaf size, sprites, density or lobes, and birches and tub fruit trees, still use the surface `fill`.

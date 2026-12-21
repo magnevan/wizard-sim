@@ -45,8 +45,8 @@ const pick = <T>(r: Rnd, xs: readonly T[]): T => xs[Math.min(xs.length - 1, Math
 // ---------------------------------------------------------------------------------------------------------------
 export const PALETTES = {
   hosta:    ['#16352c', '#1f4a33', '#2c5f36', '#3d7539', '#568a3e', '#759f45', '#98b452', '#c0cc6c'],   // the leafy base of beds and shrubs
-  canopy:   ['#123437', '#1b4942', '#265c45', '#3b7246', '#608e41', '#8bad40', '#bcca50', '#ebdf79'],
-  sakura:   ['#6e3350', '#94486a', '#b9607f', '#d67a92', '#e78a9f', '#ee9aaa', '#f4abb5', '#fac3c6'],   // cherry blossom, salmon in the sun
+  canopy:   ['#1a4230', '#22543a', '#2d653e', '#407844', '#608e41', '#8bad40', '#bcca50', '#ebdf79'],
+  sakura:   ['#8a4a66', '#a85b78', '#c56f88', '#d98097', '#e2849a', '#e88fa2', '#ec9aab', '#f0a9b5'],   // cherry blossom, salmon in the sun
   lime:     ['#173434', '#20463b', '#315840', '#4a703f', '#6b903e', '#95ae41', '#bbca55', '#e4df78'],
   gold:     ['#16402c', '#27602c', '#47802a', '#74a02a', '#a3be30', '#cbd646', '#e6e868', '#f6f29a'],   // the sunlit yellow-green shrub
   green:    ['#123a2c', '#1b5430', '#2a7034', '#438c3a', '#63a642', '#86be50', '#abd464', '#d0e88a'],
@@ -343,13 +343,15 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
         float fV = 0.48 + (fLit - 0.6) * 0.4 + (fTex.r - 0.55) * 0.75 + (vFa.y - 0.6) * 0.5;
         fV += dot(vFb.xy, vec2(-0.6, 0.8)) * 0.07;                          // each dab is lighter on its sunward side
         // blossoms hold their colour in shade, but still turn with the light: bright where the sun lands, deep under a neighbour
-        float fBl = 0.04 + fTex.r * 0.52 + fLit * 0.20 + (vFa.y - 0.6) * 0.32 + dot(vFb.xy, vec2(-0.45, 0.9)) * 0.23;
+        float fBl = -0.06 + fTex.r * 0.50 + fLit * 0.18 + (vFa.y - 0.6) * 0.32 + dot(vFb.xy, vec2(-0.45, 0.9)) * 0.23;
         fV = mix(fV, fBl, vFa.z);
         vec3 fCol = texture2D(fPal, vec2(clamp(fV, 0.0, 1.0) * 0.875 + 0.0625, vFa.x)).rgb;
         fCol *= mix(vec3(0.86, 0.93, 1.1), vec3(1.1, 1.02, 0.88), fLit);   // cool shade, warm sun
         // blossoms in the same light as their leaves: never paper white, the sun's warmth on their lit side and the
         // sky's blue in their shade (why: code/2026-12-17-foliage-takes-the-scene-light)
-        fCol = mix(fCol, fCol * mix(vec3(0.74, 0.8, 0.96), vec3(0.95, 0.86, 0.7), fLit), vFa.z);
+        fCol = mix(fCol, fCol * mix(vec3(0.74, 0.8, 0.96), vec3(0.86, 0.83, 0.78), fLit), vFa.z);
+        // plants sit a step under the scene's grade: greens less saturated, everything a little darker, so beds don't outshine the ground
+        fCol = mix(vec3(dot(fCol, vec3(0.2126, 0.7152, 0.0722))), fCol, mix(0.9, 0.96, vFa.z)) * mix(0.88, 0.9, vFa.z);
         fCol = mix(fCol, vec3(0.84, 0.34, 0.018) * (0.55 + 0.6 * fLit), fEye);
         fCol = mix(fCol, vec3(0.56, 0.42, 0.22) * (0.5 + 0.5 * fTex.r + 0.3 * fLit), vFw * 0.85);   // an overgrowth's cut leaves wither
         outgoingLight = fCol * vFl.rgb;
@@ -537,7 +539,7 @@ function fill(F: Foliage, lobes: Lobe[], o: Fill) {
     const area = 4 * Math.PI * Math.pow((Math.pow(l.r[0] * l.r[1], 1.6) + Math.pow(l.r[0] * l.r[2], 1.6) + Math.pow(l.r[1] * l.r[2], 1.6)) / 3, 1 / 1.6);
     const n = Math.max(6, Math.round((o.density ?? 1) * area / (o.size * o.size * 1.15))), off = r() * 6.283, pal = pick(r, pals);
     // a dark core: what shows through the gaps between leaves is deep shade, never the stone behind
-    for (let i = 0; i < n * (o.core ?? 1 / 3); i++) { const a = r() * 6.283, e = (r() - 0.25) * 1.6, k = 0.62; const p: V3 = [l.c[0] + Math.cos(a) * Math.cos(e) * l.r[0] * k, l.c[1] + Math.sin(e) * l.r[1] * k, l.c[2] + Math.sin(a) * Math.cos(e) * l.r[2] * k]; if (p[1] > floor) F.card(p, [0, 1, 0], o.size * 1.5, 'roundA', pal, 0.2, { roll: r() * 6.283, sway: 0.2, lift: 0 }); }
+    for (let i = 0; i < n * (o.core ?? 1 / 3); i++) { const a = r() * 6.283, e = (r() - 0.25) * 1.6, k = 0.62; const p: V3 = [l.c[0] + Math.cos(a) * Math.cos(e) * l.r[0] * k, l.c[1] + Math.sin(e) * l.r[1] * k, l.c[2] + Math.sin(a) * Math.cos(e) * l.r[2] * k]; if (p[1] > floor) F.card(p, [0, 1, 0], o.size * 1.5, LEAF_ROUND[i % LEAF_ROUND.length], pal, 0.08, { roll: r() * 6.283, sway: 0.2, lift: 0 }); }
     for (let i = 0; i < n; i++) {
       const yy = 1 - ((i + 0.5) / n) * 2, rad = Math.sqrt(1 - yy * yy), th = i * 2.39996 + off;
       const d: V3 = [Math.cos(th) * rad + (r() - 0.5) * 0.25, yy + (r() - 0.5) * 0.25, Math.sin(th) * rad + (r() - 0.5) * 0.25];
@@ -712,8 +714,9 @@ export function cascade(F: Foliage, o: CascadeOpt) {
     // Both kinds sample the same size, roll and flutter so the strand layout is independent of the sprite.
     const bunch = !o.bloom?.sprites && L > 0.32 && x - hung > 0.24 && drifts.find(d => Math.abs(x - d.x) < d.rad * (o.bloom?.amount ?? 0.5) * 0.75);
     if (bunch) hung = x;
-    // a pendant is at most a metre long: on a tall wall it hangs somewhere down the strand, with leaf above and below
-    const long = Math.min(L - 0.085, 0.55 + r() * 0.45), from = 0.085 + r() * (L - 0.085 - long);
+    // a pendant is at most a metre long: on a tall wall it hangs somewhere down the strand, with leaf above and below,
+    // and no loose blossoms open near a strand's tip
+    const long = Math.min(L - 0.085, 0.55 + r() * 0.45), from = 0.085 + r() * (L - 0.085 - long) * 0.6;
     let px = x, drift = (r() - 0.5) * 0.06;
     for (let t = 0.02; t < L; t += leafS * (0.62 + r() * 0.3) * (bunch && t > from && t < from + long ? 1.3 : 1)) {
       const k = t / L, s = leafS * lerp(1.05, 0.55, Math.pow(k, 1.4)) * (0.85 + r() * 0.3);
@@ -729,7 +732,7 @@ export function cascade(F: Foliage, o: CascadeOpt) {
         F.card([px, -t, z0 * (1 - k * 0.5)], [nx, 0.55, 1], s, sprite, pal, lerp(0.85, 0.4, k) + jitter,
           { roll: roll * 0.9, sway: 0.4 + k * 2.2, flip, lift: 0.5 });
       }
-      if (!pendant) for (const d of drifts) if (r() < (o.bloom!.amount ?? 0.5) * Math.exp(-(Math.pow(px - d.x, 2) + Math.pow(-t - d.y, 2)) / (d.rad * d.rad))) {
+      if (!pendant && k < 0.8) for (const d of drifts) if (r() < (o.bloom!.amount ?? 0.5) * Math.exp(-(Math.pow(px - d.x, 2) + Math.pow(-t - d.y, 2)) / (d.rad * d.rad))) {
         const bs = (o.bloom!.size ?? 0.09) * (o.bloom!.sprites ? 1 : 0.64) * (0.8 + r() * 0.45);
         const bp: V3 = [px + (r() - 0.5) * 0.12, -t + (r() - 0.5) * 0.1, z0 + 0.06];
         if (!o.bloom!.sprites && r() < 0.28) F.card(bp, [(r() - 0.5) * 0.6, 0.5, 1], bs * 1.7, pick(r, SPIKE_HANG), d.pal, 0.9, { roll: (r() - 0.5) * 0.35, sway: 0.6 + k * 2.4, glow: 0.85, lift: 1.1, flip: r() < 0.5 });
@@ -786,7 +789,9 @@ export function climb(F: Foliage, o: ClimbOpt) {
   F.contact(x0, zf + 0.25, 0.5, 0.35, 0.012);
 }
 
-export type TreeOpt = { h?: number; r?: number; pal?: Pal | Pal[]; bloom?: Bloom; at?: [number, number]; y?: number;
+export type TreeOpt = { h?: number; r?: number;
+  /** colours of a round-headed fruit tree; a birch, a leaf tree and a wisteria take the canopy palette, a tree in pink bloom the cherry one */
+  pal?: Pal | Pal[]; bloom?: Bloom; at?: [number, number]; y?: number;
   /** a birch: a tall pale stem with its bark marked, the crown high, narrow and loose, limbs showing into it */
   birch?: boolean;
   /** how far the crown's masses spread out (1: as round as it is tall) and how flat they are (1: round); a wisteria's
@@ -832,7 +837,7 @@ function spreadingTree(F: Foliage, [x, y, z]: V3, H: number, R: number, o: TreeO
   branch(fork, top, radius * 0.46, 0.3);
   lobes.push({ c: top, r: [R * 0.46, depth * 0.25, R * 0.46] });
   const flowering = o.bloom?.pal === 'pink' && !o.hang;
-  fill(F, lobes, { pal: flowering ? 'sakura' : 'canopy', sprites: flowering ? BLOOM_BUNCH : LEAF_BROAD,
+  fill(F, lobes, { pal: flowering ? 'sakura' : 'canopy', sprites: flowering ? BLOOM_BUNCH : [...CROWN, ...LEAF_BROAD.slice(0, -1)],
     size: R * 0.19, core: 0.19, density: 0.82, upright: true, aoLo: 0.26, floor: y });
   F.contact(x, z, span * 1.1, span * 1.1, y + 0.012);
   if (!o.hang) return;
@@ -859,7 +864,7 @@ export function tree(F: Foliage, o: TreeOpt = {}) {
     const a = (i / (b ? 9 : 6)) * 6.283 + r(), d = R * (0.5 + r() * 0.25) * sp, rr = R * (b ? 0.34 + r() * 0.2 : 0.42 + r() * 0.2);
     lobes.push({ c: [x + Math.cos(a) * d, cy + (r() - 0.45) * R * (b ? 1.5 : 0.6) * sq, z + Math.sin(a) * d], r: [rr, rr * (b ? 1.1 : 0.85) * sq, rr] });
   }
-  fill(F, lobes, { pal: b ? 'canopy' : o.pal ?? 'green', sprites: b ? [...LEAF_BROAD, ...LEAF_DROOP] : [...LEAF_BROAD, ...LEAF_ROUND], size: b ? 0.36 : 0.2, bloom: o.bloom, floor: y + 0.4, aoLo: 0.2, density: b ? 0.46 : 1, upright: b });
+  fill(F, lobes, { pal: b ? 'canopy' : o.pal ?? 'green', sprites: b ? [...CROWN, ...LEAF_ROUND] : [...LEAF_BROAD, ...LEAF_ROUND], size: b ? 0.26 : 0.2, bloom: o.bloom, floor: y + 0.4, aoLo: b ? 0.14 : 0.2, density: b ? 0.58 : 1, upright: b });
   F.contact(x, z, R * 1.1 * sp, R * 1.1 * sp, y + 0.012);
   const stemR = b ? 0.07 + R * 0.03 : 0.09 + R * 0.05;
   F.stem(x, y, z, cy - y + (b ? R * 0.6 : 0), stemR, b);
@@ -876,9 +881,9 @@ export type PatchOpt = { r?: number; h?: number; pal?: Pal[]; n?: number; spikes
   /** 0 to 1: how much of the dark core shows through (default 0.35; long grass less, so it lightens the lawn, not spots it) */
   core?: number };
 /**
- * Ground cover where a lawn grows long (the infirmary's lawns): a loose drift of grass tufts and low leaf
- * over a disc r across (m), a few tufts taller than the rest, with flowers through it if `blooms` (small faces) or
- * `spikes` (lavender, lupins) are given. Low (h, about 0.3 m), so nobody is stopped by it.
+ * Ground cover on a lawn, over a disc r across (m); it stops nobody. Plain, it is a loose drift of grass tufts and low
+ * leaf in `pal`, about h tall. With `blooms` or `spikes` it is a group of flower mounds on the hosta base, all in one
+ * colour picked from the list (spires stand about a metre tall); `pal` and `core` then have no part in it.
  */
 export function patch(F: Foliage, o: PatchOpt = {}) {
   const r = F.r, R = o.r ?? 1.2, H = o.h ?? 0.3, pals = o.pal ?? ['green', 'gold'], n = o.n ?? Math.round(5 + R * R * 4);

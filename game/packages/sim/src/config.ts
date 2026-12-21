@@ -509,13 +509,13 @@ export const STRUCT = {
   turretShotCost: 0.5,
   /** Your turrets together spend at most this share of your total regen R from their main element: shots slow down to fit (and with more turrets). */
   turretShare: 0.13,
-  glyphArm: 0.8, glyphRadius: 0.8,
+  glyphArm: 0.8, glyphRadius: 1.2,
   /** A glyph has one charge per element rune in it (at least one); after each goes off it re-arms in glyphRearm s. The snare glyph (Sigil alone) holds whoever steps on it for snareTime s. */
   glyphRearm: 1.5, snareTime: 1.5,
   /** A glyph goes off as its Place spell at this power: the trap earns a little for its delay and the Binding it holds until then. */
   glyphPower: 1.25,
   /** Orbitals: ring radius, turns a second, and how far from an orb (to the enemy's edge) it strikes: 1.6 u, so a foe is struck as it closes to about 3 u of you, not when it walks into the orb. */
-  orbitRadius: 1.3, orbitSpeed: 0.5, orbitStrike: 1.6,
+  orbitRadius: 1.3, orbitSpeed: 0.38, orbitStrike: 1.6,
   /** All the orbs one orbital cast makes strike this many times its spell between them (Discharge's 1.6); your ring holds at most orbitMax orbs, and holds one Binding. */
   orbitPower: 1.6, orbitMax: 4, // what one full cast (Sigil + 4) makes: feeding the ring refills it, it never banks more than a cast could
   auraTime: 12, auraRadius: 2.5,

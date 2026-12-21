@@ -1,9 +1,301 @@
+import * as THREE from 'three';
 import { socketHeight, turretDry, turretZap } from './turret';
-import { DEVICE, EL, EV, MAX_DEVICES, N_EL, STRUCT, T, glyphRadiusOf, type World } from '@wizard-sim/sim';
+import { DEVICE, EL, EV, MAX_DEVICES, N_EL, STRUCT, T, glyphRadiusOf, workAdd, type World } from '@wizard-sim/sim';
 import { sigilKnobs as K } from './knobs3d';
 import { hash, type V3 } from './math';
 import type { Batch, RGB } from './standins-batch';
 import type { Pal } from './standins';
+
+// Coordinates in hundredths of the seal radius. Stroke the entire drawing
+// in passes so crossing cuts share a single bed, without internal borders.
+function engraving(id: number, span: number) {
+  const canvas = document.createElement('canvas');
+  const extent = 106 + span;
+  canvas.width = Math.min(2048, Math.ceil(extent * 4));
+  canvas.height = 424;
+  const ctx = canvas.getContext('2d')!;
+  ctx.translate(canvas.width / 2, 212);
+  ctx.scale(canvas.width / (2 * extent), 2);
+  ctx.miterLimit = 3;
+  const paths: [Path2D, number, boolean][] = [];
+  function cut(path: string, width = 11, copies = 1) {
+    const p = new Path2D();
+    for (let i = 0; i < copies; i++)
+      p.addPath(new Path2D(path), new DOMMatrix().rotate(360 * i / copies));
+    paths.push([p, width, !width]);
+  }
+  const diamond = 'M0 -87L87 0 0 87 -87 0Z';
+  const ring = 'M10 -89A89 89 0 0 1 89 -10';
+  if (span) {
+    for (const side of [-1, 1]) {
+      const start = Math.min(83, span);
+      cut(`M${side * start} 0H${side * span}`, 15);
+      for (let x = 125; x < span; x += 84)
+        cut(`M${side * (x - 23)} -29L${side * x} 0 ${side * (x - 23)} 29`, 10);
+    }
+  }
+  switch (id) {
+    case EL.fire:
+      cut(ring, 11, 4);
+      cut('M-13 6C-30 -42 8 -43 24 -91C21 -54 -7 -31 13 3L2 13Z', 0, 3);
+      cut('M-46 41Q-10 45 13 27L-5 49Q9 56 30 56Q-7 68 -46 41Z', 0, 3);
+      break;
+    case EL.lightning:
+      cut('M-87 -13L-48 -80H-6 M11 -80H47L84 -17 M88 -3L48 80H-43L-69 36', 10);
+      cut('M24 -99L-26 -36 -1 -39 -26 -12 -55 6 -36 -24 -98 0 -55 -6 -88 52 -17 4 22 -53 0 -49Z M-13 2L53 -30 36 -3 98 -19 30 12 -19 63 26 -10Z', 0);
+      break;
+    case EL.cold:
+      cut(diamond, 9);
+      cut('M0 0V-43M-16 -56L0 -43 16 -56', 9, 6);
+      cut('M-10 -68L0 -60 10 -68', 7, 2);
+      break;
+    case EL.arcane:
+      cut(diamond, 9);
+      cut('M-55 38L-19 -16 22 0 52 -39', 15);
+      cut('M-55 38l23 -3 -25 15 -8 -26Z M-52 -1Q-63 -47 -11 -43Q-46 -36 -52 -1Z', 0, 2);
+      cut('M-1 -55l10 -12 M9 -46l10 -12', 6, 2);
+      break;
+    case EL.water:
+      cut(ring, 10, 4);
+      cut('M-76 10C-38 -58 2 46 76 -10C24 62 -12 -26 -76 10Z', 0);
+      cut('M-54 -25Q-19 -65 28 -34L13 -59', 11, 2);
+      break;
+    case EL.earth:
+      cut('M-86 -22L-47 -78H47L86 -22 M86 -7L47 78H-47L-86 -7', 12);
+      cut('M-69 12L-37 -24 -16 -3 12 -51 62 19 M-36 28L-5 -12 33 27Z M-21 48H21', 11);
+      break;
+    case EL.life:
+      cut(ring, 10, 4);
+      cut('M0 77V-26L-17 -47 0 -70 17 -47 0 -26 M-36 57L0 35 36 57', 10);
+      cut('M0 26Q-51 18 -63 -34Q-12 -30 0 26 M0 26Q51 18 63 -34Q12 -30 0 26', 9);
+      break;
+    case EL.steam:
+      cut(ring, 10, 4);
+      cut('M-61 32Q0 94 61 32 M-36 17C-69 -21 -17 -22 -34 -50 M0 36C-26 -10 24 -18 1 -73 M36 17C5 -19 58 -25 37 -49', 12);
+      break;
+    case EL.ice:
+      cut(diamond, 10);
+      cut('M0 -67L21 -13 0 59 -21 -13Z M-51 -17L-24 29 M51 -17L24 29', 10);
+      break;
+    default:
+      cut(diamond, 10);
+      cut('M0 -64V64 M-43 -23L0 11 43 -23 M-29 29H29', 12);
+  }
+  // Red is the aperture, green measures distance into the cut. Keep
+  // the tapered silhouettes at their native width without extra padding.
+  ctx.fillRect(-extent, -106, extent * 2, 212);
+  ctx.lineJoin = 'round';
+  for (const [path, , solid] of paths) {
+    if (!solid) continue;
+    ctx.fillStyle = 'yellow';
+    ctx.fill(path);
+    ctx.save();
+    ctx.clip(path);
+    for (let i = 8; i >= 1; i--) {
+      ctx.strokeStyle = 'rgb(255,' + (60 + i * 24) + ',0)';
+      ctx.lineWidth = i * 1.2;
+      ctx.stroke(path);
+    }
+    ctx.restore();
+  }
+  for (let i = 0; i <= 10; i++) {
+    ctx.strokeStyle = 'rgb(255,' + i * 25 + ',0)';
+    for (const [path, width, solid] of paths) {
+      const w = width + (width >= 10 ? (id === EL.earth ? 6 : 11) : 6) - i * 2;
+      if (solid || w <= 0) continue;
+      ctx.lineWidth = w * .49;
+      ctx.stroke(path);
+    }
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.flipY = false;
+  return map;
+}
+
+const hues: Record<number, number> = {
+  [EL.fire]: 0xff2602, [EL.lightning]: 0x414cff, [EL.cold]: 0x00eaff,
+  [EL.arcane]: 0xff0059, [EL.water]: 0x008aff, [EL.life]: 0x47eb54,
+  [EL.earth]: 0xf69024, [EL.steam]: 0xbacfff, [EL.ice]: 0x63adff,
+};
+
+const carvingShader = `
+varying vec2 st;
+varying vec3 world;
+uniform sampler2D cuts;
+uniform vec2 axis, size;
+uniform vec3 hue;
+uniform float seed, age, alpha, power, flare, charge;
+uniform int element;
+float rand(vec2 p) {
+  vec3 a = fract(p.xyx * vec3(.1031,.1030,.0973));
+  a += dot(a, a.yzx + 33.33);
+  return fract((a.x+a.y)*a.z);
+}
+float noise(vec2 p) {
+  vec2 i=floor(p), f=fract(p);
+  f=f*f*(3.-2.*f);
+  return mix(mix(rand(i),rand(i+vec2(1,0)),f.x),
+             mix(rand(i+vec2(0,1)),rand(i+1.),f.x),f.y);
+}
+void main(){
+  vec2 p=(st-.5)*size;
+  vec3 eye=cameraPosition-world;
+  vec2 slope=vec2(dot(axis,eye.xz),dot(vec2(-axis.y,axis.x),eye.xz))/max(.01,eye.y);
+  // Refract the whole cut coherently, with slower independent depth motion.
+  float breath=sin(age*1.85+seed);
+  vec2 detail=p*1.4;
+  vec2 ripple=sin(detail.yx*15.+detail*5.+age*vec2(4.,-3.)+seed);
+  if(element==${EL.fire}) ripple+=sin(detail.yx*31.-age*8.+seed)*.65;
+  vec2 shift=.066*(1.+.12*breath)*slope/sqrt(1.+dot(slope,slope));
+  float chip=smoothstep(.76,.96,noise(detail*35.));
+  vec2 uv=st+.003*ripple/size+(.006+.021*chip)*(vec2(noise(detail*29.),noise(detail*32.+4.))-.5)/size;
+  vec2 lip=texture2D(cuts,uv).rg;
+  float spill=textureLod(cuts,uv,3.6).r;
+  if(max(lip.r,spill)<.01) discard;
+  // Sample down the sightline. The fraction inside the cut gives
+  // the height of the visible stone face above the flowing bed.
+  float depth=0.;
+  for(int i=1;i<=6;i++)
+    depth+=texture2D(cuts,uv-shift/size*(float(i)/6.)).r/6.;
+  vec2 bed=texture2D(cuts,uv-shift/size).rg;
+  vec2 q=p-shift;
+  float t=age;
+  float r=length(q);
+  float along=abs(q.x)>1. ? q.x*12. : r>.76 ? atan(q.y,q.x)*10. : r*13.;
+  if(element==${EL.water} || element==${EL.arcane}) along=q.x*13.-q.y*5.;
+  float phase=along-t*(element==${EL.lightning} ? 9. : 3.);
+  float wave=.5+.5*sin(phase+1.3*sin(phase*.5+t*.6));
+  float core=smoothstep(.02,.57,bed.g/max(.01,bed.r));
+  float ridge=abs(bed.g-.58-.18*sin(phase)-.14*sin(phase*2.+q.y*9.));
+  float vein=1.-smoothstep(.02,.23,ridge);
+  vec3 hot=mix(hue,vec3(1.),.71);
+  float mist=0.;
+  if(element==${EL.fire}){
+    hot=vec3(2.4,.86,.045);
+    vein+=core*(.09+.28*wave);
+  } else if(element==${EL.lightning}){
+    vein=vein*.72+core*pow(wave,10.)*1.6;
+    hot=vec3(.72,1.,2.);
+  } else if(element==${EL.cold} || element==${EL.ice}){
+    float facet=abs(fract((q.x+abs(q.y)*.58)*9.)-.5);
+    vein=.65*vein+core*(1.-smoothstep(.01,.16,facet));
+    mist=spill*noise(p*5.+vec2(t,-t))*.21;
+  } else if(element==${EL.arcane}){
+    hot=vec3(.95,.18,.32);
+    float swirl=noise(q*14.+vec2(-t*1.7,t));
+    vein=vein*(.23+wave)+core*swirl*wave*wave;
+  }
+  float light=power*(1.65+3.*flare);
+  vec2 stone=p-shift*depth;
+  float seam=fract((stone.x+stone.y*.66)*11.);
+  // Project the daytime sun through the aperture in local glyph coordinates.
+  vec2 sun=vec2(-.075,.055);
+  vec2 ray=vec2(dot(axis,sun),dot(vec2(-axis.y,axis.x),sun));
+  float direct=texture2D(cuts,uv+(ray-shift)*depth/size).r;
+  vec3 rock=vec3(.78,.41,.19)*(.62+.64*noise(stone*19.))
+    *(.58+.42*smoothstep(.01,.12,seam))*(.28+.72*direct);
+  vec3 tint=hue;
+  if(element==${EL.arcane}) tint=vec3(.64,.024,.13);
+  if(element==${EL.lightning}) tint=vec3(.044,.112,.58);
+  if(element==${EL.fire}) tint=vec3(1.,.115,.006);
+  vec3 current=tint*(.52+.68*wave)+hot*vein;
+  // Bounce the moving current onto the lower stone, leaving the lip sunlit.
+  vec3 wall=rock*(1.-.86*depth)+light*depth*depth*(.32*tint+.24*current);
+  vec3 pool=vec3(.026,.014,.014)+direct*vec3(.07,.038,.017)
+    +light*(.38+.62*core)*current;
+  float floorMix=bed.r*smoothstep(.60,.95,depth);
+  vec3 color=mix(wall,pool,floorMix);
+  color+=light*(mist*vec3(.54,.91,1.)+flare*.32);
+  float sheen=smoothstep(.78,1.,sin(dot(detail,vec2(4.,3.))-age*2.3+seed));
+  color+=sheen*vec3(.065,.026,.14);
+  float edge=mix(lip.r,texture2D(cuts,uv,1.25).r,.32);
+  gl_FragColor=vec4(color,alpha*max(edge,spill*.65)*(1.-.07*sheen));
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  // Compensate for the final HDR pass compressing bright currents. Keep sunlit stone steady.
+  gl_FragColor.rgb*=mix(1.,pow(charge,1.65),max(floorMix,smoothstep(.22,.93,depth)));
+}`;
+
+const engravings = new Map<string, { cuts: THREE.CanvasTexture; samples: [number, number][] }>();
+
+function cachedEngraving(element: number, span: number) {
+  const key = `${element}/${span}`;
+  const cached = engravings.get(key);
+  if (cached) return cached;
+  const cuts = engraving(element, span);
+  // Sample the green channel inside the grooves once, including the drag rails.
+  const canvas = cuts.image as HTMLCanvasElement;
+  const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+  const samples: [number, number][] = [];
+  for (let j = 5; j < canvas.height; j += 11) {
+    for (let i = 5; i < canvas.width; i += 11) {
+      if (pixels[4 * (j * canvas.width + i) + 1] < 118) continue;
+      samples.push([(i + .5) / canvas.width - .5, (j + .5) / canvas.height - .5]);
+    }
+  }
+  const result = { cuts, samples };
+  engravings.set(key, result);
+  return result;
+}
+
+const carvingTemplate = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
+  polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  vertexShader: `
+    varying vec2 st;
+    varying vec3 world;
+    void main(){
+      st=uv;
+      world=(modelMatrix*vec4(position,1.)).xyz;
+      gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+    }`,
+  fragmentShader: carvingShader,
+});
+
+// Three only acquires a program on render. Keep the first rendered clone alive.
+let programOwner: THREE.ShaderMaterial | undefined;
+
+function carve(d: Device, radius: number, B: Batch) {
+  const line = d.type === DEVICE.lineglyph;
+  const dx = d.x2 - d.x, dy = d.y2 - d.y;
+  const length = line ? Math.hypot(dx, dy) : 0;
+  const scale = length ? Math.min(radius * .62, length * .45) : radius;
+  const axis = length ? new THREE.Vector2(dx, dy).normalize() : new THREE.Vector2(1, 0);
+  const size = new THREE.Vector2(2.12 + length / scale, 2.12);
+  const geometry = new THREE.PlaneGeometry(1, 1, Math.ceil(size.x * 5), 10);
+  const { position, uv } = geometry.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const u = (uv.getX(i) - .5) * size.x * scale + length / 2;
+    const v = (uv.getY(i) - .5) * size.y * scale;
+    const x = d.x + u * axis.x - v * axis.y, y = d.y + u * axis.y + v * axis.x;
+    position.setXYZ(i, x, B.ground(x, y) + .003, y);
+  }
+  const { cuts, samples } = cachedEngraving(d.lead, length * 50 / scale);
+  const roots: V3[] = [];
+  for (const [su, sv] of samples) {
+    const u = su * size.x * scale + length / 2;
+    const v = sv * size.y * scale;
+    const x = d.x + u * axis.x - v * axis.y, y = d.y + u * axis.y + v * axis.x;
+    roots.push([x, NaN, y]);
+  }
+  const material = carvingTemplate.clone();
+  material.uniforms = {
+    axis: { value: axis }, size: { value: size }, cuts: { value: cuts },
+    hue: { value: new THREE.Color(hues[d.lead] ?? 0xd400ff) },
+    element: { value: d.lead },
+    age: { value: 0 }, alpha: { value: 0 }, power: { value: 0 },
+    seed: { value: d.slot * 2.4 },
+    charge: { value: 1 }, flare: { value: 0 },
+  };
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = 'sigil.carving';
+  if (!programOwner) mesh.onAfterRender = () => { programOwner ??= material; };
+  return { mesh, radius, roots, dispose() {
+    mesh.removeFromParent();
+    geometry.dispose();
+    if (material !== programOwner) material.dispose();
+  } };
+}
 
 const FADE_TICKS = 18;
 const POWER = { ready: 0, dryChannel: 1, dryIdle: 2 } as const;
@@ -31,6 +323,8 @@ export function glyphProgress(w: World, k: number, runes = glyphRunes(w, k)): nu
 }
 
 interface Device {
+  carving?: ReturnType<typeof carve>;
+  charges: number;
   elements: { id: number; pal: Pal }[];
   runes: number;
   snared?: number;
@@ -44,6 +338,7 @@ interface Device {
   x2: number;
   y2: number;
   palette: Pal;
+  lead: number;
   end: number;
   triggered: boolean;
   radius: number;
@@ -52,9 +347,11 @@ interface Device {
 /** The sim clears the slot on the firing step. Keep the geometry across that edge,
  * including when another device immediately takes the same slot. */
 export class Sigil {
+  readonly group = new THREE.Group();
   private records: Device[] = [];
 
   rewind(tick: number): void {
+    for (const d of this.records) if (d.born >= tick) d.carving?.dispose();
     this.records = this.records.filter((d) => d.born < tick);
     for (const d of this.records) {
       if (d.shots) d.shots = d.shots.filter(s => s <= tick);
@@ -71,7 +368,11 @@ export class Sigil {
       v = w.devices;
     for (const d of this.records) {
       const k = d.slot;
-      if (d.end !== Infinity || (v.type[k] === d.type && v.born[k] === d.born)) continue;
+      if (d.end !== Infinity) continue;
+      if (v.type[k] === d.type && v.born[k] === d.born) {
+        d.charges = v.charges[k];
+        continue;
+      }
       d.end = tick;
       d.triggered =
         d.type !== DEVICE.turret && w.events.some((e) => e.kind === 'burst' && e.ev !== EV.dismiss && e.x === d.x && e.y === d.y);
@@ -97,18 +398,18 @@ export class Sigil {
       const has = (id: number) => v.els[k * N_EL + id - 1];
       // Snapshot the payload for the dismissal fade, even if the slot is reused.
       const elements = [];
-      if (type === DEVICE.turret) {
-        const pairs = Math.min(has(EL.water), has(EL.fire));
-        for (let id = 1; id <= N_EL; id++) {
-          if (id === EL.sigil) continue;
-          const paired = id === EL.water || id === EL.fire ? pairs : 0;
-          if (has(id) > paired || (id === EL.steam && pairs)) {
-            elements.push({ id, pal: id === EL.steam ? steam : palette(id) });
-          }
+      const pairs = Math.min(has(EL.water), has(EL.fire));
+      for (let id = 1; id <= N_EL; id++) {
+        if (id === EL.sigil) continue;
+        const paired = id === EL.water || id === EL.fire ? pairs : 0;
+        if (has(id) > paired || (id === EL.steam && pairs)) {
+          elements.push({ id, pal: id === EL.steam ? steam : palette(id) });
         }
       }
+      const lead = pairs ? EL.steam : v.look[k] || EL.sigil;
       this.records.push({
         elements,
+        charges: v.charges[k],
         slot: k,
         type,
         runes: glyphRunes(w, k),
@@ -117,7 +418,8 @@ export class Sigil {
         y: v.y[k],
         x2: v.x2[k],
         y2: v.y2[k],
-        palette: has(EL.water) && has(EL.fire) ? steam : palette(v.look[k] || EL.sigil),
+        lead,
+        palette: lead === EL.steam ? steam : palette(lead),
         end: Infinity,
         triggered: false,
         radius: glyphRadiusOf(w, v.owner[k]),
@@ -142,18 +444,22 @@ export class Sigil {
     }
     if (!(tick % 60)) {
       for (const d of this.records) if (d.shots) d.shots = d.shots.filter(s => s > tick - 180);
+      for (const d of this.records) if (d.end <= tick - 180) d.carving?.dispose();
       this.records = this.records.filter((d) => d.end > tick - 180);
     }
   }
 
   draw(w: World, B: Batch, time: number, at: (i: number) => [number, number]): void {
-    const rows = new Map<string, number>();
     for (const d of this.records) {
       const spent = Math.max(0, time - d.end / 60);
       const i = d.snared;
       if (i !== undefined && spent < STRUCT.snareTime && w.bodies.kind[i] && w.bodies.root[i]) {
         const remaining = w.bodies.root[i] / 60;
         new Chalk(B, ease(remaining / 0.32), 0).bind(...at(i), w.bodies.r[i], spent);
+      }
+      if (d.carving && spent >= .32) {
+        d.carving.dispose();
+        d.carving = undefined;
       }
       if (spent > 0.86) continue;
       const age = Math.min(time, d.end / 60) - d.born / 60;
@@ -166,37 +472,119 @@ export class Sigil {
       const since = rearming ? draw * STRUCT.glyphRearm : d.triggered ? spent : Infinity;
       const spring = since < 0.31 ? Math.sin((Math.PI * since) / 0.31) : 0;
       const fade = 1 - ease((spent - (turret ? 0.21 : 0.08)) / 0.24);
-      const pulse = 0.78 + 0.22 * Math.sin(time * 5);
       const chalk = new Chalk(B, rearming ? 0.48 + 0.52 * draw : fade, spring);
-      if (live && !turret && d.runes) {
-        const rim = new Chalk(B, rearming ? 0.8 : ease(draw * 3), 0);
-        // Repeated casts can share a centre. Give each live device its own row.
-        const x = line ? (d.x + d.x2) / 2 : d.x;
-        const y = line ? (d.y + d.y2) / 2 : d.y;
-        const key = `${x},${y}`;
-        const row = rows.get(key) ?? 0;
-        rows.set(key, row + 1);
-        rim.charges(d, line ? 0.51 : radius, w.devices.charges[d.slot], x, y + row * 0.28);
+      if (fade && !turret) {
+        if (!d.carving || radius !== d.carving.radius) {
+          d.carving?.dispose();
+          d.carving = carve(d, radius, B);
+          this.group.add(d.carving.mesh);
+        }
+        const u = d.carving.mesh.material.uniforms;
+        u.age.value = age + spent;
+        u.alpha.value = fade * ease(age / .18);
+        const charges = d.charges + (rearming ? 1 - ease((since - .045) / .32) : 0);
+        u.charge.value = d.runes <= 1 ? 1 : .78 + .22 * sat((charges - 1) / (d.runes - 1));
+        u.power.value = K.uKBrightness.v * (.48 + .52 * ease(age / STRUCT.glyphArm));
+        u.flare.value = spring;
+        riseFromCuts(B, d, d.carving.roots, age + spent, u.alpha.value * u.power.value * u.charge.value);
       }
-      if (fade) {
-        if (line) chalk.chord(d, draw, pulse);
-        else if (turret) {
-          // Average the last 0.3 s of affordability, independent of render cadence.
-          const history = d.powerHistory!;
-          const end = Math.min(w.clock[0], d.end - 1);
-          let count = 0, idle = 0;
-          for (let j = end; j > Math.max(d.born, end - FADE_TICKS); --j) {
-            const sample = history[j % history.length];
-            if (sample !== POWER.ready) count++;
-            if (sample === POWER.dryIdle) idle++;
-          }
-          const dry = ease(count / FADE_TICKS);
-          chalk.plinth(d, radius, draw, dry, time);
-          const rise = ease((age - 0.19) / 0.21) * (1 - ease(spent / 0.3));
-          chalk.obelisk(d, rise, time, live ? w.devices.chan[d.slot] : 0, dry, ease(idle / FADE_TICKS));
-        } else chalk.diagram(d, radius, draw, pulse);
+      if (fade && turret) {
+        // Average the last 0.3 s of affordability, independent of render cadence.
+        const history = d.powerHistory!;
+        const end = Math.min(w.clock[0], d.end - 1);
+        let count = 0, idle = 0;
+        for (let j = end; j > Math.max(d.born, end - FADE_TICKS); --j) {
+          const sample = history[j % history.length];
+          if (sample !== POWER.ready) count++;
+          if (sample === POWER.dryIdle) idle++;
+        }
+        const dry = ease(count / FADE_TICKS);
+        chalk.plinth(d, radius, draw, dry, time);
+        const rise = ease((age - 0.19) / 0.21) * (1 - ease(spent / 0.3));
+        chalk.obelisk(d, rise, time, live ? w.devices.chan[d.slot] : 0, dry, ease(idle / FADE_TICKS));
       }
       if (spent || since < 0.86) chalk.dust(d, radius, spent || since, line);
+    }
+  }
+}
+
+function riseFromCuts(B: Batch, d: Device, roots: V3[], time: number, power: number): void {
+  if (!roots.length || !power) return;
+  const id = d.lead, seed = d.slot * 137 + d.born * 31;
+  const arc = id === EL.lightning, fire = id === EL.fire;
+  const rate = arc ? 1.85 : fire ? 1.25 : id === EL.arcane ? .46 : .68;
+  const count = (arc ? 2 : fire ? 4 : 6) + (d.type === DEVICE.lineglyph ? 3 : 0);
+  const pick = (n: number) => roots[Math.floor(hash(n) * roots.length)];
+  // Cache terrain height only for points that actually emit.
+  const ground = (p: V3) => {
+    if (Number.isNaN(p[1])) p[1] = B.ground(p[0], p[2]) + .014;
+    return p;
+  };
+  workAdd('sigil.rise', count);
+  for (let i = 0; i < count; i++) {
+    const clock = time * rate + hash(seed) + i / count;
+    const cycle = Math.floor(clock), key = seed + cycle * 113 + i * 17;
+    const f = (clock - cycle) * (arc ? 1.32 : 1.14);
+    if (f >= 1) continue;
+    const pulse = Math.sin(Math.PI * f), a = Math.sqrt(pulse) * power;
+    const [x, h, z] = ground(pick(key));
+    const height = .42 + .09 * hash(key + 1);
+    const phase = tau * hash(key + 2);
+    const at = (u: number, side = 0): V3 => [x + B.right.x * side, h + height * u, z + B.right.z * side];
+    if (arc) {
+      // Prefer a nearby second cut, with a fresh kink pattern each flash.
+      let target = pick(key + 3), error = Infinity;
+      for (let j = 0; j < 16; j++) {
+        const p = pick(key + 3 + j);
+        const delta = Math.abs(Math.hypot(p[0] - x, p[2] - z) - .96);
+        if (delta < error) { target = p; error = delta; }
+      }
+      ground(target);
+      const frame = Math.floor(time * 17) * 37 + key;
+      const path = Array.from({ length: 9 }, (_, j): V3 => {
+        const t = j / 8, lift = Math.sin(t * Math.PI);
+        const jitter = (k: number) => (hash(frame + j * 3 + k) - .5) * .21 * lift;
+        return [x + (target[0] - x) * t + jitter(0), h + (target[1] - h) * t + height * lift + jitter(1),
+          z + (target[2] - z) * t + jitter(2)];
+      });
+      B.ribbon(B.veilBuf, path, .27, [.032, .11, 1.6], a);
+      B.ribbon(B.glowBuf, path, .036, [2, 3, 6], a);
+      continue;
+    }
+    const curl = (t: number) => .085 * Math.sin(phase + t * 7 - f * 6) * Math.sqrt(t);
+    const tip = at(f, curl(f));
+    if (fire || id === EL.arcane || id === EL.sigil) {
+      const hot: RGB = fire ? [3, 1.1, .06] : id === EL.arcane ? [.94, .006, .15] : violet;
+      const tint: RGB = fire ? [1.45, .065, .001] : hot;
+      const path = Array.from({ length: 10 }, (_, j) => {
+        const t = j / 9;
+        return at(t * (fire ? .55 + .45 * pulse : .35 + .65 * f), curl(t));
+      });
+      B.ribbon(B.veilBuf, path, fire ? .41 : .29, tint, a, tint, a * .62, .055);
+      B.ribbon(B.glowBuf, path, fire ? .12 : .047, hot, a, tint, a * .58, 0);
+      B.blob(B.glowBuf, ...tip, fire ? .041 : .071, hot, a * 2, .55);
+      continue;
+    }
+    if (id === EL.cold || id === EL.ice || id === EL.steam) {
+      const mist: RGB = id === EL.steam ? [1, .94, .89] : [.47, 1, 1.45];
+      const path = Array.from({ length: 8 }, (_, j) => at(j / 8, curl(j / 8)));
+      B.ribbon(B.veilBuf, path, .25, [.08, .58, 1], a, mist, .18 * a, .48);
+      B.blob(B.glowBuf, ...tip, .16, mist, a * .8);
+      if (id === EL.steam || (id === EL.cold && i % 2)) continue;
+      const r = id === EL.ice ? .081 : .063;
+      B.quad(B.glowBuf, at(f + r / height, curl(f)), at(f, curl(f) + .035),
+        at(f - r / height, curl(f)), at(f, curl(f) - .035), [2, 3, 4], a, [.1, .72, 1], a);
+      B.blob(B.glowBuf, ...tip, .065, mist, a * .48);
+    } else if (id === EL.water) {
+      const drop = (t: number) => at(4 * t * (1 - t), .14 * t * Math.cos(phase));
+      B.ribbon(B.glowBuf, [drop(Math.max(0, f - .12)), drop(f)], .003, d.palette.mid, 0, d.palette.light, a, .029);
+      B.blob(B.glowBuf, ...drop(f), .022, d.palette.light, a);
+    } else if (id === EL.earth) {
+      B.tri(B.glowBuf, tip, at(f - .12, curl(f) + .026), at(f - .16, curl(f) - .015),
+        d.palette.light, a, d.palette.mid, a, d.palette.deep, a);
+    } else {
+      B.blob(B.glowBuf, ...tip, .084, d.palette.mid, a * .6);
+      B.blob(B.glowBuf, ...tip, .024, d.palette.light, a, .4);
     }
   }
 }
@@ -226,157 +614,20 @@ class Chalk {
     B.blob(B.glowBuf, ...p, size * 0.73, lit(color, 2), a, 0.26);
   }
 
-  rune(at: (u: number, v: number) => V3, i: number, power: number): void {
-    if (i % 2 === 0) {
-      this.stroke([at(0, 1), at(1, 0), at(0, -1), at(-1, 0), at(0, 1)], 0.027, power);
-    } else {
-      this.stroke([at(-1, 0.72), at(0, 0), at(1, 0.72)], 0.027, power);
-      this.stroke([at(0, 1), at(0, -1)], 0.027, power);
-      this.stroke([at(-0.85, -0.55), at(0.85, -0.55)], 0.027, power);
-    }
-  }
-
-  core(p: V3, r: number, pal: Pal, pulse: number): void {
-    const B = this.B;
-    B.blob(B.glowBuf, ...p, r * 2.8, lit(pal.mid, 1.45), this.fade * pulse * 0.79);
-    B.blob(B.glowBuf, ...p, r, lit(pal.mid, 2.1), this.fade, 0.93);
-    B.blob(B.glowBuf, ...p, r * 0.725, lit(pal.light, 2 * pulse), this.fade);
-  }
-
-  // A billboard centred on the floor loses its lower half to depth testing.
-  // Keep the glow in the chalk plane until the trap springs up.
-  trapCore(p: V3, r: number, pal: Pal, pulse: number): void {
-    if (this.spring) return this.core(p, r, pal, pulse);
-    const B = this.B;
-    B.ring(B.glowBuf, p[0], p[2], 0, 2.45 * r, lit(pal.mid, 2), 0.91 * this.fade, pal.mid, 0);
-    for (let i = 0; i < 12; i++) {
-      const edge = (j: number) => this.floor(p[0] + r * Math.cos((j * tau) / 12), p[2] + r * Math.sin((j * tau) / 12));
-      B.tri(B.glowBuf, p, edge(i), edge(i + 1), lit(pal.light, 3 * pulse), this.fade, pal.mid, this.fade, pal.deep, this.fade);
-    }
-    B.blob(B.glowBuf, ...p, 0.39 * r, lit(pal.light, 3), this.fade);
-  }
-
-  circle(x: number, y: number, r: number, f: number, width: number): void {
-    if (f <= 0) return;
-    const pts: V3[] = [];
-    for (let i = 0; i <= Math.ceil(f * 48); i++) {
-      const a = tau * Math.min(f, i / 48);
-      pts.push(this.floor(x + r * Math.sin(a), y - r * Math.cos(a)));
-    }
-    this.stroke(pts, width);
-    if (f < 1) this.node(pts[pts.length - 1], 0.105);
-  }
-
   bind(x: number, y: number, size: number, age: number): void {
-    const h = this.B.ground(x, y) + 0.07,
-      snap = ease(age / 0.21);
-    const r = size + 0.64,
-      waist = size + 0.09;
-    const at = (a: number, radius: number, lift = 0): V3 => [x + radius * Math.cos(a), h + lift, y + radius * Math.sin(a)];
-    this.circle(x, y, r, 1, 0.036);
-    this.circle(x, y, r * 0.86, 1, 0.018);
-    for (let j = 0; j < 6; j++) {
-      const a = (j * tau) / 6,
-        anchor = at(a, r);
-      const knot = at(a + 0.43, r + (waist - r) * snap, 0.73 * snap);
-      this.stroke([anchor, at(a + tau / 3, r)], 0.021);
-      this.stroke([anchor, knot, at(a + tau / 6, r)], 0.043);
-      this.stroke([knot, at(a + 0.43 + tau / 6, r + (waist - r) * snap, 0.73 * snap)], 0.035);
-      this.node(anchor, 0.064);
-      this.node(knot, 0.058);
-      this.diamond((u, v) => at(a + u / r, r + v), 0.143);
-      const f = (age * 1.44 + j / 6) % 1;
-      this.node(at(a + 0.43 * f, r + (waist - r) * f, 0.73 * f * snap), 0.046, lilac, Math.sin(f * Math.PI));
+    const B = this.B, snap = ease(age / 0.21);
+    const r = size + 0.64 - 0.55 * snap;
+    const h = B.gy(x, y);
+    B.ring(B.tintBuf, x, y, 0, r * 1.5, violet, 0.65 * this.fade, ink, 0);
+    for (let i = 0; i < 9; i++) {
+      const a = i * tau / 9 + age;
+      const point = (f: number): V3 => [
+        x + r * Math.cos(a + f), h + f * snap, y + r * Math.sin(a + f),
+      ];
+      const path = [point(0), point(0.32), point(0.64), point(0.96)];
+      B.ribbon(B.glowBuf, path, 0.23, lit(violet), this.fade, lilac, 0, 0);
+      this.node(point((age + hash(i)) % 1), 0.067);
     }
-  }
-
-  charges(d: Device, r: number, count: number, x: number, y: number): void {
-    const B = this.B;
-    for (let i = 0; i < count; i++) {
-      const a = (i - (count - 1) / 2) * (d.type === DEVICE.lineglyph ? 0.41 : 0.29);
-      const px = x + (r + 0.21) * Math.sin(a),
-        py = y + (r + 0.21) * Math.cos(a);
-      const at = (u: number, v: number): V3 => [px + u * 0.48, B.gy(px, py) + 0.07 + v * 0.3, py - v * 0.38];
-      const edge = [at(0, 0.205), at(0.181, 0), at(0, -0.205), at(-0.181, 0)];
-      this.stroke([this.floor(x + r * Math.sin(a), y + r * Math.cos(a)), at(0, 0.18)], 0.014);
-      for (let j = 0; j < 4; j++) {
-        B.tri(B.tintBuf, at(0, 0), edge[j], edge[(j + 1) % 4], ink, this.fade);
-        B.tri(
-          B.glowBuf,
-          at(0, 0),
-          edge[j],
-          edge[(j + 1) % 4],
-          lit(d.palette.light, 2),
-          this.fade,
-          d.palette.mid,
-          this.fade,
-          d.palette.deep,
-          this.fade,
-        );
-      }
-      this.stroke([...edge, edge[0]], 0.016);
-      B.blob(B.glowBuf, ...at(0, 0), 0.036, lit(d.palette.light, 3), this.fade);
-    }
-  }
-
-  inlay(d: Device, path: V3[], power: number): void {
-    const B = this.B;
-    B.ribbon(B.veilBuf, path, 0.25, d.palette.deep, this.fade * power);
-    B.ribbon(B.glowBuf, path, 0.036, lit(d.palette.mid, 1.6), this.fade * power);
-  }
-
-  diagram(d: Device, r: number, draw: number, pulse: number): void {
-    const { x, y } = d,
-      B = this.B;
-    const at = (a: number, f = 1) => this.floor(x + r * f * Math.sin(a), y - r * f * Math.cos(a));
-    B.ring(B.tintBuf, x, y, 0, r * 1.49, d.runes ? d.palette.mid : violet, 0.41 * this.fade * draw, violet, 0);
-    this.circle(x, y, r, sat(draw * 1.6), 0.039);
-    this.circle(x, y, r * 0.69, sat((draw - 0.28) * 1.6), 0.017);
-    for (let i = 0; i < 8; i++) {
-      const a = (i * tau) / 8,
-        p = at(a);
-      const f = ease((draw - 0.24 - i * 0.042) / 0.45);
-      if (!f) continue;
-      for (const step of [1, 3]) {
-        const q = at(a + (step * tau) / 8);
-        const path = [p, this.floor(p[0] + (q[0] - p[0]) * f, p[2] + (q[2] - p[2]) * f)];
-        if (step === 3 && d.runes) this.inlay(d, path, f);
-        else this.stroke(path, step === 1 ? 0.019 : 0.023, f);
-      }
-      this.node(p, 0.064, lilac, f);
-      this.stroke([p, at(a, 1.19)], 0.021, f);
-      if (draw === 1) {
-        const top: V3 = [p[0], p[1] + 0.22 + 0.16 * pulse, p[2]];
-        B.filament([p, top], 0.017, this.fade, lilac, 0, 0.004);
-      }
-    }
-    this.circle(x, y, r * 0.265, sat((draw - 0.75) * 4), 0.028);
-    if (this.spring) this.flash(x, y, r);
-    if (draw === 1) {
-      if (d.runes) this.trapCore(this.floor(x, y), 0.145 + 0.025 * pulse, d.palette, pulse);
-      else this.node(this.floor(x, y), 0.148);
-    }
-  }
-
-  flash(x: number, y: number, radius: number): void {
-    const B = this.B,
-      s = this.spring,
-      p = this.floor(x, y);
-    this.circle(x, y, radius * (1 + 0.51 * s), 1, 0.085 * s);
-    for (let i = 0; i < 9; ++i) {
-      const a = (tau * i) / 9;
-      const end: V3 = [x + 0.65 * s * Math.cos(a), p[1] + s * (1 + hash(i)), y + 0.65 * s * Math.sin(a)];
-      B.ribbon(B.glowBuf, [p, end], 0.077, lit(lilac, 2), s, violet, 0, 0.012);
-    }
-    const top: V3 = [x, p[1] + 3.1 * s, y];
-    B.ribbon(B.glowBuf, [p, top], 0.42, lit(violet), 0.65 * s, lilac, 0, 0.03);
-    B.ribbon(B.glowBuf, [p, top], 0.14, lit(lilac, 3), s, lilac, 0, 0.018);
-    this.node(p, 0.25 * s);
-  }
-
-  diamond(at: (u: number, v: number) => V3, size: number): void {
-    this.stroke([at(0, size), at(size, 0), at(0, -size), at(-size, 0), at(0, size)], 0.035);
-    this.node(at(0, 0), 0.067);
   }
 
   plinth(d: Device, r: number, draw: number, dry: number, time: number): void {
@@ -406,42 +657,6 @@ class Chalk {
       const p = at(0.65, 0), q = at(0, 0.65);
       B.strip(floor, p[0], p[2], q[0], q[2], 0.033, lit(lilac), power * (0.45 + 0.35 * pulse));
     }
-  }
-
-  chord(d: Device, draw: number, pulse: number): void {
-    const dx = d.x2 - d.x,
-      dy = d.y2 - d.y,
-      len = Math.hypot(dx, dy) || 1;
-    const at = (f: number, offset = 0) => this.floor(d.x + dx * f - (dy / len) * offset, d.y + dy * f + (dx / len) * offset);
-    const n = Math.max(2, Math.round(len / 0.94));
-    for (const side of [-1, 0, 1]) {
-      const path: V3[] = [];
-      for (let i = 0; i <= Math.ceil(draw * n * 2); ++i) {
-        const f = Math.min(draw, i / (2 * n));
-        path.push(at(f, side * (0.47 + this.spring * 0.23) * sat(Math.min(f, 1 - f) * n * 2)));
-      }
-      if (!side && d.runes) this.inlay(d, path, 1);
-      else this.stroke(path, side ? 0.032 : 0.048);
-    }
-    for (let i = 0; i <= n * draw; ++i) {
-      const f = i / n;
-      this.node(at(f), 0.085);
-      if (i + 1 <= n * draw)
-        for (const side of [-1, 1]) {
-          const joint = at(f + 0.5 / n, side * 0.47);
-          const path = [at(f), joint, at(f + 1 / n)];
-          if (d.runes) this.inlay(d, path, .85);
-          else this.stroke(path, 0.016, 0.85);
-          this.node(joint, 0.054);
-        }
-      if (!i || i === n) this.diamond((u, v) => at(f + u / len, v), 0.255);
-      if (i + 0.65 <= draw * n)
-        for (const side of [-1, 1])
-          this.rune((u, v) => at(f + 0.5 / n + (u * 0.13) / len, side * (0.25 + v * 0.147)), i + (side > 0 ? 1 : 0), 1);
-    }
-    if (draw < 1) this.node(at(draw), 0.13);
-    else if (d.runes) this.trapCore(at(0.5), 0.19 + 0.053 * pulse, d.palette, pulse);
-    if (this.spring) for (const f of [0, 0.5, 1]) this.flash(at(f)[0], at(f)[2], 0.48);
   }
 
   // Work in the same projected coordinates as the clamps, so the effects

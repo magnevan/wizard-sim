@@ -80,8 +80,8 @@ export const sigilKnobs = knobUniforms('3d.sigil', {
 }).k;
 
 export const orbitKnobs = knobUniforms('3d.sigil', {
-  uKOrbit: [1, { min: 0, max: 2, help: 'Orbital chalk, cores and strikes' }],
-  uKMotes: [1, { min: 0, max: 2, help: 'Rune motes and their track' }],
+  uKOrbit: [1, { min: 0, max: 2, help: 'Orbital cores and strikes' }],
+  uKMotes: [1, { min: 0, max: 2, help: 'Rune motes' }],
 }).k;
 
 export const bodySigilKnobs = knobUniforms('3d.sigil', {

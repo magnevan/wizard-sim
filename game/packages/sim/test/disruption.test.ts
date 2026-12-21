@@ -30,7 +30,7 @@ describe('Arcane disruption', () => {
   });
 
   it('an Arcane coat resists the disruption by rune', () => {
-    for (const [n, k] of [[1, 0.6], [2, 0.4286], [3, 0.3322]] as const) {
+    for (const [n, k] of [[1, 0.6], [2, 0.4286], [3, 0.3322]].map(([n, k]) => [n, k * DISRUPT.shield]) as [number, number][]) { // the coat's cut times the shield rate
       const w = world(), s = w.seats;
       s.ward[1] = WARD.ward; s.wardBy[1] = 0; s.wardHp[1] = 60; s.wardEls[1 * N_EL + EL.arcane - 1] = n;
       const before = s.conc[0];

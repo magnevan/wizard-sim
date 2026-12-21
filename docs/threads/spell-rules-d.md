@@ -29,7 +29,7 @@ An order that keeps the game playable on main after each step:
 
 ## Done
 
-- 2026-12-21: disruption: Arcane is damage plus disruption (D = Arcane's share of the runes times the damage): a barrier, field or ward's holder drains 1.0 × D extra (an Arcane coat resists 40 / 57 / 67 %), turrets lose D of 60 HP, glyphs and orbitals a charge per 15 D, a hit wizard's weapon a use per 10 D and aura or Haste 0.1 s per D; stone, ice and released effects are out of reach; Expose is removed. First-pass numbers in `DISRUPT` ([record](../decisions/code/2026-12-21-disruption.md)). Devices are hit only by bursts; Arcane's own new casts are step 4.
+- 2026-12-21: disruption: Arcane is damage plus disruption (D = Arcane's share of the runes times the damage): a barrier, field or ward's holder drains 0.5 × D extra (an Arcane coat resists 40 / 57 / 67 %), turrets lose D of 60 HP, glyphs and orbitals a charge per 15 D, a hit wizard's weapon a use per 10 D and aura or Haste 0.1 s per D; stone, ice and released effects are out of reach; Expose is removed. First-pass numbers in `DISRUPT` ([record](../decisions/code/2026-12-21-disruption.md)). Devices are hit only by bursts; Arcane's own new casts are step 4.
 
 - 2026-12-21: the painted HUD (concept A: health, Concentration, the rune keyboard, the Bindings, the banner) replaces the pixel rune bar, and Esc › Controls › Rebind runes swaps runes between keys by dragging ([record](../decisions/code/2026-12-21-painted-hud-dom.md), [controls](../current-state/controls.md)).
 

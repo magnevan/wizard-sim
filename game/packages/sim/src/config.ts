@@ -87,7 +87,7 @@ export const CASTING = {
  */
 export const DISRUPT = {
   /** Barriers and wards are weak to Arcane: the holder's Concentration drains this much more a point of D, on top of the per-kind drain. */
-  shield: 1.0,
+  shield: 0.5, // lead first pass: 1.0 let one archer bolt (one Arcane rune, 16) take 16 Concentration from a warded wizard, 20 with the barrier drain; half keeps Arcane the shield-breaker without archers erasing shields
   /** A turret has this much HP, lost a point per D (nothing else harms a device): four hits of one Arcane rune. */
   turretHp: 60,
   /** A glyph or orbital ring loses one charge per this much D (at least one an Arcane hit). */

@@ -124,7 +124,7 @@ varying vec3 world;
 uniform sampler2D cuts;
 uniform vec2 axis, size;
 uniform vec3 hue;
-uniform float age, alpha, power, flare, charge;
+uniform float seed, age, alpha, power, flare, charge;
 uniform int element;
 float rand(vec2 p) {
   vec3 a = fract(p.xyx * vec3(.1031,.1030,.0973));
@@ -141,9 +141,12 @@ void main(){
   vec2 p=(st-.5)*size;
   vec3 eye=cameraPosition-world;
   vec2 slope=vec2(dot(axis,eye.xz),dot(vec2(-axis.y,axis.x),eye.xz))/max(.01,eye.y);
-  vec2 shift=.066*slope/sqrt(1.+dot(slope,slope));
+  // Refract the whole cut coherently, with slower independent depth motion.
+  float breath=sin(age*1.85+seed);
+  vec2 ripple=sin(p.yx*15.+p*5.+age*vec2(4.,-3.)+seed);
+  vec2 shift=.066*(1.+.12*breath)*slope/sqrt(1.+dot(slope,slope));
   float chip=smoothstep(.76,.96,noise(p*35.));
-  vec2 uv=st+(.008+.028*chip)*(vec2(noise(p*29.),noise(p*32.+4.))-.5)/size;
+  vec2 uv=st+.004*ripple/size+(.008+.028*chip)*(vec2(noise(p*29.),noise(p*32.+4.))-.5)/size;
   vec2 lip=texture2D(cuts,uv).rg;
   float spill=textureLod(cuts,uv,3.6).r;
   if(lip.r<.01) discard;
@@ -201,7 +204,10 @@ void main(){
   float floorMix=bed.r*smoothstep(.60,.95,depth);
   vec3 color=mix(wall,pool,floorMix);
   color+=light*(mist*vec3(.54,.91,1.)+flare*.32);
-  gl_FragColor=vec4(color,alpha*lip.r);
+  float sheen=smoothstep(.78,1.,sin(dot(p,vec2(4.,3.))-age*2.3+seed));
+  color+=sheen*vec3(.065,.026,.14);
+  float edge=mix(lip.r,texture2D(cuts,uv,1.25).r,.32);
+  gl_FragColor=vec4(color,alpha*edge*(1.-.07*sheen));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   // Compensate for the final HDR pass compressing bright currents. Keep sunlit stone steady.
@@ -232,6 +238,7 @@ function carve(d: Device, radius: number, B: Batch) {
       hue: { value: new THREE.Color(hues[d.lead] ?? 0xd400ff) },
       element: { value: d.lead },
       age: { value: 0 }, alpha: { value: 0 }, power: { value: 0 },
+      seed: { value: d.slot * 2.4 },
       charge: { value: 1 }, flare: { value: 0 },
     },
     vertexShader: `

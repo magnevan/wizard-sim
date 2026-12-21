@@ -113,6 +113,7 @@ export const OPTIONS = [
   { key: 'bench', group: 'Test runs', label: 'Benchmark page', kind: 'flag', help: 'The 3D page waits for window.__bench.run(file) and plays a benchmark (bench.ts: a recording or a scripted scene), profiled, one tick a frame (scripts/profile.mjs, npm run profile).' },
   { key: 'norender', group: 'Test runs', label: 'No drawing', kind: 'flag', help: 'The 3D page builds its scene but never draws a frame: sim, net and panels run as usual, so a netcode check needs no GPU (scripts/net-e2e.mjs --norender, npm run check:net:headless).' },
   { key: 'norehearse', group: 'Test runs', label: 'No effects rehearsal', kind: 'flag', help: 'The loading screen skips the spell effects\' rehearsal (view3d/fx/rehearsal.ts: every spell cast once on a throwaway world before play), to measure what it saves on the first casts and what it costs at boot.' },
+  { key: 'deferfx', group: 'View', label: 'Defer effects warm-up', kind: 'flag', defaultOn: true, help: 'The loading screen compiles the world\'s shaders only and skips the effects\' rehearsal; the effects\' shaders compile in the background after play begins (fx/stage.ts). =0: compile them all behind the screen, then rehearse every spell.' },
   { key: 'timerloop', group: 'Test runs', label: 'Timer loop', kind: 'flag', help: 'Timers instead of animation frames, so a background tab keeps running.' },
 ] as const satisfies readonly DevOption[];
 

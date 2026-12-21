@@ -170,7 +170,7 @@ export class Spells3D {
   private infJolt = new THREE.Vector3();
   /** The effects' rehearsal behind the loading screen (fx/rehearsal.ts), while it plays; once a page, with the stage's hold. */
   private rehearsal: Rehearsal | null = null;
-  private rehearsed = optOn('norehearse');
+  private rehearsed = optOn('norehearse') || optOn('deferfx');
   /** The rehearsal's start (performance.now) and the frames it has drawn, for the load's timing. */
   private rehearsalAt = 0;
   private rehearsalFrames = 0;

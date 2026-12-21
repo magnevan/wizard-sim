@@ -119,6 +119,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### 3D view
 
 - 2026-12-20 · [Building meshing is made faster, not baked at content-build time](code/2026-12-20-building-mesh-speed.md)
+- 2026-12-20 · [The effects' shaders and rehearsal wait until after the loading screen](code/2026-12-20-deferred-effects.md)
 - 2026-12-20 · [Program keys leave out what is only a uniform (a floor's texture size, a stone's rim)](code/2026-12-20-floor-program-key.md)
 - 2026-12-20 · [Each load times its own stages, from start to the first frame with nothing left to wait for](code/2026-12-20-load-timing.md)
 - 2026-12-20 · [The shader warm-up moves on when no program has become ready for 2 s](code/2026-12-20-warm-stall.md)

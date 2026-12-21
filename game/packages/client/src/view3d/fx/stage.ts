@@ -13,6 +13,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { prof } from '../../profiler';
 import { loadTiming } from '../../load-timing';
+import { optOn } from '../../dev-options';
 
 /** Uniforms every effect reads, shared by reference: the world's resolved depth, the target's size and the camera's range. */
 export const FX_U = {
@@ -165,6 +166,16 @@ const DEPTH_COPY = new THREE.ShaderMaterial({
 const WARM_CAP_MS = 15_000;
 /** A warm-up moves on once no program has become ready for this long (ms): what's left compiles as it first draws. */
 const WARM_STALL_MS = 2000;
+/**
+ * The effect groups warmed in the background after the screen goes (named as Spells3D adds them), first to last: what
+ * a fight opens with, then the elements, the heaviest (arcane, earth) last. Groups not listed follow.
+ * why: code/2026-12-20-deferred-effects
+ */
+const LAZY_ORDER = ['standins', 'windup', 'statuses', 'guards', 'infusion', 'wave', 'floor', 'spray', 'weapons', 'arcnova', 'arcwave', 'field', 'lightning', 'life', 'water', 'spray.water', 'steam', 'steamcloud', 'cold', 'spray.cold', 'fog', 'ice', 'ice.ring', 'ice.bodies', 'spray.steam', 'sigil', 'earth', 'arcane'];
+/** The background warm-up takes one group at a time, with this pause (ms) between two. */
+const LAZY_PAUSE_MS = 250;
+/** How often (ms) and how long (ms) the background warm-up waits for a group's programs: a cold cache takes about a minute for the heavy ones. */
+const LAZY_ASK_MS = 250, LAZY_CAP_MS = 180_000;
 /** Programs the last warm-up moved on from, still not ready (FxStage.warm's jobs add to it). */
 let skipped = 0;
 
@@ -224,6 +235,19 @@ export class FxStage {
   private last: THREE.WebGLRenderTarget | null = null;
   /** Shaders to compile at the next render (the first one, and after rewarm()). */
   private pending = true;
+  /** Whether the effects' shaders wait until after the loading screen (the `deferfx` option; only with `hold`). */
+  private get deferred(): boolean { return this.hold && optOn('deferfx'); }
+  /** The groups still to warm in the background, once the screen has gone (null: not listed yet). */
+  private lazy: THREE.Object3D[] | null = null;
+  private lazyBusy = false;
+  private lazyNext = 0;
+  private lazyStarted = 0;
+  /** Groups warmed in the background so far, and the worst single stall one caused (ms), for the load's console line. */
+  private lazyDone = 0;
+  private lazyWorst = 0;
+  private lazySkipped = 0;
+  private tinyFx: THREE.WebGLRenderTarget | null = null;
+  private tinyOff: THREE.WebGLRenderTarget | null = null;
   /** The compile under way, while `hold` keeps the picture back. */
   private warming: Promise<void> | null = null;
   /**
@@ -258,7 +282,7 @@ export class FxStage {
       try { jobs.push(compiled(renderer, scene, cam)); } catch { /* a failed warm-up only costs the hitch */ }
     };
     if (world && worldCam) compile(world, worldCam);
-    for (const scene of [this.scene, this.distort]) {
+    for (const scene of this.deferred ? [] : [this.scene, this.distort]) {
       const hidden: THREE.Object3D[] = [];
       scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
       compile(scene, camera);
@@ -277,6 +301,66 @@ export class FxStage {
     const cap = new Promise<void>((ok) => setTimeout(ok, WARM_CAP_MS));
     return Promise.race([Promise.all(jobs).then(() => {}), cap]);
   }
+  /**
+   * Warm the next effect group in the background: compile its programs (asynchronously, so the game keeps drawing),
+   * and once every one reports ready, draw it once into a tiny target with its hidden parts shown and never culled
+   * (uploads its textures; the programs are linked, so the draw is cheap). A draw before that would block the frame
+   * until the program links, a minute for the heavy ones on a cold cache, so a group that never reports is left to
+   * its first real draw. One group at a time, with a pause.
+   */
+  private lazyWarm(renderer: THREE.WebGLRenderer, camera: THREE.Camera): void {
+    if (!this.lazy) {
+      const rank = (o: THREE.Object3D) => { const i = LAZY_ORDER.indexOf(o.name); return i < 0 ? LAZY_ORDER.length : i; };
+      this.lazy = [...this.scene.children, ...this.distort.children].sort((a, b) => rank(a) - rank(b));
+      this.lazyStarted = performance.now();
+    }
+    if (this.lazyBusy || performance.now() < this.lazyNext) return;
+    const g = this.lazy.shift();
+    if (!g) return;
+    const scene = g.parent as THREE.Scene, isFx = scene === this.scene;
+    this.lazyBusy = true;
+    // only this group drawn: the others hidden, its own hidden parts shown and never culled (the draw's)
+    const only = (): (() => void) => {
+      const back: (() => void)[] = [];
+      for (const c of scene.children) { const v = c.visible; c.visible = c === g; back.push(() => { c.visible = v; }); }
+      g.traverse((o) => {
+        if (!o.visible) { o.visible = true; back.push(() => { o.visible = false; }); }
+        if (o.frustumCulled) { o.frustumCulled = false; back.push(() => { o.frustumCulled = true; }); }
+      });
+      return () => { for (const b of back) b(); };
+    };
+    const target = isFx ? (this.tinyFx ??= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(4, 4) })) : (this.tinyOff ??= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }));
+    let waiting: Set<THREE.Material>;
+    const keep0 = renderer.getRenderTarget();
+    renderer.setRenderTarget(target);   // the programs' keys follow the target they will draw into
+    try { waiting = renderer.compile(g, camera, scene) as unknown as Set<THREE.Material>; } catch { waiting = new Set(); } finally { renderer.setRenderTarget(keep0); }
+    const t0 = performance.now();
+    const ask = () => {
+      for (const m of waiting) {
+        const p = (renderer.properties.get(m) as { currentProgram?: { isReady(): boolean } }).currentProgram;
+        if (!p || p.isReady()) waiting.delete(m);
+      }
+      const now = performance.now();
+      if (waiting.size && now - t0 < LAZY_CAP_MS) { setTimeout(ask, LAZY_ASK_MS); return; }
+      if (waiting.size) { this.lazyBusy = false; this.lazyNext = now + LAZY_PAUSE_MS; this.lazySkipped++; this.lazyFinished(); return; }
+      this.drawWarm = () => {
+        const keep = renderer.getRenderTarget(), t1 = performance.now(), un = only();
+        try { renderer.setRenderTarget(target); renderer.render(scene, camera); } finally { un(); renderer.setRenderTarget(keep); }
+        this.lazyWorst = Math.max(this.lazyWorst, performance.now() - t1);
+        this.lazyDone++; this.lazyBusy = false; this.lazyNext = performance.now() + LAZY_PAUSE_MS;
+        this.lazyFinished();
+      };
+    };
+    ask();
+  }
+  private lazyFinished(): void {
+    if (this.lazy!.length) return;
+    console.log(`[load] effects warmed in the background: ${this.lazyDone} groups in ${Math.round(performance.now() - this.lazyStarted)} ms (${this.lazySkipped} never ready), the longest single draw ${Math.round(this.lazyWorst)} ms`);
+  }
+  /** The warm draw a group's compile has readied, for the next frame to run. */
+  private drawWarm: (() => void) | null = null;
+  /** Groups the background warm-up has still to do (0 once it's done, and while it hasn't begun). */
+  get lazyLeft(): number { return (this.lazy?.length ?? 0) + (this.lazyBusy ? 1 : 0); }
   /** Draw calls and triangles of the effects alone in the last frame (renderer.info, for the lab's stats). */
   readonly stats = { calls: 0, triangles: 0 };
 
@@ -310,6 +394,7 @@ export class FxStage {
     }
     // the canvas keeps the last frame drawn (or the page's background) meanwhile
     if (this.hold && this.warming) return;
+    if (this.deferred && !this.busy) { const d = this.drawWarm; if (d) { this.drawWarm = null; d(); } else this.lazyWarm(renderer, fxCamera); }
     const auto = renderer.autoClear;
     renderer.setRenderTarget(this.rt);
     // the world pass, split for the profiler (F7): the scene's matrices first (three would do it inside render), then the
@@ -429,7 +514,7 @@ export class FxStage {
     if (box) { const s = renderer.getSize(new THREE.Vector2()); renderer.setViewport(0, 0, s.x, s.y); renderer.setScissorTest(false); }
   }
 
-  dispose(): void { this.last = null; this.rt?.dispose(); this.rtOff?.dispose(); this.rtBent?.dispose(); this.quad.dispose(); this.out.dispose(); this.freeGrade(); this.gradeQuad.dispose(); this.depthQuad.dispose(); }
+  dispose(): void { this.last = null; this.rt?.dispose(); this.rtOff?.dispose(); this.rtBent?.dispose(); this.tinyFx?.dispose(); this.tinyOff?.dispose(); this.quad.dispose(); this.out.dispose(); this.freeGrade(); this.gradeQuad.dispose(); this.depthQuad.dispose(); }
 }
 
 /** Whether anything shown under `o` draws into the depth buffer (an ice spike, a frost missile). */

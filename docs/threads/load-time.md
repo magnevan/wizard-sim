@@ -1,6 +1,6 @@
 # Load time
 Status: active · Last touched: 2026-12-20 at 9bcd6137
-Record: [first measurement](../explorations/2026-12-20-load-time.md), [code/2026-12-20-floor-program-key](../decisions/code/2026-12-20-floor-program-key.md), [code/2026-12-20-building-mesh-speed](../decisions/code/2026-12-20-building-mesh-speed.md), [code/2026-12-20-load-timing](../decisions/code/2026-12-20-load-timing.md). Related: [code/2026-12-14-effects-rehearsal](../decisions/code/2026-12-14-effects-rehearsal.md), [code/2026-12-03-loading-screen](../decisions/code/2026-12-03-loading-screen.md)
+Record: [first measurement](../explorations/2026-12-20-load-time.md), [code/2026-12-20-deferred-effects](../decisions/code/2026-12-20-deferred-effects.md), [code/2026-12-20-floor-program-key](../decisions/code/2026-12-20-floor-program-key.md), [code/2026-12-20-building-mesh-speed](../decisions/code/2026-12-20-building-mesh-speed.md), [code/2026-12-20-load-timing](../decisions/code/2026-12-20-load-timing.md). Related: [code/2026-12-14-effects-rehearsal](../decisions/code/2026-12-14-effects-rehearsal.md), [code/2026-12-03-loading-screen](../decisions/code/2026-12-03-loading-screen.md)
 
 ## Where it stands
 The user finds loading slow, on a fresh load and on room switches, locally too. Every load times its stages (`[load]` console lines, F4 Stats, `npm run check:loading -- --gpu`, `--profile dir` for a returning visit). Headless on the laptop GPU: a **cold** shader cache boots in 88 s (shaders 26, rehearsal 18, ground bake 17, settle 12: all shader compile); a **warm** one in 28 s. The shader warm-up used to wait out its 15 s cap on every load for programs that only finish when drawn; it now moves on after 2 s without progress, taking a warm room switch from 27 s to 3.8 s. Left on a warm boot: shaders 13 s, build 5.4 s, batch 1.6 s, rehearsal 2.9 s.
@@ -27,7 +27,7 @@ The scenario-change rows also run when switching rooms in a running game. A room
 - [ ] Cold cache (a first visit, or after Chrome updates): cut the number and weight of programs. `npm run audit:shaders` lists them: the court has 258 and the opening 320, 3.3 MB of them 30 standard-material variants (about 109 KB each, mostly the kit's own patched floors, stone and building surfaces), 182 effect programs (about 8 KB, one per effect), 24 that no live material uses. Next: the remaining standard variants differ in real code (stone style, bake mode), so merging needs the stone style as a uniform; effects the first minute never uses compiled after play begins; the unused 24.
 - [ ] Why the world's 143 materials take 9 s to report ready from a warm cache.
 - [ ] The cold room switch's fetch (12 to 14 s against 1.2 s warm): explain.
-- [ ] Decide on the rehearsal from the numbers: keep, skip in dev, or spread over frames after play begins. The cost is a possible first-cast hitch, and weapons and guards are not warmed by it anyway.
+- [ ] Deferred effects, next: warm the groups the player has first (the opening's unlocked elements) and bump a queued element's group; measure a first cast on a truly cold driver cache; a background rehearsal.
 - [ ] [#107](https://github.com/magnevan/wizard-sim/issues/107): split the generated room data so a room loads with its scene (agrees with the world-streaming work; record in `docs/decisions/code/`).
 - [ ] [#260](https://github.com/magnevan/wizard-sim/issues/260), only if the numbers show scene construction or texture decode matter.
 
@@ -36,5 +36,6 @@ The scenario-change rows also run when switching rooms in a running game. A room
 - [x] Stage timing in the console, F4 Stats and `check:loading`.
 - [x] First run with and without `?norehearse=1` on the laptop GPU: the rehearsal is 18 s of an 88 s cold boot.
 - [x] [#219](https://github.com/magnevan/wizard-sim/issues/219): bake rejected on size, `geometry()` meshing 6.4 s to 4.2 s, output identical ([code/2026-12-20-building-mesh-speed](../decisions/code/2026-12-20-building-mesh-speed.md)).
+- [x] Effects' shaders and rehearsal deferred until after the loading screen: cold boot 110 to 150 s down to 73 s, warm 29.8 s; background warm-up with no frame over 100 ms ([code/2026-12-20-deferred-effects](../decisions/code/2026-12-20-deferred-effects.md)).
 - [x] Shader audit; floors and stone rims share programs whatever their texture size or rim, court 267 to 258 programs ([code/2026-12-20-floor-program-key](../decisions/code/2026-12-20-floor-program-key.md)).
 - [x] Shader warm-up stall rule ([code/2026-12-20-warm-stall](../decisions/code/2026-12-20-warm-stall.md)).

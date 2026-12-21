@@ -58,6 +58,13 @@ try {
   const b = await p.evaluate(() => window.wizardSim.world.clock[0]);
   console.log(`ready after ${readyMs} ms, ${programs} shader programs compiled; ticks ${a} -> ${b}`);
   if (!ran) fail('the world did not run after loading');
+  // the effects' shaders compile in the background once the screen has gone (the deferfx option): how long, and the frames it cost
+  await p.evaluate(() => { window.wizardSim.perf.frame.length = 0; });
+  const bg0 = Date.now();
+  const bgDone = await p.waitForFunction(() => window.wizardSim.view.spells.stage.lazyLeft === 0, { timeout: 240000, polling: 200 }).then(() => true, () => false);
+  const frames = await p.evaluate(() => [...window.wizardSim.perf.frame]);
+  const slow = frames.filter((x) => x > 100).length;
+  console.log(`background warm-up ${bgDone ? 'done' : 'NOT done'} after ${Date.now() - bg0} ms: ${frames.length} frames, worst ${Math.max(0, ...frames).toFixed(0)} ms, ${slow} over 100 ms`);
   await p.screenshot({ path: `${out}/loading-after-1280.png` });
   const gl = await p.evaluate(() => { const g = window.wizardSim.view.renderer.getContext(), ext = g.getExtension('WEBGL_debug_renderer_info'); return ext ? String(g.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : 'unknown'; });
   console.log(`GPU: ${gl}`);

@@ -27,7 +27,8 @@ A scene corner (cx, cy) is scene point (cx * G, cy * G).
   both ways (the plan's "height in a 2D sim");
 - heights: each cell's terrace metres as a tier; flight cells and the treads of 'steps' edges are '/' (stair);
 - set pieces, vignettes and dressing block with their kit.json footprint (box or round, turned with the piece), unless
-  lower than MIN_BLOCK_M or standing on a pier's cap; PASSAGES leaves a building's archway open;
+  lower than MIN_BLOCK_M, standing on a pier's cap or marked `walked` in kit.json (a crop field, waded through);
+  PASSAGES leaves a building's archway open;
 - a wall or fence run (a scene's `fence` object, compile.py's fence.run) blocks along its solid spans and shut gates
   (fence_walls); an open gate is a way through;
 - a building made in building mode (compile.py's `buildings`) blocks with the outline of its volumes standing on the
@@ -75,7 +76,8 @@ BLOCKING_CLASSES = ('setpiece', 'vignette', 'dress')
 # A building's open archways: ranges of its width (u, from its centre, +x to the right when it faces south) left out of
 # its footprint. The great hall's gatehouse carries the north road (cells 46 to 49 of the court, 6 u wide) through it
 # (kit.json: "whose archway carries the north road through it", pin p5). Belongs in kit.json once the editor reads it.
-PASSAGES = {'setpiece.great-hall': [(-3.5, 2.5)]}
+# The bridge tower's arch is 3.4 u clear at the ground in its model (bridge-tower.glb, issue #326).
+PASSAGES = {'setpiece.great-hall': [(-3.5, 2.5)], 'setpiece.bridge-tower': [(-1.7, 1.7)]}
 
 
 def cos_sin(a):
@@ -370,7 +372,7 @@ def export(name, r=None):
     for it in r['instances']:
         pc = kit.KIT['pieces'].get(it['p'], {})
         if pc.get('class') not in BLOCKING_CLASSES or 'footprint' not in pc: continue
-        if it.get('up', 0) > 0 or pc.get('height', 99) < MIN_BLOCK_M: continue
+        if it.get('up', 0) > 0 or pc.get('height', 99) < MIN_BLOCK_M or pc.get('walked'): continue
         cx_, cy_ = int(it['x'] // CELL), int(it['y'] // CELL)
         if not (0 <= cx_ < gw and 0 <= cy_ < gh) or not walk[cy_, cx_]: continue    # in the woods or the sea: nobody comes near
         foot.append(it)

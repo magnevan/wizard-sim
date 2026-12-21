@@ -12,8 +12,8 @@
 //   1. tools/opening-paper-map/greybox.py   -> tools/kit/scenes/district.scene.json
 //   2. tools/opening-paper-map/planting.py  -> planting objects in the place scenes (court, infirmary, yard, start, battery)
 //   3. tools/kit/compose.py opening         -> tools/kit/scenes/opening.scene.json
-//   4. tools/kit/compile.py <scene> [--room] per scene with a committed lab/kit-<scene>.json
-//                                            -> lab/kit-<scene>.json, content/generated/layouts/<scene>-stones.json,
+//   4. tools/kit/compile.py <scene> [--room] per scene with a committed world/kit-<scene>.json
+//                                            -> world/kit-<scene>.json, content/generated/layouts/<scene>-stones.json,
 //                                               content/generated/rooms/<scene>.room.json (when the scene has a room);
 //                                            scenes with only a committed stone layout (yard, start, battery) are laid the same way
 //   5. npm run content:build (in game/)     -> packages/sim/src/rooms.gen.ts
@@ -26,7 +26,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const LAB = join(ROOT, 'game/packages/client/src/lab');
+const WORLD = join(ROOT, 'game/packages/client/src/world');
 const ROOMS = join(ROOT, 'game/content/generated/rooms');
 // The places compose.py folds into the opening, and the scenes greybox.py / planting.py write.
 const OPENING_PARTS = ['district', 'court', 'infirmary', 'yard', 'start', 'battery', 'opening'];
@@ -63,7 +63,7 @@ function run(label, cmd, cmdArgs, cwd = ROOT, soft = false) {
 }
 
 const LAYOUTS = join(ROOT, 'game/content/generated/layouts');
-const scenes = readdirSync(LAB)
+const scenes = readdirSync(WORLD)
   .filter((f) => /^kit-.+\.json$/.test(f))
   .map((f) => f.slice(4, -5))
   .filter((s) => existsSync(join(ROOT, 'tools/kit/scenes', `${s}.scene.json`)))
@@ -95,7 +95,7 @@ if (!docsOnly) {
     .filter((s) => !only || only.includes(s) || only.some((o) => OPENING_PARTS.includes(o)) && OPENING_PARTS.includes(s));
   for (const s of layoutOnly) {
     run(`lay ${s}`, py, ['tools/kit/compile.py', s], ROOT, true);
-    if (!dry) rmSync(join(LAB, `kit-${s}.json`), { force: true });
+    if (!dry) rmSync(join(WORLD, `kit-${s}.json`), { force: true });
   }
   run('rooms.gen.ts', 'npm', ['run', 'content:build'], join(ROOT, 'game'));
 }

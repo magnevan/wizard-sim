@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CASTING, DAMAGE, EL, EV, N_EL, STRUCT, T, WALL, WARD, createWorld, step, NO_INPUT, type World } from '../src';
+import { ARCH, CASTING, DAMAGE, EL, EV, KIND, N_EL, STRUCT, T, WALL, WARD, createWorld, spawnBody, step, NO_INPUT, type World } from '../src';
+import { weaponBlow } from '../src/blows';
 import { applyHit } from '../src/hit';
 import { batterWall, coatBite } from '../src/wallblow';
 import { chargeOf, damageWall, magicOf } from '../src/walls';
@@ -43,13 +44,36 @@ describe('wards: general and specific', () => {
     expect(hp2 - w.bodies.hp[1]).toBeCloseTo(DAMAGE.cold, 4);
   });
 
-  it('blows pass every ward', () => {
+  it('a general ward softens a physical blow by its share and pays for it; a specific ward lets it through', () => {
+    const blow = (els_: Record<string, number>): { took: number; paid: number } => {
+      const w = world(), s = w.seats;
+      s.ward[1] = WARD.ward; s.wardBy[1] = 0; s.wardHp[1] = 60;
+      for (const [k, n] of Object.entries(els_)) s.wardEls[1 * N_EL + EL[k as keyof typeof EL] - 1] = n;
+      const c = s.conc[0], hp = w.bodies.hp[1];
+      const gob = spawnBody(w, KIND.enemy, 3, 0, ARCH.swarmer);
+      w.bodies.team[gob] = 9;
+      weaponBlow(w, gob, 0, { half: 0.5, reach: 5, dmg: 10, knock: 0, scale: 1, look: 0, p: null, move: 'strike', ox: 0, oy: 0 });
+      return { took: hp - w.bodies.hp[1], paid: c - s.conc[0] };
+    };
+    const general = blow({}), specific = blow({ fire: 1 });
+    expect(general.took).toBeGreaterThan(0);
+    expect(specific.took).toBeCloseTo(general.took / (1 - STRUCT.wardSoftens), 4);
+    expect(general.paid).toBeCloseTo(CASTING.wardGeneral * specific.took * STRUCT.wardSoftens, 4);
+    expect(specific.paid).toBe(0);
+  });
+
+  it('a blow that is physical by its source (an arrow) meets the general ward the same way', () => {
     const w = world(), s = w.seats;
     s.ward[1] = WARD.ward; s.wardBy[1] = 0; s.wardHp[1] = 60;
+    const gob = spawnBody(w, KIND.enemy, 3, 0, ARCH.swarmer);
     const c = s.conc[0], hp = w.bodies.hp[1];
-    applyHit(w, 1, els({ fire: 1 }), 0, opts(0, { blow: { dmg: 0, met: false } }));
-    expect(hp - w.bodies.hp[1]).toBeCloseTo(DAMAGE.fire, 4);
-    expect(s.conc[0]).toBe(c);
+    applyHit(w, 1, els({ earth: 1 }), 0, opts(gob));
+    const took = hp - w.bodies.hp[1];
+    expect(c - s.conc[0]).toBeCloseTo(CASTING.wardGeneral * took * STRUCT.wardSoftens / (1 - STRUCT.wardSoftens), 4);
+    s.wardEls[1 * N_EL + EL.fire - 1] = 1;
+    const hp2 = w.bodies.hp[1];
+    applyHit(w, 1, els({ earth: 1 }), 0, opts(gob));
+    expect(hp2 - w.bodies.hp[1]).toBeCloseTo(took / (1 - STRUCT.wardSoftens), 4);
   });
 });
 

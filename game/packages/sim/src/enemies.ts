@@ -24,7 +24,7 @@ import { burstEvent, disc } from './effects';
 import { spawnMissile } from './missiles';
 import { stored, type Payload } from './payload';
 import { angleDiff, len } from './geom';
-import { HIT_KIND, addKnock, applyHit, ignite, setHitKind, slabBlock } from './hit';
+import { HIT_KIND, addKnock, applyHit, ignite, setHitKind, slabBlock, softenBlow } from './hit';
 import { atBarrier, cutOff, enemyWall, steer } from './nav';
 import { guardMelee, unburnable } from './guards';
 import { keepOut } from './body-ticks';
@@ -126,6 +126,7 @@ function strike(w: World, src: number, t: number, dmg: number, knock: number, dx
     if (any) applyHit(w, src, coat, 0, { scale: 0.5, heal: false, scald: false, freeze: false, source: t, dirX: -dx, dirY: -dy, push: 0 });
     if (d <= 0) { w.events.push({ tick: w.clock[0], kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' }); return; }
   }
+  d = softenBlow(w, t, d); // a general ward softens the blow
   b.hp[t] -= d;
   b.lastHit[t] = w.clock[0];
   // an ally's blow is what an enemy dies of: plain, physical, along the blow (the view picks the death from these)

@@ -95,6 +95,8 @@ const SHOTS: Record<string, Shot> = {
   // and the skulkers, busy to the north-east, have turned on the party (with ?orders=1, each goblin's group and order)
   director: { wiz: [[143, 135], [150, 137]], gob: [], drill: [145, 129], ticks: 210 },
   // a charged rock wall (Shield + Earth + Arcane, dragged) beside its caster; ?chwall=<0..1> fills its stored charge for the look check
+  // stone armour with goblins hitting from three sides: slabs hold still and keep their grain (?shot=slabs, game camera)
+  slabs: { wiz: [[145, 137], [154, 139]], gob: [[143, 134.8], [147.4, 135.2], [145, 139.6]], face: 0.75, spell: 'shield+earth+earth/self', at: [145, 137], ticks: 150 },
   chwall: { wiz: [[145, 137], [154, 139]], gob: [], face: 0.75, spell: 'shield+earth+arcane/drag', at: [150, 132], ticks: 100 },
   // a rock ring raised on yourself (Shield + Earth, on the caster), for the self-ring radius look check
   selfring: { wiz: [[145, 135], [156, 139]], gob: [], face: 0.75, spell: 'shield+earth/area', at: [145, 135], ticks: 40 },

@@ -1,0 +1,52 @@
+# Fails when a committed generated file (kit scenes, stone layouts, rooms, rooms.gen.ts) differs from what
+# `node tools/regen.mjs` builds from its sources, so a scene edited without re-export shows before merge (#360).
+# A full regen takes about 10 minutes, so this runs only for PRs that touch the sources or the generated files.
+# Fix a red run with `node tools/regen.mjs` and commit what it rebuilt.
+name: Regen check
+
+on:
+  pull_request:
+    paths:
+      - 'tools/kit/**'
+      - 'tools/opening-paper-map/**'
+      - 'tools/regen.mjs'
+      - 'game/content/generated/**'
+      - 'game/content/maps/**'
+      - 'game/packages/content/**'
+      - 'game/packages/client/src/world/kit-*.json'
+      - 'game/packages/sim/src/rooms.gen.ts'
+      - '.github/workflows/regen-check.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: regen-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install shapely==2.2.0 numpy==2.5.3 scipy==1.18.1 pillow==13.0.0
+      - run: npm ci
+        working-directory: game
+      # compile.py patch-a / patch-b exit 1 on validator findings (known, reported by regen); only a file diff fails here
+      # regen exits 1 for the known validator findings too, so read its log: a hard step failure or missing Python fails here
+      - name: Regen
+        run: |
+          node tools/regen.mjs 2>&1 | tee regen.log || true
+          if grep -E "failed \(exit|no Python|no kit scene" regen.log; then echo "::error::regen itself failed"; exit 1; fi
+          rm regen.log
+      - name: Generated files are current
+        run: |
+          git status --short
+          if [ -n "$(git status --porcelain)" ]; then echo "::error::generated files are stale: run node tools/regen.mjs and commit the result"; exit 1; fi

@@ -81,6 +81,25 @@ export const CASTING = {
   bindCooldown: 4,
 };
 
+/**
+ * Arcane's disruption of held magic (docs/world/elements.md, Arcane). A hit's disruption D is its Arcane runes' share of the hit
+ * times its damage (walls.ts disruptOf). The lead's first-pass numbers. why: code/2026-12-21-disruption
+ */
+export const DISRUPT = {
+  /** Barriers and wards are weak to Arcane: the holder's Concentration drains this much more a point of D, on top of the per-kind drain. */
+  shield: 1.0,
+  /** A turret has this much HP, lost a point per D (nothing else harms a device): four hits of one Arcane rune. */
+  turretHp: 60,
+  /** A glyph or orbital ring loses one charge per this much D (at least one an Arcane hit). */
+  perCharge: 15,
+  /** A held weapon loses one use per this much D landing on its wielder. */
+  perUse: 10,
+  /** An aura or Haste loses this many seconds of what is left per point of D. */
+  auraSecPerD: 0.1,
+  /** An imbue (a heal's lent resistance) loses this share of its strength per point of D: a 16-damage bolt takes a third. */
+  imbueCut: 0.02,
+};
+
 /** Cast rhythm: a property of the spell, not of the keys. */
 export const RHYTHM = {
   /** Two Sigil presses with no free Binding within this many seconds are a double-tap: dismiss what's under the cursor, or recall your oldest. */
@@ -164,7 +183,6 @@ export const STATUS = {
    * stuns a second per rune on a wizard-sized body, rather than a lock.
    */
   shockRate: 0.85, shockRef: 100, stunTime: 0.4,
-  expose: 2, exposeMult: 1.3,
   knockdown: 0.6,
   /** Lightning on a wet target. */
   wetShockMult: 2,
@@ -408,6 +426,8 @@ export const STRUCT = {
    */
   slabRing: 1.45, slabs: 3, slabAllowance: 1.25,
   turretInterval: 1.0, turretRange: 8,
+  /** How far from a device's centre a burst still catches it. */
+  deviceRadius: 0.5,
   /** A turret shot costs this share of its payload's runes, and fires uncharged, as your tap cast does. */
   turretShotCost: 0.5,
   /** Your turrets together spend at most this share of your total regen R from their main element: shots slow down to fit (and with more turrets). */

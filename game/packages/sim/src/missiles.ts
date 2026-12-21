@@ -2,12 +2,12 @@
  * Missiles in flight: spawning them, their per-tick update (seeking, arcing, coating, hitting) and the splash an
  * Earth rock carrying an element makes where it ends.
  */
-import { ARMS, CASTING, SHAPES, T } from './config';
+import { ARMS, CASTING, DISRUPT, SHAPES, T } from './config';
 import { EL, N_EL, cancelOpposed } from './elements';
 import { len } from './geom';
 import { HIT_KIND, setHitKind } from './hit';
 import { cosTurns, sinTurns } from './trig';
-import { TERRAIN_HIT, damageWall, drainShield, payloadDamage, fieldAt, wallAt, wallDamage } from './walls';
+import { TERRAIN_HIT, damageWall, disruptOf, drainShield, payloadDamage, fieldAt, wallAt, wallDamage } from './walls';
 import { WALL } from './compile';
 import { guardMissile } from './guards';
 import { DT, KIND, MAX_MISSILES, MAX_SEATS, PF, WARD, alive, type World } from './world';
@@ -70,7 +70,7 @@ export function tickMissiles(w: World): void {
     const wk = dead ? -1 : wallAt(w, m.x[j], m.y[j], m.r[j], b.team[m.owner[j]]);
     if (wk >= 0) {
       const mirror = wk !== TERRAIN_HIT && w.walls.type[wk] === WALL.barrier && m.owner[j] !== w.walls.owner[wk];
-      damageWall(w, wk, wallDamage(w, wk, m.els, j, m.scale[j]) * (mirror ? 0.5 : 1), m.els[j * N_EL + EL.fire - 1], m.x[j], m.y[j], mirror);
+      damageWall(w, wk, wallDamage(w, wk, m.els, j, m.scale[j]) * (mirror ? 0.5 : 1), m.els[j * N_EL + EL.fire - 1], m.x[j], m.y[j], mirror, disruptOf(m.els, j, m.scale[j] * (mirror ? 0.5 : 1)));
       if (mirror) { m.vx[j] = -m.vx[j]; m.vy[j] = -m.vy[j]; m.owner[j] = w.walls.owner[wk]; m.lastHit[j] = -1; continue; }
       dead = true;
     }
@@ -94,7 +94,7 @@ export function tickMissiles(w: World): void {
         }
         // A mirror ward (Shield alone on yourself) turns the next few shots back.
         if (i < MAX_SEATS && w.seats.ward[i] === WARD.mirror) {
-          drainShield(w, w.seats.wardBy[i], CASTING.wardGeneral * payloadDamage(p.counts, p.at, m.scale[j])); // what it turns away is paid in Concentration, a point for a point
+          drainShield(w, w.seats.wardBy[i], CASTING.wardGeneral * payloadDamage(p.counts, p.at, m.scale[j]) + DISRUPT.shield * disruptOf(p.counts, p.at, m.scale[j])); // what it turns away is paid in Concentration, a point for a point, and Arcane pours in
           m.vx[j] = -m.vx[j]; m.vy[j] = -m.vy[j]; m.owner[j] = i; m.lastHit[j] = i;
           if (--w.seats.wardHp[i] <= 0) w.seats.ward[i] = WARD.none;
           break;

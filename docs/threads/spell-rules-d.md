@@ -12,7 +12,7 @@ Built so far: the spell pass's Sigil changes ([record](../decisions/design/2026-
 An order that keeps the game playable on main after each step:
 - [x] **The casting styles in the sim:** Shield and Sigil pools go; a Concentration pool with its own regen; Bindings (count and cooldown); the shared regen budget over seven pools; the HUD's Concentration bar and Bindings; Survive's starting Bindings. (Built 2026-12-21; the painted HUD and rebinding by drag followed the same day, [record](../decisions/code/2026-12-21-painted-hud-dom.md).)
 - [x] **What each thing costs:** a rate per kind (ward, specific ward, barrier), Blink as a lump, rock and ice walls, stone armour, guards and weapons as Bindings, devices as a Binding plus their runes.
-- [ ] **Disruption:** a registry of held magic (Concentration structures, Bindings, buffs, imbues); Arcane damage plus disruption by its runes; Expose removed; shields weak against Arcane; Arcane coats resist it; stone and ice out of its reach.
+- [x] **Disruption:** a registry of held magic (Concentration structures, Bindings, buffs, imbues); Arcane damage plus disruption by its runes; Expose removed; shields weak against Arcane; Arcane coats resist it; stone and ice out of its reach.
 - [ ] **Arcane's casts:** the charged ring and burst (their 3D look is built: `view3d/fx/arcane-nova.ts` `drawCharge`, previewed with `?archold=`; point it at `PHASE.charge` when the sim holds), and the one charge rule for every charged cast (Rock, bow); the dispel on you or an ally; the Opening aura (regen, more damage taken, easier to disrupt, no wards); the dormant Arcane glyph; Siphon on a target; the Prism as anti-magic; Arcane on weapons (disrupts) and guards (resists).
 - [ ] **Shield:** general and specific wards; no mirror or turn-back (the parry keeps it); coated fields' coats as ammunition; the charged rock wall; the living hedge.
 - [ ] **The spell pass:** Shift+LMB Place and Shift+RMB the burst; damaging auras hit friends (a smaller radius); the plain blade and the plain Mirror buckler; spell shaping as a technique unlocked later. (Its Sigil part is built: see Done.)
@@ -28,6 +28,8 @@ An order that keeps the game playable on main after each step:
 - A step that reads wrong in play goes back to the design thread before it's patched around.
 
 ## Done
+
+- 2026-12-21: disruption: Arcane is damage plus disruption (D = Arcane's share of the runes times the damage): a barrier, field or ward's holder drains 1.0 × D extra (an Arcane coat resists 40 / 57 / 67 %), turrets lose D of 60 HP, glyphs and orbitals a charge per 15 D, a hit wizard's weapon a use per 10 D and aura or Haste 0.1 s per D; stone, ice and released effects are out of reach; Expose is removed. First-pass numbers in `DISRUPT` ([record](../decisions/code/2026-12-21-disruption.md)). Devices are hit only by bursts; Arcane's own new casts are step 4.
 
 - 2026-12-21: the painted HUD (concept A: health, Concentration, the rune keyboard, the Bindings, the banner) replaces the pixel rune bar, and Esc › Controls › Rebind runes swaps runes between keys by dragging ([record](../decisions/code/2026-12-21-painted-hud-dom.md), [controls](../current-state/controls.md)).
 

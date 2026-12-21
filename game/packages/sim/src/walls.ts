@@ -11,7 +11,7 @@
  * elements on whoever is in it.
  */
 import { WALL, solidWall } from './compile';
-import { CASTING, DAMAGE, STRUCT } from './config';
+import { CASTING, DAMAGE, DISRUPT, STRUCT } from './config';
 import { EL, N_EL, elementName } from './elements';
 import { len } from './geom';
 import { terrainAlong, terrainNear } from './terrain';
@@ -108,6 +108,29 @@ export function fieldAlong(w: World, ox: number, oy: number, dx: number, dy: num
   return [best, hit];
 }
 
+/**
+ * A hit's disruption: its Arcane runes' share of the runes in it (Shield and Sigil are styles, not payload) times its plain
+ * damage at `scale`, so Arcane + Fire disrupts less than pure Arcane. 0 when it carries no Arcane. why: code/2026-12-21-disruption
+ */
+export const disruptOf = (els: Uint8Array, at: number, scale: number): number => {
+  const share = disruptShare(els, at);
+  return share > 0 ? share * payloadDamage(els, at, scale) : 0;
+};
+
+/** Arcane's share of the runes in a payload (Shield and Sigil are styles, not payload): 1 for pure Arcane, 0 with none. */
+export function disruptShare(els: Uint8Array, at: number): number {
+  const arcane = els[at * N_EL + EL.arcane - 1];
+  if (!arcane) return 0;
+  let all = 0;
+  for (let id = 1; id <= N_EL; id++) if (id !== EL.shield && id !== EL.sigil) all += els[at * N_EL + id - 1];
+  return all > 0 ? arcane / all : 0;
+}
+
+/** Disruption's share that gets through seat t's ward: 1 / (1 + points of an Arcane coat), 1 / 0.6 / 0.43 / 0.33 for none, 1, 2, 3 runes of it. */
+export function wardCoat(w: World, t: number): number {
+  return 1 / (1 + w.seats.wardEls[t * N_EL + EL.arcane - 1] * STRUCT.wardPerRune);
+}
+
 /** Damage a shot or beam does to a wall: the plain element damage of its payload. */
 export function payloadDamage(els: Uint8Array, at: number, scale: number): number {
   let d = 0;
@@ -118,16 +141,17 @@ export function payloadDamage(els: Uint8Array, at: number, scale: number): numbe
 /**
  * Damages wall k. `fire`: Fire runes in what hit it; Fire melts an ice wall (STRUCT.iceMelt). (px, py): where the blow
  * came from, for the view's note (EV.wallHit) at the nearest point of the wall; the wall's middle when not given.
- * `turned`: the shot was turned back.
+ * `turned`: the shot was turned back. `disrupt`: the hit's disruption (disruptOf): a force field's holder loses that much more
+ * Concentration (less an Arcane coat's share); rock and ice are matter and take none.
  */
-export function damageWall(w: World, k: number, dmg: number, fire = 0, px = NaN, py = NaN, turned = false): void {
+export function damageWall(w: World, k: number, dmg: number, fire = 0, px = NaN, py = NaN, turned = false, disrupt = 0): void {
   const wl = w.walls;
   if (k === TERRAIN_HIT || wl.owner[k] === TERRAIN) return; // the room's own rock doesn't break
   const at = px === px ? segT(px, py, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]) : 0.5;
   w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.wallHit, who: k, x: wl.x1[k] + (wl.x2[k] - wl.x1[k]) * at, y: wl.y1[k] + (wl.y2[k] - wl.y1[k]) * at, amount: dmg, src: turned ? 1 : 0 });
   // a force field has no hp of its own: it is held by its caster's concentration, which the blow drains, and it gives
   // way whole when that runs out (structures.ts)
-  if (!solidWall(wl.type[k])) { drainShield(w, wl.owner[k], CASTING.barrierBlow * dmg); return; }
+  if (!solidWall(wl.type[k])) { drainShield(w, wl.owner[k], CASTING.barrierBlow * dmg + DISRUPT.shield * disrupt / (1 + fieldPoints(w, k, EL.arcane))); return; }
   wl.hp[k] -= wl.type[k] === WALL.ice && fire > 0 ? dmg * STRUCT.iceMelt : dmg;
   if (wl.hp[k] <= 0) {
     w.events.push({ tick: w.clock[0], kind: 'burst', who: wl.owner[k], x: (wl.x1[k] + wl.x2[k]) / 2, y: (wl.y1[k] + wl.y2[k]) / 2, amount: 0.8, look: wl.type[k] === WALL.rock ? EL.earth : wl.type[k] === WALL.ice ? EL.ice : EL.shield, ev: EV.wallBreak });

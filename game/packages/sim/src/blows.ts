@@ -1,7 +1,7 @@
 /**
  * Weapon blows: a weapon's or the bare staff's melee cone, swung by a wizard or held by a structure.
  */
-import { ARMS, PERKS, SHAPES, STATUS, STRUCT } from './config';
+import { ARMS, PERKS, SHAPES, STRUCT } from './config';
 import { EL, elementName, queueFromCounts } from './elements';
 import { inCone, len } from './geom';
 import { HIT_KIND, addKnock, setHitKind, slabBlock } from './hit';
@@ -42,7 +42,7 @@ export interface Blow {
 export function weaponBlow(w: World, src: number, face: number, o: Blow): void {
   const b = w.bodies, x = o.ox ?? b.x[src], y = o.oy ?? b.y[src], dx = cosTurns(face), dy = sinTurns(face), full = o.half >= 0.5, tick = w.clock[0];
   const heal = !!o.p?.heal, glass = 1 + PERKS.glassDmg * stackOf(w, src, PU.glass), strikes = !heal && o.dmg > 0;
-  const physical = (i: number) => o.dmg * o.scale * glass * taken(w, i, RES.physical) * (b.expose[i] ? STATUS.exposeMult : 1);
+  const physical = (i: number) => o.dmg * o.scale * glass * taken(w, i, RES.physical);
   setHitKind(HIT_KIND.melee);
   for (let i = 0; i < b.kind.length; i++) {
     if (!alive(w, i) || i === src || !(o.arc ? inArc(x, y, face, o.arc, o.reach, b.x[i], b.y[i], b.r[i]) : inCone(x, y, face, o.half, o.reach, b.x[i], b.y[i], b.r[i]))) continue;
@@ -52,7 +52,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): void {
     const blow = { dmg: strikes ? physical(i) : 0, met: false };
     let dealt = o.p ? hit(w, i, o.p, { ...hitOpts(o.p, src, o.scale * ARMS.blowPayload, ux, uy), blow }, false) : 0;
     if (strikes && !blow.met) {
-      const d = slabBlock(w, i, physical(i)); // after the elements: an Arcane weapon's own Expose counts
+      const d = slabBlock(w, i, physical(i)); // after the elements
       b.hp[i] -= d;
       if (dealt <= 0) { b.lastEl[i] = o.look || EL.earth; b.lastMix[i] = 0; }
       b.lastHit[i] = tick; b.lastDX[i] = ux; b.lastDY[i] = uy; b.lastKind[i] = HIT_KIND.melee;

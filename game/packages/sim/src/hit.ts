@@ -9,7 +9,8 @@ import { EL, N_EL, elementName, formCurve, formOf } from './elements';
 import { ARCHETYPES } from './archetypes';
 import { angleDiff } from './geom';
 import { atan2Turns } from './trig';
-import { drainShield } from './walls';
+import { disruptShare, drainShield } from './walls';
+import { disruptSeat } from './held';
 import { RES, anchored, bless, colOf, guardBeam, resist, taken, takenPlus, unburnable, wardPoints, warm } from './guards';
 import { nextFloat } from './rng';
 import { EV, KIND, MAX_SEATS, PU, WARD, stackOf, type World } from './world';
@@ -39,7 +40,7 @@ export interface HitOpts {
   /**
    * A weapon blow's physical damage (blows.ts). Stone armour's slab meets it together with the elements' damage, so one
    * blow wears one slab, and then sets `met`: the physical damage is in what this hit deals (its share of what breaks
-   * through lands as it is, without the elements' shatter or Expose). Ignored by every other hit.
+   * through lands as it is, without the elements' shatter). Ignored by every other hit.
    */
   blow?: { dmg: number; met: boolean };
 }
@@ -125,8 +126,9 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     return -amount;
   }
 
-  // A ward resists the elements it was made with (stone armour: Earth, the physical, plus its coats); Expose ignores wards.
-  const ward = tSeat >= 0 && !b.expose[t] && !arcane ? s.ward[tSeat] : WARD.none;
+  // A ward resists the elements it was made with (stone armour: Earth, the physical, plus its coats); Arcane has no element to
+  // refuse, so it meets no ward (an Arcane coat resists its disruption instead, held.ts)
+  const ward = tSeat >= 0 && !arcane ? s.ward[tSeat] : WARD.none;
   let dmg = 0, absorbed = 0, fireD = 0, allD = 0; // Fire's share and the whole, for the burn pool
   const form = formOf(els, at);
   for (let id = 1; id <= N_EL; id++) {
@@ -221,16 +223,15 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
       if (nextFloat(w.rng) < x / (1 + x)) b.stun[t] = Math.max(b.stun[t], T(STATUS.stunTime));
     }
   }
-  if (arcane) b.expose[t] = Math.max(b.expose[t], Math.round(T(STATUS.expose) * Math.min(1, ss * 4)));
   if (earth) {
     if (b.frozen[t]) { dmg *= STATUS.shatterMult; b.frozen[t] = 0; b.chill[t] = 0; w.events.push({ tick, kind: 'shatter', who: t, x: b.x[t], y: b.y[t] }); }
     if (o.down !== false) b.down[t] = Math.max(b.down[t], Math.round(T(STATUS.knockdown) * Math.min(1, ss * 4)));
     addKnock(w, t, o.dirX, o.dirY, 3 * earth * ss);
   }
-  if (b.expose[t] && !arcane) dmg *= STATUS.exposeMult;
   if (arch?.onlyFire && !fire) dmg = 0; // nor do the mixes' bonuses without fire in them
 
   if (o.noDamage) dmg = 0;
+  if (arcane && tSeat >= 0 && dmg > 0) disruptSeat(w, tSeat, dmg * disruptShare(els, at)); // Arcane's disruption: damage plus, never instead
   dmg += phys;
   b.hp[t] -= dmg;
   if (dmg > 0) { b.lastHit[t] = tick; b.lastEl[t] = form || EL.earth; b.lastDX[t] = o.dirX; b.lastDY[t] = o.dirY; b.lastMix[t] = o.scald ? 1 : o.freeze ? 2 : 0; b.lastKind[t] = hitKind; }
@@ -321,7 +322,6 @@ export function tickStatuses(w: World): void {
     else b.soak[i] = 0;
     if (b.frozen[i] > 0) b.frozen[i]--;
     if (b.stun[i] > 0) b.stun[i]--;
-    if (b.expose[i] > 0) b.expose[i]--;
     // the imbue decays by a share of itself, so a steady heal settles and it fades soon after (guards.ts bless)
     if (b.blessT[i] > 0) {
       let any = false;

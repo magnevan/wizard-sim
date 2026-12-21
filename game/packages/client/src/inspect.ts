@@ -110,7 +110,6 @@ export class Inspect {
     if (b.chill[i] > 0.02) st.push(`chilled ${Math.round(b.chill[i] * 100)} % (slower)`);
     if (b.frozen[i] > 0) st.push('frozen (shatters from a hard hit)');
     if (b.stun[i] > 0) st.push('stunned');
-    if (b.expose[i] > 0) st.push('exposed');
     if (b.downed[i] || b.down[i] > 0) st.push('down');
     if (st.length) out.push(`· ${st.join(' · ')}`);
     if (k === KIND.enemy && a) {

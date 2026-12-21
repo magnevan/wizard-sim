@@ -82,3 +82,16 @@ describe('sparse floor surfaces', () => {
     expect(s[s.length - 1].length).toBe(8);
   });
 });
+
+describe('a bad floor entry', () => {
+  it('is refused by restore before anything is written', () => {
+    const w = createWorld(1, 1);
+    touchFloor(w, cellAt(w, 3, 3), EL.water);
+    const s = snapshot(w);
+    const hurt = createWorld(1, 1); hurt.clock[0] = 77;
+    const bad = s.map((b) => b.slice()), last = bad[bad.length - 1];
+    new DataView(last.buffer).setUint32(8, w.surf.kind.length + 1, true);
+    expect(() => restore(hurt, bad)).toThrow();
+    expect(hurt.clock[0]).toBe(77);
+  });
+});

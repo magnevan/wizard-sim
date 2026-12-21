@@ -40,14 +40,21 @@ export function encodeSurf(w: World, into?: Uint8Array | null): Uint8Array {
   return out;
 }
 
+/** True when `b` is a floor entry for a grid of `cells` cells: its length adds up and every cell is on the grid (a peer's snapshot is checked, not trusted). */
+export function surfEntryFits(b: Uint8Array, cells: number): boolean {
+  if (b.byteLength < 8) return false;
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength), n = v.getUint32(4, true);
+  if (v.getUint32(0, true) !== cells || b.byteLength !== 8 + n * REC) return false;
+  for (let i = 0, o = 8; i < n; i++, o += REC) if (v.getUint32(o, true) >= cells) return false;
+  return true;
+}
+
 /** Makes the floor what `b` says: the cells now lit are cleared, then the saved ones laid back. */
 export function decodeSurf(w: World, b: Uint8Array): void {
   const { kind, life, heat } = w.surf, l = w.live;
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  if (v.getUint32(0, true) !== kind.length) throw new Error('snapshot does not match this world layout');
+  if (!surfEntryFits(b, kind.length)) throw new Error('snapshot does not match this world layout');
   const n = v.getUint32(4, true);
-  if (b.byteLength !== 8 + n * REC) throw new Error('snapshot does not match this world layout'); // a peer's snapshot is checked, not trusted
-  for (let i = 0, o = 8; i < n; i++, o += REC) if (v.getUint32(o, true) >= kind.length) throw new Error('snapshot does not match this world layout');
   for (let i = 0; i < l.n; i++) { const c = l.cells[i]; kind[c] = 0; life[c] = 0; heat[c] = 0; l.listed[c] = 0; }
   l.n = 0;
   for (let i = 0, o = 8; i < n; i++, o += REC) {

@@ -3,7 +3,7 @@
  * need the third. All three walk `buffers(world)`, so any new state array must be added there.
  */
 import { buffers, type World } from './world';
-import { decodeSurf, encodeSurf } from './surf-state';
+import { decodeSurf, encodeSurf, surfEntryFits } from './surf-state';
 
 /** One byte array per buffer, then the floor's live cells as the last (its length varies with what is lit; surf-state.ts). */
 export type Snapshot = Uint8Array[];
@@ -17,6 +17,7 @@ export function snapshot(w: World): Snapshot {
 export function restore(w: World, s: Snapshot): void {
   const bufs = buffers(w);
   if (bufs.length + 1 !== s.length) throw new Error('snapshot does not match this world layout');
+  if (!surfEntryFits(s[bufs.length], w.surf.kind.length)) throw new Error('snapshot does not match this world layout'); // before anything is written
   for (let i = 0; i < bufs.length; i++) bytesOf(bufs[i]).set(s[i]);
   decodeSurf(w, s[bufs.length]);
   w.events.length = 0;

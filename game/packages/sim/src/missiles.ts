@@ -12,8 +12,9 @@ import { batterWall } from './wallblow';
 import { guardMissile } from './guards';
 import { DT, KIND, MAX_MISSILES, MAX_SEATS, PF, alive, type World } from './world';
 import { flagsOf, hit, hitOpts, modId, type Payload, stored } from './payload';
-import { burstEvent, disc, nearest, zap } from './effects';
+import { burstEvent, disc, jumpTarget, zap } from './effects';
 import { floorDisc } from './surfaces';
+import { coolSteam } from './zones';
 import { arcTurn } from './stream-lanes';
 
 export function spawnMissile(w: World, src: number, p: Payload, dx: number, dy: number, type: number, scale: number, tx: number, ty: number, ox?: number, oy?: number): number {
@@ -51,6 +52,7 @@ export function tickMissiles(w: World): void {
     if (m.type[j] === 2 && m.flags[j] & PF.heal) seekHurt(w, j);
     if (m.type[j] === 2 && m.flags[j] & PF.arc) steerArc(w, j);
     m.x[j] += m.vx[j] * DT; m.y[j] += m.vy[j] * DT;
+    if (!(m.flags[j] & PF.heal) && (m.els[j * N_EL + EL.cold - 1] || m.els[j * N_EL + EL.ice - 1])) coolSteam(w, m.x[j], m.y[j], m.r[j]); // Cold through steam: drizzle
     const out = Math.abs(m.x[j]) > w.dims.w / 2 || Math.abs(m.y[j]) > w.dims.h / 2;
     const p = stored(m.els, j, m.flags[j], m.mod[j], m.look[j]);
     if (m.type[j] === 3) { // heal-stone: lands, bursts
@@ -97,7 +99,7 @@ export function tickMissiles(w: World): void {
         // The spear's javelin pins what it hits and frosts the ground there.
         if (m.flags[j] & PF.pin) { b.root[i] = Math.max(b.root[i], T(ARMS.pin)); floorDisc(w, m.x[j], m.y[j], ARMS.frostRadius, EL.cold); }
         if (p.mod === 'burst' && !splashes(w, j)) disc(w, p, m.owner[j], m.x[j], m.y[j], SHAPES.burstRadius, 0.4 * m.scale[j], i);
-        if (p.mod === 'chain') { const n2 = nearest(w, b.x[i], b.y[i], SHAPES.arcJump, [i, m.owner[j]], 0); if (n2 >= 0) zap(w, i, n2, p, 0.4 * m.scale[j]); }
+        if (p.mod === 'chain') { const n2 = jumpTarget(w, b.x[i], b.y[i], SHAPES.arcJump, [i, m.owner[j]], 0); if (n2 >= 0) zap(w, i, n2, p, 0.4 * m.scale[j]); }
         if (!m.pierce[j]) dead = true;
       }
     }

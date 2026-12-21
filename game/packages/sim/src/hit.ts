@@ -78,6 +78,20 @@ export function slabBlock(w: World, seat: number, d: number): number {
 }
 
 /**
+ * A general ward (Shield alone) softens a physical blow of `d` on seat `seat` by STRUCT.wardSoftens and pays for what it turned
+ * away, as for magic; returns what reaches the wearer. Any other ward (or none) leaves `d` as it is.
+ * why: design/2026-12-21-general-ward-softens-blows
+ */
+export function softenBlow(w: World, seat: number, d: number): number {
+  const s = w.seats;
+  if (d <= 0 || seat < 0 || seat >= MAX_SEATS || s.ward[seat] !== WARD.ward || !wardGeneral(w, seat)) return d;
+  const absorbed = d * STRUCT.wardSoftens;
+  if (s.wardBy[seat] >= 0) drainShield(w, s.wardBy[seat], CASTING.wardGeneral * absorbed);
+  else if ((s.wardHp[seat] -= absorbed) <= 0) s.ward[seat] = WARD.none;
+  return d - absorbed;
+}
+
+/**
  * Applies the payload in `els` (9 counts at slot `at`) to body `t`.
  * Returns the damage dealt (negative for healing), for events.
  */
@@ -127,10 +141,11 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   }
 
   // A ward resists the elements it was made with (stone armour: Earth, the physical, plus its coats); Arcane has no element to
-  // refuse, so it meets no ward (an Arcane coat resists its disruption instead, held.ts). Blows and arrows pass every ward
-  // (stone armour is the ward against them): only stone armour meets a physical hit. A general ward (Shield alone) softens every element a little.
+  // refuse, so it meets no ward (an Arcane coat resists its disruption instead, held.ts). Blows and arrows pass a specific ward
+  // (stone armour is the ward against them), but a general ward (Shield alone) softens every element and every blow a little.
+  // why: design/2026-12-21-general-ward-softens-blows
   const blowHit = physical || o.blow !== undefined || hitKind === HIT_KIND.melee;
-  const ward = tSeat >= 0 && !arcane && !(blowHit && s.ward[tSeat] === WARD.ward) ? s.ward[tSeat] : WARD.none;
+  const ward = tSeat >= 0 && !arcane && !(blowHit && s.ward[tSeat] === WARD.ward && !wardGeneral(w, tSeat)) ? s.ward[tSeat] : WARD.none;
   const general = ward === WARD.ward && wardGeneral(w, tSeat);
   let dmg = 0, absorbed = 0, fireD = 0, allD = 0; // Fire's share and the whole, for the burn pool
   const form = formOf(els, at);
@@ -210,7 +225,8 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     b.burn[t] = 0;
     // By rune, not by damage: each Cold rune fills the frost pool by chillPerRune, an Ice rune by a share of that, scaled
     // like the hit (a channel tick, a shard) and by the body's cold weakness or resistance. Only Water freezes.
-    const coldK = (arch?.coldMult ?? 1) * taken(w, t, RES.cold);
+    // a Cold-coated ward refuses the chill (Ice's or Cold's), and Ice's impact above is matter it can't refuse
+    const coldK = (arch?.coldMult ?? 1) * taken(w, t, RES.cold) / (ward === WARD.ward ? 1 + wardPoints(w, tSeat, EL.cold) : 1);
     addChill(w, t, (cold + ice * STATUS.iceChill) * STATUS.chillPerRune * o.scale * coldK * (o.axis ?? 1));
     if (wasWet) tryFreeze(w, t);
   }

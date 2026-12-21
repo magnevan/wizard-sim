@@ -1,6 +1,6 @@
 /* Spell tree, Proposal D: proposal C ("form × payload") with the element identities and the casting styles.
  * The game's rules since 2026-12-13 (synced by game/scripts/sync-rules.mjs; rules-c.js is the old set, kept for the Atlas).
- * Its text runs ahead of the sim: what is built so far, and the steps left, are docs/threads/spell-rules-d.md. Written down on 2026-11-28 from docs/world/elements.md, docs/ideas/casting-styles.md,
+ * Built in full (docs/threads/spell-rules-d.md); its player text got the plain-text pass (docs/presentation/game-text.md). Written down on 2026-11-28 from docs/world/elements.md, docs/ideas/casting-styles.md,
  * docs/explorations/2026-11-28-spell-ramifications.md and the spell pass (docs/explorations/2026-11-27-spell-pass.md).
  * Building it into the game is docs/threads/spell-rules-d.md. Audit: node tools/spell-atlas/audit-c.js rules-d.js
  *
@@ -186,9 +186,9 @@
     life: ['Regeneration', 'health slowly comes back to {w}, and only to {w}'],
     earth: ['Bulldoze', 'walking into enemies shoves them aside, and small ones fall over'],
     // D (the spell pass): Haste moves to pure Sigil on yourself; Sigil + Lightning is a Lightning aura.
-    lightning: ['Lightning aura', 'about every half second an arc jumps from {w} to the nearest enemy close by (the wettest first), and another to a friend right beside {w}'],
+    lightning: ['Lightning aura', 'about every half second an arc jumps from {w} to the wettest enemy close by, or the nearest, and another to a friend right beside {w}'],
     // D: opening yourself replaces the glass cannon (the user, 2026-11-28).
-    arcane: ['Opening', '{w} open to the deep field: {s} field runes regenerate faster, but {w} take more damage, the magic held on {w} is easier to disrupt, and no ward holds on {w} while it lasts'],
+    arcane: ['Opening', '{w} open to the deep field. {s} field runes regenerate faster, but {w} take more damage, the magic held on {w} is easier to disrupt, and no ward holds on {w} while it lasts'],
     steam: ['Steam veil', 'a scalding steam around {w} scalds enemies close by and hides {w} from enemies that aim'],
     ice: ['Spike aura', 'ice spikes jut around {w} and stab enemies close by, and friends right beside {w}. They chill a little and freeze anyone already wet, though not anyone wet from {s} own Mist aura'],
   };
@@ -204,15 +204,15 @@
   // With Earth, a ward element coats the stone armour: melee attackers get it.
   const WARD_COAT = { fire: 'catch fire', cold: 'are chilled', water: 'are soaked', arcane: 'take a burst', life: 'are healed', ice: 'are stabbed by ice spikes', steam: 'are scalded', lightning: 'are shocked' };
   // D (the spell pass): the Double is cut; pure Sigil on yourself (or the ally under the cursor) is Haste.
-  const HASTE = ['Haste', 'Faster movement and casting for {w} while it lasts. It holds a Binding.'];
+  const HASTE = ['Haste', '{w} move and cast faster while it lasts. It holds a Binding.'];
   const SELF_HIT = { // no Shield or Sigil: Magicka's self casts
     water: ['Douse', 'puts out flames and leaves {w} wet'],
     life: ['Heal', 'heals {w} at once'],
     cold: ['Chill', 'chills {w} and puts out flames'],
     lightning: ['Shock', 'shocks {w}, worse when wet'],
     // D: a plain dispel (the user, 2026-11-28): no sting, no regen. Opening yourself is the Arcane aura now.
-    arcane: ['Dispel', 'strips the magic held on {w} by amount, buffs and hostile effects alike (wards, auras, Haste, imbues); it doesn\'t dry {w} or put out flames'],
-    steam: ['Steam', 'scalds {w}, but the mist hides {w} from enemies that aim'],
+    arcane: ['Dispel', 'strips magic held on {w}, wards, auras, Haste, imbues and hostile effects alike, a little for each rune. It doesn\'t dry {w} or put out flames'],
+    steam: ['Steam', 'scalds {w}, and the mist hides {w} from enemies that aim'],
     earth: ['Bruise', 'hits {w} like a thrown rock, without knocking {w} down'],
     fire: ['Burn', 'sets {w} alight and dries {w} off'],
     ice: ['Impale', 'stabs {w} with ice and puts out flames, and freezes {w} solid if wet'],
@@ -225,62 +225,62 @@
   // What Sigil conjures, picked by its leading other element: the game's weapons (its hands.ts), used
   // with nothing queued: RMB Strike (hold for the Heavy), Shift+LMB the Special. The other elements ride on every blow.
   const WEAPON = {
-    earth: ['Stone maul', 'A slow, heavy hammer: every hit knocks down. Its Heavy is a fissure down one lane, knocking down all in it; its Special a Sweep round you.'],
-    arcane: ['Arcane wand', 'A wand that shoots light arcane bolts that disrupt a little; hold to charge a bolt that pierces. Its Special, Siphon, is held and draws on a target: aimed at someone holding magic, it disrupts that magic and turns what it strips into your regen; aimed at nothing, you stand rooted while your runes regenerate.'],
-    life: ['Healing hands', 'Your hands glow: a Strike heals whoever is in front of you. Hold for the Healing link, which heals the ally under the cursor while it holds; the held Special, Mend, heals the allies around you as you walk slowly.'],
-    lightning: ['Lightning whip', 'A long-reach whip that shocks. Its Heavy is a chain lash: the first target, then up to 3 more; its Special a Sweep round you.'],
-    water: ['Tide trident', 'A trident: a narrow, long thrust that shoves hard. Its Heavy is a wave slash rolling along the floor that shoves and soaks; its Special a Sweep round you.'],
-    fire: ['Flame sword', 'A blade that sets alight. Its Heavy is a rolling crescent of flame; its Special a Sweep round you.'],
-    cold: ['Frost spear', 'A long spear with a chilling thrust. Its Heavy is an impaling dash (frozen targets on the way shatter); its Special throws a javelin that pins and frosts.'],
+    earth: ['Stone maul', 'A slow, heavy hammer that knocks down everything it hits. Its Heavy splits the ground down one lane and knocks down all in it, and its Special is a Sweep round you.'],
+    arcane: ['Arcane wand', 'A wand that shoots light arcane bolts that disrupt a little. Hold to charge a bolt that pierces. Its Special, Siphon, is held: aimed at someone holding magic, it disrupts that magic and turns what it strips into your regen, and aimed at nothing, you stand rooted while your runes come back faster.'],
+    life: ['Healing hands', 'Your hands glow, and a Strike heals whoever is in front of you. Hold for the Healing link, which heals the ally under the cursor while you hold. The held Special, Mend, heals the allies around you as you walk slowly.'],
+    lightning: ['Lightning whip', 'A long whip that shocks. Its Heavy lashes the first target and chains on to up to 3 more, and its Special is a Sweep round you.'],
+    water: ['Tide trident', 'A trident with a long, narrow thrust that shoves hard. Its Heavy sends a wave rolling along the floor that shoves and soaks, and its Special is a Sweep round you.'],
+    fire: ['Flame sword', 'A blade that sets what it hits alight. Its Heavy sends a crescent of flame rolling forward, and its Special is a Sweep round you.'],
+    cold: ['Frost spear', 'A long spear with a chilling thrust. Its Heavy is an impaling dash that shatters frozen targets on the way, and its Special throws a javelin that pins and frosts.'],
   };
   // Ice conjures a bow: the second ranged weapon after the Arcane wand (the user: "another ranged design"). Ice's guard is Cold's Rime kite.
-  WEAPON.ice = ['Ice bow', 'A bow that looses quick icicles, the quickest shot of any weapon. Hold to draw a lance, one big icicle that pierces everyone in its line and grows the longer you draw. Its Special is Hail: an arrow lobbed at the cursor marks a circle, then icicles rain down on everyone inside it, allies too.'];
+  WEAPON.ice = ['Ice bow', 'A bow that looses quick icicles, the quickest shot of any weapon. Hold to draw a lance, one big icicle that pierces everyone in its line and grows the longer you draw. Its Special is Hail. An arrow lobbed at the cursor marks a circle, and icicles then rain down on everyone inside it, allies too.'];
   // D: Steam has no weapon or guard of its own yet; it conjures Water's, scalding (a placeholder until it gets its own).
-  WEAPON.steam = ['Steam trident', 'The Tide trident wreathed in steam: its thrusts scald instead of soaking, and its wave slash leaves a hiding mist. Its Special a Sweep round you.'];
+  WEAPON.steam = ['Steam trident', 'The Tide trident wreathed in steam. Its thrusts scald instead of soaking, its wave leaves a mist that hides you, and its Special is a Sweep round you.'];
   // D: pure Sigil conjures a plain blade (the user, 2026-11-28). Spell shaping (the sculpting wand) becomes a technique
   // unlocked in the campaign, outside the spell grid.
-  const PLAIN_BLADE = ['Plain blade', 'A conjured sword with no element: a Strike, a Heavy and a Sweep, physical hits only. The basic weapon, to learn the Weapon cast with.'];
+  const PLAIN_BLADE = ['Plain blade', 'A conjured sword with no element. It has a Strike, a Heavy and a Sweep, and all its hits are physical.'];
   // What Shield conjures, picked by its leading other element as a spell's form is (Life, Earth,
   // Ice, Arcane, Lightning, then the most of Water, Fire and Cold): the game's eight guards (its guards.ts),
   // used with nothing queued: hold Space to block, tap it as a hit lands to parry, Shift+RMB to Retreat.
   const GUARD = {
     // D: the plain guard, to learn the guard with (the user, 2026-11-28). Turning a shot back is the parry's timing skill.
-    none: ['Mirror buckler', 'A plain conjured shield: hold Space to block a narrow arc, and tap it as a shot lands to parry, which turns the shot back. Its Retreat is a quick backstep, and you block at full speed.'],
-    earth: ['Bulwark', 'A conjured tower shield: it blocks a wide arc, melee too, and a parry bashes the attacker down. Its Retreat is a shove step; nothing knocks you back while you carry it, but you walk slower.'],
-    fire: ['Ember targe', 'A burning shield: blocking burns melee attackers, and a parry sends a burst of flame. Its Retreat is a flame step that leaves a line of fire; you can\'t be chilled, frozen or set alight while you carry it.'],
-    cold: ['Rime kite', 'A shield of ice: blocking chills melee attackers, and a parry freezes them. Its Retreat is an ice slide; you never slip on ice while you carry it.'],
-    lightning: ['Spark ring', 'A ring of sparks, the weakest block: a parry discharges into the enemies near you. Its Retreat is a blink that leaves a spark; chain lightning skips you while you carry it.'],
-    water: ['Tide shield', 'A shield of water: blocking shoves and soaks attackers, and a parry sends a shoving wave. Its Retreat is a surge behind a wave; you can\'t burn while you carry it.'],
+    none: ['Mirror buckler', 'A plain conjured shield. Hold Space to block a narrow arc, and tap it as a shot lands to parry and send the shot back. Its Retreat is a quick backstep, and you block at full speed.'],
+    earth: ['Bulwark', 'A conjured tower shield that blocks a wide arc, melee too, and a parry bashes the attacker down. Its Retreat is a shove step. Nothing knocks you back while you carry it, but you walk slower.'],
+    fire: ['Ember targe', 'A burning shield. Blocking burns melee attackers, and a parry sends a burst of flame. Its Retreat is a flame step that leaves a line of fire. You can\'t be chilled, frozen or set alight while you carry it.'],
+    cold: ['Rime kite', 'A shield of ice. Blocking chills melee attackers, and a parry freezes them. Its Retreat is an ice slide, and you never slip on ice while you carry it.'],
+    lightning: ['Spark ring', 'A ring of sparks, the weakest block. A parry discharges into the enemies near you. Its Retreat is a blink that leaves a spark, and chain lightning skips you while you carry it.'],
+    water: ['Tide shield', 'A shield of water. Blocking shoves and soaks attackers, and a parry sends a shoving wave. Its Retreat is a surge behind a wave, and you can\'t burn while you carry it.'],
     // D: the anti-magic guard (the user, 2026-11-28): good against Arcane and magic, nothing special against blows.
-    arcane: ['Prism', 'The anti-magic guard, a capacitor: the only block that stops beams and sprays, it holds off Arcane and disruption, and it stores what it blocks as charge; lower it charged to fire the Lance, which carries Arcane. A parry returns the shot. Its Retreat phases you back through bodies, and allies\' beams and sprays don\'t hurt you.'],
-    life: ['Leaf aegis', 'A living shield: blocking heals the allies around you, and a parry is a burst heal. Its Retreat is a seed step that leaves a healing bloom; you heal slowly while you carry it.'],
+    arcane: ['Prism', 'A guard against magic. It is the only block that stops beams and sprays, it holds off Arcane and disruption, and it stores what it blocks as charge. Lower it charged to fire the Lance, which carries Arcane. A parry returns the shot. Its Retreat phases you back through bodies, and allies\' beams and sprays don\'t hurt you.'],
+    life: ['Leaf aegis', 'A living shield. Blocking heals the allies around you, and a parry is a burst heal. Its Retreat is a seed step that leaves a healing bloom, and you heal slowly while you carry it.'],
   };
   GUARD.ice = GUARD.cold;
-  GUARD.steam = ['Steam shield', 'The Tide shield as steam (a placeholder): blocking scalds attackers and a parry bursts into a hiding mist. Its Retreat is a surge behind a cloud; you can\'t burn while you carry it.'];
+  GUARD.steam = ['Steam shield', 'A shield of steam. Blocking scalds attackers and a parry bursts into a mist that hides you. Its Retreat is a surge behind a cloud, and you can\'t burn while you carry it.'];
   const SWING = { earth: 'Stone burst', arcane: 'Arcane burst', life: 'Healing burst', lightning: 'Shock burst', water: 'Water burst', fire: 'Fire burst', cold: 'Frost burst', ice: 'Ice burst', steam: 'Steam burst' };
   // the imbued burst: the staff imbued with the queue and released, as in Magicka
   // Earth's is a line through the ground, and Lightning's forks (the user, 2026-11-11); the others are a cone
   const SWING_TEXT = {
-    earth: 'A tremor runs through the ground in a straight line toward the cursor and hits whoever stands on it with every queued element at full power. The line reaches about 4.5 units, almost one more per extra rune, and up to twice as far the further out you aim. Aim at yourself for the Earthquake.',
+    earth: 'A tremor runs through the ground in a straight line toward the cursor and hits whoever stands on it with every queued element at full power. The line reaches about 4.5 units, almost one more per extra rune, and up to about three times as far the further out you aim. Aim at yourself for the Earthquake.',
     lightning: 'Bolts fork from your staff to the three nearest targets in front of you, plus one per extra Lightning. Each lands at once and jumps on to one more. It reaches about 4 units, a little more per extra rune, and further but narrower the further out you aim. Aim at yourself for the Discharge.',
   };
-  const swing = (f) => () => [SWING[f], (SWING_TEXT[f] ?? 'Your staff blasts every queued element in a cone toward the cursor, at full power. The cone reaches about 2.5 units, plus about 0.6 per extra rune, and up to twice as far, but narrower, the further out you aim. Aim at yourself for the ring.') + ' Add Sigil to conjure a weapon instead, or Shield for a guard.'];
+  const swing = (f) => () => [SWING[f], (SWING_TEXT[f] ?? 'Your staff blasts every queued element in a cone toward the cursor, at full power. The cone reaches about 2.5 units, plus about 0.6 per extra rune, and up to about three times as far, but narrower, the further out you aim. Aim at yourself for the ring.') + ' Add Sigil to conjure a weapon instead, or Shield for a guard.'];
   const glyphName = (o) => o.sub ? ELEMENTS[o.sub].name + ' ' : '';
   // D: every charged cast (the Rock, the Arcane ring and burst, the Ice bow's draw) works the same way (the user, 2026-11-28).
-  const CHARGE = 'Release early and it spends only the share you charged, refunding the rest; more runes take longer to charge fully, though not in proportion (about 0.4 s for one rune, 0.9 s for five). You walk slowly while you charge.';
+  const CHARGE = 'Let go early and it spends only the share you charged and gives back the rest. More runes take longer to charge fully, though not in proportion (about 0.4 s for one rune, 0.9 s for five). You walk slowly while you charge.';
   // D: shared texts for the walls and fields.
-  const STONE_NOTE = (p) => (p.has('life') ? ' Life makes it a hedge: it regrows its own strength, and Fire burns it fast.' : '')
-    + (p.has('arcane') ? ' Arcane charges it: magic that hits it (not blows or rocks) is stored, the wall glows as it fills, and when it breaks or is dismissed it bursts with what it stored, damaging and disrupting whoever is near.' : '')
-    + ' Stone is matter: Arcane can’t disrupt it.';
-  const FIELD_HOLD = 'Every blow on it drains your Concentration (a barrier pays about a quarter of what a ward does per point, since it takes every hit), and when Concentration runs dry it breaks piece by piece. Arcane drains it harder.';
-  const FIELD_COAT = 'Its coat is ammunition: enemies pressing on it or battering it are bitten by its elements, each bite spending some of the coat, and when the coat is spent it’s a plain barrier. While the coat lasts, each rune resists its own element (hits of it drain less), and your team’s shots through it carry it. An Arcane coat resists disruption and doesn’t bite. ' + FIELD_HOLD;
+  const STONE_NOTE = (p) => (p.has('life') ? ' Life makes it a hedge that regrows its own strength, and Fire burns it fast.' : '')
+    + (p.has('arcane') ? ' Arcane charges it. Magic that hits it (not blows or rocks) is stored and the wall glows as it fills. When it breaks or is dismissed it bursts with what it stored, damaging and disrupting whoever is near.' : '')
+    + ' Arcane can’t disrupt stone.';
+  const FIELD_HOLD = 'Every blow on it drains your Concentration, about a quarter of what a ward pays per point, and when Concentration runs dry it breaks piece by piece. Arcane drains it harder.';
+  const FIELD_COAT = 'Its coat is ammunition. Enemies pressing on it or battering it are bitten by its elements, each bite spends some of the coat, and when the coat is spent it\u2019s a plain barrier. While the coat lasts, each rune resists its own element, so hits of it drain less, and your team\u2019s shots through it carry it. An Arcane coat resists disruption and doesn\u2019t bite. ' + FIELD_HOLD;
 
   const CELLS = {
     shield: {
       // Force: a wave that sweeps forward. Area: a closed ring. Place: an arc around you, or a wall you draw.
       // Force: Blink (the user, 2026-11-11, moved from Sigil). With elements it leaves their Area spell where you stood.
       force: (p, o) => {
-        const how = 'You blink to the cursor, instantly: an escape or a gap-closer. It spends a lump of Concentration, so every blink spends what keeps your fields and wards up.';
+        const how = 'You blink to the cursor at once. It spends a lump of Concentration, so every blink takes from what keeps your fields and wards up.';
         if (!p.size) return ['Blink', how];
         const ring = plainTitle(o.lead, 'area', o.restQ);
         const steam = o.restQ.includes('water') && o.restQ.includes('fire');
@@ -288,17 +288,17 @@
       },
       // D: stone and ice are matter: a Binding, paid in their runes, never drained. Fields hold on Concentration.
       // An Arcane rune in stone makes a charged wall; Life in stone a living hedge (the user, 2026-11-28).
-      area: (p) => p.has('earth') ? [p.has('life') ? 'Ring of hedge' : p.has('arcane') ? 'Charged ring of stone' : 'Ring of stone', `A continuous ${p.has('life') ? 'living hedge' : 'rock wall'} rises in a closed ring around you, with no gaps. It holds a Binding.${STONE_NOTE(p)}`] : p.has('ice') ? ['Ring of ice', 'A closed ring of ice spikes rises around you: it blocks bodies and shots, and stabs whoever presses against it. Harder-hitting than stone but weaker, and fire melts it. It holds a Binding.'] : p.size ? ['Ring of coated fields', `A closed force field around you, coated in its elements. ${FIELD_COAT}`] : ['Ring of barriers', `A closed force field around you: enemies, their shots and their beams are kept out, while your team walks and shoots through. ${FIELD_HOLD}`],
+      area: (p) => p.has('earth') ? [p.has('life') ? 'Ring of hedge' : p.has('arcane') ? 'Charged ring of stone' : 'Ring of stone', `A ${p.has('life') ? 'living hedge' : 'rock wall'} rises in a closed ring around you, with no gaps. It holds a Binding.${STONE_NOTE(p)}`] : p.has('ice') ? ['Ring of ice', 'A closed ring of ice spikes rises around you. It blocks bodies and shots and stabs whoever presses against it. It hits harder than stone but is weaker, and fire melts it. It holds a Binding.'] : p.size ? ['Ring of coated fields', `A closed force field around you, coated in its elements. ${FIELD_COAT}`] : ['Ring of barriers', `A closed force field around you that keeps enemies, their shots and their beams out while your team walks and shoots through. ${FIELD_HOLD}`],
       place: (p, o) => {
         const what = p.has('earth') ? [p.has('life') ? 'living hedge' : p.has('arcane') ? 'charged rock wall' : 'rock wall', `Blocks bodies and shots, everyone\u2019s. It holds a Binding.${STONE_NOTE(p)}`, p.has('life') ? 'Hedge arc' : 'Stone arc']
-          : p.has('ice') ? ['ice wall', 'A spike barrier: it blocks bodies and shots like stone, but is weaker and stands about 15 seconds; fire melts it fast. Whoever presses against it is stabbed by its spikes. It holds a Binding.', 'Ice arc']
-          : p.size ? ['coated field', `A force field coated in its elements. It stops the other side; your team walks and shoots through it, and their shots and beams pick up its elements on the way out (a Fire field sets your partner\u2019s rock alight). ${FIELD_COAT}`, 'Coated arc'] : ['barrier', `A force field: it stops the other side, their bodies, shots and beams, and lets your team walk and shoot through. Nothing turns back: that\u2019s the parry\u2019s. ${FIELD_HOLD}`, 'Barrier arc'];
-        if (o.drag) return [`Drawn ${what[0]}`, `Hold at the cursor, drag, and let go: the ${what[0]} rises along the line you drew. Curve the drag and the wall bends with it${p.has('earth') ? ' (curl it round an enemy for a cage)' : ''}. ${what[1]}`];
-        return [what[2], `Let go without dragging: an arc of ${what[0]} rises around you, centred on you and facing the cursor, at a default length. The quick wall. ${what[1]} Drag before letting go to draw the wall instead.`];
+          : p.has('ice') ? ['ice wall', 'A spike barrier that blocks bodies and shots like stone but is weaker and stands about 15 seconds. Fire melts it fast, and whoever presses against it is stabbed by its spikes. It holds a Binding.', 'Ice arc']
+          : p.size ? ['coated field', `A force field coated in its elements. It stops the other side, while your team walks and shoots through it and their shots and beams pick up its elements on the way out. A Fire field sets your partner\u2019s rock alight. ${FIELD_COAT}`, 'Coated arc'] : ['barrier', `A force field that stops the other side, their bodies, shots and beams, and lets your team walk and shoot through. Nothing turns back except by a parry. ${FIELD_HOLD}`, 'Barrier arc'];
+        if (o.drag) return [`Drawn ${what[0]}`, `Hold at the cursor, drag, and let go, and the ${what[0]} rises along the line you drew. Curve the drag and the wall bends with it${p.has('earth') ? ', so curl it round an enemy for a cage' : ''}. ${what[1]}`];
+        return [what[2], `Let go without dragging and an arc of ${what[0]} rises around you, facing the cursor. ${what[1]} Drag before letting go to draw the wall instead.`];
       },
       conjure: (p, o) => {
         const [t, x] = GUARD[o.guard || 'none'];
-        const more = [...p].some((e) => e !== o.guard && e !== 'sigil') ? ` The other elements mix in their passives and resistances, and coat it${p.has('arcane') && o.guard !== 'arcane' ? ' (Arcane doesn’t bite: it adds resistance to Arcane and disruption)' : ''}.` : '';
+        const more = [...p].some((e) => e !== o.guard && e !== 'sigil') ? ` The other elements mix in their passives and resistances, and coat it${p.has('arcane') && o.guard !== 'arcane' ? ', though Arcane doesn’t bite and only adds resistance to Arcane and disruption' : ''}.` : '';
         return [t, `${x}${more} It holds a Binding until it breaks or you conjure another.`];
       },
     },
@@ -310,35 +310,35 @@
         // Blink moved to Shield; Sigil alone stores a spell (the user chose it, 2026-11-11: the stored spell of ideas/spell-preparation)
         // D (the spell pass): the Lens moves here and the stored spell is cut; Force with Sigil always plants a device.
         // The Lens is cut (the user, 2026-12-14): Sigil alone has no Force spell.
-        if (!o.sub) return [null, 'Sigil alone has no Force spell: nothing happens and the runes stay queued. Add an element and it plants a turret.'];
+        if (!o.sub) return [null, 'Sigil alone has no Force spell, so nothing happens and the runes stay queued. Add an element and it plants a turret.'];
         const shot = o.subTitle.force, target = o.sub === 'life' ? 'the nearest hurt ally' : 'the nearest enemy';
-        return [`${shot} turret`, `Hold Force to aim it: a device planted at the cursor when you let go. It casts the ${shot.toLowerCase()} by itself at ${target}, carrying all its elements. It holds a Binding, and each shot draws its elements from your rune pool, so it only stalls when you run dry of them, and picks up again as you regenerate. Release fires one big shot, drawing a full queue from your pool.`];
+        return [`${shot} turret`, `Hold Force to aim it, and let go to plant it at the cursor. It casts the ${shot.toLowerCase()} by itself at ${target}, carrying all its elements. It holds a Binding, and each shot draws its elements from your runes, so it stalls only when you run dry of them and picks up again as they come back. Release fires one big shot, drawing a full queue.`];
       },
       area: (p, o) => {
-        if (!o.sub) return ['Rune motes', 'Three motes circle you. Each time you cast, one mote is spent and gives back part of one rune of that spell (at most one mote per spell, never a whole rune). Rune-positive, but slow to set up, and it holds a Binding while it lasts.'];
+        if (!o.sub) return ['Rune motes', 'Three motes circle you. Each time you cast, one mote is spent and gives back part of one rune of that spell, never a whole rune. It is slow to set up and holds a Binding while it lasts.'];
         const name = o.sub === 'earth' ? 'Stone orbitals' : o.sub === 'life' ? (o.subLend ? `Healing orbitals (${LIFE_LEND[o.subLend][0].toLowerCase()})` : 'Healing orbitals') : `${ELEMENTS[o.sub].name} orbitals`;
         const hit = o.sub === 'life' ? 'heals the first hurt ally that comes close' : 'strikes the first enemy that comes close';
-        return [name, `Orbs circle you, one per element rune you cast into it: they are its ammo. Each one ${hit} and is spent; together they strike harder than the spell would once. Your ring is one device: it holds one Binding, and casting orbitals again adds orbs to it, up to 4 (what one full cast makes), for their elements alone. Release flings what is left at the cursor at once.`];
+        return [name, `Orbs circle you, one for each element rune you cast into it. Each one ${hit} and is spent, and together they strike harder than the spell would once. Your ring is one device that holds one Binding, and casting orbitals again adds orbs to it, up to 4, for their elements alone. Release flings what is left at the cursor at once.`];
       },
       place: (p, o) => {
         // D (the spell pass, proposed, the user leaning yes): pure Sigil placed away from you is a snare glyph.
-        if (!o.sub) return ['Snare glyph', 'A plain glyph on the ground at the cursor: whoever steps on it is held in place for a moment. It holds a Binding, with charges and a re-arm delay like other glyphs.'];
+        if (!o.sub) return ['Snare glyph', 'A plain glyph on the ground at the cursor that holds whoever steps on it in place for a moment. It holds a Binding, with charges and a re-arm delay like other glyphs.'];
         const as = ` as ${/^[aeiou]/i.test(o.subTitle.place) ? 'an' : 'a'} ${o.subTitle.place.toLowerCase()}`;
         const by = o.sub === 'life' ? 'an ally' : o.sub === 'arcane' ? 'something holding magic (a warded body, a caster, a device; plain bodies walk over it)' : 'an enemy';
         // D (the spell pass): glyphs get charges by payload runes, with a re-arm delay; Arcane glyphs wait for magic.
         const charges = ' It holds a Binding, and has one charge per element rune in it, re-arming after a moment between them.';
-        if (o.drag) return [cap(`${glyphName(o)}line glyph`), `Hold at the cursor, drag, and let go: a glyph written along the line. When ${by} crosses it, it goes off${as} along its whole length.${charges} Release sets it off at once.`];
+        if (o.drag) return [cap(`${glyphName(o)}line glyph`), `Hold at the cursor, drag, and let go to write a glyph along the line. When ${by} crosses it, it goes off${as} along its whole length.${charges} Release sets it off at once.`];
         return [cap(`${glyphName(o)}glyph`), `A glyph on the ground at the cursor. It arms after a moment and goes off${as} when ${by} steps on it.${charges} Release sets it off at once. Drag before letting go to write a line glyph.`];
       },
       conjure: (p, o) => {
         if (!o.sub) return [PLAIN_BLADE[0], `${PLAIN_BLADE[1]} It holds a Binding until it breaks or you conjure another.`];
         const [t, x] = WEAPON[o.sub];
-        return [t, `${x}${o.sub !== 'arcane' && p.has('arcane') ? ' Arcane in it makes it an anti-mage weapon: every blow disrupts a little.' : ''} It holds a Binding until it breaks or you conjure another.`];
+        return [t, `${x}${o.sub !== 'arcane' && p.has('arcane') ? ' Arcane in it makes every blow disrupt a little.' : ''} It holds a Binding until it breaks or you conjure another.`];
       },
     },
     earth: {
       // D: every charged cast spends only the share you charged and refunds the rest; more runes, a longer full charge (0.4 × √n s).
-      force: () => ['Rock', `Hold to charge, release to throw. ${CHARGE} A full charge pierces and carries the first body.`],
+      force: () => ['Rock', `Hold to charge and let go to throw. ${CHARGE} A full charge pierces and carries the first body.`],
       area: () => ['Earthquake', 'A shockwave ring that knocks everything around you down.'],
       place: () => ['Geyser', 'The ground at the cursor rumbles, then erupts.'],
       conjure: swing('earth'),
@@ -346,9 +346,9 @@
     arcane: {
       // D: Arcane concentrates: the beam, a charge and release on the ring and burst, a delayed blast.
       force: () => ['Arcane beam', 'A beam that lasts as long as you hold. It drains a field or ward more steadily than any other spell.'],
-      area: () => ['Arcane nova', `Hold, then release: a blast ring around you, as big and strong as you charged it. ${CHARGE}`],
-      place: () => ['Arcane blast', 'A delayed explosion at the cursor: the magic gathers, then goes off. Never a lingering effect.'],
-      conjure: (p, o) => { const [t, x] = swing('arcane')(); return [t, `${x} Arcane’s burst charges like its ring. ${CHARGE}`]; },
+      area: () => ['Arcane nova', `Hold, then let go for a blast ring around you, as big and strong as you charged it. ${CHARGE}`],
+      place: () => ['Arcane blast', 'A delayed explosion at the cursor. The magic gathers, then goes off, and nothing lingers.'],
+      conjure: (p, o) => { const [t, x] = swing('arcane')(); return [t, `${x} Hold to charge it like the ring. ${CHARGE}`]; },
     },
     life: {
       // o.lend: the element lending its shape (LIFE_LEND). Life heals whoever it touches;
@@ -363,14 +363,14 @@
         if (L === 'fire') return ['Healing spray', 'A cone of warm light that heals everyone in it, and dries and thaws them.'];
         return ['Life beam', 'A beam that heals whatever it touches, for as long as you hold.'];
       },
-      area: () => ['Healing ring', 'Heals everyone around you, enemies included (spell shaping, once unlocked, spares them).'],
-      place: () => ['Healing spring', 'A lingering patch at the cursor that heals whoever stands in it (spell shaping, once unlocked, spares enemies). Hold longer to make it last.'],
+      area: () => ['Healing ring', 'Heals everyone around you, enemies included. Spell shaping, once unlocked, spares them.'],
+      place: () => ['Healing spring', 'A lingering patch at the cursor that heals whoever stands in it. Hold longer to make it last. Spell shaping, once unlocked, spares enemies.'],
       // A one-off with some reach (the conjured Healing hands are the long-lasting, short-reach one).
       // Earth lends its line (the user, 2026-11-11: "some sort of healing thunder wave")
-      conjure: (p, o = {}) => o.lend === 'earth' ? ['Healing tremor', 'A wave of healing runs through the ground in a line in front of you, 4.5 units and more per extra rune: green light breaks from the crack and heals whoever stands on it, enemies too (spell shaping spares them).'] : ['Healing palm', 'Push your open hand forward: a pulse of healing reaches the ally a few steps in front of you. One cast, no weapon stays in your hand. For a long-lasting healer\'s touch, add Sigil (Healing hands).'],
+      conjure: (p, o = {}) => o.lend === 'earth' ? ['Healing tremor', 'A wave of healing runs through the ground in a line in front of you, 4.5 units long and longer with each extra rune. Green light breaks from the crack and heals whoever stands on it, enemies too. Spell shaping spares them.'] : ['Healing palm', 'A pulse of healing reaches the ally a few steps in front of you. Nothing stays in your hand. Add Sigil for Healing hands, a healer\'s touch that lasts.'],
     },
     lightning: {
-      force: () => ['Lightning arc', 'Chains between nearby targets, each jump to the wettest body in reach, then the nearest.'],
+      force: () => ['Lightning arc', 'An arc that chains between nearby targets, jumping to the wettest body in reach, then the nearest.'],
       area: () => ['Discharge', 'Lightning lashes out to everything near you.'],
       place: () => ['Lightning strike', 'A bolt strikes from above at the cursor. On water it runs through the whole surface.'],
       conjure: swing('lightning'),
@@ -396,16 +396,16 @@
     // Ice: a missile form, fast and spiky. A freezing spray was too strong, so Ice throws shards, not a cone.
     ice: {
       // the Shard stream (rules C, 2026-11-22, merged into D 2026-11-30); D keeps its own piercing shards (Ice is matter)
-      force: () => ['Shard stream', 'Hold Force to pour out a stream of jagged ice shards. Each bows out to one side and curves down onto the cursor, faster than any other missile. Every extra Ice fires them faster and in more lanes: two, four, six, then eight and ten. A shard stops at the first body, wall or shield it meets, so sweep the stream across a crowd. Each chills a little; enough of them freeze a wet target, and a frozen target shatters from a heavy hit.'],   // regular shards stop; empowered ones (the bow's full draw) pierce (the user, 2026-11-30)
+      force: () => ['Shard stream', 'Hold Force to pour out a stream of jagged ice shards. Each bows out to one side and curves down onto the cursor, faster than any other missile. Every extra Ice fires them faster and in more lanes, two, four, six, then eight and ten. A shard stops at the first body, wall or shield it meets, so sweep the stream across a crowd. Each chills a little, enough of them freeze a wet target, and a frozen target shatters from a heavy hit.'],   // regular shards stop; empowered ones (the bow's full draw) pierce (the user, 2026-11-30)
       area: () => ['Ice ring', 'A ring of ice spikes bursts from you. It hurts, chills a little, and freezes whoever was already wet.'],
       place: () => ['Caltrops', 'Ice spikes cover the ground at the cursor for about 10 seconds. They hurt nobody where they land, but whoever walks through them is stabbed with every step, so the further they walk the more it hurts, and standing still is safe. The spikes chill a little.'],
       conjure: swing('ice'),
     },
     // D: Steam is one rune, Water's gas state: a spray form that scalds and hides, never soaks or shoves.
     steam: {
-      force: () => ['Scalding spray', 'A cone of scalding steam: it scalds, and whoever it hits is hidden in the mist from enemies that aim.'],
-      area: () => ['Steam burst', 'A ring of scalding steam bursts from you and hangs a moment: it scalds, and hides you and whoever is near from enemies that aim.'],
-      place: () => ['Steam cloud', 'A cloud of scalding steam at the cursor for about 8 seconds: it scalds whoever stands in it and hides them. Enemies that aim can only fire where they last saw you; melee walks toward it. Cold through it condenses it into a soaking drizzle.'],
+      force: () => ['Scalding spray', 'A cone of scalding steam that scalds whoever it hits and hides them in the mist from enemies that aim.'],
+      area: () => ['Steam burst', 'A ring of scalding steam bursts from you and hangs a moment. It scalds, and it hides you and whoever is near from enemies that aim.'],
+      place: () => ['Steam cloud', 'A cloud of scalding steam at the cursor for about 8 seconds. It scalds whoever stands in it and hides them, so enemies that aim can only fire where they last saw you and melee walks toward that spot. Cold through it condenses it into a soaking drizzle.'],
       conjure: swing('steam'),
     },
   };
@@ -482,19 +482,17 @@
   }
 
   // 5. What a spell costs beyond its queue. Stuff costs once, energy costs upkeep, Sigil binds.
-  // Stuff (earth walls, Shield's conjured shields) is paid when cast and lasts until it
-  // breaks, capped by how much you can keep standing. Energy (pure or elemental Shield
-  // structures) costs regen debt while it works. Every Sigil spell binds one Sigil rune
-  // until it goes off, breaks or runs out: the Sigil pool is the device count (Shield is
-  // endurance, Sigil is count). Glyphs and orbitals are paid once; a turret draws each shot from the pool.
+  // Made things (stone and ice, guards, weapons, devices) hold a Binding until they go off, break or are dismissed: Bindings are
+  // the count (Shield's Concentration is endurance). Held fields and wards drain Concentration per hit. Glyphs and
+  // orbitals are paid once; a turret draws each shot from the runes.
   // D: the casting styles (docs/ideas/casting-styles.md). Who is still paying for it? Released (runes once, the world's
   // now), Concentration (held against pressure) or a Binding (a made thing). The resource follows what's made, not the key.
   const COST = {
-    binding: ['Binding', 'Holds one of your Bindings until it goes off, breaks or is dismissed, and the Binding comes back after a short cooldown; the runes in it are spent when you cast it. Your Bindings are how many things you can keep made. A turret also draws each shot\'s elements from your pool.'],
-    concentration: ['Concentration', 'Drains your Concentration while it stands, more for every hit it holds off (a ward about one point per point it absorbs, a specific ward a third of that, a barrier about a quarter). The elements in it are paid once at cast. When Concentration runs dry, the oldest gives way.'],
+    binding: ['Binding', 'Holds one of your Bindings until it goes off, breaks or is dismissed, and the Binding comes back after a short cooldown. The runes in it are spent when you cast it. Your Bindings are how many things you can keep made. A turret also draws each shot\'s elements from your runes.'],
+    concentration: ['Concentration', 'Drains your Concentration while it stands, and more for every hit it holds off; a barrier also takes a lump to raise. A ward costs about one point per point it absorbs, a specific ward a third of that and a barrier about a quarter. The elements in it are paid once, when you cast it. When Concentration runs dry, the oldest gives way.'],
     lump: ['Concentration, at once', 'Spends a lump of Concentration when cast.'],
     sustain: ['Sustain', 'Free for its natural duration (about 2.5 s). Keep holding and every rune in it costs upkeep from its own element\'s regen.'],
-    cast: ['Released', 'Paid once from your queue, when cast. Once it leaves your hands it\'s the world\'s: Arcane can\'t dispel it.'],
+    cast: ['Released', 'Paid once from your queue, when you cast it. Once it leaves your hands Arcane can\'t dispel it.'],
   };
   function cost(s, queue) {
     if (s.id === 'none') return null;
@@ -524,10 +522,10 @@
     if (form === 'shield') {
       if (e === 'life') return cast === 'force' ? 'Heals where you land: the partners you blink to, and you.' : 'Heals your team as they pass through or stand against it; never the enemies held at it.';
       if (cast === 'conjure') return `Whatever it blocks or bashes ${verb}.`;
-      if (cast === 'force') return `Left behind where you stood: whoever is caught there ${verb}.`;
-      if (e === 'earth' || e === 'ice') return `The material: ${e === 'earth' ? 'stone' : 'ice'}, matter that Arcane can\u2019t disrupt.`;
+      if (cast === 'force') return `It is left where you stood, and whoever is caught there ${verb}.`;
+      if (e === 'earth' || e === 'ice') return `Makes it ${e === 'earth' ? 'stone' : 'ice'}, which Arcane can\u2019t disrupt.`;
       if (e === 'arcane') return 'Resists Arcane and disruption with each rune; it doesn\u2019t bite.';
-      return `While its coat lasts, enemies pressing on it or battering it: each ${verb}, and each bite spends some of the coat. It resists ${ELEMENTS[e].name.toLowerCase()} more with each rune, and your team\u2019s shots and beams through it carry ${ELEMENTS[e].name.toLowerCase()} too.`;
+      return `While its coat lasts, each enemy pressing on it or battering it ${verb}, and each bite spends some of the coat. It resists ${ELEMENTS[e].name.toLowerCase()} more with each rune, and your team\u2019s shots and beams through it carry ${ELEMENTS[e].name.toLowerCase()} too.`;
     }
     if (form === 'sigil') {
       const lead = e === o.sub ? 'Sets the shape. ' : '';
@@ -553,8 +551,8 @@
         const coats = rest.filter((e) => e !== 'earth');
         out.title = (coats.length ? `Stone armour coated in ${list(coats.map(lo))}` : 'Stone armour') + (ally ? ' (tossed)' : '');
         out.text = coats.length
-          ? `Stone armour around ${w}, coated in ${list(coats.map(lo))}. It resists physical hits and ${list(coats.map(lo))}, and anyone who hits ${w} in melee gets the coating. Earth is the material, so the other elements coat it instead of adding resistances of their own. It holds a Binding: the ward against blows, which other wards let through.`
-          : `Stone armour around ${w}: it resists physical hits, the ward against blows that other wards let through. It holds a Binding. Add elements to coat it.`;
+          ? `Stone armour around ${w}, coated in ${list(coats.map(lo))}. It resists physical hits and ${list(coats.map(lo))}, and anyone who hits ${w} in melee gets the coating. The other elements coat it instead of adding resistances of their own. It is the ward against blows, which other wards let through, and it holds a Binding.`
+          : `Stone armour around ${w} that resists physical hits, which other wards let through. It holds a Binding. Add elements to coat it.`;
         out.payload = rest.map((e) => e === 'earth'
           ? { el: e, n: count(queue, e), trait: 'Stone', text: 'Resists physical hits.' }
           : e === 'life' ? { el: e, n: count(queue, e), trait: 'Mend', text: `The armour heals ${w} slowly while it holds, and never the attackers.` }
@@ -564,7 +562,7 @@
       out.title = (rest.includes('life') ? 'Mending ward' : 'Ward') + (ally ? ' (tossed)' : '');
       const res = rest.filter((e) => e !== 'life');
       // D: wards are general (Shield alone) or specific (with elements); none reflects; blows and arrows pass every ward.
-      out.text = rest.length ? `A specific ward: a shimmering skin around ${w}${res.length ? ` that resists ${list(res.map(lo))}` : ''}${rest.includes('life') ? `${res.length ? ', and' : ' that'} heals ${w} slowly while it holds` : ''}. Without Earth, each element is its own resistance, and each rune of it resists more (one 40 %, two 57 %, three 67 %). It runs on the caster\u2019s Concentration: what it holds off drains it, about a third as much per point as a general ward, and if Concentration runs dry it breaks. Blows and arrows pass through.` : `A general ward: a shimmering skin around ${w} that softens all magic a little. Everything it holds off drains the caster\u2019s Concentration in full, so it\u2019s the costly way to be safe from anything. Blows and arrows pass through, and nothing is turned back.`;
+      out.text = rest.length ? `A specific ward, a shimmering skin around ${w}${res.length ? ` that resists ${list(res.map(lo))}` : ''}${rest.includes('life') ? `${res.length ? ', and' : ' that'} heals ${w} slowly while it holds` : ''}. Each element is its own resistance, and each rune of it resists more (one 40 %, two 57 %, three 67 %). What it holds off drains the caster\u2019s Concentration, about a third as much per point as a general ward, and if Concentration runs dry it breaks. Blows and arrows pass through.` : `A general ward, a shimmering skin around ${w} that softens all magic, and goblin blows and arrows, a little. Everything it holds off drains the caster\u2019s Concentration in full, so it costs the most. Nothing is turned back.`;
       out.payload = rest.map((e) => e === 'life' ? { el: e, n: count(queue, e), trait: 'Mend', text: `Heals ${w} slowly while it holds.` } : { el: e, n: count(queue, e), trait: 'Resist', text: `Resist ${lo(e)}.` });
       return;
     }
@@ -592,7 +590,7 @@
         out.text = rest.length > 1 ? `Each element adds its own aura around ${w}, and each is weaker for the split.` : `${AURA[rest[0]][0]} on ${w}.`;
       }
       if (ally) out.title += ' (on ally)';
-      out.text += ' Auras work on whoever is close by; they don\'t strengthen spells. The ones that hurt reach friends too, but only the ones right beside you.';
+      out.text += ' Auras work on whoever is close by and don\'t strengthen spells. The ones that hurt reach friends too, but only those right beside you.';
       return;
     }
     out.id = 'elements/self'; out.form = null; out.formName = 'On yourself';
@@ -602,8 +600,8 @@
     out.mix = mixes.map((m) => ({ els: m.els, trait: m.trait, text: who(m.self, ally) }));
     out.title = uniq.map((e) => SELF_HIT[e][0]).join(' + ') + (ally ? ' (on ally)' : '');
     out.text = healing
-      ? `A heal: Life heals ${w}, and every other element in it builds up resistance to itself, fading after (the imbue), as any heal's elements do.`
-      : `Without Shield or Sigil the elements simply hit ${w}, as in Magicka. Water douses, Fire dries you off, Arcane dispels the magic held on ${w} and Steam hides ${w}; the rest are mostly mistakes. With Life in it, it's a heal instead.`;
+      ? `A heal. Life heals ${w}, and every other element in it gives resistance to itself that fades after a few seconds.`
+      : `Without Shield or Sigil the elements simply hit ${w}. Water douses, Fire dries you off, Arcane dispels the magic held on ${w} and Steam hides ${w}, and the rest are mostly mistakes. With Life in it, it\u2019s a heal instead.`;
   }
 
   // Liked leaves (gallery ★ / ?) and where they live in C. [name, mark, queue, cast, opts]

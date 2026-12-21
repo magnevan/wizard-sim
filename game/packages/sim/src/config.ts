@@ -189,7 +189,19 @@ export const COMBAT = {
 };
 
 /** How long floor surfaces last, in seconds. */
-export const SURFACE = { water: 20, ice: 16, fire: 12, /** frost damage a second that ice does to whoever stands on it (chill only) */ iceChill: 8 };
+export const SURFACE = {
+  water: 20, ice: 16, fire: 12,
+  /** frost damage a second that ice does to whoever stands on it (chill only) */
+  iceChill: 8,
+  /**
+   * Water's states across casts: a fire floor boiling a puddle leaves a steam cloud of this radius for steamLife s (a bit
+   * under a cast cloud's 8 s: the puddle was only a little water); cold through steam condenses it into a drizzle for
+   * drizzleLife s (a short rain: a quarter less than a cast rain's 7 s, so the cloud you spent is worth less than one you cast).
+   */
+  steamRadius: 2, steamLife: 6, drizzleLife: 5,
+  /** Fire on an ice wall leaves a puddle of this radius where it burns (a wall segment is about this wide). */
+  meltPuddle: 0.9,
+};
 
 export const STATUS = {
   // Durations lean toward Magicka's (it burns 5 s per stack, chills 10 s, freezes 4 s).
@@ -238,6 +250,11 @@ export const STATUS = {
   shatterMult: 2,
   /** Steam (Water + Fire in one spell): it never soaks and its water doesn't douse its own fire; its hits deal steamDamage of what they would, and the burn it lights steamBurn. Fire stays the damage element. */
   steamDamage: 0.8, steamBurn: 0.75,
+  /**
+   * What aims can't see in steam (veil.ts): an enemy that lost sight of its target walks to (and fires at) the spot it last saw
+   * them, and gives up once within veilForget u of it, still blind. 0.9 u: inside a melee reach, so it has plainly checked the spot.
+   */
+  veilForget: 0.9,
 };
 
 export const SHAPES = {
@@ -259,6 +276,8 @@ export const SHAPES = {
   /** Heals, judged by effective healing: the Life beam (hard to aim at allies, blockable); the Healing ring; the Healing palm (strictly close, so above the self-heal); each Chain heal zap (the easy, auto-aimed version, kept low). */
   lifeBeamPower: 1.5, healRingPower: 1.8, palmPower: 2.1, chainHealPower: 0.25,
   arcRange: 6, arcJump: 3.5, arcInterval: 0.2, arcJumps: 2, // jumps, plus one per extra lightning rune (Chain)
+  /** A Lightning jump counts a body as wet (and so preferred) from this much soak: a barely damp body at the edge of reach shouldn't beat a dry one beside you. why: code/2026-12-21-lightning-d */
+  arcWetPick: 0.25,
   /**
    * Every missile flies at this speed (a quick rock at 60 % of it), unless one has a reason to differ. Ice shards keep
    * their short reach.
@@ -364,9 +383,10 @@ export const SHAPES = {
    * The ring is the burst aimed at yourself: a Weapon cast released with the
    * cursor within selfAim (u) of you is the element's ring, and a Place there lands on you (Shield's ring, Sigil's orbitals
    * and motes). Further out the cone stretches: from stretchFrom to stretchTo (u of aim) its reach grows to farReach times
-   * and its half-angle shrinks to farHalf times, smoothly. Power per target stays.
+   * and its half-angle shrinks to farHalf times, smoothly. Power per target stays. farReach 3.2 (was 2) lets a far-aimed burst reach about
+   * 8 u, past the self-ring's 4.2 u nova reach; a close one is unchanged. why: code/2026-12-21-self-ring-and-burst-reach
    */
-  selfAim: 1, imbueStretchFrom: 2.5, imbueStretchTo: 9, imbueFarReach: 2, imbueFarHalf: 0.3,
+  selfAim: 1, imbueStretchFrom: 2.5, imbueStretchTo: 9, imbueFarReach: 3.2, imbueFarHalf: 0.3,
   /** A Fire ring's or burst's direct hit, times Fire's table damage (which is set for a spray's per-second rate). */
   fireBlast: 2,
   /** Ice's ring and burst, so the close cast beats the shards. */
@@ -441,8 +461,9 @@ export const STRUCT = {
   /** The quick Shield arc (Place, no drag) stands where the cursor is, centred on you: arcLen u long at any distance (so far
    * off it's nearly straight), never nearer than arcMin. A Shield Place pressed within arcZone of you is the arc (or the
    * ring) to the end; pressed further out, a first move within arcRadial (the sine of its angle off straight toward or
-   * away from you: 0.5 is 30°) is the arc, any other a line (cast.ts tickSeat). */
-  arcLen: 3.9, arcMin: 1.5, arcZone: 3, arcRadial: 0.5, arcSegs: 5, ringRadius: 1.5, ringSegs: 8, drawnSeg: 1.2,
+   * away from you: 0.5 is 30°) is the arc, any other a line (cast.ts tickSeat). arcMin and ringRadius are 3 u so a wall round you stands clear of you; ringSegs 16
+   * keeps a segment about 1.2 u long, so the ring has no gaps. why: code/2026-12-21-self-ring-and-burst-reach */
+  arcLen: 3.9, arcMin: 3, arcZone: 3, arcRadial: 0.5, arcSegs: 5, ringRadius: 3, ringSegs: 16, drawnSeg: 1.2,
   /** Rock walls stand this long (s), plus rockLifePerEarth per extra Earth, crumbling over the last rockCrumble s. */
   rockLife: 25, rockLifePerEarth: 5, rockCrumble: 3,
   /** Ice walls (Shield + Ice): a spike barrier, weaker and shorter-lived than rock, that stabs whoever presses against it
@@ -498,6 +519,8 @@ export const STRUCT = {
   /** All the orbs one orbital cast makes strike this many times its spell between them (Discharge's 1.6); your ring holds at most orbitMax orbs, and holds one Binding. */
   orbitPower: 1.6, orbitMax: 4, // what one full cast (Sigil + 4) makes: feeding the ring refills it, it never banks more than a cast could
   auraTime: 12, auraRadius: 2.5,
+  /** The Steam veil (Sigil + Water + Fire on yourself): each half second a scalding hit on enemies in auraRadius, at this scale per Steam rune: as hard as Fire's aura burn (burnAura 3 over 1.5 s), but the Water's soak is gone. */
+  steamAura: 0.25,
   /**
    * Damaging auras (Fire, Spike, Lightning) hit friends too, within this share of auraRadius (1.25 u: a partner at your shoulder
    * is caught, one two steps off is clear). Chilling, soaking, shoving and healing auras are unchanged. A first pass.

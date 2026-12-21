@@ -24,7 +24,7 @@ import { burstEvent, disc } from './effects';
 import { spawnMissile } from './missiles';
 import { stored, type Payload } from './payload';
 import { angleDiff, len } from './geom';
-import { HIT_KIND, addKnock, applyHit, ignite, setHitKind, slabBlock } from './hit';
+import { HIT_KIND, addKnock, applyHit, ignite, setHitKind, slabBlock, softenBlow } from './hit';
 import { atBarrier, cutOff, enemyWall, steer } from './nav';
 import { guardMelee, unburnable } from './guards';
 import { keepOut } from './body-ticks';
@@ -36,6 +36,7 @@ import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { EV, AI, KIND, MAX_SEATS, PU, STATUS_BIT, TEAM, WARD, stackOf, type World } from './world';
 import { possessed } from './possess';
 import { ORDER } from './director';
+import { aimSpot, hiddenFrom, veilWork } from './veil';
 
 const TRACK_SHARE = 0.55;
 const COVER_DIST = 2.2;
@@ -73,7 +74,10 @@ function nearestPrey(w: World, i: number): number {
   let best = -1, bd = b.kind[i] === KIND.ally ? ARCHETYPES[b.arch[i]].sight ?? 0 : Infinity;
   for (let s = 0; s < b.kind.length; s++) {
     if (s === i || !isPrey(w, i, s)) continue;
-    const d = len(b.x[s] - b.x[i], b.y[s] - b.y[i]);
+    // steam: a hidden one counts only where this enemy last saw it (veil.ts)
+    const lost = hiddenFrom(w, i, s);
+    if (lost && b.seenT[i] !== s) continue;
+    const d = lost ? len(b.seenX[i] - b.x[i], b.seenY[i] - b.y[i]) : len(b.x[s] - b.x[i], b.y[s] - b.y[i]);
     if (d < bd) { bd = d; best = s; }
   }
   return best;
@@ -122,6 +126,7 @@ function strike(w: World, src: number, t: number, dmg: number, knock: number, dx
     if (any) applyHit(w, src, coat, 0, { scale: 0.5, heal: false, scald: false, freeze: false, source: t, dirX: -dx, dirY: -dy, push: 0 });
     if (d <= 0) { w.events.push({ tick: w.clock[0], kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' }); return; }
   }
+  d = softenBlow(w, t, d); // a general ward softens the blow
   b.hp[t] -= d;
   b.lastHit[t] = w.clock[0];
   // an ally's blow is what an enemy dies of: plain, physical, along the blow (the view picks the death from these)
@@ -133,6 +138,7 @@ function strike(w: World, src: number, t: number, dmg: number, knock: number, dx
 
 export function tickEnemies(w: World): void {
   const b = w.bodies, modeRules = w.mode.enemies; // the mode's say in what they do (mode.ts EnemyRules)
+  veilWork(w);
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
     if (b.kind[i] !== KIND.enemy && b.kind[i] !== KIND.ally) continue;
     const a = ARCHETYPES[b.arch[i]], ally = b.kind[i] === KIND.ally, g = b.grp[i], order = g >= 0 ? w.dir.order[g] : ORDER.none;
@@ -163,6 +169,10 @@ export function tickEnemies(w: World): void {
       t = order ? orderTarget(w, i, g, order) : rules?.target?.(w, i) ?? -1; // the order's pick, or the mode's (the battery: your own lane's defence)
       if (t < 0) t = nearestPrey(w, i);
     }
+    // what it aims at: the target where it is, or where it last saw it when steam hides it (veil.ts)
+    let spot = t >= 0 ? aimSpot(w, i, t) : null;
+    if (t >= 0 && !spot) { t = nearestPrey(w, i); spot = t >= 0 ? aimSpot(w, i, t) : null; }
+    if (!spot) { if (b.ai[i] === AI.windup) setAi(w, i, AI.approach); t = -1; }
     b.target[i] = t;
     if (t < 0) {
       const post = ally ? modeRules?.allyPost?.(w, i) : undefined;
@@ -170,22 +180,23 @@ export function tickEnemies(w: World): void {
       else if (ally && b.ai[i] !== AI.approach && (b.ai[i] !== AI.cooldown || b.aiT[i] >= T(a.cooldown))) setAi(w, i, AI.approach);
       continue;
     }
-    const dx = b.x[t] - b.x[i], dy = b.y[t] - b.y[i], d = len(dx, dy), gap = d - b.r[i] - keepOut(w, t); // to the slabs, under stone armour
+    const [sx, sy, live] = spot!;
+    const dx = sx - b.x[i], dy = sy - b.y[i], d = len(dx, dy), gap = d - b.r[i] - keepOut(w, t); // to the slabs, under stone armour
     turnToward(w, i, atan2Turns(dy, dx));
     const speed = a.speed * b.speedMult[i] * chillPace(b.chill[i]);
 
     if (b.ai[i] === AI.approach) {
-      move(w, i, approachSpot(w, i, t), t, speed);
+      move(w, i, approachSpot(w, i, t, sx, sy), live ? t : -1, speed); // blind, it walks straight at the spot: no path field to the wizard
       const ranged = a.attack === ATTACK.bolt || a.attack === ATTACK.grab;
       // Walled off with no way round: a wall it's pressed against is what it attacks.
       const ready = ranged ? d <= (a.attack === ATTACK.bolt ? rules?.shotRange?.(w, i) ?? a.reach : a.reach) && b.aiT[i] > T(0.4) : gap <= a.reach || ((cutOff(w, i, t) || atBarrier(w, i, t)) && wallInReach(w, i, a.reach + 0.45) >= 0); // walled off, or its way is through a barrier
-      if (ready) { setAi(w, i, AI.windup); b.lockX[i] = b.x[t]; b.lockY[i] = b.y[t]; }
+      if (ready) { setAi(w, i, AI.windup); b.lockX[i] = sx; b.lockY[i] = sy; }
     } else if (b.ai[i] === AI.windup) {
-      if ((a.attack === ATTACK.bolt || a.attack === ATTACK.grab) && b.aiT[i] < T(a.windup * TRACK_SHARE)) { b.lockX[i] = b.x[t]; b.lockY[i] = b.y[t]; }
-      if (b.aiT[i] >= T(a.windup)) attack(w, i, t, gap);
+      if ((a.attack === ATTACK.bolt || a.attack === ATTACK.grab) && b.aiT[i] < T(a.windup * TRACK_SHARE)) { b.lockX[i] = sx; b.lockY[i] = sy; }
+      if (b.aiT[i] >= T(a.windup)) attack(w, i, t);
     } else if (b.ai[i] === AI.cooldown) {
-      if (a.attack === ATTACK.bolt) move(w, i, approachSpot(w, i, t), t, speed);
-      else move(w, i, [b.x[t], b.y[t]], t, speed * 0.3);
+      if (a.attack === ATTACK.bolt) move(w, i, approachSpot(w, i, t, sx, sy), live ? t : -1, speed);
+      else move(w, i, [sx, sy], live ? t : -1, speed * 0.3);
       if (b.aiT[i] >= T(a.cooldown)) setAi(w, i, AI.approach);
     }
   }
@@ -239,9 +250,9 @@ function move(w: World, i: number, [tx, ty]: [number, number], seat: number, spe
 }
 
 /** Where to walk. Archers hide behind the nearest brute or shieldbearer, else keep their distance. */
-function approachSpot(w: World, i: number, t: number): [number, number] {
+function approachSpot(w: World, i: number, t: number, tx: number, ty: number): [number, number] {
   const b = w.bodies, a = ARCHETYPES[b.arch[i]];
-  if (a.attack !== ATTACK.bolt) return [b.x[t], b.y[t]];
+  if (a.attack !== ATTACK.bolt) return [tx, ty];
   const off = w.mode.enemies?.standoff?.(w, i, t); // the mode's (the battery: past a defence's flamethrower, where Place reaches them)
   if (off) return off;
   let front = -1, fd = Infinity;
@@ -251,11 +262,11 @@ function approachSpot(w: World, i: number, t: number): [number, number] {
     if (d < fd) { fd = d; front = j; }
   }
   if (front >= 0) {
-    const fx = b.x[front] - b.x[t], fy = b.y[front] - b.y[t], fl = len(fx, fy) || 1;
+    const fx = b.x[front] - tx, fy = b.y[front] - ty, fl = len(fx, fy) || 1;
     return [b.x[front] + (fx / fl) * (COVER_DIST + b.r[front]), b.y[front] + (fy / fl) * (COVER_DIST + b.r[front])];
   }
-  const ax = b.x[i] - b.x[t], ay = b.y[i] - b.y[t], al = len(ax, ay) || 1;
-  return [b.x[t] + (ax / al) * a.bolt!.keepAway, b.y[t] + (ay / al) * a.bolt!.keepAway];
+  const ax = b.x[i] - tx, ay = b.y[i] - ty, al = len(ax, ay) || 1;
+  return [tx + (ax / al) * a.bolt!.keepAway, ty + (ay / al) * a.bolt!.keepAway];
 }
 
 /**
@@ -278,13 +289,13 @@ function wallInReach(w: World, i: number, reach: number): number {
   return best;
 }
 
-function attack(w: World, i: number, t: number, gap: number): void {
+function attack(w: World, i: number, t: number): void {
   const b = w.bodies, a = ARCHETYPES[b.arch[i]];
   const dmg = a.damage * b.dmgMult[i];
   if (a.attack === ATTACK.melee) {
     const dx = b.x[t] - b.x[i], dy = b.y[t] - b.y[i], d = len(dx, dy) || 1;
     const inFront = Math.abs(angleDiff(atan2Turns(dy, dx), b.face[i])) < 0.19;
-    if (gap <= a.reach + 0.45 && inFront) strike(w, i, t, dmg, a.knockback, dx / d, dy / d, !!a.hitBurn);
+    if (len(dx, dy) - b.r[i] - keepOut(w, t) <= a.reach + 0.45 && inFront) strike(w, i, t, dmg, a.knockback, dx / d, dy / d, !!a.hitBurn);
     else if (cutOff(w, i, t) || atBarrier(w, i, t)) { const k = wallInReach(w, i, a.reach + 0.45); if (k >= 0) batterWall(w, k, dmg, 0, b.x[i], b.y[i], 0, i, 0); }
   } else if (a.attack === ATTACK.slam) {
     // the fists hit the ground just ahead; the shockwave rolls out from there (slamWave, during the cooldown)

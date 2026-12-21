@@ -80,6 +80,7 @@ const CONTROLS: [string, string][] = [
   ['D-up, D-left/right', 'What your runes do; pick the preview'],
   ['', 'Other'],
   ['1 8', 'Practice ground, courtyard'],
+  ['M', 'Map (click to go there, offline)'],
   ['F1', 'What your runes do (Shift+F1: numbers)'],
   ['F2 F3 F4', 'Tuning, tools, stats panels'],
   ['F7', 'Frame profiler (where the time goes)'],
@@ -327,6 +328,14 @@ export class EscMenu {
     }
     // Settings
     return this.host.settings.map((s) => ({ item: { label: s.label, blurb: s.blurb, tag: `< ${s.value()} >`, tagCol: COL.gold, enabled: true, adjustable: true, adjust: (by) => s.adjust(by), act: () => s.adjust(1) } }));
+  }
+
+  /** Opens the rebind screen straight from play (the HUD's rune keyboard); closing it goes back to the game, not the menu. */
+  rebindRunes(): void {
+    if (this.open) return;
+    this.show('Controls');
+    this.rebind.open(() => this.hide());
+    this.cvs.style.display = 'none';
   }
 
   /** Swaps the menu for the rebind screen; closing it brings the menu back on Controls. */

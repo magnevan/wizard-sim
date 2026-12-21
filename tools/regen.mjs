@@ -16,7 +16,7 @@
 //                                            -> world/kit-<scene>.json, content/generated/layouts/<scene>-stones.json,
 //                                               content/generated/rooms/<scene>.room.json (when the scene has a room);
 //                                            scenes with only a committed stone layout (yard, start, battery) are laid the same way
-//   5. npm run content:build (in game/)     -> packages/sim/src/rooms.gen.ts
+//   5. npm run content:build (in game/)     -> packages/sim/src/rooms.gen.ts, rooms/*.gen.ts
 //   6. tools/docs-check/decisions.mjs       -> docs/decisions/README.md (below its marker)
 // Needs Python with shapely, numpy, scipy and Pillow (stone layouts use the last two). A full run takes about 5 min.
 // why: code/2026-12-21-regen-after-merge

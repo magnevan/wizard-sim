@@ -33,6 +33,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Spell grammar and elements
 
+- 2026-12-21 · [A plain Shield ward on yourself softens goblin blows and arrows too, by a quarter](design/2026-12-21-general-ward-softens-blows.md)
 - 2026-12-14 · [The Lens is cut: Sigil alone on Force is no spell](design/2026-12-14-lens-cut.md)
 - 2026-12-13 · [Rule set D's Sigil part is built ahead of the rest](design/2026-12-13-sigil-part-of-d.md)
 - 2026-12-10 · [A beam carrying Lightning jumps on to a nearby enemy](design/2026-12-10-beam-lightning-chains.md)
@@ -110,8 +111,13 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-21 · [Arcane in devices and gear: the dormant glyph, Siphon, the Prism, Arcane weapons and guards](code/2026-12-21-arcane-gear.md)
 - 2026-12-21 · [Concentration and Bindings are derived from what stands, not stored as pools](code/2026-12-21-concentration-and-bindings.md)
 - 2026-12-21 · [Disruption: Arcane acts on held magic by amounts, and Expose is gone](code/2026-12-21-disruption.md)
+- 2026-12-21 · [Lightning in rule set D: one jump picker, the wettest then the nearest](code/2026-12-21-lightning-d.md)
+- 2026-12-21 · [A room's layout is its own module, fetched when the room is entered](code/2026-12-21-rooms-load-on-entry.md)
+- 2026-12-21 · [Self rings stand twice as far out; the burst stretches further](code/2026-12-21-self-ring-and-burst-reach.md)
 - 2026-12-21 · [The Shield rework: general and specific wards, coats as ammunition, the charged wall, the hedge](code/2026-12-21-shield-rework.md)
+- 2026-12-21 · [The floor's surfaces are a list of live cells, saved sparsely](code/2026-12-21-sparse-surfaces.md)
 - 2026-12-21 · [The spell pass in the game: swapped Shift casts, friendly auras, the plain blade, spell shaping as a technique](code/2026-12-21-spell-pass-d.md)
+- 2026-12-21 · [Water's states: ice is matter, steam hides, water moves between states](code/2026-12-21-water-states.md)
 - 2026-12-21 · [What each thing costs: rates per kind, and matter holds a Binding](code/2026-12-21-what-each-thing-costs.md)
 - 2026-12-19 · [Shield endpoints identify an open battery](code/2026-12-19-lotus.md)
 - 2026-12-18 · [Allies are their own body kind on the wizards' team, driven by the enemies' AI](code/2026-12-18-ally-bodies.md)
@@ -127,6 +133,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### 3D view
 
 - 2026-12-21 · [Counting the work that grows with the map, and holding it](code/2026-12-21-perf-work-gate.md)
+- 2026-12-21 · [Stone-armour slabs: loose spacing, still when engaged, grain pinned to the slab](code/2026-12-21-slab-spacing.md)
 - 2026-12-20 · [Building meshing is made faster, not baked at content-build time](code/2026-12-20-building-mesh-speed.md)
 - 2026-12-20 · [Program keys leave out what is only a uniform (a floor's texture size, a stone's rim)](code/2026-12-20-floor-program-key.md)
 - 2026-12-20 · [Each load times its own stages, from start to the first frame with nothing left to wait for](code/2026-12-20-load-timing.md)
@@ -254,6 +261,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Client and UI
 
+- 2026-12-21 · [HUD delta cues, Binding order and the HUD's rebind entry](code/2026-12-21-hud-delta-cues.md)
 - 2026-12-21 · [The painted HUD is DOM over the view, and rune keys are a client-side map](code/2026-12-21-painted-hud-dom.md)
 - 2026-12-20 · [A bare address opens a dev landing page; the game loads only when the URL names something](code/2026-12-20-bare-url-landing-page.md)
 - 2026-12-12 · [The report box's stand-in keeps what is typed while the box loads](code/2026-12-12-report-type-ahead.md)
@@ -297,6 +305,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Tools, checks and tests
 
 - 2026-12-21 · [Generated files are kept as-is in a merge and rebuilt by one command](code/2026-12-21-regen-after-merge.md)
+- 2026-12-21 · [The warm render server drops the old page before a reload and survives a crashed page](code/2026-12-21-warm-render-reload.md)
 - 2026-12-17 · [One draw per still](code/2026-12-17-one-draw-stills.md)
 - 2026-12-17 · [Warm render server, two-draw stills, draft and subset renders](code/2026-12-17-warm-render-server.md)
 - 2026-12-16 · [Keeping the laptop's disk from filling: slim worktrees, no saved renders, render slots, gc by hand](code/2026-12-16-disk-budget.md)

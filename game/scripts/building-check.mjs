@@ -38,6 +38,13 @@ try {
   await page.waitForFunction('window.__ready === true', { timeout: 180000 });
   const B = (js) => page.evaluate(`(() => { const b = window.__building; return ${js}; })()`);
   const settle = () => new Promise((r) => setTimeout(r, 800));
+  // a click inside the inspector panel: its sticky bottom bar (Duplicate / Delete) covers buttons scrolled near the bottom, and puppeteer then presses the bar without an error, so centre the target first; the panel also redraws, which can swap the node between finding and pressing it ("Node is detached"), so wait for the redraw and press once more
+  const click = async (sel) => {
+    for (let tries = 0; ; tries++) {
+      try { await page.waitForSelector(sel, { timeout: 10000 }); await page.$eval(sel, (el) => el.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.click(sel); return; }
+      catch (e) { if (tries >= 2 || !/detached|not clickable|not visible/i.test(String(e))) throw e; await settle(); }
+    }
+  };
   const drag = async (from, to) => { await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, { steps: 4 }); await page.mouse.move(...to, { steps: 4 }); await page.mouse.up(); await settle(); };
   const volume = (id) => B(`b.doc().volumes.find((v) => v.id === ${JSON.stringify(id)})`);
 
@@ -161,7 +168,10 @@ try {
   await page.select('#st-style', '+'); await settle();
   const styled = await B('b.doc()');
   ok(styled.styles?.['wing stone']?.courses?.length === 1 && styled.volumes.find((v) => v.id === 'v2').style === 'wing stone' && !styled.volumes.find((v) => v.id === 'v2').courses, 'Save as a new style moves the stonework into a named style');
-  await page.keyboard.down('Shift'); await page.click('#lists [data-id="v1"]'); await page.keyboard.up('Shift'); await settle();
+  await settle();
+  await page.keyboard.down('Shift');
+  try { await click('#lists [data-id="v1"]'); } finally { await page.keyboard.up('Shift'); }
+  await settle();
   await page.select('#st-style', 'wing stone'); await settle();
   ok((await volume('v1')).style === 'wing stone', 'a second volume wears the style');
   await page.click('[data-addc="cornice"]'); await settle();
@@ -203,8 +213,9 @@ try {
   ok(!(await volume('v2')).colonnade, 'and unticking it makes the walls solid again');
   // copy and paste
   const had = await B('b.doc().styles["wing stone"].courses.length');
-  await page.click('.stone[data-c] [data-act="copy"]'); await settle();
-  await page.click('.sec:not(.roofsec) [data-paste]'); await settle();
+  await click('.stone[data-c] [data-act="copy"]'); await settle();
+  await page.waitForSelector('.sec:not(.roofsec) [data-paste]', { timeout: 10000 }).catch(async () => { throw new Error(`no [data-paste] after Copy: clip ${await page.evaluate(() => localStorage.getItem('building.clip'))}, sections ${await page.$$eval('#inspect .sec', (s) => s.map((x) => x.querySelector('h4')?.textContent))}`); });
+  await click('.sec:not(.roofsec) [data-paste]'); await settle();
   const pasted = await B('b.doc().styles["wing stone"].courses');
   ok(pasted.length === had + 1 && pasted.at(-1).profile === pasted[0].profile && pasted.at(-1).id !== pasted[0].id, 'a copied course pastes as a new course with its own id');
   await page.click('#v-rcopy'); await settle();

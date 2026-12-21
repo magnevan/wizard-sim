@@ -5,7 +5,7 @@
  * is unpacked with a cap, so a gzip bomb stops at MAX_SNAP_BYTES instead of filling the page's memory.
  */
 import type { Gone } from '@wizard-sim/net';
-import { INPUT_BYTES, type PartyState, type Snapshot } from '@wizard-sim/sim';
+import { INPUT_BYTES, surfEntryFits, type PartyState, type Snapshot } from '@wizard-sim/sim';
 import { fromB64, toB64 } from './bus';
 
 export interface HostMsg { t: 'host'; match: string; name: string; version: number; build?: string; maps: number; tuning: number; room: string; players: string[]; rejoin?: boolean }
@@ -158,4 +158,6 @@ export async function unpackSnap(b64: string, cap = MAX_SNAP_BYTES): Promise<Sna
 }
 
 /** Does a snapshot fit a world whose own snapshot is `like` (same buffers, same sizes)? */
-export const snapFits = (s: Snapshot, like: Snapshot): boolean => s.length === like.length && s.every((b, i) => b.byteLength === like[i].byteLength);
+export const snapFits = (s: Snapshot, like: Snapshot): boolean => s.length === like.length && s.every((b, i) => i === s.length - 1
+  ? surfEntryFits(b, new DataView(like[i].buffer, like[i].byteOffset, like[i].byteLength).getUint32(0, true)) // the live floor cells: its length varies, so it is checked whole
+  : b.byteLength === like[i].byteLength);

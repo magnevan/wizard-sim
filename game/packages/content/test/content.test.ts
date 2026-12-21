@@ -4,7 +4,7 @@
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BODY, CELL, CONTENT_HASH, KIND, NO_INPUT, N_ALTARS, ROOM_HASH, ROOMS, STRUCT, createTerrain, createWorld, firstCliff, isPropWall, roomHash as simRoomHash, snapshot, step } from '@wizard-sim/sim';
 import * as C from '../src/index.mjs';
@@ -15,6 +15,7 @@ function scratch() {
   const dir = mkdtempSync(join(tmpdir(), 'wizard-maps-'));
   cpSync(join(C.CONTENT, 'maps'), join(dir, 'maps'), { recursive: true });
   const gen = join(dir, 'rooms.gen.ts');
+  cpSync(join(dirname(C.GEN_OUT), 'rooms'), join(dir, 'rooms'), { recursive: true });
   writeFileSync(gen, readFileSync(C.GEN_OUT, 'utf8'));
   const project = join(dir, 'maps/world.ldtk');
   const edit = (rel: string, f: (j: any) => void) => {

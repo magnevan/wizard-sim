@@ -1,14 +1,16 @@
 /**
  * Zones on the floor (Place spells, fields, fuses): spawning them and their per-tick update.
  */
-import { ARMS, SHAPES, T } from './config';
+import { ARMS, SHAPES, SURFACE, T } from './config';
+import { compile } from './compile';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
 import { drench, tryFreeze } from './hit';
 import { MAX_ZONES, ZONE, alive, type World } from './world';
-import { flagsOf, hit, hitOpts, modId, type Payload, stored } from './payload';
+import { flagsOf, hit, hitOpts, modId, payloadOf, type Payload, stored } from './payload';
 import { burstEvent, disc } from './effects';
 import { floorDisc } from './surfaces';
+import { segLen } from './walls';
 import { workAdd } from './work';
 
 export function spawnZone(w: World, type: number, src: number, p: Payload, x: number, y: number, r: number, life: number, timer: number): number {
@@ -21,6 +23,39 @@ export function spawnZone(w: World, type: number, src: number, p: Payload, x: nu
     return k;
   }
   return -1;
+}
+
+/**
+ * A puddle boils: a steam cloud at (x, y) for SURFACE.steamLife, or the cloud already there kept up. Fire on water is how steam
+ * comes without a Steam rune. why: code/2026-12-21-water-states
+ */
+export function boilPuddle(w: World, src: number, x: number, y: number, r: number): void {
+  const z = w.zones, life = T(SURFACE.steamLife);
+  for (let k = 0; k < MAX_ZONES; k++) {
+    if (z.type[k] === ZONE.steam && len(z.x[k] - x, z.y[k] - y) <= SURFACE.steamRadius * 0.5) { z.life[k] = Math.max(z.life[k], life); return; }
+  }
+  if (spawnZone(w, ZONE.steam, src, payloadOf(compile(['water', 'fire'], 'place')), x, y, r, life, 0) >= 0) burstEvent(w, src, x, y, r, EL.water);
+}
+
+/** Steam condenses where Cold reaches it: the cloud becomes a short drizzle (a rain zone) in place. */
+function condense(w: World, k: number): void {
+  const z = w.zones;
+  z.type[k] = ZONE.rain; z.life[k] = T(SURFACE.drizzleLife);
+  burstEvent(w, z.owner[k], z.x[k], z.y[k], z.r[k], EL.water);
+}
+
+/** Cold or Ice landing at (x, y) with radius r condenses any steam cloud it touches into drizzle. */
+export function coolSteam(w: World, x: number, y: number, r: number): void {
+  const z = w.zones;
+  for (let k = 0; k < MAX_ZONES; k++) if (z.type[k] === ZONE.steam && len(z.x[k] - x, z.y[k] - y) <= z.r[k] + r) condense(w, k);
+}
+
+/** Cold or Ice passing along a ray (unit d, `reach` long) condenses any steam cloud it crosses into drizzle. */
+export function coolSteamAlong(w: World, ox: number, oy: number, dx: number, dy: number, reach: number): void {
+  const z = w.zones;
+  for (let k = 0; k < MAX_ZONES; k++) {
+    if (z.type[k] === ZONE.steam && segLen(z.x[k], z.y[k], ox, oy, ox + dx * reach, oy + dy * reach) <= z.r[k]) condense(w, k);
+  }
 }
 
 export function tickZones(w: World): void {

@@ -7,9 +7,10 @@
         "standin surface cells": 10,
         "ray tris fader": 4238,
         "ray tris aim /tick": 1867,
+        "veil slots": 247,
         "move bodies": 106,
         "zone slots": 74,
-        "surface cells": 1529599,
+        "surface cells": 10,
         "surface bodies": 106
       },
       "byCategory": {
@@ -97,9 +98,10 @@
         "surface grid cells": 15559,
         "standin surface cells": 10,
         "ray tris aim /tick": 1174,
+        "veil slots": 247,
         "move bodies": 106,
         "zone slots": 74,
-        "surface cells": 1529599,
+        "surface cells": 10,
         "surface bodies": 106
       },
       "byCategory": {
@@ -188,9 +190,10 @@
         "standin surface cells": 10,
         "ray tris fader": 152,
         "ray tris aim /tick": 1858,
+        "veil slots": 247,
         "move bodies": 106,
         "zone slots": 74,
-        "surface cells": 1529599,
+        "surface cells": 10,
         "surface bodies": 106
       },
       "byCategory": {
@@ -279,9 +282,10 @@
         "standin surface cells": 10,
         "ray tris fader": 4726,
         "ray tris aim /tick": 1132,
+        "veil slots": 247,
         "move bodies": 106,
         "zone slots": 74,
-        "surface cells": 1529599,
+        "surface cells": 10,
         "surface bodies": 106
       },
       "byCategory": {
@@ -370,9 +374,10 @@
         "standin surface cells": 10,
         "ray tris fader": 330,
         "ray tris aim /tick": 1951,
+        "veil slots": 247,
         "move bodies": 106,
         "zone slots": 74,
-        "surface cells": 1529599,
+        "surface cells": 10,
         "surface bodies": 106
       },
       "byCategory": {
@@ -460,9 +465,10 @@
         "surface grid cells": 15559,
         "standin surface cells": 10,
         "ray tris aim /tick": 1828,
+        "veil slots": 247,
         "move bodies": 106,
         "zone slots": 74,
-        "surface cells": 1529599,
+        "surface cells": 10,
         "surface bodies": 106
       },
       "byCategory": {
@@ -552,9 +558,10 @@
         "surface grid cells": 15559,
         "standin surface cells": 10,
         "ray tris aim /tick": 1625,
+        "veil slots": 247,
         "move bodies": 106,
         "zone slots": 74,
-        "surface cells": 1529599,
+        "surface cells": 10,
         "surface bodies": 106
       },
       "byCategory": {
@@ -643,9 +650,10 @@
         "standin surface cells": 10,
         "ray tris fader": 401,
         "ray tris aim /tick": 1725,
+        "veil slots": 247,
         "move bodies": 106,
         "zone slots": 74,
-        "surface cells": 1529599,
+        "surface cells": 10,
         "surface bodies": 106
       },
       "byCategory": {
@@ -733,9 +741,10 @@
         "surface grid cells": 15559,
         "standin surface cells": 10,
         "ray tris aim /tick": 994,
+        "veil slots": 247,
         "move bodies": 106,
         "zone slots": 74,
-        "surface cells": 1529599,
+        "surface cells": 10,
         "surface bodies": 106
       },
       "byCategory": {
@@ -823,9 +832,10 @@
         "surface grid cells": 15559,
         "standin surface cells": 10,
         "ray tris aim /tick": 1544,
+        "veil slots": 247,
         "move bodies": 106,
         "zone slots": 74,
-        "surface cells": 1529599,
+        "surface cells": 10,
         "surface bodies": 106
       },
       "byCategory": {
@@ -913,9 +923,10 @@
         "surface grid cells": 15559,
         "standin surface cells": 10,
         "ray tris aim /tick": 1747,
+        "veil slots": 247,
         "move bodies": 106,
         "zone slots": 74,
-        "surface cells": 1529599,
+        "surface cells": 10,
         "surface bodies": 106
       },
       "byCategory": {
@@ -1019,6 +1030,23 @@
         "crop/opening tris: new, allowed gap 118630",
         "crop/opening work.ray tris aim: new, allowed gap 3440",
         "crop/opening work.ray tris aim /tick: new, allowed gap 350"
+      ]
+    },
+    {
+      "date": "2026-12-21",
+      "why": "veil slots: the steam check scans the fixed zone and wall slots (64 + 160) once a tick; it does not grow with the map",
+      "raised": [
+        "district/start court work.veil slots: new, 247 (count 224)",
+        "district/court work.veil slots: new, 247 (count 224)",
+        "district/gorge work.veil slots: new, 247 (count 224)",
+        "district/cliff work.veil slots: new, 247 (count 224)",
+        "district/infirmary bend work.veil slots: new, 247 (count 224)",
+        "district/harbor stair work.veil slots: new, 247 (count 224)",
+        "opening/start court work.veil slots: new, 247 (count 224)",
+        "opening/main gate work.veil slots: new, 247 (count 224)",
+        "opening/road work.veil slots: new, 247 (count 224)",
+        "opening/battery work.veil slots: new, 247 (count 224)",
+        "opening/drill yard work.veil slots: new, 247 (count 224)"
       ]
     }
   ],

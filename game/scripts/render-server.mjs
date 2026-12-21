@@ -12,7 +12,7 @@
 // next job comes; a job waits for that load to finish and never draws a page that is half there. Jobs run one at a time.
 // The server exits after --idle minutes with no job (default 30), which frees its render slot and memory.
 // It listens on RENDER_PORT, else a port picked from the worktree's path (renderPort), and its dev server on that + 1000.
-// why: code/2026-12-17-warm-render-server, code/2026-12-17-one-draw-stills
+// why: code/2026-12-17-warm-render-server, code/2026-12-17-one-draw-stills, code/2026-12-21-warm-render-reload
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
@@ -40,21 +40,34 @@ const pageQuery = ({ shot, cam, mood, qs }) => `shot=${shot}&cam=${cam}${mood ? 
  * and 1 stand side by side across (x, y) (sim u) facing (ux, uy), the camera snapped to them, `settle` frames are drawn
  * (default 1) and the last is saved to file. `log` gets the page's errors.
  */
-export async function openRenderer({ gpu = false, devPort = 5296, devUrl = '', renderSlot = true, log = console.log } = {}) {
+export async function openRenderer({ gpu = false, devPort = 5296, devUrl = '', renderSlot = true, log = console.log, onLost = () => {} } = {}) {
   const lab = devUrl ? { url: (qs) => `${devUrl}/index.html${qs ? `?${qs}` : ''}`, stop: () => {} } : await startLab('index', devPort, 'DEV_URL');
   let browser;
   try { browser = await launchChrome({ headless: true, protocolTimeout: 900000, args: glArgs(gpu), renderSlot }); } catch (e) { lab.stop(); throw e; }
-  const page = await browser.newPage();
-  page.on('pageerror', (e) => log('page error:', e.message));
-  page.on('console', (m) => { if (m.type() === 'error') log('console error:', m.text().slice(0, 400)); });
-  let key = '', size = '', lastNav = 0, loads = 0;
-  page.on('framenavigated', (f) => { if (f === page.mainFrame()) { lastNav = Date.now(); loads++; } });
+  let page, key = '', size = '', lastNav = 0, loads = 0, crashed = '';
+  // a page that dies (the renderer is killed when memory runs out) never sets __ready: without this settled() waits out its
+  // 15 minutes. The next job opens a fresh page.
+  const openPage = async () => {
+    const p = await browser.newPage();
+    p.on('pageerror', (e) => log('page error:', e.message));
+    p.on('console', (m) => { if (m.type() === 'error') log('console error:', m.text().slice(0, 400)); });
+    p.on('framenavigated', (f) => { if (f === p.mainFrame()) { lastNav = Date.now(); loads++; } });
+    p.on('error', (e) => { if (p === page) { crashed = `crashed: ${e.message}`; key = ''; log('page lost:', crashed); } });
+    page = p; crashed = ''; key = ''; size = '';
+  };
+  await openPage();
+  browser.on('disconnected', () => { crashed = 'Chrome closed'; key = ''; onLost('Chrome closed'); });
 
   /** Waits until the page is loaded and has been still for a moment (an edit can set off several reloads in a row). */
   const settled = async () => {
     for (;;) {
       const n = loads;
-      await page.waitForFunction('window.__ready === true || !!window.__error', { timeout: 900000, polling: 1000 });
+      if (crashed) throw new Error(`the page was lost (${crashed})`);
+      let watch;
+      try { await Promise.race([
+        page.waitForFunction('window.__ready === true || !!window.__error', { timeout: 900000, polling: 1000 }),
+        new Promise((_, no) => { watch = setInterval(() => { if (crashed) no(new Error(`the page was lost (${crashed})`)); }, 1000); }),
+      ]); } finally { clearInterval(watch); }
       const err = await page.evaluate(() => window.__error);
       if (err) throw new Error(`the page failed to load: ${err}`);
       if (Date.now() - lastNav < 1500) await new Promise((r) => setTimeout(r, 1500));
@@ -69,11 +82,15 @@ export async function openRenderer({ gpu = false, devPort = 5296, devUrl = '', r
     document.body.append(c);
   });
   const ready = async (job) => {
+    if (crashed && !/Chrome closed/.test(crashed)) { try { await Promise.race([page.close(), new Promise((r) => setTimeout(r, 10000))]); } catch { /* gone */ } await openPage(); }
     const k = pageQuery(job), sz = job.size.join('x');
     if (sz !== size) { await page.setViewport({ width: job.size[0], height: job.size[1] }); size = sz; }
     if (k !== key) {
       log('loading', k);
       key = k;
+      // drop the old page first: its scene, textures and GPU memory are held while the new one loads, and two rooms at
+      // once ran a small container out of memory (the page died and the job hung, #268)
+      try { await page.goto('about:blank', { timeout: 60000 }); } catch { /* the load below says what is wrong */ }
       try { await page.goto(lab.url(k), { waitUntil: 'load', timeout: 300000 }); } catch (e) { key = ''; throw e; }
     }
     try { await settled(); } catch (e) { key = ''; throw e; }   // a failed load is tried afresh by the next job
@@ -132,9 +149,9 @@ async function main() {
   const port = Number(takeOpt(args, 'port', '')) || renderPort();
   const idleMin = Number(takeOpt(args, 'idle', '30'));
   const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
-  const r = await openRenderer({ gpu, devPort: Number(process.env.DEV_PORT) || port + 1000, log });
-  let busy = Promise.resolve(), idleTimer = null, jobs = 0;
-  const quit = async (why) => { log(`stopping: ${why}`); await r.close(); process.exit(0); };
+  const r = await openRenderer({ gpu, devPort: Number(process.env.DEV_PORT) || port + 1000, log, onLost: (why) => { if (!closing) void quit(why); } });
+  let busy = Promise.resolve(), idleTimer = null, jobs = 0, closing = false;
+  const quit = async (why) => { closing = true; log(`stopping: ${why}`); await r.close(); process.exit(0); };
   const touch = () => { clearTimeout(idleTimer); idleTimer = setTimeout(() => { if (!jobs) void quit(`idle ${idleMin} min`); }, idleMin * 60e3); };
   touch();
   const server = createServer((req, res) => {

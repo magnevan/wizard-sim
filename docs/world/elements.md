@@ -159,7 +159,7 @@ Every effect has a **magic** part and a **matter** part *(proposed 2026-11-28, t
 - **Timing beats the beam** *(agreed as reasonable)*: an active parry beats it (the Prism guard already returns beams), while a standing barrier gets eroded. The caster's skill wins, not the wall.
 - **The Prism becomes the anti-magic guard** (the user): it keeps the Capacitor and the Lance (concentrate and release) and is good at stopping Arcane and magic; it does nothing special against blows, with no added physical weakness. *(agreed in outline)*
 - **The pure Shield and pure Sigil weapon casts are basic gear** *(agreed)*: Shield alone is the Mirror buckler as a plain guard (block and parry), Sigil alone a plain blade. Spell shaping (the sculpting wand's sparing of allies) becomes a technique unlocked in the campaign.
-- **Wards come general or specific** *(agreed)*: Shield alone softens all magic a little at full cost; Shield with elements resists those elements more strongly and more cheaply. Blows pass every ward (stone armour is the ward against them). No ward reflects, and **barriers only block**: turning a shot back is the parry's timing skill.
+- **Wards come general or specific** *(agreed)*: Shield alone softens all magic, and blows and arrows, a little at full cost; Shield with elements resists those elements more strongly and more cheaply, and blows pass it (stone armour is the focused ward against them). [Record](../decisions/design/2026-12-21-general-ward-softens-blows.md). No ward reflects, and **barriers only block**: turning a shot back is the parry's timing skill.
 
 ## The casting styles: Shield and Sigil
 

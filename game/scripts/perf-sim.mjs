@@ -11,7 +11,8 @@ export async function simPerf({ ticks = 6000 } = {}) {
   try {
     const sim = await server.ssrLoadModule('/packages/sim/src/index.ts');
     const out = [];
-    const run = (name, setup) => {
+    const run = async (name, setup) => {
+      await sim.loadRoom(setup.room ?? 'sanctum');
       const w = sim.createWorld(7, 2, { room: setup.room, dummies: setup.dummies });
       setup.before?.(w);
       const bots = [sim.newBotMemory(), sim.newBotMemory()];
@@ -41,11 +42,11 @@ export async function simPerf({ ticks = 6000 } = {}) {
     };
     const god = (w) => { for (let s = 0; s < 2; s++) sim.devHeal(w, s); sim.devRefillRunes(w, 0); sim.devRefillRunes(w, 1); };
     const open = { room: 'sanctum', dummies: false }; // the Sanctum without its dummies: waves on an open 24 x 16 floor
-    run('warmup', { ...open, before: sim.devWavesFromStart });
+    await run('warmup', { ...open, before: sim.devWavesFromStart });
     out.length = 0;
-    run('waves autoplay', { ...open, before: sim.devWavesFromStart });
-    run('waves wave 8, god', { ...open, before: (w) => sim.devStartWave(w, 8, 1), each: god });
-    run('survive wave 12, god', { room: 'survive', before: (w) => sim.devStartWave(w, 12, 1), each: (w) => { god(w); sim.devSkipLull(w); } });
+    await run('waves autoplay', { ...open, before: sim.devWavesFromStart });
+    await run('waves wave 8, god', { ...open, before: (w) => sim.devStartWave(w, 8, 1), each: god });
+    await run('survive wave 12, god', { room: 'survive', before: (w) => sim.devStartWave(w, 12, 1), each: (w) => { god(w); sim.devSkipLull(w); } });
     // the golden replay, timed whole (what check:browser runs)
     const g0 = performance.now();
     const r = sim.runReplay(sim.scriptedReplay(1800));

@@ -17,12 +17,13 @@
  */
 import { TEAMS } from './art/px';
 import {
-  CASTING, DT, EL, KEYED_EL, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, RUNES, elementName, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, devRefillRunes, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
+  CASTING, DT, EL, KEYED_EL, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, RUNES, elementName, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, roomLoaded, devRefillRunes, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
   type Mode, type PartyState, type PlayerInput, type Room, type World,
 } from '@wizard-sim/sim';
 import { PadSeats } from './gamepad';
 import { SaveWatch } from './saves';
 import { KeyboardMouse } from './input';
+import { MapPanel } from './map-panel';
 import { InspectSlot, PinsSlot, ProfileSlot, ReportSlot, StatsSlot, ToolsSlot, TuneSlot } from './lazy-panels';
 import { loadSaved } from './tune-io';
 import { broadcastBus, roomBus } from './net/bus';
@@ -90,7 +91,10 @@ async function boot(): Promise<void> {
   const fadeOpt = () => { view.fader.enabled = optOn('fade'); };
   const impactOpt = () => { view.spells.arcane.impact = opt('impact') === 'b' ? 'b' : 'a'; };
   impactOpt(); onOption('impact', impactOpt);
+  // the room's layout (its own chunk) comes down beside its scene
+  const roomReady = loadRoom(room);
   await view.load(sceneOf(room) ?? 'court');
+  await roomReady;
   // the first frame starts the shaders compiling; the loop hides the screen once view.busy clears
   loading?.step('Preparing the spells', 0.97);
   fadeOpt(); onOption('fade', fadeOpt);
@@ -212,6 +216,8 @@ async function boot(): Promise<void> {
 
   /** A campaign area the party walks out of (Mode.leaveTo: the court's gates) hands over to the next, once. */
   let leaving = false;
+  /** The latest scenario switch waiting for its room's layout: an earlier one that finishes loading later is dropped. */
+  let switchSeq = 0;
   const checkLeave = () => {
     const to = world.mode.leaveTo?.(world);
     if (!to || leaving || headless) return;
@@ -221,7 +227,18 @@ async function boot(): Promise<void> {
   };
   /** Go to another scenario (the Esc menu). The view loads the new room's scene; a room without one plays on the last. */
   const switchScenario = (s: Scenario, checkpoint?: string, from?: PartyState) => {
+    // a room's layout is its own chunk: fetched on first visit, then the switch goes ahead at once
+    if (!roomLoaded(s.room as Room)) {
+      const seq = ++switchSeq, party = s.kind === 'campaign' ? from ?? partyOf(world) : undefined; // the party as it is now
+      void loadRoom(s.room as Room).then(
+        () => { if (seq === switchSeq) switchScenario(s, checkpoint, party); },
+        () => { if (seq === switchSeq) { leaving = false; flashNote('That room could not be loaded.'); } },
+      );
+      return;
+    }
+    switchSeq++;
     leaving = false;
+    mapView?.hide();
     // a recording is of one room: leaving it saves what there is
     const rec = stopRecording();
     if (rec) void import('./bench').then((m) => m.downloadBench(rec));
@@ -282,6 +299,32 @@ async function boot(): Promise<void> {
     },
     go: (x, y) => switchScenario(scenario, hereCheckpoint(x, y)),
   }, () => { keyboard.release(); pads.resync(); });
+  const onlinePlay = (): boolean => net?.state === 'playing';
+  // M: the map (map-panel.ts); caught before the game and the menu, so Esc closes it first
+  const mapView = headless ? null : new MapPanel({
+    room: () => ({ id: world.def.id, w: world.def.w, h: world.def.h }),
+    wizards: () => {
+      const out: [number, number][] = [];
+      for (let s = 0; s < MAX_SEATS; s++) if (world.seats.active[s] && world.bodies.kind[s] === KIND.wizard) out.push([world.bodies.x[s], world.bodies.y[s]]);
+      return out;
+    },
+    canGo: () => !onlinePlay(),
+    go: (x, y) => {
+      switchScenario(scenario, hereCheckpoint(x, y));
+      // the sim stands the party on the nearest open floor within a few u, else at the start
+      if (!onlinePlay() && Math.hypot(world.bodies.x[0] - x, world.bodies.y[0] - y) > 8) flashNote('No open floor there: back at the start');
+    },
+  });
+  if (mapView) addEventListener('keydown', (e) => {
+    const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
+    if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === 'KeyM' || (e.code === 'Escape' && mapView.open)) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (e.repeat) return;
+      if (mapView.open) mapView.hide(); else if (!menu?.open) mapView.show();
+      keyboard.release(); pads.resync();
+    }
+  }, true);
   // the grey walk's route on the ground, in the room `district` only (walk-guide.ts; F10 next walk, Shift+F10 hide)
   let guide: import('./walk-guide').WalkGuide | null = null, guideLoading = false;
   const guideFrame = () => {
@@ -302,6 +345,8 @@ async function boot(): Promise<void> {
     uiSound: (k) => audio?.director.ui(k),
     report: report ? () => { menu!.hide(); report.show(); } : undefined,
   });
+  view.hud.paint.onRebind = () => menu!.rebindRunes();
+  view.hud.paint.blocked = () => !!menu?.open || !!report?.open;
   const menuAsk = opt('menu');
   const menuSection = MENU_SECTIONS.find((x) => x.toLowerCase() === (menuAsk ?? '').toLowerCase());
   if (menuAsk) menu.show(menuSection ?? 'Resume');
@@ -367,7 +412,7 @@ async function boot(): Promise<void> {
     if (headless) { /* a shot: everyone stands still */ }
     else if (net?.state === 'playing') netSteps(now);
     else if (busy) { /* the room is still loading: offline, the world waits for it (online it can't) */ }
-    else if (report?.open || menu!.pausing) { /* the world stands still */ }
+    else if (report?.open || menu!.pausing || (mapView?.open && !onlinePlay())) { /* the world stands still */ }
     else if (tools.paused) for (let n = tools.takeSteps(); n > 0; n--) runStep();
     else {
       acc = Math.min(acc + ((now - last) / 1000) * tools.timeScale, 8 * DT);
@@ -382,6 +427,7 @@ async function boot(): Promise<void> {
     try {
       prof.begin('draw'); view.draw(world, acc / DT, now); prof.end();
       pins?.frame();
+      mapView?.frame();
       guideFrame();
       prof.begin('help'); help?.frame(now); prof.end();
       if (prof.on) {
@@ -447,6 +493,7 @@ async function boot(): Promise<void> {
       world, view,
       load: async (f: BenchFile) => {
         benchRunes = !!f.runes; runesMode = null;
+        await loadRoom(f.room as Room);
         replaceWorld(world, createWorld(7, f.players, { room: f.room as Room, checkpoint: f.checkpoint }));
         grantRunes();
         const scene = sceneOf(f.room) ?? 'court';

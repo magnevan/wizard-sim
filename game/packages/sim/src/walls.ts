@@ -11,7 +11,8 @@
  * elements on whoever is in it.
  */
 import { WALL, solidWall } from './compile';
-import { CASTING, DAMAGE, DISRUPT, STRUCT } from './config';
+import { CASTING, DAMAGE, DISRUPT, STRUCT, SURFACE } from './config';
+import { floorDisc } from './surfaces';
 import { EL, N_EL, elementName } from './elements';
 import { len } from './geom';
 import { terrainAlong, terrainNear } from './terrain';
@@ -59,6 +60,9 @@ function raySeg(ox: number, oy: number, dx: number, dy: number, x1: number, y1: 
   return Math.max(0, t - pad);
 }
 
+/** Distance along a ray (unit d) to a segment, or -1 if it misses: raySeg without thickness. */
+export const rayHitsSeg = (ox: number, oy: number, dx: number, dy: number, x1: number, y1: number, x2: number, y2: number): number => raySeg(ox, oy, dx, dy, x1, y1, x2, y2, 0);
+
 /**
  * Is wall k a force field: a barrier (Shield alone) or a coated one (Shield + elements, the curtain type), raised by a
  * wizard? It stops the other side's bodies, shots and beams and lets its own team through. A curtain that belongs to
@@ -74,7 +78,7 @@ const stops = (w: World, k: number, team: number): boolean => blocksShots(w, k) 
 function fieldPoints(w: World, k: number, id: number): number {
   if (w.walls.type[k] !== WALL.curtain) return 0;
   const e = w.walls.els, at = k * N_EL;
-  const n = id === EL.cold || id === EL.ice ? Math.max(e[at + EL.cold - 1], e[at + EL.ice - 1]) : e[at + id - 1];
+  const n = id === EL.cold ? Math.max(e[at + EL.cold - 1], e[at + EL.ice - 1]) : e[at + id - 1]; // Ice's impact is matter: only an Ice coat meets it
   return n * STRUCT.wardPerRune;
 }
 
@@ -190,6 +194,7 @@ export function damageWall(w: World, k: number, dmg: number, fire = 0, px = NaN,
   // a force field has no hp of its own: it is held by its caster's concentration, which the blow drains, and it gives
   // way whole when that runs out (structures.ts)
   if (!solidWall(wl.type[k])) { drainShield(w, wl.owner[k], CASTING.barrierBlow * dmg + DISRUPT.shield * disrupt / (1 + fieldPoints(w, k, EL.arcane))); return; }
+  if (fire > 0 && wl.type[k] === WALL.ice) floorDisc(w, wl.x1[k] + (wl.x2[k] - wl.x1[k]) * at, wl.y1[k] + (wl.y2[k] - wl.y1[k]) * at, SURFACE.meltPuddle, EL.water); // Fire on ice leaves water
   const hedge = wl.type[k] === WALL.rock && wl.els[k * N_EL + EL.life - 1] > 0;
   wl.hp[k] -= fire > 0 ? dmg * (wl.type[k] === WALL.ice ? STRUCT.iceMelt : hedge ? STRUCT.hedgeBurn : 1) : dmg;
   const cap = magic > 0 ? chargeCap(w, k) : 0;

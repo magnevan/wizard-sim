@@ -8,7 +8,8 @@
  * nobody drives that one but somebody drives another, it walks along to the nearest driven one; with nobody at any
  * defence, it stays and batters its own wall.
  *
- *   ARRIVE  two goblins already battering the wall in front of each defence, as you come up.
+ *   ARRIVE  two goblins already battering the wall in front of each defence, as you come up (three at a lotus's shield,
+ *           which gives way when you take one). Everything later walks out of the treeline gaps, north.
  *   RING    once a defence is taken: clear them (they come along the wall to you). Teaches the ring.
  *   SPRAY   goblins across the field down each driven lane. Teaches the flamethrower.
  *   PLACE   archers that stand off past the flamethrower. Teaches Place.
@@ -61,6 +62,8 @@ const HANDS: readonly (readonly (readonly [number, number])[])[] = [
 export const BWAVES = {
   /** Goblins battering each defence's wall as you arrive. */
   arrivals: 2,
+  /** The same in front of each lotus: the whole front rank, waiting at the shield, so none has to appear when it breaks. */
+  lotusArrivals: 3,
   /** s of quiet before each group comes out of the trees. */
   pause: 1.5,
   /** After the lesson the next group comes once this many of the last are left standing, after `freePause`: no lulls. */
@@ -141,15 +144,6 @@ function spawnAt(w: World, k: number, arch: number, x: number, y: number, loop: 
 /** The j-th of slot k's group, out of its gap in a loose knot; once the well is dry they come for the wizards, not a lane. */
 function spawnFromGap(w: World, k: number, arch: number, j: number, lap: number): void {
   const e = w.enc;
-  if (siteOf(w.def).lotus && w.enc.state[1] < BSTEP.dry) {
-    const [x, y] = towersOf(w)[k];
-    const side = w.enc.state[1] === BSTEP.free ? (j + e.state[3]) % 4 : 0;
-    const across = (j % 3 - 1) * BWAVES.spread;
-    const dx = side === 1 ? 11 : side === 3 ? -11 : across;
-    const dy = side === 2 ? 11 : side === 0 ? -19 : across;
-    spawnAt(w, k, arch, x + dx, y + dy, lap);
-    return;
-  }
   spawnAt(w, w.enc.state[1] === BSTEP.hands ? -1 : k, arch, e.px[k] + ((j % 3) - 1) * BWAVES.spread, e.py[k] - (j % 2) * 0.8, lap);
 }
 
@@ -249,27 +243,19 @@ function arrivals(w: World): void {
     const s = stakeOf(w, k);
     const site = siteOf(w.def);
     const [x, y] = site.lotus ? [towers[k][0], site.wallY - 4] : s ? [s[0], s[1] - 2] : muzzleOf(w, k);
-    for (let j = 0; j < BWAVES.arrivals; j++) spawnAt(w, k, ARCH.swarmer, x + (j - (BWAVES.arrivals - 1) / 2) * 1.4, y - (j % 2) * 0.5, 0);
+    const count = site.lotus ? BWAVES.lotusArrivals : BWAVES.arrivals;
+    for (let j = 0; j < count; j++) spawnAt(w, k, ARCH.swarmer, x + (j - (count - 1) / 2) * 1.4, y - (j % 2) * 0.5, 0);
   }
 }
 
-function breakShield(w: World): void {
+/** The shield gives way as the first wizard takes a defence: the goblins battering it come through (the opening's lotuses). */
+function breach(w: World): void {
+  if (!siteOf(w.def).lotus) return;
   const wl = w.walls;
   if (wl.type[0] !== WALL.barrier || wl.owner[0] !== TERRAIN) return;
   wl.type[0] = WALL.none;
   w.events.push({ tick: w.clock[0], kind: 'burst', who: TERRAIN, x: (wl.x1[0] + wl.x2[0]) / 2,
     y: wl.y1[0], amount: 1, look: EL.shield, ev: EV.wallBreak });
-}
-
-/** Raiders flank each occupied island while the front rank rushes through the breach. */
-function breach(w: World): void {
-  if (!siteOf(w.def).lotus) return;
-  breakShield(w);
-  for (const k of w.battery!.drive) {
-    if (k < 0) continue;
-    const [x, y] = towersOf(w)[k];
-    for (const dx of [-6, 0, 6]) spawnAt(w, k, ARCH.swarmer, x + dx, y + (dx ? 4 : 8), 0);
-  }
 }
 
 /** The well's clockwork, ahead of the runner each tick: the repair's fade, the gate guttering, the well failing, the infusion. */

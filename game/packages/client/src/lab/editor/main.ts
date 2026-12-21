@@ -2,23 +2,23 @@
  * The map editor (editor.html; tools/map-editor/README.md; docs/explorations/2026-11-23-map-editor.md): edits a kit
  * scene (tools/kit/scenes/*.scene.json) in 3D, live, alongside Claude. Every edit is an op sent to the dev server's
  * scene server (map-editor/plugin.ts); every change, ours or Claude's, comes back over Vite's WebSocket as map:update
- * with the compiled scene, which is drawn by lab/kit-render.ts. ?scene=patch-b picks the scene, ?art=0 draws
+ * with the compiled scene, which is drawn by world/kit-render.ts. ?scene=patch-b picks the scene, ?art=0 draws
  * placeholders only, ?viewer=1 hides the panels (the hidden page the server renders Claude's pictures with).
  * Dev only: the build never includes this page.
  */
 import * as THREE from 'three';
-import { foliageReady } from '../foliage';
-import { overgrowthIds, overgrowthLevel, setOvergrowth } from '../overgrowth';
+import { foliageReady } from '../../world/foliage';
+import { overgrowthIds, overgrowthLevel, setOvergrowth } from '../../world/overgrowth';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { loadStones } from '../kit-stones';
-import { buildKit, disposeKit, floorMats, groundPlane, kitFindings, kitPiece, vineNotes, loadKitArt, setKitPieces, setPieceMaker, setupStage, spinKit, yOf, type Inst, type KitData, type KitPiece } from '../kit-render';
+import { loadStones } from '../../world/kit-stones';
+import { buildKit, disposeKit, floorMats, groundPlane, kitFindings, kitPiece, vineNotes, loadKitArt, setKitPieces, setPieceMaker, setupStage, spinKit, yOf, type Inst, type KitData, type KitPiece } from '../../world/kit-render';
 import { eachPoint, type Obj, type Op, type Scene, type Terrace } from '../../../map-editor/ops';
 import type { Compiled, Finding } from '../../../map-editor/compile-worker';
 import type { Draft, Pin } from '../../../map-editor/store';
-import { buildingGroup, buildingMats, footprint } from '../building/place';
-import { rangeOf, rangeProblem, rangeLength, MAX_LENGTH, MAX_STOREYS } from '../building/range';
-import { setLibrary } from '../building/trim';
-import type { Building } from '../building/model';
+import { buildingGroup, buildingMats, footprint } from '../../world/building/place';
+import { rangeOf, rangeProblem, rangeLength, MAX_LENGTH, MAX_STOREYS } from '../../world/building/range';
+import { setLibrary } from '../../world/building/trim';
+import type { Building } from '../../world/building/model';
 import { Concepts } from './concepts';
 import { angleOf, roundFrom, roundHandles, roundPoints, roundThrough, type RoundShape } from './round';
 import { apexOf, arcPoints, edgeAt, fromSag, lineOf, runOn, sagFor, sagOf, type CurveShape, type EdgeLine, type Pt } from './curve';
@@ -297,7 +297,7 @@ setPieceMaker('building', (it) => {
   return g;
 });
 /**
- * A range piece's own length, storeys and roof (the object's `range`; lab/building/range.ts), each blank for the
+ * A range piece's own length, storeys and roof (the object's `range`; world/building/range.ts), each blank for the
  * file's own. why: code/2026-12-15-building-range-pieces
  */
 /** What the inspector says of a placement's range beyond its fields: why the file stands as it is, or the length it really stands at. */

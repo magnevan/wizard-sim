@@ -6,7 +6,7 @@
 docs/decisions/README.md linguist-generated
 game/content/generated/rooms/** linguist-generated
 game/content/generated/layouts/** linguist-generated
-game/packages/client/src/lab/kit-*.json linguist-generated
+game/packages/client/src/world/kit-*.json linguist-generated
 tools/kit/scenes/opening.scene.json linguist-generated
 tools/kit/scenes/district.scene.json linguist-generated
 
@@ -14,7 +14,7 @@ tools/kit/scenes/district.scene.json linguist-generated
 # driver once per clone with `node tools/merge-generated.mjs --install`). Hand-edited scenes (court, yard, ...) merge normally.
 docs/decisions/README.md merge=generated
 game/packages/sim/src/rooms.gen.ts merge=generated
-game/packages/client/src/lab/kit-*.json merge=generated
+game/packages/client/src/world/kit-*.json merge=generated
 game/content/generated/rooms/*.room.json merge=generated
 game/content/generated/layouts/*-stones.json merge=generated
 tools/kit/scenes/opening.scene.json merge=generated

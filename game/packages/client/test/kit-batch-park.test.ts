@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { batchKit } from '../src/view3d/kit-batch';
-import { findSpinners, spinKit } from '../src/lab/kit-render';
+import { findSpinners, spinKit } from '../src/world/kit-render';
 
 /** A scene as the view hosts one: nothing above the pieces sets its matrix each frame. */
 function host(): { scene: THREE.Scene; kit: THREE.Group } {

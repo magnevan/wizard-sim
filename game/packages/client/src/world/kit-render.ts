@@ -39,7 +39,7 @@ import { advanceWeather, WIND_TIME } from './weather';
 import { BAKED_ONLY, CACHE_GLSL, CACHE_U, splitBaked } from './ground-cache';
 import { tag } from '../census';
 
-export type Inst = { p: string; /** a building placed as a range piece: its length, storeys and roof (lab/building/range.ts) */ range?: { length?: number; storeys?: number; roof?: 'flat' | 'hip' | 'gable' | 'shed' }; style?: string; mat?: string; inset?: number; x: number; y: number; x2?: number; y2?: number; h: number; low?: number; rot: number; len?: number; v?: string; dx?: number; dy?: number; n?: number; src?: string; e?: [number, number]; o?: string; ox?: number; oy?: number;
+export type Inst = { p: string; /** a building placed as a range piece: its length, storeys and roof (world/building/range.ts) */ range?: { length?: number; storeys?: number; roof?: 'flat' | 'hip' | 'gable' | 'shed' }; style?: string; mat?: string; inset?: number; x: number; y: number; x2?: number; y2?: number; h: number; low?: number; rot: number; len?: number; v?: string; dx?: number; dy?: number; n?: number; src?: string; e?: [number, number]; o?: string; ox?: number; oy?: number;
   /** a fall's lip (fall.curtain): its line in u, the lower water on the right */
   pts?: number[][];
   /** per instance (scatters, dressing): size, a colour multiplied in, metres above h, and the parts chosen per slot */
@@ -150,13 +150,13 @@ export const isDecal = (p: string) => KIT_PIECES[p]?.class === 'decal';
 
 /** The kit's pieces as tools/kit/kit.json describes them (the map editor fetches it): set pieces need their size. */
 export type KitPiece = { class?: string; shape?: string; footprint?: [number, number]; height?: number; note?: string; stack?: string[]; parts?: Record<string, string[]>;
-  /** a plant grown in code (lab/foliage.ts), with `box` [w, d, h] m for a stone trough or pot under it, or `soil` [w, d] m of bare earth (a field) */
+  /** a plant grown in code (world/foliage.ts), with `box` [w, d, h] m for a stone trough or pot under it, or `soil` [w, d] m of bare earth (a field) */
   grow?: Recipe & { box?: [number, number, number]; soil?: [number, number] };
   /** a made tree's shade: a soft dark patch this many m across on the ground under it (darker grass under trees) */
   shade?: number;
-  /** vines grown in code round its made structure (lab/overgrowth.ts: the infirmary's well), cut back at run time by setOvergrowth */
+  /** vines grown in code round its made structure (world/overgrowth.ts: the infirmary's well), cut back at run time by setOvergrowth */
   overgrowth?: OvergrowthSpec;
-  /** smoke from its flue (lab/kit-smoke.ts: the battery's stack) */
+  /** smoke from its flue (world/kit-smoke.ts: the battery's stack) */
   smoke?: SmokeSpec };
 const KIT_PIECES: Record<string, KitPiece> = {};
 export function setKitPieces(p: Record<string, KitPiece>) { Object.assign(KIT_PIECES, p); }
@@ -1114,7 +1114,7 @@ function piece(it: Inst): THREE.Group | null {
     const k = KIT_PIECES[it.p] ?? { shape: 'box', footprint: [2, 2], height: 4 };
     if (it.p === 'setpiece.grass-long' && GROUND_U.grOn.value) return g;   // long grass is painted into the ground (kit-ground.ts), not grown as cards
     if (k.grow) return growInto(g, k.grow, seedOf(it), y);
-    // vines grown round its structure (lab/overgrowth.ts), their level settable by its scene id (setOvergrowth)
+    // vines grown round its structure (world/overgrowth.ts), their level settable by its scene id (setOvergrowth)
     const slot = k.overgrowth && it.src ? overgrowthSlot(it.src, k.overgrowth.level ?? 1) : undefined;
     if (slot !== undefined) { const v = cageOvergrowth(k.overgrowth!, seedOf(it), slot); v.scale.setScalar(M); v.position.y = y; g.add(v); }
     if (art(g, kind, 0, y)) {
@@ -1495,7 +1495,7 @@ function dressPiece(it: Inst, kind: string): THREE.Group {
   standIn(g, k.shape, w, d, 0, H, PROP.stone);
   return g;
 }
-// ---- plants grown in code (lab/foliage.ts): set pieces with a "grow" recipe, a planter's plant, and vines on walls ----
+// ---- plants grown in code (world/foliage.ts): set pieces with a "grow" recipe, a planter's plant, and vines on walls ----
 const seedOf = (it: Inst) => Math.round(it.x * 131 + it.y * 977 + it.h * 53 + (it.x2 ?? 0) * 17);
 /** A planter's plant part, grown until (unless) a model is made for it. */
 const PLANT_PARTS: Record<string, Recipe & { box?: [number, number, number] }> = {
@@ -2797,7 +2797,7 @@ function inBuildingStone(root: THREE.Object3D) {
 
 /**
  * Vines lying across the glyph paths that start (or end) within `reach` u of an overgrown set piece, `paths` u along
- * each from that end (lab/overgrowth.ts), each path's vines in a group of its own (its scene id), so a line's vines are
+ * each from that end (world/overgrowth.ts), each path's vines in a group of its own (its scene id), so a line's vines are
  * cut as it relights.
  */
 function glyphVines(sp: Inst, o: OvergrowthSpec, insts: Inst[]): THREE.Group[] {

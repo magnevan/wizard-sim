@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import * as fs from 'fs';
-import { bridgeTails, RAMP_RAILS, rampSlab, sceneFindings, TAIL_MAX, type KitData } from '../src/lab/kit-render';
+import { bridgeTails, RAMP_RAILS, rampSlab, sceneFindings, TAIL_MAX, type KitData } from '../src/world/kit-render';
 
-const scenes = fs.readdirSync(new URL('../src/lab/', import.meta.url)).filter((f) => /^kit-.*\.json$/.test(f))
-  .map((f) => ({ f, d: JSON.parse(fs.readFileSync(new URL(`../src/lab/${f}`, import.meta.url), 'utf8')) as KitData }))
+const scenes = fs.readdirSync(new URL('../src/world/', import.meta.url)).filter((f) => /^kit-.*\.json$/.test(f))
+  .map((f) => ({ f, d: JSON.parse(fs.readFileSync(new URL(`../src/world/${f}`, import.meta.url), 'utf8')) as KitData }))
   .filter(({ d }) => Array.isArray(d.instances));
 
 describe('rails', () => {

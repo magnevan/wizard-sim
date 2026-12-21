@@ -2,7 +2,7 @@ import { turretChannels } from './turret';
 /**
  * What the effects read from the sim, in three's space: every effect and the stand-ins (standins.ts) read the sim through
  * here rather than deciding for themselves what a cast is. The sim's ground point (x, y) is three's (x, z), height is y
- * (lab/kit-render.ts's convention, which the kit scene and the sim share once the scene feeds the sim).
+ * (world/kit-render.ts's convention, which the kit scene and the sim share once the scene feeds the sim).
  *
  * - `sprays()`: every channelling spray, with the sim's own shape (effects.ts channelTick: range and half-angle both grow
  *   per extra rune of its size; the channel's far end, cut short by a wall).

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { Foliage, rng } from '../src/lab/foliage';
+import { Foliage, rng } from '../src/world/foliage';
 import { Camera3D } from '../src/view3d/camera3d';
 import type { KitScene } from '../src/view3d/kit-scene';
 import { batchKit } from '../src/view3d/kit-batch';

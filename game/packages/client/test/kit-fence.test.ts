@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { fenceMesh, type FenceRun } from '../src/lab/kit-fence';
-import patch from '../src/lab/kit-patch-fences.json';
+import { fenceMesh, type FenceRun } from '../src/world/kit-fence';
+import patch from '../src/world/kit-patch-fences.json';
 
 // The walls and fences test patch (tools/kit/scenes/patch-fences.scene.json), as compiled by tools/kit/fences.py, and
 // the parts kit-fence.ts fits to it.

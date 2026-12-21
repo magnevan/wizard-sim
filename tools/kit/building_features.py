@@ -1,5 +1,5 @@
 """The parts of a building's silhouette features that stand on the ground, for compile.py: an entrance porch (its
-landing and its colonnade), a tower from the ground up and a cross gable's pavilion. game/packages/client/src/lab/
+landing and its colonnade), a tower from the ground up and a cross gable's pavilion. game/packages/client/src/world/
 building/features.ts grows every feature into volumes; this is the same layout, line for line, for only those that touch
 the ground, since only they block or are walked on (building-features.test.ts holds the two to the same answer).
 Turrets, chimneys, gables on the wall top and a raised ridge stand above the ground and are left out here. A volume

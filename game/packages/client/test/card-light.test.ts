@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { CARD_LIGHT_PARS, CARD_LIGHT_SHADE } from '../src/lab/card-light';
-import { Foliage, rng } from '../src/lab/foliage';
-import { cloudify, footGrass } from '../src/lab/kit-ground';
+import { CARD_LIGHT_PARS, CARD_LIGHT_SHADE } from '../src/world/card-light';
+import { Foliage, rng } from '../src/world/foliage';
+import { cloudify, footGrass } from '../src/world/kit-ground';
 
 // the sprites and palettes are painted on canvases, which node has none of; their pictures don't matter here
 const ctx: unknown = new Proxy(() => ctx, { get: (_, k) => (k === 'data' ? new Uint8ClampedArray(1 << 22) : k === Symbol.toPrimitive ? () => 0 : ctx), set: () => true });

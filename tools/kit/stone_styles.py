@@ -34,7 +34,7 @@ repaint; why: code/2026-12-18-inlay-bands)
 `fray` (optional) lists the floors it frays into at its edge (else tess_layout.LAWNS: lawn and meadow); the client
 must fray into the same ground (stone-styles.ts `fray`). `round` (optional) is how far a stone's corners are rounded, as a share of its shorter half-size (tess_proof.ROUND,
 0.3, otherwise). `weathered` itself stays in tess_proof.py and tess_layout.py; the client's half of this table is
-game/packages/client/src/lab/stone-styles.ts (each style's sheet of painted stones and the tile under its gaps).
+game/packages/client/src/world/stone-styles.ts (each style's sheet of painted stones and the tile under its gaps).
 """
 
 STYLES = {

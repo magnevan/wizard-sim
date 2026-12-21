@@ -2,11 +2,11 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { columnsAt } from '../src/lab/building/columns';
-import { expand } from '../src/lab/building/features';
-import { wound, type Building, type Pt } from '../src/lab/building/model';
-import { rangeOf, rangeProblem, rangeLength, type RangeOpts } from '../src/lab/building/range';
-import scene from '../src/lab/kit-buildings.json';
+import { columnsAt } from '../src/world/building/columns';
+import { expand } from '../src/world/building/features';
+import { wound, type Building, type Pt } from '../src/world/building/model';
+import { rangeOf, rangeProblem, rangeLength, type RangeOpts } from '../src/world/building/range';
+import scene from '../src/world/kit-buildings.json';
 
 // The compiled buildings yard (tools/kit/compile.py buildings) against the buildings' own files: the outlines and the
 // columns room.py walls in must be where the game draws the building. Fails once a building changes after its scene

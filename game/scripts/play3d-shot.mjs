@@ -44,7 +44,7 @@ const SHOTS = [
   { name: 'infirmary-20', q: 'shot=infirmary&cam=20' },
   { name: 'infirmary-12', q: 'shot=infirmary&cam=12' },
   { name: 'infirmary-feet', q: 'shot=infirmary&cam=5' },
-  // the infirmary at other hours (lab/mood.ts; --only infirmary-dusk,infirmary-night,infirmary-night-wide,infirmary-night-fire)
+  // the infirmary at other hours (world/mood.ts; --only infirmary-dusk,infirmary-night,infirmary-night-wide,infirmary-night-fire)
   { name: 'infirmary-dusk', q: 'shot=infirmary&cam=20&mood=dusk' },
   { name: 'infirmary-night', q: 'shot=infirmary&cam=20&mood=night' },
   { name: 'infirmary-night-wide', q: 'shot=infirmary&cam=34&mood=night' },

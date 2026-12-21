@@ -9,11 +9,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import wizMeta from '../../../../content/assets/models/wizard.json';
-import { loadStones } from './kit-stones';
-import { buildKit, groundPlane, KIT_OPTS, loadKitArt, setKitPieces, setupStage, spinKit, yOf, type KitData } from './kit-render';
+import { loadStones } from '../world/kit-stones';
+import { buildKit, groundPlane, KIT_OPTS, loadKitArt, setKitPieces, setupStage, spinKit, yOf, type KitData } from '../world/kit-render';
 
 const q = new URLSearchParams(location.search);
-const layouts = import.meta.glob<KitData>('./kit-*.json', { eager: true, import: 'default' });
+const layouts = import.meta.glob<KitData>('../world/kit-*.json', { eager: true, import: 'default' });
 const data = layouts[`./kit-${q.get('layout') ?? 'patch-a'}.json`];
 const modelUrls = import.meta.glob<string>('../../../../content/assets/models/wizard.glb', { eager: true, query: '?url', import: 'default' });
 

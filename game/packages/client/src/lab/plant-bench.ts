@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import kit from '../../../../../tools/kit/kit.json';
-import opening from './kit-opening.json';
-import { grow, foliageReady, FOLIAGE_TIME, type Recipe } from './foliage';
+import opening from '../world/kit-opening.json';
+import { grow, foliageReady, FOLIAGE_TIME, type Recipe } from '../world/foliage';
 import { foliageStage } from './foliage-stage';
-import { M } from './kit-render';
-import { WEATHER, CLOUD_TIME } from './weather';
-import { applyMood, hazeAt, sunAt } from './mood';
-import { cloudify } from './kit-ground';
-import { bakeContact, useContact, type Crown } from './lamp-bake';
+import { M } from '../world/kit-render';
+import { WEATHER, CLOUD_TIME } from '../world/weather';
+import { applyMood, hazeAt, sunAt } from '../world/mood';
+import { cloudify } from '../world/kit-ground';
+import { bakeContact, useContact, type Crown } from '../world/lamp-bake';
 import { modes, type PlantMode } from './plant-modes';
 import { costOf, onInRun, RUNS, RUN_FRAMES, SKIP } from '../cost-measure';
 

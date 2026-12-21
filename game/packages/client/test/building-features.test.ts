@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { expand, footings, newFeature, newTurret, type Feature } from '../src/lab/building/features';
-import { volumeGroup } from '../src/lab/building/mesh';
-import { blank, defaultRoof, pushEdge, ridge, wound, type Building, type Pt, type Volume } from '../src/lab/building/model';
-import { pierSpans, roofLift, setLibrary, trimParts } from '../src/lab/building/trim';
+import { expand, footings, newFeature, newTurret, type Feature } from '../src/world/building/features';
+import { volumeGroup } from '../src/world/building/mesh';
+import { blank, defaultRoof, pushEdge, ridge, wound, type Building, type Pt, type Volume } from '../src/world/building/model';
+import { pierSpans, roofLift, setLibrary, trimParts } from '../src/world/building/trim';
 import lib from '../../../../tools/kit/buildings/mouldings.json';
 
 setLibrary((lib as unknown as { profiles: Parameters<typeof setLibrary>[0] }).profiles);

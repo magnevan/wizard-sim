@@ -1,4 +1,4 @@
-"""Range pieces (lab/building/range.ts, line for line): a building file stood with a placement's own length, storeys
+"""Range pieces (world/building/range.ts, line for line): a building file stood with a placement's own length, storeys
 and roof. Kept free of shapely, so the game's tests can run it (building-in-game.test.ts).
 why: code/2026-12-15-building-range-pieces"""
 import json, math
@@ -12,7 +12,7 @@ def _round(x):
 
 
 def _holds(pl, p):
-    """Even-odd point in polygon (lab/building/model.ts holds)."""
+    """Even-odd point in polygon (world/building/model.ts holds)."""
     c = False; j = len(pl) - 1
     for i in range(len(pl)):
         a, b = pl[i], pl[j]
@@ -26,7 +26,7 @@ def _centroid(p):
 
 
 def _raise_tops(doc, ids, d):
-    """lab/building/model.ts raiseTops, line for line: the chosen volumes' tops move by d, and what stands on a moved
+    """world/building/model.ts raiseTops, line for line: the chosen volumes' tops move by d, and what stands on a moved
     top rides up whole."""
     done = []
     def lift(v, by, whole):
@@ -41,7 +41,7 @@ def _raise_tops(doc, ids, d):
 
 
 RANGE_ROOFS = ('flat', 'hip', 'gable', 'shed')
-RANGE_MAX_LENGTH, RANGE_MAX_STOREYS = 200, 12   # lab/building/range.ts MAX_LENGTH, MAX_STOREYS
+RANGE_MAX_LENGTH, RANGE_MAX_STOREYS = 200, 12   # world/building/range.ts MAX_LENGTH, MAX_STOREYS
 
 
 def _num(x):
@@ -50,7 +50,7 @@ def _num(x):
 
 def range_problem(doc, opts):
     """What is wrong with a placement's `range` ({length?, storeys?, roof?}) or its file's (`range: {stretch?, storey,
-    storeys, main?, roofs?}`), or None: lab/building/range.ts rangeProblem, line for line."""
+    storeys, main?, roofs?}`), or None: world/building/range.ts rangeProblem, line for line."""
     r = doc.get('range')
     if not isinstance(r, dict): return 'the building file has no range'
     if not _num(r.get('storey')) or r['storey'] <= 0: return "the file's range.storey is not a positive number"
@@ -69,7 +69,7 @@ def range_problem(doc, opts):
 
 
 def range_of(doc, opts):
-    """The building a placement with `range` stands: lab/building/range.ts rangeOf, line for line (stretched along
+    """The building a placement with `range` stands: world/building/range.ts rangeOf, line for line (stretched along
     the plan's x within the file's range.stretch, raised by range.storey a storey, the main volumes' roof swapped)."""
     r = doc.get('range')
     if not r or not opts or range_problem(doc, opts): return doc

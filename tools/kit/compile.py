@@ -471,7 +471,7 @@ def load_building(name):
 
 
 def columns_at(v, doc):
-    """Where a colonnade's columns stand (plan points, metres): lab/building/columns.ts columnsAt, line for line
+    """Where a colonnade's columns stand (plan points, metres): world/building/columns.ts columnsAt, line for line
     (building-columns.test.ts holds the two to the same answer)."""
     col = v.get('colonnade')
     if not col: return []
@@ -525,7 +525,7 @@ def _rise(head, w):
 
 
 def _clip(poly, f):
-    """The part of a convex polygon where f <= 0 (lab/building/arcade.ts clip, line for line)."""
+    """The part of a convex polygon where f <= 0 (world/building/arcade.ts clip, line for line)."""
     out = []
     for i in range(len(poly)):
         a, b = poly[i], poly[(i + 1) % len(poly)]; fa, fb = f(a), f(b)
@@ -540,7 +540,7 @@ def _area(p):
 
 
 def _inset(poly, by):
-    """Every edge of a polygon (positive area) moved `by` inward (lab/building/openings.ts inset)."""
+    """Every edge of a polygon (positive area) moved `by` inward (world/building/openings.ts inset)."""
     n = len(poly)
     def line(i):
         a, b = poly[i], poly[(i + 1) % n]; L = math.hypot(b[0] - a[0], b[1] - a[1]) or 1; d = ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
@@ -555,7 +555,7 @@ def _inset(poly, by):
 
 
 def arcade_bays(v, doc):
-    """Where an arcade's arches stand, (wall, t0, t1) in metres along each wall: lab/building/arcade.ts arcadeBays, line
+    """Where an arcade's arches stand, (wall, t0, t1) in metres along each wall: world/building/arcade.ts arcadeBays, line
     for line (building-arcade.test.ts holds the two to the same answer)."""
     a = v.get('arcade')
     if not a or v.get('colonnade'): return []
@@ -580,7 +580,7 @@ def _round(x):
 
 
 def passage_cuts(v, doc):
-    """Where a volume's gate passages run, (wall, t0, t1): lab/building/arcade.ts passageCuts, line for line."""
+    """Where a volume's gate passages run, (wall, t0, t1): world/building/arcade.ts passageCuts, line for line."""
     if v.get('colonnade') or v.get('arcade') or not v.get('passages'): return []
     fs = _frames(v, doc.get('cell', 1.0)); out = []
     def exit_(o, r, skip):
@@ -630,7 +630,7 @@ def arch_problem(v):
 
 def walk_solids(v, doc):
     """The parts of a volume's plan that stand in the way (metres), or None when its whole footprint does: an arcade's
-    piers and shut walls, a pierced volume less its passages' ways. lab/building/arcade.ts walkSolids, line for line."""
+    piers and shut walls, a pierced volume less its passages' ways. world/building/arcade.ts walkSolids, line for line."""
     cuts = passage_cuts(v, doc)
     if not v.get('arcade') and not cuts: return None
     fs = _frames(v, doc.get('cell', 1.0))
@@ -665,7 +665,7 @@ def buildings(objs, floor_u, T, G, err, label):
     """Buildings made in building mode ({kind: building, building: <name>, at: [x, y] corners, front: N|E|S|W, turn?:
     degrees}), placed by reference: the footprint's middle on `at`, the building's plan +y side toward `front`, or toward
     the compass bearing `turn` when it has one (0 north, 90 east: front_of), standing on the terrace
-    under it (lab/building/place.ts draws it so). Each becomes one instance `building.<name>` (the client builds it from
+    under it (world/building/place.ts draws it so). Each becomes one instance `building.<name>` (the client builds it from
     the building's file) and an entry in the result's `buildings`: its volumes' outlines in u, for room.py.
     A volume standing on the ground blocks, except a landing (flat, LOW_BLOCK tall or less), which is walked on at its
     top: `steps` names its stepped walls (open), the rest are walls. Volumes standing higher (a porch on a landing, a
@@ -2345,7 +2345,7 @@ def main():
     want_room = '--room' in sys.argv     # also export the room the sim walks on (tools/kit/room.py)
     if want_room: sys.argv.remove('--room')
     name = sys.argv[1]
-    out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, '..', '..', 'game', 'packages', 'client', 'src', 'lab', f'kit-{name}.json')
+    out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, '..', '..', 'game', 'packages', 'client', 'src', 'world', f'kit-{name}.json')
     r = compile_layout(name)
     if r['errors']:
         print(f'{name}: {len(r["errors"])} problem(s):'); [print('  -', e) for e in r['errors']]; sys.exit(1)

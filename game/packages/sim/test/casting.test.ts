@@ -147,7 +147,7 @@ describe('runes and the queue', () => {
     let total = 0;
     for (let e = 0; e < 9; e++) total += w.seats.runes[e];
     expect(total).toBeCloseTo(0.5 * RUNES.regen, 6);
-    expect(rune(w, 'fire')).toBeCloseTo(rune(w, 'sigil'), 6);
+    expect(rune(w, 'fire')).toBeCloseTo(rune(w, 'life'), 6); // equal shares whatever the pool's size (Shield and Sigil are no pools)
   });
 });
 

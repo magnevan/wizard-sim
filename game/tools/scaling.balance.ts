@@ -53,7 +53,7 @@ function run(queue: Element[], cast: Cast, pack: number): Run {
   // Pools are refilled past their max before each press (a ladder reaches 5 of anything); the sim
   // clamps them back each tick, so spending is read from the queue: one rune a press (no channel here
   // runs past its free time, so no upkeep is paid).
-  const runes = queue.length;
+  const runes = queue.filter((e) => e !== 'shield' && e !== 'sigil').length; // Shield and Sigil cost no runes
   const top = () => { for (let k = 0; k < N_EL; k++) w.seats.runes[k] = 9; };
   const go = (inp: PlayerInput[]) => step(w, inp);
   const start = w.clock[0];

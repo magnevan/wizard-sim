@@ -3,7 +3,7 @@
  * with a few plain words over them, as the battery's are. The words are placeholders: the real lines come from
  * the script stage, after the blockout (docs/campaign/README.md, stage 5).
  */
-import { EL, MAX_SEATS, N_EL, YARD, YST, markerOf, yardDone, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, N_EL, YARD, YST, freeBindings, markerOf, yardDone, type World } from '@wizard-sim/sim';
 import type { Token } from './key-caps';
 
 export interface YardPrompt { keys: Token[]; head?: string }
@@ -22,8 +22,8 @@ export const STATIONS: readonly { st: number; at: string; p: YardPrompt }[] = [
 /** With a charged focus and nothing conjured yet: the flame sword (beat 3). */
 export const CONJURE: YardPrompt = { head: 'Conjure a flame sword', keys: [{ key: 'sigil' }, { key: 'fire' }, 'then', { key: 'shift' }, 'plus', { key: 'lmb' }] };
 
-/** Does seat i still hold the focus's charge (a whole Sigil and Fire to conjure with)? */
-const haveCharge = (w: World, i: number): boolean => w.seats.runes[i * N_EL + EL.sigil - 1] >= 1 && w.seats.runes[i * N_EL + EL.fire - 1] >= 1;
+/** Does seat i still hold the focus's charge (a free Binding and a whole Fire to conjure with)? */
+const haveCharge = (w: World, i: number): boolean => freeBindings(w, i) >= 1 && w.seats.runes[i * N_EL + EL.fire - 1] >= 1;
 
 /** What seat i should see now: the station it's at that isn't done, the blade once it has a charge, or the first step. */
 export function yardPrompt(w: World, i: number): YardPrompt | undefined {

@@ -850,24 +850,24 @@
      "n": 4,
      "title": "Arcane beam",
      "shape": "beam",
-     "value": 348,
-     "crowd": 348,
+     "value": 258.7,
+     "crowd": 258.7,
      "runes": 4,
      "seconds": 10.28,
-     "perRune": 87,
-     "perSecond": 33.8,
-     "gain": 1.21
+     "perRune": 64.7,
+     "perSecond": 25.2,
+     "gain": 0.9
     },
     {
      "n": 5,
      "title": "Arcane beam",
      "shape": "beam",
-     "value": 348,
-     "crowd": 348,
+     "value": 258.7,
+     "crowd": 258.7,
      "runes": 5,
      "seconds": 12.8,
-     "perRune": 69.6,
-     "perSecond": 27.2,
+     "perRune": 51.7,
+     "perSecond": 20.2,
      "gain": 1
     }
    ]
@@ -1252,24 +1252,24 @@
      "n": 4,
      "title": "Life beam",
      "shape": "beam",
-     "value": 589.4,
+     "value": 438.2,
      "crowd": 0,
      "runes": 4,
      "seconds": 10.28,
-     "perRune": 147.3,
-     "perSecond": 57.3,
-     "gain": 1.25
+     "perRune": 109.5,
+     "perSecond": 42.6,
+     "gain": 0.93
     },
     {
      "n": 5,
      "title": "Life beam",
      "shape": "beam",
-     "value": 589.4,
+     "value": 438.2,
      "crowd": 0,
      "runes": 5,
      "seconds": 12.8,
-     "perRune": 117.9,
-     "perSecond": 46,
+     "perRune": 87.6,
+     "perSecond": 34.2,
      "gain": 1
     }
    ]

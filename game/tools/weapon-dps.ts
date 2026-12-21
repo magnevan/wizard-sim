@@ -13,7 +13,7 @@
  * statuses (burning, wet...) are left to do what they do. Pure: no I/O, so tests can call it.
  */
 import type { Element } from '@wizard-sim/rules';
-import { BTN, KIND, NO_INPUT, PHASE, RHYTHM, TAP, compile, createWorld, elementId, quantize, step, type PlayerInput, type World } from '../packages/sim/src';
+import { BTN, EL, KIND, NO_INPUT, PHASE, RHYTHM, STRUCT, TAP, compile, createWorld, elementId, freeBindings, quantize, step, type PlayerInput, type World } from '../packages/sim/src';
 
 export type Move = 'strike' | 'heavy' | 'sweep';
 export interface Plan {
@@ -43,7 +43,11 @@ function setup(dist: number): World {
 function affordable(w: World, q: Element[]): boolean {
   const need = new Map<number, number>();
   for (const e of q) need.set(elementId(e), (need.get(elementId(e)) ?? 0) + 1);
-  for (const [id, n] of need) if (w.seats.runes[id - 1] < n) return false;
+  for (const [id, n] of need) {
+    if (id === EL.sigil) { if (freeBindings(w, 0) < 1) return false; } // a Binding, not a rune
+    else if (id === EL.shield) { if (w.seats.conc[0] <= STRUCT.reserve) return false; }
+    else if (w.seats.runes[id - 1] < n) return false;
+  }
   return true;
 }
 
@@ -61,7 +65,7 @@ export function measure(plan: Plan, seconds: number): Result {
     let inp: Partial<PlayerInput> = {};
     if (hold > 0) { inp = { buttons: btn }; hold--; if (!hold) rest = 1; }
     else if (rest > 0) rest--; // let go of the button for a tick
-    else if (typing.length) { inp = { press0: elementId(typing.shift()!) }; runes++; if (!typing.length) hold = -1; }
+    else if (typing.length) { const e = typing.shift()!; inp = { press0: elementId(e) }; if (e !== 'sigil' && e !== 'shield') runes++; if (!typing.length) hold = -1; }
     else if (hold === -1) { // the queue is typed: press the cast
       hold = 0;
       if (plan.spell) {

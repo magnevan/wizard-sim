@@ -5,7 +5,7 @@
  * The room → mode table is the scenario registry's stand-in until rooms say their mode themselves (the campaign's
  * chapters will).
  */
-import { BODY, CAMPAIGN, PERKS, RUNES, WELL } from './config';
+import { BODY, CAMPAIGN, CASTING, PERKS, RUNES, WELL } from './config';
 import { len } from './geom';
 import { markerOf } from './room';
 import { WALL } from './compile';
@@ -44,7 +44,7 @@ const SURVIVE: Mode = {
   setup: (w) => lull(w),
   press: (w, inputs) => { survivePress(w, inputs); },
   director: (w) => tickSurvive(w),
-  runeMax: (w, i, id) => (id === EL.sigil ? RUNES.surviveSigil : RUNES.surviveStart) + w.run!.maxBonus[i * N_EL + id - 1],
+  runeMax: (w, i, id) => (id === EL.sigil ? CASTING.surviveBindings : RUNES.surviveStart) + w.run!.maxBonus[i * N_EL + id - 1],
   regen: (w, i) => {
     const k = i >= 0 && i < MAX_SEATS ? w.run!.stacks[i * N_PU + PU.wellspring] : 0;
     return k ? RUNES.regen * (1 + PERKS.wellspring * k) : undefined;
@@ -222,7 +222,8 @@ const OPENING_MODE: Mode = {
     }
   },
   // a defence's pool is Fire only, filling as fast as the well still gives
-  runeMax: (w, i, id) => (w.battery && w.battery.drive[i] >= 0 ? (id === EL.fire ? RUNES.max.fire : 0) : RUNES.max[elementName(id)]),
+  runeMax: (w, i, id) => (w.battery && w.battery.drive[i] >= 0 ? (id === EL.fire ? RUNES.max.fire : 0)
+    : id === EL.shield ? CASTING.concMax / CASTING.concPerRune : id === EL.sigil ? CASTING.bindings : RUNES.max[elementName(id)]),
   regen: (w, i) => (w.battery && i >= 0 && i < MAX_SEATS && w.battery.drive[i] >= 0 ? RUNES.regen * w.battery.flow[0] : undefined),
   pools: (w) => (w.battery ? [w.battery] : []),
   onSpawn: (w, i) => { if (w.battery) w.battery.lane[i] = -1; },

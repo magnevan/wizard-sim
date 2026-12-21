@@ -6,10 +6,10 @@
  *   Area   a closed ring around you.   Place  an arc around you facing the cursor, or a wall you drag.
  *   Self   a ward: resist its elements (Mending with Life), stone armour with Earth, a mirror alone.
  *   Rock is stuff (hit points, paid once); barriers, curtains and wards are energy: they drain the
- *   Shield pool a little while they stand, more for what they absorb, and at the reserve floor the
+ *   Concentration a little while they stand, more for what they absorb, and at the reserve floor the
  *   oldest breaks (Model A).
  *
- * Sigil (makes devices; each binds one Sigil rune while it stands):
+ * Sigil (makes devices; each holds one Binding while it stands, and gives it back after a cooldown):
  *   Force  a turret that casts the other elements' Force spell at the nearest enemy, drawing each
  *          shot's runes from your pool (it only stalls when you run dry). Alone: no spell.
  *   Area   orbitals, one per rune, that strike the first enemy close by. Alone: rune motes.
@@ -19,7 +19,7 @@
  *   Self   an aura around you (fire burns, cold chills, life regenerates, lightning arcs...). Alone: Haste.
  */
 import { compile, WALL, solidWall, type SpellSpec } from './compile';
-import { PERKS, RHYTHM, SHAPES, STATUS, STRUCT, T } from './config';
+import { CASTING, PERKS, RHYTHM, SHAPES, STATUS, STRUCT, T } from './config';
 import { EL, KEYED_EL, N_EL, poolCost, queueFromCounts, slotHolds } from './elements';
 import { burstEvent, channelTick, fireSpell, nearest, oneShotBlast } from './effects';
 import { heldBlow } from './blows';
@@ -27,9 +27,9 @@ import { hit, hitOpts, payloadOf, stored } from './payload';
 import { len } from './geom';
 import { HIT_KIND, addChill, addKnock, addSoak, ignite, setHitKind, tryFreeze } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { boundSigil, drainShield, energyLoad, segDist } from './walls';
+import { drainShield, heldBindings, energyLoad, segDist } from './walls';
 import { conjureGuard, grounded } from './guards';
-import { EV, DEVICE, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, TERRAIN, WARD, alive, freeDevice, lingerLife, lingerSize, regenOf, runeMax, stackOf, type World } from './world';
+import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, TERRAIN, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, regenOf, runeMax, stackOf, type World } from './world';
 
 /** The spell minus its form element: what a Sigil device carries, or what a Shield structure is coated in. */
 function restCounts(spec: SpellSpec): Uint8Array {
@@ -107,7 +107,7 @@ export function spawnFront(w: World, src: number, els: Uint8Array, face: number,
 
 /**
  * A ward on `i`, kept up by `by` (yourself, or an ally the cursor was on). Each wizard wears one
- * ward (a new one replaces it); a caster may keep up as many as their Shield pool can drain
+ * ward (a new one replaces it); a caster may keep up as many as their Concentration can carry
  * (every ward drains it), so a support player can ward the whole team and themselves.
  */
 function putWard(w: World, i: number, spec: SpellSpec, by = i): void {
@@ -197,11 +197,8 @@ export function castStructure(w: World, src: number, spec: SpellSpec, face: numb
       break;
     }
     case 'orbitals': {
-      // feeding a ring you already have costs only its elements: the ring's one Sigil rune is already bound, so this cast's comes back
-      let had = false;
-      for (let j = 0; j < MAX_DEVICES; j++) if (w.devices.type[j] === DEVICE.orbital && w.devices.owner[j] === src) had = true;
+      // feeding a ring you already have costs only its elements: the ring holds one Binding however many orbs it has
       const k = spawnDevice(w, src, DEVICE.orbital, spec, x, y);
-      if (had && k >= 0) giveRune(w, src);
       if (k >= 0) {
         let n = 0; for (let e = 0; e < N_EL; e++) if (e !== EL.sigil - 1) n += spec.counts[e]; w.devices.charges[k] = Math.max(1, n);
         trimOrbit(w, src, k);
@@ -231,7 +228,7 @@ export function castStructure(w: World, src: number, spec: SpellSpec, face: numb
 
 /**
  * Your orbit is one device: every orbital
- * cast adds its orbs to your ring, and the whole ring binds one Sigil rune (boundSigil). Past orbitMax orbs, the oldest go.
+ * cast adds its orbs to your ring, and the whole ring holds one Binding (heldBindings). Past orbitMax orbs, the oldest go.
  */
 function trimOrbit(w: World, src: number, keep: number): void {
   const dv = w.devices;
@@ -240,6 +237,23 @@ function trimOrbit(w: World, src: number, keep: number): void {
     for (let j = 0; j < MAX_DEVICES; j++) if (dv.type[j] === DEVICE.orbital && dv.owner[j] === src) { total += dv.charges[j]; if (j !== keep && (oldest < 0 || dv.born[j] < dv.born[oldest])) oldest = j; }
     if (total <= STRUCT.orbitMax || oldest < 0) return;
     if (--dv.charges[oldest] <= 0) dv.type[oldest] = DEVICE.none;
+  }
+}
+
+/**
+ * Would casting `spec` hold a Binding that seat doesn't hold yet? A turret or glyph always; the rest (an aura, motes, a weapon or
+ * wand, the orbital ring) replace or join what they already hold, so they hold one only when the seat has none of that kind.
+ */
+export function needsBinding(w: World, seat: number, spec: SpellSpec): boolean {
+  const s = w.seats, dv = w.devices;
+  switch (spec.shape) {
+    case 'turret': return !(w.run && stackOf(w, seat, PU.clockwork) > 0);
+    case 'glyph': case 'lineglyph': return true;
+    case 'orbitals': for (let k = 0; k < MAX_DEVICES; k++) if (dv.type[k] === DEVICE.orbital && dv.owner[k] === seat) return false; return true;
+    case 'motes': return s.motes[seat] <= 0;
+    case 'wand': case 'weapon': return !s.weapon[seat] && !s.wand[seat];
+    case 'aura': return s.aura[seat] <= 0; // pass the seat that will hold it: an aura cast on an ally is the ally's (cast.ts stylePays)
+    default: return false;
   }
 }
 
@@ -253,20 +267,13 @@ export function weaponSwing(w: World, src: number, face: number): boolean {
 }
 
 /**
- * Dismissing creations. Your Sigil runes are how many creations you
- * can keep; each one holds a rune while it stands.
+ * Dismissing creations. Your Bindings are how many creations you can keep; each one holds a Binding while it stands.
  *   Double-tap Sigil (Sigil cancels Sigil) while the cursor is on one of yours: that one goes, and
- *   its rune comes back to you. On yourself: your wand or weapon, aura and motes go.
- *   Press Sigil with no free Sigil rune: your oldest creation goes, and its rune comes to your hand,
- *   so a new device simply replaces the oldest.
+ *   its Binding comes back after the cooldown (tickBindings). On yourself: your wand or weapon, aura and motes go.
+ *   Press Sigil with no free Binding twice quickly over nothing: your oldest creation goes.
  */
 const HOVER = 1.0;
 const Q = { device: 1, onYou: 2 } as const;
-
-function giveRune(w: World, seat: number): void {
-  const k = seat * N_EL + EL.sigil - 1;
-  w.seats.runes[k] = Math.min(runeMax(w, seat, EL.sigil), w.seats.runes[k] + 1);
-}
 
 function removeOne(w: World, seat: number, what: number, k: number): void {
   const s = w.seats, b = w.bodies;
@@ -295,16 +302,14 @@ export function dismissAt(w: World, seat: number, x: number, y: number): boolean
   const h = hovered(w, seat, x, y);
   if (!h) return false;
   if (h[0] === Q.onYou) for (let k = 0; k < MAX_DEVICES; k++) if (w.devices.type[k] === DEVICE.orbital && w.devices.owner[k] === seat) w.devices.type[k] = DEVICE.none;
-  const free = h[0] === Q.device && freeDevice(w, h[1]); // a Clockwork turret bound no rune
   removeOne(w, seat, h[0], h[1]);
-  if (!free) giveRune(w, seat);
   return true;
 }
 
 /**
  * Shield-Shield cancel with the cursor at (x, y): your wall there comes down, the whole cast at once
  * (every segment raised on the same tick), or, with the cursor on you, your ward and conjured guard.
- * Energy walls stop draining your pool; rock was paid once and gives nothing back. True if something went.
+ * Energy walls stop draining your Concentration; rock was paid once and gives nothing back. True if something went.
  */
 export function dismissShieldAt(w: World, seat: number, x: number, y: number): boolean {
   const wl = w.walls, b = w.bodies, s = w.seats;
@@ -329,18 +334,17 @@ export function dismissShieldAt(w: World, seat: number, x: number, y: number): b
   return true;
 }
 
-/** Pressing Sigil with no free rune: the oldest creation goes and its rune comes to your hand. */
+/** Pressing Sigil twice with no free Binding: the oldest creation goes (its Binding returns after the cooldown). */
 export function recallOldest(w: World, seat: number): boolean {
   const dv = w.devices, s = w.seats, b = w.bodies;
   let what = 0, idx = -1, born = Infinity;
-  // a Clockwork turret binds no rune, so recalling it would free none
+  // a Clockwork turret holds no Binding, so recalling it would free none
   for (let k = 0; k < MAX_DEVICES; k++) if (dv.type[k] && dv.owner[k] === seat && !freeDevice(w, k) && dv.born[k] < born) { born = dv.born[k]; what = Q.device; idx = k; }
   if ((s.wand[seat] || s.weapon[seat]) && s.wandBorn[seat] < born) { born = s.wandBorn[seat]; what = Q.onYou; idx = seat; }
   if (!what) return false;
   if (what === Q.onYou) { s.wand[seat] = 0; s.weapon[seat] = 0; w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: b.x[seat], y: b.y[seat], amount: 1, look: EL.sigil, ev: EV.dismiss, text: 'dismissed' }); }
   else if (what === Q.device && w.devices.type[idx] === DEVICE.orbital) { for (let k = 0; k < MAX_DEVICES; k++) if (w.devices.type[k] === DEVICE.orbital && w.devices.owner[k] === seat) removeOne(w, seat, Q.device, k); } // the ring is one device
   else removeOne(w, seat, what, idx);
-  giveRune(w, seat);
   return true;
 }
 
@@ -374,13 +378,14 @@ export function tickStructures(w: World): void {
     if (left < crumble) wl.hp[k] = Math.min(wl.hp[k], (wl.maxHp[k] * left) / crumble);
   }
 
-  // Model A: energy drains the Shield pool; at the reserve floor the oldest energy structure breaks.
+  // Model A: energy drains Concentration; at the reserve floor the oldest energy structure breaks.
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!s.active[i]) continue;
+    tickBindings(w, i);
     const load = energyLoad(w, i);
     if (!load) continue;
     drainShield(w, i, (STRUCT.idleDrain * load) / 60);
-    if (s.runes[i * N_EL + EL.shield - 1] <= STRUCT.reserve) {
+    if (s.conc[i] <= STRUCT.reserve) {
       let oldest = -1;
       for (let k = 0; k < MAX_WALLS; k++) if ((wl.type[k] === WALL.barrier || wl.type[k] === WALL.curtain) && wl.owner[k] === i && (oldest < 0 || wl.born[k] < wl.born[oldest])) oldest = k;
       // the oldest field gives way whole: every segment of its cast at once, each bursting (the view shatters it)
@@ -625,11 +630,63 @@ export const hasteOf = (w: World, i: number): number => {
 /** A glyph's trigger radius: STRUCT.glyphRadius, wider with Lingering. */
 export const glyphRadiusOf = (w: World, owner: number): number => STRUCT.glyphRadius * lingerSize(w, owner);
 
-/** Sigil regen cap: bound runes don't come back while their device stands. */
-export const sigilCap = (w: World, seat: number): number => runeMax(w, seat, EL.sigil) - boundSigil(w, seat);
+/** What a Binding can be doing, for the HUD (bindingSlots). */
+export const BIND = { free: 0, cooling: 1, turret: 2, glyph: 3, orbital: 4, aura: 5, motes: 6, weapon: 7, wand: 8 } as const;
 
-/** The level element `id`'s pool refills to: its max (Sigil: less the runes bound in devices). Never below 0. */
-export const poolCap = (w: World, seat: number, id: number): number => Math.max(0, (id === EL.sigil ? sigilCap(w, seat) : runeMax(w, seat, id)) - queuedOf(w, seat, id));
+/** How many of seat's Bindings are cooling down. */
+const coolingBindings = (w: World, seat: number): number => {
+  let n = 0;
+  for (let j = 0; j < MAX_BIND; j++) if (w.seats.bindCool[seat * MAX_BIND + j] > 0) n++;
+  return n;
+};
+
+/** Bindings seat can spend on a new thing now: its count, less those held and those cooling. */
+export const freeBindings = (w: World, seat: number): number =>
+  Math.max(0, bindMax(w, seat) - Math.max(heldBindings(w, seat), w.seats.bindHeld[seat]) - coolingBindings(w, seat)); // one just ended counts as held until tickBindings starts its cooldown
+
+/**
+ * Each of seat's Bindings in turn (held ones first, then cooling, then free): [kind (BIND), ticks left while cooling].
+ * The HUD reads it; nothing in the sim does.
+ */
+export function bindingSlots(w: World, seat: number): [number, number][] {
+  const dv = w.devices, s = w.seats, out: [number, number][] = [];
+  let ring = false;
+  for (let k = 0; k < MAX_DEVICES; k++) {
+    if (!dv.type[k] || dv.owner[k] !== seat || freeDevice(w, k)) continue;
+    if (dv.type[k] === DEVICE.orbital) { if (!ring) out.push([BIND.orbital, 0]); ring = true; }
+    else out.push([dv.type[k] === DEVICE.turret ? BIND.turret : BIND.glyph, 0]);
+  }
+  if (s.aura[seat] > 0) out.push([BIND.aura, 0]);
+  if (s.motes[seat] > 0) out.push([BIND.motes, 0]);
+  if (s.weapon[seat]) out.push([BIND.weapon, 0]);
+  else if (s.wand[seat]) out.push([BIND.wand, 0]);
+  const cool: number[] = [];
+  for (let j = 0; j < MAX_BIND; j++) if (s.bindCool[seat * MAX_BIND + j] > 0) cool.push(s.bindCool[seat * MAX_BIND + j]);
+  cool.sort((a, b) => a - b);
+  for (const t of cool) out.push([BIND.cooling, t]);
+  const n = bindMax(w, seat);
+  while (out.length < n) out.push([BIND.free, 0]);
+  return out.slice(0, n);
+}
+
+/**
+ * Bindings come back a cooldown after what they held ends, however it ended (spent, broken, dismissed, timed out): each tick
+ * the number held is compared with last tick's, and every one fewer starts a cooldown. A wizard whose count shrank (a
+ * power-up, a new room) drops cooldowns that no longer fit.
+ */
+function tickBindings(w: World, seat: number): void {
+  const s = w.seats, at = seat * MAX_BIND, held = heldBindings(w, seat);
+  for (let j = 0; j < MAX_BIND; j++) if (s.bindCool[at + j] > 0) s.bindCool[at + j]--;
+  for (let n = s.bindHeld[seat] - held; n > 0; n--) {
+    let j = 0;
+    while (j < MAX_BIND && s.bindCool[at + j] > 0) j++;
+    if (j < MAX_BIND) s.bindCool[at + j] = T(CASTING.bindCooldown);
+  }
+  s.bindHeld[seat] = held;
+}
+
+/** The level element `id`'s pool refills to: its max, less what's queued. Never below 0 (Shield and Sigil have no pool). */
+export const poolCap = (w: World, seat: number, id: number): number => Math.max(0, runeMax(w, seat, id) - queuedOf(w, seat, id));
 
 /**
  * Runes of element `id` held in seat's queue: they don't regenerate until cast (a queue can't be used

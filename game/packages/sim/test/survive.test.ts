@@ -533,7 +533,7 @@ describe('survive: power-ups', () => {
     expect('slipstream' in PU || 'bloom' in PU || 'rally' in PU).toBe(false);
   });
 
-  it('Clockwork: your turrets hold no Binding, so a glyph stands beside two of them', () => {
+  it('Clockwork: your turrets hold no Binding, so a glyph stands beside two of them (two Bindings without it hold only two)', () => {
     const run = (cw: boolean) => {
       const { w, d } = quiet();
       if (cw) grant(w, 0, PU.clockwork);
@@ -548,9 +548,9 @@ describe('survive: power-ups', () => {
       return { sigil, turrets: n(DEVICE.turret), glyphs: n(DEVICE.glyph), fire: rune(w, 'fire') };
     };
     const plain = run(false), cw = run(true);
-    expect(plain.sigil).toBe(0); // held
-    expect(cw.sigil).toBeGreaterThanOrEqual(1); // free, so it refills
-    expect(plain.turrets + plain.glyphs).toBe(1); // no free Binding: the new device fails
+    expect(plain.sigil).toBe(1); // one of two held
+    expect(cw.sigil).toBe(2); // both free
+    expect(plain.turrets + plain.glyphs).toBe(2); // Survive's two Bindings: the third device fails
     expect(cw.turrets).toBe(2);
     expect(cw.glyphs).toBe(1);
   });

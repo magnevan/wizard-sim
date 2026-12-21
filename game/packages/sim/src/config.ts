@@ -75,8 +75,8 @@ export const CASTING = {
   barrierBlow: 0.25,
   /** Bindings a wizard has: three, so a prepared wizard can hold a weapon, an aura and a device. */
   bindings: 3,
-  /** Survive starts with one (it replaces RUNES.surviveSigil). */
-  surviveBindings: 1,
+  /** Survive starts with two (it replaces RUNES.surviveSigil). */
+  surviveBindings: 2, // was 1; walls, stone armour and guards hold one too since step 2, so one left Survive with a single creation at a time
   /** Seconds a Binding takes to come back once what it held has ended (spent, broken, dismissed or timed out). */
   bindCooldown: 4,
 };

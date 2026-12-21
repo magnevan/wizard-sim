@@ -1478,28 +1478,28 @@
    "seed": 1,
    "cleared": 3,
    "fell": true,
-   "clearSeconds": "15.5 17.9 35.2",
+   "clearSeconds": "19 22.5 18.2",
    "minHp": 0
   },
   {
    "seed": 2,
-   "cleared": 3,
+   "cleared": 2,
    "fell": true,
-   "clearSeconds": "14.1 19.3 36",
+   "clearSeconds": "18 17.8",
    "minHp": 0
   },
   {
    "seed": 3,
-   "cleared": 3,
-   "fell": false,
-   "clearSeconds": "14.1 20.4 18",
-   "minHp": 32
+   "cleared": 2,
+   "fell": true,
+   "clearSeconds": "16.2 21",
+   "minHp": 0
   },
   {
    "seed": 4,
    "cleared": 3,
    "fell": true,
-   "clearSeconds": "14.7 21 18.3",
+   "clearSeconds": "14.7 21.8 13.2",
    "minHp": 0
   },
   {
@@ -1511,23 +1511,23 @@
   },
   {
    "seed": 6,
-   "cleared": 4,
-   "fell": false,
-   "clearSeconds": "14.9 21.1 22.2 37.2",
-   "minHp": 25
+   "cleared": 3,
+   "fell": true,
+   "clearSeconds": "16.8 25.3 14.3",
+   "minHp": 0
   },
   {
    "seed": 7,
-   "cleared": 3,
+   "cleared": 2,
    "fell": true,
-   "clearSeconds": "15 18.6 20.7",
+   "clearSeconds": "15 21.8",
    "minHp": 0
   },
   {
    "seed": 8,
-   "cleared": 3,
+   "cleared": 2,
    "fell": true,
-   "clearSeconds": "14.7 20.5 24.2",
+   "clearSeconds": "16.2 17.8",
    "minHp": 0
   }
  ]

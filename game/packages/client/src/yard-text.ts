@@ -14,13 +14,13 @@ export const WALK: YardPrompt = { head: 'Walk', keys: [{ key: 'lmb', hold: true 
 export const STATIONS: readonly { st: number; at: string; p: YardPrompt }[] = [
   { st: YST.strike, at: 'strike', p: { head: 'Strike', keys: [RMB] } },
   { st: YST.heavy, at: 'heavy', p: { head: 'Heavy: shove it into the ring', keys: [{ key: 'rmb', hold: true }] } },
-  { st: YST.retreat, at: 'retreat', p: { head: 'Hop out of the slam', keys: [{ key: 'shift' }, 'plus', { key: 'lmb' }] } },
+  { st: YST.retreat, at: 'retreat', p: { head: 'Hop out of the slam', keys: [{ key: 'shift' }, 'plus', { key: 'rmb' }] } },
   { st: YST.parry, at: 'parry', p: { head: 'Tap as the bolt lands', keys: [{ key: 'space' }] } },
-  { st: YST.hands, at: 'hands', p: { head: 'Sweep: all the way round', keys: [{ key: 'shift' }, 'plus', RMB] } },
+  { st: YST.hands, at: 'hands', p: { head: 'Sweep: all the way round', keys: [{ key: 'shift' }, 'plus', { key: 'lmb' }] } },
   { st: YST.focus, at: 'focus', p: { head: 'Take a charged focus', keys: [{ key: 'x' }] } },
 ];
 /** With a charged focus and nothing conjured yet: the flame sword (beat 3). */
-export const CONJURE: YardPrompt = { head: 'Conjure a flame sword', keys: [{ key: 'sigil' }, { key: 'fire' }, 'then', { key: 'shift' }, 'plus', { key: 'lmb' }] };
+export const CONJURE: YardPrompt = { head: 'Conjure a flame sword', keys: [{ key: 'sigil' }, { key: 'fire' }, 'then', { key: 'shift' }, 'plus', { key: 'rmb' }] };
 
 /** Does seat i still hold the focus's charge (a free Binding and a whole Fire to conjure with)? */
 const haveCharge = (w: World, i: number): boolean => freeBindings(w, i) >= 1 && w.seats.runes[i * N_EL + EL.fire - 1] >= 1;

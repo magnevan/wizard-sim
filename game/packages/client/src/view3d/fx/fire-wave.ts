@@ -1,6 +1,6 @@
 /**
  * The Fire ring and the Fire burst in 3D: one travelling wave of flame, the same animation segmented: run round the full
- * circle for the ring (the Area cast on yourself) and across the aimed fan for the burst (the imbued burst, Shift+LMB).
+ * circle for the ring (the Area cast on yourself) and across the aimed fan for the burst (the imbued burst, Shift+RMB).
  * Built from the take-2 concepts (docs/reference/spell-concepts/fire/el-story-ring-2.jpg, el-parts-sheet-2.jpg; Spell
  * Effects Review rounds fire-1 and fire-2):
  *

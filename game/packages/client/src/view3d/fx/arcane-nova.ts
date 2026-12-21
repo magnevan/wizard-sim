@@ -898,7 +898,7 @@ export class ArcaneNovas {
       this.charging.push({ who: i, ticks: w.seats.chargeT[i], full: chargeTicks(sp), x: w.bodies.x[i], y: w.bodies.y[i], r, face, ring: onMe });
     }
     for (const e of w.events) {
-      // the burst (Shift+LMB): cut to the aimed fan
+      // the burst (Shift+RMB): cut to the aimed fan
       if (e.kind === 'move' && isArcaneBurst(e) && e.who >= 0 && e.who < MAX_SEATS) {
         if (has(e.x, e.y, e.who)) continue;
         const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x);

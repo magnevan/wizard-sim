@@ -7,7 +7,7 @@
  *            hit lands = parry, which stops the hit and sets off the guard's parry effect.
  *            Every guard blocks shots; only the Bulwark's block also stops melee (the others' block
  *            effects still answer a melee hit: Ember thorns, Tide shove). Only the Prism stops beams.
- *   Retreat  Shift+LMB (nothing queued): each guard moves you differently (one doesn't move you).
+ *   Retreat  Shift+RMB (nothing queued): each guard moves you differently (one doesn't move you).
  *            Free, with a fixed 0.5 s recovery in which you can't Retreat or Defend again.
  *   Passive  always on while carried.
  *   Resists  always on while carried, from any direction. Carrying a guard costs a little walking speed.

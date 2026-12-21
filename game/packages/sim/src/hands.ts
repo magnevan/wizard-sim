@@ -5,8 +5,8 @@
  *
  *   RMB tap     Strike   your weapon's swing, or the staff's shove                     1 use
  *   RMB hold    Heavy    charge, then the weapon's own big move                        2 uses
- *   Shift+RMB   Special  a full-circle Sweep for most (2 uses); the spear's javelin; held: the wand's Siphon, the hands' Mend
- *   Shift+LMB   Retreat  your guard's Retreat (guards.ts), or a quick hop back without one
+ *   Shift+LMB   Special  a full-circle Sweep for most (2 uses); the spear's javelin; held: the wand's Siphon, the hands' Mend
+ *   Shift+RMB   Retreat  your guard's Retreat (guards.ts), or a quick hop back without one
  *   Space       Defend   hold to block with your guard, tap as a hit lands to parry (cast.ts: guardT)
  *
  *   Weapon            Heavy                                               Special
@@ -23,7 +23,7 @@
  */
 import { compile, type SpellSpec } from './compile';
 import { ARMS, RHYTHM, SIPHON, STATUS, STRUCT, T } from './config';
-import { EL, N_EL, elementName, queueFromCounts } from './elements';
+import { EL, N_EL, queueFromCounts, weaponKey } from './elements';
 import { heldBlow } from './blows';
 import { hit, hitOpts, payloadOf } from './payload';
 import { nearest, zap } from './effects';
@@ -36,7 +36,7 @@ import { fullMask, spawnFront } from './structures';
 import { cosTurns, sinTurns } from './trig';
 import { clipRay } from './walls';
 import { siphon, siphonTarget } from './held';
-import { KIND, MAX_SEATS, PF, ZONE, regenRate, runeMax, type World } from './world';
+import { KIND, MAX_SEATS, PF, ZONE, loseWeapon, regenRate, runeMax, type World } from './world';
 
 /** Ticks a press may last and still be a tap (Strike rather than Heavy). */
 export const TAP = T(0.25);
@@ -48,7 +48,7 @@ const held = (w: World, i: number): number => (w.seats.weapon[i] && w.seats.weap
 function spend(w: World, i: number, uses: number): void {
   const s = w.seats;
   s.weaponUses[i] -= uses;
-  if (s.weaponUses[i] <= 0) { s.weapon[i] = 0; s.linkTo[i] = -1; }
+  if (s.weaponUses[i] <= 0) loseWeapon(w, i);
 }
 
 const move = (w: World, i: number, text: string, look: number, x2?: number, y2?: number, amount?: number) =>
@@ -259,7 +259,7 @@ export function sweepEnd(w: World, i: number): void { if (held(w, i)) spend(w, i
 export const channelsSpecial = (w: World, i: number): boolean => held(w, i) === EL.arcane || held(w, i) === EL.life;
 
 /**
- * Each tick Shift+RMB is held past a tap with a channelling weapon. Siphon (SIPHON): aimed at a wizard holding magic it strips
+ * Each tick Shift+LMB is held past a tap with a channelling weapon. Siphon (SIPHON): aimed at a wizard holding magic it strips
  * that magic into your regen; aimed at nothing you stand still and your runes regenerate ARMS.siphonMult times as fast.
  * why: code/2026-12-21-arcane-gear. Mend: allies around you (not you) heal while you
  * walk slowly. Either costs uses each second.
@@ -299,7 +299,7 @@ export function specialTick(w: World, i: number): void {
   if (t > 0 && t % 60 === 0) spend(w, i, ARMS.auraUses);
 }
 
-/** Shift+LMB with nothing queued: your guard's Retreat, or a quick hop backwards without one. */
+/** Shift+RMB with nothing queued: your guard's Retreat, or a quick hop backwards without one. */
 export function retreat(w: World, i: number, face: number): void {
   const s = w.seats;
   if (s.guard[i]) { if (s.guardCd[i] > 0) return; guardRetreat(w, i, face); }
@@ -312,14 +312,14 @@ export function retreat(w: World, i: number, face: number): void {
  */
 export function strikeRecovery(w: World, i: number): number {
   const el = held(w, i), t = ARMS.strikeRecovery as Record<string, number>;
-  return t[el ? elementName(el) : 'staff'] ?? RHYTHM.recovery;
+  return t[el ? weaponKey(el) : 'staff'] ?? RHYTHM.recovery;
 }
 
 /** How far a held RMB has charged a Heavy (0 at the end of the tap window, 1 when full). */
 export const heavyCharge = (held: number): number => Math.max(0, Math.min(1, (held - TAP) / T(RHYTHM.chargeMax)));
 
 /** The element name a weapon's per-weapon tables are keyed by ('staff' with none held). */
-const armKey = (w: World, i: number): string => { const el = held(w, i); return el ? elementName(el) : 'staff'; };
+const armKey = (w: World, i: number): string => { const el = held(w, i); return el ? weaponKey(el) : 'staff'; };
 /** A timed weapon's Strike startup (s, ARMS.strikeStartup; the bow's longer when it must be raised first), or 0 for a weapon that strikes on the release. */
 export const strikeStartup = (w: World, i: number): number => { const k = armKey(w, i); return k === 'ice' && !bowDrawn(w, i) ? ARMS.bowRaise : ARMS.strikeStartup[k] ?? 0; };
 /** Is seat i's bow drawn: a shot within ARMS.bowLinger, or its aim on an enemy in range (the view raises it then too)? */

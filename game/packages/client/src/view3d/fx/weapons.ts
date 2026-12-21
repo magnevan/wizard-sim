@@ -14,7 +14,7 @@ import {
   RHYTHM,
   SHAPES,
   TAP,
-  elementName,
+  weaponKey,
   heavyCharge,
   sweepFling,
   sweepTurn,
@@ -116,7 +116,7 @@ export class WeaponFx {
         const dx = (e.x2 ?? e.x) - e.x,
           dy = (e.y2 ?? e.y) - e.y;
         const tint = material(el, s.weaponEls, e.who);
-        const spin = move === 'sweep' && strikeStopOf(el) ? (ARMS.sweepSpin[elementName(el)] ?? 0) : 0;
+        const spin = move === 'sweep' && strikeStopOf(el) ? (ARMS.sweepSpin[weaponKey(el)] ?? 0) : 0;
         const life = spin ? spin + SWEEP_TAIL : move === 'sweep' ? 0.53 : el === EL.earth ? 0.55 : el === EL.life ? 0.27 : 0.35;
         const swung: Trace = {
           tick,
@@ -839,9 +839,9 @@ function swing(b: WeaponSurface, r: Trace, g: number, k: number, t: number, sock
   ];
   const half = sweep
     ? Math.PI
-    : tau * ((ARMS.blowHalf as Record<string, number>)[elementName(el)] ?? SHAPES.swingHalfAngle);
+    : tau * ((ARMS.blowHalf as Record<string, number>)[weaponKey(el)] ?? SHAPES.swingHalfAngle);
   // a timed Sweep's ring runs from where its spin started (u 0) to the blade (u 1), the way the blade turns (sim sweepTurn)
-  const turned = r.spin ? tau * sweepTurn((k * r.life) / r.spin, sweepFling(elementName(el))) : 0;
+  const turned = r.spin ? tau * sweepTurn((k * r.life) / r.spin, sweepFling(weaponKey(el))) : 0;
   const arc = (u: number, back: number, h: number): Point => {
     const a = r.spin ? face - turned * u : face + (2 * u - 1) * half + (sweep ? k * 2 : 0);
     return [x + (reach - back) * Math.cos(a), g + h, y + (reach - back) * Math.sin(a)];

@@ -29,6 +29,7 @@ const WEAPON_TEXT: Record<string, [string, string, string]> = {
   cold: ['Frost spear', 'impaling dash (frozen targets shatter)', 'javelin: pins and frosts (2 uses)'],
   lightning: ['Lightning whip', 'chain lash (up to 3 more)', 'Sweep'],
   arcane: ['Arcane wand', 'a charged bolt that pierces', 'hold: Siphon (on magic: strips it into your runes; on nothing: rooted, runes regenerate 1.5x)'],
+  sigil: ['Plain blade', 'a harder, wider blow', 'Sweep'],
   fire: ['Flame sword', 'fire wave (ignites, no lingering fire)', 'Sweep'],
   earth: ['Stone maul', 'fissure down one lane (knocks down)', 'Sweep'],
   ice: ['Ice bow', 'a drawn fan of three icicles (a full draw pierces)', 'Hail: icicles rain on a circle at the cursor (2 uses)'],
@@ -124,13 +125,13 @@ export class Inspect {
       if (s.aura[i] > 0) out.push(`· aura: ${elements(s.auraEls, i, [ID('sigil')])}`);
       if (s.guard[i]) {
         const gd = GUARD_TEXT[GUARD_NAME[s.guard[i]]];
-        if (gd) out.push(`· ${gd[0]} (guard ${Math.ceil(s.guardHp[i])}): Space ${gd[1]} · Shift+LMB ${gd[2]} · ${gd[3]}${s.guardT[i] > 0 ? ' · blocking' : ''}`);
+        if (gd) out.push(`· ${gd[0]} (guard ${Math.ceil(s.guardHp[i])}): Space ${gd[1]} · Shift+RMB ${gd[2]} · ${gd[3]}${s.guardT[i] > 0 ? ' · blocking' : ''}`);
         const lead = GUARD_EL[s.guard[i]], mixed = elements(s.guardEls, i, [lead]);
         if (mixed) out.push(`· mixed in: ${mixed} (${s.guard[i] === GUARD.leaf ? 'their resistances' : 'their passives and resistances; blocks bite back with them'})`);
       }
       if (s.weapon[i]) {
         const wd = WEAPON_TEXT[elementName(s.weapon[i])];
-        out.push(`· ${wd ? wd[0] : `a conjured ${elName(s.weapon[i])} weapon`} (${s.weaponUses[i]} uses)${wd ? `: RMB hold ${wd[1]} · Shift+RMB ${wd[2]}` : ''}`);
+        out.push(`· ${wd ? wd[0] : `a conjured ${elName(s.weapon[i])} weapon`} (${s.weaponUses[i]} uses)${wd ? `: RMB hold ${wd[1]} · Shift+LMB ${wd[2]}` : ''}`);
       }
       if (s.linkTo[i] >= 0) out.push(`· Healing link on Player ${s.linkTo[i] + 1}`);
     }

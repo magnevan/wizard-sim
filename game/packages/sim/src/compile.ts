@@ -34,7 +34,7 @@ export type Shape =
   | 'swing' | 'palm' | 'imbue'                            // Weapon (swing: the bare staff; imbue: the imbued burst)
   | 'self' | 'blink'
   | 'wave' | 'ring' | 'arcwall' | 'drawnwall' | 'ward' | 'guard' // Shield
-  | 'turret' | 'orbitals' | 'motes' | 'glyph' | 'lineglyph' | 'wand' | 'weapon' | 'aura' // Sigil
+  | 'turret' | 'orbitals' | 'motes' | 'glyph' | 'lineglyph' | 'weapon' | 'aura' // Sigil
   | 'none'                                                // no spell: the cast does nothing (Sigil alone on Force)
   | 'todo';                                               // in the rules, not in the engine yet
 
@@ -63,7 +63,7 @@ export interface SpellSpec {
   charge: boolean;
   /** Shield: 1 rock (Earth), 2 barrier (Shield alone), 3 curtain (other elements). */
   wall: number;
-  /** Sigil: the leading other element (picks the device's spell), 0 for none. */
+  /** Sigil: the leading other element (picks the device's spell), 0 for none (a conjured weapon with none is the plain blade: EL.sigil). */
   sub: number;
 }
 
@@ -151,7 +151,7 @@ export function compile(queue: readonly Element[], cast: Cast, opts: { drag?: bo
       if (cast === 'force') spec.shape = 'turret'; // Sigil alone has no Force spell (resolved as 'none' above)
       else if (cast === 'area') spec.shape = d.sub ? 'orbitals' : 'motes';
       else if (cast === 'place') spec.shape = d.drag ? 'lineglyph' : 'glyph'; // Sigil alone: the snare glyph
-      else spec.shape = d.sub ? 'weapon' : 'wand';
+      else { spec.shape = 'weapon'; if (!d.sub) spec.sub = EL.sigil; } // Sigil alone: the plain blade
       return spec;
     case 'shield':
       // Shield on Force is Blink (it's defensive, and every Sigil spell binds a rune); with elements

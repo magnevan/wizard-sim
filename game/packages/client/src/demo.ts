@@ -7,7 +7,7 @@
  *
  * Casts: force (held about 1.5 s, so channels and charges show), tap (Force clicked: an uncharged missile), area (the ring: aimed at yourself), place, self, weapon,
  * drag (a Place drawn left to right across the target), hold (the Area button held and never let go: the
- * placement preview), holddrag (held while dragging, never let go), burstheld / ringheld (Shift+LMB held and never let
+ * placement preview), holddrag (held while dragging, never let go), burstheld / ringheld (Shift+RMB held and never let
  * go, at the target or on yourself: the burst's preview), guard or parry (Weapon cast, then Space held to block).
  * wait does nothing for a cycle (?spell=shield+earth/place;wait;wait keeps one wall up to watch it break).
  * A target after @ overrides where the seat aims: ?spell=shield+earth/drag@0,-2
@@ -16,7 +16,7 @@
  * Pure integer maths on the tick, so a given --ms shows the same moment.
  */
 import { rules, type Element } from '@wizard-sim/rules';
-import { AI, AIM_UNIT, ARCH, ARCHETYPES, ARMS, BTN, KIND, MAX_SEATS, EL, PHASE_ENC, PU, chooseElement, devSpawnEnemy, elementId, elementName, grant, quantize, raiseAltars, type PlayerInput, type World } from '@wizard-sim/sim';
+import { AI, AIM_UNIT, ARCH, ARCHETYPES, ARMS, BTN, KIND, MAX_SEATS, EL, PHASE_ENC, PU, chooseElement, devSpawnEnemy, elementId, grant, quantize, raiseAltars, weaponKey, type PlayerInput, type World } from '@wizard-sim/sim';
 
 /**
  * ?room=survive&scene=rally (with the headless loop, e.g. the screenshot script): mid-wave, P2 is
@@ -145,7 +145,7 @@ export function demoInput(w: World, tick: number, seat: number, d: Demo): Player
   let buttons = 0;
   if (d.cast === 'force') buttons = ph >= go && ph < go + 90 ? BTN.force : 0;
   else if (d.cast === 'tap') buttons = ph >= go && ph < go + 2 ? BTN.force : 0;
-  // the ring: aimed at yourself, Shift+LMB for elements, Shift+RMB (Place) for Shield's ring and Sigil's orbitals
+  // the ring: aimed at yourself, Shift+RMB for elements, Shift+LMB (Place) for Shield's ring and Sigil's orbitals
   else if (d.cast === 'area') buttons = ph >= go && ph < go + 3 ? (d.els.some((e) => e === EL.shield || e === EL.sigil) ? BTN.area : BTN.weapon) : 0;
   else if (d.cast === 'place') buttons = ph >= go && ph < go + 24 ? BTN.area : 0;
   else if (d.cast === 'self') buttons = ph >= go && ph < go + 2 ? BTN.self : 0;
@@ -153,7 +153,7 @@ export function demoInput(w: World, tick: number, seat: number, d: Demo): Player
   else if (d.cast === 'burstheld' || d.cast === 'ringheld') buttons = ph >= go ? BTN.weapon : 0; // the burst's preview: held, never let go
   else if (d.cast === 'drag') buttons = ph >= go && ph < go + 40 ? BTN.area : 0;
   else if (d.cast === 'hold' || d.cast === 'holddrag') buttons = ph >= go ? BTN.area : 0;
-  // nothing queued: your hands. strike (RMB tap), heavy (RMB held 1 s), special (Shift+RMB), retreat (Shift+LMB), block (Space held)
+  // nothing queued: your hands. strike (RMB tap), heavy (RMB held 1 s), special (Shift+LMB), retreat (Shift+RMB), block (Space held)
   else if (d.cast === 'strike') buttons = ph >= go && ph < go + 2 ? BTN.force : 0;
   else if (d.cast === 'heavy') buttons = ph >= go && ph < go + 60 ? BTN.force : 0;
   // the weapon pilot's inputs (docs/decisions/design/2026-12-15-weapon-blow-timeline.md): three taps a Strike's rhythm
@@ -164,7 +164,7 @@ export function demoInput(w: World, tick: number, seat: number, d: Demo): Player
   }
   // every weapon's review inputs: three taps its Strike's rhythm apart, RMB held past a full charge, then the Special
   else if (d.cast === 'arms') {
-    const el = w.seats.weapon[seat], rec = Math.round(((ARMS.strikeRecovery as Record<string, number>)[el ? elementName(el) : 'staff'] ?? 0.6) * 60);
+    const el = w.seats.weapon[seat], rec = Math.round(((ARMS.strikeRecovery as Record<string, number>)[el ? weaponKey(el) : 'staff'] ?? 0.6) * 60);
     const gap = rec + 4, hold = go + 3 * gap + 30, spec = hold + 90 + rec + 40;
     buttons = ([0, gap, 2 * gap].some((k) => ph >= go + k && ph < go + k + 2) || (ph >= hold && ph < hold + 90)) ? BTN.force : ph >= spec && ph < spec + 2 ? BTN.area : 0;
   }

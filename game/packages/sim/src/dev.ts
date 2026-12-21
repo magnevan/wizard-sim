@@ -141,14 +141,14 @@ export function devPuppetAttack(w: World, i: number, tx: number, ty: number, st:
   b.ai[i] = AI.windup; b.aiT[i] = 0;
 }
 
-/** Seat's conjured weapon: an element (EL id; EL.ice is the bow), 'wand', or 0 to put it away, with its full uses. */
+/** Seat's conjured weapon: an element (EL id; EL.ice is the bow, EL.sigil the plain blade), 'wand' (the plain blade that shapes your spells), or 0 to put it away, with its full uses. */
 export function devConjure(w: World, seat: number, what: number | 'wand'): void {
   const s = w.seats;
   s.wand[seat] = what === 'wand' ? 1 : 0;
-  s.weapon[seat] = what === 'wand' ? 0 : what;
+  s.weapon[seat] = what === 'wand' ? EL.sigil : what;
   s.wandBorn[seat] = w.clock[0];
   s.weaponEls.fill(0, seat * N_EL, (seat + 1) * N_EL);
-  s.weaponUses[seat] = what && what !== 'wand' ? STRUCT.weaponUses : 0;
+  s.weaponUses[seat] = what ? STRUCT.weaponUses : 0;
 }
 
 /** Seat's guard (a GUARD id, 0 to put it away), conjured as Shield plus its lead element would conjure it, at full strength. */
@@ -162,7 +162,7 @@ export function devGuard(w: World, seat: number, id: number): void {
 export const DEV_GUARDS: readonly [string, number][] = GUARD_NAME.slice(1).map((n, k) => [n, k + 1]);
 /** The weapons devConjure can give, by name. */
 export const DEV_WEAPONS: readonly [string, number | 'wand'][] = [
-  ['wand', 'wand'], ['maul (earth)', EL.earth], ['focus (arcane)', EL.arcane], ['sword (fire)', EL.fire], ['spear (cold)', EL.cold],
+  ['plain blade', EL.sigil], ['shaping blade', 'wand'], ['maul (earth)', EL.earth], ['focus (arcane)', EL.arcane], ['sword (fire)', EL.fire], ['spear (cold)', EL.cold],
   ['bow (ice)', EL.ice], ['whip (lightning)', EL.lightning], ['trident (water)', EL.water], ['hands (life)', EL.life],
 ];
 

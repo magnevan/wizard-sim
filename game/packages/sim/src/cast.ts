@@ -424,7 +424,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   if (!chooseElement(w, i, inp.press0)) pressElement(w, i, inp.press0);
   if (!chooseElement(w, i, inp.press1)) pressElement(w, i, inp.press1);
 
-  // Shift+RMB is Place, on release: drag while holding for a drawn Place. There's no Area tap to wait out (the ring is the
+  // Shift+LMB is Place, on release: drag while holding for a drawn Place. There's no Area tap to wait out (the ring is the
   // burst aimed at yourself), so a tap places at once; released on yourself, Shield and Sigil raise their ring (onYou).
   // A Shield Place reads the player's intent once: pressed within STRUCT.arcZone of you it's the
   // arc (or, on you, the ring) to the end; pressed further out, its first move of dragMin decides: straight toward or away
@@ -445,7 +445,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
     } else if (placeOnYou(w, i)) { s.dragged[i] = DRAG.none; s.holdX[i] = b.x[i] + s.aimX[i]; s.holdY[i] = b.y[i] + s.aimY[i]; }
     else s.dragged[i] = moved ? DRAG.line : DRAG.none; // back at the start: no line after all, the plain glyph
   } else if (released & BTN.area) areaCast = onYou(w, i, CAST_ID.place);
-  // Shift+LMB with elements queued is the burst: armed on the press (held, the view previews its shape), cast on release,
+  // Shift+RMB with elements queued is the burst: armed on the press (held, the view previews its shape), cast on release,
   // so the aim at release shapes it (onYou, imbue). A guard or weapon (Shield or Sigil leading) has no shape to preview and
   // is conjured on the press, as is a hand move (Retreat) with nothing queued.
   let weaponCast = 0;
@@ -516,7 +516,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       if (!ch) { const [tx, ty] = target(w, i); special(w, i, face, tx, ty); }
       toRecovery(w, i, r, sweeps); return;
     }
-    // Shift+RMB held: the wand's Siphon and the hands' Mend channel while it's down.
+    // Shift+LMB held: the wand's Siphon and the hands' Mend channel while it's down.
     if (held & BTN.area && s.areaHeld[i] > TAP && channelsSpecial(w, i)) { specialTick(w, i); return; }
     if (c === CAST_ID.conjure) { retreat(w, i, face); toRecovery(w, i); return; }
     if (c === CAST_ID.self) return; // Space with nothing queued: Defend, when you hold a guard (guardT above)

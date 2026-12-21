@@ -4,7 +4,7 @@
  *
  * - **The Ice ring** (Area): spikes burst up out of the paving in rows that race outward from the caster, with bare floor
  *   between the rows, tallest by the caster; they stand a moment, then shatter from the inside out into glittering chips.
- * - **The Ice burst** (Shift+LMB): the same spikes in the aimed wedge, small at the caster's feet and growing toward the
+ * - **The Ice burst** (Shift+RMB): the same spikes in the aimed wedge, small at the caster's feet and growing toward the
  *   far end, so it reads as a slice of the ring.
  * - **Caltrops** (Place): small jagged shards pointing every way over each caltrops zone, melting from the zone's end.
  * - **Impale** (Self): a crown of tall shards splayed out round the caster, shattering like the ring's.

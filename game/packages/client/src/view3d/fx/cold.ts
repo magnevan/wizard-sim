@@ -78,7 +78,7 @@ float tri(float u, float c) { return u < c ? u / c : (1.0 - u) / (1.0 - c); }
 `;
 
 /**
- * The Frost burst (the imbued burst, Shift+LMB): the same ring cut to the aimed fan, as fire-wave.ts does for Fire.
+ * The Frost burst (the imbued burst, Shift+RMB): the same ring cut to the aimed fan, as fire-wave.ts does for Fire.
  * uHalf over 3.1 is a whole ring. fanK: how much of an angle round the ring is drawn; fanMap: an angle dealt round the
  * whole ring (0..2π) put across the fan instead.
  */

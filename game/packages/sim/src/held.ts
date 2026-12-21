@@ -11,7 +11,7 @@ import { DISPEL, DISRUPT, OPENING, SIPHON, STRUCT, T } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
 import { len } from './geom';
 import { drainShield, wardCoat } from './walls';
-import { DEVICE, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, WARD, runeMax, type World } from './world';
+import { DEVICE, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, WARD, loseWeapon, runeMax, type World } from './world';
 import { WALL } from './compile';
 
 /** What a caster can hold that Arcane can disrupt (matter is not here). */
@@ -120,7 +120,7 @@ export function disruptSeat(w: World, t: number, d: number): number {
     s.useDebt[t] += d / DISRUPT.perUse;
     const n = Math.floor(s.useDebt[t]);
     s.useDebt[t] -= n; s.weaponUses[t] -= n;
-    if (s.weaponUses[t] <= 0) { s.weapon[t] = 0; s.linkTo[t] = -1; }
+    if (s.weaponUses[t] <= 0) loseWeapon(w, t);
   }
   if (b.blessT[t] > 0) { const k = Math.max(0, 1 - DISRUPT.imbueCut * d); for (let col = 0; col < 5; col++) b.bless[t * 5 + col] *= k; }
   return strips ? Math.min(d, room) : 0;

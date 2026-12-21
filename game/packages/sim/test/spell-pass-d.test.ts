@@ -107,3 +107,28 @@ describe('damaging auras hit friends, closer in', () => {
     expect(w.bodies.hp[1]).toBe(w.bodies.maxHp[1]);
   });
 });
+
+describe('spent blades and downed friends', () => {
+  it('a blade that runs out of uses drops its wand mark too, so no ghost Binding is left', () => {
+    const { w, d } = arena();
+    d.queue('sigil').cast(BTN.weapon, 1, 20);
+    expect(w.seats.wand[0]).toBe(1);
+    w.seats.weaponUses[0] = 1;
+    d.cast(BTN.force, 1, 30);
+    expect(w.seats.weapon[0]).toBe(0);
+    expect(w.seats.wand[0]).toBe(0);
+  });
+
+  it('damaging auras pass over a downed friend', () => {
+    for (const el of ['fire', 'lightning'] as Element[]) {
+      const { w, d } = arena(2);
+      w.bodies.x[1] = 1.2;
+      d.aimAt(-0.6, 0).queue('sigil', el).cast(BTN.self, 1, 1);
+      w.bodies.downed[1] = 1;
+      const hp = w.bodies.hp[1];
+      d.tick({}, 90);
+      expect(w.bodies.burn[1]).toBe(0);
+      expect(w.bodies.hp[1]).toBe(hp);
+    }
+  });
+});

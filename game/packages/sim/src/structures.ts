@@ -31,7 +31,7 @@ import { coatRunes, drainShield, heldBindings, energyLoad, segDist, stoneCasts }
 import { coatBite } from './wallblow';
 import { dropWard, holdsMagic, opened } from './held';
 import { conjureGuard, grounded } from './guards';
-import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, TERRAIN, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, regenOf, runeMax, stackOf, type World } from './world';
+import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, TERRAIN, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, type World } from './world';
 
 /** The spell minus its form element: what a Sigil device carries, or what a Shield structure is coated in. */
 function restCounts(spec: SpellSpec): Uint8Array {
@@ -293,7 +293,7 @@ export function weaponSwing(w: World, src: number, face: number): boolean {
   const s = w.seats;
   if (!s.weapon[src] || s.weaponUses[src] <= 0) return false;
   heldBlow(w, src, face, 'strike');
-  if (--s.weaponUses[src] <= 0) s.weapon[src] = 0;
+  if (--s.weaponUses[src] <= 0) loseWeapon(w, src);
   return true;
 }
 
@@ -601,13 +601,13 @@ export function tickStructures(w: World): void {
       if (d > STRUCT.auraRadius + b.r[t]) continue;
       const foe = b.team[t] !== b.team[i];
       // the damaging auras reach friends too, closer in (STRUCT.auraFriendShare)
-      const harms = foe || d <= STRUCT.auraRadius * STRUCT.auraFriendShare + b.r[t];
+      const harms = foe || (!b.downed[t] && d <= STRUCT.auraRadius * STRUCT.auraFriendShare + b.r[t]);
       if (life && t === i) { // regeneration is the wearer's alone
         const h = Math.min(STRUCT.regenAura * life, b.maxHp[t] - b.hp[t]); // each half second
         if (h > 0) { b.hp[t] += h; w.events.push({ tick: w.clock[0], kind: 'heal', who: t, src: i, x: b.x[t], y: b.y[t], amount: h, look: EL.life }); }
       }
       if (t === i) continue;
-      if (harms && fire) ignite(w, t, STATUS.burnAura * fire, i, T(1.5)); // each half second: burning at 6 a second a Fire rune while you stay close
+      if (harms && fire && (foe || !shapes(w, i))) ignite(w, t, STATUS.burnAura * fire, i, T(1.5)); // each half second: burning at 6 a second a Fire rune while you stay close
       if (foe && cold) {
         addChill(w, t, 2.5 * cold);
         if (!water) tryFreeze(w, t); // Cold on the wet, as in hit.ts; a Mist + Frost aura can't do both
@@ -642,7 +642,7 @@ function shockAura(w: World, i: number, n: number): void {
     const reach = friend ? STRUCT.auraRadius * STRUCT.auraFriendShare : STRUCT.auraRadius;
     let best = -1, bw = -1, bd = Infinity;
     for (let t = 0; t < b.kind.length; t++) {
-      if (!alive(w, t) || t === i || (b.team[t] === b.team[i]) !== friend || grounded(w, t)) continue;
+      if (!alive(w, t) || t === i || (b.team[t] === b.team[i]) !== friend || grounded(w, t) || (friend && b.downed[t])) continue;
       const d = len(b.x[t] - b.x[i], b.y[t] - b.y[i]);
       if (d > reach + b.r[t]) continue;
       if (b.wet[t] > bw || (b.wet[t] === bw && d < bd)) { best = t; bw = b.wet[t]; bd = d; }

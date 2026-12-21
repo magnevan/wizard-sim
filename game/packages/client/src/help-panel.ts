@@ -1,6 +1,6 @@
 /**
  * The help panel (F1, the "?" button, or D-pad up on a gamepad): it slides out on the right edge and says what your
- * queued runes will do, one row per cast gesture (RMB, Shift+RMB on you, Shift+LMB, Space, Shift+RMB), each with its
+ * queued runes will do, one row per cast gesture (RMB, Shift+RMB burst or on you, Shift+LMB, Space), each with its
  * key, the spell's name, its description and the traits its other elements add. With nothing queued it shows your
  * hands' moves for the weapon and guard you hold. Numbers (cost, damage, reach, duration, hold) are behind a switch,
  * off by default (Shift+F1).

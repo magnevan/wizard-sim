@@ -128,7 +128,7 @@ export function table(seconds: number): Result[] {
   for (const wpn of WEAPONS) for (const move of ['strike', 'heavy', 'sweep'] as Move[]) {
     if (wpn.weapon?.[1] === 'arcane' && move === 'sweep') continue; // the wand's Special is Siphon, not a Sweep
     if (wpn.weapon?.[1] === 'cold' && move === 'sweep') continue; // the spear's is the javelin
-    // the bow's Shift+RMB is its Special, Hail, on the target
+    // the bow's Shift+LMB is its Special, Hail, on the target
     const label = wpn.weapon?.[1] === 'water' && wpn.weapon[2] === 'cold' && move === 'sweep' ? 'hail' : move;
     out.push(measure({ name: `${wpn.name} ${label}`, weapon: wpn.weapon, move, dist: wpn.dist }, seconds));
   }

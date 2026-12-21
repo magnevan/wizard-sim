@@ -36,7 +36,7 @@ import { fullMask, spawnFront } from './structures';
 import { cosTurns, sinTurns } from './trig';
 import { clipRay } from './walls';
 import { siphon, siphonTarget } from './held';
-import { KIND, MAX_SEATS, PF, ZONE, regenRate, runeMax, type World } from './world';
+import { KIND, MAX_SEATS, PF, ZONE, loseWeapon, regenRate, runeMax, type World } from './world';
 
 /** Ticks a press may last and still be a tap (Strike rather than Heavy). */
 export const TAP = T(0.25);
@@ -48,7 +48,7 @@ const held = (w: World, i: number): number => (w.seats.weapon[i] && w.seats.weap
 function spend(w: World, i: number, uses: number): void {
   const s = w.seats;
   s.weaponUses[i] -= uses;
-  if (s.weaponUses[i] <= 0) { s.weapon[i] = 0; s.linkTo[i] = -1; }
+  if (s.weaponUses[i] <= 0) loseWeapon(w, i);
 }
 
 const move = (w: World, i: number, text: string, look: number, x2?: number, y2?: number, amount?: number) =>

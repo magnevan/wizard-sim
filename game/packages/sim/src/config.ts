@@ -133,7 +133,7 @@ export const DISRUPT = {
 };
 
 /**
- * Siphon (the Arcane wand's held Special, shift + right mouse). Aimed at a body holding strippable magic it disrupts that
+ * Siphon (the Arcane wand's held Special, shift + left mouse). Aimed at a body holding strippable magic it disrupts that
  * magic and turns what it strips into rune regen; aimed at nothing you stand rooted and your runes regenerate faster.
  * First-pass numbers. why: code/2026-12-21-arcane-gear
  */

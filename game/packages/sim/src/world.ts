@@ -807,6 +807,11 @@ export const alive = (w: World, i: number): boolean => w.bodies.kind[i] !== KIND
 /** Does seat i shape its spells: it holds the plain blade conjured with spell shaping unlocked (Mode.shaping)? */
 export const shapes = (w: World, i: number): boolean => w.seats.wand[i] === 1 && w.seats.weapon[i] === EL.sigil && w.seats.weaponUses[i] > 0;
 
+/** Seat i's conjured weapon is gone (spent or disrupted): drop the blade and its wand mark together, so no Binding is left holding it. */
+export function loseWeapon(w: World, i: number): void {
+  w.seats.weapon[i] = 0; w.seats.wand[i] = 0; w.seats.linkTo[i] = -1;
+}
+
 /** Every typed array in the world, in a fixed order. Snapshot, restore and hash all walk this list. */
 export function buffers(w: World): ArrayBufferView[] {
   const out: ArrayBufferView[] = [w.clock, w.rng];

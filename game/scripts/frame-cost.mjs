@@ -152,8 +152,10 @@ try {
       if (shots) await page.screenshot({ path: join(out, `${room}-${name.replace(/\W+/g, '-')}.png`) });
     }
     const gpu = await page.evaluate(() => { const g = window.wizardSim.view.renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'unknown'; });
+    const textures = await page.evaluate(texturesOf);
     await page.close();
-    writeFileSync(join(out, `${room}.json`), `${JSON.stringify({ room, made: new Date().toISOString(), gpu, size, query, loadS, spots: rows }, null, 2)}\n`);
+    writeFileSync(join(out, `${room}.json`), `${JSON.stringify({ room, made: new Date().toISOString(), gpu, size, query, loadS, textures, spots: rows }, null, 2)}\n`);
+    printTextures(textures);
     console.log(`\n${room}: ${gpu}, ${size.join('x')}${query ? ', ' + query : ''}, ready in ${loadS.toFixed(0)} s`);
     console.log(`${'spot'.padEnd(16)}${'walked'.padStart(8)}${'updated'.padStart(9)}${'calls'.padStart(7)}${'tris'.padStart(10)}${soft ? '' : `${'cpuMs'.padStart(8)}${'frameMs'.padStart(9)}${'(median)'.padStart(9)}${'fps'.padStart(6)}`}`);
     for (const [name, r] of Object.entries(rows)) {
@@ -196,6 +198,20 @@ if (write) {
   writeFileSync(BUDGET, `${JSON.stringify(budget, null, 2)}\n`); console.log(`\nbudgets written: ${BUDGET}${raises.length ? ` (${raises.length} raised: "${why}")` : ''}`);
 }
 if (failed) { console.log(`\n${failed} count(s) over budget (scripts/frame-cost.budget.json; docs/decisions/code/2026-12-16-frame-cost-by-map-size.md says what each count means and what to do)`); process.exit(1); }
+
+/**
+ * In the page: each painted texture the client loaded (world/tex-ktx2.ts): its format, and bytes downloaded and held in
+ * video memory, mips included. Headless Chrome with SwiftShader reports BC7, so the sizes there are the packed ones;
+ * a GPU with no compressed format gets RGBA8 (scripts/textures-ktx2.mjs --report gives the packed sizes without a page).
+ */
+function texturesOf() { return window.wizardSim.textures(); }
+/** The table of texturesOf, and its totals. */
+function printTextures(t) {
+  if (!t.length) return;
+  const mb = (n) => (n / 1048576).toFixed(1);
+  console.log(`\ntextures: ${t.length} painted, ${mb(t.reduce((n, x) => n + x.download, 0))} MB downloaded, ${mb(t.reduce((n, x) => n + x.gpu, 0))} MB in video memory here (${[...new Set(t.map((x) => x.format))].join(', ')})`);
+  for (const x of t.sort((a, b) => b.gpu - a.gpu)) console.log(`  ${x.name.padEnd(18)}${x.format.padEnd(10)}${`${x.width}x${x.height}`.padEnd(11)}${`${(x.download / 1024).toFixed(0)} KB`.padStart(9)}${`${mb(x.gpu)} MB`.padStart(10)}`);
+}
 
 /** Loads a room's shot in a new page (with extra query), ready to measure; returns [page, seconds]. */
 async function openRoom(browser, room, extra) {

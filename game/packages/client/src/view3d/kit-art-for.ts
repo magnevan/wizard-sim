@@ -51,6 +51,8 @@ export function kitArtFor(data: KitData, pieces: Record<string, KitPiece>, has: 
       if (!tex('tread') && !tex('smooth-stone')) { models.add('tread'); models.add('kerb'); }
     }
   }
+  // a painted texture's compressed twin (scripts/textures-ktx2.mjs), loaded in its place where there is one (world/tex-ktx2.ts)
+  for (const t of textures) if (has(`textures/${t}.ktx2`)) files.add(`textures/${t}.ktx2`);
   return {
     models: [...models].filter((n) => has(`meshy/kit/${n}.glb`)).sort(),
     textures: [...textures].filter(tex).sort(),

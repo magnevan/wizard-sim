@@ -35,8 +35,9 @@ export const OFFERED: readonly Scenario[] = SCENARIOS.filter((s) => !s.hidden);
  */
 export const CHECKPOINT_NAMES: Readonly<Record<string, readonly { id: string; name: string }[]>> = {
   opening: [
-    { id: 'court', name: 'The courtyard' }, { id: 'infirmary', name: 'The infirmary' }, { id: 'battery', name: 'The battery: arriving at its south gate' },
+    { id: 'yard', name: 'The drill yard' }, { id: 'court', name: 'The courtyard' }, { id: 'infirmary', name: 'The infirmary' }, { id: 'battery', name: 'The battery: arriving at its south gate' },
     { id: 'battery-well-failing', name: 'The battery: the well failing' }, { id: 'battery-repair', name: 'The battery: the repair' },
+    { id: 'freeplay', name: 'Free play: everything unlocked' },
   ],
   infirmary: [{ id: 'free', name: 'The well cut free' }, { id: 'lit', name: 'Every line relit' }],
 };

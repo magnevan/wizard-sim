@@ -57,6 +57,8 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### The opening and the battery
 
+- 2026-12-21 · [You start with a weapons-only Sigil, and elements arrive along the route](design/2026-12-21-route-progression.md)
+- 2026-12-21 · [The drill yard ends on the plain blade](design/2026-12-21-yard-ends-on-the-plain-blade.md)
 - 2026-12-19 · [Wizards blink inside the lotus and pylons hold up the shield](design/2026-12-19-lotus-blink.md)
 - 2026-12-19 · [Wizards take manual control of fire lotuses as the shield breaks](design/2026-12-19-lotus.md)
 - 2026-12-11 · [The battery stands at the east end of the ward line, across the river from it](design/2026-12-11-battery-at-the-end-of-the-ward-line.md)
@@ -114,6 +116,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-21 · [Disruption: Arcane acts on held magic by amounts, and Expose is gone](code/2026-12-21-disruption.md)
 - 2026-12-21 · [Lightning in rule set D: one jump picker, the wettest then the nearest](code/2026-12-21-lightning-d.md)
 - 2026-12-21 · [A room's layout is its own module, fetched when the room is entered](code/2026-12-21-rooms-load-on-entry.md)
+- 2026-12-21 · [The route's unlocks are the party's pools plus one Sigil flag](code/2026-12-21-route-progression.md)
 - 2026-12-21 · [Self rings stand twice as far out; the burst stretches further](code/2026-12-21-self-ring-and-burst-reach.md)
 - 2026-12-21 · [The Shield rework: general and specific wards, coats as ammunition, the charged wall, the hedge](code/2026-12-21-shield-rework.md)
 - 2026-12-21 · [The floor's surfaces are a list of live cells, saved sparsely](code/2026-12-21-sparse-surfaces.md)

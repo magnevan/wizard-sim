@@ -9,7 +9,7 @@ import { BODY, CAMPAIGN, CASTING, PERKS, RUNES, WELL } from './config';
 import { len } from './geom';
 import { markerOf } from './room';
 import { WALL } from './compile';
-import { EL, N_EL, elementName } from './elements';
+import { EL, N_EL } from './elements';
 import { tickWaves } from './waves';
 import { survivePress, tickSurvive } from './survive';
 import { atan2Turns } from './trig';
@@ -18,10 +18,11 @@ import { BATTERY_CHECKPOINTS, BWAVES, batteryReached, batteryStandoff, holdSpot,
 import { ARCHETYPES, ATTACK } from './archetypes';
 import { courtLeaveTo } from './court';
 import { INFIRMARY_CHECKPOINTS, infirmaryLeaveTo, infirmaryReached, lateInfirmary, newInfirmary, tickInfirmary } from './infirmary';
-import { YARD_CHECKPOINTS, YS, lateYard, newYard, sparRest, sparStandoff, sparTarget, tickYard, yardPress, yardReached, yardRuneMax } from './yard';
+import { ROUTE, grantEverything, grantRoute } from './route';
+import { YARD_CHECKPOINTS, YS, YTAG, atYard, inYard, lateYard, newYard, sparRest, sparStandoff, sparTarget, tickYard, toYardGate, yardMarker, yardReached } from './yard';
 import type { Checkpoint, EnemyRules, Mode, ModeId, Possession, WorldOpts } from './mode';
 import {
-  KIND, MAX_BODIES, MAX_SEATS, N_PU, PHASE_ENC, PU, TEAM, TERRAIN, alive, infused, newRun, spawnBody, type Battery, type Room, type World,
+  KIND, MAX_BODIES, MAX_SEATS, N_PU, PHASE_ENC, PU, TEAM, TERRAIN, alive, infused, newRun, spawnBody, unlock, type Battery, type Room, type World,
 } from './world';
 
 const dummies = (w: World, opts: WorldOpts) => {
@@ -109,24 +110,23 @@ const BATTERY_MODE: Mode = {
   reached: batteryReached,
 };
 
+/** The yard's sparring soldiers: who they spar, and where they wait and shoot from. */
+const SPARRING: EnemyRules = { restAt: sparRest, target: sparTarget, standoff: sparStandoff, shotRange: () => 24 };
+
 /**
- * The drill yard: the opening's crash course, stations along a path (yard.ts). A campaign area, so the party carries on
- * back into the courtyard through its gate; it teaches no element of its own, the focus's charge is the academy's.
+ * The drill yard: the opening's crash course, stations along a path (yard.ts). A campaign area: you come with Sigil's
+ * weapon casts only (route.ts), and the last station is conjuring the plain blade.
  */
 const YARD_MODE: Mode = {
   id: 'yard',
   campaign: true,
-  enemies: { restAt: sparRest, target: sparTarget, standoff: sparStandoff, shotRange: () => 24 },
-  state: (w) => { w.yard = newYard(); },
+  enemies: SPARRING,
+  state: (w) => { w.yard = newYard(); unlock(w, EL.sigil, ROUTE.sigil); },
   setup: () => {},
-  press: (w, inputs) => yardPress(w, inputs),
   director: (w) => tickYard(w),
   late: (w) => lateYard(w),
-  runeMax: yardRuneMax,
-  regen: (w, i) => (i >= 0 && i < MAX_SEATS ? 0 : undefined), // a focus holds a charge; it doesn't refill
   pools: (w) => [w.yard!],
   onSpawn: (w, i) => { w.yard!.tag[i] = 0; },
-  leaveTo: (w) => (w.yard!.state[YS.leave] ? { room: 'court' } : undefined),
   checkpoints: YARD_CHECKPOINTS,
   reached: yardReached,
 };
@@ -190,27 +190,50 @@ function toBattery(w: World, then?: Checkpoint): void {
   if (then && w.walls.owner[0] === TERRAIN && w.walls.type[0] === WALL.barrier) w.walls.type[0] = WALL.none;
 }
 
+/** Past the infirmary on the route: the battery's checkpoints start with the Life its well gives. */
+function toBatteryOnRoute(w: World, then?: Checkpoint): void {
+  grantRoute(w, EL.life, ROUTE.life);
+  toBattery(w, then);
+}
+
+/** Is body i one of the yard's sparring soldiers? */
+const sparring = (w: World, i: number): boolean => w.yard?.tag[i] === YTAG.mallet || w.yard?.tag[i] === YTAG.bow;
+
 /**
- * The opening as one world (tools/kit/compose.py): free play (your pools are the config's, as in the sandbox), and the
- * battery's fight where the battery stands. Its lesson waits until a wizard comes up to the well, then runs as in its
- * own room: the defences, their lanes and the well's failing come from the battery's markers (battery.ts siteOf), and
- * stepping away from a defence gives your own pools back full. The other places' lessons don't run here yet.
- * why: code/2026-12-15-battery-in-the-one-world
+ * The opening as one world (tools/kit/compose.py), on the campaign's route: your pools are the party's (route.ts), and
+ * the places' lessons run where they stand. The drill yard is laid out as a wizard comes near it (yard.ts) and nobody
+ * is downed in it. The battery's lesson waits until a wizard comes up to the well, then runs as in its own room: the
+ * defences, their lanes and the well's failing come from the battery's markers (battery.ts siteOf), and stepping away
+ * from a defence gives your own pools back full. The checkpoint `freeplay` unlocks everything, for testing.
+ * why: code/2026-12-15-battery-in-the-one-world, code/2026-12-21-route-progression
  */
 const OPENING_MODE: Mode = {
   id: 'opening',
-  possession: { ...DEFENCES, fullRing: true },
+  campaign: true,
+  possession: { ...DEFENCES, fullRing: true, refill: true },
   enemies: {
     ...LANES,
-    shotRange: (w, i) => (w.battery && w.battery.lane[i] >= 0 ? BWAVES.archerStandoff + 1.5 : undefined),
+    restAt: sparRest,
+    target: (w, i) => (sparring(w, i) ? sparTarget(w, i) : laneTarget(w, i)),
+    standoff: (w, i, t) => sparStandoff(w, i) ?? (driving(w, t) ? batteryStandoff(w, i, t) : undefined),
+    shotRange: (w, i) => (sparring(w, i) ? SPARRING.shotRange!(w, i) : w.battery && w.battery.lane[i] >= 0 ? BWAVES.archerStandoff + 1.5 : undefined),
   },
-  state: (w) => { if (hasBattery(w.def)) w.battery = newBattery(); },
+  state: (w) => {
+    if (hasBattery(w.def)) w.battery = newBattery();
+    if (yardMarker(w, 'strike')) w.yard = newYard();
+    unlock(w, EL.sigil, ROUTE.sigil);
+  },
   setup: (w, opts) => { dummies(w, opts); if (w.battery) raiseDefenceLine(w); },
   press: (w, inputs) => { if (w.battery) { batteryPress(w, inputs); repairPress(w, inputs); } },
-  // the battery's lesson, once someone has come up to it (the encounter is the battery's here: no dev waves)
-  director: (w) => { if (batteryOn(w) || atBattery(w)) tickBatteryWaves(w); },
-  // The lotus base blocks walking. Spells and the mounted driver use its centre.
+  director: (w) => {
+    // the drill yard, from the first time someone comes near it
+    if (w.yard && (w.yard.state[YS.laid] || atYard(w))) tickYard(w);
+    // the battery's lesson, once someone has come up to it (the encounter is the battery's here: no dev waves)
+    if (batteryOn(w) || atBattery(w)) tickBatteryWaves(w);
+  },
   late: (w) => {
+    if (w.yard) lateYard(w);
+    // The lotus base blocks walking. Spells and the mounted driver use its centre.
     if (!w.battery) return;
     const b = w.bodies;
     for (let i = 0; i < MAX_SEATS; i++) {
@@ -223,18 +246,20 @@ const OPENING_MODE: Mode = {
       }
     }
   },
-  // a defence's pool is Fire only, filling as fast as the well still gives
-  runeMax: (w, i, id) => (w.battery && w.battery.drive[i] >= 0 ? (id === EL.fire ? RUNES.max.fire : 0)
-    : id === EL.shield ? CASTING.concMax / CASTING.concPerRune : id === EL.sigil ? CASTING.bindings : RUNES.max[elementName(id)]),
+  sheltered: (w, i) => !!w.yard && inYard(w, i),
+  // a defence's pool is Fire only, filling as fast as the well still gives; your own are the party's
+  runeMax: (w, i, id) => (w.battery && w.battery.drive[i] >= 0 ? (id === EL.fire ? RUNES.max.fire : 0) : w.party!.pools[id - 1]),
   regen: (w, i) => (w.battery && i >= 0 && i < MAX_SEATS && w.battery.drive[i] >= 0 ? RUNES.regen * w.battery.flow[0] : undefined),
-  pools: (w) => (w.battery ? [w.battery] : []),
-  onSpawn: (w, i) => { if (w.battery) w.battery.lane[i] = -1; },
+  pools: (w) => [w.battery, w.yard].filter((p) => !!p),
+  onSpawn: (w, i) => { if (w.battery) w.battery.lane[i] = -1; if (w.yard) w.yard.tag[i] = 0; },
   checkpoints: [
     { id: 'start', name: 'The start court', apply: () => {} },
+    { id: 'yard', name: 'The drill yard', apply: toYardGate },
     { id: 'court', name: 'The courtyard', apply: (w) => toPlace(w, 'court') },
     { id: 'infirmary', name: 'The infirmary', apply: (w) => toPlace(w, 'infirmary') },
-    { id: 'battery', name: 'The battery: arriving at its south gate', apply: (w) => toBattery(w) },
-    ...BATTERY_CHECKPOINTS.slice(1).map((c): Checkpoint => ({ id: `battery-${c.id}`, name: `The battery: ${c.name.toLowerCase()}`, apply: (w) => toBattery(w, c) })),
+    { id: 'battery', name: 'The battery: arriving at its south gate', apply: (w) => toBatteryOnRoute(w) },
+    ...BATTERY_CHECKPOINTS.slice(1).map((c): Checkpoint => ({ id: `battery-${c.id}`, name: `The battery: ${c.name.toLowerCase()}`, apply: (w) => toBatteryOnRoute(w, c) })),
+    { id: 'freeplay', name: 'Free play: everything unlocked', apply: grantEverything },
   ],
 };
 

@@ -29,8 +29,13 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
   battery: { banner: (k, w, t, viewW) => k.lesson(w, t, viewW) },
   infirmary: { banner: (k, w, t, viewW) => k.prompt(infirmaryPrompt(w, k.seat()), t, viewW) },
   yard: { banner: (k, w, t, viewW) => k.prompt(yardPrompt(w, k.seat()), t, viewW) },
-  // the one world: the battery's lesson once it has begun (it shows nothing before), and nothing else yet
-  opening: { banner: (k, w, t, viewW) => (w.battery ? k.lesson(w, t, viewW) : k.prompt(undefined, t, viewW)) },
+  // the one world: the yard's prompt where its stations are, else the battery's lesson once it has begun
+  opening: {
+    banner: (k, w, t, viewW) => {
+      const p = yardPrompt(w, k.seat());
+      if (p || !w.battery) k.prompt(p, t, viewW); else k.lesson(w, t, viewW);
+    },
+  },
 };
 
 /** The world's mode's view (an empty one for modes that add nothing). */

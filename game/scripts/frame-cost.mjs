@@ -1,4 +1,4 @@
-// usage: node scripts/frame-cost.mjs [district|opening|court ...] [--check] [--write] [--soft] [--shots] [--by-category] [--cost]
+// usage: node scripts/frame-cost.mjs [district|opening|court ...] [--check [--base origin/main]] [--write [--why "reason"]] [--soft] [--shots] [--by-category] [--cost]
 //        [--runs 12] [--frames 30] [--only foliage,props] [--query "kitbatch=0"] [--size 1920x1200] [--out dir]
 //        [--walks S,A,B --paths paths.json [--skip A-07,A-08] [--cost-at S-03,B-10]]
 //        (npm run frame-cost -- ... ; it needs a build: npm run build)
@@ -23,12 +23,23 @@
 // that adds foliage nodes says so by name), or when over 2% of its walked nodes have no category. --write sets the
 // budgets to what was measured plus a fifth (a category's: plus a fifth or 20, whichever is more). The times are
 // this machine's, now: say what else was running when quoting one. --soft draws with SwiftShader (the counts only: CI).
+// work   counters of what passes touch (sim/src/work.ts; decisions code/2026-12-21-perf-work-gate), at each spot: ten sim
+//        steps with no input (per tick) and ten drawn frames each asking for the ground under the screen's middle (per
+//        frame): 'ray tris <aim|height|fader|other>' (triangles raycasts test), 'surface cells', ... They are exact and
+//        the same on every run, so --check fails any over budget[room][spot].work by name, a counter the budget lacks
+//        counts as 0, and --write sets them to the count plus a tenth (or 10).
+// Raising a budget takes a reason (decisions code/2026-12-21-perf-work-gate): --write keeps a budget the count still fits,
+// lowers one with over half again what it would set, and raises one only for a count over it, and only with --why "<reason>",
+// which it logs under `raises` in the budget file with the date and what it raised (without --why it writes nothing
+// and lists them). --check --base <git ref> fails when a budget in the file is higher than in that ref's file with no
+// new `raises` entry (CI gives the PR's base). --check also notes a budget over half again what --write would set (SLACK).
 // --shots saves each spot's picture beside the numbers (<room>-<spot>.png), to compare before and after a change.
 // --walks: the spots are instead the points of those walks (sim u, named <walk>-<nn>), from a paths file that
 // tools/opening-paper-map/walk_check.py --paths wrote (scripts/walk-film.mjs keeps one in its out dir); --skip leaves
 // some out, --cost-at measures --cost at only those. They have no budgets:
 // --check, --write and names the paths file lacks are refused.
 // Serves dist/ with vite preview on PREVIEW_PORT (default 4197).
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -44,14 +55,19 @@ const STATIONS = {
 };
 const COUNTS = ['walked', 'updated', 'calls', 'tris'];
 /** A budget over a measured count: a fifth more, rounded up to tens; a category's at least 20 more, so small ones don't flap. */
+/** A work budget over a measured counter (exact counts): a tenth more, or 10 more, whichever is more. */
+const workRoom = (v) => Math.ceil(Math.max(v * 1.1, v + 10));
 const headroom = (v, floor = 0) => Math.ceil(Math.max(v * 1.2, v + floor) / 10) * 10;
 /** The most of the walked nodes that may have no category (--check). */
 const OTHER_SHARE = 0.02;
+/** A budget over this many times the one --write would set from the count is slack (--check notes it, --write lowers it). */
+const SLACK = 1.5;
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const flag = (n) => { const i = args.indexOf('--' + n); if (i < 0) return false; args.splice(i, 1); return true; };
 const opt = (n, d) => { const i = args.indexOf('--' + n); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
+const why = opt('why', ''), base = opt('base', '');
 const check = flag('check'), write = flag('write'), soft = flag('soft'), shots = flag('shots'), byCat = flag('by-category'), cost = flag('cost');
 const runs = Number(opt('runs', 0)) || undefined, frames = Number(opt('frames', 0)) || undefined, only = opt('only', '').split(',').filter(Boolean);
 if (cost && soft) console.log('--cost with --soft: SwiftShader\'s times mean nothing (a test of the script only)');
@@ -76,10 +92,33 @@ if (walks.length) {
 for (const r of rooms) if (!STATIONS[r]) { console.log(`no stations for ${r}: one of ${Object.keys(STATIONS).join(', ')}`); process.exit(1); }
 const BUDGET = join(here, 'frame-cost.budget.json');
 const budget = existsSync(BUDGET) ? JSON.parse(readFileSync(BUDGET, 'utf8')) : {};
+budget.raises ??= [];
+if (why && !write) { console.log('--why goes with --write'); process.exit(1); }
+if (base && !check) { console.log('--base goes with --check'); process.exit(1); }
+// raised against the base branch's budgets with no reason logged: fails before any page loads
+if (base) {
+  let old;
+  try { old = JSON.parse(execFileSync('git', ['show', `${base}:game/scripts/frame-cost.budget.json`], { cwd: join(here, '..', '..'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })); } catch (e) {
+    // a base without the file has nothing to compare; any other failure (no such ref: a fetch that didn't happen) fails
+    if (!/does not exist in|exists on disk, but not in/.test(String(e.stderr))) { console.log(`can't read the budgets at ${base}: ${String(e.stderr || e.message).trim()}`); process.exit(1); }
+    old = null;
+  }
+  if (!old) console.log(`(no budget file at ${base}: nothing to compare)`);
+  else {
+    const up = raised(old, budget);
+    if (up.length && budget.raises.length <= (old.raises ?? []).length) {
+      console.log(`budgets raised since ${base} with no reason logged (npm run frame-cost -- <rooms> --soft --write --why "<reason>"):`);
+      for (const r of up) console.log(`  ${r}`);
+      process.exit(1);
+    }
+    if (up.length) console.log(`${up.length} budget(s) raised since ${base}: ${budget.raises.slice((old.raises ?? []).length).map((x) => `"${x.why}"`).join('; ')}`);
+  }
+}
 mkdirSync(out, { recursive: true });
 
 const stop = await startPreview();
 let failed = 0;
+const raises = [];
 try {
   const gl = soft ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit'];
   const browser = await launchChrome({ headless: true, protocolTimeout: 1800000, args: gl });
@@ -110,6 +149,11 @@ try {
       if (check && b) for (const k of COUNTS) if (r[k] > b[k]) { failed++; console.log(`  OVER BUDGET: ${k} ${r[k]} > ${b[k]}`); }
       if (check && !b) console.log('  (no budget for this spot: --write sets one)');
       if (check && b && !b.byCategory) console.log('  (no category budgets for this spot: --write sets them)');
+      printWork(r.work);
+      if (check && b && !b.work) console.log('  (no work budgets for this spot: --write sets them)');
+      if (check && b?.work) {
+        for (const [k, v] of Object.entries(r.work)) if (v > (b.work[k] ?? 0)) { failed++; console.log(`  OVER BUDGET: work '${k}' ${v} > ${b.work[k] ?? 0}`); }
+      }
       if (check && b?.byCategory) for (const [cat, row] of Object.entries(r.byCategory)) {
         const bc = b.byCategory[cat] ?? { walked: 0, updated: 0, calls: 0, tris: 0 };
         for (const k of COUNTS) if (row[k] > bc[k]) { failed++; console.log(`  OVER BUDGET: ${cat} ${k} ${row[k]} > ${bc[k]}`); }
@@ -118,16 +162,77 @@ try {
       // everything drawn has a category (client census.ts): an untagged builder shows up here
       const other = r.byCategory.other.walked;
       if (check && other > OTHER_SHARE * r.walked) { failed++; console.log(`  UNTAGGED: ${other} of ${r.walked} walked nodes are 'other' (over ${OTHER_SHARE * 100}%): tag their builder (census.ts tag)`); }
-      if (write) (budget[room] ??= {})[name] = {
+      const next = {
+        work: Object.fromEntries(Object.entries(r.work).map(([k, v]) => [k, workRoom(v)])),
         ...Object.fromEntries(COUNTS.map((k) => [k, headroom(r[k])])),
         byCategory: Object.fromEntries(Object.entries(r.byCategory).map(([cat, row]) => [cat, Object.fromEntries(COUNTS.map((k) => [k, headroom(row[k], 20)]))])),
       };
+      if (check && b) for (const [path, v, cap, fresh] of leaves(r, b, next)) if (cap > SLACK * fresh) console.log(`  SLACK: ${path} budget ${cap} for ${v} (--write lowers it to ${fresh})`);
+      if (write) (budget[room] ??= {})[name] = settle(r, b, next, `${room}/${name}`, raises);
     }
   }
   await browser.close();
 } finally { stop(); }
-if (write) { writeFileSync(BUDGET, `${JSON.stringify(budget, null, 2)}\n`); console.log(`\nbudgets written: ${BUDGET}`); }
+if (write && raises.length && !why) {
+  console.log(`\n${raises.length} budget(s) would go up; nothing written. Say why with --why "<reason>" (it is logged in the budget file):`);
+  for (const r of raises) console.log(`  ${r}`);
+  process.exit(1);
+}
+if (write) {
+  if (raises.length) budget.raises.push({ date: new Date().toISOString().slice(0, 10), why, raised: raises });
+  writeFileSync(BUDGET, `${JSON.stringify(budget, null, 2)}\n`); console.log(`\nbudgets written: ${BUDGET}${raises.length ? ` (${raises.length} raised: "${why}")` : ''}`);
+}
 if (failed) { console.log(`\n${failed} count(s) over budget (scripts/frame-cost.budget.json; docs/decisions/code/2026-12-16-frame-cost-by-map-size.md says what each count means and what to do)`); process.exit(1); }
+
+/** Each count of a spot's row with its budget and the budget --write would set now: [path, count, budget, fresh]. */
+function leaves(r, b, next) {
+  const out = [];
+  for (const k of COUNTS) if (b[k] !== undefined) out.push([k, r[k], b[k], next[k]]);
+  for (const [k, v] of Object.entries(r.work ?? {})) if (b.work?.[k] !== undefined) out.push([`work.${k}`, v, b.work[k], next.work[k]]);
+  for (const [cat, row] of Object.entries(r.byCategory ?? {})) for (const k of COUNTS) if (b.byCategory?.[cat]?.[k] !== undefined) out.push([`byCategory.${cat}.${k}`, row[k], b.byCategory[cat][k], next.byCategory[cat][k]]);
+  return out;
+}
+
+/**
+ * The budget --write leaves for a spot: the old budget where the count still fits it and it isn't slack, the new one
+ * (count plus headroom) where it is slack or missing, and the new one where the count is over the old, noted in `raises`.
+ */
+function settle(r, old, next, at, raises) {
+  if (!old) { raises.push(`${at}: new spot`); return next; }
+  const pick = (count, was, now, path) => {
+    if (was === undefined) { raises.push(`${at} ${path}: new, ${now} (count ${count})`); return now; }
+    if (count > was) { raises.push(`${at} ${path}: ${was} -> ${now} (count ${count})`); return now; }
+    return was > SLACK * now ? now : was;
+  };
+  const out = { work: {}, byCategory: {} };
+  for (const [k, v] of Object.entries(next.work)) out.work[k] = pick(r.work[k], old.work?.[k], v, `work.${k}`);
+  for (const k of COUNTS) out[k] = pick(r[k], old[k], next[k], k);
+  for (const [cat, row] of Object.entries(next.byCategory)) {
+    out.byCategory[cat] = {};
+    for (const k of COUNTS) out.byCategory[cat][k] = pick(r.byCategory[cat][k], old.byCategory?.[cat]?.[k], row[k], `byCategory.${cat}.${k}`);
+  }
+  return out;
+}
+
+/** Every budget number higher in `now` than in `old` (both budget files), as 'room/spot path: old -> new'. */
+function raised(old, now) {
+  const out = [];
+  const walk = (a, b, path) => {
+    for (const [k, v] of Object.entries(b ?? {})) {
+      if (k === 'raises') continue;
+      const p = path ? `${path}.${k}` : k;
+      if (typeof v === 'number') { if (typeof a?.[k] === 'number' ? v > a[k] : true) out.push(`${p}: ${a?.[k] ?? 'none'} -> ${v}`); }
+      else if (v && typeof v === 'object') walk(a?.[k], v, p);
+    }
+  };
+  walk(old, now, '');
+  return out;
+}
+
+/** A spot's work counters on one line each way: per frame (client) or per tick (sim; '/tick' ones too). */
+function printWork(work) {
+  console.log(`  work: ${Object.entries(work).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);
+}
 
 /** A spot's categories: the counts, and the costs when measured. */
 function printCategories(r) {
@@ -206,7 +311,30 @@ function measure([x, y], shotAt, timed, first, sim) {
       cpu.sort((a, b) => a - b); runs.sort((a, b) => a - b);
       Object.assign(r, { cpuMs: +cpu[15].toFixed(2), frameMs: +runs[0].toFixed(2), frameMsMedian: +runs[2].toFixed(2) });
     }
+    r.work = workOf(W, v, w);
     v.draw(w, 0, performance.now());
     return r;
+  }
+
+  /**
+   * In the page, at a spot: the work counters (sim/src/work.ts) of ten sim steps with nobody pressing anything
+   * (per tick) and of ten drawn frames, each asking for the ground under the screen's middle once (per frame). The
+   * cursor moves a little each frame so the ground lookup's memo doesn't skip its ray. A counter both phases add to (the sim
+   * steps' own aim ray) keeps its name for the frames and is '<name> /tick' for the ticks. Counts are exact: the same on every run.
+   */
+  function workOf(W, v, w) {
+    const N = 10, out = {};
+    W.measureWork(true);
+    W.workTake();
+    W.step(N);
+    const ticks = W.workTake();
+    delete ticks['sim steps'];
+    const cx = v.canvas.clientWidth / 2, cy = v.canvas.clientHeight / 2;
+    for (let i = 0; i < N; i++) { v.camera.screenToWorld(cx + 0.37 * (i + 1), cy + 0.21 * (i + 1)); v.draw(w, 0, performance.now()); }
+    const frames = W.workTake();
+    W.measureWork(false);
+    for (const [k, n] of Object.entries(frames)) out[k] = Math.round(n / N);
+    for (const [k, n] of Object.entries(ticks)) out[k in frames ? k + ' /tick' : k] = Math.round(n / N);
+    return out;
   }
 }

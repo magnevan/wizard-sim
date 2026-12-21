@@ -33,6 +33,7 @@ import {
   AI, ARCHETYPES, ATTACK, ARCH, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
   N_EL, PHASE, SHAPES, STRUCT, SURF, T, WALL, WARD, ZONE, arcShape, compile, glyphRadiusOf, imbueHalf, imbueLine, imbueReach, imbueStretch, orbitAngle,
   placeRadius, possessed, queueOf, specOf, type SpellSpec, type World,
+  workAdd,
 } from '@wizard-sim/sim';
 import * as X from '../../art/px';
 import { beamLook } from './arcane';
@@ -191,6 +192,7 @@ export class Standins {
     // The shared grid has already gathered ice in draw order. Lab overrides also need fire or water.
     const cells = !this.standin.fire && !this.standin.water ? f.ice : undefined;
     const n = cells ? cells.length : view.width * view.height;
+    workAdd('standin surface cells', n);
     for (let i = 0; i < n; i++) {
       const c = cells ? cells[i] : (view.z + Math.floor(i / view.width)) * d.gw + view.x + i % view.width;
       const k = s.kind[c];

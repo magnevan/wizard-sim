@@ -24,6 +24,7 @@
  * why: code/2026-12-15-building-volume-fade
  */
 import * as THREE from 'three';
+import { rayTag } from '@wizard-sim/sim';
 import { onOption, opt } from '../dev-options';
 import type { Occluder } from './kit-scene';
 import { RayIndex, type Facing, type Triangles } from './ray-index';
@@ -384,6 +385,11 @@ export class Fader {
    * device px.
    */
   update(cam: THREE.Camera, targets: readonly { x: number; y: number; z: number; h: number }[], dt: number, size: THREE.Vector2): void {
+    const was = rayTag('fader');
+    try { this.updateRays(cam, targets, dt, size); } finally { rayTag(was); }
+  }
+
+  private updateRays(cam: THREE.Camera, targets: readonly { x: number; y: number; z: number; h: number }[], dt: number, size: THREE.Vector2): void {
     // each covering piece: the building volumes the rays went through, and whether it needs the circle
     const covering = new Map<Occluder, { vols: Set<number>; hole: boolean }>();
     const cover = (o: Occluder) => { let c = covering.get(o); if (!c) covering.set(o, (c = { vols: new Set(), hole: false })); return c; };

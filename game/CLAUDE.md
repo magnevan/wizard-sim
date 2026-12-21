@@ -12,6 +12,8 @@ Read `game/README.md` first: how to run it, the determinism rules and an index o
 - **URL options:** a new `?key` goes in `packages/client/src/dev-options.ts` (label, help, kind, `live` if it applies without a reload) and is read with `opt()` / `optOn()` / `optNum()`, never `URLSearchParams`; `test/dev-options.test.ts` checks it. Name one to the user both ways: Tune › URL options › its label, or `?key=`.
 - New `scripts/*.mjs`: its first lines give a usage line naming the script itself, and it gets an npm script or a line in `docs/commands.md`.
 
+- **Per-frame and per-tick work is sized by what is near the party, never by the map.** A pass over every piece, cell, body or triangle of the map (spell fields, raycasts, surfaces, scene walks) grows with each map we add. Count a new hot loop's work with `workAdd('name', n)` (`packages/sim/src/work.ts`; once per pass, never per item); raycasts are counted already, tagged with `rayTag`. `npm run check:frame-cost` holds the counts to `scripts/frame-cost.budget.json` on the full maps. A budget goes up only with a reason: `npm run frame-cost -- district opening --soft --write --why "<what grew and why it must>"`, which logs it in the file; CI fails a raise with none, and the PR says the same reason. why: code/2026-12-21-perf-work-gate
+
 **Shell patterns that work here.** The worktree guard refuses compound or `cd`-ing commands: run plain, separate ones. For multi-spot edits use the Edit tool, or write a JSON list and run `npm run edit-replace -- file.json` (all or none) instead of inline python/sed. Commit messages: write them to a file and `git commit -F <file>`. Ordinary tests must sit in a package's `test/` to be found.
 
 **Code rules** (each guards against a bug that has happened here):

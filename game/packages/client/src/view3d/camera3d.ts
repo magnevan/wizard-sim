@@ -10,6 +10,7 @@
  * Sim <-> scene: scene-map.ts. Heights come from the scene's own ground (kit-scene.ts), since the sim has none yet.
  */
 import * as THREE from 'three';
+import { rayTag } from '@wizard-sim/sim';
 import type { ViewCamera } from '../game-view';
 import type { KitScene } from './kit-scene';
 import { sceneX, sceneZ, simX, simY } from './scene-map';
@@ -109,7 +110,9 @@ export class Camera3D implements ViewCamera {
     // the kick only translates the drawn view: cast from the unkicked camera, so it never moves the aim
     const k = this.kickK();
     this.rc.ray.origin.x -= this.kickX * k; this.rc.ray.origin.z -= this.kickZ * k;
-    const r = this.rc.ray, hit = this.kit.hitGround(r);
+    const r = this.rc.ray, was = rayTag('aim');
+    let hit: THREE.Vector3 | null;
+    try { hit = this.kit.hitGround(r); } finally { rayTag(was); }
     if (hit) return { x: simX(hit.x), y: simY(hit.z) };
     const t = Math.abs(r.direction.y) > 1e-6 ? (this.fallbackY - r.origin.y) / r.direction.y : 0;
     r.at(Math.max(0, t), this.v);

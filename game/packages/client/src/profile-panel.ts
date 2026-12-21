@@ -59,6 +59,8 @@ export interface ProfileHost {
   /** The census tab's counts: the scenes' nodes now, and the draws counter. */
   census(): Census;
   draws(): DrawCount;
+  /** The work counters of the last frame drawn (the sim's added per step run in it; sim/src/work.ts). */
+  work(): Record<string, number>;
   /** The hide and off switches. */
   switches(): CostSwitches;
   /** Where the party stands, for a spot pin: the room and the party's middle (sim u). */
@@ -249,7 +251,15 @@ export class ProfilePanel extends DebugPanel {
       '<th title="draw calls, colour and shadow passes">calls</th><th title="triangles drawn, colour and shadow passes">tris</th></tr>' +
       rows.map((r) => tr(r)).join('') +
       tr({ label: 'total', walked: c.walked, updated: c.updated, draw: { inView: sum((r) => r.draw.inView), calls: sum((r) => r.draw.calls), tris: sum((r) => r.draw.tris) } }, true) +
-      '</table>';
+      '</table>' + this.workTable();
+  }
+
+  /** The work counters of the last frame (sim passes add per step run in it), biggest first: what a pass touched, not how long it took. */
+  private workTable(): string {
+    const w = Object.entries(this.host.work()).sort((a, b) => b[1] - a[1]);
+    if (!w.length) return '';
+    return '<table class="tune-tab census"><tr><th title="what passes touched in the last frame (not times): a count that grows with the map is a pass over the whole map">work</th><th>count</th></tr>' +
+      w.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : v}</td></tr>`).join('') + '</table>';
   }
 
   protected fill(root: HTMLDivElement): void {

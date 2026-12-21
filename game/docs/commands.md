@@ -59,7 +59,7 @@ npm run perf:3d        # build, then the 3D page's weight (scripts/perf3d.mjs; -
 npm run frame-cost -- district opening   # what a frame costs at fixed spots of a room on the real GPU (scripts/frame-cost.mjs): nodes
                        # walked and updated, draw calls, triangles, script ms, frame ms, fps -> shots/frame-cost/<room>.json;
                        # --shots saves each spot's picture; npm run check:frame-cost holds the counts to
-                       # scripts/frame-cost.budget.json (SwiftShader, as CI runs it), per category too; --write sets new budgets;
+                       # scripts/frame-cost.budget.json (SwiftShader, as CI runs it), per category too, and the work counters; --write --why "<reason>" raises budgets (logged);
                        # --by-category prints each spot's categories; --cost measures each category's ms there (real GPU, ~1 min a spot)
                        # --walks S,A,B --paths p.json: the spots are the walks' points (walk_check.py --paths), not held to budgets;
                        # --skip A-07,... leaves some out, --cost-at S-06,... measures --cost at only those

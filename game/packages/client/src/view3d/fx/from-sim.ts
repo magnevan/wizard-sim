@@ -15,7 +15,7 @@ import { turretChannels } from './turret';
  *   `zoneKey` (a zone slot's key that changes when the slot is reused).
  */
 import * as THREE from 'three';
-import { CELL, EL, MAX_MISSILES, MAX_SEATS, MOD_ID, N_EL, PF, PHASE, SURF, ZONE, alive, compile, queueFromCounts, specOf, type SimEvent, type SpellSpec, type World } from '@wizard-sim/sim';
+import { CELL, EL, MAX_MISSILES, MAX_SEATS, MOD_ID, N_EL, PF, PHASE, SURF, ZONE, alive, compile, queueFromCounts, specOf, workAdd, type SimEvent, type SpellSpec, type World } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import { inDropXY, sprayDrop } from '../../spray-drop';
 
@@ -181,6 +181,7 @@ export class SurfGrid {
     const px = this.grid.image.data as Uint8Array, L = this.burning.image.data as Float32Array;
     let changed = false, m = 0, x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     let wx0 = Infinity, wz0 = Infinity, wx1 = -Infinity, wz1 = -Infinity;
+    workAdd('surface grid cells', width * height);
     // Read each visible cell once for fire, puddles and ice. Never search beyond a row's right edge.
     for (let row = 0, i = 0; row < height; row++) {
       const start = (view.z + row) * d.gw + view.x;

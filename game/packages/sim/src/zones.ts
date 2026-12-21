@@ -9,6 +9,7 @@ import { MAX_ZONES, ZONE, alive, type World } from './world';
 import { flagsOf, hit, hitOpts, modId, type Payload, stored } from './payload';
 import { burstEvent, disc } from './effects';
 import { floorDisc } from './surfaces';
+import { workAdd } from './work';
 
 export function spawnZone(w: World, type: number, src: number, p: Payload, x: number, y: number, r: number, life: number, timer: number): number {
   const z = w.zones;
@@ -24,6 +25,7 @@ export function spawnZone(w: World, type: number, src: number, p: Payload, x: nu
 
 export function tickZones(w: World): void {
   const z = w.zones, b = w.bodies;
+  workAdd('zone slots', MAX_ZONES);
   for (let k = 0; k < MAX_ZONES; k++) {
     if (!z.type[k]) continue;
     const p = stored(z.els, k, z.flags[k], z.mod[k], z.look[k]);

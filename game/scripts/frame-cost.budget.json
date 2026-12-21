@@ -1,16 +1,23 @@
 {
   "district": {
     "start court": {
-      "walked": 6770,
-      "updated": 1540,
-      "calls": 260,
-      "tris": 2313900,
+      "work": {
+        "ray tris aim": 19268,
+        "surface grid cells": 15559,
+        "standin surface cells": 10,
+        "ray tris fader": 4238,
+        "ray tris aim /tick": 1867,
+        "move bodies": 106,
+        "zone slots": 74,
+        "surface cells": 1529599,
+        "surface bodies": 106
+      },
       "byCategory": {
         "foliage": {
           "walked": 1710,
           "updated": 20,
           "calls": 90,
-          "tris": 276760
+          "tris": 176370
         },
         "buildings": {
           "walked": 140,
@@ -22,13 +29,13 @@
           "walked": 3820,
           "updated": 20,
           "calls": 60,
-          "tris": 1312670
+          "tris": 13750
         },
         "ground": {
           "walked": 630,
           "updated": 30,
           "calls": 60,
-          "tris": 256600
+          "tris": 89770
         },
         "water": {
           "walked": 50,
@@ -78,19 +85,29 @@
           "calls": 30,
           "tris": 30
         }
-      }
+      },
+      "walked": 6770,
+      "updated": 1540,
+      "calls": 260,
+      "tris": 747750
     },
     "court": {
-      "walked": 6650,
-      "updated": 1540,
-      "calls": 200,
-      "tris": 2285550,
+      "work": {
+        "ray tris aim": 11742,
+        "surface grid cells": 15559,
+        "standin surface cells": 10,
+        "ray tris aim /tick": 1174,
+        "move bodies": 106,
+        "zone slots": 74,
+        "surface cells": 1529599,
+        "surface bodies": 106
+      },
       "byCategory": {
         "foliage": {
           "walked": 1580,
           "updated": 20,
           "calls": 30,
-          "tris": 115370
+          "tris": 5480
         },
         "buildings": {
           "walked": 140,
@@ -102,7 +119,7 @@
           "walked": 3870,
           "updated": 20,
           "calls": 100,
-          "tris": 1763870
+          "tris": 27140
         },
         "ground": {
           "walked": 590,
@@ -158,19 +175,30 @@
           "calls": 30,
           "tris": 30
         }
-      }
+      },
+      "walked": 6650,
+      "updated": 1540,
+      "calls": 200,
+      "tris": 458750
     },
     "gorge": {
-      "walked": 7220,
-      "updated": 1540,
-      "calls": 400,
-      "tris": 5770070,
+      "work": {
+        "ray tris aim": 18582,
+        "surface grid cells": 15559,
+        "standin surface cells": 10,
+        "ray tris fader": 152,
+        "ray tris aim /tick": 1858,
+        "move bodies": 106,
+        "zone slots": 74,
+        "surface cells": 1529599,
+        "surface bodies": 106
+      },
       "byCategory": {
         "foliage": {
           "walked": 1970,
           "updated": 20,
           "calls": 100,
-          "tris": 319480
+          "tris": 200380
         },
         "buildings": {
           "walked": 140,
@@ -182,7 +210,7 @@
           "walked": 3930,
           "updated": 20,
           "calls": 170,
-          "tris": 3009860
+          "tris": 45180
         },
         "ground": {
           "walked": 710,
@@ -238,19 +266,30 @@
           "calls": 30,
           "tris": 30
         }
-      }
+      },
+      "walked": 7220,
+      "updated": 1540,
+      "calls": 400,
+      "tris": 2168620
     },
     "cliff": {
-      "walked": 6940,
-      "updated": 1540,
-      "calls": 300,
-      "tris": 4656330,
+      "work": {
+        "ray tris aim": 11601,
+        "surface grid cells": 15559,
+        "standin surface cells": 10,
+        "ray tris fader": 4726,
+        "ray tris aim /tick": 1132,
+        "move bodies": 106,
+        "zone slots": 74,
+        "surface cells": 1529599,
+        "surface bodies": 106
+      },
       "byCategory": {
         "foliage": {
           "walked": 1730,
           "updated": 20,
           "calls": 60,
-          "tris": 249470
+          "tris": 120850
         },
         "buildings": {
           "walked": 140,
@@ -261,8 +300,8 @@
         "walls": {
           "walked": 3900,
           "updated": 20,
-          "calls": 110,
-          "tris": 2402950
+          "calls": 70,
+          "tris": 20200
         },
         "ground": {
           "walked": 700,
@@ -318,18 +357,29 @@
           "calls": 30,
           "tris": 30
         }
-      }
+      },
+      "walked": 6940,
+      "updated": 1540,
+      "calls": 300,
+      "tris": 1607890
     },
     "infirmary bend": {
-      "walked": 7020,
-      "updated": 1540,
-      "calls": 380,
-      "tris": 4181550,
+      "work": {
+        "ray tris aim": 19092,
+        "surface grid cells": 15559,
+        "standin surface cells": 10,
+        "ray tris fader": 330,
+        "ray tris aim /tick": 1951,
+        "move bodies": 106,
+        "zone slots": 74,
+        "surface cells": 1529599,
+        "surface bodies": 106
+      },
       "byCategory": {
         "foliage": {
           "walked": 1870,
           "updated": 20,
-          "calls": 140,
+          "calls": 80,
           "tris": 481320
         },
         "buildings": {
@@ -342,7 +392,7 @@
           "walked": 3840,
           "updated": 20,
           "calls": 70,
-          "tris": 544030
+          "tris": 10940
         },
         "ground": {
           "walked": 700,
@@ -398,19 +448,29 @@
           "calls": 30,
           "tris": 30
         }
-      }
+      },
+      "walked": 7020,
+      "updated": 1540,
+      "calls": 380,
+      "tris": 4181550
     },
     "harbor stair": {
-      "walked": 6830,
-      "updated": 1540,
-      "calls": 340,
-      "tris": 4920240,
+      "work": {
+        "ray tris aim": 12345,
+        "surface grid cells": 15559,
+        "standin surface cells": 10,
+        "ray tris aim /tick": 1828,
+        "move bodies": 106,
+        "zone slots": 74,
+        "surface cells": 1529599,
+        "surface bodies": 106
+      },
       "byCategory": {
         "foliage": {
           "walked": 1640,
           "updated": 20,
           "calls": 60,
-          "tris": 184200
+          "tris": 63980
         },
         "buildings": {
           "walked": 140,
@@ -422,13 +482,13 @@
           "walked": 3890,
           "updated": 20,
           "calls": 100,
-          "tris": 1401120
+          "tris": 19090
         },
         "ground": {
           "walked": 690,
           "updated": 30,
           "calls": 140,
-          "tris": 2920770
+          "tris": 1567820
         },
         "water": {
           "walked": 50,
@@ -478,21 +538,31 @@
           "calls": 30,
           "tris": 30
         }
-      }
+      },
+      "walked": 6830,
+      "updated": 1540,
+      "calls": 340,
+      "tris": 2065040
     }
   },
   "opening": {
     "start court": {
-      "walked": 10560,
-      "updated": 1590,
-      "calls": 320,
-      "tris": 3374100,
+      "work": {
+        "ray tris aim": 17001,
+        "surface grid cells": 15559,
+        "standin surface cells": 10,
+        "ray tris aim /tick": 1625,
+        "move bodies": 106,
+        "zone slots": 74,
+        "surface cells": 1529599,
+        "surface bodies": 106
+      },
       "byCategory": {
         "foliage": {
           "walked": 2980,
           "updated": 20,
           "calls": 60,
-          "tris": 272750
+          "tris": 143330
         },
         "buildings": {
           "walked": 430,
@@ -501,10 +571,10 @@
           "tris": 561970
         },
         "walls": {
-          "walked": 4680,
+          "walked": 2910,
           "updated": 20,
           "calls": 90,
-          "tris": 1222440
+          "tris": 18790
         },
         "ground": {
           "walked": 1120,
@@ -546,7 +616,7 @@
           "walked": 270,
           "updated": 1210,
           "calls": 30,
-          "tris": 350
+          "tris": 20
         },
         "other": {
           "walked": 30,
@@ -560,13 +630,24 @@
           "calls": 30,
           "tris": 30
         }
-      }
+      },
+      "walked": 10560,
+      "updated": 1590,
+      "calls": 320,
+      "tris": 1915490
     },
     "main gate": {
-      "walked": 10770,
-      "updated": 1590,
-      "calls": 590,
-      "tris": 5614000,
+      "work": {
+        "ray tris aim": 10497,
+        "surface grid cells": 15559,
+        "standin surface cells": 10,
+        "ray tris fader": 401,
+        "ray tris aim /tick": 1725,
+        "move bodies": 106,
+        "zone slots": 74,
+        "surface cells": 1529599,
+        "surface bodies": 106
+      },
       "byCategory": {
         "foliage": {
           "walked": 3070,
@@ -581,10 +662,10 @@
           "tris": 360630
         },
         "walls": {
-          "walked": 4640,
+          "walked": 2880,
           "updated": 20,
           "calls": 100,
-          "tris": 1261330
+          "tris": 49760
         },
         "ground": {
           "walked": 1190,
@@ -626,7 +707,7 @@
           "walked": 270,
           "updated": 1210,
           "calls": 30,
-          "tris": 350
+          "tris": 20
         },
         "other": {
           "walked": 30,
@@ -640,13 +721,23 @@
           "calls": 30,
           "tris": 30
         }
-      }
+      },
+      "walked": 10770,
+      "updated": 1590,
+      "calls": 590,
+      "tris": 5614000
     },
     "road": {
-      "walked": 10730,
-      "updated": 1590,
-      "calls": 380,
-      "tris": 5124450,
+      "work": {
+        "ray tris aim": 11611,
+        "surface grid cells": 15559,
+        "standin surface cells": 10,
+        "ray tris aim /tick": 994,
+        "move bodies": 106,
+        "zone slots": 74,
+        "surface cells": 1529599,
+        "surface bodies": 106
+      },
       "byCategory": {
         "foliage": {
           "walked": 3110,
@@ -661,10 +752,10 @@
           "tris": 193600
         },
         "walls": {
-          "walked": 4640,
+          "walked": 2890,
           "updated": 20,
           "calls": 70,
-          "tris": 572520
+          "tris": 54510
         },
         "ground": {
           "walked": 1160,
@@ -706,7 +797,7 @@
           "walked": 270,
           "updated": 1210,
           "calls": 30,
-          "tris": 350
+          "tris": 20
         },
         "other": {
           "walked": 30,
@@ -720,31 +811,41 @@
           "calls": 30,
           "tris": 30
         }
-      }
+      },
+      "walked": 10730,
+      "updated": 1590,
+      "calls": 380,
+      "tris": 5124450
     },
     "battery": {
-      "walked": 10830,
-      "updated": 1590,
-      "calls": 530,
-      "tris": 7289020,
+      "work": {
+        "ray tris aim": 15404,
+        "surface grid cells": 15559,
+        "standin surface cells": 10,
+        "ray tris aim /tick": 1544,
+        "move bodies": 106,
+        "zone slots": 74,
+        "surface cells": 1529599,
+        "surface bodies": 106
+      },
       "byCategory": {
         "foliage": {
           "walked": 3170,
           "updated": 20,
           "calls": 90,
-          "tris": 572020
+          "tris": 202970
         },
         "buildings": {
           "walked": 440,
           "updated": 20,
           "calls": 40,
-          "tris": 40320
+          "tris": 1920
         },
         "walls": {
-          "walked": 4680,
+          "walked": 2890,
           "updated": 20,
-          "calls": 110,
-          "tris": 3028640
+          "calls": 70,
+          "tris": 18260
         },
         "ground": {
           "walked": 1180,
@@ -768,7 +869,7 @@
           "walked": 260,
           "updated": 30,
           "calls": 60,
-          "tris": 162190
+          "tris": 25390
         },
         "glyphs": {
           "walked": 70,
@@ -786,7 +887,7 @@
           "walked": 270,
           "updated": 1210,
           "calls": 30,
-          "tris": 350
+          "tris": 20
         },
         "other": {
           "walked": 30,
@@ -800,19 +901,29 @@
           "calls": 30,
           "tris": 30
         }
-      }
+      },
+      "walked": 10830,
+      "updated": 1590,
+      "calls": 530,
+      "tris": 3267720
     },
     "drill yard": {
-      "walked": 10870,
-      "updated": 1590,
-      "calls": 520,
-      "tris": 4214090,
+      "work": {
+        "ray tris aim": 17002,
+        "surface grid cells": 15559,
+        "standin surface cells": 10,
+        "ray tris aim /tick": 1747,
+        "move bodies": 106,
+        "zone slots": 74,
+        "surface cells": 1529599,
+        "surface bodies": 106
+      },
       "byCategory": {
         "foliage": {
           "walked": 3090,
           "updated": 20,
           "calls": 110,
-          "tris": 381530
+          "tris": 215670
         },
         "buildings": {
           "walked": 430,
@@ -821,10 +932,10 @@
           "tris": 406240
         },
         "walls": {
-          "walked": 4800,
+          "walked": 3000,
           "updated": 20,
           "calls": 120,
-          "tris": 1786450
+          "tris": 39030
         },
         "ground": {
           "walked": 1180,
@@ -866,7 +977,7 @@
           "walked": 270,
           "updated": 1210,
           "calls": 30,
-          "tris": 350
+          "tris": 20
         },
         "other": {
           "walked": 30,
@@ -880,7 +991,21 @@
           "calls": 30,
           "tris": 30
         }
-      }
+      },
+      "walked": 10870,
+      "updated": 1590,
+      "calls": 520,
+      "tris": 2034580
     }
-  }
+  },
+  "raises": [
+    {
+      "date": "2026-12-21",
+      "why": "Work counters added (sim/src/work.ts): budgets for every spot's new `work` counts, set at the count plus a tenth. surface cells (1.39M a tick) is tickSurfaces walking the whole floor grid, budgeted as it stands (#365).",
+      "raised": [
+        "district/* work.*",
+        "opening/* work.*"
+      ]
+    }
+  ]
 }

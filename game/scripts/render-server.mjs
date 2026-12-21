@@ -40,7 +40,7 @@ const pageQuery = ({ shot, cam, mood, qs }) => `shot=${shot}&cam=${cam}${mood ? 
  * and 1 stand side by side across (x, y) (sim u) facing (ux, uy), the camera snapped to them, `settle` frames are drawn
  * (default 1) and the last is saved to file. `log` gets the page's errors.
  */
-export async function openRenderer({ gpu = false, devPort = 5296, devUrl = '', renderSlot = true, log = console.log } = {}) {
+export async function openRenderer({ gpu = false, devPort = 5296, devUrl = '', renderSlot = true, log = console.log, onLost = () => {} } = {}) {
   const lab = devUrl ? { url: (qs) => `${devUrl}/index.html${qs ? `?${qs}` : ''}`, stop: () => {} } : await startLab('index', devPort, 'DEV_URL');
   let browser;
   try { browser = await launchChrome({ headless: true, protocolTimeout: 900000, args: glArgs(gpu), renderSlot }); } catch (e) { lab.stop(); throw e; }
@@ -56,7 +56,7 @@ export async function openRenderer({ gpu = false, devPort = 5296, devUrl = '', r
     page = p; crashed = ''; key = ''; size = '';
   };
   await openPage();
-  browser.on('disconnected', () => { crashed = 'Chrome closed'; key = ''; });
+  browser.on('disconnected', () => { crashed = 'Chrome closed'; key = ''; onLost('Chrome closed'); });
 
   /** Waits until the page is loaded and has been still for a moment (an edit can set off several reloads in a row). */
   const settled = async () => {
@@ -82,7 +82,7 @@ export async function openRenderer({ gpu = false, devPort = 5296, devUrl = '', r
     document.body.append(c);
   });
   const ready = async (job) => {
-    if (crashed && !/Chrome closed/.test(crashed)) { try { await page.close(); } catch { /* gone */ } await openPage(); }
+    if (crashed && !/Chrome closed/.test(crashed)) { try { await Promise.race([page.close(), new Promise((r) => setTimeout(r, 10000))]); } catch { /* gone */ } await openPage(); }
     const k = pageQuery(job), sz = job.size.join('x');
     if (sz !== size) { await page.setViewport({ width: job.size[0], height: job.size[1] }); size = sz; }
     if (k !== key) {
@@ -149,9 +149,9 @@ async function main() {
   const port = Number(takeOpt(args, 'port', '')) || renderPort();
   const idleMin = Number(takeOpt(args, 'idle', '30'));
   const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
-  const r = await openRenderer({ gpu, devPort: Number(process.env.DEV_PORT) || port + 1000, log });
-  let busy = Promise.resolve(), idleTimer = null, jobs = 0;
-  const quit = async (why) => { log(`stopping: ${why}`); await r.close(); process.exit(0); };
+  const r = await openRenderer({ gpu, devPort: Number(process.env.DEV_PORT) || port + 1000, log, onLost: (why) => { if (!closing) void quit(why); } });
+  let busy = Promise.resolve(), idleTimer = null, jobs = 0, closing = false;
+  const quit = async (why) => { closing = true; log(`stopping: ${why}`); await r.close(); process.exit(0); };
   const touch = () => { clearTimeout(idleTimer); idleTimer = setTimeout(() => { if (!jobs) void quit(`idle ${idleMin} min`); }, idleMin * 60e3); };
   touch();
   const server = createServer((req, res) => {

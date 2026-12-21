@@ -45,7 +45,7 @@ export function step(w: World, inputs: readonly PlayerInput[]): void {
     if (m > 1) { mx /= m; my /= m; }
     let speed = BODY.walkSpeed * (1 - STATUS.chillSlow * b.chill[i]) * hasteOf(w, i) * walkMult(w, i); // carrying a guard or weapon, blocking, the Bulwark, a held Special
     const ph = s.phase[i];
-    if (ph === PHASE.channel || ph === PHASE.charge || s.handT[i] > TAP) speed *= BODY.castWalk; // a Heavy charges like a spell
+    if (ph === PHASE.channel || ph === PHASE.charge || s.handT[i] > TAP || s.chargeT[i] > 0) speed *= BODY.castWalk; // a Heavy charges like a spell
     if (!canAct(w, i) || b.heldBy[i] >= 0 || b.root[i] > 0 || possessed(w, i)) speed = 0; // held by a grabber or pinned: you can still cast, not walk
     const grip = BODY.friction; // nobody slips on ice (sliding isn't a helpful mechanic)
     b.vx[i] += (mx * speed - b.vx[i]) * grip;

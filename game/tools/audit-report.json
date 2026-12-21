@@ -1,8 +1,37 @@
 {
   "when": "npm run audit",
   "pairs": 1400,
-  "inert": 146,
+  "inert": 167,
   "summary": [
+    {
+      "addition": "arcane on self",
+      "count": 23,
+      "queues": [
+        "water",
+        "water+water",
+        "water+arcane",
+        "water+sigil",
+        "water+earth",
+        "cold+cold",
+        "cold+arcane",
+        "cold+sigil",
+        "cold+earth",
+        "lightning",
+        "lightning+sigil",
+        "arcane",
+        "arcane+arcane",
+        "arcane+sigil",
+        "arcane+fire",
+        "arcane+earth",
+        "sigil",
+        "sigil+earth",
+        "fire",
+        "fire+fire",
+        "fire+earth",
+        "earth",
+        "earth+earth"
+      ]
+    },
     {
       "addition": "earth on self",
       "count": 12,
@@ -170,17 +199,6 @@
       ]
     },
     {
-      "addition": "arcane on self",
-      "count": 5,
-      "queues": [
-        "water+sigil",
-        "cold+sigil",
-        "arcane+sigil",
-        "sigil",
-        "sigil+earth"
-      ]
-    },
-    {
       "addition": "cold on place",
       "count": 5,
       "queues": [
@@ -235,10 +253,29 @@
     },
     {
       "addition": "cold on force",
-      "count": 3,
+      "count": 4,
       "queues": [
         "life+shield",
         "life+lightning",
+        "life+earth",
+        "sigil+earth"
+      ]
+    },
+    {
+      "addition": "water on force",
+      "count": 3,
+      "queues": [
+        "life+shield",
+        "life+earth",
+        "sigil+earth"
+      ]
+    },
+    {
+      "addition": "fire on force",
+      "count": 3,
+      "queues": [
+        "life+lightning",
+        "life+earth",
         "sigil+earth"
       ]
     },
@@ -248,14 +285,6 @@
       "queues": [
         "life+sigil",
         "life+earth",
-        "sigil+earth"
-      ]
-    },
-    {
-      "addition": "water on force",
-      "count": 2,
-      "queues": [
-        "life+shield",
         "sigil+earth"
       ]
     },
@@ -272,14 +301,6 @@
       "count": 2,
       "queues": [
         "life+shield",
-        "sigil+earth"
-      ]
-    },
-    {
-      "addition": "fire on force",
-      "count": 2,
-      "queues": [
-        "life+lightning",
         "sigil+earth"
       ]
     },

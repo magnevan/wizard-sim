@@ -28,6 +28,7 @@ import { len } from './geom';
 import { HIT_KIND, addChill, addKnock, addSoak, ignite, setHitKind, tryFreeze } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { drainShield, heldBindings, energyLoad, segDist, stoneCasts } from './walls';
+import { dropWard, opened } from './held';
 import { conjureGuard, grounded } from './guards';
 import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, TERRAIN, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, regenOf, runeMax, stackOf, type World } from './world';
 
@@ -112,6 +113,7 @@ export function spawnFront(w: World, src: number, els: Uint8Array, face: number,
  */
 function putWard(w: World, i: number, spec: SpellSpec, by = i): void {
   const s = w.seats, c = spec.counts;
+  if (opened(w, i)) { w.events.push({ tick: w.clock[0], kind: 'fizzle', who: i, x: w.bodies.x[i], y: w.bodies.y[i], text: 'Opened' }); return; }
   s.wardBy[i] = by;
   const rest = restCounts(spec);
   let any = false;
@@ -220,7 +222,10 @@ export function castStructure(w: World, src: number, spec: SpellSpec, face: numb
       s.weaponEls.set(restCounts(spec), src * N_EL); s.weaponUses[src] = STRUCT.weaponUses;
       break;
     }
-    case 'aura': s.auraEls.set(restCounts(spec), on * N_EL); s.aura[on] = T(STRUCT.auraTime); break;
+    case 'aura':
+      s.auraEls.set(restCounts(spec), on * N_EL); s.aura[on] = T(STRUCT.auraTime);
+      if (opened(w, on)) dropWard(w, on); // Opening: no ward holds on the opened wizard (putWard refuses new ones)
+      break;
     default: break;
   }
   w.events.push({ tick: w.clock[0], kind: 'cast', who: src, x, y, text: spec.title, look: spec.look });

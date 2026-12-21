@@ -4,12 +4,12 @@
  */
 import { possessed, possession } from './possess';
 import type { SpellSpec } from './compile';
-import { CELL, COMBAT, RUNES, SHAPES, STRUCT, T, sprayShape } from './config';
+import { CELL, CHARGE, COMBAT, SHAPES, STRUCT, T, sprayShape } from './config';
 import { EL, N_EL, formCurve, queueFromCounts } from './elements';
 import { inCone, inDrop, len, rayCircle } from './geom';
 import { HIT_KIND, applyHit, setHitKind, soakOf } from './hit';
 import { cosTurns, sinTurns } from './trig';
-import { disruptDevices } from './held';
+import { disruptDevices, dispel } from './held';
 import { clipRay, damageWall, disruptOf, fieldAlong, isRockHit, wallAt, wallDamage } from './walls';
 import { compile, imbueHalf, imbueLine, imbueReach, imbueStretch } from './compile';
 import { grounded } from './guards';
@@ -93,7 +93,14 @@ export interface FireExtra {
   ox?: number; oy?: number;
   /** Power multiplier (a glyph's glyphPower, the Echo's share). */
   scale?: number;
+  /** A charged Arcane nova or burst: the share of its runes it was charged with (CHARGE), which scales its strength and size. */
+  share?: number;
+  /** A Self cast's target seat (an Arcane dispel on an ally); you, when absent. */
+  on?: number;
 }
+
+/** The share of a charged cast's runes spent (and of its strength) at `charge` 0..1 held: CHARGE.minShare at a tap, all of them at full. */
+export const chargeShare = (charge: number): number => CHARGE.minShare + (1 - CHARGE.minShare) * Math.max(0, Math.min(1, charge));
 
 /** A spray element's one-shot multiplier (Fire, Cold, Ice, Steam): its table damage is a per-second rate, so a single hit needs it; 1 for the rest. */
 export function oneShotBlast(spec: SpellSpec): number {
@@ -105,10 +112,10 @@ export function oneShotBlast(spec: SpellSpec): number {
 }
 
 /** The imbued burst: every queued element at full power in a short cone in front of you, as Magicka's imbue-and-release. Nothing stays in hand. `k` is the caster's scale, `power` the hit's (k x blast x close). */
-function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y: number, face: number, dx: number, dy: number, k: number, power: number): void {
+function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y: number, face: number, dx: number, dy: number, k: number, power: number, share = 1): void {
   // aimed further out, the cone stretches: longer and narrower (a seat's own aim; anything else casts it unstretched)
   const st = src < MAX_SEATS && w.seats.active[src] ? imbueStretch(len(w.seats.aimX[src], w.seats.aimY[src])) : 0;
-  const b = w.bodies, reach = imbueReach(spec, st), half = imbueHalf(st);
+  const b = w.bodies, reach = imbueReach(spec, st) * (share < 1 ? CHARGE.minReach + (1 - CHARGE.minReach) * share : 1), half = imbueHalf(st);
   if (spec.form === EL.lightning) fork(w, src, spec, face, reach, k, half);
   else {
     setHitKind(HIT_KIND.burst);
@@ -191,14 +198,16 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
     case 'imbue': case 'nova': case 'quake': {
       // a fixture has one close-range blast: the Weapon's burst and the Area ring both make its half-ring (the battery's defences)
       const fixed = possessed(w, src);
-      if (spec.shape === 'imbue' && !fixed) { imbue(w, src, p, spec, x, y, face, dx, dy, k, k * blast * close); break; }
-      const r = (fixed ? possession(w).ring : spec.shape === 'quake' ? SHAPES.novaRadius + 1 : SHAPES.novaRadius) + SHAPES.novaPerRune * (n - 1);
+      const sh = ex.share ?? 1;
+      if (spec.shape === 'imbue' && !fixed) { imbue(w, src, p, spec, x, y, face, dx, dy, k, k * blast * close * sh, ex.share); break; }
+      const full = (fixed ? possession(w).ring : spec.shape === 'quake' ? SHAPES.novaRadius + 1 : SHAPES.novaRadius) + SHAPES.novaPerRune * (n - 1);
+      const r = full * (sh < 1 ? CHARGE.minReach + (1 - CHARGE.minReach) * sh : 1);
       // Leaves the floor alone: a floor laid round you soaks or burns you, the caster (Place is for floors).
       // Area is the close, risky cast, so a spray element's ring is its strongest instant hit on its own axis:
       // the Frost ring chills harder, the Splash ring pushes further. The Fire ring's burst is already that.
       // (chill goes by rune, so the Frost ring's chill leaves out the blast factor that turns Cold's per-second damage into one hit)
       const axis = spec.heal || spec.scald || spec.freeze ? 1 : spec.form === EL.cold ? SHAPES.ringChill / blast : spec.form === EL.water ? SHAPES.ringPush : 1;
-      const struck: number[] | undefined = carriesOnHit(spec) ? [] : undefined, scale = k * blast * close * (spec.heal ? SHAPES.healRingPower : 1);
+      const struck: number[] | undefined = carriesOnHit(spec) ? [] : undefined, scale = k * blast * close * sh * (spec.heal ? SHAPES.healRingPower : 1);
       disc(w, p, src, x, y, r, scale, spec.heal ? -1 : src, fixed && !possession(w).fullRing ? y : undefined, axis, struck); // the Healing ring heals you too; a wall fixture covers only the field
       if (struck) carryOnHit(w, p, src, struck);
       burstEvent(w, src, x, y, r, spec.look);
@@ -270,7 +279,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       }
       burstEvent(w, src, x + dx * 1.5, y + dy * 1.5, 1.5, EL.life);
       break;
-    case 'self': selfHit(w, src, spec); break;
+    case 'self': selfHit(w, src, spec, ex.on ?? src); break;
     case 'blink': {
       // To the cursor (tx, ty, already clamped to blinkRange), or the nearest free spot short of it.
       const r = b.r[src];
@@ -314,17 +323,15 @@ function freeSpot(w: World, self: number, x: number, y: number): boolean {
 
 const SELF_TMP = new Uint8Array(N_EL); // scratch, never kept
 
-/** Self casts without Shield or Sigil: a heal (Life, imbued by the rest), or the elements hit you, as in Magicka (Douse, Attune...). */
-export function selfHit(w: World, i: number, spec: SpellSpec): void {
-  const b = w.bodies, c = spec.counts;
+/** Self casts without Shield or Sigil: a heal (Life, imbued by the rest), the Arcane dispel (on you, or an ally when it is pure Arcane: `on`), or the other elements hit you, as in Magicka (Douse...). */
+export function selfHit(w: World, i: number, spec: SpellSpec, on = i): void {
+  const c = spec.counts;
   const life = c[EL.life - 1], arcane = c[EL.arcane - 1];
   // With Life in it, it's a heal: the other elements imbue you (resist), as any heal's do, rather than hurt you. The
   // mistake elements hurt only in a cast without Life.
   if (life) { hitEvent(w, i, applyHit(w, i, c, 0, { scale: 1.5, heal: true, scald: false, freeze: false, source: i, dirX: 0, dirY: 0, push: 0 }), EL.life); return; }
-  if (arcane) { // Attune: it stings, and your runes regenerate faster for a while
-    if (i < w.seats.active.length) w.seats.attune[i] = T(RUNES.attuneTime * arcane); // longer with more Arcane
-    b.hp[i] -= RUNES.attuneSting * arcane;
-  }
+  if (arcane) dispel(w, on, arcane); // the dispel: held magic goes by amount (held.ts); no damage, no regen
+
   SELF_TMP.set(c); SELF_TMP[EL.life - 1] = 0; SELF_TMP[EL.arcane - 1] = 0;
   let any = false;
   for (let k = 0; k < N_EL; k++) if (SELF_TMP[k]) any = true;

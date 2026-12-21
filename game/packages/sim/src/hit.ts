@@ -4,13 +4,13 @@
  * (pillar 3). A Life spell only heals, and its other elements only help.
  */
 import { possessed } from './possess';
-import { ARMS, CASTING, COMBAT, DAMAGE, PERKS, RUNES, STATUS, STRUCT, T } from './config';
+import { ARMS, CASTING, COMBAT, DAMAGE, OPENING, PERKS, STATUS, STRUCT, T } from './config';
 import { EL, N_EL, elementName, formCurve, formOf } from './elements';
 import { ARCHETYPES } from './archetypes';
 import { angleDiff } from './geom';
 import { atan2Turns } from './trig';
 import { disruptShare, drainShield } from './walls';
-import { disruptSeat } from './held';
+import { disruptSeat, opened } from './held';
 import { RES, anchored, bless, colOf, guardBeam, resist, taken, takenPlus, unburnable, wardPoints, warm } from './guards';
 import { nextFloat } from './rng';
 import { EV, KIND, MAX_SEATS, PU, WARD, stackOf, type World } from './world';
@@ -156,10 +156,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     // an elemental ward is a battery: what it absorbs drains its caster's Concentration (structures.ts breaks it at the floor)
     drainShield(w, s.wardBy[tSeat], CASTING.wardSpecific * absorbed);
   }
-  // Glass cannon (Sigil + Arcane aura): you deal more and take more.
-  if (srcSeat >= 0 && s.aura[srcSeat] > 0 && s.auraEls[srcSeat * N_EL + EL.arcane - 1]) dmg *= STRUCT.glassMult;
-  if (tSeat >= 0 && s.aura[tSeat] > 0 && s.auraEls[tSeat * N_EL + EL.arcane - 1]) dmg *= STRUCT.glassMult;
-  if (tSeat >= 0 && s.attune[tSeat] > 0) dmg *= RUNES.attuneVuln; // Attune: raw magic through you leaves you open
+  if (opened(w, tSeat)) dmg *= OPENING.taken; // Opening: the deep field leaves you open
   // Glass heart (survive): your spells and blows hit harder (your health is lower: survive.ts grant).
   const glass = stackOf(w, srcSeat, PU.glass);
   if (glass) dmg *= 1 + PERKS.glassDmg * glass;

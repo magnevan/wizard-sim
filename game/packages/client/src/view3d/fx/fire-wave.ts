@@ -579,7 +579,7 @@ export class FireWaves {
     }
     // Arcane: a delayed blast going off (the sim's ZONE.blast: a burst event at the zone, not at the caster) is a whole
     // ring of the wave standing where it was placed (zone-sigil.ts draws its fuse)
-    // Arcane on yourself (Attune): a small quick ring of the wave round the caster as it goes off
+    // Arcane on yourself (the dispel): a small quick ring of the wave round the caster as it goes off
     if (this.element === EL.arcane) for (const e of w.events) {
       if (e.kind !== 'cast' || e.who < 0 || e.who >= MAX_SEATS || !w.seats.active[e.who]) continue;
       const sp = specOf(w, e.who);

@@ -237,7 +237,7 @@ vec4 surfAt(vec2 xz) { return texture(uSurf, (xz - uSurfDims.xy) / (uSurfDims.z 
  * and Shock's bolts together), following the sim's selfHit (effects.ts):
  * - with Life in it, it's a heal and the other elements only ward the target, so Heal alone draws;
  * - Fire with Water is Scald (steam.ts), which takes Douse's place; Burn's flare stays, as it was when Scald was kept;
- * - Arcane is Attune on top of whatever else lands.
+ * - Arcane is the dispel on top of whatever else lands.
  */
 export function selfDraws(s: SpellSpec | null | undefined, el: number): boolean {
   if (!s || s.shape !== 'self' || !(s.counts[el - 1] > 0)) return false;

@@ -18,7 +18,7 @@ export { workAdd, workTake, workCount, workOn, rayTag, rayTagNow } from './work'
 export * from './trig';
 export * from './state';
 export { compile, imbueHalf, imbueLine, imbueReach, imbueStretch, WALL, type SpellSpec, type Shape, type Mod } from './compile';
-export { queueOf, selfTarget, specOf } from './cast';
+export { chargeTicks, chargingSpec, queueOf, selfTarget, specOf } from './cast';
 export { STREAM_TIER_AT, arcPath, arcRadius, arcTurn, streamAimD, streamLane, streamLaneOf, streamLanes } from './stream-lanes';
 export { carriedRunes, splashRadius, splashRings, splashes } from './missiles';
 export { placeRadius } from './effects';

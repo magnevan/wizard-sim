@@ -148,7 +148,7 @@ export class Spells3D {
   readonly guards = new GuardsFx();
   /** Shield's barriers: the force field (fx/force-field.ts), unless the stand-ins draw them (standins.standin.shield). */
   readonly fields = new ForceFields();
-  /** A Binding back, a refused Sigil or Shield: small cues at the caster (fx/cast-cues.ts). */
+  /** A Binding back: a star over the caster (fx/cast-cues.ts). */
   private readonly cues: CastCues;
   /** The effect time of the last frame (s), for the impact's jolt at render. */
   private shakeAt = 0;
@@ -454,7 +454,7 @@ export class Spells3D {
     if (this.guards.batch.group.visible) this.guards.draw(w, t, this.fxCam, o.guardAt);
     this.weapons.draw(w, { t, alpha, weaponAt: o.weaponAt, weaponBase: o.weaponBase, lights: this.lights, wardMesh: o.wardMesh, castAt: o.castAt, bodyAt });
     prof.begin('stand-ins'); this.standins.draw(w, { t, alpha, view, ice: this.grid?.ice, localSeat: o.localSeat ?? -1, cam: this.fxCam, lights: this.lights, wardMesh: o.wardMesh, staffTip: o.staffTip, castAt: o.castAt, bodyAt: o.bodyAt }); prof.end();
-    this.cues.update(t, this.fxCam, bodyAt, o.castAt, this.lights);
+    this.cues.update(t, this.fxCam, bodyAt, this.lights);
     if (fxOff('lights')) this.lights.begin();
     this.lights.end();
     applyFxOff([this.stage.scene, this.stage.distort, this.lightRoot]);

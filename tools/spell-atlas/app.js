@@ -290,7 +290,7 @@
   }
 
   // ---------- overnight drafts (2026-11-04): element effects, Shield, Life ----------
-  // Proposals only: nothing here changes rules-c.js. Reasoning: docs/explorations/2026-11-04-overnight-drafts.md.
+  // Proposals only: nothing here changes the rules (rules-d.js). Reasoning: docs/explorations/2026-11-04-overnight-drafts.md.
   const mk = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
   const withBold = (el, s) => { // **bold** spans in short draft strings
     s.split(/(\*\*[^*]+\*\*)/).forEach((part) => { if (part.startsWith('**')) el.append(mk('b', null, part.slice(2, -2))); else if (part) el.append(part); });

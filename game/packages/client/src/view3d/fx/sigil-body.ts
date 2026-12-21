@@ -1,5 +1,5 @@
 import { HasteEchoes } from './haste-echo';
-import { BODY, DT, STRUCT, EL, N_EL, MAX_SEATS, hasted, type World } from '@wizard-sim/sim';
+import { BODY, DT, STRUCT, EL, N_EL, MAX_SEATS, hasted, opened, type World } from '@wizard-sim/sim';
 import { bodySigilKnobs as K } from './knobs3d';
 import { hash, type V3 } from './math';
 import type { Family } from './standins-notes';
@@ -114,7 +114,12 @@ export class BodySigils {
       } else {
         const elements: number[] = [EL.fire, EL.life, EL.cold, EL.ice, EL.water, EL.earth, EL.lightning]
           .filter(e => s.auraEls[i * N_EL + e - 1]);
-        if (!elements.length) elements.push(id);
+        if (opened(w, i)) {
+          // It builds over its first moments, so a ward peeling off is seen before it, and thins out over its last.
+          const age = Math.max(0, STRUCT.auraTime - s.aura[i] * DT), on = Math.min(1, age / OPEN_IN) ** 2 * Math.min(1, s.aura[i] * DT * 2);
+          opening(B, x, z, t, K.uKAura.v * on, pal(EL.arcane));
+        }
+        else if (!elements.length) elements.push(id);
         const cycle = (s.aura[i] % 30) / 30;
         const reach = elements.find(e => e === EL.fire || e === EL.cold || e === EL.ice || e === EL.water || e === EL.lightning);
         if (reach) {
@@ -169,6 +174,61 @@ function aura(B: Batch, x: number, z: number, t: number, power: number, pal: Pal
       }
     }
   }
+}
+
+/** The Opening's own dark violet, behind its bright strands so they read on pale stone; and where its core sits: this far up the body (u), and this far toward the camera so the robe never hides it. */
+const DEEP: RGB = [0.17, 0.012, 0.36], CORE_H = 1.0, CORE_OUT = 0.95, MID = 9, OPEN_IN = 0.7;
+/**
+ * Opening (Sigil + Arcane on a wizard): the deep field pours in. Violet streamers wind inward from the floor and the air
+ * round the wizard to a bright core at the chest, held open by curved petals: more magic, and nothing guarding it.
+ */
+function opening(B: Batch, x: number, z: number, t: number, k: number, pal: Pal) {
+  const g = B.ground(x, z), breath = 0.5 + 0.5 * Math.sin(3.1 * t);
+  B.ring(B.tintBuf, x, z, 0, 1.55, pal.deep, 0.72 * k, pal.mid, 0);
+  const eye = B.eye, dx = eye.x - x, dy = eye.y - g - CORE_H, dz = eye.z - z, d = Math.hypot(dx, dy, dz) || 1;
+  const core: V3 = [x + CORE_OUT * dx / d, g + CORE_H + CORE_OUT * dy / d, z + CORE_OUT * dz / d];
+  for (let i = 0; i < 16; i++) {
+    // Each streamer is drawn in along its spiral: the tip runs ahead, then the foot follows it into the core.
+    const phase = t * (0.62 + 0.3 * hash(i + 5)) + hash(i + 41), f = phase % 1, seed = i + 89 * Math.floor(phase);
+    const a = tau * (i + 0.7 * hash(seed)) / 16, far = 1.6 + 0.6 * hash(seed + 3), rise = 0.08 + 2.1 * hash(seed + 7) ** 1.6;
+    const path = (u: number): V3 => {
+      const r = far * (1 - u) ** 0.85, turn = a + 2.5 * u * u + 0.4 * u;
+      return [
+        x + (core[0] - x) * u + r * Math.cos(turn),
+        g + rise + (core[1] - g - rise) * u ** 1.5 + 0.1 * Math.sin(9 * u + seed) * (1 - u),
+        z + (core[2] - z) * u + r * Math.sin(turn),
+      ];
+    };
+    const foot = f ** 2.4, tip = 1 - (1 - f) ** 2.2;
+    const line = Array.from({ length: 16 }, (_, j) => path(foot + (tip - foot) * j / 15));
+    const strength = k * Math.min(1, f * 5, (1 - f) * 5);
+    // Two lengths, meeting at MID: the outer end fades up from nothing, the inner one narrows into the core.
+    const tail = line.slice(0, MID + 1), nose = line.slice(MID);
+    // The bright vein only wakes near the core, so nothing outside reads as a drawn line.
+    const wide = 0.65 + 0.7 * hash(seed + 11);
+    for (const [w, c, a, wake] of [[0.85, DEEP, 0.95, 1], [0.42, pal.mid, 0.9, 1], [0.24, pal.light, 0.95, 0.12]] as const) {
+      B.ribbon(B.veilBuf, tail, w * wide * 0.3, c, 0, c, a * strength * wake, w * wide);
+      B.ribbon(B.veilBuf, nose, w * wide, c, a * strength * wake, c, a * strength, w * 0.3);
+    }
+    B.blob(B.glowBuf, ...path(tip), 0.07, pal.light, strength);
+  }
+  // The core and its petals lie in the screen's plane, so they read from the game camera.
+  const R = B.right, U = B.up;
+  const on = (r: number, a: number): V3 => [
+    core[0] + r * (R.x * Math.cos(a) + U.x * Math.sin(a)),
+    core[1] + r * (R.y * Math.cos(a) + U.y * Math.sin(a)),
+    core[2] + r * (R.z * Math.cos(a) + U.z * Math.sin(a)),
+  ];
+  B.blob(B.glowBuf, ...core, 0.68 + 0.06 * breath, DEEP, k);
+  for (let i = 0; i < 5; i++) {
+    const a = tau * i / 5 + 0.35 * t, open = 0.44 + 0.08 * breath;
+    const petal = Array.from({ length: 9 }, (_, j) => on(0.13 + open * Math.sin(Math.PI * j / 16), a + 1.15 * j / 8));
+    B.ribbon(B.veilBuf, petal, 0.3, pal.mid, k, pal.mid, 0.2 * k, 0.04);
+    B.ribbon(B.veilBuf, petal, 0.09, pal.light, k, pal.mid, 0, 0.02);
+  }
+  B.blob(B.glowBuf, ...core, 0.46 + 0.05 * breath, pal.mid, k);
+  B.blob(B.glowBuf, ...core, 0.3 + 0.05 * breath, [1.9, 1.05, 2.7], k);
+  B.blob(B.glowBuf, ...core, 0.14 + 0.02 * breath, [3, 2.6, 3.2], k);
 }
 
 function flames(B: Batch, x: number, g: number, z: number, t: number, k: number) {

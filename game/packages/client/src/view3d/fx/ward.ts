@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ARMS, EL, MAX_SEATS, N_EL, WARD, type World } from '@wizard-sim/sim';
+import { ARMS, EL, MAX_SEATS, N_EL, WARD, opened, type World } from '@wizard-sim/sim';
 import { bodyHeight } from '../hud-marks';
 import { glassCoats, holdOf } from './force-field';
 import type { StandinFrame } from './standins';
@@ -37,6 +37,8 @@ interface Break extends Contact {
   height: number;
   dye: number;
   faint: boolean;
+  /** The wearer was opened (Sigil + Arcane): the glass peels off instead of bursting. */
+  peel: boolean;
   simultaneous?: Contact[];
 }
 type At = (i: number) => [number, number];
@@ -93,7 +95,7 @@ export class WardFx {
       }
     }
     if (prev?.kind && (!kind || raise)) {
-      this.ends.push({ tick, x: b.x[i], z: b.y[i], height: bodyHeight(w, i), dye: prev.dye, faint, dx, dz, simultaneous });
+      this.ends.push({ tick, x: b.x[i], z: b.y[i], height: bodyHeight(w, i), dye: prev.dye, faint, peel: !faint && !kind && opened(w, i), dx, dz, simultaneous });
     }
     history.push({
       tick,
@@ -233,6 +235,7 @@ export class WardFx {
     for (; used < this.meshes.length; used++) this.meshes[used].mesh.visible = false;
     for (const e of this.ends) {
       const t = f.t - e.tick / 60;
+      if (e.peel) { peel(B, e, t); continue; }
       if (t < 0 || t > 0.72) continue;
       const g = B.ground(e.x, e.z),
         fade = (1 - t / 0.72) * (e.faint ? 0.22 : 1);
@@ -273,6 +276,44 @@ export class WardFx {
           fade * 0.55
         );
       }
+    }
+  }
+}
+
+/** How long each pane of a ward takes to peel off an opened wizard (s), how many there are, and the gap between their starts. */
+const PEEL = 0.85, PANES = 5, PEEL_LAG = 0.09;
+/** A ward leaving an opened wizard: tall panes of its glass roll down from the top one after another, held at the hem, then slide off and thin to nothing. */
+function peel(B: Batch, e: Break, t: number): void {
+  if (t < 0 || t > PEEL + (PANES - 1) * PEEL_LAG) return;
+  const g = B.ground(e.x, e.z), dye = dyes[e.dye], NU = 10, NV = 14;
+  const body: RGB = [0.95 * dye[0], 0.72 * dye[1], 0.7 * dye[2]], hot: RGB = [0.5 * dye[0] + 1.3, 0.5 * dye[1] + 1.1, 0.5 * dye[2] + 0.8];
+  for (let j = 0; j < PANES; j++) {
+    const k = Math.max(0, Math.min(1, (t - PEEL_LAG * j) / PEEL));
+    if (k >= 1) continue;
+    const ease = k * k * (3 - 2 * k), a0 = (Math.PI * 2 * j) / PANES + 0.5, half = 0.56;
+    const L = e.height * 0.98, slip = Math.max(0, (k - 0.45) / 0.55) ** 1.6;
+    const bend = 0.05 + 4.2 * ease, out = 0.6 + 0.9 * slip, fade = Math.min(1, (1 - k) * 2.2) * Math.min(1, t * 20);
+    // the hem stays put while the top rolls over: the bend gathers toward the top
+    const NS = NV, prof: [number, number][] = [[0, 0]];
+    for (let s = 0; s < NS; s++) {
+      const a = bend * ((s + 0.5) / NS) ** 1.7, [r, h] = prof[s];
+      prof.push([r + (L / NS) * Math.sin(a), h + (L / NS) * Math.cos(a)]);
+    }
+    const vert = (iu: number, iv: number): { p: [number, number, number]; c: RGB; a: number } => {
+      const u = (2 * iu) / NU - 1, v = iv / NV, a = a0 + u * half * (1 - 0.15 * ease), r = out + prof[iv][0];
+      // glass: a clear amber body, a narrow sheen where it turns, and a deeper edge that the light catches
+      const turn = bend * v ** 1.7, sheen = Math.exp(-(((turn - 1.1) / 0.24) ** 2)) * (0.45 + 0.55 * u * u), edge = Math.max(u ** 8, v ** 14);
+      const p = Math.min(1, 0.8 * sheen + 0.35 * edge);
+      return {
+        p: [e.x + r * Math.cos(a), Math.max(g + 0.05, g + 0.06 + prof[iv][1]), e.z + r * Math.sin(a)],
+        c: [body[0] + (hot[0] - body[0]) * p, body[1] + (hot[1] - body[1]) * p, body[2] + (hot[2] - body[2]) * p],
+        a: fade * Math.min(0.9, 0.3 + 0.45 * sheen + 0.55 * edge),
+      };
+    };
+    for (let iu = 0; iu < NU; iu++) for (let iv = 0; iv < NV; iv++) {
+      const a = vert(iu, iv), b = vert(iu + 1, iv), c = vert(iu + 1, iv + 1), d = vert(iu, iv + 1);
+      B.tri(B.glowBuf, a.p, b.p, c.p, a.c, a.a, b.c, b.a, c.c, c.a);
+      B.tri(B.glowBuf, a.p, c.p, d.p, a.c, a.a, c.c, c.a, d.c, d.a);
     }
   }
 }

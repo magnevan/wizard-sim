@@ -18,6 +18,8 @@
  *   &bound=1                 every Binding cooling, so a Sigil is refused
  *   &conc=0                  the caster's Concentration pinned at that share of its headroom over the reserve (0 or less:
  *                            none, so a Shield is refused)
+ *   &warded=1               the second wizard (scene=partner) wears a ward, so a Siphon has something to strip
+ *   &ally=1,0                where that second wizard stands (sim u; default -2,0)
  *   &hit=1                   the sim's hit shapes dotted over it in white (spray cones, beam lines, missiles and their
  *                            flight, zones, area rings), to check the stand-ins against
  *   &view=16                 ground in view top to bottom, u (the game shows 26)
@@ -54,7 +56,7 @@
  */
 import * as THREE from 'three';
 import {
-  AIM_UNIT, ARCH, BTN, EL, KIND, KEYED_EL, MAX_SEATS, MAX_BIND, N_EL, NO_INPUT, STRUCT, WALL, concMax, PHASE, QUEUE_MAX, atan2Turns, createWorld, devRefillRunes, devSpawnEnemy, devStage, restore, quantize, snapshot, specOf, step,
+  AIM_UNIT, ARCH, BTN, EL, KIND, KEYED_EL, MAX_SEATS, MAX_BIND, N_EL, NO_INPUT, STRUCT, WALL, WARD, concMax, PHASE, QUEUE_MAX, atan2Turns, createWorld, devRefillRunes, devSpawnEnemy, devStage, restore, quantize, snapshot, specOf, step,
   type World,
 } from '@wizard-sim/sim';
 import { rules, type Element } from '@wizard-sim/rules';
@@ -272,7 +274,8 @@ spells.stage.scene.add(hitPts);
 interface Run { w: World; bodies: Bodies3D; bursts: { x: number; y: number; r: number; tick: number }[]; t0: number; next: number }
 
 function makeWorld(): World {
-  const sc = SCENES[SCENE] ?? SCENES.crowd;
+  const sc = { ...(SCENES[SCENE] ?? SCENES.crowd) };
+  if (sc.ally && q.has('ally')) sc.ally = q.get('ally')!.split(',').map(Number) as [number, number];
   const w = createWorld(7, sc.ally ? 2 : 1, { room: 'sanctum', dummies: false });
   w.bodies.x[0] = AT[0]; w.bodies.y[0] = AT[1]; w.bodies.face[0] = atan2Turns(TARGET[1] - AT[1], TARGET[0] - AT[0]);
   if (sc.ally) { w.bodies.x[1] = sc.ally[0]; w.bodies.y[1] = sc.ally[1]; w.bodies.face[1] = atan2Turns(AT[1] - sc.ally[1], AT[0] - sc.ally[0]); }
@@ -282,6 +285,7 @@ function makeWorld(): World {
   if (SCENE === 'ward' && WALL_HP < 1) w.mode.regen = () => 0;
   if (sc.hold) devStage(w, { hold: true, puppet: -1, goal: null, aim: 0 });
   devRefillRunes(w, 0);
+  if (sc.ally && q.get('warded') === '1') { w.seats.ward[1] = WARD.ward; w.seats.wardBy[1] = 1; w.seats.wardEls[1 * N_EL + EL.shield - 1] = 1; }
   if (q.has('cool')) w.seats.bindCool[0] = Math.max(1, Math.round(Number(q.get('cool')) * 60));
   if (q.get('bound') === '1') w.seats.bindCool.fill(60 * 600, 0, MAX_BIND);
   return w;

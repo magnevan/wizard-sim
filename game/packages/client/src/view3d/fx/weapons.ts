@@ -16,6 +16,7 @@ import {
   TAP,
   weaponKey,
   heavyCharge,
+  siphonTarget,
   sweepFling,
   sweepTurn,
   type World,
@@ -416,7 +417,13 @@ export class WeaponFx {
           link(b, hand, [lx, ground(lx, ly) + 1.2, ly], t);
         }
       }
-      if (s.specT[i]) channel(b, [x, g, y], s.specT[i] / 60, el, hand);
+      if (s.specT[i]) {
+        const from = el === EL.arcane ? siphonTarget(w, i) : -1;
+        if (from >= 0) {
+          const [fx, fy] = at(from);
+          drain(b, f, [fx, ground(fx, fy) + 1.1, fy], hand, s.specT[i] / 60);
+        } else channel(b, [x, g, y], s.specT[i] / 60, el, hand);
+      }
     }
     for (let j = 0; j < w.waves.alive.length; j++) if (w.waves.alive[j]) wave(b, w, j, t, ground);
     for (let j = 0; j < w.missiles.alive.length; j++) if (inFlight(w, j)) shot(b, w, j, f, ground);
@@ -1057,6 +1064,47 @@ function link(b: WeaponSurface, a: Point, c: Point, t: number) {
       cord(b, EL.life, (u) => path(Math.min(1, Math.max(0, u0 - len / 2 + len * u))), 10, 0.07, 0.95 * Math.sin(Math.PI * u0), 0.65);
     }
   }
+}
+/**
+ * Siphon on a target: its magic frays off its body, gathers into a thread that narrows all the way to the wand, and runs
+ * along it as comets with their tails toward the target, so a still shows who is drained.
+ */
+function drain(b: WeaponSurface, f: Frame, from: Point, orb: Point, t: number) {
+  const on = Math.min(1, t * 6);
+  const path = (u: number): Point => [
+    from[0] + u * (orb[0] - from[0]),
+    from[1] + u * (orb[1] - from[1]) + 0.52 * Math.sin(Math.PI * u),
+    from[2] + u * (orb[2] - from[2]),
+  ];
+  const along = Math.atan2(orb[2] - from[2], orb[0] - from[0]), sx = -Math.sin(along), sy = Math.cos(along);
+  // a soft tube along p, feathered by fainter shells round its core: r its half-width, heat and alpha along its length
+  const wisp = (p: (u: number) => Point, r: (u: number) => number, heat: (u: number) => number, alpha: (u: number) => number) => {
+    for (const [grow, thin] of [[2.3, 0.1], [1.7, 0.15], [1.25, 0.24], [0.75, 0.6]] as const)
+      b.patch(EL.arcane, 26, 8, (u, v) => {
+        const c = p(u), a = v * tau, w = r(u) * grow, side = Math.sin(a) * w;
+        // brighter and darker folds running with the flow
+        const fold = 0.14 * Math.sin(17 * u - 10 * t + 2 * Math.sin(a + 5 * u)) + 0.08 * Math.sin(31 * u - 15 * t + a);
+        return [[c[0] + sx * side, c[1] + Math.cos(a) * w, c[2] + sy * side], Math.max(0, heat(u) + fold), alpha(u) * thin * (1 + 1.6 * fold) * on];
+      });
+  };
+  // the stream itself, solid from a third of the way in, thin and hot at the wand
+  wisp(path, (u) => (0.05 + 0.17 * (1 - u) ** 1.3) * (1 + 0.16 * Math.sin(13 * u - 11 * t)), (u) => 0.12 + 0.5 * u ** 2, (u) => 0.85 * Math.min(1, u * 3.2));
+  // uneven wisps lifting off the target's body and folding into it
+  for (let j = 0; j < 4; j++) {
+    const spin = j * 1.75 + 0.5 * Math.sin(1.3 * t + j), low = [-0.55, 0.5, -0.1, 0.85][j], n = noise(j + 3);
+    wisp((u) => {
+      const c = path(0.42 * u ** 1.4), k = (1 - u) ** 1.5, sway = 0.12 * Math.sin(5 * u - 5 * t + j * 2) * u * (1 - u) * 4;
+      return [c[0] + sx * (0.55 * Math.cos(spin) * k + sway), c[1] + low * k + sway * 0.6, c[2] + sy * (0.55 * Math.cos(spin) * k + sway)];
+    }, (u) => (0.05 + 0.09 * n) * Math.sin(Math.PI * Math.min(1, 0.12 + 0.8 * u)), (u) => 0.1 + 0.32 * u, (u) => 0.75 * Math.min(1, u * 4));
+  }
+  // comets: a hot head running to the wand, its tail thinning back toward the target
+  for (let j = 0; j < 4; j++) {
+    const u0 = (t * 0.8 + j / 4) % 1, k = Math.min(1, u0 * 5, (1 - u0) * 8), tail = 0.24;
+    wisp((v) => path(Math.max(0, u0 - tail * (1 - v))), (v) => 0.15 * k * v ** 1.5 * Math.min(1, (1 - v) * 7 + 0.15), (v) => 0.3 + 0.65 * v ** 2, (v) => 0.95 * k * v);
+  }
+  gem(b, EL.arcane, orb, 0.22 * on, 0.44 * on, t * 5, 0.9 * on);
+  light(f, EL.arcane, orb, 6 * on);
+  light(f, EL.arcane, from, 2 * on);
 }
 /** The healing hands at rest: a soft light on each palm with two thin strands turning round the wrist (no beads). */
 function palmGlow(b: WeaponSurface, f: Frame, c: Point, t: number) {

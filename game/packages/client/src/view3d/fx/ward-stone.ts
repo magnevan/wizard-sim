@@ -20,7 +20,7 @@ interface Plate { angle: number; hit: number; impact: number; bite?: boolean }
 interface Impact extends Plate { x: number; z: number; broken: boolean }
 interface State {
   tick: number; born: number; hp: number; unit: number; lead: number; wear: number;
-  coat: number[]; plates: Plate[]; debris: Impact[]; incoming: Threat[];
+  coat: number[]; plates: Plate[]; debris: Impact[]; incoming: Threat[]; busy: number;
   ended: boolean; x: number; z: number; face: number;
 }
 
@@ -67,7 +67,7 @@ function threats(w: World, i: number): Threat[] {
 }
 
 // Earliest arrival anchors a group. Average unit vectors across the angle seam.
-function targets(threats: Threat[], count: number, tick: number): number[] {
+function targets(threats: Threat[], count: number): number[] {
   const groups: { angle: number; x: number; z: number }[] = [];
   for (const { angle } of threats) {
     let g = groups.find(v => Math.abs(turn(angle - v.angle)) < tau * 50 / 360);
@@ -86,37 +86,58 @@ function targets(threats: Threat[], count: number, tick: number): number[] {
   for (let k = 1; k < goals.length; k++) {
     goals[k] = Math.min(tau - (goals.length - k) * gap, Math.max(goals[k], goals[k - 1] + gap));
   }
-  if (goals.length === 1) {
-    for (let k = 1; k < count; k++) goals.push(k * tau / count + 0.16 * Math.sin(tick / 60));
-  } else if (goals.length < count) {
-    const other = goals[1];
-    goals.splice(other > Math.PI ? 1 : 2, 0, (other + (other > Math.PI ? 0 : tau)) / 2 + 0.14 * Math.sin(tick / 60));
-  }
   return goals.map(a => a + first);
 }
 
-function steer(plates: Plate[], goals: number[], lead: number, worn: boolean): void {
+// Only the plates a blow is heading for move to meet it, each at its own pace; the rest stay where they are and are
+// only nudged aside when one comes too close. Idle plates wait out `IDLE_WAIT` after the last blow or engaged foe
+// before they spread and drift again. why: code/2026-12-21-slab-spacing
+const IDLE_WAIT = 150;
+function steer(plates: Plate[], goals: number[], lead: number, calm: boolean): void {
   const n = plates.length;
   if (!n) return;
-  const idle = !goals.length;
-  if (idle) {
-    const phase = plates.reduce((sum, p, k) => sum + p.angle - k * tau / n, 0) / n + 0.05;
-    goals = plates.map((_, k) => phase + k * tau / n);
+  if (goals.length) {
+    const free = plates.map((_, k) => k), pick: number[] = [];
+    for (const g of goals) {
+      let best = -1, d = Infinity;
+      for (const k of free) { const v = Math.abs(turn(g - plates[k].angle)) + (k === lead ? -0.3 : 0); if (v < d) { d = v; best = k; } }
+      if (best < 0) break;
+      free.splice(free.indexOf(best), 1); pick.push(best);
+      const p = plates[best], move = turn(g - p.angle);
+      p.angle += move * Math.min(0.36, 0.21 / (Math.abs(move) || 1));
+    }
+    spread(plates, new Set(pick));
+  } else if (calm) {
+    const phase = Math.atan2(plates.reduce((sum, p, k) => sum + Math.sin(p.angle - k * tau / n), 0), plates.reduce((sum, p, k) => sum + Math.cos(p.angle - k * tau / n), 0)) + 0.05;
+    plates.forEach((p, k) => { const move = turn(phase + k * tau / n - p.angle); p.angle += move * Math.min(0.13, 0.055 / (Math.abs(move) || 1)); });
   }
-  // Exactly the cyclic permutations preserve order. Unwrap each as a unit so
-  // a shared interpolation fraction preserves every gap, including the seam.
-  let best = Infinity, moves: number[] = [];
-  for (let start = 0; start < (idle ? 1 : n); start++) {
-    const offset = plates[start].angle + turn(goals[0] - plates[start].angle) - goals[0];
-    const delta = plates.map((p, k) => goals[(k - start + n) % n] + offset - (k < start ? tau : 0) - p.angle);
-    // Give the earliest intercept priority over travel by idle neighbours.
-    const cost = delta.reduce((sum, d) => sum + Math.abs(d), 0) + Math.abs(delta[start]) +
-      (worn && start !== lead ? 1.2 : 0);
-    if (cost < best) { best = cost; moves = delta; }
+  // else: foes are close, so the ring holds still
+}
+
+// Keep neighbours at least `gap` apart, moving the plates that were not sent anywhere first.
+function spread(plates: Plate[], fixed: Set<number>): void {
+  const n = plates.length;
+  if (n < 2) return;
+  for (let pass = 0; pass < 4; pass++) {
+    const order = plates.map((_, k) => k).sort((a, b) => positive(plates[a].angle) - positive(plates[b].angle));
+    for (let m = 0; m < n; m++) {
+      const a = order[m], b = order[(m + 1) % n], d = positive(plates[b].angle - plates[a].angle);
+      if (d >= gap) continue;
+      const push = gap - d, fa = fixed.has(a), fb = fixed.has(b);
+      const wa = fa === fb ? 0.5 : fa ? 0 : 1;
+      plates[a].angle -= push * wa; plates[b].angle += push * (1 - wa);
+    }
   }
-  const far = Math.max(...moves.map(Math.abs));
-  const ease = Math.min(idle ? 0.13 : 0.36, (idle ? 0.055 : 0.21) / (far || 1));
-  plates.forEach((p, k) => { p.angle += moves[k] * ease; });
+}
+
+/** A foe aimed at body `i` and close enough to strike the ring. */
+function engaged(w: World, i: number): boolean {
+  const b = w.bodies;
+  for (let j = MAX_SEATS; j < b.kind.length; j++) {
+    if (b.kind[j] !== KIND.enemy || b.hp[j] <= 0 || b.target[j] !== i) continue;
+    if (Math.hypot(b.x[j] - b.x[i], b.y[j] - b.y[i]) < STRUCT.slabRing + b.r[j] + 1.2) return true;
+  }
+  return false;
 }
 
 function impacts(w: World, i: number, prev: State, incoming: Threat[]): number[] {
@@ -173,7 +194,7 @@ export class StoneArmour {
       const plates: Plate[] = cast ? Array.from({ length: count }, (_, k) =>
         ({ angle: k * tau / count, hit: -Infinity, impact: 0 })) : prev.plates.map(p => ({ ...p }));
       // A sparse snapshot may skip idle ticks. Integrate them before resolving contact.
-      if (!cast) for (let k = prev.tick + 1; k < tick; k++) steer(plates, [], prev.lead, false);
+      if (!cast) for (let k = prev.tick + 1; k < tick; k++) steer(plates, [], prev.lead, k - prev.busy > IDLE_WAIT);
       const debris = cast ? [] : prev.debris.filter(d => tick - d.hit < (d.broken ? 29 : 17));
       let lead = cast ? 0 : prev.lead;
       if (!cast && hp < prev.hp) {
@@ -199,8 +220,12 @@ export class StoneArmour {
       }
       const recent = plates.filter(p => tick - p.hit < 6).sort((a, b) => b.hit - a.hit)
         .map(p => ({ angle: p.impact, ticks: 0 }));
-      steer(plates, targets([...recent, ...incoming], count, tick), lead, wear > 0.001);
-      log.push({ tick, x, z, face, ended, hp, unit, born: cast ? tick : prev.born, coat, plates, debris, lead, wear, incoming });
+      const goals = targets([...recent, ...incoming], count);
+      // engaged: a blow is coming or landed, or a foe is at the slabs
+      let busy = cast ? tick : prev.busy;
+      if (goals.length || (!ended && engaged(w, i))) busy = tick;
+      steer(plates, goals, lead, tick - busy > IDLE_WAIT);
+      log.push({ tick, x, z, face, ended, hp, unit, born: cast ? tick : prev.born, coat, plates, debris, lead, wear, incoming, busy });
     }
   }
 
@@ -363,6 +388,7 @@ function biteFlare(B: Batch, p: V3, a: number, age: number, coat: number[]): voi
 
 function slab(B: Batch, p: V3, a: number, scale: number, tilt: number, wear: number, flash: number, coat: number[], t: number): void {
   const dx = Math.cos(a), dz = Math.sin(a), buf = B.stoneBuf;
+  buf.anchor = [p[0], p[1], p[2], a]; // the grain rides the slab (standins-batch.ts)
   const c = Math.cos(tilt), s = Math.sin(tilt);
   const point = (u: number, v: number, d: number): V3 => {
     u *= 1.18; v *= 1.18;
@@ -430,6 +456,7 @@ function slab(B: Batch, p: V3, a: number, scale: number, tilt: number, wear: num
     }
     if (flash) B.blob(B.glowBuf, ...point(0, 0, side * (halfDepth + 0.04)), 0.74 * scale, spark, flash * 0.7);
   }
+  buf.anchor = [0, 0, 0, 0];
 }
 
 // Debris stays at the contact in world space, independent of the next guard.

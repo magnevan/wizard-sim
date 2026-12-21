@@ -100,6 +100,8 @@ const SHOTS = [
   { name: 'grade-fight-on', q: 'shot=fight&cam=26&mood=golden&grade=3&local=0' },
   // the perf note: 240 frames at the default distance (times are the last 120)
   // the charged rock wall's glow at empty, half and full (--only chwall-0-26,...)
+  { name: 'slabs-9', q: 'shot=slabs&cam=9&local=0' },
+  { name: 'slabs-20', q: 'shot=slabs&cam=20&local=0' },
   { name: 'chwall-0-26', q: 'shot=chwall&cam=26&local=0&chwall=0' },
   { name: 'chwall-50-26', q: 'shot=chwall&cam=26&local=0&chwall=0.5' },
   { name: 'chwall-100-26', q: 'shot=chwall&cam=26&local=0&chwall=1' },

@@ -100,11 +100,12 @@ test('one slab covers a clustered volley across the angle seam and count follows
     return batch.stoneBuf.n;
   };
   const whole = advance(80), per = whole / STRUCT.slabs;
-  // Only the west-facing tablet occupies the west half of the ring.
+  // The west-facing tablet meets the volley; the others only keep their distance from it (flanking it at most),
+  // and the third stays well round the ring.
   const positions = batch.stoneBuf.pos.subarray(0, whole * 3);
   const west = positions.filter((x, k) => k % 3 === 0 && x < 0);
   expect(west.length).toBeGreaterThan(per * 0.9);
-  expect(west.length).toBeLessThan(per * 1.25);
+  expect(west.length).toBeLessThan(per * 2.2);
   expect(advance(80 * 2 / 3)).toBe(2 * per);
   expect(advance(80 / 3)).toBe(per);
   batch.dispose();

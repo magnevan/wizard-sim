@@ -297,6 +297,8 @@ export const EV = {
   wallBreak: 22, wallExpired: 23,
   /** A charged rock wall bursts with what it stored (burst at its middle, amount the burst's radius), and a coated field's coat runs out (burst at its middle). */
   chargeBurst: 24, coatSpent: 25,
+  /** A note for the view: seat `who` has a Binding back from its cooldown, at (x, y). */
+  bindingBack: 26,
 } as const;
 
 export interface SimEvent {
@@ -305,7 +307,7 @@ export interface SimEvent {
     /** A weapon or guard move (hands.ts, guards.ts): `text` names it (dash, link, retreat kinds, block, parry...).
      * Also `imbue` (a burst's sweep) and `pop` (an Ice ring or burst carrying an extra striking the body `src`). */
     | 'move'
-    /** Facts for the modes (EV.slamDone): no picture, no sound. */
+    /** Facts for the modes and the view (EV.slamDone, wallHit, bindingBack): no sound, no words. */
     | 'note';
   /** What it means (EV), when the kind alone doesn't say. */
   ev?: number;

@@ -29,6 +29,8 @@ An order that keeps the game playable on main after each step:
 
 ## Done
 
+- 2026-12-21: Arcane's casts, step 4a: one charge rule for every charged cast (full charge 0.4 × √n s, releasing early spends only the charged share and refunds the rest; the Rock, the heal-stone, the Arcane nova and burst), the dispel on you or an ally (30 D a rune through the disruption registry), and the Opening aura (regen ×1.5, damage taken ×1.25, disruption ×1.5, no ward holds), replacing Attune and the glass-cannon aura. The Arcane charge look plays from real holds. Golden and mode hashes re-recorded on purpose (new and removed state arrays; the Rock now charges in 0.4 s a rune). First-pass numbers in `CHARGE`, `DISPEL`, `OPENING` ([record](../decisions/code/2026-12-21-arcane-casts.md)). Still open for 4b: the dormant glyph, Siphon on a target, the Prism as anti-magic, Arcane weapons and guards.
+
 - 2026-12-21: disruption: Arcane is damage plus disruption (D = Arcane's share of the runes times the damage): a barrier, field or ward's holder drains 0.5 × D extra (an Arcane coat resists 40 / 57 / 67 %), turrets lose D of 60 HP, glyphs and orbitals a charge per 15 D, a hit wizard's weapon a use per 10 D and aura or Haste 0.1 s per D; stone, ice and released effects are out of reach; Expose is removed. First-pass numbers in `DISRUPT` ([record](../decisions/code/2026-12-21-disruption.md)). Devices are hit only by bursts; Arcane's own new casts are step 4.
 
 - 2026-12-21: the painted HUD (concept A: health, Concentration, the rune keyboard, the Bindings, the banner) replaces the pixel rune bar, and Esc › Controls › Rebind runes swaps runes between keys by dragging ([record](../decisions/code/2026-12-21-painted-hud-dom.md), [controls](../current-state/controls.md)).

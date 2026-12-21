@@ -178,10 +178,10 @@
    "cast": "force",
    "runes": 3,
    "seconds": 1.42,
-   "damage": 119,
+   "damage": 121,
    "heal": 0,
-   "crowd": 119,
-   "dps": 84,
+   "crowd": 121,
+   "dps": 85,
    "perRune": 40
   },
   {
@@ -238,11 +238,11 @@
    "cast": "area",
    "runes": 1,
    "seconds": 0.38,
-   "damage": 33,
+   "damage": 17,
    "heal": 0,
-   "crowd": 166,
-   "dps": 87,
-   "perRune": 33
+   "crowd": 87,
+   "dps": 45,
+   "perRune": 17
   },
   {
    "title": "Earthquake",
@@ -540,7 +540,7 @@
     },
     {
      "spell": "Rock",
-     "burst": 4.1,
+     "burst": 4,
      "sustained": null
     },
     {
@@ -1374,101 +1374,102 @@
  "waves": [
   {
    "name": "current",
-   "cleared": 5,
-   "clearedMin": 5,
+   "cleared": 4.8,
+   "clearedMin": 4,
    "clearedMax": 5,
-   "downs": 7.5,
+   "downs": 7.8,
    "wipes": 3,
-   "kills": 35.8,
-   "damageTaken": 1561,
+   "kills": 34.5,
+   "damageTaken": 1520.3,
    "clearSeconds": [
     7.5,
     27.8,
     4.8,
-    67.7,
-    15.4
+    71.7
    ]
   },
   {
    "name": "slower regen (R 0.7)",
-   "cleared": 4.8,
+   "cleared": 4.5,
    "clearedMin": 4,
    "clearedMax": 5,
-   "downs": 7,
+   "downs": 8.8,
    "wipes": 3.3,
-   "kills": 35.8,
-   "damageTaken": 1409,
+   "kills": 35.3,
+   "damageTaken": 1628.8,
    "clearSeconds": [
     7.5,
-    29.9,
-    4.4,
-    68,
-    20
+    28.9,
+    3.9,
+    50.7
    ]
   },
   {
    "name": "faster regen (R 1.4)",
-   "cleared": 5.8,
+   "cleared": 6.8,
    "clearedMin": 5,
-   "clearedMax": 7,
-   "downs": 6.5,
-   "wipes": 2.3,
-   "kills": 39.3,
-   "damageTaken": 1872.3,
+   "clearedMax": 8,
+   "downs": 5,
+   "wipes": 1.8,
+   "kills": 46.3,
+   "damageTaken": 1622.8,
    "clearSeconds": [
     7.5,
-    21.7,
-    7.8,
-    40.5,
-    14.8
+    20.4,
+    5.5,
+    35.2,
+    17.2,
+    34.7,
+    15.6
    ]
   },
   {
    "name": "enemies hit 1.5x harder",
-   "cleared": 4,
+   "cleared": 4.5,
    "clearedMin": 3,
    "clearedMax": 5,
-   "downs": 11.3,
-   "wipes": 4.5,
-   "kills": 37.5,
-   "damageTaken": 1498.5,
+   "downs": 11.8,
+   "wipes": 4.8,
+   "kills": 37,
+   "damageTaken": 1486,
    "clearSeconds": [
     7.5,
     27.8,
     4.9,
-    52.5,
-    20.6
+    51.6,
+    17
    ]
   },
   {
    "name": "enemies 1.5x tougher",
-   "cleared": 2.8,
-   "clearedMin": 1,
-   "clearedMax": 4,
+   "cleared": 3.5,
+   "clearedMin": 3,
+   "clearedMax": 5,
    "downs": 8,
-   "wipes": 3.5,
-   "kills": 31.5,
-   "damageTaken": 1588.3,
+   "wipes": 3.3,
+   "kills": 33.8,
+   "damageTaken": 1814.5,
    "clearSeconds": [
     15.3,
-    26.1,
-    14.2
+    39.5,
+    5.9
    ]
   },
   {
    "name": "heavier casts (windup x2)",
-   "cleared": 3.8,
+   "cleared": 4,
    "clearedMin": 3,
    "clearedMax": 5,
-   "downs": 8.5,
-   "wipes": 3.5,
-   "kills": 34.3,
-   "damageTaken": 1649.8,
+   "downs": 8.3,
+   "wipes": 3.3,
+   "kills": 35,
+   "damageTaken": 1617.5,
    "clearSeconds": [
     11.2,
     52.3,
     7.1,
-    45.6
+    45,
+    33.1
    ]
   }
  ],
@@ -1491,7 +1492,7 @@
    "seed": 3,
    "cleared": 2,
    "fell": true,
-   "clearSeconds": "16.2 21",
+   "clearSeconds": "16.2 20",
    "minHp": 0
   },
   {
@@ -1510,10 +1511,10 @@
   },
   {
    "seed": 6,
-   "cleared": 3,
-   "fell": true,
-   "clearSeconds": "16.8 25.3 14.3",
-   "minHp": 0
+   "cleared": 4,
+   "fell": false,
+   "clearSeconds": "16.8 24.9 16.8 49.9",
+   "minHp": 25
   },
   {
    "seed": 7,

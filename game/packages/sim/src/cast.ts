@@ -5,7 +5,7 @@
  * Concentration (Shield; structures.ts) or a Binding (Sigil).
  * Runes: pressing an element reserves one rune of it (you need a whole one). A cast spends what
  * the queue reserved; clearing the queue, or an element cancelling another, gives the runes back.
- * Pools regenerate slowly; Attune (Arcane on yourself) speeds that up for a while.
+ * Pools regenerate slowly; Opening (Sigil + Arcane on yourself) speeds that up while it lasts.
  *
  * Rhythm: idle -> windup -> (charge | channel) -> recovery -> idle. Wind-up grows with the
  * spell's size, not with how hard its keys are to type. A stun breaks wind-up, charge and
@@ -18,9 +18,10 @@
  */
 import { rules, type Cast, type Element } from '@wizard-sim/rules';
 import { compile, WALL, type SpellSpec } from './compile';
-import { ARMS, CASTING, RHYTHM, RUNES, SHAPES, STRUCT, T } from './config';
+import { ARMS, CASTING, CHARGE, OPENING, RHYTHM, SHAPES, STRUCT, T } from './config';
 import { EL, KEYED_EL, N_EL, PARTS, elementName, poolCost } from './elements';
-import { channelTick, fireSpell } from './effects';
+import { channelTick, chargeShare, fireSpell, type FireExtra } from './effects';
+import { opened } from './held';
 import { STRUCTURE_SHAPES, castStructure, dismissAt, dismissShieldAt, hasteOf, fullMask, freeBindings, needsBinding, poolCap, recallOldest, spendMote, weaponSwing } from './structures';
 import { len } from './geom';
 import { guardRelease, twoHanded } from './guards';
@@ -166,6 +167,7 @@ const lumpOf = (spec: SpellSpec): number => (spec.shape === 'blink' ? CASTING.bl
 function stylePays(w: World, i: number, spec: SpellSpec): boolean {
   if (spec.form === EL.shield) {
     const on = spec.shape === 'ward' ? selfTarget(w, i) : i; // stone armour on an ally is the ally's
+    if (spec.shape === 'ward' && opened(w, on)) return false; // no ward holds on an opened wizard
     return w.seats.conc[i] > (spec.shape === 'blink' ? CASTING.blinkCost : STRUCT.reserve + lumpOf(spec)) && (!needsBinding(w, on, spec) || freeBindings(w, on) >= 1);
   }
   // an aura on an ally (Haste included) is held by the ally, so it's their Binding that must be free
@@ -182,6 +184,8 @@ function startCast(w: World, i: number, castId: number): void {
   setQueue(w, i, []); // the reserved runes are now spent
   const spec = specOf(w, i);
   spendMote(w, i, spec.form);
+  s.castCharge[i] = charges(w, i, spec) && castId !== CAST_ID.force ? s.bufCharge[i] : 0; // an Arcane cast carries the charge its hold built; a Rock charges after its wind-up
+  s.bufCharge[i] = 0;
   s.conc[i] -= lumpOf(spec);
   s.phase[i] = PHASE.windup;
   // Blink is instant: it must feel snappy. Haste speeds every wind-up.
@@ -191,6 +195,36 @@ function startCast(w: World, i: number, castId: number): void {
 
 export function specOf(w: World, i: number): SpellSpec {
   return compile(queueOf(w, i, true), CASTS[w.seats.castId[i]], { drag: w.seats.dragged[i] === 1 });
+}
+
+/**
+ * Does this cast charge? The one charge rule (config.ts CHARGE): every charged cast, the Rock and the heal-stone (`spec.charge`)
+ * and the Arcane nova and burst, holds to charge, spends only the share it charged and scales with it. A fixture's
+ * (possessed) cast never charges.
+ */
+const charges = (w: World, i: number, spec: SpellSpec): boolean =>
+  !possessed(w, i) && (spec.charge || (spec.form === EL.arcane && !spec.heal && (spec.shape === 'imbue' || spec.shape === 'nova')));
+
+/** The runes a cast is made of, not counting its style (Shield, Sigil), at least one: the n in its full charge time. */
+const runeCount = (spec: SpellSpec): number => Math.max(1, spec.power - spec.counts[EL.shield - 1] - spec.counts[EL.sigil - 1]);
+
+/** Ticks a cast takes to charge fully: CHARGE.fullSec x sqrt(n) for n runes. */
+export const chargeTicks = (spec: SpellSpec): number => Math.max(1, Math.round(T(CHARGE.fullSec * Math.sqrt(runeCount(spec)))));
+
+/** The burst or nova the held Weapon button has armed, if it charges (the view reads `seats.chargeT` against its chargeTicks), else null. */
+export function chargingSpec(w: World, i: number): SpellSpec | null {
+  if (!w.seats.weaponArm[i] || w.seats.queueLen[i] === 0) return null;
+  const spec = compile(queueOf(w, i), 'conjure');
+  return charges(w, i, spec) ? spec : null;
+}
+
+/** Gives back the runes a charged cast did not spend: the share it was not charged to, of each pool's cost. */
+function refundUncharged(w: World, i: number, spec: SpellSpec, share: number): void {
+  for (let id = 1; id <= KEYED_EL; id++) {
+    if (isStyle(id)) continue;
+    const back = poolCost(spec.counts, 0, id) * (1 - share);
+    if (back > 0) w.seats.runes[rune(w, i, id)] = Math.min(poolCap(w, i, id), w.seats.runes[rune(w, i, id)] + back);
+  }
 }
 
 const aimFace = (w: World, i: number) => (possessed(w, i) ? possession(w).face(w, i) : atan2Turns(w.seats.aimY[i], w.seats.aimX[i]));
@@ -268,14 +302,24 @@ function radial(w: World, i: number): boolean {
   return lu < 1e-6 || lv < 1e-6 || Math.abs(ux * vy - uy * vx) / (lu * lv) <= STRUCT.arcRadial;
 }
 
+/** Arcane alone on yourself: the dispel, which may land on the ally under the cursor. */
+const dispelOnly = (spec: SpellSpec): boolean => spec.shape === 'self' && spec.counts[EL.arcane - 1] > 0 && spec.counts.every((c, k) => c === 0 || k === EL.arcane - 1);
+
 function release(w: World, i: number, spec: SpellSpec, charge: number): void {
   const [tx, ty] = target(w, i, spec.shape === 'blink' ? STRUCT.blinkRange : SHAPES.placeRange);
   // Self on an ally gives them your Shield ward or Sigil aura (Haste included). Plain elements stay on you.
-  const on = spec.shape === 'ward' || spec.shape === 'aura' ? selfTarget(w, i) : i;
+  const on = spec.shape === 'ward' || spec.shape === 'aura' || dispelOnly(spec) ? selfTarget(w, i) : i;
   if (STRUCTURE_SHAPES.includes(spec.shape)) { castStructure(w, i, spec, aimFace(w, i), tx, ty, w.seats.holdX[i], w.seats.holdY[i], on); return; }
   // An empty Weapon cast swings your conjured weapon, if you hold one.
   if (spec.cast === 'conjure' && spec.power === 0 && weaponSwing(w, i, aimFace(w, i))) return;
-  fireSpell(w, i, spec, aimFace(w, i), tx, ty, charge);
+  const ex: FireExtra = { on };
+  if (charges(w, i, spec)) {
+    const share = chargeShare(charge);
+    refundUncharged(w, i, spec, share);
+    w.seats.castCharge[i] = charge;
+    if (!spec.charge) ex.share = share; // the Rock's strength reads the charge itself (effects.ts)
+  }
+  fireSpell(w, i, spec, aimFace(w, i), tx, ty, charge, ex);
   if (spec.shape !== 'blink' && spec.shape !== 'self') echoLater(w, i, charge);
   w.events.push({ tick: w.clock[0], kind: 'cast', who: i, x: w.bodies.x[i], y: w.bodies.y[i], text: spec.title, look: spec.look });
 }
@@ -335,11 +379,11 @@ function windupTick(w: World, i: number, held: number, act: boolean): void {
   if (!act) { toRecovery(w, i); return; } // a stun breaks the cast; its runes are spent
   if (s.timer[i] > 0) { s.timer[i]--; return; }
   const spec = specOf(w, i);
-  if (spec.charge && held & BTN.force) { s.phase[i] = PHASE.charge; s.chanTicks[i] = 0; return; }
+  if (spec.charge && held & BTN.force && !possessed(w, i)) { s.phase[i] = PHASE.charge; s.chanTicks[i] = 0; return; }
   if (spec.channel) {
     s.phase[i] = PHASE.channel; s.chanTicks[i] = 0;
     w.events.push({ tick: w.clock[0], kind: 'cast', who: i, x: b.x[i], y: b.y[i], text: spec.title, look: spec.look });
-  } else { release(w, i, spec, 0); toRecovery(w, i); }
+  } else { release(w, i, spec, s.castCharge[i]); toRecovery(w, i); }
 }
 
 /** Can this body act at all this tick? */
@@ -355,9 +399,8 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   s.aimY[i] = inp.aimY * AIM_UNIT;
   if (s.aimX[i] !== 0 || s.aimY[i] !== 0) b.face[i] = aimFace(w, i);
 
-  // Regen: one shared budget R among the pools that aren't full (world.ts regenRate). Attune multiplies R.
-  const mult = s.attune[i] > 0 ? RUNES.attuneMult : 1;
-  if (s.attune[i] > 0) s.attune[i]--;
+  // Regen: one shared budget R among the pools that aren't full (world.ts regenRate). Opening multiplies R.
+  const mult = opened(w, i) ? OPENING.regen : 1;
   const full = fullMask(w, i);
   for (let e = 1; e <= N_EL; e++) {
     const k = rune(w, i, e);
@@ -406,15 +449,25 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   // so the aim at release shapes it (onYou, imbue). A guard or weapon (Shield or Sigil leading) has no shape to preview and
   // is conjured on the press, as is a hand move (Retreat) with nothing queued.
   let weaponCast = 0;
-  if (pressed & BTN.weapon) { s.weaponArm[i] = burstArms(w, i) ? 1 : 0; if (!s.weaponArm[i]) weaponCast = CAST_ID.conjure; }
-  else if (released & BTN.weapon && s.weaponArm[i]) { s.weaponArm[i] = 0; if (s.queueLen[i] > 0) weaponCast = onYou(w, i, CAST_ID.conjure); }
+  // An Arcane burst or nova charges while the button is held (the one charge rule, CHARGE); the release carries how full.
+  let weaponCharge = 0;
+  if (pressed & BTN.weapon) { s.weaponArm[i] = burstArms(w, i) ? 1 : 0; s.chargeT[i] = 0; if (!s.weaponArm[i]) weaponCast = CAST_ID.conjure; }
+  else if (released & BTN.weapon && s.weaponArm[i]) {
+    const spec = chargingSpec(w, i);
+    s.weaponArm[i] = 0;
+    if (s.queueLen[i] > 0) { weaponCast = onYou(w, i, CAST_ID.conjure); if (spec) weaponCharge = Math.min(1, s.chargeT[i] / chargeTicks(spec)); }
+    s.chargeT[i] = 0;
+  } else if (s.weaponArm[i] && held & BTN.weapon) {
+    const spec = canAct(w, i) ? chargingSpec(w, i) : null;
+    s.chargeT[i] = spec ? Math.min(chargeTicks(spec), s.chargeT[i] + 1) : 0;
+  } else s.chargeT[i] = 0;
 
   // A cast pressed while busy is buffered, so no press is lost to recovery: it waits through the whole recovery, then
   // castBuffer more (so a jab then W+Space keeps the Space). It keeps the meaning it had when pressed:
   // pressed with no runes queued it's a weapon gesture, even if a rune is queued before it goes off.
   const forceCast = (pressed | released) & BTN.force && forcePlaces(w, i) ? released & BTN.force : pressed & BTN.force;
   const want = forceCast ? CAST_ID.force : areaCast || (pressed & BTN.self ? CAST_ID.self : weaponCast);
-  if (want) { s.bufCast[i] = want; s.bufTicks[i] = T(RHYTHM.castBuffer); s.bufHand[i] = s.queueLen[i] === 0 ? 1 : 0; }
+  if (want) { s.bufCast[i] = want; s.bufTicks[i] = T(RHYTHM.castBuffer); s.bufHand[i] = s.queueLen[i] === 0 ? 1 : 0; s.bufCharge[i] = want === weaponCast ? weaponCharge : 0; }
   else if (s.bufTicks[i] > 0 && s.phase[i] !== PHASE.recover && !s.blowT[i] && !owing(w, i) && --s.bufTicks[i] === 0) s.bufCast[i] = 0; // a cast waiting on ghost runes, or on a blow still landing, stays buffered
   // A weapon's follow-through is cut short, once its committed share has passed, by a waiting spell or Retreat;
   // the body eases from the blow into the cast.
@@ -491,9 +544,10 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       break;
     case PHASE.charge: {
       if (!act) { toRecovery(w, i); break; }
-      if (held & BTN.force && s.chanTicks[i] < T(RHYTHM.chargeMax)) { s.chanTicks[i]++; break; }
+      const spec = specOf(w, i), full = chargeTicks(spec);
+      if (held & BTN.force && s.chanTicks[i] < full) { s.chanTicks[i]++; break; }
       if (held & BTN.force) break; // fully charged: hold as long as you like
-      release(w, i, specOf(w, i), s.chanTicks[i] / T(RHYTHM.chargeMax));
+      release(w, i, spec, s.chanTicks[i] / full);
       toRecovery(w, i);
       break;
     }

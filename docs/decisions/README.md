@@ -106,6 +106,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sim and determinism
 
+- 2026-12-21 · [Arcane's casts: one charge rule, the dispel, the Opening](code/2026-12-21-arcane-casts.md)
 - 2026-12-21 · [Concentration and Bindings are derived from what stands, not stored as pools](code/2026-12-21-concentration-and-bindings.md)
 - 2026-12-21 · [Disruption: Arcane acts on held magic by amounts, and Expose is gone](code/2026-12-21-disruption.md)
 - 2026-12-21 · [What each thing costs: rates per kind, and matter holds a Binding](code/2026-12-21-what-each-thing-costs.md)

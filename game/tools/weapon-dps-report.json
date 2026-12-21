@@ -211,11 +211,11 @@
   },
   {
    "row": "Earth rock",
-   "dps10": 21,
-   "dps30": 20.3,
+   "dps10": 21.1,
+   "dps30": 20.5,
    "runes30": 22,
-   "perRune30": 27.6,
-   "dmg30": 608
+   "perRune30": 28,
+   "dmg30": 616
   },
   {
    "row": "Earth rock x2",

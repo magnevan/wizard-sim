@@ -881,60 +881,60 @@
      "n": 1,
      "title": "Arcane nova",
      "shape": "nova",
-     "value": 33.3,
-     "crowd": 166.4,
+     "value": 17.3,
+     "crowd": 86.7,
      "runes": 1,
      "seconds": 0.4,
-     "perRune": 33.3,
-     "perSecond": 83.2,
+     "perRune": 17.3,
+     "perSecond": 43.3,
      "gain": null
     },
     {
      "n": 2,
      "title": "Arcane nova",
      "shape": "nova",
-     "value": 56.6,
-     "crowd": 282.9,
+     "value": 29.1,
+     "crowd": 145.6,
      "runes": 2,
      "seconds": 0.43,
-     "perRune": 28.3,
-     "perSecond": 130.6,
-     "gain": 1.7
+     "perRune": 14.6,
+     "perSecond": 67.2,
+     "gain": 1.68
     },
     {
      "n": 3,
      "title": "Arcane nova",
      "shape": "nova",
-     "value": 79.9,
-     "crowd": 399.4,
+     "value": 40.9,
+     "crowd": 204.4,
      "runes": 3,
      "seconds": 0.48,
-     "perRune": 26.6,
-     "perSecond": 165.3,
-     "gain": 1.41
+     "perRune": 13.6,
+     "perSecond": 84.6,
+     "gain": 1.4
     },
     {
      "n": 4,
      "title": "Arcane nova",
      "shape": "nova",
-     "value": 103.2,
-     "crowd": 515.8,
+     "value": 52.7,
+     "crowd": 263.3,
      "runes": 4,
      "seconds": 0.53,
-     "perRune": 25.8,
-     "perSecond": 193.4,
+     "perRune": 13.2,
+     "perSecond": 98.7,
      "gain": 1.29
     },
     {
      "n": 5,
      "title": "Arcane nova",
      "shape": "nova",
-     "value": 103.2,
-     "crowd": 515.8,
+     "value": 52.7,
+     "crowd": 263.3,
      "runes": 5,
      "seconds": 0.55,
-     "perRune": 20.6,
-     "perSecond": 187.6,
+     "perRune": 10.5,
+     "perSecond": 95.7,
      "gain": 1
     }
    ]
@@ -1039,36 +1039,36 @@
      "n": 3,
      "title": "Rock",
      "shape": "missile",
-     "value": 118.9,
-     "crowd": 118.9,
+     "value": 120.9,
+     "crowd": 120.9,
      "runes": 3,
      "seconds": 1.43,
-     "perRune": 39.6,
-     "perSecond": 82.9,
-     "gain": 1.7
+     "perRune": 40.3,
+     "perSecond": 84.3,
+     "gain": 1.73
     },
     {
      "n": 4,
      "title": "Rock",
      "shape": "missile",
-     "value": 173.2,
-     "crowd": 173.2,
+     "value": 179.2,
+     "crowd": 179.2,
      "runes": 4,
      "seconds": 1.45,
-     "perRune": 43.3,
-     "perSecond": 119.5,
-     "gain": 1.46
+     "perRune": 44.8,
+     "perSecond": 123.6,
+     "gain": 1.48
     },
     {
      "n": 5,
      "title": "Rock",
      "shape": "missile",
-     "value": 173.2,
-     "crowd": 173.2,
+     "value": 179.2,
+     "crowd": 179.2,
      "runes": 5,
      "seconds": 1.47,
-     "perRune": 34.6,
-     "perSecond": 118.1,
+     "perRune": 35.8,
+     "perSecond": 122.2,
      "gain": 1
     }
    ]
@@ -1715,48 +1715,48 @@
    "form": "arcane",
    "cast": "area",
    "heals": false,
-   "base": 33.3,
-   "baseCrowd": 166.4,
+   "base": 17.3,
+   "baseCrowd": 86.7,
    "rows": [
     {
      "add": "water",
      "title": "Water nova",
-     "value": 41.6,
-     "crowd": 208,
-     "gain": 1.25,
-     "crowdGain": 1.25
+     "value": 21.4,
+     "crowd": 107.1,
+     "gain": 1.24,
+     "crowdGain": 1.24
     },
     {
      "add": "cold",
      "title": "Frost nova",
-     "value": 43.7,
-     "crowd": 218.4,
-     "gain": 1.31,
-     "crowdGain": 1.31
+     "value": 22.5,
+     "crowd": 112.4,
+     "gain": 1.3,
+     "crowdGain": 1.3
     },
     {
      "add": "lightning",
      "title": "Lightning nova",
-     "value": 54.1,
-     "crowd": 270.4,
-     "gain": 1.62,
-     "crowdGain": 1.62
+     "value": 27.8,
+     "crowd": 139.2,
+     "gain": 1.61,
+     "crowdGain": 1.61
     },
     {
      "add": "arcane",
      "title": "Arcane nova",
-     "value": 56.6,
-     "crowd": 282.9,
-     "gain": 1.7,
-     "crowdGain": 1.7
+     "value": 29.1,
+     "crowd": 145.6,
+     "gain": 1.68,
+     "crowdGain": 1.68
     },
     {
      "add": "fire",
      "title": "Fire nova",
-     "value": 73.5,
-     "crowd": 367.4,
-     "gain": 2.21,
-     "crowdGain": 2.21
+     "value": 39.8,
+     "crowd": 198.8,
+     "gain": 2.29,
+     "crowdGain": 2.29
     }
    ]
   },

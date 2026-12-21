@@ -270,7 +270,7 @@ const module = { exports: {} };
   const swing = (f) => () => [SWING[f], (SWING_TEXT[f] ?? 'Your staff blasts every queued element in a cone toward the cursor, at full power. The cone reaches about 2.5 units, plus about 0.6 per extra rune, and up to twice as far, but narrower, the further out you aim. Aim at yourself for the ring.') + ' Add Sigil to conjure a weapon instead, or Shield for a guard.'];
   const glyphName = (o) => o.sub ? ELEMENTS[o.sub].name + ' ' : '';
   // D: every charged cast (the Rock, the Arcane ring and burst, the Ice bow's draw) works the same way (the user, 2026-11-28).
-  const CHARGE = 'Release early and it spends only the share you charged, refunding the rest; more runes take longer to charge fully, though not in proportion (about 0.4 s for one rune, 0.9 s for five).';
+  const CHARGE = 'Release early and it spends only the share you charged, refunding the rest; more runes take longer to charge fully, though not in proportion (about 0.4 s for one rune, 0.9 s for five). You walk slowly while you charge.';
   // D: shared texts for the walls and fields.
   const STONE_NOTE = (p) => (p.has('life') ? ' Life makes it a hedge: it regrows its own strength, and Fire burns it fast.' : '')
     + (p.has('arcane') ? ' Arcane charges it: magic that hits it (not blows or rocks) is stored, the wall glows as it fills, and when it breaks or is dismissed it bursts with what it stored, damaging and disrupting whoever is near.' : '')

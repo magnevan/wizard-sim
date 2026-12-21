@@ -41,14 +41,44 @@ export const RUNES = {
   emptyShare: 2,
   /** Survive starts weak: this many runes per element (Concentration: that many times CASTING.concPerRune; Bindings: CASTING.surviveBindings). */
   surviveStart: 2,
-  /**
-   * Attune (Arcane on yourself): regen x attuneMult for attuneTime s a rune of Arcane, a sting of attuneSting HP a rune,
-   * and while it lasts you take attuneVuln x the damage.
-   */
-  attuneMult: 2,
-  attuneTime: 3,
-  attuneSting: 16,
-  attuneVuln: 1.25,
+};
+
+/**
+ * The one charge rule: every charged cast (the Rock and the heal-stone, the Arcane nova and burst) charges fully in
+ * fullSec x sqrt(n) s for n runes (0.4 s for one, 0.9 s for five), and spends only the share it charged: minShare at a
+ * tap, up to all of the runes. Strength scales with the same share (the Rock's 0.5 + 0.5 x charge always did).
+ * why: code/2026-12-21-arcane-casts
+ */
+export const CHARGE = {
+  /** Seconds a one-rune cast takes to charge fully; n runes take this x sqrt(n) (more runes charge slower, not in proportion). */
+  fullSec: 0.4,
+  /** The share of its runes (and of its strength and size) a tap spends: the Rock has thrown at half strength since it charged; a cast with no charge is not free. */
+  minShare: 0.5,
+  /** A nova's or burst's reach at a tap, as a share of full (its strength is the share itself). */
+  minReach: 0.6,
+};
+
+/**
+ * Dispel (Arcane on yourself or an ally): it strips held magic by amount, as a hit's disruption D does (DISRUPT), with no
+ * damage and no regen. why: code/2026-12-21-arcane-casts
+ */
+export const DISPEL = {
+  /** Points of D a rune of Arcane strips: a rune takes about a ward's cushion (15 Concentration), 3 s of an aura, 3 uses of a weapon, 60 % of an imbue; the 4-rune pool takes all of it. */
+  perRune: 30,
+};
+
+/**
+ * Opening (Sigil + Arcane on yourself or an ally): a Binding while it lasts (STRUCT.auraTime), field runes regenerate
+ * faster, the opened wizard takes more damage, the magic held on them is easier to disrupt, and no ward holds on them.
+ * why: code/2026-12-21-arcane-casts
+ */
+export const OPENING = {
+  /** Rune regen multiplier while open: a sustained 1.5x over the aura's 12 s, not a 2x burst, so the price is a whole aura of exposure. */
+  regen: 1.5,
+  /** Damage taken while open: a quarter more, the vulnerability the Arcane self casts have always carried. */
+  taken: 1.25,
+  /** Disruption against the magic held on an opened wizard, a multiple of D (so a dispel cast on them lands harder too). */
+  disrupt: 1.5,
 };
 
 /**
@@ -115,7 +145,7 @@ export const RHYTHM = {
   upkeep: 0.4, // runes per second for each rune in the spell, from that rune's element, past the natural duration
   /** A cast pressed while busy waits this long after the current one finishes (it waits through a whole recovery). */
   castBuffer: 0.3,
-  /** Earth Force: hold to charge, up to this long. */
+  /** A weapon Heavy (hands.ts) charges up to this long; spells charge by CHARGE. */
   chargeMax: 1.0,
 };
 
@@ -443,7 +473,7 @@ export const STRUCT = {
   orbitPower: 1.6, orbitMax: 4, // what one full cast (Sigil + 4) makes: feeding the ring refills it, it never banks more than a cast could
   auraTime: 12, auraRadius: 2.5,
   /** Regeneration (Sigil + Life on yourself): health each half second a Life rune. */
-  regenAura: 2, glassMult: 1.3,
+  regenAura: 2,
   /** Haste (Sigil alone on yourself or an ally): how many times as fast they walk, wind up and recover while it lasts (auraTime). */
   hasteMult: 1.4,
   /** The Lightning aura: each half second an arc to the enemy in auraRadius (the wettest, then the nearest), at this scale per Lightning rune. */

@@ -146,7 +146,10 @@ export interface Seats {
   chanTicks: Int32Array; chanTimer: Int32Array;
   /** Where the beam (or spray tip) reached this tick, for the view. */
   chanEndX: Float64Array; chanEndY: Float64Array;
-  attune: Int32Array;
+  /** Ticks the Arcane burst or nova has been charged (the Weapon button held with it queued); 0 when not charging. */
+  chargeT: Int32Array;
+  /** How full the cast now in flight was charged when released, 0..1 (the view reads it for the release), and the buffered cast's. */
+  castCharge: Float64Array; bufCharge: Float64Array;
   /** A cast pressed while busy, waiting to start (CAST_ID), and ticks it keeps waiting. */
   bufCast: Uint8Array; bufTicks: Int32Array;
   /** The waiting press was a weapon gesture (no runes queued when pressed): it stays one even if runes are queued after. */
@@ -599,7 +602,7 @@ function seats(n: number): Seats {
   return {
     active: u8(n), runes: f64(n * N_EL), queue: u8(n * QUEUE_MAX), queueLen: u8(n), prevButtons: new Uint16Array(n),
     aimX: f64(n), aimY: f64(n), phase: u8(n), timer: i32(n), castId: u8(n), castQueue: u8(n * QUEUE_MAX), castLen: u8(n),
-    areaHeld: i32(n), holdX: f64(n), holdY: f64(n), dragged: u8(n), weaponArm: u8(n), chanTicks: i32(n), chanTimer: i32(n), chanEndX: f64(n), chanEndY: f64(n), attune: i32(n), bufCast: u8(n), bufTicks: i32(n), bufHand: u8(n), cancelAt: i32(n),
+    areaHeld: i32(n), holdX: f64(n), holdY: f64(n), dragged: u8(n), weaponArm: u8(n), chanTicks: i32(n), chanTimer: i32(n), chanEndX: f64(n), chanEndY: f64(n), chargeT: i32(n), castCharge: f64(n), bufCharge: f64(n), bufCast: u8(n), bufTicks: i32(n), bufHand: u8(n), cancelAt: i32(n),
     ward: u8(n), wardEls: u8(n * N_EL), wardHp: f64(n), wardMax: f64(n), wardBy: new Int16Array(n).fill(-1), auraEls: u8(n * N_EL), aura: i32(n), wand: u8(n),
     weapon: u8(n), weaponEls: u8(n * N_EL), weaponUses: i32(n), motes: u8(n), drySigil: i32(n), conc: f64(n), bindCool: i32(n * MAX_BIND), bindHeld: u8(n), useDebt: f64(n), owe: u8(n * QUEUE_MAX),
     guard: u8(n), guardHp: f64(n), guardT: i32(n), guardCharge: f64(n), handT: i32(n), blowT: i32(n), blowK: u8(n), blowQ: f64(n), bowShot: i32(n), wandBorn: i32(n),
@@ -691,7 +694,7 @@ export const regenOf = (w: World, i: number): number => w.mode.regen?.(w, i) ?? 
  * The shared regen budget: seat `i`'s runes per second into element `id`, given `full`, a bitmask (1 << id) of the pools
  * that are full. R is shared equally among the pools that aren't full, and an empty one (under a whole rune: nothing to
  * cast with) takes RUNES.emptyShare shares. A small pool refills as fast as a big one (a 1-rune pool never waits on an
- * empty 5-rune one), and none of R is lost to full pools. Attune and Siphon multiply the result.
+ * empty 5-rune one), and none of R is lost to full pools. Opening and Siphon multiply the result.
  */
 export function regenRate(w: World, i: number, id: number, full: number): number {
   if (full & (1 << id) || runeMax(w, i, id) <= 0) return 0;
@@ -702,7 +705,7 @@ export function regenRate(w: World, i: number, id: number, full: number): number
 }
 
 /**
- * Seat i's regen into element `id` this tick (runes a second, before Attune): while a queued ghost rune is owed, all of R
+ * Seat i's regen into element `id` this tick (runes a second, before Opening): while a queued ghost rune is owed, all of R
  * goes to what's owed, shared by what each owes; otherwise the shared budget (regenRate).
  */
 export function runeRate(w: World, i: number, id: number, full: number): number {

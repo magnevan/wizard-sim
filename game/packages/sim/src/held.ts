@@ -7,7 +7,8 @@
  * disrupts less than pure Arcane. The effects are DISRUPT's. Nothing here is stored: `heldMagic` derives the registry from
  * what stands, as the Bindings do. why: code/2026-12-21-disruption
  */
-import { DISRUPT, STRUCT, T } from './config';
+import { DISPEL, DISRUPT, OPENING, STRUCT, T } from './config';
+import { EL, N_EL } from './elements';
 import { drainShield, wardCoat } from './walls';
 import { DEVICE, MAX_DEVICES, MAX_SEATS, MAX_WALLS, WARD, type World } from './world';
 import { WALL } from './compile';
@@ -35,14 +36,34 @@ export function heldMagic(w: World, seat: number): [number, number][] {
   return out;
 }
 
+/** Is seat i opened (Sigil + Arcane aura on it)? Its regen, damage taken and disruption change, and no ward holds (OPENING). */
+export const opened = (w: World, i: number): boolean => i >= 0 && i < MAX_SEATS && w.seats.aura[i] > 0 && w.seats.auraEls[i * N_EL + EL.arcane - 1] > 0;
+
+/** Drops whatever ward seat t wears (an elemental or mirror ward, or stone armour). */
+export const dropWard = (w: World, t: number): void => { w.seats.ward[t] = WARD.none; };
+
 /**
- * Seat t has been hit with disruption `d` (the hit's Arcane amount): the ward it wears drains its holder's Concentration an
+ * Dispel: Arcane cast on seat t with `runes` of Arcane strips the magic it holds by amount, DISPEL.perRune points of D a
+ * rune, through the same registry a hit's disruption uses (buffs and hostile effects alike); a ward or stone armour goes
+ * outright once D reaches a ward's cushion (STRUCT.wardHp). No damage, and it dries and extinguishes nothing.
+ * why: code/2026-12-21-arcane-casts
+ */
+export function dispel(w: World, t: number, runes: number): void {
+  if (t < 0 || t >= MAX_SEATS || runes <= 0) return;
+  const d = DISPEL.perRune * runes * (opened(w, t) ? OPENING.disrupt : 1);
+  if (w.seats.ward[t] && d >= STRUCT.wardHp) dropWard(w, t);
+  disruptSeat(w, t, DISPEL.perRune * runes);
+}
+
+/**
+ * Seat t has been hit with disruption `d` (the hit's Arcane amount; x OPENING.disrupt when t is opened): the ward it wears drains its holder's Concentration an
  * extra DISRUPT.shield a point (less an Arcane coat's share), an aura or Haste loses time, a conjured weapon loses uses, and an
  * imbue weakens. Stone armour and the rest of the matter are untouched.
  */
 export function disruptSeat(w: World, t: number, d: number): void {
   if (d <= 0 || t < 0 || t >= MAX_SEATS) return;
   const s = w.seats, b = w.bodies;
+  if (opened(w, t)) d *= OPENING.disrupt;
   if (s.ward[t] === WARD.ward || s.ward[t] === WARD.mirror) drainShield(w, s.wardBy[t], DISRUPT.shield * d * wardCoat(w, t));
   if (s.aura[t] > 0) s.aura[t] = Math.max(0, s.aura[t] - Math.round(T(DISRUPT.auraSecPerD) * d));
   if (s.weapon[t] && s.weaponUses[t] > 0) {

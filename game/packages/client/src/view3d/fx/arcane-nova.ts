@@ -11,8 +11,9 @@
  * - **The charge** (rule set D): runes fade in round the caster and spiral in
  *   on a tightening, quickening orbit; streaks of light are drawn in off the floor to the staff, where a core gathers; the
  *   caster alone sees a small gauge at their feet, a ring of segments filling round. A fuller charge releases bigger and
- *   flashes harder. The sim doesn't hold an Area cast yet, so the lab previews it with `?archold=<s>` (the drawn effect
- *   holds that long after the sim's cast, then releases) and `?archarge=<0..1>`; with no hold the release plays alone.
+ *   flashes harder. The sim holds the cast (`seats.chargeT`, CHARGE in config.ts): the charge draws live from a real hold
+ *   and the release plays at the share it reached (`seats.castCharge`). The lab can still preview it with `?archold=<s>`
+ *   (the drawn effect holds that long after the sim's cast, then releases) and `?archarge=<0..1>`.
  * - **The dispel**: a thin shell of light round the caster cracks into shards that spin away and fall, a ring of light
  *   lifts off them up past their head, and if they held magic (a ward, an aura) it sheds as motes in its own colours that
  *   fall to the floor and go out.
@@ -22,7 +23,7 @@
  */
 import * as THREE from 'three';
 import { FAN_K } from './glsl';
-import { EL, MAX_SEATS, N_EL, specOf, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, N_EL, SHAPES, chargeTicks, chargingSpec, imbueReach, imbueStretch, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal } from './decal';
 import { GeyserWatch } from './geyser';
 import { caltropPops } from './caltrops-extra';
@@ -729,7 +730,7 @@ class Slot {
     const hold = w.hold ?? 0, ch = w.charge ?? 1;
     if (age < hold) return this.drawCharge(w, age, hold, ch, heightAt, hand, mine);
     age -= hold;
-    const rr = w.rec.r * (hold > 0 ? 0.45 + 0.55 * ch : 1), n = runesOf(w.rec.r), L = hold > 0 ? ch : 1;
+    const rr = w.rec.r * (hold > 0 ? 0.45 + 0.55 * ch : 1), n = runesOf(w.rec.r), L = ch;
     // An explosion of compressed magic: nothing races to an edge and halts. The shock is thrown out under
     // drag and fades out as it slows; the circle is a sigil flashed at the centre that swells a little and goes out.
     const T = ARC.burst, drag = 7, sh = (s: number) => RING.r0 + (rr * 1.05 - RING.r0) * (1 - Math.exp(-drag * s)) / (1 - Math.exp(-drag * T));
@@ -832,6 +833,9 @@ class Slot {
   dispose(): void { this.circle.dispose(); this.glyphs.dispose(); this.shell.dispose(); this.parts.dispose(); }
 }
 
+/** How full seat `who`'s cast was charged when it went off (the lab's `?archarge=` while it previews a hold). */
+const shotCharge = (w: World, who: number): number => (holdS() > 0 ? chargeOf() : w.seats.castCharge[who]);
+
 /** The colour of the magic seat `i` holds (its ward's lead element, else its aura's), or null if it holds none. */
 function heldColour(w: World, i: number): [number, number, number] | null {
   const s = w.seats;
@@ -854,6 +858,10 @@ export class ArcaneNovas {
   private readonly slots = new SlotPool(this.group, (i) => new Slot(97 + i * 13), 8);
   /** Each nova's caster's facing when it went off (by its record's tick and caster), for the hand and the gauge. */
   private faces = new Map<string, number>();
+  /** How full each nova was charged when it went off (by its record's tick and caster; the sim's `castCharge`). */
+  private charges = new Map<string, number>();
+  /** The bursts and novas being charged right now, drawn live from the sim's hold (`seats.chargeT`). */
+  private charging: { who: number; ticks: number; full: number; x: number; y: number; r: number; face: number; ring: boolean }[] = [];
   heightAt: (x: number, y: number) => number = () => 0;
 
   constructor() { this.slots.at(0).hide(); }
@@ -875,20 +883,33 @@ export class ArcaneNovas {
       const r = 0.75 + 0.1 * p.n;
       this.bursts.push({ rec: { tick, who: -1, x: p.x, y: p.y, r, seed: p.seed, path: [] }, face: 0, half: Math.PI, ring: false });   // who -1: no caster's hand
     }
-    for (const r of this.rings.recs) { const k = `${r.tick}:${r.who}`; if (!this.faces.has(k) && r.who >= 0 && r.who < MAX_SEATS) this.faces.set(k, w.bodies.face[r.who] * Math.PI * 2); }
+    for (const r of this.rings.recs) {
+      const k = `${r.tick}:${r.who}`;
+      if (!this.faces.has(k) && r.who >= 0 && r.who < MAX_SEATS) this.faces.set(k, w.bodies.face[r.who] * Math.PI * 2);
+      if (!this.charges.has(k) && r.who >= 0 && r.who < MAX_SEATS) this.charges.set(k, w.seats.castCharge[r.who]);
+    }
+    this.charging = [];
+    for (let i = 0; i < MAX_SEATS; i++) {
+      if (!w.seats.active[i] || w.seats.chargeT[i] <= 0) continue;
+      const sp = chargingSpec(w, i);
+      if (!sp || sp.form !== EL.arcane) continue;
+      const aim = Math.hypot(w.seats.aimX[i], w.seats.aimY[i]), onMe = aim <= SHAPES.selfAim, face = Math.atan2(w.seats.aimY[i], w.seats.aimX[i]);
+      const r = onMe ? SHAPES.novaRadius + SHAPES.novaPerRune * (sp.power - 1) : imbueReach(sp, imbueStretch(aim));
+      this.charging.push({ who: i, ticks: w.seats.chargeT[i], full: chargeTicks(sp), x: w.bodies.x[i], y: w.bodies.y[i], r, face, ring: onMe });
+    }
     for (const e of w.events) {
       // the burst (Shift+LMB): cut to the aimed fan
       if (e.kind === 'move' && isArcaneBurst(e) && e.who >= 0 && e.who < MAX_SEATS) {
         if (has(e.x, e.y, e.who)) continue;
         const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x);
-        this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: tick % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2, ring: false, hold: holdS(), charge: chargeOf() });
+        this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: tick % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2, ring: false, hold: holdS(), charge: shotCharge(w, e.who) });
       }
       // a burst carrying an element: its glyphs as an arc of the ring (the element's own burst is the blast)
       if (e.kind === 'move' && e.text === 'imbue' && e.els && !isArcaneBurst(e) && burstLead(e.els) === EL.arcane && e.who >= 0 && e.who < MAX_SEATS) {
         const car = carriedOf(maskCounts(e.els));
         if (car && !has(e.x, e.y, e.who)) {
           const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x);
-          this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: tick % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2, ring: false, hold: holdS(), charge: chargeOf(), carried: car });
+          this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: tick % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2, ring: false, hold: holdS(), charge: shotCharge(w, e.who), carried: car });
         }
       }
       // a Stone burst carrying Arcane: small whole blasts bursting out of the line as Earth's spines reach them
@@ -899,7 +920,7 @@ export class ArcaneNovas {
       if (e.kind === 'burst' && (e.look === EL.arcane || gone.some((g) => g.blast && g.x === e.x && g.y === e.y)) && isZoneBlast(w, e) && !has(e.x, e.y, e.who)) {
         this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2, seed: tick % 9973, path: [] }, face: 0, half: Math.PI, ring: false });
       }
-      // the self cast: D's dispel round the caster (the sim runs it as Attune)
+      // the self cast: D's dispel round the caster (the sim's dispel, held.ts)
       if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who]) {
         const sp = specOf(w, e.who);
         if (!selfDraws(sp, EL.arcane)) continue;
@@ -920,13 +941,18 @@ export class ArcaneNovas {
    * where a seat's spells leave its hands as drawn (sim x, height, sim y).
    */
   update(t: number, lights: SpellLights | null, localSeat = -1, castAt?: (i: number) => [number, number, number] | null): void {
-    const live: Wave[] = this.rings.live(t).map((rec) => ({ rec, face: this.faces.get(`${rec.tick}:${rec.who}`) ?? 0, half: Math.PI, ring: true, hold: holdS(), charge: chargeOf() }));
+    const live: Wave[] = this.rings.live(t).map((rec) => ({ rec, face: this.faces.get(`${rec.tick}:${rec.who}`) ?? 0, half: Math.PI, ring: true, hold: holdS(), charge: holdS() > 0 ? chargeOf() : this.charges.get(`${rec.tick}:${rec.who}`) ?? 1 }));
     // a carried nova's charge starts at the sim's cast (its tracker dates the element's blast to the release)
     for (const r of this.carriedRings.recs) {
       const k = `${r.tick}:${r.who}`, c = this.carries.get(k), rec = { ...r, tick: r.cast ?? r.tick }, a = t - rec.tick / 60;
-      if (c && a >= 0 && a <= lifeOf()) live.push({ rec, face: this.faces.get(k) ?? 0, half: Math.PI, ring: true, hold: holdS(), charge: chargeOf(), carried: c });
+      if (c && a >= 0 && a <= lifeOf()) live.push({ rec, face: this.faces.get(k) ?? 0, half: Math.PI, ring: true, hold: holdS(), charge: holdS() > 0 ? chargeOf() : this.charges.get(k) ?? 1, carried: c });
     }
     this.bursts.live(t, live);
+    // a real hold: the charge draws from the press, at the share reached so far (the sim's tick, not the clock, says how long)
+    for (const c of this.charging) {
+      const rec = { tick: Math.round(t * 60) - c.ticks, who: c.who, x: c.x, y: c.y, r: c.r, seed: c.who, path: [] }, age = t - rec.tick / 60;
+      live.push({ rec, face: c.face, half: Math.PI, ring: c.ring, hold: Math.max(c.full / 60, age + 0.02), charge: 1 });
+    }
     this.slots.each(live.length, (s, i) => {
       const wv = live[i];
       const who = wv.rec.who, age = t - wv.rec.tick / 60;
@@ -936,6 +962,6 @@ export class ArcaneNovas {
     });
   }
 
-  reset(): void { this.rings.reset(); this.carriedRings.reset(); this.carries.clear(); this.bursts.reset(); this.faces.clear(); this.slots.hideFrom(0); }
+  reset(): void { this.rings.reset(); this.carriedRings.reset(); this.carries.clear(); this.bursts.reset(); this.faces.clear(); this.charges.clear(); this.charging = []; this.slots.hideFrom(0); }
   dispose(): void { this.slots.dispose(); }
 }

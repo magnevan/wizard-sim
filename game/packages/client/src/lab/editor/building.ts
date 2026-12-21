@@ -1,6 +1,6 @@
 /**
  * The map editor's building mode (editor.html?building=<name>; tools/map-editor/README.md, "Buildings"): one building
- * on an empty floor, built from volumes (lab/building/model.ts). The document is a file the dev server holds
+ * on an empty floor, built from volumes (world/building/model.ts). The document is a file the dev server holds
  * (map-editor/buildings.ts); every change is saved at once, and a change to the file from outside (Claude's Edit)
  * comes back as building:update. ?viewer=1 hides the panels, ?cam=concept|game|top or ?yaw=&pitch= sets the camera,
  * (with ?zoom= and ?at=x,y,h for a close-up), ?clay=0|1 and ?ao=0|1 the look, ?sel=<volume name> (and ?moulding=1)

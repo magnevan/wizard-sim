@@ -89,7 +89,7 @@ export class PaintedHud {
     const panel = (name: string, p: { x: number; y: number; w: number; h: number }) => { const i = img(name); place(i, p.x, p.y, p.w, p.h); r.append(i); };
     panel('panel-left', LEFT); panel('panel-right', RIGHT); panel('frame', MAIN);
     // left: health and Concentration
-    // no labels (Magne 2026-12-21: the icons and context say what each is)
+    // no labels: the icons and context say what each is. why: code/2026-12-21-painted-hud-dom
     const row = (icon: string, top: number, bar: Bar, num: HTMLElement) => {
       const ic = img(icon); place(ic, LEFT.x + 30, LEFT.y + top + 4, 32, 32);
       place(num, LEFT.x + 176, LEFT.y + top - 8, 100); num.style.textAlign = 'right';

@@ -7,6 +7,7 @@
  */
 import * as X from './art/px';
 import type { Ctx } from './art/px';
+import { runeKeys } from './rune-keys';
 
 export type Key = 'fire' | 'life' | 'sigil' | 'shift' | 'space' | 'rmb' | 'lmb' | 'x' | 'circle';
 export type Token = { key: Key; hold?: boolean } | 'then' | 'plus';
@@ -73,13 +74,13 @@ function cap(c: Ctx, tok: { key: Key; hold?: boolean }, x: number, y: number, do
   const fy = y + 1 + dy;
   if (tok.key === 'fire') {
     X.icon(c, 'fire', x + Math.round(w / 2) - 5, fy + 1, down ? X.EL.fire[1] : X.EL.fire[2]);
-    X.text(c, 'F', x + Math.round(w / 2) - 3, fy + 2, '#ffffff', OUT, 2); // a big F over the symbol
+    X.text(c, runeKeys.keyOf('fire'), x + Math.round(w / 2) - 3, fy + 2, '#ffffff', OUT, 2); // a big F over the symbol
   } else if (tok.key === 'sigil') {
     X.icon(c, 'sigil', x + Math.round(w / 2) - 4, fy + 2, down ? X.EL.sigil[1] : X.EL.sigil[2]);
-    X.text(c, 'D', x + Math.round(w / 2) - 3, fy + 2, '#ffffff', OUT, 2); // a big D over the symbol
+    X.text(c, runeKeys.keyOf('sigil'), x + Math.round(w / 2) - 3, fy + 2, '#ffffff', OUT, 2); // a big D over the symbol
   } else if (tok.key === 'life') {
     X.icon(c, 'life', x + Math.round(w / 2) - 4, fy + 2, down ? X.EL.life[1] : X.EL.life[2]);
-    X.text(c, 'W', x + Math.round(w / 2) - 3, fy + 2, '#ffffff', OUT, 2); // a big W over the symbol
+    X.text(c, runeKeys.keyOf('life'), x + Math.round(w / 2) - 3, fy + 2, '#ffffff', OUT, 2); // a big W over the symbol
   } else if (tok.key === 'space') {
     X.text(c, 'SPACE', x + 7, fy + 4, down ? LIT : INK);
   } else if (tok.key === 'shift') {

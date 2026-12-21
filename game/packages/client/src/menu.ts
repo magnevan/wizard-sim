@@ -20,6 +20,9 @@ import { escAction, keyToNav, menuScenarioKey, navigate, padMenuKeys, type NavIt
 import { readPad, type PadState } from './gamepad';
 import type { LobbyView, NetPlay } from './net/netplay';
 import * as X from './art/px';
+import { RebindScreen } from './rebind-screen';
+import { rules } from '@wizard-sim/rules';
+import { KEY_ROWS, runeKeys } from './rune-keys';
 
 /** What the menu needs from the game (main3d.ts fills it in). */
 export interface MenuHost {
@@ -53,8 +56,7 @@ const COL = {
 /** The key reference (docs/current-state/controls.md; gamepad.ts). Header rows have no key. */
 const CONTROLS: [string, string][] = [
   ['', 'Runes'],
-  ['Q W E R', 'Water Life Shield Cold'],
-  ['A S D F G', 'Lightning Arcane Sigil Fire Earth'],
+  ['', ''], ['', ''], // the two rune rows, from the key map (runeRows)
   ['Esc', 'Clear the queue (empty: this menu)'],
   ['', 'Casting (runes queued)'],
   ['Hold LMB', 'Walk toward the cursor'],
@@ -86,6 +88,12 @@ const CONTROLS: [string, string][] = [
   ['F10', 'Grey walk: next walk on the route line (Shift: hide)'],
   ['Hold Alt', 'Inspect what is under the cursor'],
 ];
+
+/** The Controls rows for the runes, from the key map: each row's keys, and the runes on them in that order. */
+function runeRows(): [string, string][] {
+  const nm = (k: string): string => { const e = runeKeys.elementAt(k); const n = e ? rules.ELEMENTS[e].name : ''; return n.charAt(0).toUpperCase() + n.slice(1); };
+  return KEY_ROWS.map((row, i) => [row.join(' '), row.map(nm).join(' ') + (i === 0 ? ' (swap them: Rebind runes)' : '')]);
+}
 
 interface Item extends NavItem {
   label: string;
@@ -119,6 +127,8 @@ export class EscMenu {
   private hits: { x: number; y: number; w: number; h: number; tab?: number; item?: number }[] = [];
   private panel = { x: 0, y: 0, w: 0, h: 0 };
   private items: Item[] = [];
+  /** The paused screen for swapping runes between keys (rebind-screen.ts), opened from Controls. */
+  private rebind = new RebindScreen();
 
   constructor(private host: MenuHost, private readPads: (i: number) => PadState | null = readPad) {
     const c = document.createElement('canvas');
@@ -152,6 +162,7 @@ export class EscMenu {
   hide(): void {
     if (!this.open) return;
     this.open = false;
+    this.rebind.dismiss();
     this.cvs.style.display = 'none';
     this.host.onToggle(false);
   }
@@ -167,10 +178,10 @@ export class EscMenu {
       this.pads[i] = cur;
       for (const key of keys) {
         if (key === 'menu') this.toggle();
-        else if (this.open) this.press(key);
+        else if (this.open && !this.rebind.isOpen) this.press(key); // the rebind screen is mouse-driven: a pad press mustn't reach the menu behind it
       }
     }
-    if (!this.open) return;
+    if (!this.open || this.rebind.isOpen) return;
     if (this.dirty || now - this.lastDraw > 250) { this.draw(now); this.lastDraw = now; this.dirty = false; }
   }
 
@@ -178,6 +189,12 @@ export class EscMenu {
 
   private onKey(e: KeyboardEvent): void {
     const stop = () => { e.stopImmediatePropagation(); e.preventDefault(); };
+    if (this.open && this.rebind.isOpen) { // the rebind screen keeps every key but the browser's; Esc lets go of a held rune, then goes back
+      if (/^F(5|11|12)$/.test(e.code) || e.ctrlKey || e.metaKey) { e.stopImmediatePropagation(); return; }
+      stop();
+      if (e.code === 'Escape' && !e.repeat && !this.rebind.cancel()) this.rebind.close();
+      return;
+    }
     if (e.code === 'Escape') {
       if (e.repeat) { if (this.open) stop(); return; }
       const a = escAction(this.open, this.host.queued());
@@ -305,9 +322,17 @@ export class EscMenu {
       return out;
     }
     if (section === 'Multiplayer') return net ? this.lobbyBlocks(net, net.lobbyView()) : [{ text: 'Online play is not available on this page.', col: COL.sub }];
-    if (section === 'Controls') return [];
+    if (section === 'Controls') {
+      return [{ item: { label: 'Rebind runes', blurb: 'Drag a rune onto another key to swap them. Kept in this browser.', tag: runeKeys.isDefault() ? 'DEFAULT' : 'CHANGED', tagCol: runeKeys.isDefault() ? COL.dim : COL.gold, enabled: true, act: () => this.openRebind() } }];
+    }
     // Settings
     return this.host.settings.map((s) => ({ item: { label: s.label, blurb: s.blurb, tag: `< ${s.value()} >`, tagCol: COL.gold, enabled: true, adjustable: true, adjust: (by) => s.adjust(by), act: () => s.adjust(1) } }));
+  }
+
+  /** Swaps the menu for the rebind screen; closing it brings the menu back on Controls. */
+  private openRebind(): void {
+    this.cvs.style.display = 'none';
+    this.rebind.open(() => { this.cvs.style.display = 'block'; this.dirty = true; });
   }
 
   private lobbyBlocks(net: NetPlay, v: LobbyView): Block[] {
@@ -405,8 +430,7 @@ export class EscMenu {
     const cx0 = tx + tw + 10, cw = px0 + pw - 6 - cx0, cy0 = py0 + 25, cyMax = py0 + ph - 15;
     c.save();
     c.beginPath(); c.rect(cx0 - 2, cy0 - 2, cw + 4, cyMax - cy0 + 2); c.clip();
-    if (section === 'Controls') this.drawControls(c, cx0, cy0, cw, cyMax);
-    else {
+    {
       let y = cy0, n = 0;
       const chars = Math.max(8, Math.floor(cw / 4));
       for (const b of blocks) {
@@ -430,6 +454,7 @@ export class EscMenu {
         this.hits.push({ x: cx0 - 2, y, w: cw + 4, h, item: idx });
         y += h + 3;
       }
+      if (section === 'Controls') this.drawControls(c, cx0, y + 3, cw, cyMax);
     }
     c.restore();
 
@@ -446,7 +471,11 @@ export class EscMenu {
     const keyW = 56;
     let x = x0, y = y0;
     const groups: [string, string][][] = [];
-    for (const row of CONTROLS) { if (!row[0]) groups.push([row]); else groups[groups.length - 1].push(row); }
+    const rr = runeRows(); let ri = 0;
+    for (const row0 of CONTROLS) {
+      const row = row0[0] === '' && row0[1] === '' ? rr[ri++] : row0;
+      if (!row[0]) groups.push([row]); else groups[groups.length - 1].push(row);
+    }
     const half = twoCols ? 3 : groups.length;
     groups.forEach((g, gi) => {
       if (twoCols && gi === half) { x = x0 + colW + 8; y = y0; }

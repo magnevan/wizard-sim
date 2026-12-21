@@ -1,0 +1,122 @@
+/**
+ * What the painted HUD (painted-hud.ts) and the rebind screen (rebind-screen.ts) share: where Astra's pieces are
+ * (public/hud, cut by tools/hud-kit/cut.py), the one stylesheet, and the colours the pips take.
+ * Sizes in the CSS are base px: the HUD lays out at that size and is scaled as a whole (a transform), so every number
+ * here reads at the size of a 1080p screen.
+ * why: code/2026-12-21-painted-hud-dom
+ */
+import type { Element } from '@wizard-sim/rules';
+
+/** The URL of a cut piece (`frame`, `cap`, `water`, `b-weapon`...). */
+export const hudUrl = (name: string): string => `${import.meta.env.BASE_URL}hud/${name}.webp`;
+
+/** Degrees to turn the kit's cyan pip into each element's colour (hue-rotate), and a brightness for the dull ones. */
+export const PIP_FILTER: Record<string, string> = {
+  water: 'hue-rotate(15deg)', life: 'hue-rotate(-70deg)', shield: 'hue-rotate(-145deg)', cold: 'none', lightning: 'hue-rotate(80deg)',
+  arcane: 'hue-rotate(145deg)', sigil: 'hue-rotate(95deg)', fire: 'hue-rotate(-162deg)', earth: 'hue-rotate(-152deg) brightness(0.85) saturate(0.8)',
+  ice: 'none', steam: 'none',
+};
+
+/** The element name for each rune, for its icon's file. */
+export const iconOf = (el: Element): string => el;
+
+const CSS = `
+.ph, .ph * { box-sizing: border-box; }
+.ph { font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; color: #f3e6cc; }
+.ph img { position: absolute; display: block; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.ph .a { position: absolute; }
+.ph .lab { position: absolute; font-size: 15px; font-weight: 700; letter-spacing: 2.4px; color: #f0dcc0; text-shadow: 0 1px 2px #000, 0 0 6px #000; white-space: nowrap; }
+.ph .num { position: absolute; font-size: 15px; font-weight: 700; color: #e9d9bd; text-shadow: 0 1px 2px #000; text-align: right; font-variant-numeric: tabular-nums; }
+.ph .bar { position: absolute; width: 206px; height: 26px; }
+.ph .bar .fill { left: 4px; top: 4px; width: 198px; height: 18px; }
+.ph .bar .tick { position: absolute; top: 3px; width: 2px; height: 20px; background: #fff3c4; opacity: .85; box-shadow: 0 0 3px #000; }
+.ph .low .fill { filter: saturate(.55) brightness(.8); }
+/* a cap: three stacked faces (raised, pressed, lit), its icon, key plate and pips */
+.cap { position: absolute; width: 76px; height: 72px; }
+.cap img { position: absolute; }
+.cap .c-n, .cap .c-d, .cap .c-l { left: 0; top: 0; width: 76px; height: 72px; transition: opacity .08s; }
+.cap .c-d, .cap .c-l { opacity: 0; }
+.cap .face { position: absolute; inset: 0; }
+.cap .icon { left: 19px; top: 8px; width: 38px; height: 38px; transition: transform .1s ease-out; filter: drop-shadow(0 2px 2px rgba(0,0,0,.55)); }
+.cap .key { position: absolute; right: 4px; top: 3px; width: 19px; height: 19px; border-radius: 5px; background: linear-gradient(#3a2418, #1c0f12); border: 1px solid #c98b3c; box-shadow: 0 1px 2px #000; text-align: center; font: 700 13px/17px 'Palatino Linotype', Georgia, serif; color: #ffe2a0; }
+.cap .pips { position: absolute; left: 0; right: 0; bottom: 7px; height: 12px; display: flex; justify-content: center; gap: 2px; }
+.cap .pip { position: relative; width: 8px; height: 12px; }
+.cap .pip img { left: 0; top: 0; width: 100%; height: 100%; }
+.cap .free { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font: 700 13px/14px 'Palatino Linotype', Georgia, serif; color: #e2c4ff; text-shadow: 0 1px 2px #000, 0 0 6px #7a2cff; }
+.cap.down .face { transform: translateY(2px); }
+.cap.down .c-n { opacity: 0; } .cap.down .c-d { opacity: 1; }
+.cap.lit .c-n { opacity: 0; } .cap.lit .c-l { opacity: 1; }
+.cap.lit.sigil .c-l { filter: hue-rotate(240deg) saturate(1.25); }
+.cap.locked .face { filter: brightness(.5) saturate(.35); }
+.cap.locked .icon, .cap.locked .pips, .cap.locked .free { display: none; }
+.cap.dry .face { filter: drop-shadow(0 0 5px #ff3040) brightness(1.1); }
+.cap.spent .icon { transform: translateY(-4px) scale(1.12); }
+.cap.drain .icon { filter: drop-shadow(0 0 5px #ff5a50) brightness(1.2); }
+.cap.fresh .face { animation: ph-fresh .5s steps(2, jump-none) 2; }
+@keyframes ph-fresh { 50% { filter: brightness(1.8) drop-shadow(0 0 8px #fff); } }
+/* bindings */
+.slot { position: absolute; }
+.slot img { left: 0; top: 0; width: 100%; height: 100%; }
+.slot .lit { opacity: 0; }
+.slot.held .lit { opacity: 1; }
+.slot.cool .lit { opacity: .95; -webkit-mask-image: conic-gradient(#000 var(--p, 0%), transparent var(--p, 0%)); mask-image: conic-gradient(#000 var(--p, 0%), transparent var(--p, 0%)); }
+.slot .what { left: 17%; top: 17%; width: 66%; height: 66%; opacity: 0; filter: drop-shadow(0 0 4px #b05cff); }
+.slot.held .what { opacity: 1; }
+.slot .uses { position: absolute; right: 2px; bottom: 0; font: 700 14px/14px Georgia, serif; color: #fff; text-shadow: 0 1px 2px #000, 0 0 5px #7a2cff; }
+.slot.cool .base { filter: brightness(.8); }
+/* the banner and the guard chip */
+.banner { position: absolute; width: 380px; height: 61px; transition: opacity .15s; }
+.banner .ttl { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 56px 0 52px; white-space: nowrap; }
+.banner .ttl b { font-size: 20px; letter-spacing: 1.8px; font-weight: 700; text-shadow: 0 1px 2px #000; overflow: hidden; text-overflow: ellipsis; }
+.banner .ttl i { position: relative; flex: none; width: 24px; height: 24px; }
+.banner .ttl i img { left: 0; top: 0; width: 100%; height: 100%; }
+.banner .ttl i.ghost { opacity: .45; }
+.banner .chan { position: absolute; right: 52px; top: 26px; width: 44px; height: 9px; border-radius: 5px; background: #1a0e18; border: 1px solid #5a3a2a; overflow: hidden; }
+.banner .chan s { display: block; height: 100%; background: linear-gradient(#e4b5ff, #9a4ce0); }
+.chip { position: absolute; width: 130px; height: 24px; border-radius: 9px; background: linear-gradient(#2a1a2a, #1a0d18); border: 2px solid #b87a34; box-shadow: 0 2px 4px #0008; }
+.chip img { position: absolute; left: 3px; top: 1px; width: 17px; height: 17px; }
+.chip .g { position: absolute; left: 26px; right: 8px; top: 6px; height: 8px; border-radius: 4px; background: #120a12; overflow: hidden; }
+.chip .g s { display: block; height: 100%; }
+/* the rebind screen */
+.rb { position: fixed; inset: 0; z-index: 40; background: rgba(12, 6, 16, .72); backdrop-filter: blur(5px); display: none; touch-action: none; user-select: none; }
+.rb .stage { position: absolute; left: 50%; top: 50%; width: 900px; height: 520px; transform-origin: 50% 50%; }
+.rb .ph-frame { position: absolute; left: 0; top: 96px; width: 900px; height: 298px; }
+.rb .pause { position: absolute; left: 0; right: 0; top: 0; text-align: center; font-size: 15px; letter-spacing: 6px; color: #d9b472; }
+.rb h1 { position: absolute; left: 0; right: 0; top: 14px; margin: 0; text-align: center; font: 700 42px/1.1 'Palatino Linotype', Georgia, serif; color: #f6e8cc; text-shadow: 0 2px 6px #000; }
+.rb .cap { cursor: grab; pointer-events: auto; transform-origin: 0 0; transform: scale(var(--z)); transition: transform .12s ease-out; }
+.rb .cap.target { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(var(--z)); z-index: 2; transition: transform .18s ease-out; }
+.rb .cap.from .face { opacity: .3; }
+.cap.fly { position: fixed; z-index: 60; pointer-events: none; transform-origin: 50% 50%; filter: drop-shadow(0 14px 12px rgba(0,0,0,.6)) drop-shadow(0 0 14px #ffb04a); transition: none; }
+.rb .msg { position: absolute; left: 0; right: 0; top: 410px; text-align: center; font-size: 24px; color: #f2dfbd; text-shadow: 0 1px 3px #000; }
+.rb .msg b { font-weight: 700; }
+.rb .btns { position: absolute; left: 0; right: 0; top: 462px; display: flex; justify-content: center; gap: 18px; }
+.rb button { pointer-events: auto; cursor: pointer; font: 700 17px/1 'Palatino Linotype', Georgia, serif; letter-spacing: 1.5px; color: #f3e6cc; padding: 11px 24px; border-radius: 10px; background: linear-gradient(#4a2c2a, #2a1520); border: 2px solid #c98b3c; box-shadow: 0 2px 6px #000a; }
+.rb button:hover { filter: brightness(1.25); }
+.rb button:disabled { opacity: .4; cursor: default; filter: none; }
+`;
+
+let injected = false;
+/** Puts the stylesheet in the page, once. */
+export function ensureHudStyle(): void {
+  if (injected) return;
+  injected = true;
+  const s = document.createElement('style');
+  s.textContent = CSS;
+  document.head.appendChild(s);
+}
+
+/** A new element with a class and its children. */
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...kids: (Node | string)[]): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  e.append(...kids);
+  return e;
+}
+
+/** An image of a cut piece. */
+export function img(name: string, cls = ''): HTMLImageElement {
+  const i = new Image();
+  i.src = hudUrl(name); i.draggable = false; i.alt = '';
+  if (cls) i.className = cls;
+  return i;
+}

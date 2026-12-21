@@ -488,7 +488,7 @@ export const STRUCT = {
   turretShotCost: 0.5,
   /** Your turrets together spend at most this share of your total regen R from their main element: shots slow down to fit (and with more turrets). */
   turretShare: 0.13,
-  glyphArm: 0.8, glyphRadius: 0.8,
+  glyphArm: 0.8, glyphRadius: 1.2,
   /** A glyph has one charge per element rune in it (at least one); after each goes off it re-arms in glyphRearm s. The snare glyph (Sigil alone) holds whoever steps on it for snareTime s. */
   glyphRearm: 1.5, snareTime: 1.5,
   /** A glyph goes off as its Place spell at this power: the trap earns a little for its delay and the Binding it holds until then. */

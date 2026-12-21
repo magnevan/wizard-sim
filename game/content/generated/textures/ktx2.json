@@ -1,0 +1,70 @@
+{
+  "cliff-rock": {
+    "mode": "uastc",
+    "src": "157602ee20b8b0183f17b712279e6b059010ee8a"
+  },
+  "road": {
+    "mode": "etc1s",
+    "src": "4a81d1d79f5fb6773d3c2ce0519efe1a0e354b15"
+  },
+  "cobble": {
+    "mode": "etc1s",
+    "src": "88e7704d19844fe2f0331a623f77a7e7918b8a3e"
+  },
+  "plinth": {
+    "mode": "etc1s",
+    "src": "b9d185466e7ea897fc42f9ca4d8c2eb0da48ca9f"
+  },
+  "earth": {
+    "mode": "etc1s",
+    "src": "de9f4261bb2d3bb1436818b6db479dc4cbd94251"
+  },
+  "soil": {
+    "mode": "etc1s",
+    "src": "3927e718f41b39d5516b909464fed2520bde6cd8"
+  },
+  "dirt": {
+    "mode": "etc1s",
+    "src": "59d225cd7381c62e6deb9b885d3405fe5fca5fbd"
+  },
+  "sand": {
+    "mode": "etc1s",
+    "src": "1b28a671dc05376f3636d832e7d930df138a7c62"
+  },
+  "plaza": {
+    "mode": "etc1s",
+    "src": "d68fe259e659f7801331c9a3ea4746559d2363df"
+  },
+  "slate": {
+    "mode": "etc1s",
+    "src": "7b3cd1978e42d0d271e606a3844c65bac3bc7236"
+  },
+  "sandstone": {
+    "mode": "etc1s",
+    "src": "4a4be1d6afc10272530b026e38a1726e47350922"
+  },
+  "sandstone-plain": {
+    "mode": "etc1s",
+    "src": "f5c47a6d770dd816bfec2d49ceca41d9fc1a194f"
+  },
+  "sandstone-trim": {
+    "mode": "etc1s",
+    "src": "b118e77bc2fbac54f8fa298f24431a88e38cb835"
+  },
+  "limestone": {
+    "mode": "etc1s",
+    "src": "b8198228083ba3f0cd1f53163f48955c0e0eb0e1"
+  },
+  "dressed-stone": {
+    "mode": "etc1s",
+    "src": "02b210c5ddec8ebd0dc156029c5e2e7d8db707a5"
+  },
+  "smooth-stone": {
+    "mode": "etc1s",
+    "src": "77d4abf3eef9e84ade295727e6a1aaef9be4f66b"
+  },
+  "ashlar": {
+    "mode": "etc1s",
+    "src": "7d1ee2818b257f74e595d330fdc18b6a14666a16"
+  }
+}

@@ -121,6 +121,30 @@ function labRoot(): Plugin {
  * Windows checkout and the Linux deploy agree). Two pages may play one match only if theirs match (net/netplay.ts):
  * any change to how the world steps makes builds drift apart at the first input, which looks like a dropped link.
  */
+/**
+ * The KTX2 transcoder (three's basis_transcoder.js + .wasm) at <base>basis/, where world/tex-ktx2.ts loads it: served in
+ * dev, copied into dist on a build. It is three's own copy, so it can't drift from the loader.
+ * why: code/2026-12-21-ktx2-textures
+ */
+function basisTranscoder(): Plugin {
+  const dir = join(here, '../../node_modules/three/examples/jsm/libs/basis');
+  const files = ['basis_transcoder.js', 'basis_transcoder.wasm'];
+  return {
+    name: 'basis-transcoder',
+    configureServer(server) {
+      server.middlewares.use('/basis/', (req, res) => {
+        const f = (req.url ?? '').split('?')[0].replace(/^\//, '');
+        if (!files.includes(f)) { res.statusCode = 404; res.end(); return; }
+        res.setHeader('content-type', f.endsWith('.wasm') ? 'application/wasm' : 'text/javascript');
+        res.end(readFileSync(join(dir, f)));
+      });
+    },
+    generateBundle() {
+      for (const f of files) this.emitFile({ type: 'asset', fileName: `basis/${f}`, source: readFileSync(join(dir, f)) });
+    },
+  };
+}
+
 function simBuild(): string {
   const h = createHash('sha1');
   const walk = (dir: string, rel: string): void => {
@@ -213,8 +237,10 @@ function kitGameArt(): Plugin {
 // base './' so the built dist/ works from any path (the artifact, itch.io, a file server).
 export default defineConfig({
   base: './',
-  plugins: [soundLab(), fxKnobs(), fxNote(), labRoot(), mapEditor(join(here, '../../..')), buildInfo(), kitGameArt()],
+  plugins: [soundLab(), fxKnobs(), fxNote(), labRoot(), mapEditor(join(here, '../../..')), buildInfo(), kitGameArt(), basisTranscoder()],
   define: { __SIM_BUILD__: JSON.stringify(simBuild()), __BUILD_COMMIT__: JSON.stringify(gitCommit()) },
+  // (the compressed textures, world/tex-ktx2.ts, are files like the PNGs)
+  assetsInclude: ['**/*.ktx2'],
   server: { port: 5187 },
   preview: { port: 4187 },
   build: {

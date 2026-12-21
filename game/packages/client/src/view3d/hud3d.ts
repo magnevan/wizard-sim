@@ -4,7 +4,7 @@
  * stays crisp in whole art pixels (screen height / 270, rounded down).
  *
  * Back to front: the marks attached to the world (hud-marks.ts: health bars, numbers, the rally ring), the arrows at the
- * edge to what's off screen (edge-marks-core.ts), and the HUD's canvases (hud-core.ts: the wave strip or a mode's banner,
+ * edge to what's off screen (edge-marks-core.ts), and the HUD's canvases (hud-core.ts: the wave strip or a lesson's prompt,
  * Survive's power-ups and run-over card, the device bar). The painted HUD (painted-hud.ts) is DOM over all of it.
  */
 import * as THREE from 'three';

@@ -261,10 +261,10 @@
   // the imbued burst: the staff imbued with the queue and released, as in Magicka
   // Earth's is a line through the ground, and Lightning's forks (the user, 2026-11-11); the others are a cone
   const SWING_TEXT = {
-    earth: 'A tremor runs through the ground in a straight line toward the cursor and hits whoever stands on it with every queued element at full power. The line reaches about 4.5 units, almost one more per extra rune, and up to twice as far the further out you aim. Aim at yourself for the Earthquake.',
+    earth: 'A tremor runs through the ground in a straight line toward the cursor and hits whoever stands on it with every queued element at full power. The line reaches about 4.5 units, almost one more per extra rune, and up to about three times as far the further out you aim. Aim at yourself for the Earthquake.',
     lightning: 'Bolts fork from your staff to the three nearest targets in front of you, plus one per extra Lightning. Each lands at once and jumps on to one more. It reaches about 4 units, a little more per extra rune, and further but narrower the further out you aim. Aim at yourself for the Discharge.',
   };
-  const swing = (f) => () => [SWING[f], (SWING_TEXT[f] ?? 'Your staff blasts every queued element in a cone toward the cursor, at full power. The cone reaches about 2.5 units, plus about 0.6 per extra rune, and up to twice as far, but narrower, the further out you aim. Aim at yourself for the ring.') + ' Add Sigil to conjure a weapon instead, or Shield for a guard.'];
+  const swing = (f) => () => [SWING[f], (SWING_TEXT[f] ?? 'Your staff blasts every queued element in a cone toward the cursor, at full power. The cone reaches about 2.5 units, plus about 0.6 per extra rune, and up to about three times as far, but narrower, the further out you aim. Aim at yourself for the ring.') + ' Add Sigil to conjure a weapon instead, or Shield for a guard.'];
   const glyphName = (o) => o.sub ? ELEMENTS[o.sub].name + ' ' : '';
   // D: every charged cast (the Rock, the Arcane ring and burst, the Ice bow's draw) works the same way (the user, 2026-11-28).
   const CHARGE = 'Let go early and it spends only the share you charged and gives back the rest. More runes take longer to charge fully, though not in proportion (about 0.4 s for one rune, 0.9 s for five). You walk slowly while you charge.';

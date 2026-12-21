@@ -329,6 +329,14 @@ export class EscMenu {
     return this.host.settings.map((s) => ({ item: { label: s.label, blurb: s.blurb, tag: `< ${s.value()} >`, tagCol: COL.gold, enabled: true, adjustable: true, adjust: (by) => s.adjust(by), act: () => s.adjust(1) } }));
   }
 
+  /** Opens the rebind screen straight from play (the HUD's rune keyboard); closing it goes back to the game, not the menu. */
+  rebindRunes(): void {
+    if (this.open) return;
+    this.show('Controls');
+    this.rebind.open(() => this.hide());
+    this.cvs.style.display = 'none';
+  }
+
   /** Swaps the menu for the rebind screen; closing it brings the menu back on Controls. */
   private openRebind(): void {
     this.cvs.style.display = 'none';

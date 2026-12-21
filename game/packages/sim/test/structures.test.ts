@@ -180,10 +180,10 @@ describe('Shield', () => {
     d.tick({}, 40);
     const wl = w.walls, rocks = Array.from(wl.type).flatMap((t, k) => (t === WALL.rock ? [k] : []));
     expect(rocks.length).toBe(STRUCT.arcSegs);
-    // the arc's middle faces where the cursor was let go (-1.2, 1.6), 2 u out
+    // the arc's middle faces where the cursor was let go (-1.2, 1.6); it stands arcMin out (the cursor is nearer)
     const mx = rocks.reduce((a, k) => a + wl.x1[k] + wl.x2[k], 0) / (2 * rocks.length), my = rocks.reduce((a, k) => a + wl.y1[k] + wl.y2[k], 0) / (2 * rocks.length);
     expect(Math.atan2(my, mx)).toBeCloseTo(Math.atan2(1.6, -1.2), 1);
-    for (const k of rocks) expect(Math.hypot(wl.x1[k], wl.y1[k])).toBeCloseTo(2, 1); // the aim is quantised
+    for (const k of rocks) expect(Math.hypot(wl.x1[k], wl.y1[k])).toBeCloseTo(STRUCT.arcMin, 1);
   });
 
   it('the quick arc stands at the cursor, centred on you, the same length near or far', () => {

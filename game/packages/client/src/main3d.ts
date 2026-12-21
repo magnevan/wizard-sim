@@ -302,6 +302,8 @@ async function boot(): Promise<void> {
     uiSound: (k) => audio?.director.ui(k),
     report: report ? () => { menu!.hide(); report.show(); } : undefined,
   });
+  view.hud.paint.onRebind = () => menu!.rebindRunes();
+  view.hud.paint.blocked = () => !!menu?.open || !!report?.open;
   const menuAsk = opt('menu');
   const menuSection = MENU_SECTIONS.find((x) => x.toLowerCase() === (menuAsk ?? '').toLowerCase());
   if (menuAsk) menu.show(menuSection ?? 'Resume');

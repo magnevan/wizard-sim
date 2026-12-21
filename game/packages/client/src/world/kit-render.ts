@@ -2514,6 +2514,10 @@ function climberAt(c: ClimbSpot, low: number): THREE.Group {
   return g;
 }
 
+let BUILD_NO = 0;
+/** Which build this is (counts up at each buildKit): a piece maker's per-build cache resets when it changes. */
+export const buildNumber = (): number => BUILD_NO;
+
 /** The floors and pieces of a compiled scene, as one group. */
 export function buildKit(data: KitData): THREE.Group { return runAll(buildKitSteps(data)); }
 
@@ -2523,6 +2527,7 @@ export function buildKit(data: KitData): THREE.Group { return runAll(buildKitSte
  * WALL_FEET...), so only one build runs at a time. why: code/2026-12-21-sliced-scene-build
  */
 export function* buildKitSteps(data: KitData): Generator<void, THREE.Group> {
+  BUILD_NO++;
   const root = new THREE.Group();
   noteBridgeTails(data.instances); WALL_FEET.length = 0; SIDE_CLIMBERS.length = 0; RUN_SOIL = null; RUN_PAVED = null;
   MASON_ENDS.clear(); for (const it of data.instances) if (isMasonry(it)) { MASON_ENDS.add(jkey(it.x, it.y)); MASON_ENDS.add(jkey(it.x2!, it.y2!)); }

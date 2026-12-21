@@ -39,7 +39,7 @@ export async function buildingsDrawn(data: KitData): Promise<void> {
 export async function useBuildings(data: KitData): Promise<void> {
   const names = buildingsIn(data);
   if (!names.length) return;
-  const [{ setPieceMaker }, place, trim, range, lib] = await Promise.all([
+  const [{ setPieceMaker, buildNumber }, place, trim, range, lib] = await Promise.all([
     import('../world/kit-render'), import('../world/building/place'), import('../world/building/trim'), import('../world/building/range'),
     import('../../../../../tools/kit/buildings/mouldings.json'),
   ]);
@@ -47,15 +47,17 @@ export async function useBuildings(data: KitData): Promise<void> {
   const docs: Record<string, Parameters<typeof place.buildingGroup>[0]> = {};
   await Promise.all(names.map(async (n) => { const f = FILES[fileOf(n)]; if (f) docs[n] = (await f()) as (typeof docs)[string]; }));
   const mats = place.buildingMats(), merged = new Map<string, THREE.Group>();
+  let mergedIn = -1;
   setPieceMaker('building', (it) => {
+    // the merged buildings are kept for one build: a later one merges again. (By the build's number, not a microtask:
+    // the build runs in slices. why: code/2026-12-21-sliced-scene-build)
+    if (mergedIn !== buildNumber()) { merged.clear(); mergedIn = buildNumber(); }
     const name = it.p.slice('building.'.length), doc = docs[name] && range.rangeOf(docs[name], it.range);
     let g = new THREE.Group();
     if (doc?.volumes.length) {
       const apart = landingsOf(data, it.src), drops = (it as { footings?: Record<string, number> }).footings, key = `${name}|${range.rangeKey(it.range)}|${[...apart].sort().join()}|${JSON.stringify(drops ?? {})}`;
       let first = merged.get(key);
       if (!first) {
-        // (kept until the next scene's buildings replace this maker: the build runs in slices, so a microtask after the
-        // first one would let them go mid-build and merge each again. why: code/2026-12-21-sliced-scene-build)
         merged.set(key, (first = place.mergeBuilding(place.buildingGroup(doc, mats, drops), apart)));
       }
       g = first.clone();

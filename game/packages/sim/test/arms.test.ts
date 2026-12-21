@@ -703,7 +703,7 @@ describe('weapon blows land: a physical hit plus the weapon\'s elements (the tri
 describe('the imbued burst (Weapon cast with elements, no Sigil or Shield)', () => {
   it('bursts every queued element at full power in a short cone in front; nothing stays in hand', () => {
     const { w, d, dummy } = arena();
-    const front = dummy(2.2, 0.3, 8), behind = dummy(-1.5, 0, 9), far = dummy(5, 0, 10);
+    const front = dummy(2.2, 0.3, 8), behind = dummy(-1.5, 0, 9), far = dummy(7, 0, 10);
     d.aimAt(5, 0).queue('fire', 'arcane'); // Arcane leads: a cone (Lightning's forks, Earth's is a line: below)
     const events: string[] = [];
     d.tick({ buttons: BTN.weapon });

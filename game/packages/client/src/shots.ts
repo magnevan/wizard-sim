@@ -96,6 +96,8 @@ const SHOTS: Record<string, Shot> = {
   director: { wiz: [[143, 135], [150, 137]], gob: [], drill: [145, 129], ticks: 210 },
   // a charged rock wall (Shield + Earth + Arcane, dragged) beside its caster; ?chwall=<0..1> fills its stored charge for the look check
   chwall: { wiz: [[145, 137], [154, 139]], gob: [], face: 0.75, spell: 'shield+earth+arcane/drag', at: [150, 132], ticks: 100 },
+  // a rock ring raised on yourself (Shield + Earth, on the caster), for the self-ring radius look check
+  selfring: { wiz: [[145, 135], [156, 139]], gob: [], face: 0.75, spell: 'shield+earth/area', at: [145, 135], ticks: 40 },
   ally: { wiz: [[145, 134.5], [150.5, 134]], gob: [[142.5, 130], [147.5, 129.5], [145, 127.5]], ally: [[145, 130]], face: 0.75, spell: 'life+life/force', at: [145, 130], ticks: 80 },
   // the ally fight above with a fourth goblin and no heal on him (the wizard heals itself: a cast gives the shot its __advance), for filming his
   // blows, flinches and fall (scripts/ally-film.mjs)

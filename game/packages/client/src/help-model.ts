@@ -9,7 +9,7 @@
  */
 import { rules, type Cast, type Element, type SpellDescriptor } from '@wizard-sim/rules';
 import {
-  ARMS, COMBAT, DAMAGE, GUARD_NAME, QUEUE_MAX, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, SURFACE,
+  ARMS, CASTING, COMBAT, DAMAGE, GUARD_NAME, QUEUE_MAX, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, SURFACE,
   WALL, compile, elementName, formCurve, imbueReach, sprayShape, twoHanded, type SpellSpec,
 } from '@wizard-sim/sim';
 import type { Demo } from './demo';
@@ -322,10 +322,10 @@ const fmt = (x: Metric) => `${x.label} ${n1(x.v)}${x.unit}`;
 /** The numbers worth a glance: cost, damage (or healing) by element, statuses, reach, how long it lasts, hold. */
 export function spellStats(queue: readonly Element[], cast: Cast, d: SpellDescriptor, spec: SpellSpec): string[] {
   const out: string[] = [];
-  // Rule set D's cards name Bindings, but the sim still binds a Sigil rune for a Sigil spell and lets
-  // other made things (guards, stone armour, rock walls) stand until they break: say what the game does (#148).
+  // D's costs (docs/current-state/shield-sigil.md): a made thing holds a Binding, a held ward or barrier drains Concentration.
   const kind = d.cost?.kind;
-  out.push(plural(runeCount(queue), 'RUNE') + (kind === 'binding' ? (d.form === 'sigil' ? ', BINDS 1 SIGIL' : ', STANDS') : ''));
+  const costTag = kind === 'binding' ? ', HOLDS A BINDING' : kind === 'concentration' ? ', DRAINS CONCENTRATION' : kind === 'lump' ? `, ${CASTING.blinkCost} CONCENTRATION` : '';
+  out.push(plural(runeCount(queue), 'RUNE') + costTag);
   const { metrics, note } = spellNumbers(queue, cast, spec);
   const dmg = metrics.filter(isDmg);
   if (dmg.length) out.push(dmg.map(fmt).join(' ') + (note ? ' ' + note : ''));

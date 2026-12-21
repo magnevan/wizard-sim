@@ -30,7 +30,10 @@ const CSS = `
 .ph .bar { position: absolute; width: 206px; height: 26px; }
 .ph .bar .fill { left: 4px; top: 4px; width: 198px; height: 18px; }
 .ph .bar .tick { position: absolute; top: 3px; width: 2px; height: 20px; background: #fff3c4; opacity: .85; box-shadow: 0 0 3px #000; }
-.ph .low .fill { filter: saturate(.55) brightness(.8); }
+.ph .bar .chunk { filter: brightness(1.9) saturate(.45); opacity: .9; }
+.ph .bar .lead { filter: brightness(1.8) saturate(.8) drop-shadow(0 0 3px #fff); }
+.ph .bar .glow { position: absolute; left: 4px; top: 4px; width: 198px; height: 18px; opacity: 0; pointer-events: none; mix-blend-mode: screen; }
+.ph .low .fill:not(.chunk):not(.lead) { filter: saturate(.55) brightness(.8); }
 /* a cap: three stacked faces (raised, pressed, lit), its icon, key plate and pips */
 .cap { position: absolute; width: 76px; height: 72px; }
 .cap img { position: absolute; }
@@ -54,6 +57,9 @@ const CSS = `
 .cap.drain .icon { filter: drop-shadow(0 0 5px #ff5a50) brightness(1.2); }
 .cap.fresh .face { animation: ph-fresh .5s steps(2, jump-none) 2; }
 @keyframes ph-fresh { 50% { filter: brightness(1.8) drop-shadow(0 0 8px #fff); } }
+.ph .hint, .ph .toast { position: absolute; padding: 4px 12px; border-radius: 8px; background: #1a0d18ee; border: 1px solid #c98b3c; font-size: 14px; letter-spacing: .6px; color: #f3e6cc; white-space: nowrap; opacity: 0; transition: opacity .15s; pointer-events: none; }
+.ph .toast { padding: 7px 16px; font-size: 16px; transition: opacity .6s; }
+.ph .hint.on, .ph .toast.on { opacity: 1; }
 /* bindings */
 .slot { position: absolute; }
 .slot img { left: 0; top: 0; width: 100%; height: 100%; }

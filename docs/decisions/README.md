@@ -133,8 +133,10 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-21 · [The effects' textures load all at once, behind the loading screen](code/2026-12-21-fx-textures-in-parallel.md)
 - 2026-12-21 · [Painted textures ship as KTX2 where only the GPU reads them](code/2026-12-21-ktx2-textures.md)
 - 2026-12-21 · [Counting the work that grows with the map, and holding it](code/2026-12-21-perf-work-gate.md)
+- 2026-12-21 · [A ramp toe on the paving's edge gets a kerb return that follows its curve](code/2026-12-21-ramp-kerb-return.md)
 - 2026-12-21 · [Stone-armour slabs: loose spacing, still when engaged, grain pinned to the slab](code/2026-12-21-slab-spacing.md)
 - 2026-12-21 · [The scene build runs in slices, and the shader warm-up counts only shown time](code/2026-12-21-sliced-scene-build.md)
 - 2026-12-20 · [Building meshing is made faster, not baked at content-build time](code/2026-12-20-building-mesh-speed.md)

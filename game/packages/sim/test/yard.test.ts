@@ -1,6 +1,6 @@
-// The drill yard (yard.ts): its stations along the path, the charged focus at the rack, and the gate on to the battery.
+// The drill yard (yard.ts): its stations along the path, ending on the plain blade conjured with the limited Sigil.
 import { describe, expect, it } from 'vitest';
-import { BTN, EL, EV, KIND, MAX_SEATS, N_EL, NO_INPUT, T, YARD, YST, YTAG, bindMax, createWorld, hashWorld, markerOf, runeMax, step, yardDone, type PlayerInput, type World } from '../src';
+import { BTN, EL, EV, KIND, MAX_SEATS, N_EL, NO_INPUT, ROUTE, T, YARD, YST, YTAG, bindMax, createWorld, hashWorld, markerOf, runeMax, step, yardDone, type PlayerInput, type World } from '../src';
 import { sparTarget } from '../src/yard';
 
 const NONE: PlayerInput[] = [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT];
@@ -9,7 +9,7 @@ const tagged = (w: World, tag: number) => { const out: number[] = []; for (let i
 const put = (w: World, i: number, id: string, dx = 0, dy = 0) => { const m = markerOf(w.def, id)!; w.bodies.x[i] = m.x + dx; w.bodies.y[i] = m.y + dy; w.bodies.vx[i] = w.bodies.vy[i] = 0; };
 
 describe('the drill yard', () => {
-  it('lays out its straw goblins, the sack and the two sparring soldiers, and you start with no runes', () => {
+  it('lays out its straw goblins, the sack and the two sparring soldiers, and you start with Sigil and no runes', () => {
     const w = createWorld(7, 1, { room: 'yard' });
     run(w, 2);
     expect(tagged(w, YTAG.straw)).toHaveLength(4);
@@ -17,6 +17,7 @@ describe('the drill yard', () => {
     expect(tagged(w, YTAG.mallet)).toHaveLength(1);
     expect(tagged(w, YTAG.bow)).toHaveLength(1);
     for (let e = 1; e <= N_EL; e++) expect(runeMax(w, 0, e)).toBe(0);
+    expect(bindMax(w, 0)).toBe(ROUTE.sigil);
   });
 
   it('counts walking, and the strike lanes once every straw goblin is down; they stand again later', () => {
@@ -55,24 +56,31 @@ describe('the drill yard', () => {
     expect(w.bodies.kind[0]).toBe(KIND.wizard); // fainting, never dying
   });
 
-  it('Use at the rack gives a charged focus: one Fire and one Sigil, no regen; then the gate leads on to the battery', () => {
+  it('ends on the plain blade: Sigil alone, then the Weapon cast, and no gate leads away', () => {
     const w = createWorld(7, 1, { room: 'yard' });
     run(w, 2);
-    put(w, 0, 'gate');
-    run(w, 2);
-    expect(w.mode.leaveTo?.(w)).toBeUndefined(); // no focus yet: the gate waits
     put(w, 0, 'focus');
-    step(w, [{ ...NO_INPUT, buttons: BTN.use }, NO_INPUT, NO_INPUT, NO_INPUT]);
-    expect(w.yard!.focus[0]).toBe(1);
-    expect(w.seats.runes[EL.fire - 1]).toBe(YARD.focusFire);
-    expect(bindMax(w, 0)).toBe(YARD.focusSigil); // the Sigil is a Binding now
-    expect(yardDone(w, YST.focus)).toBe(true);
-    w.seats.runes[EL.fire - 1] = 0;
+    expect(yardDone(w, YST.focus)).toBe(false);
+    step(w, [{ ...NO_INPUT, press0: EL.sigil }, NO_INPUT, NO_INPUT, NO_INPUT]);
+    step(w, [{ ...NO_INPUT, buttons: BTN.weapon }, NO_INPUT, NO_INPUT, NO_INPUT]);
     run(w, 120);
-    expect(w.seats.runes[EL.fire - 1]).toBe(0); // a focus holds a charge: it doesn't refill
-    put(w, 0, 'gate');
+    expect(w.seats.weapon[0]).toBe(EL.sigil);
+    expect(yardDone(w, YST.focus)).toBe(true);
+    expect(w.mode.leaveTo).toBeUndefined();
+  });
+
+  it('keeps Sigil\'s other casts closed: the queue stays and nothing is made', () => {
+    const w = createWorld(7, 1, { room: 'yard' });
     run(w, 2);
-    expect(w.mode.leaveTo?.(w)).toEqual({ room: 'court' });
+    for (const buttons of [BTN.self, BTN.area]) {
+      step(w, [{ ...NO_INPUT, press0: w.seats.queueLen[0] ? 0 : EL.sigil }, NO_INPUT, NO_INPUT, NO_INPUT]);
+      step(w, [{ ...NO_INPUT, buttons, aimX: 128 }, NO_INPUT, NO_INPUT, NO_INPUT]);
+      step(w, NONE);
+      run(w, 60);
+      expect(w.seats.queueLen[0]).toBe(1);
+      expect(w.seats.aura[0]).toBe(0);
+      expect(Array.from(w.devices.type).every((t) => t === 0)).toBe(true);
+    }
   });
 
   it('the hands test sends four straw goblins at whoever stands in its ring a moment, once', () => {

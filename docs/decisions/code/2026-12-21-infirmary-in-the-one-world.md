@@ -13,4 +13,4 @@ topic: Sim and determinism
 
 **Rejected.** Laying the knots at setup: harmless today, but the lesson should not depend on being loaded. Filling Life to `CAMPAIGN.life` outright: it would cut a free-play pool down. Deleting the room: its gates and tools would need new targets.
 
-**Consequences.** The opening has no party until it becomes a campaign area, so the grant has no lasting effect there yet. The court's east gate still leads to the standalone room.
+**Consequences.** The grant raises the party's Life pool, since the opening is on the campaign's route ([route progression](2026-12-21-route-progression.md)). The court's east gate still leads to the standalone room.

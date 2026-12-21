@@ -34,7 +34,8 @@ export * from './replay';
 export { scriptedInput, scriptedReplay } from './script';
 export { ARCHETYPES, ARCH, ATTACK, type Archetype } from './archetypes';
 export { wavePlan, WAVE_TIMES } from './waves';
-export { YARD, YARD_CHECKPOINTS, YS, YST, YTAG, N_YST, yardDone } from './yard';
+export { YARD, YARD_CHECKPOINTS, YS, YST, YTAG, N_YST, yardDone, yardMarker } from './yard';
+export { ROUTE, grantEverything, grantRoute } from './route';
 export {
   INF, INFIRMARY_CHECKPOINTS, atInfirmary, infirmaryScenePrefix, infirmaryWell, lineLit, vineGroups, vineLevels, vineSceneId, wellFree,
 } from './infirmary';

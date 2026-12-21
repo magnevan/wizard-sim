@@ -91,10 +91,10 @@ export function archAt(g: Group, j: number): number {
   return g[g.length - 1][0];
 }
 
-/** Enemies standing, and still to come out of the slots. */
+/** Enemies standing, and still to come out of the slots. The yard's lesson bodies, elsewhere in the one world, aren't the fight's. */
 export function remaining(w: World): number {
   let n = 0;
-  for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) n++;
+  for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy && !w.yard?.tag[i]) n++;
   for (let k = 0; k < MAX_PORTALS; k++) n += w.enc.left[k];
   return n;
 }

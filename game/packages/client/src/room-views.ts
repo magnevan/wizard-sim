@@ -29,12 +29,11 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
   battery: { banner: (k, w, t, viewW) => k.lesson(w, t, viewW) },
   infirmary: { banner: (k, w, t, viewW) => k.prompt(infirmaryPrompt(w, k.seat()), t, viewW) },
   yard: { banner: (k, w, t, viewW) => k.prompt(yardPrompt(w, k.seat()), t, viewW) },
-  // the one world: the infirmary's prompts near its well, else the battery's lesson (it shows nothing before it begins)
+  // the one world: the yard's prompt where its stations are, the infirmary's near its well, else the battery's lesson once it has begun
   opening: {
     banner: (k, w, t, viewW) => {
-      if (atInfirmary(w)) k.prompt(infirmaryPrompt(w, k.seat()), t, viewW);
-      else if (w.battery) k.lesson(w, t, viewW);
-      else k.prompt(undefined, t, viewW);
+      const p = yardPrompt(w, k.seat()) ?? (atInfirmary(w) ? infirmaryPrompt(w, k.seat()) : undefined);
+      if (p || !w.battery) k.prompt(p, t, viewW); else k.lesson(w, t, viewW);
     },
   },
 };

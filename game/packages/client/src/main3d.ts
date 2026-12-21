@@ -129,6 +129,7 @@ async function boot(): Promise<void> {
     if (!(optOn('runes') || benchRunes) || world.mode === runesMode) return;
     runesMode = { ...world.mode, runeMax: (_w, _i, id) => (id > KEYED_EL ? 0 : id === EL.shield ? CASTING.concMax / CASTING.concPerRune : id === EL.sigil ? CASTING.bindings : RUNES.max[elementName(id)]) };
     world.mode = runesMode;
+    if (world.party) world.party.sigilFull[0] = 1; // and a campaign area's limited Sigil
     for (let s = 0; s < MAX_SEATS; s++) if (world.seats.active[s]) devRefillRunes(world, s);
   };
   grantRunes();

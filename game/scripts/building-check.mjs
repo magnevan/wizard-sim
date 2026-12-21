@@ -38,10 +38,10 @@ try {
   await page.waitForFunction('window.__ready === true', { timeout: 180000 });
   const B = (js) => page.evaluate(`(() => { const b = window.__building; return ${js}; })()`);
   const settle = () => new Promise((r) => setTimeout(r, 800));
-  // a click on something the panel redraws under the pointer: the node can be swapped between finding and pressing it ("Node is detached"), so wait for the redraw and press once more
+  // a click inside the inspector panel: its sticky bottom bar (Duplicate / Delete) covers buttons scrolled near the bottom, and puppeteer then presses the bar without an error, so centre the target first; the panel also redraws, which can swap the node between finding and pressing it ("Node is detached"), so wait for the redraw and press once more
   const click = async (sel) => {
     for (let tries = 0; ; tries++) {
-      try { await page.waitForSelector(sel, { timeout: 10000 }); await page.click(sel); return; }
+      try { await page.waitForSelector(sel, { timeout: 10000 }); await page.$eval(sel, (el) => el.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.click(sel); return; }
       catch (e) { if (tries >= 2 || !/detached|not clickable|not visible/i.test(String(e))) throw e; await settle(); }
     }
   };

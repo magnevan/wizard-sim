@@ -34,7 +34,7 @@ Flat +X% damage as the main axis.
 
 ## In the build
 
-The battery grants Fire to the party. Campaign checkpoints carry the party's unlocked pools. See [Current state](../current-state.md#rooms). Survive's power-ups last for the run. [Survive design notes](../explorations/2026-11-05-survive-mode.md)
+The battery grants Fire to the party. Campaign checkpoints carry the party's unlocked pools. See [Current state](../current-state/rooms.md). Survive's power-ups last for the run. [Survive design notes](../explorations/2026-11-05-survive-mode.md)
 
 ## Campaign design notes (2026-11-08)
 From `../explorations/2026-11-07-world-and-progression.md`, rounds 1 and 2:

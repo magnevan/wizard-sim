@@ -1,0 +1,74 @@
+# Commands and scripts
+
+Part of the [game README](../README.md). Every npm script and one-off script, run from `game/`.
+
+```sh
+cd game
+npm install
+npm run dev            # http://localhost:5187: the dev landing page (scenarios, lab links); http://localhost:5187/#practice or any ?query is the game in 3D (index.html). Hold LMB to walk, QWER ASDFG elements, RMB to Force cast, Esc to clear (empty queue: the menu); ?runes=1 gives runes in the court
+npm run dev:lan        # the same, reachable from other machines on the network (for a second player)
+npm run check          # typecheck all packages + every test (sim determinism, rules sync, purity)
+npm run check:browser  # build, then run the golden replay in headless Chrome; its hash must match node's
+npm run check:net      # build, then two headless pages host, join and play a co-op match, then over a
+                       # simulated slow link, then one reloads and rejoins (BroadcastChannel); on the real GPU (--gpu), so it needs one
+npm run check:net:headless  # the same check with the 3D view never drawn (?norender=1): no GPU, software GL, about a minute after
+                       # the build; every PR runs it (.github/workflows/net-check.yml)
+npm run check:menu     # build, then the Esc menu in headless Chrome: Esc opens / pauses / clears / closes, hosting and
+                       # switching the scenario from the keyboard; screenshots in shots/ (--out dir)
+npm run check:report   # build, then the F8 report box in headless Chrome (in the infirmary): it pauses, typing stays in it (from the first key, while it loads), Enter opens the issue
+npm run servers        # the local game servers across all worktrees: port, worktree, clients; kill and start (tools/servers/)
+npm run check:sound    # build, then in headless Chrome: every sound of the Sound Gallery rendered offline through the game's audio graph (none
+                       # silent or clipping, the variations really differ), then the game: sound starts on input, clips load, voices play,
+                       # volumes persist, it runs with ?sound=0 and with no Web Audio; levels and screenshots in shots/
+npm run audio:bank     # after changing content/audio: cuts and tunes the sample bank with local ffmpeg
+npm run sound-gallery  # after changing the audio code or the bank: rebuilds tools/sound-gallery/engine.js and bank.js
+npm run check:webrtc   # the same as check:net over real WebRTC (needs internet: PeerJS's public signalling server)
+npm run check:net3d    # the same as check:net (kept as a name)
+npm run shot:3d        # headless shots of the 3D game (scripts/play3d-shot.mjs: ?shot= scenes)
+npm run film:walks -- --gpu   # the opening's grey walk as walked: a frame every ~22 u along each of the seven walks (scripts/walk-film.mjs; --only S,A; shots/walk-film)
+npm run film:walks -- --warm --only S --frames 3-5   # the same through the warm render server: the room stays loaded between runs (Renders, below)
+npm run render:serve   # that server by hand (scripts/render-server.mjs; film:walks --warm starts it for you)
+npm run clip:fade -- shots/fade.mp4 --from -60,-49 --to -125,-49 --gpu   # two wizards walking a line, to judge what fades out of their way (scripts/fade-clip.mjs)
+npm run shot:route -- --room court --spots spots.json   # play-size shots along a place's journey, for the flow critic (after
+                       # npm run build; spots from tools/place-plans/journey_spots.py --room; scripts/route-shots.mjs's head)
+node scripts/foliage-shot.mjs out.png --q "floor=cobble"   # (--frames 60 --dt 0.1 films the wind) the foliage lab (foliage.html: plants grown in code, world/foliage.ts) from a dev server on port 5197
+npm run shot:lab -- out 32,26 --query "layout=patch-b"   # a lab page (--page kit3d, the default) from the dev server, one shot per x,y (shots/lab)
+npm run fx-sheet -- "fire,fire,fire,fire,fire/place" --t 0.1,1.5,4   # a 3D effect frozen at each moment, one labelled sheet per job (shots/fx;
+                       # several jobs, --off floor.gas, --clip 3 for an mp4 and its frame sheet, --tiles; scripts/fx-sheet.mjs's head)
+npm run fx-serve       # keep its lab server up (port 5199, HMR off), so each fx-sheet run takes seconds
+npm run probe -- tools/example.probe.ts   # a quick sim probe with console.log shown (any *.probe.ts; vitest.probe.config.ts)
+npm run edit-replace -- edits.json        # exact old -> new edits from a JSON list, all or none (scripts/edit-replace.mjs)
+npm run move-decls -- a.ts b.ts X,Y       # move top-level declarations between modules, fixing every import (scripts/move-decls.mjs)
+npm run fps:lab -- 10  # a lab page's frame rate on the real GPU, headed Chrome (--page, --query); the page must animate and walk on WASD
+npm run preview        # serve the last build (vite preview)
+npm run artifact       # build + package artifact/ for a claude.ai link
+npm run sync-rules     # after a rules change in tools/spell-atlas/rules-d.js
+npm run content:build  # after editing the maps (content/maps, LDtk): compile them into packages/sim/src/rooms.gen.ts
+npm run content:check  # the maps: LDtk schema, references, spawns clear of rock and reachable, rooms.gen.ts up to date
+                       # (npm run check runs it too, as a test)
+npm run content -- list                        # each room: size, hash, rock walls, entities
+npm run content -- grid survive [--entities]   # a room's Terrain layer as text rows ('.' floor, '#' rock)
+npm run content -- grid survive --write f.txt  # write edited rows back into the level file ('-' for stdin)
+npm run audit          # inert additions in play: every queue of up to 3 runes cast every way, an added element
+                       # that changes nothing is listed -> tools/audit-report.json (the Atlas audits check the rules text)
+npm run scaling        # rune scaling: every form x cast at 1-5 runes, and every second rune -> tools/scaling-report.json
+npm run balance        # the balance harness: measures every common spell and bot wave runs -> tools/balance-report.json
+npm run balance:weapons # every weapon's Strike, Heavy and Sweep spammed vs the same element's spell, 10 s and 30 s -> tools/weapon-dps-report.json
+npm run perf:3d        # build, then the 3D page's weight (scripts/perf3d.mjs; --gpu for the real GPU): draw calls, triangles,
+                       # frame ms, first-load MB, time to the built scene, dist/ MB, and a shot -> shots/port-3d/weight/
+npm run frame-cost -- district opening   # what a frame costs at fixed spots of a room on the real GPU (scripts/frame-cost.mjs): nodes
+                       # walked and updated, draw calls, triangles, script ms, frame ms, fps -> shots/frame-cost/<room>.json;
+                       # --shots saves each spot's picture; npm run check:frame-cost holds the counts to
+                       # scripts/frame-cost.budget.json (SwiftShader, as CI runs it), per category too; --write sets new budgets;
+                       # --by-category prints each spot's categories; --cost measures each category's ms there (real GPU, ~1 min a spot)
+                       # --walks S,A,B --paths p.json: the spots are the walks' points (walk_check.py --paths), not held to budgets;
+                       # --skip A-07,... leaves some out, --cost-at S-06,... measures --cost at only those
+npm run fade-cost -- --soft --out a.json   # the camera fader's own ms a frame at the opening's pins (scripts/fade-cost.mjs, needs
+                       # npm run build) and what it fades there: run before and after a fader change, compare the files
+npm run profile -- court-horde --warm   # play a benchmark (bench/) on the real GPU, profiled: where each frame's ms go
+                       # -> shots/profile/<bench>/<label>.json + .html; --cpuprof, --trace, --compare a.json b.json (Profiling, below)
+```
+
+One-off scripts with no npm entry (run after `npm run build`; each prints its usage in its first lines):
+- **Clips:** `node scripts/clip-paths.mjs <file.glb> [clip]` prints where a clip moves the hands, chest and hips in the body's own frame (forward, up, side; the chest's turn; which way the right hand travels), to check that a bought clip does what its prompt said before it goes in.
+- **Performance:** `perf-sim` (sim timing in node), `gpu-info` (which GPU a `--gpu` perf run used).

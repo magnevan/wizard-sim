@@ -17,7 +17,7 @@
  */
 import { TEAMS } from './art/px';
 import {
-  DT, KEYED_EL, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, RUNES, elementName, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, devRefillRunes, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step,
+  DT, KEYED_EL, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, RUNES, elementName, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, devRefillRunes, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workTake,
   type Mode, type PartyState, type PlayerInput, type Room, type World,
 } from '@wizard-sim/sim';
 import { PadSeats } from './gamepad';
@@ -40,6 +40,7 @@ import { VIEW_H } from './view3d/camera3d';
 import { sceneOf } from './view3d/kit-scene';
 import { weatherControls } from './world/weather';
 import { prof } from './profiler';
+import { installRayCount } from './view3d/ray-count';
 import type { BenchFile, BenchOptions, BenchRecorder } from './bench';
 import { BUILD_COMMIT, SIM_BUILD } from './build-id';
 import { meanPm, onInRun, RUN_FRAMES, RUNS, SKIP } from './cost-measure';
@@ -52,6 +53,7 @@ if (start.ally) seedOpt('ally', '1');
 const hud = document.getElementById('hud')!;
 
 async function boot(): Promise<void> {
+  installRayCount();
   const jsAt = performance.now();
   const scripts = performance.getEntriesByType('resource').filter((e) => (e as PerformanceResourceTiming).initiatorType === 'script' || /\.(js|ts)(\?|$)/.test(e.name));
   loadTiming.boot(jsAt, jsAt - Math.min(jsAt, scripts.reduce((a, e) => Math.max(a, (e as PerformanceResourceTiming).responseEnd), 0)));
@@ -165,6 +167,7 @@ async function boot(): Promise<void> {
     recording: () => benchRec?.ticks ?? null,
     census: () => view.census(),
     draws: () => view.drawCount,
+    work: () => lastWork,
     switches: () => view.switches,
     spot: () => ({ room: world.def.id, at: partyMid() }),
     build: `${BUILD_COMMIT} ${SIM_BUILD}`,
@@ -323,8 +326,11 @@ async function boot(): Promise<void> {
     prof.end();
     checkLeave();
     prof.count('sim steps', 1, true);
+    workAdd('sim steps', 1);
   };
 
+  /** The work counters of the frame just drawn (the F7 Census tab's work section). */
+  let lastWork: Record<string, number> = {};
   let acc = 0;
   let last = performance.now();
   const netSteps = (now: number) => {
@@ -385,6 +391,7 @@ async function boot(): Promise<void> {
         if (mem) prof.count('heap MB', mem.usedJSHeapSize / 1048576);
       }
       prof.frameEnd();
+      lastWork = workTake();
       profile?.frame(now);
       perf.frame.push(performance.now() - now); perf.render.push(view.renderMs);
       fps.frame(now, performance.now() - now);
@@ -458,6 +465,9 @@ async function boot(): Promise<void> {
     world, loads: loadTiming.loads, get recorder() { return recorder; }, tune, tools, stats, view, menu, audio, get net() { return net; }, perf, switchScenario, startWave: (n: number) => devStartWave(world, n, 1),
     // scripts/frame-cost.mjs --cost measures as the F7 panel's Measure cost does
     costMeasure: { meanPm, onInRun, RUNS, RUN_FRAMES, SKIP },
+    // scripts/frame-cost.mjs counts the work of n sim steps with nobody pressing anything (the world is put back after)
+    workTake,
+    step: (n: number) => { const s = snapshot(world); for (let i = 0; i < n; i++) runStep(); restore(world, s); },
   };
 }
 

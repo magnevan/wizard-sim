@@ -23,6 +23,11 @@
 // that adds foliage nodes says so by name), or when over 2% of its walked nodes have no category. --write sets the
 // budgets to what was measured plus a fifth (a category's: plus a fifth or 20, whichever is more). The times are
 // this machine's, now: say what else was running when quoting one. --soft draws with SwiftShader (the counts only: CI).
+// work   counters of what passes touch (sim/src/work.ts; decisions code/2026-12-21-perf-work-gate), at each spot: ten sim
+//        steps with no input (per tick) and ten drawn frames each asking for the ground under the screen's middle (per
+//        frame): 'ray tris <aim|height|fader|other>' (triangles raycasts test), 'surface cells', ... They are exact and
+//        the same on every run, so --check fails any over budget[room][spot].work by name, a counter the budget lacks
+//        counts as 0, and --write sets them to the count plus a tenth (or 10).
 // --shots saves each spot's picture beside the numbers (<room>-<spot>.png), to compare before and after a change.
 // --walks: the spots are instead the points of those walks (sim u, named <walk>-<nn>), from a paths file that
 // tools/opening-paper-map/walk_check.py --paths wrote (scripts/walk-film.mjs keeps one in its out dir); --skip leaves
@@ -44,6 +49,8 @@ const STATIONS = {
 };
 const COUNTS = ['walked', 'updated', 'calls', 'tris'];
 /** A budget over a measured count: a fifth more, rounded up to tens; a category's at least 20 more, so small ones don't flap. */
+/** A work budget over a measured counter (exact counts): a tenth more, or 10 more, whichever is more. */
+const workRoom = (v) => Math.ceil(Math.max(v * 1.1, v + 10));
 const headroom = (v, floor = 0) => Math.ceil(Math.max(v * 1.2, v + floor) / 10) * 10;
 /** The most of the walked nodes that may have no category (--check). */
 const OTHER_SHARE = 0.02;
@@ -110,6 +117,11 @@ try {
       if (check && b) for (const k of COUNTS) if (r[k] > b[k]) { failed++; console.log(`  OVER BUDGET: ${k} ${r[k]} > ${b[k]}`); }
       if (check && !b) console.log('  (no budget for this spot: --write sets one)');
       if (check && b && !b.byCategory) console.log('  (no category budgets for this spot: --write sets them)');
+      printWork(r.work);
+      if (check && b && !b.work) console.log('  (no work budgets for this spot: --write sets them)');
+      if (check && b?.work) {
+        for (const [k, v] of Object.entries(r.work)) if (v > (b.work[k] ?? 0)) { failed++; console.log(`  OVER BUDGET: work '${k}' ${v} > ${b.work[k] ?? 0}`); }
+      }
       if (check && b?.byCategory) for (const [cat, row] of Object.entries(r.byCategory)) {
         const bc = b.byCategory[cat] ?? { walked: 0, updated: 0, calls: 0, tris: 0 };
         for (const k of COUNTS) if (row[k] > bc[k]) { failed++; console.log(`  OVER BUDGET: ${cat} ${k} ${row[k]} > ${bc[k]}`); }
@@ -119,6 +131,7 @@ try {
       const other = r.byCategory.other.walked;
       if (check && other > OTHER_SHARE * r.walked) { failed++; console.log(`  UNTAGGED: ${other} of ${r.walked} walked nodes are 'other' (over ${OTHER_SHARE * 100}%): tag their builder (census.ts tag)`); }
       if (write) (budget[room] ??= {})[name] = {
+        work: Object.fromEntries(Object.entries(r.work).map(([k, v]) => [k, workRoom(v)])),
         ...Object.fromEntries(COUNTS.map((k) => [k, headroom(r[k])])),
         byCategory: Object.fromEntries(Object.entries(r.byCategory).map(([cat, row]) => [cat, Object.fromEntries(COUNTS.map((k) => [k, headroom(row[k], 20)]))])),
       };
@@ -128,6 +141,11 @@ try {
 } finally { stop(); }
 if (write) { writeFileSync(BUDGET, `${JSON.stringify(budget, null, 2)}\n`); console.log(`\nbudgets written: ${BUDGET}`); }
 if (failed) { console.log(`\n${failed} count(s) over budget (scripts/frame-cost.budget.json; docs/decisions/code/2026-12-16-frame-cost-by-map-size.md says what each count means and what to do)`); process.exit(1); }
+
+/** A spot's work counters on one line each way: per frame (client) or per tick (sim; '/tick' ones too). */
+function printWork(work) {
+  console.log(`  work: ${Object.entries(work).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);
+}
 
 /** A spot's categories: the counts, and the costs when measured. */
 function printCategories(r) {
@@ -206,7 +224,28 @@ function measure([x, y], shotAt, timed, first, sim) {
       cpu.sort((a, b) => a - b); runs.sort((a, b) => a - b);
       Object.assign(r, { cpuMs: +cpu[15].toFixed(2), frameMs: +runs[0].toFixed(2), frameMsMedian: +runs[2].toFixed(2) });
     }
+    r.work = workOf(W, v, w);
     v.draw(w, 0, performance.now());
     return r;
+  }
+
+  /**
+   * In the page, at a spot: the work counters (sim/src/work.ts) of ten sim steps with nobody pressing anything
+   * (per tick) and of ten drawn frames, each asking for the ground under the screen's middle once (per frame). The
+   * cursor moves a little each frame so the ground lookup's memo doesn't skip its ray. A counter both phases add to (the sim
+   * steps' own aim ray) keeps its name for the frames and is '<name> /tick' for the ticks. Counts are exact: the same on every run.
+   */
+  function workOf(W, v, w) {
+    const N = 10, out = {};
+    W.workTake();
+    W.step(N);
+    const ticks = W.workTake();
+    delete ticks['sim steps'];
+    const cx = v.canvas.clientWidth / 2, cy = v.canvas.clientHeight / 2;
+    for (let i = 0; i < N; i++) { v.camera.screenToWorld(cx + 0.37 * (i + 1), cy + 0.21 * (i + 1)); v.draw(w, 0, performance.now()); }
+    const frames = W.workTake();
+    for (const [k, n] of Object.entries(frames)) out[k] = Math.round(n / N);
+    for (const [k, n] of Object.entries(ticks)) out[k in frames ? k + ' /tick' : k] = Math.round(n / N);
+    return out;
   }
 }

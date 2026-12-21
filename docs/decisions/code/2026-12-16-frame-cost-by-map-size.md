@@ -34,6 +34,8 @@ The pictures at the six spots match but for the drifting cloud shade.
 
 **When a count goes over budget.** `walked` or `updated`: something visible and unfrozen was added per piece of the map. Batch it, or park and freeze it if it never moves. Triangles or calls at a spot: look at what the spot draws (the shadow pass counts too). If the growth is meant, `npm run frame-cost -- district opening --write` sets new budgets (measured plus a fifth) and the diff shows the reviewer what grew.
 
+**A work counter over budget** (`work` in the budget file: `ray tris aim`, `surface cells`, ...): a pass touched more than it did, and per-frame and per-tick work must not grow with the map. Find the pass the name points at and size it by what is near the party; `code/2026-12-21-perf-work-gate` says what each counter counts and how the gate holds them (their budgets are exact counts plus a tenth).
+
 **Rejected.**
 - Turning off `scene.matrixWorldAutoUpdate` and updating the moving roots by hand: anything forgotten freezes silently. Freezing per parked piece is local, and a parked piece is one whose batch would not follow a move anyway.
 - Taking parked pieces out of the scene graph: `kit.children` is the list of pieces for raycasts, fading and the height lookups.

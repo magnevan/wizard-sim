@@ -12,6 +12,7 @@
  * why: code/2026-12-19-fade-ray-index
  */
 import * as THREE from 'three';
+import { workAdd } from '@wizard-sim/sim';
 
 /** Triangles a leaf holds at most. */
 const LEAF = 8;
@@ -79,6 +80,7 @@ export class RayIndex {
     const ox = ray.origin.x, oy = ray.origin.y, oz = ray.origin.z, dx = ray.direction.x, dy = ray.direction.y, dz = ray.direction.z;
     stack.length = 0;
     stack.push(0);
+    let tested = 0;
     while (stack.length) {
       const id = stack.pop()!;
       if (!this.meetsBox(id, ox, oy, oz, dx, dy, dz, len)) continue;
@@ -88,10 +90,12 @@ export class RayIndex {
       for (let i = this.start[id], e = i + this.len[id]; i < e; i++) {
         const t = this.order[i], f = typeof facing === 'number' ? facing : facing[t];
         va.fromArray(pos as number[], this.corner(t, 0) * 3); vb.fromArray(pos as number[], this.corner(t, 1) * 3); vc.fromArray(pos as number[], this.corner(t, 2) * 3);
+        tested++;
         const got = f === 2 ? ray.intersectTriangle(vc, vb, va, true, hit) : ray.intersectTriangle(va, vb, vc, f === 0, hit);
-        if (got && (accept ? accept(hit) : ray.origin.distanceTo(hit) <= len)) return true;
+        if (got && (accept ? accept(hit) : ray.origin.distanceTo(hit) <= len)) { workAdd('ray tris fader', tested); return true; }
       }
     }
+    workAdd('ray tris fader', tested);
     return false;
   }
 

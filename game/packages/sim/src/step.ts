@@ -13,6 +13,7 @@ import { collide, fixedBody, tickHealth } from './body-ticks';
 import { onIce, tickSurfaces } from './surfaces';
 import { tickMissiles } from './missiles';
 import { tickZones } from './zones';
+import { workAdd } from './work';
 import { tickDeaths, tickEnemies } from './enemies';
 import { tickDirector } from './director';
 import { tickNav } from './nav';
@@ -56,6 +57,7 @@ export function step(w: World, inputs: readonly PlayerInput[]): void {
   tickNav(w);
   tickEnemies(w);
 
+  workAdd('move bodies', b.kind.length);
   // Everyone moves: own velocity plus knockback (which decays). Frozen bodies are held in place.
   for (let i = 0; i < b.kind.length; i++) {
     if (b.kind[i] === KIND.none) continue;

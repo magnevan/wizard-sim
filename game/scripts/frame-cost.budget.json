@@ -78,6 +78,17 @@
           "calls": 30,
           "tris": 30
         }
+      },
+      "work": {
+        "ray tris aim": 19268,
+        "surface grid cells": 15559,
+        "standin surface cells": 10,
+        "ray tris fader": 4238,
+        "ray tris aim /tick": 1867,
+        "move bodies": 106,
+        "zone slots": 74,
+        "surface cells": 1529599,
+        "surface bodies": 106
       }
     },
     "court": {
@@ -158,6 +169,16 @@
           "calls": 30,
           "tris": 30
         }
+      },
+      "work": {
+        "ray tris aim": 11742,
+        "surface grid cells": 15559,
+        "standin surface cells": 10,
+        "ray tris aim /tick": 1174,
+        "move bodies": 106,
+        "zone slots": 74,
+        "surface cells": 1529599,
+        "surface bodies": 106
       }
     },
     "gorge": {
@@ -238,6 +259,17 @@
           "calls": 30,
           "tris": 30
         }
+      },
+      "work": {
+        "ray tris aim": 18582,
+        "surface grid cells": 15559,
+        "standin surface cells": 10,
+        "ray tris fader": 152,
+        "ray tris aim /tick": 1858,
+        "move bodies": 106,
+        "zone slots": 74,
+        "surface cells": 1529599,
+        "surface bodies": 106
       }
     },
     "cliff": {
@@ -318,6 +350,17 @@
           "calls": 30,
           "tris": 30
         }
+      },
+      "work": {
+        "ray tris aim": 11601,
+        "surface grid cells": 15559,
+        "standin surface cells": 10,
+        "ray tris fader": 4726,
+        "ray tris aim /tick": 1132,
+        "move bodies": 106,
+        "zone slots": 74,
+        "surface cells": 1529599,
+        "surface bodies": 106
       }
     },
     "infirmary bend": {
@@ -398,6 +441,17 @@
           "calls": 30,
           "tris": 30
         }
+      },
+      "work": {
+        "ray tris aim": 19092,
+        "surface grid cells": 15559,
+        "standin surface cells": 10,
+        "ray tris fader": 330,
+        "ray tris aim /tick": 1951,
+        "move bodies": 106,
+        "zone slots": 74,
+        "surface cells": 1529599,
+        "surface bodies": 106
       }
     },
     "harbor stair": {
@@ -478,6 +532,16 @@
           "calls": 30,
           "tris": 30
         }
+      },
+      "work": {
+        "ray tris aim": 12345,
+        "surface grid cells": 15559,
+        "standin surface cells": 10,
+        "ray tris aim /tick": 1828,
+        "move bodies": 106,
+        "zone slots": 74,
+        "surface cells": 1529599,
+        "surface bodies": 106
       }
     }
   },
@@ -560,6 +624,16 @@
           "calls": 30,
           "tris": 30
         }
+      },
+      "work": {
+        "ray tris aim": 17001,
+        "surface grid cells": 15559,
+        "standin surface cells": 10,
+        "ray tris aim /tick": 1625,
+        "move bodies": 106,
+        "zone slots": 74,
+        "surface cells": 1529599,
+        "surface bodies": 106
       }
     },
     "main gate": {
@@ -640,6 +714,17 @@
           "calls": 30,
           "tris": 30
         }
+      },
+      "work": {
+        "ray tris aim": 10497,
+        "surface grid cells": 15559,
+        "standin surface cells": 10,
+        "ray tris fader": 401,
+        "ray tris aim /tick": 1725,
+        "move bodies": 106,
+        "zone slots": 74,
+        "surface cells": 1529599,
+        "surface bodies": 106
       }
     },
     "road": {
@@ -720,6 +805,16 @@
           "calls": 30,
           "tris": 30
         }
+      },
+      "work": {
+        "ray tris aim": 11611,
+        "surface grid cells": 15559,
+        "standin surface cells": 10,
+        "ray tris aim /tick": 994,
+        "move bodies": 106,
+        "zone slots": 74,
+        "surface cells": 1529599,
+        "surface bodies": 106
       }
     },
     "battery": {
@@ -800,6 +895,16 @@
           "calls": 30,
           "tris": 30
         }
+      },
+      "work": {
+        "ray tris aim": 15404,
+        "surface grid cells": 15559,
+        "standin surface cells": 10,
+        "ray tris aim /tick": 1544,
+        "move bodies": 106,
+        "zone slots": 74,
+        "surface cells": 1529599,
+        "surface bodies": 106
       }
     },
     "drill yard": {
@@ -880,6 +985,16 @@
           "calls": 30,
           "tris": 30
         }
+      },
+      "work": {
+        "ray tris aim": 17002,
+        "surface grid cells": 15559,
+        "standin surface cells": 10,
+        "ray tris aim /tick": 1747,
+        "move bodies": 106,
+        "zone slots": 74,
+        "surface cells": 1529599,
+        "surface bodies": 106
       }
     }
   }

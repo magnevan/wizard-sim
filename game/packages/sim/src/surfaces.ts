@@ -7,6 +7,7 @@ import { addChill, drench, ignite, tryFreeze } from './hit';
 import { ARCHETYPES } from './archetypes';
 import { warm } from './guards';
 import { possessed } from './possess';
+import { workAdd } from './work';
 import { KIND, MAX_SEATS, SURF, alive, type World } from './world';
 
 /** The surface cell under (x, y) in this world's grid, or -1 off the floor. */
@@ -43,6 +44,8 @@ export const surfAt = (w: World, x: number, y: number): number => { const c = ce
 
 export function tickSurfaces(w: World): void {
   const s = w.surf, b = w.bodies;
+  workAdd('surface cells', s.kind.length);
+  workAdd('surface bodies', b.kind.length);
   for (let c = 0; c < s.kind.length; c++) if (s.kind[c] && --s.life[c] <= 0) s.kind[c] = SURF.none;
   for (let i = 0; i < b.kind.length; i++) {
     if (!alive(w, i) || possessed(w, i)) continue;

@@ -14,6 +14,7 @@ export * from './config';
 export * from './elements';
 export * from './input';
 export * from './rng';
+export { workAdd, workTake, rayTag, rayTagNow } from './work';
 export * from './trig';
 export * from './state';
 export { compile, imbueHalf, imbueLine, imbueReach, imbueStretch, WALL, type SpellSpec, type Shape, type Mod } from './compile';

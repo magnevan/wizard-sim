@@ -3,8 +3,8 @@
  * (no press is ever lost between ticks); held buttons are sampled. Gamepads are gamepad.ts.
  *
  * Bindings follow the skeleton and the Atlas: hold LMB to walk toward the cursor; RMB Force (hold to
- * channel or charge); Shift+RMB Place (drag to draw); Space Self; Shift+LMB Weapon (the burst on release, the ring aimed
- * at yourself); X Use;
+ * channel or charge); Shift+LMB Place (drag to draw); Space Self; Shift+RMB Weapon (the burst on release, the ring aimed
+ * at yourself); X Use. A Place drag stays a Place until its button is released, whatever Shift does meanwhile;
  * element keys from rune-keys.ts (Q W E R / A S D F G by default, swappable in the menu); Esc clears the queue. With an empty queue Esc
  * opens the menu instead: menu.ts catches that press before it gets here (menu-nav.ts escAction).
  */
@@ -58,10 +58,10 @@ export class KeyboardMouse {
   private sync(e: PointerEvent): void {
     const now = e.buttons & 3, down = now & ~this.mouse, up = this.mouse & ~now;
     this.mouse = now;
-    if (down & 1) { if (e.shiftKey) this.held |= BTN.weapon; else this.walking = true; }
-    if (down & 2) this.held |= e.shiftKey ? BTN.area : BTN.force;
-    if (up & 1) { this.walking = false; this.held &= ~BTN.weapon; }
-    if (up & 2) this.held &= ~(BTN.force | BTN.area);
+    if (down & 1) { if (e.shiftKey) this.held |= BTN.area; else this.walking = true; }
+    if (down & 2) this.held |= e.shiftKey ? BTN.weapon : BTN.force;
+    if (up & 1) { this.walking = false; this.held &= ~BTN.area; }
+    if (up & 2) this.held &= ~(BTN.force | BTN.weapon);
   }
 
   /** The input for the next tick for the wizard in `seat`. */

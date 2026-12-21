@@ -727,7 +727,7 @@ describe('Sigil', () => {
     expect(w.seats.weaponUses[0]).toBe(uses - 1);
   });
 
-  it('your hands: a held RMB is a Heavy (harder, 2 uses), Shift+RMB a full-circle Sweep (2 uses)', () => {
+  it('your hands: a held RMB is a Heavy (harder, 2 uses), Shift+LMB a full-circle Sweep (2 uses)', () => {
     const dealt: number[] = [];
     for (const hold of [1, 80]) { // 80: a full charge (the maul's Heavy snaps to its stage, ARMS.chargeStage2)
       const { w, d, dummy } = arena();
@@ -754,7 +754,7 @@ describe('Sigil', () => {
     expect(w.bodies.hp[t]).toBeLessThan(400);
   });
 
-  it('your hands: Shift+LMB with nothing queued hops you backwards', () => {
+  it('your hands: Shift+RMB with nothing queued hops you backwards', () => {
     const { w, d } = arena();
     d.aimAt(5, 0).cast(BTN.weapon, 1, 30);
     expect(w.bodies.x[0]).toBeLessThan(-0.8);

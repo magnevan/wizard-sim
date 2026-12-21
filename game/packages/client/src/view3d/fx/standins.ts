@@ -555,7 +555,7 @@ export class Standins {
 
   private previews(w: World, f: StandinFrame, at: (i: number) => [number, number]): void {
     const s = w.seats, B = this.batch, t = f.t;
-    // every seat's held imbued burst (Shift+LMB held): its ring on yourself, else its cone or line toward the aim
+    // every seat's held imbued burst (Shift+RMB held): its ring on yourself, else its cone or line toward the aim
     for (let i = 0; i < MAX_SEATS; i++) {
       if (!s.active[i] || !s.weaponArm[i] || !(s.prevButtons[i] & BTN.weapon) || !s.queueLen[i] || s.phase[i] !== PHASE.idle) continue;
       const d = Math.hypot(s.aimX[i], s.aimY[i]), onMe = d <= SHAPES.selfAim || (possessed(w, i) && w.mode.possession!.fullRing);

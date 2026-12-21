@@ -205,7 +205,7 @@ function turretGap(w: World, k: number): number {
 
 // ---- casting -----------------------------------------------------------------------------------
 
-export const STRUCTURE_SHAPES: readonly string[] = ['wave', 'ring', 'arcwall', 'drawnwall', 'ward', 'guard', 'turret', 'orbitals', 'motes', 'glyph', 'lineglyph', 'wand', 'weapon', 'aura'];
+export const STRUCTURE_SHAPES: readonly string[] = ['wave', 'ring', 'arcwall', 'drawnwall', 'ward', 'guard', 'turret', 'orbitals', 'motes', 'glyph', 'lineglyph', 'weapon', 'aura'];
 
 /** Raises a structure. (tx, ty) is the clamped cursor; (hx, hy) where a Place drag started. */
 export function castStructure(w: World, src: number, spec: SpellSpec, face: number, tx: number, ty: number, hx: number, hy: number, on = src): void {
@@ -239,9 +239,9 @@ export function castStructure(w: World, src: number, spec: SpellSpec, face: numb
       if (k >= 0) { w.devices.timer[k] = T(STRUCT.glyphArm); w.devices.charges[k] = Math.max(1, runesIn(w.devices.els, k)); }
       break;
     }
-    case 'wand': s.wand[src] = 1; s.weapon[src] = 0; s.wandBorn[src] = w.clock[0]; break;
     case 'weapon': {
-      s.wand[src] = 0; s.weapon[src] = spec.sub; s.wandBorn[src] = w.clock[0]; // Ice conjures the Ice bow (hands.ts)
+      // Ice conjures the Ice bow (hands.ts); Sigil alone the plain blade, which shapes your spells once the technique is unlocked
+      s.wand[src] = spec.sub === EL.sigil && w.mode.shaping ? 1 : 0; s.weapon[src] = spec.sub; s.wandBorn[src] = w.clock[0];
       s.weaponEls.set(restCounts(spec), src * N_EL); s.weaponUses[src] = STRUCT.weaponUses;
       break;
     }
@@ -279,7 +279,7 @@ export function needsBinding(w: World, seat: number, spec: SpellSpec): boolean {
     case 'glyph': case 'lineglyph': return true;
     case 'orbitals': for (let k = 0; k < MAX_DEVICES; k++) if (dv.type[k] === DEVICE.orbital && dv.owner[k] === seat) return false; return true;
     case 'motes': return s.motes[seat] <= 0;
-    case 'wand': case 'weapon': return !s.weapon[seat] && !s.wand[seat];
+    case 'weapon': return !s.weapon[seat] && !s.wand[seat];
     case 'ring': case 'arcwall': case 'drawnwall': return spec.wall === WALL.rock || spec.wall === WALL.ice; // a wall of stuff holds one while it stands
     case 'ward': return !!spec.counts[EL.earth - 1] && s.ward[seat] !== WARD.stone; // stone armour; pass the wearer's seat
     case 'guard': return !s.guard[seat]; // a new guard replaces the one held
@@ -600,25 +600,20 @@ export function tickStructures(w: World): void {
       const d = len(b.x[t] - b.x[i], b.y[t] - b.y[i]);
       if (d > STRUCT.auraRadius + b.r[t]) continue;
       const foe = b.team[t] !== b.team[i];
+      // the damaging auras reach friends too, closer in (STRUCT.auraFriendShare)
+      const harms = foe || d <= STRUCT.auraRadius * STRUCT.auraFriendShare + b.r[t];
       if (life && t === i) { // regeneration is the wearer's alone
         const h = Math.min(STRUCT.regenAura * life, b.maxHp[t] - b.hp[t]); // each half second
         if (h > 0) { b.hp[t] += h; w.events.push({ tick: w.clock[0], kind: 'heal', who: t, src: i, x: b.x[t], y: b.y[t], amount: h, look: EL.life }); }
       }
       if (t === i) continue;
+      if (harms && fire) ignite(w, t, STATUS.burnAura * fire, i, T(1.5)); // each half second: burning at 6 a second a Fire rune while you stay close
+      if (foe && cold) {
+        addChill(w, t, 2.5 * cold);
+        if (!water) tryFreeze(w, t); // Cold on the wet, as in hit.ts; a Mist + Frost aura can't do both
+      }
+      if (harms && ice) spikeStab(w, i, t, ice, water);
       if (foe) {
-        if (fire) ignite(w, t, STATUS.burnAura * fire, i, T(1.5)); // each half second: burning at 6 a second a Fire rune while you stay close
-        if (cold) {
-          addChill(w, t, 2.5 * cold);
-          if (!water) tryFreeze(w, t); // Cold on the wet, as in hit.ts; a Mist + Frost aura can't do both
-        }
-        if (ice) {
-          // The Spike aura: ice spikes stab enemies close by, an Ice hit (its damage, a little chill, and a freeze if
-          // they were already wet). With a Mist aura too, the wet it leaves is hidden from the stab: one aura can't do both.
-          const wet = b.wet[t], soak = b.soak[t];
-          if (water) b.wet[t] = 0;
-          hit(w, t, SPIKE, hitOpts(SPIKE, i, STRUCT.spikeAura * ice));
-          if (water && b.wet[t] === 0) { b.wet[t] = wet; b.soak[t] = soak; }
-        }
         if (water) addSoak(w, t, STATUS.soakPerRune * 0.5 * water); // the mist soaks by its Water, each half second
         if (earth && d < b.r[t] + b.r[i] + 0.3) { const ux = (b.x[t] - b.x[i]) / (d || 1), uy = (b.y[t] - b.y[i]) / (d || 1); addKnock(w, t, ux, uy, 6 * earth); }
       } else if (water) b.burn[t] = 0; // the mist douses burning allies
@@ -626,20 +621,37 @@ export function tickStructures(w: World): void {
   }
 }
 
-/** The Lightning aura's half-second arc: from seat `i` to the enemy in reach, the wettest first, then the nearest. */
+/**
+ * The Spike aura's stab on body `t`: an Ice hit (its damage, a little chill, and a freeze if they were already wet). With a
+ * Mist aura too, the wet it leaves is hidden from the stab: one aura can't do both.
+ */
+function spikeStab(w: World, i: number, t: number, ice: number, water: number): void {
+  const b = w.bodies, wet = b.wet[t], soak = b.soak[t];
+  if (water) b.wet[t] = 0;
+  hit(w, t, SPIKE, hitOpts(SPIKE, i, STRUCT.spikeAura * ice));
+  if (water && b.wet[t] === 0) { b.wet[t] = wet; b.soak[t] = soak; }
+}
+
+/**
+ * The Lightning aura's half-second arcs from seat `i`: one to the enemy in reach, and one to a friend inside the closer
+ * friendly radius (STRUCT.auraFriendShare), each the wettest first, then the nearest.
+ */
 function shockAura(w: World, i: number, n: number): void {
   const b = w.bodies;
-  let best = -1, bw = -1, bd = Infinity;
-  for (let t = 0; t < b.kind.length; t++) {
-    if (!alive(w, t) || b.team[t] === b.team[i] || grounded(w, t)) continue;
-    const d = len(b.x[t] - b.x[i], b.y[t] - b.y[i]);
-    if (d > STRUCT.auraRadius + b.r[t]) continue;
-    if (b.wet[t] > bw || (b.wet[t] === bw && d < bd)) { best = t; bw = b.wet[t]; bd = d; }
+  for (const friend of [false, true]) {
+    const reach = friend ? STRUCT.auraRadius * STRUCT.auraFriendShare : STRUCT.auraRadius;
+    let best = -1, bw = -1, bd = Infinity;
+    for (let t = 0; t < b.kind.length; t++) {
+      if (!alive(w, t) || t === i || (b.team[t] === b.team[i]) !== friend || grounded(w, t)) continue;
+      const d = len(b.x[t] - b.x[i], b.y[t] - b.y[i]);
+      if (d > reach + b.r[t]) continue;
+      if (b.wet[t] > bw || (b.wet[t] === bw && d < bd)) { best = t; bw = b.wet[t]; bd = d; }
+    }
+    if (best < 0) continue;
+    const dx = b.x[best] - b.x[i], dy = b.y[best] - b.y[i], d = len(dx, dy);
+    w.events.push({ tick: w.clock[0], kind: 'zap', who: i, x: b.x[i], y: b.y[i], x2: b.x[best], y2: b.y[best], look: EL.lightning, text: 'aura' });
+    hit(w, best, SHOCK, d > 1e-6 ? hitOpts(SHOCK, i, STRUCT.shockAura * n, dx / d, dy / d) : hitOpts(SHOCK, i, STRUCT.shockAura * n));
   }
-  if (best < 0) return;
-  const dx = b.x[best] - b.x[i], dy = b.y[best] - b.y[i], d = len(dx, dy);
-  w.events.push({ tick: w.clock[0], kind: 'zap', who: i, x: b.x[i], y: b.y[i], x2: b.x[best], y2: b.y[best], look: EL.lightning, text: 'aura' });
-  hit(w, best, SHOCK, d > 1e-6 ? hitOpts(SHOCK, i, STRUCT.shockAura * n, dx / d, dy / d) : hitOpts(SHOCK, i, STRUCT.shockAura * n));
 }
 
 /** Element runes (not Sigil) a device carries: a glyph's charges. */

@@ -33,6 +33,7 @@ const lull = (w: World) => { w.enc.state[0] = PHASE_ENC.lull; w.enc.state[1] = 1
 /** The Sanctum, the Terraces and the practice ground: free play with dummies; waves only when the dev panel starts one. */
 const SANDBOX: Mode = {
   id: 'sandbox',
+  shaping: true,
   setup: (w, opts) => dummies(w, opts),
   director: (w) => tickWaves(w),
 };
@@ -40,6 +41,7 @@ const SANDBOX: Mode = {
 /** Survive: a run of waves, power-ups at the altars between them (survive.ts). */
 const SURVIVE: Mode = {
   id: 'survive',
+  shaping: true,
   state: (w) => { w.run = newRun(); },
   setup: (w) => lull(w),
   press: (w, inputs) => { survivePress(w, inputs); },

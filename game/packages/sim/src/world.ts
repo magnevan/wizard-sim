@@ -165,7 +165,7 @@ export interface Seats {
   wardBy: Int16Array;
   /** Sigil aura: what it carries (9 per seat) and ticks left. */
   auraEls: Uint8Array; aura: Int32Array;
-  /** The sculpting wand: your harm spares allies and your heals spare enemies. */
+  /** 1 on a plain blade conjured with spell shaping unlocked (shapes): your harm spares allies and your heals spare enemies. */
   wand: Uint8Array;
   /** A conjured weapon: its leading element (0 none), payload (9 per seat) and swings left. */
   weapon: Uint8Array; weaponEls: Uint8Array; weaponUses: Int32Array;
@@ -803,6 +803,9 @@ export const isPropWall = (w: World, k: number): boolean => k >= w.def.rock.leng
 export const tickOf = (w: World): number => w.clock[0];
 /** Is body slot i in use (anything that can be hit: a wizard, a dummy, an enemy)? */
 export const alive = (w: World, i: number): boolean => w.bodies.kind[i] !== KIND.none;
+
+/** Does seat i shape its spells: it holds the plain blade conjured with spell shaping unlocked (Mode.shaping)? */
+export const shapes = (w: World, i: number): boolean => w.seats.wand[i] === 1 && w.seats.weapon[i] === EL.sigil && w.seats.weaponUses[i] > 0;
 
 /** Every typed array in the world, in a fixed order. Snapshot, restore and hash all walk this list. */
 export function buffers(w: World): ArrayBufferView[] {

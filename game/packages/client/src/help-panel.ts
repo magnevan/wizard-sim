@@ -1,6 +1,6 @@
 /**
  * The help panel (F1, the "?" button, or D-pad up on a gamepad): it slides out on the right edge and says what your
- * queued runes will do, one row per cast gesture (RMB, Shift+LMB on you, Shift+RMB, Space, Shift+LMB), each with its
+ * queued runes will do, one row per cast gesture (RMB, Shift+RMB on you, Shift+LMB, Space, Shift+RMB), each with its
  * key, the spell's name, its description and the traits its other elements add. With nothing queued it shows your
  * hands' moves for the weapon and guard you hold. Numbers (cost, damage, reach, duration, hold) are behind a switch,
  * off by default (Shift+F1).
@@ -80,7 +80,7 @@ export function parseForce(s: string | null | undefined): Forced | null {
   const t = s.trim();
   if (t.startsWith('hands')) {
     const [, w = '', g = ''] = t.split(':');
-    const weapon = (rules.ALL as readonly string[]).includes(w) ? elementId(w as Element) : 0;
+    const weapon = w === 'wand' ? elementId('sigil') : (rules.ALL as readonly string[]).includes(w) ? elementId(w as Element) : 0;
     const guard = Math.max(0, GUARD_NAME.indexOf(g));
     return { queue: [], hands: { weapon, uses: STRUCT.weaponUses, guard, wand: w === 'wand' } };
   }

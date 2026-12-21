@@ -88,6 +88,11 @@ export interface Mode {
   readonly enemies?: EnemyRules;
   /** A campaign area: its world has a party (world.ts Party), carried in from the last area and out to the next. */
   readonly campaign?: boolean;
+  /**
+   * Spell shaping is unlocked here: a plain blade (Sigil alone, conjured) makes your harm spare allies and your heals spare enemies.
+   * Locked by default; the practice rooms and Survive offer it, and a campaign grants it later. why: code/2026-12-21-spell-pass-d
+   */
+  readonly shaping?: boolean;
   /** Makes the mode's state pools on a new world, before any seat joins (a joining seat reads runeMax). */
   state?(w: World, opts: WorldOpts): void;
   /** Lays the room out once the seats are in: the encounter's first phase, dummies, fixtures. */

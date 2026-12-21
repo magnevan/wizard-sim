@@ -6,7 +6,7 @@
  *
  * - **The Steam ring** (Area; ring sheet 1, the kettle burst): a low wall of steam rolling out from you on the ring's
  *   front, its top boiling up into billows that are left behind as it passes and keep rising and swelling.
- * - **The Steam burst** (Shift+LMB; burst sheet 6, the wall of vapour): the same cut to the aimed fan (the ring and the
+ * - **The Steam burst** (Shift+RMB; burst sheet 6, the wall of vapour): the same cut to the aimed fan (the ring and the
  *   burst share largely one animation; why: code/2026-11-30-steam-casts).
  * - **Scald** (Fire + Water on yourself, which burns you): a burst of scalding steam out of your robes, climbing past the
  *   hat and thinning to wisps (cloud sheet 4 and 5); the burning that follows is body-burn.ts's.

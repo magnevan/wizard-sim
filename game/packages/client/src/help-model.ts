@@ -46,7 +46,7 @@ export interface HandsState {
   uses: number;
   /** Guard index (GUARD in the sim; 0: none). */
   guard: number;
-  /** Holding the sculpting wand (pure Sigil Weapon). */
+  /** Holding the plain blade with spell shaping unlocked: your spells spare allies. */
   wand: boolean;
 }
 
@@ -68,14 +68,14 @@ const K = (mouse: KeyGlyph['mouse'], shift: boolean, note: KeyGlyph['note'], pad
  */
 export const CAST_ROWS: { cast: Cast; keys: KeyGlyph; demo: string }[] = [
   { cast: 'force', keys: K('R', false, '', 'RT'), demo: 'force' },
-  { cast: 'area', keys: K('L', true, 'ON YOU', 'LB+RT'), demo: 'area' },
-  { cast: 'place', keys: K('R', true, '', 'LT'), demo: 'place' },
+  { cast: 'area', keys: K('R', true, 'ON YOU', 'LB+RT'), demo: 'area' },
+  { cast: 'place', keys: K('L', true, '', 'LT'), demo: 'place' },
   { cast: 'self', keys: K(null, false, '', 'RB', true), demo: 'self' },
-  { cast: 'conjure', keys: K('L', true, '', 'LB+RT'), demo: 'weapon' },
+  { cast: 'conjure', keys: K('R', true, '', 'LB+RT'), demo: 'weapon' },
 ];
 
 /** Shield's ring and Sigil's orbitals and motes: Place released on yourself. */
-const RING_MADE = K('R', true, 'ON YOU', 'LT');
+const RING_MADE = K('L', true, 'ON YOU', 'LT');
 
 const ELS = rules.ALL as readonly Element[]; // the nine keyed elements, then Ice
 const EL_ID = (e: Element): number => ELS.indexOf(e) + 1;
@@ -424,6 +424,7 @@ export const WEAPONS: Record<string, WeaponInfo> = {
   cold: { name: 'Frost spear', strike: 'A long, narrow thrust that chills.', heavy: 'A dash that impales, and frozen targets in the way shatter.', specialName: 'Javelin', special: 'Throws the spear, which pins and chills what it hits.' },
   lightning: { name: 'Lightning whip', strike: 'A long lash that shocks.', heavy: 'Lashes one target and chains on to up to 3 more.', specialName: 'Sweep', special: 'Swings all the way round you.' },
   arcane: { name: 'Arcane wand', strike: 'Shoots a light arcane bolt.', heavy: 'Hold to charge a bolt that pierces.', specialName: 'Siphon', special: 'Hold on someone holding magic to strip it into your runes; on nothing, stand rooted while your runes come back faster.', held: true },
+  sigil: { name: 'Plain blade', strike: 'A plain slash: physical only.', heavy: 'Hold, then let go, for a harder, wider blow.', specialName: 'Sweep', special: 'Swings all the way round you.' },
   fire: { name: 'Flame sword', strike: 'A slash that sets the target alight.', heavy: 'Sends a crescent of flame rolling forward, setting alight what it hits.', specialName: 'Sweep', special: 'Swings all the way round you.' },
   earth: { name: 'Stone maul', strike: 'A slow, heavy blow that knocks back.', heavy: 'Splits the ground down one lane and knocks down everyone in it.', specialName: 'Sweep', special: 'Swings all the way round you.' },
   ice: { name: 'Ice bow', strike: 'One quick icicle, the quickest shot of any weapon.', heavy: 'Hold to draw a lance, one big icicle that pierces its whole line and grows as you draw.', specialName: 'Splinter shot', special: 'Fires an icicle at the cursor that bursts into flying shards.' },
@@ -459,18 +460,18 @@ export function handsRows(h: HandsState): HelpRow[] {
       scale: '', stats: [`HIT ${dmg}${els}`, `RECOVERY ${rec}S${uses(1)}`], demo: { els: [], cast: 'strike' } },
     { slot: 'heavy', keys: K('R', false, 'HOLD', 'RT HOLD'), title: 'Heavy', text: W.heavy, tags: [], look,
       scale: '', stats: [`${ARMS.heavyScale}X A STRIKE`, `CHARGE UP TO ${RHYTHM.chargeMax}S${uses(2)}`], demo: { els: [], cast: 'heavy' } },
-    { slot: 'special', keys: K('R', true, W.held ? 'HOLD' : '', W.held ? 'LT HOLD' : 'LT'), title: W.specialName, text: W.special, tags: [], look,
+    { slot: 'special', keys: K('L', true, W.held ? 'HOLD' : '', W.held ? 'LT HOLD' : 'LT'), title: W.specialName, text: W.special, tags: [], look,
       scale: '', stats: [W.held ? `HOLD${h.weapon ? ', 1 USE/S' : ''}` : `${ARMS.sweepScale}X A STRIKE${uses(2)}`], demo: { els: [], cast: W.held ? 'channel' : 'special' } },
     G && twoHanded(h.weapon)
       ? { slot: 'defend', keys: K(null, false, '', 'RB', true), title: 'Defend', text: `The ${W.name.toLowerCase()} takes both hands, so the ${G.name.toLowerCase()} rides on your back. You keep its Retreat and its other effects, but can't block.`, tags: [], look: G.el, scale: '', stats: [], demo: no, idle: true }
       : G
       ? { slot: 'defend', keys: K(null, false, 'HOLD', 'RB', true), title: 'Defend', text: 'Hold to block; tap as a hit lands to parry. ' + G.defend, tags: [], look: G.el,
         scale: '', stats: [`PARRY WINDOW ${gName === 'mirror' ? ARMS.parryMirror : ARMS.parry}S`], demo: { els: [], cast: 'block' } }
-      : { slot: 'defend', keys: K(null, false, '', 'RB', true), title: 'Defend', text: 'No guard. Queue Shield and an element, then Shift+LMB, to conjure one.', tags: [], look: null, scale: '', stats: [], demo: no, idle: true },
+      : { slot: 'defend', keys: K(null, false, '', 'RB', true), title: 'Defend', text: 'No guard. Queue Shield and an element, then Shift+RMB, to conjure one.', tags: [], look: null, scale: '', stats: [], demo: no, idle: true },
     G
-      ? { slot: 'retreat', keys: K('L', true, '', 'LB+RT'), title: G.retreatName, text: G.retreat, tags: [], look: G.el,
+      ? { slot: 'retreat', keys: K('R', true, '', 'LB+RT'), title: G.retreatName, text: G.retreat, tags: [], look: G.el,
         scale: '', stats: [`${G.dist}U`, `RECOVERY ${ARMS.retreatRecovery}S, FREE`], demo: { els: [], cast: 'retreat' } }
-      : { slot: 'retreat', keys: K('L', true, '', 'LB+RT'), title: 'Hop back', text: 'A quick hop back. Conjure a guard for a better Retreat.', tags: [], look: null, scale: '', stats: ['FREE'], demo: { els: [], cast: 'retreat' } },
+      : { slot: 'retreat', keys: K('R', true, '', 'LB+RT'), title: 'Hop back', text: 'A quick hop back. Conjure a guard for a better Retreat.', tags: [], look: null, scale: '', stats: ['FREE'], demo: { els: [], cast: 'retreat' } },
   ];
 }
 
@@ -481,7 +482,7 @@ export function helpModel(queue: readonly Element[], hands: HandsState): HelpMod
     return { mode: 'spell', queue: [...queue], header: 'ONE SPELL PER GESTURE', rows, key: 'q:' + queue.join('+') };
   }
   const wk = ARMS_KEY(hands.weapon), gName = GUARD_NAME[hands.guard] ?? 'none';
-  const weapon = hands.wand ? 'Sculpting wand' : (WEAPONS[wk] ?? WEAPONS.staff).name + (hands.weapon ? ` (${hands.uses})` : '');
+  const weapon = hands.wand ? 'Shaping blade' : (WEAPONS[wk] ?? WEAPONS.staff).name + (hands.weapon ? ` (${hands.uses})` : '');
   const holding = weapon + (hands.guard ? ' + ' + GUARDS[gName].name : '');
   return { mode: 'hands', queue: [], header: holding, rows: handsRows(hands), key: `h:${hands.weapon}:${hands.guard}:${hands.wand ? 1 : 0}` };
 }

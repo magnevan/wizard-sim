@@ -2,7 +2,7 @@
  * Weapon blows: a weapon's or the bare staff's melee cone, swung by a wizard or held by a structure.
  */
 import { ARMS, DISRUPT, PERKS, SHAPES, STRUCT } from './config';
-import { EL, elementName, queueFromCounts } from './elements';
+import { EL, queueFromCounts, weaponKey } from './elements';
 import { inCone, len } from './geom';
 import { HIT_KIND, addKnock, setHitKind, slabBlock } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
@@ -10,7 +10,7 @@ import { compile } from './compile';
 import { RES, taken } from './guards';
 import { disruptSeat } from './held';
 import { disruptShare } from './walls';
-import { MAX_SEATS, PU, alive, stackOf, type World } from './world';
+import { MAX_SEATS, PU, alive, shapes, stackOf, type World } from './world';
 import { hit, hitEvent, hitOpts, type Payload, payloadOf } from './payload';
 
 /** One blow of a weapon, or of the bare staff (p null). */
@@ -54,8 +54,8 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): void {
     const blow = { dmg: strikes ? physical(i) : 0, met: false };
     let dealt = o.p ? hit(w, i, o.p, { ...hitOpts(o.p, src, o.scale * ARMS.blowPayload, ux, uy), blow }, false) : 0;
     // A weapon with Arcane in it disrupts a little with every blow, on top of its payload's own (DISRUPT.blow). why: code/2026-12-21-arcane-gear
-    // the sculpting wand spares allies here as it does in hit()
-    const spared = src < MAX_SEATS && w.seats.wand[src] && b.team[i] === b.team[src];
+    // spell shaping spares allies here as it does in hit()
+    const spared = src < MAX_SEATS && shapes(w, src) && b.team[i] === b.team[src];
     const arcane = o.p && strikes && i < MAX_SEATS && !spared ? disruptShare(o.p.counts, o.p.at) : 0;
     if (arcane > 0) disruptSeat(w, i, blow.dmg * arcane * DISRUPT.blow);
     if (strikes && !blow.met) {
@@ -85,7 +85,7 @@ function inArc(ox: number, oy: number, face: number, arc: readonly [number, numb
  * `reach` the reach, `knock` the knockback. Spends nothing (hands.ts does).
  */
 export function heldBlow(w: World, i: number, face: number, move: string, o: { half?: number; scale?: number; reach?: number; knock?: number; arc?: readonly [number, number] } = {}): void {
-  const s = w.seats, el = s.weapon[i] && s.weaponUses[i] > 0 ? s.weapon[i] : 0, n = blowOf(el ? elementName(el) : 'staff');
+  const s = w.seats, el = s.weapon[i] && s.weaponUses[i] > 0 ? s.weapon[i] : 0, n = blowOf(el ? weaponKey(el) : 'staff');
   const p = el ? payloadOf(compile(queueFromCounts(s.weaponEls, i), 'conjure')) : null;
   weaponBlow(w, i, face, {
     half: o.half ?? n.half, reach: n.reach * (o.reach ?? 1), dmg: n.dmg, knock: n.knock * (o.knock ?? 1),

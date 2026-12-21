@@ -277,7 +277,7 @@ describe('guards: one per lead element', () => {
   });
 });
 
-describe('guards: Retreat (Shift+LMB, nothing queued)', () => {
+describe('guards: Retreat (Shift+RMB, nothing queued)', () => {
   const retreatOf = (q: Element[], setup?: (a: ReturnType<typeof arena>) => void) => {
     const a = arena(2);
     a.w.bodies.x[1] = 8; a.w.bodies.y[1] = 7; // out of the way unless setup moves it
@@ -433,7 +433,7 @@ describe('weapons: Heavies and Specials', () => {
     expect(w.bodies.x[1] - w.bodies.x[0]).toBeGreaterThan(ARMS.linkRange - 0.5);
   });
 
-  it('the spear\'s javelin (Shift+RMB) pins the target and frosts the ground; the spear stays; 2 uses', () => {
+  it('the spear\'s javelin (Shift+LMB) pins the target and frosts the ground; the spear stays; 2 uses', () => {
     const { w, d, enemy } = arena();
     d.aimAt(5, 0).conjure('sigil', 'cold');
     const e = enemy(ARCH.brute, 5, 0);
@@ -480,7 +480,7 @@ describe('the Ice bow (Sigil + Water + Cold)', () => {
     expect(400 - w.bodies.hp[c]).toBeGreaterThan(16 * ARMS.arrowScale * 1.5);
   });
 
-  it('Hail (Shift+RMB): a circle at the cursor, then icicles on everyone inside after the fuse, friends too; 2 uses', () => {
+  it('Hail (Shift+LMB): a circle at the cursor, then icicles on everyone inside after the fuse, friends too; 2 uses', () => {
     const { w, d, dummy } = arena(2);
     const inside = dummy(6, 0.5, 8), outside = dummy(6, 3, 9);
     w.bodies.x[1] = 6; w.bodies.y[1] = -0.5; // the partner stands in it
@@ -522,7 +522,7 @@ describe('the Arcane wand (Sigil + Arcane) and Mend', () => {
     expect(w.bodies.hp[b]).toBeLessThan(400);
   });
 
-  it('Siphon on nothing: hold Shift+RMB, rooted, runes regenerate half as much again, a use a second', () => {
+  it('Siphon on nothing: hold Shift+LMB, rooted, runes regenerate half as much again, a use a second', () => {
     const regen: number[] = [];
     for (const siphon of [false, true]) {
       const { w, d } = arena();
@@ -560,7 +560,7 @@ describe('the Arcane wand (Sigil + Arcane) and Mend', () => {
     expect(on.runes).toBeGreaterThan(off.runes * 0.5); // what it strips is regen, not a cost
   });
 
-  it('Mend (Healing hands, Shift+RMB held) heals allies around you', () => {
+  it('Mend (Healing hands, Shift+LMB held) heals allies around you', () => {
     const { w, d } = arena(2);
     d.aimAt(5, 0).conjure('sigil', 'life');
     w.bodies.x[1] = -2; w.bodies.y[1] = 1; w.bodies.hp[1] = 40;

@@ -1,5 +1,5 @@
 /**
- * Earth moving the ground itself: the Earthquake (the Area on yourself), the Stone burst (Shift+LMB: a tremor in a
+ * Earth moving the ground itself: the Earthquake (the Area on yourself), the Stone burst (Shift+RMB: a tremor in a
  * straight line), the Geyser (the Place: the ground warns, then erupts) and Bruise (Earth on yourself: it hits you like a
  * thrown rock). Built to Codex's sheets (docs/reference/spell-concepts/earth/
  * earth-quake-1.jpg, earth-geyser-1.jpg, earth-line-bruise-1.jpg): the quake's rolling heave (1), the geyser's bulge and

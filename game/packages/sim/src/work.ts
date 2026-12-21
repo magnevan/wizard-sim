@@ -6,9 +6,15 @@
  * why: code/2026-12-21-perf-work-gate
  */
 let counts: Record<string, number> = {};
+let on = false;
+
+/** Count from now on, or stop (off, workAdd does nothing): on while F7 profiles or frame-cost measures. */
+export function workCount(yes: boolean): void { on = yes; }
+/** Whether counting is on (the client's raycast hook skips its own test while it is off). */
+export const workOn = (): boolean => on;
 
 /** Add `n` to the counter `name`. */
-export const workAdd = (name: string, n: number): void => { counts[name] = (counts[name] ?? 0) + n; };
+export const workAdd = (name: string, n: number): void => { if (on) counts[name] = (counts[name] ?? 0) + n; };
 
 /** The counters so far, cleared. */
 export function workTake(): Record<string, number> {

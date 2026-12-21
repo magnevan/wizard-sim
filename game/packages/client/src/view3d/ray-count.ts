@@ -5,12 +5,12 @@
  * set (rayTag in the sim's work.ts: aim, height, fader; else other). An instanced mesh counts through its per-instance
  * Mesh.raycast calls, so only the instances the ray reaches add triangles.
  *
- * The patched functions are the prototype's own afterwards, so a check that a mesh's `raycast` is
+ * It tests only while counting is on (work.ts workCount), so play pays one call. The patched functions are the prototype's own afterwards, so a check that a mesh's `raycast` is
  * `THREE.Mesh.prototype.raycast` (view3d/fade.ts) still holds. Install before anything captures the original.
  * why: code/2026-12-21-perf-work-gate
  */
 import * as THREE from 'three';
-import { rayTagNow, workAdd } from '@wizard-sim/sim';
+import { rayTagNow, workAdd, workOn } from '@wizard-sim/sim';
 
 const sphere = new THREE.Sphere(), at = new THREE.Vector3(), ray = new THREE.Ray();
 const names = new Map<string, string>();
@@ -32,7 +32,7 @@ export function installRayCount(): void {
   const mesh = THREE.Mesh.prototype.raycast;
   THREE.Mesh.prototype.raycast = function (this: THREE.Mesh, rc: THREE.Raycaster, hits: THREE.Intersection[]): void {
     const g = this.geometry;
-    if (g && this.material !== undefined) {
+    if (workOn() && g && this.material !== undefined) {
       if (g.boundingSphere === null) g.computeBoundingSphere();
       sphere.copy(g.boundingSphere!).applyMatrix4(this.matrixWorld);
       ray.copy(rc.ray).recast(rc.near);

@@ -110,8 +110,9 @@ export class Camera3D implements ViewCamera {
     // the kick only translates the drawn view: cast from the unkicked camera, so it never moves the aim
     const k = this.kickK();
     this.rc.ray.origin.x -= this.kickX * k; this.rc.ray.origin.z -= this.kickZ * k;
-    const r = this.rc.ray, was = rayTag('aim'), hit = this.kit.hitGround(r);
-    rayTag(was);
+    const r = this.rc.ray, was = rayTag('aim');
+    let hit: THREE.Vector3 | null;
+    try { hit = this.kit.hitGround(r); } finally { rayTag(was); }
     if (hit) return { x: simX(hit.x), y: simY(hit.z) };
     const t = Math.abs(r.direction.y) > 1e-6 ? (this.fallbackY - r.origin.y) / r.direction.y : 0;
     r.at(Math.max(0, t), this.v);

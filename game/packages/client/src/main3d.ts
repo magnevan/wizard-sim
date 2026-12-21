@@ -17,7 +17,7 @@
  */
 import { TEAMS } from './art/px';
 import {
-  DT, KEYED_EL, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, RUNES, elementName, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, devRefillRunes, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workTake,
+  DT, KEYED_EL, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, RUNES, elementName, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, devRefillRunes, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
   type Mode, type PartyState, type PlayerInput, type Room, type World,
 } from '@wizard-sim/sim';
 import { PadSeats } from './gamepad';
@@ -331,6 +331,8 @@ async function boot(): Promise<void> {
 
   /** The work counters of the frame just drawn (the F7 Census tab's work section). */
   let lastWork: Record<string, number> = {};
+  /** frame-cost.mjs holds counting on (wizardSim.measureWork) whatever F7 says. */
+  let workHeld = false;
   let acc = 0;
   let last = performance.now();
   const netSteps = (now: number) => {
@@ -392,6 +394,7 @@ async function boot(): Promise<void> {
       }
       prof.frameEnd();
       lastWork = workTake();
+      if (!workHeld) workCount(prof.on);
       profile?.frame(now);
       perf.frame.push(performance.now() - now); perf.render.push(view.renderMs);
       fps.frame(now, performance.now() - now);
@@ -467,7 +470,13 @@ async function boot(): Promise<void> {
     costMeasure: { meanPm, onInRun, RUNS, RUN_FRAMES, SKIP },
     // scripts/frame-cost.mjs counts the work of n sim steps with nobody pressing anything (the world is put back after)
     workTake,
-    step: (n: number) => { const s = snapshot(world); for (let i = 0; i < n; i++) runStep(); restore(world, s); },
+    measureWork: (yes: boolean) => { workHeld = yes; workCount(yes); },
+    // measurement only (scripts/frame-cost.mjs, in a shot page): n steps, then the world put back. What else a step
+    // touches (the recording, saves, panels, the view's own state) is not put back, so it refuses outside a shot page and in a match.
+    step: (n: number) => {
+      if (!headless || net?.state === 'playing') throw new Error('wizardSim.step is for frame-cost in a shot page only');
+      const s = snapshot(world); for (let i = 0; i < n; i++) runStep(); restore(world, s);
+    },
   };
 }
 

@@ -98,7 +98,11 @@ if (base && !check) { console.log('--base goes with --check'); process.exit(1); 
 // raised against the base branch's budgets with no reason logged: fails before any page loads
 if (base) {
   let old;
-  try { old = JSON.parse(execFileSync('git', ['show', `${base}:game/scripts/frame-cost.budget.json`], { cwd: join(here, '..', '..'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })); } catch { old = null; }
+  try { old = JSON.parse(execFileSync('git', ['show', `${base}:game/scripts/frame-cost.budget.json`], { cwd: join(here, '..', '..'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })); } catch (e) {
+    // a base without the file has nothing to compare; any other failure (no such ref: a fetch that didn't happen) fails
+    if (!/does not exist in|exists on disk, but not in/.test(String(e.stderr))) { console.log(`can't read the budgets at ${base}: ${String(e.stderr || e.message).trim()}`); process.exit(1); }
+    old = null;
+  }
   if (!old) console.log(`(no budget file at ${base}: nothing to compare)`);
   else {
     const up = raised(old, budget);
@@ -194,9 +198,9 @@ function leaves(r, b, next) {
  * (count plus headroom) where it is slack or missing, and the new one where the count is over the old, noted in `raises`.
  */
 function settle(r, old, next, at, raises) {
-  if (!old) return next;
+  if (!old) { raises.push(`${at}: new spot`); return next; }
   const pick = (count, was, now, path) => {
-    if (was === undefined) return now;
+    if (was === undefined) { raises.push(`${at} ${path}: new, ${now} (count ${count})`); return now; }
     if (count > was) { raises.push(`${at} ${path}: ${was} -> ${now} (count ${count})`); return now; }
     return was > SLACK * now ? now : was;
   };
@@ -320,6 +324,7 @@ function measure([x, y], shotAt, timed, first, sim) {
    */
   function workOf(W, v, w) {
     const N = 10, out = {};
+    W.measureWork(true);
     W.workTake();
     W.step(N);
     const ticks = W.workTake();
@@ -327,6 +332,7 @@ function measure([x, y], shotAt, timed, first, sim) {
     const cx = v.canvas.clientWidth / 2, cy = v.canvas.clientHeight / 2;
     for (let i = 0; i < N; i++) { v.camera.screenToWorld(cx + 0.37 * (i + 1), cy + 0.21 * (i + 1)); v.draw(w, 0, performance.now()); }
     const frames = W.workTake();
+    W.measureWork(false);
     for (const [k, n] of Object.entries(frames)) out[k] = Math.round(n / N);
     for (const [k, n] of Object.entries(ticks)) out[k in frames ? k + ' /tick' : k] = Math.round(n / N);
     return out;

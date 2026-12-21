@@ -12,7 +12,7 @@ export type Stage = (typeof STAGES)[number];
 /** What each stage covers, for the printed lines. */
 const WHAT: Record<Stage, string> = {
   js: 'page start to the game code running',
-  setup: 'renderer and panels, before the scene',
+  setup: 'spell textures, renderer and panels, before the scene',
   fetch: 'scene data, models, textures',
   build: 'scene construction, buildings',
   batch: 'static pieces into batches',

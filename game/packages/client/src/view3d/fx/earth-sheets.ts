@@ -7,8 +7,8 @@
  *   faults), the Earthquake's cracks (earth-ground.ts), one cell per quake by its seed.
  *
  * The dust is not a sheet: a painted puff sheet (raw/earth-dust-1.png) was tried and read as a pile of sprites, so the
- * dust is eroded meshes (dust-mesh.ts). The sheet loads as this module loads (a top-level await, as fire-sheets.ts), so
- * a frozen shot never draws the cracks without it. Outside a browser (tests) it stays null and the cracks are drawn in code.
+ * dust is eroded meshes (dust-mesh.ts). The sheet's load starts as this module loads and is waited for
+ * before the effects are made (tex-ready.ts, as fire-sheets.ts), so a frozen shot never draws the cracks without it. Outside a browser (tests) it stays null and the cracks are drawn in code.
  */
 import * as THREE from 'three';
 import { COMBAT, N_EL, type World } from '@wizard-sim/sim';

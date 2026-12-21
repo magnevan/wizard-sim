@@ -9,6 +9,7 @@ import { warm } from './guards';
 import { boilPuddle } from './zones';
 import { possessed } from './possess';
 import { workAdd } from './work';
+import { liveAdd } from './surf-state';
 import { KIND, MAX_SEATS, SURF, alive, type World } from './world';
 
 /** The surface cell under (x, y) in this world's grid, or -1 off the floor. */
@@ -30,6 +31,7 @@ export function touchFloor(w: World, cell: number, el: number, mult = 1, heat = 
   else if (el === EL.cold) next = k === SURF.fire ? SURF.none : SURF.ice;
   else if (el === EL.fire) next = k === SURF.ice ? SURF.water : k === SURF.water ? SURF.none : SURF.fire;
   else return;
+  if (next && !k) liveAdd(w, cell);
   s.kind[cell] = next;
   s.life[cell] = next ? Math.round(surfLife(next) * mult) : 0;
   s.heat[cell] = next === SURF.fire ? Math.max(1, Math.min(255, heat)) : 0;
@@ -50,10 +52,18 @@ export function floorDisc(w: World, x: number, y: number, r: number, el: number,
 export const surfAt = (w: World, x: number, y: number): number => { const c = cellAt(w, x, y); return c < 0 ? 0 : w.surf.kind[c]; };
 
 export function tickSurfaces(w: World): void {
-  const s = w.surf, b = w.bodies;
-  workAdd('surface cells', s.kind.length);
+  const s = w.surf, b = w.bodies, l = w.live;
+  workAdd('surface cells', l.n);
   workAdd('surface bodies', b.kind.length);
-  for (let c = 0; c < s.kind.length; c++) if (s.kind[c] && --s.life[c] <= 0) s.kind[c] = SURF.none;
+  // Age only the live cells, and drop the ones that ran dry (or were put out) from the list.
+  let keep = 0;
+  for (let i = 0; i < l.n; i++) {
+    const c = l.cells[i];
+    if (s.kind[c] && --s.life[c] <= 0) { s.kind[c] = SURF.none; s.life[c] = 0; }
+    if (s.kind[c]) l.cells[keep++] = c;
+    else { s.life[c] = 0; s.heat[c] = 0; l.listed[c] = 0; }
+  }
+  l.n = keep;
   for (let i = 0; i < b.kind.length; i++) {
     if (!alive(w, i) || possessed(w, i)) continue;
     const k = surfAt(w, b.x[i], b.y[i]);

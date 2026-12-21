@@ -13,6 +13,7 @@ import { type Pt, type RoomDef, type Seg } from './room';
 import { createTerrain, type Terrain } from './terrain';
 import { EAGER_DEFS, ROOM_META } from './rooms.gen';
 import type { Mode, WorldOpts } from './mode';
+import { liveCells, type LiveCells } from './surf-state';
 import { newDirector, type Director } from './director';
 
 export const SIM_HZ = 60;
@@ -585,6 +586,8 @@ export interface World {
   missiles: Missiles;
   zones: Zones;
   surf: Surfaces;
+  /** The cells of `surf` holding something (surf-state.ts); with `surf` it is saved as sparse bytes, not through buffers(). */
+  live: LiveCells;
   walls: Walls;
   waves: Waves;
   devices: Devices;
@@ -755,7 +758,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
     dims, def, terrain: createTerrain(def), mode, starts: def.starts,
     clock: new Uint32Array([0, seed >>> 0]), rng: createRng(seed),
     bodies: bodies(MAX_BODIES), seats: seats(MAX_SEATS), missiles: missiles(MAX_MISSILES), zones: zones(MAX_ZONES),
-    surf: { kind: u8(cells), life: i32(cells), heat: u8(cells) },
+    surf: { kind: u8(cells), life: i32(cells), heat: u8(cells) }, live: liveCells(cells),
     walls: {
       type: u8(MAX_WALLS), x1: f64(MAX_WALLS), y1: f64(MAX_WALLS), x2: f64(MAX_WALLS), y2: f64(MAX_WALLS), hp: f64(MAX_WALLS), maxHp: f64(MAX_WALLS),
       owner: new Int16Array(MAX_WALLS), els: u8(MAX_WALLS * N_EL), born: i32(MAX_WALLS), charge: f64(MAX_WALLS), bit: i32(MAX_WALLS),
@@ -826,10 +829,10 @@ export function loseWeapon(w: World, i: number): void {
   w.seats.weapon[i] = 0; w.seats.wand[i] = 0; w.seats.linkTo[i] = -1;
 }
 
-/** Every typed array in the world, in a fixed order. Snapshot, restore and hash all walk this list. */
+/** Every typed array in the world, in a fixed order. Snapshot, restore and hash all walk this list (and the floor, which they add sparsely: surf-state.ts). */
 export function buffers(w: World): ArrayBufferView[] {
   const out: ArrayBufferView[] = [w.clock, w.rng];
-  const pools: object[] = [w.bodies, w.seats, w.missiles, w.zones, w.surf, w.walls, w.waves, w.devices, w.enc, w.dir, w.nav];
+  const pools: object[] = [w.bodies, w.seats, w.missiles, w.zones, w.walls, w.waves, w.devices, w.enc, w.dir, w.nav];
   const own = w.mode.pools?.(w); // only a world of that mode has them, so the other rooms keep their layout (and hash) exactly
   if (own) pools.push(...own);
   if (w.party) pools.push(w.party); // a campaign area only, likewise

@@ -115,6 +115,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-21 · [A room's layout is its own module, fetched when the room is entered](code/2026-12-21-rooms-load-on-entry.md)
 - 2026-12-21 · [Self rings stand twice as far out; the burst stretches further](code/2026-12-21-self-ring-and-burst-reach.md)
 - 2026-12-21 · [The Shield rework: general and specific wards, coats as ammunition, the charged wall, the hedge](code/2026-12-21-shield-rework.md)
+- 2026-12-21 · [The floor's surfaces are a list of live cells, saved sparsely](code/2026-12-21-sparse-surfaces.md)
 - 2026-12-21 · [The spell pass in the game: swapped Shift casts, friendly auras, the plain blade, spell shaping as a technique](code/2026-12-21-spell-pass-d.md)
 - 2026-12-21 · [Water's states: ice is matter, steam hides, water moves between states](code/2026-12-21-water-states.md)
 - 2026-12-21 · [What each thing costs: rates per kind, and matter holds a Binding](code/2026-12-21-what-each-thing-costs.md)

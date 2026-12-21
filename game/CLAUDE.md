@@ -1,6 +1,6 @@
 # game/ (guidance for Claude)
 
-Read `game/README.md` first: commands, layout and the determinism rules. Rules for one area live beside it and load when you work there: `packages/sim/CLAUDE.md` (sim, rules, rooms), `packages/client/src/net/CLAUDE.md`, `packages/client/src/art/CLAUDE.md`, `packages/client/src/view3d/fx/CLAUDE.md` (effects), `packages/client/src/world/CLAUDE.md` (the world renderer and map pipeline: kit scenes, buildings, ground, foliage).
+Read `game/README.md` first: how to run it, the determinism rules and an index of per-area pages in `game/docs/` (commands, layout, renders, profiling, panels and options, status). Rules for one area live beside it and load when you work there: `packages/sim/CLAUDE.md` (sim, rules, rooms), `packages/client/src/net/CLAUDE.md`, `packages/client/src/art/CLAUDE.md`, `packages/client/src/view3d/fx/CLAUDE.md` (effects), `packages/client/src/world/CLAUDE.md` (the world renderer and map pipeline: kit scenes, buildings, ground, foliage).
 
 - **Checks before calling a change done**, run from `game/`:
   - Anything: `npm run check`.
@@ -10,7 +10,7 @@ Read `game/README.md` first: commands, layout and the determinism rules. Rules f
   - A spell effect's draft rounds: see the effects' CLAUDE.md.
 - Headless Chrome: the scripts start their own `vite preview` on port 4187 and stop only that process. Never kill Chrome or other node processes broadly; other sessions' servers may be running.
 - **URL options:** a new `?key` goes in `packages/client/src/dev-options.ts` (label, help, kind, `live` if it applies without a reload) and is read with `opt()` / `optOn()` / `optNum()`, never `URLSearchParams`; `test/dev-options.test.ts` checks it. Name one to the user both ways: Tune › URL options › its label, or `?key=`.
-- New `scripts/*.mjs`: its first lines give a usage line naming the script itself, and it gets an npm script or a line in `README.md`.
+- New `scripts/*.mjs`: its first lines give a usage line naming the script itself, and it gets an npm script or a line in `docs/commands.md`.
 
 - **Per-frame and per-tick work is sized by what is near the party, never by the map.** A pass over every piece, cell, body or triangle of the map (spell fields, raycasts, surfaces, scene walks) grows with each map we add. Count a new hot loop's work with `workAdd('name', n)` (`packages/sim/src/work.ts`; once per pass, never per item); raycasts are counted already, tagged with `rayTag`. `npm run check:frame-cost` holds the counts to `scripts/frame-cost.budget.json` on the full maps. A budget goes up only with a reason: `npm run frame-cost -- district opening --soft --write --why "<what grew and why it must>"`, which logs it in the file; CI fails a raise with none, and the PR says the same reason. why: code/2026-12-21-perf-work-gate
 

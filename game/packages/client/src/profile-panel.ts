@@ -439,7 +439,7 @@ export class ProfilePanel extends DebugPanel {
     copy.addEventListener('click', () => { void navigator.clipboard?.writeText(summaryText(summarize(prof.dump()), 'Live profile')); });
     const clear = h('button', '', 'Clear');
     clear.addEventListener('click', () => { prof.reset(); this.draw(); });
-    acts.append(rec, copy, clear, h('div', 'tune-hint', 'Run a saved recording: put it in game/bench/ and run npm run profile -- bench/<file>.json (game/README.md, Profiling).'));
+    acts.append(rec, copy, clear, h('div', 'tune-hint', 'Run a saved recording: put it in game/bench/ and run npm run profile -- bench/<file>.json (game/docs/profiling.md).'));
   }
 
   private draw(): void {

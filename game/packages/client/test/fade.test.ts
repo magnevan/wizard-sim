@@ -191,6 +191,12 @@ describe('building fade, what the walls can\'t say', () => {
     fader.dispose();
     return r;
   };
+  it('fades a short wall under a tall spire (outline levels are shares of the wall height, not the box)', () => {
+    // a 5 u wall in front of the wizard with a 12 u spire on it: at box shares the sections cut only the spire
+    const b = building(block(0, [0, 2.5, 2], [8, 5, 2]), block(0, [3.5, 6, 3], [1, 12, 1]));
+    b.obj.userData.fadeWall = [5];
+    expect(run(b).vols[0]).toBeGreaterThan(0);
+  });
   it('cuts the circle through a volume past the ones the shader holds', () => {
     const r = circle(building(block(40, [0, 3, 3], [6, 6, 2])));
     expect(r.n).toBe(1);

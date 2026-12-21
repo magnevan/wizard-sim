@@ -381,7 +381,7 @@ export function jumpTarget(w: World, x: number, y: number, r: number, skip: read
     }
     const d = len(b.x[i] - x, b.y[i] - y) - b.r[i];
     if (d >= r) continue;
-    const wet = soakOf(w, i);
+    const wet = team && side === 0 ? 0 : soakOf(w, i) >= SHAPES.arcWetPick ? 1 : 0; // Chain heal goes by distance alone
     if ((wet > bw || (wet === bw && d < bd)) && (!sight || clearLine(w, x, y, b.x[i], b.y[i]))) { best = i; bw = wet; bd = d; }
   }
   return best;

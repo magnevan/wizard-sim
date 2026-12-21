@@ -276,6 +276,8 @@ export const SHAPES = {
   /** Heals, judged by effective healing: the Life beam (hard to aim at allies, blockable); the Healing ring; the Healing palm (strictly close, so above the self-heal); each Chain heal zap (the easy, auto-aimed version, kept low). */
   lifeBeamPower: 1.5, healRingPower: 1.8, palmPower: 2.1, chainHealPower: 0.25,
   arcRange: 6, arcJump: 3.5, arcInterval: 0.2, arcJumps: 2, // jumps, plus one per extra lightning rune (Chain)
+  /** A Lightning jump counts a body as wet (and so preferred) from this much soak: a barely damp body at the edge of reach shouldn't beat a dry one beside you. why: code/2026-12-21-lightning-d */
+  arcWetPick: 0.25,
   /**
    * Every missile flies at this speed (a quick rock at 60 % of it), unless one has a reason to differ. Ice shards keep
    * their short reach.

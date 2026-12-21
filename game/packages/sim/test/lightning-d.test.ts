@@ -18,7 +18,9 @@ describe('the shared Lightning jump picker', () => {
     w.bodies.wet[far] = 1; w.bodies.soak[far] = 0.4;
     expect(jumpTarget(w, 0, 0, 5, [0], 0)).toBe(far); // a damp one beats a nearer dry one
     w.bodies.wet[farther] = 1; w.bodies.soak[farther] = 1;
-    expect(jumpTarget(w, 0, 0, 5, [0], 0)).toBe(farther); // the soaked beats the damp
+    expect(jumpTarget(w, 0, 0, 5, [0], 0)).toBe(far); // wet is wet: between two wet bodies, the nearer (a tie goes by index)
+    w.bodies.soak[far] = 0.1; w.bodies.soak[farther] = 0.1;
+    expect(jumpTarget(w, 0, 0, 5, [0], 0)).toBe(near); // barely damp doesn't count (SHAPES.arcWetPick)
     expect(jumpTarget(w, 0, 0, 2, [0], 0)).toBe(near); // out of reach does not count
   });
   it('skips what it is told to, and side picks foes or friends', () => {

@@ -1,7 +1,7 @@
 /**
  * The HUD's pixel half. The rune keyboard, health, Concentration and Bindings are the painted HUD
  * (painted-hud.ts, DOM); this reads the world for it (`info`: what its banner says, whether it shows) and draws what
- * stays in art pixels: the wave strip at the top, a lesson's prompt over the rune panel, Survive's power-ups and run-over card, and the flame
+ * stays in art pixels: the wave strip at the top, a lesson's prompt over the health panel, Survive's power-ups and run-over card, and the flame
  * turret's bar while you drive a defence (the painted HUD hides then).
  *
  * It draws into small canvases, each with where it goes on the view (HUD px) and whether it shows, and needs no
@@ -26,11 +26,13 @@ const CW = 240, CH = PH + 22;
 
 const TW = 320, TH = 32;
 /**
- * Where a lesson's prompt `h` tall goes (HUD px): just over the rune panel (its top at paintY), or, driving a defence,
- * over the lower device bar that takes its place.
+ * Where a lesson's prompt `wd` x `h` goes (HUD px, its top left): over the health panel, left of the rune keyboard, so
+ * it covers neither the ground at the wizard's feet nor the queue's banner. `paint` is where the painted HUD lies, shown
+ * or not; the shares are its keyboard's left edge, and a line above the guard's chip and the keyboard's frame.
  */
-export const promptTop = (viewH: number, paintY: number, h: number, driving: boolean): number =>
-  Math.max(3, Math.floor(driving ? viewH - PH - 5 : paintY) - h - 2);
+export const promptAt = (paint: { x: number; y: number; w: number; h: number }, wd: number, h: number): { x: number; y: number } => ({
+  x: Math.max(3, Math.round(paint.x + paint.w * 0.239 - wd)), y: Math.max(3, Math.floor(paint.y + paint.h * 0.2) - h),
+});
 /** Survive: the power-ups panel (top left) and the run-over card. */
 const PKW = 150, PKH = 4 * 13 + 2, OVW = 220, OVH = 132;
 
@@ -69,7 +71,7 @@ export class HudCore {
   private pk = X.canvas(PKW, PKH);
   private ov = X.canvas(OVW, OVH);
   /**
-   * The canvases, back to front: `top` the wave strip at the top of the view or a lesson's prompt over the rune panel, `bar` the rune bar and
+   * The canvases, back to front: `top` the wave strip at the top of the view or a lesson's prompt over the health panel, `bar` the rune bar and
    * its chips at the bottom, `perks` Survive's power-ups (top left), `over` its run-over card (centre).
    */
   readonly layers = { top: layer(this.tc.c), bar: layer(this.c.c), perks: layer(this.pk.c, false), over: layer(this.ov.c, false) };
@@ -171,18 +173,15 @@ export class HudCore {
     place(this.layers.over, Math.round(viewW / 2 - OVW / 2), Math.round(viewH / 2 - h / 2 - 20));
   }
 
-  /** Whether a lesson's prompt shows this frame (it sits just over the rune panel, where the painted HUD's tip goes). */
-  prompting = false;
-
   /** What a mode's banner may draw with (room-views.ts). */
-  private readonly bannerKit: BannerKit = { lesson: (w, t, viewW) => this.drawLesson(w, t, viewW), prompt: (p, t, viewW) => this.drawPrompt(p, t, viewW), seat: () => this.seat };
+  private readonly bannerKit: BannerKit = { lesson: (w, t) => this.drawLesson(w, t), prompt: (p, t) => this.drawPrompt(p, t), seat: () => this.seat };
 
   /**
    * The battery's lesson (battery-text.ts): what to do now and the keys for it, in place of any wave count or timer.
    * Away from the defences it asks you to step up to one; driving, it teaches the step's cast; after the lesson it
    * shows nothing.
    */
-  private drawLesson(w: World, t: number, viewW: number): void {
+  private drawLesson(w: World, t: number): void {
     const step = w.enc.state[1], driving = possessed(w, this.seat);
     // hurt on your own feet: heal yourself first (the Life you brought from the infirmary)
     const b = w.bodies, low = b.hp[this.seat] < HURT * b.maxHp[this.seat];
@@ -190,37 +189,35 @@ export class HudCore {
     const lotus = siteOf(w.def).lotus;
     const p = healing ?? lessonPrompt(step, driving, lotus);
     const repaired = lotus && step === BSTEP.repair && w.battery!.wellT[2] > T(WELL.relit + 7);
-    this.drawPrompt(w.enc.state[0] !== 0 && !repaired ? p : undefined, t, viewW, driving);
+    this.drawPrompt(w.enc.state[0] !== 0 && !repaired ? p : undefined, t);
   }
 
   /**
-   * A lesson's prompt just over the rune panel (a mode's banner: the battery's, the yard's, the infirmary's), or nothing
+   * A lesson's prompt, over the health panel (a mode's banner: the battery's, the yard's, the infirmary's), or nothing
    * for none. The top of the view stays clear: enemies come from there. why: design/2026-12-21-battery-prompt-and-camera
    */
-  private drawPrompt(p: { keys: Token[]; head?: string } | undefined, t: number, viewW: number, driving = false): void {
-    this.prompting = !!p;
+  private drawPrompt(p: { keys: Token[]; head?: string } | undefined, t: number): void {
     const c = this.tc.x;
     c.clearRect(0, 0, TW, TH); c._fs = null;
     this.layers.top.visible = !!p;
     if (!p) return;
-    // one row, so it hides as little of the ground as it can: the step's few words, if any, then the keys as pictures,
-    // pressing themselves in order (key-caps.ts)
-    const head = p.head ? X.fontText(p.head.toUpperCase()) : '', hw = head ? head.length * 4 - 1 : 0, kw = p.keys.length ? rowWidth(p.keys) : 0;
-    const hh = kw ? 22 : 13, row = hw + (hw && kw ? 8 : 0) + kw, wd = Math.min(TW - 2, row + 12), x = Math.round(TW / 2 - wd / 2), x0 = Math.round(TW / 2 - row / 2);
+    // the keys, as pictures, pressing themselves in order (key-caps.ts); the step's one line over them, if any
+    const head = p.head ? X.fontText(p.head.toUpperCase()) : '', kw = rowWidth(p.keys), top = head ? 8 : 0, hh = top + 22;
+    const wd = Math.min(TW - 2, Math.max(kw, head.length * 4) + 12), x = Math.round(TW / 2 - wd / 2);
     X.rect(c, x - 1, 0, wd + 2, hh, '#0a0810'); X.rect(c, x, 1, wd, hh - 2, '#1a1726'); X.rect(c, x, 1, wd, 1, '#3a3450');
-    if (head) X.text(c, head, x0, Math.floor(hh / 2) - 2, '#ffd860');
-    if (kw) drawKeys(c, p.keys, x0 + row - kw, 2, t);
+    if (head) X.text(c, head, Math.round(TW / 2 - head.length * 2), 2, '#ffd860');
+    drawKeys(c, p.keys, Math.round(TW / 2 - kw / 2), top + 2, t);
     this.layers.top.dirty = true;
-    place(this.layers.top, Math.round(viewW / 2 - TW / 2), promptTop(this.viewH, this.paintRect().y, hh, driving));
+    const at = promptAt(this.paintRect(), wd + 2, hh);
+    place(this.layers.top, at.x - (x - 1), at.y);
   }
 
   /** The wave director's state: the lull's countdown and the incoming mix, the wave's foes left. */
   private drawWave(w: World, t: number, viewW: number): void {
     const c = this.tc.x, st = w.enc.state, e = w.enc;
     c.clearRect(0, 0, TW, TH); c._fs = null;
-    this.prompting = false;
     const room = roomView(w);
-    if (room.banner) { room.banner(this.bannerKit, w, t, viewW); return; } // the mode draws its own (the battery's lesson)
+    if (room.banner) { room.banner(this.bannerKit, w, t); return; } // the mode draws its own (the battery's lesson)
     this.layers.top.visible = st[0] !== PHASE_ENC.off;
     if (!this.layers.top.visible) return;
     const secs = Math.ceil(st[2] / 60);
@@ -311,7 +308,6 @@ export class HudCore {
 
   /** Redraws the HUD for time t (sim seconds) and places it at the bottom of a view w x h art px. */
   draw(w: World, t: number, viewW: number, viewH: number): void {
-    this.viewH = viewH;
     this.drawWave(w, t, viewW);
     this.drawPerks(w);
     place(this.layers.perks, 3, 3);
@@ -369,12 +365,6 @@ export class HudCore {
 
   /** What the painted HUD reads each frame (set by draw). */
   info: PaintInfo = { show: false, mode: 'none', title: '', els: [], ghosts: [], channel: false, chanLeft: 0, queue: [], upkeep: 0, guard: null };
-
-  /** The view's height (HUD px), as last drawn. */
-  private viewH = 0;
-
-  /** Where the bar's own block starts from the top of the view (HUD px): the prompt over it while one shows, else the bar. */
-  barTop(): number { return this.prompting ? this.layers.top.y : this.barRect().y; }
 
   /** The painted HUD's footprint on the view (HUD px), else the pixel bar's (overlays such as the help panel keep clear of it). */
   barRect(): { x: number; y: number; w: number; h: number } {

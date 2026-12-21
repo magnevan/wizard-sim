@@ -57,7 +57,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### The opening and the battery
 
-- 2026-12-21 · [Prompts sit just over the rune panel, and the battery's camera looks a little north](design/2026-12-21-battery-prompt-and-camera.md)
+- 2026-12-21 · [Prompts sit over the health panel, and the battery's camera looks a little north](design/2026-12-21-battery-prompt-and-camera.md)
 - 2026-12-21 · [You start with a weapons-only Sigil, and elements arrive along the route](design/2026-12-21-route-progression.md)
 - 2026-12-21 · [The drill yard ends on the plain blade](design/2026-12-21-yard-ends-on-the-plain-blade.md)
 - 2026-12-19 · [Wizards blink inside the lotus and pylons hold up the shield](design/2026-12-19-lotus-blink.md)

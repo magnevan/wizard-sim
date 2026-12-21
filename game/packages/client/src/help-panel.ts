@@ -446,7 +446,7 @@ export class HelpPanel {
     st.left = `${Math.round(innerWidth - 8 - w * this.ps)}px`; st.top = `${TOP}px`;
   }
 
-  /** The cancel toast, centred over the rune bar and any lesson's prompt there (the first few cancels a browser sees). */
+  /** The cancel toast, centred over the rune bar (the first few cancels a browser sees). */
   private drawToast(t: number): void {
     const note = this.cancelNote(t), on = t < this.toastUntil && !!note, st = this.toastCv.c.style;
     st.display = on ? '' : 'none';
@@ -457,7 +457,7 @@ export class HelpPanel {
     X.text(c, s, 3, 3, COL.warn);
     const base = this.view.hud.base, bar = this.view.hud.core.barRect();
     st.width = `${200 * base}px`; st.height = `${13 * base}px`;
-    st.left = `${Math.round((bar.x + bar.w / 2) * base - (w * base) / 2)}px`; st.top = `${Math.round((this.view.hud.core.barTop() - 13) * base)}px`;
+    st.left = `${Math.round((bar.x + bar.w / 2) * base - (w * base) / 2)}px`; st.top = `${Math.round((bar.y - 13) * base)}px`;
   }
 
   /**

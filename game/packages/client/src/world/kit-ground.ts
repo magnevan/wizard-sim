@@ -58,7 +58,7 @@ export const GROUND_U = {
   /** dry basins' drains (groundBasin): x, z (u), the basin's depth from rim to drain (u), and 1 where one is set */
   grDrain: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 1, 0)) },
   /** the basin tile's flags (groundBasin): each of its 7 courses' joints across it (0 to 1, up to 8 a course, 2 past
-   * the last), found in the picture by basinJoints */
+   * the last), set by setBasinJoints */
   grBsJ: { value: new Array(56).fill(2) as number[] },
   /** a mood's lusher grass (mood.ts Mood.lush): 0 the lawn as painted, 1 greener and more saturated */
   grLush: { value: 0 },
@@ -81,52 +81,22 @@ export function setSoilArt(soil: THREE.Texture | undefined, tile = 2.5) {
   GROUND_U.grSoil.value = soil ?? null; GROUND_U.grSoilS.value = tile; GROUND_U.grSoilOn.value = soil ? 1 : 0;
 }
 /** Hand the ground its painted tufts and its earth tile (either may be missing: the ground then does without). */
-/** A texture's mean colour, linear (its picture drawn down to 4 x 4), or null where it can't be read. */
-function meanColour(t: THREE.Texture): THREE.Vector3 | null {
-  const img = t.image as CanvasImageSource & { width?: number } | undefined;
-  if (!img || !img.width || typeof document === 'undefined') return null;
-  const cv = document.createElement('canvas'); cv.width = cv.height = 4;
-  const cx = cv.getContext('2d'); if (!cx) return null;
-  cx.drawImage(img, 0, 0, 4, 4);
-  const d = cx.getImageData(0, 0, 4, 4).data; const c = new THREE.Color(0, 0, 0);
-  let r = 0, g = 0, b = 0;
-  for (let i = 0; i < 64; i += 4) { c.setRGB(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255, THREE.SRGBColorSpace); r += c.r; g += c.g; b += c.b; }
-  return new THREE.Vector3(r / 16, g / 16, b / 16);
+/** The lawn tile's mean colour (linear), from the encoder's sidecar (a compressed lawn has no picture to draw down to 4 x 4). */
+export function setLawnMean(mean: readonly number[] | undefined) {
+  if (mean) GROUND_U.grLawnMean.value.set(mean[0], mean[1], mean[2]);
 }
 /**
- * The flags of a coursed paving picture of 7 courses (the basin's tile, groundBasin): for each course, where its
- * upright joints cross it (0 to 1 across the picture), as dips found at both a quarter and three quarters up the
- * course (a crack inside a flag runs aslant, so it never lines up at both). Into grBsJ.
+ * The flags of the coursed paving picture of 7 courses (the basin's tile, groundBasin): for each course, where its
+ * upright joints cross it (0 to 1 across the picture), into grBsJ. Found in the picture at build time
+ * (scripts/textures-ktx2.mjs, ktx2-stats.json): 8 a course, 2 past the last.
  */
-export function basinJoints(t: THREE.Texture | undefined) {
-  const img = t?.image as CanvasImageSource & { width?: number; height?: number } | undefined;
+export function setBasinJoints(joints: readonly number[] | undefined) {
   const J = GROUND_U.grBsJ.value; J.fill(2);
-  if (!img || !img.width || !img.height || typeof document === 'undefined') return;
-  const W = img.width, H = img.height, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const cx = cv.getContext('2d', { willReadFrequently: true }); if (!cx) return;
-  cx.drawImage(img, 0, 0);
-  const lum = (y: number) => { const d = cx.getImageData(0, Math.round(y), W, 1).data, l = new Float32Array(W); for (let x = 0; x < W; x++) l[x] = 0.3 * d[x * 4] + 0.59 * d[x * 4 + 1] + 0.11 * d[x * 4 + 2]; return l; };
-  for (let c = 0; c < 7; c++) {
-    // (course c runs from c / 7 to (c + 1) / 7 up the texture's v, which is the picture flipped: flipY)
-    const a = lum(H * (1 - (c + 0.25) / 7)), b = lum(H * (1 - (c + 0.75) / 7));
-    // (a joint is a dip below the stone either side of it, 9 px off, so a darker flag isn't taken for one)
-    const dip = (l: Float32Array, x: number) => l[(x + W) % W] < Math.min(l[(x - 9 + W) % W], l[(x + 9) % W]) - 12;
-    const dark = (x: number) => dip(a, x) && dip(b, x);
-    const found: number[] = [];
-    for (let x = 0; x < W; x++) {
-      if (!dark(x) || dark(x - 1)) continue;   // the start of a run
-      let e = x; while (e - x < W && dark(e + 1)) e++;
-      const v = (((x + e) / 2) % W) / W;
-      if (!found.some((f) => Math.abs(f - v) < 0.02 || Math.abs(f - v) > 0.98)) found.push(v);
-    }
-    found.sort((p, q) => p - q).slice(0, 8).forEach((v, i) => { J[c * 8 + i] = v; });
-  }
+  joints?.forEach((v, i) => { if (i < J.length) J[i] = v; });
 }
 export function setGroundArt(tuft: THREE.Texture | undefined, earth: THREE.Texture | undefined, earthTile: number, lawn?: THREE.Texture, lawnTile = 5, bloom?: THREE.Texture) {
   GROUND_U.grBloom.value = bloom ?? null; GROUND_U.grBloomOn.value = bloom ? 1 : 0;
   GROUND_U.grLawn.value = lawn ?? null; GROUND_U.grLawnS.value = lawnTile;
-  const mean = lawn ? meanColour(lawn) : null;
-  if (mean) GROUND_U.grLawnMean.value.copy(mean);
   GROUND_U.grTuft.value = tuft ?? null; GROUND_U.grTuftOn.value = tuft ? 1 : 0;
   GROUND_U.grEarth.value = earth ?? null; GROUND_U.grEarthS.value = earthTile; GROUND_U.grEarthOn.value = earth ? 1 : 0;
 }

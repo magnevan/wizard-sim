@@ -1,70 +1,127 @@
 {
   "cliff-rock": {
     "mode": "uastc",
-    "src": "f0172e7a89d411ce4985a093d00f245dfaa8cf46"
+    "src": "a20cdfee44177a45a197af7e036e91a5a6a27a5f"
   },
   "road": {
     "mode": "etc1s",
-    "src": "8e8bd068d28ef3ad55bb7ca3490ab0c9f9b88afe"
+    "src": "4e3bd2673654242c3e692088c18da927af77916e"
   },
   "cobble": {
     "mode": "etc1s",
-    "src": "04f715c3b66560f99705f4279abea9708296ca9e"
+    "src": "216516df9e319af9bdc025ed3dca28f9b7aa2430"
   },
   "plinth": {
     "mode": "etc1s",
-    "src": "9a7c33d85f4e2bad8f7bc00cc82119db64ecb6e6"
+    "src": "444545d7cf9e103a42e172bb60deaaa837b6e83e"
   },
   "earth": {
     "mode": "etc1s",
-    "src": "c80985cbd5c0a97528fd4fe4288c7d5e904e58b7"
+    "src": "fbb67498bdc9599881fc5482a74ea3f48df23da3"
   },
   "soil": {
     "mode": "etc1s",
-    "src": "3ba57c3b2eedbf315210480b954137e25c905e6b"
+    "src": "73a6f2b55106900f8170b0fe94bbcc44a0616d52"
   },
   "dirt": {
     "mode": "etc1s",
-    "src": "3860de8170d3936ae3a5209d1bfdf2e63fde5082"
+    "src": "0819cd53176283e31ebef319e637686fde23108e"
   },
   "sand": {
     "mode": "etc1s",
-    "src": "96bb25b4ab5701270d35cc752fb6ca53c51fc570"
+    "src": "2c989e05443553e3cf9470906546c196a5c3fd8d"
   },
   "plaza": {
     "mode": "etc1s",
-    "src": "c2a439c4a9480aa04667a4828dc3ef8991faabde"
+    "src": "95005c4b509243a4b621ab54f67e4a979a5cd045"
   },
   "slate": {
     "mode": "etc1s",
-    "src": "38656f7d15f321c67bd599c29dca35b6108f22d0"
+    "src": "fc869084ce6da1acec0073fbea5eadc95d3ac842"
   },
   "sandstone": {
     "mode": "etc1s",
-    "src": "8282b09cf3a89717d4f453b5fec80a8cefbcddc4"
+    "src": "2c264e894515356e69ec4361b45ddad310473738"
   },
   "sandstone-plain": {
     "mode": "etc1s",
-    "src": "d308f25f015e7cd4a57d17a5eb6e71f2cb0a1f2e"
+    "src": "c4f29cd1ee91e5f415676ed6524415f3d9a88dcc"
   },
   "sandstone-trim": {
     "mode": "etc1s",
-    "src": "c41e18ad4509e8068b4e25685747f28cd322204c"
+    "src": "65d91df3655f4ea8ea3352d90a3be84423e82a8b"
   },
   "limestone": {
     "mode": "etc1s",
-    "src": "410b278003afab29b0da097c6361e31243b6ad80"
+    "src": "eb5ee79f81aa83f9c928589c70e5b4047d859a0f"
   },
   "dressed-stone": {
     "mode": "etc1s",
-    "src": "fdf15e4a6551752389440ef61b8a0b439a99f815"
+    "src": "70eaac5fc397626d10fdc13e6ac01273ddc43797"
   },
   "smooth-stone": {
     "mode": "etc1s",
-    "src": "6bfd3060e8c6865d5fcbec4307fa8969b0e3bd62"
+    "src": "96b0c89b3a0855eb2663cbee185ac7ac5d1b2039"
   },
   "ashlar": {
     "mode": "etc1s",
-    "src": "0f79c024e04f6942ea4ba61eb85b78649fe52193"
+    "src": "dc9cfda560dc5df75c95fae49b5335675401cec8"
+  },
+  "lawn": {
+    "mode": "etc1s",
+    "stats": "mean",
+    "src": "52b7c39b2e284b473aefd0a20a99123063a2e79a"
+  },
+  "meadow": {
+    "mode": "etc1s",
+    "stats": "mean",
+    "src": "494935984a99d2c12dfc1b6b408de07725979d06"
+  },
+  "paving": {
+    "mode": "etc1s",
+    "stats": "joints",
+    "src": "7b3bc3fd766bcbb155f03999010db4ef2ecb7d55"
+  },
+  "rock": {
+    "mode": "etc1s",
+    "src": "ba0d8fd7f366d272c742789b84da2c8d2613f16b"
+  },
+  "deck": {
+    "mode": "etc1s",
+    "src": "e90b1f5ed1c2ba449fa6efd902490bcf4105d611"
+  },
+  "rock-grey": {
+    "mode": "etc1s",
+    "from": "rock",
+    "grey": [
+      0.12,
+      1.25
+    ],
+    "src": "f1dfed8eeadb55a9fac0344cc24e4afba65090f4"
+  },
+  "deck-grey": {
+    "mode": "etc1s",
+    "from": "deck",
+    "grey": [
+      0.3,
+      1.18
+    ],
+    "src": "8afcb381327fa9e4523f2abd45b0ddb93d0438dd"
+  },
+  "water": {
+    "mode": "etc1s",
+    "src": "c3bd284bf29e8c379ea0aa63573303931b681971"
+  },
+  "woods": {
+    "mode": "etc1s",
+    "src": "6cb2a5420684d2b35b8f3e5c5411f73c3ff9f2ea"
+  },
+  "weathered": {
+    "mode": "etc1s",
+    "src": "fbd978dda6720882331786a80fb4cf4436cfdce7"
+  },
+  "magic-flow": {
+    "mode": "etc1s",
+    "src": "791dd62d89dccbec8e0dedacadb528bae9ab79ba"
   }
 }

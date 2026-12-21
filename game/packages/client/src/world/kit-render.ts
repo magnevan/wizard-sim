@@ -7,6 +7,7 @@
  */
 import { optOn } from '../dev-options';
 import { loadPainted } from './tex-ktx2';
+import TEX_STATS from '../../../../content/generated/textures/ktx2-stats.json';
 import { CLIFF, CLIFF_FOOT, CLIFF_MAP, cliffCopies, cliffDepthMap, cliffFront, cliffOut, cliffScale, cliffStops, cliffViews, rockAlong, type RockView } from './kit-cliff';
 import { screeGeometry } from './kit-scree';
 import * as THREE from 'three';
@@ -36,7 +37,7 @@ import { kerbRows, KERB_ROUND, KERB_W, type KerbSeg } from './kit-road';
 import { LAWN_VARY, STONE_MATS, STONE_PAINT, STONE_U, WORN, stoneDecl, stoneFrag } from './kit-stones';
 import { STONE_STYLES } from './stone-styles';
 import { ironLantern, sharedLightGeometry, wellCrystal } from './kit-lights';
-import { basinJoints, buildGround, cliffScree, type Scree, cloudify, groundFields, footGrass, GROUND_U, GROUND_VER, marginGrass, setGroundArt, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
+import { buildGround, cliffScree, type Scree, cloudify, groundFields, footGrass, GROUND_U, GROUND_VER, marginGrass, setBasinJoints, setGroundArt, setLawnMean, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
 import { advanceWeather, WIND_TIME } from './weather';
 import { BAKED_ONLY, CACHE_GLSL, CACHE_U, splitBaked } from './ground-cache';
 import { tag } from '../census';
@@ -296,6 +297,7 @@ export async function loadKitArt(): Promise<void> {
   // the cliff run's ledges: warm lit tops, cool undercuts (CLIFF_LEDGE)
   if (RELIEF_ON) out['cliff-run']?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = cliffLedges((m.material as THREE.MeshStandardMaterial).clone()); });
   await loadTextures();
+  await loadGreys();
 }
 
 // ---- tiling textures (content/generated/textures/<name>.png, seamless): floors by their mat, and the plain stone of
@@ -360,7 +362,7 @@ async function loadTextures() {
   if (RAW.sand && !TEX.arena) TEX.arena = triplanar(RAW.sand, TILE.sand ?? 4, undefined, true, 0, -1, false, 'arena');
   // a dry basin: the paving's tile, stained toward its drain (kit-ground.ts groundBasin; why: code/2026-12-17-dry-basin)
   if (RAW.paving && !TEX.basin) TEX.basin = triplanar(RAW.paving, TILE.paving ?? 4, undefined, true, 0, -1, false, 'basin');
-  if (TEX.basin) basinJoints(RAW.paving);
+  if (TEX.basin) setBasinJoints(TEX_STATS.paving.joints);
   // one smooth stone serves treads, kerbs and copings, unless each has its own
   if (TEX['smooth-stone']) { TEX.tread ??= TEX['smooth-stone']; TEX.kerb ??= TEX['smooth-stone']; }
   // weathered paving frays out into the lawn's own texture (kit-stones.ts WEATHERED)
@@ -370,6 +372,7 @@ async function loadTextures() {
   STONE_U.stSand.value = RAW.sand ?? STONE_U.stLawn.value; STONE_U.stSandS.value = TILE.sand ?? 4;
   // (the earth: the painted trodden-earth tile, else the weathered paving's own)
   setGroundArt(RAW['foliage-tufts'], RAW.earth ?? RAW.weathered, (RAW.earth ? TILE.earth : TILE.weathered) ?? 3, RAW.meadow, TILE.meadow ?? 5, RAW['foliage-blossoms']);   // the ground's painted tufts and its earth (kit-ground.ts)
+  if (RAW.meadow) setLawnMean(TEX_STATS.meadow.mean);   // (the sidecar: a compressed tile has no picture to average)
   setSoilArt(RAW.soil, TILE.soil ?? 2.5);   // the fields' turned soil
 }
 /**
@@ -588,25 +591,35 @@ export function bridgeTails(insts: Inst[]): Set<Inst> {
  * picture (the deck's, greyed) for its own UVs.
  */
 const fenceArt = (): FenceArt => ({
-  stone: worldStone('field', greyed('rock', 0.12, 1.25), 2.4, 0xffffff, true), wall: wallStone(true), dressed: dressedStone(true), wood: greyed('deck', 0.3, 1.18),
+  stone: worldStone('field', greyed('rock'), 2.4, 0xffffff, true), wall: wallStone(true), dressed: dressedStone(true), wood: greyed('deck'),
 });
 const GREYED: Record<string, THREE.Texture> = {};
 /**
- * A kit tile with most of its colour taken out (saturation `sat`, brightened by `bright`), so a tint can make it any
- * hue: the field stones' grain (greyed sandstone) and old fence wood (the deck's timber). kit-fence.ts tints them.
+ * The kit tiles with most of their colour taken out (saturation, brightness), so a tint can make them any hue: the
+ * field stones' grain (greyed rock) and old fence wood (the deck's timber). kit-fence.ts tints them. Each is baked
+ * as its own `<name>-grey.ktx2` (scripts/textures-ktx2.mjs, the same two numbers in ktx2.json); without it (`?ktx2=0`,
+ * or one that won't load) the PNG is redrawn on a canvas with the filter.
  */
-function greyed(name: string, sat: number, bright: number): THREE.Texture | null {
-  if (GREYED[name]) return GREYED[name];
-  const src = RAW[name]?.image as CanvasImageSource & { width: number; height: number } | undefined;
-  if (!src?.width || typeof document === 'undefined') return RAW[name] ?? null;
-  const cv = document.createElement('canvas'); cv.width = src.width; cv.height = src.height;
-  const cx = cv.getContext('2d');
-  if (!cx) return RAW[name] ?? null;
-  cx.filter = `saturate(${sat}) brightness(${bright})`; cx.drawImage(src, 0, 0);
-  const t = new THREE.CanvasTexture(cv);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  return (GREYED[name] = t);
+const GREY: Record<string, [number, number]> = { rock: [0.12, 1.25], deck: [0.3, 1.18] };
+async function loadGreys() {
+  await Promise.all(Object.entries(GREY).map(async ([name, [sat, bright]]) => {
+    if (GREYED[name]) return;
+    const key = `${name}-grey`, packed = !optOn('ktx2') ? undefined : GIVEN ? GIVEN.urls[`textures/${key}.ktx2`] : ktx2Urls[`../../../../content/generated/textures/${key}.ktx2`];
+    let t = packed ? await loadPainted(key, packed).catch(() => null) : null;
+    if (!t) {
+      const png = GIVEN ? GIVEN.urls[`textures/${name}.png`] : texUrls[`../../../../content/generated/textures/${name}.png`];
+      const src = png ? await new THREE.TextureLoader().loadAsync(png).catch(() => null) : null;
+      const img = src?.image as CanvasImageSource & { width: number; height: number } | undefined;
+      const cx = img?.width && typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d') : null;
+      if (!cx || !img) return;
+      cx.filter = `saturate(${sat}) brightness(${bright})`; cx.drawImage(img, 0, 0);
+      t = new THREE.CanvasTexture(cx.canvas);
+    }
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    GREYED[name] = t;
+  }));
 }
+const greyed = (name: string): THREE.Texture | null => GREYED[name] ?? RAW[name] ?? null;
 /** A tiling texture's world-mapped material by name (paving, ashlar, smooth-stone...), once loadKitArt has run. */
 export const kitMat = (name: string): THREE.Material | undefined => TEX[name];
 /** The material for a floor of this mat: its texture if made, else its tone. */

@@ -14,14 +14,15 @@ describe('the scenario registry', () => {
     expect(SCENARIOS.every(isPlayable)).toBe(true);
   });
 
-  it('offers only the rooms with a kit scene: the court, the infirmary, the practice ground, the buildings yard and the grey walk', () => {
+  it('offers only the rooms with a kit scene: the court, the infirmary, the practice ground, the buildings yard, the opening and the grey walk', () => {
     expect(SCENARIOS.map((s) => s.id).sort()).toEqual(['buildings', 'court', 'district', 'infirmary', 'opening', 'practice']);
     expect(scenarioById('sanctum')).toBeUndefined();
   });
 
-  it('keeps the grey walk reachable by URL for the scripts but does not offer it', () => {
+  it('keeps the grey walk and the infirmary\'s own room reachable by URL but does not offer them', () => {
     expect(scenarioById('district')?.hidden).toBe(true);
-    expect(OFFERED.map((s) => s.id).sort()).toEqual(['buildings', 'court', 'infirmary', 'opening', 'practice']);
+    expect(scenarioById('infirmary')?.hidden).toBe(true);
+    expect(OFFERED.map((s) => s.id).sort()).toEqual(['buildings', 'court', 'opening', 'practice']);
   });
 
   it('lists on the landing page the checkpoints the sim has, in order', () => {

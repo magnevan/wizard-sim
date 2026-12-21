@@ -52,12 +52,12 @@ export function tickHealth(w: World): void {
     if (b.kind[i] === KIND.dummy) {
       if (b.hp[i] < b.maxHp[i] && w.clock[0] - b.lastHit[i] > T(BODY.dummyResetAfter)) b.hp[i] = b.maxHp[i];
       if (b.hp[i] < 1) b.hp[i] = 1;
-    } else if (b.kind[i] === KIND.wizard && b.hp[i] <= 0 && w.enc.state[0] && !b.downed[i]) {
+    } else if (b.kind[i] === KIND.wizard && b.hp[i] <= 0 && w.enc.state[0] && !b.downed[i] && !w.mode.sheltered?.(w, i)) {
       // In waves a downed wizard is out until the wave ends.
       b.downed[i] = 1; b.hp[i] = 0; b.burn[i] = 0;
       if (b.heldBy[i] >= 0) b.heldBy[i] = -1;
       w.events.push({ tick: w.clock[0], kind: 'fizzle', who: i, x: b.x[i], y: b.y[i], ev: EV.downed, text: 'downed' });
-    } else if (b.kind[i] === KIND.wizard && b.hp[i] <= 0 && !w.enc.state[0]) {
+    } else if (b.kind[i] === KIND.wizard && b.hp[i] <= 0 && (!w.enc.state[0] || w.mode.sheltered?.(w, i))) {
       b.hp[i] = b.maxHp[i];
       b.burn[i] = b.frozen[i] = b.stun[i] = 0; b.chill[i] = 0;
       w.events.push({ tick: w.clock[0], kind: 'fizzle', who: i, x: b.x[i], y: b.y[i], ev: EV.downed, text: 'downed' });

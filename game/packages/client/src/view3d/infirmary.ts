@@ -4,7 +4,7 @@
  * relight from the well outward. A vined line lights once the well is free and its own knots are cut (lineLit); a line
  * with no vines of its own (the fields, the tents' branches and leads) lights once a lit line meets it.
  */
-import { lineLit, vineGroups, vineLevels, vineSceneId, wellFree, type World } from '@wizard-sim/sim';
+import { infirmaryScenePrefix, lineLit, vineGroups, vineLevels, vineSceneId, wellFree, type World } from '@wizard-sim/sim';
 import { glyphIds, glyphPoints, setGlyphState } from '../world/kit-glyph';
 import { setOvergrowth } from '../world/overgrowth';
 
@@ -18,7 +18,7 @@ const shown = new Map<string, number>();
 
 /** Which glyph lines are lit: the vined ones by the sim, the rest spreading out along lines that meet. */
 function litLines(w: World, ids: string[]): Set<string> {
-  const vined = new Map(vineGroups(w.def).filter((g) => g !== 'well').map((g) => [vineSceneId(g), g] as const));
+  const vined = new Map(vineGroups(w.def).filter((g) => g !== 'well').map((g) => [vineSceneId(w.def, g), g] as const));
   const lit = new Set<string>();
   if (!wellFree(w)) return lit;
   for (const [id, g] of vined) if (ids.includes(id) && lineLit(w, g)) lit.add(id);
@@ -36,7 +36,8 @@ function litLines(w: World, ids: string[]): Set<string> {
 /** Bring the infirmary's vines and lines up to the world (at once on a new world or scene, eased after). */
 export function syncInfirmary(w: World): void {
   if (!w.inf) { lastWorld = null; return; }
-  const ids = glyphIds(), key = ids.join(',');
+  // in the one world only the infirmary's own lines are its to light and darken
+  const prefix = infirmaryScenePrefix(w.def), ids = glyphIds().filter((id) => id.startsWith(prefix)), key = ids.join(',');
   const fresh = w !== lastWorld || key !== lastIds;
   if (fresh) { shown.clear(); lastWorld = w; lastIds = key; }
   const levels = vineLevels(w);

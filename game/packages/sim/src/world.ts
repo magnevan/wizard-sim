@@ -310,6 +310,8 @@ export const EV = {
   wallBreak: 22, wallExpired: 23,
   /** A charged rock wall bursts with what it stored (burst at its middle, amount the burst's radius), and a coated field's coat runs out (burst at its middle). */
   chargeBurst: 24, coatSpent: 25,
+  /** A note for the view: seat `who` has a Binding back from its cooldown, at (x, y). */
+  bindingBack: 26,
 } as const;
 
 export interface SimEvent {
@@ -318,7 +320,7 @@ export interface SimEvent {
     /** A weapon or guard move (hands.ts, guards.ts): `text` names it (dash, link, retreat kinds, block, parry...).
      * Also `imbue` (a burst's sweep) and `pop` (an Ice ring or burst carrying an extra striking the body `src`). */
     | 'move'
-    /** Facts for the modes (EV.slamDone): no picture, no sound. */
+    /** Facts for the modes and the view (EV.slamDone, wallHit, bindingBack): no sound, no words. */
     | 'note';
   /** What it means (EV), when the kind alone doesn't say. */
   ev?: number;
@@ -476,17 +478,12 @@ export const wellDry = (w: World): boolean => !!w.battery && w.battery.wellT[1] 
 /** Has the infusion come (WELL.surge after the well ran dry)? Then every wizard has a Fire pool of its own. */
 export const infused = (w: World): boolean => !!w.battery && w.battery.wellT[1] > T(WELL.surge);
 
-/**
- * The drill yard (yard.ts): its stations' progress, what each body is to it, and who has taken a charged focus. Only a
- * yard world has one.
- */
+/** The drill yard (yard.ts): its stations' progress and what each body is to it. Only a world with a yard has one. */
 export interface Yard {
-  /** yard.ts YS: the stations done, their counters and timers, and the leave flag. */
+  /** yard.ts YS: the stations done, their counters and timers. */
   state: Int32Array;
   /** What each body is to the yard (yard.ts YTAG). */
   tag: Uint8Array;
-  /** Per seat: 1 once it has taken a charged focus from the rack. */
-  focus: Uint8Array;
 }
 
 /** Survive's run: the altar pick and every seat's power-ups. Only a survive world has one. */
@@ -528,6 +525,8 @@ export interface Run {
 export interface Party {
   /** Max runes per keyed element (index id - 1): 0 is locked. */
   pools: Uint8Array;
+  /** [0]: 1 once Sigil's other casts are open; 0, only its weapon casts work (sigilWeaponsOnly). */
+  sigilFull: Uint8Array;
 }
 
 /**
@@ -545,6 +544,8 @@ export interface PartyState {
   v: 1;
   /** Max runes per keyed element, by element name (fire: 1); a missing element is locked. */
   pools: Partial<Record<string, number>>;
+  /** Sigil's other casts are open; missing, only its weapon casts work. */
+  sigilFull?: boolean;
 }
 
 /** The party, as data (undefined for a world that isn't a campaign area). */
@@ -552,15 +553,19 @@ export function partyOf(w: World): PartyState | undefined {
   if (!w.party) return undefined;
   const pools: Partial<Record<string, number>> = {};
   for (let id = 1; id <= KEYED_EL; id++) if (w.party.pools[id - 1]) pools[elementName(id)] = w.party.pools[id - 1];
-  return { v: 1, pools };
+  return w.party.sigilFull[0] ? { v: 1, pools, sigilFull: true } : { v: 1, pools };
 }
 
 /** A campaign world's party, from what the last area handed over (or nothing: the campaign's start, all locked). */
 export function newParty(from?: PartyState): Party {
-  const p: Party = { pools: u8(N_EL) };
+  const p: Party = { pools: u8(N_EL), sigilFull: u8(1) };
+  if (from?.v === 1 && from.sigilFull) p.sigilFull[0] = 1;
   if (from?.v === 1) for (let id = 1; id <= KEYED_EL; id++) p.pools[id - 1] = Math.max(0, Math.min(255, Math.floor(from.pools[elementName(id)] ?? 0)));
   return p;
 }
+
+/** A campaign party that hasn't been taught the rest of Sigil: only its weapon casts work (cast.ts). */
+export const sigilWeaponsOnly = (w: World): boolean => !!w.party && !w.party.sigilFull[0];
 
 /** The party learns element `id` with at least `max` runes (the battery's infusion: Fire, WELL.own). */
 export function unlock(w: World, id: number, max: number): void {
@@ -598,7 +603,7 @@ export interface World {
   /** Survive only (null elsewhere, so the other rooms' state, and the golden hash, are untouched). */
   run: Run | null;
   battery: Battery | null;
-  /** The drill yard only (yard.ts). */
+  /** A world with a drill yard only (yard.ts). */
   yard: Yard | null;
   /** The infirmary only (infirmary.ts). */
   inf: Infirmary | null;

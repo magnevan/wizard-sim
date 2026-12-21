@@ -3,7 +3,7 @@
  * show at the top of the screen in place of the wave count. The HUD calls this hook and never asks which mode it's in,
  * so a new chapter's banner is a new RoomView here, not another branch in hud-core.ts.
  */
-import type { ModeId, World } from '@wizard-sim/sim';
+import { atInfirmary, type ModeId, type World } from '@wizard-sim/sim';
 import type { Token } from './key-caps';
 import { yardPrompt } from './yard-text';
 import { infirmaryPrompt } from './infirmary-text';
@@ -29,8 +29,13 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
   battery: { banner: (k, w, t, viewW) => k.lesson(w, t, viewW) },
   infirmary: { banner: (k, w, t, viewW) => k.prompt(infirmaryPrompt(w, k.seat()), t, viewW) },
   yard: { banner: (k, w, t, viewW) => k.prompt(yardPrompt(w, k.seat()), t, viewW) },
-  // the one world: the battery's lesson once it has begun (it shows nothing before), and nothing else yet
-  opening: { banner: (k, w, t, viewW) => (w.battery ? k.lesson(w, t, viewW) : k.prompt(undefined, t, viewW)) },
+  // the one world: the yard's prompt where its stations are, the infirmary's near its well, else the battery's lesson once it has begun
+  opening: {
+    banner: (k, w, t, viewW) => {
+      const p = yardPrompt(w, k.seat()) ?? (atInfirmary(w) ? infirmaryPrompt(w, k.seat()) : undefined);
+      if (p || !w.battery) k.prompt(p, t, viewW); else k.lesson(w, t, viewW);
+    },
+  },
 };
 
 /** The world's mode's view (an empty one for modes that add nothing). */

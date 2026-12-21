@@ -247,7 +247,7 @@ export class SoundDirector {
         // the battery's well bursting as it gives out: heard from anywhere (art/power-down.ts overload)
         if (e.ev === EV.wellDry) { this.ask('stinger', x, y, composeWellBurst, 1, true); return; }
         // the party gaining an element at the infirmary's well: the infusion's beats, in time with the local wizard's (view3d/fx/infusion.ts)
-        if (e.ev === EV.infuse && w.inf) {
+        if (e.ev === EV.infuse && w.inf && e.who < 0) { // the well's burst; a wizard's own (the battery's, the yard's) has a `who`
           const seats: number[] = [];
           for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && w.bodies.kind[s] === KIND.wizard) seats.push(s);
           const k = Math.max(0, seats.findIndex(isLocal));

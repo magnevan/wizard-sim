@@ -116,7 +116,10 @@ float pJoint(vec2 uv, out vec2 id) {
     float sx = nv > 1.5 && nu > 1.5 && mod(row, 2.0) > 0.5 ? 0.5 : 0.0, tx = (m.x - vLay.x) / lu - sx, kx = floor(tx + 0.5);
     d.y = nv > 1.5 && py > 0.35 * lv && py < vLay.w - 0.35 * lv ? abs(ty - ky) * lv : 1e3;
     d.x = nu > 1.5 && kx + sx > 0.25 && kx + sx < nu - 0.25 ? abs(tx - kx) * lu : 1e3;
-    id = vec2(floor(tx) + vLay.x * 3.7, row + vLay.z * 5.3);
+    // why: code/2026-12-21-hash-quantised-face-origin. The face's start in 1/16 m steps, wrapped small: a varying is a hair different at every pixel, and hashed raw
+    // (hundreds of metres in) that hair turns each pixel row into its own block, a streak
+    float qx = mod(floor(vLay.x * 16.0 + 0.37), 251.0), qz = mod(floor(vLay.z * 16.0 + 0.37), 241.0);
+    id = vec2(floor(tx) + qx * 3.7, row + qz * 5.3);
   }
   #endif
   // the mortar pBlock.z to each side of the block's edge, then the block's rounded shoulder rising to its face over
@@ -453,6 +456,6 @@ export function surface(name: SurfaceName, o: SurfaceOpts = {}): THREE.MeshStand
       .replace('#include <map_fragment>', alt ? `${P_MAP}\ndiffuseColor.rgb *= mix(vec3(1.0), pAltTint, vAlt);` : P_MAP)
       .replace('#include <normal_fragment_maps>', P_NORMAL);
   };
-  m.customProgramCacheKey = () => (alt ? 'building-surface-18-alt' : 'building-surface-18');
+  m.customProgramCacheKey = () => (alt ? 'building-surface-19-alt' : 'building-surface-19');
   return m;
 }

@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-21
-topic: Tooling
+topic: Tools, checks and tests
 ---
 # Pins stay out of git; agents read a synced snapshot
 

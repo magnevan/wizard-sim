@@ -12,6 +12,7 @@
  */
 import * as THREE from 'three';
 import { COMBAT, N_EL, type World } from '@wizard-sim/sim';
+import { fxTexLoad } from './tex-ready';
 
 const urls = import.meta.glob<string>(['../../../../../content/generated/fx/earth-cracks.png', '../../../../../content/generated/fx/earth-quake.png'], { eager: true, query: '?url', import: 'default' });
 
@@ -31,7 +32,7 @@ async function load(name: keyof EarthTex, srgb: boolean): Promise<void> {
   } catch { /* drawn without it */ }
 }
 
-if (typeof document !== 'undefined') await Promise.all([load('cracks', false), load('quake', false)]);
+if (typeof document !== 'undefined') fxTexLoad(Promise.all([load('cracks', false), load('quake', false)]));   // (awaited all together: tex-ready.ts)
 
 /**
  * How big a rock is drawn (radius, u). The sim's rock is a 0.3 u circle at any size; its damage grows with its runes

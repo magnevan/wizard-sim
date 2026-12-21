@@ -14,17 +14,17 @@
  * with no colour space (its raw display values), and goes through the same conversion.
  */
 import * as THREE from 'three';
+import { fxTexLoad } from './tex-ready';
 
 const lavaUrl = Object.values(import.meta.glob<string>('../../../../../content/generated/fx/fire-lavawall.png', { eager: true, query: '?url', import: 'default' }))[0];
 
-/** The painted lava (tiling), once loaded; null outside a browser. Loaded as this module loads, like fire-sheets.ts. */
+/** The painted lava (tiling), once loaded; null outside a browser. Its load starts as this module loads, like fire-sheets.ts. */
 export const LAVA_TEX: { tex: THREE.Texture | null } = { tex: null };
 if (typeof document !== 'undefined' && lavaUrl) {
-  try {
-    const t = await new THREE.TextureLoader().loadAsync(lavaUrl);
+  fxTexLoad(new THREE.TextureLoader().loadAsync(lavaUrl).then((t) => {
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
     LAVA_TEX.tex = t;
-  } catch { /* drawn without it */ }
+  }, () => { /* drawn without it */ }));   // (awaited all together: tex-ready.ts)
 }
 
 export const WALLS_GLSL = /* glsl */ `

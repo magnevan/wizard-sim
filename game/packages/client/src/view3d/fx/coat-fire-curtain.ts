@@ -22,17 +22,17 @@ import { ParticleBatch, premulMaterial } from './particles';
 import { FX_U } from './stage';
 import { defKnob, setKnob } from '../../art/fx-knobs';
 import { urlKnobs } from './knobs3d';
+import { fxTexLoad } from './tex-ready';
 
 const tonguesUrl = Object.values(import.meta.glob<string>('../../../../../content/generated/fx/fire-tongues.png', { eager: true, query: '?url', import: 'default' }))[0];
 
 /** The painted flame clusters (4 x 4, bases on each cell's floor), once loaded; null outside a browser. */
 export const TONGUES_TEX: { tex: THREE.Texture | null } = { tex: null };
 if (typeof document !== 'undefined' && tonguesUrl) {
-  try {
-    const t = await new THREE.TextureLoader().loadAsync(tonguesUrl);
+  fxTexLoad(new THREE.TextureLoader().loadAsync(tonguesUrl).then((t) => {
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     TONGUES_TEX.tex = t;
-  } catch { /* drawn without it */ }
+  }, () => { /* drawn without it */ }));   // (awaited all together: tex-ready.ts)
 }
 
 const knob = (id: string, v: number, min: number, max: number, help: string) => {

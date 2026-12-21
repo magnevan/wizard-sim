@@ -67,7 +67,7 @@ const RES_TABLE: readonly (readonly number[])[] = [
 ];
 /** The guard an element leads to, and the resistance column that is "its own" (-1: Water and Life deal no damage). */
 const GUARD_OF: Record<number, number> = { [EL.earth]: GUARD.bulwark, [EL.fire]: GUARD.ember, [EL.cold]: GUARD.rime, [EL.ice]: GUARD.spike, [EL.lightning]: GUARD.spark, [EL.water]: GUARD.tide, [EL.arcane]: GUARD.prism, [EL.life]: GUARD.leaf };
-const OWN_COL: Record<number, number> = { [EL.earth]: RES.physical, [EL.fire]: RES.fire, [EL.cold]: RES.cold, [EL.ice]: RES.cold, [EL.lightning]: RES.lightning, [EL.arcane]: RES.arcane };
+const OWN_COL: Record<number, number> = { [EL.earth]: RES.physical, [EL.fire]: RES.fire, [EL.cold]: RES.cold, [EL.ice]: RES.physical, [EL.lightning]: RES.lightning, [EL.arcane]: RES.arcane };
 /** A guard's colour element (the view, events). */
 export const GUARD_EL: readonly number[] = [0, EL.earth, EL.shield, EL.fire, EL.cold, EL.lightning, EL.water, EL.arcane, EL.life, EL.ice];
 
@@ -126,10 +126,14 @@ export function wardGeneral(w: World, seat: number): boolean {
   return true;
 }
 
-/** The resistance points seat `seat`'s ward gives against element `id`: wardPerRune a rune of it (Cold and Ice are one family). */
+/**
+ * The resistance points seat `seat`'s ward gives against element `id`: wardPerRune a rune of it. Cold's chill and an Ice coat
+ * are one family against Cold; Ice's impact is matter, which only an Ice coat meets (a Cold coat refuses its chill, not its stab).
+ * why: code/2026-12-21-water-states
+ */
 export function wardPoints(w: World, seat: number, id: number): number {
   const e = w.seats.wardEls, at = seat * N_EL;
-  const n = id === EL.cold || id === EL.ice ? Math.max(e[at + EL.cold - 1], e[at + EL.ice - 1]) : e[at + id - 1];
+  const n = id === EL.cold ? Math.max(e[at + EL.cold - 1], e[at + EL.ice - 1]) : e[at + id - 1];
   return n * STRUCT.wardPerRune;
 }
 

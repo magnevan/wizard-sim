@@ -14,6 +14,7 @@ import { DT, KIND, MAX_MISSILES, MAX_SEATS, PF, alive, type World } from './worl
 import { flagsOf, hit, hitOpts, modId, type Payload, stored } from './payload';
 import { burstEvent, disc, nearest, zap } from './effects';
 import { floorDisc } from './surfaces';
+import { coolSteam } from './zones';
 import { arcTurn } from './stream-lanes';
 
 export function spawnMissile(w: World, src: number, p: Payload, dx: number, dy: number, type: number, scale: number, tx: number, ty: number, ox?: number, oy?: number): number {
@@ -51,6 +52,7 @@ export function tickMissiles(w: World): void {
     if (m.type[j] === 2 && m.flags[j] & PF.heal) seekHurt(w, j);
     if (m.type[j] === 2 && m.flags[j] & PF.arc) steerArc(w, j);
     m.x[j] += m.vx[j] * DT; m.y[j] += m.vy[j] * DT;
+    if (!(m.flags[j] & PF.heal) && (m.els[j * N_EL + EL.cold - 1] || m.els[j * N_EL + EL.ice - 1])) coolSteam(w, m.x[j], m.y[j], m.r[j]); // Cold through steam: drizzle
     const out = Math.abs(m.x[j]) > w.dims.w / 2 || Math.abs(m.y[j]) > w.dims.h / 2;
     const p = stored(m.els, j, m.flags[j], m.mod[j], m.look[j]);
     if (m.type[j] === 3) { // heal-stone: lands, bursts

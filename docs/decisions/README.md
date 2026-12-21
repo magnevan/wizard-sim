@@ -112,6 +112,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-21 · [Disruption: Arcane acts on held magic by amounts, and Expose is gone](code/2026-12-21-disruption.md)
 - 2026-12-21 · [The Shield rework: general and specific wards, coats as ammunition, the charged wall, the hedge](code/2026-12-21-shield-rework.md)
 - 2026-12-21 · [The spell pass in the game: swapped Shift casts, friendly auras, the plain blade, spell shaping as a technique](code/2026-12-21-spell-pass-d.md)
+- 2026-12-21 · [Water's states: ice is matter, steam hides, water moves between states](code/2026-12-21-water-states.md)
 - 2026-12-21 · [What each thing costs: rates per kind, and matter holds a Binding](code/2026-12-21-what-each-thing-costs.md)
 - 2026-12-19 · [Shield endpoints identify an open battery](code/2026-12-19-lotus.md)
 - 2026-12-18 · [Allies are their own body kind on the wizards' team, driven by the enemies' AI](code/2026-12-18-ally-bodies.md)

@@ -209,7 +209,8 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     b.burn[t] = 0;
     // By rune, not by damage: each Cold rune fills the frost pool by chillPerRune, an Ice rune by a share of that, scaled
     // like the hit (a channel tick, a shard) and by the body's cold weakness or resistance. Only Water freezes.
-    const coldK = (arch?.coldMult ?? 1) * taken(w, t, RES.cold);
+    // a Cold-coated ward refuses the chill (Ice's or Cold's), and Ice's impact above is matter it can't refuse
+    const coldK = (arch?.coldMult ?? 1) * taken(w, t, RES.cold) / (ward === WARD.ward ? 1 + wardPoints(w, tSeat, EL.cold) : 1);
     addChill(w, t, (cold + ice * STATUS.iceChill) * STATUS.chillPerRune * o.scale * coldK * (o.axis ?? 1));
     if (wasWet) tryFreeze(w, t);
   }

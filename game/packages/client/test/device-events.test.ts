@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARCH, DEVICE, EL, EV, MAX_SEATS, NO_INPUT, ZONE, createWorld, devSpawnEnemy, step } from '@wizard-sim/sim';
+import { ARCH, DEVICE, EL, EV, MAX_SEATS, NO_INPUT, TEAM, ZONE, createWorld, devSpawnEnemy, step } from '@wizard-sim/sim';
 import { DeviceEvents, devicePayload } from '../src/view3d/fx/device-events';
 import { RingTracker } from '../src/view3d/fx/ring-shape';
 import { isColdNova, isSteamNova } from '../src/view3d/fx/from-sim';
@@ -8,11 +8,12 @@ const real = { sigil: false, orbit: false };
 const idle = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
 
 function armed(kind: number, el: number, charges = 1) {
-  const w = createWorld(7, 1, { room: 'sanctum', dummies: false }),
+  const w = createWorld(7, el === EL.arcane ? 2 : 1, { room: 'sanctum', dummies: false }),
     d = w.devices;
   w.bodies.x[0] = -4;
   w.bodies.y[0] = 0;
   devSpawnEnemy(w, ARCH.swarmer, -2, 0);
+  if (el === EL.arcane) { w.bodies.team[1] = TEAM.enemies; w.bodies.x[1] = -2; w.bodies.y[1] = 0; w.seats.aura[1] = 600; } // an Arcane glyph wakes only for a body holding magic
   d.type[0] = kind;
   d.owner[0] = 0;
   d.x[0] = -2;

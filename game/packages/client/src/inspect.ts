@@ -28,7 +28,7 @@ const WEAPON_TEXT: Record<string, [string, string, string]> = {
   life: ['Healing hands', 'Healing link on the ally under the cursor (1 use a second)', 'hold: Mend (heals allies around you; Water douses, Fire dries)'],
   cold: ['Frost spear', 'impaling dash (frozen targets shatter)', 'javelin: pins and frosts (2 uses)'],
   lightning: ['Lightning whip', 'chain lash (up to 3 more)', 'Sweep'],
-  arcane: ['Arcane wand', 'a charged bolt that pierces', 'hold: Siphon (rooted, runes regenerate 4x; the wand’s elements faster)'],
+  arcane: ['Arcane wand', 'a charged bolt that pierces', 'hold: Siphon (on magic: strips it into your runes; on nothing: rooted, runes regenerate 1.5x)'],
   fire: ['Flame sword', 'fire wave (ignites, no lingering fire)', 'Sweep'],
   earth: ['Stone maul', 'fissure down one lane (knocks down)', 'Sweep'],
   ice: ['Ice bow', 'a drawn fan of three icicles (a full draw pierces)', 'Hail: icicles rain on a circle at the cursor (2 uses)'],

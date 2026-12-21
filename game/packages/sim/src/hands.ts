@@ -22,7 +22,7 @@
  *   Stone maul        a fissure down one lane, knocking down all in it    Sweep
  */
 import { compile, type SpellSpec } from './compile';
-import { ARMS, RHYTHM, STATUS, STRUCT, T } from './config';
+import { ARMS, RHYTHM, SIPHON, STATUS, STRUCT, T } from './config';
 import { EL, N_EL, elementName, queueFromCounts } from './elements';
 import { heldBlow } from './blows';
 import { hit, hitOpts, payloadOf } from './payload';
@@ -35,6 +35,7 @@ import { grounded, guardRetreat } from './guards';
 import { fullMask, spawnFront } from './structures';
 import { cosTurns, sinTurns } from './trig';
 import { clipRay } from './walls';
+import { siphon, siphonTarget } from './held';
 import { KIND, MAX_SEATS, PF, ZONE, regenRate, runeMax, type World } from './world';
 
 /** Ticks a press may last and still be a tap (Strike rather than Heavy). */
@@ -258,21 +259,23 @@ export function sweepEnd(w: World, i: number): void { if (held(w, i)) spend(w, i
 export const channelsSpecial = (w: World, i: number): boolean => held(w, i) === EL.arcane || held(w, i) === EL.life;
 
 /**
- * Each tick Shift+RMB is held past a tap with a channelling weapon. Siphon: you stand still and your
- * runes regenerate ARMS.siphonMult times as fast. Mend: allies around you (not you) heal while you
+ * Each tick Shift+RMB is held past a tap with a channelling weapon. Siphon (SIPHON): aimed at a wizard holding magic it strips
+ * that magic into your regen; aimed at nothing you stand still and your runes regenerate ARMS.siphonMult times as fast.
+ * why: code/2026-12-21-arcane-gear. Mend: allies around you (not you) heal while you
  * walk slowly. Either costs uses each second.
  */
 export function specialTick(w: World, i: number): void {
   const s = w.seats, b = w.bodies, el = held(w, i);
   const t = s.specT[i]++;
   if (el === EL.arcane) {
-    // Siphon multiplies the shared budget R (the regen in cast.ts already paid one share of it)
-    const full = fullMask(w, i);
-    for (let e = 1; e <= N_EL; e++) {
-      const k = i * N_EL + e - 1;
-      // every rune of an element in the wand multiplies that element's share again
-      const focus = 1 + ARMS.siphonFocus * s.weaponEls[k];
-      if (e !== EL.sigil) s.runes[k] = Math.min(runeMax(w, i, e), s.runes[k] + (regenRate(w, i, e, full) * (ARMS.siphonMult - 1) * focus) / 60);
+    // Siphon: on a body holding magic it strips that magic into your regen; on nothing you stand rooted and regenerate faster (walkMult roots you)
+    const at = siphonTarget(w, i);
+    if (at >= 0) { if (t % Math.max(1, T(SIPHON.every)) === 0) siphon(w, i, at); }
+    else {
+      const full = fullMask(w, i);
+      for (let e = 1; e <= N_EL; e++) {
+        if (e !== EL.sigil) s.runes[i * N_EL + e - 1] = Math.min(runeMax(w, i, e), s.runes[i * N_EL + e - 1] + (regenRate(w, i, e, full) * (ARMS.siphonMult - 1)) / 60);
+      }
     }
     if (t % 30 === 0) move(w, i, 'siphon', EL.arcane);
     if (t > 0 && t % 60 === 0) spend(w, i, ARMS.siphonUses);

@@ -113,6 +113,20 @@
       ]
     },
     {
+      "addition": "earth on place",
+      "count": 8,
+      "queues": [
+        "water+life",
+        "life",
+        "life+life",
+        "life+cold",
+        "life+fire",
+        "life+earth",
+        "arcane+sigil",
+        "sigil"
+      ]
+    },
+    {
       "addition": "lightning on weapon",
       "count": 8,
       "queues": [
@@ -137,19 +151,6 @@
         "life+sigil",
         "life+fire",
         "life+earth"
-      ]
-    },
-    {
-      "addition": "earth on place",
-      "count": 7,
-      "queues": [
-        "water+life",
-        "life",
-        "life+life",
-        "life+cold",
-        "life+fire",
-        "life+earth",
-        "sigil"
       ]
     },
     {
@@ -346,13 +347,6 @@
       "count": 1,
       "queues": [
         "life+fire"
-      ]
-    },
-    {
-      "addition": "arcane on place",
-      "count": 1,
-      "queues": [
-        "sigil"
       ]
     },
     {

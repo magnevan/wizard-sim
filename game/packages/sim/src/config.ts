@@ -128,6 +128,24 @@ export const DISRUPT = {
   auraSecPerD: 0.1,
   /** An imbue (a heal's lent resistance) loses this share of its strength per point of D: a 16-damage bolt takes a third. */
   imbueCut: 0.02,
+  /** A blow of a weapon with Arcane in it adds this share of its (resisted) physical damage as D, times Arcane's share of the weapon's runes: a little, since the wand's bolts and the glyphs are the real disruptors. why: code/2026-12-21-arcane-gear */
+  blow: 0.5,
+};
+
+/**
+ * Siphon (the Arcane wand's held Special, shift + right mouse). Aimed at a body holding strippable magic it disrupts that
+ * magic and turns what it strips into rune regen; aimed at nothing you stand rooted and your runes regenerate faster.
+ * First-pass numbers. why: code/2026-12-21-arcane-gear
+ */
+export const SIPHON = {
+  /** How far from you a target can be, and how near the cursor (beyond its own radius): a short reach, so it is a close-quarters tool. */
+  range: 7, pick: 0.9,
+  /** D a second on the target: a ward's whole 60 HP of cushion in about 5 s at DISRUPT.shield, an aura's 12 s in 6 s, a weapon's 2 uses a second. */
+  perSec: 20,
+  /** How often the D lands (s): a chunk of 2 D, so an aura's rounding to ticks still loses time. */
+  every: 0.1,
+  /** Runes handed to the pools that are not full per point of D stripped: 20 D a second is 1 rune a second, about the base regen of one pool. */
+  runePerD: 0.05,
 };
 
 /** Cast rhythm: a property of the spell, not of the keys. */
@@ -560,8 +578,8 @@ export const ARMS = {
   // ---- Specials ----
   /** The spear's javelin: uses, speed, how long it pins (roots) the target, and the frost it leaves. */
   javelinUses: 2, javelinSpeed: 16, pin: 1.5, frostRadius: 1.0,
-  /** Arcane wand: the Strike bolt's power; Siphon (held Special, rooted) multiplies your rune regen, for siphonUses a second. */
-  boltScale: 0.3, siphonMult: 4, siphonUses: 1,
+  /** Arcane wand: the Strike bolt's power; Siphon (held Special, SIPHON) with nothing to strip roots you and multiplies your rune regen by siphonMult, for siphonUses a second. */
+  boltScale: 0.3, siphonMult: 1.5, siphonUses: 1, // siphonMult: half of what the old Attune gave (x2), so +50 % while rooted with nothing to strip
   /** Ice bow: the Strike icicle's power, speed (u/s, the wand's bolt flies 14) and life (s); the Heavy's lance, one big
    * icicle that pierces everyone in its line,
    * lanceScale at a full draw (0.6 of it untouched), lanceRadius u wide at a full draw, flying lanceLife s. */
@@ -634,13 +652,14 @@ export const ARMS = {
   /** A guard resistance this high (an own-element guard's) also wards off that element's status: no stun, burn or chill. */
   resStatus: 3,
   /**
-   * Prism (Arcane): what its raised block takes is stored as charge (up to chargeMax; it fades chargeFade
+   * Prism (Arcane): a raised Prism blocks prismBlock of the Arcane in what hits it, damage and so its disruption (the anti-magic guard,
+   * nothing special against blows; why: code/2026-12-21-arcane-gear). What its raised block takes is stored as charge (up to chargeMax; it fades chargeFade
    * a second once lowered). Lowering the block with at least lanceMin stored fires the Lance: an arcane
    * line lanceRange long that deals lanceBase + the charge to everything on it, carrying the coat.
    */
-  chargeMax: 60, chargeFade: 6, lanceMin: 10, lanceBase: 8, lanceRange: 7, lanceWidth: 0.45,
-  /** Weapon Specials scale with every rune too: each weapon rune past the first adds this much Mend healing; each rune of an element in a Siphon wand refills that element siphonFocus times faster again. */
-  specialRune: 0.25, siphonFocus: 1,
+  prismBlock: 0.8, chargeMax: 60, chargeFade: 6, lanceMin: 10, lanceBase: 8, lanceRange: 7, lanceWidth: 0.45,
+  /** Weapon Specials scale with every rune too: each weapon rune past the first adds this much Mend healing; */
+  specialRune: 0.25,
   /**
    * The imbue: each non-Life rune in a heal adds blessRate resistance (times the hit's scale: a second of a heal channel
    * adds it once) to its guard's strengths, and it decays blessDecay of itself a second (it lingers).

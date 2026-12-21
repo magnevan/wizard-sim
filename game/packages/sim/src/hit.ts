@@ -11,7 +11,7 @@ import { angleDiff } from './geom';
 import { atan2Turns } from './trig';
 import { disruptShare, drainShield } from './walls';
 import { disruptSeat, opened } from './held';
-import { RES, anchored, bless, colOf, guardBeam, resist, taken, takenPlus, unburnable, wardPoints, warm } from './guards';
+import { RES, anchored, bless, colOf, guardBeam, prismRaised, resist, taken, takenPlus, unburnable, wardPoints, warm } from './guards';
 import { nextFloat } from './rng';
 import { EV, KIND, MAX_SEATS, PU, WARD, stackOf, type World } from './world';
 
@@ -141,6 +141,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     if (arch && id === EL.fire && arch.fireMult !== undefined) d *= arch.fireMult;
     if (arch && (id === EL.cold || id === EL.ice) && arch.coldMult !== undefined) d *= arch.coldMult;
     if (arch?.onlyFire && id !== EL.fire) d = 0; // a bramble: only fire hurts it
+    if (id === EL.arcane && tSeat >= 0 && prismRaised(w, tSeat)) d *= 1 - ARMS.prismBlock; // the Prism raised: the anti-magic guard turns most of it away, disruption with it
     // a guard's resistance, a heal's lent one, and a ward's (its points added on the same scale: wardPoints)
     const xw = ward === WARD.ward ? wardPoints(w, tSeat, id) : 0; // stone armour blocks instead (slabBlock)
     if (d) {

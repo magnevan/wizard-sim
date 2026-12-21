@@ -127,7 +127,7 @@ varying vec3 world;
 uniform sampler2D cuts;
 uniform vec2 axis, size;
 uniform vec3 hue;
-uniform float age, alpha, power, flare;
+uniform float age, alpha, power, flare, charge;
 uniform int element;
 float rand(vec2 p) {
   vec3 a = fract(p.xyx * vec3(.1031,.1030,.0973));
@@ -144,13 +144,12 @@ void main(){
   vec2 p=(st-.5)*size;
   vec3 eye=cameraPosition-world;
   vec2 slope=vec2(dot(axis,eye.xz),dot(vec2(-axis.y,axis.x),eye.xz))/max(.01,eye.y);
-  vec2 shift=.115*slope/sqrt(1.+dot(slope,slope));
+  vec2 shift=.139*slope/sqrt(1.+dot(slope,slope));
   float chip=smoothstep(.76,.96,noise(p*35.));
   vec2 uv=st+(.011+.045*chip)*(vec2(noise(p*29.),noise(p*32.+4.))-.5)/size;
   vec2 lip=texture2D(cuts,uv).rg;
-  float contact=textureLod(cuts,uv,1.7).r;
   float spill=textureLod(cuts,uv,3.6).r;
-  if(lip.r+spill<.01) discard;
+  if(lip.r<.01) discard;
   // Sample down the sightline. The fraction inside the cut gives
   // the height of the visible stone face above the flowing bed.
   float depth=0.;
@@ -164,8 +163,8 @@ void main(){
   if(element==${EL.water} || element==${EL.arcane}) along=q.x*13.-q.y*5.;
   float phase=along-t*(element==${EL.lightning} ? 9. : 3.);
   float wave=.5+.5*sin(phase+1.3*sin(phase*.5+t*.6));
-  float core=smoothstep(.02,.68,bed.g);
-  float ridge=abs(bed.g-.52-.18*sin(phase)-.14*sin(phase*2.+q.y*9.));
+  float core=smoothstep(.06,.86,bed.g);
+  float ridge=abs(bed.g-.76-.18*sin(phase)-.14*sin(phase*2.+q.y*9.));
   float vein=1.-smoothstep(.02,.23,ridge);
   vec3 hot=mix(hue,vec3(1.),.71);
   float mist=0.;
@@ -173,34 +172,39 @@ void main(){
     hot=vec3(2.,.68,.012);
     vein+=core*(.26+.59*wave);
   } else if(element==${EL.lightning}){
-    vein=vein*.55+core*pow(wave,6.)*3.;
+    vein=vein*.42+core*pow(wave,10.)*1.6;
     hot=vec3(.72,1.,2.);
   } else if(element==${EL.cold} || element==${EL.ice}){
     float facet=abs(fract((q.x+abs(q.y)*.58)*9.)-.5);
     vein=.45*vein+core*(1.-smoothstep(.01,.16,facet));
     mist=spill*noise(p*5.+vec2(t,-t))*.21;
   } else if(element==${EL.arcane}){
-    hot=vec3(1.3,.14,.46);
-    vein*=.4+wave;
+    hot=vec3(.95,.18,.32);
+    vein*=.18+.85*wave;
   }
   float light=power*(1.+3.*flare);
   vec2 stone=p-shift*depth;
   float seam=fract((stone.x+stone.y*.66)*11.);
-  vec3 rock=vec3(.19,.064,.043)*(.45+.75*noise(stone*19.))
-    *(.46+.54*smoothstep(.01,.12,seam));
-  vec3 wall=rock*(1.2-.88*depth)+hue*light*(.012+.32*depth*depth*depth);
-  vec3 pool=light*(hue*(.36+.54*wave+.45*core)+hot*vein*1.45);
-  vec3 color=mix(wall,pool,bed.r*smoothstep(.73,.98,depth));
-  color*=.42+.58*smoothstep(.0,.16,lip.g);
+  // Project the daytime sun through the aperture in local glyph coordinates.
+  vec2 sun=vec2(-.075,.055);
+  vec2 ray=vec2(dot(axis,sun),dot(vec2(-axis.y,axis.x),sun));
+  float direct=texture2D(cuts,uv+(ray-shift)*depth/size).r;
+  vec3 rock=vec3(.78,.41,.19)*(.62+.64*noise(stone*19.))
+    *(.58+.42*smoothstep(.01,.12,seam))*(.28+.72*direct);
+  vec3 wall=rock*(1.-.86*depth)+hue*light*.14*depth*depth*depth;
+  vec3 tint=hue;
+  if(element==${EL.arcane}) tint=vec3(.36,.022,.075);
+  if(element==${EL.lightning}) tint=vec3(.036,.077,.33);
+  vec3 pool=vec3(.026,.014,.014)+direct*vec3(.07,.038,.017)
+    +light*core*(tint*(.22+.48*wave)+hot*vein);
+  float floorMix=bed.r*smoothstep(.78,.99,depth);
+  vec3 color=mix(wall,pool,floorMix);
   color+=light*(mist*vec3(.54,.91,1.)+flare*.32);
-  float halo=spill*(.52*light+mist);
-  float edge=smoothstep(.15,.49,contact);
-  vec3 rim=mix(vec3(.54,.22,.92),hot,mist);
-  rim=mix(rim,rock*.22,edge);
-  float opacity=lip.r+(1.-lip.r)*max(edge,min(.7,halo));
-  gl_FragColor=vec4(mix(rim,color,lip.r/max(.001,opacity)),alpha*opacity);
+  gl_FragColor=vec4(color,alpha*lip.r);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  // Compensate for the final HDR pass compressing bright currents. Keep sunlit stone steady.
+  gl_FragColor.rgb*=mix(1.,pow(charge,2.45),max(floorMix,depth*depth*.55));
 }`;
 
 function carve(d: Device, radius: number, B: Batch) {
@@ -227,7 +231,7 @@ function carve(d: Device, radius: number, B: Batch) {
       hue: { value: new THREE.Color(hues[d.lead] ?? 0xd400ff) },
       element: { value: d.lead },
       age: { value: 0 }, alpha: { value: 0 }, power: { value: 0 },
-      flare: { value: 0 },
+      charge: { value: 1 }, flare: { value: 0 },
     },
     vertexShader: `
       varying vec2 st;
@@ -435,8 +439,8 @@ export class Sigil {
         u.age.value = age + spent;
         u.alpha.value = fade * ease(age / .18);
         const charges = d.charges + (rearming ? 1 - ease((since - .045) / .32) : 0);
-        const intensity = d.runes <= 1 ? 1 : .38 + .62 * sat((charges - 1) / (d.runes - 1));
-        u.power.value = K.uKBrightness.v * intensity * (.48 + .52 * ease(age / STRUCT.glyphArm));
+        u.charge.value = d.runes <= 1 ? 1 : .55 + .45 * sat((charges - 1) / (d.runes - 1));
+        u.power.value = K.uKBrightness.v * (.48 + .52 * ease(age / STRUCT.glyphArm));
         u.flare.value = spring;
       }
       if (fade && turret) {

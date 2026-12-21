@@ -70,6 +70,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### World, map and story
 
+- 2026-12-21 · [Plants read as distinct kinds: single-kind clumps, a leafy base, branching trees](design/2026-12-21-plants-distinct-kinds.md)
 - 2026-12-19 · [Railings: solid parapets on terrace edges, balustrades on stairs and ramps](design/2026-12-19-railings.md)
 - 2026-12-18 · [Walk B's ambush: the first goblins, and a soldier who fights beside you](design/2026-12-18-walk-b-ambush.md)
 - 2026-12-15 · [In the seamless world, the first wizard to arrive starts a place's beat](design/2026-12-15-first-to-arrive-starts-a-beat.md)
@@ -134,6 +135,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### 3D view
 
 - 2026-12-21 · [Counting the work that grows with the map, and holding it](code/2026-12-21-perf-work-gate.md)
+- 2026-12-21 · [Plants are built from whole-spray cards, not surface-filling leaf cards](code/2026-12-21-plant-spray-cards.md)
 - 2026-12-21 · [Stone-armour slabs: loose spacing, still when engaged, grain pinned to the slab](code/2026-12-21-slab-spacing.md)
 - 2026-12-21 · [The scene build runs in slices, and the shader warm-up counts only shown time](code/2026-12-21-sliced-scene-build.md)
 - 2026-12-20 · [Building meshing is made faster, not baked at content-build time](code/2026-12-20-building-mesh-speed.md)

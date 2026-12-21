@@ -46,9 +46,9 @@ it.each([
   expect(sum).toBeLessThanOrEqual(area);
 });
 
-it('gives spires narrow cards and daisies individual eyes', () => {
+it('gives spires narrow cards and white bushes the painted daisies', () => {
   const spikes = sample('setpiece.lavender', 42).filter(c => c[6]?.glow);
   expect(spikes.length).toBeGreaterThan(0);
-  expect(spikes.every(c => (c[6]?.aspect ?? 1) < 0.35)).toBe(true);
-  expect(sample('setpiece.bush-white', 42).some(c => c[3] === 'daisy')).toBe(true);
+  expect(spikes.every(c => (c[6]?.aspect ?? 1) < 0.7)).toBe(true);
+  expect(sample('setpiece.bush-white', 42).some(c => c[3] === 'pg12' || c[3] === 'pg13')).toBe(true);
 });

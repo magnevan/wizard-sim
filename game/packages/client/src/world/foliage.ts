@@ -44,9 +44,9 @@ const pick = <T>(r: Rnd, xs: readonly T[]): T => xs[Math.min(xs.length - 1, Math
 // palettes: eight stops from deepest shadow to brightest light (sRGB). Row order is the palette's index.
 // ---------------------------------------------------------------------------------------------------------------
 export const PALETTES = {
-  hosta:    ['#244749', '#305852', '#416c56', '#578353', '#719953', '#92ae59', '#b2c66e', '#d7da90'],
+  hosta:    ['#16352c', '#1f4a33', '#2c5f36', '#3d7539', '#568a3e', '#759f45', '#98b452', '#c0cc6c'],   // the leafy base of beds and shrubs
   canopy:   ['#123437', '#1b4942', '#265c45', '#3b7246', '#608e41', '#8bad40', '#bcca50', '#ebdf79'],
-  sakura:   ['#65384f', '#91516a', '#b8657a', '#d97e87', '#ee9897', '#ffb7ac', '#ffcebf', '#ffe6cd'],
+  sakura:   ['#6e3350', '#94486a', '#b9607f', '#d67a92', '#e78a9f', '#ee9aaa', '#f4abb5', '#fac3c6'],   // cherry blossom, salmon in the sun
   lime:     ['#173434', '#20463b', '#315840', '#4a703f', '#6b903e', '#95ae41', '#bbca55', '#e4df78'],
   gold:     ['#16402c', '#27602c', '#47802a', '#74a02a', '#a3be30', '#cbd646', '#e6e868', '#f6f29a'],   // the sunlit yellow-green shrub
   green:    ['#123a2c', '#1b5430', '#2a7034', '#438c3a', '#63a642', '#86be50', '#abd464', '#d0e88a'],
@@ -60,7 +60,7 @@ export const PALETTES = {
   bark:     ['#2a1c18', '#3c2a20', '#503828', '#664832', '#7c5a3e', '#94704e', '#ac8862', '#c4a27c'],
   // lavender deeper than lilac, so it reads purple in full sun; ripe wheat; and
   // a sage green matched to the meadow lawn, so long grass on it is texture, not spots
-  lavender: ['#24164e', '#34206a', '#462c88', '#5a3ca2', '#7052ba', '#8868cc', '#a084da', '#baa2e6'],
+  lavender: ['#3c2670', '#50348a', '#6844a2', '#8058b6', '#976cc6', '#ad84d4', '#c29ee0', '#d8bcec'],
   straw:    ['#5a4218', '#74581e', '#8e6e26', '#a88630', '#bea03e', '#d0b44e', '#e0c868', '#eedc8e'],
   sage:     ['#1c3020', '#2a4428', '#3a5830', '#4c6c38', '#608040', '#76944c', '#8ea85c', '#a8bc72'],
   // the meadow lawn's own olive and gold, for flower patches that grow out of it, not on it
@@ -382,7 +382,7 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
   moodLit(m, true);
   return (cardMats[over ? 1 : 0] = m);
 }
-const barkMat = new THREE.MeshStandardMaterial({ color: 0x5a4030, roughness: 1 });
+const barkMat = new THREE.MeshStandardMaterial({ color: 0x6e4a34, roughness: 1 });
 // a birch's bark (t-birch): chalk white, dark horizontal marks scattered up it and
 // thickening into a dark rough foot; painted once into a canvas wrapped round the stem (u round it, v up it)
 let birchTex: THREE.CanvasTexture | null = null;
@@ -449,7 +449,7 @@ export class Foliage {
     const phase = this.r() * 6.283;
     for (const [cx, cy, u, v] of cs) {
       this.pos.push(p[0], p[1], p[2]); this.nrm.push(n[0] / nl, n[1] / nl, n[2] / nl); this.corner.push(cx * (o.aspect ?? 1), cy); this.uv.push(u, v);
-      this.a.push(s, o.roll ?? 0, palRow(pal), Math.max(0, Math.min(1, ao))); this.b.push(o.sway ?? 1, phase, o.glow ?? 0, o.lift ?? 0.35); this.c.push(o.tilt ?? 0, pal === 'sakura' ? 1 : 0);
+      this.a.push(s, o.roll ?? 0, palRow(pal), Math.max(0, Math.min(1, ao))); this.b.push(o.sway ?? 1, phase, o.glow ?? 0, o.lift ?? 0.35); this.c.push(o.tilt ?? 0, pal === 'sakura' ? 1 : 0);   // cherry bunches show no golden eyes
       if (this.over) { this.og.push(...this.over); this.orest.push(this.rest); }
     }
     this.idx.push(base, base + 1, base + 2, base, base + 2, base + 3); this.cards++;
@@ -515,8 +515,6 @@ export class Foliage {
 type Lobe = { c: V3; r: V3 };
 export type Bloom = { pal: Pal | Pal[]; sprites?: Sprite[]; amount?: number; size?: number; drifts?: number };
 type Fill = { pal: Pal | Pal[]; sprites: Sprite[]; size: number; density?: number; floor?: number; bloom?: Bloom; sway?: number; aoLo?: number; upright?: boolean; lift?: number;
-  /** lobes that hide cards inside them but get none of their own here (a bed fills its colour runs one at a time) */
-  hide?: Lobe[];
   /** how many dark core cards per surface card (default 1/3): fewer for low airy growth such as long grass */
   core?: number };
 
@@ -546,7 +544,7 @@ function fill(F: Foliage, lobes: Lobe[], o: Fill) {
       if (d[1] < -0.55) continue;                                           // nobody sees a bush's underside
       const k = 0.9 + r() * 0.16, p: V3 = [l.c[0] + d[0] * l.r[0] * k, l.c[1] + d[1] * l.r[1] * k, l.c[2] + d[2] * l.r[2] * k];
       if (p[1] < floor) continue;
-            let crev = 9; for (const m of o.hide ? [...lobes, ...o.hide] : lobes) if (m !== l) crev = Math.min(crev, Math.hypot((p[0] - m.c[0]) / m.r[0], (p[1] - m.c[1]) / m.r[1], (p[2] - m.c[2]) / m.r[2]));
+      let crev = 9; for (const m of lobes) if (m !== l) crev = Math.min(crev, Math.hypot((p[0] - m.c[0]) / m.r[0], (p[1] - m.c[1]) / m.r[1], (p[2] - m.c[2]) / m.r[2]));
       if (crev < 0.82) continue;
       const fold = 0.5 + 0.5 * Math.min(1, Math.max(0, (crev - 0.82) / 0.4));   // darker in the fold where two masses meet
       const nq = Math.hypot(d[0] / l.r[0], d[1] / l.r[1], d[2] / l.r[2]) || 1, nrm: V3 = [d[0] / l.r[0] / nq, d[1] / l.r[1] / nq + 0.3, d[2] / l.r[2] / nq];
@@ -585,7 +583,7 @@ export function blossom(F: Foliage, p: V3, n: V3, s: number, pal: Pal, ao: numbe
 // recipes
 // ---------------------------------------------------------------------------------------------------------------
 const HOSTA = seq('pg', 0, 4), FERN = seq('pg', 4, 6), CROWN = seq('pg', 6, 8);
-const HYDRANGEA = seq('pg', 8, 10), CUSHION = seq('pg', 10, 12), DAISY: Sprite[] = ['daisy'], LUPIN = seq('pg', 14, 16);
+const HYDRANGEA = seq('pg', 8, 10), CUSHION = seq('pg', 10, 12), DAISY = seq('pg', 12, 14), LUPIN = seq('pg', 14, 16);
 
 /** One planting station. Each card carries a whole spray, with its painted highlights kept uppermost. */
 function mound(F: Foliage, [x, y, z]: V3, R: number, H: number, leaf: Pal, flower?: Pal, spike = false, amount = 1, sprigs = 0) {
@@ -597,19 +595,19 @@ function mound(F: Foliage, [x, y, z]: V3, R: number, H: number, leaf: Pal, flowe
       const a = start + (i + r() * 0.32) * 6.283 / count + height * 4, u = Math.cos(a), v = Math.sin(a);
       const d = R * radius * (0.9 + r() * (0.2 + sprigs * 0.35)), t = height + (r() - 0.5) * (0.14 + sprigs * 0.24);
       const low = count === 7, sprites = low ? (i % 4 === 0 ? FERN : HOSTA) : CROWN;
-      F.card([x + d * u, y + H * t, z + d * v], [radius * u, height + 0.64, radius * v], R * size * (0.9 + r() * 0.2),
-        pick(r, sprites), low ? 'hosta' : leaf, 0.55 + height * 0.46, { roll: (r() - 0.5) * 0.48, flip: r() < 0.5, lift: low ? 0.45 : 0.25, sway: 0.45 });
+      F.card([x + d * u, y + H * t, z + d * v], [radius * u, height + 0.3, radius * v], R * size * (0.9 + r() * 0.2),
+        pick(r, sprites), low ? 'hosta' : leaf, 0.3 + height * 0.55, { roll: (r() - 0.5) * 0.48, flip: r() < 0.5, lift: low ? 0.45 : 0.25, sway: 0.45 });
     }
   }
   if (!flower) return;
   const sprites = spike ? LUPIN : flower === 'yellow' ? CUSHION : flower === 'white' ? DAISY : HYDRANGEA;
-  const n = Math.round((spike ? 5 : 7) * amount);
+  const n = Math.round((spike ? 6 : sprites === DAISY ? 5 : 7) * amount);
   for (let i = 0; i < n; i++) {
     const a = start + i * 2.4, d = Math.sqrt(i / n), u = Math.cos(a) * d, v = Math.sin(a) * d;
-    const size = R * (spike ? 1.12 : sprites === DAISY ? 0.197 : 0.33) * (0.85 + r() * 0.28);
+    const size = R * (spike ? 0.86 : sprites === DAISY ? 0.42 : 0.34) * (0.85 + r() * 0.28);
     const h = H * (0.99 - d * d * 0.33 + r() * 0.17) + (spike ? size * 0.68 : 0);
     F.card([x + R * (spike ? (i - (n - 1) / 2) * 1.65 / n : u * 0.72), y + h, z + R * v * 0.72], [u, 1, v], size, pick(r, sprites), flower,
-      0.87 - d * 0.29, { aspect: spike ? 0.28 : 1, roll: spike ? (i / n - 0.4) * -0.44 + (r() - 0.5) * 0.13 : (r() - 0.5) * 0.85, flip: r() < 0.5, glow: 0.86, lift: 0.48, sway: spike ? 1.3 : 0.65 });
+      0.87 - d * 0.29, { aspect: spike ? 0.58 : 1, roll: spike ? (i / n - 0.4) * -0.44 + (r() - 0.5) * 0.13 : (r() - 0.5) * 0.85, flip: r() < 0.5, glow: 0.86, lift: 0.48, sway: spike ? 1.3 : 0.65 });
   }
 }
 
@@ -705,29 +703,33 @@ export function cascade(F: Foliage, o: CascadeOpt) {
   const clumps = Array.from({ length: o.clumps ?? Math.max(2, Math.round(w / 0.9)) }, (_, i) => ({ x: (r() - 0.5) * w * 0.8, w: 0.3 + r() * 0.55, len: i ? 0.3 + r() * 0.55 : 0.85 + r() * 0.15 }));
   const bpals = o.bloom ? (Array.isArray(o.bloom.pal) ? o.bloom.pal : [o.bloom.pal]) : [];
   const drifts = o.bloom ? clumps.map((c, i) => ({ x: c.x + (r() - 0.5) * 0.3, y: -o.drop * c.len * (0.25 + r() * 0.4), pal: bpals[i % bpals.length], rad: 0.3 + r() * 0.3 })) : [];
+  let hung = -Infinity;
   for (let x = -w / 2 + 0.05; x < w / 2; x += 0.055 + r() * 0.05) {
     let reach = 0.14 + r() * 0.2;
     for (const c of clumps) reach = Math.max(reach, c.len * Math.exp(-Math.pow((x - c.x) / c.w, 2)) * (0.75 + r() * 0.35));
     const L = o.drop * Math.min(1, reach), z0 = 0.1 + r() * (o.thick ?? 0.14), pal = pick(r, pals);
-    // Adjacent strands in a flowering drift carry a pendant in place of their lower leaves.
+    // In a flowering drift every few strands carry a pendant in place of their lower leaves, with leaf between them.
     // Both kinds sample the same size, roll and flutter so the strand layout is independent of the sprite.
-    const bunch = !o.bloom?.sprites && L > 0.32 && drifts.find(d => Math.abs(x - d.x) < d.rad * (o.bloom?.amount ?? 0.5) * 0.75);
+    const bunch = !o.bloom?.sprites && L > 0.32 && x - hung > 0.24 && drifts.find(d => Math.abs(x - d.x) < d.rad * (o.bloom?.amount ?? 0.5) * 0.75);
+    if (bunch) hung = x;
+    // a pendant is at most a metre long: on a tall wall it hangs somewhere down the strand, with leaf above and below
+    const long = Math.min(L - 0.085, 0.55 + r() * 0.45), from = 0.085 + r() * (L - 0.085 - long);
     let px = x, drift = (r() - 0.5) * 0.06;
-    for (let t = 0.02; t < L; t += leafS * (0.62 + r() * 0.3)) {
+    for (let t = 0.02; t < L; t += leafS * (0.62 + r() * 0.3) * (bunch && t > from && t < from + long ? 1.3 : 1)) {
       const k = t / L, s = leafS * lerp(1.05, 0.55, Math.pow(k, 1.4)) * (0.85 + r() * 0.3);
       px += drift + (r() - 0.5) * 0.05; drift *= 0.93;
-      const pendant = bunch && t > 0.085;
+      const pendant = bunch && t > from && t < from + long, q = (t - from) / long;
       const nx = (r() - 0.5) * 0.6, sprites = r() < 0.7 ? LEAF_DROOP : LEAF_BROAD;
       const sprite = pick(r, pendant ? SPIKE_HANG : sprites), jitter = (r() - 0.5) * 0.2;
       const roll = r() - 0.5, flip = r() < 0.5;
       if (pendant) {
-        F.card([x + (px - x) * 0.14, -t, z0 + 0.15], [nx, 0.5, 1], s, sprite, bunch.pal, 0.66 + jitter + k * 0.22,
-          { aspect: 0.82 - k * 0.38, roll: roll * 0.13, sway: 0.5 + k, flip, glow: 0.82, lift: 0.8 });
+        F.card([x + (px - x) * 0.14, -t, z0 + 0.15], [nx, 0.5, 1], s, sprite, bunch.pal, 0.66 + jitter + q * 0.22,
+          { aspect: 1.05 - q * 0.65, roll: roll * 0.13, sway: 0.5 + k, flip, glow: 0.82, lift: 0.8 });
       } else {
         F.card([px, -t, z0 * (1 - k * 0.5)], [nx, 0.55, 1], s, sprite, pal, lerp(0.85, 0.4, k) + jitter,
           { roll: roll * 0.9, sway: 0.4 + k * 2.2, flip, lift: 0.5 });
       }
-      for (const d of drifts) if (r() < (o.bloom!.amount ?? 0.5) * Math.exp(-(Math.pow(px - d.x, 2) + Math.pow(-t - d.y, 2)) / (d.rad * d.rad))) {
+      if (!pendant) for (const d of drifts) if (r() < (o.bloom!.amount ?? 0.5) * Math.exp(-(Math.pow(px - d.x, 2) + Math.pow(-t - d.y, 2)) / (d.rad * d.rad))) {
         const bs = (o.bloom!.size ?? 0.09) * (o.bloom!.sprites ? 1 : 0.64) * (0.8 + r() * 0.45);
         const bp: V3 = [px + (r() - 0.5) * 0.12, -t + (r() - 0.5) * 0.1, z0 + 0.06];
         if (!o.bloom!.sprites && r() < 0.28) F.card(bp, [(r() - 0.5) * 0.6, 0.5, 1], bs * 1.7, pick(r, SPIKE_HANG), d.pal, 0.9, { roll: (r() - 0.5) * 0.35, sway: 0.6 + k * 2.4, glow: 0.85, lift: 1.1, flip: r() < 0.5 });
@@ -807,7 +809,7 @@ function raceme(F: Foliage, [x, y, z]: V3, length: number, width: number, pal: P
 /** Each spreading crown sits on the end of a fork. The trunk bends above its planted foot. */
 function spreadingTree(F: Foliage, [x, y, z]: V3, H: number, R: number, o: TreeOpt) {
   const r = F.r, span = R * (o.spread ?? 1), depth = R * (o.squash ?? 1);
-  const angle = r() * Math.PI * 2, radius = 0.1 + R * 0.062;
+  const angle = r() * Math.PI * 2, radius = 0.12 + R * 0.075;
   const joint = (a: number, d: number, h: number): V3 => [x + Math.cos(a) * d, y + h, z + Math.sin(a) * d];
   const branch = (p: V3, q: V3, size: number, taper: number) => {
     const d: V3 = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
@@ -817,18 +819,18 @@ function spreadingTree(F: Foliage, [x, y, z]: V3, H: number, R: number, o: TreeO
   branch([x, y - 0.03, z], knee, radius, 0.84);
   branch(knee, fork, radius * 0.88, 0.72);
   const lobes: Lobe[] = [];
-  for (let i = 0; i < 6; i++) {
-    const a = angle + i * Math.PI / 3 + r() * 0.28, d = span * (0.64 + r() * 0.15);
-    const h = H - depth * (i % 2 ? 0.96 + r() * 0.25 : 0.55 + r() * 0.16);
+  for (let i = 0; i < 5; i++) {
+    const a = angle + i * Math.PI * 0.4 + r() * 0.3, d = span * (0.68 + r() * 0.17);
+    const h = H - depth * (i % 2 ? 0.8 + r() * 0.2 : 0.5 + r() * 0.16);
     const elbow = joint(a - 0.33, d * 0.64, (H * 0.46 + h) / 2);
-    const tip = joint(a, d, h), w = R * (0.41 + r() * 0.13);
+    const tip = joint(a, d, h), w = R * (0.36 + r() * 0.12);
     branch(fork, elbow, radius * 0.49, 0.67);
     branch(elbow, tip, radius * 0.34, 0.27);
     lobes.push({ c: tip, r: [w, depth * 0.29, w] });
   }
   const top = joint(angle + 1, R * 0.14, H - depth * 0.32);
   branch(fork, top, radius * 0.46, 0.3);
-  lobes.push({ c: top, r: [R * 0.54, depth * 0.25, R * 0.54] });
+  lobes.push({ c: top, r: [R * 0.46, depth * 0.25, R * 0.46] });
   const flowering = o.bloom?.pal === 'pink' && !o.hang;
   fill(F, lobes, { pal: flowering ? 'sakura' : 'canopy', sprites: flowering ? BLOOM_BUNCH : LEAF_BROAD,
     size: R * 0.19, core: 0.19, density: 0.82, upright: true, aoLo: 0.26, floor: y });
@@ -836,17 +838,18 @@ function spreadingTree(F: Foliage, [x, y, z]: V3, H: number, R: number, o: TreeO
   if (!o.hang) return;
   const { pal, len: [lo, hi] = [0.45, 1.1], size = 0.13, n = 60 } = o.hang;
   for (let i = 0; i < n; i += 4) {
-    const l = lobes[i / 4 % 6], a = r() * 6.283, tone = Array.isArray(pal) ? pick(r, pal) : pal;
+    const l = lobes[i / 4 % 5], a = Math.atan2(l.c[2] - z, l.c[0] - x) + (r() - 0.5) * 2.6, tone = Array.isArray(pal) ? pick(r, pal) : pal;
     const length = lerp(lo, hi, r());
     for (let j = 0; j < Math.min(4, n - i); j++) {
       const t = a + j * 0.24;
-      const start: V3 = [l.c[0] + l.r[0] * Math.cos(t) * 0.92, l.c[1] - l.r[1] * 0.33, l.c[2] + l.r[2] * Math.sin(t) * 0.92];
+      const start: V3 = [l.c[0] + l.r[0] * Math.cos(t) * 1.06, l.c[1] - l.r[1] * 0.1, l.c[2] + l.r[2] * Math.sin(t) * 1.06];
       const drop = Math.min(start[1] - y - 1, length * (1 - j * 0.12));
-      if (drop > 0.15) raceme(F, start, drop, size, tone);
+      if (drop > 0.15) raceme(F, start, drop, size * 1.25, tone);
     }
   }
 }
 
+/** A tree: blossom, leaf and wisteria trees fork into separate crowns (spreadingTree); a birch or a clipped fruit tree is one round head on a bare stem. */
 export function tree(F: Foliage, o: TreeOpt = {}) {
   const r = F.r, H = o.h ?? 3.2, R = o.r ?? 1.2, [x, z] = o.at ?? [0, 0], y = o.y ?? 0, b = !!o.birch, sp = o.spread ?? 1, sq = o.squash ?? 1;
   if (!b && (o.hang || o.bloom?.pal === 'pink' || !o.bloom)) return spreadingTree(F, [x, y, z], H, R, o);
@@ -867,7 +870,6 @@ export function tree(F: Foliage, o: TreeOpt = {}) {
       F.limb([x, h0, z], [Math.cos(a) * out, 1, Math.sin(a) * out], R * (0.7 + r() * 0.45), stemR * (0.38 + r() * 0.15));
     }
   }
-
 }
 
 export type PatchOpt = { r?: number; h?: number; pal?: Pal[]; n?: number; spikes?: Pal[]; blooms?: Pal[]; bloom?: number;

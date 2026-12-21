@@ -19,7 +19,7 @@ import {
   type PlayerInput, type Snapshot, type World,
 } from '@wizard-sim/sim';
 import { PERIOD, demoInput, type Demo } from './demo';
-import { setupStage } from './lab/kit-render';
+import { setupStage } from './world/kit-render';
 import { setLiveScope } from './art/model-pose';
 import { Bodies3D } from './view3d/bodies';
 import { Spells3D } from './view3d/spells3d';

@@ -1,14 +1,14 @@
 /**
  * Which of the kit's art a compiled scene draws with, worked out from its instances and floors by the same choices
- * lab/kit-render.ts makes: the models and tiling textures loadKitArt loads up front (by name), and the pictures it
+ * world/kit-render.ts makes: the models and tiling textures loadKitArt loads up front (by name), and the pictures it
  * fetches when a piece asks (a decal, a banner's emblem, a vine), by path under content/generated/. No globs here, so
  * the build (vite.config.ts kitGameArt) can run it too and ship only these files.
  *
  * It may name a little more than is drawn (harmless: a few more kB); a name it misses would draw as a placeholder,
  * which ?kitall=1 (every original) shows up by comparison (scripts/perf3d.mjs counts both).
  */
-import type { KitData, KitPiece } from '../lab/kit-render';
-import { STONE_STYLES } from '../lab/stone-styles';
+import type { KitData, KitPiece } from '../world/kit-render';
+import { STONE_STYLES } from '../world/stone-styles';
 
 export interface KitArt { models: string[]; textures: string[]; files: string[] }
 
@@ -34,7 +34,7 @@ export function kitArtFor(data: KitData, pieces: Record<string, KitPiece>, has: 
     if (k?.class === 'inlay') { textures.add(k.channels?.texture ?? 'magic-flow'); textures.add('plaza'); }
     if (k?.texture) files.add(has(k.texture) ? k.texture : k.texture.replace(/^textures\/([^/]+)$/, 'textures/src/tex-$1'));   // a decal (or its stand-in picture) or a vine strip
     if (k?.sheet) files.add(k.sheet);                                                                                         // a grown vine's stamps
-    if (kind && !(cls === 'joint' && (kind === 'pier' || kind === 'newel'))) models.add(kind);   // (a wall's posts are drawn with its railing: lab/kit-rail.ts)
+    if (kind && !(cls === 'joint' && (kind === 'pier' || kind === 'newel'))) models.add(kind);   // (a wall's posts are drawn with its railing: world/kit-rail.ts)
     for (const part of Object.values(it.parts ?? {})) models.add(String(part));
     if (kind === 'banner') { models.add(String(it.parts?.cloth ?? 'banner-cloth')); files.add(`textures/banner-${it.parts?.emblem ?? ''}.png`); }
     if (cls === 'cliff') models.add('cliff-run');

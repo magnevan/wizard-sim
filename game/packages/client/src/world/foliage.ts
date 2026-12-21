@@ -27,7 +27,7 @@ export const FOLIAGE_DEBUG = { value: 0 };
  */
 export const FOLIAGE_DENSITY = { value: 1 };
 
-/** Overgrowth groups a scene can hold (lab/overgrowth.ts), and each group's level now (0 cut back, 1 fully grown): what the shaders read. */
+/** Overgrowth groups a scene can hold (world/overgrowth.ts), and each group's level now (0 cut back, 1 fully grown): what the shaders read. */
 export const OVER_MAX = 32;
 export const OVERGROWTH = { value: new Float32Array(OVER_MAX).fill(1) };
 
@@ -117,7 +117,7 @@ const LEAF_BROAD: Sprite[] = PAINTED.leaves ? [...seq('pl', 0, 4), 'broadA'] : [
 const LEAF_ROUND: Sprite[] = PAINTED.leaves ? seq('pl', 4, 8) : ['roundA', 'roundB'];
 const LEAF_TUFT: Sprite[] = PAINTED.leaves ? [...seq('pl', 8, 12), 'tuftA'] : ['tuftA', 'tuftB'];
 const LEAF_DROOP: Sprite[] = PAINTED.leaves ? seq('pl', 12, 16) : ['droopA', 'droopB'];
-/** The leaf sprites by habit, for recipes grown outside this file (lab/overgrowth.ts). */
+/** The leaf sprites by habit, for recipes grown outside this file (world/overgrowth.ts). */
 export const LEAVES = { broad: LEAF_BROAD, round: LEAF_ROUND, tuft: LEAF_TUFT, droop: LEAF_DROOP };
 let loaded: Promise<unknown> = Promise.resolve();
 /** Resolves when the painted sheets are in the atlas (a page waits on it before a screenshot). */
@@ -248,7 +248,7 @@ const PLANT_LIGHT = `
         #endif
         #if NUM_POINT_LIGHTS > 0
           for (int fI = 0; fI < NUM_POINT_LIGHTS; fI++) {
-            if (pointLights[fI].color == vec3(0.0)) continue;   // (off: lab/dark-lights.ts)
+            if (pointLights[fI].color == vec3(0.0)) continue;   // (off: world/dark-lights.ts)
             IncidentLight fIn; getPointLightInfo(pointLights[fI], -vViewPosition, fIn);
             fLight += fIn.color * (0.4 + 0.6 * clamp(dot(normal, fIn.direction), 0.0, 1.0)) * 0.3183 * 0.7;
           }
@@ -256,7 +256,7 @@ const PLANT_LIGHT = `
         vFl = vec4(fLight, fLit);`;
 const cardMats: (THREE.MeshLambertMaterial | null)[] = [null, null];
 /**
- * The cards' material; `over` the overgrowth variant (lab/overgrowth.ts): each card also carries aGrow (its distance
+ * The cards' material; `over` the overgrowth variant (world/overgrowth.ts): each card also carries aGrow (its distance
  * along its vine m, the vine's length m, its lag, its group) and aRest (the height m it falls to), and as its group's
  * level falls the front draws back along the vine: cards near it brown, past it they drop to their rest and shrink away.
  */
@@ -422,7 +422,7 @@ export class Foliage {
   private lobes: { c: V3; r: V3 }[] = []; private contacts: { x: number; z: number; y: number; rx: number; rz: number }[] = [];
   private og: number[] = []; private orest: number[] = [];
   cards = 0;
-  /** Set while an overgrowth adds its cards (lab/overgrowth.ts): [m along its vine, the vine's length m, lag, group]. */
+  /** Set while an overgrowth adds its cards (world/overgrowth.ts): [m along its vine, the vine's length m, lag, group]. */
   over: [number, number, number, number] | null = null;
   /** With `over`: the height (m) a cut card falls to. */
   rest = 0;

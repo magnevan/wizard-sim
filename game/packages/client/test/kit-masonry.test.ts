@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { coursesOf, isPlinth } from '../src/lab/building/trim';
-import { MASON, runFaces, runVolume, wallRuns, type WallEnd, type WallSeg } from '../src/lab/kit-masonry';
+import { coursesOf, isPlinth } from '../src/world/building/trim';
+import { MASON, runFaces, runVolume, wallRuns, type WallEnd, type WallSeg } from '../src/world/kit-masonry';
 
 // The retaining walls (kit-masonry.ts): plain sections joined into runs, each built as one wall of the building system.
 // A wall along y = 10 from x 0 to 6 (u), turning down to y = 16 at x 6; the lower floor on its left (+y, then -x).

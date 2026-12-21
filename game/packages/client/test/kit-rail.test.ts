@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inset, joinRuns, postPoints, railRun, simplify, spans, type RailPt, type RailSeg } from '../src/lab/kit-rail';
+import { inset, joinRuns, postPoints, railRun, simplify, spans, type RailPt, type RailSeg } from '../src/world/kit-rail';
 
 const seg = (a: [number, number], b: [number, number], out: [number, number], z = 0): RailSeg => ({ a, b, z, out });
 const finite = (faces: { pts: number[][] }[]) => faces.every((f) => f.pts.every((p) => p.every(Number.isFinite)));

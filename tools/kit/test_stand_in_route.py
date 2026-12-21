@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'opening-paper-map'))
 import make  # noqa: E402
 
-KIT = json.load(open(os.path.join(HERE, '..', '..', 'game', 'packages', 'client', 'src', 'lab', 'kit-opening.json'), encoding='utf-8'))
+KIT = json.load(open(os.path.join(HERE, '..', '..', 'game', 'packages', 'client', 'src', 'world', 'kit-opening.json'), encoding='utf-8'))
 SLICE = ('S', 'A', 'B')
 SIGHT = 60          # u: twice a screen (make.py SCREEN), so a walker who strays off the road onto the lawn still won't meet one
 TO_SCENE = (310, 300)   # a sheet point (x, y) is the scene point (x + 310, y + 300) in u (greybox.py OX, OY)

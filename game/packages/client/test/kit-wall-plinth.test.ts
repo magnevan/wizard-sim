@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import * as THREE from 'three';
-import { cheekWall, RAMP_FOOT, rampFoot, sceneFindings, WALL_PLINTH, wallFeet, wallPlinth, type KitData } from '../src/lab/kit-render';
-import { inMasonry, keepOutOfMasonry, setMasonryFeet } from '../src/lab/kit-ground';
-import type { V3 } from '../src/lab/building/model';
+import { cheekWall, RAMP_FOOT, rampFoot, sceneFindings, WALL_PLINTH, wallFeet, wallPlinth, type KitData } from '../src/world/kit-render';
+import { inMasonry, keepOutOfMasonry, setMasonryFeet } from '../src/world/kit-ground';
+import type { V3 } from '../src/world/building/model';
 
 // kit-drawn walls (a ramp's open side, a flight's cheek) stand on the buildings' plinth course, ringed by contact
 describe('kit wall plinths', () => {

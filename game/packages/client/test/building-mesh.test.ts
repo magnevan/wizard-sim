@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { blank, defaultRoof, type Building, type Pt, type Volume } from '../src/lab/building/model';
-import { M, volumeGroup } from '../src/lab/building/mesh';
-import { mergeBuilding } from '../src/lab/building/place';
-import { setLibrary } from '../src/lab/building/trim';
+import { blank, defaultRoof, type Building, type Pt, type Volume } from '../src/world/building/model';
+import { M, volumeGroup } from '../src/world/building/mesh';
+import { mergeBuilding } from '../src/world/building/place';
+import { setLibrary } from '../src/world/building/trim';
 import lib from '../../../../tools/kit/buildings/mouldings.json';
 
 // 6 m by 3.6 m, 5 m tall, flat-topped

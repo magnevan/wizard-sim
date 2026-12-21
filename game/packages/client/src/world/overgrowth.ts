@@ -1,7 +1,7 @@
 /**
  * Overgrowth (the infirmary's fix: docs/campaign/01-opening/infirmary-read.md): thick thorny vines grown in
  * code round a set piece's made structure (the well's brass cage and its crystal) and along the glyph paths near it,
- * in the foliage system's look (lab/foliage.ts: painted leaf and blossom cards), never baked into the model, so they regrow the
+ * in the foliage system's look (world/foliage.ts: painted leaf and blossom cards), never baked into the model, so they regrow the
  * same and their recovery can be animated. Seeded, so the same scene always grows the same vines.
  *
  * A vine is a woody stem (a tube with thorns, drawn here) with leaves, and white and pale yellow flowers, along it

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import court from '../src/lab/kit-court.json';
-import practice from '../src/lab/kit-practice.json';
-import infirmary from '../src/lab/kit-infirmary.json';
-import { heightGrid, heightIn, shoreFromBake } from '../src/lab/kit-bake';
-import { archFacesOf, fallLipsOf, onSegs, type KitData } from '../src/lab/kit-render';
-import { shoreField } from '../src/lab/kit-water';
+import court from '../src/world/kit-court.json';
+import practice from '../src/world/kit-practice.json';
+import infirmary from '../src/world/kit-infirmary.json';
+import { heightGrid, heightIn, shoreFromBake } from '../src/world/kit-bake';
+import { archFacesOf, fallLipsOf, onSegs, type KitData } from '../src/world/kit-render';
+import { shoreField } from '../src/world/kit-water';
 
 // the committed scenes' bakes (tools/kit/bake.py) against the TypeScript they stand in for
 const SCENES = { court, practice, infirmary } as unknown as Record<string, KitData>;

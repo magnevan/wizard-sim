@@ -16,7 +16,7 @@ sys.path.insert(0, HERE)
 import planting  # noqa: E402
 import stone_styles  # noqa: E402
 
-KIT = json.load(open(os.path.join(HERE, '..', '..', 'game', 'packages', 'client', 'src', 'lab', 'kit-opening.json'), encoding='utf-8'))
+KIT = json.load(open(os.path.join(HERE, '..', '..', 'game', 'packages', 'client', 'src', 'world', 'kit-opening.json'), encoding='utf-8'))
 DISTRICT = json.load(open(os.path.join(HERE, 'scenes', 'district.scene.json'), encoding='utf-8'))
 PIECES = json.load(open(os.path.join(HERE, 'kit.json'), encoding='utf-8'))['pieces']
 # paved ground a plant keeps planting.CLEAR u from: tess_layout.LAID (not imported: it needs Pillow, CI doesn't) and the plain pavings

@@ -43,7 +43,7 @@ export function pieceCategory(p: string): Category {
 const KIT_NAMED: [RegExp, Category][] = [[/^(margin-grass|foot-grass)/, 'foliage'], [/contact$/, 'ground']];
 
 /**
- * Tag the top-level children of a built kit scene (lab/kit-render.ts buildKit) that its builders didn't: pieces by their
+ * Tag the top-level children of a built kit scene (world/kit-render.ts buildKit) that its builders didn't: pieces by their
  * piece name (`userData.inst` into `instances`), floors by their material, steps runs as ground, the rest by name. Run
  * before batching, which keeps categories apart (view3d/kit-batch.ts).
  */

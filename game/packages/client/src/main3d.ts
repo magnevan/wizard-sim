@@ -38,7 +38,7 @@ import { View3D } from './view3d/view3d';
 import { applyDisplay, displaySettings, FpsMeter, loadDisplay } from './view3d/display';
 import { VIEW_H } from './view3d/camera3d';
 import { sceneOf } from './view3d/kit-scene';
-import { weatherControls } from './lab/weather';
+import { weatherControls } from './world/weather';
 import { prof } from './profiler';
 import type { BenchFile, BenchOptions, BenchRecorder } from './bench';
 import { BUILD_COMMIT, SIM_BUILD } from './build-id';
@@ -135,7 +135,7 @@ async function boot(): Promise<void> {
   let recorder = new ReplayRecorder(7, MAX_SEATS);
   const tune = new TuneSlot(optOn('tune'));
   const tools = new ToolsSlot(world, view.camera, view.canvas, optOn('tools'));
-  tools.addSection('Weather', weatherControls);   // wind and cloud knobs (lab/weather.ts), to see they're there
+  tools.addSection('Weather', weatherControls);   // wind and cloud knobs (world/weather.ts), to see they're there
   const stats = new StatsSlot(world, optOn('stats'));
   const inspect = new InspectSlot(world, view.camera);
   const help = !headless || optOn('help') ? new HelpPanel(world, view, headless ? null : pads, {

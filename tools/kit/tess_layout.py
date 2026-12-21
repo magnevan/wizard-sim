@@ -5,7 +5,7 @@ docs/explorations/2026-11-24-road-stones.md), for the renderer to paint live in 
 
 compile.py runs it after every compile; it lays again only when the laid floors or the pattern's code changed.
 
-Reads game/packages/client/src/lab/kit-<scene>.json (compile.py's output) and writes
+Reads game/packages/client/src/world/kit-<scene>.json (compile.py's output) and writes
 game/content/generated/layouts/<scene>-stones.json:
   {"fp": fingerprint, "v": 1, "mats": {mat: how its stones are painted (tess_proof.LAY)}, "stones": [{"m": mat, "h": metres, "q": [[x, y], ...], "r": u, "c": [x, y], "t": radians, "a": u, "b": u}]}
 Each stone's outline is q drawn out by r with round corners (its cut drawn in by half a joint plus r, so the shader
@@ -390,7 +390,7 @@ def lay_scene(name, data, force=False, log=print):
 
 
 def main():
-    src = os.path.join(ROOT, 'game', 'packages', 'client', 'src', 'lab', f'kit-{scene}.json')
+    src = os.path.join(ROOT, 'game', 'packages', 'client', 'src', 'world', f'kit-{scene}.json')
     lay_scene(scene, json.load(open(src, encoding='utf-8')), force='--force' in args)
 
 

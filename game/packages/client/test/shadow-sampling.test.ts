@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
-import { cloudify, softLawnShadow } from '../src/lab/kit-ground';
+import { cloudify, softLawnShadow } from '../src/world/kit-ground';
 
 it.each(['stone', 'lawn'])('keeps the %s sun filter independent of screen position', (surface) => {
   const mat = new THREE.MeshStandardMaterial();

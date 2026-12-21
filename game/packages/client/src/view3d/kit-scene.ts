@@ -1,7 +1,7 @@
 /**
- * The kit scene hosted in the game: a room's compiled scene (tools/kit/compile.py <scene> -> lab/kit-<scene>.json; the
+ * The kit scene hosted in the game: a room's compiled scene (tools/kit/compile.py <scene> -> world/kit-<scene>.json; the
  * court, the practice ground), drawn by
- * lab/kit-render.ts with its fitted models, tiling textures and laid stones, plus what the game asks of it: the height
+ * world/kit-render.ts with its fitted models, tiling textures and laid stones, plus what the game asks of it: the height
  * of the ground under a point, a cursor ray dropped onto the ground, and the pieces that can stand between the camera
  * and a wizard.
  *
@@ -15,10 +15,10 @@
  */
 import * as THREE from 'three';
 import kitJson from '../../../../../tools/kit/kit.json';
-import { loadStones } from '../lab/kit-stones';
-import { buildKit, disposeKit, groundPlane, loadKitArt, setKitPieces, useKitArt, yOf, type KitData, type KitPiece } from '../lab/kit-render';
-import { heightGrid, heightIn } from '../lab/kit-bake';
-import type { Lamp } from '../lab/lamp-bake';
+import { loadStones } from '../world/kit-stones';
+import { buildKit, disposeKit, groundPlane, loadKitArt, setKitPieces, useKitArt, yOf, type KitData, type KitPiece } from '../world/kit-render';
+import { heightGrid, heightIn } from '../world/kit-bake';
+import type { Lamp } from '../world/lamp-bake';
 import { opt, optOn } from '../dev-options';
 import { KIT_URLS, kitArt } from './kit-assets';
 import { batchKit, type KitBatch } from './kit-batch';
@@ -29,7 +29,7 @@ import { tag, tagKit } from '../census';
 const WALKABLE_PIECE = /^(connector\.flight|setpiece\.plaza-(disc|inlay))/;
 /** Pieces never faded: lying on the ground (kerbs, decals, inlays) or too low to hide anyone. */
 const NEVER_FADE = /^(edge\.kerb|sweep\.kerb|joint\.|setpiece\.plaza-(disc|inlay)|fall\.|pipe\.|glyph\.)/;
-/** Pieces that give light at night: their heads go to the baked lamp map (lab/lamp-bake.ts). */
+/** Pieces that give light at night: their heads go to the baked lamp map (world/lamp-bake.ts). */
 const LAMP = /^dress\.(lamp|lantern-post|cap-lantern|hook-lamp)$/;
 /** Height (u) under which a piece can't hide a standing wizard and isn't worth testing. */
 const LOW = 1.2;
@@ -39,12 +39,12 @@ const LOW = 1.2;
  * (The build reads these imports to ship each scene's art: vite.config.ts kitGameArt.)
  */
 const SCENES: Record<string, () => Promise<unknown>> = {
-  court: () => import('../lab/kit-court.json'),
-  practice: () => import('../lab/kit-practice.json'),
-  infirmary: () => import('../lab/kit-infirmary.json'),
-  buildings: () => import('../lab/kit-buildings.json'),
-  opening: () => import('../lab/kit-opening.json'),
-  district: () => import('../lab/kit-district.json'),
+  court: () => import('../world/kit-court.json'),
+  practice: () => import('../world/kit-practice.json'),
+  infirmary: () => import('../world/kit-infirmary.json'),
+  buildings: () => import('../world/kit-buildings.json'),
+  opening: () => import('../world/kit-opening.json'),
+  district: () => import('../world/kit-district.json'),
 };
 
 /**
@@ -103,7 +103,7 @@ export class KitScene {
   /** The scene built now ('' before the first load). */
   name = '';
   private heights = new Map<number, number>();
-  /** The floors' baked heights (lab/kit-bake.ts), or null (a compile without a bake: everything is raycast). */
+  /** The floors' baked heights (world/kit-bake.ts), or null (a compile without a bake: everything is raycast). */
   private floorGrid: ReturnType<typeof heightGrid> | null = null;
   /** The walkable pieces (flights, steps, the plaza's disc), with their boxes: raycast where the floor grid can't tell. */
   private walkPieces: { obj: THREE.Object3D; box: THREE.Box3 }[] = [];
@@ -172,7 +172,7 @@ export class KitScene {
     this.floorGrid = this.data.bake ? heightGrid(this.data.bake.heights, yOf) : null;
     for (const o of kit.children) {
       if (o.userData.floor) { this.walkable.push(o); continue; }
-      // a run of steps drawn whole (lab/kit-steps.ts): stood on like a flight, never in the way
+      // a run of steps drawn whole (world/kit-steps.ts): stood on like a flight, never in the way
       if (o.userData.walk) { this.walkable.push(o); this.walkPieces.push({ obj: o, box: new THREE.Box3().setFromObject(o) }); continue; }
       if (o.userData.noFade) continue;   // drawn flat on the ground over the whole scene (the glyph paths' one mesh)
       const inst = typeof o.userData.inst === 'number' ? this.data.instances[o.userData.inst] : undefined;

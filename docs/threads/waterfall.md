@@ -1,7 +1,7 @@
 # Waterfalls (a reusable, procedural piece)
 
 Status: active; the ribbon (concept A) chosen and built as a compiler-found piece; waiting on the user's look at it moving in the editor · Last touched: 2026-11-24
-Record: the concepts: [`docs/reference/waterfall/`](../reference/waterfall/) · prompts: `tools/concept-gen/prompts/2026-11-24-waterfall/` · the water it joins: `game/packages/client/src/lab/kit-water.ts` · where it came from: [the courtyard on the kit](kit-courtyard.md) · branch `waterfall` (off `court-kit`)
+Record: the concepts: [`docs/reference/waterfall/`](../reference/waterfall/) · prompts: `tools/concept-gen/prompts/2026-11-24-waterfall/` · the water it joins: `game/packages/client/src/world/kit-water.ts` · where it came from: [the courtyard on the kit](kit-courtyard.md) · branch `waterfall` (off `court-kit`)
 
 ## Why this thread
 

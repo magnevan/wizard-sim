@@ -3,9 +3,9 @@ import { shieldPylons } from './shield-pylons';
 import { Lotus } from './lotus';
 import * as THREE from 'three';
 import { TERRAIN, WALL, BSTEP, MAX_SEATS, WELL, pedestalNear, possessed, siteOf, wellDry, type BatterySite, type World } from '@wizard-sim/sim';
-import { glyphIds, setGlyphState } from '../lab/kit-glyph';
-import { hasKitModel, kitModel, M } from '../lab/kit-render';
-import { setWellLight } from '../lab/kit-lights';
+import { glyphIds, setGlyphState } from '../world/kit-glyph';
+import { hasKitModel, kitModel, M } from '../world/kit-render';
+import { setWellLight } from '../world/kit-lights';
 
 /** u: where a head sits without the tower's model (kit.json setpiece.defence-tower's height, 8 m); with it, on its top. */
 const TOWER_H = 8 * M;
@@ -96,7 +96,7 @@ export class BatteryView {
       const fresh = this.feedLevel < 0;
       this.feedLevel = level;
       for (const id of this.feeds) setGlyphState(id, level, fresh ? 0 : 0.6);
-      // and the well's crystal (lab/kit-lights.ts): lit while it flows, dark once it's dry
+      // and the well's crystal (world/kit-lights.ts): lit while it flows, dark once it's dry
       setWellLight(level);
     }
   }

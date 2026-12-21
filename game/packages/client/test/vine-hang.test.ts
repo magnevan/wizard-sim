@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { hangPlan, rasterMax, rootPlan, rootZs } from '../src/lab/vine-hang';
+import { hangPlan, rasterMax, rootPlan, rootZs } from '../src/world/vine-hang';
 
 const M = 1 / 0.6;
 // a wall seen in a vine's frame: its face at z = 0 (or out, over a pier), a cornice band in the top 0.3 m standing `corn` m out

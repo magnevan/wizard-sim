@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import { instance, litLook, model, pose, type Inst } from '../art/model-pose';
-import { yOf, type KitData } from '../lab/kit-render';
+import { yOf, type KitData } from '../world/kit-render';
 import { BODY_SCALE } from './bodies';
 import { optOn } from '../dev-options';
 

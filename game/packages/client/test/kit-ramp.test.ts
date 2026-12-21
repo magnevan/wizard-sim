@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rampAt, rampHugs, rampOpen } from '../src/lab/kit-ramp';
+import { rampAt, rampHugs, rampOpen } from '../src/world/kit-ramp';
 
 // The opening's switchback (kit-opening.json): the upper ramp runs +x down from 0 to -4.25 m across y 242..246; the
 // wall along y = 247 (top -4.25, foot -8.5) lies a unit beyond its end side, its lower floor away from the ramp.

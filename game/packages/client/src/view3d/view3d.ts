@@ -8,18 +8,18 @@
  * same correction (Bodies3D.update's nudge), so a body and what follows it stay together.
  */
 import * as THREE from 'three';
-import '../lab/dark-lights';
+import '../world/dark-lights';
 import { KIND, MAX_BODIES, MAX_SEATS, type RoomDef, type World } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
-import { proxyMat } from '../lab/foliage';
-import { setupStage, spinKit } from '../lab/kit-render';
-import { GROUND_U, setGrassPushers } from '../lab/kit-ground';
-import { GroundCache } from '../lab/ground-cache';
-import { WEATHER } from '../lab/weather';
-import { setWaterColours } from '../lab/kit-water';
-import { applyMood, hazeAt, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../lab/mood';
-import { bakeContact, bakeLamps, useContact, type Crown } from '../lab/lamp-bake';
+import { proxyMat } from '../world/foliage';
+import { setupStage, spinKit } from '../world/kit-render';
+import { GROUND_U, setGrassPushers } from '../world/kit-ground';
+import { GroundCache } from '../world/ground-cache';
+import { WEATHER } from '../world/weather';
+import { setWaterColours } from '../world/kit-water';
+import { applyMood, hazeAt, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../world/mood';
+import { bakeContact, bakeLamps, useContact, type Crown } from '../world/lamp-bake';
 import { syncInfirmary } from './infirmary';
 import { BatteryView } from './battery';
 import { Townsfolk } from './townsfolk';
@@ -85,11 +85,11 @@ export class View3D implements GameView {
   readonly spells: Spells3D;
   /** The rune HUD and the marks over the world, on hudCanvas. */
   readonly hud: Hud3D;
-  /** The floors' colour baked round the camera (lab/ground-cache.ts); ?groundbake=0 turns it off. */
+  /** The floors' colour baked round the camera (world/ground-cache.ts); ?groundbake=0 turns it off. */
   readonly ground = new GroundCache();
-  /** The scene's hour (lab/mood.ts), set when a scene loads and by ?mood=. */
+  /** The scene's hour (world/mood.ts), set when a scene loads and by ?mood=. */
   mood: Mood = MOODS.day;
-  /** The night's lamp light (lab/lamp-bake.ts) and the glow at each lamp's head. */
+  /** The night's lamp light (world/lamp-bake.ts) and the glow at each lamp's head. */
   private lampMap: THREE.WebGLRenderTarget | null = null;
   /** The scene's heights from above, while the mood has contact shade (lamp-bake.ts bakeHeights). */
   private heightMap: THREE.WebGLRenderTarget | null = null;
@@ -136,7 +136,7 @@ export class View3D implements GameView {
     // left out for that render, and the plants' shadow lobes are there for the shadow pass alone. why: code/2026-12-19-cull-map-squares
     this.scene.onBeforeRender = (_r, _s, cam) => {
       this.kit.batch?.cull(cam, this.casting());
-      if (!this.scene.overrideMaterial) proxyMat.visible = false;   // (a bake draws the lobes as the plants' bulk: lab/lamp-bake.ts)
+      if (!this.scene.overrideMaterial) proxyMat.visible = false;   // (a bake draws the lobes as the plants' bulk: world/lamp-bake.ts)
     };
     this.scene.onAfterRender = () => { this.kit.batch?.uncull(); proxyMat.visible = true; };
     const shadows = this.renderer.shadowMap as unknown as { render(...a: unknown[]): void }, castAll = shadows.render;

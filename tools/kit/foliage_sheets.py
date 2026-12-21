@@ -1,4 +1,4 @@
-"""Turns a Codex-painted sprite sheet into a grey value sheet for the grown plants (game/packages/client/src/lab/foliage.ts).
+"""Turns a Codex-painted sprite sheet into a grey value sheet for the grown plants (game/packages/client/src/world/foliage.ts).
 
   python tools/kit/foliage_sheets.py <sheet.png> <name> [--key green|magenta] [--grid 4]
 

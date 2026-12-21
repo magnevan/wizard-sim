@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { CLIFF, cliffCopies, cliffCover, cliffStretches, cliffTop } from '../src/lab/kit-cliff';
-import { SIDE_EARTH, sides } from '../src/lab/kit-render';
+import { CLIFF, cliffCopies, cliffCover, cliffStretches, cliffTop } from '../src/world/kit-cliff';
+import { SIDE_EARTH, sides } from '../src/world/kit-render';
 
 // a staircase traced on the grid: 1 u east, 1 u south, twenty times (the drop on the run's right: south-west)
 const stair = (n = 20) => { const p: number[][] = [[0, 0]]; for (let k = 0; k < n; k++) { p.push([k + 1, k]); p.push([k + 1, k + 1]); } return p; };

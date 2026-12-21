@@ -108,6 +108,11 @@ export function disruptSeat(w: World, t: number, d: number): number {
   if (d <= 0 || t < 0 || t >= MAX_SEATS) return 0;
   const s = w.seats, b = w.bodies, strips = strippable(w, t);
   if (opened(w, t)) d *= OPENING.disrupt;
+  // what there was to strip, in points of D, so Siphon never gains more than it took (a ward drains its holder, so it takes all of d)
+  const room = s.ward[t] === WARD.ward || s.ward[t] === WARD.mirror ? d
+    : (s.aura[t] > 0 ? s.aura[t] / T(DISRUPT.auraSecPerD) : 0)
+      + (s.weapon[t] && s.weaponUses[t] > 0 ? (s.weaponUses[t] - s.useDebt[t]) * DISRUPT.perUse : 0)
+      + (b.blessT[t] > 0 ? 1 / DISRUPT.imbueCut : 0);
   if (s.ward[t] === WARD.ward || s.ward[t] === WARD.mirror) drainShield(w, s.wardBy[t], DISRUPT.shield * d * wardCoat(w, t));
   if (s.aura[t] > 0) s.aura[t] = Math.max(0, s.aura[t] - Math.round(T(DISRUPT.auraSecPerD) * d));
   if (s.weapon[t] && s.weaponUses[t] > 0) {
@@ -118,7 +123,7 @@ export function disruptSeat(w: World, t: number, d: number): number {
     if (s.weaponUses[t] <= 0) { s.weapon[t] = 0; s.linkTo[t] = -1; }
   }
   if (b.blessT[t] > 0) { const k = Math.max(0, 1 - DISRUPT.imbueCut * d); for (let col = 0; col < 5; col++) b.bless[t * 5 + col] *= k; }
-  return strips ? d : 0;
+  return strips ? Math.min(d, room) : 0;
 }
 
 /**

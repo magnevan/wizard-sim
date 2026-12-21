@@ -54,7 +54,9 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): void {
     const blow = { dmg: strikes ? physical(i) : 0, met: false };
     let dealt = o.p ? hit(w, i, o.p, { ...hitOpts(o.p, src, o.scale * ARMS.blowPayload, ux, uy), blow }, false) : 0;
     // A weapon with Arcane in it disrupts a little with every blow, on top of its payload's own (DISRUPT.blow). why: code/2026-12-21-arcane-gear
-    const arcane = o.p && strikes && i < MAX_SEATS ? disruptShare(o.p.counts, o.p.at) : 0;
+    // the sculpting wand spares allies here as it does in hit()
+    const spared = src < MAX_SEATS && w.seats.wand[src] && b.team[i] === b.team[src];
+    const arcane = o.p && strikes && i < MAX_SEATS && !spared ? disruptShare(o.p.counts, o.p.at) : 0;
     if (arcane > 0) disruptSeat(w, i, blow.dmg * arcane * DISRUPT.blow);
     if (strikes && !blow.met) {
       const d = slabBlock(w, i, physical(i)); // after the elements

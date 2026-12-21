@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { applyHit } from '../src/hit';
+import { EL, N_EL } from '../src/elements';
 import { AI, ARCH, ARCHETYPES, BTN, KIND, NO_INPUT, TEAM, createWorld, elementId, quantize, spawnBody, step, type World } from '../src';
 
 const idle = (w: World, n: number) => { for (let k = 0; k < n; k++) step(w, [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT]); };
@@ -45,5 +47,18 @@ describe('statuses', () => {
     for (let k = 0; k < 90; k++) { idle(w, 1); for (const e of w.events) if (e.kind === 'heal' && e.who === 0) healed += e.amount ?? 0; }
     expect(healed).toBeGreaterThan(0);
     expect(b.hp[0]).toBeCloseTo(50 + healed, 5);
+  });
+
+  it('steam does not douse a fire imp, plain water does', () => {
+    const hit = (scald: boolean) => {
+      const w = createWorld(1, 1, { dummies: false }), a = ARCHETYPES[ARCH.imp];
+      const e = spawnBody(w, -1, KIND.enemy, TEAM.enemies, 3, 0, a.hp, a.radius);
+      w.bodies.arch[e] = ARCH.imp;
+      const c = new Uint8Array(N_EL); c[EL.water - 1] = 1; if (scald) c[EL.fire - 1] = 1;
+      applyHit(w, e, c, 0, { scale: 1, heal: false, scald, freeze: false, source: 0, dirX: 1, dirY: 0, push: 0 });
+      return w.events.some((ev) => ev.text === 'Doused');
+    };
+    expect(hit(false)).toBe(true);
+    expect(hit(true)).toBe(false);
   });
 });

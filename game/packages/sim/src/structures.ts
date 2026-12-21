@@ -4,7 +4,7 @@
  * Shield (protects, and turns magic back):
  *   Force  Blink (effects.ts); with elements it leaves their Area spell where you stood.
  *   Area   a closed ring around you.   Place  an arc around you facing the cursor, or a wall you drag.
- *   Self   a ward: resist its elements (Mending with Life), stone armour with Earth, a mirror alone.
+ *   Self   a ward: resist its elements (Mending with Life), stone armour with Earth, a general ward alone.
  *   Rock is stuff (hit points, paid once); barriers, curtains and wards are energy: they drain the
  *   Concentration a little while they stand, more for what they absorb, and at the reserve floor the
  *   oldest breaks (Model A).
@@ -19,7 +19,7 @@
  *   Self   an aura around you (fire burns, cold chills, life regenerates, lightning arcs...). Alone: Haste.
  */
 import { compile, WALL, solidWall, type SpellSpec } from './compile';
-import { CASTING, DISRUPT, PERKS, RHYTHM, SHAPES, STATUS, STRUCT, T } from './config';
+import { CASTING, DAMAGE, DISRUPT, PERKS, RHYTHM, SHAPES, STATUS, STRUCT, T } from './config';
 import { EL, KEYED_EL, N_EL, formOf, poolCost, queueFromCounts, slotHolds } from './elements';
 import { burstEvent, channelTick, fireSpell, nearest, oneShotBlast } from './effects';
 import { heldBlow } from './blows';
@@ -27,7 +27,8 @@ import { hit, hitOpts, payloadOf, stored } from './payload';
 import { len } from './geom';
 import { HIT_KIND, addChill, addKnock, addSoak, ignite, setHitKind, tryFreeze } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { drainShield, heldBindings, energyLoad, segDist, stoneCasts } from './walls';
+import { coatRunes, drainShield, heldBindings, energyLoad, segDist, stoneCasts } from './walls';
+import { coatBite } from './wallblow';
 import { dropWard, holdsMagic, opened } from './held';
 import { conjureGuard, grounded } from './guards';
 import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, TERRAIN, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, regenOf, runeMax, stackOf, type World } from './world';
@@ -44,6 +45,29 @@ function restCounts(spec: SpellSpec): Uint8Array {
 /** One Ice rune, as a hit: the Spike aura's stab. */
 const SPIKE = payloadOf(compile(['ice'], 'place'));
 const SHOCK = payloadOf(compile(['lightning'], 'force'));
+/** One Arcane rune, as a hit: a charged wall's burst is its stored magic as that rune's damage times a scale. */
+const ARCANE = payloadOf(compile(['arcane'], 'place'));
+const ARCANE_RUNE = new Uint8Array(N_EL).fill(0, 0, N_EL);
+ARCANE_RUNE[EL.arcane - 1] = 1;
+
+/**
+ * A charged rock wall segment's stored magic goes off round it, once: Arcane damage equal to what it stored (and the disruption
+ * that comes with it), full at the wall and half at the edge of STRUCT.chargeRadius, on whoever is near, allies too.
+ * why: code/2026-12-21-shield-rework
+ */
+function chargeBurst(w: World, k: number): void {
+  const wl = w.walls, b = w.bodies, charge = wl.charge[k], r = STRUCT.chargeRadius;
+  wl.charge[k] = 0;
+  w.events.push({ tick: w.clock[0], kind: 'burst', who: wl.owner[k], x: (wl.x1[k] + wl.x2[k]) / 2, y: (wl.y1[k] + wl.y2[k]) / 2, amount: r, look: EL.arcane, ev: EV.chargeBurst });
+  setHitKind(HIT_KIND.burst);
+  for (let i = 0; i < b.kind.length; i++) {
+    if (!alive(w, i)) continue;
+    const d = segDist(b.x[i], b.y[i], wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])[0];
+    if (d > r + b.r[i]) continue;
+    hit(w, i, stored(ARCANE_RUNE, 0, 0, 0, 0), hitOpts(ARCANE, wl.owner[k], (charge * (1 - 0.5 * Math.min(1, d / r))) / DAMAGE.arcane));
+  }
+  setHitKind(HIT_KIND.other);
+}
 
 function raiseWall(w: World, owner: number, type: number, els: Uint8Array, x1: number, y1: number, x2: number, y2: number, hp: number): boolean {
   const wl = w.walls, now = w.clock[0];
@@ -51,11 +75,11 @@ function raiseWall(w: World, owner: number, type: number, els: Uint8Array, x1: n
   // own segments (that left gaps in long walls): with only this cast's left, the wall stops here.
   let mine = 0, oldest = -1;
   for (let k = 0; k < MAX_WALLS; k++) if (wl.type[k] && wl.owner[k] === owner) { mine++; if (wl.born[k] < now && (oldest < 0 || wl.born[k] < wl.born[oldest])) oldest = k; }
-  if (mine >= STRUCT.wallsPerOwner) { if (oldest < 0) return false; wl.type[oldest] = WALL.none; }
+  if (mine >= STRUCT.wallsPerOwner) { if (oldest < 0) return false; wl.type[oldest] = WALL.none; wl.charge[oldest] = 0; }
   for (let k = 0; k < MAX_WALLS; k++) {
-    if (wl.type[k]) continue;
+    if (wl.type[k] || wl.charge[k] > 0) continue; // a slot with magic waiting to burst isn't free yet
     wl.type[k] = type; wl.owner[k] = owner; wl.x1[k] = x1; wl.y1[k] = y1; wl.x2[k] = x2; wl.y2[k] = y2;
-    wl.hp[k] = wl.maxHp[k] = type === WALL.rock && stackOf(w, owner, PU.bedrock) ? hp * 1.5 : hp; wl.born[k] = w.clock[0];
+    wl.hp[k] = wl.maxHp[k] = type === WALL.rock && stackOf(w, owner, PU.bedrock) ? hp * 1.5 : hp; wl.born[k] = w.clock[0]; wl.charge[k] = 0; wl.bit[k] = -T(1);
     wl.els.set(els, k * N_EL);
     return true;
   }
@@ -66,6 +90,7 @@ function wallHp(spec: SpellSpec): number {
   const earth = spec.counts[EL.earth - 1], ice = spec.counts[EL.ice - 1];
   if (spec.wall === WALL.rock) return STRUCT.rockHp + STRUCT.rockHpPerRune * (earth - 1);
   if (spec.wall === WALL.ice) return STRUCT.iceHp + STRUCT.iceHpPerRune * (ice - 1); // weaker than rock: a spike barrier
+  if (spec.wall === WALL.curtain) return STRUCT.coatPerRune * coatRunes(spec.counts, 0); // a coated field's coat budget (each bite spends some)
   return STRUCT.energyHp + STRUCT.energyHpPerRune * (spec.power - 1);
 }
 
@@ -116,11 +141,9 @@ function putWard(w: World, i: number, spec: SpellSpec, by = i): void {
   if (opened(w, i)) { w.events.push({ tick: w.clock[0], kind: 'fizzle', who: i, x: w.bodies.x[i], y: w.bodies.y[i], text: 'Opened' }); return; }
   s.wardBy[i] = by;
   const rest = restCounts(spec);
-  let any = false;
-  for (let k = 0; k < N_EL; k++) if (rest[k]) any = true;
-  s.ward[i] = c[EL.earth - 1] ? WARD.stone : any ? WARD.ward : WARD.mirror;
+  s.ward[i] = c[EL.earth - 1] ? WARD.stone : WARD.ward; // no elements: a general ward
   s.wardEls.set(rest, i * N_EL);
-  s.wardHp[i] = s.ward[i] === WARD.mirror ? STRUCT.mirrorShots : STRUCT.wardHp + STRUCT.wardHpPerRune * (spec.power - 1);
+  s.wardHp[i] = STRUCT.wardHp + STRUCT.wardHpPerRune * (spec.power - 1);
   s.wardMax[i] = s.wardHp[i];
 }
 
@@ -371,6 +394,9 @@ export function spendMote(w: World, seat: number, form: number): void {
 export function tickStructures(w: World): void {
   const b = w.bodies, s = w.seats, wl = w.walls, v = w.waves, dv = w.devices, tick = w.clock[0];
 
+  // A charged rock wall that broke or was dismissed bursts with what it stored, once.
+  for (let k = 0; k < MAX_WALLS; k++) if (!wl.type[k] && wl.charge[k] > 0) chargeBurst(w, k);
+
   // Rock times out: it stands rockLife seconds (more with Earth) and crumbles over the last few. Ice
   // walls likewise, shorter (iceLife, more with Ice), melting over the last iceMeltAway s.
   for (let k = 0; k < MAX_WALLS; k++) {
@@ -381,8 +407,11 @@ export function tickStructures(w: World): void {
       : T(STRUCT.rockLife + STRUCT.rockLifePerEarth * Math.max(0, wl.els[k * N_EL + EL.earth - 1] - 1));
     const life = Math.round((!ice && stackOf(w, wl.owner[k], PU.bedrock) ? base * 2 : base) * lingerLife(w, wl.owner[k]));
     const left = life - (tick - wl.born[k]);
-    if (left <= 0) { w.events.push({ tick, kind: 'burst', who: wl.owner[k], x: (wl.x1[k] + wl.x2[k]) / 2, y: (wl.y1[k] + wl.y2[k]) / 2, amount: 0.5, look: ice ? EL.ice : EL.earth, ev: EV.wallExpired }); wl.type[k] = WALL.none; continue; }
+    if (left <= 0) { w.events.push({ tick, kind: 'burst', who: wl.owner[k], x: (wl.x1[k] + wl.x2[k]) / 2, y: (wl.y1[k] + wl.y2[k]) / 2, amount: 0.5, look: ice ? EL.ice : EL.earth, ev: EV.wallExpired }); wl.type[k] = WALL.none; wl.charge[k] = 0; continue; }
     const crumble = T(ice ? STRUCT.iceMeltAway : STRUCT.rockCrumble);
+    // a living hedge regrows its own strength (Life runes in it), never past what its crumbling allows
+    const mend = wl.type[k] === WALL.rock ? wl.els[k * N_EL + EL.life - 1] * STRUCT.hedgeRegen / 60 : 0;
+    if (mend > 0) wl.hp[k] = Math.min(wl.maxHp[k], wl.hp[k] + mend);
     if (left < crumble) wl.hp[k] = Math.min(wl.hp[k], (wl.maxHp[k] * left) / crumble);
   }
 
@@ -419,18 +448,20 @@ export function tickStructures(w: World): void {
     if ((ty !== WALL.curtain && !solidWall(ty)) || (tick - wl.born[k]) % 30 !== 0) continue;
     const els = wl.els.slice(k * N_EL, k * N_EL + N_EL);
     els[EL.shield - 1] = 0;
-    if (ty === WALL.rock) { els[EL.earth - 1] = 0; if (!els.some((n) => n > 0)) continue; }
+    // rock pulses its coat: the Earth is the wall itself, Life is the hedge's growth (it no longer heals those sheltering), and Arcane is its charge
+    if (ty === WALL.rock) { els[EL.earth - 1] = 0; els[EL.life - 1] = 0; els[EL.arcane - 1] = 0; if (!els.some((n) => n > 0)) continue; }
     const heal = els[EL.life - 1] > 0;
     // A wizard's coated force field: its harm bites only the other side pressing on it or battering
     // it, and its Life heals only its own team, as they pass through or stand against it. (A curtain of the place, the
     // battery's gate fire, burns whoever crosses it.)
     const field = ty === WALL.curtain && wl.owner[k] >= 0;
-    const harm = els.slice(); harm[EL.life - 1] = 0;
+    const harm = els.slice(); harm[EL.life - 1] = 0; harm[EL.arcane - 1] = 0; // Arcane in a coat resists disruption and doesn't bite
     const harmful = harm.some((n) => n > 0);
     // A body touching several segments of the same wall is pulsed once.
     const scale = ty === WALL.ice ? STRUCT.spikeScale : 0.4;
     const touches = (i: number, j: number) => segDist(b.x[i], b.y[i], wl.x1[j], wl.y1[j], wl.x2[j], wl.y2[j])[0] <= b.r[i] + 0.35;
     for (let i = 0; i < b.kind.length; i++) {
+      if (wl.type[k] !== ty) break; // the coat ran out on this segment
       if (!alive(w, i) || !touches(i, k)) continue;
       let first = true;
       for (let j = 0; j < k && first; j++) if (wl.type[j] === ty && wl.owner[j] === wl.owner[k] && wl.born[j] === wl.born[k] && touches(i, j)) first = false;
@@ -438,7 +469,7 @@ export function tickStructures(w: World): void {
       if (field) {
         const ally = b.team[i] === b.team[wl.owner[k]];
         if (ally) { if (heal) hit(w, i, stored(els, 0, PF.heal, 0, EL.life), hitOpts(payloadOf(compile(queueFromCounts(els), 'place')), wl.owner[k], scale)); }
-        else if (harmful) hit(w, i, stored(harm, 0, 0, 0, 0), hitOpts(payloadOf(compile(queueFromCounts(harm), 'place')), wl.owner[k], STRUCT.fieldBite));
+        else if (harmful) coatBite(w, k, i); // each bite spends some of the coat
         continue;
       }
       hit(w, i, stored(els, 0, heal ? PF.heal : 0, 0, heal ? EL.life : 0), hitOpts(payloadOf(compile(queueFromCounts(els), 'place')), wl.owner[k], scale));

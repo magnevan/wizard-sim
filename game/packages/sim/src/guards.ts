@@ -119,6 +119,13 @@ export function takenPlus(w: World, t: number, col: number, x: number): number {
   return r >= 0 ? 1 / (1 + r) : 1 - r;
 }
 
+/** Is seat `seat`'s ward a general one (Shield alone, no elements)? It softens every element a little instead of resisting some strongly. */
+export function wardGeneral(w: World, seat: number): boolean {
+  const e = w.seats.wardEls, at = seat * N_EL;
+  for (let id = 1; id <= N_EL; id++) if (id !== EL.shield && id !== EL.sigil && e[at + id - 1]) return false;
+  return true;
+}
+
 /** The resistance points seat `seat`'s ward gives against element `id`: wardPerRune a rune of it (Cold and Ice are one family). */
 export function wardPoints(w: World, seat: number, id: number): number {
   const e = w.seats.wardEls, at = seat * N_EL;

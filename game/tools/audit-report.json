@@ -1,7 +1,7 @@
 {
   "when": "npm run audit",
   "pairs": 1400,
-  "inert": 167,
+  "inert": 171,
   "summary": [
     {
       "addition": "arcane on self",
@@ -347,6 +347,34 @@
       "count": 1,
       "queues": [
         "life+fire"
+      ]
+    },
+    {
+      "addition": "life on area",
+      "count": 1,
+      "queues": [
+        "shield+earth"
+      ]
+    },
+    {
+      "addition": "life on place",
+      "count": 1,
+      "queues": [
+        "shield+earth"
+      ]
+    },
+    {
+      "addition": "arcane on area",
+      "count": 1,
+      "queues": [
+        "shield+earth"
+      ]
+    },
+    {
+      "addition": "arcane on place",
+      "count": 1,
+      "queues": [
+        "shield+earth"
       ]
     },
     {

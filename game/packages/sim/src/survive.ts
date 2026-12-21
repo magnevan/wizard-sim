@@ -138,7 +138,7 @@ export function grant(w: World, s: number, pu: number, el = 0): void {
   if (pu === PU.three) { r.choose[s] = 3; r.chosen.fill(0, s * 3, s * 3 + 3); } // the wizard taps three element keys (chooseElement)
   if (pu === PU.deepEl && el >= 1 && el <= KEYED_EL) add(el, 2); // a keyed element: Ice has no pool to deepen
   if (pu === PU.shieldSigil) { add(EL.shield, 1); add(EL.sigil, 1); }
-  if (pu === PU.charm) r.charm[s] = T(1); // the first mirror comes almost at once
+  if (pu === PU.charm) r.charm[s] = T(1); // the first ward comes almost at once
   if (pu === PU.echo) r.echoOn[s] = 1; // until the next wave is cleared
   if (pu === PU.glass) { // less max health, and your current health shrinks with it
     const b = w.bodies, k = r.stacks[s * N_PU + pu];
@@ -323,7 +323,7 @@ function tickRally(w: World): void {
   }
 }
 
-/** What ticks per seat: Rally, Echo's repeats, and Charm's mirror ward. */
+/** What ticks per seat: Rally, Echo's repeats, and Charm's ward. */
 function tickPerks(w: World): void {
   tickRally(w);
   tickEchoes(w);
@@ -332,8 +332,8 @@ function tickPerks(w: World): void {
     if (!stackOf(w, i, PU.charm) || b.kind[i] !== KIND.wizard) continue;
     if (s.ward[i] !== WARD.none) { r.charm[i] = T(SURVIVE_TIMES.charm); continue; }
     if (b.downed[i] || --r.charm[i] > 0) continue;
-    // A mirror ward of its own: nobody keeps it up, so it drains no Shield pool.
-    s.ward[i] = WARD.mirror; s.wardHp[i] = STRUCT.mirrorShots; s.wardBy[i] = -1;
+    // A general ward of its own: nobody keeps it up, so it drains no Concentration and wears out on its own cushion (hit.ts).
+    s.ward[i] = WARD.ward; s.wardHp[i] = STRUCT.wardHp; s.wardBy[i] = -1;
     s.wardEls.fill(0, i * N_EL, (i + 1) * N_EL);
     w.events.push({ tick: w.clock[0], kind: 'burst', who: i, x: b.x[i], y: b.y[i], amount: 0.8, look: EL.shield, text: 'Charm' });
   }

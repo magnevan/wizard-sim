@@ -11,7 +11,7 @@ import { angleDiff } from './geom';
 import { atan2Turns } from './trig';
 import { disruptShare, drainShield } from './walls';
 import { disruptSeat, opened } from './held';
-import { RES, anchored, bless, colOf, guardBeam, prismRaised, resist, taken, takenPlus, unburnable, wardPoints, warm } from './guards';
+import { RES, anchored, bless, colOf, guardBeam, prismRaised, resist, taken, takenPlus, unburnable, wardGeneral, wardPoints, warm } from './guards';
 import { nextFloat } from './rng';
 import { EV, KIND, MAX_SEATS, PU, WARD, stackOf, type World } from './world';
 
@@ -127,8 +127,11 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   }
 
   // A ward resists the elements it was made with (stone armour: Earth, the physical, plus its coats); Arcane has no element to
-  // refuse, so it meets no ward (an Arcane coat resists its disruption instead, held.ts)
-  const ward = tSeat >= 0 && !arcane ? s.ward[tSeat] : WARD.none;
+  // refuse, so it meets no ward (an Arcane coat resists its disruption instead, held.ts). Blows and arrows pass every ward
+  // (stone armour is the ward against them): only stone armour meets a physical hit. A general ward (Shield alone) softens every element a little.
+  const blowHit = physical || o.blow !== undefined || hitKind === HIT_KIND.melee;
+  const ward = tSeat >= 0 && !arcane && !(blowHit && s.ward[tSeat] === WARD.ward) ? s.ward[tSeat] : WARD.none;
+  const general = ward === WARD.ward && wardGeneral(w, tSeat);
   let dmg = 0, absorbed = 0, fireD = 0, allD = 0; // Fire's share and the whole, for the burn pool
   const form = formOf(els, at);
   for (let id = 1; id <= N_EL; id++) {
@@ -146,7 +149,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     const xw = ward === WARD.ward ? wardPoints(w, tSeat, id) : 0; // stone armour blocks instead (slabBlock)
     if (d) {
       const col = physical ? RES.physical : colOf(id), plain = col >= 0 ? d * taken(w, t, col) : d;
-      d = xw ? d * takenPlus(w, t, col, xw) : plain;
+      d = xw ? d * takenPlus(w, t, col, xw) : general ? plain * (1 - STRUCT.wardSoftens) : plain;
       absorbed += plain - d;
     }
     allD += d; if (id === EL.fire) fireD = d;
@@ -154,8 +157,10 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   }
   dmg *= o.scale; absorbed *= o.scale;
   if (absorbed > 0 && tSeat >= 0) {
-    // an elemental ward is a battery: what it absorbs drains its caster's Concentration (structures.ts breaks it at the floor)
-    drainShield(w, s.wardBy[tSeat], CASTING.wardSpecific * absorbed);
+    // a ward is a battery: what it absorbs drains its caster's Concentration (structures.ts breaks it at the floor); a general one
+    // pays full, a point for a point. A ward nobody holds (Charm's) wears out on its own cushion instead.
+    if (s.wardBy[tSeat] >= 0) drainShield(w, s.wardBy[tSeat], (general ? CASTING.wardGeneral : CASTING.wardSpecific) * absorbed);
+    else if ((s.wardHp[tSeat] -= absorbed) <= 0) s.ward[tSeat] = WARD.none;
   }
   if (opened(w, tSeat)) dmg *= OPENING.taken; // Opening: the deep field leaves you open
   // Glass heart (survive): your spells and blows hit harder (your health is lower: survive.ts grant).

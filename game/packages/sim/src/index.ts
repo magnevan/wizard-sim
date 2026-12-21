@@ -25,6 +25,7 @@ export { placeRadius } from './effects';
 export { HIT_KIND, hitKindNow, setHitKind } from './hit';
 export { GUARD_EL, guardCoatLook, guardSize, twoHanded } from './guards';
 export { BIND, arcShape, bindingSlots, freeBindings, fullMask, poolCap, glyphRadiusOf, hasted, hasteOf, orbitAngle } from './structures';
+export { chargeOf } from './walls';
 export { step } from './step';
 export { TAP, blowSnap, bowDrawn, chargeStage, heavyCharge, strikeRecovery, strikeStartup, sweepFling, sweepSpin, sweepTurn } from './hands';
 export * from './replay';

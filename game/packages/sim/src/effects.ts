@@ -10,7 +10,8 @@ import { inCone, inDrop, len, rayCircle } from './geom';
 import { HIT_KIND, applyHit, setHitKind, soakOf } from './hit';
 import { cosTurns, sinTurns } from './trig';
 import { disruptDevices, dispel } from './held';
-import { clipRay, damageWall, disruptOf, fieldAlong, isRockHit, wallAt, wallDamage } from './walls';
+import { clipRay, disruptOf, fieldAlong, isRockHit, magicOf, wallAt, wallDamage } from './walls';
+import { batterWall } from './wallblow';
 import { compile, imbueHalf, imbueLine, imbueReach, imbueStretch } from './compile';
 import { grounded } from './guards';
 import { DT, MAX_SEATS, PF, SURF, ZONE, alive, lingerLife, lingerSize, type World } from './world';
@@ -456,7 +457,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     }
     // Rock and the other team's barriers stop the beam first if they're closer.
     const [wallD, wk] = clipRay(w, x, y, dx, dy, reach, b.team[src]);
-    if (wk >= 0) { reach = wallD; target = -1; damageWall(w, wk, wallDamage(w, wk, spec.counts, 0, rate), spec.counts[EL.fire - 1], x + dx * wallD, y + dy * wallD, false, disruptOf(spec.counts, 0, rate)); }
+    if (wk >= 0) { reach = wallD; target = -1; batterWall(w, wk, wallDamage(w, wk, spec.counts, 0, rate), spec.counts[EL.fire - 1], x + dx * wallD, y + dy * wallD, disruptOf(spec.counts, 0, rate), src, magicOf(spec.counts, 0, rate)); }
     setEnd(x + dx * reach, y + dy * reach);
     const pc = spec.heal ? p : withCoat(w, p, fieldAlong(w, x, y, dx, dy, reach, b.team[src])[1]); // your coated field lends the beam its elements
     if (target >= 0) {
@@ -475,7 +476,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     const { range, rb } = sprayShape(spec.sizeN, possessed(w, src) ? possession(w).spray(w, src).range : SHAPES.sprayRange);
     // Rock and barriers stop a spray like a beam: it ends at the wall and wears it down (healing doesn't).
     const [wallD, wk] = clipRay(w, x, y, dx, dy, range, b.team[src]);
-    if (wk >= 0 && !spec.heal) damageWall(w, wk, wallDamage(w, wk, spec.counts, 0, rate), spec.counts[EL.fire - 1], x + dx * wallD, y + dy * wallD, false, disruptOf(spec.counts, 0, rate));
+    if (wk >= 0 && !spec.heal) batterWall(w, wk, wallDamage(w, wk, spec.counts, 0, rate), spec.counts[EL.fire - 1], x + dx * wallD, y + dy * wallD, disruptOf(spec.counts, 0, rate), src, magicOf(spec.counts, 0, rate));
     setEnd(x + dx * wallD, y + dy * wallD);
     const [fd, fk] = spec.heal ? [0, -1] : fieldAlong(w, x, y, dx, dy, wallD, b.team[src]), pc = withCoat(w, p, fk); // beyond your coated field, the spray carries its elements
     // Falloff (combat.sprayFalloff): the nearest body takes it all, each one behind takes a share less.

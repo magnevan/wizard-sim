@@ -465,7 +465,15 @@ export const STRUCT = {
    * absorbs drains its caster's Concentration, CASTING.wardSpecific a point, on top of the idle drain, and at the reserve floor it
    * breaks. Stone armour (with Earth) is stuff, paid once: what it absorbs comes off its own wardHp.
    */
-  wardHp: 60, wardHpPerRune: 20, wardPerRune: 0.67, mirrorShots: 3, mendPerSec: 2,
+  wardHp: 60, wardHpPerRune: 20, wardPerRune: 0.67, mendPerSec: 2,
+  /** A general ward (Shield alone) takes this share off every element's damage: a quarter, so it is a cushion, not cover; a specific ward resists its own elements (wardPerRune) far harder. why: code/2026-12-21-shield-rework */
+  wardSoftens: 0.25,
+  /** Coat budget a coated force field starts each segment with, a rune of coat; each bite on an enemy spends coatBite of it: ten bites (five seconds of one enemy pressing on it) a rune, then it is a plain barrier. why: code/2026-12-21-shield-rework */
+  coatPerRune: 30, coatBite: 3,
+  /** A charged rock wall segment stores magic that hits it, chargePerArcane a rune of Arcane in it (about two bolts a rune), and bursts it chargeRadius u around when it breaks or is dismissed. why: code/2026-12-21-shield-rework */
+  chargePerArcane: 40, chargeRadius: 2.2,
+  /** A living hedge (Earth + Life) regrows hedgeRegen HP a second for every Life rune in it (a 120 HP wall mends in about 20 s) and takes hedgeBurn times the damage from Fire. why: code/2026-12-21-shield-rework */
+  hedgeRegen: 3, hedgeBurn: 3,
   /**
    * Stone armour is slabs: its wardHp split into `slabs` equal slabs, circling slabRing (u) from the wearer's centre, where
    * enemies stop. Every blow that would harm the wearer (allies' too; not Arcane, not heals) meets the current slab: a blow up

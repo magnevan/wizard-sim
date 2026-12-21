@@ -211,7 +211,7 @@ export const GUARD = { none: 0, bulwark: 1, mirror: 2, buckler: 2, ember: 3, rim
 /** Guard id -> its name in ARMS.hp (and the view). */
 export const GUARD_NAME: readonly string[] = ['none', 'bulwark', 'mirror', 'ember', 'rime', 'spark', 'tide', 'prism', 'leaf', 'spike'];
 
-export const WARD = { none: 0, ward: 1, mirror: 2, stone: 3 } as const;
+export const WARD = { none: 0, ward: 1, stone: 2 } as const;
 
 export interface Missiles {
   alive: Uint8Array;
@@ -286,13 +286,15 @@ export const EV = {
   wellDry: 16, gutter: 17, infuse: 18,
   /** A note (kind 'note', never drawn): an enemy's slam finished (amount 1: it hit someone). */
   slamDone: 20,
-  /** A note for the view: wall `who` (a slot) took `amount` damage at (x, y), on the segment; `src` 1 when the shot was turned back. */
+  /** A note for the view: wall `who` (a slot) took `amount` damage at (x, y), on the segment; `src` is 0 (nothing is turned back). */
   wallHit: 21,
   /**
    * A wall gone (burst at its middle): `wallBreak` when its hp ran out or its force field gave way, `wallExpired` when a
    * rock or ice wall's life ran out (it crumbled or melted away).
    */
   wallBreak: 22, wallExpired: 23,
+  /** A charged rock wall bursts with what it stored (burst at its middle, amount the burst's radius), and a coated field's coat runs out (burst at its middle). */
+  chargeBurst: 24, coatSpent: 25,
 } as const;
 
 export interface SimEvent {
@@ -340,6 +342,10 @@ export interface Walls {
   els: Uint8Array;
   /** Tick it was raised (the oldest breaks first). */
   born: Int32Array;
+  /** A charged rock wall segment's stored magic (walls.ts chargeOf); on a slot that is no longer a wall, magic waiting to burst (structures.ts). */
+  charge: Float64Array;
+  /** Tick a coated force field segment last bit someone for battering it (so a beam bites at the pulse's pace). */
+  bit: Int32Array;
 }
 
 /** Shield + Force: a front that sweeps forward and hits each body once. */
@@ -416,7 +422,7 @@ export const PU = {
   bedrock: 5,
   /** Enemies you set burning explode in fire when they die. */
   pyre: 6,
-  /** A mirror ward regrows on you 12 s after you last wore a ward. */
+  /** Charm's ward comes back on you 12 s after you last wore a ward. */
   charm: 7,
   /** Clockwork: your turrets bind no Sigil rune (they still cost their runes, and their shots still fit the regen budget). */
   clockwork: 8,
@@ -486,7 +492,7 @@ export interface Run {
   picked: Int8Array; stand: Int32Array; standOn: Int8Array;
   /** Every pick so far, per seat (power-up, element). */
   log: Uint8Array; logEl: Uint8Array; logN: Uint8Array;
-  /** Charm: ticks until the mirror regrows. */
+  /** Charm: ticks until its ward comes back. */
   charm: Int32Array;
   /** Rally (everyone can), per downed seat: ticks of revive so far, and the seat reviving them (-1: nobody). */
   rally: Int32Array; rallyBy: Int8Array; rallyCd: Int32Array;
@@ -738,7 +744,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
     surf: { kind: u8(cells), life: i32(cells), heat: u8(cells) },
     walls: {
       type: u8(MAX_WALLS), x1: f64(MAX_WALLS), y1: f64(MAX_WALLS), x2: f64(MAX_WALLS), y2: f64(MAX_WALLS), hp: f64(MAX_WALLS), maxHp: f64(MAX_WALLS),
-      owner: new Int16Array(MAX_WALLS), els: u8(MAX_WALLS * N_EL), born: i32(MAX_WALLS),
+      owner: new Int16Array(MAX_WALLS), els: u8(MAX_WALLS * N_EL), born: i32(MAX_WALLS), charge: f64(MAX_WALLS), bit: i32(MAX_WALLS),
     },
     waves: {
       alive: u8(MAX_WAVES), x: f64(MAX_WAVES), y: f64(MAX_WAVES), dx: f64(MAX_WAVES), dy: f64(MAX_WAVES), half: f64(MAX_WAVES), travelled: f64(MAX_WAVES),

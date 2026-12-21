@@ -52,7 +52,7 @@ export function kitArtFor(data: KitData, pieces: Record<string, KitPiece>, has: 
     }
   }
   // a painted texture's compressed twin (scripts/textures-ktx2.mjs), loaded in its place where there is one (world/tex-ktx2.ts)
-  for (const t of textures) if (has(`textures/${t}.ktx2`)) files.add(`textures/${t}.ktx2`);
+  for (const t of textures) for (const k of [t, `${t}-grey`]) if (has(`textures/${k}.ktx2`)) files.add(`textures/${k}.ktx2`);   // (-grey: the fence's rock and deck, baked greyed, kit-render.ts loadGreys)
   return {
     models: [...models].filter((n) => has(`meshy/kit/${n}.glb`)).sort(),
     textures: [...textures].filter(tex).sort(),

@@ -223,6 +223,7 @@ async function boot(): Promise<void> {
   /** Go to another scenario (the Esc menu). The view loads the new room's scene; a room without one plays on the last. */
   const switchScenario = (s: Scenario, checkpoint?: string, from?: PartyState) => {
     leaving = false;
+    mapView?.hide();
     // a recording is of one room: leaving it saves what there is
     const rec = stopRecording();
     if (rec) void import('./bench').then((m) => m.downloadBench(rec));

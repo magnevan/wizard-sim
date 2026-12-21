@@ -2,7 +2,7 @@
  * M: the map. A prepared top-down picture of the room (public/maps/<room id>.webp, made by tools/kit/map_image.py)
  * laid over the game, fully open, with the party's wizards as dots. Clicking the picture sends the party there
  * (the same restart-at-a-point as the F9 pins' Go, a testing aid), offline only: online the map is to look at,
- * since one click would move everyone. M or Esc closes it. The picture covers the room exactly, centred on the sim
+ * since one click would move everyone; the match keeps running under it, as it does under the Esc menu. M or Esc closes it. The picture covers the room exactly, centred on the sim
  * origin, so a click maps to sim u from the room's size alone. Offline the world stands still while it is open.
  * Fog of war is a later step (#338).
  */
@@ -44,7 +44,7 @@ export class MapPanel {
     root.append(frame, tip);
     document.body.append(root);
     this.root = root; this.img = img; this.tip = tip;
-    img.addEventListener('error', () => { this.failed = true; this.sync(); });
+    img.addEventListener('error', () => { this.failed = true; this.loadedFor = ''; this.sync(); });
     img.addEventListener('load', () => { this.failed = false; this.sync(); });
     img.addEventListener('click', (e) => {
       if (!this.host.canGo()) return;

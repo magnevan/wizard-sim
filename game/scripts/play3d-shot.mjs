@@ -97,6 +97,13 @@ const SHOTS = [
   { name: 'grade-fight-off', q: 'shot=fight&cam=26&mood=morning&local=0' },
   { name: 'grade-fight-on', q: 'shot=fight&cam=26&mood=golden&grade=3&local=0' },
   // the perf note: 240 frames at the default distance (times are the last 120)
+  // the charged rock wall's glow at empty, half and full (--only chwall-0-26,...)
+  { name: 'chwall-0-26', q: 'shot=chwall&cam=26&local=0&chwall=0' },
+  { name: 'chwall-50-26', q: 'shot=chwall&cam=26&local=0&chwall=0.5' },
+  { name: 'chwall-100-26', q: 'shot=chwall&cam=26&local=0&chwall=1' },
+  { name: 'chwall-0-12', q: 'shot=chwall&cam=12&local=0&chwall=0' },
+  { name: 'chwall-50-12', q: 'shot=chwall&cam=12&local=0&chwall=0.5' },
+  { name: 'chwall-100-12', q: 'shot=chwall&cam=12&local=0&chwall=1' },
   { name: 'perf-plaza-26', q: 'shot=plaza&cam=26&perf=1' },
 ].filter((s) => !only || only.split(',').includes(s.name));
 

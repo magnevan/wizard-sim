@@ -288,13 +288,12 @@ export class Standins {
       const ax = wl.x1[k], ay = wl.y1[k], bx = wl.x2[k], by = wl.y2[k];
       // a charged rock wall glows Arcane as it fills with the magic that hit it (it bursts with it when it goes)
       const fill = ty === WALL.rock ? chargeOf(w, k) : 0;
-      if (fill > 0) { const A = palOf(EL.arcane), pulse = 0.75 + 0.25 * Math.sin(t * (3 + 6 * fill) + k); B.sheet(B.glowBuf, ax, ay, bx, by, h, A.light, 0.1 * fill * pulse, A.light, 0.7 * fill * pulse); }
       if ((ty === WALL.rock || ty === WALL.ice) && wl.owner[k] >= 0 && !this.standin.shield) {
         const ice = ty === WALL.ice;
         const extra = leadOf(wl.els, k, EL.shield, ice ? EL.ice : EL.earth);
         const steam = has(wl.els, k, EL.water) && has(wl.els, k, EL.fire);
-        const tint = steam ? STEAM.mid : extra ? palOf(extra).mid : undefined;
-        solidSegment(B, ax, ay, bx, by, ice, hpK, t - wl.born[k] / 60, k * 311 + wl.born[k], tint);
+        const tint = steam ? STEAM.mid : fill > 0 ? palOf(EL.arcane).mid : extra ? palOf(extra).mid : undefined;
+        solidSegment(B, ax, ay, bx, by, ice, hpK, t - wl.born[k] / 60, k * 311 + wl.born[k], tint, fill);
         continue;
       }
       if (ty === WALL.rock) { B.slab(ax, ay, bx, by, 0.55, h, scale(ROCK_COL, 0.7 + 0.3 * hpK), ROCK_TOP); continue; }

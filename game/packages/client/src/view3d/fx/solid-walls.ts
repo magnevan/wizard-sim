@@ -9,13 +9,16 @@ const slate: RGB = [0.21, 0.135, 0.095], snow: RGB = [0.77, 1.1, 1.38], shadow: 
 const frost: RGB = [0.035, 0.32, 0.65], gold: RGB = [1.15, 0.48, 0.09];
 
 export function solidSegment(B: Batch, ax: number, az: number, bx: number, bz: number, ice: boolean,
-  hp: number, age: number, seed: number, extra?: RGB): void {
+  hp: number, age: number, seed: number, extra?: RGB, charge = 0): void {
   const len = Math.hypot(bx - ax, bz - az);
   if (len < 0.001 || age <= 0) return;
   const dx = (bx - ax) / len, dz = (bz - az) / len;
   const light = extra ?? (ice ? snow : gold);
   const rise = Math.min(1, age / (ice ? 0.24 : 0.32));
   const hurt = 1 - hp;
+  // a charged wall (Arcane in the stone) fills its seams with the magic it has stored: they widen, brighten and branch
+  // as it fills, and throb faster near full, so a co-op partner can see the burst coming
+  const throb = charge > 0 ? 0.7 + 0.3 * Math.sin(age * (4 + 8 * charge) + seed) : 0, ch = charge * throb;
   const count = Math.max(1, Math.round(len / (ice ? 0.48 : 0.88)));
   const step = len / count;
   B.strip(B.tintBuf, ax, az, bx, bz, 1.1 * rise, shadow, ice ? 0.14 : 0.43);
@@ -87,20 +90,22 @@ export function solidSegment(B: Batch, ax: number, az: number, bx: number, bz: n
         B.tri(buf, e, l, tip, mul(stone, 1.46 + 0.12 * rand(28 + j)), 1);
       }
       // A broken seam traverses adjacent facets. Open it as health falls.
-      if (!side && (hurt > 0.12 || extra || rise < 1)) {
+      if (!side && (hurt > 0.12 || extra || rise < 1 || charge > 0)) {
         const start = ice ? a : joint[j], end = ice ? b : joint[next];
         const left = lerp(start, d, 0.35 + 0.33 * rand(37 + j));
         const right = lerp(end, c, 0.35 + 0.33 * rand(37 + next));
         const mid = lerp(lerp(start, end, 0.58), lerp(d, c, 0.58), 0.34 + rand(45 + j) * 0.38);
         const seam = [left, mid, right];
         if (hurt > 0.12) B.ribbon(B.tintBuf, seam, 0.026 + hurt * 0.085, shadow, 0.67);
-        B.ribbon(B.glowBuf, seam, 0.014 + hurt * 0.031, light, Math.min(1, hurt + 1 - rise + (extra ? 0.74 : 0)));
-        if (hurt > 0.27 + rand(53 + j) * 0.41) {
-          B.ribbon(B.glowBuf, [mid, lerp(d, c, 0.28), e], 0.043, light, hurt, light, 0.08, 0.006);
+        B.ribbon(B.glowBuf, seam, 0.014 + hurt * 0.031 + 0.05 * ch, ch > 0 ? mul(light, 1 + 0.8 * ch) : light, Math.min(1, hurt + 1 - rise + (extra ? 0.74 : 0) + ch));
+        const branch = Math.max(hurt > 0.27 + rand(53 + j) * 0.41 ? hurt : 0, charge > 0.15 + rand(53 + j) * 0.6 ? ch : 0);
+        if (branch > 0) {
+          B.ribbon(B.glowBuf, [mid, lerp(d, c, 0.28), e], 0.043, ch > 0 ? mul(light, 1 + 0.5 * ch) : light, branch, light, 0.08, 0.006);
         }
       }
     }
   }
+  if (ch > 0) B.blob(B.glowBuf, (ax + bx) / 2, B.ground(ax, az) + 0.3, (az + bz) / 2, 0.6 + len * 0.5, light, 0.45 * ch);
   if (rise < 1) B.blob(B.glowBuf, (ax + bx) / 2, B.ground(ax, az) + 0.22, (az + bz) / 2, 1.12, light, 0.65 * (1 - rise));
 }
 

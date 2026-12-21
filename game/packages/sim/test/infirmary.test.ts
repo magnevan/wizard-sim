@@ -1,6 +1,7 @@
 // The infirmary (infirmary.ts): its gates, the vine knots you cut with the blade, their thorns, and Life when the well is free.
 import { describe, expect, it } from 'vitest';
 import { BTN, CAMPAIGN, EL, KIND, MAX_BODIES, MAX_SEATS, N_EL, NO_INPUT, createWorld, markerOf, newParty, partyOf, quantize, runeMax, step, type PlayerInput, type World } from '../src';
+import { remaining } from '../src/encounter';
 import { INF, infirmaryWell, lineLit, vineGroups, vineLevels, vineSceneId, wellFree } from '../src/infirmary';
 
 const NONE: PlayerInput[] = [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT];
@@ -167,5 +168,22 @@ describe('the infirmary in the opening', () => {
     expect(vineGroups(lit.def).every((g) => g === 'well' || lineLit(lit, g))).toBe(true);
     const m = markerOf(lit.def, 'infirmary--start-0')!;
     expect([lit.bodies.x[0], lit.bodies.y[0]]).toEqual([m.x, m.y]);
+  });
+
+  it("vines left uncut don't hold up the battery's fight", () => {
+    const w = createWorld(7, 1, { room: 'opening', checkpoint: 'infirmary-free' });
+    run(w, 2);
+    expect(knots(w, 'greenhouse')).toHaveLength(2);
+    expect(remaining(w)).toBe(0);
+  });
+
+  it('thorns down nobody there, even with a fight begun', () => {
+    const w = createWorld(7, 1, { room: 'opening', checkpoint: 'infirmary' });
+    run(w, 2);
+    w.enc.state[0] = 1;
+    w.bodies.hp[0] = 0;
+    run(w, 1);
+    expect(w.bodies.downed[0]).toBe(0);
+    expect(w.bodies.hp[0]).toBe(w.bodies.maxHp[0]);
   });
 });

@@ -84,6 +84,12 @@ export function atInfirmary(w: World): boolean {
   return false;
 }
 
+/** Is wizard i in the infirmary's grounds (no downing there, even with the battery's fight begun)? */
+export function inInfirmary(w: World, i: number): boolean {
+  const well = w.inf && infirmaryWell(w.def);
+  return !!well && len(w.bodies.x[i] - well.x, w.bodies.y[i] - well.y) < INF.arriveReach;
+}
+
 /** Knots of group index g still standing. */
 function standing(w: World, g: number): number {
   const b = w.bodies, t = w.inf!.tag;

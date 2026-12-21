@@ -114,6 +114,14 @@ describe('the drill yard', () => {
     expect(sparTarget(w, bow)).toBe(0);
   });
 
+  it("the shooter's bolt reaches you where the parry prompt stands", () => {
+    const w = createWorld(7, 1, { room: 'yard' });
+    put(w, 0, 'parry');
+    let hit = false;
+    for (let t = 0; t < 900 && !hit; t++) { run(w, 1); hit = w.events.some((e) => e.who === 0 && (e.kind === 'hit' || e.kind === 'move' && e.text === 'parry')); }
+    expect(hit).toBe(true);
+  });
+
   it('runs the same twice', () => {
     const go = () => { const w = createWorld(7, 2, { room: 'yard' }); put(w, 0, 'retreat', 2, 0); put(w, 1, 'parry'); run(w, 900); return hashWorld(w); };
     expect(go()).toBe(go());

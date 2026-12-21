@@ -18,7 +18,7 @@ import { BATTERY_CHECKPOINTS, BWAVES, batteryReached, batteryStandoff, holdSpot,
 import { ARCHETYPES, ATTACK } from './archetypes';
 import { courtLeaveTo } from './court';
 import {
-  INFIRMARY_CHECKPOINTS, atInfirmary, hasInfirmary, infirmaryLeaveTo, infirmaryReached, lateInfirmary, newInfirmary, tickInfirmary,
+  INFIRMARY_CHECKPOINTS, atInfirmary, hasInfirmary, inInfirmary, infirmaryLeaveTo, infirmaryReached, lateInfirmary, newInfirmary, tickInfirmary,
 } from './infirmary';
 import { ROUTE, grantEverything, grantRoute } from './route';
 import { YARD_CHECKPOINTS, YS, YTAG, atYard, inYard, lateYard, newYard, sparRest, sparStandoff, sparTarget, tickYard, toYardGate, yardMarker, yardReached } from './yard';
@@ -278,6 +278,7 @@ function withInfirmary(m: Mode): Mode {
     state: (w, opts) => { m.state?.(w, opts); if (hasInfirmary(w.def)) w.inf = newInfirmary(); },
     director: (w) => { if (atInfirmary(w)) tickInfirmary(w); m.director(w); },
     late: (w) => { m.late?.(w); if (w.inf) lateInfirmary(w); },
+    sheltered: (w, i) => (m.sheltered?.(w, i) ?? false) || inInfirmary(w, i),
     onSpawn: (w, i) => { m.onSpawn?.(w, i); if (w.inf) w.inf.tag[i] = 0; },
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.inf ? [w.inf] : [])],
     checkpoints: [

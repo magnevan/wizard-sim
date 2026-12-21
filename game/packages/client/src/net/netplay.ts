@@ -31,7 +31,7 @@
  */
 import { RollbackSession, type AimPrediction, type Handover, type Transport } from '@wizard-sim/net';
 import { SIM_BUILD } from '../build-id';
-import { CONTENT_HASH, createWorld, overrides, replaceWorld, snapshot, tuningHash, type PartyState, type World } from '@wizard-sim/sim';
+import { CONTENT_HASH, createWorld, loadRoom, roomLoaded, overrides, replaceWorld, snapshot, tuningHash, type PartyState, type World } from '@wizard-sim/sim';
 import { loadSaved, replaceTuning } from '../tune-io';
 import { roomOf, scenarioOfRoom } from '../scenarios';
 import { fromB64, toB64, type Bus } from './bus';
@@ -118,6 +118,8 @@ export class NetPlay {
   /** What the party brings into that campaign area (sim PartyState). */
   private party: PartyState | undefined = undefined;
   private debugTimer = 0;
+  /** The match whose room layout is being fetched before it begins (begin). */
+  private beginning = '';
   private lastFlush = 0;
   private joinedPlayers: string[] = [];
   message = '';
@@ -338,6 +340,13 @@ export class NetPlay {
   }
 
   private begin(m: StartMsg): void {
+    // the room's layout is its own chunk: a first visit waits for it, then the match starts as usual
+    if (!roomLoaded(roomOf(m.room))) {
+      if (this.beginning === m.match) return; // the start message repeats while the layout is on its way
+      this.beginning = m.match;
+      void loadRoom(roomOf(m.room)).then(() => { this.beginning = ''; this.begin(m); });
+      return;
+    }
     // The host's tuning, before the world is made (spawn-time numbers read it).
     this.tunes = [{ n: 0, at: 0, map: m.tuning ?? {} }]; this.tuneOn = -1;
     this.applyTuning(0);
@@ -499,6 +508,8 @@ export class NetPlay {
     // Cancelled (Leave), or another welcome already taken, while the snapshot unpacked: stay out of the match.
     if (!snap || this.rejoin !== r || this.state !== 'joining') return;
     const inputs = fromB64(m.inputs);
+    await loadRoom(roomOf(m.room));
+    if (this.rejoin !== r || this.state !== 'joining') return;
     const fresh = createWorld(0, m.players.length, { room: roomOf(m.room) }); // the snapshot's layout
     if (!snapFits(snap, snapshot(fresh)) || !inputsFit(inputs, m.players.length)) return;
     this.rejoin = null;

@@ -15,7 +15,8 @@ packages/
     world.ts   all state, in fixed-capacity typed arrays (struct of arrays); buffers() lists them
     terrain.ts a room's static rock and blocking props, with a uniform grid for nearby queries: read-only, derived from the room, not in buffers()
     room.ts    RoomDef, a room's layout (size, terrain rows, rock, starts, dummies, portals, altars) and roomHash;
-               rooms.gen.ts holds every room, generated from content/maps (npm run content:build; never edit it by hand)
+               rooms.gen.ts lists every room (size, hash); rooms/<id>.gen.ts holds each layout, loaded on entry with loadRoom
+               (rooms/load.ts); all generated from content/maps (npm run content:build; never edit by hand)
     step.ts    step(world, inputs): one 60 Hz tick
     mode.ts    a mode's hooks (state, setup, press, director, late, runeMax, regen, pools, onSpawn); modes.ts the six modes
                (sandbox, survive, battery, yard, court, infirmary) and which room runs which; create.ts createWorld. step.ts and

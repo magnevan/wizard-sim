@@ -5,8 +5,8 @@
  * file is written only when its text changes, so saving an unchanged scene leaves git clean.
  * why: code/2026-12-10-editor-save-exports-room
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { CompileWorker } from './compile-worker';
 
@@ -14,7 +14,7 @@ import type { CompileWorker } from './compile-worker';
 /** changed: the room the sim walks on changed (rooms.gen.ts was rewritten), so the golden and bot-run hashes may need re-recording. */
 export type RoomSync = { files: string[]; changed: boolean; ms: number; summary?: Record<string, unknown> } | { error: string } | null;
 
-type ContentBuild = { loadProject: () => unknown; compileProject: (p: unknown) => { rooms: unknown[]; errors: string[] }; emitModule: (rooms: unknown[]) => string; GEN_OUT: string };
+type ContentBuild = { loadProject: () => unknown; compileProject: (p: unknown) => { rooms: unknown[]; errors: string[] }; writeFiles: (rooms: unknown[], genOut: string) => string[]; GEN_OUT: string };
 
 export function roomSync(repoRoot: string, worker: CompileWorker) {
   const game = join(repoRoot, 'game'), rooms = join(game, 'content/generated/rooms');
@@ -25,15 +25,12 @@ export function roomSync(repoRoot: string, worker: CompileWorker) {
     try {
       const r = await worker.room(name);
       const files = r.written ? [r.file] : [];
-      const { loadProject, GEN_OUT } = (await mod('ldtk.mjs')) as ContentBuild, { compileProject, emitModule } = (await mod('compile.mjs')) as ContentBuild;
+      const { loadProject, GEN_OUT } = (await mod('ldtk.mjs')) as ContentBuild, { compileProject, writeFiles } = (await mod('compile.mjs')) as ContentBuild;
       const built = compileProject(loadProject());
       if (built.errors.length) return { error: `${r.file} is exported, but content:build fails:\n${built.errors.join('\n')}` };
-      const text = emitModule(built.rooms);
-      if (!existsSync(GEN_OUT) || readFileSync(GEN_OUT, 'utf8').replace(/\r\n/g, '\n') !== text.replace(/\r\n/g, '\n')) {
-        writeFileSync(GEN_OUT, text);
-        files.push('game/packages/sim/src/rooms.gen.ts');
-      }
-      return { files, changed: files.includes('game/packages/sim/src/rooms.gen.ts'), ms: Math.round(performance.now() - t), summary: r.summary };
+      const touched = writeFiles(built.rooms, GEN_OUT);
+      for (const p of touched) files.push(relative(repoRoot, p).replace(/\\/g, '/'));
+      return { files, changed: touched.length > 0, ms: Math.round(performance.now() - t), summary: r.summary };
     } catch (e) {
       return { error: `the room was not exported: ${(e as Error).message}` };
     }

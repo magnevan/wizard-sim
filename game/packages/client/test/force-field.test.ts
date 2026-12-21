@@ -3,7 +3,7 @@
  * hit records (EV.wallHit), a replayed step adds none twice, and a rewind drops what came after.
  */
 import { describe, expect, test } from 'vitest';
-import { Mesh, PerspectiveCamera } from 'three';
+import { Mesh, PerspectiveCamera, type Object3D } from 'three';
 import { ARCH, KEYED_EL, MAX_SEATS, NO_INPUT, QUEUE_MAX, createWorld, devRefillRunes, devSpawnEnemy, step } from '@wizard-sim/sim';
 import { demoInput, parseDemo } from '../src/demo';
 import { ForceFields } from '../src/view3d/fx/force-field';
@@ -63,11 +63,18 @@ describe('force field', () => {
     expect(hits().every((h) => h.tick <= first)).toBe(true);
   });
 
-  test('a second ForceFields does not take the first one\'s coat groups (#158)', () => {
+  test('a second ForceFields keeps its own coats and does not re-parent the first one\'s (#158)', () => {
     const a = new ForceFields(), b = new ForceFields();
-    const coats = (f: ForceFields) => new Set(f.group.children.flatMap((c) => c.children.length ? [c, ...c.children] : [c]));
-    const ca = coats(a), cb = coats(b);
-    expect([...cb].some((o) => ca.has(o))).toBe(false);
-    expect(a.group.children.length).toBe(b.group.children.length);
+    type Look = { id: number; group?: Object3D };
+    const looks = (f: ForceFields) => (f as unknown as { looks: Look[] }).looks.filter((l) => l.group);
+    const la = looks(a), lb = looks(b);
+    expect(la.length).toBeGreaterThan(0);
+    for (const l of la) {
+      expect(lb.some((m) => m.group === l.group)).toBe(false);
+      expect(l.group!.parent).not.toBeNull();
+      let root: Object3D = l.group!;
+      while (root.parent) root = root.parent;
+      expect(root).toBe(a.group);
+    }
   });
 });

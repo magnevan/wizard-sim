@@ -1501,11 +1501,11 @@ const seedOf = (it: Inst) => Math.round(it.x * 131 + it.y * 977 + it.h * 53 + (i
 /** A planter's plant part, grown until (unless) a model is made for it. */
 const PLANT_PARTS: Record<string, Recipe & { box?: [number, number, number] }> = {
   'plant-topiary': { kind: 'cone', h: 1.2, r: 0.3 }, 'plant-cypress': { kind: 'cone', h: 1.7, r: 0.26 },
-  'plant-flowers': { kind: 'bed', w: 0.7, d: 0.7, h: 0.45, back: 0, blooms: ['pink', 'blue', 'lilac'] },
+  'plant-flowers': { kind: 'bed', w: 0.7, d: 0.7, h: 0.45, back: 0, spikes: [], blooms: ['pink', 'blue', 'lilac'] },
   'plant-blossom': { kind: 'bush', r: 0.42, pal: ['green', 'gold'], bloom: { pal: 'pink', amount: 0.8 } },
   // a clipped lemon tree on a bare stem, its round head dotted with fruit, in a stone planter box (the court's tubs), and a pot of lavender
   'plant-citrus': { kind: 'tree', h: 2.0, r: 0.55, pal: ['deep', 'green'], bloom: { pal: 'yellow', amount: 0.9, size: 0.055, drifts: 6 }, box: [0.75, 0.75, 0.6] },
-  'plant-lavender': { kind: 'bed', w: 0.7, d: 0.7, h: 0.5, back: 0, pal: ['sage'], spikes: ['lavender'] },
+  'plant-lavender': { kind: 'bed', w: 0.7, d: 0.7, h: 0.5, back: 0, blooms: [], pal: ['hosta'], spikes: ['lavender'] },
   // a larger lemon tree in a wider tub, its head broad enough to shade a bench (an open square's corners)
   'plant-lemon-tree': { kind: 'tree', h: 3.4, r: 1.3, pal: ['deep', 'green'], bloom: { pal: 'yellow', amount: 0.6, size: 0.06, drifts: 8 }, box: [1.1, 1.1, 0.65] },
 };

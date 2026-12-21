@@ -43,6 +43,8 @@ const pick = <T>(r: Rnd, xs: readonly T[]): T => xs[Math.min(xs.length - 1, Math
 // palettes: eight stops from deepest shadow to brightest light (sRGB). Row order is the palette's index.
 // ---------------------------------------------------------------------------------------------------------------
 export const PALETTES = {
+  hosta:    ['#10292b', '#193638', '#234741', '#345849', '#496d4b', '#69874c', '#91a756', '#bec970'],
+  lime:     ['#173434', '#20463b', '#315840', '#4a703f', '#6b903e', '#95ae41', '#bbca55', '#e4df78'],
   gold:     ['#16402c', '#27602c', '#47802a', '#74a02a', '#a3be30', '#cbd646', '#e6e868', '#f6f29a'],   // the sunlit yellow-green shrub
   green:    ['#123a2c', '#1b5430', '#2a7034', '#438c3a', '#63a642', '#86be50', '#abd464', '#d0e88a'],
   deep:     ['#0c2a24', '#123a2a', '#184a2e', '#205c32', '#2c7038', '#3f8842', '#5aa052', '#82ba6c'],   // cypress, topiary
@@ -89,10 +91,11 @@ export const SPRITES = {
   blossom: 8, trio: 9, dab: 10, daisy: 11,
   spike: 12, raceme: 13, buds: 14, grass: 15,
 } as const;
-export type Sprite = keyof typeof SPRITES | `pb${number}` | `pl${number}` | `ps${number}`;
-const ATLAS_N = 8, CELL = 128;
-/** A sprite's cell [column, row]: the code-drawn sixteen top left, painted blossoms pb0..15 top right, painted leaves pl0..15 bottom left. */
+export type Sprite = keyof typeof SPRITES | `pb${number}` | `pl${number}` | `ps${number}` | `pg${number}`;
+const COLS = 8, ROWS = 12, CELL = 128;
+/** A sprite's cell [column, row]: the code-drawn sixteen top left, painted blossoms pb0..15 top right, leaves and spikes below them, garden pg0..15 bottom left. */
 function cellOf(sp: Sprite): [number, number] {
+  if (sp.startsWith('pg')) { const i = Number(sp.slice(2)); return [i % 4, 8 + Math.floor(i / 4)]; }
   if (sp.startsWith('pb')) { const i = Number(sp.slice(2)); return [4 + (i % 4), Math.floor(i / 4)]; }
   if (sp.startsWith('ps')) { const i = Number(sp.slice(2)); return [4 + (i % 4), 4 + Math.floor(i / 4)]; }
   if (sp.startsWith('pl')) { const i = Number(sp.slice(2)); return [i % 4, 4 + Math.floor(i / 4)]; }
@@ -103,14 +106,11 @@ const sheetUrls = import.meta.glob<string>('../../../../content/generated/textur
 const sheetUrl = (name: string) => Object.entries(sheetUrls).find(([p]) => p.endsWith(`/foliage-${name}.png`))?.[1];
 /** Which painted sheets exist: recipes choose painted sprites over the code-drawn ones when they do. */
 export const PAINTED = { blossoms: !!sheetUrl('blossoms'), leaves: !!sheetUrl('leaves'), spikes: !!sheetUrl('spikes') };
-const seq = (p: 'pb' | 'pl' | 'ps', a: number, b: number) => Array.from({ length: b - a }, (_, i) => `${p}${a + i}` as Sprite);
+const seq = (p: 'pb' | 'pl' | 'ps' | 'pg', a: number, b: number) => Array.from({ length: b - a }, (_, i) => `${p}${a + i}` as Sprite);
 /** Blossom sprites: faces seen from the front (tilted in the shader), painted three-quarter and side views, and clusters. */
 const BLOOM_FRONT: Sprite[] = PAINTED.blossoms ? seq('pb', 0, 4) : ['blossom', 'daisy'];
 const BLOOM_TURNED: Sprite[] = PAINTED.blossoms ? seq('pb', 4, 12) : ['blossom'];
 const BLOOM_BUNCH: Sprite[] = PAINTED.blossoms ? seq('pb', 12, 16) : ['trio', 'dab'];
-/** Upright flower spikes (slim, full, bells), and hanging bunches. */
-const SPIKE_SLIM: Sprite[] = PAINTED.spikes ? seq('ps', 0, 4) : ['spike'];
-const SPIKE_FULL: Sprite[] = PAINTED.spikes ? seq('ps', 4, 12) : ['spike'];
 const SPIKE_HANG: Sprite[] = PAINTED.spikes ? seq('ps', 12, 16) : ['raceme'];
 /** Leaf sprites by habit. */
 const LEAF_BROAD: Sprite[] = PAINTED.leaves ? [...seq('pl', 0, 4), 'broadA'] : ['broadA', 'broadB'];
@@ -126,7 +126,7 @@ export const foliageReady = () => loaded;
 let atlasTex: THREE.CanvasTexture | null = null;
 /** The sprite sheet's canvas (also shown by the lab page). */
 export function spriteCanvas(): HTMLCanvasElement {
-  const cv = document.createElement('canvas'); cv.width = cv.height = ATLAS_N * CELL;
+  const cv = document.createElement('canvas'); cv.width = COLS * CELL; cv.height = ROWS * CELL;
   const ctx = cv.getContext('2d')!, r = rng(11);
   const g = (v: number, a = 1) => { const c = Math.round(Math.max(0, Math.min(1, v)) * 255); return `rgba(${c},${c},${c},${a})`; };
   const EYE = 'rgb(255,190,0)';
@@ -199,7 +199,7 @@ function atlasTexture(): THREE.CanvasTexture {
     const url = sheetUrl(name); if (!url) return Promise.resolve();
     return new Promise<void>((done) => { const im = new Image(); im.onload = () => { ctx.clearRect(x, y, 4 * CELL, 4 * CELL); ctx.drawImage(im, x, y, 4 * CELL, 4 * CELL); tex.needsUpdate = true; done(); }; im.onerror = () => done(); im.src = url; });
   };
-  loaded = Promise.all([put('blossoms', 4 * CELL, 0), put('leaves', 0, 4 * CELL), put('spikes', 4 * CELL, 4 * CELL)]);
+  loaded = Promise.all([put('blossoms', 4 * CELL, 0), put('leaves', 0, 4 * CELL), put('spikes', 4 * CELL, 4 * CELL), put('garden', 0, 8 * CELL)]);
   atlasTex.colorSpace = THREE.NoColorSpace; atlasTex.anisotropy = 4; atlasTex.generateMipmaps = true;
   atlasTex.minFilter = THREE.LinearMipmapLinearFilter;
   return atlasTex;
@@ -430,9 +430,9 @@ export class Foliage {
 
   /** One card: centre p (m), the normal it lights by, half-size s (m), its sprite and palette, ao 0 (buried) to 1 (crown). */
   card(p: V3, n: V3, s: number, sprite: Sprite, pal: Pal, ao: number, o: CardOpt = {}) {
-    const base = this.pos.length / 3, [cc, cr] = cellOf(sprite), u0 = cc / ATLAS_N, v0 = 1 - (cr + 1) / ATLAS_N, d = 1 / ATLAS_N;
-    const nl = Math.hypot(n[0], n[1], n[2]) || 1, [ua, ub] = o.flip ? [u0 + d, u0] : [u0, u0 + d];
-    const cs = [[-1, -1, ua, v0], [1, -1, ub, v0], [1, 1, ub, v0 + d], [-1, 1, ua, v0 + d]];
+    const base = this.pos.length / 3, [cc, cr] = cellOf(sprite), u0 = cc / COLS, v0 = 1 - (cr + 1) / ROWS;
+    const nl = Math.hypot(n[0], n[1], n[2]) || 1, [ua, ub] = o.flip ? [u0 + 1 / COLS, u0] : [u0, u0 + 1 / COLS];
+    const cs = [[-1, -1, ua, v0], [1, -1, ub, v0], [1, 1, ub, v0 + 1 / ROWS], [-1, 1, ua, v0 + 1 / ROWS]];
     const phase = this.r() * 6.283;
     for (const [cx, cy, u, v] of cs) {
       this.pos.push(p[0], p[1], p[2]); this.nrm.push(n[0] / nl, n[1] / nl, n[2] / nl); this.corner.push(cx, cy); this.uv.push(u, v);
@@ -565,6 +565,35 @@ export function blossom(F: Foliage, p: V3, n: V3, s: number, pal: Pal, ao: numbe
 // ---------------------------------------------------------------------------------------------------------------
 // recipes
 // ---------------------------------------------------------------------------------------------------------------
+const HOSTA = seq('pg', 0, 4), FERN = seq('pg', 4, 6), CROWN = seq('pg', 6, 8);
+const HYDRANGEA = seq('pg', 8, 10), CUSHION = seq('pg', 10, 12), DAISY = seq('pg', 12, 14), LUPIN = seq('pg', 14, 16);
+
+/** One planting station. Each card carries a whole spray, with its painted highlights kept uppermost. */
+function mound(F: Foliage, [x, y, z]: V3, R: number, H: number, leaf: Pal, flower?: Pal, spike = false, amount = 1, sprigs = 0) {
+  const r = F.r, start = r() * 6.283;
+  F.lobe([x, y + H * 0.46, z], [R * 0.86, H * 0.47, R * 0.86]);
+  // Low, cool rosettes skirt the edge. The inner tiers overlap at the centre and take the sun.
+  for (const [count, radius, height, size] of [[7, 0.7, 0.24, 0.49], [5, 0.47, 0.55, 0.58], [3, 0.25, 0.79, 0.52]]) {
+    for (let i = 0; i < count; i++) {
+      const a = start + (i + r() * 0.32) * 6.283 / count + height * 4, u = Math.cos(a), v = Math.sin(a);
+      const d = R * radius * (0.9 + r() * (0.2 + sprigs * 0.35)), t = height + (r() - 0.5) * (0.14 + sprigs * 0.24);
+      const low = count === 7, sprites = low ? (i % 4 === 0 ? FERN : HOSTA) : CROWN;
+      F.card([x + d * u, y + H * t, z + d * v], [radius * u, height, radius * v], R * size * (0.9 + r() * 0.2),
+        pick(r, sprites), low ? 'hosta' : leaf, 0.16 + height * 0.75, { roll: (r() - 0.5) * 0.48, flip: r() < 0.5, lift: 0.12, sway: 0.45 });
+    }
+  }
+  if (!flower) return;
+  const sprites = spike ? LUPIN : flower === 'yellow' ? CUSHION : flower === 'white' ? DAISY : HYDRANGEA;
+  const n = Math.round((spike ? 6 : 7) * amount);
+  for (let i = 0; i < n; i++) {
+    const a = start + i * 2.4, d = Math.sqrt(i / n), u = Math.cos(a) * d, v = Math.sin(a) * d;
+    const size = R * (spike ? 0.83 : sprites === DAISY ? 0.31 : 0.38) * (0.85 + r() * 0.28);
+    const h = H * (1.02 - d * d * 0.28 + r() * 0.12) + (spike ? size * 0.52 : 0);
+    F.card([x + R * u * 0.72, y + h, z + R * v * 0.72], [u, 1, v], size, pick(r, sprites), flower,
+      0.94 - d * 0.28, { roll: (r() - 0.5) * (spike ? 0.48 : 0.85), flip: r() < 0.5, glow: 0.48, lift: 0.65, sway: spike ? 1.3 : 0.65 });
+  }
+}
+
 export type BushOpt = { r?: number; h?: number; pal?: Pal | Pal[]; sprites?: Sprite[]; leaf?: number; bloom?: Bloom; lobes?: number; at?: [number, number]; y?: number; density?: number;
   /** 0 to 1: loose sprigs standing out past the skin, and lobes less even, so the outline breaks up instead of
    *  reading as clusters of round lobes (t-shrubs) */
@@ -572,6 +601,15 @@ export type BushOpt = { r?: number; h?: number; pal?: Pal | Pal[]; sprites?: Spr
 /** A shrub: a main mass with smaller ones crowding its foot. r: half its width, h: its height (m). */
 export function bush(F: Foliage, o: BushOpt = {}) {
   const r = F.r, R = o.r ?? 0.6, H = o.h ?? R * 1.5, [x, z] = o.at ?? [0, 0], y = o.y ?? 0, leafS = o.leaf ?? 0.17, sg = o.sprigs ?? 0;
+  // Custom leaf sizes and sprites use the fine-grained surface fill (including vine roots).
+  if (o.leaf === undefined && !o.sprites && !o.bloom?.sprites && !o.bloom?.size && !o.bloom?.drifts && o.density === undefined && o.lobes === undefined) {
+    const pals = Array.isArray(o.pal) ? o.pal : [o.pal ?? 'gold'];
+    const flower = Array.isArray(o.bloom?.pal) ? pick(r, o.bloom.pal) : o.bloom?.pal;
+    const leaf = pals.includes('gold') && !flower ? 'lime' : pals.includes('deep') ? 'deep' : pals.includes('green') ? 'hosta' : pick(r, pals);
+    mound(F, [x, y, z], R, H, leaf, flower, false, o.bloom?.amount, sg);
+    F.contact(x, z, R * 1.25, R * 1.25, y + 0.012);
+    return;
+  }
   const lobes: Lobe[] = [{ c: [x, y + H * 0.52, z], r: [R * 0.78, H * 0.5, R * 0.78] }], n = o.lobes ?? 4 + Math.floor(r() * 3) + Math.round(sg * 3), a0 = r() * 6.283;
   for (let i = 0; i < n; i++) {
     const a = a0 + (i / n) * 6.283 + (r() - 0.5) * 0.7, d = R * (0.42 + r() * 0.3), rr = R * (0.36 + r() * 0.26) * (1 - sg * 0.25 * r()), hh = H * (0.22 + r() * 0.26);
@@ -597,40 +635,18 @@ export function bush(F: Foliage, o: BushOpt = {}) {
 }
 
 export type BedOpt = { w: number; d?: number; h?: number; y?: number; pal?: Pal[]; blooms?: Pal[]; spikes?: Pal[]; back?: number; seedFlip?: boolean; spill?: number };
-/**
- * A planted bed, w along x and d deep (m), soil at y: low mounds of leaf packed across it, taller at the back
- * (-z, the wall side), blossoms in drifts of one colour at a time, and upright spikes standing through in groups.
- */
+/** A row of distinct mounds, one cultivar per station. The front (+z) spills over the rim. */
 export function bed(F: Foliage, o: BedOpt) {
-  const r = F.r, w = o.w, d = o.d ?? 0.7, y = o.y ?? 0, H = o.h ?? 0.4, pals = o.pal ?? ['green', 'gold', 'gold'], blooms = o.blooms ?? ['pink', 'lilac', 'white'];
-  const lobes: Lobe[] = [], tag: number[] = [];
-  // which colour blooms where: runs of 0.5 to 1.3 m along the bed, a few runs left green
-  const runs: { x1: number; c: number }[] = []; for (let x = -w / 2; x < w / 2;) { x += 0.5 + r() * 0.8; runs.push({ x1: x, c: r() < 0.15 ? -1 : Math.floor(r() * blooms.length) }); }
-  // plants of mixed size, packed: big ones first at random, small ones fill what is left; taller at the back
-  const spots: [number, number, number][] = [];
-  for (const size of [0.3, 0.3, 0.22, 0.22, 0.16, 0.16, 0.16]) for (let i = 0; i < (w * d) / (size * size) ; i++) {
-    const px = (r() - 0.5) * (w - size), pz = (r() - 0.5) * Math.max(0.02, d - size * 0.6);
-    if (spots.every(([sx, sz, sr]) => Math.hypot(px - sx, pz - sz) > (sr + size) * 0.72)) spots.push([px, pz, size]);
-  }
-  for (const [px, pz0, rr] of spots) {
-    const back = 1 - (pz0 + d / 2) / d, hh = H * (0.5 + 0.9 * r() * (rr / 0.3) + (o.back ?? 0.6) * back) * (0.6 + rr * 1.6);
-    const pz = pz0 + (pz0 > d / 2 - 0.25 ? (o.spill ?? 0.1) : 0);
-    lobes.push({ c: [px, y + hh * 0.42, pz], r: [rr * 1.05, hh * 0.6, rr * 1.05] }); tag.push(runs.find((q) => px < q.x1)?.c ?? -1);
-  }
-  // each run is filled on its own so its blossoms keep one colour; lobes still hide inside their neighbours
-  const groups = new Map<number, Lobe[]>(); lobes.forEach((l, i) => { const k = tag[i]; if (!groups.has(k)) groups.set(k, []); groups.get(k)!.push(l); });
-  for (const [k, ls] of groups) {
-    fill(F, ls, { hide: lobes.filter((l) => !ls.includes(l)), pal: pals, sprites: [...LEAF_BROAD, ...LEAF_ROUND], size: 0.11, floor: y + 0.01, aoLo: 0.0,
-      bloom: k < 0 ? undefined : { pal: blooms[k], amount: 1.5, size: 0.1, drifts: Math.max(2, Math.round(ls.length / 2.5)) } });
-  }
-  // spikes: groups of three to six, each leaning a little, standing 0.25 to 0.5 m above the leaf
-  const sp = o.spikes ?? ['blue', 'lilac'];
-  if (sp.length) for (let x = -w / 2 + 0.3; x < w / 2 - 0.2; x += 0.7 + r() * 0.9) {
-    const pal = pick(r, sp), z0 = -d / 2 + d * (0.15 + r() * 0.45), n = 3 + Math.floor(r() * 4), kind = r() < 0.5 ? SPIKE_SLIM : SPIKE_FULL;
-    for (let i = 0; i < n; i++) {
-      const px = x + (r() - 0.5) * 0.45, pz = z0 + (r() - 0.5) * 0.3, hs = (kind === SPIKE_SLIM ? 0.2 : 0.24) + r() * 0.08;
-      F.card([px, y + H * 0.8 + hs * (0.75 + r() * 0.4), pz], [(r() - 0.5) * 0.8, 0.7, 0.6], hs, pick(r, kind), pal, 0.8, { roll: (r() - 0.5) * 0.4, sway: 1.8, glow: 0.85, lift: 0.7, flip: r() < 0.5 });
-    }
+  const r = F.r, w = o.w, d = o.d ?? 0.7, y = o.y ?? 0, H = o.h ?? 0.4;
+  const blooms: Pal[] = o.blooms ?? ['blue', 'yellow', 'pink', 'white'], spikes: Pal[] = o.spikes ?? ['lavender', 'lilac'];
+  const n = Math.max(1, Math.round(w / 0.74)), step = w / n, R = Math.min(step * 0.58, d * 0.56);
+  let next = Math.floor(r() * blooms.length);
+  const phase = Math.floor(r() * 3);
+  for (let i = 0; i < n; i++) {
+    const spike = spikes.length > 0 && (!blooms.length || (i + phase) % 3 === 0);
+    const flower = spike ? pick(r, spikes) : blooms.length ? blooms[next++ % blooms.length] : undefined;
+    const x = (i + 0.5) * step - w / 2, z = (r() - 0.5) * d * 0.18 + (spike ? -(o.back ?? 0.6) * d * 0.2 : (o.spill ?? 0.1) * 0.55);
+    mound(F, [x, y, z], R, H * (0.92 + r() * 0.34), o.pal ? pick(r, o.pal) : 'hosta', flower, spike);
   }
   F.contact(0, d * 0.15, w * 0.56, d * 0.95, y + 0.012);
 }
@@ -801,12 +817,19 @@ export function patch(F: Foliage, o: PatchOpt = {}) {
     const a = r() * 6.283, d = Math.sqrt(r()) * R * 0.8, rr = 0.18 + r() * 0.2, hh = H * (0.45 + r() * 0.9) * (1 - 0.35 * d / R);   // packed, so a drift is one mass
     lobes.push({ c: [Math.cos(a) * d, hh * 0.45, Math.sin(a) * d * 0.8], r: [rr, hh * 0.6, rr] });
   }
-  fill(F, lobes, { pal: pals, sprites: [...LEAF_TUFT, ...LEAF_TUFT, ...LEAF_ROUND], size: 0.12, floor: 0.0, aoLo: o.core !== undefined ? 0.5 - o.core : 0.05, upright: true, sway: 1.4, core: o.core ?? 1 / 3,
-    bloom: o.blooms ? { pal: o.blooms, amount: o.bloom ?? 0.9, size: 0.075, drifts: Math.max(2, Math.round(n / 3)) } : undefined });
-  if (o.spikes) for (let i = 0; i < Math.round(n * 1.7); i++) {
-    const a = r() * 6.283, d = Math.sqrt(r()) * R * 0.85, hs = 0.2 + r() * 0.09, kind = r() < 0.5 ? SPIKE_SLIM : SPIKE_FULL;
-    F.card([Math.cos(a) * d, H * 0.7 + hs * (0.8 + r() * 0.5), Math.sin(a) * d * 0.8], [(r() - 0.5) * 0.8, 0.7, 0.6], hs, pick(r, kind), pick(r, o.spikes), 0.8,
-      { roll: (r() - 0.5) * 0.4, sway: 1.8, glow: 0.85, lift: 0.7, flip: r() < 0.5 });
+  if (o.spikes?.length || o.blooms?.length) {
+    const spikes = o.spikes?.length ? o.spikes : undefined, flower = pick(r, spikes ?? o.blooms!);
+    // A flowering drift has one colour. Leave room around each head for its rosette to show.
+    const centres: V3[] = [];
+    for (const { c, r: radii } of lobes) {
+      if (centres.some(p => Math.hypot(p[0] - c[0], p[2] - c[2]) < 0.68)) continue;
+      centres.push(c);
+      const radius = Math.min(R, 0.32 + radii[0] * 0.5);
+      mound(F, [c[0], 0, c[2]], radius, H * 0.7 + radii[1], 'hosta', flower, !!spikes, spikes ? 0.85 : (o.bloom ?? 1) * 0.45);
+    }
+  } else {
+    fill(F, lobes, { pal: pals, sprites: [...LEAF_TUFT, ...LEAF_TUFT, ...LEAF_ROUND], size: 0.12, floor: 0.0,
+      aoLo: o.core !== undefined ? 0.5 - o.core : 0.05, upright: true, sway: 1.4, core: o.core ?? 1 / 3 });
   }
   F.contact(0, 0, R * 0.9, R * 0.75, 0.012);
 }

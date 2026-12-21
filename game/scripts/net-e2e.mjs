@@ -115,14 +115,21 @@ try {
   const fast = na.rtt;
 
   // 2. A slow link: page A pretends to be far away (the Network test section's values).
-  await a.evaluate(() => { const l = window.wizardSim.net.link; l.lag = 150; l.jitter = 40; l.loss = 3; });
+  const LAG = 150;
+  const pings0 = await a.evaluate((lag) => { const n = window.wizardSim.net, l = n.link; l.lag = lag; l.jitter = 40; l.loss = 3; return n.rttSamples; }, LAG);
   await b.mouse.move(40, 200); await b.mouse.down();
   await sleep(4000);
   await b.mouse.up();
   await sleep(1500);
+  // A pings once a second, and a ping or its pong can be lost: wait for two round trips measured after the lag was set
+  // (the first may have left before it), then the latest must have taken the whole added lag at least (each half is
+  // held back by lag / 2 plus jitter, never less). The panel's smoothed rtt climbs to it over several pings.
+  const pinged = await a.waitForFunction((n0) => window.wizardSim.net.rttSamples >= n0 + 2, { timeout: 20000, polling: 100 }, pings0).then(() => true, () => false);
   const [sa, sb] = [await net(a), await net(b)];
-  console.log('slow link: A', sa, 'B', sb);
-  if (sa.rtt < 120) fail(`the simulated lag didn't show in the round trip (${sa.rtt} ms)`);
+  const rttLast = await a.evaluate(() => Math.round(window.wizardSim.net.rttLast));
+  console.log('slow link: A', sa, 'B', sb, `latest round trip ${rttLast} ms`);
+  if (!pinged) fail('no round trip measured over the slow link in 20 s');
+  else if (rttLast < LAG) fail(`the simulated lag didn't show in the round trip (${rttLast} ms, under the added ${LAG} ms)`);
   if (sa.desyncs || sb.desyncs) fail('desync over the slow link');
   if (Math.abs(sa.tick - sb.tick) > 90) fail(`pages drifted apart over the slow link (${sa.tick} vs ${sb.tick}; A: "${sa.message}", B: "${sb.message}"; longest stall A ${sa.stall} ms, B ${sb.stall} ms)`);
 
@@ -200,7 +207,7 @@ try {
   if (ha.tick < ma.tick + 200) fail(`the host stalled after B's hitch (tick ${ma.tick} -> ${ha.tick})`);
   if (hb.state === 'playing' && !ha.gone[1]) console.log('(A kept B: the hitch was under the drop limit)');
   else if (hb.state === 'playing') fail('B still plays but A dropped it');
-  if (!process.exitCode) console.log(`OK: ${webrtc ? 'WebRTC' : 'BroadcastChannel'} match ran in both pages (rtt ${fast} ms; ${sa.rtt} ms with the simulated link), B rejoined after a reload, followed the host to ${moveTo}, and a hitch on B didn't drop the host`);
+  if (!process.exitCode) console.log(`OK: ${webrtc ? 'WebRTC' : 'BroadcastChannel'} match ran in both pages (rtt ${fast} ms; ${rttLast} ms with the simulated link), B rejoined after a reload, followed the host to ${moveTo}, and a hitch on B didn't drop the host`);
 } catch (e) {
   fail(e.stack ?? e);
 } finally {

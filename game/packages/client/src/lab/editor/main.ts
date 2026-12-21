@@ -2,7 +2,7 @@
  * The map editor (editor.html; tools/map-editor/README.md; docs/explorations/2026-11-23-map-editor.md): edits a kit
  * scene (tools/kit/scenes/*.scene.json) in 3D, live, alongside Claude. Every edit is an op sent to the dev server's
  * scene server (map-editor/plugin.ts); every change, ours or Claude's, comes back over Vite's WebSocket as map:update
- * with the compiled scene, which is drawn by lab/kit-render.ts. ?scene=patch-b picks the scene, ?art=0 draws
+ * with the compiled scene, which is drawn by world/kit-render.ts. ?scene=patch-b picks the scene, ?art=0 draws
  * placeholders only, ?viewer=1 hides the panels (the hidden page the server renders Claude's pictures with).
  * Dev only: the build never includes this page.
  */
@@ -297,7 +297,7 @@ setPieceMaker('building', (it) => {
   return g;
 });
 /**
- * A range piece's own length, storeys and roof (the object's `range`; lab/building/range.ts), each blank for the
+ * A range piece's own length, storeys and roof (the object's `range`; world/building/range.ts), each blank for the
  * file's own. why: code/2026-12-15-building-range-pieces
  */
 /** What the inspector says of a placement's range beyond its fields: why the file stands as it is, or the length it really stands at. */

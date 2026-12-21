@@ -1,5 +1,5 @@
 /**
- * The foliage lab (foliage.html): procedural plants (lab/foliage.ts) on a small stage of the courtyard's stone, a
+ * The foliage lab (foliage.html): procedural plants (world/foliage.ts) on a small stage of the courtyard's stone, a
  * retaining wall with a parapet over paving, at the game's camera, with the wizard for scale. It exists to judge the
  * plants in a scene and against the concept (docs/reference/element-order/area-courtyard-start.jpg).
  * ?x=&z= target (m), ?view=26 (u of ground seen top to bottom), ?pitch=46, ?yaw=0, ?seed=1, ?wind=0 stills the wind,

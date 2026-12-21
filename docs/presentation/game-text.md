@@ -1,6 +1,6 @@
 # Writing game text
 
-How spell, weapon and guard descriptions are written: the text the Spell Atlas and the in-game help panel (F1) show. The spell text lives in `tools/spell-atlas/rules-c.js` (synced into the game by `npm run sync-rules`); the hands' moves are in `game/packages/client/src/help-model.ts`.
+How spell, weapon and guard descriptions are written: the text the Spell Atlas and the in-game help panel (F1) show. The spell text lives in `tools/spell-atlas/rules-d.js` (synced into the game by `npm run sync-rules`); the hands' moves are in `game/packages/client/src/help-model.ts`.
 
 ## Who reads it
 
@@ -22,7 +22,7 @@ A player with runes queued, reading in a lull, often with a partner waiting. The
 Dump every text the rules can produce, then read it for leftovers (a stray `{w}`, "a arcane", a colon chain):
 
 ```
-node -e "const R=require('./tools/spell-atlas/rules-c.js');for(const q of [['fire'],['shield','earth'],['sigil','life']])for(const c of ['force','area','place','self','conjure'])console.log(R.resolve(q,c).title+': '+R.resolve(q,c).text)"
+node -e "const R=require('./tools/spell-atlas/rules-d.js');for(const q of [['fire'],['shield','earth'],['sigil','life']])for(const c of ['force','area','place','self','conjure'])console.log(R.resolve(q,c).title+': '+R.resolve(q,c).text)"
 ```
 
 Then run the Atlas audits (`node tools/spell-atlas/audit-c.js`) and `npm run sync-rules` from `game/`.

@@ -489,7 +489,7 @@
   // now), Concentration (held against pressure) or a Binding (a made thing). The resource follows what's made, not the key.
   const COST = {
     binding: ['Binding', 'Holds one of your Bindings until it goes off, breaks or is dismissed, and the Binding comes back after a short cooldown. The runes in it are spent when you cast it. Your Bindings are how many things you can keep made. A turret also draws each shot\'s elements from your runes.'],
-    concentration: ['Concentration', 'Drains your Concentration for every hit it holds off. A ward costs about one point per point it absorbs, a specific ward a third of that and a barrier about a quarter. The elements in it are paid once, when you cast it. When Concentration runs dry, the oldest gives way.'],
+    concentration: ['Concentration', 'Drains your Concentration while it stands, and more for every hit it holds off; a barrier also takes a lump to raise. A ward costs about one point per point it absorbs, a specific ward a third of that and a barrier about a quarter. The elements in it are paid once, when you cast it. When Concentration runs dry, the oldest gives way.'],
     lump: ['Concentration, at once', 'Spends a lump of Concentration when cast.'],
     sustain: ['Sustain', 'Free for its natural duration (about 2.5 s). Keep holding and every rune in it costs upkeep from its own element\'s regen.'],
     cast: ['Released', 'Paid once from your queue, when you cast it. Once it leaves your hands Arcane can\'t dispel it.'],

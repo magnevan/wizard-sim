@@ -54,7 +54,8 @@ class Bar {
     if (q !== this.q) { this.q = q; this.fill.style.clipPath = q >= 200 ? '' : `inset(0 ${100 - q / 2}% 0 0)`; }
     if (low !== this.low) { this.low = low; this.root.classList.toggle('low', low); }
   }
-  addTick(k: number): void { this.tick = mk('div', 'tick'); this.tick.style.left = `${4 + k * 198 - 1}px`; this.root.append(this.tick); }
+  /** The reserve tick at share k of the bar (moved, not re-made, when the bar's max changes). */
+  addTick(k: number): void { if (!this.tick) { this.tick = mk('div', 'tick'); this.root.append(this.tick); } this.tick.style.left = `${4 + k * 198 - 1}px`; }
 }
 
 interface Slot { root: HTMLElement; what: HTMLImageElement; lit: HTMLImageElement; uses: HTMLElement; key: string; whatName: string }
@@ -74,6 +75,10 @@ export class PaintedHud {
   private keysVer = -1; private hpQ = ''; private concQ = ''; private seatTag = ''; private bindN = -1;
   /** The box on the window (CSS px), as last placed. */
   private box = { x: 0, y: 0, w: 0, h: 0 };
+  /** Cap centres by layout and key map (capCentre). */
+  private centres = new Map<string, { x: number; y: number }>();
+  /** The Concentration max the reserve tick was placed for. */
+  private tickMax = 0;
 
   /** `host`: the element the 3D view lives in (it must be positioned). */
   constructor(host: HTMLElement) {
@@ -141,8 +146,11 @@ export class PaintedHud {
     if (!this.shown) return null;
     const c = this.caps.get(runeKeys.keyOf(ELEMENT_BY_ID(id)));
     if (!c) return null;
-    const b = c.root.getBoundingClientRect();
-    return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+    // cached per layout (resize or a rebind): reading the rect every frame would force a layout after the frame's style writes
+    const key = `${this.box.x},${this.box.y},${this.box.w},${runeKeys.version}:${id}`;
+    let p = this.centres.get(key);
+    if (!p) { const b = c.root.getBoundingClientRect(); p = { x: b.left + b.width / 2, y: b.top + b.height / 2 }; if (this.centres.size > 64) this.centres.clear(); this.centres.set(key, p); }
+    return p;
   }
 
   /** One frame: shows what the seat's world says. Writes only what changed. */
@@ -156,7 +164,7 @@ export class PaintedHud {
     this.health.set(mhp > 0 ? hp / mhp : 0, false);
     if (hq !== this.hpQ) { this.hpQ = hq; this.hpNum.textContent = hq; }
     const cmax = concMax(w, i), cv = Math.max(0, Math.min(cmax, s.conc[i]));
-    if (cmax > 0 && !this.conc.tick) this.conc.addTick(STRUCT.reserve / cmax);
+    if (cmax > 0 && cmax !== this.tickMax) { this.tickMax = cmax; this.conc.addTick(STRUCT.reserve / cmax); }
     const above = cv > STRUCT.reserve;
     this.conc.set(cmax > 0 ? cv / cmax : 0, !above);
     const cq = String(Math.round(cv));

@@ -178,7 +178,7 @@ export class EscMenu {
       this.pads[i] = cur;
       for (const key of keys) {
         if (key === 'menu') this.toggle();
-        else if (this.open) this.press(key);
+        else if (this.open && !this.rebind.isOpen) this.press(key); // the rebind screen is mouse-driven: a pad press mustn't reach the menu behind it
       }
     }
     if (!this.open || this.rebind.isOpen) return;

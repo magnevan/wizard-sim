@@ -62,4 +62,12 @@ describe('force field', () => {
     f.rewind(w);
     expect(hits().every((h) => h.tick <= first)).toBe(true);
   });
+
+  test('a second ForceFields does not take the first one\'s coat groups (#158)', () => {
+    const a = new ForceFields(), b = new ForceFields();
+    const coats = (f: ForceFields) => new Set(f.group.children.flatMap((c) => c.children.length ? [c, ...c.children] : [c]));
+    const ca = coats(a), cb = coats(b);
+    expect([...cb].some((o) => ca.has(o))).toBe(false);
+    expect(a.group.children.length).toBe(b.group.children.length);
+  });
 });

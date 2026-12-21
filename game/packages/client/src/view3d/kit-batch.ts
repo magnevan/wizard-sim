@@ -19,6 +19,7 @@
  */
 import * as THREE from 'three';
 import { PITCH } from './camera3d';
+import { runAll } from '../slices';
 
 /** A cell's side (u). */
 const CELL = 16;
@@ -68,7 +69,10 @@ const castsOnly = (m: THREE.Material) => !m.colorWrite;
 const SMALL = 64;
 
 /** Gather the static meshes under `kit` (buildKit's group: its children are the pieces) into batches. */
-export function batchKit(kit: THREE.Group): KitBatch {
+export function batchKit(kit: THREE.Group): KitBatch { return runAll(batchKitSteps(kit)); }
+
+/** batchKit's work in steps, yielding after each batch made (slices.ts runSliced). why: code/2026-12-21-sliced-scene-build */
+export function* batchKitSteps(kit: THREE.Group): Generator<void, KitBatch> {
   kit.updateMatrixWorld(true);
   const group = new THREE.Group(), meshes: THREE.Mesh[] = [];
   group.name = 'kit-batches';
@@ -128,6 +132,7 @@ export function batchKit(kit: THREE.Group): KitBatch {
     bm.computeBoundingSphere();
     bm.raycast = () => {};
     group.add(bm); meshes.push(bm); stats.instanced++;
+    yield;
   }
   // the rest: merged by material, attributes, shadow flags, scale and cell
   const merge = new Map<string, Src[]>();
@@ -156,6 +161,7 @@ export function batchKit(kit: THREE.Group): KitBatch {
     else if ((mesh.material as THREE.Material).userData.drawLate) mesh.renderOrder = LATE;
     mesh.layers.mask = list[0].mesh.layers.mask;   // (a ramp's slab is baked into the ground cache)
     toSquare(mesh); stats.merged++;
+    yield;
   }
   // the leaves go before everything else solid, the nearest batch first (nearFirst)
   cards.sort((a, b) => a.near - b.near).forEach((c, i) => { c.mesh.renderOrder = -1 + i / (cards.length + 1); });

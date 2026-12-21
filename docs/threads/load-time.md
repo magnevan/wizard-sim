@@ -1,5 +1,5 @@
 # Load time
-Status: active · Last touched: 2026-12-20 at 9bcd6137
+Status: active · Last touched: 2026-12-21
 Record: [first measurement](../explorations/2026-12-20-load-time.md), [code/2026-12-20-floor-program-key](../decisions/code/2026-12-20-floor-program-key.md), [code/2026-12-20-building-mesh-speed](../decisions/code/2026-12-20-building-mesh-speed.md), [code/2026-12-20-load-timing](../decisions/code/2026-12-20-load-timing.md). Related: [code/2026-12-14-effects-rehearsal](../decisions/code/2026-12-14-effects-rehearsal.md), [code/2026-12-03-loading-screen](../decisions/code/2026-12-03-loading-screen.md)
 
 ## Where it stands
@@ -22,6 +22,7 @@ The scenario-change rows also run when switching rooms in a running game. A room
 [#107](https://github.com/magnevan/wizard-sim/issues/107) room data and effects eager in the bundle · [#219](https://github.com/magnevan/wizard-sim/issues/219) bake building meshes at content-build time · [#260](https://github.com/magnevan/wizard-sim/issues/260) KTX2 textures (measure texture cost before building a pipeline) · [#295](https://github.com/magnevan/wizard-sim/issues/295) GPU re-measure of the rehearsal.
 
 ## Next
+- [ ] The "page unresponsive" prompt (user, 2026-12-21, often after switching tabs mid-load): the build and batch now run in slices and the warm-up times only shown time ([code/2026-12-21-sliced-scene-build](../decisions/code/2026-12-21-sliced-scene-build.md)). Still single long frames: the first ground bake, the settle frames and the rehearsal's on a cold cache. Measure them on the laptop GPU, visible and after a tab switch.
 - [ ] Measure in a visible browser window, first visit and reload: the numbers so far are headless with a cold shader cache. The user can read their own from F4 Stats or the console.
 - [ ] Build 5.4 s and batch 1.6 s on every warm boot. Baking buildings was rejected on size (the opening's geometry is about 119 MB); meshing itself is 35% faster. Next: `weld`, a worker for meshing, batches.
 - [ ] Cold cache (a first visit, or after Chrome updates): cut the number and weight of programs. `npm run audit:shaders` lists them: the court has 258 and the opening 320, 3.3 MB of them 30 standard-material variants (about 109 KB each, mostly the kit's own patched floors, stone and building surfaces), 182 effect programs (about 8 KB, one per effect), 24 that no live material uses. Next: the remaining standard variants differ in real code (stone style, bake mode), so merging needs the stone style as a uniform; effects the first minute never uses compiled after play begins; the unused 24.

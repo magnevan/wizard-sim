@@ -169,6 +169,26 @@ const WARM_STALL_MS = 2000;
 let skipped = 0;
 
 /**
+ * A clock of the time the page has been shown (ms since it was made). Time in a hidden tab doesn't count, and a late
+ * tick after one counts at most 250 ms: there the GPU hardly compiles and timers come once a second or rarer.
+ */
+function shownClock(): () => number {
+  let shown = 0, at = performance.now();
+  return () => {
+    const t = performance.now();
+    if (document.visibilityState !== 'hidden') shown += Math.min(t - at, 250);
+    at = t;
+    return shown;
+  };
+}
+
+/** Resolves once the page has been shown for `ms` (shownClock). */
+function shownFor(ms: number): Promise<void> {
+  const clock = shownClock();
+  return new Promise((ok) => { const tick = () => { if (clock() >= ms) ok(); else setTimeout(tick, 100); }; setTimeout(tick, 100); });
+}
+
+/**
  * Compile a scene's shaders and resolve when every program reports ready, when none has for WARM_STALL_MS, or at
  * WARM_CAP_MS. three's compileAsync asks every 10 ms with no end, and a program nothing draws yet may never report:
  * each ask is a round trip to the GPU process (about 290 a second, measured in the district, until something else
@@ -177,7 +197,11 @@ let skipped = 0;
  * why: code/2026-12-16-frame-cost-by-map-size, code/2026-12-20-warm-stall
  */
 function compiled(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera): Promise<void> {
-  const waiting = renderer.compile(scene, cam) as unknown as Set<THREE.Material>, t0 = performance.now();
+  const waiting = renderer.compile(scene, cam) as unknown as Set<THREE.Material>;
+  // timed in shown time only: a warm-up timed in a hidden tab moved on with most programs unready, and coming back
+  // drew them all in one frame that held the page for seconds (Chrome's "page unresponsive").
+  // why: code/2026-12-21-sliced-scene-build
+  const clock = shownClock(), t0 = 0;
   let progress = t0, left = waiting.size;
   return new Promise((ok) => {
     const ask = () => {
@@ -185,7 +209,7 @@ function compiled(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.
         const p = (renderer.properties.get(m) as { currentProgram?: { isReady(): boolean } }).currentProgram;
         if (!p || p.isReady()) waiting.delete(m);
       }
-      const now = performance.now();
+      const now = clock();
       if (waiting.size < left) { left = waiting.size; progress = now; }
       if (waiting.size && (now - t0 > WARM_CAP_MS || now - progress > WARM_STALL_MS)) { skipped += waiting.size; ok(); return; }
       if (!waiting.size) ok(); else setTimeout(ask, 10);
@@ -274,7 +298,7 @@ export class FxStage {
     }
     this.warmGrade(renderer);
     // a program that never reports ready (a lost context) mustn't hold the picture for good: past this, draw anyway
-    const cap = new Promise<void>((ok) => setTimeout(ok, WARM_CAP_MS));
+    const cap = shownFor(WARM_CAP_MS);
     return Promise.race([Promise.all(jobs).then(() => {}), cap]);
   }
   /** Draw calls and triangles of the effects alone in the last frame (renderer.info, for the lab's stats). */

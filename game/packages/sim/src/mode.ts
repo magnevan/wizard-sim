@@ -60,6 +60,8 @@ export interface Possession {
   /** Its one close blast: Area, and the Weapon's imbued burst too, make a ring this wide on the side it faces. */
   readonly ring: number;
   readonly fullRing?: boolean;
+  /** Stepping away gives the seat's pools back full, in a campaign area too. */
+  readonly refill?: boolean;
 }
 
 /** A mode's say in what enemies do (enemies.ts); each is asked first, and undefined leaves it to the core. */
@@ -103,6 +105,8 @@ export interface Mode {
   director(w: World): void;
   /** Last in a step, so it sees every event of the tick. */
   late?(w: World): void;
+  /** Wizard i can't be downed here even while an encounter runs (the yard, in the one world). */
+  sheltered?(w: World, i: number): boolean;
   /** Seat i's most runes of element id (never Ice, which has no pool). Default: the config's. */
   runeMax?(w: World, i: number, id: number): number;
   /** Seat i's regen R in runes per second, or undefined for the config's. */

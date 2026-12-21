@@ -40,6 +40,7 @@ import { applyDisplay, displaySettings, FpsMeter, loadDisplay } from './view3d/d
 import { VIEW_H } from './view3d/camera3d';
 import { sceneOf } from './view3d/kit-scene';
 import { weatherControls } from './world/weather';
+import { texStats } from './world/tex-ktx2';
 import { prof } from './profiler';
 import { installRayCount } from './view3d/ray-count';
 import type { BenchFile, BenchOptions, BenchRecorder } from './bench';
@@ -48,6 +49,7 @@ import { meanPm, onInRun, RUN_FRAMES, RUNS, SKIP } from './cost-measure';
 import { LoadingScreen } from './loading-screen';
 import { loadRows, loadTiming } from './load-timing';
 import { HelpPanel } from './help-panel';
+import { fxTexReady } from './view3d/fx/tex-ready';
 
 const start = fromLocation(location.search, location.hash);
 if (start.ally) seedOpt('ally', '1');
@@ -74,17 +76,20 @@ async function boot(): Promise<void> {
   // ?robe=: swap that colour into seat 0 before anything reads TEAMS
   const robe = TEAMS.findIndex((t) => t.name.toLowerCase() === opt('robe'));
   if (robe > 0) [TEAMS[0], TEAMS[robe]] = [TEAMS[robe], TEAMS[0]];
+  // shots and the bench draw a fixed number of frames, so they keep the old warm-up and no screen
+  const loading = headless ? null : new LoadingScreen();
+  if (loading) { hud.style.display = 'none'; loading.show(scenario.name); loading.step('Fetching the spells\' art', 0.1); }
+  // the effects read their painted textures as they're made: up first, behind the screen (view3d/fx/tex-ready.ts)
+  await fxTexReady();
   const view = new View3D(host, { art: optOn('kitart'), preserve: !!shot, hold: !headless && !optOn('norender'), noRender: optOn('norender') });
   // the one view lives as long as the page (a room switch or leaving a match resets it): freed when the page goes for good
   addEventListener('pagehide', (e) => { if (!e.persisted) view.dispose(); });
-  // shots and the bench draw a fixed number of frames, so they keep the old warm-up and no screen
-  const loading = headless ? null : new LoadingScreen();
   prof.attachGl(view.renderer.getContext());
   const display = loadDisplay();
   applyDisplay(view, display);
   const fps = new FpsMeter(host);
   fps.shown = display.fps && !headless;
-  if (loading) { hud.style.display = 'none'; loading.show(scenario.name); loading.step('Fetching the scene and its art', 0.8); }
+  if (loading) loading.step('Fetching the scene and its art', 0.8);
   else { hud.style.display = ''; hud.textContent = `loading ${scenario.name}...`; }
   const camOpt = () => { view.camera.viewH = optNum('cam', VIEW_H); };
   camOpt(); onOption('cam', camOpt);
@@ -129,6 +134,7 @@ async function boot(): Promise<void> {
     if (!(optOn('runes') || benchRunes) || world.mode === runesMode) return;
     runesMode = { ...world.mode, runeMax: (_w, _i, id) => (id > KEYED_EL ? 0 : id === EL.shield ? CASTING.concMax / CASTING.concPerRune : id === EL.sigil ? CASTING.bindings : RUNES.max[elementName(id)]) };
     world.mode = runesMode;
+    if (world.party) world.party.sigilFull[0] = 1; // and a campaign area's limited Sigil
     for (let s = 0; s < MAX_SEATS; s++) if (world.seats.active[s]) devRefillRunes(world, s);
   };
   grantRunes();
@@ -515,6 +521,8 @@ async function boot(): Promise<void> {
     world, loads: loadTiming.loads, get recorder() { return recorder; }, tune, tools, stats, view, menu, audio, get net() { return net; }, perf, switchScenario, startWave: (n: number) => devStartWave(world, n, 1),
     // scripts/frame-cost.mjs --cost measures as the F7 panel's Measure cost does
     costMeasure: { meanPm, onInRun, RUNS, RUN_FRAMES, SKIP },
+    // scripts/frame-cost.mjs reports each painted texture's download and video memory (world/tex-ktx2.ts)
+    textures: texStats,
     // scripts/frame-cost.mjs counts the work of n sim steps with nobody pressing anything (the world is put back after)
     workTake,
     measureWork: (yes: boolean) => { workHeld = yes; workCount(yes); },

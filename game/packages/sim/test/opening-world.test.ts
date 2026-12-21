@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BATTERY, BODY, TEAM, BSTEP, BTN, EL, KIND, MAX_SEATS, NO_INPUT, ROOMS, RUNES, WALL, createTerrain, createWorld, markerOf, runeMax, specOf, step, terrainNear,
-  wellDry, type RoomDef,
+  BATTERY, BODY, TEAM, BSTEP, BTN, CAMPAIGN, EL, KIND, MAX_SEATS, NO_INPUT, ROOMS, ROUTE, RUNES, WALL, YARD, YST, YTAG, bindMax, createTerrain, createWorld, markerOf, runeMax, specOf, step, terrainNear,
+  wellDry, yardDone, type RoomDef,
 } from '../src';
 import { siteOf } from '../src/battery';
 import { BWAVES } from '../src/battery-waves';
+import { remaining } from '../src/encounter';
 import { clipRay, segLen } from '../src/walls';
 
 /** The cells (1 u) a wizard can stand in, and a walk over them from a to b, or null if there's none. */
@@ -72,6 +73,46 @@ describe('the opening, one world of places (tools/kit/compose.py)', () => {
     expect(walk(def, at('yard--gate'), at('court--start-0')), 'the yard to the courtyard').not.toBeNull();
   });
 
+  const NONE = [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT];
+  const tagged = (w: ReturnType<typeof createWorld>, tag: number) => Array.from(w.bodies.kind.keys()).filter((i) => w.bodies.kind[i] === KIND.enemy && w.yard!.tag[i] === tag);
+
+  it('lays the yard out as a wizard comes near, and its last station is the plain blade', () => {
+    const w = createWorld(1, 1, { room: 'opening' });
+    for (let t = 0; t < 30; t++) step(w, NONE);
+    expect(tagged(w, YTAG.straw)).toHaveLength(0);
+    const y = createWorld(1, 1, { room: 'opening', checkpoint: 'yard' });
+    expect(walk(def, [y.bodies.x[0], y.bodies.y[0]], [at('yard--focus')[0], at('yard--focus')[1] + 3])).not.toBeNull();
+    for (let t = 0; t < 30; t++) step(y, NONE);
+    expect(tagged(y, YTAG.straw)).toHaveLength(4);
+    expect(yardDone(y, YST.walk)).toBe(true);
+    [y.bodies.x[0], y.bodies.y[0]] = at('yard--focus');
+    step(y, [{ ...NO_INPUT, press0: EL.sigil }, NO_INPUT, NO_INPUT, NO_INPUT]);
+    step(y, [{ ...NO_INPUT, buttons: BTN.weapon }, NO_INPUT, NO_INPUT, NO_INPUT]);
+    for (let t = 0; t < 120; t++) step(y, NONE);
+    expect(yardDone(y, YST.focus)).toBe(true);
+  });
+
+  it('downs nobody in the yard even once the battery\'s fight runs, and the yard\'s bodies are not the fight\'s', () => {
+    const w = createWorld(1, 1, { room: 'opening', checkpoint: 'yard' });
+    w.enc.state[0] = 1; w.enc.state[1] = BSTEP.repair;
+    for (let t = 0; t < 10; t++) step(w, NONE);
+    w.bodies.hp[0] = 0;
+    step(w, NONE);
+    expect(w.bodies.downed[0]).toBe(0);
+    expect(w.bodies.hp[0]).toBe(w.bodies.maxHp[0]);
+    expect(w.bodies.down[0]).toBeGreaterThan(YARD.faint * 30);
+    expect(remaining(w)).toBe(0);
+  });
+
+  it('gives by its checkpoints what the route has by then, and everything in free play', () => {
+    const pools = (checkpoint?: string) => { const w = createWorld(1, 1, { room: 'opening', checkpoint }); return [runeMax(w, 0, EL.life), runeMax(w, 0, EL.fire), runeMax(w, 0, EL.cold), bindMax(w, 0)]; };
+    expect(pools()).toEqual([0, 0, 0, ROUTE.sigil]);
+    expect(pools('yard')).toEqual([0, 0, 0, ROUTE.sigil]);
+    expect(pools('battery')).toEqual([ROUTE.life, 0, 0, ROUTE.sigil]);
+    expect(pools('battery-repair')).toEqual([ROUTE.life, ROUTE.fire, 0, ROUTE.sigil]);
+    expect(pools('freeplay')).toEqual([RUNES.max.life, RUNES.max.fire, RUNES.max.cold, ROUTE.sigil]);
+  });
+
   it('is a world like any other', () => {
     const w = createWorld(1, 1, { room: 'opening' });
     expect(w.def).toBe(def);
@@ -126,8 +167,9 @@ describe('the battery in the one world, and its fight', () => {
     idle(w, 3);
     expect(enemies(w)).toHaveLength(0);
     expect(w.enc.state[0]).toBe(0);
-    // free play away from the battery: the config's pools
-    expect(runeMax(w, 0, EL.cold)).toBe(RUNES.max.cold);
+    // the route's start: Sigil and nothing else
+    expect(runeMax(w, 0, EL.cold)).toBe(0);
+    expect(bindMax(w, 0)).toBe(ROUTE.sigil);
     const [sx, sy] = at('battery--start-0');
     w.bodies.x[0] = sx; w.bodies.y[0] = sy;
     idle(w, 12);
@@ -179,7 +221,8 @@ describe('the battery in the one world, and its fight', () => {
     step(w, [{ ...NO_INPUT, buttons: BTN.use }, NO_INPUT, NO_INPUT, NO_INPUT]);
     expect(w.battery!.drive[0]).toBe(-1);
     expect(w.bodies.y[0]).toBeGreaterThan(site.wallY);
-    expect(w.seats.runes[EL.cold - 1]).toBe(RUNES.max.cold);
+    expect(w.seats.runes[EL.life - 1]).toBe(CAMPAIGN.life);
+    expect(w.seats.runes[EL.cold - 1]).toBe(0);
   });
 
   it.each([BTN.force, BTN.weapon, BTN.area])('fires behind the lotus with gesture %i', (buttons) => {

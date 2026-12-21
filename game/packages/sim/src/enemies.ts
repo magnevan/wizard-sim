@@ -42,6 +42,8 @@ const TRACK_SHARE = 0.55;
 const COVER_DIST = 2.2;
 const EDGE_MARGIN = 1.7;
 
+/** How far an archer's bolt flies, u: further only where its mode lets it shoot from further (EnemyRules.shotRange). */
+const BOLT_REACH = 15;
 /** The bolt an archer looses: one arcane rune's worth (about 16 damage), in its own colour. */
 const BOLT_ELS = new Uint8Array(N_EL);
 BOLT_ELS[EL.arcane - 1] = 1;
@@ -307,7 +309,7 @@ function attack(w: World, i: number, t: number): void {
     const dx = b.lockX[i] - b.x[i], dy = b.lockY[i] - b.y[i], d = len(dx, dy) || 1;
     b.face[i] = atan2Turns(dy, dx);
     const m = spawnMissile(w, i, BOLT, dx / d, dy / d, 0, dmg / 14, 0, 0);
-    if (m >= 0) { w.missiles.vx[m] = (dx / d) * a.bolt!.speed; w.missiles.vy[m] = (dy / d) * a.bolt!.speed; w.missiles.life[m] = T(15 / a.bolt!.speed); w.missiles.r[m] = 0.28; }
+    if (m >= 0) { w.missiles.vx[m] = (dx / d) * a.bolt!.speed; w.missiles.vy[m] = (dy / d) * a.bolt!.speed; w.missiles.life[m] = T(Math.max(BOLT_REACH, (w.mode.enemies?.shotRange?.(w, i) ?? 0) + 1) / a.bolt!.speed); w.missiles.r[m] = 0.28; }
   } else if (a.attack === ATTACK.grab) {
     const dx = b.lockX[i] - b.x[i], dy = b.lockY[i] - b.y[i], d = len(dx, dy) || 1, g = a.grab!;
     b.lockX[i] = b.x[i] + (dx / d) * g.dashSpeed * g.dashTime;

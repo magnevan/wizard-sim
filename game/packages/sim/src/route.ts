@@ -1,0 +1,28 @@
+/**
+ * What the campaign's route gives the party, in order: Sigil from the start, but only its weapon casts (cast.ts,
+ * world.ts sigilWeaponsOnly), then Life at the infirmary's well, Fire at the battery's infusion and Shield at the shield
+ * encounter (not built: it calls grantRoute(w, EL.shield, ROUTE.shield)). Each grant raises the party's pool
+ * (world.ts unlock) and fills it in everyone here. why: code/2026-12-21-route-progression
+ */
+import { CAMPAIGN, CASTING, RUNES, WELL } from './config';
+import { EL, KEYED_EL, N_EL, elementName } from './elements';
+import { MAX_SEATS, concMax, runeMax, unlock, type World } from './world';
+
+/** What each stop gives: Bindings for Sigil, runes for an element, old rune units (CASTING.concPerRune) for Shield. */
+export const ROUTE = { sigil: CASTING.bindings, life: CAMPAIGN.life, fire: WELL.own, shield: CASTING.concMax / CASTING.concPerRune } as const;
+
+export function grantRoute(w: World, id: number, max: number): void {
+  unlock(w, id, max);
+  for (let s = 0; s < MAX_SEATS; s++) {
+    if (!w.seats.active[s]) continue;
+    if (id === EL.shield) w.seats.conc[s] = concMax(w, s);
+    else if (id !== EL.sigil) w.seats.runes[s * N_EL + id - 1] = runeMax(w, s, id);
+  }
+}
+
+/** Free play, for testing: every element at the config's pools and all of Sigil. */
+export function grantEverything(w: World): void {
+  if (!w.party) return;
+  w.party.sigilFull[0] = 1;
+  for (let id = 1; id <= KEYED_EL; id++) grantRoute(w, id, id === EL.sigil ? ROUTE.sigil : id === EL.shield ? ROUTE.shield : RUNES.max[elementName(id)]);
+}

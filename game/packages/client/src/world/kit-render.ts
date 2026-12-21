@@ -5,6 +5,8 @@
  * userData.inst (its index in compiled.instances) and each floor userData.floor, so a click can find its source.
  * Coordinates: three's x is the scene's x (u), z its y (u), y is height (u; metres * M).
  */
+import { optOn } from '../dev-options';
+import { loadPainted } from './tex-ktx2';
 import { CLIFF, CLIFF_FOOT, cliffCopies, cliffFront, cliffOut, cliffScale } from './kit-cliff';
 import { screeGeometry } from './kit-scree';
 import * as THREE from 'three';
@@ -300,6 +302,8 @@ export async function loadKitArt(): Promise<void> {
 // retaining walls (ashlar), kerbs and copings (kerb) and treads (tread), mapped in world space from all three axes, so a
 // texture runs on across pieces with no seam. Without a texture, a part draws as before (a flat tone or its made model).
 const texUrls = import.meta.glob<string>('../../../../content/generated/textures/*.png', { eager: true, query: '?url', import: 'default' });
+/** The compressed twins of some of those (scripts/textures-ktx2.mjs, content/generated/textures/ktx2.json); the PNG is the fallback. */
+const ktx2Urls = import.meta.glob<string>('../../../../content/generated/textures/*.ktx2', { eager: true, query: '?url', import: 'default' });
 const texTiles = import.meta.glob<Record<string, number>>('../../../../content/generated/textures/tiles.json', { eager: true, import: 'default' });
 /** Textures that dress walls, steps and props, not floors. */
 const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*)$/;
@@ -340,14 +344,16 @@ const NATURAL: Record<string, 'sand' | 'earth' | 'arena' | 'basin'> = { sand: 's
 const JOINT = mat(0x6a584a);   // a kerb piece under its blocks (a click target only)
 const TEX: Record<string, THREE.MeshStandardMaterial> = {}, RAW: Record<string, THREE.Texture> = {};
 async function loadTextures() {
-  const loader = new THREE.TextureLoader();
   const texs = GIVEN ? GIVEN.textures.flatMap((n) => (!TEX[n] && GIVEN!.urls[`textures/${n}.png`] ? [[`${n}.png`, GIVEN!.urls[`textures/${n}.png`]]] : [])) : Object.entries(texUrls);
-  await Promise.all(texs.map(([p, url]) => loader.loadAsync(url).then((t) => {
-    const name = p.split('/').pop()!.replace('.png', '');
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-    TEX[name] = triplanar(t, TILE[name] ?? 4, FLOW[name], true, MACRO[name] ?? 0, STONE_MATS.indexOf(name), VARY.has(name), NATURAL[name]); RAW[name] = t;
-    if (TONE[name]) TEX[name].color.setHex(TONE[name]);
-  }).catch(() => undefined)));
+  await Promise.all(texs.map(([p, url]) => {
+    const name = p.split('/').pop()!.replace('.png', ''), packed = !optOn('ktx2') ? undefined : GIVEN ? GIVEN.urls[`textures/${name}.ktx2`] : ktx2Urls[`../../../../content/generated/textures/${name}.ktx2`];
+    // (a .ktx2 that won't load, say no transcoder, falls back to the PNG)
+    return (packed ? loadPainted(name, packed).catch(() => loadPainted(name, url)) : loadPainted(name, url)).then((t) => {
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+      TEX[name] = triplanar(t, TILE[name] ?? 4, FLOW[name], true, MACRO[name] ?? 0, STONE_MATS.indexOf(name), VARY.has(name), NATURAL[name]); RAW[name] = t;
+      if (TONE[name]) TEX[name].color.setHex(TONE[name]);
+    }).catch(() => undefined);
+  }));
   // a style of old paving (stone-styles.ts) draws its gaps with a tile the kit has, under its own stones
   for (const [m, S] of Object.entries(STONE_STYLES)) if (!TEX[m] && RAW[S.ground]) TEX[m] = triplanar(RAW[S.ground], TILE[S.ground] ?? 3, undefined, true, 0, STONE_MATS.indexOf(m));
   // a fight ground: the sand's tile, its own recipe (kit-ground.ts groundArena; why: code/2026-12-17-fight-grounds)
@@ -2303,6 +2309,44 @@ let RUN_SOIL: ((x: number, y: number, low: number) => boolean) | null = null;
 let RUN_PAVED: ((x: number, y: number, low: number) => boolean) | null = null;
 /** How far (u) past a ramp's toe a kerb runs on to meet paving (toeKerb); further, the toe stands on the lawn by itself. */
 export const TOE_REACH = 2.5;
+/** How far out (u) from the toe's outer face a kerb return follows the paving's edge, and its width (u) behind that edge. */
+export const KERB_RETURN = { reach: 2, step: 0.25, width: 0.5 };
+/**
+ * Where a ramp's toe already stands on the paving's edge but the edge curves away outward, a lawn wedge is left between
+ * the toe's outer face and the edge: the kerb returns, following the edge's own curve a few steps out (KERB_RETURN),
+ * the toe base course's height, so the paving ends in stone and not in a sliver of grass. Traced by `paved`: for each
+ * step outward from the toe's outer face the first paving past the toe's end line; it stops where the edge leaves the
+ * toe's reach or the paving comes up square to the toe (no wedge). Faces as toeKerb's.
+ * why: code/2026-12-21-ramp-kerb-return
+ */
+export function kerbReturn(P: (c: number, t: number, z: number) => V3, sg: number, tEnd: number, floor: number, z0: number, a: Pt, o: Pt, paved: (c: number, t: number) => boolean, co: number): Face[] {
+  const K = KERB_RETURN, zt = floor + RAMP_FOOT.footBase, pts: { c: number; t: number }[] = [];
+  for (let c = co, n = 0; n <= K.reach / K.step; n++, c = co + (sg * n * K.step) / 0.6) {
+    let te = -1;
+    for (let t = tEnd - 0.5; t <= tEnd + TOE_REACH; t += 0.1) if (paved(c, t)) { te = t; break; }
+    if (te < 0) break;
+    pts.push({ c, t: te });
+  }
+  // (the paving on the toe's own end line all along: nothing to return to)
+  if (pts.length < 2 || pts.every((q) => q.t <= tEnd + 0.15)) return [];
+  const faces: Face[] = [], o3: V3 = [sg * a[0], sg * a[1], 0], w = K.width;
+  const wedge = pts.map((q) => ({ c: q.c, t: q.t + 0.02, b: Math.min(q.t - w, tEnd - 0.05) }));
+  let u0 = 0;
+  for (let k = 0; k + 1 < wedge.length; k++) {
+    const p = wedge[k], q = wedge[k + 1], dc = (q.c - p.c) * 0.6, dt = (q.t - p.t) * 0.6, d = Math.hypot(dc, dt) || 1;
+    // (the edge's normal on the paving side: along +t, turned with the edge's slant)
+    let nc = -dt / d, nt = dc / d; if (nt < 0) { nc = -nc; nt = -nt; }
+    const n: V3 = [nc * a[0] + nt * o[0], nc * a[1] + nt * o[1], 0], u1 = u0 + d;
+    faces.push(
+      { pts: [P(p.c, p.b, zt), P(q.c, q.b, zt), P(q.c, q.t, zt), P(p.c, p.t, zt)], out: [0, 0, 1], uv: [[u0, 0], [u1, 0], [u1, (q.t - q.b) * 0.6], [u0, (p.t - p.b) * 0.6]] },
+      { pts: [P(p.c, p.b, z0), P(q.c, q.b, z0), P(q.c, q.b, zt), P(p.c, p.b, zt)], out: [-o[0], -o[1], 0], uv: [[u0, z0], [u1, z0], [u1, zt], [u0, zt]] },
+      { pts: [P(p.c, p.t, z0), P(q.c, q.t, z0), P(q.c, q.t, zt), P(p.c, p.t, zt)], out: n, uv: [[u0, z0], [u1, z0], [u1, zt], [u0, zt]] });
+    u0 = u1;
+  }
+  const e = wedge[wedge.length - 1];
+  faces.push({ pts: [P(e.c, e.b, z0), P(e.c, e.t, z0), P(e.c, e.t, zt), P(e.c, e.b, zt)], out: o3, uv: [[0, z0], [w, z0], [w, zt], [0, zt]] });
+  return faces;
+}
 /**
  * The kerb at a ramp's toe on its open side: where the paving the ramp comes down to lies within TOE_REACH u past the
  * foot pier along the side wall's line, the toe's base course runs on level (RAMP_FOOT.footBase over the floor, the
@@ -2313,7 +2357,7 @@ export const TOE_REACH = 2.5;
  */
 export function toeKerb(P: (c: number, t: number, z: number) => V3, sg: number, cOut: number, tEnd: number, floor: number, z0: number, a: Pt, o: Pt, paved: (c: number, t: number) => boolean): Face[] {
   const F = RAMP_FOOT, across = (m: number) => cOut + (sg * m) / 0.6, ci = across(-F.copeW) - sg * F.proud, co = across(F.footProud), cm = (ci + co) / 2;
-  if (paved(cm, tEnd + 0.1)) return [];   // (the toe already stands on the paving's edge)
+  if (paved(cm, tEnd + 0.1)) return kerbReturn(P, sg, tEnd, floor, z0, a, o, paved, co);   // (the toe already stands on the paving's edge: its curve is followed)
   let tp = -1;
   for (let t = tEnd + 0.25; t <= tEnd + TOE_REACH; t += 0.25) if (paved(cm, t) || paved(ci, t)) { tp = t + 0.35; break; }
   if (tp < 0) return [];

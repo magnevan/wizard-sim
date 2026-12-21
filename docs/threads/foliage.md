@@ -45,7 +45,7 @@ The user asked the fresh session for a procedural system and allowed it to bend 
 
 ## The concept pass (2026-12-21, #341)
 
-Six Astra repaints of the opening set the target, and the user approved all five changes: beds in single-kind clumps, a leafy base, calmer leaves, branching trees, hanging wisteria ([decision](../decisions/design/2026-12-21-plants-distinct-kinds.md), [how it is built](../decisions/code/2026-12-21-plant-spray-cards.md)). Placement and plant counts did not change.
+Six Astra repaints of the opening set the target, and the user approved all five changes: beds in single-kind clumps, a leafy base, calmer leaves, branching trees, hanging wisteria ([decision](../decisions/design/2026-12-21-plants-distinct-kinds.md), [how it is built](../decisions/code/2026-12-21-plant-spray-cards.md)). Placement and plant counts did not change. [Before and after](../reference/foliage/concept-pass-before-after.jpg).
 
 ## Next
 

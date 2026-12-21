@@ -1,0 +1,11 @@
+# Generated files: GitHub collapses them in PR diffs and leaves them out of language stats, so a review shows the
+# hand-written change. Each is rewritten by a tool, never by hand; the command that writes it is in its own header or
+# in game/content/README.md and tools/kit/README.md.
+*.gen.ts linguist-generated
+*.gen.js linguist-generated
+docs/decisions/README.md linguist-generated
+game/content/generated/rooms/** linguist-generated
+game/content/generated/layouts/** linguist-generated
+game/packages/client/src/lab/kit-*.json linguist-generated
+tools/kit/scenes/opening.scene.json linguist-generated
+tools/kit/scenes/district.scene.json linguist-generated

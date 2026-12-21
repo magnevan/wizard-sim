@@ -167,7 +167,7 @@ function trail(B: Batch, path: Point[], s: Swarm, id: number, h: number, el: num
     const j = seed + i * 17 + age * 5;
     if (fire && i % 2 === 0) {
       const haze = offset(B, p, 0.09 * f * Math.sin(j), f * (0.22 + 0.1 * Math.cos(j)));
-      B.blob(B.tintBuf, ...haze, 0.11 + 0.23 * f, smoke, power * f * 0.65);
+      B.blob(B.tintBuf, ...haze, 0.11 + 0.23 * f, smoke, power * f * 0.18);
     }
     const dust = offset(
       B,
@@ -180,17 +180,10 @@ function trail(B: Batch, path: Point[], s: Swarm, id: number, h: number, el: num
     B.blob(B.glowBuf, ...dust, size, hot, power, 0.35);
   }
   for (let k = 0; k < 3; k++) head[k] = path[0][k];
-  B.blob(B.tintBuf, ...head, 0.31, ink, light * 0.82);
-  B.blob(B.glowBuf, ...head, 0.165, rim, light, 0.38);
-  B.blob(B.glowBuf, ...head, water ? 0.102 : 0.096, water ? [0.04, 0.74, 1.3] : hot, light, 0.52);
-  B.blob(
-    B.glowBuf,
-    ...offset(B, head, water ? -0.033 : 0, water ? 0.039 : 0),
-    water ? 0.049 : 0.065,
-    [5, 5, 5],
-    light,
-    0.55,
-  );
+  B.blob(B.glowBuf, ...head, 0.21, rim, light * 0.63);
+  B.blob(B.tintBuf, ...head, water ? 0.059 : 0.048, rim, light, 0.7);
+  B.blob(B.glowBuf, ...head, 0.037, hot, light * 1.6, 0.4);
+  B.blob(B.glowBuf, ...offset(B, head, -0.012, 0.014), 0.021, lilac, light * 1.7);
 }
 interface Strike {
   owner: number;

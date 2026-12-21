@@ -299,6 +299,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Tools, checks and tests
 
 - 2026-12-21 · [Generated files are kept as-is in a merge and rebuilt by one command](code/2026-12-21-regen-after-merge.md)
+- 2026-12-21 · [The warm render server drops the old page before a reload and survives a crashed page](code/2026-12-21-warm-render-reload.md)
 - 2026-12-17 · [One draw per still](code/2026-12-17-one-draw-stills.md)
 - 2026-12-17 · [Warm render server, two-draw stills, draft and subset renders](code/2026-12-17-warm-render-server.md)
 - 2026-12-16 · [Keeping the laptop's disk from filling: slim worktrees, no saved renders, render slots, gc by hand](code/2026-12-16-disk-budget.md)

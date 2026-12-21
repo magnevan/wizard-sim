@@ -28,3 +28,25 @@ jobs:
       - run: npm run check:frame-cost -- ${{ github.event_name == 'pull_request' && format('--base origin/{0}', github.base_ref) || '' }}
         env:
           CHROME: /usr/bin/google-chrome
+
+  # the crop check (scripts/frame-cost.mjs --crop): what grows with the map, in its own job so the PR's wait doesn't grow
+  frame-cost-crop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: game
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      - run: npm ci
+      # a budget raised against the PR's base needs a reason logged in the budget file (--write --why)
+      - run: git fetch --no-tags --depth=1 origin "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
+        if: github.event_name == 'pull_request'
+      - run: npm run check:frame-cost-crop -- ${{ github.event_name == 'pull_request' && format('--base origin/{0}', github.base_ref) || '' }}
+        env:
+          CHROME: /usr/bin/google-chrome

@@ -1006,6 +1006,34 @@
         "district/* work.*",
         "opening/* work.*"
       ]
+    },
+    {
+      "date": "2026-12-21",
+      "why": "Crop check added: today's gaps (r 200 round the first spot): walked (unbatched foliage, walls, buildings, ground, props, lamps still walked over the whole map), tris (ground pieces drawn whole when partly in view or shadow, district 17.8k, opening 118.6k), ray tris aim and aim /tick (the cursor ray tests the whole-map ground and unbatched pieces it meets)",
+      "raised": [
+        "crop/district walked: new, allowed gap 1850",
+        "crop/district tris: new, allowed gap 17810",
+        "crop/district work.ray tris aim: new, allowed gap 4230",
+        "crop/district work.ray tris aim /tick: new, allowed gap 430",
+        "crop/opening walked: new, allowed gap 2470",
+        "crop/opening tris: new, allowed gap 118630",
+        "crop/opening work.ray tris aim: new, allowed gap 3440",
+        "crop/opening work.ray tris aim /tick: new, allowed gap 350"
+      ]
     }
-  ]
+  ],
+  "crop": {
+    "district": {
+      "walked": 1850,
+      "tris": 17810,
+      "work.ray tris aim": 4230,
+      "work.ray tris aim /tick": 430
+    },
+    "opening": {
+      "walked": 2470,
+      "tris": 118630,
+      "work.ray tris aim": 3440,
+      "work.ray tris aim /tick": 350
+    }
+  }
 }

@@ -58,6 +58,7 @@
     "frame-cost": "node scripts/frame-cost.mjs",
     "fade-cost": "node scripts/fade-cost.mjs",
     "check:frame-cost": "npm run build && node scripts/frame-cost.mjs district opening --soft --check",
+    "check:frame-cost-crop": "npm run build && node scripts/frame-cost.mjs district opening --soft --check --crop",
     "profile": "node scripts/profile.mjs",
     "fx-sheet": "node scripts/fx-sheet.mjs",
     "fx-serve": "node scripts/fx-sheet.mjs --serve",

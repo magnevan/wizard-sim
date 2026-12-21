@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { socketHeight, turretDry, turretZap } from './turret';
-import { DEVICE, EL, EV, MAX_DEVICES, N_EL, STRUCT, T, glyphRadiusOf, type World } from '@wizard-sim/sim';
+import { DEVICE, EL, EV, MAX_DEVICES, N_EL, STRUCT, T, glyphRadiusOf, workAdd, type World } from '@wizard-sim/sim';
 import { sigilKnobs as K } from './knobs3d';
 import { hash, type V3 } from './math';
 import type { Batch, RGB } from './standins-batch';
@@ -103,7 +103,7 @@ function engraving(id: number, span: number) {
     for (const [path, width, solid] of paths) {
       const w = width + (width >= 10 ? (id === EL.earth ? 6 : 11) : 6) - i * 2;
       if (solid || w <= 0) continue;
-      ctx.lineWidth = w * .6;
+      ctx.lineWidth = w * .49;
       ctx.stroke(path);
     }
   }
@@ -143,10 +143,12 @@ void main(){
   vec2 slope=vec2(dot(axis,eye.xz),dot(vec2(-axis.y,axis.x),eye.xz))/max(.01,eye.y);
   // Refract the whole cut coherently, with slower independent depth motion.
   float breath=sin(age*1.85+seed);
-  vec2 ripple=sin(p.yx*15.+p*5.+age*vec2(4.,-3.)+seed);
+  vec2 detail=p*1.4;
+  vec2 ripple=sin(detail.yx*15.+detail*5.+age*vec2(4.,-3.)+seed);
+  if(element==${EL.fire}) ripple+=sin(detail.yx*31.-age*8.+seed)*.65;
   vec2 shift=.066*(1.+.12*breath)*slope/sqrt(1.+dot(slope,slope));
-  float chip=smoothstep(.76,.96,noise(p*35.));
-  vec2 uv=st+.004*ripple/size+(.008+.028*chip)*(vec2(noise(p*29.),noise(p*32.+4.))-.5)/size;
+  float chip=smoothstep(.76,.96,noise(detail*35.));
+  vec2 uv=st+.003*ripple/size+(.006+.021*chip)*(vec2(noise(detail*29.),noise(detail*32.+4.))-.5)/size;
   vec2 lip=texture2D(cuts,uv).rg;
   float spill=textureLod(cuts,uv,3.6).r;
   if(lip.r<.01) discard;
@@ -204,7 +206,7 @@ void main(){
   float floorMix=bed.r*smoothstep(.60,.95,depth);
   vec3 color=mix(wall,pool,floorMix);
   color+=light*(mist*vec3(.54,.91,1.)+flare*.32);
-  float sheen=smoothstep(.78,1.,sin(dot(p,vec2(4.,3.))-age*2.3+seed));
+  float sheen=smoothstep(.78,1.,sin(dot(detail,vec2(4.,3.))-age*2.3+seed));
   color+=sheen*vec3(.065,.026,.14);
   float edge=mix(lip.r,texture2D(cuts,uv,1.25).r,.32);
   gl_FragColor=vec4(color,alpha*edge*(1.-.07*sheen));
@@ -230,6 +232,19 @@ function carve(d: Device, radius: number, B: Batch) {
     position.setXYZ(i, x, B.ground(x, y) + .003, y);
   }
   const cuts = engraving(d.lead, length * 50 / scale);
+  // Sample the green channel inside the grooves once, including the drag rails.
+  const canvas = cuts.image as HTMLCanvasElement;
+  const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+  const roots: V3[] = [];
+  for (let j = 5; j < canvas.height; j += 11) {
+    for (let i = 5; i < canvas.width; i += 11) {
+      if (pixels[4 * (j * canvas.width + i) + 1] < 118) continue;
+      const u = ((i + .5) / canvas.width - .5) * size.x * scale + length / 2;
+      const v = ((j + .5) / canvas.height - .5) * size.y * scale;
+      const x = d.x + u * axis.x - v * axis.y, y = d.y + u * axis.y + v * axis.x;
+      roots.push([x, NaN, y]);
+    }
+  }
   const material = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
@@ -253,7 +268,7 @@ function carve(d: Device, radius: number, B: Batch) {
   });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'sigil.carving';
-  return { mesh, radius, dispose() {
+  return { mesh, radius, roots, dispose() {
     mesh.removeFromParent();
     geometry.dispose();
     material.dispose();
@@ -450,6 +465,7 @@ export class Sigil {
         u.charge.value = d.runes <= 1 ? 1 : .55 + .45 * sat((charges - 1) / (d.runes - 1));
         u.power.value = K.uKBrightness.v * (.48 + .52 * ease(age / STRUCT.glyphArm));
         u.flare.value = spring;
+        riseFromCuts(B, d, d.carving.roots, age + spent, u.alpha.value * u.power.value * u.charge.value);
       }
       if (fade && turret) {
         // Average the last 0.3 s of affordability, independent of render cadence.
@@ -467,6 +483,87 @@ export class Sigil {
         chalk.obelisk(d, rise, time, live ? w.devices.chan[d.slot] : 0, dry, ease(idle / FADE_TICKS));
       }
       if (spent || since < 0.86) chalk.dust(d, radius, spent || since, line);
+    }
+  }
+}
+
+function riseFromCuts(B: Batch, d: Device, roots: V3[], time: number, power: number): void {
+  if (!roots.length || !power) return;
+  const id = d.lead, seed = d.slot * 137 + d.born * 31;
+  const arc = id === EL.lightning, fire = id === EL.fire;
+  const rate = arc ? 2.6 : fire ? 1.25 : id === EL.arcane ? .46 : .68;
+  const count = (arc ? 3 : 7) + (d.type === DEVICE.lineglyph ? 3 : 0);
+  const pick = (n: number) => roots[Math.floor(hash(n) * roots.length)];
+  // Cache terrain height only for points that actually emit.
+  const ground = (p: V3) => {
+    if (Number.isNaN(p[1])) p[1] = B.ground(p[0], p[2]) + .014;
+    return p;
+  };
+  workAdd('sigil.rise', count);
+  for (let i = 0; i < count; i++) {
+    const clock = time * rate + hash(seed) + i / count;
+    const cycle = Math.floor(clock), key = seed + cycle * 113 + i * 17;
+    const f = (clock - cycle) * (arc ? 1.65 : 1.23);
+    if (f >= 1) continue;
+    const pulse = Math.sin(Math.PI * f), a = pulse * power;
+    const [x, h, z] = ground(pick(key));
+    const height = .25 + .12 * hash(key + 1);
+    const phase = tau * hash(key + 2);
+    const at = (u: number, side = 0): V3 => [x + B.right.x * side, h + height * u, z + B.right.z * side];
+    if (arc) {
+      // Prefer a nearby second cut, with a fresh kink pattern each flash.
+      let target = pick(key + 3), error = Infinity;
+      for (let j = 0; j < 16; j++) {
+        const p = pick(key + 3 + j);
+        const delta = Math.abs(Math.hypot(p[0] - x, p[2] - z) - .43);
+        if (delta < error) { target = p; error = delta; }
+      }
+      ground(target);
+      const frame = Math.floor(time * 17) * 37 + key;
+      const path = Array.from({ length: 9 }, (_, j): V3 => {
+        const t = j / 8, lift = Math.sin(t * Math.PI);
+        const jitter = (k: number) => (hash(frame + j * 3 + k) - .5) * .12 * lift;
+        return [x + (target[0] - x) * t + jitter(0), h + (target[1] - h) * t + height * lift + jitter(1),
+          z + (target[2] - z) * t + jitter(2)];
+      });
+      B.ribbon(B.veilBuf, path, .085, [.16, .28, 2], a);
+      B.ribbon(B.glowBuf, path, .013, [2, 3, 6], a);
+      continue;
+    }
+    const curl = (t: number) => .058 * Math.sin(phase + t * 7 - f * 6) * Math.sqrt(t);
+    const tip = at(f, curl(f));
+    if (fire || id === EL.arcane || id === EL.sigil) {
+      const hot: RGB = fire ? [3, 1.1, .06] : id === EL.arcane ? [.94, .006, .15] : violet;
+      const tint: RGB = fire ? [1.45, .065, .001] : hot;
+      const path = Array.from({ length: 10 }, (_, j) => {
+        const t = j / 9;
+        return at(t * (fire ? .42 + .58 * pulse : f), curl(t));
+      });
+      B.ribbon(B.veilBuf, path, fire ? .21 : .12, tint, a, tint, a * .28, .045);
+      B.ribbon(B.glowBuf, path, fire ? .061 : .022, hot, a, tint, a * .58, 0);
+      B.blob(B.glowBuf, ...tip, fire ? .018 : .033, hot, a, .55);
+      continue;
+    }
+    if (id === EL.cold || id === EL.ice || id === EL.steam) {
+      const mist: RGB = id === EL.steam ? [1, .94, .89] : [.47, 1, 1.45];
+      const path = Array.from({ length: 8 }, (_, j) => at(j / 8, curl(j / 8)));
+      B.ribbon(B.veilBuf, path, .14, mist, a * .82, mist, 0, .35);
+      B.blob(B.glowBuf, ...tip, .095, mist, a * .48);
+      if (id === EL.steam || (id === EL.cold && i % 2)) continue;
+      const r = id === EL.ice ? .057 : .036;
+      B.quad(B.glowBuf, at(f + r / height, curl(f)), at(f, curl(f) + .016),
+        at(f - r / height, curl(f)), at(f, curl(f) - .016), [2, 3, 4], a, [.1, .72, 1], a);
+      B.blob(B.glowBuf, ...tip, .065, mist, a * .48);
+    } else if (id === EL.water) {
+      const drop = (t: number) => at(4 * t * (1 - t), .14 * t * Math.cos(phase));
+      B.ribbon(B.glowBuf, [drop(Math.max(0, f - .12)), drop(f)], .003, d.palette.mid, 0, d.palette.light, a, .029);
+      B.blob(B.glowBuf, ...drop(f), .022, d.palette.light, a);
+    } else if (id === EL.earth) {
+      B.tri(B.glowBuf, tip, at(f - .12, curl(f) + .026), at(f - .16, curl(f) - .015),
+        d.palette.light, a, d.palette.mid, a, d.palette.deep, a);
+    } else {
+      B.blob(B.glowBuf, ...tip, .084, d.palette.mid, a * .6);
+      B.blob(B.glowBuf, ...tip, .024, d.palette.light, a, .4);
     }
   }
 }

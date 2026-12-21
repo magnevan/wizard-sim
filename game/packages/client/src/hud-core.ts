@@ -177,7 +177,7 @@ export class HudCore {
     const step = w.enc.state[1], driving = possessed(w, this.seat);
     // hurt on your own feet: heal yourself first (the Life you brought from the infirmary)
     const b = w.bodies, low = b.hp[this.seat] < HURT * b.maxHp[this.seat];
-    const healing = !driving && low ? HEAL : undefined;
+    const healing = !driving && low && runeMax(w, this.seat, elementId('life')) > 0 ? HEAL : undefined;
     const lotus = siteOf(w.def).lotus;
     const p = healing ?? lessonPrompt(step, driving, lotus);
     const repaired = lotus && step === BSTEP.repair && w.battery!.wellT[2] > T(WELL.relit + 7);
@@ -262,6 +262,8 @@ export class HudCore {
   onEvent(kind: string, who: number, look: number | undefined, text: string | undefined, t: number): void {
     if (who !== this.seat) return;
     if (kind === 'dry' && look) this.dryAt[look] = t;
+    // a cast the campaign hasn't opened yet says so in the spell's banner
+    if (kind === 'dry' && text === 'locked') { this.lastCastAt = t; this.lastTitle = 'Sigil - weapons only'; }
     if (kind === 'cast') { this.lastCastAt = t; this.spellRecovery = true; if (text) this.lastTitle = text; }
   }
 
@@ -289,7 +291,7 @@ export class HudCore {
   /** Element id's socket flashes in its colour from t (sim seconds): the infusion's rune landing in it. */
   flashSlot(id: number, t: number): void { this.unlockAt[id] = t; }
 
-  /** Seconds since element id was given this beat (the battery's infusion, the yard's focus), else 9. */
+  /** Seconds since element id was given this beat (the battery's infusion), else 9. */
   unlockAge(w: World, id: number, t: number): number { return w.battery || w.inf ? t - this.unlockAt[id] : 9; }
 
   /** Redraws the HUD for time t (sim seconds) and places it at the bottom of a view w x h art px. */

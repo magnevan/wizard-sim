@@ -71,7 +71,7 @@ export const TUNING_HELP: Readonly<Record<string, string>> = {
   'status.burnFloorRate': 'Burn a fire floor adds each second you stand in it, per Fire rune that made it.',
   'status.wetShockMult': 'Lightning damage multiplier on wet targets.',
   'status.shatterMult': 'Earth damage multiplier on frozen targets (and the freeze ends).',
-  'structures.idleDrain': 'Shield runes per second each energy wall drains while it stands (Model A).',
+  'structures.idleDrain': 'Concentration a second each energy wall drains while it stands (a ward counts double).',
   'shapes.fireBlast': 'Multiplies the direct hit of a Fire ring and a Fire burst (one rune: 6 x this). Burning is on top.',
   'shapes.coldBlast': 'Multiplies the direct hit of a Cold ring and a Cold burst (one rune: 5 x this).',
   'shapes.streamPower': 'The Shard stream (Ice Force): its damage a second against a beam with the same runes. 1.7 = a stream that lands every shard deals what a two-rune beam does (an Ice is two runes).',

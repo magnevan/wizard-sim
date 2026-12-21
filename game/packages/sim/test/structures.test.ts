@@ -446,6 +446,47 @@ describe('casting styles: Concentration and Bindings', () => {
   });
 });
 
+describe('casting styles: what each thing costs', () => {
+  it('a rock wall, ice wall, stone armour and a guard each hold one Binding while they stand; the wall costs no Concentration', () => {
+    const { w, d } = arena();
+    const c0 = w.seats.conc[0];
+    d.aimAt(ARC, 0).queue('shield', 'earth').cast(BTN.area, 20, 20);
+    expect(walls(w, WALL.rock)).toBe(STRUCT.arcSegs);
+    expect(freeBindings(w, 0)).toBe(CASTING.bindings - 1);
+    expect(w.seats.conc[0]).toBeGreaterThan(c0 - 1);
+    d.onMe(BTN.area).queue('shield', 'earth').onMe(BTN.self, 1, 20);
+    d.queue('shield', 'fire').tick({ buttons: BTN.weapon }, 1).tick({}, 30);
+    expect(freeBindings(w, 0)).toBeLessThan(CASTING.bindings);
+  });
+
+  it('a wall of stone fails dry with no free Binding', () => {
+    const { w, d } = arena();
+    for (let k = 0; k < CASTING.bindings; k++) d.aimAt(3, -3 + k * 1.5).queue('sigil', 'fire').cast(BTN.area, 30, 20);
+    d.aimAt(ARC, 0).queue('shield', 'earth').cast(BTN.area, 20, 20);
+    expect(walls(w, WALL.rock)).toBe(0);
+  });
+
+  it('a force field costs a lump to raise, and 0.25 a point of a blow it takes', () => {
+    const { w, d } = arena();
+    const c0 = w.seats.conc[0];
+    w.seats.conc[0] = c0 - 30; // room to regenerate
+    d.aimAt(4, 0).queue('shield').cast(BTN.area, 20, 20);
+    expect(walls(w, WALL.barrier)).toBe(STRUCT.arcSegs);
+    expect(w.seats.conc[0]).toBeLessThan(c0 - 30 + CASTING.concRegen * 0.7 - CASTING.barrierLump + 1); // regen over the cast, less the lump
+    expect(freeBindings(w, 0)).toBe(CASTING.bindings);
+    const k = Array.from(w.walls.type).findIndex((t) => t === WALL.barrier), before = w.seats.conc[0];
+    damageWall(w, k, 40);
+    expect(before - w.seats.conc[0]).toBeCloseTo(40 * CASTING.barrierBlow, 6);
+  });
+
+  it('a barrier needs Concentration above the reserve plus its lump', () => {
+    const { w, d } = arena();
+    w.seats.conc[0] = STRUCT.reserve + CASTING.barrierLump - 1;
+    d.aimAt(ARC, 0).queue('shield').cast(BTN.area, 20, 1);
+    expect(walls(w, WALL.barrier)).toBe(0);
+  });
+});
+
 describe('Sigil', () => {
   it('Sigil alone on Force is no spell: nothing happens, the Sigil stays queued and holds no Binding', () => {
     const { w, d } = arena();

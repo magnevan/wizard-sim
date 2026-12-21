@@ -27,7 +27,7 @@ import { hit, hitOpts, payloadOf, stored } from './payload';
 import { len } from './geom';
 import { HIT_KIND, addChill, addKnock, addSoak, ignite, setHitKind, tryFreeze } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { drainShield, heldBindings, energyLoad, segDist } from './walls';
+import { drainShield, heldBindings, energyLoad, segDist, stoneCasts } from './walls';
 import { conjureGuard, grounded } from './guards';
 import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, TERRAIN, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, regenOf, runeMax, stackOf, type World } from './world';
 
@@ -252,6 +252,9 @@ export function needsBinding(w: World, seat: number, spec: SpellSpec): boolean {
     case 'orbitals': for (let k = 0; k < MAX_DEVICES; k++) if (dv.type[k] === DEVICE.orbital && dv.owner[k] === seat) return false; return true;
     case 'motes': return s.motes[seat] <= 0;
     case 'wand': case 'weapon': return !s.weapon[seat] && !s.wand[seat];
+    case 'ring': case 'arcwall': case 'drawnwall': return spec.wall === WALL.rock || spec.wall === WALL.ice; // a wall of stuff holds one while it stands
+    case 'ward': return !!spec.counts[EL.earth - 1] && s.ward[seat] !== WARD.stone; // stone armour; pass the wearer's seat
+    case 'guard': return !s.guard[seat]; // a new guard replaces the one held
     case 'aura': return s.aura[seat] <= 0; // pass the seat that will hold it: an aura cast on an ally is the ally's (cast.ts stylePays)
     default: return false;
   }
@@ -631,7 +634,7 @@ export const hasteOf = (w: World, i: number): number => {
 export const glyphRadiusOf = (w: World, owner: number): number => STRUCT.glyphRadius * lingerSize(w, owner);
 
 /** What a Binding can be doing, for the HUD (bindingSlots). */
-export const BIND = { free: 0, cooling: 1, turret: 2, glyph: 3, orbital: 4, aura: 5, motes: 6, weapon: 7, wand: 8 } as const;
+export const BIND = { free: 0, cooling: 1, turret: 2, glyph: 3, orbital: 4, aura: 5, motes: 6, weapon: 7, wand: 8, wall: 9, stone: 10, guard: 11 } as const;
 
 /** How many of seat's Bindings are cooling down. */
 const coolingBindings = (w: World, seat: number): number => {
@@ -660,6 +663,9 @@ export function bindingSlots(w: World, seat: number): [number, number][] {
   if (s.motes[seat] > 0) out.push([BIND.motes, 0]);
   if (s.weapon[seat]) out.push([BIND.weapon, 0]);
   else if (s.wand[seat]) out.push([BIND.wand, 0]);
+  if (s.ward[seat] === WARD.stone) out.push([BIND.stone, 0]);
+  if (s.guard[seat]) out.push([BIND.guard, 0]);
+  for (let n = stoneCasts(w, seat); n > 0; n--) out.push([BIND.wall, 0]);
   const cool: number[] = [];
   for (let j = 0; j < MAX_BIND; j++) if (s.bindCool[seat * MAX_BIND + j] > 0) cool.push(s.bindCool[seat * MAX_BIND + j]);
   cool.sort((a, b) => a - b);

@@ -65,10 +65,18 @@ export const CASTING = {
   concPerRune: 25,
   /** Blink's lump of Concentration: the one Shield rune it cost before. */
   blinkCost: 25,
+  /** A general ward (Shield alone on yourself) drains 1 Concentration a point of damage it turns away: Concentration is about a player's HP, so it trades 1 for 1. */
+  wardGeneral: 1,
+  /** A specific ward (Shield + elements) drains a third of that a point it absorbs: it only covers what its elements resist. */
+  wardSpecific: 0.33,
+  /** Raising a barrier or force field costs this lump at the cast (the cast needs Concentration above reserve + lump): walls are not free to spam. */
+  barrierLump: 15,
+  /** A barrier then drains a quarter of that a point of a blow it takes, on top of the idle drain. */
+  barrierBlow: 0.25,
   /** Bindings a wizard has: three, so a prepared wizard can hold a weapon, an aura and a device. */
   bindings: 3,
-  /** Survive starts with one (it replaces RUNES.surviveSigil). */
-  surviveBindings: 1,
+  /** Survive starts with two (it replaces RUNES.surviveSigil). */
+  surviveBindings: 2, // was 1; walls, stone armour and guards hold one too since step 2, so one left Survive with a single creation at a time
   /** Seconds a Binding takes to come back once what it held has ended (spent, broken, dismissed or timed out). */
   bindCooldown: 4,
 };
@@ -383,15 +391,15 @@ export const STRUCT = {
   fieldBite: 0.5,
   waveSpeed: 7, waveRange: 6, waveHalf: 1.6, waveHalfPerRune: 0.4, shove: 8,
   /** Model A: energy structures drain Concentration; at the reserve floor the oldest breaks. (The old Shield-rune rates times CASTING.concPerRune.) */
-  idleDrain: 0.75, wardDrainMult: 2, absorbPerHp: 0.25, reserve: 12.5,
+  idleDrain: 0.75, wardDrainMult: 2, reserve: 12.5,
   /**
    * Wards (a ward is a battery that can wear out if overloaded). An
    * elemental ward gives wardPerRune resistance points a rune of each element, on the guards' and the imbue's hyperbolic
    * scale and added to them (1 / 2 / 3 runes: 40 / 57 / 67 % less), and never decays. It has no HP of its own: what it
-   * absorbs drains its caster's Concentration, wardAbsorb a point, on top of the idle drain, and at the reserve floor it
+   * absorbs drains its caster's Concentration, CASTING.wardSpecific a point, on top of the idle drain, and at the reserve floor it
    * breaks. Stone armour (with Earth) is stuff, paid once: what it absorbs comes off its own wardHp.
    */
-  wardHp: 60, wardHpPerRune: 20, wardPerRune: 0.67, wardAbsorb: 0.375, mirrorShots: 3, mendPerSec: 2,
+  wardHp: 60, wardHpPerRune: 20, wardPerRune: 0.67, mirrorShots: 3, mendPerSec: 2,
   /**
    * Stone armour is slabs: its wardHp split into `slabs` equal slabs, circling slabRing (u) from the wearer's centre, where
    * enemies stop. Every blow that would harm the wearer (allies' too; not Arcane, not heals) meets the current slab: a blow up

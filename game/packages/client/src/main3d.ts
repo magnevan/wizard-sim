@@ -17,7 +17,7 @@
  */
 import { TEAMS } from './art/px';
 import {
-  CASTING, DT, EL, KEYED_EL, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, RUNES, elementName, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, devRefillRunes, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
+  CASTING, DT, EL, KEYED_EL, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, RUNES, elementName, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, roomLoaded, devRefillRunes, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
   type Mode, type PartyState, type PlayerInput, type Room, type World,
 } from '@wizard-sim/sim';
 import { PadSeats } from './gamepad';
@@ -90,7 +90,10 @@ async function boot(): Promise<void> {
   const fadeOpt = () => { view.fader.enabled = optOn('fade'); };
   const impactOpt = () => { view.spells.arcane.impact = opt('impact') === 'b' ? 'b' : 'a'; };
   impactOpt(); onOption('impact', impactOpt);
+  // the room's layout (its own chunk) comes down beside its scene
+  const roomReady = loadRoom(room);
   await view.load(sceneOf(room) ?? 'court');
+  await roomReady;
   // the first frame starts the shaders compiling; the loop hides the screen once view.busy clears
   loading?.step('Preparing the spells', 0.97);
   fadeOpt(); onOption('fade', fadeOpt);
@@ -212,6 +215,8 @@ async function boot(): Promise<void> {
 
   /** A campaign area the party walks out of (Mode.leaveTo: the court's gates) hands over to the next, once. */
   let leaving = false;
+  /** The latest scenario switch waiting for its room's layout: an earlier one that finishes loading later is dropped. */
+  let switchSeq = 0;
   const checkLeave = () => {
     const to = world.mode.leaveTo?.(world);
     if (!to || leaving || headless) return;
@@ -221,6 +226,16 @@ async function boot(): Promise<void> {
   };
   /** Go to another scenario (the Esc menu). The view loads the new room's scene; a room without one plays on the last. */
   const switchScenario = (s: Scenario, checkpoint?: string, from?: PartyState) => {
+    // a room's layout is its own chunk: fetched on first visit, then the switch goes ahead at once
+    if (!roomLoaded(s.room as Room)) {
+      const seq = ++switchSeq, party = s.kind === 'campaign' ? from ?? partyOf(world) : undefined; // the party as it is now
+      void loadRoom(s.room as Room).then(
+        () => { if (seq === switchSeq) switchScenario(s, checkpoint, party); },
+        () => { if (seq === switchSeq) { leaving = false; flashNote('That room could not be loaded.'); } },
+      );
+      return;
+    }
+    switchSeq++;
     leaving = false;
     // a recording is of one room: leaving it saves what there is
     const rec = stopRecording();
@@ -449,6 +464,7 @@ async function boot(): Promise<void> {
       world, view,
       load: async (f: BenchFile) => {
         benchRunes = !!f.runes; runesMode = null;
+        await loadRoom(f.room as Room);
         replaceWorld(world, createWorld(7, f.players, { room: f.room as Room, checkpoint: f.checkpoint }));
         grantRunes();
         const scene = sceneOf(f.room) ?? 'court';

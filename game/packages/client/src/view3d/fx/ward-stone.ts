@@ -108,7 +108,7 @@ function steer(plates: Plate[], goals: number[], lead: number, calm: boolean): v
     }
     spread(plates, new Set(pick));
   } else if (calm) {
-    const phase = plates.reduce((sum, p, k) => sum + turn(p.angle - k * tau / n), 0) / n + 0.05;
+    const phase = Math.atan2(plates.reduce((sum, p, k) => sum + Math.sin(p.angle - k * tau / n), 0), plates.reduce((sum, p, k) => sum + Math.cos(p.angle - k * tau / n), 0)) + 0.05;
     plates.forEach((p, k) => { const move = turn(phase + k * tau / n - p.angle); p.angle += move * Math.min(0.13, 0.055 / (Math.abs(move) || 1)); });
   }
   // else: foes are close, so the ring holds still
@@ -121,7 +121,7 @@ function spread(plates: Plate[], fixed: Set<number>): void {
   for (let pass = 0; pass < 4; pass++) {
     const order = plates.map((_, k) => k).sort((a, b) => positive(plates[a].angle) - positive(plates[b].angle));
     for (let m = 0; m < n; m++) {
-      const a = order[m], b = order[(m + 1) % n], d = positive(plates[b].angle - plates[a].angle) || tau;
+      const a = order[m], b = order[(m + 1) % n], d = positive(plates[b].angle - plates[a].angle);
       if (d >= gap) continue;
       const push = gap - d, fa = fixed.has(a), fb = fixed.has(b);
       const wa = fa === fb ? 0.5 : fa ? 0 : 1;

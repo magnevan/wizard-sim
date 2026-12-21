@@ -8,9 +8,9 @@ import type { KitData, KitPiece } from '../world/kit-render';
 import { kitArtFor, type KitArt } from './kit-art-for';
 
 const models = import.meta.glob<string>('../../../../content/generated/meshy/kit/*.glb', { eager: true, query: '?url', import: 'default' });
-const textures = import.meta.glob<string>('../../../../content/generated/textures/**/*.png', { eager: true, query: '?url', import: 'default' });
+const textures = import.meta.glob<string>('../../../../content/generated/textures/**/*.{png,ktx2}', { eager: true, query: '?url', import: 'default' });
 
-/** The art's URLs, by path under content/generated/ ('meshy/kit/pier.glb', 'textures/ashlar.png'). */
+/** The art's URLs, by path under content/generated/ ('meshy/kit/pier.glb', 'textures/ashlar.png'; a painted texture's compressed twin is 'textures/ashlar.ktx2'). */
 export const KIT_URLS: Record<string, string> = {};
 for (const [p, url] of Object.entries({ ...models, ...textures })) KIT_URLS[p.replace(/^(\.\.\/)+content\/generated\//, '')] = url;
 

@@ -5,6 +5,8 @@
  * userData.inst (its index in compiled.instances) and each floor userData.floor, so a click can find its source.
  * Coordinates: three's x is the scene's x (u), z its y (u), y is height (u; metres * M).
  */
+import { optOn } from '../dev-options';
+import { loadPainted } from './tex-ktx2';
 import { CLIFF, CLIFF_FOOT, cliffCopies, cliffFront, cliffOut, cliffScale } from './kit-cliff';
 import { screeGeometry } from './kit-scree';
 import * as THREE from 'three';
@@ -300,6 +302,8 @@ export async function loadKitArt(): Promise<void> {
 // retaining walls (ashlar), kerbs and copings (kerb) and treads (tread), mapped in world space from all three axes, so a
 // texture runs on across pieces with no seam. Without a texture, a part draws as before (a flat tone or its made model).
 const texUrls = import.meta.glob<string>('../../../../content/generated/textures/*.png', { eager: true, query: '?url', import: 'default' });
+/** The compressed twins of some of those (scripts/textures-ktx2.mjs, content/generated/textures/ktx2.json); the PNG is the fallback. */
+const ktx2Urls = import.meta.glob<string>('../../../../content/generated/textures/*.ktx2', { eager: true, query: '?url', import: 'default' });
 const texTiles = import.meta.glob<Record<string, number>>('../../../../content/generated/textures/tiles.json', { eager: true, import: 'default' });
 /** Textures that dress walls, steps and props, not floors. */
 const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*)$/;
@@ -340,14 +344,16 @@ const NATURAL: Record<string, 'sand' | 'earth' | 'arena' | 'basin'> = { sand: 's
 const JOINT = mat(0x6a584a);   // a kerb piece under its blocks (a click target only)
 const TEX: Record<string, THREE.MeshStandardMaterial> = {}, RAW: Record<string, THREE.Texture> = {};
 async function loadTextures() {
-  const loader = new THREE.TextureLoader();
   const texs = GIVEN ? GIVEN.textures.flatMap((n) => (!TEX[n] && GIVEN!.urls[`textures/${n}.png`] ? [[`${n}.png`, GIVEN!.urls[`textures/${n}.png`]]] : [])) : Object.entries(texUrls);
-  await Promise.all(texs.map(([p, url]) => loader.loadAsync(url).then((t) => {
-    const name = p.split('/').pop()!.replace('.png', '');
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-    TEX[name] = triplanar(t, TILE[name] ?? 4, FLOW[name], true, MACRO[name] ?? 0, STONE_MATS.indexOf(name), VARY.has(name), NATURAL[name]); RAW[name] = t;
-    if (TONE[name]) TEX[name].color.setHex(TONE[name]);
-  }).catch(() => undefined)));
+  await Promise.all(texs.map(([p, url]) => {
+    const name = p.split('/').pop()!.replace('.png', ''), packed = !optOn('ktx2') ? undefined : GIVEN ? GIVEN.urls[`textures/${name}.ktx2`] : ktx2Urls[`../../../../content/generated/textures/${name}.ktx2`];
+    // (a .ktx2 that won't load, say no transcoder, falls back to the PNG)
+    return (packed ? loadPainted(name, packed).catch(() => loadPainted(name, url)) : loadPainted(name, url)).then((t) => {
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+      TEX[name] = triplanar(t, TILE[name] ?? 4, FLOW[name], true, MACRO[name] ?? 0, STONE_MATS.indexOf(name), VARY.has(name), NATURAL[name]); RAW[name] = t;
+      if (TONE[name]) TEX[name].color.setHex(TONE[name]);
+    }).catch(() => undefined);
+  }));
   // a style of old paving (stone-styles.ts) draws its gaps with a tile the kit has, under its own stones
   for (const [m, S] of Object.entries(STONE_STYLES)) if (!TEX[m] && RAW[S.ground]) TEX[m] = triplanar(RAW[S.ground], TILE[S.ground] ?? 3, undefined, true, 0, STONE_MATS.indexOf(m));
   // a fight ground: the sand's tile, its own recipe (kit-ground.ts groundArena; why: code/2026-12-17-fight-grounds)

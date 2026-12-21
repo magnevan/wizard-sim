@@ -66,6 +66,21 @@ describe('steps as runs', () => {
     expect(worst).toBeLessThan(Math.PI / 10);
   });
 
+  test('a closed ring of steps round a wide disc (a sunk plaza painted whole) builds, and its line follows the ring', () => {
+    // 25 u across the radius: smooth enough that every point of the line is within a hair of its neighbours' chord
+    for (const kind of ['edge.steps', 'sweep.steps']) for (const dir of [1, -1]) {
+      const R = 25, N = 96, P: Pt[] = Array.from({ length: N }, (_, i) => [R * Math.cos((dir * 2 * Math.PI * i) / N), R * Math.sin((dir * 2 * Math.PI * i) / N)]);
+      const segs = P.map((p, i) => ({ x: p[0], y: p[1], x2: P[(i + 1) % N][0], y2: P[(i + 1) % N][1], h: 1, low: 0, p: kind })) as unknown as WallSeg[];
+      const plan = stepPlan(segs, []);
+      expect(plan.length).toBe(1);
+      expect(plan[0].r.closed).toBe(true);
+      const parts = stepRunParts(plan[0].r, plan[0].keep, plan[0].pin);
+      expect(parts.line.length).toBeGreaterThan(8);
+      expect(parts.stretches.length).toBeGreaterThan(0);
+      for (const [x, y] of parts.line) expect(Math.abs(Math.hypot(x, y) - R * 0.6)).toBeLessThan(0.6);
+    }
+  });
+
   test('the line never runs in behind a jagged traced edge, so the upper floor never stands out over the steps', () => {
     // a traced edge (u), its lower floor on the left: a straight, two chamfer jogs, a straight
     const traced: Pt[] = [[0, 0], [2, 0], [4, 0], [5, 1], [7, 1], [8, 2], [10, 2], [12, 2]];

@@ -163,11 +163,12 @@ export function smoothLine(pts: Pt[], closed: boolean, reach = STEP.smooth, step
     return [x / (2 * h + 1), y / (2 * h + 1)];
   });
   const out = closed ? all : all.slice(h, N - h), n = out.length;
-  // (points within a hair of the line through their neighbours dropped)
-  const keep: Pt[] = [];
-  for (let i = 0; i < n; i++) {
+  // (points within a hair of the line through their neighbours dropped; a ring starts from its first point, so a wide
+  // ring, every point of it within a hair of its neighbours' chord, is thinned and not dropped whole)
+  const keep: Pt[] = closed && n ? [out[0]] : [];
+  for (let i = closed ? 1 : 0; i < n; i++) {
     if (!closed && (i === 0 || i === n - 1)) { keep.push(out[i]); continue; }
-    const a = keep.length ? keep[keep.length - 1] : out[(i - 1 + n) % n], b = out[i], c = out[(i + 1) % n];
+    const a = keep[keep.length - 1] ?? out[(i - 1 + n) % n], b = out[i], c = out[(i + 1) % n];
     const lac = len(sub(c, a)) || 1, off = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / lac;
     if (off > 0.002) keep.push(b);
   }

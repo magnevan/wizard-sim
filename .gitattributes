@@ -4,7 +4,8 @@
 *.gen.ts linguist-generated
 *.gen.js linguist-generated
 docs/decisions/README.md linguist-generated
-game/content/generated/** linguist-generated
+game/content/generated/rooms/** linguist-generated
+game/content/generated/layouts/** linguist-generated
 game/packages/client/src/lab/kit-*.json linguist-generated
 tools/kit/scenes/opening.scene.json linguist-generated
 tools/kit/scenes/district.scene.json linguist-generated

@@ -365,6 +365,28 @@ export function nearest(w: World, x: number, y: number, r: number, skip: readonl
   return best;
 }
 
+/**
+ * The body a Lightning jump goes to: the wettest within `r` of (x, y) (edge to edge), then the nearest. Skips `skip` and
+ * grounded bodies; with `team`, `side` 0 takes only hurt bodies of that team (Chain heal), 1 its living, standing
+ * friends and -1 its foes; with `sight`, needs a clear line. One picker for every jump: chain, fork, beam, lash, aura.
+ * why: code/2026-12-21-lightning-d
+ */
+export function jumpTarget(w: World, x: number, y: number, r: number, skip: readonly number[], team: number, sight = false, side = 0): number {
+  const b = w.bodies;
+  let best = -1, bw = -1, bd = r;
+  for (let i = 0; i < b.kind.length; i++) {
+    if (!alive(w, i) || skip.includes(i) || grounded(w, i)) continue;
+    if (team) {
+      if (side === 0 ? b.team[i] !== team || b.hp[i] >= b.maxHp[i] : side > 0 ? b.team[i] !== team || b.downed[i] : b.team[i] === team) continue;
+    }
+    const d = len(b.x[i] - x, b.y[i] - y) - b.r[i];
+    if (d >= r) continue;
+    const wet = soakOf(w, i);
+    if ((wet > bw || (wet === bw && d < bd)) && (!sight || clearLine(w, x, y, b.x[i], b.y[i]))) { best = i; bw = wet; bd = d; }
+  }
+  return best;
+}
+
 /** No rock or barrier on the straight line between two points. */
 function clearLine(w: World, ax: number, ay: number, bx: number, by: number): boolean {
   const d = len(bx - ax, by - ay);
@@ -394,7 +416,7 @@ export function chain(w: World, src: number, spec: SpellSpec, face: number, scal
   zap(w, src, first, p, scale);
   let cur = first;
   for (let j = 0; j < jumps; j++) {
-    const next = nearest(w, b.x[cur], b.y[cur], SHAPES.arcJump * (1 + 0.5 * soakOf(w, cur)), visited, team, true); // further through the soaked
+    const next = jumpTarget(w, b.x[cur], b.y[cur], SHAPES.arcJump * (1 + 0.5 * soakOf(w, cur)), visited, team, true); // further through the soaked
     if (next < 0) break;
     zap(w, cur, next, p, scale * 0.8);
     visited.push(next);
@@ -424,7 +446,7 @@ function fork(w: World, src: number, spec: SpellSpec, face: number, reach: numbe
   }
   for (const t of firsts) zap(w, src, t, p, k * SHAPES.forkPower);
   for (const t of firsts) {
-    const next = nearest(w, b.x[t], b.y[t], SHAPES.arcJump * (1 + 0.5 * soakOf(w, t)), hitList, 0, true);
+    const next = jumpTarget(w, b.x[t], b.y[t], SHAPES.arcJump * (1 + 0.5 * soakOf(w, t)), hitList, 0, true);
     if (next < 0) continue;
     zap(w, t, next, p, k * SHAPES.forkJump);
     hitList.push(next);
@@ -470,7 +492,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
       // why: design/2026-12-10-beam-lightning-chains
       if (t % Math.max(1, T(SHAPES.beamModEvery)) === 0) {
         if (spec.mod === 'burst') disc(w, p, src, b.x[target], b.y[target], SHAPES.burstRadius, SHAPES.beamModPower, src);
-        else if (spec.mod === 'chain') { const n2 = nearest(w, b.x[target], b.y[target], SHAPES.arcJump, [target, src], 0, true); if (n2 >= 0) zap(w, target, n2, p, SHAPES.beamModPower, src); }
+        else if (spec.mod === 'chain') { const n2 = jumpTarget(w, b.x[target], b.y[target], SHAPES.arcJump, [target, src], 0, true); if (n2 >= 0) zap(w, target, n2, p, SHAPES.beamModPower, src); }
       }
     }
     return;

@@ -21,7 +21,7 @@
 import { compile, WALL, solidWall, type SpellSpec } from './compile';
 import { CASTING, DAMAGE, DISRUPT, PERKS, RHYTHM, SHAPES, STATUS, STRUCT, T } from './config';
 import { EL, KEYED_EL, N_EL, formOf, poolCost, queueFromCounts, slotHolds } from './elements';
-import { burstEvent, channelTick, fireSpell, nearest, oneShotBlast } from './effects';
+import { burstEvent, channelTick, fireSpell, jumpTarget, nearest, oneShotBlast } from './effects';
 import { heldBlow } from './blows';
 import { hit, hitOpts, payloadOf, stored } from './payload';
 import { len } from './geom';
@@ -30,7 +30,7 @@ import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { coatRunes, drainShield, heldBindings, energyLoad, segDist, stoneCasts } from './walls';
 import { coatBite } from './wallblow';
 import { dropWard, holdsMagic, opened } from './held';
-import { conjureGuard, grounded } from './guards';
+import { conjureGuard } from './guards';
 import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, TERRAIN, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, type World } from './world';
 
 /** The spell minus its form element: what a Sigil device carries, or what a Shield structure is coated in. */
@@ -644,13 +644,7 @@ function shockAura(w: World, i: number, n: number): void {
   const b = w.bodies;
   for (const friend of [false, true]) {
     const reach = friend ? STRUCT.auraRadius * STRUCT.auraFriendShare : STRUCT.auraRadius;
-    let best = -1, bw = -1, bd = Infinity;
-    for (let t = 0; t < b.kind.length; t++) {
-      if (!alive(w, t) || t === i || (b.team[t] === b.team[i]) !== friend || grounded(w, t) || (friend && b.downed[t])) continue;
-      const d = len(b.x[t] - b.x[i], b.y[t] - b.y[i]);
-      if (d > reach + b.r[t]) continue;
-      if (b.wet[t] > bw || (b.wet[t] === bw && d < bd)) { best = t; bw = b.wet[t]; bd = d; }
-    }
+    const best = jumpTarget(w, b.x[i], b.y[i], reach, [i], b.team[i], false, friend ? 1 : -1);
     if (best < 0) continue;
     const dx = b.x[best] - b.x[i], dy = b.y[best] - b.y[i], d = len(dx, dy);
     w.events.push({ tick: w.clock[0], kind: 'zap', who: i, x: b.x[i], y: b.y[i], x2: b.x[best], y2: b.y[best], look: EL.lightning, text: 'aura' });

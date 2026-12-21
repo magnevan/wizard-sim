@@ -37,7 +37,7 @@ import { EL, N_EL, cancelOpposed, formOf } from './elements';
 import { cellAt, floorDisc, touchFloor } from './surfaces';
 import { hit, hitOpts, type Payload } from './payload';
 import { spawnZone } from './zones';
-import { zap } from './effects';
+import { jumpTarget, zap } from './effects';
 import { inCone, len } from './geom';
 import { addChill, addKnock, applyHit, ignite } from './hit';
 import { cosTurns, sinTurns } from './trig';
@@ -359,12 +359,7 @@ function parryEffect(w: World, i: number, src: number, melee: boolean): void {
     case GUARD.spark: { // discharges a chain arc to the nearest enemies, stunning them
       const done: number[] = [i];
       for (let k = 0; k < ARMS.dischargeJumps; k++) {
-        let best = -1, bd = ARMS.dischargeRange;
-        for (let j = 0; j < b.kind.length; j++) {
-          if (!alive(w, j) || done.includes(j) || b.team[j] === b.team[i]) continue;
-          const d = len(b.x[j] - b.x[i], b.y[j] - b.y[i]) - b.r[j];
-          if (d < bd) { bd = d; best = j; }
-        }
+        const best = jumpTarget(w, b.x[i], b.y[i], ARMS.dischargeRange, done, b.team[i], false, -1);
         if (best < 0) break;
         zap(w, i, best, one(EL.lightning), ARMS.dischargePower);
         done.push(best);

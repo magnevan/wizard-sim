@@ -17,7 +17,7 @@ An order that keeps the game playable on main after each step:
 - [x] **Shield:** general and specific wards; no mirror or turn-back (the parry keeps it); coated fields' coats as ammunition; the charged rock wall; the living hedge.
 - [x] **The spell pass:** Shift+LMB Place and Shift+RMB the burst; damaging auras hit friends (a smaller radius); the plain blade and the plain Mirror buckler; spell shaping as a technique unlocked later. (Built 2026-12-21; its Sigil part is below.)
 - [x] **Water's states:** Ice's impact as physical; steam hiding you from anything that aims (they fire at your last seen spot; melee walks toward it); state changes across casts (Fire on ice leaves water, Fire on a puddle makes steam, Cold through steam makes drizzle).
-- [ ] **Lightning:** jumps prefer the wettest body in reach, then the nearest; its stun interrupts channels.
+- [x] **Lightning:** jumps prefer the wettest body in reach, then the nearest; its stun interrupts channels. (Built 2026-12-21.)
 - [ ] **Teaching:** the tutorial's Shield and Sigil beats, the help panel, the Spell Atlas page on D, `docs/current-state.md`. D's descriptions need the [plain-text pass](../presentation/game-text.md) C got on 2026-12-13: only the 40 lines D shared with C were carried over.
 - [ ] Later, its own idea: world spells ([world-spells](../ideas/world-spells.md)).
 
@@ -28,6 +28,7 @@ An order that keeps the game playable on main after each step:
 - A step that reads wrong in play goes back to the design thread before it's patched around.
 
 ## Done
+- 2026-12-21: Lightning, step 8: every jump (chain, fork, carried chain, lash, Spark ring, aura) uses one picker, the wettest body in reach then the nearest, grounded bodies skipped; a stun already broke a wizard's cast, charge, channel and Siphon and an enemy's wind-up, now pinned by a test. No new numbers. Survive mode hashes re-recorded on purpose (jump targets changed) ([record](../decisions/code/2026-12-21-lightning-d.md)).
 - 2026-12-21: Water's states: Ice's impact is physical (a Cold ward refuses its chill, not its stab; only an Ice coat meets it); Steam hides you from enemies outside it (the Steam veil, a steam cloud you stand in, a Steam-coated field between you), each enemy aiming at the spot it last saw you, giving up on arriving; the Steam veil scalds instead of soaking; Fire on an ice wall leaves a puddle, Fire on a puddle makes steam, Cold through steam makes a drizzle. First-pass numbers in `SURFACE`, `STATUS.veilForget` and `STRUCT.steamAura` ([record](../decisions/code/2026-12-21-water-states.md)). Golden and mode hashes re-recorded (new body arrays).
 
 

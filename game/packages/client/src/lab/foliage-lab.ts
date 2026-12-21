@@ -11,7 +11,7 @@ import { Foliage, FOLIAGE_DEBUG, FOLIAGE_TIME, foliageReady, bed, bush, cascade,
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
 if (q.get('sheet') === '1') {
-  const cv = spriteCanvas(); cv.style.cssText = 'background:#2a4a34;width:1024px;height:1024px;image-rendering:pixelated';
+  const cv = spriteCanvas(); cv.style.cssText = 'background:#2a4a34;width:1024px;image-rendering:pixelated';
   document.body.appendChild(cv); (window as unknown as { __ready: boolean }).__ready = true;
   throw new Error('sheet only');
 }

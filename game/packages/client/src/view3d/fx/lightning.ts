@@ -501,6 +501,8 @@ export class LightningFx {
   streamHops = false;
   auraStandin = () => false;
   orbitalStandin = () => true;
+  /** Whether the turrets' beams count as arriving beams (as spells3d.ts statusView asks). */
+  beamDevices = () => true;
   private readonly blasts = new GeyserWatch();
 
   constructor() {
@@ -576,7 +578,7 @@ export class LightningFx {
       const kind: Kind = shape === 'arc' ? 'chan' : 'snap';
       link = seat ? 0 : link + 1;   // how far down the chain this hop is
       if (seat) whip = lashers.has(e.who);
-      this.add({ tick, kind, turret: !!shot, x: area?.x ?? e.x, y: area?.y ?? e.y, x2, y2, who: e.who, fromStaff: !!seat, n, link, look, carry, ...(whip && link ? { wait: link * WHIP_HOP } : !seat && link === 1 && look === EL.lightning ? { wait: beamsArriving(w).get(e.who) ?? 0 } : {}), seed: kind === 'chan' ? 1000 + hop++ * 37 : tick * 3 + Math.round(x2 * 7 + y2 * 13) });   // a held arc's hops keep their seed from zap to zap, so only the shape clock changes them
+      this.add({ tick, kind, turret: !!shot, x: area?.x ?? e.x, y: area?.y ?? e.y, x2, y2, who: e.who, fromStaff: !!seat, n, link, look, carry, ...(whip && link ? { wait: link * WHIP_HOP } : !seat && !shot && link === 1 && look === EL.lightning ? { wait: beamsArriving(w, this.beamDevices()).get(e.who) ?? 0 } : {}), seed: kind === 'chan' ? 1000 + hop++ * 37 : tick * 3 + Math.round(x2 * 7 + y2 * 13) });   // a held arc's hops keep their seed from zap to zap, so only the shape clock changes them
     }
     this.recs.prune(tick);
   }

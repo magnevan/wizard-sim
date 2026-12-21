@@ -477,7 +477,7 @@ export class View3D implements GameView {
     prof.begin('ground bake'); prof.gpuBegin('ground bake'); this.bakeGround(); prof.gpuEnd(); prof.end();
     loadTiming.add('ground', performance.now() - grounding);
     prof.begin('render'); this.render(); prof.end();
-    prof.begin('hud'); this.hud.draw(w, alpha, now, this.camera, (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y)); prof.end();
+    prof.begin('hud'); this.hud.draw(this.spells.statusView(w, w.clock[0] / 60), alpha, now, this.camera, (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y)); prof.end();
     this.ready = true;
     // the first frame with nothing left to wait for ends the load being timed
     if (!this.busy) { const load = loadTiming.finish(); if (load) console.info(loadLines(load).join('\n')); }

@@ -29,6 +29,7 @@ import { GroundDecal, type HeightAt } from './decal';
 import { GeyserWatch } from './geyser';
 import { caltropPops } from './caltrops-extra';
 import { iceZapWait } from './ice-spikes';
+import { beamsArriving } from './arcane';
 import type { SpellLights } from './lights';
 import type { CarriedLook } from './carried';
 import { FX_U } from './stage';
@@ -52,7 +53,7 @@ type Kind = 'aura' | 'chan' | 'snap' | 'strike' | 'discharge' | 'shock' | 'crawl
 /** The whip Heavy's chain: each hop past the first lash goes off this long (s) after the one before it. */
 const WHIP_HOP = 0.06;
 interface Rec { turret?: boolean; tick: number; kind: Kind; x: number; y: number; x2: number; y2: number; who: number; fromStaff: boolean; n: number; seed: number; link?: number; look: number; carry: number;
-  /** Seconds after its tick that it goes off (a hop off a body an Ice ring struck waits for the spikes: ice-spikes.ts iceZapWait). */
+  /** Seconds after its tick that it goes off (a hop off a body an Ice ring struck waits for the spikes: ice-spikes.ts iceZapWait; a beam's chain jump off its target waits for the beam's line: arcane.ts beamsArriving). */
   wait?: number }
 
 /**
@@ -500,6 +501,8 @@ export class LightningFx {
   streamHops = false;
   auraStandin = () => false;
   orbitalStandin = () => true;
+  /** Whether the turrets' beams count as arriving beams (as spells3d.ts statusView asks). */
+  beamDevices = () => true;
   private readonly blasts = new GeyserWatch();
 
   constructor() {
@@ -575,7 +578,7 @@ export class LightningFx {
       const kind: Kind = shape === 'arc' ? 'chan' : 'snap';
       link = seat ? 0 : link + 1;   // how far down the chain this hop is
       if (seat) whip = lashers.has(e.who);
-      this.add({ tick, kind, turret: !!shot, x: area?.x ?? e.x, y: area?.y ?? e.y, x2, y2, who: e.who, fromStaff: !!seat, n, link, look, carry, ...(whip && link ? { wait: link * WHIP_HOP } : {}), seed: kind === 'chan' ? 1000 + hop++ * 37 : tick * 3 + Math.round(x2 * 7 + y2 * 13) });   // a held arc's hops keep their seed from zap to zap, so only the shape clock changes them
+      this.add({ tick, kind, turret: !!shot, x: area?.x ?? e.x, y: area?.y ?? e.y, x2, y2, who: e.who, fromStaff: !!seat, n, link, look, carry, ...(whip && link ? { wait: link * WHIP_HOP } : !seat && !shot && link === 1 && look === EL.lightning ? { wait: beamsArriving(w, this.beamDevices()).get(e.who) ?? 0 } : {}), seed: kind === 'chan' ? 1000 + hop++ * 37 : tick * 3 + Math.round(x2 * 7 + y2 * 13) });   // a held arc's hops keep their seed from zap to zap, so only the shape clock changes them
     }
     this.recs.prune(tick);
   }

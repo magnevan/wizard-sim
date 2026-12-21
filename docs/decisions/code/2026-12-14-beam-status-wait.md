@@ -26,8 +26,5 @@ topic: 3D view
 **Consequences.**
 - A status that a held body already showed keeps showing. A body that a frame before had something else (a Cold ring's chill) is unaffected.
 - The memory is the frame before, so a seek or a jump of more than 0.25 s starts it empty. A frame drawn mid-way through the hold then shows no new status, which is what a continuous run shows too.
-- The HUD's status marks (`hud-marks.ts`) still read the sim directly: they are information, not the effect.
-- A chain jump's bolt and its target's Shock (Lightning's beam, every `beamModEvery`) aren't held. They come from their own `zap` event and draw together.
-- A new beam look with a travelling front must set `front`.
-
-**Record.** [#50](https://github.com/magnevan/wizard-sim/issues/50); `docs/threads/spell-effects-3d.md`; critiques `docs/reference/spell-critiques/2026-12-01-codex-beam-cold-2.md`, `-lightning-2.md`.
+- The HUD's marks (`hud-marks.ts`: the burn and chill bars) draw from the same `statusView(w, t)`, so they show up as the beam's line arrives, not before (#156). A hit's damage number still comes with the hit event.
+- A Lightning beam's chain jump (every `beamModEvery`) waits too (#155): `fx/lightning.ts` starts the hop's bolt after the time `beamsArriving` gives its first target, and `StatusHold` holds the second body's statuses for the same time (it learns the body from the `zap` event's end point, so a frame that drew several sim steps may miss it). A held arc's hops and other zaps come from their own event and draw together.

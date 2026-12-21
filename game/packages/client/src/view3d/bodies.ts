@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { ARCH, EL, KIND, MAX_BODIES, type World } from '@wizard-sim/sim';
 import type { RigKind, RigState } from '../art/rig-state';
-import { castPoint, fxTime, instance, litLook, liveMeta, liveNow, model, pose, scopedKey, stringOf, type Inst, type LivePose, type Model } from '../art/model-pose';
+import { castPoint, fxTime, instance, litLook, liveMeta, liveNow, model, pose, scopedKey, stringOf, type Inst, type LivePose, type Model, modelReady } from '../art/model-pose';
 import { livePose, statusTint } from '../art/live-pose';
 import { BodyTrack, modelOf, type Fallen } from './bodies-track';
 import type { BodyFx } from './fx/infusion';
@@ -66,12 +66,33 @@ export class Bodies3D {
   private standGeo = new THREE.CapsuleGeometry(0.5, 1, 4, 12);
   private standMats = new Set<THREE.MeshStandardMaterial>();
   private scale: number;
+  /**
+   * A wizard with every part showing: each weapon and guard, which a wizard carries hidden until it is conjured. Drawn
+   * behind the loading screen, so their shaders are built there and not in the frame of the first conjure. Never worn:
+   * disposing its materials would free the programs. why: code/2026-12-21-wardrobe-warmup
+   */
+  private wardrobe: Inst | null = null;
 
   constructor(parent: THREE.Object3D, opts: { scale?: number } = {}) {
     this.scale = opts.scale ?? BODY_SCALE;
     this.group.name = 'bodies';
     parent.add(this.group);
     this.track.onFall = (f) => this.onFall(f);
+  }
+
+  /** Makes the wardrobe, once the wizard's model has loaded. */
+  async loadWardrobe(): Promise<void> {
+    if (this.wardrobe || !(await modelReady('wizard'))) return;
+    const inst = this.copyOf('wizard');
+    inst?.root.traverse((o) => { o.visible = true; });
+    this.wardrobe ??= inst;
+  }
+
+  /** Puts the wardrobe in the scene (while the loading screen covers it) or takes it out. */
+  showWardrobe(on: boolean): void {
+    const root = this.wardrobe?.root;
+    if (!root) return;
+    if (on) this.group.add(root); else root.removeFromParent();
   }
 
   /** Call right before each shown sim step (interpolation runs from these positions). */
@@ -135,6 +156,8 @@ export class Bodies3D {
 
   /** Frees what this made (its materials, the stand-ins) and takes it out of the scene. */
   dispose(): void {
+    // (in the group, so what it made is freed below with the rest)
+    this.showWardrobe(true);
     this.group.removeFromParent();
     const done = new Set<THREE.Material>();
     this.group.traverse((o) => {
@@ -148,7 +171,7 @@ export class Bodies3D {
     skins(this.group);
     for (const pool of this.spare.values()) for (const inst of pool) skins(inst.root);
     // a bow's string, shaft and head are made for each copy (model-pose.ts instance) and hang outside its tree
-    const insts = [...this.shown.map((s) => s?.inst), ...this.falls.map((f) => f.shown.inst), ...[...this.spare.values()].flat()];
+    const insts = [...this.shown.map((s) => s?.inst), ...this.falls.map((f) => f.shown.inst), ...[...this.spare.values()].flat(), this.wardrobe];
     for (const inst of new Set(insts)) for (const p of inst?.bow?.parts ?? []) { p.geometry.dispose(); if (!done.has(p.material as THREE.Material)) { done.add(p.material as THREE.Material); (p.material as THREE.Material).dispose(); } }
     for (const mat of this.standMats) mat.dispose();
     this.standGeo.dispose();

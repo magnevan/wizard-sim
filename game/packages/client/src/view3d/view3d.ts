@@ -284,7 +284,7 @@ export class View3D implements GameView {
     this.fader.dispose();
     (this as { fader: Fader }).fader = new Fader([]);
     try {
-      await Promise.all([this.kit.load(scene, this.opts.art !== false), this.spellsLoaded ??= this.spells.load()]);
+      await Promise.all([this.kit.load(scene, this.opts.art !== false), this.spellsLoaded ??= this.spells.load(), this.bodies.loadWardrobe()]);
       const { fetch, build, batch } = this.kit.timings;
       loadTiming.add('fetch', fetch); loadTiming.add('build', build); loadTiming.add('batch', batch);
       // (a task each, so the page answers between them: slices.ts)
@@ -298,6 +298,7 @@ export class View3D implements GameView {
       (this as { fader: Fader }).fader = new Fader(this.kit.occluders);
       this.ground.invalidate();
       this.fader.enabled = enabled;
+      this.bodies.showWardrobe(true);
       this.spells.stage.rewarm();
       loadTiming.add('bake', performance.now() - baking);
     } finally { if (this.loading === scene) this.loading = ''; }
@@ -490,6 +491,8 @@ export class View3D implements GameView {
     const grounding = performance.now();
     prof.begin('ground bake'); prof.gpuBegin('ground bake'); this.bakeGround(); prof.gpuEnd(); prof.end();
     loadTiming.add('ground', performance.now() - grounding);
+    // the loading screen is about to go: the wardrobe (bodies.ts) leaves before the first frame anyone sees
+    if (!this.busy) this.bodies.showWardrobe(false);
     prof.begin('render'); this.render(); prof.end();
     prof.begin('hud'); this.hud.draw(this.spells.statusView(w, w.clock[0] / 60), alpha, now, this.camera, (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y)); prof.end();
     this.ready = true;

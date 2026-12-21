@@ -162,7 +162,8 @@ function owing(w: World, i: number): boolean {
  */
 function stylePays(w: World, i: number, spec: SpellSpec): boolean {
   if (spec.form === EL.shield) return w.seats.conc[i] > (spec.shape === 'blink' ? CASTING.blinkCost : STRUCT.reserve);
-  if (spec.form === EL.sigil) return !needsBinding(w, i, spec) || freeBindings(w, i) >= 1;
+  // an aura on an ally (Haste included) is held by the ally, so it's their Binding that must be free
+  if (spec.form === EL.sigil) { const on = spec.shape === 'aura' ? selfTarget(w, i) : i; return !needsBinding(w, on, spec) || freeBindings(w, on) >= 1; }
   return true;
 }
 

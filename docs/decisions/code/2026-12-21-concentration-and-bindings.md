@@ -27,3 +27,7 @@ The rates: one old Shield rune is 25 Concentration, so `idleDrain`, `absorbPerHp
 - An aura cast on an ally is held by the ally (their `aura` is what is counted), as the Sigil rune was before; the caster's own check looks at the caster's aura. Guards, rock and ice walls hold no Binding yet.
 - Rejected: a stored per-slot "holding what" table. It would need every end of a thing to clear its slot. The HUD gets the slots from `bindingSlots`, which derives them.
 - The balance harnesses stopped counting Sigil and Shield as runes (`tools/scaling.balance.ts`, `tools/weapon-dps.ts`), so per-rune figures and weapon uptime moved: a spent weapon's Binding takes 4 s to return.
+
+Known gap (review of PR 368): Bindings are counted from what stands, so if one creation ends and another is made on the same tick, the count doesn't change and that Binding skips its cooldown. It is rare and only saves a cooldown; storing each creation's Binding would close it if it ever matters.
+
+An aura cast on an ally (Haste included) is held by the ally: it needs one of the ally's free Bindings, not the caster's (`cast.ts` `stylePays`).

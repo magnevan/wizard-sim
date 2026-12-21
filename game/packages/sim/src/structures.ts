@@ -252,7 +252,7 @@ export function needsBinding(w: World, seat: number, spec: SpellSpec): boolean {
     case 'orbitals': for (let k = 0; k < MAX_DEVICES; k++) if (dv.type[k] === DEVICE.orbital && dv.owner[k] === seat) return false; return true;
     case 'motes': return s.motes[seat] <= 0;
     case 'wand': case 'weapon': return !s.weapon[seat] && !s.wand[seat];
-    case 'aura': return s.aura[seat] <= 0; // an ally's Haste is held by the ally (their aura); the caster's own check is its own
+    case 'aura': return s.aura[seat] <= 0; // pass the seat that will hold it: an aura cast on an ally is the ally's (cast.ts stylePays)
     default: return false;
   }
 }

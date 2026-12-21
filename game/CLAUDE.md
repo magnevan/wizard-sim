@@ -1,6 +1,6 @@
 # game/ (guidance for Claude)
 
-Read `game/README.md` first: commands, layout and the determinism rules. Rules for one area live beside it and load when you work there: `packages/sim/CLAUDE.md` (sim, rules, rooms), `packages/client/src/net/CLAUDE.md`, `packages/client/src/art/CLAUDE.md`, `packages/client/src/view3d/fx/CLAUDE.md` (effects).
+Read `game/README.md` first: commands, layout and the determinism rules. Rules for one area live beside it and load when you work there: `packages/sim/CLAUDE.md` (sim, rules, rooms), `packages/client/src/net/CLAUDE.md`, `packages/client/src/art/CLAUDE.md`, `packages/client/src/view3d/fx/CLAUDE.md` (effects), `packages/client/src/world/CLAUDE.md` (the world renderer and map pipeline: kit scenes, buildings, ground, foliage).
 
 - **Checks before calling a change done**, run from `game/`:
   - Anything: `npm run check`.

@@ -1,9 +1,24 @@
 import { socketHeight, turretDry, turretZap } from './turret';
 import { DEVICE, EL, EV, MAX_DEVICES, N_EL, STRUCT, T, glyphRadiusOf, type World } from '@wizard-sim/sim';
 import { sigilKnobs as K } from './knobs3d';
+import { elementalWisp } from './sigil-elements';
 import { hash, type V3 } from './math';
 import type { Batch, RGB } from './standins-batch';
 import type { Pal } from './standins';
+
+// Engravings in local floor coordinates. The plain snare has a forked binding mark.
+const marks: Record<number, [number, number][][]> = {
+  [EL.sigil]: [[[-0.76, -0.63], [0, 0], [0.76, -0.63]], [[0, -1], [0, 1]], [[-0.53, 0.34], [0.53, 0.34]]],
+  [EL.lightning]: [[[0.46, -1], [-0.58, 0.11], [0.57, -0.11], [-0.44, 1]]],
+  [EL.fire]: [[[-0.87, 0.64], [0, -1], [0.87, 0.64], [-0.87, 0.64]], [[0, 0], [0, 1]]],
+  [EL.earth]: [[[-0.88, -0.58], [0, 1], [0.88, -0.58], [-0.88, -0.58]], [[-0.86, 0.04], [0.86, 0.04]]],
+  [EL.cold]: [[[0, -1], [0, 1]], [[-0.84, -0.5], [0.84, 0.5]], [[-0.84, 0.5], [0.84, -0.5]]],
+  [EL.ice]: [[[0, -1], [0, 1]], [[-0.68, -0.54], [0, 0.1], [0.68, -0.54]], [[-0.68, 0.08], [0, 0.72], [0.68, 0.08]]],
+  [EL.water]: [[[-0.9, -0.54], [-0.35, -0.2], [0.35, -0.54], [0.9, -0.2]], [[-0.9, 0.18], [-0.35, 0.52], [0.35, 0.18], [0.9, 0.52]]],
+  [EL.life]: [[[0, -0.95], [0, 1]], [[-0.77, -0.47], [0, 0.28], [0.77, -0.47]], [[-0.5, 0.8], [0.5, 0.8]]],
+  [EL.arcane]: [[[0.24, -1], [-0.26, 1]], [[-0.82, -0.1], [-0.37, -0.58], [0.43, 0.51], [0.89, 0.02]]],
+  [EL.steam]: [[[-0.55, 0.75], [-0.23, 0.03], [-0.52, -0.72]], [[0.25, 0.75], [0.57, 0.03], [0.28, -0.72]]],
+};
 
 const FADE_TICKS = 18;
 const POWER = { ready: 0, dryChannel: 1, dryIdle: 2 } as const;
@@ -44,6 +59,7 @@ interface Device {
   x2: number;
   y2: number;
   palette: Pal;
+  lead: number;
   end: number;
   triggered: boolean;
   radius: number;
@@ -97,16 +113,15 @@ export class Sigil {
       const has = (id: number) => v.els[k * N_EL + id - 1];
       // Snapshot the payload for the dismissal fade, even if the slot is reused.
       const elements = [];
-      if (type === DEVICE.turret) {
-        const pairs = Math.min(has(EL.water), has(EL.fire));
-        for (let id = 1; id <= N_EL; id++) {
-          if (id === EL.sigil) continue;
-          const paired = id === EL.water || id === EL.fire ? pairs : 0;
-          if (has(id) > paired || (id === EL.steam && pairs)) {
-            elements.push({ id, pal: id === EL.steam ? steam : palette(id) });
-          }
+      const pairs = Math.min(has(EL.water), has(EL.fire));
+      for (let id = 1; id <= N_EL; id++) {
+        if (id === EL.sigil) continue;
+        const paired = id === EL.water || id === EL.fire ? pairs : 0;
+        if (has(id) > paired || (id === EL.steam && pairs)) {
+          elements.push({ id, pal: id === EL.steam ? steam : palette(id) });
         }
       }
+      const lead = pairs ? EL.steam : v.look[k] || EL.sigil;
       this.records.push({
         elements,
         slot: k,
@@ -117,7 +132,8 @@ export class Sigil {
         y: v.y[k],
         x2: v.x2[k],
         y2: v.y2[k],
-        palette: has(EL.water) && has(EL.fire) ? steam : palette(v.look[k] || EL.sigil),
+        lead,
+        palette: lead === EL.steam ? steam : palette(lead),
         end: Infinity,
         triggered: false,
         radius: glyphRadiusOf(w, v.owner[k]),
@@ -251,45 +267,51 @@ class Chalk {
     }
   }
 
-  // Broad colour in the terrain plane, with sparks rising out of the hot patches.
-  ember(d: Device, x: number, y: number, size: number, time: number, seed: number): void {
-    const B = this.B, pal = d.palette;
-    const f = (time * (0.7 + hash(seed) * 0.6) + hash(seed + 37)) % 1;
-    const heat = Math.sin(f * Math.PI);
-    const power = this.fade * (0.45 + 0.55 * heat);
-    B.ring(B.glowBuf, x, y, 0, size, lit(pal.mid), power, pal.deep, 0);
+  seal(d: Device, x: number, y: number, r: number, draw: number, time: number): void {
+    const B = this.B, pal = d.palette, power = this.fade * ease(draw * 3);
+    if (!power) return;
+    const light = lit(pal.light, 1.6);
+    // A dark cut below each luminous inlay keeps the stone visible through the seal.
+    B.ring(B.tintBuf, x, y, 0, r * 1.24, ink, power * 0.61, pal.deep, 0);
+    B.ring(B.tintBuf, x, y, r * 0.62, r * 0.92, pal.deep, power * 0.42, ink, power * 0.68);
+    B.ring(B.tintBuf, x, y, r * 0.92, r * 1.12, ink, power * 0.68, pal.deep, 0);
+    B.ring(B.glowBuf, x, y, 0, r * 0.88, lit(pal.mid), power * (0.41 + 0.11 * Math.sin(time * 4)), pal.deep, 0);
+    for (let i = 0; i < 6; i++) {
+      const a = i * tau / 6, b = a + tau / 6;
+      const f = ease(draw * 7 - i);
+      if (!f) continue;
+      B.circle(B.glowBuf, x, y, r * 0.92, r * 0.055, light, power * 0.8, a + 0.1, a + 0.1 + f * (b - a - 0.2));
+      B.circle(B.glowBuf, x, y, r * 0.67, r * 0.043, lit(pal.mid, 2), power, a, a + f * (b - a));
+      const dx = r * Math.cos(a), dy = r * Math.sin(a);
+      B.strip(B.glowBuf, x + dx * 0.7, y + dy * 0.7, x + dx * 1.09, y + dy * 1.09, r * 0.16, light, f * power, pal.mid, power * f, 0);
+      if (i % 2 === 0) this.accent(d, x + dx, y + dy, r * 0.28, time, i / 2, f);
+    }
+    const charge = power * ease((draw - 0.45) / 0.55);
+    if (!charge) return;
+    const scale = r * 0.52;
+    for (const path of marks[d.lead] ?? marks[EL.sigil]) {
+      for (let j = 1; j < path.length; j++) {
+        const [u, v] = path[j - 1], [s, t] = path[j];
+        B.strip(B.glowBuf, x + u * scale, y + v * scale, x + s * scale, y + t * scale,
+          r * 0.11, light, charge, light, charge, r * (j === path.length - 1 ? 0.055 : 0.11));
+      }
+    }
+  }
+
+  accent(d: Device, x: number, y: number, size: number, time: number, index: number, f: number): void {
+    const element = d.elements.length ? d.elements[index % d.elements.length] : undefined;
+    const pal = element?.pal ?? d.palette;
+    const power = this.fade * f;
     const p = this.floor(x, y);
-    p[0] += 0.16 * f * Math.sin(time * 4 + seed);
-    p[1] += f * (0.18 + 0.42 * hash(seed + 15));
-    B.blob(B.glowBuf, ...p, size * 0.48, lit(pal.mid), power * heat * 0.48);
-    B.blob(B.glowBuf, ...p, 0.032 + 0.028 * hash(seed + 11), lit(pal.light, 2), this.fade * heat ** 3);
+    p[1] += size * 0.48;
+    this.B.ring(this.B.glowBuf, x, y, 0, size * 2, lit(pal.mid), power, pal.deep, 0);
+    if (element) elementalWisp(this.B, p, element.id, size, time + index * 0.71, power * K.uKBrightness.v);
+    else this.node(p, size * 0.44, lilac, f);
   }
 
   pool(d: Device, radius: number, draw: number, time: number): void {
-    const { x, y, palette: pal } = d, B = this.B;
-    const r = radius * ease(draw);
-    if (r > 0) {
-      B.ring(B.tintBuf, x, y, 0, r * 0.78, ink, 0.85 * this.fade, pal.deep, 0.62 * this.fade);
-      B.ring(B.tintBuf, x, y, r * 0.78, r * 1.19, pal.deep, 0.62 * this.fade, pal.mid, 0);
-      for (let i = 0; i < 19; i++) {
-        const seed = i + d.slot * 19;
-        const angle = i * tau / 19 + 0.12 * Math.sin(time * 2 + seed);
-        const reach = r * (0.29 + 0.67 * Math.sqrt(hash(seed)));
-        this.ember(d, x + reach * Math.cos(angle), y + reach * Math.sin(angle),
-          r * (0.23 + 0.32 * hash(seed + 7)), time, seed);
-      }
-      if (draw === 1) this.heart(d, x, y, time);
-    }
-    if (this.spring) this.flash(x, y, radius);
-  }
-
-  heart(d: Device, x: number, y: number, time: number): void {
-    const B = this.B, pal = d.palette;
-    const pulse = 0.46 + 0.06 * Math.sin(time * 5 + d.slot);
-    B.ring(B.glowBuf, x, y, 0, pulse, lit(pal.mid, 2), this.fade, pal.mid, 0);
-    const p = this.floor(x, y);
-    p[1] += 0.09;
-    B.blob(B.glowBuf, ...p, 0.13, lit(pal.light, 3), this.fade);
+    this.seal(d, d.x, d.y, radius, draw, time);
+    if (this.spring) this.flash(d.x, d.y, radius);
   }
 
   flash(x: number, y: number, radius: number): void {
@@ -340,16 +362,30 @@ class Chalk {
   chord(d: Device, draw: number, time: number): void {
     const B = this.B, dx = d.x2 - d.x, dy = d.y2 - d.y;
     const len = Math.hypot(dx, dy) || 1;
-    const n = Math.ceil(len / 0.22);
+    const n = Math.max(2, 2 * Math.round(len / 1.7));
+    const power = this.fade * ease(draw * 4);
+    // Leave the centre clear for the inscription, even on a short drag.
+    const gap = Math.min(0.5, 0.45 / len);
+    const segment = (start: number, end: number) => {
+      if (draw <= start) return;
+      const ax = d.x + dx * start, ay = d.y + dy * start;
+      const bx = d.x + dx * Math.min(draw, end), by = d.y + dy * Math.min(draw, end);
+      B.strip(B.tintBuf, ax, ay, bx, by, 0.28, d.palette.deep, power * 0.46);
+      B.strip(B.glowBuf, ax, ay, bx, by, 0.058, lit(d.palette.mid, 2), power);
+    };
+    segment(0, 0.5 - gap);
+    segment(0.5 + gap, 1);
     for (let i = 0; i <= n * draw; i++) {
-      const f = i / n, seed = i + d.slot * 31;
-      const x = d.x + dx * f, y = d.y + dy * f;
-      const drift = (hash(seed) - 0.5) * 0.42;
-      B.ring(B.tintBuf, x, y, 0, 0.54, d.palette.deep, 0.5 * this.fade, ink, 0);
-      this.ember(d, x - drift * dy / len, y + drift * dx / len, 0.42, time, seed);
+      const f = i / n, px = d.x + dx * f, py = d.y + dy * f;
+      const reveal = ease((draw - f) * n + draw);
+      if (i === n / 2) this.seal(d, px, py, 0.5, reveal, time);
+      else {
+        B.strip(B.glowBuf, px - dy / len * 0.28, py + dx / len * 0.28,
+          px + dy / len * 0.28, py - dx / len * 0.28, 0.074, lit(d.palette.light), power * reveal);
+        this.accent(d, px, py, 0.21, time, i, reveal);
+      }
     }
-    if (draw === 1) this.heart(d, d.x + dx / 2, d.y + dy / 2, time);
-    else this.node(this.floor(d.x + draw * dx, d.y + draw * dy), 0.13);
+    if (draw < 1) this.node(this.floor(d.x + dx * draw, d.y + dy * draw), 0.13);
     if (this.spring) for (const f of [0, 0.5, 1]) this.flash(d.x + dx * f, d.y + dy * f, 0.48);
   }
 

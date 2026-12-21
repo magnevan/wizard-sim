@@ -13,6 +13,7 @@ import { orbitKnobs as K } from './knobs3d';
 import { devicePayload, steamCore } from './device-events';
 import type { Batch, RGB } from './standins-batch';
 import type { Pal } from './standins';
+import { elementalWisp, cores } from './sigil-elements';
 import { TickList } from './tick-list';
 
 type Point = [number, number, number];
@@ -29,69 +30,21 @@ function offset(B: Batch, [x, h, z]: Point, u: number, v: number): Point {
   return [x + r.x * u + s.x * v, h + r.y * u + s.y * v, z + r.z * u + s.z * v];
 }
 
-// A saturated rim holds the colour on pale paving. The HDR centre stays visible at a few pixels.
-const STEAM = -1;
-const cores: Record<number, [RGB, RGB]> = {
-  [EL.lightning]: [
-    [1, 0.35, 0.002],
-    [6, 5, 1.35],
-  ],
-  [EL.fire]: [
-    [1, 0.055, 0.002],
-    [4, 1.1, 0.045],
-  ],
-  [EL.cold]: [
-    [0.024, 0.44, 1.4],
-    [1.25, 3.2, 5],
-  ],
-  [EL.ice]: [
-    [0.01, 0.65, 0.85],
-    [1.4, 4, 4],
-  ],
-  [EL.water]: [
-    [0.003, 0.055, 1.15],
-    [0.05, 0.88, 4],
-  ],
-  [EL.arcane]: [
-    [1, 0.002, 0.45],
-    [5, 1.45, 3.8],
-  ],
-  [EL.earth]: [
-    [0.37, 0.092, 0.012],
-    [2.1, 0.93, 0.12],
-  ],
-  [EL.life]: [
-    [0.007, 0.66, 0.08],
-    [0.5, 3, 0.45],
-  ],
-  [STEAM]: [
-    [0.54, 0.54, 0.64],
-    [3, 3, 3],
-  ],
-};
 function orb(B: Batch, p: Point, size: number, el: number, light: number, t: number) {
-  const at = (u: number, v: number) => offset(B, p, u * size, v * size);
-  const [rim, hot] = cores[el] ?? cores[STEAM];
-  const breath = 1 + 0.09 * Math.sin(8 * t);
-  B.blob(B.tintBuf, ...p, 0.22 * size, rim, unit(light), 0.32);
-  B.blob(B.glowBuf, ...p, 0.48 * size * breath, rim, 0.56 * light);
-  B.blob(B.glowBuf, ...p, 0.15 * size * breath, hot, light, 0.16);
-  B.blob(B.glowBuf, ...at(-0.025, 0.032), 0.066 * size, lilac, light);
-  // Loose sparks drift away from each core without tracing its path.
-  for (let i = 0; i < 6; i++) {
-    const f = (t * (1.2 + i * 0.14) + i * 0.38) % 1;
-    const a = i * 2.4 + f;
-    const rise = el === EL.fire || el === STEAM ? 0.42 : el === EL.water ? -0.35 : 0;
-    const q = at(0.36 * f * Math.cos(a), f * (rise + 0.25 * Math.sin(a)));
-    B.blob(B.glowBuf, ...q, size * (0.055 - 0.03 * f), hot, light * Math.sin(Math.PI * f));
+  const [rim, hot] = cores[el] ?? cores[EL.steam];
+  if (el === EL.arcane) {
+    elementalWisp(B, p, el, 0.29 * size, t, light);
+    return;
   }
-  if (el === EL.lightning) {
-    for (let i = 0; i < 5; i++) {
-      const a = (i * TAU) / 5 + 0.47 * Math.sin(Math.floor(t * 28) * 7 + i * 17);
-      const ray = (u: number, v: number) => at(Math.cos(a) * u - Math.sin(a) * v, Math.sin(a) * u + Math.cos(a) * v);
-      B.ribbon(B.glowBuf, [p, ray(0.135, 0.048), ray(0.144, -0.023), ray(0.274, 0.047)], 0.043, hot, light, hot, light, 0.014);
-    }
+  const electric = el === EL.lightning;
+  const breath = size * (1 + 0.07 * Math.sin(8 * t));
+  B.blob(B.tintBuf, ...p, 0.24 * breath, rim, unit(light), 0.32);
+  B.blob(B.glowBuf, ...p, 0.5 * breath, rim, 0.48 * light);
+  if (el !== EL.earth) {
+    B.blob(B.glowBuf, ...p, (electric ? 0.135 : 0.15) * breath, hot, light, 0.16);
+    B.blob(B.glowBuf, ...offset(B, p, -0.035 * size, 0.045 * size), 0.06 * size, lilac, light);
   }
+  elementalWisp(B, p, el, 0.29 * size, t, light);
 }
 
 interface Strike {
@@ -127,7 +80,7 @@ export class SigilOrbit {
           z: e.y,
           x2: e.x2 ?? e.x,
           z2: e.y2 ?? e.y,
-          el: devicePayload(e)?.scald ? STEAM : (e.look ?? EL.lightning),
+          el: devicePayload(e)?.scald ? EL.steam : (e.look ?? EL.lightning),
         });
       }
     if (tick % 30 === 0) {
@@ -146,13 +99,16 @@ export class SigilOrbit {
       if (owner < 0 || !w.bodies.kind[owner]) continue;
       const [x, z] = at(owner),
         h = B.ground(x, z) + H;
-      const el = steamCore(w, k) ? STEAM : d.look[k];
+      const el = steamCore(w, k) ? EL.steam : d.look[k];
       for (let p = 0; p < d.charges[k]; p++) {
         const angle = orbitAngle(w, k, p) * TAU,
           size = unit((age - 0.08 - (0.14 * p) / d.charges[k]) / 0.15);
         if (size > 0) {
-          const center = polar(x, h + 0.07 * Math.sin(t * 4 + p), z, R, angle);
-          orb(B, center, size, el, light, t + p);
+          // A slowly tipping plane and a second swell keep the projected path
+          // irregular without moving the core off its simulated strike position.
+          const lift = 0.32 * Math.sin(angle - 0.67 * t) + 0.15 * Math.sin(2 * angle + 0.83 * t);
+          const center = polar(x, h + lift, z, R, angle);
+          orb(B, center, size, el, light, t + p + k * 0.73);
         }
       }
     }

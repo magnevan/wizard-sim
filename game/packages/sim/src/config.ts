@@ -494,7 +494,7 @@ export const STRUCT = {
   /** A glyph goes off as its Place spell at this power: the trap earns a little for its delay and the Binding it holds until then. */
   glyphPower: 1.25,
   /** Orbitals: ring radius, turns a second, and how far from an orb (to the enemy's edge) it strikes: 1.6 u, so a foe is struck as it closes to about 3 u of you, not when it walks into the orb. */
-  orbitRadius: 1.3, orbitSpeed: 0.5, orbitStrike: 1.6,
+  orbitRadius: 1.3, orbitSpeed: 0.38, orbitStrike: 1.6,
   /** All the orbs one orbital cast makes strike this many times its spell between them (Discharge's 1.6); your ring holds at most orbitMax orbs, and holds one Binding. */
   orbitPower: 1.6, orbitMax: 4, // what one full cast (Sigil + 4) makes: feeding the ring refills it, it never banks more than a cast could
   auraTime: 12, auraRadius: 2.5,

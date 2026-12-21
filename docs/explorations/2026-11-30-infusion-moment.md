@@ -7,7 +7,7 @@ Review page: [Infusion Moment](https://claude.ai/artifact/XCW1GNdL6dqsjtQKEDrmLa
 ## Where it's needed
 
 - **The infirmary** ([thread](../threads/infirmary-kit.md)): cutting the well free gives you Life, your first element. The well is the source. Nothing is attacking, so the moment can take its time.
-- **The battery** ([current state](../current-state.md#rooms)): the well runs dry and every seat is infused with one Fire rune of its own; goblins come through the gate right after. Today only the HUD rune flashes (`client/src/hud.ts`, `unlockAt`).
+- **The battery** ([current state](../current-state/rooms.md)): the well runs dry and every seat is infused with one Fire rune of its own; goblins come through the gate right after. Today only the HUD rune flashes (`client/src/hud.ts`, `unlockAt`).
 - **Later, power-ups** (Survive's between waves): the same move at about half the force.
 
 ## The player experience

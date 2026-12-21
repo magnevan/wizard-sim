@@ -50,7 +50,7 @@ const COL = {
   dim: '#6a6484', off: '#4a4560', gold: '#ffd860', warn: '#e6c36a', bad: '#ff6a6a', good: '#8ee070',
 } as const;
 
-/** The key reference (docs/current-state.md, Controls; gamepad.ts). Header rows have no key. */
+/** The key reference (docs/current-state/controls.md; gamepad.ts). Header rows have no key. */
 const CONTROLS: [string, string][] = [
   ['', 'Runes'],
   ['Q W E R', 'Water Life Shield Cold'],

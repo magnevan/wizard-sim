@@ -22,7 +22,7 @@ In Magicka multiplayer you die and get revived constantly; single player allows 
 
 ## In the build
 
-Any wizard can Rally an ally mid-wave in Survive. Taking a hit drains progress. See [Current state](../current-state.md#rooms) for the full rule.
+Any wizard can Rally an ally mid-wave in Survive. Taking a hit drains progress. See [Current state](../current-state/rooms.md) for the full rule.
 
 ## Open questions
 

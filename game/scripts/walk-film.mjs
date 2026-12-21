@@ -8,7 +8,7 @@
 // --mood names the scene's hour (world/mood.ts), day without it. --room opening films the one world of built places instead (the same coordinates; loaded by its shot opening-start).
 // Fewer frames: --only names walks, --frames picks frames of each by number (3,7-9), --at films only the given sim points
 // (x,y facing deg, 0 = +x, 90 = +y; default 0), as at-<n>.png.
-// Faster (game/README.md, Renders, says when each fits):
+// Faster (game/docs/renders.md, says when each fits):
 //   --warm   sends the job to this worktree's warm render server (scripts/render-server.mjs), starting it in the background
 //            if it isn't running: the first run loads the room as usual, later ones skip the load. The call blocks until
 //            the frames are written.

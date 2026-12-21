@@ -20,7 +20,7 @@ The opening is a chain of eight stops, Life first; the yard and the battery are 
 > [!in-review] Dirt and earth, round 1
 > Bare ground in the infirmary: worked fields with headlands, worn paths and patches, verges, the beach meeting the sea. [Dirt and Earth](https://claude.ai/artifact/3ZeWibzLq69nqqWPeQvAyh): mark each frame and answer the three questions ([thread](threads/dirt-look.md), [record](explorations/2026-11-29-dirt.md)).
 
-[The Morning Everything Breaks](https://claude.ai/artifact/9DwUCZHa8ibckf2vWiFews) · [Opening Segment review](https://claude.ai/artifact/22rU6WpjmMRHrToc5YbiPi) · [Saved marks](archive/claude-review-feedback-2026-11-16.md#opening-segment) · [Playable battery](current-state.md#rooms)
+[The Morning Everything Breaks](https://claude.ai/artifact/9DwUCZHa8ibckf2vWiFews) · [Opening Segment review](https://claude.ai/artifact/22rU6WpjmMRHrToc5YbiPi) · [Saved marks](archive/claude-review-feedback-2026-11-16.md#opening-segment) · [Playable battery](current-state/rooms.md)
 
 ## The port to 3D
 

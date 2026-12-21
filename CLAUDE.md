@@ -30,6 +30,8 @@ Start at `docs/start-here.md`. Implemented controls, rules, rooms and netcode: `
 
 **PRs:** the user's standing rule: an agent that opens a PR gets a fresh-eyes review (a reviewer that didn't write the code), fixes what it finds and merges once CI is green, without asking the user again. Deploying to the public page is covered: it has no players yet. A PR that changes how the game looks also passes a look check first: game-camera stills, zoomed in, judged by the map lead when one is running, else by a visual reviewer (stills only) beside the code reviewer. The reviewer's findings, and what was fixed, go on the PR as one short comment, so the review can be read later. Generated files are collapsed in GitHub's diff (`.gitattributes`), so review the hand-written change. why: design/2026-12-15-merge-on-green
 
+**Merging main:** generated files (rooms, kit scene JSON, stone layouts, `rooms.gen.ts`, the decisions index; `merge=generated` in `.gitattributes`) don't conflict once the driver is registered in your clone (`node tools/merge-generated.mjs --install`, once): the merge keeps this branch's copy. Then run `node tools/regen.mjs` (about 5 min; `--scenes a,b` or `--docs` for less) and commit what it rebuilt. Never hand-merge a generated file. why: code/2026-12-21-regen-after-merge
+
 **Docs:** keep them current as you work (`docs/maintaining-the-vault.md`).
 - A design decision: update its owning note and write its record in `docs/decisions/design/`. A non-obvious code choice (trade-off, constraint, rejected alternative): its record in `docs/decisions/code/`, same commit. Rejected ideas keep their rationale in the exploration or record.
 - `docs/work-in-progress.md` lists only reviews the user is doing now.

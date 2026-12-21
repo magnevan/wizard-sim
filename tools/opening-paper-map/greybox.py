@@ -132,7 +132,9 @@ ROADS = [
     [(165, -104), (140, -78), (124, -58), cEdge],                                                             # E: the cistern to the main gate
     [(-95, -47), west_end, (-152, -36)], [west_end, (-150, -58), (-156, -66)],                                # the harbor road, the west road
 ]
-SHORE_ROADS = [[(260, -48), (260, -20)], [(363, 55), (388, 22), (390, -48)]]
+# the infirmary road runs out of its place's east edge (x 364) at y 56: the shore road starts a cap inside it so the two overlap, then
+# runs level a few cells, then climbs at exactly 45 degrees (a 20 u run for a 20 u rise) to the cliff foot: any other angle steps on the 2 u lattice
+SHORE_ROADS = [[(260, -48), (260, -20)], [(360, 56), (372, 56), (392, 36), (390, -48)]]
 for r in ROADS: line('R', r, 4, only='A')
 
 
@@ -143,6 +145,8 @@ fillet(grid, 'R', 3, 'A')  # rounded junctions, no sliver islands between road l
 for r in SHORE_ROADS: line('r', r, 4, only='E')
 # flights' heads and feet need one terrace each: a road pad above, the lower ground cut in below
 rect('R', -6, -150, 6, -134); rect('r', 254, -48, 266, -10)
+# the north road runs on into the court's own road piece: the court stand-in (painted above) took the row between them
+rect('R', -2, -82, 4, -79)
 # walk A's way down the cliff to the infirmary: a hairpin of two ramps (1 in 5), east from the road's pad down to a ledge
 # at half height, and back west under it to the shore road (the objects r-infirmary-1 and -2)
 rect('R', 254, -62, 266, -54); rect('l', 268, -58, 306, -54); rect('l', 306, -58, 314, -48); rect('r', 254, -52, 304, -48)
@@ -323,7 +327,7 @@ objects = [
     {'kind': 'vignette', 'id': 'lamp-junction-w', 'piece': 'dress.lamp', 'at': [cx(112), cy(-44.2)], 'front': 'N', 'name': "a lamp at walk A's junction with the cistern road, west"},
     {'kind': 'vignette', 'id': 'lamp-junction-e', 'piece': 'dress.lamp', 'at': [cx(122), cy(-48.2)], 'front': 'N', 'name': "a lamp at walk A's junction with the cistern road, east"},
     {'kind': 'vignette', 'id': 'bench-junction', 'piece': 'dress.bench', 'at': [cx(117), cy(-46.1)], 'front': 'N', 'name': "a bench at walk A's junction, facing the road"},   # (on the paving's edge, as the lamps: on the verge it read as a seat dumped on the lawn, A-08)
-    {'kind': 'vignette', 'id': 'bench-shore', 'piece': 'dress.bench', 'at': [cx(394.5), cy(-5)], 'front': 'W', 'name': "a bench where the shore walk widens, facing the road"},
+    {'kind': 'vignette', 'id': 'bench-shore', 'piece': 'dress.bench', 'at': [cx(398), cy(-5)], 'front': 'W', 'name': "a bench where the shore walk widens, facing the road"},
 ]
 # the pull-out test's lookouts (the client's ?lookout=; docs/decisions/design/2026-12-10-camera-pulls-out-at-lookouts.md):
 # the three the sheet drew, each with the spot it shows (<id>-at)

@@ -302,4 +302,5 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Build and deploy
 
+- 2026-12-21 · [The source meshes are taken out of the git history](code/2026-12-21-source-meshes-out-of-history.md)
 - 2026-12-10 · [The dev panels, the report box, Inspect, the bench and the shot scenes load on first use, behind stand-ins](code/2026-12-10-lazy-dev-panels.md)

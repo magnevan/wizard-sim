@@ -3,10 +3,11 @@
   python tools/kit/sources.py          print the folder (and make it)
 
 Meshy's models go to <sources>/kit-src/<place>/ (meshy.py does it for an out-dir under the repo's kit-src, whose
-picture and ledger stay committed), fit.py writes to <sources>/kit-full/. The models already in git stay there; new
-models in those repo folders are gitignored, and lookups try the shared folder first, then the repo.
+picture and ledger stay committed), fit.py writes to <sources>/kit-full/. No source model is in git: those committed before were taken out of the
+history on 2026-12-21 and copied here. Models left in the repo's folders are gitignored, and lookups try the shared
+folder first, then the repo.
 `WIZARD_SOURCES` overrides the folder.
-why: code/2026-12-16-source-meshes-outside-git
+why: code/2026-12-16-source-meshes-outside-git, code/2026-12-21-source-meshes-out-of-history
 """
 import functools, os, subprocess, sys
 

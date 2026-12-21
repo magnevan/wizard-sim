@@ -27,3 +27,5 @@ C: filled to 0 three times on 2026-12-16 with several sessions working. Measured
 - A render can wait up to 20 minutes for a slot, then goes ahead anyway rather than fail a check.
 - Rejected: Git LFS for the meshes. GitHub's free LFS is 1 GB, far under the meshes' size.
 - Rejected: deleting old shots on every checkout's tracked paths. Only `game/shots` (gitignored as a whole) is touched, and a checkout where git tracks anything there is skipped.
+
+**Later.** Since 2026-12-21 new worktrees are no longer made sparse: the source meshes are out of the git history ([source-meshes-out-of-history](2026-12-21-source-meshes-out-of-history.md)).

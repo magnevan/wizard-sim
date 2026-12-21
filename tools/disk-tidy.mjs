@@ -1,15 +1,14 @@
 #!/usr/bin/env node
 // Keeps the laptop's disk from filling: runs at every session start (SessionStart hook), beside prune-worktrees.mjs.
 //
-//   node tools/disk-tidy.mjs            this worktree slim, warnings; old renders and temp profiles go in the background
-//   node tools/disk-tidy.mjs --full     give this worktree the source meshes back (for kit work: fit.py, slim.py)
-//   node tools/disk-tidy.mjs --slim     take them out again
+//   node tools/disk-tidy.mjs            warnings; old renders and temp profiles go in the background
+//   node tools/disk-tidy.mjs --full     turn off the sparse checkout an older worktree was given (it left out the source
+//                                       meshes, which are out of git since 2026-12-21)
 //   node tools/disk-tidy.mjs --dry      say what would go, delete nothing
 //
 // What it does:
-//   - A new worktree (made in the last NEW_MINUTES, with no commits of its own) leaves out the source meshes (game/content/generated/meshy/kit-src and kit-full, about 3.5 GB
-//     of the 3.8 GB checkout) with a sparse checkout; the game loads meshy/kit. The main checkout always has them.
-//     --full lifts that for one worktree and remembers it. why: code/2026-12-16-disk-budget
+//   - New worktrees are no longer made sparse: the source meshes they left out are out of the git history.
+//     why: code/2026-12-16-disk-budget, code/2026-12-21-source-meshes-out-of-history
 //   - A worktree's copy of the main checkout's old .claude/worktree-leftovers (the app copies .claude in) is deleted.
 //   - Files in game/shots older than SHOT_DAYS, in every checkout, are deleted (render output, gitignored).
 //   - Headless Chrome profiles in Temp older than a day are deleted (ours and puppeteer's, left by killed runs).
@@ -25,8 +24,6 @@ const SHOT_DAYS = 7;
 const PROFILE_HOURS = 24;
 const WARN_GB = 20;
 const SERVER_HOURS = 2;
-const NEW_MINUTES = 15;
-const SLIM = ['/*', '!/game/content/generated/meshy/kit-src/', '!/game/content/generated/meshy/kit-full/'];
 
 const args = process.argv.slice(2);
 const DRY = args.includes('--dry');
@@ -48,20 +45,9 @@ if (args.includes('--full')) {
   if (!linked) { console.log('the main checkout always has every file'); process.exit(0); }
   writeFileSync(FULL_MARK, 'source meshes wanted here (disk-tidy --full)\n');
   if (sparse) git(HERE, 'sparse-checkout', 'disable');
-  console.log('this worktree now has the source meshes (kit-src, kit-full); `--slim` takes them out again');
+  console.log('this worktree has every file again');
   process.exit(0);
 }
-if (args.includes('--slim')) { try { unlinkSync(FULL_MARK); } catch { /* none */ } }
-// Only a fresh worktree: an older one may be in use for kit work, with Blender holding a mesh open.
-const fresh = () => (Date.now() - statSync(gitDir).birthtimeMs) / 60e3 < NEW_MINUTES && tryGit(HERE, 'rev-list', '--count', 'HEAD', '--not', 'origin/main') === '0';
-if (linked && !sparse && !existsSync(FULL_MARK) && (args.includes('--slim') || fresh())) {
-  if (DRY) console.log('would leave the source meshes out of this worktree');
-  else {
-    try { git(HERE, 'sparse-checkout', 'set', '--no-cone', ...SLIM); console.log('disk: this worktree leaves out the source meshes (kit-src, kit-full); `node tools/disk-tidy.mjs --full` brings them back for kit work'); }
-    catch (e) { console.log(`disk: couldn't slim this worktree (${String(e.stderr || e.message).split('\n')[0]})`); }
-  }
-}
-
 // --- the app's copy of the old leftovers in this worktree ---
 if (linked) for (const f of ['.claude/worktree-leftovers', '.claude/worktree-prune.log']) {
   const p = join(HERE, f);

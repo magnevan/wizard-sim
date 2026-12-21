@@ -41,14 +41,15 @@ tools/sprites-3d/input/**/*.log
 
 # split bundled Meshy sheets: rebuilt from the committed sheet with tools/kit/split_sheet.py
 game/content/generated/meshy/kit-src/**/*-parts/
-# New source meshes live outside git (tools/kit/sources.py); the ones already committed stay tracked. Pictures,
-# ledgers and thumbnails beside them are still committed.
+# Source meshes and their textures live outside git (tools/kit/sources.py); pictures, ledgers and thumbnails
+# beside them are committed.
 game/content/generated/meshy/kit-src/**/*.glb
 game/content/generated/meshy/kit-src/**/*.fbx
 game/content/generated/meshy/kit-src/**/*.obj
 game/content/generated/meshy/kit-src/**/*.usdz
 game/content/generated/meshy/kit-src/**/*.stl
 game/content/generated/meshy/kit-full/
+game/content/generated/meshy/kit-src/**/*_textures/
 
 # Codex's local copy of the Claude setup (CLAUDE.md and .claude/ are the originals); .codex/config.toml holds an API key
 /AGENTS.md

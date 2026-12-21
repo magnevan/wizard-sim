@@ -166,7 +166,6 @@ export class Sigil {
       const since = rearming ? draw * STRUCT.glyphRearm : d.triggered ? spent : Infinity;
       const spring = since < 0.31 ? Math.sin((Math.PI * since) / 0.31) : 0;
       const fade = 1 - ease((spent - (turret ? 0.21 : 0.08)) / 0.24);
-      const pulse = 0.78 + 0.22 * Math.sin(time * 5);
       const chalk = new Chalk(B, rearming ? 0.48 + 0.52 * draw : fade, spring);
       if (live && !turret && d.runes) {
         const rim = new Chalk(B, rearming ? 0.8 : ease(draw * 3), 0);
@@ -179,7 +178,7 @@ export class Sigil {
         rim.charges(d, line ? 0.51 : radius, w.devices.charges[d.slot], x, y + row * 0.28);
       }
       if (fade) {
-        if (line) chalk.chord(d, draw, pulse);
+        if (line) chalk.chord(d, draw, time);
         else if (turret) {
           // Average the last 0.3 s of affordability, independent of render cadence.
           const history = d.powerHistory!;
@@ -194,7 +193,7 @@ export class Sigil {
           chalk.plinth(d, radius, draw, dry, time);
           const rise = ease((age - 0.19) / 0.21) * (1 - ease(spent / 0.3));
           chalk.obelisk(d, rise, time, live ? w.devices.chan[d.slot] : 0, dry, ease(idle / FADE_TICKS));
-        } else chalk.diagram(d, radius, draw, pulse);
+        } else chalk.pool(d, radius, draw, time);
       }
       if (spent || since < 0.86) chalk.dust(d, radius, spent || since, line);
     }
@@ -226,143 +225,78 @@ class Chalk {
     B.blob(B.glowBuf, ...p, size * 0.73, lit(color, 2), a, 0.26);
   }
 
-  rune(at: (u: number, v: number) => V3, i: number, power: number): void {
-    if (i % 2 === 0) {
-      this.stroke([at(0, 1), at(1, 0), at(0, -1), at(-1, 0), at(0, 1)], 0.027, power);
-    } else {
-      this.stroke([at(-1, 0.72), at(0, 0), at(1, 0.72)], 0.027, power);
-      this.stroke([at(0, 1), at(0, -1)], 0.027, power);
-      this.stroke([at(-0.85, -0.55), at(0.85, -0.55)], 0.027, power);
-    }
-  }
-
-  core(p: V3, r: number, pal: Pal, pulse: number): void {
-    const B = this.B;
-    B.blob(B.glowBuf, ...p, r * 2.8, lit(pal.mid, 1.45), this.fade * pulse * 0.79);
-    B.blob(B.glowBuf, ...p, r, lit(pal.mid, 2.1), this.fade, 0.93);
-    B.blob(B.glowBuf, ...p, r * 0.725, lit(pal.light, 2 * pulse), this.fade);
-  }
-
-  // A billboard centred on the floor loses its lower half to depth testing.
-  // Keep the glow in the chalk plane until the trap springs up.
-  trapCore(p: V3, r: number, pal: Pal, pulse: number): void {
-    if (this.spring) return this.core(p, r, pal, pulse);
-    const B = this.B;
-    B.ring(B.glowBuf, p[0], p[2], 0, 2.45 * r, lit(pal.mid, 2), 0.91 * this.fade, pal.mid, 0);
-    for (let i = 0; i < 12; i++) {
-      const edge = (j: number) => this.floor(p[0] + r * Math.cos((j * tau) / 12), p[2] + r * Math.sin((j * tau) / 12));
-      B.tri(B.glowBuf, p, edge(i), edge(i + 1), lit(pal.light, 3 * pulse), this.fade, pal.mid, this.fade, pal.deep, this.fade);
-    }
-    B.blob(B.glowBuf, ...p, 0.39 * r, lit(pal.light, 3), this.fade);
-  }
-
-  circle(x: number, y: number, r: number, f: number, width: number): void {
-    if (f <= 0) return;
-    const pts: V3[] = [];
-    for (let i = 0; i <= Math.ceil(f * 48); i++) {
-      const a = tau * Math.min(f, i / 48);
-      pts.push(this.floor(x + r * Math.sin(a), y - r * Math.cos(a)));
-    }
-    this.stroke(pts, width);
-    if (f < 1) this.node(pts[pts.length - 1], 0.105);
-  }
-
   bind(x: number, y: number, size: number, age: number): void {
-    const h = this.B.ground(x, y) + 0.07,
-      snap = ease(age / 0.21);
-    const r = size + 0.64,
-      waist = size + 0.09;
-    const at = (a: number, radius: number, lift = 0): V3 => [x + radius * Math.cos(a), h + lift, y + radius * Math.sin(a)];
-    this.circle(x, y, r, 1, 0.036);
-    this.circle(x, y, r * 0.86, 1, 0.018);
-    for (let j = 0; j < 6; j++) {
-      const a = (j * tau) / 6,
-        anchor = at(a, r);
-      const knot = at(a + 0.43, r + (waist - r) * snap, 0.73 * snap);
-      this.stroke([anchor, at(a + tau / 3, r)], 0.021);
-      this.stroke([anchor, knot, at(a + tau / 6, r)], 0.043);
-      this.stroke([knot, at(a + 0.43 + tau / 6, r + (waist - r) * snap, 0.73 * snap)], 0.035);
-      this.node(anchor, 0.064);
-      this.node(knot, 0.058);
-      this.diamond((u, v) => at(a + u / r, r + v), 0.143);
-      const f = (age * 1.44 + j / 6) % 1;
-      this.node(at(a + 0.43 * f, r + (waist - r) * f, 0.73 * f * snap), 0.046, lilac, Math.sin(f * Math.PI));
+    const B = this.B, snap = ease(age / 0.21);
+    const r = size + 0.64 - 0.55 * snap;
+    const h = B.gy(x, y);
+    B.ring(B.tintBuf, x, y, 0, r * 1.5, violet, 0.65 * this.fade, ink, 0);
+    for (let i = 0; i < 9; i++) {
+      const a = i * tau / 9 + age;
+      const point = (f: number): V3 => [
+        x + r * Math.cos(a + f), h + f * snap, y + r * Math.sin(a + f),
+      ];
+      const path = [point(0), point(0.32), point(0.64), point(0.96)];
+      B.ribbon(B.glowBuf, path, 0.23, lit(violet), this.fade, lilac, 0, 0);
+      this.node(point((age + hash(i)) % 1), 0.067);
     }
   }
 
   charges(d: Device, r: number, count: number, x: number, y: number): void {
     const B = this.B;
     for (let i = 0; i < count; i++) {
-      const a = (i - (count - 1) / 2) * (d.type === DEVICE.lineglyph ? 0.41 : 0.29);
-      const px = x + (r + 0.21) * Math.sin(a),
-        py = y + (r + 0.21) * Math.cos(a);
-      const at = (u: number, v: number): V3 => [px + u * 0.48, B.gy(px, py) + 0.07 + v * 0.3, py - v * 0.38];
-      const edge = [at(0, 0.205), at(0.181, 0), at(0, -0.205), at(-0.181, 0)];
-      this.stroke([this.floor(x + r * Math.sin(a), y + r * Math.cos(a)), at(0, 0.18)], 0.014);
-      for (let j = 0; j < 4; j++) {
-        B.tri(B.tintBuf, at(0, 0), edge[j], edge[(j + 1) % 4], ink, this.fade);
-        B.tri(
-          B.glowBuf,
-          at(0, 0),
-          edge[j],
-          edge[(j + 1) % 4],
-          lit(d.palette.light, 2),
-          this.fade,
-          d.palette.mid,
-          this.fade,
-          d.palette.deep,
-          this.fade,
-        );
-      }
-      this.stroke([...edge, edge[0]], 0.016);
-      B.blob(B.glowBuf, ...at(0, 0), 0.036, lit(d.palette.light, 3), this.fade);
+      const px = x + (i - (count - 1) / 2) * 0.24, py = y + r + 0.19;
+      const p: V3 = [px, B.gy(px, py) + 0.09, py];
+      B.blob(B.tintBuf, ...p, 0.115, ink, this.fade, 0.52);
+      B.blob(B.glowBuf, ...p, 0.076, lit(d.palette.light, 2), this.fade, 0.45);
     }
   }
 
-  inlay(d: Device, path: V3[], power: number): void {
-    const B = this.B;
-    B.ribbon(B.veilBuf, path, 0.25, d.palette.deep, this.fade * power);
-    B.ribbon(B.glowBuf, path, 0.036, lit(d.palette.mid, 1.6), this.fade * power);
+  // Broad colour in the terrain plane, with sparks rising out of the hot patches.
+  ember(d: Device, x: number, y: number, size: number, time: number, seed: number): void {
+    const B = this.B, pal = d.palette;
+    const f = (time * (0.7 + hash(seed) * 0.6) + hash(seed + 37)) % 1;
+    const heat = Math.sin(f * Math.PI);
+    const power = this.fade * (0.45 + 0.55 * heat);
+    B.ring(B.glowBuf, x, y, 0, size, lit(pal.mid), power, pal.deep, 0);
+    const p = this.floor(x, y);
+    p[0] += 0.16 * f * Math.sin(time * 4 + seed);
+    p[1] += f * (0.18 + 0.42 * hash(seed + 15));
+    B.blob(B.glowBuf, ...p, size * 0.48, lit(pal.mid), power * heat * 0.48);
+    B.blob(B.glowBuf, ...p, 0.032 + 0.028 * hash(seed + 11), lit(pal.light, 2), this.fade * heat ** 3);
   }
 
-  diagram(d: Device, r: number, draw: number, pulse: number): void {
-    const { x, y } = d,
-      B = this.B;
-    const at = (a: number, f = 1) => this.floor(x + r * f * Math.sin(a), y - r * f * Math.cos(a));
-    B.ring(B.tintBuf, x, y, 0, r * 1.49, d.runes ? d.palette.mid : violet, 0.41 * this.fade * draw, violet, 0);
-    this.circle(x, y, r, sat(draw * 1.6), 0.039);
-    this.circle(x, y, r * 0.69, sat((draw - 0.28) * 1.6), 0.017);
-    for (let i = 0; i < 8; i++) {
-      const a = (i * tau) / 8,
-        p = at(a);
-      const f = ease((draw - 0.24 - i * 0.042) / 0.45);
-      if (!f) continue;
-      for (const step of [1, 3]) {
-        const q = at(a + (step * tau) / 8);
-        const path = [p, this.floor(p[0] + (q[0] - p[0]) * f, p[2] + (q[2] - p[2]) * f)];
-        if (step === 3 && d.runes) this.inlay(d, path, f);
-        else this.stroke(path, step === 1 ? 0.019 : 0.023, f);
+  pool(d: Device, radius: number, draw: number, time: number): void {
+    const { x, y, palette: pal } = d, B = this.B;
+    const r = radius * ease(draw);
+    if (r > 0) {
+      B.ring(B.tintBuf, x, y, 0, r * 0.78, ink, 0.85 * this.fade, pal.deep, 0.62 * this.fade);
+      B.ring(B.tintBuf, x, y, r * 0.78, r * 1.19, pal.deep, 0.62 * this.fade, pal.mid, 0);
+      for (let i = 0; i < 19; i++) {
+        const seed = i + d.slot * 19;
+        const angle = i * tau / 19 + 0.12 * Math.sin(time * 2 + seed);
+        const reach = r * (0.29 + 0.67 * Math.sqrt(hash(seed)));
+        this.ember(d, x + reach * Math.cos(angle), y + reach * Math.sin(angle),
+          r * (0.23 + 0.32 * hash(seed + 7)), time, seed);
       }
-      this.node(p, 0.064, lilac, f);
-      this.stroke([p, at(a, 1.19)], 0.021, f);
-      if (draw === 1) {
-        const top: V3 = [p[0], p[1] + 0.22 + 0.16 * pulse, p[2]];
-        B.filament([p, top], 0.017, this.fade, lilac, 0, 0.004);
-      }
+      if (draw === 1) this.heart(d, x, y, time);
     }
-    this.circle(x, y, r * 0.265, sat((draw - 0.75) * 4), 0.028);
-    if (this.spring) this.flash(x, y, r);
-    if (draw === 1) {
-      if (d.runes) this.trapCore(this.floor(x, y), 0.145 + 0.025 * pulse, d.palette, pulse);
-      else this.node(this.floor(x, y), 0.148);
-    }
+    if (this.spring) this.flash(x, y, radius);
+  }
+
+  heart(d: Device, x: number, y: number, time: number): void {
+    const B = this.B, pal = d.palette;
+    const pulse = 0.46 + 0.06 * Math.sin(time * 5 + d.slot);
+    B.ring(B.glowBuf, x, y, 0, pulse, lit(pal.mid, 2), this.fade, pal.mid, 0);
+    const p = this.floor(x, y);
+    p[1] += 0.09;
+    B.blob(B.glowBuf, ...p, 0.13, lit(pal.light, 3), this.fade);
   }
 
   flash(x: number, y: number, radius: number): void {
     const B = this.B,
       s = this.spring,
       p = this.floor(x, y);
-    this.circle(x, y, radius * (1 + 0.51 * s), 1, 0.085 * s);
+    B.ring(B.glowBuf, x, y, 0, radius * (1 + s), lit(lilac), s, violet, 0);
     for (let i = 0; i < 9; ++i) {
       const a = (tau * i) / 9;
       const end: V3 = [x + 0.65 * s * Math.cos(a), p[1] + s * (1 + hash(i)), y + 0.65 * s * Math.sin(a)];
@@ -372,11 +306,6 @@ class Chalk {
     B.ribbon(B.glowBuf, [p, top], 0.42, lit(violet), 0.65 * s, lilac, 0, 0.03);
     B.ribbon(B.glowBuf, [p, top], 0.14, lit(lilac, 3), s, lilac, 0, 0.018);
     this.node(p, 0.25 * s);
-  }
-
-  diamond(at: (u: number, v: number) => V3, size: number): void {
-    this.stroke([at(0, size), at(size, 0), at(0, -size), at(-size, 0), at(0, size)], 0.035);
-    this.node(at(0, 0), 0.067);
   }
 
   plinth(d: Device, r: number, draw: number, dry: number, time: number): void {
@@ -408,40 +337,20 @@ class Chalk {
     }
   }
 
-  chord(d: Device, draw: number, pulse: number): void {
-    const dx = d.x2 - d.x,
-      dy = d.y2 - d.y,
-      len = Math.hypot(dx, dy) || 1;
-    const at = (f: number, offset = 0) => this.floor(d.x + dx * f - (dy / len) * offset, d.y + dy * f + (dx / len) * offset);
-    const n = Math.max(2, Math.round(len / 0.94));
-    for (const side of [-1, 0, 1]) {
-      const path: V3[] = [];
-      for (let i = 0; i <= Math.ceil(draw * n * 2); ++i) {
-        const f = Math.min(draw, i / (2 * n));
-        path.push(at(f, side * (0.47 + this.spring * 0.23) * sat(Math.min(f, 1 - f) * n * 2)));
-      }
-      if (!side && d.runes) this.inlay(d, path, 1);
-      else this.stroke(path, side ? 0.032 : 0.048);
+  chord(d: Device, draw: number, time: number): void {
+    const B = this.B, dx = d.x2 - d.x, dy = d.y2 - d.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const n = Math.ceil(len / 0.22);
+    for (let i = 0; i <= n * draw; i++) {
+      const f = i / n, seed = i + d.slot * 31;
+      const x = d.x + dx * f, y = d.y + dy * f;
+      const drift = (hash(seed) - 0.5) * 0.42;
+      B.ring(B.tintBuf, x, y, 0, 0.54, d.palette.deep, 0.5 * this.fade, ink, 0);
+      this.ember(d, x - drift * dy / len, y + drift * dx / len, 0.42, time, seed);
     }
-    for (let i = 0; i <= n * draw; ++i) {
-      const f = i / n;
-      this.node(at(f), 0.085);
-      if (i + 1 <= n * draw)
-        for (const side of [-1, 1]) {
-          const joint = at(f + 0.5 / n, side * 0.47);
-          const path = [at(f), joint, at(f + 1 / n)];
-          if (d.runes) this.inlay(d, path, .85);
-          else this.stroke(path, 0.016, 0.85);
-          this.node(joint, 0.054);
-        }
-      if (!i || i === n) this.diamond((u, v) => at(f + u / len, v), 0.255);
-      if (i + 0.65 <= draw * n)
-        for (const side of [-1, 1])
-          this.rune((u, v) => at(f + 0.5 / n + (u * 0.13) / len, side * (0.25 + v * 0.147)), i + (side > 0 ? 1 : 0), 1);
-    }
-    if (draw < 1) this.node(at(draw), 0.13);
-    else if (d.runes) this.trapCore(at(0.5), 0.19 + 0.053 * pulse, d.palette, pulse);
-    if (this.spring) for (const f of [0, 0.5, 1]) this.flash(at(f)[0], at(f)[2], 0.48);
+    if (draw === 1) this.heart(d, d.x + dx / 2, d.y + dy / 2, time);
+    else this.node(this.floor(d.x + draw * dx, d.y + draw * dy), 0.13);
+    if (this.spring) for (const f of [0, 0.5, 1]) this.flash(d.x + dx * f, d.y + dy * f, 0.48);
   }
 
   // Work in the same projected coordinates as the clamps, so the effects

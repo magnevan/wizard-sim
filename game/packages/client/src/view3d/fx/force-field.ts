@@ -139,6 +139,10 @@ export const holdOf = (w: World, owner: number): number => {
   return Math.max(0, Math.min(1, (w.seats.conc[owner] - STRUCT.reserve) / (max - STRUCT.reserve)));
 };
 
+/** How strained a field looks, 0..1: nothing while its caster has over 45% of their headroom, full at the reserve. */
+const strainOf = (w: World, owner: number): number =>
+  owner < 0 || owner >= MAX_SEATS ? 0 : Math.min(1, Math.max(0, (0.45 - holdOf(w, owner)) / 0.35));
+
 const hash = (a: number, b = 0, c = 0): number => {
   let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0;
   h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -157,6 +161,7 @@ uniform float uNHits;
 attribute vec3 aNormal;  // the pane's normal in x, z; y carries the raise's flare (1 as it erupts, 0 settled)
 attribute vec4 aWall;    // hp 0..1, rise 0..1, live 0..1, barrier
 attribute vec4 aUV;      // along the chain (u), up (0..1), to a chain end (u), seed
+attribute float aStrain; // 0..1: how near its caster is to losing the field (strainOf)
 float pushAt(vec3 p) {
   float push = 0.0;
   for (int i = 0; i < ${MAX_HITS}; i++) {
@@ -209,12 +214,13 @@ varying vec3 vWorld;
 varying vec4 vWall;
 varying vec4 vUV;
 varying vec3 vN, vN0;   // the bent normal and the flat one (world): the glass's glints as it flexes
+varying float vStrain;
 attribute vec4 aCoat;   // the coat: lead look, its strength, lesser look, its strength (COATS)
 varying vec4 vCoat;
 void main() {
   vec3 p, n0, n;
   bent(p, n0, n);
-  vWorld = p; vWall = aWall; vUV = aUV; vIntro = aNormal.y; vCoat = aCoat;
+  vWorld = p; vWall = aWall; vUV = aUV; vIntro = aNormal.y; vCoat = aCoat; vStrain = aStrain;
   vN = n; vN0 = n0;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;
@@ -374,6 +380,7 @@ ${coatsGlsl(looks, ids)}`;
 
 const paneFrag = (looks: CoatLook[], ids: number[]) => /* glsl */ `
 ${glassLayers(ids, looks)}
+varying float vStrain;
 // a sharp glint off the glass for normal n (either face), from a light high behind the camera's left
 float glintOf(vec3 n, vec3 view) {
   vec3 L = normalize(vec3(-0.4, 0.8, 0.45));
@@ -462,6 +469,19 @@ void main() {
     float fl = 0.65 + 0.35 * step(0.35, vnoise(vec2(uTime * 14.0, vUV.w * 9.0)));
     float gaps = smoothstep(0.62 - 0.35 * w, 0.7 - 0.35 * w, vnoise(vec2(u * 1.6, vWorld.y * 1.6) + uTime * 0.4));
     col *= mix(1.0, fl * (1.0 - gaps * 0.85), w); a *= mix(1.0, fl * (1.0 - gaps * 0.85), w);
+  }
+  // its caster's Concentration running out: the glass thins away from the rim in, and its edges break into thin
+  // stuttering dashes, so you see it before it gives way
+  if (vStrain > 0.0) {
+    float toEdge = min(abs(dC), dEdge);
+    float along = abs(dC) < dEdge ? u : y + sd * 7.0;
+    float dash = smoothstep(0.38, 0.46, vnoise(vec2(along * 1.8 - uTime * 0.7, sd * 9.0 + floor(uTime * 9.0) * 0.37)));
+    float blink = mix(1.0, 0.35 + 0.65 * step(0.3, vnoise(vec2(uTime * 13.0, sd * 5.0))), vStrain);
+    float rim = 1.0 - smoothstep(0.12, 0.5, toEdge);
+    float keep = mix(1.0, mix(0.45, 0.15 + dash * 0.55, rim), vStrain) * blink;
+    col *= keep; a *= keep;
+    float thread = exp(-toEdge / 0.07) * dash * blink * vStrain * (1.0 - step(0.1, dC));
+    col += vec3(1.0, 0.55, 0.06) * thread * 1.3; a = min(1.0, a + thread * 0.95);
   }
   col *= live; a *= live;
   gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
@@ -737,7 +757,7 @@ export class ForceFields {
     if (!segs.length && !this.ends.length) { this.hide(); return; }
     this.coatHaze.visible = true;
     const indices: number[] = [];
-    const P: number[] = [], N: number[] = [], W: number[] = [], UV: number[] = [], C: number[] = [];
+    const P: number[] = [], N: number[] = [], W: number[] = [], UV: number[] = [], C: number[] = [], ST: number[] = [];
     const SP: number[] = [], SW: number[] = [], SUV: number[] = [];
     const groups = new Map<string, number>(), lays = layout([...segs, ...this.ends.map((e) => e.seg)], groups);
     const add = (s: Seg, hpK: number, rise: number, live: number, seam: number, seamLive: number, intro = 0, seamAge = 9) => {
@@ -760,6 +780,7 @@ export class ForceFields {
             W.push(hpK, rise, live, ly.gid);
             UV.push(ly.u0 + f * L + seed * 10, v, toEnd, seed);
             C.push(s.coat[0], s.coat[1], s.coat[2], s.coat[3]);
+            ST.push(strainOf(w, s.owner));
           }
         }
       }
@@ -850,7 +871,7 @@ export class ForceFields {
     }
     this.U.uNHits.value = nh; this.U.uNScars.value = ns; this.U.uTime.value = t;
     this.haze.visible = nh > 0 && P.length > 0;   // the distortion pass runs only while something flexes the glass
-    this.pane.set('position', P, 3); this.pane.set('aNormal', N, 3); this.pane.set('aWall', W, 4); this.pane.set('aUV', UV, 4); this.pane.set('aCoat', C, 4);
+    this.pane.set('position', P, 3); this.pane.set('aNormal', N, 3); this.pane.set('aWall', W, 4); this.pane.set('aUV', UV, 4); this.pane.set('aCoat', C, 4); this.pane.set('aStrain', ST, 1);
     this.pane.set('index', indices, 1); this.pane.draw(indices.length);
     this.seam.set('position', SP, 3); this.seam.set('aWall', SW, 4); this.seam.set('aUV', SUV, 4); this.seam.draw(SP.length / 3);
     this.shards.set('position', SH, 3); this.shards.set('aBary', SB, 3); this.shards.set('aAlpha', SA, 1); this.shards.draw(SH.length / 3);

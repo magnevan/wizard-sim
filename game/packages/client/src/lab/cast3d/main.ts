@@ -14,6 +14,10 @@
  *   &scene=crowd             crowd (the pixel VFX Lab's: a brute and ten goblins held round the target, the default),
  *                            sparse (the old four goblins), empty, ward (incoming bolts, &wallhp=0.04 to drain), attack (a warband winding up
  *                            its attacks at the caster: the telegraphs), melee (three in a weapon's reach ahead), ring (four all round the caster), partner (a second wizard 2 u ahead: the Link), range (four 8 to 10 u ahead: the bow)
+ *   &cool=0.5                one of the caster's Bindings cooling, back 0.5 s into the run (its spark)
+ *   &bound=1                 every Binding cooling, so a Sigil is refused (its fizzle)
+ *   &conc=0                  the caster's Concentration pinned at that share of its headroom over the reserve (0 or less:
+ *                            none, so a Shield is refused)
  *   &hit=1                   the sim's hit shapes dotted over it in white (spray cones, beam lines, missiles and their
  *                            flight, zones, area rings), to check the stand-ins against
  *   &view=16                 ground in view top to bottom, u (the game shows 26)
@@ -50,7 +54,7 @@
  */
 import * as THREE from 'three';
 import {
-  AIM_UNIT, ARCH, BTN, EL, KIND, KEYED_EL, MAX_SEATS, N_EL, NO_INPUT, STRUCT, WALL, concMax, PHASE, QUEUE_MAX, atan2Turns, createWorld, devRefillRunes, devSpawnEnemy, devStage, restore, quantize, snapshot, specOf, step,
+  AIM_UNIT, ARCH, BTN, EL, KIND, KEYED_EL, MAX_SEATS, MAX_BIND, N_EL, NO_INPUT, STRUCT, WALL, concMax, PHASE, QUEUE_MAX, atan2Turns, createWorld, devRefillRunes, devSpawnEnemy, devStage, restore, quantize, snapshot, specOf, step,
   type World,
 } from '@wizard-sim/sim';
 import { rules, type Element } from '@wizard-sim/rules';
@@ -278,7 +282,16 @@ function makeWorld(): World {
   if (SCENE === 'ward' && WALL_HP < 1) w.mode.regen = () => 0;
   if (sc.hold) devStage(w, { hold: true, puppet: -1, goal: null, aim: 0 });
   devRefillRunes(w, 0);
+  if (q.has('cool')) w.seats.bindCool[0] = Math.max(1, Math.round(Number(q.get('cool')) * 60));
+  if (q.get('bound') === '1') w.seats.bindCool.fill(60 * 600, 0, MAX_BIND);
   return w;
+}
+
+/** ?conc=: the caster's Concentration, held at that share of its headroom over the reserve (0 or less: none at all). */
+function pinConc(w: World): void {
+  if (!q.has('conc')) return;
+  const share = Number(q.get('conc'));
+  w.seats.conc[0] = share > 0 ? STRUCT.reserve + (concMax(w, 0) - STRUCT.reserve) * share : 0;
 }
 
 /** Tick of the cast in the run being stepped (for ?sweep), set by runTo before it steps. */
@@ -305,6 +318,7 @@ function stepLab(w: World, k: number, d: Demo, walkFrom = Infinity): void {
       m.els[j * N_EL + EL.arcane - 1] = 1;
     }
   }
+  pinConc(w);
   step(w, inputs(w, k, d, walkFrom));
   // In the armour lab the archers throw ice shards, since their usual Arcane bypasses wards.
   if (SCENE === 'armour') {
@@ -348,6 +362,7 @@ function findCast(d: Demo): number {
   const hands = d.els.length === 0, keep = sweepFrom;
   sweepFrom = Infinity;   // the search runs the demo's own inputs (no ?once cut-off, no ?sweep)
   for (let k = 0; k < 600; k++) {
+    pinConc(w);
     step(w, inputs(w, k, d));
     if (w.events.some((e) => e.who === 0 && (e.kind === 'cast' || (hands && e.kind === 'move')))) { restore(w, start); sweepFrom = keep; return k + 1; }
   }

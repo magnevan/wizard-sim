@@ -36,6 +36,7 @@ import { onOption, opt, optNum, optOn, setOpt } from '../dev-options';
 import { lastInfusionTakes } from '../audio/recipes';
 import { prof } from '../profiler';
 import { loadLines, loadTiming } from '../load-timing';
+import { nextTask } from '../slices';
 import { censusOf, DrawCount, tag, type Census } from '../census';
 import { CostSwitches } from '../cost-switches';
 
@@ -279,17 +280,22 @@ export class View3D implements GameView {
     loadTiming.begin(scene);
     try {
       await Promise.all([this.kit.load(scene, this.opts.art !== false), this.spellsLoaded ??= this.spells.load()]);
+      const { fetch, build, batch } = this.kit.timings;
+      loadTiming.add('fetch', fetch); loadTiming.add('build', build); loadTiming.add('batch', batch);
+      // (a task each, so the page answers between them: slices.ts)
+      await nextTask();
+      let baking = performance.now();
+      this.setMood();
+      loadTiming.add('bake', performance.now() - baking);
+      await nextTask();
+      baking = performance.now();
+      this.fader.dispose();   // the old scene's cut pieces get their own materials back
+      (this as { fader: Fader }).fader = new Fader(this.kit.occluders);
+      this.ground.invalidate();
+      this.fader.enabled = enabled;
+      this.spells.stage.rewarm();
+      loadTiming.add('bake', performance.now() - baking);
     } finally { if (this.loading === scene) this.loading = ''; }
-    const { fetch, build, batch } = this.kit.timings;
-    loadTiming.add('fetch', fetch); loadTiming.add('build', build); loadTiming.add('batch', batch);
-    const baking = performance.now();
-    this.setMood();
-    this.fader.dispose();   // the old scene's cut pieces get their own materials back
-    (this as { fader: Fader }).fader = new Fader(this.kit.occluders);
-    this.ground.invalidate();
-    this.fader.enabled = enabled;
-    this.spells.stage.rewarm();
-    loadTiming.add('bake', performance.now() - baking);
   }
 
   /** A scene is loading or its shaders are compiling (with `hold`, nothing new is drawn meanwhile): the loading screen's cue. */

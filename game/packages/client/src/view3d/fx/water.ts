@@ -103,7 +103,10 @@ uniform sampler2D uGrid; uniform vec4 uSurfDims; uniform vec2 uSurfSize; uniform
 vec4 decal(vec3 wp) {
   vec2 uv = (wp.xz - uSurfDims.xy) / (uSurfDims.z * uSurfSize);
   if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec4(0.0);
-  float wv = texture(uGrid, uv).a + (vnoise3(vec3(wp.xz * 1.8, 7.0)) - 0.5) * 0.35;
+  // dry cells (alpha 0) stay clear: the edge noise fades in with the grid's own value, so no specks lie on dry floor
+  float g = texture(uGrid, uv).a;
+  if (g <= 0.01) return vec4(0.0);
+  float wv = g + (vnoise3(vec3(wp.xz * 1.8, 7.0)) - 0.5) * 0.35 * smoothstep(0.01, 0.12, g);
   if (wv <= 0.15) return vec4(0.0);
   float damp = smoothstep(0.15, 0.3, wv), water = smoothstep(0.38, 0.48, wv);
   float rim = water * (1.0 - smoothstep(0.48, 0.58, wv));

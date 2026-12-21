@@ -20,6 +20,7 @@
  *                            none, so a Shield is refused)
  *   &warded=1               the second wizard (scene=partner) wears a ward, so a Siphon has something to strip
  *   &ally=1,0                where that second wizard stands (sim u; default -2,0)
+ *   &worn=0.3                a coated field or rock wall starts with that share of its coat or health, of its full amount
  *   &hit=1                   the sim's hit shapes dotted over it in white (spray cones, beam lines, missiles and their
  *                            flight, zones, area rings), to check the stand-ins against
  *   &view=16                 ground in view top to bottom, u (the game shows 26)
@@ -94,6 +95,7 @@ const SWEEP_AMP = 0.55, SWEEP_RATE = 2.4;
 let MOVE = q.get('move') === '1';
 /** ?once=1: after the cast goes off, seat 0 does nothing more (the demo would cast again), so a floor can burn out. */
 const ONCE = q.get('once') === '1';
+const WORN = q.has('worn') ? Number(q.get('worn')) : 1;
 const WALL_HP = q.has('wallhp') ? Number(q.get('wallhp')) : 1;
 /**
  * Walls ?wallhp= has scaled (slot:born), once each; a new run starts it again. A rock or ice wall gets that share of its
@@ -412,6 +414,7 @@ function stepTo(run: Run, d: Demo, end: number): void {
         heldPool.set(o, w.seats.conc[o]);
       } else w.walls.hp[k] = w.walls.maxHp[k] *= WALL_HP;
     }
+    if (WORN < 1) for (let k = 0; k < w.walls.type.length; k++) if (w.walls.type[k] && w.walls.born[k] === w.clock[0] - 1) w.walls.hp[k] = w.walls.maxHp[k] * WORN;
     bodies.afterStep(w);
     spells.afterStep(w);
     // every step, not only the frame drawn: each floor cell then shows its true age (Spells3D.watchFloor)

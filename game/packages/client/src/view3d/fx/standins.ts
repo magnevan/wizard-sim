@@ -42,6 +42,7 @@ import { StoneArmour } from './ward-stone';
 import { solidSegment, wallDebris } from './solid-walls';
 import { Batch, type RGB } from './standins-batch';
 import { Blink } from './blink';
+import { Hedges, isHedge } from './hedge';
 import { Sigil, glyphProgress } from './sigil';
 import { BodySigils } from './sigil-body';
 import { SigilOrbit } from './sigil-orbit';
@@ -111,6 +112,7 @@ export class Standins {
   private readonly sigil = new Sigil();
   private readonly bodySigils = new BodySigils();
   readonly orbit = new SigilOrbit();
+  private readonly hedges = new Hedges();
   constructor() { this.group.add(this.sigil.group, this.wards.group, this.blink.group, this.bodySigils.echoes.group); }
   readonly batch = new Batch();
   /** What's on the floor at sim (x, y) (u). */
@@ -135,16 +137,16 @@ export class Standins {
   get group(): THREE.Group { return this.batch.group; }
 
   /** After each sim step (shown or replayed): its events become records (standins-notes.ts). */
-  afterStep(w: World, fx = w): void { this.notes.afterStep(fx); this.sigil.afterStep(w, palOf, STEAM); this.wards.afterStep(w); this.armour.afterStep(w); this.bodySigils.afterStep(w); }
+  afterStep(w: World, fx = w): void { this.notes.afterStep(fx); this.sigil.afterStep(w, palOf, STEAM); this.wards.afterStep(w); this.armour.afterStep(w); this.bodySigils.afterStep(w); this.hedges.afterStep(w); }
 
   /** standins-notes.ts selfAge. */
   selfAge(who: number, now: number, el: number): number { return this.notes.selfAge(who, now, el); }
 
   /** A rewind dropped the steps after `tick`: their records go (the replay makes them again). */
-  rewind(tick: number): void { this.notes.rewind(tick); this.sigil.rewind(tick); this.wards.rewind(tick); this.armour.rewind(tick); }
+  rewind(tick: number): void { this.notes.rewind(tick); this.sigil.rewind(tick); this.wards.rewind(tick); this.armour.rewind(tick); this.hedges.rewind(tick); }
 
   /** Forget every record (a lab drawing another world). */
-  reset(): void { this.notes.reset(); this.sigil.rewind(-1); this.wards.reset(); this.armour.rewind(-1); this.bodySigils.reset(); }
+  reset(): void { this.notes.reset(); this.sigil.rewind(-1); this.wards.reset(); this.armour.rewind(-1); this.bodySigils.reset(); this.hedges.reset(); }
 
 
   dispose(): void { this.sigil.rewind(-1); this.orbit.dispose(); this.blink.dispose(); this.batch.dispose(); this.wards.dispose(); this.bodySigils.echoes.dispose(); }
@@ -159,7 +161,7 @@ export class Standins {
     prof.begin('surfaces'); this.surfaces(w, f); prof.end();
     prof.begin('structures');
     this.zones(w, f.t);
-    this.walls(w, f.t);
+    this.walls(w, f.t, f.lights);
     this.devices(w, f, at);
     prof.end();
     prof.begin('casts');
@@ -280,7 +282,7 @@ export class Standins {
   }
 
   // ---- walls, waves, devices ----------------------------------------------------------------------------------------
-  private walls(w: World, t: number): void {
+  private walls(w: World, t: number, lights?: SpellLights | null): void {
     const wl = w.walls, B = this.batch;
     for (let k = 0; k < MAX_WALLS; k++) {
       const ty = wl.type[k];
@@ -295,6 +297,7 @@ export class Standins {
         const steam = has(wl.els, k, EL.water) && has(wl.els, k, EL.fire);
         const tint = steam ? STEAM.mid : fill > 0 ? palOf(EL.arcane).mid : extra ? palOf(extra).mid : undefined;
         solidSegment(B, ax, ay, bx, by, ice, hpK, t - wl.born[k] / 60, k * 311 + wl.born[k], tint, fill);
+        if (isHedge(w, k)) this.hedges.draw(w, B, k, t, hpK, lights);
         continue;
       }
       if (ty === WALL.rock) { B.slab(ax, ay, bx, by, 0.55, h, scale(ROCK_COL, 0.7 + 0.3 * hpK), ROCK_TOP); continue; }

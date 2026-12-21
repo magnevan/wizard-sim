@@ -40,6 +40,37 @@ test.each([WALL.rock, WALL.ice])('cast wall %i grows, fractures and sheds debris
   s.dispose();
 });
 
+test('a hedge catches light from Fire only, once a blaze, and a rewind puts it out', () => {
+  const w = createWorld(7, 1, { room: 'sanctum', dummies: false });
+  const s = new Standins(), cam = new THREE.PerspectiveCamera(), wl = w.walls;
+  cam.position.set(2, 7, 10);
+  wl.type[0] = WALL.rock; wl.owner[0] = 0; wl.born[0] = 60;
+  wl.x1[0] = 1; wl.x2[0] = 3; wl.y1[0] = wl.y2[0] = 1;
+  wl.hp[0] = wl.maxHp[0] = 100;
+  const solid = () => { s.draw(w, { t: 2.3, alpha: 0, localSeat: -1, cam }); return s.batch.counts.solid; };
+  const stone = solid();
+  wl.els[EL.life - 1] = 1;
+  const leafy = solid();
+  expect(leafy).toBeGreaterThan(stone);
+  wl.hp[0] = 40;
+  expect(solid()).toBeLessThan(leafy);
+  const blazes = () => (s as unknown as { hedges: { blazes: { length: number } } }).hedges.blazes.length;
+  const blow = (fire: number, tick: number) => { w.clock[0] = tick; w.events.length = 0; damageWall(w, 0, 1, fire, 2, 0); s.afterStep(w); };
+  blow(0, 120);
+  expect(blazes()).toBe(0);
+  blow(1, 121); blow(1, 122);
+  expect(blazes()).toBe(1);
+  const b = s.batch;
+  solid();
+  for (const buf of [b.solidBuf, b.tintBuf, b.glowBuf, b.veilBuf]) {
+    expect(buf.pos.subarray(0, buf.n * 3).every(Number.isFinite)).toBe(true);
+    expect(buf.col.subarray(0, buf.n * 4).every(Number.isFinite)).toBe(true);
+  }
+  s.rewind(120);
+  expect(blazes()).toBe(0);
+  s.dispose();
+});
+
 test('debris follows the sim\'s wall events (a break, a wall run out), not a burst\'s size', () => {
   const w = createWorld(7, 1, { room: 'sanctum', dummies: false });
   const notes = new StandinNotes(Object.fromEntries(FAMILIES.map((f) => [f, false])) as Record<Family, boolean>, () => false);

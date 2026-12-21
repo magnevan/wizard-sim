@@ -124,6 +124,12 @@ export class NetPlay {
   private el: HTMLElement;
   /** Round trip to the slowest peer, smoothed, in ms (0 until measured). */
   rtt = 0;
+  /**
+   * The latest round trip as measured, unsmoothed (ms), and how many have been measured (one per pong: several a ping
+   * with more than two players): net-e2e.mjs reads these. Timed on performance.now(), the clock pump() is given.
+   */
+  rttLast = 0;
+  rttSamples = 0;
   private lastPing = 0;
   /** WebRTC: after joining a room by code, join its host's match as soon as we hear it. */
   private autoJoin = false;
@@ -165,7 +171,8 @@ export class NetPlay {
       if (!this.session || m?.m !== this.match || typeof m.at !== 'number') return;
       this.link.pass(() => {
         if (m.t === 'ping' && m.f !== this.seat) this.link.pass(() => this.bus.emit('np', { m: this.match, t: 'pong', to: m.f, at: m.at }));
-        else if (m.t === 'pong' && m.to === this.seat) this.onRtt(this.now - m.at!);
+        // on the clock at arrival, not pump()'s last `now`: a pump can be over 100 ms old in a background page
+        else if (m.t === 'pong' && m.to === this.seat) this.onRtt(performance.now() - m.at!);
       });
     });
     bus.on('nc', (raw) => { const m = parseControl(raw); if (m) this.link.pass(() => void this.control(m), false); });
@@ -586,6 +593,7 @@ export class NetPlay {
 
   /** A measured round trip, smoothed. */
   private onRtt(ms: number): void {
+    this.rttLast = ms; this.rttSamples++;
     this.rtt = this.rtt ? this.rtt * 0.8 + ms * 0.2 : ms;
   }
 

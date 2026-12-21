@@ -7,7 +7,7 @@
  */
 
 /** Seconds: how long the damage chunk waits, how fast the fill falls to a loss and rises to a gain, how fast the chunk drains, how long a flash lasts. */
-export const DELTA = { hold: 0.4, fall: 0.07, rise: 0.28, drain: 0.22, flash: 0.35, bigChange: 0.12, maxStep: 0.1 } as const;
+export const DELTA = { hold: 0.4, fall: 0.07, rise: 0.28, drain: 0.22, flash: 0.35, bigChange: 0.12, maxStep: 0.1, minChange: 0.04 } as const;
 
 export class BarDelta {
   /** The fill, the damage chunk (never below the fill), the heal lead (never below the fill), the flash (1 fresh, 0 gone), the last target. */
@@ -31,7 +31,7 @@ export class BarDelta {
     if (this.target < 0) { this.snap(k); return; }
     dt = Math.max(0, Math.min(DELTA.maxStep, dt));
     const d = k - this.target;
-    if (d < 0) { // a loss: the chunk keeps the old top and waits
+    if (d < -DELTA.minChange) { // a loss worth showing: the chunk keeps the old top and waits (a steady drain just eases)
       this.chunk = Math.max(this.chunk, this.fill);
       this.wait = DELTA.hold;
     }
@@ -42,7 +42,7 @@ export class BarDelta {
     if (this.wait > 0) this.wait = Math.max(0, this.wait - dt);
     else this.chunk += (this.fill - this.chunk) * (1 - Math.exp(-dt / DELTA.drain));
     if (this.chunk - this.fill < 1 / 400 || this.chunk < this.fill) this.chunk = this.fill;
-    this.lead = k > this.fill ? k : this.fill;
+    this.lead = k - this.fill > DELTA.minChange ? k : this.fill; // a steady regen trickle shows no lead
     this.flash = Math.max(0, this.flash - dt / DELTA.flash);
   }
 

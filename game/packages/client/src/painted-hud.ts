@@ -109,6 +109,8 @@ export class PaintedHud {
   private lastT = -1;
   /** Opens the rebind screen (set by the page that owns the menu). */
   onRebind: (() => void) | null = null;
+  /** True while another screen (the Esc menu, the report) is up: the keyboard's click is theirs then. */
+  blocked: (() => boolean) | null = null;
   private readonly hint = mk('div', 'hint', 'Click to rearrange runes');
   private readonly toast = mk('div', 'toast', 'Tip: click the rune keyboard to rearrange your runes');
   private hintOn = false; private toastUntil = 0; private mode: PaintInfo['mode'] = 'none';
@@ -168,7 +170,7 @@ export class PaintedHud {
 
   /** Whether the pointer is over the rune keyboard and nothing is being cast, queued or held: the only time a click rearranges runes. */
   private overKeys(e: MouseEvent): boolean {
-    if (!this.shown || this.mode !== 'none' || !this.onRebind) return false;
+    if (!this.shown || this.mode !== 'none' || !this.onRebind || this.blocked?.()) return false;
     const { x, y, w } = this.box, k = w / ROOT_W, px = (e.clientX - x) / k, py = (e.clientY - y) / k;
     return px >= MAIN.x + 24 && px <= MAIN.x + MAIN.w - 24 && py >= MAIN.y + 21 && py <= MAIN.y + 21 + 2 * CAP_H + GAP;
   }

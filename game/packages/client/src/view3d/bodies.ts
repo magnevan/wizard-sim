@@ -84,6 +84,8 @@ export class Bodies3D {
   async loadWardrobe(): Promise<void> {
     if (this.wardrobe || !(await modelReady('wizard'))) return;
     const inst = this.copyOf('wizard');
+    // an ice bow's string, shaft and head hang outside the model's tree until a bow is drawn
+    if (inst?.bow) inst.root.add(...inst.bow.parts);
     inst?.root.traverse((o) => { o.visible = true; });
     this.wardrobe ??= inst;
   }

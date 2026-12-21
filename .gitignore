@@ -58,3 +58,7 @@ game/content/generated/meshy/kit-src/**/*_textures/
 
 # pictures of the game's F9 pins: kept on the machine that took them
 tools/kit/scenes/shots/
+
+# the map editor's pins (Magne's walk notes): local to the machine that makes them, so they never block a pull; agents read the
+# snapshot synced to the project's shared folder (pins/), see tools/map-editor/README.md
+tools/kit/scenes/*.pins.json

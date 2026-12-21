@@ -180,7 +180,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   // Statuses, in the order that lets them interact: water first (it douses), then fire (it dries).
   const wasWet = b.wet[t] > 0; // Cold freezes what was wet before this hit: one spell can't soak and freeze
   if (water) {
-    if (arch?.soakDamage && !b.wet[t]) { dmg += arch.soakDamage * (o.scald ? STATUS.steamDamage : 1); w.events.push({ tick, kind: 'hit', who: t, x: b.x[t], y: b.y[t], amount: arch.soakDamage, ev: EV.doused, text: 'Doused' }); }
+    if (arch?.soakDamage && !b.wet[t] && !o.scald) { dmg += arch.soakDamage; w.events.push({ tick, kind: 'hit', who: t, x: b.x[t], y: b.y[t], amount: arch.soakDamage, ev: EV.doused, text: 'Doused' }); }
     // water on someone burning only puts the fire out (they come out dry), as fire on someone wet only dries them
     // Water in an ice spell (o.freeze) freezes into it: it douses but doesn't soak, so it can't set up its own freeze
     // Steam's water is vapour (o.scald): it neither douses its own fire nor soaks, so steam can't set up Lightning or a freeze.

@@ -1249,7 +1249,7 @@ varying vec3 vRockA, vRockB;
 uniform sampler2D rcMap;
 float rcNear(vec3 p) {
   vec2 uv = vec2((p.x - ${f(x[0])}) / ${f(x[1] - x[0])}, (p.y - ${f(y[0])}) / ${f(y[1] - y[0])});
-  if (uv.x < 0.0 || uv.x > 1.0) return 0.0;
+  if (uv.x < 0.0 || uv.x > 1.0 || p.z < ${f(none + 0.5)}) return 0.0;   // (past the run's end, or behind its back)
   float z = ${f(none)} * (1.0 - 2.0 * texture2D(rcMap, uv).r);
   return smoothstep(p.z + ${f(ROCK_CONTACT.from)}, p.z + ${f(ROCK_CONTACT.to)}, z);
 }`).replace('#include <color_fragment>', `#include <color_fragment>

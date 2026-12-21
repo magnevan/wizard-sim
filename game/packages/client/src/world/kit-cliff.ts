@@ -84,7 +84,7 @@ export function cliffCopies(pts: number[][], h: number, low: number, inset = fal
   const runs = cliffStretches(pts, inset);
   for (const [i, [p, q]] of runs.entries()) {
     const L = len(sub(q, p)), d: Pt = [(q[0] - p[0]) / L, (q[1] - p[1]) / L], past = inset ? CLIFF.inset : CLIFF.depth * 0.8;
-    const ext = i === 0 && stop[0] ? -CLIFF.stop : past, full = L + ext + (i === runs.length - 1 && stop[1] ? -CLIFF.stop : past);
+    const ext = i === 0 && stop[0] ? -CLIFF.stop : past, full = Math.max(0.5, L + ext + (i === runs.length - 1 && stop[1] ? -CLIFF.stop : past));
     const n = Math.max(1, Math.round(full / (CLIFF.len * sh))), each = full / n;
     // a tall face's copies are drawn longer than their spacing, so neighbours overlap their tapered ends and no side
     // shows between the columns (no more copies: the same meshes); the end copies move in by the overlap, so the run
@@ -96,17 +96,19 @@ export function cliffCopies(pts: number[][], h: number, low: number, inset = fal
 }
 
 /**
- * The faces' ends that meet a deeper face's end (the same corner, its foot lower): run on past the corner, their rock
+ * The faces' ends that meet a deeper face's end (the same corner, its foot lower and its top
+ * at least as high, so its rock covers the corner's whole height): run on past the corner, their rock
  * would hang over the deeper drop with its dark foot in the air, so they stop just short of it (CLIFF.stop) and the deeper face's rock,
  * which runs on past it, closes the corner.
  * why: code/2026-12-21-cliff-corner-stop
  */
 export function cliffStops<T extends { pts: number[][]; h: number; low: number }>(faces: readonly T[]): Map<T, [boolean, boolean]> {
-  const key = (p: number[]) => `${Math.round(p[0] * 100)},${Math.round(p[1] * 100)}`, deepest = new Map<string, number>(), out = new Map<T, [boolean, boolean]>();
+  const key = (p: number[]) => `${Math.round(p[0] * 100)},${Math.round(p[1] * 100)}`, at = new Map<string, T[]>(), out = new Map<T, [boolean, boolean]>();
   const ends = (f: T): [string, string] => [key(f.pts[0]), key(f.pts[f.pts.length - 1])];
-  for (const f of faces) for (const k of ends(f)) deepest.set(k, Math.min(deepest.get(k) ?? Infinity, f.low));
+  for (const f of faces) for (const k of ends(f)) at.set(k, [...(at.get(k) ?? []), f]);
+  const deeper = (f: T, k: string) => at.get(k)!.some((o) => o.low < f.low - 0.5 && o.h > f.h - 0.01);
   for (const f of faces) {
-    const [a, b] = ends(f), stop: [boolean, boolean] = [deepest.get(a)! < f.low - 0.5, deepest.get(b)! < f.low - 0.5];
+    const [a, b] = ends(f), stop: [boolean, boolean] = [deeper(f, a), deeper(f, b)];
     if (stop[0] || stop[1]) out.set(f, stop);
   }
   return out;

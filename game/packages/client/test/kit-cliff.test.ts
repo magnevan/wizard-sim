@@ -59,6 +59,11 @@ describe('the cliff kit along a traced edge', () => {
     const low = { pts: [[0, 0], [30, 0]], h: 0, low: -4 }, deep = { pts: [[30, 0], [30, 30]], h: 0, low: -8 }, level = { pts: [[-30, 0], [0, 0]], h: 0, low: -4 };
     const stops = cliffStops([low, deep, level]);
     expect([...stops]).toEqual([[low, [false, true]]]);
+    // a deeper face whose top is below this one's foot closes nothing here
+    const under = { pts: [[30, 0], [30, 30]], h: -4, low: -8 };
+    expect(cliffStops([low, under]).size).toBe(0);
+    // stopped at both ends, a face as short as one step still has a copy of some length
+    for (const c of cliffCopies([[0, 0], [1, 0]], 0, -4, true, CLIFF.sink, [true, true])) expect(c.span).toBeGreaterThan(0);
     const reach = (stop?: [boolean, boolean]) => { const c = cliffCopies(low.pts, 0, -4, true, CLIFF.sink, stop); return [Math.min(...c.map((k) => k.t - k.span / 2)), Math.max(...c.map((k) => k.t + k.span / 2))]; };
     expect(reach([false, true])[1]).toBeCloseTo(30 - CLIFF.stop, 6); expect(reach([false, true])[0]).toBeCloseTo(-CLIFF.inset, 6);
     expect(reach()[1]).toBeCloseTo(30 + CLIFF.inset, 6);

@@ -24,8 +24,8 @@ function engraving(id: number, span: number) {
       p.addPath(new Path2D(path), new DOMMatrix().rotate(360 * i / copies));
     paths.push([p, width, !width]);
   }
-  const diamond = 'M0 -92L92 0 0 92 -92 0Z';
-  const ring = 'M9 -93A93 93 0 0 1 93 -9';
+  const diamond = 'M0 -87L87 0 0 87 -87 0Z';
+  const ring = 'M10 -89A89 89 0 0 1 89 -10';
   if (span) {
     for (const side of [-1, 1]) {
       const start = Math.min(83, span);
@@ -62,7 +62,7 @@ function engraving(id: number, span: number) {
       break;
     case EL.earth:
       cut('M-86 -22L-47 -78H47L86 -22 M86 -7L47 78H-47L-86 -7', 12);
-      cut('M-76 12L-37 -24 -16 -3 12 -51 68 19 M-36 28L-5 -12 33 27Z M-21 48H21', 11);
+      cut('M-69 12L-37 -24 -16 -3 12 -51 62 19 M-36 28L-5 -12 33 27Z M-21 48H21', 11);
       break;
     case EL.life:
       cut(ring, 10, 4);
@@ -81,19 +81,33 @@ function engraving(id: number, span: number) {
       cut(diamond, 10);
       cut('M0 -64V64 M-43 -23L0 11 43 -23 M-29 29H29', 12);
   }
-  // Blue lip, red opening, green channel for the hottest veins.
-  for (const [color, extra] of [['blue', 3], ['red', 0], ['yellow', -6]] as const) {
-    ctx.strokeStyle = ctx.fillStyle = color;
-    for (const [path, width, solid] of paths) {
-      if (solid) {
-        if (extra >= 0) ctx.fill(path);
-        if (!extra) continue;
-        ctx.strokeStyle = extra < 0 ? 'red' : color;
-        if (extra < 0) ctx.fill(path);
-      }
-      ctx.lineWidth = solid ? Math.abs(extra) : width + extra;
+  // Red is the aperture, green measures distance into the cut. Erode
+  // filled silhouettes after painting so their tapered tips survive.
+  ctx.fillRect(-extent, -106, extent * 2, 212);
+  ctx.lineJoin = 'round';
+  for (const [path, , solid] of paths) {
+    if (!solid) continue;
+    ctx.strokeStyle = 'red';
+    ctx.lineWidth = 8;
+    ctx.stroke(path);
+    ctx.fillStyle = 'yellow';
+    ctx.fill(path);
+    ctx.save();
+    ctx.clip(path);
+    for (let i = 8; i >= 1; i--) {
+      ctx.strokeStyle = 'rgb(255,' + (60 + i * 24) + ',0)';
+      ctx.lineWidth = i * 2;
       ctx.stroke(path);
-      ctx.strokeStyle = color;
+    }
+    ctx.restore();
+  }
+  for (let i = 0; i <= 10; i++) {
+    ctx.strokeStyle = 'rgb(255,' + i * 25 + ',0)';
+    for (const [path, width, solid] of paths) {
+      const w = width + (width >= 10 ? (id === EL.earth ? 6 : 11) : 6) - i * 2;
+      if (solid || w <= 0) continue;
+      ctx.lineWidth = w;
+      ctx.stroke(path);
     }
   }
   const map = new THREE.CanvasTexture(canvas);
@@ -113,7 +127,7 @@ varying vec3 world;
 uniform sampler2D cuts;
 uniform vec2 axis, size;
 uniform vec3 hue;
-uniform float age, alpha, power, remaining, total, cooling, flare, line;
+uniform float age, alpha, power, flare;
 uniform int element;
 float rand(vec2 p) {
   vec3 a = fract(p.xyx * vec3(.1031,.1030,.0973));
@@ -130,49 +144,61 @@ void main(){
   vec2 p=(st-.5)*size;
   vec3 eye=cameraPosition-world;
   vec2 slope=vec2(dot(axis,eye.xz),dot(vec2(-axis.y,axis.x),eye.xz))/max(.01,eye.y);
-  // Project the recessed bed back through the opening. Bound the
-  // displacement at grazing angles so even thin cuts retain a lit sliver.
-  vec2 shift=.072*slope/(.65+.55*length(slope));
-  vec2 uv=st+(.005*vec2(noise(p*83.),noise(p*95.+4.))-.0025)/size;
-  vec3 lip=texture2D(cuts,uv).rgb;
-  vec3 bed=texture2D(cuts,uv-shift/size).rgb;
-  float chips=rand(floor(p*58.));
-  float grit=textureLod(cuts,uv,3.).r;
-  float dust=smoothstep(.79,1.,chips)*smoothstep(.035,.24,grit);
-  float coverage=lip.r+lip.b;
-  if(coverage+dust<.01) discard;
-  // Drain consecutive wedges, or lengths of a drag. Only the most
-  // recently spent portion can still be cooling.
-  float sector=floor(total*(line>.0 ? clamp(.5+p.x/line,0.,.9999) : fract(atan(p.y,p.x)/6.283185+.25)));
-  float activePart=sector<remaining ? 1. : sector==remaining ? cooling : 0.;
-  float light=power*(activePart+flare*(sector<=remaining ? 2.5 : 0.));
+  vec2 shift=.115*slope/sqrt(1.+dot(slope,slope));
+  float chip=smoothstep(.76,.96,noise(p*35.));
+  vec2 uv=st+(.011+.045*chip)*(vec2(noise(p*29.),noise(p*32.+4.))-.5)/size;
+  vec2 lip=texture2D(cuts,uv).rg;
+  float contact=textureLod(cuts,uv,1.7).r;
+  float spill=textureLod(cuts,uv,3.6).r;
+  if(lip.r+spill<.01) discard;
+  // Sample down the sightline. The fraction inside the cut gives
+  // the height of the visible stone face above the flowing bed.
+  float depth=0.;
+  for(int i=1;i<=6;i++)
+    depth+=texture2D(cuts,uv-shift/size*(float(i)/6.)).r/6.;
+  vec2 bed=texture2D(cuts,uv-shift/size).rg;
   vec2 q=p-shift;
   float t=age;
-  float wave=noise(q*9.+vec2(t,-t*1.6));
-  float detail=noise(q*34.+wave*2.-t);
-  // Narrow ridges in the moving noise split the current into filaments.
-  float thread=1.-smoothstep(.035,.18,abs(detail*.7+wave*.3-.51));
-  float vein=bed.g*(.26+.74*thread);
-  vec3 hot=mix(hue,vec3(1.),.78);
+  float r=length(q);
+  float along=abs(q.x)>1. ? q.x*12. : r>.76 ? atan(q.y,q.x)*10. : r*13.;
+  if(element==${EL.water} || element==${EL.arcane}) along=q.x*13.-q.y*5.;
+  float phase=along-t*(element==${EL.lightning} ? 9. : 3.);
+  float wave=.5+.5*sin(phase+1.3*sin(phase*.5+t*.6));
+  float core=smoothstep(.02,.68,bed.g);
+  float ridge=abs(bed.g-.52-.18*sin(phase)-.14*sin(phase*2.+q.y*9.));
+  float vein=1.-smoothstep(.02,.23,ridge);
+  vec3 hot=mix(hue,vec3(1.),.71);
+  float mist=0.;
   if(element==${EL.fire}){
-    hot=vec3(1.8,.65,.018);
-    vein*=smoothstep(.22,.74,wave*.54+detail*.66);
+    hot=vec3(2.,.68,.012);
+    vein+=core*(.26+.59*wave);
   } else if(element==${EL.lightning}){
-    vein*=smoothstep(.28,.77,noise(q*29.+floor(t*9.))+.22);
-    hot=vec3(.74,1.,2.);
+    vein=vein*.55+core*pow(wave,6.)*3.;
+    hot=vec3(.72,1.,2.);
   } else if(element==${EL.cold} || element==${EL.ice}){
-    vein*=.3+smoothstep(.4,.85,chips+wave*.3);
-  } else {
-    vein*=.2+.8*smoothstep(.28,.8,detail*.5+wave*.7);
+    float facet=abs(fract((q.x+abs(q.y)*.58)*9.)-.5);
+    vein=.45*vein+core*(1.-smoothstep(.01,.16,facet));
+    mist=spill*noise(p*5.+vec2(t,-t))*.21;
+  } else if(element==${EL.arcane}){
+    hot=vec3(1.3,.14,.46);
+    vein*=.4+wave;
   }
-  float seam=fract((q.x+q.y*.63)*13.);
-  vec3 rock=vec3(.105,.033,.026)*(.48+.55*chips+.42*detail)*(.5+.5*smoothstep(0.,.12,seam));
-  vec3 wall=rock+light*hue*(.012+.055*wave);
-  vec3 floorColor=rock*.32+light*(hue*(.48+.62*wave)+hot*vein*2.1);
-  vec3 color=mix(wall,floorColor,bed.r);
-  vec3 edge=mix(vec3(.46,.22,.13),vec3(.66,0.,1.),min(1.,light));
-  color=mix(color,edge,lip.b/max(.001,coverage));
-  gl_FragColor=vec4(mix(rock*2.,color,min(1.,coverage*3.)),alpha*min(1.,coverage+.62*dust));
+  float light=power*(1.+3.*flare);
+  vec2 stone=p-shift*depth;
+  float seam=fract((stone.x+stone.y*.66)*11.);
+  vec3 rock=vec3(.19,.064,.043)*(.45+.75*noise(stone*19.))
+    *(.46+.54*smoothstep(.01,.12,seam));
+  vec3 wall=rock*(1.2-.88*depth)+hue*light*(.012+.32*depth*depth*depth);
+  vec3 pool=light*(hue*(.36+.54*wave+.45*core)+hot*vein*1.45);
+  vec3 color=mix(wall,pool,bed.r*smoothstep(.73,.98,depth));
+  color*=.42+.58*smoothstep(.0,.16,lip.g);
+  color+=light*(mist*vec3(.54,.91,1.)+flare*.32);
+  float halo=spill*(.52*light+mist);
+  float edge=smoothstep(.15,.49,contact);
+  vec3 rim=mix(vec3(.54,.22,.92),hot,mist);
+  rim=mix(rim,rock*.22,edge);
+  float opacity=lip.r+(1.-lip.r)*max(edge,min(.7,halo));
+  gl_FragColor=vec4(mix(rim,color,lip.r/max(.001,opacity)),alpha*opacity);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -199,10 +225,9 @@ function carve(d: Device, radius: number, B: Batch) {
     uniforms: {
       axis: { value: axis }, size: { value: size }, cuts: { value: cuts },
       hue: { value: new THREE.Color(hues[d.lead] ?? 0xd400ff) },
-      line: { value: length / scale }, element: { value: d.lead },
-      total: { value: Math.max(1, d.runes) }, remaining: { value: 0 },
+      element: { value: d.lead },
       age: { value: 0 }, alpha: { value: 0 }, power: { value: 0 },
-      cooling: { value: 0 }, flare: { value: 0 },
+      flare: { value: 0 },
     },
     vertexShader: `
       varying vec2 st;
@@ -409,9 +434,9 @@ export class Sigil {
         const u = d.carving.mesh.material.uniforms;
         u.age.value = age + spent;
         u.alpha.value = fade * ease(age / .18);
-        u.power.value = K.uKBrightness.v * (.48 + .52 * ease(age / STRUCT.glyphArm));
-        u.remaining.value = d.triggered ? 0 : d.charges;
-        u.cooling.value = 1 - ease((since - .045) / .23);
+        const charges = d.charges + (rearming ? 1 - ease((since - .045) / .32) : 0);
+        const intensity = d.runes <= 1 ? 1 : .38 + .62 * sat((charges - 1) / (d.runes - 1));
+        u.power.value = K.uKBrightness.v * intensity * (.48 + .52 * ease(age / STRUCT.glyphArm));
         u.flare.value = spring;
       }
       if (fade && turret) {

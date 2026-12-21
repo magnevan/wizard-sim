@@ -21,3 +21,5 @@ The source meshes are 3.5 GB of the 3.8 GB checkout and grow with every place; e
 - A cloud session has no sources folder with the laptop's meshes: kit work on new meshes happens on the laptop.
 - Rejected: Git LFS. GitHub's free LFS is 1 GB.
 - Rejected: rewriting history to drop the committed meshes. It would shrink the 4.4 GB pack but force every checkout and open branch to re-clone or rebase.
+
+**Later.** On 2026-12-21 the models that had stayed tracked were taken out of the history too: [source-meshes-out-of-history](2026-12-21-source-meshes-out-of-history.md).

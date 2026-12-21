@@ -1377,67 +1377,64 @@
    "cleared": 4.8,
    "clearedMin": 4,
    "clearedMax": 5,
-   "downs": 7.8,
+   "downs": 8.3,
    "wipes": 3,
-   "kills": 34.5,
-   "damageTaken": 1520.3,
+   "kills": 35.8,
+   "damageTaken": 1620.3,
    "clearSeconds": [
-    7.5,
-    27.8,
-    4.8,
-    71.7
+    8.3,
+    23.7,
+    14,
+    73.7,
+    23.9
    ]
   },
   {
    "name": "slower regen (R 0.7)",
-   "cleared": 4.5,
+   "cleared": 4.8,
    "clearedMin": 4,
    "clearedMax": 5,
-   "downs": 8.8,
-   "wipes": 3.3,
-   "kills": 35.3,
-   "damageTaken": 1628.8,
+   "downs": 8.5,
+   "wipes": 2.8,
+   "kills": 35.5,
+   "damageTaken": 1652.8,
    "clearSeconds": [
-    7.5,
-    28.9,
-    3.9,
-    50.7
+    8.3,
+    25.7,
+    11.3,
+    46.9,
+    31.2
    ]
   },
   {
    "name": "faster regen (R 1.4)",
-   "cleared": 6.8,
-   "clearedMin": 5,
+   "cleared": 5.8,
+   "clearedMin": 3,
    "clearedMax": 8,
-   "downs": 5,
-   "wipes": 1.8,
-   "kills": 46.3,
-   "damageTaken": 1622.8,
+   "downs": 6,
+   "wipes": 2,
+   "kills": 44,
+   "damageTaken": 1649.5,
    "clearSeconds": [
-    7.5,
-    20.4,
-    5.5,
-    35.2,
-    17.2,
-    34.7,
-    15.6
+    8.3,
+    18.3,
+    14.5
    ]
   },
   {
    "name": "enemies hit 1.5x harder",
-   "cleared": 4.5,
+   "cleared": 4,
    "clearedMin": 3,
    "clearedMax": 5,
-   "downs": 11.8,
-   "wipes": 4.8,
-   "kills": 37,
-   "damageTaken": 1486,
+   "downs": 10.8,
+   "wipes": 4.5,
+   "kills": 37.8,
+   "damageTaken": 1536,
    "clearSeconds": [
-    7.5,
-    27.8,
-    4.9,
-    51.6,
-    17
+    8.3,
+    22,
+    9.2,
+    40.8
    ]
   },
   {
@@ -1478,7 +1475,7 @@
    "seed": 1,
    "cleared": 3,
    "fell": true,
-   "clearSeconds": "19 22.5 18.8",
+   "clearSeconds": "19 22.5 20",
    "minHp": 0
   },
   {

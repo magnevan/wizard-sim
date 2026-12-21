@@ -16,8 +16,8 @@ An order that keeps the game playable on main after each step:
 - [x] **Arcane's casts:** the charged ring and burst (their 3D look is built: `view3d/fx/arcane-nova.ts` `drawCharge`, previewed with `?archold=`; point it at `PHASE.charge` when the sim holds), and the one charge rule for every charged cast (Rock, bow); the dispel on you or an ally; the Opening aura (regen, more damage taken, easier to disrupt, no wards); the dormant Arcane glyph; Siphon on a target; the Prism as anti-magic; Arcane on weapons (disrupts) and guards (resists).
 - [x] **Shield:** general and specific wards; no mirror or turn-back (the parry keeps it); coated fields' coats as ammunition; the charged rock wall; the living hedge.
 - [x] **The spell pass:** Shift+LMB Place and Shift+RMB the burst; damaging auras hit friends (a smaller radius); the plain blade and the plain Mirror buckler; spell shaping as a technique unlocked later. (Built 2026-12-21; its Sigil part is below.)
-- [ ] **Water's states:** Ice's impact as physical; steam hiding you from anything that aims (they fire at your last seen spot; melee walks toward it); state changes across casts (Fire on ice leaves water, Fire on a puddle makes steam, Cold through steam makes drizzle).
-- [ ] **Lightning:** jumps prefer the wettest body in reach, then the nearest; its stun interrupts channels.
+- [x] **Water's states:** Ice's impact as physical; steam hiding you from anything that aims (they fire at your last seen spot; melee walks toward it); state changes across casts (Fire on ice leaves water, Fire on a puddle makes steam, Cold through steam makes drizzle).
+- [x] **Lightning:** jumps prefer the wettest body in reach, then the nearest; its stun interrupts channels. (Built 2026-12-21.)
 - [ ] **Teaching:** the tutorial's Shield and Sigil beats, the help panel, the Spell Atlas page on D, `docs/current-state.md`. D's descriptions need the [plain-text pass](../presentation/game-text.md) C got on 2026-12-13: only the 40 lines D shared with C were carried over.
 - [ ] Later, its own idea: world spells ([world-spells](../ideas/world-spells.md)).
 
@@ -28,6 +28,9 @@ An order that keeps the game playable on main after each step:
 - A step that reads wrong in play goes back to the design thread before it's patched around.
 
 ## Done
+- 2026-12-21: Lightning, step 8: every jump (chain, fork, carried chain, lash, Spark ring, aura) uses one picker, the wettest body in reach then the nearest, grounded bodies skipped; a stun already broke a wizard's cast, charge, channel and Siphon and an enemy's wind-up, now pinned by a test. No new numbers. Survive mode hashes re-recorded on purpose (jump targets changed) ([record](../decisions/code/2026-12-21-lightning-d.md)).
+- 2026-12-21: Water's states: Ice's impact is physical (a Cold ward refuses its chill, not its stab; only an Ice coat meets it); Steam hides you from enemies outside it (the Steam veil, a steam cloud you stand in, a Steam-coated field between you), each enemy aiming at the spot it last saw you, giving up on arriving; the Steam veil scalds instead of soaking; Fire on an ice wall leaves a puddle, Fire on a puddle makes steam, Cold through steam makes a drizzle. First-pass numbers in `SURFACE`, `STATUS.veilForget` and `STRUCT.steamAura` ([record](../decisions/code/2026-12-21-water-states.md)). Golden and mode hashes re-recorded (new body arrays).
+
 
 - 2026-12-21: the spell pass, step 6: Shift+LMB is Place and Shift+RMB the burst (and the hands' Special and Retreat swap with them; the sim's buttons are unchanged, so no hash moved); damaging auras (Fire, Spike, Lightning) hit friends within `STRUCT.auraFriendShare` 0.5 of their radius; Sigil alone conjures the plain blade (a weapon of its own, the sword's rhythm, physical only), and the plain Mirror buckler was already Shield alone; spell shaping is `Mode.shaping`, on in the practice rooms and Survive and carried by the plain blade there ([record](../decisions/code/2026-12-21-spell-pass-d.md)). Not yet: the blade's own look, the tutorial's Shield and Sigil beats and the help text pass (step 8).
 
@@ -45,7 +48,7 @@ An order that keeps the game playable on main after each step:
 
 - 2026-12-21: the casting styles in the sim: Shield and Sigil leave the rune pools; Concentration (100, regen 10 a second, 25 to an old Shield rune, so Model A's drains were multiplied by 25) and Bindings (3; Survive 1; back 4 s after a thing ends); R is 0.8 over seven pools; the pixel HUD's E cap is a Concentration bar and its D cap the Bindings. Guards and walls are not Bindings yet. All numbers are the lead's placeholders ([record](../decisions/code/2026-12-21-concentration-and-bindings.md)).
 
-- 2026-12-13: the swap: `sync-rules` reads `rules-d.js`; the Steam rune in the queue (Water + Fire combine; Cold and Ice cancel it; element id 11), its spray, burst, cloud, self cast, aura, heal lend and placeholder weapon and guard, all as C's scald spells ([record](../decisions/code/2026-12-13-steam-rune-as-scald.md)). Its sound and HUD icon are placeholders. Not yet: the Steam veil scalding instead of soaking (it is still C's Mist + Fire aura), and Steam hiding you (Water's states).
+- 2026-12-13: the swap: `sync-rules` reads `rules-d.js`; the Steam rune in the queue (Water + Fire combine; Cold and Ice cancel it; element id 11), its spray, burst, cloud, self cast, aura, heal lend and placeholder weapon and guard, all as C's scald spells ([record](../decisions/code/2026-12-13-steam-rune-as-scald.md)). Its sound and HUD icon are placeholders. The Steam veil scalding and Steam hiding you came with Water's states.
 
 - 2026-12-14: the Lens cut: Sigil alone on Force is no spell ([record](../decisions/design/2026-12-14-lens-cut.md)).
 - 2026-12-13: the spell pass's Sigil part, ahead of the swap: Haste, the Lightning aura, the Lens on Force, the snare glyph, glyph charges; the Double and the stored spell removed ([record](../decisions/design/2026-12-13-sigil-part-of-d.md)).

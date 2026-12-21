@@ -4,6 +4,9 @@
  * strip, the damage and heal numbers that rise off a body, and Survive's rally ring
  * round a downed wizard with its progress and RALLY over them. The ring lies on the ground,
  * as an ellipse fitted to the projected circle; it isn't hidden by what stands in front of it.
+ * `w` is the world as the view draws it (spells3d.ts statusView): a beam's target shows its burn and chill bars only once
+ * the beam's line arrives, as on the body.
+ * why: code/2026-12-14-beam-status-wait
  */
 import { ARCH, KIND, MAX_BODIES, MAX_SEATS, ORDER, ORDER_NAME, PERKS, STATUS, T, type World } from '@wizard-sim/sim';
 import { optOn } from '../dev-options';

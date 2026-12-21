@@ -42,7 +42,7 @@ export interface HitOpts {
    * blow wears one slab, and then sets `met`: the physical damage is in what this hit deals (its share of what breaks
    * through lands as it is, without the elements' shatter). Ignored by every other hit.
    */
-  blow?: { dmg: number; met: boolean };
+  blow?: { dmg: number; met: boolean; stopped?: boolean };
 }
 
 const c = (els: Uint8Array, at: number, id: number) => els[at * N_EL + id - 1];
@@ -168,6 +168,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     if (o.blow) o.blow.met = true;
     const met = dmg + (o.blow?.dmg ?? 0), pass = slabBlock(w, tSeat, met);
     if (pass <= 0) {
+      if (o.blow) o.blow.stopped = true;
       if (w.clock[0] % 20 === 0 || ss >= 1) w.events.push({ tick, kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' });
       return 0;
     }

@@ -97,6 +97,22 @@ describe('enemies', () => {
     expect(w.bodies.hp[0]).toBeLessThan(100); // and what got past it landed
   });
 
+  it('a weapon blow stopped whole by stone armour pushes nothing; one that breaks through still does', () => {
+    const push = (dmgFrac: number, fire: boolean) => {
+      const { w, d, e } = pit(ARCH.swarmer, 30);
+      d.queue('shield', 'earth').cast(BTN.self, 1, 20);
+      const slab = w.seats.wardMax[0] / STRUCT.slabs, b = w.bodies;
+      b.vx[0] = 0; b.vy[0] = 0; b.kx[0] = 0; b.ky[0] = 0;
+      const counts = new Uint8Array(N_EL); if (fire) counts[EL.fire - 1] = 1;
+      const p = fire ? { counts, at: 0, heal: false, scald: false, freeze: false, mod: null, look: EL.fire, formN: 1 } : null;
+      weaponBlow(w, e, 0, { half: 0.2, reach: 2, dmg: slab * dmgFrac, knock: 5, scale: 1, look: EL.earth, p, move: 'strike', ox: -1, oy: 0 });
+      return Math.hypot(b.kx[0], b.ky[0], b.vx[0], b.vy[0]);
+    };
+    expect(push(0.3, false)).toBe(0);
+    expect(push(0.3, true)).toBe(0);
+    expect(push(5, false)).toBeGreaterThan(0);
+  });
+
   it('a blow that breaks a stone slab lands its physical share as it is, whatever the elements do to theirs', () => {
     const land = (frozen: boolean) => {
       const { w, d } = pit(ARCH.swarmer, 30);

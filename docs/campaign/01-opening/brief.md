@@ -19,7 +19,7 @@ Where each stop stands, stage by stage, is the board at the top of the [Opening 
 
 | # | Stop | Element | The fix | The fight | Min |
 |---|---|---|---|---|---|
-| 0 | The courtyard and the drill yard (beats 1 to 3) | none; the focus gives Sigil with Conjure | | none, the hands test | 10 |
+| 0 | The courtyard and the drill yard (beats 1 to 3) | Sigil, weapon casts only ([decision](../../decisions/design/2026-12-21-route-progression.md)) | | none, the hands test | 10 |
 | 1 | The infirmary, outside the main gate | **Life, your first cast** (the user) | cut the vines off the conduits with your hands and blade; the thorns cut you, so you heal yourself (the user) | none: heal the wounded on cots at your own pace, combinations shown on screen | 5 |
 | 2 | The battery (beats 4 to 7) | Fire | man a [fire lotus](../../decisions/design/2026-12-19-lotus.md) as the shield breaks, then stabilize the well | goblin raiders, archers, a brute | 8 |
 | 3 | The ward line, behind the academy | Shield (third: the user) | burn something off the pylons (the user; what it is, open) | rift wolves, goblin archers' volleys, guards beside you | 8 |

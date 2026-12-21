@@ -484,7 +484,7 @@ export class View3D implements GameView {
       this.batteryView.sync(w, ground);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
     }
     if (this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.folk.sync(this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));
-    this.folk.update(now / 1000);
+    this.folk.update(now / 1000, this.camera.target, this.camera.viewH);
     spinKit(now / 1000);
     prof.end();
     const grounding = performance.now();

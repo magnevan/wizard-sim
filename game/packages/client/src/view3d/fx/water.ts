@@ -7,7 +7,7 @@
  * - **The Splash ring** (Area; pick 5, the spray ring): a low wall of foam thrown out under
  *   drag, its top torn into spray, fading as it slows (it never halts at an edge), white beads of water flung out with
  *   it and falling, and the floor it crossed left dark and wet with an aqua sheen that dries from its edge.
- * - **The Water burst** (Shift+LMB): the same cut to the aimed fan.
+ * - **The Water burst** (Shift+RMB): the same cut to the aimed fan.
  * - **Douse** (Water on yourself; pick 4): a bubble of water appears over your head and drops on you, bursting into a
  *   small splash ring and a wet patch.
  * - **Rain** (Place; pick 2, a downpour column): streaks of rain falling through a cylinder over the zone, a soft misty

@@ -16,6 +16,8 @@ export const EL = {
 } as const satisfies Record<Element, number>;
 
 export const elementName = (id: number): Element => rules.ALL[id - 1];
+/** The key a conjured weapon's per-weapon tables (ARMS, STRUCT.reach) are read by: the plain blade (Sigil alone) swings as the sword does. why: code/2026-12-21-spell-pass-d */
+export const weaponKey = (id: number): string => (id === EL.sigil ? 'fire' : elementName(id));
 export const elementId = (el: Element): number => EL[el];
 
 // The ids must match the rules' ALL order (they index rune pools and replays).

@@ -13,13 +13,13 @@ describe('help panel model: queue -> rows', () => {
     expect(m.rows.map((r) => r.slot)).toEqual(['force', 'area', 'place', 'self', 'conjure']);
     expect(m.rows.map((r) => r.keys.pad)).toEqual(['RT', 'LB+RT', 'LT', 'RB', 'LB+RT']);
     expect(m.rows[0].keys).toMatchObject({ mouse: 'R', shift: false });
-    // the ring is the burst aimed at yourself (the ring merged into the burst, 2026-11-22); Place needs no hold
-    expect(m.rows[1].keys).toMatchObject({ mouse: 'L', shift: true, note: 'ON YOU' });
-    expect(m.rows[2].keys).toMatchObject({ mouse: 'R', shift: true, note: '' });
+    // the ring is the burst aimed at yourself (the ring merged into the burst); Place needs no hold
+    expect(m.rows[1].keys).toMatchObject({ mouse: 'R', shift: true, note: 'ON YOU' });
+    expect(m.rows[2].keys).toMatchObject({ mouse: 'L', shift: true, note: '' });
     expect(m.rows[3].keys.space).toBe(true);
-    expect(m.rows[4].keys).toMatchObject({ mouse: 'L', shift: true });
+    expect(m.rows[4].keys).toMatchObject({ mouse: 'R', shift: true });
     // Shield's ring and Sigil's orbitals are Place on yourself
-    for (const q of [['shield'], ['sigil', 'fire']] as const) expect(helpModel([...q], bare).rows[1].keys).toMatchObject({ mouse: 'R', shift: true, note: 'ON YOU' });
+    for (const q of [['shield'], ['sigil', 'fire']] as const) expect(helpModel([...q], bare).rows[1].keys).toMatchObject({ mouse: 'L', shift: true, note: 'ON YOU' });
   });
 
   it('Fire: the rules titles, short text, and a demo that queues Fire', () => {

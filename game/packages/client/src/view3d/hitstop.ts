@@ -2,7 +2,7 @@
  * Hit-stop, drawn only: when a timed weapon's blow (ARMS.strikeStartup) hits something, the attacker's swing, the victim's pose and the blow's trace hold for a moment, then catch up. The sim never pauses; only
  * the drawn clocks are warped (stopWarp). why: design/2026-12-15-weapon-blow-timeline
  */
-import { ARMS, HIT_KIND, MAX_BODIES, MAX_SEATS, elementName, type World } from '@wizard-sim/sim';
+import { ARMS, HIT_KIND, MAX_BODIES, MAX_SEATS, weaponKey, type World } from '@wizard-sim/sim';
 
 /**
  * The stop's length (s) of each weapon's Strike, by its look; a Heavy holds HEAVY_ADD longer. The healing hands have
@@ -36,7 +36,7 @@ export interface Stop { who: number; at: number; d: number; dx: number; dy: numb
 
 /** A timed weapon's key ('fire', 'earth', ...) for a seat's look, or '' for one without a stop (the healing hands, the staff). */
 const timedKey = (el: number): string => {
-  const k = el ? elementName(el) : '';
+  const k = el ? weaponKey(el) : '';
   return k && ARMS.strikeStartup[k] && STOP[k] ? k : '';
 };
 

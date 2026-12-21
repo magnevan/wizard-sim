@@ -23,7 +23,7 @@ const module = { exports: {} };
  *
  *   addElement(queue, el) -> { queue, event, kind }  (Magicka's cancels; Water + Cold combine into Ice)
  *   resolve(queue, cast, { drag, onAlly }) -> spell descriptor
- * cast: 'force' | 'area' | 'place' (hold Area) | 'self' | 'conjure' (the Weapon cast, Shift+LMB)
+ * cast: 'force' | 'area' | 'place' (hold Area) | 'self' | 'conjure' (the Weapon cast, Shift+RMB)
  * drag: Place was dragged before letting go (Shield draws a wall, Sigil a line glyph).
  * Works in the browser (window.SpellTreeC) and in node (module.exports).
  */
@@ -183,17 +183,17 @@ const module = { exports: {} };
   // Stacking: Earth is the material and the other elements coat it, as Shield + rock + fire makes
   // a burning boulder in the world. Without Earth, each element adds its own aura or resistance.
   const AURA = { // Sigil + element on yourself
-    fire: ['Fire aura', 'flames around {w} burn enemies close by'],
+    fire: ['Fire aura', 'flames around {w} burn enemies close by, and friends who stand right beside {w}'],
     cold: ['Frost aura', 'cold around {w} slows enemies close by'],
     water: ['Mist aura', 'a mist around {w} soaks enemies close by, ready for lightning, and puts out burning allies'],
     life: ['Regeneration', 'health slowly comes back to {w}, and only to {w}'],
     earth: ['Bulldoze', 'walking into enemies shoves them aside, and small ones fall over'],
     // D (the spell pass): Haste moves to pure Sigil on yourself; Sigil + Lightning is a Lightning aura.
-    lightning: ['Lightning aura', 'about every half second an arc jumps from {w} to the nearest enemy close by (the wettest first)'],
+    lightning: ['Lightning aura', 'about every half second an arc jumps from {w} to the nearest enemy close by (the wettest first), and another to a friend right beside {w}'],
     // D: opening yourself replaces the glass cannon (the user, 2026-11-28).
     arcane: ['Opening', '{w} open to the deep field: {s} field runes regenerate faster, but {w} take more damage, the magic held on {w} is easier to disrupt, and no ward holds on {w} while it lasts'],
     steam: ['Steam veil', 'a scalding steam around {w} scalds enemies close by and hides {w} from enemies that aim'],
-    ice: ['Spike aura', 'ice spikes jut around {w} and stab enemies close by. They chill a little and freeze anyone already wet, though not anyone wet from {s} own Mist aura'],
+    ice: ['Spike aura', 'ice spikes jut around {w} and stab enemies close by, and friends right beside {w}. They chill a little and freeze anyone already wet, though not anyone wet from {s} own Mist aura'],
   };
   // With Earth, an aura element coats the bulldoze instead: [adjective, what the shove does]
   const AURA_COAT = {
@@ -226,7 +226,7 @@ const module = { exports: {} };
   // 4. The grid: form × geometry. CELLS[form][cast](p, o) -> [title, what it does]
   // p = the set of other elements, o = { drag, sub } (sub = Sigil's leading other element).
   // What Sigil conjures, picked by its leading other element: the game's weapons (its hands.ts), used
-  // with nothing queued: RMB Strike (hold for the Heavy), Shift+RMB the Special. The other elements ride on every blow.
+  // with nothing queued: RMB Strike (hold for the Heavy), Shift+LMB the Special. The other elements ride on every blow.
   const WEAPON = {
     earth: ['Stone maul', 'A slow, heavy hammer: every hit knocks down. Its Heavy is a fissure down one lane, knocking down all in it; its Special a Sweep round you.'],
     arcane: ['Arcane wand', 'A wand that shoots light arcane bolts that disrupt a little; hold to charge a bolt that pierces. Its Special, Siphon, is held and draws on a target: aimed at someone holding magic, it disrupts that magic and turns what it strips into your regen; aimed at nothing, you stand rooted while your runes regenerate.'],
@@ -245,7 +245,7 @@ const module = { exports: {} };
   const PLAIN_BLADE = ['Plain blade', 'A conjured sword with no element: a Strike, a Heavy and a Sweep, physical hits only. The basic weapon, to learn the Weapon cast with.'];
   // What Shield conjures, picked by its leading other element as a spell's form is (Life, Earth,
   // Ice, Arcane, Lightning, then the most of Water, Fire and Cold): the game's eight guards (its guards.ts),
-  // used with nothing queued: hold Space to block, tap it as a hit lands to parry, Shift+LMB to Retreat.
+  // used with nothing queued: hold Space to block, tap it as a hit lands to parry, Shift+RMB to Retreat.
   const GUARD = {
     // D: the plain guard, to learn the guard with (the user, 2026-11-28). Turning a shot back is the parry's timing skill.
     none: ['Mirror buckler', 'A plain conjured shield: hold Space to block a narrow arc, and tap it as a shot lands to parry, which turns the shot back. Its Retreat is a quick backstep, and you block at full speed.'],
@@ -355,7 +355,7 @@ const module = { exports: {} };
     },
     life: {
       // o.lend: the element lending its shape (LIFE_LEND). Life heals whoever it touches;
-      // the sculpting wand makes your heals spare enemies.
+      // spell shaping (a technique, once unlocked) makes your heals spare enemies.
       force: (p, o = {}) => {
         const L = o.lend;
         if (L === 'lightning') return ['Chain heal', 'A heal that leaps from you to the nearest hurt ally, then on from ally to ally.'];
@@ -595,7 +595,7 @@ const module = { exports: {} };
         out.text = rest.length > 1 ? `Each element adds its own aura around ${w}, and each is weaker for the split.` : `${AURA[rest[0]][0]} on ${w}.`;
       }
       if (ally) out.title += ' (on ally)';
-      out.text += ' Auras work on whoever is close by; they don\'t strengthen spells.';
+      out.text += ' Auras work on whoever is close by; they don\'t strengthen spells. The ones that hurt reach friends too, but only the ones right beside you.';
       return;
     }
     out.id = 'elements/self'; out.form = null; out.formName = 'On yourself';

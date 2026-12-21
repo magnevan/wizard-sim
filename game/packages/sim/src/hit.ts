@@ -13,7 +13,7 @@ import { disruptShare, drainShield } from './walls';
 import { disruptSeat, opened } from './held';
 import { RES, anchored, bless, colOf, guardBeam, prismRaised, resist, taken, takenPlus, unburnable, wardGeneral, wardPoints, warm } from './guards';
 import { nextFloat } from './rng';
-import { EV, KIND, MAX_SEATS, PU, WARD, stackOf, type World } from './world';
+import { EV, KIND, MAX_SEATS, PU, WARD, shapes, stackOf, type World } from './world';
 
 export interface HitOpts {
   /** Multiplier on everything (channels pass DT x rate, charge and spread pass their share). */
@@ -108,8 +108,8 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   // Enemy blows and arrows are physical, whatever they carry.
   const physical = src >= MAX_SEATS && b.kind[src] === KIND.enemy;
 
-  // The sculpting wand: your harm spares allies, your heals spare enemies.
-  if (srcSeat >= 0 && s.wand[srcSeat] && t !== src) {
+  // Spell shaping (a plain blade held once the technique is unlocked): your harm spares allies, your heals spare enemies.
+  if (srcSeat >= 0 && shapes(w, srcSeat) && t !== src) {
     const same = b.team[t] === b.team[src];
     if (o.heal ? !same : same) return 0;
   }

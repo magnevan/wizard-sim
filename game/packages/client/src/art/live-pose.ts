@@ -234,7 +234,7 @@ const BLOCK_IN = 0.12, GUARD_HOLD = 0.75, GUARD_RATE = 2.5;
 const smooth01 = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
 
 /** Each conjured weapon's carrier, by element. Life uses the bare hands. */
-export const WEAPON_PROP: Record<string, string> ={ fire: 'sword', earth: 'earthmaul', arcane: 'focus', ice: 'icebow', cold: 'frostspear', lightning: 'whip', water: 'trident' };
+export const WEAPON_PROP: Record<string, string> ={ sigil: 'sword', fire: 'sword', earth: 'earthmaul', arcane: 'focus', ice: 'icebow', cold: 'frostspear', lightning: 'whip', water: 'trident' };
 /**
  * The wizard's props to show: its conjured weapon's in place of the staff (none for bare hands), and its guard's on the forearm (GUARD_NAME is the prop's name).
  */

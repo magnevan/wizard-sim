@@ -12,7 +12,7 @@ Milestone 1 (deterministic core) is done, and the game has grown past it (online
   - Blink (Shield on Force) is instant
 - **Every plain form × cast:**
   - beams, sprays, arcs, the Shard stream, rocks (pierce at full charge), healing shards
-  - novas, quakes, discharges (the rings: Shift+LMB released on yourself)
+  - novas, quakes, discharges (the rings: Shift+RMB released on yourself)
   - the imbued burst, a cone toward the cursor that stretches longer and narrower the further out you aim (held, it shows its shape)
   - patches, delayed blasts, geysers, strikes, springs
   - swings, the healing palm, self casts
@@ -27,7 +27,7 @@ Milestone 1 (deterministic core) is done, and the game has grown past it (online
   - waves, rings, quick arcs and drawn walls
   - rock and spike ice (hit points), barriers (force fields: they stop the other side and let your team through) and coated force fields (Shield + elements: each rune resists its element and bites whoever presses on it; Life heals)
   - Blink, and with elements a parting gift: their ring where you stood
-  - the closed ring is Shift+RMB released on yourself, as are Sigil's orbitals and rune motes
+  - the closed ring is Shift+LMB released on yourself, as are Sigil's orbitals and rune motes
   - wards, the mirror ward, stone armour (its coat bites melee attackers), the Mending ward
   - Model A energy drain
 - **Sigil** (each binds a Sigil rune):
@@ -35,7 +35,7 @@ Milestone 1 (deterministic core) is done, and the game has grown past it (online
   - glyphs and line glyphs, orbitals, rune motes
   - the lens
   - the stored spell (pure Sigil on Force: the next spell is held, then released with no wind-up)
-  - the sculpting wand, conjured weapons with reach
+  - the plain blade (Sigil alone), conjured weapons with reach
   - the Double (pure Sigil on yourself): a copy that follows you and repeats your spells at half power
   - auras: fire, frost, mist, regeneration, bulldoze, haste, glass cannon, spikes (Ice)
 - **Enemies:**
@@ -48,7 +48,7 @@ Milestone 1 (deterministic core) is done, and the game has grown past it (online
 - **Joining:** a new player joins through the input record (`BTN.join`). Gamepads join seats 1–3 with a fresh press of any button but Start, which opens the menu (`packages/client/src/gamepad.ts`, polled in `main3d.ts`).
 
 **Weapons and guards** (grammar v2; designed in `docs/explorations/2026-11-05-guards.md`, revised by the user's ratings through round 4 in `docs/explorations/2026-11-05-guards-round-2.md`). With nothing queued, your hands act:
-- RMB tap = Strike, RMB hold = the weapon's Heavy, Shift+RMB = its Special (some are held), Space = your guard's Defend (hold to block, tap as a hit lands to parry), Shift+LMB = its Retreat.
+- RMB tap = Strike, RMB hold = the weapon's Heavy, Shift+LMB = its Special (some are held), Space = your guard's Defend (hold to block, tap as a hit lands to parry), Shift+RMB = its Retreat.
 - **Weapons** (`packages/sim/src/hands.ts`), Heavy / Special: bare staff (big shove / Sweep), Tide trident (wave slash / Sweep), Healing hands (Healing link / **Mend**, held), Frost spear (impaling dash / javelin), Lightning whip (chain lash / Sweep), **Arcane wand** (Strike a light bolt, Heavy a charged piercing bolt / **Siphon**, held: rooted, runes regenerate fast), Flame sword (fire wave / Sweep), Stone maul (fissure / Sweep), **Ice bow** (quick icicles; a drawn lance that pierces its whole line / **Splinter shot**).
 - **Eight guards** (`packages/sim/src/guards.ts`), one per lead element: Mirror buckler, Bulwark, Ember targe, Rime kite, Spark ring, Tide shield, **Prism** (a Capacitor: it stores what its raised block takes, and lowering it fires the **Lance**), Leaf aegis. Each has its Defend, Retreat, passive and resistances while carried.
 - **Mixing:** the strongest element leads (Life > Earth > Arcane > Lightning; else the most runes of Water, Fire or Cold). Every other element brings its passive and resistance row (half per rune, all at 2). The Leaf takes only the extras' strengths; the other guards' extras are a coat that bites whoever hits the block. Resistance is hyperbolic (damage taken 1 / (1 + r)). Each guard rune past the first adds 15 % guard HP and Retreat distance. Source: `docs/explorations/2026-11-05-guards-round-2.md` ("Merged" and after).

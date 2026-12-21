@@ -133,7 +133,7 @@ export const DISRUPT = {
 };
 
 /**
- * Siphon (the Arcane wand's held Special, shift + right mouse). Aimed at a body holding strippable magic it disrupts that
+ * Siphon (the Arcane wand's held Special, shift + left mouse). Aimed at a body holding strippable magic it disrupts that
  * magic and turns what it strips into rune regen; aimed at nothing you stand rooted and your runes regenerate faster.
  * First-pass numbers. why: code/2026-12-21-arcane-gear
  */
@@ -498,6 +498,12 @@ export const STRUCT = {
   /** All the orbs one orbital cast makes strike this many times its spell between them (Discharge's 1.6); your ring holds at most orbitMax orbs, and holds one Binding. */
   orbitPower: 1.6, orbitMax: 4, // what one full cast (Sigil + 4) makes: feeding the ring refills it, it never banks more than a cast could
   auraTime: 12, auraRadius: 2.5,
+  /**
+   * Damaging auras (Fire, Spike, Lightning) hit friends too, within this share of auraRadius (1.25 u: a partner at your shoulder
+   * is caught, one two steps off is clear). Chilling, soaking, shoving and healing auras are unchanged. A first pass.
+   * why: code/2026-12-21-spell-pass-d
+   */
+  auraFriendShare: 0.5,
   /** Regeneration (Sigil + Life on yourself): health each half second a Life rune. */
   regenAura: 2,
   /** Haste (Sigil alone on yourself or an ally): how many times as fast they walk, wind up and recover while it lasts (auraTime). */
@@ -552,7 +558,7 @@ export const ARMS = {
    */
   bowRaise: 0.15, bowLinger: 1, bowAimReach: 0.8, bowAimSide: 1.2,
   /**
-   * A timed weapon's Sweep winds up as its Strike does (from the Shift+RMB press), then its blade turns once round you
+   * A timed weapon's Sweep winds up as its Strike does (from the Shift+LMB press), then its blade turns once round you
    * over sweepSpin s, hitting each body as it passes that body's bearing. The startup and the spin are taken out of
    * the recovery. why: design/2026-12-15-weapon-blow-timeline
    */

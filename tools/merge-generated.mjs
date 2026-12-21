@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Git merge driver for generated files (.gitattributes `merge=generated`): a merge never stops on them.
+// Git merge driver for generated files (.gitattributes `merge=generated`): a merge never stops on them. (When only one side changed a file, git takes that side without calling the driver; regen rebuilds it either way.)
 //   node tools/merge-generated.mjs %O %A %B %P    (git passes: ancestor, ours (written back), theirs, path)
 //   node tools/merge-generated.mjs --install      registers the driver in this clone's git config, once per clone
 //                                                 (without it git falls back to a plain text merge)

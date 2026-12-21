@@ -14,13 +14,14 @@
 //   3. tools/kit/compose.py opening         -> tools/kit/scenes/opening.scene.json
 //   4. tools/kit/compile.py <scene> [--room] per scene with a committed lab/kit-<scene>.json
 //                                            -> lab/kit-<scene>.json, content/generated/layouts/<scene>-stones.json,
-//                                               content/generated/rooms/<scene>.room.json (when the scene has a room)
+//                                               content/generated/rooms/<scene>.room.json (when the scene has a room);
+//                                            scenes with only a committed stone layout (yard, start, battery) are laid the same way
 //   5. npm run content:build (in game/)     -> packages/sim/src/rooms.gen.ts
 //   6. tools/docs-check/decisions.mjs       -> docs/decisions/README.md (below its marker)
 // Needs Python with shapely, numpy, scipy and Pillow (stone layouts use the last two). A full run takes about 5 min.
 // why: code/2026-12-21-regen-after-merge
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -61,6 +62,7 @@ function run(label, cmd, cmdArgs, cwd = ROOT, soft = false) {
   console.log(`regen: ${label} done in ${((Date.now() - t) / 1000).toFixed(0)} s`);
 }
 
+const LAYOUTS = join(ROOT, 'game/content/generated/layouts');
 const scenes = readdirSync(LAB)
   .filter((f) => /^kit-.+\.json$/.test(f))
   .map((f) => f.slice(4, -5))
@@ -70,7 +72,7 @@ const scenes = readdirSync(LAB)
 if (!docsOnly) {
   const py = dry ? 'python' : python();
   const want = only ?? scenes;
-  const unknown = want.filter((s) => !scenes.includes(s));
+  const unknown = want.filter((s) => !scenes.includes(s) && !existsSync(join(LAYOUTS, `${s}-stones.json`)));
   if (unknown.length) { console.error(`regen: no kit scene ${unknown.join(', ')} (have: ${scenes.join(', ')})`); process.exit(2); }
   if (!only || want.some((s) => OPENING_PARTS.includes(s))) {
     run('district', py, ['tools/opening-paper-map/greybox.py']);
@@ -78,13 +80,22 @@ if (!docsOnly) {
     run('compose opening', py, ['tools/kit/compose.py', 'opening']);
   }
   // Naming one place of the opening recompiles the opening and the district too: compose folds it in.
-  const compile = only && want.some((s) => OPENING_PARTS.includes(s))
-    ? [...new Set([...want, 'district', 'opening'].filter((s) => scenes.includes(s)))]
-    : want;
+  const compile = (only && want.some((s) => OPENING_PARTS.includes(s))
+    ? [...new Set([...want, 'district', 'opening'])] : want).filter((s) => scenes.includes(s));
   for (const s of compile) {
     const room = existsSync(join(ROOMS, `${s}.room.json`)) ? ['--room'] : [];
     // compile.py exits 1 when its validators report problems, but still writes the scene; carry on and list them.
     run(`compile ${s}`, py, ['tools/kit/compile.py', s, ...room], ROOT, true);
+  }
+  // Scenes with a committed stone layout but no kit JSON (yard, start, battery): compile.py lays their stones; the kit
+  // JSON it also writes isn't committed for them, so it goes again.
+  const layoutOnly = readdirSync(LAYOUTS)
+    .filter((f) => f.endsWith('-stones.json')).map((f) => f.slice(0, -'-stones.json'.length))
+    .filter((s) => !scenes.includes(s) && existsSync(join(ROOT, 'tools/kit/scenes', `${s}.scene.json`)))
+    .filter((s) => !only || only.includes(s) || only.some((o) => OPENING_PARTS.includes(o)) && OPENING_PARTS.includes(s));
+  for (const s of layoutOnly) {
+    run(`lay ${s}`, py, ['tools/kit/compile.py', s], ROOT, true);
+    if (!dry) rmSync(join(LAB, `kit-${s}.json`), { force: true });
   }
   run('rooms.gen.ts', 'npm', ['run', 'content:build'], join(ROOT, 'game'));
 }

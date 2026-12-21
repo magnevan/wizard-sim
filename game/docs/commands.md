@@ -60,6 +60,8 @@ npm run frame-cost -- district opening   # what a frame costs at fixed spots of 
                        # walked and updated, draw calls, triangles, script ms, frame ms, fps -> shots/frame-cost/<room>.json;
                        # --shots saves each spot's picture; npm run check:frame-cost holds the counts to
                        # scripts/frame-cost.budget.json (SwiftShader, as CI runs it), per category too, and the work counters; --write --why "<reason>" raises budgets (logged);
+                       # npm run check:frame-cost-crop (--crop [r]): the first spot on the full map vs the map cropped to r u round it; a count
+                       # that differs grows with the map, held as an allowed gap in the budget file's `crop`;
                        # --by-category prints each spot's categories; --cost measures each category's ms there (real GPU, ~1 min a spot)
                        # --walks S,A,B --paths p.json: the spots are the walks' points (walk_check.py --paths), not held to budgets;
                        # --skip A-07,... leaves some out, --cost-at S-06,... measures --cost at only those

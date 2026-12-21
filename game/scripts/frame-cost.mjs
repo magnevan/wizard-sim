@@ -1,4 +1,4 @@
-// usage: node scripts/frame-cost.mjs [district|opening|court ...] [--check [--base origin/main]] [--write [--why "reason"]] [--soft] [--shots] [--by-category] [--cost]
+// usage: node scripts/frame-cost.mjs [district|opening|court ...] [--check [--base origin/main]] [--write [--why "reason"]] [--soft] [--crop [r]] [--shots] [--by-category] [--cost]
 //        [--runs 12] [--frames 30] [--only foliage,props] [--query "kitbatch=0"] [--size 1920x1200] [--out dir]
 //        [--walks S,A,B --paths paths.json [--skip A-07,A-08] [--cost-at S-03,B-10]]
 //        (npm run frame-cost -- ... ; it needs a build: npm run build)
@@ -33,6 +33,12 @@
 // which it logs under `raises` in the budget file with the date and what it raised (without --why it writes nothing
 // and lists them). --check --base <git ref> fails when a budget in the file is higher than in that ref's file with no
 // new `raises` entry (CI gives the PR's base). --check also notes a budget over half again what --write would set (SLACK).
+// --crop [r] (default 200 u; npm run check:frame-cost-crop): what grows with the map. Per room, the first spot is measured on
+// the full map and again on a page that builds only the kit within r u of it (?kitnear: the sim and its floors stay whole),
+// and every count (walked, updated, calls, tris, work) is printed full, crop and gap. A count that is more on the full map
+// than on the crop grows with the map. --check fails a gap over budget.crop[room][count] (a missing one is 0) by name:
+// "GROWS WITH THE MAP"; --write sets the gaps (rounded up to tens) under the same raise rule and --why as the budgets.
+// A crop smaller than the view would show as calls and tris gaps. It is a run of its own, without the other budgets, and CI's own job.
 // --shots saves each spot's picture beside the numbers (<room>-<spot>.png), to compare before and after a change.
 // --walks: the spots are instead the points of those walks (sim u, named <walk>-<nn>), from a paths file that
 // tools/opening-paper-map/walk_check.py --paths wrote (scripts/walk-film.mjs keeps one in its out dir); --skip leaves
@@ -54,6 +60,8 @@ const STATIONS = {
   court: { shot: 'plaza', at: { plaza: [141.5, 135.5], hall: [147, 44] } },
 };
 const COUNTS = ['walked', 'updated', 'calls', 'tris'];
+/** --crop: the box's half-side round the first spot, u (the default r). */
+const CROP_R = 200;
 /** A budget over a measured count: a fifth more, rounded up to tens; a category's at least 20 more, so small ones don't flap. */
 /** A work budget over a measured counter (exact counts): a tenth more, or 10 more, whichever is more. */
 const workRoom = (v) => Math.ceil(Math.max(v * 1.1, v + 10));
@@ -69,6 +77,9 @@ const flag = (n) => { const i = args.indexOf('--' + n); if (i < 0) return false;
 const opt = (n, d) => { const i = args.indexOf('--' + n); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const why = opt('why', ''), base = opt('base', '');
 const check = flag('check'), write = flag('write'), soft = flag('soft'), shots = flag('shots'), byCat = flag('by-category'), cost = flag('cost');
+// --crop [r]: the crop check (below); r in u, default CROP_R
+const ci = args.indexOf('--crop');
+const crop = ci < 0 ? 0 : Number(/^\d+(\.\d+)?$/.test(args[ci + 1] ?? '') ? args.splice(ci, 2)[1] : (args.splice(ci, 1), CROP_R));
 const runs = Number(opt('runs', 0)) || undefined, frames = Number(opt('frames', 0)) || undefined, only = opt('only', '').split(',').filter(Boolean);
 if (cost && soft) console.log('--cost with --soft: SwiftShader\'s times mean nothing (a test of the script only)');
 // SwiftShader draws a third of the size with a small shadow map and no MSAA: the same view, so the same counts, in a
@@ -78,6 +89,7 @@ const size = opt('size', soft ? '640x400' : '1920x1200').split('x').map(Number),
 const walks = opt('walks', '').split(',').filter(Boolean), pathsFile = opt('paths', ''), skip = new Set(opt('skip', '').split(',').filter(Boolean));
 const costAt = new Set(opt('cost-at', '').split(',').filter(Boolean));
 const rooms = args.length ? args : ['district'];
+if (crop && (walks.length || cost || shots)) { console.log('--crop goes with --check or --write only (no --walks, --cost, --shots)'); process.exit(1); }
 if (walks.length) {
   if (rooms.length !== 1 || !pathsFile) { console.log('--walks takes one room and --paths <walk_check.py --paths output>'); process.exit(1); }
   if (check || write) { console.log('--walks has no budgets: leave out --check and --write'); process.exit(1); }
@@ -122,7 +134,8 @@ const raises = [];
 try {
   const gl = soft ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit'];
   const browser = await launchChrome({ headless: true, protocolTimeout: 1800000, args: gl });
-  for (const room of rooms) {
+  if (crop) await cropRun(browser);
+  else for (const room of rooms) {
     const page = await browser.newPage();
     page.on('pageerror', (e) => console.log('page error:', e.message));
     await page.setViewport({ width: size[0], height: size[1] });
@@ -183,6 +196,77 @@ if (write) {
   writeFileSync(BUDGET, `${JSON.stringify(budget, null, 2)}\n`); console.log(`\nbudgets written: ${BUDGET}${raises.length ? ` (${raises.length} raised: "${why}")` : ''}`);
 }
 if (failed) { console.log(`\n${failed} count(s) over budget (scripts/frame-cost.budget.json; docs/decisions/code/2026-12-16-frame-cost-by-map-size.md says what each count means and what to do)`); process.exit(1); }
+
+/** Loads a room's shot in a new page (with extra query), ready to measure; returns [page, seconds]. */
+async function openRoom(browser, room, extra) {
+  const page = await browser.newPage();
+  page.on('pageerror', (e) => console.log('page error:', e.message));
+  await page.setViewport({ width: size[0], height: size[1] });
+  const t0 = Date.now(), q = [query, extra].filter(Boolean).join('&');
+  await page.goto(`${ROOT}index.html?shot=${STATIONS[room].shot}${soft ? '' : '&perf=1'}${q ? '&' + q : ''}`, { waitUntil: 'load', timeout: 180000 });
+  await page.waitForFunction('window.__ready === true || !!window.__error', { timeout: 1200000, polling: 500 });
+  const err = await page.evaluate(() => window.__error);
+  if (err) throw new Error(err);
+  return [page, (Date.now() - t0) / 1000];
+}
+
+/** A row's countable numbers flat: the four counts, the work counters, and each category's walked and updated. */
+function flat(r) {
+  const o = Object.fromEntries(COUNTS.map((k) => [k, r[k]]));
+  for (const [k, v] of Object.entries(r.work)) o[`work.${k}`] = v;
+  return o;
+}
+
+/**
+ * --crop: each room's first spot measured on the full map and again on a page that builds only the kit within CROP r u of
+ * it (?kitnear, a box in sim u: the spot plus the page's scene-to-sim offset). Whatever a count is more on the full map
+ * than on the crop grows with the map. The gaps are held to budget.crop[room][count] (a missing one is 0): --check fails
+ * a count over it, --write sets them (rounded up to tens) under settle's raise rule.
+ */
+async function cropRun(browser) {
+  for (const room of rooms) {
+    const [name, at] = Object.entries(STATIONS[room].at)[0];
+    const t0 = Date.now();
+    const [full, , off] = await (async () => {
+      const [page] = await openRoom(browser, room, '');
+      const row = await page.evaluate(measure, at, at, !soft, true, false);
+      const off = await page.evaluate(() => window.__frameCostOff);
+      await page.close();
+      return [row, 0, off];
+    })();
+    const box = [at[0] + off[0] - crop, at[1] + off[1] - crop, at[0] + off[0] + crop, at[1] + off[1] + crop].map((v) => Math.round(v)).join(',');
+    const [page] = await openRoom(browser, room, `kitnear=${box}`);
+    const cropped = await page.evaluate(measure, at, at, !soft, true, false);
+    await page.close();
+    const a = flat(full), b = flat(cropped), keys = [...new Set([...Object.keys(a), ...Object.keys(b)])];
+    console.log(`\n${room} '${name}' scene (${at.join(', ')}), box ${box} (r ${crop}), ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+    console.log(`${'count'.padEnd(28)}${'full'.padStart(10)}${'crop'.padStart(10)}${'gap'.padStart(10)}${'allowed'.padStart(9)}`);
+    const allowed = budget.crop?.[room] ?? {}, gaps = {};
+    for (const k of keys) {
+      const gap = (a[k] ?? 0) - (b[k] ?? 0);
+      if (gap > 0) gaps[k] = gap;
+      console.log(`${k.padEnd(28)}${String(a[k] ?? 0).padStart(10)}${String(b[k] ?? 0).padStart(10)}${String(gap).padStart(10)}${String(allowed[k] ?? 0).padStart(9)}`);
+      if (check && gap > (allowed[k] ?? 0)) { failed++; console.log(`  GROWS WITH THE MAP: ${k} full ${a[k] ?? 0}, cropped ${b[k] ?? 0}, gap ${gap} > allowed ${allowed[k] ?? 0}`); }
+      if (check && (allowed[k] ?? 0) > 0 && gap < allowed[k] * 0.5 && allowed[k] > 20) console.log(`  SLACK: ${k} allowed gap ${allowed[k]} for ${gap}`);
+    }
+    // where the walked gap is: the categories
+    for (const k of COUNTS) {
+      const cats = Object.keys(full.byCategory).map((c) => [c, full.byCategory[c][k] - (cropped.byCategory[c]?.[k] ?? 0), full.byCategory[c][k], cropped.byCategory[c]?.[k] ?? 0]).filter((x) => x[1] !== 0);
+      if (cats.length) console.log(`  ${k} gap by category (gap, full, crop): ${cats.map(([c, g, f, p]) => `${c} ${g} (${f}, ${p})`).join(', ')}`);
+    }
+    if (write) {
+      const fresh = Object.fromEntries(Object.entries(gaps).map(([k, g]) => [k, Math.ceil(g / 10) * 10]));
+      const old = budget.crop?.[room], out = {};
+      for (const [k, v] of Object.entries(fresh)) {
+        const was = old?.[k];
+        if (was === undefined) { raises.push(`crop/${room} ${k}: new, allowed gap ${v}`); out[k] = v; }
+        else if (gaps[k] > was) { raises.push(`crop/${room} ${k}: ${was} -> ${v} (gap ${gaps[k]})`); out[k] = v; }
+        else out[k] = was > SLACK * v ? v : was;
+      }
+      (budget.crop ??= {})[room] = out;
+    }
+  }
+}
 
 /** Each count of a spot's row with its budget and the budget --write would set now: [path, count, budget, fresh]. */
 function leaves(r, b, next) {

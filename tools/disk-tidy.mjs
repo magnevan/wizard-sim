@@ -7,6 +7,7 @@
 //   node tools/disk-tidy.mjs --dry      say what would go, delete nothing
 //
 // What it does:
+//   - (Since 2026-12-21 the source meshes are out of git, so this sparse step leaves out nothing; why: code/2026-12-21-source-meshes-out-of-history.)
 //   - A new worktree (made in the last NEW_MINUTES, with no commits of its own) leaves out the source meshes (game/content/generated/meshy/kit-src and kit-full, about 3.5 GB
 //     of the 3.8 GB checkout) with a sparse checkout; the game loads meshy/kit. The main checkout always has them.
 //     --full lifts that for one worktree and remembers it. why: code/2026-12-16-disk-budget

@@ -33,6 +33,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Spell grammar and elements
 
+- 2026-12-21 · [A plain Shield ward on yourself softens goblin blows and arrows too, by a quarter](design/2026-12-21-general-ward-softens-blows.md)
 - 2026-12-14 · [The Lens is cut: Sigil alone on Force is no spell](design/2026-12-14-lens-cut.md)
 - 2026-12-13 · [Rule set D's Sigil part is built ahead of the rest](design/2026-12-13-sigil-part-of-d.md)
 - 2026-12-10 · [A beam carrying Lightning jumps on to a nearby enemy](design/2026-12-10-beam-lightning-chains.md)
@@ -80,6 +81,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Visuals and deaths
 
+- 2026-12-21 · [Glyph traps are carved element seals, bigger; orbitals are tiny swarming sparks](design/2026-12-21-sigil-carved-glyphs-swarming-orbitals.md)
 - 2026-12-17 · [The opening's light: golden mood with colour grade 3](design/2026-12-17-golden-light.md)
 - 2026-12-17 · [Procedural for shape and placement, painted textures for organic surfaces](design/2026-12-17-painted-organic-surfaces.md)
 - 2026-12-13 · [Sigil looks like a chalk diagram that rises; its turret is an obelisk](design/2026-12-13-sigil-chalk-diagram.md)
@@ -111,8 +113,10 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-21 · [Concentration and Bindings are derived from what stands, not stored as pools](code/2026-12-21-concentration-and-bindings.md)
 - 2026-12-21 · [Disruption: Arcane acts on held magic by amounts, and Expose is gone](code/2026-12-21-disruption.md)
 - 2026-12-21 · [Lightning in rule set D: one jump picker, the wettest then the nearest](code/2026-12-21-lightning-d.md)
+- 2026-12-21 · [A room's layout is its own module, fetched when the room is entered](code/2026-12-21-rooms-load-on-entry.md)
 - 2026-12-21 · [Self rings stand twice as far out; the burst stretches further](code/2026-12-21-self-ring-and-burst-reach.md)
 - 2026-12-21 · [The Shield rework: general and specific wards, coats as ammunition, the charged wall, the hedge](code/2026-12-21-shield-rework.md)
+- 2026-12-21 · [The floor's surfaces are a list of live cells, saved sparsely](code/2026-12-21-sparse-surfaces.md)
 - 2026-12-21 · [The spell pass in the game: swapped Shift casts, friendly auras, the plain blade, spell shaping as a technique](code/2026-12-21-spell-pass-d.md)
 - 2026-12-21 · [Water's states: ice is matter, steam hides, water moves between states](code/2026-12-21-water-states.md)
 - 2026-12-21 · [What each thing costs: rates per kind, and matter holds a Binding](code/2026-12-21-what-each-thing-costs.md)
@@ -130,7 +134,11 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### 3D view
 
 - 2026-12-21 · [Cues for a Binding back, a refused Sigil or Shield, and Concentration running out](code/2026-12-21-cast-cues.md)
+- 2026-12-21 · [The effects' textures load all at once, behind the loading screen](code/2026-12-21-fx-textures-in-parallel.md)
 - 2026-12-21 · [Counting the work that grows with the map, and holding it](code/2026-12-21-perf-work-gate.md)
+- 2026-12-21 · [A ramp toe on the paving's edge gets a kerb return that follows its curve](code/2026-12-21-ramp-kerb-return.md)
+- 2026-12-21 · [Stone-armour slabs: loose spacing, still when engaged, grain pinned to the slab](code/2026-12-21-slab-spacing.md)
+- 2026-12-21 · [The scene build runs in slices, and the shader warm-up counts only shown time](code/2026-12-21-sliced-scene-build.md)
 - 2026-12-20 · [Building meshing is made faster, not baked at content-build time](code/2026-12-20-building-mesh-speed.md)
 - 2026-12-20 · [Program keys leave out what is only a uniform (a floor's texture size, a stone's rim)](code/2026-12-20-floor-program-key.md)
 - 2026-12-20 · [Each load times its own stages, from start to the first frame with nothing left to wait for](code/2026-12-20-load-timing.md)

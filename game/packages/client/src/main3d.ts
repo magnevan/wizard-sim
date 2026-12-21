@@ -49,6 +49,7 @@ import { meanPm, onInRun, RUN_FRAMES, RUNS, SKIP } from './cost-measure';
 import { LoadingScreen } from './loading-screen';
 import { loadRows, loadTiming } from './load-timing';
 import { HelpPanel } from './help-panel';
+import { fxTexReady } from './view3d/fx/tex-ready';
 
 const start = fromLocation(location.search, location.hash);
 if (start.ally) seedOpt('ally', '1');
@@ -75,17 +76,20 @@ async function boot(): Promise<void> {
   // ?robe=: swap that colour into seat 0 before anything reads TEAMS
   const robe = TEAMS.findIndex((t) => t.name.toLowerCase() === opt('robe'));
   if (robe > 0) [TEAMS[0], TEAMS[robe]] = [TEAMS[robe], TEAMS[0]];
+  // shots and the bench draw a fixed number of frames, so they keep the old warm-up and no screen
+  const loading = headless ? null : new LoadingScreen();
+  if (loading) { hud.style.display = 'none'; loading.show(scenario.name); loading.step('Fetching the spells\' art', 0.1); }
+  // the effects read their painted textures as they're made: up first, behind the screen (view3d/fx/tex-ready.ts)
+  await fxTexReady();
   const view = new View3D(host, { art: optOn('kitart'), preserve: !!shot, hold: !headless && !optOn('norender'), noRender: optOn('norender') });
   // the one view lives as long as the page (a room switch or leaving a match resets it): freed when the page goes for good
   addEventListener('pagehide', (e) => { if (!e.persisted) view.dispose(); });
-  // shots and the bench draw a fixed number of frames, so they keep the old warm-up and no screen
-  const loading = headless ? null : new LoadingScreen();
   prof.attachGl(view.renderer.getContext());
   const display = loadDisplay();
   applyDisplay(view, display);
   const fps = new FpsMeter(host);
   fps.shown = display.fps && !headless;
-  if (loading) { hud.style.display = 'none'; loading.show(scenario.name); loading.step('Fetching the scene and its art', 0.8); }
+  if (loading) loading.step('Fetching the scene and its art', 0.8);
   else { hud.style.display = ''; hud.textContent = `loading ${scenario.name}...`; }
   const camOpt = () => { view.camera.viewH = optNum('cam', VIEW_H); };
   camOpt(); onOption('cam', camOpt);

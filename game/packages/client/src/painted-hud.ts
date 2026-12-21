@@ -113,7 +113,10 @@ export class PaintedHud {
   blocked: (() => boolean) | null = null;
   private readonly hint = mk('div', 'hint', 'Click to rearrange runes');
   private readonly toast = mk('div', 'toast', 'Tip: click the rune keyboard to rearrange your runes');
-  private hintOn = false; private toastUntil = 0; private mode: PaintInfo['mode'] = 'none';
+  private hintOn = false;
+  /** Seconds the tip still shows; null until it's first due. */
+  private tipLeft: number | null = null; private tipOn = false;
+  private mode: PaintInfo['mode'] = 'none';
 
   /** `host`: the element the 3D view lives in (it must be positioned). */
   constructor(host: HTMLElement) {
@@ -187,14 +190,19 @@ export class PaintedHud {
     this.onRebind?.();
   }
 
-  /** Shows the one-time tip about rearranging runes (the first session; remembered in this browser). */
-  private tip(t: number): void {
-    if (this.toastUntil === 0) {
+  /**
+   * Shows the one-time tip about rearranging runes (the first session; remembered in this browser), its time counted
+   * only while it's up: a lesson's prompt sits where it goes, so it waits for that (`held`).
+   */
+  private tip(dt: number, held: boolean): void {
+    if (this.tipLeft === null && !held) {
       let seen = true;
       try { seen = localStorage.getItem(TIP_KEY) !== null; localStorage.setItem(TIP_KEY, '1'); } catch { /* storage blocked: no tip */ }
-      this.toastUntil = seen ? -1 : t + TIP_SECONDS;
-      if (!seen) this.toast.classList.add('on');
-    } else if (this.toastUntil > 0 && t > this.toastUntil) { this.toastUntil = -1; this.toast.classList.remove('on'); }
+      this.tipLeft = seen ? 0 : TIP_SECONDS;
+    }
+    if (this.tipOn) this.tipLeft = Math.max(0, this.tipLeft! - dt);
+    const on = !held && !!this.tipLeft;
+    if (on !== this.tipOn) { this.tipOn = on; this.toast.classList.toggle('on', on); }
   }
 
   /** Scales the box to the window; returns where it lies (CSS px). */
@@ -269,7 +277,7 @@ export class PaintedHud {
     this.slotsOf(w, i, bm);
     this.bannerOf(info, t);
     this.mode = info.mode;
-    this.tip(t);
+    this.tip(dt, core.prompting);
     // the guard in your hands
     const g = info.guard, on = !!g;
     if (on !== this.chipOn) { this.chipOn = on; this.chip.style.display = on ? '' : 'none'; }

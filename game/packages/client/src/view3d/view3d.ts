@@ -25,6 +25,7 @@ import { BatteryView } from './battery';
 import { Townsfolk } from './townsfolk';
 import { Camera3D } from './camera3d';
 import { Lookout } from './lookout';
+import { BatteryLead } from './battery-lead';
 import { Fader } from './fade';
 import { KitScene, sceneOf } from './kit-scene';
 import { sceneX, sceneZ, setSceneOrigin } from './scene-map';
@@ -76,6 +77,8 @@ export class View3D implements GameView {
   readonly camera: Camera3D;
   /** The camera's pull-out at lookouts, on trial (?lookout=). */
   private readonly lookout = new Lookout();
+  /** The camera's lead north at the battery's turrets. */
+  private readonly batteryLead = new BatteryLead();
   readonly sun: THREE.DirectionalLight;
   readonly fader: Fader = new Fader([]);
   readonly bodies: Bodies3D;
@@ -401,7 +404,9 @@ export class View3D implements GameView {
       for (const p of spots) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
       const look = this.lookout.frame(w.def, (x0 + x1) / 2, (y0 + y1) / 2, dt, this.camera.viewH);
       this.camera.pull = look.pull;
-      this.camera.follow(look.pull > 1 ? [look] : spots, dt);
+      // and led north at the battery's turrets (battery-lead.ts)
+      const north = this.batteryLead.frame(w.def, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH);
+      this.camera.follow([{ x: look.x, y: look.y - north }], dt);
     }
     prof.end();
     const ground = (x: number, y: number, out = new THREE.Vector3()) => {

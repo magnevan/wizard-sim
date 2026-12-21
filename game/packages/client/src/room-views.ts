@@ -1,6 +1,6 @@
 /**
  * A mode's own banner, the client's half of the sim's modes (sim mode.ts): what the battery, the yard or the infirmary
- * show at the top of the screen in place of the wave count. The HUD calls this hook and never asks which mode it's in,
+ * show in place of the wave count: a prompt just over the rune panel. The HUD calls this hook and never asks which mode it's in,
  * so a new chapter's banner is a new RoomView here, not another branch in hud-core.ts.
  */
 import { atInfirmary, type ModeId, type World } from '@wizard-sim/sim';
@@ -8,7 +8,7 @@ import type { Token } from './key-caps';
 import { yardPrompt } from './yard-text';
 import { infirmaryPrompt } from './infirmary-text';
 
-/** What the HUD lends a mode for its top banner (hud-core.ts). */
+/** What the HUD lends a mode for its banner (hud-core.ts). */
 export interface BannerKit {
   /** The battery's lesson: what to do now and its keys (hud-core.ts drawLesson). */
   lesson(w: World, t: number, viewW: number): void;
@@ -19,7 +19,7 @@ export interface BannerKit {
 }
 
 export interface RoomView {
-  /** The top banner, drawn by the mode instead of the wave count. */
+  /** The banner, drawn by the mode instead of the wave count. */
   banner?(k: BannerKit, w: World, t: number, viewW: number): void;
 }
 

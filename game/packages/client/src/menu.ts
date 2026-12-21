@@ -80,6 +80,7 @@ const CONTROLS: [string, string][] = [
   ['D-up, D-left/right', 'What your runes do; pick the preview'],
   ['', 'Other'],
   ['1 8', 'Practice ground, courtyard'],
+  ['M', 'Map (click to go there, offline)'],
   ['F1', 'What your runes do (Shift+F1: numbers)'],
   ['F2 F3 F4', 'Tuning, tools, stats panels'],
   ['F7', 'Frame profiler (where the time goes)'],

@@ -56,7 +56,7 @@ describe('help panel model: queue -> rows', () => {
     expect(titles(['sigil', 'arcane'])).toEqual(['Arcane beam turret', 'Arcane orbitals', 'Arcane glyph', 'Opening', 'Arcane wand']);
     const m = helpModel(['sigil', 'arcane'], bare);
     expect(m.rows[4].demo.seq?.map((d) => d.cast)).toEqual(['weapon', 'strike']);
-    expect(m.rows[0].stats[0]).toMatch(/BINDS 1 SIGIL/);
+    expect(m.rows[0].stats[0]).toMatch(/HOLDS A BINDING/);
   });
 
   it('stats: rune cost, damage per element, reach, duration and hold', () => {

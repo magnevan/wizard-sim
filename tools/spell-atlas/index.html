@@ -222,15 +222,15 @@
 </style>
 
 <header class="top wrap">
-  <div class="eyebrow">Magicka-toy · Proposal C: the whole tree</div>
+  <div class="eyebrow">Magicka-toy · Rule set D: the whole tree</div>
   <h1>Spell <span>Atlas</span></h1>
-  <p class="intro">Every spell you can type, as one grid. In proposal C a spell is built from three parts, and <b>every element you add changes it</b>:</p>
-  <p class="intro">New in this pass: <b>Sigil binds.</b> Every Sigil spell holds one Sigil rune until it goes off, breaks or runs out, so your Sigil pool is how many devices you can keep; the elements are its ammo. Sigil no longer stacks (Sigil + Sigil cancel). <b>Sigil alone</b> now shapes your own magic, the way Shield alone is a mirror: a <b>Lens</b>, <b>Rune motes</b>, a <b>Waypoint glyph</b>, a <b>Double</b> and a <b>Sculpting wand</b> (your spells spare allies). Sigil + Self is now an <b>aura</b> that affects those around you. When wards and auras stack, <b>Earth is the material</b> and the other elements coat it: stone armour coated in fire, a burning bulldoze.</p>
+  <p class="intro">Every spell you can type, as one grid. In rule set D (the game's rules) a spell is built from three parts, and <b>every element you add changes it</b>:</p>
+  <p class="intro">Rule set D, the rules the game runs. <b>Shield and Sigil are casting styles, not rune pools.</b> Shield casts draw on your <b>Concentration</b>, which wards and fields drain for every hit they hold off. Sigil casts, and anything made that stands (stone and ice walls, guards, weapons, devices), hold one of your <b>Bindings</b> until they go. Arcane is damage plus disruption, Steam is a rune that hides, and coats on fields are ammunition. The sections lower down are older notes, kept as a record. Rules: <b>rules-d.js</b>.</p>
   <div class="formula"><span><em>Form</em> = the strongest element</span><i>×</i><span><em>Cast</em> = where it goes</span><i>+</i><span><em>Payload</em> = what every other element adds</span></div>
   <div class="stats">
     <div class="stat bad"><b>1 in 3</b><small>new elements you add in proposals A and A.1 change nothing (3,199 of 10,395 additions)</small></div>
-    <div class="stat good"><b>0</b><small>in proposal C (of 7,110 additions). Every added element is a new payload or a new form.</small></div>
-    <div class="stat"><b>678</b><small>distinct spells in 39 cells (9 forms × 4 casts, plus 3 kinds of Self), from 783 queues. Dragging a Shield or Sigil Place adds 89 more. With one rune per element you reach 670 of them.</small></div>
+    <div class="stat good"><b>0</b><small>in rule set D (of 11,070 additions). Every added element is a new payload or a new form.</small></div>
+    <div class="stat"><b>1,210</b><small>distinct spells from 1,373 queues, counted by <code>node audit-c.js rules-d.js</code>.</small></div>
     <div class="stat"><b>No Point key</b><small>Placing moved to <b>hold Area</b>. Ally casts moved to <b>Self + cursor on the ally</b>.</small></div>
   </div>
   <p class="intro small">Deferred: <b>Air</b>, as Earth's opposite to balance the element count, gets its own pass later. It is not in this grid.</p>
@@ -267,7 +267,7 @@
 
   <section class="block">
     <h2>Structures: what builds what</h2>
-    <p class="sub"><b>Shield</b> builds barriers: walls you <b>draw</b> (hold Place, drag, let go; curve the drag to bend it), a quick <b>arc around you</b> (let go without dragging), a forward <b>wave</b> (Force: Tidal wave with Water, Fault line with Earth) and a ring (Area). <b>Sigil</b> builds devices: <b>turrets</b> (Force, casting the other elements' Force spell, each shot drawn from your pool), <b>orbitals</b> (Area) and <b>glyphs</b> (Place; drag for a line glyph). Alone it places a <b>lens</b> (Place). Costs: <b>stuff costs once, energy costs upkeep, and every Sigil device binds a Sigil rune</b>. Tap a card to load it above.</p>
+    <p class="sub"><b>Shield</b> builds barriers: walls you <b>draw</b> (hold Place, drag, let go; curve the drag to bend it), a quick <b>arc around you</b> (let go without dragging), a forward <b>wave</b> (Force: Tidal wave with Water, Fault line with Earth) and a ring (Area). <b>Sigil</b> builds devices: <b>turrets</b> (Force, casting the other elements' Force spell, each shot drawn from your runes), <b>orbitals</b> (Area) and <b>glyphs</b> (Place; drag for a line glyph). Alone it places a <b>lens</b> (Place). Costs: <b>stone and ice walls, guards, weapons and devices hold a Binding; fields and wards drain Concentration per hit</b>. Tap a card to load it above.</p>
     <div class="cards" id="structs"></div>
     <div class="costs" id="costs"></div>
   </section>
@@ -287,12 +287,12 @@
 
   <section class="block">
     <h2>Self: wards, auras, and the plain cast</h2>
-    <p class="sub"><b>Shield</b> + Self is a ward that protects you: alone it reflects (a mirror), with elements it resists them. <b>Sigil</b> + Self is an aura that affects those around you and never boosts your spells (add runes for that); it binds a Sigil rune. Several elements make several auras, each weaker. Sigil alone is a <b>Double</b>: a copy that repeats your spells at half power, each repeat paid with half that spell's runes. <b>Earth is the material</b>: with Earth, the other elements coat it instead, so Shield + Earth + Fire is stone armour coated in fire and Sigil + Earth + Fire is a burning bulldoze. Without Shield or Sigil, the elements simply hit you, as in Magicka: Life heals, Water douses. Point the cursor at an ally and the same spell goes to them.</p>
+    <p class="sub"><b>Shield</b> + Self is a ward that protects you: alone it is a general ward that softens all magic, and with elements it is a specific ward that resists them at a third of the cost. Blows and arrows pass every ward. <b>Sigil</b> + Self is an aura that affects those around you and never boosts your spells; it holds a Binding. Several elements make several auras, each weaker. Sigil alone is <b>Haste</b>. Arcane on yourself is a dispel, and Sigil + Arcane opens you to the deep field. <b>Earth is the material</b>: with Earth, the other elements coat it instead, so Shield + Earth + Fire is stone armour coated in fire and Sigil + Earth + Fire is a burning bulldoze. Without Shield or Sigil, the elements simply hit you, as in Magicka: Life heals, Water douses. Point the cursor at an ally and the same spell goes to them.</p>
     <div class="cards" id="buffs"></div>
   </section>
 
   <section class="block">
-    <h2>Your liked spells in proposal C</h2>
+    <h2>Your liked spells in rule set D</h2>
     <p class="sub">Tap one to load it. The ones below the chips are dropped or moved, with the reason.</p>
     <div class="leaves" id="leaves"></div>
     <div class="dropped" id="dropped"></div>
@@ -307,7 +307,7 @@
   <section class="block decided" id="decided">
     <div class="eyebrow">Decided 2026-11-04 · now in the rules</div>
     <h2>What your review of the drafts decided</h2>
-    <p class="sub">Your notes, plus Claude's pick wherever you didn't say otherwise. Everything here is in <b>rules-c.js</b> and the grid above. Where something is still open, the question sits right next to it.</p>
+    <p class="sub">Your notes, plus Claude's pick wherever you didn't say otherwise. Everything here began in <b>rules-c.js</b>; the grid above is rules-d.js. Where something is still open, the question sits right next to it.</p>
     <div class="dec" id="decList"></div>
   </section>
 
@@ -347,8 +347,8 @@
     <div class="qs" id="qs"></div>
   </section>
 </main>
-<footer class="wrap">Reasoning: docs/explorations/2026-11-03-full-tree.md, 2026-11-03-structures-review-and-elements.md and 2026-11-04-sigil-identity-and-buffs.md. Rules: tools/spell-atlas/rules-c.js. Audit: node tools/spell-atlas/audit-c.js.</footer>
+<footer class="wrap">Reasoning: docs/explorations/2026-11-03-full-tree.md, 2026-11-03-structures-review-and-elements.md and 2026-11-04-sigil-identity-and-buffs.md. Rules: tools/spell-atlas/rules-d.js (rules-c.js is the old set). Audit: node tools/spell-atlas/audit-c.js.</footer>
 
-<script src="rules-c.js"></script>
+<script src="rules-d.js"></script>
 <script src="draw.js"></script>
 <script src="app.js"></script>

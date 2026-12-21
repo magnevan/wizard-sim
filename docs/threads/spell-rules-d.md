@@ -1,11 +1,11 @@
 # Building spell rules D into the game
 
-Status: the swap merged to main 2026-12-13 (PR #149); Sigil part built; casting styles built 2026-12-21, with the painted HUD and rune rebinding (local branch, not yet merged); the rest tracked as #148 · Last touched: 2026-12-21
+Status: the swap merged to main 2026-12-13 (PR #149); #148's build is done (steps 1 to 9, 2026-12-21; the later steps are on local branches, not yet merged); only world spells remain, as their own idea · Last touched: 2026-12-21
 Record: the target rules are `tools/spell-atlas/rules-d.js` (audit: `node tools/spell-atlas/audit-c.js rules-d.js`, 0 inert additions, 47 cells, 1210 spells). Why each rule is what it is: [elements](../world/elements.md), [casting-styles](../ideas/casting-styles.md), [spell ramifications](../explorations/2026-11-28-spell-ramifications.md), [spell pass](../explorations/2026-11-27-spell-pass.md). The design thread is [element-identity](element-identity.md).
 
 ## Where it stands
 
-Built so far: the spell pass's Sigil changes ([record](../decisions/design/2026-12-13-sigil-part-of-d.md)): Haste on pure Sigil Self, the Lightning aura, the Lens on pure Sigil Force (cut again 2026-12-14: that cast is now no spell, [record](../decisions/design/2026-12-14-lens-cut.md)), the snare glyph, glyph charges, and the Double and stored spell removed, written into `rules-c.js`. Then the swap: the game runs `rules-d.js` (synced into `game/packages/rules/src/rules-d.gen.js` by `npm run sync-rules`; a test fails when that copy is stale), with Steam a rune in the queue that plays as C's scald for now ([record](../decisions/code/2026-12-13-steam-rune-as-scald.md)). D's text runs ahead of the sim: the spell cards already describe Concentration, Bindings and the rest below. Every number in D is a placeholder (the user). Each change gets its 3D effect as it's built ([spell-effects-3d](spell-effects-3d.md)), so changed spells get their new look once.
+Built so far: the spell pass's Sigil changes ([record](../decisions/design/2026-12-13-sigil-part-of-d.md)): Haste on pure Sigil Self, the Lightning aura, the Lens on pure Sigil Force (cut again 2026-12-14: that cast is now no spell, [record](../decisions/design/2026-12-14-lens-cut.md)), the snare glyph, glyph charges, and the Double and stored spell removed, written into `rules-c.js`. Then the swap: the game runs `rules-d.js` (synced into `game/packages/rules/src/rules-d.gen.js` by `npm run sync-rules`; a test fails when that copy is stale), with Steam a rune in the queue that plays as C's scald for now ([record](../decisions/code/2026-12-13-steam-rune-as-scald.md)). Every number in D is a placeholder (the user). Each change gets its 3D effect as it's built ([spell-effects-3d](spell-effects-3d.md)), so changed spells get their new look once.
 
 ## Next
 
@@ -18,7 +18,7 @@ An order that keeps the game playable on main after each step:
 - [x] **The spell pass:** Shift+LMB Place and Shift+RMB the burst; damaging auras hit friends (a smaller radius); the plain blade and the plain Mirror buckler; spell shaping as a technique unlocked later. (Built 2026-12-21; its Sigil part is below.)
 - [x] **Water's states:** Ice's impact as physical; steam hiding you from anything that aims (they fire at your last seen spot; melee walks toward it); state changes across casts (Fire on ice leaves water, Fire on a puddle makes steam, Cold through steam makes drizzle).
 - [x] **Lightning:** jumps prefer the wettest body in reach, then the nearest; its stun interrupts channels. (Built 2026-12-21.)
-- [ ] **Teaching:** the tutorial's Shield and Sigil beats, the help panel, the Spell Atlas page on D, `docs/current-state.md`. D's descriptions need the [plain-text pass](../presentation/game-text.md) C got on 2026-12-13: only the 40 lines D shared with C were carried over.
+- [x] **Teaching:** the yard's sword prompt, the help panel's cost tags, the Atlas page on D, `docs/current-state.md`, and the plain-text pass over `rules-d.js`. (Built 2026-12-21.)
 - [ ] Later, its own idea: world spells ([world-spells](../ideas/world-spells.md)).
 
 ## How to work here
@@ -28,6 +28,7 @@ An order that keeps the game playable on main after each step:
 - A step that reads wrong in play goes back to the design thread before it's patched around.
 
 ## Done
+- 2026-12-21: teaching, step 9: the yard's prompts end on "The sword holds a Binding" once the flame sword is drawn (client only; the yard and battery have no Shield cast, so Concentration is taught by the HUD bar and the help panel for now); the help panel's cost line says HOLDS A BINDING, DRAINS CONCENTRATION or the Blink lump instead of the old "BINDS 1 SIGIL"; the Spell Atlas loads `rules-d.js` with its intro, Self and form cards rewritten for D; every other player-facing description in `rules-d.js` follows the [plain-text rules](../presentation/game-text.md) (audit 0 inert, rules synced, no rule changed); `docs/current-state` swept. Not done: a Shield station in the yard (needs a Shield rune in the focus, a sim change).
 - 2026-12-21: Lightning, step 8: every jump (chain, fork, carried chain, lash, Spark ring, aura) uses one picker, the wettest body in reach then the nearest, grounded bodies skipped; a stun already broke a wizard's cast, charge, channel and Siphon and an enemy's wind-up, now pinned by a test. No new numbers. Survive mode hashes re-recorded on purpose (jump targets changed) ([record](../decisions/code/2026-12-21-lightning-d.md)).
 - 2026-12-21: Water's states: Ice's impact is physical (a Cold ward refuses its chill, not its stab; only an Ice coat meets it); Steam hides you from enemies outside it (the Steam veil, a steam cloud you stand in, a Steam-coated field between you), each enemy aiming at the spot it last saw you, giving up on arriving; the Steam veil scalds instead of soaking; Fire on an ice wall leaves a puddle, Fire on a puddle makes steam, Cold through steam makes a drizzle. First-pass numbers in `SURFACE`, `STATUS.veilForget` and `STRUCT.steamAura` ([record](../decisions/code/2026-12-21-water-states.md)). Golden and mode hashes re-recorded (new body arrays).
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import {
   ARCH, ARCHETYPES, ARENA, BTN, CELL, DEVICE, EL, KIND, N_EL, createTerrain, N_PU, PERKS, PHASE, ZONE, SURF, SURVIVE_ARENA, SURVIVE_GATES, T, scriptedInput, NO_INPUT, PHASE_ENC, PU, RUNES, STRUCT, SURVIVE_ROCK, SURVIVE_TIMES, TEAM, TERRAIN, WALL, WARD,
-  botInput, buffers, createWorld, elementId, grant, hashWorld, raiseAltars, newBotMemory, quantize, replaceWorld, restore, runeMax, snapshot, spawnBody, step,
+  botInput, buffers, CASTING, bindMax, concMax, freeBindings, createWorld, elementId, grant, hashWorld, raiseAltars, newBotMemory, quantize, replaceWorld, restore, runeMax, snapshot, spawnBody, step,
   type PlayerInput, type World,
 } from '../src';
 import { cellAt, floorDisc } from '../src/surfaces';
@@ -265,9 +265,11 @@ describe('survive: the wave loop', () => {
 });
 
 describe('survive: power-ups', () => {
-  it('no power-up: Survive starts weak (2 per element, Sigil 1), and the shared regen fills an empty pool', () => {
+  it('no power-up: Survive starts weak (2 per element, one Binding), and the shared regen fills an empty pool', () => {
     const { w, d } = quiet();
-    for (let id = 1; id <= 9; id++) expect(runeMax(w, 0, id)).toBe(id === EL.sigil ? RUNES.surviveSigil : RUNES.surviveStart);
+    for (let id = 1; id <= 9; id++) expect(runeMax(w, 0, id)).toBe(id === EL.sigil || id === EL.shield ? 0 : RUNES.surviveStart);
+    expect(bindMax(w, 0)).toBe(CASTING.surviveBindings);
+    expect(concMax(w, 0)).toBe(RUNES.surviveStart * CASTING.concPerRune);
     expect(rune(w, 'fire')).toBe(RUNES.surviveStart);
     expect(runeMax(createWorld(1, 1), 0, EL.fire)).toBe(RUNES.max.fire); // the Sanctum keeps its pools
     w.seats.runes[EL.fire - 1] = 0;
@@ -287,8 +289,8 @@ describe('survive: power-ups', () => {
     expect(w.seats.queueLen[0]).toBe(0);
     expect(runeMax(w, 0, EL.fire)).toBe(RUNES.surviveStart + 1);
     expect(rune(w, 'fire')).toBe(RUNES.surviveStart + 1); // filled at once
-    expect(runeMax(w, 0, EL.shield)).toBe(RUNES.surviveStart);
-    expect(runeMax(w, 0, EL.sigil)).toBe(RUNES.surviveSigil);
+    expect(concMax(w, 0)).toBe(RUNES.surviveStart * CASTING.concPerRune);
+    expect(bindMax(w, 0)).toBe(CASTING.surviveBindings);
     d.queue('earth');
     expect(w.run!.choose[0]).toBe(0);
     expect(Array.from(w.run!.chosen.subarray(0, 3))).toEqual([EL.fire, EL.cold, EL.earth]);
@@ -326,8 +328,8 @@ describe('survive: power-ups', () => {
   it('+1 Shield and +1 Sigil', () => {
     const { w } = quiet();
     grant(w, 0, PU.shieldSigil);
-    expect(runeMax(w, 0, EL.shield)).toBe(RUNES.surviveStart + 1);
-    expect(runeMax(w, 0, EL.sigil)).toBe(RUNES.surviveSigil + 1);
+    expect(concMax(w, 0)).toBe((RUNES.surviveStart + 1) * CASTING.concPerRune);
+    expect(bindMax(w, 0)).toBe(CASTING.surviveBindings + 1);
     expect(runeMax(w, 0, EL.fire)).toBe(RUNES.surviveStart);
   });
 
@@ -342,7 +344,7 @@ describe('survive: power-ups', () => {
     d.tick({}, 2);
     expect(w.enc.state[0]).toBe(PHASE_ENC.breather);
     expect(rune(w, 'fire')).toBe(RUNES.surviveStart);
-    expect(rune(w, 'sigil')).toBe(RUNES.surviveSigil);
+    expect(w.seats.conc[0]).toBe(concMax(w, 0));
   });
 
   it('Deep (one element): +2 of the altar\'s element only, and they fit in one spell', () => {
@@ -368,8 +370,8 @@ describe('survive: power-ups', () => {
   it('Shield and Sigil: one more device stands', () => {
     const { w, d } = quiet();
     grant(w, 0, PU.shieldSigil);
-    for (let k = 0; k < RUNES.surviveSigil + 1; k++) d.aimAt(3, -3 + k * 1.5).queue('sigil', 'fire').cast(BTN.area, 30, 120);
-    expect(Array.from(w.devices.type).filter((t) => t === DEVICE.glyph).length).toBe(RUNES.surviveSigil + 1);
+    for (let k = 0; k < CASTING.surviveBindings + 1; k++) d.aimAt(3, -3 + k * 1.5).queue('sigil', 'fire').cast(BTN.area, 30, 120);
+    expect(Array.from(w.devices.type).filter((t) => t === DEVICE.glyph).length).toBe(CASTING.surviveBindings + 1);
   });
 
   it('Bedrock: your rock stands twice as long, with more hit points', () => {
@@ -531,37 +533,37 @@ describe('survive: power-ups', () => {
     expect('slipstream' in PU || 'bloom' in PU || 'rally' in PU).toBe(false);
   });
 
-  it('Clockwork: your turrets bind no Sigil rune, so a glyph stands beside two of them', () => {
+  it('Clockwork: your turrets hold no Binding, so a glyph stands beside two of them', () => {
     const run = (cw: boolean) => {
       const { w, d } = quiet();
       if (cw) grant(w, 0, PU.clockwork);
       dummy(w, 6, 0);
       d.aimAt(6, 0).queue('sigil', 'fire').cast(BTN.force, 1, 20);
-      d.tick({}, 360); // the Sigil rune comes back only if the turret binds none
-      const sigil = rune(w, 'sigil');
+      d.tick({}, 360); // the Binding is free only if the turret holds none
+      const sigil = freeBindings(w, 0);
       d.aimAt(6, 2).queue('sigil', 'fire').cast(BTN.force, 1, 20);
-      // a glyph beside them: with Clockwork the rune it needs is free
+      // a glyph beside them: with Clockwork the Binding it needs is free
       d.tick({}, 360).aimAt(3, -3).queue('sigil', 'fire').cast(BTN.area, 30, 60);
       const n = (t: number) => Array.from(w.devices.type).filter((x) => x === t).length;
       return { sigil, turrets: n(DEVICE.turret), glyphs: n(DEVICE.glyph), fire: rune(w, 'fire') };
     };
     const plain = run(false), cw = run(true);
-    expect(plain.sigil).toBe(0); // bound
+    expect(plain.sigil).toBe(0); // held
     expect(cw.sigil).toBeGreaterThanOrEqual(1); // free, so it refills
-    expect(plain.turrets + plain.glyphs).toBe(1); // each new device recalled the last
+    expect(plain.turrets + plain.glyphs).toBe(1); // no free Binding: the new device fails
     expect(cw.turrets).toBe(2);
     expect(cw.glyphs).toBe(1);
   });
 
-  it('Clockwork: dismissing a turret gives no rune back, and pressing Sigil never recalls one', () => {
+  it('Clockwork: a turret holds no Binding, so pressing Sigil queues it and never recalls the turret', () => {
     const { w, d } = quiet();
     grant(w, 0, PU.clockwork);
     d.aimAt(6, 0).queue('sigil', 'fire').cast(BTN.force, 1, 20);
-    w.seats.runes[EL.sigil - 1] = 0;
-    d.queue('sigil'); // no free rune but nothing bound: a ghost Sigil, filling from regen; the turret stays
+    expect(freeBindings(w, 0)).toBe(CASTING.surviveBindings); // the turret holds none
+    d.queue('sigil'); // a free Binding: it queues, and the turret stays
     expect(Array.from(w.devices.type).filter((x) => x === DEVICE.turret).length).toBe(1);
     expect(w.seats.queueLen[0]).toBe(1);
-    expect(w.seats.owe[0]).toBe(1);
+    expect(w.seats.owe[0]).toBe(0);
   });
 
   it('Clockwork: two turrets fire no more often than the one did (the regen budget is shared)', () => {

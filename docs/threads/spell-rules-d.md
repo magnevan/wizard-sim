@@ -1,6 +1,6 @@
 # Building spell rules D into the game
 
-Status: the swap merged to main 2026-12-13 (PR #149); Sigil part built; the rest tracked as #148 · Last touched: 2026-12-13
+Status: the swap merged to main 2026-12-13 (PR #149); Sigil part built; casting styles built 2026-12-21; the rest tracked as #148 · Last touched: 2026-12-21
 Record: the target rules are `tools/spell-atlas/rules-d.js` (audit: `node tools/spell-atlas/audit-c.js rules-d.js`, 0 inert additions, 47 cells, 1210 spells). Why each rule is what it is: [elements](../world/elements.md), [casting-styles](../ideas/casting-styles.md), [spell ramifications](../explorations/2026-11-28-spell-ramifications.md), [spell pass](../explorations/2026-11-27-spell-pass.md). The design thread is [element-identity](element-identity.md).
 
 ## Where it stands
@@ -10,7 +10,7 @@ Built so far: the spell pass's Sigil changes ([record](../decisions/design/2026-
 ## Next
 
 An order that keeps the game playable on main after each step:
-- [ ] **The casting styles in the sim:** Shield and Sigil pools go; a Concentration pool with its own regen; Bindings (count and cooldown); the shared regen budget over seven pools; the HUD's Concentration bar and Bindings; Survive's starting Bindings.
+- [x] **The casting styles in the sim:** Shield and Sigil pools go; a Concentration pool with its own regen; Bindings (count and cooldown); the shared regen budget over seven pools; the HUD's Concentration bar and Bindings; Survive's starting Bindings. (Built 2026-12-21; the HUD is a pixel stopgap until the painted one.)
 - [ ] **What each thing costs:** a rate per kind (ward, specific ward, barrier), Blink as a lump, rock and ice walls, stone armour, guards and weapons as Bindings, devices as a Binding plus their runes.
 - [ ] **Disruption:** a registry of held magic (Concentration structures, Bindings, buffs, imbues); Arcane damage plus disruption by its runes; Expose removed; shields weak against Arcane; Arcane coats resist it; stone and ice out of its reach.
 - [ ] **Arcane's casts:** the charged ring and burst (their 3D look is built: `view3d/fx/arcane-nova.ts` `drawCharge`, previewed with `?archold=`; point it at `PHASE.charge` when the sim holds), and the one charge rule for every charged cast (Rock, bow); the dispel on you or an ally; the Opening aura (regen, more damage taken, easier to disrupt, no wards); the dormant Arcane glyph; Siphon on a target; the Prism as anti-magic; Arcane on weapons (disrupts) and guards (resists).
@@ -28,6 +28,8 @@ An order that keeps the game playable on main after each step:
 - A step that reads wrong in play goes back to the design thread before it's patched around.
 
 ## Done
+
+- 2026-12-21: the casting styles in the sim: Shield and Sigil leave the rune pools; Concentration (100, regen 10 a second, 25 to an old Shield rune, so Model A's drains were multiplied by 25) and Bindings (3; Survive 1; back 4 s after a thing ends); R is 0.8 over seven pools; the pixel HUD's E cap is a Concentration bar and its D cap the Bindings. Guards and walls are not Bindings yet. All numbers are the lead's placeholders ([record](../decisions/code/2026-12-21-concentration-and-bindings.md)).
 
 - 2026-12-13: the swap: `sync-rules` reads `rules-d.js`; the Steam rune in the queue (Water + Fire combine; Cold and Ice cancel it; element id 11), its spray, burst, cloud, self cast, aura, heal lend and placeholder weapon and guard, all as C's scald spells ([record](../decisions/code/2026-12-13-steam-rune-as-scald.md)). Its sound and HUD icon are placeholders. Not yet: the Steam veil scalding instead of soaking (it is still C's Mist + Fire aura), and Steam hiding you (Water's states).
 

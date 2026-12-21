@@ -18,7 +18,7 @@
  * why: code/2026-12-05-force-field
  */
 import * as THREE from 'three';
-import { EL, EV, MAX_SEATS, MAX_WALLS, N_EL, PHASE, STRUCT, WALL, runeMax, specOf, type World } from '@wizard-sim/sim';
+import { EL, EV, MAX_SEATS, MAX_WALLS, N_EL, PHASE, STRUCT, WALL, concMax, specOf, type World } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import type { CoatHit, CoatLook, CoatSeg } from './coat-kit';
@@ -128,15 +128,15 @@ function layout(segs: Seg[], groups: Map<string, number>): Map<Seg, Lay> {
 }
 
 /**
- * How firmly a field is held: its caster's concentration (the Shield pool) above the reserve, 0..1. A field has no hp of
+ * How firmly a field is held: its caster's concentration (its Concentration) above the reserve, 0..1. A field has no hp of
  * its own; it weakens as that drains and gives way whole at the reserve (the sim's structures.ts).
  */
 export const holdOf = (w: World, owner: number): number => {
   if (owner < 0 && w.battery) return 0.24 + 0.16 * Math.sin(w.clock[0] * 0.23) + 0.08 * Math.cos(w.clock[0] * 0.51);
   if (owner < 0 || owner >= MAX_SEATS) return 1;
-  const max = runeMax(w, owner, EL.shield);
+  const max = concMax(w, owner);
   if (max <= STRUCT.reserve) return 1;
-  return Math.max(0, Math.min(1, (w.seats.runes[owner * N_EL + EL.shield - 1] - STRUCT.reserve) / (max - STRUCT.reserve)));
+  return Math.max(0, Math.min(1, (w.seats.conc[owner] - STRUCT.reserve) / (max - STRUCT.reserve)));
 };
 
 const hash = (a: number, b = 0, c = 0): number => {

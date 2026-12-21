@@ -1,6 +1,6 @@
 // The drill yard (yard.ts): its stations along the path, the charged focus at the rack, and the gate on to the battery.
 import { describe, expect, it } from 'vitest';
-import { BTN, EL, EV, KIND, MAX_SEATS, N_EL, NO_INPUT, T, YARD, YST, YTAG, createWorld, hashWorld, markerOf, runeMax, step, yardDone, type PlayerInput, type World } from '../src';
+import { BTN, EL, EV, KIND, MAX_SEATS, N_EL, NO_INPUT, T, YARD, YST, YTAG, bindMax, createWorld, hashWorld, markerOf, runeMax, step, yardDone, type PlayerInput, type World } from '../src';
 import { sparTarget } from '../src/yard';
 
 const NONE: PlayerInput[] = [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT];
@@ -65,7 +65,7 @@ describe('the drill yard', () => {
     step(w, [{ ...NO_INPUT, buttons: BTN.use }, NO_INPUT, NO_INPUT, NO_INPUT]);
     expect(w.yard!.focus[0]).toBe(1);
     expect(w.seats.runes[EL.fire - 1]).toBe(YARD.focusFire);
-    expect(w.seats.runes[EL.sigil - 1]).toBe(YARD.focusSigil);
+    expect(bindMax(w, 0)).toBe(YARD.focusSigil); // the Sigil is a Binding now
     expect(yardDone(w, YST.focus)).toBe(true);
     w.seats.runes[EL.fire - 1] = 0;
     run(w, 120);

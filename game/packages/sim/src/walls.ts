@@ -215,15 +215,14 @@ export function collideWalls(w: World): void {
   }
 }
 
-/** Takes runes from a seat's Shield pool (Model A), never below zero. */
+/** Takes Concentration from a seat (Model A), never below zero. */
 export function drainShield(w: World, owner: number, amount: number): void {
   if (owner < 0 || owner >= MAX_SEATS) return;
-  const k = owner * N_EL + EL.shield - 1;
-  w.seats.runes[k] = Math.max(0, w.seats.runes[k] - amount);
+  w.seats.conc[owner] = Math.max(0, w.seats.conc[owner] - amount);
 }
 
-/** How many Sigil runes a seat has bound in devices, auras, motes and conjured weapons. */
-export function boundSigil(w: World, seat: number): number {
+/** How many Bindings a seat holds right now: devices, auras, motes and conjured weapons (Clockwork's turrets hold none). */
+export function heldBindings(w: World, seat: number): number {
   const dv = w.devices, s = w.seats;
   let n = 0;
   let orbit = 0;

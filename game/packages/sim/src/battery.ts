@@ -12,7 +12,7 @@ import { BTN, type PlayerInput } from './input';
 import { RUNES, T, WELL } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { MAX_SEATS, PHASE, alive, infused, runeMax, wellDry, type World } from './world';
+import { MAX_SEATS, PHASE, alive, concMax, infused, runeMax, wellDry, type World } from './world';
 
 export const BATTERY = {
   /** How near a possession circle's middle you have to stand: inside it (its radius is 1.6, client art/feed-lines.ts), and a little. */
@@ -137,7 +137,8 @@ export function stepAway(w: World, i: number): void {
   d.drive[i] = -1;
   clearHands(w, i);
   w.seats.runes.fill(0, i * N_EL, i * N_EL + N_EL);
-  if (!w.mode.campaign) { for (let id = 1; id <= KEYED_EL; id++) w.seats.runes[i * N_EL + id - 1] = runeMax(w, i, id); return; }
+  w.seats.conc[i] = 0;
+  if (!w.mode.campaign) { for (let id = 1; id <= KEYED_EL; id++) w.seats.runes[i * N_EL + id - 1] = runeMax(w, i, id); w.seats.conc[i] = concMax(w, i); return; }
   if (infused(w)) w.seats.runes[i * N_EL + EL.fire - 1] = WELL.own;
 }
 

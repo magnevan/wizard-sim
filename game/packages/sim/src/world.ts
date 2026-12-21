@@ -6,8 +6,8 @@
  * Entities are slots in a pool: `alive[i]` (or `kind[i]`) marks a used slot, and iteration
  * always runs in slot order, so every peer visits entities in the same order.
  */
-import { ARENA, BODY, CELL, NAV, PERKS, RUNES, T, WELL } from './config';
-import { KEYED_EL, N_EL, elementName, slotHolds } from './elements';
+import { ARENA, BODY, CASTING, CELL, NAV, PERKS, RUNES, T, WELL } from './config';
+import { EL, KEYED_EL, N_EL, elementName, slotHolds } from './elements';
 import { createRng, type RngState } from './rng';
 import { roomHash, type Pt, type RoomDef, type Seg } from './room';
 import { createTerrain, type Terrain } from './terrain';
@@ -19,6 +19,8 @@ export const SIM_HZ = 60;
 export const DT = 1 / SIM_HZ;
 
 export const MAX_SEATS = 4;
+/** The most Bindings a seat can have (the array size; the count is bindMax). */
+export const MAX_BIND = 8;
 export const MAX_BODIES = 96;
 export const MAX_MISSILES = 256;
 export const MAX_ZONES = 64;
@@ -166,8 +168,12 @@ export interface Seats {
   weapon: Uint8Array; weaponEls: Uint8Array; weaponUses: Int32Array;
   /** Rune motes circling you. */
   motes: Uint8Array;
-  /** The tick (+1; 0 none) of your last Sigil press with no free Sigil rune: a second within RHYTHM.dryTap is a dry double-tap. */
+  /** The tick (+1; 0 none) of your last Sigil press with no free Binding: a second within RHYTHM.dryTap is a dry double-tap. */
   drySigil: Int32Array;
+  /** Concentration now (the max is concMax; structures.ts and hit.ts drain it, cast.ts regains it). */
+  conc: Float64Array;
+  /** Bindings cooling down: ticks left per slot (MAX_BIND per seat; 0 = none), and how many things the seat held last tick (structures.ts tickBindings). */
+  bindCool: Int32Array; bindHeld: Uint8Array;
   /** Ghost runes: per queue slot, what it still owes (bit 1 its element, or Ice's Water; bit 2 Ice's Cold). cast.ts. */
   owe: Uint8Array;
   /** A conjured shield: GUARD kind, what it can still take, and ticks the Weapon button has been held (0 = not blocking). */
@@ -592,7 +598,7 @@ function seats(n: number): Seats {
     aimX: f64(n), aimY: f64(n), phase: u8(n), timer: i32(n), castId: u8(n), castQueue: u8(n * QUEUE_MAX), castLen: u8(n),
     areaHeld: i32(n), holdX: f64(n), holdY: f64(n), dragged: u8(n), weaponArm: u8(n), chanTicks: i32(n), chanTimer: i32(n), chanEndX: f64(n), chanEndY: f64(n), attune: i32(n), bufCast: u8(n), bufTicks: i32(n), bufHand: u8(n), cancelAt: i32(n),
     ward: u8(n), wardEls: u8(n * N_EL), wardHp: f64(n), wardMax: f64(n), wardBy: new Int16Array(n).fill(-1), auraEls: u8(n * N_EL), aura: i32(n), wand: u8(n),
-    weapon: u8(n), weaponEls: u8(n * N_EL), weaponUses: i32(n), motes: u8(n), drySigil: i32(n), owe: u8(n * QUEUE_MAX),
+    weapon: u8(n), weaponEls: u8(n * N_EL), weaponUses: i32(n), motes: u8(n), drySigil: i32(n), conc: f64(n), bindCool: i32(n * MAX_BIND), bindHeld: u8(n), owe: u8(n * QUEUE_MAX),
     guard: u8(n), guardHp: f64(n), guardT: i32(n), guardCharge: f64(n), handT: i32(n), blowT: i32(n), blowK: u8(n), blowQ: f64(n), bowShot: i32(n), wandBorn: i32(n),
     guardEls: u8(n * N_EL), guardCd: i32(n), retreatT: i32(n), dashT: i32(n), linkTo: new Int16Array(n).fill(-1), linkT: i32(n),
     specT: i32(n),
@@ -654,8 +660,18 @@ export const ALTAR_SPOTS: readonly (readonly [number, number])[] = ROOMS.survive
 
 /** Max runes of element `id` for seat `i`: the mode's (Survive's weak start and power-ups, a defence's Fire), else the config's. */
 export const runeMax = (w: World, i: number, id: number): number =>
-  id > KEYED_EL ? 0 : // Ice has no pool: it is made from Water's and Cold's
+  id > KEYED_EL || id === EL.shield || id === EL.sigil ? 0 : // Ice has no pool (made from Water's and Cold's); Shield and Sigil are styles (concMax, bindMax)
   w.mode.runeMax ? w.mode.runeMax(w, i, id) : w.party ? w.party.pools[id - 1] : RUNES.max[elementName(id)];
+/**
+ * What the mode (or the party, or free play) grants of Shield (in old rune units: concMax converts) or Sigil (Bindings): the
+ * mode's runeMax answers for these two ids as before; a locked one is 0.
+ */
+const styleMax = (w: World, i: number, id: number): number =>
+  w.mode.runeMax ? w.mode.runeMax(w, i, id) : w.party ? w.party.pools[id - 1] : id === EL.shield ? CASTING.concMax / CASTING.concPerRune : CASTING.bindings;
+/** The most Concentration seat `i` can hold (0: Shield is locked). */
+export const concMax = (w: World, i: number): number => styleMax(w, i, EL.shield) * CASTING.concPerRune;
+/** How many Bindings seat `i` has (0: Sigil is locked). */
+export const bindMax = (w: World, i: number): number => Math.max(0, Math.min(MAX_BIND, Math.floor(styleMax(w, i, EL.sigil))));
 /** A seat's power-up stacks (0 outside survive). */
 export const stackOf = (w: World, i: number, pu: number): number => (w.run && i >= 0 && i < MAX_SEATS ? w.run.stacks[i * N_PU + pu] : 0);
 /** True when device `k` binds no Sigil rune: a turret of a seat with Clockwork. Dismissing or recalling it gives none back. */
@@ -750,6 +766,7 @@ export function joinSeat(w: World, i: number): void {
   w.seats.active[i] = 1;
   spawnBody(w, i, KIND.wizard, TEAM.players, w.starts[i][0], w.starts[i][1], w.mode.wizardHp?.(w, i) ?? BODY.wizardHp, BODY.wizardRadius);
   for (let e = 1; e <= N_EL; e++) w.seats.runes[i * N_EL + e - 1] = runeMax(w, i, e);
+  w.seats.conc[i] = concMax(w, i);
 }
 
 /** Puts a body in `slot` (or the first free slot from MAX_SEATS on, if slot < 0). Returns the slot or -1. */

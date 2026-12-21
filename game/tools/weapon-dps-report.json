@@ -29,152 +29,152 @@
    "row": "Arcane wand strike",
    "dps10": 7.7,
    "dps30": 7.2,
-   "runes30": 4,
-   "perRune30": 54,
+   "runes30": 2,
+   "perRune30": 108,
    "dmg30": 216
   },
   {
    "row": "Arcane wand heavy",
    "dps10": 7.2,
    "dps30": 6.7,
-   "runes30": 4,
-   "perRune30": 50.3,
+   "runes30": 2,
+   "perRune30": 100.5,
    "dmg30": 201
   },
   {
    "row": "Flame sword strike",
    "dps10": 10.1,
    "dps30": 10.8,
-   "runes30": 4,
-   "perRune30": 81,
+   "runes30": 2,
+   "perRune30": 161.9,
    "dmg30": 324
   },
   {
    "row": "Flame sword heavy",
    "dps10": 6.4,
    "dps30": 6.9,
-   "runes30": 4,
-   "perRune30": 52,
+   "runes30": 2,
+   "perRune30": 103.9,
    "dmg30": 208
   },
   {
    "row": "Flame sword sweep",
    "dps10": 8.6,
    "dps30": 8.7,
-   "runes30": 6,
-   "perRune30": 43.5,
+   "runes30": 3,
+   "perRune30": 86.9,
    "dmg30": 261
   },
   {
    "row": "Stone maul strike",
    "dps10": 11.2,
    "dps30": 11.2,
-   "runes30": 2,
-   "perRune30": 168,
+   "runes30": 1,
+   "perRune30": 336,
    "dmg30": 336
   },
   {
    "row": "Stone maul heavy",
    "dps10": 14.3,
    "dps30": 13.5,
-   "runes30": 4,
-   "perRune30": 101.3,
+   "runes30": 2,
+   "perRune30": 202.5,
    "dmg30": 405
   },
   {
    "row": "Stone maul sweep",
    "dps10": 9,
    "dps30": 8.6,
-   "runes30": 4,
-   "perRune30": 64.8,
+   "runes30": 2,
+   "perRune30": 129.6,
    "dmg30": 259
   },
   {
    "row": "Frost spear strike",
    "dps10": 7.2,
    "dps30": 7.1,
-   "runes30": 4,
-   "perRune30": 53,
+   "runes30": 2,
+   "perRune30": 106,
    "dmg30": 212
   },
   {
    "row": "Frost spear heavy",
    "dps10": 5.8,
    "dps30": 5.6,
-   "runes30": 4,
-   "perRune30": 41.7,
+   "runes30": 2,
+   "perRune30": 83.3,
    "dmg30": 167
   },
   {
    "row": "Lightning whip strike",
    "dps10": 8.8,
    "dps30": 8.4,
-   "runes30": 4,
-   "perRune30": 63,
+   "runes30": 2,
+   "perRune30": 126,
    "dmg30": 252
   },
   {
    "row": "Lightning whip heavy",
    "dps10": 9.2,
    "dps30": 8.8,
-   "runes30": 4,
-   "perRune30": 65.7,
+   "runes30": 2,
+   "perRune30": 131.4,
    "dmg30": 263
   },
   {
    "row": "Lightning whip sweep",
    "dps10": 7,
    "dps30": 6.6,
-   "runes30": 6,
-   "perRune30": 33.1,
+   "runes30": 3,
+   "perRune30": 66.1,
    "dmg30": 198
   },
   {
    "row": "Tide trident strike",
    "dps10": 10.5,
    "dps30": 10.2,
-   "runes30": 4,
-   "perRune30": 76.3,
+   "runes30": 2,
+   "perRune30": 152.5,
    "dmg30": 305
   },
   {
    "row": "Tide trident heavy",
    "dps10": 2,
    "dps30": 2.1,
-   "runes30": 4,
-   "perRune30": 15.9,
+   "runes30": 2,
+   "perRune30": 31.7,
    "dmg30": 63
   },
   {
    "row": "Tide trident sweep",
    "dps10": 8.7,
    "dps30": 8.1,
-   "runes30": 6,
-   "perRune30": 40.3,
+   "runes30": 3,
+   "perRune30": 80.5,
    "dmg30": 242
   },
   {
    "row": "Ice bow strike",
    "dps10": 15.1,
    "dps30": 14.4,
-   "runes30": 6,
-   "perRune30": 72,
+   "runes30": 4,
+   "perRune30": 108,
    "dmg30": 432
   },
   {
    "row": "Ice bow heavy",
    "dps10": 15.4,
    "dps30": 14.2,
-   "runes30": 6,
-   "perRune30": 71.2,
+   "runes30": 4,
+   "perRune30": 106.8,
    "dmg30": 427
   },
   {
    "row": "Ice bow hail",
    "dps10": 13.3,
    "dps30": 13.6,
-   "runes30": 12,
-   "perRune30": 34.1,
+   "runes30": 8,
+   "perRune30": 51.1,
    "dmg30": 409
   },
   {
@@ -219,11 +219,11 @@
   },
   {
    "row": "Earth rock x2",
-   "dps10": 42,
-   "dps30": 37.3,
-   "runes30": 32,
+   "dps10": 35,
+   "dps30": 30.3,
+   "runes30": 26,
    "perRune30": 35,
-   "dmg30": 1119
+   "dmg30": 909
   },
   {
    "row": "Ice shards",

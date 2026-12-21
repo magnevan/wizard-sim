@@ -20,7 +20,7 @@ import type { Element } from '@wizard-sim/rules';
 import { ARCH } from './archetypes';
 import { CASTS, canAct } from './cast';
 import { compile, type SpellSpec } from './compile';
-import { PERKS, SHAPES, STRUCT, T } from './config';
+import { CASTING, PERKS, SHAPES, STRUCT, T } from './config';
 import { chain, channelTick, fireSpell } from './effects';
 import { EL, KEYED_EL, N_EL, elementName } from './elements';
 import { len } from './geom';
@@ -31,7 +31,7 @@ import { poolCap } from './structures';
 import { atan2Turns } from './trig';
 import {
   EV, ALTAR_SPOTS, ECHO_LAG, ECHO_Q, KIND, MAX_PORTALS, MAX_SEATS, N_ALTARS, N_PU, PHASE, PHASE_ENC, PICK_LOG, PU, PU_CAP, QUEUE_MAX, SURVIVE_GATES, WARD,
-  buffers, joinSeat, stackOf, type World,
+  buffers, concMax, joinSeat, stackOf, type World,
 } from './world';
 import { createWorld } from './create';
 import { spawnEnemy } from './spawn';
@@ -129,7 +129,12 @@ export function grant(w: World, s: number, pu: number, el = 0): void {
   const r = w.run;
   if (!r || pu <= 0 || pu >= N_PU || r.stacks[s * N_PU + pu] >= PU_CAP[pu]) return;
   r.stacks[s * N_PU + pu]++;
-  const add = (id: number, n: number) => { r.maxBonus[s * N_EL + id - 1] += n; w.seats.runes[s * N_EL + id - 1] += n; };
+  // Shield's bonus is Concentration (CASTING.concPerRune a rune); Sigil's is a Binding, free until something holds it
+  const add = (id: number, n: number) => {
+    r.maxBonus[s * N_EL + id - 1] += n;
+    if (id === EL.shield) w.seats.conc[s] += n * CASTING.concPerRune;
+    else if (id !== EL.sigil) w.seats.runes[s * N_EL + id - 1] += n;
+  };
   if (pu === PU.three) { r.choose[s] = 3; r.chosen.fill(0, s * 3, s * 3 + 3); } // the wizard taps three element keys (chooseElement)
   if (pu === PU.deepEl && el >= 1 && el <= KEYED_EL) add(el, 2); // a keyed element: Ice has no pool to deepen
   if (pu === PU.shieldSigil) { add(EL.shield, 1); add(EL.sigil, 1); }
@@ -250,7 +255,7 @@ export function echoChannel(w: World, i: number, spec: SpellSpec, face: number):
 /** Echo's key waves: the 5th and the 8th of every eight (the first brute, and everything at once). */
 export const keyWave = (n: number): boolean => n >= 1 && (n % 8 === 5 || n % 8 === 0);
 
-/** The wave is cleared: every wizard's pools refill to full (Sigil: less what devices bind). */
+/** The wave is cleared: every wizard's pools refill to full, Concentration too (Bindings come back on their own cooldown). */
 function refillPools(w: World): void {
   for (let s = 0; s < MAX_SEATS; s++) {
     if (!w.seats.active[s]) continue;
@@ -258,6 +263,7 @@ function refillPools(w: World): void {
       const k = s * N_EL + e - 1;
       w.seats.runes[k] = Math.max(w.seats.runes[k], poolCap(w, s, e));
     }
+    w.seats.conc[s] = Math.max(w.seats.conc[s], concMax(w, s));
   }
 }
 

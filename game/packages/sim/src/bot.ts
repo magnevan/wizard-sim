@@ -13,6 +13,7 @@ import { ARCH } from './archetypes';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
 import { AIM_UNIT, BTN, NO_INPUT, quantize, type PlayerInput } from './input';
+import { STRUCT } from './config';
 import { KIND, MAX_SEATS, PHASE, PHASE_ENC, type World } from './world';
 
 /** Per-seat plan, kept by the caller between ticks (a few numbers, not world state). */
@@ -33,7 +34,7 @@ const runes = (w: World, seat: number, el: Element) => w.seats.runes[seat * N_EL
 
 function choose(w: World, seat: number, foe: number, crowd: number, d: number): [Element[], number, number] {
   const b = w.bodies;
-  const can = (els: Element[]) => els.every((e) => runes(w, seat, e) >= els.filter((x) => x === e).length);
+  const can = (els: Element[]) => els.every((e) => (e === 'shield' ? w.seats.conc[seat] > STRUCT.reserve : runes(w, seat, e) >= els.filter((x) => x === e).length));
   if (b.hp[seat] < 45 && can(['life', 'life'])) return [['life', 'life'], BTN.self, 2];
   if (crowd >= 3 && d < 5 && can(['shield', 'earth'])) return [['shield', 'earth'], BTN.area, 22];
   if (b.arch[foe] === ARCH.brute && can(['earth', 'earth'])) return [['earth', 'earth'], BTN.force, 64];

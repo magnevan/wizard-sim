@@ -10,7 +10,7 @@ import { atan2Turns, cosTurns, sinTurns } from './trig';
 import type { Mode } from './mode';
 import { openPortals } from './waves';
 import { openGates, restartRun } from './survive';
-import { AI, GUARD_NAME, KIND, MAX_PORTALS, MAX_SEATS, PHASE_ENC, runeMax, type World } from './world';
+import { AI, GUARD_NAME, KIND, MAX_PORTALS, MAX_SEATS, PHASE_ENC, concMax, runeMax, type World } from './world';
 import { spawnAlly, spawnEnemy } from './spawn';
 import { GUARD_EL, conjureGuard } from './guards';
 import { tickRules } from './director';
@@ -27,6 +27,7 @@ export function devSpawnAlly(w: World, arch: number, x: number, y: number): numb
 
 export function devRefillRunes(w: World, seat: number): void {
   for (let e = 1; e <= N_EL; e++) w.seats.runes[seat * N_EL + e - 1] = runeMax(w, seat, e);
+  w.seats.conc[seat] = concMax(w, seat);
 }
 
 export function devHeal(w: World, seat: number): void {

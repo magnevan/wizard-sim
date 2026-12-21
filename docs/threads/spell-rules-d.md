@@ -11,7 +11,7 @@ Built so far: the spell pass's Sigil changes ([record](../decisions/design/2026-
 
 An order that keeps the game playable on main after each step:
 - [x] **The casting styles in the sim:** Shield and Sigil pools go; a Concentration pool with its own regen; Bindings (count and cooldown); the shared regen budget over seven pools; the HUD's Concentration bar and Bindings; Survive's starting Bindings. (Built 2026-12-21; the HUD is a pixel stopgap until the painted one.)
-- [ ] **What each thing costs:** a rate per kind (ward, specific ward, barrier), Blink as a lump, rock and ice walls, stone armour, guards and weapons as Bindings, devices as a Binding plus their runes.
+- [x] **What each thing costs:** a rate per kind (ward, specific ward, barrier), Blink as a lump, rock and ice walls, stone armour, guards and weapons as Bindings, devices as a Binding plus their runes.
 - [ ] **Disruption:** a registry of held magic (Concentration structures, Bindings, buffs, imbues); Arcane damage plus disruption by its runes; Expose removed; shields weak against Arcane; Arcane coats resist it; stone and ice out of its reach.
 - [ ] **Arcane's casts:** the charged ring and burst (their 3D look is built: `view3d/fx/arcane-nova.ts` `drawCharge`, previewed with `?archold=`; point it at `PHASE.charge` when the sim holds), and the one charge rule for every charged cast (Rock, bow); the dispel on you or an ally; the Opening aura (regen, more damage taken, easier to disrupt, no wards); the dormant Arcane glyph; Siphon on a target; the Prism as anti-magic; Arcane on weapons (disrupts) and guards (resists).
 - [ ] **Shield:** general and specific wards; no mirror or turn-back (the parry keeps it); coated fields' coats as ammunition; the charged rock wall; the living hedge.
@@ -28,6 +28,8 @@ An order that keeps the game playable on main after each step:
 - A step that reads wrong in play goes back to the design thread before it's patched around.
 
 ## Done
+
+- 2026-12-21: what each thing costs: Concentration per kind (general ward 1 a point turned away, specific ward 0.33 a point absorbed, barrier a lump of 15 then 0.25 a point of a blow; Blink stays 25); rock and ice walls (one Binding a cast), stone armour (held by its wearer) and guards hold a Binding while they stand; devices already were a Binding plus runes and nothing double-charges. First-pass numbers, one-line whys in `CASTING` ([record](../decisions/code/2026-12-21-what-each-thing-costs.md)). Not yet: coats as ammunition and the Shield rework (step 5).
 
 - 2026-12-21: the casting styles in the sim: Shield and Sigil leave the rune pools; Concentration (100, regen 10 a second, 25 to an old Shield rune, so Model A's drains were multiplied by 25) and Bindings (3; Survive 1; back 4 s after a thing ends); R is 0.8 over seven pools; the pixel HUD's E cap is a Concentration bar and its D cap the Bindings. Guards and walls are not Bindings yet. All numbers are the lead's placeholders ([record](../decisions/code/2026-12-21-concentration-and-bindings.md)).
 

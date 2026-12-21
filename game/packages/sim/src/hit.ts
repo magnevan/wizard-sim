@@ -4,7 +4,7 @@
  * (pillar 3). A Life spell only heals, and its other elements only help.
  */
 import { possessed } from './possess';
-import { ARMS, COMBAT, DAMAGE, PERKS, RUNES, STATUS, STRUCT, T } from './config';
+import { ARMS, CASTING, COMBAT, DAMAGE, PERKS, RUNES, STATUS, STRUCT, T } from './config';
 import { EL, N_EL, elementName, formCurve, formOf } from './elements';
 import { ARCHETYPES } from './archetypes';
 import { angleDiff } from './geom';
@@ -152,7 +152,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   dmg *= o.scale; absorbed *= o.scale;
   if (absorbed > 0 && tSeat >= 0) {
     // an elemental ward is a battery: what it absorbs drains its caster's Concentration (structures.ts breaks it at the floor)
-    drainShield(w, s.wardBy[tSeat], STRUCT.wardAbsorb * absorbed);
+    drainShield(w, s.wardBy[tSeat], CASTING.wardSpecific * absorbed);
   }
   // Glass cannon (Sigil + Arcane aura): you deal more and take more.
   if (srcSeat >= 0 && s.aura[srcSeat] > 0 && s.auraEls[srcSeat * N_EL + EL.arcane - 1]) dmg *= STRUCT.glassMult;
@@ -309,7 +309,7 @@ export function tickStatuses(w: World): void {
       const wk = i < MAX_SEATS ? w.seats.ward[i] : WARD.none, xw = wk === WARD.ward || wk === WARD.stone ? wardPoints(w, i, EL.fire) : 0;
       const plain = burnt * taken(w, i, RES.fire), got = xw ? burnt * takenPlus(w, i, RES.fire, xw) : plain;
       b.hp[i] -= got;
-      if (xw && wk === WARD.ward) drainShield(w, w.seats.wardBy[i], STRUCT.wardAbsorb * (plain - got)); // the battery pays for the burn it holds off
+      if (xw && wk === WARD.ward) drainShield(w, w.seats.wardBy[i], CASTING.wardSpecific * (plain - got)); // the battery pays for the burn it holds off
       if (b.hp[i] <= 0) b.lastEl[i] = EL.fire; // burned to death
       b.lastHit[i] = w.clock[0];
       // Credit the fire to whoever lit it, twice a second (meters; the view's damage pops).

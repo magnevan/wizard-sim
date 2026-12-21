@@ -11,7 +11,7 @@
  * elements on whoever is in it.
  */
 import { WALL, solidWall } from './compile';
-import { DAMAGE, STRUCT } from './config';
+import { CASTING, DAMAGE, STRUCT } from './config';
 import { EL, N_EL, elementName } from './elements';
 import { len } from './geom';
 import { terrainAlong, terrainNear } from './terrain';
@@ -127,7 +127,7 @@ export function damageWall(w: World, k: number, dmg: number, fire = 0, px = NaN,
   w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.wallHit, who: k, x: wl.x1[k] + (wl.x2[k] - wl.x1[k]) * at, y: wl.y1[k] + (wl.y2[k] - wl.y1[k]) * at, amount: dmg, src: turned ? 1 : 0 });
   // a force field has no hp of its own: it is held by its caster's concentration, which the blow drains, and it gives
   // way whole when that runs out (structures.ts)
-  if (!solidWall(wl.type[k])) { drainShield(w, wl.owner[k], STRUCT.absorbPerHp * dmg); return; }
+  if (!solidWall(wl.type[k])) { drainShield(w, wl.owner[k], CASTING.barrierBlow * dmg); return; }
   wl.hp[k] -= wl.type[k] === WALL.ice && fire > 0 ? dmg * STRUCT.iceMelt : dmg;
   if (wl.hp[k] <= 0) {
     w.events.push({ tick: w.clock[0], kind: 'burst', who: wl.owner[k], x: (wl.x1[k] + wl.x2[k]) / 2, y: (wl.y1[k] + wl.y2[k]) / 2, amount: 0.8, look: wl.type[k] === WALL.rock ? EL.earth : wl.type[k] === WALL.ice ? EL.ice : EL.shield, ev: EV.wallBreak });
@@ -221,7 +221,21 @@ export function drainShield(w: World, owner: number, amount: number): void {
   w.seats.conc[owner] = Math.max(0, w.seats.conc[owner] - amount);
 }
 
-/** How many Bindings a seat holds right now: devices, auras, motes and conjured weapons (Clockwork's turrets hold none). */
+/** How many casts of rock or ice wall seat has standing (a cast's segments share a birth tick): each holds one Binding. */
+export function stoneCasts(w: World, seat: number): number {
+  const wl = w.walls;
+  let n = 0;
+  for (let k = 0; k < MAX_WALLS; k++) {
+    if (wl.owner[k] !== seat || (wl.type[k] !== WALL.rock && wl.type[k] !== WALL.ice)) continue;
+    const born = wl.born[k];
+    let first = true;
+    for (let j = 0; j < k; j++) if (wl.owner[j] === seat && (wl.type[j] === WALL.rock || wl.type[j] === WALL.ice) && wl.born[j] === born) { first = false; break; }
+    if (first) n++;
+  }
+  return n;
+}
+
+/** How many Bindings a seat holds right now: devices, auras, motes, conjured weapons, rock and ice walls, stone armour and guards (Clockwork's turrets hold none). */
 export function heldBindings(w: World, seat: number): number {
   const dv = w.devices, s = w.seats;
   let n = 0;
@@ -231,6 +245,9 @@ export function heldBindings(w: World, seat: number): number {
   if (s.aura[seat] > 0) n++;
   if (s.motes[seat] > 0) n++;
   if (s.weapon[seat] || s.wand[seat]) n++;
+  if (s.ward[seat] === WARD.stone) n++; // stone armour is held by whoever wears it, as an aura is
+  if (s.guard[seat]) n++;
+  n += stoneCasts(w, seat);
   return n;
 }
 

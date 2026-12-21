@@ -17,7 +17,7 @@
  * holding = drawn Place), Self, Weapon (with runes: the burst on release, a ring aimed at yourself; onYou).
  */
 import { rules, type Cast, type Element } from '@wizard-sim/rules';
-import { compile, type SpellSpec } from './compile';
+import { compile, WALL, type SpellSpec } from './compile';
 import { ARMS, CASTING, RHYTHM, RUNES, SHAPES, STRUCT, T } from './config';
 import { EL, KEYED_EL, N_EL, PARTS, elementName, poolCost } from './elements';
 import { channelTick, fireSpell } from './effects';
@@ -156,12 +156,18 @@ function owing(w: World, i: number): boolean {
   return false;
 }
 
+/** The Concentration a Shield cast spends up front: Blink's lump, or a barrier or force field's (a wall of stuff is paid in a Binding instead). */
+const lumpOf = (spec: SpellSpec): number => (spec.shape === 'blink' ? CASTING.blinkCost : (spec.shape === 'ring' || spec.shape === 'arcwall' || spec.shape === 'drawnwall') && (spec.wall === WALL.barrier || spec.wall === WALL.curtain) ? CASTING.barrierLump : 0);
+
 /**
- * Can seat i pay for `spec`'s style? A Shield cast needs Concentration above the reserve (Blink: its lump); a Sigil cast that
- * makes something new needs a free Binding. Anything else is paid in runes, already.
+ * Can seat i pay for `spec`'s style? A Shield cast needs Concentration above the reserve plus its lump (lumpOf), and a free Binding if it makes a wall of stuff,
+ * stone armour or a guard; a Sigil cast that makes something new needs a free Binding. Anything else is paid in runes, already.
  */
 function stylePays(w: World, i: number, spec: SpellSpec): boolean {
-  if (spec.form === EL.shield) return w.seats.conc[i] > (spec.shape === 'blink' ? CASTING.blinkCost : STRUCT.reserve);
+  if (spec.form === EL.shield) {
+    const on = spec.shape === 'ward' ? selfTarget(w, i) : i; // stone armour on an ally is the ally's
+    return w.seats.conc[i] > (spec.shape === 'blink' ? CASTING.blinkCost : STRUCT.reserve + lumpOf(spec)) && (!needsBinding(w, on, spec) || freeBindings(w, on) >= 1);
+  }
   // an aura on an ally (Haste included) is held by the ally, so it's their Binding that must be free
   if (spec.form === EL.sigil) { const on = spec.shape === 'aura' ? selfTarget(w, i) : i; return !needsBinding(w, on, spec) || freeBindings(w, on) >= 1; }
   return true;
@@ -176,7 +182,7 @@ function startCast(w: World, i: number, castId: number): void {
   setQueue(w, i, []); // the reserved runes are now spent
   const spec = specOf(w, i);
   spendMote(w, i, spec.form);
-  if (spec.shape === 'blink') s.conc[i] -= CASTING.blinkCost;
+  s.conc[i] -= lumpOf(spec);
   s.phase[i] = PHASE.windup;
   // Blink is instant: it must feel snappy. Haste speeds every wind-up.
   s.timer[i] = spec.shape === 'blink' ? 0 : Math.round(T(RHYTHM.windup + RHYTHM.windupPerRune * s.castLen[i]) / hasteOf(w, i));

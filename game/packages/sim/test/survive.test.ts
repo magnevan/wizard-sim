@@ -716,6 +716,7 @@ describe('survive: power-ups', () => {
   it('Echo: structures, devices and Self casts do not echo', () => {
     const { w, d } = quiet();
     grant(w, 0, PU.echo);
+    w.run!.maxBonus[EL.sigil - 1] += 1; // the glyph holds one Binding and the rock wall another
     d.aimAt(4, 0).queue('sigil', 'fire').cast(BTN.area, 30, 60);
     expect(Array.from(w.devices.type).filter((t) => t === DEVICE.glyph).length).toBe(1);
     d.queue('shield', 'earth').cast(BTN.area, 20, 60);

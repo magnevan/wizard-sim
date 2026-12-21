@@ -54,8 +54,8 @@ export async function useBuildings(data: KitData): Promise<void> {
       const apart = landingsOf(data, it.src), drops = (it as { footings?: Record<string, number> }).footings, key = `${name}|${range.rangeKey(it.range)}|${[...apart].sort().join()}|${JSON.stringify(drops ?? {})}`;
       let first = merged.get(key);
       if (!first) {
-        // the kit is built in one go (buildKit), so the merged buildings are let go as soon as it has been
-        if (!merged.size) queueMicrotask(() => merged.clear());
+        // (kept until the next scene's buildings replace this maker: the build runs in slices, so a microtask after the
+        // first one would let them go mid-build and merge each again. why: code/2026-12-21-sliced-scene-build)
         merged.set(key, (first = place.mergeBuilding(place.buildingGroup(doc, mats, drops), apart)));
       }
       g = first.clone();

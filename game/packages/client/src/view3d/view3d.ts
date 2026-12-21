@@ -278,6 +278,10 @@ export class View3D implements GameView {
     const enabled = this.fader.enabled;
     this.loading = scene;
     loadTiming.begin(scene);
+    // the old scene's fader lets go now: the kit's occluder list is refilled mid-load, and a cut made then would be
+    // batched in. why: code/2026-12-21-sliced-scene-build
+    this.fader.dispose();
+    (this as { fader: Fader }).fader = new Fader([]);
     try {
       await Promise.all([this.kit.load(scene, this.opts.art !== false), this.spellsLoaded ??= this.spells.load()]);
       const { fetch, build, batch } = this.kit.timings;
@@ -289,7 +293,7 @@ export class View3D implements GameView {
       loadTiming.add('bake', performance.now() - baking);
       await nextTask();
       baking = performance.now();
-      this.fader.dispose();   // the old scene's cut pieces get their own materials back
+      this.fader.dispose();
       (this as { fader: Fader }).fader = new Fader(this.kit.occluders);
       this.ground.invalidate();
       this.fader.enabled = enabled;
@@ -373,7 +377,8 @@ export class View3D implements GameView {
     if (w.def !== this.def) {
       this.def = w.def; setSceneOrigin(w.def); this.camera.reset();
       const scene = sceneOf(w.def.id);
-      if (scene && scene !== this.kit.name && scene !== this.loading) {
+      // (also back to the scene still up while another loads: loads go in order, so the last asked for ends up shown)
+      if (scene && scene !== this.loading && (scene !== this.kit.name || this.loading !== '')) {
         void this.load(scene).catch((err) => console.error(`the ${scene} scene didn't load`, err));
       }
     }
@@ -473,9 +478,11 @@ export class View3D implements GameView {
     setGrassPushers(walkers.sort((a, c) => a.d - c.d).slice(0, 8));
     prof.end();
     prof.begin('kit');
-    syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
-    this.batteryView.sync(w, ground);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
-    if (this.kit.name === sceneOf(w.def.id)) this.folk.sync(this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));
+    if (this.kit.ready) {   // (not mid-build: kit-scene.ts load)
+      syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
+      this.batteryView.sync(w, ground);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
+    }
+    if (this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.folk.sync(this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));
     this.folk.update(now / 1000);
     spinKit(now / 1000);
     prof.end();

@@ -124,7 +124,10 @@ export class NetPlay {
   private el: HTMLElement;
   /** Round trip to the slowest peer, smoothed, in ms (0 until measured). */
   rtt = 0;
-  /** The latest round trip as measured, unsmoothed (ms), and how many have been measured: net-e2e.mjs reads these. */
+  /**
+   * The latest round trip as measured, unsmoothed (ms), and how many have been measured (one per pong: several a ping
+   * with more than two players): net-e2e.mjs reads these. Timed on performance.now(), the clock pump() is given.
+   */
   rttLast = 0;
   rttSamples = 0;
   private lastPing = 0;

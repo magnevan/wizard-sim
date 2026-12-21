@@ -126,10 +126,10 @@ try {
   // held back by lag / 2 plus jitter, never less). The panel's smoothed rtt climbs to it over several pings.
   const pinged = await a.waitForFunction((n0) => window.wizardSim.net.rttSamples >= n0 + 2, { timeout: 20000, polling: 100 }, pings0).then(() => true, () => false);
   const [sa, sb] = [await net(a), await net(b)];
-  const rttLast = await a.evaluate(() => Math.round(window.wizardSim.net.rttLast));
-  console.log('slow link: A', sa, 'B', sb, `latest round trip ${rttLast} ms`);
+  const rttLast = await a.evaluate(() => window.wizardSim.net.rttLast);
+  console.log('slow link: A', sa, 'B', sb, `latest round trip ${Math.round(rttLast)} ms`);
   if (!pinged) fail('no round trip measured over the slow link in 20 s');
-  else if (rttLast < LAG) fail(`the simulated lag didn't show in the round trip (${rttLast} ms, under the added ${LAG} ms)`);
+  else if (rttLast < LAG) fail(`the simulated lag didn't show in the round trip (${rttLast.toFixed(1)} ms, under the added ${LAG} ms)`);
   if (sa.desyncs || sb.desyncs) fail('desync over the slow link');
   if (Math.abs(sa.tick - sb.tick) > 90) fail(`pages drifted apart over the slow link (${sa.tick} vs ${sb.tick}; A: "${sa.message}", B: "${sb.message}"; longest stall A ${sa.stall} ms, B ${sb.stall} ms)`);
 
@@ -207,7 +207,7 @@ try {
   if (ha.tick < ma.tick + 200) fail(`the host stalled after B's hitch (tick ${ma.tick} -> ${ha.tick})`);
   if (hb.state === 'playing' && !ha.gone[1]) console.log('(A kept B: the hitch was under the drop limit)');
   else if (hb.state === 'playing') fail('B still plays but A dropped it');
-  if (!process.exitCode) console.log(`OK: ${webrtc ? 'WebRTC' : 'BroadcastChannel'} match ran in both pages (rtt ${fast} ms; ${rttLast} ms with the simulated link), B rejoined after a reload, followed the host to ${moveTo}, and a hitch on B didn't drop the host`);
+  if (!process.exitCode) console.log(`OK: ${webrtc ? 'WebRTC' : 'BroadcastChannel'} match ran in both pages (rtt ${fast} ms; ${Math.round(rttLast)} ms with the simulated link), B rejoined after a reload, followed the host to ${moveTo}, and a hitch on B didn't drop the host`);
 } catch (e) {
   fail(e.stack ?? e);
 } finally {

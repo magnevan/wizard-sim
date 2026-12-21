@@ -285,6 +285,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Content pipeline
 
+- 2026-12-21 · [A bridge floored in grass is a compile warning](code/2026-12-21-no-grass-bridges.md)
 - 2026-12-18 · [An arcade's front is dressed by rule, from the buildings' own arcade geometry](code/2026-12-18-arcade-dressing.md)
 - 2026-12-18 · [Placement slips on the route: rails kept clear, lamps and towers by paving, warm paving, textured slate](code/2026-12-18-clear-of-the-rail.md)
 - 2026-12-18 · [The route's last slips: inlay bands, warmer coast paving, gateways in walls, no dirt rings, leafy climbers](code/2026-12-18-inlay-bands.md)

@@ -28,6 +28,7 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('B', 't-campus', 'the academy buildings (placeholders)', 8, 'roof', 'wall', False),
     ('k', 't-halls', "the north road's academy halls' ground (the building academy-hall-rich stands on it)", 0, 'meadow', 'open', False),
     ('F', 't-ward', 'the ward line and its field', 4, 'meadow', 'parapet', True),
+    ('e', 't-gorge-bridge', "the gorge bridge's deck, at the ward field's height", 4, 'weathered', 'parapet', True),
     ('P', 't-pylon', 'the pylons', 10, 'roof', 'wall', False),
     ('T', 't-battery', 'the battery', 6, 'sandsetts', 'parapet', True),
     ('t', 't-battery-wall', "the battery's wall", 9, 'roof', 'wall', False),
@@ -107,7 +108,9 @@ rect('X', -284, 2, -158, 4); rect('J', -302, 0, -288, 12)
 # the river and its gorge
 line('V', RIVER, 9)
 rect('L', 198, -186, 214, -162); rect('L', 204, -162, 212, -130); rect('w', 198, -186, 204, -178)
-rect('F', 196, -196, 254, -188)                                      # the gorge bridge, at the ward field's height
+# the gorge bridge, at the ward field's height: paved between its rails from the battery's steps over the gorge and on to
+# the first yards of the field, so the stone ends out on the lawn, not at a line across the crossing (pin p17, #415)
+rect('e', 186, -196, 254, -188)
 rect('R', 202, -64, 242, -56)                                        # the infirmary road's bridge
 rect('R', 246, -78, 258, -60)                                        # the bridge tower's forecourt, off the road and round its foot (compile off-path)
 # the courtyard's stand-in: the upper terrace, the plaza's half round on its headland, the sea landing

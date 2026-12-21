@@ -17,7 +17,9 @@ import { BATTERY, batteryPress, driveButtons, driveSpray, driveTarget, driving, 
 import { BATTERY_CHECKPOINTS, BWAVES, batteryReached, batteryStandoff, holdSpot, laneTarget, repairPress, tickBatteryWaves } from './battery-waves';
 import { ARCHETYPES, ATTACK } from './archetypes';
 import { courtLeaveTo } from './court';
-import { INFIRMARY_CHECKPOINTS, infirmaryLeaveTo, infirmaryReached, lateInfirmary, newInfirmary, tickInfirmary } from './infirmary';
+import {
+  INFIRMARY_CHECKPOINTS, atInfirmary, hasInfirmary, infirmaryLeaveTo, infirmaryReached, lateInfirmary, newInfirmary, tickInfirmary,
+} from './infirmary';
 import { YARD_CHECKPOINTS, YS, lateYard, newYard, sparRest, sparStandoff, sparTarget, tickYard, yardPress, yardReached, yardRuneMax } from './yard';
 import type { Checkpoint, EnemyRules, Mode, ModeId, Possession, WorldOpts } from './mode';
 import {
@@ -194,7 +196,8 @@ function toBattery(w: World, then?: Checkpoint): void {
  * The opening as one world (tools/kit/compose.py): free play (your pools are the config's, as in the sandbox), and the
  * battery's fight where the battery stands. Its lesson waits until a wizard comes up to the well, then runs as in its
  * own room: the defences, their lanes and the well's failing come from the battery's markers (battery.ts siteOf), and
- * stepping away from a defence gives your own pools back full. The other places' lessons don't run here yet.
+ * stepping away from a defence gives your own pools back full. The infirmary's lesson is added by withInfirmary; the
+ * other places' lessons don't run here yet.
  * why: code/2026-12-15-battery-in-the-one-world
  */
 const OPENING_MODE: Mode = {
@@ -238,7 +241,29 @@ const OPENING_MODE: Mode = {
   ],
 };
 
-export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: OPENING_MODE };
+/**
+ * A world with the infirmary among its places: its knots are laid once a wizard comes near its well, its thorns and
+ * the freeing run as in its own room, and its checkpoints follow the walk there. Regen, hp and pools stay the world's.
+ * why: code/2026-12-21-infirmary-in-the-one-world
+ */
+function withInfirmary(m: Mode): Mode {
+  const [, ...after] = INFIRMARY_CHECKPOINTS, list = m.checkpoints ?? [], at = list.findIndex((c) => c.id === 'infirmary') + 1;
+  return {
+    ...m,
+    state: (w, opts) => { m.state?.(w, opts); if (hasInfirmary(w.def)) w.inf = newInfirmary(); },
+    director: (w) => { if (atInfirmary(w)) tickInfirmary(w); m.director(w); },
+    late: (w) => { m.late?.(w); if (w.inf) lateInfirmary(w); },
+    onSpawn: (w, i) => { m.onSpawn?.(w, i); if (w.inf) w.inf.tag[i] = 0; },
+    pools: (w) => [...(m.pools?.(w) ?? []), ...(w.inf ? [w.inf] : [])],
+    checkpoints: [
+      ...list.slice(0, at),
+      ...after.map((c): Checkpoint => ({ id: `infirmary-${c.id}`, name: `The infirmary: ${c.name.toLowerCase()}`, apply: (w) => toPlace(w, 'infirmary', c) })),
+      ...list.slice(at),
+    ],
+  };
+}
+
+export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withInfirmary(OPENING_MODE) };
 
 const ROOM_MODE: Readonly<Record<Room, ModeId>> = {
   sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'opening',

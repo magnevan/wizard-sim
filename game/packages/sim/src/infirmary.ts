@@ -11,6 +11,8 @@
  *
  * The knots are the room's markers vine-<group>-<k> (written by tools/kit/trace_plan.py's _vine_knots): the group is
  * `well`, or a glyph line's scene id without its `glyph-` (the client's overgrowth and glyph ids are the scene ids).
+ * In the opening's one world the markers are `infirmary--<id>` and the scene ids `infirmary.<id>`, and the knots are
+ * laid once a wizard comes near the well (atInfirmary). why: code/2026-12-21-infirmary-in-the-one-world
  * Everything is state in w.inf and runs inside step(), so it rolls back and replays like the rest. Nobody dies here: no
  * encounter runs, so a wizard at 0 hp gets up whole (effects.ts tickHealth).
  */
@@ -19,10 +21,11 @@ import { CAMPAIGN } from './config';
 import { gatesLeaveTo, type Gate } from './court';
 import { hitEvent } from './payload';
 import { EL, N_EL } from './elements';
+import { len } from './geom';
 import type { Checkpoint } from './mode';
-import type { RoomDef } from './room';
+import { markerOf, type MarkerDef, type RoomDef } from './room';
 import { spawnEnemy } from './spawn';
-import { EV, KIND, MAX_BODIES, MAX_SEATS, unlock, type Infirmary, type World } from './world';
+import { EV, KIND, MAX_BODIES, MAX_SEATS, alive, runeMax, unlock, type Infirmary, type World } from './world';
 
 /** The main gate back up to the courtyard comes in by its east gate; the battery (no gate marker yet) at its starts. */
 export const INFIRMARY_GATES: readonly Gate[] = [['gate-court', 'court', 'gate-battery'], ['gate-battery', 'battery']];
@@ -35,6 +38,8 @@ export const INF = {
   knotR: 0.45,
   /** What a knot's thorns do to whoever hits it: a scratch at the well (no Life yet to heal it), more on the lines. */
   scratch: 2, thorn: 8,
+  /** u from the well: in a world of several places, the knots are laid once a wizard is this near. */
+  arriveReach: 40,
 } as const;
 
 /** w.inf.state slots. */
@@ -50,17 +55,34 @@ export function newInfirmary(): Infirmary {
   return { state: new Int32Array(IS_LEN), tag: new Uint8Array(MAX_BODIES) };
 }
 
+/** A marker's vine group (`vine-<group>-<k>`, in the one world `infirmary--vine-<group>-<k>`), or undefined. */
+const groupOf = (id: string): string | undefined => /^(?:infirmary--)?vine-(.+)-\d+$/.exec(id)?.[1];
 /** The vine groups, in the room's marker order (the well first if it has knots): what each knot's tag (index + 1) names. */
 export function vineGroups(def: RoomDef): string[] {
   const out: string[] = [];
   for (const m of def.markers) {
-    const g = /^vine-(.+)-\d+$/.exec(m.id)?.[1];
+    const g = groupOf(m.id);
     if (g && !out.includes(g)) out.push(g);
   }
   return out;
 }
+/** Does this room have the infirmary in it (vines to cut)? */
+export const hasInfirmary = (def: RoomDef): boolean => def.markers.some((m) => groupOf(m.id) !== undefined);
+/** The well's marker. */
+export const infirmaryWell = (def: RoomDef): MarkerDef | undefined => markerOf(def, 'infirmary--well') ?? markerOf(def, 'well');
+/** What the infirmary's pieces are named under in the drawn scene: nothing in its own room, `infirmary.` in the one world. */
+export const infirmaryScenePrefix = (def: RoomDef): string => (markerOf(def, 'infirmary--well') ? 'infirmary.' : '');
 /** The scene id a group's vines are drawn under (overgrowth.ts, kit-glyph.ts): the well's set piece, or a glyph line. */
-export const vineSceneId = (group: string): string => (group === 'well' ? 'well' : `glyph-${group}`);
+export const vineSceneId = (def: RoomDef, group: string): string => infirmaryScenePrefix(def) + (group === 'well' ? 'well' : `glyph-${group}`);
+/** Is a wizard near enough the well for the infirmary's lesson? */
+export function atInfirmary(w: World): boolean {
+  const well = w.inf && infirmaryWell(w.def);
+  if (!well) return false;
+  for (let i = 0; i < MAX_SEATS; i++) {
+    if (w.seats.active[i] && alive(w, i) && len(w.bodies.x[i] - well.x, w.bodies.y[i] - well.y) < INF.arriveReach) return true;
+  }
+  return false;
+}
 
 /** Knots of group index g still standing. */
 function standing(w: World, g: number): number {
@@ -70,7 +92,7 @@ function standing(w: World, g: number): number {
   return n;
 }
 /** Knots group index g started with. */
-const total = (w: World, g: number): number => { const name = vineGroups(w.def)[g]; return w.def.markers.filter((m) => m.id.startsWith(`vine-${name}-`)).length; };
+const total = (w: World, g: number): number => { const name = vineGroups(w.def)[g]; return w.def.markers.filter((m) => groupOf(m.id) === name).length; };
 
 /**
  * How overgrown each group is now, by the scene id the client draws it under: 1 choked, 0 cut clear. A line is lit when
@@ -80,7 +102,7 @@ export function vineLevels(w: World): Record<string, number> {
   const out: Record<string, number> = {};
   if (!w.inf) return out;
   const laid = w.inf.state[IS.laid] === 1;   // before the first tick lays the knots, everything is still choked
-  vineGroups(w.def).forEach((name, g) => { const n = total(w, g); out[vineSceneId(name)] = !laid ? 1 : n ? standing(w, g) / n : 0; });
+  vineGroups(w.def).forEach((name, g) => { const n = total(w, g); out[vineSceneId(w.def, name)] = !laid ? 1 : n ? standing(w, g) / n : 0; });
   return out;
 }
 /** Is the line (a group name, not `well`) relit: the well free and its own knots cut? */
@@ -95,7 +117,7 @@ export const wellFree = (w: World): boolean => !!w.inf && w.inf.state[IS.life] =
 function layOut(w: World, cut: readonly string[] = []): void {
   const groups = vineGroups(w.def), inf = w.inf!;
   for (const m of w.def.markers) {
-    const g = /^vine-(.+)-\d+$/.exec(m.id)?.[1];
+    const g = groupOf(m.id);
     if (!g || cut.includes(g)) continue;
     const i = spawnEnemy(w, ARCH.vine, m.x, m.y, { hp: INF.knotHp, r: INF.knotR });
     if (i >= 0) inf.tag[i] = groups.indexOf(g) + 1;
@@ -110,6 +132,7 @@ export function tickInfirmary(w: World): void {
 
 /** Last in the step, so it sees every blow of the tick: thorns, and the well coming free. */
 export function lateInfirmary(w: World): void {
+  if (!w.inf!.state[IS.laid]) return; // no knots laid yet: none standing doesn't mean the well is cut free
   const inf = w.inf!, b = w.bodies, groups = vineGroups(w.def), wellG = groups.indexOf('well');
   for (const e of w.events) {
     if (e.kind !== 'hit' || e.src === undefined || e.src < 0 || e.src >= MAX_SEATS || e.who < MAX_SEATS || e.who >= MAX_BODIES) continue;
@@ -127,8 +150,8 @@ export function lateInfirmary(w: World): void {
 function freeWell(w: World): void {
   w.inf!.state[IS.life] = 1;
   unlock(w, EL.life, CAMPAIGN.life);
-  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) w.seats.runes[s * N_EL + EL.life - 1] = CAMPAIGN.life;
-  const m = w.def.markers.find((k) => k.id === 'well');
+  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) w.seats.runes[s * N_EL + EL.life - 1] = runeMax(w, s, EL.life);
+  const m = infirmaryWell(w.def);
   w.events.push({ tick: w.clock[0], kind: 'burst', who: -1, x: m?.x ?? 0, y: m?.y ?? 0, amount: 1, look: EL.life, ev: EV.infuse, text: 'life' });
 }
 

@@ -55,6 +55,8 @@ const FOLK: Record<string, Person[]> = {
     { slug: 'guard', at: 'road-lamp-4', move: 'wave', along: 1.6, turn: Math.PI / 2, from: 1 },
   ],
 };
+// the one world has the infirmary's scene set into it, its pieces named `infirmary.<src>` (tools/kit/compose.py)
+FOLK.opening = FOLK.infirmary.map((p) => ({ ...p, at: `infirmary.${p.at}` }));
 
 interface Shown { p: Person; inst: Inst; holder: THREE.Group; face: number }
 

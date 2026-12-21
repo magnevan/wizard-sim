@@ -12,13 +12,13 @@ export interface Scenario {
   /** campaign: a chapter (it has checkpoints, and is saved as you pass them); sandbox: dev and tests. */
   kind: 'campaign' | 'sandbox';
   key?: string;
-  /** Reachable by URL (the walk, frame-cost and shot scripts use it) but not offered in the menu or on the landing page. */
+  /** Reachable by URL (scripts, the Sound Lab, the court's east gate) but not offered in the menu or on the landing page. */
   hidden?: boolean;
 }
 
 /** The scenarios the game offers, in menu order. */
 export const SCENARIOS: readonly Scenario[] = [
-  { id: 'infirmary', name: 'The opening: the infirmary', blurb: 'Outside the main gate on the battery road: the wounded under tents round a failing well (grey-box).', room: 'infirmary', kind: 'campaign' },
+  { id: 'infirmary', name: 'The opening: the infirmary', blurb: 'Outside the main gate on the battery road: the wounded under tents round a failing well (grey-box).', room: 'infirmary', kind: 'campaign', hidden: true },
   { id: 'court', name: 'The opening: the courtyard', blurb: 'The academy\'s central court and its great armillary: the hub every road leaves from.', room: 'court', kind: 'campaign', key: '8' },
   { id: 'practice', name: 'The practice ground', blurb: 'The sandbox in 3D: three practice dummies, a platform and a dais, the tuning panel (F2).', room: 'practice', kind: 'sandbox', key: '1' },
   { id: 'buildings', name: 'The buildings yard', blurb: 'A building made in the map editor, standing in the game: walk round it and up its porch steps.', room: 'buildings', kind: 'sandbox' },
@@ -35,10 +35,11 @@ export const OFFERED: readonly Scenario[] = SCENARIOS.filter((s) => !s.hidden);
  */
 export const CHECKPOINT_NAMES: Readonly<Record<string, readonly { id: string; name: string }[]>> = {
   opening: [
-    { id: 'court', name: 'The courtyard' }, { id: 'infirmary', name: 'The infirmary' }, { id: 'battery', name: 'The battery: arriving at its south gate' },
+    { id: 'court', name: 'The courtyard' }, { id: 'infirmary', name: 'The infirmary' },
+    { id: 'infirmary-free', name: 'The infirmary: the well cut free' }, { id: 'infirmary-lit', name: 'The infirmary: every line relit' },
+    { id: 'battery', name: 'The battery: arriving at its south gate' },
     { id: 'battery-well-failing', name: 'The battery: the well failing' }, { id: 'battery-repair', name: 'The battery: the repair' },
   ],
-  infirmary: [{ id: 'free', name: 'The well cut free' }, { id: 'lit', name: 'Every line relit' }],
 };
 
 /** The menu's groups, in order. */

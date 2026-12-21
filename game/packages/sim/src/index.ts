@@ -35,7 +35,9 @@ export { scriptedInput, scriptedReplay } from './script';
 export { ARCHETYPES, ARCH, ATTACK, type Archetype } from './archetypes';
 export { wavePlan, WAVE_TIMES } from './waves';
 export { YARD, YARD_CHECKPOINTS, YS, YST, YTAG, N_YST, yardDone } from './yard';
-export { INF, INFIRMARY_CHECKPOINTS, lineLit, vineGroups, vineLevels, vineSceneId, wellFree } from './infirmary';
+export {
+  INF, INFIRMARY_CHECKPOINTS, atInfirmary, infirmaryScenePrefix, infirmaryWell, lineLit, vineGroups, vineLevels, vineSceneId, wellFree,
+} from './infirmary';
 export { survivePlan, SURVIVE_TIMES, grant, restartRun, raiseAltars, chooseElement, keyWave } from './survive';
 export { botInput, newBotMemory, type BotMemory } from './bot';
 export { tunables, findTunable, overrides, applyOverrides, resetTuning, tuningHash, type Tunable } from './tuning';

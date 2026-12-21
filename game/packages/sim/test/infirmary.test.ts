@@ -1,7 +1,7 @@
 // The infirmary (infirmary.ts): its gates, the vine knots you cut with the blade, their thorns, and Life when the well is free.
 import { describe, expect, it } from 'vitest';
-import { BTN, CAMPAIGN, EL, KIND, MAX_BODIES, MAX_SEATS, N_EL, NO_INPUT, createWorld, markerOf, partyOf, quantize, runeMax, step, type PlayerInput, type World } from '../src';
-import { INF, lineLit, vineGroups, vineLevels, wellFree } from '../src/infirmary';
+import { BTN, CAMPAIGN, EL, KIND, MAX_BODIES, MAX_SEATS, N_EL, NO_INPUT, createWorld, markerOf, newParty, partyOf, quantize, runeMax, step, type PlayerInput, type World } from '../src';
+import { INF, infirmaryWell, lineLit, vineGroups, vineLevels, vineSceneId, wellFree } from '../src/infirmary';
 
 const NONE: PlayerInput[] = [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT];
 const run = (w: World, ticks: number) => { for (let i = 0; i < ticks; i++) step(w, NONE); };
@@ -14,7 +14,7 @@ const knots = (w: World, group: string): number[] => {
 };
 /** Seat 0 stands just outside knot k (away from the well) and Strikes it with the bare staff, then waits out the recovery. */
 function strike(w: World, k: number): void {
-  const b = w.bodies, well = markerOf(w.def, 'well')!;
+  const b = w.bodies, well = infirmaryWell(w.def)!;
   const dx = b.x[k] - well.x, dy = b.y[k] - well.y, d = Math.hypot(dx, dy) || 1;
   b.x[0] = b.x[k] + (dx / d) * 0.95; b.y[0] = b.y[k] + (dy / d) * 0.95; b.vx[0] = b.vy[0] = 0;
   const inp = (buttons: number): PlayerInput[] => [quantize({ ...NO_INPUT, buttons, aimX: (b.x[k] - b.x[0]) * 32, aimY: (b.y[k] - b.y[0]) * 32 }), NO_INPUT, NO_INPUT, NO_INPUT];
@@ -56,26 +56,6 @@ describe('the infirmary', () => {
     expect(wellFree(w)).toBe(false);
   });
 
-  it('the blade cuts a knot, and its thorns scratch you', () => {
-    const w = createWorld(7, 1, { room: 'infirmary' });
-    run(w, 2);
-    const k = knots(w, 'well')[0], hp0 = w.bodies.hp[0];
-    strike(w, k);
-    expect(w.bodies.hp[k]).toBeLessThan(INF.knotHp);
-    expect(w.bodies.hp[0]).toBe(hp0 - INF.scratch);
-    for (let n = 0; n < 6 && w.bodies.kind[k] === KIND.enemy; n++) strike(w, k);
-    expect(knots(w, 'well')).toHaveLength(3);
-    expect(vineLevels(w).well).toBeCloseTo(0.75);
-  });
-
-  it('the line knots bite harder than the well\'s', () => {
-    const w = createWorld(7, 1, { room: 'infirmary' });
-    run(w, 2);
-    const hp0 = w.bodies.hp[0];
-    strike(w, knots(w, 'greenhouse')[0]);
-    expect(w.bodies.hp[0]).toBe(hp0 - INF.thorn);
-  });
-
   it('freeing the well gives everyone Life, which the party carries on; a cleared line relights', () => {
     const w = createWorld(7, 2, { room: 'infirmary' });
     run(w, 2);
@@ -107,5 +87,85 @@ describe('the infirmary', () => {
     const start = createWorld(7, 1, { room: 'infirmary' });
     run(start, 2);
     expect(start.mode.reached?.(start)).toBe('start');
+  });
+});
+
+/** The two places the lesson runs: its own room, and the opening's one world, where the party walks up to it. */
+const ROOMS_WITH_IT = [
+  ['its own room', (players: number) => createWorld(7, players, { room: 'infirmary' })],
+  ['the opening', (players: number) => createWorld(7, players, { room: 'opening', checkpoint: 'infirmary' })],
+] as const;
+
+describe.each(ROOMS_WITH_IT)('cutting the vines, in %s', (_, make) => {
+  it('the blade cuts a knot, and its thorns scratch you', () => {
+    const w = make(1);
+    run(w, 2);
+    const k = knots(w, 'well')[0], hp0 = w.bodies.hp[0];
+    strike(w, k);
+    expect(w.bodies.hp[k]).toBeLessThan(INF.knotHp);
+    expect(w.bodies.hp[0]).toBe(hp0 - INF.scratch);
+    for (let n = 0; n < 6 && w.bodies.kind[k] === KIND.enemy; n++) strike(w, k);
+    expect(knots(w, 'well')).toHaveLength(3);
+    expect(vineLevels(w)[vineSceneId(w.def, 'well')]).toBeCloseTo(0.75);
+  });
+
+  it('the line knots bite harder than the well\'s', () => {
+    const w = make(1);
+    run(w, 2);
+    const hp0 = w.bodies.hp[0];
+    strike(w, knots(w, 'greenhouse')[0]);
+    expect(w.bodies.hp[0]).toBe(hp0 - INF.thorn);
+  });
+
+  it('the well\'s last knot brings Life to everyone, and a cleared line relights', () => {
+    const w = make(2);
+    run(w, 2);
+    expect(vineGroups(w.def)).toEqual(expect.arrayContaining(['well', 'greenhouse', 'purifier', 'tents-nw', 'tents-ne', 'tents-e']));
+    expect(knots(w, 'well')).toHaveLength(4);
+    for (const k of knots(w, 'well')) w.bodies.hp[k] = 0;
+    run(w, 3);
+    expect(wellFree(w)).toBe(true);
+    for (const seat of [0, 1]) expect(w.seats.runes[seat * N_EL + EL.life - 1]).toBe(runeMax(w, seat, EL.life));
+    expect(lineLit(w, 'purifier')).toBe(false);
+    for (const k of knots(w, 'purifier')) w.bodies.hp[k] = 0;
+    run(w, 3);
+    expect(lineLit(w, 'purifier')).toBe(true);
+    expect(vineLevels(w)[vineSceneId(w.def, 'purifier')]).toBe(0);
+  });
+});
+
+describe('the infirmary in the opening', () => {
+  it('lays no knots, and frees nothing, until someone comes near the well', () => {
+    const w = createWorld(7, 1, { room: 'opening' });
+    run(w, 5);
+    expect(knots(w, 'well')).toHaveLength(0);
+    expect(wellFree(w)).toBe(false);
+    expect(vineLevels(w)['infirmary.well']).toBe(1);
+    put(w, 0, 'infirmary--start-0');
+    run(w, 1);
+    expect(knots(w, 'well')).toHaveLength(4);
+    expect(wellFree(w)).toBe(false);
+  });
+
+  it('freeing the well grants a party Life', () => {
+    const w = createWorld(7, 1, { room: 'opening', checkpoint: 'infirmary' });
+    w.party = newParty();
+    run(w, 2);
+    for (const k of knots(w, 'well')) w.bodies.hp[k] = 0;
+    run(w, 3);
+    expect(partyOf(w)?.pools.life).toBe(CAMPAIGN.life);
+  });
+
+  it('starts from its checkpoints: the well just freed, or every line cleared', () => {
+    const free = createWorld(7, 1, { room: 'opening', checkpoint: 'infirmary-free' });
+    run(free, 2);
+    expect(wellFree(free)).toBe(true);
+    expect(knots(free, 'well')).toHaveLength(0);
+    expect(knots(free, 'greenhouse')).toHaveLength(2);
+    const lit = createWorld(7, 1, { room: 'opening', checkpoint: 'infirmary-lit' });
+    run(lit, 2);
+    expect(vineGroups(lit.def).every((g) => g === 'well' || lineLit(lit, g))).toBe(true);
+    const m = markerOf(lit.def, 'infirmary--start-0')!;
+    expect([lit.bodies.x[0], lit.bodies.y[0]]).toEqual([m.x, m.y]);
   });
 });

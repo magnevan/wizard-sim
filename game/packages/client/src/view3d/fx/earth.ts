@@ -160,7 +160,7 @@ export class EarthFx {
         if (r) { if (r.end === Infinity) r.end = t; this.bySlot.delete(j); }
         continue;
       }
-      // the same rock if it's on the line seen (a mirror ward turning it back starts a new one)
+      // the same rock if it's on the line seen
       if (r && r.end === Infinity && r.owner === m.owner[j] && Math.hypot(r.x0 + r.vx * (t - r.t0) - m.x[j], r.z0 + r.vz * (t - r.t0) - m.y[j]) < 0.3) continue;
       if (r && r.end === Infinity) r.end = t;
       const n = missileRunes(w, j), rr = rockRadius(n, m.scale[j]);

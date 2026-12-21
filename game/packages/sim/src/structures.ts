@@ -75,7 +75,7 @@ function raiseWall(w: World, owner: number, type: number, els: Uint8Array, x1: n
   // own segments (that left gaps in long walls): with only this cast's left, the wall stops here.
   let mine = 0, oldest = -1;
   for (let k = 0; k < MAX_WALLS; k++) if (wl.type[k] && wl.owner[k] === owner) { mine++; if (wl.born[k] < now && (oldest < 0 || wl.born[k] < wl.born[oldest])) oldest = k; }
-  if (mine >= STRUCT.wallsPerOwner) { if (oldest < 0) return false; wl.type[oldest] = WALL.none; wl.charge[oldest] = 0; }
+  if (mine >= STRUCT.wallsPerOwner) { if (oldest < 0) return false; if (wl.charge[oldest] > 0) chargeBurst(w, oldest); wl.type[oldest] = WALL.none; }
   for (let k = 0; k < MAX_WALLS; k++) {
     if (wl.type[k] || wl.charge[k] > 0) continue; // a slot with magic waiting to burst isn't free yet
     wl.type[k] = type; wl.owner[k] = owner; wl.x1[k] = x1; wl.y1[k] = y1; wl.x2[k] = x2; wl.y2[k] = y2;
@@ -407,7 +407,7 @@ export function tickStructures(w: World): void {
       : T(STRUCT.rockLife + STRUCT.rockLifePerEarth * Math.max(0, wl.els[k * N_EL + EL.earth - 1] - 1));
     const life = Math.round((!ice && stackOf(w, wl.owner[k], PU.bedrock) ? base * 2 : base) * lingerLife(w, wl.owner[k]));
     const left = life - (tick - wl.born[k]);
-    if (left <= 0) { w.events.push({ tick, kind: 'burst', who: wl.owner[k], x: (wl.x1[k] + wl.x2[k]) / 2, y: (wl.y1[k] + wl.y2[k]) / 2, amount: 0.5, look: ice ? EL.ice : EL.earth, ev: EV.wallExpired }); wl.type[k] = WALL.none; wl.charge[k] = 0; continue; }
+    if (left <= 0) { w.events.push({ tick, kind: 'burst', who: wl.owner[k], x: (wl.x1[k] + wl.x2[k]) / 2, y: (wl.y1[k] + wl.y2[k]) / 2, amount: 0.5, look: ice ? EL.ice : EL.earth, ev: EV.wallExpired }); if (wl.charge[k] > 0) chargeBurst(w, k); wl.type[k] = WALL.none; continue; } // a charged wall that crumbles away still lets its magic go
     const crumble = T(ice ? STRUCT.iceMeltAway : STRUCT.rockCrumble);
     // a living hedge regrows its own strength (Life runes in it), never past what its crumbling allows
     const mend = wl.type[k] === WALL.rock ? wl.els[k * N_EL + EL.life - 1] * STRUCT.hedgeRegen / 60 : 0;

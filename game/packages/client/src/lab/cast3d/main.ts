@@ -71,6 +71,7 @@ import { liveModel, liveSlugs, setLiveClock } from '../../art/model-pose';
 import { setOpt } from '../../dev-options';
 import { exposeKnobs } from '../../view3d/fx/knobs3d';
 import { PANEL_W, mountStudio, type Studio } from './studio';
+import { fxTexReady } from '../../view3d/fx/tex-ready';
 
 exposeKnobs();
 
@@ -256,6 +257,7 @@ pending.push(...liveSlugs().map((s) => liveModel(s).catch(() => null)));
 
 // the effects: the game's own, on a flat floor whose sim origin is the scene's
 setSceneOrigin({ w: 0, h: 0 });
+await fxTexReady();   // (the effects read their painted textures as they're made)
 const spells = new Spells3D(scene, () => 0);
 for (const f of FAMILIES) spells.standins.standin[f] = ALL_STANDINS;
 spells.arcane.impact = IMPACT;

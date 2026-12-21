@@ -17,14 +17,15 @@ import * as THREE from 'three';
 import { rayTag } from '@wizard-sim/sim';
 import kitJson from '../../../../../tools/kit/kit.json';
 import { loadStones } from '../world/kit-stones';
-import { buildKit, disposeKit, groundPlane, loadKitArt, setKitPieces, useKitArt, yOf, type KitData, type KitPiece } from '../world/kit-render';
+import { buildKitSteps, disposeKit, groundPlane, loadKitArt, setKitPieces, useKitArt, yOf, type KitData, type KitPiece } from '../world/kit-render';
 import { heightGrid, heightIn } from '../world/kit-bake';
 import type { Lamp } from '../world/lamp-bake';
 import { opt, optOn } from '../dev-options';
 import { KIT_URLS, kitArt } from './kit-assets';
-import { batchKit, type KitBatch } from './kit-batch';
+import { batchKitSteps, type KitBatch } from './kit-batch';
 import { buildingsDrawn, landingsOf, useBuildings } from './kit-buildings';
 import { tag, tagKit } from '../census';
+import { runSliced } from '../slices';
 
 /** Pieces a body stands on besides the floors: flights, and the plaza's disc and inlay (raised a little over the floor). Steps edges are drawn as runs (userData.walk). */
 const WALKABLE_PIECE = /^(connector\.flight|setpiece\.plaza-(disc|inlay))/;
@@ -122,6 +123,27 @@ export class KitScene {
    * unbatched, to compare.
    */
   async load(name: string, art = true): Promise<void> {
+    // one load at a time, in the order asked: the build runs in slices (slices.ts) so the page keeps answering, and
+    // its steps share module state (kit-render's scene state, the building maker, the stones). why: code/2026-12-21-sliced-scene-build
+    const before = this.queue;
+    let done!: () => void;
+    this.queue = new Promise<void>((r) => { done = r; });
+    try {
+      await before;
+      await this.loadNow(name, art);
+    } finally { done(); }
+  }
+
+  /** The loads asked for, one after another (load). */
+  private queue: Promise<void> = Promise.resolve();
+
+  /**
+   * False while a scene is being built and batched: the old one's pieces are gone and the new one's not ready, so
+   * nothing is drawn of it (root hidden) and the view leaves what reads its pieces alone.
+   */
+  ready = true;
+
+  private async loadNow(name: string, art: boolean): Promise<void> {
     const t0 = performance.now();
     if (!hasScene(name)) throw new Error(`no compiled scene ${name}`);
     const pieces = (kitJson as unknown as { pieces: Record<string, KitPiece> }).pieces;
@@ -135,26 +157,37 @@ export class KitScene {
     }
     await Promise.all([art ? this.art : Promise.resolve(), stones, useBuildings(data)]);
     this.timings.fetch = performance.now() - t0;
+    // the old scene stays up while the new one builds; from the swap until it's batched, nothing of the kit is drawn
+    // (unbatched, its first frames would compile and draw every piece on its own)
     const t1 = performance.now();
-    this.clear();
-    this.name = name;
-    this.data = data;
-    const kit = buildKit(this.data);
-    tagKit(kit, this.data.instances);
-    this.root.add(tag(groundPlane(this.data), 'ground'), kit);
-    this.index(kit);
-    await buildingsDrawn(data);
-    this.timings.build = performance.now() - t1;
+    const kit = await runSliced(buildKitSteps(data));
+    tagKit(kit, data.instances);
+    this.ready = false;
+    this.root.visible = false;
+    try {
+      this.clear();
+      this.name = name;
+      this.data = data;
+      this.root.add(tag(groundPlane(this.data), 'ground'), kit);
+      this.index(kit);
+      await buildingsDrawn(data);
+      this.timings.build = performance.now() - t1;
+      await this.batchUp(kit);
+    } finally { this.root.visible = true; this.ready = true; }
+    this.loadedAt = performance.now();
+    this.loadMs = this.loadedAt - t0;
+    this.loadBytes = performance.getEntriesByType('resource').reduce((a, e) => a + ((e as PerformanceResourceTiming).transferSize || (e as PerformanceResourceTiming).encodedBodySize || 0), 0);
+  }
+
+  /** The static pieces into batches (unless ?kitbatch=0). */
+  private async batchUp(kit: THREE.Group): Promise<void> {
     if (optOn('kitbatch')) {
       const t2 = performance.now();
-      const b = (this.batch = batchKit(kit));
+      const b = (this.batch = await runSliced(batchKitSteps(kit)));
       this.timings.batch = performance.now() - t2;
       this.root.add(b.group);
       for (const o of this.occluders) o.cut = (on) => b.cut(o.obj, on);
     }
-    this.loadedAt = performance.now();
-    this.loadMs = this.loadedAt - t0;
-    this.loadBytes = performance.getEntriesByType('resource').reduce((a, e) => a + ((e as PerformanceResourceTiming).transferSize || (e as PerformanceResourceTiming).encodedBodySize || 0), 0);
   }
 
   /** Take the built scene down for good (load builds another). */

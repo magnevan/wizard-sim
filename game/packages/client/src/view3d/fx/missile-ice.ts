@@ -32,6 +32,7 @@ import { DEPTH, HASH, NOISE } from './glsl';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
 import { hash, type V3 } from './math';
+import { fxTexLoad } from './tex-ready';
 
 // the Shard stream's painted shards and glitter (content/generated/fx, made by prep-ice.py)
 const urls = import.meta.glob<string>(['../../../../../content/generated/fx/ice-shards.png'], { eager: true, query: '?url', import: 'default' });
@@ -39,7 +40,7 @@ const TEX: { shards: THREE.Texture | null } = { shards: null };
 if (typeof document !== 'undefined') {
   const url = Object.values(urls)[0];
   if (url) {
-    try { const t = await new THREE.TextureLoader().loadAsync(url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; TEX.shards = t; } catch { /* drawn without it */ }
+    fxTexLoad(new THREE.TextureLoader().loadAsync(url).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; TEX.shards = t; }, () => { /* drawn without it */ }));   // (awaited all together: tex-ready.ts)
   }
 }
 

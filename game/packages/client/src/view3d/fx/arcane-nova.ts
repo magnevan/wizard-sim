@@ -35,6 +35,7 @@ import { palOf } from './standins';
 import { optNum } from '../../dev-options';
 import { knobUniforms } from './knobs3d';
 import { selfDraws, burstLead, stoneExtra, isArcaneBurst, isArcaneNova, isZoneBlast, type Carried, carriedOf, isArcaneCarried } from './from-sim';
+import { fxTexLoad } from './tex-ready';
 
 /** The release: seconds the shock is thrown out for (it's gone by then); the shell's height. */
 const ARC = { burst: 0.5, shellH: 0.75, shellPerRune: 0.12 };
@@ -441,7 +442,7 @@ const LAYERED: Record<Carried, { ramp: [V3, V3, V3, V3, V3]; glow: V3; rim: V3; 
   lightning: { ramp: [[0.12, 0.0, 0.25], [0.38, 0.05, 0.7], [0.8, 0.45, 1.0], [0.97, 0.88, 1.0], [1.0, 0.95, 1.0]], glow: [0.55, 0.1, 0.9], rim: [0.75, 0.3, 1.0], core: [1.0, 0.95, 1.0], cool: [0.6, 0.4, 0.9], crack: [0.12, 0.04, 0.2], bed: [0.07, 0.01, 0.14], bedK: 1.0, mot: [0.15, 0, 0.5, 0], warp: 0.6, plasma: true },
 };
 const ELEMENTS = ['fire', 'cold', 'water', 'steam', 'lightning'] as const;
-if (typeof document !== 'undefined') await Promise.all([...ELEMENTS.map(loadGlyph), ...ELEMENTS.flatMap((c) => LAYER_NAMES.map((n) => loadLayer(c, n)))]);
+if (typeof document !== 'undefined') fxTexLoad(Promise.all([...ELEMENTS.map(loadGlyph), ...ELEMENTS.flatMap((c) => LAYER_NAMES.map((n) => loadLayer(c, n)))]));   // (awaited all together: tex-ready.ts)
 
 /** The glyph circle's size against the nova's reach, and when it burns out (s after the release). */
 const GLYPH = { r: 0.95, hold: 0.35, burn: 0.55 };

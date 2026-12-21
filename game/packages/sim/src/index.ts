@@ -1,4 +1,5 @@
 export * from './world';
+export { loadRoom, loadRooms } from './rooms/load';
 export { createWorld } from './create';
 export { ARRIVE, arrivalOf, arrivalSpots, arriveCheckpoint, hereCheckpoint, hereOf, hereSpots } from './arrive';
 export { MODES, modeOf } from './modes';
@@ -17,6 +18,7 @@ export * from './rng';
 export { workAdd, workTake, workCount, workOn, rayTag, rayTagNow } from './work';
 export * from './trig';
 export * from './state';
+export { surfEntryFits } from './surf-state';
 export { compile, imbueHalf, imbueLine, imbueReach, imbueStretch, WALL, type SpellSpec, type Shape, type Mod } from './compile';
 export { chargeTicks, chargingSpec, queueOf, selfTarget, specOf } from './cast';
 export { STREAM_TIER_AT, arcPath, arcRadius, arcTurn, streamAimD, streamLane, streamLaneOf, streamLanes } from './stream-lanes';

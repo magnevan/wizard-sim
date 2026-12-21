@@ -111,7 +111,7 @@ export class Standins {
   private readonly sigil = new Sigil();
   private readonly bodySigils = new BodySigils();
   readonly orbit = new SigilOrbit();
-  constructor() { this.group.add(this.wards.group, this.blink.group, this.bodySigils.echoes.group); }
+  constructor() { this.group.add(this.sigil.group, this.wards.group, this.blink.group, this.bodySigils.echoes.group); }
   readonly batch = new Batch();
   /** What's on the floor at sim (x, y) (u). */
   ground: (x: number, y: number) => number = () => 0;
@@ -147,7 +147,7 @@ export class Standins {
   reset(): void { this.notes.reset(); this.sigil.rewind(-1); this.wards.reset(); this.armour.rewind(-1); this.bodySigils.reset(); }
 
 
-  dispose(): void { this.orbit.dispose(); this.blink.dispose(); this.batch.dispose(); this.wards.dispose(); this.bodySigils.echoes.dispose(); }
+  dispose(): void { this.sigil.rewind(-1); this.orbit.dispose(); this.blink.dispose(); this.batch.dispose(); this.wards.dispose(); this.bodySigils.echoes.dispose(); }
 
   /** Draws everything for this frame. */
   draw(w: World, f: StandinFrame): void {
@@ -164,6 +164,7 @@ export class Standins {
     prof.end();
     prof.begin('casts');
     this.orbit.draw(w, B, f.t, at, palOf, this.standin.orbit);
+    this.sigil.group.visible = !this.standin.sigil;
     if (!this.standin.sigil) this.sigil.draw(w, B, f.t, at);
     this.channels(w, f, at);
     this.missiles(w, f);
@@ -360,7 +361,6 @@ export class Standins {
         const o = dv.owner[k];
         if (o < 0 || !w.bodies.kind[o]) continue;
         const [ox, oy] = at(o), R = STRUCT.orbitRadius, og = this.ground(ox, oy);
-        B.circle(B.tintBuf, ox, oy, R, 0.08, SG.deep, 0.7);
         for (let p = 0; p < dv.charges[k]; p++) {
           const a = orbitAngle(w, k, p) * TAU, px = ox + Math.cos(a) * R, py = oy + Math.sin(a) * R, h = og + 1.4 + 0.08 * Math.sin(t * 4 + p);
           B.ball(px, h, py, 0.26, scale(P.light, 1.1), look === EL.earth);
@@ -604,8 +604,12 @@ export class Standins {
         B.sheet(B.aimBuf, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], 1.6 * (0.85 + 0.15 * Math.sin(t * 6)), mat, 0.25, mat, 0.0);
       }
     };
-    if (spec.shape === 'ring' || spec.shape === 'orbitals' || spec.shape === 'motes') {
-      const r = spec.shape === 'ring' ? STRUCT.ringRadius : STRUCT.orbitRadius;
+    if (spec.shape === 'orbitals' || spec.shape === 'motes') {
+      B.ring(B.aimBuf, bx, by, 0, 0.85, mat, 0.48, mat, 0);
+      return;
+    }
+    if (spec.shape === 'ring') {
+      const r = STRUCT.ringRadius;
       B.circle(B.aimBuf, bx, by, r, 0.12, mat, 0.8); B.circle(B.aimBuf, bx, by, r * 1.12, 0.06, mat, 0.35);
       return;
     }

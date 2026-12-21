@@ -9,10 +9,11 @@
 import { ARENA, BODY, CASTING, CELL, NAV, PERKS, RUNES, T, WELL } from './config';
 import { EL, KEYED_EL, N_EL, elementName, slotHolds } from './elements';
 import { createRng, type RngState } from './rng';
-import { roomHash, type Pt, type RoomDef, type Seg } from './room';
+import { type Pt, type RoomDef, type Seg } from './room';
 import { createTerrain, type Terrain } from './terrain';
-import { ROOM_DEFS } from './rooms.gen';
+import { EAGER_DEFS, ROOM_META } from './rooms.gen';
 import type { Mode, WorldOpts } from './mode';
+import { liveCells, type LiveCells } from './surf-state';
 import { newDirector, type Director } from './director';
 
 export const SIM_HZ = 60;
@@ -41,12 +42,24 @@ export { ARENA };
  */
 export interface Dims { readonly w: number; readonly h: number; readonly gw: number; readonly gh: number }
 const dimsOf = (w: number, h: number): Dims => ({ w, h, gw: Math.round(w / CELL), gh: Math.round(h / CELL) });
-export type Room = keyof typeof ROOM_DEFS;
-/** Every room's layout, by id. */
-export const ROOMS: Readonly<Record<Room, RoomDef>> = ROOM_DEFS;
-const ROOM_IDS = Object.keys(ROOMS).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)) as Room[];
-/** Each room's hash (room.ts roomHash): what peers compare before a match. */
-export const ROOM_HASH: Readonly<Record<Room, number>> = Object.fromEntries(ROOM_IDS.map((id) => [id, roomHash(ROOMS[id])])) as Record<Room, number>;
+export type Room = keyof typeof ROOM_META;
+const ROOM_IDS = Object.keys(ROOM_META).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)) as Room[];
+const loaded: Partial<Record<Room, RoomDef>> = { ...EAGER_DEFS };
+/**
+ * Every room's layout, by id. A room's layout is its own module (rooms/<id>.gen.ts, 3 MB for the opening), so only
+ * the Sanctum and Survive are here at load: reading any other room before `await loadRoom(id)` (rooms/load.ts) throws.
+ * What needs no layout, a room's size and hash, is in ROOM_DIMS and ROOM_HASH from the start.
+ */
+export const ROOMS: Readonly<Record<Room, RoomDef>> = Object.defineProperties({}, Object.fromEntries(ROOM_IDS.map((id) => [id, {
+  enumerable: true,
+  get: (): RoomDef => { const def = loaded[id]; if (!def) throw new Error(`room "${id}" isn't loaded: await loadRoom('${id}') before making a world in it`); return def; },
+}]))) as Record<Room, RoomDef>;
+/** Puts a fetched layout in ROOMS (rooms/load.ts's loadRoom; nothing else calls it). */
+export const registerRoom = (id: Room, def: RoomDef): RoomDef => (loaded[id] ??= def);
+/** True once `id`'s layout is here (createWorld and ROOMS[id] need it). */
+export const roomLoaded = (id: Room): boolean => loaded[id] !== undefined;
+/** Each room's hash (room.ts roomHash): what peers compare before a match. Computed by content:build; a test checks it. */
+export const ROOM_HASH: Readonly<Record<Room, number>> = Object.fromEntries(ROOM_IDS.map((id) => [id, ROOM_META[id].hash])) as Record<Room, number>;
 /** One hash for every room (FNV-1a over the rooms' hashes, by id): the lobby compares it. */
 export const CONTENT_HASH: number = ROOM_IDS.reduce((h, id) => Math.imul(h ^ ROOM_HASH[id], 0x01000193), 0x811c9dc5) >>> 0;
 /**
@@ -54,8 +67,8 @@ export const CONTENT_HASH: number = ROOM_IDS.reduce((h, id) => Math.imul(h ^ ROO
  * camera picks for a 1280 x 800 window or larger (at 2x such a window shows 40 x 31 u of play area;
  * the camera follows).
  */
-export const SURVIVE_ARENA = { w: ROOMS.survive.w, h: ROOMS.survive.h } as const;
-export const ROOM_DIMS: Readonly<Record<Room, Dims>> = Object.fromEntries(ROOM_IDS.map((id) => [id, dimsOf(ROOMS[id].w, ROOMS[id].h)])) as Record<Room, Dims>;
+export const SURVIVE_ARENA = { w: ROOM_META.survive.w, h: ROOM_META.survive.h } as const;
+export const ROOM_DIMS: Readonly<Record<Room, Dims>> = Object.fromEntries(ROOM_IDS.map((id) => [id, dimsOf(ROOM_META[id].w, ROOM_META[id].h)])) as Record<Room, Dims>;
 /**
  * A room's nav window in cells (config NAV): its width and height (at most the room's grid, at least 16 u a side) and
  * the step its corner snaps to (at most a quarter of a side, so the wizard stays well inside).
@@ -575,6 +588,8 @@ export interface World {
   missiles: Missiles;
   zones: Zones;
   surf: Surfaces;
+  /** The cells of `surf` holding something (surf-state.ts); with `surf` it is saved as sparse bytes, not through buffers(). */
+  live: LiveCells;
   walls: Walls;
   waves: Waves;
   devices: Devices;
@@ -745,7 +760,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
     dims, def, terrain: createTerrain(def), mode, starts: def.starts,
     clock: new Uint32Array([0, seed >>> 0]), rng: createRng(seed),
     bodies: bodies(MAX_BODIES), seats: seats(MAX_SEATS), missiles: missiles(MAX_MISSILES), zones: zones(MAX_ZONES),
-    surf: { kind: u8(cells), life: i32(cells), heat: u8(cells) },
+    surf: { kind: u8(cells), life: i32(cells), heat: u8(cells) }, live: liveCells(cells),
     walls: {
       type: u8(MAX_WALLS), x1: f64(MAX_WALLS), y1: f64(MAX_WALLS), x2: f64(MAX_WALLS), y2: f64(MAX_WALLS), hp: f64(MAX_WALLS), maxHp: f64(MAX_WALLS),
       owner: new Int16Array(MAX_WALLS), els: u8(MAX_WALLS * N_EL), born: i32(MAX_WALLS), charge: f64(MAX_WALLS), bit: i32(MAX_WALLS),
@@ -816,10 +831,10 @@ export function loseWeapon(w: World, i: number): void {
   w.seats.weapon[i] = 0; w.seats.wand[i] = 0; w.seats.linkTo[i] = -1;
 }
 
-/** Every typed array in the world, in a fixed order. Snapshot, restore and hash all walk this list. */
+/** Every typed array in the world, in a fixed order. Snapshot, restore and hash all walk this list (and the floor, which they add sparsely: surf-state.ts). */
 export function buffers(w: World): ArrayBufferView[] {
   const out: ArrayBufferView[] = [w.clock, w.rng];
-  const pools: object[] = [w.bodies, w.seats, w.missiles, w.zones, w.surf, w.walls, w.waves, w.devices, w.enc, w.dir, w.nav];
+  const pools: object[] = [w.bodies, w.seats, w.missiles, w.zones, w.walls, w.waves, w.devices, w.enc, w.dir, w.nav];
   const own = w.mode.pools?.(w); // only a world of that mode has them, so the other rooms keep their layout (and hash) exactly
   if (own) pools.push(...own);
   if (w.party) pools.push(w.party); // a campaign area only, likewise

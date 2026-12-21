@@ -36,6 +36,7 @@ import { onOption, opt, optNum, optOn, setOpt } from '../dev-options';
 import { lastInfusionTakes } from '../audio/recipes';
 import { prof } from '../profiler';
 import { loadLines, loadTiming } from '../load-timing';
+import { nextTask } from '../slices';
 import { censusOf, DrawCount, tag, type Census } from '../census';
 import { CostSwitches } from '../cost-switches';
 
@@ -224,7 +225,8 @@ export class View3D implements GameView {
         const b = new THREE.Box3().setFromObject(t);
         return { x: (b.min.x + b.max.x) / 2, z: (b.min.z + b.max.z) / 2, r: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2, top: b.max.y, foot: b.min.y, under: b.min.y + 0.4 * (b.max.y - b.min.y) };
       }).filter((c) => Number.isFinite(c.r) && c.r > 0);
-      const sun = this.sun.position.clone().sub(this.sun.target.position).normalize();   // toward the sun
+      // toward the sun, from the mood's own direction: draw() only moves the light there later, so the light's position is still the previous scene's
+      const sun = sunAt(m, new THREE.Vector3(), new THREE.Vector3()).normalize();
       // what closes a court in, so trees out of view leave it clean: the built pieces (walls, buildings), not cliffs or trees
       const built = this.kit.occluders.map((o) => o.obj).filter((o) => {
         const inst = typeof o.userData.inst === 'number' ? this.kit.data.instances[o.userData.inst] : undefined;
@@ -234,7 +236,7 @@ export class View3D implements GameView {
       const lawns: THREE.Object3D[] = [];
       this.kit.root.traverse((o) => { const f = o.userData.floor as { mat?: string } | undefined; if (f && /^(lawn|meadow|woods|arena)$/.test(f.mat ?? '')) lawns.push(o); });
       for (const o of built) batch?.cut(o, true);
-      try { this.heightMap = bake(() => bakeContact(this.renderer, this.scene, this.kit.root, [0, 0, w, d], trees, crowns, sun, built, lawns, sunAt(m, new THREE.Vector3(), new THREE.Vector3()).normalize())); } finally { for (const o of built) batch?.cut(o, false); }
+      try { this.heightMap = bake(() => bakeContact(this.renderer, this.scene, this.kit.root, [0, 0, w, d], trees, crowns, sun, built, lawns, sun)); } finally { for (const o of built) batch?.cut(o, false); }
       useContact(this.heightMap, [0, 0, w, d]);
     }
     if (m.lamps > 0 && lamps.length) {
@@ -277,19 +279,28 @@ export class View3D implements GameView {
     const enabled = this.fader.enabled;
     this.loading = scene;
     loadTiming.begin(scene);
+    // the old scene's fader lets go now: the kit's occluder list is refilled mid-load, and a cut made then would be
+    // batched in. why: code/2026-12-21-sliced-scene-build
+    this.fader.dispose();
+    (this as { fader: Fader }).fader = new Fader([]);
     try {
       await Promise.all([this.kit.load(scene, this.opts.art !== false), this.spellsLoaded ??= this.spells.load()]);
+      const { fetch, build, batch } = this.kit.timings;
+      loadTiming.add('fetch', fetch); loadTiming.add('build', build); loadTiming.add('batch', batch);
+      // (a task each, so the page answers between them: slices.ts)
+      await nextTask();
+      let baking = performance.now();
+      this.setMood();
+      loadTiming.add('bake', performance.now() - baking);
+      await nextTask();
+      baking = performance.now();
+      this.fader.dispose();
+      (this as { fader: Fader }).fader = new Fader(this.kit.occluders);
+      this.ground.invalidate();
+      this.fader.enabled = enabled;
+      this.spells.stage.rewarm();
+      loadTiming.add('bake', performance.now() - baking);
     } finally { if (this.loading === scene) this.loading = ''; }
-    const { fetch, build, batch } = this.kit.timings;
-    loadTiming.add('fetch', fetch); loadTiming.add('build', build); loadTiming.add('batch', batch);
-    const baking = performance.now();
-    this.setMood();
-    this.fader.dispose();   // the old scene's cut pieces get their own materials back
-    (this as { fader: Fader }).fader = new Fader(this.kit.occluders);
-    this.ground.invalidate();
-    this.fader.enabled = enabled;
-    this.spells.stage.rewarm();
-    loadTiming.add('bake', performance.now() - baking);
   }
 
   /** A scene is loading or its shaders are compiling (with `hold`, nothing new is drawn meanwhile): the loading screen's cue. */
@@ -367,7 +378,8 @@ export class View3D implements GameView {
     if (w.def !== this.def) {
       this.def = w.def; setSceneOrigin(w.def); this.camera.reset();
       const scene = sceneOf(w.def.id);
-      if (scene && scene !== this.kit.name && scene !== this.loading) {
+      // (also back to the scene still up while another loads: loads go in order, so the last asked for ends up shown)
+      if (scene && scene !== this.loading && (scene !== this.kit.name || this.loading !== '')) {
         void this.load(scene).catch((err) => console.error(`the ${scene} scene didn't load`, err));
       }
     }
@@ -467,9 +479,11 @@ export class View3D implements GameView {
     setGrassPushers(walkers.sort((a, c) => a.d - c.d).slice(0, 8));
     prof.end();
     prof.begin('kit');
-    syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
-    this.batteryView.sync(w, ground);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
-    if (this.kit.name === sceneOf(w.def.id)) this.folk.sync(this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));
+    if (this.kit.ready) {   // (not mid-build: kit-scene.ts load)
+      syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
+      this.batteryView.sync(w, ground);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
+    }
+    if (this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.folk.sync(this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));
     this.folk.update(now / 1000);
     spinKit(now / 1000);
     prof.end();

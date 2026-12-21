@@ -38,6 +38,7 @@ import { basinJoints, buildGround, cliffScree, type Scree, cloudify, groundField
 import { advanceWeather, WIND_TIME } from './weather';
 import { BAKED_ONLY, CACHE_GLSL, CACHE_U, splitBaked } from './ground-cache';
 import { tag } from '../census';
+import { runAll } from '../slices';
 
 export type Inst = { p: string; /** a building placed as a range piece: its length, storeys and roof (world/building/range.ts) */ range?: { length?: number; storeys?: number; roof?: 'flat' | 'hip' | 'gable' | 'shed' }; style?: string; mat?: string; inset?: number; x: number; y: number; x2?: number; y2?: number; h: number; low?: number; rot: number; len?: number; v?: string; dx?: number; dy?: number; n?: number; src?: string; e?: [number, number]; o?: string; ox?: number; oy?: number;
   /** a fall's lip (fall.curtain): its line in u, the lower water on the right */
@@ -2302,6 +2303,44 @@ let RUN_SOIL: ((x: number, y: number, low: number) => boolean) | null = null;
 let RUN_PAVED: ((x: number, y: number, low: number) => boolean) | null = null;
 /** How far (u) past a ramp's toe a kerb runs on to meet paving (toeKerb); further, the toe stands on the lawn by itself. */
 export const TOE_REACH = 2.5;
+/** How far out (u) from the toe's outer face a kerb return follows the paving's edge, and its width (u) behind that edge. */
+export const KERB_RETURN = { reach: 2, step: 0.25, width: 0.5 };
+/**
+ * Where a ramp's toe already stands on the paving's edge but the edge curves away outward, a lawn wedge is left between
+ * the toe's outer face and the edge: the kerb returns, following the edge's own curve a few steps out (KERB_RETURN),
+ * the toe base course's height, so the paving ends in stone and not in a sliver of grass. Traced by `paved`: for each
+ * step outward from the toe's outer face the first paving past the toe's end line; it stops where the edge leaves the
+ * toe's reach or the paving comes up square to the toe (no wedge). Faces as toeKerb's.
+ * why: code/2026-12-21-ramp-kerb-return
+ */
+export function kerbReturn(P: (c: number, t: number, z: number) => V3, sg: number, tEnd: number, floor: number, z0: number, a: Pt, o: Pt, paved: (c: number, t: number) => boolean, co: number): Face[] {
+  const K = KERB_RETURN, zt = floor + RAMP_FOOT.footBase, pts: { c: number; t: number }[] = [];
+  for (let c = co, n = 0; n <= K.reach / K.step; n++, c = co + (sg * n * K.step) / 0.6) {
+    let te = -1;
+    for (let t = tEnd - 0.5; t <= tEnd + TOE_REACH; t += 0.1) if (paved(c, t)) { te = t; break; }
+    if (te < 0) break;
+    pts.push({ c, t: te });
+  }
+  // (the paving on the toe's own end line all along: nothing to return to)
+  if (pts.length < 2 || pts.every((q) => q.t <= tEnd + 0.15)) return [];
+  const faces: Face[] = [], o3: V3 = [sg * a[0], sg * a[1], 0], w = K.width;
+  const wedge = pts.map((q) => ({ c: q.c, t: q.t + 0.02, b: Math.min(q.t - w, tEnd - 0.05) }));
+  let u0 = 0;
+  for (let k = 0; k + 1 < wedge.length; k++) {
+    const p = wedge[k], q = wedge[k + 1], dc = (q.c - p.c) * 0.6, dt = (q.t - p.t) * 0.6, d = Math.hypot(dc, dt) || 1;
+    // (the edge's normal on the paving side: along +t, turned with the edge's slant)
+    let nc = -dt / d, nt = dc / d; if (nt < 0) { nc = -nc; nt = -nt; }
+    const n: V3 = [nc * a[0] + nt * o[0], nc * a[1] + nt * o[1], 0], u1 = u0 + d;
+    faces.push(
+      { pts: [P(p.c, p.b, zt), P(q.c, q.b, zt), P(q.c, q.t, zt), P(p.c, p.t, zt)], out: [0, 0, 1], uv: [[u0, 0], [u1, 0], [u1, (q.t - q.b) * 0.6], [u0, (p.t - p.b) * 0.6]] },
+      { pts: [P(p.c, p.b, z0), P(q.c, q.b, z0), P(q.c, q.b, zt), P(p.c, p.b, zt)], out: [-o[0], -o[1], 0], uv: [[u0, z0], [u1, z0], [u1, zt], [u0, zt]] },
+      { pts: [P(p.c, p.t, z0), P(q.c, q.t, z0), P(q.c, q.t, zt), P(p.c, p.t, zt)], out: n, uv: [[u0, z0], [u1, z0], [u1, zt], [u0, zt]] });
+    u0 = u1;
+  }
+  const e = wedge[wedge.length - 1];
+  faces.push({ pts: [P(e.c, e.b, z0), P(e.c, e.t, z0), P(e.c, e.t, zt), P(e.c, e.b, zt)], out: o3, uv: [[0, z0], [w, z0], [w, zt], [0, zt]] });
+  return faces;
+}
 /**
  * The kerb at a ramp's toe on its open side: where the paving the ramp comes down to lies within TOE_REACH u past the
  * foot pier along the side wall's line, the toe's base course runs on level (RAMP_FOOT.footBase over the floor, the
@@ -2312,7 +2351,7 @@ export const TOE_REACH = 2.5;
  */
 export function toeKerb(P: (c: number, t: number, z: number) => V3, sg: number, cOut: number, tEnd: number, floor: number, z0: number, a: Pt, o: Pt, paved: (c: number, t: number) => boolean): Face[] {
   const F = RAMP_FOOT, across = (m: number) => cOut + (sg * m) / 0.6, ci = across(-F.copeW) - sg * F.proud, co = across(F.footProud), cm = (ci + co) / 2;
-  if (paved(cm, tEnd + 0.1)) return [];   // (the toe already stands on the paving's edge)
+  if (paved(cm, tEnd + 0.1)) return kerbReturn(P, sg, tEnd, floor, z0, a, o, paved, co);   // (the toe already stands on the paving's edge: its curve is followed)
   let tp = -1;
   for (let t = tEnd + 0.25; t <= tEnd + TOE_REACH; t += 0.25) if (paved(cm, t) || paved(ci, t)) { tp = t + 0.35; break; }
   if (tp < 0) return [];
@@ -2513,8 +2552,20 @@ function climberAt(c: ClimbSpot, low: number): THREE.Group {
   return g;
 }
 
+let BUILD_NO = 0;
+/** Which build this is (counts up at each buildKit): a piece maker's per-build cache resets when it changes. */
+export const buildNumber = (): number => BUILD_NO;
+
 /** The floors and pieces of a compiled scene, as one group. */
-export function buildKit(data: KitData): THREE.Group {
+export function buildKit(data: KitData): THREE.Group { return runAll(buildKitSteps(data)); }
+
+/**
+ * buildKit's work in steps, yielding between them (after each piece, and between the floors, walls, steps and the rest),
+ * so the game can build a scene in slices (slices.ts runSliced). The steps share this file's scene state (JOINTS,
+ * WALL_FEET...), so only one build runs at a time. why: code/2026-12-21-sliced-scene-build
+ */
+export function* buildKitSteps(data: KitData): Generator<void, THREE.Group> {
+  BUILD_NO++;
   const root = new THREE.Group();
   noteBridgeTails(data.instances); WALL_FEET.length = 0; SIDE_CLIMBERS.length = 0; RUN_SOIL = null; RUN_PAVED = null;
   MASON_ENDS.clear(); for (const it of data.instances) if (isMasonry(it)) { MASON_ENDS.add(jkey(it.x, it.y)); MASON_ENDS.add(jkey(it.x2!, it.y2!)); }
@@ -2525,6 +2576,7 @@ export function buildKit(data: KitData): THREE.Group {
   FALL_LIPS.push(...fallLipsOf(data.instances));
   setDecal(data.instances.find((i) => isDecal(i.p)));
   buildGround(data.floors, data.instances, kitPiece, buildingBlocks(data));   // the lawn's ground map: worn paths, long grass, contact shade (kit-ground.ts)
+  yield;
   // the cliff faces whose foot is on the lawn, not in the water: their rock sinks deeper (CLIFF_FOOT.sink)
   DRY_CLIFFS.clear();
   for (const it of data.instances) if (it.p === 'cliff.face' && it.pts && it.low != null && cliffOnLawn(it.pts, it.low, !!it.inset)) DRY_CLIFFS.add(it);
@@ -2543,6 +2595,7 @@ export function buildKit(data: KitData): THREE.Group {
   // a lawn's lip over a cliff: the turf rolled over onto a band of earth, with tufts hanging over it (kit-lip.ts), drawn
   // as part of its lawn's floor mesh (no mesh of its own)
   const tLip = performance.now(), tops = lipPlan(data), lip = cliffLips(tops.runs, tops.ok, tops.clear);
+  yield;
   const waters = data.floors.filter((f) => f.mat === 'water');
   for (const f of data.floors) if (f.mat === 'deck') { const q = quay(f, waters.filter((w) => w.h < f.h), bottom); if (q) root.add(tag(q, 'walls')); }
   const shapeOf = ([outer, ...holes]: number[][][]) => {
@@ -2564,6 +2617,7 @@ export function buildKit(data: KitData): THREE.Group {
     if (!(f.mat === 'deck' && waters.length)) for (const p of f.polys) { const sd = sides(p, yOf(f.h), bottom, VARY.has(f.mat)); if (sd) root.add(tag(sd, 'ground')); }
     floorMesh(f, f.polys.map(shapeOf), f.polys.flatMap((_, pi) => lip.geos.get(`${data.floors.indexOf(f)}:${pi}`) ?? []));
   }
+  yield;
   data.floors.forEach((f, fi) => f.mat === 'water' && f.polys.forEach(([outer, ...holes], pi) => {
     const sd = sides([outer, ...holes], yOf(f.h), bottom); if (sd) root.add(tag(sd, 'water'));
     const m = floorMesh(f, [shapeOf([outer, ...holes])]);
@@ -2589,6 +2643,7 @@ export function buildKit(data: KitData): THREE.Group {
   const mason = masonryRuns(data.instances.filter((it) => isMasonry(it) && !RAMP_CORNERS.has(it)) as WallSeg[], yOf, ALONG_RAMP, (x, y) => HEAD_ENDS.get(jkey(x, y)) ?? null, dress.of);
   const masonry = mason.group;
   root.add(tag(masonry, 'walls'));
+  yield;
   // climbers up the long walls over soil, each from a root at the wall's foot (foliage.ts climb)
   const climbers = new THREE.Group(); climbers.name = 'climbers';
   for (const c of mason.climb) if (dress.soil(c.at[0] * M + c.out[0] * 1.2, c.at[1] * M + c.out[1] * 1.2, c.low)) climbers.add(climberAt(c, c.low));
@@ -2603,6 +2658,7 @@ export function buildKit(data: KitData): THREE.Group {
     return plainStone(riser ? 'riser' : 'tread', upper ? PAVE_TINT[upper] : undefined, basin);
   });
   setStepFeet(steps.userData.feet);   // grass lapping their foot where it meets a lawn (marginGrass, below)
+  yield;
   if (steps.children.length) root.add(...steps.children);
   // the straight flights take the runs' tint by the same rule
   FLIGHT_UPPER.clear();
@@ -2624,9 +2680,12 @@ export function buildKit(data: KitData): THREE.Group {
   if (glyphs) root.add(tag(glyphs, 'glyphs'));
   // the walls' railings, each run whole (after the ramps' rails are found: RAIL_POSTS, UNDER_RAMP)
   for (const m of wallRails(data.instances)) { root.add(tag(m, 'walls')); solids.push(m); }
-  data.instances.forEach((it, i) => {
+  yield;
+  for (let i = 0; i < data.instances.length; i++) {
+    const it = data.instances[i];
+    yield;   // (a piece can be a whole grown bed or a building: the build's longest stretch, so a slice may end after any)
     const g = piece(it);
-    if (!g) return;
+    if (!g) continue;
     if (it.scale && it.scale !== 1) g.scale.multiplyScalar(it.scale);
     if (it.tint && !it.p.startsWith('vine.')) tintGroup(g, it.tint);   // (a vine takes its tint in its own material)
     g.userData.inst = i;
@@ -2634,10 +2693,11 @@ export function buildKit(data: KitData): THREE.Group {
     if (standsOnFloor(it)) standing.push([it, g]);
     if (it.p.startsWith('building.')) buildings.push([it, g]);
     root.add(g);
-  });
+  }
   for (const { c, low } of SIDE_CLIMBERS) climbers.add(climberAt(c, low));
   if (climbers.children.length) root.add(tag(climbers, 'foliage'));
   // where things stand on the floor: a soft film round their foot, and the lawn lapping it (kit-contact.ts)
+  yield;
   const tFeet = performance.now();
   const feet = [...standing.flatMap(([it, g]) => feetOf(g, it.h, `${it.p}|${it.scale ?? 1}`)), ...WALL_FEET];
   const film = contactFilm(feet);
@@ -2659,12 +2719,15 @@ export function buildKit(data: KitData): THREE.Group {
     }
   }
   VINE_NOTES = hangVines(root, solids);   // vines hung clear of their walls, from a root on the top
+  yield;
   for (const f of FINDINGS) console.warn(`[kit] ${f.code}: ${f.msg}`);
   console.info(`[kit-vines] ${VINE_NOTES.pier} left out over piers, ${VINE_NOTES.clear} too far out, hung in ${VINE_NOTES.ms} ms`);
   setMasonryFeet(WALL_FEET.map((f) => f.pts.map(([x, y]): [number, number] => [x * M, y * M])));   // (no grass card rooted in a plinth)
   const margin = marginGrass(); if (margin) root.add(margin);   // raised grass at the lawn's edges (kit-ground.ts)
+  yield;
   if (GROUND_U.grOn.value) root.add(footGrass());   // and round walkers' feet (filled each frame by setGrassPushers)
   inBuildingStone(root);   // blind arches, bridges and cheeks: re-laid in the walls' stone
+  yield;
   cloudify(root);   // cloud shadows drifting over everything lit
   return root;
 }

@@ -9,8 +9,8 @@ import yard from '../src/world/kit-buildings.json';
 
 // The game's building maker (view3d/kit-buildings.ts) without a browser: kit-render only hands over the maker, and the
 // buildings are built in plain materials without the ground's shade (a canvas picture).
-const made = vi.hoisted(() => ({ maker: null as ((it: Inst) => THREE.Group | null) | null }));
-vi.mock('../src/world/kit-render', () => ({ setPieceMaker: (_cls: string, make: (it: Inst) => THREE.Group | null) => { made.maker = make; } }));
+const made = vi.hoisted(() => ({ maker: null as ((it: Inst) => THREE.Group | null) | null, build: 0 }));
+vi.mock('../src/world/kit-render', () => ({ setPieceMaker: (_cls: string, make: (it: Inst) => THREE.Group | null) => { made.maker = make; }, buildNumber: () => made.build }));
 vi.mock('../src/world/building/place', async (original) => {
   const real = await original<typeof import('../src/world/building/place')>();
   const names = ['wall', 'roof', 'trim', 'gold', 'glass', 'frame', 'door', 'plaque', 'keystone', 'doorArt', 'capital', 'frieze', 'emblem'];
@@ -63,8 +63,11 @@ describe('buildings in the game: the maker', () => {
     // a copy stands where it is put, apart from the first
     g2.position.x = 40;
     expect(new THREE.Box3().setFromObject(g2).min.x - new THREE.Box3().setFromObject(g1).min.x).toBeCloseTo(40, 6);
-    // the merged buildings are let go once the kit is built: a later build merges again
+    // within one build a piece is merged once, even across the build's slices; a later build merges again
     await Promise.resolve();
+    made.maker!(one);
+    expect(merge).toHaveBeenCalledTimes(1);
+    made.build++;
     made.maker!(one);
     expect(merge).toHaveBeenCalledTimes(2);
   });

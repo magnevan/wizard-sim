@@ -111,7 +111,7 @@ export class Standins {
   private readonly sigil = new Sigil();
   private readonly bodySigils = new BodySigils();
   readonly orbit = new SigilOrbit();
-  constructor() { this.group.add(this.wards.group, this.blink.group, this.bodySigils.echoes.group); }
+  constructor() { this.group.add(this.sigil.group, this.wards.group, this.blink.group, this.bodySigils.echoes.group); }
   readonly batch = new Batch();
   /** What's on the floor at sim (x, y) (u). */
   ground: (x: number, y: number) => number = () => 0;
@@ -147,7 +147,7 @@ export class Standins {
   reset(): void { this.notes.reset(); this.sigil.rewind(-1); this.wards.reset(); this.armour.rewind(-1); this.bodySigils.reset(); }
 
 
-  dispose(): void { this.orbit.dispose(); this.blink.dispose(); this.batch.dispose(); this.wards.dispose(); this.bodySigils.echoes.dispose(); }
+  dispose(): void { this.sigil.rewind(-1); this.orbit.dispose(); this.blink.dispose(); this.batch.dispose(); this.wards.dispose(); this.bodySigils.echoes.dispose(); }
 
   /** Draws everything for this frame. */
   draw(w: World, f: StandinFrame): void {
@@ -164,6 +164,7 @@ export class Standins {
     prof.end();
     prof.begin('casts');
     this.orbit.draw(w, B, f.t, at, palOf, this.standin.orbit);
+    this.sigil.group.visible = !this.standin.sigil;
     if (!this.standin.sigil) this.sigil.draw(w, B, f.t, at);
     this.channels(w, f, at);
     this.missiles(w, f);

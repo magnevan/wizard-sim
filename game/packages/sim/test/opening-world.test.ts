@@ -50,6 +50,11 @@ describe('the opening, one world of places (tools/kit/compose.py)', () => {
     expect([wx - sx, wy - sy]).toEqual([ow.x - ox, ow.y - oy]);
   });
 
+  it('lets a wizard through the bridge tower\'s arch and into the crop fields (#326, #327)', () => {
+    expect(walk(def, [189, 2], [189, -12])).toBeLessThanOrEqual(16);       // straight under the tower, not round it
+    expect(walk(def, [151, 75], [151, 97])).not.toBeNull();                 // the middle of a field is a place to stand
+  });
+
   it('walks from the courtyard to the infirmary without a room change', () => {
     const d = walk(def, at('court--start-0'), at('infirmary--start-0'));
     expect(d).not.toBeNull();

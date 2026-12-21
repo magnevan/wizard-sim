@@ -85,6 +85,6 @@ export function stoneMaterial(rim = 0.6, tint: THREE.ColorRepresentation = 0xfff
   outgoingLight *= mix(1.0, 1.0 - uRim, smoothstep(0.42, 0.18, facing));
   #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => `stone-rim-${rim}`;
+  m.customProgramCacheKey = () => 'stone-rim';   // rim is the uRim uniform, so every rim shares a program; why: code/2026-12-20-floor-program-key
   return m;
 }

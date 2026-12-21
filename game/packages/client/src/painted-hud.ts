@@ -10,9 +10,11 @@
 import { BIND, CASTING, N_EL, STRUCT, T, bindMax, bindingSlots, concMax, elementId, freeBindings, type World } from '@wizard-sim/sim';
 import type { Element } from '@wizard-sim/rules';
 import * as X from './art/px';
+import { BarDelta } from './bar-delta';
 import { CapView } from './hud-cap';
 import { ensureHudStyle, el as mk, img } from './hud-style';
 import { KEY_ROWS, runeKeys } from './rune-keys';
+import { orderSlots } from './slot-order';
 import type { HudCore, PaintInfo } from './hud-core';
 import { styleCap } from './hud-core';
 
@@ -23,6 +25,8 @@ const BANNER = { x: 370, y: 0 };
 const CAP_W = 76, CAP_H = 72, GAP = 6, STAG = Math.round(CAP_W / 3);
 /** The box's share of the window: at most this fraction of its height and width, never below MIN_SCALE. */
 const SHARE_H = 0.25, SHARE_W = 0.94, MIN_SCALE = 0.5;
+/** Where the one-time rebind tip is remembered, and how long it shows (seconds of game time). */
+const TIP_KEY = 'wizard-sim.tip-rebind', TIP_SECONDS = 9;
 const ELEMENT_BY_ID = (id: number): Element => ELS[id - 1];
 const ELS: Element[] = ['water', 'life', 'shield', 'cold', 'lightning', 'arcane', 'sigil', 'fire', 'earth', 'ice', 'steam'];
 /** What each kind of Binding holds, as its icon. */
@@ -35,24 +39,46 @@ const place = (e: HTMLElement, x: number, y: number, w?: number, h?: number): HT
   return e;
 };
 
-/** A bar of the left panel: its trough, its fill (clipped to the value), an optional tick. */
+/** A bar of the left panel: its trough, the damage chunk and heal lead behind its fill, a flash, an optional tick. */
 class Bar {
   readonly root = mk('div', 'bar');
   private readonly fill: HTMLImageElement;
-  private q = -1;
+  private readonly chunk: HTMLImageElement;
+  private readonly lead: HTMLImageElement;
+  private readonly glow = mk('div', 'glow');
+  private readonly d = new BarDelta();
+  private q = [-1, -1, -1]; private fq = 0; private fs = 0;
   private low = false;
   tick: HTMLElement | null = null;
   constructor(fillName: string) {
     this.fill = img(fillName, 'fill');
-    this.fill.style.objectFit = 'fill';
-    this.root.append(img('trough'), this.fill);
+    this.chunk = img(fillName, 'fill chunk');
+    this.lead = img(fillName, 'fill lead');
+    for (const f of [this.fill, this.chunk, this.lead]) f.style.objectFit = 'fill';
+    this.root.append(img('trough'), this.chunk, this.lead, this.fill, this.glow);
     (this.root.firstChild as HTMLElement).style.cssText += 'left:0;top:0;width:206px;height:26px';
   }
-  /** `k` 0..1. */
-  set(k: number, low = false): void {
-    const q = Math.round(Math.max(0, Math.min(1, k)) * 200);
-    if (q !== this.q) { this.q = q; this.fill.style.clipPath = q >= 200 ? '' : `inset(0 ${100 - q / 2}% 0 0)`; }
+  /** Back to no animation (the HUD was hidden): the next `set` snaps. */
+  reset(): void { this.d.forget(); this.q = [-1, -1, -1]; }
+  /** `k` 0..1 now, `dt` seconds since the last call. */
+  set(k: number, low: boolean, dt: number): void {
+    const d = this.d;
+    d.step(Math.max(0, Math.min(1, k)), dt);
+    if (d.moving || this.q[0] < 0) {
+      this.clip(0, this.fill, d.fill); this.clip(1, this.chunk, d.chunk); this.clip(2, this.lead, d.lead);
+      const f = Math.round(d.flash * 10), top = Math.max(d.chunk, d.lead, d.fill);
+      if (f !== this.fq || (f > 0 && d.flashSign !== this.fs)) {
+        this.fq = f; this.fs = d.flashSign;
+        this.glow.style.opacity = String(f * 0.05);
+        this.glow.style.background = d.flashSign < 0 ? '#ff6a5a' : '#ffffff';
+        this.glow.style.clipPath = `inset(0 ${100 - Math.round(top * 200) / 2}% 0 0)`;
+      }
+    }
     if (low !== this.low) { this.low = low; this.root.classList.toggle('low', low); }
+  }
+  private clip(n: number, e: HTMLElement, k: number): void {
+    const q = Math.round(k * 200);
+    if (q !== this.q[n]) { this.q[n] = q; e.style.clipPath = q >= 200 ? '' : `inset(0 ${100 - q / 2}% 0 0)`; }
   }
   /** The reserve tick at share k of the bar (moved, not re-made, when the bar's max changes). */
   addTick(k: number): void { if (!this.tick) { this.tick = mk('div', 'tick'); this.root.append(this.tick); } this.tick.style.left = `${4 + k * 198 - 1}px`; }
@@ -79,6 +105,13 @@ export class PaintedHud {
   private centres = new Map<string, { x: number; y: number }>();
   /** The Concentration max the reserve tick was placed for. */
   private tickMax = 0;
+  /** The sim time of the last frame shown (-1 while hidden), for the bars' time step. */
+  private lastT = -1;
+  /** Opens the rebind screen (set by the page that owns the menu). */
+  onRebind: (() => void) | null = null;
+  private readonly hint = mk('div', 'hint', 'Click to rearrange runes');
+  private readonly toast = mk('div', 'toast', 'Tip: click the rune keyboard to rearrange your runes');
+  private hintOn = false; private toastUntil = 0; private mode: PaintInfo['mode'] = 'none';
 
   /** `host`: the element the 3D view lives in (it must be positioned). */
   constructor(host: HTMLElement) {
@@ -124,7 +157,42 @@ export class PaintedHud {
     this.chan.style.display = 'none';
     this.chip.append(this.chipIcon, mk('div', 'g', this.chipFill));
     r.append(this.chip, this.tag);
+    r.append(this.hint, this.toast);
+    place(this.hint, MAIN.x + 150, MAIN.y - 24); place(this.toast, MAIN.x + 90, -34);
     host.append(r);
+    addEventListener('pointermove', (e) => this.hover(e), { passive: true });
+    // capture on the window, so a click that opens the screen never reaches the game's input
+    addEventListener('pointerdown', (e) => this.click(e), true);
+    addEventListener('contextmenu', (e) => { if (this.overKeys(e)) e.preventDefault(); }, true);
+  }
+
+  /** Whether the pointer is over the rune keyboard and nothing is being cast, queued or held: the only time a click rearranges runes. */
+  private overKeys(e: MouseEvent): boolean {
+    if (!this.shown || this.mode !== 'none' || !this.onRebind) return false;
+    const { x, y, w } = this.box, k = w / ROOT_W, px = (e.clientX - x) / k, py = (e.clientY - y) / k;
+    return px >= MAIN.x + 24 && px <= MAIN.x + MAIN.w - 24 && py >= MAIN.y + 21 && py <= MAIN.y + 21 + 2 * CAP_H + GAP;
+  }
+
+  private hover(e: PointerEvent): void {
+    const on = e.buttons === 0 && this.overKeys(e);
+    if (on !== this.hintOn) { this.hintOn = on; this.hint.classList.toggle('on', on); }
+  }
+
+  private click(e: PointerEvent): void {
+    if ((e.button !== 0 && e.button !== 2) || e.buttons !== 1 << e.button || !this.overKeys(e)) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    this.hintOn = false; this.hint.classList.remove('on');
+    this.onRebind?.();
+  }
+
+  /** Shows the one-time tip about rearranging runes (the first session; remembered in this browser). */
+  private tip(t: number): void {
+    if (this.toastUntil === 0) {
+      let seen = true;
+      try { seen = localStorage.getItem(TIP_KEY) !== null; localStorage.setItem(TIP_KEY, '1'); } catch { /* storage blocked: no tip */ }
+      this.toastUntil = seen ? -1 : t + TIP_SECONDS;
+      if (!seen) this.toast.classList.add('on');
+    } else if (this.toastUntil > 0 && t > this.toastUntil) { this.toastUntil = -1; this.toast.classList.remove('on'); }
   }
 
   /** Scales the box to the window; returns where it lies (CSS px). */
@@ -155,16 +223,18 @@ export class PaintedHud {
   update(w: World, t: number, core: HudCore): void {
     const info = core.info, i = core.seat;
     if (info.show !== this.shown) { this.shown = info.show; this.root.style.display = info.show ? '' : 'none'; }
-    if (!info.show) return;
+    if (!info.show) { if (this.lastT >= 0) { this.lastT = -1; this.health.reset(); this.conc.reset(); } return; }
     const s = w.seats, b = w.bodies;
     // left
     const hp = b.hp[i], mhp = b.maxHp[i], hq = `${Math.ceil(hp)}/${Math.round(mhp)}`;
-    this.health.set(mhp > 0 ? hp / mhp : 0, false);
+    const dt = this.lastT < 0 ? 0 : t - this.lastT;
+    this.lastT = t;
+    this.health.set(mhp > 0 ? hp / mhp : 0, false, dt);
     if (hq !== this.hpQ) { this.hpQ = hq; this.hpNum.textContent = hq; }
     const cmax = concMax(w, i), cv = Math.max(0, Math.min(cmax, s.conc[i]));
     if (cmax > 0 && cmax !== this.tickMax) { this.tickMax = cmax; this.conc.addTick(STRUCT.reserve / cmax); }
     const above = cv > STRUCT.reserve;
-    this.conc.set(cmax > 0 ? cv / cmax : 0, !above);
+    this.conc.set(cmax > 0 ? cv / cmax : 0, !above, dt);
     const cq = String(Math.round(cv));
     if (cq !== this.concQ) { this.concQ = cq; this.concNum.textContent = cq; }
     const team = `P${i + 1}`;
@@ -196,6 +266,8 @@ export class PaintedHud {
     }
     this.slotsOf(w, i, bm);
     this.bannerOf(info, t);
+    this.mode = info.mode;
+    this.tip(t);
     // the guard in your hands
     const g = info.guard, on = !!g;
     if (on !== this.chipOn) { this.chipOn = on; this.chip.style.display = on ? '' : 'none'; }
@@ -220,7 +292,7 @@ export class PaintedHud {
         this.slots.push({ root, what, lit, uses, key: '', whatName: '' });
       }
     }
-    const list = bindingSlots(w, i);
+    const list = orderSlots(bindingSlots(w, i));
     this.slots.forEach((sl, p) => {
       const [kind, left] = list[p] ?? [BIND.free, 0];
       const held = kind !== BIND.free && kind !== BIND.cooling;

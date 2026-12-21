@@ -256,6 +256,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Client and UI
 
+- 2026-12-21 · [HUD delta cues, Binding order and the HUD's rebind entry](code/2026-12-21-hud-delta-cues.md)
 - 2026-12-21 · [The painted HUD is DOM over the view, and rune keys are a client-side map](code/2026-12-21-painted-hud-dom.md)
 - 2026-12-20 · [A bare address opens a dev landing page; the game loads only when the URL names something](code/2026-12-20-bare-url-landing-page.md)
 - 2026-12-12 · [The report box's stand-in keeps what is typed while the box loads](code/2026-12-12-report-type-ahead.md)

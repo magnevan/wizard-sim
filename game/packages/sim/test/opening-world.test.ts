@@ -174,7 +174,7 @@ describe('the battery in the one world, and its fight', () => {
     w.bodies.x[0] = sx; w.bodies.y[0] = sy;
     idle(w, 12);
     const es = enemies(w);
-    expect(es).toHaveLength(4 * BWAVES.arrivals);
+    expect(es).toHaveLength(4 * BWAVES.lotusArrivals);
     for (const i of es) expect(w.bodies.y[i]).toBeLessThan(site.wallY);
     expect(w.enc.state[1]).toBe(BSTEP.arrive);
   });
@@ -215,7 +215,7 @@ describe('the battery in the one world, and its fight', () => {
     expect(w.bodies.x[0]).toBeCloseTo(site.towers[1][0], 5);
     expect(w.bodies.y[0]).toBe(site.towers[1][1]);
     expect(w.walls.type[0]).toBe(WALL.none);
-    expect(enemies(w).some(i => w.bodies.y[i] > w.bodies.y[0])).toBe(true);
+    expect(enemies(w).every(i => w.bodies.y[i] < w.bodies.y[0])).toBe(true); // nobody appears beside or behind you
     expect(runeMax(w, 0, EL.cold)).toBe(0);
     expect(w.enc.state[1]).toBe(BSTEP.ring);
     step(w, [{ ...NO_INPUT, buttons: BTN.use }, NO_INPUT, NO_INPUT, NO_INPUT]);
@@ -229,8 +229,8 @@ describe('the battery in the one world, and its fight', () => {
     const w = createWorld(1, 1, { room: 'opening', checkpoint: 'battery' });
     idle(w, 1);
     take(w);
-    const b = w.bodies, rear = enemies(w).find(i => b.y[i] > b.y[0] && b.x[i] === b.x[0])!;
-    b.y[rear] = b.y[0] + 4;
+    const b = w.bodies, rear = enemies(w)[0]; // put one behind: nothing comes from there by itself
+    b.x[rear] = b.x[0]; b.y[rear] = b.y[0] + 4;
     const hp = b.hp[rear];
     for (let t = 0; t < 60; t++) {
       step(w, [{ ...NO_INPUT, aimY: 4 * 32, press0: t === 0 ? EL.fire : 0,
@@ -264,6 +264,24 @@ describe('the battery in the one world, and its fight', () => {
       expect(w.enc.state[1]).toBe(s);
       for (const i of enemies(w)) expect(Math.abs(w.bodies.x[i] - site.towers[1][0])).toBeLessThan(14);
     }
+  });
+
+  it('sends every group of the lesson and the free fights out of the treeline gaps, north and off screen', () => {
+    const w = createWorld(1, 1, { room: 'opening', checkpoint: 'battery' });
+    idle(w, 1);
+    take(w);
+    const north = Math.max(...site.gaps.map((g) => g[1]));
+    expect(site.towers[1][1] - north).toBeGreaterThan(25); // the game camera shows about 20 u north of a driver
+    for (let group = 0; group < 7; group++) { // spray, Place, brute, and a lap of the free fights and more
+      clear(w);
+      let seen: number[] = [];
+      for (let t = 0; t < 600 && !seen.length; t++) { step(w, NO_INPUTS); seen = enemies(w); }
+      expect(seen.length).toBeGreaterThan(0);
+      // each as it appears, till the whole group is out
+      do { for (const i of seen) expect(w.bodies.y[i]).toBeLessThan(north + 1); clear(w); step(w, NO_INPUTS); seen = enemies(w); }
+      while (w.enc.left.some((n) => n > 0) || seen.length);
+    }
+    expect(w.enc.state[1]).toBe(BSTEP.free);
   });
 
   it('runs the well dry from its checkpoint, and Use at the well after the fight starts the repair', () => {

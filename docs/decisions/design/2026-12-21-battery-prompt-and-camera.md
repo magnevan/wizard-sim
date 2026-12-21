@@ -10,6 +10,7 @@ topic: The opening and the battery
 **Why.** Magne, pin p16 at the turrets, 2026-12-20: "Tooltip shouldn't be up top where enemies are. Camera should be centered a little more north".
 
 - A couch party spread north to south gets less of the lead, so nobody ends up under the rune panel.
+- The cost: a partner, or the next turret's circle, to the lower left of you can be behind the prompt. Your own turret and circle stay clear.
 
 **Rejected.** In the middle, just over the rune panel, as the issue suggested: tried in one row and in two, it hid the possession circle it asks you to step into and the goblins at the turret's foot. At the right: the F1 help panel opens there. Only moving the battery's prompt: one place for prompts is easier to learn, and the yard's sat over the ground you fight on too.
 

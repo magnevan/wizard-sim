@@ -28,11 +28,13 @@ const TW = 320, TH = 32;
 /**
  * Where a lesson's prompt `wd` x `h` goes (HUD px, its top left): over the health panel, left of the rune keyboard, so
  * it covers neither the ground at the wizard's feet nor the queue's banner. `paint` is where the painted HUD lies, shown
- * or not; the shares are its keyboard's left edge, and a line above the guard's chip and the keyboard's frame.
+ * or not; the shares are its keyboard's left edge, a line above the guard's chip and the keyboard's frame, and the
+ * banner's left edge: a long prompt in a narrow window that would reach it goes above the whole painted HUD instead.
  */
-export const promptAt = (paint: { x: number; y: number; w: number; h: number }, wd: number, h: number): { x: number; y: number } => ({
-  x: Math.max(3, Math.round(paint.x + paint.w * 0.239 - wd)), y: Math.max(3, Math.floor(paint.y + paint.h * 0.2) - h),
-});
+export const promptAt = (paint: { x: number; y: number; w: number; h: number }, wd: number, h: number): { x: number; y: number } => {
+  const x = Math.max(3, Math.round(paint.x + paint.w * 0.239 - wd)), clear = x + wd <= paint.x + paint.w * 0.327;
+  return { x, y: Math.max(3, Math.floor(paint.y + (clear ? paint.h * 0.2 : 0)) - h) };
+};
 /** Survive: the power-ups panel (top left) and the run-over card. */
 const PKW = 150, PKH = 4 * 13 + 2, OVW = 220, OVH = 132;
 

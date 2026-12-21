@@ -1,5 +1,5 @@
 /** Sigil's orbitals and motes. Only strikes outlive their sim state. */
-import { DEVICE, EL, EV, MAX_DEVICES, MAX_SEATS, STRUCT, type World } from '@wizard-sim/sim';
+import { DEVICE, EL, EV, MAX_DEVICES, MAX_SEATS, STRUCT, workAdd, type World } from '@wizard-sim/sim';
 import { orbitKnobs as K } from './knobs3d';
 import { devicePayload, steamCore } from './device-events';
 import type { Batch, RGB } from './standins-batch';
@@ -19,15 +19,24 @@ const polar = (x: number, h: number, z: number, r: number, a: number): Point => 
   h,
   z + r * Math.sin(a),
 ];
-function offset(B: Batch, [x, h, z]: Point, u: number, v: number): Point {
+function offset(B: Batch, [x, h, z]: Point, u: number, v: number, out = scratch): Point {
   const r = B.right,
     s = B.up;
-  return [x + r.x * u + s.x * v, h + r.y * u + s.y * v, z + r.z * u + s.z * v];
+  out[0] = x + r.x * u + s.x * v;
+  out[1] = h + r.y * u + s.y * v;
+  out[2] = z + r.z * u + s.z * v;
+  return out;
 }
 
 const steps = 32,
   duration = 0.27;
 const point = (): Point => [0, 0, 0];
+// Batch copies vertices immediately, so both strands and all heads reuse these.
+const scratch = point();
+const fork = Array.from({ length: 6 }, point);
+const strandPoints = Array.from({ length: steps + 1 }, point);
+const wake: Point[] = [], strand: Point[] = [];
+const electricRim: RGB = [0.09, 0.15, 1], electricHot: RGB = [4, 4, 5];
 const amber: RGB = [4, 1.85, 0.18],
   smoke: RGB = [0.14, 0.033, 0.015],
   rose: RGB = [0.24, 0.001, 0.084];
@@ -101,10 +110,11 @@ function trail(B: Batch, path: Point[], s: Swarm, id: number, h: number, el: num
     pink = el === EL.arcane;
   const seed = id * 2.39 + s.owner * 0.91 + s.born * 0.17 + s.slot * 1.73 + el * 0.73,
     age = s.time - s.born / 60;
-  const rim: RGB = electric ? [0.09, 0.15, 1] : base,
-    hot: RGB = electric ? [4, 4, 5] : fire ? amber : core,
+  const rim: RGB = electric ? electricRim : base,
+    hot: RGB = electric ? electricHot : fire ? amber : core,
     ink = pink ? rose : rim;
-  for (let i = 0; i <= steps; i++) {
+  wake.length = strand.length = 1 + Math.floor(unit(age / duration) * steps);
+  for (let i = 0; i < wake.length; i++) {
     const f = i / steps,
       t = age - duration * f,
       phase = 3 * t + seed,
@@ -118,26 +128,25 @@ function trail(B: Batch, path: Point[], s: Swarm, id: number, h: number, el: num
     const c = s.centres[i],
       prev = i ? s.centres[i - 1] : c,
       blend = (s.remainder * steps) / duration;
-    const p = path[i];
+    const p = wake[i] = path[i];
     p[0] = (i ? c[0] + (prev[0] - c[0]) * blend : s.x) + r * Math.cos(a) + jitter;
     p[1] = h + lift + 0.78 * Math.sin(a + seed * 1.7 + 1.8 * t) + 0.24 * Math.sin(2 * a - 2.3 * t) + jitter;
     p[2] = (i ? c[2] + (prev[2] - c[2]) * blend : s.z) + r * Math.sin(a) - jitter;
   }
   const head = s.heads[id];
   // Trim the newborn wake before drawing the layered, tapered ribbons.
-  const wake = path.slice(0, 1 + Math.floor(unit(age / duration) * steps));
   B.ribbon(B.veilBuf, wake, electric ? 0.38 : 0.54, ink, light * 0.92, rim, 0, 0.12);
   B.ribbon(B.glowBuf, wake, pink ? 0.085 : 0.07, ink, light * 0.84, rim, 0, 0.008);
   if (!pink) B.ribbon(B.glowBuf, wake, electric ? 0.041 : 0.032, hot, light, hot, 0.05 * light, 0.004);
 
   if (!electric) {
-    for (const sign of [-1, 1]) {
-      const strand = wake.map((p, i) => {
+    for (let sign = -1; sign <= 1; sign += 2) {
+      for (let i = 0; i < wake.length; i++) {
         const f = i / steps,
           phase = seed + age * 8 + f * 11 + sign;
         const spread = sign * (0.018 + f * (pink ? 0.23 : 0.13));
-        return offset(B, p, spread * Math.sin(phase), spread * Math.cos(phase * 0.8));
-      });
+        strand[i] = offset(B, wake[i], spread * Math.sin(phase), spread * Math.cos(phase * 0.8), strandPoints[i]);
+      }
       B.ribbon(B.glowBuf, strand, pink ? 0.026 : 0.016, hot, light * (pink ? 0.95 : 0.68), rim, 0, 0.004);
     }
   }
@@ -149,15 +158,14 @@ function trail(B: Batch, path: Point[], s: Swarm, id: number, h: number, el: num
     if (electric) {
       if (i % 9 === 5) {
         const j = seed + i + Math.floor(age * 18) * 3.7;
-        const fork = [p];
+        fork[0] = p;
         for (let k = 1; k <= 5; k++)
-          fork.push(
-            offset(
-              B,
-              p,
-              0.09 * k * Math.cos(j) + 0.04 * Math.sin(k * j),
-              0.09 * k * Math.sin(j) + 0.04 * Math.cos(k * j),
-            ),
+          offset(
+            B,
+            p,
+            0.09 * k * Math.cos(j) + 0.04 * Math.sin(k * j),
+            0.09 * k * Math.sin(j) + 0.04 * Math.cos(k * j),
+            fork[k],
           );
         B.ribbon(B.veilBuf, fork, 0.13, rim, power, rim, 0, 0.02);
         B.ribbon(B.glowBuf, fork, 0.024, hot, power, hot, 0, 0.003);
@@ -254,8 +262,10 @@ export class SigilOrbit {
     if (standin) return;
     const d = w.devices,
       light = K.uKOrbit.v;
+    let heads = 0;
     for (let k = 0; k < MAX_DEVICES; k++) {
       let s = this.swarms[k];
+      if (s && t < s.time - 0.25) s = this.swarms[k] = undefined;
       const active = d.type[k] === DEVICE.orbital;
       const count = active ? d.charges[k] : 0;
       // Consume the nearest last-rendered head without rephasing the survivors.
@@ -292,10 +302,12 @@ export class SigilOrbit {
       s.follow(x, z, t);
       s.lastTick = w.clock[0];
       s.count = count;
+      heads += count;
       const el = steamCore(w, k) ? EL.steam : d.look[k];
       for (let i = 0; i < count; i++)
         trail(B, this.path, s, s.order[i], h, el, light * unit((s.time - s.born / 60) * 10));
     }
+    workAdd('sigil.orbit', heads);
     for (let i = 0; i < MAX_SEATS; i++) {
       const n = w.seats.motes[i];
       if (!n || !w.seats.active[i] || !w.bodies.kind[i]) continue;

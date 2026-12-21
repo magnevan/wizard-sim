@@ -216,6 +216,45 @@ void main(){
   gl_FragColor.rgb*=mix(1.,pow(charge,1.65),max(floorMix,smoothstep(.22,.93,depth)));
 }`;
 
+const engravings = new Map<string, { cuts: THREE.CanvasTexture; samples: [number, number][] }>();
+
+function cachedEngraving(element: number, span: number) {
+  const key = `${element}/${span}`;
+  const cached = engravings.get(key);
+  if (cached) return cached;
+  const cuts = engraving(element, span);
+  // Sample the green channel inside the grooves once, including the drag rails.
+  const canvas = cuts.image as HTMLCanvasElement;
+  const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+  const samples: [number, number][] = [];
+  for (let j = 5; j < canvas.height; j += 11) {
+    for (let i = 5; i < canvas.width; i += 11) {
+      if (pixels[4 * (j * canvas.width + i) + 1] < 118) continue;
+      samples.push([(i + .5) / canvas.width - .5, (j + .5) / canvas.height - .5]);
+    }
+  }
+  const result = { cuts, samples };
+  engravings.set(key, result);
+  return result;
+}
+
+const carvingTemplate = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
+  polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  vertexShader: `
+    varying vec2 st;
+    varying vec3 world;
+    void main(){
+      st=uv;
+      world=(modelMatrix*vec4(position,1.)).xyz;
+      gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+    }`,
+  fragmentShader: carvingShader,
+});
+
+// Three only acquires a program on render. Keep the first rendered clone alive.
+let programOwner: THREE.ShaderMaterial | undefined;
+
 function carve(d: Device, radius: number, B: Batch) {
   const line = d.type === DEVICE.lineglyph;
   const dx = d.x2 - d.x, dy = d.y2 - d.y;
@@ -231,48 +270,30 @@ function carve(d: Device, radius: number, B: Batch) {
     const x = d.x + u * axis.x - v * axis.y, y = d.y + u * axis.y + v * axis.x;
     position.setXYZ(i, x, B.ground(x, y) + .003, y);
   }
-  const cuts = engraving(d.lead, length * 50 / scale);
-  // Sample the green channel inside the grooves once, including the drag rails.
-  const canvas = cuts.image as HTMLCanvasElement;
-  const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+  const { cuts, samples } = cachedEngraving(d.lead, length * 50 / scale);
   const roots: V3[] = [];
-  for (let j = 5; j < canvas.height; j += 11) {
-    for (let i = 5; i < canvas.width; i += 11) {
-      if (pixels[4 * (j * canvas.width + i) + 1] < 118) continue;
-      const u = ((i + .5) / canvas.width - .5) * size.x * scale + length / 2;
-      const v = ((j + .5) / canvas.height - .5) * size.y * scale;
-      const x = d.x + u * axis.x - v * axis.y, y = d.y + u * axis.y + v * axis.x;
-      roots.push([x, NaN, y]);
-    }
+  for (const [su, sv] of samples) {
+    const u = su * size.x * scale + length / 2;
+    const v = sv * size.y * scale;
+    const x = d.x + u * axis.x - v * axis.y, y = d.y + u * axis.y + v * axis.x;
+    roots.push([x, NaN, y]);
   }
-  const material = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
-    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    uniforms: {
-      axis: { value: axis }, size: { value: size }, cuts: { value: cuts },
-      hue: { value: new THREE.Color(hues[d.lead] ?? 0xd400ff) },
-      element: { value: d.lead },
-      age: { value: 0 }, alpha: { value: 0 }, power: { value: 0 },
-      seed: { value: d.slot * 2.4 },
-      charge: { value: 1 }, flare: { value: 0 },
-    },
-    vertexShader: `
-      varying vec2 st;
-      varying vec3 world;
-      void main(){
-        st=uv;
-        world=(modelMatrix*vec4(position,1.)).xyz;
-        gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
-      }`,
-    fragmentShader: carvingShader,
-  });
+  const material = carvingTemplate.clone();
+  material.uniforms = {
+    axis: { value: axis }, size: { value: size }, cuts: { value: cuts },
+    hue: { value: new THREE.Color(hues[d.lead] ?? 0xd400ff) },
+    element: { value: d.lead },
+    age: { value: 0 }, alpha: { value: 0 }, power: { value: 0 },
+    seed: { value: d.slot * 2.4 },
+    charge: { value: 1 }, flare: { value: 0 },
+  };
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'sigil.carving';
+  if (!programOwner) mesh.onAfterRender = () => { programOwner ??= material; };
   return { mesh, radius, roots, dispose() {
     mesh.removeFromParent();
     geometry.dispose();
-    material.dispose();
-    cuts.dispose();
+    if (material !== programOwner) material.dispose();
   } };
 }
 

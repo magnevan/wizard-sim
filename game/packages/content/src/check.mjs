@@ -218,10 +218,9 @@ export function runCheck({ project = undefined, genOut = GEN_OUT } = {}) {
   for (const id of SIM.rooms) if (!rooms.some((r) => r.id === id)) errors.push(`no level for the room "${id}" (the game's code names it)`);
   for (const room of rooms) checkRoom(room, errors);
   checkAssets(loadProps(), errors);
-  const source = emitModule(rooms);
   for (const p of staleFiles(rooms, genOut)) errors.push(`${p} is stale: run \`npm run content:build\``);
   const warnings = errors.length ? [] : senseLintAll(loaded, rooms, sceneIds);
   // a scene-made room is its scene's own: there is no second map for it to disagree with
   if (!errors.length) { const ag = agreementAll(rooms.filter((r) => !sceneIds.has(r.id))); errors.push(...ag.errors); warnings.push(...ag.warnings); }
-  return { errors, warnings, rooms, source };
+  return { errors, warnings, rooms, source: emitModule(rooms) };
 }

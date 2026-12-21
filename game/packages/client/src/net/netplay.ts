@@ -120,6 +120,7 @@ export class NetPlay {
   private debugTimer = 0;
   /** The match whose room layout is being fetched before it begins (begin). */
   private beginning = '';
+  private beginSeq = 0;
   private lastFlush = 0;
   private joinedPlayers: string[] = [];
   message = '';
@@ -227,6 +228,7 @@ export class NetPlay {
   }
 
   leave(): void {
+    this.beginSeq++; this.beginning = '';
     this.sayBye();
     this.restoreOwnTuning();
     clearInterval(this.hostTimer);
@@ -340,13 +342,21 @@ export class NetPlay {
   }
 
   private begin(m: StartMsg): void {
+    const seq = ++this.beginSeq; // a later begin, or leaving, cancels one still waiting for its layout
     // the room's layout is its own chunk: a first visit waits for it, then the match starts as usual
     if (!roomLoaded(roomOf(m.room))) {
-      if (this.beginning === m.match) return; // the start message repeats while the layout is on its way
+      if (this.beginning === m.match) { this.beginSeq--; return; } // the start message repeats while the layout is on its way
       this.beginning = m.match;
-      void loadRoom(roomOf(m.room)).then(() => { this.beginning = ''; this.begin(m); });
+      void loadRoom(roomOf(m.room)).then(
+        () => { if (seq === this.beginSeq) { this.beginning = ''; this.beginNow(m); } },
+        () => { if (seq === this.beginSeq) { this.beginning = ''; this.message = 'That room could not be loaded.'; this.render(); } },
+      );
       return;
     }
+    this.beginNow(m);
+  }
+
+  private beginNow(m: StartMsg): void {
     // The host's tuning, before the world is made (spawn-time numbers read it).
     this.tunes = [{ n: 0, at: 0, map: m.tuning ?? {} }]; this.tuneOn = -1;
     this.applyTuning(0);

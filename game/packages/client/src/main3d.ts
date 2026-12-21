@@ -215,6 +215,8 @@ async function boot(): Promise<void> {
 
   /** A campaign area the party walks out of (Mode.leaveTo: the court's gates) hands over to the next, once. */
   let leaving = false;
+  /** The latest scenario switch waiting for its room's layout: an earlier one that finishes loading later is dropped. */
+  let switchSeq = 0;
   const checkLeave = () => {
     const to = world.mode.leaveTo?.(world);
     if (!to || leaving || headless) return;
@@ -225,7 +227,15 @@ async function boot(): Promise<void> {
   /** Go to another scenario (the Esc menu). The view loads the new room's scene; a room without one plays on the last. */
   const switchScenario = (s: Scenario, checkpoint?: string, from?: PartyState) => {
     // a room's layout is its own chunk: fetched on first visit, then the switch goes ahead at once
-    if (!roomLoaded(s.room as Room)) { void loadRoom(s.room as Room).then(() => switchScenario(s, checkpoint, from)); return; }
+    if (!roomLoaded(s.room as Room)) {
+      const seq = ++switchSeq, party = s.kind === 'campaign' ? from ?? partyOf(world) : undefined; // the party as it is now
+      void loadRoom(s.room as Room).then(
+        () => { if (seq === switchSeq) switchScenario(s, checkpoint, party); },
+        () => { if (seq === switchSeq) { leaving = false; flashNote('That room could not be loaded.'); } },
+      );
+      return;
+    }
+    switchSeq++;
     leaving = false;
     // a recording is of one room: leaving it saves what there is
     const rec = stopRecording();

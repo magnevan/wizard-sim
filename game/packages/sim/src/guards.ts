@@ -37,7 +37,7 @@ import { EL, N_EL, cancelOpposed, formOf } from './elements';
 import { cellAt, floorDisc, touchFloor } from './surfaces';
 import { hit, hitOpts, type Payload } from './payload';
 import { spawnZone } from './zones';
-import { zap } from './effects';
+import { jumpTarget, zap } from './effects';
 import { inCone, len } from './geom';
 import { addChill, addKnock, applyHit, ignite } from './hit';
 import { cosTurns, sinTurns } from './trig';
@@ -67,7 +67,7 @@ const RES_TABLE: readonly (readonly number[])[] = [
 ];
 /** The guard an element leads to, and the resistance column that is "its own" (-1: Water and Life deal no damage). */
 const GUARD_OF: Record<number, number> = { [EL.earth]: GUARD.bulwark, [EL.fire]: GUARD.ember, [EL.cold]: GUARD.rime, [EL.ice]: GUARD.spike, [EL.lightning]: GUARD.spark, [EL.water]: GUARD.tide, [EL.arcane]: GUARD.prism, [EL.life]: GUARD.leaf };
-const OWN_COL: Record<number, number> = { [EL.earth]: RES.physical, [EL.fire]: RES.fire, [EL.cold]: RES.cold, [EL.ice]: RES.cold, [EL.lightning]: RES.lightning, [EL.arcane]: RES.arcane };
+const OWN_COL: Record<number, number> = { [EL.earth]: RES.physical, [EL.fire]: RES.fire, [EL.cold]: RES.cold, [EL.ice]: RES.physical, [EL.lightning]: RES.lightning, [EL.arcane]: RES.arcane };
 /** A guard's colour element (the view, events). */
 export const GUARD_EL: readonly number[] = [0, EL.earth, EL.shield, EL.fire, EL.cold, EL.lightning, EL.water, EL.arcane, EL.life, EL.ice];
 
@@ -126,10 +126,14 @@ export function wardGeneral(w: World, seat: number): boolean {
   return true;
 }
 
-/** The resistance points seat `seat`'s ward gives against element `id`: wardPerRune a rune of it (Cold and Ice are one family). */
+/**
+ * The resistance points seat `seat`'s ward gives against element `id`: wardPerRune a rune of it. Cold's chill and an Ice coat
+ * are one family against Cold; Ice's impact is matter, which only an Ice coat meets (a Cold coat refuses its chill, not its stab).
+ * why: code/2026-12-21-water-states
+ */
 export function wardPoints(w: World, seat: number, id: number): number {
   const e = w.seats.wardEls, at = seat * N_EL;
-  const n = id === EL.cold || id === EL.ice ? Math.max(e[at + EL.cold - 1], e[at + EL.ice - 1]) : e[at + id - 1];
+  const n = id === EL.cold ? Math.max(e[at + EL.cold - 1], e[at + EL.ice - 1]) : e[at + id - 1];
   return n * STRUCT.wardPerRune;
 }
 
@@ -355,12 +359,7 @@ function parryEffect(w: World, i: number, src: number, melee: boolean): void {
     case GUARD.spark: { // discharges a chain arc to the nearest enemies, stunning them
       const done: number[] = [i];
       for (let k = 0; k < ARMS.dischargeJumps; k++) {
-        let best = -1, bd = ARMS.dischargeRange;
-        for (let j = 0; j < b.kind.length; j++) {
-          if (!alive(w, j) || done.includes(j) || b.team[j] === b.team[i]) continue;
-          const d = len(b.x[j] - b.x[i], b.y[j] - b.y[i]) - b.r[j];
-          if (d < bd) { bd = d; best = j; }
-        }
+        const best = jumpTarget(w, b.x[i], b.y[i], ARMS.dischargeRange, done, b.team[i], false, -1);
         if (best < 0) break;
         zap(w, i, best, one(EL.lightning), ARMS.dischargePower);
         done.push(best);

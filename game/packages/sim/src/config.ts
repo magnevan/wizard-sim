@@ -189,7 +189,19 @@ export const COMBAT = {
 };
 
 /** How long floor surfaces last, in seconds. */
-export const SURFACE = { water: 20, ice: 16, fire: 12, /** frost damage a second that ice does to whoever stands on it (chill only) */ iceChill: 8 };
+export const SURFACE = {
+  water: 20, ice: 16, fire: 12,
+  /** frost damage a second that ice does to whoever stands on it (chill only) */
+  iceChill: 8,
+  /**
+   * Water's states across casts: a fire floor boiling a puddle leaves a steam cloud of this radius for steamLife s (a bit
+   * under a cast cloud's 8 s: the puddle was only a little water); cold through steam condenses it into a drizzle for
+   * drizzleLife s (a short rain: a quarter less than a cast rain's 7 s, so the cloud you spent is worth less than one you cast).
+   */
+  steamRadius: 2, steamLife: 6, drizzleLife: 5,
+  /** Fire on an ice wall leaves a puddle of this radius where it burns (a wall segment is about this wide). */
+  meltPuddle: 0.9,
+};
 
 export const STATUS = {
   // Durations lean toward Magicka's (it burns 5 s per stack, chills 10 s, freezes 4 s).
@@ -238,6 +250,11 @@ export const STATUS = {
   shatterMult: 2,
   /** Steam (Water + Fire in one spell): it never soaks and its water doesn't douse its own fire; its hits deal steamDamage of what they would, and the burn it lights steamBurn. Fire stays the damage element. */
   steamDamage: 0.8, steamBurn: 0.75,
+  /**
+   * What aims can't see in steam (veil.ts): an enemy that lost sight of its target walks to (and fires at) the spot it last saw
+   * them, and gives up once within veilForget u of it, still blind. 0.9 u: inside a melee reach, so it has plainly checked the spot.
+   */
+  veilForget: 0.9,
 };
 
 export const SHAPES = {
@@ -498,6 +515,8 @@ export const STRUCT = {
   /** All the orbs one orbital cast makes strike this many times its spell between them (Discharge's 1.6); your ring holds at most orbitMax orbs, and holds one Binding. */
   orbitPower: 1.6, orbitMax: 4, // what one full cast (Sigil + 4) makes: feeding the ring refills it, it never banks more than a cast could
   auraTime: 12, auraRadius: 2.5,
+  /** The Steam veil (Sigil + Water + Fire on yourself): each half second a scalding hit on enemies in auraRadius, at this scale per Steam rune: as hard as Fire's aura burn (burnAura 3 over 1.5 s), but the Water's soak is gone. */
+  steamAura: 0.25,
   /**
    * Damaging auras (Fire, Spike, Lightning) hit friends too, within this share of auraRadius (1.25 u: a partner at your shoulder
    * is caught, one two steps off is clear). Chilling, soaking, shoving and healing auras are unchanged. A first pass.

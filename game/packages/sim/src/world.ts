@@ -96,6 +96,8 @@ export interface Bodies {
   arch: Uint8Array;
   /** AI state (AI), ticks in it, the body it is after, and where its attack is locked. */
   ai: Uint8Array; aiT: Int32Array; target: Int16Array; lockX: Float64Array; lockY: Float64Array;
+  /** Who an enemy last saw and where (veil.ts): steam hides a target, and it goes where it last saw them. seenT -1: nobody. */
+  seenT: Int16Array; seenX: Float64Array; seenY: Float64Array;
   /** Grabber: who it holds, and its hp when it grabbed (enough damage breaks the hold). Victims: who holds them. */
   holding: Int16Array; grabHp: Float64Array; heldBy: Int16Array;
   /** Brute: where its slam's shockwave starts (its fists). Victims: the brute and strike tick of the last shockwave that hit them (once each). */
@@ -597,7 +599,7 @@ function bodies(n: number): Bodies {
     kind: u8(n), team: u8(n), x: f64(n), y: f64(n), vx: f64(n), vy: f64(n), kx: f64(n), ky: f64(n), r: f64(n),
     hp: f64(n), maxHp: f64(n), face: f64(n),
     burnPool: f64(n), wet: i32(n), burn: i32(n), frozen: i32(n), stun: i32(n), down: i32(n), bless: f64(n * 5), blessT: i32(n), chill: f64(n), soak: f64(n), lastHit: i32(n),
-    arch: u8(n), ai: u8(n), aiT: i32(n), target: new Int16Array(n), lockX: f64(n), lockY: f64(n),
+    arch: u8(n), ai: u8(n), aiT: i32(n), target: new Int16Array(n), lockX: f64(n), lockY: f64(n), seenT: new Int16Array(n).fill(-1), seenX: f64(n), seenY: f64(n),
     holding: new Int16Array(n).fill(-1), grabHp: f64(n), heldBy: new Int16Array(n).fill(-1),
     slamX: f64(n), slamY: f64(n), slamBy: new Int16Array(n).fill(-1), slamAt: i32(n),
     dmgMult: f64(n).fill(1), speedMult: f64(n).fill(1), downed: u8(n), burnSrc: new Int16Array(n).fill(-1), lastEl: u8(n), lastDX: f64(n), lastDY: f64(n), lastMix: u8(n), lastKind: u8(n), grp: new Int8Array(n).fill(-1),
@@ -790,7 +792,7 @@ export function spawnBody(w: World, slot: number, kind: number, team: number, x:
   b.kind[i] = kind; b.team[i] = team; b.x[i] = x; b.y[i] = y; b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0;
   b.r[i] = r; b.hp[i] = b.maxHp[i] = hp; b.face[i] = 0;
   b.wet[i] = b.burn[i] = b.frozen[i] = b.stun[i] = b.down[i] = b.blessT[i] = 0; b.bless.fill(0, i * 5, i * 5 + 5); b.chill[i] = 0; b.lastHit[i] = 0;
-  b.arch[i] = 0; b.ai[i] = 0; b.aiT[i] = 0; b.target[i] = -1; b.holding[i] = -1; b.heldBy[i] = -1; b.grabHp[i] = 0; b.slamBy[i] = -1;
+  b.arch[i] = 0; b.ai[i] = 0; b.aiT[i] = 0; b.target[i] = -1; b.seenT[i] = -1; b.holding[i] = -1; b.heldBy[i] = -1; b.grabHp[i] = 0; b.slamBy[i] = -1;
   b.dmgMult[i] = 1; b.speedMult[i] = 1; b.downed[i] = 0; b.root[i] = 0; b.grp[i] = -1;
   for (let g = 0; g < w.dir.body.length; g++) if (w.dir.body[g] === i) w.dir.body[g] = -1; // a director's order named the slot's last body
   w.mode.onSpawn?.(w, i); // a reused slot drops what the mode knew of its last body (a yard tag, a battery lane)

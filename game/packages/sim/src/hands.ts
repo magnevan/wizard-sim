@@ -26,7 +26,7 @@ import { ARMS, RHYTHM, SIPHON, STATUS, STRUCT, T } from './config';
 import { EL, N_EL, queueFromCounts, weaponKey } from './elements';
 import { heldBlow } from './blows';
 import { hit, hitOpts, payloadOf } from './payload';
-import { nearest, zap } from './effects';
+import { jumpTarget, zap } from './effects';
 import { spawnMissile } from './missiles';
 import { spawnZone } from './zones';
 import { inCone, len } from './geom';
@@ -174,7 +174,7 @@ function lash(w: World, i: number, face: number, k: number): void {
   for (let g = 0; g < MAX_SEATS; g++) if (grounded(w, g)) visited.push(g);
   let cur = first;
   for (let n = 0; n < ARMS.lashJumps; n++) {
-    const next = nearest(w, b.x[cur], b.y[cur], ARMS.lashJump * (1 + 0.5 * soakOf(w, cur)), visited, 0);
+    const next = jumpTarget(w, b.x[cur], b.y[cur], ARMS.lashJump * (1 + 0.5 * soakOf(w, cur)), visited, 0);
     if (next < 0) break;
     zap(w, cur, next, p, k * 0.6);
     visited.push(next);

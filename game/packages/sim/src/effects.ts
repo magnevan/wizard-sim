@@ -20,7 +20,7 @@ import { cellAt, floorDisc, surfAt, touchFloor } from './surfaces';
 import { blowOf, weaponBlow } from './blows';
 import { spawnMissile, withCoat } from './missiles';
 import { arcRadius, shotHash, streamAimD, streamLane, streamLaneOf } from './stream-lanes';
-import { spawnZone } from './zones';
+import { coolSteam, coolSteamAlong, spawnZone } from './zones';
 
 /**
  * How wide a placed spell lands, world units, by its shape and its lead's runes (and Survive's Lingering). The client's
@@ -69,6 +69,7 @@ export function disc(w: World, p: Payload, src: number, x: number, y: number, r:
   }
   const arc = disruptOf(p.counts, p.at, scale);
   if (arc > 0 && !p.heal) disruptDevices(w, src, x, y, r, arc); // an Arcane burst strips the devices it catches
+  if (!p.heal && (p.counts[p.at * N_EL + EL.cold - 1] || p.counts[p.at * N_EL + EL.ice - 1])) coolSteam(w, x, y, r); // Cold through steam: drizzle
 }
 
 /** An Ice-led ring or burst carrying Cold or Water marks each body it strikes for the view, which draws that extra's
@@ -256,7 +257,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
           if (c >= 0 && w.surf.kind[c] === SURF.water) touchFloor(w, c, EL.cold, longer);
         }
       }
-      else for (const el of [EL.water, EL.cold, EL.fire]) if (spec.counts[el - 1]) floorDisc(w, tx, ty, r, el, longer, spec.counts[EL.fire - 1]); // a fire floor burns by its Fire
+      else for (const el of [EL.water, EL.cold, EL.fire]) if (spec.counts[el - 1]) floorDisc(w, tx, ty, r, el, longer, spec.counts[EL.fire - 1], src); // a fire floor burns by its Fire
       // Rain: Water Place keeps falling for a while.
       if (spec.form === EL.water && !spec.scald && !spec.freeze) spawnZone(w, ZONE.rain, src, p, tx, ty, r, Math.round(T(SHAPES.rainLife + SHAPES.rainPerRune * (n - 1)) * lingerLife(w, src)), 0);
       disc(w, p, src, tx, ty, r, 0.5 * k, -1);
@@ -364,6 +365,28 @@ export function nearest(w: World, x: number, y: number, r: number, skip: readonl
   return best;
 }
 
+/**
+ * The body a Lightning jump goes to: the wettest within `r` of (x, y) (edge to edge), then the nearest. Skips `skip` and
+ * grounded bodies; with `team`, `side` 0 takes only hurt bodies of that team (Chain heal), 1 its living, standing
+ * friends and -1 its foes; with `sight`, needs a clear line. One picker for every jump: chain, fork, beam, lash, aura.
+ * why: code/2026-12-21-lightning-d
+ */
+export function jumpTarget(w: World, x: number, y: number, r: number, skip: readonly number[], team: number, sight = false, side = 0): number {
+  const b = w.bodies;
+  let best = -1, bw = -1, bd = r;
+  for (let i = 0; i < b.kind.length; i++) {
+    if (!alive(w, i) || skip.includes(i) || grounded(w, i)) continue;
+    if (team) {
+      if (side === 0 ? b.team[i] !== team || b.hp[i] >= b.maxHp[i] : side > 0 ? b.team[i] !== team || b.downed[i] : b.team[i] === team) continue;
+    }
+    const d = len(b.x[i] - x, b.y[i] - y) - b.r[i];
+    if (d >= r) continue;
+    const wet = soakOf(w, i);
+    if ((wet > bw || (wet === bw && d < bd)) && (!sight || clearLine(w, x, y, b.x[i], b.y[i]))) { best = i; bw = wet; bd = d; }
+  }
+  return best;
+}
+
 /** No rock or barrier on the straight line between two points. */
 function clearLine(w: World, ax: number, ay: number, bx: number, by: number): boolean {
   const d = len(bx - ax, by - ay);
@@ -393,7 +416,7 @@ export function chain(w: World, src: number, spec: SpellSpec, face: number, scal
   zap(w, src, first, p, scale);
   let cur = first;
   for (let j = 0; j < jumps; j++) {
-    const next = nearest(w, b.x[cur], b.y[cur], SHAPES.arcJump * (1 + 0.5 * soakOf(w, cur)), visited, team, true); // further through the soaked
+    const next = jumpTarget(w, b.x[cur], b.y[cur], SHAPES.arcJump * (1 + 0.5 * soakOf(w, cur)), visited, team, true); // further through the soaked
     if (next < 0) break;
     zap(w, cur, next, p, scale * 0.8);
     visited.push(next);
@@ -423,7 +446,7 @@ function fork(w: World, src: number, spec: SpellSpec, face: number, reach: numbe
   }
   for (const t of firsts) zap(w, src, t, p, k * SHAPES.forkPower);
   for (const t of firsts) {
-    const next = nearest(w, b.x[t], b.y[t], SHAPES.arcJump * (1 + 0.5 * soakOf(w, t)), hitList, 0, true);
+    const next = jumpTarget(w, b.x[t], b.y[t], SHAPES.arcJump * (1 + 0.5 * soakOf(w, t)), hitList, 0, true);
     if (next < 0) continue;
     zap(w, t, next, p, k * SHAPES.forkJump);
     hitList.push(next);
@@ -447,6 +470,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
   const rate = COMBAT.channelRate * DT;
   const t = from ? from.t : s.chanTicks[src];
   setHitKind(HIT_KIND.channel);
+  const cools = !spec.heal && (spec.counts[EL.cold - 1] > 0 || spec.counts[EL.ice - 1] > 0); // Cold through steam condenses it
   const setEnd = (ex: number, ey: number) => { if (from) from.end(ex, ey); else { s.chanEndX[src] = ex; s.chanEndY[src] = ey; } };
   if (spec.shape === 'beam') {
     let reach = SHAPES.beamRange, target = -1;
@@ -459,6 +483,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     const [wallD, wk] = clipRay(w, x, y, dx, dy, reach, b.team[src]);
     if (wk >= 0) { reach = wallD; target = -1; batterWall(w, wk, wallDamage(w, wk, spec.counts, 0, rate), spec.counts[EL.fire - 1], x + dx * wallD, y + dy * wallD, disruptOf(spec.counts, 0, rate), src, magicOf(spec.counts, 0, rate)); }
     setEnd(x + dx * reach, y + dy * reach);
+    if (cools) coolSteamAlong(w, x, y, dx, dy, reach);
     const pc = spec.heal ? p : withCoat(w, p, fieldAlong(w, x, y, dx, dy, reach, b.team[src])[1]); // your coated field lends the beam its elements
     if (target >= 0) {
       const dealt = hit(w, target, pc, hitOpts(pc, src, rate * (spec.heal ? SHAPES.lifeBeamPower : 1), dx, dy, COMBAT.channelStatus * DT, true), false);
@@ -467,7 +492,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
       // why: design/2026-12-10-beam-lightning-chains
       if (t % Math.max(1, T(SHAPES.beamModEvery)) === 0) {
         if (spec.mod === 'burst') disc(w, p, src, b.x[target], b.y[target], SHAPES.burstRadius, SHAPES.beamModPower, src);
-        else if (spec.mod === 'chain') { const n2 = nearest(w, b.x[target], b.y[target], SHAPES.arcJump, [target, src], 0, true); if (n2 >= 0) zap(w, target, n2, p, SHAPES.beamModPower, src); }
+        else if (spec.mod === 'chain') { const n2 = jumpTarget(w, b.x[target], b.y[target], SHAPES.arcJump, [target, src], 0, true); if (n2 >= 0) zap(w, target, n2, p, SHAPES.beamModPower, src); }
       }
     }
     return;
@@ -478,6 +503,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     const [wallD, wk] = clipRay(w, x, y, dx, dy, range, b.team[src]);
     if (wk >= 0 && !spec.heal) batterWall(w, wk, wallDamage(w, wk, spec.counts, 0, rate), spec.counts[EL.fire - 1], x + dx * wallD, y + dy * wallD, disruptOf(spec.counts, 0, rate), src, magicOf(spec.counts, 0, rate));
     setEnd(x + dx * wallD, y + dy * wallD);
+    if (cools) coolSteamAlong(w, x, y, dx, dy, wallD);
     const [fd, fk] = spec.heal ? [0, -1] : fieldAlong(w, x, y, dx, dy, wallD, b.team[src]), pc = withCoat(w, p, fk); // beyond your coated field, the spray carries its elements
     // Falloff (combat.sprayFalloff): the nearest body takes it all, each one behind takes a share less.
     const inside: number[] = [];

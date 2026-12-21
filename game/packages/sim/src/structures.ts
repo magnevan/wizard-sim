@@ -21,7 +21,7 @@
 import { compile, WALL, solidWall, type SpellSpec } from './compile';
 import { CASTING, DAMAGE, DISRUPT, PERKS, RHYTHM, SHAPES, STATUS, STRUCT, T } from './config';
 import { EL, KEYED_EL, N_EL, formOf, poolCost, queueFromCounts, slotHolds } from './elements';
-import { burstEvent, channelTick, fireSpell, nearest, oneShotBlast } from './effects';
+import { burstEvent, channelTick, fireSpell, jumpTarget, nearest, oneShotBlast } from './effects';
 import { heldBlow } from './blows';
 import { hit, hitOpts, payloadOf, stored } from './payload';
 import { len } from './geom';
@@ -30,7 +30,7 @@ import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { coatRunes, drainShield, heldBindings, energyLoad, segDist, stoneCasts } from './walls';
 import { coatBite } from './wallblow';
 import { dropWard, holdsMagic, opened } from './held';
-import { conjureGuard, grounded } from './guards';
+import { conjureGuard } from './guards';
 import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, TERRAIN, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, type World } from './world';
 
 /** The spell minus its form element: what a Sigil device carries, or what a Shield structure is coated in. */
@@ -45,6 +45,8 @@ function restCounts(spec: SpellSpec): Uint8Array {
 /** One Ice rune, as a hit: the Spike aura's stab. */
 const SPIKE = payloadOf(compile(['ice'], 'place'));
 const SHOCK = payloadOf(compile(['lightning'], 'force'));
+/** One Steam rune (a Water and a Fire), as a hit: the Steam veil's scald. */
+const STEAM = payloadOf(compile(['water', 'fire'], 'place'));
 /** One Arcane rune, as a hit: a charged wall's burst is its stored magic as that rune's damage times a scale. */
 const ARCANE = payloadOf(compile(['arcane'], 'place'));
 const ARCANE_RUNE = new Uint8Array(N_EL).fill(0, 0, N_EL);
@@ -594,6 +596,7 @@ export function tickStructures(w: World): void {
     const cold = els[i * N_EL + EL.cold - 1], ice = els[i * N_EL + EL.ice - 1];
     const life = els[i * N_EL + EL.life - 1], earth = els[i * N_EL + EL.earth - 1];
     const shock = els[i * N_EL + EL.lightning - 1];
+    const steam = Math.min(fire, water); // the Steam veil: Water and Fire together scald and hide, instead of soaking and burning (why: code/2026-12-21-water-states)
     if (shock) shockAura(w, i, shock);
     for (let t = 0; t < b.kind.length; t++) {
       if (!alive(w, t)) continue;
@@ -607,16 +610,17 @@ export function tickStructures(w: World): void {
         if (h > 0) { b.hp[t] += h; w.events.push({ tick: w.clock[0], kind: 'heal', who: t, src: i, x: b.x[t], y: b.y[t], amount: h, look: EL.life }); }
       }
       if (t === i) continue;
-      if (harms && fire && (foe || !shapes(w, i))) ignite(w, t, STATUS.burnAura * fire, i, T(1.5)); // each half second: burning at 6 a second a Fire rune while you stay close
+      if (steam && foe) hit(w, t, STEAM, hitOpts(STEAM, i, STRUCT.steamAura * steam, (b.x[t] - b.x[i]) / (d || 1), (b.y[t] - b.y[i]) / (d || 1)));
+      if (harms && fire > steam && (foe || !shapes(w, i))) ignite(w, t, STATUS.burnAura * (fire - steam), i, T(1.5)); // each half second: burning at 6 a second a Fire rune while you stay close
       if (foe && cold) {
         addChill(w, t, 2.5 * cold);
         if (!water) tryFreeze(w, t); // Cold on the wet, as in hit.ts; a Mist + Frost aura can't do both
       }
       if (harms && ice) spikeStab(w, i, t, ice, water);
       if (foe) {
-        if (water) addSoak(w, t, STATUS.soakPerRune * 0.5 * water); // the mist soaks by its Water, each half second
+        if (water > steam) addSoak(w, t, STATUS.soakPerRune * 0.5 * (water - steam)); // the mist soaks by its Water, each half second
         if (earth && d < b.r[t] + b.r[i] + 0.3) { const ux = (b.x[t] - b.x[i]) / (d || 1), uy = (b.y[t] - b.y[i]) / (d || 1); addKnock(w, t, ux, uy, 6 * earth); }
-      } else if (water) b.burn[t] = 0; // the mist douses burning allies
+      } else if (water > steam) b.burn[t] = 0; // the mist douses burning allies
     }
   }
 }
@@ -640,13 +644,7 @@ function shockAura(w: World, i: number, n: number): void {
   const b = w.bodies;
   for (const friend of [false, true]) {
     const reach = friend ? STRUCT.auraRadius * STRUCT.auraFriendShare : STRUCT.auraRadius;
-    let best = -1, bw = -1, bd = Infinity;
-    for (let t = 0; t < b.kind.length; t++) {
-      if (!alive(w, t) || t === i || (b.team[t] === b.team[i]) !== friend || grounded(w, t) || (friend && b.downed[t])) continue;
-      const d = len(b.x[t] - b.x[i], b.y[t] - b.y[i]);
-      if (d > reach + b.r[t]) continue;
-      if (b.wet[t] > bw || (b.wet[t] === bw && d < bd)) { best = t; bw = b.wet[t]; bd = d; }
-    }
+    const best = jumpTarget(w, b.x[i], b.y[i], reach, [i], b.team[i], false, friend ? 1 : -1);
     if (best < 0) continue;
     const dx = b.x[best] - b.x[i], dy = b.y[best] - b.y[i], d = len(dx, dy);
     w.events.push({ tick: w.clock[0], kind: 'zap', who: i, x: b.x[i], y: b.y[i], x2: b.x[best], y2: b.y[best], look: EL.lightning, text: 'aura' });

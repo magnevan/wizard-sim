@@ -84,6 +84,7 @@ export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new S
     inner.add(out);
   }
   g.userData.fadeLinks = rangeLinks(plans);
+  g.userData.fadeWall = plans.map((p) => p.top - p.base);   // each volume's wall height (u): the fade takes its outline levels as shares of it, not of a box a spire stretches
   return g;
 }
 

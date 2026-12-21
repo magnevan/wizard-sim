@@ -153,7 +153,7 @@ const GATE = 1;
 /** How far (u) a corner may stand outside its volume's wall outline and still count as the wall's. */
 const OUTSIDE = 0.05;
 /**
- * Where a volume's wall outline may be taken, as shares of its height: above the plinth and steps, below the eaves. The
+ * Where a volume's wall outline may be taken, as shares of its wall height (its box when unknown; a spire stretches the box): above the plinth and steps, below the eaves. The
  * smallest section wins, so a string course, sill or hood that juts out at one of them doesn't widen the wall.
  */
 const LEVELS = [0.22, 0.3, 0.38, 0.46];
@@ -176,10 +176,11 @@ function hull(pts: [number, number][]): [number, number][] {
  */
 function volumesOf(obj: THREE.Object3D): Vols | null {
   const boxes: THREE.Box3[] = [], gates: THREE.Box3[] = [], meshes: THREE.Mesh[] = [], p = new THREE.Vector3();
-  let links: number[][] = [];
+  let links: number[][] = [], wall: number[] = [];
   obj.updateWorldMatrix(true, true);
   obj.traverse((x) => {
     if (x.userData.fadeLinks) links = x.userData.fadeLinks;
+    if (x.userData.fadeWall) wall = x.userData.fadeWall;
     const m = x as THREE.Mesh;
     if (m.isMesh && m.geometry.getAttribute('fadeVol')) meshes.push(m);
   });
@@ -207,7 +208,8 @@ function volumesOf(obj: THREE.Object3D): Vols | null {
       const lo = Math.min(w[corner[k] * 3 + 1], w[corner[k + 1] * 3 + 1], w[corner[k + 2] * 3 + 1]);
       const hi = Math.max(w[corner[k] * 3 + 1], w[corner[k + 1] * 3 + 1], w[corner[k + 2] * 3 + 1]);
       for (let li = 0; li < LEVELS.length; li++) {
-        const y = b.min.y + LEVELS[li] * (b.max.y - b.min.y);
+        const h = wall[v] > 0 ? Math.min(wall[v], b.max.y - b.min.y) : b.max.y - b.min.y;
+        const y = b.min.y + LEVELS[li] * h;
         if (y < lo || y > hi) continue;
         for (let e = 0; e < 3; e++) {
           const a = corner[k + e] * 3, c = corner[k + (e + 1) % 3] * 3, ay = w[a + 1], cy = w[c + 1];

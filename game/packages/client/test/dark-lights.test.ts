@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { skipDark } from '../src/lab/dark-lights';
+import { skipDark } from '../src/world/dark-lights';
 
 describe('dark point lights', () => {
   it("are skipped in three's point light loop, and only there", () => {

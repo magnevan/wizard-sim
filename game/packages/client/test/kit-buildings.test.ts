@@ -1,18 +1,18 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import type { Inst, KitData } from '../src/lab/kit-render';
-import { volumeGroup } from '../src/lab/building/mesh';
-import type { Building } from '../src/lab/building/model';
-import * as place from '../src/lab/building/place';
+import type { Inst, KitData } from '../src/world/kit-render';
+import { volumeGroup } from '../src/world/building/mesh';
+import type { Building } from '../src/world/building/model';
+import * as place from '../src/world/building/place';
 import { landingsOf, useBuildings } from '../src/view3d/kit-buildings';
-import yard from '../src/lab/kit-buildings.json';
+import yard from '../src/world/kit-buildings.json';
 
 // The game's building maker (view3d/kit-buildings.ts) without a browser: kit-render only hands over the maker, and the
 // buildings are built in plain materials without the ground's shade (a canvas picture).
 const made = vi.hoisted(() => ({ maker: null as ((it: Inst) => THREE.Group | null) | null }));
-vi.mock('../src/lab/kit-render', () => ({ setPieceMaker: (_cls: string, make: (it: Inst) => THREE.Group | null) => { made.maker = make; } }));
-vi.mock('../src/lab/building/place', async (original) => {
-  const real = await original<typeof import('../src/lab/building/place')>();
+vi.mock('../src/world/kit-render', () => ({ setPieceMaker: (_cls: string, make: (it: Inst) => THREE.Group | null) => { made.maker = make; } }));
+vi.mock('../src/world/building/place', async (original) => {
+  const real = await original<typeof import('../src/world/building/place')>();
   const names = ['wall', 'roof', 'trim', 'gold', 'glass', 'frame', 'door', 'plaque', 'keystone', 'doorArt', 'capital', 'frieze', 'emblem'];
   return {
     ...real,

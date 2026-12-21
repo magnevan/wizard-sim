@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import * as fs from 'fs';
 import * as THREE from 'three';
-import { buildingTufts, clearFeet, contactFilm, feetOf, hull } from '../src/lab/kit-contact';
-import { setKitPieces, standsOnFloor, type KitData } from '../src/lab/kit-render';
-import { groundSolids } from '../src/lab/building/contact';
-import type { Building } from '../src/lab/building/model';
+import { buildingTufts, clearFeet, contactFilm, feetOf, hull } from '../src/world/kit-contact';
+import { setKitPieces, standsOnFloor, type KitData } from '../src/world/kit-render';
+import { groundSolids } from '../src/world/building/contact';
+import type { Building } from '../src/world/building/model';
 
 const M = 1 / 0.6;
 const mat = new THREE.MeshStandardMaterial();
@@ -92,7 +92,7 @@ describe('contact at the foot', () => {
 describe('contact by rule on the shipped scenes', () => {
   const kit = JSON.parse(fs.readFileSync(new URL('../../../../tools/kit/kit.json', import.meta.url), 'utf8'));
   setKitPieces(kit.pieces ?? kit);
-  const opening = JSON.parse(fs.readFileSync(new URL('../src/lab/kit-opening.json', import.meta.url), 'utf8')) as KitData;
+  const opening = JSON.parse(fs.readFileSync(new URL('../src/world/kit-opening.json', import.meta.url), 'utf8')) as KitData;
   test('in the opening, what stands on the floor gets a foot, and plants in the ground, pictures and trees do not', () => {
     const standing = new Set(opening.instances.filter(standsOnFloor).map((it) => it.p));
     for (const p of ['setpiece.infirmary-well', 'setpiece.infirmary-tent-shell', 'dress.cot', 'dress.planter-trough', 'setpiece.topiary', 'dress.garth-sundial', 'vignette.lamp']) if (opening.instances.some((it) => it.p === p)) expect(standing, p).toContain(p);

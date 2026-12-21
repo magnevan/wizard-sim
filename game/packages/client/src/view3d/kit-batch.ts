@@ -262,7 +262,7 @@ function eligible(m: THREE.Mesh): boolean {
 
 /** The way the game camera looks (it never turns: camera3d.ts), in the scene's y and z; it has no x. */
 const LOOK_Y = -Math.sin(PITCH), LOOK_Z = -Math.cos(PITCH);
-/** Whether a mesh is a plant's leaf cards (lab/foliage.ts): quads, four vertices at the card's centre and six indices each. */
+/** Whether a mesh is a plant's leaf cards (world/foliage.ts): quads, four vertices at the card's centre and six indices each. */
 const isCards = (m: THREE.Mesh): boolean => !!m.geometry.attributes.aCorner && !!m.geometry.index && m.geometry.index.count > 0 && m.geometry.index.count % 6 === 0;
 
 /** How far down the view each card of a mesh sits (its centre, placed by `m`), in index order. */

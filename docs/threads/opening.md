@@ -41,7 +41,7 @@ The [lotus battery](../decisions/design/2026-12-19-lotus.md) runs in the continu
 - `check:battery` and `check:yard` (pixel-game screenshots of the rooms) were deleted with the pixel game on 2026-11-30; the battery and the yard are sim only until they have 3D scenes.
 - `?at=<checkpoint>` starts the battery part-way, for example `?at=well-failing`.
 - Levels are written by `tools/segments/01-opening/battery-level.py` (the battery) and `python tools/place-plans/build.py <court-d|yard-d|inf-d>` (walk report, level, resolved scene, content build and check in one command; `yard-level.py` is superseded).
-- Kit layouts: `python tools/kit/compile.py <patch-a|patch-b> [out.json]` compiles `tools/kit/layouts/<name>.py` into `game/packages/client/src/lab/kit-<name>.json`, or stops on any error (warnings print); the greybox page is `game/packages/client/kit3d.html` (`?layout=patch-b`), shot with `npm run shot:lab` in `game/`. Meshy pieces are fitted to `kit.json` by `tools/kit/fit.py` (Blender).
+- Kit layouts: `python tools/kit/compile.py <patch-a|patch-b> [out.json]` compiles `tools/kit/layouts/<name>.py` into `game/packages/client/src/world/kit-<name>.json`, or stops on any error (warnings print); the greybox page is `game/packages/client/kit3d.html` (`?layout=patch-b`), shot with `npm run shot:lab` in `game/`. Meshy pieces are fitted to `kit.json` by `tools/kit/fit.py` (Blender).
 - PixelLab and ElevenLabs need the user's sign-off on the description; Codex and Meshy don't.
 - Art comes from painted or generated sources (Codex, Meshy), never drawn in code; the beauty critic follows [the beauty rubric](../campaign/beauty-rubric.md).
 

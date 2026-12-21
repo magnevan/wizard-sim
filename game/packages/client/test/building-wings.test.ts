@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { expand, footings, newFeature } from '../src/lab/building/features';
-import { blank, defaultRoof, pushEdge, wound, type Building, type Pt, type Volume } from '../src/lab/building/model';
-import { wallsAlong, wingRects, wings } from '../src/lab/building/wings';
+import { expand, footings, newFeature } from '../src/world/building/features';
+import { blank, defaultRoof, pushEdge, wound, type Building, type Pt, type Volume } from '../src/world/building/model';
+import { wallsAlong, wingRects, wings } from '../src/world/building/wings';
 
 const L: Pt[] = [[0, 0], [14, 0], [14, 5], [5, 5], [5, 13], [0, 13]];
 const vol = (poly: Pt[], more: Partial<Volume> = {}): Volume => ({ id: 'v', name: 'range', poly, base: 0, top: 8, roof: { ...defaultRoof(), kind: 'gable', axis: 'x', pitch: 45 }, ...more });

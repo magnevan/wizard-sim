@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cliffLips, lipPlan } from '../src/lab/kit-lip';
+import { cliffLips, lipPlan } from '../src/world/kit-lip';
 
 const M = 1 / 0.6, L = 200;
 // a lawn L u long at 2 m, its south edge (y = 20) a cliff face running west to east (the drop on its south)

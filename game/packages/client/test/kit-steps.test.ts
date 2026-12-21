@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import * as fs from 'fs';
-import { contactBand, fitStraights, flightUpper, footTufts, mitres, smoothLine, squareBack, stairProfile, stepFoot, stepLine, stepPlan, stepRunFaces, stepRunParts, STEP, tintOf } from '../src/lab/kit-steps';
-import type { Run } from '../src/lab/kit-masonry';
-import type { WallSeg } from '../src/lab/kit-masonry';
-import type { Pt } from '../src/lab/building/model';
+import { contactBand, fitStraights, flightUpper, footTufts, mitres, smoothLine, squareBack, stairProfile, stepFoot, stepLine, stepPlan, stepRunFaces, stepRunParts, STEP, tintOf } from '../src/world/kit-steps';
+import type { Run } from '../src/world/kit-masonry';
+import type { WallSeg } from '../src/world/kit-masonry';
+import type { Pt } from '../src/world/building/model';
 
 const key = (p: number[]) => p.map((v) => Math.round(v * 1e4)).join(',');
 
@@ -86,7 +86,7 @@ describe('steps as runs', () => {
 
   // every steps run of the scenes the game ships, as the game draws them
   const scenes = ['opening', 'district'].map((sc) => {
-    const d = JSON.parse(fs.readFileSync(new URL(`../src/lab/kit-${sc}.json`, import.meta.url), 'utf8'));
+    const d = JSON.parse(fs.readFileSync(new URL(`../src/world/kit-${sc}.json`, import.meta.url), 'utf8'));
     const segs = d.instances.filter((i: { p: string; x2?: number; low?: number }) => /^(edge|sweep)\.steps/.test(i.p) && i.x2 != null && i.low != null) as WallSeg[];
     return { sc, plan: stepPlan(segs, d.floors) };
   });

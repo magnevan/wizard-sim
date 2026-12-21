@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { blank, defaultRoof, roofAt, type Building, type Pt, type Volume } from '../src/lab/building/model';
-import { coursesOf, DEFAULT_PLINTH, courseRows, newCourse, newPiers, pierTiers, profileOf, roofLift, setLibrary, trim, trimParts } from '../src/lab/building/trim';
+import { blank, defaultRoof, roofAt, type Building, type Pt, type Volume } from '../src/world/building/model';
+import { coursesOf, DEFAULT_PLINTH, courseRows, newCourse, newPiers, pierTiers, profileOf, roofLift, setLibrary, trim, trimParts } from '../src/world/building/trim';
 
 const box = (id: string, x0: number, x1: number): Volume => ({ id, name: id, poly: [[x0, 0], [x1, 0], [x1, 6], [x0, 6]] as Pt[], base: 0, top: 8, roof: defaultRoof() });
 const doc = (...volumes: Volume[]): Building => ({ ...blank('t'), cell: 1, plinth: false, volumes });

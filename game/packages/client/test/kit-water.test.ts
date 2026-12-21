@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flowOf, MAX_D, shoreField } from '../src/lab/kit-water';
+import { flowOf, MAX_D, shoreField } from '../src/world/kit-water';
 
 const decode = (v: number) => (v / 255 - 0.5) * 2 * MAX_D;
 

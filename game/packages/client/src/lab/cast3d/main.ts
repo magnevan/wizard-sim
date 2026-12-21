@@ -55,7 +55,7 @@ import {
 } from '@wizard-sim/sim';
 import { rules, type Element } from '@wizard-sim/rules';
 import { PERIOD, demoInput, parseDemo, type Demo } from '../../demo';
-import { setupStage } from '../kit-render';
+import { setupStage } from '../../world/kit-render';
 import { Spells3D } from '../../view3d/spells3d';
 import { FAMILIES } from '../../view3d/fx/standins-notes';
 import { Bodies3D } from '../../view3d/bodies';

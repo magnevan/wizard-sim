@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { blank, defaultRoof, roofAt, type Building, type Pt, type Volume } from '../src/lab/building/model';
-import { newDormers, peaks, roofLines, roofParts } from '../src/lab/building/roofs';
+import { blank, defaultRoof, roofAt, type Building, type Pt, type Volume } from '../src/world/building/model';
+import { newDormers, peaks, roofLines, roofParts } from '../src/world/building/roofs';
 
 // 10 m east–west by 6 m, walls to 8 m
 const box = (id: string, x0 = 0, x1 = 10): Volume => ({ id, name: id, poly: [[x0, 0], [x1, 0], [x1, 6], [x0, 6]] as Pt[], base: 0, top: 8, roof: { ...defaultRoof(), kind: 'gable', axis: 'x', pitch: 45, eave: 0.3, verge: 0.2 } });

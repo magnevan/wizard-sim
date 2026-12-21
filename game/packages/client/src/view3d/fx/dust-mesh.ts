@@ -16,7 +16,7 @@ import { DEPTH, HASH, NOISE } from './glsl';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
 
-/** The kit's sun direction (lab/kit-render.ts setupStage: from (-30, 40, 22) toward the look point). */
+/** The kit's sun direction (world/kit-render.ts setupStage: from (-30, 40, 22) toward the look point). */
 const SUN = new THREE.Vector3(-30, 40, 22).normalize();
 
 const VERT = (shape: string) => /* glsl */ `

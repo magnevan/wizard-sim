@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { alignCamera, facing, poseOf, project, wanted, LONG, type Pair, type Pose } from '../src/lab/building/align';
-import type { V3 } from '../src/lab/building/model';
+import { alignCamera, facing, poseOf, project, wanted, LONG, type Pair, type Pose } from '../src/world/building/align';
+import type { V3 } from '../src/world/building/model';
 
 // corners of a building-sized block, and a few points on its walls
 const POINTS: V3[] = [[-10, 0, -6], [10, 0, -6], [10, 0, 6], [-10, 0, 6], [-10, 12, -6], [10, 12, 6], [0, 18, 0], [4, 5, 6]];

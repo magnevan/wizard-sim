@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { blank, defaultRoof, raiseTops, shell, type Building, type Pt, type Volume } from '../src/lab/building/model';
-import { colonnade, columnsAt, newColonnade } from '../src/lab/building/columns';
-import { cutOpenings, newOpenings } from '../src/lab/building/openings';
-import { newCourse, newPiers, trim, trimParts } from '../src/lab/building/trim';
+import { blank, defaultRoof, raiseTops, shell, type Building, type Pt, type Volume } from '../src/world/building/model';
+import { colonnade, columnsAt, newColonnade } from '../src/world/building/columns';
+import { cutOpenings, newOpenings } from '../src/world/building/openings';
+import { newCourse, newPiers, trim, trimParts } from '../src/world/building/trim';
 
 // 6 m by 4 m, 5 m tall
 const porch = (): Volume => ({ id: 'p', name: 'porch', poly: [[0, 0], [6, 0], [6, 4], [0, 4]] as Pt[], base: 0, top: 5, roof: defaultRoof(), colonnade: { ...newColonnade(), spacing: 2.4, width: 0.5, beam: 0.6 } });

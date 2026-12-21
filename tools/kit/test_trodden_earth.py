@@ -13,7 +13,7 @@ from shapely.ops import unary_union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..', '..', 'game')
-KIT = json.load(open(os.path.join(ROOT, 'packages', 'client', 'src', 'lab', 'kit-opening.json'), encoding='utf-8'))
+KIT = json.load(open(os.path.join(ROOT, 'packages', 'client', 'src', 'world', 'kit-opening.json'), encoding='utf-8'))
 STONES = json.load(open(os.path.join(ROOT, 'content', 'generated', 'layouts', 'opening-stones.json'), encoding='utf-8'))['stones']
 DEEP = 2.5 + 1.0 + 0.6   # u: dirt_in + DIRT_FADE + a stone's half-size
 LOOSE = 0.012            # WEAR['weathered'] loose

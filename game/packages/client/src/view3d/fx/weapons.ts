@@ -1065,6 +1065,9 @@ function link(b: WeaponSurface, a: Point, c: Point, t: number) {
     }
   }
 }
+/** drain's soft shells, each [times the half-width, share of the alpha]: the stream's, and the small wisps' and comets'. */
+const THREAD_SHELLS = [[2.3, 0.1], [1.7, 0.15], [1.25, 0.24], [0.75, 0.6]] as const, WISP_SHELLS = [[1.8, 0.2], [0.85, 0.65]] as const;
+
 /**
  * Siphon on a target: its magic frays off its body, gathers into a thread that narrows all the way to the wand, and runs
  * along it as comets with their tails toward the target, so a still shows who is drained.
@@ -1077,10 +1080,11 @@ function drain(b: WeaponSurface, f: Frame, from: Point, orb: Point, t: number) {
     from[2] + u * (orb[2] - from[2]),
   ];
   const along = Math.atan2(orb[2] - from[2], orb[0] - from[0]), sx = -Math.sin(along), sy = Math.cos(along);
-  // a soft tube along p, feathered by fainter shells round its core: r its half-width, heat and alpha along its length
-  const wisp = (p: (u: number) => Point, r: (u: number) => number, heat: (u: number) => number, alpha: (u: number) => number) => {
-    for (const [grow, thin] of [[2.3, 0.1], [1.7, 0.15], [1.25, 0.24], [0.75, 0.6]] as const)
-      b.patch(EL.arcane, 26, 8, (u, v) => {
+  // a soft tube along p, feathered by fainter shells round its core: r its half-width, heat and alpha along its length;
+  // the small ones round the stream (fine false) take fewer shells and segments
+  const wisp = (p: (u: number) => Point, r: (u: number) => number, heat: (u: number) => number, alpha: (u: number) => number, fine = false) => {
+    for (const [grow, thin] of fine ? THREAD_SHELLS : WISP_SHELLS)
+      b.patch(EL.arcane, fine ? 26 : 12, fine ? 8 : 6, (u, v) => {
         const c = p(u), a = v * tau, w = r(u) * grow, side = Math.sin(a) * w;
         // brighter and darker folds running with the flow
         const fold = 0.14 * Math.sin(17 * u - 10 * t + 2 * Math.sin(a + 5 * u)) + 0.08 * Math.sin(31 * u - 15 * t + a);
@@ -1088,7 +1092,7 @@ function drain(b: WeaponSurface, f: Frame, from: Point, orb: Point, t: number) {
       });
   };
   // the stream itself, solid from a third of the way in, thin and hot at the wand
-  wisp(path, (u) => (0.05 + 0.17 * (1 - u) ** 1.3) * (1 + 0.16 * Math.sin(13 * u - 11 * t)), (u) => 0.12 + 0.5 * u ** 2, (u) => 0.85 * Math.min(1, u * 3.2));
+  wisp(path, (u) => (0.05 + 0.17 * (1 - u) ** 1.3) * (1 + 0.16 * Math.sin(13 * u - 11 * t)), (u) => 0.12 + 0.5 * u ** 2, (u) => 0.85 * Math.min(1, u * 3.2), true);
   // uneven wisps lifting off the target's body and folding into it
   for (let j = 0; j < 4; j++) {
     const spin = j * 1.75 + 0.5 * Math.sin(1.3 * t + j), low = [-0.55, 0.5, -0.1, 0.85][j], n = noise(j + 3);

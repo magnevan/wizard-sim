@@ -225,15 +225,18 @@ export function drainShield(w: World, owner: number, amount: number): void {
 export function stoneCasts(w: World, seat: number): number {
   const wl = w.walls;
   let n = 0;
+  // one pass: a cast is a birth tick not seen yet (a seat holds a handful of casts at most, so the list stays short)
   for (let k = 0; k < MAX_WALLS; k++) {
     if (wl.owner[k] !== seat || (wl.type[k] !== WALL.rock && wl.type[k] !== WALL.ice)) continue;
     const born = wl.born[k];
-    let first = true;
-    for (let j = 0; j < k; j++) if (wl.owner[j] === seat && (wl.type[j] === WALL.rock || wl.type[j] === WALL.ice) && wl.born[j] === born) { first = false; break; }
-    if (first) n++;
+    let seen = false;
+    for (let j = 0; j < n; j++) if (castBorn[j] === born) { seen = true; break; }
+    if (!seen && n < castBorn.length) castBorn[n++] = born;
   }
   return n;
 }
+/** Scratch for stoneCasts: the birth ticks of the casts counted so far (more than this many can't be held: Bindings cap them). */
+const castBorn = new Float64Array(16);
 
 /** How many Bindings a seat holds right now: devices, auras, motes, conjured weapons, rock and ice walls, stone armour and guards (Clockwork's turrets hold none). */
 export function heldBindings(w: World, seat: number): number {

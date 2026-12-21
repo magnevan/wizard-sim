@@ -21,3 +21,10 @@ Rock walls, ice walls, stone armour and guards hold one Binding while they stand
 - Survive's start of one Binding means one of glyph, turret, wall, armour or guard at a time until power-ups; the Yard's free buckler counts as held.
 - The bot only plans Shield + Earth with a free Binding.
 - Mode hash trails for survive and survive-long moved (Shield + Earth casts now fail dry sometimes); the Sanctum golden hash did not.
+
+Review notes (PR 370):
+- The barrier and Blink lumps are paid when the wind-up starts, like the cast's runes: a broken wind-up loses them too.
+- Pressing Sigil twice with no free Binding recalls only Sigil creations (devices, the weapon or wand). Walls, stone armour and guards are freed by dismissing them (double-tap Shield over a wall) or when they end.
+- The Yard's free buckler is a guard, so it holds a Binding like any guard.
+- Stone armour has no timer: it holds its Binding until it breaks or is dismissed.
+- `stoneCasts` counts a seat's wall casts in one pass over the walls (it runs every tick for the HUD, the bot and the Binding cooldowns).

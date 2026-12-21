@@ -15,6 +15,7 @@
  * The shots, the dev panels (lazy-panels.ts) and the bench load on first use, so the entry chunk carries what play needs.
  * why: code/2026-12-10-lazy-dev-panels
  */
+import { TEAMS } from './art/px';
 import {
   DT, KEYED_EL, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, RUNES, elementName, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, devRefillRunes, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step,
   type Mode, type PartyState, type PlayerInput, type Room, type World,
@@ -67,6 +68,9 @@ async function boot(): Promise<void> {
   const players = shot ? Math.max(2, shot.wiz.length) : benchMode || ally ? 2 : 1;
   const host = document.getElementById('app')!;
 
+  // ?robe=: swap that colour into seat 0 before anything reads TEAMS
+  const robe = TEAMS.findIndex((t) => t.name.toLowerCase() === opt('robe'));
+  if (robe > 0) [TEAMS[0], TEAMS[robe]] = [TEAMS[robe], TEAMS[0]];
   const view = new View3D(host, { art: optOn('kitart'), preserve: !!shot, hold: !headless && !optOn('norender'), noRender: optOn('norender') });
   // the one view lives as long as the page (a room switch or leaving a match resets it): freed when the page goes for good
   addEventListener('pagehide', (e) => { if (!e.persisted) view.dispose(); });

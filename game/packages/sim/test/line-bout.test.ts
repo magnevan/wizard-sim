@@ -47,8 +47,13 @@ describe('the show', () => {
       put(w, 0, lx, ly - 1);
       for (let k = 0; k < 3; k++) step(w, inputs({ 0: { moveX: k & 1 ? 1 : -1 } }));
       expect([at, st(w)[BS.show]]).toEqual([at, 0]);
-      expect([BOUT_PHASE.back, BOUT_PHASE.wait]).toContain(bp(w)); // (wait: she had barely left her place)
+      expect(bp(w)).toBe(BOUT_PHASE.back);
       expect(captionNow(w)?.key).toBe('gateLine');
+      // she says it from well inside the view, the old soldier off the ground in front of the line
+      playLine(w, [], () => false, 2.4);
+      expect(captionNow(w)?.key).toBe('gateLine');
+      expect(Math.hypot(her(w)[0] - lx, her(w)[1] - ly)).toBeCloseTo(LINE.tellAt, 1);
+      expect(w.bout!.at[0] - lx).toBeGreaterThan(LINE.half + LINE.side);
     }
   });
 });

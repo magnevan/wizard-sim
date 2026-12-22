@@ -24,7 +24,7 @@ interface ShotCast { spell: string; at: [number, number]; lag?: number }
 
 const SHOTS: Record<string, Shot> = {
   // the sergeant playing the goblin at the practice room's line (sim line-bout.ts, stageLine): the old soldier barring her in
-  // the show and beaten in it, her at her place, then with two wizards: maul up, the opening, thrown back, a tap, and sat down
+  // the show and beaten in it, her saying why, then with two wizards: maul up, the opening, thrown back, a tap, and sat down
   'line-show': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], line: 'show' },
   'line-beaten': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], line: 'beaten' },
   'line-wait': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], line: 'wait' },
@@ -224,8 +224,8 @@ function stageBout(world: World, view: View3D, moment: NonNullable<Shot['bout']>
 /** The line's stills: played from the show, or from two wizards in front of the line hopping her swings, to the moment asked for. */
 function stageLine(world: World, view: View3D, moment: NonNullable<Shot['line']>): void {
   const b = world.bodies, s = world.seats, bt = world.bout!, st = bt.state, [lx, ly] = lineAt(world), show = moment === 'show' || moment === 'beaten';
-  const want = { show: BOUT_PHASE.swing, beaten: BOUT_PHASE.tap, wait: BOUT_PHASE.wait, raise: BOUT_PHASE.raise, open: BOUT_PHASE.open, thrown: BOUT_PHASE.thrown, tap: BOUT_PHASE.tap, sit: BOUT_PHASE.kneel }[moment];
-  const after = { show: 10, beaten: 30, wait: 60, raise: 70, open: 45, thrown: 14, tap: 30, sit: 60 }[moment];
+  const want = { show: BOUT_PHASE.swing, beaten: BOUT_PHASE.tap, wait: BOUT_PHASE.back, raise: BOUT_PHASE.raise, open: BOUT_PHASE.open, thrown: BOUT_PHASE.thrown, tap: BOUT_PHASE.tap, sit: BOUT_PHASE.kneel }[moment];
+  const after = { show: 10, beaten: 30, wait: 130, raise: 70, open: 45, thrown: 14, tap: 30, sit: 60 }[moment];
   [[0.2, show ? 4.2 : -0.9], [-1.7, show ? 5 : -0.4]].forEach(([dx, dy], i) => { b.x[i] = lx + dx; b.y[i] = ly + dy; b.face[i] = 0.75; s.weapon[i] = EL.sigil; s.weaponUses[i] = 30; });
   for (let k = 0; k < 2400 && !(st[BS.phase] === want && st[BS.t] >= after && !!st[BS.show] === show); k++) {
     const p = st[BS.phase], her = st[BS.her];

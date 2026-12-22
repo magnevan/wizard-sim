@@ -46,6 +46,8 @@ export const LINE = {
   tap: 1.4, ready: 0.4,
   /** s the line that says why has before she sets off. */
   brief: 5,
+  /** u up her path from the line that she says it, and s before it is over that she turns for her place. */
+  tellAt: 6.5, tellEnd: 1.9,
   /** s after the first pair of straw falls, and after the first lit blade, that she sets off with nobody in front of the line. */
   afterFold: 20, afterBlade: 25,
   /** Throws that win it. Taps after which the maul goes up sooner, and after which the drum breaks loose; so it does `limit` s from her first raise. */
@@ -57,8 +59,8 @@ export const LINE = {
 /** The old soldier in the show, no body: he stands, walks, hops, strikes or lies knocked down. */
 export const BRAM = { stand: 0, walk: 1, hop: 2, strike: 3, down: 4 } as const;
 export const BRAM_AT = {
-  /** u up her path from the line that he bars it; from the drum's middle, where he stands once the show is over. */
-  post: 3.2, sideX: -5.3, sideY: 10.4,
+  /** u up her path from the line that he bars it; from the drum's middle, where he stands once the show is over (her side of the line, a step from the post, so he is out of the wizards' way). */
+  post: 3.2, sideX: 5.2, sideY: 11.2,
   /** u/s he walks. s before the maul lands that he hops, how long that takes, and u it carries him back; u aside a blow knocks him. */
   walk: 3.5, hopAt: 0.3, hop: 0.35, hopFar: 2, knock: 1.8,
   /** s into the opening that he starts his Heavy, and that it takes to land. */
@@ -75,11 +77,13 @@ export const lineShow = (w: World): boolean => lineBout(w) && w.bout!.state[BS.s
 /** The line's middle. */
 export const lineAt = (w: World): [number, number] => { const [x, y] = drumAt(w); return [x + LINE.x, y + LINE.y]; };
 const startAt = (w: World): [number, number] => { const [x, y] = drumAt(w); return [x + LINE.startX, y + LINE.startY]; };
-/** Where the old soldier bars her way in the show. */
-const postAt = (w: World): [number, number] => {
+/** The spot `u` up her path from the line's middle. */
+const upPath = (w: World, u: number): [number, number] => {
   const [lx, ly] = lineAt(w), [sx, sy] = startAt(w), d = len(sx - lx, sy - ly);
-  return [lx + ((sx - lx) / d) * BRAM_AT.post, ly + ((sy - ly) / d) * BRAM_AT.post];
+  return [lx + ((sx - lx) / d) * u, ly + ((sy - ly) / d) * u];
 };
+/** Where the old soldier bars her way in the show. */
+const postAt = (w: World): [number, number] => upPath(w, BRAM_AT.post);
 const sideAt = (w: World): [number, number] => { const [x, y] = drumAt(w); return [x + BRAM_AT.sideX, y + BRAM_AT.sideY]; };
 
 /** Her body at her place and the old soldier at his, once the drum is laid. */
@@ -203,7 +207,7 @@ function lands(w: World): void {
   go(w, BOUT_PHASE.open, LINE.open);
 }
 
-/** The show is over: she says why and goes to her place, and he out of the way. */
+/** The show is over: she says why, then goes to her place, and he out of the way. */
 function endShow(w: World): void {
   const st = w.bout!.state;
   st[BS.show] = 0; st[BS.throws] = 0; st[BS.target] = -1;
@@ -292,6 +296,10 @@ export function tickLine(w: World): void {
   const late = !show && (st[BS.taps] >= LINE.taps || st[BS.raised] >= T(LINE.limit));
   switch (st[BS.phase]) {
     case BOUT_PHASE.back:
+      if (st[BS.brief] > T(LINE.tellEnd)) { // she says why from near enough to be seen, facing the line
+        if (stepTo(w, ...upPath(w, LINE.tellAt), LINE.back)) faceTo(w, ...lineAt(w));
+        break;
+      }
       if (stepTo(w, ...startAt(w), LINE.back)) go(w, BOUT_PHASE.wait, show ? BRAM_AT.rest : LINE.ready);
       if (late) loosen(w);
       break;

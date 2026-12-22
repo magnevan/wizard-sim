@@ -24,6 +24,7 @@ import { syncInfirmary, wellArrow } from './infirmary';
 import { Cuttings } from './cuttings';
 import { GroundArrow } from './ground-arrow';
 import { SunkRings } from './sunk-ring';
+import { SurviveView } from './survive';
 import { VineKnots } from './vine-knots';
 import { RoadView } from './road';
 import { syncRoadOut } from './road-out';
@@ -131,6 +132,8 @@ export class View3D implements GameView {
   private guide: GuideView | null = null;
   private patients: PatientsView | null = null;
   private sunk: SunkRings | null = null;
+  /** Survive's altars and portals, made the first time a run is drawn. */
+  private survive: SurviveView | null = null;
   private teaching: TeachView | null = null;
   /** A battery set into the scene: its heads, circles, stakes and feed lines (battery.ts). */
   private readonly batteryView: BatteryView;
@@ -687,6 +690,7 @@ export class View3D implements GameView {
       if (patientsHere(w)) (this.patients ??= new PatientsView(this.scene)).sync(w, alpha, now / 1000, (i) => this.drawnAt(w, i, alpha), ground, this.kit.data);
       else this.patients?.hide();
       if (sinkOf(w)) (this.sunk ??= new SunkRings(this.scene)).sync(w, now, (i) => this.drawnAt(w, i, alpha), ground, this.kit.loadedAt); else this.sunk?.hide();
+      if (w.run) (this.survive ??= new SurviveView(this.scene)).sync(w, now, ground); else this.survive?.hide();
       if (w.flame) (this.flame ??= new FlameView(this.scene)).sync(w, now, ground); else this.flame?.sync(w, now, ground);
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard
       if (w.drum) loadYard();

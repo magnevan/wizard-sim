@@ -41,6 +41,10 @@ const SHOTS = [
   { name: 'ally-12', q: 'shot=ally&cam=12&local=0' },
   // the director's drill (sim director-drill.ts) with each goblin's group and order over it (--only director-26)
   { name: 'director-26', q: 'shot=director&cam=26&local=0&orders=1' },
+  // Survive's river crossing (--only survive-lull,survive-fight,survive-altars)
+  { name: 'survive-lull', q: 'shot=survive-lull&local=0' },
+  { name: 'survive-fight', q: 'shot=survive-fight&local=0' },
+  { name: 'survive-altars', q: 'shot=survive-altars&local=0' },
   // the practice ground (out-dir shots/port-3d/practice, --only practice-26,practice-34,practice-fire)
   { name: 'practice-26', q: 'shot=practice&cam=26' },
   { name: 'practice-34', q: 'shot=practice&cam=34' },

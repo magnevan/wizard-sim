@@ -6,7 +6,7 @@
  *             before the first wave).
  *   WAVE      as in waves.ts. Downed wizards are out until it ends. Everyone down: the run is OVER.
  *   BREATHER  3 s: the downed get back up at half health. Every pool refilled when the wave ended.
- *   PICK      three altars rise in the plaza and the next wave's portals open (so you can pick for
+ *   PICK      three altars rise (in a room with several places to hold, at another one each time) and the next wave's portals open (so you can pick for
  *             what is coming; nothing leaves them yet). Each player stands on one for STAND_TIME
  *             to take it; two players may take the same one. "+1 to three" then waits for its
  *             wizard to tap three element keys (chooseElement). There is no time limit: once every
@@ -32,8 +32,8 @@ import { poolCap } from './structures';
 import { atan2Turns } from './trig';
 import {
   cheatsOf,
-  EV, ALTAR_SPOTS, ECHO_LAG, ECHO_Q, KIND, MAX_PORTALS, MAX_SEATS, N_ALTARS, N_PU, PHASE_ENC, PICK_LOG, PU, PU_CAP, QUEUE_MAX, SURVIVE_GATES, WARD,
-  buffers, concMax, joinSeat, stackOf, type World,
+  EV, ECHO_LAG, ECHO_Q, KIND, MAX_PORTALS, MAX_SEATS, N_ALTARS, N_PU, PHASE_ENC, PICK_LOG, PU, PU_CAP, QUEUE_MAX, WARD,
+  buffers, concMax, joinSeat, stackOf, type Room, type World,
 } from './world';
 import { createWorld } from './create';
 import { spawnEnemy } from './spawn';
@@ -73,29 +73,47 @@ export function survivePlan(n: number, players = 1): SurvivePlan {
   };
 }
 
+/** How many places the altars can rise in: three spots each (RoomDef.altars). */
+export const holdsOf = (w: World): number => w.def.altars.length / N_ALTARS;
+/** The place the altars last rose in (the room's first before any have), an index into its places to hold. */
+export const holdOf = (w: World): number => {
+  const k = w.def.altars.findIndex(([x, y]) => x === w.run!.ax[0] && y === w.run!.ay[0]);
+  return k < 0 ? 0 : k / N_ALTARS;
+};
+/** The middle of place `h`: where the party is headed in the pick, and where a bot waits. */
+export function holdAt(w: World, h: number): [number, number] {
+  let x = 0, y = 0;
+  for (let a = 0; a < N_ALTARS; a++) { x += w.def.altars[h * N_ALTARS + a][0] / N_ALTARS; y += w.def.altars[h * N_ALTARS + a][1] / N_ALTARS; }
+  return [x, y];
+}
+/** With several places to hold, gates further than this from the fight lose their pull: a wave shouldn't spend itself walking. */
+const GATE_FAR = 38;
+
 const seatsIn = (w: World): number => { let n = 0; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && w.bodies.kind[s] === KIND.wizard) n++; return n; };
 
 /**
  * Opens the next wave's portals at the back of the gates farthest from the wizards and from each
  * other (one archetype per gate). The gates are at the far edges, so enemies take a while to come
- * in; the portals start a second apart, so a wave arrives from its gates in turn.
+ * in; the portals start a second apart, so a wave arrives from its gates in turn. A room with several places to hold is
+ * too wide for that: there the place the altars stand in counts as a wizard, and gates about GATE_FAR u off are best.
  */
 export function openGates(w: World): void {
   const e = w.enc, b = w.bodies, { groups } = survivePlan(e.state[1], seatsIn(w));
   for (let p = 0; p < MAX_PORTALS; p++) e.left[p] = e.total[p] = 0;
-  const used: number[] = [];
+  const used: number[] = [], gates = w.def.portals, wide = holdsOf(w) > 1, at = wide ? holdAt(w, holdOf(w)) : null;
   groups.forEach(([arch, count], p) => {
     let best = -1, bestD = -1;
-    for (let k = 0; k < SURVIVE_GATES.length; k++) {
+    for (let k = 0; k < gates.length; k++) {
       if (used.includes(k)) continue;
-      const [x, y] = SURVIVE_GATES[k];
-      let d = 1e9;
-      for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard) d = Math.min(d, len(b.x[s] - x, b.y[s] - y));
-      for (const u of used) d = Math.min(d, len(SURVIVE_GATES[u][0] - x, SURVIVE_GATES[u][1] - y) * 1.2);
+      const [x, y] = gates[k];
+      let d = at ? len(at[0] - x, at[1] - y) : 1e9;
+      if (!wide) for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard) d = Math.min(d, len(b.x[s] - x, b.y[s] - y));
+      if (wide && d > GATE_FAR) d = Math.max(0, 2 * GATE_FAR - d);
+      for (const u of used) d = Math.min(d, len(gates[u][0] - x, gates[u][1] - y) * 1.2);
       if (d > bestD) { bestD = d; best = k; }
     }
     used.push(best);
-    e.px[p] = SURVIVE_GATES[best][0]; e.py[p] = SURVIVE_GATES[best][1]; e.arch[p] = arch; e.left[p] = e.total[p] = count; e.next[p] = p * T(SURVIVE_TIMES.portalStagger);
+    e.px[p] = gates[best][0]; e.py[p] = gates[best][1]; e.arch[p] = arch; e.left[p] = e.total[p] = count; e.next[p] = p * T(SURVIVE_TIMES.portalStagger);
   });
 }
 
@@ -110,7 +128,9 @@ function offerable(w: World, pu: number): boolean {
  * (keyWave) Echo is PERKS.echoKeyWeight times as likely: it's the pick for a hard wave.
  */
 export function raiseAltars(w: World): void {
-  const r = w.run!;
+  const r = w.run!, holds = holdsOf(w);
+  // another place than last time (the one-place arena draws nothing, so its runs stay as they were)
+  const hold = holds > 1 ? (holdOf(w) + 1 + nextInt(w.rng, 0, holds - 2)) % holds : 0;
   const pool: number[] = [];
   const echoes = keyWave(w.enc.state[1]) ? PERKS.echoKeyWeight : 1;
   for (let pu = 1; pu < N_PU; pu++) if (offerable(w, pu)) for (let n = pu === PU.echo ? echoes : 1; n > 0; n--) pool.push(pu);
@@ -120,7 +140,7 @@ export function raiseAltars(w: World): void {
     r.offer[a] = pu;
     // Deep (one element) names one of the eight non-Sigil elements.
     r.offerEl[a] = pu === PU.deepEl ? [EL.water, EL.life, EL.shield, EL.cold, EL.lightning, EL.arcane, EL.fire, EL.earth][nextInt(w.rng, 0, 7)] : 0;
-    r.ax[a] = ALTAR_SPOTS[a][0]; r.ay[a] = ALTAR_SPOTS[a][1];
+    [r.ax[a], r.ay[a]] = w.def.altars[hold * N_ALTARS + a];
   }
   for (let s = 0; s < MAX_SEATS; s++) { r.picked[s] = -1; r.stand[s] = 0; r.standOn[s] = -1; }
   r.state[0] = 0;
@@ -300,7 +320,7 @@ function tickPerks(w: World): void {
  * the RNG carry on (the netcode counts ticks, and the next run's altars differ), as do the held buttons.
  */
 export function restartRun(w: World): void {
-  const fresh = createWorld(w.clock[1], 0, { room: 'survive', cheats: cheatsOf(w) });
+  const fresh = createWorld(w.clock[1], 0, { room: w.def.id as Room, cheats: cheatsOf(w) });
   for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) joinSeat(fresh, s);
   fresh.clock[0] = w.clock[0];
   fresh.rng.set(w.rng);
@@ -382,7 +402,7 @@ export const SURVIVE_RUN: Script = {
     },
     {
       id: 'pick', next: 'lull',
-      enter: (w) => { openGates(w); raiseAltars(w); }, // the next wave shows itself now, so the pick can answer it
+      enter: (w) => { raiseAltars(w); openGates(w); }, // the next wave shows itself now, so the pick can answer it
       until: (w) => {
         if (!tickPick(w)) return false;
         const r = w.run!;

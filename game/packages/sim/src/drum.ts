@@ -78,8 +78,10 @@ export const DS = {
   laid: 8, entered: 9,
   /** The tick it fell asleep with nobody near, plus one (0: awake). */
   slept: 10,
+  /** Ticks since a wizard first waited at the infirmary for it. */
+  waited: 11,
 } as const;
-const DS_LEN = 11;
+const DS_LEN = 12;
 /** w.drum.arm slots. */
 export const DA = { angle: 0, speed: 1, period: 2, shudderDur: 3 } as const;
 /** w.drum.did bits, per seat: what a lesson can tick off, and `hop`: hopped since this shudder began. */
@@ -100,12 +102,10 @@ export function newDrum(): Drum {
   return d;
 }
 
-/** The opening's yard until its map has the markers (the place's sheet coordinates, 116,-72). */
-const OPENING_DRUM = [53, -5] as const;
 /** The drum's middle: the room's `drum` marker. */
 export const drumAt = (w: World): readonly [number, number] => {
   const m = markerOf(w.def, 'drum');
-  return m ? [m.x, m.y] : w.def.id === 'opening' ? OPENING_DRUM : [0, 0];
+  return m ? [m.x, m.y] : [0, 0];
 };
 /** The practice room: the drum is all there is, so every seat counts, and it starts over when stopped. */
 export const practiceDrum = (w: World): boolean => w.mode.id === 'drum';

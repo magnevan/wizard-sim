@@ -13,7 +13,7 @@ topic: Sim and determinism
 - **Asleep.** With nobody within `GATE_YARD.wake` only that distance is checked. The tick it fell asleep is kept, and the time is added to the seats' off-floor clocks on waking.
 - **Waiting.** With nobody who counts, the arms turn and nothing else moves on.
 - **Once.** A stopped drum never calms, and after `DRUM.replay` s nothing of it ticks. A start past the yard sets it stopped.
-- **One beat.** The infirmary's well knots take no blow while an entered drill runs. A wizard at the well ends a drill nobody entered or one left empty, and otherwise leaves the bout `GATE_YARD.hurry` s.
+- **One beat.** The infirmary's well knots take no blow while an entered drill runs. A wizard at the well ends a drill nobody entered, or one with nobody at the keys on its floor (a friend who dropped out still stands there), and otherwise leaves the bout `GATE_YARD.hurry` s and the whole drill `GATE_YARD.wait`, so nobody can be held at a shut well for long.
 - **The map.** The `drum`, `orderly` and `yard-steps` markers; without them, the drum at the yard's place (sim 53, -5) and offsets from it.
 - **Drawing.** Nothing of it is posed while nobody is near, and it has no point lights in the one world: two more lights would cost every fragment of the map.
 

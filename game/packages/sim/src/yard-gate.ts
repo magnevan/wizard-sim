@@ -7,9 +7,9 @@
  *   OVER    stopped, once: it stays so. A start at the infirmary or later begins here.
  *
  * One beat at a time: the infirmary's well stays shut while a drill someone has entered runs; a wizard there ends an
- * empty or never-entered yard, and leaves a running bout 30 s. why: code/2026-12-22-drill-in-the-one-world
+ * empty, idle or never-entered yard, and leaves a running bout 30 s and the whole drill GATE_YARD.wait. why: code/2026-12-22-drill-in-the-one-world
  */
-import { BOUT, BS, boutCounts, boutHere, boutPresence, boutPress, boutStruck, keepHer, layBout, newBout, onFloor, tickBout } from './bout';
+import { BOUT, BS, boutCounts, boutPresence, boutPress, boutStruck, keepHer, layBout, newBout, onFloor, quietBout, tickBout } from './bout';
 import { T } from './config';
 import { DRUM, DRUM_PHASE, DS, drumAt, drumOver, drumSlack, drumStruck, endDrum, idleDrum, layDrum, newDrum, tickDrum } from './drum';
 import { len } from './geom';
@@ -24,6 +24,8 @@ export const GATE_YARD = {
   wake: 45,
   /** s the bout has left once someone is waiting at the infirmary. */
   hurry: 30,
+  /** s someone may wait at the infirmary before the drill ends, whatever is going on in it. */
+  wait: 45,
 } as const;
 
 /** The steps down to the floor: the room's `yard-steps` marker, else straight south of the drum. */
@@ -39,12 +41,15 @@ export function yardNear(w: World): boolean {
   return false;
 }
 
-/** Has nobody been on the floor lately? Asleep, the seats' clocks stand, so the time slept is added. */
+/** Is nobody at it: on the floor and at the keys, both lately? Asleep, the seats' clocks stand, so the time slept is added. */
 function deserted(w: World): boolean {
   const st = w.drum!.state, slept = st[DS.slept] ? w.clock[0] + 1 - st[DS.slept] : 0;
-  for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i] && boutHere(w, i) && w.bout!.offT[i] + slept <= T(BOUT.floorFor)) return false;
+  for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i] && boutCounts(w, i) && w.bout!.offT[i] + slept <= T(BOUT.floorFor)) return false;
   return true;
 }
+
+/** Does an entered drill hold the infirmary's well shut? */
+export const wellHeld = (w: World): boolean => !!w.drum && !!w.drum.state[DS.entered] && w.drum.state[DS.phase] !== DRUM_PHASE.done;
 
 function lay(w: World): void {
   if (w.drum!.state[DS.laid]) return;
@@ -57,7 +62,7 @@ function tickYardGate(w: World): void {
   if (drumOver(w)) { if (!w.drum!.state[DS.laid] && yardNear(w)) lay(w); return; } // stopped before anyone came
   const st = w.drum!.state, waiting = atInfirmary(w);
   if (waiting && st[DS.phase] !== DRUM_PHASE.done) {
-    if (!st[DS.entered] || deserted(w)) { endDrum(w); return; }
+    if (!st[DS.entered] || deserted(w) || ++st[DS.waited] > T(GATE_YARD.wait)) { endDrum(w); quietBout(w); return; }
     const bs = w.bout!.state;
     bs[BS.lit] = Math.max(bs[BS.lit], T(BOUT.afterBlade - GATE_YARD.hurry));
   }
@@ -87,6 +92,7 @@ export function yardOver(w: World): void {
   if (!w.drum) return;
   w.drum.state[DS.entered] = 1;
   w.drum.state[DS.phase] = DRUM_PHASE.done; w.drum.state[DS.t] = T(DRUM.replay);
+  quietBout(w);
 }
 
 /** The party at the foot of the steps, two by two. */
@@ -112,7 +118,7 @@ export function withDrill(m: Mode): Mode {
     },
     sheltered: (w, i) => (m.sheltered?.(w, i) ?? false) || (!drumOver(w) && onFloor(w, i)),
     struck: (w, src, t, o) => {
-      if (w.drum!.state[DS.entered] && w.drum!.state[DS.phase] !== DRUM_PHASE.done && wellKnot(w, t)) return 'skip';
+      if (wellHeld(w) && wellKnot(w, t)) return 'skip';
       return boutStruck(w, src, t, o) ?? drumStruck(w, src, t, o) ?? m.struck?.(w, src, t, o);
     },
     slack: (w, t, o) => drumSlack(w, t, o) + (m.slack?.(w, t, o) ?? 0),

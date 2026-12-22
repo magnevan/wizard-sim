@@ -1,8 +1,8 @@
 // The drill in the guards' yard (yard-gate.ts), in the opening's one world, played with real inputs.
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BOUT, BS, BSTEP, BTN, DA, DRUM, DRUM_PHASE, DS, EL, GATE_YARD, KIND, NO_INPUT, T, createWorld, drumAt,
-  drumCounted, drumOver, drumParty, hashWorld, markerOf, orderlyAt, restore, snapshot, step, yardSteps, type World,
+  ARCH, BOUT, BOUT_PHASE, BS, BSTEP, BTN, DA, DRUM, DRUM_PHASE, DS, EL, GATE_YARD, KIND, NO_INPUT, T, createWorld, drumAt,
+  drumCounted, drumOver, drumParty, hashWorld, markerOf, orderlyAt, restore, snapshot, step, wellHeld, yardSteps, type World,
 } from '../src';
 import { remaining } from '../src/encounter';
 import { aimDrum, conjure, heavy, inputs, phase, put, run, stand, strike } from './drum-play';
@@ -153,7 +153,7 @@ describe('the drill in the opening', () => {
 
   it('is stopped from the start at every checkpoint from the infirmary on, and not before', () => {
     const stopped = (checkpoint?: string) => drumOver(opening(1, checkpoint));
-    for (const c of ['infirmary', 'infirmary-free', 'infirmary-lit', 'battery', 'battery-repair']) expect(stopped(c), c).toBe(true);
+    for (const c of ['infirmary', 'infirmary-free', 'infirmary-lit', 'ambush', 'battery', 'battery-repair']) expect(stopped(c), c).toBe(true);
     for (const c of [undefined, 'court', 'yard', 'freeplay']) expect(stopped(c), String(c)).toBe(false);
   });
 
@@ -190,6 +190,32 @@ describe('the drill in the opening', () => {
     expect(drumOver(e)).toBe(false);
     run(e, 60);
     expect(drumOver(e)).toBe(true);
+  });
+
+  it('never leaves a wizard at the well behind an idle friend, or a drill that drags on', () => {
+    const idle = opening(2, 'yard');
+    walkIn(idle, [0]);
+    stand(idle, 0, 8.5);
+    conjure(idle);
+    well(idle, 1);
+    run(idle, T(BOUT.inputFor) + 10); // seat 0 stands on the floor and presses nothing
+    expect(drumOver(idle)).toBe(true);
+    expect(wellHeld(idle)).toBe(false);
+
+    const slow = opening(2, 'yard');
+    walkIn(slow, [0]);
+    stand(slow, 0, 8.5);
+    conjure(slow);
+    well(slow, 1);
+    for (let t = 0; t < T(GATE_YARD.wait) + 10; t++) { court(slow, 0); stand(slow, 0, 12); step(slow, inputs({ 0: { moveX: t & 1 ? 1 : -1 } })); }
+    expect(drumOver(slow)).toBe(true);
+  });
+
+  it('leaves the sergeant quiet in a yard that was skipped', () => {
+    const w = opening(1);
+    well(w, 0);
+    run(w, 2);
+    expect([w.bout!.state[BS.phase], w.bout!.state[BS.target], w.bout!.state[BS.glanceT]]).toEqual([BOUT_PHASE.clear, -1, 0]);
   });
 
   it('waits while nobody who counts is at it', () => {

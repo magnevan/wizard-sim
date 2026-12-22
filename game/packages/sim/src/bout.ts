@@ -100,6 +100,12 @@ export function newBout(): Bout {
   };
 }
 
+/** Her bout over where it stands, for a yard ended early: no blow, target or ring left hanging. */
+export function quietBout(w: World): void {
+  const st = w.bout!.state;
+  st[BS.phase] = BOUT_PHASE.clear; st[BS.t] = 0; st[BS.dur] = 0; st[BS.target] = -1; st[BS.rockT] = 0; st[BS.glanceT] = 0;
+}
+
 /** Where she stands by. */
 const standSpot = (w: World): [number, number] => { const [x, y] = drumAt(w); return [x + BOUT.standX, y + BOUT.standY]; };
 

@@ -4,7 +4,7 @@
  * what can be checked without ears; `npm run check:sound` renders the real thing offline in Chrome.
  */
 import { describe, expect, test } from 'vitest';
-import { ELEMENT_NAMES, ENEMY_KINDS, INTERACTIONS, SHAPE_NAMES, UI_SOUNDS, WEAPON_MOVES, clipsOf, composeCharge, composeAuraLoop, composeDeath, composeDismiss, composeDowned, composeBench, composeDry, composeElement, composeFlight, composeFootstep, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak, composeShape, composeSpell, composeStop, composeSpring, composeSteamCloud, composeStrike, composeSustain, composeTelegraph, composeUi, composeBurning, composeFloorFire, composeSparkField, composeBlink, composeBlocked, composeChargeFull, composeHeal, composeHorn, composeStinger, composeBindingBack, composeSigilBlocked, composeShieldBlocked, composeConcLow, composeDispel, composeCoatSpent, composeChargeBurst, composeBoil, runesOf, shapeOf, type ElementName, type Plan, type SpellSound } from '../src/audio/recipes';
+import { ELEMENTS, ELEMENT_NAMES, ENEMY_KINDS, INTERACTIONS, SHAPE_NAMES, UI_SOUNDS, WEAPON_MOVES, clipsOf, composeCharge, composeAuraLoop, composeDeath, composeDismiss, composeDowned, composeBench, composeDry, composeElement, composeFlight, composeFootstep, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak, composeShape, composeSpell, composeStop, composeSpring, composeSteamCloud, composeStrike, composeSustain, composeTelegraph, composeUi, composeBurning, composeFloorFire, composeSparkField, composeBlink, composeBlocked, composeChargeFull, composeHeal, composeHorn, composeStinger, composeBindingBack, composeSigilBlocked, composeShieldBlocked, composeConcLow, composeDispel, composeCoatSpent, composeChargeBurst, composeBoil, runesOf, shapeOf, type ElementName, type Plan, type SpellSound } from '../src/audio/recipes';
 import { LIFE_STUDIES, lifeStudy } from '../src/audio/life-studies';
 import { BANK } from '../src/audio/bank.gen';
 import { BUILT_IN_KITS, FIRE_KIT, useKit, layersOf, type Kit } from '../src/audio/kits';
@@ -224,9 +224,9 @@ describe('recipes', () => {
     ['arcane', 'force', 'y-plasma-break'], ['arcane', 'place', 'y-plasma-fuse'], ['arcane', 'area', 'y-plasma-blast'],
   ])('%s %s plays its dedicated cast', (el, cast, onset) => {
     const { sink } = online(`${el},${el}/${cast}`, 170);
-    const clips = [...sink.plays, ...sink.live.values()].filter((p) => p.name !== 'charge:arcane').flatMap(clipsOf); // (the rise before the cast is the old hum)
+    const clips = [...sink.plays, ...sink.live.values()].flatMap(clipsOf);
     expect(clips).toContain(onset);
-    expect(clips.some((id) => /^(life-chime|water-gurgle|y-rise|arcane-bolt|y-arcane)/.test(id))).toBe(false);
+    expect(clips.some((id) => /^(life-chime|water-gurgle|y-rise|y-arcane)/.test(id))).toBe(false);
     if (cast === 'place') expect(clips).toContain(el === 'life' ? 'y-life-breath' : 'y-plasma-blast');
   });
 
@@ -247,8 +247,19 @@ describe('recipes', () => {
     expect(clipsOf(composeSustain({ shape: 'beam', els: { arcane: 2 } }))).toEqual(['y-plasma-core', 'y-plasma-edge']);
   });
 
-  test('the beam and the blast stay out of spells that are not theirs', () => {
-    expect(clipsOf(composeSustain({ shape: 'spray', els: { life: 2, fire: 1 }, lead: 'life' }))).not.toContain('y-canopy-flow');
+  test('casts the Life and Arcane kits leave out are made of the picked sounds too', () => {
+    for (const el of ['life', 'arcane'] as const) {
+      const picked = new Set(layersOf(BUILT_IN_KITS[el]).flatMap((l) => l.clips)), v = ELEMENTS[el];
+      for (const clip of [...v.body.map(([c]) => c), ...v.hit, ...v.impact]) expect(picked, clip).toContain(clip);
+    }
+    expect(clipsOf(composeSustain({ shape: 'spray', els: { life: 2, water: 1 }, lead: 'life' }))).toContain('y-canopy-flow');
+    expect(clipsOf(composeSustain({ shape: 'beam', els: { water: 1, arcane: 1 }, lead: 'water' }))).toContain('y-plasma-core');
+    const swing = composeMove('strike', 'life', seeded(1)).layers.find((l) => l.clip === 'y-grace-bow')!;
+    expect(swing.hold + swing.release, 'a swing gets the short bow, as a heal does').toBeLessThan(0.3);
+    expect(composeMove('parry', 'life', seeded(1)).layers.map((l) => l.clip)).not.toContain('y-grace-bow');
+  });
+
+  test("a spray holds its element's kit only if the kit has one, and an ownerless impact stays plain", () => {
     expect(clipsOf(composeSustain({ shape: 'spray', els: { lightning: 2 } }))).toContain(BUILT_IN_KITS.lightning.beam[0].clips[0]);
     expect(composeImpact('arcane', 1.6, seeded(1), false).name).toBe('impact:arcane');
   });

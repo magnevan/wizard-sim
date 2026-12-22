@@ -24,7 +24,7 @@ Licence read on each pack's own page at kenney.nl on 2026-11-06, and in each pac
 |---|---|---|---|
 | `sources/kenney-impact-sounds/` | Impact Sounds 1.0 | https://kenney.nl/assets/impact-sounds | Footsteps, punches, pick on rock, breaking glass, bells and plate |
 | `sources/kenney-rpg-audio/` | RPG Audio | https://kenney.nl/assets/rpg-audio | Chop, slice, cloth |
-| `sources/kenney-sci-fi-sounds/` | Sci-fi Sounds | https://kenney.nl/assets/sci-fi-sounds | Jet roar (Fire), force field (Shield), retro laser (Arcane), explosion |
+| `sources/kenney-sci-fi-sounds/` | Sci-fi Sounds | https://kenney.nl/assets/sci-fi-sounds | Jet roar (Fire), force field (Shield), explosion |
 | `sources/kenney-interface-sounds/` | Interface Sounds | https://kenney.nl/assets/interface-sounds | Menu open, close, tick, confirm, error |
 
 **Where the bytes came from:** kenney.nl refuses scripted downloads, and its zip links aren't on the page. CC0 allows redistribution, so the files came from the unmodified copies in https://github.com/series-ai/jam-ready-assets (`kenney-*/audio`), which keep Kenney's `License.txt`. Only the files `bank.json` uses are kept. Downloading the packs from kenney.nl by hand and comparing them would close this gap.
@@ -46,7 +46,7 @@ Licence read per file from the Commons API on 2026-11-06. "PD" is Commons' publi
 | Monster growls, Monster growls 2 | PD | stilgar | https://commons.wikimedia.org/wiki/File:Monster_growls.ogg, https://commons.wikimedia.org/wiki/File:Monster_growls_2.ogg | Enemy voices |
 | Explosion 10 | PD | tcpp | https://commons.wikimedia.org/wiki/File:Explosion_10.ogg | Boom |
 | Explosion-LS100155 | PD | Fg2 | https://commons.wikimedia.org/wiki/File:Explosion-LS100155.ogg | Boom |
-| Windglockenspiel.Koshi | CC0 | Membeth | https://commons.wikimedia.org/wiki/File:Windglockenspiel.Koshi.ogg | Life's chimes |
+| Windglockenspiel.Koshi | CC0 | Membeth | https://commons.wikimedia.org/wiki/File:Windglockenspiel.Koshi.ogg | The graduation lanterns' chime |
 | Gong or bell vibrant (short) | CC0 | from pdsounds.org | https://commons.wikimedia.org/wiki/File:Gong_or_bell_vibrant_(short).ogg | Sigil's gong |
 
 Commons rate-limits hard: a burst of searches or quick downloads gets a 429 with `retry-after: 600`. Send one request a minute with a descriptive user agent.

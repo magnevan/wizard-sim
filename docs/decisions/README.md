@@ -145,6 +145,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sound
 
+- 2026-12-22 · [An archer's arrow lands with a thunk, not a pew](design/2026-12-22-arrows-sound-like-arrows.md)
 - 2026-12-22 · [A full charge sounds like a catch snapping shut](design/2026-12-22-full-charge-latch.md)
 - 2026-12-22 · [Graduation's lanterns catch with a puff of flame, not a chime](design/2026-12-22-lanterns-catch.md)
 - 2026-12-22 · [Life mixes three of its versions, and Arcane sounds like plasma](design/2026-12-22-life-and-arcane-sounds.md)

@@ -20,6 +20,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-13 · [Spell text is written plainly, effect first, for the player](design/2026-12-13-plain-spell-text.md) · *proposed*
 - 2026-12-14 · [Every PR runs the two-page netcode check, and the deploy doesn't wait on it yet](design/2026-12-14-net-check-on-prs.md) · *proposed*
+- 2026-12-22 · [A weapon grows with depth, not width](design/2026-12-22-deep-weapons-beat-wide.md) · *proposed*
 
 ## Design
 
@@ -54,6 +55,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Weapons and guards
 
+- 2026-12-22 · [A weapon grows with depth, not width](design/2026-12-22-deep-weapons-beat-wide.md) · *proposed*
 - 2026-12-21 · [The plain blade has its own numbers](design/2026-12-21-plain-blade-row.md)
 - 2026-12-21 · [The guardless hop passes through blows for a moment](design/2026-12-21-safe-hop.md)
 - 2026-12-15 · [Four guards redone as Shield's glass](design/2026-12-15-guards-redo.md)

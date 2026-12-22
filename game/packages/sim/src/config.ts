@@ -614,6 +614,12 @@ export const ARMS = {
   blowReach: { staff: 1, water: 1.2, life: 1.5, cold: 1, lightning: 1, fire: 1, earth: 1, blade: 1 },
   /** A blow's elements land at this share of a spell's power (a Sweep at sweepScale of that again). */
   blowPayload: 0.5,
+  /**
+   * How a weapon's damage grows with its runes, in every hit it makes. Its deepest element counts in full and each
+   * further rune of it adds deepRune of a rune's damage; every other element adds wideShare of its own. Statuses count
+   * every rune (a burn grows with the damage). why: design/2026-12-22-deep-weapons-beat-wide
+   */
+  deepRune: 1.5, wideShare: 0.2,
   // ---- Heavies (2 uses unless noted) ----
   /** Weapon waves (trident slash, fire wave, earth fissure): their power, half-width and how far they roll. */
   waveScale: 0.8,

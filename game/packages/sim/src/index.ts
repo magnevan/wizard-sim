@@ -25,7 +25,7 @@ export { STREAM_TIER_AT, arcPath, arcRadius, arcTurn, streamAimD, streamLane, st
 export { carriedRunes, splashRadius, splashRings, splashes } from './missiles';
 export { placeRadius } from './effects';
 export { opened, siphonTarget } from './held';
-export { HIT_KIND, hitKindNow, setHitKind } from './hit';
+export { HIT_KIND, deepest, hitKindNow, setHitKind, weaponRunes } from './hit';
 export { GUARD_EL, guardCoatLook, guardSize, twoHanded } from './guards';
 export { BIND, arcShape, bindingSlots, freeBindings, fullMask, poolCap, glyphRadiusOf, hasted, hasteOf, orbitAngle } from './structures';
 export { chargeCap, chargeOf } from './walls';

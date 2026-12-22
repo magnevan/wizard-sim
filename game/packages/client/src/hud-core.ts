@@ -207,11 +207,11 @@ export class HudCore {
     this.layers.top.visible = !!p;
     if (!p) return;
     // the keys, as pictures, pressing themselves in order (key-caps.ts); the step's one line over them, if any
-    const head = p.head ? X.fontText(p.head.toUpperCase()) : '', kw = rowWidth(p.keys), top = head ? 8 : 0, hh = top + 22;
+    const head = p.head ? X.fontText(p.head.toUpperCase()) : '', kw = rowWidth(p.keys), top = head ? 8 : 0, hh = top + (p.keys.length ? 22 : 3);
     const wd = Math.min(TW - 2, Math.max(kw, head.length * 4) + 12), x = Math.round(TW / 2 - wd / 2);
     X.rect(c, x - 1, 0, wd + 2, hh, '#0a0810'); X.rect(c, x, 1, wd, hh - 2, '#1a1726'); X.rect(c, x, 1, wd, 1, '#3a3450');
     if (head) X.text(c, head, Math.round(TW / 2 - head.length * 2), 2, '#ffd860');
-    drawKeys(c, p.keys, Math.round(TW / 2 - kw / 2), top + 2, t);
+    if (p.keys.length) drawKeys(c, p.keys, Math.round(TW / 2 - kw / 2), top + 2, t);
     this.layers.top.dirty = true;
     const at = promptAt(this.paintRect(), wd + 2, hh);
     place(this.layers.top, at.x - (x - 1), at.y);

@@ -54,6 +54,11 @@ ROLES = {
     # plays them by her phase (view3d/bout.ts)
     'sergeant': {'walk': 'sgt_walk', 'run': 'sgt_run', 'attack': [],
                  'loops': {k: 'sgt_' + k for k in ('idle', 'smash', 'rock', 'thrust', 'kneel')}},
+    # the yard's three soldiers (2026-12-22): scenery, their moves made by soldier_moves.py; what each is for is in
+    # view3d/townsfolk.ts. They only walk, so the run every model must name is the walk
+    **{k: {'walk': 'walking', 'run': 'walking', 'attack': [], 'loops': {m: m for m in moves}} for k, moves in {
+        'old-soldier': ('teach', 'hurt', 'rest'), 'young-soldier': ('practise', 'scared', 'rest'),
+        'sling-soldier': ('sit', 'tense')}.items()},
     'groundskeeper': {'walk': 'walking', 'run': 'running', 'attack': [],
                       'loops': {'idle': 'idle', 'weed': 'pull_radish', 'look': 'long_breathe'}},
     # the wounded: Toss_and_Turn lies the other way round from the other bed clips (head to the feet's end; README)

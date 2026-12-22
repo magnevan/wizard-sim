@@ -16,9 +16,9 @@ export const ROOM_META = {
   terraces: { w: 32, h: 24, hash: 0x9843504f },
   infirmary: { w: 176, h: 102, hash: 0x646ba820 },
   buildings: { w: 188, h: 80, hash: 0xcce23b54 },
-  district: { w: 746, h: 466, hash: 0x22f2f6e6 },
+  district: { w: 746, h: 466, hash: 0x7e6b6049 },
   flame: { w: 90, h: 46, hash: 0xa63bed5f },
-  opening: { w: 746, h: 466, hash: 0xad3b3d6e },
+  opening: { w: 746, h: 466, hash: 0x6a87b143 },
   practice: { w: 54, h: 40, hash: 0xcaa5789d },
   drum: { w: 54, h: 40, hash: 0x4806950f },
 } as const;

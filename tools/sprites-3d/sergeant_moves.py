@@ -133,6 +133,29 @@ def solve(arm, side, rot, grip, w):
     return short * w
 
 
+def write_clips(sc, arm, made):
+    """Replaces the file's clips by these: name -> a pose (location, rotation) per bone for each frame, at FPS."""
+    for a in list(bpy.data.actions): bpy.data.actions.remove(a)
+    sc.render.fps = FPS
+    ad = arm.animation_data or arm.animation_data_create()
+    for name, poses in made.items():
+        act = bpy.data.actions.new(name); ad.action = act
+        last = {}
+        for i, pose in enumerate(poses):
+            for pb, (loc, q) in zip(arm.pose.bones, pose):
+                if pb.name in last and last[pb.name].dot(q) < 0: q = -q
+                last[pb.name] = q
+                pb.rotation_quaternion = q
+                pb.keyframe_insert('rotation_quaternion', frame=i)
+                if pb.name == 'Hips': pb.location = loc; pb.keyframe_insert('location', frame=i)
+        act.use_fake_user = True
+        ad.action = None
+        tr = ad.nla_tracks.new(); tr.name = name; st = tr.strips.new(name, 0, act)
+        if len(act.slots): st.action_slot = act.slots[0]
+        tr.mute = False
+    for pb in arm.pose.bones: pb.matrix_basis = Matrix()
+
+
 def close_fists(arm, mesh):
     """Curls the fingers round the haft: past the palm each hand's skin is wound round a line across it."""
     for side in ('Right', 'Left'):
@@ -204,25 +227,7 @@ def main():
         head = grip + d * (MAUL['head'] - MAUL['right'])
         print(f'{name}: {T:.2f} s, arms at most {worst * 100:.1f} cm short; at its end the head is {hips.y - head.y:.2f} ahead of the hips, {head.z:.2f} up')
 
-    for a in list(bpy.data.actions): bpy.data.actions.remove(a)
-    sc.render.fps = FPS
-    ad = arm.animation_data or arm.animation_data_create()
-    for name, poses in made.items():
-        act = bpy.data.actions.new(name); ad.action = act
-        last = {}
-        for i, pose in enumerate(poses):
-            for pb, (loc, q) in zip(arm.pose.bones, pose):
-                if pb.name in last and last[pb.name].dot(q) < 0: q = -q
-                last[pb.name] = q
-                pb.rotation_quaternion = q
-                pb.keyframe_insert('rotation_quaternion', frame=i)
-                if pb.name == 'Hips': pb.location = loc; pb.keyframe_insert('location', frame=i)
-        act.use_fake_user = True
-        ad.action = None
-        tr = ad.nla_tracks.new(); tr.name = name; st = tr.strips.new(name, 0, act)
-        if len(act.slots): st.action_slot = act.slots[0]
-        tr.mute = False
-    for pb in arm.pose.bones: pb.matrix_basis = Matrix()
+    write_clips(sc, arm, made)
     close_fists(arm, mesh)
     for img in bpy.data.images:
         if img.size[0] > 1024: img.scale(1024, 1024)
@@ -230,4 +235,4 @@ def main():
                               export_jpeg_quality=92, export_force_sampling=True, export_yup=True)
 
 
-main()
+if __name__ == "__main__": main()

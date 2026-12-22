@@ -321,11 +321,8 @@ def guards_yard():
     for k, a in enumerate((205, 250, 290, 335)): by_wall(f'bench-{k}', 'dress.bench', a, 13.45, 0.75, "a bench against the guards' yard's wall")
     for k, a in enumerate((216, 301)): by_wall(f'butt-{k}', 'dress.barrel', a, 13.45, 0.72, "a water butt by the guards' yard's wall")
     for k, a in enumerate((219.6, 324)): by_wall(f'bucket-{k}', 'dress.buckets', a, 13.4, 0.9, "buckets by the guards' yard's wall")
-    # stand-ins, with no model of their own: a short paling against the wall for each weapon rack, crates for the straw bales
-    for k, a in enumerate((270, 350)):
-        out.append({'kind': 'fence', 'id': f'guards-rack-{k}', 'name': "a weapon rack against the guards' yard's wall (a stand-in)", 'style': 'paling', 'h': 1.1,
-                    'pts': [c(on(13.5, a - 5.5)), c(on(13.5, a + 5.5))]})
-    out.append({'kind': 'vignette', 'id': 'guards-bales', 'piece': 'dress.crates', 'at': c((93.4, -61.9)), 'front': 'S', 'turn': -14, 'name': "straw bales at the guardhouse's end (crates stand in)"})
+    for k, a in enumerate((270, 350)): by_wall(f'rack-{k}', 'dress.weapon-rack', a, 13.6, 1, "a rack of practice arms against the guards' yard's wall")
+    out.append({'kind': 'vignette', 'id': 'guards-bales', 'piece': 'dress.straw-bales', 'at': c((93.4, -61.9)), 'front': 'S', 'turn': -14, 'name': "straw bales for the goblins, at the guardhouse's end"})
     return out
 
 

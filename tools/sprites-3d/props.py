@@ -27,6 +27,7 @@ IRON = lambda: mat('prop iron', (0.32, 0.32, 0.34))
 WOOD = lambda: mat('prop wood', (0.45, 0.24, 0.10))
 LEATHER = lambda: mat('prop leather', (0.30, 0.15, 0.07))
 BRASS = lambda: mat('prop brass', (0.78, 0.55, 0.15))
+ASH = lambda: mat('prop ash', (0.72, 0.50, 0.26))
 STONE = lambda: mat('prop stone', (0.50, 0.50, 0.50))
 CLOTH = lambda: mat('prop cloth', (0.10, 0.14, 0.42))
 RUNE = lambda: mat('prop rune', (0.70, 0.30, 1.0), emit=3.0)
@@ -247,4 +248,13 @@ def staff():
 # a soft prop's main axis (render.py --prop=props.py:<name>~k@<Bone>), straightened toward upright each frame
 PROP_AXIS = {'staff': tuple(STAFF_DIR)}
 
-PROPS = {'knife': knife, 'shortsword': shortsword, 'bow': bow, 'spear': spear, 'shield': shield, 'hook': hook, 'maul': maul, 'sergeant-maul': sergeant_maul, 'staff': staff}
+def practice_sword():
+    # the guards' wooden drill sword (the yard's young soldier): the arming sword's build in ash, a blunt round end
+    g = GRIP; d = DOWNFWD
+    return [rod('practice grip', g - d * 0.10, g + d * 0.09, 0.034, LEATHER()),
+            box('practice guard', g + d * 0.11, (0.24, 0.07, 0.05), WOOD(), toward=d),
+            box('practice blade', g + d * 0.42, (0.05, 0.13, 0.58), ASH(), toward=d),
+            rod('practice tip', g + d * 0.69, g + d * 0.77, 0.055, ASH())]
+
+
+PROPS = {'knife': knife, 'shortsword': shortsword, 'practice-sword': practice_sword, 'bow': bow, 'spear': spear, 'shield': shield, 'hook': hook, 'maul': maul, 'sergeant-maul': sergeant_maul, 'staff': staff}

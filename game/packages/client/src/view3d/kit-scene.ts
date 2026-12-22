@@ -24,6 +24,7 @@ import type { Lamp } from '../world/lamp-bake';
 import { opt, optOn } from '../dev-options';
 import { KIT_URLS, kitArt } from './kit-assets';
 import { roadHalo, roadLamp } from '../world/kit-lights';
+import type { BatteryWell } from '../world/battery-well';
 import { batchKitSteps, type KitBatch } from './kit-batch';
 import { buildingsDrawn, landingsOf, useBuildings } from './kit-buildings';
 import { tag, tagKit } from '../census';
@@ -109,6 +110,8 @@ export class KitScene {
   readonly lamps: Lamp[] = [];
   /** Pieces light passes under (trees), left out of the lamp bake's heights. */
   readonly canopies: THREE.Object3D[] = [];
+  /** The battery's wells standing in it: view3d/battery.ts poses them. */
+  readonly wells: BatteryWell[] = [];
   /** The batches drawing the static pieces (null with ?kitbatch=0). */
   batch: KitBatch | null = null;
   /** ms the load took, the page's time (performance.now) when it was done, and the bytes fetched by then (resource timings). */
@@ -216,7 +219,7 @@ export class KitScene {
     this.batch?.dispose();
     this.batch = null;
     for (const o of [...this.root.children]) { this.root.remove(o); disposeKit(o); }
-    this.walkable.length = 0; this.occluders.length = 0; this.lamps.length = 0; this.canopies.length = 0; this.heights.clear(); this.walkPieces.length = 0; this.walkBoxes.length = 0; this.floorGrid = null;
+    this.walkable.length = 0; this.occluders.length = 0; this.lamps.length = 0; this.canopies.length = 0; this.wells.length = 0; this.heights.clear(); this.walkPieces.length = 0; this.walkBoxes.length = 0; this.floorGrid = null;
   }
 
   private index(kit: THREE.Group): void {
@@ -230,6 +233,7 @@ export class KitScene {
       if (o.userData.noFade) continue;   // drawn flat on the ground over the whole scene (the glyph paths' one mesh)
       const inst = typeof o.userData.inst === 'number' ? this.data.instances[o.userData.inst] : undefined;
       if (inst && /^setpiece\.tree-/.test(inst.p)) this.canopies.push(o);
+      if (o.userData.well) this.wells.push(o.userData.well as BatteryWell);
       if (inst && LAMP.test(inst.p) && o.visible) {
         // the light leaves from just over the piece, so its own post and cage never stand in its way
         const b = new THREE.Box3().setFromObject(o);

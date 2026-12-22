@@ -31,6 +31,7 @@ export function boutBodyFx(w: World, i: number): BodyFx | null {
 
 export class BoutView {
   private group = new THREE.Group();
+  private parent: THREE.Object3D;
   private edge: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   private fill: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
   private line: THREE.Group;
@@ -55,11 +56,15 @@ export class BoutView {
     this.open.add(flat(new THREE.RingGeometry(0.7, 0.95, 40), OPEN_COL, 1, 0.09), flat(new THREE.CircleGeometry(0.7, 40), OPEN_COL, 0.35, 0.08));
     this.pulse = flat(new THREE.RingGeometry(0.85, 1, 48), 0xffffff, 1, 0.3);
     this.group.add(this.edge, this.fill, this.line, this.open, this.pulse);
-    parent.add(this.group);
+    this.parent = parent;
   }
+
+  /** Out of the scene while nobody is near: a hidden group's matrices would still be updated every frame. */
+  hide(): void { this.group.removeFromParent(); }
 
   /** `ground` turns a sim point into the scene position of the ground there; `alpha` is the way to the next step. */
   sync(w: World, alpha: number, ground: (x: number, y: number) => THREE.Vector3): void {
+    if (!this.group.parent) this.parent.add(this.group);
     const bt = w.bout;
     this.group.visible = !!bt;
     if (!bt) return;

@@ -142,11 +142,11 @@ describe.each(WORLDS)('downed in the battery\'s fight, in %s', (room, checkpoint
   });
 });
 
-it('a restart leaves the yard\'s and the infirmary\'s own bodies alone', () => {
+it('a restart leaves the drill\'s and the infirmary\'s own bodies alone', () => {
   const w = createWorld(1, 1, { room: 'opening', checkpoint: 'battery' });
   idle(w, 1);
-  const a = spawnEnemy(w, ARCH.swarmer, w.bodies.x[0] + 40, w.bodies.y[0], {}), b = spawnEnemy(w, ARCH.swarmer, w.bodies.x[0] + 44, w.bodies.y[0], {});
-  w.yard!.tag[a] = 1; w.inf!.tag[b] = 1;
+  const a = spawnEnemy(w, ARCH.sergeant, w.bodies.x[0] + 40, w.bodies.y[0], {}), b = spawnEnemy(w, ARCH.swarmer, w.bodies.x[0] + 44, w.bodies.y[0], {});
+  w.inf!.tag[b] = 1;
   const kinds = () => [w.bodies.kind[a], w.bodies.kind[b]];
   fall(w, 0);
   idle(w, BWAVES.restartAfter + 0.2);

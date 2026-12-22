@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BATTERY, BODY, TEAM, BSTEP, BTN, CAMPAIGN, EL, KIND, MAX_SEATS, NO_INPUT, ROOMS, ROUTE, RUNES, WALL, YARD, YST, YTAG, bindMax, createTerrain, createWorld, markerOf, runeMax, specOf, step, terrainNear,
-  wellDry, yardDone, type RoomDef,
+  BATTERY, BODY, TEAM, BSTEP, BTN, CAMPAIGN, EL, KIND, MAX_SEATS, NO_INPUT, ROOMS, ROUTE, RUNES, WALL, bindMax, createTerrain, createWorld, markerOf, runeMax, specOf, step, terrainNear,
+  wellDry, yardSteps, type RoomDef,
 } from '../src';
 import { siteOf } from '../src/battery';
 import { BWAVES } from '../src/battery-waves';
-import { remaining } from '../src/encounter';
 import { clipRay, segLen } from '../src/walls';
 
 /** The cells (1 u) a wizard can stand in, and a walk over them from a to b, or null if there's none. */
@@ -63,51 +62,15 @@ describe('the opening, one world of places (tools/kit/compose.py)', () => {
     expect(d!).toBeLessThan(520);
   });
 
-  it('starts in the start court and walks to the yard, round its stations and on to the courtyard', () => {
-    // every spot the yard's lesson looks up (yard.ts) is here, under the yard's name
-    const spots = ['strike', 'heavy', 'heavy-ring', 'retreat', 'parry', 'parry-home', 'hands', 'focus', 'gate',
-      ...[0, 1, 2, 3].map((k) => `straw-${k}`), ...[0, 1, 2, 3].map((k) => `hands-in-${k}`)];
-    for (const id of spots) expect(markerOf(def, `yard--${id}`), id).toBeDefined();
-    expect(markerOf(def, 'start--bench')).toBeDefined();
-    const start: [number, number] = [def.starts[0][0], def.starts[0][1]];
-    expect(walk(def, start, at('yard--gate')), 'start court to the yard').not.toBeNull();
-    // down the parry lane into the pit, to the hands ring and the rack, and back up past the bays
-    for (const id of ['yard--strike', 'yard--heavy', 'yard--retreat', 'yard--parry', 'yard--hands', 'yard--parry-home']) {
-      expect(walk(def, at('yard--gate'), at(id)), id).not.toBeNull();
-    }
-    expect(walk(def, at('yard--gate'), at('court--start-0')), 'the yard to the courtyard').not.toBeNull();
+  it('walks from the start court to the yard\'s steps and on to the infirmary', () => {
+    const steps = yardSteps(createWorld(1, 1, { room: 'opening' }));
+    expect(walk(def, [def.starts[0][0], def.starts[0][1]], steps), 'start court to the yard').not.toBeNull();
+    expect(walk(def, steps, at('infirmary--start-0')), 'the yard to the infirmary').not.toBeNull();
+    const y = createWorld(1, 2, { room: 'opening', checkpoint: 'yard' });
+    for (const i of [0, 1]) expect(Math.hypot(y.bodies.x[i] - steps[0], y.bodies.y[i] - steps[1])).toBeLessThan(2);
   });
 
   const NONE = [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT];
-  const tagged = (w: ReturnType<typeof createWorld>, tag: number) => Array.from(w.bodies.kind.keys()).filter((i) => w.bodies.kind[i] === KIND.enemy && w.yard!.tag[i] === tag);
-
-  it('lays the yard out as a wizard comes near, and its last station is the plain blade', () => {
-    const w = createWorld(1, 1, { room: 'opening' });
-    for (let t = 0; t < 30; t++) step(w, NONE);
-    expect(tagged(w, YTAG.straw)).toHaveLength(0);
-    const y = createWorld(1, 1, { room: 'opening', checkpoint: 'yard' });
-    expect(walk(def, [y.bodies.x[0], y.bodies.y[0]], [at('yard--focus')[0], at('yard--focus')[1] + 3])).not.toBeNull();
-    for (let t = 0; t < 30; t++) step(y, NONE);
-    expect(tagged(y, YTAG.straw)).toHaveLength(4);
-    expect(yardDone(y, YST.walk)).toBe(true);
-    [y.bodies.x[0], y.bodies.y[0]] = at('yard--focus');
-    step(y, [{ ...NO_INPUT, press0: EL.sigil }, NO_INPUT, NO_INPUT, NO_INPUT]);
-    step(y, [{ ...NO_INPUT, buttons: BTN.weapon }, NO_INPUT, NO_INPUT, NO_INPUT]);
-    for (let t = 0; t < 120; t++) step(y, NONE);
-    expect(yardDone(y, YST.focus)).toBe(true);
-  });
-
-  it('downs nobody in the yard even once the battery\'s fight runs, and the yard\'s bodies are not the fight\'s', () => {
-    const w = createWorld(1, 1, { room: 'opening', checkpoint: 'yard' });
-    w.enc.state[0] = 1; w.enc.state[1] = BSTEP.repair;
-    for (let t = 0; t < 10; t++) step(w, NONE);
-    w.bodies.hp[0] = 0;
-    step(w, NONE);
-    expect(w.bodies.downed[0]).toBe(0);
-    expect(w.bodies.hp[0]).toBe(w.bodies.maxHp[0]);
-    expect(w.bodies.down[0]).toBeGreaterThan(YARD.faint * 30);
-    expect(remaining(w)).toBe(0);
-  });
 
   it('gives by its checkpoints what the route has by then, and everything in free play', () => {
     const pools = (checkpoint?: string) => { const w = createWorld(1, 1, { room: 'opening', checkpoint }); return [runeMax(w, 0, EL.life), runeMax(w, 0, EL.fire), runeMax(w, 0, EL.cold), bindMax(w, 0)]; };

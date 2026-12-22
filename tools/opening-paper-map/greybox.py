@@ -303,7 +303,7 @@ def guards_yard():
         {'kind': 'fence', 'id': 'guards-wall', 'name': "the low wall round the guards' yard, open at its steps", 'style': 'ringwall', 'h': 1.4,   # (from the sunk floor: 0.9 over the grass)
          'pts': [c(p) for p in wall], 'gates': [{'at': c(on(wall_r * math.cos(math.radians(gate)), 180)), 'w': 1.9, 'shut': True}]},
         {'kind': 'building', 'id': 'guards-house', 'building': 'guardhouse', 'at': c(house), 'front': 'E', 'name': "the gate guards' house, its door to their yard"},
-        {'kind': 'vignette', 'id': 'guards-banner', 'piece': 'dress.banner', 'at': c((gx - 8.8, GY_HEAD - 2.6)), 'front': 'S', 'scale': 1.7,
+        {'kind': 'vignette', 'id': 'guards-banner', 'piece': 'dress.banner', 'at': c((gx + 9.6, GY_HEAD - 2.6)), 'front': 'S', 'scale': 1.7,
          'parts': {'cloth': 'banner-cloth', 'emblem': 'star'}, 'name': "the guards' banner by their steps, seen from the main gate"},
         # the lawns between the great hall and the yard: closed to the north and at the main gate's wall, so every way to the
         # yard's steps but the gorge path's gate goes out of the main gate (why: code/2026-12-22-guards-yard-on-the-map)

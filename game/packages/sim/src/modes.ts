@@ -17,14 +17,15 @@ import { BATTERY, batteryPress, driveButtons, driveSpray, driveTarget, driving, 
 import { BATTERY_CHECKPOINTS, BWAVES, batteryReached, batteryStandoff, fightOver, holdSpot, laneTarget, repairPress, tickBatteryWaves } from './battery-waves';
 import { ARCHETYPES, ATTACK } from './archetypes';
 import { courtLeaveTo } from './court';
-import { boutPress, boutStruck, layBout, newBout, tickBout } from './bout';
+import { boutPresence, boutPress, boutStruck, layBout, newBout, tickBout } from './bout';
+import { withDrill } from './yard-gate';
 import { drumSlack, drumStruck, layDrum, newDrum, tickDrum } from './drum';
 import { lateOrderly, tickOrderly } from './orderly';
 import {
   INFIRMARY_CHECKPOINTS, atInfirmary, hasInfirmary, inInfirmary, infirmaryLeaveTo, infirmaryReached, lateInfirmary, newInfirmary, tickInfirmary,
 } from './infirmary';
 import { ROUTE, grantEverything, grantRoute } from './route';
-import { YARD_CHECKPOINTS, YS, YTAG, atYard, inYard, lateYard, newYard, sparRest, sparStandoff, sparTarget, tickYard, toYardGate, yardMarker, yardReached } from './yard';
+import { YARD_CHECKPOINTS, lateYard, newYard, sparRest, sparStandoff, sparTarget, tickYard, yardReached } from './yard';
 import type { Checkpoint, EnemyRules, Mode, ModeId, Possession, WorldOpts } from './mode';
 import {
   KIND, MAX_BODIES, MAX_SEATS, N_PU, PHASE_ENC, PU, TEAM, TERRAIN, alive, infused, newRally, newRun, spawnBody, unlock, type Battery, type Room, type World,
@@ -148,7 +149,7 @@ const DRUM_MODE: Mode = {
   state: (w) => { w.drum = newDrum(); w.bout = newBout(); unlock(w, EL.sigil, ROUTE.sigil); },
   setup: (w) => { layDrum(w); layBout(w); },
   press: boutPress,
-  director: (w) => { tickBout(w); tickDrum(w); tickOrderly(w); },
+  director: (w) => { boutPresence(w); tickBout(w); tickDrum(w); tickOrderly(w); },
   late: (w) => lateOrderly(w),
   slack: drumSlack,
   struck: (w, src, t, o) => boutStruck(w, src, t, o) ?? drumStruck(w, src, t, o),
@@ -220,44 +221,30 @@ function toBatteryOnRoute(w: World, then?: Checkpoint): void {
   toBattery(w, then);
 }
 
-/** Is body i one of the yard's sparring soldiers? */
-const sparring = (w: World, i: number): boolean => w.yard?.tag[i] === YTAG.mallet || w.yard?.tag[i] === YTAG.bow;
-
 /**
  * The opening as one world (tools/kit/compose.py), on the campaign's route: your pools are the party's (route.ts), and
- * the places' lessons run where they stand. The drill yard is laid out as a wizard comes near it (yard.ts) and nobody
- * is downed in it. The battery's lesson waits until a wizard comes up to the well, then runs as in its own room: the
- * defences, their lanes and the well's failing come from the battery's markers (battery.ts siteOf), and stepping away
- * from a defence gives your own pools back full. The checkpoint `freeplay` unlocks everything, for testing.
- * The infirmary's lesson is added by withInfirmary.
+ * the places' lessons run where they stand. The battery's lesson waits until a wizard comes up to the well, then runs as
+ * in its own room: the defences, their lanes and the well's failing come from the battery's markers (battery.ts siteOf),
+ * and stepping away from a defence gives your own pools back full. The checkpoint `freeplay` unlocks everything, for
+ * testing. The infirmary's lesson is added by withInfirmary, the drill in the guards' yard by withDrill (yard-gate.ts).
  * why: code/2026-12-15-battery-in-the-one-world, code/2026-12-21-route-progression
  */
 const OPENING_MODE: Mode = {
   id: 'opening',
   campaign: true,
   possession: { ...DEFENCES, fullRing: true, refill: true },
-  enemies: {
-    ...LANES,
-    restAt: sparRest,
-    target: (w, i) => (sparring(w, i) ? sparTarget(w, i) : laneTarget(w, i)),
-    standoff: (w, i, t) => sparStandoff(w, i) ?? (driving(w, t) ? batteryStandoff(w, i, t) : undefined),
-    shotRange: (w, i) => (sparring(w, i) ? SPARRING.shotRange!(w, i) : w.battery && w.battery.lane[i] >= 0 ? BWAVES.archerStandoff + 1.5 : undefined),
-  },
+  enemies: { ...LANES, shotRange: (w, i) => (w.battery && w.battery.lane[i] >= 0 ? BWAVES.archerStandoff + 1.5 : undefined) },
   state: (w) => {
     if (hasBattery(w.def)) w.battery = newBattery();
-    if (yardMarker(w, 'strike')) w.yard = newYard();
     unlock(w, EL.sigil, ROUTE.sigil);
   },
   setup: (w, opts) => { dummies(w, opts); if (w.battery) raiseDefenceLine(w); },
   press: (w, inputs) => { if (w.battery) { batteryPress(w, inputs); repairPress(w, inputs); } },
   director: (w) => {
-    // the drill yard, from the first time someone comes near it
-    if (w.yard && (w.yard.state[YS.laid] || atYard(w))) tickYard(w);
     // the battery's lesson, once someone has come up to it (the encounter is the battery's here: no dev waves)
     if (batteryOn(w) || atBattery(w)) tickBatteryWaves(w);
   },
   late: (w) => {
-    if (w.yard) lateYard(w);
     // The lotus base blocks walking. Spells and the mounted driver use its centre.
     if (!w.battery) return;
     const b = w.bodies;
@@ -271,16 +258,16 @@ const OPENING_MODE: Mode = {
       }
     }
   },
-  sheltered: (w, i) => (!!w.yard && inYard(w, i)) || fightOver(w),
+  sheltered: fightOver,
   // a defence's pool is Fire only, filling as fast as the well still gives; your own are the party's
   runeMax: (w, i, id) => (w.battery && w.battery.drive[i] >= 0 ? (id === EL.fire ? RUNES.max.fire : 0) : w.party!.pools[id - 1]),
   regen: (w, i) => (w.battery && i >= 0 && i < MAX_SEATS && w.battery.drive[i] >= 0 ? RUNES.regen * w.battery.flow[0] : undefined),
-  pools: (w) => [w.battery, w.yard].filter((p) => !!p),
-  onSpawn: (w, i) => { if (w.battery) w.battery.lane[i] = -1; if (w.yard) w.yard.tag[i] = 0; },
+  pools: (w) => (w.battery ? [w.battery] : []),
+  onSpawn: (w, i) => { if (w.battery) w.battery.lane[i] = -1; },
   checkpoints: [
     { id: 'start', name: 'The start court', apply: () => {} },
-    { id: 'yard', name: 'The drill yard', apply: toYardGate },
     { id: 'court', name: 'The courtyard', apply: (w) => toPlace(w, 'court') },
+    { id: 'yard', name: 'The drill yard', apply: () => {} }, // withDrill moves the party there
     { id: 'infirmary', name: 'The infirmary', apply: (w) => toPlace(w, 'infirmary') },
     { id: 'battery', name: 'The battery: arriving at its south gate', apply: (w) => toBatteryOnRoute(w) },
     ...BATTERY_CHECKPOINTS.slice(1).map((c): Checkpoint => ({ id: `battery-${c.id}`, name: `The battery: ${c.name.toLowerCase()}`, apply: (w) => toBatteryOnRoute(w, c) })),
@@ -311,7 +298,7 @@ function withInfirmary(m: Mode): Mode {
   };
 }
 
-export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: DRUM_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withInfirmary(OPENING_MODE) };
+export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: DRUM_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withDrill(withInfirmary(OPENING_MODE)) };
 
 const ROOM_MODE: Readonly<Record<Room, ModeId>> = {
   sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', drum: 'drum', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'opening',

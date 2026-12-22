@@ -15,10 +15,13 @@
  * itself (drumStruck) and nothing ever hurts them. Where the straw hangs derives from the arms' angle, which is state.
  * Who brings a fainted wizard back is the orderly (orderly.ts).
  * All of it lives in w.drum and runs inside step(). why: code/2026-12-21-drum-state
+ * In the practice room every seat counts and it starts over; in a world of several places only the wizards at it do, and
+ * it plays once (yard-gate.ts). why: code/2026-12-22-drill-in-the-one-world
  */
 import { ARCH, ARCHETYPES } from './archetypes';
 import type { Blow } from './blows';
 import { BODY, STRUCT, T } from './config';
+import { boutCounts, boutHere, onFloor } from './bout';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
 import { addKnock } from './hit';
@@ -71,8 +74,12 @@ export const DS = {
   shudder: 6,
   /** Seats that have cracked it since the last burst, a bit each. */
   cracked: 7,
+  /** In a world of several places only (yard-gate.ts): its bodies are laid; someone has been on its floor. */
+  laid: 8, entered: 9,
+  /** The tick it fell asleep with nobody near, plus one (0: awake). */
+  slept: 10,
 } as const;
-const DS_LEN = 8;
+const DS_LEN = 11;
 /** w.drum.arm slots. */
 export const DA = { angle: 0, speed: 1, period: 2, shudderDur: 3 } as const;
 /** w.drum.did bits, per seat: what a lesson can tick off, and `hop`: hopped since this shudder began. */
@@ -93,8 +100,18 @@ export function newDrum(): Drum {
   return d;
 }
 
+/** The opening's yard until its map has the markers (the place's sheet coordinates, 116,-72). */
+const OPENING_DRUM = [53, -5] as const;
 /** The drum's middle: the room's `drum` marker. */
-export const drumAt = (w: World): readonly [number, number] => { const m = markerOf(w.def, 'drum'); return m ? [m.x, m.y] : [0, 0]; };
+export const drumAt = (w: World): readonly [number, number] => {
+  const m = markerOf(w.def, 'drum');
+  return m ? [m.x, m.y] : w.def.id === 'opening' ? OPENING_DRUM : [0, 0];
+};
+/** The practice room: the drum is all there is, so every seat counts, and it starts over when stopped. */
+export const practiceDrum = (w: World): boolean => w.mode.id === 'drum';
+/** Stopped for good: its arms have folded and the yard's rules have ended (never in the practice room). */
+export const drumOver = (w: World): boolean =>
+  !practiceDrum(w) && !!w.drum && w.drum.state[DS.phase] === DRUM_PHASE.done && w.drum.state[DS.t] >= T(DRUM.replay);
 
 /** Where straw k hangs with the arms at `angle`: arm k / 2 (a quarter turn apart), one each side of its end. */
 export function strawPos(w: World, k: number, angle: number): [number, number] {
@@ -107,12 +124,14 @@ export const STRAW_OUT: number = len(DRUM.ring, DRUM.pairHalf);
 /** u from the drum's middle inside which the straw can't reach a wizard. */
 export const safeRadius = (): number => STRAW_OUT - BODY.wizardRadius - ARCHETYPES[ARCH.hung].radius;
 
-/** The wizards the drum counts: every seat in play. */
+/** The wizards the drum acts on: in the practice room every seat in play, else those on its floor lately (bout.ts). */
 export function drumParty(w: World): number[] {
-  const out: number[] = [];
-  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && w.bodies.kind[s] === KIND.wizard) out.push(s);
+  const out: number[] = [], all = practiceDrum(w);
+  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && w.bodies.kind[s] === KIND.wizard && (all || boutHere(w, s))) out.push(s);
   return out;
 }
+/** Those of them its cracks and its stillness are counted by: in a world of several places, not the idle. */
+export const drumCounted = (w: World): number[] => (practiceDrum(w) ? drumParty(w) : drumParty(w).filter((s) => boutCounts(w, s)));
 
 const lit = (w: World, i: number): boolean => w.seats.weapon[i] === EL.sigil && w.seats.weaponUses[i] > 0;
 const note = (w: World, ev: number, who: number, x: number, y: number, amount?: number): void => {
@@ -126,7 +145,7 @@ export function layDrum(w: World): void {
 }
 
 /** The straw goblins that should be up are bodies, where the arms have them. */
-function hang(w: World): void {
+export function hang(w: World): void {
   const d = w.drum!, b = w.bodies, done = d.state[DS.phase] === DRUM_PHASE.done;
   for (let k = 0; k < N_STRAW; k++) {
     const up = !done && !d.downT[k] && !d.foldT[k >> 1];
@@ -172,7 +191,12 @@ function knockBrass(w: World, src: number, o: Blow): void {
 export function drumStruck(w: World, src: number, t: number, o: Blow): 'skip' | 'nudge' | undefined {
   const d = w.drum!, b = w.bodies;
   if (src >= MAX_SEATS) return undefined;
-  if (t < MAX_SEATS) { const p = d.state[DS.phase]; return p === DRUM_PHASE.calm || p === DRUM_PHASE.done ? 'nudge' : 'skip'; }
+  if (t < MAX_SEATS) {
+    // friends are nudged only on the yard's floor, and only while it lasts
+    if (!practiceDrum(w) && (drumOver(w) || !onFloor(w, src) || !onFloor(w, t))) return undefined;
+    const p = d.state[DS.phase];
+    return p === DRUM_PHASE.calm || p === DRUM_PHASE.done ? 'nudge' : 'skip';
+  }
   if (b.kind[t] !== KIND.enemy) return undefined;
   if (b.arch[t] === ARCH.drum) { knockBrass(w, src, o); return 'skip'; }
   if (b.arch[t] !== ARCH.hung) return undefined;
@@ -193,7 +217,7 @@ export function drumSlack(w: World, t: number, o: Blow): number {
 export function breakLoose(w: World): void {
   const d = w.drum!, st = d.state, s = w.seats, party = drumParty(w), [cx, cy] = drumAt(w);
   st[DS.phase] = DRUM_PHASE.still; st[DS.t] = 0; st[DS.fight] = 0;
-  st[DS.cracks] = 0; st[DS.need] = DRUM.cracks + party.length - 1; st[DS.bursts] = 0; st[DS.shudder] = 0; st[DS.cracked] = 0;
+  st[DS.cracks] = 0; st[DS.need] = DRUM.cracks + drumCounted(w).length - 1; st[DS.bursts] = 0; st[DS.shudder] = 0; st[DS.cracked] = 0;
   d.arm[DA.speed] = 0; d.arm[DA.period] = DRUM.wildTurn; d.arm[DA.shudderDur] = DRUM.shudder;
   d.foldT.fill(0); d.downT.fill(0); // every arm comes up whole
   for (const i of party) {
@@ -222,6 +246,23 @@ function stop(w: World): void {
   d.arm[DA.speed] = 0;
   for (const i of drumParty(w)) if (!w.seats.weapon[i]) relight(w, i);
   note(w, EV.drumStop, -1, cx, cy);
+}
+
+/** Stopped, with no crack to hear: a start past the yard, or the infirmary's beat taking over from an empty one. */
+export function endDrum(w: World): void {
+  const d = w.drum!, st = d.state, p = st[DS.phase];
+  if (p !== DRUM_PHASE.calm && p !== DRUM_PHASE.done) for (const i of drumParty(w)) if (!w.seats.weapon[i]) relight(w, i);
+  st[DS.phase] = DRUM_PHASE.done; st[DS.t] = T(DRUM.replay); st[DS.shudder] = 0;
+  d.arm[DA.speed] = 0;
+  hang(w); // the straw comes down
+}
+
+/** Nobody at it counts: the arms go on round, harmlessly, and nothing else moves on. */
+export function idleDrum(w: World): void {
+  const d = w.drum!;
+  if (d.state[DS.phase] === DRUM_PHASE.calm) d.arm[DA.speed] = 1 / T(DRUM.calmTurn);
+  d.arm[DA.angle] = (d.arm[DA.angle] + d.arm[DA.speed]) % 1;
+  hang(w);
 }
 
 function calm(w: World): void {
@@ -278,11 +319,11 @@ export function tickDrum(w: World): void {
       d.arm[DA.speed] = 1 / T(DRUM.calmTurn);
       break;
     case DRUM_PHASE.still:
-      if (st[DS.t] >= T(DRUM.stillMax) || (st[DS.t] >= T(DRUM.stillMin) && party.every((i) => lit(w, i)))) { st[DS.phase] = DRUM_PHASE.wild; st[DS.t] = 0; }
+      if (st[DS.t] >= T(DRUM.stillMax) || (st[DS.t] >= T(DRUM.stillMin) && drumCounted(w).every((i) => lit(w, i)))) { st[DS.phase] = DRUM_PHASE.wild; st[DS.t] = 0; }
       break;
     case DRUM_PHASE.wild: case DRUM_PHASE.brake: {
       st[DS.fight]++;
-      st[DS.need] = Math.min(st[DS.need], DRUM.cracks + party.length - 1); // someone left; it never goes up
+      st[DS.need] = Math.min(st[DS.need], DRUM.cracks + drumCounted(w).length - 1); // someone left; it never goes up
       if (st[DS.fight] >= T(DRUM.stopAt)) { stop(w); break; }
       if (st[DS.phase] === DRUM_PHASE.wild && st[DS.fight] >= T(DRUM.brakeAt)) { st[DS.phase] = DRUM_PHASE.brake; st[DS.t] = 0; }
       // up to speed over half a second; the brake drags it down as fast
@@ -295,7 +336,7 @@ export function tickDrum(w: World): void {
       break;
     }
     case DRUM_PHASE.done:
-      if (st[DS.t] >= T(DRUM.replay)) calm(w);
+      if (st[DS.t] >= T(DRUM.replay) && practiceDrum(w)) calm(w);
       break;
   }
   d.arm[DA.angle] = (d.arm[DA.angle] + d.arm[DA.speed]) % 1;

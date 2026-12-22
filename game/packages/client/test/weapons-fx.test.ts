@@ -111,3 +111,22 @@ it('samples the current socket for a replayed lash and the end of Siphon', () =>
   expect(draw().slice(-3)).toEqual([2, 2, -3]);
   fx.dispose();
 });
+
+it('draws a held plain blade out of its hilt, charged or not, even held straight up', () => {
+  const fx = new WeaponFx(() => 0),
+    w = world(),
+    s = w.seats;
+  s.weapon[0] = EL.sigil;
+  s.active[0] = 1;
+  const drawn = (t: number, held: number, tip: Vector3 | null) => {
+    s.handT[0] = held;
+    fx.draw(w, { t, alpha: 0, weaponAt: () => tip && tip.clone(), weaponBase: () => new Vector3(0, 1, 0) });
+    const geo = (fx.group.children[0] as Mesh).geometry, pos = geo.getAttribute('position');
+    const n = geo.drawRange.count, at = Array.from({ length: n }, (_, k) => geo.index!.getX(k));
+    return at.map((k) => [pos.getX(k), pos.getY(k), pos.getZ(k)]).flat();
+  };
+  expect(drawn(2, 0, new Vector3(1, 1, 0)).length).toBeGreaterThan(0);
+  expect(fx.group.children.length && drawn(2, 0, null).length).toBe(0);
+  for (const held of [0, 60, 200]) for (const tip of [new Vector3(1, 1, 0), new Vector3(0, 2, 0)]) expect(drawn(2, held, tip).every(Number.isFinite)).toBe(true);
+  fx.dispose();
+});

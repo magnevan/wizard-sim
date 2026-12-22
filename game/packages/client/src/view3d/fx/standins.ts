@@ -48,7 +48,7 @@ import { BodySigils } from './sigil-body';
 import { SigilOrbit } from './sigil-orbit';
 import { FAMILIES, StandinNotes, type Family, type Rec } from './standins-notes';
 import { sprayDrop } from '../../spray-drop';
-import { floorWindow, type FloorWindow, sprayKind, inFlight, isEarthGeyser, plainRock, isLifeBeam, isLifeCharge, isLifeSeed, isLifeSpray, isLifeSpring } from './from-sim';
+import { floorWindow, type FloorWindow, sprayKind, inFlight, isArrow, isEarthGeyser, plainRock, isLifeBeam, isLifeCharge, isLifeSeed, isLifeSpray, isLifeSpring } from './from-sim';
 
 
 const TAU = Math.PI * 2;
@@ -452,7 +452,7 @@ export class Standins {
     const m = w.missiles, B = this.batch, t = f.t;
     for (let j = 0; j < MAX_MISSILES; j++) {
       if (!inFlight(w, j)) continue;
-      if (shotKind(w, j)) continue;
+      if (shotKind(w, j) || isArrow(w, j)) continue;   // fx/weapons.ts, fx/arrows.ts
       if (!this.standin.earth && plainRock(w, j)) continue;   // fx/earth.ts
       if (!this.standin.ice && this.iceShard?.(w, j)) continue;   // fx/ice-stream.ts
       if (!this.standin.earth && this.carriedRock?.(w, j)) continue;   // a carried look (missile-look.ts)

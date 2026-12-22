@@ -7,7 +7,7 @@
  * comparisons and no layout.
  * why: code/2026-12-21-painted-hud-dom
  */
-import { ARCHETYPES, BIND, CASTING, KIND, MAX_SEATS, N_EL, SINK, STRUCT, T, bindMax, bindingSlots, concMax, elementId, freeBindings, sinkOf, type World } from '@wizard-sim/sim';
+import { ARCHETYPES, BIND, CASTING, KIND, MAX_SEATS, N_EL, SINK, STRUCT, T, bindMax, bindingSlots, concMax, elementId, freeBindings, sigilReady, sinkOf, type World } from '@wizard-sim/sim';
 import type { Element } from '@wizard-sim/rules';
 import * as X from './art/px';
 import { BarDelta } from './bar-delta';
@@ -302,7 +302,7 @@ export class PaintedHud {
       let cls = '';
       if (locked) cls = 'locked';
       else {
-        if (element === 'shield' ? above : element === 'sigil' && freeB > 0) cls += ' lit';
+        if (element === 'shield' ? above : element === 'sigil' && sigilReady(w, i)) cls += ' lit';
         if (info.queue.includes(id)) cls += ' down';
         const dryK = t - core.dryAt[id] < 0.5;
         if (dryK && Math.floor(t * 8) % 2 === 0) cls += ' dry';

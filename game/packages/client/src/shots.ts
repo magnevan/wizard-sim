@@ -16,6 +16,7 @@ import type { View3D } from './view3d/view3d';
  * before the shot, the court's no-runes rule lifted for it; with `casts`, each seat casts its own (`lag` ticks behind the
  * clock; demoInput's own lag of 37 ticks a seat is undone); otherwise nobody moves. With `hold`, the goblins stand
  * where they were put (sim dev.ts devStage) instead of walking at the caster. `ally`: soldiers on the wizards' side.
+ * `archers`: archers, shooting from where they stand while nobody else moves, `ticks` in.
  * `say`: that line is said, and shown as the still is taken.
  * `repair`: X pressed at the battery's well (with &at=battery-repair), then `ticks` of nobody moving.
  * `well`: at the choked well, the knot nearest seat 0 cut and nobody cutting on until the arrow shows.
@@ -23,7 +24,7 @@ import type { View3D } from './view3d/view3d';
  * `run`: Survive as bots play it (nobody dies): `lull`, at a portal of the first wave; `fight`, `ticks` into the first wave; `altars`, at them, `ticks` into its pick.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
-export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; line?: 'show' | 'beaten' | 'wait' | 'raise' | 'fall' | 'open' | 'thrown' | 'tap' | 'sit'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over' | 'run' | 'kneel' | 'out'; court?: CourtMoment; lead?: 'guard' | 'nurse'; then?: [number, number][]; struck?: boolean; say?: LineKey; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out'; run?: 'lull' | 'fight' | 'altars' }
+export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; drill?: [number, number]; line?: 'show' | 'beaten' | 'wait' | 'raise' | 'fall' | 'open' | 'thrown' | 'tap' | 'sit'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over' | 'run' | 'kneel' | 'out'; court?: CourtMoment; lead?: 'guard' | 'nurse'; then?: [number, number][]; struck?: boolean; say?: LineKey; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out'; run?: 'lull' | 'fight' | 'altars' }
 /** Graduation, moment by moment: before anything, the first lantern, the teacher's call, a spark on its way, everybody's lit, yours surging, bursting, the birds, sent off, the graduates away. */
 type CourtMoment = 'on' | 'first' | 'call' | 'spark' | 'lit' | 'surge' | 'burst' | 'birds' | 'dead' | 'run';
 interface ShotCast { spell: string; at: [number, number]; lag?: number }
@@ -60,6 +61,9 @@ const SHOTS: Record<string, Shot> = {
   'survive-altars': { room: 'survive', wiz: [], gob: [], run: 'altars', ticks: 75 },
   // the plaza, south of the armillary's dais: two wizards facing an arc of six goblins
   plaza: { wiz: [[141.5, 135.5], [148.5, 135.5]], gob: [[133, 131], [136.5, 129.5], [140.5, 128.8], [149.5, 128.8], [153.5, 129.5], [157, 131]], face: 0.75 },
+  // two archers shooting at two wizards, the arrows on their way (--only archers-34,archers-14; archers-battery out on the battery's lawn)
+  archers: { wiz: [[141.5, 137], [147, 137.5]], gob: [], archers: [[139, 128.5], [150, 128]], face: 0.75, ticks: 112 },
+  'archers-battery': { room: 'opening', wiz: [[590, 66], [596, 66.5]], gob: [], archers: [[587, 57.5], [600, 57]], face: 0.75, ticks: 112 },
   // a wizard at the great hall's arch (the gate hall 24 x 35 u, 26 m to its eaves, towers 34 m), with goblins beside him to compare
   wall: { wiz: [[147, 44], [154, 46]], gob: [[140, 44], [150, 45]], face: 0.25 },
   // Fire spray (three runes) at the goblins, 70 ticks in: the spray at its full length (the goblins held where they
@@ -436,7 +440,12 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
   shot.wiz.forEach(([x, y], s) => { world.bodies.x[s] = simX(x); world.bodies.y[s] = simY(y); world.bodies.face[s] = shot.face ?? 0.75; });
   for (const [x, y] of shot.ally ?? []) { const i = devSpawnAlly(world, ARCH.soldier, simX(x), simY(y)); if (i >= 0) world.bodies.face[i] = ((shot.face ?? 0.75) + 0.5) % 1; }
   for (const [x, y] of shot.gob) { const i = devSpawnEnemy(world, ARCH.swarmer, simX(x), simY(y)); if (i >= 0) world.bodies.face[i] = ((shot.face ?? 0.75) + 0.5) % 1; }
+  for (const [x, y] of shot.archers ?? []) devSpawnEnemy(world, ARCH.caster, simX(x), simY(y));
   view.beforeStep(world);
+  if (shot.archers) {
+    shotStep = () => { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); };
+    for (let k = 0, n = optNum('shotTicks', shot.ticks ?? 0); k < n; k++) shotStep();
+  }
   if (shot.line) {
     stageLine(world, view, shot.line);
     shotStep = () => { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); };

@@ -21,15 +21,14 @@ import { standAt, type Beat, type RoomDef, type SpeakerKey } from '@wizard-sim/s
 /**
  * One person: by piece `at` (its src in the compiled scene), `along` u toward the piece's front and `side` u to its
  * right, `up` u over the ground (a cot's canvas), turned `turn` radians from the piece's front (clockwise on screen).
- * `move` is a clip of the model's; `hold` stops it at that time (a still pose), `from` starts its loop that far in, `rest`
+ * `move` is a clip of the model's; `hold` stops it at that time (a still pose), `from` starts its loop that far in, `sway` goes back and forth between two times of it, `rest`
  * waits that long (s) on its last pose before it goes again. `props` are the held things shown (all of them if not given).
- * `moveFree` is the clip once the infirmary's well is free.
  * `who` is their name among the speakers: they stand where the sim says, and `at` gives only the way they face and the
  * height; `says` is their clip while they speak.
  * `tent` is the healing tent they lie in: they sit up once it has its light.
  * `loose` and `over` are what changes while the yard's drum is loose and after it: they step or walk there.
  */
-interface Person { slug: string; at: string; move: string; who?: SpeakerKey; says?: string; moveFree?: string; tent?: 'n1'; along?: number; side?: number; up?: number; turn?: number; hold?: number; from?: number; rest?: number; props?: string[]; loose?: Change; over?: Change }
+interface Person { slug: string; at: string; move: string; who?: SpeakerKey; says?: string; tent?: 'n1'; along?: number; side?: number; up?: number; turn?: number; hold?: number; sway?: readonly [number, number]; from?: number; rest?: number; props?: string[]; loose?: Change; over?: Change }
 type Change = Partial<Pick<Person, 'at' | 'move' | 'along' | 'side' | 'up' | 'turn' | 'hold' | 'rest' | 'props'>>;
 
 /** u from the ground to a cot's canvas, where a lying body's back is. */
@@ -65,9 +64,10 @@ const FOLK: Record<string, Person[]> = {
     { slug: 'nurse', at: 'cot-e1-2', move: 'look', along: 3, turn: Math.PI, from: 4 },
     // the groundskeeper weeding the near field
     { slug: 'groundskeeper', at: 'field-5', move: 'weed', along: 4.2, turn: Math.PI },
-    // the guard at the road out, on the paving's edge by the last lamp, facing back along the road: he stands until the
-    // well is free, then waves you on (infirmary-text.ts has what he says)
-    { slug: 'guard', at: 'road-lamp-4', who: 'roadGuard', move: 'idle', moveFree: 'wave', turn: Math.PI / 2, from: 1 },
+    // the guard at the road out, on the paving's edge by the last lamp, facing back along the road at whoever comes; once
+    // the well is free he turns from you to look up the road as he sends you on (sim talk.ts roadGuardLooks).
+    // At ease is the end of his `wave`, the hand down again: `idle` keeps turning to look behind him
+    { slug: 'guard', at: 'road-lamp-4', who: 'roadGuard', move: 'wave', sway: [3.5, 4.9], turn: Math.PI / 2 },
   ],
 };
 // the one world has the infirmary's scene set into it, its pieces named `infirmary.<src>` (tools/kit/compose.py)
@@ -141,9 +141,9 @@ export class Townsfolk {
    * Pose everyone near the view for this moment (s, the page's clock); people whose model hasn't loaded yet join when it
    * has. Those out of reach leave the scene, so a place across the map costs nothing, and
    * are where they belong when they come back into it. `at` is what the camera looks at, `gone` the models of those who are elsewhere now,
-   * `listener` whom a speaker is speaking to (undefined: they aren't).
+   * `looks` where a speaker looks: whom they speak to, or what they turn to (undefined: as they stand).
    */
-  update(now: number, at: { x: number; z: number }, viewH: number, beat: Beat, wellFreed: boolean, watch?: { x: number; z: number }, gone: readonly string[] = [], tentLit = false, listener?: (who: SpeakerKey) => { x: number; z: number } | undefined): void {
+  update(now: number, at: { x: number; z: number }, viewH: number, beat: Beat, watch?: { x: number; z: number }, gone: readonly string[] = [], tentLit = false, looks?: (who: SpeakerKey) => { x: number; z: number; speaks: boolean } | undefined): void {
     const dt = Math.min(0.1, Math.max(0, now - this.last));
     this.last = now;
     const reach2 = (REACH * viewH) ** 2, near = (x: number, z: number) => (x - at.x) ** 2 + (z - at.z) ** 2 < reach2;
@@ -175,8 +175,8 @@ export class Townsfolk {
         const sx = dx + fx * s.seat, sz = dz + fz * s.seat, d = Math.hypot(sx, sz);
         if (d > 0.02) { dx = sx; dz = sz; left = d; } else { s.seat = 0; s.step = s.back = true; }
       }
-      const up = tentLit && !!p.tent, hears = p.who && listener?.(p.who);
-      let move = up ? 'standup' : (hears && p.says) || (wellFreed && p.moveFree) || p.move, t: number, face = to.face;
+      const up = tentLit && !!p.tent, eyes = p.who && looks?.(p.who);
+      let move = up ? 'standup' : (eyes?.speaks && p.says) || p.move, t: number, face = to.face;
       if (left > 0.02) {   // on the way there, with what they held
         const go = Math.min(left, WALK * dt), c = m.meta.clips.walk;
         at.x += (dx / left) * go; at.z += (dz / left) * go;
@@ -188,11 +188,11 @@ export class Townsfolk {
       } else {
         at.set(to.x, to.y, to.z); s.props = p.props;
         const dur = m.meta.clips[move]?.duration ?? 1;
-        t = up ? SAT_UP : p.hold ?? Math.min((now + (p.from ?? 0)) % (dur + (p.rest ?? 0)), dur - 1e-3);
+        t = up ? SAT_UP : p.sway ? p.sway[0] + (p.sway[1] - p.sway[0]) * (0.5 - 0.5 * Math.cos(now * Math.PI / (p.sway[1] - p.sway[0]))) : p.hold ?? Math.min((now + (p.from ?? 0)) % (dur + (p.rest ?? 0)), dur - 1e-3);
       }
       // the soldiers (they have other beats) turn to look at `watch` once they are standing or sat
       if (watch && s.spots.loose !== s.spots.calm && left <= 0.02) face = Math.atan2(watch.z - at.z, watch.x - at.x);
-      if (hears && left <= 0.02) face = Math.atan2(hears.z - at.z, hears.x - at.x);
+      if (eyes && left <= 0.02) face = Math.atan2(eyes.z - at.z, eyes.x - at.x);
       s.face += Math.atan2(Math.sin(face - s.face), Math.cos(face - s.face)) * (1 - Math.exp(-dt * 10));
       s.holder.updateMatrixWorld(true);
       pose(s.inst, m, { move, t, face: s.face, flash: false, props: s.props, hl: p.tent ? 0.6 : s.key ? BLEND : undefined, now }, s.key);

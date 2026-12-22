@@ -8,8 +8,14 @@ import { LEAD_GUARD, LEADERS, LEAD_PHASE, leadAlong, leadBody, leadFlinch, leadP
 import { tag } from '../census';
 import type { BodyFx } from './fx/infusion';
 
-/** s of standing before the guard waves, s a wave takes and s between waves. */
-const WAVE_AFTER = 0.6, WAVE = 2.2, EVERY = 4;
+/** s of standing before the guard waves (longer than he waits for somebody who is coming), s a wave takes and s between waves. */
+const WAVE_AFTER = 1.6, WAVE = 2.2, EVERY = 4;
+/**
+ * The stretch of each clip that keeps facing ahead, and s there and back: the whole of `idle`, and of the `wave` made on it,
+ * looks round behind, which undoes their turning to you. The wave's is one swing of the hand.
+ */
+const STAND = { from: 3.4, to: 4, s: 2.6 }, WAVES = { from: 0.39, to: 0.67, s: 0.62 }, NURSE = { from: 0, to: 0.75, s: 3 };
+const sway = (c: { from: number; to: number; s: number }, t: number): number => c.from + (c.to - c.from) * (0.5 - 0.5 * Math.cos((t / c.s) * Math.PI * 2));
 /** u along the route a wizard is past a leader before the arrow shows, and how far on it points. */
 const AHEAD = 6, POINT = 8;
 /** The most (u) the view leans towards a waiting guard, the share of the way it goes, and how far off one is still leaned to. */
@@ -21,10 +27,10 @@ export function guideBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   if (n < 0) return null;
   const now = (w.clock[0] + alpha) / 60;
   const pose: BodyFx = { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [] };
-  if (n !== LEAD_GUARD) return { ...pose, move: 'idle', t: now % 3, walk: 'whole' };
+  if (n !== LEAD_GUARD) return { ...pose, move: 'look', t: sway(NURSE, now), walk: 'whole' };
   if (leadFlinch(w, n) > 0) return { ...pose, move: 'scared', t: 0.5 + now % 1.5, walk: 'whole' };
   const waited = leadWaiting(w, n) / 60 - WAVE_AFTER, turn = waited % EVERY;
-  return waited >= 0 && turn < WAVE ? { ...pose, move: 'wave', t: turn, walk: 'whole' } : { ...pose, move: 'idle', t: now % 3.9, walk: 'whole' };
+  return waited >= 0 && turn < WAVE ? { ...pose, move: 'wave', t: sway(WAVES, turn), walk: 'whole' } : { ...pose, move: 'idle', t: sway(STAND, now), walk: 'whole' };
 }
 
 /** A chevron lying on the ground, pointing along +x. */

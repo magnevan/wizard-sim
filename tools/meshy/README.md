@@ -11,6 +11,7 @@ Sessions on the user's machine use the hosted `meshy` MCP server ([record](../..
 - `meshy.py image <picture> <out-dir>`: Meshy 7.1 with Meshy 7 textures, 30 credits, for set pieces and sheets. `--smart` (Smart Topology `meshy-t2.5`, about 15k triangles, 15 credits) for bodies that will be rigged; `--pose a-pose|t-pose` for a biped.
 - `meshy.py rig <image-task> <out-dir> [--quadruped] [--height M]`: 5 credits, with walk and run. Bipeds get `skeleton_template: meshyrig`.
 - `meshy.py animate <rig-task> <out-dir> <id,id,...>`: 3 credits per clip, up to 10 in one file. `meshy.py actions` lists the library (four-legged clips have `rig_type: quadruped`).
+- `meshy.py motion <rig-task> <out-dir> <seconds> <prompt>`: a move from words, put on a rig, 6 credits. It always asks for the `swift` model: clips from the default, `prime`, may not be shown in the EU, the UK or South Korea, and the game's page is public.
 - `meshy.py get <task>` and `fetch <task> <out-dir>`: read a task, or download its files again while its links last.
 
 Each create appends a line to `<out-dir>/ledger.jsonl` before it waits (so a charge is on record even if the task or a download fails), then a second line with the result and the files it saved; waiting gives up after 30 minutes and `fetch` finishes the job. Collect the lines into [`ledger.jsonl`](ledger.jsonl) here, adding `output`, so one file lists every call made from the cloud.

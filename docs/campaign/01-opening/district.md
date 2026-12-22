@@ -13,7 +13,7 @@ You start in a teaching court on the north road, on the morning your postings ar
 | Stop | Place | Centre (u) | Size (u) | Height | State |
 |---|---|---|---|---|---|
 | S | The start: a teaching court with a cloister | (34, −132) | 48 × 32 | 0 m | Grey kit scene (`tools/kit/scenes/start.scene.json`), the cloister ranges round it and its garth's gate on seam 1; the bench machine and postings board are stand-ins |
-| 0 | The guards' yard, where the drill is | (116, −72) | 28 across | 0 m (the floor −0.5 m) | Built, with grey stand-ins for the drum and the people ([place](../../explorations/2026-12-22-where-the-yard-belongs.md)) |
+| 0 | The guards' yard, where the drill is | (116, −72) | 28 across | 0 m (the floor −0.5 m) | Built; the drum, the straw goblins and the sergeant have their models, the soldiers, weapon rack and bales are still to come ([place](../../explorations/2026-12-22-where-the-yard-belongs.md)) |
 | – | The old drill yard, now the students' proving pit, shut | (−120, −136) (the pit's centre) | about 75 across | 0 m (the pit −3 m) | Kit scene traced from plan D (`tools/kit/scenes/yard.scene.json`), set in woods; placed so its gate lands on seam 2 |
 | 0, 7 | The courtyard and the armillary | (7, 1) | 204 × 162 | 0 m at its gates | Built |
 | 1 | The infirmary | (278, 31) | 176 × 102 | −8.5 m | Built |

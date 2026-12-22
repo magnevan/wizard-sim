@@ -143,7 +143,7 @@ const YARD_MODE: Mode = {
 };
 
 /**
- * The practice drum in grey (drum.ts) and the sergeant's bout (bout.ts): the opening's rules (Sigil's weapon casts only)
+ * The practice drum (drum.ts) and the sergeant's bout (bout.ts): the opening's rules (Sigil's weapon casts only)
  * on the practice ground, played through the straw, the bout, wild and stopped, then over again.
  */
 const DRUM_MODE: Mode = {

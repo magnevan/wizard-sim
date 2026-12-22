@@ -563,6 +563,7 @@
         "ray tris aim": 17001,
         "surface grid cells": 15559,
         "standin surface cells": 10,
+        "hedge verts": 10,
         "sigil.orbit": 10,
         "ray tris aim /tick": 1625,
         "veil slots": 247,
@@ -655,6 +656,7 @@
         "ray tris aim": 10497,
         "surface grid cells": 15559,
         "standin surface cells": 10,
+        "hedge verts": 10,
         "sigil.orbit": 10,
         "ray tris fader": 401,
         "ray tris aim /tick": 1725,
@@ -729,7 +731,7 @@
           "walked": 80,
           "updated": 110,
           "calls": 20,
-          "tris": 1320
+          "tris": 78540
         },
         "passes": {
           "walked": 20,
@@ -748,6 +750,7 @@
         "ray tris aim": 11611,
         "surface grid cells": 15559,
         "standin surface cells": 10,
+        "hedge verts": 10,
         "sigil.orbit": 10,
         "ray tris aim /tick": 994,
         "veil slots": 247,
@@ -761,7 +764,7 @@
           "walked": 3110,
           "updated": 20,
           "calls": 90,
-          "tris": 382490
+          "tris": 246360
         },
         "buildings": {
           "walked": 440,
@@ -840,6 +843,7 @@
         "ray tris aim": 18288,
         "surface grid cells": 15559,
         "standin surface cells": 10,
+        "hedge verts": 10,
         "sigil.orbit": 10,
         "ray tris aim /tick": 1832,
         "veil slots": 247,
@@ -932,6 +936,7 @@
         "ray tris aim": 17002,
         "surface grid cells": 15559,
         "standin surface cells": 10,
+        "hedge verts": 10,
         "sigil.orbit": 10,
         "ray tris aim /tick": 1747,
         "veil slots": 247,
@@ -1024,6 +1029,7 @@
         "ray tris aim": 17336,
         "surface grid cells": 15559,
         "standin surface cells": 10,
+        "hedge verts": 10,
         "sigil.orbit": 10,
         "ray tris fader": 46,
         "ray tris aim /tick": 1731,
@@ -1033,10 +1039,6 @@
         "surface cells": 10,
         "surface bodies": 106
       },
-      "walked": 9000,
-      "updated": 1630,
-      "calls": 600,
-      "tris": 3814990,
       "byCategory": {
         "foliage": {
           "walked": 2860,
@@ -1102,7 +1104,7 @@
           "walked": 80,
           "updated": 110,
           "calls": 20,
-          "tris": 1700
+          "tris": 89600
         },
         "passes": {
           "walked": 20,
@@ -1110,13 +1112,18 @@
           "calls": 30,
           "tris": 30
         }
-      }
+      },
+      "walked": 9000,
+      "updated": 1630,
+      "calls": 600,
+      "tris": 3814990
     },
     "gorge bridge": {
       "work": {
         "ray tris aim": 15858,
         "surface grid cells": 15559,
         "standin surface cells": 10,
+        "hedge verts": 10,
         "sigil.orbit": 10,
         "ray tris fader": 96,
         "ray tris aim /tick": 1564,
@@ -1126,10 +1133,6 @@
         "surface cells": 10,
         "surface bodies": 106
       },
-      "walked": 8650,
-      "updated": 1630,
-      "calls": 410,
-      "tris": 2675930,
       "byCategory": {
         "foliage": {
           "walked": 2800,
@@ -1203,7 +1206,11 @@
           "calls": 30,
           "tris": 30
         }
-      }
+      },
+      "walked": 8650,
+      "updated": 1630,
+      "calls": 410,
+      "tris": 2675930
     }
   },
   "raises": [
@@ -1313,6 +1320,21 @@
         "opening/guards yard byCategory.other.updated: 30 -> 110 (count 90)",
         "opening/guards yard byCategory.other.tris: 20 -> 1700 (count 1412)",
         "district/start court byCategory.walls.tris: 13750 -> 21980 (count 18311)"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "why": "the guards' yard drill's real models: a brass drum, eight straw goblins and their chains in place of grey cones (about 2% of the yard's triangles)",
+      "raised": [
+        "opening/start court work.hedge verts: new, 10 (count 0)",
+        "opening/main gate work.hedge verts: new, 10 (count 0)",
+        "opening/main gate byCategory.other.tris: 1320 -> 78540 (count 65449)",
+        "opening/guards yard work.hedge verts: new, 10 (count 0)",
+        "opening/guards yard byCategory.other.tris: 1700 -> 89600 (count 74666)",
+        "opening/road work.hedge verts: new, 10 (count 0)",
+        "opening/battery work.hedge verts: new, 10 (count 0)",
+        "opening/drill yard work.hedge verts: new, 10 (count 0)",
+        "opening/gorge bridge work.hedge verts: new, 10 (count 0)"
       ]
     }
   ],

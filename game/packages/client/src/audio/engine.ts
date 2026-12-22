@@ -34,9 +34,14 @@ export function missingText(asks: number, ids: readonly string[], show = 4): str
   return `${ids.length}${ids.length >= MISSING_IDS_MAX ? '+' : ''} clips missing (asked for ${asks} times): ${ids.slice(0, show).join(', ')}${more > 0 ? `, +${more} more` : ''}`;
 }
 
-export interface Volumes { master: number; effects: number; music: number }
-/** The two long beds a room can have under its sounds. */
-export type BedSlot = 'music' | 'ambience';
+export interface Volumes { master: number; effects: number; music: number; ambience: number }
+
+/** How slowly a background layer moves to a new level (s, a time constant): a step from one place to the next is never heard as a switch. */
+const AMBIENCE_EASE_S = 0.9;
+/** A layer this quiet for this long (s) is let go; it starts again if you come back. */
+const AMBIENCE_IDLE_S = 8;
+/** One background layer: its gain and the level it's easing to, its file, the source once that's in, and since when nobody has wanted it. */
+interface Bed { g: GainNode; level: number; url: string; src: AudioBufferSourceNode | null; idleSince: number | null }
 
 interface Voice {
   out: GainNode; pan: StereoPannerNode | null; lp: BiquadFilterNode; send: GainNode;
@@ -63,7 +68,10 @@ export class AudioEngine {
   private voices = new Set<Voice>();
   private loops = new Map<string, Voice>();
   private irs = new Map<EnvName, AudioBuffer>();
-  private beds = new Map<BedSlot, { g: GainNode; url: string; end(): void }>();
+  private ambient: GainNode;
+  private beds = new Map<string, Bed>();
+  /** Background files by url, kept once decoded (or while on their way); null for one that won't load. */
+  private bedClips = new Map<string, Promise<AudioBuffer | null>>();
   env: EnvName = 'hall';
   /** Voices started since boot, and how often a clip was asked for that wasn't there: for the Stats panel and the checks. */
   readonly stats = { voices: 0, stolen: 0, missing: 0 };
@@ -77,7 +85,8 @@ export class AudioEngine {
     limiter.threshold.value = -9; limiter.knee.value = 8; limiter.ratio.value = 10; limiter.attack.value = 0.003; limiter.release.value = 0.16;
     this.master.connect(limiter).connect(ctx.destination);
     this.effects = ctx.createGain(); this.effects.connect(this.master);
-    this.music = ctx.createGain(); this.music.connect(this.master); // only the dev server's music candidates play through it yet (bed)
+    this.music = ctx.createGain(); this.music.connect(this.master); // nothing plays through it yet
+    this.ambient = ctx.createGain(); this.ambient.connect(this.master);
     this.sendBus = ctx.createGain();
     this.reverb = ctx.createConvolver();
     this.sendBus.connect(this.reverb).connect(this.effects);
@@ -89,6 +98,7 @@ export class AudioEngine {
     this.master.gain.value = v.master * v.master;
     this.effects.gain.value = v.effects * v.effects;
     this.music.gain.value = v.music * v.music;
+    this.ambient.gain.value = v.ambience * v.ambience;
   }
 
   /** The room's reverb. Its impulse response is made the first time the room is entered. */
@@ -105,52 +115,63 @@ export class AudioEngine {
   }
 
   /**
-   * A long bed under everything: the room's music or its ambience. A new one crossfades over the old over `fade` s; null fades
-   * it out. Ambience is decoded and looped without a gap on the effects bus; music streams from a media element on the music bus
-   * (it's minutes long).
-   * hack: #38 nothing calls it: the 3D rooms play no bed yet.
+   * The background: every layer that should be sounding, by key, with its file, rate and level. Call it as often as you like;
+   * each layer eases to its level, one not named eases out, and one that stays out is let go. Layers start at a random point,
+   * so two visits never open the same way. A file that won't load is silent.
    */
-  bed(slot: BedSlot, url: string | null, gain = 1, fade = 2): void {
-    const t = this.ctx.currentTime, old = this.beds.get(slot);
-    if (old) {
-      old.g.gain.cancelScheduledValues(t); old.g.gain.setValueAtTime(old.g.gain.value, t); old.g.gain.linearRampToValueAtTime(0, t + fade);
-      setTimeout(() => old.end(), fade * 1000 + 100);
-      this.beds.delete(slot);
+  ambience(want: ReadonlyMap<string, { url: string; rate: number; gain: number }>): void {
+    const t = this.ctx.currentTime;
+    for (const [key, w] of want) {
+      let bed = this.beds.get(key);
+      if (!bed) {
+        const made: Bed = bed = { g: this.ctx.createGain(), level: 0, url: w.url, src: null, idleSince: null };
+        made.g.gain.value = 0;
+        made.g.connect(this.ambient);
+        this.beds.set(key, made);
+        void this.bedClip(w.url).then((b) => {
+          if (!b || this.beds.get(key) !== made) return; // no file, or let go while it loaded
+          const s = this.ctx.createBufferSource();
+          s.buffer = b; s.loop = true; s.playbackRate.value = w.rate;
+          s.connect(made.g);
+          // it was eased up while there was nothing to hear: come in from silence
+          const n = this.ctx.currentTime;
+          made.g.gain.cancelScheduledValues(n); made.g.gain.setValueAtTime(0, n); made.g.gain.setTargetAtTime(made.level, n, AMBIENCE_EASE_S);
+          s.start(0, Math.random() * b.duration);
+          made.src = s;
+        });
+      }
+      bed.idleSince = null;
+      this.easeBed(bed, w.gain);
     }
-    if (!url) return;
-    const g = this.ctx.createGain();
-    g.gain.value = 0;
-    g.connect(slot === 'music' ? this.music : this.effects);
-    const bed = { g, url, end: () => g.disconnect() };
-    this.beds.set(slot, bed);
-    const up = () => { const n = this.ctx.currentTime; g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(gain, n + fade); };
-    if (slot === 'music' && this.ctx instanceof AudioContext) {
-      const el = new Audio(url);
-      el.loop = true;
-      const s = this.ctx.createMediaElementSource(el);
-      s.connect(g);
-      void el.play().catch(() => undefined);
-      up();
-      bed.end = () => { el.pause(); el.src = ''; s.disconnect(); g.disconnect(); };
-      return;
+    for (const [key, bed] of this.beds) {
+      if (want.has(key)) continue;
+      this.easeBed(bed, 0);
+      bed.idleSince ??= t;
+      if (t - bed.idleSince < AMBIENCE_IDLE_S) continue;
+      bed.src?.stop(); bed.src?.disconnect(); bed.g.disconnect();
+      this.beds.delete(key);
+      // decoded, a layer is megabytes: the browser's cache has the file if it's wanted again, and one that failed gets another try
+      if (![...this.beds.values()].some((b) => b.url === bed.url)) this.bedClips.delete(bed.url);
     }
-    void fetch(url).then((r) => r.arrayBuffer()).then((b) => this.ctx.decodeAudioData(b)).then((buf) => {
-      if (this.beds.get(slot) !== bed) return; // replaced while it loaded
-      const s = this.ctx.createBufferSource();
-      s.buffer = buf; s.loop = true; s.connect(g); s.start();
-      up();
-      bed.end = () => { try { s.stop(); } catch { /* never started */ } s.disconnect(); g.disconnect(); };
-    }).catch(() => undefined);
   }
 
-  /** What a bed slot is playing, or null. */
-  bedOf(slot: BedSlot): string | null { return this.beds.get(slot)?.url ?? null; }
-
-  /** A playing bed's level, without restarting it. */
-  bedGain(slot: BedSlot, gain: number): void {
-    const b = this.beds.get(slot);
-    if (b) { const n = this.ctx.currentTime; b.g.gain.cancelScheduledValues(n); b.g.gain.setTargetAtTime(gain, n, 0.1); }
+  private easeBed(bed: Bed, level: number): void {
+    if (Math.abs(bed.level - level) < 0.002 && (level > 0 || bed.level === 0)) return; // standing still: nothing to schedule
+    bed.level = level;
+    bed.g.gain.setTargetAtTime(level, this.ctx.currentTime, AMBIENCE_EASE_S);
   }
+
+  private bedClip(url: string): Promise<AudioBuffer | null> {
+    let c = this.bedClips.get(url);
+    if (!c) {
+      c = fetch(url).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }).then((b) => this.ctx.decodeAudioData(b)).catch((e) => { console.warn(`ambience: ${url} did not load`, e); return null; });
+      this.bedClips.set(url, c);
+    }
+    return c;
+  }
+
+  /** The background layers now up, whether each has its sound, and the level it's heading for: for the checks. */
+  get backgrounds(): { key: string; playing: boolean; level: number }[] { return [...this.beds].map(([key, b]) => ({ key, playing: !!b.src, level: b.level })); }
 
   has(clip: string): boolean { return this.buffers.has(clip); }
   addClip(id: string, b: AudioBuffer, loop = false): void { this.buffers.set(id, b); if (loop) this.loopClips.add(id); }

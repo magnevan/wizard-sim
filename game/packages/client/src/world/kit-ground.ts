@@ -1260,9 +1260,9 @@ float grShadow(sampler2DShadow sm, vec2 size, float inten, float bias, float rad
   // the ragged edge: blade-scale wobble, about half the blur
   vec2 q = vTpPos.xz;
   sc.xy += (vec2(lwN(q * 3.3), lwN(q * 3.3 + 17.0)) - 0.5) * grShadowBlur * 0.9 * up * tx;
-  // Keep the sampling disc anchored to the grass as the camera moves.
-  float phi = lwN(q * 4.0) * PI2, s = 0.0;
-  for (int i = 0; i < 16; i++) s += texture(sm, vec3(sc.xy + vogelDiskSample(i, 16, phi) * r, sc.z));
+  // one fixed angle: a turning disc draws whorls. why: code/2026-12-22-smooth-soft-shadow
+  float s = 0.0;
+  for (int i = 0; i < 16; i++) s += texture(sm, vec3(sc.xy + vogelDiskSample(i, 16, 0.0) * r, sc.z));
   return mix(1.0, s / 16.0, inten);
 }
 #define GR_SHADOW grShadow
@@ -1717,16 +1717,26 @@ float contactShade(vec3 wp, vec3 n) {
   return mix(foot, o, smoothstep(0.3, 0.7, up)) * clShadeK.y;
 }
 `;
-// a far-cast shadow's soft edge. Five cheap lookups first (the point itself and four on the widest disc): where they
-// agree, the point is plainly lit or plainly shaded, and that's the answer (most of the screen). Near an edge, four
-// lookups with the surface lifted 4 u toward the sun ask whether the caster stands well above it (still shaded there)
-// or close by (lit), and the filter's disc grows from the sun's own radius to clSoft.x (in the map's uv, from a width
-// in u, so the edge is as wide on every shadow quality). The court's range shadow lands with an edge about a stone wide
-// while a wizard's, a cornice's or a buttress's stays tight. The edge filter takes 16, 12 or 8 lookups by the map's size
-// (the Display menu's Shadows row).
+/** The wide disc: a spiral, closer together toward the middle, so the edge fades out at its rim. In widths of clSoft.x. */
+const CL_DISC = Array.from({ length: 32 }, (_, i) => {
+  const a = i * 2.399963, r = 1.2 * Math.sqrt(1 - Math.sqrt(1 - (i + 0.5) / 32));
+  return `vec2(${(Math.cos(a) * r).toFixed(5)}, ${(Math.sin(a) * r).toFixed(5)})`;
+}).join(', ');
+// a far-cast shadow's soft edge. The point itself and half the lookups of a wide disc come first: where they agree, the
+// point is plainly lit or plainly shaded, and that's the answer (most of the screen). Near an edge it takes the disc's
+// other half for a wide shadow (clSoft.x, in the map's uv from a width in u, so the edge is as wide on every shadow
+// quality) and five lookups at the sun's own radius for a tight one, and blends them by the share of the disc's casters
+// that still shade it with the surface lifted 4 u toward the sun. The court's range shadow lands with an edge about a
+// stone wide while a wizard's, a cornice's or a buttress's stays tight. The disc has 32 lookups on the largest
+// map and 16 on the smaller ones (the Display menu's Shadows row).
 const CL_SHADOW_GLSL = `
 #if defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 0
 uniform vec2 clSoft;
+// the wide disc's lookups, worked out once (CL_DISC). why: code/2026-12-22-smooth-soft-shadow
+const vec2 clDisc[32] = vec2[32](${CL_DISC});
+// one lookup, with zero gradients: Direct3D then really skips what an early return skips, and the vertex stage can
+// compile it (textureLod it can't). why: code/2026-12-22-smooth-soft-shadow
+float clTap(sampler2DShadow sm, vec3 p) { return textureGrad(sm, p, vec2(0.0), vec2(0.0)); }
 float clShadow(sampler2DShadow sm, vec2 size, float inten, float bias, float rad, vec4 sc) {
   sc.xyz /= sc.w;
   #ifdef USE_REVERSED_DEPTH_BUFFER
@@ -1738,24 +1748,23 @@ float clShadow(sampler2DShadow sm, vec2 size, float inten, float bias, float rad
   // Three's narrow PCF disc, with a fixed angle instead of screen-space noise.
   if (clSoft.x <= 0.0) {
     float sum = 0.0;
-    for (int i = 0; i < 5; i++) sum += texture(sm, vec3(sc.xy + vogelDiskSample(i, 5, 0.0) * rad / size, sc.z));
+    for (int i = 0; i < 5; i++) sum += clTap(sm, vec3(sc.xy + vogelDiskSample(i, 5, 0.0) * rad / size, sc.z));
     return mix(1.0, sum * 0.2, inten);
   }
-  // The early-out and caster-height taps stay at fixed angles. why: code/2026-12-18-steady-soft-shadow
-  float wide = clSoft.x;
-  float q = texture(sm, sc.xyz), q3 = 0.0;
-  for (int i = 0; i < 4; i++) q3 += texture(sm, vec3(sc.xy + vogelDiskSample(i, 4, 0.3) * wide, sc.z));
-  if (q3 == 4.0 * q && (q == 0.0 || q == 1.0)) { clSh = 1.0 - q; return mix(1.0, q, inten); }
-  float far = 0.0;
-  for (int i = 0; i < 4; i++) far += 1.0 - texture(sm, vec3(sc.xy + vogelDiskSample(i, 4, 0.7) * wide * 0.4, sc.z + lift * 4.0));
-  vec2 r = vec2(mix(max(rad, 1.0) / size.x, wide, far * 0.25));
-  // Vary the wide disc across the surface, including vertical walls. why: code/2026-12-19-shadow-texel-snap
-  vec3 wp = (inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz;
-  float phi = clN((wp.xz + wp.y * vec2(0.6, 0.8)) * 4.0) * PI2;
-  int n = size.x >= 4096.0 ? 16 : size.x >= 2048.0 ? 12 : 8;
-  float s = 0.0;
-  for (int i = 0; i < 16; i++) { if (i >= n) break; s += texture(sm, vec3(sc.xy + vogelDiskSample(i, n, phi) * r, sc.z)); }
-  s /= float(n);
+  // Every lookup sits at a fixed angle, so neighbours agree and nothing crawls. why: code/2026-12-22-smooth-soft-shadow
+  float q = clTap(sm, sc.xyz), s = 0.0;
+  int k = size.x >= 4096.0 ? 1 : 2;   // every lookup, or every other one
+  for (int i = 0; i < 32; i += 2 * k) s += clTap(sm, vec3(sc.xy + clDisc[i] * clSoft.x, sc.z));
+  float hn = k == 1 ? 16.0 : 8.0;
+  if (s == hn * q && (q == 0.0 || q == 1.0)) { clSh = 1.0 - q; return mix(1.0, q, inten); }
+  float near = hn - s, high = 0.0, tight = 0.0;
+  for (int i = 0; i < 32; i += 2 * k) {
+    s += clTap(sm, vec3(sc.xy + clDisc[i + k] * clSoft.x, sc.z));
+    high += 1.0 - clTap(sm, vec3(sc.xy + clDisc[i] * clSoft.x, sc.z + lift * 4.0));
+  }
+  for (int i = 0; i < 5; i++) tight += clTap(sm, vec3(sc.xy + vogelDiskSample(i, 5, 0.0) * max(rad, 1.0) / size, sc.z));
+  // (the wide shadow eased at both ends: a thin caster the first half missed is then too faint to show where it's skipped)
+  s = mix(tight * 0.2, smoothstep(0.05, 0.95, s / (2.0 * hn)), near > 0.0 ? min(high / near, 1.0) : 0.0);
   clSh = 1.0 - s;
   return mix(1.0, s, inten);
 }

@@ -14,7 +14,8 @@ import { geometry } from './building/mesh';
 import { area, wound, type Building, type Face, type Openings, type Pt, type V3, type Volume } from './building/model';
 import { cutOpenings } from './building/openings';
 import { picture, trimStone, wallStone } from './building/surface';
-import { trimParts, type Course, type Piers } from './building/trim';
+import { leafUv, PORTAL, portalFaces, PORTALS, type PortalAt } from './building/portal';
+import { pierSpans, trimParts, type Course, type Piers } from './building/trim';
 
 const M = 1 / 0.6;   // u per metre
 /** A plain wall section as compiled (an edge piece): from (x, y) to (x2, y2) in u, the lower floor on its left (its edge frame's +z), heights in metres. */
@@ -36,19 +37,24 @@ export const MASON = {
   pilaster: 0.1,    // how far a pilaster stands out of a wall a ramp runs along (no buttresses there)
   climbMin: 6,      // a stretch of face this long (m) over soil gets a climber
   climbEvery: 3,    // a climber in about every third free bay of it
+  portal: 0.7,      // the smallest a carved portal is scaled to (smaller, the wall's plinth would stand out through its slab)
   quoin: 0.55,      // the courses of the toothed end where a wall meets rock: this tall (m)
 };
 /**
  * What a run wears beyond its courses, by what lies in front of it (kit-render.ts reads the floors): `door`, its blind
  * arches are doorways (its foot is walked ground); `climb`, a climber grows up it from the soil at its foot; `rock`,
  * a free open end, standing against the ground it holds up or a cliff, is toothed into it (quoins), never a straight cut.
+ * `portal`, a carved portal (building/portal.ts) in the bay nearest `at` (u, plan), in place of what stands there.
  * why: code/2026-12-18-walls-dressed-by-rule
  */
-export type RunDress = { door?: boolean; climb?: boolean; rock?: [boolean, boolean] };
+export type RunDress = { door?: boolean; climb?: boolean; rock?: [boolean, boolean]; portal?: { at: Pt; design: string } };
 /** A climber's place on a wall: its root's foot (m, on the wall's face line at the lower floor), the face's way out (unit), how wide and tall it may grow (m). */
 export type ClimbSpot = { at: Pt; out: Pt; w: number; h: number };
 
 let MATS: { wall: THREE.Material; trim: THREE.Material; door: THREE.Material } | undefined;
+const PORTAL_MATS: Record<string, THREE.Material> = {};
+/** A portal design's picture: its leaf and carving. */
+const portalMat = (design: string) => (PORTAL_MATS[design] ??= Object.assign(picture(PORTALS[design].art, { rough: 0.75, metal: 0, glow: 0.06, plain: 0xdcc9a4, bump: 1.5 }), { side: THREE.DoubleSide }));
 /** The building system's own wall and dressed stone, and the doorways' door leaves (one set for every wall, so the game's batching merges them). */
 export const masonMats = () => (MATS ??= {
   // the buildings' own cream sandstone in their own colours, the warmth left to the light; each block its own shade with dark
@@ -113,7 +119,7 @@ export function straighten(pts: Pt[], closed: boolean): Pt[] {
  * the face. `dress` picks doorways over niches (RunDress); `front` is the face line as given (not wound), `arched`
  * whether it has the row of blind arches.
  */
-export function runVolume(pts: Pt[], closed: boolean, drop: number, plain = false, ends: [WallEnd | null, WallEnd | null] = [null, null], dress: RunDress = {}): { v: Volume; doc: Building; face: boolean[]; closed: boolean; front: Pt[]; arched: boolean } | null {
+export function runVolume(pts: Pt[], closed: boolean, drop: number, plain = false, ends: [WallEnd | null, WallEnd | null] = [null, null], dress: RunDress = {}): { v: Volume; doc: Building; face: boolean[]; closed: boolean; front: Pt[]; arched: boolean; portal?: PortalAt } | null {
   const F = straighten(pts.map((p): Pt => [p[0] / M, p[1] / M]), closed);
   if (F.length < 2) return null;
   // the upper side of each stretch (the lower floor is on its left as it runs, so the wall's strip goes to its right)
@@ -172,14 +178,40 @@ export function runVolume(pts: Pt[], closed: boolean, drop: number, plain = fals
       spacing: MASON.spacing, from: 0, to: tall ? 0.45 : 0.34, steps: 2, taper: 0.6, slope: 0.25, walls, corner: 'wrap' }];
   const v: Volume = { id: 'wall', name: 'wall', poly, base: -MASON.footing, top: drop + 0.02, roof: { kind: 'flat', pitch: 0, axis: 'x', edge: 0, eave: 0, verge: 0, thick: 0.2 }, courses, piers, openings };
   // (its plinth is its own, from the lower floor: not the buildings' default, which would sit buried in the footing)
-  return { v, doc: { schema: 1, name: 'wall', cell: 1, notes: '', plinth: false, volumes: [v] }, face, closed, front, arched };
+  const doc: Building = { schema: 1, name: 'wall', cell: 1, notes: '', plinth: false, volumes: [v] };
+  const portal = dress.portal && !plain && portalBay(v, doc, walls, drop, [dress.portal.at[0] / M, dress.portal.at[1] / M]);
+  if (portal) openings.unshift(portal.opening);
+  else if (dress.portal) console.warn(`[kit-masonry] no bay has room for the ${dress.portal.design} portal asked for at ${dress.portal.at}`);
+  return { v, doc, face, closed, front, arched, ...(portal ? { portal: portal.at } : {}) };
+}
+
+/**
+ * The bay of a run's face nearest `at` (m, plan) with room for a portal: its middle, the portal's scale there (whole,
+ * or smaller to fit between the bay's piers and under the cornice) and the doorway it frames. Null where none fits at MASON.portal of its size.
+ */
+function portalBay(v: Volume, doc: Building, walls: number[], drop: number, at: Pt): { at: PortalAt; opening: Openings } | null {
+  let best: { at: PortalAt; wall: number; shift: number } | null = null, near = Infinity;
+  for (const i of walls) {
+    const a = v.poly[i], b = v.poly[(i + 1) % v.poly.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (len < 1) continue;
+    const d: Pt = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+    let t = 0;
+    for (const [p0, p1] of [...pierSpans(v, doc, i, len, 0, PORTAL.top).sort((x, y) => x[0] - y[0]), [len, len]]) {
+      const mid = (t + p0) / 2, k = Math.min(1, (p0 - t - 0.2) / (2 * PORTAL.half), (drop - 0.6) / PORTAL.top), o: Pt = [a[0] + d[0] * mid, a[1] + d[1] * mid], far = Math.hypot(o[0] - at[0], o[1] - at[1]);
+      t = Math.max(t, p1);
+      if (k >= MASON.portal && far < near) { near = far; best = { at: { o, d, n: [d[1], -d[0]], k }, wall: i, shift: mid - len / 2 }; }
+    }
+  }
+  if (!best) return null;
+  const { k } = best.at;
+  return { at: best.at, opening: { id: 'portal', name: 'portal door', kind: 'door', first: true, walls: [best.wall], count: 1, shift: best.shift, width: PORTAL.door * k, height: PORTAL.doorH * k, sill: MASON.footing, head: 'round', depth: MASON.leaf, frame: 0.06, mullions: 0 } };
 }
 
 /**
  * The faces of a run's wall itself, its face and its ends (its back in the ground; runFaces adds its top), with
  * the blind arches cut into the face: the wall stone left round them, and their own parts (openings.ts) by stone.
  */
-function wallFaces(v: Volume, doc: Building, face: boolean[], closed: boolean): { wall: Face[]; trim: Face[]; door: Face[] } {
+function wallFaces(v: Volume, doc: Building, face: boolean[], closed: boolean): { wall: Face[]; trim: Face[]; door: Face[]; leaf: Face[] } {
   const p = v.poly, n = p.length, all: Face[] = [];
   for (let i = 0; i < n; i++) {
     const a = p[i], b = p[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, o: V3 = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l, 0];
@@ -188,9 +220,10 @@ function wallFaces(v: Volume, doc: Building, face: boolean[], closed: boolean): 
   const back = (i: number) => { const a = p[i], b = p[(i + 1) % n]; return !closed && !face[i] && Math.hypot(b[0] - a[0], b[1] - a[1]) > MASON.depth + 1e-3; };   // the strip's back: unseen
   const cut = cutOpenings(v, doc, all.map((f, i) => (back(i) ? { ...f, pts: [] } : f)));
   // an arch's reveal and ring in dressed stone (as a building's), its sunk back (the pane's place) in the wall stone
-  const parts = (mats: string[]) => cut.parts.filter((q) => mats.includes(q.mat)).flatMap((q) => q.faces);
+  const isLeaf = (q: { key: string; mat: string }) => q.key === 'o:portal' && q.mat === 'doorArt';
+  const parts = (mats: string[]) => cut.parts.filter((q) => mats.includes(q.mat) && !isLeaf(q)).flatMap((q) => q.faces);
   // (the pane's own picture coordinates dropped: the stone is laid by the face's metres, as on the wall)
-  return { wall: [...cut.walls.filter((f) => f.pts.length >= 3), ...parts(['glass']).map((f) => ({ pts: f.pts, out: f.out }))], trim: parts(['wall', 'frame']), door: parts(['door', 'doorArt']) };
+  return { wall: [...cut.walls.filter((f) => f.pts.length >= 3), ...parts(['glass']).map((f) => ({ pts: f.pts, out: f.out }))], trim: parts(['wall', 'frame']), door: parts(['door', 'doorArt']), leaf: cut.parts.filter(isLeaf).flatMap((q) => q.faces) };
 }
 
 /**
@@ -253,8 +286,8 @@ export function climbSpots(front: Pt[], closed: boolean, drop: number, holes: Pt
  * face onto the floor in front (the plinth course is broken there), so a door reads as a way in and the lawn's edge
  * stops at the step, not at the leaf. `front`: the face line (m); `holes`: points (m, plan) of the doorways' parts.
  */
-export function doorsteps(front: Pt[], closed: boolean, holes: Pt[]): Face[] {
-  const out: Face[] = [], n = closed ? front.length : front.length - 1, D = 0.5, H = 0.12;
+export function doorsteps(front: Pt[], closed: boolean, holes: Pt[], D = 0.5): Face[] {
+  const out: Face[] = [], n = closed ? front.length : front.length - 1, H = 0.12, B = 0.05 - MASON.leaf;   // (its top runs back into the reveal, to the door's frame)
   for (let i = 0; i < n; i++) {
     const a = front[i], b = front[(i + 1) % front.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (len < 1) continue;
@@ -266,7 +299,7 @@ export function doorsteps(front: Pt[], closed: boolean, holes: Pt[]): Face[] {
     for (const [t0, t1] of spans) {
       const ta = Math.max(0, t0 - 0.1), tb = Math.min(len, t1 + 0.1), P = (t: number, s: number, z: number): V3 => [a[0] + d[0] * t + o[0] * s, a[1] + d[1] * t + o[1] * s, z];
       out.push(
-        { pts: [P(ta, 0, H), P(ta, D, H), P(tb, D, H), P(tb, 0, H)], out: [0, 0, 1] },
+        { pts: [P(ta, B, H), P(ta, D, H), P(tb, D, H), P(tb, B, H)], out: [0, 0, 1] },
         { pts: [P(ta, D, -0.05), P(tb, D, -0.05), P(tb, D, H), P(ta, D, H)], out: [o[0], o[1], 0] },
         { pts: [P(ta, 0, -0.05), P(ta, D, -0.05), P(ta, D, H), P(ta, 0, H)], out: [-d[0], -d[1], 0] },
         { pts: [P(tb, D, -0.05), P(tb, 0, -0.05), P(tb, 0, H), P(tb, D, H)], out: [d[0], d[1], 0] },
@@ -280,7 +313,7 @@ export function doorsteps(front: Pt[], closed: boolean, holes: Pt[]): Face[] {
  * A run's faces, in metres over its lower floor: the wall's own, and its dressing (plinth, courses, cornice, buttresses,
  * blind arches). A `plain` run (a ramp runs along it, kit-ramp.ts) keeps its courses but has no buttresses or arches.
  */
-export function runFaces(r: { pts: Pt[]; closed: boolean; h: number; low: number }, plain = false, ends: [WallEnd | null, WallEnd | null] = [null, null], dress: RunDress = {}): { wall: Face[]; trim: Face[]; plinth: Face[]; door: Face[]; climb: ClimbSpot[] } | null {
+export function runFaces(r: { pts: Pt[]; closed: boolean; h: number; low: number }, plain = false, ends: [WallEnd | null, WallEnd | null] = [null, null], dress: RunDress = {}): { wall: Face[]; trim: Face[]; plinth: Face[]; door: Face[]; art: Face[]; climb: ClimbSpot[] } | null {
   const drop = r.h - r.low, made = runVolume(r.pts, r.closed, drop, plain, ends, dress);
   if (!made) return null;
   const w = wallFaces(made.v, made.doc, made.face, made.closed);
@@ -299,10 +332,14 @@ export function runFaces(r: { pts: Pt[]; closed: boolean; h: number; low: number
     const w: Pt = e ? [d[0], d[1]] : [-d[0], -d[1]];
     teeth.push(...quoins(c, d, [-w[1], w[0]], MASON.front + MASON.depth, drop));
   }
-  const holes = [...w.trim, ...w.door].flatMap((f) => f.pts.map((q): Pt => [q[0], q[1]]));
+  const plan = (fs: Face[]) => fs.flatMap((f) => f.pts.map((q): Pt => [q[0], q[1]]));
+  // a carved portal: its stone, and its picture's faces (the door's leaf among them)
+  const door = dress.portal && made.portal ? portalFaces(made.portal, dress.portal.design) : null, art: Face[] = door ? [...door.art, ...w.leaf.map((f) => ({ ...f, uv: f.uv!.map((q) => leafUv(dress.portal!.design, q)) }))] : [];
+  if (door) teeth.push(...door.stone, ...doorsteps(F, made.closed, plan(w.leaf), PORTAL.step * made.portal!.k));
+  const holes = plan([...w.trim, ...w.door, ...(door?.stone ?? [])]);
   const climb = dress.climb && drop >= MASON.band ? climbSpots(F, made.closed, drop, holes) : [];
-  if (dress.door && w.door.length) teeth.push(...doorsteps(F, made.closed, w.door.flatMap((f) => f.pts.map((q): Pt => [q[0], q[1]]))));
-  return { wall: w.wall, trim: [...w.trim, cap, ...teeth, ...parts.filter((p) => !isP(p)).flatMap((p) => p.faces)], plinth: parts.filter(isP).flatMap((p) => p.faces.map((f) => ({ ...f, alt: true }))), door: w.door, climb };
+  if (dress.door && w.door.length) teeth.push(...doorsteps(F, made.closed, plan(w.door)));
+  return { wall: w.wall, trim: [...w.trim, cap, ...teeth, ...parts.filter((p) => !isP(p)).flatMap((p) => p.faces)], plinth: parts.filter(isP).flatMap((p) => p.faces.map((f) => ({ ...f, alt: true }))), door: w.door, art, climb };
 }
 /**
  * Every run of plain wall in a scene, drawn: one group, its meshes by material, each run standing on its lower floor. Runs
@@ -314,10 +351,10 @@ export function masonryRuns(segs: WallSeg[], yOf: (m: number) => number, plain?:
   dressOf: (r: Run) => RunDress = () => ({})): { group: THREE.Group; climb: (ClimbSpot & { low: number })[] } {
   const g = new THREE.Group(), mats = masonMats(), climb: (ClimbSpot & { low: number })[] = [];
   for (const r of wallRuns(segs)) {
-    const made = runFaces(r, !!plain && r.segs.some((s) => plain.has(s)), r.closed ? [null, null] : [endAt(...r.pts[0]), endAt(...r.pts[r.pts.length - 1])], dressOf(r));
+    const dress = dressOf(r), made = runFaces(r, !!plain && r.segs.some((s) => plain.has(s)), r.closed ? [null, null] : [endAt(...r.pts[0]), endAt(...r.pts[r.pts.length - 1])], dress);
     if (!made) continue;
     climb.push(...made.climb.map((c) => ({ ...c, low: r.low })));
-    for (const [faces, mat] of [[made.wall, mats.wall], [[...made.trim, ...made.plinth], mats.trim], [made.door, mats.door]] as [Face[], THREE.Material][]) {
+    for (const [faces, mat] of [[made.wall, mats.wall], [[...made.trim, ...made.plinth], mats.trim], [made.door, mats.door], ...(made.art.length ? [[made.art, portalMat(dress.portal!.design)]] : [])] as [Face[], THREE.Material][]) {
       if (!faces.length) continue;
       const m = new THREE.Mesh(geometry(faces), mat);
       // (the surfaces' foot shade is measured from the mesh's own y 0: the lower floor)

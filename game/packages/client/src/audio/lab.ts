@@ -11,9 +11,11 @@
  */
 import { KIND, NO_INPUT, ZONE, type PlayerInput, type World } from '@wizard-sim/sim';
 import { demoInput, parseDemo, PERIOD, type Demo } from '../demo';
+import { LIFE_STUDIES, lifeStudy } from './life-studies';
 import { loadBaseline } from './baseline';
 import type { GameAudio } from './game-audio';
 import { BUILT_IN_KITS, kitPlan, SIGIL_KIT, useKit, type Kit, type KitLayer } from './kits';
+import { LAB_ONLY, SYNTH_IDS } from './synth';
 import { INFUSION_CLIPS, type ElementName, type Plan } from './recipes';
 import { CENTRE } from './variation';
 
@@ -31,6 +33,19 @@ interface Section { name: string; key: string; takes: number; other?: string; di
  */
 interface Moment { id: string; name: string; spell: string; listen: string; sections: Section[]; near?: number; douse?: boolean; hurt?: boolean }
 
+/** The choice that plays what the game plays today, beside the other versions. */
+const NOW = 'In the game now';
+/** What each version of an element with several is called, take 1 first. */
+const VERSIONS: Partial<Record<ElementName, readonly string[]>> = { life: LIFE_STUDIES.map((s) => s.name) };
+// Life and Arcane reuse one recording for several gestures. Solo by event, not clip.
+const EVENTS: Record<string, RegExp> = {
+  beamStart: /^(kit:beam$|beam:)/, beam: /^(kit:)?hold:beam/, place: /^(kit:place$|place:)/,
+  ground: /^(kit|zone):spring/, tick: /^(kit:tick|heal)$/, burst: /^(kit:nova$|nova:)/,
+};
+// Arcane's blast goes off as an impact.
+const BLAST = /^(kit:land$|impact:)/;
+const byEvent = (el: ElementName): boolean => el === 'life' || el === 'arcane';
+
 const LABS: Readonly<Record<string, { el: ElementName; moments: Moment[] }>> = {
   // each lab's settled parts have left it: docs/explorations/2026-11-08-fire-sound.md (Fire, Sigil) and
   // docs/explorations/2026-11-14-sound-overnight.md (the rest)
@@ -39,15 +54,15 @@ const LABS: Readonly<Record<string, { el: ElementName; moments: Moment[] }>> = {
     moments: [
     ],
   },
-  // round 1 (tools/sfx/elements-1.json): three takes of each part beside the reference (Magicka's, the dev baseline).
-  // Takes 1 and 2 share a prompt; take 3 is a second wording.
   life: {
     el: 'life',
     moments: [
-      { id: 'spring-r2', name: 'Healing spring', spell: 'life,life/place', hurt: true, listen: 'The loop while a healing spring lasts (its cast is settled). Round 1 was rain, dripping and waves. Round 2 uses your plainer prompts, one each, to see where the generator goes with them: take 1 "A magical healing spring", take 2 "A spring of healing light on the ground", take 3 "Healing magic lingering on the ground". They swelled in and out, so each is cut to its steadiest few seconds and made into a loop (your level is still 55 %).',
-        sections: [{ name: 'Spring', key: 'ground', takes: 3 }] },
-      { id: 'spray-r2', name: 'Healing spray', spell: 'life,life,fire/force', hurt: true, listen: 'Life + Fire: a cone of warm light. Its own prompts at last: takes 1 and 2 a soft spray of warm light, an airy breath with a faint glow; take 3 just "A healing spray of magic light". They came back mostly as a soft high hiss, so listen for whether it reads as light or as steam.',
-        sections: [{ name: 'Spray', key: 'hold', takes: 3, other: 'Reference' }] },
+      { id: 'beam-synth', name: 'Healing beam', spell: 'life,life/force', hurt: true, listen: 'Compare the first contact and the stream separately.',
+        sections: [{ name: 'Contact', key: 'beamStart', takes: LIFE_STUDIES.length, other: NOW }, { name: 'Stream', key: 'beam', takes: LIFE_STUDIES.length, other: NOW }] },
+      { id: 'spring-synth', name: 'Healing spring', spell: 'life,life/place', hurt: true, listen: 'Listen for the light pulse each time the spring heals you.',
+        sections: [{ name: 'Placement', key: 'place', takes: LIFE_STUDIES.length, other: NOW }, { name: 'Spring', key: 'ground', takes: LIFE_STUDIES.length, other: NOW }, { name: 'Pulse', key: 'tick', takes: LIFE_STUDIES.length, other: NOW }] },
+      { id: 'ring-synth', name: 'Healing ring', spell: 'life,life/area', hurt: true, listen: 'Listen for how quickly the ring opens and how long it lingers.',
+        sections: [{ name: 'Ring', key: 'burst', takes: LIFE_STUDIES.length, other: NOW }] },
     ],
   },
   shield: {
@@ -69,12 +84,12 @@ const LABS: Readonly<Record<string, { el: ElementName; moments: Moment[] }>> = {
   arcane: {
     el: 'arcane',
     moments: [
-      { id: 'nova-r2', name: 'Arcane nova', spell: 'arcane,arcane/area', listen: 'A pressure wave blown out from you. You marked the reference Right, and said our take 3 sounded more explosive with a better start, but a chime in its tail. Round 2 is that start: take 1 cut at 0.5 s, take 2 at 0.8 s, take 3 the 0.5 s cut over the deep boom of round 1 take 1. The blast\'s explosion plays the nova too.',
-        sections: [{ name: 'Nova', key: 'burst', takes: 3, other: 'Reference' }] },
-      { id: 'blast-r2', name: 'Arcane blast', spell: 'arcane,arcane/place', listen: 'A mark on the floor where you aim, then it explodes 0.6 s later. Round 1\'s marks rose for 1.5 s, so they were still building after the explosion. Round 2 squeezes each into the 0.6 s fuse, quickening into the bang (the bang is the nova\'s take, chosen on that row).',
-        sections: [{ name: 'Mark', key: 'place', takes: 3, other: 'Reference' }] },
-      { id: 'burst-r1', name: 'Arcane burst', spell: 'arcane,arcane/conjure', listen: 'Arcane with the Weapon cast: a short cone of force. Its takes are round 1\'s novas cut to 0.8 s. You heard nothing last time: the Lab played only the first spell of a pair, now fixed.',
-        sections: [{ name: 'Burst', key: 'force', takes: 3, other: 'Reference' }] },
+      { id: 'beam-synth', name: 'Plasma beam', spell: 'arcane,arcane/force', listen: 'A fast rupture gives way to a low roar with a tearing edge.',
+        sections: [{ name: 'Ignition', key: 'beamStart', takes: 1 }, { name: 'Beam', key: 'beam', takes: 1 }] },
+      { id: 'blast-synth', name: 'Arcane blast', spell: 'arcane,arcane/place', listen: 'Pressure builds for the 0.6 seconds between placement and detonation.',
+        sections: [{ name: 'Fuse', key: 'place', takes: 1 }, { name: 'Blast', key: 'burst', takes: 1 }] },
+      { id: 'nova-synth', name: 'Arcane nova', spell: 'arcane,arcane/area', listen: 'A sharp tear over a rolling pressure wave.',
+        sections: [{ name: 'Nova', key: 'burst', takes: 1 }] },
     ],
   },
   lightning: {
@@ -251,6 +266,8 @@ export class SoundLab {
   private loops = new Map<string, string>();
   private now: HTMLElement | null = null;
   private status: HTMLElement | null = null;
+  /** Lights the version chosen for the whole element. */
+  private drawPreset?: () => void;
   /** Redraws the open moment's buttons after a change. */
   private redraw: (() => void) | null = null;
 
@@ -258,7 +275,11 @@ export class SoundLab {
     (window as unknown as { __lab?: SoundLab }).__lab = this; // for headless checks of what plays
     const d = audio.director;
     d.hear = (k) => { const x = extraOf(k); return this.solo !== null || !x || this.extras[x]; };
-    d.hearPlan = (p: Plan) => this.solo === null || p.layers.some((l) => this.soloClips.has(l.clip));
+    d.hearPlan = (p: Plan) => {
+      if (this.solo === null) return true;
+      if (byEvent(this.lab.el)) return EVENTS[this.solo].test(p.name) || (this.lab.el === 'arcane' && this.solo === 'burst' && BLAST.test(p.name));
+      return p.layers.some((l) => this.soloClips.has(l.clip));
+    };
     d.punches = false;
     d.onPlan = (name, looped, id) => {
       const say = SAYS.find(([re]) => re.test(name))?.[1] ?? name;
@@ -275,9 +296,10 @@ export class SoundLab {
     for (let k = 0; k < 9; k++) w.seats.runes[k] = 5;
     w.bodies.hp[0] = 100;
     if (this.hurt) for (let i = 0; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.wizard || w.bodies.kind[i] === KIND.dummy) w.bodies.hp[i] = w.bodies.maxHp[i] / 2;
-    // A fog patch outlasts several demo cycles. Keep it out of the next audition.
-    if (this.lab.el === 'cold' && (this.clear || (this.demo && this.tick % PERIOD === 0))) {
-      for (let i = 0; i < w.zones.type.length; i++) if (w.zones.type[i] === ZONE.frost) w.zones.type[i] = ZONE.none;
+    // Clear lingering zones before the next audition.
+    const zone = this.lab.el === 'cold' ? ZONE.frost : this.lab.el === 'life' ? ZONE.spring : null;
+    if (zone !== null && (this.clear || (this.demo && this.tick % PERIOD === 0))) {
+      for (let i = 0; i < w.zones.type.length; i++) if (w.zones.type[i] === zone) w.zones.type[i] = ZONE.none;
     }
     if (this.clear) { w.devices.type.fill(0); w.devices.chan.fill(0); w.seats.aura.fill(0); this.clear = false; }
     // a single play ends with the wizard put out, so the burn's loop ends with it and the next play starts from quiet
@@ -330,9 +352,10 @@ export class SoundLab {
     if (!LABS[this.name]) this.name = firstToReview(this.notes);
     this.lab = LABS[this.name];
     this.build();
-    if (this.lab.el === 'cold' || this.lab.el === 'lightning') {
+    if (this.lab.el === 'cold' || this.lab.el === 'lightning' || this.lab.el === 'life' || this.lab.el === 'arcane') {
       this.ref = BUILT_IN_KITS[this.lab.el];
       this.apply();
+      if (this.lab.el === 'life') void this.warm();
       return;
     }
     const kits = await loadBaseline(this.audio);
@@ -347,13 +370,22 @@ export class SoundLab {
     this.apply();
   }
 
+  /** Renders the clips the game skips, one at a time, so the first play of a version doesn't stall. */
+  private async warm(): Promise<void> {
+    for (let tries = 0; !this.audio.engine && tries < 300; tries++) await new Promise((f) => setTimeout(f, 100));
+    for (const id of SYNTH_IDS.filter((x) => LAB_ONLY.test(x))) {
+      this.audio.engine?.warm([id]);
+      await new Promise((f) => setTimeout(f, 12));
+    }
+  }
+
   /**
    * A part's level in the Lab's mix (1 as it is, 0 off), kept in the notes as `<el>/level/<kit key>` so it lasts and Claude can read
    * the level set.
    */
   private levelKey(key: string): string {
-    // The previous recording's placement trim doesn't apply to the synthesized fog.
-    return this.lab.el === 'cold' ? `cold/level/synth/${key}` : `${this.lab.el}/level/${key}`;
+    // Keep trims for old recordings separate from the synthesized kits.
+    return ['cold', 'life', 'arcane'].includes(this.lab.el) ? `${this.lab.el}/level/synth/${key}` : `${this.lab.el}/level/${key}`;
   }
   private levelOf(key: string): number { return this.notes[this.levelKey(key)]?.level ?? 1; }
   private notesLevels(): number[] { return this.lab.moments.flatMap((m) => m.sections.map((s) => this.levelOf(s.key))); }
@@ -361,9 +393,11 @@ export class SoundLab {
   /** The element's kit at the chosen takes, and what "just this part" lets through. */
   private apply(): void {
     if (!this.ref) return;
-    const kit = kitAt(this.ref, (k) => this.takes.get(k) ?? 1, (k) => this.levelOf(k));
+    const source = this.lab.el === 'life' ? lifeStudy(this.takes) : this.ref;
+    const kit = kitAt(source, (k) => this.takes.get(k) ?? 1, (k) => this.levelOf(k));
     useKit(this.lab.el, kit);
     this.live = kit;
+    this.drawPreset?.();
     this.soloClips = this.solo === null ? new Set() : clipsOf(kit, this.solo);
     // a loop already going would carry on as the old take; but restarting one that hasn't changed is heard as a new start
     const was = this.heard;
@@ -434,6 +468,18 @@ export class SoundLab {
     el('h2', `Sound Lab: ${this.lab.el}`);
     this.tabs = labTabs(root, this.name, this.notes);
     el('p', 'Amber: takes you haven\'t marked or written on yet; green: done. Open a moment. Play the whole spell, or just the part you are judging, and switch that part\'s takes while it plays. With nothing playing, your keys cast as usual.');
+    const versions = VERSIONS[this.lab.el];
+    if (versions) {
+      el('p', 'Current is the first version, Pulse a double heartbeat, Canopy unfurling leaves and Grace bowed strings. The game mixes them: choose one for all three spells here, then mix parts below.');
+      const presets = el('div', '', root, 'row');
+      const keys = this.lab.moments.flatMap((m) => m.sections.map((s) => s.key));
+      const picks = [[0, NOW] as const, ...versions.map((name, i) => [i + 1, name] as const)].map(([n, name]) => {
+        const b = button(name, presets);
+        b.onclick = () => { for (const key of keys) this.takes.set(key, n); this.apply(); };
+        return [n, b] as const;
+      });
+      this.drawPreset = () => { for (const [n, b] of picks) b.classList.toggle('on', keys.every((k) => (this.takes.get(k) ?? 1) === n)); };
+    }
     this.status = el('p');
     const extras = el('div', '', root, 'row');
     el('span', 'Also hear:', extras, 'lbl');
@@ -480,7 +526,7 @@ export class SoundLab {
             if (ls?.length) this.audio.play(kitPlan(`kit:${s.key}`, ls, Math.random), CENTRE, 1);
           };
         } else player(sec, `Just the ${s.name.toLowerCase()}`, s.key);
-        const choices: [number, string][] = [...Array.from({ length: s.takes }, (_, i): [number, string] => [i + 1, `Take ${i + 1}`]), ...(s.other ? [[0, s.other] as [number, string]] : [])];
+        const choices: [number, string][] = [...Array.from({ length: s.takes }, (_, i): [number, string] => [i + 1, VERSIONS[this.lab.el]?.[i] ?? `Take ${i + 1}`]), ...(s.other ? [[0, s.other] as [number, string]] : [])];
         const pick = el('div', '', sec, 'row');
         const picks = choices.length > 1 ? choices.map(([n, label]) => {
           const b = button(label, pick); b.onclick = () => { this.takes.set(s.key, n); this.apply(); };

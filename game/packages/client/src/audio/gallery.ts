@@ -4,7 +4,7 @@
  * so a recipe sounds the same on the page and in the game. render() runs the same graph through an
  * OfflineAudioContext, which is how scripts/sound-check.mjs measures sounds nobody here can hear.
  */
-import { compile } from '@wizard-sim/sim';
+import { compile, SHAPES } from '@wizard-sim/sim';
 import { rules, type Cast, type Element } from '@wizard-sim/rules';
 import { BANK } from './bank.gen';
 import { AudioEngine } from './engine';
@@ -34,6 +34,8 @@ const once = (plan: Plan, at = 0): Step => ({ plan, at });
 export function mix(queue: readonly ElementName[], cast: Cast, r: Rand = seeded(5)): { title: string; shape: string; steps: Step[] } {
   const spec = compile(queue as Element[], cast), s = spellSoundOf(spec), steps = [once(composeSpell(s, r))];
   if (SUSTAINS.has(s.shape)) steps.push(once(held(composeSustain(s, r), 1.5), 0.14));
+  if (s.form === 'spring') steps.push(once(held(composeSpring(), 2)));
+  if (s.form === 'blast' && s.lead === 'arcane') steps.push(once(composeImpact('arcane', 2, r), SHAPES.delayedBlast));
   if (s.form === 'patch' && s.lead === 'cold') steps.push(once(held(composeFrostFog(r), 2)));
   if (s.shape === 'missile') steps.push(once(composeImpact(s.lead ?? 'arcane', 0.6 + runesOf(s.els) * 0.28, r), 0.56));
   return { title: spec.title, shape: s.shape, steps };
@@ -149,7 +151,7 @@ export const ITEMS: readonly Item[] = [
 
   { id: 'zone-rain', group: 'world', title: 'Rain', blurb: 'Water Place, falling.', steps: () => [once(held(composeRain(), 1.8))] },
   { id: 'zone-steam', group: 'world', title: 'Steam cloud', blurb: 'A lingering cloud.', steps: () => [once(held(composeSteamCloud(), 1.8))] },
-  { id: 'zone-spring', group: 'world', title: 'Healing spring', blurb: 'Life and water, bubbling.', steps: () => [once(held(composeSpring(), 1.8))] },
+  { id: 'zone-spring', group: 'world', title: 'Healing spring', blurb: 'A quiet breath of air under the healing pulse.', steps: () => [once(held(composeSpring(), 1.8))] },
   { id: 'zone-spark', group: 'world', title: 'Spark field', blurb: 'Electricity left in the air.', steps: () => [once(held(composeSparkField(), 1.8))] },
   { id: 'zone-burn', group: 'world', title: 'Burning body', blurb: 'Someone on fire nearby.', steps: () => [once(held(composeBurning(), 1.8))] },
   { id: 'zone-floorfire', group: 'world', title: 'Burning floor', blurb: 'A Fire patch.', steps: () => [once(held(composeFloorFire(), 1.8))] },
@@ -211,7 +213,7 @@ async function ready(): Promise<AudioEngine> {
   if (!live) {
     const ctx = new AudioContext();
     live = { ctx, engine: new AudioEngine(ctx) };
-    live.engine.setVolumes({ master: 0.9, effects: 1, music: 1 });
+    live.engine.setVolumes({ master: 0.9, effects: 1, music: 1, ambience: 1 });
     await fill(live.engine);
   }
   if (live.ctx.state !== 'running') await live.ctx.resume();
@@ -235,7 +237,7 @@ export interface Measured { secs: number; peak: number; rms: number; ringing: nu
 async function render(steps: readonly Step[], env: EnvName) {
   // the limiter takes a moment to settle after it's made, which the game never hears: start a little in
   const lead = 0.3, secs = lengthOf(steps, env) + lead, rate = 44100, ctx = new OfflineAudioContext(2, Math.ceil(secs * rate), rate), e = new AudioEngine(ctx);
-  e.setVolumes({ master: 1, effects: 1, music: 1 });
+  e.setVolumes({ master: 1, effects: 1, music: 1, ambience: 1 });
   e.setEnv(env);
   await fill(e);
   start(e, steps, lead);
@@ -277,7 +279,7 @@ export const SoundLab = {
   },
   async playQueue(el: ElementName, n: number): Promise<void> { start(await ready(), [once(composeQueue(el, n))]); },
   async playCancel(): Promise<void> { start(await ready(), [once(composeInteraction('cancel'))]); },
-  async volume(v: number): Promise<void> { (await ready()).setVolumes({ master: v, effects: 1, music: 1 }); },
+  async volume(v: number): Promise<void> { (await ready()).setVolumes({ master: v, effects: 1, music: 1, ambience: 1 }); },
   /** For the checks: every item rendered offline, or one mix. */
   measureItem: (id: string, seed = 7) => { const it = itemById.get(id)!; return measure(it.steps(seeded(seed)), it.env ?? 'hall'); },
   measureMix: (q: ElementName[], cast: Cast, env: EnvName = 'hall', seed = 7) => measure(mix(q, cast, seeded(seed)).steps, env),

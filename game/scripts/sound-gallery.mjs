@@ -21,7 +21,7 @@ await build({
 });
 
 const bank = {};
-for (const f of readdirSync(bankDir)) bank[f.replace(/\.ogg$/, '')] = readFileSync(join(bankDir, f)).toString('base64');
+for (const f of readdirSync(bankDir)) if (f.endsWith('.ogg')) bank[f.replace(/\.ogg$/, '')] = readFileSync(join(bankDir, f)).toString('base64');
 writeFileSync(join(out, 'bank.js'), `window.SOUND_BANK=${JSON.stringify(bank)};\n`);
 const kb = (f) => Math.round(statSync(join(out, f)).size / 1024);
 console.log(`engine.js ${kb('engine.js')} KB, bank.js ${kb('bank.js')} KB (${Object.keys(bank).length} clips)`);

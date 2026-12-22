@@ -93,6 +93,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Visuals and deaths
 
+- 2026-12-22 · [The wall at the ramps' foot gets a sun door, and a band of carved spells above the ramp](design/2026-12-22-ramp-foot-wall.md)
 - 2026-12-22 · [Glyphs in the roads come from a small library, and whoever lays out a place picks one](design/2026-12-22-road-glyph-library.md)
 - 2026-12-21 · [A faded building leaves short walls round a dim floor](design/2026-12-21-faded-building-walls.md)
 - 2026-12-21 · [Glyph traps are carved element seals, bigger; orbitals are tiny swarming sparks](design/2026-12-21-sigil-carved-glyphs-swarming-orbitals.md)
@@ -106,6 +107,10 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-05 · [Shield's force field is a pane of glass](design/2026-12-05-shield-glass-pane.md)
 - 2026-12-02 · [The arcs carrying an element: Lightning's whole bolt in the carried material](design/2026-12-02-carried-arcs.md)
 - 2026-12-01 · [In a combined spell, the second element dominates the look](design/2026-12-01-second-element-dominates.md)
+
+### Sound
+
+- 2026-12-22 · [Life mixes three of its versions, and Arcane sounds like plasma](design/2026-12-22-life-and-arcane-sounds.md)
 
 ### Menus, UI and onboarding
 
@@ -159,6 +164,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [Shaders start compiling while the map is still downloaded and built, a few at a time](code/2026-12-22-load-overlap.md)
 - 2026-12-22 · [The loading screen lists every stage live, and each freeze is put down to what was running](code/2026-12-22-loading-detail.md)
 - 2026-12-22 · [The loading screen waits for shaders without stopping the page, compiles the see-through walls too, and the effects' noise is cheap to compile](code/2026-12-22-shader-wait.md)
+- 2026-12-22 · [The soft shadow filter samples at fixed angles and blends a tight and a wide shadow](code/2026-12-22-smooth-soft-shadow.md)
 - 2026-12-22 · [Water is drawn a tile at a time, and falls only in view](code/2026-12-22-water-in-tiles.md)
 - 2026-12-21 · [Cues for a Binding back and Concentration running out](code/2026-12-21-cast-cues.md)
 - 2026-12-21 · [A cliff's side is shaded close to the rock by a depth map of the rock run](code/2026-12-21-cliff-contact-shade.md)
@@ -308,9 +314,14 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-20 · [A bare address opens a dev landing page; the game loads only when the URL names something](code/2026-12-20-bare-url-landing-page.md)
 - 2026-12-12 · [The report box's stand-in keeps what is typed while the box loads](code/2026-12-12-report-type-ahead.md)
 
+### Audio
+
+- 2026-12-22 · [Ambience is shared layers whose levels follow where you stand](code/2026-12-22-ambience-layers.md)
+
 ### Content pipeline
 
 - 2026-12-22 · [Road glyphs are laid as paving stones, from shapes in code](code/2026-12-22-roundels.md)
+- 2026-12-22 · [Carved portals are built by the wall code to fit their bay, with all their carving in one picture](code/2026-12-22-sun-portal.md)
 - 2026-12-21 · [A bridge floored in grass is a compile warning](code/2026-12-21-no-grass-bridges.md)
 - 2026-12-18 · [An arcade's front is dressed by rule, from the buildings' own arcade geometry](code/2026-12-18-arcade-dressing.md)
 - 2026-12-18 · [Placement slips on the route: rails kept clear, lamps and towers by paving, warm paving, textured slate](code/2026-12-18-clear-of-the-rail.md)

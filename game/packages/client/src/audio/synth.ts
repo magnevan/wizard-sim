@@ -151,8 +151,145 @@ function frostWind(r: Rand, seconds: number, hz: (t: number) => number): Float32
     normal(sweep(noise(n, r), t => 2900 + 3 * hz(t), 0.8), 0.62)));
 }
 
+// Resonant air gives Life a warm open fifth without a steady oscillator or a struck bell.
+function breath(r: Rand, seconds: number): Float32Array {
+  const n = Math.ceil(seconds * SR);
+  const band = (hz: number, q: number, gain: number) =>
+    normal(sweep(noise(n, r), t => hz * (1 + 0.035 * Math.sin(13 * t + hz)), q), gain);
+  const air = mix(band(245, 7, 1), band(368, 9, 0.8), band(490, 11, 0.51), band(970, 2, 0.36));
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    air[i] *= 0.76 + 0.16 * Math.sin(5 * t) + 0.08 * Math.sin(13 * t);
+  }
+  return normal(air);
+}
+
+/** A soft contact followed by a flutter of opening air. */
+function bloom(r: Rand, seconds: number): Float32Array {
+  const air = breath(r, seconds);
+  const veil = sweep(noise(air.length, r), t => 430 + 2200 * Math.sin(Math.PI * t), 1.2);
+  const palm = sweep(noise(air.length, r), () => 145, 2);
+  // The longer casts briefly open into voices. Keep the repeated healing tick unpitched.
+  const voices = seconds < 0.3 ? new Float32Array(0) : normal(mix(...[245, 308.7, 367.5].flatMap((hz, j) =>
+    [-2, 2].map(detune => tone(seconds,
+      t => hz + detune + 1.8 * Math.sin(21 * t + j) - 16 * Math.exp(-18 * t),
+      t => Math.sin(Math.PI * t ** 0.72) ** 2 * (1 - t),
+      phase => Math.sin(phase) + 0.25 * Math.sin(2 * phase) + 0.12 * Math.sin(3 * phase))))), 0.52);
+  return normal(mix(voices, normal(shape(palm, 0.012, 11), 0.8), normal(shape(air, seconds * 0.18, 2)),
+    normal(shape(veil, seconds * 0.26, 2.5), 0.36)));
+}
+
+// Life studies for the Sound Lab. Each sustain is a different physical gesture.
+function pulse(r: Rand, beats: number): Float32Array {
+  const x = buf(beats * 0.86);
+  const tissue = normal(sweep(noise(x.length, r), () => 210, 1.6));
+  const rush = normal(sweep(noise(x.length, r), () => 710, 1));
+  for (let i = 0; i < x.length; i++) {
+    const t = i / SR, u = t % 0.86;
+    const beat = (age: number, hz: number) => age < 0 ? 0 :
+      Math.min(1, age * 56) * Math.exp(-age * 15) *
+      (Math.sin(TAU * (age * hz + 0.55 * (1 - Math.exp(-age * 36)))) + tissue[i]);
+    x[i] = beat(u, 102) + 0.62 * beat(u - 0.18, 133) + 0.25 * rush[i] * Math.sin(Math.PI * u / 0.86) ** 2;
+  }
+  return normal(x);
+}
+
+/** Short overlapping strokes of different sizes, like leaves unfurling. */
+function leaves(r: Rand, seconds: number, opening: boolean): Float32Array {
+  const x = buf(seconds);
+  for (let at = 0; at < x.length; at += Math.floor(SR * (0.004 + 0.016 * r()))) {
+    const size = r(), length = Math.floor(SR * (0.03 + 0.15 * size));
+    const hz = 390 + 2300 * (1 - size) ** 2;
+    const stroke = sweep(noise(length, r), t => hz * (1.35 - 0.68 * t), 2.2);
+    const g = (0.26 + 0.66 * r() ** 3) * (1 + size);
+    for (let i = 0; i < length && at + i < x.length; i++) {
+      x[at + i] += g * stroke[i] * Math.sin(Math.PI * i / length) ** 2;
+    }
+  }
+  const sap = normal(sweep(noise(x.length, r), t => 285 + 80 * Math.sin(13 * t), 3), 0.58);
+  const canopy = mix(normal(x), sap);
+  if (!opening) return normal(makeLoop(canopy, 14000));
+  const wood = sweep(noise(x.length, r), () => 390, 4);
+  return normal(mix(normal(shape(wood, 0.003, 24), 0.68), normal(shape(canopy, 0.11, 1.8))));
+}
+
+/** A bowed suspension resolving down a step. The sustain is a series of overlapping bows. */
+function grace(r: Rand, count: number): Float32Array {
+  const x = buf(1.36 + (count - 1) * 0.82);
+  for (let j = 0; j < count; j++) {
+    const at = Math.floor(j * 0.82 * SR);
+    const bow = normal(noise(Math.ceil(SR * 1.36), r, 22));
+    const chord = [261.63, 392, 523.25, 698.46].map((hz, k) => {
+      const start = r() * TAU;
+      return tone(1.36, t => hz * (1 + 0.005 * Math.sin(38 * t + start) + 0.009 * bow[Math.floor(t * bow.length)]) -
+        (k === 3 ? 39.2 / (1 + Math.exp(-60 * (t - 0.32))) : 0),
+        t => Math.sin(Math.PI * t ** (0.55 + 0.07 * k)) ** 2 / (1 + 0.45 * k),
+        p => Math.sin(p + start) + 0.21 * Math.sin(2 * p) + 0.12 * Math.sin(3 * p) + 0.08 * Math.sin(5 * p));
+    });
+    const stroke = mix(...chord, normal(shape(sweep(noise(bow.length, r), () => 1150), 0.08), 0.46));
+    for (let i = 0; i < stroke.length; i++) x[at + i] += stroke[i];
+  }
+  return normal(count === 1 ? x : makeLoop(x, Math.round(0.54 * SR)));
+}
+
+/** Turbulent exhaust distorted by a low, irregularly rotating pressure pulse. */
+function plasma(r: Rand, seconds: number): Float32Array {
+  const n = Math.ceil(SR * seconds);
+  const low = normal(sweep(noise(n, r), () => 112, 1.4));
+  const jet = normal(sweep(noise(n, r), t => 540 + 180 * Math.sin(36 * t), 0.9));
+  const flutter = normal(noise(n, r, 18));
+  let phase = 0;
+  for (let i = 0; i < n; i++) {
+    phase += TAU * (57 + 23 * flutter[i]) / SR;
+    const drive = Math.sin(phase + 1.6 * low[i]);
+    const rasp = Math.sin(3 * phase + 2.7 * Math.sin(phase * 2.38) + 0.8 * jet[i]);
+    low[i] = Math.tanh(1.75 * low[i] + 0.43 * drive + 0.35 * rasp + jet[i] * (1.2 + drive));
+  }
+  return normal(low);
+}
+
+/** A short rupture with a much slower rolling pressure wave. */
+function rupture(r: Rand, seconds: number): Float32Array {
+  const core = plasma(r, seconds);
+  const tear = sweep(noise(core.length, r), t => 420 + 3200 * Math.exp(-17 * t), 0.95);
+  const roll = sweep(noise(core.length, r), t => 72 + 130 * Math.exp(-8 * t), 1.3);
+  return normal(mix(shape(core, 0.004, 3.4), normal(shape(tear, 0.001, 6), 0.87),
+    normal(shape(roll, 0.032, 1.9), 1.2)));
+}
+
 /** The recipes. Each returns samples at SYNTH_RATE, peak at most 1. */
 const MAKERS: Record<string, (r: Rand) => Float32Array> = {
+  'y-pulse-beat': r => pulse(r, 1),
+  'y-pulse-flow': r => normal(makeLoop(pulse(r, 5), 1600)),
+  'y-canopy-open': r => leaves(r, 0.81, true),
+  'y-canopy-flow': r => leaves(r, 3.9, false),
+  'y-grace-bow': r => grace(r, 1),
+  'y-grace-flow': r => grace(r, 5),
+  'y-life-touch': r => bloom(r, 0.23),
+  'y-life-bloom': r => bloom(r, 0.72),
+  'y-life-wave': r => bloom(r, 1.48),
+  'y-life-breath': r => normal(makeLoop(breath(r, 4.6), 15000)),
+  'y-life-veil': r => {
+    const air = sweep(noise(3 * SR, r), t => 1450 + 530 * Math.sin(14 * t + Math.sin(22 * t)), 1.6);
+    return normal(makeLoop(air, 9000));
+  },
+  'y-plasma-core': r => normal(makeLoop(plasma(r, 3.7), 9000)),
+  'y-plasma-edge': r => {
+    const jet = sweep(noise(3 * SR, r), t => 1700 + 680 * Math.sin(47 * t + 3 * Math.sin(21 * t)), 1.2);
+    const gust = normal(noise(jet.length, r, 38));
+    for (let i = 0; i < jet.length; i++) jet[i] *= 0.55 + gust[i];
+    return normal(makeLoop(jet, 8000));
+  },
+  'y-plasma-break': r => rupture(r, 0.38),
+  'y-plasma-blast': r => rupture(r, 1.32),
+  'y-plasma-fuse': r => {
+    const x = plasma(r, 0.6);
+    for (let i = 0; i < x.length; i++) {
+      const t = i / x.length;
+      x[i] *= (0.16 + t * t) * (0.72 + 0.28 * Math.sin(TAU * (3 * t + 9 * t ** 3))) * Math.min(1, 32 * (1 - t));
+    }
+    return normal(x);
+  },
   'y-arc-current': r => {
     const current = arcCurrent(r, 3.8);
     const hiss = sweep(noise(current.length, r), t => 1950 + 490 * Math.sin(75 * t + 5 * Math.sin(13 * t)), 1.35);
@@ -339,6 +476,8 @@ const MAKERS: Record<string, (r: Rand) => Float32Array> = {
 };
 
 export const SYNTH_IDS: readonly string[] = Object.keys(MAKERS);
+/** Clips only the Sound Lab's versions use (life-studies.ts): the game doesn't spend its load on them. */
+export const LAB_ONLY = /^y-(life-(bloom|wave|veil)|pulse-flow|canopy-open|grace-flow)$/;
 
 /** Renders one synth clip (the same every time), or null if there's no such clip. */
 export function renderSynth(id: string): Float32Array | null {
@@ -352,4 +491,4 @@ export function renderSynth(id: string): Float32Array | null {
 }
 
 /** Which clips are seamless loops (their ends join). */
-export const SYNTH_LOOPS: ReadonlySet<string> = new Set(['y-flow', 'y-buzz', 'y-arcane', 'y-shimmer', 'y-life', 'y-shield', 'y-steam', 'y-frost-wind', 'y-frost-crackle', 'y-arc-current', 'y-arc-sparks']);
+export const SYNTH_LOOPS: ReadonlySet<string> = new Set(['y-pulse-flow', 'y-canopy-flow', 'y-grace-flow', 'y-plasma-core', 'y-plasma-edge', 'y-life-breath', 'y-life-veil', 'y-flow', 'y-buzz', 'y-arcane', 'y-shimmer', 'y-life', 'y-shield', 'y-steam', 'y-frost-wind', 'y-frost-crackle', 'y-arc-current', 'y-arc-sparks']);

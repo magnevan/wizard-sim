@@ -22,6 +22,8 @@ import { applyMood, hazeAt, sweepHaze, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, t
 import { bakeContact, bakeLamps, useContact, type Crown } from '../world/lamp-bake';
 import { syncInfirmary } from './infirmary';
 import { DrumView } from './drum';
+import { BoutView, boutBodyFx } from './bout';
+import { OrderlyView } from './orderly';
 import { BatteryView } from './battery';
 import { Townsfolk } from './townsfolk';
 import { Camera3D } from './camera3d';
@@ -38,7 +40,7 @@ import { onOption, opt, optNum, optOn, setOpt } from '../dev-options';
 import { lastInfusionTakes } from '../audio/recipes';
 import { prof } from '../profiler';
 import { loadLines, loadTiming } from '../load-timing';
-import { nextTask } from '../slices';
+import { nextTask, painted } from '../slices';
 import { censusOf, DrawCount, tag, type Census } from '../census';
 import { CostSwitches } from '../cost-switches';
 
@@ -87,6 +89,8 @@ export class View3D implements GameView {
   readonly folk: Townsfolk;
   /** The practice drum's pieces, made the first time a drum world is drawn (view3d/drum.ts). */
   private drum: DrumView | null = null;
+  private bout: BoutView | null = null;
+  private orderly: OrderlyView | null = null;
   /** A battery set into the scene: its heads, circles, stakes and feed lines (battery.ts). */
   private readonly batteryView: BatteryView;
   readonly spells: Spells3D;
@@ -286,28 +290,29 @@ export class View3D implements GameView {
     const enabled = this.fader.enabled;
     this.loading = scene;
     loadTiming.begin(scene);
+    const told = loadTiming.mine();
+    // before each long step: behind the loading screen a frame drawn, so the step's name is up while it holds the page
+    const pause = () => (this.spells.stage.hold ? painted() : nextTask());
     // the old scene's fader lets go now: the kit's occluder list is refilled mid-load, and a cut made then would be
     // batched in. why: code/2026-12-21-sliced-scene-build
     this.fader.dispose();
     (this as { fader: Fader }).fader = new Fader([]);
     try {
       await Promise.all([this.kit.load(scene, this.opts.art !== false), this.spellsLoaded ??= this.spells.load(), this.bodies.loadWardrobe()]);
-      const { fetch, build, batch } = this.kit.timings;
-      loadTiming.add('fetch', fetch); loadTiming.add('build', build); loadTiming.add('batch', batch);
-      // (a task each, so the page answers between them: slices.ts)
-      await nextTask();
-      let baking = performance.now();
+      told.enter('bake', 'the mood, the lamps and their shade');
+      await pause();
       this.setMood();
-      loadTiming.add('bake', performance.now() - baking);
-      await nextTask();
-      baking = performance.now();
+      told.detail('what fades when it hides a wizard');
+      await pause();
       this.fader.dispose();
       (this as { fader: Fader }).fader = new Fader(this.kit.occluders);
       this.ground.invalidate();
       this.fader.enabled = enabled;
       this.bodies.showWardrobe(true);
       this.spells.stage.rewarm();
-      loadTiming.add('bake', performance.now() - baking);
+      this.groundDue = this.spells.stage.hold;
+      told.enter('shaders', 'handing them to the graphics driver');
+      await pause();
     } finally { if (this.loading === scene) this.loading = ''; }
   }
 
@@ -322,6 +327,8 @@ export class View3D implements GameView {
 
   /** The scene being loaded now ('' when none). */
   private loading = '';
+  /** The new scene's first ground bake is still to come: it gets a frame to itself, before the first one drawn. */
+  private groundDue = false;
   private spellsLoaded: Promise<void> | null = null;
 
   /** Draw the 3D picture at this share of the screen's resolution (the canvas stretches it to fit). */
@@ -426,7 +433,7 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => boutBodyFx(w, i) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     this.bodies.standAt = (i) => this.batteryView.standAt(w, i);
     this.hud.rune = this.localSeat >= 0 ? this.spells.infusion.rune(this.localSeat, infT, (i) => this.drawnAt(w, i, alpha)) : null;
     // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)
@@ -498,24 +505,26 @@ export class View3D implements GameView {
     if (this.kit.ready) {   // (not mid-build: kit-scene.ts load)
       syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
       if (w.drum) (this.drum ??= new DrumView(this.scene)).sync(w, alpha, now, ground); else this.drum?.sync(w, alpha, now, ground);
+      if (w.bout) (this.bout ??= new BoutView(this.scene)).sync(w, alpha, ground); else this.bout?.sync(w, alpha, ground);
+      if (w.drum) (this.orderly ??= new OrderlyView(this.scene)).sync(w, now, ground); else this.orderly?.sync(w, now, ground);
       this.batteryView.sync(w, ground);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
     }
     if (this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.folk.sync(this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));
     this.folk.update(now / 1000, this.camera.target, this.camera.viewH);
     spinKit(now / 1000);
     prof.end();
-    const grounding = performance.now();
     prof.begin('ground bake'); prof.gpuBegin('ground bake'); this.bakeGround(); prof.gpuEnd(); prof.end();
-    loadTiming.add('ground', performance.now() - grounding);
+    const baked = this.groundDue && !this.held;
+    if (baked) { this.groundDue = false; loadTiming.enter('settle', 'frame 1 of 2'); }
     // (after everything this frame built, the battery and the wardrobe included, and before the warm-up in render())
     if (this.spells.stage.holding) { this.ground.seeLights(this.scene); if (this.scene.fog) sweepHaze(this.scene, this.kit.root); }
     // the loading screen is about to go: the wardrobe (bodies.ts) leaves before the first frame anyone sees
     if (!this.busy) this.bodies.showWardrobe(false);
-    prof.begin('render'); this.render(); prof.end();
+    prof.begin('render'); if (!baked) this.render(); prof.end();
     prof.begin('hud'); this.hud.draw(this.spells.statusView(w, w.clock[0] / 60), alpha, now, this.camera, (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y)); prof.end();
     this.ready = true;
     // the first frame with nothing left to wait for ends the load being timed
-    if (!this.busy) { const load = loadTiming.finish(); if (load) console.info(loadLines(load).join('\n')); }
+    if (!this.busy) { const load = loadTiming.finish(); if (load) setTimeout(() => { console.info(loadLines(load).join('\n')); loadTiming.settle(); }, 300); }   // (the last freeze is reported after its frame)
     const me = this.localSeat;
     prof.begin('sound');
     this.sound?.frame(w, { cx: t.x - sceneX(0), cy: t.z - sceneZ(0), halfW: this.camera.halfWidth(), earX: b.x[me], earY: b.y[me] }, now / 1000);

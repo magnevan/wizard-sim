@@ -11,7 +11,7 @@
  *
  * attackK() gives a body its pose (RigState.atk, art/rig-state.ts); hitT() times the model's attack clip.
  */
-import { AI, ARCH, ARCHETYPES, type World } from '@wizard-sim/sim';
+import { AI, ARCH, ARCHETYPES, BOUT, BOUT_PHASE, BS, T, type World } from '@wizard-sim/sim';
 
 /** Per archetype, seconds: how long the strike pose is held, then how long the recovery takes. */
 const BEATS: Record<number, { hold: number; rec: number }> = {
@@ -40,12 +40,32 @@ export function attackK(w: World, i: number): number {
   return q >= 1 ? -1 : 0.6 + Math.round(q * 8) / 20;
 }
 
+/** The sergeant borrows the brute's swing (chieftain attack0, its hit at HIT s): the clip's times she holds and strikes from. */
+const HIT = 1.5417, FIRST = 0.25, RAISED = 1.05, DRAWN = 0.75;
+
+/** Her phase (sim bout.ts) as a time on that clip, from its hit; NaN while she only stands or walks. */
+function sergeantHitT(w: World): number {
+  const st = w.bout?.state;
+  if (!st) return NaN;
+  const p = st[BS.phase], t = st[BS.t], u = st[BS.dur] ? Math.min(1, t / st[BS.dur]) : 0;
+  const up = (to: number) => FIRST + (to - FIRST) * Math.min(1, t / T(0.45));
+  if (p === BOUT_PHASE.raise || p === BOUT_PHASE.lift) return up(RAISED) - HIT;
+  if (p === BOUT_PHASE.swing) return (RAISED - HIT) * (1 - u * u);
+  if (p === BOUT_PHASE.open) return 0; // the maul's head on the ground
+  if (p === BOUT_PHASE.thrust) {
+    const jab = Math.max(0, 1 - (st[BS.dur] - t) / T(BOUT.jab));
+    return (jab ? DRAWN + (HIT - DRAWN) * jab : up(DRAWN)) - HIT;
+  }
+  return NaN;
+}
+
 /**
  * Seconds from an enemy's hit (the wind-up's end), negative before it; NaN when it isn't attacking. The sprites play
  * their clips at their own speed against this, so the contact frame lands on the hit (the grabber's dash holds it).
  */
 export function hitT(w: World, i: number): number {
   const b = w.bodies, ai = b.ai[i];
+  if (b.arch[i] === ARCH.sergeant) return sergeantHitT(w);
   if (ai === AI.windup) return (b.aiT[i] - Math.round(ARCHETYPES[b.arch[i]].windup * 60)) / 60; // the sim's T(): it hits on that tick
   if (ai === AI.dash) return 0;
   return ai === AI.cooldown ? b.aiT[i] / 60 : NaN;

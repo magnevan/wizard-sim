@@ -46,8 +46,9 @@ import { installRayCount } from './view3d/ray-count';
 import type { BenchFile, BenchOptions, BenchRecorder } from './bench';
 import { BUILD_COMMIT, SIM_BUILD } from './build-id';
 import { meanPm, onInRun, RUN_FRAMES, RUNS, SKIP } from './cost-measure';
-import { LoadingScreen } from './loading-screen';
-import { loadRows, loadTiming } from './load-timing';
+import { loadingScreen } from './loading-screen';
+import { loadReport, loadRows, loadTiming } from './load-timing';
+import { painted } from './slices';
 import { HelpPanel } from './help-panel';
 import { fxTexReady } from './view3d/fx/tex-ready';
 
@@ -59,7 +60,7 @@ async function boot(): Promise<void> {
   installRayCount();
   const jsAt = performance.now();
   const scripts = performance.getEntriesByType('resource').filter((e) => (e as PerformanceResourceTiming).initiatorType === 'script' || /\.(js|ts)(\?|$)/.test(e.name));
-  loadTiming.boot(jsAt, jsAt - Math.min(jsAt, scripts.reduce((a, e) => Math.max(a, (e as PerformanceResourceTiming).responseEnd), 0)));
+  loadTiming.boot(jsAt - Math.min(jsAt, scripts.reduce((a, e) => Math.max(a, (e as PerformanceResourceTiming).responseEnd), 0)));
   const shotName = opt('shot');
   const shots = shotName ? await import('./shots') : null;
   const shot = shots?.shotNamed(shotName!);
@@ -77,10 +78,12 @@ async function boot(): Promise<void> {
   const robe = TEAMS.findIndex((t) => t.name.toLowerCase() === opt('robe'));
   if (robe > 0) [TEAMS[0], TEAMS[robe]] = [TEAMS[robe], TEAMS[0]];
   // shots and the bench draw a fixed number of frames, so they keep the old warm-up and no screen
-  const loading = headless ? null : new LoadingScreen();
-  if (loading) { hud.style.display = 'none'; loading.show(scenario.name); loading.step('Fetching the spells\' art', 0.1); }
+  const loading = headless ? null : loadingScreen();
+  if (loading) { hud.style.display = 'none'; loading.show(scenario.name); }
   // the effects read their painted textures as they're made: up first, behind the screen (view3d/fx/tex-ready.ts)
   await fxTexReady();
+  loadTiming.detail('starting the renderer and the spells\' effects');
+  if (loading) await painted();
   const view = new View3D(host, { art: optOn('kitart'), preserve: !!shot, hold: !headless && !optOn('norender'), noRender: optOn('norender') });
   // the one view lives as long as the page (a room switch or leaving a match resets it): freed when the page goes for good
   addEventListener('pagehide', (e) => { if (!e.persisted) view.dispose(); });
@@ -89,7 +92,11 @@ async function boot(): Promise<void> {
   applyDisplay(view, display);
   const fps = new FpsMeter(host);
   fps.shown = display.fps && !headless;
-  if (loading) loading.step('Fetching the scene and its art', 0.8);
+  const aboutLoad = () => {
+    const g = view.renderer.getContext(), ext = g.getExtension('WEBGL_debug_renderer_info');
+    return [`Wizard Sim ${BUILD_COMMIT}, ${new Date().toISOString()}`, navigator.userAgent, `Graphics: ${ext ? String(g.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : 'unknown'}`];
+  };
+  if (loading) loading.about = aboutLoad;
   else { hud.style.display = ''; hud.textContent = `loading ${scenario.name}...`; }
   const camOpt = () => { view.camera.viewH = optNum('cam', VIEW_H); };
   camOpt(); onOption('cam', camOpt);
@@ -100,8 +107,9 @@ async function boot(): Promise<void> {
   const roomReady = loadRoom(room);
   await view.load(sceneOf(room) ?? 'court');
   await roomReady;
+  loadTiming.detail('the game\'s rules, sound and panels');
+  if (loading) await painted();
   // the first frame starts the shaders compiling; the loop hides the screen once view.busy clears
-  loading?.step('Preparing the spells', 0.97);
   fadeOpt(); onOption('fade', fadeOpt);
   hud.style.display = 'none';
   if (ally && !headless) view.isLocal = (s) => s !== 1;
@@ -470,6 +478,7 @@ async function boot(): Promise<void> {
       ...missingClipRows(audio?.engine ?? null), ...lastLoadRows(),
     ],
     flags: tune.flags() + tools.flags(),
+    load: () => loadReport(aboutLoad()),
   });
   // headless shots run on timers (no animation frames in a hidden headless page)
   const schedule = headless || optOn('timerloop') ? (f: () => void) => setTimeout(f, 1000 / 60) : (f: () => void) => requestAnimationFrame(f);

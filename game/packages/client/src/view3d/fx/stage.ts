@@ -13,7 +13,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { prof } from '../../profiler';
 import { loadTiming } from '../../load-timing';
-import { nextTask } from '../../slices';
+import { nextTask, painted } from '../../slices';
 
 /** Uniforms every effect reads, shared by reference: the world's resolved depth, the target's size and the camera's range. */
 export const FX_U = {
@@ -168,8 +168,8 @@ const WARM_CAP_MS = 15_000;
 const WARM_STALL_MS = 2000;
 /** What three keeps of a material's program, as far as the warm-up needs it. */
 interface Prog { isReady(): boolean; getUniforms(): unknown }
-/** Programs the last warm-up moved on from, still not ready (FxStage.warm's jobs add to it), for finish(). */
-const leftover = new Set<Prog>();
+/** Programs the last warm-up moved on from, still not ready (FxStage.warm's jobs add to it), and what each draws, for finish(). */
+const leftover = new Map<Prog, string>();
 /** How many the last warm-up moved on from, for the load's timing. */
 let skipped = 0;
 
@@ -180,8 +180,11 @@ let skipped = 0;
  * why: code/2026-12-22-ground-programs
  */
 async function finish(): Promise<void> {
-  for (const p of leftover) {
+  let k = 0;
+  for (const [p, name] of leftover) {
+    loadTiming.count(k++, leftover.size, 'slow shaders', `waiting for ${name}; the page may stop until it is done`);
     if (p.isReady()) continue;
+    await painted();   // (its name is on the loading screen before the wait, which may hold the page for seconds)
     try { p.getUniforms(); } catch { /* a program that fails says so at its first draw */ }
     await nextTask();
   }
@@ -208,6 +211,9 @@ function shownFor(ms: number): Promise<void> {
   return new Promise((ok) => { const tick = () => { if (clock() >= ms) ok(); else setTimeout(tick, 100); }; setTimeout(tick, 100); });
 }
 
+/** A warm-up's materials, over all its scenes: how many there are and how many can draw. */
+interface Tally { done: number; total: number }
+
 /**
  * Compile a scene's shaders and resolve when every program reports ready, when none has for WARM_STALL_MS, or at
  * WARM_CAP_MS. three's compileAsync asks every 10 ms with no end, and a program nothing draws yet may never report:
@@ -216,7 +222,7 @@ function shownFor(ms: number): Promise<void> {
  * and the rehearsal do it in about a second; left to report, they took 80 s), so waiting on them is waste.
  * why: code/2026-12-16-frame-cost-by-map-size, code/2026-12-20-warm-stall
  */
-function compiled(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera): Promise<void> {
+function compiled(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera, tally: Tally): Promise<void> {
   const waiting = renderer.compile(scene, cam) as unknown as Set<THREE.Material>;
   const programOf = (m: THREE.Material) => (renderer.properties.get(m) as { currentProgram?: Prog }).currentProgram;
   // timed in shown time only: a warm-up timed in a hidden tab moved on with most programs unready, and coming back
@@ -224,6 +230,7 @@ function compiled(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.
   // why: code/2026-12-21-sliced-scene-build
   const clock = shownClock(), t0 = 0;
   let progress = t0, left = waiting.size;
+  tally.total += left;
   return new Promise((ok) => {
     const ask = () => {
       for (const m of waiting) {
@@ -231,9 +238,9 @@ function compiled(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.
         if (!p || p.isReady()) waiting.delete(m);
       }
       const now = clock();
-      if (waiting.size < left) { left = waiting.size; progress = now; }
+      if (waiting.size < left) { tally.done += left - waiting.size; left = waiting.size; progress = now; loadTiming.count(tally.done, tally.total, 'materials\' shaders ready'); }
       if (waiting.size && (now - t0 > WARM_CAP_MS || now - progress > WARM_STALL_MS)) {
-        for (const m of waiting) leftover.add(programOf(m)!);
+        for (const m of waiting) leftover.set(programOf(m)!, m.name || m.type);
         skipped = leftover.size;
         ok(); return;
       }
@@ -288,8 +295,6 @@ export class FxStage {
    * programs, the passes after the effects) compiles as they draw.
    */
   private settle = 0;
-  /** When those frames began (performance.now), for the load's timing. */
-  private settleAt = 0;
 
   /** Shaders are compiling and the picture is held back, or the first frames after are drawing (only with `hold`). */
   get busy(): boolean { return this.hold && (this.pending || this.warming !== null || this.settle > 0); }
@@ -305,9 +310,9 @@ export class FxStage {
    * (`world`, as drawn), and every effect's, hidden ones too, instead of each one the first time it shows.
    */
   private warm(renderer: THREE.WebGLRenderer, camera: THREE.Camera, world?: THREE.Scene, worldCam?: THREE.Camera): Promise<void> {
-    const jobs: Promise<unknown>[] = [];
+    const jobs: Promise<unknown>[] = [], tally: Tally = { done: 0, total: 0 };
     const compile = (scene: THREE.Scene, cam: THREE.Camera) => {
-      try { jobs.push(compiled(renderer, scene, cam)); } catch { /* a failed warm-up only costs the hitch */ }
+      try { jobs.push(compiled(renderer, scene, cam, tally)); } catch { /* a failed warm-up only costs the hitch */ }
     };
     if (world && worldCam) compile(world, worldCam);
     for (const scene of [this.scene, this.distort]) {
@@ -350,12 +355,16 @@ export class FxStage {
     if (this.hold && this.pending) {
       this.pending = false;
       renderer.setRenderTarget(this.rt);
-      const started = performance.now();
       skipped = 0; leftover.clear();
-      const job = this.warm(renderer, fxCamera, world, camera).then(finish).finally(() => {
+      loadTiming.enter('shaders', 'the graphics driver is compiling');
+      const job = this.warm(renderer, fxCamera, world, camera).then(finish).then(async () => {
         if (this.warming !== job) return;
-        this.warming = null; this.settle = 2; this.settleAt = performance.now();
-        loadTiming.add('shaders', this.settleAt - started, `${renderer.info.programs?.length ?? 0} programs, ${skipped} waited for one by one`);
+        loadTiming.note('shaders', `${renderer.info.programs?.length ?? 0} programs, ${skipped} waited for one by one`);
+        loadTiming.enter('ground', 'the ground in view');
+        await painted();
+      }).finally(() => {
+        if (this.warming !== job) return;
+        this.warming = null; this.settle = 2;
       });
       this.warming = job;
       renderer.setRenderTarget(null);
@@ -417,7 +426,7 @@ export class FxStage {
     renderer.autoClear = auto;
     this.last = src;
     this.output(renderer, src, box);
-    if (this.settle > 0 && --this.settle === 0) loadTiming.add('settle', performance.now() - this.settleAt);
+    if (this.settle > 0 && --this.settle > 0) loadTiming.detail('frame 2 of 2');
   }
 
   /**

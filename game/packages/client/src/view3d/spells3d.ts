@@ -103,6 +103,9 @@ const SPRAYS: readonly { kind: SprayKind; name: string; el: 'fire' | 'cold' | 'w
   { kind: 'scald', name: 'spray.steam', el: 'steam', family: 'steam', seed: [19, 29] },
 ];
 
+/** The rehearsal draws no further frame in one of the host's once this long is gone (ms): one that compiles can take seconds. */
+const REHEARSE_MS = 40;
+
 export class Spells3D {
   readonly stage = new FxStage();
   readonly lights = new SpellLights();
@@ -174,8 +177,7 @@ export class Spells3D {
   /** The effects' rehearsal behind the loading screen (fx/rehearsal.ts), while it plays; once a page, with the stage's hold. */
   private rehearsal: Rehearsal | null = null;
   private rehearsed = optOn('norehearse');
-  /** The rehearsal's start (performance.now) and the frames it has drawn, for the load's timing. */
-  private rehearsalAt = 0;
+  /** The frames the rehearsal has drawn, for the load's timing. */
   private rehearsalFrames = 0;
   /** The rehearsal draws the effects alone, small: what it warms doesn't depend on the scene or the size. */
   private readonly bare = new THREE.Scene();
@@ -373,10 +375,11 @@ export class Spells3D {
   /** Each frame, before render: effect time `t` (s). */
   frame(w: World, t: number, o: SpellFrame = {}): void {
     // once the loading screen's shaders are compiled and settled, the rehearsal's world is drawn in place of the game's
-    if (!this.rehearsed && this.stage.hold && !this.stage.busy && this.grid) { this.rehearsed = true; this.rehearsal = new Rehearsal(); this.rehearsalAt = performance.now(); this.rehearsalFrames = 0; }
+    if (!this.rehearsed && this.stage.hold && !this.stage.busy && this.grid) { this.rehearsed = true; this.rehearsal = new Rehearsal(); this.rehearsalFrames = 0; }
+    if (this.rehearsal) loadTiming.count(this.rehearsal.at, this.rehearsal.ticks, 'ticks', this.rehearsal.casting);
     if (this.rehearsal?.advance((x) => this.shownStep(x))) { w = this.rehearsal.world; t = w.clock[0] / 60; o = { cam: o.cam }; }
     else if (this.rehearsal) {
-      loadTiming.add('rehearsal', performance.now() - this.rehearsalAt, `${this.rehearsal.ticks} ticks, ${this.rehearsalFrames} frames`);
+      loadTiming.note('rehearsal', `${this.rehearsal.ticks} ticks, ${this.rehearsalFrames} frames`);
       this.rehearsal = null; this.litDrawn.clear(); this.reset(); }
     w = this.statusView(w, t);
     this.lightRoot.position.set(sceneX(0), 0, sceneZ(0));
@@ -477,19 +480,21 @@ export class Spells3D {
     if (jolt) cam.position.add(jolt);
     this.syncCam(cam);
     this.stage.render(renderer, world, cam, box, this.fxCam);
+    if (!this.rehearsed && this.stage.hold && !this.stage.busy) loadTiming.enter('rehearsal', 'the first casts');   // (named a frame before it starts)
     if (jolt) { cam.position.sub(jolt); cam.updateMatrixWorld(); this.syncCam(cam); }
   }
 
   /**
-   * The rehearsal's frames, a few to each of the host's (each drawn the next frame on), into a small corner the loading
+   * The rehearsal's frames, a few to each of the host's (each drawn the next frame on; REHEARSE_MS), into a small corner the loading
    * screen covers: only the effects, but with the world (and its shadows) when a lit mesh shows that it hasn't drawn yet.
    */
   private renderRehearsal(renderer: THREE.WebGLRenderer, world: THREE.Scene, cam: THREE.PerspectiveCamera): void {
+    const t0 = performance.now();
     for (let k = 0; ; k++) {
       this.syncCam(cam);
       this.rehearsalFrames++;
       this.stage.render(renderer, this.newLit() ? world : this.bare, cam, { x: 0, y: 0, w: 64, h: 64 }, this.fxCam);
-      if (k === 3 || !this.rehearsal || this.rehearsal.done) return;
+      if (k === 3 || performance.now() - t0 > REHEARSE_MS || !this.rehearsal || this.rehearsal.done) return;
       this.frame(this.rehearsal.world, 0, { cam });
     }
   }

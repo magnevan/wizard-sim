@@ -1,27 +1,37 @@
 /**
- * How long each stage of a load took, from the page's start (boot) or from the room switch to the first frame drawn
- * with nothing left to wait for. The code doing a stage reports it here; a finished load is printed as one console line
- * a stage, listed in F4 Stats, and read by scripts/loading-check.mjs. With no load open, reports are dropped (labs,
- * a change of mood). why: code/2026-12-20-load-timing
+ * What a load is doing now and how long each of its stages took, from the page's start (boot) or from the room switch
+ * to the first frame drawn with nothing left to wait for. The code doing the work names its stage here as it starts it
+ * (`enter`) and what it is on (`detail`, `count`); a stage runs until the next is entered, so the stages add up to the
+ * total. The page's freezes (load-watch.ts) are put down to what was named while they lasted. The loading screen draws
+ * the open load; a finished one is printed in the console, listed in F4 Stats, and read by scripts/loading-check.mjs.
+ * With no load open, reports are dropped (labs, a change of mood). why: code/2026-12-20-load-timing, code/2026-12-22-loading-detail
  */
 
-/** The stages, in the order they're listed. `js` is boot only. */
-export const STAGES = ['js', 'setup', 'fetch', 'build', 'batch', 'bake', 'ground', 'shaders', 'settle', 'rehearsal'] as const;
+/** The stages, in the order they run. `js` and `setup` are boot only, `rehearsal` once a page. */
+export const STAGES = ['js', 'setup', 'fetch', 'build', 'batch', 'bake', 'shaders', 'ground', 'settle', 'rehearsal'] as const;
 export type Stage = (typeof STAGES)[number];
 
-/** What each stage covers, for the printed lines. */
-const WHAT: Record<Stage, string> = {
-  js: 'page start to the game code running',
-  setup: 'spell textures, renderer and panels, before the scene',
-  fetch: 'scene data, models, textures',
-  build: 'scene construction, buildings',
-  batch: 'static pieces into batches',
-  bake: 'mood, contact shade, lamps',
-  ground: 'ground colour baked round the camera',
-  shaders: 'shader compile',
-  settle: 'first frames drawn behind the screen',
-  rehearsal: 'every spell cast once',
+/** What each stage covers, in words. */
+export const STAGE_TEXT: Record<Stage, string> = {
+  js: 'Game code',
+  setup: 'Spell textures and renderer',
+  fetch: 'Scene, models and textures',
+  build: 'Building the map',
+  batch: 'Grouping the map\'s pieces',
+  bake: 'Light and shade',
+  shaders: 'Compiling shaders',
+  ground: 'Painting the ground',
+  settle: 'First frames',
+  rehearsal: 'Casting every spell once',
 };
+
+/** A page freeze at least this long is listed (ms). */
+const FREEZE_MIN = 250;
+/** How many of a load's freezes are kept, the longest. */
+const FREEZES = 12;
+
+/** A stretch in which the page couldn't answer: when it began (ms from the load's start), how long, and what was being done. */
+export interface Freeze { at: number; ms: number; stage: Stage; text: string }
 
 export interface LoadTimes {
   scene: string;
@@ -30,74 +40,173 @@ export interface LoadTimes {
   stages: Partial<Record<Stage, number>>;
   /** More about a stage, after its time. */
   notes: Partial<Record<Stage, string>>;
-  /** ms, start to ready. The stages don't add up to it: what's between them is `other`. */
+  /** The longest freezes, longest first. */
+  freezes: Freeze[];
+  /** Files that arrived during the load, those of them the browser already had, and the bytes that came over the network. */
+  files: number;
+  cached: number;
+  bytes: number;
+  /** ms of the load the page spent in a hidden tab. */
+  hidden: number;
+  /** ms, start to ready. */
   total: number;
 }
 
+/** What the open load is on: `done` of `total` `unit`s (total 0: not counted), and in words. */
+export interface LoadNow { stage: Stage; since: number; text: string; done: number; total: number; unit: string }
+
+type Open = LoadTimes & { at: number; now: LoadNow; marks: { at: number; stage: Stage; text: string }[] };
+
 export class LoadTiming {
-  /** The load under way, or null. */
-  private open: (LoadTimes & { at: number }) | null = null;
-  private booted: { js: number; jsRun: number; at: number } | null = null;
+  /** The load under way, or null. `at` is its start (performance.now). */
+  open: Open | null = null;
   /** The finished loads, oldest first. */
   readonly loads: LoadTimes[] = [];
+  /** The last load finished, whose last freeze is only reported after its last frame. */
+  private last: Open | null = null;
 
   constructor(private now: () => number = () => performance.now()) {}
 
-  /** The game code started running `js` ms after the page did, `jsRun` of them after the last script had arrived. */
-  boot(js: number, jsRun: number): void { this.booted = { js, jsRun, at: this.now() }; }
+  /** The page's own load, open from the page's start with its code still coming. */
+  page(): void { this.open ??= this.fresh('', true, 0, 'js'); }
 
-  /** A scene's load starts. One still open is dropped: its scene was never shown. */
+  /** The game code runs, `run` ms after its last script arrived. */
+  boot(run: number): void {
+    this.page();
+    this.note('js', `${secs(run)} of it after the last script arrived`);
+    this.enter('setup');
+  }
+
+  /** A scene's load starts: the page's own goes on with it; any other still open is dropped (its scene was never shown). */
   begin(scene: string): void {
-    const boot = this.booted, at = this.now();
-    this.booted = null;
-    this.open = { scene, boot: !!boot, stages: {}, notes: {}, total: 0, at: boot ? 0 : at };
-    if (boot) {
-      this.open.stages = { js: boot.js, setup: at - boot.at };
-      this.open.notes.js = `${ms(boot.jsRun)} of it after the last script arrived`;
-    }
+    if (this.open?.boot && !this.open.scene) { this.open.scene = scene; this.enter('fetch'); return; }
+    this.open = this.fresh(scene, false, this.now(), 'fetch');
   }
 
-  /** Add `took` ms to a stage of the open load. */
-  add(stage: Stage, took: number, note?: string): void {
-    if (!this.open) return;
-    this.open.stages[stage] = (this.open.stages[stage] ?? 0) + took;
-    if (note) this.open.notes[stage] = note;
+  private fresh(scene: string, boot: boolean, at: number, stage: Stage): Open {
+    return {
+      scene, boot, at, stages: {}, notes: {}, freezes: [], files: 0, cached: 0, bytes: 0, hidden: 0, total: 0,
+      now: { stage, since: at, text: '', done: 0, total: 0, unit: '' }, marks: [{ at, stage, text: '' }],
+    };
   }
+
+  /** A stage starts, ending the one before. Entered again, a stage goes on adding to its time. */
+  enter(stage: Stage, text = ''): void {
+    const o = this.open;
+    if (!o) return;
+    if (o.now.stage !== stage) { this.close(o); o.now = { stage, since: this.now(), text: '', done: 0, total: 0, unit: '' }; }
+    this.detail(text);
+  }
+
+  /** What the stage is on now, in words, with nothing to count. */
+  detail(text: string): void {
+    if (this.open) this.open.now.total = 0;
+    this.say(text);
+  }
+
+  private say(text: string): void {
+    const o = this.open;
+    if (!o) return;
+    o.now.text = text;
+    o.marks.push({ at: this.now(), stage: o.now.stage, text });
+  }
+
+  /** How far the stage is: `done` of `total` `unit`s, and what it is on now if that's known. */
+  count(done: number, total: number, unit: string, text?: string): void {
+    const o = this.open;
+    if (!o) return;
+    o.now.done = done; o.now.total = total; o.now.unit = unit;
+    if (text !== undefined) this.say(text);
+  }
+
+  /** More about a stage, for its row. */
+  note(stage: Stage, text: string): void { if (this.open) this.open.notes[stage] = text; }
+
+  /** The page was frozen for `took` ms from `start` (performance.now): put down to what was named the longest meanwhile. */
+  freeze(start: number, took: number): void {
+    if (took < FREEZE_MIN) return;
+    const o = this.last && start < this.last.at + this.last.total ? this.last : this.open;
+    if (!o || start + took <= o.at) return;
+    const end = start + took;
+    let best = o.marks[0], most = -1;
+    o.marks.forEach((m, i) => {
+      const over = Math.min(end, o.marks[i + 1]?.at ?? Infinity) - Math.max(start, m.at);
+      if (over > most) { most = over; best = m; }
+    });
+    o.freezes.push({ at: Math.max(0, start - o.at), ms: took, stage: best.stage, text: best.text });
+    o.freezes.sort((a, b) => b.ms - a.ms);
+    if (o.freezes.length > FREEZES) o.freezes.length = FREEZES;
+  }
+
+  /** A file arrived, its download begun at `start`: `bytes` over the network, none if the browser had it. */
+  file(start: number, bytes: number): void {
+    const o = this.open;
+    if (!o || start < o.at) return;
+    o.files++; o.bytes += bytes;
+    if (!bytes) o.cached++;
+  }
+
+  /** The tab was hidden from `start` until now. */
+  hidden(start: number): void { if (this.open) this.open.hidden += this.now() - Math.max(start, this.open.at); }
+
+  private close(o: Open): void { o.stages[o.now.stage] = (o.stages[o.now.stage] ?? 0) + this.now() - o.now.since; }
 
   /** The open load is ready: close it and return it (null if none is open). */
   finish(): LoadTimes | null {
-    if (!this.open) return null;
-    const { at, ...load } = this.open;
-    load.total = this.now() - at;
-    this.open = null;
-    this.loads.push(load);
+    const o = this.open;
+    if (!o) return null;
+    this.close(o);
+    o.total = this.now() - o.at;
+    this.open = null; this.last = o;
+    this.loads.push(o);
     if (this.loads.length > 20) this.loads.shift();
-    return load;
+    return o;
   }
+
+  /** The last load's marks are no longer needed: every freeze in it has been reported. */
+  settle(): void { this.last = null; for (const l of this.loads) (l as Partial<Open>).marks = []; }
 }
 
-const ms = (v: number): string => `${Math.round(v)} ms`;
+/** A time in seconds, as the screen and the report show it. */
+export const secs = (v: number): string => `${(v / 1000).toFixed(v < 9950 ? 1 : 0)} s`;
 
-/** A load's rows, one a stage that ran, then what's between them and the total: [name, time, more]. */
+/** What the open load is on, in one line: its count and its words. */
+export function nowText(n: LoadNow): string {
+  return [n.total ? `${n.done} of ${n.total} ${n.unit}` : '', n.text].filter(Boolean).join(' · ');
+}
+
+export const filesText = (l: LoadTimes): string => `${l.files} files, ${(l.bytes / 1e6).toFixed(1)} MB downloaded${l.cached ? `, ${l.cached} already in the browser's cache` : ''}`;
+export const freezeText = (f: Freeze): string => `${secs(f.ms)} in "${STAGE_TEXT[f.stage]}"${f.text ? ` (${f.text})` : ''}`;
+
+/** A load's rows, one a stage that ran, then the total, the longest freeze, the files and any time hidden: [name, time, more]. */
 export function loadRows(load: LoadTimes): [string, string, string][] {
   const rows: [string, string, string][] = [];
-  let sum = 0;
   for (const s of STAGES) {
     const v = load.stages[s];
-    if (v === undefined) continue;
-    sum += v;
-    rows.push([s, ms(v), load.notes[s] ? `${WHAT[s]}; ${load.notes[s]}` : WHAT[s]]);
+    if (v !== undefined) rows.push([s, secs(v), [STAGE_TEXT[s], load.notes[s]].filter(Boolean).join('; ')]);
   }
-  rows.push(['other', ms(Math.max(0, load.total - sum)), 'between the stages']);
-  rows.push(['total', ms(load.total), load.boot ? 'page start to ready' : 'room switch to ready']);
+  rows.push(['total', secs(load.total), load.boot ? 'page start to ready' : 'room switch to ready']);
+  if (load.freezes.length) rows.push(['longest freeze', secs(load.freezes[0].ms), freezeText(load.freezes[0])]);
+  rows.push(['files', String(load.files), filesText(load)]);
+  if (load.hidden > 0) rows.push(['tab hidden', secs(load.hidden), 'part of the times above']);
   return rows;
 }
 
-/** A load as printed: a heading, then one line a stage. */
+/** A load as printed and copied: a heading, a line a stage, then every freeze listed. */
 export function loadLines(load: LoadTimes): string[] {
   const head = `[load] ${load.scene} (${load.boot ? 'boot' : 'room switch'})`;
-  return [head, ...loadRows(load).map(([k, v, what]) => `[load]   ${k.padEnd(10)}${v.padStart(9)}  ${what}`)];
+  return [
+    head, ...loadRows(load).map(([k, v, what]) => `[load]   ${k.padEnd(15)}${v.padStart(8)}  ${what}`),
+    ...load.freezes.map((f) => `[load]   frozen at ${secs(f.at).padStart(7)} for ${freezeText(f)}`),
+  ];
 }
 
 /** The page's own. */
 export const loadTiming = new LoadTiming();
+
+/** The load to copy: the one under way as far as it is, else the last finished; the browser and graphics card on top. */
+export function loadReport(about: string[]): string {
+  const o = loadTiming.open;
+  const load = o ? { ...o, stages: { ...o.stages, [o.now.stage]: (o.stages[o.now.stage] ?? 0) + performance.now() - o.now.since }, total: performance.now() - o.at } : loadTiming.loads.at(-1);
+  return [...about, ...(o ? [`Still loading, on: ${STAGE_TEXT[o.now.stage]} · ${nowText(o.now)}`] : []), ...(load ? loadLines(load).map((l) => l.replace('[load] ', '')) : ['No load yet'])].join('\n');
+}

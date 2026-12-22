@@ -32,7 +32,7 @@
  */
 import { RollbackSession, type AimPrediction, type Handover, type Transport } from '@wizard-sim/net';
 import { SIM_BUILD } from '../build-id';
-import { CONTENT_HASH, createWorld, loadRoom, roomLoaded, overrides, replaceWorld, snapshot, tuningHash, type PartyState, type World } from '@wizard-sim/sim';
+import { CONTENT_HASH, N_EL, cheatsOf, createWorld, loadRoom, roomLoaded, overrides, replaceWorld, snapshot, tuningHash, type CheatState, type PartyState, type World } from '@wizard-sim/sim';
 import { loadSaved, replaceTuning } from '../tune-io';
 import { roomOf, scenarioOfRoom } from '../scenarios';
 import { fromB64, toB64, type Bus } from './bus';
@@ -43,7 +43,7 @@ import type { RtcBus } from './webrtc';
 import type { Room } from './lobby';
 
 /** Bump when the sim or the protocol changes in a way that breaks lockstep between builds. */
-export const NET_VERSION = 3;
+export const NET_VERSION = 4;
 /** Input delay in ticks with rollback: tiny (your own actions are instant); the rest is predicted and corrected. */
 export const NET_DELAY = 2;
 /** How far rollback may rewind (1 s): past that, a peer waits for the slowest. */
@@ -328,7 +328,7 @@ export class NetPlay {
   start(): void {
     if (this.state !== 'hosting') return;
     clearInterval(this.hostTimer);
-    const msg: StartMsg = { t: 'start', match: this.match, seed: (Date.now() & 0x7fffffff) >>> 0, room: this.room, checkpoint: this.checkpoint, party: this.party, delay: NET_DELAY, players: this.joinedPlayers, tuning: overrides() };
+    const msg: StartMsg = { t: 'start', match: this.match, seed: (Date.now() & 0x7fffffff) >>> 0, room: this.room, checkpoint: this.checkpoint, party: this.party, cheats: cheatsOf(this.world), delay: NET_DELAY, players: this.joinedPlayers, tuning: overrides() };
     this.sayStart(msg);
     this.startMsg = msg;
     this.begin(msg);
@@ -382,16 +382,27 @@ export class NetPlay {
     if (this.state !== 'playing' || !s || !this.isHost) return false;
     const players = this.joinedPlayers.filter((_, p) => p === this.seat || !s.isOut(p));
     for (const m of this.lobbyRoom?.members ?? []) if (players.length < MAX_SEATS && !players.includes(m.id)) players.push(m.id);
+    const cheats = this.cheatsBySeat();
     const prev = this.match;
     this.room = room; this.checkpoint = checkpoint; this.party = party;
     this.match = this.newMatch();
-    const msg: StartMsg = { t: 'start', match: this.match, seed: (Date.now() & 0x7fffffff) >>> 0, room, checkpoint, party, delay: NET_DELAY, players, tuning: overrides(), prev };
+    const msg: StartMsg = { t: 'start', match: this.match, seed: (Date.now() & 0x7fffffff) >>> 0, room, checkpoint, party, cheats, delay: NET_DELAY, players, tuning: overrides(), prev };
     this.sayStart(msg);
     this.startMsg = msg; this.startSent = 0;
     this.reports.clear(); this.rejoin = null;
     this.begin(msg);
     this.message = `Moved the match to ${scenarioOfRoom(room).name}.`;
     return true;
+  }
+
+  /** The cheats on now, for the next match's seats: they follow their players, who close up over the seats of any who left. */
+  private cheatsBySeat(): CheatState | undefined {
+    const c = cheatsOf(this.world), s = this.session!;
+    if (!c) return undefined;
+    // 0: stays; 1: a seat nobody has had (a newcomer gets what was given to everyone); 2: left
+    const rank = (p: number): number => (p >= this.players ? 1 : p === this.seat || !s.isOut(p) ? 0 : 2);
+    const from = Array.from({ length: MAX_SEATS }, (_, p) => p).sort((p, q) => rank(p) - rank(q) || p - q);
+    return { flags: from.map((p) => c.flags[p]), runes: from.flatMap((p) => c.runes.slice(p * N_EL, (p + 1) * N_EL)) };
   }
 
   // ---- for the Esc menu (menu.ts): the same lobby as the panel, as data ----
@@ -478,7 +489,7 @@ export class NetPlay {
     this.room = m.room; this.checkpoint = m.checkpoint; this.party = m.party;
     this.joinedPlayers = m.players.slice();
     // A fresh world, put into the one everything already holds (a copy; or, from or to Survive, its pools swapped in).
-    replaceWorld(this.world, createWorld(m.seed, this.players, { room: roomOf(m.room), checkpoint: m.checkpoint, party: m.party }));
+    replaceWorld(this.world, createWorld(m.seed, this.players, { room: roomOf(m.room), checkpoint: m.checkpoint, party: m.party, cheats: m.cheats }));
     const seats = m.players.map((_, i) => i);
     this.transport = this.newTransport(m.match);
     this.transport.self = this.seat;
@@ -487,7 +498,7 @@ export class NetPlay {
     this.session.aimPrediction = this.aimPrediction;
     if (this.holdStarts) this.startMsg = m;
     this.heldNow = this.holdStarts; this.heldMs = 0; this.heldDrops = []; this.readySeats.clear(); this.readyUntil = Infinity;
-    this.playing(`Playing as seat ${this.seat + 1} of ${this.players}. ${this.seat === 0 ? 'Your tuning changes go to everyone.' : 'The host sets the tuning; cheats are off online.'}`);
+    this.playing(`Playing as seat ${this.seat + 1} of ${this.players}. ${this.seat === 0 ? 'Your tuning changes go to everyone.' : 'The host sets the tuning.'}`);
   }
 
   private playing(message: string): void {

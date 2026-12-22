@@ -31,7 +31,7 @@ import { coatRunes, drainShield, heldBindings, energyLoad, segDist, stoneCasts }
 import { coatBite } from './wallblow';
 import { dropWard, holdsMagic, opened } from './held';
 import { conjureGuard } from './guards';
-import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, TERRAIN, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, type World } from './world';
+import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, TERRAIN, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, loseWeapon, mendable, regenOf, runeMax, shapes, stackOf, type World } from './world';
 
 /** The spell minus its form element: what a Sigil device carries, or what a Shield structure is coated in. */
 function restCounts(spec: SpellSpec): Uint8Array {
@@ -442,7 +442,7 @@ export function tickStructures(w: World): void {
   // Mending ward (stone armour coated in Life too): heals its wearer slowly while it holds, whoever keeps it up.
   // After the drains above, so a ward that breaks this tick doesn't heal.
   for (let i = 0; i < MAX_SEATS; i++) {
-    if (s.active[i] && !b.downed[i] && s.ward[i] && s.wardEls[i * N_EL + EL.life - 1]) b.hp[i] = Math.min(b.maxHp[i], b.hp[i] + STRUCT.mendPerSec / 60);
+    if (s.active[i] && mendable(w, i) && s.ward[i] && s.wardEls[i * N_EL + EL.life - 1]) b.hp[i] = Math.min(b.maxHp[i], b.hp[i] + STRUCT.mendPerSec / 60);
   }
 
   // Curtains pulse their elements on whoever stands in them (a Life curtain is a healing zone);

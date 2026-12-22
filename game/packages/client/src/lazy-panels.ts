@@ -6,7 +6,7 @@
  * passes everything to the panel.
  * why: code/2026-12-10-lazy-dev-panels
  */
-import { KIND, tuningHash, type World } from '@wizard-sim/sim';
+import { KIND, cheatInput, tuningHash, type Cheat, type PlayerInput, type World } from '@wizard-sim/sim';
 import type { ViewCamera } from './game-view';
 import type { Inspect } from './inspect';
 import { Meters } from './meters';
@@ -101,6 +101,9 @@ export class ToolsSlot extends PanelSlot<ToolsPanel> {
   private cursor: { x: number; y: number } | null = null;
   private sections: [string, (body: HTMLElement) => void][] = [];
   private onlineNow: () => boolean = () => false;
+  private names: (seat: number) => string = (seat) => `Player ${seat + 1}`;
+  /** Online: the cheats waiting to go out, one to a tick's input. */
+  private waiting: Cheat[] = [];
   constructor(private world: World, private camera: ViewCamera, canvas: HTMLElement, openNow: boolean) {
     super('right', 'F3', 'Tools', 'Debug tools', 2);
     canvas.addEventListener('pointermove', (e) => { this.cursor = { x: e.clientX, y: e.clientY }; });
@@ -109,6 +112,8 @@ export class ToolsSlot extends PanelSlot<ToolsPanel> {
   protected async make(): Promise<ToolsPanel> {
     const p = new (await import('./tools-panel')).ToolsPanel(this.button, this.world, this.camera, () => this.cursor);
     p.online = this.onlineNow;
+    p.send = (c) => { this.waiting.push(c); };
+    p.nameOf = this.names;
     for (const [label, fill] of this.sections) p.addSection(label, fill);
     return p;
   }
@@ -117,10 +122,22 @@ export class ToolsSlot extends PanelSlot<ToolsPanel> {
   /** The panel has changed the world by hand since the page loaded. */
   get edited(): boolean { return this.real?.devEdited ?? false; }
   takeSteps(): number { return this.real?.takeSteps() ?? 0; }
-  afterStep(): void { this.real?.afterStep(); }
+  afterStep(): void {
+    if (!this.onlineNow()) this.dropWaiting();
+    this.real?.afterStep();
+  }
   flags(): string { return this.real?.flags() ?? ''; }
-  /** Online play (netplay.ts): cheats are off while this says so. */
+  /** Online play (netplay.ts): while this says so, a cheat goes out in this player's input (withCheat) and time can't be changed. */
   set online(f: () => boolean) { this.onlineNow = f; if (this.real) this.real.online = f; }
+  /** What to call the player in a seat. */
+  set nameOf(f: (seat: number) => string) { this.names = f; if (this.real) this.real.nameOf = f; }
+  /** The match the waiting cheats were for is over, or has moved to another room. */
+  dropWaiting(): void { this.waiting.length = 0; }
+  /** Online: this player's next input, with the next waiting cheat in it. An input with an element press keeps it, and the cheat waits a tick. */
+  withCheat(input: PlayerInput, seat: number): PlayerInput {
+    if (!this.waiting.length || input.press0 || input.press1) return input;
+    return cheatInput(this.world, seat, input, this.waiting.shift()!);
+  }
   /** A section another part of the client fills (the Network test), placed after the tools. */
   addSection(label: string, fill: (body: HTMLElement) => void): void {
     if (this.real) this.real.addSection(label, fill);

@@ -30,7 +30,7 @@ import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, 
 import { atan2Turns } from './trig';
 import { chooseElement, echoChannel, echoLater } from './survive';
 import { possessed, possession } from './possess';
-import { CAST_ID, EV, KIND, PHASE, QUEUE_MAX, concMax, runeMax, runeRate, sigilWeaponsOnly, type World } from './world';
+import { CAST_ID, EV, KIND, PHASE, QUEUE_MAX, concMax, mendable, runeMax, runeRate, sigilWeaponsOnly, type World } from './world';
 
 /** The rules' cast for each CAST_ID (index 0, no cast, reads as Force). */
 export const CASTS: readonly Cast[] = ['force', 'force', 'area', 'place', 'self', 'conjure'];
@@ -253,7 +253,7 @@ export function selfTarget(w: World, i: number): number {
   const b = w.bodies, s = w.seats, cx = b.x[i] + s.aimX[i], cy = b.y[i] + s.aimY[i];
   let best = i, bd = Infinity;
   for (let j = 0; j < s.active.length; j++) {
-    if (j === i || !s.active[j] || b.kind[j] !== KIND.wizard || b.downed[j] || b.team[j] !== b.team[i]) continue;
+    if (j === i || !s.active[j] || b.kind[j] !== KIND.wizard || !mendable(w, j) || b.team[j] !== b.team[i]) continue;
     const d = len(b.x[j] - cx, b.y[j] - cy);
     if (d < b.r[j] + 0.9 && d < bd) { bd = d; best = j; } // as generous as the inspect card
   }
@@ -544,7 +544,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       if (queued.shape === 'none') { s.bufCast[i] = 0; s.bufTicks[i] = 0; break; } // no spell (Sigil alone on Force): nothing happens, the runes stay queued
       s.bufCast[i] = 0; s.bufTicks[i] = 0;
       // weapons only: any other cast with Sigil in it stays closed, and the queue stays
-      if (queued.counts[EL.sigil - 1] && queued.shape !== 'weapon' && sigilWeaponsOnly(w)) { w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: EL.sigil, text: 'locked' }); break; }
+      if (queued.counts[EL.sigil - 1] && queued.shape !== 'weapon' && sigilWeaponsOnly(w, i)) { w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: EL.sigil, text: 'locked' }); break; }
       if (w.mode.panesOnly && queued.counts[EL.shield - 1] && queued.shape !== 'arcwall' && queued.shape !== 'drawnwall') { w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: EL.shield, text: 'locked' }); break; }
       if (!stylePays(w, i, queued)) { w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form }); break; } // dry: the queue stays, as with no spell
       startCast(w, i, c);

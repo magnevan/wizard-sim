@@ -14,7 +14,7 @@ import { clipRay, disruptOf, fieldAlong, isRockHit, magicOf, wallAt, wallDamage 
 import { batterWall } from './wallblow';
 import { compile, imbueHalf, imbueLine, imbueReach, imbueStretch } from './compile';
 import { grounded } from './guards';
-import { DT, MAX_SEATS, PF, SURF, ZONE, alive, lingerLife, lingerSize, type World } from './world';
+import { DT, MAX_SEATS, PF, SURF, ZONE, alive, mendable, lingerLife, lingerSize, type World } from './world';
 import { hit, hitEvent, hitOpts, type Payload, payloadOf } from './payload';
 import { cellAt, floorDisc, surfAt, touchFloor } from './surfaces';
 import { blowOf, weaponBlow } from './blows';
@@ -361,7 +361,7 @@ export function nearest(w: World, x: number, y: number, r: number, skip: readonl
   let best = -1, bd = r;
   for (let i = 0; i < b.kind.length; i++) {
     if (!alive(w, i) || skip.includes(i)) continue;
-    if (team && (b.team[i] !== team || b.hp[i] >= b.maxHp[i])) continue;
+    if (team && (b.team[i] !== team || b.hp[i] >= b.maxHp[i] || !mendable(w, i))) continue;
     const d = len(b.x[i] - x, b.y[i] - y) - b.r[i];
     if (d < bd && (!sight || clearLine(w, x, y, b.x[i], b.y[i]))) { bd = d; best = i; }
   }
@@ -380,7 +380,7 @@ export function jumpTarget(w: World, x: number, y: number, r: number, skip: read
   for (let i = 0; i < b.kind.length; i++) {
     if (!alive(w, i) || skip.includes(i) || grounded(w, i)) continue;
     if (team) {
-      if (side === 0 ? b.team[i] !== team || b.hp[i] >= b.maxHp[i] : side > 0 ? b.team[i] !== team || b.downed[i] : b.team[i] === team) continue;
+      if (side === 0 ? b.team[i] !== team || b.hp[i] >= b.maxHp[i] || !mendable(w, i) : side > 0 ? b.team[i] !== team || b.downed[i] : b.team[i] === team) continue;
     }
     const d = len(b.x[i] - x, b.y[i] - y) - b.r[i];
     if (d >= r) continue;
@@ -403,7 +403,7 @@ export function chain(w: World, src: number, spec: SpellSpec, face: number, scal
   let first = -1, bd = SHAPES.arcRange;
   for (let i = 0; i < b.kind.length; i++) {
     if (!alive(w, i) || i === src || grounded(w, i)) continue; // Grounded (Spark ring): chain lightning skips you
-    if (team && (b.team[i] !== team || b.hp[i] >= b.maxHp[i])) continue;
+    if (team && (b.team[i] !== team || b.hp[i] >= b.maxHp[i] || !mendable(w, i))) continue;
     if (!inCone(x, y, face, team ? 0.25 : 0.12, SHAPES.arcRange, b.x[i], b.y[i], b.r[i])) continue;
     const d = len(b.x[i] - x, b.y[i] - y);
     if (d < bd && clearLine(w, x, y, b.x[i], b.y[i])) { bd = d; first = i; }

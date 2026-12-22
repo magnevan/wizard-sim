@@ -23,12 +23,13 @@ import { len } from './geom';
 import { HIT_KIND, applyHit, setHitKind } from './hit';
 import type { PlayerInput } from './input';
 import { BTN } from './input';
-import { tickRally, wizardsUp, getUp } from './rally';
+import { getUp } from './rally';
+import { allDown, forgetFalls, risesAlone, tickSink } from './sink';
 import { ROUTE, grantRoute } from './route';
 import { spawnAlly, spawnEnemy } from './spawn';
 import { damageWall, drainShield, isField, rayHitsSeg, segLen } from './walls';
 import { atan2Turns } from './trig';
-import { AI, EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, SURF, TERRAIN, concMax, newRally, runeMax, type Flame, type World } from './world';
+import { AI, EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, SURF, TERRAIN, concMax, newSinks, runeMax, type Flame, type World } from './world';
 
 export const FLAME = {
   /** The line's y, and the pylons' x from the east end: the well is by the first, the glass stops at the second, the cart lies between the last two. */
@@ -69,6 +70,8 @@ export const FLAME = {
   retry: [[10, 5], [12, 5], [10, 7], [12, 7]],
   /** s with everyone down before the step starts again. */
   again: 2.5,
+  /** The share of health the fallen get up with when the well is mended, and when the wall shuts. */
+  closedHp: 0.5,
 } as const;
 
 export const FLAME_PHASE = { well: 0, cart: 1, done: 2 } as const;
@@ -104,7 +107,7 @@ const CART_MID = (CART[0] + CART[1]) / 2;
 export const newFlame = (): Flame => ({
   state: new Int32Array(FS_LEN), wedge: new Float64Array(4), tag: new Uint8Array(MAX_BODIES),
   spotX: new Float64Array(MAX_BODIES), spotY: new Float64Array(MAX_BODIES),
-  cracks: new Float64Array(MAX_WALLS), crackBorn: new Float64Array(MAX_WALLS), ...newRally(),
+  cracks: new Float64Array(MAX_WALLS), crackBorn: new Float64Array(MAX_WALLS), ...newSinks(),
 });
 
 const note = (w: World, text: string, x: number, y: number): void => { w.events.push({ tick: w.clock[0], kind: 'fizzle', who: -1, x, y, ev: EV.wiped, text }); };
@@ -141,7 +144,7 @@ export function layFlame(w: World): void {
   haulers(w);
   guard(w, FLAME.guard[0], FLAME.guard[1]);
   w.flame!.state[FS.wave] = -T(FLAME.first);
-  w.enc.state[0] = 1; // a fight is on: the downed stay down (rally.ts)
+  w.enc.state[0] = 1; // a fight is on: the downed stay down (sink.ts)
 }
 
 function haulers(w: World): void {
@@ -170,6 +173,8 @@ function mend(w: World): void {
   st[FS.glass] = 1;
   grantRoute(w, EL.shield, ROUTE.shield);
   archers(w);
+  for (let s = 0; s < MAX_SEATS; s++) if (w.bodies.kind[s] === KIND.wizard && w.bodies.downed[s]) getUp(w, s, FLAME.closedHp);
+  forgetFalls(w);
   note(w, 'The well steadies', FLAME.well[0], FLAME.well[1]);
 }
 
@@ -274,7 +279,7 @@ function burned(w: World): void {
   f.state[FS.phase] = FLAME_PHASE.done;
   f.state[FS.volley] = 0;
   w.enc.state[0] = 0; // nobody stays down
-  for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && b.downed[s]) getUp(w, s, 1);
+  for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && b.downed[s]) getUp(w, s, FLAME.closedHp);
   // the cart is gone, and what was caught inside the line with it; what is outside can't reach anyone
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && (f.tag[i] === FTAG.heap || b.y[i] >= FLAME.lineY)) { b.kind[i] = KIND.none; f.tag[i] = FTAG.none; }
   note(w, 'The wall is shut', FLAME.pylons[2], FLAME.lineY);
@@ -390,6 +395,16 @@ export function lineGuardPost(w: World, i: number): [number, number] | undefined
   return by < 0 || f.state[FS.phase] === FLAME_PHASE.well ? [f.spotX[i], f.spotY[i]] : [b.x[by] + 0.6, b.y[by] + FLAME.behind];
 }
 
+/**
+ * Alone and shot down in the open, you don't get up there by yourself (sink.ts): the crossing starts over. Otherwise
+ * running straight across costs one fall and is quicker than crossing behind your glass. why: code/2026-12-22-flame-volleys
+ */
+function noRiseInTheOpen(w: World): void {
+  const f = w.flame!, b = w.bodies;
+  if (!glassStopped(w) || f.state[FS.held]) return;
+  for (let s = 0; s < MAX_SEATS; s++) if (b.x[s] > FLAME.stretch[0] && b.x[s] < FLAME.stretch[1] && risesAlone(w, s)) f.falls[s] = 2;
+}
+
 /** Everyone down: up again at the last closed glass. What has burned stays burned. */
 function restart(w: World): void {
   const f = w.flame!, st = f.state, b = w.bodies, s = w.seats, wl = w.walls, well = st[FS.phase] === FLAME_PHASE.well;
@@ -410,6 +425,7 @@ function restart(w: World): void {
     for (let e = 1; e <= N_EL; e++) s.runes[i * N_EL + e - 1] = runeMax(w, i, e);
     s.conc[i] = concMax(w, i);
   }
+  forgetFalls(w);
   if (well) { haulers(w); guard(w, FLAME.guard[0], FLAME.guard[1]); } else { archers(w); guard(w, FLAME.retry[0][0] + 1, FLAME.retry[0][1] + 1); }
   note(w, 'Again', b.x[0], b.y[0]);
 }
@@ -468,8 +484,9 @@ export function tickFlame(w: World): void {
   onePane(w);
   if (st[FS.phase] === FLAME_PHASE.done) return;
   keepIn(w);
-  tickRally(w);
-  if (!wizardsUp(w)) { if (++st[FS.out] >= T(FLAME.again)) restart(w); return; }
+  tickSink(w);
+  noRiseInTheOpen(w);
+  if (allDown(w)) { if (++st[FS.out] >= T(FLAME.again)) restart(w); return; }
   st[FS.out] = 0;
   if (st[FS.phase] === FLAME_PHASE.well) return;
   if (!glassStopped(w)) {

@@ -64,6 +64,15 @@ describe('the volleys', () => {
     expect(run('pane')).toEqual({ down: 0, lost: 0 });
   });
 
+  it('alone, falling in the open starts the crossing over: you do not get up halfway and walk on', () => {
+    const w = atStretch(), hands = party(1);
+    until(w, 40, (x) => !!x.bodies.downed[0], hands, { cross: 'walk' });
+    expect(w.bodies.x[0]).toBeLessThan(FLAME.stretch[1]);
+    until(w, 10, (x) => !x.bodies.downed[0], hands, { cross: 'walk' });
+    expect(w.bodies.x[0]).toBeGreaterThan(FLAME.stretch[1]);
+    expect(until(w, 40, lit, hands, { cross: 'walk' })).toBe(false);
+  });
+
   it('one volley taken in the open does not put a wizard down', () => {
     const w = atStretch();
     put(w, 0, -8, 5);
@@ -214,6 +223,7 @@ describe('the room', () => {
   it('everyone down starts again at the last closed glass, keeping what burned; a late joiner starts with the party', () => {
     const w = atStretch();
     w.flame!.wedge[FW.burned] = 0.4;
+    w.flame!.falls[0] = 1; // alone, the first fall isn't the end (sink.ts)
     w.bodies.hp[0] = 0;
     for (let t = 0; t < T(FLAME.again) + 5; t++) step(w, inputs({}));
     expect(w.bodies.downed[0]).toBe(0);

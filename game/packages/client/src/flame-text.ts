@@ -4,7 +4,7 @@
  */
 import { CART, FLAME_PHASE, FS, FW, MAX_SEATS, WALL, atWell, glassStopped, inTheOpen, shelter, volleyLeft, wellClear, type World } from '@wizard-sim/sim';
 import type { BatteryPrompt } from './battery-text';
-import { ALL_DOWN, DOWNED } from './battery-text';
+import { downPrompt } from './battery-text';
 
 const CLEAR: BatteryPrompt = { head: 'Drive them off the well', keys: [] };
 const STEADY: BatteryPrompt = { head: 'Steady the well', keys: [{ key: 'x' }] };
@@ -23,10 +23,8 @@ export function flamePrompt(w: World, i: number): BatteryPrompt | undefined {
   if (!f || i < 0 || i >= MAX_SEATS || !w.seats.active[i]) return undefined;
   const phase = f.state[FS.phase], b = w.bodies;
   if (phase === FLAME_PHASE.done) return DONE;
-  if (b.downed[i]) {
-    for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && !b.downed[s]) return DOWNED;
-    return ALL_DOWN;
-  }
+  const down = downPrompt(w, i);
+  if (down) return down;
   if (phase === FLAME_PHASE.well) return wellClear(w) ? STEADY : atWell(w, i) ? CLEAR : undefined;
   if (!glassStopped(w)) return undefined;
   if (inTheOpen(w, i) && (!f.state[FS.held] || volleyLeft(w) > 0)) return volleyLeft(w) <= 0 ? RUN : shelter(w, b.x[i], b.y[i]) >= 0 ? COVERED : ARROWS;

@@ -102,7 +102,7 @@ try {
     if (!bank) fail(bank === 0 ? `no clip loaded from ${ROOT}audio/ (is packages/client/public/audio there? npm run audio:bank makes it)` : 'the sound bank was still loading after 120 s');
     await p.keyboard.press('KeyQ');
     await p.waitForFunction(() => window.wizardSim.audio.ready, { timeout: 60000 });
-    await p.evaluate(() => { const g2 = window.wizardSim; g2.tools.godMode = true; g2.tools.infiniteRunes = true; g2.startWave(5); }); // the lull is quiet: start a real fight
+    await p.evaluate(() => { const g2 = window.wizardSim; g2.cheat({ do: 'god' }); g2.cheat({ do: 'infinite' }); g2.startWave(5); }); // the lull is quiet: start a real fight
     await sleep(9000);
     const a1 = await p.evaluate(() => { const a = window.wizardSim.audio, e = a.engine; return { state: e.ctx.state, loaded: a.loaded, voices: e.stats.voices, missing: e.stats.missing, missingIds: e.missingIds, stolen: e.stats.stolen, active: e.active, loops: e.looping, dropped: a.director.limiter.dropped, tick: window.wizardSim.world.clock[0] }; });
     console.log('game audio', a1);

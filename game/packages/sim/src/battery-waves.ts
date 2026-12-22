@@ -25,15 +25,15 @@
  *           lighting again, the defences with it: art/power-down.ts). WELL.relit after the press the flow is
  *           full again and the defences can be possessed again. Then the glass comes back (battery-glass.ts).
  *
- * Downed on foot, you lie there until a friend rallies you (rally.ts), the step is won (half health) or BWAVES.aloneAfter has passed. With everyone
+ * Downed on foot, you sink below zero until healed back up (sink.ts), or the step is won (half health). With everyone
  * down, BWAVES.restartAfter later the party is up again, healed and refilled where it fell, and the step starts over
- * (restart). From the last blow until the glass comes back nobody stays down (atRest). why: design/2026-12-22-downed-in-the-battery
+ * (restart). From the last blow until the glass comes back nobody stays down (atRest). why: design/2026-12-22-healed-back-from-below-zero
  *
  * The step and its timer live in the encounter's state (enc.state: [0] on, [1] step, [2] ticks to the next group,
  * [3] which group of FREE or HANDS); the lanes' portal slots are the encounter's, one per defence (MAX_PORTALS is 4).
  */
 import { ARCH, ARCHETYPES } from './archetypes';
-import { PERKS, T, WELL } from './config';
+import { T, WELL } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
 import { len } from './geom';
 import { BATTERY, siteOf, stepAway } from './battery';
@@ -43,7 +43,8 @@ import { BTN, type PlayerInput } from './input';
 import { EV, KIND, MAX_PORTALS, MAX_SEATS, TERRAIN, alive, concMax, runeMax, unlock, type World } from './world';
 import { spawnEnemy } from './spawn';
 import { goStep, inFight, remaining, runScript, type Script } from './encounter';
-import { getUp, tickRally, wizardsUp } from './rally';
+import { getUp } from './rally';
+import { allDown, forgetFalls, tickSink } from './sink';
 import type { Checkpoint } from './mode';
 import { WALL } from './compile';
 
@@ -96,8 +97,8 @@ export const BWAVES = {
   spread: 2.4,
   /** s everyone lies downed before this part of the fight starts over; the health a downed wizard has when a step is won. */
   restartAfter: 2.5, wonHp: 0.5,
-  /** s a wizard lies downed before getting up by themselves, at Rally's health: a friend who has left the game still stands there, so neither Rally nor the restart would come. */
-  aloneAfter: 20,
+  /** s a wizard lies downed once the glass is back: there is no step left to win or start over, so they get up by themselves. */
+  restUp: 20,
 } as const;
 
 const towersOf = (w: World) => siteOf(w.def).towers;
@@ -325,6 +326,7 @@ function wellClock(w: World): boolean {
 /** A step is won: whoever is still down gets up, as when a Survive wave is cleared. */
 function raiseDowned(w: World): void {
   for (let i = 0; i < MAX_SEATS; i++) if (w.bodies.downed[i]) getUp(w, i, BWAVES.wonHp);
+  forgetFalls(w);
 }
 
 /**
@@ -342,6 +344,7 @@ function restart(w: World): void {
   const b = w.bodies, s = w.seats, st = w.enc.state, fought = remaining(w) > 0;
   for (let i = MAX_SEATS; i < b.kind.length; i++) if (inFight(w, i)) b.kind[i] = KIND.none;
   w.enc.left.fill(0);
+  forgetFalls(w);
   for (let i = 0; i < MAX_SEATS; i++) {
     if (b.kind[i] !== KIND.wizard) continue;
     getUp(w, i, 1);
@@ -357,15 +360,15 @@ function restart(w: World): void {
   else if (st[1] === BSTEP.hands) { st[2] = T(WELL.through); st[3] = -1; guardAgain(w); } // the whole fight anew, after a beat
 }
 
-/** Rally, and the restart once everyone has lain down for BWAVES.restartAfter. */
+/** The downed sink or are healed up (sink.ts), and the step starts over once nobody has been left standing for BWAVES.restartAfter. */
 function tickDowned(w: World): void {
-  const out = w.battery!.outT, lie = w.battery!.lieT;
-  tickRally(w);
-  for (let i = 0; i < MAX_SEATS; i++) {
-    lie[i] = w.bodies.downed[i] ? lie[i] + 1 : 0;
-    if (lie[i] >= T(BWAVES.aloneAfter)) getUp(w, i, PERKS.rallyHp);
+  const d = w.battery!, out = d.outT;
+  tickSink(w);
+  if (w.enc.state[1] >= BSTEP.after) {
+    for (let i = 0; i < MAX_SEATS; i++) if (d.lain[i] >= T(BWAVES.restUp)) getUp(w, i, BWAVES.wonHp);
+    if (!w.bodies.downed.some((x) => x)) forgetFalls(w);
   }
-  out[0] = w.seats.active.some((a) => a) && !wizardsUp(w) ? out[0] + 1 : 0;
+  out[0] = allDown(w) ? out[0] + 1 : 0;
   if (out[0] < T(BWAVES.restartAfter)) return;
   out[0] = 0;
   restart(w);

@@ -13,4 +13,6 @@ topic: Sim and determinism
 
 **Numbers.** Four ranks of 40 over a second, a shout every 4 s with 2 s of warning (2.6 for the first). One volley leaves 40 of 200 health; two put you down. At 30 a rank a straight walk survived and reached the cart sooner than somebody using glass. The archers stand 11.5 u out because Fire's Place reached them when the ditch lay 2 u further out. Stampers aim mostly at the part of the cart one pane covers; spread wider, the pane made no difference.
 
+**Falling in the open.** Alone, you get back up once a step by yourself ([healed back from below zero](../design/2026-12-22-healed-back-from-below-zero.md)). Not on the open stretch while the volleys come: there the crossing starts over. With that free rise a scripted wizard walking straight across reached the cart in 14 s, against 19 s behind glass; without it, never in 90 s. Friends can still heal each other up out there.
+
 **Rejected.** A strip that follows the party: walking out of it was easier than planting.

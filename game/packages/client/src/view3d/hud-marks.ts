@@ -8,7 +8,7 @@
  * the beam's line arrives, as on the body.
  * why: code/2026-12-14-beam-status-wait
  */
-import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, PERKS, PT, STATUS, T, lostInSteam, patientOf, rallyOf, steamAbout, wayfarerOf, workAdd, type World } from '@wizard-sim/sim';
+import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, PERKS, PT, SINK, STATUS, T, lostInSteam, patientOf, rallyOf, sinkOf, steamAbout, wayfarerOf, workAdd, type World } from '@wizard-sim/sim';
 import { optOn } from '../dev-options';
 import * as X from '../art/px';
 import { clamp, easeOut, rand } from '../art/util';
@@ -37,6 +37,8 @@ export function bodyHeight(w: World, i: number): number {
 /** One rising number: who it's on, where it was hit, its amount (or text), whether it's a heal, when it started. */
 interface Pop { who: number; x: number; y: number; n: number; heal: boolean; text?: string; t0: number; seed: number; hx: number; hy: number; placed: boolean }
 const POP_LIFE = 0.9;
+/** Health owed below zero, the violet of the panel's own debt bar (hud-style.ts). */
+const DEBT = '#a8389a';
 
 /** Does body i show a health bar: hurt, burning or chilled? */
 const barred = (w: World, i: number): boolean => {
@@ -63,6 +65,7 @@ export class HudMarks {
 
   draw(c: X.Ctx, w: World, v: MarkView, t: number, ct: number): void {
     if (rallyOf(w)) this.rallies(c, w, v, ct);
+    else if (sinkOf(w)) this.sunk(c, w, v, ct);
     this.bars(c, w, v);
     this.lost(c, w, v, ct);
     this.drawPops(c, w, v, t);
@@ -138,7 +141,32 @@ export class HudMarks {
   }
 
   /**
-   * Rally (Survive, the battery's fight): a downed wizard lies in a faint dashed green ring the size of the rally range; while someone rallies
+   * A wizard below zero (sim sink.ts): a ring on the ground, green while they are healed, and over them the health they owe, a bar that
+   * grows from its right end to the left as they sink and shrinks as they are healed (framed green). Sunk to the floor it is full and grey.
+   */
+  private sunk(c: X.Ctx, w: World, v: MarkView, ct: number): void {
+    const b = w.bodies, k = sinkOf(w)!, WD = 24;
+    for (let d = 0; d < MAX_SEATS; d++) {
+      if (b.kind[d] !== KIND.wizard || !b.downed[d]) continue;
+      const [sx, sy] = v.at(d), o = v.toHud(sx, sy, 0), top = v.toHud(sx, sy, 1.2);
+      if (Number.isNaN(o.x)) continue;
+      const out = k.out[d] === 1, healed = !out && k.calm[d] < 12;
+      if (!out) {
+        const e = v.toHud(sx + b.r[d] + 0.8, sy, 0), n = v.toHud(sx, sy - b.r[d] - 0.8, 0), rx = Math.abs(e.x - o.x), ry = Math.abs(n.y - o.y);
+        const col = healed ? X.LIFE[2] : DEBT, a = 0.75 + 0.25 * Math.sin(ct * 5);
+        X.ring(c, o.x, o.y, rx + 1, ry + 1, '#120e1a', 0.7);
+        X.ring(c, o.x, o.y, rx, ry, col, a); X.ring(c, o.x, o.y, rx - 1, ry - 1, col, a);
+      }
+      const x = Math.round(top.x - WD / 2), y = Math.round(top.y) - 8, fill = Math.round(WD * clamp(-b.hp[d] / (SINK.floor * b.maxHp[d]), 0, 1));
+      // (green is only ever the frame: green in the bar would read as health they have)
+      if (healed) X.rect(c, x - 2, y - 2, WD + 4, 7, X.LIFE[2]);
+      X.rect(c, x - 1, y - 1, WD + 2, 5, '#120e1a'); X.rect(c, x, y, WD, 3, '#3a1420');
+      if (fill > 0) X.rect(c, x + WD - fill, y, fill, 3, out ? '#6d6878' : DEBT);
+    }
+  }
+
+  /**
+   * Rally (Survive): a downed wizard lies in a faint dashed green ring the size of the rally range; while someone rallies
    * them a ring outside the body fills clockwise in the rescuer's colour, and RALLY floats over them.
    */
   private rallies(c: X.Ctx, w: World, v: MarkView, ct: number): void {

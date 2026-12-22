@@ -319,19 +319,20 @@ function cageRest(o: OvergrowthSpec) {
  * A clump of thorn vines across open ground (the way to the infirmary, sim road.ts), in metres round its middle: from
  * each knot (`knots`, [x, y, z] m) woody canes arch up `tall` m and come down again, and each of `runners` (a path from
  * the road's edge to the knots) comes in as a thick cane from that edge. A runner draws back to where it starts, the
- * edge. Bare and thorny more than leafy, so it reads as vine and not as a bush.
+ * edge. Bare and thorny more than leafy, so it reads as vine and not as a bush. No knot's cane goes past `wall`
+ * (z), or its leaves would show on a rock face with their stem inside it.
  */
-export function thicketVines(knots: readonly V3[], seed: number, tall: number, runners: readonly V3[][]): Vine[] {
+export function thicketVines(knots: readonly V3[], seed: number, tall: number, runners: readonly V3[][], leaf = 0.3, wall = -Infinity): Vine[] {
   const r = rng(seed), vines: Vine[] = [];
   for (const [x, y, z] of knots) {
     const turn = r() * Math.PI * 2;
     for (let k = 0; k < 2; k++) {
       const a = turn + k * Math.PI + (r() - 0.5) * 1.2, out = 0.45 + r() * 0.4, h = tall * (0.6 + r() * 0.4), r0 = 0.07 + r() * 0.025;
-      const p = (d: number, up: number, bend: number): V3 => [x + Math.cos(a + bend) * d, y + up, z + Math.sin(a + bend) * d];
+      const p = (d: number, up: number, bend: number): V3 => [x + Math.cos(a + bend) * d, y + up, Math.max(wall, z + Math.sin(a + bend) * d)];
       vines.push({ pts: [p(0.05, 0.02, 0), p(out * 0.2, h * 0.75, 0.3), p(out * 0.65, h, 0.7), p(out, 0.06, 1.1)], r0, r1: 0.022, lag: r() * 0.3, stump: 0.14, leaf: 0.3, bloom: 0, thorn: 2.2 });
     }
   }
-  for (const pts of runners) vines.push({ pts: [...pts], r0: 0.09 + tall * 0.03 + r() * 0.025, r1: 0.03, lag: r() * 0.25, stump: 0.14, leaf: 0.3, bloom: 0, thorn: 2.2 });
+  for (const pts of runners) vines.push({ pts: [...pts], r0: 0.09 + tall * 0.03 + r() * 0.025, r1: 0.03, lag: r() * 0.25, stump: 0.14, leaf, bloom: 0, thorn: 2.2 });
   return vines;
 }
 
@@ -339,8 +340,8 @@ export function thicketVines(knots: readonly V3[], seed: number, tall: number, r
 export function thicketOvergrowth(vines: Vine[], seed: number, group: number): THREE.Group {
   const g = new THREE.Group();
   g.add(stems(rng(seed + 1), vines, group, 0.13, 5));   // half as fine as the well's: these are seen from the road only
-  const F = new Foliage(rng(seed + 2)), floor = Math.min(...vines.map((v) => v.pts[v.pts.length - 1][1]));
-  leaves(F, vines, group, () => floor - 0.02, 0.7, 0);
+  const F = new Foliage(rng(seed + 2)), floor = Math.min(...vines.map((v) => v.pts[v.pts.length - 1][1]));   // (the runners share one group)
+  leaves(F, vines.filter((v) => v.leaf !== 0), group, () => floor - 0.02, 0.7, 0);   // (leaf 0 is bare)
   g.add(F.build());
   g.userData.overgrowth = true;
   return g;

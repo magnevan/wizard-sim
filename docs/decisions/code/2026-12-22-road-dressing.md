@@ -11,4 +11,6 @@ topic: Content pipeline
 
 **Rejected.** Scene set pieces for the clumps (the placement checks rightly refuse things on paths, and a set piece blocks walking for good once built). A wall across the road: the design wants the clump walkable round, which `tools/kit/test_road.py` holds.
 
-**Numbers.** A thorn knot and a loose straw goblin have 4 hp, so one blow of the plain blade (6, or 4.8 on a Sweep) takes each. A blow into thorns costs the wizard 2 hp, once per blow. The straw figures are stand-ins until the yard's straw goblin model exists.
+**Where they grow from.** The clumps have 5, 7 and 10 knots. For the view only, the composer also marks where each grows in from (`road-edge-<c>`) and the ends of the loose runners (`road-runner-<i>-<end>`); `view3d/road.ts` holds how a runner comes over each edge (grass, parapet, rock wall). The sim never reads them, so the runners block and scratch nothing. A tipped piece is a dress object's `roll` (degrees), kept through `compile.py` to the renderer.
+
+**Numbers.** A thorn knot and a loose straw goblin have 4 hp, so one blow of the plain blade (6, or 4.8 on a Sweep) takes each. A blow into thorns costs the wizard 2 hp, once per blow. The straw figures wear the drum's goblin model.

@@ -91,14 +91,14 @@ export class RoadView {
   /** Where each live straw body was last seen: a heap is left there when it's cut. */
   private seen = new Map<number, { p: THREE.Vector3; turns: number }>();
   private clumps = new Set<number>();
-  private runners = new Set<number>();
+  private runners = false;
 
   hide(): void { this.group.removeFromParent(); this.world = null; }
 
   private reset(w: World): void {
     this.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose(); });
     if (this.goblins) { (this.goblins.material as THREE.Material).dispose(); this.goblins.dispose(); this.heaps?.dispose(); }
-    this.group.clear(); this.seen.clear(); this.clumps.clear(); this.runners.clear(); this.goblins = this.heaps = null;
+    this.group.clear(); this.seen.clear(); this.clumps.clear(); this.runners = false; this.goblins = this.heaps = null;
     this.world = w;
   }
 
@@ -152,7 +152,7 @@ export class RoadView {
         runners.push(pts);
       }
     }
-    const clump = thicketOvergrowth(thicketVines(at.map(local), 71 + k, TALL[n] ?? 0.6, runners), 71 + k, slot);
+    const clump = thicketOvergrowth(thicketVines(at.map(local), 71 + k, TALL[n] ?? 0.6, runners, n === 2 ? 0 : 0.3, n === 2 && edge ? (edge.y + 0.9 * M - mid.z) / M : undefined), 71 + k, slot);   // (bare off the ramp's wall: a leaf on a cane inside the rock would float)
     this.show(clump, mid);
     this.clumps.add(k);
   }
@@ -163,27 +163,32 @@ export class RoadView {
     this.group.add(vines);
   }
 
-  /** The loose runners along the way (markers road-runner-<i>-<end>): flat on the ground, with no knots. */
+  /** The loose runners along the way (markers road-runner-<i>-<end>): flat on the ground, with no knots, all one group. */
   private syncRunners(w: World, ground: Ground): void {
+    if (this.runners) return;
+    const mark = (i: number, e: number) => w.def.markers.find((m) => m.id === `road-runner-${i}-${e}`);
+    const first = mark(0, 0);
+    const slot = first && near(w, first) ? overgrowthSlot('road-runners') : undefined;
+    if (!first || slot === undefined) return;
+    const from = ground(first.x, first.y).clone(), vines: Vine[] = [];
     for (let i = 0; ; i++) {
-      if (this.runners.has(i)) continue;
-      const ends = [0, 1].map((e) => w.def.markers.find((m) => m.id === `road-runner-${i}-${e}`));
-      const a = ends[0], b = ends[1];
-      if (!a || !b) return;
-      const slot = near(w, a) ? overgrowthSlot('road-runners') : undefined;
-      if (slot === undefined) continue;
-      const from = ground(a.x, a.y).clone(), dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
-      const vines: Vine[] = [[0, 1], [0.35, -0.6]].map(([start, side], k) => ({
+      const a = mark(i, 0), b = mark(i, 1);
+      if (!a || !b) break;
+      const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+      // a cane from the edge (its first point, the cut end sunk in the grass) with a side shoot that leaves it a third along
+      const wave = (t: number) => Math.sin(i * 2 + t * 6) * 0.2;
+      const cane = (start: number, side: number, r0: number): Vine => ({
         pts: [0, 0.25, 0.5, 0.75, 1].map((u): [number, number, number] => {
-          const t = start + (1 - start) * u, off = (Math.sin(i * 2 + u * 6) * 0.35 + side * u) * (k ? 1 : 0.5);
+          const t = start + (1 - start) * u, off = wave(t) + side * u;
           const p = ground(a.x + dx * t - (dy / len) * off, a.y + dy * t + (dx / len) * off);
-          return [(p.x - from.x) / M, (p.y - from.y) / M + 0.06, (p.z - from.z) / M];
+          return [(p.x - from.x) / M, (p.y - from.y) / M + (t ? 0.06 : -0.12), (p.z - from.z) / M];
         }),
-        r0: k ? 0.05 : 0.08, r1: 0.018, lag: 0, stump: 0.12, leaf: 0.3, bloom: 0, thorn: 2.2,
-      }));
-      this.show(thicketOvergrowth(vines, 131 + i, slot), from);
-      this.runners.add(i);
+        r0, r1: 0.018, lag: 0, stump: 0.12, leaf: 0.3, bloom: 0, thorn: 2.2,
+      });
+      vines.push(cane(0, 0, 0.1), cane(0.35, i % 2 ? 0.8 : -0.8, 0.05));
     }
+    this.show(thicketOvergrowth(vines, 131, slot), from);
+    this.runners = true;
   }
 
   private syncStraw(w: World, ground: Ground): void {

@@ -43,6 +43,10 @@
   "wave": {
    "source": "wave",
    "duration": 2.2083
+  },
+  "leg": {
+   "source": "leg",
+   "duration": 3.0
   }
  },
  "attacks": [],

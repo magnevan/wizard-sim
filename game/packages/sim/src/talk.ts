@@ -7,7 +7,7 @@
  * While the sergeant's maul is moving the yard's line is put away and its clock stands.
  * why: code/2026-12-22-captions-in-state, code/2026-12-22-lines-come-from-speakers
  */
-import { BOUT_PHASE, BS, faceHer, onFloor } from './bout';
+import { BOUT_PHASE, BS, atStand, faceHer, onFloor } from './bout';
 import { glassJamAt } from './battery-glass';
 import { T } from './config';
 import { DID, DRUM, DRUM_PHASE, DS, STRAW_OUT, drumAt, drumOver } from './drum';
@@ -32,6 +32,8 @@ export const TALK = {
   quiet: 3,
   /** s before the old soldier calls again, while someone stays outside the arms. */
   again: 14,
+  /** A line once begun is followed out to this many times its speaker's reach, so walking on doesn't cut it short. */
+  follow: 1.5,
   /** u from a marker that brings out its line. */
   near: 9,
 } as const;
@@ -110,14 +112,14 @@ export function speakingFor(w: World, by: SpeakerKey): number {
   return lineAt(w, p)?.by === by ? w.talk!.state[p * SLOTS + TS.t] : -1;
 }
 
-/** u from seat i to whoever says a line, or Infinity: out of earshot, or nobody there to say it. */
-function earshot(w: World, i: number, by: SpeakerKey): number {
+/** u from seat i to whoever says a line, or Infinity: past `k` times their reach, or nobody there to say it. */
+function earshot(w: World, i: number, by: SpeakerKey, k = 1): number {
   const at = speakerAt(w, by, Math.max(0, speakingFor(w, by)));
   if (!at) return Infinity;
   const d = len(w.bodies.x[i] - at[0], w.bodies.y[i] - at[1]);
-  return d < SPEAKERS[by].reach ? d : Infinity;
+  return d < SPEAKERS[by].reach * k ? d : Infinity;
 }
-/** Is seat i near enough to hear line `key`? A sound told in words is heard everywhere. */
+/** Is seat i near enough for line `key` to begin? A sound told in words is heard everywhere. */
 export function hears(w: World, i: number, key: LineKey): boolean {
   const by = LINES[lineId(key)].by;
   return !by || earshot(w, i, by) < Infinity;
@@ -129,7 +131,7 @@ export function captionNow(w: World, seats: readonly number[]): Line | undefined
   for (let p = 0; p < PLACES.length; p++) {
     const l = lineAt(w, p);
     if (!l?.by) continue;
-    for (const i of seats) { const e = earshot(w, i, l.by); if (e < d) { d = e; best = l; } }
+    for (const i of seats) { const e = earshot(w, i, l.by, TALK.follow); if (e < d) { d = e; best = l; } }
   }
   return best;
 }
@@ -169,7 +171,7 @@ export function tickTalk(w: World): void {
 function faceListener(w: World): void {
   if (speakingFor(w, 'sergeant') < 0) return;
   const ph = w.bout!.state[BS.phase], at = speakerAt(w, 'sergeant');
-  if (!at || (ph !== BOUT_PHASE.wait && ph !== BOUT_PHASE.clear)) return;
+  if (!at || (ph !== BOUT_PHASE.wait && !(ph === BOUT_PHASE.clear && atStand(w)))) return;
   const i = nearestSeat(w, at[0], at[1]);
   if (i >= 0) faceHer(w, w.bodies.x[i], w.bodies.y[i]);
 }

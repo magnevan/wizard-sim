@@ -119,7 +119,11 @@ describe('who says them, and to whom', () => {
     expect([hears(w, 0, 'postings'), hears(w, 1, 'postings'), hears(w, 0, 'crunch'), hears(w, 1, 'crunch')]).toEqual([true, false, true, true]);
     say(w, 'postings', 3); say(w, 'crunch', 3);
     run(w, 3);
+    // begun, it is followed further than that, and then lost
+    put(w, 1, x + r * 1.5 + 1, y);
     expect([shown(w, [0])?.key, shown(w, [1])?.key, soundNow(w)?.key]).toEqual(['postings', undefined, 'crunch']);
+    put(w, 1, x + r * 1.5 - 1, y);
+    expect(shown(w, [1])?.key).toBe('postings');
   });
 
   it('shows one screen the line of the nearest speaker', () => {

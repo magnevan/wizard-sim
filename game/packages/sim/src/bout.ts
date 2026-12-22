@@ -109,6 +109,9 @@ export function quietBout(w: World): void {
 /** Where she stands by. */
 const standSpot = (w: World): [number, number] => { const [x, y] = drumAt(w); return [x + BOUT.standX, y + BOUT.standY]; };
 
+/** Is she there, and not on her way? */
+export const atStand = (w: World): boolean => { const [x, y] = standSpot(w), her = w.bout!.state[BS.her]; return len(w.bodies.x[her] - x, w.bodies.y[her] - y) < 0.2; };
+
 /** Her body, once the drum is laid. */
 export function layBout(w: World): void {
   const [x, y] = standSpot(w);

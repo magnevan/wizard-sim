@@ -110,9 +110,9 @@ export class Hud3D {
     this.edges.draw(w, edgeCam, ct, at, this.sink);
     this.core.draw(w, t, this.hudW, this.hudH);
     this.paint.update(w, t, this.core);
-    const L = this.core.layers, m = Math.round(this.sh * SPEECH_M), top = L.top;
+    const L = this.core.layers, m = Math.round(this.sh * SPEECH_M), pl = this.core.plate;
     this.spoken.update(w, this.seat, {
-      view: { x0: m, y0: m, x1: this.sw - m, y1: play.y1 - m }, prompt: top.visible ? { x0: top.x * k, y0: top.y * k, x1: (top.x + top.c.width) * k, y1: (top.y + top.c.height) * k } : undefined,
+      view: { x0: m, y0: m, x1: this.sw - m, y1: play.y1 - m }, prompt: pl ? { x0: pl.x * k, y0: pl.y * k, x1: (pl.x + pl.w) * k, y1: (pl.y + pl.h) * k } : undefined,
       at, now: ct, toScreen: (x, y, h) => { const g = ground(x, y); return this.project(cam, g.x, g.y + h, g.z, true); },
     });
     for (const l of [L.top, L.bar, L.perks, L.over]) { if (l.visible) c.drawImage(l.c, l.x, l.y); l.dirty = false; }

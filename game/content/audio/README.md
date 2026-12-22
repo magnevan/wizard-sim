@@ -81,6 +81,7 @@ In `sources/ambience/`. `python scripts/make-ambience.py --src content/audio/sou
 | `out-wind.ogg` ("wind1") | CC0 | Luke.RUSTLTD | opengameart.org | Wind |
 | `in-stone.ogg` ("Loopable Dungeon Ambience") | CC0 | JaggedStone | opengameart.org | Single drops in the basins |
 | `birds`, `sea`, `river`, `armillary`, `vines`, `roots`, `lamp` `.mp3` | Generated for this game | ElevenLabs sound effects, 2026-12-22 | | The layers of those names; `birds` also leaves, `sea` also a splash in the basin |
+| `d-*.mp3` (twelve: binding-ready, sigil-blocked, shield-blocked, concentration-low, dispel-unravel, coat-fizzle, charged-burst, steam-hiss, ui-pickup, ui-hover, ui-swap, ui-reset) | Generated for this game | ElevenLabs sound effects, 2026-12-22; one of two takes picked from spectrograms and loudness, not by ear | | Spell rule set D cues and the rebind screen |
 
 The three OpenGameArt files are the ones the user downloaded by hand in November for the Sound Lab's atmosphere tab; no agent fetched them.
 

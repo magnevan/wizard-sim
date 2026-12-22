@@ -15,11 +15,12 @@
  *   the last shown step saw, so a change made inside a replay is heard at the next shown step.
  */
 import {
-  AI, ARCH, DEVICE, EV, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_ZONES, N_EL, PHASE, QUEUE_MAX, SURF, T, TS, ZONE, chargeTicks, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
+  AI, ARCH, DEVICE, EL, EV, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MAX_ZONES, N_EL, PHASE, QUEUE_MAX, STRUCT, SURF, T, TS, WALL, ZONE, chargeTicks, concMax, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
   silence, type SimEvent, type SpellSpec, type Terrain, type World,
+  DISPELLED,
 } from '@wizard-sim/sim';
 import {
-  composeAuraLoop, composeBlink, composeOrbStrike, composeBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeFlight, composeFloorFire,
+  composeAuraLoop, composeBlink, composeOrbStrike, composeBlocked, composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeFlight, composeFloorFire,
   composeFootstep, composeFrostFog, composeHeal, composeInfusion, composeMissileLand, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak,
   composeSparkField, composeSpell, composeBench, composeWellBurst, composeWellOverload, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeStop, composeSustain, composeTelegraph, composeUi,
   shapeOf, type ElementName, type EnemyKind, type Plan, type ShapeName, type SpellSound, type UiSound, type WeaponMove,
@@ -231,7 +232,11 @@ export class SoundDirector {
       case 'queue':
         if (isLocal(e.who) && el) { const n = w.seats.queueLen[e.who]; this.ask('ui', x, y, () => composeQueue(el, n), 1, true); }
         return;
-      case 'dry': if (isLocal(e.who)) this.ask('ui', x, y, composeDry, 1, true); return;
+      case 'dry':
+        if (!isLocal(e.who)) return;
+        // a Sigil cast with no free Binding, and a Shield cast under the reserve, each its own refusal
+        this.ask('ui', x, y, e.look === EL.sigil ? composeSigilBlocked : e.look === EL.shield ? composeShieldBlocked : composeDry, 1, true);
+        return;
       case 'cancel':
         this.ask('interaction', x, y, () => composeInteraction('cancel', r), isLocal(e.who) ? 1 : 0.6, false, 'cancel');
         return;
@@ -258,6 +263,10 @@ export class SoundDirector {
       case 'burst': {
         // the battery's well bursting as it gives out: heard from anywhere (art/power-down.ts overload)
         if (e.ev === EV.wellDry) { this.ask('stinger', x, y, composeWellBurst, 1, true); return; }
+        // rules D: a coat running out, a charged wall bursting, a puddle boiling to steam
+        if (e.ev === EV.coatSpent) { this.ask('burst', x, y, composeCoatSpent, 1, false, 'coat'); return; }
+        if (e.ev === EV.chargeBurst) { this.ask('burst', x, y, composeChargeBurst, 1, false, 'charge'); return; }
+        if (e.ev === EV.boil) { this.ask('burst', x, y, composeBoil, 1, false, 'boil'); return; }
         // the party gaining an element at the infirmary's well: the infusion's beats, in time with the local wizard's (view3d/fx/infusion.ts)
         if (e.ev === EV.infuse && w.inf && e.who < 0) { // the well's burst; a wizard's own (the battery's, the yard's) has a `who`
           const seats: number[] = [];
@@ -309,6 +318,8 @@ export class SoundDirector {
           return;
         }
         if (e.ev === EV.knock) { this.ask('move', x, y, () => composeMove('knock', null, r), 1, false, 'knock'); return; }
+        if (e.ev === EV.bindingBack) { this.ask('ui', x, y, composeBindingBack, isLocal(e.who) ? 1 : 0.4, isLocal(e.who), isLocal(e.who) ? 'bind' : 'bind-other'); return; }
+        if (e.ev === EV.dispel) { if (e.amount === DISPELLED.nothing) return; this.ask('cast', x, y, composeDispel, isLocal(e.src ?? -1) ? 1 : 0.7, false, 'dispel'); return; }
         if (e.ev === EV.horn) { this.ask('stinger', x, y, composeHorn, 1, true, 'horn'); return; }
         // graduation's lanterns (sim teaching.ts), in sounds the game already has; the first graduate's is who -1
         if (e.ev === EV.benchChime) this.ask('stinger', x, y, () => composeBench(e.who + 1, r), 1, true, 'bench');
@@ -439,6 +450,18 @@ export class SoundDirector {
         const el = elOf(e + 1), plan = el ? composeAuraLoop(el, this.rand) : null;
         if (plan) add(`aura:${i}|${el}`, { plan: () => plan, x: b.x[i], y: b.y[i], gain: 1 });
       }
+    }
+    // a caster holding fields whose Concentration runs low hears them strain (the look: view3d/fx/force-field.ts strainOf), faint
+    // at 45% of their headroom, full at the reserve
+    for (let i = 0; i < MAX_SEATS; i++) {
+      if (!s.active[i]) continue;
+      const max = concMax(w, i);
+      if (max <= STRUCT.reserve) continue;
+      const strain = Math.min(1, Math.max(0, (0.45 - (s.conc[i] - STRUCT.reserve) / (max - STRUCT.reserve)) / 0.35));
+      if (strain <= 0) continue;
+      let holds = false;
+      for (let k = 0; k < MAX_WALLS && !holds; k++) holds = w.walls.owner[k] === i && (w.walls.type[k] === WALL.barrier || w.walls.type[k] === WALL.curtain);
+      if (holds) add(`conc:${i}|low`, { plan: composeConcLow, x: b.x[i], y: b.y[i], gain: 0.3 + 0.7 * strain });
     }
     const dv = w.devices;
     // circling orbitals are silent: they can sit on you for a long time

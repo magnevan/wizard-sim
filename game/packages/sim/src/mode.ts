@@ -7,7 +7,7 @@
  */
 import type { Blow } from './blows';
 import type { PlayerInput } from './input';
-import type { PartyState, Room, World } from './world';
+import type { CheatState, PartyState, Room, World } from './world';
 
 export type ModeId = 'sandbox' | 'survive' | 'battery' | 'yard' | 'court' | 'infirmary' | 'drum' | 'flame' | 'opening';
 
@@ -22,6 +22,8 @@ export interface WorldOpts {
   checkpoint?: string;
   /** A campaign area: what the party brings from the last one (world.ts PartyState); none, the campaign's start. */
   party?: PartyState;
+  /** The cheats that carry over from the last room (world.ts cheatsOf). */
+  cheats?: CheatState;
 }
 
 /**
@@ -111,6 +113,8 @@ export interface Mode {
    * Locked by default; the practice rooms and Survive offer it, and a campaign grants it later. why: code/2026-12-21-spell-pass-d
    */
   readonly shaping?: boolean;
+  /** Shield only plants panes here: its other casts (Blink, wards, guards, rings) stay closed (cast.ts). */
+  readonly panesOnly?: boolean;
   /** Makes the mode's state pools on a new world, before any seat joins (a joining seat reads runeMax). */
   state?(w: World, opts: WorldOpts): void;
   /** Lays the room out once the seats are in: the encounter's first phase, dummies, fixtures. */

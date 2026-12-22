@@ -191,7 +191,7 @@ function places(): HTMLElement {
     if (!mine && !on) return;
     const c = el('div', `lb-place${on ? ' on' : ''}`), b = button('', '', () => room.setPick({ scenario: s.id })), words = el('span');
     b.dataset.scenario = s.id; b.disabled = !mine;
-    words.append(el('b', '', s.name.replace(/: one world$/, '')), s.card ?? s.blurb);
+    words.append(el('b', '', s.name), s.card ?? s.blurb);
     if (s.card) { const pic = el('img'); pic.src = art(s.id); pic.alt = ''; b.append(pic); }
     b.append(words); c.append(b);
     const cps = on ? CHECKPOINT_NAMES[s.id] ?? [] : [];

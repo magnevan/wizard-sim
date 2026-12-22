@@ -29,6 +29,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Process and repo
 
 - 2026-12-22 · [Every pull request shows its change in pictures, and a check holds it to that](design/2026-12-22-pictures-on-prs.md)
+- 2026-12-22 · [Campaign is the opening](design/2026-12-22-scenario-list.md)
 - 2026-12-15 · [Agents merge their own PRs once reviewed and green](design/2026-12-15-merge-on-green.md)
 - 2026-12-14 · [Every PR runs the two-page netcode check, and the deploy doesn't wait on it yet](design/2026-12-14-net-check-on-prs.md) · *proposed*
 - 2026-12-12 · [The public page deploys only when both the tests and the browser check pass](design/2026-12-12-deploy-waits-for-checks.md)
@@ -71,14 +72,19 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-15 · [The Ice bow's Special is Hail](design/2026-12-15-ice-bow-hail.md)
 - 2026-12-15 · [A weapon blow lands when the weapon connects](design/2026-12-15-weapon-blow-timeline.md)
 
+### Rooms, Survive, death
+
+- 2026-12-22 · [Out of health you sink below zero, and healing brings you back](design/2026-12-22-healed-back-from-below-zero.md)
+
 ### The opening and the battery
 
-- 2026-12-22 · [Placeholder: downed in the battery's fight, you can get up again](design/2026-12-22-downed-in-the-battery.md)
+- 2026-12-22 · [Placeholder: downed in the battery's fight, you can get up again](design/2026-12-22-downed-in-the-battery.md) · *superseded by [Out of health you sink below zero, and healing brings you back](design/2026-12-22-healed-back-from-below-zero.md)*
 - 2026-12-22 · [The battery ends with its glass running back west, until it jams](design/2026-12-22-glass-runs-west.md)
 - 2026-12-22 · [The academy's horn is a bugle, two blasts](design/2026-12-22-horn-bugle.md)
 - 2026-12-22 · [After the yard you mend at the infirmary, lose the battery, and follow the glass west](design/2026-12-22-mend-hold-advance.md)
 - 2026-12-22 · [The road out of the infirmary is held softly, by dark lamps and a guard's word](design/2026-12-22-road-held-softly.md)
 - 2026-12-22 · [The sergeant comes to the battery and holds its gate; the well stays yours](design/2026-12-22-sergeant-at-the-battery.md)
+- 2026-12-22 · [Shield comes from mending the wall's well, and the archers stand where you can't reach them](design/2026-12-22-shield-fight.md)
 - 2026-12-22 · [Bronze arms hold up the shield, over a stone channel in the ground](design/2026-12-22-shield-pylons.md)
 - 2026-12-22 · [The opening explains itself: a graduation, a guide, and a sergeant who plays the goblin](design/2026-12-22-the-opening-made-clear.md)
 - 2026-12-21 · [Prompts sit over the health panel, and the battery's camera looks a little north](design/2026-12-21-battery-prompt-and-camera.md)
@@ -149,9 +155,11 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-22 · [The armillary's silence is read off the drum, and only sound and view change](code/2026-12-22-armillary-silence.md)
 - 2026-12-22 · [Which caption shows is sim state, read off the world](code/2026-12-22-captions-in-state.md)
+- 2026-12-22 · [Cheats travel in the player's input](code/2026-12-22-cheats-in-the-input.md)
 - 2026-12-22 · [The drill in the one world is a wrapper round the opening's mode, and its pieces are the practice drum's](code/2026-12-22-drill-in-the-one-world.md)
 - 2026-12-22 · [The drum room's orderly is no body, and the Sweep's slack is a mode hook](code/2026-12-22-drum-orderly.md)
 - 2026-12-22 · [The grey flame room burns passive bodies that only Fire touches](code/2026-12-22-flame-grey.md)
+- 2026-12-22 · [The grey flame room's volleys are counted, not flown](code/2026-12-22-flame-volleys.md)
 - 2026-12-22 · [The gate's people answer an archer, with no new state](code/2026-12-22-gate-answers-archers.md)
 - 2026-12-22 · [The returning glass is one growing wall, placed by the repair's clock](code/2026-12-22-glass-returns.md)
 - 2026-12-22 · [The people who lead the way are ally bodies the sim walks along marked routes](code/2026-12-22-guide-in-the-sim.md)
@@ -160,6 +168,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [The sergeant's walk for the line is its own machine on her body and state](code/2026-12-22-line-bout.md)
 - 2026-12-22 · [The opening's yard runs the exercise at the line, and the old bout is gone](code/2026-12-22-line-in-the-opening.md)
 - 2026-12-22 · [A spoken line comes from a speaker with a place, heard only near them](code/2026-12-22-lines-come-from-speakers.md)
+- 2026-12-22 · [The fallen keep their depth in the health column, and only the sinking can be healed](code/2026-12-22-negative-health.md)
 - 2026-12-22 · [The orderly's way to the old soldier is worked out from the drum's clock](code/2026-12-22-orderly-goes-to-him.md)
 - 2026-12-22 · [The hurt at the well are ally bodies whose state is kept by name, not by body](code/2026-12-22-patients-in-the-sim.md)
 - 2026-12-22 · [Rally is one module, and its state sits in the mode's own pool](code/2026-12-22-rally-shared.md)
@@ -192,6 +201,10 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-10 · [Enemy nav fields: a bucket queue, the room's rock marked once, and the seats rebuilt on staggered ticks](code/2026-12-10-nav-field-bucket-queue.md)
 - 2026-12-10 · [Enemy nav covers a window round each wizard, not the whole room](code/2026-12-10-nav-window.md)
 - 2026-11-30 · [Rooms without portals open waves on the old Arena's ring](code/2026-11-30-default-wave-portals.md)
+
+### Netcode
+
+- 2026-12-22 · [A wrong guess about a friend's wizard is a glide on screen, never a jump](code/2026-12-22-remote-wizards-glide.md)
 
 ### 3D view
 
@@ -366,6 +379,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Audio
 
 - 2026-12-22 · [Ambience is shared layers whose levels follow where you stand](code/2026-12-22-ambience-layers.md)
+- 2026-12-22 · [Spell rule set D sounds go in on Astra's pick, to be judged in play](code/2026-12-22-rule-d-sounds.md)
 
 ### Content pipeline
 

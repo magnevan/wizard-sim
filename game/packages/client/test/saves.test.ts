@@ -14,15 +14,15 @@ beforeEach(() => {
 afterEach(() => { delete (globalThis as { localStorage?: unknown }).localStorage; });
 
 describe('the campaign save', () => {
-  const infirmary = scenarioById('infirmary')!, practice = scenarioById('practice')!;
+  const opening = scenarioById('opening')!, practice = scenarioById('practice')!;
 
   it('records the furthest checkpoint passed, and replaying from the start never loses it', () => {
     expect(loadSave()).toBeNull();
-    expect(writeSave(infirmary, 'start')).toBe(true);
-    expect(writeSave(infirmary, 'free')).toBe(true);
-    expect(writeSave(infirmary, 'start')).toBe(false);
-    expect(loadSave()?.checkpoint).toBe('free');
-    expect(progressOf('infirmary', 'lit')).toBeGreaterThan(progressOf('infirmary', 'free'));
+    expect(writeSave(opening, 'start')).toBe(true);
+    expect(writeSave(opening, 'infirmary-free')).toBe(true);
+    expect(writeSave(opening, 'start')).toBe(false);
+    expect(loadSave()?.checkpoint).toBe('infirmary-free');
+    expect(progressOf('opening', 'infirmary-lit')).toBeGreaterThan(progressOf('opening', 'infirmary-free'));
   });
 
   it('saves campaign chapters only', () => {
@@ -31,8 +31,8 @@ describe('the campaign save', () => {
   });
 
   it('a watch writes what the world says it has passed, once per change', () => {
-    const watch = new SaveWatch(() => infirmary);
-    const w = createWorld(1, 1, { room: 'infirmary', checkpoint: 'free' });
+    const watch = new SaveWatch(() => opening);
+    const w = createWorld(1, 1, { room: 'infirmary', checkpoint: 'free' }); // the opening's own rules don't say what was passed yet
     watch.update(w.mode.reached?.(w), partyOf(w));
     expect(loadSave()?.checkpoint).toBe('free');
     expect(loadSave()?.party).toEqual(partyOf(w)); // Continue starts with what the party had
@@ -43,7 +43,7 @@ describe('the campaign save', () => {
 
   it('no storage (a private window) means no save, not an error', () => {
     delete (globalThis as { localStorage?: unknown }).localStorage;
-    expect(() => writeSave(infirmary, 'free')).not.toThrow();
+    expect(() => writeSave(opening, 'infirmary-free')).not.toThrow();
     expect(loadSave()).toBeNull();
   });
 });

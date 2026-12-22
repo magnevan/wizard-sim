@@ -50,11 +50,13 @@ export { CARE, PATIENT, PT, isPatient, isSinking, nurseSpot, patientOf, patients
 export { OLD, PATIENTS, type Patient } from './patients-roster';
 export { WAY, WAYSIDE, wayfarerOf, setOff, wellSince, type Wayfarer } from './wayside';
 export { wizardsUp } from './rally';
+export { allDown, risesAlone } from './sink';
 export { survivePlan, SURVIVE_TIMES, grant, restartRun, raiseAltars, chooseElement, keyWave } from './survive';
 export { botInput, newBotMemory, type BotMemory } from './bot';
 export { tunables, findTunable, overrides, applyOverrides, resetTuning, tuningHash, tuningRevision, type Tunable } from './tuning';
 export { devSpawnEnemy, devSpawnAlly, devRefillRunes, devHeal, devClearEnemies, devWavesFromStart, devStartWave, devSkipLull, devStopWaves, devRestartRun, devStage, devStageOff, devPuppetAttack, devConjure, DEV_WEAPONS, devGuard, DEV_GUARDS, type DevStage } from './dev';
 export { devDirectorDrill } from './dev';
+export { CHEATS, applyCheat, cheatInput, type Cheat } from './cheats';
 export { MAX_GROUPS, ORDER, ORDER_NAME, groupHit, groupSeen, groupSize, joinGroup, peel, resetDirector, ruleFired, setOrder, tickRules, wizardCount, wizardNear, wizardNearGroup, type Director, type OrderOpts, type Rule } from './director';
 export { WAY_ON, roadOpen, roadOpenFor, wayOnHint } from './way-on';
 export { ROAD, roadGroups, roadKnots, roadLaid, roadLie, roadStanding, type RoadGroup } from './road';

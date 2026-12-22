@@ -2,10 +2,11 @@
   "schema": 1,
   "name": "flame",
   "G": 2,
-  "notes": "The flame at the ward line in grey (sim flame.ts, ?room=flame): a plain lawn, four posts in a line, two stumps and a low wall. A throwaway test room. Sim x, y = the scene's u less (45, 23).",
+  "notes": "The flame at the ward line in grey (sim flame.ts, ?room=flame): a plain lawn, four posts in a line, and a ditch outside it with one causeway. A throwaway test room. Sim x, y = the scene's u less (45, 23).",
   "terraces": [
     {"id": "t-out", "glyph": "L", "name": "the lawn outside", "h": -1.2, "mat": "lawn", "edge": "open", "walk": false},
-    {"id": "t-field", "glyph": "P", "name": "the field", "h": 0, "mat": "lawn", "edge": "parapet"}
+    {"id": "t-field", "glyph": "P", "name": "the field", "h": 0, "mat": "lawn", "edge": "parapet"},
+    {"id": "t-ditch", "glyph": "D", "name": "the ditch outside the line", "h": -2, "mat": "lawn", "edge": "open", "walk": false}
   ],
   "corners": [
     "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
@@ -17,9 +18,9 @@
     "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
     "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
     "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
-    "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
-    "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
-    "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
+    "LLDDDDPPPPPPDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDLL",
+    "LLDDDDPPPPPPDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDLL",
+    "LLDDDDPPPPPPDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDLL",
     "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
     "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
     "LLPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPLL",
@@ -34,13 +35,10 @@
     "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL"
   ],
   "objects": [
-    {"id": "py1", "kind": "vignette", "piece": "setpiece.post", "at": [34.5, 11.5], "front": "S", "name": "pylon 1"},
-    {"id": "py2", "kind": "vignette", "piece": "setpiece.post", "at": [30.5, 11.5], "front": "S", "name": "pylon 2"},
-    {"id": "py3", "kind": "vignette", "piece": "setpiece.post", "at": [10.5, 11.5], "front": "S", "name": "pylon 3"},
-    {"id": "py4", "kind": "vignette", "piece": "setpiece.post", "at": [6.5, 11.5], "front": "S", "name": "pylon 4"},
-    {"id": "st1", "kind": "vignette", "piece": "dress.crates", "at": [23.85, 13.5], "front": "S", "name": "a stump: cover"},
-    {"id": "st2", "kind": "vignette", "piece": "dress.crates", "at": [17.15, 13.5], "front": "S", "name": "a stump: cover"},
-    {"id": "low", "kind": "vignette", "piece": "dress.mossy-log", "at": [21.5, 16], "front": "S", "name": "the low wall the soldiers crouch behind"},
+    {"id": "py1", "kind": "vignette", "piece": "setpiece.post", "at": [34.5, 12], "front": "S", "name": "pylon 1"},
+    {"id": "py2", "kind": "vignette", "piece": "setpiece.post", "at": [25.5, 12], "front": "S", "name": "pylon 2"},
+    {"id": "py3", "kind": "vignette", "piece": "setpiece.post", "at": [10.5, 12], "front": "S", "name": "pylon 3"},
+    {"id": "py4", "kind": "vignette", "piece": "setpiece.post", "at": [6.5, 12], "front": "S", "name": "pylon 4"},
     {"id": "start-0", "kind": "marker", "at": [37.5, 16]},
     {"id": "start-1", "kind": "marker", "at": [39, 16]},
     {"id": "start-2", "kind": "marker", "at": [37.5, 17.5]},

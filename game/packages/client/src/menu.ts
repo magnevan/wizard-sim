@@ -39,7 +39,7 @@ export interface MenuHost {
   /** The menu opened or closed (let go of the keyboard; pads forget the presses made in it). */
   onToggle(open: boolean): void;
   /** A click for moving, choosing or changing something in the menu. */
-  uiSound?(kind: 'move' | 'select' | 'adjust'): void;
+  uiSound?(kind: 'move' | 'select' | 'adjust' | 'rebind-pick' | 'rebind-hover' | 'rebind-swap' | 'rebind-reset'): void;
   /** Open the F8 report box (report.ts); absent headless. */
   report?(): void;
 }
@@ -82,7 +82,7 @@ const CONTROLS: [string, string][] = [
   ['Back / Start', 'Clear / this menu'],
   ['D-up, D-left/right', 'What your runes do; pick the preview'],
   ['', 'Other'],
-  ['1 8', 'Practice ground, courtyard'],
+  ['1', 'Practice ground'],
   ['M', 'Map (click to go there, offline)'],
   ['F1', 'What your runes do (Shift+F1: numbers)'],
   ['F2 F3 F4', 'Tuning, tools, stats panels'],
@@ -135,9 +135,10 @@ export class EscMenu {
   private panel = { x: 0, y: 0, w: 0, h: 0 };
   private items: Item[] = [];
   /** The paused screen for swapping runes between keys (rebind-screen.ts), opened from Controls. */
-  private rebind = new RebindScreen();
+  private rebind: RebindScreen;
 
   constructor(private host: MenuHost, private readPads: (i: number) => PadState | null = readPad) {
+    this.rebind = new RebindScreen((k) => host.uiSound?.(k));
     const c = document.createElement('canvas');
     c.id = 'esc-menu';
     c.style.cssText = 'position:fixed;left:0;top:0;z-index:30;display:none;image-rendering:pixelated;cursor:default;';

@@ -35,8 +35,8 @@ export interface GameView {
   replayStep(real: World): void;
   /** Rollback is about to rewind: remember where bodies were drawn. */
   notePreRewind(real: World): void;
-  /** Rollback has resimulated: smooth the local seat's correction. */
-  notePostRewind(real: World, localSeat: number): void;
+  /** Rollback has resimulated: every body goes on from where it was drawn, and eases to where it is. */
+  notePostRewind(real: World): void;
   /** Netplay: a late remote spell is being caught up (drawn from its first frame). */
   catchUp: boolean;
   /** Netplay's debug counters for caught-up effects. */

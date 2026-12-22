@@ -17,8 +17,8 @@
  */
 import { TEAMS } from './art/px';
 import {
-  DT, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, roomLoaded, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
-  type Mode, type PartyState, type PlayerInput, type Room, type World,
+  DT, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
+  type Cheat, type Mode, type PartyState, type PlayerInput, type Room, type World,
 } from '@wizard-sim/sim';
 import { PadSeats } from './gamepad';
 import { SaveWatch } from './saves';
@@ -226,6 +226,7 @@ async function boot(): Promise<void> {
     const bus = party.room ? party.room.bus : opt('net') === 'bc' ? broadcastBus() : (await roomBus()) ?? webrtcBus();
     if (bus) net = new NetPlay(bus, world, room, () => {
       acc = 0; settled = 0;
+      tools.dropWaiting();
       menu?.hide();
       scenario = scenarioOfRoom(net!.roomName);
       saves.reset();
@@ -237,7 +238,7 @@ async function boot(): Promise<void> {
       s.onConfirm = (t, inputs, after) => log?.confirmed(t, inputs, after);
       s.hooks = {
         before: (w) => { grantRunes(); net!.beforeTick(w.clock[0]); view.beforeStep(w); }, after: (w) => { if (!s.replaying) { log?.shown(); view.afterStep(w); help?.afterStep(w); stats.afterStep(); tune.afterStep(); tools.afterStep(); saves.update(w.mode.reached?.(w), partyOf(w)); checkLeave(); } else view.replayStep(w); },
-        preRewind: (w) => view.notePreRewind(w), postRewind: (w) => view.notePostRewind(w, net!.seat),
+        preRewind: (w) => view.notePreRewind(w), postRewind: (w) => view.notePostRewind(w),
       };
     });
     if (net && party.room) {
@@ -250,6 +251,7 @@ async function boot(): Promise<void> {
       const n = net;
       tune.gate = { online: () => n.state === 'playing', canTune: () => n.canTune, propose: (map) => n.proposeTuning(map) };
       tools.online = () => n.state === 'playing';
+      tools.nameOf = (seat) => (party.room && n.state === 'playing' ? n.who(seat) : `Player ${seat + 1}`);
       n.onTuning = () => tune.refresh();
     }
   }
@@ -263,13 +265,13 @@ async function boot(): Promise<void> {
     if (!to || leaving || headless) return;
     leaving = true;
     const next = scenarioOfRoom(to.room), at = to.arrive === undefined ? undefined : arriveCheckpoint(to.arrive);
-    queueMicrotask(() => switchScenario(next, at));
+    queueMicrotask(() => switchScenario(next, at, next.kind === 'campaign' ? undefined : partyOf(world))); // a chapter entered from a test room starts fresh
   };
   /** Go to another scenario (the Esc menu). The view loads the new room's scene; a room without one plays on the last. */
-  const switchScenario = (s: Scenario, checkpoint?: string, from?: PartyState) => {
+  const switchScenario = (s: Scenario, checkpoint?: string, party?: PartyState) => {
     // a room's layout is its own chunk: fetched on first visit, then the switch goes ahead at once
     if (!roomLoaded(s.room as Room)) {
-      const seq = ++switchSeq, party = s.kind === 'campaign' ? from ?? partyOf(world) : undefined; // the party as it is now
+      const seq = ++switchSeq;
       void loadRoom(s.room as Room).then(
         () => { if (seq === switchSeq) switchScenario(s, checkpoint, party); },
         () => { if (seq === switchSeq) { leaving = false; flashNote('That room could not be loaded.'); } },
@@ -282,7 +284,6 @@ async function boot(): Promise<void> {
     // a recording is of one room: leaving it saves what there is
     const rec = stopRecording();
     if (rec) void import('./bench').then((m) => m.downloadBench(rec));
-    const party = s.kind === 'campaign' ? from ?? partyOf(world) : undefined;
     if (net?.state === 'playing') { net.switchRoom(s.room, checkpoint, party); return; }
     replaceWorld(world, worldFor(world, players, s.room as Room, checkpoint, party));
     scenario = s;
@@ -294,7 +295,7 @@ async function boot(): Promise<void> {
     try { history.replaceState(null, '', location.pathname + location.search + hashFor(s, ally)); } catch { /* sandboxed */ }
   };
 
-  // The number keys switch scenarios (scenarios.ts, this page's: 1 the practice ground, 8 the court); not online,
+  // The number keys switch scenarios (scenarios.ts, this page's: 1 the practice ground); not online,
   // where one stray key would move everyone and the host uses the menu.
   if (!headless) addEventListener('keydown', (e) => {
     // F6: the Fire spray's flames, flipbook, gas or mix (?spray=, on trial), cycled at once to compare while casting
@@ -340,7 +341,7 @@ async function boot(): Promise<void> {
     party: () => partyMid(),
     toScreen: (x, y) => view.camera.worldToScreen(x, y),
     shot: async () => shotCanvas().toDataURL('image/jpeg', 0.82),
-    go: (x, y) => switchScenario(scenario, hereCheckpoint(x, y)),
+    go: (x, y) => switchScenario(scenario, hereCheckpoint(x, y), partyOf(world)),
   }, () => { keyboard.release(); pads.resync(); });
   const onlinePlay = (): boolean => net?.state === 'playing' || !!net?.waiting;
   // M: the map (map-panel.ts); caught before the game and the menu, so Esc closes it first
@@ -353,7 +354,7 @@ async function boot(): Promise<void> {
     },
     canGo: () => !onlinePlay(),
     go: (x, y) => {
-      switchScenario(scenario, hereCheckpoint(x, y));
+      switchScenario(scenario, hereCheckpoint(x, y), partyOf(world));
       // the sim stands the party on the nearest open floor within a few u, else at the start
       if (!onlinePlay() && Math.hypot(world.bodies.x[0] - x, world.bodies.y[0] - y) > 8) flashNote('No open floor there: back at the start');
     },
@@ -429,20 +430,25 @@ async function boot(): Promise<void> {
   let workHeld = false;
   let acc = 0;
   let last = performance.now();
+  /** How long a page that fell behind takes to catch up with the others (s). */
+  const CATCH_UP_S = 0.15;
   const netSteps = (now: number) => {
-    net!.pump(now);
+    net!.pump(now, false);
     const s = net!.session;
-    if (!s || net!.waiting) { acc = 0; return; }
+    if (!s || net!.waiting) { acc = 0; net!.flush(now); return; }
     const tick = () => {
-      while (s.nextScheduled <= world.clock[0] + s.delay) s.pushLocal(keyboard.sample(world, net!.seat));
+      while (s.nextScheduled <= world.clock[0] + s.delay) s.pushLocal(tools.withCheat(keyboard.sample(world, net!.seat), net!.seat));
       return s.advance(1) > 0;
     };
-    acc = Math.min(acc + (now - last) / 1000, 8 * DT);
+    const dt = (now - last) / 1000;
+    acc = Math.min(acc + dt, 8 * DT);
     while (acc >= DT) {
-      if (!tick()) break;
+      if (!tick()) { acc = DT; break; } // waiting for someone: the world stands still, so nothing is drawn past its last step
       acc -= DT;
     }
-    for (let k = Math.min(6, s.lag - 2); k > 0; k--) if (!tick()) break;
+    // Behind the others (we froze, or just rejoined): the rest is caught up over about CATCH_UP_S, not in one frame, which would throw our own wizard forward.
+    for (let k = Math.min(6, Math.ceil((s.lag - 2) * Math.min(1, dt / CATCH_UP_S))); k > 0; k--) if (!tick()) break;
+    net!.flush(now); // what this frame just sampled goes out now, not a frame later
   };
   // frame times, ms, for the shot script's perf note (window.__perf)
   const perf = { frame: [] as number[], render: [] as number[] };
@@ -583,6 +589,7 @@ async function boot(): Promise<void> {
   };
   (window as unknown as { wizardSim: unknown }).wizardSim = {
     world, loads: loadTiming.loads, log, get recorder() { return recorder; }, tune, tools, stats, view, menu, audio, get net() { return net; }, perf, switchScenario, startWave: (n: number) => devStartWave(world, n, 1),
+    cheat: (c: Cheat) => applyCheat(world, c), // offline only: online a cheat goes through the Tools panel
     // scripts/frame-cost.mjs --cost measures as the F7 panel's Measure cost does
     costMeasure: { meanPm, onInRun, RUNS, RUN_FRAMES, SKIP },
     // scripts/frame-cost.mjs reports each painted texture's download and video memory (world/tex-ktx2.ts)

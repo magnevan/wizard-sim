@@ -2,7 +2,7 @@
  * Rollback (GGPO-style) on the lockstep session's input pipeline and packets.
  *
  * Every tick runs at once: our own input is known, and each other seat's input is predicted (the
- * buttons and walk of the last input we have from them, with no element presses, which would
+ * buttons and walk of the last input we have from them, with no element presses or cheats, which would
  * otherwise repeat). Aim is guessed in world space: their cursor is assumed to stay on the same
  * spot of the floor while they walk, or to carry on a steady sweep (see predictAim). Before each
  * tick the world is snapshotted. When a real input arrives
@@ -20,7 +20,7 @@
  * A newcomer takes a gone seat back from a later tick with resumeSeat() on the peers and
  * startMidway() on its own page, from a handover(): a confirmed snapshot and the inputs after it.
  */
-import { AIM_UNIT, INPUT_BYTES, NO_INPUT, decodeInput, encodeInput, hashSnapshot, restore, snapshot, snapshotInto, step, type PlayerInput, type Snapshot, type World } from '@wizard-sim/sim';
+import { AIM_UNIT, HELD_BUTTONS, INPUT_BYTES, NO_INPUT, decodeInput, encodeInput, hashSnapshot, restore, snapshot, snapshotInto, step, type PlayerInput, type Snapshot, type World } from '@wizard-sim/sim';
 import { HASH_EVERY, LockstepSession } from './lockstep';
 import type { Transport } from './transport';
 
@@ -44,6 +44,12 @@ const AIM_HISTORY = 24;
 const MAX_SAMPLE_DELAY = 8;
 /** A sweep carries on for at most this many ticks, at most this fast (radians per tick). */
 const SWEEP_TICKS = 10, SWEEP_MAX = 0.12;
+
+/**
+ * A friend we stopped hearing from is guessed to walk on for at most this many ticks (0.25 s), then to stand still until
+ * their inputs arrive: their page froze, and every further step would be one to take back.
+ */
+const WALK_ON = 15;
 
 /**
  * How a remote seat's aim is guessed. 'world': the cursor stays on the same world point (or a
@@ -281,7 +287,8 @@ export class RollbackSession extends LockstepSession {
       const prev = this.inputs.get(k)?.[p];
       if (!prev) continue;
       const [aimX, aimY] = this.predictAim(t, p, k, prev);
-      return { ...prev, press0: 0, press1: 0, aimX, aimY };
+      const walks = t - k <= WALK_ON;
+      return { ...prev, buttons: prev.buttons & HELD_BUTTONS, press0: 0, press1: 0, moveX: walks ? prev.moveX : 0, moveY: walks ? prev.moveY : 0, aimX, aimY };
     }
     return NO_INPUT;
   }

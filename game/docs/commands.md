@@ -13,6 +13,8 @@ npm run check:net      # build, then two headless pages host, join and play a co
                        # simulated slow link, then one reloads and rejoins (BroadcastChannel); on the real GPU (--gpu), so it needs one
 npm run check:net:headless  # the same check with the 3D view never drawn (?norender=1): no GPU, software GL, about a minute after
                        # the build; every PR runs it (.github/workflows/net-check.yml)
+npm run check:net:smooth   # build, then how far wizards jump on screen in a two-page match, quick, slowed or frozen (scripts/net-smooth.mjs;
+                       # every PR runs three of its cases); --gpu really draws, to measure a machine with two windows open
 npm run check:menu     # build, then the Esc menu in headless Chrome: Esc opens / pauses / clears / closes, hosting and
                        # switching the scenario from the keyboard; screenshots in shots/ (--out dir)
 npm run check:report   # build, then the report box in headless Chrome (in the infirmary): it pauses, typing stays in it (from the first key, while it loads), Enter sends what it

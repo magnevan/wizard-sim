@@ -28,7 +28,7 @@ import { withTeach } from './teaching';
 import { withDrill } from './yard-gate';
 import { drumSlack, drumStruck, layDrum, newDrum, tickDrum } from './drum';
 import { lateOrderly, tickOrderly } from './orderly';
-import { FLAME, FTAG, flamePress, layFlame, newFlame, soldierPost, stamperFace, stamperSpot, tickFlame, archerMark } from './flame';
+import { archerRest, flamePress, layFlame, lineGuardPost, newFlame, stamperFace, stamperSpot, tickFlame } from './flame';
 import {
   INFIRMARY_CHECKPOINTS, atInfirmary, forgetBody, hasInfirmary, inInfirmary, infirmaryLeaveTo, infirmaryReached, lateInfirmary, newInfirmary, tickInfirmary,
 } from './infirmary';
@@ -39,7 +39,7 @@ import { ROUTE, grantEverything, grantRoute } from './route';
 import { YARD_CHECKPOINTS, lateYard, newYard, sparRest, sparStandoff, sparTarget, tickYard, yardReached } from './yard';
 import type { Checkpoint, EnemyRules, Mode, ModeId, Possession, WorldOpts } from './mode';
 import {
-  KIND, MAX_BODIES, MAX_SEATS, N_PU, PHASE_ENC, PU, TEAM, TERRAIN, alive, infused, newRally, newRun, spawnBody, unlock, type Battery, type Room, type World,
+  KIND, MAX_BODIES, MAX_SEATS, N_PU, PHASE_ENC, PU, TEAM, TERRAIN, alive, infused, newRun, newSinks, spawnBody, unlock, type Battery, type Room, type World,
 } from './world';
 
 const dummies = (w: World, opts: WorldOpts) => {
@@ -102,8 +102,8 @@ const LANES: EnemyRules = {
 const newBattery = (): Battery => ({
   drive: new Int8Array(MAX_SEATS).fill(-1), homeX: new Float64Array(MAX_SEATS), homeY: new Float64Array(MAX_SEATS),
   lane: new Int8Array(MAX_BODIES).fill(-1), flow: new Float64Array([1]), wellT: new Int32Array(3),
-  outT: new Int32Array(1), lieT: new Int32Array(MAX_SEATS), raid: new Uint8Array(MAX_BODIES),
-  post: new Uint8Array(MAX_BODIES), guard: newGuard(), ...newRally(),
+  outT: new Int32Array(1), raid: new Uint8Array(MAX_BODIES),
+  post: new Uint8Array(MAX_BODIES), guard: newGuard(), ...newSinks(),
 });
 
 /** The battery: drive a defence from its possession circle, the well that feeds them (battery.ts, battery-waves.ts). */
@@ -169,10 +169,11 @@ const DRUM_MODE: Mode = {
   pools: (w) => [w.drum!, w.bout!],
 };
 
-/** Guarding a flame at the ward line, in grey (flame.ts): Sigil's weapon casts, Life and Fire, and Shield after the first heap. */
+/** Guarding a flame at the ward line, in grey (flame.ts): Sigil's weapon casts, Life and Fire, and Shield, only as a pane, from the well. */
 const FLAME_MODE: Mode = {
   id: 'flame',
   campaign: true,
+  panesOnly: true,
   state: (w) => { w.flame = newFlame(); unlock(w, EL.sigil, ROUTE.sigil); },
   setup: (w) => layFlame(w),
   press: flamePress,
@@ -183,10 +184,8 @@ const FLAME_MODE: Mode = {
   enemies: {
     holdAt: stamperSpot,
     holdFace: stamperFace,
-    target: archerMark,
-    standoff: (w, i) => (w.flame!.tag[i] === FTAG.archer ? [w.flame!.spotX[i], w.flame!.spotY[i]] : undefined),
-    shotRange: (w, i) => (w.flame!.tag[i] === FTAG.archer ? FLAME.shotRange : undefined),
-    allyPost: soldierPost,
+    restAt: archerRest,
+    allyPost: lineGuardPost,
   },
   pools: (w) => [w.flame!],
   onSpawn: (w, i) => { w.flame!.tag[i] = 0; },

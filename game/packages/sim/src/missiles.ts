@@ -10,7 +10,7 @@ import { cosTurns, sinTurns } from './trig';
 import { disruptOf, magicOf, fieldAt, wallAt, wallDamage } from './walls';
 import { batterWall } from './wallblow';
 import { guardMissile } from './guards';
-import { DT, KIND, MAX_MISSILES, MAX_SEATS, PF, alive, type World, hopSafe } from './world';
+import { DT, KIND, MAX_MISSILES, MAX_SEATS, PF, alive, mendable, type World, hopSafe } from './world';
 import { flagsOf, hit, hitOpts, modId, type Payload, stored } from './payload';
 import { burstEvent, disc, jumpTarget, zap } from './effects';
 import { floorDisc } from './surfaces';
@@ -119,7 +119,7 @@ function seekHurt(w: World, j: number): void {
   const sp = len(m.vx[j], m.vy[j]) || 1, ux = m.vx[j] / sp, uy = m.vy[j] / sp;
   let best = -1, bc = cosTurns(SHAPES.healSeekCone), bx = 0, by = 0;
   for (let i = 0; i < b.kind.length; i++) {
-    if (!alive(w, i) || i === o || b.team[i] !== b.team[o] || b.hp[i] >= b.maxHp[i]) continue;
+    if (!alive(w, i) || i === o || b.team[i] !== b.team[o] || b.hp[i] >= b.maxHp[i] || !mendable(w, i)) continue;
     const dx = b.x[i] - m.x[j], dy = b.y[i] - m.y[j], d = len(dx, dy);
     if (d > SHAPES.healSeekRange || d < 1e-6) continue;
     const c = (dx * ux + dy * uy) / d;

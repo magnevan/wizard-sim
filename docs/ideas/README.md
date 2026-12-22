@@ -13,7 +13,7 @@ One file per mechanic, copied from `_template.md`. The table mirrors each note's
 | [enchantments](enchantments.md) | prototyping (Sigil + Self auras and wards on allies in the game) | 3, 6 |
 | [conjured-weapons](conjured-weapons.md) | prototyping (seven conjured weapons, the staff and eight guards in the game, rated through round 4; Prism = Capacitor and Lance) | 2, 6 |
 | [minions-and-clones](minions-and-clones.md) | prototyping (Survive's Echo; the Double was cut on 2026-12-13; the played clone not built) | 2, 3 |
-| [death-and-revival](death-and-revival.md) | prototyping (downed until the wave ends; Rally in Survive) | 3, 4 |
+| [death-and-revival](death-and-revival.md) | prototyping (healed back from below zero on the route; Rally in Survive) | 3, 4 |
 | [casting-rhythm](casting-rhythm.md) | prototyping (in the engine: wind-up by spell size, cast buffer, channels with upkeep) | 1, 4 |
 | [progression](progression.md) | developing (unlock pacing U2, fixed queue, pools and regen grow, pool choice: `explorations/2026-11-07-world-and-progression.md`) | 1, 5 |
 | [spell-grammar](spell-grammar.md) | prototyping (proposal C drives the engine; A and A.1 superseded) | 2, 6 |

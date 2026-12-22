@@ -520,13 +520,13 @@ export interface Drum {
   faintT: Int32Array; raiseT: Int32Array;
 }
 
-/** Guarding a flame (flame.ts): its step, its two heaps, and what each body is there. */
-export interface Flame extends Rally {
+/** Guarding a flame (flame.ts): its step, the cart, and what each body is there. */
+export interface Flame extends Sinks {
   /** FS slots. */
   state: Int32Array;
-  /** Per heap: FW slots. */
+  /** The cart: FW slots. */
   wedge: Float64Array;
-  /** Per body: FTAG, and its spot (a stamper's place on the heap, an archer's stand, a soldier's home; a heap piece's heap). */
+  /** Per body: FTAG, and its spot (a stamper's place on the cart, an archer's stand, the guard's start). */
   tag: Uint8Array; spotX: Float64Array; spotY: Float64Array;
   /** Per wall slot: the share of a pane broken by blows, and the born tick + 1 it was counted against. */
   cracks: Float64Array;
@@ -548,7 +548,13 @@ export interface Bout {
 /** Rally (rally.ts; everyone can), per downed seat: ticks of revive so far, the seat reviving them (-1: nobody), and ticks till a hit can drain it again. */
 export interface Rally { rally: Int32Array; rallyBy: Int8Array; rallyCd: Int32Array }
 
-export interface Battery extends Rally {
+/**
+ * Wizards below zero health (sink.ts), per seat: ticks lain (0: up), falls this fight, 1 once sunk to the floor, the
+ * health they lie at, ticks since they were last healed, and ticks without any input.
+ */
+export interface Sinks { lain: Int32Array; falls: Uint8Array; out: Uint8Array; depth: Float64Array; calm: Int32Array; idle: Int32Array }
+
+export interface Battery extends Sinks {
   /** The defence each seat drives (its index among the room's towers), or -1. */
   drive: Int8Array;
   homeX: Float64Array; homeY: Float64Array;
@@ -560,8 +566,6 @@ export interface Battery extends Rally {
   wellT: Int32Array;
   /** [0] ticks since everyone was down: at BWAVES.restartAfter this part of the fight starts over. */
   outT: Int32Array;
-  /** Ticks each seat has lain downed: at BWAVES.aloneAfter it gets up by itself. */
-  lieT: Int32Array;
   /** Each body: a raider by the west gate as the glass comes back, and what it is doing (battery-glass.ts); 0: none. */
   raid: Uint8Array;
   /** Each body: who of the south gate's people it is (battery-guard.ts POST); 0: nobody. And what the sergeant is doing there (GS). */
@@ -686,13 +690,26 @@ export function newParty(from?: PartyState): Party {
   return p;
 }
 
-/** A campaign party that hasn't been taught the rest of Sigil: only its weapon casts work (cast.ts). */
-export const sigilWeaponsOnly = (w: World): boolean => !!w.party && !w.party.sigilFull[0];
+/** Seat i is in a campaign party that hasn't been taught the rest of Sigil: only its weapon casts work (cast.ts). */
+export const sigilWeaponsOnly = (w: World, i: number): boolean => !!w.party && !w.party.sigilFull[0] && !(w.cheats.flags[i] & CHEAT.fullSigil);
 
 /** The party learns element `id` with at least `max` runes (the battery's infusion: Fire, WELL.own). */
 export function unlock(w: World, id: number, max: number): void {
-  if (w.party && id >= 1 && id <= KEYED_EL) w.party.pools[id - 1] = Math.max(w.party.pools[id - 1], max);
+  if (!w.party || id < 1 || id > KEYED_EL) return;
+  const pools = w.party.pools, had = pools[id - 1], c = w.cheats.runes;
+  pools[id - 1] = Math.max(had, max);
+  // runes a cheat took come back with the lesson that gives them; runes it gave ahead of the lesson are not added on top
+  for (let k = id - 1; k < c.length; k += N_EL) c[k] = Math.max(0, had + c[k] - pools[id - 1]);
 }
+
+/** What the Tools panel has changed and keeps changed (cheats.ts): per seat CHEAT bits, and per element how many runes it added to (or took from) what the game gives. */
+export interface Cheats { flags: Uint8Array; runes: Int8Array }
+export const CHEAT = { infinite: 1, god: 2, fullSigil: 4 } as const;
+/** Cheats as plain data: what crosses to the next room. A save never holds them. */
+export interface CheatState { flags: number[]; runes: number[] }
+/** The cheats on now, or undefined for none. */
+export const cheatsOf = (w: World): CheatState | undefined =>
+  (w.cheats.flags.some((v) => v) || w.cheats.runes.some((v) => v) ? { flags: [...w.cheats.flags], runes: [...w.cheats.runes] } : undefined);
 
 /** People who lead the way (guide.ts): per leader ints and places along their route, and per seat ticks without input. */
 export interface Guide { state: Int32Array; pos: Float64Array; idle: Int32Array }
@@ -755,6 +772,7 @@ export interface World {
   teach: Teach | null;
   /** A campaign area only: what the party has unlocked, carried between areas (Party). */
   party: Party | null;
+  cheats: Cheats;
   events: SimEvent[];
 }
 
@@ -799,8 +817,17 @@ function zones(n: number): Zones {
 }
 
 export const newRally = (): Rally => ({ rally: i32(MAX_SEATS), rallyBy: new Int8Array(MAX_SEATS).fill(-1), rallyCd: i32(MAX_SEATS) });
-/** The world's Rally state: Survive's run's or the battery's, or null where nobody stays down. */
-export const rallyOf = (w: World): Rally | null => w.run ?? w.battery ?? w.flame;
+/** Survive's Rally state, or null anywhere else. */
+export const rallyOf = (w: World): Rally | null => w.run;
+export const newSinks = (): Sinks => ({
+  lain: i32(MAX_SEATS), falls: u8(MAX_SEATS), out: u8(MAX_SEATS), depth: f64(MAX_SEATS), calm: i32(MAX_SEATS), idle: i32(MAX_SEATS),
+});
+/** The state of the downed where healing gets them up (sink.ts), or null anywhere else. */
+export const sinkOf = (w: World): Sinks | null => w.battery ?? w.flame;
+/** Is wizard i below zero, and can still be healed back up? */
+export const sinking = (w: World, i: number): boolean => w.bodies.downed[i] === 1 && sinkOf(w)?.out[i] === 0;
+/** May healing pick wizard i: up, or sinking? */
+export const mendable = (w: World, i: number): boolean => !w.bodies.downed[i] || sinking(w, i);
 
 /** Survive's state for a new world (modes.ts). */
 export function newRun(): Run {
@@ -842,20 +869,29 @@ export const SURVIVE_ROCK: readonly Seg[] = ROOMS.survive.rock;
 export const SURVIVE_GATES: readonly (readonly [number, number])[] = ROOMS.survive.portals;
 export const ALTAR_SPOTS: readonly (readonly [number, number])[] = ROOMS.survive.altars;
 
-/** Max runes of element `id` for seat `i`: the mode's (Survive's weak start and power-ups, a defence's Fire), else the config's. */
-export const runeMax = (w: World, i: number, id: number): number =>
-  id > KEYED_EL || id === EL.shield || id === EL.sigil ? 0 : // Ice has no pool (made from Water's and Cold's); Shield and Sigil are styles (concMax, bindMax)
-  w.mode.runeMax ? w.mode.runeMax(w, i, id) : w.party ? w.party.pools[id - 1] : RUNES.max[elementName(id)];
+/** Element `id` at its usual full size: runes, or for Shield old rune units (concMax converts), or for Sigil Bindings. */
+const fullRunes = (id: number): number =>
+  id === EL.shield ? CASTING.concMax / CASTING.concPerRune : id === EL.sigil ? CASTING.bindings : RUNES.max[elementName(id)];
 /**
- * What the mode (or the party, or free play) grants of Shield (in old rune units: concMax converts) or Sigil (Bindings): the
- * mode's runeMax answers for these two ids as before; a locked one is 0.
+ * What seat `i` has of element `id` (1..KEYED_EL; in fullRunes' units, 0 = locked): the mode's (Survive's weak start and
+ * power-ups, a defence's Fire), else the party's, else the config's; then what a cheat gave or took, up to runeCap.
+ * `usual`: without the cheat.
  */
-const styleMax = (w: World, i: number, id: number): number =>
-  w.mode.runeMax ? w.mode.runeMax(w, i, id) : w.party ? w.party.pools[id - 1] : id === EL.shield ? CASTING.concMax / CASTING.concPerRune : CASTING.bindings;
+export function runesOf(w: World, i: number, id: number, usual = false): number {
+  const base = w.mode.runeMax ? w.mode.runeMax(w, i, id) : w.party ? w.party.pools[id - 1] : fullRunes(id);
+  const cheat = w.cheats.runes[i * N_EL + id - 1];
+  if (!cheat || usual || (w.battery && w.battery.drive[i] >= 0)) return base; // a driver holds the defence's runes, not their own
+  return Math.max(0, Math.min(Math.max(base, fullRunes(id)), base + cheat));
+}
+/** The most a cheat can give seat `i` of element `id`: its full size, or what the game gives when that is more. */
+export const runeCap = (w: World, i: number, id: number): number => Math.max(fullRunes(id), runesOf(w, i, id, true));
+/** Max runes of element `id` for seat `i`. */
+export const runeMax = (w: World, i: number, id: number): number =>
+  id > KEYED_EL || id === EL.shield || id === EL.sigil ? 0 : runesOf(w, i, id); // Ice has no pool (made from Water's and Cold's); Shield and Sigil are styles (concMax, bindMax)
 /** The most Concentration seat `i` can hold (0: Shield is locked). */
-export const concMax = (w: World, i: number): number => styleMax(w, i, EL.shield) * CASTING.concPerRune;
+export const concMax = (w: World, i: number): number => runesOf(w, i, EL.shield) * CASTING.concPerRune;
 /** How many Bindings seat `i` has (0: Sigil is locked). */
-export const bindMax = (w: World, i: number): number => Math.max(0, Math.min(MAX_BIND, Math.floor(styleMax(w, i, EL.sigil))));
+export const bindMax = (w: World, i: number): number => Math.max(0, Math.min(MAX_BIND, Math.floor(runesOf(w, i, EL.sigil))));
 /** A seat's power-up stacks (0 outside survive). */
 export const stackOf = (w: World, i: number, pu: number): number => (w.run && i >= 0 && i < MAX_SEATS ? w.run.stacks[i * N_PU + pu] : 0);
 /** True when device `k` binds no Sigil rune: a turret of a seat with Clockwork. Dismissing or recalling it gives none back. */
@@ -935,12 +971,18 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
     run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, drum: null, bout: null, flame: null, talk: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [],
   };
   mode.state?.(w, opts);
   for (let i = 0; i < Math.min(players, MAX_SEATS); i++) joinSeat(w, i);
   mode.setup(w, opts);
   if (opts.checkpoint) mode.checkpoints?.find((c) => c.id === opts.checkpoint)?.apply(w);
+  if (opts.cheats) {
+    // last: what the room itself unlocks as it is made would undo runes taken away
+    w.cheats.flags.set(opts.cheats.flags); w.cheats.runes.set(opts.cheats.runes);
+    for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) fillSeat(w, i);
+  }
   return w;
 }
 
@@ -949,6 +991,11 @@ export function joinSeat(w: World, i: number): void {
   if (w.seats.active[i]) return;
   w.seats.active[i] = 1;
   spawnBody(w, i, KIND.wizard, TEAM.players, w.starts[i][0], w.starts[i][1], w.mode.wizardHp?.(w, i) ?? BODY.wizardHp, BODY.wizardRadius);
+  fillSeat(w, i);
+}
+
+/** Seat `i`'s runes and Concentration, all full. */
+export function fillSeat(w: World, i: number): void {
   for (let e = 1; e <= N_EL; e++) w.seats.runes[i * N_EL + e - 1] = runeMax(w, i, e);
   w.seats.conc[i] = concMax(w, i);
 }
@@ -994,6 +1041,7 @@ export function buffers(w: World): ArrayBufferView[] {
   const own = w.mode.pools?.(w); // only a world of that mode has them, so the other rooms keep their layout (and hash) exactly
   if (own) pools.push(...own);
   if (w.party) pools.push(w.party); // a campaign area only, likewise
+  pools.push(w.cheats);
   for (const pool of pools) {
     // Sorted by field name, so the order never depends on how a pool object was built.
     for (const k of Object.keys(pool).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) out.push((pool as Record<string, ArrayBufferView>)[k]);

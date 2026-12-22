@@ -37,6 +37,7 @@
     "fps:lab": "node scripts/lab-fps.mjs",
     "check:net": "npm run build && node scripts/net-e2e.mjs --gpu",
     "check:net:headless": "npm run build && node scripts/net-e2e.mjs --norender",
+    "check:net:smooth": "npm run build && node scripts/net-smooth.mjs still,freeze700,freeze1500,slowfreeze --check",
     "check:menu": "npm run build && node scripts/menu-check.mjs",
     "check:tune": "npm run build && node scripts/tune-check.mjs",
     "audit:shaders": "npm run build && node scripts/shader-audit.mjs",

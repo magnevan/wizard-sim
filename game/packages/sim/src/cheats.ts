@@ -1,0 +1,127 @@
+/**
+ * Cheats: the Tools panel's edits to a running world (spawn, heal, runes, waves). Each is one Cheat, applied by
+ * applyCheat. In a match it travels in its player's input (cheatInput: a flag, what to do, for whom), so every peer runs
+ * it on the same tick, and rollback, a rejoin and a match log all carry it. The ones that stay on (infinite runes, god
+ * mode, runes given or taken: world.ts Cheats) are world state. why: code/2026-12-22-cheats-in-the-input
+ */
+import { ARCH, ARCHETYPES } from './archetypes';
+import { devClearEnemies, devHeal, devRefillRunes, devRestartRun, devSkipLull, devSpawnAlly, devSpawnEnemy, devStartWave, devStopWaves } from './dev';
+import { EL, KEYED_EL, N_EL } from './elements';
+import { AIM_UNIT, BTN, HELD_BUTTONS, quantize, type PlayerInput } from './input';
+import { grant } from './survive';
+import { CHEAT, KIND, MAX_SEATS, N_PU, PU, TEAM, concMax, runeCap, runesOf, runeMax, type World } from './world';
+
+/** What a cheat can do. Their order is their number on the wire. */
+export const CHEATS = [
+  'spawn', 'ally', 'clear', 'refill', 'heal', 'infinite', 'finite', 'god', 'mortal', 'fullSigil', 'usualSigil',
+  'give', 'take', 'allRunes', 'noRunes', 'usualRunes', 'wave', 'skipLull', 'stopWaves', 'newRun', 'powerUp',
+] as const;
+export interface Cheat {
+  do: (typeof CHEATS)[number];
+  /** The seat it is for; missing, every seat (one still empty too, so a player who joins later has it). */
+  who?: number;
+  /** give, take: the element; spawn: the enemy (ARCH); wave: its number; powerUp: PU. 0 to 255. */
+  arg?: number;
+  /** spawn, ally: where (world u). */
+  x?: number;
+  y?: number;
+}
+
+/** `input` (seat `seat`'s for the next tick) with the cheat in it. It takes the place of the tick's element presses and aim. */
+export function cheatInput(w: World, seat: number, input: PlayerInput, c: Cheat): PlayerInput {
+  const arg = c.arg ?? 0, at = c.x !== undefined && c.y !== undefined;
+  return quantize({
+    ...input,
+    buttons: (input.buttons & HELD_BUTTONS) | BTN.cheat | (CHEATS.indexOf(c.do) << 8) | ((c.who === undefined ? 0 : c.who + 1) << 13),
+    press0: arg & 15, press1: (arg >> 4) & 15,
+    ...(at ? { aimX: (c.x! - w.bodies.x[seat]) / AIM_UNIT, aimY: (c.y! - w.bodies.y[seat]) / AIM_UNIT } : {}),
+  });
+}
+
+/** The cheat in seat `seat`'s input, or null: none, or a number that means nothing. */
+function cheatIn(w: World, seat: number, i: PlayerInput): Cheat | null {
+  const what = CHEATS[(i.buttons >> 8) & 31], who = (i.buttons >> 13) & 7;
+  if (!what || who > MAX_SEATS) return null;
+  return {
+    do: what, who: who ? who - 1 : undefined, arg: i.press0 | (i.press1 << 4),
+    x: w.bodies.x[seat] + i.aimX * AIM_UNIT, y: w.bodies.y[seat] + i.aimY * AIM_UNIT,
+  };
+}
+
+/** First in the step: runs the cheats in this tick's inputs, and gives back the inputs without them. */
+export function takeCheats(w: World, inputs: readonly PlayerInput[]): readonly PlayerInput[] {
+  let out: PlayerInput[] | null = null;
+  for (let s = 0; s < inputs.length; s++) {
+    const i = inputs[s];
+    if (!i || !(i.buttons & BTN.cheat)) continue;
+    const c = w.seats.active[s] ? cheatIn(w, s, i) : null;
+    if (c) applyCheat(w, c);
+    out ??= inputs.slice();
+    out[s] = { ...i, buttons: i.buttons & HELD_BUTTONS, press0: 0, press1: 0 };
+  }
+  return out ?? inputs;
+}
+
+/** Last in the step: infinite runes and god mode top their players up. */
+export function holdCheats(w: World): void {
+  const f = w.cheats.flags;
+  for (let s = 0; s < MAX_SEATS; s++) {
+    if (!f[s] || !w.seats.active[s]) continue;
+    if (f[s] & CHEAT.infinite) devRefillRunes(w, s);
+    if (f[s] & CHEAT.god) heal(w, s);
+  }
+}
+
+const heal = (w: World, s: number): void => { if (w.bodies.kind[s] === KIND.wizard && w.bodies.team[s] === TEAM.players) devHeal(w, s); };
+
+/** `f` with seat `s` as themselves: a battery's driver holds the defence's runes, and a cheat is about their own. */
+function asThemselves(w: World, s: number, f: (driving: boolean) => void): void {
+  const drive = w.battery?.drive, was = drive ? drive[s] : -1;
+  if (drive) drive[s] = -1;
+  f(was >= 0);
+  if (drive) drive[s] = was;
+}
+
+/** Seat `s`'s runes of element `id` become `n` (as near as its cap allows); runes gained come full, runes lost are gone. */
+function setRunes(w: World, s: number, id: number, n: number, driving: boolean): void {
+  const k = s * N_EL + id - 1, had = runesOf(w, s, id);
+  w.cheats.runes[k] = Math.round(Math.max(0, Math.min(runeCap(w, s, id), n)) - runesOf(w, s, id, true));
+  if (driving) return; // the pools hold the defence's runes until they step away
+  const more = runesOf(w, s, id) - had, seats = w.seats;
+  if (id === EL.shield) seats.conc[s] = more > 0 ? concMax(w, s) : Math.min(seats.conc[s], concMax(w, s));
+  else if (id !== EL.sigil) seats.runes[k] = Math.min(runeMax(w, s, id), seats.runes[k] + Math.max(0, more));
+}
+
+export function applyCheat(w: World, c: Cheat): void {
+  const arg = c.arg ?? 0, from = c.who ?? 0, to = c.who ?? MAX_SEATS - 1;
+  const seats = (f: (s: number) => void): void => { for (let s = from; s <= to; s++) f(s); };
+  const here = (f: (s: number) => void): void => seats((s) => { if (w.seats.active[s]) f(s); });
+  const flag = (bit: number, on: boolean): void => seats((s) => { w.cheats.flags[s] = on ? w.cheats.flags[s] | bit : w.cheats.flags[s] & ~bit; });
+  const every = (n: (s: number, id: number) => number): void => seats((s) => asThemselves(w, s, (d) => { for (let id = 1; id <= KEYED_EL; id++) setRunes(w, s, id, n(s, id), d); }));
+  const inside = (v: number, size: number): number => Math.max(0.6 - size / 2, Math.min(size / 2 - 0.6, v));
+  const x = inside(c.x ?? 0, w.dims.w), y = inside(c.y ?? 0, w.dims.h);
+  switch (c.do) {
+    case 'spawn': if (arg > 0 && arg < ARCHETYPES.length) devSpawnEnemy(w, arg, x, y); break;
+    case 'ally': devSpawnAlly(w, ARCH.soldier, x, y); break;
+    case 'clear': devClearEnemies(w); break;
+    case 'refill': here((s) => devRefillRunes(w, s)); break;
+    case 'heal': here((s) => heal(w, s)); break;
+    case 'infinite': flag(CHEAT.infinite, true); here((s) => devRefillRunes(w, s)); break;
+    case 'finite': flag(CHEAT.infinite, false); break;
+    case 'god': flag(CHEAT.god, true); here((s) => heal(w, s)); break;
+    case 'mortal': flag(CHEAT.god, false); break;
+    case 'fullSigil': flag(CHEAT.fullSigil, true); break;
+    case 'usualSigil': flag(CHEAT.fullSigil, false); break;
+    case 'give': case 'take':
+      if (arg >= 1 && arg <= KEYED_EL) seats((s) => asThemselves(w, s, (d) => setRunes(w, s, arg, runesOf(w, s, arg) + (c.do === 'give' ? 1 : -1), d)));
+      break;
+    case 'allRunes': flag(CHEAT.fullSigil, true); every((s, id) => runeCap(w, s, id)); break;
+    case 'noRunes': flag(CHEAT.fullSigil, false); every(() => 0); break;
+    case 'usualRunes': flag(CHEAT.fullSigil, false); every((s, id) => runesOf(w, s, id, true)); break;
+    case 'wave': devStartWave(w, Math.max(1, arg), 2); break;
+    case 'skipLull': devSkipLull(w); break;
+    case 'stopWaves': devStopWaves(w); break;
+    case 'newRun': devRestartRun(w); break;
+    case 'powerUp': if (w.run && arg > 0 && arg < N_PU) here((s) => grant(w, s, arg, arg === PU.deepEl ? EL.fire : 0)); break;
+  }
+}

@@ -55,23 +55,24 @@ try {
   if (h.net !== 'hosting') fail(`Host a match did not host (net ${h.net})`);
   await p.screenshot({ path: `${out}/menu-multiplayer-1280.png` });
 
-  // Scenarios -> the courtyard, in place: the lobby stays open and now announces the court
+  // Scenarios -> the opening, in place: the lobby stays open and now announces it
   await p.keyboard.press('ArrowLeft');
   await p.keyboard.press('ArrowUp');
   await p.keyboard.press('ArrowRight');
-  // walk down to the courtyard by its label: the list grows (chapters, checkpoints, Continue), so no fixed count
-  const COURT = 'The opening: the courtyard';
+  // walk to the opening by its label: the list grows (chapters, checkpoints, Continue), so no fixed count
+  const OPENING = 'The opening';
   const focusedLabel = () => p.evaluate(() => { const m = window.wizardSim.menu; return m.nav.focus === 'items' ? m.items[m.nav.item]?.label ?? '' : ''; });
-  for (let i = 0; i < 30 && !(await focusedLabel()).startsWith(COURT); i++) await p.keyboard.press('ArrowDown');
-  if (!(await focusedLabel()).startsWith(COURT)) fail('could not find the courtyard in the Scenarios list');
+  for (let i = 0; i < 30 && !(await focusedLabel()).startsWith(OPENING); i++) await p.keyboard.press('ArrowDown');
+  if (!(await focusedLabel()).startsWith(OPENING)) fail('could not find the opening in the Scenarios list');
   await p.screenshot({ path: `${out}/menu-scenarios-focus-1280.png` });
   await p.keyboard.press('Enter');
+  await p.waitForFunction(() => window.wizardSim.world.def.id === 'opening', { timeout: 120000, polling: 200 });
   await sleep(1500);
   const s = await st();
-  console.log('after the courtyard', s);
-  if (s.open) fail('picking the courtyard did not close the menu');
-  if (s.net !== 'hosting' || s.room !== 'court') fail(`the lobby should stay open and announce the court (${s.net}, ${s.room})`);
-  if (!/court/.test(s.hash)) fail('the URL anchor did not follow');
+  console.log('after the opening', s);
+  if (s.open) fail('picking the opening did not close the menu');
+  if (s.net !== 'hosting' || s.room !== 'opening') fail(`the lobby should stay open and announce the opening (${s.net}, ${s.room})`);
+  if (!/opening/.test(s.hash)) fail('the URL anchor did not follow');
   // the number keys go through the same registry
   await p.keyboard.press('Digit1');
   await sleep(1500);

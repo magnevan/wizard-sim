@@ -35,7 +35,7 @@ import { fullMask, spawnFront } from './structures';
 import { cosTurns, sinTurns } from './trig';
 import { clipRay } from './walls';
 import { siphon, siphonTarget } from './held';
-import { KIND, MAX_SEATS, PF, ZONE, loseWeapon, regenRate, runeMax, type World } from './world';
+import { KIND, MAX_SEATS, PF, ZONE, loseWeapon, mendable, regenRate, runeMax, type World } from './world';
 
 /** Ticks a press may last and still be a tap (Strike rather than Heavy). */
 export const TAP = T(0.25);
@@ -194,7 +194,7 @@ export function holdTick(w: World, i: number): void {
     const cx = x + s.aimX[i], cy = y + s.aimY[i];
     let best = -1, bd = ARMS.linkPick;
     for (let j = 0; j < MAX_SEATS; j++) {
-      if (j === i || !s.active[j] || b.kind[j] !== KIND.wizard || b.downed[j] || b.team[j] !== b.team[i]) continue;
+      if (j === i || !s.active[j] || b.kind[j] !== KIND.wizard || !mendable(w, j) || b.team[j] !== b.team[i]) continue;
       const d = len(b.x[j] - cx, b.y[j] - cy);
       if (d < bd && len(b.x[j] - x, b.y[j] - y) <= ARMS.linkRange) { bd = d; best = j; }
     }
@@ -205,7 +205,7 @@ export function holdTick(w: World, i: number): void {
   const j = s.linkTo[i], dx = b.x[j] - x, dy = b.y[j] - y, d = len(dx, dy);
   // It holds while they move, up to the link's range or until a wall comes between you.
   const walled = d > 1e-6 && clipRay(w, x, y, dx / d, dy / d, d, b.team[i])[1] >= 0;
-  if (b.kind[j] !== KIND.wizard || b.downed[j] || d > ARMS.linkRange || walled) { s.linkTo[i] = -1; move(w, i, 'linkbreak', EL.life, b.x[j], b.y[j]); return; }
+  if (b.kind[j] !== KIND.wizard || !mendable(w, j) || d > ARMS.linkRange || walled) { s.linkTo[i] = -1; move(w, i, 'linkbreak', EL.life, b.x[j], b.y[j]); return; }
   b.hp[j] = Math.min(b.maxHp[j], b.hp[j] + ARMS.linkHeal / 60);
   if (s.linkT[i] % 30 === 0) w.events.push({ tick: w.clock[0], kind: 'heal', who: j, src: i, x: b.x[j], y: b.y[j], amount: ARMS.linkHeal / 2, look: EL.life });
   if (++s.linkT[i] % 60 === 0) spend(w, i, ARMS.linkUses);
@@ -294,7 +294,7 @@ export function specialTick(w: World, i: number): void {
   const heal = (ARMS.auraHeal / 60) * (1 + ARMS.specialRune * Math.max(0, runes - 1));
   const douse = els[EL.water - 1] > 0 || els[EL.cold - 1] > 0 || els[EL.ice - 1] > 0, warmth = els[EL.fire - 1] > 0;
   for (let j = 0; j < MAX_SEATS; j++) {
-    if (j === i || !s.active[j] || b.kind[j] !== KIND.wizard || b.downed[j] || b.team[j] !== b.team[i]) continue;
+    if (j === i || !s.active[j] || b.kind[j] !== KIND.wizard || !mendable(w, j) || b.team[j] !== b.team[i]) continue;
     if (len(b.x[j] - b.x[i], b.y[j] - b.y[i]) > ARMS.auraRange) continue;
     if (douse) b.burn[j] = 0;
     if (warmth) { b.wet[j] = 0; b.chill[j] = 0; b.frozen[j] = 0; }

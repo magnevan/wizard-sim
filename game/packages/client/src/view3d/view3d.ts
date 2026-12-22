@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, lineLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, type World, wellFree, stationOn, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, EV, workAdd } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, lineLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, stationOn, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, EV, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -23,6 +23,7 @@ import { bakeContact, bakeLamps, primeBakes, useContact, type Crown } from '../w
 import { syncInfirmary, wellArrow } from './infirmary';
 import { Cuttings } from './cuttings';
 import { GroundArrow } from './ground-arrow';
+import { SunkRings } from './sunk-ring';
 import { VineKnots } from './vine-knots';
 import { RoadView } from './road';
 import { syncRoadOut } from './road-out';
@@ -49,6 +50,7 @@ import { Fader } from './fade';
 import { KitScene, sceneOf } from './kit-scene';
 import { sceneX, sceneZ, setSceneOrigin } from './scene-map';
 import { Bodies3D } from './bodies';
+import { Corrections } from './corrections';
 import { Spells3D } from './spells3d';
 import { setGrade } from './fx/stage';
 import { Hud3D } from './hud3d';
@@ -128,6 +130,7 @@ export class View3D implements GameView {
   private orderly: OrderlyView | null = null;
   private guide: GuideView | null = null;
   private patients: PatientsView | null = null;
+  private sunk: SunkRings | null = null;
   private teaching: TeachView | null = null;
   /** A battery set into the scene: its heads, circles, stakes and feed lines (battery.ts). */
   private readonly batteryView: BatteryView;
@@ -161,16 +164,12 @@ export class View3D implements GameView {
   private prevX = new Float64Array(MAX_BODIES);
   private prevY = new Float64Array(MAX_BODIES);
   private prevKind = new Uint8Array(MAX_BODIES);
-  private smoothX = new Float64Array(MAX_BODIES);
-  private smoothY = new Float64Array(MAX_BODIES);
   private wellArrow: GroundArrow | null = null;
   /** The vine knots there are to cut, and what flies off them (vine-knots.ts, cuttings.ts). */
   private knots: VineKnots | null = null;
   private cuttings: Cuttings | null = null;
   /** The rollback correction still to ease out, per body (sim u): what drawnAt adds, shared with the models. */
-  private readonly smooth = { x: this.smoothX, y: this.smoothY };
-  private preX = new Float64Array(MAX_BODIES);
-  private preY = new Float64Array(MAX_BODIES);
+  private readonly smooth = new Corrections();
   private lastDraw = 0;
   private def: RoomDef | null = null;
   private bufSize = new THREE.Vector2();
@@ -212,6 +211,7 @@ export class View3D implements GameView {
     };
     this.folk = new Townsfolk(this.scene);
     this.spells = new Spells3D(this.scene, (x, z) => this.kit.heightAt(x, z));
+    this.spells.nudge = this.smooth;
     this.batteryView = new BatteryView(this.scene, this.spells.stage.scene);
     this.spells.infusion.demo = optNum('infusion');
     this.spells.infusion.onDemo = () => this.sound?.infuse(0);
@@ -493,7 +493,7 @@ export class View3D implements GameView {
     this.hud.resize(screenW, screenH);
   }
 
-  setLocalSeat(seat: number): void { this.localSeat = seat; this.hud.seat = seat; this.isLocal = (s) => s === seat; }
+  setLocalSeat(seat: number): void { this.smooth.reset(); this.localSeat = seat; this.hud.seat = seat; this.isLocal = (s) => s === seat; }
 
   beforeStep(w: World): void {
     this.prevX.set(w.bodies.x); this.prevY.set(w.bodies.y); this.prevKind.set(w.bodies.kind);
@@ -511,22 +511,16 @@ export class View3D implements GameView {
     this.wellCalls(w);
   }
 
-  replayStep(w: World): void { this.wellCalls(w); this.spells.replayStep(w); this.sound?.replayStep(w, this.localSeat); }
+  replayStep(w: World): void { this.smooth.replayed(w, this.prevX, this.prevY); this.wellCalls(w); this.spells.replayStep(w); this.sound?.replayStep(w, this.localSeat); }
 
   /** A friend's late press is only ever seen in a re-run step, so both paths look for it. */
   private wellCalls(w: World): void {
     for (const e of w.events) if (e.ev === EV.wellCall) this.batteryView.pulse(w.clock[0]);
   }
 
-  notePreRewind(w: World): void { this.preX.set(w.bodies.x); this.preY.set(w.bodies.y); }
-  notePostRewind(w: World, localSeat: number): void {
-    const b = w.bodies;
-    for (let i = 0; i < MAX_BODIES; i++) {
-      if (i === localSeat || !b.kind[i]) continue;
-      const dx = this.preX[i] - b.x[i], dy = this.preY[i] - b.y[i];
-      if (dx * dx + dy * dy > 9) { this.smoothX[i] = 0; this.smoothY[i] = 0; continue; } // a real teleport: snap
-      this.smoothX[i] += dx; this.smoothY[i] += dy;
-    }
+  notePreRewind(w: World): void { this.smooth.before(w); }
+  notePostRewind(w: World): void {
+    this.smooth.after(w, performance.now());
     this.spells.rewind(w);
     this.sound?.postRewind(w);
   }
@@ -534,7 +528,7 @@ export class View3D implements GameView {
   /** Where body i is drawn (sim u), `alpha` of the way from the last step to this one, with any rollback correction. */
   drawnAt(w: World, i: number, alpha: number): [number, number] {
     const b = w.bodies, seat = wayfarerSeat(w, i, alpha);
-    return [this.prevX[i] + (b.x[i] - this.prevX[i]) * alpha + this.smoothX[i] + (seat?.[0] ?? 0), this.prevY[i] + (b.y[i] - this.prevY[i]) * alpha + this.smoothY[i] + (seat?.[1] ?? 0)];
+    return [this.prevX[i] + (b.x[i] - this.prevX[i]) * alpha + this.smooth.x[i] + (seat?.[0] ?? 0), this.prevY[i] + (b.y[i] - this.prevY[i]) * alpha + this.smooth.y[i] + (seat?.[1] ?? 0)];
   }
 
   /** The body `ray` is on, as the last frame drew it (body-pick.ts): only those in view are asked about, and only those near the ray limb by limb. */
@@ -565,6 +559,7 @@ export class View3D implements GameView {
     this.lastDraw = now;
     // a new room: the scene origin is its toScene (scene-map.ts), and the camera jumps
     if (w.def !== this.def) {
+      this.smooth.reset();
       this.def = w.def; setSceneOrigin(w.def); this.camera.reset();
       const scene = sceneOf(w.def.id);
       // (also back to the scene still up while another loads: loads go in order, so the last asked for ends up shown)
@@ -572,9 +567,7 @@ export class View3D implements GameView {
         void this.load(scene).catch((err) => console.error(`the ${scene} scene didn't load`, err));
       }
     }
-    // rollback corrections ease out over ~100 ms
-    const ease = Math.exp(-Math.max(0, dt) / 0.1);
-    for (let i = 0; i < MAX_BODIES; i++) { this.smoothX[i] *= ease; this.smoothY[i] *= ease; }
+    this.smooth.ease(now);
     prof.begin('camera');
     const b = w.bodies, up: { x: number; y: number }[] = [], down: { x: number; y: number }[] = [], all: { x: number; y: number }[] = [];
     for (let s = 0; s < MAX_SEATS; s++) {
@@ -693,6 +686,7 @@ export class View3D implements GameView {
       // the hurt by the well: nothing is made or posed while nobody is near it
       if (patientsHere(w)) (this.patients ??= new PatientsView(this.scene)).sync(w, alpha, now / 1000, (i) => this.drawnAt(w, i, alpha), ground, this.kit.data);
       else this.patients?.hide();
+      if (sinkOf(w)) (this.sunk ??= new SunkRings(this.scene)).sync(w, now, (i) => this.drawnAt(w, i, alpha), ground, this.kit.loadedAt); else this.sunk?.hide();
       if (w.flame) (this.flame ??= new FlameView(this.scene)).sync(w, now, ground); else this.flame?.sync(w, now, ground);
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard
       if (w.drum) loadYard();

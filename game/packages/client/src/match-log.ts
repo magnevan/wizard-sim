@@ -9,7 +9,7 @@
  * again. Offline a leg is written as the sim steps; online, only as ticks are confirmed (every input real), so it holds
  * what happened and never a guess.
  *
- * Seats are numbers. No player name, room code, peer id or address goes in here: reports leave the player's machine.
+ * Seats are numbers. No player name, room code or address goes in here: reports leave the player's machine.
  * scripts/read-report.mjs reads and replays one. why: code/2026-12-22-match-log
  */
 import {
@@ -44,6 +44,8 @@ export interface Note { tick: number; kind: string; [k: string]: string | number
 export type Times = [number, number, number, number, number, number, number];
 
 export interface LegFile extends Place {
+  /** Where wizards who join stand (World.starts): the way in sets it, and no snapshot holds it. */
+  starts: World['starts'];
   /** Online: the match's id, the same on every player's page, and which seat this page played. */
   match?: string;
   seat?: number;
@@ -94,12 +96,20 @@ class Leg {
   /** Ticks held, from `first`. */
   ticks = 0;
   readonly keys: Keyframe[] = [];
+  /** The room the world was of. */
+  readonly def: string;
   hashes: [number, number][] = [];
   tunes: { at: number; map: Record<string, number> }[] = [];
   notes: Note[] = [];
   times: Times[] = [];
+  /** Keyframes taken for the Tools panel's edits. */
+  edits = 0;
+  readonly starts: World['starts'];
 
-  constructor(readonly place: Place, readonly online: Online | null, public first: number, readonly seats: number, readonly def: string) {}
+  constructor(readonly place: Place, readonly online: Online | null, public first: number, readonly seats: number, world: World) {
+    this.def = world.def.id;
+    this.starts = structuredClone(world.starts);
+  }
 
   get end(): number { return this.first + this.ticks; }
 
@@ -150,7 +160,7 @@ class Leg {
     const keyframes = await Promise.all(this.keys.map(async (k) => ({ ...k, snap: await k.snap })));
     return {
       ...this.place, ...(this.online ? { match: this.online.match, seat: this.online.seat } : {}),
-      first, ticks, seats, inputs, keyframes, hashes, tunes, notes, times,
+      starts: this.starts, first, ticks, seats, inputs, keyframes, hashes, tunes, notes, times,
     };
   }
 }
@@ -166,7 +176,10 @@ export interface NetNow {
 
 export class MatchLog {
   private legs: Leg[] = [];
+  /** Notes from before there was a leg: the page's load. */
+  private early: Note[] = [];
   private errors = 0;
+  private lastError: Note | null = null;
   /** Offline: the world's hash after the last step, while the Tools panel edits it between steps. */
   private lastHash: number | null = null;
   private editPending = false;
@@ -187,7 +200,8 @@ export class MatchLog {
   beginOnline(place: Place, online: Online): void { this.begin(place, online, place.players); }
 
   private begin(place: Place, online: Online | null, seats: number): void {
-    const tick = this.world.clock[0], leg = new Leg(place, online, tick, seats, this.world.def.id);
+    const tick = this.world.clock[0], leg = new Leg(place, online, tick, seats, this.world);
+    leg.notes = this.early; this.early = []; this.errors = 0; this.lastError = null;
     leg.key(tick, snapshot(this.world));
     this.legs.push(leg);
     while (this.legs.length > LEGS) this.legs.shift();
@@ -211,8 +225,9 @@ export class MatchLog {
     const due = t - leg.keys.at(-1)!.tick;
     if (edited) {
       if (this.lastHash === null || hashWorld(w) !== this.lastHash) this.editPending = true;
-      // a cheat that is held (god mode) edits the world every tick: one keyframe a second is enough to follow it
-      if (this.editPending && due >= HASH_TICKS) { leg.key(t, snapshot(w), true); this.editPending = false; }
+      // a cheat that is held (god mode) edits the world every tick: one keyframe a second follows it, and fewer the
+      // longer it goes on, or half an hour of it would be too big to send
+      if (this.editPending && due >= HASH_TICKS * Math.max(1, leg.edits / 30)) { leg.key(t, snapshot(w), true); leg.edits++; this.editPending = false; }
     }
     if (due >= KEY_TICKS) leg.key(t, snapshot(w));
     leg.put(t, inputs);
@@ -255,17 +270,22 @@ export class MatchLog {
   }
 
   note(kind: string, data: Record<string, string | number | boolean> = {}): void {
-    const leg = this.legs.at(-1);
-    if (!leg) return;
-    if (leg.notes.length >= MAX_NOTES) leg.notes.splice(0, MAX_NOTES / 4);
-    leg.notes.push({ tick: this.world.clock[0], kind, ...data });
+    const notes = this.legs.at(-1)?.notes ?? this.early;
+    if (notes.length >= MAX_NOTES) notes.splice(0, MAX_NOTES / 4);
+    notes.push({ tick: this.world.clock[0], kind, ...data });
   }
 
-  /** An error the page threw. The first MAX_ERRORS are kept: one that repeats every frame would push out all else. */
+  /** An error the page threw: MAX_ERRORS a leg, and one that repeats is counted on its first note. */
   error(what: unknown): void {
+    const text = String((what as Error)?.stack ?? what).slice(0, 1500), last = this.lastError;
+    if (last?.text === text) { last.times = Number(last.times ?? 1) + 1; return; }
     if (this.errors++ >= MAX_ERRORS) return;
-    this.note('error', { text: String((what as Error)?.stack ?? what).slice(0, 1500) });
+    this.note('error', { text });
+    this.lastError = (this.legs.at(-1)?.notes ?? this.early).at(-1)!;
   }
+
+  /** The tab was hidden or shown: no frames run while it is hidden, so the times start over. */
+  visible(on: boolean): void { this.note(on ? 'tab shown' : 'tab hidden'); this.sample.since = 0; }
 
   /** After a step the player saw (online, a predicted one: the replay has the truth). */
   shown(): void {
@@ -300,7 +320,8 @@ export class MatchLog {
     s.last = now; s.frames++; s.worst = Math.max(s.worst, ms);
     if (ms >= HITCH_MS) this.note('long frame', { ms: Math.round(ms) });
     if (now - s.since < SAMPLE_MS || !leg) return;
-    leg.times.push([
+    // (a paused world adds no rows, or a page left on its menu would grow for ever)
+    if (leg.times.at(-1)?.[0] !== this.world.clock[0]) leg.times.push([
       this.world.clock[0], Math.round((s.frames * 1000) / (now - s.since)), Math.round(s.worst), Math.round(net?.rtt ?? 0),
       (net?.replayed ?? 0) - this.replayedWas, (net?.waited ?? 0) - this.waitedWas, net?.lag ?? 0,
     ]);

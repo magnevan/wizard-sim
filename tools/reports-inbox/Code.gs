@@ -13,6 +13,9 @@ var FOLDER = 'Wizard Sim reports';
 var MAX_BODY = 8 * 1024 * 1024;
 var MAX_TEXT = 512 * 1024;
 var MAX_A_DAY = 200;
+var MAX_BYTES_A_DAY = 100 * 1024 * 1024;
+/** All reports ever taken; once reached, clear the folder and run cleared(). */
+var MAX_BYTES = 2 * 1024 * 1024 * 1024;
 
 function doPost(e) {
   try { return say(take(e && e.postData && e.postData.contents)); }
@@ -36,7 +39,7 @@ function take(body) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return { ok: false, error: 'the inbox is busy' };
   try {
-    if (!countToday()) return { ok: false, error: 'the inbox is full for today' };
+    if (!count(body.length)) return { ok: false, error: 'the inbox is full for now' };
     parent = folder();
   } finally { lock.releaseLock(); }
   if (r.log) put(parent, r.id + '.json.gz', Utilities.newBlob(Utilities.base64Decode(r.log), 'application/gzip'));
@@ -47,14 +50,18 @@ function take(body) {
 
 function put(parent, name, blob) { Drive.Files.create({ name: name, parents: [parent] }, blob); }
 
-/** Counts a report in; false once today has had its share. */
-function countToday() {
+/** Counts a report in; false once the day, or the whole folder, has had its share. */
+function count(bytes) {
   var props = PropertiesService.getScriptProperties(), day = new Date().toISOString().slice(0, 10);
-  var had = JSON.parse(props.getProperty('count') || '{}'), n = had.day === day ? had.n : 0;
-  if (n >= MAX_A_DAY) return false;
-  props.setProperty('count', JSON.stringify({ day: day, n: n + 1 }));
+  var had = JSON.parse(props.getProperty('count') || '{}'), all = (had.all || 0) + bytes;
+  var n = (had.day === day ? had.n : 0) + 1, today = (had.day === day ? had.bytes : 0) + bytes;
+  if (n > MAX_A_DAY || today > MAX_BYTES_A_DAY || all > MAX_BYTES) return false;
+  props.setProperty('count', JSON.stringify({ day: day, n: n, bytes: today, all: all }));
   return true;
 }
+
+/** Run in the editor after clearing the folder: the count starts over. */
+function cleared() { PropertiesService.getScriptProperties().deleteProperty('count'); }
 
 /** The folder's id, made the first time (and again if it was deleted). */
 function folder() {

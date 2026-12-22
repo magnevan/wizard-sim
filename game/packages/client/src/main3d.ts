@@ -158,12 +158,12 @@ async function boot(): Promise<void> {
   let recorder = new ReplayRecorder(7, MAX_SEATS);
   /** What a report sends of the match (match-log.ts). */
   const log = headless ? null : new MatchLog(world, () => ({
-    room: world.def.id, checkpoint: undefined, party: partyOf(world), players, runes: optOn('runes') || benchRunes,
+    room: world.def.id, party: partyOf(world), players, runes: optOn('runes') || benchRunes,
   }));
   if (log) {
     addEventListener('error', (e) => log.error(e.error ?? e.message));
     addEventListener('unhandledrejection', (e) => log.error(e.reason));
-    document.addEventListener('visibilitychange', () => log.note(document.visibilityState === 'hidden' ? 'tab hidden' : 'tab shown'));
+    document.addEventListener('visibilitychange', () => log.visible(document.visibilityState !== 'hidden'));
   }
   const tune = new TuneSlot(optOn('tune'));
   const tools = new ToolsSlot(world, view.camera, view.canvas, optOn('tools'));

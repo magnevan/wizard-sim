@@ -89,6 +89,9 @@ export class ReportBox {
   key(e: KeyboardEvent): void {
     if (e.key === 'Escape') { e.preventDefault(); this.hide(); return; }
     if (e.ctrlKey && e.key.toLowerCase() === 'c' && String(getSelection())) return; // copying from the text shown
+    // on one of the box's own controls (Tab reaches them), its keys work it
+    const at = document.activeElement;
+    if (e.key === 'Tab' || ((e.key === 'Enter' || e.key === ' ') && this.root.contains(at) && at !== this.field)) return;
     // the press's character goes to whatever has the focus once this returns: make that the field
     if (document.activeElement !== this.field) this.field.focus();
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!e.repeat) this.enter(); }

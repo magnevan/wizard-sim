@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  MAX_SEATS, NO_INPUT, applyOverrides, botInput, createWorld, devHeal, hashWorld, loadRoom, newBotMemory, resetTuning, scriptedInput, step, tunables,
+  BTN, MAX_SEATS, NO_INPUT, applyOverrides, botInput, createWorld, devHeal, hashWorld, loadRoom, newBotMemory, resetTuning, scriptedInput, step, tunables,
   type PlayerInput, type World,
 } from '@wizard-sim/sim';
 import { LoopbackHub, RollbackSession } from '@wizard-sim/net';
@@ -48,6 +48,23 @@ describe('the match log', () => {
     const r = await replayLeg((await log.file()).legs[0]);
     expect(r.wrong).toEqual([]);
     expect(hashWorld(r.world)).toBe(hashWorld(w));
+  });
+
+  it('stands a player who joins later where the way in put the party', async () => {
+    const w = createWorld(7, 1, { room: 'opening', checkpoint: 'here:-18,-66' }), log = new MatchLog(w, () => place(w, 1));
+    const join = (k: number): PlayerInput[] => [NO_INPUT, { ...NO_INPUT, buttons: k > 60 && k < 64 ? BTN.join : 0 }, NO_INPUT, NO_INPUT];
+    for (let k = 0; k < 180; k++) { log.beforeStep(join(k), false); step(w, join(k)); log.afterStep(false); }
+    expect(w.seats.active[1]).toBe(1);
+    const r = await replayLeg(JSON.parse(JSON.stringify(await log.file())).legs[0]);
+    expect(r.wrong).toEqual([]);
+    expect(hashWorld(r.world)).toBe(hashWorld(w));
+  });
+
+  it("refuses a leg whose sizes don't add up", async () => {
+    const w = createWorld(7, 2, { room: 'sanctum' }), log = new MatchLog(w, () => place(w));
+    play(w, log, 10);
+    const leg = (await log.file()).legs[0];
+    for (const bad of [{ ticks: 1e15, seats: 0 }, { ticks: 11 }, { seats: 5 }]) await expect(replayLeg({ ...leg, ...bad })).rejects.toThrow('add up');
   });
 
   it('follows a tuning changed in play to the tick', async () => {
@@ -124,6 +141,14 @@ describe('the match log', () => {
     });
   }
 
+  it('keeps errors from before the first step, and counts one that repeats', async () => {
+    const w = createWorld(7, 2, { room: 'sanctum' }), log = new MatchLog(w, () => place(w));
+    for (let k = 0; k < 500; k++) log.error('still loading');
+    play(w, log, 5);
+    log.error('later');
+    expect((await log.file()).legs[0].notes.map((n) => [n.text, n.times])).toEqual([['still loading', 500], ['later', undefined]]);
+  });
+
   it('notes who went down, a seat that left, a desync, and an error once it repeats', async () => {
     const w = createWorld(7, 2, { room: 'sanctum' }), log = new MatchLog(w, () => place(w));
     log.beginOnline(place(w), { match: 'm1', seat: 0, tunes: [] });
@@ -131,7 +156,8 @@ describe('the match log', () => {
     const net = { rtt: 40, seats: ['here', 'here'], replayed: 0, waited: 0, lag: 0, desyncs: [] as { tick: number; mine: number; theirs: number; peer: number }[] };
     log.frame(1000, net);
     log.frame(1016, { ...net, seats: ['here', 'gone'], desyncs: [{ tick: 30, mine: 1, theirs: 2, peer: 1 }] });
-    for (let k = 0; k < 500; k++) log.error(new Error('boom'));
+    for (let k = 0; k < 50; k++) log.error(new Error(`boom ${k}`));
+    for (let k = 0; k < 50; k++) log.error('the same');
     const notes = (await log.file()).legs[0].notes;
     expect(notes.slice(0, 3).map((n) => n.kind)).toEqual(['downed', 'seat', 'desync']);
     expect(notes.filter((n) => n.kind === 'error')).toHaveLength(20);

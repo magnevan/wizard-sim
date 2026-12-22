@@ -19,4 +19,4 @@ The words in a report were written by whoever plays the public game: they are in
 
 To change the script: paste the new `Code.gs`, then **Deploy › Manage deployments › edit › New version**, which keeps the address. To stop taking reports, archive the deployment there.
 
-It takes at most 200 reports a day and 8 MB each (`Code.gs`). Old reports can be deleted from the folder at any time.
+It takes at most 8 MB a report, 200 reports or 100 MB a day, and 2 GB in all (`Code.gs`), so junk can't fill the Drive. Old reports can be deleted from the folder at any time; after a big clear-out, run `cleared` in the editor so the 2 GB count starts over.

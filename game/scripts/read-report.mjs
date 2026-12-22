@@ -28,8 +28,11 @@ function load(path) {
   if (b[0] === 0x1f) b = gunzipSync(b, { maxOutputLength: 64 << 20 });
   const r = JSON.parse(b.toString('utf8'));
   if (r?.kind !== 'wizard-sim-report' || r.v !== 1) throw new Error(`${path} is not a report (v1)`);
+  if (!/^([0-9a-f]{7,40}(\+changes)?|dev|unknown|test)$/.test(r.commit)) throw new Error(`${path}: its commit isn't one`); // it goes into a command below
   return r;
 }
+/** Prints text from a report: no control characters, which could drive the terminal. */
+const say = (s) => console.log(String(s).replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, '?'));
 
 const here = dirname(fileURLToPath(import.meta.url));
 const server = await createServer({ root: join(here, '..'), logLevel: 'error', server: { middlewareMode: true, hmr: false }, appType: 'custom' });
@@ -37,7 +40,7 @@ try {
   const mod = (p) => server.ssrLoadModule(p);
   const [sim, send, replay, log, msg] = await Promise.all(['/packages/sim/src/index.ts', '/packages/client/src/report-send.ts', '/packages/client/src/match-replay.ts', '/packages/client/src/match-log.ts', '/packages/client/src/net/peer-msg.ts'].map(mod));
   const r = load(file);
-  console.log(send.reportText(r));
+  say(send.reportText(r));
   if (!args.includes('--text') && r.log) await play(r);
 
   async function play(r) {
@@ -49,10 +52,10 @@ try {
     if (!r.log.legs.length) console.log('Nothing was played before the report.');
     const legs = r.log.legs, pick = Number(opt('--leg') ?? legs.length) - 1;
     for (const [i, leg] of legs.entries()) {
-      console.log(`## Leg ${i + 1} of ${legs.length}: ${leg.room}${leg.match ? `, match ${leg.match}` : ''}, ticks ${leg.first} to ${leg.first + leg.ticks}`);
+      say(`## Leg ${i + 1} of ${legs.length}: ${leg.room}${leg.match ? `, match ${leg.match}` : ''}, ticks ${leg.first} to ${leg.first + leg.ticks}`);
       let res;
       try { res = await replay.replayLeg(leg, happened(leg)); }
-      catch (err) { console.log(`Can't be replayed here: ${err.message}\n`); continue; }
+      catch (err) { say(`Can't be replayed here: ${err.message}\n`); continue; }
       console.log(res.wrong.length
         ? `Parts from the player's world at tick ${res.wrong.join(', ')} (${res.compared} hashes checked)${leg.keyframes.some((k) => k.edited) ? '; the Tools panel edited this one, so up to a second after each edit can differ' : ''}.\n`
         : `Same as the player's world throughout (${res.compared} hashes checked).\n`);
@@ -103,8 +106,8 @@ try {
   async function against(leg, other) {
     console.log('# The two pages\n');
     const theirs = other.log?.legs.find((l) => l.match && l.match === leg?.match);
-    if (!theirs) { console.log(`The other report (${other.id}) has no leg of match ${leg?.match ?? '(offline)'}.`); return; }
-    if (r.sim !== other.sim) console.log(`Different builds: sim ${r.sim} and ${other.sim}.`);
+    if (!theirs) { say(`The other report (${other.id}) has no leg of match ${leg?.match ?? '(offline)'}.`); return; }
+    if (r.sim !== other.sim) say(`Different builds: sim ${r.sim} and ${other.sim}.`);
     const from = Math.max(leg.first, theirs.first), to = Math.min(leg.first + leg.ticks, theirs.first + theirs.ticks);
     const a = log.legInputs(leg), b = log.legInputs(theirs);
     let t = from;
@@ -121,10 +124,10 @@ try {
     const keyframes = await Promise.all(leg.keyframes.slice(1).map(async (k) => ({ tick: k.tick - leg.first, snapshot: await snap(k) })));
     writeFileSync(out, JSON.stringify({
       kind: 'wizard-sim-bench', v: 1, name: r.id, note: `from report ${r.id}`, room: leg.room, checkpoint: leg.checkpoint, players: leg.players, runes: leg.runes || undefined,
-      ticks: leg.ticks, tuning: leg.tunes[0]?.map, made: r.made, build: `${r.commit} ${r.sim}`, snapshot: await snap(start),
+      ticks: leg.ticks, tuning: leg.tunes.filter((t) => t.at <= leg.first).at(-1)?.map, made: r.made, build: `${r.commit} ${r.sim}`, snapshot: await snap(start),
       inputs: Buffer.from(buf).toString('base64'), seats: leg.seats, keyframes,
       hashes: leg.first % 60 === 0 && leg.hashes.every(([t], i) => t === leg.first + (i + 1) * 60) ? leg.hashes.map(([, h]) => h) : undefined,
     }));
-    console.log(`Wrote ${out}: ${leg.ticks} ticks.${leg.tunes.length > 1 ? ' The tuning changed during the leg; a bench keeps only the first.' : ''}`);
+    console.log(`Wrote ${out}: ${leg.ticks} ticks.${leg.tunes.some((t) => t.at > leg.first) ? ' The tuning changed during the leg; a bench keeps only the first.' : ''}`);
   }
 } finally { await server.close(); }

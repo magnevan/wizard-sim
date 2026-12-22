@@ -5,8 +5,8 @@
  * The replay must run the build the report came from: a snapshot fits one world layout, and a rule changed since plays
  * out differently. Where it goes wrong it says so and carries on from the next keyframe.
  */
-import { createWorld, hashWorld, loadRoom, restore, roomLoaded, step, type Room, type World } from '@wizard-sim/sim';
-import { legInputs, type LegFile } from './match-log';
+import { INPUT_BYTES, MAX_SEATS, createWorld, hashWorld, loadRoom, restore, roomLoaded, step, type Room, type World } from '@wizard-sim/sim';
+import { KEEP_TICKS, legInputs, type LegFile } from './match-log';
 import { unpackSnap } from './net/peer-msg';
 import { withAllRunes } from './rune-grant';
 import { replaceTuning } from './tune-io';
@@ -18,14 +18,23 @@ export interface LegReplay {
   wrong: number[];
 }
 
+/** A report comes from anyone: a leg whose sizes don't add up is refused before it is played. */
+function checkLeg(f: LegFile): void {
+  const whole = (n: unknown, lo: number, hi: number) => Number.isInteger(n) && (n as number) >= lo && (n as number) <= hi;
+  if (!whole(f.seats, 1, MAX_SEATS) || !whole(f.players, 1, MAX_SEATS) || !whole(f.first, 0, 0x7fffffff) || !whole(f.ticks, 0, KEEP_TICKS * 2)
+    || typeof f.inputs !== 'string' || atob(f.inputs).length !== f.ticks * f.seats * INPUT_BYTES) throw new Error("the leg's sizes don't add up");
+}
+
 /** `each` sees the world after every step. `until`: stop at the start of this tick. */
 export async function replayLeg(f: LegFile, each: (w: World) => void = () => {}, until = Infinity): Promise<LegReplay> {
+  checkLeg(f);
   const room = f.room as Room;
   if (!roomLoaded(room)) await loadRoom(room);
   const tuneAt = (t: number) => f.tunes.filter((x) => x.at <= t).at(-1);
   let tune = tuneAt(f.first);
   replaceTuning(tune?.map ?? {});
   const world = createWorld(7, f.players, { room, checkpoint: f.checkpoint, party: f.party });
+  world.starts = structuredClone(f.starts);
   if (f.runes) world.mode = withAllRunes(world.mode);
   const keys = new Map(f.keyframes.map((k) => [k.tick, k]));
   const hashes = new Map(f.hashes), inputs = legInputs(f), wrong: number[] = [];

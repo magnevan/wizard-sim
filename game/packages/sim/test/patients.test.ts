@@ -1,7 +1,7 @@
 // The hurt who come to the freed well (patients.ts): who comes, the two sinking, what healing and blows do to them, the
 // nurse, who is kept as saved, and what holds for a wizard who joins late or walks away, and nobody healing at all.
 import { describe, expect, it } from 'vitest';
-import { ARCH, BTN, CARE, EL, EV, KIND, MAX_SEATS, NO_INPUT, OLD, PATIENT, PATIENTS, PT, T, createWorld, hashWorld, infirmaryWell, isSinking, partyOf, patientOf, quantize, restore, savedPatients, snapshot, stationAt, stationOn, step, wellKnot, type PartyState, type PlayerInput, type World } from '../src';
+import { ARCH, BTN, CARE, EL, EV, KIND, MAX_SEATS, NO_INPUT, OLD, PATIENT, PATIENTS, PT, T, TENTS, createWorld, hashWorld, infirmaryWell, isSinking, partyOf, patientOf, quantize, restore, savedPatients, snapshot, stationAt, stationOn, step, wellKnot, type PartyState, type PlayerInput, type World } from '../src';
 
 const NONE: PlayerInput[] = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
 const run = (w: World, ticks: number) => { for (let i = 0; i < ticks; i++) step(w, NONE); };
@@ -111,14 +111,43 @@ describe('the hurt at the freed well', () => {
     expect(left - w.inf!.sink[SHIELD]).toBeGreaterThan(T(1.8));
   });
 
-  it('cutting is as good as healing: a lit tent mends whoever passed out, and then the bunch', () => {
+  /** One wizard at the freed well, both tents' lines cut. */
+  function lit(): World {
     const w = freed(), b = w.bodies;
     run(w, 2);
-    for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && w.inf!.tag[i]) b.hp[i] = 0; // both tents' lines cut
+    for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && w.inf!.tag[i]) b.hp[i] = 0;
     run(w, 3);
+    return w;
+  }
+
+  it('a lit tent mends the bunch, and whoever passed out', () => {
+    const w = lit();
     expect([stationOn(w, 0), stationOn(w, 1)]).toEqual([true, true]);
     until(w, () => PATIENTS.every((p, k) => k === OLD || p.wizards > 1 || phase(w, k) === PT.safe), T(90));
     expect(savedPatients(w).map((p) => p.id)).toEqual(['shield', 'archer', 'wick', 'joss', 'hanne']);
+  });
+
+  it('the bunch sit down at the well together, and go to a lit tent only when the sinking are settled and nobody is healing them', () => {
+    const w = lit(), bunch = [of('wick'), of('joss'), of('hanne')], gone = () => bunch.filter((k) => w.inf!.tent[k]);
+    until(w, () => bunch.every((k) => phase(w, k) === PT.down));
+    until(w, () => phase(w, SHIELD) === PT.down && phase(w, ARCHER) === PT.down);
+    mend(w, SHIELD);
+    run(w, T(4));
+    expect(gone()).toEqual([]); // the archer is still sinking
+    mend(w, ARCHER);
+    run(w, T(TENTS.settle) - 5);
+    expect(gone()).toEqual([]);
+    for (let t = 0; t < T(5); t++) { w.bodies.hp[w.inf!.slot[bunch[0]]] += 0.05; run(w, 1); }
+    expect(gone()).toEqual(bunch.slice(1)); // the first is being healed, so stays
+    until(w, () => bunch.slice(1).every((k) => phase(w, k) === PT.safe));
+  });
+
+  it('one healed to full on the nurse\'s arm is saved', () => {
+    const w = freed();
+    until(w, () => phase(w, SHIELD) === PT.led);
+    mend(w, SHIELD);
+    until(w, () => phase(w, SHIELD) === PT.safe);
+    expect(savedPatients(w).map((p) => p.id)).toEqual(['shield']);
   });
 
   it('a lit station mends a wizard beside it too, and a dark one does not', () => {
@@ -151,18 +180,21 @@ describe('the hurt at the freed well', () => {
     expect(phase(w, SHIELD)).toBe(PT.coming);
   });
 
-  it('the mended turn to whoever healed them, and then to the well', () => {
+  it('the mended turn to whoever healed them, and then to the well, wherever that wizard stands', () => {
     const w = freed(2), b = w.bodies;
     until(w, () => phase(w, of('wick')) === PT.down);
     const k = of('wick'), i = w.inf!.slot[k];
-    b.x[0] = b.x[i]; b.y[0] = b.y[i] + 4; b.x[1] = b.x[i] - 3; b.y[1] = b.y[i];
+    b.x[0] = b.x[i] - 4; b.y[0] = b.y[i]; b.x[1] = b.x[i] + 3; b.y[1] = b.y[i];
     for (let t = 0; t < T(8) && phase(w, k) !== PT.safe; t++) {
       const ready = w.seats.queueLen[0] > 0 || w.seats.phase[0] !== 0;
-      step(w, [quantize({ ...NO_INPUT, press0: !ready && t % 8 === 0 ? EL.life : 0, buttons: ready ? BTN.force : 0, aimX: 0, aimY: -128 }), NO_INPUT, NO_INPUT, NO_INPUT]);
+      step(w, [quantize({ ...NO_INPUT, press0: !ready && t % 8 === 0 ? EL.life : 0, buttons: ready ? BTN.force : 0, aimX: 128, aimY: 0 }), NO_INPUT, NO_INPUT, NO_INPUT]);
     }
     expect(w.inf!.by[k]).toBe(0);
     run(w, T(2));
-    expect(b.face[i]).toBeCloseTo(0.25, 1); // seat 0 is south of them
+    expect(b.face[i]).toBeCloseTo(0.5, 1); // seat 0 is west of them
+    run(w, T(PATIENT.thanks));
+    const at = infirmaryWell(w.def)!, turn = Math.atan2(at.y - b.y[i], at.x - b.x[i]) / (Math.PI * 2);
+    expect(Math.cos((b.face[i] - turn) * Math.PI * 2)).toBeGreaterThan(0.99);
   });
 
   it('healed far enough they are well again, stand by the well, and are kept as saved by name', () => {

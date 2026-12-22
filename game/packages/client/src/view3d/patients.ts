@@ -86,7 +86,8 @@ export function patientBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
     default: {
       const u = smooth(t / RISE_S);
       // the bunch thank whoever healed them, and every other one sits down again, at ease
-      if (!p.sinking && k % 2 && t > PATIENT.thanks) return play('floor', now % FLOOR_S);
+      const sat = smooth((t - PATIENT.thanks) / SIT_S);
+      if (!p.sinking && k % 2 && sat > 0) return sat < 1 ? play('standup', mix(UP.feet, UP.sit, sat)) : play('floor', now % FLOOR_S);
       return u < 1 && (!p.sinking || inf.by[k] >= 0) ? play('standup', mix(UP.sit, UP.feet, u)) : play('standup', sway(UP.still, UP.end, 2.2, now), 'whole');
     }
   }
@@ -295,8 +296,10 @@ function laidProp(slug: string, name: string): THREE.Object3D | null {
   carrier.removeFromParent();
   carrier.position.set(0, 0, 0); carrier.quaternion.identity(); carrier.scale.setScalar(size); carrier.visible = true;
   carrier.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  flat.rotation.x = Math.PI / 2; // props are thinnest along Z (tools/sprites-3d/props.py Y), their face to -Z
   flat.add(carrier);
+  // laid on its flat side: a prop thinnest along Z (tools/sprites-3d/props.py Y) has its face to -Z
+  const thick = new THREE.Box3().setFromObject(flat).getSize(new THREE.Vector3());
+  if (thick.z < thick.y) flat.rotation.x = Math.PI / 2;
   const box = new THREE.Box3().setFromObject(flat), mid = box.getCenter(new THREE.Vector3());
   flat.position.set(-mid.x, 0.03 - box.min.y, -mid.z);
   out.add(flat);

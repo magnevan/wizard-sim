@@ -336,19 +336,25 @@ def soldier_shield():
     rim = half + [(x, -z) for x, z in reversed(half[1:-1])]
     c = 0.20; at = lambda pts, k: [(c + x * k, z * k) for x, z in pts]
     star = [((0.26 if k % 2 == 0 else 0.085) * math.cos(k * math.pi / 4) - 0.03, (0.26 if k % 2 == 0 else 0.085) * math.sin(k * math.pi / 4)) for k in range(8)]
+    # the back, which is what shows when its bearer walks ahead of you: planks, and two straps the forearm goes through
+    plank = lambda k, z0, z1: _plate(f'soldier shield plank{k}', [(c + x * 0.86, max(z0, min(z1, z * 0.86))) for x, z in rim], 0.115, 0.135, mat('prop shield wood', (0.34, 0.18, 0.08)) if k % 2 else WOOD())
+    planks = [plank(k, -0.33 + k * 0.165, -0.33 + (k + 1) * 0.165) for k in range(4)]
+    straps = [box(f'soldier shield strap{k}', Vector((c + x, 0.10, 0)), (0.075, 0.04, 0.46), LEATHER()) for k, x in enumerate((-0.27, 0.06))]
     return one_mesh([_plate('soldier shield rim', at(rim, 1), 0.13, 0.19, mat('prop cream', (0.80, 0.72, 0.52))),
             _plate('soldier shield face', at(rim, 0.84), 0.17, 0.21, mat('prop navy', (0.035, 0.07, 0.26))),
-            _plate('soldier shield star', at(star, 1), 0.20, 0.235, BRASS())])
+            _plate('soldier shield star', at(star, 1), 0.20, 0.235, BRASS()), *planks, *straps])
 
 
 def soldier_bow():
     # A soldier's longbow, stouter than the goblins' so it reads lying on the ground: dark limbs, a navy grip and pale tips,
-    # strung tip to tip. Held as bow() is.
-    g = GRIP; up = Vector((0, 0, 1)); fwd = Vector((1, 0, 0)); dark = mat('prop yew', (0.20, 0.085, 0.03)); navy = mat('prop navy', (0.035, 0.07, 0.26))
+    # strung tip to tip. Slung flat across the back (on Spine02: X up the spine, Z the character's forward), its top
+    # over the right shoulder, so the hands are free and it clears the ground when they sit.
+    lean = math.radians(32); up = Vector((math.cos(lean), math.sin(lean), 0)); out = Vector((-up.y, up.x, 0))
+    g = Vector((0.02, 0, -0.26)); dark = mat('prop yew', (0.20, 0.085, 0.03)); navy = mat('prop navy', (0.035, 0.07, 0.26))
     parts = [rod('soldier bow grip', g - up * 0.12, g + up * 0.12, 0.062, navy)]
     ends = []
     for s in (1, -1):
-        a, b, c = g + up * s * 0.10, g + up * s * 0.40 + fwd * 0.13, g + up * s * 0.68 - fwd * 0.04
+        a, b, c = g + up * s * 0.10, g + up * s * 0.40 - out * 0.13, g + up * s * 0.68 + out * 0.04
         parts += [rod(f'soldier bow limb a{s}', a, b, 0.052, dark), rod(f'soldier bow limb b{s}', b, c, 0.044, dark),
                   rod(f'soldier bow tip{s}', c, c + (c - b).normalized() * 0.09, 0.05, mat('prop cream', (0.80, 0.72, 0.52)))]
         ends.append(c)

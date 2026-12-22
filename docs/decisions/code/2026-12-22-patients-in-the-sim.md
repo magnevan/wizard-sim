@@ -25,7 +25,17 @@ The clock of a sinking one runs only while a wizard is within `PATIENT.seen` of 
 
 **Rejected.** Client-only people, as the ward's sleepers are: they can't be healed. A generic "wounded ally" state on every ally: only these need it. Saving who lived as a bit mask: it breaks when the list grows.
 
-**The bunch go to a lit tent themselves.** Mending only those on cots made cutting worth one soldier, late. With the bunch drawn to the light, a healer and a cutter are done as soon as two healers are, a little sooner. A station mends wizards too, as four tent knots' thorns take nearly a wizard's whole health.
+**The bunch go to a lit tent themselves.** Mending only those on cots made cutting worth one soldier, late. They first sit down together at the well, and leave only once both sinking ones are settled and nobody has healed them for a few seconds (`TENTS.settle`, `TENTS.untended`), so the ring has its moment. A tent line has one thick knot, which costs a cutter about half their health; two a line cost nearly all of it. A station mends wizards too.
+
+What that is worth, in scripted runs with eight hurt (s from the well being free to all mended, a slow player and a steady one):
+
+| Two wizards | Slow | Steady |
+|---|---|---|
+| One heals, one stands idle | 40.9 | 33.9 |
+| One heals, one cuts | 30.6 | 28.6 |
+| Both heal | 26.8 | 22.9 |
+
+With the bunch leaving for a lit tent at once, a healer and a cutter took 19.6 and 18.6, but the ring never had anyone to heal. The lead chose the ring's moment until the user has played it. Shorter waits gain little: most of the time is the walk.
 
 **The lines without knots keep their markers.** `vine-<group>-<k>` says where a line's vines are; which groups get knots is `infirmary.ts`'s to say, so the map didn't have to be made again.
 

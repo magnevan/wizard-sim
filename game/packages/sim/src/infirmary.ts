@@ -7,7 +7,7 @@
  *            A knot's thorns scratch whoever hits it, lightly at the well, harder on the lines.
  *   LIFE     the well's last knot frees it: it relights faintly and Life spills into everyone (the party learns Life,
  *            CAMPAIGN.life runes, and carries it on to the battery). Your first cast: heal yourself.
- *   RELIGHT  the two lines that feed the north tents are held by knots of their own: cut them and those tents' healing
+ *   RELIGHT  the two lines that feed the north tents are held by a thick knot each: cut it and those tents' healing
  *            stations mend whoever lies in them (tents.ts). The other vined lines clear and relight by themselves, one after
  *            another (INF.relight), once the well is free.
  *
@@ -41,7 +41,9 @@ export const INF = {
   /** A knot's hp: three bare-staff Strikes (ARMS.blowDmg.staff), two Heavies. */
   knotHp: 12,
   knotR: 0.45,
-  /** What a knot's thorns do to whoever hits it: a scratch at the well (no Life yet to heal it), more on the lines. */
+  /** A tent line's one knot is thicker: the vines of the whole line draw back as it is cut. */
+  lineR: 0.7,
+  /** What a knot's thorns do to whoever hits it: a scratch at the well (no Life yet to heal it), more on the lines: both lines' knots cost about half a wizard's health. */
   scratch: 2, thorn: 8,
   /** u from the well: in a world of several places, the knots are laid once a wizard is this near. */
   arriveReach: 40,
@@ -122,7 +124,7 @@ export function vineLevels(w: World): Record<string, number> {
   const out: Record<string, number> = {};
   if (!w.inf) return out;
   const laid = w.inf.state[IS.laid] === 1;   // before the first tick lays the knots, everything is still choked
-  vineGroups(w.def).forEach((name, g) => { out[vineSceneId(w.def, name)] = !laid ? 1 : knotted(name) ? standing(w, g) / total(w, g) : lineLit(w, name) ? 0 : 1; });
+  vineGroups(w.def).forEach((name, g) => { out[vineSceneId(w.def, name)] = !laid ? 1 : name === 'well' ? standing(w, g) / total(w, g) : knotted(name) ? knotLeft(w, g) : lineLit(w, name) ? 0 : 1; });
   return out;
 }
 /** Is the line (a group name, not `well`) relit: the well free, and its own knots cut or, with none, its turn come? */
@@ -140,13 +142,23 @@ export const wellStirs = (w: World): boolean => wellFree(w) || (!!w.inf && w.inf
 /** Is body t one of the knots that hold the well? */
 export const wellKnot = (w: World, t: number): boolean => !!w.inf && w.inf.tag[t] > 0 && vineGroups(w.def)[w.inf.tag[t] - 1] === 'well';
 
-/** The first tick (or a checkpoint): a knot on every vine marker of the groups they hold, but those already cut. */
+/** How much of a line's one knot is left, 0 to 1. */
+function knotLeft(w: World, g: number): number {
+  const b = w.bodies, t = w.inf!.tag;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && t[i] === g + 1) return Math.max(0, b.hp[i]) / INF.knotHp;
+  return 0;
+}
+
+/** The first tick (or a checkpoint): a knot on each of the well's markers and one amid each tent line's, but on groups already cut. */
 function layOut(w: World, cut: readonly string[] = []): void {
   const groups = vineGroups(w.def), inf = w.inf!;
   for (const m of w.def.markers) {
     const g = groupOf(m.id);
     if (!g || !knotted(g) || cut.includes(g)) continue;
-    const i = spawnEnemy(w, ARCH.vine, m.x, m.y, { hp: INF.knotHp, r: INF.knotR });
+    const own = g === 'well' ? [m] : w.def.markers.filter((o) => groupOf(o.id) === g);
+    if (m !== own[0]) continue;
+    const x = own.reduce((sum, o) => sum + o.x, 0) / own.length, y = own.reduce((sum, o) => sum + o.y, 0) / own.length;
+    const i = spawnEnemy(w, ARCH.vine, x, y, { hp: INF.knotHp, r: g === 'well' ? INF.knotR : INF.lineR });
     if (i >= 0) inf.tag[i] = groups.indexOf(g) + 1;
   }
   inf.state[IS.laid] = 1;

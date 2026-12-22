@@ -218,7 +218,9 @@ function stageHurt(world: World, view: View3D, moment: NonNullable<Shot['hurt']>
   if (moment === 'tents' || moment === 'ward') {   // both tents' lines cut: the bunch at the lit one, or the last up in the ward
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && inf.tag[i]) b.hp[i] = 0;
     const wick = PATIENTS.findIndex((p) => p.id === 'wick');
-    until(moment === 'tents' ? () => inf.phase[wick] === PT.down && inf.phaseT[wick] > T(2) : () => inf.phase[SHIELD] === PT.cot && inf.health[SHIELD] > 0.8 * ARCHETYPES[ARCH.patient].hp);
+    // for 'tents', the sinking ones are mended as they sit down
+    const mendSinking = (): void => { PATIENTS.forEach((p, k) => { if (p.sinking && inf.phase[k] === PT.down) b.hp[inf.slot[k]] = b.maxHp[inf.slot[k]]; }); };
+    until(moment === 'tents' ? () => { mendSinking(); return !!inf.tent[wick] && inf.phase[wick] === PT.down && inf.phaseT[wick] > T(1); } : () => inf.phase[SHIELD] === PT.cot && inf.health[SHIELD] > 0.8 * ARCHETYPES[ARCH.patient].hp);
     return;
   }
   if (moment === 'coming') { until(() => inf.phase[SHIELD] === PT.coming && inf.phaseT[SHIELD] > T(8)); return; }

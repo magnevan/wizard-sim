@@ -14,8 +14,8 @@ export const TENTS = {
   cure: 6,
   /** u round the station that mends a wizard standing there too, at the same pace. */
   reach: 4,
-  /** s one of the bunch sits before they make for a lit tent, if nobody is healing them. */
-  untended: 3,
+  /** s without being healed before one of the bunch makes for a lit tent, and s they all stay once the sinking are seen to. */
+  untended: 3, settle: 3,
   /** The tents: their healing station, the line that feeds it, the first seat by it, and the way there from the bunch. */
   at: [
     { id: 'n1', line: 'tents-nw', station: [-10.6, -12.6], seat: [-11.6, -9.2], way: [[-4, 7], [-6.2, 2.6], [-6.4, -3.4]] },
@@ -38,11 +38,15 @@ export function mendAtTents(w: World, x: number, y: number): void {
   }
 }
 
-/** Where patient k sits by tent t: three rows of three, by their place in the roster. */
+/** Where the bunch sit by a tent, u from its first seat, in twos and threes. */
+const SEATS = [[0.2, 0.3], [3.9, -0.5], [1.9, 1.7], [4.8, 1.3], [0.4, 3.3], [3.2, 3.6], [5.6, 3.4], [1.7, -0.6]] as const;
+/** Where patient k sits by tent t, by their place in the bunch. */
 export function tentSeat(k: number, t: number): readonly [number, number] {
-  const [x, y] = TENTS.at[t].seat, n = (k - 4) % 9;
-  return [x + (n % 3) * 2, y + ((n / 3) | 0) * 1.9];
+  const [x, y] = TENTS.at[t].seat, [dx, dy] = SEATS[(k + 4) % SEATS.length];
+  return [x + dx, y + dy];
 }
+/** Which way they face there, in turns: about half to the camera's side, the rest to a neighbour. */
+export const tentFace = (k: number): number => [0.25, 0.42, 0.98, 0.3, 0.12, 0.5, 0.36, 0.2][(k + 4) % 8];
 const WAYS = TENTS.at.map((tent, t) => PATIENTS.map((_, k): readonly (readonly [number, number])[] => [...tent.way, tentSeat(k, t)]));
 /** Their way there from the bunch. */
 export const tentWay = (k: number, t: number): readonly (readonly [number, number])[] => WAYS[t][k];

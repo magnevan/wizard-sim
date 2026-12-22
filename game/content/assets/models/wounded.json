@@ -59,8 +59,8 @@
   {
    "node": "soldier-bow carrier",
    "name": "soldier-bow",
-   "bone": "LeftHand",
-   "drop": true
+   "bone": "Spine02",
+   "drop": false
   }
  ],
  "show": [

@@ -10,8 +10,8 @@
  *            wizard is near enough to see them. Any healing stops the count while it lasts. Healed to PATIENT.safe, they get up.
  *   OUT      left too long they pass out. A nurse (drawn by the client from these clocks) kneels by them, gets them on
  *            their feet and walks them to a cot.
- *   TENTS    a tent whose line is cut clear mends whoever lies in it, and the bunch make for it unless someone is
- *            healing them (tents.ts): cutting is as good as healing. The mended turn to whoever healed them.
+ *   TENTS    a tent whose line is cut clear mends whoever lies in it, and the bunch make for it once the sinking
+ *            are seen to and nobody comes to heal them (tents.ts): cutting is as good as healing. The mended turn to whoever healed them.
  *
  * Nobody dies here: a blade only nudges them, and nothing takes their last health (Mode.spares). Whoever was mended is
  * kept by name in w.party.saved (savedPatients). Their bodies are there only while a wizard is near; what became of them
@@ -24,7 +24,7 @@ import { len } from './geom';
 import { IS, infirmaryWell, wellFree, wellStirs } from './infirmary';
 import { OLD, PATIENTS, type Patient } from './patients-roster';
 import { spawnAlly } from './spawn';
-import { TENTS, mendAtTents, stationOn, tentSeat, tentWay } from './tents';
+import { TENTS, mendAtTents, stationOn, tentFace, tentSeat, tentWay } from './tents';
 import { atan2Turns } from './trig';
 import { workAdd } from './work';
 import { KIND, MAX_SEATS, type World } from './world';
@@ -58,8 +58,8 @@ export const PATIENT = {
 
 /** w.inf.phase: where a patient has got to. */
 export const PT = { away: 0, coming: 1, down: 2, safe: 3, out: 4, led: 5, cot: 6, toTent: 7, back: 8 } as const;
-/** w.inf.care slots: how many wizards the hurt came for (0: not yet), ticks the ring's prompt has shown. */
-export const CARE = { came: 0, ring: 1 } as const;
+/** w.inf.care slots: how many wizards the hurt came for (0: not yet), ticks the ring's prompt has shown, ticks since anyone was coming in or sinking. */
+export const CARE = { came: 0, ring: 1, calm: 2 } as const;
 
 /** The road in, u from the well, from where the bunch turns off to past the guard at its far end. */
 export const WAY_IN: readonly (readonly [number, number])[] = [
@@ -68,10 +68,10 @@ export const WAY_IN: readonly (readonly [number, number])[] = [
 
 /** The state the patients add to w.inf. */
 export const newPatients = () => ({
-  care: new Int32Array(2), slot: new Int16Array(PATIENTS.length).fill(-1), phase: new Uint8Array(PATIENTS.length),
+  care: new Int32Array(3), slot: new Int16Array(PATIENTS.length).fill(-1), phase: new Uint8Array(PATIENTS.length),
   /** Which point of their way they are walking to. */
   leg: new Uint8Array(PATIENTS.length),
-  /** Ticks left to get there (0: not counted yet). */
+  /** Ticks left to get there (0: not counted yet); sitting down, ticks since they were last healed. */
   legT: new Int32Array(PATIENTS.length),
   /** Ticks in this phase, ticks left before they pass out, ticks they still count as being healed. */
   phaseT: new Int32Array(PATIENTS.length), sink: new Int32Array(PATIENTS.length).fill(T(PATIENT.sink)), heldT: new Int32Array(PATIENTS.length),
@@ -124,7 +124,7 @@ function setPhase(w: World, k: number, phase: number): void {
   if (inf.slot[k] >= 0) w.bodies.speedMult[inf.slot[k]] = PACE[phase] ?? 1;
 }
 /** The share of their pace they walk at, by phase, where it isn't all of it. */
-const PACE: Readonly<Record<number, number>> = { [PT.led]: PATIENT.slow / PATIENT.pace, [PT.toTent]: 0.85, [PT.back]: 0.7, [PT.safe]: 0.5 };
+const PACE: Readonly<Record<number, number>> = { [PT.led]: PATIENT.slow / PATIENT.pace, [PT.back]: 0.7, [PT.safe]: 0.5 };
 
 /** Is a wizard within r of (x, y)? */
 function wizardWithin(w: World, x: number, y: number, r: number): boolean {
@@ -227,9 +227,10 @@ function tickTents(w: World): void {
       if (inf.health[k] >= full) { setPhase(w, k, PT.back); inf.by[k] = -1; if (w.party) w.party.saved[k] = 1; }
     }
     if (PATIENTS[k].sinking || inf.tent[k]) continue;
-    // straight from the road, or from where they sit once nobody has healed them for a moment; to the nearer tent if both are lit
-    const free = inf.phase[k] === PT.coming ? inf.leg[k] === WAYS[k].length - 1 : inf.phase[k] === PT.down && !inf.heldT[k] && inf.phaseT[k] >= T(TENTS.untended);
-    const to = free ? [1, 0].find((t) => stationOn(w, t)) : undefined;
+    // they leave the well only once the sinking are seen to and nobody comes to heal them; to the nearer tent if both are lit
+    if (inf.phase[k] !== PT.down) continue;
+    inf.legT[k] = inf.heldT[k] ? 0 : inf.legT[k] + 1;
+    const to = inf.legT[k] >= T(TENTS.untended) && inf.care[CARE.calm] >= T(TENTS.settle) ? [1, 0].find((t) => stationOn(w, t)) : undefined;
     if (to !== undefined) { inf.tent[k] = to + 1; setPhase(w, k, PT.toTent); }
   }
 }
@@ -264,7 +265,7 @@ export function tickPatients(w: World): void {
     for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) n++;
     setOut(w, n);
   }
-  let ringed = 0;
+  let ringed = 0, busy = false;
   tickTents(w);
   mendAtTents(w, well.x, well.y);
   for (let k = 0; k < PATIENTS.length; k++) {
@@ -278,6 +279,7 @@ export function tickPatients(w: World): void {
     if (kn > PATIENT.nudge) { b.kx[i] *= PATIENT.nudge / kn; b.ky[i] *= PATIENT.nudge / kn; }
     const healed = b.hp[i] > inf.health[k] + 1e-9;
     if (healed) { inf.heldT[k] = T(PATIENT.held); if (!p.sinking) ringed++; } else if (inf.heldT[k] > 0) inf.heldT[k]--;
+    busy ||= isSinking(w, k) || inf.phase[k] === PT.coming;
     if (inf.phase[k] === PT.down && inf.tent[k] && stationOn(w, inf.tent[k] - 1)) b.hp[i] = Math.min(b.maxHp[i], b.hp[i] + b.maxHp[i] / T(TENTS.cure));
     inf.health[k] = b.hp[i];
     if (k === OLD) {
@@ -306,16 +308,20 @@ export function tickPatients(w: World): void {
         if (inf.phaseT[k] >= T(PATIENT.led)) setPhase(w, k, PT.led);
         break;
       case PT.toTent:
-        if (walked(w, k, wayToTent(w, k))) { setPhase(w, k, PT.down); b.face[i] = 0.25; }
+        if (walked(w, k, wayToTent(w, k))) { setPhase(w, k, PT.down); b.face[i] = tentFace(k); }
         break;
       case PT.back:
         if (walked(w, k, BACK[k])) setPhase(w, k, PT.safe);
         break;
       case PT.led:
+        if (b.hp[i] >= PATIENT.safe * b.maxHp[i]) { // healed on the way there after all
+          setPhase(w, k, PT.back); inf.by[k] = -1; b.hp[i] = inf.health[k] = b.maxHp[i]; inf.leg[k] = BACK[k].length - 1;
+          if (w.party) w.party.saved[k] = 1; break; }
         if (walked(w, k, p.toCot!)) { setPhase(w, k, PT.cot); b.kind[i] = KIND.none; inf.slot[k] = -1; }
         break;
     }
   }
+  inf.care[CARE.calm] = busy ? 0 : Math.min(inf.care[CARE.calm] + 1, T(60));
   if (ringed >= 3) inf.care[CARE.ring] = T(PATIENT.ringShown); // they have found the ring
   else if (inf.care[CARE.came] && inf.care[CARE.ring] < T(PATIENT.ringShown)) {
     const at = ringSpot(w);

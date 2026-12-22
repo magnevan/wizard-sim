@@ -293,7 +293,7 @@ export const EV = {
   waveStart: 3, waveClear: 4, wiped: 5, runOver: 6, newRun: 7,
   /** A Sigil device, ward or weapon was let go (burst). */
   dismiss: 8,
-  /** Survive: a downed wizard is rallied (burst, src = the rallier), or the rally is broken (fizzle). */
+  /** A downed wizard is rallied (burst, src = the rallier), or the rally is broken (fizzle). */
   rally: 9, rallyBroken: 10,
   /** A soaking enemy is doused (hit); a guard parries (hit); a grabber takes someone (hit); a blow or status is blocked (fizzle). */
   doused: 11, parry: 12, grabbed: 13, blocked: 14,
@@ -319,6 +319,8 @@ export const EV = {
    * burst, an arm folded (who: the arm), a straw goblin was knocked down, it broke loose, it stopped.
    */
   drumRing: 30, drumCrack: 31, drumBurst: 32, drumFold: 33, strawDown: 34, drumLoose: 35, drumStop: 36,
+  /** Notes from the sergeant's bout (bout.ts): a Heavy rocked her, a blow glanced off (who: the seat). */
+  boutRock: 37, boutRing: 38,
 } as const;
 
 export interface SimEvent {
@@ -482,9 +484,24 @@ export interface Drum {
   hitT: Int32Array;
   /** Per seat: what they have done (DID bits), and ticks a burst's shove still carries them past the straw. */
   did: Uint8Array; shoveT: Int32Array;
+  /** Per seat: ticks before the orderly gets a fainted wizard up, and ticks her line to them still shows (orderly.ts). */
+  faintT: Int32Array; raiseT: Int32Array;
 }
 
-export interface Battery {
+/** The sergeant's bout (bout.ts): her phase and clocks, what each seat has shown, and how long since they were at it. */
+export interface Bout {
+  /** BS slots. */
+  state: Int32Array;
+  /** Per seat: BOUT_SEAT bits, ticks since any input and since they were on the yard's floor, and thrusts they have hopped. */
+  seat: Uint8Array; idleT: Int32Array; offT: Int32Array; hopped: Int32Array;
+  /** The way her thrust goes (a unit vector). */
+  aim: Float64Array;
+}
+
+/** Rally (rally.ts; everyone can), per downed seat: ticks of revive so far, the seat reviving them (-1: nobody), and ticks till a hit can drain it again. */
+export interface Rally { rally: Int32Array; rallyBy: Int8Array; rallyCd: Int32Array }
+
+export interface Battery extends Rally {
   /** The defence each seat drives (its index among the room's towers), or -1. */
   drive: Int8Array;
   homeX: Float64Array; homeY: Float64Array;
@@ -494,6 +511,10 @@ export interface Battery {
   flow: Float64Array;
   /** [0] ticks since the flow ran out, [1] ticks since the well ran dry, [2] ticks since its repair began (0: not yet). */
   wellT: Int32Array;
+  /** [0] ticks since everyone was down: at BWAVES.restartAfter this part of the fight starts over. */
+  outT: Int32Array;
+  /** Ticks each seat has lain downed: at BWAVES.aloneAfter it gets up by itself. */
+  lieT: Int32Array;
 }
 
 /** Has the battery's well run dry (beat 6)? From then on the defences are dead and your runes are your own. */
@@ -510,7 +531,7 @@ export interface Yard {
 }
 
 /** Survive's run: the altar pick and every seat's power-ups. Only a survive world has one. */
-export interface Run {
+export interface Run extends Rally {
   /** [0] ticks into the pick, [1] waves survived when the run ended, [2] restarts, [3] ticks since the run ended, [4] the wave the run ended on. */
   state: Int32Array;
   /** Power-up stacks, N_PU per seat. */
@@ -529,8 +550,6 @@ export interface Run {
   log: Uint8Array; logEl: Uint8Array; logN: Uint8Array;
   /** Charm: ticks until its ward comes back. */
   charm: Int32Array;
-  /** Rally (everyone can), per downed seat: ticks of revive so far, and the seat reviving them (-1: nobody). */
-  rally: Int32Array; rallyBy: Int8Array; rallyCd: Int32Array;
   /** Echo: 1 while the seat's spells echo (from the pick until the next wave is cleared). */
   echoOn: Uint8Array;
   /** Echo's pending repeats, ECHO_Q per seat: the tick each goes off (0: an empty slot), its runes (QUEUE_MAX each) and their count, its cast (CAST_ID), whether it was dragged, its charge. */
@@ -632,6 +651,8 @@ export interface World {
   inf: Infirmary | null;
   /** The practice drum's state (drum.ts). Only a drum world has one. */
   drum: Drum | null;
+  /** The sergeant's bout (bout.ts), in a drum world. */
+  bout: Bout | null;
   /** A campaign area only: what the party has unlocked, carried between areas (Party). */
   party: Party | null;
   events: SimEvent[];
@@ -677,6 +698,10 @@ function zones(n: number): Zones {
   };
 }
 
+export const newRally = (): Rally => ({ rally: i32(MAX_SEATS), rallyBy: new Int8Array(MAX_SEATS).fill(-1), rallyCd: i32(MAX_SEATS) });
+/** The world's Rally state: Survive's run's or the battery's, or null where nobody stays down. */
+export const rallyOf = (w: World): Rally | null => w.run ?? w.battery;
+
 /** Survive's state for a new world (modes.ts). */
 export function newRun(): Run {
   const n = MAX_SEATS;
@@ -686,7 +711,7 @@ export function newRun(): Run {
     picked: new Int8Array(n).fill(-1), stand: i32(n), standOn: new Int8Array(n).fill(-1),
     log: u8(n * PICK_LOG), logEl: u8(n * PICK_LOG), logN: u8(n),
     charm: i32(n),
-    rally: i32(n), rallyBy: new Int8Array(n).fill(-1), rallyCd: i32(n),
+    ...newRally(),
     echoOn: u8(n), echoAt: i32(n * ECHO_Q), echoQ: u8(n * ECHO_Q * QUEUE_MAX), echoLen: u8(n * ECHO_Q), echoCast: u8(n * ECHO_Q), echoDrag: u8(n * ECHO_Q), echoCharge: f64(n * ECHO_Q),
     echoFace: f64(n * ECHO_LAG), echoEndX: f64(n), echoEndY: f64(n),
   };
@@ -809,7 +834,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, drum: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, drum: null, bout: null, party: mode.campaign ? newParty(opts.party) : null,
     events: [],
   };
   mode.state?.(w, opts);

@@ -52,7 +52,9 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): void {
   const physical = (i: number) => o.dmg * o.scale * glass * taken(w, i, RES.physical);
   setHitKind(HIT_KIND.melee);
   for (let i = 0; i < b.kind.length; i++) {
-    if (!alive(w, i) || i === src || !(o.arc ? inArc(x, y, face, o.arc, o.reach, b.x[i], b.y[i], b.r[i]) : inCone(x, y, face, o.half, o.reach, b.x[i], b.y[i], b.r[i]))) continue;
+    if (!alive(w, i) || i === src) continue;
+    const reach = o.reach + (w.mode.slack?.(w, i, o) ?? 0);
+    if (!(o.arc ? inArc(x, y, face, o.arc, reach, b.x[i], b.y[i], b.r[i]) : inCone(x, y, face, o.half, reach, b.x[i], b.y[i], b.r[i]))) continue;
     if (hopSafe(w, i)) continue;
     // a full-circle sweep pushes outward from you, not along your facing
     const ox = b.x[i] - x, oy = b.y[i] - y, ol = len(ox, oy) || 1, ux = full ? ox / ol : dx, uy = full ? oy / ol : dy;

@@ -14,10 +14,12 @@ import { tickWaves } from './waves';
 import { survivePress, tickSurvive } from './survive';
 import { atan2Turns } from './trig';
 import { BATTERY, batteryPress, driveButtons, driveSpray, driveTarget, driving, hasBattery, siteOf } from './battery';
-import { BATTERY_CHECKPOINTS, BWAVES, batteryReached, batteryStandoff, holdSpot, laneTarget, repairPress, tickBatteryWaves } from './battery-waves';
+import { BATTERY_CHECKPOINTS, BWAVES, batteryReached, batteryStandoff, fightOver, holdSpot, laneTarget, repairPress, tickBatteryWaves } from './battery-waves';
 import { ARCHETYPES, ATTACK } from './archetypes';
 import { courtLeaveTo } from './court';
-import { drumStruck, lateDrum, layDrum, newDrum, tickDrum } from './drum';
+import { boutPress, boutStruck, layBout, newBout, tickBout } from './bout';
+import { drumSlack, drumStruck, layDrum, newDrum, tickDrum } from './drum';
+import { lateOrderly, tickOrderly } from './orderly';
 import {
   INFIRMARY_CHECKPOINTS, atInfirmary, hasInfirmary, inInfirmary, infirmaryLeaveTo, infirmaryReached, lateInfirmary, newInfirmary, tickInfirmary,
 } from './infirmary';
@@ -25,7 +27,7 @@ import { ROUTE, grantEverything, grantRoute } from './route';
 import { YARD_CHECKPOINTS, YS, YTAG, atYard, inYard, lateYard, newYard, sparRest, sparStandoff, sparTarget, tickYard, toYardGate, yardMarker, yardReached } from './yard';
 import type { Checkpoint, EnemyRules, Mode, ModeId, Possession, WorldOpts } from './mode';
 import {
-  KIND, MAX_BODIES, MAX_SEATS, N_PU, PHASE_ENC, PU, TEAM, TERRAIN, alive, infused, newRun, spawnBody, unlock, type Battery, type Room, type World,
+  KIND, MAX_BODIES, MAX_SEATS, N_PU, PHASE_ENC, PU, TEAM, TERRAIN, alive, infused, newRally, newRun, spawnBody, unlock, type Battery, type Room, type World,
 } from './world';
 
 const dummies = (w: World, opts: WorldOpts) => {
@@ -88,6 +90,7 @@ const LANES: EnemyRules = {
 const newBattery = (): Battery => ({
   drive: new Int8Array(MAX_SEATS).fill(-1), homeX: new Float64Array(MAX_SEATS), homeY: new Float64Array(MAX_SEATS),
   lane: new Int8Array(MAX_BODIES).fill(-1), flow: new Float64Array([1]), wellT: new Int32Array(3),
+  outT: new Int32Array(1), lieT: new Int32Array(MAX_SEATS), ...newRally(),
 });
 
 /** The battery: drive a defence from its possession circle, the well that feeds them (battery.ts, battery-waves.ts). */
@@ -100,6 +103,7 @@ const BATTERY_MODE: Mode = {
   setup: (w, opts) => { dummies(w, opts); raiseDefenceLine(w); },
   press: (w, inputs) => { batteryPress(w, inputs); repairPress(w, inputs); },
   director: (w) => tickBatteryWaves(w),
+  sheltered: fightOver,
   // a defence's pool is Fire only; your own is the Life you brought from the infirmary, and once the well has infused
   // you, a little Fire too
   runeMax: (w, i, id) => (w.battery!.drive[i] >= 0 ? (id === EL.fire ? RUNES.max.fire : 0)
@@ -135,18 +139,20 @@ const YARD_MODE: Mode = {
 };
 
 /**
- * The practice drum in grey (drum.ts): the opening's rules (Sigil's weapon casts only) on the practice ground, played
- * through calm, wild and stopped, then over again.
+ * The practice drum in grey (drum.ts) and the sergeant's bout (bout.ts): the opening's rules (Sigil's weapon casts only)
+ * on the practice ground, played through the straw, the bout, wild and stopped, then over again.
  */
 const DRUM_MODE: Mode = {
   id: 'drum',
   campaign: true,
-  state: (w) => { w.drum = newDrum(); unlock(w, EL.sigil, ROUTE.sigil); },
-  setup: (w) => layDrum(w),
-  director: (w) => tickDrum(w),
-  late: (w) => lateDrum(w),
-  struck: drumStruck,
-  pools: (w) => [w.drum!],
+  state: (w) => { w.drum = newDrum(); w.bout = newBout(); unlock(w, EL.sigil, ROUTE.sigil); },
+  setup: (w) => { layDrum(w); layBout(w); },
+  press: boutPress,
+  director: (w) => { tickBout(w); tickDrum(w); tickOrderly(w); },
+  late: (w) => lateOrderly(w),
+  slack: drumSlack,
+  struck: (w, src, t, o) => boutStruck(w, src, t, o) ?? drumStruck(w, src, t, o),
+  pools: (w) => [w.drum!, w.bout!],
 };
 
 /** The courtyard: the academy's central court and the opening's hub; for now only its gates out (court.ts). */
@@ -265,7 +271,7 @@ const OPENING_MODE: Mode = {
       }
     }
   },
-  sheltered: (w, i) => !!w.yard && inYard(w, i),
+  sheltered: (w, i) => (!!w.yard && inYard(w, i)) || fightOver(w),
   // a defence's pool is Fire only, filling as fast as the well still gives; your own are the party's
   runeMax: (w, i, id) => (w.battery && w.battery.drive[i] >= 0 ? (id === EL.fire ? RUNES.max.fire : 0) : w.party!.pools[id - 1]),
   regen: (w, i) => (w.battery && i >= 0 && i < MAX_SEATS && w.battery.drive[i] >= 0 ? RUNES.regen * w.battery.flow[0] : undefined),

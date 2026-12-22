@@ -8,7 +8,7 @@
  * the beam's line arrives, as on the body.
  * why: code/2026-12-14-beam-status-wait
  */
-import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, ORDER, ORDER_NAME, PERKS, STATUS, T, lostInSteam, steamAbout, workAdd, type World } from '@wizard-sim/sim';
+import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, ORDER, ORDER_NAME, PERKS, STATUS, T, lostInSteam, rallyOf, steamAbout, workAdd, type World } from '@wizard-sim/sim';
 import { optOn } from '../dev-options';
 import * as X from '../art/px';
 import { clamp, easeOut, rand } from '../art/util';
@@ -59,7 +59,7 @@ export class HudMarks {
   reset(): void { this.pops.length = 0; }
 
   draw(c: X.Ctx, w: World, v: MarkView, t: number, ct: number): void {
-    if (w.run) this.rallies(c, w, v, ct);
+    if (rallyOf(w)) this.rallies(c, w, v, ct);
     this.bars(c, w, v);
     this.lost(c, w, v, ct);
     this.drawPops(c, w, v, t);
@@ -135,11 +135,11 @@ export class HudMarks {
   }
 
   /**
-   * Survive's Rally: a downed wizard lies in a faint dashed green ring the size of the rally range; while someone rallies
+   * Rally (Survive, the battery's fight): a downed wizard lies in a faint dashed green ring the size of the rally range; while someone rallies
    * them a ring outside the body fills clockwise in the rescuer's colour, and RALLY floats over them.
    */
   private rallies(c: X.Ctx, w: World, v: MarkView, ct: number): void {
-    const r = w.run!, b = w.bodies, TAU = Math.PI * 2;
+    const r = rallyOf(w)!, b = w.bodies, TAU = Math.PI * 2;
     for (let d = 0; d < MAX_SEATS; d++) {
       if (b.kind[d] !== KIND.wizard || !b.downed[d]) continue;
       const [sx, sy] = v.at(d), o = v.toHud(sx, sy, 0);

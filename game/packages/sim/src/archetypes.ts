@@ -61,6 +61,8 @@ export const ARCHETYPES: readonly Archetype[] = [
   // The practice drum's (drum.ts): its own brass body, solid and never hurt, and the straw goblins hanging from its arms.
   { id: 'drum', name: 'Practice drum', question: 'Can you crack it?', radius: 1, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true },
   { id: 'hung', name: 'Hung straw', question: 'Both at once?', radius: 0.3, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, hung: true },
+  // The sergeant (bout.ts moves and swings her herself; nothing moves or hurts her).
+  { id: 'sergeant', name: 'Sergeant', question: 'Can you hop, then hit hard?', radius: 0.7, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true },
 ];
 
-export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12 } as const;
+export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13 } as const;

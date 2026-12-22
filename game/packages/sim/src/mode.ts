@@ -92,6 +92,8 @@ export interface Mode {
    * small push. Undefined: the blow lands as usual.
    */
   struck?(w: World, src: number, t: number, o: Blow): 'skip' | 'nudge' | undefined;
+  /** u past its reach that a blow still meets body t (the drum's straw). */
+  slack?(w: World, t: number, o: Blow): number;
   /** The mode's rules for enemies. */
   readonly enemies?: EnemyRules;
   /** A campaign area: its world has a party (world.ts Party), carried in from the last area and out to the next. */
@@ -111,7 +113,7 @@ export interface Mode {
   director(w: World): void;
   /** Last in a step, so it sees every event of the tick. */
   late?(w: World): void;
-  /** Wizard i can't be downed here even while an encounter runs (the yard, in the one world). */
+  /** Wizard i can't stay down here even while an encounter runs, and gets straight back up (the yard, in the one world; the battery once its fight is over). */
   sheltered?(w: World, i: number): boolean;
   /** Seat i's most runes of element id (never Ice, which has no pool). Default: the config's. */
   runeMax?(w: World, i: number, id: number): number;

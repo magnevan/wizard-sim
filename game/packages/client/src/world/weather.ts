@@ -20,13 +20,16 @@ export const WIND_TIME = { value: 0 };
 /** The clouds' clock (s). */
 export const CLOUD_TIME = { value: 0 };
 
+/** While held, the wind's clock stands: everything that sways hangs still. */
+export const WIND = { held: false };
+
 let last: number | null = null;
 /** Advance the wind's and the clouds' clocks to scene time t (s), each at its own speed. */
 export function advanceWeather(t: number) {
   const dt = last === null || t < last ? null : t - last;
   last = t;
   if (dt === null) { WIND_TIME.value = t * WEATHER.windSpeed.value; CLOUD_TIME.value = t * WEATHER.cloudSpeed.value; return; }
-  WIND_TIME.value += dt * WEATHER.windSpeed.value;
+  if (!WIND.held) WIND_TIME.value += dt * WEATHER.windSpeed.value;
   CLOUD_TIME.value += dt * WEATHER.cloudSpeed.value;
 }
 

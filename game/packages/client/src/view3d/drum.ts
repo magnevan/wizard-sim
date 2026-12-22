@@ -11,7 +11,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { DA, DRUM, DRUM_PHASE, DS, N_STRAW, STRAW_OUT, drumAt, practiceDrum, safeRadius, type World } from '@wizard-sim/sim';
+import { DA, DRUM, DRUM_PHASE, DS, N_STRAW, STRAW_OUT, drumAt, practiceDrum, safeRadius, type World, SILENCE, T } from '@wizard-sim/sim';
 import { drillModels } from './yard-models';
 
 /** Heights (u): the drum's top (its model's, drill_props.py DRUM_H), and the arms, over everyone's heads. */
@@ -26,6 +26,24 @@ const LINK = 0.17, LINKS = 26;
 const STRAW_TONE = 0.8;
 /** How bright the windows are while the drum is calm. */
 const CALM_GLOW = 0.35;
+/** s the dead drum's light takes to gutter out, and its level over that (0..1): down, up once, gone. */
+const GUTTER_S = 0.45;
+const gutter = (u: number): number => (u < 0.35 ? 0.55 - 1.4 * u : u < 0.6 ? 0.06 + 3.6 * (u - 0.35) : 0.96 * (1 - (u - 0.6) / 0.4));
+
+/** Lets `dead` (0..1) take the colour out of a material's lit windows, those its emissive map marks. */
+function darkenable(m: THREE.MeshStandardMaterial, dead: { value: number }): void {
+  if (m.userData.darkenable) { (m.userData.darkenable as { dead: { value: number } }).dead = dead; return; }
+  const box = (m.userData.darkenable = { dead });
+  const before = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+  m.onBeforeCompile = (s, r) => {
+    before.call(m, s, r);
+    s.uniforms.uDead = box.dead;
+    s.fragmentShader = 'uniform float uDead;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n  diffuseColor.rgb *= 1.0 - 0.95 * uDead * step(0.05, dot(texture2D(emissiveMap, vEmissiveMapUv).rgb, vec3(0.333)));');
+  };
+  m.customProgramCacheKey = () => `${key()}|darkenable`;
+  m.needsUpdate = true;
+}
 const BURST_S = 0.45;
 const SAFE_COL = 0x4aa8ff, SAFE_DASHES = 28;
 
@@ -42,6 +60,7 @@ export class DrumView {
   private ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   private safe = new THREE.Group();
   private wave: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
+  private readonly dead = { value: 0 };
   private glow = new THREE.PointLight(0x9a5cff, 0, 14, 1.5);
   /** Eased per arm (0 up, 1 folded) and per goblin (0 up, 1 knocked flat). */
   private fold = [0, 0, 0, 0];
@@ -105,6 +124,7 @@ export class DrumView {
     if (!m || this.straw) return;
     this.windows = m.drum.material;
     this.windows.emissiveIntensity = CALM_GLOW;
+    darkenable(this.windows, this.dead);
     m.straw.material.color.setScalar(STRAW_TONE);
     this.drum.add(shadowed(new THREE.Mesh(m.drum.geometry, m.drum.material)));
     this.straw = shadowed(new THREE.InstancedMesh(m.straw.geometry, m.straw.material, N_STRAW));
@@ -175,7 +195,10 @@ export class DrumView {
     // violet: a little once it is loose, more with each crack; a fast pulse and a shake while it shudders
     const cracked = st[DS.need] ? Math.min(1, st[DS.cracks] / st[DS.need]) : 0;
     const shudder = st[DS.shudder] > 0;
-    const violet = phase === DRUM_PHASE.done ? Math.max(0, 1 - st[DS.t] / 90) : loose ? 0.12 + 0.75 * cracked : 0;
+    // in the yard of the world the dead drum's light holds until the armillary's silence, gutters once in it and is out for good
+    const after = st[DS.t] / T(1) - SILENCE.at, dying = done && !practiceDrum(w);
+    this.dead.value = dying && after >= GUTTER_S ? 1 : 0;
+    const violet = dying ? (after < 0 ? 0.55 : after < GUTTER_S ? gutter(after / GUTTER_S) : 0) : phase === DRUM_PHASE.done ? Math.max(0, 1 - st[DS.t] / 90) : loose ? 0.12 + 0.75 * cracked : 0;
     if (this.windows) this.windows.emissiveIntensity = (done ? 0 : CALM_GLOW) + 1.8 * violet + (shudder ? 0.5 + 0.5 * Math.sin(t * 50) : 0);
     this.glow.intensity = 6 * violet + (shudder ? 8 : 0);
     this.drum.position.set(shudder ? Math.sin(t * 90) * 0.09 : 0, 0, shudder ? Math.cos(t * 77) * 0.09 : 0);

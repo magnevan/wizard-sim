@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { KIND, MAX_BODIES, MAX_SEATS, type RoomDef, yardNear, type World, wellFree, markerOf, silence } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, type RoomDef, yardNear, type World, wellFree, markerOf, silence, silenceClock, SILENCE } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -31,6 +31,7 @@ import { TeachView } from './teaching';
 import { BatteryView } from './battery';
 import { folkBeat, Townsfolk } from './townsfolk';
 import { setStreetLamps } from '../world/kit-lights';
+import { WIND } from '../world/weather';
 import { Camera3D } from './camera3d';
 import { Lookout } from './lookout';
 import { BatteryLead } from './battery-lead';
@@ -61,6 +62,9 @@ export interface View3DOptions {
 }
 
 let glow: THREE.CanvasTexture | null = null;
+/** s a staff tip's flare takes to die as the silence starts, and to fade again when it comes back. */
+const TIP_GUTTER_S = 0.3, TIP_BACK_S = 0.5;
+
 /** A soft round glow (white, fading out), for a lit lamp's head. */
 function glowTex(): THREE.CanvasTexture {
   if (glow) return glow;
@@ -119,6 +123,8 @@ export class View3D implements GameView {
   /** The armillary's silence: whether the lamps are out for it, and until when (s) the soldiers look its way. */
   private lampsOut = false;
   private watchUntil = 0;
+  /** A flare on each staff's tip that gutters as the silence starts and comes back as it ends. */
+  private tips: THREE.Sprite[] = [];
   /** The light each wizard carries at night, one a seat (in the scene only while the mood has one). */
   private carry: THREE.PointLight[] = [];
   private shadowAsk = 4096;
@@ -229,11 +235,33 @@ export class View3D implements GameView {
     if (out !== this.lampsOut) {
       this.lampsOut = out;
       setStreetLamps(!out);
+      WIND.held = out;
       this.lampGlow.visible = !out;
       MOOD_U.mdLampOn.value = out ? 0 : this.mood.lamps * MOOD.lampK;
     }
+    this.flareTips(silenceClock(w));
     const m = now < this.watchUntil ? markerOf(w.def, 'court--armillary') : undefined;
     return m && ground(m.x, m.y);
+  }
+
+  /** `s`: since the silence began (sim silenceClock). */
+  private flareTips(s: number | null): void {
+    const out = s !== null && s >= 0 && s < TIP_GUTTER_S, back = s !== null && s >= SILENCE.for && s < SILENCE.for + TIP_BACK_S;
+    if (!out && !back) { for (const t of this.tips) t.visible = false; return; }
+    const level = out ? (1 - s! / TIP_GUTTER_S) * (Math.sin(s! * 70) > -0.3 ? 1 : 0.3) : 1 - (s! - SILENCE.for) / TIP_BACK_S;
+    for (let i = 0; i < MAX_SEATS; i++) {
+      const at = this.bodies.staffTip(i);
+      let t = this.tips[i];
+      if (!at) { if (t) t.visible = false; continue; }
+      if (!t) {
+        t = this.tips[i] = tag(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xbfa8ff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })), 'effects');
+        this.scene.add(t);
+      }
+      t.visible = true;
+      t.position.copy(at);
+      t.scale.setScalar(2.2);
+      t.material.opacity = level;
+    }
   }
 
   /** The colour grade: ?grade= when set (0 off), else the mood's own (Mood.grade; the opening's golden takes 3). */

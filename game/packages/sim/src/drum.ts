@@ -115,11 +115,17 @@ export const drumOver = (w: World): boolean =>
 
 /** The armillary's silence, heard from the yard: `at` s after a drum someone played stops, `for` s long. */
 export const SILENCE = { at: 1, for: 1 } as const;
+/** s since the silence began (negative: still to come), null with no drum that was played to a stop. */
+export function silenceClock(w: World): number | null {
+  const st = w.drum?.state;
+  if (!st || practiceDrum(w) || st[DS.phase] !== DRUM_PHASE.done || !st[DS.entered]) return null;
+  return (st[DS.t] - T(SILENCE.at)) / T(1);
+}
+
 /** 0 before the silence (or with no drum that was played to a stop), 1 during it, 2 ever after. Read by sound and view only. */
 export function silence(w: World): 0 | 1 | 2 {
-  const st = w.drum?.state;
-  if (!st || practiceDrum(w) || st[DS.phase] !== DRUM_PHASE.done || !st[DS.entered] || st[DS.t] < T(SILENCE.at)) return 0;
-  return st[DS.t] < T(SILENCE.at + SILENCE.for) ? 1 : 2;
+  const s = silenceClock(w);
+  return s === null || s < 0 ? 0 : s < SILENCE.for ? 1 : 2;
 }
 
 /** Where straw k hangs with the arms at `angle`: arm k / 2 (a quarter turn apart), one each side of its end. */

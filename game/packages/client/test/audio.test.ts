@@ -11,7 +11,7 @@ import { BUILT_IN_KITS, FIRE_KIT, useKit, layersOf, type Kit } from '../src/audi
 import { LAB_ONLY, SYNTH_IDS, SYNTH_LOOPS, renderSynth } from '../src/audio/synth';
 import { ENVS, LOOP_GRACE, Limiter, LoopTable, OPEN_HZ, envOfRoom, impulse, jitter, occlusion, pick, placeOf, runeMod, seeded, wallsBetween, type EnvName, type Listener, type WallSet } from '../src/audio/variation';
 import { SoundDirector, type SoundSink } from '../src/audio/director';
-import { EV, NO_INPUT, PHASE, createWorld, devWavesFromStart, step, type SimEvent, type World } from '@wizard-sim/sim';
+import { EV, HIT_KIND, NO_INPUT, PHASE, createWorld, devWavesFromStart, step, type SimEvent, type World } from '@wizard-sim/sim';
 import { LoopbackHub, RollbackSession } from '@wizard-sim/net';
 import { demoInput, parseDemo } from '../src/demo';
 
@@ -295,10 +295,10 @@ describe('recipes', () => {
       for (const p of [drawn, flame, composeMove('strike', 'sigil', r), composeHit('sigil', 8, r, true, true), composeHit('fire', 20, r, true, true)]) expect(clipsOf(p).filter((c) => bell.test(c)), p.name).toEqual([]);
       expect(clipsOf(composeHit('sigil', 8, r, true, true))[0]).toMatch(/^sword-hit-/);
     }
-    // the whole path, from the sim's events: conjure the blade beside a dummy, then a Strike at it
+    // the whole path, from the sim's events: conjure the blade beside a dummy, then a Strike at it, while a partner's beam is the last thing to touch it
     const w = createWorld(7, 1), sink = new FakeSink(), dir = new SoundDirector(sink, seeded(5)), d = parseDemo('sigil/weapon;strike')!;
     w.bodies.x[0] = 0; w.bodies.y[0] = -3.8;
-    for (let t = 0; t < 340; t++) { step(w, [demoInput(w, t, 0, d)]); dir.afterStep(w, () => true); dir.frame(w, ear, t / 60); }
+    for (let t = 0; t < 340; t++) { step(w, [demoInput(w, t, 0, d)]); w.bodies.lastKind.fill(HIT_KIND.channel); dir.afterStep(w, () => true); dir.frame(w, ear, t / 60); }
     const clips = sink.plays.filter((p) => !p.name.startsWith('queue')).flatMap(clipsOf);
     expect(clips).toContain('sword-draw');
     expect(clips.some((c) => c.startsWith('sword-hit-')), 'a landed Strike cuts').toBe(true);

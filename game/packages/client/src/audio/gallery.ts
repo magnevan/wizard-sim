@@ -70,7 +70,7 @@ const SHAPE_BLURB: Record<typeof SHAPE_NAMES[number], string> = {
   nova: 'Everything at once, with a thump and a long falling tail.',
   place: 'A rising breath, then it lands over there and settles.',
   wall: 'Grinds up out of the floor and thuds into place.',
-  conjure: 'A blade drawn from nowhere, with a glint.',
+  conjure: 'A blade drawn from its scabbard.',
   self: 'Drawn in toward you, rising, then held for a moment.',
 };
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);

@@ -143,6 +143,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [The grey flame room burns passive bodies that only Fire touches](code/2026-12-22-flame-grey.md)
 - 2026-12-22 · [The returning glass is one growing wall, placed by the repair's clock](code/2026-12-22-glass-returns.md)
 - 2026-12-22 · [The lawn ambush is its own state beside the battery's fight, and starts just off screen](code/2026-12-22-lawn-ambush.md)
+- 2026-12-22 · [A spoken line comes from a speaker with a place, heard only near them](code/2026-12-22-lines-come-from-speakers.md)
 - 2026-12-22 · [The hurt at the well are ally bodies whose state is kept by name, not by body](code/2026-12-22-patients-in-the-sim.md)
 - 2026-12-22 · [Rally is one module, and its state sits in the mode's own pool](code/2026-12-22-rally-shared.md)
 - 2026-12-22 · [The gate's people are allies with a post; the sergeant is moved by hand](code/2026-12-22-sergeant-at-the-gate.md)

@@ -217,6 +217,12 @@ export class Bodies3D {
     return held && sh?.holder.visible && held.name !== 'staff' ? held.node.getWorldPosition(new THREE.Vector3()) : null;
   }
 
+  /** A bone of body i's model, by name, in scene space, after update(). */
+  boneAt(i: number, name: string): THREE.Vector3 | null {
+    const sh = this.shown[i];
+    return (sh?.holder.visible && sh.inst?.root.getObjectByName(name)?.getWorldPosition(new THREE.Vector3())) || null;
+  }
+
   staffTip(i: number): THREE.Vector3 | null {
     const sh = this.shown[i], prop = sh?.inst?.carriers.find(c => c.name === 'staff' && c.node.visible);
     return sh?.holder.visible && prop?.tip ? prop.node.localToWorld(prop.tip.clone()) : null;

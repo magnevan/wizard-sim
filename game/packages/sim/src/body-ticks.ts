@@ -7,10 +7,10 @@ import { len } from './geom';
 import { collideWalls } from './walls';
 import { ARCHETYPES } from './archetypes';
 import { phased } from './guards';
-import { EV, KIND, MAX_SEATS, WARD, alive, type World } from './world';
+import { EV, KIND, MAX_SEATS, WARD, alive, isApart, type World } from './world';
 
-/** Bodies nothing moves: the Sanctum's dummies, and rooted archetypes (brambles, vine knots). */
-export const fixedBody = (w: World, i: number): boolean => possessed(w, i) || w.bodies.kind[i] === KIND.dummy || (w.bodies.kind[i] === KIND.enemy && !!ARCHETYPES[w.bodies.arch[i]].rooted);
+/** Bodies nothing moves: the Sanctum's dummies, and rooted archetypes (brambles, vine knots), and whoever is apart. */
+export const fixedBody = (w: World, i: number): boolean => possessed(w, i) || w.bodies.kind[i] === KIND.dummy || (w.bodies.kind[i] === KIND.enemy && !!ARCHETYPES[w.bodies.arch[i]].rooted) || isApart(w, i);
 
 /** Bodies that hang clear of everyone (the drum's straw): nothing bumps into them. */
 const hung = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && !!ARCHETYPES[w.bodies.arch[i]].hung;

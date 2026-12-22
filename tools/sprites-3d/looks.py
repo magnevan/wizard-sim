@@ -50,6 +50,8 @@ LOOKS = {
     },
     'young-soldier': {
         'bench': {'paint': {'hair': (34, 28, 30), 'skin': DARK, 'vest': (74, 84, 112)}, 'wraps': [('RightLeg', 0.0, 0.5), ('brow', 0.38, 0.52)], 'shapes': ['crop'], 'build': (1, 1)},
+        # the guard who minds the goblin tied up at the main gate (sim captive.ts): one of the yard's, his head well wrapped
+        'gate': {'paint': {'hair': (46, 34, 28), 'skin': TAN, 'vest': (134, 74, 42)}, 'wraps': [('brow', 0.33, 0.56)], 'shapes': [], 'build': (1.08, 1.02)},
         'joss': {'paint': {}, 'wraps': [('RightForeArm', 0.1, 0.95), ('brow', 0.38, 0.52)], 'shapes': [], 'build': (0.97, 0.97)},
         # the young guard who leads the way (sim guide.ts): the academy's blue tabard with its gold star, to be found at a glance
         'guard': {'paint': {'vest': (38, 82, 190), 'cream': (244, 238, 220)}, 'star': (240, 190, 60), 'shapes': [], 'build': (1.1, 1.1)},

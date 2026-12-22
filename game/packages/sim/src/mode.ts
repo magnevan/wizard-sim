@@ -113,6 +113,8 @@ export interface Mode {
    * Locked by default; the practice rooms and Survive offer it, and a campaign grants it later. why: code/2026-12-21-spell-pass-d
    */
   readonly shaping?: boolean;
+  /** Shield only plants panes here: its other casts (Blink, wards, guards, rings) stay closed (cast.ts). */
+  readonly panesOnly?: boolean;
   /** Makes the mode's state pools on a new world, before any seat joins (a joining seat reads runeMax). */
   state?(w: World, opts: WorldOpts): void;
   /** Lays the room out once the seats are in: the encounter's first phase, dummies, fixtures. */

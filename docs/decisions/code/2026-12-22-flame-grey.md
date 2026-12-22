@@ -5,6 +5,8 @@ topic: Sim and determinism
 ---
 # The grey flame room burns passive bodies that only Fire touches
 
+**Since then:** the room plays the whole shield fight, with one heap (a log cart) and no brute ([its volleys](2026-12-22-flame-volleys.md)). What is below on bodies, glass and stampers still holds; the numbers for two heaps and the brute don't.
+
 **Context.** `#flame` is a throwaway test of one idea from the flow proposal (the flow after the yard, its ward line section, being proposed by the opening lead): guarding a fire, then guarding it from behind your own glass. The user has not picked that fight yet.
 
 **Decision.** A heap is four passive bodies (archetype `heap`: rooted, clear of other bodies, `onlyFire`), so every spell that carries Fire lights or feeds it through the existing hit code and a blade does nothing. The closed glass is three barrier walls owned by the terrain. Goblins hold their spot on the heap through the mode's `holdAt`. Everything is in `sim/src/flame.ts` and `World.flame`; the map is a kit scene of its own, so nothing of the opening changes.

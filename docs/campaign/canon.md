@@ -13,6 +13,8 @@ The academy's failing shield has already let attackers through, wounding the gua
 
 When the wizards steady the battery's well, the shield comes back and runs west until it jams on tree trunks the goblins shoved across its line. That is why they go west. ([Record](../decisions/design/2026-12-22-mend-hold-advance.md).)
 
+At the ward line each stretch of wall has its own small well under a pylon. Goblins pull that pylon out of true, and once you mend it they jam the wall with a log cart. The guards keep a strip of grass cleared along the wall, with a log road out through it. Small burning creatures get in through the gap, and Fire doesn't hurt them. The academy's water has stopped. The emergency is not even half over when the wall shuts. ([Record](../decisions/design/2026-12-22-shield-fight.md).)
+
 ### Tone and shape
 
 - Classic fantasy with a light touch: warmth and the odd dry joke, not slapstick. Friendly fire makes its own comedy. (`vision.md` pillar 5; "Your Go" rejected as "too goofy and slapstick".)

@@ -545,6 +545,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       s.bufCast[i] = 0; s.bufTicks[i] = 0;
       // weapons only: any other cast with Sigil in it stays closed, and the queue stays
       if (queued.counts[EL.sigil - 1] && queued.shape !== 'weapon' && sigilWeaponsOnly(w, i)) { w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: EL.sigil, text: 'locked' }); break; }
+      if (w.mode.panesOnly && queued.counts[EL.shield - 1] && queued.shape !== 'arcwall' && queued.shape !== 'drawnwall') { w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: EL.shield, text: 'locked' }); break; }
       if (!stylePays(w, i, queued)) { w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form }); break; } // dry: the queue stays, as with no spell
       startCast(w, i, c);
       // Instant spells (Blink) go off this very tick.

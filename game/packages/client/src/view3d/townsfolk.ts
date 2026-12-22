@@ -21,9 +21,10 @@ import { DRUM_PHASE, DS, type World } from '@wizard-sim/sim';
  * right, `up` u over the ground (a cot's canvas), turned `turn` radians from the piece's front (clockwise on screen).
  * `move` is a clip of the model's; `hold` stops it at that time (a still pose), `from` starts its loop that far in, `rest`
  * waits that long (s) on its last pose before it goes again. `props` are the held things shown (all of them if not given).
+ * `moveFree` is the clip once the infirmary's well is free.
  * `loose` and `over` are what changes while the yard's drum is loose and after it: they step or walk there.
  */
-interface Person { slug: string; at: string; move: string; along?: number; side?: number; up?: number; turn?: number; hold?: number; from?: number; rest?: number; props?: string[]; loose?: Change; over?: Change }
+interface Person { slug: string; at: string; move: string; moveFree?: string; along?: number; side?: number; up?: number; turn?: number; hold?: number; from?: number; rest?: number; props?: string[]; loose?: Change; over?: Change }
 type Change = Partial<Pick<Person, 'at' | 'move' | 'along' | 'side' | 'up' | 'turn' | 'hold' | 'rest' | 'props'>>;
 
 /** u from the ground to a cot's canvas, where a lying body's back is. */
@@ -57,8 +58,9 @@ const FOLK: Record<string, Person[]> = {
     { slug: 'nurse', at: 'cot-e1-2', move: 'look', along: 3, turn: Math.PI, from: 4 },
     // the groundskeeper weeding the near field
     { slug: 'groundskeeper', at: 'field-5', move: 'weed', along: 4.2, turn: Math.PI },
-    // the guard at the road out, on the paving's edge by the last lamp, facing back along the road
-    { slug: 'guard', at: 'road-lamp-4', move: 'wave', along: 1.6, turn: Math.PI / 2, from: 1 },
+    // the guard at the road out, on the paving's edge by the last lamp, facing back along the road: he stands until the
+    // well is free, then waves you on (infirmary-text.ts has what he says)
+    { slug: 'guard', at: 'road-lamp-4', move: 'idle', moveFree: 'wave', along: 1.6, turn: Math.PI / 2, from: 1 },
   ],
 };
 // the one world has the infirmary's scene set into it, its pieces named `infirmary.<src>` (tools/kit/compose.py)
@@ -140,7 +142,7 @@ export class Townsfolk {
    * has. Those out of reach leave the scene, so a place across the map costs nothing, and
    * are where they belong when they come back into it. `at` is what the camera looks at.
    */
-  update(now: number, at: { x: number; z: number }, viewH: number, beat: Beat): void {
+  update(now: number, at: { x: number; z: number }, viewH: number, beat: Beat, wellFreed: boolean): void {
     const dt = Math.min(0.1, Math.max(0, now - this.last));
     this.last = now;
     const reach2 = (REACH * viewH) ** 2, near = (x: number, z: number) => (x - at.x) ** 2 + (z - at.z) ** 2 < reach2;
@@ -172,7 +174,7 @@ export class Townsfolk {
         const sx = dx + fx * s.seat, sz = dz + fz * s.seat, d = Math.hypot(sx, sz);
         if (d > 0.02) { dx = sx; dz = sz; left = d; } else { s.seat = 0; s.step = s.back = true; }
       }
-      let move = p.move, t: number, face = to.face;
+      let move = (wellFreed && p.moveFree) || p.move, t: number, face = to.face;
       if (left > 0.02) {   // on the way there, with what they held
         const go = Math.min(left, WALK * dt), c = m.meta.clips.walk;
         at.x += (dx / left) * go; at.z += (dz / left) * go;

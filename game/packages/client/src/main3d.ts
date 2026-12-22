@@ -32,6 +32,7 @@ import { NetPlay } from './net/netplay';
 import { EscMenu, type Setting } from './menu';
 import { missingText, type AudioEngine } from './audio/engine';
 import { GameAudio, loadVolumes, volumeSettings } from './audio/game-audio';
+import { startAmbienceTrial } from './audio/ambience-trial';
 import { setInfusionTakes } from './audio/recipes';
 import { MENU_SECTIONS, onOption, opt, optNum, optOn, seedOpt, setOpt } from './dev-options';
 import { fromLocation, hashFor, scenarioById, scenarioForKey, scenarioOfRoom, worldFor, type Scenario } from './scenarios';
@@ -117,6 +118,7 @@ async function boot(): Promise<void> {
   if (onlySeat !== null && onlySeat !== '') { const k = Number(onlySeat); view.isLocal = (s) => s === k; }
   const audio = !optOn('sound') || headless ? null : new GameAudio(loadVolumes(), true);
   view.sound = audio?.director ?? null;
+  if (audio) startAmbienceTrial();
   // the infusion's generated takes, on the dev server only (audio/infusion-clips.ts)
   if (import.meta.env.DEV && audio) void import('./audio/infusion-clips').then((m) => m.loadInfusionClips(audio));
   setInfusionTakes(opt('infusionTakes'));

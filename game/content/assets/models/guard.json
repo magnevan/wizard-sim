@@ -35,6 +35,10 @@
   "hurt": {
    "source": "Hit_Reaction",
    "duration": 1.6333
+  },
+  "rise": {
+   "source": "fall_arise",
+   "duration": 1.8333
   }
  },
  "attacks": [

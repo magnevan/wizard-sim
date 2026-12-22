@@ -26,6 +26,8 @@ import {
 } from './recipes';
 import { overload } from '../art/power-down';
 import { INF } from '../infusion-beats';
+import { ambienceAt } from './ambience';
+import { ambienceMood, ambienceSet } from './ambience-trial';
 import { LoopTable, Limiter, crosses, envOfRoom, jitter, placeOf, type EnvName, type GroupRule, type Listener, type Place, type Rand } from './variation';
 
 /** How many of the room's own rock walls lie on the line from the ears to a source. */
@@ -47,6 +49,8 @@ export interface SoundSink {
   place(key: string, place: Place, gain: number): void;
   stop(key: string): void;
   setEnv(env: EnvName): void;
+  /** The background's layers and their levels (ambience.ts); one left out fades away. */
+  ambience(levels: ReadonlyMap<string, number>): void;
 }
 
 /** Roughly how long each group's sounds ring, s, for the limiter's count of what's still sounding. */
@@ -80,6 +84,9 @@ const LATE_MAX_TICKS = 75;
 const STRIDE = 1.7;
 /** At most this many sustained sounds at once, nearest first. */
 const MAX_LOOPS = 10;
+/** Frames between looks at where you are, for the background: it moves slowly. */
+const AMBIENCE_FRAMES = 12;
+const SILENT: ReadonlyMap<string, number> = new Map();
 /** The sim has stood still this long (s): a pause or a stalled link. Sustained sounds fade until it moves. */
 const STILL_S = 0.2;
 
@@ -468,6 +475,11 @@ export class SoundDirector {
     this.frames++;
     const env = envOfRoom(w.def.id);
     if (env !== this.env) { this.env = env; this.sink.setEnv(env); }
+    // a pause leaves it playing: the place is still there behind the menu
+    if (this.frames % AMBIENCE_FRAMES === 1) {
+      const set = ambienceSet();
+      this.sink.ambience(set ? ambienceAt(w, l.earX, l.earY, set, ambienceMood()) : SILENT);
+    }
     this.limiter.frame();
     // the room's own rock, as near the line as it is, counts as well as the walls that come and go
     const placeAt = (x: number, y: number): Place => placeOf(x, y, l, w.walls, terrainBetween(w.terrain, l.earX, l.earY, x, y));

@@ -13,7 +13,7 @@ How long one takes was measured with Direct3D's own compiler (`d3dcompiler_47.dl
 - The lights are on the bake's layer too (`GroundCache.seeLights`, run by `View3D.setMood`, and again on each frame before a warm-up), so the bake draws with the program the floor is drawn with.
 - A laid floor's place in `STONE_MATS` and whether its joints are light are uniforms (`stMat`, `stLJ`), and its program key is its code, hashed (`stoneKey`). The short materials that read the cache are keyed only by what they use.
 - Nothing is baked or drawn while a scene loads or its programs compile (`View3D.held`), so the warm-up compiles the floors side by side first.
-- What the warm-up moves on from ([warm stall](2026-12-20-warm-stall.md)) is seen through one program a task (`finish` in `view3d/fx/stage.ts`), still behind the loading screen, not left for its first draw.
+- What the warm-up moves on from ([warm stall](2026-12-20-warm-stall.md)) is seen through behind the loading screen, not left for its first draw (how: [shader wait](2026-12-22-shader-wait.md)).
 - `sweepHaze` takes everything but the world out of the haze before the warm-up. The sweep ran every 15 frames, so the battery's materials were compiled with fog, and again without it when they first came into view (the 1 to 7 s freezes east of the bridge).
 
 **Why.** The opening's floors went from 31 programs built by the first view to 13, and from 137 s to 48 s of compile work by the measure above (summed; the browser runs several at once). On a walk from sim x 140 to 200 across the bridge in headless Chrome, main built 15 programs after loading, two of them ground; now one small one (12 KB). The baked ground's pixels at eight spots of the opening are the same as before to within one step of 255.

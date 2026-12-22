@@ -15,19 +15,20 @@ import { SoundDirector, type SoundSink } from './director';
 import { LAB_ONLY, SYNTH_IDS } from './synth';
 import type { Plan } from './recipes';
 import type { EnvName, Place } from './variation';
+import { layerOf } from './ambience';
 import { opt } from '../dev-options';
 
 const KEY = 'wizard-sim-volumes';
 export const VOLUME_STEP = 0.1;
 /** How long after boot to start preparing: the page's first frames come first. */
 const PREPARE_DELAY_MS = 250;
-export const DEFAULT_VOLUMES: Volumes = { master: 0.8, effects: 0.9, music: 0.7 };
+export const DEFAULT_VOLUMES: Volumes = { master: 0.8, effects: 0.9, music: 0.7, ambience: 0.8 };
 
-/** The saved volumes, with ?vol-master= (and vol-effects, vol-music) over them. */
+/** The saved volumes, with ?vol-master= (and vol-effects, vol-music, vol-ambience) over them. */
 export function loadVolumes(): Volumes {
   const v = { ...DEFAULT_VOLUMES };
   try { Object.assign(v, JSON.parse(localStorage.getItem(KEY) ?? '{}')); } catch { /* blocked, or nothing saved */ }
-  for (const k of ['master', 'effects', 'music'] as const) {
+  for (const k of ['master', 'effects', 'music', 'ambience'] as const) {
     const p = opt(`vol-${k}`);
     if (p !== null && Number.isFinite(Number(p))) v[k] = Number(p);
     v[k] = Math.max(0, Math.min(1, Number(v[k]) || 0));
@@ -51,6 +52,8 @@ export function volumeSettings(audio: GameAudio | null, setParam: (k: `vol-${key
   return [
     row('Master volume', 'Everything you hear.', 'master'),
     row('Effects volume', 'Spells, hits, footsteps and the menu.', 'effects'),
+    // on trial (ambience-trial.ts): no row for something that can't be heard
+    ...(opt('ambience') === null ? [] : [row('Ambience volume', 'The wind, birds and water under each place.', 'ambience')]),
     row('Music volume', 'There is no music yet: this is saved for when there is.', 'music'),
   ];
 }
@@ -111,4 +114,7 @@ export class GameAudio implements SoundSink {
   place(key: string, place: Place, gain: number): void { this.engine?.place(key, place, gain); }
   stop(key: string): void { this.engine?.stop(key); }
   setEnv(env: EnvName): void { this.engine?.setEnv(env); }
+  ambience(levels: ReadonlyMap<string, number>): void {
+    this.engine?.ambience(new Map([...levels].map(([key, gain]) => { const l = layerOf(key); return [key, { url: `${this.baseUrl}ambience/${l.file}.ogg`, rate: l.rate, gain }]; })));
+  }
 }

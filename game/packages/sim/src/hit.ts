@@ -21,6 +21,8 @@ export interface HitOpts {
   heal: boolean;
   scald: boolean;
   freeze: boolean;
+  /** From a conjured weapon: damage by weaponRunes instead of the forms' curves. */
+  arm?: boolean;
   /** Body index of the caster, or -1. */
   source: number;
   /** Direction of travel, for Push. */
@@ -46,6 +48,19 @@ export interface HitOpts {
 }
 
 const c = (els: Uint8Array, at: number, id: number) => els[at * N_EL + id - 1];
+
+/** A weapon's deepest element: the most runes among those that deal damage; the form wins a tie, then the first. */
+export function deepest(els: Uint8Array, at: number, form: number): number {
+  let best = 0, most = 0;
+  for (let id = 1; id <= N_EL; id++) {
+    const n = DAMAGE[elementName(id)] > 0 ? c(els, at, id) : 0;
+    if (n > most || (n > 0 && n === most && id === form)) { best = id; most = n; }
+  }
+  return best;
+}
+
+/** What n runes of an element count for in a weapon's damage (ARMS.deepRune, wideShare). */
+export const weaponRunes = (n: number, deep: boolean): number => (n <= 0 ? 0 : deep ? 1 + ARMS.deepRune * (n - 1) : ARMS.wideShare * n);
 
 /**
  * How the current hit is delivered (HIT_KIND), set by the effect code just before it hits, so a
@@ -148,14 +163,14 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   const ward = tSeat >= 0 && !arcane && !(blowHit && s.ward[tSeat] === WARD.ward && !wardGeneral(w, tSeat)) ? s.ward[tSeat] : WARD.none;
   const general = ward === WARD.ward && wardGeneral(w, tSeat);
   let dmg = 0, absorbed = 0, fireD = 0, allD = 0; // Fire's share and the whole, for the burn pool
-  const form = formOf(els, at);
+  const form = formOf(els, at), deep = o.arm ? deepest(els, at, form) : 0;
   for (let id = 1; id <= N_EL; id++) {
     const n = c(els, at, id);
     // The form element grows on its curve (elements.ts formCurve); a beam's counts once. The rest add a rune's worth each.
     // Earth's steep curve is Rock's alone, the hard-to-land single missile; its quake, geyser and burst hit a crowd, so they grow
     // like the other forms
     const curveForm = form === EL.earth && hitKind !== HIT_KIND.missile ? 0 : form;
-    let d = DAMAGE[elementName(id)] * (id === form && n > 1 ? formCurve(curveForm, n, COMBAT.sprayExp, COMBAT.rockExp, COMBAT.formScaling) : n);
+    let d = DAMAGE[elementName(id)] * (o.arm ? weaponRunes(n, id === deep) : id === form && n > 1 ? formCurve(curveForm, n, COMBAT.sprayExp, COMBAT.rockExp, COMBAT.formScaling) : n);
     if (arch && id === EL.fire && arch.fireMult !== undefined) d *= arch.fireMult;
     if (arch && (id === EL.cold || id === EL.ice) && arch.coldMult !== undefined) d *= arch.coldMult;
     if (arch?.onlyFire && id !== EL.fire) d = 0; // a bramble: only fire hurts it
@@ -182,7 +197,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   const glass = stackOf(w, srcSeat, PU.glass);
   if (glass) dmg *= 1 + PERKS.glassDmg * glass;
   if (o.scald) dmg *= STATUS.steamDamage; // steam stays below Fire: its niche is cover, not damage
-  let phys = 0;
+  let phys = 0, through = 1; // through: the share of the hit that stone armour let past
   // Stone armour: a slab meets the blow, a weapon's physical damage with it; stopped whole, nothing of it lands (no status, no push)
   if (ward === WARD.stone) {
     if (o.blow) o.blow.met = true;
@@ -194,6 +209,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     }
     // what breaks through keeps its split: the physical share lands as it is, after the elements' multipliers below
     phys = met > 0 ? pass * (o.blow?.dmg ?? 0) / met : 0;
+    through = met > 0 ? pass / met : 1;
     dmg = pass - phys;
   }
 
@@ -232,7 +248,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   }
   if (lightning) {
     const col = physical ? RES.physical : RES.lightning, lr = guard ? resist(w, tSeat, col) : 0;
-    if (b.wet[t]) dmg += DAMAGE.lightning * lightning * o.scale * (STATUS.wetShockMult - 1) * soakOf(w, t) * (guard ? taken(w, tSeat, col) : 1); // a damp body conducts a little, a soaked one doubles it
+    if (b.wet[t]) dmg += DAMAGE.lightning * (o.arm ? weaponRunes(lightning, deep === EL.lightning) : lightning) * o.scale * (STATUS.wetShockMult - 1) * soakOf(w, t) * (guard ? taken(w, tSeat, col) : 1); // a damp body conducts a little, a soaked one doubles it
     // Shock is a chance (STATUS.shockRate): more Lightning, a bigger hit and a smaller body all make a stun likelier.
     // x / (1 + x) rather than 1 - e^-x: the same shape with exact ops only (an exponential may round differently across engines).
     // A stunned body can't be shocked again until it recovers: the stun never renews, so the share of time stunned is
@@ -245,7 +261,14 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   }
   if (earth) {
     if (b.frozen[t]) { dmg *= STATUS.shatterMult; b.frozen[t] = 0; b.chill[t] = 0; w.events.push({ tick, kind: 'shatter', who: t, x: b.x[t], y: b.y[t] }); }
-    if (o.down !== false) b.down[t] = Math.max(b.down[t], Math.round(T(STATUS.knockdown) * Math.min(1, ss * 4)));
+    // Knockdown is a chance shaped like the shock's (STATUS.knockRate), but a hit whose weight is under knockMin never
+    // floors: a leak through stone armour, a channel's tick. A floored body isn't rolled again until it is up, so nothing locks.
+    // why: design/2026-12-22-knockdown-is-a-chance
+    const weight = earth * o.scale * through * (guard ? taken(w, tSeat, RES.physical) : 1);
+    if (o.down !== false && !b.down[t] && weight >= STATUS.knockMin) {
+      const x = STATUS.knockRate * weight * Math.sqrt(STATUS.knockRef / Math.max(1, b.maxHp[t]));
+      if (nextFloat(w.rng) < x / (1 + x)) b.down[t] = T(STATUS.knockdown);
+    }
     addKnock(w, t, o.dirX, o.dirY, 3 * earth * ss);
   }
   if (arch?.onlyFire && !fire) dmg = 0; // nor do the mixes' bonuses without fire in them

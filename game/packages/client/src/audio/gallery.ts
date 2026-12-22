@@ -213,7 +213,7 @@ async function ready(): Promise<AudioEngine> {
   if (!live) {
     const ctx = new AudioContext();
     live = { ctx, engine: new AudioEngine(ctx) };
-    live.engine.setVolumes({ master: 0.9, effects: 1, music: 1 });
+    live.engine.setVolumes({ master: 0.9, effects: 1, music: 1, ambience: 1 });
     await fill(live.engine);
   }
   if (live.ctx.state !== 'running') await live.ctx.resume();
@@ -237,7 +237,7 @@ export interface Measured { secs: number; peak: number; rms: number; ringing: nu
 async function render(steps: readonly Step[], env: EnvName) {
   // the limiter takes a moment to settle after it's made, which the game never hears: start a little in
   const lead = 0.3, secs = lengthOf(steps, env) + lead, rate = 44100, ctx = new OfflineAudioContext(2, Math.ceil(secs * rate), rate), e = new AudioEngine(ctx);
-  e.setVolumes({ master: 1, effects: 1, music: 1 });
+  e.setVolumes({ master: 1, effects: 1, music: 1, ambience: 1 });
   e.setEnv(env);
   await fill(e);
   start(e, steps, lead);
@@ -279,7 +279,7 @@ export const SoundLab = {
   },
   async playQueue(el: ElementName, n: number): Promise<void> { start(await ready(), [once(composeQueue(el, n))]); },
   async playCancel(): Promise<void> { start(await ready(), [once(composeInteraction('cancel'))]); },
-  async volume(v: number): Promise<void> { (await ready()).setVolumes({ master: v, effects: 1, music: 1 }); },
+  async volume(v: number): Promise<void> { (await ready()).setVolumes({ master: v, effects: 1, music: 1, ambience: 1 }); },
   /** For the checks: every item rendered offline, or one mix. */
   measureItem: (id: string, seed = 7) => { const it = itemById.get(id)!; return measure(it.steps(seeded(seed)), it.env ?? 'hall'); },
   measureMix: (q: ElementName[], cast: Cast, env: EnvName = 'hall', seed = 7) => measure(mix(q, cast, seeded(seed)).steps, env),

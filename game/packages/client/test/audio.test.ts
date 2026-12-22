@@ -30,6 +30,8 @@ class FakeSink implements SoundSink {
   place(): void {}
   stop(key: string): void { this.live.delete(key); this.stopped.push(key); }
   setEnv(e: EnvName): void { this.env = e; }
+  levels: ReadonlyMap<string, number> = new Map();
+  ambience(l: ReadonlyMap<string, number>): void { this.levels = l; }
   count(prefix: string): number { return this.plays.filter((p) => p.name.startsWith(prefix)).length; }
 }
 

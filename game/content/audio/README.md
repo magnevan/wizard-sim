@@ -69,6 +69,19 @@ Synthesized locally with numpy. The scripts live in the gitignored `.reference/t
 | `sources/made/rune-blop.ogg` | `rune-blops.py`, take 1: a sine gliding up, like a drop of water | A rune going into the queue, at each element's own pitch |
 | `sources/made/haste-hum.ogg` | `haste-hums.py`, take 3: noise shaped to the average spectrum of a reference thrum, under a 24 Hz vibration | Haste's loop. **Temporary:** it's derived from a reference recording that isn't ours. The user chose to ship it as is and to replace the whole Haste sound later (2026-11-11). |
 
+### The opening's ambience (2026-12-22)
+
+In `sources/ambience/`. `python scripts/make-ambience.py --src content/audio/sources/ambience --out packages/client/public/audio/ambience` cuts and mixes them into the looping layers; `ambience.json` in the client's audio folder says which place plays what. The failing shield is made in code there. The sound design (what is cut from where, and the balance) is Astra's.
+
+| File | Licence | Author | Page | Used for |
+|---|---|---|---|---|
+| `out-birdswind.ogg` ("Birds and Wind") | CC0 | Spring Spring | opengameart.org | Leaves, wind, birds |
+| `out-wind.ogg` ("wind1") | CC0 | Luke.RUSTLTD | opengameart.org | Wind |
+| `in-stone.ogg` ("Loopable Dungeon Ambience") | CC0 | JaggedStone | opengameart.org | Single drops in the basins |
+| `birds`, `sea`, `river`, `armillary`, `vines`, `roots`, `lamp` `.mp3` | Generated for this game | ElevenLabs sound effects, 2026-12-22 | | The layers of those names; `birds` also leaves, `sea` also a splash in the basin |
+
+The three OpenGameArt files are the ones the user downloaded by hand in November for the Sound Lab's atmosphere tab; no agent fetched them.
+
 ## Looked at and not used
 
 - **OpenGameArt:** its robots.txt disallows Claude's agents by name (`Claude-Code`, `Claude-User`, `ClaudeBot`), so agents should not fetch from it. It has good CC0 packs ("Spell Sounds Starter Pack" and others). The user can download one by hand, drop it in `sources/` and add it here.

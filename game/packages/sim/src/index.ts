@@ -25,7 +25,7 @@ export { STREAM_TIER_AT, arcPath, arcRadius, arcTurn, streamAimD, streamLane, st
 export { carriedRunes, splashRadius, splashRings, splashes } from './missiles';
 export { placeRadius } from './effects';
 export { opened, siphonTarget } from './held';
-export { HIT_KIND, hitKindNow, setHitKind } from './hit';
+export { HIT_KIND, deepest, hitKindNow, setHitKind, weaponRunes } from './hit';
 export { GUARD_EL, guardCoatLook, guardSize, twoHanded } from './guards';
 export { BIND, arcShape, bindingSlots, freeBindings, fullMask, poolCap, glyphRadiusOf, hasted, hasteOf, orbitAngle } from './structures';
 export { chargeCap, chargeOf } from './walls';
@@ -49,6 +49,7 @@ export { tunables, findTunable, overrides, applyOverrides, resetTuning, tuningHa
 export { devSpawnEnemy, devSpawnAlly, devRefillRunes, devHeal, devClearEnemies, devWavesFromStart, devStartWave, devSkipLull, devStopWaves, devRestartRun, devStage, devStageOff, devPuppetAttack, devConjure, DEV_WEAPONS, devGuard, DEV_GUARDS, type DevStage } from './dev';
 export { devDirectorDrill } from './dev';
 export { MAX_GROUPS, ORDER, ORDER_NAME, groupHit, groupSeen, groupSize, joinGroup, peel, resetDirector, ruleFired, setOrder, tickRules, wizardCount, wizardNear, wizardNearGroup, type Director, type OrderOpts, type Rule } from './director';
+export { AMBUSH, AMBUSH_PHASE, AS, ATAG, ambushAt, ambushSoldier, ambushThanks, inAmbush } from './ambush';
 export { DRILL, DRILL_RULES, stageDrill } from './director-drill';
 export * from './drum';
 export * from './orderly';

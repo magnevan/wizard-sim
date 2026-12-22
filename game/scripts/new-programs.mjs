@@ -1,7 +1,8 @@
 // Which shader programs are still built after the loading screen: loads a room as the game does (loading screen and all),
 // stands the party at spots along a walk (sim u) in turn, and lists every program three makes on the way, with the ms the
-// frame that made it took. One made mid-walk compiles while the player waits. Exits 1 when a ground program is among
-// them (decisions code/2026-12-22-ground-programs). Counts hold on any GPU; times only on a real one.
+// frame that made it took. One made mid-walk compiles while the player waits. Exits 1 when a ground program, or one of a
+// piece cut away in front of a wizard, is among them. Counts hold on any GPU; times only on a real one.
+// why: code/2026-12-22-ground-programs, code/2026-12-22-shader-wait
 // Usage (after npm run build): node scripts/new-programs.mjs [--gpu] [--room opening] [--at "140,-124 157,-124 ..."] [--query "norehearse=1"]
 import { ROOT, launchChrome, startPreview } from './serve.mjs';
 
@@ -49,14 +50,15 @@ try {
         for (const q of r.info.programs) {
           if (known.has(q.id)) continue;
           known.add(q.id);
-          const key = String(q.cacheKey), ground = /tpm[^|]*/.exec(key);
-          out.push({ x, ms, ground: !!ground, what: ground ? ground[0] : wearer(q), kb: Math.round((gl.getShaderSource(q.fragmentShader) ?? '').length / 1024) });
+          const key = String(q.cacheKey), ground = /tpm[^|]*/.exec(key), src = gl.getShaderSource(q.fragmentShader) ?? '';
+          const kind = /\bcutVol\b/.test(src) ? 'CUT PIECE' : ground ? 'GROUND' : '';
+          out.push({ x, ms, kind, what: ground ? ground[0] : wearer(q), kb: Math.round(src.length / 1024) });
         }
       }
     }
     return { start, out, at: [g.world.bodies.x[0], g.world.bodies.y[0]] };
   }, at, gpu ? 2 : 6);
   console.log(`${rows.start} programs when ready; ${rows.out.length} more on the walk (ended at ${rows.at.map((v) => v.toFixed(0)).join(', ')})`);
-  for (const o of rows.out) console.log(`  at x ${o.x}: ${o.what} (${o.kb} KB), frame ${o.ms.toFixed(0)} ms${o.ground ? '  GROUND' : ''}`);
-  if (rows.out.some((o) => o.ground)) { console.log('FAIL: ground programs were built after the loading screen'); process.exitCode = 1; }
+  for (const o of rows.out) console.log(`  at x ${o.x}: ${o.what} (${o.kb} KB), frame ${o.ms.toFixed(0)} ms${o.kind ? `  ${o.kind}` : ''}`);
+  if (rows.out.some((o) => o.kind)) { console.log('FAIL: ground programs or cut pieces\' were built after the loading screen'); process.exitCode = 1; }
 } finally { await browser.close(); await stop(); }

@@ -13,6 +13,7 @@
  */
 import { BATTERY_CHECKPOINTS, INFIRMARY_CHECKPOINTS, MODES, YARD_CHECKPOINTS } from '@wizard-sim/sim';
 import { SCENARIOS } from './scenarios';
+import { SETS } from './audio/ambience';
 
 export type OptionGroup = 'Start' | 'Panels' | 'View' | 'Sound' | 'Network' | 'Test runs';
 
@@ -42,7 +43,7 @@ export const OPTIONS = [
   // ---- Start: where and how a session begins ----
   { key: 'room', group: 'Start', label: 'Room', kind: 'choice', choices: () => SCENARIOS.map((s) => s.id), help: 'The scenario to start in (scenarios.ts). The #anchor form works too and wins: #practice, #court-ally.' },
   { key: 'ally', group: 'Start', label: 'Bot ally', kind: 'flag', help: 'A bot wizard on seat 1, for trying co-op alone. #…-ally sets it too.' },
-  { key: 'at', group: 'Start', label: 'Checkpoint', kind: 'choice', choices: () => [...new Set([...BATTERY_CHECKPOINTS, ...YARD_CHECKPOINTS, ...INFIRMARY_CHECKPOINTS, ...(MODES.opening.checkpoints ?? [])].map((c) => c.id))], help: 'Start a chapter at a checkpoint (the battery: well-failing, repair; the infirmary: free, lit; in the opening infirmary-free, infirmary-lit), or stand anywhere with here:x,y (sim u; Go in the F9 pins does this).' },
+  { key: 'at', group: 'Start', label: 'Checkpoint', kind: 'choice', choices: () => [...new Set([...BATTERY_CHECKPOINTS, ...YARD_CHECKPOINTS, ...INFIRMARY_CHECKPOINTS, ...(MODES.opening.checkpoints ?? [])].map((c) => c.id))], help: 'Start a chapter at a checkpoint (the battery: well-failing, repair; the infirmary: free, lit; in the opening infirmary-free, infirmary-lit, ambush), or stand anywhere with here:x,y (sim u; Go in the F9 pins does this).' },
   { key: 'runes', group: 'Start', label: 'Runes in any room', kind: 'flag', help: 'The 3D page: every wizard gets the usual rune pools in any room, the court\'s no-runes rule lifted (casting in the court). Client-side only: every peer must set it alike.' },
   { key: 'robe', group: 'Start', label: 'Your robe colour', kind: 'choice', choices: () => ['red', 'blue', 'gold', 'violet'], help: 'Seat 0\'s robe colour (red is the default). The chosen colour swaps places with seat 0\'s everywhere (wizard, HUD, edge arrows), so no two seats share a colour.' },
   { key: 'local', group: 'Start', label: 'Only seat N on screen', kind: 'number', help: 'The camera follows seat N only, as a networked player\'s screen would (the others get edge arrows).' },
@@ -101,6 +102,8 @@ export const OPTIONS = [
   { key: 'vol-master', group: 'Sound', label: 'Master volume', kind: 'number', help: '0 to 1 (the Esc menu\'s volumes write these).' },
   { key: 'vol-effects', group: 'Sound', label: 'Effects volume', kind: 'number', help: '0 to 1.' },
   { key: 'vol-music', group: 'Sound', label: 'Music volume', kind: 'number', help: '0 to 1.' },
+  { key: 'ambience', group: 'Sound', label: 'Ambience', kind: 'choice', choices: () => [...SETS, 'off'], live: true, help: 'On trial (#38): the background under the opening\'s places. Absent: silent. With it, B switches set and V the mood while you play (audio/ambience-trial.ts).' },
+  { key: 'vol-ambience', group: 'Sound', label: 'Ambience volume', kind: 'number', help: '0 to 1.' },
   { key: 'lab', group: 'Sound', label: 'Sound Lab', kind: 'text', devOnly: true, help: 'The Sound Lab: a tab name (fire, ...) opens that tab (best by the practice dummies, #practice), infusion the infusion\'s takes with its effect; ?lab alone (type it in the address) the first lab with takes still to review (audio/lab.ts).' },
 
   // ---- Network ----

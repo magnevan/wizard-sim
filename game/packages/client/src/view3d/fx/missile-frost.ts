@@ -76,7 +76,7 @@ in vec3 vWorld;
 out vec4 fxColor;
 const vec3 SUNW = normalize(vec3(${SUN.join(', ')}));
 vec3 SUNL;
-float gHead = 0.0, gN = 0.5;
+float gHead = 0.0, gN = 0.5, gShape = 0.0;
 
 // the puff at impact time i: its centre and radii in the frame (it rolls on, sinks to the floor and spreads low)
 void puffAt(float i, out vec3 c, out vec3 rad) {
@@ -173,6 +173,7 @@ float shape(vec3 l) {
 float snow(vec3 l) {
   gHead = 0.0;
   float base = shape(l);
+  gShape = base;
   if (base < -0.8) return 0.0;
   vec3 np;
   float tear = 1.5;
@@ -251,7 +252,7 @@ void main() {
           colr += (1.0 - acc) * c; acc = 1.0; break;
         }
         // mist: shaded where there is more of it toward the sun (a probe of the shape alone), lit on its tops
-        float sh = shape(l + SUNL * probe) - shape(l);
+        float sh0 = gShape, sh = shape(l + SUNL * probe) - sh0;
         // mode 3's rings: the impact's burst dense and bright; the washes a see-through haze, blue-grey in its body with
         // lighter and darker patches, the edges a long fade, never more than about 0.6 opaque (the outer ring about 0.35)
         float wash = uFront * step(0.0, uImp) * (1.0 - isB);

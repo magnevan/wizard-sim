@@ -30,8 +30,9 @@
  *   &burn=1                  every goblin kept burning (and alive), whatever is cast: to judge Burning on bodies
  *   &frozen=1                every goblin frozen until the cast goes off, then left to thaw: to judge a shatter (Earth on the frozen)
  *   &scene=knock             a wizard and a brute, nothing cast: &knock=0.6@0,1.5@2 knocks both down for that long at that
- *                            time (s), pushed &push=x,y (sim u/s; default 6,0); knock=out@1 is out of health for 1 s;
- *                            &gear=fire,bulwark gives the wizard that conjured weapon and guard
+ *                            time (s), pushed &push=x,y (sim u/s; default 6,0); knock=out@1 is out of health for 1 s, die@1 kills the goblins;
+ *                            &gear=fire,bulwark gives the wizard that conjured weapon and guard; scene=knockband has
+ *                            the smaller goblins and the ally soldier instead of the brute
  *   &look=x,y                the camera centred on that point (sim u; default between the caster and the goblins)
  *   &sweep=1                 the aim swings either way of its target after the cast (a beam following a turning caster)
  *   &move=1                  the caster walks east from 0.2 s before the spell goes off (a nova follows its caster)
@@ -60,7 +61,7 @@
  */
 import * as THREE from 'three';
 import {
-  AIM_UNIT, ARCH, BTN, EL, GUARD, KIND, KEYED_EL, MAX_SEATS, MAX_BIND, N_EL, NO_INPUT, STRUCT, WALL, WARD, concMax, PHASE, QUEUE_MAX, atan2Turns, createWorld, devRefillRunes, devSpawnEnemy, devStage, restore, quantize, snapshot, specOf, step,
+  AIM_UNIT, ARCH, BTN, EL, GUARD, KIND, KEYED_EL, MAX_SEATS, MAX_BIND, N_EL, NO_INPUT, STRUCT, WALL, WARD, concMax, PHASE, QUEUE_MAX, atan2Turns, createWorld, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, restore, quantize, snapshot, specOf, step,
   type World,
 } from '@wizard-sim/sim';
 import { rules, type Element } from '@wizard-sim/rules';
@@ -162,10 +163,15 @@ const SCENES: Record<string, { gob: [number, number, number][]; hold: boolean; a
   pass: { gob: [[-4, -10, ARCH.swarmer], [-5.6, -10.6, ARCH.swarmer], [-2.4, -10.6, ARCH.swarmer]], hold: true },
   // falls and get-ups (?knock=)
   knock: { gob: [[0.5, 0, ARCH.brute]], hold: true },
+  // the rest of the band and the ally soldier: raiders, archer, shieldbearer, hooker, soldier
+  knockband: { gob: [[-1.4, -1.9, ARCH.swarmer], [-1.4, 0.6, ARCH.swarmer], [0.9, -1.9, ARCH.caster], [0.9, 0.6, ARCH.shieldbearer], [3.2, -1.9, ARCH.grabber], [-3.4, 3.3, ARCH.soldier]], hold: true },
   ward: { gob: [[2, 2, ARCH.caster], [-10, 3, ARCH.caster], [1, -6, ARCH.swarmer]], hold: false },
   armour: { gob: [[0, -2, ARCH.swarmer], [-10, -2, ARCH.caster], [3, 1, ARCH.caster]], hold: false },
   wall: { gob: [[-5.2, -5.5, ARCH.swarmer], [-2.8, -5.5, ARCH.swarmer], [-4, -6.6, ARCH.swarmer], [-4.5, -9.5, ARCH.brute], [-1, -9, ARCH.caster]], hold: false },
 };
+
+/** A scene of falls and get-ups (?knock=). */
+const knocking = () => SCENE === 'knock' || SCENE === 'knockband';
 
 /** One recipe parsed: the demo, and its moment. */
 interface Recipe { label: string; demo: Demo; t: number }
@@ -286,11 +292,11 @@ function makeWorld(): World {
   const w = createWorld(7, sc.ally ? 2 : 1, { room: 'sanctum', dummies: false });
   w.bodies.x[0] = AT[0]; w.bodies.y[0] = AT[1]; w.bodies.face[0] = atan2Turns(TARGET[1] - AT[1], TARGET[0] - AT[0]);
   if (sc.ally) { w.bodies.x[1] = sc.ally[0]; w.bodies.y[1] = sc.ally[1]; w.bodies.face[1] = atan2Turns(AT[1] - sc.ally[1], AT[0] - sc.ally[0]); }
-  for (const [x, y, arch] of sc.gob) { const i = devSpawnEnemy(w, arch, x, y); if (i >= 0) w.bodies.face[i] = atan2Turns(AT[1] - y, AT[0] - x); }
+  for (const [x, y, arch] of sc.gob) { const i = (arch === ARCH.soldier ? devSpawnAlly : devSpawnEnemy)(w, arch, x, y); if (i >= 0) w.bodies.face[i] = atan2Turns(AT[1] - y, AT[0] - x); }
   const own = w.mode;
   w.mode = { ...own, runeMax: (_w, _i, id) => (id > KEYED_EL ? 0 : QUEUE_MAX) };
   if (SCENE === 'ward' && WALL_HP < 1) w.mode.regen = () => 0;
-  if (SCENE === 'knock' && q.has('gear')) {
+  if (knocking() && q.has('gear')) {
     const [weapon, guard] = q.get('gear')!.split(',');
     if (weapon) w.seats.weapon[0] = EL[weapon as keyof typeof EL];
     if (guard) w.seats.guard[0] = GUARD[guard as keyof typeof GUARD];
@@ -310,13 +316,14 @@ function pinConc(w: World): void {
   w.seats.conc[0] = share > 0 ? STRUCT.reserve + (concMax(w, 0) - STRUCT.reserve) * share : 0;
 }
 
-/** ?knock=<s>[@<at s>],...: scene=knock's knockdowns, in ticks from t = 0 (`len` 0: out of health for a second), and their push. */
-const KNOCKS = (q.get('knock') ?? '0.6').split(',').map((k) => { const [len, at] = k.split('@'); return { at: Math.round(Number(at ?? 0) * 60), len: len === 'out' ? 0 : Math.round(Number(len) * 60) }; });
+/** ?knock=<s>[@<at s>],...: scene=knock's knockdowns, in ticks from t = 0 (`len` 0: out of health for a second; -1: every goblin killed), and their push. */
+const KNOCKS = (q.get('knock') ?? '0.6').split(',').map((k) => { const [len, at] = k.split('@'); return { at: Math.round(Number(at ?? 0) * 60), len: len === 'out' ? 0 : len === 'die' ? -1 : Math.round(Number(len) * 60) }; });
 const PUSH = (q.get('push') ?? '6,0').split(',').map(Number);
 function knockAll(w: World, k: number): void {
   const b = w.bodies;
   for (const n of KNOCKS) for (let i = 0; i < b.kind.length; i++) {
     if (!b.kind[i]) continue;
+    if (n.len < 0) { if (k === n.at && i >= MAX_SEATS) b.hp[i] = 0; continue; }
     if (k === n.at) { if (n.len) b.down[i] = Math.max(b.down[i], n.len); else if (i < MAX_SEATS) b.downed[i] = 1; b.kx[i] += PUSH[0]; b.ky[i] += PUSH[1]; }
     if (!n.len && k === n.at + 60) b.downed[i] = 0;
   }
@@ -348,7 +355,7 @@ function stepLab(w: World, k: number, d: Demo, walkFrom = Infinity): void {
   }
   pinConc(w);
   step(w, inputs(w, k, d, walkFrom));
-  if (SCENE === 'knock') knockAll(w, k - sweepFrom);
+  if (knocking()) knockAll(w, k - sweepFrom);
   // In the armour lab the archers throw ice shards, since their usual Arcane bypasses wards.
   if (SCENE === 'armour') {
     const m = w.missiles;
@@ -371,7 +378,7 @@ function stepLab(w: World, k: number, d: Demo, walkFrom = Infinity): void {
 /** Every seat's input at tick k: seat 0's demo, swung by ?sweep after the cast, walking east by ?move from `walkFrom`. */
 const inputs = (w: World, k: number, d: Demo, walkFrom = Infinity) => Array.from({ length: MAX_SEATS }, (_, p) => {
   if (p !== 0) return NO_INPUT;
-  if (SCENE === 'knock') return MOVE && k >= walkFrom ? { ...NO_INPUT, moveX: 127 } : NO_INPUT;
+  if (knocking()) return MOVE && k >= walkFrom ? { ...NO_INPUT, moveX: 127 } : NO_INPUT;
   if (ONCE && k > sweepFrom + 2) return NO_INPUT;
   let i = demoInput(w, k, 0, d);
   if (STUDIO && !d.seq) {
@@ -388,7 +395,7 @@ const inputs = (w: World, k: number, d: Demo, walkFrom = Infinity) => Array.from
 
 /** The tick whose step casts the spell (its cast event, or a hands move), found on a scratch run. */
 function findCast(d: Demo): number {
-  if (SCENE === 'knock') return 30;
+  if (knocking()) return 30;
   const w = makeWorld(), start = snapshot(w);
   const hands = d.els.length === 0, keep = sweepFrom;
   sweepFrom = Infinity;   // the search runs the demo's own inputs (no ?once cut-off, no ?sweep)

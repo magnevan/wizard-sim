@@ -311,6 +311,59 @@ function partsOf(piece: THREE.Object3D): Part[] {
   return out;
 }
 
+/** The uniforms of a building's fading volumes, shared by its cut materials and their shadows. */
+interface VolUniforms { cutVol: { value: number[] }; cutGate: { value: number[] } }
+
+const volVertex = (sh: { vertexShader: string }) => {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float fadeVol; varying float vFadeVol;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFadeVol = fadeVol;');
+};
+
+const none = () => ({ value: new Array<number>(MAX_VOLS).fill(0) });
+/** What a mesh of no volume is cut with. */
+const NO_VOLS: VolUniforms = { cutVol: none(), cutGate: none() };
+
+/**
+ * A copy of a piece's material that the circle (`k`) cuts and its building's volumes (`vol`) fade. A mesh of no volume
+ * takes NO_VOLS: one program for both (without `fadeVol` a vertex reads 0, a volume that never fades there).
+ */
+function cutMaterial(m: THREE.Material, k: { value: number }, vol: VolUniforms): THREE.Material {
+  const c = m.clone(), prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+  // a kit material may carry a shader patch of its own (decals, laid stones, triplanar stone): run it first
+  c.onBeforeCompile = (sh, r) => {
+    prev.call(m, sh, r);
+    Object.assign(sh.uniforms, CUT, { cutK: k }, vol);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${CUT_DECL}${VOL_DECL}`)
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>${CUT_FRAG.replace('CUT_HOLE', HOLE_FRAG).replace('CUT_VOL', VOL_FRAG)}`);
+    volVertex(sh);
+  };
+  c.customProgramCacheKey = () => `${key()}|cut`;
+  return c;
+}
+
+/** The shadow pass's material for a cut piece: a volume's shadow thins as the volume does. */
+function cutShadow(vol: VolUniforms): THREE.Material {
+  const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  d.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, vol, { cutGhost: CUT.cutGhost });
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${CUT_DECL}${VOL_DECL}`)
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>${SHADOW_FRAG}`);
+    volVertex(sh);
+  };
+  d.customProgramCacheKey = () => 'cutv-shadow';
+  return d;
+}
+
+/** One triangle of no size with the same attributes as `g`: it draws nothing with the program `g` would. */
+function emptyTriangle(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const out = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(g.attributes)) {
+    const Arr = a.array.constructor as Float32ArrayConstructor;
+    out.setAttribute(name, new THREE.BufferAttribute(new Arr(3 * a.itemSize), a.itemSize, a.normalized));
+  }
+  return out;
+}
+
 /**
  * A mesh's triangles as Mesh.raycast walks them, with each one's facing: its own positions and index where they can be
  * read as they are (one material, the whole draw range), else copied.
@@ -537,53 +590,84 @@ export class Fader {
     const mats = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>(), k = { value: 0 };
     const vs = this.vols.get(o.obj)?.vols ?? null;
     const vol = vs ? { value: new Array<number>(MAX_VOLS).fill(0) } : null, gate = { value: new Array<number>(MAX_VOLS).fill(0) };
-    const cut = (m: THREE.Material, byVol: boolean): THREE.Material => {
-      const c = m.clone(), prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
-      // a kit material may carry a shader patch of its own (decals, laid stones, triplanar stone): run it first
-      c.onBeforeCompile = (sh, r) => {
-        prev.call(m, sh, r);
-        Object.assign(sh.uniforms, CUT, { cutK: k }, byVol ? { cutVol: vol, cutGate: gate } : {});
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${CUT_DECL}${byVol ? VOL_DECL : ''}`)
-          .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>${CUT_FRAG.replace('CUT_HOLE', HOLE_FRAG).replace('CUT_VOL', byVol ? VOL_FRAG : '')}`);
-        if (byVol) VERT(sh);
-      };
-      c.customProgramCacheKey = () => `${key()}|cut${byVol ? 'v' : ''}`;
-      return c;
-    };
-    const VERT = (sh: { vertexShader: string }) => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float fadeVol; varying float vFadeVol;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFadeVol = fadeVol;');
-    };
-    // the shadow pass draws a volume's shadow thinned as the volume is
-    const shadow = (): THREE.Material => {
-      const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-      d.onBeforeCompile = (sh) => {
-        Object.assign(sh.uniforms, { cutVol: vol, cutGate: gate, cutGhost: CUT.cutGhost });
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${CUT_DECL}${VOL_DECL}`)
-          .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>${SHADOW_FRAG}`);
-        VERT(sh);
-      };
-      d.customProgramCacheKey = () => 'cutv-shadow';
-      return d;
-    };
+    const volU = vol ? { cutVol: vol, cutGate: gate } : null;
     const depth = new Map<THREE.Mesh, THREE.Material | undefined>();
     o.obj.traverse((x) => {
       const m = x as THREE.Mesh;
       if (!m.isMesh) return;
       const byVol = !!vol && !!m.geometry.getAttribute('fadeVol');   // a low building (hole) has no volumes, whatever its meshes carry
       mats.set(m, m.material);
-      m.material = Array.isArray(m.material) ? m.material.map((t) => cut(t, byVol)) : cut(m.material, byVol);
-      if (byVol && m.castShadow) { depth.set(m, m.customDepthMaterial); m.customDepthMaterial = shadow(); }
+      const cut = (t: THREE.Material) => cutMaterial(t, k, byVol ? volU! : NO_VOLS);
+      m.material = Array.isArray(m.material) ? m.material.map(cut) : cut(m.material);
+      if (byVol && m.castShadow) { depth.set(m, m.customDepthMaterial); m.customDepthMaterial = cutShadow(volU!); }
     });
     const stub = vol ? stubOf(o.obj, vol, STUB_LOW) : null;
     o.cut?.(true);   // a batched piece: drawn on its own (with these materials) while it's cut (kit-batch.ts)
     return { o, k, mats, depth, stub, vol, lin: new Array<number>(MAX_VOLS).fill(0), gate, glin: new Array<number>(MAX_VOLS).fill(0), gates: this.vols.get(o.obj)?.gates };
   }
 
+  /**
+   * Put the programs cut pieces will need under `world` behind the loading screen, for the warm-up to compile: an empty
+   * triangle for each material a piece can be cut in. It must be the world's root, which takes the haze (mood.ts).
+   * Taken out by unwarm(), but their materials live as long as the fader: three deletes a program with its last
+   * material, so the first cut, and every one after a moment with none, would compile it again mid-walk.
+   * why: code/2026-12-22-shader-wait
+   */
+  warm(world: THREE.Object3D): void {
+    this.warmed ??= this.warmers();
+    if (this.warmed.parent !== world) world.add(this.warmed);
+  }
+  unwarm(): void { this.warmed?.removeFromParent(); }
+  private warmed: THREE.Group | null = null;
+
+  private warmers(): THREE.Group {
+    const group = new THREE.Group(), seen = new Set<string>(), k = { value: 0 };
+    group.name = 'cut-warmers';
+    for (const o of this.occluders) o.obj.traverse((x) => {
+      const m = x as THREE.Mesh;
+      const cutting = this.cutting.get(o.obj);
+      if (!m.isMesh || (cutting && !cutting.mats.has(m))) return;   // (what stands in for a building being cut: added below)
+      const casts = m.castShadow && !!this.vols.get(o.obj) && !!m.geometry.getAttribute('fadeVol');
+      const inst = (m as THREE.InstancedMesh).isInstancedMesh ? m as THREE.InstancedMesh : null;
+      // what of the mesh, besides its material, picks the program
+      const sig = `${casts}${m.receiveShadow}|${inst ? `i${!!inst.instanceColor}` : ''}|${Object.entries(m.geometry.attributes).map(([n, a]) => n + a.itemSize).sort().join()}`;
+      // (its own, if it is being cut already)
+      for (const mat of [cutting?.mats.get(m) ?? m.material].flat()) {
+        const key = `${mat.uuid}|${sig}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const geo = emptyTriangle(m.geometry), own = cutMaterial(mat, k, NO_VOLS);
+        const w = inst ? new THREE.InstancedMesh(geo, own, 1) : new THREE.Mesh(geo, own);
+        if (inst?.instanceColor) (w as THREE.InstancedMesh).setColorAt(0, new THREE.Color());
+        w.frustumCulled = false; w.receiveShadow = m.receiveShadow; w.castShadow = casts;
+        if (casts) w.customDepthMaterial = cutShadow(NO_VOLS);
+        group.add(w);
+      }
+    });
+    // and what stands in for a faded building's rooms, the same program for all
+    for (const o of this.occluders) {
+      const stub = this.vols.get(o.obj) ? stubOf(o.obj, NO_VOLS.cutVol, STUB_LOW) : null;
+      if (!stub) continue;
+      stub.removeFromParent();
+      const w = new THREE.Mesh(emptyTriangle(stub.geometry), stub.material);
+      w.frustumCulled = false;
+      group.add(w);
+      stub.geometry.dispose();
+      break;
+    }
+    return group;
+  }
+
   /** Hands back every cut piece's own materials (the scene is being replaced). */
   dispose(): void {
     for (const f of this.cutting.values()) this.end(f);
     this.cutting.clear();
+    this.unwarm();
+    for (const w of (this.warmed?.children ?? []) as THREE.Mesh[]) {
+      w.geometry.dispose(); (w.material as THREE.Material).dispose(); w.customDepthMaterial?.dispose();
+      if ((w as THREE.InstancedMesh).isInstancedMesh) (w as THREE.InstancedMesh).dispose();
+    }
+    this.warmed = null;
   }
 
   private end(f: Cutting): void {

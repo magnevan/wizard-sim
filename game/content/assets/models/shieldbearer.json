@@ -23,6 +23,10 @@
   "death": {
    "source": "Knock_Down",
    "duration": 2.5
+  },
+  "rise": {
+   "source": "fall_arise",
+   "duration": 1.8333
   }
  },
  "attacks": [

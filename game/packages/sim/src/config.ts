@@ -243,7 +243,13 @@ export const STATUS = {
    * stuns a second per rune on a wizard-sized body, rather than a lock.
    */
   shockRate: 0.85, shockRef: 100, stunTime: 0.4,
-  knockdown: 0.6,
+  /**
+   * Knockdown is a chance too: a hit with Earth floors for `knockdown` s with chance x / (1 + x), x = knockRate x its weight
+   * x sqrt(knockRef / max HP). Its weight is Earth runes x the hit's scale x the share that got through stone armour (and past
+   * a guard's resistance); under knockMin it never floors. Kept below the lightest whole Earth hit, a tapped ice-shard rock's
+   * shard (0.5 x iceShardShare = 0.285).
+   */
+  knockRate: 4, knockRef: 100, knockMin: 0.25, knockdown: 0.6,
   /** Lightning on a wet target. */
   wetShockMult: 2,
   /** A heavy (earth) hit on a frozen target. */
@@ -608,6 +614,12 @@ export const ARMS = {
   blowReach: { staff: 1, water: 1.2, life: 1.5, cold: 1, lightning: 1, fire: 1, earth: 1, blade: 1 },
   /** A blow's elements land at this share of a spell's power (a Sweep at sweepScale of that again). */
   blowPayload: 0.5,
+  /**
+   * How a weapon's damage grows with its runes, in every hit it makes. Its deepest element counts in full and each
+   * further rune of it adds deepRune of a rune's damage; every other element adds wideShare of its own. Statuses count
+   * every rune (a burn grows with the damage). why: design/2026-12-22-deep-weapons-beat-wide
+   */
+  deepRune: 1.5, wideShare: 0.2,
   // ---- Heavies (2 uses unless noted) ----
   /** Weapon waves (trident slash, fire wave, earth fissure): their power, half-width and how far they roll. */
   waveScale: 0.8,

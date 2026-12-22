@@ -316,7 +316,7 @@ export class SoundDirector {
         else if (e.ev === EV.rallyBroken) this.ask('ui', x, y, () => composeUi('error'));
         return;
       case 'move': {
-        const m = MOVES[e.text ?? ''];
+        const m = e.met === 0 ? 'miss' : MOVES[e.text ?? ''];
         if (m) this.ask('move', x, y, () => composeMove(m, el, r));
         return;
       }
@@ -327,6 +327,7 @@ export class SoundDirector {
           for (const id of this.started.keys()) if (id.startsWith(`charge:${e.who}|`)) this.started.delete(id);   // a rise that filled needs no tail
           return;
         }
+        if (e.ev === EV.knock) { this.ask('move', x, y, () => composeMove('knock', null, r), 1, false, 'knock'); return; }
         if (e.ev === EV.bindingBack) { this.ask('ui', x, y, composeBindingBack, isLocal(e.who) ? 1 : 0.4, isLocal(e.who), isLocal(e.who) ? 'bind' : 'bind-other'); return; }
         if (e.ev === EV.dispel) { if (e.amount === DISPELLED.nothing) return; this.ask('cast', x, y, composeDispel, isLocal(e.src ?? -1) ? 1 : 0.7, false, 'dispel'); return; }
         if (e.ev === EV.horn) { this.ask('stinger', x, y, composeHorn, 1, true, 'horn'); return; }

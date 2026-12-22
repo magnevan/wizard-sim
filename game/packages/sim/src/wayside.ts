@@ -67,11 +67,12 @@ export const WAY = {
   seatR: 1.4,
 } as const;
 
-/** The state they add to w.inf: per wayfarer their body or -1, health, ticks since they were mended (0: hurt), the seat that healed them last, how many of DOWN's points they have passed (GONE: out of the world) and ticks on the way to the next. */
+/** The state they add to w.inf: per wayfarer their body or -1, health, ticks since they were mended (0: hurt), the seat that healed them last, how many of DOWN's points they have passed (GONE: out of the world) and ticks on the way to the next. Per seat: has it healed one of the hurt yet, here or in the camp? */
 export const newWayside = () => ({
   waySlot: new Int16Array(WAYSIDE.length).fill(-1), wayHealth: new Float64Array(WAYSIDE.length),
   wayT: new Int32Array(WAYSIDE.length), wayBy: new Int8Array(WAYSIDE.length).fill(-1),
   wayLeg: new Uint8Array(WAYSIDE.length), wayLegT: new Int32Array(WAYSIDE.length),
+  hasHealed: new Uint8Array(MAX_SEATS),
 });
 const GONE = 255;
 
@@ -168,8 +169,10 @@ export function lateWayside(w: World): void {
     const x = well.x + WAYSIDE[k].at[0], y = well.y + WAYSIDE[k].at[1], dx = b.x[i] - x, dy = b.y[i] - y, off = len(dx, dy), most = inf.wayT[k] ? WAY.give : WAY.hold;
     if (off > most) { b.x[i] = x + dx * most / off; b.y[i] = y + dy * most / off; }
   }
+  for (let s = 0; s < MAX_SEATS; s++) if (!w.seats.active[s]) inf.hasHealed[s] = 0; // whoever takes the seat next is new to it
   for (const e of w.events) {
     if (e.kind !== 'heal' || e.src === undefined || e.src < 0 || e.src >= MAX_SEATS || e.who < MAX_SEATS) continue;
+    inf.hasHealed[e.src] = 1;
     const k = inf.waySlot.indexOf(e.who);
     if (k >= 0) inf.wayBy[k] = e.src;
   }

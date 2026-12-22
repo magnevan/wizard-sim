@@ -58,6 +58,7 @@ describe('the hurt on the road up', () => {
     expect(Math.cos(b.face[slot(w, 0)] * Math.PI * 2)).toBeGreaterThan(0.95); // the healer stands east of him
     expect([said(w, 'benchThanks'), said(w, 'pairThanks')]).toEqual([true, false]);
     expect(savedPatients(w)).toEqual([]);
+    expect([...w.inf!.hasHealed.slice(0, 2)]).toEqual([1, 0]);
     const two = by(1);
     beam(two, 1, -5, 3);
     run(two, T(2));

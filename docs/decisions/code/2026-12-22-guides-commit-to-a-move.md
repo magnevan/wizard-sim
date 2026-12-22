@@ -12,7 +12,7 @@ topic: Sim and determinism
 - A body can have its own turn rate (`archetypes.ts` `turn`); a guide turns half round in 0.25 s, in the sim, so every client sees the same facing.
 - Thorns only hold a leader when a knot stands within `LEAD.wide` u of the route. Whoever waits at them remembers the clump, and once it is cut runs to `LEAD.through` u past it, wherever the wizards are and even if they were on their way back to call.
 - The graduates run in lanes `LANE` apart, each with its own start, and only close up at the gate hall's door (`client/src/view3d/teaching.ts`).
-- The hurt on the road up call once, as they come into the picture (`sim/src/talk.ts` `callFor`), and nobody calls who is already well.
+- The hurt on the road up call once, as they come into the picture (`sim/src/talk.ts` `callFor`), and nobody calls who is already well. The heal prompt there is only for a wizard who has healed none of the hurt yet (`w.inf.hasHealed`): whoever has knows how.
 - The two at the ramp are 0.94 u apart and hold one looped pose each (`held`, `holds`), made by `tools/sprites-3d/pair_moves.py`.
 - The one on the bench sits along it, bent over his bandaged leg on the seat (`leg`, `tools/sprites-3d/bench_moves.py`): the parapet in front hides whatever hangs down, so a leg stretched out ahead of him wouldn't be seen. His body reaches to where he is drawn (`WAY.seatR`), so a beam aimed at him there finds him.
 

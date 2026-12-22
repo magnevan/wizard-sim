@@ -106,6 +106,11 @@ describe('the road out of the infirmary', () => {
         expect(shown()).toBe(HEAL_WAY);
       }
     }
+    w.inf!.hasHealed[1] = 1;
+    expect(shown()).toBe(HEAL_WAY);   // a friend's healing teaches you nothing
+    w.inf!.hasHealed[0] = 1;
+    expect(shown()).toBeUndefined();
+    w.inf!.hasHealed[0] = 0;
     w.bodies.x[0] += 30;
     expect(shown()).not.toBe(HEAL_WAY);
   });

@@ -15,7 +15,7 @@ export const CUT: InfPrompt = { head: 'Cut the vines', keys: [{ key: 'rmb' }] };
 export const HELD: InfPrompt = { head: 'Wait for your friends', keys: [] };
 /** The first cast, once Life has come: the old soldier on the stretcher, till he sits up. */
 export const HEAL_OLD: InfPrompt = { head: 'Life: heal the old soldier', keys: [{ key: 'life' }, 'then', { key: 'rmb', hold: true }] };
-/** By the hurt on the road up (sim wayside.ts), till they are well. */
+/** By the hurt on the road up (sim wayside.ts), to a wizard who hasn't healed anybody yet. */
 export const HEAL_WAY: InfPrompt = { head: 'Life: heal the hurt soldier', keys: [{ key: 'life' }, 'then', { key: 'rmb', hold: true }] };
 /** By three or more of the hurt sitting together, until somebody has done it once (sim patients.ts ringPromptOn). */
 export const HEAL_RING: InfPrompt = { head: 'Heal them all at once', keys: [{ key: 'life' }, 'then', { key: 'shift' }, 'plus', { key: 'rmb' }] };
@@ -44,13 +44,13 @@ export function infirmaryPrompt(w: World, i: number): InfPrompt | undefined {
   return guardPrompt(w, i);
 }
 
-/** Beside one of the hurt on the road up who isn't well yet. */
+/** Beside one of the hurt on the road up who isn't well yet: to a wizard who has healed nobody so far, since whoever has knows how. */
 export function wayPrompt(w: World, i: number): InfPrompt | undefined {
   if (!w.inf || i < 0 || i >= MAX_SEATS) return undefined;
   const b = w.bodies;
   for (let k = 0; k < WAYSIDE.length; k++) {
     const j = w.inf.waySlot[k];
-    if (j >= 0 && !w.inf.wayT[k] && Math.hypot(b.x[j] - b.x[i], b.y[j] - b.y[i]) < WAY_NEAR) return b.hp[i] < HURT * b.maxHp[i] ? HEAL : HEAL_WAY;
+    if (j >= 0 && !w.inf.wayT[k] && Math.hypot(b.x[j] - b.x[i], b.y[j] - b.y[i]) < WAY_NEAR) return b.hp[i] < HURT * b.maxHp[i] ? HEAL : w.inf.hasHealed[i] ? undefined : HEAL_WAY;
   }
   return undefined;
 }

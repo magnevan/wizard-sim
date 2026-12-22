@@ -6,7 +6,7 @@
  * checkpoint id rebuilds the same place in any build that still has it (an unknown one starts the chapter over).
  * `party` is what carries between areas (the elements unlocked: the battery gives Fire), so Continue starts with it.
  */
-import type { PartyState } from '@wizard-sim/sim';
+import { ROUTE, type PartyState } from '@wizard-sim/sim';
 import { SCENARIOS, checkpointsOf, scenarioById, type Scenario } from './scenarios';
 
 export interface Save {
@@ -28,8 +28,19 @@ export function loadSave(): Save | null {
     if (!raw) return null;
     const s = JSON.parse(raw) as Save;
     const sc = scenarioById(s?.scenario);
-    return s?.v === 1 && sc?.kind === 'campaign' && typeof s.checkpoint === 'string' ? s : null;
+    if (s?.v !== 1 || sc?.kind !== 'campaign' || typeof s.checkpoint !== 'string') return null;
+    onRoute(s.party);
+    return s;
   } catch { return null; }
+}
+
+/**
+ * A save from a build whose route gave more Sigil or Life: down to what it gives now, since a later grant only ever
+ * raises a pool. A party with all of Sigil open (free play's) keeps what it has.
+ */
+function onRoute(p: PartyState | null): void {
+  if (!p?.pools || p.sigilFull) return;
+  for (const [el, max] of [['sigil', ROUTE.sigil], ['life', ROUTE.life]] as const) if (p.pools[el]) p.pools[el] = Math.min(p.pools[el]!, max);
 }
 
 /** How far along the campaign (chapter, then checkpoint) a place is, for comparing: -1 if it isn't one. */

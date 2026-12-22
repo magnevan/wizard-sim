@@ -12,7 +12,7 @@ import { len } from './geom';
 import { infirmaryWell, wellFree } from './infirmary';
 import { LINES, lineId, type LineKey } from './lines';
 import type { Mode } from './mode';
-import { PATIENT, isSinking } from './patients';
+import { PATIENT, PT, isSinking } from './patients';
 import { PATIENTS } from './patients-roster';
 import { markerOf } from './room';
 import { KIND, MAX_SEATS, type Talk, type World } from './world';
@@ -169,6 +169,8 @@ function tellRoad(w: World): void {
   if (w.inf && !wellFree(w)) greetAt(w, 'infirmary--gate-court', 'thorns');
   // called for the first of the sinking, as she lies down
   if (w.inf && isSinking(w, SHIELD) && w.inf.sink[SHIELD] < T(PATIENT.sink)) say(w, 'going', 2, { first: true });
+  // for each who passes out, as she comes for them
+  if (w.inf) for (let k = 0; k < PATIENTS.length; k++) if (w.inf.phase[k] === PT.out && w.inf.phaseT[k] >= T(1) && w.inf.phaseT[k] < T(2)) say(w, 'haveThis', 3, { again: 1.5, first: true });
   tellGuard(w);
 }
 

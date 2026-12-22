@@ -613,7 +613,7 @@ export interface Infirmary {
   /** The patients (patients.ts): CARE slots, then per patient (patients-roster.ts) their body or -1, PT, the point of their way, clocks and health. */
   care: Int32Array;
   slot: Int16Array; phase: Uint8Array; leg: Uint8Array;
-  phaseT: Int32Array; sink: Int32Array; heldT: Int32Array;
+  legT: Int32Array; phaseT: Int32Array; sink: Int32Array; heldT: Int32Array;
   health: Float64Array;
 }
 

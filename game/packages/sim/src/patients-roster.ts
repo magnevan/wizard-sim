@@ -8,6 +8,8 @@ export interface Patient {
   readonly name: string;
   /** The live model they are drawn with (client view3d/patients.ts). */
   readonly model: string;
+  /** What they fought with, by the name of the model's prop: in hand on their feet, on the ground beside them while they are down. */
+  readonly carries?: 'soldier-shield' | 'soldier-bow';
   /** They are sinking: whoever isn't healed in time passes out. */
   readonly sinking: boolean;
   /** They come only with this many wizards. */
@@ -15,7 +17,7 @@ export interface Patient {
   /** Where they lie or sit down, and where they stand once mended. */
   readonly spot: readonly [number, number];
   readonly stand: readonly [number, number];
-  /** u behind the first of them on the road: the two sinking ones lie down at about the same moment, the rest just after. */
+  /** u behind the first of them on the road, so that the sinking ones all sit down at once, and the rest just after. */
   readonly back: number;
   /** The way in, from the end of the road (WAY_IN) to the spot. */
   readonly way: readonly (readonly [number, number])[];
@@ -30,21 +32,21 @@ const sitter = (id: string, name: string, model: string, wizards: number, back: 
 export const PATIENTS: readonly Patient[] = [
   // the yard's old soldier, on a stretcher by the well before anyone else comes
   { id: 'old', name: 'Brandt', model: 'old-soldier', sinking: false, wizards: 1, back: 0, spot: [-9, -0.8], stand: [-9, -0.8], way: [] },
-  { id: 'shield', name: 'Maren', model: 'wounded2', sinking: true, wizards: 1, back: 0, spot: [-10, 8.5], stand: [-6.8, 6.2],
+  { id: 'shield', name: 'Maren', model: 'wounded2', carries: 'soldier-shield', sinking: true, wizards: 1, back: 0, spot: [-10, 8.5], stand: [-6.8, 6.2],
     way: [[4, 6.6], [-4, 7]], cot: 'cot-n1-3', toCot: [[-11.5, 4], [-15, -1], [-17, -4], [-17.8, -7.5], [-17, -10.2]] },
-  { id: 'archer', name: 'Tobin', model: 'wounded', sinking: true, wizards: 1, back: 9, spot: [10.5, -1.5], stand: [7.2, -0.6],
-    way: [[12, 5]], cot: 'cot-n2-1', toCot: [[15, -6.5], [16.3, -10.2]] },
-  { id: 'third', name: 'Edda', model: 'wounded2', sinking: true, wizards: 3, back: 1.6, spot: [-9, -8], stand: [-5.6, -6.8],
-    way: [[4, 6.6], [-4, 7], [-11.5, 6], [-12, -1]], cot: 'cot-w1-4', toCot: [[-12, -1.5], [-19, 1.5], [-22.8, 1]] },
+  { id: 'archer', name: 'Tobin', model: 'wounded', carries: 'soldier-bow', sinking: true, wizards: 1, back: 12, spot: [13, 1], stand: [7.2, -0.6],
+    way: [], cot: 'cot-n2-1', toCot: [[15, -6.5], [16.3, -10.2]] },
+  { id: 'third', name: 'Edda', model: 'wounded2', sinking: true, wizards: 3, back: 4, spot: [7, -7.2], stand: [9.4, -4.4],
+    way: [[12, 5]], cot: 'cot-w1-4', toCot: [[0, -6.2], [-8, -5.5], [-12, -1.5], [-19, 1.5], [-22.8, 1]] },
   // the rest sit down in a bunch, the first three close enough for one ring
-  sitter('wick', 'Wick', 'wounded', 1, 13, 5.4, 9.2),
-  sitter('joss', 'Joss', 'young-soldier', 1, 14.5, 7.6, 8.6),
-  sitter('hanne', 'Hanne', 'wounded2', 1, 16, 6.4, 11.2),
-  sitter('rolf', 'Rolf', 'wounded', 2, 17.5, 8.7, 10.6),
-  sitter('corin', 'Corin', 'wounded2', 2, 19, 3.6, 10.9),
-  sitter('perrin', 'Perrin', 'wounded', 3, 20.5, 9.8, 8.6),
-  sitter('bette', 'Bette', 'young-soldier', 4, 22, 3.4, 8.7),
-  sitter('anselm', 'Anselm', 'wounded2', 4, 23.5, 8.3, 12.6),
+  sitter('wick', 'Wick', 'wounded', 1, 16, 5.4, 9.2),
+  sitter('joss', 'Joss', 'young-soldier', 1, 17.5, 7.6, 8.6),
+  sitter('hanne', 'Hanne', 'wounded2', 1, 19, 6.4, 11.2),
+  sitter('rolf', 'Rolf', 'wounded', 2, 20.5, 8.7, 10.6),
+  sitter('corin', 'Corin', 'wounded2', 2, 22, 3.6, 10.9),
+  sitter('perrin', 'Perrin', 'wounded', 3, 23.5, 9.8, 8.6),
+  sitter('bette', 'Bette', 'young-soldier', 4, 25, 3.4, 8.7),
+  sitter('anselm', 'Anselm', 'wounded2', 4, 26.5, 8.3, 12.6),
 ];
 
 /** The place of the old soldier in PATIENTS. */

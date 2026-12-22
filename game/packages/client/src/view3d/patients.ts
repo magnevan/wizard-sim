@@ -4,7 +4,9 @@
  *   - they limp in, sit down on the ground, and get to their feet once mended (the old soldier sits up on his stretcher)
  *   - a sinking one slumps from sitting to lying as their time runs out, and sits up again as they are healed
  * PatientsView adds what isn't a body:
- *   - the light round each sinking one: it draws in and goes dark as they slump, and swells green while they are healed
+ *   - the light round each sinking one: it draws in and goes dark as they slump, and swells green while they are healed;
+ *     and the ring that beats round them, faster and hotter to the last
+ *   - the shield and the bow two of them came with, laid down beside them
  *   - the old soldier's stretcher
  *   - the nurse who comes for whoever passed out, walks them to their cot, and them asleep in it
  */
@@ -29,6 +31,10 @@ const BESIDE = 1.5, FROM = 7;
 const HURT_LIGHT = new THREE.Color(0xffe680).multiplyScalar(1.5), GONE_LIGHT = new THREE.Color(0x0a0816), HEAL_LIGHT = new THREE.Color(0x5fe08a);
 /** Its reach (u), at first and at the end. */
 const GLOW_R = 3.6, GONE_R = 1.9;
+/** The ring: its reach (u), how much further each beat throws it, beats a second at first and at the end, and its colour then. */
+const RING_R = 1.75, THROW = 0.4, BEATS = [0.9, 3.4] as const, RING_LIGHT = new THREE.Color(0xffc040).multiplyScalar(1.6), LAST_LIGHT = new THREE.Color(0xff3a10).multiplyScalar(2);
+/** What they carry lies this far (u) to the side of them, away from the well. */
+const LAID = 2.2;
 
 const smooth = (u: number): number => { const k = Math.min(1, Math.max(0, u)); return k * k * (3 - 2 * k); };
 const mix = (a: number, b: number, u: number): number => a + (b - a) * u;
@@ -52,7 +58,8 @@ export function patientBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   const k = patientOf(w, i);
   if (k < 0) return null;
   const inf = w.inf!, p = PATIENTS[k], ph = inf.phase[k], t = (inf.phaseT[k] + alpha) / 60, now = (w.clock[0] + alpha) / 60 + k * 1.7;
-  const play = (move: string, at: number, walk?: BodyFx['walk'], lift = 0): BodyFx => ({ lift, lean: 0, away: [1, 0], flash: 0, move, t: at, walk });
+  const props = p.carries && !laidDown(w, k, t) ? [p.carries] : [];
+  const play = (move: string, at: number, walk?: BodyFx['walk'], lift = 0): BodyFx => ({ lift, lean: 0, away: [1, 0], flash: 0, move, t: at, walk, props });
   const limp = (): BodyFx => {
     const clip = p.sinking ? 'hobble' : 'limp', dur = LIMP_S[clip];
     return play(clip, now % dur, 'legs');
@@ -79,6 +86,14 @@ export function patientBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
     }
   }
 }
+/** Is what patient k carries on the ground: from when they have sat down till they are getting up mended? `t` is s into their phase. */
+function laidDown(w: World, k: number, t: number): boolean {
+  const ph = w.inf!.phase[k];
+  return ph === PT.down ? t > SIT_S * 0.6 : ph === PT.safe ? t < RISE_S * 0.6 : ph === PT.out || ph === PT.led || ph === PT.cot;
+}
+/** Beats so far of the ring round one whose time is gone by share u: ever faster. */
+export const beats = (u: number): number => PATIENT.sink * (BEATS[0] * u + (BEATS[1] - BEATS[0]) * u * u / 2);
+
 /** Lengths (s) of the clips that loop. */
 const LIMP_S = { limp: 3.5, hobble: 8.66 }, GROAN_S = 2.16;
 
@@ -91,6 +106,8 @@ export class PatientsView {
   private group = tag(new THREE.Group(), 'bodies');
   private glows: Glow[] = [];
   private nurses: (Actor | null)[] = PATIENTS.map(() => null);
+  private rings: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
+  private laid: (THREE.Object3D | null)[] = PATIENTS.map(() => null);
   private asleep: (Actor | null)[] = PATIENTS.map(() => null);
   private stretcher: THREE.Object3D | null = null;
   private cots: { data: KitData; at: (THREE.Vector4 | null)[] } | null = null;
@@ -98,12 +115,15 @@ export class PatientsView {
 
   constructor(private parent: THREE.Object3D) {
     this.group.name = 'patients';
-    const map = softDisc(), geo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+    const map = softDisc(), hoop = new THREE.RingGeometry(0.9, 1, 48).rotateX(-Math.PI / 2), geo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
     for (let k = 0; k < PATIENTS.length; k++) {
       const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, color: HURT_LIGHT, transparent: true, opacity: 0, depthWrite: false }));
       mesh.visible = false;
       this.glows.push({ mesh, r: 0, o: 0 });
-      this.group.add(mesh);
+      const ring = new THREE.Mesh(hoop, new THREE.MeshBasicMaterial({ color: RING_LIGHT, transparent: true, depthWrite: false }));
+      ring.visible = false;
+      this.rings.push(ring);
+      this.group.add(mesh, ring);
     }
   }
 
@@ -136,8 +156,37 @@ export class PatientsView {
         g.mesh.scale.setScalar(g.r); g.mesh.material.opacity = g.o;
         g.mesh.material.color.lerp(healing ? HEAL_LIGHT : TINT.lerpColors(GONE_LIGHT, HURT_LIGHT, smooth(left * 1.25)), ease);
       }
+      if (p.sinking) this.ring(w, k, lit, healing, g.mesh.position);
+      if (p.carries) this.lay(w, k, alpha, at, ground);
       if (p.sinking) { this.nurse(w, k, alpha, at, ground); this.sleeper(k, ph === PT.cot, now); }
     }
+  }
+
+  /** It beats till the moment they pass out; while they are healed it holds still, green. */
+  private ring(w: World, k: number, on: boolean, healing: boolean, at: THREE.Vector3): void {
+    const ring = this.rings[k], gone = 1 - w.inf!.sink[k] / T(PATIENT.sink), beat = beats(gone) % 1;
+    ring.visible = on;
+    if (!on) return;
+    ring.position.copy(at); ring.position.y += 0.03;
+    const thrown = healing ? 0 : Math.exp(-5 * beat);
+    ring.scale.setScalar(RING_R + THROW * thrown);
+    ring.material.opacity = healing ? 0.9 : 0.55 + 0.45 * thrown;
+    if (healing) ring.material.color.copy(HEAL_LIGHT); else ring.material.color.lerpColors(RING_LIGHT, LAST_LIGHT, smooth(gone * 1.2));
+  }
+
+  /** The shield or bow beside whoever put it down; it stays there when they are led to a cot. */
+  private lay(w: World, k: number, alpha: number, at: (i: number) => readonly [number, number], ground: (x: number, y: number) => THREE.Vector3): void {
+    const inf = w.inf!, p = PATIENTS[k], i = inf.slot[k], had = this.laid[k];
+    if (!laidDown(w, k, (inf.phaseT[k] + alpha) / 60)) { if (had) had.visible = false; return; }
+    const it = had ?? (this.laid[k] = laidProp(p.model, p.carries!));
+    if (!it) return; // no model yet
+    if (!it.parent) this.group.add(it);
+    if (it.visible && had && inf.phase[k] !== PT.down) return;
+    it.visible = true;
+    const well = infirmaryWell(w.def)!, side = Math.sign(p.spot[0]);
+    const [x, y] = i >= 0 && inf.phase[k] !== PT.led ? at(i) : [well.x + p.spot[0], well.y + p.spot[1]];
+    it.position.copy(ground(x + side * LAID, y - 0.3));
+    it.rotation.y = side * 0.5;
   }
 
   /** She comes from the tents to whoever passed out, kneels, and walks at their side to the cot. */
@@ -203,6 +252,23 @@ function cotsOf(w: World, data: KitData): (THREE.Vector4 | null)[] {
     const it = p.cot && data.instances.find((c) => c.src === prefix + p.cot);
     return it ? new THREE.Vector4(it.x + Math.cos(it.rot) * COT_HIPS, yOf(it.h) + COT_TOP, it.y + Math.sin(it.rot) * COT_HIPS, it.rot) : null;
   });
+}
+
+/** A model's prop by itself, lying flat on the ground with its face up. */
+function laidProp(slug: string, name: string): THREE.Object3D | null {
+  const m = model(slug), carrier = m && instance(slug, m, litLook).carriers.find((c) => c.name === name)?.node;
+  if (!carrier) return null;
+  carrier.updateWorldMatrix(true, true);
+  const size = carrier.getWorldScale(new THREE.Vector3()).x * BODY_SCALE, out = new THREE.Group(), flat = new THREE.Group();
+  carrier.removeFromParent();
+  carrier.position.set(0, 0, 0); carrier.quaternion.identity(); carrier.scale.setScalar(size); carrier.visible = true;
+  carrier.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  flat.rotation.x = Math.PI / 2; // props are thinnest along Z (tools/sprites-3d/props.py Y), their face to -Z
+  flat.add(carrier);
+  const box = new THREE.Box3().setFromObject(flat), mid = box.getCenter(new THREE.Vector3());
+  flat.position.set(-mid.x, 0.03 - box.min.y, -mid.z);
+  out.add(flat);
+  return out;
 }
 
 /** A round light, bright in the middle and gone at the edge, with a faint rim. */

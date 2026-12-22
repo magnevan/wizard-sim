@@ -107,6 +107,7 @@ const SHOTS: Record<string, Shot> = {
   'hurt-sinking': { room: 'infirmary', wiz: [[66, 42], [71, 43]], gob: [], face: 0.4, hurt: 'sinking' },
   'hurt-healing': { room: 'infirmary', wiz: [[66, 42], [71, 43]], gob: [], face: 0.4, hurt: 'healing' },
   'opening-hurt': { room: 'opening', wiz: [[566, 322], [571, 323]], gob: [], face: 0.4, hurt: 'sinking' },
+  'opening-hurt-three': { room: 'opening', wiz: [[566, 322], [571, 323], [569, 326]], gob: [], face: 0.4, hurt: 'low' },
   'hurt-low': { room: 'infirmary', wiz: [[63, 44], [68, 45]], gob: [], face: 0.45, hurt: 'low' },
   'hurt-nurse': { room: 'infirmary', wiz: [[63, 44], [68, 45]], gob: [], face: 0.45, hurt: 'nurse' },
   'hurt-led': { room: 'infirmary', wiz: [[60, 44], [65, 45]], gob: [], face: 0.45, hurt: 'led' },
@@ -208,7 +209,7 @@ function stageHurt(world: World, view: View3D, moment: NonNullable<Shot['hurt']>
   run(60);
   if (moment === 'lying') return;
   mend(OLD);
-  if (moment === 'coming') { until(() => inf.phase[SHIELD] === PT.coming && inf.phaseT[SHIELD] > T(9)); return; }
+  if (moment === 'coming') { until(() => inf.phase[SHIELD] === PT.coming && inf.phaseT[SHIELD] > T(8)); return; }
   if (moment === 'sinking') { until(down(0.55)); return; }
   if (moment === 'healing') {   // seat 0's beam on her, its first second and a half
     until(down(0.35));

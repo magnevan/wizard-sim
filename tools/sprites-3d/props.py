@@ -257,4 +257,43 @@ def practice_sword():
             rod('practice tip', g + d * 0.69, g + d * 0.77, 0.055, ASH())]
 
 
-PROPS = {'knife': knife, 'shortsword': shortsword, 'practice-sword': practice_sword, 'bow': bow, 'spear': spear, 'shield': shield, 'hook': hook, 'maul': maul, 'sergeant-maul': sergeant_maul, 'staff': staff}
+def _plate(name, pts, y0, y1, material):
+    """A flat piece from an outline of (x, z) points, between y0 and y1."""
+    n = len(pts); me = bpy.data.meshes.new(name)
+    vs = [(x, y, z) for y in (y0, y1) for x, z in pts]
+    me.from_pydata(vs, [], [tuple(range(n)), tuple(reversed(range(n, 2 * n)))] + [(k, n + k, n + (k + 1) % n, (k + 1) % n) for k in range(n)])
+    o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o)
+    me.materials.append(material)
+    bpy.context.view_layer.objects.active = o; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    return o
+
+
+def soldier_shield():
+    # A soldier of the academy's: a heater in its navy with a cream edge and a brass star, strapped along the forearm as
+    # shield() is, its point toward the fingers, so it hangs point down at a walker's side.
+    half = [(-0.46, 0.0), (-0.44, 0.20), (-0.42, 0.36), (-0.05, 0.36), (0.18, 0.28), (0.38, 0.14), (0.52, 0.0)]
+    rim = half + [(x, -z) for x, z in reversed(half[1:-1])]
+    c = 0.20; at = lambda pts, k: [(c + x * k, z * k) for x, z in pts]
+    star = [((0.26 if k % 2 == 0 else 0.085) * math.cos(k * math.pi / 4) - 0.03, (0.26 if k % 2 == 0 else 0.085) * math.sin(k * math.pi / 4)) for k in range(8)]
+    return [_plate('soldier shield rim', at(rim, 1), 0.13, 0.19, mat('prop cream', (0.80, 0.72, 0.52))),
+            _plate('soldier shield face', at(rim, 0.84), 0.17, 0.21, mat('prop navy', (0.035, 0.07, 0.26))),
+            _plate('soldier shield star', at(star, 1), 0.20, 0.235, BRASS())]
+
+
+def soldier_bow():
+    # A soldier's longbow, stouter than the goblins' so it reads lying on the ground: dark limbs, a navy grip and pale tips,
+    # strung tip to tip. Held as bow() is.
+    g = GRIP; up = Vector((0, 0, 1)); fwd = Vector((1, 0, 0)); dark = mat('prop yew', (0.20, 0.085, 0.03)); navy = mat('prop navy', (0.035, 0.07, 0.26))
+    parts = [rod('soldier bow grip', g - up * 0.12, g + up * 0.12, 0.062, navy)]
+    ends = []
+    for s in (1, -1):
+        a, b, c = g + up * s * 0.10, g + up * s * 0.40 + fwd * 0.13, g + up * s * 0.68 - fwd * 0.04
+        parts += [rod(f'soldier bow limb a{s}', a, b, 0.052, dark), rod(f'soldier bow limb b{s}', b, c, 0.044, dark),
+                  rod(f'soldier bow tip{s}', c, c + (c - b).normalized() * 0.09, 0.05, mat('prop cream', (0.80, 0.72, 0.52)))]
+        ends.append(c)
+    return parts + [rod('soldier bow cord', ends[0], ends[1], 0.014, STRING(), verts=5)]
+
+
+PROPS = {'knife': knife, 'shortsword': shortsword, 'practice-sword': practice_sword, 'bow': bow, 'spear': spear, 'shield': shield, 'soldier-shield': soldier_shield, 'soldier-bow': soldier_bow, 'hook': hook, 'maul': maul, 'sergeant-maul': sergeant_maul, 'staff': staff}

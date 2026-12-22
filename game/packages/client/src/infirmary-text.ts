@@ -22,14 +22,17 @@ export const GUARD_WAIT: InfPrompt = { head: LINES[lineId('notYet')]!.text, keys
 export const GUARD_GO: InfPrompt = { head: LINES[lineId('goOn')]!.text, keys: [] };
 /** u: a knot this near shows CUT. */
 const NEAR = 4;
+/** u: the old soldier this near, from anywhere round the well, shows HEAL_OLD. */
+const OLD_NEAR = 15;
 
 /** What seat i should see now, or nothing. */
 export function infirmaryPrompt(w: World, i: number): InfPrompt | undefined {
   if (!w.inf || i < 0 || i >= MAX_SEATS) return undefined;
   const b = w.bodies, free = wellFree(w);
   if (free && b.hp[i] < HURT * b.maxHp[i]) return HEAL;
-  if (free && w.inf.phase[OLD] === PT.down && w.inf.slot[OLD] >= 0) return HEAL_OLD;
-  if (ringPromptOn(w)) return HEAL_RING;
+  const old = w.inf.slot[OLD];
+  if (free && w.inf.phase[OLD] === PT.down && old >= 0 && Math.hypot(b.x[old] - b.x[i], b.y[old] - b.y[i]) < OLD_NEAR) return HEAL_OLD;
+  if (ringPromptOn(w, i)) return HEAL_RING;
   for (let k = MAX_SEATS; k < MAX_BODIES; k++) {
     if (b.kind[k] !== KIND.enemy || !w.inf.tag[k]) continue;
     if (Math.hypot(b.x[k] - b.x[i], b.y[k] - b.y[i]) < NEAR) return wellHeld(w) && wellKnot(w, k) ? HELD : CUT;

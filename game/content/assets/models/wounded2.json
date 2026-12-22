@@ -55,7 +55,17 @@
  "release": {},
  "soft": [],
  "height": 2.4156,
- "props": [],
+ "props": [
+  {
+   "node": "soldier-shield carrier",
+   "name": "soldier-shield",
+   "bone": "LeftForeArm",
+   "drop": false
+  }
+ ],
+ "show": [
+  "none"
+ ],
  "tris": 5000,
  "bones": [
   "Hips",

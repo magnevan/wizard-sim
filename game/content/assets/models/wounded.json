@@ -55,7 +55,17 @@
  "release": {},
  "soft": [],
  "height": 2.5344,
- "props": [],
+ "props": [
+  {
+   "node": "soldier-bow carrier",
+   "name": "soldier-bow",
+   "bone": "LeftHand",
+   "drop": true
+  }
+ ],
+ "show": [
+  "none"
+ ],
  "tris": 4999,
  "bones": [
   "Hips",

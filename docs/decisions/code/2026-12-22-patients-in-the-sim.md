@@ -15,6 +15,12 @@ Someone mended is put to full health at once. They are safe at `PATIENT.safe` of
 
 The clock of a sinking one runs only while a wizard is within `PATIENT.seen` of them, so nobody is lost out of sight.
 
+**They set out before the well is free,** on its last knot. The nearest stretch of road off everybody's screen is about 11 s away at a hurt soldier's walk; waiting for the freed well left the wizards with nothing to do. No clock runs until it is free.
+
+**No stretch of the way can hold one up.** Each has a time limit (`PATIENT.detour`), after which they make for the next point, or sit down where they are: pushed off the line, one could be caught on a corner by the road's gap for good.
+
+**The shield and the bow are props of the two models** (`tools/sprites-3d/props.py` `soldier-shield`, `soldier-bow`), hidden unless a pose asks, so the ward's sleepers and the rest of the bunch, who share the models, don't carry them. The same prop is taken out of a copy of the model to lie on the ground. The goblins' shield, tried first, read as a tin plate there.
+
 **Why the moves are clips.** Lying, sitting up from it and getting to their feet are one Meshy clip (`standup`), so slumping is that clip run backwards by the share of time gone (`client/src/view3d/patients.ts`), and healing runs it forwards again. The old and the young soldier and the two wounded got it, a limp and a groan from the same library (`tools/sprites-3d/soldier_moves.py`).
 
 **Rejected.** Client-only people, as the ward's sleepers are: they can't be healed. A generic "wounded ally" state on every ally: only these need it. Saving who lived as a bit mask: it breaks when the list grows.

@@ -24,6 +24,7 @@ const LIST = [
   { key: 'goOn', who: 'Guard', text: "Road's lit. Go on.", seconds: 2.5 },
   { key: 'thorns', who: 'Nurse', text: "You're here for the well? Good. Mind the thorns.", seconds: 3.5 },
   { key: 'going', who: 'Nurse', text: "She's going! Somebody, quick!", seconds: 2.5 },
+  { key: 'haveThis', who: 'Nurse', text: 'I have this one. See to the others.', seconds: 3 },
 ] as const satisfies readonly Line[];
 
 export type LineKey = (typeof LIST)[number]['key'];

@@ -121,6 +121,9 @@ export const lineLit = (w: World, group: string): boolean => {
 };
 export const wellFree = (w: World): boolean => !!w.inf && w.inf.state[IS.life] === 1;
 
+/** Is the well about to come free, on its last knot, or free already? */
+export const wellStirs = (w: World): boolean => wellFree(w) || (!!w.inf && w.inf.state[IS.laid] === 1 && standing(w, vineGroups(w.def).indexOf('well')) <= 1);
+
 /** Is body t one of the knots that hold the well? */
 export const wellKnot = (w: World, t: number): boolean => !!w.inf && w.inf.tag[t] > 0 && vineGroups(w.def)[w.inf.tag[t] - 1] === 'well';
 

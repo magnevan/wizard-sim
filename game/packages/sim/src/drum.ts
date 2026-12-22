@@ -13,11 +13,12 @@
  *
  * The straw and the brass are bodies (so every blow finds them as it finds anything), but the mode answers the blow
  * itself (drumStruck) and nothing ever hurts them. Where the straw hangs derives from the arms' angle, which is state.
+ * Who brings a fainted wizard back is the orderly (orderly.ts).
  * All of it lives in w.drum and runs inside step(). why: code/2026-12-21-drum-state
  */
-import { ARCH } from './archetypes';
+import { ARCH, ARCHETYPES } from './archetypes';
 import type { Blow } from './blows';
-import { STRUCT, T } from './config';
+import { BODY, STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
 import { addKnock } from './hit';
@@ -29,7 +30,9 @@ import { EV, KIND, MAX_BIND, MAX_SEATS, hopSafe, loseWeapon, type Drum, type Wor
 
 export const DRUM = {
   /** The drum's radius, the ring the straw hangs on, and half the gap between the two of a pair (side by side along the ring). */
-  core: 1, ring: 6, pairHalf: 1.5,
+  core: 1, ring: 6, pairHalf: 1.35,
+  /** u past the blade's reach a Sweep still fells straw (drumSlack). why: code/2026-12-22-drum-orderly */
+  sweepSlack: 0.4,
   /** s a turn: calm, when it first runs wild, the fastest it gets, and slowed by the brake. */
   calmTurn: 40, wildTurn: 6.5, minTurn: 5, brakeTurn: 14,
   /** Each burst: the turn's time is multiplied by this, and the shudder loses `shudderStep` s down to `shudderMin`. */
@@ -48,7 +51,7 @@ export const DRUM = {
   brakeAt: 60, stopAt: 90,
   /** Grey test only: s after stopping before it is calm again. */
   replay: 8,
-  /** s a wizard lies still after fainting. */
+  /** s a wizard lies still after fainting, before the orderly gets them up (orderly.ts). */
   faint: 1.5,
 } as const;
 
@@ -84,6 +87,7 @@ export function newDrum(): Drum {
     state: new Int32Array(DS_LEN), arm: new Float64Array(4),
     slot: new Int16Array(N_STRAW).fill(-1), downT: new Int32Array(N_STRAW), downAt: new Int32Array(N_STRAW), by: new Int8Array(N_STRAW),
     foldT: new Int32Array(4), hitT: new Int32Array(MAX_SEATS * 4), did: new Uint8Array(MAX_SEATS), shoveT: new Int32Array(MAX_SEATS),
+    faintT: new Int32Array(MAX_SEATS), raiseT: new Int32Array(MAX_SEATS),
   };
   d.arm[DA.period] = DRUM.wildTurn; d.arm[DA.shudderDur] = DRUM.shudder;
   return d;
@@ -97,6 +101,11 @@ export function strawPos(w: World, k: number, angle: number): [number, number] {
   const [cx, cy] = drumAt(w), a = angle + (k >> 1) * 0.25, c = cosTurns(a), s = sinTurns(a), side = k & 1 ? DRUM.pairHalf : -DRUM.pairHalf;
   return [cx + c * DRUM.ring - s * side, cy + s * DRUM.ring + c * side];
 }
+
+/** u from the drum's middle to where a straw goblin hangs: all eight, wherever the arms are. */
+export const STRAW_OUT: number = len(DRUM.ring, DRUM.pairHalf);
+/** u from the drum's middle inside which the straw can't reach a wizard. */
+export const safeRadius = (): number => STRAW_OUT - BODY.wizardRadius - ARCHETYPES[ARCH.hung].radius;
 
 /** The wizards the drum counts: every seat in play. */
 export function drumParty(w: World): number[] {
@@ -170,6 +179,11 @@ export function drumStruck(w: World, src: number, t: number, o: Blow): 'skip' | 
   const k = d.slot.indexOf(t);
   if (k >= 0 && d.state[DS.phase] !== DRUM_PHASE.still) knockStraw(w, k, src, o);
   return 'skip';
+}
+
+/** mode.ts slack: a Sweep is forgiven a little with the straw, so that standing about right takes both of a pair. */
+export function drumSlack(w: World, t: number, o: Blow): number {
+  return o.move === 'sweep' && w.bodies.kind[t] === KIND.enemy && w.bodies.arch[t] === ARCH.hung ? DRUM.sweepSlack : 0;
 }
 
 /**
@@ -284,10 +298,4 @@ export function tickDrum(w: World): void {
   d.arm[DA.angle] = (d.arm[DA.angle] + d.arm[DA.speed]) % 1;
   hang(w);
   if (st[DS.phase] === DRUM_PHASE.wild || st[DS.phase] === DRUM_PHASE.brake) swat(w);
-}
-
-/** Last in the step: a wizard who fainted lies still a moment (they're already up at full hp, as in the yard). */
-export function lateDrum(w: World): void {
-  const b = w.bodies;
-  for (const e of w.events) if (e.kind === 'fizzle' && e.ev === EV.downed && e.who >= 0 && e.who < MAX_SEATS) b.down[e.who] = Math.max(b.down[e.who], T(DRUM.faint));
 }

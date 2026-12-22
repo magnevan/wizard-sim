@@ -484,6 +484,8 @@ export interface Drum {
   hitT: Int32Array;
   /** Per seat: what they have done (DID bits), and ticks a burst's shove still carries them past the straw. */
   did: Uint8Array; shoveT: Int32Array;
+  /** Per seat: ticks before the orderly gets a fainted wizard up, and ticks her line to them still shows (orderly.ts). */
+  faintT: Int32Array; raiseT: Int32Array;
 }
 
 /** The sergeant's bout (bout.ts): her phase and clocks, what each seat has shown, and how long since they were at it. */

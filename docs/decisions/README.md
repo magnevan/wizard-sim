@@ -115,6 +115,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sim and determinism
 
+- 2026-12-22 · [The drum room's orderly is no body, and the Sweep's slack is a mode hook](code/2026-12-22-drum-orderly.md)
 - 2026-12-22 · [The sergeant is a body the bout moves itself, with its own state beside the drum's](code/2026-12-22-sergeant-bout.md)
 - 2026-12-21 · [Arcane's casts: one charge rule, the dispel, the Opening](code/2026-12-21-arcane-casts.md)
 - 2026-12-21 · [Arcane in devices and gear: the dormant glyph, Siphon, the Prism, Arcane weapons and guards](code/2026-12-21-arcane-gear.md)

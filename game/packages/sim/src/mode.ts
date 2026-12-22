@@ -92,6 +92,8 @@ export interface Mode {
    * small push. Undefined: the blow lands as usual.
    */
   struck?(w: World, src: number, t: number, o: Blow): 'skip' | 'nudge' | undefined;
+  /** u past its reach that a blow still meets body t (the drum's straw). */
+  slack?(w: World, t: number, o: Blow): number;
   /** The mode's rules for enemies. */
   readonly enemies?: EnemyRules;
   /** A campaign area: its world has a party (world.ts Party), carried in from the last area and out to the next. */

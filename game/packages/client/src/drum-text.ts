@@ -5,7 +5,7 @@
 import { BOUT, BOUT_PHASE, BOUT_SEAT, BS, DID, DRUM, DRUM_PHASE, DS, EL, MAX_SEATS, drumAt, type World } from '@wizard-sim/sim';
 import { CONJURE, type YardPrompt } from './yard-text';
 
-const BREAK = 'Get in under the arms and break it';
+const BREAK = 'Run in close to the drum: the straw can\'t reach you there';
 /** u from the drum's middle a Heavy reaches the brass. */
 const HEAVY_NEAR = DRUM.core + 2.3;
 

@@ -1,10 +1,10 @@
 // The practice drum (drum.ts) in its room: calm, loose, wild, the brake and the end, played with real inputs.
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BTN, DA, DID, DRUM, DRUM_PHASE, DS, EL, KIND, MAX_SEATS, T, bindMax, breakLoose, drumAt, freeBindings, hashWorld, restore, snapshot, step, strawPos,
+  ARCH, BTN, DA, DID, DRUM, DRUM_PHASE, DS, EL, KIND, MAX_SEATS, STRAW_OUT, T, bindMax, breakLoose, drumAt, freeBindings, hashWorld, restore, snapshot, step, strawPos,
   type World,
 } from '../src';
-import { aimDrum, armNear, conjure, drum, foldCalm, goWild, heavy, inputs, pairMid, phase, put, run, stand, strike, sweep } from './drum-play';
+import { aimAt, aimDrum, armNear, conjure, drum, foldCalm, goWild, heavy, inputs, pairMid, phase, put, run, stand, strike, sweep } from './drum-play';
 
 const straws = (w: World) => Array.from({ length: w.bodies.kind.length }, (_, i) => i).filter((i) => w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.hung);
 const radius = (w: World, i: number) => Math.hypot(w.bodies.x[i] - drumAt(w)[0], w.bodies.y[i] - drumAt(w)[1]);
@@ -20,7 +20,7 @@ function round(w: World, seats: number[]): void {
 }
 
 describe('the practice drum, calm', () => {
-  it('hangs eight straw goblins in pairs 3 u apart, turning once in DRUM.calmTurn s, and they are harmless', () => {
+  it('hangs eight straw goblins in pairs side by side, turning once in DRUM.calmTurn s, and they are harmless', () => {
     const w = drum();
     expect(straws(w)).toHaveLength(8);
     const [ax, ay] = strawPos(w, 0, 0), [bx, by] = strawPos(w, 1, 0);
@@ -53,6 +53,24 @@ describe('the practice drum, calm', () => {
     sweep(w, 0, pairMid(w, armNear(w, a)), 40);
     expect(w.drum!.foldT.some((t) => t > 0)).toBe(true);
     expect(w.drum!.did[0] & DID.fold).toBeTruthy();
+  });
+
+  it('a Sweep is forgiving about where you stand, and a Strike still never takes both', () => {
+    const w = drum();
+    conjure(w);
+    const [cx, cy] = drumAt(w), [mx, my] = pairMid(w, armNear(w, 0.25)), a = Math.atan2(my - cy, mx - cx);
+    const s = snapshot(w);
+    /** A blow from `r` u out and `side` u along the ring from the pair's middle: did the arm fold? */
+    const folds = (buttons: number, r: number, side: number): boolean => {
+      restore(w, s);
+      stand(w, 0, Math.hypot(r, side), (a + Math.atan2(side, r)) / (2 * Math.PI));
+      const aim = pairMid(w, armNear(w, a / (2 * Math.PI)));
+      for (let t = 0; t < 40; t++) step(w, inputs({ 0: { ...(t < 2 ? { buttons } : {}), ...aimAt(w, 0, ...aim) } }));
+      return w.drum!.foldT.some((t) => t > 0);
+    };
+    // across 2.25 u of ground from just outside the ring, where the blade alone takes under 1.5
+    for (const side of [-0.9, -0.45, 0, 0.45, 0.9, 1.35]) expect(folds(BTN.area, 7, side), `side ${side}`).toBe(true);
+    for (let r = STRAW_OUT + 0.05; r < 8.6; r += 0.25) for (let side = -1.6; side <= 1.6; side += 0.2) expect(folds(BTN.force, r, side)).toBe(false);
   });
 
   it('a single goblin swings back up, and a folded arm stays down for calmFold s', () => {
@@ -124,13 +142,14 @@ describe('the practice drum, loose', () => {
     expect(w.bodies.hp[1]).toBe(w.bodies.maxHp[1]);
   });
 
-  it('a wizard felled by the straw gets up after a moment, whole', () => {
+  it('a wizard felled by the straw lies a moment (the orderly gets them up: orderly.test.ts)', () => {
     const w = drum();
     goWild(w);
     w.bodies.hp[0] = 1;
     let fainted = false;
     for (let t = 0; t < 200 && !fainted; t++) { stand(w, 0, DRUM.ring, 0.25); step(w, inputs({})); fainted = w.bodies.down[0] > 0; }
     expect(fainted).toBe(true);
+    run(w, T(DRUM.faint));
     expect(w.bodies.hp[0]).toBe(w.bodies.maxHp[0]);
   });
 

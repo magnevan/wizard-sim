@@ -23,6 +23,7 @@ import { bakeContact, bakeLamps, useContact, type Crown } from '../world/lamp-ba
 import { syncInfirmary } from './infirmary';
 import { DrumView } from './drum';
 import { BoutView, boutBodyFx } from './bout';
+import { OrderlyView } from './orderly';
 import { BatteryView } from './battery';
 import { Townsfolk } from './townsfolk';
 import { Camera3D } from './camera3d';
@@ -89,6 +90,7 @@ export class View3D implements GameView {
   /** The practice drum's pieces, made the first time a drum world is drawn (view3d/drum.ts). */
   private drum: DrumView | null = null;
   private bout: BoutView | null = null;
+  private orderly: OrderlyView | null = null;
   /** A battery set into the scene: its heads, circles, stakes and feed lines (battery.ts). */
   private readonly batteryView: BatteryView;
   readonly spells: Spells3D;
@@ -494,6 +496,7 @@ export class View3D implements GameView {
       syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
       if (w.drum) (this.drum ??= new DrumView(this.scene)).sync(w, alpha, now, ground); else this.drum?.sync(w, alpha, now, ground);
       if (w.bout) (this.bout ??= new BoutView(this.scene)).sync(w, alpha, ground); else this.bout?.sync(w, alpha, ground);
+      if (w.drum) (this.orderly ??= new OrderlyView(this.scene)).sync(w, now, ground); else this.orderly?.sync(w, now, ground);
       this.batteryView.sync(w, ground);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
     }
     if (this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.folk.sync(this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));

@@ -4,7 +4,7 @@
  * (scripts/arcane3d-clips.mjs's clips), and with ?clip=1 a shot's spell is filmed (window.__seek,
  * scripts/cold3d-clips.mjs).
  */
-import { ARCH, BOUT_PHASE, BOUT_SEAT, BS, BTN, EL, KIND, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, snapshot, step, type World } from '@wizard-sim/sim';
+import { ARCH, BOUT_PHASE, BOUT_SEAT, BS, BTN, EL, KIND, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, T, breakLoose, orderlyAt, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, snapshot, step, type World } from '@wizard-sim/sim';
 import { demoInput, parseDemo } from './demo';
 import { optNum, optOn } from './dev-options';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
@@ -18,7 +18,7 @@ import type { View3D } from './view3d/view3d';
  * where they were put (sim dev.ts devStage) instead of walking at the caster. `ally`: soldiers on the wizards' side.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
-export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; bout?: 'raise' | 'open' | 'thrust' | 'kneel' }
+export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; bout?: 'raise' | 'open' | 'thrust' | 'kneel'; orderly?: 'lit' | 'dark' }
 interface ShotCast { spell: string; at: [number, number]; lag?: number }
 
 const SHOTS: Record<string, Shot> = {
@@ -28,6 +28,10 @@ const SHOTS: Record<string, Shot> = {
   'bout-open': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], bout: 'open' },
   'bout-thrust': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], bout: 'thrust' },
   'bout-kneel': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], bout: 'kneel' },
+  // the drum room's orderly (sim orderly.ts, stageOrderly): lit, a wizard healing beside her and one just got up; dark,
+  // with the drum loose and the floor the straw can't reach marked
+  'orderly-lit': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], orderly: 'lit' },
+  'orderly-dark': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], orderly: 'dark' },
   // the plaza, south of the armillary's dais: two wizards facing an arc of six goblins
   plaza: { wiz: [[141.5, 135.5], [148.5, 135.5]], gob: [[133, 131], [136.5, 129.5], [140.5, 128.8], [149.5, 128.8], [153.5, 129.5], [157, 131]], face: 0.75 },
   // a wizard at the great hall's arch (the gate hall 24 x 35 u, 26 m to its eaves, towers 34 m), with goblins beside him to compare
@@ -163,6 +167,27 @@ function stageBout(world: World, view: View3D, moment: NonNullable<Shot['bout']>
   }
 }
 
+/** The orderly's stills: her light on over a healing wizard and a raise, or out with the drum wild. */
+function stageOrderly(world: World, view: View3D, moment: NonNullable<Shot['orderly']>): void {
+  const b = world.bodies, s = world.seats, d = world.drum!, [cx, cy] = drumAt(world), [ox, oy] = orderlyAt(world);
+  const put = (i: number, x: number, y: number) => { b.x[i] = x; b.y[i] = y; b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0; s.weapon[i] = EL.sigil; s.weaponUses[i] = 30; };
+  const idle = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
+  const run = (n: number) => { for (let k = 0; k < n; k++) { view.beforeStep(world); step(world, idle); view.afterStep(world); } };
+  run(1);
+  put(0, ox + 2, oy - 0.5);
+  if (moment === 'lit') {
+    put(1, ox + 4.5, oy - 3.5);
+    b.hp[0] = b.maxHp[0] * 0.3; b.hp[1] = 0;
+    for (let k = 0; k < 200 && !d.raiseT[1]; k++) run(1);
+    run(8);
+  } else {
+    put(1, cx - 1, cy + 3);
+    breakLoose(world);
+    run(T(DRUM.stillMax) + 40);
+    b.hp[0] = b.maxHp[0] * 0.3;
+  }
+}
+
 /**
  * Sets the shot's scene in `world` and runs its casts to the moment of the shot. Returns its next tick (its casts'
  * inputs, drawn), for window.__advance, or null for a shot with no casts.
@@ -175,6 +200,7 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
   for (const [x, y] of shot.gob) { const i = devSpawnEnemy(world, ARCH.swarmer, simX(x), simY(y)); if (i >= 0) world.bodies.face[i] = ((shot.face ?? 0.75) + 0.5) % 1; }
   view.beforeStep(world);
   if (shot.bout) stageBout(world, view, shot.bout);
+  if (shot.orderly) stageOrderly(world, view, shot.orderly);
   if (shot.drill) {
     devDirectorDrill(world, simX(shot.drill[0]), simY(shot.drill[1]));
     const inputs = Array.from({ length: MAX_SEATS }, () => NO_INPUT);

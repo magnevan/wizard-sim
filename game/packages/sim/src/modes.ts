@@ -18,7 +18,8 @@ import { BATTERY_CHECKPOINTS, BWAVES, batteryReached, batteryStandoff, holdSpot,
 import { ARCHETYPES, ATTACK } from './archetypes';
 import { courtLeaveTo } from './court';
 import { boutPress, boutStruck, layBout, newBout, tickBout } from './bout';
-import { drumStruck, lateDrum, layDrum, newDrum, tickDrum } from './drum';
+import { drumSlack, drumStruck, layDrum, newDrum, tickDrum } from './drum';
+import { lateOrderly, tickOrderly } from './orderly';
 import {
   INFIRMARY_CHECKPOINTS, atInfirmary, hasInfirmary, inInfirmary, infirmaryLeaveTo, infirmaryReached, lateInfirmary, newInfirmary, tickInfirmary,
 } from './infirmary';
@@ -145,8 +146,9 @@ const DRUM_MODE: Mode = {
   state: (w) => { w.drum = newDrum(); w.bout = newBout(); unlock(w, EL.sigil, ROUTE.sigil); },
   setup: (w) => { layDrum(w); layBout(w); },
   press: boutPress,
-  director: (w) => { tickBout(w); tickDrum(w); },
-  late: (w) => lateDrum(w),
+  director: (w) => { tickBout(w); tickDrum(w); tickOrderly(w); },
+  late: (w) => lateOrderly(w),
+  slack: drumSlack,
   struck: (w, src, t, o) => boutStruck(w, src, t, o) ?? drumStruck(w, src, t, o),
   pools: (w) => [w.drum!, w.bout!],
 };

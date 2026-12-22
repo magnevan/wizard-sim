@@ -65,10 +65,11 @@ describe('the sergeant', () => {
     players[0].how = { flees: true, hops: false };
     play(w, players, raising);
     const hp = w.bodies.hp[0];
-    let walked = 0, x = w.bodies.x[0], y = w.bodies.y[0];
-    play(w, players, opening, 8, () => { walked += Math.hypot(w.bodies.x[0] - x, w.bodies.y[0] - y); x = w.bodies.x[0]; y = w.bodies.y[0]; });
+    let walked = 0, x = w.bodies.x[0], y = w.bodies.y[0], low = hp; // walking away may end in the orderly's light, which heals a tick's worth at once
+    play(w, players, opening, 8, () => { walked += Math.hypot(w.bodies.x[0] - x, w.bodies.y[0] - y); x = w.bodies.x[0]; y = w.bodies.y[0]; low = Math.min(low, w.bodies.hp[0]); });
     expect(walked).toBeGreaterThan(4);
-    expect(hp - w.bodies.hp[0]).toBe(BOUT.dmg);
+    expect(hp - low).toBeGreaterThan(BOUT.dmg - 1);
+    expect(hp - low).toBeLessThanOrEqual(BOUT.dmg);
     expect(w.bodies.down[0]).toBeGreaterThanOrEqual(w.bout!.state[BS.dur] - 2);
     // and the next raise is the quick one
     players[0].how = {};

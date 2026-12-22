@@ -11,7 +11,7 @@ import { DRUM_PHASE, DS } from './drum';
 import { len } from './geom';
 import { infirmaryWell } from './infirmary';
 import { lineLaid } from './line-bout';
-import { orderlyAt } from './orderly';
+import { orderlyPlace } from './orderly';
 import { PT, comingNurse } from './patients';
 import { OLD } from './patients-roster';
 import { markerOf, type RoomDef } from './room';
@@ -56,7 +56,7 @@ const SPEAKER_LIST = {
   sergeant: { who: 'Sergeant', place: 'yard', reach: 48, body: sergeant },
   // and once she has come to the battery
   gateSergeant: { who: 'Sergeant', place: 'battery', reach: 50, body: sergeantAtGate },
-  orderly: { who: 'Orderly', place: 'yard', reach: 40, spot: (w) => (w.drum ? orderlyAt(w) : undefined) },
+  orderly: { who: 'Orderly', place: 'yard', reach: 40, spot: (w) => { if (!w.drum) return undefined; const { x, y } = orderlyPlace(w); return [x, y]; } },
   // (he shows the exercise with her, and sits where the drum knocked him down: line-bout.ts)
   oldSoldier: { who: 'Old soldier', place: 'yard', reach: 40, spot: (w) => (lineLaid(w) ? [w.bout!.at[0], w.bout!.at[1]] : undefined) },
   // the one with his arm in a sling: from the yard he is heard by whoever goes out by the main gate beside it

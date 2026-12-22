@@ -6,6 +6,9 @@
  *   DIM    while it is loose: the same, but in ORDERLY.dimFill s.
  *   OUT    once it has stopped: her lamp is spent, and nobody heals.
  *
+ * In the opening's yard, once the drum has split, she runs to the old soldier who lies hurt, kneels by him, and her lamp
+ * flickers out: a place worked out from the drum's clock (orderlyPlace), nothing kept. why: code/2026-12-22-orderly-goes-to-him
+ *
  * Whatever her lamp does, a wizard who faints lies DRUM.faint s with next to no health, then gets up where they fell with
  * ORDERLY.raise of it, less than her light would have given them, so falling is never the quick way to heal. Her state is in w.drum, and all of it runs inside step(). why: code/2026-12-22-drum-orderly
  */
@@ -14,6 +17,9 @@ import { DRUM, DRUM_PHASE, DS, drumAt, drumParty, practiceDrum } from './drum';
 import { EL } from './elements';
 import { len } from './geom';
 import { onFloor } from './bout';
+import { lineLaid } from './line-bout';
+import { PT } from './patients';
+import { OLD } from './patients-roster';
 import { markerOf } from './room';
 import { EV, MAX_SEATS, type World } from './world';
 
@@ -26,6 +32,12 @@ export const ORDERLY = {
   raise: 0.5,
   /** s the line to a wizard she has got up stays. */
   pulse: 0.8,
+  /** s after the drum splits that she sets off, once the silence is over; u/s she runs; u from the drum's middle she passes south of it, clear of the straw. */
+  setOff: 2, run: 6.5, round: 8.6,
+  /** u from the old soldier that she kneels, on his way to the drum and nearer the camera. */
+  besideX: -2, besideY: 0.6,
+  /** s after she is there that her lamp starts to flicker, that it takes to go out, and that she speaks. */
+  flicker: 1, dying: 1.2, speak: 2.4,
   /** hp a fainted wizard lies with. */
   fainted: 1,
 } as const;
@@ -35,6 +47,24 @@ export const orderlyAt = (w: World): [number, number] => {
   const m = markerOf(w.def, 'orderly'), [x, y] = drumAt(w);
   return m ? [m.x, m.y] : [x + ORDERLY.x, y + ORDERLY.y];
 };
+/** Where she is, u she has run, s since she knelt by the old soldier (negative: still to come) and the way she faces (an angle, atan2) if on her way or there. */
+export interface OrderlyPlace { x: number; y: number; gone: number; knelt: number; dx: number; dy: number }
+/** She is at her place until the opening's drum has split, then on her way to the old soldier and by him, until he is carried down to the well. */
+export function orderlyPlace(w: World): OrderlyPlace {
+  const [x, y] = orderlyAt(w), st = w.drum!.state, here = { x, y, gone: 0, knelt: -Infinity, dx: 0, dy: 0 };
+  if (practiceDrum(w) || st[DS.phase] !== DRUM_PHASE.done || !lineLaid(w) || (w.inf && w.inf.phase[OLD] !== PT.away)) return here;
+  const [cx, cy] = drumAt(w), [bx, by] = w.bout!.at, way = [[x, y], [cx, cy + ORDERLY.round], [bx + ORDERLY.besideX, by + ORDERLY.besideY]];
+  let left = Math.max(0, st[DS.t] / 60 - ORDERLY.setOff) * ORDERLY.run, gone = 0;
+  for (let k = 1; k < way.length; k++) {
+    const dx = way[k][0] - way[k - 1][0], dy = way[k][1] - way[k - 1][1], d = len(dx, dy);
+    if (left < d) return { x: way[k - 1][0] + (dx / d) * left, y: way[k - 1][1] + (dy / d) * left, gone: gone + left, knelt: -Infinity, dx, dy };
+    left -= d; gone += d;
+  }
+  const [ex, ey] = way[way.length - 1];
+  return { x: ex, y: ey, gone, knelt: left / ORDERLY.run, dx: bx - ex, dy: by - ey };
+}
+/** Does she speak up by the old soldier now: her lamp is out? */
+export const orderlySpeaks = (w: World): boolean => orderlyPlace(w).knelt >= ORDERLY.speak;
 /** Her lamp: 1 lit, 0 out, and between them (how fast it heals beside lit) while the drum is loose. */
 export const orderlyLight = (w: World): number => {
   const p = w.drum!.state[DS.phase];

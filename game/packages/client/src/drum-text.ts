@@ -21,7 +21,7 @@ function boutPrompt(w: World, i: number): YardPrompt | undefined {
   const bt = w.bout!, st = bt.state, p = st[BS.phase], her = st[BS.her], b = w.bodies;
   const gap = Math.hypot(b.x[i] - b.x[her], b.y[i] - b.y[her]), mine = st[BS.target] === i;
   const coming = (p === BOUT_PHASE.raise || p === BOUT_PHASE.swing) && (mine || gap <= BOUT.reach);
-  if (coming && !(bt.seat[i] & BOUT_SEAT.hopOk)) {
+  if (coming && !(bt.seat[i] & (BOUT_SEAT.hopOk | BOUT_SEAT.dodged))) { // (this one is answered)
     const early = w.seats.hopCd[i] > 0; // hopped already
     return hopNow(w) ? { ...HOP, press: 'now' } : { ...HOP, head: early ? 'Wait for it to fall' : 'When it falls', press: 'soon' };
   }

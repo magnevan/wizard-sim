@@ -152,6 +152,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-21 · [A ramp toe on the paving's edge gets a kerb return that follows its curve](code/2026-12-21-ramp-kerb-return.md)
 - 2026-12-21 · [Stone-armour slabs: loose spacing, still when engaged, grain pinned to the slab](code/2026-12-21-slab-spacing.md)
 - 2026-12-21 · [The scene build runs in slices, and the shader warm-up counts only shown time](code/2026-12-21-sliced-scene-build.md)
+- 2026-12-21 · [Behind the loading screen, a spare wizard wears every weapon and guard once](code/2026-12-21-wardrobe-warmup.md)
 - 2026-12-20 · [Building meshing is made faster, not baked at content-build time](code/2026-12-20-building-mesh-speed.md)
 - 2026-12-20 · [Program keys leave out what is only a uniform (a floor's texture size, a stone's rim)](code/2026-12-20-floor-program-key.md)
 - 2026-12-20 · [Each load times its own stages, from start to the first frame with nothing left to wait for](code/2026-12-20-load-timing.md)

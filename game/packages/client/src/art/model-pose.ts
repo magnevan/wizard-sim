@@ -348,6 +348,7 @@ export interface Inst {
 }
 const models = new Map<string, Model | 'loading' | 'failed'>();
 const loader = new GLTFLoader();
+const loads = new Map<string, Promise<void>>();
 
 /** A model if it has loaded; otherwise null, and its load is started (or it failed or has no files). */
 export function model(slug: string): Model | null {
@@ -357,7 +358,7 @@ export function model(slug: string): Model | null {
     const url = URLS.get(slug), meta = META.get(slug);
     if (!url || !meta) { models.set(slug, 'failed'); return null; }
     models.set(slug, 'loading');
-    Promise.all([loader.loadAsync(url), slug === 'wizard' ? loader.loadAsync(armsUrl).catch(e => {
+    loads.set(slug, Promise.all([loader.loadAsync(url), slug === 'wizard' ? loader.loadAsync(armsUrl).catch(e => {
       console.warn('Using embedded wizard props', e);
       return null;
     }) : null]).then(([g, arms]) => {
@@ -371,9 +372,16 @@ export function model(slug: string): Model | null {
         clips.set(a.name + ':lower', new THREE.AnimationClip(a.name + ':lower', a.duration, lower));
       }
       models.set(slug, { scene: g.scene, clips, meta });
-    }).catch((e) => { console.warn('live3d: could not load', slug, e); models.set(slug, 'failed'); });
+    }).catch((e) => { console.warn('live3d: could not load', slug, e); models.set(slug, 'failed'); }));
   }
   return null;
+}
+
+/** model(), waited for: resolves once the model has loaded, or with null if it can't. */
+export async function modelReady(slug: string): Promise<Model | null> {
+  model(slug);
+  await loads.get(slug);
+  return model(slug);
 }
 
 /** A node by its Blender name: the glTF loader turns spaces into underscores and drops a few characters. */

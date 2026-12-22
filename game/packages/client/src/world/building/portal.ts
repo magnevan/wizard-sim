@@ -27,7 +27,7 @@ export function portalFaces(at: PortalAt, design: string): { stone: Face[]; art:
   const out: V3 = [n[0], n[1], 0], dir = (t: number, z: number): V3 => { const l = Math.hypot(t, z) || 1; return [(d[0] * t) / l, (d[1] * t) / l, z / l]; };
   const S = PORTAL.proud, r = PORTAL.door / 2, zd = PORTAL.doorH - r, FOOT = -0.05;
   /** A round-headed line r wide each side, springing at z, from its right foot over to its left. */
-  const arch = (r: number, z: number, foot: number, N = 24): P2[] => [[r, foot], ...Array.from({ length: N + 1 }, (_, i): P2 => [r * Math.cos((Math.PI * i) / N), z + r * Math.sin((Math.PI * i) / N)]), [-r, foot]];
+  const arch = (r: number, z: number, foot: number, N = 18): P2[] => [[r, foot], ...Array.from({ length: N + 1 }, (_, i): P2 => [r * Math.cos((Math.PI * i) / N), z + r * Math.sin((Math.PI * i) / N)]), [-r, foot]];
   /** A band between two such lines, standing out from s0 to s1, its two front edges bevelled by b. */
   const band = (inner: P2[], outer: P2[], s0: number, s1: number, b: number) => {
     const at = (i: number, f: number): P2 => [inner[i][0] + (outer[i][0] - inner[i][0]) * f, inner[i][1] + (outer[i][1] - inner[i][1]) * f];
@@ -73,7 +73,7 @@ export function portalFaces(at: PortalAt, design: string): { stone: Face[]; art:
   if (!look) return { stone, art };
   // (t runs to the left as seen from outside, so the pictures are laid from their right)
   // the carving: the medallion over the door and a laurel panel beside each jamb, each on a raised block of its own
-  const E = S + 0.04, rm = 0.6, zm = (PORTAL.doorH + 0.2 + PORTAL.top - 0.36) / 2, N = 32, [u0, v0, u1, v1] = look.medal;
+  const E = S + 0.04, rm = 0.6, zm = (PORTAL.doorH + 0.2 + PORTAL.top - 0.36) / 2, N = 24, [u0, v0, u1, v1] = look.medal;
   const disc = Array.from({ length: N }, (_, i): P2 => [Math.cos((2 * Math.PI * i) / N), Math.sin((2 * Math.PI * i) / N)]);
   art.push({ pts: disc.map((p) => P(p[0] * rm, zm + p[1] * rm, E)), out, uv: disc.map((p): P2 => [(u0 + u1) / 2 - ((u1 - u0) / 2) * p[0], (v0 + v1) / 2 + ((v1 - v0) / 2) * p[1]]) });
   disc.forEach((p, i) => { const q = disc[(i + 1) % N]; stone.push({ pts: [P(p[0] * rm, zm + p[1] * rm, S), P(q[0] * rm, zm + q[1] * rm, S), P(q[0] * rm, zm + q[1] * rm, E), P(p[0] * rm, zm + p[1] * rm, E)], out: dir(p[0] + q[0], p[1] + q[1]) }); });

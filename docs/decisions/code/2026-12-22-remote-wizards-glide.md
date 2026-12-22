@@ -9,12 +9,12 @@ topic: Netcode
 
 **Decision.**
 - **A friend we stop hearing from is guessed to walk on for 0.25 s, then to stand** (`WALK_ON`, `packages/net/src/rollback.ts`). It used to walk on for up to a second, all of it to be taken back.
-- **A corrected wizard glides from where it was drawn** (`packages/client/src/view3d/corrections.ts`), your own included, up to 12 u off. Over 3 u it used to jump. A small correction eases as before (0.1 s); a big one runs out at 5 times itself a second. A blink heard late still shows as a blink, and other bodies keep the 3 u limit: after a replay their slot can hold another creature.
+- **A corrected wizard glides from where it was drawn** (`packages/client/src/view3d/corrections.ts`), your own included, up to 12 u off. Over 3 u it used to jump. A small correction eases as before (0.1 s); a big one runs out at 5 times itself a second. A slow page eases at most 0.05 s of it per frame, or two of its frames would be a jump again. A wizard's sprays and beams start where it is drawn. A blink, or a wizard the sim puts elsewhere (a retry spot), still jumps there, and other bodies keep the 3 u limit: after a replay their slot can hold another creature.
 - **While the match waits, the picture rests on the world's last step.** The time owed was kept and drawn as up to 8 ticks of movement that never happened.
-- **A page that fell behind catches up over about 0.15 s** (`CATCH_UP_S`, `main3d.ts`), not 6 ticks in every frame.
+- **A page that fell behind runs its extra ticks in step with how far behind it is** (`CATCH_UP_S`, `main3d.ts`), not 6 in every frame.
 - **A frame's inputs are sent at its end**, not at the start of the next: on a slow page that was a whole frame's more guessing for everyone else.
 
-**Trade-off.** After a freeze a wizard is drawn away from where the sim has it for up to about half a second, so a hit can look off for that long.
+**Trade-off.** After a freeze a wizard is drawn away from where the sim has it for up to about 0.6 s (longer on a slow page), so a hit can look off for that long, and its legs don't match the glide.
 
 **Rejected.** Easing with no walk limit (the glide after a 1.5 s freeze crosses 8 u). Drawing friends a fixed moment late, from real inputs only: smooth always, but every friend would be late on every link, and a blow would land before it is seen.
 

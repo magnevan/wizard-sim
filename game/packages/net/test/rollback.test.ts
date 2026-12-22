@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BTN, botInput, createWorld, devWavesFromStart, hashWorld, newBotMemory, quantize, NO_INPUT, type World } from '@wizard-sim/sim';
+import { ARCH, BTN, KIND, botInput, cheatInput, createWorld, devWavesFromStart, hashWorld, newBotMemory, quantize, NO_INPUT, type World } from '@wizard-sim/sim';
 
 /** Waves on the Sanctum's open floor (no dummies), wave 1's lull first. */
 const waves = (seed: number, players: number): World => { const w = createWorld(seed, players, { room: 'sanctum', dummies: false }); devWavesFromStart(w); return w; };
@@ -42,6 +42,32 @@ describe('rollback', () => {
     expect(new Set(s.map((x) => x.tick)).size).toBe(1);
     expect(new Set(s.map((x) => hashWorld(x.world))).size).toBe(1);
     expect(s.every((x) => x.desyncs.length === 0)).toBe(true);
+  });
+
+  it('cheats from both players, over a slow lossy link, run once each and on the same tick', () => {
+    const hub = new LoopbackHub(2, { latency: 10, jitter: 5, loss: 0.1, seed: 5 });
+    const [a, b] = [0, 1].map((s) => new RollbackSession(createWorld(3, 2, { room: 'sanctum', dummies: false }), hub.endpoint(s), [0, 1], 2, false));
+    const at = new Map<number, Parameters<typeof cheatInput>[3]>([[40, { do: 'god' }], [60, { do: 'spawn', arg: ARCH.brute, x: 4, y: 2 }], [90, { do: 'noRunes', who: 0 }], [91, { do: 'infinite', who: 1 }]]);
+    let most = 0;
+    for (let f = 0; f < 900 && (a.tick < 300 || b.tick < 300); f++) {
+      [a, b].forEach((x, p) => {
+        x.poll();
+        while (x.tick < 300 && x.nextScheduled <= x.tick + x.delay) {
+          const c = at.get(x.nextScheduled - p); // the second player's a tick later
+          const walk = quantize({ ...NO_INPUT, moveX: x.nextScheduled % 50 < 25 ? 90 : -90 });
+          x.pushLocal(c ? cheatInput(x.world, p, walk, c) : walk);
+        }
+        if (f % 2 === 0) x.flush();
+        if (x.tick < 300) x.advance(1);
+        most = Math.max(most, x.world.bodies.kind.filter((k) => k === KIND.enemy).length); // a guess that repeated one would flash more
+      });
+      hub.tick();
+    }
+    for (let k = 0; k < 60; k++) { for (const x of [a, b]) { x.poll(); x.flush(); x.advance(0); } hub.tick(); }
+    expect([a.tick, b.tick, most]).toEqual([300, 300, 2]);
+    expect(hashWorld(a.world)).toBe(hashWorld(b.world));
+    expect([...a.world.cheats.flags]).toEqual([2, 3, 2, 2]);
+    expect([a.desyncs, b.desyncs]).toEqual([[], []]);
   });
 
   it('your own input takes effect at once, however slow the link', () => {

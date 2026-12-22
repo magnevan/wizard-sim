@@ -204,6 +204,7 @@ export class View3D implements GameView {
     };
     this.folk = new Townsfolk(this.scene);
     this.spells = new Spells3D(this.scene, (x, z) => this.kit.heightAt(x, z));
+    this.spells.nudge = this.smooth;
     this.batteryView = new BatteryView(this.scene, this.spells.stage.scene);
     this.spells.infusion.demo = optNum('infusion');
     this.spells.infusion.onDemo = () => this.sound?.infuse(0);
@@ -485,7 +486,7 @@ export class View3D implements GameView {
     this.hud.resize(screenW, screenH);
   }
 
-  setLocalSeat(seat: number): void { this.localSeat = seat; this.hud.seat = seat; this.isLocal = (s) => s === seat; }
+  setLocalSeat(seat: number): void { this.smooth.reset(); this.localSeat = seat; this.hud.seat = seat; this.isLocal = (s) => s === seat; }
 
   beforeStep(w: World): void {
     this.prevX.set(w.bodies.x); this.prevY.set(w.bodies.y); this.prevKind.set(w.bodies.kind);
@@ -503,7 +504,7 @@ export class View3D implements GameView {
     this.wellCalls(w);
   }
 
-  replayStep(w: World): void { this.smooth.replayed(w); this.wellCalls(w); this.spells.replayStep(w); this.sound?.replayStep(w, this.localSeat); }
+  replayStep(w: World): void { this.smooth.replayed(w, this.prevX, this.prevY); this.wellCalls(w); this.spells.replayStep(w); this.sound?.replayStep(w, this.localSeat); }
 
   /** A friend's late press is only ever seen in a re-run step, so both paths look for it. */
   private wellCalls(w: World): void {
@@ -512,7 +513,7 @@ export class View3D implements GameView {
 
   notePreRewind(w: World): void { this.smooth.before(w); }
   notePostRewind(w: World): void {
-    this.smooth.after(w);
+    this.smooth.after(w, performance.now());
     this.spells.rewind(w);
     this.sound?.postRewind(w);
   }
@@ -528,6 +529,7 @@ export class View3D implements GameView {
     this.lastDraw = now;
     // a new room: the scene origin is its toScene (scene-map.ts), and the camera jumps
     if (w.def !== this.def) {
+      this.smooth.reset();
       this.def = w.def; setSceneOrigin(w.def); this.camera.reset();
       const scene = sceneOf(w.def.id);
       // (also back to the scene still up while another loads: loads go in order, so the last asked for ends up shown)
@@ -535,7 +537,7 @@ export class View3D implements GameView {
         void this.load(scene).catch((err) => console.error(`the ${scene} scene didn't load`, err));
       }
     }
-    this.smooth.ease(dt);
+    this.smooth.ease(now);
     prof.begin('camera');
     const b = w.bodies, up: { x: number; y: number }[] = [], down: { x: number; y: number }[] = [], all: { x: number; y: number }[] = [];
     for (let s = 0; s < MAX_SEATS; s++) {

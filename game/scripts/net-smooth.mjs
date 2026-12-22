@@ -22,14 +22,20 @@ const WALK = 4.6;
 const CASES = {
   still: {},
   lag100: { link: [100, 20, 1] }, // round trip ms, jitter ms, loss %
+  ping200: { link: [200, 30, 1] },
+  wifi: { link: [120, 120, 5] },
   slow25: { burn: [38, 38] }, // ms of extra work a frame, page A and page B
   slow12: { burn: [80, 80] },
   mixed: { burn: [5, 60] },
   freeze300: { freeze: [0, 300] }, // ms page B stops for, every few seconds
   freeze700: { freeze: [0, 700] },
   freeze1500: { freeze: [0, 1500] },
+  slowfreeze: { burn: [80, 0], freeze: [0, 700] }, // the page that watches is slow as well
+  bothfreeze: { freeze: [600, 700] },
   hidden: { hidden: true }, // page B behind page A: no frames, only its timer
 };
+const odd = (only ?? []).filter((n) => !CASES[n]);
+if (odd.length) { console.error(`no such case: ${odd.join(', ')} (${Object.keys(CASES).join(', ')})`); process.exit(2); }
 const bad = [];
 const stop = await startPreview();
 const browser = await launchChrome({ headless: true, protocolTimeout: 180_000, args: [...(gpu ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
@@ -84,11 +90,14 @@ try {
         }
         const big = jumps.reduce((m, x) => Math.max(m, x), 0);
         if (big > MAX_JUMP) bad.push(`${name}: page ${'AB'[i]} drew wizard ${seat + 1} jump ${big.toFixed(1)} u in a frame`);
-        if (sp.reduce((m, v) => m + (v > 1 ? 1 : 0), 0) < sp.length / 5) bad.push(`${name}: wizard ${seat + 1} hardly walked on page ${'AB'[i]}: nothing was measured`);
+        if (sp.length && sp.reduce((m, v) => m + (v > 1 ? 1 : 0), 0) < sp.length / 5) bad.push(`${name}: wizard ${seat + 1} hardly walked on page ${'AB'[i]}: nothing was measured`);
         const sorted = [...sp].sort((x, y) => x - y);
         out.push(`${seat === i ? 'own  ' : 'other'} median ${sorted[sp.length >> 1]?.toFixed(1)} u/s, 99% ${sorted[Math.floor(sp.length * 0.99)]?.toFixed(1)}; biggest jump ${big.toFixed(2)} u, jumps over 0.15 u: ${jumps.filter((x) => x > 0.15).length}`);
       }
       console.log(`${name.padEnd(9)} ${'AB'[i]} ${rec.length} frames, longest ${Math.round(rec.reduce((m, r, k) => (k ? Math.max(m, r[0] - rec[k - 1][0]) : m), 0))} ms ${JSON.stringify(s)}\n    ${out.join('\n    ')}`);
+      const longest = rec.reduce((m, r, k) => (k ? Math.max(m, r[0] - rec[k - 1][0]) : m), 0);
+      if (rec.length < 50 && !(c.hidden && i)) bad.push(`${name}: only ${rec.length} frames on page ${'AB'[i]}`);
+      if (c.freeze?.[i] && longest < c.freeze[i]) bad.push(`${name}: page ${'AB'[i]} never froze`);
       if (s.desyncs) bad.push(`${name}: desync`);
       if (dump) writeFileSync(join(dump, `${name}-${'AB'[i]}.json`), JSON.stringify(rec));
     }

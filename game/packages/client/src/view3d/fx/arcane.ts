@@ -30,6 +30,7 @@ import { socketHeight, turretChannels } from './turret';
 import * as THREE from 'three';
 import { phaseOf } from './phase';
 import { EL, MAX_SEATS, PHASE, SHAPES, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import type { Offsets } from '../corrections';
 import { AimTrail } from './aim-trail';
 import { BeamStrip, GroundStrip } from './beam-strip';
 import type { HeightAt } from './decal';
@@ -483,8 +484,10 @@ export class ArcaneBeams {
   }
 
   /** One frame: the world's beams at effect time t. */
-  update(w: World, t: number, lights: SpellLights | null, devices = true): void {
+  update(w: World, t: number, lights: SpellLights | null, devices = true, off: Offsets | null = null): void {
     const all = arcaneBeams(w, devices);
+    // a wizard's beam (slot: seat x 2) starts where the wizard is drawn
+    if (off) for (const q of all) if (q.slot < MAX_SEATS * 2 && q.slot % 2 === 0) { q.x += off.x[q.slot / 2]; q.z += off.y[q.slot / 2]; }
     for (const { slot } of all) if (!this.slots[slot]) {
       const beam = new ArcaneBeam(31 + slot * 13, this.heightAt, true);
       this.slots[slot] = beam;

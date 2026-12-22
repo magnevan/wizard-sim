@@ -37,6 +37,6 @@ jobs:
         env:
           CHROME: /usr/bin/google-chrome
       # no wizard teleports on a friend's screen, with quick pages and with one that freezes (same build)
-      - run: node scripts/net-smooth.mjs still,freeze700,freeze1500 --check
+      - run: node scripts/net-smooth.mjs still,freeze700,freeze1500,slowfreeze --check
         env:
           CHROME: /usr/bin/google-chrome

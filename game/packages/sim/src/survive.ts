@@ -31,6 +31,7 @@ import { decodeSurf } from './surf-state';
 import { poolCap } from './structures';
 import { atan2Turns } from './trig';
 import {
+  cheatsOf,
   EV, ALTAR_SPOTS, ECHO_LAG, ECHO_Q, KIND, MAX_PORTALS, MAX_SEATS, N_ALTARS, N_PU, PHASE_ENC, PICK_LOG, PU, PU_CAP, QUEUE_MAX, SURVIVE_GATES, WARD,
   buffers, concMax, joinSeat, stackOf, type World,
 } from './world';
@@ -299,7 +300,7 @@ function tickPerks(w: World): void {
  * the RNG carry on (the netcode counts ticks, and the next run's altars differ), as do the held buttons.
  */
 export function restartRun(w: World): void {
-  const fresh = createWorld(w.clock[1], 0, { room: 'survive' });
+  const fresh = createWorld(w.clock[1], 0, { room: 'survive', cheats: cheatsOf(w) });
   for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) joinSeat(fresh, s);
   fresh.clock[0] = w.clock[0];
   fresh.rng.set(w.rng);

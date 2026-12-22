@@ -5,7 +5,7 @@
  * is unpacked with a cap, so a gzip bomb stops at MAX_SNAP_BYTES instead of filling the page's memory.
  */
 import type { Gone } from '@wizard-sim/net';
-import { INPUT_BYTES, surfEntryFits, type PartyState, type Snapshot } from '@wizard-sim/sim';
+import { INPUT_BYTES, N_EL, surfEntryFits, type CheatState, type PartyState, type Snapshot } from '@wizard-sim/sim';
 import { fromB64, toB64 } from './bus';
 
 export interface HostMsg { t: 'host'; match: string; name: string; version: number; build?: string; maps: number; tuning: number; room: string; players: string[]; rejoin?: boolean }
@@ -14,7 +14,7 @@ export interface JoinMsg { t: 'join'; match: string; version: number; build?: st
  * A match begins: in `room`, from its mode's `checkpoint` when one is named (the host's chapter jump, or a save).
  * prev: the match this one replaces (the host moved everyone to another scenario); its players follow without joining.
  */
-export interface StartMsg { t: 'start'; match: string; seed: number; room: string; checkpoint?: string; party?: PartyState; delay: number; players: string[]; tuning: Record<string, number>; prev?: string }
+export interface StartMsg { t: 'start'; match: string; seed: number; room: string; checkpoint?: string; party?: PartyState; cheats?: CheatState; delay: number; players: string[]; tuning: Record<string, number>; prev?: string }
 /** A tuning in force from tick `at` (the whole map of overrides, so applying one never depends on the last). */
 export interface TuneAt { n: number; at: number; map: Record<string, number> }
 export type LobbyMsg = HostMsg | JoinMsg | StartMsg;
@@ -68,6 +68,10 @@ function party(v: unknown): v is PartyState {
   if (v.saved !== undefined && !(Array.isArray(v.saved) && v.saved.length <= 32 && v.saved.every(str))) return false;
   return keys.length <= 32 && keys.every((k) => k.length <= MAX_STR && int(pools[k], 0, 255));
 }
+/** Bytes per seat, and signed ones per seat and element (sim world.ts Cheats). */
+const cheats = (v: unknown): v is CheatState => isObj(v)
+  && Array.isArray(v.flags) && v.flags.length === MAX_SEATS && v.flags.every((x) => int(x, 0, 255))
+  && Array.isArray(v.runes) && v.runes.length === MAX_SEATS * N_EL && v.runes.every((x) => int(x, -128, 127));
 /** `until` may be Infinity (gone for good): both buses carry it. */
 const gone = (v: unknown): v is (Gone | null)[] =>
   Array.isArray(v) && v.length <= MAX_SEATS && v.every((g) => g === null || (isObj(g) && tick(g.from) && typeof g.until === 'number' && !Number.isNaN(g.until)));
@@ -85,7 +89,7 @@ export function parseLobby(raw: unknown): LobbyMsg | null {
     case 'join':
       return versions(m) ? (m as unknown as JoinMsg) : null;
     case 'start':
-      return int(m.seed, 0, 0xffffffff) && str(m.room) && optStr(m.checkpoint) && (m.party === undefined || party(m.party)) && int(m.delay, 0, 30)
+      return int(m.seed, 0, 0xffffffff) && str(m.room) && optStr(m.checkpoint) && (m.party === undefined || party(m.party)) && (m.cheats === undefined || cheats(m.cheats)) && int(m.delay, 0, 30)
         && players(m.players) && tuningMap(m.tuning) && optStr(m.prev) ? (m as unknown as StartMsg) : null;
     default:
       return null;

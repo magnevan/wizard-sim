@@ -1260,9 +1260,9 @@ float grShadow(sampler2DShadow sm, vec2 size, float inten, float bias, float rad
   // the ragged edge: blade-scale wobble, about half the blur
   vec2 q = vTpPos.xz;
   sc.xy += (vec2(lwN(q * 3.3), lwN(q * 3.3 + 17.0)) - 0.5) * grShadowBlur * 0.9 * up * tx;
-  // Keep the sampling disc anchored to the grass as the camera moves.
-  float phi = lwN(q * 4.0) * PI2, s = 0.0;
-  for (int i = 0; i < 16; i++) s += texture(sm, vec3(sc.xy + vogelDiskSample(i, 16, phi) * r, sc.z));
+  // one fixed angle: a turning disc draws whorls. why: code/2026-12-22-smooth-soft-shadow
+  float s = 0.0;
+  for (int i = 0; i < 16; i++) s += texture(sm, vec3(sc.xy + vogelDiskSample(i, 16, 0.0) * r, sc.z));
   return mix(1.0, s / 16.0, inten);
 }
 #define GR_SHADOW grShadow
@@ -1717,13 +1717,13 @@ float contactShade(vec3 wp, vec3 n) {
   return mix(foot, o, smoothstep(0.3, 0.7, up)) * clShadeK.y;
 }
 `;
-// a far-cast shadow's soft edge. Five cheap lookups first (the point itself and four on the widest disc): where they
-// agree, the point is plainly lit or plainly shaded, and that's the answer (most of the screen). Near an edge, four
-// lookups with the surface lifted 4 u toward the sun ask whether the caster stands well above it (still shaded there)
-// or close by (lit), and the filter's disc grows from the sun's own radius to clSoft.x (in the map's uv, from a width
-// in u, so the edge is as wide on every shadow quality). The court's range shadow lands with an edge about a stone wide
-// while a wizard's, a cornice's or a buttress's stays tight. The edge filter takes 16, 12 or 8 lookups by the map's size
-// (the Display menu's Shadows row).
+// a far-cast shadow's soft edge. Ten cheap lookups first (the point itself, six round the wide disc and three halfway
+// in): where they agree, the point is plainly lit or plainly shaded, and that's the answer (most of the screen). Near an
+// edge it works out two shadows, a tight one (the sun's own radius) and a wide one (clSoft.x, in the map's uv from a
+// width in u, so the edge is as wide on every shadow quality), and blends them by the share of the casters round the
+// point that still shade it with the surface lifted 4 u toward the sun. The court's range shadow lands with an edge about
+// a stone wide while a wizard's, a cornice's or a buttress's stays tight. The wide one takes 32, 24 or 16 lookups by the
+// map's size (the Display menu's Shadows row).
 const CL_SHADOW_GLSL = `
 #if defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 0
 uniform vec2 clSoft;
@@ -1741,21 +1741,28 @@ float clShadow(sampler2DShadow sm, vec2 size, float inten, float bias, float rad
     for (int i = 0; i < 5; i++) sum += texture(sm, vec3(sc.xy + vogelDiskSample(i, 5, 0.0) * rad / size, sc.z));
     return mix(1.0, sum * 0.2, inten);
   }
-  // The early-out and caster-height taps stay at fixed angles. why: code/2026-12-18-steady-soft-shadow
-  float wide = clSoft.x;
-  float q = texture(sm, sc.xyz), q3 = 0.0;
-  for (int i = 0; i < 4; i++) q3 += texture(sm, vec3(sc.xy + vogelDiskSample(i, 4, 0.3) * wide, sc.z));
-  if (q3 == 4.0 * q && (q == 0.0 || q == 1.0)) { clSh = 1.0 - q; return mix(1.0, q, inten); }
-  float far = 0.0;
-  for (int i = 0; i < 4; i++) far += 1.0 - texture(sm, vec3(sc.xy + vogelDiskSample(i, 4, 0.7) * wide * 0.4, sc.z + lift * 4.0));
-  vec2 r = vec2(mix(max(rad, 1.0) / size.x, wide, far * 0.25));
-  // Vary the wide disc across the surface, including vertical walls. why: code/2026-12-19-shadow-texel-snap
-  vec3 wp = (inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz;
-  float phi = clN((wp.xz + wp.y * vec2(0.6, 0.8)) * 4.0) * PI2;
-  int n = size.x >= 4096.0 ? 16 : size.x >= 2048.0 ? 12 : 8;
-  float s = 0.0;
-  for (int i = 0; i < 16; i++) { if (i >= n) break; s += texture(sm, vec3(sc.xy + vogelDiskSample(i, n, phi) * r, sc.z)); }
-  s /= float(n);
+  // Every lookup sits at a fixed angle, so neighbours agree and nothing crawls. why: code/2026-12-22-smooth-soft-shadow
+  float wide = clSoft.x, q = textureLod(sm, sc.xyz, 0.0), ring = 0.0;
+  for (int i = 0; i < 9; i++) {   // six ring the disc's rim, three halfway in
+    float a = float(i) * PI / 3.0 * (i < 6 ? 1.0 : 2.0) + 0.4;
+    ring += textureLod(sm, vec3(sc.xy + vec2(cos(a), sin(a)) * wide * (i < 6 ? 1.0 : 0.5), sc.z), 0.0);
+  }
+  if (ring == 9.0 * q && (q == 0.0 || q == 1.0)) { clSh = 1.0 - q; return mix(1.0, q, inten); }
+  float tight = 0.0;
+  for (int i = 0; i < 5; i++) tight += textureLod(sm, vec3(sc.xy + vogelDiskSample(i, 5, 0.0) * max(rad, 1.0) / size, sc.z), 0.0);
+  // the wide disc, its lookups closer together toward the middle, so the edge fades out at both ends; every other one
+  // is looked up again lifted 4 u, for the share of the casters here that stand far above
+  int n = size.x >= 4096.0 ? 32 : size.x >= 2048.0 ? 24 : 16;
+  float s = 0.0, near = 0.0, high = 0.0;
+  for (int i = 0; i < 32; i++) {
+    if (i >= n) break;
+    float a = float(i) * 2.399963, r = sqrt(1.0 - sqrt(1.0 - (float(i) + 0.5) / float(n)));
+    vec2 uv = sc.xy + vec2(cos(a), sin(a)) * r * wide * 1.2;
+    float lit = textureLod(sm, vec3(uv, sc.z), 0.0);
+    s += lit;
+    if (i % 2 == 0) { near += 1.0 - lit; high += 1.0 - textureLod(sm, vec3(uv, sc.z + lift * 4.0), 0.0); }
+  }
+  s = mix(tight * 0.2, s / float(n), near > 0.0 ? min(high / near, 1.0) : 1.0);
   clSh = 1.0 - s;
   return mix(1.0, s, inten);
 }

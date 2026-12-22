@@ -1,0 +1,20 @@
+---
+status: accepted
+date: 2026-12-22
+topic: 3D view
+---
+# The soft shadow filter samples at fixed angles and blends a tight and a wide shadow
+
+**Context.** Magne saw a swirly pattern along shadow edges, plainest in the start court. To stop shadows shimmering, [the filter's angle followed a smooth world noise](2026-12-19-shadow-texel-snap.md). Sixteen lookups give sixteen faint steps across the edge, and a smoothly turning disc bends those steps into whorls. The same edges also had hard-cut patches: the filter's radius jumped in quarters with the caster-height test, and the five-lookup early-out missed edges that crossed the disc between its points.
+
+**Decision.** In `kit-ground.ts` clShadow:
+- No rotation at all. The wide disc takes 32, 24 or 16 lookups by map size (it was 16, 12 or 8), packed toward the middle, so the steps are small, straight and fade out at the rim.
+- The caster's height no longer sets a radius. A tight and a wide shadow are both worked out and blended by the share of nearby casters that stand 4 u or more above, so the softness changes gradually.
+- The early-out takes ten lookups instead of five.
+- Lookups use `textureLod`: the map has no mipmaps, and without gradients the compiler can really skip the work after the early-out.
+
+The lawn's shadow keeps its 16 lookups and its blade-scale wobble, at one fixed angle.
+
+**Rejected.** Noise per pixel or per shadow texel: grain that crawls or twinkles as the view moves, with no temporal pass to hide it. A fixed 16-lookup disc: [ghost copies of thin casters](2026-12-18-steady-soft-shadow.md); at 32, weighted to the middle, each copy is too faint to see in the stills.
+
+**Trade-off.** More lookups: five more on every pixel in this filter, and about twice as many on edge pixels.

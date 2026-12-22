@@ -7,10 +7,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import idlesUrl from '../../../content/assets/lobby/idles.glb?url';
-import { instance, litLook, modelReady, pose, type Inst, type Model } from './art/model-pose';
+import { forgetFailed, instance, litLook, modelReady, pose, type Inst, type Model } from './art/model-pose';
 import { TEAMS } from './art/px';
 import { SPOTS, VIEW } from './lobby-view';
-import { FxStage, GRADE, setGrade } from './view3d/fx/stage';
+import { FxStage, drawGraded } from './view3d/fx/stage';
 import { applyMood } from './world/mood';
 import { setupStage } from './world/stage-lights';
 
@@ -23,11 +23,18 @@ const REST = 2.5, REST_MORE = 4;
 
 /**
  * What each seat does between standing still, in turn; the third sits on the trunk and dozes. `~` plays a move mirrored, so
- * the hand without the staff does it. The first is also the hello when somebody comes in.
+ * the hand without the staff does it. The first is also the hello of somebody who comes in.
  */
 const IDLES: readonly (readonly string[])[] = [
-  ['wave~', 'bow~', 'preen~'], ['wave~', 'scratch~', 'cheer~'], ['doze'], ['jump~', 'preen~', 'wave~'],
+  ['wave~', 'bow~', 'preen~'], ['wave~', 'scratch~', 'cheer~'], ['doze'], ['wave~', 'jump~', 'preen~'],
 ];
+
+/** How much of a move is kept, where Meshy's goes too far for a wide hat seen from the front (a full bow is all hat). */
+const KEEP: Readonly<Record<string, number>> = { bow: 0.5, stand: 0.6 };
+/** Where a move is left early (s): the scratch goes on to folded arms and a face under the brim. */
+const UNTIL: Readonly<Record<string, number>> = { 'scratch~': 2.6 };
+/** The staff kept clear of the brim: how far a hanging staff arm is held out from the body, and how far the staff leans out (radians). */
+const ARM_OUT = 0.3, STAFF_OUT = 0.14;
 
 /** One wizard: what it is doing and since when (s). */
 interface Actor { inst: Inst; spot: THREE.Group; move: string; from: number; rest: number; next: number; here: boolean }
@@ -43,20 +50,51 @@ function mirrored(c: THREE.AnimationClip): THREE.AnimationClip {
   return new THREE.AnimationClip(`${c.name}~`, c.duration, c.tracks.map(flip));
 }
 
+/** A clip with only part of its movement, from how it starts. */
+function eased(c: THREE.AnimationClip, keep: number): THREE.AnimationClip {
+  const a = new THREE.Quaternion(), b = new THREE.Quaternion();
+  return new THREE.AnimationClip(c.name, c.duration, c.tracks.map((t) => {
+    const x = t.clone(), v = x.values, n = x.getValueSize();
+    if (n === 4) { a.fromArray(v, 0); for (let i = 0; i < v.length; i += 4) { b.fromArray(v, i); b.slerp(a, 1 - keep).toArray(v, i); } }
+    else for (let i = v.length - 1; i >= 0; i--) v[i] = v[i % n] + (v[i] - v[i % n]) * keep;
+    return x;
+  }));
+}
+
+const out = new THREE.Vector3(), at = new THREE.Vector3(), from = new THREE.Vector3(), axis = new THREE.Vector3(), DOWN = new THREE.Vector3(0, -1, 0);
+const turn = new THREE.Quaternion(), own = new THREE.Quaternion(), above = new THREE.Quaternion();
+/** Turn a node about its own origin, by an axis in the world. */
+function turnBy(o: THREE.Object3D, by: number): void {
+  o.getWorldQuaternion(own); o.parent!.getWorldQuaternion(above);
+  o.quaternion.copy(above.invert().multiply(turn.setFromAxisAngle(axis, by)).multiply(own));
+  o.updateMatrixWorld(true);
+}
+/** Hold the staff out from the body, on top of the pose. */
+function staffOut(inst: Inst): void {
+  const staff = inst.carriers.find((c) => c.name === 'staff')?.node;
+  if (!staff || !inst.arms || !inst.hands) return;
+  const [left, arm] = inst.arms, hand = inst.hands[1];
+  arm.getWorldPosition(out); left.getWorldPosition(at); out.sub(at).setY(0).normalize();
+  axis.crossVectors(DOWN, out).normalize();
+  // (a raised arm is left alone)
+  const hangs = Math.max(0, -hand.getWorldPosition(at).sub(arm.getWorldPosition(from)).normalize().y);
+  turnBy(arm, ARM_OUT * hangs);
+  turnBy(staff, -(ARM_OUT * hangs + STAFF_OUT));
+}
+
 export interface LobbyScene {
   /** Seats 0..n-1 are taken. */
   show(n: number): void;
   dispose(): void;
 }
 
-/** Draw the party on `canvas`; null if this browser can't. `still`: standing only, for people who asked for less motion. */
+/** Draw the party on `canvas`; null if this browser can't. `still`: nobody moves but the sleeper's breath, for people who asked for less motion. */
 export async function lobbyScene(canvas: HTMLCanvasElement, still: boolean): Promise<LobbyScene | null> {
   let renderer: THREE.WebGLRenderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false }); } catch { return null; }
   const scene = new THREE.Scene(), stage = new FxStage(), sun = setupStage(renderer, scene);
   const mood = applyMood('golden', { renderer, scene, sun });
   scene.background = null; scene.fog = null;
-  setGrade(mood.grade ?? 0); GRADE.gCut.value = 1;
   sun.position.set(...VIEW.sun).normalize().multiplyScalar(40);
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 20, far: 60 }); sun.shadow.camera.updateProjectionMatrix();
@@ -68,13 +106,13 @@ export async function lobbyScene(canvas: HTMLCanvasElement, still: boolean): Pro
   cam.position.set(...VIEW.cam); cam.lookAt(...VIEW.look);
   cam.setViewOffset(VIEW.w, VIEW.h, VIEW.shift + VIEW.drawn.x, VIEW.drawn.y, VIEW.drawn.w, VIEW.drawn.h);
 
-  const stop = (): void => { setGrade(0); GRADE.gCut.value = 0; stage.dispose(); renderer.dispose(); renderer.forceContextLoss(); };
+  const stop = (): void => { stage.dispose(); renderer.dispose(); renderer.forceContextLoss(); };
   let model: Model;
   try {
     const [m, idles] = await Promise.all([modelReady('wizard'), new GLTFLoader().loadAsync(idlesUrl)]);
-    if (!m) { stop(); return null; }
+    if (!m) { forgetFailed('wizard'); stop(); return null; }   // (the game asks for it again)
     const clips = new Map([['walk', m.clips.get('walk')!]]);   // (a pose's guard arm is read off the walk)
-    for (const c of idles.animations) { clips.set(c.name, c); clips.set(`${c.name}~`, mirrored(c)); }
+    for (const raw of idles.animations) { const c = eased(raw, KEEP[raw.name] ?? 1); clips.set(c.name, c); clips.set(`${c.name}~`, mirrored(c)); }
     model = { ...m, clips };   // the game's own copy stays without them
   } catch (e) { console.warn('lobby: no wizards', e); stop(); return null; }
 
@@ -88,7 +126,7 @@ export async function lobbyScene(canvas: HTMLCanvasElement, still: boolean): Pro
   });
 
   const act = (a: Actor, i: number, t: number): void => {
-    const long = model.clips.get(a.move)!.duration, moves = IDLES[i];
+    const long = UNTIL[a.move] ?? model.clips.get(a.move)!.duration, moves = IDLES[i];
     if (moves[0] === 'doze') { a.move = 'doze'; if (t - a.from > long) a.from = t; return; }
     if (still) return;
     if (a.move === 'stand') { if (t > a.rest) { a.move = moves[a.next++ % moves.length]; a.from = t; } else if (t - a.from > long) a.from = t; }
@@ -110,8 +148,9 @@ export async function lobbyScene(canvas: HTMLCanvasElement, still: boolean): Pro
         move: a.move, t: still && a.move !== 'doze' ? 0 : t - a.from, face: Math.PI / 2 + SPOTS[i].turn, flash: false, seat: TEAMS[i],
         guardUp: 1, hl: EASE, now: t, ...(a.move === 'doze' ? { props: [] } : {}),   // (guardUp: the left arm is the clip's, not held for a guard)
       }, `lobby:${i}`);
+      if (a.move !== 'doze') staffOut(a.inst);
     });
-    stage.render(renderer, scene, cam);
+    drawGraded(mood.grade ?? 0, () => stage.render(renderer, scene, cam));
   };
   asked = requestAnimationFrame(draw);
 
@@ -120,7 +159,7 @@ export async function lobbyScene(canvas: HTMLCanvasElement, still: boolean): Pro
       actors.forEach((a, i) => {
         const here = i < n;
         // somebody new says hello; the ones already here when you came in start out of step
-        if (here && !a.here) { a.move = 'stand'; a.from = now() - i; a.rest = now() + 0.4 + i * 0.9; a.next = 0; }
+        if (here && !a.here) { a.move = 'stand'; a.from = now() - i * 2.3; a.rest = now() + 0.4 + i * 0.9; a.next = 0; }
         a.here = a.spot.visible = here;
       });
     },

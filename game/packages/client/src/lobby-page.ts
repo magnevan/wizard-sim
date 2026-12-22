@@ -49,10 +49,11 @@ html, body { overflow: auto; }
 .lb .lb-at button.on { background: #ffd860; border-color: #ffd860; color: #2a1420; font-weight: 700; }
 .lb .lb-more { width: 100%; margin-bottom: 9px; background: none; border-color: #5a3550; font-weight: 400; color: #e6d3b4; }
 .lb .lb-start { display: block; width: 100%; margin-top: 14px; padding: 11px; font-size: 24px; color: #30160a; background: linear-gradient(#ffd45c, #d98a1c); border: 2px solid #ffefb0; border-radius: 12px; box-shadow: 0 0 0 3px #6d3317, 0 4px 14px #000a; }
-.lb.wide .lb-start { position: sticky; bottom: 6px; z-index: 1; }
+.lb.wide .lb-start { position: sticky; bottom: 6px; z-index: 1; box-shadow: 0 0 0 3px #6d3317, 0 -10px 18px 12px #22112a; }
+@media (max-height: 760px) { .lb.wide .lb-panel { top: 14px; max-height: calc(100% - 28px); padding: 12px 20px; } .lb.wide .lb-top { padding-bottom: 8px; margin-bottom: 8px; } .lb.wide .lb-code { font-size: 34px; } .lb.wide .lb-place { margin-bottom: 6px; } .lb .lb-place > button { padding: 5px 8px; } .lb.wide .lb-start { padding: 8px; margin-top: 8px; font-size: 21px; } }
 .lb-start + .lb-note { text-align: center; }
 .lb:not(.wide) .lb-head { padding: 12px 14px 0; } .lb:not(.wide) h1 { font-size: 30px; } .lb:not(.wide) .lb-head p { font-size: 15px; margin-bottom: 8px; }
-.lb:not(.wide) .lb-tag { font-size: 14px; padding: 2px 7px 3px; max-width: 24vw; } .lb:not(.wide) .lb-tag small { font-size: 12px; } .lb:not(.wide) .lb-tag.free { font-size: 13px; padding: 0; max-width: none; white-space: normal; width: 6em; }
+.lb:not(.wide) .lb-tag { font-size: 14px; padding: 2px 7px 3px; max-width: 24vw; } .lb:not(.wide) .lb-tag small { font-size: 12px; } .lb:not(.wide) .lb-tag.free { font-size: 13px; line-height: 1.15; padding: 2px 6px 3px; max-width: none; width: 6em; white-space: normal; background: #1a0d18c8; }
 @media (prefers-reduced-motion: reduce) { .lb-court canvas { transition: none; } }
 `;
 /** The robes in seat order (art/px.ts TEAMS, which would pull the drawing code in), a little lighter to be read as a line on dark. */
@@ -115,12 +116,16 @@ page.append(court, head, body);
 
 /** Fit the page to the window: beside each other with room for it, else the court on top of the panel. */
 function place(): void {
-  const W = page.clientWidth, H = document.getElementById('app')!.clientHeight, p = VIEW.party, d = VIEW.drawn, wide = W >= 940 && W > H;
+  const W = page.clientWidth, H = document.getElementById('app')!.clientHeight, p = VIEW.party, d = VIEW.drawn;
+  const panel = Math.min(640, Math.max(400, W * 0.4)), cover = Math.max(W / VIEW.w, H / VIEW.h);
+  // (beside the panel only where the whole party fits there)
+  const wide = W >= 940 && W - panel - 28 >= p.w * cover * 0.9, free = wide ? W - panel - 28 : W;
   page.classList.toggle('wide', wide);
-  const panel = Math.min(640, Math.max(400, W * 0.4)), free = wide ? W - panel - 28 : W;
   body.style.width = wide ? `${panel}px` : '';
   // px of the page to one of the picture: the court covers its space, and stacked the party fills the width
-  const s = wide ? Math.max(W / VIEW.w, H / VIEW.h) : Math.min(W / p.w, 1), tall = wide ? H : 780 * s + 40;
+  const s = wide ? cover : Math.max(W / VIEW.w, Math.min(W / p.w, 1));
+  // (stacked, the panel starts in sight; 490 is the hats' tops, and the title goes above them)
+  const tall = wide ? H : Math.max(490 * s + 130, Math.min(780 * s + 40, H * 0.58));
   const left = Math.min(0, Math.max(W - VIEW.w * s, free / 2 - (p.x + p.w / 2) * s)), top = tall - VIEW.h * s;
   court.style.height = `${tall}px`;
   body.style.marginTop = wide ? '' : `${Math.max(12, tall - head.offsetHeight + 8)}px`;
@@ -130,7 +135,7 @@ function place(): void {
     const at = onPicture(SPOTS[Number(t.dataset.spot)]);
     if (t.className === 'lb-ring') { box(t, at.x, at.y, 150, 52); continue; }
     t.style.left = `${left + at.x * s}px`;
-    t.style.top = `${Math.min(top + (at.y + 24) * s, tall - t.offsetHeight - 6)}px`;
+    t.style.top = `${Math.min(top + (at.y + 34) * s, tall - t.offsetHeight - 6)}px`;
   }
 }
 addEventListener('resize', place);
@@ -196,7 +201,7 @@ function places(): HTMLElement {
         // a stop's own name first ("The infirmary"); the moments inside it ("The infirmary: every line relit") under More
         if (room.pick.at !== cp.id && (!mine || (!moreAt && cp.name.includes(':')))) continue;
         const cb = button(room.pick.at === cp.id ? 'on' : '', cp.name, () => room.setPick(cp.id ? { scenario: s.id, at: cp.id } : { scenario: s.id }));
-        if (cp.id) cb.dataset.at = cp.id;
+        cb.dataset.at = cp.id ?? 'start';
         cb.disabled = !mine;
         row.append(cb);
       }
@@ -231,13 +236,16 @@ const TROUBLE = {
   full: 'This room already has four wizards.',
 } as const;
 
+/** Which button this is, whatever it says now and wherever it has moved. */
+const nameOf = (b: HTMLElement): string => b.dataset.scenario ?? b.dataset.at ?? b.className;
+
 function draw(): void {
   if (launched) return;
   // (a redraw must not throw away the keyboard's place, nor how far down the panel is)
   const at = document.activeElement as HTMLElement | null, down = body.scrollTop;
-  const key = at && body.contains(at) ? [...body.querySelectorAll('button')].indexOf(at as HTMLButtonElement) : -1;
+  const key = at && body.contains(at) ? nameOf(at) : null;
   body.replaceChildren(...panel());
-  if (key >= 0) body.querySelectorAll('button')[key]?.focus({ preventScroll: true });
+  if (key) [...body.querySelectorAll('button')].find((b) => nameOf(b) === key)?.focus({ preventScroll: true });
   body.scrollTop = down;
   people();
   place();
@@ -249,7 +257,7 @@ function panel(): (HTMLElement | string)[] {
   if (st !== 'in') return [el('p', '', TROUBLE[st]), button('', 'Try again', () => location.reload())];
   const top = el('div', 'lb-top'), left = el('div');
   left.append(el('h2', '', 'Room code'), el('div', 'lb-code', room.code));
-  top.append(left, button('', Date.now() - copied < 1500 ? 'Copied' : 'Copy invite link', copyLink));
+  top.append(left, button('lb-copy', Date.now() - copied < 1500 ? 'Copied' : 'Copy invite link', copyLink));
   if (prompted) { const i = el('input'); i.readOnly = true; i.value = inviteLink(room.code); i.addEventListener('focus', () => i.select()); top.append(i); }
   const alone = room.members.length === 1;
   top.append(el('p', 'lb-note', alone && code ? 'Nobody else is here yet. If a friend gave you this code, check it with them.' : 'Friends open the link and they\'re in.'));

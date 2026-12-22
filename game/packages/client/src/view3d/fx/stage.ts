@@ -68,7 +68,16 @@ export const GRADE = {
 /** Grade presets for `?grade=` (Tune › URL options › Colour grade): 0 off, 2 round 2 (greener lawns, cooler shade),
  * 3 golden (gold light, violet shade on cool hues while warm stone's shade stays grey-brown, lifted darks; made with
  * `?mood=golden` toward the Astra repaints). */
+let graded = 0;
+/** Draw a cut-out frame (gCut) with a grade of its own, and give the page's grade back: another view may be setting itself up meanwhile. */
+export function drawGraded(preset: number, draw: () => void): void {
+  const was = graded;
+  setGrade(preset); GRADE.gCut.value = 1;
+  draw();
+  setGrade(was); GRADE.gCut.value = 0;
+}
 export function setGrade(preset: number): void {
+  graded = preset;
   const g = GRADE;
   g.gSplit.value.set(0.2, 0.75, 0, 0); g.gTone.value.set(1, 0.5, 0, 0); g.gLift.value.set(0, 0, 0); g.gLawn.value.set(1, 0); g.gStoneCool.value.set(0, 0, 0); g.gStoneLift.value.set(0, 0, 0);
   if (preset <= 0) { g.gA.value.set(0, 1, 0, 0); g.gGreen.value.set(0, 0, 0); return; }

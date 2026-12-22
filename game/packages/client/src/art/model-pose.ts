@@ -442,6 +442,9 @@ export async function modelReady(slug: string): Promise<Model | null> {
   return model(slug);
 }
 
+/** Let a model that failed to load be asked for again. */
+export function forgetFailed(slug: string): void { if (models.get(slug) === 'failed') { models.delete(slug); loads.delete(slug); } }
+
 /** A node by its Blender name: the glTF loader turns spaces into underscores and drops a few characters. */
 const node = (o: THREE.Object3D, name: string) => o.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(name));
 const hexVec = (h: string) => new THREE.Vector3(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);

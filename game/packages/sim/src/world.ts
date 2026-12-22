@@ -531,8 +531,10 @@ export interface Bout {
   state: Int32Array;
   /** Per seat: BOUT_SEAT bits, ticks since any input and since they were on the yard's floor, and thrusts they have hopped. */
   seat: Uint8Array; idleT: Int32Array; offT: Int32Array; hopped: Int32Array;
-  /** The way her thrust goes (a unit vector). */
+  /** The way her thrust goes (a unit vector). In line-bout.ts: how far a Heavy throws her (u). */
   aim: Float64Array;
+  /** line-bout.ts: where the old soldier stands. */
+  at: Float64Array;
 }
 
 /** Rally (rally.ts; everyone can), per downed seat: ticks of revive so far, the seat reviving them (-1: nobody), and ticks till a hit can drain it again. */
@@ -684,7 +686,7 @@ export function unlock(w: World, id: number, max: number): void {
   if (w.party && id >= 1 && id <= KEYED_EL) w.party.pools[id - 1] = Math.max(w.party.pools[id - 1], max);
 }
 
-/** The opening's captions (talk.ts): the line on screen, those waiting, and when each was last asked for. */
+/** The opening's spoken lines (talk.ts): per place the one being said and those waiting, and when each was last asked for. */
 export interface Talk { state: Int32Array; queue: Int32Array; by: Int32Array; told: Int32Array }
 
 /** The teaching court's bench (teaching.ts): its phase, what each seat has done there, and where it began. */

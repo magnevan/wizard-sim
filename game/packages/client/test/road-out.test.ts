@@ -1,7 +1,7 @@
 // The road out of the infirmary (view3d/road-out.ts, infirmary-text.ts): lamps dark until the well is free, then one
 // after another; the guard's two lines, beside him only, where the compiled scene has him.
 import { describe, expect, it } from 'vitest';
-import { createWorld, infirmaryWell, NO_INPUT, step, type World, ROAD_GUARD, captionNow } from '@wizard-sim/sim';
+import { createWorld, infirmaryWell, NO_INPUT, step, type World, captionNow, standAt } from '@wizard-sim/sim';
 import { IS } from '../../sim/src/infirmary';
 import { GUARD_GO, GUARD_WAIT, guardPrompt } from '../src/infirmary-text';
 import { roadLampLevel, syncRoadOut } from '../src/view3d/road-out';
@@ -64,15 +64,16 @@ describe('the road out of the infirmary', () => {
   });
 
   it('has the guard say his line beside him, where the scene stands him', () => {
-    // townsfolk.ts stands him 1.6 u in front of the last lamp (south), and both are measured from the well's piece
-    for (const d of [infirmary, opening]) {
+    // sim speakers.ts has him 1.6 u in front of the last lamp (south), measured from the well
+    for (const [d, room] of [[infirmary, 'infirmary'], [opening, 'opening']] as const) {
       const at = (re: RegExp) => (d.instances as { src?: string; x: number; y: number }[]).find((i) => re.test(i.src ?? ''))!;
       const lamp = at(/(^|\.)road-lamp-4$/), well = at(/^(infirmary\.)?well$/);
-      expect(Math.hypot(lamp.x - well.x - ROAD_GUARD.fromWell[0], lamp.y + 1.6 - well.y - ROAD_GUARD.fromWell[1])).toBeLessThan(0.5);
+      const def = createWorld(1, 1, { room }).def, m = infirmaryWell(def)!, [gx, gy] = standAt(def, 'roadGuard', 'calm')!;
+      expect(Math.hypot(lamp.x - well.x - gx + m.x, lamp.y + 1.6 - well.y - gy + m.y)).toBeLessThan(0.5);
     }
     const beside = (w: ReturnType<typeof createWorld>) => {
-      const well = infirmaryWell(w.def)!;
-      w.bodies.x[0] = well.x + ROAD_GUARD.fromWell[0] - 3; w.bodies.y[0] = well.y + ROAD_GUARD.fromWell[1];
+      const [x, y] = standAt(w.def, 'roadGuard', 'calm')!;
+      w.bodies.x[0] = x - 3; w.bodies.y[0] = y;
     };
     // on its own the infirmary has no captions: the line is a prompt
     const w = createWorld(1, 1, { room: 'infirmary' });
@@ -85,7 +86,7 @@ describe('the road out of the infirmary', () => {
     // in the opening he says it in a caption
     const o = createWorld(1, 1, { room: 'opening', checkpoint: 'infirmary' });
     const heard = () => {
-      for (let k = 0; k < 900; k++) { beside(o); step(o, [NO_INPUT]); if (captionNow(o)?.who === 'Guard') return captionNow(o)!.text; }
+      for (let k = 0; k < 900; k++) { beside(o); step(o, [NO_INPUT]); const l = captionNow(o, [0]); if (l?.by === 'roadGuard') return l.text; }
       return undefined;
     };
     expect(heard()).toBe(GUARD_WAIT.head);

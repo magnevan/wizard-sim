@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { KIND, MAX_BODIES, MAX_SEATS, type RoomDef, yardNear, patientsHere, type World, wellFree, stationOn, markerOf, silence, silenceClock, SILENCE } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, lineBout, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, type World, wellFree, stationOn, markerOf, silence, silenceClock, SILENCE } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -26,13 +26,15 @@ import { syncRoadOut } from './road-out';
 import { DrumView } from './drum';
 import { FlameView } from './flame';
 import { BoutView, boutBodyFx, gateBodyFx, loadGate } from './bout';
+import { LineView } from './line-bout';
 import { loadYard } from './yard-models';
 import { OrderlyView } from './orderly';
 import { TeachView } from './teaching';
 import { BatteryView } from './battery';
 import { PatientsView, oldSoldierHere, patientBodyFx } from './patients';
 import { wayfarerBodyFx, wayfarerSeat } from './wayside';
-import { folkBeat, Townsfolk } from './townsfolk';
+import { HEAD } from '../captions';
+import { Townsfolk } from './townsfolk';
 import { setStreetLamps } from '../world/kit-lights';
 import { WIND } from '../world/weather';
 import { Camera3D } from './camera3d';
@@ -111,6 +113,8 @@ export class View3D implements GameView {
   /** The ward line's heaps, made the first time a flame world is drawn (view3d/flame.ts). */
   private flame: FlameView | null = null;
   private bout: BoutView | null = null;
+  /** The line she walks for and the old soldier, in the practice room (view3d/line-bout.ts). */
+  private line: LineView | null = null;
   private orderly: OrderlyView | null = null;
   private patients: PatientsView | null = null;
   private teaching: TeachView | null = null;
@@ -191,8 +195,8 @@ export class View3D implements GameView {
       this.camera.kick(sceneX(s.dx) - sceneX(0), sceneZ(s.dy) - sceneZ(0), 0.22);
     };
     this.folk = new Townsfolk(this.scene);
-    this.batteryView = new BatteryView(this.scene);
     this.spells = new Spells3D(this.scene, (x, z) => this.kit.heightAt(x, z));
+    this.batteryView = new BatteryView(this.scene, this.spells.stage.scene);
     this.spells.infusion.demo = optNum('infusion');
     this.spells.infusion.onDemo = () => this.sound?.infuse(0);
     this.spells.stage.hold = !!opts.hold;
@@ -250,6 +254,16 @@ export class View3D implements GameView {
     this.flareTips(silenceClock(w));
     const m = now < this.watchUntil ? markerOf(w.def, 'court--armillary') : undefined;
     return m && ground(m.x, m.y);
+  }
+
+  /** Whoever says the line this screen shows, as the fader takes a wizard; undefined while they are far off the view. */
+  private speaker(w: World, alpha: number, ground: (x: number, y: number) => THREE.Vector3): { x: number; y: number; z: number; h: number } | undefined {
+    const by = w.talk && this.localSeat >= 0 ? captionNow(w, [this.localSeat])?.by : undefined;
+    if (!by) return undefined;
+    const i = speakerBody(w, by), at = i >= 0 ? this.drawnAt(w, i, alpha) : speakerAt(w, by, Math.max(0, speakingFor(w, by)));
+    if (!at) return undefined;
+    const p = ground(at[0], at[1]), t = this.camera.target;
+    return Math.hypot(p.x - t.x, p.z - t.z) < this.camera.span() ? { x: p.x, y: p.y, z: p.z, h: HEAD } : undefined;
   }
 
   /** `s`: since the silence began (sim silenceClock). */
@@ -553,6 +567,8 @@ export class View3D implements GameView {
     if (targets[0]) this.camera.fallbackY = targets[0].y;   // a local wizard's, first
     // and their soft contact shade (kit-ground.ts contactShade), in a mood that has it
     MOOD_U.mdFeet.value.forEach((f, i) => { const t = targets[i]; if (t && this.mood.contact) f.set(t.x, t.z, t.y, 0.8); else f.set(0, 0, 0, 0); });
+    const said = this.speaker(w, alpha, ground);   // and whoever is speaking to the local wizard shows through what hides them
+    if (said) targets.push(said);
     this.fader.update(this.camera.cam, targets, dt, this.renderer.getDrawingBufferSize(this.bufSize));
     prof.end();
     prof.begin('grass pushers');
@@ -606,12 +622,16 @@ export class View3D implements GameView {
       if (w.drum && yardNear(w)) {
         (this.drum ??= new DrumView(this.scene)).sync(w, alpha, now, ground);
         (this.bout ??= new BoutView(this.scene)).sync(w, alpha, ground);
+        if (lineBout(w)) (this.line ??= new LineView(this.scene)).sync(w, alpha, ground); else this.line?.hide();
         (this.orderly ??= new OrderlyView(this.scene)).sync(w, now, ground);
-      } else { this.drum?.hide(); this.bout?.hide(); this.orderly?.hide(); }
-      this.batteryView.sync(w, ground);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
+      } else { this.drum?.hide(); this.bout?.hide(); this.line?.hide(); this.orderly?.hide(); }
+      this.batteryView.sync(w, ground, this.kit, this.camera.target);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
     }
-    if (this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.folk.sync(this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));
-    this.folk.update(now / 1000, this.camera.target, this.camera.viewH, folkBeat(w), wellFree(w), this.hush(w, now / 1000, ground), oldSoldierHere(w) ? OLD_SOLDIER : undefined, !!w.inf && stationOn(w, 0));
+    if (this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.folk.sync(w.def, this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));
+    this.folk.update(now / 1000, this.camera.target, this.camera.viewH, folkBeat(w), wellFree(w), this.hush(w, now / 1000, ground), oldSoldierHere(w) ? OLD_SOLDIER : undefined, !!w.inf && stationOn(w, 0), (who) => {
+      const said = w.talk ? speakingFor(w, who) : -1, at = said >= 0 ? speakerAt(w, who, said) : undefined, i = at ? nearestSeat(w, at[0], at[1]) : -1;
+      return i >= 0 ? { x: sceneX(b.x[i]), z: sceneZ(b.y[i]) } : undefined;
+    });
     spinKit(now / 1000);
     prof.end();
     prof.begin('ground bake'); prof.gpuBegin('ground bake'); this.bakeGround(); prof.gpuEnd(); prof.end();

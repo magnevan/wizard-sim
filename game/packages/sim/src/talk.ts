@@ -1,30 +1,34 @@
 /**
- * Spoken lines in the opening: one caption at a time, a short queue, shown to every player and holding nobody.
+ * Spoken lines in the opening: at each place one at a time from a short queue, heard near whoever says them (speakers.ts),
+ * holding nobody.
  *
  * What has been said lives in w.talk, so it is the same for everyone and survives a rollback and a late joiner. A line
- * is queued with a time by which it must start, and is dropped if its moment passes. While the sergeant's maul is moving
- * the line on screen is put away and its clock stands. why: code/2026-12-22-captions-in-state
+ * is queued with a time by which it must start, and is dropped if its moment passes; none starts with nobody to hear it.
+ * While the sergeant's maul is moving the yard's line is put away and its clock stands.
+ * why: code/2026-12-22-captions-in-state, code/2026-12-22-lines-come-from-speakers
  */
 import { siteOf } from './battery';
 import { sergeantCame, sergeantSpeaks } from './battery-guard';
 import { BSTEP } from './battery-waves';
-import { BOUT_PHASE, BS, onFloor } from './bout';
+import { BOUT_PHASE, BOUT_SEAT, BS, atStand, faceHer, onFloor } from './bout';
 import { glassJamAt } from './battery-glass';
 import { T } from './config';
 import { DID, DRUM, DRUM_PHASE, DS, STRAW_OUT, drumAt, drumOver } from './drum';
 import { len } from './geom';
-import { IS, infirmaryWell, wellFree } from './infirmary';
-import { LINES, lineId, type LineKey } from './lines';
+import { IS, wellFree } from './infirmary';
+import { LINE, atLine, lineBout, lineShow } from './line-bout';
+import { LINES, lineId, linePlace, type Line, type LineKey } from './lines';
 import type { Mode } from './mode';
 import { PATIENT, PT, isSinking } from './patients';
 import { PATIENTS } from './patients-roster';
 import { markerOf } from './room';
+import { PLACES, SPEAKERS, nearestSeat, speakerAt, type Place, type SpeakerKey } from './speakers';
 import { stationOn } from './tents';
-import { WAYSIDE, justWell } from './wayside';
+import { justWell } from './wayside';
 import { KIND, MAX_SEATS, type Talk, type World } from './world';
 
 export const TALK = {
-  /** Lines that can wait their turn. */
+  /** Lines that can wait their turn at one place. */
   queue: 6,
   /** s of quiet between two lines. */
   gap: 0.3,
@@ -32,6 +36,8 @@ export const TALK = {
   quiet: 3,
   /** s before the old soldier calls again, while someone stays outside the arms. */
   again: 14,
+  /** A line once begun is followed out to this many times its speaker's reach, so walking on doesn't cut it short. */
+  follow: 1.5,
   /** u from a marker that brings out its line. */
   near: 9,
   /** s after the well runs dry the horn is heard. */
@@ -40,37 +46,56 @@ export const TALK = {
   call: 16,
 } as const;
 
-/** The guard at the road out (client view3d/townsfolk.ts): where from the infirmary's well he stands (u), and how near he is heard. */
-export const ROAD_GUARD = { fromWell: [90, 40], heard: 6 } as const;
+/** u from the guard at the road out at which he speaks up. */
+export const ROAD_GUARD_NEAR = 6;
 
 /** The woman with the shield's place among the patients. */
 const SHIELD = PATIENTS.findIndex((p) => p.id === 'shield');
 
-/** w.talk.state slots. `line` is a line's id plus one (0: none). */
+/** w.talk.state slots, one set per place. `line` is a line's id plus one (0: none). */
 const TS = { line: 0, t: 1, gap: 2 } as const;
+const SLOTS = 3;
+/** Each line's place, as its number in PLACES. */
+const PLACE_OF: readonly number[] = LINES.map((l) => PLACES.indexOf(linePlace(l)));
+const YARD = PLACES.indexOf('yard');
 
 export const newTalk = (): Talk => ({
-  state: new Int32Array(3), queue: new Int32Array(TALK.queue), by: new Int32Array(TALK.queue), told: new Int32Array(LINES.length),
+  state: new Int32Array(SLOTS * PLACES.length), queue: new Int32Array(TALK.queue * PLACES.length), by: new Int32Array(TALK.queue * PLACES.length), told: new Int32Array(LINES.length),
 });
 
-/** Queues a line to start within `wait` s. Each is said once; with `again`, anew after that many s; `first` puts it ahead of those waiting. */
+/** Queues a line at its place, to start within `wait` s. Each is said once; with `again`, anew after that many s; `first` puts it ahead of those waiting. */
 export function say(w: World, key: LineKey, wait: number, { again = 0, first = false } = {}): void {
   const tk = w.talk;
   if (!tk) return;
   const id = lineId(key), now = w.clock[0], last = tk.told[id];
   if (last && (!again || now + 1 - last < T(again))) return;
-  const free = tk.queue.indexOf(0);
-  if (free < 0) return; // full: it is asked again next tick while its moment lasts
-  const at = first ? 0 : free;
-  if (first) { tk.queue.copyWithin(1, 0, free); tk.by.copyWithin(1, 0, free); }
+  const q = PLACE_OF[id] * TALK.queue;
+  let free = q;
+  while (free < q + TALK.queue && tk.queue[free]) free++;
+  if (free === q + TALK.queue) return; // full: it is asked again next tick while its moment lasts
+  const at = first ? q : free;
+  if (first) { tk.queue.copyWithin(q + 1, q, free); tk.by.copyWithin(q + 1, q, free); }
   tk.queue[at] = id + 1; tk.by[at] = now + T(wait); tk.told[id] = now + 1;
 }
 
-/** Takes a line back, waiting or on screen: what it answered is past. */
+/** Takes entry k out of place p's queue. */
+function drop(tk: Talk, p: number, k: number): void {
+  const end = (p + 1) * TALK.queue;
+  tk.queue.copyWithin(k, k + 1, end); tk.by.copyWithin(k, k + 1, end);
+  tk.queue[end - 1] = 0; tk.by[end - 1] = 0;
+}
+
+/** Takes a line back, waiting or being said: what it answered is past. */
 function unsay(w: World, key: LineKey): void {
-  const tk = w.talk!, id = lineId(key) + 1;
-  if (tk.state[TS.line] === id) tk.state[TS.line] = 0;
-  for (let k = tk.queue.indexOf(id); k >= 0; k = tk.queue.indexOf(id)) { tk.queue.copyWithin(k, k + 1); tk.by.copyWithin(k, k + 1); tk.queue[tk.queue.length - 1] = 0; tk.by[tk.by.length - 1] = 0; }
+  const tk = w.talk!, id = lineId(key), p = PLACE_OF[id], q = p * TALK.queue;
+  if (tk.state[p * SLOTS + TS.line] === id + 1) tk.state[p * SLOTS + TS.line] = 0;
+  for (let k = q + TALK.queue - 1; k >= q; k--) if (tk.queue[k] === id + 1) drop(tk, p, k);
+}
+
+/** Is nothing being said or waiting where line `key` belongs? */
+function quietFor(w: World, key: LineKey): boolean {
+  const tk = w.talk!, p = PLACE_OF[lineId(key)];
+  return !tk.state[p * SLOTS + TS.line] && !tk.queue[p * TALK.queue];
 }
 
 /** Is the sergeant's maul on the move? Nobody should be reading then. */
@@ -81,40 +106,82 @@ function hushed(w: World): boolean {
   return p === BOUT_PHASE.swing || p === BOUT_PHASE.thrust || p === BOUT_PHASE.lift;
 }
 
-/** The line to show now, or undefined. */
-export const captionNow = (w: World) => (w.talk && w.talk.state[TS.line] && !hushed(w) ? LINES[w.talk.state[TS.line] - 1] : undefined);
-/** u from the well its nurses are heard, and from the hurt on the road up. */
-const EARSHOT = { well: 45, wayside: 30 } as const;
-/** Is seat i near enough to hear line `key`? A line with no place of its own is heard everywhere. */
-export function hears(w: World, i: number, key: string): boolean {
-  const well = infirmaryWell(w.def), nurse = key === 'feeds' || key === 'going' || key === 'haveThis', k = key === 'benchThanks' ? 0 : key === 'pairThanks' ? 1 : -1;
-  if (!well || (!nurse && k < 0)) return true;
-  const [x, y] = nurse ? [0, 0] : WAYSIDE[k].at;
-  return len(w.bodies.x[i] - well.x - x, w.bodies.y[i] - well.y - y) < (nurse ? EARSHOT.well : EARSHOT.wayside);
+/** The line being said at place p (a number in PLACES), or undefined. */
+function lineAt(w: World, p: number): Line | undefined {
+  const id = w.talk ? w.talk.state[p * SLOTS + TS.line] : 0;
+  return id && !(p === YARD && hushed(w)) ? LINES[id - 1] : undefined;
 }
-/** How long the line on show has been up, in seconds. */
-export const captionTime = (w: World) => (w.talk ? w.talk.state[TS.t] / T(1) : 0);
+/** The line being said at a place, or undefined. */
+export const spokenIn = (w: World, place: Place): Line | undefined => lineAt(w, PLACES.indexOf(place));
 
-function take(tk: Talk): number {
-  const line = tk.queue[0];
-  tk.queue.copyWithin(0, 1); tk.by.copyWithin(0, 1);
-  tk.queue[tk.queue.length - 1] = 0; tk.by[tk.by.length - 1] = 0;
-  return line;
+/** Ticks speaker `by` has been saying the line they are on, or -1. */
+export function speakingFor(w: World, by: SpeakerKey): number {
+  const p = PLACES.indexOf(SPEAKERS[by].place);
+  return lineAt(w, p)?.by === by ? w.talk!.state[p * SLOTS + TS.t] : -1;
 }
 
-/** The caption's clock: ends the line that has had its time and starts the next one still wanted. */
+/** u from seat i to whoever says a line, or Infinity: past `k` times their reach, or nobody there to say it. */
+function earshot(w: World, i: number, by: SpeakerKey, k = 1): number {
+  const at = speakerAt(w, by, Math.max(0, speakingFor(w, by)));
+  if (!at) return Infinity;
+  const d = len(w.bodies.x[i] - at[0], w.bodies.y[i] - at[1]);
+  return d < SPEAKERS[by].reach * k ? d : Infinity;
+}
+/** Is seat i near enough for line `key` to begin? A sound told in words is heard everywhere. */
+export function hears(w: World, i: number, key: LineKey): boolean {
+  const by = LINES[lineId(key)].by;
+  return !by || earshot(w, i, by) < Infinity;
+}
+
+/** The line to show on one screen, whose wizards are `seats`: of those they hear, the one whose speaker is nearest. */
+export function captionNow(w: World, seats: readonly number[]): Line | undefined {
+  let best: Line | undefined, d = Infinity;
+  for (let p = 0; p < PLACES.length; p++) {
+    const l = lineAt(w, p);
+    if (!l?.by) continue;
+    for (const i of seats) { const e = earshot(w, i, l.by, TALK.follow); if (e < d) { d = e; best = l; } }
+  }
+  return best;
+}
+/** The far-off sound told in words now, or undefined: everybody hears it. */
+export function soundNow(w: World): Line | undefined {
+  for (let p = 0; p < PLACES.length; p++) { const l = lineAt(w, p); if (l && !l.by) return l; }
+  return undefined;
+}
+
+/** Can a wizard hear line `id`? */
+function anyHears(w: World, id: number): boolean {
+  const by = LINES[id].by;
+  if (!by) return true;
+  for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i] && w.bodies.kind[i] === KIND.wizard && earshot(w, i, by) < Infinity) return true;
+  return false;
+}
+
+/** Each place's clock: ends the line that has had its time and starts the next one still wanted. */
 export function tickTalk(w: World): void {
   const tk = w.talk!, st = tk.state;
-  if (hushed(w)) return;
-  if (st[TS.line]) {
-    if (++st[TS.t] >= T(LINES[st[TS.line] - 1].seconds)) { st[TS.line] = 0; st[TS.gap] = T(TALK.gap); }
-    return;
+  for (let p = 0; p < PLACES.length; p++) {
+    if (p === YARD && hushed(w)) continue;
+    const s = p * SLOTS, q = p * TALK.queue;
+    if (st[s + TS.line]) {
+      if (++st[s + TS.t] >= T(LINES[st[s + TS.line] - 1].seconds)) { st[s + TS.line] = 0; st[s + TS.gap] = T(TALK.gap); }
+      continue;
+    }
+    if (st[s + TS.gap] > 0) { st[s + TS.gap]--; continue; }
+    while (tk.queue[q] && w.clock[0] > tk.by[q]) drop(tk, p, q);
+    // the first in the queue waits for someone to hear it, and the rest behind it: what people say to each other stays in order
+    if (tk.queue[q] && anyHears(w, tk.queue[q] - 1)) { st[s + TS.line] = tk.queue[q]; st[s + TS.t] = 0; drop(tk, p, q); }
   }
-  if (st[TS.gap] > 0) { st[TS.gap]--; return; }
-  while (tk.queue[0]) {
-    const late = w.clock[0] > tk.by[0], line = take(tk);
-    if (!late) { st[TS.line] = line; st[TS.t] = 0; return; }
-  }
+  faceListener(w);
+}
+
+/** The sergeant turns to the nearest wizard while she speaks, unless the bout has her busy. The others who speak turn as they are drawn. */
+function faceListener(w: World): void {
+  if (speakingFor(w, 'sergeant') < 0 || lineShow(w)) return; // (in the show she speaks to the old soldier)
+  const ph = w.bout!.state[BS.phase], at = speakerAt(w, 'sergeant');
+  if (!at || (ph !== BOUT_PHASE.wait && !(ph === BOUT_PHASE.clear && atStand(w)))) return;
+  const i = nearestSeat(w, at[0], at[1]);
+  if (i >= 0) faceHer(w, w.bodies.x[i], w.bodies.y[i]);
 }
 
 /** Is a standing wizard within `r` u of (x, y)? */
@@ -124,10 +191,9 @@ function someoneNear(w: World, x: number, y: number, r: number): boolean {
   }
   return false;
 }
-/** Says a place's line to whoever comes up to its marker, once nobody else is talking, so it can't go stale in the queue. */
+/** Says a line to whoever comes up to a marker, once nobody else there is talking, so it can't go stale in the queue. */
 function greetAt(w: World, marker: string, key: LineKey, r: number = TALK.near): void {
-  const tk = w.talk!;
-  if (tk.told[lineId(key)] || tk.state[TS.line] || tk.queue[0]) return;
+  if (w.talk!.told[lineId(key)] || !quietFor(w, key)) return;
   const m = markerOf(w.def, marker);
   if (m && someoneNear(w, m.x, m.y, r)) say(w, key, 3);
 }
@@ -168,20 +234,41 @@ function tellYard(w: World): void {
   }
 }
 
-/**
- * The guard at the road out: repeated every `TALK.again` while someone stands by him, never over another line, and silent
- * while the drill is running, whose lines can't wait.
- */
+/** What is said while the sergeant plays the goblin (line-bout.ts), each on the tick its moment starts. */
+function tellLine(w: World): void {
+  const st = w.bout!.state, d = w.drum!.state, now = st[BS.t] === 0, p = st[BS.phase];
+  if (d[DS.phase] === DRUM_PHASE.wild) {
+    const [cx, cy] = drumAt(w);
+    let outside = !w.talk!.told[lineId('wontShut')];
+    for (let i = 0; i < MAX_SEATS; i++) outside ||= !!w.seats.active[i] && onFloor(w, i) && len(w.bodies.x[i] - cx, w.bodies.y[i] - cy) > STRAW_OUT;
+    if (outside) say(w, 'wontShut', 4, { again: TALK.again });
+  }
+  if (d[DS.phase] !== DRUM_PHASE.calm) return;
+  if (st[BS.show]) {
+    if (now && p === BOUT_PHASE.tap) say(w, 'goneBram', 1, { again: 1 });
+    return;
+  }
+  if (st[BS.brief] === T(LINE.brief)) { unsay(w, 'goneBram'); say(w, 'gateLine', 1, { first: true }); }
+  if (!now) return;
+  if (p === BOUT_PHASE.raise && st[BS.fresh]) say(w, 'whenFalls', 1, { again: 1, first: true });
+  if (p === BOUT_PHASE.open) {
+    unsay(w, 'whenFalls');
+    let can = false; // somebody still up who has yet to land one
+    for (let i = 0; i < MAX_SEATS; i++) can ||= atLine(w, i) && !(w.bout!.seat[i] & (BOUT_SEAT.beaten | BOUT_SEAT.done));
+    if (can) say(w, 'hitHard', 0.5, { again: 4, first: true });
+  }
+  if (p === BOUT_PHASE.thrown) unsay(w, 'hitHard');
+  if (p === BOUT_PHASE.tap) say(w, 'gone', 1, { again: 1, first: true });
+  if (p === BOUT_PHASE.kneel) say(w, 'notPast', 1, { first: true });
+}
+
+/** The guard at the road out: repeated every `TALK.again` while someone stands by him, never over another line. */
 function tellGuard(w: World): void {
-  const tk = w.talk!, well = w.inf && infirmaryWell(w.def);
-  if (!well) return;
-  const d = w.drum?.state;
-  if (d && d[DS.entered] && d[DS.phase] !== DRUM_PHASE.done && !d[DS.slept]) return;
+  const at = w.inf && speakerAt(w, 'roadGuard');
+  if (!at) return;
   const free = wellFree(w);
   if (free) unsay(w, 'notYet');
-  if (tk.state[TS.line] || tk.queue[0]) return;
-  const [x, y] = ROAD_GUARD.fromWell;
-  if (someoneNear(w, well.x + x, well.y + y, ROAD_GUARD.heard)) say(w, free ? 'goOn' : 'notYet', 3, { again: TALK.again });
+  if (quietFor(w, 'goOn') && someoneNear(w, at[0], at[1], ROAD_GUARD_NEAR)) say(w, free ? 'goOn' : 'notYet', 3, { again: TALK.again });
 }
 
 /** The road down: the sergeant's word at the main gate and, once the yard is over, the guard there, the nurse at the infirmary's, the guard past it. */
@@ -217,7 +304,7 @@ export function withTalk(m: Mode): Mode {
   return {
     ...m,
     state: (w, opts) => { m.state?.(w, opts); w.talk = newTalk(); },
-    director: (w) => { m.director(w); if (w.drum) tellYard(w); tellRoad(w); tellBattery(w); tickTalk(w); },
+    director: (w) => { m.director(w); if (lineBout(w)) tellLine(w); else if (w.drum) tellYard(w); tellRoad(w); tellBattery(w); tickTalk(w); },
     pools: (w) => [...(m.pools?.(w) ?? []), w.talk!],
   };
 }

@@ -1,11 +1,11 @@
-// The sergeant's bout (bout.ts) in the drum room, from calm to the drum breaking loose, played with real inputs.
+// The sergeant's bout (bout.ts) in the practice room (bout-play.ts boutDrum), from calm to the drum breaking loose, played with real inputs.
 import { describe, expect, it } from 'vitest';
 import {
   BOUT, BOUT_PHASE, BOUT_SEAT, BS, DRUM, DRUM_PHASE, DS, EV, T, drumAt, hashWorld, restore, snapshot, step, thrustTime,
   type World,
 } from '../src';
-import { Player, bp, clock, done, gap, her, loose, play } from './bout-play';
-import { conjure, drum, foldCalm, inputs, phase, put, run, stand } from './drum-play';
+import { Player, boutDrum as drum, bp, clock, done, gap, her, loose, play } from './bout-play';
+import { conjure, foldCalm, inputs, phase, put, run, stand } from './drum-play';
 
 /** A yard with blades lit and seat 0's pair just felled, so she starts. */
 function yard(n: number): { w: World; players: Player[] } {

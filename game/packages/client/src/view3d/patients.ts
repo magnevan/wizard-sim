@@ -13,7 +13,7 @@
  *     mends them
  */
 import * as THREE from 'three';
-import { ARCH, ARCHETYPES, OLD, PATIENT, PATIENTS, PT, T, TENTS, infirmaryScenePrefix, infirmaryWell, patientOf, stationOn, type World } from '@wizard-sim/sim';
+import { ARCH, ARCHETYPES, OLD, PATIENT, PATIENTS, PT, T, TENTS, infirmaryScenePrefix, infirmaryWell, nurseSpot, patientOf, stationOn, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { instance, litLook, model, pose, type Inst, type LivePose } from '../art/model-pose';
 import { kitModel, yOf, type KitData } from '../world/kit-render';
@@ -28,8 +28,6 @@ const UP = { flat: 0.6, propped: 1.75, sit: 3.2, feet: 6.1, still: 6.6, end: 8.2
 const SIT_S = 1.2, RISE_S = 1.5, LIFT_S = 1.6;
 /** u the old soldier lies over the ground: his stretcher's canvas. */
 const CANVAS = 1.3;
-/** The nurse: u from the one she comes for, and how far off she is first seen. */
-const BESIDE = 1.5, FROM = 7;
 /** The light of a sinking one with all their time, with none left (a shadow by then), and while they are healed. */
 const HURT_LIGHT = new THREE.Color(0xffe680).multiplyScalar(1.5), GONE_LIGHT = new THREE.Color(0x0a0816), HEAL_LIGHT = new THREE.Color(0x5fe08a);
 /** Its reach (u), at first and at the end. */
@@ -212,22 +210,16 @@ export class PatientsView {
     const on = i >= 0 && (ph === PT.out || ph === PT.led);
     const a = this.actor(this.nurses, k, on ? 'nurse' : null);
     if (!a) return;
-    const [x, y] = at(i), [cx, cy] = PATIENTS[k].toCot![0], well = infirmaryWell(w.def)!, face = w.bodies.face[i] * Math.PI * 2;
-    // she comes from the way they will go
-    const d = Math.hypot(well.x + cx - PATIENTS[k].spot[0] - well.x, well.y + cy - PATIENTS[k].spot[1] - well.y) || 1;
-    const ux = (cx - PATIENTS[k].spot[0]) / d, uy = (cy - PATIENTS[k].spot[1]) / d;
-    let nx: number, ny: number, p: LivePose;
+    const [x, y] = at(i), [nx, ny] = nurseSpot(w, k, x, y, t), face = w.bodies.face[i] * Math.PI * 2;
+    let p: LivePose;
     const m = model('nurse')!, walk = m.meta.clips.walk, stride = (walk.stride ?? 1) * BODY_SCALE;
     if (ph === PT.out) {
-      const u = Math.min(1, t / PATIENT.nurse), off = mix(FROM, BESIDE, u), up = smooth((t - (PATIENT.led - LIFT_S)) / LIFT_S);
-      nx = x + ux * off; ny = y + uy * off;
-      const f = Math.atan2(-uy, -ux);
-      p = u < 1 ? { move: 'walk', t: ((((FROM - off) / stride) % 1) * walk.duration), face: f, flash: false }
+      const u = Math.min(1, t / PATIENT.nurse), gone = (PATIENT.from - PATIENT.beside) * u, up = smooth((t - (PATIENT.led - LIFT_S)) / LIFT_S);
+      const f = Math.atan2(y - ny, x - nx);
+      p = u < 1 ? { move: 'walk', t: (((gone / stride) % 1) * walk.duration), face: f, flash: false }
         : { move: 'kneel', t: mix(KNEEL_DOWN, KNEEL_UP, up), face: f, flash: false, hl: 0.15 };
     } else {
-      // at their left hand, in step with them
-      const from = smooth(t / 0.8), sx = Math.sin(face) * BESIDE * 0.75, sy = -Math.cos(face) * BESIDE * 0.75;
-      nx = x + mix(ux * BESIDE, sx, from); ny = y + mix(uy * BESIDE, sy, from);
+      // in step with them
       p = { move: 'walk', t: ((t * PATIENT.slow / stride) % 1) * walk.duration, face, flash: false, hl: 0.15 };
     }
     a.holder.position.copy(ground(nx, ny));

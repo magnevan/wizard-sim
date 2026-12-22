@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { createWorld, NO_INPUT, step, type World } from '@wizard-sim/sim';
+import { AI, ARCH, createWorld, devSpawnEnemy, devStage, NO_INPUT, step, type World } from '@wizard-sim/sim';
 import { livePose, riseTail } from '../src/art/live-pose';
 import type { LivePose } from '../src/art/model-pose';
 import { BodyTrack } from '../src/view3d/bodies-track';
@@ -46,6 +46,33 @@ test('knocked down again while getting up, it falls again', () => {
   expect(moves[29]).toBe('rise');
   expect(moves[31]).toBe('death');
   expect(moves[moves.length - 1]).toBe('walk');
+});
+
+test('a knockdown the sim takes back (a rollback) stops at once', () => {
+  const moves = run(40, (w, k) => { knock(72)(w, k); if (k === 12) w.bodies.down[0] = 0; }).map((x) => x.move);
+  expect(moves[11]).toBe('death');
+  expect(moves[12]).toBe('walk');
+});
+
+test('a brute knocked down just after its own blow still stands up in full', () => {
+  const w = createWorld(7, 1, { room: 'sanctum', dummies: false }), track = new BodyTrack(), moves: string[] = [];
+  w.bodies.x[0] = -9;
+  const i = devSpawnEnemy(w, ARCH.brute, 4, 0);
+  devStage(w, { hold: true, puppet: -1, goal: null, aim: 0 });
+  let sawBlow = false;
+  for (let k = 0; k < 90; k++) {
+    track.beforeStep(w);
+    step(w, [NO_INPUT]);
+    w.bodies.ai[i] = k < 10 ? AI.cooldown : AI.approach;
+    w.bodies.aiT[i] = k < 10 ? 60 - k : 0;
+    if (k === 12) w.bodies.down[i] = 36;
+    track.afterStep(w);
+    const t = track.simTime(w), s = track.rigState(w, i, t, t);
+    if (k === 49) sawBlow = s.hitT === s.hitT;
+    moves.push(livePose('chieftain', s, i).move);
+  }
+  expect(sawBlow).toBe(true);
+  expect(moves.slice(48, 60).every((m) => m === 'rise')).toBe(true);
 });
 
 test('it falls away from the blow, whichever way it faced', () => {

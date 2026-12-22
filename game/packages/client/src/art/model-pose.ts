@@ -686,7 +686,7 @@ function place(inst: Inst, m: Model, p: LivePose): void {
 }
 
 /** When a dying body's held props let go (s into the death clip), and how fast they fall (model units/s², 2 units ≈ 1 m). */
-const DROP_AT = 0.25, GRAVITY = 16, GUARD_SLIDE = 0.45;
+const DROP_AT = 0.25, GRAVITY = 16, GUARD_CLEAR = 0.5;
 const DROP_FROM = new Map<Drop, THREE.Matrix4>();
 const m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), dp = new THREE.Vector3(), dq = new THREE.Quaternion(), ds = new THREE.Vector3();
 /**
@@ -704,19 +704,22 @@ function dropProps(inst: Inst, dt: number, guardsOnly = false): void {
     const size = d.box.getSize(v1), long = size.x >= size.y && size.x >= size.z ? v2.set(1, 0, 0) : size.y >= size.z ? v2.set(0, 1, 0) : v2.set(0, 0, 1);
     const a = long.applyQuaternion(dq).normalize(), flat = v3.set(a.x, 0, a.z);
     const land = flat.lengthSq() > 1e-4 ? qa.setFromUnitVectors(a, flat.normalize()).multiply(dq) : qa.copy(dq);
+    if (d.slide) {   // a guard lands flat on its face or its back, not on edge
+      const thin = size.x <= size.y && size.x <= size.z ? v2.set(1, 0, 0) : size.y <= size.z ? v2.set(0, 1, 0) : v2.set(0, 0, 1);
+      const n = thin.applyQuaternion(land).normalize();
+      land.premultiply(qb.setFromUnitVectors(n, v3.set(0, n.y < 0 ? -1 : 1, 0)));
+    }
     // resting height: the lowest corner of its shape, laid down, on the ground
-    let lowest = Infinity;
+    let lowest = Infinity, right = Infinity;
     for (let c = 0; c < 8; c++) {
       v1.set(c & 1 ? d.box.max.x : d.box.min.x, c & 2 ? d.box.max.y : d.box.min.y, c & 4 ? d.box.max.z : d.box.min.z).multiply(ds).applyQuaternion(land);
-      lowest = Math.min(lowest, v1.y);
+      lowest = Math.min(lowest, v1.y); right = Math.min(right, v1.x);
     }
     const y0 = dp.y, y1 = -lowest, T = Math.max(0.15, Math.sqrt(Math.max(0, 2 * (y0 - y1)) / GRAVITY));
     const u = Math.min(1, dt / T);
     dp.y = y0 + (y1 - y0) * u * u;
-    if (d.slide) {   // a guard, carried at his side, slides out as it falls so it lands clear of the body
-      const r = Math.hypot(dp.x, dp.z) || 1, k = GUARD_SLIDE * ease(u);
-      dp.x += (dp.x / r) * k; dp.z += (dp.z / r) * k;
-    }
+    // a guard, carried at his left (+x), slides out that way as it falls, until its near edge is clear of the lying body
+    if (d.slide) dp.x += Math.max(0, GUARD_CLEAR - right - dp.x) * ease(u);
     dq.slerp(land, ease(Math.min(1, dt / (T * 0.9))));
     // body frame -> the carrier's parent's frame
     m1.compose(dp, dq, ds);

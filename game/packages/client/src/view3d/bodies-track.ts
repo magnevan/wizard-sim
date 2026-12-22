@@ -283,7 +283,8 @@ export class BodyTrack {
       this.upAt[i] = ends;
     } else if (was) {
       if (up === Infinity) { this.upAt[i] = t; this.revived[i] = 1; }
-      else if (t - up > riseTail(this.revived[i] > 0)) this.fellAt[i] = NaN;
+      // over, or taken back before its time (a rollback's correction, a reset)
+      else if (t - up > riseTail(this.revived[i] > 0) || up - t > 0.05) this.fellAt[i] = NaN;
     }
   }
 

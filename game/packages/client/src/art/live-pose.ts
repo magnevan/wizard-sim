@@ -247,6 +247,9 @@ const RISE = { from: 0.1, knee: 0.8, up: 1.35, before: 0.55, tail: 0.35, revive:
 const THROW = { brute: 0.15, other: 0.4 };
 /** Seconds before it can act again that a body knocked down for `total` s starts getting up. */
 export const riseLead = (total: number): number => (total < FALL.stumble ? total : Math.min(RISE.before, total - FALL.land));
+/** How far into its death clip a body lying from a knockdown already is (0 when it isn't): killed there, it stays down. */
+export const lyingAt = (slug: string, s: RigState): number =>
+  (s.fell === s.fell && liveMeta(slug)?.clips.rise && s.toUp > riseLead(s.fell + s.toUp) ? pathTime(FALL.path, s.fell) : 0);
 /** Seconds a get-up runs on after the body can act again (RigState.fell ends with it). */
 export const riseTail = (revived: boolean): number => (revived ? RISE.revive : RISE.tail);
 
@@ -302,8 +305,8 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
     const total = s.fell + s.toUp, lead = s.revived ? 0 : riseLead(total), short = !s.revived && total < FALL.stumble;
     if (s.toUp > lead) return { move: 'death', t: pathTime(FALL.path, s.fell), knock: s.kind === 'brute' ? THROW.brute : THROW.other, hl: RISE.hl, face: turned(s.fell / 0.1), flash, ...gear };
     const tail = riseTail(!!s.revived), after = Math.max(0, -s.toUp);
-    // a blow, a cast or a block takes over as soon as the sim allows it
-    if (s.toUp <= 0 && (wiz ? s.tb > 0 || s.cast > 0 || s.block > 0 || s.charge > 0 || (s.shot > 0 && s.shotT < after) : s.hitT === s.hitT || s.hold > 0)) return null;
+    // a blow, a cast or a block takes over as soon as the sim allows it (an enemy's hitT runs on after its last blow: only a newer one)
+    if (s.toUp <= 0 && (wiz ? s.tb > 0 || s.cast > 0 || s.block > 0 || s.charge > 0 || (s.shot > 0 && s.shotT < after) : s.hitT < after || s.hold > 0)) return null;
     const start = short ? RISE.knee - 0.15 : RISE.from, knee = s.revived ? start : RISE.knee;
     const t = s.toUp > 0 ? start + (knee - start) * (1 - s.toUp / lead) : knee + (RISE.up - knee) * (after / tail);
     const over = smooth01(s.revived ? (after / tail - 0.5) * 2 : after / tail);

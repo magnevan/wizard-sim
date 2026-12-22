@@ -15,8 +15,8 @@ import { WeaponSurface } from './weapon-surface';
 const hash = (n: number): number => { const x = Math.sin(n * 12.9898 + 3.7) * 43758.5453; return x - Math.floor(x); };
 const clamp = (x: number): number => Math.max(0, Math.min(1, x));
 
-/** When it has stopped growing (s); how fast fire runs along it (u/s); then at a spot (s): when the leaves there start to go, are burnt off, sprout again, and stand full. */
-const GROWN = 1.3, RUN = 3.2, CATCH = 0.25, BURNT = 1.7, SPROUT = 2.5, HEALED = 4.4;
+/** When it has stopped growing (s); the longest hedge a fire is followed along (u); how fast fire runs along it (u/s); then at a spot (s): when the leaves there start to go, are burnt off, sprout again, and stand full. */
+const GROWN = 1.3, LONGEST = 40, RUN = 3.2, CATCH = 0.25, BURNT = 1.7, SPROUT = 2.5, HEALED = 4.4;
 /** Fire striking within this far (u) and this soon (ticks) of a blaze already running is the same blaze; blows this near together (ticks) are one. */
 const SAME_R = 0.9, SAME_T = 24, SAME_BLOW = 5;
 /** How long a blow shakes it (s) and how far off (u); and on each u of it, hoops of cane, and long canes lashing out. */
@@ -32,8 +32,8 @@ interface Spot { leaf: number; flame: number; char: number }
 /** Fire landing on a hedge: where, and which cast's wall (owner, born), so it runs over every segment of it. */
 interface Blaze { tick: number; owner: number; born: number; x: number; y: number }
 
-/** A blow landing on one: where, how hard (u of sway), and to which side it is thrown. */
-interface Blow extends Blaze { amp: number; side: number }
+/** A blow landing on one: where, on which wall slot, how hard (u of sway), and which way it throws the plant (a unit vector over the ground). */
+interface Blow extends Blaze { wall: number; amp: number; to: [number, number] }
 
 /** Where flames may stand on it. */
 interface Seat { p: V3; size: number }
@@ -47,7 +47,7 @@ export const isHedge = (w: World, k: number): boolean => w.walls.type[k] === WAL
 export class Hedges {
   /** The flames, in the weapons' own fire. */
   readonly fire = new WeaponSurface();
-  readonly blazes = new TickList<Blaze>((r) => r, () => HEALED + 4);
+  readonly blazes = new TickList<Blaze>((r) => r, () => HEALED + LONGEST / RUN);
   readonly blows = new TickList<Blow>((r) => r, () => SHAKE);
   /** The plant itself. */
   readonly plant = new ThicketMesh();
@@ -61,26 +61,26 @@ export class Hedges {
       if (e.kind !== 'note' || e.ev !== EV.wallHit || !isHedge(w, e.who)) continue;
       const owner = wl.owner[e.who], born = wl.born[e.who];
       if (!this.blows.some((r) => r.owner === owner && r.born === born && tick - r.tick < SAME_BLOW && Math.hypot(r.x - e.x, r.y - e.y) < SAME_R))
-        this.blows.push({ tick, owner, born, x: e.x, y: e.y, amp: Math.min(0.6, 0.16 + 0.02 * (e.amount ?? 0)), side: this.away(w, e.who, e.x, e.y) });
+        this.blows.push({ tick, owner, born, wall: e.who, x: e.x, y: e.y, amp: Math.min(0.6, 0.16 + 0.02 * (e.amount ?? 0)), to: this.away(w, e.who, e.x, e.y) });
       if (e.look !== EL.fire) continue;
       if (this.blazes.some((r) => r.owner === owner && r.born === born && tick - r.tick < SAME_T && Math.hypot(r.x - e.x, r.y - e.y) < SAME_R)) continue;
       this.blazes.push({ tick, owner, born, x: e.x, y: e.y });
     }
   }
 
-  /** Which side of wall k a blow at (x, y) throws it to: away from the nearest body standing. */
-  private away(w: World, k: number, x: number, y: number): number {
-    const b = w.bodies, wl = w.walls;
+  /** Which way a blow at (x, y) throws wall k: straight across it, away from the nearest body standing. */
+  private away(w: World, k: number, x: number, y: number): [number, number] {
+    const b = w.bodies, wl = w.walls, dx = wl.x2[k] - wl.x1[k], dz = wl.y2[k] - wl.y1[k], l = Math.hypot(dx, dz) || 1;
     let best = Infinity, side = 1;
     for (let i = 0; i < b.hp.length; i++) {
       const d = b.hp[i] > 0 ? Math.hypot(b.x[i] - x, b.y[i] - y) : Infinity;
-      if (d < best) { best = d; side = (b.y[i] - y) * (wl.x2[k] - wl.x1[k]) - (b.x[i] - x) * (wl.y2[k] - wl.y1[k]) > 0 ? -1 : 1; }
+      if (d < best) { best = d; side = (b.y[i] - y) * dx - (b.x[i] - x) * dz > 0 ? -1 : 1; }
     }
-    return side;
+    return [-dz / l * side, dx / l * side];
   }
 
   rewind(tick: number): void { this.blazes.rewind(tick); this.blows.rewind(tick); }
-  reset(): void { this.blazes.reset(); this.blows.reset(); }
+  reset(): void { this.blazes.reset(); this.blows.reset(); this.kept.clear(); }
 
   /** Each frame: `begin` before the first `draw`, `finish` after the last. */
   begin(t: number): void { this.fire.begin(t); this.plant.begin(t); }
@@ -116,14 +116,15 @@ export class Hedges {
     /** How far the blows throw a point (its place, its height): hardest where they landed and high up, leaves a beat late, dying away. */
     const shake = (x: number, z: number, h: number, leaf: boolean): [number, number] => {
       const along = (x - ax) * dx + (z - az) * dz, off = Math.abs((z - az) * dx - (x - ax) * dz);
-      let shove = 0, jar = 0;
+      let sx = 0, sz = 0;
       for (const r of blows) {
         const d = Math.hypot(x - r.x, z - r.y), b = t - r.tick / 60 - d * 0.05 - (leaf ? 0.05 : 0);
         if (b <= 0 || d >= REACH) continue;
         const amp = r.amp * Math.min(1, b / 0.09) * Math.exp(-3.4 * b) * (1 - (d / REACH) ** 2) * Math.min(1.6, 0.15 + 0.5 * h) * (1 + 0.5 * off) * (leaf ? 1.15 : 1);
-        shove += r.side * amp * Math.cos(20 * b); jar += 0.45 * amp * Math.sin(27 * b + 2 * along);
+        const shove = amp * Math.cos(20 * b), jar = 0.45 * amp * Math.sin(27 * b + 2 * along);
+        sx += r.to[0] * shove + dx * jar; sz += r.to[1] * shove + dz * jar;
       }
-      return [dx * jar - dz * shove, dz * jar + dx * shove];
+      return [sx, sz];
     };
 
     const M = this.plant, turn = (n: V3): V3 => { const l = Math.hypot(...n) || 1; return [(dx * n[0] - dz * n[1]) / l, n[2] / l, (dz * n[0] + dx * n[1]) / l]; };
@@ -288,7 +289,7 @@ export class Hedges {
 
     };
 
-    // It is built only when it has changed: every frame as it grows, now and then while it burns or heals, and otherwise kept
+    // It is built only when it has changed: every frame as it grows, 20 times a second while it burns and sprouts again, and otherwise kept
     const alight = fires.some((r) => { const a = t - r.tick / 60, d = Math.hypot(midX - r.x, midZ - r.y); return a > (d - len) / RUN && a < HEALED + (d + len) / RUN; });
     const key = `${wl.born[k]}|${ax}|${az}|${bx}|${bz}|${Math.round(hp * 100)}|${age < GROWN ? t : alight ? Math.floor(t * 20 + k * 0.382) : 'still'}`, v0 = M.verts, c0 = M.corners;
     let kept = this.kept.get(k);
@@ -305,9 +306,9 @@ export class Hedges {
       pos[i] += x; pos[i + 2] += z;
     });
 
-    // leaves knocked loose by a blow
-    for (const [n, r] of blows.entries()) for (let i = 0; i < 9; i++) {
-      const c = (j: number) => hash(r.tick * 3 + i * 17 + j + n), a = t - r.tick / 60, u = a / SHAKE, ang = 6.28 * c(1), sp = 0.5 + 1.3 * c(2), x = r.x + Math.cos(ang) * sp * a, z = r.y + Math.sin(ang) * sp * a, h = 0.9 + 1.2 * c(3) + 1.6 * a - 2.6 * a * a;
+    // leaves knocked loose by a blow, from the wall it struck
+    for (const r of blows) if (r.wall === k) for (let i = 0; i < 9; i++) {
+      const c = (j: number) => hash(r.tick * 3 + i * 17 + j), a = t - r.tick / 60, u = a / SHAKE, ang = 6.28 * c(1), sp = 0.5 + 1.3 * c(2), x = r.x + Math.cos(ang) * sp * a, z = r.y + Math.sin(ang) * sp * a, h = 0.9 + 1.2 * c(3) + 1.6 * a - 2.6 * a * a;
       if (h < 0.05 || r.amp < 0.05) continue;
       const y = B.ground(x, z) + h, sz = 0.3 * (1 - u * u), rot = 5 * a * (c(4) - 0.3) + 6 * c(4), tip = 4 * a + 6 * c(6), cr = Math.cos(rot) * sz, sr = Math.sin(rot) * sz, ct = Math.cos(tip), st = Math.sin(tip), first = M.verts;
       for (let k2 = 0; k2 < 4; k2++) { const p = k2 % 2 - 0.5, q = (k2 >> 1) - 0.5, e = (q * cr + p * sr); M.vert([x + p * cr - q * sr, y + e * ct, z + e * st], [0, 0.8, 0.6], 0.504 + (p + 0.5) * 0.492, 0.504 + (q + 0.5) * 0.492, [0.9, 0.95, 0.8], CARD, 0, 0); }

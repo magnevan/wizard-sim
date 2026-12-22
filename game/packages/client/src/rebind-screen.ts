@@ -24,6 +24,8 @@ export class RebindScreen {
   private drag: { from: string; clone: CapView; target: string | null; id: number } | null = null;
   private scale = 1;
   private onClose: () => void = () => {};
+  /** Which runes the player has; the rest are dimmed and empty, as on the HUD. */
+  private has: (el: Element) => boolean = () => true;
 
   constructor() {
     ensureHudStyle();
@@ -60,8 +62,9 @@ export class RebindScreen {
   get isOpen(): boolean { return this.root.style.display !== 'none'; }
 
   /** Shows the screen; `onClose` runs when it is closed (the menu comes back). */
-  open(onClose: () => void): void {
+  open(onClose: () => void, has: (el: Element) => boolean): void {
     this.onClose = onClose;
+    this.has = has;
     this.root.style.display = 'block';
     this.refresh();
     this.fit();
@@ -93,13 +96,18 @@ export class RebindScreen {
   /** Every cap shows the rune on its key now. */
   private refresh(): void {
     for (const [letter, c] of this.caps) {
-      const el = runeKeys.elementAt(letter) as Element;
-      c.set(el, letter);
-      c.state('');
-      if (el === 'shield' || el === 'sigil') { c.noPool(); c.setFree(''); } else c.pool(5, 5);
+      c.root.classList.remove('from', 'target');
+      this.show(c, runeKeys.elementAt(letter) as Element, letter);
     }
     this.reset.disabled = runeKeys.isDefault();
     this.say(null);
+  }
+
+  /** Rune `el` on cap `c`, with a full pool if you have it. */
+  private show(c: CapView, el: Element, letter: string): void {
+    c.set(el, letter);
+    c.root.classList.toggle('locked', !this.has(el));
+    if (el === 'shield' || el === 'sigil') { c.noPool(); c.setFree(''); } else c.pool(5, 5);
   }
 
   private say(swap: [Element, Element] | null): void {
@@ -110,7 +118,7 @@ export class RebindScreen {
   private down(e: PointerEvent, letter: string): void {
     if (e.button !== 0 || this.drag) return;
     const el = runeKeys.elementAt(letter) as Element, clone = new CapView();
-    clone.set(el, letter);
+    this.show(clone, el, letter);
     clone.root.classList.add('fly');
     clone.root.style.width = '76px'; clone.root.style.height = '72px';
     this.root.append(clone.root);
@@ -139,7 +147,7 @@ export class RebindScreen {
       if (e.clientX >= l && e.clientX <= l + CAP_W * k && e.clientY >= t && e.clientY <= t + CAP_H * k) { over = letter; break; }
     }
     if (over === d.target) return;
-    if (d.target) { const c = this.caps.get(d.target)!; c.root.classList.remove('target'); c.set(runeKeys.elementAt(d.target) as Element, d.target); }
+    if (d.target) { const c = this.caps.get(d.target)!; c.root.classList.remove('target'); this.show(c, runeKeys.elementAt(d.target) as Element, d.target); }
     d.target = over;
     // the letters show the swap too: the dragged rune answers the key it's over, the slid one the dragged rune's key
     d.clone.set(runeKeys.elementAt(d.from) as Element, over ?? d.from);
@@ -149,7 +157,7 @@ export class RebindScreen {
       t.style.setProperty('--dx', `${parseFloat(f.style.left) - parseFloat(t.style.left)}px`);
       t.style.setProperty('--dy', `${parseFloat(f.style.top) - parseFloat(t.style.top)}px`);
       t.classList.add('target');
-      this.caps.get(over)!.set(runeKeys.elementAt(over) as Element, d.from);
+      this.show(this.caps.get(over)!, runeKeys.elementAt(over) as Element, d.from);
     }
     this.say(over ? [runeKeys.elementAt(d.from) as Element, runeKeys.elementAt(over) as Element] : null);
   }
@@ -166,7 +174,7 @@ export class RebindScreen {
     const d = this.drag!;
     this.drag = null;
     d.clone.root.remove();
-    for (const [letter, c] of this.caps) { c.set(runeKeys.elementAt(letter) as Element, letter); c.root.classList.remove('from', 'target'); c.root.style.removeProperty('--dx'); c.root.style.removeProperty('--dy'); }
+    for (const [letter, c] of this.caps) { this.show(c, runeKeys.elementAt(letter) as Element, letter); c.root.classList.remove('from', 'target'); c.root.style.removeProperty('--dx'); c.root.style.removeProperty('--dy'); }
     try { this.root.releasePointerCapture(d.id); } catch { /* already released */ }
     this.say(null);
   }

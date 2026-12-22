@@ -1,6 +1,6 @@
 # Making the opening clear, from the first second to the end of the yard
 
-2026-12-22. The user played the opening and could not tell what the first room is, where to go, who is talking, or why the sergeant attacks. This plan answers that. It was approved the same day from the pictures below ([decision](../decisions/design/2026-12-22-the-opening-made-clear.md)). It changes the court, the way to the yard and the bout in [the first stage](2026-12-21-first-stage.md); the drum's fight and everything after it stay.
+2026-12-22. The user played the opening and could not tell what the first room is, where to go, who is talking, or why the sergeant attacks. This plan answers that. It was approved the same day from the pictures below ([decision](../decisions/design/2026-12-22-the-opening-made-clear.md)). It changes the court, the way to the yard and the whole bout in [the first stage](2026-12-21-first-stage.md); the drum's fight and everything after it stay.
 
 Three rounds of fresh readers went through the script, most of them without knowing the game. The pictures are paintings over game frames: they set the idea, the dressing and the light, and figures keep the game's own look.
 
@@ -17,13 +17,13 @@ Three rounds of fresh readers went through the script, most of them without know
 | Unclear what the room is and why we're there | Nobody speaks until the machine has died | It says *Graduation morning*. A graduate before you lights a lamp with a blade; then it's your turn. Yours bursts, and every light in the court goes out |
 | Unclear where to go | You're sent to a person you haven't met in a place you haven't seen | A young guard fetches you and runs ahead, waits, waves, and comes back for you |
 | Can't see who is talking | One box at the top of the screen for everybody | The words sit over the speaker's head with their name. If they're off the screen, the box points to them |
-| Why is she attacking us | She swings 25 s after your first blade, and her explanation gets cut off | She draws a line. "That line's the gate. I'm the goblin. Keep me off it." You see an old soldier do it first, and she starts only once you've stepped in front of the line |
+| Why is she attacking us | She swings 25 s after your first blade, and her explanation gets cut off | She points to a chalk line. "That line's the gate. I'm the goblin. Keep me off it." You see an old soldier do it first, and she starts once you've stepped in front of the line, or after 20 s if nobody does |
 
 ## The yard's exercise
-She walks slowly for the line, never for you, and swings only when you bar her way. Hop the swing, hit her hard while she leans on the hammer, and she's thrown back. If nobody stops her she taps the line: "Gate's gone." It takes two throws, and every player lands one.
+She walks slowly for the line, never for you, and swings only when you bar her way. Hop the swing, hit her hard while she leans on the hammer, and she's thrown back. If nobody stops her she taps the line: "Gate's gone." It takes at least two throws, and every player lands one. Then the drum breaks loose.
 
 - In a party everybody bars the way together. Players who have done it stop counting, so she goes to whoever hasn't.
-- Somebody who only hits straw is asked once, and she sets off for the line anyway after 20 s. After four taps, or a minute, the day moves on.
+- Somebody who only hits straw is asked once, and she sets off for the line anyway after 20 s. After four taps, or a minute from her first raise, the drum breaks loose anyway.
 - Then the drum breaks loose and tests the same thing for real: get clear, then hit hard.
 
 First numbers, to be tried in grey: line 5 u wide, 11.5 u south of the drum; she starts 10.5 u east and 2 u south of it and walks 14 u at 2.5 u/s; hammer up at 5 u, falls when you're within 1.8 u, over 0.6 s, reaching 4.5 u; opening 2.8 s; throw 4 u back along her own path.

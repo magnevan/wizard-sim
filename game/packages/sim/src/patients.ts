@@ -2,7 +2,7 @@
  * The hurt who come to the freed well (docs/explorations/2026-12-22-flow-after-the-yard.md, "The infirmary: mend"):
  * your first magic is choosing whom to help. Who they are and where they go: patients-roster.ts.
  *
- *   OLD      the yard's old soldier lies on a stretcher by the well from the start, with all the time in the world.
+ *   OLD      the yard's old soldier lies on a stretcher by the well from the start (once the yard is done with him), with all the time in the world.
  *   ARRIVE   with the well on its last knot, 3 and 2 more for each wizard set out for its light, in by the east road, so
  *            that they limp into view while the old soldier is being healed. Most sit down in
  *            a bunch, close enough for one ring; two (three with 3 or more wizards) are SINKING, on opposite sides.
@@ -28,6 +28,7 @@ import { TENTS, mendAtTents, stationOn, tentFace, tentSeat, tentWay } from './te
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { workAdd } from './work';
 import { KIND, MAX_SEATS, type World } from './world';
+import { wellHeld, yardNear } from './yard-gate';
 
 export const PATIENT = {
   /** Their full health is the soldier's; the share they come in with (sinking, and the rest), and the share at which they are mended, and well again. */
@@ -284,7 +285,8 @@ export function tickPatients(w: World): void {
     return;
   }
   workAdd('patients', PATIENTS.length);
-  if (inf.phase[OLD] === PT.away) {
+  // (while the guards' yard still has him, or somebody there to see him go, he isn't here yet)
+  if (inf.phase[OLD] === PT.away && !wellHeld(w) && !(w.drum && yardNear(w))) {
     setPhase(w, OLD, PT.down);
     // a save picked up here: whoever was mended already stands by the well
     if (w.party) for (let k = 0; k < PATIENTS.length; k++) if (w.party.saved[k]) { setPhase(w, k, PT.safe); inf.health[k] = ARCHETYPES[ARCH.patient].hp; }

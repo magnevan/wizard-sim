@@ -145,15 +145,8 @@ const SHOTS = [
   { name: 'line-thrown', q: 'shot=line-thrown&cam=30' },
   { name: 'line-tap', q: 'shot=line-tap&cam=30' },
   { name: 'line-sit', q: 'shot=line-sit&cam=30' },
-  // the sergeant's bout in the guards' yard (--only bout-raise,bout-open,bout-thrust,bout-kneel; -close zoomed in)
-  { name: 'bout-raise', q: 'shot=bout-raise' },
-  { name: 'bout-open', q: 'shot=bout-open' },
-  { name: 'bout-thrust', q: 'shot=bout-thrust' },
-  { name: 'bout-kneel', q: 'shot=bout-kneel' },
-  { name: 'bout-raise-close', q: 'shot=bout-raise&cam=20' },
-  { name: 'bout-open-close', q: 'shot=bout-open&cam=20' },
-  { name: 'bout-thrust-close', q: 'shot=bout-thrust&cam=20' },
-  { name: 'bout-kneel-close', q: 'shot=bout-kneel&cam=20' },
+  // the same in the opening's guards' yard (--only yard-show,yard-beaten,yard-wait,yard-raise,yard-open,yard-thrown,yard-tap,yard-sit; -close zoomed in)
+  ...['show', 'beaten', 'wait', 'raise', 'open', 'thrown', 'tap', 'sit'].flatMap((m) => [{ name: `yard-${m}`, q: `shot=yard-${m}&cam=30` }, { name: `yard-${m}-close`, q: `shot=yard-${m}&cam=14` }]),
   // the drum room's orderly: lit beside a wizard, and dark in the break with the safe circle (--only orderly-lit,orderly-dark)
   { name: 'orderly-lit', q: 'shot=orderly-lit&cam=26' },
   { name: 'orderly-dark', q: 'shot=orderly-dark&cam=26' },
@@ -163,10 +156,8 @@ const SHOTS = [
   { name: 'court-people', q: 'shot=opening-court' },
   { name: 'court-teacher', q: 'shot=opening-teacher&cam=14' },
   { name: 'court-graduates', q: 'shot=opening-graduates&cam=14' },
-  // the drill in the guards' yard, by the main gate (--only yard-bout,yard-loose,yard-bout-close,yard-loose-close,yard-soldiers,yard-soldiers-loose,yard-soldiers-over,yard-bales)
-  { name: 'yard-bout', q: 'shot=opening-bout&cam=30' },
+  // the drill in the guards' yard, by the main gate (--only yard-loose,yard-loose-close,yard-soldiers,yard-soldiers-loose,yard-soldiers-over,yard-bales)
   { name: 'yard-loose', q: 'shot=opening-loose&cam=30' },
-  { name: 'yard-bout-close', q: 'shot=opening-bout&cam=14' },
   { name: 'yard-soldiers', q: 'shot=opening-soldiers&cam=16' },
   { name: 'yard-soldiers-loose', q: 'shot=opening-soldiers-loose&cam=16' },
   { name: 'yard-soldiers-over', q: 'shot=opening-soldiers-over&cam=16' },

@@ -20,7 +20,7 @@ import type { View3D } from './view3d/view3d';
  * `repair`: X pressed at the battery's well (with &at=battery-repair), then `ticks` of nobody moving.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
-export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; bout?: 'raise' | 'open' | 'thrust' | 'kneel'; line?: 'show' | 'beaten' | 'wait' | 'raise' | 'open' | 'thrown' | 'tap' | 'sit'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over'; court?: 'on' | 'dead'; say?: LineKey; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down' }
+export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; line?: 'show' | 'beaten' | 'wait' | 'raise' | 'open' | 'thrown' | 'tap' | 'sit'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over'; court?: 'on' | 'dead'; say?: LineKey; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down' }
 interface ShotCast { spell: string; at: [number, number]; lag?: number }
 
 const SHOTS: Record<string, Shot> = {
@@ -34,12 +34,15 @@ const SHOTS: Record<string, Shot> = {
   'line-thrown': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], line: 'thrown' },
   'line-tap': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], line: 'tap' },
   'line-sit': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], line: 'sit' },
-  // the sergeant's bout in the guards' yard (sim bout.ts), two wizards south of the ring (stageBout places them): her maul up,
-  // the opening after it, a thrust, and on one knee
-  'bout-raise': { room: 'opening', wiz: [[424, 243], [426, 243]], gob: [], bout: 'raise' },
-  'bout-open': { room: 'opening', wiz: [[424, 243], [426, 243]], gob: [], bout: 'open' },
-  'bout-thrust': { room: 'opening', wiz: [[424, 243], [426, 243]], gob: [], bout: 'thrust' },
-  'bout-kneel': { room: 'opening', wiz: [[424, 243], [426, 243]], gob: [], bout: 'kneel' },
+  // the same in the guards' yard of the one world
+  'yard-show': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], line: 'show' },
+  'yard-beaten': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], line: 'beaten' },
+  'yard-wait': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], line: 'wait' },
+  'yard-raise': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], line: 'raise' },
+  'yard-open': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], line: 'open' },
+  'yard-thrown': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], line: 'thrown' },
+  'yard-tap': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], line: 'tap' },
+  'yard-sit': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], line: 'sit' },
   // the drum room's orderly (sim orderly.ts, stageOrderly): lit, a wizard healing beside her and one just got up; dark,
   // with the drum loose and the floor the straw can't reach marked
   'orderly-lit': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], orderly: 'lit' },
@@ -86,8 +89,7 @@ const SHOTS: Record<string, Shot> = {
   'opening-infirmary': { room: 'opening', wiz: [[570, 292], [572, 293]], gob: [], face: 0.25 },
   // the start court and the drill yard set into the one world: the court's bench, and the yard's arrival on its rim
   'opening-start': { room: 'opening', wiz: [[342, 168], [344, 169]], gob: [], face: 0.25 },
-  // the drill in the guards' yard, by the main gate: the sergeant's maul up; the drum loose
-  'opening-bout': { room: 'opening', wiz: [[424, 243], [426, 243]], gob: [], bout: 'raise' },
+  // the drill in the guards' yard, by the main gate: the drum loose
   // the start court's people: with the bench dead and the teacher speaking, beside her, and the graduates before it dies
   'opening-court': { room: 'opening', wiz: [[345, 169], [349, 171]], gob: [], court: 'dead' },
   'opening-teacher': { room: 'opening', wiz: [[339, 165], [341, 168]], gob: [], court: 'dead' },
@@ -99,7 +101,7 @@ const SHOTS: Record<string, Shot> = {
   // somebody speaking (captions.ts): the sergeant's welcome, the old soldier's shout with the drum loose, in view and off it,
   // the wounded guard as the party goes out by the main gate, the infirmary's nurse near, and off the view from its gate
   // (&at=infirmary-free but for the last), and the teacher from across the court
-  'say-sergeant': { room: 'opening', wiz: [[424, 240], [421, 242]], gob: [], say: 'greet2' },
+  'say-sergeant': { room: 'opening', wiz: [[424, 240], [421, 242]], gob: [], say: 'gateLine' },
   'say-soldier': { room: 'opening', wiz: [[428, 238], [431, 240]], gob: [], yard: 'loose', say: 'wontShut' },
   'say-soldier-off': { room: 'opening', wiz: [[412, 235], [414, 238]], gob: [], yard: 'loose', say: 'wontShut' },
   'say-guard-off': { room: 'opening', wiz: [[418, 253], [416, 254]], gob: [], yard: 'over', say: 'wellLight' },
@@ -206,34 +208,9 @@ function hudShot(w: World, gob: [number, number][]): void {
   }
 }
 
-/**
- * The bout's stills: blades in hand, she set walking, then stepped (wizards hopping her swings) until the moment asked
- * for. For the kneel and the thrust the Heavies are marked as landed rather than played.
- */
-function stageBout(world: World, view: View3D, moment: NonNullable<Shot['bout']>): void {
-  const b = world.bodies, s = world.seats, bt = world.bout!, st = bt.state, [cx, cy] = drumAt(world);
-  [[6, 9.5], [1, 8]].forEach(([dx, dy], i) => {
-    b.x[i] = cx + dx; b.y[i] = cy + dy; b.face[i] = 0.75;
-    s.weapon[i] = EL.sigil; s.weaponUses[i] = 30;
-  });
-  st[BS.phase] = BOUT_PHASE.walk;
-  const want = { raise: BOUT_PHASE.raise, open: BOUT_PHASE.open, thrust: BOUT_PHASE.thrust, kneel: BOUT_PHASE.kneel }[moment];
-  const there = () => st[BS.phase] === want && st[BS.t] >= (moment === 'raise' ? st[BS.dur] * 0.8 : moment === 'thrust' ? st[BS.dur] * 0.7 : moment === 'kneel' ? 60 : 30);
-  for (let k = 0; k < 900 && !there(); k++) {
-    if (st[BS.phase] === BOUT_PHASE.open) {
-      if (moment === 'kneel') { bt.seat[0] |= BOUT_SEAT.done; bt.seat[1] |= BOUT_SEAT.done; }
-      if (moment === 'thrust') bt.seat[0] |= BOUT_SEAT.done;
-    }
-    const inputs = Array.from({ length: MAX_SEATS }, (_, i) => {
-      const her = st[BS.her], hop = st[BS.phase] === BOUT_PHASE.swing && st[BS.dur] - st[BS.t] === 9;
-      return { ...NO_INPUT, moveX: k & 1 ? 1 : -1, buttons: hop ? BTN.weapon : 0, aimX: Math.round((b.x[her] - b.x[i]) * 32), aimY: Math.round((b.y[her] - b.y[i]) * 32) };
-    });
-    view.beforeStep(world); step(world, inputs); view.afterStep(world);
-  }
-}
-
 /** The line's stills: played from the show, or from two wizards in front of the line hopping her swings, to the moment asked for. */
 function stageLine(world: World, view: View3D, moment: NonNullable<Shot['line']>): void {
+  if (world.bout!.state[BS.her] < 0) { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); } // the yard wakes
   const b = world.bodies, s = world.seats, bt = world.bout!, st = bt.state, [lx, ly] = lineAt(world), show = moment === 'show' || moment === 'beaten';
   const want = { show: BOUT_PHASE.swing, beaten: BOUT_PHASE.tap, wait: BOUT_PHASE.back, raise: BOUT_PHASE.raise, open: BOUT_PHASE.open, thrown: BOUT_PHASE.thrown, tap: BOUT_PHASE.tap, sit: BOUT_PHASE.kneel }[moment];
   const after = { show: 10, beaten: 30, wait: 130, raise: 70, open: 45, thrown: 14, tap: 30, sit: 60 }[moment];
@@ -349,7 +326,6 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
   for (const [x, y] of shot.ally ?? []) { const i = devSpawnAlly(world, ARCH.soldier, simX(x), simY(y)); if (i >= 0) world.bodies.face[i] = ((shot.face ?? 0.75) + 0.5) % 1; }
   for (const [x, y] of shot.gob) { const i = devSpawnEnemy(world, ARCH.swarmer, simX(x), simY(y)); if (i >= 0) world.bodies.face[i] = ((shot.face ?? 0.75) + 0.5) % 1; }
   view.beforeStep(world);
-  if (shot.bout) stageBout(world, view, shot.bout);
   if (shot.line) {
     stageLine(world, view, shot.line);
     shotStep = () => { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); };

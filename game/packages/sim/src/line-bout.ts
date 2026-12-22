@@ -1,7 +1,7 @@
 /**
  * The sergeant plays the goblin (docs/explorations/2026-12-22-opening-made-clear.md): a chalk line at the foot of the yard's
- * steps is the gate, she walks for it, and only a wizard who bars her way is swung at. It runs in the
- * practice room; the opening has bout.ts, whose state, body and first phases this shares.
+ * steps is the gate, she walks for it, and only a wizard who bars her way is swung at. It runs in the opening's guards'
+ * yard (yard-gate.ts) and in the practice room, on her body and state from bout.ts.
  *
  *   SHOW   (st.show, over the phases below) until a wizard steps in front of the line she and the old soldier show it:
  *          he hops and throws her once, is too slow once, and she taps the line.
@@ -12,24 +12,24 @@
  *   OPEN   she leans on the maul: a Heavy with the plain blade, from any side, throws her back the way she came (THROWN).
  *   RECOVER  she shakes that off. Won after LINE.throws, once everyone who counts has landed one: KNEEL, RISE.
  *   TAP    nobody stopped her: her foot is on the line.
- *   CLEAR  the drum is loose, after a win, LINE.taps taps, or LINE.limit s from her first raise.
+ *   CLEAR  (at her place) the drum is loose, after a win, LINE.taps taps, or LINE.limit s from her first raise.
  *
  * All of it lives in w.bout and her body, and runs inside step(). why: code/2026-12-22-line-bout
  */
 import { ARCH } from './archetypes';
 import type { Blow } from './blows';
 import {
-  BOUT, BOUT_PHASE, BOUT_SEAT, BS, boutCounts, dodged, faceHer, glance, go, layBout, markHops, meet, steady,
+  BOUT, BOUT_PHASE, BOUT_SEAT, BS, boutCounts, dodged, faceHer, glance, go, layHer, markHops, meet, steady,
 } from './bout';
 import { T } from './config';
-import { DID, DRUM_PHASE, DS, breakLoose, drumAt } from './drum';
+import { DID, DRUM_PHASE, DS, breakLoose, drumAt, practiceDrum } from './drum';
 import { EL } from './elements';
 import { len } from './geom';
 import { EV, KIND, MAX_SEATS, type World } from './world';
 
 export const LINE = {
-  /** u from the drum's middle: the line's middle, half its length, and her place. */
-  x: 0, y: 11.5, half: 2.5, startX: 10.5, startY: 2,
+  /** u from the drum's middle: the line's middle, half its length (from wall to wall at the steps' foot), and her place. */
+  x: 0, y: 11.5, half: 5.5, startX: 10.5, startY: 2,
   /** u: the ground in front of the line reaches this far in from it, past its ends, and behind it. */
   deep: 3.5, side: 1, behind: 1.2,
   /** u/s: for the line, and back to her place. */
@@ -56,27 +56,29 @@ export const LINE = {
   sit: 2.4, rise: 0.7,
 } as const;
 
-/** The old soldier in the show, no body: he stands, walks, hops, strikes or lies knocked down. */
-export const BRAM = { stand: 0, walk: 1, hop: 2, strike: 3, down: 4 } as const;
+/** The old soldier, no body: he stands, walks, hops, strikes, lies knocked down, or sits hurt where he fell. */
+export const BRAM = { stand: 0, walk: 1, hop: 2, strike: 3, down: 4, sit: 6 } as const;
 export const BRAM_AT = {
-  /** u up her path from the line that he bars it; from the drum's middle, where he stands once the show is over (her side of the line, a step from the post, so he is out of the wizards' way). */
-  post: 3.2, sideX: 5.2, sideY: 11.2,
+  /** u up her path from the line that he bars it; from the drum's middle, where he stands once the show is over (behind her place, clear of the wizards and of any way she takes, and in front of the wall as the camera sees it). */
+  post: 3.2, sideX: 11.2, sideY: 5.2,
   /** u/s he walks. s before the maul lands that he hops, how long that takes, and u it carries him back; u aside a blow knocks him. */
   walk: 3.5, hopAt: 0.3, hop: 0.35, hopFar: 2, knock: 1.8,
   /** s into the opening that he starts his Heavy, and that it takes to land. */
   strikeAt: 0.9, strike: 0.6,
-  /** s between one showing and the next. */
-  rest: 1.5,
+  /** s between one showing and the next. s he takes to sit up once the drum that knocked him down has stopped. */
+  rest: 1.5, sit: 2,
 } as const;
 
-/** Is this world's exercise the line's? */
-export const lineBout = (w: World): boolean => !!w.bout && w.bout.state[BS.line] === 1;
 /** Are she and the old soldier showing it? */
-export const lineShow = (w: World): boolean => lineBout(w) && w.bout!.state[BS.show] === 1;
+export const lineShow = (w: World): boolean => !!w.bout && w.bout.state[BS.show] === 1;
+/** Is the yard laid out: is the old soldier somewhere in it (w.bout.at)? */
+export const lineLaid = (w: World): boolean => !!w.bout && (practiceDrum(w) || w.drum!.state[DS.laid] === 1);
 
 /** The line's middle. */
 export const lineAt = (w: World): [number, number] => { const [x, y] = drumAt(w); return [x + LINE.x, y + LINE.y]; };
 const startAt = (w: World): [number, number] => { const [x, y] = drumAt(w); return [x + LINE.startX, y + LINE.startY]; };
+/** Is she at her place, and not on her way? */
+export const atPlace = (w: World): boolean => { const [x, y] = startAt(w), her = w.bout!.state[BS.her]; return her >= 0 && len(w.bodies.x[her] - x, w.bodies.y[her] - y) < 0.2; };
 /** The spot `u` up her path from the line's middle. */
 const upPath = (w: World, u: number): [number, number] => {
   const [lx, ly] = lineAt(w), [sx, sy] = startAt(w), d = len(sx - lx, sy - ly);
@@ -86,23 +88,32 @@ const upPath = (w: World, u: number): [number, number] => {
 const postAt = (w: World): [number, number] => upPath(w, BRAM_AT.post);
 const sideAt = (w: World): [number, number] => { const [x, y] = drumAt(w); return [x + BRAM_AT.sideX, y + BRAM_AT.sideY]; };
 
-/** Her body at her place and the old soldier at his, once the drum is laid. */
-export function layLine(w: World): void {
-  layBout(w);
-  const st = w.bout!.state, her = st[BS.her], [x, y] = startAt(w);
-  st[BS.line] = 1;
-  w.bodies.x[her] = x; w.bodies.y[her] = y;
+/** Her body at her place (unless she is `gone` to the battery) and the old soldier at his, once the drum is laid. `over`: the drum was stopped before anyone came. */
+export function layLine(w: World, over = false, gone = false): void {
+  if (!gone) layHer(w, ...startAt(w));
   restart(w);
+  if (!over) return;
+  const at = w.bout!.at, [x, y] = sideAt(w);
+  at[0] = x; at[1] = y;
+  quietLine(w);
+}
+
+/** The exercise over where it stands, for a yard ended early: no blow, target or ring left hanging, and the old soldier sat down where he is. */
+export function quietLine(w: World): void {
+  const st = w.bout!.state;
+  for (const k of [BS.t, BS.dur, BS.rockT, BS.glanceT, BS.show, BS.brief]) st[k] = 0;
+  st[BS.phase] = BOUT_PHASE.clear; st[BS.target] = -1;
+  st[BS.bram] = BRAM.sit; st[BS.bramT] = T(BRAM_AT.sit);
 }
 
 /** From the top: the show. */
 function restart(w: World): void {
   const bt = w.bout!, st = bt.state, [x, y] = postAt(w);
-  for (const k of [BS.thrusted, BS.lit, BS.finished, BS.spar, BS.throws, BS.taps, BS.felled, BS.raised, BS.brief, BS.fresh, BS.bram, BS.bramT]) st[k] = 0;
+  for (const k of [BS.lit, BS.throws, BS.taps, BS.felled, BS.raised, BS.brief, BS.fresh, BS.bram, BS.bramT]) st[k] = 0;
   st[BS.show] = 1; st[BS.target] = -1;
   for (let i = 0; i < MAX_SEATS; i++) bt.seat[i] &= BOUT_SEAT.in;
   bt.at[0] = x; bt.at[1] = y;
-  if (w.talk) w.talk.told.fill(0);
+  if (w.talk && practiceDrum(w)) w.talk.told.fill(0); // (elsewhere it runs once, and others have spoken)
   go(w, BOUT_PHASE.back);
 }
 
@@ -215,10 +226,16 @@ function endShow(w: World): void {
   go(w, BOUT_PHASE.back);
 }
 
+/** She is done, whatever she was at. */
+function clear(w: World): void {
+  const st = w.bout!.state;
+  go(w, BOUT_PHASE.clear);
+  st[BS.target] = -1; st[BS.show] = 0; st[BS.brief] = 0;
+}
+
 /** The drum's turn. */
 function loosen(w: World): void {
-  go(w, BOUT_PHASE.clear);
-  w.bout!.state[BS.target] = -1;
+  clear(w);
   breakLoose(w);
 }
 
@@ -235,10 +252,10 @@ function tickBram(w: World): void {
   const bt = w.bout!, st = bt.state, b = w.bodies, her = st[BS.her], p = st[BS.phase];
   const act = (a: number) => { st[BS.bram] = a; st[BS.bramT] = 0; };
   st[BS.bramT]++;
-  if (w.drum!.state[DS.phase] !== DRUM_PHASE.calm) { // the first arm round knocks him flat; he is up again once it has stopped
-    const stopped = w.drum!.state[DS.phase] === DRUM_PHASE.done;
+  if (w.drum!.state[DS.phase] !== DRUM_PHASE.calm) { // the first arm round knocks him flat; once it has stopped he sits up, hurt, and stays there (in the practice room he gets up to show it again)
+    const stopped = w.drum!.state[DS.phase] === DRUM_PHASE.done, after = practiceDrum(w) ? BRAM.stand : BRAM.sit;
     if (w.drum!.state[DS.phase] === DRUM_PHASE.wild && st[BS.bram] !== BRAM.down) act(BRAM.down);
-    else if (stopped && st[BS.bram] !== BRAM.stand) act(BRAM.stand);
+    else if (stopped && st[BS.bram] !== after) act(after);
     return;
   }
   const dx = bt.at[0] - b.x[her], dy = bt.at[1] - b.y[her], d = len(dx, dy) || 1, ux = dx / d, uy = dy / d;
@@ -270,17 +287,18 @@ const timeUp = (st: Int32Array, early = 0): boolean => st[BS.felled] >= T(LINE.a
 /** The exercise each tick, before the drum's. */
 export function tickLine(w: World): void {
   const bt = w.bout!, st = bt.state, b = w.bodies, her = st[BS.her], loose = w.drum!.state[DS.phase];
+  if (her < 0) return; // she has gone to the battery (battery-guard.ts)
   steady(w);
   tickBram(w);
   if (loose !== DRUM_PHASE.calm) {
-    if (st[BS.phase] !== BOUT_PHASE.clear) { go(w, BOUT_PHASE.clear); st[BS.target] = -1; }
+    if (st[BS.phase] !== BOUT_PHASE.clear) clear(w);
     if (loose !== DRUM_PHASE.still) stepTo(w, ...startAt(w), LINE.back); // she stops with everything else in the stillness
     return;
   }
   if (st[BS.phase] === BOUT_PHASE.clear) restart(w); // calm again
   const show = st[BS.show] === 1;
-  let busy = false, lit = false;
-  for (let i = 0; i < MAX_SEATS; i++) if (boutCounts(w, i)) { busy ||= atLine(w, i); lit ||= w.seats.weapon[i] === EL.sigil; }
+  let here = false, busy = false, lit = false;
+  for (let i = 0; i < MAX_SEATS; i++) if (boutCounts(w, i)) { here = true; busy ||= atLine(w, i); lit ||= w.seats.weapon[i] === EL.sigil; }
   if (busy) { // the clocks stand still while nobody is at it
     if (lit || st[BS.lit]) st[BS.lit]++;
     if (st[BS.felled] || w.drum!.did.some((d) => d & DID.fold)) st[BS.felled]++;
@@ -293,7 +311,8 @@ export function tickLine(w: World): void {
   for (let i = 0; i < MAX_SEATS; i++) if (canBar(w, i) && inFront(w, i)) { front = true; ready ||= w.seats.weapon[i] === EL.sigil; }
   if (show && (front || timeUp(st, LINE.brief))) { endShow(w); return; }
   const over = st[BS.t] >= st[BS.dur], won = !show && st[BS.throws] >= LINE.throws && lineShown(w);
-  const late = !show && (st[BS.taps] >= LINE.taps || st[BS.raised] >= T(LINE.limit));
+  // (never with everybody gone; in the show only when the yard is hurried along, yard-gate.ts)
+  const late = here && ((!show && st[BS.taps] >= LINE.taps) || st[BS.raised] >= T(LINE.limit));
   switch (st[BS.phase]) {
     case BOUT_PHASE.back:
       if (st[BS.brief] > T(LINE.tellEnd)) { // she says why from near enough to be seen, facing the line

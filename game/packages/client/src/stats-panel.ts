@@ -40,7 +40,12 @@ export class StatsPanel extends DebugPanel {
     const flags = h('div', 'tune-flags');
     root.appendChild(flags);
     const game = h('div', 'tune-kv');
-    panelSection('Game', true, root).appendChild(game);
+    const copyLoad = h('button', '', 'Copy last load');
+    copyLoad.title = 'The last load\'s stages, freezes and files, as text';
+    copyLoad.addEventListener('click', () => {
+      void navigator.clipboard?.writeText(this.info().load?.() ?? '').then(() => { copyLoad.textContent = 'Copied'; }, () => { copyLoad.textContent = 'Copy refused by the browser'; });
+    });
+    panelSection('Game', true, root).append(game, copyLoad);
     const meters = h('div', 'tune-meters');
     const ms = panelSection('Meters', true, root);
     const resetM = h('button', '', 'Reset meters');

@@ -1,10 +1,10 @@
 // The practice drum (drum.ts) in its room: calm, loose, wild, the brake and the end, played with real inputs.
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BTN, DA, DID, DRUM, DRUM_PHASE, DS, EL, KIND, MAX_SEATS, T, bindMax, breakLoose, drumAt, freeBindings, hashWorld, restore, snapshot, step, strawPos,
+  ARCH, BTN, DA, DID, DRUM, DRUM_PHASE, DS, EL, KIND, MAX_SEATS, ORDERLY, STRAW_OUT, T, bindMax, breakLoose, drumAt, freeBindings, hashWorld, restore, snapshot, step, strawPos,
   type World,
 } from '../src';
-import { aimDrum, armNear, conjure, drum, foldCalm, goWild, heavy, inputs, pairMid, phase, put, run, stand, strike, sweep } from './drum-play';
+import { aimAt, aimDrum, armNear, conjure, drum, foldCalm, goWild, heavy, inputs, pairMid, phase, put, run, stand, strike, sweep } from './drum-play';
 
 const straws = (w: World) => Array.from({ length: w.bodies.kind.length }, (_, i) => i).filter((i) => w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.hung);
 const radius = (w: World, i: number) => Math.hypot(w.bodies.x[i] - drumAt(w)[0], w.bodies.y[i] - drumAt(w)[1]);
@@ -20,7 +20,7 @@ function round(w: World, seats: number[]): void {
 }
 
 describe('the practice drum, calm', () => {
-  it('hangs eight straw goblins in pairs 3 u apart, turning once in DRUM.calmTurn s, and they are harmless', () => {
+  it('hangs eight straw goblins in pairs side by side, turning once in DRUM.calmTurn s, and they are harmless', () => {
     const w = drum();
     expect(straws(w)).toHaveLength(8);
     const [ax, ay] = strawPos(w, 0, 0), [bx, by] = strawPos(w, 1, 0);
@@ -55,6 +55,24 @@ describe('the practice drum, calm', () => {
     expect(w.drum!.did[0] & DID.fold).toBeTruthy();
   });
 
+  it('a Sweep is forgiving about where you stand, and a Strike still never takes both', () => {
+    const w = drum();
+    conjure(w);
+    const [cx, cy] = drumAt(w), [mx, my] = pairMid(w, armNear(w, 0.25)), a = Math.atan2(my - cy, mx - cx);
+    const s = snapshot(w);
+    /** A blow from `r` u out and `side` u along the ring from the pair's middle: did the arm fold? */
+    const folds = (buttons: number, r: number, side: number): boolean => {
+      restore(w, s);
+      stand(w, 0, Math.hypot(r, side), (a + Math.atan2(side, r)) / (2 * Math.PI));
+      const aim = pairMid(w, armNear(w, a / (2 * Math.PI)));
+      for (let t = 0; t < 40; t++) step(w, inputs({ 0: { ...(t < 2 ? { buttons } : {}), ...aimAt(w, 0, ...aim) } }));
+      return w.drum!.foldT.some((t) => t > 0);
+    };
+    // across 2.25 u of ground from just outside the ring, where the blade alone takes under 1.5
+    for (const side of [-0.9, -0.45, 0, 0.45, 0.9, 1.35]) expect(folds(BTN.area, 7, side), `side ${side}`).toBe(true);
+    for (let r = STRAW_OUT + 0.05; r < 8.6; r += 0.25) for (let side = -1.6; side <= 1.6; side += 0.2) expect(folds(BTN.force, r, side)).toBe(false);
+  });
+
   it('a single goblin swings back up, and a folded arm stays down for calmFold s', () => {
     const w = drum();
     conjure(w);
@@ -66,30 +84,19 @@ describe('the practice drum, calm', () => {
     expect(straws(w)).toHaveLength(8);
     foldCalm(w, 0);
     expect(straws(w)).toHaveLength(6);
-    // the grey trigger: it breaks loose a beat after that last fold, with every arm whole again
-    run(w, T(DRUM.looseAfter));
-    expect(phase(w)).toBe(DRUM_PHASE.still);
+    // breaking loose brings every arm back whole
+    breakLoose(w);
+    run(w, 1);
     expect(straws(w)).toHaveLength(8);
   });
 
-  it('rings off a Heavy while calm, and breaks loose DRUM.waitLoose s after every blade is lit even with no arm folded', () => {
+  it('rings off a Heavy while calm, and only the sergeant breaks it loose', () => {
     const w = drum();
     conjure(w);
     atBrass(w, [0]);
     heavy(w);
     expect(st(w)[DS.cracks]).toBe(0);
-    run(w, T(DRUM.waitLoose) - st(w)[DS.blades] - 2);
     expect(phase(w)).toBe(DRUM_PHASE.calm);
-    run(w, T(DRUM.looseAfter) + 4);
-    expect(phase(w)).toBe(DRUM_PHASE.still);
-  });
-
-  it('breaks loose on time though a friend never conjures a blade, and lets them light one with the rest', () => {
-    const w = drum(2);
-    conjure(w, [0]);
-    run(w, T(DRUM.waitLoose) - st(w)[DS.blades] + T(DRUM.looseAfter) + 4);
-    expect(phase(w)).toBe(DRUM_PHASE.still);
-    expect(Array.from(w.seats.bindHeld.slice(0, 2))).toEqual([0, 0]);
   });
 });
 
@@ -135,14 +142,16 @@ describe('the practice drum, loose', () => {
     expect(w.bodies.hp[1]).toBe(w.bodies.maxHp[1]);
   });
 
-  it('a wizard felled by the straw gets up after a moment, whole', () => {
+  it('a wizard felled by the straw lies a moment (the orderly gets them up: orderly.test.ts)', () => {
     const w = drum();
     goWild(w);
     w.bodies.hp[0] = 1;
     let fainted = false;
     for (let t = 0; t < 200 && !fainted; t++) { stand(w, 0, DRUM.ring, 0.25); step(w, inputs({})); fainted = w.bodies.down[0] > 0; }
     expect(fainted).toBe(true);
-    expect(w.bodies.hp[0]).toBe(w.bodies.maxHp[0]);
+    run(w, T(DRUM.faint));
+    expect(w.bodies.down[0]).toBe(0);
+    expect(w.bodies.hp[0]).toBe(w.bodies.maxHp[0] * ORDERLY.raise);
   });
 
   it('the gap between arms lets a well timed walk through, not every walk; a folded arm lets more', () => {
@@ -154,8 +163,8 @@ describe('the practice drum, loose', () => {
       let n = 0;
       for (let off = 0; off < period; off++) {
         restore(w, s);
-        if (fold) w.drum!.foldT[armNear(w, 0.13)] = 600;
         for (let t = 0; t < off; t++) { stand(w, 0, 9); step(w, inputs({})); }
+        if (fold) w.drum!.foldT[armNear(w, 0.13)] = 600; // the arm about to cross the walk
         stand(w, 0, 8.4);
         const hp = w.bodies.hp[0];
         for (let t = 0; t < 120 && w.bodies.y[0] > cy + 4; t++) step(w, inputs({ 0: { moveY: -127 } }));
@@ -229,6 +238,25 @@ describe('the brass', () => {
     // and each burst leaves it faster, with a shorter warning
     expect(w.drum!.arm[DA.period]).toBeCloseTo(DRUM.wildTurn * DRUM.speedUp, 9);
     expect(w.drum!.arm[DA.shudderDur]).toBeCloseTo(DRUM.shudder - DRUM.shudderStep, 9);
+  });
+
+  it('a hop pressed at any moment of the shudder answers the burst, and standing there does not', () => {
+    const out = (wait: number, before = false): number => {
+      const w = drum();
+      goWild(w);
+      stand(w, 0, DRUM.core + 1);
+      heavy(w, [0], 0);
+      for (let t = 0; t < 120 && !st(w)[DS.shudder]; t++) step(w, inputs({ 0: aimDrum(w, 0) }));
+      const left = st(w)[DS.shudder];
+      expect(left).toBeGreaterThan(0);
+      if (before) w.seats.hopCd[0] = 3; // a hop's gap still running from before
+      for (let t = 0; t <= left && !st(w)[DS.bursts]; t++) step(w, inputs({ 0: { ...aimDrum(w, 0), buttons: t === wait ? BTN.weapon : 0 } }));
+      expect(st(w)[DS.bursts]).toBe(1);
+      return w.drum!.shoveT[0];
+    };
+    expect(out(-1)).toBeGreaterThan(0);
+    for (const s of [0.2, 0.3, 0.4, 0.6, 0.8]) { expect(out(T(s))).toBe(0); expect(out(T(s), true)).toBe(0); }
+    expect(out(0, true)).toBe(0);
   });
 
   it('a hop clears the burst from where a Heavy is landed, and leaves you inside the ring', () => {

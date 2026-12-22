@@ -41,7 +41,8 @@ import { buildGround, cliffScree, type Scree, cloudify, groundFields, footGrass,
 import { advanceWeather, WIND_TIME } from './weather';
 import { BAKED_ONLY, CACHE_GLSL, CACHE_U, splitBaked } from './ground-cache';
 import { tag } from '../census';
-import { runAll } from '../slices';
+import { runAll, type Step } from '../slices';
+import { loadTiming } from '../load-timing';
 
 export type Inst = { p: string; /** a building placed as a range piece: its length, storeys and roof (world/building/range.ts) */ range?: { length?: number; storeys?: number; roof?: 'flat' | 'hip' | 'gable' | 'shed' }; style?: string; mat?: string; inset?: number; x: number; y: number; x2?: number; y2?: number; h: number; low?: number; rot: number; len?: number; v?: string; dx?: number; dy?: number; n?: number; src?: string; e?: [number, number]; o?: string; ox?: number; oy?: number;
   /** a fall's lip (fall.curtain): its line in u, the lower water on the right */
@@ -283,10 +284,12 @@ function cliffLedges(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial 
 /** Load the fitted models once (skip it for pure greybox). */
 export async function loadKitArt(): Promise<void> {
   const out: Record<string, THREE.Object3D> = {};
+  let came = 0;
   const models = GIVEN ? GIVEN.models.flatMap((n) => (!ART[n] && GIVEN!.urls[`meshy/kit/${n}.glb`] ? [[`${n}.glb`, GIVEN!.urls[`meshy/kit/${n}.glb`]]] : [])) : Object.entries(artUrls);
   await Promise.all(models.map(([p, url]) => new GLTFLoader().loadAsync(url).then((g) => {
     g.scene.traverse((c) => { if ((c as THREE.Mesh).isMesh) c.castShadow = c.receiveShadow = true; });
     out[p.split('/').pop()!.replace('.glb', '')] = g.scene;
+    loadTiming.count(++came, models.length, 'models', `got ${p.split('/').pop()}`);
   })));
   for (const [n, skip] of Object.entries(GROUND_SLAB)) if (out[n]) dropGroundSlab(out[n], skip);
   ART = GIVEN ? { ...ART, ...out } : out;
@@ -346,6 +349,7 @@ const NATURAL: Record<string, 'sand' | 'earth' | 'arena' | 'basin'> = { sand: 's
 const JOINT = mat(0x6a584a);   // a kerb piece under its blocks (a click target only)
 const TEX: Record<string, THREE.MeshStandardMaterial> = {}, RAW: Record<string, THREE.Texture> = {};
 async function loadTextures() {
+  let came = 0;
   const texs = GIVEN ? GIVEN.textures.flatMap((n) => (!TEX[n] && GIVEN!.urls[`textures/${n}.png`] ? [[`${n}.png`, GIVEN!.urls[`textures/${n}.png`]]] : [])) : Object.entries(texUrls);
   await Promise.all(texs.map(([p, url]) => {
     const name = p.split('/').pop()!.replace('.png', ''), packed = !optOn('ktx2') ? undefined : GIVEN ? GIVEN.urls[`textures/${name}.ktx2`] : ktx2Urls[`../../../../content/generated/textures/${name}.ktx2`];
@@ -354,7 +358,7 @@ async function loadTextures() {
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
       TEX[name] = triplanar(t, TILE[name] ?? 4, FLOW[name], true, MACRO[name] ?? 0, STONE_MATS.indexOf(name), VARY.has(name), NATURAL[name]); RAW[name] = t;
       if (TONE[name]) TEX[name].color.setHex(TONE[name]);
-    }).catch(() => undefined);
+    }).catch(() => undefined).then(() => loadTiming.count(++came, texs.length, 'textures', `got ${name}`));
   }));
   // a style of old paving (stone-styles.ts) draws its gaps with a tile the kit has, under its own stones
   for (const [m, S] of Object.entries(STONE_STYLES)) if (!TEX[m] && RAW[S.ground]) TEX[m] = triplanar(RAW[S.ground], TILE[S.ground] ?? 3, undefined, true, 0, STONE_MATS.indexOf(m));
@@ -2651,7 +2655,7 @@ export function buildKit(data: KitData): THREE.Group { return runAll(buildKitSte
  * so the game can build a scene in slices (slices.ts runSliced). The steps share this file's scene state (JOINTS,
  * WALL_FEET...), so only one build runs at a time. why: code/2026-12-21-sliced-scene-build
  */
-export function* buildKitSteps(data: KitData): Generator<void, THREE.Group> {
+export function* buildKitSteps(data: KitData): Generator<Step | void, THREE.Group> {
   BUILD_NO++;
   const root = new THREE.Group();
   noteBridgeTails(data.instances); WALL_FEET.length = 0; SIDE_CLIMBERS.length = 0; RUN_SOIL = null; RUN_PAVED = null;
@@ -2663,7 +2667,7 @@ export function* buildKitSteps(data: KitData): Generator<void, THREE.Group> {
   FALL_LIPS.push(...fallLipsOf(data.instances));
   setDecal(data.instances.find((i) => isDecal(i.p)));
   buildGround(data.floors, data.instances, kitPiece, buildingBlocks(data));   // the lawn's ground map: worn paths, long grass, contact shade (kit-ground.ts)
-  yield;
+  yield { text: 'cliffs' };
   // the cliff faces whose foot is on the lawn, not in the water: their rock sinks deeper (CLIFF_FOOT.sink)
   DRY_CLIFFS.clear();
   CLIFF_STOPS.clear(); cliffStops(data.instances.filter((it) => it.p === 'cliff.face' && it.pts && it.low != null) as (Inst & { pts: number[][]; low: number })[]).forEach((stop, it) => CLIFF_STOPS.set(it, stop));
@@ -2683,7 +2687,7 @@ export function* buildKitSteps(data: KitData): Generator<void, THREE.Group> {
   // a lawn's lip over a cliff: the turf rolled over onto a band of earth, with tufts hanging over it (kit-lip.ts), drawn
   // as part of its lawn's floor mesh (no mesh of its own)
   const tLip = performance.now(), tops = lipPlan(data), lip = cliffLips(tops.runs, tops.ok, tops.clear);
-  yield;
+  yield { text: 'floors' };
   const waters = data.floors.filter((f) => f.mat === 'water');
   for (const f of data.floors) if (f.mat === 'deck') { const q = quay(f, waters.filter((w) => w.h < f.h), bottom); if (q) root.add(tag(q, 'walls')); }
   const shapeOf = ([outer, ...holes]: number[][][]) => {
@@ -2708,7 +2712,7 @@ export function* buildKitSteps(data: KitData): Generator<void, THREE.Group> {
     if (!(f.mat === 'deck' && waters.length)) for (const p of f.polys) { const sd = sides(p, yOf(f.h), bottom, VARY.has(f.mat), rock); if (sd) root.add(tag(sd, 'ground')); }
     floorMesh(f, f.polys.map(shapeOf), f.polys.flatMap((_, pi) => lip.geos.get(`${data.floors.indexOf(f)}:${pi}`) ?? []));
   }
-  yield;
+  yield { text: 'water and walls' };
   data.floors.forEach((f, fi) => f.mat === 'water' && f.polys.forEach(([outer, ...holes], pi) => {
     const sd = sides([outer, ...holes], yOf(f.h), bottom); if (sd) root.add(tag(sd, 'water'));
     const m = floorMesh(f, [shapeOf([outer, ...holes])]);
@@ -2734,7 +2738,7 @@ export function* buildKitSteps(data: KitData): Generator<void, THREE.Group> {
   const mason = masonryRuns(data.instances.filter((it) => isMasonry(it) && !RAMP_CORNERS.has(it)) as WallSeg[], yOf, ALONG_RAMP, (x, y) => HEAD_ENDS.get(jkey(x, y)) ?? null, dress.of);
   const masonry = mason.group;
   root.add(tag(masonry, 'walls'));
-  yield;
+  yield { text: 'steps' };
   // climbers up the long walls over soil, each from a root at the wall's foot (foliage.ts climb)
   const climbers = new THREE.Group(); climbers.name = 'climbers';
   for (const c of mason.climb) if (dress.soil(c.at[0] * M + c.out[0] * 1.2, c.at[1] * M + c.out[1] * 1.2, c.low)) climbers.add(climberAt(c, c.low));
@@ -2749,7 +2753,7 @@ export function* buildKitSteps(data: KitData): Generator<void, THREE.Group> {
     return plainStone(riser ? 'riser' : 'tread', upper ? PAVE_TINT[upper] : undefined, basin);
   });
   setStepFeet(steps.userData.feet);   // grass lapping their foot where it meets a lawn (marginGrass, below)
-  yield;
+  yield { text: 'kerbs and paths' };
   if (steps.children.length) root.add(...steps.children);
   // the straight flights take the runs' tint by the same rule
   FLIGHT_UPPER.clear();
@@ -2771,10 +2775,10 @@ export function* buildKitSteps(data: KitData): Generator<void, THREE.Group> {
   if (glyphs) root.add(tag(glyphs, 'glyphs'));
   // the walls' railings, each run whole (after the ramps' rails are found: RAIL_POSTS, UNDER_RAMP)
   for (const m of wallRails(data.instances)) { root.add(tag(m, 'walls')); solids.push(m); }
-  yield;
+  yield { text: 'the set pieces' };
   for (let i = 0; i < data.instances.length; i++) {
     const it = data.instances[i];
-    yield;   // (a piece can be a whole grown bed or a building: the build's longest stretch, so a slice may end after any)
+    yield { done: i, total: data.instances.length, unit: 'pieces', text: it.p };   // (a piece can be a whole grown bed or a building: the build's longest stretch, so a slice may end after any)
     const g = piece(it);
     if (!g) continue;
     if (it.scale && it.scale !== 1) g.scale.multiplyScalar(it.scale);
@@ -2788,7 +2792,7 @@ export function* buildKitSteps(data: KitData): Generator<void, THREE.Group> {
   for (const { c, low } of SIDE_CLIMBERS) climbers.add(climberAt(c, low));
   if (climbers.children.length) root.add(tag(climbers, 'foliage'));
   // where things stand on the floor: a soft film round their foot, and the lawn lapping it (kit-contact.ts)
-  yield;
+  yield { text: 'where things stand on the floor' };
   const tFeet = performance.now();
   const feet = [...standing.flatMap(([it, g]) => feetOf(g, it.h, `${it.p}|${it.scale ?? 1}`)), ...WALL_FEET];
   const film = contactFilm(feet);
@@ -2810,15 +2814,15 @@ export function* buildKitSteps(data: KitData): Generator<void, THREE.Group> {
     }
   }
   VINE_NOTES = hangVines(root, solids);   // vines hung clear of their walls, from a root on the top
-  yield;
+  yield { text: 'lawn edges' };
   for (const f of FINDINGS) console.warn(`[kit] ${f.code}: ${f.msg}`);
   console.info(`[kit-vines] ${VINE_NOTES.pier} left out over piers, ${VINE_NOTES.clear} too far out, hung in ${VINE_NOTES.ms} ms`);
   setMasonryFeet(WALL_FEET.map((f) => f.pts.map(([x, y]): [number, number] => [x * M, y * M])));   // (no grass card rooted in a plinth)
   const margin = marginGrass(); if (margin) root.add(margin);   // raised grass at the lawn's edges (kit-ground.ts)
-  yield;
+  yield { text: 'grass and building stone' };
   if (GROUND_U.grOn.value) root.add(footGrass());   // and round walkers' feet (filled each frame by setGrassPushers)
   inBuildingStone(root);   // blind arches, bridges and cheeks: re-laid in the walls' stone
-  yield;
+  yield { text: 'cloud shadows' };
   cloudify(root);   // cloud shadows drifting over everything lit
   return root;
 }

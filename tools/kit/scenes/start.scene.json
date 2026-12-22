@@ -59,7 +59,7 @@
     {"kind": "marker", "id": "start-2", "at": [11.8, 15], "name": "seat 2's start"},
     {"kind": "marker", "id": "start-3", "at": [14.2, 15], "name": "seat 3's start"},
     {"kind": "marker", "id": "bench", "at": [18.4, 8.8], "name": "the lantern bench: the lanterns burst here"},
-    {"kind": "marker", "id": "postings", "at": [7.2, 6.8], "name": "the postings: the teacher stands here"},
+    {"kind": "marker", "id": "postings", "at": [7.2, 6.8], "name": "the postings board"},
     {"kind": "marker", "id": "gate-yard", "at": [1.5, 26], "name": "the way out: onto the north road and the yard"},
     {"kind": "vignette", "id": "court-lamp-0", "piece": "vignette.lamp", "at": [5.2, 12.6], "front": "S"},
     {"kind": "marker", "id": "court-lamp-0", "at": [5.2, 12.6], "name": "a court lamp: goes out when the lanterns burst"},

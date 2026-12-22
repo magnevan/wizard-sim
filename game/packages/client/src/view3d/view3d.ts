@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, lineBout, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, type World, wellFree, stationOn, markerOf, silence, silenceClock, SILENCE, EV } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, lineLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, type World, wellFree, stationOn, markerOf, silence, silenceClock, SILENCE, EV } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -26,11 +26,11 @@ import { RoadView } from './road';
 import { syncRoadOut } from './road-out';
 import { DrumView } from './drum';
 import { FlameView } from './flame';
-import { BoutView, boutBodyFx, gateBodyFx, loadGate } from './bout';
+import { BoutView, GateShield, boutBodyFx, gateBodyFx, loadGate } from './bout';
 import { LineView } from './line-bout';
 import { loadYard } from './yard-models';
 import { OrderlyView } from './orderly';
-import { TeachView } from './teaching';
+import { CourtLook, TeachView } from './teaching';
 import { BatteryView } from './battery';
 import { PatientsView, oldSoldierHere, patientBodyFx } from './patients';
 import { wayfarerBodyFx, wayfarerSeat } from './wayside';
@@ -85,8 +85,6 @@ function glowTex(): THREE.CanvasTexture {
 const WIZ_H = 2.7;
 
 const SNAP_X = new THREE.Vector3(), SNAP_Y = new THREE.Vector3(), SNAP_Z = new THREE.Vector3(), SNAP_T = new THREE.Vector3();
-/** The yard's old soldier, once he lies by the well. */
-const OLD_SOLDIER = 'old-soldier';
 
 /** Scenes whose own lights are only made with the first frame drawn (drum.ts, orderly.ts), so floors compiled before it would compile twice. */
 const LATE_LIGHTS = new Set(['drum']);
@@ -102,6 +100,7 @@ export class View3D implements GameView {
   private readonly lookout = new Lookout();
   /** The camera's lead north at the battery's turrets. */
   private readonly batteryLead = new BatteryLead();
+  private readonly courtLook = new CourtLook();
   readonly sun: THREE.DirectionalLight;
   readonly fader: Fader = new Fader([]);
   readonly bodies: Bodies3D;
@@ -114,6 +113,7 @@ export class View3D implements GameView {
   /** The ward line's heaps, made the first time a flame world is drawn (view3d/flame.ts). */
   private flame: FlameView | null = null;
   private bout: BoutView | null = null;
+  private gateShield: GateShield | null = null;
   /** The line she walks for and the old soldier, in the practice room (view3d/line-bout.ts). */
   private line: LineView | null = null;
   private orderly: OrderlyView | null = null;
@@ -531,9 +531,9 @@ export class View3D implements GameView {
       for (const p of spots) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
       const look = this.lookout.frame(w.def, (x0 + x1) / 2, (y0 + y1) / 2, dt, this.camera.viewH);
       this.camera.pull = look.pull;
-      // and led north at the battery's turrets (battery-lead.ts)
+      // and led north at the battery's turrets (battery-lead.ts), and toward graduation's lanterns (teaching.ts)
       const north = this.batteryLead.frame(w.def, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH);
-      this.camera.follow([{ x: look.x, y: look.y - north }], dt);
+      this.camera.follow([{ x: look.x, y: look.y - north - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt) }], dt);
     }
     prof.end();
     const ground = (x: number, y: number, out = new THREE.Vector3()) => {
@@ -629,16 +629,18 @@ export class View3D implements GameView {
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard
       if (w.drum) loadYard();
       loadGate(w);
+      if (w.battery) this.gateShield ??= new GateShield(this.scene);
+      this.gateShield?.sync(w, (i) => this.drawnAt(w, i, alpha), ground, now / 1000);
       if (w.drum && yardNear(w)) {
         (this.drum ??= new DrumView(this.scene)).sync(w, alpha, now, ground);
         (this.bout ??= new BoutView(this.scene)).sync(w, alpha, ground);
-        if (lineBout(w)) (this.line ??= new LineView(this.scene)).sync(w, alpha, ground); else this.line?.hide();
+        if (lineLaid(w)) (this.line ??= new LineView(this.scene)).sync(w, alpha, ground, oldSoldierHere(w)); else this.line?.hide();
         (this.orderly ??= new OrderlyView(this.scene)).sync(w, now, ground);
       } else { this.drum?.hide(); this.bout?.hide(); this.line?.hide(); this.orderly?.hide(); }
       this.batteryView.sync(w, ground, this.kit, this.camera.target);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
     }
     if (this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.folk.sync(w.def, this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));
-    this.folk.update(now / 1000, this.camera.target, this.camera.viewH, folkBeat(w), wellFree(w), this.hush(w, now / 1000, ground), oldSoldierHere(w) ? OLD_SOLDIER : undefined, !!w.inf && stationOn(w, 0), (who) => {
+    this.folk.update(now / 1000, this.camera.target, this.camera.viewH, folkBeat(w), wellFree(w), this.hush(w, now / 1000, ground), undefined, !!w.inf && stationOn(w, 0), (who) => {
       const said = w.talk ? speakingFor(w, who) : -1, at = said >= 0 ? speakerAt(w, who, said) : undefined, i = at ? nearestSeat(w, at[0], at[1]) : -1;
       return i >= 0 ? { x: sceneX(b.x[i]), z: sceneZ(b.y[i]) } : undefined;
     });

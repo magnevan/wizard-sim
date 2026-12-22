@@ -143,15 +143,17 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [The drill in the one world is a wrapper round the opening's mode, and its pieces are the practice drum's](code/2026-12-22-drill-in-the-one-world.md)
 - 2026-12-22 · [The drum room's orderly is no body, and the Sweep's slack is a mode hook](code/2026-12-22-drum-orderly.md)
 - 2026-12-22 · [The grey flame room burns passive bodies that only Fire touches](code/2026-12-22-flame-grey.md)
+- 2026-12-22 · [The gate's people answer an archer, with no new state](code/2026-12-22-gate-answers-archers.md)
 - 2026-12-22 · [The returning glass is one growing wall, placed by the repair's clock](code/2026-12-22-glass-returns.md)
 - 2026-12-22 · [The well's knots all stand on the camera's side, two of them on the thick arms in front](code/2026-12-22-knots-you-can-see.md)
 - 2026-12-22 · [The lawn ambush is its own state beside the battery's fight, and starts just off screen](code/2026-12-22-lawn-ambush.md)
-- 2026-12-22 · [The sergeant's walk for the line is its own machine on the bout's state, in the practice room only](code/2026-12-22-line-bout.md)
+- 2026-12-22 · [The sergeant's walk for the line is its own machine on her body and state](code/2026-12-22-line-bout.md)
+- 2026-12-22 · [The opening's yard runs the exercise at the line, and the old bout is gone](code/2026-12-22-line-in-the-opening.md)
 - 2026-12-22 · [A spoken line comes from a speaker with a place, heard only near them](code/2026-12-22-lines-come-from-speakers.md)
 - 2026-12-22 · [The hurt at the well are ally bodies whose state is kept by name, not by body](code/2026-12-22-patients-in-the-sim.md)
 - 2026-12-22 · [Rally is one module, and its state sits in the mode's own pool](code/2026-12-22-rally-shared.md)
 - 2026-12-22 · [The gate's people are allies with a post; the sergeant is moved by hand](code/2026-12-22-sergeant-at-the-gate.md)
-- 2026-12-22 · [The sergeant is a body the bout moves itself, with its own state beside the drum's](code/2026-12-22-sergeant-bout.md)
+- 2026-12-22 · [The sergeant is a body the bout moves itself, with its own state beside the drum's](code/2026-12-22-sergeant-bout.md) · *superseded by [The opening's yard runs the exercise at the line, and the old bout is gone](code/2026-12-22-line-in-the-opening.md)*
 - 2026-12-22 · [The teaching court's beat is sim state, and its lamps go out by being covered](code/2026-12-22-teaching-court.md)
 - 2026-12-21 · [Arcane's casts: one charge rule, the dispel, the Opening](code/2026-12-21-arcane-casts.md)
 - 2026-12-21 · [Arcane in devices and gear: the dormant glyph, Siphon, the Prism, Arcane weapons and guards](code/2026-12-21-arcane-gear.md)
@@ -398,6 +400,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Tools, checks and tests
 
 - 2026-12-22 · [An agent's playtest owns the page's clock](code/2026-12-22-playtest-clock.md)
+- 2026-12-22 · [The Tune panel's reach is written by hand and checked by a probe](code/2026-12-22-tune-panel-reach.md)
 - 2026-12-21 · [Pins stay out of git; agents read a synced snapshot](code/2026-12-21-pins-out-of-git.md)
 - 2026-12-21 · [Generated files are kept as-is in a merge and rebuilt by one command](code/2026-12-21-regen-after-merge.md)
 - 2026-12-21 · [The warm render server drops the old page before a reload and survives a crashed page](code/2026-12-21-warm-render-reload.md)

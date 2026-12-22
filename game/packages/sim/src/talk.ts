@@ -10,13 +10,13 @@
 import { siteOf } from './battery';
 import { sergeantCame, sergeantSpeaks } from './battery-guard';
 import { BSTEP } from './battery-waves';
-import { BOUT_PHASE, BOUT_SEAT, BS, atStand, faceHer, onFloor } from './bout';
+import { BOUT_PHASE, BOUT_SEAT, BS, faceHer, onFloor } from './bout';
 import { glassJamAt } from './battery-glass';
 import { T } from './config';
-import { DID, DRUM, DRUM_PHASE, DS, STRAW_OUT, drumAt, drumOver } from './drum';
+import { DRUM, DRUM_PHASE, DS, STRAW_OUT, drumAt, drumOver } from './drum';
 import { len } from './geom';
 import { IS, wellFree } from './infirmary';
-import { LINE, atLine, lineBout, lineShow } from './line-bout';
+import { LINE, atLine, atPlace, lineLaid, lineShow } from './line-bout';
 import { LINES, lineId, linePlace, type Line, type LineKey } from './lines';
 import type { Mode } from './mode';
 import { PATIENT, PT, isSinking } from './patients';
@@ -32,6 +32,8 @@ export const TALK = {
   queue: 6,
   /** s of quiet between two lines. */
   gap: 0.3,
+  /** s the sergeant lets somebody else finish before she says why she is coming. */
+  hold: 5,
   /** s after the drum stops before anyone speaks. */
   quiet: 3,
   /** s before the old soldier calls again, while someone stays outside the arms. */
@@ -92,6 +94,12 @@ function unsay(w: World, key: LineKey): void {
   for (let k = q + TALK.queue - 1; k >= q; k--) if (tk.queue[k] === id + 1) drop(tk, p, k);
 }
 
+/** Is line `key` still waiting its turn? */
+function waiting(w: World, key: LineKey): boolean {
+  const id = lineId(key), q = PLACE_OF[id] * TALK.queue;
+  return w.talk!.queue.subarray(q, q + TALK.queue).includes(id + 1);
+}
+
 /** Is nothing being said or waiting where line `key` belongs? */
 function quietFor(w: World, key: LineKey): boolean {
   const tk = w.talk!, p = PLACE_OF[lineId(key)];
@@ -100,10 +108,10 @@ function quietFor(w: World, key: LineKey): boolean {
 
 /** Is the sergeant's maul on the move? Nobody should be reading then. */
 function hushed(w: World): boolean {
-  // a sleeping yard's bout stands where it was left: nobody is there to watch the maul
-  if (!w.bout || drumOver(w) || w.drum!.state[DS.slept]) return false;
-  const p = w.bout.state[BS.phase];
-  return p === BOUT_PHASE.swing || p === BOUT_PHASE.thrust || p === BOUT_PHASE.lift;
+  // a sleeping yard's exercise stands where it was left: nobody is there to watch the maul
+  // (nor is it meant for anyone while she and the old soldier show it)
+  if (!w.bout || drumOver(w) || w.drum!.state[DS.slept] || lineShow(w)) return false;
+  return w.bout.state[BS.phase] === BOUT_PHASE.swing;
 }
 
 /** The line being said at place p (a number in PLACES), or undefined. */
@@ -175,11 +183,11 @@ export function tickTalk(w: World): void {
   faceListener(w);
 }
 
-/** The sergeant turns to the nearest wizard while she speaks, unless the bout has her busy. The others who speak turn as they are drawn. */
+/** The sergeant turns to the nearest wizard while she speaks, unless the exercise has her busy. The others who speak turn as they are drawn. */
 function faceListener(w: World): void {
   if (speakingFor(w, 'sergeant') < 0 || lineShow(w)) return; // (in the show she speaks to the old soldier)
   const ph = w.bout!.state[BS.phase], at = speakerAt(w, 'sergeant');
-  if (!at || (ph !== BOUT_PHASE.wait && !(ph === BOUT_PHASE.clear && atStand(w)))) return;
+  if (!at || (ph !== BOUT_PHASE.wait && !(ph === BOUT_PHASE.clear && atPlace(w)))) return;
   const i = nearestSeat(w, at[0], at[1]);
   if (i >= 0) faceHer(w, w.bodies.x[i], w.bodies.y[i]);
 }
@@ -198,44 +206,17 @@ function greetAt(w: World, marker: string, key: LineKey, r: number = TALK.near):
   if (m && someoneNear(w, m.x, m.y, r)) say(w, key, 3);
 }
 
-/** What the yard says, from where the drill has got to. */
-function tellYard(w: World): void {
-  const d = w.drum!, st = d.state, phase = st[DS.phase];
-  if (!st[DS.laid]) return;
-  if (phase === DRUM_PHASE.done) {
-    // only after a stop someone played (endDrum and a later start jump past this window)
-    if (st[DS.entered] && st[DS.t] >= T(TALK.quiet) && st[DS.t] < T(DRUM.replay)) {
-      say(w, 'choked', 30); say(w, 'mend', 30); say(w, 'mostly', 30); say(w, 'thatsUs', 30);
-    }
-    return;
-  }
-  let here = false, outside = false, struck = false, folded = false;
-  const [cx, cy] = drumAt(w);
-  for (let i = 0; i < MAX_SEATS; i++) {
-    struck ||= !!(d.did[i] & DID.strike); folded ||= !!(d.did[i] & DID.fold);
-    if (!w.seats.active[i] || !onFloor(w, i)) continue;
-    here = true;
-    outside ||= len(w.bodies.x[i] - cx, w.bodies.y[i] - cy) > STRAW_OUT;
-  }
-  const bt = w.bout!.state[BS.phase];
-  if (phase === DRUM_PHASE.calm) {
-    if (bt === BOUT_PHASE.wait) {
-      if (here) { say(w, 'greet', 8); say(w, 'greet2', 15); }
-      if (folded) unsay(w, 'both');
-      else if (struck) say(w, 'both', 6, { first: true }); // the hint is for the straw in front of you now
-    } else {
-      unsay(w, 'greet'); unsay(w, 'greet2'); unsay(w, 'both'); // past, once she has raised her maul
-      say(w, 'hitBack', 4); say(w, 'notUs', 12);
-      if (bt === BOUT_PHASE.raise) say(w, 'dontWalk', 3, { first: true });
-      if (bt === BOUT_PHASE.kneel) say(w, 'better', 4);
-    }
-  } else if (phase === DRUM_PHASE.wild && (outside || !w.talk!.told[lineId('wontShut')])) {
-    say(w, 'wontShut', 4, { again: TALK.again });
-  }
+/** What the yard says once its drum has stopped: only after a stop someone played (endDrum and a later start jump past this window). */
+function tellAfter(w: World): void {
+  const st = w.drum!.state;
+  if (!st[DS.entered] || st[DS.t] < T(TALK.quiet) || st[DS.t] >= T(DRUM.replay)) return;
+  say(w, 'choked', 30); say(w, 'mend', 30); say(w, 'mostly', 30); say(w, 'thatsUs', 30);
 }
 
-/** What is said while the sergeant plays the goblin (line-bout.ts), each on the tick its moment starts. */
-function tellLine(w: World): void {
+/** What the yard says while the sergeant plays the goblin (line-bout.ts), each on the tick its moment starts, and while the drum is loose. */
+function tellYard(w: World): void {
+  if (!lineLaid(w) || w.drum!.state[DS.slept]) return;
+  if (w.drum!.state[DS.phase] === DRUM_PHASE.done) { tellAfter(w); return; }
   const st = w.bout!.state, d = w.drum!.state, now = st[BS.t] === 0, p = st[BS.phase];
   if (d[DS.phase] === DRUM_PHASE.wild) {
     const [cx, cy] = drumAt(w);
@@ -248,7 +229,11 @@ function tellLine(w: World): void {
     if (now && p === BOUT_PHASE.tap) say(w, 'goneBram', 1, { again: 1 });
     return;
   }
-  if (st[BS.brief] === T(LINE.brief)) { unsay(w, 'goneBram'); say(w, 'gateLine', 1, { first: true }); }
+  if (st[BS.brief] === T(LINE.brief)) {
+    unsay(w, 'goneBram'); say(w, 'gateLine', TALK.hold, { first: true });
+    // a friend is still speaking: her time to say why runs from when she begins
+    if (waiting(w, 'gateLine')) st[BS.brief]++;
+  }
   if (!now) return;
   if (p === BOUT_PHASE.raise && st[BS.fresh]) say(w, 'whenFalls', 1, { again: 1, first: true });
   if (p === BOUT_PHASE.open) {
@@ -273,9 +258,9 @@ function tellGuard(w: World): void {
 
 /** The road down: the sergeant's word at the main gate and, once the yard is over, the guard there, the nurse at the infirmary's, the guard past it. */
 function tellRoad(w: World): void {
-  // said to whoever goes out by the main gate, whatever they did in the yard; once that is over, called after them sooner
+  // called after whoever goes on down the road, whatever they did in the yard: with its drill still to do, only once they are past its steps, as the way in is by the main gate too
   const over = !!w.drum && w.drum.state[DS.phase] === DRUM_PHASE.done;
-  if (w.battery && !sergeantCame(w)) greetAt(w, 'court--gate-battery', 'horn', over ? TALK.call : TALK.near);
+  if (w.battery && !sergeantCame(w)) greetAt(w, over ? 'court--gate-battery' : 'road-thorns-0-2', 'horn', over ? TALK.call : TALK.near);
   if (over) greetAt(w, 'court--gate-battery', 'wellLight');
   if (w.inf && !wellFree(w)) greetAt(w, 'infirmary--gate-court', 'thorns');
   // two ways to help, said as the well comes free, unless both tents have their light by then
@@ -304,7 +289,7 @@ export function withTalk(m: Mode): Mode {
   return {
     ...m,
     state: (w, opts) => { m.state?.(w, opts); w.talk = newTalk(); },
-    director: (w) => { m.director(w); if (lineBout(w)) tellLine(w); else if (w.drum) tellYard(w); tellRoad(w); tellBattery(w); tickTalk(w); },
+    director: (w) => { m.director(w); tellYard(w); tellRoad(w); tellBattery(w); tickTalk(w); },
     pools: (w) => [...(m.pools?.(w) ?? []), w.talk!],
   };
 }

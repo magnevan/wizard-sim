@@ -72,18 +72,15 @@ const FOLK: Record<string, Person[]> = {
 };
 // the one world has the infirmary's scene set into it, its pieces named `infirmary.<src>` (tools/kit/compose.py)
 FOLK.opening = FOLK.infirmary.map((p) => ({ ...p, at: `infirmary.${p.at}` }));
-// the guards' yard's three soldiers, by the wall across from the orderly and well off the drum's ring: the young one at his
-// sword cut by the weapon rack (as near the wall as his swing clears it), the old one teaching him, the one with his arm
-// in a sling watching from the bench. At the edge of her walk (BOUT.keepR) the sergeant can brush past them
+// two of the guards' yard's soldiers, by the wall across from the orderly, well off the drum's ring and north of the
+// sergeant's place: the young one at his sword cut by the weapon rack (as near the wall as his swing clears it), the one
+// with his arm in a sling watching from the bench. The old one is in her exercise with her (line-bout.ts)
 FOLK.opening.push(
   { slug: 'sling-soldier', at: 'guards-bench-3', who: 'slingSoldier', move: 'sit', up: 0.1,
     loose: { move: 'tense', up: 0 }, over: { move: 'tense', up: 0, turn: -0.7 } },
-  { slug: 'young-soldier', at: 'guards-rack-1', move: 'practise', along: 2, side: -3.6, turn: 0.9, rest: 1.3,
-    loose: { move: 'scared', along: 0.9, side: -4.2, turn: 0.3, rest: 0 },
+  { slug: 'young-soldier', at: 'guards-rack-1', move: 'practise', along: 2, side: 0, turn: 0.9, rest: 1.3,
+    loose: { move: 'scared', along: 1.1, side: -0.6, turn: 0.3, rest: 0 },
     over: { at: 'guards-bench-3', move: 'rest', along: 0.4, side: 0.55, up: 0.1, turn: 0, rest: 0, props: [] } },
-  { slug: 'old-soldier', at: 'guards-rack-1', who: 'oldSoldier', move: 'teach', turn: 1.7, from: 1,
-    loose: { move: 'hurt', turn: 0.5 },
-    over: { at: 'guards-bench-3', move: 'rest', up: 0.1, turn: 0 } },
 );
 
 /** How far from what the camera looks at people are drawn, in heights of the view (Camera3D.viewH): past the screen's corners, and their shadows. */

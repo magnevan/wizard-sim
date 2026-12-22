@@ -5,7 +5,7 @@
  * The room → mode table is the scenario registry's stand-in until rooms say their mode themselves (the campaign's
  * chapters will).
  */
-import { atGate, guardMinds, guardPost, newGuard } from './battery-guard';
+import { atGate, guardMinds, guardPost, newGuard, shieldStops } from './battery-guard';
 import { BODY, CAMPAIGN, CASTING, PERKS, RUNES, WELL } from './config';
 import { len } from './geom';
 import { markerOf } from './room';
@@ -153,7 +153,7 @@ const YARD_MODE: Mode = {
 /**
  * The practice drum (drum.ts) and the sergeant playing the goblin (line-bout.ts): the opening's rules (Sigil's weapon
  * casts only) on the practice ground, played through the show, her walks for the line, wild and stopped, then over again.
- * The opening has bout.ts's instead (withDrill). why: code/2026-12-22-line-bout
+ * The opening has the same in its guards' yard (withDrill). why: code/2026-12-22-line-bout
  */
 const DRUM_MODE: Mode = {
   id: 'drum',
@@ -308,6 +308,7 @@ const OPENING_MODE: Mode = {
   },
   sheltered: atRest,
   spares: atGate,
+  blocks: shieldStops,
   // a defence's pool is Fire only, filling as fast as the well still gives; your own are the party's
   runeMax: (w, i, id) => (w.battery && w.battery.drive[i] >= 0 ? (id === EL.fire ? RUNES.max.fire : 0) : w.party!.pools[id - 1]),
   regen: (w, i) => (w.battery && i >= 0 && i < MAX_SEATS && w.battery.drive[i] >= 0 ? RUNES.regen * w.battery.flow[0] : undefined),

@@ -126,6 +126,10 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
       return 0;
     }
   }
+  if (o.frontal && !o.heal && (o.dirX || o.dirY) && w.mode.blocks?.(w, t, o.dirX, o.dirY)) {
+    if (w.clock[0] % 20 === 0 || (o.statusScale ?? 1) >= 1) w.events.push({ tick, kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' }); // a channel hits every tick
+    return 0;
+  }
   const srcSeat = src >= 0 && src < MAX_SEATS ? src : -1, tSeat = t < MAX_SEATS ? t : -1;
   // A guard (guards.ts): Clear lets allies' beams through harmlessly; a raised Prism stops them from the front. Resistances below.
   const guard = tSeat >= 0 ? s.guard[tSeat] : 0;

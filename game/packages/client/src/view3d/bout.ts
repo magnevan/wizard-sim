@@ -1,15 +1,15 @@
 /**
- * The sergeant's bout (sim bout.ts): she is a body with her own model (bodies.ts), and boutBodyFx poses her from her
+ * The sergeant at her exercise (sim line-bout.ts; the line and the old soldier are view3d/line-bout.ts): she is a body with her own model (bodies.ts), and boutBodyFx poses her from her
  * phase; BoutView adds what has to read from the game camera:
  *   - the swing's reach on the ground, filling while the maul is up and flashing as it swings
- *   - a thrust's line, filling until it goes, brighter once a hop beats it
  *   - the opening: a gold ring where the maul's head lies
  *   - a ring as a Heavy rocks her, a short grey one as a blow glances off
  * All of it is read from w.bout, so a rollback needs nothing undone.
  */
 import * as THREE from 'three';
-import { ARCH, BOUT, BOUT_PHASE, BS, GATE_HOLD, GP, GS, T, comradeOf, comrades, hopNow, sergeantAtGate, type World } from '@wizard-sim/sim';
+import { ARCH, BOUT, BOUT_PHASE, BS, GATE_HOLD, GP, GS, POST, T, atGate, comradeOf, comrades, sergeantAtGate, shieldAgainst, type World } from '@wizard-sim/sim';
 import { SWORD, model } from '../art/model-pose';
+import { tag } from '../census';
 import type { BodyFx } from './fx/infusion';
 
 const REACH_COL = 0xff5a2a, OPEN_COL = 0xffd23a;
@@ -17,10 +17,9 @@ const REACH_COL = 0xff5a2a, OPEN_COL = 0xffd23a;
 const HEAD = 1.9;
 /**
  * Clip times (s) of her moves, as sergeant_moves.py keys them. The smash: the maul is up, sways there, falls, is on the
- * ground, and she leans on it. The thrust: drawn back, held, out, and back on her shoulder. The kneel: down.
+ * ground, and she leans on it. The kneel: down.
  */
 const SMASH = { up: 0.5, fall: 1.1, hit: 1.7, lean: 1.95, end: 3.3 };
-const THRUST = { drawn: 0.35, go: 0.5, out: 0.65, end: 1.7 };
 const KNEEL = { down: 0.5, end: 2.5 }, ROCK_S = 0.5;
 /** How fast she sways with the maul up, and breathes leaning on it, against the clip's own time. */
 const SWAY = 0.3, BREATHE = 0.5;
@@ -62,22 +61,15 @@ export function boutBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   const bt = w.bout;
   if (!bt || bt.state[BS.her] !== i || w.bodies.arch[i] !== ARCH.sergeant) return null;
   const st = bt.state, p = st[BS.phase], t = (st[BS.t] + alpha) / 60, dur = Math.max(1, st[BS.dur]) / 60, u = Math.min(1, t / dur);
-  // a Heavy rocks her: in the opening, and as she slides back from it (line-bout.ts)
+  // a Heavy rocks her: in the opening, and as she slides back from it
   if (st[BS.rockT] > 0 && (p === BOUT_PHASE.open || p === BOUT_PHASE.thrown)) return play('rock', ROCK_S * (1 - (st[BS.rockT] - alpha) / T(BOUT.rock)));
   switch (p) {
-    case BOUT_PHASE.raise: case BOUT_PHASE.lift:
-      return maulUp(t);
+    case BOUT_PHASE.raise: return maulUp(t);
     case BOUT_PHASE.swing: return maulFalls(u);
     case BOUT_PHASE.open: {
       const lean = SMASH.hit + t;
       return play('smash', lean < SMASH.lean ? lean : round(SMASH.lean, SMASH.end, (lean - SMASH.lean) * BREATHE));
     }
-    case BOUT_PHASE.thrust: {
-      const jab = t - (dur - BOUT.jab); // the draw is squeezed as her thrusts quicken
-      return play('thrust', jab > 0 ? THRUST.go + (THRUST.out - THRUST.go) * (jab / BOUT.jab) : Math.min(THRUST.go, (t / Math.min(THRUST.drawn, dur - BOUT.jab)) * THRUST.drawn));
-    }
-    case BOUT_PHASE.recover: if (st[BS.line]) break; // no thrust to draw back from
-      return play('thrust', THRUST.out + (THRUST.end - THRUST.out) * u);
     case BOUT_PHASE.kneel: return play('kneel', Math.min(KNEEL.end, t));
     case BOUT_PHASE.rise: return play('kneel', KNEEL.down * (1 - u));
   }
@@ -90,8 +82,6 @@ export class BoutView {
   private parent: THREE.Object3D;
   private edge: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   private fill: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
-  private line: THREE.Group;
-  private lineFill: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private open: THREE.Group;
   private pulse: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
 
@@ -104,14 +94,10 @@ export class BoutView {
     };
     this.edge = flat(new THREE.RingGeometry(BOUT.reach - 0.14, BOUT.reach, 72), REACH_COL, 0.9, 0.07);
     this.fill = flat(new THREE.CircleGeometry(BOUT.reach, 72), REACH_COL, 0.25, 0.05);
-    const L = BOUT.thrustReach, W = BOUT.thrustHalf * 2;
-    this.line = new THREE.Group();
-    this.lineFill = flat(new THREE.PlaneGeometry(L, W).translate(L / 2, 0, 0), REACH_COL, 0.5, 0.08);
-    this.line.add(flat(new THREE.PlaneGeometry(L, W).translate(L / 2, 0, 0), REACH_COL, 0.2, 0.06), this.lineFill);
     this.open = new THREE.Group();
     this.open.add(flat(new THREE.RingGeometry(0.7, 0.95, 40), OPEN_COL, 1, 0.09), flat(new THREE.CircleGeometry(0.7, 40), OPEN_COL, 0.35, 0.08));
     this.pulse = flat(new THREE.RingGeometry(0.85, 1, 48), 0xffffff, 1, 0.3);
-    this.group.add(this.edge, this.fill, this.line, this.open, this.pulse);
+    this.group.add(this.edge, this.fill, this.open, this.pulse);
     this.parent = parent;
   }
 
@@ -134,13 +120,6 @@ export class BoutView {
     this.fill.scale.setScalar(swing ? 1 : Math.max(0.01, u));
     this.fill.material.opacity = swing ? 0.6 : 0.22;
 
-    this.line.visible = p === BOUT_PHASE.thrust;
-    if (this.line.visible) {
-      this.line.rotation.y = -Math.atan2(bt.aim[1], bt.aim[0]); // sim y is scene z
-      this.lineFill.scale.x = Math.max(0.01, u);
-      this.lineFill.material.opacity = hopNow(w) ? 0.85 : 0.4;
-    }
-
     this.open.visible = p === BOUT_PHASE.open;
     if (this.open.visible) {
       this.open.position.set(Math.cos(face) * HEAD, 0, Math.sin(face) * HEAD);
@@ -154,5 +133,59 @@ export class BoutView {
       this.pulse.material.color.setHex(rock > 0 ? 0xffffff : 0x8a8a8a);
       this.pulse.material.opacity = rock > 0 ? rock : glance;
     }
+  }
+}
+
+/** The kite shield's outline, u: flat across the top, coming to a point below. */
+function kite(w: number, h: number): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-w / 2, h * 0.4);
+  s.quadraticCurveTo(0, h * 0.52, w / 2, h * 0.4);
+  s.quadraticCurveTo(w * 0.46, -h * 0.12, 0, -h / 2);
+  s.quadraticCurveTo(-w * 0.46, -h * 0.12, -w / 2, h * 0.4);
+  return s;
+}
+/** Where the shield hangs at rest and where it is held up: u ahead of him, to his left, over the ground, and turned (rad) from the way he faces. */
+const REST = { ahead: 0.1, left: 0.62, up: 1.25, turn: -1.35 }, UP = { ahead: 0.85, left: 0.15, up: 1.85, turn: 0 };
+
+/**
+ * The gate guard's shield: on his arm at his side, raised in front of him while an archer is shooting at the gate's
+ * people (sim battery-guard.ts shieldAgainst). His model has none of its own.
+ */
+export class GateShield {
+  private readonly group = new THREE.Group();
+  private raised = 0;
+  private last = 0;
+
+  constructor(private readonly parent: THREE.Object3D) {
+    const gilt = new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: 0.4, metalness: 0.75 });
+    const blue = new THREE.MeshStandardMaterial({ color: 0x24498f, roughness: 0.55, metalness: 0.2 });
+    const hide = new THREE.MeshStandardMaterial({ color: 0x5a3a26, roughness: 0.85 });
+    const slab = (s: THREE.Shape, depth: number, mat: THREE.Material, z: number) => {
+      const m = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1 }), mat);
+      m.position.z = z; m.castShadow = true;
+      return m;
+    };
+    const boss = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), gilt);
+    boss.position.set(0, 0.08, 0.14); boss.scale.z = 0.6;
+    // leather behind, a gilt rim, the academy's blue on the face
+    this.group.add(slab(kite(1.0, 1.38), 0.03, hide, -0.06), slab(kite(1.15, 1.55), 0.07, gilt, 0), slab(kite(0.95, 1.32), 0.04, blue, 0.07), boss);
+    tag(this.group, 'bodies');
+  }
+
+  /** `at` gives where body i is drawn (sim u), `ground` the scene point of the ground there, `now` in seconds. */
+  sync(w: World, at: (i: number) => [number, number], ground: (x: number, y: number) => THREE.Vector3, now: number): void {
+    const i = w.battery ? w.battery.post.indexOf(POST.guard) : -1;
+    if (i < 0 || !atGate(w, i) || w.bodies.down[i] > 0) { this.group.removeFromParent(); this.raised = 0; return; }
+    if (!this.group.parent) this.parent.add(this.group);
+    const dt = Math.min(0.1, Math.max(0, now - this.last));
+    this.last = now;
+    this.raised += ((shieldAgainst(w, i) >= 0 ? 1 : 0) - this.raised) * (1 - Math.exp(-dt * 12));
+    const k = this.raised, mix = (a: number, b: number) => a + (b - a) * k;
+    const f = w.bodies.face[i] * Math.PI * 2, fx = Math.cos(f), fy = Math.sin(f), ahead = mix(REST.ahead, UP.ahead), left = mix(REST.left, UP.left);
+    const [x, y] = at(i), p = ground(x + fx * ahead + fy * left, y + fy * ahead - fx * left);
+    this.group.position.set(p.x, p.y + mix(REST.up, UP.up), p.z);
+    // its face (local +z) turns with him: sim y is scene z
+    this.group.rotation.y = Math.PI / 2 - f - mix(REST.turn, UP.turn);
   }
 }

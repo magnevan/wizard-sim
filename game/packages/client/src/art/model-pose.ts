@@ -312,7 +312,8 @@ const LOWER = /^(Hips|(Left|Right)(UpLeg|Leg|Foot|ToeBase))\./;
 export interface Seat { on: { value: number }; main: { value: THREE.Vector3 }; trim: { value: THREE.Vector3 } }
 interface Soft { node: THREE.Object3D; axis: THREE.Object3D; k: number; rest: THREE.Quaternion; restPos: THREE.Vector3; firm: string[] }
 /** A held prop that falls when its holder dies: its carrier, the carrier's own local matrix, and its shape (carrier space). */
-interface Drop { node: THREE.Object3D; rest: THREE.Matrix4; box: THREE.Box3; slide: boolean }
+interface Drop { node: THREE.Object3D; rest: THREE.Matrix4; box: THREE.Box3; slide: boolean;
+  /** Where a guard shed in a fall lies (the body's frame), until it is lifted back (liftGuard). */ lay?: THREE.Matrix4 }
 /**
  * A prop by name: its carrier, and in the carrier's frame its far end along its main axis (a soft prop's: the weapon's
  * tip, where its particles run to) and the middle of its shape (a guard's).
@@ -609,7 +610,9 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   inst.infuse.value = p.infuse ?? 0;
   for (const o of inst.hideOnSteam) o.visible = inst.infuse.value !== MAT_STEAM;
   // a held prop lets go early in the death and falls beside the body (dropProps): where it was when it let go
-  const fall = dying(p) && inst.drops.length ? Math.min(DROP_AT, p.t) : -1;
+  // (in a knockdown only a strapped guard does: he keeps hold of the rest, and it is lifted back as he gets up)
+  const shed = p.knock !== undefined && inst.drops.some((d) => d.slide && d.node.visible);
+  const fall = (dying(p) || shed) && inst.drops.length ? Math.min(DROP_AT, p.t) : -1;
   if (fall >= 0) {
     play(inst, [[clipName, 1, fall]]);
     place(inst, m, p);
@@ -640,8 +643,10 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   if (inst.soft.length) softProps(inst, p.face, p.grip ?? (inst.soft[0].firm.includes(clipName) ? 1 : 0), p.aim, p.slide, p.haft, p.arc);
   blendPose(inst, key, p, 1, looping);
   placeGuard(inst, p.guardUp ?? 0, sling, p.guardTime);
-  if (fall >= 0) dropProps(inst, p.t - fall);
-  else if (p.knock !== undefined || p.move === 'rise') floorProps(inst);
+  if (fall >= 0) dropProps(inst, p.t - fall, shed);
+  else if (p.move !== 'rise') for (const d of inst.drops) d.lay = undefined;
+  if (p.move === 'rise') liftGuard(inst, ease(Math.min(1, Math.max(0, (p.t - GUARD_LIFT[0]) / (GUARD_LIFT[1] - GUARD_LIFT[0])))));
+  if (p.knock !== undefined || p.move === 'rise') floorProps(inst);
 }
 
 /** Plays exactly these clips, each at its weight and time (update(0) applies them). */
@@ -689,11 +694,11 @@ const m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), dp = new THREE.Vector3
  * game moves the body), it falls under gravity and tips over to lie flat on the ground, its long side level, the
  * lowest point of its shape on the ground. Worked out from the clip time alone, so any frame can be drawn.
  */
-function dropProps(inst: Inst, dt: number): void {
+function dropProps(inst: Inst, dt: number, guardsOnly = false): void {
   inst.root.updateMatrixWorld(true);
   for (const d of inst.drops) {
     const from = DROP_FROM.get(d);
-    if (!from) continue;
+    if (!from || (guardsOnly && !d.slide)) continue;
     from.decompose(dp, dq, ds);
     // the long side, in the body's frame: laid level (kept as it is if it already points straight up or down)
     const size = d.box.getSize(v1), long = size.x >= size.y && size.x >= size.z ? v2.set(1, 0, 0) : size.y >= size.z ? v2.set(0, 1, 0) : v2.set(0, 0, 1);
@@ -714,13 +719,30 @@ function dropProps(inst: Inst, dt: number): void {
     }
     dq.slerp(land, ease(Math.min(1, dt / (T * 0.9))));
     // body frame -> the carrier's parent's frame
-    m1.compose(dp, dq, ds).premultiply(inst.root.matrixWorld);
+    m1.compose(dp, dq, ds);
+    if (d.slide) (d.lay ??= new THREE.Matrix4()).copy(m1);
+    m1.premultiply(inst.root.matrixWorld);
     m2.copy(d.node.parent!.matrixWorld).invert().multiply(m1);
     m2.decompose(d.node.position, d.node.quaternion, d.node.scale);
     d.node.updateMatrixWorld(true);
   }
 }
 
+/** The stretch of the get-up (clip s) over which a guard shed in the fall comes back up to its carried place. */
+const GUARD_LIFT = [0.35, 1.0] as const;
+/** A guard shed in a knockdown, on its way back: from where it lay (k 0) to where placeGuard carries it (1). */
+function liftGuard(inst: Inst, k: number): void {
+  for (const d of inst.drops) {
+    if (!d.lay || !d.node.visible) continue;
+    if (k >= 1) { d.lay = undefined; continue; }
+    d.node.updateWorldMatrix(true, false);
+    m2.copy(inst.root.matrixWorld).invert().multiply(d.node.matrixWorld).decompose(v1, qa, v2);
+    d.lay.decompose(dp, dq, ds);
+    m1.compose(dp.lerp(v1, k), dq.slerp(qa, k), ds).premultiply(inst.root.matrixWorld);
+    m2.copy(d.node.parent!.matrixWorld).invert().multiply(m1).decompose(d.node.position, d.node.quaternion, d.node.scale);
+    d.node.updateMatrixWorld(true);
+  }
+}
 /** The lowest corner of a prop's box as it stands, in the body's frame. */
 function lowestOf(inst: Inst, d: Drop): number {
   d.node.updateWorldMatrix(true, false);

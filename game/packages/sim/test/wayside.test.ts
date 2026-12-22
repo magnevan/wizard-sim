@@ -1,7 +1,8 @@
 // The hurt on the road up (wayside.ts): when they are there, healing them, their line, and what holds for a wizard who
 // passes by or walks away, one who joins late, and a rollback.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { KIND, LINES, MAX_SEATS, NO_INPUT, PATIENT, T, setOff, WAY, WAYSIDE, BTN, EL, createWorld, hashWorld, infirmaryWell, loadRoom, quantize, restore, savedPatients, snapshot, step, wayfarerOf, wellSince, hears, spokenIn, lineId, type PlayerInput, type World } from '../src';
+import { KIND, LINES, MAX_SEATS, NO_INPUT, PATIENT, T, setOff, WAY, WAYSIDE, BTN, EL, createWorld, hashWorld, infirmaryWell, loadRoom, quantize, restore, savedPatients, snapshot, step, wayfarerOf, wellSince, hears, spokenIn, lineId, OLD, type PlayerInput, type World } from '../src';
+import { lateWayside } from '../src/wayside';
 import { terrainNear } from '../src/terrain';
 
 const NONE: PlayerInput[] = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
@@ -66,6 +67,20 @@ describe('the hurt on the road up', () => {
     beam(two, 2, 3, 5);
     run(two, T(1));
     expect(said(two, 'pairThanks')).toBe(true);
+  });
+
+  it('remember which wizard has healed one of the hurt, and nothing else healed counts', () => {
+    const w = by(0, 2), healed = (who: number) => {
+      w.events.length = 0;
+      w.events.push({ tick: w.clock[0], kind: 'heal', who, src: 1, x: 0, y: 0, amount: 1 });
+      lateWayside(w);
+      return [...w.inf!.hasHealed.slice(0, 2)];
+    };
+    w.inf!.slot[OLD] = 60;
+    expect(healed(61)).toEqual([0, 0]);
+    expect(healed(60)).toEqual([0, 1]);
+    w.inf!.hasHealed[1] = 0;
+    expect(healed(slot(w, 0))).toEqual([0, 1]);
   });
 
   it('their thanks, and the nurse by the well, are heard only near them', () => {

@@ -10,6 +10,7 @@ topic: The opening and the battery
 - From the well you see its light cross the paving first. It runs slowly enough that a party walking up between the lotuses sees the wall itself go by.
 - Three raiders (four for three or four wizards) were at the stores by the west gate. They see the way closing and bolt along the glass and over the bridge, the way you are about to go. They hurt nobody unless hit, or followed all the way to where they stop.
 - The glass is a real wall again: it stops goblins and their arrows, and lets your side through.
+- Its top is level on each storey. Where the ground steps up it runs into the face of the wall, and starts again on top. (First built with the top sloping up to the higher stretch; Magne, 2026-12-22: it "looks weird".)
 - After the brute the field is empty for about ten seconds. The lotuses gutter and the well coughs three times, worse each time, before it starts to fail. Until now it failed in the middle of a fight and read as one more thing going wrong.
 - The quiet after the fight, when nobody stays down, ends as the glass starts. It used to last for the rest of the map.
 

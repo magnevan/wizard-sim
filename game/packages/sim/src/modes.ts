@@ -5,6 +5,7 @@
  * The room → mode table is the scenario registry's stand-in until rooms say their mode themselves (the campaign's
  * chapters will).
  */
+import { atGate, guardMinds, guardPost, newGuard } from './battery-guard';
 import { BODY, CAMPAIGN, CASTING, PERKS, RUNES, WELL } from './config';
 import { len } from './geom';
 import { markerOf } from './room';
@@ -14,7 +15,7 @@ import { tickWaves } from './waves';
 import { survivePress, tickSurvive } from './survive';
 import { atan2Turns } from './trig';
 import { BATTERY, batteryPress, driveButtons, driveSpray, driveTarget, driving, hasBattery, siteOf } from './battery';
-import { BATTERY_CHECKPOINTS, BWAVES, batteryReached, batteryStandoff, atRest, holdSpot, laneTarget, repairPress, tickBatteryWaves } from './battery-waves';
+import { BATTERY_CHECKPOINTS, BWAVES, batteryReached, batteryStandoff, footStandoff, atRest, holdSpot, laneTarget, repairPress, tickBatteryWaves } from './battery-waves';
 import { raidLoot, raidRun } from './battery-glass';
 import { ARCH, ARCHETYPES, ATTACK } from './archetypes';
 import { courtLeaveTo } from './court';
@@ -30,6 +31,7 @@ import {
   INFIRMARY_CHECKPOINTS, atInfirmary, forgetBody, hasInfirmary, inInfirmary, infirmaryLeaveTo, infirmaryReached, lateInfirmary, newInfirmary, tickInfirmary,
 } from './infirmary';
 import { isPatient, patientDown, patientPost, patientStruck, tickPatients } from './patients';
+import { tickWayside, wayfarerOf, wayfarerPost, wayfarerStays, wayfarerStruck } from './wayside';
 import { ambushAt, hasAmbush, inAmbush, newAmbush, tickAmbush } from './ambush';
 import { ROUTE, grantEverything, grantRoute } from './route';
 import { YARD_CHECKPOINTS, lateYard, newYard, sparRest, sparStandoff, sparTarget, tickYard, yardReached } from './yard';
@@ -91,14 +93,15 @@ const LANES: EnemyRules = {
     return t >= 0 && siteOf(w.def).lotus ? atan2Turns(b.y[t] - b.y[i], b.x[t] - b.x[i]) : 0.25;
   },
   target: laneTarget,
-  standoff: (w, i, t) => (driving(w, t) ? batteryStandoff(w, i, t) : undefined),
+  standoff: (w, i, t) => (driving(w, t) ? batteryStandoff(w, i, t) : footStandoff(w, i, t)),
   shotRange: () => BWAVES.archerStandoff + 1.5,
 };
 
 const newBattery = (): Battery => ({
   drive: new Int8Array(MAX_SEATS).fill(-1), homeX: new Float64Array(MAX_SEATS), homeY: new Float64Array(MAX_SEATS),
   lane: new Int8Array(MAX_BODIES).fill(-1), flow: new Float64Array([1]), wellT: new Int32Array(3),
-  outT: new Int32Array(1), lieT: new Int32Array(MAX_SEATS), raid: new Uint8Array(MAX_BODIES), ...newRally(),
+  outT: new Int32Array(1), lieT: new Int32Array(MAX_SEATS), raid: new Uint8Array(MAX_BODIES),
+  post: new Uint8Array(MAX_BODIES), guard: newGuard(), ...newRally(),
 });
 
 /** The battery: drive a defence from its possession circle, the well that feeds them (battery.ts, battery-waves.ts). */
@@ -120,7 +123,7 @@ const BATTERY_MODE: Mode = {
   regen: (w, i) => (i < 0 || i >= MAX_SEATS ? undefined : w.battery!.drive[i] >= 0 ? RUNES.regen * w.battery!.flow[0] : CAMPAIGN.regen),
   wizardHp: () => BODY.wizardHp * CAMPAIGN.hardy,
   pools: (w) => [w.battery!],
-  onSpawn: (w, i) => { w.battery!.lane[i] = -1; w.battery!.raid[i] = 0; }, // no lane until the battery sends it at a defence
+  onSpawn: (w, i) => { w.battery!.lane[i] = -1; w.battery!.raid[i] = w.battery!.post[i] = 0; }, // no lane until the battery sends it at a defence
   checkpoints: BATTERY_CHECKPOINTS,
   reached: batteryReached,
 };
@@ -272,6 +275,9 @@ const OPENING_MODE: Mode = {
     // the raiders by the west gate: at the crates, then running (battery-glass.ts)
     holdAt: (w, i) => raidLoot(w, i) ?? LANES.holdAt!(w, i),
     restAt: raidRun,
+    // the sergeant's people hold the south gate (battery-guard.ts)
+    allyPost: guardPost,
+    allyMinds: guardMinds,
     shotRange: (w, i) => (w.battery && w.battery.lane[i] >= 0 ? BWAVES.archerStandoff + 1.5 : undefined),
   },
   state: (w) => {
@@ -299,11 +305,12 @@ const OPENING_MODE: Mode = {
     }
   },
   sheltered: atRest,
+  spares: atGate,
   // a defence's pool is Fire only, filling as fast as the well still gives; your own are the party's
   runeMax: (w, i, id) => (w.battery && w.battery.drive[i] >= 0 ? (id === EL.fire ? RUNES.max.fire : 0) : w.party!.pools[id - 1]),
   regen: (w, i) => (w.battery && i >= 0 && i < MAX_SEATS && w.battery.drive[i] >= 0 ? RUNES.regen * w.battery.flow[0] : undefined),
   pools: (w) => (w.battery ? [w.battery] : []),
-  onSpawn: (w, i) => { if (w.battery) { w.battery.lane[i] = -1; w.battery.raid[i] = 0; } },
+  onSpawn: (w, i) => { if (w.battery) { w.battery.lane[i] = -1; w.battery.raid[i] = w.battery.post[i] = 0; } },
   checkpoints: [
     { id: 'start', name: 'The start court', apply: () => {} },
     { id: 'court', name: 'The courtyard', apply: (w) => toPlace(w, 'court') },
@@ -325,11 +332,11 @@ function withInfirmary(m: Mode): Mode {
   return {
     ...m,
     state: (w, opts) => { m.state?.(w, opts); if (hasInfirmary(w.def)) w.inf = newInfirmary(); },
-    director: (w) => { if (atInfirmary(w)) tickInfirmary(w); if (w.inf) tickPatients(w); m.director(w); },
-    enemies: { ...m.enemies, allyPost: (w, i) => patientPost(w, i) ?? m.enemies?.allyPost?.(w, i) },
-    struck: (w, src, t, o) => patientStruck(w, src, t, o) ?? m.struck?.(w, src, t, o),
-    spares: (w, i) => isPatient(w, i) || (m.spares?.(w, i) ?? false),
-    planted: (w, i) => patientDown(w, i) || (m.planted?.(w, i) ?? false),
+    director: (w) => { if (atInfirmary(w)) tickInfirmary(w); if (w.inf) { tickPatients(w); tickWayside(w); } m.director(w); },
+    enemies: { ...m.enemies, allyPost: (w, i) => patientPost(w, i) ?? wayfarerPost(w, i) ?? m.enemies?.allyPost?.(w, i) },
+    struck: (w, src, t, o) => patientStruck(w, src, t, o) ?? wayfarerStruck(w, src, t, o) ?? m.struck?.(w, src, t, o),
+    spares: (w, i) => isPatient(w, i) || wayfarerOf(w, i) >= 0 || (m.spares?.(w, i) ?? false),
+    planted: (w, i) => patientDown(w, i) || wayfarerStays(w, i) || (m.planted?.(w, i) ?? false),
     late: (w) => { m.late?.(w); if (w.inf) lateInfirmary(w); },
     sheltered: (w, i) => (m.sheltered?.(w, i) ?? false) || inInfirmary(w, i),
     onSpawn: (w, i) => { m.onSpawn?.(w, i); if (w.inf) forgetBody(w, i); },

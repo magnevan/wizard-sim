@@ -5,6 +5,9 @@
  * is queued with a time by which it must start, and is dropped if its moment passes. While the sergeant's maul is moving
  * the line on screen is put away and its clock stands. why: code/2026-12-22-captions-in-state
  */
+import { siteOf } from './battery';
+import { sergeantCame, sergeantSpeaks } from './battery-guard';
+import { BSTEP } from './battery-waves';
 import { BOUT_PHASE, BS, onFloor } from './bout';
 import { glassJamAt } from './battery-glass';
 import { T } from './config';
@@ -17,6 +20,7 @@ import { PATIENT, PT, isSinking } from './patients';
 import { PATIENTS } from './patients-roster';
 import { markerOf } from './room';
 import { stationOn } from './tents';
+import { WAYSIDE, justWell } from './wayside';
 import { KIND, MAX_SEATS, type Talk, type World } from './world';
 
 export const TALK = {
@@ -30,6 +34,10 @@ export const TALK = {
   again: 14,
   /** u from a marker that brings out its line. */
   near: 9,
+  /** s after the well runs dry the horn is heard. */
+  horn: 0.8,
+  /** u from the main gate she calls after whoever makes for it, from the yard beside it. */
+  call: 16,
 } as const;
 
 /** The guard at the road out (client view3d/townsfolk.ts): where from the infirmary's well he stands (u), and how near he is heard. */
@@ -75,6 +83,15 @@ function hushed(w: World): boolean {
 
 /** The line to show now, or undefined. */
 export const captionNow = (w: World) => (w.talk && w.talk.state[TS.line] && !hushed(w) ? LINES[w.talk.state[TS.line] - 1] : undefined);
+/** u from the well its nurses are heard, and from the hurt on the road up. */
+const EARSHOT = { well: 45, wayside: 30 } as const;
+/** Is seat i near enough to hear line `key`? A line with no place of its own is heard everywhere. */
+export function hears(w: World, i: number, key: string): boolean {
+  const well = infirmaryWell(w.def), nurse = key === 'feeds' || key === 'going' || key === 'haveThis', k = key === 'benchThanks' ? 0 : key === 'pairThanks' ? 1 : -1;
+  if (!well || (!nurse && k < 0)) return true;
+  const [x, y] = nurse ? [0, 0] : WAYSIDE[k].at;
+  return len(w.bodies.x[i] - well.x - x, w.bodies.y[i] - well.y - y) < (nurse ? EARSHOT.well : EARSHOT.wayside);
+}
 /** How long the line on show has been up, in seconds. */
 export const captionTime = (w: World) => (w.talk ? w.talk.state[TS.t] / T(1) : 0);
 
@@ -108,11 +125,11 @@ function someoneNear(w: World, x: number, y: number, r: number): boolean {
   return false;
 }
 /** Says a place's line to whoever comes up to its marker, once nobody else is talking, so it can't go stale in the queue. */
-function greetAt(w: World, marker: string, key: LineKey): void {
+function greetAt(w: World, marker: string, key: LineKey, r: number = TALK.near): void {
   const tk = w.talk!;
   if (tk.told[lineId(key)] || tk.state[TS.line] || tk.queue[0]) return;
   const m = markerOf(w.def, marker);
-  if (m && someoneNear(w, m.x, m.y, TALK.near)) say(w, key, 3);
+  if (m && someoneNear(w, m.x, m.y, r)) say(w, key, 3);
 }
 
 /** What the yard says, from where the drill has got to. */
@@ -167,9 +184,12 @@ function tellGuard(w: World): void {
   if (someoneNear(w, well.x + x, well.y + y, ROAD_GUARD.heard)) say(w, free ? 'goOn' : 'notYet', 3, { again: TALK.again });
 }
 
-/** The road down: the guard at the main gate once the yard is over, the nurse at the infirmary's, the guard past it. */
+/** The road down: the sergeant's word at the main gate and, once the yard is over, the guard there, the nurse at the infirmary's, the guard past it. */
 function tellRoad(w: World): void {
-  if (w.drum && w.drum.state[DS.phase] === DRUM_PHASE.done) greetAt(w, 'court--gate-battery', 'wellLight');
+  // said to whoever goes out by the main gate, whatever they did in the yard; once that is over, called after them sooner
+  const over = !!w.drum && w.drum.state[DS.phase] === DRUM_PHASE.done;
+  if (w.battery && !sergeantCame(w)) greetAt(w, 'court--gate-battery', 'horn', over ? TALK.call : TALK.near);
+  if (over) greetAt(w, 'court--gate-battery', 'wellLight');
   if (w.inf && !wellFree(w)) greetAt(w, 'infirmary--gate-court', 'thorns');
   // two ways to help, said as the well comes free, unless both tents have their light by then
   if (w.inf && wellFree(w) && w.inf.state[IS.free] < T(4) && !(stationOn(w, 0) && stationOn(w, 1))) say(w, 'feeds', 4);
@@ -177,11 +197,18 @@ function tellRoad(w: World): void {
   if (w.inf && isSinking(w, SHIELD) && w.inf.sink[SHIELD] < T(PATIENT.sink)) say(w, 'going', 2, { first: true });
   // for each who passes out, as she comes for them
   if (w.inf) for (let k = 0; k < PATIENTS.length; k++) if (w.inf.phase[k] === PT.out && w.inf.phaseT[k] >= T(1) && w.inf.phaseT[k] < T(2)) say(w, 'haveThis', 3, { again: 1.5, first: true });
+  // the hurt on the road up
+  if (justWell(w, 0)) say(w, 'benchThanks', 3);
+  if (justWell(w, 1)) say(w, 'pairThanks', 3);
   tellGuard(w);
 }
 
-/** The battery's end: the crunch as the returning glass jams, out of everyone's sight. */
+/** The battery's end: the horn as the well runs dry, the sergeant as she runs to the party, and the crunch as the returning glass jams, out of everyone's sight. */
 function tellBattery(w: World): void {
+  if (w.battery && siteOf(w.def).lotus) {
+    if (w.battery.wellT[1] > T(TALK.horn) && w.enc.state[1] <= BSTEP.hands) say(w, 'hornTwice', 4);
+    if (sergeantSpeaks(w, w.enc.state[1] === BSTEP.after)) say(w, 'thatWasTwo', 5, { first: true });
+  }
   if (w.battery && w.battery.wellT[2] === glassJamAt(w.def)) say(w, 'crunch', 4);
 }
 

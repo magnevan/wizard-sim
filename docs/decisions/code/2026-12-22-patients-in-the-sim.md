@@ -39,6 +39,10 @@ With the bunch leaving for a lit tent at once, a healer and a cutter took 19.6 a
 
 **The lines without knots keep their markers.** `vine-<group>-<k>` says where a line's vines are; which groups get knots is `infirmary.ts`'s to say, so the map didn't have to be made again.
 
+**The hurt on the road up are a list of their own** (`sim/src/wayside.ts`): no clock, no nurse, nobody to choose between, and they aren't kept as saved. In `PATIENTS` every rule about the bunch would need an exception for them. Their spots are u from the well, like the patients', so the map didn't have to be made again; a test holds the bench to its place. The one on the bench has his body at its end in the sim, wide enough to take in the seat he is drawn on: a bench stops a beam, so a body on the seat could be healed from one side only, and a slim one beside it was missed by whoever aimed at him. Each is held to their place, so a shove never leaves one leaning on air. Once well they walk down to the camp, and leave the world for good when no wizard could have them on screen: people left standing in the road looked forgotten.
+
+**Lines are heard only near whoever says them**, here and by the well: with a friend far ahead, the nurse's "I have this one" showed 67 u away. The line still runs for everyone in the sim, so nobody's captions fall out of step; the client hides it (`hears`).
+
 **If it proves too easy.** In scripted runs a wizard alone can lose one of the two; two or more wizards lose nobody. The numbers stay until the user has played it. The change to try then is one more sinking patient than there are wizards.
 
 **Consequences.** `PATIENTS`' order and ids are fixed; new people go at its end. The ward's other sleepers stay scenery (`view3d/townsfolk.ts`). The yard's old soldier leaves the yard's bench when his stretcher is by the well.

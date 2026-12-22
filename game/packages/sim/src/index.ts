@@ -9,6 +9,7 @@ export { possessed } from './possess';
 export { archAt, goStep, groupNow, openAtMarkers, partyIn, remaining, runScript, type Group, type Script, type Step } from './encounter';
 export { BATTERY, drivePlace, driving, pedestalNear, siteOf, sprayReach, type BatterySite } from './battery';
 export { GLASS, RAID, glassBack, glassFront, glassJamAt, glassRunning, panesOf } from './battery-glass';
+export { GATE_HOLD, GP, GS, POST, atGate, comradeAt, comradeOf, comrades, sergeantAtGate, sergeantCame } from './battery-guard';
 export { BATTERY_CHECKPOINTS, BSTEP, wellNear } from './battery-waves';
 export { createTerrain, terrainNear, terrainAlong, type Terrain } from './terrain';
 export { firstCliff, inRegion, markerOf, markersTagged, propsTagged, regionOf, roomHash, type HeightDef, type MarkerDef, type RegionDef, type RoomDef, type Pt as RoomPt, type Seg as RoomSeg } from './room';
@@ -47,6 +48,7 @@ export {
 export { TENTS, stationOn, stationAt } from './tents';
 export { CARE, PATIENT, PT, isPatient, isSinking, patientOf, patientsHere, ringPromptOn, savedPatients } from './patients';
 export { OLD, PATIENTS, type Patient } from './patients-roster';
+export { WAY, WAYSIDE, wayfarerOf, setOff, wellSince, type Wayfarer } from './wayside';
 export { wizardsUp } from './rally';
 export { survivePlan, SURVIVE_TIMES, grant, restartRun, raiseAltars, chooseElement, keyWave } from './survive';
 export { botInput, newBotMemory, type BotMemory } from './bot';

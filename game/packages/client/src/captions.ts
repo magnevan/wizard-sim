@@ -17,13 +17,16 @@ const CSS = `
 .speech-sound { left: 50%; top: 1.85vh; transform: translateX(-50%); max-width: min(34em, 90%); background: #1a0d18b3; }
 .speech-say { max-width: min(23em, 60%); will-change: transform; }
 .speech-say svg { position: absolute; left: 0; top: 0; width: 1.5em; height: 1.5em; margin: -.75em 0 0 -.75em; overflow: visible; }
+.speech-say.far svg { width: 2.7em; height: 2.7em; margin: -1.35em 0 0 -1.35em; }
+.speech-say.far path:first-of-type { fill: #ffc766; }
 `;
 /** The tail: a point 8 px past the rim (in its own 24 px square, the rim through the middle), its base inside the box so that the rim is broken there. */
 const TAIL = '<svg viewBox="-12 -12 24 24"><path d="M-2.4 -8 L10 0 L-2.4 8 Z" fill="#1a0d18"/><path d="M0 -7.4 L10 0 L0 7.4" fill="none" stroke="#c98b3c" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 /** How far the tail and the air past it reach out of the box, in ems. */
 const TAIL_EM = 0.8;
 /** How high (u) over where they stand a speaker's head ends. */
-const HEAD = 2.8, HEADS: Partial<Record<SpeakerKey, number>> = { sergeant: 3.3 };
+export const HEAD = 2.8;
+const HEADS: Partial<Record<SpeakerKey, number>> = { sergeant: 3.3 };
 /** A wizard's hat's tip (u). */
 const HAT = 3.1;
 /** Per s: how fast the box moves over when it changes side. */
@@ -81,6 +84,7 @@ export class Captions {
     }
     const { w: bw, h: bh, em } = this.say, p = placeSpeech({ w: bw, h: bh, tail: em * TAIL_EM, view: v.view, head, feet, keep, last: fresh ? undefined : this.side });
     const dt = Math.min(0.1, Math.max(0, v.now - this.last)), k = fresh || p.side === 'edge' || this.side === 'edge' ? 1 : 1 - Math.exp(-dt * EASE);
+    if (fresh || p.side !== this.side) this.say.root.classList.toggle('far', p.side === 'edge');
     this.last = v.now; this.side = p.side;
     this.off.x += (p.x - head.x - this.off.x) * k; this.off.y += (p.y - head.y - this.off.y) * k;
     this.say.root.style.transform = `translate(${(head.x + this.off.x).toFixed(1)}px, ${(head.y + this.off.y).toFixed(1)}px)`;

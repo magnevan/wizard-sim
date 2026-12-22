@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { KIND, MAX_BODIES, MAX_SEATS, folkBeat, nearestSeat, speakerAt, speakingFor, type RoomDef, yardNear, patientsHere, type World, wellFree, stationOn, markerOf, silence, silenceClock, SILENCE } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, type World, wellFree, stationOn, markerOf, silence, silenceClock, SILENCE } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -32,6 +32,7 @@ import { TeachView } from './teaching';
 import { BatteryView } from './battery';
 import { PatientsView, oldSoldierHere, patientBodyFx } from './patients';
 import { wayfarerBodyFx, wayfarerSeat } from './wayside';
+import { HEAD } from '../captions';
 import { Townsfolk } from './townsfolk';
 import { setStreetLamps } from '../world/kit-lights';
 import { WIND } from '../world/weather';
@@ -250,6 +251,16 @@ export class View3D implements GameView {
     this.flareTips(silenceClock(w));
     const m = now < this.watchUntil ? markerOf(w.def, 'court--armillary') : undefined;
     return m && ground(m.x, m.y);
+  }
+
+  /** Whoever says the line this screen shows, as the fader takes a wizard; undefined while they are far off the view. */
+  private speaker(w: World, alpha: number, ground: (x: number, y: number) => THREE.Vector3): { x: number; y: number; z: number; h: number } | undefined {
+    const by = w.talk && this.localSeat >= 0 ? captionNow(w, [this.localSeat])?.by : undefined;
+    if (!by) return undefined;
+    const i = speakerBody(w, by), at = i >= 0 ? this.drawnAt(w, i, alpha) : speakerAt(w, by, Math.max(0, speakingFor(w, by)));
+    if (!at) return undefined;
+    const p = ground(at[0], at[1]), t = this.camera.target;
+    return Math.hypot(p.x - t.x, p.z - t.z) < this.camera.span() ? { x: p.x, y: p.y, z: p.z, h: HEAD } : undefined;
   }
 
   /** `s`: since the silence began (sim silenceClock). */
@@ -553,6 +564,8 @@ export class View3D implements GameView {
     if (targets[0]) this.camera.fallbackY = targets[0].y;   // a local wizard's, first
     // and their soft contact shade (kit-ground.ts contactShade), in a mood that has it
     MOOD_U.mdFeet.value.forEach((f, i) => { const t = targets[i]; if (t && this.mood.contact) f.set(t.x, t.z, t.y, 0.8); else f.set(0, 0, 0, 0); });
+    const said = this.speaker(w, alpha, ground);   // and whoever is speaking to the local wizard shows through what hides them
+    if (said) targets.push(said);
     this.fader.update(this.camera.cam, targets, dt, this.renderer.getDrawingBufferSize(this.bufSize));
     prof.end();
     prof.begin('grass pushers');

@@ -17,4 +17,4 @@ topic: 3D view
 
 - Fading the whole coat evenly: from the game camera a coat at half strength reads as a weaker coat, not a coat half used.
 - A trimmed bush over the rock wall. The user: "I don't think there should be a rock wall under it. And it should shake around a bit when hit. It should also look more Wild and imposing and less manicured."
-- Heavy trunks with the leaves behind them. The user: "Trunk is too thick, its weird that all the leafs are on one side." The user then picked the bramble tangle from three concept paintings, with a few of the briar wave's lashing tips.
+- Heavy trunks with the leaves behind them. The user: "Trunk is too thick, its weird that all the leafs are on one side." The user then picked the bramble tangle from three concept paintings, with a few of the briar wave's lashing tips (`game/content/generated/fx/raw/briar-hedge-concepts.webp`: A and C).

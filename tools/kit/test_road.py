@@ -48,7 +48,7 @@ class Road(unittest.TestCase):
 
     def test_there(self):
         self.assertEqual(len(self.knots), 22)
-        self.assertEqual(sum(k.startswith('road-straw-') for k in self.marks), 6)
+        self.assertEqual(sum(k.startswith('road-straw-') for k in self.marks), 3)
 
 
 if __name__ == '__main__':

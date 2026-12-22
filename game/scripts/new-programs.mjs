@@ -9,6 +9,7 @@ const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.a
 const gpu = process.argv.includes('--gpu'), room = arg('--room') ?? 'opening', query = arg('--query') ? `&${arg('--query')}` : '';
 /** From west of the arched bridge by the battery to east of it (#417). */
 const at = (arg('--at') ?? '140,-124 150,-124 158,-124 168,-124 175,-124 184,-124 191,-124 200,-124').split(' ').map((p) => p.split(',').map(Number));
+if (room !== 'opening' && !arg('--at')) { console.log('--room needs --at: the default walk is the opening\'s'); process.exit(1); }
 const stop = await startPreview();
 const args = gpu ? ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 const browser = await launchChrome({ headless: true, args, protocolTimeout: 600000 });
@@ -39,9 +40,9 @@ try {
     for (const [x, y] of spots) {
       const w = g.world;
       w.seats.active.forEach((on, s) => { if (on) { w.bodies.x[s] = x + s; w.bodies.y[s] = y; } });
-      // (the camera eases over, and the ground bakes a few tiles a frame)
+      // (the camera eases over, and the ground bakes a few tiles a frame: on until it has none left)
       const until = performance.now() + secs * 1000;
-      while (performance.now() < until) {
+      while (performance.now() < until || (g.view.ground.baked > 0 && performance.now() < until + 30000)) {
         const t0 = performance.now();
         await frame();
         const ms = Math.max(performance.now() - t0, g.perf.frame.at(-1) ?? 0);

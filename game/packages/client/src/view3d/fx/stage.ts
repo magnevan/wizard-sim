@@ -164,7 +164,7 @@ const DEPTH_COPY = new THREE.ShaderMaterial({
 
 /** The longest a warm-up holds the picture (ms). */
 const WARM_CAP_MS = 15_000;
-/** A warm-up moves on once no program has become ready for this long (ms): what's left compiles as it first draws. */
+/** A warm-up moves on once no program has become ready for this long (ms): what's left is waited for one by one (finish). */
 const WARM_STALL_MS = 2000;
 /** What three keeps of a material's program, as far as the warm-up needs it. */
 interface Prog { isReady(): boolean; getUniforms(): unknown }
@@ -212,7 +212,7 @@ function shownFor(ms: number): Promise<void> {
  * Compile a scene's shaders and resolve when every program reports ready, when none has for WARM_STALL_MS, or at
  * WARM_CAP_MS. three's compileAsync asks every 10 ms with no end, and a program nothing draws yet may never report:
  * each ask is a round trip to the GPU process (about 290 a second, measured in the district, until something else
- * finishes those programs). Such programs only finish when drawn (with Chrome's shader cache warm, the settle frames
+ * finishes those programs). Such programs only finish when drawn or waited for (with Chrome's shader cache warm, the settle frames
  * and the rehearsal do it in about a second; left to report, they took 80 s), so waiting on them is waste.
  * why: code/2026-12-16-frame-cost-by-map-size, code/2026-12-20-warm-stall
  */

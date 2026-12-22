@@ -90,7 +90,7 @@ function seamless(x, secs) {
 const { clips } = JSON.parse(readFileSync(join(content, 'bank.json'), 'utf8'));
 mkdirSync(out, { recursive: true });
 mkdirSync(join(content, 'sources/commons/cuts'), { recursive: true });
-for (const f of readdirSync(out)) rmSync(join(out, f));
+for (const f of readdirSync(out)) if (f.endsWith('.ogg')) rmSync(join(out, f)); // ambience/ is make-ambience.py's
 const tmp = mkdtempSync(join(tmpdir(), 'audio-bank-'));
 const built = [];
 let bytes = 0;

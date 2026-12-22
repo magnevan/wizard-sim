@@ -40,8 +40,8 @@ export interface Volumes { master: number; effects: number; music: number; ambie
 const AMBIENCE_EASE_S = 0.9;
 /** A layer this quiet for this long (s) is let go; it starts again if you come back. */
 const AMBIENCE_IDLE_S = 8;
-/** One background layer: its gain and the level it's easing to, the source once its file is in, and when it was last wanted. */
-interface Bed { g: GainNode; level: number; src: AudioBufferSourceNode | null; wantedAt: number }
+/** One background layer: its gain and the level it's easing to, its file, the source once that's in, and since when nobody has wanted it. */
+interface Bed { g: GainNode; level: number; url: string; src: AudioBufferSourceNode | null; idleSince: number | null }
 
 interface Voice {
   out: GainNode; pan: StereoPannerNode | null; lp: BiquadFilterNode; send: GainNode;
@@ -124,7 +124,7 @@ export class AudioEngine {
     for (const [key, w] of want) {
       let bed = this.beds.get(key);
       if (!bed) {
-        const made: Bed = bed = { g: this.ctx.createGain(), level: 0, src: null, wantedAt: t };
+        const made: Bed = bed = { g: this.ctx.createGain(), level: 0, url: w.url, src: null, idleSince: null };
         made.g.gain.value = 0;
         made.g.connect(this.ambient);
         this.beds.set(key, made);
@@ -140,15 +140,18 @@ export class AudioEngine {
           made.src = s;
         });
       }
-      bed.wantedAt = t;
+      bed.idleSince = null;
       this.easeBed(bed, w.gain);
     }
     for (const [key, bed] of this.beds) {
       if (want.has(key)) continue;
       this.easeBed(bed, 0);
-      if (t - bed.wantedAt < AMBIENCE_IDLE_S) continue;
+      bed.idleSince ??= t;
+      if (t - bed.idleSince < AMBIENCE_IDLE_S) continue;
       bed.src?.stop(); bed.src?.disconnect(); bed.g.disconnect();
       this.beds.delete(key);
+      // decoded, a layer is megabytes: the browser's cache has the file if it's wanted again, and one that failed gets another try
+      if (![...this.beds.values()].some((b) => b.url === bed.url)) this.bedClips.delete(bed.url);
     }
   }
 
@@ -161,7 +164,7 @@ export class AudioEngine {
   private bedClip(url: string): Promise<AudioBuffer | null> {
     let c = this.bedClips.get(url);
     if (!c) {
-      c = fetch(url).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }).then((b) => this.ctx.decodeAudioData(b)).catch(() => null);
+      c = fetch(url).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }).then((b) => this.ctx.decodeAudioData(b)).catch((e) => { console.warn(`ambience: ${url} did not load`, e); return null; });
       this.bedClips.set(url, c);
     }
     return c;

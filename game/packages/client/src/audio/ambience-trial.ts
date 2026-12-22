@@ -18,9 +18,16 @@ export function ambienceSet(): SetName | null {
 }
 export const ambienceMood = (): Mood => mood;
 
-/** The keys and the chip, only on a page opened with ?ambience=. */
+let started = false;
+/** The keys and the chip, from the moment the page has ?ambience= (at boot, or picked in the Tune panel). */
 export function startAmbienceTrial(): void {
-  if (opt('ambience') === null) return;
+  if (opt('ambience') !== null) start();
+  else onOption('ambience', start);
+}
+
+function start(): void {
+  if (started || opt('ambience') === null) return;
+  started = true;
   const chip = document.createElement('div');
   chip.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:39;pointer-events:none;padding:6px 12px;border-radius:6px;background:rgba(20,18,26,.78);color:#f3ead6;font:14px/1.4 system-ui,sans-serif;text-align:center;';
   document.body.appendChild(chip);

@@ -9,7 +9,7 @@ import type { Blow } from './blows';
 import type { PlayerInput } from './input';
 import type { PartyState, Room, World } from './world';
 
-export type ModeId = 'sandbox' | 'survive' | 'battery' | 'yard' | 'court' | 'infirmary' | 'drum' | 'opening';
+export type ModeId = 'sandbox' | 'survive' | 'battery' | 'yard' | 'court' | 'infirmary' | 'drum' | 'flame' | 'opening';
 
 export interface WorldOpts {
   /** False: no practice dummies in a room that would have them. */

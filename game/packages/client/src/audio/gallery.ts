@@ -70,7 +70,7 @@ const SHAPE_BLURB: Record<typeof SHAPE_NAMES[number], string> = {
   nova: 'Everything at once, with a thump and a long falling tail.',
   place: 'A rising breath, then it lands over there and settles.',
   wall: 'Grinds up out of the floor and thuds into place.',
-  conjure: 'A blade drawn from nowhere, with a glint.',
+  conjure: 'A blade drawn from its scabbard.',
   self: 'Drawn in toward you, rising, then held for a moment.',
 };
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -142,6 +142,8 @@ export const ITEMS: readonly Item[] = [
 
   ...ENEMY_KINDS.map((k): Item => ({ id: `enemy-${k}`, group: 'enemies', title: ENEMY_TITLE[k], blurb: 'Its wind-up, then its blow. The wind-up is your warning.', steps: (r) => [once(composeTelegraph(k, r)), once(composeStrike(k, r), 0.62)] })),
 
+  { id: 'sword-draw', group: 'weapons', title: 'Plain blade conjured', blurb: 'Sigil alone: a sword drawn.', steps: demo(['sigil'], 'conjure') },
+  { id: 'sword-hit', group: 'weapons', title: 'Sword hit', blurb: 'A Strike with the plain blade that lands.', steps: (r) => [once(composeMove('strike', 'sigil', r)), once(composeHit('sigil', 8, r, true, true), 0.03)] },
   { id: 'move-strike', group: 'weapons', title: 'Strike', blurb: 'A quick swing.', steps: (r) => [once(composeMove('strike', null, r))] },
   { id: 'move-sweep', group: 'weapons', title: 'Sweep', blurb: 'A full circle.', steps: (r) => [once(composeMove('sweep', null, r))] },
   { id: 'move-heavy', group: 'weapons', title: 'Heavy', blurb: 'A big committed blow.', steps: (r) => [once(composeMove('heavy', null, r))] },

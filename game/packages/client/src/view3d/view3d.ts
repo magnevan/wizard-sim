@@ -27,7 +27,7 @@ import { BoutView, boutBodyFx } from './bout';
 import { loadYard } from './yard-models';
 import { OrderlyView } from './orderly';
 import { BatteryView } from './battery';
-import { Townsfolk } from './townsfolk';
+import { folkBeat, Townsfolk } from './townsfolk';
 import { Camera3D } from './camera3d';
 import { Lookout } from './lookout';
 import { BatteryLead } from './battery-lead';
@@ -90,7 +90,7 @@ export class View3D implements GameView {
   readonly sun: THREE.DirectionalLight;
   readonly fader: Fader = new Fader([]);
   readonly bodies: Bodies3D;
-  /** The scenery people (townsfolk.ts): client only, by the clock. */
+  /** The scenery people (townsfolk.ts): client only, by the clock, the yard's soldiers by the drum too. */
   readonly folk: Townsfolk;
   /** The practice drum's pieces, made the first time a drum world is drawn (view3d/drum.ts). */
   private drum: DrumView | null = null;
@@ -545,7 +545,7 @@ export class View3D implements GameView {
       this.batteryView.sync(w, ground);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
     }
     if (this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.folk.sync(this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));
-    this.folk.update(now / 1000, this.camera.target, this.camera.viewH);
+    this.folk.update(now / 1000, this.camera.target, this.camera.viewH, folkBeat(w));
     spinKit(now / 1000);
     prof.end();
     prof.begin('ground bake'); prof.gpuBegin('ground bake'); this.bakeGround(); prof.gpuEnd(); prof.end();

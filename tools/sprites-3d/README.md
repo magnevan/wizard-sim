@@ -144,9 +144,9 @@ The guards' yard's people and things (2026-12-22), from the pictures and prompts
   It prints how far short of the haft each move's hands fall: a few cm is unseen, more means the grip asks for longer arms.
 - **When the game plays each** is `view3d/bout.ts` `boutBodyFx`: the clip's own seconds for each phase of the bout. Change a key's time in `MOVES` and change it there.
 - **The drum and the straw goblin** are one file, `game/content/assets/yard/drill.glb`, from `drill_props.py` (sizes, triangle counts, the windows' glow map, the pale straw). The arms and chains are built in `view3d/drum.ts`.
-- **Three soldiers** stand by the east wall as scenery (`view3d/townsfolk.ts`): `old-soldier` (teaches: Talk with Left Hand on Hip), `young-soldier` (Right-hand Sword Slash with a wooden sword, a pause between cuts) and `sling-soldier` (Sitting Answering Questions). Their `clips.glb` keep only those clips (and Idle for the two who stand), textures at 1024 px.
-- **The arm in the sling** is `arm_sling.py`: it holds his left arm across the chest through the whole clip and makes the cloth on that pose, skinned to the chest. It works for any body on Meshy's rig:
-  `bash tools/sprites-3d/bpy-blender.sh --background --python tools/sprites-3d/arm_sling.py -- <clips.glb> tools/sprites-3d/output/sling-soldier/clips.glb sitting_answering`
+- **Three soldiers** stand by the east wall as scenery (`view3d/townsfolk.ts`): `old-soldier`, `young-soldier` and `sling-soldier`. Each has a move for the drill, one for the drum broken loose and a calm one for after, plus a walk between them. `soldier_moves.py` `SOLDIERS` names every move's Meshy download and stretch, and makes `clips.glb` from them (textures at 1024 px); then `export.sh <slug>`:
+  `bash tools/sprites-3d/bpy-blender.sh --background --python tools/sprites-3d/soldier_moves.py -- <folder of Meshy downloads> old-soldier tools/sprites-3d/output/old-soldier/clips.glb`
+- **Arms a clip can't give** are posed by the same script (`HOLDS`) and keep their place on the chest through the whole move: the arm in the sling, with the cloth made on that pose and skinned to the chest, and the old one clutching his arm.
 - **The weapon rack and the straw bales** are kit pieces (`dress.weapon-rack`, `dress.straw-bales`), fitted by `tools/kit/fit.py`. The bales' straw was paled before fitting to match the goblins' (as `drill_props.py` `dry`), in the full-size model outside git.
 
 ## From tools/CLAUDE.md

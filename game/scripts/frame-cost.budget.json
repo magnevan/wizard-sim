@@ -968,7 +968,7 @@
           "walked": 3090,
           "updated": 20,
           "calls": 110,
-          "tris": 84440
+          "tris": 106320
         },
         "buildings": {
           "walked": 430,
@@ -1450,7 +1450,7 @@
     },
     {
       "date": "2026-12-22",
-      "why": "the low wall round the shut drill yard (#322): one ringwall run of walls triangles, and the camera fader's rays now meet it at the drill yard spot",
+      "why": "the low wall round the shut drill yard and the lawn opened outside it (#320, #322): at the drill yard spot, the wall's triangles and the camera fader's rays meeting it, and the new lawn's foliage. 'aim bodies' rows are a counter main had not budgeted yet (count 0)",
       "raised": [
         "district/start court work.aim bodies: new, 10 (count 0)",
         "district/court work.aim bodies: new, 10 (count 0)",
@@ -1465,6 +1465,7 @@
         "opening/battery work.aim bodies: new, 10 (count 0)",
         "opening/drill yard work.ray tris fader: new, 3617 (count 3288)",
         "opening/drill yard work.aim bodies: new, 10 (count 0)",
+        "opening/drill yard byCategory.foliage.tris: 84440 -> 106320 (count 88592)",
         "opening/drill yard byCategory.walls.tris: 49550 -> 69440 (count 57860)",
         "opening/gorge bridge work.aim bodies: new, 10 (count 0)"
       ]

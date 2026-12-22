@@ -14,7 +14,8 @@ roof (terraces t-ranges and t-armoury). This stands buildings there instead, rou
 - the ground under and just behind them a non-walk floor at the pit's height (t-ranges-foot, so the paving runs on
   under their walls), in front of them the pit's path, and behind them meadow at the rim's height (t-behind).
 And in the battery, its storehouse block (t-store) becomes battery-store on the rear yard's paving.
-Run it once on the traced scene; run again it finds no t-ranges or t-armoury and only re-places the objects.
+Run it once on the traced scene; run again it finds no t-ranges or t-armoury and only re-places the objects and re-runs
+tidy() on the ground, to the same result.
 why: code/2026-12-16-building-turn
 """
 import json, math, os
@@ -222,10 +223,9 @@ def tidy(sc):
     # see-through
     for o in sc['objects']:
         if o.get('id') == 'r5': o['from'], o['to'] = 20, 340
-    wall = {'id': 'yard-wall', 'kind': 'fence', 'name': 'the low wall round the shut drill yard', 'style': 'ringwall', 'h': 1.0,
+    wall = {'id': 'yard-wall', 'kind': 'fence', 'name': 'the low wall round the shut drill yard', 'style': 'ringwall', 'h': 1.0, 'overhung': True,
             'pts': [list(p) for p in line]}
-    under = {'s-yrim-0', 's-yrim-3', 's-yrim-18'}   # rim planting the wall's line runs through (compile.py warns)
-    sc['objects'] = [o for o in sc['objects'] if o.get('id') != 'yard-wall' and o.get('id') not in under] + [wall]
+    sc['objects'] = [o for o in sc['objects'] if o.get('id') != 'yard-wall'] + [wall]
 
 
 def battery():

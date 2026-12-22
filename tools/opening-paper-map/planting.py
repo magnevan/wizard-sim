@@ -54,6 +54,7 @@ COLOURED = ['setpiece.bush-pink', 'setpiece.bush-lilac', 'setpiece.bush-yellow']
 CLEAR = 0.3            # u of meadow kept between a plant's footprint and any other ground (a road's paving)
 PLACE_MARGIN = 2.0     # u kept clear around a built place's rectangle: its own scene plants its own ground
 WALL_GAP = 0.5         # u between a tree's crown and any building's wall: near a wall is fine, through it is not
+TRUNK_CLEAR = 1.6   # u a tree's trunk keeps from a low wall its crown hangs over
 TRUNKS = 0.6           # two trees' trunks stand at least this times the sum of their crowns apart: crowns touch, never fuse
 
 
@@ -173,12 +174,12 @@ STRETCHES = [
          keep=[((-64, -117), 7), ((-150, -127), 4)],
          rules=[
              # trees outside the rim on the north only, behind the ranges, where their crowns show over the roofs
-             dict(kind='groves', side='far', ground=('H', 'M'), off=0.0, every=16.0, phase=4.0, slide=6.0, back=6.0),
+             dict(kind='groves', side='far', ground=('H', 'M', 'L'), off=0.0, every=16.0, phase=4.0, slide=6.0, back=6.0),
              # shrubs and lilac along the rim: clusters on the meadow where it meets the rim's paving
-             dict(kind='rims', ground=('M', 'H'), area=(-164, -182, -66, -84), edge=('K', 'N', 'J'), every=8.0, size=(2, 3),
+             dict(kind='rims', ground=('M', 'H', 'L'), area=(-164, -182, -66, -84), edge=('K', 'N', 'J'), every=8.0, size=(2, 3),
                   pieces=['setpiece.bush-lilac', 'setpiece.bush-white', 'setpiece.bush-lilac', 'setpiece.lavender'], what='shrubs along the rim'),
              # drifts on the south meadow
-             dict(kind='clumps', ground=('M',), area=(-158, -100, -72, -86), every=11.0, count=6, size=(2, 4)),
+             dict(kind='clumps', ground=('M', 'L'), area=(-158, -100, -72, -86), every=11.0, count=6, size=(2, 4)),
          ]),
     dict(id='s-wilds', name="the wilds' edge over the battery: the treeline the killing ground looks up to", built=True, seed=19,
          line=[(252, -259), (352, -259)], keep=[],
@@ -238,12 +239,14 @@ def standing(objects, OX, OY, G, world='opening'):
     # and every wall or fence run (a gate's low walls among them), as thick as its style draws it (fences.py STYLES)
     import fences
     thick = lambda o: fences.STYLES.get(o.get('style', 'garden'), {}).get('thick', 0.3)
+    line = lambda o: LineString([(OX + x * G, OY + y * G) for x, y in o['pts']]).buffer(thick(o) / 2)
     walls = unary_union([Polygon([(OX + x, OY + y) for x, y in v['poly']]) for b in geo for v in b['volumes'] if v['role'] != 'landing']
-                        + [LineString([(OX + x * G, OY + y * G) for x, y in o['pts']]).buffer(thick(o) / 2) for o in runs if len(o.get('pts', [])) >= 2])
+                        + [line(o) for o in runs if len(o.get('pts', [])) >= 2 and not o.get('overhung')])
+    lows = unary_union([line(o) for o in runs if len(o.get('pts', [])) >= 2 and o.get('overhung')])   # a low wall a tree's crown may hang over
     feet = [kc.footprint(o, G)[0] for o in props if o.get('piece') not in ROOM and not str(o.get('piece', '')).startswith('setpiece.tree')]
     from shapely.affinity import affine_transform
     solids = unary_union([affine_transform(f, [G, 0, 0, G, OX, OY]) for f in feet if f is not None])
-    return places, walls, solids
+    return places, walls, solids, lows
 
 
 _COMPILED = {}
@@ -319,7 +322,7 @@ def plant(grid, OX, OY, G, cx, cy, objects=(), terraces=None, sheet='district', 
     crowns keep clear of; a place's own come in through standing()); `district`: the district sheet's (OX, OY), when
     the sheet is a place. `terraces`: each glyph's (height m, edge), so all a plant draws stands on one level and crowns
     keep off railed edges."""
-    places, walls, solids = standing(objects, *(district or (OX, OY)), G)
+    places, walls, solids, lows = standing(objects, *(district or (OX, OY)), G)
     gates = gates_of(sheet, objects, OX, OY)   # the ways onto a lawn between two pillars: nothing a plant draws reaches in
     own = places.get(sheet)   # a place plants its own ground, and its trees' crowns stay over it
     places = [r for pid, r in places.items() if pid != sheet]
@@ -358,13 +361,13 @@ def plant(grid, OX, OY, G, cx, cy, objects=(), terraces=None, sheet='district', 
             if any(Point(x, y).distance(pl) < f + st.get('place_margin', PLACE_MARGIN) for pl in places): return False
             if crowns[piece] > r:   # a tree: its crown clear of the walls, the set pieces, the rails and every other tree's
                 c = crowns[piece]; pt = Point(x, y)
-                if pt.distance(walls) < c + WALL_GAP or (not solids.is_empty and pt.distance(solids) < c + WALL_GAP): return False
+                if pt.distance(walls) < c + WALL_GAP or (not lows.is_empty and pt.distance(lows) < TRUNK_CLEAR) or (not solids.is_empty and pt.distance(solids) < c + WALL_GAP): return False
                 if terraces and any(pt.distance(l) < c for l in rails(grid, terraces, x, y, c + 1, OX, OY, G)): return False
                 if any(math.hypot(x - tx, y - ty) < TRUNKS * (c + tc) for tx, ty, tc in trees_laid): return False
                 if own is not None and own.exterior.distance(pt) < c: return False
             else:   # a shrub or a drift: all it draws clear of the walls and of every solid set piece (a tower, a pier)
                 pt = Point(x, y)
-                if pt.distance(walls) < f + CLEAR or (not solids.is_empty and pt.distance(solids) < f): return False
+                if pt.distance(walls) < f + CLEAR or (not lows.is_empty and pt.distance(lows) < f + CLEAR) or (not solids.is_empty and pt.distance(solids) < f): return False
             if any(math.hypot(x - px, y - py) <= rr for (px, py), rr in st['keep']): return False
             if any(box(*ln).distance(Point(x, y)) < f for ln in st.get('lanes', ())): return False
             if any(z.distance(Point(x, y)) < f for z in gates): return False

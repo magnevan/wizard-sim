@@ -31,7 +31,7 @@
           "walked": 3820,
           "updated": 20,
           "calls": 60,
-          "tris": 13750
+          "tris": 21980
         },
         "ground": {
           "walked": 630,
@@ -1099,10 +1099,10 @@
           "tris": 20
         },
         "other": {
-          "walked": 30,
-          "updated": 30,
+          "walked": 80,
+          "updated": 110,
           "calls": 20,
-          "tris": 20
+          "tris": 1700
         },
         "passes": {
           "walked": 20,
@@ -1303,6 +1303,16 @@
         "opening/main gate byCategory.other.walked: 30 -> 80 (count 56)",
         "opening/main gate byCategory.other.updated: 30 -> 110 (count 90)",
         "opening/main gate byCategory.other.tris: 20 -> 1320 (count 1096)"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "why": "In the guards' yard itself the drill's grey drum, arms, straw goblins and ground rings are drawn, the same 56 nodes under no named group as at the main gate; and the yard's ring wall stands within reach of the start court in the bare district room too, about 6.9k wall triangles of a 296k frame",
+      "raised": [
+        "opening/guards yard byCategory.other.walked: 30 -> 80 (count 56)",
+        "opening/guards yard byCategory.other.updated: 30 -> 110 (count 90)",
+        "opening/guards yard byCategory.other.tris: 20 -> 1700 (count 1412)",
+        "district/start court byCategory.walls.tris: 13750 -> 21980 (count 18311)"
       ]
     }
   ],

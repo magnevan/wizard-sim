@@ -14,16 +14,17 @@
  *   flashes harder. The sim holds the cast (`seats.chargeT`, CHARGE in config.ts): the charge draws live from a real hold
  *   and the release plays at the share it reached (`seats.castCharge`). The lab can still preview it with `?archold=<s>`
  *   (the drawn effect holds that long after the sim's cast, then releases) and `?archarge=<0..1>`.
- * - **The dispel**: a thin shell of light round the caster cracks into shards that spin away and fall, a ring of light
- *   lifts off them up past their head, and if they held magic (a ward, an aura) it sheds as motes in its own colours that
- *   fall to the floor and go out.
+ * - **The dispel**, on the caster or an ally (sim EV.dispel): a ring of light lifts off them up past their head, and if
+ *   they held magic (a ward, an aura) the shell of light round them cracks into shards that spin away and fall, and it
+ *   sheds as motes in its own colours that fall to the floor and go out. The spark thrown at an ally, the shell and a
+ *   broken ward's panes are dispel.ts's.
  *
  * Sizes and timing are the sim's (the ring's radius from its burst event). A pure function of the records and the clock,
  * kept per tick and cut back on a rewind, as cold.ts and fire-wave.ts.
  */
 import * as THREE from 'three';
 import { FAN_K } from './glsl';
-import { EL, MAX_SEATS, N_EL, SHAPES, chargeTicks, chargingSpec, imbueReach, imbueStretch, specOf, type World } from '@wizard-sim/sim';
+import { DISPELLED, EL, EV, MAX_SEATS, N_EL, SHAPES, chargeTicks, chargingSpec, imbueReach, imbueStretch, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal } from './decal';
 import { GeyserWatch } from './geyser';
 import { caltropPops } from './caltrops-extra';
@@ -34,13 +35,14 @@ import { BurstList, RING, RingTracker, SlotPool, arcHoldS, centerAt, runesOf, st
 import { palOf } from './standins';
 import { optNum } from '../../dev-options';
 import { knobUniforms } from './knobs3d';
-import { selfDraws, burstLead, stoneExtra, isArcaneBurst, isArcaneNova, isZoneBlast, type Carried, carriedOf, isArcaneCarried } from './from-sim';
+import { DISPEL_SHELL, DispelThrow, flightTicks, type DispelHit } from './dispel';
+import { burstLead, stoneExtra, isArcaneBurst, isArcaneNova, isZoneBlast, type Carried, carriedOf, isArcaneCarried } from './from-sim';
 import { fxTexLoad } from './tex-ready';
 
 /** The release: seconds the shock is thrown out for (it's gone by then); the shell's height. */
 const ARC = { burst: 0.5, shellH: 0.75, shellPerRune: 0.12 };
 /** The dispel: how long the shell holds before it shatters, the ring's lift, and how long it all lasts. */
-const DISPEL = { crack: 0.07, lift: 0.5, life: 1.1, r: 0.6 };
+const DISPEL = { crack: DISPEL_SHELL.hold, lift: 0.5, life: 1.3, r: 0.6 };
 /** Where the staff's head is when the view gives no hand: up and a little ahead of the body. */
 const HAND = { forward: 0.45, height: 1.35 };
 /** The lab's preview of D's charge (seconds held after the sim's cast, and how full). */
@@ -630,12 +632,12 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   return vec4((data.rgb * g * 1.2 + vec3(1.2) * c) * s, c * 0.7 * s);
 }`;
 
-/** A drawn wave: a release (with D's charge held first, `hold` s, `charge` full), or a dispel round the caster. */
+/** A drawn wave: a release (with D's charge held first, `hold` s, `charge` full), or a dispel round whoever it landed on. */
 interface Wave {
   rec: RingRec; face: number; half: number; ring: boolean;
-  dispel?: boolean; hold?: number; charge?: number;
-  /** The dispel: the colour of the magic the caster held when it went off, or null if they held none. */
-  shed?: [number, number, number] | null;
+  hold?: number; charge?: number;
+  /** A dispel: who cast it from where, and what it found (sim EV.dispel). `rec` is whoever it landed on, `rec.tick` when the spark gets there. */
+  dispel?: { src: number; sx: number; sy: number; found: number; el: number };
   /** A nova or burst carrying an element: which (its glyph circle, its colours); the element's own ring or burst is the blast. */
   carried?: Carried;
 }
@@ -725,9 +727,9 @@ class Slot {
    * caster is the local player (the gauge is theirs alone). Returns the light's strength.
    */
   draw(w: Wave, age: number, heightAt: (x: number, y: number) => number, hand: [number, number, number] | null, mine: boolean): number {
-    this.cover(w.rec, heightAt);
     this.tint(w.carried);
-    if (w.dispel) { this.glyphs.mesh.visible = false; return this.drawDispel(w, age, heightAt); }
+    if (w.dispel) { this.glyphs.mesh.visible = false; return this.drawDispel(w.rec, w.dispel, age, heightAt); }
+    this.cover(w.rec, heightAt);
     const hold = w.hold ?? 0, ch = w.charge ?? 1;
     if (age < hold) return this.drawCharge(w, age, hold, ch, heightAt, hand, mine);
     age -= hold;
@@ -810,10 +812,9 @@ class Slot {
     return 0.2 + 0.5 * L;
   }
 
-  /** The dispel: the shell round the caster shatters into shards, a ring lifts off them, and held magic is shed. */
-  private drawDispel(w: Wave, age: number, heightAt: (x: number, y: number) => number): number {
-    const r = w.rec, fade = 1 - Math.min(1, age / DISPEL.life);
-    const [cx, cy] = w.ring ? centerAt(r, age) : [r.x, r.y];
+  /** The dispel: the shell round whoever it landed on shatters into shards, a ring lifts off them, and held magic is shed. */
+  private drawDispel(r: RingRec, d: NonNullable<Wave['dispel']>, age: number, heightAt: (x: number, y: number) => number): number {
+    const fade = 1 - Math.min(1, age / DISPEL.life), cx = r.x, cy = r.y;
     this.F.uFace.value = 0; this.F.uHalf.value = Math.PI;
     this.circle.mesh.visible = false;   // no circle at the feet
     // the ring: a thin band rising from the feet up past the head, thinning away
@@ -824,8 +825,9 @@ class Slot {
     if (lift < 1) this.shell.place(cx, cy, DISPEL.r - 0.1 * lift, band * (1 + lift * 5), 0, heightAt);
     this.parts.mesh.visible = true;
     this.setParts(3, age, cx, cy, heightAt, 1, 1, 1, 0, null);
-    this.P.uShed.value = w.shed ? 1 : 0;
-    if (w.shed) this.P.uShedCol.value.set(...w.shed);
+    const held = d.found !== DISPELLED.nothing;
+    this.P.uShed.value = held ? 1 : 0;
+    if (held) this.P.uShedCol.value.set(...palOf(d.el || EL.sigil).light);
     this.group.visible = fade > 0;
     return age < DISPEL.crack + 0.1 ? 0.9 : 0.4 * fade;
   }
@@ -836,15 +838,6 @@ class Slot {
 
 /** How full seat `who`'s cast was charged when it went off (the lab's `?archarge=` while it previews a hold). */
 const shotCharge = (w: World, who: number): number => (holdS() > 0 ? chargeOf() : w.seats.castCharge[who]);
-
-/** The colour of the magic seat `i` holds (its ward's lead element, else its aura's), or null if it holds none. */
-function heldColour(w: World, i: number): [number, number, number] | null {
-  const s = w.seats;
-  const lead = (els: Uint8Array): number => { let best = 0, n = 0; for (let e = 1; e <= N_EL; e++) { const c = els[i * N_EL + e - 1]; if (c > n) { best = e; n = c; } } return best; };
-  if (s.ward[i]) { const e = lead(s.wardEls); return [...palOf(e || EL.shield).light] as [number, number, number]; }
-  if (s.aura[i] > 0) { const e = lead(s.auraEls); return [...palOf(e || EL.sigil).light] as [number, number, number]; }
-  return null;
-}
 
 /** Every Arcane nova, burst, delayed blast going off and self cast (D's dispel). */
 export class ArcaneNovas {
@@ -863,9 +856,10 @@ export class ArcaneNovas {
   private charges = new Map<string, number>();
   /** The bursts and novas being charged right now, drawn live from the sim's hold (`seats.chargeT`). */
   private charging: { who: number; ticks: number; full: number; x: number; y: number; r: number; face: number; ring: boolean }[] = [];
+  private readonly thrown = new DispelThrow();
   heightAt: (x: number, y: number) => number = () => 0;
 
-  constructor() { this.slots.at(0).hide(); }
+  constructor() { this.slots.at(0).hide(); this.group.add(this.thrown.group); }
 
   afterStep(w: World): void {
     this.rings.afterStep(w);
@@ -921,14 +915,15 @@ export class ArcaneNovas {
       if (e.kind === 'burst' && (e.look === EL.arcane || gone.some((g) => g.blast && g.x === e.x && g.y === e.y)) && isZoneBlast(w, e) && !has(e.x, e.y, e.who)) {
         this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2, seed: tick % 9973, path: [] }, face: 0, half: Math.PI, ring: false });
       }
-      // the self cast: D's dispel round the caster (the sim's dispel, held.ts)
-      if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who]) {
-        const sp = specOf(w, e.who);
-        if (!selfDraws(sp, EL.arcane)) continue;
-        const bx = w.bodies.x[e.who], by = w.bodies.y[e.who];
-        if (!has(bx, by, e.who)) this.bursts.push({ rec: { tick, who: e.who, x: bx, y: by, r: 1.4, seed: tick % 9973, path: [] }, face: 0, half: Math.PI, ring: false, dispel: true, shed: heldColour(w, e.who) });
+      // the dispel, on the caster or the ally it was thrown at
+      if (e.kind === 'note' && e.ev === EV.dispel && !this.bursts.some((b) => !!b.dispel && b.rec.cast === tick && b.rec.who === e.who && b.dispel.src === e.src)) {
+        const src = e.src ?? e.who, sx = e.x2 ?? e.x, sy = e.y2 ?? e.y;
+        const fly = src === e.who ? 0 : flightTicks(Math.hypot(e.x - sx, e.y - sy));
+        this.bursts.push({ rec: { tick: tick + fly, cast: tick, who: e.who, x: e.x, y: e.y, r: 1.4, seed: (tick * 7 + e.who) % 9973, path: [] }, face: 0, half: Math.PI, ring: false, dispel: { src, sx, sy, found: e.amount ?? 0, el: e.el ?? 0 } });
       }
     }
+    // a thrown spark homes on whoever it was thrown at until it strikes
+    for (const b of this.bursts.items) if (b.dispel && tick <= b.rec.tick && w.seats.active[b.rec.who] === 1) { b.rec.x = w.bodies.x[b.rec.who]; b.rec.y = w.bodies.y[b.rec.who]; }
     this.bursts.prune(tick);
     const liveKey = (k: string): boolean => this.rings.recs.some((r) => `${r.tick}:${r.who}` === k) || this.carriedRings.recs.some((r) => `${r.tick}:${r.who}` === k);
     for (const k of this.faces.keys()) if (!liveKey(k)) this.faces.delete(k);
@@ -941,7 +936,7 @@ export class ArcaneNovas {
    * Draw every live wave at time t (s, the sim clock). `localSeat` sees its own charge gauge; `castAt` (optional) is
    * where a seat's spells leave its hands as drawn (sim x, height, sim y).
    */
-  update(t: number, lights: SpellLights | null, localSeat = -1, castAt?: (i: number) => [number, number, number] | null): void {
+  update(t: number, cam: THREE.Camera, lights: SpellLights | null, localSeat = -1, castAt?: (i: number) => [number, number, number] | null): void {
     const live: Wave[] = this.rings.live(t).map((rec) => ({ rec, face: this.faces.get(`${rec.tick}:${rec.who}`) ?? 0, half: Math.PI, ring: true, hold: holdS(), charge: holdS() > 0 ? chargeOf() : this.charges.get(`${rec.tick}:${rec.who}`) ?? 1 }));
     // a carried nova's charge starts at the sim's cast (its tracker dates the element's blast to the release)
     for (const r of this.carriedRings.recs) {
@@ -949,6 +944,9 @@ export class ArcaneNovas {
       if (c && a >= 0 && a <= lifeOf()) live.push({ rec, face: this.faces.get(k) ?? 0, half: Math.PI, ring: true, hold: holdS(), charge: holdS() > 0 ? chargeOf() : this.charges.get(k) ?? 1, carried: c });
     }
     this.bursts.live(t, live);
+    const hits: DispelHit[] = [];
+    for (const { rec, dispel: d } of this.bursts.items) if (d) hits.push({ ...d, x: rec.x, y: rec.y, t0: rec.tick / 60, cast: (rec.cast ?? rec.tick) / 60, seed: rec.seed });
+    this.thrown.draw(hits, t, cam, this.heightAt, lights, castAt);
     // a real hold: the charge draws from the press, at the share reached so far (the sim's tick, not the clock, says how long)
     for (const c of this.charging) {
       const rec = { tick: Math.round(t * 60) - c.ticks, who: c.who, x: c.x, y: c.y, r: c.r, seed: c.who, path: [] }, age = t - rec.tick / 60;
@@ -963,6 +961,6 @@ export class ArcaneNovas {
     });
   }
 
-  reset(): void { this.rings.reset(); this.carriedRings.reset(); this.carries.clear(); this.bursts.reset(); this.faces.clear(); this.charges.clear(); this.charging = []; this.slots.hideFrom(0); }
-  dispose(): void { this.slots.dispose(); }
+  reset(): void { this.rings.reset(); this.carriedRings.reset(); this.carries.clear(); this.bursts.reset(); this.faces.clear(); this.charges.clear(); this.charging = []; this.slots.hideFrom(0); this.thrown.hide(); }
+  dispose(): void { this.slots.dispose(); this.thrown.dispose(); }
 }

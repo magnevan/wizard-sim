@@ -69,6 +69,8 @@ function hushed(w: World): boolean {
 
 /** The line to show now, or undefined. */
 export const captionNow = (w: World) => (w.talk && w.talk.state[TS.line] && !hushed(w) ? LINES[w.talk.state[TS.line] - 1] : undefined);
+/** How long the line on show has been up, in seconds. */
+export const captionTime = (w: World) => (w.talk ? w.talk.state[TS.t] / T(1) : 0);
 
 function take(tk: Talk): number {
   const line = tk.queue[0];

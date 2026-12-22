@@ -205,8 +205,8 @@ export class ZoneFogs {
   /** Forget when each fog appeared (a lab drawing another world). */
   reset(): void { this.seen.clear(); this.worn.fill(NaN); this.lastT = -Infinity; }
 
-  /** One frame at sim time t. */
-  update(w: World, t: number, heightAt: HeightAt, lights: SpellLights | null, at?: (i: number) => [number, number]): void {
+  /** One frame at sim time t. `startAt`: when a cloud that waits (a boiled puddle's: boil.ts) starts to roll in, or null. */
+  update(w: World, t: number, heightAt: HeightAt, lights: SpellLights | null, at?: (i: number) => [number, number], startAt?: (x: number, y: number) => number | null): void {
     const z = w.zones, watching = t >= this.lastT && t - this.lastT <= 0.25;
     this.lastT = t;
     let n = 0, x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
@@ -220,8 +220,8 @@ export class ZoneFogs {
       if (z.type[k] !== (this.steam ? ZONE.steam : ZONE.frost)) { this.seen.delete(k); continue; }
       const x = z.x[k], y = z.y[k], r = z.r[k];
       let s = this.seen.get(k);
-      if (!s || s.x !== x || s.y !== y || s.t0 > t) { s = { t0: watching ? t : t - 9, x, y }; this.seen.set(k, s); }
-      const age = t - s.t0, amount = Math.min(1, z.life[k] / 30) * Math.min(1, age / 0.2 + 0.2);
+      if (!s || s.x !== x || s.y !== y || (s.t0 > t && startAt?.(x, y) !== s.t0)) { s = { t0: startAt?.(x, y) ?? (watching ? t : t - 9), x, y }; this.seen.set(k, s); }
+      const age = t - s.t0, amount = Math.min(1, z.life[k] / 30) * Math.max(0, Math.min(1, age / 0.2 + 0.2));
       put(x, y, r, amount, (k * 37.7) % 23, age, COVER.cloud);
       x0 = Math.min(x0, x - r - 1); x1 = Math.max(x1, x + r + 1); z0 = Math.min(z0, y - r - 1); z1 = Math.max(z1, y + r + 1);
     }

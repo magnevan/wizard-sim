@@ -30,7 +30,7 @@ import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, 
 import { atan2Turns } from './trig';
 import { chooseElement, echoChannel, echoLater } from './survive';
 import { possessed, possession } from './possess';
-import { CAST_ID, KIND, PHASE, QUEUE_MAX, concMax, runeMax, runeRate, sigilWeaponsOnly, type World } from './world';
+import { CAST_ID, EV, KIND, PHASE, QUEUE_MAX, concMax, runeMax, runeRate, sigilWeaponsOnly, type World } from './world';
 
 /** The rules' cast for each CAST_ID (index 0, no cast, reads as Force). */
 export const CASTS: readonly Cast[] = ['force', 'force', 'area', 'place', 'self', 'conjure'];
@@ -210,6 +210,11 @@ const runeCount = (spec: SpellSpec): number => Math.max(1, spec.power - spec.cou
 
 /** Ticks a cast takes to charge fully: CHARGE.fullSec x sqrt(n) for n runes. */
 export const chargeTicks = (spec: SpellSpec): number => Math.max(1, Math.round(T(CHARGE.fullSec * Math.sqrt(runeCount(spec)))));
+
+/** Tell the view seat i's charge is full now (EV.chargeFull): `thrown` its runes when it is thrown from the hand, else 0. */
+const chargeFull = (w: World, i: number, spec: SpellSpec, thrown: number): void => {
+  w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.chargeFull, who: i, x: w.bodies.x[i], y: w.bodies.y[i], el: spec.heal ? EL.life : spec.look || spec.form, amount: thrown });
+};
 
 /** The burst or nova the held Weapon button has armed, if it charges (the view reads `seats.chargeT` against its chargeTicks), else null. */
 export function chargingSpec(w: World, i: number): SpellSpec | null {
@@ -462,7 +467,9 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
     s.chargeT[i] = 0;
   } else if (s.weaponArm[i] && held & BTN.weapon) {
     const spec = canAct(w, i) ? chargingSpec(w, i) : null;
-    s.chargeT[i] = spec ? Math.min(chargeTicks(spec), s.chargeT[i] + 1) : 0;
+    const was = s.chargeT[i], full = spec ? chargeTicks(spec) : 0;
+    s.chargeT[i] = Math.min(full, was + 1);
+    if (spec && was < full && s.chargeT[i] === full) chargeFull(w, i, spec, 0);
   } else s.chargeT[i] = 0;
 
   // A cast pressed while busy is buffered, so no press is lost to recovery: it waits through the whole recovery, then
@@ -550,7 +557,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
     case PHASE.charge: {
       if (!act) { toRecovery(w, i); break; }
       const spec = specOf(w, i), full = chargeTicks(spec);
-      if (held & BTN.force && s.chanTicks[i] < full) { s.chanTicks[i]++; break; }
+      if (held & BTN.force && s.chanTicks[i] < full) { if (++s.chanTicks[i] === full) chargeFull(w, i, spec, runeCount(spec)); break; }
       if (held & BTN.force) break; // fully charged: hold as long as you like
       release(w, i, spec, s.chanTicks[i] / full);
       toRecovery(w, i);

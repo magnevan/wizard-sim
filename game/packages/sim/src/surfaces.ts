@@ -39,14 +39,14 @@ export function touchFloor(w: World, cell: number, el: number, mult = 1, heat = 
 
 /** A disc of floor touched by an element; Fire on standing water boils it into a steam cloud (zones.ts boilPuddle) credited to `src`. */
 export function floorDisc(w: World, x: number, y: number, r: number, el: number, mult = 1, heat = 1, src = -1): void {
-  let boiled = 0;
+  let boiled = 0, bx = 0, by = 0;   // the wet cells that boil, and their middle
   for (let gy = -r; gy <= r; gy += CELL) for (let gx = -r; gx <= r; gx += CELL) {
     if (gx * gx + gy * gy > r * r) continue;
     const c = cellAt(w, x + gx, y + gy);
-    if (el === EL.fire && c >= 0 && w.surf.kind[c] === SURF.water) boiled++;
+    if (el === EL.fire && c >= 0 && w.surf.kind[c] === SURF.water) { boiled++; bx += c % w.dims.gw; by += Math.floor(c / w.dims.gw); }
     touchFloor(w, c, el, mult, heat);
   }
-  if (boiled) boilPuddle(w, src, x, y, Math.min(r, SURFACE.steamRadius));
+  if (boiled) boilPuddle(w, src, x, y, Math.min(r, SURFACE.steamRadius), { x: (bx / boiled + 0.5) * CELL - w.dims.w / 2, y: (by / boiled + 0.5) * CELL - w.dims.h / 2, r: Math.sqrt((boiled * CELL * CELL) / Math.PI) });
 }
 
 export const surfAt = (w: World, x: number, y: number): number => { const c = cellAt(w, x, y); return c < 0 ? 0 : w.surf.kind[c]; };

@@ -42,7 +42,7 @@ const NOW = 'Now', STARS = 'Starred', CHANGED = 'Changed', URLS = 'URL options',
 /** Rows a Now section shows before "Show all", and matches a search shows. */
 const FIRST = 6, FOUND = 80;
 const WHEN = { now: '', spawn: 'From the next one to spawn', room: 'From the next room load' } as const;
-const SIZE_WORD = { one: 'Narrow', some: 'Medium', wide: 'Wide' } as const;
+const SIZE_WORD = { one: 'Affects little: ', some: 'Affects some: ', wide: 'Affects a lot: ' } as const;
 
 const decimals = (step: number): number => (step >= 1 ? 0 : Math.max(0, Math.ceil(-Math.log10(step) - 1e-9)));
 const fmt = (v: number): string => String(Number(v.toFixed(6)));
@@ -68,6 +68,9 @@ function nameOf(t: Tunable): { owner: string; name: string } {
   return { owner: '', name: words((NAMED.has(table) ? `${table} ` : '') + rest.join(' ')) };
 }
 
+/** The page a knob is on: its group, or the one for every enemy. */
+const pageOf = (k: Knob): string => (k.t.group.startsWith('Enemy: ') ? 'Enemies' : k.t.group);
+
 function knobs(): Knob[] {
   return tunables().map((t) => {
     const note = noteOf(t.id) ?? { text: '', reach: '', when: 'now' as const };
@@ -89,6 +92,8 @@ export class TunePanel extends DebugPanel {
   private expanded = new Set<string>();
   private uses: Uses | null = null;
   private el: Record<'hash' | 'size' | 'rail' | 'main' | 'msg' | 'state', HTMLElement> & { search: HTMLInputElement } | null = null;
+  private tabs: { name: string; b: HTMLButtonElement; n: HTMLElement }[] = [];
+  private pick: HTMLSelectElement | null = null;
   private exp: HTMLTextAreaElement | null = null;
   private opts: { reload: HTMLElement; rows: OptRow[] } | null = null;
 
@@ -141,10 +146,8 @@ export class TunePanel extends DebugPanel {
   private changed(save = true): void {
     for (const r of this.rows) this.renderRow(r);
     if (save && !this.online) saveTuning();
-    const hash = tuningHash();
-    this.tuned = hash !== 0;
+    this.tuned = tuningHash() !== 0;
     if (!this.el) return;
-    this.el.hash.textContent = this.tuned ? `tuning ${hex(hash)}` : 'defaults';
     this.el.hash.classList.toggle('on', this.tuned);
     if (this.exp) this.exp.value = exportText();
     this.renderRail();
@@ -158,13 +161,17 @@ export class TunePanel extends DebugPanel {
   }
   protected override onToggled(): void { this.host.onToggle(); }
 
-  /** Once a drawn frame: in the side view the Now page follows the fight, unless you are using it. */
+  /** Once a drawn frame: in the side view the page follows the fight and the room, unless you are using it. */
   frame(now: number): void {
     if (!this.isOpen || now < this.nextLook) return;
     this.nextLook = now + 1500;
-    if (this.wide || this.view !== NOW || this.query || !this.root || this.root.matches(':hover') || this.root.contains(document.activeElement)) return;
-    this.look();
-    if (this.signature() !== this.shown) this.show();
+    this.drawState();
+    if (this.wide || !this.root || this.root.matches(':hover') || this.root.contains(document.activeElement)) return;
+    const following = this.view === NOW && !this.query;
+    if (following) this.look();
+    // another room can use other knobs
+    const room = JSON.stringify(usesOf(this.host.world, this.host.seat())) !== JSON.stringify(this.uses);
+    if (room || (following && this.signature() !== this.shown)) this.show();
   }
 
   /** Esc and clicks beside the panel, while it covers the game (lazy-panels.ts catches them). */
@@ -192,6 +199,7 @@ export class TunePanel extends DebugPanel {
     const cols = h('div', 'tune-cols'); cols.append(rail, right);
     root.appendChild(cols);
     this.el = { hash, size, rail, main, msg, state, search };
+    this.buildRail();
   }
 
   focusSearch(): void { this.el?.search.focus(); }
@@ -201,8 +209,10 @@ export class TunePanel extends DebugPanel {
     this.root.classList.toggle('wide', this.wide);
     this.el.size.textContent = this.wide ? 'Play beside it ⇥' : 'Full size ⤢';
     this.el.size.title = this.wide ? 'Shrink to the right edge and let the game run' : 'Cover the screen, with room for everything; the game pauses';
-    this.el.state.textContent = !this.wide ? '' : this.online ? 'the game keeps running online' : 'paused';
+    this.drawState();
   }
+
+  private drawState(): void { this.el!.state.textContent = !this.wide ? '' : this.online ? 'the game keeps running online' : 'paused'; }
 
   private search(q: string): void { this.query = q.trim().toLowerCase(); this.show(); }
 
@@ -217,26 +227,42 @@ export class TunePanel extends DebugPanel {
   /** What Now is showing, but for the "12 s ago"s. */
   private signature(): string { return this.live.map((l) => l.subject.name).join('|'); }
 
-  private renderRail(): void {
-    const rail = this.el!.rail, count = new Map<string, number>();
-    let changed = 0;
-    for (const k of this.all) if (k.t.get() !== k.t.def) { changed++; count.set(k.t.group, (count.get(k.t.group) ?? 0) + 1); }
-    rail.textContent = '';
-    const tab = (name: string, n: string, group: boolean): void => {
-      const b = h('button', `tune-tabb${group ? ' grp' : ''}${!this.query && this.view === name ? ' on' : ''}`, name);
-      if (n) b.appendChild(h('span', 'tune-count', n));
+  /** The list of pages, built once: a click that lands while a field is being left must still find its button. */
+  private buildRail(): void {
+    const rail = this.el!.rail, pick = this.pick = h('select', 'tune-pick');
+    const tab = (name: string, group: boolean): void => {
+      const b = h('button', `tune-tabb${group ? ' grp' : ''}`, name), n = h('span', 'tune-count');
+      b.appendChild(n);
       b.addEventListener('click', () => this.go(name));
+      this.tabs.push({ name, b, n });
       rail.appendChild(b);
+      if (group) { const o = h('option', '', name); o.value = name; pick.appendChild(o); }
     };
-    tab(NOW, '', false); tab(STARS, '', false); tab(CHANGED, changed ? String(changed) : '', false);
-    let foes = false;
+    // the side view has no room for the groups: a menu there
+    const first = h('option', '', 'All knobs…'); first.value = ''; pick.appendChild(first);
+    pick.setAttribute('aria-label', 'All knobs');
+    pick.addEventListener('change', () => { if (pick.value) this.go(pick.value); });
+    tab(NOW, false); tab(STARS, false); tab(CHANGED, false);
     rail.appendChild(h('div', 'tune-k grp', 'Every knob'));
-    for (const g of new Set(this.all.map((k) => k.t.group))) {
-      if (g.startsWith('Enemy: ')) { if (!foes) { foes = true; const n = [...count].reduce((s, [x, c]) => s + (x.startsWith('Enemy: ') ? c : 0), 0); tab('Enemies', n ? `${n} changed` : '', true); } continue; }
-      const n = count.get(g); tab(g, n ? `${n} changed` : '', true);
-    }
+    for (const g of new Set(this.all.map(pageOf))) tab(g, true);
     rail.appendChild(h('div', 'tune-k grp', 'This page'));
-    tab(URLS, '', true); tab(SHARE, '', true);
+    tab(URLS, true); tab(SHARE, true);
+    rail.appendChild(pick);
+  }
+
+  private renderRail(): void {
+    const count = new Map<string, number>();
+    let changed = 0;
+    for (const k of this.all) if (k.t.get() !== k.t.def) { changed++; count.set(pageOf(k), (count.get(pageOf(k)) ?? 0) + 1); }
+    for (const { name, b, n } of this.tabs) {
+      const c = name === CHANGED ? changed : count.get(name) ?? 0;
+      n.textContent = !c ? '' : name === CHANGED ? String(c) : `${c} changed`;
+      b.classList.toggle('on', !this.query && this.view === name);
+    }
+    this.pick!.value = this.query ? '' : this.view;
+    if (this.pick!.selectedIndex < 0) this.pick!.value = '';
+    this.el!.hash.textContent = changed ? `${changed} changed` : 'defaults';
+    this.el!.hash.title = changed ? `Tuning ${hex(tuningHash())}: the same number on every machine with the same tuning` : '';
   }
 
   /** Draws the page (or the search) from nothing. */
@@ -353,15 +379,17 @@ export class TunePanel extends DebugPanel {
 
     const foot = h('div', 'tune-foot'), reach = h('button', `tune-reach ${k.blast.size}`);
     const things = k.blast.things, n = countOf(things);
-    // no phrase for the lot: name one of them, the section's own if it is there
-    const label1 = k.blast.label || (things.find((s) => s.name === title) ?? things[0]).name + ' and others';
-    reach.append(h('b', '', SIZE_WORD[k.blast.size]), document.createTextNode(label1));
-    if (things.length > 1) reach.append(h('span', '', n));
-    reach.title = 'What changes with this knob' + (k.blast.things.length > 1 ? ': click for the list' : '');
+    const many = things.length > 1;
+    // no phrase for the lot: count it and name one, the section's own if it is there
+    const what = !k.blast.label ? `${n}, incl. ${(things.find((s) => s.name === title) ?? things[0]).name}` : many ? `${k.blast.label} (${n})` : k.blast.label;
+    const arrow = h('span', '', many ? ' ▾' : '');
+    reach.append(h('b', '', SIZE_WORD[k.blast.size]), what, arrow);
+    reach.title = many ? 'What changes when you turn this: click for the list' : 'All that changes when you turn this';
+    reach.disabled = !many;
     let list: HTMLElement | null = null;
     reach.addEventListener('click', () => {
-      if (list) { list.remove(); list = null; return; }
-      if (k.blast.things.length > 1) el.appendChild(list = this.reachList(k.blast.things));
+      if (list) { list.remove(); list = null; arrow.textContent = ' ▾'; return; }
+      el.appendChild(list = this.reachList(things)); arrow.textContent = ' ▴';
     });
     foot.appendChild(reach);
     if (WHEN[note.when]) foot.appendChild(h('span', 'tune-when', WHEN[note.when]));
@@ -530,7 +558,7 @@ function injectTuneStyle(): void {
   st.textContent = `
 .tune.tune-panel { width: 400px; }
 .tune.tune-panel.wide { inset: 3vh 3vw; width: auto; max-width: 1640px; margin: 0 auto; z-index: 29; border: 1px solid #3a3450; border-radius: 6px; font-size: 14px; padding: 0;
-  background: rgba(14, 12, 22, 0.985); box-shadow: 0 0 0 100vmax rgba(8, 6, 14, 0.62); display: flex; flex-direction: column; overflow: hidden; }
+  background: #0e0c16; box-shadow: 0 0 0 100vmax rgba(8, 6, 14, 0.62); display: flex; flex-direction: column; overflow: hidden; }
 .tune-panel .tune-head { gap: 10px; flex: none; }
 .tune-panel.wide .tune-head { margin: 0; padding: 10px 16px; position: static; }
 .tune-panel .tune-title { flex: none; }
@@ -543,11 +571,14 @@ function injectTuneStyle(): void {
 .tune .tune-size { flex: none; }
 .tune-panel.wide .tune-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: 210px minmax(0, 1fr); }
 .tune-rail { display: flex; flex-direction: column; gap: 1px; }
+.tune-panel.wide .tune-pick { display: none; }
+.tune-panel:not(.wide) .tune-rail .grp { display: none; }
+.tune-pick { min-width: 0; flex: 1; }
+.tune .tune-tabb:hover { background: #1c1830; border-color: transparent; }
 .tune-panel.wide .tune-rail { overflow-y: auto; padding: 10px 8px 20px; border-right: 1px solid #241f34; background: #12101c; }
 .tune-panel:not(.wide) .tune-rail { flex-direction: row; gap: 4px; padding: 8px 0 0; }
-.tune-panel:not(.wide) .tune-rail .grp:not(.on) { display: none; }
 .tune .tune-tabb { display: flex; align-items: baseline; text-align: left; background: none; border-color: transparent; border-left: 2px solid transparent; padding: 6px 8px; color: #cfc9dc; }
-.tune .tune-tabb.on { background: #2a2440; border-color: transparent; border-left-color: #ffd860; color: #fff; }
+.tune .tune-tabb.on, .tune .tune-tabb.on:hover { background: #2a2440; border-color: transparent; border-left-color: #ffd860; color: #fff; }
 .tune-panel .tune-tabb .tune-count { padding-left: 6px; }
 .tune-rail .tune-k { padding: 12px 8px 4px; }
 .tune-right { min-width: 0; display: flex; flex-direction: column; }
@@ -560,13 +591,13 @@ function injectTuneStyle(): void {
 .tune-block-head { display: flex; align-items: baseline; gap: 10px; padding-bottom: 6px; }
 .tune-block h3 { margin: 0; font-size: 15px; font-weight: 650; color: #ffd860; }
 .tune-panel .tune-block .tune-k { font-size: 12px; }
-.tune-grid { display: grid; grid-template-columns: 1fr; gap: 8px; align-items: start; }
+.tune-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
 .tune-panel.wide .tune-grid { grid-template-columns: repeat(auto-fill, minmax(370px, 1fr)); gap: 10px; }
-.tune-knob { background: #1a1726; border: 1px solid #2a2540; border-radius: 5px; padding: 8px 12px 9px; min-width: 0; }
+.tune-knob { background: #1a1726; border: 1px solid #2a2540; border-radius: 5px; padding: 8px 12px 9px; min-width: 0; display: flex; flex-direction: column; }
 .tune-knob.chg { border-color: #8a7230; background: #211c26; }
 .tune-knob.off > :not(.tune-foot) { opacity: 0.55; }
 .tune-top { display: flex; align-items: center; gap: 6px; }
-.tune .tune-star { border: 0; background: none; padding: 0; width: 16px; color: #6a6484; font-size: 14px; line-height: 1; }
+.tune .tune-star { border: 0; background: none; padding: 0; width: 16px; color: #9a94b0; font-size: 14px; line-height: 1; }
 .tune .tune-star.on, .tune .tune-star:hover { color: #ffd860; background: none; }
 .tune-name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .tune .tune-was { border: 0; background: none; padding: 0 2px; color: #ffd860; font-size: 12px; white-space: nowrap; }
@@ -575,18 +606,21 @@ function injectTuneStyle(): void {
 .tune-knob.chg .tune-num { color: #ffd860; border-color: #8a7230; }
 .tune-knob .tune-range { display: block; height: 18px; margin: 4px 0 3px; }
 .tune-what { color: #cfc9dc; line-height: 1.4; }
-.tune-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 7px; font-size: 12px; color: #a39cb8; }
-.tune .tune-reach { display: inline-flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; text-align: left; background: none; padding: 1px 7px; border-radius: 10px; border-color: #3e3854; color: #cfc9dc; }
+.tune-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: auto; padding-top: 7px; font-size: 12px; color: #a39cb8; }
+.tune .tune-reach { text-align: left; background: none; padding: 1px 7px; border-radius: 10px; border-color: #3e3854; color: #cfc9dc; }
+.tune .tune-reach:disabled { cursor: default; border-color: transparent; padding-left: 0; }
 .tune-reach b { font-weight: 700; }
 .tune-reach span { color: #a39cb8; }
-.tune-reach.one b { color: #8ee070; } .tune-reach.some b { color: #ffd860; } .tune-reach.wide b { color: #ff9a6a; }
+.tune-reach.one b { color: #8ee070; } .tune-reach.some b { color: #8ec8f0; } .tune-reach.wide b { color: #ff9a6a; }
 .tune .tune-reach.wide { border-color: #6a4430; }
 .tune-off { color: #ff9a6a; }
 .tune-things { margin-top: 8px; padding-top: 7px; border-top: 1px solid #2a2540; font-size: 12px; line-height: 1.5; color: #a39cb8; }
 .tune-things b { color: #cfc9dc; font-weight: 600; }
 .tune-things .mine { color: #ffd860; }
 .tune .tune-more { margin-top: 8px; }
-.tune-panel.wide .tune-opt { max-width: 760px; grid-template-columns: minmax(0, 1fr) 200px 120px; padding: 5px 6px; }
+.tune-panel.wide .tune-opt { max-width: 760px; grid-template-columns: minmax(0, 1fr) 200px 120px; row-gap: 3px; padding: 6px; }
+.tune-panel .tune-hint { color: #a39cb8; }
+.tune-panel.wide .tune-hint { font-size: 12.5px; }
 .tune-panel.wide .tune-help { font-size: 12.5px; color: #a39cb8; }
 .tune-panel.wide .tune-io, .tune-panel.wide .tune-body { max-width: 760px; }
 `;

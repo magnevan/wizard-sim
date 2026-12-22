@@ -59,11 +59,26 @@ try {
   if (await queue()) fail('a key reached the game under the full panel');
   await shot('now');
   await p.click('.tune-knob .tune-reach.some'); await sleep(100); await shot('reach');
+  // clicks on the panel over the rune bar stay on the panel; the Esc menu and the report take the keys while they are up
+  await p.mouse.click(800, 780); await sleep(100);
+  if (await p.evaluate(() => window.wizardSim.menu.open)) fail('a click on the panel opened the rune keys under it');
+  await p.keyboard.press('F8'); await sleep(1500); await p.keyboard.press('Escape'); await sleep(100);
+  if (!(await covering())) fail('Esc for the report box closed the panel');
+  await p.evaluate(() => window.wizardSim.menu.show()); await sleep(100); await p.keyboard.press('Escape'); await sleep(100);
+  if (!(await covering()) || await p.evaluate(() => window.wizardSim.menu.open)) fail('Esc should close the menu over the panel, and only it');
+  // the Tune button shuts it
+  const bar = await p.evaluate(() => { const r = [...document.querySelectorAll('.dbg-bar button')].find((b) => b.textContent === 'Tune').getBoundingClientRect(); return [r.x + 5, r.y + 5]; });
+  await p.mouse.click(...bar); await sleep(100);
+  if (await covering()) fail('the Tune button did not close the panel');
+  await p.keyboard.press('F2'); await sleep(200);
 
   // a knob writes the config, and Changed lists it
   await tab('Starred');
   await p.evaluate(() => { const n = document.querySelector('.tune-knob input[type=number]'); n.value = '1.2'; n.dispatchEvent(new Event('change', { bubbles: true })); });
-  await tab('Changed'); await sleep(100);
+  // typing a number, then straight to a page: one click is enough
+  await p.click('.tune-knob input[type=number]', { clickCount: 3 }); await p.keyboard.type('1.3');
+  const at = await p.evaluate(() => { const r = [...document.querySelectorAll('.tune-tabb')].find((b) => b.firstChild.textContent === 'Changed').getBoundingClientRect(); return [r.x + 20, r.y + 12]; });
+  await p.mouse.click(...at); await sleep(100);
   if (await p.$$eval('.tune-knob.chg', (x) => x.length) !== 1) fail('Changed does not list the one changed knob');
   await shot('changed');
   await tab('Weapons & guards'); await sleep(100); await shot('weapons');

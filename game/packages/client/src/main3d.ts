@@ -157,7 +157,7 @@ async function boot(): Promise<void> {
   const pads = new PadSeats();
   const keyboard = new KeyboardMouse(view.canvas, view.camera);
   let recorder = new ReplayRecorder(7, MAX_SEATS);
-  const tune = new TuneSlot(world, () => (net?.state === 'playing' ? net.seat : 0), () => { keyboard.release(); pads.resync(); }, optOn('tune'));
+  const tune = new TuneSlot(world, () => (net?.state === 'playing' ? net.seat : 0), () => { if (tune.covering && menu?.open) menu.hide(); keyboard.release(); pads.resync(); }, optOn('tune'));
   const tools = new ToolsSlot(world, view.camera, view.canvas, optOn('tools'));
   tools.addSection('Weather', weatherControls);   // wind and cloud knobs (world/weather.ts), to see they're there
   const stats = new StatsSlot(world, optOn('stats'));
@@ -365,7 +365,8 @@ async function boot(): Promise<void> {
     report: report ? () => { menu!.hide(); report.show(); } : undefined,
   });
   view.hud.paint.onRebind = () => menu!.rebindRunes();
-  view.hud.paint.blocked = () => !!menu?.open || !!report?.open;
+  view.hud.paint.blocked = () => !!menu?.open || !!report?.open || tune.covering;
+  tune.above = () => !!menu?.open || !!report?.open || !!mapView?.open || !!pins?.open;
   const menuAsk = opt('menu');
   const menuSection = MENU_SECTIONS.find((x) => x.toLowerCase() === (menuAsk ?? '').toLowerCase());
   if (menuAsk) menu.show(menuSection ?? 'Resume');

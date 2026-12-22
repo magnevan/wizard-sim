@@ -2,7 +2,7 @@
  * The Tune panel's Now page: what the player is in the middle of, as subjects (reach.ts) with a line on why each is
  * here. Pure: the noted play (tune-context.ts) and the world in, a list out.
  */
-import { ARCHETYPES, CAMPAIGN, KIND, PHASE_ENC, elementName, type World } from '@wizard-sim/sim';
+import { ARCHETYPES, CAMPAIGN, KIND, PHASE_ENC, elementName, rallyOf, type World } from '@wizard-sim/sim';
 import type { Element } from '@wizard-sim/rules';
 import { TuneContext } from '../tune-context';
 import { GUARD_NAMES, WEAPON_NAMES, spellSubject, type Subject, type Uses } from './reach';
@@ -27,6 +27,8 @@ export function usesOf(w: World, seat: number): Uses {
   return {
     survive, campregen, ownregen: !campregen, hardy: w.mode.wizardHp !== undefined,
     waves: w.enc.state[0] !== PHASE_ENC.off && w.battery === null && !survive,
+    // a possessed defence draws on the Fire pool too
+    firepool: (w.mode.runeMax === undefined && w.party === null) || w.battery !== null, ownstyle: !survive, rally: rallyOf(w) !== null,
     pools: w.mode.runeMax === undefined && w.party === null,
   };
 }

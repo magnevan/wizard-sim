@@ -28,18 +28,17 @@ function add(prefix: string, rows: Record<string, readonly [text: string, reach:
 
 // ---- runes and casting ----
 
-const POOL = 'in:pools you';
 add('runes', {
   regen: ['Runes you get back a second in total, shared among the pools that aren\'t full. The main pace knob: lower means fewer, more deliberate casts. The battery\'s defences refill at this rate too.', 'in:ownregen you'],
   emptyShare: ['How many shares of the regen a pool with less than one rune takes; every other pool takes one. Higher: the element you just ran out of comes back sooner, the rest slower.', 'you'],
   surviveStart: ['Survive: runes per element at the start of a run, before power-ups.', 'in:survive you'],
   ...Object.fromEntries(['water', 'life', 'cold', 'lightning', 'arcane', 'fire', 'earth'].map((el) => [`max.${el}`,
-    [`How many ${cap(el)} runes your pool holds, which is also the most you can put in one spell.${el === 'fire' ? ' The battery\'s defences hold this many too.' : ''} The opening hands out its own amounts; only its free play uses this.`, `${POOL} +${el}`] as const])),
+    [`How many ${cap(el)} runes your pool holds, which is also the most you can put in one spell.${el === 'fire' ? ' The battery\'s defences hold this many too.' : ''} The opening hands out its own amounts; only its free play uses this.`, `in:${el === 'fire' ? 'firepool' : 'pools'} you +${el}`] as const])),
 });
 add('charge', {
   fullSec: ['Seconds a one-rune charged cast takes to fill. More runes take longer, by the square root (4 runes: twice this).', 'earth/force arcane/area arcane/conjure life/force+earth'],
   minShare: ['The share of its runes, and of its strength, that a tap spends. 1: a tap is as strong as a full charge.', 'arcane/area arcane/conjure earth/force life/force+earth'],
-  minReach: ['How far an Arcane nova or burst reaches at a tap, as a share of its full reach.', 'arcane/area arcane/conjure'],
+  minReach: ['How far an uncharged Arcane nova or burst would reach, as a share of its full reach. A tap already spends some charge (Charge min share), so it reaches a bit further than this.', 'arcane/area arcane/conjure'],
 });
 add('rhythm', {
   dryTap: ['Seconds within which two Sigil presses with no free Binding count as a double-tap, which dismisses what is under the cursor.', 'sigil/*'],
@@ -68,7 +67,7 @@ add('combat', {
   channelStatus: ['How many times faster held spells push, compared with one-shot hits.', 'water/force life/force+water'],
   sprayFalloff: ['Sprays: the share of the damage that everyone behind the nearest body takes. 1 = the whole crowd takes all of it.', 'fire/force water/force cold/force steam/force life/force+water life/force+cold life/force+fire'],
   formScaling: ['What each extra rune of the leading element adds, as a share of the first rune\'s damage. Rocks and sprays have their own curves; this is everything else, including rings, blasts and beams.', 'spell'],
-  sprayExp: ['How damage from Fire, Cold, Water and Ice grows with more of the same rune in a spell: runes to this power (0.5 = square root). Higher makes all-in spells much stronger.', '*/*+fire */*+water */*+cold */*+ice'],
+  sprayExp: ['How damage from Fire, Cold and Water grows with more of the same rune in a spell: runes to this power (0.5 = square root). Higher makes all-in spells much stronger. Ice follows Form scaling instead.', '*/*+fire */*+water */*+cold'],
   rockExp: ['How the Rock grows with Earth runes: runes to this power. Above 1, an all-Earth rock beats two smaller ones.', 'earth/force'],
 });
 
@@ -152,7 +151,7 @@ add('shapes', {
   arcJumps: ['How many times the Lightning arc jumps on. Each extra Lightning rune adds one more.', 'lightning/force life/force+lightning'],
   arcWetPick: ['How soaked a body must be before Lightning prefers jumping to it over a nearer dry one.', 'lightning/* arcane/force+lightning earth/force+lightning weapon:lightning'],
   missileSpeed: ['How fast shards fly. Rocks, the triple ice shards and weapon shots have speeds of their own.', 'ice/force life/force+ice life/force+earth'],
-  missileLife: ['Seconds a shot flies before it fades, for those with no range of their own: the wand\'s bolts, the healing stone and the archer\'s arrows.', 'life/force+earth weapon:arcane enemy:caster'],
+  missileLife: ['Seconds a shot flies before it fades, for those with no range of their own: the wand\'s bolts and the healing stone.', 'life/force+earth weapon:arcane'],
   missileRadius: ['How big a plain missile is for hitting, where the spell doesn\'t set its own size.', 'life/force+earth'],
   iceShardSpeed: ['How fast the three shards of Earth with Ice fly.', 'earth/force+ice'],
   iceShardShare: ['What each of those three shards hits for, as a share of the whole rock.', 'earth/force+ice'],
@@ -233,7 +232,7 @@ add('shapes', {
   push: ['How hard Water shoves, for each Water rune.', 'water/force water/area water/conjure life/force+water earth/*+water ice/*+water weapon:water guard:tide sigil/area+water'],
   ringChill: ['How many times harder the Frost ring chills than other Cold hits.', 'cold/area'],
   ringPush: ['How many times harder the Splash ring and Water burst shove than the spray.', 'water/area water/conjure'],
-  burstRadius: ['How wide the small bursts are round the target of a beam that carries more Arcane.', 'arcane/force life/force+arcane'],
+  burstRadius: ['How wide the small bursts are round the target of a beam that carries more Arcane.', 'arcane/force'],
   beamModEvery: ['Seconds between the extra bursts or Lightning jumps of a beam that carries them.', 'arcane/force'],
   beamModPower: ['Strength of each of those extra bursts or jumps, as a share of a one-shot hit.', 'arcane/force'],
 });
@@ -271,7 +270,7 @@ const ICE_WALL = 'shield/place+ice shield/area+ice';
 const COATED = ['fire', 'water', 'cold', 'lightning', 'arcane', 'life', 'steam'].map((e) => `shield/place+${e} shield/area+${e}`).join(' ');
 const HOLDS = 'sigil/* shield/self+earth shield/place+earth shield/area+earth shield/place+ice shield/area+ice weapon guard';
 add('casting', {
-  concMax: ['How much Concentration you have. Wards, barriers and Blink all draw on it.', 'shield/*', 'room'],
+  concMax: ['How much Concentration you have. Wards, barriers and Blink all draw on it. In the opening it counts from when you are next given Shield.', 'in:ownstyle shield/*'],
   concRegen: ['Concentration you get back a second.', 'shield/*'],
   concPerRune: ['Concentration in one old Shield rune: what Survive\'s start and Shield power-ups convert at.', 'in:survive shield/*'],
   blinkCost: ['Concentration a Blink costs.', 'shield/force'],
@@ -279,7 +278,7 @@ add('casting', {
   wardSpecific: ['Concentration a ward made with elements drains for each point it absorbs.', 'shield/self'],
   barrierLump: ['Concentration raising a barrier costs at once, before it starts draining.', FIELDS],
   barrierBlow: ['Concentration a barrier drains for each point of damage it takes.', FIELDS],
-  bindings: ['How many Bindings you have: how many weapons, auras, devices, guards and stone things you can hold at once.', HOLDS, 'room'],
+  bindings: ['How many Bindings you have: how many weapons, auras, devices, guards and stone things you can hold at once. In the opening it counts from the next start.', `in:ownstyle ${HOLDS}`],
   surviveBindings: ['Survive: Bindings at the start of a run.', `in:survive ${HOLDS}`],
   bindCooldown: ['Seconds a Binding takes to come back after what it held has ended.', HOLDS],
 });
@@ -550,11 +549,11 @@ add('campaign', {
   hardy: ['How many times the usual health wizards have in the infirmary\'s, battery\'s and flame\'s own rooms. The joined-up opening doesn\'t use it.', 'in:hardy you', 'room'],
 });
 add('perks', {
-  rallyTime: ['Seconds standing by a downed ally to get them up.', 'you'],
-  rallyDrain: ['Seconds of that progress a hit on you takes away.', 'you'],
-  rallyDrainGap: ['Shortest time between two such setbacks.', 'you'],
-  rallyRange: ['How close to the downed ally you must stand.', 'you'],
-  rallyHp: ['Share of their health an ally gets up with.', 'you'],
+  rallyTime: ['Seconds standing by a downed ally to get them up.', 'in:rally you'],
+  rallyDrain: ['Seconds of that progress a hit on you takes away.', 'in:rally you'],
+  rallyDrainGap: ['Shortest time between two such setbacks.', 'in:rally you'],
+  rallyRange: ['How close to the downed ally you must stand.', 'in:rally you'],
+  rallyHp: ['Share of their health an ally gets up with.', 'in:rally you'],
   echoDelay: ['Echo: seconds after a spell before its free second copy goes off.', 'in:survive spell'],
   echoKeyWeight: ['Echo: how many times likelier it is to be offered before a big wave.', 'in:survive you'],
   lingerLife: ['Lingering: how many times longer what you place lasts.', 'in:survive */place'],

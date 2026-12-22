@@ -59,19 +59,22 @@ export class TuneSlot extends PanelSlot<TunePanel> {
   /** What the player did lately, noted every step from boot, open or not. */
   private readonly context = new TuneContext();
   /** `onToggle`: it opened, shut or changed size (let go of the keys). */
+  /** Is another screen (the Esc menu, the report, the map, the pins) open over the panel? Then keys and clicks are its. */
+  above: () => boolean = () => false;
   constructor(private world: World, private seat: () => number, private onToggle: () => void, openNow: boolean) {
     super('right', 'F2', 'Tune', 'Tuning panel', 3);
     // While it covers the game, the game and the menu get no keys or clicks (typing in its fields still works); Esc or a
     // click beside it shuts it. The panels' own keys (F2 to F9) and the browser's go through.
     addEventListener('keydown', (e) => {
-      if (!this.covering || /^F\d+$/.test(e.code) || e.ctrlKey || e.metaKey) return;
+      if (!this.covering || this.above() || /^F\d+$/.test(e.code)) return;
       if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) this.real!.escape(); return; }
       const field = e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
       if (e.key === '/' && !field) { e.preventDefault(); this.real!.focusSearch(); }
       if (!field) e.stopImmediatePropagation();
     }, true);
     addEventListener('pointerdown', (e) => {
-      if (!this.covering || !(e.target instanceof Node) || this.real!.rootEl!.contains(e.target)) return;
+      if (!this.covering || this.above() || !(e.target instanceof Element) || this.real!.rootEl!.contains(e.target)) return;
+      if (e.target.closest('.dbg-bar')) return; // the panels' own buttons: Tune's shuts it on the click
       e.preventDefault(); e.stopImmediatePropagation();
       this.toggle();
     }, true);

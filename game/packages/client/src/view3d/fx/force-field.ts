@@ -45,6 +45,8 @@ const CHUNK = 6, FRONT = 2.6, GLASS_LIGHT = 0x8fdcff;
 const CRACKED = 9;
 /** u: ground lower than this is a gorge the glass spans. */
 const GORGE = -4;
+/** u: ground that steps up this much from one column to the next is a wall the glass runs into, not a slope it follows. */
+const STOREY = 1.5;
 /** An ally's spell through the glass: the tent's radius and depth (u), and pixels of bend a unit of the normal's lean gives. */
 const PASS_R = 1.25, PASS_DEPTH = 0.55, PASS_REFRACT = 60;
 /** The seam mesh's half-width (u): room for the raise's shockwave to run out over the floor. */
@@ -819,7 +821,7 @@ export class ForceFields {
 
   hide(): void { this.group.visible = this.haze.visible = this.coatHaze.visible = false; }
 
-  reset(): void { this.foot.clear(); this.tops.clear(); this.levels.clear(); this.hits = []; this.ends = []; this.spent.reset(); this.prev.clear(); this.shots.clear(); this.hide(); for (const l of this.looks) l.reset?.(); }
+  reset(): void { this.foot.clear(); this.hits = []; this.ends = []; this.spent.reset(); this.prev.clear(); this.shots.clear(); this.hide(); for (const l of this.looks) l.reset?.(); }
 
   private readonly frustum = new THREE.Frustum();
   private readonly clip = new THREE.Matrix4();
@@ -859,27 +861,13 @@ export class ForceFields {
     return v;
   }
 
-  /**
-   * How far above its `foot` the place's glass is raised at x, to meet it where the ground steps up (the ward's side of
-   * the gorge is a wall's height higher): its top climbs to the higher stretch's over the last few units.
-   */
-  private readonly tops = new Map<number, number>();
-  private readonly levels = new Map<number, number>();
-  private liftAt(s: Seg, x: number, foot: number, heightAt: HeightAt): number {
-    if (s.owner >= 0) return 0;
-    const at = Math.floor(x * 2), f = x * 2 - at;
-    return Math.max(0, this.levelOf(s, at, heightAt) * (1 - f) + this.levelOf(s, at + 1, heightAt) * f - foot);
-  }
-  /** The level the glass's top keeps to at a half unit `key`: the ground there, or a slope down from higher ground near by. */
-  private levelOf(s: Seg, key: number, heightAt: HeightAt): number {
-    let v = this.tops.get(key);
-    if (v === undefined) {
-      const level = (k: number) => { let h = this.levels.get(k); if (h === undefined) { h = this.footAt(s, k / 2, heightAt); this.levels.set(k, h); } return h; };
-      v = level(key);
-      for (let d = -16; d <= 16; d++) v = Math.max(v, level(key + d) - Math.max(0, Math.abs(d) - 1) * 0.45);
-      this.tops.set(key, v);
+  /** Where between two columns (shares f0..f1 of the place's glass, feet g0 and g1) the ground steps up: the wall's face. */
+  private stepAt(s: Seg, f0: number, g0: number, f1: number, g1: number, heightAt: HeightAt): [number, number] {
+    for (let k = 0; k < 6; k++) {
+      const f = (f0 + f1) / 2, g = this.footAt(s, s.ax + (s.bx - s.ax) * f, heightAt);
+      if (Math.abs(g - g0) < Math.abs(g - g1)) f0 = f; else f1 = f;
     }
-    return v;
+    return [f0, f1];
   }
 
   /** Draw at time t (s, the sim clock). */
@@ -908,22 +896,33 @@ export class ForceFields {
       const cols = Math.max(2, Math.ceil(L1 / 0.25)), rows = 20;   // fine enough that a spell's tent through it has a shape
       const torn = s.owner < 0 && front !== undefined;
       if (live > 0 && rise > 0) {
-        // Adjacent quads share vertices. A whole vertical column shares one ground sample.
+        // The place's glass keeps a level top on each storey: it runs into the face of a wall, and starts again on top of it.
+        const at: { f: number; g: number }[] = [], cuts = new Map<number, number>();   // the columns; the ones with no glass after them, and where
         for (let i = 0; i <= cols; i++) {
-          const f = f0 + (f1 - f0) * i / cols, x = s.ax + dx * f, y = s.ay + dy * f, g = this.footAt(s, x, heightAt), n = nAt(f);
+          const f = f0 + (f1 - f0) * i / cols, g = this.footAt(s, s.ax + dx * f, heightAt), was = at[at.length - 1];
+          if (s.owner < 0 && was && Math.abs(g - was.g) > STOREY) {
+            const [a, b] = this.stepAt(s, was.f, was.g, f, g, heightAt);
+            at.push({ f: a, g: was.g }); cuts.set(at.length - 1, a); at.push({ f: b, g });
+          }
+          at.push({ f, g });
+        }
+        // Adjacent quads share vertices. A whole vertical column shares one ground sample.
+        for (let i = 0; i < at.length; i++) {
+          const { f, g } = at[i], x = s.ax + dx * f, y = s.ay + dy * f, n = nAt(f);
           // the running glass climbs out of its seam behind the front, flaring as it does, in tongues that flicker
           const behind = torn ? x - front! : 99, beat = runs ? Math.floor(t * 14) : Math.floor(t * 3 + hash(i, 0, 5));
           const up = behind < FRONT ? rise * Math.min(1, (behind / FRONT) * (0.75 + 0.5 * hash(Math.floor(x * 1.6), beat, 3)) + 0.12) : rise;
           const flare = Math.max(intro, behind < FRONT * 2 ? 1 - behind / (FRONT * 2) : 0);
-          const toEnd = Math.min(s.endA ? f * L : 99, s.endB ? (1 - f) * L : 99);
-          const high = FIELD_H + this.liftAt(s, x, g, heightAt), hp = torn && !runs ? Math.min(hpK, 0.12 + 0.88 * Math.max(0, behind) / CRACKED) - 2 : hpK; // (less 2: jammed, for the shader)
+          let toEnd = Math.min(s.endA ? f * L : 99, s.endB ? (1 - f) * L : 99);
+          for (const c of cuts.values()) toEnd = Math.min(toEnd, Math.abs(f - c) * L);
+          const hp = torn && !runs ? Math.min(hpK, 0.12 + 0.88 * Math.max(0, behind) / CRACKED) - 2 : hpK; // (less 2: jammed, for the shader)
           for (let j = 0; j <= rows; j++) {
             const v = j / rows;
-            if (i < cols && j < rows) {
+            if (i < at.length - 1 && !cuts.has(i) && j < rows) {
               const a = P.length / 3, b = a + rows + 1;
               indices.push(a, b, b + 1, a, b + 1, a + 1);
             }
-            P.push(x, g + v * high, y); N.push(n[0], flare, n[1]);
+            P.push(x, g + v * FIELD_H, y); N.push(n[0], flare, n[1]);
             W.push(hp, up, live, ly.gid);
             UV.push(ly.u0 + f * L + seed * 10, v, toEnd, seed);
             C.push(s.coat[0], s.coat[1], s.coat[2], s.coat[3]);

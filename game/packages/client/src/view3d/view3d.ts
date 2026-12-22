@@ -25,7 +25,7 @@ import { RoadView } from './road';
 import { syncRoadOut } from './road-out';
 import { DrumView } from './drum';
 import { FlameView } from './flame';
-import { BoutView, boutBodyFx } from './bout';
+import { BoutView, boutBodyFx, gateBodyFx, loadGate } from './bout';
 import { loadYard } from './yard-models';
 import { OrderlyView } from './orderly';
 import { TeachView } from './teaching';
@@ -520,7 +520,7 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => boutBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     this.bodies.standAt = (i) => this.batteryView.standAt(w, i);
     this.hud.rune = this.localSeat >= 0 ? this.spells.infusion.rune(this.localSeat, infT, (i) => this.drawnAt(w, i, alpha)) : null;
     // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)
@@ -602,6 +602,7 @@ export class View3D implements GameView {
       if (w.flame) (this.flame ??= new FlameView(this.scene)).sync(w, now, ground); else this.flame?.sync(w, now, ground);
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard
       if (w.drum) loadYard();
+      loadGate(w);
       if (w.drum && yardNear(w)) {
         (this.drum ??= new DrumView(this.scene)).sync(w, alpha, now, ground);
         (this.bout ??= new BoutView(this.scene)).sync(w, alpha, ground);

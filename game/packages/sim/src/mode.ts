@@ -75,6 +75,8 @@ export interface EnemyRules {
   restAt?(w: World, i: number): [number, number] | undefined;
   /** Where ally i stands while no enemy is in its sight (a guard's post); undefined: it stands where it is. */
   allyPost?(w: World, i: number): [number, number] | undefined;
+  /** May ally i go for enemy t (a guard keeps near its post)? Without the hook, for any in its sight. */
+  allyMinds?(w: World, i: number, t: number): boolean;
   /** Who enemy i goes for, before the nearest wizard or ally (-1: nobody in particular). */
   target?(w: World, i: number): number;
   /** Where an archer stands against target t. */

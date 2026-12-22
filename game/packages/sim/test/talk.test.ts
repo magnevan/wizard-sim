@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOUT_PHASE, BS, DID, DRUM_PHASE, DS, LINES, NO_INPUT, T, captionNow, createWorld, lineId, restore, say, snapshot, step, type World } from '../src';
+import { BOUT_PHASE, BS, DID, DRUM_PHASE, DS, LINES, NO_INPUT, T, captionNow, createWorld, lineId, markerOf, restore, say, snapshot, step, type World } from '../src';
 
 const opening = (): World => createWorld(7, 2, { room: 'opening' });
 const run = (w: World, ticks: number): void => { for (let k = 0; k < ticks; k++) step(w, [NO_INPUT, NO_INPUT]); };
@@ -78,5 +78,14 @@ describe('spoken lines', () => {
     const seen = new Set<string>();
     for (let k = 0; k < T(30); k++) { run(w, 1); const key = captionNow(w)?.key; if (key) seen.add(key); }
     expect([...seen]).toEqual(expect.arrayContaining(['choked', 'mend', 'mostly', 'thatsUs']));
+  });
+
+  it('has the sergeant call after whoever leaves by the main gate, drill or no drill', () => {
+    for (const checkpoint of ['court', 'infirmary']) { // the drill not begun, and over
+      const w = createWorld(7, 1, { room: 'opening', checkpoint }), m = markerOf(w.def, 'court--gate-battery')!;
+      w.bodies.x[0] = m.x; w.bodies.y[0] = m.y + 3;
+      run(w, 3);
+      expect(captionNow(w)?.key).toBe('horn');
+    }
   });
 });

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { arcadeBays, newArcade, newPassage, passageCuts, walkSolids, withArches } from '../src/world/building/arcade';
 import { blank, defaultRoof, shell, wound, type Building, type Pt, type Volume } from '../src/world/building/model';
 import { cutOpenings } from '../src/world/building/openings';
+import { rangeOf, type RangeOpts } from '../src/world/building/range';
 import { newCourse, trimParts } from '../src/world/building/trim';
 
 // a cloister walk 12 m by 3.6 m, 4 m to the eaves, open to the north (wall 0) and the west (wall 3)
@@ -100,26 +101,26 @@ describe('gate passages', () => {
 // arcade or a pierced volume must be the ones the game draws. Fails once the building changes after the scene was
 // compiled (run compose.py opening, compile.py opening --room, then npm run content:build).
 describe('arcades in the game', () => {
-  it('the opening walls in the cloister walk and the gate passage where the building file puts them', async () => {
-    const scene = (await import('../src/world/kit-opening.json')).default as unknown as { instances: { p: string; x: number; y: number; rot: number; src: string }[]; buildings: { src: string; building: string; solid?: { vol: string; poly: number[][] }[] }[] };
-    const b = scene.buildings.find((x) => x.building === 'start-cloister')!;
-    const file = JSON.parse(readFileSync(join(__dirname, '../../../../tools/kit/buildings/start-cloister.building.json'), 'utf8')) as Building;
-    const it = scene.instances.find((i) => i.src === b.src)!, dd: Pt = [Math.cos(it.rot), Math.sin(it.rot)];
-    const all = file.volumes.flatMap((v) => v.poly).map((p) => [p[0] * file.cell, p[1] * file.cell]);
-    const mx = (Math.min(...all.map((p) => p[0])) + Math.max(...all.map((p) => p[0]))) / 2, my = (Math.min(...all.map((p) => p[1])) + Math.max(...all.map((p) => p[1]))) / 2;
-    const place = (p: Pt): Pt => [it.x + ((p[0] - mx) * dd[1] + (p[1] - my) * dd[0]) / 0.6, it.y + (-(p[0] - mx) * dd[0] + (p[1] - my) * dd[1]) / 0.6];
-    const key = (pl: number[][]) => pl.map((p) => `${p[0].toFixed(2)},${p[1].toFixed(2)}`).sort().join(' ');
-    const bad: string[] = [];
-    let n = 0;
-    for (const v of file.volumes) {
-      const want = walkSolids(v, file);
-      if (!want) continue;
-      n++;
-      const got = new Set((b.solid ?? []).filter((s) => s.vol === v.id).map((s) => key(s.poly)));
-      const w = new Set(want.map((pl) => key(pl.map(place))));
-      if (got.size !== w.size || [...w].some((k) => !got.has(k))) bad.push(v.id);
+  it("the opening walls in the court's arcades and gate passages where the building files put them", async () => {
+    const scene = (await import('../src/world/kit-opening.json')).default as unknown as { instances: { p: string; x: number; y: number; rot: number; src: string; range?: RangeOpts }[]; buildings: { src: string; building: string; solid?: { vol: string; poly: number[][] }[] }[] };
+    const same = (a: number[][], b: number[][]) => a.length === b.length && a.every((p) => b.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.01));
+    const bad: string[] = [], seen = new Set<string>();
+    for (const b of scene.buildings.filter((x) => ['court-wing', 'court-gatehouse', 'court-hall'].includes(x.building))) {
+      const it = scene.instances.find((i) => i.src === b.src)!;
+      const file = rangeOf(JSON.parse(readFileSync(join(__dirname, `../../../../tools/kit/buildings/${b.building}.building.json`), 'utf8')) as Building, it.range);
+      const dd: Pt = [Math.cos(it.rot), Math.sin(it.rot)];
+      const all = file.volumes.flatMap((v) => v.poly).map((p) => [p[0] * file.cell, p[1] * file.cell]);
+      const mx = (Math.min(...all.map((p) => p[0])) + Math.max(...all.map((p) => p[0]))) / 2, my = (Math.min(...all.map((p) => p[1])) + Math.max(...all.map((p) => p[1]))) / 2;
+      const place = (p: Pt): Pt => [it.x + ((p[0] - mx) * dd[1] + (p[1] - my) * dd[0]) / 0.6, it.y + (-(p[0] - mx) * dd[0] + (p[1] - my) * dd[1]) / 0.6];
+      for (const v of file.volumes) {
+        const want = walkSolids(v, file);
+        if (!want) continue;
+        seen.add(b.building);
+        const got = (b.solid ?? []).filter((s) => s.vol === v.id).map((s) => s.poly), w = want.map((pl) => pl.map(place));
+        if (got.length !== w.length || w.some((pl) => !got.some((g) => same(pl, g)))) bad.push(`${b.src} ${v.id}`);
+      }
     }
-    expect(n).toBeGreaterThan(1);
+    expect([...seen].sort()).toEqual(['court-gatehouse', 'court-hall', 'court-wing']);
     expect(bad).toEqual([]);
     void wound;
   });

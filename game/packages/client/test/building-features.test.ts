@@ -118,12 +118,13 @@ describe('silhouette features', () => {
     v.features = v.features!.map((f) => (f.kind === 'porch' ? { ...f, wall: 1.5 } : f));
     expect(parity(d)).toEqual([]);
   });
-  it('compile.py agrees on features grown from an arcade and a pierced gatehouse (start-cloister)', () => {
-    const d = JSON.parse(readFileSync(join(KIT, 'buildings/start-cloister.building.json'), 'utf8')) as Building, by = (id: string) => d.volumes.find((x) => x.id === id)!;
-    for (const id of ['v12', 'v13', 'v14']) expect(by(id)).toBeTruthy();
-    by('v12').features = [{ ...newTurret(by('v12'), d.cell), id: 'f1', from: 0 }, { ...(newFeature(by('v12'), 'crossGable', d.cell) as Feature), id: 'f2', out: 0.5 } as Feature];
-    by('v13').features = [{ ...newFeature(by('v13'), 'porch', d.cell), id: 'f1' }, { ...newFeature(by('v13'), 'tower', d.cell), id: 'f2' }];
-    expect(parity(d)).toEqual([]);
+  it('compile.py agrees on features grown from an arcade and a pierced gatehouse (court-wing, court-gatehouse)', () => {
+    const load = (n: string) => JSON.parse(readFileSync(join(KIT, `buildings/${n}.building.json`), 'utf8')) as Building;
+    const wing = load('court-wing'), walk = wing.volumes.find((v) => v.arcade)!, gate = load('court-gatehouse'), arch = gate.volumes.find((v) => v.passages?.length)!;
+    walk.features = [{ ...newTurret(walk, wing.cell), id: 'f1', from: 0 }, { ...(newFeature(walk, 'crossGable', wing.cell) as Feature), id: 'f2', out: 0.5 } as Feature];
+    arch.features = [{ ...newFeature(arch, 'porch', gate.cell), id: 'f1' }, { ...newFeature(arch, 'tower', gate.cell), id: 'f2' }];
+    expect(parity(wing)).toEqual([]);
+    expect(parity(gate)).toEqual([]);
   });
   it('compile.py agrees on a bent outline with a slanted wall, and reads a null like a missing value', () => {
     // bent inward but not square-cornered: drawn whole (not as wings), its pavilions solid on both sides

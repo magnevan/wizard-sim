@@ -99,8 +99,8 @@ describe('contact by rule on the shipped scenes', () => {
     for (const p of standing) expect(p).not.toMatch(/\.tree-|^(edge|sweep|cliff|joint|connector|glyph|building|vine)\./);
     expect(standing.size).toBeGreaterThan(20);
   });
-  test("an arcade's seam rings its piers, not its open arches: the cloister's walls stand on less than its footprint", () => {
-    const doc = JSON.parse(fs.readFileSync(new URL('../../../../tools/kit/buildings/start-cloister.building.json', import.meta.url), 'utf8')) as Building;
+  test("an arcade's seam rings its piers, not its open arches: the court wing's walls stand on less than its footprint", () => {
+    const doc = JSON.parse(fs.readFileSync(new URL('../../../../tools/kit/buildings/court-wing.building.json', import.meta.url), 'utf8')) as Building;
     const area = (pl: [number, number][]) => Math.abs(pl.reduce((s, p, k) => { const q = pl[(k + 1) % pl.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
     const foot = doc.volumes.filter((v) => v.poly.length >= 3 && v.base <= 0.05).reduce((s, v) => s + area(v.poly.map((p) => [p[0] * doc.cell, p[1] * doc.cell])), 0);
     expect(groundSolids(doc).reduce((s, pl) => s + area(pl), 0)).toBeLessThan(foot * 0.95);

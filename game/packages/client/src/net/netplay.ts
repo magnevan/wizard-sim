@@ -558,7 +558,8 @@ export class NetPlay {
       this.release();
       this.message = `${this.who(m.seat)} disconnected. Their seat is kept for them.`;
     } else if (m.t === 'resume') {
-      if (m.seat === this.seat) return;
+      // (it is sent three times: a later copy would throw away the inputs the seat has sent since, which it won't send again)
+      if (m.seat === this.seat || s.goneSeats()[m.seat]?.until === m.at) return;
       this.heldDrops = this.heldDrops.filter((d) => d.seat !== m.seat);
       s.resumeSeat(m.seat, m.at, m.since);
       this.joinedPlayers[m.seat] = m.peer;

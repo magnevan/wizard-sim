@@ -19,12 +19,13 @@ import { EL, N_EL } from './elements';
 import { len } from './geom';
 import type { PlayerInput } from './input';
 import { BTN } from './input';
-import { tickRally, wizardsUp, getUp } from './rally';
+import { getUp } from './rally';
+import { allDown, forgetFalls, tickSink } from './sink';
 import { ROUTE, grantRoute } from './route';
 import { spawnAlly, spawnEnemy } from './spawn';
 import { damageWall, isField, rayHitsSeg, segLen } from './walls';
 import { atan2Turns } from './trig';
-import { AI, EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, SURF, TERRAIN, concMax, newRally, runeMax, type Flame, type World } from './world';
+import { AI, EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, SURF, TERRAIN, concMax, newSinks, runeMax, type Flame, type World } from './world';
 
 export const FLAME = {
   /** The line's y, and the pylons' x from the east end: the first heap lies between the first two, the second between the last two. */
@@ -57,6 +58,8 @@ export const FLAME = {
   retry: [[18, 5], [20, 5], [18, 7], [20, 7]],
   /** s with everyone down before the step starts again. */
   again: 2.5,
+  /** The share of health the fallen get up with as the glass closes over the first heap. */
+  closedHp: 0.5,
 } as const;
 
 export const FLAME_PHASE = { first: 0, second: 1, done: 2 } as const;
@@ -90,7 +93,7 @@ export const heapSpan = (k: number): readonly [number, number] => (k ? [FLAME.py
 export const newFlame = (): Flame => ({
   state: new Int32Array(FS_LEN), wedge: new Float64Array(2 * W_LEN), tag: new Uint8Array(MAX_BODIES),
   spotX: new Float64Array(MAX_BODIES), spotY: new Float64Array(MAX_BODIES),
-  cracks: new Float64Array(MAX_WALLS), crackBorn: new Float64Array(MAX_WALLS), ...newRally(),
+  cracks: new Float64Array(MAX_WALLS), crackBorn: new Float64Array(MAX_WALLS), ...newSinks(),
 });
 
 const note = (w: World, text: string, x: number, y: number): void => { w.events.push({ tick: w.clock[0], kind: 'fizzle', who: -1, x, y, ev: EV.wiped, text }); };
@@ -122,7 +125,7 @@ export function layFlame(w: World): void {
     for (let p = 0; p < PIECES; p++) body(w, spawnEnemy(w, ARCH.heap, a + each * (p + 0.5), FLAME.lineY), FTAG.heap, k, 0);
   }
   w.flame!.state[FS.wave] = -T(FLAME.first);
-  w.enc.state[0] = 1; // a fight is on: the downed stay down (rally.ts)
+  w.enc.state[0] = 1; // a fight is on: the downed stay down (sink.ts)
 }
 
 /** Is heap k the one to burn now? */
@@ -267,6 +270,7 @@ function burned(w: World, k: number): void {
     st[FS.phase] = FLAME_PHASE.second;
     grantRoute(w, EL.shield, ROUTE.shield);
     fillOpenGround(w);
+    for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && b.downed[s]) getUp(w, s, FLAME.closedHp);
     note(w, 'The glass comes down', FLAME.pylons[1], FLAME.lineY);
     return;
   }
@@ -408,6 +412,7 @@ function restart(w: World): void {
     for (let e = 1; e <= N_EL; e++) s.runes[i * N_EL + e - 1] = runeMax(w, i, e);
     s.conc[i] = concMax(w, i);
   }
+  forgetFalls(w);
   if (phase) fillOpenGround(w);
   note(w, 'Again', b.x[0], b.y[0]);
 }
@@ -449,8 +454,8 @@ export function tickFlame(w: World): void {
   placeJoiners(w);
   onePane(w);
   if (st[FS.phase] === FLAME_PHASE.done) return;
-  tickRally(w);
-  if (!wizardsUp(w)) { if (++st[FS.out] >= T(FLAME.again)) restart(w); return; }
+  tickSink(w);
+  if (allDown(w)) { if (++st[FS.out] >= T(FLAME.again)) restart(w); return; }
   st[FS.out] = 0;
   burnHeaps(w);
   stampers(w);

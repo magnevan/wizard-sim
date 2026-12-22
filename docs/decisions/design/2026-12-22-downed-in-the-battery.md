@@ -1,7 +1,8 @@
 ---
-status: accepted
+status: superseded
 date: 2026-12-22
 topic: The opening and the battery
+superseded-by: [design/2026-12-22-healed-back-from-below-zero]
 ---
 # Placeholder: downed in the battery's fight, you can get up again
 

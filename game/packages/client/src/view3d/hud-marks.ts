@@ -8,7 +8,7 @@
  * the beam's line arrives, as on the body.
  * why: code/2026-12-14-beam-status-wait
  */
-import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, PERKS, PT, STATUS, T, lostInSteam, patientOf, rallyOf, steamAbout, wayfarerOf, workAdd, type World } from '@wizard-sim/sim';
+import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, PERKS, PT, SINK, STATUS, T, lostInSteam, patientOf, rallyOf, sinkOf, steamAbout, wayfarerOf, workAdd, type World } from '@wizard-sim/sim';
 import { optOn } from '../dev-options';
 import * as X from '../art/px';
 import { clamp, easeOut, rand } from '../art/util';
@@ -63,6 +63,7 @@ export class HudMarks {
 
   draw(c: X.Ctx, w: World, v: MarkView, t: number, ct: number): void {
     if (rallyOf(w)) this.rallies(c, w, v, ct);
+    else if (sinkOf(w)) this.sunk(c, w, v, ct);
     this.bars(c, w, v);
     this.lost(c, w, v, ct);
     this.drawPops(c, w, v, t);
@@ -138,7 +139,28 @@ export class HudMarks {
   }
 
   /**
-   * Rally (Survive, the battery's fight): a downed wizard lies in a faint dashed green ring the size of the rally range; while someone rallies
+   * A wizard below zero (sim sink.ts): a ring in their colour on the ground, and over them the health they owe, a bar that
+   * grows from its right end to the left as they sink and shrinks as they are healed. Sunk to the floor it is full and grey.
+   */
+  private sunk(c: X.Ctx, w: World, v: MarkView, ct: number): void {
+    const b = w.bodies, k = sinkOf(w)!, WD = 24;
+    for (let d = 0; d < MAX_SEATS; d++) {
+      if (b.kind[d] !== KIND.wizard || !b.downed[d]) continue;
+      const [sx, sy] = v.at(d), o = v.toHud(sx, sy, 0), top = v.toHud(sx, sy, 1.2);
+      if (Number.isNaN(o.x)) continue;
+      const out = k.out[d] === 1, healed = !out && k.calm[d] < 12;
+      if (!out) {
+        const e = v.toHud(sx + b.r[d] + 0.8, sy, 0), n = v.toHud(sx, sy - b.r[d] - 0.8, 0), rx = Math.abs(e.x - o.x), ry = Math.abs(n.y - o.y);
+        X.ring(c, o.x, o.y, rx, ry, healed ? X.LIFE[2] : X.TEAMS[d % 4].light, 0.55 + 0.3 * Math.sin(ct * 5));
+      }
+      const x = Math.round(top.x - WD / 2), y = Math.round(top.y) - 8, fill = Math.round(WD * clamp(-b.hp[d] / (SINK.floor * b.maxHp[d]), 0, 1));
+      X.rect(c, x - 1, y - 1, WD + 2, 5, '#120e1a'); X.rect(c, x, y, WD, 3, '#3a1420');
+      if (fill > 0) X.rect(c, x + WD - fill, y, fill, 3, out ? '#6d6878' : healed ? X.LIFE[2] : '#b03a6a');
+    }
+  }
+
+  /**
+   * Rally (Survive): a downed wizard lies in a faint dashed green ring the size of the rally range; while someone rallies
    * them a ring outside the body fills clockwise in the rescuer's colour, and RALLY floats over them.
    */
   private rallies(c: X.Ctx, w: World, v: MarkView, ct: number): void {

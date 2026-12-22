@@ -13,7 +13,7 @@ import { disruptShare, drainShield } from './walls';
 import { disruptSeat, opened } from './held';
 import { RES, anchored, bless, colOf, guardBeam, prismRaised, resist, taken, takenPlus, unburnable, wardGeneral, wardPoints, warm } from './guards';
 import { nextFloat } from './rng';
-import { EV, KIND, MAX_SEATS, PU, WARD, hopSafe, shapes, stackOf, type World } from './world';
+import { EV, KIND, MAX_SEATS, PU, WARD, hopSafe, shapes, sinkOf, stackOf, type World } from './world';
 
 export interface HitOpts {
   /** Multiplier on everything (channels pass DT x rate, charge and spread pass their share). */
@@ -113,6 +113,7 @@ export function softenBlow(w: World, seat: number, d: number): number {
 export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: HitOpts): number {
   const b = w.bodies;
   if (b.kind[t] === KIND.none || possessed(w, t) || hopSafe(w, t)) return 0;
+  if (b.downed[t] && !o.heal && sinkOf(w)) return 0; // below zero nothing makes it worse but time
   const ss = o.statusScale ?? 1;
   const tick = w.clock[0];
   const water = c(els, at, EL.water), fire = c(els, at, EL.fire), cold = c(els, at, EL.cold), ice = c(els, at, EL.ice);

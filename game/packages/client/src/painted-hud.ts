@@ -7,7 +7,7 @@
  * comparisons and no layout.
  * why: code/2026-12-21-painted-hud-dom
  */
-import { ARCHETYPES, BIND, CASTING, KIND, MAX_SEATS, N_EL, STRUCT, T, bindMax, bindingSlots, concMax, elementId, freeBindings, type World } from '@wizard-sim/sim';
+import { ARCHETYPES, BIND, CASTING, KIND, MAX_SEATS, N_EL, SINK, STRUCT, T, bindMax, bindingSlots, concMax, elementId, freeBindings, type World } from '@wizard-sim/sim';
 import type { Element } from '@wizard-sim/rules';
 import * as X from './art/px';
 import { BarDelta } from './bar-delta';
@@ -56,12 +56,14 @@ class Bar {
   private q = [-1, -1, -1]; private fq = 0; private fs = 0;
   private low = false;
   tick: HTMLElement | null = null;
-  constructor(fillName: string) {
+  /** `debt`: a bar laid over another's trough, that grows from its right end to the left. */
+  constructor(fillName: string, private readonly debt = false) {
     this.fill = img(fillName, 'fill');
     this.chunk = img(fillName, 'fill chunk');
     this.lead = img(fillName, 'fill lead');
     for (const f of [this.fill, this.chunk, this.lead]) f.style.objectFit = 'fill';
-    this.root.append(img('trough'), this.chunk, this.lead, this.fill, this.glow);
+    if (debt) this.root.classList.add('debt');
+    this.root.append(debt ? mk('div') : img('trough'), this.chunk, this.lead, this.fill, this.glow);
     (this.root.firstChild as HTMLElement).style.cssText += 'left:0;top:0;width:206px;height:26px';
   }
   /** Back to no animation (the HUD was hidden): the next `set` snaps. */
@@ -76,15 +78,17 @@ class Bar {
       if (f !== this.fq || (f > 0 && d.flashSign !== this.fs)) {
         this.fq = f; this.fs = d.flashSign;
         this.glow.style.opacity = String(f * 0.05);
-        this.glow.style.background = d.flashSign < 0 ? '#ff6a5a' : '#ffffff';
-        this.glow.style.clipPath = `inset(0 ${100 - Math.round(top * 200) / 2}% 0 0)`;
+        this.glow.style.background = (d.flashSign < 0) === this.debt ? '#ffffff' : '#ff6a5a'; // (less debt is the good news)
+        this.glow.style.clipPath = this.cut(Math.round(top * 200));
       }
     }
     if (low !== this.low) { this.low = low; this.root.classList.toggle('low', low); }
   }
+  /** The clip that leaves q half-percents of the bar, from its own end. */
+  private cut(q: number): string { const off = 100 - q / 2; return this.debt ? `inset(0 0 0 ${off}%)` : `inset(0 ${off}% 0 0)`; }
   private clip(n: number, e: HTMLElement, k: number): void {
     const q = Math.round(k * 200);
-    if (q !== this.q[n]) { this.q[n] = q; e.style.clipPath = q >= 200 ? '' : `inset(0 ${100 - q / 2}% 0 0)`; }
+    if (q !== this.q[n]) { this.q[n] = q; e.style.clipPath = q >= 200 ? '' : this.cut(q); }
   }
   /** The reserve tick at share k of the bar (moved, not re-made, when the bar's max changes). */
   addTick(k: number): void { if (!this.tick) { this.tick = mk('div', 'tick'); this.root.append(this.tick); } this.tick.style.left = `${4 + k * 198 - 1}px`; }
@@ -96,6 +100,8 @@ export class PaintedHud {
   readonly root = mk('div', 'ph');
   private caps = new Map<string, CapView>();
   private health = new Bar('fill-red');
+  /** Health below zero (sim sink.ts), over the health bar's trough. */
+  private debt = new Bar('fill-red', true);
   private conc = new Bar('fill-gold');
   private hpNum = mk('div', 'num'); private concNum = mk('div', 'num'); private tag = mk('div', 'lab');
   private banner = mk('div', 'banner');
@@ -144,6 +150,7 @@ export class PaintedHud {
       r.append(ic, num, bar.root);
     };
     row('health', 36, this.health, this.hpNum);
+    place(this.debt.root, LEFT.x + 70, LEFT.y + 46); r.append(this.debt.root);
     row('shield', 92, this.conc, this.concNum);
     this.tag.style.cssText += ';left:262px;top:96px;font-size:13px;letter-spacing:1px;display:none';
     // the rune keyboard: Q W E R over A S D F G, the lower row shifted a third of a key right
@@ -263,7 +270,7 @@ export class PaintedHud {
   update(w: World, t: number, core: HudCore): void {
     const info = core.info, i = core.seat;
     if (info.show !== this.shown) { this.shown = info.show; this.root.style.display = info.show ? '' : 'none'; }
-    if (!info.show) { if (this.lastT >= 0) { this.lastT = -1; this.health.reset(); this.conc.reset(); } return; }
+    if (!info.show) { if (this.lastT >= 0) { this.lastT = -1; this.health.reset(); this.debt.reset(); this.conc.reset(); } return; }
     const s = w.seats, b = w.bodies;
     this.world = w; this.seat = i;
     if (Math.hypot(b.x[i] - this.at.x, b.y[i] - this.at.y) > 0.01 || t < this.at.t) this.at = { x: b.x[i], y: b.y[i], t };
@@ -272,6 +279,7 @@ export class PaintedHud {
     const dt = this.lastT < 0 ? 0 : t - this.lastT;
     this.lastT = t;
     this.health.set(mhp > 0 ? hp / mhp : 0, false, dt);
+    this.debt.set(mhp > 0 ? -hp / (SINK.floor * mhp) : 0, false, dt);
     if (hq !== this.hpQ) { this.hpQ = hq; this.hpNum.textContent = hq; }
     const cmax = concMax(w, i), cv = Math.max(0, Math.min(cmax, s.conc[i]));
     if (cmax > 0 && cmax !== this.tickMax) { this.tickMax = cmax; this.conc.addTick(STRUCT.reserve / cmax); }

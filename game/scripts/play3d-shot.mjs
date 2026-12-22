@@ -182,6 +182,8 @@ const SHOTS = [
   { name: 'lead-nurse', q: 'shot=lead-nurse&cam=30' },
   { name: 'lead-road-close', q: 'shot=lead-road&cam=13' },
   { name: 'lead-straw-close', q: 'shot=lead-straw&cam=14' },
+  // below zero in the battery's fight (--only down-sinking,down-healing,down-friend,down-out; -close zoomed in)
+  ...['sinking', 'healing', 'friend', 'out'].flatMap((m) => [{ name: `down-${m}`, q: `shot=down-${m}&at=battery-well-failing&local=0` }, { name: `down-${m}-close`, q: `shot=down-${m}&at=battery-well-failing&local=0&cam=12` }]),
   // somebody speaking (--only say-sergeant,say-soldier,say-soldier-off,say-guard-off,say-nurse,say-nurse-off,say-teacher,say-teacher-off, and
   // say-sergeant-720,say-nurse-off-720 on a small screen): client captions.ts
   ...['say-sergeant', 'say-soldier', 'say-soldier-off', 'say-guard-off', 'say-nurse-off', 'say-teacher-off'].map((name) => ({ name, q: `shot=${name}` })),

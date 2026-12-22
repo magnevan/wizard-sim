@@ -1,8 +1,10 @@
-/** Downed on foot in the battery's fight (#433): a friend rallies you, a won step gets you up, and everyone down starts the step over. */
+/** Downed on foot in the battery's fight (#433): friends heal you back from below zero, a won step gets you up, and everyone down starts the step over. */
 import { describe, expect, it } from 'vitest';
-import { ARCH, BSTEP, BTN, EL, KIND, MAX_SEATS, NO_INPUT, PERKS, T, WELL, createWorld, runeMax, spawnEnemy, step, type Room, type World } from '../src';
+import { ARCH, BSTEP, BTN, EL, KIND, MAX_SEATS, NO_INPUT, SINK, T, WELL, createWorld, runeMax, spawnEnemy, step, type Room, type World } from '../src';
 import { BWAVES } from '../src/battery-waves';
 import { siteOf } from '../src/battery';
+import { applyHit } from '../src/hit';
+import { N_EL } from '../src/elements';
 
 const NONE = [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT];
 const ticks = (w: World, n: number) => { for (let i = 0; i < n; i++) step(w, NONE); };
@@ -33,7 +35,7 @@ describe.each(WORLDS)('downed in the battery\'s fight, in %s', (room, checkpoint
     fall(w, 0);
     idle(w, BWAVES.restartAfter + 0.5);
     expect(w.bodies.downed[0]).toBe(0);
-    expect(w.bodies.hp[0]).toBe(w.bodies.maxHp[0]);
+    expect(w.bodies.hp[0]).toBeCloseTo(w.bodies.maxHp[0] * (id === 'battery-repair' ? 1 : SINK.aloneHp), 6); // nobody goes down at the repair
   });
 
   it('everyone down on foot: the attackers go, you get up refilled, and the step comes again from its first group', () => {
@@ -84,29 +86,82 @@ describe.each(WORLDS)('downed in the battery\'s fight, in %s', (room, checkpoint
     expect(enemies(w).map((i) => w.bodies.arch[i])).toContain(arch);
   });
 
-  it('a friend standing by gets you up at Rally\'s health, and nothing starts over', () => {
+  /** Two on foot with nothing coming, the second about to fall 6 u from the first, who is `busy` (moving, so a player is there). */
+  const pair = () => {
     const w = world(2);
-    idle(w, 1); hands(w); clear(w);
-    w.bodies.x[1] = w.bodies.x[0] + 30;
-    fall(w, 0);
-    idle(w, BWAVES.restartAfter + 1);
-    expect(w.bodies.downed[0]).toBe(1); // out of reach: down, but the fight goes on
-    clear(w); w.enc.left.fill(0); w.enc.state[2] = T(30);
-    w.bodies.x[1] = w.bodies.x[0] + 1; w.bodies.y[1] = w.bodies.y[0];
-    idle(w, PERKS.rallyTime + 0.1);
-    expect(w.bodies.downed[0]).toBe(0);
-    expect(w.bodies.hp[0]).toBeCloseTo(w.bodies.maxHp[0] * PERKS.rallyHp, 6);
+    idle(w, 1); hands(w); clear(w); w.enc.left.fill(0); w.enc.state[2] = T(60);
+    w.bodies.x[1] = w.bodies.x[0] + 6; w.bodies.y[1] = w.bodies.y[0];
+    return w;
+  };
+  const busy = (over: object = {}) => [{ ...NO_INPUT, aimX: 1, ...over }, { ...NO_INPUT, aimX: 1 }, NO_INPUT, NO_INPUT];
+  const run = (w: World, s: number, input = busy()) => { for (let i = 0; i < T(s); i++) { w.enc.state[2] = T(60); step(w, input); } };
+  const heal = (w: World, t: number, hp: number) => { const els = new Uint8Array(N_EL); els[EL.life - 1] = 1; applyHit(w, t, els, 0, { scale: hp / 14, heal: true, scald: false, freeze: false, source: 0, dirX: 1, dirY: 0, push: 0 }); };
+
+  it('you fall to below zero, sink, and are out at the floor: healing no longer reaches you', () => {
+    const w = pair(), max = w.bodies.maxHp[1];
+    fall(w, 1); step(w, busy()); step(w, busy());
+    expect(w.bodies.hp[1]).toBeCloseTo(-SINK.start * max, 0);
+    run(w, SINK.held + 4);
+    expect(w.bodies.hp[1] / max).toBeCloseTo(-SINK.start - 4 * SINK.rate, 1);
+    run(w, (SINK.floor - SINK.start) / SINK.rate);
+    expect(w.bodies.hp[1]).toBeCloseTo(-SINK.floor * max, 6);
+    heal(w, 1, 2 * max); run(w, 0.2);
+    expect(w.bodies.downed[1]).toBe(1);
   });
 
-  it('a friend who never comes: you get up by yourself after a while', () => {
-    const w = world(2);
-    idle(w, 1); take(w, 1, 1); // the partner is safe at a defence, and gone from the game
-    w.bodies.x[0] += 6;
-    fall(w, 0);
-    idle(w, BWAVES.aloneAfter - 0.5);
-    expect(w.bodies.downed[0]).toBe(1);
-    idle(w, 1);
-    expect(w.bodies.downed[0]).toBe(0);
+  it('healed back what you owe, you stand; less is kept, harm is not, and the next fall is deeper', () => {
+    const w = pair(), max = w.bodies.maxHp[1];
+    fall(w, 1); step(w, busy()); step(w, busy());
+    heal(w, 1, 0.4 * max); step(w, busy());
+    expect(w.bodies.hp[1]).toBeCloseTo((0.4 - SINK.start) * max, 0);
+    w.bodies.hp[1] -= 30; step(w, busy());
+    expect(w.bodies.hp[1]).toBeCloseTo((0.4 - SINK.start) * max, 0);
+    heal(w, 1, 0.25 * max); step(w, busy());
+    expect(w.bodies.downed[1]).toBe(0);
+    expect(w.bodies.hp[1]).toBeCloseTo(SINK.upHp * max, 6);
+    fall(w, 1); step(w, busy()); step(w, busy());
+    expect(w.bodies.hp[1]).toBeCloseTo(-(SINK.start + SINK.deeper) * max, 0);
+  });
+
+  it('a real Life beam from a friend 6 u off gets you up, and you can crawl but not cast', () => {
+    const w = pair(), b = w.bodies;
+    w.seats.runes[EL.life - 1] = 2;
+    fall(w, 1); step(w, busy()); step(w, busy());
+    const x = b.x[1], crawl = busy(); crawl[1] = { ...NO_INPUT, aimX: 1, moveX: 127, press0: EL.life, buttons: BTN.self };
+    run(w, 1, crawl);
+    expect(b.x[1] - x).toBeGreaterThan(0.5);
+    expect(b.x[1] - x).toBeLessThan(1.5);
+    expect(b.downed[1]).toBe(1);
+    step(w, busy({ press0: EL.life, aimX: 60 }));
+    let t = 0;
+    for (; t < T(12) && b.downed[1]; t++) step(w, busy({ aimX: 60, buttons: BTN.force }));
+    expect(b.downed[1]).toBe(0);
+  });
+
+  it('alone, the first fall gets you back up and throws the enemies back; the second starts the step over', () => {
+    const w = world(1), b = w.bodies;
+    idle(w, 1); hands(w); clear(w); w.enc.left.fill(0); w.enc.state[2] = T(60);
+    fall(w, 0); ticks(w, 2);
+    const g = spawnEnemy(w, ARCH.swarmer, b.x[0] + 1.2, b.y[0], {});
+    w.enc.state[2] = T(60);
+    idle(w, SINK.aloneAfter - 0.2);
+    expect(b.downed[0]).toBe(1);
+    b.x[g] = b.x[0] + 1.2; b.y[g] = b.y[0];
+    for (let i = 0; i < 60 && b.downed[0]; i++) ticks(w, 1);
+    expect(b.hp[0]).toBeCloseTo(b.maxHp[0] * SINK.aloneHp, 6);
+    ticks(w, 15);
+    expect(b.x[g] - b.x[0]).toBeGreaterThan(2.2);
+    fall(w, 0); idle(w, BWAVES.restartAfter + 0.2);
+    expect(b.downed[0]).toBe(0);
+    expect(b.hp[0]).toBe(b.maxHp[0]);
+    expect(b.kind[g]).toBe(KIND.none);
+  });
+
+  it('a friend whose player has left doesn\'t keep you lying there', () => {
+    const w = pair();
+    run(w, SINK.awayAfter + 0.5, [NO_INPUT, { ...NO_INPUT, aimX: 1 }, NO_INPUT, NO_INPUT]);
+    fall(w, 1); run(w, SINK.aloneAfter + 0.3, [NO_INPUT, { ...NO_INPUT, aimX: 1 }, NO_INPUT, NO_INPUT]);
+    expect(w.bodies.downed[1]).toBe(0);
   });
 
   it('downed in a possession circle, you can\'t take its defence', () => {

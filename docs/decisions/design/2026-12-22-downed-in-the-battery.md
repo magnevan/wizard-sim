@@ -1,11 +1,11 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-22
 topic: The opening and the battery
 ---
-# Downed in the battery's fight, a friend gets you up, and everyone down starts that step over
+# Placeholder: downed in the battery's fight, you can get up again
 
-**Decision.** On foot in the battery's fight, a wizard out of health lies where they fell.
+**Decision.** This is a placeholder so nobody gets stuck, not how reviving should work in the game; that design is [#440](https://github.com/magnevan/wizard-sim/issues/440). For now, on foot in the battery's fight, a wizard out of health lies where they fell.
 
 - A friend standing by them gets them up: Survive's Rally, with the same range, time and health.
 - Winning the step gets everyone still down up at half health, as clearing a Survive wave does.
@@ -20,4 +20,4 @@ topic: The opening and the battery
 
 **Rejected.** Getting straight back up, as outside a fight: falling would mean nothing. Back to the battery's gate: a walk back that teaches nothing. Full Rally health on a won step: Survive gives half.
 
-**Record.** Built before Magne confirmed it, from the plan in the backlog sweep. The yard and the infirmary keep their rule: nobody stays down there. Numbers: `PERKS.rally*` in `game/packages/sim/src/config.ts`, `BWAVES` in `game/packages/sim/src/battery-waves.ts`. Code: [Rally is one module with two homes for its state](../code/2026-12-22-rally-shared.md).
+**Record.** Magne, 2026-12-21, in the thread "Fix getting stuck when downed": "Uh, I mean that's definitely not how revive should be in the game. But we could leave it as a placeholder." The yard and the infirmary keep their rule: nobody stays down there. Numbers: `PERKS.rally*` in `game/packages/sim/src/config.ts`, `BWAVES` in `game/packages/sim/src/battery-waves.ts`. Code: [Rally is one module with two homes for its state](../code/2026-12-22-rally-shared.md).

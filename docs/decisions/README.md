@@ -23,6 +23,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [A swing that meets nobody is only air, and costs the plain blade nothing](design/2026-12-22-a-miss-shows.md) · *proposed*
 - 2026-12-22 · [Pointing at somebody aims at them](design/2026-12-22-aim-at-the-body-under-the-cursor.md) · *proposed*
 - 2026-12-22 · [A weapon grows with depth, not width](design/2026-12-22-deep-weapons-beat-wide.md) · *proposed*
+- 2026-12-22 · [Conjuring a weapon while you hold one takes over its Binding at once](design/2026-12-22-weapon-swap-takes-its-binding.md) · *proposed*
 
 ## Design
 
@@ -64,6 +65,10 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Runes and economy
 
 - 2026-12-22 · [The opening starts with one Sigil, and the well gives one Life](design/2026-12-22-one-sigil-one-life.md)
+
+### Sigil, devices, the Double
+
+- 2026-12-22 · [Conjuring a weapon while you hold one takes over its Binding at once](design/2026-12-22-weapon-swap-takes-its-binding.md) · *proposed*
 
 ### Weapons and guards
 

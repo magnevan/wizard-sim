@@ -508,29 +508,28 @@ async function boot(): Promise<void> {
     info: () => ({ ...view.info, programs: view.renderer.info.programs?.length ?? 0, geometries: view.renderer.info.memory.geometries, textures: view.renderer.info.memory.textures }),
     loadMs: view.kit.loadMs, loadBytes: view.kit.loadBytes, occluders: view.kit.occluders.length, faded: () => view.fader.count,
   };
-  if (benchMode) {
-    const benchHost = {
-      world, view,
-      load: async (f: BenchFile) => {
-        benchRunes = !!f.runes; runesMode = null;
-        await loadRoom(f.room as Room);
-        replaceWorld(world, createWorld(7, f.players, { room: f.room as Room, checkpoint: f.checkpoint }));
-        grantRunes();
-        const scene = sceneOf(f.room) ?? 'court';
-        if (view.kit.name !== scene) await view.load(scene);
-        view.spells.reset();
-        view.camera.viewH = f.cam ?? optNum('cam', VIEW_H);
-        view.camera.reset();
-      },
-    };
-    (window as unknown as { __bench: unknown }).__bench = {
-      run: (f: BenchFile, o?: BenchOptions) => import('./bench').then((m) => m.runBench(benchHost, f, o)),
-      gpu: () => {
-        const gl = view.renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
-        return { renderer: ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : 'unknown', timerQueries: prof.gpuTimer, size: [view.canvas.width, view.canvas.height] };
-      },
-    };
-  }
+  // benches play on the game's own page too, after its real loading screen (scripts/new-programs.mjs --bench)
+  const benchHost = {
+    world, view,
+    load: async (f: BenchFile) => {
+      benchRunes = !!f.runes; runesMode = null;
+      await loadRoom(f.room as Room);
+      replaceWorld(world, createWorld(7, f.players, { room: f.room as Room, checkpoint: f.checkpoint }));
+      grantRunes();
+      const scene = sceneOf(f.room) ?? 'court';
+      if (view.kit.name !== scene) await view.load(scene);
+      view.spells.reset();
+      view.camera.viewH = f.cam ?? optNum('cam', VIEW_H);
+      view.camera.reset();
+    },
+  };
+  (window as unknown as { __bench: unknown }).__bench = {
+    run: (f: BenchFile, o?: BenchOptions) => import('./bench').then((m) => m.runBench(benchHost, f, o)),
+    gpu: () => {
+      const gl = view.renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
+      return { renderer: ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : 'unknown', timerQueries: prof.gpuTimer, size: [view.canvas.width, view.canvas.height] };
+    },
+  };
   (window as unknown as { wizardSim: unknown }).wizardSim = {
     world, loads: loadTiming.loads, get recorder() { return recorder; }, tune, tools, stats, view, menu, audio, get net() { return net; }, perf, switchScenario, startWave: (n: number) => devStartWave(world, n, 1),
     // scripts/frame-cost.mjs --cost measures as the F7 panel's Measure cost does

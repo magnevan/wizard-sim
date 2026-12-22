@@ -62,6 +62,7 @@ npm run textures:ktx2 [-- name]   # encodes the textures listed in content/gener
                        # --report: download and GPU bytes per texture). npm run check:textures fails on a missing or stale one
 node scripts/new-programs.mjs   # after a build: the shader programs still built after the loading screen on a walk (#opening, over the bridge by the
                        # battery; --room, --at "x,y x,y" in sim u, --gpu), who wears each, and the frame it cost; fails on a ground program or a cut-away piece's
+node scripts/new-programs.mjs --bench court-horde   # the same during a fight (a bench in game/bench/, --ticks N, 300 by default): fails on any program built in it
 npm run frame-cost -- district opening   # what a frame costs at fixed spots of a room on the real GPU (scripts/frame-cost.mjs): nodes
                        # walked and updated, draw calls, triangles, script ms, frame ms, fps -> shots/frame-cost/<room>.json;
                        # --shots saves each spot's picture; npm run check:frame-cost holds the counts to

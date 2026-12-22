@@ -14,6 +14,7 @@
  */
 import * as THREE from 'three';
 import type { V3 } from './math';
+import { fxTexLoad } from './tex-ready';
 
 export type RGB = readonly [number, number, number];
 export type Ground = (x: number, y: number) => number;
@@ -109,22 +110,24 @@ const ROCK: number[] = (() => {
   return Array.from(g.toNonIndexed().getAttribute('position').array as Float32Array);
 })();
 
-/** Only cast stone uses the rock map. Keep the vertex colours as a fallback
- * while it loads and for the headless simulation tests. */
+/** The rock tile and its height map (linear, broad lighting removed; R height, GB its slopes), the painted grain of cast stone. */
+const ROCK_TEX: { map: THREE.Texture | null; relief: THREE.Texture | null } = { map: null, relief: null };
+if (typeof document !== 'undefined') {
+  const load = (url: URL) => new THREE.TextureLoader().loadAsync(url.href).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; });
+  fxTexLoad(Promise.all([
+    load(new URL('../../../../../content/generated/textures/rock.png', import.meta.url)),
+    load(new URL('../../../../../content/generated/textures/relief/rock-relief.png', import.meta.url)),
+  ]).then(([map, relief]) => { map.colorSpace = THREE.SRGBColorSpace; ROCK_TEX.map = map; ROCK_TEX.relief = relief; }, () => { /* drawn without them */ }));   // (awaited all together: tex-ready.ts)
+}
+
+/**
+ * Cast stone: vertex colours, with the rock tile over them. The tile is there from the start or never: one that came
+ * later would build the program a second time. why: code/2026-12-22-fight-programs
+ */
 function stoneMaterial(): THREE.MeshBasicMaterial {
-  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false });
-  if (typeof document === 'undefined') return mat;
-  const loader = new THREE.TextureLoader();
-  // Linear height data derived from the rock tile, with broad lighting removed.
-  const relief = loader.load(new URL('../../../../../content/generated/textures/relief/rock-relief.png', import.meta.url).href);
-  relief.wrapS = relief.wrapT = THREE.RepeatWrapping;
-  const map = loader.load(new URL('../../../../../content/generated/textures/rock.png', import.meta.url).href, texture => {
-    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    texture.colorSpace = THREE.SRGBColorSpace;
-    mat.map = texture;
-    mat.needsUpdate = true;
-  });
-  mat.addEventListener('dispose', () => { map.dispose(); relief.dispose(); });
+  const { map, relief } = ROCK_TEX;
+  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false, map });
+  if (!map) return mat;
   mat.onBeforeCompile = shader => {
     // why: code/2026-12-21-slab-spacing. A moving slab pins the grain to itself (anchor.xyz, yaw anchor.w); the sun turns with it.
     shader.vertexShader = 'attribute vec4 anchor; varying vec3 vRock; varying vec3 vSun;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
@@ -222,14 +225,8 @@ export class Batch {
   readonly tintBuf: Buf;
   readonly floorBuf: Buf;
   readonly solidBuf: Buf;
-  private stone?: Buf;
-  get stoneBuf(): Buf {
-    if (!this.stone) {
-      this.stone = new Buf(stoneMaterial(), 4, true);
-      this.group.add(this.stone.mesh);
-    }
-    return this.stone;
-  }
+  /** Made with the rest, not at the first wall: the loading screen compiles what is in the group. */
+  readonly stoneBuf = new Buf(stoneMaterial(), 4, true);
   /** The local player's aim (the Place reticle and its preview): never lost under raised floor (see the constructor). */
   readonly aimBuf: Buf;
   private readonly aimGhost: THREE.Mesh;
@@ -257,26 +254,25 @@ export class Batch {
     this.aimGhost = new THREE.Mesh(this.aimBuf.geo, new THREE.MeshBasicMaterial({ ...base, transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, opacity: AIM_GHOST }));
     this.aimGhost.frustumCulled = false;
     this.aimGhost.renderOrder = 7;
-    this.group.add(this.solidBuf.mesh, this.floorBuf.mesh, this.tintBuf.mesh, this.veilBuf.mesh, this.chalkBuf.mesh, this.glowBuf.mesh, this.aimGhost, this.aimBuf.mesh);
+    this.group.add(this.solidBuf.mesh, this.stoneBuf.mesh, this.floorBuf.mesh, this.tintBuf.mesh, this.veilBuf.mesh, this.chalkBuf.mesh, this.glowBuf.mesh, this.aimGhost, this.aimBuf.mesh);
     this.group.name = 'standins';
   }
 
-  dispose(): void { this.stone?.dispose(); for (const b of [this.solidBuf, this.floorBuf, this.tintBuf, this.veilBuf, this.chalkBuf, this.glowBuf, this.aimBuf]) b.dispose(); (this.aimGhost.material as THREE.Material).dispose(); }
+  dispose(): void { for (const b of [this.solidBuf, this.stoneBuf, this.floorBuf, this.tintBuf, this.veilBuf, this.chalkBuf, this.glowBuf, this.aimBuf]) b.dispose(); (this.aimGhost.material as THREE.Material).dispose(); }
 
   /** Starts a frame: `cam` is the effects' camera (fx space). */
   begin(cam: THREE.Camera): void {
-    this.floorBuf.n = this.veilBuf.n = this.chalkBuf.n = this.glowBuf.n = this.tintBuf.n = this.solidBuf.n = this.aimBuf.n = 0;
-    if (this.stone) this.stone.n = 0;
+    this.floorBuf.n = this.veilBuf.n = this.chalkBuf.n = this.glowBuf.n = this.tintBuf.n = this.solidBuf.n = this.stoneBuf.n = this.aimBuf.n = 0;
     cam.updateMatrixWorld();
     this.eye.setFromMatrixPosition(cam.matrixWorld);
     const e = cam.matrixWorld.elements;
     this.right.set(e[0], e[1], e[2]).normalize(); this.up.set(e[4], e[5], e[6]).normalize();
   }
 
-  end(): void { this.floorBuf.upload(); this.veilBuf.upload(); this.chalkBuf.upload(); this.glowBuf.upload(); this.tintBuf.upload(); this.solidBuf.upload(); this.stone?.upload(); this.aimBuf.upload(); this.aimGhost.visible = this.aimBuf.mesh.visible; }
+  end(): void { this.floorBuf.upload(); this.veilBuf.upload(); this.chalkBuf.upload(); this.glowBuf.upload(); this.tintBuf.upload(); this.solidBuf.upload(); this.stoneBuf.upload(); this.aimBuf.upload(); this.aimGhost.visible = this.aimBuf.mesh.visible; }
 
   /** Triangles drawn this frame, by batch. */
-  get counts(): { glow: number; tint: number; solid: number; aim: number } { return { glow: (this.glowBuf.n + this.veilBuf.n + this.chalkBuf.n) / 3, tint: (this.floorBuf.n + this.tintBuf.n) / 3, solid: (this.solidBuf.n + (this.stone?.n ?? 0)) / 3, aim: this.aimBuf.n / 3 }; }
+  get counts(): { glow: number; tint: number; solid: number; aim: number } { return { glow: (this.glowBuf.n + this.veilBuf.n + this.chalkBuf.n) / 3, tint: (this.floorBuf.n + this.tintBuf.n) / 3, solid: (this.solidBuf.n + this.stoneBuf.n) / 3, aim: this.aimBuf.n / 3 }; }
 
   /** The floor's height at sim (x, y), plus the lift. */
   gy(x: number, y: number): number { return this.ground(x, y) + LIFT; }

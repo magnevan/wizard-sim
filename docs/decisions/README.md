@@ -65,6 +65,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### The opening and the battery
 
 - 2026-12-22 · [Placeholder: downed in the battery's fight, you can get up again](design/2026-12-22-downed-in-the-battery.md)
+- 2026-12-22 · [Your first magic is choosing whom to help: the hurt come to the freed well](design/2026-12-22-hurt-come-to-the-well.md)
 - 2026-12-22 · [The road out of the infirmary is held softly, by dark lamps and a guard's word](design/2026-12-22-road-held-softly.md)
 - 2026-12-21 · [Prompts sit over the health panel, and the battery's camera looks a little north](design/2026-12-21-battery-prompt-and-camera.md)
 - 2026-12-21 · [You start with a weapons-only Sigil, and elements arrive along the route](design/2026-12-21-route-progression.md)
@@ -135,6 +136,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [The drum room's orderly is no body, and the Sweep's slack is a mode hook](code/2026-12-22-drum-orderly.md)
 - 2026-12-22 · [The grey flame room burns passive bodies that only Fire touches](code/2026-12-22-flame-grey.md)
 - 2026-12-22 · [The lawn ambush is its own state beside the battery's fight, and starts just off screen](code/2026-12-22-lawn-ambush.md)
+- 2026-12-22 · [The hurt at the well are ally bodies whose state is kept by name, not by body](code/2026-12-22-patients-in-the-sim.md)
 - 2026-12-22 · [Rally is one module, and its state sits in the mode's own pool](code/2026-12-22-rally-shared.md)
 - 2026-12-22 · [The sergeant is a body the bout moves itself, with its own state beside the drum's](code/2026-12-22-sergeant-bout.md)
 - 2026-12-22 · [The teaching court's beat is sim state, and its lamps go out by being covered](code/2026-12-22-teaching-court.md)

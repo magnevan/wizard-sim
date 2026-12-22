@@ -12,6 +12,8 @@ import { len } from './geom';
 import { infirmaryWell, wellFree } from './infirmary';
 import { LINES, lineId, type LineKey } from './lines';
 import type { Mode } from './mode';
+import { PATIENT, isSinking } from './patients';
+import { PATIENTS } from './patients-roster';
 import { markerOf } from './room';
 import { KIND, MAX_SEATS, type Talk, type World } from './world';
 
@@ -30,6 +32,9 @@ export const TALK = {
 
 /** The guard at the road out (client view3d/townsfolk.ts): where from the infirmary's well he stands (u), and how near he is heard. */
 export const ROAD_GUARD = { fromWell: [90, 40], heard: 6 } as const;
+
+/** The woman with the shield's place among the patients. */
+const SHIELD = PATIENTS.findIndex((p) => p.id === 'shield');
 
 /** w.talk.state slots. `line` is a line's id plus one (0: none). */
 const TS = { line: 0, t: 1, gap: 2 } as const;
@@ -162,6 +167,8 @@ function tellGuard(w: World): void {
 function tellRoad(w: World): void {
   if (w.drum && w.drum.state[DS.phase] === DRUM_PHASE.done) greetAt(w, 'court--gate-battery', 'wellLight');
   if (w.inf && !wellFree(w)) greetAt(w, 'infirmary--gate-court', 'thorns');
+  // called for the first of the sinking, as she lies down
+  if (w.inf && isSinking(w, SHIELD) && w.inf.sink[SHIELD] < T(PATIENT.sink)) say(w, 'going', 2, { first: true });
   tellGuard(w);
 }
 

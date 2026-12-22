@@ -64,6 +64,7 @@ function party(v: unknown): v is PartyState {
   if (!isObj(v) || v.v !== 1 || !isObj(v.pools)) return false;
   const pools = v.pools;
   const keys = Object.keys(pools);
+  if (v.saved !== undefined && !(Array.isArray(v.saved) && v.saved.length <= 32 && v.saved.every(str))) return false;
   return keys.length <= 32 && keys.every((k) => k.length <= MAX_STR && int(pools[k], 0, 255));
 }
 /** `until` may be Infinity (gone for good): both buses carry it. */

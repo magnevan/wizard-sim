@@ -26,8 +26,9 @@ import { drumSlack, drumStruck, layDrum, newDrum, tickDrum } from './drum';
 import { lateOrderly, tickOrderly } from './orderly';
 import { FLAME, FTAG, flamePress, layFlame, newFlame, soldierPost, stamperFace, stamperSpot, tickFlame, archerMark } from './flame';
 import {
-  INFIRMARY_CHECKPOINTS, atInfirmary, hasInfirmary, inInfirmary, infirmaryLeaveTo, infirmaryReached, lateInfirmary, newInfirmary, tickInfirmary,
+  INFIRMARY_CHECKPOINTS, atInfirmary, forgetBody, hasInfirmary, inInfirmary, infirmaryLeaveTo, infirmaryReached, lateInfirmary, newInfirmary, tickInfirmary,
 } from './infirmary';
+import { isPatient, patientDown, patientPost, patientStruck, tickPatients } from './patients';
 import { ambushAt, hasAmbush, inAmbush, newAmbush, tickAmbush } from './ambush';
 import { ROUTE, grantEverything, grantRoute } from './route';
 import { YARD_CHECKPOINTS, lateYard, newYard, sparRest, sparStandoff, sparTarget, tickYard, yardReached } from './yard';
@@ -203,12 +204,16 @@ const INFIRMARY_MODE: Mode = {
   campaign: true,
   state: (w) => { w.inf = newInfirmary(); },
   setup: () => {},
-  director: (w) => tickInfirmary(w),
+  director: (w) => { tickInfirmary(w); tickPatients(w); },
+  enemies: { allyPost: patientPost },
+  struck: patientStruck,
+  spares: isPatient,
+  planted: patientDown,
   late: (w) => lateInfirmary(w),
   regen: (w, i) => (i >= 0 && i < MAX_SEATS ? CAMPAIGN.regen : undefined),
   wizardHp: () => BODY.wizardHp * CAMPAIGN.hardy,
   pools: (w) => [w.inf!],
-  onSpawn: (w, i) => { w.inf!.tag[i] = 0; },
+  onSpawn: forgetBody,
   leaveTo: infirmaryLeaveTo,
   checkpoints: INFIRMARY_CHECKPOINTS,
   reached: infirmaryReached,
@@ -313,10 +318,14 @@ function withInfirmary(m: Mode): Mode {
   return {
     ...m,
     state: (w, opts) => { m.state?.(w, opts); if (hasInfirmary(w.def)) w.inf = newInfirmary(); },
-    director: (w) => { if (atInfirmary(w)) tickInfirmary(w); m.director(w); },
+    director: (w) => { if (atInfirmary(w)) tickInfirmary(w); if (w.inf) tickPatients(w); m.director(w); },
+    enemies: { ...m.enemies, allyPost: (w, i) => patientPost(w, i) ?? m.enemies?.allyPost?.(w, i) },
+    struck: (w, src, t, o) => patientStruck(w, src, t, o) ?? m.struck?.(w, src, t, o),
+    spares: (w, i) => isPatient(w, i) || (m.spares?.(w, i) ?? false),
+    planted: (w, i) => patientDown(w, i) || (m.planted?.(w, i) ?? false),
     late: (w) => { m.late?.(w); if (w.inf) lateInfirmary(w); },
     sheltered: (w, i) => (m.sheltered?.(w, i) ?? false) || inInfirmary(w, i),
-    onSpawn: (w, i) => { m.onSpawn?.(w, i); if (w.inf) w.inf.tag[i] = 0; },
+    onSpawn: (w, i) => { m.onSpawn?.(w, i); if (w.inf) forgetBody(w, i); },
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.inf ? [w.inf] : [])],
     checkpoints: [
       ...list.slice(0, at),

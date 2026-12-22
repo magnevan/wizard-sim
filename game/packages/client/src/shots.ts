@@ -4,7 +4,7 @@
  * (scripts/arcane3d-clips.mjs's clips), and with ?clip=1 a shot's spell is filmed (window.__seek,
  * scripts/cold3d-clips.mjs).
  */
-import { ARCH, BOUT_PHASE, BOUT_SEAT, BS, BTN, EL, KIND, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, T, breakLoose, endDrum, orderlyAt, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, snapshot, step, type World } from '@wizard-sim/sim';
+import { ARCH, BOUT_PHASE, OLD, PATIENT, PATIENTS, PT, BOUT_SEAT, BS, BTN, EL, KIND, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, T, breakLoose, endDrum, orderlyAt, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, snapshot, step, type World } from '@wizard-sim/sim';
 import { demoInput, parseDemo } from './demo';
 import { optNum, optOn } from './dev-options';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
@@ -18,7 +18,7 @@ import type { View3D } from './view3d/view3d';
  * where they were put (sim dev.ts devStage) instead of walking at the caster. `ally`: soldiers on the wizards' side.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
-export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; bout?: 'raise' | 'open' | 'thrust' | 'kneel'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over' }
+export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; bout?: 'raise' | 'open' | 'thrust' | 'kneel'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over'; hurt?: 'lying' | 'coming' | 'sinking' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' }
 interface ShotCast { spell: string; at: [number, number]; lag?: number }
 
 const SHOTS: Record<string, Shot> = {
@@ -101,6 +101,15 @@ const SHOTS: Record<string, Shot> = {
   'lookout-ward': { room: 'district', wiz: [[310, 144], [312, 144.8]], gob: [], face: 0.25 },
   // the infirmary's lawn by the beds (the grass: kit-ground.ts), one wizard standing on it
   infirmary: { room: 'infirmary', wiz: [[150, 70], [152, 70.8]], gob: [], face: 0.75 },
+  // the hurt at the freed well (sim patients.ts; open with &at=free, for the bodies' own size &cam=30)
+  'hurt-lying': { room: 'infirmary', wiz: [[66, 42], [71, 43]], gob: [], face: 0.6, hurt: 'lying' },
+  'hurt-coming': { room: 'infirmary', wiz: [[66, 42], [71, 43]], gob: [], face: 0.1, hurt: 'coming' },
+  'hurt-sinking': { room: 'infirmary', wiz: [[66, 42], [71, 43]], gob: [], face: 0.4, hurt: 'sinking' },
+  'hurt-low': { room: 'infirmary', wiz: [[63, 44], [68, 45]], gob: [], face: 0.45, hurt: 'low' },
+  'hurt-nurse': { room: 'infirmary', wiz: [[63, 44], [68, 45]], gob: [], face: 0.45, hurt: 'nurse' },
+  'hurt-led': { room: 'infirmary', wiz: [[60, 44], [65, 45]], gob: [], face: 0.45, hurt: 'led' },
+  'hurt-cot': { room: 'infirmary', wiz: [[56, 32], [60, 33]], gob: [], face: 0.6, hurt: 'cot' },
+  'hurt-mended': { room: 'infirmary', wiz: [[66, 42], [71, 43]], gob: [], face: 0.4, hurt: 'mended' },
   // a Fire spray by the infirmary's lantern post, for the night's light (&mood=night&runes=1)
   'infirmary-fire': { room: 'infirmary', wiz: [[150, 70], [156, 72]], gob: [[146, 63.5], [150, 62.8], [154, 63.5]], face: 0.75, spell: 'fire+fire+fire/force', at: [150, 63], ticks: 70, hold: true },
   // the infirmary's well and its lines (the fix: sim infirmary.ts; &at=free or &at=lit for after), two wizards south of it
@@ -187,6 +196,25 @@ function stageYard(world: World, view: View3D, moment: NonNullable<Shot['yard']>
   if (moment === 'loose') { breakLoose(world); run(T(DRUM.stillMax) + 20); } else { endDrum(world); run(1); }
 }
 
+/** The hurt at the freed well (sim patients.ts), for a room opened with the well free: run on to the moment, the old soldier mended first. */
+function stageHurt(world: World, view: View3D, moment: NonNullable<Shot['hurt']>): void {
+  const inf = world.inf!, b = world.bodies, idle = Array.from({ length: MAX_SEATS }, () => NO_INPUT), SHIELD = PATIENTS.findIndex((p) => p.sinking);
+  const run = (n: number) => { for (let k = 0; k < n; k++) { view.beforeStep(world); step(world, idle); view.afterStep(world); } };
+  const until = (there: () => boolean) => { for (let k = 0; k < 6000 && !there(); k++) run(1); };
+  const mend = (k: number) => { if (inf.slot[k] >= 0) b.hp[inf.slot[k]] = b.maxHp[inf.slot[k]]; };
+  const down = (share: number) => () => inf.phase[SHIELD] === PT.down && inf.sink[SHIELD] < T(PATIENT.sink) * share;
+  run(60);
+  if (moment === 'lying') return;
+  mend(OLD);
+  if (moment === 'coming') { until(() => inf.phase[SHIELD] === PT.coming && inf.phaseT[SHIELD] > T(9)); return; }
+  if (moment === 'sinking') { until(down(0.55)); return; }
+  if (moment === 'low') { until(down(0.08)); return; }
+  if (moment === 'mended') { until(down(0.4)); PATIENTS.forEach((_, k) => mend(k)); until(() => inf.phase.every((p) => p !== PT.coming)); run(60); PATIENTS.forEach((_, k) => mend(k)); run(T(6)); return; }
+  until(() => inf.phase[SHIELD] === PT.out && inf.phaseT[SHIELD] > T(3));
+  if (moment === 'led') until(() => inf.phase[SHIELD] === PT.led && inf.phaseT[SHIELD] > T(2));
+  if (moment === 'cot') { until(() => inf.phase[SHIELD] === PT.cot); run(30); }
+}
+
 /** The orderly's stills: her light on over a healing wizard and a raise, or out with the drum wild. */
 function stageOrderly(world: World, view: View3D, moment: NonNullable<Shot['orderly']>): void {
   const b = world.bodies, s = world.seats, d = world.drum!, [cx, cy] = drumAt(world), [ox, oy] = orderlyAt(world);
@@ -222,6 +250,7 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
   if (shot.bout) stageBout(world, view, shot.bout);
   if (shot.orderly) stageOrderly(world, view, shot.orderly);
   if (shot.yard) stageYard(world, view, shot.yard);
+  if (shot.hurt) stageHurt(world, view, shot.hurt);
   if (shot.drill) {
     devDirectorDrill(world, simX(shot.drill[0]), simY(shot.drill[1]));
     const inputs = Array.from({ length: MAX_SEATS }, () => NO_INPUT);

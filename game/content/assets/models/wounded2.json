@@ -35,6 +35,18 @@
   "idle": {
    "source": "Idle",
    "duration": 4.0
+  },
+  "floor": {
+   "source": "floor",
+   "duration": 2.5
+  },
+  "limp": {
+   "source": "limp",
+   "duration": 3.5
+  },
+  "hobble": {
+   "source": "hobble",
+   "duration": 8.6667
   }
  },
  "attacks": [],

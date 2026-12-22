@@ -80,6 +80,15 @@ const SHOTS = [
   { name: 'opening-battery', q: 'shot=opening-battery&cam=60' },   // (--only opening-battery,opening-battery-wall)
   { name: 'opening-battery-cue', q: 'shot=opening-battery-cue&cam=60' },
   { name: 'opening-battery-wall', q: 'shot=opening-battery-wall&cam=60' },
+  // the hurt at the freed well (--only hurt-lying,hurt-coming,hurt-sinking,hurt-low,hurt-nurse,hurt-led,hurt-cot,hurt-mended; sim patients.ts), at the game's own distance
+  { name: 'hurt-lying', q: 'shot=hurt-lying&at=free&cam=30' },
+  { name: 'hurt-coming', q: 'shot=hurt-coming&at=free&cam=30' },
+  { name: 'hurt-sinking', q: 'shot=hurt-sinking&at=free&cam=30' },
+  { name: 'hurt-low', q: 'shot=hurt-low&at=free&cam=30' },
+  { name: 'hurt-nurse', q: 'shot=hurt-nurse&at=free&cam=30' },
+  { name: 'hurt-led', q: 'shot=hurt-led&at=free&cam=30' },
+  { name: 'hurt-cot', q: 'shot=hurt-cot&at=free&cam=30' },
+  { name: 'hurt-mended', q: 'shot=hurt-mended&at=free&cam=30' },
   // the pull-out test (--only lookout-plaza-off,lookout-plaza-2,lookout-plaza-3,lookout-infirmary-3,lookout-harbor-3,lookout-ward-3):
   // each lookout at rest and pulled out (view3d/lookout.ts, ?lookout=), led halfway towards what it shows
   { name: 'lookout-plaza-off', q: 'shot=lookout-plaza&cam=30' },

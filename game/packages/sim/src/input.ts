@@ -27,7 +27,11 @@ export const BTN = {
   join: 1 << 5,
   /** Use what's in front of you: step up to a defence, or step away from it. */
   use: 1 << 6,
+  /** This tick carries a cheat (cheats.ts): the high byte says which and for whom, the presses and the aim its details. */
+  cheat: 1 << 7,
 } as const;
+/** The buttons a player holds, without a cheat and its byte: what a guess at their next input may repeat. */
+export const HELD_BUTTONS = BTN.cheat - 1;
 
 export const INPUT_BYTES = 9;
 export const AIM_UNIT = 1 / 32;

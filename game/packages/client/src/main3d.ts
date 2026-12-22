@@ -39,7 +39,7 @@ import { fromLocation, hashFor, scenarioById, scenarioForKey, scenarioOfRoom, wo
 import { View3D } from './view3d/view3d';
 import { applyDisplay, displaySettings, FpsMeter, loadDisplay } from './view3d/display';
 import { VIEW_H } from './view3d/camera3d';
-import { sceneOf } from './view3d/kit-scene';
+import { prefetchScene, sceneOf } from './view3d/kit-scene';
 import { weatherControls } from './world/weather';
 import { texStats } from './world/tex-ktx2';
 import { prof } from './profiler';
@@ -81,6 +81,10 @@ async function boot(): Promise<void> {
   // shots and the bench draw a fixed number of frames, so they keep the old warm-up and no screen
   const loading = headless ? null : loadingScreen();
   if (loading) { hud.style.display = 'none'; loading.show(scenario.name); }
+  // the room's data comes down beside them
+  const roomReady = loadRoom(room);
+  roomReady.catch(() => undefined);   // (awaited below, where a failure is thrown)
+  prefetchScene(sceneOf(room) ?? 'court');
   // the effects read their painted textures as they're made: up first, behind the screen (view3d/fx/tex-ready.ts)
   await fxTexReady();
   loadTiming.detail('starting the renderer and the spells\' effects');
@@ -104,8 +108,6 @@ async function boot(): Promise<void> {
   const fadeOpt = () => { view.fader.enabled = optOn('fade'); };
   const impactOpt = () => { view.spells.arcane.impact = opt('impact') === 'b' ? 'b' : 'a'; };
   impactOpt(); onOption('impact', impactOpt);
-  // the room's layout (its own chunk) comes down beside its scene
-  const roomReady = loadRoom(room);
   await view.load(sceneOf(room) ?? 'court');
   await roomReady;
   loadTiming.enter('start');

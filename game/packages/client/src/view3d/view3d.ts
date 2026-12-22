@@ -19,7 +19,7 @@ import { GroundCache } from '../world/ground-cache';
 import { WEATHER } from '../world/weather';
 import { setWaterColours } from '../world/kit-water';
 import { applyMood, hazeAt, sweepHaze, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../world/mood';
-import { bakeContact, bakeLamps, useContact, type Crown } from '../world/lamp-bake';
+import { bakeContact, bakeLamps, primeBakes, useContact, type Crown } from '../world/lamp-bake';
 import { syncInfirmary } from './infirmary';
 import { DrumView } from './drum';
 import { BoutView, boutBodyFx } from './bout';
@@ -70,6 +70,9 @@ function glowTex(): THREE.CanvasTexture {
 const WIZ_H = 2.7;
 
 const SNAP_X = new THREE.Vector3(), SNAP_Y = new THREE.Vector3(), SNAP_Z = new THREE.Vector3(), SNAP_T = new THREE.Vector3();
+
+/** Scenes whose own lights are only made with the first frame drawn (drum.ts, orderly.ts), so floors compiled before it would compile twice. */
+const LATE_LIGHTS = new Set(['drum']);
 
 export class View3D implements GameView {
   readonly renderer: THREE.WebGLRenderer;
@@ -216,9 +219,7 @@ export class View3D implements GameView {
    * and their glows, the carried lights. Run at each scene's load; a change of mood recompiles the lit materials.
    */
   setMood(): void {
-    MOOD.level = optNum('nightlevel', 1); MOOD.lampK = optNum('lamps', 1); MOOD.carryK = optNum('carry', 1); MOOD.shadows = optOn('moonshadow');
-    const m = (this.mood = applyMood(opt('mood') ?? SCENE_MOOD[this.kit.name] ?? 'day', { renderer: this.renderer, scene: this.scene, sun: this.sun }));
-    this.setGrade();
+    const m = this.setHour(this.kit.name);
     this.setShadowSize(this.shadowAsk);
     setWaterColours(m.water);
     GROUND_U.grLush.value = m.lush ?? 0; this.ground?.invalidate();
@@ -259,8 +260,16 @@ export class View3D implements GameView {
         this.lampGlow.add(s);
       }
     }
+  }
+
+  /** The hour's lights, haze and grade for a scene, without what is baked from its pieces: all of the mood that its materials' programs depend on. */
+  private setHour(scene: string): Mood {
+    MOOD.level = optNum('nightlevel', 1); MOOD.lampK = optNum('lamps', 1); MOOD.carryK = optNum('carry', 1); MOOD.shadows = optOn('moonshadow');
+    const m = (this.mood = applyMood(opt('mood') ?? SCENE_MOOD[scene] ?? 'day', { renderer: this.renderer, scene: this.scene, sun: this.sun }));
+    this.setGrade();
     for (const l of this.carry) { if (m.carry > 0) this.scene.add(l); else this.scene.remove(l); l.intensity = 0; l.distance = m.carryRange; }
     this.ground?.seeLights(this.scene);
+    return m;
   }
 
   /**
@@ -293,12 +302,24 @@ export class View3D implements GameView {
     const told = loadTiming.mine();
     // before each long step: behind the loading screen a frame drawn, so the step's name is up while it holds the page
     const pause = () => (this.spells.stage.hold ? painted() : nextTask());
+    this.spells.stage.stopWarm();   // (what is left of the old scene's would compile in the new one's light)
     // the old scene's fader lets go now: the kit's occluder list is refilled mid-load, and a cut made then would be
     // batched in. why: code/2026-12-21-sliced-scene-build
     this.fader.dispose();
     (this as { fader: Fader }).fader = new Fader([]);
     try {
-      await Promise.all([this.kit.load(scene, this.opts.art !== false), this.spellsLoaded ??= this.spells.load(), this.bodies.loadWardrobe()]);
+      // the driver compiles beside the downloads and the build: the spells' programs once the files are asked for, the
+      // ground's, the slowest of all, once its floors are made. What the load draws itself goes first. why: code/2026-12-22-load-overlap
+      const { stage } = this.spells, early = stage.hold && optOn('earlyshaders');
+      this.spellsLoaded ??= this.spells.load();
+      await this.spellsLoaded;
+      const asked = () => {
+        const m = this.setHour(scene);
+        if (m.contact || m.lamps > 0) primeBakes(this.renderer, this.scene, m.lamps > 0);
+        void stage.warmEarly(this.renderer, this.camera.cam);
+      };
+      const floorsUp = (floors: THREE.Mesh[]) => { this.setHour(scene); stage.warmFirst(this.renderer, this.camera.cam, this.scene, floors); };
+      await Promise.all([this.kit.load(scene, this.opts.art !== false, early ? { asked, floorsUp: LATE_LIGHTS.has(scene) ? undefined : floorsUp } : undefined), this.bodies.loadWardrobe()]);
       told.enter('bake', 'the mood, the lamps and their shade');
       await pause();
       this.setMood();
@@ -309,10 +330,15 @@ export class View3D implements GameView {
       this.ground.invalidate();
       this.fader.enabled = enabled;
       this.bodies.showWardrobe(true);
+      if (this.loading !== scene) return;   // (another load has taken over, and warms up at its end)
       this.spells.stage.rewarm();
       this.groundDue = this.spells.stage.hold;
       told.enter('shaders', 'handing them to the graphics driver');
       await pause();
+    } catch (err) {
+      // the scene before stays up, in its own hour again
+      if (this.loading === scene && this.kit.name) { this.setMood(); this.spells.stage.rewarm(); }
+      throw err;
     } finally { if (this.loading === scene) this.loading = ''; }
   }
 
@@ -519,8 +545,8 @@ export class View3D implements GameView {
     prof.begin('ground bake'); prof.gpuBegin('ground bake'); this.bakeGround(); prof.gpuEnd(); prof.end();
     const baked = this.groundDue && !this.held;
     if (baked) { this.groundDue = false; loadTiming.enter('settle', 'frame 1 of 2'); }
-    // (after everything this frame built, the battery and the wardrobe included, and before the warm-up in render())
-    if (this.spells.stage.holding) {
+    // (after everything this frame built, the battery and the wardrobe included, and once, before the warm-up in render(): these walk the whole map)
+    if (this.spells.stage.due) {
       this.ground.seeLights(this.scene);
       if (this.scene.fog) sweepHaze(this.scene, this.kit.root);
       this.fader.warm(this.kit.root);

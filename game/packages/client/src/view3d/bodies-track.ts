@@ -51,7 +51,7 @@ export function rigOf(w: World, i: number): RigKind {
   if (a === ARCH.straw && w.yard?.tag[i] === YTAG.sack) return 'sack';
   const yt = w.yard?.tag[i];
   if (yt === YTAG.mallet || yt === YTAG.bow) return 'soldier';
-  return a === ARCH.brute ? 'brute' : a === ARCH.caster ? 'archer' : 'goblin';
+  return a === ARCH.brute || a === ARCH.sergeant ? 'brute' : a === ARCH.caster ? 'archer' : 'goblin';
 }
 
 /**

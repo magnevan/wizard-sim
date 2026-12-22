@@ -2,20 +2,41 @@
  * The practice drum's prompts (sim drum.ts), grey-test simple: the next move for this seat as keys over a few words,
  * as the yard's are (yard-text.ts). The words are placeholders.
  */
-import { DID, DRUM, DRUM_PHASE, DS, EL, MAX_SEATS, drumAt, type World } from '@wizard-sim/sim';
+import { BOUT, BOUT_PHASE, BOUT_SEAT, BS, DID, DRUM, DRUM_PHASE, DS, EL, MAX_SEATS, drumAt, hopNow, type World } from '@wizard-sim/sim';
 import { CONJURE, type YardPrompt } from './yard-text';
 
-const BREAK = 'Get in under the arms and break it';
+const BREAK = 'Run in close to the drum: the straw can\'t reach you there';
 /** u from the drum's middle a Heavy reaches the brass. */
 const HEAVY_NEAR = DRUM.core + 2.3;
 
+/** u from the sergeant within which an opening can still be walked to. */
+const OPENING_NEAR = 5;
+
+/**
+ * The bout's move for seat i now (sim bout.ts): a word to wait while a blow is on its way, the hop's keys once a press
+ * beats it (hopNow), the Heavy while she is open. Each stays away once it has worked.
+ */
+function boutPrompt(w: World, i: number): YardPrompt | undefined {
+  const bt = w.bout!, st = bt.state, p = st[BS.phase], her = st[BS.her], b = w.bodies;
+  const gap = Math.hypot(b.x[i] - b.x[her], b.y[i] - b.y[her]), mine = st[BS.target] === i;
+  const coming = ((p === BOUT_PHASE.raise || p === BOUT_PHASE.swing) && (mine || gap <= BOUT.reach)) || (p === BOUT_PHASE.thrust && mine);
+  if (coming && !(bt.seat[i] & BOUT_SEAT.hopOk)) {
+    if (hopNow(w)) return { head: 'Hop back', keys: [{ key: 'shift' }, 'plus', { key: 'rmb' }] };
+    return { head: p === BOUT_PHASE.thrust ? 'Hop when she jabs' : 'Hop when it falls', keys: [] };
+  }
+  if (p === BOUT_PHASE.open && !(bt.seat[i] & BOUT_SEAT.heavyOk) && gap <= OPENING_NEAR) return { head: 'Heavy', keys: [{ key: 'rmb', hold: true }] };
+  return undefined;
+}
+
 export function drumPrompt(w: World, i: number): YardPrompt | undefined {
   const d = w.drum;
-  if (!d || i < 0 || i >= MAX_SEATS || !w.seats.active[i]) return undefined;
+  if (!d || i < 0 || i >= MAX_SEATS || !w.seats.active[i] || w.bodies.down[i] > 0) return undefined;
   const phase = d.state[DS.phase], did = d.did[i];
   if (phase === DRUM_PHASE.done) return undefined;
   if (w.seats.weapon[i] !== EL.sigil) return CONJURE;
   if (phase === DRUM_PHASE.calm) {
+    // once she comes, the straw's lessons wait: a Strike or a Sweep only glances off her
+    if (w.bout!.state[BS.phase] !== BOUT_PHASE.wait) return boutPrompt(w, i);
     if (!(did & (DID.strike | DID.sweep | DID.fold))) return { head: 'Strike', keys: [{ key: 'rmb' }] };
     if (!(did & DID.fold)) return { head: 'Sweep: both at once', keys: [{ key: 'shift' }, 'plus', { key: 'lmb' }] };
     return undefined;

@@ -8,7 +8,7 @@
  * A Plan is what the engine plays: a list of clip layers with their timing. Clip ids starting `y-`
  * are code-made (synth.ts); the others are tuned samples (the bank: content/audio/bank.json).
  */
-import { COLD_KIT, kitOf, kitPlan, type Kit } from './kits';
+import { COLD_KIT, LIFE_KIT, kitOf, kitPlan, type Kit } from './kits';
 import { clamp, pick, runeMod, seeded, type Rand } from './variation';
 import { INF, realOf } from '../infusion-beats';
 
@@ -59,6 +59,8 @@ export interface ElementVoice {
   /** Base playback rate and level, so each element sits in its own part of the spectrum. */
   rate: number;
   gain: number;
+  /** Its attack's share of `gain`, when that clip is too long to stand as loud as the rest (default 1). */
+  hitGain?: number;
   /** The rune queue's blip, as a rate on y-blip: the elements make a scale, so a queue is a little tune. */
   blip: number;
 }
@@ -68,9 +70,10 @@ export const ELEMENTS: Readonly<Record<ElementName, ElementVoice>> = {
   earth: { body: [['earth-rumble', 1]], hit: ['earth-hit-1', 'earth-hit-2', 'earth-hit-3', 'earth-hit-4'], impact: ['earth-hit-1', 'earth-hit-3', 'debris'], rate: 0.9, gain: 1, blip: 0.5 },
   fire: { body: [['fire-roar', 0.9], ['fire-crackle', 0.75]], hit: ['fire-burst-1', 'fire-burst-2', 'fire-burst-3'], impact: ['fire-burst-1', 'fire-burst-2'], rate: 1, gain: 0.95, blip: 0.5625 },
   water: { body: [['water-rush', 0.85], ['water-gurgle', 0.6]], hit: ['water-splash-1', 'water-splash-2', 'water-splash-3', 'water-splash-4'], impact: ['water-splash-1', 'water-splash-2', 'water-splash-3'], rate: 1, gain: 0.72, blip: 0.6667 },
-  life: { body: [['y-life', 0.5], ['life-chime', 0.7]], hit: ['life-chime-1', 'life-chime-2', 'life-chime-3'], impact: ['life-chime-2', 'life-chime-3'], rate: 1, gain: 0.8, blip: 0.75 },
+  // Life and Arcane are made of their kits' clips, for the casts the kits leave out. why: design/2026-12-22-picked-sounds-everywhere
+  life: { body: [['y-canopy-flow', 0.55], ['y-life-breath', 0.3]], hit: ['y-grace-bow'], impact: ['y-life-touch'], hitGain: 0.5, rate: 1, gain: 0.8, blip: 0.75 },
   shield: { body: [['y-shield', 0.55], ['shield-field', 0.5]], hit: ['shield-hit-1', 'shield-hit-2', 'shield-hit-3'], impact: ['shield-hit-1', 'shield-hit-2'], rate: 1, gain: 0.85, blip: 0.8333 },
-  arcane: { body: [['y-arcane', 0.7]], hit: ['y-arcane-hit', 'arcane-bolt-1', 'arcane-bolt-2'], impact: ['y-arcane-hit', 'arcane-bolt-2'], rate: 1, gain: 0.9, blip: 1 },
+  arcane: { body: [['y-plasma-core', 0.45], ['y-plasma-edge', 0.5]], hit: ['y-plasma-break'], impact: ['y-plasma-break'], rate: 1, gain: 0.9, blip: 1 },
   sigil: { body: [['y-shimmer', 0.32], ['y-arcane', 0.22]], hit: ['y-sigil', 'sigil-gong'], impact: ['y-sigil'], rate: 1.1, gain: 0.85, blip: 1.125 },
   lightning: { body: [['y-arc-current', 0.94], ['y-arc-sparks', 0.47]], hit: ['y-arc-flash'], impact: ['y-arc-hop-1', 'y-arc-hop-2', 'y-arc-hop-3'], rate: 1, gain: 1, blip: 1.3333 },
   cold: { body: [['y-frost-wind', 0.58], ['y-frost-crackle', 0.52]], hit: ['y-frost-puff'], impact: ['y-frost-snap'], rate: 1.05, gain: 1, blip: 1.5 },
@@ -131,8 +134,8 @@ const SHAPES: Readonly<Record<ShapeName, ShapeEnvelope>> = {
   place: { at: 0.17, attack: 0.01, hold: 0.14, release: 0.5, hitAt: 0.17, hit: 0.9, body: 0.7, sig: [L('y-rise', 0.5, 0, 0.02, 0.15, 0.03)], wet: 0.05, sub: 0.55, glide: 1 },
   // grinds up out of the floor and thuds into place
   wall: { at: 0.05, attack: 0.05, hold: 0.2, release: 0.28, hitAt: 0.3, hit: 0.85, body: 0.4, sig: [L('y-grind', 0.8), L('earth-hit-2', 0.5, 0.3)], wet: 0.03, sub: 0.7, glide: 1 },
-  // steel coming out of nowhere, and a glint of the element on it
-  conjure: { at: 0.04, attack: 0.05, hold: 0.08, release: 0.32, hitAt: 0.09, hit: 0.5, body: 0.42, sig: [L('draw-1', 0.75), L('y-sigil', 0.28, 0.08)], wet: 0.03, sub: 0, glide: 1.05 },
+  // a blade drawn, and the weapon's elements on it (never Sigil's bell: composeSpell). why: design/2026-12-22-sword-sounds
+  conjure: { at: 0.04, attack: 0.05, hold: 0.08, release: 0.32, hitAt: 0.09, hit: 0.5, body: 0.42, sig: [L('sword-draw', 0.95)], wet: 0.03, sub: 0, glide: 1.05 },
   // drawn in toward you, rising, and held for a moment
   self: { at: 0, attack: 0.22, hold: 0.04, release: 0.34, hitAt: 0.24, hit: 0.5, body: 0.6, sig: [L('y-suck', 0.62)], wet: 0.04, sub: 0.1, glide: 1.3 },
 };
@@ -175,9 +178,10 @@ export function composeSpell(s: SpellSound, rand: Rand = Math.random): Plan {
   const baseRate = m.rate;
   for (const g of sh.sig) layers.push({ ...g, gain: g.gain * m.gain, rate: baseRate, hold: g.hold ? g.hold * m.length : 0, release: g.release * m.length });
   mix.forEach(({ el, g }, i) => {
+    if (s.shape === 'conjure' && el === 'sigil') return; // the drawn blade is Sigil's part
     const v = ELEMENTS[el], rate = baseRate * v.rate;
     // the lead's attack carries the shape's punch; the rest come in just behind it, so the attack stays clean
-    layers.push({ clip: pick(v.hit, rand), gain: sh.hit * g * m.gain * v.gain, rate, at: sh.hitAt + i * 0.012, attack: 0.002, hold: 0, release: 0.08 });
+    layers.push({ clip: pick(v.hit, rand), gain: sh.hit * g * m.gain * v.gain * (v.hitGain ?? 1), rate, at: sh.hitAt + i * 0.012, attack: 0.002, hold: 0, release: 0.08 });
     for (const [clip, cg] of v.body) {
       layers.push({
         clip, gain: sh.body * g * cg * m.gain * v.gain, rate, rateTo: rate * sh.glide, at: sh.at, attack: sh.attack, hold: sh.hold * m.length, release: sh.release * m.length, loop: true,
@@ -272,9 +276,13 @@ export function composeInteraction(kind: Interaction, rand: Rand = Math.random):
 
 export const DEATH_KINDS = ['small', 'big', 'wizard'] as const;
 
-/** A body's blow: flesh, and the element on it if there is one. */
-export function composeHit(el: ElementName | null, amount: number, rand: Rand = Math.random, punched = true): Plan {
+/** A body's blow: flesh, and the element on it if there is one. `blade`: a sword's cut, with no bell from its Sigil. */
+export function composeHit(el: ElementName | null, amount: number, rand: Rand = Math.random, punched = true, blade = false): Plan {
   const big = amount >= 12;
+  if (blade) {
+    const cut: Layer = { clip: pick(['sword-hit-1', 'sword-hit-2', 'sword-hit-3'], rand), gain: big ? 0.75 : 0.6, rate: big ? 0.88 : 1, at: 0, attack: 0.002, hold: 0, release: 0.05 };
+    return { name: `hit:blade:${el ?? 'plain'}`, layers: [cut, ...(el && el !== 'sigil' ? composeHit(el, amount, rand, false).layers : [])], wet: 0 };
+  }
   const punch = pick(big ? ['punch-heavy-1', 'punch-heavy-2', 'punch-heavy-3'] : ['punch-1', 'punch-2', 'punch-3'], rand);
   const layers: Layer[] = punched ? [{ clip: punch, gain: big ? 0.8 : 0.55, rate: 1, at: 0, attack: 0.002, hold: 0, release: 0.05 }] : [];
   if (el) {
@@ -288,7 +296,7 @@ export function composeHit(el: ElementName | null, amount: number, rand: Rand = 
 /** A heal's tick on a body: Life's kit, where it has one. */
 export function composeHeal(rand: Rand = Math.random): Plan {
   const k = kitOf('life')?.tick;
-  return k?.length ? kitPlan('kit:tick', k, rand) : one('heal', pick(ELEMENTS.life.hit, rand), 0.42, 1.25, 0.04);
+  return kitPlan('kit:tick', k?.length ? k : LIFE_KIT.tick, rand);
 }
 
 export function composeDeath(kind: typeof DEATH_KINDS[number], el: ElementName | null, rand: Rand = Math.random): Plan {
@@ -299,8 +307,8 @@ export function composeDeath(kind: typeof DEATH_KINDS[number], el: ElementName |
   return { name: `death:${kind}`, layers, wet: 0.04 };
 }
 
-/** The bench machine's chime for the n-th blade lit: a step higher for each seat (sim teaching.ts). */
-export const composeBench = (n: number, rand: Rand = Math.random): Plan => one('bench', pick(['life-chime-1', 'life-chime-2'], rand), 0.9, 0.9 + 0.12 * n, 0);
+/** The n-th of graduation's lanterns catching: a little lighter for each seat (sim teaching.ts). why: design/2026-12-22-lanterns-catch */
+export const composeBench = (n: number): Plan => one('bench', 'lantern-light', 0.55, 0.92 + 0.05 * n, 0);
 
 export const composeDowned = (): Plan => many('downed', 0.1, ['y-lose', 0.5, 1.5], ['punch-heavy-1', 0.7]);
 
@@ -337,12 +345,21 @@ export function composeStrike(kind: EnemyKind, rand: Rand = Math.random): Plan {
   }
 }
 
-export const WEAPON_MOVES = ['strike', 'sweep', 'heavy', 'block', 'parry', 'retreat', 'dash'] as const;
+export const WEAPON_MOVES = ['strike', 'sweep', 'heavy', 'block', 'parry', 'retreat', 'dash', 'miss', 'knock'] as const;
 export type WeaponMove = typeof WEAPON_MOVES[number];
 
-/** A weapon move in the hands, tinted by what the weapon is made of. */
+/** A weapon move in the hands, tinted by what the weapon is made of. An element with a `tick` tints with that: its `hit` is too long to hear every swing. */
 export function composeMove(move: WeaponMove, el: ElementName | null, rand: Rand = Math.random): Plan {
-  const tint = el ? [[pick(ELEMENTS[el].hit, rand), 0.3 * ELEMENTS[el].gain, ELEMENTS[el].rate * 1.1] as [string, number, number]] : [];
+  const tick = kitOf(el ?? undefined)?.tick;
+  const tint = el && el !== 'sigil' && !tick?.length ? [[pick(ELEMENTS[el].hit, rand), 0.3 * ELEMENTS[el].gain, ELEMENTS[el].rate * 1.1] as [string, number, number]] : [];
+  const plan = moveOf(move, tint, rand);
+  if (tick?.length && TINTED.has(move)) plan.layers.push(...kitPlan('', tick, rand, 1, TICK_TINT).layers);
+  return plan;
+}
+/** How much louder a `tick` is as a weapon's tint than on a healed body: it has a whoosh over it. */
+const TICK_TINT = 2.5;
+const TINTED: ReadonlySet<WeaponMove> = new Set(['strike', 'sweep', 'heavy', 'retreat', 'dash']);
+function moveOf(move: WeaponMove, tint: [string, number, number][], rand: Rand): Plan {
   switch (move) {
     case 'strike': return many('move:strike', 0, ['y-whoosh-short', 0.52, 1.15], [pick(['cloth-1', 'cloth-2', 'cloth-3'], rand), 0.3], ...tint);
     case 'sweep': return many('move:sweep', 0, ['y-whoosh', 0.45, 1.3], ['slice-1', 0.42], ...tint);
@@ -351,6 +368,9 @@ export function composeMove(move: WeaponMove, el: ElementName | null, rand: Rand
     case 'parry': return many('move:parry', 0.1, ['shield-hit-1', 0.85, 1.25], ['y-sigil', 0.4, 1.4]);
     case 'retreat': return many('move:retreat', 0, ['y-whoosh-short', 0.45, 0.95], ['cloth-3', 0.3], ...tint);
     case 'dash': return many('move:dash', 0, ['y-whoosh', 0.55, 1.2], ...tint);
+    // a swing that meets nobody: the air alone. One that meets somebody and does them no harm: a dull thud on top of the swing
+    case 'miss': return many('move:miss', 0, ['y-whoosh-short', 0.45, 0.85]);
+    case 'knock': return many('move:knock', 0, ['punch-1', 0.6, 0.8], ['chop-1', 0.35, 0.7]);
   }
 }
 
@@ -442,9 +462,8 @@ export function composeFrostFog(rand: Rand = Math.random): Plan {
   const ground = kitOf('cold')?.ground;
   return kitPlan('kit:fog', ground?.length ? ground : COLD_KIT.ground, rand);
 }
-/** A healing spring, while it wells: Life's kit's `ground`, where it has one. */
-export const composeSpring = (): Plan => { const k = kitOf('life')?.ground; return k?.length ? kitPlan('kit:spring', k, Math.random) : springPlan(); };
-const springPlan = (): Plan => ({ name: 'zone:spring', wet: 0, layers: [{ clip: 'water-gurgle', gain: 0.32, rate: 1.1, at: 0, attack: 0.2, hold: 0, release: 0.3, loop: true }, { clip: 'y-life', gain: 0.16, rate: 1, at: 0, attack: 0.2, hold: 0, release: 0.3, loop: true }] });
+/** A healing spring, while it wells. */
+export const composeSpring = (): Plan => { const k = kitOf('life')?.ground; return kitPlan('kit:spring', k?.length ? k : LIFE_KIT.ground, Math.random); };
 export const composeSparkField = (): Plan => ({ name: 'zone:spark', wet: 0, layers: [{ clip: 'y-arc-sparks', gain: 0.42, rate: 0.8, at: 0, attack: 0.04, hold: 0, release: 0.2, loop: true }] });
 
 /**

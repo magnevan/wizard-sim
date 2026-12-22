@@ -78,8 +78,10 @@ describe('graduation in the start court', () => {
     run(w, T(LESSON.dies) + T(1.5));   // (the place's name is still up when they are this quick)
     expect(phase(w)).toBe(LESSON_PHASE.dead);
     expect(captionNow(w, [0])?.key).toBe('notYourFault');
-    run(w, T(LESSON.go) + 5);
-    expect(captionNow(w, [0])?.key).toBe('postings');
+    // (the guard's news may wait for him to be in the picture, and hers follows it)
+    const heard: string[] = [];
+    for (let k = 0; k < T(LESSON.go + 8); k++) { run(w, 1); const key = captionNow(w, [0])?.key; if (key && heard.at(-1) !== key) heard.push(key); }
+    expect(heard).toContain('postings');
   });
 
   it('does not wait for a slow friend past its limit', () => {

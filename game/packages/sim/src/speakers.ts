@@ -67,7 +67,7 @@ const SPEAKER_LIST = {
   leadOrderly: { who: 'Orderly', place: 'road', reach: 40, body: (w) => leadBody(w, ORDERLY_LEAD) },
   leadOrderlyThere: { who: 'Orderly', place: 'infirmary', reach: 40, body: (w) => leadBody(w, ORDERLY_LEAD) },
   // (he shows the exercise with her, and sits where the drum knocked him down: line-bout.ts)
-  oldSoldier: { who: 'Old soldier', place: 'yard', reach: 40, spot: (w) => (lineLaid(w) ? [w.bout!.at[0], w.bout!.at[1]] : undefined) },
+  oldSoldier: { who: 'Bram', place: 'yard', reach: 40, spot: (w) => (lineLaid(w) ? [w.bout!.at[0], w.bout!.at[1]] : undefined) },
   // the one with his arm in a sling: from the yard he is heard by whoever goes out by the main gate beside it
   slingSoldier: { who: 'Wounded guard', place: 'yard', reach: 45, stand: { from: marker('drum'), at: { calm: [11.86, -5.53], loose: [10.83, -5.05], over: [10, -7.31] } } },
   roadGuard: { who: 'Guard', place: 'road', reach: 30, stand: { from: well, at: [90, 40] } },

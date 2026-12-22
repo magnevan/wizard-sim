@@ -35,7 +35,7 @@ export { chargeCap, chargeOf } from './walls';
 export { step } from './step';
 export { lostInSteam } from './enemies';
 export { steamAbout, steamVeil } from './veil';
-export { TAP, blowSnap, bowDrawn, chargeStage, heavyCharge, strikeRecovery, strikeStartup, sweepFling, sweepSpin, sweepTurn } from './hands';
+export { TAP, blowSnap, bowDrawn, chargeStage, heavyCharge, strikeRecovery, strikeStartup, sweepFling, sweepSpan, sweepSpin, sweepTurn } from './hands';
 export * from './replay';
 export { scriptedInput, scriptedReplay } from './script';
 export { ARCHETYPES, ARCH, ATTACK, drillBody, type Archetype } from './archetypes';

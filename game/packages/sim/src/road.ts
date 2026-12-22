@@ -27,6 +27,8 @@ export const ROAD = {
   again: 0.8,
   /** u: only a wizard this near the knot is scratched, so a burn or a spell from afar costs nothing. */
   reach: 3.5,
+  /** The clump that closes the way, on the ramp: who leads stops for it (guide.ts). The others have open road beside them. why: code/2026-12-22-cold-snags */
+  shut: 'thorns-2',
 } as const;
 
 /** The straw, or one clump of thorns, and its markers. */
@@ -58,11 +60,11 @@ export const newRoad = (): Road => ({ state: new Int32Array(1 + MAX_SEATS * 2) }
 export const STRAW_DID = { strike: 1, sweep: 2 } as const;
 export const strawDid = (w: World, i: number): number => w.road?.state[1 + MAX_SEATS + i] ?? 0;
 
-/** Notes a plain blade's blow on the straw; the blow lands as usual (Mode.struck). */
+/** Notes a plain blade's blow on the straw, a Heavy counting as a Strike; the blow lands as usual (Mode.struck). */
 export function roadStruck(w: World, src: number, t: number, o: Blow): undefined {
   if (!w.road || src >= MAX_SEATS || w.bodies.kind[t] !== KIND.enemy || w.bodies.arch[t] !== ARCH.loose) return undefined;
   if (o.move === 'sweep') w.road.state[1 + MAX_SEATS + src] |= STRAW_DID.sweep;
-  else if (!o.heavy) w.road.state[1 + MAX_SEATS + src] |= STRAW_DID.strike;
+  else w.road.state[1 + MAX_SEATS + src] |= STRAW_DID.strike;
   return undefined;
 }
 

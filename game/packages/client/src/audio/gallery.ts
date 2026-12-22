@@ -51,11 +51,11 @@ export function addRune(queue: readonly ElementName[], el: ElementName): { queue
 
 const EL_BLURB: Record<ElementName, string> = {
   water: 'Rushing water with a gurgle under it; splashes for the attack.',
-  life: 'A warm open chord and wind chimes.',
+  life: 'Unfurling leaves over soft air; a bowed chord for the attack.',
   shield: 'A low humming field; struck bells and plate for the attack.',
   cold: 'Blowing frost with fine ice crackling underneath.',
   lightning: 'An uneven electric current with bright snapping sparks.',
-  arcane: 'Detuned, slowly turning saws; a falling, ringing bolt for the attack.',
+  arcane: 'A low plasma roar with a tearing edge; a sharp rupture for the attack.',
   sigil: 'A glassy rune tone and gong over thin shimmer.',
   fire: 'A jet roar and crackling flame.',
   earth: 'Tumbling gravel; a pick striking rock for the attack.',
@@ -70,7 +70,7 @@ const SHAPE_BLURB: Record<typeof SHAPE_NAMES[number], string> = {
   nova: 'Everything at once, with a thump and a long falling tail.',
   place: 'A rising breath, then it lands over there and settles.',
   wall: 'Grinds up out of the floor and thuds into place.',
-  conjure: 'A blade drawn from nowhere, with a glint.',
+  conjure: 'A blade drawn from its scabbard.',
   self: 'Drawn in toward you, rising, then held for a moment.',
 };
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -142,10 +142,14 @@ export const ITEMS: readonly Item[] = [
 
   ...ENEMY_KINDS.map((k): Item => ({ id: `enemy-${k}`, group: 'enemies', title: ENEMY_TITLE[k], blurb: 'Its wind-up, then its blow. The wind-up is your warning.', steps: (r) => [once(composeTelegraph(k, r)), once(composeStrike(k, r), 0.62)] })),
 
+  { id: 'sword-draw', group: 'weapons', title: 'Plain blade conjured', blurb: 'Sigil alone: a sword drawn.', steps: demo(['sigil'], 'conjure') },
+  { id: 'sword-hit', group: 'weapons', title: 'Sword hit', blurb: 'A Strike with the plain blade that lands.', steps: (r) => [once(composeMove('strike', 'sigil', r)), once(composeHit('sigil', 8, r, true, true), 0.03)] },
   { id: 'move-strike', group: 'weapons', title: 'Strike', blurb: 'A quick swing.', steps: (r) => [once(composeMove('strike', null, r))] },
   { id: 'move-sweep', group: 'weapons', title: 'Sweep', blurb: 'A full circle.', steps: (r) => [once(composeMove('sweep', null, r))] },
   { id: 'move-heavy', group: 'weapons', title: 'Heavy', blurb: 'A big committed blow.', steps: (r) => [once(composeMove('heavy', null, r))] },
   { id: 'move-flame', group: 'weapons', title: 'Flame sword Strike', blurb: 'A Strike tinted by its weapon\'s element.', steps: (r) => [once(composeMove('strike', 'fire', r))] },
+  { id: 'move-miss', group: 'weapons', title: 'Swing that misses', blurb: 'A Strike or Heavy that meets nobody: the air alone.', steps: (r) => [once(composeMove('miss', null, r))] },
+  { id: 'move-knock', group: 'weapons', title: 'Blow that does nothing', blurb: 'A Strike that meets somebody and does them no harm: the swing, and a dull thud.', steps: (r) => [once(composeMove('strike', null, r)), once(composeMove('knock', null, r))] },
   { id: 'move-block', group: 'weapons', title: 'Block', blurb: 'A blow taken on a guard.', steps: (r) => [once(composeMove('block', null, r))] },
   { id: 'move-parry', group: 'weapons', title: 'Parry', blurb: 'The timed one. It should feel like a reward.', steps: (r) => [once(composeMove('parry', null, r))] },
   { id: 'move-retreat', group: 'weapons', title: 'Retreat', blurb: 'A quick step back.', steps: (r) => [once(composeMove('retreat', null, r))] },

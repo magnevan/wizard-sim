@@ -18,6 +18,8 @@ import { drillModels, loadYard } from './yard-models';
 const NEAR = 55;
 /** s for a cut clump's vines to draw back. */
 const CUT_FADE = 0.9;
+/** u: how far from its nearest knot a clump's runners may start, on the side they come from. */
+const ROOTS = 1.2;
 /** m: how high each clump stands, each thicker than the last. */
 const TALL = [0.5, 0.75, 1.2];
 /**
@@ -168,20 +170,23 @@ export class RoadView {
     if (edge) {
       // from the edge to the knots, one for every other knot and one more, spread a little along the road
       const count = Math.ceil(g.markers.length / 2) + 1, in_ = Math.sign(g.markers[0].y - edge.y) || 1;
+      // no root further from the knots than a blade reaches: whoever stands in them has something to cut
+      const nearest = in_ > 0 ? Math.min(...g.markers.map((m) => m.y)) : Math.max(...g.markers.map((m) => m.y));
+      const from_ = in_ > 0 ? Math.max(edge.y, nearest - ROOTS) : Math.min(edge.y, nearest + ROOTS);
       for (let j = 0; j < count; j++) {
-        const knot = g.markers[(j * 2 + 1) % g.markers.length], x = edge.x + (j / (count - 1) - 0.5) * 3 + (lie(j) - 0.5) * 0.6;
-        const base = ground(x, edge.y + in_ * 0.7 * M).y;   // the road's own height, just inside the edge
+        const knot = g.markers[(j * 2 + 1) % g.markers.length], x = edge.x + (j / (count - 1) - 0.5) * 1.6 + (lie(j) - 0.5) * 0.4;
+        const base = ground(x, from_ + in_ * 0.7 * M).y;   // the road's own height, just inside the edge
         // (slanting and wandering as it comes over, or a climb reads as a row of posts)
-        const lean = (j % 2 ? 1 : -1) * (2 + lie(j) * 1.6);
+        const lean = (j % 2 ? 1 : -1) * (0.6 + lie(j) * 0.6);
         const pts = OVER[n].map(([d, up], i): [number, number, number] => {
           const left = 1 - i / (OVER[n].length - 1);
-          const flat = ground(x + lean * left + Math.sin(j * 3.1 + i * 2.2) * 0.6 * left, edge.y + in_ * d * M);
+          const flat = ground(x + lean * left + Math.sin(j * 3.1 + i * 2.2) * 0.6 * left, from_ + in_ * d * M);
           // (measured from the road: past the edge is a gorge, or a cliff)
           const y = up === null ? flat.y + (i ? 0.08 : -0.15) * M : base + up * M;
           return local(new THREE.Vector3(flat.x, y, flat.z));
         });
         // and on over the road to its knot, wandering
-        const from = OVER[n][OVER[n].length - 1][0] * M, y0 = edge.y + in_ * from;
+        const from = OVER[n][OVER[n].length - 1][0] * M, y0 = from_ + in_ * from;
         for (const t of [0.35, 0.7, 1]) {
           const p = ground(x + (knot.x - x) * t + Math.sin(j * 2.7 + t * 5) * 0.5 * (1 - t), y0 + (knot.y - y0) * t);
           pts.push(local(p.clone().setY(p.y + 0.07 * M)));

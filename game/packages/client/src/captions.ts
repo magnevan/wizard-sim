@@ -45,6 +45,8 @@ const EASE = 16;
 export interface CaptionView {
   /** The part of the screen the HUD leaves free (CSS px), and a prompt on it that must stay clear. */
   view: Rect; prompt?: Rect;
+  /** Sim spots of the scenery people an arrow to someone off the screen must not land on. */
+  others?: readonly (readonly [number, number])[];
   /** Where body i is drawn (sim u). */
   at: (i: number) => readonly [number, number];
   /** The screen point `h` u over a sim point; one behind the camera comes out on its own side of the view. */
@@ -91,7 +93,13 @@ export class Captions {
       const [x, y] = v.at(seat), top = v.toScreen(x, y, HAT), foot = v.toScreen(x, y, 0), half = (foot.y - top.y) * 0.3;
       keep.push({ x0: top.x - half, y0: top.y, x1: top.x + half, y1: foot.y });
     }
-    const { w: bw, h: bh, em } = this.say, p = placeSpeech({ w: bw, h: bh, tail: em * TAIL_EM, arrow: em * ARROW_EM, view: v.view, head, feet, keep, last: fresh ? undefined : this.side });
+    const past: Rect[] = [], person = (x: number, y: number) => {
+      const top = v.toScreen(x, y, HAT), foot = v.toScreen(x, y, 0), half = (foot.y - top.y) * 0.3;
+      past.push({ x0: top.x - half, y0: top.y, x1: top.x + half, y1: foot.y });
+    };
+    for (let i = 0; i < MAX_SEATS; i++) if (i !== seat && w.seats.active[i] && i !== body) person(...v.at(i));
+    for (const [x, y] of v.others ?? []) person(x, y);
+    const { w: bw, h: bh, em } = this.say, p = placeSpeech({ w: bw, h: bh, tail: em * TAIL_EM, arrow: em * ARROW_EM, view: v.view, head, feet, keep, past, last: fresh ? undefined : this.side });
     const dt = Math.min(0.1, Math.max(0, v.now - this.last)), k = fresh || p.side === 'edge' || this.side === 'edge' ? 1 : 1 - Math.exp(-dt * EASE);
     if (fresh || p.side !== this.side) this.say.root.classList.toggle('far', p.side === 'edge');
     this.last = v.now; this.side = p.side;

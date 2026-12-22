@@ -1,7 +1,7 @@
 /**
  * The hurt on the road up from the infirmary (docs/explorations/2026-12-22-flow-after-the-yard.md, "The road up"): they
- * couldn't reach the camp. One sits on the bench of the ledge half way up the cliff, two hold each other up at the foot
- * of the ramp. None is sinking and nobody asks: you heal them as you pass, or you pass. Mended, they stand on their own
+ * couldn't reach the camp. One sits on the bench of the ledge half way up the cliff, at the foot of the ramp one holds
+ * the other up. None is sinking. Each calls out once as they come into view (talk.ts callFor); you heal them as you pass, or you pass. Mended, they stand on their own
  * feet, look at whoever healed them, thank them in one line (talk.ts), and walk on down to the camp. The two hold on to
  * each other till both are well, and go together. Once nobody can see them, whoever is well is gone for good.
  *
@@ -28,18 +28,21 @@ export interface Wayfarer {
   /** Where they are, u from the well, and which way they face (turns) while hurt. */
   readonly at: readonly [number, number];
   readonly face: number;
-  /** On the bench beside where they stand, u from there to its seat; or leaning on their neighbour, which way along x. */
+  /** On the bench beside where they stand, u from there to its seat; or one of a pair, which way along x their neighbour is, and the clip they hold on to each other in. */
   readonly seat?: readonly [number, number];
   readonly lean?: -1 | 1;
+  readonly holds?: string;
   /** Who they stay with (a place in the list), and which of DOWN's points they walk to first. */
   readonly with?: number;
   readonly from: number;
 }
 
+// (the pair stand as far apart as their moves were made for: tools/sprites-3d/pair_moves.py)
+// (he sits along the bench, facing west, with his bad leg up on it: the parapet hides whatever is in front: tools/sprites-3d/bench_moves.py)
 export const WAYSIDE: readonly Wayfarer[] = [
-  { id: 'bench', name: 'Osric', model: 'young-soldier', at: [82.7, -65], face: 0.25, seat: [-0.8, 0], from: 0 },
-  { id: 'pair-0', name: 'Ilse', model: 'wounded2', at: [128.3, -63.4], face: 0.25, lean: 1, with: 2, from: 3 },
-  { id: 'pair-1', name: 'Penn', model: 'wounded', at: [129.7, -63.4], face: 0.25, lean: -1, with: 1, from: 3 },
+  { id: 'bench', name: 'Osric', model: 'young-soldier', at: [82.7, -65], face: 0.5, seat: [-1, 0.1], from: 0 },
+  { id: 'pair-0', name: 'Ilse', model: 'wounded2', at: [128.53, -63.4], face: 0.25, lean: 1, holds: 'holds', with: 2, from: 3 },
+  { id: 'pair-1', name: 'Penn', model: 'wounded', at: [129.47, -63.4], face: 0.25, lean: -1, holds: 'held', with: 1, from: 3 },
 ];
 
 /** The way down to the camp, u from the well: off the ledge, down the ramp, along the shore, and in by the east road. */
@@ -61,14 +64,15 @@ export const WAY = {
   /** How far (u) one can be pushed from their place, hurt and mended. */
   hold: 0.05, give: 0.8,
   /** The body of the one on the bench, while he sits (u): it takes in the seat he is drawn on, so a beam aimed at him there finds him. */
-  seatR: 1.2,
+  seatR: 1.4,
 } as const;
 
-/** The state they add to w.inf: per wayfarer their body or -1, health, ticks since they were mended (0: hurt), the seat that healed them last, how many of DOWN's points they have passed (GONE: out of the world) and ticks on the way to the next. */
+/** The state they add to w.inf: per wayfarer their body or -1, health, ticks since they were mended (0: hurt), the seat that healed them last, how many of DOWN's points they have passed (GONE: out of the world) and ticks on the way to the next. Per seat: has it healed one of the hurt yet, here or in the camp? */
 export const newWayside = () => ({
   waySlot: new Int16Array(WAYSIDE.length).fill(-1), wayHealth: new Float64Array(WAYSIDE.length),
   wayT: new Int32Array(WAYSIDE.length), wayBy: new Int8Array(WAYSIDE.length).fill(-1),
   wayLeg: new Uint8Array(WAYSIDE.length), wayLegT: new Int32Array(WAYSIDE.length),
+  hasHealed: new Uint8Array(MAX_SEATS),
 });
 const GONE = 255;
 
@@ -165,9 +169,11 @@ export function lateWayside(w: World): void {
     const x = well.x + WAYSIDE[k].at[0], y = well.y + WAYSIDE[k].at[1], dx = b.x[i] - x, dy = b.y[i] - y, off = len(dx, dy), most = inf.wayT[k] ? WAY.give : WAY.hold;
     if (off > most) { b.x[i] = x + dx * most / off; b.y[i] = y + dy * most / off; }
   }
+  for (let s = 0; s < MAX_SEATS; s++) if (!w.seats.active[s]) inf.hasHealed[s] = 0; // whoever takes the seat next is new to it
   for (const e of w.events) {
     if (e.kind !== 'heal' || e.src === undefined || e.src < 0 || e.src >= MAX_SEATS || e.who < MAX_SEATS) continue;
     const k = inf.waySlot.indexOf(e.who);
+    if (k >= 0 || inf.slot.includes(e.who)) inf.hasHealed[e.src] = 1; // (a spell of Life that touches a goblin says the same)
     if (k >= 0) inf.wayBy[k] = e.src;
   }
 }

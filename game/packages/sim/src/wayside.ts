@@ -8,7 +8,7 @@
  * there while a wizard is near; how they are stays in w.inf. Blades only nudge them, as they do the hurt at the well
  * (patients.ts), and they are not among those kept as saved. why: code/2026-12-22-patients-in-the-sim
  */
-import { ARCH } from './archetypes';
+import { ARCH, ARCHETYPES } from './archetypes';
 import type { Blow } from './blows';
 import { T } from './config';
 import { len } from './geom';
@@ -32,7 +32,7 @@ export interface Wayfarer {
 }
 
 export const WAYSIDE: readonly Wayfarer[] = [
-  { id: 'bench', name: 'Osric', model: 'young-soldier', at: [83.1, -65], face: 0.25, seat: [-1.2, 0] },
+  { id: 'bench', name: 'Osric', model: 'young-soldier', at: [82.7, -65], face: 0.25, seat: [-0.8, 0] },
   { id: 'pair-0', name: 'Ilse', model: 'wounded2', at: [128.3, -63.4], face: 0.25, lean: 1 },
   { id: 'pair-1', name: 'Penn', model: 'wounded', at: [129.7, -63.4], face: 0.25, lean: -1 },
 ];
@@ -46,6 +46,10 @@ export const WAY = {
   thanks: 6,
   /** The most a hit pushes one (u/s). */
   nudge: 3,
+  /** How far (u) one can be pushed from their place, hurt and mended. */
+  hold: 0.05, give: 0.8,
+  /** The body of the one on the bench, while he sits (u): it takes in the seat he is drawn on, so a beam aimed at him there finds him. */
+  seatR: 1.2,
 } as const;
 
 /** The state they add to w.inf: per wayfarer their body or -1, health, ticks since they were mended (0: hurt), and the seat that healed them last. */
@@ -88,23 +92,32 @@ export function tickWayside(w: World): void {
     if (!inf.wayT[k] && b.hp[i] >= WAY.safe * b.maxHp[i]) { b.hp[i] = b.maxHp[i]; inf.wayT[k] = 1; }
     else if (inf.wayT[k] && inf.wayT[k] < T(60)) inf.wayT[k]++;
     inf.wayHealth[k] = b.hp[i];
+    b.r[i] = p.seat && !inf.wayT[k] ? WAY.seatR : ARCHETYPES[ARCH.patient].radius;
     const by = inf.wayBy[k];
     if (inf.wayT[k] && by >= 0 && w.seats.active[by] && inf.wayT[k] < T(WAY.thanks)) b.face[i] = atan2Turns(b.y[by] - b.y[i], b.x[by] - b.x[i]);
     else if (!inf.wayT[k]) b.face[i] = p.face;
   }
 }
 
-/** Last in the step, when all its healing is known: who healed whom. */
+/** Last in the step: who healed whom, now that all its healing is known, and each held to their place, whatever shoved them (or the bench, which the one on it overlaps). */
 export function lateWayside(w: World): void {
+  const inf = w.inf!, b = w.bodies, well = infirmaryWell(w.def);
+  for (let k = 0; well && k < WAYSIDE.length; k++) {
+    const i = inf.waySlot[k];
+    if (i < 0) continue;
+    const x = well.x + WAYSIDE[k].at[0], y = well.y + WAYSIDE[k].at[1], dx = b.x[i] - x, dy = b.y[i] - y, off = len(dx, dy), most = inf.wayT[k] ? WAY.give : WAY.hold;
+    if (off > most) { b.x[i] = x + dx * most / off; b.y[i] = y + dy * most / off; }
+  }
   for (const e of w.events) {
     if (e.kind !== 'heal' || e.src === undefined || e.src < 0 || e.src >= MAX_SEATS || e.who < MAX_SEATS) continue;
-    const k = w.inf!.waySlot.indexOf(e.who);
-    if (k >= 0) w.inf!.wayBy[k] = e.src;
+    const k = inf.waySlot.indexOf(e.who);
+    if (k >= 0) inf.wayBy[k] = e.src;
   }
 }
 
-/** Was wayfarer k (its id) mended within the last second? Its line is due. */
-export const justMended = (w: World, id: string): boolean => {
-  const t = w.inf ? w.inf.wayT[WAYSIDE.findIndex((p) => p.id === id)] : 0;
-  return t > 0 && t < T(1);
-};
+/** Was the last of these wayfarers (their places in WAYSIDE) mended within the last second? Their line is due. */
+export function justMended(w: World, ...who: number[]): boolean {
+  let last = Infinity;
+  for (const k of who) last = Math.min(last, w.inf ? w.inf.wayT[k] : 0);
+  return last > 0 && last < T(1);
+}

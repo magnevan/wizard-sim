@@ -39,7 +39,7 @@ With the bunch leaving for a lit tent at once, a healer and a cutter took 19.6 a
 
 **The lines without knots keep their markers.** `vine-<group>-<k>` says where a line's vines are; which groups get knots is `infirmary.ts`'s to say, so the map didn't have to be made again.
 
-**The hurt on the road up are a list of their own** (`sim/src/wayside.ts`): no clock, no nurse, nobody to choose between, and they aren't kept as saved. In `PATIENTS` every rule about the bunch would need an exception for them. Their spots are u from the well, like the patients', so the map didn't have to be made again; a test holds the bench to its place. The one on the bench stands beside it in the sim and is drawn on its seat: a bench stops a beam, so a body on it could be healed from one side only.
+**The hurt on the road up are a list of their own** (`sim/src/wayside.ts`): no clock, no nurse, nobody to choose between, and they aren't kept as saved. In `PATIENTS` every rule about the bunch would need an exception for them. Their spots are u from the well, like the patients', so the map didn't have to be made again; a test holds the bench to its place. The one on the bench has his body at its end in the sim, wide enough to take in the seat he is drawn on: a bench stops a beam, so a body on the seat could be healed from one side only, and a slim one beside it was missed by whoever aimed at him. Each is held to their place, so a shove never leaves one leaning on air.
 
 **If it proves too easy.** In scripted runs a wizard alone can lose one of the two; two or more wizards lose nobody. The numbers stay until the user has played it. The change to try then is one more sinking patient than there are wizards.
 

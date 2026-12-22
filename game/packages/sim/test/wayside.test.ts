@@ -35,18 +35,36 @@ describe('the hurt on the road up', () => {
     expect(terrainNear(w.terrain, at.x + p.at[0] + p.seat![0], at.y + p.at[1] + p.seat![1], 1)).toBeGreaterThan(0);
   });
 
-  it('a Life beam mends them; they turn to whoever healed them and thank them once', () => {
-    const w = by(0), b = w.bodies, i = slot(w, 0);
-    for (let t = 0; t < T(8) && !w.inf!.wayT[0]; t++) {
+  /** Seat 0 at (dx, dy) from wayfarer k casts Life at where they are drawn, until they are mended or `s` s are up. */
+  function beam(w: World, k: number, dx: number, dy: number, s = 4): void {
+    const b = w.bodies, i = slot(w, k), p = WAYSIDE[k], at = infirmaryWell(w.def)!;
+    b.x[0] = at.x + p.at[0] + dx; b.y[0] = at.y + p.at[1] + dy;
+    const aim = () => ({ aimX: Math.round((at.x + p.at[0] + (p.seat?.[0] ?? 0) - b.x[0]) * 16), aimY: Math.round((at.y + p.at[1] + (p.seat?.[1] ?? 0) - b.y[0]) * 16) });
+    for (let t = 0; t < T(s) && !w.inf!.wayT[k]; t++) {
       const ready = w.seats.queueLen[0] > 0 || w.seats.phase[0] !== 0;
-      step(w, [quantize({ ...NO_INPUT, press0: !ready && t % 8 === 0 ? EL.life : 0, buttons: ready ? BTN.force : 0, aimX: -128, aimY: 0 }), NO_INPUT, NO_INPUT, NO_INPUT]);
+      step(w, [quantize({ ...NO_INPUT, press0: !ready && t % 8 === 0 ? EL.life : 0, buttons: ready ? BTN.force : 0, ...aim() }), NO_INPUT, NO_INPUT, NO_INPUT]);
     }
-    expect(b.hp[i]).toBe(b.maxHp[i]);
+    expect([k, dx, dy, b.hp[i]]).toEqual([k, dx, dy, b.maxHp[i]]);
+  }
+
+  it('a Life beam aimed at the one on the bench finds him from all over the ledge', () => {
+    for (const [dx, dy] of [[4, 0], [4, -1], [3, -4], [0, -5], [-1.2, -5], [-3.5, -4]]) beam(by(0), 0, dx, dy);
+  });
+
+  it('mended, they turn to whoever healed them and thank them once, the two when both are well', () => {
+    const w = by(0), b = w.bodies;
+    beam(w, 0, 4, 0);
     run(w, T(1));
-    expect(Math.cos(b.face[i] * Math.PI * 2)).toBeGreaterThan(0.95); // the healer stands east of him
-    expect(said(w, 'benchThanks')).toBe(true);
-    expect(said(w, 'pairThanks')).toBe(false);
+    expect(Math.cos(b.face[slot(w, 0)] * Math.PI * 2)).toBeGreaterThan(0.95); // the healer stands east of him
+    expect([said(w, 'benchThanks'), said(w, 'pairThanks')]).toEqual([true, false]);
     expect(savedPatients(w)).toEqual([]);
+    const two = by(1);
+    beam(two, 1, -5, 3);
+    run(two, T(2));
+    expect(said(two, 'pairThanks')).toBe(false);
+    beam(two, 2, 3, 5);
+    run(two, T(1));
+    expect(said(two, 'pairThanks')).toBe(true);
   });
 
   it('nobody healing: they wait as they were, and say nothing', () => {
@@ -56,12 +74,21 @@ describe('the hurt on the road up', () => {
     expect(said(w, 'pairThanks')).toBe(false);
   });
 
-  it('nothing takes their last health', () => {
-    const w = by(1), b = w.bodies, i = slot(w, 1);
-    b.hp[i] = 1;
-    for (let t = 0; t < T(6); t++) step(w, [quantize({ ...NO_INPUT, buttons: t % 12 < 6 ? BTN.weapon : 0, aimX: 128, aimY: 0 }), NO_INPUT, NO_INPUT, NO_INPUT]);
-    expect(b.hp[i]).toBeGreaterThan(0);
-    expect(wayfarerOf(w, i)).toBe(1);
+  it('blows neither kill them nor move them from their place', () => {
+    for (const k of [0, 1]) {
+      const w = by(k), b = w.bodies, i = slot(w, k), at = infirmaryWell(w.def)!, x = at.x + WAYSIDE[k].at[0], y = at.y + WAYSIDE[k].at[1];
+      let hits = 0;
+      b.hp[i] = 1;
+      for (let t = 0; t < T(8); t++) {
+        const dx = b.x[i] - b.x[0], dy = b.y[i] - b.y[0], d = Math.hypot(dx, dy), go = d > 1.6 ? 127 / d : 0;
+        step(w, [quantize({ ...NO_INPUT, moveX: Math.round(dx * go), moveY: Math.round(dy * go), buttons: t % 12 < 6 ? BTN.force : 0, aimX: Math.round(dx * 32), aimY: Math.round(dy * 32) }), NO_INPUT, NO_INPUT, NO_INPUT]);
+        if (Math.hypot(b.kx[i], b.ky[i]) > 0) hits++;
+        expect(Math.hypot(b.x[i] - x, b.y[i] - y)).toBeLessThan(0.5);
+      }
+      expect(hits).toBeGreaterThan(0);
+      expect(b.hp[i]).toBeGreaterThan(0);
+      expect(wayfarerOf(w, i)).toBe(k);
+    }
   });
 
   it('a wizard who walks away and back finds them as they left them', () => {

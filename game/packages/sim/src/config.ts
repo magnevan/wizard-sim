@@ -21,10 +21,11 @@ export const WELL = { fail: 75, grace: 6, gutter: 1.4, surge: 3.6, own: 1, throu
 /**
  * The campaign's early going. `regen`: your own pools' R in a campaign area, far under the arenas' (at their rate a
  * single element is spammy). `hardy`: wizards there have this many times BODY.wizardHp, unshown (the bar is a share), so
- * the first fights from your own hands, with no healing yet, aren't brutal. `life`: the Life you bring from the
- * infirmary (stop 1), a small pool of your own from then on.
+ * the first fights from your own hands, with no healing yet, aren't brutal. `sigil`: the Bindings you start the route
+ * with (the rest of the game has CASTING.bindings). `life`: the Life you bring from the infirmary (stop 1), a pool of
+ * your own from then on.
  */
-export const CAMPAIGN = { regen: 0.25, hardy: 2, life: 2 } as const;
+export const CAMPAIGN = { regen: 0.25, hardy: 2, sigil: 1, life: 1 } as const;
 
 /**
  * Rune pools, about 4 per element. Regen is one shared budget: `regen` runes a second in total, shared equally among

@@ -11,7 +11,7 @@ import { MAX_SEATS, concMax, runeMax, unlock, type World } from './world';
 /** What each stop gives: Bindings for Sigil, runes for an element, old rune units (CASTING.concPerRune) for Shield. */
 export const ROUTE = {
   // read when a stop gives it, so a tuned value counts
-  get sigil(): number { return CASTING.bindings; },
+  get sigil(): number { return CAMPAIGN.sigil; },
   life: CAMPAIGN.life, fire: WELL.own,
   get shield(): number { return CASTING.concMax / CASTING.concPerRune; },
 };
@@ -29,5 +29,5 @@ export function grantRoute(w: World, id: number, max: number): void {
 export function grantEverything(w: World): void {
   if (!w.party) return;
   w.party.sigilFull[0] = 1;
-  for (let id = 1; id <= KEYED_EL; id++) grantRoute(w, id, id === EL.sigil ? ROUTE.sigil : id === EL.shield ? ROUTE.shield : RUNES.max[elementName(id)]);
+  for (let id = 1; id <= KEYED_EL; id++) grantRoute(w, id, id === EL.sigil ? CASTING.bindings : id === EL.shield ? ROUTE.shield : RUNES.max[elementName(id)]);
 }

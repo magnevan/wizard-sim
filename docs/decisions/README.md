@@ -58,6 +58,10 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-03 · [Earth's missiles fly at one speed, and a carried one splashes where it ends](design/2026-12-03-missile-speed-and-splash.md)
 - 2026-12-02 · [Ice outranks Arcane: Arcane + Ice is a stream of bursting shards, not an Ice beam](design/2026-12-02-ice-above-arcane.md)
 
+### Runes and economy
+
+- 2026-12-22 · [The opening starts with one Sigil, and the well gives one Life](design/2026-12-22-one-sigil-one-life.md)
+
 ### Weapons and guards
 
 - 2026-12-22 · [A weapon grows with depth, not width](design/2026-12-22-deep-weapons-beat-wide.md) · *proposed*

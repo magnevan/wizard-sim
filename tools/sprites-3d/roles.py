@@ -66,7 +66,8 @@ ROLES = {
     # the wounded: Toss_and_Turn lies the other way round from the other bed clips (head to the feet's end; README)
     **{w: {'walk': 'walking', 'run': 'running', 'attack': [],
            'loops': {'sleep': 'sleep_normally', 'groan': 'groan_holding', 'toss': 'toss_and_turn', 'sitlie': 'sit_lie_bed',
-                     'standup': 'stand_up', 'idle': 'idle', 'floor': 'floor', 'limp': 'limp', 'hobble': 'hobble'}} for w in ('wounded', 'wounded2')},
+                     'standup': 'stand_up', 'idle': 'idle', 'floor': 'floor', 'limp': 'limp', 'hobble': 'hobble',
+                     **pair}} for w, pair in (('wounded', {'held': 'held'}), ('wounded2', {'holds': 'holds'}))},   # (pair_moves.py)
 }
 LEAD = 1.2   # seconds of clip kept before an attack's hit: the longest game wind-up (the brute's 1.1)
 

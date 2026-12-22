@@ -1,7 +1,7 @@
 /**
  * The hurt on the road up from the infirmary (docs/explorations/2026-12-22-flow-after-the-yard.md, "The road up"): they
- * couldn't reach the camp. One sits on the bench of the ledge half way up the cliff, two hold each other up at the foot
- * of the ramp. None is sinking and nobody asks: you heal them as you pass, or you pass. Mended, they stand on their own
+ * couldn't reach the camp. One sits on the bench of the ledge half way up the cliff, at the foot of the ramp one holds
+ * the other up. None is sinking. Each calls out once as they come into view (talk.ts callFor); you heal them as you pass, or you pass. Mended, they stand on their own
  * feet, look at whoever healed them, thank them in one line (talk.ts), and walk on down to the camp. The two hold on to
  * each other till both are well, and go together. Once nobody can see them, whoever is well is gone for good.
  *
@@ -28,18 +28,20 @@ export interface Wayfarer {
   /** Where they are, u from the well, and which way they face (turns) while hurt. */
   readonly at: readonly [number, number];
   readonly face: number;
-  /** On the bench beside where they stand, u from there to its seat; or leaning on their neighbour, which way along x. */
+  /** On the bench beside where they stand, u from there to its seat; or one of a pair, which way along x their neighbour is, and the clip they hold on to each other in. */
   readonly seat?: readonly [number, number];
   readonly lean?: -1 | 1;
+  readonly holds?: string;
   /** Who they stay with (a place in the list), and which of DOWN's points they walk to first. */
   readonly with?: number;
   readonly from: number;
 }
 
+// (the pair stand as far apart as their moves were made for: tools/sprites-3d/pair_moves.py)
 export const WAYSIDE: readonly Wayfarer[] = [
   { id: 'bench', name: 'Osric', model: 'young-soldier', at: [82.7, -65], face: 0.25, seat: [-0.8, 0], from: 0 },
-  { id: 'pair-0', name: 'Ilse', model: 'wounded2', at: [128.3, -63.4], face: 0.25, lean: 1, with: 2, from: 3 },
-  { id: 'pair-1', name: 'Penn', model: 'wounded', at: [129.7, -63.4], face: 0.25, lean: -1, with: 1, from: 3 },
+  { id: 'pair-0', name: 'Ilse', model: 'wounded2', at: [128.53, -63.4], face: 0.25, lean: 1, holds: 'holds', with: 2, from: 3 },
+  { id: 'pair-1', name: 'Penn', model: 'wounded', at: [129.47, -63.4], face: 0.25, lean: -1, holds: 'held', with: 1, from: 3 },
 ];
 
 /** The way down to the camp, u from the well: off the ledge, down the ramp, along the shore, and in by the east road. */

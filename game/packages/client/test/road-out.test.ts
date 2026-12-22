@@ -79,7 +79,9 @@ describe('the road out of the infirmary', () => {
     expect(heard()).toBe(GUARD_WAIT.head);
     expect(guardPrompt(o, 0)).toBeUndefined();
     free(o, true);
-    for (let k = 0; k < 300; k++) step(o, [NO_INPUT]);
     expect(heard()).toBe(GUARD_GO.head);
+    // once: he has sent you on
+    for (let k = 0; k < 300; k++) { beside(o); step(o, [NO_INPUT]); }
+    expect(heard()).toBeUndefined();
   });
 });

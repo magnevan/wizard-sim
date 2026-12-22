@@ -44,6 +44,7 @@ export { ROUTE, grantEverything, grantRoute } from './route';
 export {
   INF, INFIRMARY_CHECKPOINTS, atInfirmary, infirmaryScenePrefix, infirmaryWell, lineLit, vineGroups, vineLevels, vineSceneId, wellFree, wellKnot,
 } from './infirmary';
+export { TENTS, stationOn, stationAt } from './tents';
 export { CARE, PATIENT, PT, isPatient, isSinking, patientOf, patientsHere, ringPromptOn, savedPatients } from './patients';
 export { OLD, PATIENTS, type Patient } from './patients-roster';
 export { wizardsUp } from './rally';

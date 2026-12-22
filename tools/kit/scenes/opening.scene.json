@@ -794,7 +794,7 @@
     {"kind": "vignette", "id": "infirmary.camp-blankets-1", "name": "blankets", "piece": "dress.blankets", "at": [268.6, 162.8], "front": "S", "turn": 0},
     {"kind": "vignette", "id": "infirmary.camp-blankets-2", "name": "blankets", "piece": "dress.blankets", "at": [302, 161.2], "front": "S", "turn": -10},
     {"kind": "vignette", "id": "infirmary.camp-poles-1", "name": "tent poles", "piece": "dress.tent-poles", "at": [282.6, 152.4], "front": "S", "turn": 30},
-    {"kind": "vignette", "id": "infirmary.camp-poles-2", "name": "tent poles", "piece": "dress.tent-poles", "at": [291, 165.8], "front": "S", "turn": -25},
+    {"kind": "vignette", "id": "infirmary.camp-poles-2", "name": "tent poles", "piece": "dress.tent-poles", "at": [291.3, 166.6], "front": "S", "turn": -25},
     {"kind": "vignette", "id": "infirmary.camp-canvas-1", "name": "tent canvas", "piece": "dress.tent-canvas", "at": [289.2, 153], "front": "S", "turn": -10},
     {"kind": "vignette", "id": "infirmary.camp-canvas-2", "name": "tent canvas", "piece": "dress.tent-canvas", "at": [279, 166.4], "front": "S", "turn": 12},
     {"kind": "vignette", "id": "infirmary.camp-stakes-1", "name": "tent stakes", "piece": "dress.tent-stakes", "at": [283.4, 153.8], "front": "S", "turn": 0},

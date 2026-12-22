@@ -39,6 +39,8 @@ interface OptRow { o: DevOption; el: HTMLElement; render(): void }
 
 /** The pages that aren't a group of knobs. */
 const NOW = 'Now', STARS = 'Starred', CHANGED = 'Changed', URLS = 'URL options', SHARE = 'Save & share';
+/** A knob beside the ones it works with: this and its id. */
+const WITH = 'with:';
 /** Rows a Now section shows before "Show all", and matches a search shows. */
 const FIRST = 6, FOUND = 80;
 const WHEN = { now: '', spawn: 'From the next one to spawn', room: 'From the next room load' } as const;
@@ -59,21 +61,25 @@ function nameOf(t: Tunable): { owner: string; name: string } {
   const [table, ...rest] = t.id.split('.'), last = rest[rest.length - 1];
   if (table === 'enemy') return { owner: t.group.replace('Enemy: ', ''), name: words(rest.slice(1).join(' ')) };
   if (table === 'arms' && rest.length === 2) return { owner: (rest[0] === 'hp' ? GUARD_NAMES : WEAPON_NAMES)[last] ?? '', name: words(rest[0]) };
+  // two names that another table has as well
+  if (t.id === 'arms.chargeMax' || t.id === 'arms.dischargePower') return { owner: last === 'chargeMax' ? 'Prism' : 'Spark ring', name: words(last) };
   if (table === 'damage') return { owner: '', name: words(`${last} damage`) };
   if (table === 'runes' && rest[0] === 'max') return { owner: '', name: words(`${last} runes`) };
   if (t.id === 'runes.regen') return { owner: '', name: 'Rune regen' };
   if (table === 'disrupt') return { owner: '', name: words(`disruption ${last}`) };
-  if (table === 'structures' && rest[0] === 'reach') return { owner: '', name: words(`${last} device reach`) };
+  if (table === 'structures' && rest[0] === 'reach') return { owner: WEAPON_NAMES[last] ?? '', name: 'Reach' };
   if (table === 'surface' && /^(water|ice|fire)$/.test(last)) return { owner: '', name: words(`${last} floor life`) };
   return { owner: '', name: words((NAMED.has(table) ? `${table} ` : '') + rest.join(' ')) };
 }
 
+/** The name with its owner, where it has one: 'Flame sword: blow reach'. */
+const fullName = (k: Knob): string => (k.owner ? `${k.owner}: ${k.name[0].toLowerCase()}${k.name.slice(1)}` : k.name);
 /** The page a knob is on: its group, or the one for every enemy. */
 const pageOf = (k: Knob): string => (k.t.group.startsWith('Enemy: ') ? 'Enemies' : k.t.group);
 
 function knobs(): Knob[] {
   return tunables().map((t) => {
-    const note = noteOf(t.id) ?? { text: '', reach: '', when: 'now' as const };
+    const note = noteOf(t.id) ?? { text: '', reach: '', when: 'now' as const, works: [] };
     return { t, note, blast: blast(note.reach), ...nameOf(t) };
   });
 }
@@ -90,6 +96,8 @@ export class TunePanel extends DebugPanel {
   private nextLook = 0;
   /** Now sections opened with "Show all", by name. */
   private expanded = new Set<string>();
+  /** Where Back goes from a knob's own page. */
+  private from = { view: NOW, query: '', top: 0 };
   private uses: Uses | null = null;
   private el: Record<'hash' | 'size' | 'rail' | 'main' | 'msg' | 'state', HTMLElement> & { search: HTMLInputElement } | null = null;
   private tabs: { name: string; b: HTMLButtonElement; n: HTMLElement }[] = [];
@@ -217,10 +225,34 @@ export class TunePanel extends DebugPanel {
   private search(q: string): void { this.query = q.trim().toLowerCase(); this.show(); }
 
   private go(view: string): void {
+    if (view.startsWith(WITH) && !this.view.startsWith(WITH)) this.from = { view: this.view, query: this.query, top: this.scroller().scrollTop };
     this.view = view; this.query = ''; this.el!.search.value = '';
     if (view === NOW) this.look();
     this.show();
-    this.el!.main.scrollTop = 0; this.root!.scrollTop = 0;
+    this.scroller().scrollTop = 0;
+  }
+
+  /** What scrolls: the page at full size, the whole strip beside the game. */
+  private scroller(): HTMLElement { return this.wide ? this.el!.main : this.root!; }
+
+  /** From a knob's own page to where you were. */
+  private back(): void {
+    const { view, query, top } = this.from;
+    this.go(view);
+    if (query) { this.el!.search.value = query; this.search(query); }
+    this.scroller().scrollTop = top;
+  }
+
+  private others(k: Knob): Knob[] { return k.note.works.map((id) => this.all.find((o) => o.t.id === id)).filter((o) => o !== undefined); }
+
+  /** A knob, the ones that combine with it into one result, and the ones that name it. */
+  private showWith(main: HTMLElement, id: string): void {
+    const k = this.all.find((o) => o.t.id === id)!, others = this.others(k), back = h('button', '', '← Back');
+    back.addEventListener('click', () => this.back());
+    const bar = h('div', 'tune-line'); bar.appendChild(back); main.appendChild(bar);
+    this.section(main, fullName(k), '', [k]);
+    this.section(main, 'Works with', 'These change the same result, so look at them together.', others);
+    this.section(main, 'Also changed by turning it', 'Knobs whose own result this one feeds into.', this.all.filter((o) => !others.includes(o) && o.note.works.includes(id)), FIRST);
   }
 
   private look(): void { this.live = liveSubjects(this.host.context, this.host.world, this.host.seat()); }
@@ -277,6 +309,7 @@ export class TunePanel extends DebugPanel {
     else if (this.view === NOW) this.showNow(main);
     else if (this.view === STARS) this.section(main, 'Starred', 'The knobs you come back to. Star or unstar any knob with ☆.', this.all.filter((k) => this.stars.has(k.t.id)));
     else if (this.view === CHANGED) this.showChanged(main);
+    else if (this.view.startsWith(WITH)) this.showWith(main, this.view.slice(WITH.length));
     else if (this.view === URLS) this.optionsPage(main, '');
     else if (this.view === SHARE) this.sharePage(main);
     else if (this.view === 'Enemies') { for (const g of new Set(this.all.map((k) => k.t.group))) if (g.startsWith('Enemy: ')) this.section(main, g.slice(7), '', this.all.filter((k) => k.t.group === g)); }
@@ -368,7 +401,7 @@ export class TunePanel extends DebugPanel {
     const drawStar = (): void => { const on = this.stars.has(t.id); star.textContent = on ? '★' : '☆'; star.classList.toggle('on', on); star.title = on ? 'Unstar' : 'Star: keep it on the Starred page'; };
     star.addEventListener('click', () => { if (!this.stars.delete(t.id)) this.stars.add(t.id); saveStars(this.stars); drawStar(); });
     drawStar();
-    const name = k.owner && k.owner !== title ? `${k.owner}: ${k.name[0].toLowerCase()}${k.name.slice(1)}` : k.name;
+    const name = k.owner === title ? k.name : fullName(k);
     const label = h('span', 'tune-name', name); label.title = t.id;
     const num = h('input', 'tune-num'); num.type = 'number'; num.step = String(t.step); num.setAttribute('aria-label', name);
     const range = h('input', 'tune-range'); range.type = 'range'; range.setAttribute('aria-label', name);
@@ -376,6 +409,14 @@ export class TunePanel extends DebugPanel {
     const was = h('button', 'tune-was');
     const top = h('div', 'tune-top'); top.append(star, label, was, num);
     el.append(top, range, h('div', 'tune-what', note.text));
+    const others = this.others(k);
+    if (others.length) {
+      const link = h('button', 'tune-with');
+      link.append(h('b', '', 'Works with: '), others.map((o) => fullName(o)).join(', '), ' ▸');
+      link.title = 'See this knob beside the ones that change the same result';
+      link.addEventListener('click', () => this.go(WITH + t.id));
+      if (this.view !== WITH + t.id || this.query) el.appendChild(link);
+    }
 
     const foot = h('div', 'tune-foot'), reach = h('button', `tune-reach ${k.blast.size}`);
     const things = k.blast.things, n = countOf(things);
@@ -606,6 +647,9 @@ function injectTuneStyle(): void {
 .tune-knob.chg .tune-num { color: #ffd860; border-color: #8a7230; }
 .tune-knob .tune-range { display: block; height: 18px; margin: 4px 0 3px; }
 .tune-what { color: #cfc9dc; line-height: 1.4; }
+.tune .tune-with { align-self: flex-start; text-align: left; border: 0; background: none; padding: 5px 0 0; font-size: 12px; color: #a39cb8; }
+.tune .tune-with:hover { color: #fff; }
+.tune-with b { font-weight: 600; color: #cfc9dc; }
 .tune-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: auto; padding-top: 7px; font-size: 12px; color: #a39cb8; }
 .tune .tune-reach { text-align: left; background: none; padding: 1px 7px; border-radius: 10px; border-color: #3e3854; color: #cfc9dc; }
 .tune .tune-reach:disabled { cursor: default; border-color: transparent; padding-left: 0; }

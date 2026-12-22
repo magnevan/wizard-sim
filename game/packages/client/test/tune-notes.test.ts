@@ -11,6 +11,11 @@ describe('tuning notes', () => {
     const ids = new Set(tunables().map((t) => t.id));
     expect(noteIds().filter((id) => !ids.has(id) && !id.startsWith('enemy.'))).toEqual([]); // enemy notes are written for every archetype
   });
+  it('works with knobs that are there, and not itself', () => {
+    const ids = new Set(tunables().map((t) => t.id));
+    // an enemy note is written once for all: it may name a knob that only some enemies have
+    expect(tunables().flatMap((t) => noteOf(t.id)!.works.filter((o) => o === t.id || (!ids.has(o) && !o.startsWith('enemy.'))).map((o) => `${t.id}: ${o}`))).toEqual([]);
+  });
   it('every reach is made of tokens that match something', () => {
     expect(tunables().flatMap((t) => badTokens(noteOf(t.id)?.reach ?? '').map((x) => `${t.id}: ${x}`))).toEqual([]);
   });

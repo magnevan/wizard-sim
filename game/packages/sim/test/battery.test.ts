@@ -59,6 +59,22 @@ describe('driving a defence', () => {
     expect(runeMax(w, 0, EL.cold)).toBe(0);
   });
 
+  it('keeps what was left in a defence, and refills it no faster for being left', () => {
+    const { w } = atPedestal(), fire = EL.fire - 1;
+    take(w);
+    w.seats.runes[fire] = 0.5;
+    step(w, press(BTN.use)); step(w, NO_INPUTS);
+    take(w);
+    expect(w.seats.runes[fire]).toBeGreaterThan(0.5);
+    expect(w.seats.runes[fire]).toBeLessThan(0.7);
+    // and with the well giving nothing, it stays empty however long it is left
+    w.battery!.flow[0] = 0; w.seats.runes[fire] = 0;
+    step(w, press(BTN.use));
+    for (let i = 0; i < 600; i++) step(w, NO_INPUTS);
+    take(w);
+    expect(w.seats.runes[fire]).toBe(0);
+  });
+
   it('does nothing away from a pedestal, and you have no runes of your own yet', () => {
     const w = createWorld(1, 1, { room: 'battery' });
     take(w);

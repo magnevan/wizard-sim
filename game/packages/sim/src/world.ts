@@ -338,6 +338,8 @@ export const EV = {
    * jams, far to the west (battery-glass.ts).
    */
   wellCough: 42, glassPane: 43, glassJam: 44,
+  /** A note as the horn calls the sergeant to the battery, amount blasts (battery-waves.ts). */
+  horn: 45,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */
@@ -552,6 +554,9 @@ export interface Battery extends Rally {
   lieT: Int32Array;
   /** Each body: a raider by the west gate as the glass comes back, and what it is doing (battery-glass.ts); 0: none. */
   raid: Uint8Array;
+  /** Each body: who of the south gate's people it is (battery-guard.ts POST); 0: nobody. And what the sergeant is doing there (GS). */
+  post: Uint8Array;
+  guard: Int32Array;
 }
 
 /** Has the battery's well run dry (beat 6)? From then on the defences are dead and your runes are your own. */

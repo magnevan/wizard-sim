@@ -69,6 +69,8 @@ export interface BatterySite {
   readonly jam: Pt | undefined;
   readonly loot: readonly Pt[];
   readonly west: Pt | undefined;
+  /** The south gate, where the party comes in and the sergeant after it (battery-guard.ts). */
+  readonly south: Pt | undefined;
 }
 
 /** The last room asked about and its site: read from the room once, not every time a lane enemy looks for its wall. */
@@ -88,7 +90,7 @@ export function siteOf(def: RoomDef): BatterySite {
     gaps: def.portals.length ? def.portals : markersTagged(def, 'gap').filter((m) => m.id.startsWith(prefix)).map((m) => [m.x, m.y] as const),
     wallY: line.length ? line[0].y : BATTERY.wallY,
     gate: line.length >= 2 ? [Math.min(line[0].x, line[1].x), Math.max(line[0].x, line[1].x)] : [-BATTERY.gate, BATTERY.gate],
-    jam: point('glass-jam'), loot: markersTagged(def, 'loot-spot').map((m) => [m.x, m.y] as const), west: point(`${prefix}gate-west`),
+    jam: point('glass-jam'), loot: markersTagged(def, 'loot-spot').map((m) => [m.x, m.y] as const), west: point(`${prefix}gate-west`), south: point(`${prefix}gate-south`),
   };
   lastDef = def; lastSite = s;
   return s;

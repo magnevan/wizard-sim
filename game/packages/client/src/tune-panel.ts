@@ -4,6 +4,7 @@
  * Two sizes. Full covers the screen like the Esc menu and, offline, pauses the game: it is for finding and understanding
  * a knob. Side is a strip on the right with the game running beside it: it is for turning one while you play.
  * It opens on Now: the knobs of the spells you cast lately, what you hold and the enemies around you (tune/now.ts).
+ * A section opens with how its spell, weapon or enemy works, in its knobs (tune/guide.ts).
  * Every knob says what it does (tune/notes.ts) and what else changes with it, its reach (tune/reach.ts).
  *
  * Writes go straight into the sim's config tables through tunables() and take effect on the next tick; they persist in
@@ -20,8 +21,9 @@ import type { PanelButton } from './panel-bar';
 import type { TuneContext } from './tune-context';
 import { exportText, parseOverrides, replaceTuning, saveTuning, storage } from './tune-io';
 import { OPTIONS, changedSinceBoot, onOption, opt, optOn, setOpt, type DevOption, type OptionGroup, type OptionKey } from './dev-options';
+import { GROUP_HOW, howOf, piecesOf, type HowLine } from './tune/guide';
 import { noteOf, type Note } from './tune/notes';
-import { GUARD_NAMES, NOT_IN_USE, WEAPON_NAMES, blast, countOf, idle, reaches, type Blast, type Subject, type Uses } from './tune/reach';
+import { CATALOGUE, GUARD_NAMES, NOT_IN_USE, WEAPON_NAMES, blast, countOf, idle, reaches, type Blast, type Subject, type Uses } from './tune/reach';
 import { liveSubjects, usesOf, type Live } from './tune/now';
 
 /** What the panel needs from the running game. */
@@ -89,6 +91,8 @@ export class TunePanel extends DebugPanel {
   private tuned = tuningHash() !== 0;
   private all: Knob[] = [];
   private rows: Row[] = [];
+  /** The knobs' values in the "how it works" lines on show. */
+  private refs: { k: Knob; el: HTMLElement }[] = [];
   private view: string = NOW;
   private query = '';
   private stars = loadStars();
@@ -154,6 +158,7 @@ export class TunePanel extends DebugPanel {
   /** After any tuning write: refresh the rows on show, save, and update the hash, the counts and the export. */
   private changed(save = true): void {
     for (const r of this.rows) this.renderRow(r);
+    for (const r of this.refs) renderRef(r.k, r.el);
     if (save && !this.online) saveTuning();
     this.tuned = tuningHash() !== 0;
     if (!this.el) return;
@@ -308,7 +313,7 @@ export class TunePanel extends DebugPanel {
     if (!this.el) return;
     const main = this.el.main;
     main.textContent = '';
-    this.rows = []; this.opts = null; this.exp = null;
+    this.rows = []; this.refs = []; this.opts = null; this.exp = null;
     this.uses = usesOf(this.host.world, this.host.seat());
     this.say('');
     if (this.query) this.showSearch(main);
@@ -318,7 +323,7 @@ export class TunePanel extends DebugPanel {
     else if (this.view.startsWith(WITH)) this.showWith(main, this.view.slice(WITH.length));
     else if (this.view === URLS) this.optionsPage(main, '');
     else if (this.view === SHARE) this.sharePage(main);
-    else if (this.view === 'Enemies') { for (const g of new Set(this.all.map((k) => k.t.group))) if (g.startsWith('Enemy: ')) this.section(main, g.slice(7), '', this.all.filter((k) => k.t.group === g)); }
+    else if (this.view === 'Enemies') { for (const g of new Set(this.all.map((k) => k.t.group))) if (g.startsWith('Enemy: ')) this.section(main, g.slice(7), '', this.all.filter((k) => k.t.group === g), Infinity, howNamed(g.slice(7))); }
     else this.showGroup(main, this.view);
     this.renderRail();
   }
@@ -337,8 +342,8 @@ export class TunePanel extends DebugPanel {
       wide.push(...mine.filter((k) => k.blast.size === 'wide'));
       // its own knobs first, then what it deals, then the ones it shares with the fewest
       const own = mine.filter((k) => k.blast.size !== 'wide').sort((a, b) => order(a) - order(b) || a.blast.things.length - b.blast.things.length);
-      if (own.length) this.section(main, l.subject.name, l.why, own, FIRST);
-      else { const head = h('div', 'tune-block tune-block-head'); head.append(h('h3', '', l.subject.name), h('span', 'tune-k', `${l.why}, with the same knobs as the ones above`)); main.appendChild(head); }
+      if (own.length) this.section(main, l.subject.name, l.why, own, FIRST, howOf(l.subject));
+      else { const head = h('div', 'tune-block tune-block-head'); head.append(h('h3', '', l.subject.name), h('span', 'tune-k', `${l.why}, with the same knobs as the ones above`)); main.appendChild(head); this.how(main, howOf(l.subject)); }
     }
     const you = this.all.filter((k) => k.note.reach.split(' ').includes('you') && !idle(k.note.reach, this.uses!) && !done.has(k.t.id));
     this.section(main, 'Shared by much of the game', 'These change what you just did, and a lot besides.', wide, FIRST);
@@ -357,6 +362,7 @@ export class TunePanel extends DebugPanel {
 
   /** One group, under a heading for each different reach: the widest first, so the ones to be careful with lead. */
   private showGroup(main: HTMLElement, group: string): void {
+    this.how(main, GROUP_HOW[group] ?? []);
     const by = new Map<string, Knob[]>();
     for (const k of this.all) if (k.t.group === group) { const key = k.blast.label || countOf(k.blast.things); by.set(key, [...(by.get(key) ?? []), k]); }
     const parts = [...by].sort((a, b) => width(b[1][0].blast) - width(a[1][0].blast));
@@ -365,7 +371,7 @@ export class TunePanel extends DebugPanel {
     if (loose.length) this.section(main, group, '', loose);
     for (const [label, ks] of many) {
       const t = ks[0].blast.things, n = countOf(t);
-      this.section(main, label === n ? `${t[0].name} and others` : label, t.length > 1 ? n : '', ks);
+      this.section(main, label === n ? `${t[0].name} and others` : label, t.length > 1 ? n : '', ks, Infinity, howNamed(label));
     }
   }
 
@@ -383,11 +389,13 @@ export class TunePanel extends DebugPanel {
     if (!found.length && !any) main.appendChild(h('div', 'tune-lead', 'Nothing matches.'));
   }
 
-  private section(parent: HTMLElement, title: string, sub: string, ks: readonly Knob[], first = Infinity): void {
+  private section(parent: HTMLElement, title: string, sub: string, ks: readonly Knob[], first = Infinity, how: readonly HowLine[] = []): void {
     if (!ks.length) return;
     const sec = h('section', 'tune-block'), head = h('div', 'tune-block-head'), grid = h('div', 'tune-grid');
     head.append(h('h3', '', title), h('span', 'tune-k', sub));
-    sec.append(head, grid);
+    sec.append(head);
+    this.how(sec, how);
+    sec.append(grid);
     const open = this.expanded.has(title);
     // one more than the limit isn't worth a button
     const cut = open || ks.length <= first + 1 ? ks.length : first;
@@ -398,6 +406,29 @@ export class TunePanel extends DebugPanel {
       sec.appendChild(more);
     }
     parent.appendChild(sec);
+  }
+
+  /** How the thing a section is about works, a line each, its knobs showing their values and opening on a click. */
+  private how(parent: HTMLElement, lines: readonly HowLine[]): void {
+    if (!lines.length) return;
+    const box = h('dl', 'tune-how');
+    for (const [label, text] of lines) {
+      const line = h('dd');
+      for (const p of piecesOf(text)) {
+        if (typeof p === 'string') { line.append(p); continue; }
+        const k = this.all.find((o) => o.t.id === p.id);
+        if (!k) continue; // the tests hold every one to a knob
+        const ref = h('button', 'tune-ref', p.named ? `${k.name} ` : ''), value = h('b');
+        ref.append(value);
+        ref.title = `${fullName(k)}: ${k.note.text}`;
+        ref.addEventListener('click', () => this.go(WITH + k.t.id));
+        renderRef(k, value);
+        this.refs.push({ k, el: value });
+        line.append(ref);
+      }
+      box.append(h('dt', '', label), line);
+    }
+    parent.appendChild(box);
   }
 
   /** One knob: its name, slider and number, what it does, and how far it reaches. */
@@ -587,6 +618,10 @@ export class TunePanel extends DebugPanel {
   }
 }
 
+/** A knob's value in a "how it works" line. */
+function renderRef(k: Knob, el: HTMLElement): void { const v = k.t.get(); el.textContent = fmt(v); el.classList.toggle('chg', v !== k.t.def); }
+/** How the catalogue's thing of this name works. */
+const howNamed = (name: string): readonly HowLine[] => { const s = CATALOGUE.find((x) => x.name === name); return s ? howOf(s) : []; };
 const order = (k: Knob): number => (k.blast.size === 'one' ? 0 : k.t.id.startsWith('damage.') || k.t.id === 'combat.healPerLife' || k.t.id === 'combat.channelRate' ? 1 : 2);
 const width = (b: Blast): number => (b.size === 'wide' ? 1000 : 0) + b.things.length;
 
@@ -638,6 +673,13 @@ function injectTuneStyle(): void {
 .tune-block-head { display: flex; align-items: baseline; gap: 10px; padding-bottom: 6px; }
 .tune-block h3 { margin: 0; font-size: 15px; font-weight: 650; color: #ffd860; }
 .tune-panel .tune-block .tune-k { font-size: 12px; }
+.tune-how { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 14px; margin: 0 0 10px; padding: 8px 12px; border-left: 2px solid #6a5a90; background: #15121f; color: #cfc9dc; line-height: 1.5; }
+.tune-panel.wide .tune-how { max-width: 100ch; }
+.tune-main > .tune-how { margin: 14px 0 2px; }
+.tune-how dt { color: #a39cb8; } .tune-how dd { margin: 0; }
+.tune .tune-ref { display: inline; border: 0; background: none; padding: 0; font: inherit; color: #e8e2f4; text-align: left; border-bottom: 1px dotted #6a5a90; border-radius: 0; }
+.tune .tune-ref:hover { color: #fff; border-bottom-color: #ffd860; }
+.tune-ref b { font-weight: 650; color: #8ec8f0; } .tune-ref b.chg { color: #ffd860; }
 .tune-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
 .tune-panel.wide .tune-grid { grid-template-columns: repeat(auto-fill, minmax(370px, 1fr)); gap: 10px; }
 .tune-knob { background: #1a1726; border: 1px solid #2a2540; border-radius: 5px; padding: 8px 12px 9px; min-width: 0; display: flex; flex-direction: column; }

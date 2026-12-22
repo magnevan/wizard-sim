@@ -50,6 +50,7 @@ export { CARE, PATIENT, PT, isPatient, isSinking, nurseSpot, patientOf, patients
 export { OLD, PATIENTS, type Patient } from './patients-roster';
 export { WAY, WAYSIDE, wayfarerOf, setOff, wellSince, type Wayfarer } from './wayside';
 export { wizardsUp } from './rally';
+export { allDown, risesAlone } from './sink';
 export { survivePlan, SURVIVE_TIMES, grant, restartRun, raiseAltars, chooseElement, keyWave } from './survive';
 export { botInput, newBotMemory, type BotMemory } from './bot';
 export { tunables, findTunable, overrides, applyOverrides, resetTuning, tuningHash, tuningRevision, type Tunable } from './tuning';

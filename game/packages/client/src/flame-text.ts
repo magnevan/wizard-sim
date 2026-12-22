@@ -4,7 +4,7 @@
  */
 import { FLAME_PHASE, FS, FW, MAX_SEATS, WALL, W_LEN, type World } from '@wizard-sim/sim';
 import type { BatteryPrompt } from './battery-text';
-import { ALL_DOWN, DOWNED } from './battery-text';
+import { downPrompt } from './battery-text';
 
 const LIGHT: BatteryPrompt = { head: 'Set the heap alight', keys: [{ key: 'fire' }, 'then', { key: 'rmb', hold: true }] };
 const AGAIN: BatteryPrompt = { head: 'It\'s out: light it again', keys: [{ key: 'fire' }, 'then', { key: 'rmb', hold: true }] };
@@ -18,10 +18,8 @@ export function flamePrompt(w: World, i: number): BatteryPrompt | undefined {
   if (!f || i < 0 || i >= MAX_SEATS || !w.seats.active[i]) return undefined;
   const phase = f.state[FS.phase], b = w.bodies;
   if (phase === FLAME_PHASE.done) return DONE;
-  if (b.downed[i]) {
-    for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && !b.downed[s]) return DOWNED;
-    return ALL_DOWN;
-  }
+  const down = downPrompt(w, i);
+  if (down) return down;
   const v = f.wedge, at = phase * W_LEN, lit = !!v[at + FW.lit], burned = v[at + FW.burned];
   // how much has burned is the bar's to tell
   if (lit) return phase === FLAME_PHASE.first ? GUARD : w.walls.owner.some((o, k) => o === i && (w.walls.type[k] === WALL.barrier || w.walls.type[k] === WALL.curtain)) ? SHIELDED : SHIELD;

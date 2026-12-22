@@ -8,7 +8,7 @@
  */
 import { canAct, tickSeat } from './cast';
 import { holdCheats, takeCheats } from './cheats';
-import { BODY, STATUS } from './config';
+import { BODY, SINK, STATUS } from './config';
 import { TAP } from './hands';
 import { collide, fixedBody, tickHealth } from './body-ticks';
 import { onIce, tickSurfaces } from './surfaces';
@@ -23,7 +23,7 @@ import { HIT_KIND, setHitKind, tickStatuses } from './hit';
 import { sureFooted, tickGuards, walkMult } from './guards';
 import { BTN, type PlayerInput } from './input';
 import { possessed } from './possess';
-import { DT, KIND, MAX_SEATS, PHASE, joinSeat, type World } from './world';
+import { DT, KIND, MAX_SEATS, PHASE, joinSeat, sinking, type World } from './world';
 
 export { elementId, elementName } from './elements';
 
@@ -48,7 +48,8 @@ export function step(w: World, given: readonly PlayerInput[]): void {
     let speed = BODY.walkSpeed * (1 - STATUS.chillSlow * b.chill[i]) * hasteOf(w, i) * walkMult(w, i); // carrying a guard or weapon, blocking, the Bulwark, a held Special
     const ph = s.phase[i];
     if (ph === PHASE.channel || ph === PHASE.charge || s.handT[i] > TAP || s.chargeT[i] > 0) speed *= BODY.castWalk; // a Heavy charges like a spell
-    if (!canAct(w, i) || b.heldBy[i] >= 0 || b.root[i] > 0 || possessed(w, i)) speed = 0; // held by a grabber or pinned: you can still cast, not walk
+    if (sinking(w, i) && !b.stun[i] && !b.frozen[i] && !b.down[i]) speed *= SINK.crawl; // below zero: a slow crawl, to cover or a friend
+    else if (!canAct(w, i) || b.heldBy[i] >= 0 || b.root[i] > 0 || possessed(w, i)) speed = 0; // held by a grabber or pinned: you can still cast, not walk
     if (s.hopT[i] > 0) { speed = 0; b.vx[i] = b.vy[i] = 0; } // a hop goes where it goes: walking can't cancel it
     const grip = BODY.friction; // nobody slips on ice (sliding isn't a helpful mechanic)
     b.vx[i] += (mx * speed - b.vx[i]) * grip;

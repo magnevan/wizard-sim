@@ -29,6 +29,8 @@ const CSS = `
 .ph .num { position: absolute; font-size: 15px; font-weight: 700; color: #e9d9bd; text-shadow: 0 1px 2px #000; text-align: right; font-variant-numeric: tabular-nums; }
 .ph .bar { position: absolute; width: 206px; height: 26px; }
 .ph .bar .fill { left: 4px; top: 4px; width: 198px; height: 18px; }
+.ph .bar.debt .fill { filter: hue-rotate(-38deg) saturate(.8) brightness(.8); }
+.ph .bar.debt.out .fill { filter: grayscale(1) brightness(.85); }
 .ph .bar .tick { position: absolute; top: 3px; width: 2px; height: 20px; background: #fff3c4; opacity: .85; box-shadow: 0 0 3px #000; }
 .ph .bar .chunk { filter: brightness(1.9) saturate(.45); opacity: .9; }
 .ph .bar .lead { filter: brightness(1.8) saturate(.8) drop-shadow(0 0 3px #fff); }

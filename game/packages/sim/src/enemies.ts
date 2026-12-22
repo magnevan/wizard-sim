@@ -138,6 +138,25 @@ function strike(w: World, src: number, t: number, dmg: number, knock: number, dx
   w.events.push({ tick: w.clock[0], kind: 'hit', who: t, x: b.x[t], y: b.y[t], amount: d, look: 0 });
 }
 
+/**
+ * Has steam cost enemy i its target: it makes for (or shoots at) where it last saw someone, or stands with nobody to go
+ * for while a wizard is up and hidden from it? Read-only, for the view (hud-marks.ts). One that is busy with an order or
+ * the mode's spot isn't looking for anybody.
+ */
+export function lostInSteam(w: World, i: number): boolean {
+  const b = w.bodies;
+  if (b.kind[i] !== KIND.enemy || b.hp[i] <= 0 || ARCHETYPES[b.arch[i]].passive || !canAct(w, i)) return false;
+  if (b.ai[i] === AI.dash || b.ai[i] === AI.grab) return false;
+  const order = b.grp[i] >= 0 ? w.dir.order[b.grp[i]] : ORDER.none;
+  if (order === ORDER.busy || order === ORDER.flee) return false;
+  const rules = order ? undefined : w.mode.enemies;
+  if (rules?.holdAt?.(w, i) || rules?.restAt?.(w, i)) return false;
+  const t = b.target[i];
+  if (t >= 0) return isPrey(w, i, t) && hiddenFrom(w, i, t);
+  for (let s = 0; s < MAX_SEATS; s++) if (isPrey(w, i, s) && hiddenFrom(w, i, s)) return true;
+  return false;
+}
+
 export function tickEnemies(w: World): void {
   const b = w.bodies, modeRules = w.mode.enemies; // the mode's say in what they do (mode.ts EnemyRules)
   veilWork(w);

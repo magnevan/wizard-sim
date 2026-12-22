@@ -161,7 +161,7 @@ const SHOTS: Record<string, Shot> = {
   // the glass coming back along the battery (sim battery-glass.ts; &at=battery-repair): from between the lotuses, 9.5 s in
   'opening-glass': { room: 'opening', wiz: [[600, 95], [603, 96]], gob: [], face: 0.75, repair: true, ticks: 570 },
   // the battery's end, moment by moment: &shotTicks= or window.__advance to where you want it
-  'battery-end': { room: 'opening', wiz: [[600, 95], [582, 95], [614, 95], [632, 95]], gob: [], face: 0.75, ending: true, ticks: 0 },
+  'battery-end': { room: 'opening', wiz: [[600, 91], [582, 91], [614, 91], [632, 91]], gob: [], face: 0.75, ending: true, ticks: 0 },
   'district-court': { room: 'district', wiz: [[310, 310], [314, 311]], gob: [], face: 0.75 },
   'district-gorge': { room: 'district', wiz: [[520, 108], [524, 109]], gob: [], face: 0.75 },
   'district-cliff': { room: 'district', wiz: [[90, 262], [94, 263]], gob: [], face: 0.75 },

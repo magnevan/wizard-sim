@@ -45,7 +45,7 @@ import { WIND } from '../world/weather';
 import { Pick, uprightOf } from './body-pick';
 import { Camera3D } from './camera3d';
 import { Lookout } from './lookout';
-import { BatteryLead } from './battery-lead';
+import { BatteryLead, aboutToBurst } from './battery-lead';
 import { Fader } from './fade';
 import { KitScene, sceneOf } from './kit-scene';
 import { sceneX, sceneZ, setSceneOrigin } from './scene-map';
@@ -578,7 +578,7 @@ export class View3D implements GameView {
       const look = this.lookout.frame(w.def, (x0 + x1) / 2, (y0 + y1) / 2, dt, this.camera.viewH);
       this.camera.pull = look.pull;
       // and led north at the battery's turrets (battery-lead.ts), and toward graduation's lanterns (teaching.ts)
-      const north = this.batteryLead.frame(w.def, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH);
+      const north = this.batteryLead.frame(w.def, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH, aboutToBurst(w));
       // and leant towards someone waiting for you to follow (guide.ts)
       const lean = w.guide ? (this.guide ??= new GuideView(this.scene)).towards(w, (x0 + x1) / 2, (y0 + y1) / 2, dt) : { x: 0, y: 0 };
       this.camera.follow([{ x: look.x + lean.x, y: look.y - north + lean.y - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt) }], dt);

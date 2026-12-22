@@ -3,101 +3,186 @@
  * Signalling (finding each other) goes through PeerJS's free public server; after that the game's
  * packets travel peer to peer, usually 20–80 ms instead of the artifact room's few hundred.
  *
- * Rooms are short codes. The host's peer id is PREFIX + code; a joiner connects to it, and the host
- * tells every newcomer who else is in, so the newcomer connects to them too.
+ * A room is a short code. Every page has a peer id of its own, and one page in the room (the lobby's
+ * host) also holds the door: a second peer whose id is PREFIX + code. It does nothing but tell whoever
+ * knocks which pages are in, and the newcomer connects to those. So the room outlives the page that
+ * opened it: when that page goes, another takes the door. why: code/2026-12-22-lobby-before-the-game
  *
  * claude.ai artifact pages block WebRTC, so this is for builds served elsewhere: the dev server
  * (`npm run dev:lan`, then the printed address on any device on the network) or a hosted page.
- * Players behind very strict routers may need a TURN relay one day; most home networks don't.
  */
 import type Peer from 'peerjs';
 import type { DataConnection } from 'peerjs';
 import { subscribe, type Bus, type Handlers } from './bus';
+import { CODE_LETTERS } from './room-msg';
 
-/** PeerJS (and its WebRTC shims, about 60 kB gzipped) loads on the first Create room or Join, not at boot. */
+/** PeerJS (and its WebRTC shims, about 60 kB gzipped) loads on the first room, not at boot. */
 let peerjs: Promise<typeof import('peerjs')> | null = null;
 const loadPeer = () => (peerjs ??= import('peerjs'));
 
-const PREFIX = 'wizard-sim-v1-';
-const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no I, L, O, 0, 1: easy to read out
-const newCode = () => Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('');
+const PREFIX = 'wizard-sim-v2-';
+/** How long a knock at a room's door may go unanswered (ms). */
+const KNOCK_MS = 9000;
+/** How long the signalling server may take to answer (ms). */
+const SIGNAL_MS = 15000;
+/** A page told of the others may still be connecting: the next one in hears of it for this long (ms). */
+const FRESH_MS = 30000;
+/** PeerJS refuses a JSON message over 16300 bytes, so a longer one goes in parts this long. */
+const PART = 12000;
+/** Unfinished long messages held per connection: a stranger can't fill the memory with halves. */
+const MAX_HALVES = 4;
+const MAX_PARTS = 512;
+
+export const newCode = (): string => Array.from({ length: 4 }, () => CODE_LETTERS[Math.floor(Math.random() * CODE_LETTERS.length)]).join('');
 
 export interface RtcBus extends Bus {
   readonly kind: 'webrtc';
-  /** "idle", "connecting", "hosting ABCD", "joined ABCD", or an error to show. */
-  status: string;
-  code: string;
-  createRoom(): Promise<string>;
-  joinRoom(code: string): Promise<void>;
+  readonly code: string;
+  /** Go online with an id of our own. Throws when the signalling server can't be reached. */
+  connect(): Promise<void>;
+  /** Knock at a room: true once its pages are known and being connected to, false when nobody is there. */
+  knock(code: string): Promise<boolean>;
+  /** Hold the room's door from now on: false when someone else does. */
+  holdDoor(code: string): Promise<boolean>;
   peerCount(): number;
+  close(): void;
+}
+
+/** JSON has no Infinity, and a handover's "gone for good" is one. */
+const pack = (v: unknown): string => JSON.stringify(v, (_k, x: unknown) => (x === Infinity ? { $inf: 1 } : x));
+const unpack = (s: string): unknown => JSON.parse(s, (_k, x: unknown) => (typeof x === 'object' && x !== null && (x as { $inf?: number }).$inf === 1 ? Infinity : x));
+
+/** Puts one connection's messages back together. A lost part loses its message: whoever needs it asks again. */
+export function joiner(): (raw: unknown) => unknown {
+  const halves = new Map<number, string[]>();
+  return (raw) => {
+    const m = raw as { s?: unknown; id?: unknown; i?: unknown; n?: unknown };
+    if (typeof m?.s !== 'string') return undefined;
+    if (m.n === undefined) return unpack(m.s);
+    const { id, i, n } = m as { id: number; i: number; n: number };
+    if (![id, i, n].every(Number.isInteger) || n < 2 || n > MAX_PARTS || i < 0 || i >= n) return undefined;
+    const parts = halves.get(id) ?? [];
+    halves.set(id, parts);
+    if (halves.size > MAX_HALVES) halves.delete(halves.keys().next().value!);
+    parts[i] = m.s;
+    if (Object.keys(parts).length < n) return undefined;
+    halves.delete(id);
+    return unpack(parts.join(''));
+  };
+}
+
+/** A message as what goes on the wire: whole, or in parts. */
+export function inParts(msg: unknown, id: number): object[] {
+  const s = pack(msg);
+  if (s.length <= PART) return [{ s }];
+  const n = Math.ceil(s.length / PART);
+  return Array.from({ length: n }, (_, i) => ({ id, i, n, s: s.slice(i * PART, (i + 1) * PART) }));
 }
 
 export function webrtcBus(): RtcBus {
-  let peer: Peer | null = null;
+  let peer: Peer | null = null, door: Peer | null = null;
+  let code = '', partId = 0, closed = false;
   const conns = new Map<string, DataConnection>();
+  /** Pages we've asked for a connection, and when. */
+  const asked = new Map<string, number>();
   const handlers: Handlers = new Map();
-
-  const deliver = (raw: unknown, from: string) => {
-    const m = raw as { t?: string; d?: unknown; sys?: string; ids?: string[] };
-    if (m?.sys === 'mesh' && Array.isArray(m.ids)) { for (const id of m.ids) if (id !== peer?.id && !conns.has(id)) open(id); return; }
-    if (typeof m?.t !== 'string') return;
-    for (const fn of handlers.get(m.t) ?? []) fn(m.d, from);
-  };
+  const leavers: ((peer: string) => void)[] = [];
 
   const attach = (conn: DataConnection) => {
-    conn.on('open', () => {
-      conns.set(conn.peer, conn);
-      // The host introduces each newcomer to everyone already here.
-      if (bus.status.startsWith('hosting')) conn.send({ sys: 'mesh', ids: [...conns.keys()].filter((id) => id !== conn.peer) });
+    const join = joiner();
+    const lost = () => {
+      if (conns.get(conn.peer) !== conn) return; // a second connection to the same page took over
+      conns.delete(conn.peer); asked.delete(conn.peer);
+      for (const fn of leavers) fn(conn.peer);
+    };
+    conn.on('open', () => { conns.set(conn.peer, conn); });
+    conn.on('data', (d) => {
+      let m: { t?: unknown; d?: unknown } | undefined;
+      try { m = join(d) as typeof m; } catch { return; /* malformed: ignore */ }
+      if (typeof m?.t !== 'string') return;
+      for (const fn of handlers.get(m.t) ?? []) fn(m.d, conn.peer);
     });
-    conn.on('data', (d) => deliver(d, conn.peer));
-    conn.on('close', () => conns.delete(conn.peer));
-    conn.on('error', () => conns.delete(conn.peer));
+    conn.on('close', lost);
+    conn.on('error', lost);
   };
-  const open = (id: string) => { if (peer) attach(peer.connect(id, { reliable: false, serialization: 'json' })); };
+  const reach = (ids: readonly string[]) => {
+    const now = Date.now();
+    for (const id of ids) {
+      if (!peer || id === peer.id || conns.has(id) || now - (asked.get(id) ?? -Infinity) < KNOCK_MS) continue;
+      asked.set(id, now);
+      attach(peer.connect(id, { reliable: false, serialization: 'json' }));
+    }
+  };
 
-  const start = async (id?: string): Promise<Peer> => {
+  /** A peer on the signalling server, kept there: a blip in its socket would shut the room to newcomers. */
+  const online = async (id?: string): Promise<Peer> => {
     const { default: PeerCtor } = await loadPeer();
-    return startWith(PeerCtor, id);
+    return new Promise((resolve, reject) => {
+      const p = id ? new PeerCtor(id, { debug: 0 }) : new PeerCtor({ debug: 0 });
+      const timer = setTimeout(() => { p.destroy(); reject(new Error('no answer')); }, SIGNAL_MS);
+      p.on('open', () => { clearTimeout(timer); resolve(p); });
+      p.on('error', (e) => { clearTimeout(timer); reject(e); });
+      p.on('disconnected', () => { if (!closed && !p.destroyed) setTimeout(() => { if (!closed && !p.destroyed && p.disconnected) p.reconnect(); }, 2000); });
+    });
   };
-  const startWith = (PeerCtor: typeof Peer, id?: string) => new Promise<Peer>((resolve, reject) => {
-    const p = id ? new PeerCtor(id, { debug: 0 }) : new PeerCtor({ debug: 0 });
-    p.on('open', () => resolve(p));
-    p.on('connection', attach);
-    p.on('error', (e: { type?: string; message?: string }) => reject(e));
-  });
 
-  const bus: RtcBus = {
+  return {
     kind: 'webrtc',
     get self() { return peer?.id ?? 'pending'; },
-    status: 'idle',
-    code: '',
-    emit: (topic, data) => { for (const c of conns.values()) if (c.open) { try { c.send({ t: topic, d: data }); } catch { /* dropped: rollback resends */ } } },
+    get code() { return code; },
+    emit(topic, data) {
+      const parts = inParts({ t: topic, d: data }, partId++);
+      for (const c of conns.values()) if (c.open) for (const p of parts) { try { c.send(p); } catch { /* dropped: whoever needs it asks again */ } }
+    },
     on: (topic, fn) => subscribe(handlers, topic, fn),
+    onLeave: (fn) => { leavers.push(fn); },
+    reach,
     peerCount: () => conns.size,
-    async createRoom() {
-      bus.status = 'connecting';
-      for (let tries = 0; tries < 5; tries++) {
-        const code = newCode();
-        try {
-          peer = await start(PREFIX + code);
-          bus.code = code; bus.status = `hosting ${code}`;
-          return code;
-        } catch (e) {
-          if ((e as { type?: string }).type !== 'unavailable-id') { bus.status = `Couldn't reach the signalling server (${(e as Error).message ?? e}).`; throw e; }
-        }
+    async connect() {
+      if (peer) return;
+      const p = await online();
+      if (closed) { p.destroy(); return; }
+      peer = p;
+      p.on('connection', attach);
+    },
+    async knock(c) {
+      const p = peer;
+      if (!p) return false;
+      code = c;
+      const id = PREFIX + c;
+      return new Promise((resolve) => {
+        const conn = p.connect(id, { reliable: true, serialization: 'json' });
+        const done = (ok: boolean) => { clearTimeout(timer); p.off('error', none); conn.close(); resolve(ok); };
+        const none = (e: { type?: string; message?: string }) => { if (e.type === 'peer-unavailable' && String(e.message).includes(id)) done(false); };
+        const timer = setTimeout(() => done(false), KNOCK_MS);
+        p.on('error', none);
+        conn.on('data', (d) => {
+          const ids = (d as { ids?: unknown })?.ids;
+          if (!Array.isArray(ids)) return;
+          reach(ids.filter((x): x is string => typeof x === 'string').slice(0, 8));
+          done(true);
+        });
+      });
+    },
+    async holdDoor(c) {
+      if (door && !door.destroyed && code === c) return true;
+      code = c;
+      let d: Peer;
+      try { d = await online(PREFIX + c); } catch (e) {
+        if ((e as { type?: string }).type === 'unavailable-id') return false;
+        throw e;
       }
-      bus.status = 'No free room code; try again.';
-      throw new Error('no free code');
+      if (closed) { d.destroy(); return false; }
+      door = d;
+      const told = new Map<string, number>();
+      d.on('connection', (conn) => conn.on('open', () => {
+        const now = Date.now();
+        const fresh = [...told].filter(([, at]) => now - at < FRESH_MS).map(([id]) => id);
+        conn.send({ ids: [...new Set([peer!.id, ...conns.keys(), ...fresh])].filter((id) => id !== conn.peer) });
+        told.set(conn.peer, now);
+      }));
+      return true;
     },
-    async joinRoom(code) {
-      const c = code.trim().toUpperCase();
-      bus.status = 'connecting';
-      try { peer = await start(); } catch (e) { bus.status = `Couldn't reach the signalling server (${(e as Error).message ?? e}).`; throw e; }
-      peer.on('error', (e: { type?: string }) => { if (e.type === 'peer-unavailable') bus.status = `No room ${c}. Check the code.`; });
-      bus.code = c; bus.status = `joined ${c}`;
-      open(PREFIX + c);
-    },
+    close() { closed = true; peer?.destroy(); door?.destroy(); },
   };
-  return bus;
 }

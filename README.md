@@ -2,7 +2,7 @@
 
 A co-op, top-down spellcasting game inspired by Magicka: a design sandbox plus the game itself. Start with the [design vault](docs/start-here.md), the [design pillars](docs/vision.md), or the [playable state](docs/current-state.md).
 
-**Play:** https://magnevan.github.io/wizard-sim/ (two to four players; open **Co-op online**, create a room and share the four-letter code).
+**Play:** https://magnevan.github.io/wizard-sim/ (two to four players; **Open a room** on the start page and send your friends the link).
 
 This is a fan project with no connection to Magicka's makers, and it uses none of their code or assets.
 

@@ -76,11 +76,11 @@ const SHOTS: Record<string, Shot> = {
   'opening-start': { room: 'opening', wiz: [[342, 168], [344, 169]], gob: [], face: 0.25 },
   // the drill in the guards' yard, by the main gate: the sergeant's maul up; the drum loose
   'opening-bout': { room: 'opening', wiz: [[424, 243], [426, 243]], gob: [], bout: 'raise' },
-  // the yard's soldiers, by the east wall, and its weapon rack
   // the start court's people: with the bench dead and the teacher speaking, beside her, and the graduates before it dies
   'opening-court': { room: 'opening', wiz: [[345, 169], [349, 171]], gob: [], court: 'dead' },
   'opening-teacher': { room: 'opening', wiz: [[339, 165], [341, 168]], gob: [], court: 'dead' },
   'opening-graduates': { room: 'opening', wiz: [[352, 167], [356, 168]], gob: [], court: 'on' },
+  // the yard's soldiers, by the east wall, and its weapon rack
   'opening-soldiers': { room: 'opening', wiz: [[433, 232], [430, 230]], gob: [] },
   'opening-soldiers-loose': { room: 'opening', wiz: [[435, 228], [433, 231]], gob: [], yard: 'loose' },
   'opening-soldiers-over': { room: 'opening', wiz: [[435, 219], [433, 222]], gob: [], yard: 'over' },

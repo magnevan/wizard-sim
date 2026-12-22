@@ -4,7 +4,7 @@
  * is read from w.teach, so a rollback or a late joiner sees the same. Placeholder effects until the court has its own art.
  */
 import * as THREE from 'three';
-import { LESSON, LESSON_PHASE, LESSON_SEAT, MAX_SEATS, T, TS, benchAt, captionNow, markerOf, type World } from '@wizard-sim/sim';
+import { LESSON, LESSON_PHASE, LESSON_SEAT, MAX_SEATS, T, TS, benchAt, captionNow, captionTime, markerOf, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { instance, litLook, model, pose, type Inst } from '../art/model-pose';
 import { smokeMesh } from '../world/kit-smoke';
@@ -240,17 +240,18 @@ export class TeachView {
       }
       // away from the bench: a quick step at the burst, and they stay back
       const bx = p.dx, by = p.dy + BENCH_NORTH, away = Math.hypot(bx, by) || 1;
-      const u = p.back && since > 0 ? Math.min(1, since / 0.45) : 0, step = p.back * u * (2 - u);
+      const u = p.back && since > 0 ? Math.min(1, since / 0.6) : 0, step = p.back * u * (2 - u);
       const x = at.x + p.dx + (bx / away) * step, y = at.y + p.dy + (by / away) * step;
       e.holder.position.copy(ground(x, y));
       e.holder.updateMatrixWorld(true);
       // the graduates watch the bench; the teacher looks up from her list to speak, to the nearest wizard
       const face = p.back ? Math.atan2(-by, -bx) : speaking ? this.nearest(w, x, y) : Math.atan2(-by, -bx);
       e.face = Number.isNaN(e.face) ? face : e.face + Math.atan2(Math.sin(face - e.face), Math.cos(face - e.face)) * turn;
-      // (the step back is the walk run backwards)
       const stepping = u > 0 && u < 1, move = stepping ? 'walk' : speaking && !p.back ? 'say' : since > 0 ? p.after : p.move;
-      const dur = m.meta.clips[move]?.duration ?? 1;
-      pose(e.inst, m, { move, t: stepping ? dur * (1 - u * 0.6) : (t + n * 0.7) % dur, face: e.face, flash: false, hl: BLEND, now: t }, `court ${p.slug}`);
+      const clip = m.meta.clips[move], dur = clip?.duration ?? 1;
+      let time = move === 'say' ? captionTime(w) : t + n * 0.7;   // she starts the gesture as she starts the line
+      if (stepping) time = -dur * step / ((clip?.stride ?? 1) * BODY_SCALE);   // the walk run backwards, as far as the feet carry them
+      pose(e.inst, m, { move, t: ((time % dur) + dur) % dur, face: e.face, flash: false, hl: BLEND, now: t }, `court ${p.slug}`);
     });
   }
 }

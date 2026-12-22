@@ -43,7 +43,7 @@ import { addChill, addKnock, applyHit, ignite } from './hit';
 import { cosTurns, sinTurns } from './trig';
 import { siphonTarget } from './held';
 import { isRockHit, payloadDamage, wallAt } from './walls';
-import { EV, GUARD, GUARD_NAME, KIND, MAX_SEATS, ZONE, alive, type World } from './world';
+import { EV, GUARD, GUARD_NAME, KIND, MAX_SEATS, ZONE, alive, hopSafe, type World } from './world';
 
 /** Resistance columns. */
 export const RES = { physical: 0, fire: 1, cold: 2, lightning: 3, arcane: 4 } as const;
@@ -367,7 +367,7 @@ function parryEffect(w: World, i: number, src: number, melee: boolean): void {
       break;
     }
     case GUARD.tide: // a wave that shoves everything in front
-      cone(w, i, ARMS.tideWaveRange, ARMS.tideWaveHalf, (j, ux, uy) => { hit(w, j, one(EL.water), hitOpts(one(EL.water), i, 1, ux, uy)); b.kx[j] += ux * ARMS.tideWaveKnock; b.ky[j] += uy * ARMS.tideWaveKnock; });
+      cone(w, i, ARMS.tideWaveRange, ARMS.tideWaveHalf, (j, ux, uy) => { hit(w, j, one(EL.water), hitOpts(one(EL.water), i, 1, ux, uy)); if (!hopSafe(w, j)) { b.kx[j] += ux * ARMS.tideWaveKnock; b.ky[j] += uy * ARMS.tideWaveKnock; } });
       move(w, i, 'tidewave');
       break;
     case GUARD.leaf: healAround(w, i, ARMS.leafParryHeal, true, true); break;
@@ -545,7 +545,7 @@ export function guardRetreat(w: World, i: number, face: number): void {
     }
     case GUARD.tide: {
       push((ARMS.surge * k));
-      cone(w, i, ARMS.surgeReach, ARMS.surgeHalf, (j, ux, uy) => { hit(w, j, one(EL.water), hitOpts(one(EL.water), i, 1, ux, uy)); b.kx[j] += ux * ARMS.surgeKnock; b.ky[j] += uy * ARMS.surgeKnock; });
+      cone(w, i, ARMS.surgeReach, ARMS.surgeHalf, (j, ux, uy) => { hit(w, j, one(EL.water), hitOpts(one(EL.water), i, 1, ux, uy)); if (!hopSafe(w, j)) { b.kx[j] += ux * ARMS.surgeKnock; b.ky[j] += uy * ARMS.surgeKnock; } });
       floorDisc(w, x, y, 0.8, EL.water);
       move(w, i, 'surge', x + bx * (ARMS.surge * k), y + by * (ARMS.surge * k));
       return;

@@ -5,10 +5,11 @@
  * createWorld or runeMax. The registry is modes.ts; a world holds its mode as `w.mode` (code, not state: it is fixed
  * by the room, like `def`, and never in buffers()).
  */
+import type { Blow } from './blows';
 import type { PlayerInput } from './input';
 import type { PartyState, Room, World } from './world';
 
-export type ModeId = 'sandbox' | 'survive' | 'battery' | 'yard' | 'court' | 'infirmary' | 'opening';
+export type ModeId = 'sandbox' | 'survive' | 'battery' | 'yard' | 'court' | 'infirmary' | 'drum' | 'opening';
 
 export interface WorldOpts {
   /** False: no practice dummies in a room that would have them. */
@@ -86,6 +87,11 @@ export interface Mode {
   readonly id: ModeId;
   /** A wizard can possess fixtures here (possess.ts). */
   readonly possession?: Possession;
+  /**
+   * A weapon blow by body src reaches body t. 'skip': the mode has dealt with it, nothing lands. 'nudge': no damage, a
+   * small push. Undefined: the blow lands as usual.
+   */
+  struck?(w: World, src: number, t: number, o: Blow): 'skip' | 'nudge' | undefined;
   /** The mode's rules for enemies. */
   readonly enemies?: EnemyRules;
   /** A campaign area: its world has a party (world.ts Party), carried in from the last area and out to the next. */

@@ -7,7 +7,8 @@
  */
 import { optOn } from '../dev-options';
 import { loadPainted } from './tex-ktx2';
-import { CLIFF, CLIFF_FOOT, cliffCopies, cliffFront, cliffOut, cliffScale } from './kit-cliff';
+import TEX_STATS from '../../../../content/generated/textures/ktx2-stats.json';
+import { CLIFF, CLIFF_FOOT, CLIFF_MAP, cliffCopies, cliffDepthMap, cliffFront, cliffOut, cliffScale, cliffStops, cliffViews, rockAlong, type RockView } from './kit-cliff';
 import { screeGeometry } from './kit-scree';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -36,7 +37,7 @@ import { kerbRows, KERB_ROUND, KERB_W, type KerbSeg } from './kit-road';
 import { LAWN_VARY, STONE_MATS, STONE_PAINT, STONE_U, WORN, stoneDecl, stoneFrag } from './kit-stones';
 import { STONE_STYLES } from './stone-styles';
 import { ironLantern, sharedLightGeometry, wellCrystal } from './kit-lights';
-import { basinJoints, buildGround, cliffScree, type Scree, cloudify, groundFields, footGrass, GROUND_U, GROUND_VER, marginGrass, setGroundArt, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
+import { buildGround, cliffScree, type Scree, cloudify, groundFields, footGrass, GROUND_U, GROUND_VER, marginGrass, setBasinJoints, setGroundArt, setLawnMean, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
 import { advanceWeather, WIND_TIME } from './weather';
 import { BAKED_ONLY, CACHE_GLSL, CACHE_U, splitBaked } from './ground-cache';
 import { tag } from '../census';
@@ -296,6 +297,7 @@ export async function loadKitArt(): Promise<void> {
   // the cliff run's ledges: warm lit tops, cool undercuts (CLIFF_LEDGE)
   if (RELIEF_ON) out['cliff-run']?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = cliffLedges((m.material as THREE.MeshStandardMaterial).clone()); });
   await loadTextures();
+  await loadGreys();
 }
 
 // ---- tiling textures (content/generated/textures/<name>.png, seamless): floors by their mat, and the plain stone of
@@ -360,7 +362,7 @@ async function loadTextures() {
   if (RAW.sand && !TEX.arena) TEX.arena = triplanar(RAW.sand, TILE.sand ?? 4, undefined, true, 0, -1, false, 'arena');
   // a dry basin: the paving's tile, stained toward its drain (kit-ground.ts groundBasin; why: code/2026-12-17-dry-basin)
   if (RAW.paving && !TEX.basin) TEX.basin = triplanar(RAW.paving, TILE.paving ?? 4, undefined, true, 0, -1, false, 'basin');
-  if (TEX.basin) basinJoints(RAW.paving);
+  if (TEX.basin) setBasinJoints(TEX_STATS.paving.joints);
   // one smooth stone serves treads, kerbs and copings, unless each has its own
   if (TEX['smooth-stone']) { TEX.tread ??= TEX['smooth-stone']; TEX.kerb ??= TEX['smooth-stone']; }
   // weathered paving frays out into the lawn's own texture (kit-stones.ts WEATHERED)
@@ -370,6 +372,7 @@ async function loadTextures() {
   STONE_U.stSand.value = RAW.sand ?? STONE_U.stLawn.value; STONE_U.stSandS.value = TILE.sand ?? 4;
   // (the earth: the painted trodden-earth tile, else the weathered paving's own)
   setGroundArt(RAW['foliage-tufts'], RAW.earth ?? RAW.weathered, (RAW.earth ? TILE.earth : TILE.weathered) ?? 3, RAW.meadow, TILE.meadow ?? 5, RAW['foliage-blossoms']);   // the ground's painted tufts and its earth (kit-ground.ts)
+  if (RAW.meadow) setLawnMean(TEX_STATS.meadow.mean);   // (the sidecar: a compressed tile has no picture to average)
   setSoilArt(RAW.soil, TILE.soil ?? 2.5);   // the fields' turned soil
 }
 /**
@@ -588,25 +591,35 @@ export function bridgeTails(insts: Inst[]): Set<Inst> {
  * picture (the deck's, greyed) for its own UVs.
  */
 const fenceArt = (): FenceArt => ({
-  stone: worldStone('field', greyed('rock', 0.12, 1.25), 2.4, 0xffffff, true), wall: wallStone(true), dressed: dressedStone(true), wood: greyed('deck', 0.3, 1.18),
+  stone: worldStone('field', greyed('rock'), 2.4, 0xffffff, true), wall: wallStone(true), dressed: dressedStone(true), wood: greyed('deck'),
 });
 const GREYED: Record<string, THREE.Texture> = {};
 /**
- * A kit tile with most of its colour taken out (saturation `sat`, brightened by `bright`), so a tint can make it any
- * hue: the field stones' grain (greyed sandstone) and old fence wood (the deck's timber). kit-fence.ts tints them.
+ * The kit tiles with most of their colour taken out (saturation, brightness), so a tint can make them any hue: the
+ * field stones' grain (greyed rock) and old fence wood (the deck's timber). kit-fence.ts tints them. Each is baked
+ * as its own `<name>-grey.ktx2` (scripts/textures-ktx2.mjs, the same two numbers in ktx2.json); without it (`?ktx2=0`,
+ * or one that won't load) the PNG is redrawn on a canvas with the filter.
  */
-function greyed(name: string, sat: number, bright: number): THREE.Texture | null {
-  if (GREYED[name]) return GREYED[name];
-  const src = RAW[name]?.image as CanvasImageSource & { width: number; height: number } | undefined;
-  if (!src?.width || typeof document === 'undefined') return RAW[name] ?? null;
-  const cv = document.createElement('canvas'); cv.width = src.width; cv.height = src.height;
-  const cx = cv.getContext('2d');
-  if (!cx) return RAW[name] ?? null;
-  cx.filter = `saturate(${sat}) brightness(${bright})`; cx.drawImage(src, 0, 0);
-  const t = new THREE.CanvasTexture(cv);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  return (GREYED[name] = t);
+const GREY: Record<string, [number, number]> = { rock: [0.12, 1.25], deck: [0.3, 1.18] };
+async function loadGreys() {
+  await Promise.all(Object.entries(GREY).map(async ([name, [sat, bright]]) => {
+    if (GREYED[name]) return;
+    const key = `${name}-grey`, packed = !optOn('ktx2') ? undefined : GIVEN ? GIVEN.urls[`textures/${key}.ktx2`] : ktx2Urls[`../../../../content/generated/textures/${key}.ktx2`];
+    let t = packed ? await loadPainted(key, packed).catch(() => null) : null;
+    if (!t) {
+      const png = GIVEN ? GIVEN.urls[`textures/${name}.png`] : texUrls[`../../../../content/generated/textures/${name}.png`];
+      const src = png ? await new THREE.TextureLoader().loadAsync(png).catch(() => null) : null;
+      const img = src?.image as CanvasImageSource & { width: number; height: number } | undefined;
+      const cx = img?.width && typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d') : null;
+      if (!cx || !img) return;
+      cx.filter = `saturate(${sat}) brightness(${bright})`; cx.drawImage(img, 0, 0);
+      t = new THREE.CanvasTexture(cx.canvas);
+    }
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    GREYED[name] = t;
+  }));
 }
+const greyed = (name: string): THREE.Texture | null => GREYED[name] ?? RAW[name] ?? null;
 /** A tiling texture's world-mapped material by name (paving, ashlar, smooth-stone...), once loadKitArt has run. */
 export const kitMat = (name: string): THREE.Material | undefined => TEX[name];
 /** The material for a floor of this mat: its texture if made, else its tone. */
@@ -705,9 +718,11 @@ function edgeFrame(it: Inst): THREE.Group {
   return g;
 }
 const COP = 0.15, COP_OUT = 0.12, PROUD = 0.05;   // coping: m tall, u overhang, m it stands above the floor it caps
-function retain(g: THREE.Group, L: number, h: number, low: number) {
+/** How far in (u) a wall's coping reaches: under a railing only to the railing's middle, or its edge shows past the railing as a pale line along the floor. */
+const copeIn = (railed: boolean) => (railed ? yOf(RAIL_IN) : 0.5);
+function retain(g: THREE.Group, L: number, h: number, low: number, railed = false) {
   box(g, wallFace(), 0, L, yOf(low) - 0.4, yOf(h - COP), -0.45, 0);
-  box(g, copeFace(), 0, L, yOf(h - COP), yOf(h + PROUD), -0.5, COP_OUT);
+  box(g, copeFace(), 0, L, yOf(h - COP), yOf(h + PROUD), -copeIn(railed), COP_OUT);
 }
 // ---- arches, shaped by code to size (no models), dressed in the painted stone like the walls ----
 const GOLD = new THREE.MeshStandardMaterial({ color: 0xd8aa48, roughness: 0.35, metalness: 0.75 });
@@ -747,12 +762,12 @@ function findBays(insts: Inst[]) {
  * polygons, never a hole across the outline), the recess's back, its share of the sill and of the gold moulding (short
  * pieces along the arch, each drawn by the section it falls in), and a half-pilaster at the bay's two ends.
  */
-function bayWall(g: THREE.Group, L: number, h: number, low: number, bay: Bay) {
+function bayWall(g: THREE.Group, L: number, h: number, low: number, bay: Bay, railed = false) {
   const face = wallFace(), cop = copeFace(), R = 0.25, base = yOf(low) - 0.4, wallTop = yOf(h - COP);
   const r = Math.max(0.25, (bay.total - yOf(0.6)) / 2), cx = bay.total / 2 - bay.s0, top = wallTop - yOf(0.8);   // cx: in this section's x
   const bot = Math.max(yOf(low + 1.5), top - r * 2 * 4);   // down to a base course 1.5 m over the lower floor, at most 4:1
   const archY = (x: number) => top - r + Math.sqrt(Math.max(0, r * r - (x - cx) * (x - cx)));   // the opening's top at x
-  box(g, cop, 0, L, wallTop, yOf(h + PROUD), -0.5, COP_OUT);                                  // the coping
+  box(g, cop, 0, L, wallTop, yOf(h + PROUD), -copeIn(railed), COP_OUT);                                  // the coping
   const poly = (pts: number[][]) => slab(g, new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), R, -R, face);
   const xa = Math.max(0, cx - r), xb = Math.min(L, cx + r);
   if (cx - r > 0) poly([[0, base], [Math.min(L, cx - r), base], [Math.min(L, cx - r), wallTop], [0, wallTop]]);   // stone left of the arch
@@ -781,17 +796,17 @@ function bayWall(g: THREE.Group, L: number, h: number, low: number, bay: Bay) {
 }
 
 /** A wall section's body by its variant: a blind arch recessed in it, a bridge face's coping alone, or the plain wall. */
-function wallBody(g: THREE.Group, L: number, h: number, low: number, v?: string, bay?: Bay) {
-  if (bay && (v === 'blind' || v === 'blind-side')) { bayWall(g, L, h, low, bay); return; }
+function wallBody(g: THREE.Group, L: number, h: number, low: number, v?: string, bay?: Bay, railed = false) {
+  if (bay && (v === 'blind' || v === 'blind-side')) { bayWall(g, L, h, low, bay, railed); return; }
   const cop = copeFace();
-  if (v === 'bridge') { box(g, cop, 0, L, yOf(h - COP), yOf(h + PROUD), -0.5, COP_OUT); return; }   // the arch under it draws the wall
-  if (v !== 'blind') { retain(g, L, h, low); return; }
+  if (v === 'bridge') { box(g, cop, 0, L, yOf(h - COP), yOf(h + PROUD), -copeIn(railed), COP_OUT); return; }   // the arch under it draws the wall
+  if (v !== 'blind') { retain(g, L, h, low, railed); return; }
   // a blind arch (the court's sea walls; docs/reference/court-kit/court-sea-paintover.png): tall and narrow, up to four
   // times its width, high under the coping, recessed 0.25 u, with a sill, a thin gold moulding, and flat pilasters
   const face = wallFace(), R = 0.25, base = yOf(low) - 0.4, wallTop = yOf(h - COP);
   const r = Math.max(0.25, (L - yOf(0.6)) / 2), cx = L / 2, top = wallTop - yOf(0.8);
   const bot = Math.max(yOf(low + 1.5), top - r * 2 * 4);   // down to a base course 1.5 m over the lower floor, at most 4 times its width tall
-  box(g, cop, 0, L, wallTop, yOf(h + PROUD), -0.5, COP_OUT);                                    // the coping
+  box(g, cop, 0, L, wallTop, yOf(h + PROUD), -copeIn(railed), COP_OUT);                                    // the coping
   const front = new THREE.Shape([new THREE.Vector2(0, base), new THREE.Vector2(L, base), new THREE.Vector2(L, wallTop), new THREE.Vector2(0, wallTop)]);
   front.holes.push(archPath(new THREE.Path(), cx, r, bot, top));
   slab(g, front, R, -R, face);                                                                     // the face, the arch cut through it
@@ -981,7 +996,7 @@ function piece(it: Inst): THREE.Group | null {
   if (cls === 'ground') return null;   // painted into the ground (kit-ground.ts): worn paths
   if (KIT_PIECES[it.p]?.class === 'inlay') return inlay(it);
   if (cls === 'fall') return it.pts && it.low != null ? fallMesh(it.pts, yOf(it.h), yOf(it.low), TP_TIME) : null;   // water pouring into lower water (kit-fall.ts)
-  if (cls === 'cliff') return it.pts && it.low != null ? cliffFace(it.pts, it.h, it.low, !!it.inset, DRY_CLIFFS.has(it) ? CLIFF_FOOT.sink : CLIFF.sink) : null;   // a sea cliff laid from the cliff kit
+  if (cls === 'cliff') return it.pts && it.low != null ? cliffFace(it.pts, it.h, it.low, !!it.inset, DRY_CLIFFS.has(it) ? CLIFF_FOOT.sink : CLIFF.sink, CLIFF_STOPS.get(it)) : null;   // a sea cliff laid from the cliff kit
   if (cls === 'pipe') return it.pts ? pipeMesh(it as Inst & PipeRun, yOf, pipeMats()) : null;   // a conduit pipe drawn along its route (kit-pipe.ts)
   if (cls === 'fence') return (it as Inst & FenceRun).spans ? fenceMesh(it as Inst & FenceRun, fenceArt()) : null;   // a wall or fence run, fitted from parts made in code (kit-fence.ts)
   if (cls === 'glyph') return it.pts ? glyphPick(it as Inst & GlyphRun, yOf) : null;   // a glyph path: its hidden copy for picking (all runs draw as one mesh, below)
@@ -1007,7 +1022,7 @@ function piece(it: Inst): THREE.Group | null {
     if (kind === 'retain') { if (!madeRetain) wallBody(g, L, it.h, low, vOf(it), BAYS.get(segKey(it))); }
     else if (kind === 'parapet') {
       // (its railing is drawn with its whole run along the wall: wallRails)
-      if (!madeRetain) wallBody(g, L, it.h, low, vOf(it), BAYS.get(segKey(it)));
+      if (!madeRetain) wallBody(g, L, it.h, low, vOf(it), BAYS.get(segKey(it)), true);
     }
     else if (kind === 'kerb') {
       // laid as blocks, all a scene's kerbs at once (buildKit, kit-road.ts, mortar bed and all): the piece itself is
@@ -1207,6 +1222,56 @@ function cliffBump(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
   m.customProgramCacheKey = () => key() + `crb${CLIFF_ROCK.bump}`;
   return m;
 }
+/**
+ * The shade a floor's side takes close to the rock run in front of it, so the line where the two meet is a soft crease,
+ * not a ruled cut. The rock map is blurred, so it climbs past the side a little before the rock itself does: how far
+ * out of the side (the model's u, before its depth is squeezed) it stands where the shade starts and where it is full,
+ * and the colour the side is multiplied by there.
+ * why: code/2026-12-21-cliff-contact-shade
+ */
+export const ROCK_CONTACT = { from: -0.3, to: 1.4, tone: [0.55, 0.46, 0.54] };
+let rockMap: THREE.DataTexture | null = null;
+const ROCK_MAP = { value: null as THREE.Texture | null };
+/** The rock run's depth map (kit-cliff.ts cliffDepthMap), made once from its model. */
+function makeRockMap(): void {
+  const art = ART['cliff-run'];
+  if (rockMap || !art) return;
+  const tri: number[] = [], v = new THREE.Vector3(), { W, H, none } = CLIFF_MAP;
+  art.updateMatrixWorld(true);
+  const inv = art.matrixWorld.clone().invert();
+  art.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const g = m.geometry, p = g.getAttribute('position'), n = g.index?.count ?? p.count, to = inv.clone().multiply(m.matrixWorld);
+    for (let i = 0; i < n; i++) { v.fromBufferAttribute(p, g.index ? g.index.getX(i) : i).applyMatrix4(to); tri.push(v.x, v.y, v.z); }
+  });
+  const D = cliffDepthMap(tri), px = new Uint8Array(W * H * 4);
+  D.forEach((z, i) => { px[i * 4] = Math.round((Math.min(1, (z - none) / (-2 * none))) * 255); px[i * 4 + 3] = 255; });
+  rockMap = new THREE.DataTexture(px, W, H);
+  rockMap.minFilter = rockMap.magFilter = THREE.LinearFilter; rockMap.needsUpdate = true;
+  ROCK_MAP.value = rockMap;
+}
+/** A side's material with ROCK_CONTACT's shade: reads each point's place on up to two copies of the run (aRockA, aRockB). */
+function rockContact(m: THREE.MeshStandardMaterial): void {
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m), { x, y, none } = CLIFF_MAP, f = (n: number) => n.toFixed(3);
+  m.onBeforeCompile = (sh, r) => {
+    prev.call(m, sh, r);
+    sh.uniforms.rcMap = ROCK_MAP;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRockA, aRockB;\nvarying vec3 vRockA, vRockB;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRockA = aRockA; vRockB = aRockB;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vRockA, vRockB;
+uniform sampler2D rcMap;
+float rcNear(vec3 p) {
+  vec2 uv = vec2((p.x - ${f(x[0])}) / ${f(x[1] - x[0])}, (p.y - ${f(y[0])}) / ${f(y[1] - y[0])});
+  if (uv.x < 0.0 || uv.x > 1.0 || p.z < ${f(none + 0.5)}) return 0.0;   // (past the run's end, or behind its back)
+  float z = ${f(none)} * (1.0 - 2.0 * texture2D(rcMap, uv).r);
+  return smoothstep(p.z + ${f(ROCK_CONTACT.from)}, p.z + ${f(ROCK_CONTACT.to)}, z);
+}`).replace('#include <color_fragment>', `#include <color_fragment>
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(${ROCK_CONTACT.tone.map(f).join(', ')}), max(rcNear(vRockA), rcNear(vRockB)));`);
+  };
+  m.customProgramCacheKey = () => key() + `rc${JSON.stringify(ROCK_CONTACT)}`;
+}
 let sideTex: THREE.MeshStandardMaterial | null = null;
 const SIDE_TEX = () => {
   const cliff = RELIEF_ON && RAW['cliff-rock'];
@@ -1215,6 +1280,7 @@ const SIDE_TEX = () => {
     sideTex = cliff ? cliffBump(triplanar(cliff, TILE['cliff-rock'] ?? CLIFF_ROCK.tile, undefined, true, 0, -1, false, undefined, true))
       : triplanar(RAW.rock!, TILE.rock ?? 6, undefined, true, 0, -1, false, undefined, true);
     if (cliff) sideTex.color.setScalar(CLIFF_ROCK.lift); else sideTex.color.setRGB(...SIDE_TONE);
+    rockContact(sideTex);
     sideTex.side = THREE.DoubleSide; sideTex.polygonOffset = true; sideTex.polygonOffsetFactor = 2; sideTex.polygonOffsetUnits = 2;
   }
   return sideTex;
@@ -1226,6 +1292,8 @@ function buildingBlocks(data: KitData): number[][][] {
 }
 /** The cliff faces standing on the lawn (buildKit, from the ground map), which sink their rock deeper. */
 const DRY_CLIFFS = new Set<Inst>();
+/** Which ends of a cliff face stop short of its corner, for the faces with any (kit-cliff.ts cliffStops). */
+const CLIFF_STOPS = new Map<Inst, [boolean, boolean]>();
 /** A face's foot is on the lawn at its low floor's height (most of the points just out past its rock), not water. */
 function cliffOnLawn(pts: number[][], low: number, inset: boolean): boolean {
   const F = groundFields();
@@ -1278,6 +1346,8 @@ const SCREE_MAT = () => {
 };
 /** A lawn's side's earth top (m): how deep it hangs, least and most, broken point by point along the edge. */
 export const SIDE_EARTH: [number, number] = [0.25, 0.6];
+/** aRockA/B where no rock stands: off the depth map, so no shade. */
+const NO_ROCK = 1e3;
 /** A hash of two numbers, 0..1. */
 const hash2 = (x: number, y: number) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
 /** How deep (u) a lawn's side's earth hangs at (x, y), held inside the side's height. */
@@ -1285,20 +1355,28 @@ const earthAt = (x: number, y: number, tall: number) => Math.min(tall * 0.7, (SI
 /**
  * A floor's sides (rings in u, top and bottom in three's y). A lawn's (`earth`) carry a band of earth under the top,
  * its foot broken at each corner and mid-edge, fading into the rock below (aSoil from 1.5 to 0), so where the rock run
- * doesn't cover a lawn's edge the lawn still stands on earth over rock, not on a flat slab.
+ * doesn't cover a lawn's edge the lawn still stands on earth over rock, not on a flat slab. `rock`: the copies of the
+ * rock run along this floor's cliffs, which shade the side where they come close (rockContact).
  */
-export function sides(rings: number[][][], top: number, bottom: number, earth = false): THREE.Mesh | null {
+export function sides(rings: number[][][], top: number, bottom: number, earth = false, rock: readonly RockView[] = []): THREE.Mesh | null {
   if (top - bottom < 0.02) return null;
-  const pos: number[] = [], soil: number[] = [], tall = top - bottom;
+  const pos: number[] = [], soil: number[] = [], rockA: number[] = [], rockB: number[] = [], tall = top - bottom;
+  let along: RockView[] = [];   // the rock along the edge being laid
   // a span of side from (a) to (b), each with its top and foot height (three's y), its top aSoil s and its foot's 0
   const quad = (ax: number, ay: number, at: number, ab: number, bx: number, by: number, bt: number, bb: number, s: number) => {
     pos.push(ax, at, ay, bx, bt, by, bx, bb, by, ax, at, ay, bx, bb, by, ax, ab, ay);
     soil.push(s, s, 0, s, 0, 0);
+    for (const [arr, v] of [[rockA, along[0]], [rockB, along[1]]] as [number[], RockView | undefined][]) {
+      if (!v) { for (let k = 0; k < 18; k++) arr.push(NO_ROCK); continue; }
+      const a0 = v.at(ax, ay, at), b0 = v.at(bx, by, bt), b1 = v.at(bx, by, bb), a1 = v.at(ax, ay, ab);
+      arr.push(...a0, ...b0, ...b1, ...a0, ...b1, ...a1);
+    }
   };
   for (const ring of rings) for (let i = 0; i < ring.length; i++) {
     const [ax, ay] = ring[i], [bx, by] = ring[(i + 1) % ring.length];
     if (onArchFace(ax, ay, bx, by) || onSegs(BLIND_SEGS, ax, ay, bx, by)) continue;   // an arch's face (open underneath) or a blind arch's recess
     if (ax === bx && ay === by) continue;
+    along = rockAlong(rock, ax, ay, bx, by);
     if (!earth) { quad(ax, ay, top, bottom, bx, by, top, bottom, 0); continue; }
     // the earth band, in two spans with a broken foot mid-edge, then the rock under it
     const mx = (ax + bx) / 2, my = (ay + by) / 2, ea = top - earthAt(ax, ay, tall), em = top - earthAt(mx, my, tall) * (0.6 + 0.6 * hash2(mx, my)), eb = top - earthAt(bx, by, tall);
@@ -1308,6 +1386,7 @@ export function sides(rings: number[][][], top: number, bottom: number, earth = 
     quad(mx, my, em, bottom, bx, by, eb, bottom, 0);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aSoil', new THREE.Float32BufferAttribute(soil, 1)); g.computeVertexNormals();
+  g.setAttribute('aRockA', new THREE.Float32BufferAttribute(rockA, 3)); g.setAttribute('aRockB', new THREE.Float32BufferAttribute(rockB, 3));
   // a side casts no shadow: its double-sided faces would shade themselves in fine stripes (shadow acne), and the floor's
   // top and the rock in front of it already cast the drop's shadow
   const m = new THREE.Mesh(g, SIDE_TEX() ?? SIDE); m.castShadow = false; m.receiveShadow = true;
@@ -1321,11 +1400,11 @@ export function sides(rings: number[][][], top: number, bottom: number, earth = 
  * face stands mostly in front of its straight (an inset one's mostly behind it) with its depth held to CLIFF.depth u,
  * so a tall drop gets a tall face, not one pushed metres out to sea. Its top sits just under the level's floor.
  */
-function cliffFace(pts: number[][], h: number, low: number, inset = false, sink = CLIFF.sink): THREE.Group | null {
+function cliffFace(pts: number[][], h: number, low: number, inset = false, sink = CLIFF.sink, stop?: [boolean, boolean]): THREE.Group | null {
   if (!ART['cliff-run']) return null;
   const g = new THREE.Group();
   const sh = cliffScale(h, low, sink), sd = CLIFF.depth / CLIFF.deep, y0 = yOf(low - sink);
-  for (const { p, d: [dx, dy], t, span, flip } of cliffCopies(pts, h, low, inset, sink)) {
+  for (const { p, d: [dx, dy], t, span, flip } of cliffCopies(pts, h, low, inset, sink, stop)) {
     const o = ART['cliff-run'].clone(), f = new THREE.Group(); f.matrixAutoUpdate = false;
     f.matrix.makeBasis(new THREE.Vector3(dx, 0, dy), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-dy, 0, dx))
       .setPosition(p[0] + dx * t, y0, p[1] + dy * t);
@@ -1507,11 +1586,11 @@ const seedOf = (it: Inst) => Math.round(it.x * 131 + it.y * 977 + it.h * 53 + (i
 /** A planter's plant part, grown until (unless) a model is made for it. */
 const PLANT_PARTS: Record<string, Recipe & { box?: [number, number, number] }> = {
   'plant-topiary': { kind: 'cone', h: 1.2, r: 0.3 }, 'plant-cypress': { kind: 'cone', h: 1.7, r: 0.26 },
-  'plant-flowers': { kind: 'bed', w: 0.7, d: 0.7, h: 0.45, back: 0, blooms: ['pink', 'blue', 'lilac'] },
+  'plant-flowers': { kind: 'bed', w: 0.7, d: 0.7, h: 0.45, back: 0, spikes: [], blooms: ['pink', 'blue', 'lilac'] },
   'plant-blossom': { kind: 'bush', r: 0.42, pal: ['green', 'gold'], bloom: { pal: 'pink', amount: 0.8 } },
   // a clipped lemon tree on a bare stem, its round head dotted with fruit, in a stone planter box (the court's tubs), and a pot of lavender
   'plant-citrus': { kind: 'tree', h: 2.0, r: 0.55, pal: ['deep', 'green'], bloom: { pal: 'yellow', amount: 0.9, size: 0.055, drifts: 6 }, box: [0.75, 0.75, 0.6] },
-  'plant-lavender': { kind: 'bed', w: 0.7, d: 0.7, h: 0.5, back: 0, pal: ['sage'], spikes: ['lavender'] },
+  'plant-lavender': { kind: 'bed', w: 0.7, d: 0.7, h: 0.5, back: 0, blooms: [], pal: ['hosta'], spikes: ['lavender'] },
   // a larger lemon tree in a wider tub, its head broad enough to shade a bench (an open square's corners)
   'plant-lemon-tree': { kind: 'tree', h: 3.4, r: 1.3, pal: ['deep', 'green'], bloom: { pal: 'yellow', amount: 0.6, size: 0.06, drifts: 8 }, box: [1.1, 1.1, 0.65] },
 };
@@ -2585,6 +2664,7 @@ export function* buildKitSteps(data: KitData): Generator<void, THREE.Group> {
   yield;
   // the cliff faces whose foot is on the lawn, not in the water: their rock sinks deeper (CLIFF_FOOT.sink)
   DRY_CLIFFS.clear();
+  CLIFF_STOPS.clear(); cliffStops(data.instances.filter((it) => it.p === 'cliff.face' && it.pts && it.low != null) as (Inst & { pts: number[][]; low: number })[]).forEach((stop, it) => CLIFF_STOPS.set(it, stop));
   for (const it of data.instances) if (it.p === 'cliff.face' && it.pts && it.low != null && cliffOnLawn(it.pts, it.low, !!it.inset)) DRY_CLIFFS.add(it);
   // the fallen stones at the cliffs' feet on the lawn (kit-ground.ts cliffFoot), all in one mesh, in the sides' painted rock
   // (in tiles of SCREE_TILE u, so the camera culls those out of view: one mesh over the whole map would draw them all)
@@ -2619,8 +2699,11 @@ export function* buildKitSteps(data: KitData): Generator<void, THREE.Group> {
   };
   // a dry floor's top is one mesh however many pieces it has (every scene node costs every frame); its sides stay one
   // per piece, each a fade occluder with its own tight box (one map-wide box would put every side in every fade ray)
+  makeRockMap();
+  const views = data.instances.flatMap((it) => (it.p === 'cliff.face' && it.pts && it.low != null ? cliffViews(it.pts, it.h, it.low, !!it.inset, DRY_CLIFFS.has(it) ? CLIFF_FOOT.sink : CLIFF.sink, M, CLIFF_STOPS.get(it)) : []));
   for (const f of data.floors) if (f.mat !== 'water' && f.polys.length) {
-    if (!(f.mat === 'deck' && waters.length)) for (const p of f.polys) { const sd = sides(p, yOf(f.h), bottom, VARY.has(f.mat)); if (sd) root.add(tag(sd, 'ground')); }
+    const rock = views.filter((v) => Math.abs(v.h - f.h) < 1e-3);
+    if (!(f.mat === 'deck' && waters.length)) for (const p of f.polys) { const sd = sides(p, yOf(f.h), bottom, VARY.has(f.mat), rock); if (sd) root.add(tag(sd, 'ground')); }
     floorMesh(f, f.polys.map(shapeOf), f.polys.flatMap((_, pi) => lip.geos.get(`${data.floors.indexOf(f)}:${pi}`) ?? []));
   }
   yield;

@@ -28,6 +28,7 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('B', 't-campus', 'the academy buildings (placeholders)', 8, 'roof', 'wall', False),
     ('k', 't-halls', "the north road's academy halls' ground (the building academy-hall-rich stands on it)", 0, 'meadow', 'open', False),
     ('F', 't-ward', 'the ward line and its field', 4, 'meadow', 'parapet', True),
+    ('e', 't-gorge-bridge', "the gorge bridge's deck, at the ward field's height", 4, 'weathered', 'parapet', True),
     ('P', 't-pylon', 'the pylons', 10, 'roof', 'wall', False),
     ('T', 't-battery', 'the battery', 6, 'sandsetts', 'parapet', True),
     ('t', 't-battery-wall', "the battery's wall", 9, 'roof', 'wall', False),
@@ -107,7 +108,9 @@ rect('X', -284, 2, -158, 4); rect('J', -302, 0, -288, 12)
 # the river and its gorge
 line('V', RIVER, 9)
 rect('L', 198, -186, 214, -162); rect('L', 204, -162, 212, -130); rect('w', 198, -186, 204, -178)
-rect('F', 196, -196, 254, -188)                                      # the gorge bridge, at the ward field's height
+# the gorge bridge, at the ward field's height: paved between its rails from the battery's steps over the gorge and on to
+# the first yards of the field, so the stone ends out on the lawn, not at a line across the crossing (pin p17, #415)
+rect('e', 186, -196, 254, -188)
 rect('R', 202, -64, 242, -56)                                        # the infirmary road's bridge
 rect('R', 246, -78, 258, -60)                                        # the bridge tower's forecourt, off the road and round its foot (compile off-path)
 # the courtyard's stand-in: the upper terrace, the plaza's half round on its headland, the sea landing
@@ -132,7 +135,9 @@ ROADS = [
     [(165, -104), (140, -78), (124, -58), cEdge],                                                             # E: the cistern to the main gate
     [(-95, -47), west_end, (-152, -36)], [west_end, (-150, -58), (-156, -66)],                                # the harbor road, the west road
 ]
-SHORE_ROADS = [[(260, -48), (260, -20)], [(363, 55), (388, 22), (390, -48)]]
+# the infirmary road runs out of its place's east edge (x 364) at y 56: the shore road's stub starts at x 360 so its cap fills the full road width right at the place's seam, then
+# runs level a few cells, then climbs at exactly 45 degrees (a 20 u run for a 20 u rise) to the cliff foot: any other angle steps on the 2 u lattice
+SHORE_ROADS = [[(260, -48), (260, -20)], [(360, 56), (372, 56), (392, 36), (390, -48)]]
 for r in ROADS: line('R', r, 4, only='A')
 
 
@@ -143,6 +148,8 @@ fillet(grid, 'R', 3, 'A')  # rounded junctions, no sliver islands between road l
 for r in SHORE_ROADS: line('r', r, 4, only='E')
 # flights' heads and feet need one terrace each: a road pad above, the lower ground cut in below
 rect('R', -6, -150, 6, -134); rect('r', 254, -48, 266, -10)
+# the north road runs on into the court's own road piece: the court stand-in (painted above) took the row between them
+rect('R', -2, -82, 4, -79)
 # walk A's way down the cliff to the infirmary: a hairpin of two ramps (1 in 5), east from the road's pad down to a ledge
 # at half height, and back west under it to the shore road (the objects r-infirmary-1 and -2)
 rect('R', 254, -62, 266, -54); rect('l', 268, -58, 306, -54); rect('l', 306, -58, 314, -48); rect('r', 254, -52, 304, -48)
@@ -323,7 +330,7 @@ objects = [
     {'kind': 'vignette', 'id': 'lamp-junction-w', 'piece': 'dress.lamp', 'at': [cx(112), cy(-44.2)], 'front': 'N', 'name': "a lamp at walk A's junction with the cistern road, west"},
     {'kind': 'vignette', 'id': 'lamp-junction-e', 'piece': 'dress.lamp', 'at': [cx(122), cy(-48.2)], 'front': 'N', 'name': "a lamp at walk A's junction with the cistern road, east"},
     {'kind': 'vignette', 'id': 'bench-junction', 'piece': 'dress.bench', 'at': [cx(117), cy(-46.1)], 'front': 'N', 'name': "a bench at walk A's junction, facing the road"},   # (on the paving's edge, as the lamps: on the verge it read as a seat dumped on the lawn, A-08)
-    {'kind': 'vignette', 'id': 'bench-shore', 'piece': 'dress.bench', 'at': [cx(394.5), cy(-5)], 'front': 'W', 'name': "a bench where the shore walk widens, facing the road"},
+    {'kind': 'vignette', 'id': 'bench-shore', 'piece': 'dress.bench', 'at': [cx(396), cy(-5)], 'front': 'W', 'name': "a bench where the shore walk widens, facing the road"},
 ]
 # the pull-out test's lookouts (the client's ?lookout=; docs/decisions/design/2026-12-10-camera-pulls-out-at-lookouts.md):
 # the three the sheet drew, each with the spot it shows (<id>-at)

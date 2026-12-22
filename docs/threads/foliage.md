@@ -1,6 +1,6 @@
 # Outdoor foliage (plants, flowers, vines, ground cover)
 
-Status: paused 2026-11-24 with the user's approval ("it looks pretty good to me now"); branch `foliage` is ready to merge into `court-kit`; next when resumed: the open items below · Last touched: 2026-11-24
+Status: active; the concept pass (#341) reworked beds, shrubs, trees and vines in code; next: the user's look in the game, then the open items below · Last touched: 2026-12-21
 Record: [procedural foliage](../explorations/2026-11-24-procedural-foliage.md) (what was built) · [dressing with variation](../explorations/2026-11-24-dressing-variation.md) (incl. the Vines sections) · [the courtyard on the kit](kit-courtyard.md) (where it started) · the comparison that started this: [ours vs the paint-over](../reference/court-kit/court-vines-vs-paintover.png) · concept: [`area-courtyard-start.jpg`](../reference/element-order/area-courtyard-start.jpg), paint-overs of our grey-box: [plaza](../reference/court-kit/court-plaza-paintover.png), [whole court](../reference/court-kit/court-whole-paintover.png), [sea stair](../reference/court-kit/court-sea-paintover.png)
 
 ## Why this thread
@@ -42,6 +42,10 @@ The courtyard's foliage looks much worse than the concept and the paint-overs, a
 ## Where it stands (2026-11-24)
 
 The user asked the fresh session for a procedural system and allowed it to bend "no code-drawn art" for this work. Built: `game/packages/client/src/world/foliage.ts` (shrubs, beds, cones, hanging vines, a tree, grown from seeded recipes), a lab page (`foliage.html`, pictures with `node scripts/foliage-shot.mjs` in `game/`), set pieces with a `grow` recipe in `kit.json`, grown vines in place of the painted strips, and a `cobble` floor texture. Details and pictures: [procedural foliage](../explorations/2026-11-24-procedural-foliage.md).
+
+## The concept pass (2026-12-21, #341)
+
+Six Astra repaints of the opening set the target, and the user approved all five changes: beds in single-kind clumps, a leafy base, calmer leaves, branching trees, hanging wisteria ([decision](../decisions/design/2026-12-21-plants-distinct-kinds.md), [how it is built](../decisions/code/2026-12-21-plant-spray-cards.md)). Placement and plant counts did not change. [Before and after](../reference/foliage/concept-pass-before-after.jpg).
 
 ## Next
 

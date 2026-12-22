@@ -21,10 +21,12 @@ import { setWaterColours } from '../world/kit-water';
 import { applyMood, hazeAt, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../world/mood';
 import { bakeContact, bakeLamps, useContact, type Crown } from '../world/lamp-bake';
 import { syncInfirmary } from './infirmary';
+import { DrumView } from './drum';
 import { BatteryView } from './battery';
 import { Townsfolk } from './townsfolk';
 import { Camera3D } from './camera3d';
 import { Lookout } from './lookout';
+import { BatteryLead } from './battery-lead';
 import { Fader } from './fade';
 import { KitScene, sceneOf } from './kit-scene';
 import { sceneX, sceneZ, setSceneOrigin } from './scene-map';
@@ -76,11 +78,15 @@ export class View3D implements GameView {
   readonly camera: Camera3D;
   /** The camera's pull-out at lookouts, on trial (?lookout=). */
   private readonly lookout = new Lookout();
+  /** The camera's lead north at the battery's turrets. */
+  private readonly batteryLead = new BatteryLead();
   readonly sun: THREE.DirectionalLight;
   readonly fader: Fader = new Fader([]);
   readonly bodies: Bodies3D;
   /** The scenery people (townsfolk.ts): client only, by the clock. */
   readonly folk: Townsfolk;
+  /** The practice drum's pieces, made the first time a drum world is drawn (view3d/drum.ts). */
+  private drum: DrumView | null = null;
   /** A battery set into the scene: its heads, circles, stakes and feed lines (battery.ts). */
   private readonly batteryView: BatteryView;
   readonly spells: Spells3D;
@@ -284,7 +290,7 @@ export class View3D implements GameView {
     this.fader.dispose();
     (this as { fader: Fader }).fader = new Fader([]);
     try {
-      await Promise.all([this.kit.load(scene, this.opts.art !== false), this.spellsLoaded ??= this.spells.load()]);
+      await Promise.all([this.kit.load(scene, this.opts.art !== false), this.spellsLoaded ??= this.spells.load(), this.bodies.loadWardrobe()]);
       const { fetch, build, batch } = this.kit.timings;
       loadTiming.add('fetch', fetch); loadTiming.add('build', build); loadTiming.add('batch', batch);
       // (a task each, so the page answers between them: slices.ts)
@@ -298,6 +304,7 @@ export class View3D implements GameView {
       (this as { fader: Fader }).fader = new Fader(this.kit.occluders);
       this.ground.invalidate();
       this.fader.enabled = enabled;
+      this.bodies.showWardrobe(true);
       this.spells.stage.rewarm();
       loadTiming.add('bake', performance.now() - baking);
     } finally { if (this.loading === scene) this.loading = ''; }
@@ -401,7 +408,9 @@ export class View3D implements GameView {
       for (const p of spots) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
       const look = this.lookout.frame(w.def, (x0 + x1) / 2, (y0 + y1) / 2, dt, this.camera.viewH);
       this.camera.pull = look.pull;
-      this.camera.follow(look.pull > 1 ? [look] : spots, dt);
+      // and led north at the battery's turrets (battery-lead.ts)
+      const north = this.batteryLead.frame(w.def, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH);
+      this.camera.follow([{ x: look.x, y: look.y - north }], dt);
     }
     prof.end();
     const ground = (x: number, y: number, out = new THREE.Vector3()) => {
@@ -481,6 +490,7 @@ export class View3D implements GameView {
     prof.begin('kit');
     if (this.kit.ready) {   // (not mid-build: kit-scene.ts load)
       syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
+      if (w.drum) (this.drum ??= new DrumView(this.scene)).sync(w, alpha, now, ground); else this.drum?.sync(w, alpha, now, ground);
       this.batteryView.sync(w, ground);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
     }
     if (this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.folk.sync(this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));
@@ -490,6 +500,8 @@ export class View3D implements GameView {
     const grounding = performance.now();
     prof.begin('ground bake'); prof.gpuBegin('ground bake'); this.bakeGround(); prof.gpuEnd(); prof.end();
     loadTiming.add('ground', performance.now() - grounding);
+    // the loading screen is about to go: the wardrobe (bodies.ts) leaves before the first frame anyone sees
+    if (!this.busy) this.bodies.showWardrobe(false);
     prof.begin('render'); this.render(); prof.end();
     prof.begin('hud'); this.hud.draw(this.spells.statusView(w, w.clock[0] / 60), alpha, now, this.camera, (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y)); prof.end();
     this.ready = true;

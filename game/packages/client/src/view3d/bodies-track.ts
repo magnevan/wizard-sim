@@ -7,8 +7,8 @@
  * The notes below that cite view.ts (the retired pixel view's body tracking) say where a number came from. No canvas.
  */
 import {
-  AI, ARCH, ARMS, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, heavyCharge, strikeStartup, weaponKey, sweepSpin,
-  type World,
+  AI, ARCH, ARMS, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, heavyCharge, strikeStartup, sweepSpin,
+  type World, blowKey,
 } from '@wizard-sim/sim';
 import type { RigKind, RigState } from '../art/rig-state';
 import { comboNext } from '../art/live-pose';
@@ -200,7 +200,7 @@ export class BodyTrack {
         this.spinFace[e.who] = spin ? Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x) : NaN; this.spinLen[e.who] = spin;
         // a timed weapon's combo place was decided at its press (below)
         if (e.text === 'strike' && !strikeStartup(w, e.who)) {
-          const wk = s.weapon[e.who] ? weaponKey(s.weapon[e.who]) : 'staff', rec = (ARMS.strikeRecovery as Record<string, number>)[wk] ?? ARMS.strikeRecovery.staff;
+          const wk = s.weapon[e.who] ? blowKey(s.weapon[e.who]) : 'staff', rec = (ARMS.strikeRecovery as Record<string, number>)[wk] ?? ARMS.strikeRecovery.staff;
           this.combo[e.who] = comboNext(this.combo[e.who], t - this.strikeAt[e.who], rec); this.strikeAt[e.who] = t;
         }
       }
@@ -219,7 +219,7 @@ export class BodyTrack {
       if (on && !this.timedOn[i] && s.blowK[i] === 3) this.pressAt[i] = t - Math.max(0, s.areaHeld[i] - 1) / 60; // a Sweep: no combo
       else if (on && !this.timedOn[i]) {
         this.pressAt[i] = t - Math.max(0, s.handT[i] - 1) / 60;
-        const rec = (ARMS.strikeRecovery as Record<string, number>)[weaponKey(s.weapon[i])] ?? ARMS.strikeRecovery.staff;
+        const rec = (ARMS.strikeRecovery as Record<string, number>)[blowKey(s.weapon[i])] ?? ARMS.strikeRecovery.staff;
         this.combo[i] = comboNext(this.combo[i], t - this.strikeAt[i], rec); this.strikeAt[i] = t;
       }
       this.timedOn[i] = on ? 1 : 0;
@@ -264,7 +264,7 @@ export class BodyTrack {
 
   /** A warband body died: its last rig state goes to onFall. */
   private fall(w: World, i: number, tick: number, t: number): void {
-    if (!this.onFall || w.bodies.arch[i] === ARCH.vine) return; // a cut vine knot draws back with its vines, it doesn't fall
+    if (!this.onFall || w.bodies.arch[i] === ARCH.vine || w.bodies.arch[i] === ARCH.hung) return; // (the drum draws its own straw) // a cut vine knot draws back with its vines, it doesn't fall
     // the sim's clock for the real one too: the corpse keeps this pose's flicker phases (burn, shock), and a wall-clock
     // phase would make a frozen lab frame depend on when the step ran
     const s = this.rigState(w, i, t, t);

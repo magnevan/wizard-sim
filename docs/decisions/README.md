@@ -34,6 +34,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Spell grammar and elements
 
 - 2026-12-21 · [A plain Shield ward on yourself softens goblin blows and arrows too, by a quarter](design/2026-12-21-general-ward-softens-blows.md)
+- 2026-12-21 · [A refused Shield or Sigil fails the way any other element does](design/2026-12-21-refused-casts-alike.md)
 - 2026-12-14 · [The Lens is cut: Sigil alone on Force is no spell](design/2026-12-14-lens-cut.md)
 - 2026-12-13 · [Rule set D's Sigil part is built ahead of the rest](design/2026-12-13-sigil-part-of-d.md)
 - 2026-12-10 · [A beam carrying Lightning jumps on to a nearby enemy](design/2026-12-10-beam-lightning-chains.md)
@@ -51,12 +52,15 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Weapons and guards
 
+- 2026-12-21 · [The plain blade has its own numbers](design/2026-12-21-plain-blade-row.md)
+- 2026-12-21 · [The guardless hop passes through blows for a moment](design/2026-12-21-safe-hop.md)
 - 2026-12-15 · [Four guards redone as Shield's glass](design/2026-12-15-guards-redo.md)
 - 2026-12-15 · [The Ice bow's Special is Hail](design/2026-12-15-ice-bow-hail.md)
 - 2026-12-15 · [A weapon blow lands when the weapon connects](design/2026-12-15-weapon-blow-timeline.md)
 
 ### The opening and the battery
 
+- 2026-12-21 · [Prompts sit over the health panel, and the battery's camera looks a little north](design/2026-12-21-battery-prompt-and-camera.md)
 - 2026-12-21 · [You start with a weapons-only Sigil, and elements arrive along the route](design/2026-12-21-route-progression.md)
 - 2026-12-21 · [The drill yard ends on the plain blade](design/2026-12-21-yard-ends-on-the-plain-blade.md)
 - 2026-12-19 · [Wizards blink inside the lotus and pylons hold up the shield](design/2026-12-19-lotus-blink.md)
@@ -72,6 +76,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### World, map and story
 
+- 2026-12-21 · [Plants read as distinct kinds: single-kind clumps, a leafy base, branching trees](design/2026-12-21-plants-distinct-kinds.md)
 - 2026-12-19 · [Railings: solid parapets on terrace edges, balustrades on stairs and ramps](design/2026-12-19-railings.md)
 - 2026-12-18 · [Walk B's ambush: the first goblins, and a soldier who fights beside you](design/2026-12-18-walk-b-ambush.md)
 - 2026-12-15 · [In the seamless world, the first wizard to arrive starts a place's beat](design/2026-12-15-first-to-arrive-starts-a-beat.md)
@@ -114,6 +119,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-21 · [Arcane in devices and gear: the dormant glyph, Siphon, the Prism, Arcane weapons and guards](code/2026-12-21-arcane-gear.md)
 - 2026-12-21 · [Concentration and Bindings are derived from what stands, not stored as pools](code/2026-12-21-concentration-and-bindings.md)
 - 2026-12-21 · [Disruption: Arcane acts on held magic by amounts, and Expose is gone](code/2026-12-21-disruption.md)
+- 2026-12-21 · [The practice drum is turn-state plus rooted bodies, and blows reach it through a mode hook](code/2026-12-21-drum-state.md)
 - 2026-12-21 · [The infirmary's lesson is a wrapper on the opening's mode, woken by position](code/2026-12-21-infirmary-in-the-one-world.md)
 - 2026-12-21 · [Lightning in rule set D: one jump picker, the wettest then the nearest](code/2026-12-21-lightning-d.md)
 - 2026-12-21 · [A room's layout is its own module, fetched when the room is entered](code/2026-12-21-rooms-load-on-entry.md)
@@ -137,14 +143,21 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
-- 2026-12-21 · [Cues for a Binding back, a refused Sigil or Shield, and Concentration running out](code/2026-12-21-cast-cues.md)
+- 2026-12-21 · [Cues for a Binding back and Concentration running out](code/2026-12-21-cast-cues.md)
+- 2026-12-21 · [A cliff's side is shaded close to the rock by a depth map of the rock run](code/2026-12-21-cliff-contact-shade.md)
+- 2026-12-21 · [A cliff run stops at the corner where it meets a deeper one](code/2026-12-21-cliff-corner-stop.md)
+- 2026-12-21 · [A coat's budget is its level on the glass, and a hedge's health is its leaves](code/2026-12-21-coat-and-hedge-looks.md)
 - 2026-12-21 · [The effects' textures load all at once, behind the loading screen](code/2026-12-21-fx-textures-in-parallel.md)
 - 2026-12-21 · [Dressed stone hashes a quantised face origin, never a raw varying](code/2026-12-21-hash-quantised-face-origin.md)
 - 2026-12-21 · [Painted textures ship as KTX2 where only the GPU reads them](code/2026-12-21-ktx2-textures.md)
+- 2026-12-21 · [The Opening, a peeling ward and Siphon's thread are read from the sim's state, with no new events](code/2026-12-21-opening-and-siphon-looks.md)
 - 2026-12-21 · [Counting the work that grows with the map, and holding it](code/2026-12-21-perf-work-gate.md)
+- 2026-12-21 · [The plain blade is drawn as light over the flame sword's prop](code/2026-12-21-plain-blade-look.md)
+- 2026-12-21 · [Plants are built from whole-spray cards, not surface-filling leaf cards](code/2026-12-21-plant-spray-cards.md)
 - 2026-12-21 · [A ramp toe on the paving's edge gets a kerb return that follows its curve](code/2026-12-21-ramp-kerb-return.md)
 - 2026-12-21 · [Stone-armour slabs: loose spacing, still when engaged, grain pinned to the slab](code/2026-12-21-slab-spacing.md)
 - 2026-12-21 · [The scene build runs in slices, and the shader warm-up counts only shown time](code/2026-12-21-sliced-scene-build.md)
+- 2026-12-21 · [Behind the loading screen, a spare wizard wears every weapon and guard once](code/2026-12-21-wardrobe-warmup.md)
 - 2026-12-20 · [Building meshing is made faster, not baked at content-build time](code/2026-12-20-building-mesh-speed.md)
 - 2026-12-20 · [Program keys leave out what is only a uniform (a floor's texture size, a stone's rim)](code/2026-12-20-floor-program-key.md)
 - 2026-12-20 · [Each load times its own stages, from start to the first frame with nothing left to wait for](code/2026-12-20-load-timing.md)
@@ -279,6 +292,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Content pipeline
 
+- 2026-12-21 · [A bridge floored in grass is a compile warning](code/2026-12-21-no-grass-bridges.md)
 - 2026-12-18 · [An arcade's front is dressed by rule, from the buildings' own arcade geometry](code/2026-12-18-arcade-dressing.md)
 - 2026-12-18 · [Placement slips on the route: rails kept clear, lamps and towers by paving, warm paving, textured slate](code/2026-12-18-clear-of-the-rail.md)
 - 2026-12-18 · [The route's last slips: inlay bands, warmer coast paving, gateways in walls, no dirt rings, leafy climbers](code/2026-12-18-inlay-bands.md)

@@ -31,6 +31,7 @@ import { COAT_STEAM } from './coat-steam';
 import { COAT_WATER } from './coat-water';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
+import { TickList } from './tick-list';
 
 /** The pane's height (u): the stand-in's, a wizard is 2.7. */
 /** The pane's geometry height (u); its crest stands CREST_DROP below, with the haze above it. */
@@ -46,8 +47,22 @@ const SEAM_GEO = 2.6;
 const SEAM_IN = 0.14, RISE = 0.24, SINK = 0.4, LINGER = 1.6, SHARD_LIFE = 1.2, CRACKLE = 0.09;
 /** A held beam or spray: one record per spot while it touches, a new ring this often (s). */
 const HOLD_GAP = 0.28;
+/** Seconds: the level of a coat sinking after a bite, and a spent coat's last film running off the glass. */
+const SINK_BITE = 0.45, RUNOFF = 0.75;
+/**
+ * How far up the glass wall k's coat reaches: its budget (the sim spends STRUCT.coatBite of it a bite), easing down after each
+ * bite, and never under a last band, so the bite that spends it has something to run off.
+ */
+function coatLeft(w: World, k: number): number {
+  const wl = w.walls;
+  if (wl.type[k] !== WALL.curtain || !(wl.maxHp[k] > 0)) return 1;
+  const e = 1 - Math.max(0, Math.min(1, (w.clock[0] - wl.bit[k]) * SEC / SINK_BITE));
+  return 0.16 + 0.84 * Math.max(0, Math.min(1, (wl.hp[k] + STRUCT.coatBite * e * e) / wl.maxHp[k]));
+}
 
-interface Seg { k: number; owner: number; born: number; ax: number; ay: number; bx: number; by: number; endA: boolean; endB: boolean; coat: Coat }
+interface Seg { k: number; owner: number; born: number; ax: number; ay: number; bx: number; by: number; endA: boolean; endB: boolean; coat: Coat;
+  /** How far up the glass its coat still reaches, 0..1, at each end (a joint takes the lower of the two), and between them. */
+  left: number; leftA: number; leftB: number }
 /** A field's coat for the shader: the lead look (COATS: 0 none, 1 Fire, 2 Cold, 3 Water, 4 Lightning, 5 Life, 6 Arcane, 7 Steam), its strength, the lesser look, its strength. */
 type Coat = [number, number, number, number];
 const NO_COAT: Coat = [0, 0, 0, 0];
@@ -215,12 +230,14 @@ varying vec4 vWall;
 varying vec4 vUV;
 varying vec3 vN, vN0;   // the bent normal and the flat one (world): the glass's glints as it flexes
 varying float vStrain;
+attribute float aLeft;   // how far up the glass the coat still reaches (coatLeft)
+varying float vLeft;
 attribute vec4 aCoat;   // the coat: lead look, its strength, lesser look, its strength (COATS)
 varying vec4 vCoat;
 void main() {
   vec3 p, n0, n;
   bent(p, n0, n);
-  vWorld = p; vWall = aWall; vUV = aUV; vIntro = aNormal.y; vCoat = aCoat; vStrain = aStrain;
+  vWorld = p; vWall = aWall; vUV = aUV; vIntro = aNormal.y; vCoat = aCoat; vStrain = aStrain; vLeft = aLeft;
   vN = n; vN0 = n0;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;
@@ -309,6 +326,8 @@ varying float vIntro;
 varying vec3 vN, vN0;
 varying vec4 vCoat;
 ${NOISE}
+// How much of a coat's colour the glass itself takes here, 0..1: a pane whose coat has sunk is bare above its level.
+float gCoated = 1.0;
 // A polished bevel shared by bare and heated glass. Distances are in world units
 // along the cast, so the reflection and the inner lip continue across joins.
 vec4 polishedPane(float u, float y, float dC, float edge, float seed, float fire, float power, float flare) {
@@ -331,6 +350,7 @@ vec4 polishedPane(float u, float y, float dC, float edge, float seed, float fire
   // Light transmitted through the body and reflected by the cut edge.
   // Fire calls this function for its own layer, including as a lesser coat.
   if (fire < 0.5) {
+    vec3 tint0 = tint, glow0 = glow, pearl0 = pearl;
     float id = floor(vCoat.x + 0.5);
     if (id == ${COAT_COLD_ID}.0) {
       tint = vec3(0.05, 0.14, 0.28); glow = vec3(0.33, 0.75, 1.0);
@@ -346,6 +366,7 @@ vec4 polishedPane(float u, float y, float dC, float edge, float seed, float fire
       tint = vec3(0.14, 0.10, 0.13); glow = vec3(0.94, 0.64, 0.48);
     }
     if (id > 1.5) pearl = mix(glow, vec3(1.0), 0.68);
+    tint = mix(tint0, tint, gCoated); glow = mix(glow0, glow, gCoated); pearl = mix(pearl0, pearl, gCoated);
   }
   float heat = 0.0;
   if (fire > 0.5) {
@@ -380,7 +401,7 @@ ${coatsGlsl(looks, ids)}`;
 
 const paneFrag = (looks: CoatLook[], ids: number[]) => /* glsl */ `
 ${glassLayers(ids, looks)}
-varying float vStrain;
+varying float vStrain, vLeft;
 // a sharp glint off the glass for normal n (either face), from a light high behind the camera's left
 float glintOf(vec3 n, vec3 view) {
   vec3 L = normalize(vec3(-0.4, 0.8, 0.45));
@@ -399,7 +420,18 @@ void main() {
   float sd = vUV.w * 7.0;
   // The lead owns the bevel. Keep the lesser element translucent, even when
   // its standalone material (e.g. hot glass) would replace the entire pane.
-  float dimG = coatDimOf(vCoat.x, vCoat.y, u, y, dC, y, dEdge, sd);
+  // A coat partly spent has sunk down the glass: a wavy level with rills still running down to it from above.
+  float film = 1.0, lip = 0.0;
+  if (vLeft < 0.995 && max(vCoat.x, vCoat.z) > 0.5) {
+    float line = vLeft * H + ((vnoise(vec2(u * 1.7, sd)) - 0.5) * 0.5 + (vnoise(vec2(u * 5.0 + 3.0, sd)) - 0.5) * 0.3) * min(1.0, vLeft * 3.0);
+    float over = y - line;
+    film = 1.0 - smoothstep(-0.09, 0.09, over);
+    float rill = smoothstep(0.66, 0.84, vnoise(vec2(u * 6.5, sd + 9.0))) * (1.0 - smoothstep(0.0, 1.5, over));
+    film = max(film, rill * smoothstep(0.35, 0.6, vnoise(vec2(u * 6.5, y * 2.2 + uTime * 3.2))) * 0.8);
+    lip = exp(-abs(over) / 0.07) * smoothstep(0.0, 0.12, vLeft);
+  }
+  gCoated = film;
+  float dimG = coatDimOf(vCoat.x, vCoat.y, u, y, dC, y, dEdge, sd) * film;
   vec4 glass = vec4(0.0);
   if (dimG < 1.0) glass = polishedPane(u, y, dC, dEdge, sd, 0.0, 0.0, 0.0) * (1.0 - dimG);
   vec4 lead = coatOf(vCoat.x, vCoat.y, u, y, dC, y, dEdge, sd);
@@ -407,13 +439,17 @@ void main() {
   // Fire draws its own rim. Neither should be clipped to the inner face.
   float face = 1.0 - smoothstep(-0.16, -0.015, dC);
   if (vCoat.x > 1.5 && vCoat.x < 6.5) lead *= face;
+  vec3 wet = lead.rgb * lip * face;
+  // what is left lies thicker the less there is, so it shows against the bare glass over it
+  lead *= film * mix(1.0, clamp(0.88 / max(lead.a, 0.05), 1.0, 2.6), min(1.0, 1.6 * (1.0 - vLeft)) * step(0.5, vCoat.x));
   glass = lead + glass * (1.0 - min(1.0, lead.a));
   vec4 second = coatOf(vCoat.z, vCoat.w, u, y, dC, y, dEdge, sd + 3.0);
   if (vCoat.z > 1.5 && vCoat.z < 6.5) second *= face;
-  second *= min(1.0, vCoat.w * 1.65);
+  second *= min(1.0, vCoat.w * 1.65) * film;
   glass = second + glass * (1.0 - min(1.0, second.a));
   vec3 col = glass.rgb;
-  float a = min(1.0, glass.a);
+  col += wet * 1.4 + white * 0.3 * lip * face;
+  float a = min(1.0, glass.a + 0.55 * lip * face);
   // the raise: the whole pane flares as it erupts, streaks of light shooting up it
   float fl = vIntro * vIntro;
   if (fl > 0.0) {
@@ -603,6 +639,8 @@ export class ForceFields {
   /** Where each missile was after the last step, to find the ones that crossed a barrier since. */
   private shots = new Map<number, { x: number; y: number }>();
   private ends: End[] = [];
+  /** Coats spent, with their segment as it was the step before (runOff). */
+  private spent = new TickList<{ tick: number; seg: Seg }>((r) => r, () => RUNOFF + 0.5);
   /** What stood after the last step: slot -> its segment and hp, to know what went and how. */
   private prev = new Map<number, { seg: Seg; hpK: number }>();
 
@@ -638,7 +676,7 @@ export class ForceFields {
     const wl = w.walls, out: Seg[] = [];
     for (let k = 0; k < MAX_WALLS; k++) {
       if (!ForceFields.draws(w, k)) continue;
-      out.push({ k, owner: wl.owner[k], born: wl.born[k], ax: wl.x1[k], ay: wl.y1[k], bx: wl.x2[k], by: wl.y2[k], endA: true, endB: true, coat: coatOf(w, k) });
+      out.push({ k, owner: wl.owner[k], born: wl.born[k], ax: wl.x1[k], ay: wl.y1[k], bx: wl.x2[k], by: wl.y2[k], endA: true, endB: true, coat: coatOf(w, k), left: coatLeft(w, k), leftA: 1, leftB: 1 });
     }
     // a chain's inner joins aren't edges: an end shared with another segment of the same cast
     for (const s of out) for (const o of out) {
@@ -646,7 +684,34 @@ export class ForceFields {
       if (near(s.ax, s.ay, o.ax, o.ay) || near(s.ax, s.ay, o.bx, o.by)) s.endA = false;
       if (near(s.bx, s.by, o.ax, o.ay) || near(s.bx, s.by, o.bx, o.by)) s.endB = false;
     }
+    this.join(out);
     return out;
+  }
+
+  /** Meets each segment's coat level with its neighbour's at their joint, so the film has no step in it. */
+  private join(segs: Seg[]): void {
+    for (const s of segs) {
+      s.leftA = s.leftB = s.left;
+      if (!s.coat[0]) continue;
+      for (const o of segs) {
+        if (o === s || o.born !== s.born || o.owner !== s.owner) continue;
+        const to = o.coat[0] ? o.left : 0;
+        if (near(s.ax, s.ay, o.ax, o.ay) || near(s.ax, s.ay, o.bx, o.by)) s.leftA = Math.min(s.leftA, to);
+        if (near(s.bx, s.by, o.ax, o.ay) || near(s.bx, s.by, o.bx, o.by)) s.leftB = Math.min(s.leftB, to);
+      }
+    }
+  }
+
+  /** At time t, puts a just-spent coat back on its plain glass, sinking to the foot. */
+  private runOff(segs: Seg[], t: number): void {
+    let any = false;
+    for (const s of segs) {
+      if (s.coat[0]) continue;
+      const r = this.spent.items.find((q) => q.seg.k === s.k && q.seg.born === s.born), age = r ? t - r.tick * SEC : -1;
+      if (!r || age < 0 || age >= RUNOFF) continue;
+      s.coat = r.seg.coat; s.left = r.seg.left * (1 - age / RUNOFF) ** 1.5; any = true;
+    }
+    if (any) this.join(segs);
   }
 
   afterStep(w: World): void {
@@ -669,7 +734,10 @@ export class ForceFields {
     for (const s of this.segments(w)) now.set(s.k, { seg: s, hpK: holdOf(w, s.owner) });
     for (const [k, p] of this.prev) {
       const still = now.get(k);
-      if (still && still.seg.born === p.seg.born) continue;
+      if (still && still.seg.born === p.seg.born) {
+        if (p.seg.coat[0] && !still.seg.coat[0] && !this.spent.some((r) => r.tick === tick && r.seg.k === k)) this.spent.push({ tick, seg: p.seg });
+        continue;
+      }
       if (this.ends.some((e) => e.tick === tick && e.seg.k === k)) continue;
       const mx = (p.seg.ax + p.seg.bx) / 2, my = (p.seg.ay + p.seg.by) / 2;
       const broke = w.events.some((e) => e.kind === 'burst' && e.ev === EV.wallBreak && e.look === EL.shield && Math.abs((e.x ?? 0) - mx) < 1e-6 && Math.abs((e.y ?? 0) - my) < 1e-6);
@@ -679,6 +747,7 @@ export class ForceFields {
     // forget what's long over
     this.hits = this.hits.filter((h) => tick - h.last < 60 * 30);
     this.ends = this.ends.filter((e) => (tick - e.tick) * SEC < LINGER + 0.5);
+    if (this.spent.length) this.spent.prune(tick);
   }
 
   /**
@@ -728,13 +797,14 @@ export class ForceFields {
     this.hits = this.hits.filter((h) => h.tick <= tick);
     for (const h of this.hits) h.last = Math.min(h.last, tick);
     this.ends = this.ends.filter((e) => e.tick <= tick);
+    this.spent.rewind(tick);
     this.prev.clear();
     for (const s of this.segments(w)) this.prev.set(s.k, { seg: s, hpK: holdOf(w, s.owner) });
   }
 
   hide(): void { this.group.visible = this.haze.visible = this.coatHaze.visible = false; }
 
-  reset(): void { this.hits = []; this.ends = []; this.prev.clear(); this.shots.clear(); this.hide(); for (const l of this.looks) l.reset?.(); }
+  reset(): void { this.hits = []; this.ends = []; this.spent.reset(); this.prev.clear(); this.shots.clear(); this.hide(); for (const l of this.looks) l.reset?.(); }
 
   private readonly frustum = new THREE.Frustum();
   private readonly clip = new THREE.Matrix4();
@@ -755,9 +825,10 @@ export class ForceFields {
     const segs = this.segments(w);
     if (cam && segs.length && segs[0].owner < 0 && !this.gateInView(segs[0], cam, heightAt)) segs.shift();
     if (!segs.length && !this.ends.length) { this.hide(); return; }
+    if (this.spent.length) this.runOff(segs, t);
     this.coatHaze.visible = true;
     const indices: number[] = [];
-    const P: number[] = [], N: number[] = [], W: number[] = [], UV: number[] = [], C: number[] = [], ST: number[] = [];
+    const P: number[] = [], N: number[] = [], W: number[] = [], UV: number[] = [], C: number[] = [], ST: number[] = [], LF: number[] = [];
     const SP: number[] = [], SW: number[] = [], SUV: number[] = [];
     const groups = new Map<string, number>(), lays = layout([...segs, ...this.ends.map((e) => e.seg)], groups);
     const add = (s: Seg, hpK: number, rise: number, live: number, seam: number, seamLive: number, intro = 0, seamAge = 9) => {
@@ -780,7 +851,7 @@ export class ForceFields {
             W.push(hpK, rise, live, ly.gid);
             UV.push(ly.u0 + f * L + seed * 10, v, toEnd, seed);
             C.push(s.coat[0], s.coat[1], s.coat[2], s.coat[3]);
-            ST.push(strainOf(w, s.owner));
+            ST.push(strainOf(w, s.owner)); LF.push(s.leftA + (s.leftB - s.leftA) * f);
           }
         }
       }
@@ -806,7 +877,7 @@ export class ForceFields {
       for (const [id, k] of [[s.coat[0], s.coat[1]], [s.coat[2], s.coat[3]]]) {
         if (!id || k <= 0) continue;
         if (!worn.has(id)) worn.set(id, []);
-        worn.get(id)!.push({ key: groupKey(s.owner, s.born), ax: s.ax, ay: s.ay, bx: s.bx, by: s.by, nx: -dy / L, ny: dx / L, len: L, k, rise, live, age, hold, broke, seed: ly.seed, u0: ly.u0 });
+        worn.get(id)!.push({ key: groupKey(s.owner, s.born), ax: s.ax, ay: s.ay, bx: s.bx, by: s.by, nx: -dy / L, ny: dx / L, len: L, k, rise: Math.min(rise, s.left < 1 ? s.left : rise), live: live * Math.min(1, s.left * 5), age, hold, broke, seed: ly.seed, u0: ly.u0 });
       }
     };
     for (const s of segs) {
@@ -871,7 +942,7 @@ export class ForceFields {
     }
     this.U.uNHits.value = nh; this.U.uNScars.value = ns; this.U.uTime.value = t;
     this.haze.visible = nh > 0 && P.length > 0;   // the distortion pass runs only while something flexes the glass
-    this.pane.set('position', P, 3); this.pane.set('aNormal', N, 3); this.pane.set('aWall', W, 4); this.pane.set('aUV', UV, 4); this.pane.set('aCoat', C, 4); this.pane.set('aStrain', ST, 1);
+    this.pane.set('position', P, 3); this.pane.set('aNormal', N, 3); this.pane.set('aWall', W, 4); this.pane.set('aUV', UV, 4); this.pane.set('aCoat', C, 4); this.pane.set('aStrain', ST, 1); this.pane.set('aLeft', LF, 1);
     this.pane.set('index', indices, 1); this.pane.draw(indices.length);
     this.seam.set('position', SP, 3); this.seam.set('aWall', SW, 4); this.seam.set('aUV', SUV, 4); this.seam.draw(SP.length / 3);
     this.shards.set('position', SH, 3); this.shards.set('aBary', SB, 3); this.shards.set('aAlpha', SA, 1); this.shards.draw(SH.length / 3);

@@ -54,6 +54,11 @@ void main(){
     c=mix(c,vec3(2.,1.65,.53),smoothstep(.69,1.,h));
   }else if(el==${EL.lightning}){
     c=mix(vec3(.38,.17,.99),vec3(2.1,1.8,3.),smoothstep(.37,.89,h));
+  }else if(el==${EL.sigil}){
+    // light held in a drawn shape: amber where it turns away, so it keeps an outline on pale stone, white where it faces you
+    float k=h-.42*rim+.12*(f-.5);
+    c=mix(vec3(.4,.085,.002),vec3(1.35,.52,.03),smoothstep(.05,.45,k));
+    c=mix(c,vec3(2.3,2.05,1.5),smoothstep(.6,.98,k));
   }else{
     c=mix(vec3(.22,.003,.32),vec3(1.22,.016,.75),smoothstep(.12,.58,h));
     c=mix(c,vec3(2.6,1.3,2.4),smoothstep(.65,1.,h));
@@ -101,6 +106,16 @@ export class WeaponSurface {
   });
   private pages: Page[] = [];
   private current = 0;
+  constructor() {
+    // one page from the start, so the loading screen's warm-up finds the material and builds its shader
+    this.page().finish();
+  }
+  private page(): Page {
+    const p = new Page(this.mat);
+    this.pages.push(p);
+    this.group.add(p.mesh);
+    return p;
+  }
   dispose() {
     this.mat.dispose();
     for (const p of this.pages) p.geo.dispose();
@@ -118,11 +133,7 @@ export class WeaponSurface {
   patch(el: number, n: number, m: number, sample: (u: number, v: number) => Sample) {
     let p = this.pages[this.current];
     if (p && p.vertices + (n + 1) * (m + 1) > p.pos.count) p = this.pages[++this.current];
-    if (!p) {
-      p = new Page(this.mat);
-      this.pages.push(p);
-      this.group.add(p.mesh);
-    }
+    p ??= this.page();
     const idx = p.geo.index!.array;
     for (let i = 0; i <= n; i++)
       for (let j = 0; j <= m; j++) {

@@ -1325,6 +1325,12 @@ def compile_scene(sc):
                     px, py = at(t0, oa); qx, qy = at(t1, oa)                 # face A's start and end
                     up, lo = T[ter], T[lg]
                     span = (t1 - t0) * G; n = max(1, math.ceil(span / 6.0 - 1e-6))
+                    # a crossing floored in grass reads as a field that happens to have water under it, not a bridge
+                    # (why: code/2026-12-21-no-grass-bridges)
+                    if up['mat'] in LAWN_MATS:
+                        c = at(tm, (oa + ob) / 2)
+                        err('grass-bridge', f"{up.get('name', ter)} at ({c[0]:.1f},{c[1]:.1f}): the bridge over {lo.get('name', lg)} is floored in {up['mat']}; "
+                            f"paint its deck as a terrace of its own in a laid stone ({', '.join(LAID_STONE)}) or a deck of planks", c, [gid[ter]], 'warning')
                     if up['h'] - lo['h'] < 1.2:
                         err('arch-low', f"{up.get('name', ter)} crosses {lo.get('name', lg)} only {up['h'] - lo['h']:.2f} m above it: no room for an arch",
                             (px, py), [gid[ter]], 'warning')

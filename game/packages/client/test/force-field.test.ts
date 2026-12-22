@@ -4,7 +4,8 @@
  */
 import { describe, expect, test } from 'vitest';
 import { Mesh, PerspectiveCamera, type Object3D } from 'three';
-import { ARCH, KEYED_EL, MAX_SEATS, NO_INPUT, QUEUE_MAX, createWorld, devRefillRunes, devSpawnEnemy, step } from '@wizard-sim/sim';
+import { ARCH, EL, KEYED_EL, MAX_SEATS, NO_INPUT, QUEUE_MAX, WALL, createWorld, devRefillRunes, devSpawnEnemy, step } from '@wizard-sim/sim';
+import { spendCoat } from '../../sim/src/walls';
 import { demoInput, parseDemo } from '../src/demo';
 import { ForceFields } from '../src/view3d/fx/force-field';
 
@@ -61,6 +62,24 @@ describe('force field', () => {
     w.clock[0] = first;
     f.rewind(w);
     expect(hits().every((h) => h.tick <= first)).toBe(true);
+  });
+
+  test('a spent coat is kept to run off its glass, once, until a rewind', () => {
+    const w = createWorld(7, 1, { room: 'sanctum', dummies: false }), f = new ForceFields(), wl = w.walls;
+    wl.type[0] = WALL.curtain; wl.owner[0] = 0; wl.born[0] = 60;
+    wl.x1[0] = 1; wl.x2[0] = 2; wl.y1[0] = wl.y2[0] = 1;
+    wl.els[EL.cold - 1] = wl.els[EL.shield - 1] = 1;
+    wl.hp[0] = wl.maxHp[0] = 30;
+    const spent = () => (f as unknown as { spent: { length: number } }).spent.length;
+    w.clock[0] = 119; f.afterStep(w);
+    expect(spent()).toBe(0);
+    w.clock[0] = 120; spendCoat(w, 0); f.afterStep(w); f.afterStep(w);
+    expect(spent()).toBe(1);
+    f.update(w, 2.2, () => 0, null);
+    expect(f.group.visible).toBe(true);
+    w.clock[0] = 119; f.rewind(w);
+    expect(spent()).toBe(0);
+    f.dispose();
   });
 
   test('a second ForceFields keeps its own coats and does not re-parent the first one\'s (#158)', () => {

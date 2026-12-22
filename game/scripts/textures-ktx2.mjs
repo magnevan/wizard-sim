@@ -22,6 +22,8 @@ import { encodeToKTX2 } from 'ktx2-encoder';
 const here = dirname(fileURLToPath(import.meta.url));
 const TEX_DIR = join(here, '../content/generated/textures');
 const MANIFEST = join(TEX_DIR, 'ktx2.json');
+/** What the client reads of a picture it can no longer draw (the lawn's mean colour, the paving's joints), written beside the .ktx2s. */
+const STATS = join(TEX_DIR, 'ktx2-stats.json');
 const ENCODER = JSON.parse(readFileSync(join(here, '../node_modules/ktx2-encoder/package.json'), 'utf8')).version;
 
 /** Encoder settings by mode (part of the src stamp: changing one re-encodes everything of that mode). */
@@ -31,31 +33,81 @@ const SETTINGS = {
   uastc: { isUASTC: true, uastcLDRQualityLevel: 2, enableRDO: false, needSupercompression: true },
 };
 
+const STATS_VER = 1;   // bump when greyOut or the sidecar's maths change
 const sha = (b) => createHash('sha1').update(b).digest('hex');
 /** What a texture's .ktx2 is: the PNG's bytes, the .ktx2's own, the mode and the encoder's settings. */
-const stamp = (png, e, ktx = Buffer.alloc(0)) => sha(Buffer.concat([png, ktx, Buffer.from(JSON.stringify([e.mode, !!e.normal, SETTINGS[e.mode], COMMON, ENCODER]))]));
+const stamp = (png, e, ktx = Buffer.alloc(0)) => sha(Buffer.concat([png, ktx, Buffer.from(JSON.stringify([e.mode, !!e.normal, e.grey ?? null, SETTINGS[e.mode], COMMON, ENCODER, STATS_VER]))]));
 
 /** GPU bytes of w x h with a full mip chain (a third more), at bits a pixel. */
 const gpu = (w, h, bits) => Math.round((w * h * bits) / 8 * (4 / 3));
 /** What the GPU holds: the PNG as RGBA8 uncompressed; the KTX2 as BC1 (4 bit, opaque ETC1S), else 8 bit (BC3, BC7, ASTC 4x4). */
 function gpuBits(mode, hasAlpha) { return mode === 'etc1s' && !hasAlpha ? 4 : 8; }
 
+/** Canvas `saturate(s) brightness(b)` on 8-bit sRGB pixels (what kit-render's greyed() drew), in place. */
+function greyOut(data, sat, bright) {
+  const m = [0.213 + 0.787 * sat, 0.715 - 0.715 * sat, 0.072 - 0.072 * sat, 0.213 - 0.213 * sat, 0.715 + 0.285 * sat, 0.072 - 0.072 * sat, 0.213 - 0.213 * sat, 0.715 - 0.715 * sat, 0.072 + 0.928 * sat];
+  const cl = (v) => Math.max(0, Math.min(255, Math.round(v)));
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    data[i] = cl((m[0] * r + m[1] * g + m[2] * b) * bright); data[i + 1] = cl((m[3] * r + m[4] * g + m[5] * b) * bright); data[i + 2] = cl((m[6] * r + m[7] * g + m[8] * b) * bright);
+  }
+}
+const toLin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+/** The picture's mean colour, linear: its 4 x 4 cell means (as meanColour drew it down to 4 x 4 in the client). */
+function meanLinear(d) {
+  const { width: W, height: H, data } = d, acc = [0, 0, 0];
+  for (let cy = 0; cy < 4; cy++) for (let cx = 0; cx < 4; cx++) {
+    const s = [0, 0, 0]; let n = 0;
+    for (let y = Math.floor(cy * H / 4); y < Math.floor((cy + 1) * H / 4); y++) for (let x = Math.floor(cx * W / 4); x < Math.floor((cx + 1) * W / 4); x++) { const i = (y * W + x) * 4; s[0] += data[i]; s[1] += data[i + 1]; s[2] += data[i + 2]; n++; }
+    for (let k = 0; k < 3; k++) acc[k] += toLin(s[k] / n);
+  }
+  return acc.map((v) => +(v / 16).toFixed(5));
+}
+/**
+ * The flags of a coursed paving picture of 7 courses (the dry basin's tile): for each course, where its upright joints
+ * cross it (0 to 1 across the picture), as dips found at both a quarter and three quarters up the course (a crack inside
+ * a flag runs aslant, so it never lines up at both). 8 a course, 2 past the last. Was the client's basinJoints.
+ */
+function basinJoints({ width: W, height: H, data }) {
+  const J = new Array(56).fill(2);
+  const lum = (y) => { const o = Math.round(y) * W * 4, l = new Float32Array(W); for (let x = 0; x < W; x++) l[x] = 0.3 * data[o + x * 4] + 0.59 * data[o + x * 4 + 1] + 0.11 * data[o + x * 4 + 2]; return l; };
+  for (let c = 0; c < 7; c++) {
+    const a = lum(H * (1 - (c + 0.25) / 7)), b = lum(H * (1 - (c + 0.75) / 7));
+    const dip = (l, x) => l[(x + W) % W] < Math.min(l[(x - 9 + W) % W], l[(x + 9) % W]) - 12;
+    const dark = (x) => dip(a, x) && dip(b, x);
+    const found = [];
+    for (let x = 0; x < W; x++) {
+      if (!dark(x) || dark(x - 1)) continue;
+      let e = x; while (e - x < W && dark(e + 1)) e++;
+      const v = (((x + e) / 2) % W) / W;
+      if (!found.some((f) => Math.abs(f - v) < 0.02 || Math.abs(f - v) > 0.98)) found.push(v);
+    }
+    found.sort((p, q) => p - q).slice(0, 8).forEach((v, i) => { J[c * 8 + i] = +v.toFixed(5); });
+  }
+  return J;
+}
+
 const main = async () => {
   const args = process.argv.slice(2), check = args.includes('--check'), report = args.includes('--report');
   const names = args.filter((a) => !a.startsWith('--'));
   const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8'));
   let bad = 0, pngTot = 0, ktxTot = 0, gpuBefore = 0, gpuAfter = 0;
-  const rows = [];
+  const rows = [], stats = {}, onDisk = existsSync(STATS) ? JSON.parse(readFileSync(STATS, 'utf8')) : {};
   for (const [name, e] of Object.entries(manifest)) {
     if (names.length && !names.includes(name)) continue;
     if (!SETTINGS[e.mode]) { console.error(`${name}: unknown mode "${e.mode}" (etc1s | uastc)`); bad++; continue; }
-    const pngFile = join(TEX_DIR, `${name}.png`), ktxFile = join(TEX_DIR, `${name}.ktx2`);
-    if (!existsSync(pngFile)) { console.error(`${name}: ${name}.png is missing`); bad++; continue; }
+    // (an entry with `from` and `grey: [saturate, brightness]` is that texture redrawn greyed, its own .ktx2 and no PNG)
+    const src = e.from ?? name, pngFile = join(TEX_DIR, `${src}.png`), ktxFile = join(TEX_DIR, `${name}.ktx2`);
+    if (!existsSync(pngFile)) { console.error(`${name}: ${src}.png is missing`); bad++; continue; }
     const png = readFileSync(pngFile);
     const decoded = PNG.sync.read(png), { width: w, height: h } = decoded;
+    if (e.stats === 'mean') stats[name] = { mean: meanLinear(decoded) };
+    if (e.stats === 'joints') stats[name] = { joints: basinJoints(decoded) };
+    if (e.grey) greyOut(decoded.data, e.grey[0], e.grey[1]);
     let alpha = false;
     for (let i = 3; i < decoded.data.length; i += 4) if (decoded.data[i] !== 255) { alpha = true; break; }
     if (check) {
+      if (e.stats && JSON.stringify(stats[name]) !== JSON.stringify(onDisk[name])) { console.error(`${name}: ktx2-stats.json is stale or missing its entry (run npm run textures:ktx2 ${name})`); bad++; }
       if (!existsSync(ktxFile)) { console.error(`${name}: no ${name}.ktx2 (run npm run textures:ktx2)`); bad++; }
       else if (e.src !== stamp(png, e, readFileSync(ktxFile))) { console.error(`${name}: ${name}.ktx2 is stale against its PNG or settings (run npm run textures:ktx2 ${name})`); bad++; }
       continue;
@@ -82,6 +134,7 @@ const main = async () => {
     for (const f of readdirSync(TEX_DIR)) if (f.endsWith('.ktx2') && !manifest[f.slice(0, -5)]) { console.error(`${f}: no entry in ktx2.json (add it, or delete the file)`); bad++; }
     if (bad) process.exit(1); console.log('textures-ktx2: every listed texture has a current .ktx2'); return; }
   if (bad) process.exit(1);
+  if (!report) writeFileSync(STATS, `${JSON.stringify(Object.fromEntries(Object.entries({ ...onDisk, ...stats }).filter(([k]) => manifest[k]?.stats)), null, 1)}\n`);
   if (!report) writeFileSync(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`);
   const kb = (n) => `${(n / 1024).toFixed(0)} KB`, mb = (n) => `${(n / 1048576).toFixed(1)} MB`;
   console.log(`\n${'texture'.padEnd(18)}${'mode'.padEnd(7)}${'size'.padEnd(11)}${'PNG'.padStart(9)}${'KTX2'.padStart(9)}${'GPU RGBA8'.padStart(11)}${'GPU packed'.padStart(12)}`);

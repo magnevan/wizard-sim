@@ -43,6 +43,7 @@ const LOW = 1.2;
 const SCENES: Record<string, () => Promise<unknown>> = {
   court: () => import('../world/kit-court.json'),
   practice: () => import('../world/kit-practice.json'),
+  drum: () => import('../world/kit-practice.json'), // the practice ground with the drum on it (content's DERIVED_ROOMS)
   infirmary: () => import('../world/kit-infirmary.json'),
   buildings: () => import('../world/kit-buildings.json'),
   opening: () => import('../world/kit-opening.json'),

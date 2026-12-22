@@ -704,7 +704,7 @@
           "tris": 6220
         },
         "props": {
-          "walked": 640,
+          "walked": 790,
           "updated": 70,
           "calls": 50,
           "tris": 243300
@@ -983,7 +983,7 @@
           "tris": 4050
         },
         "props": {
-          "walked": 580,
+          "walked": 720,
           "updated": 70,
           "calls": 40,
           "tris": 115260
@@ -1413,6 +1413,8 @@
       "date": "2026-12-22",
       "why": "the start court is open and dressed: lawns with flower beds, five props, a landmark statue, banners and pots in view at once, and railings round its lawns; its south ranges are gone, so buildings fall by more",
       "raised": [
+        "opening/main gate byCategory.props.walked: 640 -> 790 (count 654)",
+        "opening/drill yard byCategory.props.walked: 580 -> 720 (count 599)",
         "district/start court byCategory.walls.tris: 21980 -> 42330 (count 35273)",
         "district/court byCategory.walls.tris: 27140 -> 38030 (count 31687)",
         "opening/start court calls: 320 -> 400 (count 328)",

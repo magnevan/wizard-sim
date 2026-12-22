@@ -84,7 +84,7 @@ export function story(log: string[], since: number): (w: World) => void {
   let was = -1, said = '', throws = 0, taps = 0;
   const names = Object.fromEntries(Object.entries(BOUT_PHASE).map(([k, v]) => [v, k]));
   return (x) => {
-    const t = ((x.clock[0] - since) / 60).toFixed(1), st = x.bout!.state, p = st[BS.phase], key = captionNow(x)?.key ?? '';
+    const t = ((x.clock[0] - since) / 60).toFixed(1), st = x.bout!.state, p = st[BS.phase], key = captionNow(x, [0, 1, 2, 3])?.key ?? '';
     if (p !== was) log.push(`${t} ${st[BS.show] ? 'show ' : ''}${names[p]}${p === BOUT_PHASE.raise ? ` at ${st[BS.target]}` : ''}`);
     if (key && key !== said) log.push(`${t}   "${key}"`);
     if (st[BS.throws] > throws || st[BS.taps] > taps) log.push(`${t}   throws ${st[BS.throws]} taps ${st[BS.taps]}`);

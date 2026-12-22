@@ -15,7 +15,7 @@ function through(w: World, bots: LineBot[], seconds = 120) {
   const t0 = w.clock[0], first: Record<number, number> = {}, said: string[] = [];
   const ok = playLine(w, bots, loose, seconds, (x) => {
     first[bp(x)] ??= (x.clock[0] - t0) / 60;
-    const key = captionNow(x)?.key;
+    const key = captionNow(x, [0, 1, 2, 3])?.key;
     if (key && said.at(-1) !== key) said.push(key);
   });
   return { ok, s: (w.clock[0] - t0) / 60, first, said };
@@ -48,10 +48,10 @@ describe('the show', () => {
       for (let k = 0; k < 3; k++) step(w, inputs({ 0: { moveX: k & 1 ? 1 : -1 } }));
       expect([at, st(w)[BS.show]]).toEqual([at, 0]);
       expect(bp(w)).toBe(BOUT_PHASE.back);
-      expect(captionNow(w)?.key).toBe('gateLine');
+      expect(captionNow(w, [0, 1, 2, 3])?.key).toBe('gateLine');
       // she says it from well inside the view, the old soldier off the ground in front of the line
       playLine(w, [], () => false, 2.4);
-      expect(captionNow(w)?.key).toBe('gateLine');
+      expect(captionNow(w, [0, 1, 2, 3])?.key).toBe('gateLine');
       expect(Math.hypot(her(w)[0] - lx, her(w)[1] - ly)).toBeCloseTo(LINE.tellAt, 1);
       expect(w.bout!.at[0] - lx).toBeGreaterThan(LINE.half + LINE.side);
     }
@@ -63,7 +63,7 @@ describe('the sergeant playing the goblin', () => {
     const { w, bots } = lineRoom(['bars']);
     const why = { over: false };
     let raisedAt = -1;
-    playLine(w, bots, is(BOUT_PHASE.raise), 20, (x) => { if (captionNow(x)?.key === 'gateLine') why.over = true; else if (why.over && raisedAt < 0) raisedAt = x.clock[0]; });
+    playLine(w, bots, is(BOUT_PHASE.raise), 20, (x) => { if (captionNow(x, [0, 1, 2, 3])?.key === 'gateLine') why.over = true; else if (why.over && raisedAt < 0) raisedAt = x.clock[0]; });
     expect(raisedAt).toBeGreaterThan(0); // the line had come and gone
     const { ok, s, said } = through(w, bots, 40);
     expect(ok).toBe(true);
@@ -139,7 +139,7 @@ describe('the sergeant playing the goblin', () => {
     step(w, inputs({ 1: { moveX: 1 } }));
     expect([bp(w), st(w)[BS.target], st(w)[BS.t], st(w)[BS.dur]]).toEqual([BOUT_PHASE.raise, 1, 0, T(LINE.raiseLong)]);
     step(w, inputs({ 1: { moveX: 1 } }));
-    expect(captionNow(w)?.key).toBe('whenFalls');
+    expect(captionNow(w, [0, 1, 2, 3])?.key).toBe('whenFalls');
   });
 
   it('walking off as the maul falls saves nobody', () => {

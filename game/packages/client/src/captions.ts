@@ -1,54 +1,139 @@
 /**
- * The spoken line on screen (sim talk.ts says which): the speaker's name over the words, near the top of the view, for
- * every player near enough to hear it (talk.ts hears). Its look follows the painted HUD (hud-style.ts). It takes no input.
+ * What people in the opening say (sim talk.ts says which line): a box over the head of whoever says it, their name over
+ * the words, with a tail to them (speech-place.ts), or at the screen's edge with an arrow to them while they are off it. A
+ * far-off sound told in words has nobody to stand over, so it is a line at the top. Their look follows the painted HUD
+ * (hud-style.ts). They take no input.
  */
-import { captionNow, hears, type World } from '@wizard-sim/sim';
+import { MAX_SEATS, captionNow, lineWho, soundNow, speakerAt, speakerBody, speakingFor, type Line, type SpeakerKey, type World } from '@wizard-sim/sim';
+import { placeSpeech, type Rect, type Side } from './speech-place';
 
 const CSS = `
-.cap-line { position: absolute; left: 50%; top: 1.85vh; transform: translateX(-50%); z-index: 4; pointer-events: none; user-select: none;
-  width: max-content; max-width: min(65vh, 90%); padding: .4em 1.1em .5em; text-align: center; border-radius: .5em;
-  background: #1a0d18b3; border: .09em solid #c98b3c; box-shadow: 0 .15em .6em #000a, inset 0 0 0 .09em #3a2418;
-  text-wrap: balance; font: 400 clamp(13px, 1.85vh, 26px)/1.35 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; color: #f3e6cc; text-shadow: 0 1px 2px #000;
-  opacity: 0; transition: opacity .15s; }
-.cap-line.on { opacity: 1; }
-.cap-line b { display: block; font-size: .72em; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: #ffe2a0; }
+.speech { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; user-select: none; opacity: 0; transition: opacity .15s;
+  width: max-content; padding: .4em .95em .5em; text-align: center; border-radius: .5em; text-wrap: balance;
+  background: #1a0d18; border: .09em solid #c98b3c; box-shadow: 0 .15em .6em #000a, inset 0 0 0 .09em #3a2418;
+  font: 400 clamp(15px, 1.95vh, 28px)/1.3 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; color: #f3e6cc; text-shadow: 0 1px 2px #000; }
+.speech.on { opacity: 1; }
+.speech b { display: block; font-size: .84em; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #ffe2a0; }
+.speech-sound { left: 50%; top: 1.85vh; transform: translateX(-50%); max-width: min(34em, 90%); background: #1a0d18b3; }
+.speech-say { max-width: min(23em, 60%); will-change: transform; }
+.speech-say svg { position: absolute; left: 0; top: 0; width: 1.5em; height: 1.5em; margin: -.75em 0 0 -.75em; overflow: visible; }
+.speech-say.far svg { width: 3.8em; height: 3.8em; margin: -1.9em 0 0 -1.9em; }
+.speech-say:not(.far) .arrow, .speech-say.far .tail { display: none; }
 `;
+/** The tail: a point 10 px past the rim (in its own 24 px square, the rim through the middle), its base inside the box so that the rim is broken there. And the edge's arrow, long and narrow so its way is plain, all of it outside the box. */
+const TAIL = '<svg viewBox="-12 -12 24 24"><g class="tail"><path d="M-2.4 -8 L10 0 L-2.4 8 Z" fill="#1a0d18"/><path d="M0 -7.4 L10 0 L0 7.4" fill="none" stroke="#c98b3c" stroke-width="1.5" stroke-linejoin="round"/></g>'
+  + '<path class="arrow" d="M1.5 -5.5 L17 0 L1.5 5.5 L4.5 0 Z" fill="#e0a044" stroke="#1a0d18" stroke-width="2" stroke-linejoin="round" paint-order="stroke"/></svg>';
+/** How far the tail, and the edge's arrow, reach out of the box with the air past them, in ems. */
+const TAIL_EM = 0.8, ARROW_EM = 2.8;
+/** How high (u) over where they stand a speaker's head ends. */
+export const HEAD = 2.8;
+const HEADS: Partial<Record<SpeakerKey, number>> = { sergeant: 3.3, gateSergeant: 3.3 };
+/** A wizard's hat's tip (u). */
+const HAT = 3.1;
+/** Per s: how fast the box moves over when it changes side. */
+const EASE = 16;
+
+/** What the captions need of the view. */
+export interface CaptionView {
+  /** The part of the screen the HUD leaves free (CSS px), and a prompt on it that must stay clear. */
+  view: Rect; prompt?: Rect;
+  /** Where body i is drawn (sim u). */
+  at: (i: number) => readonly [number, number];
+  /** The screen point `h` u over a sim point; one behind the camera comes out on its own side of the view. */
+  toScreen: (x: number, y: number, h: number) => { x: number; y: number };
+  now: number;
+}
 
 export class Captions {
-  private readonly root = document.createElement('div');
-  private readonly who = document.createElement('b');
-  private readonly words = document.createElement('span');
-  private shown = '';
+  private readonly say = new Box('speech speech-say');
+  private readonly sound = new Box('speech speech-sound');
+  private readonly tail: SVGElement;
+  private side?: Side;
+  /** From the speaker's head to the box, as drawn last. */
+  private off = { x: 0, y: 0 };
+  private last = 0;
+  private everyone: number[] = [];
 
   /** `host`: the element the 3D view lives in (it must be positioned). */
   constructor(host: HTMLElement) {
     const style = document.createElement('style');
     style.textContent = CSS;
     document.head.append(style);
-    this.root.className = 'cap-line';
-    this.root.append(this.who, this.words);
-    host.append(this.root);
+    this.say.root.insertAdjacentHTML('beforeend', TAIL);
+    this.tail = this.say.root.querySelector('svg')!;
+    host.append(this.say.root, this.sound.root);
   }
 
-  /** One frame, for the player in `seat` (below 0: a watcher, who hears all): writes only when the line changes. */
-  update(w: World, seat: number): void {
-    const now = captionNow(w), line = now && (seat < 0 || hears(w, seat, now.key)) ? now : undefined, key = line?.key ?? '';
-    if (key === this.shown) return;
+  /** The view has another size: the boxes are measured anew. */
+  resize(): void { this.say.stale(); this.sound.stale(); }
+
+  /** One frame, for the player in `seat` (below 0: a watcher, who hears what any wizard does). */
+  update(w: World, seat: number, v: CaptionView): void {
+    if (!w.talk) { this.say.show(undefined); this.sound.show(undefined); return; }
+    this.sound.show(soundNow(w));
+    let seats = this.everyone;
+    seats.length = 0;
+    if (seat >= 0) seats.push(seat); else for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) seats.push(i);
+    const line = captionNow(w, seats), by = line?.by, fresh = this.say.show(line);
+    if (!by) return; // an ending line keeps its place as it fades
+    const body = speakerBody(w, by), spot = body >= 0 ? v.at(body) : speakerAt(w, by, Math.max(0, speakingFor(w, by)));
+    if (!spot) return;
+    const head = v.toScreen(spot[0], spot[1], HEADS[by] ?? HEAD), feet = v.toScreen(spot[0], spot[1], 0), keep: Rect[] = v.prompt ? [v.prompt] : [];
+    if (seat >= 0 && w.seats.active[seat]) {
+      const [x, y] = v.at(seat), top = v.toScreen(x, y, HAT), foot = v.toScreen(x, y, 0), half = (foot.y - top.y) * 0.3;
+      keep.push({ x0: top.x - half, y0: top.y, x1: top.x + half, y1: foot.y });
+    }
+    const { w: bw, h: bh, em } = this.say, p = placeSpeech({ w: bw, h: bh, tail: em * TAIL_EM, arrow: em * ARROW_EM, view: v.view, head, feet, keep, last: fresh ? undefined : this.side });
+    const dt = Math.min(0.1, Math.max(0, v.now - this.last)), k = fresh || p.side === 'edge' || this.side === 'edge' ? 1 : 1 - Math.exp(-dt * EASE);
+    if (fresh || p.side !== this.side) this.say.root.classList.toggle('far', p.side === 'edge');
+    this.last = v.now; this.side = p.side;
+    this.off.x += (p.x - head.x - this.off.x) * k; this.off.y += (p.y - head.y - this.off.y) * k;
+    this.say.root.style.transform = `translate(${(head.x + this.off.x).toFixed(1)}px, ${(head.y + this.off.y).toFixed(1)}px)`;
+    // (measured from inside the rim)
+    this.tail.style.transform = `translate(${(p.tail.x - p.x - this.say.rim).toFixed(1)}px, ${(p.tail.y - p.y - this.say.rim).toFixed(1)}px) rotate(${p.tail.angle.toFixed(3)}rad)`;
+  }
+}
+
+/** A name over some words. Writes only when the line changes, and knows its size. */
+class Box {
+  readonly root = document.createElement('div');
+  private readonly who = document.createElement('b');
+  private readonly words = document.createElement('span');
+  private shown = '';
+  private old = false;
+  w = 0; h = 0; em = 16; rim = 1;
+
+  constructor(cls: string) {
+    this.root.className = cls;
+    this.root.append(this.who, this.words);
+  }
+
+  stale(): void { this.old = true; }
+
+  /** Shows a line, or fades the last one out with its words; true when it has just come up. */
+  show(line: Line | undefined): boolean {
+    const key = line?.key ?? '', fresh = key !== this.shown;
+    if (!fresh && !(this.old && key)) return false;
     this.shown = key;
     this.root.classList.toggle('on', !!line);
-    if (!line) return; // an ending line keeps its words as it fades
-    this.who.textContent = line.who; this.words.textContent = line.text;
+    if (!line) return false;
+    this.who.textContent = lineWho(line); this.words.textContent = line.text;
     this.fit();
+    this.old = false;
+    return fresh;
   }
 
   /** Shrinks the box to its words: balanced rows leave it as wide as its limit otherwise. */
   private fit(): void {
-    this.root.style.width = '';
+    const css = this.root.style;
+    css.width = '';
     const range = document.createRange();
     range.selectNodeContents(this.words);
     const rows = [...range.getClientRects()];
     range.selectNodeContents(this.who);
     rows.push(...range.getClientRects());
-    if (rows.length) this.root.style.width = `${Math.ceil(Math.max(...rows.map((r) => r.width))) + 1}px`;
+    if (rows.length) css.width = `${Math.ceil(Math.max(...rows.map((r) => r.width))) + 1}px`;
+    this.w = this.root.offsetWidth; this.h = this.root.offsetHeight; this.rim = this.root.clientLeft;
+    this.em = parseFloat(getComputedStyle(this.root).fontSize) || 16;
   }
 }

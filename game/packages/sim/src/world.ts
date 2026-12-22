@@ -686,7 +686,7 @@ export function unlock(w: World, id: number, max: number): void {
   if (w.party && id >= 1 && id <= KEYED_EL) w.party.pools[id - 1] = Math.max(w.party.pools[id - 1], max);
 }
 
-/** The opening's captions (talk.ts): the line on screen, those waiting, and when each was last asked for. */
+/** The opening's spoken lines (talk.ts): per place the one being said and those waiting, and when each was last asked for. */
 export interface Talk { state: Int32Array; queue: Int32Array; by: Int32Array; told: Int32Array }
 
 /** The teaching court's bench (teaching.ts): its phase, what each seat has done there, and where it began. */

@@ -46,7 +46,7 @@ export {
   INF, INFIRMARY_CHECKPOINTS, atInfirmary, infirmaryScenePrefix, infirmaryWell, lineLit, vineGroups, vineLevels, vineSceneId, wellFree, wellKnot,
 } from './infirmary';
 export { TENTS, stationOn, stationAt } from './tents';
-export { CARE, PATIENT, PT, isPatient, isSinking, patientOf, patientsHere, ringPromptOn, savedPatients } from './patients';
+export { CARE, PATIENT, PT, isPatient, isSinking, nurseSpot, patientOf, patientsHere, ringPromptOn, savedPatients } from './patients';
 export { OLD, PATIENTS, type Patient } from './patients-roster';
 export { WAY, WAYSIDE, wayfarerOf, setOff, wellSince, type Wayfarer } from './wayside';
 export { wizardsUp } from './rally';
@@ -67,4 +67,5 @@ export * from './line-bout';
 export * from './yard-gate';
 export * from './lines';
 export * from './talk';
+export * from './speakers';
 export * from './teaching';

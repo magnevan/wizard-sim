@@ -19,7 +19,7 @@
 import { ARCH } from './archetypes';
 import type { Blow } from './blows';
 import {
-  BOUT, BOUT_PHASE, BOUT_SEAT, BS, boutCounts, dodged, faceTo, glance, go, layBout, markHops, meet, steady,
+  BOUT, BOUT_PHASE, BOUT_SEAT, BS, boutCounts, dodged, faceHer, glance, go, layBout, markHops, meet, steady,
 } from './bout';
 import { T } from './config';
 import { DID, DRUM_PHASE, DS, breakLoose, drumAt } from './drum';
@@ -176,7 +176,7 @@ function barring(w: World, gx: number, gy: number): { who: number; d: number } {
 function stepTo(w: World, x: number, y: number, speed: number): boolean {
   const b = w.bodies, her = w.bout!.state[BS.her], dx = x - b.x[her], dy = y - b.y[her], d = len(dx, dy), step = speed / 60;
   if (d <= step) { b.x[her] = x; b.y[her] = y; return true; }
-  faceTo(w, x, y);
+  faceHer(w, x, y);
   b.x[her] += (dx / d) * step; b.y[her] += (dy / d) * step;
   return false;
 }
@@ -297,7 +297,7 @@ export function tickLine(w: World): void {
   switch (st[BS.phase]) {
     case BOUT_PHASE.back:
       if (st[BS.brief] > T(LINE.tellEnd)) { // she says why from near enough to be seen, facing the line
-        if (stepTo(w, ...upPath(w, LINE.tellAt), LINE.back)) faceTo(w, ...lineAt(w));
+        if (stepTo(w, ...upPath(w, LINE.tellAt), LINE.back)) faceHer(w, ...lineAt(w));
         break;
       }
       if (stepTo(w, ...startAt(w), LINE.back)) go(w, BOUT_PHASE.wait, show ? BRAM_AT.rest : LINE.ready);
@@ -305,7 +305,7 @@ export function tickLine(w: World): void {
       break;
     case BOUT_PHASE.wait: {
       const [lx, ly] = lineAt(w);
-      faceTo(w, lx, ly);
+      faceHer(w, lx, ly);
       if (late) loosen(w);
       else if (won) go(w, BOUT_PHASE.kneel, LINE.sit);
       else if (over && (show ? st[BS.bram] === BRAM.stand : busy && !st[BS.brief] && (ready || timeUp(st)))) {

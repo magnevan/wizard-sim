@@ -1,6 +1,6 @@
 // The campaign save: forward only, only for campaign chapters, and a checkpoint (never a snapshot).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createWorld, partyOf } from '@wizard-sim/sim';
+import { ROUTE, createWorld, partyOf } from '@wizard-sim/sim';
 import { SaveWatch, loadSave, progressOf, writeSave } from '../src/saves';
 import { scenarioById } from '../src/scenarios';
 
@@ -23,6 +23,14 @@ describe('the campaign save', () => {
     expect(writeSave(opening, 'start')).toBe(false);
     expect(loadSave()?.checkpoint).toBe('infirmary-free');
     expect(progressOf('opening', 'infirmary-lit')).toBeGreaterThan(progressOf('opening', 'infirmary-free'));
+  });
+
+  it('a save from when the route gave more Sigil and Life continues with what it gives now', () => {
+    writeSave(opening, 'battery', { v: 1, pools: { sigil: 3, life: 2, fire: 2 } });
+    expect(loadSave()?.party?.pools).toEqual({ sigil: ROUTE.sigil, life: ROUTE.life, fire: 2 });
+    store.clear();
+    writeSave(opening, 'battery', { v: 1, pools: { sigil: 3, life: 4 }, sigilFull: true });
+    expect(loadSave()?.party?.pools).toEqual({ sigil: 3, life: 4 });
   });
 
   it('saves campaign chapters only', () => {

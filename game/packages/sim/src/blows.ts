@@ -3,13 +3,13 @@
  */
 import { ARMS, DISRUPT, PERKS, SHAPES, STRUCT } from './config';
 import { EL, blowKey } from './elements';
-import { inCone, len } from './geom';
+import { angleDiff, inCone, len } from './geom';
 import { HIT_KIND, addKnock, setHitKind, slabBlock, softenBlow } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { RES, taken } from './guards';
 import { disruptSeat } from './held';
-import { disruptShare } from './walls';
-import { MAX_SEATS, PU, alive, hopSafe, shapes, stackOf, type World } from './world';
+import { clipRay, disruptShare } from './walls';
+import { EV, MAX_SEATS, PU, alive, hopSafe, shapes, stackOf, type World } from './world';
 import { hit, hitEvent, hitOpts, type Payload, weaponPayload } from './payload';
 
 /** One blow of a weapon, or of the bare staff (p null). */
@@ -32,6 +32,8 @@ export interface Blow {
    * hit. The move event goes out with the first slice (from 0) only.
    */
   arc?: readonly [number, number];
+  /** A swung blade: how far to each side it passes (turns, ARMS.swingHalf). */
+  swing?: number;
   /** A plain blade's Heavy: a mode can ask for one (mode.ts struck: the drum's brass). */
   heavy?: boolean;
 }
@@ -43,23 +45,31 @@ const NUDGE = 3;
  * A weapon blow: everything in the cone takes a physical hit (damage and knockback) plus the
  * weapon's elements, so a weapon whose element deals no damage (the trident's Water) still lands.
  * The hands heal instead: their payload is a heal, with no physical hit. Emits the move event the
- * view draws as the weapon thrusting or spinning (no burst event: it would read as a nova).
+ * view draws as the weapon thrusting or spinning (no burst event: it would read as a nova). Returns how many bodies it met.
  */
-export function weaponBlow(w: World, src: number, face: number, o: Blow): void {
+export function weaponBlow(w: World, src: number, face: number, o: Blow): number {
+  let met = 0;
   const b = w.bodies, x = o.ox ?? b.x[src], y = o.oy ?? b.y[src], dx = cosTurns(face), dy = sinTurns(face), full = o.half >= 0.5, tick = w.clock[0];
   const heal = !!o.p?.heal, glass = 1 + PERKS.glassDmg * stackOf(w, src, PU.glass), strikes = !heal && o.dmg > 0;
   const physical = (i: number) => o.dmg * o.scale * glass * taken(w, i, RES.physical);
   setHitKind(HIT_KIND.melee);
+  const passed = o.swing ? passedOver(w, src, x, y, face, o, o.swing) : -1;
   for (let i = 0; i < b.kind.length; i++) {
     if (!alive(w, i) || i === src) continue;
     const reach = o.reach + (w.mode.slack?.(w, i, o) ?? 0);
-    if (!(o.arc ? inArc(x, y, face, o.arc, reach, b.x[i], b.y[i], b.r[i]) : inCone(x, y, face, o.half, reach, b.x[i], b.y[i], b.r[i]))) continue;
+    if (i !== passed && !(o.arc ? inArc(x, y, face, o.arc, reach, b.x[i], b.y[i], b.r[i]) : inCone(x, y, face, o.half, reach, b.x[i], b.y[i], b.r[i]))) continue;
     if (hopSafe(w, i)) continue;
     // a full-circle sweep pushes outward from you, not along your facing
     const ox = b.x[i] - x, oy = b.y[i] - y, ol = len(ox, oy) || 1, ux = full ? ox / ol : dx, uy = full ? oy / ol : dy;
     // the mode's say in what a blow meets (the drum's brass and straw, a friend who is only nudged)
     const say = w.mode.struck?.(w, src, i, o);
-    if (say) { if (say === 'nudge') addKnock(w, i, ux, uy, Math.min(o.knock, NUDGE)); continue; }
+    met++;
+    if (say) {
+      if (say === 'took') continue;
+      if (say === 'nudge') addKnock(w, i, ux, uy, Math.min(o.knock, NUDGE));
+      w.events.push({ tick, kind: 'note', ev: EV.knock, who: i, src, x: b.x[i], y: b.y[i], look: o.look });
+      continue;
+    }
     // stone armour meets the elements and the physical damage as one blow, so it wears one slab (STRUCT.slabs)
     const blow: { dmg: number; met: boolean; stopped?: boolean } = { dmg: strikes ? physical(i) : 0, met: false };
     let dealt = o.p ? hit(w, i, o.p, { ...hitOpts(o.p, src, o.scale * ARMS.blowPayload, ux, uy), blow }, false) : 0;
@@ -79,7 +89,32 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): void {
     if (!heal && !blow.stopped) addKnock(w, i, ux, uy, o.knock);
     hitEvent(w, i, dealt, o.look, src);
   }
-  if (!o.arc || o.arc[0] === 0) w.events.push({ tick, kind: 'move', who: src, x, y, x2: x + dx * o.reach, y2: y + dy * o.reach, text: o.move, look: o.look, amount: o.reach });
+  if (!o.arc || o.arc[0] === 0) w.events.push({ tick, kind: 'move', who: src, x, y, x2: x + dx * o.reach, y2: y + dy * o.reach, text: o.move, look: o.look, amount: o.reach, ...(o.arc ? (nobodyNear(w, src, x, y, o.reach) ? { met: 0 } : {}) : { met }) });
+  return met;
+}
+
+/** The enemy nearest the aim that a swung blade passes over, when its cone holds no enemy; else -1. why: design/2026-12-22-a-swing-hits-what-it-passes */
+function passedOver(w: World, src: number, x: number, y: number, face: number, o: Blow, swing: number): number {
+  const b = w.bodies;
+  let best = -1, off = Infinity;
+  for (let i = 0; i < b.kind.length; i++) {
+    if (!alive(w, i) || i === src || b.team[i] === b.team[src] || hopSafe(w, i)) continue;
+    if (inCone(x, y, face, o.half, o.reach, b.x[i], b.y[i], b.r[i])) return -1;
+    if (!inCone(x, y, face, swing, o.reach + ARMS.swingSlack, b.x[i], b.y[i], b.r[i])) continue;
+    // what you didn't aim at isn't hit through a wall (what you did aim at is, as ever)
+    const dx = b.x[i] - x, dy = b.y[i] - y, d = len(dx, dy), gap = d - b.r[i];
+    if (gap > 0 && clipRay(w, x, y, dx / d, dy / d, gap)[0] < gap - 1e-6) continue;
+    const a = Math.abs(angleDiff(atan2Turns(b.y[i] - y, b.x[i] - x), face));
+    if (a < off) { best = i; off = a; }
+  }
+  return best;
+}
+
+/** A timed Sweep's move goes out as its spin starts: is there nobody in its circle to meet? */
+function nobodyNear(w: World, src: number, x: number, y: number, reach: number): boolean {
+  const b = w.bodies;
+  for (let i = 0; i < b.kind.length; i++) if (i !== src && alive(w, i) && len(b.x[i] - x, b.y[i] - y) <= reach + b.r[i]) return false;
+  return true;
 }
 
 /** Is a body within `reach` of (ox, oy), its centre's bearing [arc[0], arc[1]) turns behind `face`? */
@@ -93,14 +128,15 @@ function inArc(ox: number, oy: number, face: number, arc: readonly [number, numb
 /**
  * A blow with seat i's conjured weapon (the staff's if it holds none), with that weapon's numbers
  * (ARMS.blow*): a Strike with half undefined, a Sweep with half 0.5. `scale` multiplies the power,
- * `reach` the reach, `knock` the knockback. Spends nothing (hands.ts does).
+ * `reach` the reach, `knock` the knockback. Spends nothing (hands.ts does). Returns how many bodies it met.
  */
-export function heldBlow(w: World, i: number, face: number, move: string, o: { half?: number; scale?: number; reach?: number; knock?: number; arc?: readonly [number, number]; heavy?: boolean } = {}): void {
+export function heldBlow(w: World, i: number, face: number, move: string, o: { half?: number; scale?: number; reach?: number; knock?: number; arc?: readonly [number, number]; heavy?: boolean } = {}): number {
   const s = w.seats, el = s.weapon[i] && s.weaponUses[i] > 0 ? s.weapon[i] : 0, n = blowOf(el ? blowKey(el) : 'staff');
   const p = el ? weaponPayload(s.weaponEls, i) : null;
-  weaponBlow(w, i, face, {
+  return weaponBlow(w, i, face, {
     half: o.half ?? n.half, reach: n.reach * (o.reach ?? 1), dmg: n.dmg, knock: n.knock * (o.knock ?? 1),
     scale: o.scale ?? 1, look: el, p, move, arc: o.arc, heavy: o.heavy,
+    swing: el && o.half === undefined ? ARMS.swingHalf[blowKey(el)] : undefined,
   });
 }
 

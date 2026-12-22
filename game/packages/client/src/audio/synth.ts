@@ -422,28 +422,16 @@ const MAKERS: Record<string, (r: Rand) => Float32Array> = {
   'y-zap-1': (r) => normal(shape(mix(crackle(0.2, r, 700, 3800), tone(0.2, (t) => 1800 * Math.exp(-t * 4), (t) => 0.5 * Math.exp(-t * 5), saw)), 0.001, 2.2)),
   'y-zap-2': (r) => normal(shape(mix(crackle(0.28, r, 460, 2800), tone(0.28, (t) => 1100 + 900 * Math.sin(t * 40), (t) => 0.4 * Math.exp(-t * 4), saw)), 0.001, 2.4)),
   'y-zap-3': (r) => normal(shape(crackle(0.15, r, 1100, 5200), 0.001, 1.8)),
-  /** Arcane's voice: detuned saws through a slowly turning filter (loop). */
+  /** Detuned saws through a slowly turning filter (loop): under Sigil's shimmer. */
   'y-arcane': () => {
     const s = 2;
     const a = tone(s, () => 147, () => 0.34, saw), b = tone(s, () => 148.5, () => 0.34, saw), c = tone(s, () => 221, () => 0.2, saw);
     return normal(makeLoop(sweep(mix(a, b, c), (t) => 800 + 500 * Math.sin(t * TAU * 2), 3), Math.floor(SR * 0.35)), 0.8);
   },
-  /** Arcane's strike: a falling, ringing "pew" with a phasey edge. */
-  'y-arcane-hit': () => normal(mix(
-    tone(0.38, (t) => 880 * Math.exp(-t * 2.2), (t) => hit(t) * Math.exp(-t * 7), saw),
-    tone(0.38, (t) => 890 * Math.exp(-t * 2.3), (t) => 0.8 * hit(t) * Math.exp(-t * 7)),
-    tone(0.38, () => 1320, (t) => 0.3 * hit(t) * Math.exp(-t * 11)),
-  )),
   /** Shimmer: high, close partials that beat against each other (loop). Cold's frost and the Life glow. */
   'y-shimmer': (r) => {
     const s = 2, parts = [2093, 2637, 3136, 3951, 4699].map((f) => tone(s, () => f * (1 + (r() - 0.5) * 0.004), (t) => 0.2 * (0.6 + 0.4 * Math.sin(t * TAU * (2 + Math.floor(r() * 3))))));
     return normal(makeLoop(mix(...parts), Math.floor(SR * 0.4)), 0.7);
-  },
-  /** Life's warm chord, soft and open (loop). */
-  'y-life': () => {
-    const s = 2.4, notes = [261.6, 329.6, 392, 523.3];
-    const parts = notes.map((f, i) => tone(s, () => f, (t) => 0.22 * (0.8 + 0.2 * Math.sin(t * TAU * (i + 2)))));
-    return normal(makeLoop(mix(...parts), Math.floor(SR * 0.5)), 0.7);
   },
   /** Sigil's rune tone: a glassy bell with a slow beat. */
   'y-sigil': () => bell(1.3, 660, [[1, 1, 3.5], [2.01, 0.6, 5], [3.02, 0.35, 8], [4.2, 0.2, 12]]),
@@ -519,4 +507,4 @@ export function renderSynth(id: string): Float32Array | null {
 }
 
 /** Which clips are seamless loops (their ends join). */
-export const SYNTH_LOOPS: ReadonlySet<string> = new Set(['y-pulse-flow', 'y-canopy-flow', 'y-grace-flow', 'y-plasma-core', 'y-plasma-edge', 'y-life-breath', 'y-life-veil', 'y-flow', 'y-buzz', 'y-arcane', 'y-shimmer', 'y-life', 'y-shield', 'y-steam', 'y-frost-wind', 'y-frost-crackle', 'y-arc-current', 'y-arc-sparks']);
+export const SYNTH_LOOPS: ReadonlySet<string> = new Set(['y-pulse-flow', 'y-canopy-flow', 'y-grace-flow', 'y-plasma-core', 'y-plasma-edge', 'y-life-breath', 'y-life-veil', 'y-flow', 'y-buzz', 'y-arcane', 'y-shimmer', 'y-shield', 'y-steam', 'y-frost-wind', 'y-frost-crackle', 'y-arc-current', 'y-arc-sparks']);

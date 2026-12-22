@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BATTERY, BODY, TEAM, BSTEP, BTN, CAMPAIGN, EL, KIND, MAX_SEATS, NO_INPUT, ROOMS, ROUTE, RUNES, WALL, bindMax, createTerrain, createWorld, markerOf, runeMax, specOf, step, terrainNear,
+  BATTERY, BODY, TEAM, BSTEP, BTN, CAMPAIGN, CASTING, EL, KIND, MAX_SEATS, NO_INPUT, ROOMS, ROUTE, RUNES, WALL, bindMax, createTerrain, createWorld, markerOf, runeMax, specOf, step, terrainNear,
   wellDry, yardSteps, type RoomDef,
 } from '../src';
 import { siteOf } from '../src/battery';
@@ -78,7 +78,7 @@ describe('the opening, one world of places (tools/kit/compose.py)', () => {
     expect(pools('yard')).toEqual([0, 0, 0, ROUTE.sigil]);
     expect(pools('battery')).toEqual([ROUTE.life, 0, 0, ROUTE.sigil]);
     expect(pools('battery-repair')).toEqual([ROUTE.life, ROUTE.fire, 0, ROUTE.sigil]);
-    expect(pools('freeplay')).toEqual([RUNES.max.life, RUNES.max.fire, RUNES.max.cold, ROUTE.sigil]);
+    expect(pools('freeplay')).toEqual([RUNES.max.life, RUNES.max.fire, RUNES.max.cold, CASTING.bindings]);
   });
 
   it('is a world like any other', () => {

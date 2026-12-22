@@ -590,6 +590,7 @@ describe('the director', () => {
   test.each([
     ['arcane,arcane/ringheld', 'full:y-full-arcane'],
     ['earth,earth/force', 'full:y-full-rock'],
+    ['earth,fire/force', 'full:y-full-rock'],
     ['earth,life/force', 'full:y-full-life'],
   ])('a full charge sounds once, after the rise and before the release: %s', (spell, full) => {
     const d = new SoundDirector(new FakeSink()), w = createWorld(7, 1, { room: 'sanctum' });

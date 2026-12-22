@@ -219,7 +219,7 @@ export function composeCharge(lead: ElementName): Plan {
 }
 
 /** A held charge is full now: `lead` picks its voice (the heal-stone's, the Rock's, else Arcane's). */
-export function composeChargeFull(lead: ElementName | null): Plan {
+export function composeChargeFull(lead: 'arcane' | 'earth' | 'life'): Plan {
   const clip = lead === 'life' ? 'y-full-life' : lead === 'earth' ? 'y-full-rock' : 'y-full-arcane';
   return { name: `full:${clip}`, layers: [{ clip, gain: 0.8, rate: 1, at: 0, attack: 0.003, hold: 0, release: 0.12 }], wet: 0 };
 }

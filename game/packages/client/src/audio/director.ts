@@ -115,6 +115,9 @@ export function spellSoundOf(spec: SpellSpec): SpellSound {
   return { els, shape: shapeOf(spec.shape), lead: elOf(spec.look) ?? undefined, form: spec.shape };
 }
 
+/** The spell a seat holds: its sound, a signature that restarts its loop, and the ticks it takes to charge full. */
+interface Held { key: number; snd: SpellSound; sig: string; full: number }
+
 export class SoundDirector {
   readonly limiter = new Limiter();
   private loops = new LoopTable<Want>();
@@ -137,7 +140,7 @@ export class SoundDirector {
   private lastX: Float64Array | null = null; private lastY: Float64Array | null = null;
   private lastCastTick = new Int32Array(MAX_SEATS).fill(-999);
   private floorFire = { n: 0, x: 0, y: 0, at: -1 };
-  private held: ({ key: number; snd: SpellSound; sig: string } | null)[] = new Array(MAX_SEATS).fill(null);
+  private held: (Held | null)[] = new Array(MAX_SEATS).fill(null);
   private frames = 0;
   /** Sustained sounds with an ending of their own, and where they last were. */
   private tails = new Map<string, { plan: () => Plan | null; x: number; y: number }>();
@@ -299,7 +302,12 @@ export class SoundDirector {
         return;
       }
       case 'note':
-        if (e.ev === EV.chargeFull) { this.ask('cast', x, y, () => composeChargeFull(elOf(e.el)), isLocal(e.who) ? 1 : 0.45, false, 'full'); return; }
+        if (e.ev === EV.chargeFull) {
+          // thrown from the hand (its runes in `amount`) it is the heal-stone or the Rock, whatever that carries; else a nova or burst
+          this.ask('cast', x, y, () => composeChargeFull(!e.amount ? 'arcane' : elOf(e.el) === 'life' ? 'life' : 'earth'), isLocal(e.who) ? 1 : 0.45, false, 'full');
+          for (const id of this.started.keys()) if (id.startsWith(`charge:${e.who}|`)) this.started.delete(id);   // a rise that filled needs no tail
+          return;
+        }
         // the teaching court's bench (sim teaching.ts), in sounds the game already has
         if (e.ev === EV.benchChime) this.ask('stinger', x, y, () => composeBench(e.who, r), 1, true, 'bench');
         else if (e.ev === EV.benchBurst) this.ask('stinger', x, y, composeWellBurst, 0.7, true);
@@ -390,14 +398,14 @@ export class SoundDirector {
   }
 
   /** The spell a seat is holding. Compiling one is costly and this runs every frame, so it's kept until the seat's spell changes. */
-  private heldSpell(w: World, i: number): { key: number; snd: SpellSound; sig: string } {
+  private heldSpell(w: World, i: number): Held {
     const s = w.seats;
     let key = s.castId[i] * 2 + s.dragged[i];
     for (let k = 0; k < s.castLen[i]; k++) key = key * 11 + s.castQueue[i * QUEUE_MAX + k];
     const c = this.held[i];
     if (c && c.key === key) return c;
     const spec = specOf(w, i), snd = spellSoundOf(spec);
-    return (this.held[i] = { key, snd, sig: spec.title + '/' + snd.shape });
+    return (this.held[i] = { key, snd, sig: spec.title + '/' + snd.shape, full: chargeTicks(spec) });
   }
 
   /** What the state says should be sounding, nearest first. */
@@ -415,7 +423,7 @@ export class SoundDirector {
         // an Arcane nova or burst charges in the hands, before its cast; every rise ends as the charge fills (EV.chargeFull)
         const spec = chargingSpec(w, i), id = `charge:${i}|arcane`;
         if (spec && s.chargeT[i] < chargeTicks(spec)) add(id, { plan: () => composeCharge('arcane'), tail: () => this.chargeTail(id, 'arcane'), x: b.x[i], y: b.y[i], gain: 1 });
-      } else if (ph === PHASE.charge && s.chanTicks[i] < chargeTicks(specOf(w, i))) {
+      } else if (ph === PHASE.charge && s.chanTicks[i] < this.heldSpell(w, i).full) {
         const lead = this.heldSpell(w, i).snd.lead ?? 'earth';
         const id = `charge:${i}|${lead}`;
         add(id, { plan: () => composeCharge(lead), tail: () => this.chargeTail(id, lead), x: b.x[i], y: b.y[i], gain: 1 });

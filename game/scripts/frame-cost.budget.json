@@ -5,6 +5,7 @@
         "ray tris aim": 19268,
         "surface grid cells": 15559,
         "standin surface cells": 10,
+        "sigil.orbit": 10,
         "ray tris fader": 4238,
         "ray tris aim /tick": 1867,
         "veil slots": 247,
@@ -18,7 +19,7 @@
           "walked": 1710,
           "updated": 20,
           "calls": 90,
-          "tris": 176370
+          "tris": 82330
         },
         "buildings": {
           "walked": 140,
@@ -39,10 +40,10 @@
           "tris": 89770
         },
         "water": {
-          "walked": 50,
+          "walked": 90,
           "updated": 20,
           "calls": 30,
-          "tris": 313520
+          "tris": 3920
         },
         "props": {
           "walked": 40,
@@ -90,13 +91,14 @@
       "walked": 6770,
       "updated": 1540,
       "calls": 260,
-      "tris": 747750
+      "tris": 343770
     },
     "court": {
       "work": {
         "ray tris aim": 11742,
         "surface grid cells": 15559,
         "standin surface cells": 10,
+        "sigil.orbit": 10,
         "ray tris aim /tick": 1174,
         "veil slots": 247,
         "move bodies": 106,
@@ -130,10 +132,10 @@
           "tris": 86890
         },
         "water": {
-          "walked": 50,
+          "walked": 90,
           "updated": 20,
           "calls": 30,
-          "tris": 313520
+          "tris": 6600
         },
         "props": {
           "walked": 40,
@@ -181,13 +183,14 @@
       "walked": 6650,
       "updated": 1540,
       "calls": 200,
-      "tris": 458750
+      "tris": 151390
     },
     "gorge": {
       "work": {
         "ray tris aim": 18582,
         "surface grid cells": 15559,
         "standin surface cells": 10,
+        "sigil.orbit": 10,
         "ray tris fader": 152,
         "ray tris aim /tick": 1858,
         "veil slots": 247,
@@ -201,7 +204,7 @@
           "walked": 1970,
           "updated": 20,
           "calls": 100,
-          "tris": 200380
+          "tris": 107040
         },
         "buildings": {
           "walked": 140,
@@ -222,10 +225,10 @@
           "tris": 2077110
         },
         "water": {
-          "walked": 50,
+          "walked": 90,
           "updated": 20,
           "calls": 30,
-          "tris": 328310
+          "tris": 9750
         },
         "props": {
           "walked": 40,
@@ -280,6 +283,7 @@
         "ray tris aim": 11601,
         "surface grid cells": 15559,
         "standin surface cells": 10,
+        "sigil.orbit": 10,
         "ray tris fader": 4726,
         "ray tris aim /tick": 1132,
         "veil slots": 247,
@@ -293,7 +297,7 @@
           "walked": 1730,
           "updated": 20,
           "calls": 60,
-          "tris": 120850
+          "tris": 50410
         },
         "buildings": {
           "walked": 140,
@@ -314,10 +318,10 @@
           "tris": 1618520
         },
         "water": {
-          "walked": 50,
+          "walked": 90,
           "updated": 20,
           "calls": 30,
-          "tris": 313520
+          "tris": 5570
         },
         "props": {
           "walked": 40,
@@ -372,6 +376,7 @@
         "ray tris aim": 19092,
         "surface grid cells": 15559,
         "standin surface cells": 10,
+        "sigil.orbit": 10,
         "ray tris fader": 330,
         "ray tris aim /tick": 1951,
         "veil slots": 247,
@@ -385,7 +390,7 @@
           "walked": 1870,
           "updated": 20,
           "calls": 80,
-          "tris": 481320
+          "tris": 276110
         },
         "buildings": {
           "walked": 140,
@@ -406,10 +411,10 @@
           "tris": 2547860
         },
         "water": {
-          "walked": 50,
+          "walked": 90,
           "updated": 20,
           "calls": 30,
-          "tris": 347730
+          "tris": 9090
         },
         "props": {
           "walked": 40,
@@ -457,13 +462,14 @@
       "walked": 7020,
       "updated": 1540,
       "calls": 380,
-      "tris": 4181550
+      "tris": 2539890
     },
     "harbor stair": {
       "work": {
         "ray tris aim": 12345,
         "surface grid cells": 15559,
         "standin surface cells": 10,
+        "sigil.orbit": 10,
         "ray tris aim /tick": 1828,
         "veil slots": 247,
         "move bodies": 106,
@@ -476,7 +482,7 @@
           "walked": 1640,
           "updated": 20,
           "calls": 60,
-          "tris": 63980
+          "tris": 27310
         },
         "buildings": {
           "walked": 140,
@@ -497,10 +503,10 @@
           "tris": 1567820
         },
         "water": {
-          "walked": 50,
+          "walked": 90,
           "updated": 20,
           "calls": 30,
-          "tris": 313520
+          "tris": 4820
         },
         "props": {
           "walked": 40,
@@ -557,6 +563,7 @@
         "ray tris aim": 17001,
         "surface grid cells": 15559,
         "standin surface cells": 10,
+        "sigil.orbit": 10,
         "ray tris aim /tick": 1625,
         "veil slots": 247,
         "move bodies": 106,
@@ -569,7 +576,7 @@
           "walked": 2980,
           "updated": 20,
           "calls": 60,
-          "tris": 143330
+          "tris": 69210
         },
         "buildings": {
           "walked": 430,
@@ -590,10 +597,10 @@
           "tris": 863400
         },
         "water": {
-          "walked": 70,
+          "walked": 120,
           "updated": 20,
           "calls": 30,
-          "tris": 376890
+          "tris": 4050
         },
         "props": {
           "walked": 580,
@@ -648,6 +655,7 @@
         "ray tris aim": 10497,
         "surface grid cells": 15559,
         "standin surface cells": 10,
+        "sigil.orbit": 10,
         "ray tris fader": 401,
         "ray tris aim /tick": 1725,
         "veil slots": 247,
@@ -682,10 +690,10 @@
           "tris": 2589410
         },
         "water": {
-          "walked": 70,
+          "walked": 120,
           "updated": 20,
           "calls": 40,
-          "tris": 406260
+          "tris": 6220
         },
         "props": {
           "walked": 640,
@@ -733,13 +741,14 @@
       "walked": 10770,
       "updated": 1590,
       "calls": 590,
-      "tris": 5614000
+      "tris": 3553830
     },
     "road": {
       "work": {
         "ray tris aim": 11611,
         "surface grid cells": 15559,
         "standin surface cells": 10,
+        "sigil.orbit": 10,
         "ray tris aim /tick": 994,
         "veil slots": 247,
         "move bodies": 106,
@@ -773,10 +782,10 @@
           "tris": 3249220
         },
         "water": {
-          "walked": 70,
+          "walked": 120,
           "updated": 20,
           "calls": 40,
-          "tris": 411090
+          "tris": 6200
         },
         "props": {
           "walked": 630,
@@ -824,13 +833,14 @@
       "walked": 10730,
       "updated": 1590,
       "calls": 380,
-      "tris": 5124450
+      "tris": 3301880
     },
     "battery": {
       "work": {
         "ray tris aim": 15404,
         "surface grid cells": 15559,
         "standin surface cells": 10,
+        "sigil.orbit": 10,
         "ray tris aim /tick": 1544,
         "veil slots": 247,
         "move bodies": 106,
@@ -843,7 +853,7 @@
           "walked": 3170,
           "updated": 20,
           "calls": 90,
-          "tris": 202970
+          "tris": 111860
         },
         "buildings": {
           "walked": 440,
@@ -864,10 +874,10 @@
           "tris": 2614850
         },
         "water": {
-          "walked": 70,
+          "walked": 120,
           "updated": 20,
           "calls": 40,
-          "tris": 391220
+          "tris": 6140
         },
         "props": {
           "walked": 600,
@@ -922,6 +932,7 @@
         "ray tris aim": 17002,
         "surface grid cells": 15559,
         "standin surface cells": 10,
+        "sigil.orbit": 10,
         "ray tris aim /tick": 1747,
         "veil slots": 247,
         "move bodies": 106,
@@ -934,7 +945,7 @@
           "walked": 3090,
           "updated": 20,
           "calls": 110,
-          "tris": 215670
+          "tris": 84440
         },
         "buildings": {
           "walked": 430,
@@ -955,10 +966,10 @@
           "tris": 1165340
         },
         "water": {
-          "walked": 70,
+          "walked": 120,
           "updated": 20,
           "calls": 30,
-          "tris": 376890
+          "tris": 4050
         },
         "props": {
           "walked": 580,
@@ -1047,6 +1058,34 @@
         "opening/road work.veil slots: new, 247 (count 224)",
         "opening/battery work.veil slots: new, 247 (count 224)",
         "opening/drill yard work.veil slots: new, 247 (count 224)"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "why": "the sea is cut into tiles so those out of view are skipped: up to about 50 more water nodes for some 310,000 fewer triangles a frame (code/2026-12-22-water-in-tiles)",
+      "raised": [
+        "district/start court work.sigil.orbit: new, 10 (count 0)",
+        "district/start court byCategory.water.walked: 50 -> 90 (count 68)",
+        "district/court work.sigil.orbit: new, 10 (count 0)",
+        "district/court byCategory.water.walked: 50 -> 90 (count 69)",
+        "district/gorge work.sigil.orbit: new, 10 (count 0)",
+        "district/gorge byCategory.water.walked: 50 -> 90 (count 70)",
+        "district/cliff work.sigil.orbit: new, 10 (count 0)",
+        "district/cliff byCategory.water.walked: 50 -> 90 (count 69)",
+        "district/infirmary bend work.sigil.orbit: new, 10 (count 0)",
+        "district/infirmary bend byCategory.water.walked: 50 -> 90 (count 70)",
+        "district/harbor stair work.sigil.orbit: new, 10 (count 0)",
+        "district/harbor stair byCategory.water.walked: 50 -> 90 (count 68)",
+        "opening/start court work.sigil.orbit: new, 10 (count 0)",
+        "opening/start court byCategory.water.walked: 70 -> 120 (count 95)",
+        "opening/main gate work.sigil.orbit: new, 10 (count 0)",
+        "opening/main gate byCategory.water.walked: 70 -> 120 (count 97)",
+        "opening/road work.sigil.orbit: new, 10 (count 0)",
+        "opening/road byCategory.water.walked: 70 -> 120 (count 96)",
+        "opening/battery work.sigil.orbit: new, 10 (count 0)",
+        "opening/battery byCategory.water.walked: 70 -> 120 (count 96)",
+        "opening/drill yard work.sigil.orbit: new, 10 (count 0)",
+        "opening/drill yard byCategory.water.walked: 70 -> 120 (count 94)"
       ]
     }
   ],

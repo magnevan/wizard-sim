@@ -17,4 +17,4 @@ topic: 3D view
 
 **Cost.** Some 50 more scene nodes in the opening, of about 7,200. 32 cells is the compromise: at 16 the sea alone would be up to 256 nodes to walk each frame.
 
-**Numbers** (opening, 11 spots, `frame-cost.mjs --soft`). Water triangles a frame: 314,000 to 336,000 before, 3,400 to 9,400 after. The whole frame: 7 to 20% fewer triangles.
+**Numbers** (opening, 11 spots, `frame-cost.mjs --soft`). Water triangles a frame: 314,000 to 336,000 before, 3,400 to 9,400 after. The whole frame: 7 to 20% fewer triangles. With the clock held, 26 views round both falls, the gorge and the coast (water in 22) are the same to the pixel drawn as tiles in view, as every tile, and as the old whole grid.

@@ -149,7 +149,8 @@
     {"kind": "setpiece", "id": "s-start-63", "piece": "setpiece.bush-pink", "at": [19.41, 29.08], "front": "S", "name": "the graduation court's lawns: flowers on the lawn"},
     {"kind": "setpiece", "id": "s-start-64", "piece": "setpiece.meadow-flowers", "at": [19.61, 28.32], "front": "E", "name": "the graduation court's lawns: flowers on the lawn"},
     {"kind": "setpiece", "id": "s-start-65", "piece": "setpiece.meadow-flowers", "at": [18.88, 27.89], "front": "E", "name": "the graduation court's lawns: flowers on the lawn"},
-    {"kind": "setpiece", "id": "s-start-67", "piece": "setpiece.lavender", "at": [24.81, 29.17], "front": "N", "name": "the graduation court's lawns: flowers on the lawn"},
-    {"kind": "setpiece", "id": "s-start-68", "piece": "setpiece.bush-white", "at": [23.61, 28.89], "front": "W", "name": "the graduation court's lawns: flowers on the lawn"}
+    {"kind": "setpiece", "id": "s-start-68", "piece": "setpiece.meadow-flowers", "at": [22.5, 19.93], "front": "S", "name": "the graduation court's lawns: flowers on the lawn"},
+    {"kind": "setpiece", "id": "s-start-69", "piece": "setpiece.bush-pink", "at": [23.09, 19.94], "front": "W", "name": "the graduation court's lawns: flowers on the lawn"},
+    {"kind": "setpiece", "id": "s-start-70", "piece": "setpiece.meadow-flowers", "at": [21.95, 19.67], "front": "N", "name": "the graduation court's lawns: flowers on the lawn"}
   ]
 }

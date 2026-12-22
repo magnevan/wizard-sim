@@ -16,6 +16,7 @@
     "stakes": "A stake out on a battery's killing ground, as a marker: the same role as the prop tag.",
     "well": "A battery's well, as a marker: the same role as the prop tag.",
     "shield-line": "One end of the academy shield at the lotus battery.",
+    "loot-spot": "Where a raider rummages, facing south, as the battery's glass comes back (battery-glass.ts).",
     "gate-fire": "An end of a battery gate's standing fire, on the wall's outer face: the two give the fire's span and the wall's line (battery.ts siteOf). A room without them uses BATTERY's own."
   }
 }

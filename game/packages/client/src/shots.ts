@@ -4,7 +4,7 @@
  * (scripts/arcane3d-clips.mjs's clips), and with ?clip=1 a shot's spell is filmed (window.__seek,
  * scripts/cold3d-clips.mjs).
  */
-import { ARCH, BOUT_PHASE, BOUT_SEAT, BS, BTN, EL, KIND, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, T, breakLoose, endDrum, LESSON, LESSON_PHASE, TS, orderlyAt, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, snapshot, step, OLD, PATIENT, PATIENTS, PT, quantize, type World } from '@wizard-sim/sim';
+import { ARCH, BOUT_PHASE, BOUT_SEAT, BS, BTN, EL, KIND, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, T, breakLoose, endDrum, LESSON, LESSON_PHASE, TS, orderlyAt, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, OLD, PATIENT, PATIENTS, PT, quantize, type World } from '@wizard-sim/sim';
 import { demoInput, parseDemo } from './demo';
 import { optNum, optOn } from './dev-options';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
@@ -16,9 +16,10 @@ import type { View3D } from './view3d/view3d';
  * before the shot, the court's no-runes rule lifted for it; with `casts`, each seat casts its own (`lag` ticks behind the
  * clock; demoInput's own lag of 37 ticks a seat is undone); otherwise nobody moves. With `hold`, the goblins stand
  * where they were put (sim dev.ts devStage) instead of walking at the caster. `ally`: soldiers on the wizards' side.
+ * `repair`: X pressed at the battery's well (with &at=battery-repair), then `ticks` of nobody moving.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
-export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; bout?: 'raise' | 'open' | 'thrust' | 'kneel'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over'; court?: 'on' | 'dead'; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' }
+export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; bout?: 'raise' | 'open' | 'thrust' | 'kneel'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over'; court?: 'on' | 'dead'; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' }
 interface ShotCast { spell: string; at: [number, number]; lag?: number }
 
 const SHOTS: Record<string, Shot> = {
@@ -94,6 +95,8 @@ const SHOTS: Record<string, Shot> = {
   'opening-battery-cue': { room: 'opening', wiz: [[668, 170], [671, 171]], gob: [], face: 0.625 },
   'opening-battery': { room: 'opening', wiz: [[605, 114], [609, 115]], gob: [], face: 0.75 },
   'opening-battery-wall': { room: 'opening', wiz: [[590, 100], [594, 101]], gob: [[582, 73], [584, 72.5], [626, 71], [628, 71.5], [603, 66]], face: 0.75 },
+  // the glass coming back along the battery (sim battery-glass.ts; &at=battery-repair): from between the lotuses, 9.5 s in
+  'opening-glass': { room: 'opening', wiz: [[600, 95], [603, 96]], gob: [], face: 0.75, repair: true, ticks: 570 },
   'district-court': { room: 'district', wiz: [[310, 310], [314, 311]], gob: [], face: 0.75 },
   'district-gorge': { room: 'district', wiz: [[520, 108], [524, 109]], gob: [], face: 0.75 },
   'district-cliff': { room: 'district', wiz: [[90, 262], [94, 263]], gob: [], face: 0.75 },
@@ -282,6 +285,15 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
     devDirectorDrill(world, simX(shot.drill[0]), simY(shot.drill[1]));
     const inputs = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
     for (let k = 0, n = optNum('shotTicks', optNum('ticks', shot.ticks ?? 0)); k < n; k++) { view.beforeStep(world); step(world, inputs); view.afterStep(world); }
+  }
+  if (shot.repair) {
+    const press = (buttons: number) => { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, (_, i) => (i ? NO_INPUT : { ...NO_INPUT, buttons }))); view.afterStep(world); };
+    const [x, y] = siteOf(world.def).well!, b = world.bodies, at = [b.x[0], b.y[0]];
+    b.x[0] = x; b.y[0] = y + 3;
+    press(0); press(BTN.use);
+    [b.x[0], b.y[0]] = at;
+    for (let k = 0, n = optNum('shotTicks', shot.ticks ?? 0); k < n; k++) press(0);
+    shotStep = () => press(0);
   }
   const casts = shot.casts ?? (shot.spell ? [{ spell: shot.spell, at: shot.at! }] : []);
   if (casts.length) {

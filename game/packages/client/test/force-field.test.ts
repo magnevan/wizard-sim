@@ -28,7 +28,7 @@ describe('force field', () => {
     expect(samples).toBeLessThan(pane.drawRange.count / 10);
     const version = pane.index!.version;
     draw(200);
-    expect(samples).toBe(1);
+    expect(samples).toBe(Math.ceil((w.walls.x2[0] - w.walls.x1[0]) / 6)); // one for each stretch it is culled in
     expect(f.group.visible || f.haze.visible || f.coatHaze.visible).toBe(false);
     expect(pane.index!.version).toBe(version);
     draw(0);

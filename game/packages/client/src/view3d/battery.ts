@@ -2,7 +2,7 @@
 import { shieldPylons } from './shield-pylons';
 import { Lotus } from './lotus';
 import * as THREE from 'three';
-import { TERRAIN, WALL, BSTEP, MAX_SEATS, WELL, pedestalNear, possessed, siteOf, wellDry, type BatterySite, type World } from '@wizard-sim/sim';
+import { TERRAIN, WALL, BSTEP, MAX_SEATS, WELL, glassFront, pedestalNear, possessed, siteOf, wellDry, type BatterySite, type World } from '@wizard-sim/sim';
 import { glyphIds, setGlyphState } from '../world/kit-glyph';
 import { hasKitModel, kitModel, M } from '../world/kit-render';
 import { setWellLight } from '../world/kit-lights';
@@ -67,7 +67,9 @@ export class BatteryView {
     if (siteOf(w.def) !== this.site || (!this.site.lotus && madeModels() !== this.made)) this.build(w, ground);
     if (this.world !== w) { this.world = w; this.feedLevel = -1; }
     this.group.visible = true;
-    this.pylons?.power(w.walls.type[0] === WALL.barrier && w.walls.owner[0] === TERRAIN);
+    // the pylons stand lit with the glass: all of them till the breach, then as it comes back past each
+    const back = glassFront(w);
+    this.pylons?.power(back ?? (w.battery.wellT[2] === 0 && w.walls.type[0] === WALL.barrier && w.walls.owner[0] === TERRAIN ? -Infinity : Infinity));
     const b = w.battery, step = w.enc.state[1], on = w.enc.state[0] !== 0;
     const live = !wellDry(w) || b.wellT[2] >= Math.round(WELL.relit * 60);
     // each head points where its driver aims, else straight out
@@ -75,7 +77,7 @@ export class BatteryView {
       const s = b.drive.indexOf(k);
       const head = this.heads[k];
       if (head instanceof Lotus) {
-        head.pose(w, s, live, b.wellT[2] > 0);
+        head.pose(w, s, live, b.wellT[2] > 0, b.wellT[2] > 0 ? 0 : 1 - b.flow[0]);
         continue;
       }
       const f = s >= 0 && possessed(w, s) ? w.mode.possession!.face(w, s) : OUT;
@@ -91,11 +93,11 @@ export class BatteryView {
     // the stakes break as the lesson moves on from your arrival
     this.stakes.visible = !on || step === BSTEP.arrive;
     // the feed lines carry the well's flow: out once it's dry, back with the repair
-    const level = b.wellT[2] > 0 ? Math.min(1, b.wellT[2] / (WELL.relit * 60)) : wellDry(w) ? 0 : 0.35 + 0.65 * b.flow[0];
+    const level = b.wellT[2] > 0 ? Math.min(1, b.wellT[2] / (WELL.relit * 60)) : wellDry(w) ? 0 : step === BSTEP.breath ? b.flow[0] : 0.35 + 0.65 * b.flow[0];
     if (Math.abs(level - this.feedLevel) > 0.02) {
       const fresh = this.feedLevel < 0;
       this.feedLevel = level;
-      for (const id of this.feeds) setGlyphState(id, level, fresh ? 0 : 0.6);
+      for (const id of this.feeds) setGlyphState(id, level, fresh ? 0 : step === BSTEP.breath ? 0.15 : 0.6);
       // and the well's crystal (world/kit-lights.ts): lit while it flows, dark once it's dry
       setWellLight(level);
     }

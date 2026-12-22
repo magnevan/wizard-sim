@@ -67,7 +67,11 @@ describe('the battery\'s lesson', () => {
       for (const i of es) { expect(w.bodies.arch[i]).toBe(arch); expect(w.battery!.lane[i]).toBe(1); expect(Math.abs(w.bodies.x[i] - towers(w)[1].x)).toBeLessThan(12); }
     }
     clear(w);
-    idle(w, BWAVES.pause + 4);
+    idle(w, BWAVES.pause + 1);
+    expect(w.enc.state[1]).toBe(BSTEP.breath);
+    idle(w, 3);
+    expect(enemies(w)).toHaveLength(0); // a breath before the well fails
+    idle(w, BWAVES.breath);
     expect(w.enc.state[1]).toBe(BSTEP.free);
   });
 

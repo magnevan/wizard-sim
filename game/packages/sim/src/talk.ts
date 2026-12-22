@@ -6,6 +6,7 @@
  * the line on screen is put away and its clock stands. why: code/2026-12-22-captions-in-state
  */
 import { BOUT_PHASE, BS, onFloor } from './bout';
+import { glassJamAt } from './battery-glass';
 import { T } from './config';
 import { DID, DRUM, DRUM_PHASE, DS, STRAW_OUT, drumAt, drumOver } from './drum';
 import { len } from './geom';
@@ -176,12 +177,17 @@ function tellRoad(w: World): void {
   tellGuard(w);
 }
 
+/** The battery's end: the crunch as the returning glass jams, out of everyone's sight. */
+function tellBattery(w: World): void {
+  if (w.battery && w.battery.wellT[2] === glassJamAt(w.def)) say(w, 'crunch', 4);
+}
+
 /** A world whose places speak: the drill in the yard and the road to the infirmary. */
 export function withTalk(m: Mode): Mode {
   return {
     ...m,
     state: (w, opts) => { m.state?.(w, opts); w.talk = newTalk(); },
-    director: (w) => { m.director(w); if (w.drum) tellYard(w); tellRoad(w); tickTalk(w); },
+    director: (w) => { m.director(w); if (w.drum) tellYard(w); tellRoad(w); tellBattery(w); tickTalk(w); },
     pools: (w) => [...(m.pools?.(w) ?? []), w.talk!],
   };
 }

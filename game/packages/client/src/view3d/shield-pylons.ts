@@ -3,12 +3,13 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { BatterySite } from '@wizard-sim/sim';
 import { freeze } from './kit-batch';
 
-// Three frozen batches for the entire line. The glass takes its crowns with it.
+// Three frozen batches for the entire line. The glass takes its crowns with it, and lights them again one by one from the
+// east as it comes back: each pylon is an equal run of its batch, so a draw range is how many are lit.
 export function shieldPylons(site: BatterySite, ground: (x: number, y: number) => T.Vector3) {
   const feet: T.BufferGeometry[] = [], crowns: T.BufferGeometry[] = [], light: T.BufferGeometry[] = [];
   const [left, right] = site.gate, spans = Math.round((right - left) / 10);
   const gold = 0xffb738, blue = 0x12256f, ruby = 0xb31326;
-  for (let i = 0; i <= spans; i++) {
+  for (let i = spans; i >= 0; i--) { // from the east
     const p = ground(left + (right - left) * i / spans, site.wallY);
     function add(batch: T.BufferGeometry[], g: T.BufferGeometry, color: number, h: number) {
       const part = g.index ? g.toNonIndexed() : g;
@@ -43,5 +44,19 @@ export function shieldPylons(site: BatterySite, ground: (x: number, y: number) =
   group.add(new T.Mesh(mergeGeometries(feet), metal), crown, glow);
   group.updateMatrixWorld(true);
   freeze(group);
-  return { group, power(on: boolean) { crown.visible = glow.visible = on; } };
+  let lit = -1;
+  return {
+    group,
+    /** Pylons whose foot is at x >= `from` are lit (Infinity: none). */
+    power(from: number) {
+      const n = Math.max(0, Math.min(spans + 1, Math.floor((right - from) / (right - left) * spans + 1e-6) + 1));
+      if (n === lit) return;
+      lit = n;
+      for (const m of [crown, glow]) {
+        const each = m.geometry.getAttribute('position').count / (spans + 1);
+        m.geometry.setDrawRange(0, n * each);
+        m.visible = n > 0;
+      }
+    },
+  };
 }

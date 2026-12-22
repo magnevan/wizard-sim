@@ -17,6 +17,33 @@ class ScatterCrowns(unittest.TestCase):
         for a, b in itertools.combinations(trees, 2):
             self.assertGreaterEqual(math.hypot(a['x'] - b['x'], a['y'] - b['y']) + 1e-6, 0.6 * (kc.tree_reach(a['p']) + kc.tree_reach(b['p'])))
 
+    def test_no_tree_stands_where_it_hides_a_road(self):
+        # the road runs across the top of the grove: the camera looks north, so a tree south of it would cover it
+        sc = dict(schema=1, name='t', G=2, corners=['R' * 30] * 4 + ['M' * 30] * 26,
+                  terraces=[dict(id='t-r', glyph='R', name='road', h=0, mat='road', edge='open'),
+                            dict(id='t-m', glyph='M', name='grove', h=0, mat='meadow', edge='open')],
+                  objects=[dict(kind='scatter', id='s', terrace='t-m', seed=3, spacing=3.5, margin=0.5,
+                                pieces=['setpiece.tree-birch', 'setpiece.tree-bloom', 'setpiece.bush-yellow'])])
+        inst = [i for i in kc.compile_scene(sc)['instances'] if i.get('src') == 's']
+        trees = [i for i in inst if kc.tree_reach(i['p'])]
+        self.assertGreater(len(trees), 0)
+        road = 3 * 2   # u: the paving's south side, about (cells 0 to 3.5)
+        for t in trees:
+            self.assertGreater(kc.hidden_band(t, 2).bounds[1] * 2, road)
+
+    def test_a_hidden_tree_never_becomes_another_tree(self):
+        sc = dict(schema=1, name='t', G=2, corners=['R' * 30] * 4 + ['M' * 30] * 26,
+                  terraces=[dict(id='t-r', glyph='R', name='road', h=0, mat='road', edge='open'),
+                            dict(id='t-m', glyph='M', name='grove', h=0, mat='meadow', edge='open')],
+                  objects=[dict(kind='scatter', id='s', terrace='t-m', seed=3, spacing=3.5, margin=0.5,
+                                pieces=['setpiece.tree-birch', 'setpiece.tree-oak'])])
+        plain = dict(sc, terraces=[dict(sc['terraces'][0], mat='meadow'), sc['terraces'][1]])
+        at = lambda s: {(round(i['x'], 2), round(i['y'], 2)): i['p'] for i in kc.compile_scene(s)['instances'] if i.get('src') == 's'}
+        with_road, without = at(sc), at(plain)
+        self.assertLess(len(with_road), len(without))
+        for spot, piece in with_road.items():
+            self.assertEqual(piece, without.get(spot))
+
 
 if __name__ == '__main__':
     unittest.main()

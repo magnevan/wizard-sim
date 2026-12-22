@@ -43,7 +43,7 @@ import { addChill, addKnock, applyHit, ignite } from './hit';
 import { cosTurns, sinTurns } from './trig';
 import { siphonTarget } from './held';
 import { isRockHit, payloadDamage, wallAt } from './walls';
-import { EV, GUARD, GUARD_NAME, KIND, MAX_SEATS, ZONE, alive, hopSafe, type World } from './world';
+import { EV, GUARD, GUARD_NAME, KIND, MAX_SEATS, ZONE, alive, hopSafe, mendable, type World } from './world';
 
 /** Resistance columns. */
 export const RES = { physical: 0, fire: 1, cold: 2, lightning: 3, arcane: 4 } as const;
@@ -386,7 +386,7 @@ function parryEffect(w: World, i: number, src: number, melee: boolean): void {
 function healAround(w: World, i: number, amount: number, event: boolean, self = false, cx = w.bodies.x[i], cy = w.bodies.y[i]): void {
   const b = w.bodies;
   for (let j = 0; j < MAX_SEATS; j++) {
-    if ((j === i && !self) || b.kind[j] !== KIND.wizard || b.downed[j] || b.team[j] !== b.team[i]) continue;
+    if ((j === i && !self) || b.kind[j] !== KIND.wizard || !mendable(w, j) || b.team[j] !== b.team[i]) continue;
     if (j !== i && len(b.x[j] - cx, b.y[j] - cy) > ARMS.leafRange) continue;
     b.hp[j] = Math.min(b.maxHp[j], b.hp[j] + amount);
     if (event) w.events.push({ tick: w.clock[0], kind: 'heal', who: j, src: i, x: b.x[j], y: b.y[j], amount, look: EL.life });

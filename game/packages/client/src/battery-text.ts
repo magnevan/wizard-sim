@@ -4,7 +4,7 @@
  * hard to read as you enter a battle. The infusion's and the repair's lines are approved wording, not placeholders.
  * why: design/2026-11-12-key-prompts-as-pictures
  */
-import { BSTEP } from '@wizard-sim/sim';
+import { BSTEP, KIND, MAX_SEATS, allDown, risesAlone, sinking, type World } from '@wizard-sim/sim';
 import type { Token } from './key-caps';
 
 export interface BatteryPrompt { keys: Token[]; head?: string }
@@ -30,10 +30,21 @@ export const HEAL: BatteryPrompt = { head: 'Hurt? Heal yourself', keys: [{ key: 
 /** How hurt you are (a share of your hp) before HEAL shows. */
 export const HURT = 0.6;
 
-/** Downed on foot, with someone still up; with nobody up (the step is about to start over); and for a wizard on foot while a friend lies downed. */
-export const DOWNED: BatteryPrompt = { head: 'Down! A friend can get you up', keys: [] };
-export const ALL_DOWN: BatteryPrompt = { head: 'Down! Get up and try again', keys: [] };
-export const FRIEND_DOWN: BatteryPrompt = { head: 'Friend down! Stand by them', keys: [] };
+/** Below zero with someone still up; sunk too deep; alone, about to rise; and with nobody up (the step is about to start over). */
+const DOWNED: BatteryPrompt = { head: 'Down! A friend can heal you up', keys: [] };
+const OUT: BatteryPrompt = { head: 'Out until this part is won', keys: [] };
+const RISING: BatteryPrompt = { head: 'Down! Getting back up', keys: [] };
+const ALL_DOWN: BatteryPrompt = { head: 'Down! Try that part again', keys: [] };
+/** On foot while a friend lies where healing still reaches them. */
+const FRIEND_DOWN: BatteryPrompt = { head: 'Friend down! Heal them', keys: [{ key: 'life' }, 'then', { key: 'rmb', hold: true }] };
+
+/** What seat i is told while it, or a friend it can heal, is down (sim sink.ts). `final`: there is no part left to win, so the fallen get up by themselves. */
+export function downPrompt(w: World, i: number, final = false): BatteryPrompt | undefined {
+  const b = w.bodies;
+  if (b.downed[i]) return allDown(w) ? ALL_DOWN : risesAlone(w, i) ? RISING : sinking(w, i) ? DOWNED : final ? RISING : OUT;
+  for (let s = 0; s < MAX_SEATS; s++) if (s !== i && b.kind[s] === KIND.wizard && sinking(w, s)) return FRIEND_DOWN;
+  return undefined;
+}
 
 /** Near the well once the fight is over, but short of reach: no key, since it wouldn't work from there. */
 export const APPROACH: BatteryPrompt = { head: 'Go to the crystal', keys: [] };

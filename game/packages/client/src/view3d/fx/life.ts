@@ -22,7 +22,7 @@ import { FIRST_TURRET, socketHeight, turretChannels } from './turret';
  * `.ring.*`, `.spring.*`, `.self.*`, `.healed.*`, named after the meshes they tune.
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, N_EL, PHASE, SHAPES, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, N_EL, PHASE, SHAPES, sinking, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
 import { BeamStrip } from './beam-strip';
 import { type HeightAt } from './decal';
 import type { SpellLights } from './lights';
@@ -731,7 +731,7 @@ export class LifeFx {
     let n = 0;
     for (const [i, tick] of this.healedAt) {
       const a = t - tick / 60;
-      if (a < 0 || a > L || n >= MAX_HEALED || !b.kind[i] || b.hp[i] <= 0) continue;
+      if (a < 0 || a > L || n >= MAX_HEALED || !b.kind[i] || (b.hp[i] <= 0 && !sinking(w, i))) continue;
       const [x, y] = bodyAt(i), gy = this.heightAt(x, y), h = bodyHeight(w, i);
       const k = Math.min(1, a / 0.08 + 0.4) * (1 - Math.max(0, (a - L * 0.5) / (L * 0.5)));
       this.HU.uHB.value[n].set(x, gy, y, h); this.HU.uHK.value[n].set(k, i * 13 + 5, Math.max(0.3, b.r[i]), 0);

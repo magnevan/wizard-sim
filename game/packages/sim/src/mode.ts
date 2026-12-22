@@ -7,7 +7,7 @@
  */
 import type { Blow } from './blows';
 import type { PlayerInput } from './input';
-import type { PartyState, Room, World } from './world';
+import type { CheatState, PartyState, Room, World } from './world';
 
 export type ModeId = 'sandbox' | 'survive' | 'battery' | 'yard' | 'court' | 'infirmary' | 'drum' | 'flame' | 'opening';
 
@@ -22,6 +22,8 @@ export interface WorldOpts {
   checkpoint?: string;
   /** A campaign area: what the party brings from the last one (world.ts PartyState); none, the campaign's start. */
   party?: PartyState;
+  /** The cheats that carry over from the last room (world.ts cheatsOf). */
+  cheats?: CheatState;
 }
 
 /**

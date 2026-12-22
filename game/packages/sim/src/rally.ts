@@ -1,6 +1,6 @@
 /**
- * Downed wizards and getting them up again, the same in Survive (survive.ts) and in the battery's fight
- * (battery-waves.ts): a friend rallies you, or the fight does (its part is won, or everyone is down and it starts over).
+ * Downed wizards and getting them up again, in Survive (survive.ts): a friend rallies you, or the wave is
+ * won. Elsewhere friends heal you up (sink.ts).
  */
 import { canAct } from './cast';
 import { PERKS, T } from './config';
@@ -30,7 +30,7 @@ function canRally(w: World, s: number): boolean {
 const justHit = (w: World, s: number): boolean => w.bodies.lastHit[s] > 0 && w.bodies.lastHit[s] >= w.clock[0] - 1;
 
 /**
- * Rally (every wizard can, in Survive and in the battery's fight): a wizard who stands within PERKS.rallyRange of a downed ally, hands free, fills
+ * Rally (every wizard can, in Survive): a wizard who stands within PERKS.rallyRange of a downed ally, hands free, fills
  * that ally's ring; after PERKS.rallyTime the ally gets up with PERKS.rallyHp of their health. Your
  * own break (a cast, a weapon move, a block, a grab, a stun, stepping away) empties the ring; a hit
  * only drains PERKS.rallyDrain of it, so one arrow doesn't undo a nearly finished rally.

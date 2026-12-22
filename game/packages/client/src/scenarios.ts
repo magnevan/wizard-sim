@@ -14,7 +14,7 @@
  * between the sandbox and the chapters.
  */
 import { SCENARIOS, KINDS, OFFERED, type Scenario } from './scenario-list';
-import { MAX_SEATS, ROOM_DIMS, createWorld, joinSeat, modeOf, type Checkpoint, type PartyState, type Room, type World } from '@wizard-sim/sim';
+import { MAX_SEATS, ROOM_DIMS, cheatsOf, createWorld, joinSeat, modeOf, type Checkpoint, type PartyState, type Room, type World } from '@wizard-sim/sim';
 
 export { SCENARIOS, KINDS, OFFERED, type Scenario };
 
@@ -64,10 +64,10 @@ export function fromLocation(search: string, hash: string): { scenario: Scenario
 
 /**
  * A fresh world for an in-place switch to `room`: the first `players` seats (you, and the dev ally),
- * plus every seat that was taken in `old` (a pad that joined), and no others.
+ * plus every seat that was taken in `old` (a pad that joined), and no others. The cheats on in `old` stay on.
  */
 export function worldFor(old: World, players: number, room: Room, checkpoint?: string, party?: PartyState): World {
-  const w = createWorld(7, players, { room, checkpoint, party });
+  const w = createWorld(7, players, { room, checkpoint, party, cheats: cheatsOf(old) });
   for (let p = 0; p < MAX_SEATS; p++) if (old.seats.active[p]) joinSeat(w, p);
   return w;
 }

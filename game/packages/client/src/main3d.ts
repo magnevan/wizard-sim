@@ -17,8 +17,8 @@
  */
 import { TEAMS } from './art/px';
 import {
-  DT, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, roomLoaded, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
-  type Mode, type PartyState, type PlayerInput, type Room, type World,
+  DT, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
+  type Cheat, type Mode, type PartyState, type PlayerInput, type Room, type World,
 } from '@wizard-sim/sim';
 import { PadSeats } from './gamepad';
 import { SaveWatch } from './saves';
@@ -226,6 +226,7 @@ async function boot(): Promise<void> {
     const bus = party.room ? party.room.bus : opt('net') === 'bc' ? broadcastBus() : (await roomBus()) ?? webrtcBus();
     if (bus) net = new NetPlay(bus, world, room, () => {
       acc = 0; settled = 0;
+      tools.dropWaiting();
       menu?.hide();
       scenario = scenarioOfRoom(net!.roomName);
       saves.reset();
@@ -250,6 +251,7 @@ async function boot(): Promise<void> {
       const n = net;
       tune.gate = { online: () => n.state === 'playing', canTune: () => n.canTune, propose: (map) => n.proposeTuning(map) };
       tools.online = () => n.state === 'playing';
+      tools.nameOf = (seat) => (party.room && n.state === 'playing' ? n.who(seat) : `Player ${seat + 1}`);
       n.onTuning = () => tune.refresh();
     }
   }
@@ -434,7 +436,7 @@ async function boot(): Promise<void> {
     const s = net!.session;
     if (!s || net!.waiting) { acc = 0; return; }
     const tick = () => {
-      while (s.nextScheduled <= world.clock[0] + s.delay) s.pushLocal(keyboard.sample(world, net!.seat));
+      while (s.nextScheduled <= world.clock[0] + s.delay) s.pushLocal(tools.withCheat(keyboard.sample(world, net!.seat), net!.seat));
       return s.advance(1) > 0;
     };
     acc = Math.min(acc + (now - last) / 1000, 8 * DT);
@@ -583,6 +585,7 @@ async function boot(): Promise<void> {
   };
   (window as unknown as { wizardSim: unknown }).wizardSim = {
     world, loads: loadTiming.loads, log, get recorder() { return recorder; }, tune, tools, stats, view, menu, audio, get net() { return net; }, perf, switchScenario, startWave: (n: number) => devStartWave(world, n, 1),
+    cheat: (c: Cheat) => applyCheat(world, c), // offline only: online a cheat goes through the Tools panel
     // scripts/frame-cost.mjs --cost measures as the F7 panel's Measure cost does
     costMeasure: { meanPm, onInRun, RUNS, RUN_FRAMES, SKIP },
     // scripts/frame-cost.mjs reports each painted texture's download and video memory (world/tex-ktx2.ts)

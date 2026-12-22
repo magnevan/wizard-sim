@@ -22,10 +22,14 @@ In Magicka multiplayer you die and get revived constantly; single player allows 
 
 ## In the build
 
-Any wizard can Rally an ally mid-wave in Survive. Taking a hit drains progress. See [Current state](../current-state/rooms.md) for the full rule.
+- On the route's fights you sink below zero and a friend's healing brings you back ([decision](../decisions/design/2026-12-22-healed-back-from-below-zero.md)).
+- In Survive any wizard can Rally an ally mid-wave. Taking a hit drains progress.
+
+See [Current state](../current-state/rooms.md) for both rules in full.
 
 ## Open questions
 
-- What should a downed player do while waiting?
-- Does the campaign use Rally or another form of mid-combat revival? [Resurrect Rite brainstorm](../explorations/2026-11-03-coop-magicks.md)
+- Is crawling enough to do while you wait?
+- Should Survive change from Rally to healing too, so there is one rule to learn?
+- What does a party with no Life in hand do later in the campaign? [Resurrect Rite brainstorm](../explorations/2026-11-03-coop-magicks.md)
 - Would a hardcore variant be worth trying?

@@ -36,6 +36,8 @@ const same = (a: PlayerInput, b: PlayerInput) =>
 
 /** Ticks of wizard positions kept for aim prediction (more than the window plus the history it looks at). */
 const POS_RING = 256;
+/** How long a confirmed tick's hash is held back before it is shared (ticks). */
+const HASH_SETTLE = 30;
 /** How many recent real inputs the world-point estimate may intersect. */
 const AIM_HISTORY = 24;
 /** Sampling delays (ticks between a peer reading its world and the tick its input is for) that are tried. */
@@ -95,12 +97,23 @@ export class RollbackSession extends LockstepSession {
   private rewindTo = Infinity;
   /** Every tick before this has all its inputs real. */
   private confirmed = 0;
+  /**
+   * Hashes of confirmed ticks not yet shared: they wait HASH_SETTLE ticks, as a change heard late (a tuning, a seat
+   * resumed) can still unconfirm them, and a peer that compared the old one would report a desync that isn't.
+   */
+  private settling: [number, number][] = [];
   /** Per seat: the ticks it is gone for, or null. */
   private gone: (Gone | null)[];
   /** Per seat: we stopped listening (it went silent and its drop is being agreed). */
   private muted: boolean[];
   /** Ticks replayed because of corrections (a measure of how often prediction is wrong). */
   replayed = 0;
+  /**
+   * Tick `t` is confirmed: the inputs it ran with are all real. `after` is the world after it (null when it is no longer
+   * held), a buffer the session will reuse: copy what you keep. A tick can be confirmed again with other inputs (a
+   * change heard after it: unconfirm).
+   */
+  onConfirm: ((t: number, inputs: readonly PlayerInput[], after: () => Snapshot | null) => void) | null = null;
   /** Set while replaying, so the client can skip effects it already showed. */
   replaying = false;
   /** How remote aim is guessed (only predictions change: confirmed ticks always run the real inputs). */
@@ -213,7 +226,7 @@ export class RollbackSession extends LockstepSession {
   /** Start this (fresh) session inside a running match from a handover; our own seat plays from tick `at`. */
   startMidway(h: Handover, at: number): void {
     restore(this.world, h.snap);
-    this.inputs.clear(); this.used.clear(); this.hashes.clear(); this.snaps.fill(null); this.posTick.fill(-1);
+    this.inputs.clear(); this.used.clear(); this.hashes.clear(); this.settling = []; this.snaps.fill(null); this.posTick.fill(-1);
     this.lastHash = [0, 0];
     const { first, rows } = decodeInputs(h.inputs);
     rows.forEach((row, k) => row.forEach((x, p) => { if (x) this.slot(first + k)[p] = x; }));
@@ -246,6 +259,7 @@ export class RollbackSession extends LockstepSession {
   private unconfirm(t: number): void {
     if (this.confirmed <= t) return;
     this.confirmed = t;
+    this.settling = this.settling.filter(([k]) => k <= t);
     for (const k of [...this.hashes.keys()]) if (k > t) this.hashes.delete(k);
     if (this.lastHash[0] > t) this.lastHash = [0, 0];
   }
@@ -384,11 +398,15 @@ export class RollbackSession extends LockstepSession {
     while (this.confirmed < this.tick && this.known(this.confirmed)) {
       this.confirmed++;
       const c = this.confirmed;
-      if (c % HASH_EVERY === 0 && c < this.tick) {
-        const s = this.snaps[c % this.snaps.length];
-        // The snapshot at the start of tick c is the world after tick c-1: confirmed, so comparable.
-        if (s && this.used.has(c)) { const h = hashSnapshot(s); this.hashes.set(c, h); this.lastHash = [c, h]; }
+      // The snapshot at the start of tick c is the world after tick c-1: confirmed, so comparable. On a quick link
+      // every tick is confirmed before the next one runs, and that world is the live one.
+      const after = () => (c === this.tick ? snapshot(this.world) : this.used.has(c) ? this.snaps[c % this.snaps.length] : null);
+      if (c % HASH_EVERY === 0) {
+        const s = after();
+        if (s) this.settling.push([c, hashSnapshot(s)]);
       }
+      while (this.settling.length && this.settling[0][0] + HASH_SETTLE <= c) { const [t, h] = this.settling.shift()!; this.hashes.set(t, h); this.lastHash = [t, h]; }
+      this.onConfirm?.(c - 1, this.seats.map((_, p) => this.inputFor(c - 1, p)), after);
       this.used.delete(c - this.window - 4);
       this.inputs.delete(c - this.window - 70);
     }

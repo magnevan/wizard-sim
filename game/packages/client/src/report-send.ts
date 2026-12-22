@@ -1,0 +1,111 @@
+/**
+ * What a report (report.ts) is made of, and where it goes: a text anyone can read, the match log (match-log.ts) for
+ * replaying, and a picture. The text is shown to the player before anything is sent, and it is the whole of what is
+ * sent beside the log and the picture: nothing about who they are goes in (no name, room code, address or account).
+ *
+ * REPORT_URL is public, as everything on a static page is: it can only take a report in, never read one back, and the
+ * far side limits size and number. why: code/2026-12-22-reports-inbox
+ */
+import { BUILD_COMMIT, SIM_BUILD } from './build-id';
+import type { LegFile, MatchLogFile, Note } from './match-log';
+
+/** Where reports are posted; '' until there is somewhere, and then the box opens a GitHub issue instead. */
+const REPORT_URL: string = '';
+/** The address in use; scripts/report-check.mjs sets its own on the window before the page runs (no link can). */
+export const reportUrl = (): string => (window as unknown as { __reportUrl?: string }).__reportUrl ?? REPORT_URL;
+
+/** The receiver turns away more than this. */
+const MAX_BYTES = 8 << 20;
+const SEND_MS = 45_000;
+
+export interface About {
+  where: { name: string; id: string };
+  checkpoint?: string;
+  /** The Stats panel's rows. */
+  rows: [string, string][];
+  /** The machine: browser, graphics, window, a line each. */
+  machine: string[];
+  /** The last load's timing, as text. */
+  load?: string;
+}
+
+export interface ReportFile { kind: 'wizard-sim-report'; v: 1; id: string; note: string; made: string; commit: string; sim: string; about: About; log: MatchLogFile | null }
+
+/** Short enough to say aloud, and its first part sorts by time. */
+export const newReportId = (now = Date.now()): string => `R-${Math.floor(now / 1000).toString(36)}-${Math.random().toString(36).slice(2, 6).padEnd(4, '0')}`;
+
+export function makeReport(note: string, id: string, about: About, log: MatchLogFile | null): ReportFile {
+  return { kind: 'wizard-sim-report', v: 1, id, note, made: new Date().toISOString(), commit: BUILD_COMMIT, sim: SIM_BUILD, about, log };
+}
+
+/** A tick as minutes and seconds of play. */
+export const clock = (tick: number): string => `${Math.floor(tick / 3600)}:${String(Math.floor((tick % 3600) / 60)).padStart(2, '0')}`;
+
+const seatName = (s: unknown): string => `Player ${Number(s) + 1}`;
+function noteText(n: Note): string {
+  switch (n.kind) {
+    case 'downed': return `${seatName(n.seat)} went down`;
+    case 'up': return `${seatName(n.seat)} got up`;
+    case 'wiped': return 'Everyone was down';
+    case 'wave': return `Wave ${n.wave} began`;
+    case 'wave clear': return `Wave ${n.wave} cleared`;
+    case 'checkpoint': return `Checkpoint ${n.id}`;
+    case 'seat': return `${seatName(n.seat)} is ${n.is === 'here' ? 'back' : n.is}`;
+    case 'desync': return `DESYNC with ${seatName(n.seat)} at tick ${n.at} (ours ${Number(n.mine).toString(16)}, theirs ${Number(n.theirs).toString(16)})`;
+    case 'long frame': return `One frame took ${n.ms} ms`;
+    case 'error': return `ERROR${n.times ? ` (${n.times} times)` : ''} ${n.text}`;
+    default: return n.kind[0].toUpperCase() + n.kind.slice(1);
+  }
+}
+
+function legText(l: LegFile): string[] {
+  const head = l.match ? `Online match ${l.match}, this page played seat ${l.seat! + 1} of ${l.players}` : 'Offline';
+  const t = l.times;
+  const mean = (k: number) => Math.round(t.reduce((n, r) => n + r[k], 0) / t.length), most = (k: number) => Math.max(...t.map((r) => r[k]));
+  return [
+    `## ${l.room}: ${head}`,
+    `Ticks ${l.first} to ${l.first + l.ticks} (${clock(l.first)} to ${clock(l.first + l.ticks)})${l.runes ? ', all runes (?runes=1)' : ''}${l.keyframes.some((k) => k.edited) ? ', changed by hand in the Tools panel' : ''}`,
+    ...l.tunes.filter((x) => Object.keys(x.map).length).map((x) => `Tuning from tick ${x.at}: ${JSON.stringify(x.map)}`),
+    ...(t.length ? [`Frames: ${mean(1)} a second on average, ${Math.min(...t.map((r) => r[1]))} at worst; longest frame ${most(2)} ms`] : []),
+    ...(t.length && l.match ? [`Network: round trip ${mean(3)} ms on average, ${most(3)} at worst; ${t.reduce((n, r) => n + r[4], 0)} ticks replayed, ${t.reduce((n, r) => n + r[5], 0)} waited`] : []),
+    ...l.notes.map((n) => `${clock(n.tick)}  (tick ${n.tick})  ${noteText(n)}`),
+  ];
+}
+
+/** The report in words: what the player is shown, and what a reader opens first. */
+export function reportText(r: ReportFile): string {
+  const a = r.about;
+  return [
+    `# Wizard Sim report ${r.id}`, '', r.note || '(no note)', '',
+    `Where: ${a.where.name} (#${a.where.id})${a.checkpoint ? `, checkpoint ${a.checkpoint}` : ''}`,
+    `Made: ${r.made}`,
+    `Build: commit ${r.commit}, sim ${r.sim}`,
+    ...a.machine, '',
+    ...(r.log ? [`# The match, newest last (now at tick ${r.log.now.tick})`, '', ...r.log.legs.flatMap((l) => [...legText(l), ''])] : ['No match log.', '']),
+    '# State', '', ...a.rows.map(([k, v]) => `${k}: ${v}`),
+    ...(a.load ? ['', '# Last load', '', a.load] : []),
+  ].join('\n');
+}
+
+export async function gzip(text: string): Promise<Uint8Array> {
+  const s = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+
+function b64(b: Uint8Array): string {
+  let s = '';
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+/** Posts a report. Rejects with a reason fit to show. `picture`: a JPEG data URL. */
+export async function sendReport(r: ReportFile, picture: string | null, url = reportUrl()): Promise<void> {
+  const body = JSON.stringify({ v: 1, id: r.id, text: reportText(r), log: b64(await gzip(JSON.stringify(r))), picture: picture?.split(',')[1] ?? '' });
+  if (body.length > MAX_BYTES) throw new Error('it is too big');
+  let res: Response;
+  // text/plain keeps this a "simple" request: the receiver can't answer a browser's preflight
+  try { res = await fetch(url, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body, credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(SEND_MS) }); }
+  catch { throw new Error('no connection, or the report box is closed'); }
+  const ans = await res.json().catch(() => null) as { ok?: boolean; error?: string } | null;
+  if (!ans?.ok) throw new Error(ans?.error ?? `the answer was ${res.status}`);
+}

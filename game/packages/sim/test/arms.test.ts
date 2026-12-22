@@ -6,13 +6,20 @@
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import {
-  ARCH, ARCHETYPES, ARMS, BTN, EL, GUARD, KIND, NO_INPUT, SHAPES, SURF, TEAM, ZONE, createWorld, elementId, quantize, spawnBody, step,
+  ARCH, ARCHETYPES, ARMS, BTN, EL, GUARD, KIND, NO_INPUT, SHAPES, STATUS, SURF, TEAM, ZONE, createWorld, elementId, quantize, spawnBody, step,
   type PlayerInput, type World,
 } from '../src';
 import { anchored, damageGuard, guardBeam, resist, RES, taken, walkMult } from '../src/guards';
 import { N_EL } from '../src/elements';
 import { cellAt } from '../src/surfaces';
 import { measure } from '../../../tools/weapon-dps';
+
+/** Runs `f` with every knockdown certain and longer than the run, so a test can see which bodies a hit would floor. */
+function surelyFloored(f: () => void): void {
+  const { knockRate, knockdown } = STATUS;
+  STATUS.knockRate = 1e12; STATUS.knockdown = 100;
+  try { f(); } finally { STATUS.knockRate = knockRate; STATUS.knockdown = knockdown; }
+}
 
 class Driver {
   aim = { x: 1, y: 0 };
@@ -392,11 +399,9 @@ describe('weapons: Heavies and Specials', () => {
   it('the maul\'s fissure knocks down everything in its lane, nothing beside it', () => {
     const { w, dummy, go } = heavyWith(['sigil', 'earth']);
     const inLane = dummy(6, 0, 8), beside = dummy(4, 2.2, 9);
-    let down = false;
-    w.bodies.down.fill(0);
-    for (let k = 0; k < 1; k++) go();
-    down = w.bodies.hp[inLane] < 400;
-    expect(down).toBe(true);
+    surelyFloored(go);
+    expect(w.bodies.down[inLane]).toBeGreaterThan(0);
+    expect(w.bodies.down[beside]).toBe(0);
     expect(w.bodies.hp[beside]).toBe(400);
   });
 

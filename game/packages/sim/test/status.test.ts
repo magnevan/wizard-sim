@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { applyHit } from '../src/hit';
+import { applyHit, type HitOpts } from '../src/hit';
 import { EL, N_EL } from '../src/elements';
-import { AI, ARCH, ARCHETYPES, BTN, KIND, NO_INPUT, TEAM, createWorld, elementId, quantize, spawnBody, step, type World } from '../src';
+import { AI, ARCH, ARCHETYPES, BTN, KIND, NO_INPUT, STATUS, TEAM, WARD, createWorld, elementId, quantize, spawnBody, step, type World } from '../src';
 
 const idle = (w: World, n: number) => { for (let k = 0; k < n; k++) step(w, [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT]); };
 const press = (w: World, over: object) => step(w, [quantize({ ...NO_INPUT, aimX: 32, aimY: 0, ...over }), NO_INPUT, NO_INPUT, NO_INPUT]);
@@ -60,5 +60,54 @@ describe('statuses', () => {
     };
     expect(hit(false)).toBe(true);
     expect(hit(true)).toBe(false);
+  });
+});
+
+describe('knockdown', () => {
+  const ROCK: HitOpts = { scale: 0.5, heal: false, scald: false, freeze: false, source: -1, dirX: 1, dirY: 0, push: 0 };
+  const earth = (n: number) => { const c = new Uint8Array(N_EL); c[EL.earth - 1] = n; return c; };
+  /** Share of 2000 Earth hits that floor a standing body of `hp`. */
+  const floored = (hp: number, o: Partial<HitOpts> = {}, n = 1) => {
+    const w = createWorld(1, 1, { dummies: false }), b = w.bodies;
+    const e = spawnBody(w, -1, KIND.enemy, TEAM.enemies, 3, 0, hp, 0.4);
+    b.arch[e] = ARCH.swarmer;
+    let down = 0;
+    for (let k = 0; k < 2000; k++) { b.hp[e] = hp; b.down[e] = 0; applyHit(w, e, earth(n), 0, { ...ROCK, ...o }); if (b.down[e]) down++; }
+    return down / 2000;
+  };
+
+  it('is a chance that falls with body size and grows with the hit', () => {
+    const goblin = floored(ARCHETYPES[ARCH.swarmer].hp), wizard = floored(100), brute = floored(ARCHETYPES[ARCH.brute].hp);
+    expect(goblin).toBeCloseTo(0.785, 1);
+    expect(wizard).toBeCloseTo(0.667, 1);
+    expect(brute).toBeCloseTo(0.519, 1);
+    expect(goblin).toBeGreaterThan(wizard);
+    expect(wizard).toBeGreaterThan(brute);
+    expect(floored(100, { scale: 1 }, 3)).toBeGreaterThan(wizard);
+  });
+
+  it('never comes from a hit under the minimum weight', () => {
+    expect(floored(30, { scale: STATUS.knockMin * 0.99 })).toBe(0);
+    expect(floored(30, { scale: STATUS.knockMin })).toBeGreaterThan(0);
+  });
+
+  it('is not renewed while the body is down', () => {
+    const w = createWorld(1, 1, { dummies: false }), b = w.bodies;
+    for (let k = 0; k < 200; k++) { b.hp[0] = 100; b.down[0] = 5; applyHit(w, 0, earth(3), 0, { ...ROCK, scale: 1 }); expect(b.down[0]).toBe(5); }
+  });
+
+  it('a sliver leaking through a stone slab hurts but never floors; most of a blow getting through can', () => {
+    const through = (n: number) => {
+      const w = createWorld(1, 1, { dummies: false }), b = w.bodies;
+      let hurt = 0, down = 0;
+      for (let k = 0; k < 200; k++) {
+        w.seats.ward[0] = WARD.stone; w.seats.wardMax[0] = w.seats.wardHp[0] = 60; b.hp[0] = 100; b.down[0] = 0; // slabs of 20
+        if (applyHit(w, 0, earth(n), 0, { ...ROCK, scale: 1 }) > 0) hurt++;
+        if (b.down[0]) down++;
+      }
+      return { hurt, down };
+    };
+    expect(through(1)).toEqual({ hurt: 200, down: 0 }); // 28 on a slab that stops 25
+    expect(through(2).down).toBeGreaterThan(100);
   });
 });

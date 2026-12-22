@@ -39,9 +39,10 @@ stairs = [west_end, stair_top, (-152, -24), (-152, -10), (-152, 2), quay_e]
 quay_w, road_top = (-276, 22), (-150, -58)
 climb = [quay_w, (-294, 10), (-296, -8), (-282, -18), (-185, -18), (-173, -30), (-185, -42), (-262, -42), (-274, -54), (-262, -66), (-175, -66), road_top, west_end]
 
+gy, gy_door, gy_turn = (116, -72), (116, -56), (108, -50)      # the guards' yard beside the main gate (greybox.py GY), its steps, the turn off the road
 WALKS = [   # id, name, [(points, walked before?)], label spot
-    ('S', 'The lecture hall to the yard', [([hall, (30, -114), (25, -98), (10, -98), (0, -102), lane, yard_gate, yard_ring], 0)], (-30, -128)),
-    ('A', 'The yard to the infirmary, by the armillary', [([yard_ring, yard_gate, lane, (0, -102)], 1), ([(0, -102), cNedge, cN, cN0, (0, -16), (30, -36), cE1, cE, cEdge], 0), (roadA + [well], 0)], (276, -50)),
+    ('S', "The lecture hall to the guards' yard", [([hall, (30, -114), (25, -98), (10, -98), (0, -102), cNedge, cN, (0, -47), cE1, cE, gy_turn, gy_door, gy], 0)], (-30, -128)),
+    ('A', "The guards' yard to the infirmary", [([gy, gy_door, gy_turn, cEdge], 1), (roadA + [well], 0)], (276, -50)),
     ('B', 'The infirmary to the battery', [([well, iE], 0), (roadB, 0)], (406, -14)),
     ('C', 'The battery to the ward line', [(along_line, 0)], (150, -186)),
     ('D', 'The ward line to the waterworks', [([ward_mid, back_gate, lane], 0), ([lane, cNedge, cN, cN0], 1), ([cN0, cE1], 0), (gorge_path, 0)], (138, -150)),

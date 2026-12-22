@@ -101,9 +101,9 @@ async function serve() {
     view.ground.budget = 1e9;   // a picture seconds after the last one: the ground's cache fills in one go
     window.__step = (s, picture) => { view.opts.noRender = !picture; window.__tick(s); view.opts.noRender = false; };
     window.__words = () => {
-      const c = document.querySelector('.cap-line.on');
+      const said = [...document.querySelectorAll('.speech.on')].map((c) => `${c.querySelector('b').textContent}: "${c.querySelector('span').textContent}"`).join(' / ');
       const b = window.wizardSim.world.bodies;
-      return { hp: (100 * b.hp[0]) / b.maxHp[0], caption: c ? `${c.querySelector('b').textContent}: "${c.querySelector('span').textContent}"` : '', prompt: window.__prompt };
+      return { hp: (100 * b.hp[0]) / b.maxHp[0], caption: said, prompt: window.__prompt };
     };
     window.__truth = () => {
       const { world: w } = window.wizardSim, b = w.bodies;

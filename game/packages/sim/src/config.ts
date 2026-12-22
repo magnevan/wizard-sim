@@ -21,10 +21,11 @@ export const WELL = { fail: 75, grace: 6, gutter: 1.4, surge: 3.6, own: 1, throu
 /**
  * The campaign's early going. `regen`: your own pools' R in a campaign area, far under the arenas' (at their rate a
  * single element is spammy). `hardy`: wizards there have this many times BODY.wizardHp, unshown (the bar is a share), so
- * the first fights from your own hands, with no healing yet, aren't brutal. `life`: the Life you bring from the
- * infirmary (stop 1), a small pool of your own from then on.
+ * the first fights from your own hands, with no healing yet, aren't brutal. `sigil`: the Bindings you start the route
+ * with (the rest of the game has CASTING.bindings). `life`: the Life you bring from the infirmary (stop 1), a pool of
+ * your own from then on.
  */
-export const CAMPAIGN = { regen: 0.25, hardy: 2, life: 2 } as const;
+export const CAMPAIGN = { regen: 0.25, hardy: 2, sigil: 1, life: 1 } as const;
 
 /**
  * Rune pools, about 4 per element. Regen is one shared budget: `regen` runes a second in total, shared equally among
@@ -632,6 +633,13 @@ export const ARMS = {
   chargeStage2: 0.65,
   blowKnock: { staff: 3, water: 12, life: 0, cold: 4, lightning: 3, fire: 4, earth: 9, blade: 4 },
   blowHalf: { staff: 0.15, water: 0.11, life: 0.12, cold: 0.07, lightning: 0.1, fire: 0.15, earth: 0.15, blade: 0.065 },
+  /**
+   * The swung blades: how far to each side of the aim the drawn blade passes (turns), wider than blowHalf. A Strike or Heavy
+   * with no enemy in its cone still takes the one nearest the aim that the blade passes over; swingSlack (u) is
+   * added to its reach for that, since a body is drawn a little wider than it is in the sim. why: design/2026-12-22-a-swing-hits-what-it-passes
+   */
+  swingHalf: { fire: 0.195, blade: 0.195 } as Partial<Record<string, number>>,
+  swingSlack: 0.2,
   blowReach: { staff: 1, water: 1.2, life: 1.5, cold: 1, lightning: 1, fire: 1, earth: 1, blade: 1 },
   /** A blow's elements land at this share of a spell's power (a Sweep at sweepScale of that again). */
   blowPayload: 0.5,

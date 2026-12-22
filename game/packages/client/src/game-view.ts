@@ -16,6 +16,8 @@ export interface ViewCamera {
    * height the ray meets the ground.
    */
   screenToWorld(sx: number, sy: number, lift?: number): { x: number; y: number };
+  /** The body drawn under a screen pixel, never `but` (the asker's own); -1 for the bare ground. */
+  bodyUnder(w: World, sx: number, sy: number, but: number): number;
   /** World point on the ground -> screen pixel. */
   worldToScreen(x: number, y: number): { x: number; y: number };
 }

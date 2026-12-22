@@ -1,6 +1,6 @@
 // The goblin tied at the main gate and the guard with it (captive.ts): there while someone is near, and nothing changes them.
 import { describe, expect, it } from 'vitest';
-import { ARCH, CAPTIVE, EL, KIND, NO_INPUT, T, captiveBody, captiveOf, captiveSpot, captiveStrain, createWorld, hashWorld, restore, snapshot, spawnEnemy, step, type PlayerInput, type World } from '../src';
+import { ARCH, CAPTIVE, EL, EV, KIND, NO_INPUT, T, captiveBody, captiveOf, captiveSpot, captiveStrain, createWorld, hashWorld, restore, snapshot, spawnEnemy, step, type PlayerInput, type World } from '../src';
 import { applyHit } from '../src/hit';
 import { weaponBlow } from '../src/blows';
 
@@ -54,6 +54,9 @@ describe('the goblin at the gate', () => {
         applyHit(w, i, els, 0, { scale: 1, heal: el === EL.life, scald: false, freeze: false, frontal: false, dirX: 1, dirY: 0, push: 5, source: 0 } as Parameters<typeof applyHit>[4]);
       }
       weaponBlow(w, 0, 0, { half: 0.5, reach: 12, dmg: 50, knock: 20, scale: 1, look: 0, p: null, move: 'sweep' });
+      // the blow shows that it did no harm, and no number
+      expect(w.events.filter((e) => e.who === i && e.ev === EV.knock)).toHaveLength(1);
+      expect(w.events.some((e) => e.who === i && (e.kind === 'hit' || e.kind === 'heal'))).toBe(false);
       run(w, 30);
       expect([b.x[i], b.y[i], b.hp[i]]).toEqual([x, y, b.maxHp[i]]);
       expect([b.burn[i], b.wet[i], b.chill[i], b.frozen[i], b.stun[i], b.down[i]]).toEqual([0, 0, 0, 0, 0, 0]);

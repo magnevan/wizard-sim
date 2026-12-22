@@ -15,13 +15,14 @@ import { survivePress, tickSurvive } from './survive';
 import { atan2Turns } from './trig';
 import { BATTERY, batteryPress, driveButtons, driveSpray, driveTarget, driving, hasBattery, siteOf } from './battery';
 import { BATTERY_CHECKPOINTS, BWAVES, batteryReached, batteryStandoff, fightOver, holdSpot, laneTarget, repairPress, tickBatteryWaves } from './battery-waves';
-import { ARCHETYPES, ATTACK } from './archetypes';
+import { ARCH, ARCHETYPES, ATTACK } from './archetypes';
 import { courtLeaveTo } from './court';
 import { boutPresence, boutPress, boutStruck, layBout, newBout, tickBout } from './bout';
 import { withTalk } from './talk';
 import { withDrill } from './yard-gate';
 import { drumSlack, drumStruck, layDrum, newDrum, tickDrum } from './drum';
 import { lateOrderly, tickOrderly } from './orderly';
+import { FLAME, FTAG, flamePress, layFlame, newFlame, soldierPost, stamperFace, stamperSpot, tickFlame, archerMark } from './flame';
 import {
   INFIRMARY_CHECKPOINTS, atInfirmary, hasInfirmary, inInfirmary, infirmaryLeaveTo, infirmaryReached, lateInfirmary, newInfirmary, tickInfirmary,
 } from './infirmary';
@@ -156,6 +157,29 @@ const DRUM_MODE: Mode = {
   slack: drumSlack,
   struck: (w, src, t, o) => boutStruck(w, src, t, o) ?? drumStruck(w, src, t, o),
   pools: (w) => [w.drum!, w.bout!],
+};
+
+/** Guarding a flame at the ward line, in grey (flame.ts): Sigil's weapon casts, Life and Fire, and Shield after the first heap. */
+const FLAME_MODE: Mode = {
+  id: 'flame',
+  campaign: true,
+  state: (w) => { w.flame = newFlame(); unlock(w, EL.sigil, ROUTE.sigil); },
+  setup: (w) => layFlame(w),
+  press: flamePress,
+  director: (w) => tickFlame(w),
+  // a blade does nothing to a heap: only a spell carrying Fire reaches it
+  struck: (w, _src, t) => (w.bodies.kind[t] === KIND.enemy && w.bodies.arch[t] === ARCH.heap ? 'skip' : undefined),
+  wizardHp: () => BODY.wizardHp * CAMPAIGN.hardy,
+  enemies: {
+    holdAt: stamperSpot,
+    holdFace: stamperFace,
+    target: archerMark,
+    standoff: (w, i) => (w.flame!.tag[i] === FTAG.archer ? [w.flame!.spotX[i], w.flame!.spotY[i]] : undefined),
+    shotRange: (w, i) => (w.flame!.tag[i] === FTAG.archer ? FLAME.shotRange : undefined),
+    allyPost: soldierPost,
+  },
+  pools: (w) => [w.flame!],
+  onSpawn: (w, i) => { w.flame!.tag[i] = 0; },
 };
 
 /** The courtyard: the academy's central court and the opening's hub; for now only its gates out (court.ts). */
@@ -322,10 +346,10 @@ function withAmbush(m: Mode): Mode {
   };
 }
 
-export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: DRUM_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withTalk(withDrill(withAmbush(withInfirmary(OPENING_MODE)))) };
+export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: DRUM_MODE, flame: FLAME_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withTalk(withDrill(withAmbush(withInfirmary(OPENING_MODE)))) };
 
 const ROOM_MODE: Readonly<Record<Room, ModeId>> = {
-  sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', drum: 'drum', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'opening',
+  sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', drum: 'drum', flame: 'flame', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'opening',
 };
 
 export const modeOf = (room: Room): Mode => MODES[ROOM_MODE[room]];

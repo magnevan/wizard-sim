@@ -9,6 +9,7 @@ import { yardPrompt } from './yard-text';
 import { infirmaryPrompt } from './infirmary-text';
 import { ambushPrompt } from './ambush-text';
 import { drumPrompt } from './drum-text';
+import { flamePrompt } from './flame-text';
 
 /** What the HUD lends a mode for its banner (hud-core.ts). */
 export interface BannerKit {
@@ -32,6 +33,7 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
   infirmary: { banner: (k, w, t) => k.prompt(infirmaryPrompt(w, k.seat()), t) },
   yard: { banner: (k, w, t) => k.prompt(yardPrompt(w, k.seat()), t) },
   drum: { banner: (k, w, t) => k.prompt(drumPrompt(w, k.seat()), t) },
+  flame: { banner: (k, w, t) => k.prompt(flamePrompt(w, k.seat()), t) },
   // the one world: the drill's prompt on the yard's floor, the infirmary's near its well, the ambush's on its lawn, else the battery's lesson once it has begun
   opening: {
     banner: (k, w, t) => {

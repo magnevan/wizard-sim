@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { tunables } from '@wizard-sim/sim';
+import { tunables, type Element } from '@wizard-sim/sim';
+import { rules } from '@wizard-sim/rules';
 import { GROUP_HOW, howOf, piecesOf } from '../src/tune/guide';
 import { noteIds, noteOf } from '../src/tune/notes';
 import { CATALOGUE, badTokens, blast, reaches, spellSubject } from '../src/tune/reach';
@@ -31,6 +32,23 @@ describe('how it works', () => {
   });
   it('names only knobs that change the thing it is about', () => {
     expect(CATALOGUE.flatMap((s) => refs(howOf(s)).filter((id) => !reaches(noteOf(id)!.reach, s) && !noteOf(id)!.reach.split(' ').includes('you')).map((id) => `${s.name}: ${id}`))).toEqual([]);
+  });
+  it('every mix of two or three says what each other element adds, in knobs that change it', () => {
+    const els = ['fire', 'water', 'cold', 'ice', 'steam', 'lightning', 'arcane', 'earth', 'life'] as Element[], casts = ['force', 'area', 'place', 'conjure'] as const;
+    // what a queue can hold: neither cancelling nor merging into one rune
+    const fits = (a: Element, b: Element): boolean => rules.addElement([a], b).kind === null;
+    const pairs = els.flatMap((a, i) => els.slice(i + 1).filter((b) => fits(a, b)).map((b) => [a, b]));
+    const mixes = [...pairs, ...pairs.flatMap(([a, b]) => els.slice(els.indexOf(b) + 1).filter((c) => fits(a, c) && fits(b, c)).map((c) => [a, b, c])), ...pairs.map((p) => ['sigil' as Element, ...p]), ...pairs.map((p) => ['shield' as Element, ...p])];
+    const bad: string[] = [];
+    for (const m of mixes) for (const c of casts) {
+      const s = spellSubject(m, c);
+      if (!s) continue;
+      const lines = howOf(s);
+      if (!m.includes('shield' as Element) && !m.includes('sigil' as Element) && lines.filter(([l]) => l.startsWith('+ ')).length !== m.length - 1) bad.push(`${m.join('+')}/${c}: lines`);
+      for (const [l, t] of lines) if (/undefined/.test(l + t)) bad.push(`${m.join('+')}/${c}: ${l} ${t}`);
+      for (const id of refs(lines)) if (!noteOf(id) || (!reaches(noteOf(id)!.reach, s) && !noteOf(id)!.reach.split(' ').includes('you'))) bad.push(`${m.join('+')}/${c}: ${id}`);
+    }
+    expect(bad).toEqual([]);
   });
   it('names a knob inside a formula, and shows the value alone in a sentence', () => {
     expect(piecesOf('{damage.fire} × 2, for {status.burn} s')).toEqual([{ id: 'damage.fire', named: true }, ' × 2, for ', { id: 'status.burn', named: false }, ' s']);

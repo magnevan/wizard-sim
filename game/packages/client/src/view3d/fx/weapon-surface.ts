@@ -54,6 +54,11 @@ void main(){
     c=mix(c,vec3(2.,1.65,.53),smoothstep(.69,1.,h));
   }else if(el==${EL.lightning}){
     c=mix(vec3(.38,.17,.99),vec3(2.1,1.8,3.),smoothstep(.37,.89,h));
+  }else if(el==${EL.sigil}){
+    // light held in a drawn shape: amber where it turns away, so it keeps an outline on pale stone, white where it faces you
+    float k=h-.42*rim+.12*(f-.5);
+    c=mix(vec3(.4,.085,.002),vec3(1.35,.52,.03),smoothstep(.05,.45,k));
+    c=mix(c,vec3(2.3,2.05,1.5),smoothstep(.6,.98,k));
   }else{
     c=mix(vec3(.22,.003,.32),vec3(1.22,.016,.75),smoothstep(.12,.58,h));
     c=mix(c,vec3(2.6,1.3,2.4),smoothstep(.65,1.,h));

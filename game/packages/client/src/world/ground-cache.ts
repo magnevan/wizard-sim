@@ -112,6 +112,15 @@ export class GroundCache {
     this.fresh = true;
   }
 
+  /**
+   * Let the bake see the scene's lights (call it when the scene gets one), though it draws none of their light: three
+   * keys a program by how many lights there are, so with none the bake would need a second copy of every floor's shader,
+   * which no warm-up compiles. why: code/2026-12-22-ground-programs
+   */
+  seeLights(scene: THREE.Scene): void {
+    scene.traverse((o) => { if ((o as THREE.Light).isLight) o.layers.enable(BAKE_LAYER); });
+  }
+
   private ensure(renderer: THREE.WebGLRenderer): void {
     const [dx, dz] = densityFor(renderer.getDrawingBufferSize(new THREE.Vector2()).y), D = CACHE_U.grBkD.value;
     if (this.rt && D.x === dx && D.y === dz) return;

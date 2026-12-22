@@ -175,6 +175,15 @@ const SWEEP_EVERY = 15;
 let sweepIn = 0;
 
 /**
+ * Keep everything in the scene but the world out of the haze, now. Leaving the haze changes a material's program, so the
+ * view runs this before a warm-up, or what it compiled would be the wrong ones. why: code/2026-12-22-ground-programs
+ */
+export function sweepHaze(scene: THREE.Scene, world: THREE.Object3D): void {
+  sweepIn = SWEEP_EVERY;
+  for (let i = 0; i < scene.children.length; i++) if (scene.children[i] !== world) scene.children[i].traverse(clearFog);
+}
+
+/**
  * Each frame: the haze's heights from the ground the view is on (u), and the sun's way for the water's glitter. Only
  * the world (`world`, the kit's root) takes the haze: everything else in the scene (wizards, enemies, spells, ground
  * warnings) is kept out of it, so what the fight needs keeps its full contrast however far below it stands.
@@ -183,10 +192,7 @@ export function hazeAt(scene: THREE.Scene, world: THREE.Object3D, groundY: numbe
   const f = scene.fog as THREE.Fog | null, m = MOODS[MOOD.name];
   if (f && m.haze) {
     f.near = groundY - m.haze.top * upm; f.far = groundY - m.haze.depth * upm;
-    if (--sweepIn <= 0) {
-      sweepIn = SWEEP_EVERY;
-      for (let i = 0; i < scene.children.length; i++) if (scene.children[i] !== world) scene.children[i].traverse(clearFog);
-    }
+    if (--sweepIn <= 0) sweepHaze(scene, world);
   }
   const d = MOOD_U.mdSun.value;
   d.set(sun.x - target.x, sun.y - target.y, sun.z - target.z, d.w);

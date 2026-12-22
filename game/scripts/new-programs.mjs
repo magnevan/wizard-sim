@@ -60,5 +60,5 @@ try {
   }, at, gpu ? 2 : 6);
   console.log(`${rows.start} programs when ready; ${rows.out.length} more on the walk (ended at ${rows.at.map((v) => v.toFixed(0)).join(', ')})`);
   for (const o of rows.out) console.log(`  at x ${o.x}: ${o.what} (${o.kb} KB), frame ${o.ms.toFixed(0)} ms${o.kind ? `  ${o.kind}` : ''}`);
-  if (rows.out.some((o) => o.ground)) { console.log('FAIL: ground programs were built after the loading screen'); process.exitCode = 1; }
+  if (rows.out.some((o) => o.kind)) { console.log('FAIL: ground programs or cut pieces\' were built after the loading screen'); process.exitCode = 1; }
 } finally { await browser.close(); await stop(); }

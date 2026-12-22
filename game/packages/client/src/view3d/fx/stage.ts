@@ -13,7 +13,8 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { prof } from '../../profiler';
 import { loadTiming } from '../../load-timing';
-import { nextTask, painted } from '../../slices';
+import { painted } from '../../slices';
+import { programsReady, type Prog } from './shader-wait';
 
 /** Uniforms every effect reads, shared by reference: the world's resolved depth, the target's size and the camera's range. */
 export const FX_U = {
@@ -162,72 +163,6 @@ const DEPTH_COPY = new THREE.ShaderMaterial({
   depthTest: true, depthFunc: THREE.AlwaysDepth, depthWrite: true, colorWrite: false,
 });
 
-/** What three keeps of a compiled program, as far as the warm-up needs it. */
-interface Prog { type: string; isReady(): boolean; getUniforms(): unknown }
-/** Where a warm-up reports: the load that started it. */
-type Told = ReturnType<typeof loadTiming.mine>;
-/** How often a warm-up asks which programs are ready (ms), and of how many at once: each ask is a round trip to the GPU process. */
-const ASK_EVERY_MS = 50, ASK_AT_ONCE = 8;
-/**
- * With no program newly ready for this long (ms), the next one is waited for: an effect's (small to compile, and some
- * never report ready until used), or one of three's lit ones (a stone floor takes Direct3D 10 s or more).
- */
-const STALL_FX_MS = 2000, STALL_LIT_MS = 15_000;
-/** Waiting for a program took less than this (ms): it was done and hadn't said so. */
-const QUICK_MS = 100;
-
-/**
- * Resolves once every program three has made is ready, asking without stopping the page. Asking a program for its
- * uniforms instead waits for its link and for whatever is queued before it, which held the page for up to 40 s; that is
- * left for programs that stop reporting. Each such wait takes one off the list, so this ends even on a lost context.
- * why: code/2026-12-22-shader-wait
- */
-async function programsReady(renderer: THREE.WebGLRenderer, names: ReadonlyMap<unknown, string>, told: Told): Promise<void> {
-  const clock = shownClock();
-  const all = [...(renderer.info.programs ?? [])] as unknown as Prog[], isFx = (p: Prog) => p.type === 'ShaderMaterial';
-  // the lit ones first: an effect waited for while they compile would wait for them all
-  let left = [...all.filter((p) => !isFx(p)), ...all.filter(isFx)], progress = clock(), waits = 0, longest = 0;
-  // how long to go without news before waiting for one: none once such a wait was quick, as the rest are likely done too
-  const stall = { fx: STALL_FX_MS, lit: STALL_LIT_MS };
-  for (;;) {
-    const was = left.length;
-    let unready = 0;
-    left = left.filter((p) => unready >= ASK_AT_ONCE || (!p.isReady() && ++unready > 0));
-    if (left.length < was) progress = clock();
-    told.count(all.length - left.length, all.length, 'shaders ready');
-    if (!left.length) break;
-    const p = left[0], kind = isFx(p) ? 'fx' : 'lit';
-    if (clock() - progress < stall[kind]) { await new Promise((ok) => setTimeout(ok, ASK_EVERY_MS)); continue; }
-    if (stall[kind]) {   // (its name is on the loading screen before the wait, which may hold the page for seconds)
-      told.count(all.length - left.length, all.length, 'shaders ready', `waiting for ${names.get(p) || p.type}; the page may stop until it is done`);
-      await painted();
-    }
-    const t0 = performance.now();
-    try { p.getUniforms(); } catch { /* a program that fails says so at its first draw */ }
-    const took = performance.now() - t0;
-    waits++; longest = Math.max(longest, took);
-    stall[kind] = took < QUICK_MS ? 0 : kind === 'fx' ? STALL_FX_MS : STALL_LIT_MS;
-    left.shift();
-    progress = clock();
-    await nextTask();
-  }
-  told.note('shaders', `${all.length} programs, ${waits} waited for${waits ? `, the longest ${Math.round(longest)} ms` : ''}`);
-}
-
-/**
- * A clock of the time the page has been shown (ms since it was made). Time in a hidden tab doesn't count, and a late
- * tick after one counts at most 250 ms: there the GPU hardly compiles and timers come once a second or rarer.
- */
-function shownClock(): () => number {
-  let shown = 0, at = performance.now();
-  return () => {
-    const t = performance.now();
-    if (document.visibilityState !== 'hidden') shown += Math.min(t - at, 250);
-    at = t;
-    return shown;
-  };
-}
-
 export class FxStage {
   /**
    * Distortion: meshes here draw a screen offset in pixels (rg, added together; b only keeps a fragment from being
@@ -260,6 +195,8 @@ export class FxStage {
   private pending = true;
   /** The compile under way, while `hold` keeps the picture back. */
   private warming: Promise<void> | null = null;
+  /** Which warm-up is the latest: one before it stops waiting. */
+  private turn = 0;
   /**
    * Hold the picture while shaders compile: at the next render the world's and the effects' shaders start compiling
    * (asynchronously where the GPU allows) and nothing is drawn until they're done, so the first frames and casts
@@ -336,7 +273,8 @@ export class FxStage {
       renderer.setRenderTarget(this.rt);
       loadTiming.enter('shaders', 'the graphics driver is compiling');
       const told = loadTiming.mine();
-      const job = programsReady(renderer, this.warm(renderer, fxCamera, world, camera), told).then(async () => {
+      const names = this.warm(renderer, fxCamera, world, camera), turn = ++this.turn;
+      const job = programsReady([...(renderer.info.programs ?? [])] as unknown as Prog[], { told, names, current: () => turn === this.turn }).then(async () => {
         if (this.warming !== job) return;
         told.enter('ground', 'the ground in view');
         await painted();

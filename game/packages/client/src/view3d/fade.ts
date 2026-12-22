@@ -625,13 +625,14 @@ export class Fader {
     group.name = 'cut-warmers';
     for (const o of this.occluders) o.obj.traverse((x) => {
       const m = x as THREE.Mesh;
-      if (!m.isMesh) return;
+      const cutting = this.cutting.get(o.obj);
+      if (!m.isMesh || (cutting && !cutting.mats.has(m))) return;   // (what stands in for a building being cut: added below)
       const casts = m.castShadow && !!this.vols.get(o.obj) && !!m.geometry.getAttribute('fadeVol');
       const inst = (m as THREE.InstancedMesh).isInstancedMesh ? m as THREE.InstancedMesh : null;
       // what of the mesh, besides its material, picks the program
       const sig = `${casts}${m.receiveShadow}|${inst ? `i${!!inst.instanceColor}` : ''}|${Object.entries(m.geometry.attributes).map(([n, a]) => n + a.itemSize).sort().join()}`;
       // (its own, if it is being cut already)
-      for (const mat of [this.cutting.get(o.obj)?.mats.get(m) ?? m.material].flat()) {
+      for (const mat of [cutting?.mats.get(m) ?? m.material].flat()) {
         const key = `${mat.uuid}|${sig}`;
         if (seen.has(key)) continue;
         seen.add(key);

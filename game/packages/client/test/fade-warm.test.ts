@@ -44,4 +44,23 @@ describe('fader stand-ins', () => {
     fader.dispose();
     expect(freed).toBe(standIns.length);
   });
+
+  it('are the same when a building is already being cut as the warm-up starts', () => {
+    const piece = block(new THREE.MeshStandardMaterial(), 3, true);
+    piece.obj.userData.fadeFloors = [{ vol: 0, y: 0, polys: [[[-4, 1], [4, 1], [4, 4], [-4, 4]]] }];
+    const cam = new THREE.PerspectiveCamera(30, 16 / 9, 0.5, 500);
+    cam.position.set(0, 35, 33); cam.lookAt(0, 0, 0); cam.updateMatrixWorld(true);
+    const keys = (cutFirst: boolean) => {
+      const fader = new Fader([piece]), world = new THREE.Group();
+      if (cutFirst) fader.update(cam, [{ x: 0, y: 0, z: 0, h: 2.7 }], 0.1, new THREE.Vector2(1920, 1080));
+      expect(fader.count).toBe(cutFirst ? 1 : 0);
+      fader.warm(world);
+      const out = (world.children[0].children as THREE.Mesh[]).flatMap(asks);
+      fader.dispose();
+      return out;
+    };
+    const plain = keys(false);
+    expect(plain.some((k) => k.includes('fade-stub'))).toBe(true);
+    expect(keys(true)).toEqual(plain);
+  });
 });

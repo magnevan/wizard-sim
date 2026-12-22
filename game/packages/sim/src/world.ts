@@ -657,6 +657,8 @@ export interface Infirmary {
   health: Float64Array; tent: Uint8Array; by: Int8Array;
   /** The hurt on the road up (wayside.ts), per person: their body or -1, health, ticks since they were mended (0: hurt), who healed them last, how far down the road they are. */
   waySlot: Int16Array; wayHealth: Float64Array; wayT: Int32Array; wayBy: Int8Array; wayLeg: Uint8Array; wayLegT: Int32Array;
+  /** Per seat: has it healed one of the hurt yet, here or in the camp (wayside.ts)? */
+  hasHealed: Uint8Array;
 }
 
 /** A party as plain data: what crosses between areas, over the network and into a save. */

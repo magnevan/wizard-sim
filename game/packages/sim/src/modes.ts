@@ -17,6 +17,7 @@ import { BATTERY, batteryPress, driveButtons, driveSpray, driveTarget, driving, 
 import { BATTERY_CHECKPOINTS, BWAVES, batteryReached, batteryStandoff, holdSpot, laneTarget, repairPress, tickBatteryWaves } from './battery-waves';
 import { ARCHETYPES, ATTACK } from './archetypes';
 import { courtLeaveTo } from './court';
+import { boutPress, boutStruck, layBout, newBout, tickBout } from './bout';
 import { drumStruck, lateDrum, layDrum, newDrum, tickDrum } from './drum';
 import {
   INFIRMARY_CHECKPOINTS, atInfirmary, hasInfirmary, inInfirmary, infirmaryLeaveTo, infirmaryReached, lateInfirmary, newInfirmary, tickInfirmary,
@@ -135,18 +136,19 @@ const YARD_MODE: Mode = {
 };
 
 /**
- * The practice drum in grey (drum.ts): the opening's rules (Sigil's weapon casts only) on the practice ground, played
- * through calm, wild and stopped, then over again.
+ * The practice drum in grey (drum.ts) and the sergeant's bout (bout.ts): the opening's rules (Sigil's weapon casts only)
+ * on the practice ground, played through the straw, the bout, wild and stopped, then over again.
  */
 const DRUM_MODE: Mode = {
   id: 'drum',
   campaign: true,
-  state: (w) => { w.drum = newDrum(); unlock(w, EL.sigil, ROUTE.sigil); },
-  setup: (w) => layDrum(w),
-  director: (w) => tickDrum(w),
+  state: (w) => { w.drum = newDrum(); w.bout = newBout(); unlock(w, EL.sigil, ROUTE.sigil); },
+  setup: (w) => { layDrum(w); layBout(w); },
+  press: boutPress,
+  director: (w) => { tickBout(w); tickDrum(w); },
   late: (w) => lateDrum(w),
-  struck: drumStruck,
-  pools: (w) => [w.drum!],
+  struck: (w, src, t, o) => boutStruck(w, src, t, o) ?? drumStruck(w, src, t, o),
+  pools: (w) => [w.drum!, w.bout!],
 };
 
 /** The courtyard: the academy's central court and the opening's hub; for now only its gates out (court.ts). */

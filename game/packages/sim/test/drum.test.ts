@@ -66,30 +66,19 @@ describe('the practice drum, calm', () => {
     expect(straws(w)).toHaveLength(8);
     foldCalm(w, 0);
     expect(straws(w)).toHaveLength(6);
-    // the grey trigger: it breaks loose a beat after that last fold, with every arm whole again
-    run(w, T(DRUM.looseAfter));
-    expect(phase(w)).toBe(DRUM_PHASE.still);
+    // breaking loose brings every arm back whole
+    breakLoose(w);
+    run(w, 1);
     expect(straws(w)).toHaveLength(8);
   });
 
-  it('rings off a Heavy while calm, and breaks loose DRUM.waitLoose s after every blade is lit even with no arm folded', () => {
+  it('rings off a Heavy while calm, and only the sergeant breaks it loose', () => {
     const w = drum();
     conjure(w);
     atBrass(w, [0]);
     heavy(w);
     expect(st(w)[DS.cracks]).toBe(0);
-    run(w, T(DRUM.waitLoose) - st(w)[DS.blades] - 2);
     expect(phase(w)).toBe(DRUM_PHASE.calm);
-    run(w, T(DRUM.looseAfter) + 4);
-    expect(phase(w)).toBe(DRUM_PHASE.still);
-  });
-
-  it('breaks loose on time though a friend never conjures a blade, and lets them light one with the rest', () => {
-    const w = drum(2);
-    conjure(w, [0]);
-    run(w, T(DRUM.waitLoose) - st(w)[DS.blades] + T(DRUM.looseAfter) + 4);
-    expect(phase(w)).toBe(DRUM_PHASE.still);
-    expect(Array.from(w.seats.bindHeld.slice(0, 2))).toEqual([0, 0]);
   });
 });
 
@@ -154,8 +143,8 @@ describe('the practice drum, loose', () => {
       let n = 0;
       for (let off = 0; off < period; off++) {
         restore(w, s);
-        if (fold) w.drum!.foldT[armNear(w, 0.13)] = 600;
         for (let t = 0; t < off; t++) { stand(w, 0, 9); step(w, inputs({})); }
+        if (fold) w.drum!.foldT[armNear(w, 0.13)] = 600; // the arm about to cross the walk
         stand(w, 0, 8.4);
         const hp = w.bodies.hp[0];
         for (let t = 0; t < 120 && w.bodies.y[0] > cy + 4; t++) step(w, inputs({ 0: { moveY: -127 } }));

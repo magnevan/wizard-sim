@@ -46,10 +46,6 @@ export const DRUM = {
   stillMin: 1.5, stillMax: 5,
   /** s after the stillness: the brake bites, and it stops whatever happened. */
   brakeAt: 60, stopAt: 90,
-  /** Grey test only: it breaks loose once somebody has held a blade for this many s in all, whoever hasn't conjured one or folded an arm. */
-  waitLoose: 60,
-  /** Grey test only: s the trigger must hold before it breaks, so the last fold is seen to land. */
-  looseAfter: 1.5,
   /** Grey test only: s after stopping before it is calm again. */
   replay: 8,
   /** s a wizard lies still after fainting. */
@@ -72,12 +68,8 @@ export const DS = {
   shudder: 6,
   /** Seats that have cracked it since the last burst, a bit each. */
   cracked: 7,
-  /** Calm: ticks at least one wizard has held a blade; it never goes back, so an idle or late seat can't hold the drum. */
-  blades: 8,
-  /** Calm: ticks the grey trigger has held (loosens). */
-  due: 9,
 } as const;
-const DS_LEN = 10;
+const DS_LEN = 8;
 /** w.drum.arm slots. */
 export const DA = { angle: 0, speed: 1, period: 2, shudderDur: 3 } as const;
 /** w.drum.did bits, per seat: what a lesson can tick off. */
@@ -181,8 +173,8 @@ export function drumStruck(w: World, src: number, t: number, o: Blow): 'skip' | 
 }
 
 /**
- * It breaks loose: every plain blade goes out, its Binding free again at once, and the arms stop dead. The trigger is
- * loosens(); this is what happens, whatever calls it.
+ * It breaks loose: every plain blade goes out, its Binding free again at once, and the arms stop dead. The sergeant's
+ * bout calls it (bout.ts).
  */
 export function breakLoose(w: World): void {
   const d = w.drum!, st = d.state, s = w.seats, party = drumParty(w), [cx, cy] = drumAt(w);
@@ -199,13 +191,6 @@ export function breakLoose(w: World): void {
     s.bindHeld[i] = heldBindings(w, i); // nothing left cooling down, so everyone can relight at once
   }
   note(w, EV.drumLoose, -1, cx, cy);
-}
-
-/** Grey test trigger (the sergeant's bout will call breakLoose itself): everyone lit with an arm folded, or waitLoose gone by with anyone lit. */
-function loosens(w: World, party: readonly number[]): boolean {
-  const d = w.drum!;
-  if (d.state[DS.blades] >= T(DRUM.waitLoose)) return party.some((i) => lit(w, i));
-  return party.length > 0 && party.every((i) => lit(w, i) && !!(d.did[i] & DID.fold));
 }
 
 /** Puts a lit plain blade in seat i's hand, as conjuring it does. */
@@ -277,9 +262,6 @@ export function tickDrum(w: World): void {
   switch (st[DS.phase]) {
     case DRUM_PHASE.calm:
       d.arm[DA.speed] = 1 / T(DRUM.calmTurn);
-      if (party.some((i) => lit(w, i))) st[DS.blades]++;
-      st[DS.due] = loosens(w, party) ? st[DS.due] + 1 : 0;
-      if (st[DS.due] > T(DRUM.looseAfter)) breakLoose(w);
       break;
     case DRUM_PHASE.still:
       if (st[DS.t] >= T(DRUM.stillMax) || (st[DS.t] >= T(DRUM.stillMin) && party.every((i) => lit(w, i)))) { st[DS.phase] = DRUM_PHASE.wild; st[DS.t] = 0; }

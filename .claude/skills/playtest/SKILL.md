@@ -25,13 +25,14 @@ npm run build
 node scripts/playtest.mjs serve --dir /tmp/player --log /tmp/playtest-log --query "at=infirmary" > /tmp/playtest.out 2>&1 &
 ```
 
-It is ready when the output says `ready` (one to three minutes in a cloud container). `/tmp/player` is all the player may see. The log folder is yours: `moves.jsonl` (what it thought, pressed and was shown; where the wizard really was, health) and every picture at full size. Two players at once need their own `--dir` and `--log`, and `PLAYTEST_PORT` and `PREVIEW_PORT` set. Stop with `node scripts/playtest.mjs stop`.
+It is ready when the output says `ready` (one to three minutes in a cloud container). `/tmp/player` is all the player may see. The log folder is yours: `moves.jsonl` (what it thought, pressed and was shown; where the wizard really was, health) and every picture at full size. Two players at once need their own `--dir` and `--log`, and `PLAYTEST_PORT` and `PREVIEW_PORT` set. Stop with `node scripts/playtest.mjs stop` (with the same `PLAYTEST_PORT` for the second). It needs python3 with Pillow.
 
 Make two or three moves yourself and look at a picture, then restart it, so the player begins clean.
 
 ## 3. Brief the player
 
-Copy `player-brief.md` from this folder and fill in the two marked parts:
+Copy `player-brief.md` from this folder and fill in the three marked parts:
+- **Folder:** the `--dir` this player's game was started with (four places).
 - **What you already know:** only what the game has shown and taught by this point, with the real spoken lines. At the very start of the game this is nothing but "you have just started it". Never name a goal, a place or a person ahead of the player.
 - **How long.**
 

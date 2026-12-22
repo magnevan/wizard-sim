@@ -6,11 +6,11 @@
 // renderer neither slows the game nor hurries the player. Needs a build (npm run build).
 //
 // The player's folder gets `play` (its only command), turn-NNN.jpg (the view after a move, with moments from during it
-// underneath) and journal.md (its own words). The private folder gets moves.jsonl: where the wizard really was, health,
+// underneath) and journal.md (its own words). Pictures are joined with python3 and Pillow (PYTHON names another python). The private folder gets moves.jsonl: where the wizard really was, health,
 // the words shown and each picture's name, for whoever compares the account with the design. How to run one, and what
-// its findings are worth: .claude/skills/playtest/SKILL.md.
+// its findings are worth: .claude/skills/playtest/SKILL.md. why: code/2026-12-22-playtest-clock
 import { createServer } from 'node:http';
-import { appendFileSync, chmodSync, mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, mkdirSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,11 +43,11 @@ function parse(text) {
     if (verb === 'walk') steps.push({ kind: 'walk', at: at(), s: secs(2, 1) });
     else if (verb === 'both') steps.push({ kind: 'both', at: at(), s: secs(2, 1) });
     else if (/^(shift\+)?(left|right)$/.test(verb)) steps.push({ kind: 'button', shift: verb.startsWith('shift'), button: verb.endsWith('left') ? 'left' : 'right', at: at(), s: secs(2, 0.07) });
-    else if (/^(shift\+)?drag$/.test(verb)) { const p = at(); if (nums.length < 4) throw bad(); steps.push({ kind: 'drag', shift: verb.startsWith('shift'), at: p, to: nums.slice(2, 4), s: 0.5 }); total += 0.5; }
+    else if (/^(shift\+)?drag$/.test(verb)) { const p = at(); if (!(nums[2] >= 0 && nums[2] <= W && nums[3] >= 0 && nums[3] <= H)) throw bad(); steps.push({ kind: 'drag', shift: verb.startsWith('shift'), at: p, to: nums.slice(2, 4), s: 0.5 }); total += 0.5; }
     else if (verb === 'press' || verb === 'hold') {
       const keys = t.slice(1).filter((k) => !/^[\d.]+$/.test(k)).map((k) => k.toUpperCase()), s = Number(t.at(-1));
       if (!keys.length || keys.some((k) => !KEYS[k])) throw new Error(`"${raw}": the keys are ${Object.keys(KEYS).join(' ')}`);
-      if (verb === 'hold') { if (!(s > 0)) throw bad(); total += s; steps.push({ kind: 'key', key: KEYS[keys[0]], s }); }
+      if (verb === 'hold') { if (!(s > 0) || keys.length > 1) throw bad(); total += s; steps.push({ kind: 'key', key: KEYS[keys[0]], s }); }
       else for (const k of keys) { total += 0.1; steps.push({ kind: 'key', key: KEYS[k], s: 0.07 }); }
     } else if (verb === 'mouse') steps.push({ kind: 'mouse', at: at() });
     else if (verb === 'wait') steps.push({ kind: 'wait', s: secs(0, 1) });
@@ -71,11 +71,12 @@ function ownClock() {
 async function serve() {
   const dir = resolve(takeOpt(args, 'dir', 'shots/playtest/player')), priv = resolve(takeOpt(args, 'log', 'shots/playtest/log'));
   const query = takeOpt(args, 'query', ''), hash = takeOpt(args, 'hash', 'opening'), gpu = args.includes('--gpu');
+  const stop = await startPreview();   // first: it refuses while another game holds the port, whose folders these may be
   mkdirSync(dir, { recursive: true }); mkdirSync(priv, { recursive: true });
   writeFileSync(join(dir, 'play'), `#!/bin/sh\nPLAYTEST_PORT=${PORT} exec "${process.execPath}" "${fileURLToPath(import.meta.url)}" move "$1" "$2"\n`);
   chmodSync(join(dir, 'play'), 0o755);
+  for (const d of [dir, priv]) for (const f of readdirSync(d)) if (/^(turn|full|part)-[\d-]+\.jpg$/.test(f)) unlinkSync(join(d, f));   // the last run's pictures
   writeFileSync(join(dir, 'journal.md'), ''); writeFileSync(join(priv, 'moves.jsonl'), '');
-  const stop = await startPreview();
   const browser = await launchChrome({ headless: true, protocolTimeout: 900000, renderSlot: false, defaultViewport: { width: W, height: H },
     args: gpu ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await browser.newPage();
@@ -83,6 +84,8 @@ async function serve() {
   await page.evaluateOnNewDocument(ownClock);
   await page.goto(`${ROOT}?sound=0${query ? `&${query}` : ''}#${hash}`, { waitUntil: 'load', timeout: 300000 });
   await page.waitForFunction('window.__error || (window.wizardSim && !window.wizardSim.view.busy && window.wizardSim.world.clock[0] > 3)', { timeout: 1200000, polling: 1000 });
+  const failed = await page.evaluate(() => window.__error);
+  if (failed) { await browser.close(); stop(); throw new Error(`the game failed to start: ${failed}`); }
   await new Promise((r) => setTimeout(r, 3000));   // the loading screen fades
   await page.evaluate(() => {
     const { view } = window.wizardSim;
@@ -174,12 +177,17 @@ for k, p in enumerate(parts[1:]):
     im.paste(Image.open(p).resize((424, 238), Image.LANCZOS), (x, y))
     d.rectangle([x, y, x + 60, y + 13], fill=(0, 0, 0)); d.text((x + 3, y + 1), labels[k], fill=(255, 255, 255))
 im.save(out, quality=86)`;
-    const r = spawnSync('python3', ['-c', py, file, moments.map((m) => `at ${m.t.toFixed(1)}s`).join('|'), ...tmp], { encoding: 'utf8' });
-    if (r.status) throw new Error(r.stderr);
+    const r = spawnSync(process.env.PYTHON || 'python3', ['-c', py, file, moments.map((m) => `at ${m.t.toFixed(1)}s`).join('|'), ...tmp], { encoding: 'utf8' });
+    if (r.error || r.status !== 0) throw new Error(`the picture could not be made (python3 with Pillow?): ${r.error?.message ?? r.stderr}`);
+  };
+  /** After a move that broke off: no button or key stays down for the next one. */
+  const letGo = async () => {
+    for (const button of ['left', 'right']) await page.mouse.up({ button }).catch(() => {});
+    for (const k of ['ShiftLeft', ...Object.values(KEYS)]) await page.keyboard.up(k).catch(() => {});
   };
   const move = async (say, text) => {
     const steps = parse(text), t0 = Date.now(), n = ++turn, name = `turn-${String(n).padStart(3, '0')}.jpg`;
-    const r = await run(steps), big = await picture();
+    const r = await run(steps).catch(async (e) => { await letGo(); throw e; }), big = await picture();
     sheet(join(dir, name), big, r.moments);
     writeFileSync(join(priv, `full-${String(n).padStart(3, '0')}.jpg`), big);
     r.moments.forEach((m, k) => writeFileSync(join(priv, `full-${String(n).padStart(3, '0')}-${k}.jpg`), m.jpg));

@@ -12,7 +12,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { canvasTex } from './kit-lights';
 
 /** u: the plinth's radius and height, the arms' height over the disc, the crystal's radius, its middle and its two points over the disc. */
-const R = 1.95, FOOT = 0.9, ARM = 6.9, GIRTH = 0.94, MID = 3.7, UP = 2.55, DOWN = 2.75;
+const R = 1.95, FOOT = 0.9, ARM = 7.3, GIRTH = 0.94, MID = 4.05, UP = 2.55, DOWN = 2.75;
 const V = THREE.Vector3, TAU = Math.PI * 2;
 
 /* ---------- the paint: one picture for the stone, the enamel, the gilt and the disc ---------- */
@@ -57,7 +57,18 @@ function leaf(x: CanvasRenderingContext2D, px: number, py: number, a: number, l:
   x.save(); x.translate(px, py); x.rotate(a); x.beginPath(); x.moveTo(0, 0);
   x.quadraticCurveTo(l * 0.38, -l * 0.45, 0, -l); x.quadraticCurveTo(-l * 0.38, -l * 0.45, 0, 0); x.fill(); x.restore();
 }
-const GILT = '#e9ab45';
+const GILT = '#e9ab45', SHEEN = '#6b3c0e';
+/** The arm's gilt: a stem with paired leaves, a lotus at its foot, a band along each edge. */
+function vine(x: CanvasRenderingContext2D, w: number, h: number): void {
+  x.lineWidth = w * 0.03;
+  x.beginPath(); for (let k = 0; k <= 60; k++) x.lineTo(w / 2 + Math.sin((k / 60) * TAU * 3) * w * 0.05, h - (k / 60) * h); x.stroke();
+  for (let k = 0; k < 11; k++) {
+    const y = h * (0.97 - k * 0.088), l = w * (0.34 - k * 0.012);
+    leaf(x, w / 2, y, 0.95, l); leaf(x, w / 2, y, -0.95, l);
+  }
+  for (const a of [-0.9, -0.45, 0, 0.45, 0.9]) leaf(x, w / 2, h * 0.985, a, w * 0.42);
+  x.fillRect(0, 0, w * 0.14, h); x.fillRect(w * 0.86, 0, w * 0.14, h);
+}
 const paint = canvasTex(N, N, (x) => {
   const r = dice(5);
   inPart(x, 'gold', (w, h) => {
@@ -68,14 +79,7 @@ const paint = canvasTex(N, N, (x) => {
     const g = x.createLinearGradient(0, 0, w, 0);
     g.addColorStop(0, '#141d55'); g.addColorStop(0.5, '#243489'); g.addColorStop(1, '#141d55');
     x.fillStyle = g; x.fillRect(0, 0, w, h);
-    x.fillStyle = x.strokeStyle = GILT; x.lineWidth = w * 0.03;
-    x.beginPath(); for (let k = 0; k <= 60; k++) x.lineTo(w / 2 + Math.sin((k / 60) * TAU * 3) * w * 0.05, h - (k / 60) * h); x.stroke();
-    for (let k = 0; k < 11; k++) {
-      const y = h * (0.97 - k * 0.088), l = w * (0.38 - k * 0.012);
-      leaf(x, w / 2, y, 0.95, l); leaf(x, w / 2, y, -0.95, l);
-    }
-    for (const a of [-0.9, -0.45, 0, 0.45, 0.9]) leaf(x, w / 2, h * 0.985, a, w * 0.46);   // the lotus at its foot
-    x.fillRect(0, 0, w * 0.1, h); x.fillRect(w * 0.9, 0, w * 0.1, h);
+    x.fillStyle = x.strokeStyle = GILT; vine(x, w, h);
   });
   inPart(x, 'badge', (w, h) => {   // the lotus on the shield
     x.fillStyle = '#1b2a78'; x.fillRect(0, 0, w, h); x.fillStyle = GILT;
@@ -98,9 +102,11 @@ const paint = canvasTex(N, N, (x) => {
     x.fillStyle = g; x.fillRect(0, 0, w, w); engraving(x, w, GILT, '#f0b852');
   });
 });
-/** What of it gives light: the disc's engraving, warmest under the crystal. */
+/** What of it gives light: the disc's engraving, warmest under the crystal; and a little of the gilt, so the arms keep their gold edges in the shade. */
 const glow = canvasTex(N, N, (x) => {
   x.fillStyle = '#000'; x.fillRect(0, 0, N, N);
+  inPart(x, 'gold', (w, h) => { x.fillStyle = SHEEN; x.fillRect(0, 0, w, h); });
+  inPart(x, 'enamel', (w, h) => { x.fillStyle = x.strokeStyle = SHEEN; vine(x, w, h); });
   inPart(x, 'disc', (w) => {
     engraving(x, w, '#ff8a1c', '#ffb23c');
     const g = x.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w * 0.36);
@@ -121,32 +127,39 @@ const BODY = new THREE.MeshStandardMaterial({ map: paint, emissive: 0xffffff, em
 BODY.onBeforeCompile = (sh) => {
   sh.uniforms.wDisc = U.wDisc;
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float wDisc;')
-    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= wDisc;');
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (vEmissiveMapUv.x < 0.5) totalEmissiveRadiance *= wDisc;');
 };
 BODY.customProgramCacheKey = () => 'battery-well-body';
-/** Fire glass: every facet its own tone, brightest toward the crystal's heart; out, it is dark smoky red with an ember in each shard. */
-const GLASS = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x5c0a10, emissive: 0xffffff, roughness: 0.55, metalness: 0 });
+/**
+ * Fire glass. Lit, there is a light inside it: brightest where the eye looks through the crystal's heart, deep red at its
+ * edges, and a few facets catch the sun. Out, it is a dark dull red with a faint ember in each shard. A broken face is
+ * rough and darker than the outside.
+ */
+const GLASS = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x3c070b, emissive: 0xffffff, roughness: 0.5, metalness: 0 });
 GLASS.onBeforeCompile = (sh) => {
   Object.assign(sh.uniforms, U);
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aShard;\nattribute vec3 aHome;\nvarying vec4 vShard;\nvarying vec3 vHome, vSelf;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShard = aShard; vHome = aHome; vSelf = position;');
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aShard;\nattribute vec3 aHome;\nvarying vec4 vShard;\nvarying vec3 vSelf, vHeart, vUp, vEye;')
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+vShard = aShard; vSelf = position;
+vHeart = (modelViewMatrix * vec4(position - aHome, 1.0)).xyz; vUp = (modelViewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz; vEye = (modelViewMatrix * vec4(position, 1.0)).xyz;`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform vec4 wHeat; uniform float wGap, wFlare, wEmber;
 varying vec4 vShard;   // which shard; 1 on a broken face; the facet's own tone; 0 at its middle, 1 on its rim
-varying vec3 vHome, vSelf;    // where in the whole crystal, its middle at 0; and from the shard's own middle`)
+varying vec3 vSelf, vHeart, vUp, vEye;   // from the shard's own middle; and as the eye sees them: the whole crystal's heart, its long way, this point`)
     .replace('#include <emissivemap_fragment>', `
 {
   int k = int(vShard.x + 0.5);
   float heat = k == 0 ? wHeat.x : k == 1 ? wHeat.y : k == 2 ? wHeat.z : wHeat.w;
-  float heart = exp(-dot(vHome * vec3(1.0, 0.62, 1.0), vHome * vec3(1.0, 0.62, 1.0)) * 1.1);
-  float tone = clamp(vShard.z * 0.85 + heart * 0.2, 0.0, 1.0);
-  vec3 fire = mix(vec3(0.05, 0.001, 0.001), vec3(0.26, 0.006, 0.001), smoothstep(0.0, 0.55, tone));
-  fire = mix(fire, vec3(0.62, 0.07, 0.002), smoothstep(0.55, 1.0, tone));
-  float rim = smoothstep(1.0 - max(0.07, 1.5 * fwidth(vShard.w)), 1.0, vShard.w);
-  totalEmissiveRadiance = fire * heat + vec3(0.42, 0.075, 0.005) * rim * (0.12 + 0.5 * heat + 0.3 * wEmber) * (1.0 - vShard.y);
-  totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(0.75, 0.10, 0.003) * max(wGap, 0.25 * heat), vShard.y);
-  totalEmissiveRadiance += vec3(1.0, 0.13, 0.008) * wEmber * exp(-dot(vSelf, vSelf) * 5.0);
-  totalEmissiveRadiance += (vec3(0.5, 0.08, 0.002) * wFlare + vec3(0.5, 0.5, 0.12) * wFlare * wFlare) * (0.3 + 0.9 * vShard.z + 0.6 * rim);
+  // how near the line of sight passes the heart: across the crystal, and along it
+  vec3 ray = normalize(vEye), up = normalize(vUp), d = ray * dot(ray, vHeart) - vHeart;
+  float along = dot(d, up), core = exp(-dot(d - up * along, d - up * along) * 7.0 - along * along * 0.42);
+  float rim = smoothstep(1.0 - max(0.07, 1.5 * fwidth(vShard.w)), 1.0, vShard.w), tone = vShard.z;
+  vec3 fire = mix(vec3(0.045, 0.001, 0.001), vec3(0.34, 0.010, 0.002), tone);
+  fire += vec3(0.95, 0.20, 0.012) * core * (0.35 + 0.65 * tone) + vec3(0.5, 0.26, 0.09) * smoothstep(0.86, 0.95, tone);
+  totalEmissiveRadiance = fire * heat + vec3(0.42, 0.075, 0.005) * rim * (0.05 + 0.55 * heat);
+  totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(0.55, 0.060, 0.002) * (0.25 + 0.75 * tone) * max(wGap, 0.5 * heat), vShard.y);
+  totalEmissiveRadiance += vec3(0.55, 0.055, 0.003) * wEmber * exp(-dot(vSelf, vSelf) * 6.0);
+  totalEmissiveRadiance += (vec3(0.5, 0.08, 0.002) * wFlare + vec3(0.5, 0.5, 0.12) * wFlare * wFlare) * (0.3 + 0.9 * tone + 0.6 * rim);
 }`);
 };
 GLASS.customProgramCacheKey = () => 'battery-well-glass';
@@ -164,7 +177,7 @@ const beamTex = canvasTex(4, 64, (x) => {
 const light = (color: number, map: THREE.Texture | null) => ({ color, map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
 /** The soft light round the crystal: drawn over the arms too, or it would end in a hard line where its flat picture meets them. */
 const HALO = new THREE.SpriteMaterial({ ...light(0xff7a20, softTex), opacity: 0.3, depthTest: false });
-const BEAM = new THREE.MeshBasicMaterial({ ...light(0xffb440, beamTex), side: THREE.DoubleSide });
+const BEAM = new THREE.MeshBasicMaterial({ ...light(0xffb440, beamTex), side: THREE.DoubleSide, forceSinglePass: true });
 const WAVE = new THREE.MeshBasicMaterial({ ...light(0xffc46a, beamTex), opacity: 0 });
 
 /* ---------- the shapes ---------- */
@@ -199,7 +212,7 @@ function plinthGeometry(): THREE.BufferGeometry {
 }
 
 /** An arm's middle line: how far out from the crystal's axis and how high over the disc, from its foot to its tip. */
-const LINE = new THREE.CatmullRomCurve3([[1.46, 0], [1.38, 0.7], [1.3, 1.35], [1.5, 2.2], [1.8, 3.2], [1.7, 4.25], [1.18, 5.3], [0.62, 6.15], [0.3, ARM]].map(([r, h]) => new V(r, h, 0)), false, 'centripetal');
+const LINE = new THREE.CatmullRomCurve3([[1.46, 0], [1.38, 0.7], [1.3, 1.35], [1.5, 2.2], [1.8, 3.35], [1.7, 4.5], [1.18, 5.6], [0.62, 6.5], [0.3, ARM]].map(([r, h]) => new V(r, h, 0)), false, 'centripetal');
 /**
  * One arm, its foot at the origin and leaning over +x's far side, as a band swept up LINE: enamel faces between gilt
  * edges, narrowing to a point. `wide`: across it (u, at the foot), `deep`: in its own plane.
@@ -227,7 +240,7 @@ function armGeometry(wide: number, deep: number): THREE.BufferGeometry {
   strip('enamel', 0.86, 0.84, 0.86, -0.84); strip('enamel', -0.86, -0.84, -0.86, 0.84);
   strip('enamel', -0.84, 0.86, 0.84, 0.86); strip('enamel', 0.84, -0.86, -0.84, -0.86);
   for (const a of [-1, 1]) for (const b of [-1, 1]) {
-    const o = [[a, b], [a * 0.8, b], [a * 0.8, b * 0.8], [a, b * 0.8]];
+    const o = [[a, b], [a * 0.72, b], [a * 0.72, b * 0.72], [a, b * 0.72]];
     if (a * b > 0) o.reverse();
     for (let i = 0; i < 4; i++) strip('gold', o[i][0], o[i][1], o[(i + 1) % 4][0], o[(i + 1) % 4][1]);
   }
@@ -258,7 +271,7 @@ export function clip(solid: Face[], n: THREE.Vector3, d: number): Face[] {
   return out;
 }
 /** The whole crystal round its middle: a tall six-sided diamond, longer below, cut like a jewel: a ring of corners between its waist and each point. */
-function diamond(): Face[] {
+export function diamond(): Face[] {
   const tones = dice(23), out: Face[] = [], at = (r: number, y: number, k: number) => new V(Math.cos(k / 6 * TAU) * r, y, Math.sin(k / 6 * TAU) * r);
   for (const tall of [UP, -DOWN]) {
     const y = tall * 0.42, r = GIRTH * 0.6, point = new V(0, tall, 0), add = (loop: THREE.Vector3[], tone: number) => { out.push({ loop: tall > 0 ? loop : loop.reverse(), cut: false, tone }); };
@@ -283,12 +296,19 @@ export function shards(): Face[][] {
 const middle = (s: Face[]): THREE.Vector3 => { const c = new V(); let n = 0; for (const f of s) for (const p of f.loop) { c.add(p); n++; } return c.divideScalar(n); };
 function shardGeometry(faces: Face[], k: number, c: THREE.Vector3): THREE.BufferGeometry {
   const pos: number[] = [], home: number[] = [], shard: number[] = [], col: number[] = [];
+  const r = dice(31 + k), tri = (f: Face, tone: number, m: THREE.Vector3, ...ps: THREE.Vector3[]) => {
+    const v = (f.cut ? 0.35 : 0.6) + 0.5 * tone;
+    for (const p of ps) { pos.push(p.x - c.x, p.y - c.y, p.z - c.z); home.push(p.x, p.y, p.z); shard.push(k, f.cut ? 1 : 0, tone, p === m ? 0 : 1); col.push(v, v, v); }
+  };
   for (const f of faces) {
-    const m = f.loop.reduce((s, p) => s.add(p), new V()).divideScalar(f.loop.length), v = 0.6 + 0.5 * f.tone;
+    const m = f.loop.reduce((s, p) => s.add(p), new V()).divideScalar(f.loop.length), L = f.loop.length;
+    if (!f.cut) { f.loop.forEach((a, i) => tri(f, f.tone, m, m, a, f.loop[(i + 1) % L])); continue; }
+    // a broken face is chipped into the shard, never out of it: a ring of chips round a hollow, each its own tone
+    const n = f.loop[0].clone().sub(m).cross(f.loop[1].clone().sub(m)).normalize(), chip = f.loop.map((a) => m.clone().lerp(a, 0.4 + 0.35 * r()).addScaledVector(n, -0.05 - 0.2 * r()));
+    m.addScaledVector(n, -0.08 - 0.16 * r());
     f.loop.forEach((a, i) => {
-      for (const p of [m, a, f.loop[(i + 1) % f.loop.length]]) {
-        pos.push(p.x - c.x, p.y - c.y, p.z - c.z); home.push(p.x, p.y, p.z); shard.push(k, f.cut ? 1 : 0, f.tone, p === m ? 0 : 1); col.push(v, v, v);
-      }
+      const b = f.loop[(i + 1) % L], ca = chip[i], cb = chip[(i + 1) % L];
+      tri(f, r(), m, a, b, cb); tri(f, r(), m, a, cb, ca); tri(f, r(), m, m, ca, cb);
     });
   }
   const g = new THREE.BufferGeometry(), set = (n: string, a: number[], s: number) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, s));
@@ -297,11 +317,24 @@ function shardGeometry(faces: Face[], k: number, c: THREE.Vector3): THREE.Buffer
   return g;
 }
 
-let made: { plinth: THREE.BufferGeometry; side: THREE.BufferGeometry; back: THREE.BufferGeometry; shards: THREE.BufferGeometry[]; middles: THREE.Vector3[]; rest: Pose[]; beam: THREE.BufferGeometry; wave: THREE.BufferGeometry } | null = null;
+/**
+ * The plinth and its three arms as one mesh, from the ground up: how far the arms lean open is its one morph (0 upright, 1 dead),
+ * so all of it costs one draw. The lean is small enough for a straight line between the two to pass for the turn.
+ */
+function bodyGeometry(): THREE.BufferGeometry {
+  const foot = LINE.getPoint(0), stand = new THREE.Matrix4().makeTranslation(foot.x, FOOT, 0), side = armGeometry(0.62, 0.98), back = armGeometry(1.25, 0.5);
+  const at = (lean: number) => merged([plinthGeometry(), ...ARMS.map((a, i) => (i === 2 ? back : side).clone()
+    .applyMatrix4(new THREE.Matrix4().makeRotationY(-a).multiply(stand).multiply(new THREE.Matrix4().makeRotationZ(-lean * (i === 2 ? 0.55 : 1)))))]);
+  const g = at(0);
+  g.morphAttributes.position = [at(LEAN).attributes.position];
+  return g;
+}
+
+let made: { body: THREE.BufferGeometry; shards: THREE.BufferGeometry[]; middles: THREE.Vector3[]; rest: Pose[]; beam: THREE.BufferGeometry; wave: THREE.BufferGeometry } | null = null;
 function shapes(): NonNullable<typeof made> {
   if (made) return made;
   const s = shards(), middles = s.map(middle), beam = [0, Math.PI / 2].map((a) => new THREE.PlaneGeometry(1, 1).rotateY(a).toNonIndexed());
-  return (made = { plinth: plinthGeometry(), side: armGeometry(0.62, 0.98), back: armGeometry(1.25, 0.5), shards: s.map((f, k) => shardGeometry(f, k, middles[k])), middles, rest: restOf(s, middles), beam: merged(beam), wave: waveGeometry() });
+  return (made = { body: bodyGeometry(), shards: s.map((f, k) => shardGeometry(f, k, middles[k])), middles, rest: restOf(s, middles), beam: merged(beam), wave: waveGeometry() });
 }
 /** A flat ring of radius 1, the beam's picture across it. */
 function waveGeometry(): THREE.BufferGeometry {
@@ -310,7 +343,7 @@ function waveGeometry(): THREE.BufferGeometry {
   return g;
 }
 /** Geometry every well shares: a scene's disposal must leave it (kit-render.ts disposeKit). */
-export const sharedWellGeometry = (): THREE.BufferGeometry[] => (made ? [made.plinth, made.side, made.back, ...made.shards, made.beam, made.wave] : []);
+export const sharedWellGeometry = (): THREE.BufferGeometry[] => (made ? [made.body, ...made.shards, made.beam, made.wave] : []);
 
 /** s into the burst (all of it within WELL.burst): the flare's height and end, the first shard letting go, the arms' lean from and to. */
 const OUT = { peak: 0.1, dark: 0.55, drop: 0.36, lean: 0.4, leant: 1.3 };
@@ -320,11 +353,15 @@ const FLARE = 0.6;
 const FALL = 32, LEAN = 0.2;
 /** Each shard while it fails: which way it slips (u) and turns; when it lets go (s after the first) and when it rises (relit). */
 const LOOSE: { slip: [number, number, number]; turn: [number, number, number]; drop: number; rise: number }[] = [
-  { slip: [0.06, -0.21, 0.02], turn: [0.03, 0, 0.05], drop: 0, rise: 0.08 },
-  { slip: [0.15, 0.2, 0.03], turn: [0.04, 0.1, -0.13], drop: 0.16, rise: 0.46 },
-  { slip: [-0.2, 0.02, 0.03], turn: [0, -0.08, 0.07], drop: 0.06, rise: 0.2 },
-  { slip: [0.21, 0.05, 0.05], turn: [0.03, 0.09, -0.06], drop: 0.1, rise: 0.32 },
+  { slip: [0.1, -0.42, 0.02], turn: [0.06, 0, 0.16], drop: 0, rise: 0.08 },
+  { slip: [0.02, 0.34, 0.04], turn: [0.06, 0.16, -0.2], drop: 0.16, rise: 0.46 },
+  { slip: [-0.42, 0, 0.1], turn: [0, -0.16, 0.17], drop: 0.06, rise: 0.2 },
+  { slip: [0.42, 0.06, 0.1], turn: [0.05, 0.16, -0.15], drop: 0.1, rise: 0.32 },
 ];
+/** The turn (radians) that shows its breaks to the game's camera. */
+const FACE = 0.32;
+/** The shards that are out together while it fails, one pair after another: neighbours, so it reads as half the crystal. */
+const OUTS = [[0, 2], [1, 3], [1, 2], [0, 3]];
 /** How long a shard takes to rise and close (of relit), and the whole crystal's last swell of light. */
 const RISE = 0.34, WHOLE = 0.84;
 /** Where the arms stand round the plinth (radians from +x toward +z): west, east, and north, behind the crystal from the game's camera. */
@@ -348,20 +385,25 @@ export function stutter(k: number, t: number, f: number): number {
 /** A place and a turn. */
 interface Pose { p: THREE.Vector3; q: THREE.Quaternion }
 /**
- * Where the shards lie once it is dead, in the disc's space: the lower half stands on its point in the middle of the disc, one leans by it, and
- * the other two lie on the paving against the plinth's foot. Each lies on its widest face but the first.
+ * Where the shards lie once it is dead, in the disc's space: the lower half stands on its point a little back from the middle, and the
+ * other three lie round it, each on its face number `on` (the widest is 0). All of them are on the disc, so the well's
+ * own collision keeps feet out of them; the places were searched for ones where nothing cuts into anything
+ * (test/battery-well.test.ts holds that).
  */
 function restOf(faces: Face[][], middles: THREE.Vector3[]): Pose[] {
   const area = (f: Face) => { const s = new V(); for (let i = 1; i + 1 < f.loop.length; i++) s.add(f.loop[i].clone().sub(f.loop[0]).cross(f.loop[i + 1].clone().sub(f.loop[0]))); return s; };
-  const lie = (k: number, x: number, z: number, floor: number, turn: number, tip = 0): Pose => {
-    const n = faces[k].map(area).sort((a, b) => b.lengthSq() - a.lengthSq())[0].normalize();
-    const q = new THREE.Quaternion().setFromUnitVectors(n, new V(0, -1, 0)).premultiply(new THREE.Quaternion().setFromAxisAngle(new V(0, 1, 0), turn)).premultiply(new THREE.Quaternion().setFromAxisAngle(new V(0, 0, 1), tip));
-    return { p: new V(x, floor - low(k, q), z), q };
-  };
   const low = (k: number, q: THREE.Quaternion) => Math.min(...faces[k].flatMap((f) => f.loop.map((p) => p.clone().sub(middles[k]).applyQuaternion(q).y)));
+  const lie = (k: number, on: number, x: number, z: number, turn: number): Pose => {
+    const n = faces[k].map(area).sort((a, b) => b.lengthSq() - a.lengthSq())[on].normalize();
+    const q = new THREE.Quaternion().setFromUnitVectors(n, new V(0, -1, 0)).premultiply(new THREE.Quaternion().setFromAxisAngle(new V(0, 1, 0), turn));
+    return { p: new V(x, -low(k, q), z), q };
+  };
   const stand = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.1, 0.5, -0.1));
-  return [{ p: new V(0, -low(0, stand) - 0.16, 0), q: stand }, lie(1, -2.35, 1.35, -FOOT, 2.6), lie(2, 2.3, 1.45, -FOOT, 0.5), lie(3, 0.85, 0.72, 0, 1.2, 0.32)];
+  return [{ p: new V(0, -low(0, stand) - 0.16, -0.35), q: stand }, lie(1, 2, -0.96, -0.73, 3.42), lie(2, 1, 0.52, 0.98, 1.3), lie(3, 1, -0.52, 1.05, -0.61)];
 }
+
+/** The light mesh's material as it is drawn now: the camera's fade (view3d/fade.ts) swaps in a copy while the well hides a wizard. */
+const glowing = (o: THREE.Mesh): THREE.MeshBasicMaterial => o.material as THREE.MeshBasicMaterial;
 
 const P = new V(), Q = new THREE.Quaternion(), HANG = new THREE.Quaternion(), E3 = new THREE.Euler(), E = new V();
 
@@ -370,7 +412,7 @@ export class BatteryWell {
   readonly group = new THREE.Group();
   /** What moves is under a node whose name keeps it out of the kit's batches (view3d/kit-batch.ts: spin...). */
   private readonly live = new THREE.Group();
-  private readonly arms: THREE.Group[] = [];
+  private readonly body: THREE.Mesh;
   private readonly pieces: THREE.Mesh[] = [];
   private readonly beam: THREE.Mesh;
   private readonly halo: THREE.Sprite;
@@ -380,14 +422,8 @@ export class BatteryWell {
     const S = shapes(), solid = (g: THREE.BufferGeometry, m: THREE.Material) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; return o; };
     const lit = <T extends THREE.Object3D>(o: T): T => { o.raycast = () => {}; o.renderOrder = 2; return o; };
     this.group.name = 'battery-well';
-    this.group.add(solid(S.plinth, BODY));
     this.live.name = 'spin-well'; this.live.position.y = FOOT;
-    const foot = LINE.getPoint(0);
-    ARMS.forEach((a, i) => {
-      const at = new THREE.Group(), arm = new THREE.Group();
-      at.rotation.y = -a; arm.position.copy(foot); arm.add(solid(i === 2 ? S.back : S.side, BODY)); at.add(arm);
-      this.arms.push(arm); this.live.add(at);
-    });
+    this.body = solid(S.body, BODY); this.body.position.y = -FOOT; this.live.add(this.body);
     for (const g of S.shards) { const m = solid(g, GLASS); this.pieces.push(m); this.live.add(m); }
     this.beam = lit(new THREE.Mesh(S.beam, BEAM));
     this.halo = lit(new THREE.Sprite(HALO));
@@ -402,22 +438,25 @@ export class BatteryWell {
     // out: seconds since it gave out (long ago once dead); back: how far it is mended
     const S = shapes(), dead = s.is !== 'healthy' && s.is !== 'failing', out = s.is === 'burst' ? s.k * WELL.burst : 1e3, back = s.is === 'relit' ? clamp01(s.k) : dead ? 0 : 1;
     const flare = dead && back === 0 ? FLARE * smooth(0, OUT.peak, out) * (1 - smooth(OUT.peak, OUT.dark, out)) : 0;
+    // the last light, between the shards as they part: warm and short, under the flare
+    const spark = dead && back === 0 ? smooth(0.3, 0.45, out) * (1 - smooth(0.5, 0.8, out)) : 0;
     const swell = dead ? smooth(WHOLE, WHOLE + 0.05, back) * (1 - smooth(WHOLE + 0.05, 1, back)) : 0;
     // how loose the shards hang: more as it fails, thrown a little wider as it gives out, none once mended
     const f = dead ? (back > 0 ? 0 : 1) : (s.is === 'failing' ? s.k : 0);
-    const slack = smooth(0, 0.5, f) * (0.76 + 0.24 * Math.sin(t * 2.3)) * (dead ? 1 + 0.35 * smooth(0.05, OUT.drop, out) : 1), tip = 0.16 * smooth(0.35, 1, f);
+    const slack = smooth(0, 0.5, f) * (0.84 + 0.16 * Math.sin(t * 2.3)) * (dead ? 1 + 0.35 * smooth(0.05, OUT.drop, out) : 1), tip = 0.1 * smooth(0, 0.3, f) + 0.1 * smooth(0.35, 1, f);
     const breath = 0.94 + 0.06 * Math.sin(t * 1.7), hangY = MID + 0.07 * Math.sin(t * 0.9) - 0.25 * smooth(0.3, 1, f);
-    // (it turns slowly, held from turning as it fails)
-    HANG.setFromEuler(E3.set(0, t * 0.35, -tip));
-    // (while it fails there is always a shard out, a new one every second and a half, so any glance shows it)
-    const heats: number[] = [], beat = Math.floor(t / 1.5), out1 = f > 0 ? (beat * 3 + Math.floor(rnd(beat, 40) * 2)) % 4 : -1;
+    // it turns slowly; as it fails it hangs still, its gaps toward the game's camera, and it turns again once it is whole
+    const still = dead ? 1 - smooth(0.7, 1, back) : smooth(0, 0.2, f), turn = t * 0.35, off = FACE - turn;
+    HANG.setFromEuler(E3.set(0, turn + still * (Math.atan2(Math.sin(off), Math.cos(off)) + 0.1 * Math.sin(t * 0.7)), -tip));
+    // (while it fails half of it is always out, another half every second and a half, so any glance shows it)
+    const heats: number[] = [], pair = OUTS[Math.floor(t / 1.5) % OUTS.length];
     let seat = 0;
     for (let k = 0; k < 4; k++) {
       const m = this.pieces[k], L = LOOSE[k], rest = S.rest[k], j = 1 + 0.35 * Math.sin(t * (3.1 + k) + k * 2);
       // hanging: its place in the crystal, slipped
       P.copy(S.middles[k]).add(E.set(L.slip[0], L.slip[1], L.slip[2]).multiplyScalar(slack * j)).applyQuaternion(HANG); P.y += hangY;
       Q.setFromEuler(E3.set(L.turn[0] * slack * j, L.turn[1] * slack * j, L.turn[2] * slack * j)).premultiply(HANG);
-      let heat = dead ? 0 : breath * Math.min(stutter(k, t, f), k === out1 ? 0.08 : 1) * (1 - 0.35 * f);
+      let heat = dead ? 0 : breath * (f <= 0 ? 1 : pair.includes(k) ? 0 : 0.65 + 0.35 * stutter(k, t, f)) * (1 - 0.25 * f);
       if (dead) {
         const up = smooth(L.rise, L.rise + RISE, back), since = out - OUT.drop - L.drop, high = Math.max(0.2, P.y - rest.p.y), down = Math.sqrt((2 * high) / FALL);
         const u = clamp01(since / down), after = since - down;
@@ -433,28 +472,28 @@ export class BatteryWell {
     }
     U.wHeat.value.set(heats[0], heats[1], heats[2], heats[3]);
     const mean = (heats[0] + heats[1] + heats[2] + heats[3]) / 4, rising = back > 0 && back < 1 && dead;
-    U.wGap.value = rising ? 0.9 : dead ? 0.7 * (1 - smooth(OUT.peak, OUT.dark, out)) : (0.35 + 0.35 * f) * smooth(0, 0.2, f);
+    U.wGap.value = rising ? 0.9 : dead ? 0.5 * (1 - smooth(OUT.peak, OUT.dark, out)) + 1.6 * spark : 0.16 * smooth(0, 0.2, f);
     U.wFlare.value = Math.min(0.9, flare * 1.3 + swell * 0.35 + call * 0.25);
     // each shard keeps an ember till the crystal is whole: slow, never quite out, so it asks to be lit
     const ember = dead ? smooth(OUT.dark, OUT.leant, out) * (1 - smooth(0.5, WHOLE, back)) : 0;
     U.wEmber.value = ember * (0.8 + 0.3 * Math.sin(t * 2.1)) + call * 0.8;
-    const pour = dead ? smooth(0.12, 0.5, back) : breath * lerp(1, 0.4 * stutter(6, t, f), smooth(0, 0.5, f));
+    const pour = dead ? smooth(0.12, 0.5, back) : breath * lerp(1, 0.3 * (stutter(6, t, f) - 0.1), smooth(0, 0.2, f));
     U.wDisc.value = pour + flare * 0.8 + 0.4 * swell;
     // the light from its point down to the disc
-    const low = dead ? lerp(0, hangY - DOWN, seat) : hangY - DOWN, tall = Math.max(0, low) + 0.35;
-    this.beam.visible = pour > 0.02 && tall > 0.45;
-    this.beam.scale.set(0.62, tall, 0.62); this.beam.position.y = tall / 2;
-    BEAM.color.setHex(0xffb440).multiplyScalar(pour);
+    const low = dead ? lerp(0, hangY - DOWN, seat) : hangY - DOWN, tall = Math.max(0, low) + 0.5;
+    this.beam.visible = pour > 0.02 && tall > 0.55;
+    this.beam.scale.set(0.95, tall, 0.95); this.beam.position.y = tall / 2;
+    glowing(this.beam).color.setHex(0xffb440).multiplyScalar(1.5 * pour);
     this.halo.position.y = this.pieces[0].position.y + 0.9;
-    HALO.opacity = 0.14 * mean + 0.75 * flare + 0.3 * swell + 0.3 * call; this.halo.visible = HALO.opacity > 0.01;
-    this.halo.scale.setScalar(6.5 + 3 * flare);
+    HALO.opacity = 0.14 * mean + 0.75 * flare + 0.3 * swell + 0.6 * spark + 0.3 * call; this.halo.visible = HALO.opacity > 0.01; HALO.depthTest = spark > 0;   // (the last light shows only between the shards)
+    this.halo.scale.setScalar(6.5 + 3 * flare - 3.4 * spark);
     // one thin ring of light runs out over the paving as it gives out
     const run = dead && back === 0 ? clamp01((out - 0.08) / 0.55) : 0;
     this.wave.visible = run > 0 && run < 1;
-    if (this.wave.visible) { const r = R * (1 + 0.95 * Math.sqrt(run)); this.wave.scale.set(r, 1, r); WAVE.opacity = 0.7 * (1 - run) ** 1.5; }
+    if (this.wave.visible) { const r = R * (1 + 0.95 * Math.sqrt(run)); this.wave.scale.set(r, 1, r); glowing(this.wave).opacity = 0.7 * (1 - run) ** 1.5; }
     // the arms lean open as it dies, and straighten as it is mended
     const lean = dead ? smooth(OUT.lean, OUT.leant, out) * (1 - smooth(0.15, 0.75, back)) : 0;
-    this.arms.forEach((a, i) => { a.rotation.z = -LEAN * lean * (i === 2 ? 0.55 : 1); });
+    this.body.morphTargetInfluences![0] = lean;
     this.group.updateWorldMatrix(false, true);
   }
 }

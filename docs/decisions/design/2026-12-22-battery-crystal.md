@@ -10,9 +10,9 @@ topic: The opening and the battery
 | State | What you see |
 |---|---|
 | Healthy | one crystal, turning slowly, its light pouring into the disc and out along the ground |
-| Failing | still one crystal, but its shards have slipped: gaps open and close, one shard is always dark, and the lines on the ground cut in and out with it. Worse as the flow falls |
-| Burst | one flare and one thin ring of light, then the light goes, the shards let go and drop straight down |
-| Dead | the lower half still stands on the disc with a clean break; three big shards lie by it, an ember in each; the arms are whole and lean open |
+| Failing | still one crystal, but its shards hang crooked with gaps between them, half of it is always dark, its column of light stutters, and one line on the ground is always out. It hangs still, its breaks toward you. Worse as the flow falls |
+| Burst | one flare and one thin ring of light, the last of it runs out along the lines, a short warm light shows between the shards as they part, and they drop straight down |
+| Dead | the darkest it ever is: the lower half still stands on the disc, three big shards lie round it, a faint ember in each; the arms are whole and lean open |
 | Relit | the shards rise and close from the bottom up, and the arms straighten |
 
 The user picked the idea from two takes ("the crystal that comes apart") and the look from a second pass, after the first was "way too intense".
@@ -23,4 +23,4 @@ The user picked the idea from two takes ("the crystal that comes apart") and the
 
 **Rejected.** The other take, the pixel game's two turning rings; cracks with fire in them, smoke, and an arm that slips (first pass, too intense); shards thrown outward ("not an exploding crystal with shards everywhere").
 
-**Trade-off.** While it fails a shard is always dark, so any glance shows it, and the crystal is never seen whole between flickers.
+**Trade-off.** While it fails half of it is always dark, so any single glance shows it, and the crystal is never seen whole between flickers. The painting has two of the dead shards on the paving; they lie on the disc instead, or a wizard would walk through them.

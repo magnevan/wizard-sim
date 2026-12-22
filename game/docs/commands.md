@@ -79,5 +79,6 @@ npm run profile -- court-horde --warm   # play a benchmark (bench/) on the real 
 ```
 
 One-off scripts with no npm entry (run after `npm run build`; each prints its usage in its first lines):
+- **Playtest:** `node scripts/playtest.mjs serve` lets an agent play the built game from its pictures with real mouse and key events, the clock standing still between its moves (the `playtest` skill).
 - **Clips:** `node scripts/clip-paths.mjs <file.glb> [clip]` prints where a clip moves the hands, chest and hips in the body's own frame (forward, up, side; the chest's turn; which way the right hand travels), to check that a bought clip does what its prompt said before it goes in.
 - **Performance:** `perf-sim` (sim timing in node), `gpu-info` (which GPU a `--gpu` perf run used).

@@ -60,6 +60,7 @@ const shoot = async (p, name) => { if (!shots) return; await p.bringToFront(); a
 try {
   const front = await browser.newPage();
   await front.goto(ROOT);
+  await front.waitForSelector('.together .host'); // the page is built by a script that can land after the load event
   if (await front.$eval('.together .host', (a) => a.getAttribute('href')) !== './?join=new') fail('the start page has no way into a room');
   await shoot(front, 'start-page');
   await front.close();

@@ -80,7 +80,7 @@ export const wayfarerStruck = (w: World, _src: number, t: number, o: Blow): 'nud
 /** Ticks since wayfarer k was well, and whoever they stay with (0: not yet). */
 export const wellSince = (w: World, k: number): number => Math.min(w.inf!.wayT[k], w.inf!.wayT[WAYSIDE[k].with ?? k]);
 /** Is wayfarer k on the way down? */
-const setOff = (w: World, k: number): boolean => wellSince(w, k) >= T(WAY.thanks);
+export const setOff = (w: World, k: number): boolean => wellSince(w, k) >= T(WAY.thanks);
 /** Stands wayfarer body i where it is: hurt, or not yet on the way (Mode.planted)? */
 export const wayfarerStays = (w: World, i: number): boolean => { const k = wayfarerOf(w, i); return k >= 0 && !setOff(w, k); };
 /** The point wayfarer k walks to, u from the well; the two of a pair keep side by side. */
@@ -100,6 +100,8 @@ function onScreen(w: World, x: number, y: number): boolean {
   for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && Math.abs(w.bodies.x[s] - x) < PATIENT.offX && Math.abs(w.bodies.y[s] - y) < PATIENT.offY) return true;
   return false;
 }
+/** Can a wizard have wayfarer k's body on their screen? */
+const seen = (w: World, k: number): boolean => { const i = w.inf!.waySlot[k]; return i >= 0 && onScreen(w, w.bodies.x[i], w.bodies.y[i]); };
 
 /** The nearest active wizard to (x, y), in u. */
 function nearestWizard(w: World, x: number, y: number): number {
@@ -117,9 +119,11 @@ export function tickWayside(w: World): void {
     if (inf.wayLeg[k] === GONE) continue;
     const p = WAYSIDE[k], x = well.x + p.at[0], y = well.y + p.at[1], d = nearestWizard(w, x, y);
     let i = inf.waySlot[k];
-    if (wellSince(w, k) > T(1) && (i < 0 || !onScreen(w, b.x[i], b.y[i]))) { // well, and out of sight
-      if (i >= 0) b.kind[i] = KIND.none;
-      inf.waySlot[k] = -1; inf.wayLeg[k] = GONE;
+    if (wellSince(w, k) > T(1) && !seen(w, k) && !seen(w, p.with ?? k)) { // well, and out of sight, with whoever they stay with
+      for (const j of [k, p.with ?? k]) {
+        if (inf.waySlot[j] >= 0) b.kind[inf.waySlot[j]] = KIND.none;
+        inf.waySlot[j] = -1; inf.wayLeg[j] = GONE;
+      }
       continue;
     }
     if (i >= 0 && !setOff(w, k) && d > WAY.leave) { b.kind[i] = KIND.none; inf.waySlot[k] = -1; continue; }

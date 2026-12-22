@@ -3,7 +3,7 @@
  * once mended; two lean on each other's shoulders at the ramp's foot and straighten up once both are
  * well. Then their own walk takes them down the road.
  */
-import { WAYSIDE, wayfarerOf, wellSince, type World } from '@wizard-sim/sim';
+import { WAYSIDE, setOff, wayfarerOf, wellSince, type World } from '@wizard-sim/sim';
 import type { BodyFx } from './fx/infusion';
 
 /** Times (s) in the `standup` clip: getting up from low, on their feet, its still end. */
@@ -31,7 +31,7 @@ export function wayfarerBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   const k = wayfarerOf(w, i);
   if (k < 0) return null;
   const p = WAYSIDE[k], up = risen(w, k, alpha), now = (w.clock[0] + alpha) / 60 + k * 1.3;
-  const pose: BodyFx = { lift: 0, lean: 0, away: [1, 0], flash: 0, move: 'standup', t: sway(UP.still, UP.end, 2.2, now), walk: 'whole', props: [] };
+  const pose: BodyFx = { lift: 0, lean: 0, away: [1, 0], flash: 0, move: 'standup', t: sway(UP.still, UP.end, 2.2, now), walk: setOff(w, k) ? 'whole' : undefined, props: [] };
   if (p.lean) return { ...pose, lean: LEAN * (1 - up), away: [p.lean, 0] };
   const off = wayfarerSeat(w, i, alpha);
   if (!off) return pose;

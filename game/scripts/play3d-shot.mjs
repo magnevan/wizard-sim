@@ -80,7 +80,7 @@ const SHOTS = [
   { name: 'opening-battery', q: 'shot=opening-battery&cam=60' },   // (--only opening-battery,opening-battery-wall)
   { name: 'opening-battery-cue', q: 'shot=opening-battery-cue&cam=60' },
   { name: 'opening-battery-wall', q: 'shot=opening-battery-wall&cam=60' },
-  // the hurt at the freed well (--only hurt-lying,hurt-coming,hurt-sinking,hurt-healing,hurt-low,hurt-nurse,hurt-led,hurt-cot,hurt-mended,hurt-tents,hurt-ward,opening-hurt,opening-hurt-three, and road-pair,road-bench,road-pair-mended,road-bench-mended; sim patients.ts), at the game's own distance
+  // the hurt at the freed well (--only hurt-lying,hurt-coming,hurt-sinking,hurt-healing,hurt-low,hurt-nurse,hurt-led,hurt-cot,hurt-mended,hurt-tents,hurt-ward,opening-hurt,opening-hurt-three, and road-pair,road-bench,road-pair-mended,road-pair-down,road-bench-mended; sim patients.ts), at the game's own distance
   { name: 'hurt-lying', q: 'shot=hurt-lying&at=free&cam=30' },
   { name: 'hurt-coming', q: 'shot=hurt-coming&at=free&cam=30' },
   { name: 'hurt-sinking', q: 'shot=hurt-sinking&at=free&cam=30' },
@@ -96,6 +96,7 @@ const SHOTS = [
   { name: 'road-pair', q: 'shot=road-pair&at=infirmary-free&cam=30' },
   { name: 'road-bench', q: 'shot=road-bench&at=infirmary-free&cam=30' },
   { name: 'road-pair-mended', q: 'shot=road-pair-mended&at=infirmary-free&cam=30' },
+  { name: 'road-pair-down', q: 'shot=road-pair-down&at=infirmary-free&cam=30' },
   { name: 'road-bench-mended', q: 'shot=road-bench-mended&at=infirmary-free&cam=30' },
   { name: 'opening-hurt-three', q: 'shot=opening-hurt-three&at=infirmary-free&cam=30' },
   // the pull-out test (--only lookout-plaza-off,lookout-plaza-2,lookout-plaza-3,lookout-infirmary-3,lookout-harbor-3,lookout-ward-3):

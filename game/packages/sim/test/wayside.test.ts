@@ -1,7 +1,7 @@
 // The hurt on the road up (wayside.ts): when they are there, healing them, their line, and what holds for a wizard who
 // passes by or walks away, one who joins late, and a rollback.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { KIND, LINES, MAX_SEATS, NO_INPUT, T, WAY, WAYSIDE, BTN, EL, createWorld, hashWorld, infirmaryWell, loadRoom, quantize, restore, savedPatients, snapshot, step, wayfarerOf, wellSince, hears, type PlayerInput, type World } from '../src';
+import { KIND, LINES, MAX_SEATS, NO_INPUT, PATIENT, T, setOff, WAY, WAYSIDE, BTN, EL, createWorld, hashWorld, infirmaryWell, loadRoom, quantize, restore, savedPatients, snapshot, step, wayfarerOf, wellSince, hears, type PlayerInput, type World } from '../src';
 import { terrainNear } from '../src/terrain';
 
 const NONE: PlayerInput[] = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
@@ -102,6 +102,19 @@ describe('the hurt on the road up', () => {
       run(w, 2);
       for (const j of all) expect(slot(w, j)).toBe(-1);
     }
+  });
+
+  it('with only one of the two on screen, neither goes, and they still set off together', () => {
+    const w = by(1), b = w.bodies, at = infirmaryWell(w.def)!;
+    for (const k of [1, 2]) b.hp[slot(w, k)] = b.maxHp[slot(w, k)];
+    // the screen's edge between them
+    b.x[0] = at.x + WAYSIDE[1].at[0] + 0.7 - PATIENT.offX; b.y[0] = at.y + WAYSIDE[1].at[1];
+    run(w, T(3));
+    expect(slot(w, 1)).toBeGreaterThanOrEqual(0);
+    expect(slot(w, 2)).toBeGreaterThanOrEqual(0);
+    b.x[0] += 20;
+    run(w, T(WAY.thanks));
+    expect([setOff(w, 1), setOff(w, 2)]).toEqual([true, true]);
   });
 
   it('nobody healing: they wait as they were, and say nothing', () => {

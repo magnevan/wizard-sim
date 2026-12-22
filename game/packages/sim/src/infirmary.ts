@@ -13,7 +13,9 @@
  *
  * The knots are the room's markers vine-<group>-<k> (written by tools/kit/trace_plan.py's _vine_knots): the group is
  * `well`, or a glyph line's scene id without its `glyph-` (the client's overgrowth and glyph ids are the scene ids). A
- * line that relights by itself has the markers too, for where its vines are, but no knots are laid on them.
+ * line that relights by itself has the markers too, for where its vines are, but no knots are laid on them. The well's knots
+ * all stand on the camera's side of it, two of them on the thick arms along two of those lines (ARMS): an arm falls with its knot.
+ * why: code/2026-12-22-knots-you-can-see
  * In the opening's one world the markers are `infirmary--<id>` and the scene ids `infirmary.<id>`, and the knots are
  * laid once a wizard comes near the well (atInfirmary). why: code/2026-12-21-infirmary-in-the-one-world
  * Then the hurt come to its light, and you choose whom to heal (patients.ts).
@@ -31,6 +33,7 @@ import { markerOf, type MarkerDef, type RoomDef } from './room';
 import { spawnEnemy } from './spawn';
 import { latePatients, newPatients } from './patients';
 import { lateWayside, newWayside } from './wayside';
+import { wellHeld } from './yard-gate';
 import { EV, KIND, MAX_BODIES, MAX_SEATS, alive, runeMax, unlock, type Infirmary, type World } from './world';
 
 /** The main gate back up to the courtyard comes in by its east gate; the battery (no gate marker yet) at its starts. */
@@ -50,6 +53,8 @@ export const INF = {
   arriveReach: 40,
   /** s after the well is free that the first of the lines with no knots relights, and s between them. */
   relight: { first: 4, gap: 3 },
+  /** s with a wizard within `hintNear` u of the well and no blow on its knots, before each of them is shown the way to the nearest one left. */
+  hint: 10, hintNear: 16,
 } as const;
 
 /** w.inf.state slots. */
@@ -60,11 +65,15 @@ export const IS = {
   life: 1,
   /** Ticks since then, up to IS_FREE_MAX. */
   free: 2,
+  /** Ticks since a blow last landed on one of the well's knots, while a wizard is near it, up to INF.hint. */
+  quiet: 3,
 } as const;
-const IS_LEN = 3, IS_FREE_MAX = T(60);
+const IS_LEN = 4, IS_FREE_MAX = T(60);
 
 /** The vined lines that relight by themselves, in order. */
 const BY_THEMSELVES = ['tents-e', 'greenhouse', 'purifier'];
+/** The well's knots that stand on a thick arm of its vines: the line the arm lies along, and the knot's number (marker vine-well-<k>). */
+const ARMS: Readonly<Record<string, number>> = { greenhouse: 2, 'tents-e': 3 };
 /** Do knots hold this group: the well, or a line that feeds a tent (tents.ts)? */
 const knotted = (group: string): boolean => !BY_THEMSELVES.includes(group);
 
@@ -118,14 +127,14 @@ function standing(w: World, g: number): number {
 const total = (w: World, g: number): number => { const name = vineGroups(w.def)[g]; return w.def.markers.filter((m) => groupOf(m.id) === name).length; };
 
 /**
- * How overgrown each group is now, by the scene id the client draws it under: 1 choked, 0 clear. A line is lit when
- * its level is 0 and the well is free (lineLit).
+ * How overgrown each group is now, by the scene id the client draws it under: 1 choked, 0 clear. A line can be clear and
+ * still dark: the arms fall with their knots, before the well is free (lineLit says when a line is lit).
  */
 export function vineLevels(w: World): Record<string, number> {
   const out: Record<string, number> = {};
   if (!w.inf) return out;
   const laid = w.inf.state[IS.laid] === 1;   // before the first tick lays the knots, everything is still choked
-  vineGroups(w.def).forEach((name, g) => { out[vineSceneId(w.def, name)] = !laid ? 1 : name === 'well' ? standing(w, g) / total(w, g) : knotted(name) ? knotLeft(w, g) : lineLit(w, name) ? 0 : 1; });
+  vineGroups(w.def).forEach((name, g) => { out[vineSceneId(w.def, name)] = !laid ? 1 : name === 'well' ? standing(w, g) / total(w, g) : name in ARMS ? wellKnots(w)[ARMS[name]].left : knotted(name) ? knotLeft(w, g) : lineLit(w, name) ? 0 : 1; });
   return out;
 }
 /** Is the line (a group name, not `well`) relit: the well free, and its own knots cut or, with none, its turn come? */
@@ -137,11 +146,43 @@ export const lineLit = (w: World, group: string): boolean => {
 };
 export const wellFree = (w: World): boolean => !!w.inf && w.inf.state[IS.life] === 1;
 
-/** Is the well about to come free, on its last knot, or free already? */
-export const wellStirs = (w: World): boolean => wellFree(w) || (!!w.inf && w.inf.state[IS.laid] === 1 && standing(w, vineGroups(w.def).indexOf('well')) <= 1);
-
 /** Is body t one of the knots that hold the well? */
 export const wellKnot = (w: World, t: number): boolean => !!w.inf && w.inf.tag[t] > 0 && vineGroups(w.def)[w.inf.tag[t] - 1] === 'well';
+
+/** One of the well's knots: where it stands, and how much of it is left, 0 to 1. */
+export interface WellKnot { x: number; y: number; left: number }
+/** The well's knots, by their marker's number: whole until they are laid, gone once it is free. */
+export function wellKnots(w: World): WellKnot[] {
+  const inf = w.inf, b = w.bodies;
+  if (!inf) return [];
+  const g = vineGroups(w.def).indexOf('well') + 1, laid = inf.state[IS.laid] === 1;
+  const out = w.def.markers.filter((m) => groupOf(m.id) === 'well').map((m) => ({ x: m.x, y: m.y, left: laid || wellFree(w) ? 0 : 1 }));
+  if (!laid || wellFree(w)) return out;
+  // knots are rooted, so a standing one is exactly on its marker
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
+    if (b.kind[i] !== KIND.enemy || inf.tag[i] !== g) continue;
+    const k = out.find((o) => Math.abs(b.x[i] - o.x) < 0.05 && Math.abs(b.y[i] - o.y) < 0.05);
+    if (k) k.left = Math.max(0, b.hp[i]) / INF.knotHp;
+  }
+  return out;
+}
+/** Where wizard i is pointed while the party has stopped cutting: the nearest of the well's knots left, or undefined. */
+export function knotHint(w: World, i: number): WellKnot | undefined {
+  const well = w.inf && infirmaryWell(w.def), b = w.bodies;
+  if (!well || wellFree(w) || w.inf!.state[IS.quiet] < T(INF.hint) || !w.seats.active[i] || !alive(w, i) || len(b.x[i] - well.x, b.y[i] - well.y) > INF.hintNear) return undefined;
+  let best: WellKnot | undefined, d = Infinity;
+  for (const k of wellKnots(w)) { const l = len(k.x - b.x[i], k.y - b.y[i]); if (k.left > 0 && l < d) { d = l; best = k; } }
+  return best;
+}
+/** Counts the quiet at the well since the last blow on its knots; none runs while they take no blow yet (wellHeld). */
+function tickQuiet(w: World, hit: boolean): void {
+  const well = infirmaryWell(w.def)!, st = w.inf!.state, b = w.bodies;
+  if (hit || wellHeld(w)) { st[IS.quiet] = 0; return; }
+  if (st[IS.quiet] >= T(INF.hint)) return;
+  for (let i = 0; i < MAX_SEATS; i++) {
+    if (w.seats.active[i] && alive(w, i) && len(b.x[i] - well.x, b.y[i] - well.y) < INF.hintNear) { st[IS.quiet]++; return; }
+  }
+}
 
 /** How much of a line's one knot is left, 0 to 1. */
 function knotLeft(w: World, g: number): number {
@@ -183,14 +224,17 @@ export function lateInfirmary(w: World): void {
   lateWayside(w);
   if (!w.inf!.state[IS.laid]) return; // no knots laid yet: none standing doesn't mean the well is cut free
   const inf = w.inf!, b = w.bodies, groups = vineGroups(w.def), wellG = groups.indexOf('well');
+  let struck = false;
   for (const e of w.events) {
     if (e.kind !== 'hit' || e.src === undefined || e.src < 0 || e.src >= MAX_SEATS || e.who < MAX_SEATS || e.who >= MAX_BODIES) continue;
     const g = inf.tag[e.who] - 1;
     if (g < 0 || b.kind[e.src] !== KIND.wizard || b.hp[e.src] <= 0) continue;
+    struck ||= g === wellG;
     const dmg = g === wellG ? INF.scratch : INF.thorn;
     b.hp[e.src] = Math.max(0, b.hp[e.src] - dmg);
     hitEvent(w, e.src, dmg, EL.life, -1);
   }
+  if (!inf.state[IS.life]) tickQuiet(w, struck);
   if (inf.state[IS.life] && inf.state[IS.free] < IS_FREE_MAX) inf.state[IS.free]++;
   // the well's last knot cut: it relights, and Life spills into everyone here
   if (!inf.state[IS.life] && wellG >= 0 && standing(w, wellG) === 0) freeWell(w);

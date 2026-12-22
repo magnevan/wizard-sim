@@ -1,7 +1,7 @@
 // The hurt who come to the freed well (patients.ts): who comes, the two sinking, what healing and blows do to them, the
 // nurse, who is kept as saved, and what holds for a wizard who joins late or walks away, and nobody healing at all.
 import { describe, expect, it } from 'vitest';
-import { ARCH, BTN, CARE, EL, EV, KIND, MAX_SEATS, NO_INPUT, OLD, PATIENT, PATIENTS, PT, T, TENTS, createWorld, hashWorld, infirmaryWell, isSinking, partyOf, patientOf, quantize, restore, savedPatients, snapshot, stationAt, stationOn, step, wellKnot, type PartyState, type PlayerInput, type World } from '../src';
+import { ARCH, BTN, CARE, EL, EV, KIND, MAX_SEATS, NO_INPUT, OLD, PATIENT, PATIENTS, PT, T, TENTS, createWorld, hashWorld, infirmaryWell, isSinking, partyOf, patientOf, quantize, restore, runeMax, savedPatients, snapshot, stationAt, stationOn, step, wellKnot, type PartyState, type PlayerInput, type World } from '../src';
 
 const NONE: PlayerInput[] = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
 const run = (w: World, ticks: number) => { for (let i = 0; i < ticks; i++) step(w, NONE); };
@@ -41,21 +41,18 @@ describe('the hurt at the freed well', () => {
     expect(there.filter((k) => PATIENTS[k].sinking)).toHaveLength(sinking);
   });
 
-  it('they set out on the well\'s last knot, and no clock runs until it is free', () => {
+  it('nobody sets out while a knot holds the well, and they do the moment it comes free, with Life in every wizard', () => {
     const w = createWorld(7, 1, { room: 'infirmary' }), at = infirmaryWell(w.def)!, b = w.bodies;
     b.x[0] = at.x - 3; b.y[0] = at.y + 8;
     run(w, 5);
     const knots = Array.from(b.kind.keys()).filter((i) => i >= MAX_SEATS && b.kind[i] === KIND.enemy && wellKnot(w, i));
-    expect(phase(w, SHIELD)).toBe(PT.away);
     for (const i of knots.slice(1)) b.kind[i] = KIND.none;
+    run(w, T(20));
+    expect(PATIENTS.map((_, k) => phase(w, k)).filter((p) => p !== PT.away)).toEqual([PT.down]);
+    b.kind[knots[0]] = KIND.none;
     run(w, 2);
     expect(phase(w, SHIELD)).toBe(PT.coming);
-    until(w, () => phase(w, SHIELD) === PT.down, T(120));
-    run(w, T(3));
-    expect(w.inf!.sink[SHIELD]).toBe(T(PATIENT.sink));
-    b.kind[knots[0]] = KIND.none;
-    run(w, T(1));
-    expect(w.inf!.sink[SHIELD]).toBeLessThan(T(PATIENT.sink));
+    expect(runeMax(w, 0, EL.life)).toBeGreaterThan(0);
   });
 
   it('the sinking ones all sit down at about the same moment', () => {
@@ -176,16 +173,6 @@ describe('the hurt at the freed well', () => {
     expect(settled(w)()).toBe(true);
     expect(w.inf!.tent.every((t) => t === 0)).toBe(true);
     expect(phase(w, SHIELD)).toBe(PT.cot);
-  });
-
-  it('they come slowly while the well is still choked', () => {
-    const w = createWorld(7, 1, { room: 'infirmary' }), at = infirmaryWell(w.def)!, b = w.bodies;
-    b.x[0] = at.x - 3; b.y[0] = at.y + 8;
-    run(w, 5);
-    let left = 0;
-    for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && wellKnot(w, i) && left++) b.kind[i] = KIND.none;
-    run(w, T(18));
-    expect(phase(w, SHIELD)).toBe(PT.coming);
   });
 
   it('the mended turn to whoever healed them, and then to the well, wherever that wizard stands', () => {

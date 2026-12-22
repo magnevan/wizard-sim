@@ -26,6 +26,8 @@ A scene corner (cx, cy) is scene point (cx * G, cy * G).
   Everything else (wall, parapet, retaining wall, a bare drop) is a cliff: during the port every height edge is a wall
   both ways (the plan's "height in a 2D sim");
 - heights: each cell's terrace metres as a tier; flight cells and the treads of 'steps' edges are '/' (stair);
+- a flight's side walls (cheeks, a ramp's own wall) are drawn CHEEK thick outside its paving: where the ground beside it
+  is lower and walked, they block from their outer face too, so nobody beside a flight stands inside its wall (cheek_walls);
 - set pieces, vignettes and dressing block with their kit.json footprint (box or round, turned with the piece), unless
   lower than MIN_BLOCK_M, standing on a pier's cap or marked `walked` in kit.json (a crop field, waded through);
   PASSAGES leaves a building's archway open;
@@ -231,6 +233,33 @@ def building_walls(b):
     return out
 
 
+CHEEK = 0.6    # u a flight's side walls stand out from its paving, as drawn (kit-render.ts: a flight's cheeks, OPEN_SIDE)
+
+
+def cheek_walls(f, below):
+    """
+    The outer faces of flight f's side walls, as segments in scene u: along each side, every stretch of CELL steps where
+    below(x, y, h) says the ground at (x, y) is walked and lies under the flight's height h there, with an end cap at both
+    of its ends back to the paving's edge. why: code/2026-12-22-beside-a-ramp-is-not-on-it
+    """
+    ax, ay, bx, by, dx, dy, L = f['x'], f['y'], f['x2'], f['y2'], f['dx'], f['dy'], f['len']
+    wd = math.hypot(bx - ax, by - ay); ux, uy = (bx - ax) / wd, (by - ay) / wd
+    out, n = [], int(math.ceil(L / CELL - 1e-9))
+    for edge, sg in ((0.0, -1), (wd, 1)):
+        def at(along, off): return (ax + dx * along + ux * (edge + sg * off), ay + dy * along + uy * (edge + sg * off))
+        def low(k):
+            t = min((k + 0.5) * CELL, L)
+            return below(*at(t, CHEEK + CELL / 2), f['h'] - (t / L) * (f['h'] - f['low']))
+        k = 0
+        while k < n:
+            if not low(k): k += 1; continue
+            k0 = k
+            while k < n and low(k): k += 1
+            a, b = k0 * CELL, min(k * CELL, L)
+            for p, q in ((at(a, CHEEK), at(b, CHEEK)), (at(a, 0), at(a, CHEEK)), (at(b, 0), at(b, CHEEK))): out.append([*p, *q])
+    return out
+
+
 def merge_runs(cells, n_lines, n_along, make):
     """cells: {(line, i): key}; consecutive i on one line with the same key merge into one run -> make(line, i0, i1, key)."""
     out = []
@@ -390,6 +419,13 @@ def export(name, r=None):
     for it in r['instances']:
         if it['p'] != 'fence.run': continue
         for s in fence_walls(it):
+            prop_rock.append([snap(s[0] - ox), snap(s[1] - oy), snap(s[2] - ox), snap(s[3] - oy)])
+
+    def below(x, y, h):
+        cx, cy = int(x // CELL), int(y // CELL)
+        return 0 <= cx < gw and 0 <= cy < gh and bool(walk[cy, cx]) and not is_fl[cy, cx] and h - float(cell_h[cy, cx]) > KERB_M
+    for f in flights:
+        for s in cheek_walls(f, below):
             prop_rock.append([snap(s[0] - ox), snap(s[1] - oy), snap(s[2] - ox), snap(s[3] - oy)])
 
     # ---- markers and starts ----

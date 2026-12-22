@@ -1,7 +1,7 @@
 // The hurt at the well, drawn and prompted (view3d/patients.ts, infirmary-text.ts): how low a sinking one lies, and which
 // prompt shows when.
 import { describe, expect, it } from 'vitest';
-import { MAX_SEATS, NO_INPUT, OLD, PATIENT, PATIENTS, PT, T, createWorld, infirmaryWell, step, type World } from '@wizard-sim/sim';
+import { CAMPAIGN, EL, MAX_SEATS, NO_INPUT, OLD, PATIENT, PATIENTS, PT, T, createWorld, infirmaryWell, step, type World } from '@wizard-sim/sim';
 import { HEAL } from '../src/battery-text';
 import { HEAL_OLD, HEAL_RING, infirmaryPrompt } from '../src/infirmary-text';
 import { liveMeta } from '../src/art/model-pose';
@@ -63,7 +63,13 @@ describe("the infirmary's prompts once Life has come", () => {
     expect(infirmaryPrompt(w, 0)).toBeUndefined();
     PATIENTS.forEach((p, k) => { if (p.sinking && w.inf!.slot[k] >= 0) mend(w, k); });
     until(w, () => infirmaryPrompt(w, 0) === HEAL_RING);
-    run(w, T(PATIENT.ringShown) + 2);
+    run(w, T(20));
+    expect(infirmaryPrompt(w, 0)).toBe(HEAL_RING); // it stays until it has been done
+    w.party!.pools[EL.life - 1] = 0;
+    expect(infirmaryPrompt(w, 0)).toBeUndefined(); // never to a wizard with no Life
+    w.party!.pools[EL.life - 1] = CAMPAIGN.life;
+    for (const id of ['wick', 'joss', 'hanne']) b.hp[w.inf!.slot[PATIENTS.findIndex((p) => p.id === id)]] += 0.05;
+    run(w, 1);
     expect(infirmaryPrompt(w, 0)).toBeUndefined();
   });
 });

@@ -31,13 +31,21 @@ import { standAt, type Beat, type RoomDef, type SpeakerKey } from '@wizard-sim/s
 interface Person { slug: string; at: string; move: string; who?: SpeakerKey; says?: string; tent?: 'n1'; along?: number; side?: number; up?: number; turn?: number; hold?: number; sway?: readonly [number, number]; from?: number; rest?: number; props?: string[]; loose?: Change; over?: Change }
 type Change = Partial<Pick<Person, 'at' | 'move' | 'along' | 'side' | 'up' | 'turn' | 'hold' | 'rest' | 'props'>>;
 
-/** u from the ground to a cot's canvas, where a lying body's back is. */
-export const COT_TOP = yOf(0.5);
-/** u toward a cot's head from its middle, where a lying body's hips go (its head then reaches the pillow). */
-export const COT_HIPS = -0.25;
+/**
+ * Lying on a cot (meshy/kit/cot.glb: the blanket's top 1.2 u up, the pillow's 1.5 u, its head end toward the piece's
+ * back). COT_HIPS is how far toward the foot from the cot's middle a lying body's hips go, so its head rests on the
+ * pillow and its feet stay on the cot; COT_TOP is how high its back is there, and COT_TILT (rad) how much its head end is
+ * raised: from the blanket at the feet to a little into the pillow. why: code/2026-12-22-lying-on-a-cot
+ */
+export const COT_TOP = yOf(0.78), COT_HIPS = 0.2, COT_TILT = 0.09;
+
+/** Raises the head end of a body lying on a cot whose front is turned `rot` (rad, in scene x and z). */
+export function tiltOnCot(holder: THREE.Object3D, rot: number): void {
+  holder.quaternion.setFromAxisAngle(new THREE.Vector3(Math.sin(rot), 0, -Math.cos(rot)), COT_TILT);
+}
 
 const lying = (slug: string, at: string, move: string, from = 0, turn = 0): Person =>
-  ({ slug, at, move, along: COT_HIPS * (turn ? -1 : 1), up: COT_TOP, turn, from });
+  ({ slug, at, move, along: COT_HIPS, up: COT_TOP, turn, from });
 
 /** By room: who is there. */
 const FOLK: Record<string, Person[]> = {
@@ -194,6 +202,7 @@ export class Townsfolk {
       if (watch && s.spots.loose !== s.spots.calm && left <= 0.02) face = Math.atan2(watch.z - at.z, watch.x - at.x);
       if (eyes && left <= 0.02) face = Math.atan2(eyes.z - at.z, eyes.x - at.x);
       s.face += Math.atan2(Math.sin(face - s.face), Math.cos(face - s.face)) * (1 - Math.exp(-dt * 10));
+      if (p.up === COT_TOP) tiltOnCot(s.holder, to.face - (p.turn ?? 0));
       s.holder.updateMatrixWorld(true);
       pose(s.inst, m, { move, t, face: s.face, flash: false, props: s.props, hl: p.tent ? 0.6 : s.key ? BLEND : undefined, now }, s.key);
     }

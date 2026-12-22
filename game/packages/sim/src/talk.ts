@@ -35,15 +35,17 @@ export const newTalk = (): Talk => ({
   state: new Int32Array(3), queue: new Int32Array(TALK.queue), by: new Int32Array(TALK.queue), told: new Int32Array(LINES.length),
 });
 
-/** Queues a line to start within `wait` s. Each is said once; with `again`, anew after that many s. */
-export function say(w: World, key: LineKey, wait: number, again = 0): void {
+/** Queues a line to start within `wait` s. Each is said once; with `again`, anew after that many s; `first` puts it ahead of those waiting. */
+export function say(w: World, key: LineKey, wait: number, { again = 0, first = false } = {}): void {
   const tk = w.talk;
   if (!tk) return;
   const id = lineId(key), now = w.clock[0], last = tk.told[id];
   if (last && (!again || now + 1 - last < T(again))) return;
   const free = tk.queue.indexOf(0);
   if (free < 0) return; // full: it is asked again next tick while its moment lasts
-  tk.queue[free] = id + 1; tk.by[free] = now + T(wait); tk.told[id] = now + 1;
+  const at = first ? 0 : free;
+  if (first) { tk.queue.copyWithin(1, 0, free); tk.by.copyWithin(1, 0, free); }
+  tk.queue[at] = id + 1; tk.by[at] = now + T(wait); tk.told[id] = now + 1;
 }
 
 /** Takes a line back, waiting or on screen: what it answered is past. */
@@ -55,7 +57,8 @@ function unsay(w: World, key: LineKey): void {
 
 /** Is the sergeant's maul on the move? Nobody should be reading then. */
 function hushed(w: World): boolean {
-  if (!w.bout || drumOver(w)) return false;
+  // a sleeping yard's bout stands where it was left: nobody is there to watch the maul
+  if (!w.bout || drumOver(w) || w.drum!.state[DS.slept]) return false;
   const p = w.bout.state[BS.phase];
   return p === BOUT_PHASE.swing || p === BOUT_PHASE.thrust || p === BOUT_PHASE.lift;
 }
@@ -92,10 +95,13 @@ function someoneNear(w: World, x: number, y: number, r: number): boolean {
   }
   return false;
 }
-const nearMarker = (w: World, id: string): boolean => {
-  const m = markerOf(w.def, id);
-  return !!m && someoneNear(w, m.x, m.y, TALK.near);
-};
+/** Says a place's line to whoever comes up to its marker, once nobody else is talking, so it can't go stale in the queue. */
+function greetAt(w: World, marker: string, key: LineKey): void {
+  const tk = w.talk!;
+  if (tk.told[lineId(key)] || tk.state[TS.line] || tk.queue[0]) return;
+  const m = markerOf(w.def, marker);
+  if (m && someoneNear(w, m.x, m.y, TALK.near)) say(w, key, 3);
+}
 
 /** What the yard says, from where the drill has got to. */
 function tellYard(w: World): void {
@@ -120,22 +126,23 @@ function tellYard(w: World): void {
   if (phase === DRUM_PHASE.calm) {
     if (bt === BOUT_PHASE.wait) {
       if (here) { say(w, 'greet', 8); say(w, 'greet2', 15); }
-      if (struck && !folded) say(w, 'both', 6);
+      if (folded) unsay(w, 'both');
+      else if (struck) say(w, 'both', 6, { first: true }); // the hint is for the straw in front of you now
     } else {
-      unsay(w, 'greet'); unsay(w, 'greet2'); // a welcome makes no sense once she has raised her maul
+      unsay(w, 'greet'); unsay(w, 'greet2'); unsay(w, 'both'); // past, once she has raised her maul
       say(w, 'hitBack', 4); say(w, 'notUs', 12);
-      if (bt === BOUT_PHASE.raise) say(w, 'dontWalk', 3);
+      if (bt === BOUT_PHASE.raise) say(w, 'dontWalk', 3, { first: true });
       if (bt === BOUT_PHASE.kneel) say(w, 'better', 4);
     }
   } else if (phase === DRUM_PHASE.wild && (outside || !w.talk!.told[lineId('wontShut')])) {
-    say(w, 'wontShut', 4, TALK.again);
+    say(w, 'wontShut', 4, { again: TALK.again });
   }
 }
 
 /** The road down: the guard at the main gate once the yard is over, the nurse at the infirmary's. */
 function tellRoad(w: World): void {
-  if (w.drum && w.drum.state[DS.phase] === DRUM_PHASE.done && nearMarker(w, 'court--gate-battery')) say(w, 'wellLight', 3);
-  if (w.inf && !wellFree(w) && nearMarker(w, 'infirmary--gate-court')) say(w, 'thorns', 6);
+  if (w.drum && w.drum.state[DS.phase] === DRUM_PHASE.done) greetAt(w, 'court--gate-battery', 'wellLight');
+  if (w.inf && !wellFree(w)) greetAt(w, 'infirmary--gate-court', 'thorns');
 }
 
 /** A world whose places speak: the drill in the yard and the road to the infirmary. */

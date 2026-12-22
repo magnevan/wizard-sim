@@ -142,7 +142,7 @@ export class Townsfolk {
    * has. Those out of reach leave the scene, so a place across the map costs nothing, and
    * are where they belong when they come back into it. `at` is what the camera looks at.
    */
-  update(now: number, at: { x: number; z: number }, viewH: number, beat: Beat, wellFreed: boolean): void {
+  update(now: number, at: { x: number; z: number }, viewH: number, beat: Beat, wellFreed: boolean, watch?: { x: number; z: number }): void {
     const dt = Math.min(0.1, Math.max(0, now - this.last));
     this.last = now;
     const reach2 = (REACH * viewH) ** 2, near = (x: number, z: number) => (x - at.x) ** 2 + (z - at.z) ** 2 < reach2;
@@ -188,6 +188,8 @@ export class Townsfolk {
         const dur = m.meta.clips[move]?.duration ?? 1;
         t = p.hold ?? Math.min((now + (p.from ?? 0)) % (dur + (p.rest ?? 0)), dur - 1e-3);
       }
+      // the soldiers (they have other beats) turn to look at `watch` once they are standing or sat
+      if (watch && s.key && left <= 0.02) face = Math.atan2(watch.z - at.z, watch.x - at.x);
       s.face += Math.atan2(Math.sin(face - s.face), Math.cos(face - s.face)) * (1 - Math.exp(-dt * 10));
       s.holder.updateMatrixWorld(true);
       pose(s.inst, m, { move, t, face: s.face, flash: false, props: s.props, hl: s.key ? BLEND : undefined, now }, s.key);

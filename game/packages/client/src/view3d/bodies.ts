@@ -216,8 +216,8 @@ export class Bodies3D {
   }
 
   staffTip(i: number): THREE.Vector3 | null {
-    const prop = this.shown[i]?.inst?.carriers.find(c => c.name === 'staff' && c.node.visible);
-    return prop?.tip ? prop.node.localToWorld(prop.tip.clone()) : null;
+    const sh = this.shown[i], prop = sh?.inst?.carriers.find(c => c.name === 'staff' && c.node.visible);
+    return sh?.holder.visible && prop?.tip ? prop.node.localToWorld(prop.tip.clone()) : null;
   }
 
   /**

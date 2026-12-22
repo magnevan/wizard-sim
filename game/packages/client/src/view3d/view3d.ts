@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { KIND, MAX_BODIES, MAX_SEATS, type RoomDef, yardNear, type World, wellFree } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, type RoomDef, yardNear, type World, wellFree, markerOf, silence, silenceClock, SILENCE } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -31,6 +31,8 @@ import { OrderlyView } from './orderly';
 import { TeachView } from './teaching';
 import { BatteryView } from './battery';
 import { folkBeat, Townsfolk } from './townsfolk';
+import { setStreetLamps } from '../world/kit-lights';
+import { WIND } from '../world/weather';
 import { Camera3D } from './camera3d';
 import { Lookout } from './lookout';
 import { BatteryLead } from './battery-lead';
@@ -61,6 +63,9 @@ export interface View3DOptions {
 }
 
 let glow: THREE.CanvasTexture | null = null;
+/** s a staff tip's flare takes to die as the silence starts, and to fade again when it comes back. */
+const TIP_GUTTER_S = 0.3, TIP_BACK_S = 0.5;
+
 /** A soft round glow (white, fading out), for a lit lamp's head. */
 function glowTex(): THREE.CanvasTexture {
   if (glow) return glow;
@@ -118,6 +123,11 @@ export class View3D implements GameView {
   /** The scene's heights from above, while the mood has contact shade (lamp-bake.ts bakeHeights). */
   private heightMap: THREE.WebGLRenderTarget | null = null;
   private lampGlow = new THREE.Group();
+  /** The armillary's silence: whether the lamps are out for it, and until when (s) the soldiers look its way. */
+  private lampsOut = false;
+  private watchUntil = 0;
+  /** A flare on each staff's tip that gutters as the silence starts and comes back as it ends. */
+  private tips: THREE.Sprite[] = [];
   /** The light each wizard carries at night, one a seat (in the scene only while the mood has one). */
   private carry: THREE.PointLight[] = [];
   private shadowAsk = 4096;
@@ -220,6 +230,42 @@ export class View3D implements GameView {
   private draws: DrawCount | null = null;
   /** The frame's draws by category (census.ts), hooked into the renderer at the first ask. */
   get drawCount(): DrawCount { return (this.draws ??= new DrawCount(this.renderer, [this.scene, this.spells.stage.scene, this.spells.stage.distort])); }
+
+  /** The armillary's silence as seen: every street lamp out for it, and where the yard's soldiers look (undefined: not). */
+  private hush(w: World, now: number, ground: (x: number, y: number) => THREE.Vector3): THREE.Vector3 | undefined {
+    const out = silence(w) === 1;
+    if (out) this.watchUntil = now + 2.5;
+    if (out !== this.lampsOut) {
+      this.lampsOut = out;
+      setStreetLamps(!out);
+      WIND.held = out;
+      this.lampGlow.visible = !out;
+      MOOD_U.mdLampOn.value = out ? 0 : this.mood.lamps * MOOD.lampK;
+    }
+    this.flareTips(silenceClock(w));
+    const m = now < this.watchUntil ? markerOf(w.def, 'court--armillary') : undefined;
+    return m && ground(m.x, m.y);
+  }
+
+  /** `s`: since the silence began (sim silenceClock). */
+  private flareTips(s: number | null): void {
+    const out = s !== null && s >= 0 && s < TIP_GUTTER_S, back = s !== null && s >= SILENCE.for && s < SILENCE.for + TIP_BACK_S;
+    if (!out && !back) { for (const t of this.tips) t.visible = false; return; }
+    const level = out ? (1 - s! / TIP_GUTTER_S) * (Math.sin(s! * 70) > -0.3 ? 1 : 0.3) : 1 - (s! - SILENCE.for) / TIP_BACK_S;
+    for (let i = 0; i < MAX_SEATS; i++) {
+      const at = this.bodies.staffTip(i);
+      let t = this.tips[i];
+      if (!at) { if (t) t.visible = false; continue; }
+      if (!t) {
+        t = this.tips[i] = tag(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xbfa8ff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })), 'effects');
+        this.scene.add(t);
+      }
+      t.visible = true;
+      t.position.copy(at);
+      t.scale.setScalar(2.2);
+      t.material.opacity = level;
+    }
+  }
 
   /** The colour grade: ?grade= when set (0 off), else the mood's own (Mood.grade; the opening's golden takes 3). */
   private setGrade(): void { setGrade(optNum('grade', this.mood.grade ?? 0)); }
@@ -556,7 +602,7 @@ export class View3D implements GameView {
       this.batteryView.sync(w, ground);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
     }
     if (this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.folk.sync(this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));
-    this.folk.update(now / 1000, this.camera.target, this.camera.viewH, folkBeat(w), wellFree(w));
+    this.folk.update(now / 1000, this.camera.target, this.camera.viewH, folkBeat(w), wellFree(w), this.hush(w, now / 1000, ground));
     spinKit(now / 1000);
     prof.end();
     prof.begin('ground bake'); prof.gpuBegin('ground bake'); this.bakeGround(); prof.gpuEnd(); prof.end();

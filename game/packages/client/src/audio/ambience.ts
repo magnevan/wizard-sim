@@ -41,6 +41,12 @@ export function layerOf(key: string): { file: string; rate: number } {
   return { file, rate: rate ? Number(rate) : 1 };
 }
 
+/** How much slower, and so lower, every layer plays after the armillary's silence. */
+export const OFF_KEY = 0.94;
+export function offKey(mix: ReadonlyMap<string, number>): Map<string, number> {
+  return new Map([...mix].map(([key, gain]) => { const l = layerOf(key); return [`${l.file}@${+(l.rate * OFF_KEY).toFixed(3)}`, gain]; }));
+}
+
 /** 1 inside `full`, 0 past `gone`, eased between. */
 export function reach(d: number, full: number, gone: number): number {
   const t = Math.min(1, Math.max(0, (gone - d) / (gone - full)));

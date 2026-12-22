@@ -1,7 +1,7 @@
 // usage: node scripts/play3d-shot.mjs [out-dir] [--gpu] [--only name,name]   (npm run shot:3d)
 // The 3D page's step 0 shots (index.html, docs/explorations/2026-11-25-port-3d-plan.md): the court at several camera
 // distances with two wizards and six goblins standing on the plaza, and a wizard behind the great hall with fading on
-// and off, at 1920 x 1080, as <name>.png in out-dir (default shots/port-3d/view). Then a perf note: frame and render
+// and off, at 1920 x 1080 (or the shot's `size`), as <name>.png in out-dir (default shots/port-3d/view). Then a perf note: frame and render
 // time, draw calls and triangles, load time and MB, written to perf.json there.
 // Serves the dev server on DEV_PORT (default 5293), or uses DEV_URL (e.g. http://localhost:5192) if one is running.
 // Software GL (SwiftShader) by default, which works anywhere but is slow; --gpu asks Chrome for the real GPU (D3D11).
@@ -163,6 +163,13 @@ const SHOTS = [
   { name: 'yard-soldiers-over', q: 'shot=opening-soldiers-over&cam=16' },
   { name: 'yard-bales', q: 'shot=opening-bales&cam=14' },
   { name: 'yard-loose-close', q: 'shot=opening-loose&cam=14' },
+  // somebody speaking (--only say-sergeant,say-soldier,say-soldier-off,say-guard-off,say-nurse,say-nurse-off,say-teacher,say-teacher-off, and
+  // say-sergeant-720,say-nurse-off-720 on a small screen): client captions.ts
+  ...['say-sergeant', 'say-soldier', 'say-soldier-off', 'say-guard-off', 'say-nurse-off', 'say-teacher-off'].map((name) => ({ name, q: `shot=${name}` })),
+  { name: 'say-nurse', q: 'shot=say-nurse&at=infirmary-free' },
+  { name: 'say-teacher', q: 'shot=opening-court' },
+  { name: 'say-sergeant-720', q: 'shot=say-sergeant', size: [1280, 720] },
+  { name: 'say-nurse-off-720', q: 'shot=say-nurse-off', size: [1280, 720] },
   { name: 'perf-plaza-26', q: 'shot=plaza&cam=26&perf=1' },
 ].filter((s) => !only || only.split(',').includes(s.name));
 
@@ -174,9 +181,9 @@ try {
   const browser = await launchChrome({ headless: true, protocolTimeout: 900000, args: gl });
   const page = await browser.newPage();
   page.on('pageerror', (e) => console.log('page error:', e.message));
-  await page.setViewport({ width: 1920, height: 1080 });
   for (const s of SHOTS) {
-    const t0 = Date.now();
+    const t0 = Date.now(), [width, height] = s.size ?? [1920, 1080];
+    await page.setViewport({ width, height });
     await page.goto(lab.url(s.q), { waitUntil: 'load', timeout: 180000 });
     await page.waitForFunction('window.__ready === true || !!window.__error', { timeout: 600000, polling: 2000 });
     const err = await page.evaluate(() => window.__error);

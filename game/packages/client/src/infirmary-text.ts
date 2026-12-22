@@ -4,7 +4,7 @@
  * all together. The words are placeholders: the real lines come from the script stage, after the blockout
  * (docs/campaign/README.md, stage 5).
  */
-import { infirmaryWell, KIND, MAX_BODIES, MAX_SEATS, wellFree, wellHeld, wellKnot, type World, LINES, ROAD_GUARD, lineId, OLD, PT, ringPromptOn } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, wellFree, wellHeld, wellKnot, type World, LINES, ROAD_GUARD_NEAR, standAt, lineId, OLD, PT, ringPromptOn } from '@wizard-sim/sim';
 import { HEAL, HURT } from './battery-text';
 import type { Token } from './key-caps';
 
@@ -42,9 +42,7 @@ export function infirmaryPrompt(w: World, i: number): InfPrompt | undefined {
 
 /** The guard's line, for a seat beside him: he is far down the road, past where the infirmary's other prompts reach. */
 export function guardPrompt(w: World, i: number): InfPrompt | undefined {
-  const well = w.inf && !w.talk && i >= 0 && i < MAX_SEATS ? infirmaryWell(w.def) : undefined;
-  if (!well) return undefined;
-  const [x, y] = ROAD_GUARD.fromWell;
-  if (Math.hypot(w.bodies.x[i] - well.x - x, w.bodies.y[i] - well.y - y) > ROAD_GUARD.heard) return undefined;
+  const at = w.inf && !w.talk && i >= 0 && i < MAX_SEATS ? standAt(w.def, 'roadGuard', 'calm') : undefined;
+  if (!at || Math.hypot(w.bodies.x[i] - at[0], w.bodies.y[i] - at[1]) > ROAD_GUARD_NEAR) return undefined;
   return wellFree(w) ? GUARD_GO : GUARD_WAIT;
 }

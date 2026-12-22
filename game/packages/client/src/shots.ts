@@ -4,7 +4,7 @@
  * (scripts/arcane3d-clips.mjs's clips), and with ?clip=1 a shot's spell is filmed (window.__seek,
  * scripts/cold3d-clips.mjs).
  */
-import { ARCH, ARCHETYPES, BOUT_PHASE, BOUT_SEAT, BS, BTN, EL, KIND, MAX_BODIES, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, T, breakLoose, endDrum, LESSON, LESSON_PHASE, TS, orderlyAt, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, OLD, PATIENT, PATIENTS, PT, quantize, type World } from '@wizard-sim/sim';
+import { ARCH, ARCHETYPES, BOUT_PHASE, BOUT_SEAT, BS, BTN, EL, KIND, MAX_BODIES, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, T, breakLoose, endDrum, LESSON, LESSON_PHASE, TS, orderlyAt, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, OLD, PATIENT, PATIENTS, PT, quantize, LINES, lineId, linePlace, say, spokenIn, type LineKey, type World } from '@wizard-sim/sim';
 import { demoInput, parseDemo } from './demo';
 import { optNum, optOn } from './dev-options';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
@@ -16,10 +16,11 @@ import type { View3D } from './view3d/view3d';
  * before the shot, the court's no-runes rule lifted for it; with `casts`, each seat casts its own (`lag` ticks behind the
  * clock; demoInput's own lag of 37 ticks a seat is undone); otherwise nobody moves. With `hold`, the goblins stand
  * where they were put (sim dev.ts devStage) instead of walking at the caster. `ally`: soldiers on the wizards' side.
+ * `say`: that line is said, and shown as the still is taken.
  * `repair`: X pressed at the battery's well (with &at=battery-repair), then `ticks` of nobody moving.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
-export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; bout?: 'raise' | 'open' | 'thrust' | 'kneel'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over'; court?: 'on' | 'dead'; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down' }
+export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; bout?: 'raise' | 'open' | 'thrust' | 'kneel'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over'; court?: 'on' | 'dead'; say?: LineKey; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down' }
 interface ShotCast { spell: string; at: [number, number]; lag?: number }
 
 const SHOTS: Record<string, Shot> = {
@@ -85,6 +86,16 @@ const SHOTS: Record<string, Shot> = {
   'opening-soldiers': { room: 'opening', wiz: [[433, 232], [430, 230]], gob: [] },
   'opening-soldiers-loose': { room: 'opening', wiz: [[435, 228], [433, 231]], gob: [], yard: 'loose' },
   'opening-soldiers-over': { room: 'opening', wiz: [[435, 219], [433, 222]], gob: [], yard: 'over' },
+  // somebody speaking (captions.ts): the sergeant's welcome, the old soldier's shout with the drum loose, in view and off it,
+  // the wounded guard as the party goes out by the main gate, the infirmary's nurse near, and off the view from its gate
+  // (&at=infirmary-free but for the last), and the teacher from across the court
+  'say-sergeant': { room: 'opening', wiz: [[424, 240], [421, 242]], gob: [], say: 'greet2' },
+  'say-soldier': { room: 'opening', wiz: [[428, 238], [431, 240]], gob: [], yard: 'loose', say: 'wontShut' },
+  'say-soldier-off': { room: 'opening', wiz: [[412, 235], [414, 238]], gob: [], yard: 'loose', say: 'wontShut' },
+  'say-guard-off': { room: 'opening', wiz: [[418, 253], [416, 254]], gob: [], yard: 'over', say: 'wellLight' },
+  'say-nurse': { room: 'opening', wiz: [[561, 316], [564, 318]], gob: [], face: 0.5, say: 'feeds' },
+  'say-nurse-off': { room: 'opening', wiz: [[570, 285], [572, 286]], gob: [], face: 0.25, say: 'thorns' },
+  'say-teacher-off': { room: 'opening', wiz: [[356, 180], [354, 183]], gob: [], court: 'dead' },
   // the straw bales at the guardhouse's end
   'opening-bales': { room: 'opening', wiz: [[406, 242], [401, 243]], gob: [] },
   'opening-loose': { room: 'opening', wiz: [[424, 243], [426, 243]], gob: [], orderly: 'dark' },
@@ -266,6 +277,17 @@ function stageCourt(world: World, view: View3D, moment: NonNullable<Shot['court'
   run(60);
 }
 
+/** A line said now, ahead of any waiting there, once whoever is speaking has done. */
+function stageSay(world: World, view: View3D, key: LineKey): void {
+  const run = (n: number) => { for (let k = 0; k < n; k++) { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); } };
+  run(1);
+  const place = linePlace(LINES[lineId(key)]);
+  world.talk!.told[lineId(key)] = 0;
+  say(world, key, 60, { first: true });
+  for (let k = 0; k < T(20) && spokenIn(world, place)?.key !== key; k++) run(1);
+  run(20);
+}
+
 /** The orderly's stills: her light on over a healing wizard and a raise, or out with the drum wild. */
 function stageOrderly(world: World, view: View3D, moment: NonNullable<Shot['orderly']>): void {
   const b = world.bodies, s = world.seats, d = world.drum!, [cx, cy] = drumAt(world), [ox, oy] = orderlyAt(world);
@@ -303,6 +325,7 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
   if (shot.court) stageCourt(world, view, shot.court);
   if (shot.yard) stageYard(world, view, shot.yard);
   if (shot.hurt) stageHurt(world, view, shot.hurt);
+  if (shot.say) stageSay(world, view, shot.say);
   if (shot.drill) {
     devDirectorDrill(world, simX(shot.drill[0]), simY(shot.drill[1]));
     const inputs = Array.from({ length: MAX_SEATS }, () => NO_INPUT);

@@ -158,7 +158,6 @@ describe('the menu on a gamepad', () => {
 describe('keys shared between the menu and the game', () => {
   it('the number keys switch scenarios from the menu too, offline and when not typing a room code', () => {
     expect(menuScenarioKey('Digit1', false, false)?.id).toBe('practice');
-    expect(menuScenarioKey('Digit1', false, false)?.id).toBe('practice');
     expect(menuScenarioKey('Digit1', true, false)).toBeUndefined(); // typing the code
     expect(menuScenarioKey('Digit1', false, true)).toBeUndefined(); // online: the host picks from the list
     expect(menuScenarioKey('KeyQ', false, false)).toBeUndefined();

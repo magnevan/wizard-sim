@@ -265,7 +265,7 @@ async function boot(): Promise<void> {
     if (!to || leaving || headless) return;
     leaving = true;
     const next = scenarioOfRoom(to.room), at = to.arrive === undefined ? undefined : arriveCheckpoint(to.arrive);
-    queueMicrotask(() => switchScenario(next, at, partyOf(world))); // the party walks through with what it has
+    queueMicrotask(() => switchScenario(next, at, next.kind === 'campaign' ? undefined : partyOf(world))); // a chapter entered from a test room starts fresh
   };
   /** Go to another scenario (the Esc menu). The view loads the new room's scene; a room without one plays on the last. */
   const switchScenario = (s: Scenario, checkpoint?: string, party?: PartyState) => {
@@ -341,7 +341,7 @@ async function boot(): Promise<void> {
     party: () => partyMid(),
     toScreen: (x, y) => view.camera.worldToScreen(x, y),
     shot: async () => shotCanvas().toDataURL('image/jpeg', 0.82),
-    go: (x, y) => switchScenario(scenario, hereCheckpoint(x, y)),
+    go: (x, y) => switchScenario(scenario, hereCheckpoint(x, y), partyOf(world)),
   }, () => { keyboard.release(); pads.resync(); });
   const onlinePlay = (): boolean => net?.state === 'playing' || !!net?.waiting;
   // M: the map (map-panel.ts); caught before the game and the menu, so Esc closes it first
@@ -354,7 +354,7 @@ async function boot(): Promise<void> {
     },
     canGo: () => !onlinePlay(),
     go: (x, y) => {
-      switchScenario(scenario, hereCheckpoint(x, y));
+      switchScenario(scenario, hereCheckpoint(x, y), partyOf(world));
       // the sim stands the party on the nearest open floor within a few u, else at the start
       if (!onlinePlay() && Math.hypot(world.bodies.x[0] - x, world.bodies.y[0] - y) > 8) flashNote('No open floor there: back at the start');
     },

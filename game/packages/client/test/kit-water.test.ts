@@ -1,5 +1,6 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { flowOf, MAX_D, shoreField } from '../src/world/kit-water';
+import { flowOf, MAX_D, shoreField, SWELL, waterMesh, waterTiles } from '../src/world/kit-water';
 
 const decode = (v: number) => (v / 255 - 0.5) * 2 * MAX_D;
 
@@ -36,5 +37,46 @@ describe('kit water', () => {
     const [sx, sy] = flowOf(stream);
     expect(Math.abs(sx)).toBeGreaterThan(Math.abs(sy) * 10);
     expect(flowOf([[0, 0], [20, 0], [20, 18], [0, 18]])).toEqual([0.012, 0.007]);
+  });
+});
+
+describe('water in tiles', () => {
+  /** A grid's triangles, each as its three points' indices. */
+  const tris = (g: THREE.BufferGeometry) => Array.from({ length: g.index!.count / 3 }, (_, t) => [0, 1, 2].map((c) => g.index!.getX(t * 3 + c)).join());
+
+  it('holds every triangle of the grid once, on the grid\'s own points', () => {
+    const grid = new THREE.PlaneGeometry(100, 70, 100, 70).rotateX(-Math.PI / 2) as THREE.PlaneGeometry, tiles = waterTiles(grid, () => 1);
+    expect(tiles.length).toBe(4 * 3);
+    expect(tiles.flatMap(tris).sort()).toEqual(tris(grid).sort());
+    expect(tiles.every((t) => t.attributes.position === grid.attributes.position)).toBe(true);
+  });
+
+  it('leaves out only triangles wholly past the shore', () => {
+    // water where x < 0: `far` is the distance to that line
+    const grid = new THREE.PlaneGeometry(100, 70, 100, 70).rotateX(-Math.PI / 2) as THREE.PlaneGeometry, x = (k: number) => grid.attributes.position.getX(k);
+    const kept = new Set(waterTiles(grid, (k) => -x(k)).flatMap(tris));
+    const wrong = tris(grid).filter((t) => kept.has(t) !== t.split(',').some((k) => x(+k) < 0.6));
+    expect(wrong).toEqual([]);
+  });
+
+  it('bounds each tile round its points and the waves on them', () => {
+    const grid = new THREE.PlaneGeometry(100, 70, 100, 70).rotateX(-Math.PI / 2) as THREE.PlaneGeometry, v = new THREE.Vector3();
+    let out = 0;
+    for (const t of waterTiles(grid, () => 1)) for (let i = 0; i < t.index!.count; i++) for (const dy of [-SWELL, SWELL]) {
+      v.fromBufferAttribute(t.attributes.position, t.index!.getX(i)); v.y += dy;
+      if (t.boundingSphere!.distanceToPoint(v) > 1e-6 || t.boundingBox!.distanceToPoint(v) > 1e-6) out++;
+    }
+    expect(out).toBe(0);
+  });
+
+  it('draws a small part of a sea as wide as the map', () => {
+    const sea = waterMesh([[[0, 0], [700, 0], [700, 460], [0, 460]]], 0, [746, 466], { value: 0 });
+    const cam = new THREE.PerspectiveCamera(30, 1.6, 1, 300); cam.position.set(350, 60, 290); cam.lookAt(350, 0, 230);
+    sea.updateMatrixWorld(true); cam.updateMatrixWorld(true);
+    const view = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    const count = (ms: THREE.Object3D[]) => ms.reduce((n, m) => n + (m as THREE.Mesh).geometry.index!.count / 3, 0);
+    const seen = sea.children.filter((m) => view.intersectsObject(m));
+    expect(count(seen)).toBeGreaterThan(0);
+    expect(count(seen)).toBeLessThan(count(sea.children) / 6);
   });
 });

@@ -20,6 +20,6 @@ That covers the cone of an imbued burst (the Healing palm), sprays, the heal-sto
 
 **Trade-off.** Casts of one element sound more alike than if each had a sound of its own.
 
-**Open.** The choice to reuse the picks was the coordinator's, to be judged in play. Any cast that feels wrong can get its own layer in the kit. Two old clips stay: Sigil's shimmer still has the detuned saws under it, and the graduation lanterns still use two of the wind chimes (issue #561).
+**Open.** The choice to reuse the picks was the coordinator's, to be judged in play. Any cast that feels wrong can get its own layer in the kit. One old clip stays: Sigil's shimmer still has the detuned saws under it.
 
 **How.** `ELEMENTS.life` and `ELEMENTS.arcane` in `game/packages/client/src/audio/recipes.ts`.

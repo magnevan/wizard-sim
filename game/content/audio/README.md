@@ -46,7 +46,6 @@ Licence read per file from the Commons API on 2026-11-06. "PD" is Commons' publi
 | Monster growls, Monster growls 2 | PD | stilgar | https://commons.wikimedia.org/wiki/File:Monster_growls.ogg, https://commons.wikimedia.org/wiki/File:Monster_growls_2.ogg | Enemy voices |
 | Explosion 10 | PD | tcpp | https://commons.wikimedia.org/wiki/File:Explosion_10.ogg | Boom |
 | Explosion-LS100155 | PD | Fg2 | https://commons.wikimedia.org/wiki/File:Explosion-LS100155.ogg | Boom |
-| Windglockenspiel.Koshi | CC0 | Membeth | https://commons.wikimedia.org/wiki/File:Windglockenspiel.Koshi.ogg | The graduation lanterns' chime |
 | Gong or bell vibrant (short) | CC0 | from pdsounds.org | https://commons.wikimedia.org/wiki/File:Gong_or_bell_vibrant_(short).ogg | Sigil's gong |
 
 Commons rate-limits hard: a burst of searches or quick downloads gets a 429 with `retry-after: 600`. Send one request a minute with a descriptive user agent.
@@ -70,6 +69,8 @@ Synthesized locally with numpy. The scripts live in the gitignored `.reference/t
 | `sources/made/haste-hum.ogg` | `haste-hums.py`, take 3: noise shaped to the average spectrum of a reference thrum, under a 24 Hz vibration | Haste's loop. **Temporary:** it's derived from a reference recording that isn't ours. The user chose to ship it as is and to replace the whole Haste sound later (2026-11-11). |
 
 `sources/made/sword-draw.mp3` and `sword-hit-1` to `3` (2026-12-22): generated for this game with ElevenLabs sound effects, asked for as plain foley (a steel sword drawn from a leather scabbard; a blade striking a padded body). `bank.json` cuts them. Picked from spectrograms, not by ear.
+
+`sources/made/lantern-light.mp3` (2026-12-22): generated for this game with ElevenLabs sound effects, asked for as plain foley (a small oil lantern catching, no bell). The user picked it from three.
 
 `sources/made/horn.ogg` (2026-12-22) is `python scripts/make-horn.py content/audio/sources/made/horn.wav`, saved as Ogg: two bugle blasts, the second higher, heard as the battery's well runs dry. Synthesised from nothing (numpy, scipy); the design is Astra's and the person picked it from four.
 

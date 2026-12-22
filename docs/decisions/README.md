@@ -131,6 +131,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-22 · [A full charge sounds like a catch snapping shut](design/2026-12-22-full-charge-latch.md)
 - 2026-12-22 · [Life mixes three of its versions, and Arcane sounds like plasma](design/2026-12-22-life-and-arcane-sounds.md)
+- 2026-12-22 · [A sword sounds like a sword](design/2026-12-22-sword-sounds.md)
 
 ### Menus, UI and onboarding
 

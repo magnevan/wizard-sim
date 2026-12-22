@@ -15,7 +15,7 @@
  *   the last shown step saw, so a change made inside a replay is heard at the next shown step.
  */
 import {
-  AI, ARCH, DEVICE, EL, EV, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MAX_ZONES, N_EL, PHASE, QUEUE_MAX, STRUCT, SURF, T, TS, WALL, ZONE, chargeTicks, concMax, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
+  AI, ARCH, DEVICE, EL, EV, HIT_KIND, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MAX_ZONES, N_EL, PHASE, QUEUE_MAX, STRUCT, SURF, T, TS, WALL, ZONE, chargeTicks, concMax, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
   silence, type SimEvent, type SpellSpec, type Terrain, type World,
   DISPELLED,
 } from '@wizard-sim/sim';
@@ -101,6 +101,9 @@ const elOf = (id: number | undefined): ElementName | null => (id !== undefined &
 const ENEMY_NAME: Readonly<Record<number, EnemyKind>> = {
   [ARCH.swarmer]: 'swarmer', [ARCH.brute]: 'brute', [ARCH.shieldbearer]: 'shieldbearer', [ARCH.caster]: 'caster', [ARCH.grabber]: 'grabber', [ARCH.imp]: 'imp',
 };
+
+/** The weapons that are swords, by the look their blows carry: the plain blade and the flame sword. */
+const SWORDS: ReadonlySet<number> = new Set([EL.sigil, EL.fire]);
 
 /** The sim's move names, as the moves the ear knows. */
 const MOVES: Readonly<Record<string, WeaponMove>> = {
@@ -256,7 +259,10 @@ export class SoundDirector {
         // a burn's tick is silent: the burning loop already says so
         if (e.dot) return;
         const amount = e.amount ?? 0;
-        if (amount > 0) this.ask(`hit`, x, y, () => composeHit(el, amount, r, this.punches));
+        if (amount > 0) {
+          const blade = SWORDS.has(e.look ?? 0) && (e.src ?? -1) >= 0 && e.src! < MAX_SEATS && w.bodies.lastKind[e.who] === HIT_KIND.melee; // read now: the next hit may differ
+          this.ask(`hit`, x, y, () => composeHit(el, amount, r, this.punches, blade));
+        }
         return;
       }
       case 'heal': this.ask('heal', x, y, () => composeHeal(r)); return;

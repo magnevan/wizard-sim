@@ -76,7 +76,10 @@
     { "id": "boom-2", "src": "commons/Explosion-LS100155.ogg", "start": 0.55, "dur": 1.0 },
     { "id": "boom-3", "src": "commons/Explosion_10.ogg", "start": 0.1, "dur": 1.6 },
 
-    { "id": "draw-1", "src": "kenney-rpg-audio/drawKnife1.ogg" },
+    { "id": "sword-draw", "src": "made/sword-draw.mp3", "start": 1.2, "dur": 0.65, "af": "highpass=f=150,lowpass=f=8000" },
+    { "id": "sword-hit-1", "src": "made/sword-hit-1.mp3", "start": 0.15, "dur": 0.25, "af": "highpass=f=50,lowpass=f=7000" },
+    { "id": "sword-hit-2", "src": "made/sword-hit-2.mp3", "start": 0, "dur": 0.25, "af": "highpass=f=50,lowpass=f=7000" },
+    { "id": "sword-hit-3", "src": "made/sword-hit-3.mp3", "start": 0.05, "dur": 0.3, "af": "highpass=f=50,lowpass=f=7000" },
     { "id": "slice-1", "src": "kenney-rpg-audio/knifeSlice.ogg" },
     { "id": "chop-1", "src": "kenney-rpg-audio/chop.ogg" },
     { "id": "cloth-1", "src": "kenney-rpg-audio/cloth1.ogg" },

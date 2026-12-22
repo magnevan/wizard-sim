@@ -40,7 +40,7 @@ import { onOption, opt, optNum, optOn, setOpt } from '../dev-options';
 import { lastInfusionTakes } from '../audio/recipes';
 import { prof } from '../profiler';
 import { loadLines, loadTiming } from '../load-timing';
-import { nextTask } from '../slices';
+import { nextTask, painted } from '../slices';
 import { censusOf, DrawCount, tag, type Census } from '../census';
 import { CostSwitches } from '../cost-switches';
 
@@ -290,28 +290,29 @@ export class View3D implements GameView {
     const enabled = this.fader.enabled;
     this.loading = scene;
     loadTiming.begin(scene);
+    const told = loadTiming.mine();
+    // before each long step: behind the loading screen a frame drawn, so the step's name is up while it holds the page
+    const pause = () => (this.spells.stage.hold ? painted() : nextTask());
     // the old scene's fader lets go now: the kit's occluder list is refilled mid-load, and a cut made then would be
     // batched in. why: code/2026-12-21-sliced-scene-build
     this.fader.dispose();
     (this as { fader: Fader }).fader = new Fader([]);
     try {
       await Promise.all([this.kit.load(scene, this.opts.art !== false), this.spellsLoaded ??= this.spells.load(), this.bodies.loadWardrobe()]);
-      const { fetch, build, batch } = this.kit.timings;
-      loadTiming.add('fetch', fetch); loadTiming.add('build', build); loadTiming.add('batch', batch);
-      // (a task each, so the page answers between them: slices.ts)
-      await nextTask();
-      let baking = performance.now();
+      told.enter('bake', 'the mood, the lamps and their shade');
+      await pause();
       this.setMood();
-      loadTiming.add('bake', performance.now() - baking);
-      await nextTask();
-      baking = performance.now();
+      told.detail('what fades when it hides a wizard');
+      await pause();
       this.fader.dispose();
       (this as { fader: Fader }).fader = new Fader(this.kit.occluders);
       this.ground.invalidate();
       this.fader.enabled = enabled;
       this.bodies.showWardrobe(true);
       this.spells.stage.rewarm();
-      loadTiming.add('bake', performance.now() - baking);
+      this.groundDue = this.spells.stage.hold;
+      told.enter('shaders', 'handing them to the graphics driver');
+      await pause();
     } finally { if (this.loading === scene) this.loading = ''; }
   }
 
@@ -326,6 +327,8 @@ export class View3D implements GameView {
 
   /** The scene being loaded now ('' when none). */
   private loading = '';
+  /** The new scene's first ground bake is still to come: it gets a frame to itself, before the first one drawn. */
+  private groundDue = false;
   private spellsLoaded: Promise<void> | null = null;
 
   /** Draw the 3D picture at this share of the screen's resolution (the canvas stretches it to fit). */
@@ -510,18 +513,18 @@ export class View3D implements GameView {
     this.folk.update(now / 1000, this.camera.target, this.camera.viewH);
     spinKit(now / 1000);
     prof.end();
-    const grounding = performance.now();
     prof.begin('ground bake'); prof.gpuBegin('ground bake'); this.bakeGround(); prof.gpuEnd(); prof.end();
-    loadTiming.add('ground', performance.now() - grounding);
+    const baked = this.groundDue && !this.held;
+    if (baked) { this.groundDue = false; loadTiming.enter('settle', 'frame 1 of 2'); }
     // (after everything this frame built, the battery and the wardrobe included, and before the warm-up in render())
     if (this.spells.stage.holding) { this.ground.seeLights(this.scene); if (this.scene.fog) sweepHaze(this.scene, this.kit.root); }
     // the loading screen is about to go: the wardrobe (bodies.ts) leaves before the first frame anyone sees
     if (!this.busy) this.bodies.showWardrobe(false);
-    prof.begin('render'); this.render(); prof.end();
+    prof.begin('render'); if (!baked) this.render(); prof.end();
     prof.begin('hud'); this.hud.draw(this.spells.statusView(w, w.clock[0] / 60), alpha, now, this.camera, (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y)); prof.end();
     this.ready = true;
     // the first frame with nothing left to wait for ends the load being timed
-    if (!this.busy) { const load = loadTiming.finish(); if (load) console.info(loadLines(load).join('\n')); }
+    if (!this.busy) { const load = loadTiming.finish(); if (load) setTimeout(() => { console.info(loadLines(load).join('\n')); loadTiming.settle(); }, 300); }   // (the last freeze is reported after its frame)
     const me = this.localSeat;
     prof.begin('sound');
     this.sound?.frame(w, { cx: t.x - sceneX(0), cy: t.z - sceneZ(0), halfW: this.camera.halfWidth(), earX: b.x[me], earY: b.y[me] }, now / 1000);

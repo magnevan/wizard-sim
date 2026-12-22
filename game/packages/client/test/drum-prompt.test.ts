@@ -124,7 +124,7 @@ describe('the break’s prompt', () => {
     const conjure = drumPrompt(w, 0)?.head;
     expect(conjure).toBeDefined();
     w.seats.weapon[0] = EL.sigil; w.seats.weaponUses[0] = 30;
-    expect(drumPrompt(w, 0)?.head).toBe("Run in close to the drum: the straw can't reach you there");
+    expect(drumPrompt(w, 0)?.head).toBe("Run in close to the drum");
   });
 });
 

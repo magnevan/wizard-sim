@@ -74,6 +74,9 @@ const SHOTS: Record<string, Shot> = {
   'opening-infirmary': { room: 'opening', wiz: [[570, 292], [572, 293]], gob: [], face: 0.25 },
   // the start court and the drill yard set into the one world: the court's bench, and the yard's arrival on its rim
   'opening-start': { room: 'opening', wiz: [[342, 168], [344, 169]], gob: [], face: 0.25 },
+  // the drill in the guards' yard, by the main gate: the sergeant's maul up; the drum loose
+  'opening-bout': { room: 'opening', wiz: [[424, 243], [426, 243]], gob: [], bout: 'raise' },
+  'opening-loose': { room: 'opening', wiz: [[424, 243], [426, 243]], gob: [], orderly: 'dark' },
   'opening-yard': { room: 'opening', wiz: [[226, 182], [228, 183]], gob: [], face: 0.5 },
   // the battery set into the one world: its rear yard and well from inside the south gate, and its wall, defences and killing
   // ground with goblins at the stakes

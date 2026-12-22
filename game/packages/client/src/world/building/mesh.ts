@@ -196,7 +196,6 @@ export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Materi
     ...roofParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, (p.mat ? mats[p.mat] : p.key === 'r:emblemArt' ? mats.art?.[emblemPicture(v.roof) ?? ''] ?? mats.emblem ?? mats.gold : GILT.has(p.key) ? mats.gold : undefined) ?? (p.roof ? mats.roof : trim), p.key]),
     ...(col ? [[col.faces, trim, 'k:columns'] as [Face[], THREE.Material, string], [col.caps, mats.capital ?? mats.gold ?? trim, 'k:capitals'] as [Face[], THREE.Material, string]] : []),
     ...drawn.map((p): [Face[], THREE.Material, string] => [p.faces, (p.mat === 'wall' ? trim : mats[p.mat] ?? (p.mat === 'plaque' || p.mat === 'keystone' || p.mat === 'iron' ? mats.frame : p.mat === 'doorArt' ? mats.door : p.mat === 'lit' ? mats.glass : undefined)) ?? mats.wall, p.key])];
-  // what a faded building keeps of this volume (view3d/fade.ts): its walls' foot and its plinth course, one line round it
   const stays = new Set(drawn.filter((p) => p.stay).map((p) => p.faces));
   for (const [faces, mat, stone, part, edge] of parts) {
     if (!faces.length) continue;

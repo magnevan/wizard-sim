@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import type { FadeFloor } from '../world/building/place';
 
-/** How thick the wall is (u); a pier too narrow for two such walls is solid. */
+/** How thick the wall is (u); a pier too narrow for two such walls is a solid block. */
 const THICK = 0.8;
 /** Two volumes no further apart than this (u) are one building there: no wall between them once both have faded. No wizard fits through. */
 const JOIN = 0.8;
@@ -39,23 +39,41 @@ function inside(p: readonly P[], x: number, z: number): boolean {
   return odd;
 }
 
-/** A stretch of wall along a footprint's edge: from `a` along unit `d` between `from` and `to`, inward `n`, `thick` deep; `beside`: the volume against it, or -1. */
-export interface Wall { vol: number; beside: number; y: number; a: P; d: P; n: P; from: number; to: number; thick: number }
+/**
+ * A stretch of wall along a footprint's edge: its outer face from `a` along unit `d` between `from` and `to`, inward `n`,
+ * `thick` deep (0: the face of a solid pier), its inner face between `from2` and `to2`; `beside`: the volume against it, or -1, and `gap` how
+ * far (u) off that one stands.
+ */
+export interface Wall { vol: number; beside: number; gap: number; y: number; a: P; d: P; n: P; from: number; to: number; from2: number; to2: number; thick: number }
+/** A footprint outline, anticlockwise in (x, z), so inward is to the left of each edge; `solid`: too narrow for two walls and a floor. */
+export interface Outline { vol: number; y: number; p: P[]; solid: boolean }
+
+export function outlinesOf(floors: readonly FadeFloor[]): Outline[] {
+  return floors.flatMap(({ vol, y, polys }) => polys.map((pl) => {
+    const next = (i: number) => pl[(i + 1) % pl.length], area = pl.reduce((s, [x, z], i) => s + x * next(i)[1] - next(i)[0] * z, 0);
+    // how wide it is: the least reach of its corners from any of its edges
+    const wide = Math.min(...pl.map((a, i) => {
+      const b = next(i), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      return len < 0.05 ? Infinity : Math.max(...pl.map((q) => Math.abs((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])) / len));
+    }));
+    return { vol, y, p: area < 0 ? [...pl].reverse() : pl, solid: wide <= THICK * 2 };
+  }));
+}
 
 /** The walls round the footprints: each outline's edges, split where another volume stands against them. */
-export function wallsOf(floors: readonly FadeFloor[]): Wall[] {
-  const all = floors.flatMap(({ vol, y, polys }) => polys.map((pl) => {
-    const area = pl.reduce((s, [x, z], i) => { const [x2, z2] = pl[(i + 1) % pl.length]; return s + x * z2 - x2 * z; }, 0);
-    return { vol, y, p: area < 0 ? [...pl].reverse() : pl };
-  }));
+export function wallsOf(all: readonly Outline[]): Wall[] {
   const out: Wall[] = [];
   for (const f of all) {
-    const span = (k: 0 | 1) => { const v = f.p.map((q) => q[k]); return Math.max(...v) - Math.min(...v); };
-    const thick = Math.min(THICK, span(0) / 2, span(1) / 2);
-    f.p.forEach((a, i) => {
-      const b = f.p[(i + 1) % f.p.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (len < 0.05) return;
-      const d: P = [(b[0] - a[0]) / len, (b[1] - a[1]) / len], n: P = [-d[1], d[0]];
+    // corners closer than a sliver are one
+    const p = f.p.filter((q, i) => { const b = f.p[(i + 1) % f.p.length]; return Math.hypot(b[0] - q[0], b[1] - q[1]) >= 0.05; });
+    const dirs = p.map((a, i): P => { const b = p[(i + 1) % p.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / len, (b[1] - a[1]) / len]; });
+    /** How far the inner face stands back from corner i, for the two walls to meet in a mitre (below 0 at an inward corner). */
+    const mitre = (i: number) => {
+      const e = dirs[(i + p.length - 1) % p.length], d = dirs[i], turn = Math.atan2(e[0] * d[1] - e[1] * d[0], e[0] * d[0] + e[1] * d[1]);
+      return Math.max(-2, Math.min(2, Math.tan(turn / 2))) * THICK;
+    };
+    p.forEach((a, i) => {
+      const b = p[(i + 1) % p.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]), d = dirs[i], n: P = [-d[1], d[0]];
       const at = (u: number, s: number): P => [a[0] + d[0] * u + n[0] * s, a[1] + d[1] * u + n[1] * s];
       // the edge split wherever another outline crosses it or has a corner beside it
       const cuts = [0, len];
@@ -66,19 +84,29 @@ export function wallsOf(floors: readonly FadeFloor[]): Wall[] {
         if (Math.abs(sc) <= JOIN) cuts.push(along(c));
         if (sc > 0 !== se > 0) cuts.push(along(c) + ((along(e) - along(c)) * sc) / (sc - se));
       });
-      const us = cuts.filter((u) => u >= 0 && u <= len).sort((x, y) => x - y), runs: [number, number, number][] = [];
+      const us = cuts.filter((u) => u >= 0 && u <= len).sort((x, y) => x - y), runs: [number, number, number, number][] = [];
       for (let k = 0; k + 1 < us.length; k++) {
         if (us[k + 1] - us[k] < 0.02) continue;
-        const [x, z] = at((us[k] + us[k + 1]) / 2, -JOIN);
-        const beside = all.find((g) => g !== f && inside(g.p, x, z))?.vol ?? -1, last = runs[runs.length - 1];
-        if (last?.[2] === beside && us[k] - last[1] < 0.03) last[1] = us[k + 1]; else runs.push([us[k], us[k + 1], beside]);
+        const mid = (us[k] + us[k + 1]) / 2, [x, z] = at(mid, -JOIN), g = all.find((q) => q !== f && inside(q.p, x, z));
+        let gap = 0;
+        while (g && gap < JOIN && !inside(g.p, ...at(mid, -gap - 0.01))) gap += 0.05;
+        const beside = g?.vol ?? -1, last = runs[runs.length - 1];
+        if (last?.[2] === beside && us[k] - last[1] < 0.03) [last[1], last[3]] = [us[k + 1], Math.max(last[3], gap)]; else runs.push([us[k], us[k + 1], beside, gap]);
       }
-      for (let [from, to, beside] of runs) {
-        // at an inward corner the wall runs on by its thickness, to meet the one it turns into
-        const within = (u: number) => { const [x, z] = at(u, thick / 2); return all.some((g) => inside(g.p, x, z)); };
-        if (within(from - thick / 2)) from -= thick;
-        if (within(to + thick / 2)) to += thick;
-        out.push({ vol: f.vol, beside: beside === f.vol ? -1 : beside, y: f.y, a, d, n, from, to, thick });
+      for (const [u0, u1, by, gap] of runs) {
+        const w: Wall = { vol: f.vol, beside: by === f.vol ? -1 : by, gap, y: f.y, a, d, n, from: u0, to: u1, from2: u0, to2: u1, thick: f.solid ? 0 : THICK };
+        out.push(w);
+        if (f.solid) continue;
+        // Where the wall meets another volume's it runs on by its thickness, inside the building, to close the corner
+        // between them; at its own outline's corner it is mitred.
+        const joins = (u: number) => [0.1, THICK - 0.1].every((s) => { const [x, z] = at(u, s); return all.some((g) => g !== f && inside(g.p, x, z)); });
+        if (u0 > 0.03) w.from = w.from2 = Math.max(0, u0 - THICK);
+        else if (joins(u0 - THICK + 0.1)) w.from = w.from2 = u0 - THICK;
+        else w.from2 = u0 + mitre(i);
+        if (u1 < len - 0.03) w.to = w.to2 = Math.min(len, u1 + THICK);
+        else if (joins(u1 + THICK - 0.1)) w.to = w.to2 = u1 + THICK;
+        else w.to2 = u1 - mitre((i + 1) % p.length);
+        if (w.from2 > w.to2) w.from2 = w.to2 = (w.from2 + w.to2) / 2;
       }
     });
   }
@@ -90,21 +118,30 @@ function geometryOf(floors: readonly FadeFloor[]): THREE.BufferGeometry {
   const pos: number[] = [], uv: number[] = [], tone: number[] = [], slab: number[] = [], rise: number[] = [], vol: number[] = [];
   let against = -1;
   const corner = (v: number, part: keyof typeof PARTS, p: V, u: P, up: number) => { pos.push(...p); uv.push(...u); tone.push(...PARTS[part].tone); slab.push(...PARTS[part].slab); rise.push(up); vol.push(v, against); };
-  for (const { vol: v, y, polys } of floors) for (const pl of polys) {
-    for (const t of THREE.ShapeUtils.triangulateShape(pl.map(([x, z]) => new THREE.Vector2(x, z)), [])) for (const i of t) corner(v, 'floor', [pl[i][0], y + FLOOR, pl[i][1]], [pl[i][0], pl[i][1]], 0);
+  const all = outlinesOf(floors);
+  for (const { vol: v, y, p, solid } of all) {
+    for (const t of THREE.ShapeUtils.triangulateShape(p.map(([x, z]) => new THREE.Vector2(x, z)), [])) for (const i of t) corner(v, solid ? 'top' : 'floor', [p[i][0], solid ? y : y + FLOOR, p[i][1]], [p[i][0], p[i][1]], solid ? 1 : 0);
   }
-  for (const { vol: v, beside, y, a, d, n, from, to, thick } of wallsOf(floors)) {
-    against = beside;
+  for (const { vol: v, beside, gap, y, a, d, n, from, to, from2, to2, thick } of wallsOf(all)) {
+    const own = thick ? beside : -1;   // a solid pier's faces are all it has: always drawn
+    against = own;
     // a face by two corners in plan (along the edge, inward), foot to top
     const at = (u: number, s: number, h: number): V => [a[0] + d[0] * u + n[0] * s, h, a[1] + d[1] * u + n[1] * s];
     const quad = (part: keyof typeof PARTS, q: [V, P, number][]) => { for (const i of [0, 1, 2, 0, 2, 3]) corner(v, part, ...q[i]); };
     const face = (part: keyof typeof PARTS, u0: number, s0: number, u1: number, s1: number) => quad(part, [
       [at(u0, s0, y - FOOT), [u0 + s0, -FOOT], 0], [at(u1, s1, y - FOOT), [u1 + s1, -FOOT], 0], [at(u1, s1, y), [u1 + s1, 0], 1], [at(u0, s0, y), [u0 + s0, 0], 1]]);
     face('outer', from, IN, to, IN);
-    face('inner', from, thick, to, thick);
-    face('outer', from, IN, from, thick);
-    face('outer', to, IN, to, thick);
-    quad('top', [[at(from, IN, y), [0, 0], 1], [at(to, IN, y), [0, 0], 1], [at(to, thick, y), [0, 0], 1], [at(from, thick, y), [0, 0], 1]]);
+    if (beside >= 0 && gap > 0) {   // the floor runs on across the gap, once both volumes have faded
+      against = -2 - beside;
+      const lie = (u: number, s: number): [V, P, number] => { const q = at(u, s, y + FLOOR); return [q, [q[0], q[2]], 0]; };
+      quad('floor', [lie(from, -gap), lie(to, -gap), lie(to, thick), lie(from, thick)]);
+      against = own;
+    }
+    if (!thick) continue;
+    face('inner', from2, thick, to2, thick);
+    face('outer', from, IN, from2, thick);
+    face('outer', to, IN, to2, thick);
+    quad('top', [[at(from, IN, y), [0, 0], 1], [at(to, IN, y), [0, 0], 1], [at(to2, thick, y), [0, 0], 1], [at(from2, thick, y), [0, 0], 1]]);
   }
   const g = new THREE.BufferGeometry(), set = (name: string, a: number[], size: number) => g.setAttribute(name, new THREE.Float32BufferAttribute(a, size));
   set('position', pos, 3); set('stubUv', uv, 2); set('color', tone, 3); set('stubSlab', slab, 2); set('rise', rise, 1); set('stubVol', vol, 2);
@@ -130,7 +167,7 @@ attribute float rise; attribute vec2 stubVol, stubUv, stubSlab; uniform float st
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform float cutVol[${max}]; varying vec2 vStubVol, vStubUv, vStubSlab;
 float stubRnd(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }`)
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (cutVol[int(floor(vStubVol.x + 0.5))] <= 0.0 || (vStubVol.y > -0.5 && cutVol[int(floor(vStubVol.y + 0.5))] > 0.0)) discard;')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (cutVol[int(floor(vStubVol.x + 0.5))] <= 0.0 || (vStubVol.y > -0.5 && cutVol[int(floor(vStubVol.y + 0.5))] > 0.0)\n  || (vStubVol.y < -1.5 && cutVol[int(floor(-vStubVol.y - 1.5))] <= 0.0)) discard;')
       .replace('#include <color_fragment>', `#include <color_fragment>
   if (vStubSlab.x > 0.0) {   // rows of slabs, each row shifted and each slab its own shade, a dark joint between
     float row = floor(vStubUv.y / vStubSlab.x), x = vStubUv.x + stubRnd(vec2(row, 3.0)) * vStubSlab.y;

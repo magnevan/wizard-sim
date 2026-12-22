@@ -10,7 +10,7 @@ import { newPassage } from '../src/world/building/arcade';
 import { M, volumeGroup } from '../src/world/building/mesh';
 import { FADE_NEVER, mergeBuilding, rangeLinks, type FadeFloor } from '../src/world/building/place';
 import { FADE, FADE_DEFAULTS, Fader, readKnobs } from '../src/view3d/fade';
-import { wallsOf } from '../src/view3d/fade-stub';
+import { outlinesOf, wallsOf } from '../src/view3d/fade-stub';
 
 /** The game's camera at cam 34: up and toward +z from the wizard, looking at it. */
 function camera(): THREE.PerspectiveCamera {
@@ -225,18 +225,38 @@ describe('building fade, the short walls it leaves', () => {
   });
   it('runs them round the outline of volumes that meet, with one between only while either stands', () => {
     const sq = (x: number): [number, number][] => [[x, 0], [x + 10, 0], [x + 10, 10], [x, 10]];
-    const w = wallsOf([{ vol: 0, y: 0, polys: [sq(0)] }, { vol: 1, y: 0, polys: [sq(10)] }]);
+    const w = wallsOf(outlinesOf([{ vol: 0, y: 0, polys: [sq(0)] }, { vol: 1, y: 0, polys: [sq(10)] }]));
     expect(w.filter((x) => x.beside < 0).length).toBe(6);   // the four that end at the join run on into the other volume by their thickness
     expect(w.filter((x) => x.beside >= 0).map((x) => [x.vol, x.beside])).toEqual([[0, 1], [1, 0]]);   // drawn only while the other stands
     expect(w.filter((x) => x.beside < 0).reduce((s, x) => s + x.to - x.from, 0)).toBeCloseTo(60 + 4 * 0.8);
     // inward on every side, whichever way round the outline is given
-    const r = wallsOf([{ vol: 0, y: 0, polys: [sq(0).reverse()] }]);
+    const r = wallsOf(outlinesOf([{ vol: 0, y: 0, polys: [sq(0).reverse()] }]));
     for (const { a, d, n, from, to } of r) { const u = (from + to) / 2; expect(Math.hypot(a[0] + d[0] * u + n[0] * 5 - 5, a[1] + d[1] * u + n[1] * 5 - 5)).toBeCloseTo(0); }
+  });
+  it('mitres an outline\'s own corners, inside it whatever their angle', () => {
+    const oct = Array.from({ length: 8 }, (_, i): [number, number] => [5 * Math.cos((i * Math.PI) / 4), 5 * Math.sin((i * Math.PI) / 4)]);
+    const w = wallsOf(outlinesOf([{ vol: 0, y: 0, polys: [oct] }])), side = 10 * Math.sin(Math.PI / 8);
+    expect(w.length).toBe(8);
+    for (const x of w) {
+      expect([x.from, x.to]).toEqual([0, expect.closeTo(side)]);
+      expect(x.from2).toBeCloseTo(0.8 * Math.tan(Math.PI / 8));
+      expect(x.to2).toBeCloseTo(side - 0.8 * Math.tan(Math.PI / 8));
+    }
+  });
+  it('makes a narrow pier one solid block', () => {
+    const [o] = outlinesOf([{ vol: 0, y: 0, polys: [[[0, 0], [7, 7], [6, 8], [-1, 1]]] }]);
+    expect(o.solid).toBe(true);
+    expect(wallsOf([o]).map((x) => x.thick)).toEqual([0, 0, 0, 0]);
+  });
+  it('says how far off the volume beside a wall stands', () => {
+    const sq = (x: number): [number, number][] => [[x, 0], [x + 10, 0], [x + 10, 10], [x, 10]];
+    const w = wallsOf(outlinesOf([{ vol: 0, y: 0, polys: [sq(0)] }, { vol: 1, y: 0, polys: [sq(10.4)] }, { vol: 2, y: 0, polys: [sq(-12)] }]));
+    expect(w.filter((x) => x.beside >= 0).map((x) => [x.vol, x.beside, +x.gap.toFixed(1)])).toEqual([[0, 1, 0.4], [1, 0, 0.4]]);
   });
   it('turns an inward corner without a gap', () => {
     // an L of two volumes: the walls meeting at the inward corner run on by their thickness
-    const w = wallsOf([{ vol: 0, y: 0, polys: [[[0, 0], [20, 0], [20, 5], [0, 5]]] }, { vol: 1, y: 0, polys: [[[0, 5], [5, 5], [5, 20], [0, 20]]] }]);
-    const north = w.find((x) => x.vol === 0 && x.n[1] === -1 && x.beside < 0)!, east = w.find((x) => x.vol === 1 && x.n[0] === -1 && x.beside < 0)!;
+    const w = wallsOf(outlinesOf([{ vol: 0, y: 0, polys: [[[0, 0], [20, 0], [20, 5], [0, 5]]] }, { vol: 1, y: 0, polys: [[[0, 5], [5, 5], [5, 20], [0, 20]]] }]));
+    const north = w.find((x) => x.vol === 0 && x.n[1] < -0.9 && x.beside < 0)!, east = w.find((x) => x.vol === 1 && x.n[0] < -0.9 && x.beside < 0)!;
     expect(north.to - north.from).toBeCloseTo(15 + 0.8);
     expect(east.to - east.from).toBeCloseTo(15 + 0.8);
   });

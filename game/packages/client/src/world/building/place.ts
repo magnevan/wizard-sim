@@ -52,7 +52,7 @@ export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new S
   for (const vol of vols) {
     const id = vol.userData.vol as string;
     index++;
-    if (foot[index] && vol.userData.floor) {
+    if (foot[index] && vol.userData.floor && !apart.has(id)) {   // (a landing walked on gets no walls round it)
       const at = inner.position, polys = (vol.userData.floor as [number, number][][]).map((pl) => pl.map(([x, y]): [number, number] => [x * M + at.x, y * M + at.z]));
       floors.push({ vol: index, y: plans[index].base * M + at.y, polys });
     }

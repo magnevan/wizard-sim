@@ -172,7 +172,12 @@ vec2 gas(vec3 l, vec3 w) {
     tear = gBlast > 0.5 ? 2.5 : mix(0.8, 2.4, s) + 0.8 * k;
   }
   if (base < -0.7) return vec2(0.0, 1.0);
-  float n = wH > 0.99 ? steamN(npH) : wH < 0.01 ? steamN(np) : mix(steamN(np), steamN(npH), wH);
+  // the two noises mixed by wH, each only where it shows
+  float n = 0.0, kH = wH > 0.99 ? 1.0 : wH < 0.01 ? 0.0 : wH;
+  for (int j = 0; j < 2; j++) {
+    float kn = j == 0 ? 1.0 - kH : kH;
+    if (kn > 0.0) n += kn * steamN(j == 0 ? np : npH);
+  }
   gN = n;
   float d = base + (n - 0.5) * tear;
   if (d <= 0.0) return vec2(0.0, 1.0);
@@ -213,10 +218,17 @@ void main() {
       glow += (1.0 - 0.6 * acc) * exp(-cq2 / (coreR * coreR)) * coreK * dt * 8.0;
       glowO += (1.0 - 0.7 * acc) * exp(-cq2 / (2.6 * coreR * coreR)) * coreK * dt * 4.0;
       hmin = min(hmin, sqrt(cq2) / uR);
-      vec2 g = gas(l, w);
+      // the gas here, then a little toward the light: one call in a loop, as two written out took Direct3D 26 s to
+      // compile. why: code/2026-12-22-shader-wait
+      vec2 g = vec2(0.0), g2 = vec2(0.0);
+      float bl = 0.0, nn = 0.0;
+      for (int j = 0; j < 2; j++) {
+        float on = 0.3 * float(j);
+        vec2 v = gas(l + L * on, w + lw * on);
+        if (j == 1) g2 = v;
+        else { g = v; bl = gBlast; nn = gN; if (g.x <= 0.0) break; }
+      }
       if (g.x > 0.0) {
-        float bl = gBlast, nn = gN;
-        vec2 g2 = gas(l + L * 0.3, w + lw * 0.3);
         float facing = clamp((g.x - g2.x) * 4.0, -1.0, 1.0) * 0.5 + 0.5;
         // the rolls: lit where they face the light, grey in the troughs of the noise (a body, not a flat white fog)
         float lit = clamp(0.7 * facing - 0.45 * clamp(g2.x, 0.0, 1.0) + 1.6 * (nn - 0.4), 0.0, 1.0);

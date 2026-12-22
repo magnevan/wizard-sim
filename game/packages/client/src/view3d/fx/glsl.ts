@@ -25,11 +25,16 @@ float rnd(float k, float salt) {
 
 export const NOISE = /* glsl */ `
 float fxH3(vec3 p) { uvec3 q = uvec3(ivec3(floor(p)) + 32768); return float(fxPcg(q.x ^ fxPcg(q.y ^ fxPcg(q.z)))) / 4294967296.0; }
+uvec4 fxPcg4(uvec4 v) { uvec4 s = v * 747796405u + 2891336453u; uvec4 w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
+// fxH3 at the cell's eight corners, blended: four at a time, the corners sharing what they can. Every effect calls this
+// many times over, and Direct3D compiles each call anew. why: code/2026-12-22-shader-wait
 float vnoise3(vec3 p) {
-  vec3 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
-  float a = mix(mix(fxH3(i), fxH3(i + vec3(1, 0, 0)), u.x), mix(fxH3(i + vec3(0, 1, 0)), fxH3(i + vec3(1, 1, 0)), u.x), u.y);
-  float b = mix(mix(fxH3(i + vec3(0, 0, 1)), fxH3(i + vec3(1, 0, 1)), u.x), mix(fxH3(i + vec3(0, 1, 1)), fxH3(i + vec3(1, 1, 1)), u.x), u.y);
-  return mix(a, b, u.z);
+  vec3 f = fract(p), u = f * f * (3.0 - 2.0 * f);
+  uvec3 q = uvec3(ivec3(floor(p)) + 32768);
+  uvec4 yz = fxPcg4(uvec4(q.y, q.y + 1u, q.y, q.y + 1u) ^ fxPcg4(uvec4(q.z, q.z, q.z + 1u, q.z + 1u)));
+  vec4 x = mix(vec4(fxPcg4(yz ^ q.x)), vec4(fxPcg4(yz ^ (q.x + 1u))), u.x) / 4294967296.0;
+  vec2 y = mix(x.xz, x.yw, u.y);
+  return mix(y.x, y.y, u.z);
 }
 float fbm3(vec3 p) { return 0.55 * vnoise3(p) + 0.3 * vnoise3(p * 2.03 + 7.1) + 0.15 * vnoise3(p * 4.1 + 3.3); }
 `;

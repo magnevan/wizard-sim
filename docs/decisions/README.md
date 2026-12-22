@@ -38,6 +38,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [Dispelling an ally, a boiling puddle and a full charge get their looks](design/2026-12-22-dispel-boil-full-looks.md)
 - 2026-12-22 · [An Ice ring grows by 70 % a rune, once](design/2026-12-22-ice-ring-grows-once.md)
 - 2026-12-22 · [Earth's knockdown is a chance that falls with body size, with a minimum](design/2026-12-22-knockdown-is-a-chance.md)
+- 2026-12-22 · [Steam mixed into another element's blast adds no multiplier of its own](design/2026-12-22-steam-mixed-in-no-blast.md)
 - 2026-12-22 · [Steam looks thick enough to hide you](design/2026-12-22-steam-thick-enough.md)
 - 2026-12-21 · [A plain Shield ward on yourself softens goblin blows and arrows too, by a quarter](design/2026-12-21-general-ward-softens-blows.md)
 - 2026-12-21 · [A refused Shield or Sigil fails the way any other element does](design/2026-12-21-refused-casts-alike.md)

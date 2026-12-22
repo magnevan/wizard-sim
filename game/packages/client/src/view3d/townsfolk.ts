@@ -58,12 +58,13 @@ const FOLK: Record<string, Person[]> = {
 };
 // the one world has the infirmary's scene set into it, its pieces named `infirmary.<src>` (tools/kit/compose.py)
 FOLK.opening = FOLK.infirmary.map((p) => ({ ...p, at: `infirmary.${p.at}` }));
-// the guards' yard's three soldiers, by the wall across from the orderly and out of the drill's way: the young one at his
-// sword cut by the weapon rack, the old one teaching him, the one with his arm in a sling watching from the bench
+// the guards' yard's three soldiers, by the wall across from the orderly and well off the drum's ring: the young one at his
+// sword cut by the weapon rack (as near the wall as his swing clears it), the old one teaching him, the one with his arm
+// in a sling watching from the bench. At the edge of her walk (BOUT.keepR) the sergeant can brush past them
 FOLK.opening.push(
   { slug: 'sling-soldier', at: 'guards-bench-3', move: 'sit', along: 0.36, up: 0.1 },
   { slug: 'young-soldier', at: 'guards-rack-1', move: 'practise', along: 2, side: -3.6, turn: 0.9, rest: 1.3 },
-  { slug: 'old-soldier', at: 'guards-rack-1', move: 'teach', along: 2.6, side: -6, turn: 1.7, from: 1 },
+  { slug: 'old-soldier', at: 'guards-rack-1', move: 'teach', along: 2.5, side: -6.5, turn: 1.7, from: 1 },
 );
 
 /** How far from what the camera looks at people are drawn, in heights of the view (Camera3D.viewH): past the screen's corners, and their shadows. */

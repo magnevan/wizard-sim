@@ -141,8 +141,9 @@ def main():
             show(act, min(i / FPS, act.frame_range[1] / fps))
             for b, m in held.items(): pose[b].matrix_basis = m
             frames.append([(pb.location.copy(), pb.rotation_quaternion.copy()) for pb in pose])
-    for a in list(bpy.data.actions): bpy.data.actions.remove(a)
     write_clips(sc, arm, made)
+    for img in bpy.data.images:
+        if img.size[0] > 1024: img.scale(1024, 1024)
     bpy.ops.export_scene.gltf(filepath=dst, export_format='GLB', export_animation_mode='NLA_TRACKS', export_image_format='JPEG',
                               export_jpeg_quality=92, export_force_sampling=True, export_yup=True)
 

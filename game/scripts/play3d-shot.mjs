@@ -128,11 +128,13 @@ const SHOTS = [
   { name: 'orderly-dark', q: 'shot=orderly-dark&cam=26' },
   { name: 'orderly-lit-close', q: 'shot=orderly-lit&cam=14' },
   { name: 'orderly-dark-close', q: 'shot=orderly-dark&cam=14' },
-  // the drill in the guards' yard, by the main gate (--only yard-bout,yard-loose,yard-bout-close,yard-loose-close,yard-soldiers,yard-bales)
+  // the drill in the guards' yard, by the main gate (--only yard-bout,yard-loose,yard-bout-close,yard-loose-close,yard-soldiers,yard-soldiers-loose,yard-soldiers-over,yard-bales)
   { name: 'yard-bout', q: 'shot=opening-bout&cam=30' },
   { name: 'yard-loose', q: 'shot=opening-loose&cam=30' },
   { name: 'yard-bout-close', q: 'shot=opening-bout&cam=14' },
   { name: 'yard-soldiers', q: 'shot=opening-soldiers&cam=16' },
+  { name: 'yard-soldiers-loose', q: 'shot=opening-soldiers-loose&cam=16' },
+  { name: 'yard-soldiers-over', q: 'shot=opening-soldiers-over&cam=16' },
   { name: 'yard-bales', q: 'shot=opening-bales&cam=14' },
   { name: 'yard-loose-close', q: 'shot=opening-loose&cam=14' },
   { name: 'perf-plaza-26', q: 'shot=plaza&cam=26&perf=1' },

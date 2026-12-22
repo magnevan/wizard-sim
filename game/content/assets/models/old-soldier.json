@@ -3,22 +3,26 @@
  "fps": 24,
  "clips": {
   "walk": {
-   "source": "Idle",
-   "duration": 4.0,
-   "stride": 0.0106
+   "source": "walking",
+   "duration": 1.0417,
+   "stride": 1.4247
   },
   "run": {
-   "source": "Idle",
-   "duration": 4.0,
-   "stride": 0.0106
-  },
-  "idle": {
-   "source": "Idle",
-   "duration": 4.0
+   "source": "walking",
+   "duration": 1.0417,
+   "stride": 1.4247
   },
   "teach": {
-   "source": "Talk_with_Left_Hand_on_Hip",
+   "source": "teach",
    "duration": 5.1667
+  },
+  "hurt": {
+   "source": "hurt",
+   "duration": 4.5833
+  },
+  "rest": {
+   "source": "rest",
+   "duration": 10.6667
   }
  },
  "attacks": [],

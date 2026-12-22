@@ -44,6 +44,7 @@ Its blocked calls to `ab.chatgpt.com` and `*.oaiusercontent.com` don't stop a jo
 - `reports-inbox/`: the Apps Script that takes F9 reports into the user's Google Drive, and how to read one.
 - `servers/`: terminal manager for local game servers across worktrees.
 - `docs-check/`: link and decision-index checks for the docs.
+- `pr-pictures/`: `add.mjs` puts stills on a pull request in one command; `check.mjs` is the CI check that wants them (rule in `rule.mjs`, how to use it in the root `CLAUDE.md`).
 - `regen.mjs`: rebuilds every committed generated file (scenes, kit JSON, stone layouts, rooms, `rooms.gen.ts`, the decisions index) in order; run it after merging main. `merge-generated.mjs` is the merge driver that keeps one side of those files during the merge (`--install` once per clone).
 - `prune-worktrees.mjs`: the SessionStart hook that removes finished worktrees (rules in its header and the root `CLAUDE.md`). Never junction `node_modules` across worktrees.
 - `disk-tidy.mjs`: the SessionStart hook that keeps the disk from filling (slim worktrees, old shots, warnings); `git-gc.mjs` packs the repo by hand.

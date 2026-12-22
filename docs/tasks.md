@@ -99,7 +99,7 @@ Rules:
 - **One dispatcher.** Only the orchestrator moves an issue to `agent:working`, and only if it has `agent:ready` and none of `agent:working`, `agent:review`, `agent:changes`, `agent:hold`. Two coders at a time, each in its own worktree with its own `PREVIEW_PORT`.
 - **Branch and PR.** The coder works on `claude/issue-<n>`, runs the checks in `game/CLAUDE.md`, and opens a PR whose body says `Fixes #<n>`, labelled `agent:review`. It comments on the issue when it claims and when it opens the PR.
 - **Review.** A separate reviewer agent reads the diff against the issue and the repo's rules. It approves with a comment, or labels `agent:changes` with a list.
-- **Merge.** When the reviewer approved and both CI checks (Check, Browser check) are green, the orchestrator squash-merges. `agent:hold` on the PR stops it.
+- **Merge.** When the reviewer approved and every CI check on the PR is green (Pictures too), the orchestrator squash-merges. `agent:hold` on the PR stops it.
 - **Scope.** Agents fix only what the issue asks. Anything else they find gets filed with the `file` skill. A fix that turns out to need a design call goes to `agent:needs-you` with the question, not a guess.
 - PRs without an `agent:*` label belong to other sessions; the pipeline leaves them alone.
 - **Logistics never need the user.** Work waiting on an unmerged branch, a missing PR, a stale branch, a code-only trade-off (record it in `docs/decisions/code/`) or a re-measure is the agents' to sort out: land or port the branch, decide and record, or use `agent:needs-gpu`. A question the user already answered is not asked again; carry out the answer. Each `agent:needs-you` comment asks one question in plain words, with the options. (The user, 2026-12-18.)

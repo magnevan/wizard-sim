@@ -26,6 +26,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Process and repo
 
+- 2026-12-22 · [Every pull request shows its change in pictures, and a check holds it to that](design/2026-12-22-pictures-on-prs.md)
 - 2026-12-15 · [Agents merge their own PRs once reviewed and green](design/2026-12-15-merge-on-green.md)
 - 2026-12-14 · [Every PR runs the two-page netcode check, and the deploy doesn't wait on it yet](design/2026-12-14-net-check-on-prs.md) · *proposed*
 - 2026-12-12 · [The public page deploys only when both the tests and the browser check pass](design/2026-12-12-deploy-waits-for-checks.md)
@@ -404,6 +405,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Tools, checks and tests
 
 - 2026-12-22 · [An agent's playtest owns the page's clock](code/2026-12-22-playtest-clock.md)
+- 2026-12-22 · [A pull request's pictures live in a commit on its own branch that the next commit undoes](code/2026-12-22-pr-pictures-on-the-branch.md)
 - 2026-12-22 · [The Tune panel's reach is written by hand and checked by a probe](code/2026-12-22-tune-panel-reach.md)
 - 2026-12-21 · [Pins stay out of git; agents read a synced snapshot](code/2026-12-21-pins-out-of-git.md)
 - 2026-12-21 · [Generated files are kept as-is in a merge and rebuilt by one command](code/2026-12-21-regen-after-merge.md)

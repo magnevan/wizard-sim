@@ -24,6 +24,12 @@ export interface RigState {
   sq: number;
   /** Knocked down: 0 standing .. 1 lying. */
   dead: number;
+  /**
+   * Live 3D only, a model with a `rise` clip (live-pose.ts knockPose): seconds since the body was knocked down (NaN when it
+   * isn't, or once it is back on its feet), seconds until it can act again (negative after, Infinity while out of
+   * health), the facing it falls with (rad: its back along the knock), and 1 if it got up from being out of health.
+   */
+  fell: number; toUp: number; fallFace: number; revived: number;
   // statuses, 0..1, and the animation frame of the ones that flicker
   burn: number; burnF: number;
   wet: number; wetF: number;

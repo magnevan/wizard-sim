@@ -71,6 +71,10 @@
   "brace": {
    "source": "guard_brace",
    "duration": 2.9667
+  },
+  "rise": {
+   "source": "fall_arise",
+   "duration": 1.8333
   }
  },
  "attacks": [

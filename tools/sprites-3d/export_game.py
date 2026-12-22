@@ -67,7 +67,8 @@ def run(g):
     def find(key):
         hit = [a for a in clips if key in _slug(a.name)]
         if not hit: raise SystemExit(f'{slug}: no clip matching {key!r} in {[a.name for a in clips]}')
-        return hit[0]
+        # the clip of exactly that name first: 'attack_maul' is also in 'attack_maul_swing', and the files' order varies by machine
+        return next((a for a in hit if _slug(a.name) == key), hit[0])
     moves = {'walk': find(role['walk']), 'run': find(role['run'])}
     for k, key in enumerate(role['attack']): moves[f'attack{k}'] = find(key)
     if 'death' in role: moves['death'] = find(role['death'])   # scenery people (the infirmary's) have none

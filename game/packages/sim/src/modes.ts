@@ -23,6 +23,7 @@ import { boutPresence, boutPress, newBout } from './bout';
 import { layLesson, sergeantStruck, tickLesson } from './yard-lesson';
 import { hasRoad, lateRoad, newRoad, tickRoad } from './road';
 import { withTalk } from './talk';
+import { withCaptive } from './captive';
 import { withGuide } from './guide';
 import { withTeach } from './teaching';
 import { withDrill } from './yard-gate';
@@ -385,7 +386,7 @@ function withAmbush(m: Mode): Mode {
   };
 }
 
-export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: withTalk(DRUM_MODE), flame: FLAME_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withTalk(withGuide(withTeach(withDrill(withAmbush(withRoad(withInfirmary(OPENING_MODE))))))) };
+export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: withTalk(DRUM_MODE), flame: FLAME_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withTalk(withCaptive(withGuide(withTeach(withDrill(withAmbush(withRoad(withInfirmary(OPENING_MODE)))))))) };
 
 const ROOM_MODE: Readonly<Record<Room, ModeId>> = {
   sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', drum: 'drum', flame: 'flame', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'opening',

@@ -34,6 +34,8 @@ export interface Archetype {
   hung?: boolean;
   /** Nothing moves it: not blows, not other bodies (brambles, like the Sanctum's dummies). */
   rooted?: boolean;
+  /** No part of any fight: nothing hurts, moves, heals or marks it, and no enemy looks for it (the goblin tied at the gate). */
+  apart?: boolean;
   /** Only fire hurts it (a bramble): every other element, and every blow, does nothing. */
   onlyFire?: boolean;
   /**
@@ -73,8 +75,10 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'patient', name: 'Hurt soldier', question: 'Whom first?', radius: 0.45, hp: 120, speed: 3.6, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, sight: 0.01 },
   // Someone you follow (guide.ts): faster than a wizard walks, fights nobody.
   { id: 'guide', name: 'Guide', question: 'This way?', radius: 0.45, hp: 120, speed: 5.6, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, sight: 0.01, turn: 2 },
+  // The goblin tied at the main gate, and the guard with it (captive.ts): there to be seen.
+  { id: 'captive', name: 'Captive', question: 'What did that?', radius: 0.45, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, apart: true, sight: 0.01 },
 ];
 
-export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17 } as const;
+export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, captive: 18 } as const;
 /** The practice drum's brass, its straw, the sergeant and the road's thorns (drum.ts, bout.ts, road.ts): no part of any fight. */
 export const drillBody = (arch: number): boolean => arch === ARCH.drum || arch === ARCH.hung || arch === ARCH.sergeant || arch === ARCH.thorns;

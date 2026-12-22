@@ -23,7 +23,7 @@ import type { View3D } from './view3d/view3d';
  * `down`: on foot in the battery's fight, a wizard below zero (sim sink.ts): you, alone with it or healed; your friend, as you heal them; you, out.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
-export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; drill?: [number, number]; lesson?: LessonMoment; orderly?: 'lit' | 'dark'; court?: CourtMoment; lead?: 'guard' | 'nurse'; then?: [number, number][]; say?: LineKey; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out' }
+export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; /** Nobody does anything: it runs on `ticks`, and __advance steps it. */ stand?: boolean; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; drill?: [number, number]; lesson?: LessonMoment; orderly?: 'lit' | 'dark'; court?: CourtMoment; lead?: 'guard' | 'nurse'; then?: [number, number][]; say?: LineKey; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out' }
 /**
  * The yard's lesson, in order: told to make a blade, told to hit a goblin, shown the Sweep, about to Sweep, that Sweep breaking
  * the drum loose, wild, cracked, stopped, her maul up, falling, the orderly by the old soldier, her lamp out, and all of it over.
@@ -126,6 +126,8 @@ const SHOTS: Record<string, Shot> = {
   'lead-court': { room: 'opening', wiz: [[343, 189], [346, 187]], gob: [], face: 0.25, lead: 'guard', ticks: 420, say: 'thisWay' },
   'lead-ahead': { room: 'opening', wiz: [[375, 233], [372, 230]], gob: [], face: 0, lead: 'guard', ticks: 100 },
   'lead-nurse': { room: 'opening', wiz: [[418, 244], [417, 246]], gob: [], face: 0.25, lead: 'nurse', ticks: 420 },
+  // past the goblin tied at the main gate (sim captive.ts), which throws itself at its rope
+  'gate-goblin': { room: 'opening', wiz: [[418, 252.5], [416, 254]], gob: [], face: 0.9, stand: true, ticks: 90 },
   // the yard's soldiers, by the east wall, and its weapon rack
   'opening-soldiers': { room: 'opening', wiz: [[433, 232], [430, 230]], gob: [] },
   // somebody speaking (captions.ts): the sergeant's welcome,
@@ -434,6 +436,10 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
   if (shot.lesson) {
     stageLesson(world, view, shot.lesson);
     shotStep = () => { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); };
+  }
+  if (shot.stand) {
+    shotStep = () => { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); };
+    for (let k = 0, n = optNum('shotTicks', shot.ticks ?? 0); k < n; k++) shotStep();
   }
   if (shot.orderly) stageOrderly(world, view, shot.orderly);
   if (shot.court) stageCourt(world, view, shot.court);

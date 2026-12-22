@@ -92,6 +92,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [The battery ends with its glass running back west, until it jams](design/2026-12-22-glass-runs-west.md)
 - 2026-12-22 · [The academy's horn is a bugle, two blasts](design/2026-12-22-horn-bugle.md)
 - 2026-12-22 · [After the yard you mend at the infirmary, lose the battery, and follow the glass west](design/2026-12-22-mend-hold-advance.md)
+- 2026-12-22 · [A cast already taught gets no second prompt](design/2026-12-22-no-prompt-for-a-taught-cast.md)
 - 2026-12-22 · [The road out of the infirmary is held softly, by dark lamps and a guard's word](design/2026-12-22-road-held-softly.md)
 - 2026-12-22 · [The sergeant comes to the battery and holds its gate; the well stays yours](design/2026-12-22-sergeant-at-the-battery.md)
 - 2026-12-22 · [Shield comes from mending the wall's well, and the archers stand where you can't reach them](design/2026-12-22-shield-fight.md)
@@ -145,6 +146,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sound
 
+- 2026-12-22 · [An archer's arrow lands with a thunk, not a pew](design/2026-12-22-arrows-sound-like-arrows.md)
 - 2026-12-22 · [A full charge sounds like a catch snapping shut](design/2026-12-22-full-charge-latch.md)
 - 2026-12-22 · [Graduation's lanterns catch with a puff of flame, not a chime](design/2026-12-22-lanterns-catch.md)
 - 2026-12-22 · [Life mixes three of its versions, and Arcane sounds like plasma](design/2026-12-22-life-and-arcane-sounds.md)
@@ -177,6 +179,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [The grey flame room's volleys are counted, not flown](code/2026-12-22-flame-volleys.md)
 - 2026-12-22 · [The four steps run on the drum's phases, with her last step after it has split](code/2026-12-22-four-steps-in-the-yard.md)
 - 2026-12-22 · [The gate's people answer an archer, with no new state](code/2026-12-22-gate-answers-archers.md)
+- 2026-12-22 · [The goblin tied at the main gate is a body that is no part of any fight](code/2026-12-22-gate-goblin.md)
 - 2026-12-22 · [The returning glass is one growing wall, placed by the repair's clock](code/2026-12-22-glass-returns.md)
 - 2026-12-22 · [The people who lead the way are ally bodies the sim walks along marked routes](code/2026-12-22-guide-in-the-sim.md)
 - 2026-12-22 · [Whoever leads commits to a run or a stand, and the people you pass answer you](code/2026-12-22-guides-commit-to-a-move.md)
@@ -234,6 +237,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [Shaders start compiling while the map is still downloaded and built, a few at a time](code/2026-12-22-load-overlap.md)
 - 2026-12-22 · [The loading screen lists every stage live, and each freeze is put down to what was running](code/2026-12-22-loading-detail.md)
 - 2026-12-22 · [Several people from one body: a texture each, and shape keys on the shared mesh](code/2026-12-22-looks-on-one-body.md)
+- 2026-12-22 · [A body on a cot lies on the blanket, its head end a little raised](code/2026-12-22-lying-on-a-cot.md)
 - 2026-12-22 · [The sergeant's moves are led by her maul, and the arms are solved to it](code/2026-12-22-maul-led-moves.md)
 - 2026-12-22 · [The road's lamps go dark by their glass, one material a lamp](code/2026-12-22-road-lamps.md)
 - 2026-12-22 · [The loading screen waits for shaders without stopping the page, compiles the see-through walls too, and the effects' noise is cheap to compile](code/2026-12-22-shader-wait.md)

@@ -20,7 +20,7 @@ import { kitModel, yOf, type KitData } from '../world/kit-render';
 import { BODY_SCALE } from './bodies';
 import { patientModel } from './bodies-track';
 import type { BodyFx } from './fx/infusion';
-import { COT_HIPS, COT_TOP } from './townsfolk';
+import { COT_HIPS, COT_TOP, tiltOnCot } from './townsfolk';
 
 /** Times (s) in the `standup` clip, the same in every model: flat on the back, propped on the elbows, sitting up, on their feet, and its still end. */
 const UP = { flat: 0.6, propped: 1.75, sit: 3.2, feet: 6.1, still: 6.6, end: 8.2 };
@@ -248,6 +248,7 @@ export class PatientsView {
     const cot = this.cots?.at[k], a = this.actor(this.asleep, k, on && cot ? patientModel(k) : null);
     if (!a || !cot) return;
     a.holder.position.set(cot.x, cot.y, cot.z);
+    tiltOnCot(a.holder, cot.w);
     a.holder.updateMatrixWorld(true);
     const m = model(a.slug)!;
     const up = smooth((w.inf!.health[k] / ARCHETYPES[ARCH.patient].hp - 0.6) / 0.3);

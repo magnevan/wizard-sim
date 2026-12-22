@@ -15,14 +15,14 @@
  *   the last shown step saw, so a change made inside a replay is heard at the next shown step.
  */
 import {
-  AI, ARCH, DEVICE, DRUM, DRUM_PHASE, DS, drumAt, drumLoose, EL, EV, HIT_KIND, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MAX_ZONES, N_EL, PHASE, QUEUE_MAX, STRUCT, SURF, T, TS, WALL, ZONE, chargeTicks, concMax, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
+  AI, ARCH, DEVICE, DRUM, DRUM_PHASE, DS, drumAt, drumLoose, EL, EV, HIT_KIND, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MAX_ZONES, MISSILE, N_EL, PHASE, QUEUE_MAX, STRUCT, SURF, T, TS, WALL, ZONE, chargeTicks, concMax, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
   silence, type SimEvent, type SpellSpec, type Terrain, type World,
   DISPELLED,
 } from '@wizard-sim/sim';
 import {
   composeAuraLoop, composeBlink, composeOrbStrike, composeBlocked, composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeFlight, composeFloorFire,
   composeFootstep, composeFrostFog, composeHeal, composeInfusion, composeMissileLand, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak,
-  composeSparkField, composeSpell, composeBench, composeWellBurst, composeWellOverload, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeStop, composeSustain, composeTelegraph, composeUi,
+  composeSparkField, composeSpell, composeArrow, composeBench, composeWellBurst, composeWellOverload, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeStop, composeSustain, composeTelegraph, composeUi,
   shapeOf, type ElementName, type EnemyKind, type Plan, type ShapeName, type SpellSound, type UiSound, type WeaponMove,
 } from './recipes';
 import { overload } from '../art/power-down';
@@ -112,6 +112,24 @@ const SWORDS: ReadonlySet<number> = new Set([EL.sigil, EL.fire]);
 const bySword = (w: World, e: SimEvent): boolean => e.kind === 'hit' && SWORDS.has(e.look ?? 0) && (e.src ?? -1) >= 0 && e.src! < MAX_SEATS
   && (w.bodies.lastKind[e.who] === HIT_KIND.melee || w.events.some((m) => m.kind === 'move' && m.who === e.src && m.look === e.look && !!MOVES[m.text ?? ''] && m.text !== 'imbue'));
 
+/**
+ * Was this hit an archer's arrow? Its look is Arcane's, so the missile that struck and ended in this step answers for it (a
+ * spent slot keeps its last hit until it's reused). In the flame's grey test (sim flame.ts), whose volleys fall without
+ * missiles, it's a hit from nobody.
+ */
+const byArrow = (w: World, e: SimEvent): boolean => {
+  if (e.kind !== 'hit' || e.look !== EL.arcane) return false;
+  const m = w.missiles, src = e.src ?? -1;
+  if (src < 0) return !!w.flame;
+  for (let j = 0; j < MAX_MISSILES; j++) if (m.type[j] === MISSILE.arrow && !m.alive[j] && m.lastHit[j] === e.who && m.owner[j] === src
+    && w.events.some((f) => f.kind === 'fizzle' && f.who === src && f.x === m.x[j] && f.y === m.y[j])) return true;
+  return false;
+};
+
+/** What a hit was struck with, where that has a sound of its own. Asked in the step it happened. */
+type Struck = 'sword' | 'arrow' | null;
+const struckBy = (w: World, e: SimEvent): Struck => (bySword(w, e) ? 'sword' : byArrow(w, e) ? 'arrow' : null);
+
 /** The sim's move names, as the moves the ear knows. */
 const MOVES: Readonly<Record<string, WeaponMove>> = {
   strike: 'strike', staff: 'strike', lash: 'strike', javelin: 'strike', arrow: 'strike', volley: 'heavy', hail: 'heavy', chargedbolt: 'heavy', sweep: 'sweep', tideslash: 'heavy', firewave: 'heavy', fissure: 'heavy', lance: 'heavy', imbue: 'strike',
@@ -136,12 +154,14 @@ export class SoundDirector {
   /** Recently heard events, for telling a replayed event from a late one: a ring of tick, kind, who. */
   private heard: { tick: number; key: string }[] = [];
   private heardAt = 0;
-  private late: { e: SimEvent; spell: SpellSound | null; blade: boolean }[] = [];
+  private late: { e: SimEvent; spell: SpellSound | null; struck: Struck }[] = [];
   private lastTick = -1;
   private lastNowTick = -1;
   private stillSince = 0;
   private env: EnvName | null = null;
   private mAlive = new Uint8Array(MAX_MISSILES);
+  /** Whom each missile had hit by the last step: a Mirror that turned an arrow counts, so only a change is a landing. */
+  private mHit = new Int16Array(MAX_MISSILES);
   private mLook = new Uint8Array(MAX_MISSILES);
   private mX = new Float64Array(MAX_MISSILES); private mY = new Float64Array(MAX_MISSILES);
   private mR = new Float64Array(MAX_MISSILES); private mType = new Uint8Array(MAX_MISSILES);
@@ -202,7 +222,7 @@ export class SoundDirector {
     if (tick < this.lastTick) this.reset();
     this.lastTick = tick;
     if (!this.ok()) return;
-    for (const e of w.events) { this.seen(e); this.onEvent(w, e, isLocal, e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS ? spellSoundOf(specOf(w, e.who)) : null, bySword(w, e)); }
+    for (const e of w.events) { this.seen(e); this.onEvent(w, e, isLocal, e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS ? spellSoundOf(specOf(w, e.who)) : null, struckBy(w, e)); }
     this.watchMissiles(w);
     this.watchEnemies(w);
     this.watchWalls(w);
@@ -215,7 +235,7 @@ export class SoundDirector {
     for (const e of w.events) {
       if (e.who === localSeat || e.kind === 'queue' || e.kind === 'dry' || e.kind === 'cancel' || this.wasHeard(e)) continue;
       this.seen(e);
-      this.late.push({ e, spell: e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS ? spellSoundOf(specOf(w, e.who)) : null, blade: bySword(w, e) });
+      this.late.push({ e, spell: e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS ? spellSoundOf(specOf(w, e.who)) : null, struck: struckBy(w, e) });
     }
   }
 
@@ -224,7 +244,7 @@ export class SoundDirector {
     const late = this.late, tick = w.clock[0];
     this.late = [];
     if (!this.ok()) return;
-    for (const { e, spell, blade } of late) if (tick - e.tick <= LATE_MAX_TICKS) this.onEvent(w, e, () => false, spell, blade);
+    for (const { e, spell, struck } of late) if (tick - e.tick <= LATE_MAX_TICKS) this.onEvent(w, e, () => false, spell, struck);
   }
 
   /** `sub` gives a kind of sound its own gap and ceiling within the group: a douse mustn't swallow a shatter. */
@@ -236,7 +256,7 @@ export class SoundDirector {
     this.pending.push({ group, key: group + sub, x, y, make, gain, centred });
   }
 
-  private onEvent(w: World, e: SimEvent, isLocal: (seat: number) => boolean, spell: SpellSound | null, blade: boolean): void {
+  private onEvent(w: World, e: SimEvent, isLocal: (seat: number) => boolean, spell: SpellSound | null, struck: Struck): void {
     const r = this.rand, el = elOf(e.look), x = e.x, y = e.y;
     switch (e.kind) {
       case 'queue':
@@ -266,7 +286,7 @@ export class SoundDirector {
         // a burn's tick is silent: the burning loop already says so
         if (e.dot) return;
         const amount = e.amount ?? 0;
-        if (amount > 0) this.ask(`hit`, x, y, () => composeHit(el, amount, r, this.punches, blade));
+        if (amount > 0) this.ask(`hit`, x, y, () => (struck === 'arrow' ? composeArrow(true, r) : composeHit(el, amount, r, this.punches, struck === 'sword')));
         return;
       }
       case 'heal': this.ask('heal', x, y, () => composeHeal(r)); return;
@@ -349,12 +369,15 @@ export class SoundDirector {
   private watchMissiles(w: World): void {
     const m = w.missiles;
     for (let j = 0; j < MAX_MISSILES; j++) {
-      if (!m.alive[j] && this.mAlive[j]) {
+      if (!m.alive[j] && this.mAlive[j] && this.mType[j] === MISSILE.arrow) {
+        if (m.lastHit[j] < 0 || m.lastHit[j] === this.mHit[j]) this.ask('impact', this.mX[j], this.mY[j], () => composeArrow(false)); // in a body, the hit is the sound
+      } else if (!m.alive[j] && this.mAlive[j]) {
         const el = elOf(this.mLook[j]) ?? 'arcane', size = this.mType[j] === 1 ? 1.6 : 0.5 + Math.min(0.8, this.mR[j]), x = this.mX[j], y = this.mY[j];
         const thrown = this.mType[j] === 1; // read now: the slot may be reused before the plan is made
         this.ask('impact', x, y, () => (thrown ? composeMissileLand(el, size, this.rand) : composeImpact(el, size, this.rand)));
       }
       this.mAlive[j] = m.alive[j];
+      this.mHit[j] = m.lastHit[j];
       if (m.alive[j]) { this.mLook[j] = m.look[j]; this.mX[j] = m.x[j]; this.mY[j] = m.y[j]; this.mR[j] = m.r[j]; this.mType[j] = m.type[j]; }
     }
   }
@@ -490,7 +513,7 @@ export class SoundDirector {
     // missiles in flight, a thin trail of their element; a few are enough
     let flying = 0;
     for (let j = 0; j < MAX_MISSILES && flying < 3; j++) {
-      if (!m.alive[j]) continue;
+      if (!m.alive[j] || m.type[j] === MISSILE.arrow) continue;
       const el = elOf(m.look[j]);
       if (el) { flying++; add(`flight:${j}|${el}`, { plan: () => composeFlight(el), x: m.x[j], y: m.y[j], gain: 1 }); }
     }

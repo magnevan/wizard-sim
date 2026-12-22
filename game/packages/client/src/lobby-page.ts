@@ -168,10 +168,10 @@ room.onChange(() => {
   if (room.go) launch(room.pick.scenario); else draw();
 });
 // A match already under way: come in when it names us (the host moved everyone), or when it has an empty seat.
-const offMatch = bus.on('lobby', (raw) => {
+const offMatch = bus.on('lobby', (raw, from) => {
   const m = raw as { t?: unknown; room?: unknown; players?: unknown; rejoin?: unknown };
   if (launched) { offMatch(); return; }
-  if (room.status !== 'in' || !((m?.t === 'start' && Array.isArray(m.players) && m.players.includes(bus.self)) || (m?.t === 'host' && m.rejoin === true))) return;
+  if (room.status !== 'in' || !room.members.some((x) => x.id === from) || !((m?.t === 'start' && Array.isArray(m.players) && m.players.includes(bus.self)) || (m?.t === 'host' && m.rejoin === true))) return;
   const s = SCENARIOS.find((x) => x.room === m.room);
   if (s) launch(s.id);
 });

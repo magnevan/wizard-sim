@@ -30,9 +30,8 @@ export class WaitPanel {
     this.el.replaceChildren();
     if (!v) return;
     const head = document.createElement('b');
-    head.textContent = v.rejoining ? 'Joining the match' : 'Waiting for everyone';
+    head.textContent = v.title;
     this.el.append(head);
-    if (v.rejoining) return;
     v.people.forEach((p, i) => {
       const row = document.createElement('div'), st = document.createElement('span');
       st.textContent = p.ready ? 'ready' : 'loading';

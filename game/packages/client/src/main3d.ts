@@ -432,10 +432,13 @@ async function boot(): Promise<void> {
   let lastFrame = performance.now();
   /** A bench steps and draws the world itself (__bench.run): the game's own loop stands by. */
   let benching = false;
+  /** Which asked-for frame is the live one: the pump below can draw one in a hidden tab, and the frame asked for before it must not run too. */
+  let asked = 0;
+  const nextFrame = () => { const n = ++asked; schedule(() => { if (n === asked) frame(); }); };
   const frame = () => {
     const now = performance.now();
     lastFrame = now;
-    if (benching) { last = now; schedule(frame); return; }
+    if (benching) { last = now; nextFrame(); return; }
     prof.frameStart(now, world.clock[0]);
     prof.begin('menu'); menu!.frame(now); prof.end();
     const busy = view.busy;
@@ -486,7 +489,7 @@ async function boot(): Promise<void> {
       hud.style.display = '';
       hud.textContent = `draw error at tick ${world.clock[0]}: ${(err as Error).stack ?? err}`;
     }
-    schedule(frame);
+    nextFrame();
   };
   const chunks = (str: string): [string, string][] => str.split(/\s{2,}/).filter(Boolean).map((x) => {
     const k = x.indexOf(' ');
@@ -505,9 +508,11 @@ async function boot(): Promise<void> {
   const schedule = headless || optOn('timerloop') ? (f: () => void) => setTimeout(f, 1000 / 60) : (f: () => void) => requestAnimationFrame(f);
   if (loading) { loadTiming.enter('shaders', 'handing them to the graphics driver'); await painted(); }
   if (net && party.room) net.enterFrom(party.room); // may start the match at once: everything it touches is up by now
-  schedule(frame);
+  nextFrame();
   const pump = () => {
     const now = performance.now();
+    // a friend who looks at another tab meanwhile still gets loaded: a hidden tab has no frames, and everyone waits for this one
+    if (document.hidden && net?.waiting && now - lastFrame > 200) { asked++; frame(); return; }
     if (now - lastFrame < 120 || net?.state !== 'playing') return;
     netSteps(now);
     last = now;

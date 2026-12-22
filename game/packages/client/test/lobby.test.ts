@@ -169,6 +169,43 @@ describe('the lobby', () => {
     expect([b.net!.seat, c.net!.seat]).toEqual([0, 1]);
     inStep([b, c]);
   });
+
+  it('the host goes while the match is held for a page still loading: that page still gets the start', async () => {
+    const a = await enter('a', 'Ada'), b = await enter('b', 'Bo'), c = await enter('c', 'Cy');
+    a.room.start();
+    await vi.advanceTimersByTimeAsync(100);
+    load(a); load(c);
+    await play([a, c], 60);
+    a.net!.leave(); a.room.leave();
+    await play([c], 60);
+    load(b);
+    await play([b, c], 400);
+    expect([b.net!.seat, c.net!.seat]).toEqual([1, 2]);
+    inStep([b, c]);
+  });
+
+  it('two pages that fell out of their match start again together', async () => {
+    const a = await enter('a', 'Ada'), b = await enter('b', 'Bo');
+    a.room.start();
+    await vi.advanceTimersByTimeAsync(100);
+    load(a); load(b);
+    await play([a, b], 200);
+    const was = a.net!.match;
+    for (const p of [a, b]) (p.net as unknown as { dropped(): void }).dropped();
+    await vi.advanceTimersByTimeAsync(2500);
+    await play([a, b], 300);
+    expect(a.net!.match).not.toBe(was);
+    inStep([a, b]);
+  });
+
+  it('a page the room turned away cannot start a match for it', async () => {
+    const a = await enter('a', 'Ada'), b = await enter('b', 'Bo');
+    a.room.start();
+    await vi.advanceTimersByTimeAsync(100);
+    load(b);
+    bus.make('x').emit('lobby', { t: 'start', match: 'evil', seed: 1, room: 'practice', delay: 2, players: ['x', 'b'], tuning: {} });
+    expect([b.net!.state, b.net!.match]).toEqual(['joining', '']);
+  });
 });
 
 describe('what a stranger may send', () => {

@@ -154,6 +154,8 @@ export class NetPlay {
    */
   holdStarts = false;
   private heldNow = false;
+  /** Seats emptied while the match was held: a page that begins later hasn't heard, and would wait for them. */
+  private heldDrops: Extract<Control, { t: 'drop' }>[] = [];
   /** How long the match has been held (ms), counting only time this page was running. */
   private heldMs = 0;
   private readySeats = new Set<number>();
@@ -178,7 +180,7 @@ export class NetPlay {
   private reports = new Map<number, { first: number; by: Map<number, { have: number; tail: string }> }>();
   private lastReport = 0;
   /** Rejoining a match: its transport (created early, so no packet is missed), and when we last asked. */
-  private rejoin: { match: string; transport: SeatTransport; asked: number; since: number } | null = null;
+  private rejoin: { match: string; transport: SeatTransport; asked: number; since: number; answered?: boolean } | null = null;
   private transport: (SeatTransport) | null = null;
   private lastAnnounce = 0;
   /** The match's tuning schedule, oldest first, and which entry is in force in the world now. */
@@ -215,9 +217,10 @@ export class NetPlay {
     setInterval(() => {
       // A rejoin request repeats until the coordinator answers (the match loop isn't running yet).
       if (this.rejoin && this.state === 'joining' && performance.now() - this.rejoin.asked > 2000) {
-        if (this.lobbyRoom && performance.now() - this.rejoin.since > REJOIN_MS) this.awaitStart();
+        if (this.lobbyRoom && !this.rejoin.answered && performance.now() - this.rejoin.since > REJOIN_MS) this.awaitStart();
         else this.sendRejoin();
       }
+      this.leadStart(); // the others may have fallen out of their match without the room's list changing
       this.render();
     }, 500);
   }
@@ -257,19 +260,25 @@ export class NetPlay {
   get waiting(): boolean { return this.heldNow || (this.awaiting && this.state !== 'playing') || (!!this.lobbyRoom && this.state === 'joining'); }
 
   /** Who is being waited for: null when nobody. `canSkip`: this page may start without them. */
-  waitView(): { people: { name: string; ready: boolean }[]; canSkip: boolean; rejoining: boolean } | null {
+  waitView(): { title: string; people: { name: string; ready: boolean }[]; canSkip: boolean } | null {
     if (!this.waiting) return null;
-    if (!this.heldNow) return { people: (this.lobbyRoom?.members ?? []).map((m) => ({ name: m.name, ready: m.id === this.bus.self })), canSkip: false, rejoining: !!this.rejoin || !!this.lobbyRoom?.othersPlaying };
+    if (!this.heldNow) {
+      const room = this.lobbyRoom!;
+      return { title: this.rejoin || room.othersPlaying ? 'Joining the match' : `Waiting for ${room.nameOf(room.host) || 'the host'}`, people: [], canSkip: false };
+    }
     const live = this.joinedPlayers.map((_, p) => p).filter((p) => !this.session!.isOut(p));
-    return { people: live.map((p) => ({ name: this.who(p), ready: this.readySeats.has(p) })), canSkip: this.isHost && this.readySeats.has(this.seat), rejoining: false };
+    return { title: 'Waiting for everyone', people: live.map((p) => ({ name: this.who(p), ready: this.readySeats.has(p) })), canSkip: this.canSkip };
   }
+
+  /** Only the room's host may start without someone, once its own page has loaded. */
+  private get canSkip(): boolean { return !!this.lobbyRoom?.isHost && this.readySeats.has(this.seat); }
 
   /** This page has loaded the match's room and can play. */
   ready(): void { if (this.heldNow) { this.readySeats.add(this.seat); this.release(); } }
 
   /** Start without the pages still loading: their seats empty, and they can take them back. */
   skipLoading(): void {
-    if (!this.heldNow || !this.isHost) return;
+    if (!this.heldNow || !this.canSkip) return;
     for (let p = 0; p < this.players; p++) if (!this.readySeats.has(p) && !this.session!.isOut(p)) this.lose(p);
     this.release();
   }
@@ -400,7 +409,7 @@ export class NetPlay {
         : [];
     return {
       kind: this.bus.kind, state: this.state, code: this.lobbyRoom?.code ?? '', connected: rtc ? rtc.peerCount() : 0,
-      waiting: s ? (this.lobbyRoom?.members ?? []).filter((m) => !this.joinedPlayers.includes(m.id)).map((m) => m.name) : [],
+      waiting: s ? (this.lobbyRoom?.members ?? []).filter((m) => !this.joinedPlayers.includes(m.id)).map((m) => m.name || 'A wizard') : [],
       matches, seats, seat: this.seat, isHost: this.isHost, rejoining: !!this.rejoin, rtt: Math.round(this.rtt), message: this.message,
     };
   }
@@ -410,6 +419,7 @@ export class NetPlay {
   }
 
   private lobby(m: LobbyMsg, from: string): void {
+    if (this.lobbyRoom && !this.lobbyRoom.members.some((x) => x.id === from)) return; // a page the room turned away is still connected
     if (m.t === 'host') {
       if (m.match === this.match && this.state === 'playing') return; // our own match's rejoin call
       this.open.set(m.match, { ...m, seen: Date.now() });
@@ -474,7 +484,8 @@ export class NetPlay {
     this.session = new RollbackSession(this.world, this.transport, seats, m.delay, false, ROLLBACK_WINDOW);
     this.session.delay = this.inputDelay;
     this.session.aimPrediction = this.aimPrediction;
-    this.heldNow = this.holdStarts; this.heldMs = 0; this.readySeats.clear(); this.readyUntil = Infinity;
+    if (this.holdStarts) this.startMsg = m;
+    this.heldNow = this.holdStarts; this.heldMs = 0; this.heldDrops = []; this.readySeats.clear(); this.readyUntil = Infinity;
     this.playing(`Playing as seat ${this.seat + 1} of ${this.players}. ${this.seat === 0 ? 'Your tuning changes go to everyone.' : 'The host sets the tuning; cheats are off online.'}`);
   }
 
@@ -493,6 +504,8 @@ export class NetPlay {
   /** The lowest seat still playing (from this page's view) speaks for everyone. */
   private coordinator(): number {
     const s = this.session!;
+    // Held: a page still loading can't answer for anyone, so the lowest seat that has loaded does.
+    if (this.heldNow) for (let p = 0; p < this.players; p++) if (this.readySeats.has(p) && !s.isOut(p)) return p;
     for (let p = 0; p < this.players; p++) if (!s.isOut(p)) return p;
     return this.seat;
   }
@@ -521,7 +534,11 @@ export class NetPlay {
     // Seats beyond this match's, and inputs that don't decode, are a stranger's (peer-msg.ts checked only the shape).
     if (('f' in m && m.f >= this.players) || ('seat' in m && m.seat >= this.players)) return;
     if ((m.t === 'lost' || m.t === 'drop') && !inputsFit(fromB64(m.tail), this.players)) return;
-    if (m.t === 'ready') { this.readySeats.add(m.f); this.release(); return; }
+    if (m.t === 'ready') {
+      for (const d of this.heldDrops) this.bus.emit('nc', d);
+      this.readySeats.add(m.f); this.release();
+      return;
+    }
     if (m.t === 'bye' && m.f !== this.seat && !s.isOut(m.f)) this.lose(m.f);
     else if (m.t === 'lost' && m.seat !== this.seat) {
       if (!s.isOut(m.seat)) this.lose(m.seat); // someone else noticed first: agree
@@ -529,12 +546,14 @@ export class NetPlay {
     } else if (m.t === 'drop') {
       if (m.seat === this.seat) { this.dropped(); return; }
       if (s.isOut(m.seat) && s.goneSeats()[m.seat]?.until === Infinity) return; // already applied
+      if (this.heldNow) this.heldDrops.push(m);
       s.dropSeat(m.seat, m.end, fromB64(m.tail));
       this.reports.delete(m.seat);
       this.release();
       this.message = `${this.who(m.seat)} disconnected. Their seat is kept for them.`;
     } else if (m.t === 'resume') {
       if (m.seat === this.seat) return;
+      this.heldDrops = this.heldDrops.filter((d) => d.seat !== m.seat);
       s.resumeSeat(m.seat, m.at, m.since);
       this.joinedPlayers[m.seat] = m.peer;
       this.heard[m.seat] = this.now + 3000; // the newcomer needs a moment to load
@@ -558,6 +577,7 @@ export class NetPlay {
       for (const x of r.by.values()) if (x.have > best.have) best = x;
       const msg = { t: 'drop', m: this.match, seat: p, end: best.have, tail: best.tail } satisfies Control;
       for (const ms of [0, 300, 800]) setTimeout(() => this.bus.emit('nc', msg), ms);
+      if (this.heldNow) this.heldDrops.push(msg);
       s.dropSeat(p, best.have, fromB64(best.tail));
       this.reports.delete(p);
       this.release();
@@ -603,6 +623,7 @@ export class NetPlay {
     s.resumeSeat(seat, at, s.tick);
     const h: Handover = s.handover();
     s.resumeSeat(seat, at, h.tick);
+    this.heldDrops = this.heldDrops.filter((d) => d.seat !== seat);
     this.joinedPlayers[seat] = peer;
     this.heard[seat] = this.now + 3000;
     const resume = { t: 'resume', m: this.match, seat, at, since: h.tick, peer } satisfies Control;
@@ -620,15 +641,17 @@ export class NetPlay {
   /** Newcomer: the coordinator's handover arrived; start inside the match. */
   private async welcomed(m: Welcome): Promise<void> {
     const r = this.rejoin!;
+    r.answered = true;
     // A welcome that doesn't unpack, or doesn't fit the room's world, is ignored: the rejoin request keeps repeating.
     const snap = await unpackSnap(m.snap).catch(() => null);
     // Cancelled (Leave), or another welcome already taken, while the snapshot unpacked: stay out of the match.
-    if (!snap || this.rejoin !== r || this.state !== 'joining') return;
+    if (!snap) { r.answered = false; return; }
+    if (this.rejoin !== r || this.state !== 'joining') return;
     const inputs = fromB64(m.inputs);
     await loadRoom(roomOf(m.room));
     if (this.rejoin !== r || this.state !== 'joining') return;
     const fresh = createWorld(0, m.players.length, { room: roomOf(m.room) }); // the snapshot's layout
-    if (!snapFits(snap, snapshot(fresh)) || !inputsFit(inputs, m.players.length)) return;
+    if (!snapFits(snap, snapshot(fresh)) || !inputsFit(inputs, m.players.length)) { r.answered = false; return; }
     this.rejoin = null;
     this.match = m.m; this.seat = m.seat; this.players = m.players.length; this.joinedPlayers = m.players.slice();
     this.room = m.room;
@@ -658,8 +681,8 @@ export class NetPlay {
     if (this.readySeats.has(this.seat) && now < this.readyUntil && now - this.lastReady > 300) { this.lastReady = now; this.bus.emit('nc', { t: 'ready', m: this.match, f: this.seat } satisfies Control); }
     if (!this.heldNow && now - this.lastFlush >= FLUSH_MS) { s.flush(); this.lastFlush = now; }
     // The host repeats the start for ~10 s, in case a joiner missed it (it starts a joiner still waiting, nobody else).
-    // A held match says it until it begins, and not after: a page it began without must come in by an empty seat, mid-match.
-    if (this.startMsg && now - this.startSent >= 1000 && (this.holdStarts ? this.heldNow : s.tick < 600)) { this.bus.emit('lobby', this.startMsg); this.startSent = now; }
+    // A held match says it until it begins (its coordinator does: the page that made it may be gone), and not after: a page it began without must come in by an empty seat, mid-match.
+    if (this.startMsg && now - this.startSent >= 1000 && (this.holdStarts ? this.heldNow && this.coordinator() === this.seat : s.tick < 600)) { this.bus.emit('lobby', this.startMsg); this.startSent = now; }
     if (now - this.lastPing >= PING_MS) { this.link.pass(() => this.bus.emit('np', { m: this.match, t: 'ping', f: this.seat, at: now })); this.lastPing = now; }
     // Quiet seats: stop listening, report, and (coordinator) decide.
     for (let p = 0; p < this.players; p++) {
@@ -668,8 +691,8 @@ export class NetPlay {
     }
     if (this.reports.size && now - this.lastReport > 500) { this.lastReport = now; for (const p of this.reports.keys()) this.report(p); }
     this.decide(now);
-    // An empty seat: say so in the lobby, so a dropped player (or anyone) can take it.
-    if (this.coordinator() === this.seat && s.goneSeats().some((g) => g?.until === Infinity) && now - this.lastAnnounce > 1500) {
+    // An empty seat: say so in the lobby, so a dropped player (or anyone) can take it. Not while the match is held: a page still loading must take the start, not the empty seat.
+    if (!this.heldNow && this.coordinator() === this.seat && s.goneSeats().some((g) => g?.until === Infinity) && now - this.lastAnnounce > 1500) {
       this.lastAnnounce = now;
       this.bus.emit('lobby', { t: 'host', match: this.match, name: `Wizard ${this.bus.self.slice(0, 4)}`, version: NET_VERSION, build: SIM_BUILD, maps: CONTENT_HASH, tuning: tuningHash(), room: this.room, players: this.joinedPlayers, rejoin: true } satisfies HostMsg);
     }

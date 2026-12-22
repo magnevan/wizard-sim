@@ -6,13 +6,13 @@ Where two places meet is on [the seams page](seams.md). The first district (2026
 
 ## What a player walks through
 
-You start in a teaching court on the north road, on the morning your postings are to be read out, and walk down the north road, a street through the academy, and along the courtyard's balcony to the main gate. The gate guards' yard stands just outside it, and the drill is there ([since 2026-12-22](../../decisions/design/2026-12-22-guards-yard-by-the-main-gate.md)). Walks S and A below are still measured by the old yard. From the armillary in the courtyard the hour is five trips out and back: east down to the infirmary on the shore, crossing the river's gorge on a bridge; north-east up to the battery on its bluff; along the lit ward line behind the academy; down into the gorge to the wheel house and back to the cistern by the main gate; west down the stair to the harbor; and home up the cliff road to the west gate for the finale at the armillary.
+You start in a court off the north road, on the morning of your graduation, and walk down the north road, a street through the academy, and along the courtyard's balcony to the main gate. The gate guards' yard stands just outside it, and the drill is there ([since 2026-12-22](../../decisions/design/2026-12-22-guards-yard-by-the-main-gate.md)). Walks S and A below are still measured by the old yard. From the armillary in the courtyard the hour is five trips out and back: east down to the infirmary on the shore, crossing the river's gorge on a bridge; north-east up to the battery on its bluff; along the lit ward line behind the academy; down into the gorge to the wheel house and back to the cistern by the main gate; west down the stair to the harbor; and home up the cliff road to the west gate for the finale at the armillary.
 
 ## The stops
 
 | Stop | Place | Centre (u) | Size (u) | Height | State |
 |---|---|---|---|---|---|
-| S | The start: a teaching court with a cloister | (34, −132) | 48 × 32 | 0 m | Grey kit scene (`tools/kit/scenes/start.scene.json`), the cloister ranges round it and its garth's gate on seam 1; the bench machine and postings board are stand-ins |
+| S | The start: the graduation court | (34, −132) | 48 × 32 | 0 m | Built (`tools/kit/scenes/start.scene.json`): ranges on three sides, open to the south, where an inlaid walk leads from the star over the lawns to the north road (seam 1). The lawns are railed on their far sides ([why](../../decisions/code/2026-12-22-graduation-court-ground.md)) |
 | 0 | The guards' yard, where the drill is | (116, −72) | 28 across | 0 m (the floor −0.5 m) | Built, with its models: the drum, its straw goblins, the sergeant, three soldiers, weapon racks and straw bales ([place](../../explorations/2026-12-22-where-the-yard-belongs.md)) |
 | – | The old drill yard, now the students' proving pit, shut | (−120, −136) (the pit's centre) | about 75 across | 0 m (the pit −3 m) | Kit scene traced from plan D (`tools/kit/scenes/yard.scene.json`), set in woods; placed so its gate lands on seam 2 |
 | 0, 7 | The courtyard and the armillary | (7, 1) | 204 × 162 | 0 m at its gates | Built |

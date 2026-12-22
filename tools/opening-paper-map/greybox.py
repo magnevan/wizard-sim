@@ -18,7 +18,7 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('R', 't-road', 'the roads', 0, 'weathered', 'parapet', True),
     ('C', 't-court', 'the courtyard (a stand-in for the built one)', 0, 'plaza', 'parapet', True),
     ('D', 't-dais', "the armillary's dais", 0.6, 'plaza', 'steps', True),
-    ('H', 't-start', 'the start: the teaching court and its cloister', 0, 'flags', 'parapet', True),
+    ('H', 't-start', 'the start: the graduation court', 0, 'flags', 'parapet', True),
     ('Y', 't-yard', 'the drill yard', 0, 'plaza', 'parapet', True),
     ('p', 't-pit', "the yard's pit", -0.6, 'dirt', 'steps', True),
     ('G', 't-cistern', "the cistern's rim", 0, 'weathered', 'parapet', True),
@@ -307,8 +307,11 @@ def guards_yard():
          'parts': {'cloth': 'banner-cloth', 'emblem': 'star'}, 'name': "the guards' banner by their steps, seen from the main gate"},
         # the lawns between the great hall and the yard: closed to the north and at the main gate's wall, so every way to the
         # yard's steps but the gorge path's gate goes out of the main gate (why: code/2026-12-22-guards-yard-on-the-map)
-        {'kind': 'fence', 'id': 'guards-rail-lawn', 'name': "the railing from the start court along the courtyard's north lawn, with the gorge path's gate", 'style': 'railing',
-         'pts': [c((40, -84.2)), c((40, -80)), c((91, -80))], 'gates': [{'at': c((57, -80)), 'w': 3.4}]},
+        {'kind': 'fence', 'id': 'guards-rail-lawn', 'name': "the railing from the graduation court's lawns along the courtyard's north lawn, with the gorge path's gate", 'style': 'railing',
+         'pts': [c((47, -84.2)), c((47, -80)), c((91, -80))], 'gates': [{'at': c((57, -80)), 'w': 3.4}]},
+        # the graduation court's lawns: closed behind, so its paved walk to the north road is the way out
+        {'kind': 'fence', 'id': 'start-rail', 'name': "the railing round the graduation court's lawns, from the north road to its east range", 'style': 'railing',
+         'pts': [c((9, -84.2)), c((49, -84.2)), c((56, -92)), c((56, -118.8))]},
         {'kind': 'fence', 'id': 'guards-rail-house', 'name': "the railing from the guardhouse to its yard's wall", 'style': 'railing', 'pts': [c((98, -80)), c((gx - math.sqrt((wall_r + 1.05) ** 2 - 64), -80))]},
         {'kind': 'fence', 'id': 'guards-rail-gate', 'name': "the railing from the main gate's lodge to the yard's wall", 'style': 'railing',
          'pts': [c((105, -54.6)), c((105, gy + math.sqrt((wall_r + 1.05) ** 2 - 11 ** 2)))]},

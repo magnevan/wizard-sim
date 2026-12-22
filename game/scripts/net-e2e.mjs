@@ -11,6 +11,10 @@
 // GPU (the pages never draw; why: code/2026-12-14-headless-net-check) and is the one CI runs on every PR.
 // (--3d is still accepted, and does nothing: the 3D game is the only one.)
 // Exit code 0 on success; prints what each page saw.
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { ROOT, launchChrome, startPreview } from './serve.mjs';
 
 const webrtc = process.argv.includes('--webrtc');
@@ -195,6 +199,21 @@ try {
   if (ma.tick < 60 || Math.abs(ma.tick - mb.tick) > 90) fail(`the moved match did not run in step (${ma.tick} vs ${mb.tick})`);
   const roomB = await b.evaluate(() => window.wizardSim.net.roomName);
   if (roomB !== moveTo) fail(`B's page plays ${roomB}, not ${moveTo}`);
+
+  // 3c. The match logs a report would carry (client match-log.ts): each page's replays to the world that page had, and
+  // the two agree. The leg is the match before the move, slow link, drop and rejoin included.
+  const tmp = mkdtempSync(join(tmpdir(), 'net-e2e-'));
+  try {
+    const files = await Promise.all([a, b].map(async (p, i) => {
+      const log = await p.evaluate(() => window.wizardSim.log.file()), out = join(tmp, `${i}.json`);
+      writeFileSync(out, JSON.stringify({ kind: 'wizard-sim-report', v: 1, id: `R-${i}`, note: '', made: '', commit: 'test', sim: '', about: { where: { name: '', id: '' }, rows: [], machine: [] }, log }));
+      return { out, leg: log.legs.findIndex((l) => l.match === before) + 1 };
+    }));
+    const read = execFileSync(process.execPath, [join(import.meta.dirname, 'read-report.mjs'), files[0].out, '--leg', String(files[0].leg), '--against', files[1].out], { encoding: 'utf8' });
+    console.log(read.split('\n').filter((l) => /^(## Leg|Same|Parts|Can't|Inputs|Worlds|The other)|is (gone|back|quiet)$/.test(l)).join('\n'));
+    if (/^(Parts|Can't)/m.test(read) || !/^Same as/m.test(read)) fail("a match log doesn't replay to the world its page had");
+    if (!/^Inputs are the same/m.test(read) || !/^Worlds are the same at all [1-9]/m.test(read)) fail("the two pages' match logs differ");
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
 
   // 4. B's page hitches for 3.5 s (its loop and its messages both stall, as a frozen tab's would). A
   // rightly drops it; B, catching up, must see that the silence was its own and not drop A in turn

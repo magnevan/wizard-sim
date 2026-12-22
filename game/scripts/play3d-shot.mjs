@@ -173,6 +173,7 @@ const SHOTS = [
   { name: 'yard-bales', q: 'shot=opening-bales&cam=14' },
   { name: 'yard-loose-close', q: 'shot=opening-loose&cam=14' },
   // following the young guard and the orderly (--only lead-road,lead-straw,lead-yard,lead-ahead,lead-nurse; -close zoomed in)
+  { name: 'lead-court', q: 'shot=lead-court&cam=30' },
   { name: 'lead-road', q: 'shot=lead-road&cam=30' },
   { name: 'lead-straw', q: 'shot=lead-straw&cam=30' },
   { name: 'lead-pair', q: 'shot=lead-pair&cam=20' },

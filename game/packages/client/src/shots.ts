@@ -101,6 +101,8 @@ const SHOTS: Record<string, Shot> = {
   // his words: on screen, and from off it once the wizards have run on (`then`: where they are by then)
   'lead-say': { room: 'opening', wiz: [[323, 218], [321, 217]], gob: [], face: 0.25, lead: 'guard', ticks: 690, say: 'thisWay' },
   'lead-say-off': { room: 'opening', wiz: [[385, 249], [383, 250]], gob: [], face: 0, lead: 'guard', ticks: 1700, then: [[372, 231], [370, 229]], say: 'comeOn' },
+  // on the paved walk out of the start court
+  'lead-court': { room: 'opening', wiz: [[343, 189], [346, 187]], gob: [], face: 0.25, lead: 'guard', ticks: 420, say: 'thisWay' },
   'lead-ahead': { room: 'opening', wiz: [[375, 233], [372, 230]], gob: [], face: 0, lead: 'guard', ticks: 100 },
   'lead-nurse': { room: 'opening', wiz: [[418, 244], [417, 246]], gob: [], face: 0.25, lead: 'nurse', ticks: 420 },
   // the yard's soldiers, by the east wall, and its weapon rack

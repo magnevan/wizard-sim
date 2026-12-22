@@ -8,7 +8,7 @@ import { HIT_KIND, addKnock, setHitKind, slabBlock, softenBlow } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { RES, taken } from './guards';
 import { disruptSeat } from './held';
-import { disruptShare } from './walls';
+import { clipRay, disruptShare } from './walls';
 import { EV, MAX_SEATS, PU, alive, hopSafe, shapes, stackOf, type World } from './world';
 import { hit, hitEvent, hitOpts, type Payload, weaponPayload } from './payload';
 
@@ -65,6 +65,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
     const say = w.mode.struck?.(w, src, i, o);
     met++;
     if (say) {
+      if (say === 'took') continue;
       if (say === 'nudge') addKnock(w, i, ux, uy, Math.min(o.knock, NUDGE));
       w.events.push({ tick, kind: 'note', ev: EV.knock, who: i, src, x: b.x[i], y: b.y[i], look: o.look });
       continue;
@@ -88,7 +89,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
     if (!heal && !blow.stopped) addKnock(w, i, ux, uy, o.knock);
     hitEvent(w, i, dealt, o.look, src);
   }
-  if (!o.arc || o.arc[0] === 0) w.events.push({ tick, kind: 'move', who: src, x, y, x2: x + dx * o.reach, y2: y + dy * o.reach, text: o.move, look: o.look, amount: o.reach, ...(o.arc ? {} : { met }) });
+  if (!o.arc || o.arc[0] === 0) w.events.push({ tick, kind: 'move', who: src, x, y, x2: x + dx * o.reach, y2: y + dy * o.reach, text: o.move, look: o.look, amount: o.reach, ...(o.arc ? (nobodyNear(w, src, x, y, o.reach) ? { met: 0 } : {}) : { met }) });
   return met;
 }
 
@@ -100,10 +101,20 @@ function passedOver(w: World, src: number, x: number, y: number, face: number, o
     if (!alive(w, i) || i === src || b.team[i] === b.team[src] || hopSafe(w, i)) continue;
     if (inCone(x, y, face, o.half, o.reach, b.x[i], b.y[i], b.r[i])) return -1;
     if (!inCone(x, y, face, swing, o.reach + ARMS.swingSlack, b.x[i], b.y[i], b.r[i])) continue;
+    // what you didn't aim at isn't hit through a wall (what you did aim at is, as ever)
+    const dx = b.x[i] - x, dy = b.y[i] - y, d = len(dx, dy), gap = d - b.r[i];
+    if (gap > 0 && clipRay(w, x, y, dx / d, dy / d, gap)[0] < gap - 1e-6) continue;
     const a = Math.abs(angleDiff(atan2Turns(b.y[i] - y, b.x[i] - x), face));
     if (a < off) { best = i; off = a; }
   }
   return best;
+}
+
+/** A timed Sweep's move goes out as its spin starts: is there nobody in its circle to meet? */
+function nobodyNear(w: World, src: number, x: number, y: number, reach: number): boolean {
+  const b = w.bodies;
+  for (let i = 0; i < b.kind.length; i++) if (i !== src && alive(w, i) && len(b.x[i] - x, b.y[i] - y) <= reach + b.r[i]) return false;
+  return true;
 }
 
 /** Is a body within `reach` of (ox, oy), its centre's bearing [arc[0], arc[1]) turns behind `face`? */

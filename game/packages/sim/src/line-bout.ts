@@ -406,7 +406,7 @@ export function tickLine(w: World): void {
 }
 
 /** mode.ts struck: a blow at the sergeant. A plain-blade Heavy into an opening throws her; nothing hurts her. */
-export function lineStruck(w: World, src: number, t: number, o: Blow): 'skip' | undefined {
+export function lineStruck(w: World, src: number, t: number, o: Blow): 'skip' | 'took' | undefined {
   const bt = w.bout!, st = bt.state, p = st[BS.phase];
   if (t !== st[BS.her] || w.bodies.arch[t] !== ARCH.sergeant) return undefined;
   if (src >= MAX_SEATS || p === BOUT_PHASE.clear) return 'skip';
@@ -419,9 +419,9 @@ export function lineStruck(w: World, src: number, t: number, o: Blow): 'skip' | 
     bt.seat[src] |= BOUT_SEAT.done | BOUT_SEAT.heavyOk;
     w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.boutRock, who: src, x: w.bodies.x[t], y: w.bodies.y[t] });
     if (mine && p === BOUT_PHASE.open) throwHer(w);
-  } else {
-    if (p === BOUT_PHASE.open) bt.seat[src] &= ~BOUT_SEAT.heavyOk;
-    glance(w, src);
+    return 'took';
   }
+  if (p === BOUT_PHASE.open) bt.seat[src] &= ~BOUT_SEAT.heavyOk;
+  glance(w, src);
   return 'skip';
 }

@@ -190,11 +190,11 @@ function knockStraw(w: World, k: number, src: number, o: Blow): void {
   note(w, EV.drumFold, a, b.x[i], b.y[i]);
 }
 
-/** The blow met the brass: a crack, or a ring. */
-function knockBrass(w: World, src: number, o: Blow): void {
+/** The blow met the brass: a crack (true), or a ring. */
+function knockBrass(w: World, src: number, o: Blow): boolean {
   const d = w.drum!, st = d.state, [cx, cy] = drumAt(w), phase = st[DS.phase];
   const cracks = phase === DRUM_PHASE.brake || (phase === DRUM_PHASE.wild && !!o.heavy && o.look === EL.sigil);
-  if (!cracks || st[DS.cracked] & (1 << src)) { note(w, EV.drumRing, src, cx, cy); return; }
+  if (!cracks || st[DS.cracked] & (1 << src)) { note(w, EV.drumRing, src, cx, cy); return false; }
   st[DS.cracked] |= 1 << src;
   st[DS.cracks]++;
   d.did[src] |= DID.crack;
@@ -202,10 +202,11 @@ function knockBrass(w: World, src: number, o: Blow): void {
   // the last crack never lands before the first burst, so there are two rounds even when someone has left
   if (st[DS.cracks] >= st[DS.need] && st[DS.bursts] > 0) stop(w);
   else if (!st[DS.shudder]) st[DS.shudder] = T(d.arm[DA.shudderDur]);
+  return true;
 }
 
 /** mode.ts struck: the straw and the brass answer a blow here, and a friend is only nudged (not at all once it's loose). */
-export function drumStruck(w: World, src: number, t: number, o: Blow): 'skip' | 'nudge' | undefined {
+export function drumStruck(w: World, src: number, t: number, o: Blow): 'skip' | 'took' | 'nudge' | undefined {
   const d = w.drum!, b = w.bodies;
   if (src >= MAX_SEATS) return undefined;
   if (t < MAX_SEATS) {
@@ -215,11 +216,12 @@ export function drumStruck(w: World, src: number, t: number, o: Blow): 'skip' | 
     return p === DRUM_PHASE.calm || p === DRUM_PHASE.done ? 'nudge' : 'skip';
   }
   if (b.kind[t] !== KIND.enemy) return undefined;
-  if (b.arch[t] === ARCH.drum) { knockBrass(w, src, o); return 'skip'; }
+  if (b.arch[t] === ARCH.drum) return knockBrass(w, src, o) ? 'took' : 'skip';
   if (b.arch[t] !== ARCH.hung) return undefined;
   const k = d.slot.indexOf(t);
-  if (k >= 0 && d.state[DS.phase] !== DRUM_PHASE.still) knockStraw(w, k, src, o);
-  return 'skip';
+  if (k < 0 || d.state[DS.phase] === DRUM_PHASE.still) return 'skip';
+  knockStraw(w, k, src, o);
+  return 'took';
 }
 
 /** mode.ts slack: a Sweep is forgiven a little with the straw, so that standing about right takes both of a pair. */

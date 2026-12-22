@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARCH, ARMS, BTN, EL, EV, KIND, NO_INPUT, T, createWorld, devConjure, quantize, spawnEnemy, step, type SimEvent, type World } from '../src/index';
+import { ARCH, ARMS, BTN, EL, EV, KIND, NO_INPUT, T, WALL, createWorld, devConjure, quantize, spawnEnemy, step, type SimEvent, type World } from '../src/index';
 
 /** A wizard at the origin with the weapon of `el` in hand, facing east. */
 function armed(el: number): World {
@@ -39,6 +39,13 @@ describe('a blow that misses', () => {
     foe(w, -1.4);
     press(w, BTN.area);
     expect(w.seats.weaponUses[0]).toBe(full - 2);
+  });
+
+  it('says a Sweep has nobody to meet as it starts', () => {
+    const w = armed(EL.sigil);
+    expect(swing(press(w, BTN.area), 'sweep')!.met).toBe(0);
+    foe(w, -1.4);
+    expect(swing(press(w, BTN.area), 'sweep')!.met).toBeUndefined();
   });
 
   it('still costs a weapon of an element its use', () => {
@@ -83,6 +90,22 @@ describe('a swing hits what the blade passes over', () => {
     expect([hurt(w, on), hurt(w, off)]).toEqual([true, false]);
   });
 
+  it('fells one of a pair 3 u apart, wherever the aim is', () => {
+    for (let deg = -80; deg <= 80; deg += 10) for (const near of [1, 1.4, 1.65]) {
+      const w = armed(EL.sigil), a = deg * Math.PI / 180, at = (x: number, y: number) => foe(w, x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a));
+      const pair = [at(near, -1.5), at(near, 1.5)];
+      press(w, BTN.force);
+      expect(pair.filter((i) => hurt(w, i)).length, `${deg} at ${near}`).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('is not taken through a wall', () => {
+    const w = armed(EL.sigil), i = beside(w, 60);
+    const wl = w.walls; wl.type[0] = WALL.rock; wl.x1[0] = 0.05; wl.y1[0] = 1.1; wl.x2[0] = 1.3; wl.y2[0] = 0.35; wl.hp[0] = wl.maxHp[0] = 99; wl.owner[0] = 0; wl.born[0] = w.clock[0];
+    press(w, BTN.force);
+    expect(hurt(w, i)).toBe(false);
+  });
+
   it('never takes a friend off the aim', () => {
     const w = armed(EL.sigil), i = beside(w, 60);
     w.bodies.team[i] = w.bodies.team[0];
@@ -90,4 +113,12 @@ describe('a swing hits what the blade passes over', () => {
     expect(hurt(w, i)).toBe(false);
     expect(ARMS.swingHalf.blade! * 360).toBeGreaterThan(60);
   });
+});
+
+it('a blow the mode takes as done is no harmless knock', () => {
+  const w = armed(EL.sigil); foe(w, 1.4);
+  w.mode = { ...w.mode, struck: () => 'took' };
+  const ev = press(w, BTN.force);
+  expect(ev.some((e) => e.ev === EV.knock)).toBe(false);
+  expect(swing(ev, 'strike')!.met).toBe(1);
 });

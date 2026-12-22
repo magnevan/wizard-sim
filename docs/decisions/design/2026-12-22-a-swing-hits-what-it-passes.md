@@ -5,9 +5,10 @@ topic: Weapons and guards
 ---
 # A swing hits what the sword passes over
 
-**Decision.** A Strike or Heavy of a swung blade (the plain blade, the flame sword) that finds no enemy where you aimed still hits one the drawn blade passes over: the one nearest your aim, up to 70 degrees to either side and a hair past its reach.
+**Decision.** A swung blade (the plain blade's Strike and Heavy, the flame sword's Strike) that finds no enemy where you aimed still hits one the drawn blade passes over: the one nearest your aim, up to 70 degrees to either side and a hair past its reach.
 
 - **One, not all.** When the aim itself finds an enemy, nothing changes. A pair still takes a Sweep, which is what the yard teaches ([the plain blade's own numbers](2026-12-21-plain-blade-row.md)).
+- **Not through walls.** Somebody you didn't aim at is safe behind one.
 - **Never a friend.** You can still hit a friend you swing at; you can't catch one by being near.
 - **Other weapons** stay as they were: the spear and trident thrust, the maul slams and the whip lashes along the aim, which is where they hit.
 

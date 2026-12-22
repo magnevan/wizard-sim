@@ -73,6 +73,8 @@ interface Trace {
 
 /** The chips a harmless blow throws: how long they fly (s), and how big they are against an ordinary contact's. */
 const KNOCK_LIFE = 0.45, KNOCK_CHIP = 1.8;
+/** How bright a blow that met nobody is drawn, against one that did. */
+const MISSED = 0.5;
 
 /** Only moves and contacts need history. All holds, conjures and flying geometry follow the world directly. */
 export class WeaponFx {
@@ -903,7 +905,7 @@ function breaker(
 }
 function swing(b: WeaponSurface, r: Trace, g: number, k: number, t: number, socket?: Point) {
   const { x, y, face, reach, el, move, tint: p } = r,
-    fade = r.spin ? Math.min(1, ((1 - k) * r.life) / SWEEP_TAIL) : 1 - k,
+    fade = (r.missed ? MISSED : 1) * (r.spin ? Math.min(1, ((1 - k) * r.life) / SWEEP_TAIL) : 1 - k),
     sweep = move === 'sweep';
   const point = (d: number, s: number, h: number): Point => [
     x + Math.cos(face) * d - Math.sin(face) * s,
@@ -1295,7 +1297,7 @@ function quake(b: WeaponSurface, p: number, at: Profile, d: number, fade: number
 
 function otherSwing(b: WeaponSurface, r: Trace, k: number, t: number, point: Profile, arc: Profile, socket?: Point) {
   const { el, reach, move, tint: p } = r,
-    fade = r.spin ? Math.min(1, ((1 - k) * r.life) / SWEEP_TAIL) : 1 - k,
+    fade = (r.missed ? MISSED : 1) * (r.spin ? Math.min(1, ((1 - k) * r.life) / SWEEP_TAIL) : 1 - k),
     loop = move === 'sweep';
   if (el === EL.fire) flames(b, p, arc, t, fade, loop, 0.68);
   if (el === EL.sigil)
@@ -1303,7 +1305,7 @@ function otherSwing(b: WeaponSurface, r: Trace, k: number, t: number, point: Pro
     for (const [deep, heat, alpha] of [[1.4, 0.5, 0.95], [0.32, 0.95, 1]] as const)
       b.patch(p, loop ? 64 : 26, 6, (u, v) => {
         const body = loop ? 0.25 + 0.75 * u : Math.sin(Math.PI * Math.min(1, 0.08 + 0.92 * u)) ** 0.7;
-        return [arc(u, 0.62 * deep * body * v, 1 + 0.12 * Math.sin(Math.PI * v)), heat * (1 - 0.55 * v), alpha * fade * (r.missed ? 0.5 : 1) * (1 - v) ** 0.8 * (0.25 + 0.75 * u)];
+        return [arc(u, 0.62 * deep * body * v, 1 + 0.12 * Math.sin(Math.PI * v)), heat * (1 - 0.55 * v), alpha * fade * (1 - v) ** 0.8 * (0.25 + 0.75 * u)];
       });
   if (el === EL.earth) {
     const n = loop ? 72 : 25;

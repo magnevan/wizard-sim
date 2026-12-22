@@ -91,6 +91,16 @@ it('starts a Place pressed on a body at its feet, and moves it as the cursor mov
   expect(r.aim().slice(0, 2)).toEqual([7, 0]);
 });
 
+it('starts a second Place where it is pressed, though the first is still on its way', () => {
+  const r = rig();
+  r.queue(1); r.at.body = 9;
+  r.buttons(1, true); r.aim();
+  r.buttons(0); r.w.seats.phase[0] = PHASE.windup; r.w.seats.castId[0] = CAST_ID.place; r.aim();
+  r.at.body = -1;
+  r.buttons(1, true);
+  expect(r.aim().slice(0, 2)).toEqual([5, -2]);
+});
+
 it('keeps the ring round you when a body is drawn in front of your feet', () => {
   const r = rig();
   r.at.x = 0.3; r.at.y = 0.3; r.at.body = 9;

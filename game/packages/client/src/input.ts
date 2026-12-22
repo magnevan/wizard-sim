@@ -60,7 +60,7 @@ export class KeyboardMouse {
   private sync(e: PointerEvent): void {
     const now = e.buttons & 3, down = now & ~this.mouse, up = this.mouse & ~now;
     this.mouse = now;
-    if (down & 1) { if (e.shiftKey) this.held |= BTN.area; else this.walking = true; }
+    if (down & 1) { if (e.shiftKey) { this.held |= BTN.area; this.placeFrom = null; } else this.walking = true; }
     if (down & 2) this.held |= e.shiftKey ? BTN.weapon : BTN.force;
     if (up & 1) { this.walking = false; this.held &= ~BTN.area; }
     if (up & 2) this.held &= ~(BTN.force | BTN.weapon);

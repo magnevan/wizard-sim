@@ -42,3 +42,7 @@ Paintings over real game-camera frames. The guardhouse is long and low, not eigh
 - The sergeant's ground is 14 u, with no collision. Here that is wall and steps: keep her within about 12.5 u.
 - The drum counts every seat in play. In the one world it has to count only wizards near the yard, and leave everyone else's blade alone.
 - The floor grazes the cistern road's west edge.
+
+## As built (2026-12-22)
+
+In the game's camera: [at the main gate](../reference/first-stage/guards-yard-built-gate.jpg), [at the steps](../reference/first-stage/guards-yard-built-steps.jpg) and [on the floor](../reference/first-stage/guards-yard-built-floor.jpg). The drum, its straw goblins and the sergeant are grey stand-ins. The banner stands east of the steps, not west as painted: the gate's lodge hid it there, and nearer the steps it covered the fight.

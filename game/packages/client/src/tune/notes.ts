@@ -52,6 +52,7 @@ add('runes', {
 add('campaign', {
   regen: { text: 'Rune regen when you start the infirmary or battery directly, not through the opening.', reach: 'in:campregen you', works: 'opening.regen' },
   hardy: { text: 'Wizard health multiplier when you start the infirmary, battery or flame directly.', reach: 'in:hardy you', works: 'body.wizardHp', when: 'room' },
+  sigil: { text: "Bindings the opening starts you with. Applies from its next start.", reach: 'in:ownstyle sigil/* weapon', works: 'casting.bindings casting.bindCooldown' },
 });
 
 // ---- Cast rhythm ----
@@ -247,7 +248,7 @@ add('casting', {
   wardSpecific: { text: 'Concentration an elemental ward loses per point of damage it blocks.', reach: 'shield/self', works: 'structures.wardPerRune casting.concMax casting.concRegen' },
   barrierLump: { text: 'Concentration to raise a barrier.', reach: 'shield/place shield/area', works: 'structures.reserve structures.idleDrain casting.concMax' },
   barrierBlow: { text: 'Concentration a barrier loses per point of damage taken. Arcane drains more (Disruption shield).', reach: 'shield/place shield/area', works: 'disrupt.shield structures.idleDrain casting.concMax' },
-  bindings: { text: "Bindings per wizard. Applies from the opening's next start.", reach: 'in:ownstyle sigil/* shield/self+earth shield/place+earth shield/area+earth shield/place+ice shield/area+ice weapon guard', works: 'casting.bindCooldown' },
+  bindings: { text: 'Bindings per wizard. The opening sets its own.', reach: 'in:ownstyle sigil/* shield/self+earth shield/place+earth shield/area+earth shield/place+ice shield/area+ice weapon guard', works: 'casting.bindCooldown' },
   surviveBindings: { text: 'Survive: starting Bindings.', reach: 'in:survive sigil/* shield/self+earth shield/place+earth shield/area+earth shield/place+ice shield/area+ice weapon guard', works: 'casting.bindCooldown' },
   bindCooldown: { text: 'Seconds before a used Binding comes back.', reach: 'sigil/* shield/self+earth shield/place+earth shield/area+earth shield/place+ice shield/area+ice weapon guard', works: 'casting.bindings casting.surviveBindings' },
 });

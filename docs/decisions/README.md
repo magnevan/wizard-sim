@@ -139,7 +139,9 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Sound
 
 - 2026-12-22 · [A full charge sounds like a catch snapping shut](design/2026-12-22-full-charge-latch.md)
+- 2026-12-22 · [Graduation's lanterns catch with a puff of flame, not a chime](design/2026-12-22-lanterns-catch.md)
 - 2026-12-22 · [Life mixes three of its versions, and Arcane sounds like plasma](design/2026-12-22-life-and-arcane-sounds.md)
+- 2026-12-22 · [Every Life and Arcane cast is made of the picked sounds](design/2026-12-22-picked-sounds-everywhere.md)
 - 2026-12-22 · [A sword sounds like a sword](design/2026-12-22-sword-sounds.md)
 
 ### Menus, UI and onboarding
@@ -170,6 +172,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [The goblin tied at the main gate is a body that is no part of any fight](code/2026-12-22-gate-goblin.md)
 - 2026-12-22 · [The returning glass is one growing wall, placed by the repair's clock](code/2026-12-22-glass-returns.md)
 - 2026-12-22 · [The people who lead the way are ally bodies the sim walks along marked routes](code/2026-12-22-guide-in-the-sim.md)
+- 2026-12-22 · [Whoever leads commits to a run or a stand, and the people you pass answer you](code/2026-12-22-guides-commit-to-a-move.md)
 - 2026-12-22 · [The well's knots all stand on the camera's side, two of them on the thick arms in front](code/2026-12-22-knots-you-can-see.md)
 - 2026-12-22 · [The lawn ambush is its own state beside the battery's fight, and starts just off screen](code/2026-12-22-lawn-ambush.md)
 - 2026-12-22 · [The sergeant's walk for the line is its own machine on her body and state](code/2026-12-22-line-bout.md)

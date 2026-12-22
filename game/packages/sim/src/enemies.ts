@@ -255,11 +255,11 @@ function standAt(w: World, i: number, a: (typeof ARCHETYPES)[number], [sx, sy]: 
   move(w, i, [sx, sy], -1, a.speed * b.speedMult[i] * chillPace(b.chill[i]));
 }
 
-/** Shieldbearers turn slowly (flank them); everything else faces its target at once. */
-function turnToward(w: World, i: number, face: number): void {
-  const b = w.bodies, g = ARCHETYPES[b.arch[i]].guard;
-  if (!g) { b.face[i] = face; return; }
-  const step = g.turnRate / 60, d = angleDiff(face, b.face[i]);
+/** Shieldbearers turn slowly (flank them), and whoever has a `turn` at that rate; everything else faces its target at once. */
+export function turnToward(w: World, i: number, face: number): void {
+  const b = w.bodies, a = ARCHETYPES[b.arch[i]], rate = a.guard?.turnRate ?? a.turn;
+  if (!rate) { b.face[i] = face; return; }
+  const step = rate / 60, d = angleDiff(face, b.face[i]);
   b.face[i] += Math.max(-step, Math.min(step, d));
 }
 

@@ -51,11 +51,11 @@ export function addRune(queue: readonly ElementName[], el: ElementName): { queue
 
 const EL_BLURB: Record<ElementName, string> = {
   water: 'Rushing water with a gurgle under it; splashes for the attack.',
-  life: 'A warm open chord and wind chimes.',
+  life: 'Unfurling leaves over soft air; a bowed chord for the attack.',
   shield: 'A low humming field; struck bells and plate for the attack.',
   cold: 'Blowing frost with fine ice crackling underneath.',
   lightning: 'An uneven electric current with bright snapping sparks.',
-  arcane: 'Detuned, slowly turning saws; a falling, ringing bolt for the attack.',
+  arcane: 'A low plasma roar with a tearing edge; a sharp rupture for the attack.',
   sigil: 'A glassy rune tone and gong over thin shimmer.',
   fire: 'A jet roar and crackling flame.',
   earth: 'Tumbling gravel; a pick striking rock for the attack.',

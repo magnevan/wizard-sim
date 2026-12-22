@@ -559,6 +559,8 @@ export interface Battery extends Sinks {
   /** The defence each seat drives (its index among the room's towers), or -1. */
   drive: Int8Array;
   homeX: Float64Array; homeY: Float64Array;
+  /** Fire runes each defence is short of full: kept while nobody drives it, and refilled there as fast as when somebody does. */
+  spent: Float64Array;
   /** Each body's lane: the defence it was sent at (battery-waves.ts), or -1. */
   lane: Int8Array;
   /** How much the well still gives, 1 to 0: a defence's pool refills at this share of R (beat 5, battery-waves.ts). */
@@ -658,6 +660,8 @@ export interface Infirmary {
   health: Float64Array; tent: Uint8Array; by: Int8Array;
   /** The hurt on the road up (wayside.ts), per person: their body or -1, health, ticks since they were mended (0: hurt), who healed them last, how far down the road they are. */
   waySlot: Int16Array; wayHealth: Float64Array; wayT: Int32Array; wayBy: Int8Array; wayLeg: Uint8Array; wayLegT: Int32Array;
+  /** Per seat: has it healed one of the hurt yet, here or in the camp (wayside.ts)? */
+  hasHealed: Uint8Array;
 }
 
 /** A party as plain data: what crosses between areas, over the network and into a save. */

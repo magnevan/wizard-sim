@@ -12,7 +12,7 @@ import { BTN, type PlayerInput } from './input';
 import { RUNES, T, WELL } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { MAX_SEATS, PHASE, alive, concMax, infused, runeMax, wellDry, type World } from './world';
+import { MAX_SEATS, PHASE, QUEUE_MAX, alive, concMax, infused, runeMax, wellDry, type World } from './world';
 
 export const BATTERY = {
   /** How near a possession circle's middle you have to stand: inside it (its radius is 1.6, client art/feed-lines.ts), and a little. */
@@ -131,7 +131,7 @@ function takeDefence(w: World, i: number, k: number): void {
   b.x[i] = tower[0]; b.y[i] = site.lotus ? tower[1] : site.wallY - BATTERY.muzzleGap; b.vx[i] = b.vy[i] = 0;
   clearHands(w, i);
   w.seats.runes.fill(0, i * N_EL, i * N_EL + N_EL);
-  w.seats.runes[i * N_EL + EL.fire - 1] = RUNES.max.fire; // the defence's pool, full
+  w.seats.runes[i * N_EL + EL.fire - 1] = RUNES.max.fire - d.spent[k]; // the defence's pool, as it was left
 }
 
 /**
@@ -142,6 +142,10 @@ export function stepAway(w: World, i: number): void {
   const b = w.bodies, d = w.battery!;
   if (siteW(w).lotus) w.events.push({ tick: w.clock[0], kind: 'blink', look: EL.fire, who: i, x: b.x[i], y: b.y[i], x2: d.homeX[i], y2: d.homeY[i] });
   b.x[i] = d.homeX[i]; b.y[i] = d.homeY[i]; b.vx[i] = b.vy[i] = 0;
+  // runes queued and paid for but never cast stay in the defence (only Fire can be queued there)
+  let left = w.seats.runes[i * N_EL + EL.fire - 1];
+  for (let q = 0; q < w.seats.queueLen[i]; q++) if (!w.seats.owe[i * QUEUE_MAX + q]) left++;
+  d.spent[d.drive[i]] = Math.max(0, RUNES.max.fire - left);
   d.drive[i] = -1;
   clearHands(w, i);
   w.seats.runes.fill(0, i * N_EL, i * N_EL + N_EL);
@@ -153,6 +157,8 @@ export function stepAway(w: World, i: number): void {
 /** The Use button, on the press edge: step up to the nearest free defence, or step away from yours. Runs before the seats. */
 export function batteryPress(w: World, inputs: readonly PlayerInput[]): void {
   const s = w.seats, d = w.battery!;
+  // the well feeds a defence nobody is driving as well, so leaving one and coming back gains nothing
+  for (let k = 0; k < MAX_SEATS; k++) if (!d.drive.includes(k)) d.spent[k] = Math.max(0, d.spent[k] - (RUNES.regen * d.flow[0]) / 60);
   for (let i = 0; i < MAX_SEATS; i++) {
     const inp = inputs[i];
     if (!inp || !s.active[i] || !alive(w, i) || !(inp.buttons & ~s.prevButtons[i] & BTN.use)) continue;

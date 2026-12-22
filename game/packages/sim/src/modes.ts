@@ -101,7 +101,7 @@ const LANES: EnemyRules = {
 };
 
 const newBattery = (): Battery => ({
-  drive: new Int8Array(MAX_SEATS).fill(-1), homeX: new Float64Array(MAX_SEATS), homeY: new Float64Array(MAX_SEATS),
+  drive: new Int8Array(MAX_SEATS).fill(-1), homeX: new Float64Array(MAX_SEATS), homeY: new Float64Array(MAX_SEATS), spent: new Float64Array(MAX_SEATS),
   lane: new Int8Array(MAX_BODIES).fill(-1), flow: new Float64Array([1]), wellT: new Int32Array(3),
   outT: new Int32Array(1), raid: new Uint8Array(MAX_BODIES),
   post: new Uint8Array(MAX_BODIES), guard: newGuard(), ...newSinks(),

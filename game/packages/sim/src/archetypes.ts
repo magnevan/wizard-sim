@@ -24,6 +24,8 @@ export interface Archetype {
   grab?: { dashSpeed: number; dashTime: number; dragSpeed: number; hold: number; breakDamage: number };
   /** Shieldbearer: a frontal guard (half angle in turns) that turns slowly (turns per second). */
   guard?: { half: number; turnRate: number };
+  /** How fast it turns (turns/s), if not at once. */
+  turn?: number;
   /** Imp: fire does nothing and it can't burn; cold hurts more; getting wet hurts. */
   fireMult?: number; coldMult?: number; burnImmune?: boolean; soakDamage?: number; hitBurn?: boolean;
   /** Never attacks or walks (straw targets, brambles, vine knots). */
@@ -73,7 +75,7 @@ export const ARCHETYPES: readonly Archetype[] = [
   // The hurt at the infirmary's well (patients.ts): a soldier who can't fight. He walks where he is told and sees no enemy.
   { id: 'patient', name: 'Hurt soldier', question: 'Whom first?', radius: 0.45, hp: 120, speed: 3.6, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, sight: 0.01 },
   // Someone you follow (guide.ts): faster than a wizard walks, fights nobody.
-  { id: 'guide', name: 'Guide', question: 'This way?', radius: 0.45, hp: 120, speed: 5.6, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, sight: 0.01 },
+  { id: 'guide', name: 'Guide', question: 'This way?', radius: 0.45, hp: 120, speed: 5.6, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, sight: 0.01, turn: 2 },
   // The goblin tied at the main gate, and the guard with it (captive.ts): there to be seen.
   { id: 'captive', name: 'Captive', question: 'What did that?', radius: 0.45, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, apart: true, sight: 0.01 },
 ];

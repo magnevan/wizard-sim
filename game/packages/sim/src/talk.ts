@@ -15,13 +15,13 @@ import { glassJamAt } from './battery-glass';
 import { T } from './config';
 import { DRUM_PHASE, DS, STRAW_OUT, drumAt, drumOver, practiceDrum } from './drum';
 import { len } from './geom';
-import { IS, wellFree } from './infirmary';
+import { IS, infirmaryWell, wellFree } from './infirmary';
 import { LEAD } from './guide';
 import { LINE, atLine, atPlace, lineLaid, lineShow } from './line-bout';
 import { LINES, lineId, linePlace, type Line, type LineKey } from './lines';
 import type { Mode } from './mode';
 import { orderlySpeaks } from './orderly';
-import { PATIENT, PT, isSinking } from './patients';
+import { PATIENT, PT, isSinking, nearestOnRoad, roadAt } from './patients';
 import { PATIENTS } from './patients-roster';
 import { markerOf } from './room';
 import { PLACES, SPEAKERS, nearestSeat, speakerAt, type Place, type SpeakerKey } from './speakers';
@@ -51,8 +51,10 @@ export const TALK = {
   call: 16,
 } as const;
 
-/** u from the guard at the road out at which he speaks up. */
-export const ROAD_GUARD_NEAR = 6;
+/** u from the guard at the road out at which he speaks up: to stop you, and, once the well is free, to send you on. */
+export const ROAD_GUARD_NEAR = 6, ROAD_GUARD_SENDS = 9;
+/** s after he is due to send you on that he turns from you to look up the road, and that he looks back. */
+const GUARD_TURNS = 2, GUARD_BACK = 8;
 
 /** The woman with the shield's place among the patients. */
 const SHIELD = PATIENTS.findIndex((p) => p.id === 'shield');
@@ -187,12 +189,13 @@ function held(w: World, p: number, id: number): boolean {
 export function inPicture(w: World, by: SpeakerKey): boolean {
   const at = speakerAt(w, by);
   if (!at) return false;
-  for (let i = 0; i < MAX_SEATS; i++) {
-    if (!w.seats.active[i] || w.bodies.kind[i] !== KIND.wizard) continue;
-    const dx = at[0] - w.bodies.x[i], dy = at[1] - w.bodies.y[i];
-    if (Math.abs(dx) > TALK.picture.side || dy > TALK.picture.south || dy < -TALK.picture.north) return false;
-  }
+  for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i] && w.bodies.kind[i] === KIND.wizard && !framed(w, i, at)) return false;
   return true;
+}
+/** Is a point on wizard i's screen and clear of the panel? */
+function framed(w: World, i: number, at: readonly [number, number]): boolean {
+  const dx = at[0] - w.bodies.x[i], dy = at[1] - w.bodies.y[i];
+  return Math.abs(dx) <= TALK.picture.side && dy <= TALK.picture.south && dy >= -TALK.picture.north;
 }
 
 /** What a line sets off as it begins. */
@@ -296,13 +299,37 @@ function tellYard(w: World): void {
   if (p === BOUT_PHASE.kneel) say(w, 'notPast', 1, { first: true });
 }
 
-/** The guard at the road out: repeated every `TALK.again` while someone stands by him, never over another line. */
+/** One of the hurt by the road calls as they come into a wizard's picture, once, while whoever it is about (wayfarer k) is still hurt. */
+function callFor(w: World, k: number, key: LineKey): void {
+  if (!w.inf || w.inf.waySlot[k] < 0) return;
+  if (w.inf.wayT[k]) { unsay(w, key); return; }
+  const at = speakerAt(w, LINES[lineId(key)].by!);
+  if (!at || w.talk!.told[lineId(key)] || !quietFor(w, key)) return;
+  for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i] && w.bodies.kind[i] === KIND.wizard && framed(w, i, at)) { say(w, key, 3); return; }
+}
+
+/** Where the guard at the road out looks once the well is free: at whoever comes, then, as he sends them on, up the road. Undefined: at nothing. */
+export function roadGuardLooks(w: World): readonly [number, number] | undefined {
+  const at = w.inf && speakerAt(w, 'roadGuard'), told = w.talk?.told[lineId('goOn')] ?? 0, well = infirmaryWell(w.def);
+  if (!at || !well || !wellFree(w)) return undefined;
+  const since = told ? (w.clock[0] + 1 - told) / T(1) : -1;
+  if (since >= GUARD_TURNS && since < GUARD_BACK) {
+    const [x, y] = roadAt(nearestOnRoad(at[0] - well.x, at[1] - well.y)[0] + 12);
+    return [well.x + x, well.y + y];
+  }
+  const i = nearestSeat(w, at[0], at[1]);
+  return i >= 0 && len(w.bodies.x[i] - at[0], w.bodies.y[i] - at[1]) < ROAD_GUARD_SENDS * 2 ? [w.bodies.x[i], w.bodies.y[i]] : undefined;
+}
+
+/** The guard at the road out: he stops whoever stands by him, again every `TALK.again`, till the well is free, and then sends them on, once; never over another line. */
 function tellGuard(w: World): void {
   const at = w.inf && speakerAt(w, 'roadGuard');
   if (!at) return;
   const free = wellFree(w);
   if (free) unsay(w, 'notYet');
-  if (quietFor(w, 'goOn') && someoneNear(w, at[0], at[1], ROAD_GUARD_NEAR)) say(w, free ? 'goOn' : 'notYet', 3, { again: TALK.again });
+  if (!quietFor(w, 'goOn') || !someoneNear(w, at[0], at[1], free ? ROAD_GUARD_SENDS : ROAD_GUARD_NEAR)) return;
+  if (!free) say(w, 'notYet', 3, { again: TALK.again });
+  else if (!sergeantCame(w)) say(w, 'goOn', 3); // (with the battery won nobody needs them there)
 }
 
 /** The road down: the sergeant's word at the main gate and, once the yard is over, the guard there, the nurse at the infirmary's, the guard past it. */
@@ -322,6 +349,7 @@ function tellRoad(w: World): void {
   // for each who passes out, as she comes for them
   if (w.inf) for (let k = 0; k < PATIENTS.length; k++) if (w.inf.phase[k] === PT.out && w.inf.phaseT[k] >= T(1) && w.inf.phaseT[k] < T(2)) say(w, 'haveThis', 3, { again: 1.5, first: true });
   // the hurt on the road up
+  callFor(w, 0, 'benchCall'); callFor(w, 2, 'pairCall');
   if (justWell(w, 0)) say(w, 'benchThanks', 3);
   if (justWell(w, 1)) say(w, 'pairThanks', 3);
   tellGuard(w);

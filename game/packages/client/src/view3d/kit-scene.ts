@@ -22,6 +22,7 @@ import { heightGrid, heightIn } from '../world/kit-bake';
 import type { Lamp } from '../world/lamp-bake';
 import { opt, optOn } from '../dev-options';
 import { KIT_URLS, kitArt } from './kit-assets';
+import { roadLamp } from '../world/kit-lights';
 import { batchKitSteps, type KitBatch } from './kit-batch';
 import { buildingsDrawn, landingsOf, useBuildings } from './kit-buildings';
 import { tag, tagKit } from '../census';
@@ -239,7 +240,8 @@ export class KitScene {
         const lands = landingsOf(this.data, inst.src);
         o.traverse((c) => { if (lands.has(c.userData.vol)) { this.walkable.push(c); this.walkPieces.push({ obj: c, box: new THREE.Box3().setFromObject(c) }); } });
       }
-      if (inst && NEVER_FADE.test(inst.p)) continue;
+      // (a road lamp never fades: a thin post, and a faded copy of its glass would miss the well coming free)
+      if (inst && (NEVER_FADE.test(inst.p) || roadLamp(inst.src) !== undefined)) continue;
       if (!o.visible) continue;
       const box = new THREE.Box3().setFromObject(o);
       if (box.isEmpty() || box.max.y - box.min.y < LOW) continue;

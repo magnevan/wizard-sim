@@ -14,9 +14,11 @@ const DARK = 0.03, FLARE = 0.8;
 /** At level 1: the glass's glow (other lamps' is 1: these must read as the road opening) and the halo's opacity. */
 const GLOW = 1.9, HALO = 0.85;
 const TICKS = 60;
+/** ticks the clock may move between two frames of one game; further, the world was replaced under us (a restart, a join, a checkpoint). */
+const JUMP = 2 * TICKS;
 
 /** The tick this world's well was first seen free, null not yet, -Infinity if it already was when first seen. */
-let freedAt: number | null = null, seen: World | null = null;
+let freedAt: number | null = null, seen: World | null = null, last = 0;
 
 /** How bright lamp k (from the well, 0) is, `s` seconds after the well came free. */
 export function roadLampLevel(k: number, s: number): number {
@@ -27,7 +29,9 @@ export function roadLampLevel(k: number, s: number): number {
 /** Set the road lamps' glass and halos for this moment. A world with no infirmary in it has them lit. */
 export function syncRoadOut(w: World): void {
   const free = !w.inf || wellFree(w), now = w.clock[0];
-  if (seen !== w) { seen = w; freedAt = free ? -Infinity : null; }
+  // a restart keeps the World object (state.ts replaceWorld), so its clock jumping says it is a new one too
+  if (seen !== w || Math.abs(now - last) > JUMP) { seen = w; freedAt = free ? -Infinity : null; }
+  last = now;
   if (!free) freedAt = null; else freedAt ??= now;
   const s = freedAt === null ? -1 : (now - freedAt) / TICKS;
   ROAD_GLASS.forEach((m, k) => {

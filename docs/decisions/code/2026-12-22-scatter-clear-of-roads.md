@@ -5,9 +5,9 @@ topic: Content pipeline
 ---
 # A scatter never stands a tree where it hides a road
 
-**Context.** Walk B's ambush grove stood south of the battery road, and at the game camera (which looks north and down) two wizards on the road were hidden under it.
+**Context.** A grove of walk B's `g-coast` scatter stood south of the battery road, and at the game camera (which looks north and down) two wizards on the road were hidden under it.
 
-**Decision.** `tools/kit/compile.py` `hidden_band`: a scattered tree whose crown would cover paving north of it becomes one of the scatter's shrubs, or nothing. The rest of the scatter stands as before. In the district and opening scenes this changes 8 trees, all in that grove.
+**Decision.** `tools/kit/compile.py` `hidden_band`: a scattered tree whose crown would cover paving north of it becomes one of the scatter's shrubs, or nothing. The rest of the scatter stands as before. In the district and opening scenes this changes 8 `g-coast` trees: 5 in that grove (sim 266 to 277, -69 to -58) and 3 in another about 200 u west (sim 70 to 76, -20 to -6).
 
 **Rejected.** Moving the grove by hand: the next scatter would do the same. Fading the trees more: the blossom already faded and still hid them.
 

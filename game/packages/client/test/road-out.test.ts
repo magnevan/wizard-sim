@@ -20,11 +20,10 @@ describe('the road out of the infirmary', () => {
     expect(ROAD_GLASS.every((m) => m.emissiveIntensity < 0.1)).toBe(true);
     free(w, true);
     syncRoadOut(w);
-    w.clock[0] += 60;
-    syncRoadOut(w);
+    const run = (ticks: number) => { for (let k = 0; k < ticks; k++) { w.clock[0]++; syncRoadOut(w); } };
+    run(60);
     expect(lit()).toEqual([true, false, false, false]);
-    w.clock[0] += 3 * 60;
-    syncRoadOut(w);
+    run(3 * 60);
     expect(lit()).toEqual([true, true, true, true]);
     free(w, false);   // rolled back to before the freeing
     syncRoadOut(w);
@@ -34,6 +33,20 @@ describe('the road out of the infirmary', () => {
   it('has them lit at once in a world first seen free (a late joiner, a checkpoint)', () => {
     const w = createWorld(1, 1, { room: 'infirmary' });
     free(w, true);
+    syncRoadOut(w);
+    expect(lit()).toEqual([true, true, true, true]);
+  });
+
+  it('lights them at once after a restart or checkpoint in the same World object', () => {
+    const w = createWorld(1, 1, { room: 'infirmary' });
+    free(w, true);
+    w.clock[0] = 20000;
+    syncRoadOut(w);
+    free(w, false);
+    syncRoadOut(w);
+    free(w, true);
+    syncRoadOut(w);
+    w.clock[0] = 0;   // state.ts replaceWorld: same object, a new game
     syncRoadOut(w);
     expect(lit()).toEqual([true, true, true, true]);
   });

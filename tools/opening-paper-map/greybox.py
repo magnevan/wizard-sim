@@ -87,6 +87,22 @@ def rect(g, x0, y0, x1, y1, only=None): paint(g, lambda p: x0 <= p[0] <= x1 and 
 def disc(g, c, r, only=None): paint(g, lambda p: math.hypot(p[0] - c[0], p[1] - c[1]) <= r, only)
 def poly(g, pts, only=None): paint(g, lambda p: inside(p, pts), only)
 def line(g, pts, half, only=None): paint(g, lambda p: any(seg_d(p, pts[k], pts[k + 1]) <= half for k in range(len(pts) - 1)), only)
+def straight_legs(pts):
+    """A shore road's legs run east-west, north-south or at exactly 45 degrees: any other angle steps a corner aside
+    part way along, so the road loses a cell of width and the leg's join with the next one sticks out in a point."""
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+        assert x1 == x2 or y1 == y2 or abs(x2 - x1) == abs(y2 - y1), f'road leg {(x1, y1)} to {(x2, y2)} is not at 0, 45 or 90 degrees'
+    return pts
+def trim_points(g, ground):
+    """Where two road legs join, the lattice can leave one `g` corner sticking out of the edge, held by one neighbour
+    with `ground` on the other three: take every such point back to the ground."""
+    tips = []
+    for j in range(1, NY - 1):
+        for i in range(1, NX - 1):
+            if grid[j][i] != g: continue
+            near = (grid[j][i - 1], grid[j][i + 1], grid[j - 1][i], grid[j + 1][i])
+            if near.count(g) == 1 and near.count(ground) == 3: tips.append((j, i))
+    for j, i in tips: grid[j][i] = ground
 
 # ---------------------------------------------------------------- the paper map's geometry (make.py)
 COAST = [(-310, -300), (436, -300), (436, 96), (392, 86), (366, 76), (366, 52), (190, 52), (190, 72), (160, 70), (135, 50), (118, 20),
@@ -139,8 +155,8 @@ ROADS = [
     [(-95, -47), west_end, (-152, -36)], [west_end, (-150, -58), (-156, -66)],                                # the harbor road, the west road
 ]
 # the infirmary road runs out of its place's east edge (x 364) at y 56: the shore road's stub starts at x 360 so its cap fills the full road width right at the place's seam, then
-# runs level a few cells, then climbs at exactly 45 degrees (a 20 u run for a 20 u rise) to the cliff foot: any other angle steps on the 2 u lattice
-SHORE_ROADS = [[(260, -48), (260, -20)], [(360, 56), (372, 56), (392, 36), (390, -48)]]
+# runs level a few cells, then climbs at exactly 45 degrees (a 20 u run for a 20 u rise) and straight north to the cliff foot
+SHORE_ROADS = [[(260, -48), (260, -20)], [(360, 56), (372, 56), (392, 36), (392, -48)]]
 for r in ROADS: line('R', r, 4, only='A')
 
 
@@ -148,7 +164,12 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 from road_fillet import fillet, pave_slivers  # noqa: E402
 
 fillet(grid, 'R', 3, 'A')  # rounded junctions, no sliver islands between road legs
-for r in SHORE_ROADS: line('r', r, 4, only='E')
+for r in SHORE_ROADS: line('r', straight_legs(r), 4, only='E')
+trim_points('R', 'A')
+trim_points('r', 'E')
+# one road from the infirmary camp's east edge to the battery: the shore road's stone and width, meeting the camp's own
+# paving straight across. The world scene keeps these corners over the infirmary's place (opening.world.json `keep`)
+rect('r', 300, 52, 366, 60, only='IEr')
 # flights' heads and feet need one terrace each: a road pad above, the lower ground cut in below
 rect('R', -6, -150, 6, -134); rect('r', 254, -48, 266, -10)
 # the north road runs on into the court's own road piece: the court stand-in (painted above) took the row between them
@@ -401,7 +422,7 @@ objects = [
     {'kind': 'vignette', 'id': 'lamp-junction-w', 'piece': 'dress.lamp', 'at': [cx(112), cy(-44.2)], 'front': 'N', 'name': "a lamp at walk A's junction with the cistern road, west"},
     {'kind': 'vignette', 'id': 'lamp-junction-e', 'piece': 'dress.lamp', 'at': [cx(122), cy(-48.2)], 'front': 'N', 'name': "a lamp at walk A's junction with the cistern road, east"},
     {'kind': 'vignette', 'id': 'bench-junction', 'piece': 'dress.bench', 'at': [cx(117), cy(-46.1)], 'front': 'N', 'name': "a bench at walk A's junction, facing the road"},   # (on the paving's edge, as the lamps: on the verge it read as a seat dumped on the lawn, A-08)
-    {'kind': 'vignette', 'id': 'bench-shore', 'piece': 'dress.bench', 'at': [cx(396), cy(-5)], 'front': 'W', 'name': "a bench where the shore walk widens, facing the road"},
+    {'kind': 'vignette', 'id': 'bench-shore', 'piece': 'dress.bench', 'at': [cx(397.6), cy(-5)], 'front': 'W', 'name': "a bench where the shore walk widens, facing the road"},
 ]
 # the pull-out test's lookouts (the client's ?lookout=; docs/decisions/design/2026-12-10-camera-pulls-out-at-lookouts.md):
 # the three the sheet drew, each with the spot it shows (<id>-at)
@@ -440,7 +461,7 @@ objects += planting.plant(grid, OX, OY, G, cx, cy, objects, {t[0]: (t[3], t[5]) 
 used = {g for row in grid for g in row}
 scene = {'schema': 1, 'name': 'district', 'G': G,
          'notes': "The opening's grey walk: the whole district on one sheet, generated by tools/opening-paper-map/greybox.py from docs/campaign/01-opening/district.md. Don't edit by hand: change the generator.",
-         'terraces': [dict({'id': i, 'glyph': g, 'name': n, 'h': h, 'mat': m, 'edge': e}, **({} if wk else {'walk': False}), **({'tread': GY_TREAD} if i == 't-guards-steps' else {})) for g, i, n, h, m, e, wk in TERRACES if g in used],
+         'terraces': [dict({'id': i, 'glyph': g, 'name': n, 'h': h, 'mat': m, 'edge': e}, **({} if wk else {'walk': False}), **({'tread': GY_TREAD} if i == 't-guards-steps' else {}), **({'over': True} if i == 't-shore-road' else {})) for g, i, n, h, m, e, wk in TERRACES if g in used],
          'corners': [''.join(r) for r in grid], 'objects': objects}
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit', 'scenes', 'district.scene.json')
 # the scene files' one layout (tools/kit/scene.py dump, the same as the map editor's), so the editor's test holds

@@ -53,6 +53,7 @@ export { ROAD, roadGroups, roadLaid, roadLie, roadStanding, type RoadGroup } fro
 export { AMBUSH, AMBUSH_PHASE, AS, ATAG, ambushAt, ambushSoldier, ambushThanks, inAmbush } from './ambush';
 export { DRILL, DRILL_RULES, stageDrill } from './director-drill';
 export * from './drum';
+export * from './flame';
 export * from './orderly';
 export * from './bout';
 export * from './yard-gate';

@@ -731,7 +731,7 @@
           "walked": 80,
           "updated": 110,
           "calls": 20,
-          "tris": 121960
+          "tris": 78540
         },
         "passes": {
           "walked": 20,
@@ -824,7 +824,7 @@
           "walked": 30,
           "updated": 30,
           "calls": 20,
-          "tris": 51060
+          "tris": 20
         },
         "passes": {
           "walked": 20,
@@ -917,7 +917,7 @@
           "walked": 30,
           "updated": 30,
           "calls": 20,
-          "tris": 40320
+          "tris": 20
         },
         "passes": {
           "walked": 20,
@@ -1010,7 +1010,7 @@
           "walked": 30,
           "updated": 30,
           "calls": 20,
-          "tris": 40320
+          "tris": 20
         },
         "passes": {
           "walked": 20,
@@ -1103,8 +1103,8 @@
         "other": {
           "walked": 80,
           "updated": 110,
-          "calls": 50,
-          "tris": 136230
+          "calls": 20,
+          "tris": 89600
         },
         "passes": {
           "walked": 20,
@@ -1198,7 +1198,7 @@
           "walked": 30,
           "updated": 30,
           "calls": 20,
-          "tris": 40320
+          "tris": 20
         },
         "passes": {
           "walked": 20,
@@ -1335,19 +1335,6 @@
         "opening/battery work.hedge verts: new, 10 (count 0)",
         "opening/drill yard work.hedge verts: new, 10 (count 0)",
         "opening/gorge bridge work.hedge verts: new, 10 (count 0)"
-      ]
-    },
-    {
-      "date": "2026-12-22",
-      "why": "The road to the infirmary's six straw goblins (the drill's model) and three thorn clumps (view3d/road.ts): up to 42k more triangles and 5 more draws in 'other' near them, about 1.5 percent of a frame there, drawn only near a wizard",
-      "raised": [
-        "opening/main gate byCategory.other.tris: 78540 -> 121960 (count 101627)",
-        "opening/guards yard byCategory.other.calls: 20 -> 50 (count 24)",
-        "opening/guards yard byCategory.other.tris: 89600 -> 136230 (count 113520)",
-        "opening/road byCategory.other.tris: 20 -> 51060 (count 42544)",
-        "opening/battery byCategory.other.tris: 20 -> 40320 (count 33600)",
-        "opening/drill yard byCategory.other.tris: 20 -> 40320 (count 33600)",
-        "opening/gorge bridge byCategory.other.tris: 20 -> 40320 (count 33600)"
       ]
     }
   ],

@@ -488,6 +488,19 @@ export interface Drum {
   faintT: Int32Array; raiseT: Int32Array;
 }
 
+/** Guarding a flame (flame.ts): its step, its two heaps, and what each body is there. */
+export interface Flame extends Rally {
+  /** FS slots. */
+  state: Int32Array;
+  /** Per heap: FW slots. */
+  wedge: Float64Array;
+  /** Per body: FTAG, and its spot (a stamper's place on the heap, an archer's stand, a soldier's home; a heap piece's heap). */
+  tag: Uint8Array; spotX: Float64Array; spotY: Float64Array;
+  /** Per wall slot: the share of a pane broken by blows, and the born tick + 1 it was counted against. */
+  cracks: Float64Array;
+  crackBorn: Float64Array;
+}
+
 /** The sergeant's bout (bout.ts): her phase and clocks, what each seat has shown, and how long since they were at it. */
 export interface Bout {
   /** BS slots. */
@@ -673,6 +686,8 @@ export interface World {
   drum: Drum | null;
   /** The sergeant's bout (bout.ts), in a drum world. */
   bout: Bout | null;
+  /** Guarding a flame (flame.ts). Only a flame world has one. */
+  flame: Flame | null;
   /** Spoken lines (talk.ts): the opening's one world only. */
   talk: Talk | null;
   /** A campaign area only: what the party has unlocked, carried between areas (Party). */
@@ -722,7 +737,7 @@ function zones(n: number): Zones {
 
 export const newRally = (): Rally => ({ rally: i32(MAX_SEATS), rallyBy: new Int8Array(MAX_SEATS).fill(-1), rallyCd: i32(MAX_SEATS) });
 /** The world's Rally state: Survive's run's or the battery's, or null where nobody stays down. */
-export const rallyOf = (w: World): Rally | null => w.run ?? w.battery;
+export const rallyOf = (w: World): Rally | null => w.run ?? w.battery ?? w.flame;
 
 /** Survive's state for a new world (modes.ts). */
 export function newRun(): Run {
@@ -856,7 +871,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, drum: null, bout: null, talk: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, drum: null, bout: null, flame: null, talk: null, party: mode.campaign ? newParty(opts.party) : null,
     events: [],
   };
   mode.state?.(w, opts);

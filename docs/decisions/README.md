@@ -33,6 +33,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Spell grammar and elements
 
+- 2026-12-22 · [Steam looks thick enough to hide you](design/2026-12-22-steam-thick-enough.md)
 - 2026-12-21 · [A plain Shield ward on yourself softens goblin blows and arrows too, by a quarter](design/2026-12-21-general-ward-softens-blows.md)
 - 2026-12-21 · [A refused Shield or Sigil fails the way any other element does](design/2026-12-21-refused-casts-alike.md)
 - 2026-12-14 · [The Lens is cut: Sigil alone on Force is no spell](design/2026-12-14-lens-cut.md)
@@ -60,6 +61,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### The opening and the battery
 
+- 2026-12-22 · [Placeholder: downed in the battery's fight, you can get up again](design/2026-12-22-downed-in-the-battery.md)
 - 2026-12-21 · [Prompts sit over the health panel, and the battery's camera looks a little north](design/2026-12-21-battery-prompt-and-camera.md)
 - 2026-12-21 · [You start with a weapons-only Sigil, and elements arrive along the route](design/2026-12-21-route-progression.md)
 - 2026-12-21 · [The drill yard ends on the plain blade](design/2026-12-21-yard-ends-on-the-plain-blade.md)
@@ -88,6 +90,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Visuals and deaths
 
+- 2026-12-21 · [A faded building leaves short walls round a dim floor](design/2026-12-21-faded-building-walls.md)
 - 2026-12-21 · [Glyph traps are carved element seals, bigger; orbitals are tiny swarming sparks](design/2026-12-21-sigil-carved-glyphs-swarming-orbitals.md)
 - 2026-12-17 · [The opening's light: golden mood with colour grade 3](design/2026-12-17-golden-light.md)
 - 2026-12-17 · [Procedural for shape and placement, painted textures for organic surfaces](design/2026-12-17-painted-organic-surfaces.md)
@@ -115,6 +118,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sim and determinism
 
+- 2026-12-22 · [Rally is one module, and its state sits in the mode's own pool](code/2026-12-22-rally-shared.md)
 - 2026-12-21 · [Arcane's casts: one charge rule, the dispel, the Opening](code/2026-12-21-arcane-casts.md)
 - 2026-12-21 · [Arcane in devices and gear: the dormant glyph, Siphon, the Prism, Arcane weapons and guards](code/2026-12-21-arcane-gear.md)
 - 2026-12-21 · [Concentration and Bindings are derived from what stands, not stored as pools](code/2026-12-21-concentration-and-bindings.md)
@@ -145,6 +149,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-22 · [Baking and drawing a floor share one shader, floors that differ only in settings share it too, and all compile behind the loading screen](code/2026-12-22-ground-programs.md)
 - 2026-12-22 · [The soft shadow filter samples at fixed angles and blends a tight and a wide shadow](code/2026-12-22-smooth-soft-shadow.md)
+- 2026-12-22 · [Water is drawn a tile at a time, and falls only in view](code/2026-12-22-water-in-tiles.md)
 - 2026-12-21 · [Cues for a Binding back and Concentration running out](code/2026-12-21-cast-cues.md)
 - 2026-12-21 · [A cliff's side is shaded close to the rock by a depth map of the rock run](code/2026-12-21-cliff-contact-shade.md)
 - 2026-12-21 · [A cliff run stops at the corner where it meets a deeper one](code/2026-12-21-cliff-corner-stop.md)
@@ -152,6 +157,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-21 · [The effects' textures load all at once, behind the loading screen](code/2026-12-21-fx-textures-in-parallel.md)
 - 2026-12-21 · [Dressed stone hashes a quantised face origin, never a raw varying](code/2026-12-21-hash-quantised-face-origin.md)
 - 2026-12-21 · [Painted textures ship as KTX2 where only the GPU reads them](code/2026-12-21-ktx2-textures.md)
+- 2026-12-21 · [An enemy that has lost you in steam wears a "?"](code/2026-12-21-lost-in-steam-mark.md)
 - 2026-12-21 · [The Opening, a peeling ward and Siphon's thread are read from the sim's state, with no new events](code/2026-12-21-opening-and-siphon-looks.md)
 - 2026-12-21 · [Counting the work that grows with the map, and holding it](code/2026-12-21-perf-work-gate.md)
 - 2026-12-21 · [The plain blade is drawn as light over the flame sword's prop](code/2026-12-21-plain-blade-look.md)

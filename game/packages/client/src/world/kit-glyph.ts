@@ -57,6 +57,11 @@ export function runGlyph(id: string, reach: number): void {
   const i = IDS.get(id);
   if (i !== undefined) LEVEL[i] = TARGET[i] = 2 + Math.max(0, reach);
 }
+/** The last light leaving a run, outward too: dark as far as `from` u along the network, bright just past it. Kept in LEVEL as -1 - from; setGlyphState ends it. */
+export function drainGlyph(id: string, from: number): void {
+  const i = IDS.get(id);
+  if (i !== undefined) LEVEL[i] = TARGET[i] = -1 - Math.max(0, from);
+}
 /** Advance the glyphs to time t (seconds): the pulse, and each run's brightness toward its target. Called by spinKit. */
 export function stepGlyphs(t: number) {
   U.uTime.value = t;
@@ -108,6 +113,7 @@ const FRAG = /* glsl */ `
     #include <logdepthbuf_fragment>
     float s = vG.x, hw = vG.w, run = vG.z, B = vB, front = 0.0;
     if (vB > 1.5) { float past = vB - 2.0 - s; B = smoothstep(0.0, 1.2, past); front = B * smoothstep(4.0, 0.6, past); }   // (runGlyph)
+    if (vB < -0.5) { float past = s + 1.0 + vB; front = smoothstep(7.0, 1.2, past); B = smoothstep(0.0, 1.2, past) * mix(0.3, 1.0, front); front *= B; }   // (drainGlyph)
     // the swell running out from the start: slow, long, a broad bright crest
     float swell = pow(0.5 + 0.5 * sin(6.2832 * (s / 16.0 - uTime * 0.2)), 5.0);
     float pulse = 0.78 + 0.5 * swell;

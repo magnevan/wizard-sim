@@ -58,6 +58,19 @@ describe('the burst', () => {
   });
 });
 
+describe('its Fire', () => {
+  it('makes a Fire blade at once, over the plain one you hold', () => {
+    const w = world(1, 'burst');
+    const tap = (p: Partial<PlayerInput>, n = 1): void => { for (let t = 0; t < n; t++) step(w, [{ ...NO_INPUT, ...p }, NO_INPUT, NO_INPUT, NO_INPUT]); step(w, NONE); };
+    until(w, () => wellDry(w), 3);
+    tap({ press0: EL.sigil }); tap({ buttons: BTN.weapon }, 2);
+    until(w, () => infused(w), 8);
+    expect(w.seats.weapon[0]).toBe(EL.sigil);
+    tap({ press0: EL.fire }); tap({ press0: EL.sigil }); tap({ buttons: BTN.weapon }, 2);
+    until(w, () => w.seats.weapon[0] === EL.fire, 1);
+  });
+});
+
 describe('lighting it, and the way west', () => {
   /** Fire on the crystal as soon as it takes any; the wizards then stay on whoever leads. What was said, and by whom. */
   function west(w: World, s = 60): string[] {

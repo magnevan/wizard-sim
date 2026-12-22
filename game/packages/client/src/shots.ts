@@ -409,7 +409,7 @@ function stageEnding(world: World, view: View3D, ticks: number): () => void {
       if (b.kind[i] !== KIND.wizard) return NO_INPUT;
       b.hp[i] = b.maxHp[i];
       if (st[1] < BSTEP.breath) return k % 30 === 1 && d.drive[i] < 0 ? { ...NO_INPUT, buttons: BTN.use } : { ...NO_INPUT, aimY: -320 };
-      const [x, y] = g >= 0 ? [b.x[g], b.y[g]] : [wx, wy], dx = x - b.x[i], dy = y - b.y[i], r = Math.hypot(dx, dy) || 1, far = g >= 0 ? 3 + i : 6;
+      const [x, y] = g >= 0 ? [b.x[g], b.y[g]] : [wx, wy], dx = x - b.x[i], dy = y - b.y[i], r = Math.hypot(dx, dy) || 1, far = g >= 0 ? 2.2 + i * 0.7 : 6;
       const go = (g >= 0 || st[1] === BSTEP.after) && r > far ? 127 : 0, cast = st[1] === BSTEP.after && d.mend[2] && i === 0 && !go ? k % 60 : -1;
       return quantize({ ...NO_INPUT, moveX: dx / r * go, moveY: dy / r * go, aimX: dx / AIM_UNIT, aimY: dy / AIM_UNIT, press0: cast === 0 ? EL.fire : 0, buttons: cast > 3 && cast < 45 ? BTN.force : 0 });
     });

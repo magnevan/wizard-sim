@@ -20,6 +20,8 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-13 · [Spell text is written plainly, effect first, for the player](design/2026-12-13-plain-spell-text.md) · *proposed*
 - 2026-12-14 · [Every PR runs the two-page netcode check, and the deploy doesn't wait on it yet](design/2026-12-14-net-check-on-prs.md) · *proposed*
+- 2026-12-22 · [A swing that meets nobody is only air, and costs the plain blade nothing](design/2026-12-22-a-miss-shows.md) · *proposed*
+- 2026-12-22 · [Pointing at somebody aims at them](design/2026-12-22-aim-at-the-body-under-the-cursor.md) · *proposed*
 - 2026-12-22 · [A weapon grows with depth, not width](design/2026-12-22-deep-weapons-beat-wide.md) · *proposed*
 
 ## Design
@@ -36,6 +38,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Spell grammar and elements
 
+- 2026-12-22 · [Pointing at somebody aims at them](design/2026-12-22-aim-at-the-body-under-the-cursor.md) · *proposed*
 - 2026-12-22 · [Dispelling an ally, a boiling puddle and a full charge get their looks](design/2026-12-22-dispel-boil-full-looks.md)
 - 2026-12-22 · [An Ice ring grows by 70 % a rune, once](design/2026-12-22-ice-ring-grows-once.md)
 - 2026-12-22 · [Earth's knockdown is a chance that falls with body size, with a minimum](design/2026-12-22-knockdown-is-a-chance.md)
@@ -58,8 +61,14 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-03 · [Earth's missiles fly at one speed, and a carried one splashes where it ends](design/2026-12-03-missile-speed-and-splash.md)
 - 2026-12-02 · [Ice outranks Arcane: Arcane + Ice is a stream of bursting shards, not an Ice beam](design/2026-12-02-ice-above-arcane.md)
 
+### Runes and economy
+
+- 2026-12-22 · [The opening starts with one Sigil, and the well gives one Life](design/2026-12-22-one-sigil-one-life.md)
+
 ### Weapons and guards
 
+- 2026-12-22 · [A swing that meets nobody is only air, and costs the plain blade nothing](design/2026-12-22-a-miss-shows.md) · *proposed*
+- 2026-12-22 · [A swing hits what the sword passes over](design/2026-12-22-a-swing-hits-what-it-passes.md)
 - 2026-12-22 · [A weapon grows with depth, not width](design/2026-12-22-deep-weapons-beat-wide.md) · *proposed*
 - 2026-12-21 · [The plain blade has its own numbers](design/2026-12-21-plain-blade-row.md)
 - 2026-12-21 · [The guardless hop passes through blows for a moment](design/2026-12-21-safe-hop.md)

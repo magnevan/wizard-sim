@@ -256,6 +256,30 @@ export function text(c: Ctx, str: string, x: number, y: number, col: string, sha
   return (s.length * 4 - 1) * k;
 }
 
+/**
+ * The key letters the 3x5 font can't tell apart, wider: its W is an H with a filled middle, and a new player pressed H.
+ * Each is a row of dots per line.
+ */
+const KEY_WIDE: Record<string, string[]> = {
+  W: ['#...#', '#...#', '#.#.#', '#.#.#', '.#.#.'],
+  G: ['.###', '#...', '#.##', '#..#', '.###'],
+  Q: ['.###.', '#...#', '#...#', '#..#.', '.##.#'],
+};
+/** How wide the letter on a key is, art px at size 1. */
+export const keyLetterW = (ch: string): number => KEY_WIDE[ch]?.[0].length ?? 3;
+/** Draws one key's letter from (x, y), with an outline if `shadowCol`; returns its width. */
+export function keyLetter(c: Ctx, ch: string, x: number, y: number, col: string, shadowCol?: string, k = 1): number {
+  const g = KEY_WIDE[ch];
+  if (!g) return text(c, ch, x, y, col, shadowCol, k);
+  const draw = (ox: number, oy: number, cc: string) => {
+    fs(c, cc);
+    g.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '#') c.fillRect(R(x) + i * k + ox, R(y) + j * k + oy, k, k); });
+  };
+  if (shadowCol) for (const [ox, oy] of [[1, 1], [0, 1], [1, 0], [-1, 0], [0, -1]]) draw(ox, oy, shadowCol);
+  draw(0, 0, col);
+  return g[0].length * k;
+}
+
 /** 7x7 element icons. */
 export const ICON: Record<string, string[]> = {
   water: ['...#...', '..###..', '.#####.', '###.###', '##.####', '.#####.', '..###..'],

@@ -1,21 +1,26 @@
 /**
- * Where next, once the infirmary's well is free: the road up to the battery opens. The nurse says why (lines.ts moreUp), its lamps come on
+ * Where next, once the infirmary's well is free: the road up to the battery opens. One of the hurt by the
+ * well says why (lines.ts moreUp), its lamps come on
  * one after another away from the well (client view3d/road-out.ts), the first two in view of it, and if nobody has set off up it
  * a while after things are quiet, each wizard is shown the way on the ground.
- * It opens as the first of the hurt who came is mended, or WAY_ON.wait s after the well is free; never over the one who is going, for
- * WAY_ON.latest s at most; and at once for whoever is already on the road.
- * why: code/2026-12-22-the-road-opens-with-the-nurses-word
+ * It opens as the first of the hurt who came is mended, or WAY_ON.wait s after the well is free; never over one who is going
+ * before a wizard's eyes, for WAY_ON.latest s at most; and at once for whoever is already on the road.
+ * why: code/2026-12-22-the-road-opens-with-a-word
  */
 import { T } from './config';
 import { len } from './geom';
 import { IS, infirmaryWell, wellFree } from './infirmary';
-import { CARE, PT, ROAD_LEN, isSinking, roadAt } from './patients';
+import { CARE, PT, WAY_IN, goingNow, nearestOnRoad, roadAt } from './patients';
 import { OLD, PATIENTS } from './patients-roster';
+import { atan2Turns } from './trig';
+import { workAdd } from './work';
 import { MAX_SEATS, alive, type World } from './world';
 
 export const WAY_ON = {
   /** s after the well is free that the road opens if nobody has been mended yet, and at the latest, whoever is sinking. */
-  wait: 20, latest: 60,
+  wait: 45, latest: 75,
+  /** s whoever says it looks up the road. */
+  look: 8,
   /** s with the road open, nobody on it, and nobody coming in, sinking or being healed, before the arrow shows. */
   hint: 10,
   /** u along the road from the well: past this somebody is on their way. u from its middle that counts as on it. */
@@ -23,6 +28,8 @@ export const WAY_ON = {
   /** u ahead of a wizard along the road that the arrow points to, and how near the well they must be to be shown it. */
   ahead: 9, near: 45,
 } as const;
+/** Who may say where next, first choice first: the bunch who always come, then the archer. */
+const GUIDES = ['joss', 'wick', 'hanne', 'archer'].map((id) => PATIENTS.findIndex((p) => p.id === id));
 /** w.inf.state[IS.road] counts no further. */
 const OPEN_MAX = T(60);
 
@@ -32,14 +39,9 @@ export const roadOpen = (w: World): boolean => !!w.inf && w.inf.state[IS.road] >
 export const roadOpenFor = (w: World): number => (roadOpen(w) ? (w.inf!.state[IS.road] - 1) / T(1) : -1);
 
 /** How far along the road wizard i is, u from its start by the well, and how far off its middle. */
-function along(w: World, i: number): [number, number] {
-  const well = infirmaryWell(w.def)!, x = w.bodies.x[i] - well.x, y = w.bodies.y[i] - well.y;
-  let best = Infinity, at = 0;
-  for (let d = 0; d <= ROAD_LEN; d++) {
-    const [rx, ry] = roadAt(d), l = len(rx - x, ry - y);
-    if (l < best) { best = l; at = d; }
-  }
-  return [at, best];
+function along(w: World, i: number): readonly [number, number] {
+  const well = infirmaryWell(w.def)!;
+  return nearestOnRoad(w.bodies.x[i] - well.x, w.bodies.y[i] - well.y);
 }
 /** Is a wizard on their way up it? */
 function onTheirWay(w: World): boolean {
@@ -51,19 +53,45 @@ function onTheirWay(w: World): boolean {
   return false;
 }
 
+/** Has anyone been mended since the well came free, or is there nobody left to mend? (Whoever a save brings back mended has stood there longer.) */
+function eased(w: World): boolean {
+  const inf = w.inf!;
+  let left = !inf.care[CARE.came];
+  for (let k = OLD + 1; k < PATIENTS.length; k++) {
+    const ph = inf.phase[k];
+    if (ph === PT.safe && inf.phaseT[k] < inf.state[IS.free]) return true;
+    left ||= ph !== PT.away && ph !== PT.safe && ph !== PT.cot;
+  }
+  return !left;
+}
+/** Who says it: one of the bunch where they sat down, on the road's side of the well; else someone mended there; else the old soldier. */
+function pickGuide(w: World): number {
+  const inf = w.inf!;
+  for (const k of GUIDES) if (inf.slot[k] >= 0 && !inf.tent[k] && (inf.phase[k] === PT.safe || (inf.phase[k] === PT.down && !PATIENTS[k].sinking))) return k;
+  return OLD;
+}
+/** The body of whoever says where next, or -1. */
+export const guideBody = (w: World): number => (w.inf && w.inf.state[IS.guide] ? w.inf.slot[w.inf.state[IS.guide] - 1] : -1);
+
 /** Each tick, once the patients have moved (infirmary.ts lateInfirmary). */
 export function tickWayOn(w: World): void {
-  const st = w.inf!.state;
-  if (!wellFree(w) || !infirmaryWell(w.def)) return;
+  const st = w.inf!.state, well = infirmaryWell(w.def);
+  if (!wellFree(w) || !well) return;
+  workAdd('way on', WAY_IN.length);
   if (st[IS.road]) {
     if (st[IS.road] < OPEN_MAX) st[IS.road]++;
+    const i = guideBody(w);
+    if (i >= 0 && st[IS.road] < T(WAY_ON.look)) { // they look up the road as they say it
+      const [x, y] = roadAt(WAY_ON.gone);
+      w.bodies.face[i] = atan2Turns(well.y + y - w.bodies.y[i], well.x + x - w.bodies.x[i]);
+    }
     // once somebody has set off there is nothing more to show
     if (st[IS.stay] >= 0 && st[IS.stay] < T(WAY_ON.hint) && w.inf!.care[CARE.calm] > 0 && !w.inf!.heldT.some((t) => t > 0)) st[IS.stay]++;
     if (st[IS.stay] >= 0 && onTheirWay(w)) st[IS.stay] = -1;
     return;
   }
-  const going = PATIENTS.some((_, k) => isSinking(w, k)), mended = PATIENTS.some((_, k) => k > OLD && w.inf!.phase[k] === PT.safe);
-  if (((mended || st[IS.free] >= T(WAY_ON.wait)) && !going) || st[IS.free] >= T(WAY_ON.latest) || onTheirWay(w)) st[IS.road] = 1;
+  const going = PATIENTS.some((_, k) => goingNow(w, k));
+  if (((eased(w) || st[IS.free] >= T(WAY_ON.wait)) && !going) || st[IS.free] >= T(WAY_ON.latest) || onTheirWay(w)) { st[IS.road] = 1; st[IS.guide] = pickGuide(w) + 1; }
 }
 
 /** Where wizard i is pointed to set off up the road, or undefined: it is shut, somebody has gone, or it isn't time yet. */

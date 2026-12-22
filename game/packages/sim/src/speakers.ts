@@ -15,6 +15,7 @@ import { orderlyAt } from './orderly';
 import { PT, comingNurse } from './patients';
 import { OLD } from './patients-roster';
 import { markerOf, type RoomDef } from './room';
+import { guideBody } from './way-on';
 import { WAYSIDE } from './wayside';
 import { KIND, MAX_SEATS, type World } from './world';
 
@@ -64,6 +65,8 @@ const SPEAKER_LIST = {
   roadGuard: { who: 'Guard', place: 'road', reach: 30, stand: { from: well, at: [90, 40] } },
   // the nurse by the triage stool, and the one who comes for whoever has passed out
   nurse: { who: 'Nurse', place: 'infirmary', reach: 50, stand: { from: well, at: [-22.15, -10.16] } },
+  // whoever of the hurt says where next (way-on.ts)
+  wellSoldier: { who: 'Soldier by the well', place: 'infirmary', reach: 50, body: guideBody },
   comingNurse: { who: 'Nurse', place: 'infirmary', reach: 50, spot: comingNurse },
   benchSoldier: { who: 'Soldier on the bench', place: 'road', reach: 30, body: (w) => w.inf?.waySlot[0] ?? -1, spot: (w) => wayside(w, 0) },
   pairSoldier: { who: 'Soldier on the road', place: 'road', reach: 30, body: (w) => w.inf?.waySlot[1] ?? -1, spot: (w) => wayside(w, 1) },

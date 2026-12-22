@@ -1,6 +1,6 @@
 /**
  * The road out of the infirmary, held softly (no wall, no gate): its lamps are dark until the road opens (sim way-on.ts: a
- * little after the well is free, as the nurse says where next), then come on one after another away from the well. Read from the
+ * little after the well is free, as one of the hurt says where next), then come on one after another away from the well. Read from the
  * world each frame, so a late joiner, a checkpoint and a rollback all see what the world says.
  * why: design/2026-12-22-road-held-softly
  */

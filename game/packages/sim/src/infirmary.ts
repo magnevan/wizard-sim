@@ -72,8 +72,10 @@ export const IS = {
   road: 4,
   /** Ticks nobody has set off up the open road, up to WAY_ON.hint; -1 once somebody has. */
   stay: 5,
+  /** Who by the well says where next: their place in PATIENTS plus one, picked as the road opens. */
+  guide: 6,
 } as const;
-const IS_LEN = 6, IS_FREE_MAX = T(60);
+const IS_LEN = 7, IS_FREE_MAX = T(90);
 
 /** The vined lines that relight by themselves, in order. */
 const BY_THEMSELVES = ['tents-e', 'greenhouse', 'purifier'];
@@ -89,14 +91,24 @@ export function newInfirmary(): Infirmary {
 /** A marker's vine group (`vine-<group>-<k>`, in the one world `infirmary--vine-<group>-<k>`), or undefined. */
 const groupOf = (id: string): string | undefined => /^(?:infirmary--)?vine-(.+)-\d+$/.exec(id)?.[1];
 /** The vine groups, in the room's marker order (the well first if it has knots): what each knot's tag (index + 1) names. */
-export function vineGroups(def: RoomDef): string[] {
-  const out: string[] = [];
+export const vineGroups = (def: RoomDef): string[] => vineMarks(def).names;
+// the last room asked about: a room's markers never change, and these are asked every tick and every frame
+let last: { def: RoomDef; names: string[]; marks: MarkerDef[][] } | undefined;
+/** The room's vine groups in marker order, and each one's markers. */
+function vineMarks(def: RoomDef): { names: string[]; marks: MarkerDef[][] } {
+  if (last?.def === def) return last;
+  const names: string[] = [], marks: MarkerDef[][] = [];
   for (const m of def.markers) {
     const g = groupOf(m.id);
-    if (g && !out.includes(g)) out.push(g);
+    if (!g) continue;
+    if (!names.includes(g)) { names.push(g); marks.push([]); }
+    marks[names.indexOf(g)].push(m);
   }
-  return out;
+  last = { def, names, marks };
+  return last;
 }
+/** One group's markers. */
+const marksOf = (def: RoomDef, group: string): MarkerDef[] => vineMarks(def).marks[vineMarks(def).names.indexOf(group)] ?? [];
 /** Does this room have the infirmary in it (vines to cut)? */
 export const hasInfirmary = (def: RoomDef): boolean => def.markers.some((m) => groupOf(m.id) !== undefined);
 /** The well's marker. */
@@ -129,7 +141,7 @@ function standing(w: World, g: number): number {
   return n;
 }
 /** Knots group index g started with. */
-const total = (w: World, g: number): number => { const name = vineGroups(w.def)[g]; return w.def.markers.filter((m) => groupOf(m.id) === name).length; };
+const total = (w: World, g: number): number => vineMarks(w.def).marks[g].length;
 
 /**
  * How overgrown each group is now, by the scene id the client draws it under: 1 choked, 0 clear. A line can be clear and
@@ -161,7 +173,7 @@ export function wellKnots(w: World): WellKnot[] {
   const inf = w.inf, b = w.bodies;
   if (!inf) return [];
   const g = vineGroups(w.def).indexOf('well') + 1, laid = inf.state[IS.laid] === 1;
-  const out = w.def.markers.filter((m) => groupOf(m.id) === 'well').map((m, k): WellKnot => ({ x: m.x, y: m.y, left: laid || wellFree(w) ? 0 : 1, arm: Object.keys(ARMS).find((line) => ARMS[line] === k) }));
+  const out = marksOf(w.def, 'well').map((m, k): WellKnot => ({ x: m.x, y: m.y, left: laid || wellFree(w) ? 0 : 1, arm: Object.keys(ARMS).find((line) => ARMS[line] === k) }));
   if (!laid || wellFree(w)) return out;
   // knots are rooted, so a standing one is exactly on its marker
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
@@ -197,7 +209,7 @@ export function lineKnots(w: World): (WellKnot & { group: string })[] {
 }
 /** Where a line's one knot stands: amid its markers. */
 function lineSpot(def: RoomDef, group: string): { x: number; y: number } {
-  const own = def.markers.filter((o) => groupOf(o.id) === group);
+  const own = marksOf(def, group);
   return { x: own.reduce((sum, o) => sum + o.x, 0) / own.length, y: own.reduce((sum, o) => sum + o.y, 0) / own.length };
 }
 

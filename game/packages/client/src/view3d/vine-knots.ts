@@ -65,6 +65,7 @@ export class VineKnots {
       this.group.clear(); this.bitten.reset(); this.world = w; root.add(this.group);
       this.grow(knotsOf(w), ground);
     }
+    if (!near(w, well)) return;
     for (const k of knotsOf(w)) {
       setOvergrowth(k.id, k.left, KNOT_FADE);
       if (!this.bitten.by(k.id, k.left)) continue;

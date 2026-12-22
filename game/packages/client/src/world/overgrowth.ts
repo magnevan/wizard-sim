@@ -107,6 +107,7 @@ const STEM_VERT = `{
   transformed = aAxis + (transformed - aAxis) * sqrt(clamp(oD / ${STEM.taper.toFixed(2)}, 0.0, 1.0));
   transformed += vec3(0.8, 0.2, 0.45) * uShake[int(aGrow.w + 0.5)] * min(1.0, aGrow.x * 2.0);
   vOw = (1.0 - smoothstep(0.85, 1.0, oL)) * (1.0 - smoothstep(0.0, 1.2, oD));
+  if (aGrow.z < 0.0) vOw *= 1.0 - oT;   // a loop still standing stays green: green cane can be cut
 }`;
 const STEM_DECL = `attribute vec3 aAxis; attribute vec4 aGrow; attribute float aStump; uniform float uOver[${OVER_MAX}]; uniform float uShake[${OVER_MAX}]; varying float vOw;`;
 function stemMaterials() {

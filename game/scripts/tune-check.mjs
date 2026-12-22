@@ -59,6 +59,12 @@ try {
   if (await queue()) fail('a key reached the game under the full panel');
   await shot('now');
   await p.click('.tune-knob .tune-reach.some'); await sleep(100); await shot('reach');
+  // a knob beside the ones it works with, and back
+  await p.evaluate(() => { [...document.querySelectorAll('.tune-knob')].find((k) => k.querySelector('.tune-name').textContent === 'Channel rate').querySelector('.tune-with').click(); }); await sleep(100);
+  if (!(await p.$$eval('.tune-block h3', (hs) => hs.some((x) => x.textContent === 'Works with')))) fail('"Works with" did not open the knob\'s page');
+  await shot('with');
+  await p.evaluate(() => { [...document.querySelectorAll('.tune-main button')].find((b) => b.textContent === '← Back').click(); }); await sleep(100);
+  if ((await p.$$eval('.tune-block h3', (hs) => hs[0].textContent)) !== heads[0]) fail('Back did not return to Now');
   // clicks on the panel over the rune bar stay on the panel; the Esc menu and the report take the keys while they are up
   await p.mouse.click(800, 780); await sleep(100);
   if (await p.evaluate(() => window.wizardSim.menu.open)) fail('a click on the panel opened the rune keys under it');

@@ -30,6 +30,10 @@ PEOPLE = {
         'groan': ('old-soldier-ground/animation.glb', 'groan', 0, None, False, None),
         'standup': ('old-soldier-ground/animation.glb', 'stand_up', 0, None, False, None),
         'floor': ('old-soldier-ground/animation.glb', 'floor', 0, None, False, None),
+        'idle': ('old-soldier-clips/animation.glb', 'long_breathe', 0, 2.5, True, None),
+        'hop': ('old-soldier-fight/animation.glb', 'back_jump_inplace', 0.08, None, False, None),
+        'strike': ('old-soldier-fight/animation.glb', 'right_hand_sword_slash', 0, None, False, None),
+        'fall': ('old-soldier-fight/animation.glb', 'knock_down', 0, None, False, None),
     },
     'young-soldier': {
         'practise': ('young-soldier-clips/animation.glb', 'right_hand', 0, None, False, None),
@@ -74,7 +78,8 @@ PEOPLE = {
 LEFT, RIGHT = ('LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand'), ('RightShoulder', 'RightArm', 'RightForeArm', 'RightHand')
 HOLDS = {'sling': LEFT, 'clutch': LEFT + RIGHT, 'board': LEFT, 'hilt': LEFT, 'clasp': LEFT + RIGHT}
 TAKEN = {'clasp': ('graduate-1-shock/animation.glb', 0.42)}   # holds taken from a clip as it stands at that second
-FISTS = ('graduate-1', 'graduate-2')   # their hands are closed, for the hilt
+# whose hands are closed, and which: the graduates' for the hilt, the old soldier's right for his practice sword
+FISTS = {'graduate-1': ('Right', 'Left'), 'graduate-2': ('Right', 'Left'), 'old-soldier': ('Right',)}
 # hair tinted after Meshy (its texture's red, green and blue times these): the court's golden light turns brown to red
 HAIR = {'graduate-1': (0.36, 0.40, 0.50), 'graduate-2': (0.66, 0.80, 0.98)}
 NOD = {('master', 'read'): 16}   # degrees the head bows on top of the clip
@@ -277,7 +282,7 @@ def main():
         if swing: frames += frames[-2:0:-1] + frames[:1]
         print(f'{slug} {name}: {(len(frames) - 1) / FPS:.2f} s')
     write_clips(sc, arm, made)
-    if slug in FISTS: close_fists(arm, mesh)
+    if slug in FISTS: close_fists(arm, mesh, FISTS[slug])
     for img in bpy.data.images:
         if img.size[0] > 1024: img.scale(1024, 1024)
     if slug in HAIR: tint_hair(mesh, HAIR[slug])

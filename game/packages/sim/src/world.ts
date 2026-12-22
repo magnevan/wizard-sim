@@ -340,6 +340,8 @@ export const EV = {
   wellCough: 42, glassPane: 43, glassJam: 44,
   /** A note as the horn calls the sergeant to the battery, amount blasts (battery-waves.ts). */
   horn: 45,
+  /** A note as X is pressed at the well from too far to mend it: the crystal pulses (battery-waves.ts repairPress). */
+  wellCall: 46,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */

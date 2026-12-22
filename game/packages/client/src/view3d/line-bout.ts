@@ -2,7 +2,7 @@
  * The ground and the old soldier of the sergeant's exercise at the line (sim line-bout.ts), in grey, for the practice
  * room: a chalk line with the opening of the steps behind it, drawn flat, and the old soldier who shows it with her.
  *   - the line warms to gold as a Heavy throws her back, and to red while her foot is on it
- *   - he is no body, so he is posed here from w.bout. The gate's guard stands in for him: his own model has no blows yet
+ *   - he is no body, so he is posed here from w.bout, with a wooden practice sword in his hand
  */
 import * as THREE from 'three';
 import { BOUT_PHASE, BRAM, BRAM_AT, BS, LINE, lineAt, type World } from '@wizard-sim/sim';
@@ -13,9 +13,9 @@ import { BODY_SCALE } from './bodies';
 const CHALK = 0xf4efe2, GOLD = 0xffd23a, RED = 0xff5a2a, STEP = 0x8d8a84, WALL = 0x6d6a66;
 /** u: the line's width; the steps' depth and how many; the walls' ends either side of them. */
 const WIDE = 0.35, TREAD = 0.85, TREADS = 3, WALL_W = 1.1;
-const SLUG = 'guard';
-/** s into his sword clip that it meets her, how high his hop goes (u), and s his fall takes. */
-const MEETS = 0.62, HOP_H = 0.5, FALL = 1.1;
+const SLUG = 'old-soldier', SWORD = ['practice-sword'];
+/** s into his clips: his blow meets her, his foot is down from the hop, and his feet leave the ground as he is knocked over. s he turns in as he is knocked aside and his fall takes, and the share of the clip's throw it keeps (LivePose.knock). */
+const MEETS = 0.6, LANDS = 0.5, THROWN = 0.2, TURN = 0.1, FALL = 1.1, THROW = 0.4;
 
 export class LineView {
   private group = new THREE.Group();
@@ -23,7 +23,7 @@ export class LineView {
   private chalk: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private holder = tag(new THREE.Group(), 'bodies');
   private inst: Inst | null = null;
-  private was = { x: 0, y: 0, gone: 0, face: 0 };
+  private was = { x: 0, y: 0, gone: 0, face: 0, does: BRAM.stand as number, hopped: false };
   private hue = new THREE.Color();
 
   constructor(parent: THREE.Object3D) {
@@ -65,17 +65,26 @@ export class LineView {
     const st = w.bout!.state, [x, y] = w.bout!.at, was = this.was, does = st[BS.bram], t = (st[BS.bramT] + alpha) / 60, clips = m.meta.clips;
     const b = w.bodies, her = st[BS.her], step = Math.hypot(x - was.x, y - was.y);
     was.gone += step < 1 ? step : 0;
-    // he faces her, or the way he walks
+    // he faces her, or the way he walks; knocked aside, his back turns halfway to where he lands, so he lies clear of her maul and side-on to the camera
     if (does === BRAM.walk && step > 1e-4) was.face = Math.atan2(y - was.y, x - was.x);
     else if (does !== BRAM.walk && does !== BRAM.down) was.face = Math.atan2(b.y[her] - y, b.x[her] - x);
+    else if (does === BRAM.down && step > 1e-4 && step < 1) {
+      const hx = b.x[her] - x, hy = b.y[her] - y, d = Math.hypot(hx, hy) || 1;
+      const to = Math.atan2(hy / d + (was.y - y) / step, hx / d + (was.x - x) / step);
+      was.face += Math.atan2(Math.sin(to - was.face), Math.cos(to - was.face)) * Math.min(1, t / TURN);
+    }
     was.x = x; was.y = y;
+    // the end of the hop's clip, his knees taking the landing, plays on as he stands
+    if (does !== was.does) was.hopped = was.does === BRAM.hop && does === BRAM.stand;
+    was.does = does;
     this.holder.position.copy(at);
     let move = 'idle', s = (w.clock[0] / 60) % clips.idle.duration;
     if (does === BRAM.walk) { move = 'walk'; s = ((was.gone / ((clips.walk.stride ?? 1) * BODY_SCALE)) % 1) * clips.walk.duration; }
-    if (does === BRAM.hop) this.holder.position.y += HOP_H * Math.sin(Math.PI * Math.min(1, t / BRAM_AT.hop));
-    if (does === BRAM.strike) { move = 'attack0'; s = Math.min(clips.attack0.duration - 1e-3, (t / BRAM_AT.strike) * MEETS); }
-    if (does === BRAM.down) { move = 'death'; s = Math.min(1, t / FALL) * (clips.death.duration - 1e-3); }
+    if (does === BRAM.hop) { move = 'hop'; s = Math.min(1, t / BRAM_AT.hop) * LANDS; }
+    if (was.hopped && LANDS + t < clips.hop.duration) { move = 'hop'; s = LANDS + t; }
+    if (does === BRAM.strike) { move = 'strike'; s = Math.min(clips.strike.duration - 1e-3, (t / BRAM_AT.strike) * MEETS); }
+    if (does === BRAM.down) { move = 'fall'; s = THROWN + Math.min(1, t / FALL) * (clips.fall.duration - THROWN - 1e-3); }
     this.holder.updateMatrixWorld(true);
-    pose(this.inst, m, { move, t: s, face: was.face, flash: false, hl: 0.07, now: w.clock[0] / 60 }, 'line bram');
+    pose(this.inst, m, { move, t: s, face: was.face, flash: false, props: SWORD, knock: does === BRAM.down ? THROW : undefined, hl: 0.07, now: w.clock[0] / 60 }, 'line bram');
   }
 }

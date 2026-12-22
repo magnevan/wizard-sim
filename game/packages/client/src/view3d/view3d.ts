@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, lineBout, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, type World, wellFree, stationOn, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, silence, silenceClock, SILENCE } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, lineBout, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, type World, wellFree, stationOn, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, silence, silenceClock, SILENCE, EV } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -20,7 +20,8 @@ import { WEATHER } from '../world/weather';
 import { setWaterColours } from '../world/kit-water';
 import { applyMood, hazeAt, sweepHaze, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../world/mood';
 import { bakeContact, bakeLamps, primeBakes, useContact, type Crown } from '../world/lamp-bake';
-import { syncInfirmary } from './infirmary';
+import { syncInfirmary, wellArrow } from './infirmary';
+import { GroundArrow } from './ground-arrow';
 import { RoadView } from './road';
 import { syncRoadOut } from './road-out';
 import { DrumView } from './drum';
@@ -156,6 +157,7 @@ export class View3D implements GameView {
   private prevKind = new Uint8Array(MAX_BODIES);
   private smoothX = new Float64Array(MAX_BODIES);
   private smoothY = new Float64Array(MAX_BODIES);
+  private wellArrow: GroundArrow | null = null;
   /** The rollback correction still to ease out, per body (sim u): what drawnAt adds, shared with the models. */
   private readonly smooth = { x: this.smoothX, y: this.smoothY };
   private preX = new Float64Array(MAX_BODIES);
@@ -482,9 +484,15 @@ export class View3D implements GameView {
     prof.begin('spells'); this.spells.afterStep(w); prof.end();
     prof.begin('hud'); this.hud.afterStep(w); prof.end();
     prof.begin('sound'); this.sound?.afterStep(w, this.isLocal); prof.end();
+    this.wellCalls(w);
   }
 
-  replayStep(w: World): void { this.spells.replayStep(w); this.sound?.replayStep(w, this.localSeat); }
+  replayStep(w: World): void { this.wellCalls(w); this.spells.replayStep(w); this.sound?.replayStep(w, this.localSeat); }
+
+  /** A friend's late press is only ever seen in a re-run step, so both paths look for it. */
+  private wellCalls(w: World): void {
+    for (const e of w.events) if (e.ev === EV.wellCall) this.batteryView.pulse(w.clock[0]);
+  }
 
   notePreRewind(w: World): void { this.preX.set(w.bodies.x); this.preY.set(w.bodies.y); }
   notePostRewind(w: World, localSeat: number): void {
@@ -621,6 +629,8 @@ export class View3D implements GameView {
     prof.begin('kit');
     if (this.kit.ready) {   // (not mid-build: kit-scene.ts load)
       syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
+      if (w.inf) (this.wellArrow ??= new GroundArrow(this.scene)).sync(now, (s) => (this.isLocal(s) ? wellArrow(w, s) : undefined), (s) => this.drawnAt(w, s, alpha), ground);
+      else this.wellArrow?.hide();
       if (w.road) (this.road ??= new RoadView()).sync(w, this.kit.root, ground);   // the straw and thorns on the way there (view3d/road.ts)
       else this.road?.hide();
       if (w.teach) (this.teaching ??= new TeachView(this.scene)).sync(w, now, ground);

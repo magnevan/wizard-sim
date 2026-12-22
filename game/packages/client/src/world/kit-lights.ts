@@ -43,8 +43,8 @@ const GLASS = new THREE.MeshStandardMaterial({ color: 0x2a1a0c, emissive: 0xffff
 export const ROAD_GLASS = [0, 1, 2, 3].map(() => GLASS.clone());
 /** Each road lamp's soft halo (a sprite, no light), so a lamp coming on reads from far off in daylight. */
 export const ROAD_HALO = ROAD_GLASS.map(() => new THREE.SpriteMaterial({ map: glowTex, color: 0xffb45a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, visible: false }));
-/** u: a road halo's width, and its height on the lantern, from the post's top. */
-const HALO_U = 3.6, HALO_AT = 0.55;
+/** u: a road halo's width, and how far under its lantern's finial it sits. */
+const HALO_U = 3.6, HALO_DOWN = 0.9;
 /** A road lamp's place in that order by its piece's id in the compiled scene, or undefined for any other piece. */
 export const roadLamp = (src: string | undefined): number | undefined => {
   const n = src?.match(/(?:^|\.)road-lamp-([1-4])$/);
@@ -120,8 +120,14 @@ export function ironLantern(g: THREE.Group, y0: number, road?: number): void {
     o.position.y = y0; o.castShadow = k !== 'glass'; o.receiveShadow = true;   // (the glass casts none: it is lit)
     g.add(o);
   }
-  if (road !== undefined) g.add(halo(ROAD_HALO[road], HALO_U, y0 + HALO_AT * UM));
 }
+
+/** The halo of road lamp `road`, to stand at its lantern's glass (not on its piece: a piece with a sprite can't be parked by the batcher). */
+export const roadHalo = (road: number, x: number, top: number, z: number): THREE.Sprite => {
+  const s = halo(ROAD_HALO[road], HALO_U, top - HALO_DOWN);
+  s.position.x = x; s.position.z = z;
+  return s;
+};
 
 /** A halo sprite: light, not a thing, so the cursor, the ground's height and the fades look through it. */
 function halo(m: THREE.SpriteMaterial, size: number, y: number): THREE.Sprite {

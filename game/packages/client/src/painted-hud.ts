@@ -271,7 +271,7 @@ export class PaintedHud {
     this.slotsOf(w, i, bm);
     this.bannerOf(info, t);
     this.mode = info.mode;
-    if (runes > 2) this.tip(t);   // with one or two there is nothing to rearrange yet
+    if (runes > 2 && !w.flame) this.tip(t);   // with one or two there is nothing to rearrange yet; the flame room keeps its screen to the fire
     // the guard in your hands
     const g = info.guard, on = !!g;
     if (on !== this.chipOn) { this.chipOn = on; this.chip.style.display = on ? '' : 'none'; }

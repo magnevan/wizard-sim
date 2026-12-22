@@ -23,6 +23,7 @@ import { bakeContact, bakeLamps, primeBakes, useContact, type Crown } from '../w
 import { syncInfirmary } from './infirmary';
 import { syncRoadOut } from './road-out';
 import { DrumView } from './drum';
+import { FlameView } from './flame';
 import { BoutView, boutBodyFx } from './bout';
 import { loadYard } from './yard-models';
 import { OrderlyView } from './orderly';
@@ -94,6 +95,8 @@ export class View3D implements GameView {
   readonly folk: Townsfolk;
   /** The practice drum's pieces, made the first time a drum world is drawn (view3d/drum.ts). */
   private drum: DrumView | null = null;
+  /** The ward line's heaps, made the first time a flame world is drawn (view3d/flame.ts). */
+  private flame: FlameView | null = null;
   private bout: BoutView | null = null;
   private orderly: OrderlyView | null = null;
   /** A battery set into the scene: its heads, circles, stakes and feed lines (battery.ts). */
@@ -533,6 +536,7 @@ export class View3D implements GameView {
     if (this.kit.ready) {   // (not mid-build: kit-scene.ts load)
       syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
       syncRoadOut(w);
+      if (w.flame) (this.flame ??= new FlameView(this.scene)).sync(w, now, ground); else this.flame?.sync(w, now, ground);
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard
       if (w.drum) loadYard();
       if (w.drum && yardNear(w)) {

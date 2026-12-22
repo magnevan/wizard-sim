@@ -22,7 +22,7 @@ import { heightGrid, heightIn } from '../world/kit-bake';
 import type { Lamp } from '../world/lamp-bake';
 import { opt, optOn } from '../dev-options';
 import { KIT_URLS, kitArt } from './kit-assets';
-import { roadLamp } from '../world/kit-lights';
+import { roadHalo, roadLamp } from '../world/kit-lights';
 import { batchKitSteps, type KitBatch } from './kit-batch';
 import { buildingsDrawn, landingsOf, useBuildings } from './kit-buildings';
 import { tag, tagKit } from '../census';
@@ -46,6 +46,7 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   court: () => import('../world/kit-court.json'),
   practice: () => import('../world/kit-practice.json'),
   drum: () => import('../world/kit-practice.json'), // the practice ground with the drum on it (content's DERIVED_ROOMS)
+  flame: () => import('../world/kit-flame.json'),
   infirmary: () => import('../world/kit-infirmary.json'),
   buildings: () => import('../world/kit-buildings.json'),
   opening: () => import('../world/kit-opening.json'),
@@ -220,6 +221,7 @@ export class KitScene {
   private index(kit: THREE.Group): void {
     kit.updateMatrixWorld(true);
     this.floorGrid = this.data.bake ? heightGrid(this.data.bake.heights, yOf) : null;
+    const halos: THREE.Sprite[] = [];
     for (const o of kit.children) {
       if (o.userData.floor) { this.walkable.push(o); continue; }
       // a run of steps drawn whole (world/kit-steps.ts): stood on like a flight, never in the way
@@ -229,8 +231,9 @@ export class KitScene {
       if (inst && /^setpiece\.tree-/.test(inst.p)) this.canopies.push(o);
       if (inst && LAMP.test(inst.p) && o.visible) {
         // the light leaves from just over the piece, so its own post and cage never stand in its way
-        const b = new THREE.Box3();   // its solid parts: a road lamp's halo is no part of its size
-        o.traverse((c) => { if ((c as THREE.Mesh).isMesh) b.expandByObject(c); });
+        const b = new THREE.Box3().setFromObject(o);
+        const road = roadLamp(inst.src);
+        if (road !== undefined && !b.isEmpty()) halos.push(roadHalo(road, (b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2));
         if (!b.isEmpty()) this.lamps.push({ x: (b.min.x + b.max.x) / 2, y: b.max.y + 0.25, z: (b.min.z + b.max.z) / 2, range: 15, self: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2 + 0.25, color: 0xffb060, power: 34 });
       }
       if (inst && WALKABLE_PIECE.test(inst.p)) { this.walkable.push(o); this.walkPieces.push({ obj: o, box: new THREE.Box3().setFromObject(o) }); continue; }
@@ -247,6 +250,7 @@ export class KitScene {
       if (box.isEmpty() || box.max.y - box.min.y < LOW) continue;
       this.occluders.push({ obj: o, box, hole: !!inst?.p.startsWith('building.') && box.max.y - box.min.y <= LOW_BUILDING });
     }
+    if (halos.length) kit.add(...halos);   // (after the walk above: a glow hides nobody; frozen with the pieces)
     for (const o of this.walkable) this.walkBoxes.push(new THREE.Box3().setFromObject(o));
   }
 

@@ -1,41 +1,63 @@
 /**
- * The teaching court as seen (sim teaching.ts): the bench machine choking, bursting and smoking, the court lamps dying
- * after it one by one, and the people there (scenery: they block nothing). All of it
- * is read from w.teach, so a rollback or a late joiner sees the same. Placeholder effects until the court has its own art.
+ * Graduation in the start court as seen (sim teaching.ts): the lanterns on the bench, one for each graduate, lit by a blade, surging and
+ * bursting; the court lamps dying after them one by one; the birds that go up; and the people there (scenery: they block
+ * nothing). All of it is read from w.teach, so a rollback or a late joiner sees the same.
  */
 import * as THREE from 'three';
-import { LESSON, LESSON_PHASE, LESSON_SEAT, MAX_SEATS, T, TS, benchAt, markerOf, nearestSeat, speakingFor, standAt, type World } from '@wizard-sim/sim';
+import { LESSON, LESSON_PHASE, LESSON_SEAT, MAX_SEATS, T, TS, benchAt, called, markerOf, nearestSeat, speakingFor, standAt, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
+import { TEAMS } from '../art/px';
 import { instance, litLook, model, pose, type Inst } from '../art/model-pose';
 import { smokeMesh } from '../world/kit-smoke';
 import { BODY_SCALE } from './bodies';
 
-const WARM = 0xffc878, VIOLET = 0xb070ff;
-/** u: a lantern's glass above the ground and the smoked pane over it, the bench's instruments, and how far north of its marker it stands. */
-const LANTERN_Y = 4.86, BENCH_Y = 2.5, BENCH_NORTH = 5;
+const WARM = 0xffc878, AMBER = 0xff8a1a, FLAME = 0xffe9a4, VIOLET = 0xb070ff, HOT = new THREE.Color(0x8a24ff);
+/** u: a court lamp's glass above the ground and the smoked pane over it, and how far north of its marker the bench stands. */
+const LAMP_Y = 4.86, BENCH_NORTH = 5;
 const PANE = [0.54, 0.74, 0.54] as const;
 export const COURT_LAMPS = 4;
+/** The bench's lanterns: where along it (u) and the glass's height. The first graduate's, then one for each seat; the model's sixth, the second graduate's, stays dark. */
+const LANTERNS = [-2.3, -1.39, -0.48, 0.43, 1.34], GLASS_Y = 2.3;
+/** A lantern's six panes: how far out from its middle (just proud of the model's own), and how wide and tall. */
+const PANES = { out: 0.375, wide: 0.29, tall: 0.6 } as const;
+/** How many glows make a spark and its tail, and how high it arcs (u). */
+const TAIL = 4, ARC = 2.2;
+/** u the camera looks ahead to the bench while a wizard waits south of the star, how far south of its aim anyone may end up (the rune panel is there), and how quickly it eases (1/s). */
+const LOOK = 3.5, SOUTH_ROOM = 6.5, LOOK_EASE = 1.6;
+/** s the last lantern burns steady before they surge. */
+const STEADY = 0.8;
 /** s after the burst the nearest lamp dies, and between one lamp and the next. */
 const LAMP_FIRST = 0.15, LAMP_NEXT = 0.28;
 /** u from the bench: with no wizard this near, nothing but the dead lamps' covers is drawn or posed. */
 const SEEN = 45;
 /** s the burst's flash and ring last, and its sparks. u the ring reaches. */
 const FLASH_S = 0.5, SPARK_S = 1.1, BURST_R = 6;
-const SPARKS = 90;
+const SPARKS = 120;
+/** The birds: how many, s they are seen for, and where they sit until then, u from the bench (the founder's shoulders and the roof's edge behind). */
+const BIRDS = 14, BIRD_S = 5;
 
 /**
- * Who stands in the court: a model, where from the bench marker (u), its clip until the bench bursts and the one after, and
- * how far they step back at the burst. The teacher's place is the sim's (speakers.ts).
+ * Who stands in the court: a model, where from the bench marker (u), its clip until the lanterns burst and the one after, how
+ * far they step back at the burst, and the stretch of their cheer (its first second in the clip, and how long). The teacher's place is the sim's (speakers.ts).
  */
-const PEOPLE: readonly { slug: string; move: string; after: string; dx: number; dy: number; back: number; who?: 'teacher' }[] = [
-  // the teacher, reading her list beside the postings board (the board is 22 u west of the bench)
-  { slug: 'master', move: 'read', after: 'read', dx: 0, dy: 0, back: 0, who: 'teacher' },
+const PEOPLE: readonly { slug: string; move: string; after: string; dx: number; dy: number; back: number; cheer?: readonly [number, number]; who?: 'teacher'; mirror?: boolean }[] = [
+  // the teacher, reading her list between the statue and the lanterns; mirrored, so that the hand she holds out is on the lanterns' side
+  { slug: 'master', move: 'read', after: 'read', dx: 0, dy: 0, back: 0, who: 'teacher', mirror: true },
   // two graduates, one each side of the star in the floor (its middle is 11 u west of the bench and 3 south)
-  { slug: 'graduate-1', move: 'watch', after: 'after', dx: -18.2, dy: 3.2, back: 1.8 },
-  { slug: 'graduate-2', move: 'watch', after: 'after', dx: -3.4, dy: 3.2, back: 1.8 },
+  { slug: 'graduate-1', move: 'watch', after: 'after', dx: -18.2, dy: 3.2, back: 1.8, cheer: [4.6, 3.6] },
+  { slug: 'graduate-2', move: 'watch', after: 'after', dx: -3.4, dy: 3.2, back: 1.8, cheer: [0.3, 2.6] },
 ];
+/** The first graduate: the blade on her hilt, up this long before it lights her lantern. */
+const FIRST = 1, BLADE_UP = 0.5;
+/** Where the graduates run once they are sent, u from the bench marker: out of the court, round to the gate hall and in at its door; how fast (u/s), and s until both are in. */
+const RUN_OUT = [[-10.8, 19.4], [-11.8, 26.9], [-14.3, 30.9], [-18.3, 33.4], [-38.8, 34.4], [-41.8, 37.4], [-41.8, 46], [-43.8, 54.4], [-43.8, 73.4]] as const, RUN_SPEED = 6.4, RUN_S = 18;
 /** Half-life (s) of the blend from one of their moves into the next, and how fast they turn (per s). */
 const BLEND = 0.1, TURN = 7;
+/** s into the teacher's gesture, `s` after she began: her open hand is out from OUT to BACK of the clip, and she holds it there. */
+const OUT = 1, BACK = 1.7, HOLD = 1.6;
+const held = (s: number): number => s < OUT ? s : s < OUT + HOLD ? OUT + (BACK - OUT) * (s - OUT) / HOLD : s - OUT - HOLD + BACK;
+/** The way the teacher stands turned while she reads: to the star, south and a little west. */
+const CALM = Math.PI * 0.62;
 
 /** A soft round spot, made once: the halo every glow here is. */
 function halo(): THREE.Texture {
@@ -47,7 +69,54 @@ function halo(): THREE.Texture {
   return new THREE.CanvasTexture(c);
 }
 
-interface Extra { holder: THREE.Group; inst: Inst; face: number }
+/** The six panes of a lantern as one shape. */
+function lanternPanes(): THREE.BufferGeometry {
+  const at: number[] = [], h = PANES.tall / 2;
+  for (let k = 0; k < 6; k++) {
+    const a = (k + 0.5) * Math.PI / 3, c = Math.cos(a), s = Math.sin(a), x = c * PANES.out, z = s * PANES.out, dx = -s * PANES.wide / 2, dz = c * PANES.wide / 2;
+    const p = [[x - dx, -h, z - dz], [x + dx, -h, z + dz], [x + dx, h, z + dz], [x - dx, h, z - dz]];
+    for (const n of [0, 1, 2, 0, 2, 3]) at.push(...p[n]);
+  }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+}
+
+/** The camera looks a little toward the lanterns until the court's lamps are out, for whoever stands south of the star. */
+export class CourtLook {
+  private north = 0;
+  private def: World['def'] | null = null;
+  /** u north of the followed wizards' middle (at `cy`, who reach `half` u either way of it) to aim; dt in real seconds. */
+  frame(w: World, cy: number, half: number, dt: number): number {
+    const c = w.teach, at = c && benchAt(w), waits = !!c && (c.state[TS.phase] !== LESSON_PHASE.dead);
+    const to = at && waits && c.state[TS.clock] && cy < at.y + LESSON.out ? Math.max(0, Math.min(LOOK, SOUTH_ROOM - half, cy - at.y - LESSON.star[1])) : 0;
+    this.north += (to - this.north) * (this.def === w.def ? 1 - Math.exp(-Math.min(0.1, Math.max(0, dt)) * LOOK_EASE) : 1);
+    if (!to && this.north < 1e-3) this.north = 0;
+    this.def = w.def;
+    return this.north;
+  }
+}
+
+interface Extra { holder: THREE.Group; inst: Inst; face: number; blade?: THREE.Mesh }
+
+/** A point `d` u along the run out from (x, y), and the way it goes there; undefined past its end. */
+function runOut(at: { x: number; y: number }, x: number, y: number, d: number): { x: number; y: number; face: number } | undefined {
+  for (const [ox, oy] of RUN_OUT) {
+    const tx = at.x + ox, ty = at.y + oy, l = Math.hypot(tx - x, ty - y), face = Math.atan2(ty - y, tx - x);
+    if (d <= l) return { x: x + (tx - x) * d / l, y: y + (ty - y) * d / l, face };
+    d -= l; x = tx; y = ty;
+  }
+  return undefined;
+}
+
+/** A plain blade of light on a graduate's hilt: laid along its grip, in the hilt's own frame (tools/sprites-3d/props.py `hilt`). */
+function bladeOn(hilt: THREE.Object3D): THREE.Mesh {
+  const along = new THREE.Vector3(0.35, 1, 0).normalize(), foot = new THREE.Vector3(0.151, 0, -0.072).addScaledVector(along, 0.2);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.055, 1.05, 4).translate(0, 0.52, 0), new THREE.MeshBasicMaterial({ color: 0xf1e6ff, toneMapped: false }));
+  m.position.copy(foot);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), along);
+  m.visible = false;
+  hilt.add(m);
+  return m;
+}
 
 export class TeachView {
   private readonly group = tag(new THREE.Group(), 'effects');
@@ -58,17 +127,25 @@ export class TeachView {
   private readonly covers = tag(new THREE.Group(), 'effects');
   /** The lamps' markers and the order they die in, nearest the bench first: fixed for a room. */
   private order: { def: World['def']; at: ({ x: number; y: number } | undefined)[]; rank: number[] } | null = null;
-  private readonly core: THREE.Sprite;
+  /** Each lantern's light: its glass, and the halo round it. */
+  private readonly glass: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
+  private readonly halos: THREE.Sprite[] = [];
+  private readonly spots: THREE.Vector3[] = [];
+  /** The light on its way from a blade to its lantern: a spark and its tail. */
+  private readonly motes: THREE.Sprite[] = [];
   private readonly flash: THREE.Sprite;
   private readonly blades: THREE.Sprite[] = [];
-  private readonly rings: THREE.Mesh<THREE.TorusGeometry, THREE.MeshBasicMaterial>[] = [];
   private readonly wave: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   private readonly sparks: THREE.InstancedMesh;
   private readonly smoke = smokeMesh({ z: 0, r: 0.12, puffs: 12, life: 5, rise: 2.6, drift: 0.9, grow: 1, lit: '#b9b0aa', shade: '#4b4650' }, 1 / 0.6);
+  private readonly birds: THREE.InstancedMesh;
   private readonly light = new THREE.PointLight(VIOLET, 0, 18, 1.5);
   private readonly extras: (Extra | null)[] = PEOPLE.map(() => null);
   private peopleAt = 0;
   private readonly at = new THREE.Object3D();
+  private readonly mid = new THREE.Vector3();
+  private readonly turn = new THREE.Matrix4();
+  private readonly fold = new THREE.Matrix4();
 
   constructor(private readonly parent: THREE.Object3D) {
     const map = halo();
@@ -88,17 +165,33 @@ export class TeachView {
       this.covers.add(d);
     }
     for (let i = 0; i < MAX_SEATS; i++) this.blades.push(glow(0xe8d8ff));
-    this.core = glow(VIOLET);
     this.flash = glow(0x9a4cff);
-    for (let k = 0; k < 3; k++) {
-      const r = new THREE.Mesh(new THREE.TorusGeometry(0.75 + 0.2 * k, 0.12, 6, 40), paint(0x8a3cff));
-      this.rings.push(r);
-      this.group.add(r);
+    const glass = lanternPanes();
+    for (let k = 0; k < LANTERNS.length; k++) {
+      const g = new THREE.Mesh(glass, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.92, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+      this.glass.push(g);
+      this.group.add(g);
+      // laid over what is behind it, not added to it: added light washes out on stone in the sun
+      const h = glow(WARM);
+      h.material.blending = THREE.NormalBlending; h.material.toneMapped = false;
+      this.halos.push(h);
+      for (let j = 0; j < TAIL; j++) {
+        const s = glow(0xc9a0ff);
+        s.material.blending = THREE.NormalBlending; s.material.toneMapped = false;
+        this.motes.push(s);
+      }
     }
     this.wave = new THREE.Mesh(new THREE.RingGeometry(0.78, 1, 64).rotateX(-Math.PI / 2), paint(0x8a3cff));
-    this.sparks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.55, 0.11, 0.11), paint(0xa45cff), SPARKS);
+    this.sparks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.55, 0.11, 0.11), paint(0xffffff), SPARKS);
     this.sparks.frustumCulled = false;
-    this.group.add(this.wave, this.sparks, this.smoke);
+    // violet sparks, and every third a bit of hot glass
+    for (let i = 0; i < SPARKS; i++) this.sparks.setColorAt(i, new THREE.Color(i % 3 ? 0x9a34ff : 0xffe2a0));
+    // half a dove, its body and one wing: a bird is two, folding about the line between them
+    const wing = new THREE.BufferGeometry();
+    wing.setAttribute('position', new THREE.Float32BufferAttribute([0.46, 0, 0, -0.5, 0, 0, 0, 0, 0.13, 0.24, 0, 0.04, -0.2, 0, 0.04, 0.02, 0.05, 0.52, -0.2, 0, 0.04, -0.24, 0, 0.92, 0.02, 0.05, 0.52], 3));
+    this.birds = new THREE.InstancedMesh(wing, new THREE.MeshBasicMaterial({ color: 0xf6f1e6, side: THREE.DoubleSide }), BIRDS * 2);
+    this.birds.frustumCulled = false;
+    this.group.add(this.wave, this.sparks, this.smoke, this.birds);
     // in the scene for good and only ever dimmed: a change in the light count recompiles every lit material
     parent.add(tag(this.light, 'effects'));
   }
@@ -114,21 +207,21 @@ export class TeachView {
   sync(w: World, now: number, ground: (x: number, y: number) => THREE.Vector3): void {
     const c = w.teach, at = c && benchAt(w);
     if (!c || !at) { this.hide(); return; }
-    if (!w.seats.active.some((on, i) => on && Math.hypot(w.bodies.x[i]! - at.x, w.bodies.y[i]! - at.y) < SEEN)) { this.hide(false); return; }
+    const phase = c.state[TS.phase], t = now / 1000;
+    // s since the lanterns began to fail, and since they burst (negative: not yet), and since the graduates were sent
+    const dying = phase === LESSON_PHASE.dying ? c.state[TS.t] / T(1) : phase === LESSON_PHASE.dead ? LESSON.dies + c.state[TS.t] / T(1) : -1;
+    const since = dying < 0 ? -1 : dying - LESSON.burst, over = phase === LESSON_PHASE.dead && c.state[TS.t] >= T(LESSON.over);
+    const ran = phase === LESSON_PHASE.dead ? c.state[TS.t] / T(1) - LESSON.run : -1;
+    const near = w.seats.active.some((on, i) => on && Math.hypot(w.bodies.x[i]! - at.x, w.bodies.y[i]! - at.y) < SEEN);
+    if (!near && !(ran > 0 && ran < RUN_S)) { this.hide(false); return; }
     if (!this.group.parent) this.parent.add(this.group);
     if (!this.covers.parent) this.parent.add(this.covers);
-    const phase = c.state[TS.phase], t = now / 1000;
-    // s since the bench began to fail, and since it burst (negative: not yet)
-    const dying = phase === LESSON_PHASE.dying ? c.state[TS.t] / T(1) : phase === LESSON_PHASE.dead ? 1e3 : -1;
-    const since = dying < 0 ? -1 : dying - LESSON.burst;
-    const chokes = dying >= 0 && since < 0, k = chokes ? dying / LESSON.burst : 0;
-    const bench = ground(at.x, at.y - BENCH_NORTH).clone();
-    bench.y += BENCH_Y;
+    const chokes = dying >= 0 && since < 0, k = chokes ? Math.max(0, (dying - STEADY) / (LESSON.burst - STEADY)) : 0;
+    const bench = ground(at.x, at.y - BENCH_NORTH);
+    const clock = c.state[TS.clock] / T(1);
 
-    let lit = 0;
     for (let i = 0; i < MAX_SEATS; i++) {
       const has = !!(c.seat[i] & LESSON_SEAT.lit), s = this.blades[i];
-      if (has) lit++;
       s.visible = has && since >= 0 && since < FLASH_S && !!w.seats.weapon[i];
       if (!s.visible) continue;
       // along the blade: in the right hand, ahead of the way they face, thin and tall so the body stays clear
@@ -139,26 +232,53 @@ export class TeachView {
       s.material.opacity = 1 - since / FLASH_S;
     }
 
-    // the instruments: faint while blades light, spinning up and brightening as it chokes, nothing once it has burst
-    const awake = since < 0 && (lit > 0 || chokes);
-    this.core.visible = awake;
-    this.core.position.copy(bench);
-    this.core.scale.setScalar(chokes ? 1.5 + 3 * k : 1.2 + 0.4 * lit);
-    this.core.material.opacity = chokes ? 0.55 + 0.45 * k * Math.abs(Math.sin(t * (8 + 30 * k))) : 0.4 + 0.1 * Math.sin(t * 6);
-    this.rings.forEach((r, n) => {
-      r.visible = chokes;
-      if (!chokes) return;
-      r.position.copy(bench);
-      const turn = dying * dying * (5 + 2 * n);
-      r.rotation.set(turn * (n === 1 ? 0.3 : 1) + n, turn, n * 1.1);
-      r.material.opacity = 0.3 + 0.7 * k;
+    // the lit lanterns: warm, then brighter and quicker, violet, and nothing once they have burst
+    this.spots.length = 0;
+    // (none for the first graduate, if somebody walked out before her turn)
+    const failed = dying < 0 ? Infinity : clock - dying, calls = phase === LESSON_PHASE.on && called(w);
+    this.glass.forEach((g, n) => {
+      // s since the light reached it (negative: on its way, or no blade yet)
+      const seat = n - 1, lit = n === 0 ? (failed < LESSON.first ? -1e3 : clock - LESSON.first) : c.lit[seat] ? clock - c.lit[seat] / T(1) - LESSON.fly : -1e3, on = clock > 0 && lit >= 0, h = this.halos[n];
+      g.position.set(bench.x + LANTERNS[n], bench.y + GLASS_Y, bench.z);
+      const u = 1 + lit / LESSON.fly, flying = u > 0 && u < 1;
+      for (let j = 0; j < TAIL; j++) {
+        const s = this.motes[n * TAIL + j];
+        s.visible = flying;
+        if (n > 0) s.material.color.set(TEAMS[seat % TEAMS.length].main);
+      }
+      if (flying) this.spark(n, u, n === 0 ? ground(at.x + PEOPLE[FIRST].dx + 0.6, at.y + PEOPLE[FIRST].dy) : ground(w.bodies.x[seat], w.bodies.y[seat]), g.position);
+      // behind the lantern, as seen from the camera, so that its frame stays dark against the glow
+      h.position.copy(g.position); h.position.y -= 0.1; h.position.z -= 0.55;
+      // a wizard who has been called sees which is theirs: a slow glint in their hat's colour
+      const theirs = !on && calls && n > 0 && !!(c.seat[seat] & LESSON_SEAT.in) && !flying;
+      g.visible = h.visible = (on || theirs) && since < 0;
+      if (theirs) {
+        const glint = 0.5 + 0.5 * Math.sin(t * 3.2);
+        g.material.color.set(TEAMS[seat % TEAMS.length].main); g.material.opacity = 0.35 + 0.35 * glint;
+        h.material.color.set(TEAMS[seat % TEAMS.length].main); h.material.opacity = 0.25 + 0.4 * glint;
+        g.scale.setScalar(1); h.scale.setScalar(1.7);
+      }
+      if (!on) return;
+      g.material.opacity = 0.95;
+      this.spots.push(g.position);
+      if (since >= 0) return;
+      const beat = chokes ? Math.abs(Math.sin(dying * dying * 9 + n)) : 0, pop = Math.max(0, 1 - lit / 0.6);
+      g.material.color.set(FLAME).lerp(HOT, k * (0.55 + 0.45 * beat));
+      g.scale.setScalar(1 + 0.25 * k * beat);
+      h.material.color.set(AMBER).lerp(HOT, k);
+      h.material.opacity = 0.85 + 0.15 * k;
+      h.scale.setScalar(2.6 + 3 * pop + k * (1.4 + 1.6 * beat));
     });
-    this.light.position.copy(bench);
-    this.light.intensity = since < 0 ? (chokes ? 40 * k : 0) : Math.max(0, 1 - since / FLASH_S) * 160;
+    const mid = this.mid.set(bench.x, bench.y + GLASS_Y, bench.z);
+    if (this.spots.length) { mid.set(0, 0, 0); for (const p of this.spots) mid.add(p); mid.divideScalar(this.spots.length); }
+    this.light.position.copy(mid); this.light.position.z += 1.2;
+    this.light.color.set(since < 0 ? WARM : VIOLET).lerp(HOT, k);
+    this.light.intensity = since < 0 ? (this.spots.length ? 14 + 50 * k : 0) : Math.max(0, 1 - since / FLASH_S) * 160;
 
-    this.burst(bench, since);
-    this.smoke.visible = since > 0.3;
-    this.smoke.position.copy(bench);
+    this.burst(mid, bench.y, since);
+    this.smoke.visible = since > 0.3 && !over;
+    this.smoke.position.copy(mid);
+    this.flock(bench, since);
 
     if (this.order?.def !== w.def) {
       const lamps = Array.from({ length: COURT_LAMPS }, (_, n) => markerOf(w.def, `start--court-lamp-${n}`));
@@ -174,24 +294,37 @@ export class TeachView {
       s.visible = !!m && !out && !stutter;
       d.visible = !!m && (out || stutter);
       if (!m) return;
-      s.position.copy(ground(m.x, m.y)); s.position.y += LANTERN_Y;
+      s.position.copy(ground(m.x, m.y)); s.position.y += LAMP_Y;
       s.scale.setScalar(1.7);
       s.material.opacity = 0.85;
       d.position.copy(s.position);
     });
 
-    this.people(w, at, t, since, ground);
+    this.people(w, at, t, dying, since, ran, clock, ground);
   }
 
-  /** The flash, the ring along the ground and the sparks, `since` s after the burst. */
-  private burst(bench: THREE.Vector3, since: number): void {
+  /** Lantern n's spark, `u` of the way (0..1) from the blade of whoever stands at `from` to its glass. */
+  private spark(n: number, u: number, from: THREE.Vector3, to: THREE.Vector3): void {
+    for (let j = 0; j < TAIL; j++) {
+      const s = this.motes[n * TAIL + j], v = u - 0.11 * j;
+      s.visible = v > 0;
+      if (!s.visible) continue;
+      s.position.lerpVectors(from, to, v);
+      s.position.y = from.y + 2.6 + (to.y - from.y - 2.6) * v + ARC * 4 * v * (1 - v) * 0.5;
+      s.scale.setScalar(1.1 - 0.2 * j);
+      s.material.opacity = 1 - 0.22 * j;
+    }
+  }
+
+  /** The flash, the ring along the ground (at height `floor`) and the sparks from each lit lantern, `since` s after the burst. */
+  private burst(mid: THREE.Vector3, floor: number, since: number): void {
     const flash = since >= 0 && since < FLASH_S, u = since / FLASH_S;
     this.flash.visible = this.wave.visible = flash;
     if (flash) {
-      this.flash.position.copy(bench);
-      this.flash.scale.setScalar(4 + 7 * u);
+      this.flash.position.copy(mid); this.flash.position.y += 0.7; this.flash.position.z += 1;
+      this.flash.scale.setScalar(6 + 10 * u);
       this.flash.material.opacity = 1 - u * u;
-      this.wave.position.copy(bench); this.wave.position.y -= BENCH_Y - 0.25;
+      this.wave.position.set(mid.x, floor + 0.25, mid.z);
       this.wave.scale.setScalar(1 + (BURST_R - 1) * u);
       this.wave.material.opacity = 0.9 * (1 - u);
     }
@@ -199,11 +332,12 @@ export class TeachView {
     this.sparks.visible = s >= 0 && s < 1;
     if (!this.sparks.visible) return;
     for (let i = 0; i < SPARKS; i++) {
+      const from = this.spots.length ? this.spots[i % this.spots.length] : mid;
       // spread by the golden angle, each with its own speed and lift
       const a = i * 2.39996, v = 3 + 4 * ((i * 0.618) % 1), up = 2 + 6 * ((i * 0.377) % 1);
-      const x = Math.cos(a) * v * since, z = Math.sin(a) * v * since, y = Math.max(0.15 - BENCH_Y, up * since - 7 * since * since);
-      this.at.position.set(bench.x + x, bench.y + y, bench.z + z);
-      this.at.lookAt(bench);
+      const x = Math.cos(a) * v * since, z = Math.sin(a) * v * since, y = Math.max(floor + 0.15 - from.y, up * since - 7 * since * since);
+      this.at.position.set(from.x + x, from.y + y, from.z + z);
+      this.at.lookAt(from);
       this.at.rotateY(Math.PI / 2);
       this.at.scale.setScalar(1 - s);
       this.at.updateMatrix();
@@ -212,9 +346,29 @@ export class TeachView {
     this.sparks.instanceMatrix.needsUpdate = true;
   }
 
-  private people(w: World, at: { x: number; y: number }, t: number, since: number, ground: (x: number, y: number) => THREE.Vector3): void {
+  /** The birds going up at the burst: off the founder's statue and the roof's edge, away over the court. */
+  private flock(bench: THREE.Vector3, since: number): void {
+    this.birds.visible = since >= 0 && since < BIRD_S;
+    if (!this.birds.visible) return;
+    for (let i = 0; i < BIRDS; i++) {
+      const r = (n: number) => (i * n) % 1, late = 0.35 * r(0.618), s = Math.max(0, since - late), u = Math.min(1, s / 0.7), go = s * u;
+      // each its own way, east or west and toward the open side, climbing as it goes
+      const a = (i % 2 ? 0.25 : 0.75) * Math.PI + (r(0.414) - 0.5) * 1.1, v = 7 + 4 * r(0.732);
+      const x = bench.x - 10.8 + (r(0.382) - 0.5) * (i < 5 ? 2 : 20), y = bench.y + (i < 5 ? 5.5 : 6.5) + go * (1.6 + 1.2 * r(0.271)), z = bench.z + (i < 5 ? 0 : -2.4);
+      const flap = s ? Math.sin(s * (26 + 6 * r(0.5)) + i) * 0.6 + 0.2 : 1.2;
+      for (let side = 0; side < 2; side++) {
+        this.at.position.set(x + Math.cos(a) * v * go, y, z + Math.sin(a) * v * go);
+        this.at.scale.set(1, 1, side ? -1 : 1);
+        this.birds.setMatrixAt(i * 2 + side, this.turn.makeRotationY(-a).setPosition(this.at.position).multiply(this.fold.makeRotationX(side ? flap : -flap)).scale(this.at.scale));
+      }
+    }
+    this.birds.instanceMatrix.needsUpdate = true;
+  }
+
+  private people(w: World, at: { x: number; y: number }, t: number, dying: number, since: number, ran: number, clock: number, ground: (x: number, y: number) => THREE.Vector3): void {
     const said = speakingFor(w, 'teacher'), speaking = said >= 0, turn = 1 - Math.exp(-TURN * Math.min(0.1, Math.max(0, t - this.peopleAt)));
     this.peopleAt = t;
+    const hadHers = dying < 0 || clock - dying >= LESSON.first;   // not if somebody walked out before the first graduate's turn
     PEOPLE.forEach((p, n) => {
       const m = model(p.slug);
       if (!m) return; // still loading
@@ -222,27 +376,46 @@ export class TeachView {
       if (!e) {
         const inst = instance(p.slug, m, litLook), holder = tag(new THREE.Group(), 'bodies');
         inst.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-        holder.scale.setScalar(BODY_SCALE);
+        holder.scale.set(p.mirror ? -BODY_SCALE : BODY_SCALE, BODY_SCALE, BODY_SCALE);
         holder.add(inst.root);
         this.group.add(holder);
         e = this.extras[n] = { holder, inst, face: NaN };
+        const hilt = n === FIRST ? inst.carriers.find((c) => c.name === 'hilt')?.node.children[0] : undefined;
+        if (hilt) e.blade = bladeOn(hilt);
       }
       // away from the bench: a quick step at the burst, and they stay back
       const stand = p.who && standAt(w.def, p.who, 'calm'), dx = stand ? stand[0] - at.x : p.dx, dy = stand ? stand[1] - at.y : p.dy;
       const bx = dx, by = dy + BENCH_NORTH, away = Math.hypot(bx, by) || 1;
       const u = p.back && since > 0 ? Math.min(1, since / 0.6) : 0, step = p.back * u * (2 - u);
-      const x = at.x + dx + (bx / away) * step, y = at.y + dy + (by / away) * step;
+      let x = at.x + dx + (bx / away) * step, y = at.y + dy + (by / away) * step;
+      // sent to the gate, they are off, the second a little after the first
+      const gone = p.back ? (ran - 0.35 * (n - 1)) * RUN_SPEED : 0, run = gone > 0 ? runOut(at, x, y, gone) : undefined;
+      e.holder.visible = gone <= 0 || !!run;
+      if (!e.holder.visible) return;
+      if (run) { x = run.x; y = run.y; }
       e.holder.position.copy(ground(x, y));
       e.holder.updateMatrixWorld(true);
-      // the graduates watch the bench; the teacher looks up from her list to speak, to the nearest wizard
+      // the graduates watch the bench; the teacher stands turned to the star, and looks up from her list to speak, to the nearest wizard
       const listener = speaking && !p.back ? nearestSeat(w, x, y) : -1;
-      const face = p.back ? Math.atan2(-by, -bx) : listener >= 0 ? Math.atan2(w.bodies.y[listener] - y, w.bodies.x[listener] - x) : Math.atan2(-by, -bx);
+      const face = run ? run.face : p.back ? Math.atan2(-by, -bx) : listener >= 0 ? Math.atan2(w.bodies.y[listener] - y, w.bodies.x[listener] - x) : CALM;
       e.face = Number.isNaN(e.face) ? face : e.face + Math.atan2(Math.sin(face - e.face), Math.cos(face - e.face)) * turn;
-      const stepping = u > 0 && u < 1, move = stepping ? 'walk' : speaking && !p.back ? 'say' : since > 0 ? p.after : p.move;
+      // a cheer for the first graduate's lantern, and for the first wizard's
+      // (the count from the first wizard's stops as the lanterns begin to fail; the cheer goes on)
+      const first = w.teach!.state[TS.first], hers = clock - LESSON.first + BLADE_UP, ours = first ? first / T(1) + Math.max(0, dying) : -1;
+      const cheers = (s: number) => s > 0 && s < p.cheer![1];
+      const joy = p.cheer && since < 0 ? (hadHers && cheers(hers) ? hers : cheers(ours) ? ours : undefined) : undefined;
+      const stepping = u > 0 && u < 1, move = run ? 'run' : stepping ? 'walk' : joy !== undefined ? 'cheer' : speaking && !p.back ? 'say' : since > 0 ? p.after : p.move;
       const clip = m.meta.clips[move], dur = clip?.duration ?? 1;
-      let time = move === 'say' ? said / T(1) : t + n * 0.7;   // she starts the gesture as she starts the line
-      if (stepping) time = -dur * step / ((clip?.stride ?? 1) * BODY_SCALE);   // the walk run backwards, as far as the feet carry them
-      pose(e.inst, m, { move, t: ((time % dur) + dur) % dur, face: e.face, flash: false, hl: BLEND, now: t }, `court ${p.slug}`);
+      let time = move === 'say' ? held(said / T(1)) : t + n * 0.7;   // she starts the gesture as she starts the line
+      if (joy !== undefined) time = p.cheer![0] + joy;
+      if (run) time = dur * gone / ((clip?.stride ?? 1) * BODY_SCALE);
+      else if (stepping) time = -dur * step / ((clip?.stride ?? 1) * BODY_SCALE);   // the walk run backwards, as far as the feet carry them
+      if (e.blade) {
+        const up = Math.min(1, (clock - LESSON.first + BLADE_UP) / 0.25);
+        e.blade.visible = hadHers && up > 0 && since < 0.2 && w.teach!.state[TS.t] < T(LESSON.over);
+        e.blade.scale.setScalar(Math.max(0.01, up) * (since > 0 ? 1.5 : 1));
+      }
+      pose(e.inst, m, { move, t: ((time % dur) + dur) % dur, face: p.mirror ? Math.PI - e.face : e.face, flash: false, hl: BLEND, now: t }, `court ${p.slug}`);
     });
   }
 }

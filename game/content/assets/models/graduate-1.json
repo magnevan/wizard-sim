@@ -5,12 +5,12 @@
   "walk": {
    "source": "walking",
    "duration": 1.0417,
-   "stride": 1.4738
+   "stride": 1.2496
   },
   "run": {
-   "source": "walking",
-   "duration": 1.0417,
-   "stride": 1.4738
+   "source": "running",
+   "duration": 0.625,
+   "stride": 1.4751
   },
   "watch": {
    "source": "watch",
@@ -19,6 +19,10 @@
   "after": {
    "source": "after",
    "duration": 7.8333
+  },
+  "cheer": {
+   "source": "cheer",
+   "duration": 9.0
   }
  },
  "attacks": [],
@@ -35,7 +39,7 @@
    "drop": true
   }
  ],
- "tris": 5000,
+ "tris": 4999,
  "bones": [
   "Hips",
   "LeftUpLeg",

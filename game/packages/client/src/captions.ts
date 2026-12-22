@@ -1,7 +1,7 @@
 /**
  * What people in the opening say (sim talk.ts says which line): a box over the head of whoever says it, their name over
  * the words, with a tail to them (speech-place.ts), or at the screen's edge with an arrow to them while they are off it. A
- * far-off sound told in words has nobody to stand over, so it is a line at the top. Their look follows the painted HUD
+ * far-off sound told in words has nobody to stand over, so it is a line at the top; a place's name stands there large, with no box. Their look follows the painted HUD
  * (hud-style.ts). They take no input.
  */
 import { MAX_SEATS, captionNow, lineWho, soundNow, speakerAt, speakerBody, speakingFor, type Line, type SpeakerKey, type World } from '@wizard-sim/sim';
@@ -15,6 +15,9 @@ const CSS = `
 .speech.on { opacity: 1; }
 .speech b { display: block; font-size: .84em; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #ffe2a0; }
 .speech-sound { left: 50%; top: 1.85vh; transform: translateX(-50%); max-width: min(34em, 90%); background: #1a0d18b3; }
+.speech-sound.title { top: 9vh; max-width: none; border: 0; background: none; box-shadow: none; font-size: clamp(30px, 6vh, 84px); line-height: 1.1;
+  text-shadow: 0 .04em .08em #000, 0 0 .5em #1a0d18, 0 0 .9em #1a0d18; transition: opacity 1s; }
+.speech-sound.title b { font-size: .42em; margin-bottom: .35em; text-shadow: 0 .06em .12em #000, 0 0 .6em #1a0d18; }
 .speech-say { max-width: min(23em, 60%); will-change: transform; }
 .speech-say svg { position: absolute; left: 0; top: 0; width: 1.5em; height: 1.5em; margin: -.75em 0 0 -.75em; overflow: visible; }
 .speech-say.far svg { width: 3.8em; height: 3.8em; margin: -1.9em 0 0 -1.9em; }
@@ -150,6 +153,7 @@ class Box {
     this.shown = key;
     this.root.classList.toggle('on', !!line);
     if (!line) return false;
+    this.root.classList.toggle('title', !!line.title);
     this.who.textContent = lineWho(line); this.words.textContent = line.text;
     this.fit();
     this.old = false;

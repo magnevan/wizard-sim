@@ -26,11 +26,11 @@ import { RoadView } from './road';
 import { syncRoadOut } from './road-out';
 import { DrumView } from './drum';
 import { FlameView } from './flame';
-import { BoutView, boutBodyFx, gateBodyFx, loadGate } from './bout';
+import { BoutView, GateShield, boutBodyFx, gateBodyFx, loadGate } from './bout';
 import { LineView } from './line-bout';
 import { loadYard } from './yard-models';
 import { OrderlyView } from './orderly';
-import { TeachView } from './teaching';
+import { CourtLook, TeachView } from './teaching';
 import { BatteryView } from './battery';
 import { PatientsView, oldSoldierHere, patientBodyFx } from './patients';
 import { wayfarerBodyFx, wayfarerSeat } from './wayside';
@@ -100,6 +100,7 @@ export class View3D implements GameView {
   private readonly lookout = new Lookout();
   /** The camera's lead north at the battery's turrets. */
   private readonly batteryLead = new BatteryLead();
+  private readonly courtLook = new CourtLook();
   readonly sun: THREE.DirectionalLight;
   readonly fader: Fader = new Fader([]);
   readonly bodies: Bodies3D;
@@ -112,6 +113,7 @@ export class View3D implements GameView {
   /** The ward line's heaps, made the first time a flame world is drawn (view3d/flame.ts). */
   private flame: FlameView | null = null;
   private bout: BoutView | null = null;
+  private gateShield: GateShield | null = null;
   /** The line she walks for and the old soldier, in the practice room (view3d/line-bout.ts). */
   private line: LineView | null = null;
   private orderly: OrderlyView | null = null;
@@ -529,9 +531,9 @@ export class View3D implements GameView {
       for (const p of spots) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
       const look = this.lookout.frame(w.def, (x0 + x1) / 2, (y0 + y1) / 2, dt, this.camera.viewH);
       this.camera.pull = look.pull;
-      // and led north at the battery's turrets (battery-lead.ts)
+      // and led north at the battery's turrets (battery-lead.ts), and toward graduation's lanterns (teaching.ts)
       const north = this.batteryLead.frame(w.def, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH);
-      this.camera.follow([{ x: look.x, y: look.y - north }], dt);
+      this.camera.follow([{ x: look.x, y: look.y - north - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt) }], dt);
     }
     prof.end();
     const ground = (x: number, y: number, out = new THREE.Vector3()) => {
@@ -627,6 +629,8 @@ export class View3D implements GameView {
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard
       if (w.drum) loadYard();
       loadGate(w);
+      if (w.battery) this.gateShield ??= new GateShield(this.scene);
+      this.gateShield?.sync(w, (i) => this.drawnAt(w, i, alpha), ground, now / 1000);
       if (w.drum && yardNear(w)) {
         (this.drum ??= new DrumView(this.scene)).sync(w, alpha, now, ground);
         (this.bout ??= new BoutView(this.scene)).sync(w, alpha, ground);

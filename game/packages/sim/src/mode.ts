@@ -96,6 +96,8 @@ export interface Mode {
   struck?(w: World, src: number, t: number, o: Blow): 'skip' | 'nudge' | undefined;
   /** u past its reach that a blow still meets body t (the drum's straw). */
   slack?(w: World, t: number, o: Blow): number;
+  /** Does something body t holds up stop what reaches it going (dirX, dirY)? */
+  blocks?(w: World, t: number, dirX: number, dirY: number): boolean;
   /** Nothing takes body i's last health: it stays at 1 instead of dying (the infirmary's patients). */
   spares?(w: World, i: number): boolean;
   /** Nobody walking into body i moves it, though blows do (a patient sitting on the ground). */

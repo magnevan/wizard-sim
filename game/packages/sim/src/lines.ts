@@ -27,6 +27,8 @@ const LIST = [
   { key: 'feeds', who: 'Nurse', text: 'Cut the vines off the tent lines and it will reach the beds!', seconds: 3.5 },
   { key: 'haveThis', who: 'Nurse', text: 'I have this one. See to the others.', seconds: 3 },
   { key: 'horn', who: 'Sergeant', text: 'Two on the horn, and I come.', seconds: 2.5 },
+  { key: 'benchThanks', who: 'Soldier on the bench', text: "That's better than any view. Thank you.", seconds: 3 },
+  { key: 'pairThanks', who: 'Soldier on the road', text: 'Oh, thank you. We can walk from here.', seconds: 3 },
   // sounds told in words, for as long as they have none of their own (the audio's hooks are EV.horn and EV.glassJam)
   { key: 'hornTwice', who: 'From the wall', text: 'The horn. Twice.', seconds: 2.5 },
   { key: 'crunch', who: 'Far to the west', text: 'A long, splintering crunch. The glass has stopped.', seconds: 3.5 },

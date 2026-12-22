@@ -8,7 +8,7 @@
  * the beam's line arrives, as on the body.
  * why: code/2026-12-14-beam-status-wait
  */
-import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, PERKS, PT, STATUS, T, lostInSteam, patientOf, rallyOf, steamAbout, workAdd, type World } from '@wizard-sim/sim';
+import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, PERKS, PT, STATUS, T, lostInSteam, patientOf, rallyOf, steamAbout, wayfarerOf, workAdd, type World } from '@wizard-sim/sim';
 import { optOn } from '../dev-options';
 import * as X from '../art/px';
 import { clamp, easeOut, rand } from '../art/util';
@@ -28,6 +28,7 @@ export function bodyHeight(w: World, i: number): number {
   const k = w.bodies.kind[i];
   if (k === KIND.wizard) return 2.7;
   if (k === KIND.dummy) return 2.4;
+  if (wayfarerOf(w, i) >= 0) return 2.5; // the two at the ramp stand with their heads together
   if (patientOf(w, i) === OLD) return 3.6; // clear of his face as he lies on the stretcher
   const a = w.bodies.arch[i];
   return a === ARCH.brute ? 3.4 : a === ARCH.bramble ? 1.6 : 1.8;

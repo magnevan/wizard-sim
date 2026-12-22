@@ -106,7 +106,7 @@ export class Hud3D {
     this.edges.draw(w, edgeCam, ct, at, this.sink);
     this.core.draw(w, t, this.hudW, this.hudH);
     this.paint.update(w, t, this.core);
-    this.spoken.update(w);
+    this.spoken.update(w, this.seat);
     const L = this.core.layers;
     for (const l of [L.top, L.bar, L.perks, L.over]) { if (l.visible) c.drawImage(l.c, l.x, l.y); l.dirty = false; }
     this.drawRune(c, t, toHud);

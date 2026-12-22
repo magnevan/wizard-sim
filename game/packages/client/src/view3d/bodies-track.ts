@@ -6,7 +6,7 @@
  *
  * The notes below that cite view.ts (the retired pixel view's body tracking) say where a number came from. No canvas.
  */
-import { PATIENTS, patientOf, comradeAt,
+import { PATIENTS, WAYSIDE, patientOf, comradeAt, wayfarerOf,
   AI, ARCH, ARMS, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, heavyCharge, strikeStartup, sweepSpin,
   type World, blowKey,
 } from '@wizard-sim/sim';
@@ -73,11 +73,12 @@ export function modelOf(s: RigState): string | null {
   return s.variant === 1 ? 'raider-goggles' : 'raider-hooded';
 }
 
-/** Patient k's model: their own look on their body (tools/sprites-3d/looks.py names them by id), or the body as it is. */
-export function patientModel(k: number): string {
-  const { id, model } = PATIENTS[k];
-  return liveMeta(model)?.looks?.[id] ? `${model}~${id}` : model;
-}
+/** A person's own look on their body (tools/sprites-3d/looks.py names them by id), or the body as it is. */
+const looked = (model: string, id: string): string => liveMeta(model)?.looks?.[id] ? `${model}~${id}` : model;
+/** Patient k's model. */
+export const patientModel = (k: number): string => looked(PATIENTS[k].model, PATIENTS[k].id);
+/** Wayfarer k's model; none for k < 0. */
+export const wayfarerModel = (k: number): string | undefined => k < 0 ? undefined : looked(WAYSIDE[k].model, WAYSIDE[k].id);
 
 export class BodyTrack {
   /** Where each body was before the step being shown (interpolation runs from here to the sim's position). */
@@ -318,7 +319,7 @@ export class BodyTrack {
     s.kind = kind; s.seed = i & 1; s.variant = 0; s.pal = 0;
     const who = patientOf(w, i);
     const here = who >= 0 ? who : comradeAt(w, i);
-    s.slug = here >= 0 ? patientModel(here) : undefined;
+    s.slug = here >= 0 ? patientModel(here) : wayfarerModel(wayfarerOf(w, i));
     s.hold = 0; s.hitT = NaN; s.swing = 0; s.shot = 0; s.shotT = 0; s.cast = 0; s.blow = 0; s.combo = 0;
     s.bare = kind === 'wizard' && seat && (w.seats.weapon[i] || w.seats.wand[i]) ? 1 : 0;
     s.weapon = kind === 'wizard' && seat ? w.seats.weapon[i] : 0;

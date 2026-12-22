@@ -58,7 +58,7 @@ const SHOTS: Record<string, Shot> = {
   // Survive's river crossing: the first portals, the first wave, and the altars after it
   'survive-lull': { room: 'survive', wiz: [], gob: [], run: 'lull', ticks: 90 },
   'survive-fight': { room: 'survive', wiz: [], gob: [], run: 'fight', ticks: 600 },
-  'survive-altars': { room: 'survive', wiz: [], gob: [], run: 'altars', ticks: 75 },
+  'survive-altars': { room: 'survive', wiz: [], gob: [], run: 'altars', ticks: 95 },
   // the plaza, south of the armillary's dais: two wizards facing an arc of six goblins
   plaza: { wiz: [[141.5, 135.5], [148.5, 135.5]], gob: [[133, 131], [136.5, 129.5], [140.5, 128.8], [149.5, 128.8], [153.5, 129.5], [157, 131]], face: 0.75 },
   // two archers shooting at two wizards, the arrows on their way (--only archers-34,archers-14; archers-battery out on the battery's lawn)

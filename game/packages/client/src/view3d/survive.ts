@@ -38,13 +38,20 @@ const sprite = (w: number, h: number): THREE.Sprite => {
   return s;
 };
 
+/** The dark where the step meets the ground, fading outward. */
+function shade(): THREE.Mesh {
+  const g = new THREE.RingGeometry(STEP_R, STEP_R + 0.55, RING_SEG, 1).rotateX(-Math.PI / 2).translate(0, 0.04, 0), n = g.attributes.position.count;
+  g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n * 4 }, (_, i) => (i % 4 === 3 && i < n * 2 ? 0.5 : 0)), 4));
+  return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
+}
+
 class Altar {
   readonly group = new THREE.Group();
   private pic = sprite(PICTURE, PICTURE);
   private name = sprite(NAME_W, NAME_H);
   private words = document.createElement('canvas');
   private wordsTex = new THREE.CanvasTexture(this.words);
-  private glow = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending });
+  private glow = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false });
   private fill: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private beads: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
   private shown = '';
@@ -60,6 +67,7 @@ class Altar {
       const m = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 8).translate(Math.cos(Math.PI * (0.2 + s * 0.2)) * STEP_R, STEP_H + 0.1, Math.sin(Math.PI * (0.2 + s * 0.2)) * STEP_R), new THREE.MeshBasicMaterial({ color: TEAMS[s].main }));
       this.beads.push(m);
     }
+    this.group.add(shade());
     this.words.width = 512; this.words.height = 86;
     this.wordsTex.colorSpace = THREE.SRGBColorSpace;
     this.name.material.map = this.wordsTex;
@@ -74,7 +82,7 @@ class Altar {
     this.group.position.y -= (1 - k) * STEP_H * 1.5;
     const bob = Math.sin(t * 1.7 + a * 2.1) * 0.1;
     this.pic.position.y = STEP_H + (FLOAT + bob) * (0.4 + 0.6 * k); this.name.position.y = this.pic.position.y - 1.35;
-    this.pic.material.opacity = this.name.material.opacity = k; this.glow.opacity = 0.32 * k;
+    this.pic.material.opacity = this.name.material.opacity = k; this.glow.opacity = 0.8 * k;
     let by = -1, long = 0;
     for (let s = 0; s < MAX_SEATS; s++) {
       if (r.picked[s] < 0 && r.standOn[s] === a && r.stand[s] > long) { by = s; long = r.stand[s]; }

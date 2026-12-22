@@ -341,6 +341,7 @@ export const atRest = (w: World): boolean => !!w.battery && w.enc.state[1] >= BS
  * go back to just before their group: it comes once someone takes a defence again. The well keeps failing meanwhile.
  */
 function restart(w: World): void {
+  w.battery!.spent.fill(0); // the defences' pools are full again, like the party's
   const b = w.bodies, s = w.seats, st = w.enc.state, fought = remaining(w) > 0;
   for (let i = MAX_SEATS; i < b.kind.length; i++) if (inFight(w, i)) b.kind[i] = KIND.none;
   w.enc.left.fill(0);

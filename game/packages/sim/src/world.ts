@@ -552,6 +552,8 @@ export interface Battery extends Sinks {
   /** The defence each seat drives (its index among the room's towers), or -1. */
   drive: Int8Array;
   homeX: Float64Array; homeY: Float64Array;
+  /** Fire runes each defence is short of full: kept while nobody drives it, and refilled there as fast as when somebody does. */
+  spent: Float64Array;
   /** Each body's lane: the defence it was sent at (battery-waves.ts), or -1. */
   lane: Int8Array;
   /** How much the well still gives, 1 to 0: a defence's pool refills at this share of R (beat 5, battery-waves.ts). */

@@ -71,7 +71,7 @@ const isStyle = (id: number): boolean => id === EL.shield || id === EL.sigil;
 
 const oweAt = (w: World, i: number, k: number): number => w.seats.owe[i * QUEUE_MAX + k];
 
-function refundQueue(w: World, i: number): void {
+export function refundQueue(w: World, i: number): void {
   for (let k = 0; k < w.seats.queueLen[i]; k++) refund(w, i, elementName(w.seats.queue[i * QUEUE_MAX + k]), oweAt(w, i, k));
   setQueue(w, i, []);
   w.seats.owe.fill(0, i * QUEUE_MAX, (i + 1) * QUEUE_MAX);

@@ -56,7 +56,7 @@ const { ROOT, launchChrome, startPreview } = await import('./serve.mjs');
 /** A room's spots: the shot that loads it (client shots.ts), then scene points (u) the party is stood at; the first is where the shot stands seat 0. */
 const STATIONS = {
   district: { shot: 'district', at: { 'start court': [342, 168], court: [310, 310], gorge: [520, 108], cliff: [90, 262], 'infirmary bend': [570, 244], 'harbor stair': [158, 262] } },
-  opening: { shot: 'opening-start', at: { 'start court': [342, 168], 'main gate': [412, 252], road: [572, 262], battery: [605, 114], 'drill yard': [226, 182] } },
+  opening: { shot: 'opening-start', at: { 'start court': [342, 168], 'main gate': [412, 252], 'guards yard': [426, 243], road: [572, 262], battery: [605, 114], 'drill yard': [226, 182] } },
   court: { shot: 'plaza', at: { plaza: [141.5, 135.5], hall: [147, 44] } },
 };
 const COUNTS = ['walked', 'updated', 'calls', 'tris'];

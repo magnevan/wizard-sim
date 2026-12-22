@@ -190,8 +190,8 @@ export class View3D implements GameView {
       this.camera.kick(sceneX(s.dx) - sceneX(0), sceneZ(s.dy) - sceneZ(0), 0.22);
     };
     this.folk = new Townsfolk(this.scene);
-    this.batteryView = new BatteryView(this.scene);
     this.spells = new Spells3D(this.scene, (x, z) => this.kit.heightAt(x, z));
+    this.batteryView = new BatteryView(this.scene, this.spells.stage.scene);
     this.spells.infusion.demo = optNum('infusion');
     this.spells.infusion.onDemo = () => this.sound?.infuse(0);
     this.spells.stage.hold = !!opts.hold;

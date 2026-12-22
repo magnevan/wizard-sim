@@ -151,6 +151,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [The armillary's silence is read off the drum, and only sound and view change](code/2026-12-22-armillary-silence.md)
 - 2026-12-22 · [Which caption shows is sim state, read off the world](code/2026-12-22-captions-in-state.md)
 - 2026-12-22 · [Cheats travel in the player's input](code/2026-12-22-cheats-in-the-input.md)
+- 2026-12-22 · [Six snags from the cold playtest, and the choices made fixing them](code/2026-12-22-cold-snags.md)
 - 2026-12-22 · [The drill in the one world is a wrapper round the opening's mode, and its pieces are the practice drum's](code/2026-12-22-drill-in-the-one-world.md)
 - 2026-12-22 · [The drum room's orderly is no body, and the Sweep's slack is a mode hook](code/2026-12-22-drum-orderly.md)
 - 2026-12-22 · [The grey flame room burns passive bodies that only Fire touches](code/2026-12-22-flame-grey.md)

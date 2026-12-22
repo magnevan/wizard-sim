@@ -37,11 +37,11 @@ export const FRIEND_DOWN: BatteryPrompt = { head: 'Friend down! Stand by them', 
 
 /**
  * For every seat once the well has run dry, by step (beats 6 and 7, and the repair). The infusion's head is approved
- * wording (r2-battery-transition), and so is the repair's ("press X to stabilize", the opening's settled notes).
+ * wording (r2-battery-transition). The repair's names the crystal you see.
  */
 export const OWN_FIRE: Partial<Record<number, BatteryPrompt>> = {
   [BSTEP.hands]: { head: 'You\'ve learned to channel fire', keys: [F, 'then', { key: 'rmb' }] },
-  [BSTEP.after]: { head: 'Stabilize the well', keys: [{ key: 'x' }] },
+  [BSTEP.after]: { head: 'Mend the crystal', keys: [{ key: 'x' }] },
 };
 
 const LOTUS_STEP_UP: BatteryPrompt = { ...STEP_UP, head: 'Turrets failing! Take manual control' };

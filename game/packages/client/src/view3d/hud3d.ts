@@ -8,7 +8,7 @@
  * Survive's power-ups and run-over card, the device bar). The painted HUD (painted-hud.ts) is DOM over all of it.
  */
 import * as THREE from 'three';
-import type { World } from '@wizard-sim/sim';
+import { WELL, siteOf, wellAway, type World } from '@wizard-sim/sim';
 import * as X from '../art/px';
 import { Captions } from '../captions';
 import { HudCore } from '../hud-core';
@@ -26,6 +26,9 @@ const SPEECH_M = 0.012;
 const AIM_H = 1.3;
 /** How far (u, along the ground) a point behind the camera is brought toward the target, so it projects the right way. */
 const BEHIND_R = 20;
+
+/** u above the ground the well's crystal ends, where the arrow over it points. */
+const CRYSTAL_H = 4.5;
 
 export class Hud3D {
   /** The rune HUD; its seat is the local player's. */
@@ -108,6 +111,8 @@ export class Hud3D {
       viewToScreen: (x, y) => { const g = ground(x, y); return this.project(cam, g.x, g.y + AIM_H, g.z, true); },
     };
     this.edges.draw(w, edgeCam, ct, at, this.sink);
+    const away = wellAway(w, this.seat), well = siteOf(w.def).well;
+    if (well && away >= WELL.repairSee && away < Infinity) this.edges.goal(edgeCam, well, toHud(well[0], well[1], CRYSTAL_H), ct);
     this.core.draw(w, t, this.hudW, this.hudH);
     this.paint.update(w, t, this.core);
     const L = this.core.layers, m = Math.round(this.sh * SPEECH_M), pl = this.core.plate;

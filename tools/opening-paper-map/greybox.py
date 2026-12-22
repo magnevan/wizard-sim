@@ -23,6 +23,9 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('p', 't-pit', "the yard's pit", -0.6, 'dirt', 'steps', True),
     ('G', 't-cistern', "the cistern's rim", 0, 'weathered', 'parapet', True),
     ('K', 't-basin', "the cistern's basin", -0.9, 'basin', 'steps', True),   # a dry basin (why: code/2026-12-17-dry-basin)
+    ('0', 't-guards-verge', "the grass the gate guards' yard's wall stands on", 0, 'meadow', 'retain', True),
+    ('1', 't-guards-yard', "the gate guards' yard: its floor of packed earth", -0.5, 'earth', 'open', True),
+    ('2', 't-guards-steps', "the head of the steps down into the guards' yard, the road's own paving", 0, 'weathered', 'steps', True),
     ('c', 't-campus-yard', "the yard between the academy's ranges on the cistern's rise", 0, 'flags', 'open', True),
     ('a', 't-campus-apron', "the apron of setts before the academy's front range", 0, 'setts', 'open', True),
     ('B', 't-campus', 'the academy buildings (placeholders)', 8, 'roof', 'wall', False),
@@ -132,7 +135,7 @@ ROADS = [
     [cEdge, (160, -62), (225, -58), (260, -58), (260, -50)],                                                  # A: the main gate to the bridge
     [(390, -50), (392, -70), (362, -120), (318, -152), (298, -156)],                                          # B: the plateau east of the gorge
     [(57, -80), (74, -110), (118, -128), (170, -128), (208, -128)],                                           # D: the gorge path
-    [(165, -104), (140, -78), (124, -58), cEdge],                                                             # E: the cistern to the main gate
+    [(165, -104), (146, -80), (131, -57), cEdge],                                                             # E: the cistern to the main gate, round the guards' yard
     [(-95, -47), west_end, (-152, -36)], [west_end, (-150, -58), (-156, -66)],                                # the harbor road, the west road
 ]
 # the infirmary road runs out of its place's east edge (x 364) at y 56: the shore road's stub starts at x 360 so its cap fills the full road width right at the place's seam, then
@@ -169,6 +172,16 @@ rect('H', 10, -148, 58, -116); rect('H', 12, -110, 38, -86)
 disc('Y', YC, 28); disc('p', (YC[0], YC[1] + 2), 19)
 # the basin's radius leaves the rim 3 u or more between its steps and the academy's ranges (why: code/2026-12-17-stand-in-blocks-warn)
 disc('G', (165, -104), 36, only='ARG'); disc('K', (165, -104), 24, only='G')
+# the gate guards' yard, beside the main gate (design/2026-12-22-guards-yard-by-the-main-gate): a round floor GY_R u
+# across its half, sunk 0.5 m, whose only way in is the steps down from the road on its south, outside the round. The
+# verge round it carries its wall (guards_yard() below); the round object makes both true circles
+GY, GY_R, GY_STEPS, GY_HEAD = (116, -72), 14, 7, -55       # middle, radius, half the steps' width, the y of their head
+GY_TREAD = 0.55       # m: broad treads, so all three steps show from the south
+disc('0', GY, GY_R + 3.2, only='ARzC'); rect('0', GY[0] - GY_STEPS - 5, GY_HEAD - 3, GY[0] + GY_STEPS + 3, GY_HEAD - 1, only='ARzC')
+rect('R', GY[0] - 8, GY_HEAD + 1, GY[0] + 12, GY_HEAD + 5, only='A')
+disc('1', GY, GY_R + 0.5, only='0'); rect('1', GY[0] - GY_STEPS + 1, GY_HEAD - 7, GY[0] + GY_STEPS - 1, GY_HEAD - 1, only='0')
+rect('2', GY[0] - GY_STEPS + 1, GY_HEAD + 1, GY[0] + GY_STEPS - 1, GY_HEAD + 1, only='R')
+rect('R', 144, -80, 150, -72, only='z')      # the crumbs of grove between the cistern road and the cistern's own ring
 # the campus: placeholders for the academy's buildings, and the pylons
 # the north road's two halls, west of it either side of the road to the yard: real buildings from the kit (the objects
 # hall-1 and hall-2); the one south of the yard road is low, as the camera looks north over it onto the road
@@ -272,7 +285,52 @@ def campus_buildings(rects, road='R', piece='range-academy', prefix='campus', na
     return out
 
 
+def guards_yard():
+    """The gate guards' yard's objects: its true circle, the wall round it (open only at the steps; the way through to the
+    guardhouse's door is a shut gate), the guardhouse, the banner, the railings that make the main gate the way to it,
+    its dressing and the sim's markers. Everything on the floor stands outside CLEAR_R of the drum."""
+    gx, gy = GY; CLEAR_R = 13
+    on = lambda r, a: (gx + r * math.cos(math.radians(a)), gy + r * math.sin(math.radians(a)))   # a: 0 east, 90 south
+    c = lambda p: [round(cx(p[0]), 3), round(cy(p[1]), 3)]
+    wall_r, leg = GY_R + 0.5, GY_STEPS - 0.7
+    a0 = math.degrees(math.acos(-leg / wall_r))          # where the west leg, straight up beside the steps, meets the round
+    gate = math.degrees(math.asin(2.6 / wall_r))         # half the straight stretch the guardhouse's gate hangs in
+    arc = lambda a, b: [on(wall_r, a + (b - a) * k / n) for n in [round((b - a) / 9)] for k in range(n + 1)]
+    wall = [(gx - leg, GY_HEAD - 0.75), *arc(a0, 180 - gate), *arc(180 + gate, 540 - a0), (gx + leg, GY_HEAD - 0.75)]
+    house = (95, -74)                                    # the guardhouse's middle: 20 u long, 8 deep, its front at x 98
+    out = [
+        {'kind': 'round', 'id': 'guards-round', 'name': "the guards' yard's floor, a true circle", 'centre': c(GY), 'r': (wall_r + 0.3) / G, 'terrace': 't-guards-verge'},
+        {'kind': 'fence', 'id': 'guards-wall', 'name': "the low wall round the guards' yard, open at its steps", 'style': 'ringwall', 'h': 1.4,   # (from the sunk floor: 0.9 over the grass)
+         'pts': [c(p) for p in wall], 'gates': [{'at': c(on(wall_r * math.cos(math.radians(gate)), 180)), 'w': 1.9, 'shut': True}]},
+        {'kind': 'building', 'id': 'guards-house', 'building': 'guardhouse', 'at': c(house), 'front': 'E', 'name': "the gate guards' house, its door to their yard"},
+        {'kind': 'vignette', 'id': 'guards-banner', 'piece': 'dress.banner', 'at': c((gx - 8.8, GY_HEAD - 2.6)), 'front': 'S', 'scale': 1.7,
+         'parts': {'cloth': 'banner-cloth', 'emblem': 'star'}, 'name': "the guards' banner by their steps, seen from the main gate"},
+        # the lawns between the great hall and the yard: closed to the north and at the main gate's wall, so every way to the
+        # yard's steps but the gorge path's gate goes out of the main gate (why: code/2026-12-22-guards-yard-on-the-map)
+        {'kind': 'fence', 'id': 'guards-rail-lawn', 'name': "the railing from the start court along the courtyard's north lawn, with the gorge path's gate", 'style': 'railing',
+         'pts': [c((40, -84.2)), c((40, -80)), c((91, -80))], 'gates': [{'at': c((57, -80)), 'w': 3.4}]},
+        {'kind': 'fence', 'id': 'guards-rail-house', 'name': "the railing from the guardhouse to its yard's wall", 'style': 'railing', 'pts': [c((98, -80)), c((gx - math.sqrt((wall_r + 1.05) ** 2 - 64), -80))]},
+        {'kind': 'fence', 'id': 'guards-rail-gate', 'name': "the railing from the main gate's lodge to the yard's wall", 'style': 'railing',
+         'pts': [c((105, -54.6)), c((105, gy + math.sqrt((wall_r + 1.05) ** 2 - 11 ** 2)))]},
+        {'kind': 'marker', 'id': 'drum', 'at': c(GY), 'tag': 'landmark', 'name': "the practice drum, at the guards' yard's middle"},
+        {'kind': 'marker', 'id': 'yard-steps', 'at': c((gx, gy + GY_R)), 'name': "the foot of the steps down into the guards' yard"},
+        {'kind': 'marker', 'id': 'orderly', 'at': c(on(11, 157.5)), 'name': "the infirmary's orderly, inside the yard's wall"},
+    ]
+    def by_wall(k, piece, a, r, scale, name):   # against the wall inside, its front to the drum
+        out.append({'kind': 'vignette', 'id': f'guards-{k}', 'piece': piece, 'at': c(on(r, a)), 'front': 'N', 'turn': round((a + 270) % 360, 2), 'scale': scale, 'name': name})
+    for k, a in enumerate((205, 250, 290, 335)): by_wall(f'bench-{k}', 'dress.bench', a, 13.45, 0.75, "a bench against the guards' yard's wall")
+    for k, a in enumerate((216, 301)): by_wall(f'butt-{k}', 'dress.barrel', a, 13.45, 0.72, "a water butt by the guards' yard's wall")
+    for k, a in enumerate((219.6, 324)): by_wall(f'bucket-{k}', 'dress.buckets', a, 13.4, 0.9, "buckets by the guards' yard's wall")
+    # stand-ins, with no model of their own: a short paling against the wall for each weapon rack, crates for the straw bales
+    for k, a in enumerate((270, 350)):
+        out.append({'kind': 'fence', 'id': f'guards-rack-{k}', 'name': "a weapon rack against the guards' yard's wall (a stand-in)", 'style': 'paling', 'h': 1.1,
+                    'pts': [c(on(13.5, a - 5.5)), c(on(13.5, a + 5.5))]})
+    out.append({'kind': 'vignette', 'id': 'guards-bales', 'piece': 'dress.crates', 'at': c((93.4, -61.9)), 'front': 'S', 'turn': -14, 'name': "straw bales at the guardhouse's end (crates stand in)"})
+    return out
+
+
 objects = [
+    *guards_yard(),
     *campus_buildings(CAMPUS),
     *campus_buildings([r[:5] + r[6:] for r in RANGES], prefix='range', names=[f"an academy range {r[5]}" for r in RANGES]),
     *[{'kind': 'building', 'id': f'hall-{i}', 'building': 'academy-hall-rich' if i == 1 else 'academy-lodge', 'at': [cx(x + w_ / 2), cy(y + h_ / 2)], 'front': 'E' if i == 1 else 'N',
@@ -321,7 +379,7 @@ objects = [
     # (the planting is planting.py's s-gate-east and s-shore)
     # (on the far side: the walked line keeps to the road's south edge, and the junction's fillet widens the paving south)
     {'kind': 'fence', 'id': 'wall-gate-east', 'name': "a field wall along walk A's north side, past the cistern road", 'style': 'field',
-     'pts': [[cx(142.5), cy(-65.2)], [cx(154.0), cy(-68.6)]]},   # (clear of the junction's paving and the cistern disc)
+     'pts': [[cx(147.2), cy(-66.4)], [cx(155.6), cy(-67.7)]]},   # (on the grass between the junction's paving and the cistern's ring)
     {'kind': 'fence', 'id': 'wall-shore', 'name': "a field wall along the shore walk's east side", 'style': 'field',
      'pts': [[cx(398.5), cy(14)], [cx(399), cy(-36)]]},
     # (east of x 110: the court place's rectangle ends there and compose drops district objects inside it; the north
@@ -369,7 +427,7 @@ objects += planting.plant(grid, OX, OY, G, cx, cy, objects, {t[0]: (t[3], t[5]) 
 used = {g for row in grid for g in row}
 scene = {'schema': 1, 'name': 'district', 'G': G,
          'notes': "The opening's grey walk: the whole district on one sheet, generated by tools/opening-paper-map/greybox.py from docs/campaign/01-opening/district.md. Don't edit by hand: change the generator.",
-         'terraces': [dict({'id': i, 'glyph': g, 'name': n, 'h': h, 'mat': m, 'edge': e}, **({} if wk else {'walk': False})) for g, i, n, h, m, e, wk in TERRACES if g in used],
+         'terraces': [dict({'id': i, 'glyph': g, 'name': n, 'h': h, 'mat': m, 'edge': e}, **({} if wk else {'walk': False}), **({'tread': GY_TREAD} if i == 't-guards-steps' else {})) for g, i, n, h, m, e, wk in TERRACES if g in used],
          'corners': [''.join(r) for r in grid], 'objects': objects}
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit', 'scenes', 'district.scene.json')
 # the scene files' one layout (tools/kit/scene.py dump, the same as the map editor's), so the editor's test holds

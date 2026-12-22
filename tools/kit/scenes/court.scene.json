@@ -202,6 +202,15 @@
     {"kind": "vignette", "id": "cl-lamp-3", "piece": "dress.lamp", "at": [1.8, 57], "front": "E", "name": "a lamp on the event plaza's sea-cliff balustrade"},
     {"kind": "building", "id": "wing-e", "building": "court-wing", "at": [100.75, 40.25], "front": "S", "turn": 225, "range": {"length": 41.52}, "name": "the east wing (workshops), splaying from the forecourt at 45 degrees, its arcade on the square"},
     {"kind": "building", "id": "gate-e", "building": "court-gatehouse", "at": [113.5, 63.5], "front": "E", "name": "the east gatehouse at the east wing's south end, its arch along the road"},
+    {"kind": "setpiece", "id": "s-guardhouse-0", "piece": "setpiece.tree-cherry", "at": [114.5, 10], "front": "W", "name": "behind the guardhouse: a grove"},
+    {"kind": "setpiece", "id": "s-guardhouse-1", "piece": "setpiece.tree-bloom", "at": [113.34, 7.85], "front": "E", "name": "behind the guardhouse: a grove"},
+    {"kind": "setpiece", "id": "s-guardhouse-2", "piece": "setpiece.bush-lilac", "at": [114.32, 8.91], "front": "W", "name": "behind the guardhouse: shrubs at a grove's feet"},
+    {"kind": "setpiece", "id": "s-guardhouse-3", "piece": "setpiece.bush-yellow", "at": [115.29, 9.11], "front": "N", "name": "behind the guardhouse: shrubs at a grove's feet"},
+    {"kind": "setpiece", "id": "s-guardhouse-4", "piece": "setpiece.bush-lilac", "at": [114.39, 7.57], "front": "S", "name": "behind the guardhouse: shrubs at a grove's feet"},
+    {"kind": "setpiece", "id": "s-guardhouse-5", "piece": "setpiece.tree-bloom", "at": [114.5, 5.5], "front": "W", "name": "behind the guardhouse: a grove"},
+    {"kind": "setpiece", "id": "s-guardhouse-6", "piece": "setpiece.tree-birch", "at": [113.57, 3.26], "front": "E", "name": "behind the guardhouse: a grove"},
+    {"kind": "setpiece", "id": "s-guardhouse-7", "piece": "setpiece.bush-yellow", "at": [113.72, 6.36], "front": "S", "name": "behind the guardhouse: shrubs at a grove's feet"},
+    {"kind": "setpiece", "id": "s-guardhouse-8", "piece": "setpiece.bush-yellow", "at": [113.59, 4.29], "front": "W", "name": "behind the guardhouse: shrubs at a grove's feet"},
     {"kind": "setpiece", "id": "s-court-0", "piece": "setpiece.meadow-flowers", "at": [115.02, 13.04], "front": "W", "name": "the courtyard's north lawn: shrubs along the rim"},
     {"kind": "setpiece", "id": "s-court-1", "piece": "setpiece.meadow-flowers", "at": [115.64, 13.08], "front": "S", "name": "the courtyard's north lawn: shrubs along the rim"},
     {"kind": "setpiece", "id": "s-court-2", "piece": "setpiece.bush-pink", "at": [55.42, 11.66], "front": "W", "name": "the courtyard's north lawn: shrubs along the rim"},
@@ -247,9 +256,10 @@
     {"kind": "setpiece", "id": "s-court-52", "piece": "setpiece.meadow-flowers", "at": [56.04, 12.8], "front": "N", "name": "the courtyard's north lawn: flowers on the lawn"},
     {"kind": "setpiece", "id": "s-court-53", "piece": "setpiece.bush-pink", "at": [56.71, 12.34], "front": "W", "name": "the courtyard's north lawn: flowers on the lawn"},
     {"kind": "setpiece", "id": "s-court-54", "piece": "setpiece.lavender", "at": [56.11, 11.85], "front": "W", "name": "the courtyard's north lawn: flowers on the lawn"},
-    {"kind": "setpiece", "id": "s-court-55", "piece": "setpiece.bush-pink", "at": [119.26, 8.47], "front": "S", "name": "the courtyard's north lawn: flowers on the lawn"},
-    {"kind": "setpiece", "id": "s-court-56", "piece": "setpiece.bush-pink", "at": [118.41, 7.96], "front": "S", "name": "the courtyard's north lawn: flowers on the lawn"},
-    {"kind": "setpiece", "id": "s-court-57", "piece": "setpiece.bush-pink", "at": [110.39, 19.34], "front": "S", "name": "the courtyard's north lawn: flowers on the lawn"},
-    {"kind": "setpiece", "id": "s-court-58", "piece": "setpiece.bush-white", "at": [109.69, 19.16], "front": "W", "name": "the courtyard's north lawn: flowers on the lawn"}
+    {"kind": "setpiece", "id": "s-court-56", "piece": "setpiece.meadow-flowers", "at": [52.67, 20.47], "front": "N", "name": "the courtyard's north lawn: flowers on the lawn"},
+    {"kind": "setpiece", "id": "s-court-57", "piece": "setpiece.lavender", "at": [52.85, 19.94], "front": "E", "name": "the courtyard's north lawn: flowers on the lawn"},
+    {"kind": "setpiece", "id": "s-court-58", "piece": "setpiece.lavender", "at": [52.09, 20.66], "front": "W", "name": "the courtyard's north lawn: flowers on the lawn"},
+    {"kind": "setpiece", "id": "s-court-59", "piece": "setpiece.bush-pink", "at": [43.62, 12.8], "front": "N", "name": "the courtyard's north lawn: flowers on the lawn"},
+    {"kind": "setpiece", "id": "s-court-60", "piece": "setpiece.bush-pink", "at": [43.46, 13.37], "front": "N", "name": "the courtyard's north lawn: flowers on the lawn"}
   ]
 }

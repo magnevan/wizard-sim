@@ -320,6 +320,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Content pipeline
 
 - 2026-12-22 · [Road glyphs are laid as paving stones, from shapes in code](code/2026-12-22-roundels.md)
+- 2026-12-22 · [A carved band is one more thing a retaining wall can wear, a panel to each bay](code/2026-12-22-spell-frieze.md)
 - 2026-12-22 · [Carved portals are built by the wall code to fit their bay, with all their carving in one picture](code/2026-12-22-sun-portal.md)
 - 2026-12-21 · [A bridge floored in grass is a compile warning](code/2026-12-21-no-grass-bridges.md)
 - 2026-12-18 · [An arcade's front is dressed by rule, from the buildings' own arcade geometry](code/2026-12-18-arcade-dressing.md)

@@ -11,4 +11,4 @@ topic: Visuals and deaths
 
 **Rejected.** The band as sun, moon and stars. The band as the nine rune signs, three to a panel: offered, not picked.
 
-**Record.** How the door is built: [code record](../code/2026-12-22-sun-portal.md). Prompts: `tools/concept-gen/prompts/2026-12-22-sun-portal/`.
+**Record.** How they are built: [the door](../code/2026-12-22-sun-portal.md), [the band](../code/2026-12-22-spell-frieze.md). Prompts: `tools/concept-gen/prompts/2026-12-22-sun-portal/` and `2026-12-22-spell-frieze/`.

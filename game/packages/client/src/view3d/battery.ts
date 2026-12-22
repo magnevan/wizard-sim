@@ -76,7 +76,7 @@ export class BatteryView {
     // a room entered before its art loaded is built with stand-ins, and again once the models arrive
     // (and one entered from another scene's room, while that scene still stands, again on its own)
     if (siteOf(w.def) !== this.site || kit.loadedAt !== this.builtOn || (!this.site.lotus && madeModels() !== this.made)) this.build(w, ground, kit);
-    if (this.world !== w) { this.world = w; this.feedLevel = -1; }
+    if (this.world !== w) { this.world = w; this.feedLevel = -1; this.called = -PULSE_TICKS; }
     this.show(true);
     // the shield's channel and pylons wake with the glass: the battery's own till the breach, then all of them as it comes back past each
     const back = glassFront(w), whole = w.battery.wellT[2] === 0 && w.walls.type[0] === WALL.barrier && w.walls.owner[0] === TERRAIN;
@@ -121,7 +121,7 @@ export class BatteryView {
   }
 
   /** The crystal pulses from tick `tick` (EV.wellCall). */
-  pulse(tick: number): void { if (tick - this.called >= PULSE_TICKS) this.called = tick; }
+  pulse(tick: number): void { if (tick < this.called || tick - this.called >= PULSE_TICKS) this.called = tick; }
 
   private show(on: boolean): void { this.group.visible = on; if (this.line) this.line.fires.visible = on; }
 

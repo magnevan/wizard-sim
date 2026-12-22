@@ -12,7 +12,7 @@ import { ARCH, KIND, MAX_PORTALS, MAX_SEATS, PHASE_ENC, YTAG, drillBody, type Wo
 import { TEAMS } from './art/px';
 
 const hex = (css: string): number => parseInt(css.slice(1), 16);
-const GOAL = 0xffd860, ENEMY = 0xff5a46, ENEMY_HOT = 0xffc0a0, PORTAL = 0xc77dff, PORTAL_HOT = 0xf0d8ff, EDGE = 0x120e1a;
+const ENEMY = 0xff5a46, ENEMY_HOT = 0xffc0a0, PORTAL = 0xc77dff, PORTAL_HOT = 0xf0d8ff, EDGE = 0x120e1a;
 /** Inset from the edge of the play area, HUD px. */
 const INSET = 6;
 /** Marks closer than this along the edge merge, HUD px. */
@@ -93,19 +93,6 @@ export class EdgeMarksCore {
       if (!m) continue;
       this.portal(m[0], m[1], m[2], m[3], hot ? PORTAL_HOT : PORTAL);
     }
-  }
-
-  /**
-   * The way to what the party has to reach: a gold arrow at the view's edge towards sim point \`at\`, or, in view, one
-   * bobbing down over \`top\` (HUD px). After \`draw\`, whose sink it uses.
-   */
-  goal(cam: EdgeCamera, at: readonly [number, number], top: { x: number; y: number }, ct: number): void {
-    const k = cam.base, r = cam.playRect(), p = cam.viewToScreen(at[0], at[1]), hx = p.x / k, hy = p.y / k;
-    const X0 = r.x0 / k + INSET, Y0 = r.y0 / k + INSET, X1 = r.x1 / k - INSET, Y1 = r.y1 / k - INSET;
-    if (top.x >= X0 && top.x <= X1 && top.y >= Y0 && top.y <= Y1) { this.arrow(Math.round(top.x), Math.round(top.y - 3 - 2 * Math.abs(Math.sin(ct * 4))), 0, 1, 5, GOAL); return; }
-    const mx = (X0 + X1) / 2, my = (Y0 + Y1) / 2, dx = hx - mx, dy = hy - my, l = Math.hypot(dx, dy) || 1;
-    const t = Math.min(dx ? ((dx > 0 ? X1 : X0) - mx) / dx : Infinity, dy ? ((dy > 0 ? Y1 : Y0) - my) / dy : Infinity);
-    this.arrow(Math.round(mx + dx * t), Math.round(my + dy * t), dx / l, dy / l, 5, GOAL);
   }
 
   /** A pixel arrow pointing (ux, uy), tip ahead of (x, y), with a rim (dark, unless given). */

@@ -470,10 +470,15 @@ export class View3D implements GameView {
     prof.begin('spells'); this.spells.afterStep(w); prof.end();
     prof.begin('hud'); this.hud.afterStep(w); prof.end();
     prof.begin('sound'); this.sound?.afterStep(w, this.isLocal); prof.end();
-    for (const e of w.events) if (e.ev === EV.wellCall) this.batteryView.pulse(w.clock[0]);
+    this.wellCalls(w);
   }
 
-  replayStep(w: World): void { this.spells.replayStep(w); this.sound?.replayStep(w, this.localSeat); }
+  replayStep(w: World): void { this.wellCalls(w); this.spells.replayStep(w); this.sound?.replayStep(w, this.localSeat); }
+
+  /** A friend's late press is only ever seen in a re-run step, so both paths look for it. */
+  private wellCalls(w: World): void {
+    for (const e of w.events) if (e.ev === EV.wellCall) this.batteryView.pulse(w.clock[0]);
+  }
 
   notePreRewind(w: World): void { this.preX.set(w.bodies.x); this.preY.set(w.bodies.y); }
   notePostRewind(w: World, localSeat: number): void {

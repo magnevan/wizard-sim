@@ -35,6 +35,9 @@ export const DOWNED: BatteryPrompt = { head: 'Down! A friend can get you up', ke
 export const ALL_DOWN: BatteryPrompt = { head: 'Down! Get up and try again', keys: [] };
 export const FRIEND_DOWN: BatteryPrompt = { head: 'Friend down! Stand by them', keys: [] };
 
+/** Near the well once the fight is over, but short of reach: no key, since it wouldn't work from there. */
+export const APPROACH: BatteryPrompt = { head: 'Go to the crystal', keys: [] };
+
 /**
  * For every seat once the well has run dry, by step (beats 6 and 7, and the repair). The infusion's head is approved
  * wording (r2-battery-transition). The repair's names the crystal you see.

@@ -5,7 +5,7 @@ topic: Netcode
 ---
 # A wrong guess about a friend's wizard is a glide on screen, never a jump
 
-**Context.** The user saw a wizard teleport in a two-window test. `game/scripts/net-smooth.mjs` plays such a match and notes where each wizard is drawn every frame. With quick pages, 100 ms of lag or a hidden page it was smooth. When one page froze (a shader compile, a busy machine) its wizard jumped 5 u on the other's screen after 0.7 s and 8 u after 1.5 s. At 10 frames a second it hopped up to 1 u at each turn. Your own wizard could also snap 0.4 u, or run up to 8 ticks past the world and back while the match waited for the frozen page. The pixel game had the same rules; it is the 3D game's longer frames that show them.
+**Context.** The user saw a wizard teleport in a two-window test. `game/scripts/net-smooth.mjs` plays such a match and notes where each wizard is drawn every frame. With quick pages, 100 ms of lag or a hidden page it was smooth. When one page froze (a shader compile, a busy machine) its wizard jumped 5 u on the other's screen after 0.7 s and 8 u after 1.5 s. At 10 frames a second it hopped up to 1 u at each turn. Your own wizard could also snap 0.4 u, or run up to 8 ticks past the world and back while the match waited for the frozen page. The pixel game had the same rules, so the 3D port didn't bring this in. What froze in the user's test isn't known: two small drawn windows on their laptop held 40 frames a second with no jump, before the fix as well as after.
 
 **Decision.**
 - **A friend we stop hearing from is guessed to walk on for 0.25 s, then to stand** (`WALK_ON`, `packages/net/src/rollback.ts`). It used to walk on for up to a second, all of it to be taken back.

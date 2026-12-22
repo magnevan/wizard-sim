@@ -39,6 +39,8 @@ npm run fx-sheet -- "fire,fire,fire,fire,fire/place" --t 0.1,1.5,4   # a 3D effe
                        # several jobs, --off floor.gas, --clip 3 for an mp4 and its frame sheet, --tiles; scripts/fx-sheet.mjs's head)
 npm run fx-serve       # keep its lab server up (port 5199, HMR off), so each fx-sheet run takes seconds
 npm run probe -- tools/example.probe.ts   # a quick sim probe with console.log shown (any *.probe.ts; vitest.probe.config.ts)
+npm run check:tune     # the Tune panel in headless Chrome, with stills (-- --draw for the game behind it, slower)
+npm run probe -- tools/tune-reach.probe.ts   # after changing which spells a config number touches: what the Tune panel's reach notes leave out (SHARD=0/4 to 3/4 side by side: about 80 s)
 npm run edit-replace -- edits.json        # exact old -> new edits from a JSON list, all or none (scripts/edit-replace.mjs)
 npm run move-decls -- a.ts b.ts X,Y       # move top-level declarations between modules, fixing every import (scripts/move-decls.mjs)
 npm run fps:lab -- 10  # a lab page's frame rate on the real GPU, headed Chrome (--page, --query); the page must animate and walk on WASD

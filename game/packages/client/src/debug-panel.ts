@@ -31,7 +31,7 @@ export function panelSection(label: string, open: boolean, parent: HTMLElement):
 const open: DebugPanel[] = [];
 
 function layoutBar(): void {
-  const right = open.find((p) => p.side === 'right');
+  const right = open.find((p) => p.side === 'right' && !p.wide);
   setBarRight(right?.rootEl ? `${right.rootEl.offsetWidth + 8}px` : '');
 }
 addEventListener('resize', layoutBar);
@@ -41,6 +41,8 @@ export abstract class DebugPanel {
   protected root: HTMLDivElement | null = null;
   protected titleEl: HTMLElement | null = null;
   readonly side: 'left' | 'right';
+  /** Covers the screen rather than one edge (the Tune panel's full size). */
+  wide = false;
   private key: string;
   private label: string;
 
@@ -67,11 +69,16 @@ export abstract class DebugPanel {
       this.onOpen();
     } else (document.activeElement as HTMLElement | null)?.blur?.();
     layoutBar();
+    this.onToggled();
   }
+
+  /** The panel changed size while open: move the button row to suit. */
+  protected relayout(): void { layoutBar(); }
 
   /** Fills the panel the first time it opens. */
   protected abstract fill(root: HTMLDivElement): void;
   protected onOpen(): void { /* refresh what the panel shows */ }
+  protected onToggled(): void { /* opened or shut */ }
 
   private build(): void {
     const root = this.root = h('div', `tune ${this.side}`);

@@ -157,7 +157,7 @@ async function boot(): Promise<void> {
   const pads = new PadSeats();
   const keyboard = new KeyboardMouse(view.canvas, view.camera);
   let recorder = new ReplayRecorder(7, MAX_SEATS);
-  const tune = new TuneSlot(optOn('tune'));
+  const tune = new TuneSlot(world, () => (net?.state === 'playing' ? net.seat : 0), () => { keyboard.release(); pads.resync(); }, optOn('tune'));
   const tools = new ToolsSlot(world, view.camera, view.canvas, optOn('tools'));
   tools.addSection('Weather', weatherControls);   // wind and cloud knobs (world/weather.ts), to see they're there
   const stats = new StatsSlot(world, optOn('stats'));
@@ -219,7 +219,7 @@ async function boot(): Promise<void> {
       const s = net!.session!;
       view.setLocalSeat(net!.seat);
       s.hooks = {
-        before: (w) => { grantRunes(); net!.beforeTick(w.clock[0]); view.beforeStep(w); }, after: (w) => { if (!s.replaying) { view.afterStep(w); help?.afterStep(w); stats.afterStep(); tools.afterStep(); saves.update(w.mode.reached?.(w), partyOf(w)); checkLeave(); } else view.replayStep(w); },
+        before: (w) => { grantRunes(); net!.beforeTick(w.clock[0]); view.beforeStep(w); }, after: (w) => { if (!s.replaying) { view.afterStep(w); help?.afterStep(w); stats.afterStep(); tune.afterStep(); tools.afterStep(); saves.update(w.mode.reached?.(w), partyOf(w)); checkLeave(); } else view.replayStep(w); },
         preRewind: (w) => view.notePreRewind(w), postRewind: (w) => view.notePostRewind(w, net!.seat),
       };
     });
@@ -385,6 +385,7 @@ async function boot(): Promise<void> {
     prof.begin('panels');
     help?.afterStep(world);
     stats.afterStep();
+    tune.afterStep();
     tools.afterStep();
     if (!headless) saves.update(world.mode.reached?.(world), partyOf(world));
     prof.end();
@@ -434,7 +435,7 @@ async function boot(): Promise<void> {
     if (headless) { /* a shot: everyone stands still */ }
     else if (net?.state === 'playing') netSteps(now);
     else if (busy) { /* the room is still loading: offline, the world waits for it (online it can't) */ }
-    else if (report?.open || menu!.pausing || (mapView?.open && !onlinePlay())) { /* the world stands still */ }
+    else if (report?.open || menu!.pausing || ((mapView?.open || tune.covering) && !onlinePlay())) { /* the world stands still */ }
     else if (tools.paused) for (let n = tools.takeSteps(); n > 0; n--) runStep();
     else {
       acc = Math.min(acc + ((now - last) / 1000) * tools.timeScale, 8 * DT);
@@ -444,6 +445,7 @@ async function boot(): Promise<void> {
     last = now;
     prof.begin('panels');
     stats.frame(now);
+    tune.frame(now);
     inspect.frame();
     prof.end();
     try {

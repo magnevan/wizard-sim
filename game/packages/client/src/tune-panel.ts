@@ -1,48 +1,108 @@
 /**
  * The tuning panel (F2, or the Tune button): play, nudge a number, feel it, keep it.
  *
- * Every tunable in the sim, with the knobs that matter most pinned at the top, a search box, and
- * export / import. Writes go straight into the sim's config tables through tunables() and take
- * effect on the next tick; they persist in localStorage. The cheats live in the Tools panel
- * (tools-panel.ts, F3) and the meters in the Stats panel (stats-panel.ts, F4); the shell they share
- * is debug-panel.ts.
+ * Two sizes. Full covers the screen like the Esc menu and, offline, pauses the game: it is for finding and understanding
+ * a knob. Side is a strip on the right with the game running beside it: it is for turning one while you play.
+ * It opens on Now: the knobs of the spells you cast lately, what you hold and the enemies around you (tune/now.ts).
+ * Every knob says what it does (tune/notes.ts) and what else changes with it, its reach (tune/reach.ts).
+ *
+ * Writes go straight into the sim's config tables through tunables() and take effect on the next tick; they persist in
+ * localStorage. The cheats live in the Tools panel (tools-panel.ts, F3) and the meters in the Stats panel
+ * (stats-panel.ts, F4); the shell they share is debug-panel.ts.
  *
  * "URL options" lists every ?key=value the page reads (dev-options.ts), as controls that rewrite the
  * address in place: the panel and the URL are two ways to set the same thing.
+ * why: code/2026-12-22-tune-panel-reach
  */
-import { ARCHETYPES, findTunable, overrides, tunables, tuningHash, hex, type Tunable } from '@wizard-sim/sim';
-import { DebugPanel, h, panelSection } from './debug-panel';
+import { findTunable, overrides, tunables, tuningHash, hex, type Tunable, type World } from '@wizard-sim/sim';
+import { DebugPanel, h } from './debug-panel';
 import type { PanelButton } from './panel-bar';
-import { exportText, parseOverrides, replaceTuning, saveTuning } from './tune-io';
+import type { TuneContext } from './tune-context';
+import { exportText, parseOverrides, replaceTuning, saveTuning, storage } from './tune-io';
 import { OPTIONS, changedSinceBoot, onOption, opt, optOn, setOpt, type DevOption, type OptionGroup, type OptionKey } from './dev-options';
+import { noteOf, type Note } from './tune/notes';
+import { GUARD_NAMES, NOT_IN_USE, WEAPON_NAMES, blast, countOf, idle, reaches, type Blast, type Subject, type Uses } from './tune/reach';
+import { liveSubjects, usesOf, type Live } from './tune/now';
 
-/** The knobs that change how the game feels most, pinned at the top. */
-const FEEL: [string, string][] = [
-  ['runes.regen', 'Rune regen /s'], ['rhythm.windup', 'Wind-up s'], ['rhythm.windupPerRune', 'Wind-up per rune'], ['rhythm.recovery', 'Recovery s'],
-  ['combat.channelRate', 'Channel rate'], ['body.walkSpeed', 'Walk speed'], ['body.castWalk', 'Walk while casting'], ['waves.lull', 'Wave lull s'],
-];
+/** What the panel needs from the running game. */
+export interface TuneHost { world: World; seat(): number; context: TuneContext; onToggle(): void }
 
-interface Row { t: Tunable; el: HTMLElement; range: HTMLInputElement; num: HTMLInputElement; dot: HTMLButtonElement }
-interface Section { group: string; det: HTMLDetailsElement; count: HTMLElement; rows: Row[]; wasOpen: boolean }
+/** Starred until the player changes the stars: the knobs that change how the game feels most. */
+const STARRED = ['runes.regen', 'rhythm.windup', 'rhythm.windupPerRune', 'rhythm.recovery', 'combat.channelRate', 'body.walkSpeed', 'body.castWalk'];
+const STARS_KEY = 'wizardSim.tuneStars', SIZE_KEY = 'wizardSim.tuneSide';
+
+/** One knob, with everything the panel says about it. */
+interface Knob { t: Tunable; note: Note; blast: Blast; owner: string; name: string }
+interface Row { k: Knob; el: HTMLElement; range: HTMLInputElement; num: HTMLInputElement; was: HTMLButtonElement }
 /** One URL option's row. */
 interface OptRow { o: DevOption; el: HTMLElement; render(): void }
 
+/** The pages that aren't a group of knobs. */
+const NOW = 'Now', STARS = 'Starred', CHANGED = 'Changed', URLS = 'URL options', SHARE = 'Save & share';
+/** Rows a Now section shows before "Show all", and matches a search shows. */
+const FIRST = 6, FOUND = 80;
+const WHEN = { now: '', spawn: 'From the next one to spawn', room: 'From the next room load' } as const;
+const SIZE_WORD = { one: 'Narrow', some: 'Medium', wide: 'Wide' } as const;
+
 const decimals = (step: number): number => (step >= 1 ? 0 : Math.max(0, Math.ceil(-Math.log10(step) - 1e-9)));
 const fmt = (v: number): string => String(Number(v.toFixed(6)));
+/** 'streamArcSpread' -> 'Stream arc spread'. */
+const words = (id: string): string => {
+  const s = id.replace(/([a-z])([A-Z0-9])/g, '$1 $2').toLowerCase().replace(/\bhp\b/g, 'HP').replace(/\bdmg\b/g, 'damage').replace(/\bexp\b/g, 'exponent');
+  return s[0].toUpperCase() + s.slice(1);
+};
+/** Tables whose keys need the table's name to read alone: 'dispel.perRune' -> 'Dispel per rune'. */
+const NAMED = new Set(['campaign', 'dispel', 'opening', 'siphon', 'charge']);
+
+/** A knob's name and, where it is one thing's own (an enemy, a weapon, a guard), whose: 'Flame sword', 'Blow reach'. */
+function nameOf(t: Tunable): { owner: string; name: string } {
+  const [table, ...rest] = t.id.split('.'), last = rest[rest.length - 1];
+  if (table === 'enemy') return { owner: t.group.replace('Enemy: ', ''), name: words(rest.slice(1).join(' ')) };
+  if (table === 'arms' && rest.length === 2) return { owner: (rest[0] === 'hp' ? GUARD_NAMES : WEAPON_NAMES)[last] ?? '', name: words(rest[0]) };
+  if (table === 'damage') return { owner: '', name: words(`${last} damage`) };
+  if (table === 'runes' && rest[0] === 'max') return { owner: '', name: words(`${last} runes`) };
+  if (t.id === 'runes.regen') return { owner: '', name: 'Rune regen' };
+  if (table === 'disrupt') return { owner: '', name: words(`disruption ${last}`) };
+  if (table === 'structures' && rest[0] === 'reach') return { owner: '', name: words(`${last} device reach`) };
+  if (table === 'surface' && /^(water|ice|fire)$/.test(last)) return { owner: '', name: words(`${last} floor life`) };
+  return { owner: '', name: words((NAMED.has(table) ? `${table} ` : '') + rest.join(' ')) };
+}
+
+function knobs(): Knob[] {
+  return tunables().map((t) => {
+    const note = noteOf(t.id) ?? { text: '', reach: '', when: 'now' as const };
+    return { t, note, blast: blast(note.reach), ...nameOf(t) };
+  });
+}
 
 export class TunePanel extends DebugPanel {
   private tuned = tuningHash() !== 0;
-  private rows = new Map<string, Row[]>();
-  private sections: Section[] = [];
-  private el: Record<'hash' | 'export' | 'import' | 'msg', HTMLElement> | null = null;
-  private opts: { det: HTMLDetailsElement; count: HTMLElement; reload: HTMLElement; rows: OptRow[]; heads: Map<OptionGroup, HTMLElement>; wasOpen: boolean } | null = null;
+  private all: Knob[] = [];
+  private rows: Row[] = [];
+  private view: string = NOW;
+  private query = '';
+  private stars = loadStars();
+  private live: Live[] = [];
+  private shown = '';
+  private nextLook = 0;
+  /** Now sections opened with "Show all", by name. */
+  private expanded = new Set<string>();
+  private uses: Uses | null = null;
+  private el: Record<'hash' | 'size' | 'rail' | 'main' | 'msg' | 'state', HTMLElement> & { search: HTMLInputElement } | null = null;
+  private exp: HTMLTextAreaElement | null = null;
+  private opts: { reload: HTMLElement; rows: OptRow[] } | null = null;
 
-  constructor(button: PanelButton) {
+  constructor(button: PanelButton, private host: TuneHost) {
     super(button);
+    this.wide = !sideSaved();
+    for (const o of OPTIONS as readonly DevOption[]) onOption(o.key as OptionKey, () => this.renderOptions()); // set from elsewhere too (the Esc menu, F6): show it
   }
 
   /** For the Stats panel's flags. */
   flags(): string { return this.tuned ? '  tuned' : ''; }
+
+  /** Is it open over the whole screen? Offline the game stands still meanwhile, and gets no keys or clicks. */
+  get covering(): boolean { return this.isOpen && this.wide; }
 
   /**
    * Online play (netplay.ts): tuning goes through the match, so every peer changes it on the same
@@ -63,7 +123,7 @@ export class TunePanel extends DebugPanel {
   private say(text: string): void { if (this.el) this.el.msg.textContent = text; }
 
   /** The match changed the tuning (the host's): show it, without saving it as this page's own. */
-  refresh(): void { this.changed(undefined, false); }
+  refresh(): void { this.changed(false); }
 
   private setValue(t: Tunable, v: number): void {
     if (!Number.isFinite(v)) return;
@@ -74,146 +134,316 @@ export class TunePanel extends DebugPanel {
       return;
     }
     t.set(v);
-    this.changed([t.id]);
+    this.changed();
   }
 
-  /** After any tuning write: refresh those rows (or all), save, and update the hash and export. */
-  private changed(ids?: string[], save = true): void {
-    if (ids) for (const id of ids) for (const r of this.rows.get(id) ?? []) this.renderRow(r);
-    else for (const rs of this.rows.values()) for (const r of rs) this.renderRow(r);
+  /** After any tuning write: refresh the rows on show, save, and update the hash, the counts and the export. */
+  private changed(save = true): void {
+    for (const r of this.rows) this.renderRow(r);
     if (save && !this.online) saveTuning();
     const hash = tuningHash();
     this.tuned = hash !== 0;
     if (!this.el) return;
     this.el.hash.textContent = this.tuned ? `tuning ${hex(hash)}` : 'defaults';
     this.el.hash.classList.toggle('on', this.tuned);
-    (this.el.export as HTMLTextAreaElement).value = exportText();
-    for (const s of this.sections) {
-      const n = s.rows.filter((r) => r.t.get() !== r.t.def).length;
-      s.count.textContent = n ? `${n} changed` : '';
-    }
+    if (this.exp) this.exp.value = exportText();
+    this.renderRail();
   }
 
-  protected override onOpen(): void { this.changed(); this.renderOptions(); }
+  protected override onOpen(): void {
+    this.sizeUp();
+    if (this.view === NOW && !this.query) this.look();
+    this.show();
+    this.changed();
+  }
+  protected override onToggled(): void { this.host.onToggle(); }
+
+  /** Once a drawn frame: in the side view the Now page follows the fight, unless you are using it. */
+  frame(now: number): void {
+    if (!this.isOpen || now < this.nextLook) return;
+    this.nextLook = now + 1500;
+    if (this.wide || this.view !== NOW || this.query || !this.root || this.root.matches(':hover') || this.root.contains(document.activeElement)) return;
+    this.look();
+    if (this.signature() !== this.shown) this.show();
+  }
+
+  /** Esc and clicks beside the panel, while it covers the game (lazy-panels.ts catches them). */
+  escape(): void {
+    const field = document.activeElement;
+    if (field instanceof HTMLInputElement && this.root?.contains(field) && field === this.el?.search && field.value) { field.value = ''; this.search(''); return; }
+    this.toggle();
+  }
 
   // ---- building ----
 
   protected fill(root: HTMLDivElement): void {
-    const hash = h('span', 'tune-hash');
-    this.titleEl!.appendChild(hash);
-    // shown at the top, where an online refusal is seen
-    const msg = h('div', 'tune-msg');
-    root.appendChild(msg);
-    const exp = h('textarea', 'tune-io'); exp.readOnly = true; exp.rows = 4;
-    const imp = h('textarea', 'tune-io'); imp.rows = 3; imp.placeholder = 'Paste a tuning: {"runes.regen": 0.5}';
-    this.el = { hash, export: exp, import: imp, msg };
+    root.classList.add('tune-panel');
+    injectTuneStyle();
+    this.all = knobs();
+    const hash = h('span', 'tune-hash'), state = h('span', 'tune-state');
+    this.titleEl!.append(hash, state);
+    const search = h('input', 'tune-find'); search.type = 'search'; search.placeholder = 'Search: a spell, an enemy, a word (press /)';
+    search.addEventListener('input', () => this.search(search.value));
+    const size = h('button', 'tune-size');
+    size.addEventListener('click', () => { this.wide = !this.wide; saveSide(!this.wide); this.sizeUp(); this.relayout(); this.host.onToggle(); });
+    this.titleEl!.after(search, size);
+    const rail = h('div', 'tune-rail'), main = h('div', 'tune-main'), msg = h('div', 'tune-msg');
+    const right = h('div', 'tune-right'); right.append(msg, main);
+    const cols = h('div', 'tune-cols'); cols.append(rail, right);
+    root.appendChild(cols);
+    this.el = { hash, size, rail, main, msg, state, search };
+  }
 
-    // Feel: the few knobs that matter most, pinned
-    const feelIds = [...FEEL, ...ARCHETYPES.filter((a) => a.id !== 'none').map((a): [string, string] => [`enemy.${a.id}.speed`, `${a.name} speed`])];
-    const feel = this.section('Feel', true, root);
-    for (const [id, text] of feelIds) { const t = findTunable(id); if (t) feel.rows.push(this.row(t, feel.det, text, false)); }
-    this.sections.push(feel);
+  focusSearch(): void { this.el?.search.focus(); }
 
-    // Save & share
-    const share = panelSection('Save & share', false, root);
-    const copy = h('button', '', 'Copy');
-    copy.addEventListener('click', () => {
-      const done = () => { msg.textContent = 'Copied.'; };
-      const fallback = () => { exp.focus(); exp.select(); msg.textContent = 'Selected: press Ctrl+C.'; };
-      try { void navigator.clipboard.writeText(exp.value).then(done, fallback); } catch { fallback(); }
-    });
-    const apply = h('button', '', 'Apply');
-    apply.addEventListener('click', () => {
-      const p = parseOverrides(imp.value);
-      if (!p.ok) { msg.textContent = p.error; return; }
-      const unknown = Object.keys(p.map).filter((id) => !findTunable(id));
-      if (!this.write(p.map)) return;
-      if (!this.online) msg.textContent = `Applied ${Object.keys(p.map).length - unknown.length} values.` + (unknown.length ? ` Unknown: ${unknown.join(', ')}` : '');
-    });
-    const resetAll = h('button', 'warn', 'Reset all');
-    resetAll.addEventListener('click', () => { if (this.write({}) && !this.online) msg.textContent = 'Back to the defaults.'; });
-    share.append(h('div', 'tune-k', 'Export (what differs from the defaults)'), exp, copy,
-      h('div', 'tune-k', 'Import (replaces the current tuning)'), imp, apply, resetAll);
+  private sizeUp(): void {
+    if (!this.el || !this.root) return;
+    this.root.classList.toggle('wide', this.wide);
+    this.el.size.textContent = this.wide ? 'Play beside it ⇥' : 'Full size ⤢';
+    this.el.size.title = this.wide ? 'Shrink to the right edge and let the game run' : 'Cover the screen, with room for everything; the game pauses';
+    this.el.state.textContent = !this.wide ? '' : this.online ? 'the game keeps running online' : 'paused';
+  }
 
-    this.optionsSection(root);
+  private search(q: string): void { this.query = q.trim().toLowerCase(); this.show(); }
 
-    // every tunable, by group, with a search box (it finds URL options too)
-    const search = h('input', 'tune-search'); search.type = 'search'; search.placeholder = 'Search tunables (id or label)';
-    search.addEventListener('input', () => this.filter(search.value));
-    root.appendChild(search);
-    const byGroup = new Map<string, Section>();
-    for (const t of tunables()) {
-      let s = byGroup.get(t.group);
-      if (!s) { s = this.section(t.group, false, root); byGroup.set(t.group, s); this.sections.push(s); }
-      s.rows.push(this.row(t, s.det, t.label, true));
+  private go(view: string): void {
+    this.view = view; this.query = ''; this.el!.search.value = '';
+    if (view === NOW) this.look();
+    this.show();
+    this.el!.main.scrollTop = 0; this.root!.scrollTop = 0;
+  }
+
+  private look(): void { this.live = liveSubjects(this.host.context, this.host.world, this.host.seat()); }
+  /** What Now is showing, but for the "12 s ago"s. */
+  private signature(): string { return this.live.map((l) => l.subject.name).join('|'); }
+
+  private renderRail(): void {
+    const rail = this.el!.rail, count = new Map<string, number>();
+    let changed = 0;
+    for (const k of this.all) if (k.t.get() !== k.t.def) { changed++; count.set(k.t.group, (count.get(k.t.group) ?? 0) + 1); }
+    rail.textContent = '';
+    const tab = (name: string, n: string, group: boolean): void => {
+      const b = h('button', `tune-tabb${group ? ' grp' : ''}${!this.query && this.view === name ? ' on' : ''}`, name);
+      if (n) b.appendChild(h('span', 'tune-count', n));
+      b.addEventListener('click', () => this.go(name));
+      rail.appendChild(b);
+    };
+    tab(NOW, '', false); tab(STARS, '', false); tab(CHANGED, changed ? String(changed) : '', false);
+    let foes = false;
+    rail.appendChild(h('div', 'tune-k grp', 'Every knob'));
+    for (const g of new Set(this.all.map((k) => k.t.group))) {
+      if (g.startsWith('Enemy: ')) { if (!foes) { foes = true; const n = [...count].reduce((s, [x, c]) => s + (x.startsWith('Enemy: ') ? c : 0), 0); tab('Enemies', n ? `${n} changed` : '', true); } continue; }
+      const n = count.get(g); tab(g, n ? `${n} changed` : '', true);
+    }
+    rail.appendChild(h('div', 'tune-k grp', 'This page'));
+    tab(URLS, '', true); tab(SHARE, '', true);
+  }
+
+  /** Draws the page (or the search) from nothing. */
+  private show(): void {
+    if (!this.el) return;
+    const main = this.el.main;
+    main.textContent = '';
+    this.rows = []; this.opts = null; this.exp = null;
+    this.uses = usesOf(this.host.world, this.host.seat());
+    this.say('');
+    if (this.query) this.showSearch(main);
+    else if (this.view === NOW) this.showNow(main);
+    else if (this.view === STARS) this.section(main, 'Starred', 'The knobs you come back to. Star or unstar any knob with ☆.', this.all.filter((k) => this.stars.has(k.t.id)));
+    else if (this.view === CHANGED) this.showChanged(main);
+    else if (this.view === URLS) this.optionsPage(main, '');
+    else if (this.view === SHARE) this.sharePage(main);
+    else if (this.view === 'Enemies') { for (const g of new Set(this.all.map((k) => k.t.group))) if (g.startsWith('Enemy: ')) this.section(main, g.slice(7), '', this.all.filter((k) => k.t.group === g)); }
+    else this.showGroup(main, this.view);
+    this.renderRail();
+  }
+
+  private showNow(main: HTMLElement): void {
+    this.shown = this.signature();
+    if (!this.live.length) {
+      main.appendChild(h('div', 'tune-lead', 'Nothing yet. Cast a spell, pick up a weapon or meet an enemy, and the knobs that change it come up here.'));
+      this.section(main, 'Starred', '', this.all.filter((k) => this.stars.has(k.t.id)));
+      return;
+    }
+    const done = new Set<string>(), wide: Knob[] = [];
+    for (const l of this.live) {
+      const mine = this.all.filter((k) => !done.has(k.t.id) && !idle(k.note.reach, this.uses!) && reaches(k.note.reach, l.subject));
+      for (const k of mine) done.add(k.t.id);
+      wide.push(...mine.filter((k) => k.blast.size === 'wide'));
+      // its own knobs first, then what it deals, then the ones it shares with the fewest
+      const own = mine.filter((k) => k.blast.size !== 'wide').sort((a, b) => order(a) - order(b) || a.blast.things.length - b.blast.things.length);
+      if (own.length) this.section(main, l.subject.name, l.why, own, FIRST);
+      else { const head = h('div', 'tune-block tune-block-head'); head.append(h('h3', '', l.subject.name), h('span', 'tune-k', `${l.why}, with the same knobs as the ones above`)); main.appendChild(head); }
+    }
+    const you = this.all.filter((k) => k.note.reach.split(' ').includes('you') && !idle(k.note.reach, this.uses!) && !done.has(k.t.id));
+    this.section(main, 'Shared by much of the game', 'These change what you just did, and a lot besides.', wide, FIRST);
+    this.section(main, 'Every wizard', 'Health, walking, runes: whatever you cast.', you, FIRST);
+  }
+
+  private showChanged(main: HTMLElement): void {
+    const mine = this.all.filter((k) => k.t.get() !== k.t.def);
+    if (!mine.length) { main.appendChild(h('div', 'tune-lead', 'Everything is at its default.')); return; }
+    const bar = h('div', 'tune-line'), reset = h('button', 'warn', 'Reset all'), copy = this.copyButton();
+    reset.addEventListener('click', () => { if (this.write({}) && !this.online) this.show(); });
+    bar.append(copy, reset);
+    main.appendChild(bar);
+    this.section(main, 'Changed', 'Kept in this browser until you reset them.', mine);
+  }
+
+  /** One group, under a heading for each different reach: the widest first, so the ones to be careful with lead. */
+  private showGroup(main: HTMLElement, group: string): void {
+    const by = new Map<string, Knob[]>();
+    for (const k of this.all) if (k.t.group === group) { const key = k.blast.label || countOf(k.blast.things); by.set(key, [...(by.get(key) ?? []), k]); }
+    const parts = [...by].sort((a, b) => width(b[1][0].blast) - width(a[1][0].blast));
+    // a reach with one knob of its own doesn't earn a heading: those go together, by size
+    const loose = parts.filter(([, ks]) => ks.length === 1).flatMap(([, ks]) => ks), many = parts.filter(([, ks]) => ks.length > 1);
+    if (loose.length) this.section(main, group, '', loose);
+    for (const [label, ks] of many) {
+      const t = ks[0].blast.things, n = countOf(t);
+      this.section(main, label === n ? `${t[0].name} and others` : label, t.length > 1 ? n : '', ks);
     }
   }
 
-  private section(group: string, open: boolean, parent: HTMLElement): Section {
-    const det = h('details', 'tune-sec'); det.open = open;
-    const sum = h('summary', '', group), count = h('span', 'tune-count');
-    sum.appendChild(count); det.appendChild(sum);
-    parent.appendChild(det);
-    return { group, det, count, rows: [], wasOpen: open };
+  private showSearch(main: HTMLElement): void {
+    const terms = this.query.split(/\s+/);
+    const score = (k: Knob): number => {
+      const name = `${k.t.id} ${k.owner} ${k.name} ${k.t.group}`.toLowerCase(), text = k.note.text.toLowerCase(), things = `${k.blast.label} ${k.blast.things.map((s) => s.name).join(' ')}`.toLowerCase();
+      let n = 0;
+      for (const t of terms) { if (name.includes(t)) n += 0; else if (text.includes(t)) n += 1; else if (things.includes(t)) n += 2 + k.blast.things.length / 100; else return -1; }
+      return n;
+    };
+    const found = this.all.map((k) => ({ k, n: score(k) })).filter((x) => x.n >= 0).sort((a, b) => a.n - b.n).map((x) => x.k);
+    if (found.length) this.section(main, `${found.length} knob${found.length === 1 ? '' : 's'}`, found.length > FOUND ? `The first ${FOUND} are here: add a word to narrow it.` : '', found.slice(0, FOUND));
+    const any = this.optionsPage(main, this.query);
+    if (!found.length && !any) main.appendChild(h('div', 'tune-lead', 'Nothing matches.'));
   }
 
-  /** One knob: label, slider, number, reset dot. Feel rows keep the help in the tooltip, to stay short. */
-  private row(t: Tunable, parent: HTMLElement, text: string, helpText: boolean): Row {
-    const el = h('div', 'tune-row');
-    const label = h('span', 'tune-label', text);
-    label.title = `${t.id}  (default ${fmt(t.def)})${t.help ? '\n' + t.help : ''}`;
-    const dot = h('button', 'tune-dot'); dot.title = `Reset to ${fmt(t.def)}`;
-    const num = h('input', 'tune-num'); num.type = 'number'; num.step = String(t.step);
-    const range = h('input', 'tune-range'); range.type = 'range';
+  private section(parent: HTMLElement, title: string, sub: string, ks: readonly Knob[], first = Infinity): void {
+    if (!ks.length) return;
+    const sec = h('section', 'tune-block'), head = h('div', 'tune-block-head'), grid = h('div', 'tune-grid');
+    head.append(h('h3', '', title), h('span', 'tune-k', sub));
+    sec.append(head, grid);
+    const open = this.expanded.has(title);
+    // one more than the limit isn't worth a button
+    const cut = open || ks.length <= first + 1 ? ks.length : first;
+    for (const k of ks.slice(0, cut)) this.row(k, grid, title);
+    if (cut < ks.length) {
+      const more = h('button', 'tune-more', `Show all ${ks.length}`);
+      more.addEventListener('click', () => { this.expanded.add(title); more.remove(); for (const k of ks.slice(cut)) this.row(k, grid, title); });
+      sec.appendChild(more);
+    }
+    parent.appendChild(sec);
+  }
+
+  /** One knob: its name, slider and number, what it does, and how far it reaches. */
+  private row(k: Knob, parent: HTMLElement, title: string): void {
+    const { t, note } = k, el = h('div', 'tune-knob');
+    const star = h('button', 'tune-star');
+    const drawStar = (): void => { const on = this.stars.has(t.id); star.textContent = on ? '★' : '☆'; star.classList.toggle('on', on); star.title = on ? 'Unstar' : 'Star: keep it on the Starred page'; };
+    star.addEventListener('click', () => { if (!this.stars.delete(t.id)) this.stars.add(t.id); saveStars(this.stars); drawStar(); });
+    drawStar();
+    const name = k.owner && k.owner !== title ? `${k.owner}: ${k.name[0].toLowerCase()}${k.name.slice(1)}` : k.name;
+    const label = h('span', 'tune-name', name); label.title = t.id;
+    const num = h('input', 'tune-num'); num.type = 'number'; num.step = String(t.step); num.setAttribute('aria-label', name);
+    const range = h('input', 'tune-range'); range.type = 'range'; range.setAttribute('aria-label', name);
     range.min = String(t.min); range.max = String(t.max); range.step = String(t.step);
-    el.append(label, range, num, dot);
-    if (t.help && helpText) el.appendChild(h('div', 'tune-help', t.help));
+    const was = h('button', 'tune-was');
+    const top = h('div', 'tune-top'); top.append(star, label, was, num);
+    el.append(top, range, h('div', 'tune-what', note.text));
+
+    const foot = h('div', 'tune-foot'), reach = h('button', `tune-reach ${k.blast.size}`);
+    const things = k.blast.things, n = countOf(things);
+    // no phrase for the lot: name one of them, the section's own if it is there
+    const label1 = k.blast.label || (things.find((s) => s.name === title) ?? things[0]).name + ' and others';
+    reach.append(h('b', '', SIZE_WORD[k.blast.size]), document.createTextNode(label1));
+    if (things.length > 1) reach.append(h('span', '', n));
+    reach.title = 'What changes with this knob' + (k.blast.things.length > 1 ? ': click for the list' : '');
+    let list: HTMLElement | null = null;
+    reach.addEventListener('click', () => {
+      if (list) { list.remove(); list = null; return; }
+      if (k.blast.things.length > 1) el.appendChild(list = this.reachList(k.blast.things));
+    });
+    foot.appendChild(reach);
+    if (WHEN[note.when]) foot.appendChild(h('span', 'tune-when', WHEN[note.when]));
+    const off = this.uses ? idle(note.reach, this.uses) : null;
+    if (off) { foot.appendChild(h('span', 'tune-off', `Does nothing here: ${NOT_IN_USE[off][0].toLowerCase()}${NOT_IN_USE[off].slice(1)}`)); el.classList.add('off'); }
+    el.appendChild(foot);
+
     const dec = decimals(t.step);
     range.addEventListener('input', () => this.setValue(t, Number(Number(range.value).toFixed(dec))));
     num.addEventListener('change', () => { if (num.value.trim() !== '') this.setValue(t, Number(num.value)); else this.renderRow(r); });
-    dot.addEventListener('click', () => this.setValue(t, t.def));
+    was.addEventListener('click', () => this.setValue(t, t.def));
     parent.appendChild(el);
-    const r: Row = { t, el, range, num, dot };
-    const list = this.rows.get(t.id) ?? [];
-    list.push(r); this.rows.set(t.id, list);
-    return r;
+    const r: Row = { k, el, range, num, was };
+    this.rows.push(r);
+    this.renderRow(r);
   }
 
-  private filter(q: string): void {
-    const s = q.trim().toLowerCase();
-    this.filterOptions(s);
-    for (const sec of this.sections) {
-      let any = false;
-      for (const r of sec.rows) {
-        const hit = !s || r.t.id.toLowerCase().includes(s) || r.t.label.toLowerCase().includes(s);
-        r.el.style.display = hit ? '' : 'none';
-        any ||= hit;
-      }
-      sec.det.style.display = any ? '' : 'none';
-      // while searching, matches show open; clearing the search restores what was open before
-      if (s) { if (!sec.det.dataset.searching) { sec.wasOpen = sec.det.open; sec.det.dataset.searching = '1'; } sec.det.open = true; }
-      else if (sec.det.dataset.searching) { sec.det.open = sec.wasOpen; delete sec.det.dataset.searching; }
+  /** Everything a knob changes, by kind, with what you are using now picked out. */
+  private reachList(things: readonly Subject[]): HTMLElement {
+    const box = h('div', 'tune-things'), mine = new Set(this.live.map((l) => l.subject.name));
+    for (const kind of ['spell', 'weapon', 'guard', 'enemy'] as const) {
+      const of = things.filter((s) => s.kind === kind);
+      if (!of.length) continue;
+      const line = h('div');
+      line.appendChild(h('b', '', `${countOf(of)}: `));
+      of.forEach((s, i) => { line.appendChild(h('span', mine.has(s.name) ? 'mine' : '', s.name)); if (i < of.length - 1) line.append(', '); });
+      box.appendChild(line);
     }
+    return box;
   }
 
   private renderRow(r: Row): void {
-    const v = r.t.get(), changed = v !== r.t.def;
+    const { t } = r.k, v = t.get(), changed = v !== t.def;
     r.range.value = String(v);
     if (document.activeElement !== r.num) r.num.value = fmt(v);
     r.el.classList.toggle('chg', changed);
-    r.dot.style.visibility = changed ? 'visible' : 'hidden';
+    r.was.textContent = changed ? `was ${fmt(t.def)}${t.def ? ` (×${Number((v / t.def).toFixed(2))})` : ''} ↺` : '';
+    r.was.title = `Back to ${fmt(t.def)}`;
+  }
+
+  // ---- saving and sharing ----
+
+  private copyButton(): HTMLButtonElement {
+    const copy = h('button', '', 'Copy as JSON');
+    copy.addEventListener('click', () => {
+      const done = () => this.say('Copied.'), fallback = () => {
+        if (!this.exp) { this.go(SHARE); }
+        this.exp!.focus(); this.exp!.select(); this.say('Selected: press Ctrl+C.');
+      };
+      try { void navigator.clipboard.writeText(exportText()).then(done, fallback); } catch { fallback(); }
+    });
+    return copy;
+  }
+
+  private sharePage(main: HTMLElement): void {
+    const exp = this.exp = h('textarea', 'tune-io'); exp.readOnly = true; exp.rows = 10; exp.value = exportText();
+    const imp = h('textarea', 'tune-io'); imp.rows = 6; imp.placeholder = 'Paste a tuning: {"runes.regen": 0.5}';
+    const apply = h('button', '', 'Apply');
+    apply.addEventListener('click', () => {
+      const p = parseOverrides(imp.value);
+      if (!p.ok) { this.say(p.error); return; }
+      const unknown = Object.keys(p.map).filter((id) => !findTunable(id));
+      if (!this.write(p.map)) return;
+      if (!this.online) this.say(`Applied ${Object.keys(p.map).length - unknown.length} values.` + (unknown.length ? ` Unknown: ${unknown.join(', ')}` : ''));
+    });
+    const resetAll = h('button', 'warn', 'Reset all');
+    resetAll.addEventListener('click', () => { if (this.write({}) && !this.online) this.say('Back to the defaults.'); });
+    const line = h('div', 'tune-line'); line.append(apply, resetAll);
+    const body = h('div', 'tune-body');
+    body.append(h('div', 'tune-k', 'Export (what differs from the defaults)'), exp, this.copyButton(), h('div', 'tune-k', 'Import (replaces the current tuning)'), imp, line);
+    main.appendChild(body);
   }
 
   // ---- URL options (dev-options.ts) ----
 
-  /** Every URL option, by group: a control each, its ?key, and its help. */
-  private optionsSection(root: HTMLElement): void {
-    const det = h('details', 'tune-sec');
-    const count = h('span', 'tune-count');
-    const sum = h('summary', '', 'URL options'); sum.appendChild(count); det.appendChild(sum);
-    root.appendChild(det);
-    const body = h('div', 'tune-body'); det.appendChild(body);
-    body.appendChild(h('div', 'tune-hint', 'The same as ?key=value in the address: a change here rewrites it, so a reload keeps it and the address is a link to it. Keys marked ↻ apply on a reload.'));
+  /** The URL options that match `q` (all with none), by group: a control each, its ?key, and its help. False when none do. */
+  private optionsPage(root: HTMLElement, q: string): boolean {
+    const list = (OPTIONS as readonly DevOption[]).filter((o) => !q || `${o.key} ${o.label} ${o.help}`.toLowerCase().includes(q));
+    if (!list.length) return false;
+    const body = h('div', 'tune-body'), head = h('div', 'tune-block-head');
+    head.append(h('h3', '', 'URL options'));
+    body.append(head, h('div', 'tune-hint', 'The same as ?key=value in the address: a change here rewrites it, so a reload keeps it and the address is a link to it. Keys marked ↻ apply on a reload.'));
     const line = h('div', 'tune-line');
     const copy = h('button', '', 'Copy link');
     copy.addEventListener('click', () => {
@@ -224,16 +454,15 @@ export class TunePanel extends DebugPanel {
     reload.addEventListener('click', () => location.reload());
     line.append(copy, reload);
     body.appendChild(line);
-    const heads = new Map<OptionGroup, HTMLElement>();
-    const rows: OptRow[] = [];
-    for (const o of OPTIONS as readonly DevOption[]) {
-      if (!heads.has(o.group)) { const hd = h('div', 'tune-k tune-opt-head', o.group); heads.set(o.group, hd); body.appendChild(hd); }
+    const heads = new Set<OptionGroup>(), rows: OptRow[] = [];
+    for (const o of list) {
+      if (!heads.has(o.group)) { heads.add(o.group); body.appendChild(h('div', 'tune-k tune-opt-head', o.group)); }
       rows.push(this.optRow(o, body));
     }
-    this.opts = { det, count, reload, rows, heads, wasOpen: false };
-    // set from elsewhere too (the Esc menu, F6's Fire spray flames): show it
-    for (const r of rows) onOption(r.o.key as OptionKey, () => this.renderOptions());
+    const block = h('section', 'tune-block'); block.appendChild(body); root.appendChild(block);
+    this.opts = { reload, rows };
     this.renderOptions();
+    return true;
   }
 
   /** One option: label, control (checkbox, list or text), its key, and its help underneath. */
@@ -277,25 +506,89 @@ export class TunePanel extends DebugPanel {
   private renderOptions(): void {
     if (!this.opts) return;
     for (const r of this.opts.rows) r.render();
-    const set = this.opts.rows.filter((r) => opt(r.o.key as OptionKey) !== null).length;
-    this.opts.count.textContent = set ? `${set} set` : '';
-    const stale = this.opts.rows.filter((r) => !r.o.live && changedSinceBoot(r.o.key as OptionKey));
+    const stale = (OPTIONS as readonly DevOption[]).filter((o) => !o.live && changedSinceBoot(o.key as OptionKey));
     this.opts.reload.style.display = stale.length ? '' : 'none';
-    this.opts.reload.title = 'Changed: ' + stale.map((r) => r.o.key).join(', ');
+    this.opts.reload.title = 'Changed: ' + stale.map((o) => o.key).join(', ');
   }
+}
 
-  private filterOptions(s: string): void {
-    const p = this.opts;
-    if (!p) return;
-    const shown = new Set<OptionGroup>();
-    for (const r of p.rows) {
-      const hit = !s || r.o.key.toLowerCase().includes(s) || r.o.label.toLowerCase().includes(s) || r.o.help.toLowerCase().includes(s);
-      r.el.style.display = hit ? '' : 'none';
-      if (hit) shown.add(r.o.group);
-    }
-    for (const [g, hd] of p.heads) hd.style.display = shown.has(g) ? '' : 'none';
-    p.det.style.display = shown.size ? '' : 'none';
-    if (s) { if (!p.det.dataset.searching) { p.wasOpen = p.det.open; p.det.dataset.searching = '1'; } p.det.open = true; }
-    else if (p.det.dataset.searching) { p.det.open = p.wasOpen; delete p.det.dataset.searching; }
-  }
+const order = (k: Knob): number => (k.blast.size === 'one' ? 0 : k.t.id.startsWith('damage.') || k.t.id === 'combat.healPerLife' || k.t.id === 'combat.channelRate' ? 1 : 2);
+const width = (b: Blast): number => (b.size === 'wide' ? 1000 : 0) + b.things.length;
+
+function loadStars(): Set<string> {
+  try { const v: unknown = JSON.parse(storage()?.getItem(STARS_KEY) ?? 'null'); if (Array.isArray(v)) return new Set(v.filter((x): x is string => typeof x === 'string')); } catch { /* not ours */ }
+  return new Set(STARRED);
+}
+function saveStars(s: ReadonlySet<string>): void { try { storage()?.setItem(STARS_KEY, JSON.stringify([...s])); } catch { /* the panel works without storage */ } }
+function sideSaved(): boolean { try { return storage()?.getItem(SIZE_KEY) === '1'; } catch { return false; } }
+function saveSide(on: boolean): void { try { storage()?.setItem(SIZE_KEY, on ? '1' : '0'); } catch { /* the panel works without storage */ } }
+
+function injectTuneStyle(): void {
+  if (document.getElementById('tune-panel-css')) return;
+  const st = document.createElement('style');
+  st.id = 'tune-panel-css';
+  st.textContent = `
+.tune.tune-panel { width: 400px; }
+.tune.tune-panel.wide { inset: 3vh 3vw; width: auto; max-width: 1640px; margin: 0 auto; z-index: 29; border: 1px solid #3a3450; border-radius: 6px; font-size: 14px; padding: 0;
+  background: rgba(14, 12, 22, 0.985); box-shadow: 0 0 0 100vmax rgba(8, 6, 14, 0.62); display: flex; flex-direction: column; overflow: hidden; }
+.tune-panel .tune-head { gap: 10px; flex: none; }
+.tune-panel.wide .tune-head { margin: 0; padding: 10px 16px; position: static; }
+.tune-panel .tune-title { flex: none; }
+.tune-panel.wide .tune-title { font-size: 14px; }
+.tune-panel:not(.wide) .tune-head { flex-wrap: wrap; }
+.tune-panel:not(.wide) .tune-find { order: 5; flex-basis: 100%; }
+.tune-panel:not(.wide) .tune-size { margin-left: auto; }
+.tune-state { margin-left: 10px; color: #ffd860; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 12px; }
+.tune .tune-find { flex: 1; min-width: 0; max-width: 560px; margin: 0 auto; background: #0a0810; border: 1px solid #3e3854; border-radius: 4px; padding: 6px 10px; }
+.tune .tune-size { flex: none; }
+.tune-panel.wide .tune-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: 210px minmax(0, 1fr); }
+.tune-rail { display: flex; flex-direction: column; gap: 1px; }
+.tune-panel.wide .tune-rail { overflow-y: auto; padding: 10px 8px 20px; border-right: 1px solid #241f34; background: #12101c; }
+.tune-panel:not(.wide) .tune-rail { flex-direction: row; gap: 4px; padding: 8px 0 0; }
+.tune-panel:not(.wide) .tune-rail .grp:not(.on) { display: none; }
+.tune .tune-tabb { display: flex; align-items: baseline; text-align: left; background: none; border-color: transparent; border-left: 2px solid transparent; padding: 6px 8px; color: #cfc9dc; }
+.tune .tune-tabb.on { background: #2a2440; border-color: transparent; border-left-color: #ffd860; color: #fff; }
+.tune-panel .tune-tabb .tune-count { padding-left: 6px; }
+.tune-rail .tune-k { padding: 12px 8px 4px; }
+.tune-right { min-width: 0; display: flex; flex-direction: column; }
+.tune-panel.wide .tune-right { min-height: 0; }
+.tune-right .tune-msg { padding: 8px 0 0; color: #ffd860; font-size: 13px; }
+.tune-panel.wide .tune-right .tune-msg { padding: 10px 20px 0; }
+.tune-panel.wide .tune-main { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 6px 20px 40px; scrollbar-color: #3a3450 transparent; }
+.tune-lead { padding: 18px 0 6px; color: #cfc9dc; max-width: 60ch; }
+.tune-block { padding: 14px 0 4px; }
+.tune-block-head { display: flex; align-items: baseline; gap: 10px; padding-bottom: 6px; }
+.tune-block h3 { margin: 0; font-size: 15px; font-weight: 650; color: #ffd860; }
+.tune-panel .tune-block .tune-k { font-size: 12px; }
+.tune-grid { display: grid; grid-template-columns: 1fr; gap: 8px; align-items: start; }
+.tune-panel.wide .tune-grid { grid-template-columns: repeat(auto-fill, minmax(370px, 1fr)); gap: 10px; }
+.tune-knob { background: #1a1726; border: 1px solid #2a2540; border-radius: 5px; padding: 8px 12px 9px; min-width: 0; }
+.tune-knob.chg { border-color: #8a7230; background: #211c26; }
+.tune-knob.off > :not(.tune-foot) { opacity: 0.55; }
+.tune-top { display: flex; align-items: center; gap: 6px; }
+.tune .tune-star { border: 0; background: none; padding: 0; width: 16px; color: #6a6484; font-size: 14px; line-height: 1; }
+.tune .tune-star.on, .tune .tune-star:hover { color: #ffd860; background: none; }
+.tune-name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.tune .tune-was { border: 0; background: none; padding: 0 2px; color: #ffd860; font-size: 12px; white-space: nowrap; }
+.tune .tune-was:empty { display: none; }
+.tune-panel .tune-num { width: 76px; font-size: 13px; padding: 3px 6px; }
+.tune-knob.chg .tune-num { color: #ffd860; border-color: #8a7230; }
+.tune-knob .tune-range { display: block; height: 18px; margin: 4px 0 3px; }
+.tune-what { color: #cfc9dc; line-height: 1.4; }
+.tune-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 7px; font-size: 12px; color: #a39cb8; }
+.tune .tune-reach { display: inline-flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; text-align: left; background: none; padding: 1px 7px; border-radius: 10px; border-color: #3e3854; color: #cfc9dc; }
+.tune-reach b { font-weight: 700; }
+.tune-reach span { color: #a39cb8; }
+.tune-reach.one b { color: #8ee070; } .tune-reach.some b { color: #ffd860; } .tune-reach.wide b { color: #ff9a6a; }
+.tune .tune-reach.wide { border-color: #6a4430; }
+.tune-off { color: #ff9a6a; }
+.tune-things { margin-top: 8px; padding-top: 7px; border-top: 1px solid #2a2540; font-size: 12px; line-height: 1.5; color: #a39cb8; }
+.tune-things b { color: #cfc9dc; font-weight: 600; }
+.tune-things .mine { color: #ffd860; }
+.tune .tune-more { margin-top: 8px; }
+.tune-panel.wide .tune-opt { max-width: 760px; grid-template-columns: minmax(0, 1fr) 200px 120px; padding: 5px 6px; }
+.tune-panel.wide .tune-help { font-size: 12.5px; color: #a39cb8; }
+.tune-panel.wide .tune-io, .tune-panel.wide .tune-body { max-width: 760px; }
+`;
+  document.head.appendChild(st);
 }

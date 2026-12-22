@@ -9,7 +9,12 @@ import { EL, KEYED_EL, N_EL, elementName } from './elements';
 import { MAX_SEATS, concMax, runeMax, unlock, type World } from './world';
 
 /** What each stop gives: Bindings for Sigil, runes for an element, old rune units (CASTING.concPerRune) for Shield. */
-export const ROUTE = { sigil: CASTING.bindings, life: CAMPAIGN.life, fire: WELL.own, shield: CASTING.concMax / CASTING.concPerRune } as const;
+export const ROUTE = {
+  // read when a stop gives it, so a tuned value counts
+  get sigil(): number { return CASTING.bindings; },
+  life: CAMPAIGN.life, fire: WELL.own,
+  get shield(): number { return CASTING.concMax / CASTING.concPerRune; },
+};
 
 export function grantRoute(w: World, id: number, max: number): void {
   unlock(w, id, max);

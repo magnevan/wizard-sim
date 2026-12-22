@@ -52,9 +52,20 @@ try {
   if (!(await covering())) fail('F2 did not open the panel at full size');
   const a = await tick(); await sleep(500);
   if (await tick() !== a) fail('the sim ran under the full panel offline');
-  const heads = await p.$$eval('.tune-block h3', (hs) => hs.map((x) => x.textContent));
+  const heads = await p.$$eval('.tune-chip b', (hs) => hs.map((x) => x.textContent)), title = () => p.$eval('.tune-block h3', (x) => x.textContent);
   console.log('Now:', heads.join(' | '));
   if (heads.length < 3) fail('the Now page did not pick up the casts');
+  if (await title() !== heads[0]) fail('Now does not open on the newest');
+  await p.evaluate(() => document.querySelectorAll('.tune-chip')[1].click());
+  if (await title() !== heads[1]) fail('picking from the list did not show it');
+  await p.evaluate(() => document.querySelectorAll('.tune-chip')[1].click());
+  // what plays no part here is folded away, and opens
+  const gone = () => p.$$eval('.tune-tabb.shut', (bs) => bs.map((b) => b.firstChild.textContent));
+  const away = await gone();
+  console.log('Folded:', away.join(' | '));
+  if (!away.includes('Survive power-ups')) fail('the Survive page is not folded away outside Survive');
+  await p.click('.tune-away'); if ((await gone()).length) fail('the fold did not open');
+  await p.click('.tune-away');
   await p.keyboard.press('KeyF'); await sleep(200);
   if (await queue()) fail('a key reached the game under the full panel');
   await shot('now');
@@ -69,7 +80,7 @@ try {
   if (!(await p.$$eval('.tune-block h3', (hs) => hs.some((x) => x.textContent === 'Works with')))) fail('"Works with" did not open the knob\'s page');
   await shot('with');
   await p.evaluate(() => { [...document.querySelectorAll('.tune-main button')].find((b) => b.textContent === '← Back').click(); }); await sleep(100);
-  if ((await p.$$eval('.tune-block h3', (hs) => hs[0].textContent)) !== heads[0]) fail('Back did not return to Now');
+  if ((await title()) !== heads[0]) fail('Back did not return to Now');
   // clicks on the panel over the rune bar stay on the panel; the Esc menu and the report take the keys while they are up
   await tab('Changed'); await p.mouse.click(800, 780); await sleep(100);
   if (await p.evaluate(() => window.wizardSim.menu.open)) fail('a click on the panel opened the rune keys under it');

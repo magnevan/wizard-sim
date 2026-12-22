@@ -32,8 +32,16 @@ describe('the Now page', () => {
   it('forgets what you did minutes ago', () => {
     const w = createWorld(1, 1, { dummies: false }), ctx = new TuneContext();
     cast(w, ctx, 'fire');
-    ctx.now += 60 * 200;
+    ctx.now += 60 * 700;
     expect(names(ctx, w)).toEqual([]);
+  });
+  it('remembers every enemy this world has had, and forgets them in the next', () => {
+    const w = createWorld(1, 1, { dummies: false }), ctx = new TuneContext();
+    spawnEnemy(w, ARCH.brute, w.bodies.x[0] + 60, w.bodies.y[0]);
+    play(w, ctx, 31);
+    expect([...ctx.seen]).toEqual([ARCH.brute]);
+    play(createWorld(1, 1, { dummies: false }), ctx, 31);
+    expect([...ctx.seen]).toEqual([]);
   });
   it('knows a plain room runs its own pools and no Survive', () => {
     expect(usesOf(createWorld(1, 1), 0)).toMatchObject({ survive: false, pools: true, ownregen: true, campregen: false });

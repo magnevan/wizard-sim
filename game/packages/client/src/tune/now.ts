@@ -12,7 +12,7 @@ export interface Live { subject: Subject; why: string; rank: number }
 /** Sim steps a second. */
 const HZ = 60;
 /** What you did longer ago than this isn't "lately". */
-const LATELY = 180 * HZ;
+const LATELY = 600 * HZ;
 /** How near (u) an enemy counts as around you: about a screen. */
 const AROUND = 20;
 

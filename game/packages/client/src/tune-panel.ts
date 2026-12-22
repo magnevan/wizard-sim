@@ -3,7 +3,9 @@
  *
  * Two sizes. Full covers the screen like the Esc menu and, offline, pauses the game: it is for finding and understanding
  * a knob. Side is a strip on the right with the game running beside it: it is for turning one while you play.
- * It opens on Now: the knobs of the spells you cast lately, what you hold and the enemies around you (tune/now.ts).
+ * It opens on Now: a list of the spells you cast lately, what you hold and the enemies around you (tune/now.ts), and the
+ * knobs of the one you pick, the newest until then. Pages, knobs and enemies that play no part in this room fold away, by
+ * what the notes say of them, so a new mode's knobs stay out of the way without being listed here.
  * A section opens with how its spell, weapon or enemy works, in its knobs (tune/guide.ts).
  * Every knob says what it does (tune/notes.ts) and what else changes with it, its reach (tune/reach.ts).
  *
@@ -15,7 +17,7 @@
  * address in place: the panel and the URL are two ways to set the same thing.
  * why: code/2026-12-22-tune-panel-reach
  */
-import { findTunable, overrides, tunables, tuningHash, hex, type Tunable, type World } from '@wizard-sim/sim';
+import { ARCHETYPES, findTunable, overrides, tunables, tuningHash, hex, type Tunable, type World } from '@wizard-sim/sim';
 import { DebugPanel, h } from './debug-panel';
 import type { PanelButton } from './panel-bar';
 import type { TuneContext } from './tune-context';
@@ -25,6 +27,10 @@ import { GROUP_HOW, howOf, piecesOf, type HowLine } from './tune/guide';
 import { noteOf, type Note } from './tune/notes';
 import { CATALOGUE, GUARD_NAMES, NOT_IN_USE, WEAPON_NAMES, blast, countOf, idle, reaches, type Blast, type Subject, type Uses } from './tune/reach';
 import { liveSubjects, usesOf, type Live } from './tune/now';
+
+/** One thing to pick from a list: its knobs come up below. */
+interface Pick { name: string; why: string; ks: readonly Knob[]; draw(main: HTMLElement): void }
+interface PickLine { label: string; items: readonly Pick[]; fold?: boolean }
 
 /** What the panel needs from the running game. */
 export interface TuneHost { world: World; seat(): number; context: TuneContext; onToggle(): void }
@@ -104,6 +110,12 @@ export class TunePanel extends DebugPanel {
   /** Where Back goes from a knob's own page, the last one first out. */
   private from: { view: string; query: string; top: number; wide: boolean }[] = [];
   private uses: Uses | null = null;
+  /** What you picked from a page's list, by page; the first in it until you pick, and when it is gone. */
+  private picked = new Map<string, string>();
+  /** The folds you opened, by name. */
+  private unfolded = new Set<string>();
+  private chips: { ks: readonly Knob[]; el: HTMLElement }[] = [];
+  private away: HTMLButtonElement | null = null;
   private el: Record<'hash' | 'size' | 'rail' | 'main' | 'msg' | 'state', HTMLElement> & { search: HTMLInputElement } | null = null;
   private tabs: { name: string; b: HTMLButtonElement; n: HTMLElement }[] = [];
   private pick: HTMLSelectElement | null = null;
@@ -159,6 +171,7 @@ export class TunePanel extends DebugPanel {
   private changed(save = true): void {
     for (const r of this.rows) this.renderRow(r);
     for (const r of this.refs) renderRef(r.k, r.el);
+    for (const c of this.chips) renderCount(c.ks, c.el);
     if (save && !this.online) saveTuning();
     this.tuned = tuningHash() !== 0;
     if (!this.el) return;
@@ -288,20 +301,37 @@ export class TunePanel extends DebugPanel {
     tab(NOW, false); tab(STARS, false); tab(CHANGED, false);
     rail.appendChild(h('div', 'tune-k grp', 'Every knob'));
     for (const g of new Set(this.all.map(pageOf))) tab(g, true);
-    rail.appendChild(h('div', 'tune-k grp', 'This page'));
+    const away = this.away = h('button', 'tune-tabb tune-away grp');
+    away.addEventListener('click', () => { this.flip('rail'); this.renderRail(); });
+    rail.appendChild(away);
+    rail.appendChild(h('div', 'tune-k grp last', 'This page'));
     tab(URLS, true); tab(SHARE, true);
+    for (const t of this.tabs.slice(-2)) t.b.classList.add('last');
     rail.appendChild(pick);
   }
+
+  private flip(fold: string): void { if (!this.unfolded.delete(fold)) this.unfolded.add(fold); }
+  private idle(k: Knob): boolean { return !!this.uses && idle(k.note.reach, this.uses) !== null; }
 
   private renderRail(): void {
     const count = new Map<string, number>();
     let changed = 0;
     for (const k of this.all) if (k.t.get() !== k.t.def) { changed++; count.set(pageOf(k), (count.get(pageOf(k)) ?? 0) + 1); }
+    const open = this.unfolded.has('rail');
+    let folded = 0, inFold = 0;
     for (const { name, b, n } of this.tabs) {
+      // a page whose every knob is for another mode or room folds away
+      const ks = this.all.filter((k) => pageOf(k) === name), off = ks.length > 0 && ks.every((k) => this.idle(k));
+      if (off) { folded++; inFold += count.get(name) ?? 0; }
+      b.classList.toggle('off', off);
+      b.classList.toggle('shut', off && !open && (this.view !== name || !!this.query));
       const c = name === CHANGED ? changed : count.get(name) ?? 0;
       n.textContent = !c ? '' : name === CHANGED ? String(c) : `${c} changed`;
       b.classList.toggle('on', !this.query && this.view === name);
     }
+    this.away!.textContent = `Not used here (${folded}) ${open ? '▴' : '▾'}${inFold ? ` · ${inFold} changed` : ''}`;
+    this.away!.setAttribute('aria-expanded', String(open));
+    this.away!.classList.toggle('shut', !folded);
     this.pick!.value = this.query ? '' : this.view;
     if (this.pick!.selectedIndex < 0) this.pick!.value = '';
     this.el!.hash.textContent = changed ? `${changed} changed` : 'defaults';
@@ -313,7 +343,7 @@ export class TunePanel extends DebugPanel {
     if (!this.el) return;
     const main = this.el.main;
     main.textContent = '';
-    this.rows = []; this.refs = []; this.opts = null; this.exp = null;
+    this.rows = []; this.refs = []; this.chips = []; this.opts = null; this.exp = null;
     this.uses = usesOf(this.host.world, this.host.seat());
     this.say('');
     if (this.query) this.showSearch(main);
@@ -323,7 +353,7 @@ export class TunePanel extends DebugPanel {
     else if (this.view.startsWith(WITH)) this.showWith(main, this.view.slice(WITH.length));
     else if (this.view === URLS) this.optionsPage(main, '');
     else if (this.view === SHARE) this.sharePage(main);
-    else if (this.view === 'Enemies') { for (const g of new Set(this.all.map((k) => k.t.group))) if (g.startsWith('Enemy: ')) this.section(main, g.slice(7), '', this.all.filter((k) => k.t.group === g), Infinity, howNamed(g.slice(7))); }
+    else if (this.view === 'Enemies') this.showEnemies(main);
     else this.showGroup(main, this.view);
     this.renderRail();
   }
@@ -335,19 +365,66 @@ export class TunePanel extends DebugPanel {
       this.section(main, 'Starred', '', this.all.filter((k) => this.stars.has(k.t.id)));
       return;
     }
-    const done = new Set<string>(), wide: Knob[] = [];
-    for (const l of this.live) {
-      const mine = this.all.filter((k) => !done.has(k.t.id) && !idle(k.note.reach, this.uses!) && reaches(k.note.reach, l.subject));
-      for (const k of mine) done.add(k.t.id);
-      wide.push(...mine.filter((k) => k.blast.size === 'wide'));
+    const here = this.all.filter((k) => !this.idle(k));
+    const items = this.live.map(({ subject, why }): Pick & { kind: Subject['kind'] } => {
+      const mine = here.filter((k) => reaches(k.note.reach, subject));
       // its own knobs first, then what it deals, then the ones it shares with the fewest
       const own = mine.filter((k) => k.blast.size !== 'wide').sort((a, b) => order(a) - order(b) || a.blast.things.length - b.blast.things.length);
-      if (own.length) this.section(main, l.subject.name, l.why, own, FIRST, howOf(l.subject));
-      else { const head = h('div', 'tune-block tune-block-head'); head.append(h('h3', '', l.subject.name), h('span', 'tune-k', `${l.why}, with the same knobs as the ones above`)); main.appendChild(head); this.how(main, howOf(l.subject)); }
+      return { kind: subject.kind, name: subject.name, why, ks: mine, draw: (to) => {
+        this.section(to, subject.name, why, own, FIRST * 2, howOf(subject));
+        this.section(to, 'Shared by much of the game', `These change ${subject.name}, and a lot besides.`, mine.filter((k) => k.blast.size === 'wide'), FIRST);
+      } };
+    });
+    const you = here.filter((k) => k.note.reach.split(' ').includes('you'));
+    this.pickList(main, [
+      { label: 'Spells', items: items.filter((i) => i.kind === 'spell') },
+      { label: 'In hand', items: items.filter((i) => i.kind === 'weapon' || i.kind === 'guard') },
+      { label: 'Enemies', items: items.filter((i) => i.kind === 'enemy') },
+      { label: 'You', items: [{ name: 'Every wizard', why: 'whatever you cast', ks: you, draw: (to) => this.section(to, 'Every wizard', 'Health, walking, runes: whatever you cast.', you) }] },
+    ]);
+  }
+
+  /** The enemies, those that have been in this room first and the rest folded away. */
+  private showEnemies(main: HTMLElement): void {
+    const seen = new Set([...this.host.context.seen].map((a) => ARCHETYPES[a]?.name));
+    const items = [...new Set(this.all.map((k) => k.t.group))].filter((g) => g.startsWith('Enemy: ')).map((g): Pick => {
+      const name = g.slice(7), ks = this.all.filter((k) => k.t.group === g);
+      return { name, why: '', ks, draw: (to) => this.section(to, name, '', ks, Infinity, howNamed(name)) };
+    });
+    this.pickList(main, [{ label: 'Seen here', items: items.filter((i) => seen.has(i.name)) }, { label: 'Not seen here', items: items.filter((i) => !seen.has(i.name)), fold: true }]);
+  }
+
+  /** A line of names for each kind, and what the picked one says below them. */
+  private pickList(main: HTMLElement, lines: readonly PickLine[]): void {
+    const all = lines.flatMap((l) => l.items), first = lines.find((l) => l.items.length && !l.fold)?.items[0];
+    const mine = all.find((i) => i.name === this.picked.get(this.view)) ?? first;
+    const box = h('div', 'tune-picks');
+    for (const l of lines) {
+      if (!l.items.length) continue;
+      const fold = `${this.view}/${l.label}`, open = !l.fold || this.unfolded.has(fold);
+      const head = h('div', 'tune-k', l.fold ? '' : l.label), row = h('div', 'tune-chips');
+      if (l.fold) {
+        const b = h('button', 'tune-fold', `${l.label} (${l.items.length}) ${open ? '▴' : '▾'}`);
+        b.setAttribute('aria-expanded', String(open));
+        b.addEventListener('click', () => { this.flip(fold); this.show(); });
+        head.appendChild(b);
+      }
+      for (const i of l.items) {
+        if (!open && i !== mine) continue;
+        const b = h('button', `tune-chip${i === mine ? ' on' : ''}`), n = h('span', 'tune-count');
+        b.append(h('b', '', i.name), i.why ? ` ${i.why}` : '', n);
+        b.setAttribute('aria-pressed', String(i === mine));
+        // a second click lets go of it: the page follows the newest again
+        b.addEventListener('click', () => { if (this.picked.get(this.view) === i.name) this.picked.delete(this.view); else this.picked.set(this.view, i.name); this.show(); });
+        renderCount(i.ks, n);
+        this.chips.push({ ks: i.ks, el: n });
+        row.appendChild(b);
+      }
+      box.append(head, row);
     }
-    const you = this.all.filter((k) => k.note.reach.split(' ').includes('you') && !idle(k.note.reach, this.uses!) && !done.has(k.t.id));
-    this.section(main, 'Shared by much of the game', 'These change what you just did, and a lot besides.', wide, FIRST);
-    this.section(main, 'Every wizard', 'Health, walking, runes: whatever you cast.', you, FIRST);
+    main.appendChild(box);
+    if (mine) mine.draw(main);
+    else main.appendChild(h('div', 'tune-lead', 'No enemy has been in this room yet. Open the list above for the others.'));
   }
 
   private showChanged(main: HTMLElement): void {
@@ -364,7 +441,8 @@ export class TunePanel extends DebugPanel {
   private showGroup(main: HTMLElement, group: string): void {
     this.how(main, GROUP_HOW[group] ?? []);
     const by = new Map<string, Knob[]>();
-    for (const k of this.all) if (k.t.group === group) { const key = k.blast.label || countOf(k.blast.things); by.set(key, [...(by.get(key) ?? []), k]); }
+    const every = this.all.filter((k) => k.t.group === group), off = every.filter((k) => this.idle(k)), use = off.length < every.length ? every.filter((k) => !off.includes(k)) : every;
+    for (const k of use) { const key = k.blast.label || countOf(k.blast.things); by.set(key, [...(by.get(key) ?? []), k]); }
     const parts = [...by].sort((a, b) => width(b[1][0].blast) - width(a[1][0].blast));
     // a reach with one knob of its own doesn't earn a heading: those go together, by size
     const loose = parts.filter(([, ks]) => ks.length === 1).flatMap(([, ks]) => ks), many = parts.filter(([, ks]) => ks.length > 1);
@@ -373,6 +451,12 @@ export class TunePanel extends DebugPanel {
       const t = ks[0].blast.things, n = countOf(t);
       this.section(main, label === n ? `${t[0].name} and others` : label, t.length > 1 ? n : '', ks, Infinity, howNamed(label));
     }
+    if (use === every || !off.length) return;
+    const fold = `${group}/off`, open = this.unfolded.has(fold), b = h('button', 'tune-more', `Not used here (${off.length}) ${open ? '▴' : '▾'}`);
+    b.setAttribute('aria-expanded', String(open));
+    b.addEventListener('click', () => { this.flip(fold); this.show(); });
+    main.appendChild(b);
+    if (open) this.section(main, 'Not used here', 'For other rooms and modes.', off);
   }
 
   private showSearch(main: HTMLElement): void {
@@ -381,7 +465,7 @@ export class TunePanel extends DebugPanel {
       const name = `${k.t.id} ${k.owner} ${k.name} ${k.t.group}`.toLowerCase(), text = k.note.text.toLowerCase(), things = `${k.blast.label} ${k.blast.things.map((s) => s.name).join(' ')}`.toLowerCase();
       let n = 0;
       for (const t of terms) { if (name.includes(t)) n += 0; else if (text.includes(t)) n += 1; else if (things.includes(t)) n += 2 + k.blast.things.length / 100; else return -1; }
-      return n;
+      return n + (this.idle(k) ? 3 : 0); // what does nothing here comes last
     };
     const found = this.all.map((k) => ({ k, n: score(k) })).filter((x) => x.n >= 0).sort((a, b) => a.n - b.n).map((x) => x.k);
     if (found.length) this.section(main, `${found.length} knob${found.length === 1 ? '' : 's'}`, found.length > FOUND ? `The first ${FOUND} are here: add a word to narrow it.` : '', found.slice(0, FOUND));
@@ -620,6 +704,8 @@ export class TunePanel extends DebugPanel {
 
 /** A knob's value in a "how it works" line. */
 function renderRef(k: Knob, el: HTMLElement): void { const v = k.t.get(); el.textContent = fmt(v); el.classList.toggle('chg', v !== k.t.def); }
+/** How many of these knobs are changed, after a name. */
+function renderCount(ks: readonly Knob[], el: HTMLElement): void { const n = ks.filter((k) => k.t.get() !== k.t.def).length; el.textContent = n ? `${n} changed` : ''; }
 /** How the catalogue's thing of this name works. */
 const howNamed = (name: string): readonly HowLine[] => { const s = CATALOGUE.find((x) => x.name === name); return s ? howOf(s) : []; };
 const order = (k: Knob): number => (k.blast.size === 'one' ? 0 : k.t.id.startsWith('damage.') || k.t.id === 'combat.healPerLife' || k.t.id === 'combat.channelRate' ? 1 : 2);
@@ -663,6 +749,18 @@ function injectTuneStyle(): void {
 .tune .tune-tabb.on, .tune .tune-tabb.on:hover { background: #2a2440; border-color: transparent; border-left-color: #ffd860; color: #fff; }
 .tune-panel .tune-tabb .tune-count { padding-left: 6px; }
 .tune-rail .tune-k { padding: 12px 8px 4px; }
+.tune-rail .shut { display: none; }
+.tune-panel.wide .tune-away { order: 1; color: #a39cb8; font-size: 12px; margin-top: 6px; }
+.tune-panel.wide .tune-rail .off { order: 2; color: #a39cb8; } .tune-panel.wide .tune-rail .last { order: 3; }
+.tune-picks { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 7px 14px; align-items: baseline; padding: 12px 0; border-bottom: 1px solid #241f34; }
+.tune-panel:not(.wide) .tune-picks { grid-template-columns: 1fr; gap: 3px; }
+.tune-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.tune .tune-chip { padding: 3px 9px; border-radius: 12px; background: #1a1726; border-color: #2a2540; color: #a39cb8; font-size: 12px; }
+.tune .tune-chip b { font-weight: 600; font-size: 13px; color: #e8e2f4; }
+.tune .tune-chip:hover { border-color: #6a5a90; } .tune .tune-chip.on { background: #2a2440; border-color: #ffd860; } .tune .tune-chip.on b { color: #ffd860; }
+.tune .tune-chip .tune-count { padding-left: 6px; }
+.tune .tune-chip .tune-count:empty { display: none; }
+.tune .tune-fold { border: 0; background: none; padding: 0; font: inherit; color: #a39cb8; } .tune .tune-fold:hover { color: #fff; }
 .tune-right { min-width: 0; display: flex; flex-direction: column; }
 .tune-panel.wide .tune-right { min-height: 0; }
 .tune-right .tune-msg { padding: 8px 0 0; color: #ffd860; font-size: 13px; }

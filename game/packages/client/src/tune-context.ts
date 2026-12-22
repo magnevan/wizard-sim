@@ -9,7 +9,9 @@ import type { Cast } from '@wizard-sim/rules';
 export interface RecentCast { ids: number[]; cast: Cast; at: number }
 
 /** Spells remembered; an older one drops off. */
-const KEEP = 12;
+const KEEP = 24;
+/** Steps between looks at who is in the room. */
+const LOOK = 30;
 
 export class TuneContext {
   /** Steps counted since boot (the world's own clock starts over with each room). */
@@ -20,11 +22,16 @@ export class TuneContext {
   readonly weapons = new Map<string, number>();
   readonly guards = new Map<string, number>();
   readonly foes = new Map<number, number>();
+  /** Archetypes that have been in this world, near or far. */
+  readonly seen = new Set<number>();
+  private world: World | null = null;
 
   /** After a sim step, with the local player's seat. */
   step(w: World, seat: number): void {
     this.now++;
     const s = w.seats, b = w.bodies;
+    if (w !== this.world) { this.world = w; this.seen.clear(); }
+    if (this.now % LOOK === 1) for (let i = 0; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy) this.seen.add(b.arch[i]);
     for (const e of w.events) {
       if (e.kind === 'cast' && e.who === seat) {
         const ids = Array.from(s.castQueue.subarray(seat * QUEUE_MAX, seat * QUEUE_MAX + s.castLen[seat])), cast = CASTS[s.castId[seat]];

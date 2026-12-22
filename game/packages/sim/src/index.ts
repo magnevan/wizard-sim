@@ -57,3 +57,4 @@ export * from './bout';
 export * from './yard-gate';
 export * from './lines';
 export * from './talk';
+export * from './teaching';

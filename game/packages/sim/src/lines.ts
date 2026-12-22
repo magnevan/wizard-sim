@@ -6,6 +6,7 @@
 export interface Line { key: string; who: string; text: string; seconds: number }
 
 const LIST = [
+  { key: 'postings', who: 'Master', text: 'Postings will have to be after lunch. The main gate is short of hands this morning. Go and see the sergeant, please.', seconds: 5.5 },
   { key: 'greet', who: 'Sergeant', text: "You're what they sent? Something got through this morning, and everyone's on the wall.", seconds: 4.5 },
   { key: 'greet2', who: 'Sergeant', text: "These three are what's left, and we hold this gate till the horn blows twice. Let me see you stay on your feet.", seconds: 5 },
   { key: 'both', who: 'Sergeant', text: 'Both at once!', seconds: 2 },

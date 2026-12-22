@@ -36,6 +36,19 @@ export class Captions {
     if (key === this.shown) return;
     this.shown = key;
     this.root.classList.toggle('on', !!line);
-    if (line) { this.who.textContent = line.who; this.words.textContent = line.text; } // an ending line keeps its words as it fades
+    if (!line) return; // an ending line keeps its words as it fades
+    this.who.textContent = line.who; this.words.textContent = line.text;
+    this.fit();
+  }
+
+  /** Shrinks the box to its words: balanced rows leave it as wide as its limit otherwise. */
+  private fit(): void {
+    this.root.style.width = '';
+    const range = document.createRange();
+    range.selectNodeContents(this.words);
+    const rows = [...range.getClientRects()];
+    range.selectNodeContents(this.who);
+    rows.push(...range.getClientRects());
+    if (rows.length) this.root.style.width = `${Math.ceil(Math.max(...rows.map((r) => r.width))) + 1}px`;
   }
 }

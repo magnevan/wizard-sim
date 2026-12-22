@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three';
 import { MAX_SEATS, ORDERLY, T, drumAt, orderlyAt, orderlyLight, practiceDrum, type World } from '@wizard-sim/sim';
+import { tag } from '../census';
 import { instance, litLook, model, pose, type Inst } from '../art/model-pose';
 import { BODY_SCALE } from './bodies';
 
@@ -16,7 +17,7 @@ const FROM_Y = 2, TO_Y = 1.2;
 export class OrderlyView {
   private group = new THREE.Group();
   private parent: THREE.Object3D;
-  private holder = new THREE.Group();
+  private holder = tag(new THREE.Group(), 'bodies');
   private inst: Inst | null = null;
   private disc: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
   private edge: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;

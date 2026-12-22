@@ -612,7 +612,7 @@
           "walked": 260,
           "updated": 30,
           "calls": 30,
-          "tris": 7880
+          "tris": 27600
         },
         "glyphs": {
           "walked": 70,
@@ -621,10 +621,10 @@
           "tris": 220
         },
         "bodies": {
-          "walked": 150,
-          "updated": 330,
+          "walked": 300,
+          "updated": 480,
           "calls": 70,
-          "tris": 25730
+          "tris": 73720
         },
         "effects": {
           "walked": 270,
@@ -714,10 +714,10 @@
           "tris": 220
         },
         "bodies": {
-          "walked": 150,
+          "walked": 190,
           "updated": 330,
           "calls": 70,
-          "tris": 25730
+          "tris": 37730
         },
         "effects": {
           "walked": 270,
@@ -806,10 +806,10 @@
           "tris": 220
         },
         "bodies": {
-          "walked": 150,
+          "walked": 190,
           "updated": 330,
           "calls": 70,
-          "tris": 25730
+          "tris": 37730
         },
         "effects": {
           "walked": 270,
@@ -1087,10 +1087,10 @@
           "tris": 220
         },
         "bodies": {
-          "walked": 150,
+          "walked": 190,
           "updated": 330,
           "calls": 70,
-          "tris": 25730
+          "tris": 37730
         },
         "effects": {
           "walked": 290,
@@ -1313,6 +1313,22 @@
         "opening/guards yard byCategory.other.updated: 30 -> 110 (count 90)",
         "opening/guards yard byCategory.other.tris: 20 -> 1700 (count 1412)",
         "district/start court byCategory.walls.tris: 13750 -> 21980 (count 18311)"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "why": "teaching court: four court lamps that go out when the bench dies, and four stand-in people round it (drawn only within 45 u of the bench); the yard's orderly now counts as a body instead of 'other', and the court's stand-in nurse loads its model early enough for it to be measured",
+      "raised": [
+        "opening/start court byCategory.lamps.tris: 7880 -> 27600 (count 22993)",
+        "opening/start court byCategory.bodies.walked: 150 -> 300 (count 250)",
+        "opening/start court byCategory.bodies.updated: 330 -> 480 (count 396)",
+        "opening/start court byCategory.bodies.tris: 25730 -> 73720 (count 61432)",
+        "opening/main gate byCategory.bodies.walked: 150 -> 190 (count 154)",
+        "opening/main gate byCategory.bodies.tris: 25730 -> 37730 (count 31438)",
+        "opening/guards yard byCategory.bodies.walked: 150 -> 190 (count 154)",
+        "opening/guards yard byCategory.bodies.tris: 25730 -> 37730 (count 31438)",
+        "opening/road byCategory.bodies.walked: 150 -> 190 (count 154)",
+        "opening/road byCategory.bodies.tris: 25730 -> 37730 (count 31438)"
       ]
     }
   ],

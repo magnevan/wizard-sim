@@ -7,7 +7,7 @@
  *   slam (brute): locks a circle on its target's spot, then slams the ground: a shockwave rolls out
  *     from its fists and hits whoever is in the circle as it reaches them.
  *   bolt (archer): keeps its distance or hides behind a brute or shieldbearer, aims (tracking, then
- *     locked: the dodge window), then looses a slow bolt.
+ *     locked: the dodge window), then looses an arrow.
  *   grab (grabber): dashes, holds a wizard and drags them toward the edge, then throws them.
  *     A hard shove on the held wizard, enough damage, a stun or a freeze breaks the hold.
  *
@@ -42,7 +42,7 @@ const TRACK_SHARE = 0.55;
 const COVER_DIST = 2.2;
 const EDGE_MARGIN = 1.7;
 
-/** How far an archer's bolt flies, u: further only where its mode lets it shoot from further (EnemyRules.shotRange). */
+/** How far an archer's arrow flies, u: further only where its mode lets it shoot from further (EnemyRules.shotRange). */
 const BOLT_REACH = 15;
 /** What an archer's arrow hits with: one arcane rune's worth (about 16 damage). It flies as a MISSILE.arrow. */
 const BOLT_ELS = new Uint8Array(N_EL);

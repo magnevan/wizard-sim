@@ -11,7 +11,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { KIND, MAX_MISSILES, type World } from '@wizard-sim/sim';
+import { MAX_MISSILES, type World } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import { EarthStreaks, type StreakRock } from './earth-streaks';
 import { inFlight, isArrow } from './from-sim';
@@ -21,15 +21,17 @@ import { stoneMaterial } from './rock-mesh';
 const FLY_H = 1.2, LEN = 1.5, DIP = 0.3;
 /** Seconds each end lasts: stood in the ground, knocked off something, splinters. The last SHRINK of it, it dwindles away. */
 const LASTS = { ground: 1.4, knocked: 0.9, body: 0.45 } as const, SHRINK = 0.25;
+/** How long its streaks are, x a rock's: about another arrow's length behind it, so it isn't lost over flowers. */
+const STREAK = 2.4;
 /** Arrows drawn at once, splinters an arrow breaks into, and splinters drawn at once. */
 const CAP = 64, SPLINTERS = 7, CHIPS = 84;
 const WOOD = 0x9c5f2a, IRON = 0x868b97, VANE = 0xf4e6c4;
 
 type End = keyof typeof LASTS;
-/** An arrow's end: when, where, which way it flew, and how. */
-interface EndRec { tick: number; x: number; z: number; dx: number; dz: number; how: End }
-/** An arrow seen leaving: where and when, and its velocity (its streaks are a function of these). */
-interface Born { t: number; x: number; z: number; vx: number; vz: number }
+/** An arrow's end: when, where, which way it flew, how, and what was in flight (a rewind puts it back). */
+interface EndRec { tick: number; x: number; z: number; dx: number; dz: number; how: End; slot: number; was: Born }
+/** An arrow seen leaving: where and when, its velocity (its streaks are a function of these), whose it is, its radius and when its flight runs out (s). */
+interface Born { t: number; x: number; z: number; vx: number; vz: number; owner: number; r: number; until: number }
 
 /** A geometry in one flat colour. */
 function painted(g: THREE.BufferGeometry, hex: number): THREE.BufferGeometry {
@@ -68,7 +70,7 @@ export class ArrowsFx {
   private readonly mat = stoneMaterial(0.25);
   private readonly arrows = new THREE.InstancedMesh(arrowGeometry(), this.mat, CAP);
   private readonly chips = new THREE.InstancedMesh(painted(new THREE.BoxGeometry(0.24, 0.04, 0.04), WOOD), this.mat, CHIPS);
-  private readonly streaks = new EarthStreaks();
+  private readonly streaks = new EarthStreaks(STREAK);
   private readonly born: (Born | null)[] = new Array<Born | null>(MAX_MISSILES).fill(null);
   private ends: EndRec[] = [];
   private readonly m = new THREE.Matrix4(); private readonly q = new THREE.Quaternion(); private readonly q2 = new THREE.Quaternion();
@@ -79,30 +81,33 @@ export class ArrowsFx {
     this.group.add(this.streaks.group);
   }
 
-  /** After each sim step, shown or replayed: arrows seen leaving (or sent back), and ending. */
+  /**
+   * After each sim step, shown or replayed: arrows seen leaving (or sent back), and ending. An arrow has ended when its
+   * slot no longer holds it, whatever took it: not everything that clears a shot says so (a Shield wave), and a turret
+   * can fire into the slot in the same step.
+   */
   afterStep(w: World): void {
     const m = w.missiles, tick = w.clock[0], t = tick / 60;
-    for (const e of w.events) {
-      if (e.kind !== 'fizzle') continue;
-      for (let j = 0; j < MAX_MISSILES; j++) {
-        if (m.alive[j] || !isArrow(w, j) || m.owner[j] !== e.who || m.x[j] !== e.x || m.y[j] !== e.y) continue;
-        const sp = Math.hypot(m.vx[j], m.vy[j]) || 1;
-        this.ends.push({ tick, x: e.x, z: e.y, dx: m.vx[j] / sp, dz: m.vy[j] / sp, how: endOf(w, j) });
-        break;
-      }
-    }
     for (let j = 0; j < MAX_MISSILES; j++) {
-      if (!inFlight(w, j) || !isArrow(w, j)) { this.born[j] = null; continue; }
-      const r = this.born[j];
-      if (r && Math.hypot(r.x + r.vx * (t - r.t) - m.x[j], r.z + r.vz * (t - r.t) - m.y[j]) < 0.3) continue;
-      this.born[j] = { t, x: m.x[j], z: m.y[j], vx: m.vx[j], vz: m.vy[j] };
+      const live = inFlight(w, j) && isArrow(w, j), r = this.born[j];
+      if (!live && !r) continue;
+      const at = r ? t - r.t : 0, x = r ? r.x + r.vx * at : 0, z = r ? r.z + r.vz * at : 0;
+      const same = live && r && Math.hypot(x - m.x[j], z - m.y[j]) < 0.3;
+      if (same && m.vx[j] === r.vx && m.vy[j] === r.vz) continue;   // flying on (else a Mirror has just turned it)
+      if (r && !same) {
+        const sp = Math.hypot(r.vx, r.vz) || 1, how = endOf(w, x, z, r);
+        if (how) this.ends.push({ tick, x, z, dx: r.vx / sp, dz: r.vz / sp, how, slot: j, was: r });
+      }
+      this.born[j] = live ? { t, x: m.x[j], z: m.y[j], vx: m.vx[j], vz: m.vy[j], owner: m.owner[j], r: m.r[j], until: t + m.life[j] / 60 } : null;
     }
   }
 
   /** A rewind to `tick`: what was seen after it goes (the replay sees it again). */
   rewind(tick: number): void {
-    this.ends = this.ends.filter((r) => r.tick <= tick);
-    this.born.forEach((r, j) => { if (r && r.t > tick / 60 + 1e-6) this.born[j] = null; });
+    const seen = (r: Born) => r.t <= tick / 60 + 1e-6;
+    this.born.forEach((r, j) => { if (r && !seen(r)) this.born[j] = null; });
+    for (const e of this.ends) if (e.tick > tick && seen(e.was)) this.born[e.slot] = e.was;
+    this.ends = this.ends.filter((e) => e.tick <= tick);
   }
 
   /** Forget everything (a lab drawing another world). */
@@ -171,9 +176,14 @@ export class ArrowsFx {
   dispose(): void { this.arrows.geometry.dispose(); this.chips.geometry.dispose(); this.arrows.dispose(); this.chips.dispose(); this.mat.dispose(); this.streaks.dispose(); }
 }
 
-/** How ended arrow j met its end: the body it hurt, the floor its flight ran out over, or anything that stopped it. */
-export function endOf(w: World, j: number): End {
-  const m = w.missiles, b = w.bodies, i = m.lastHit[j];
-  if (i >= 0 && b.kind[i] !== KIND.none && Math.hypot(b.x[i] - m.x[j], b.y[i] - m.y[j]) <= b.r[i] + m.r[j] + 0.1) return 'body';
-  return m.life[j] <= 0 ? 'ground' : 'knocked';
+/**
+ * How arrow r, ended at (x, z), met its end: a body it hurt there, the floor its flight ran out over, or anything else that stopped it. Null off the map's edge.
+ */
+export function endOf(w: World, x: number, z: number, r: Pick<Born, 'owner' | 'r' | 'until'>): End | null {
+  const b = w.bodies;
+  if (Math.abs(x) > w.dims.w / 2 || Math.abs(z) > w.dims.h / 2) return null;
+  for (const e of w.events) {
+    if (e.kind === 'hit' && !e.dot && e.src === r.owner && e.who >= 0 && Math.hypot(e.x - x, e.y - z) <= b.r[e.who] + r.r + 0.3) return 'body';
+  }
+  return w.clock[0] / 60 >= r.until - 1e-6 ? 'ground' : 'knocked';
 }

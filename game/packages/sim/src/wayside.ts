@@ -38,8 +38,9 @@ export interface Wayfarer {
 }
 
 // (the pair stand as far apart as their moves were made for: tools/sprites-3d/pair_moves.py)
+// (he sits along the bench, facing west, with his bad leg up on it: the parapet hides whatever is in front: tools/sprites-3d/bench_moves.py)
 export const WAYSIDE: readonly Wayfarer[] = [
-  { id: 'bench', name: 'Osric', model: 'young-soldier', at: [82.7, -65], face: 0.25, seat: [-0.8, 0], from: 0 },
+  { id: 'bench', name: 'Osric', model: 'young-soldier', at: [82.7, -65], face: 0.5, seat: [-1, 0.1], from: 0 },
   { id: 'pair-0', name: 'Ilse', model: 'wounded2', at: [128.53, -63.4], face: 0.25, lean: 1, holds: 'holds', with: 2, from: 3 },
   { id: 'pair-1', name: 'Penn', model: 'wounded', at: [129.47, -63.4], face: 0.25, lean: -1, holds: 'held', with: 1, from: 3 },
 ];
@@ -63,7 +64,7 @@ export const WAY = {
   /** How far (u) one can be pushed from their place, hurt and mended. */
   hold: 0.05, give: 0.8,
   /** The body of the one on the bench, while he sits (u): it takes in the seat he is drawn on, so a beam aimed at him there finds him. */
-  seatR: 1.2,
+  seatR: 1.4,
 } as const;
 
 /** The state they add to w.inf: per wayfarer their body or -1, health, ticks since they were mended (0: hurt), the seat that healed them last, how many of DOWN's points they have passed (GONE: out of the world) and ticks on the way to the next. */

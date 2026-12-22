@@ -1,9 +1,10 @@
 // The road out of the infirmary (view3d/road-out.ts, infirmary-text.ts): lamps dark until the road opens (sim way-on.ts), then one
 // after another; the guard's two lines, beside him only, where the compiled scene has him.
 import { describe, expect, it } from 'vitest';
-import { createWorld, infirmaryWell, NO_INPUT, step, type World, captionNow, standAt } from '@wizard-sim/sim';
+import { createWorld, infirmaryWell, NO_INPUT, step, type World, captionNow, roadGuardLooks, standAt, WAYSIDE } from '@wizard-sim/sim';
 import { IS } from '../../sim/src/infirmary';
-import { GUARD_GO, GUARD_WAIT, guardPrompt } from '../src/infirmary-text';
+import { GUARD_GO, GUARD_WAIT, guardPrompt, HEAL_WAY } from '../src/infirmary-text';
+import { type BannerKit, roomView } from '../src/room-views';
 import { roadLampLevel, syncRoadOut } from '../src/view3d/road-out';
 import { ROAD_GLASS, roadLamp } from '../src/world/kit-lights';
 import infirmary from '../src/world/kit-infirmary.json';
@@ -80,8 +81,32 @@ describe('the road out of the infirmary', () => {
     expect(guardPrompt(o, 0)).toBeUndefined();
     free(o, true);
     expect(heard()).toBe(GUARD_GO.head);
+    // he looks at you, then up the road, away from the well, and at you again if you are still there
+    const [gx, gy] = standAt(o.def, 'roadGuard', 'calm')!, well = infirmaryWell(o.def)!, away = Math.hypot(gx - well.x, gy - well.y);
+    const look = (s: number) => { for (let k = 0; k < s * 60; k++) { beside(o); step(o, [NO_INPUT]); } return roadGuardLooks(o)!; };
+    expect(look(0.5)).toEqual([o.bodies.x[0], o.bodies.y[0]]);
+    const [x, y] = look(3);
+    expect(Math.hypot(x - well.x, y - well.y)).toBeGreaterThan(away + 5);
+    expect(look(6)).toEqual([o.bodies.x[0], o.bodies.y[0]]);
     // once: he has sent you on
     for (let k = 0; k < 300; k++) { beside(o); step(o, [NO_INPUT]); }
     expect(heard()).toBeUndefined();
+  });
+
+  it('asks for a heal beside the hurt on the road up, also while a friend is still at the well', () => {
+    const w = createWorld(1, 2, { room: 'opening', checkpoint: 'infirmary-lit' });
+    const well = infirmaryWell(w.def)!;
+    const shown = () => { let p: unknown; roomView(w).banner!({ seat: () => 0, prompt: (q: unknown) => { p = q; }, lesson: () => {} } as unknown as BannerKit, w, 0); return p; };
+    for (let k = 0; k < 3; k++) {
+      const [hx, hy] = WAYSIDE[k].at;
+      w.bodies.x[0] = well.x + hx + 3; w.bodies.y[0] = well.y + hy;
+      step(w, [NO_INPUT, NO_INPUT]);   // their bodies come into the world as a wizard nears
+      for (const x of [w.bodies.x[0], well.x + 5]) {
+        w.bodies.x[1] = x; w.bodies.y[1] = x === well.x + 5 ? well.y + 5 : w.bodies.y[0];
+        expect(shown()).toBe(HEAL_WAY);
+      }
+    }
+    w.bodies.x[0] += 30;
+    expect(shown()).not.toBe(HEAL_WAY);
   });
 });

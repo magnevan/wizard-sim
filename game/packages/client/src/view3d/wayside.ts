@@ -1,6 +1,6 @@
 /**
- * The hurt on the road up (sim wayside.ts), posed from w.inf alone. One sits on the ledge's bench and stands up from it
- * once mended; at the ramp's foot she holds him up, his arm over her shoulders and one
+ * The hurt on the road up (sim wayside.ts), posed from w.inf alone. One sits along the ledge's bench, bent over his
+ * bandaged leg (tools/sprites-3d/bench_moves.py), and stands up from it once mended; at the ramp's foot she holds him up, his arm over her shoulders and one
  * foot off the ground (tools/sprites-3d/pair_moves.py), till both are
  * well. Then their own walk takes them down the road.
  */
@@ -9,8 +9,8 @@ import type { BodyFx } from './fx/infusion';
 
 /** Times (s) in the `standup` clip: getting up from low, on their feet, its still end. */
 const UP = { low: 5, feet: 6.1, still: 6.6, end: 8.2 };
-/** u of the bench's seat over the paving, s to get up, u forward on the way, and the lengths (s) of the `rest` clip and of the pair's. */
-const SEAT_UP = 0.1, RISE_S = 1.6, FORWARD = 0.8, REST_S = 11.3, PAIR_S = 3;
+/** u of the bench's seat over the paving, s to get up, u forward on the way, and the lengths (s) of his own clip and of the pair's. */
+const SEAT_UP = 0.1, RISE_S = 1.6, FORWARD = 0.8, LEG_S = 3, PAIR_S = 3;
 
 const smooth = (u: number): number => { const c = Math.min(1, Math.max(0, u)); return c * c * (3 - 2 * c); };
 /** Back and forth between a and b, once every `s` seconds. */
@@ -37,5 +37,5 @@ export function wayfarerBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   if (p.holds) return up > 0 ? pose : { ...pose, move: p.holds, t: ((w.clock[0] + alpha) / 60) % PAIR_S };
   const off = wayfarerSeat(w, i, alpha);
   if (!off) return pose;
-  return up > 0 ? { ...pose, off, lift: SEAT_UP * (1 - up), t: UP.low + (UP.feet - UP.low) * up } : { ...pose, off, lift: SEAT_UP, move: 'rest', t: now % REST_S };
+  return up > 0 ? { ...pose, off, lift: SEAT_UP * (1 - up), t: UP.low + (UP.feet - UP.low) * up } : { ...pose, off, lift: SEAT_UP, move: 'leg', t: now % LEG_S };
 }

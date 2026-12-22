@@ -43,7 +43,7 @@ def load(slug):
     ad = arm.animation_data
     for t in list(ad.nla_tracks): ad.nla_tracks.remove(t)
     for pb in arm.pose.bones: pb.rotation_mode = 'QUATERNION'
-    act = next(a for a in bpy.data.actions if a.name.startswith('Idle'))
+    act = next(a for a in bpy.data.actions if a.name.lower().startswith('idle'))
     ad.action = act
     if len(act.slots): ad.action_slot = act.slots[0]
     bpy.context.scene.frame_set(0); bpy.context.view_layer.update()

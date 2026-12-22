@@ -14,9 +14,10 @@ topic: Sim and determinism
 - The graduates run in lanes `LANE` apart, each with its own start, and only close up at the gate hall's door (`client/src/view3d/teaching.ts`).
 - The hurt on the road up call once, as they come into the picture (`sim/src/talk.ts` `callFor`), and nobody calls who is already well.
 - The two at the ramp are 0.94 u apart and hold one looped pose each (`held`, `holds`), made by `tools/sprites-3d/pair_moves.py`.
+- The one on the bench sits along it, bent over his bandaged leg on the seat (`leg`, `tools/sprites-3d/bench_moves.py`): the parapet in front hides whatever hangs down, so a leg stretched out ahead of him wouldn't be seen. His body reaches to where he is drawn (`WAY.seatR`), so a beam aimed at him there finds him.
 
 **Why.** The two distances are what stops the flicker; the least stand only covers a wizard who dodges back and forth across one of them.
 
-**Rejected.** The `idle` clip for anyone standing and facing you: it swings the body about 100 degrees to each side, so they look behind them. They sway between two moments of a clip that faces ahead instead. Leaning the two whole bodies together: from the game's camera they were two men side by side.
+**Rejected.** The `idle` clip for anyone standing and facing you: it swings the body about 100 degrees to each side, so they look behind them. They sway between two moments of a clip that faces ahead instead. Leaning the two whole bodies together: from the game's camera they read as two people standing side by side.
 
 **Consequences.** The pair's pose only fits at their distance, so moving one means making the clips again. In #566 the exact cause in Magne's game wasn't reproduced; a knot off to the side and a leader on their way back are the two ways found to miss a cut, and both have tests.

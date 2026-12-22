@@ -52,7 +52,7 @@ interface Speaker {
  * the client's scenery is placed by (`who` on their row in client view3d/townsfolk.ts).
  */
 const SPEAKER_LIST = {
-  teacher: { who: 'Teacher', place: 'court', reach: 40, stand: { from: marker('start--bench'), at: [-16.4, -4.2] } },
+  teacher: { who: 'Teacher', place: 'court', reach: 40, stand: { from: marker('start--bench'), at: [-7.4, -2.6] } },
   // (as far as from anywhere on her floor to the main gate)
   sergeant: { who: 'Sergeant', place: 'yard', reach: 48, body: sergeant },
   // and once she has come to the battery

@@ -17,6 +17,7 @@ import type { PinsHost, PinsPanel } from './pins';
 import type { ReportBox, ReportHost } from './report';
 import type { StatsPanel } from './stats-panel';
 import type { ToolsPanel } from './tools-panel';
+import { TuneContext } from './tune-context';
 import type { TunePanel } from './tune-panel';
 
 /** What main3d.ts knows about the running game: label / value rows, the last load's full timing as text (Copy last load), and the flags ("tuned", "paused", "net ..."). */
@@ -55,15 +56,39 @@ abstract class PanelSlot<T extends { toggle(): void }> {
 
 export class TuneSlot extends PanelSlot<TunePanel> {
   private gateNow: TunePanel['gate'] = null;
-  constructor(openNow: boolean) {
+  /** What the player did lately, noted every step from boot, open or not. */
+  private readonly context = new TuneContext();
+  /** `onToggle`: it opened, shut or changed size (let go of the keys). */
+  /** Is another screen (the Esc menu, the report, the map, the pins) open over the panel? Then keys and clicks are its. */
+  above: () => boolean = () => false;
+  constructor(private world: World, private seat: () => number, private onToggle: () => void, openNow: boolean) {
     super('right', 'F2', 'Tune', 'Tuning panel', 3);
+    // While it covers the game, the game and the menu get no keys or clicks (typing in its fields still works); Esc or a
+    // click beside it shuts it. The panels' own keys (F2 to F9) and the browser's go through.
+    addEventListener('keydown', (e) => {
+      if (!this.covering || this.above() || /^F\d+$/.test(e.code)) return;
+      if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) this.real!.escape(); return; }
+      const field = e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+      if (e.key === '/' && !field) { e.preventDefault(); this.real!.focusSearch(); }
+      if (!field) e.stopImmediatePropagation();
+    }, true);
+    addEventListener('pointerdown', (e) => {
+      if (!this.covering || this.above() || !(e.target instanceof Element) || this.real!.rootEl!.contains(e.target)) return;
+      if (e.target.closest('.dbg-bar')) return; // the panels' own buttons: Tune's shuts it on the click
+      e.preventDefault(); e.stopImmediatePropagation();
+      this.toggle();
+    }, true);
     if (openNow) this.toggle();
   }
   protected async make(): Promise<TunePanel> {
-    const p = new (await import('./tune-panel')).TunePanel(this.button);
+    const p = new (await import('./tune-panel')).TunePanel(this.button, { world: this.world, seat: this.seat, context: this.context, onToggle: this.onToggle });
     p.gate = this.gateNow;
     return p;
   }
+  /** Open at full size, over the game: offline the sim stands still (main3d.ts). */
+  get covering(): boolean { return !!this.real?.covering; }
+  afterStep(): void { this.context.step(this.world, this.seat()); }
+  frame(now: number): void { this.real?.frame(now); }
   /** Online play (netplay.ts): the tuning goes through the match (TunePanel.gate). */
   set gate(g: TunePanel['gate']) { this.gateNow = g; if (this.real) this.real.gate = g; }
   /** The match changed the tuning: show it. */

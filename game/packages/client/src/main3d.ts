@@ -167,7 +167,7 @@ async function boot(): Promise<void> {
     addEventListener('unhandledrejection', (e) => log.error(e.reason));
     document.addEventListener('visibilitychange', () => log.visible(document.visibilityState !== 'hidden'));
   }
-  const tune = new TuneSlot(optOn('tune'));
+  const tune = new TuneSlot(world, () => (net?.state === 'playing' ? net.seat : 0), () => { if (tune.covering && menu?.open) menu.hide(); keyboard.release(); pads.resync(); }, optOn('tune'));
   const tools = new ToolsSlot(world, view.camera, view.canvas, optOn('tools'));
   tools.addSection('Weather', weatherControls);   // wind and cloud knobs (world/weather.ts), to see they're there
   const stats = new StatsSlot(world, optOn('stats'));
@@ -236,7 +236,7 @@ async function boot(): Promise<void> {
       log?.beginOnline({ ...at, runes: optOn('runes') }, { match, seat, tunes });
       s.onConfirm = (t, inputs, after) => log?.confirmed(t, inputs, after);
       s.hooks = {
-        before: (w) => { grantRunes(); net!.beforeTick(w.clock[0]); view.beforeStep(w); }, after: (w) => { if (!s.replaying) { log?.shown(); view.afterStep(w); help?.afterStep(w); stats.afterStep(); tools.afterStep(); saves.update(w.mode.reached?.(w), partyOf(w)); checkLeave(); } else view.replayStep(w); },
+        before: (w) => { grantRunes(); net!.beforeTick(w.clock[0]); view.beforeStep(w); }, after: (w) => { if (!s.replaying) { log?.shown(); view.afterStep(w); help?.afterStep(w); stats.afterStep(); tune.afterStep(); tools.afterStep(); saves.update(w.mode.reached?.(w), partyOf(w)); checkLeave(); } else view.replayStep(w); },
         preRewind: (w) => view.notePreRewind(w), postRewind: (w) => view.notePostRewind(w, net!.seat),
       };
     });
@@ -390,7 +390,8 @@ async function boot(): Promise<void> {
     report: report ? () => { menu!.hide(); report.show(); } : undefined,
   });
   view.hud.paint.onRebind = () => menu!.rebindRunes();
-  view.hud.paint.blocked = () => !!menu?.open || !!report?.open;
+  view.hud.paint.blocked = () => !!menu?.open || !!report?.open || tune.covering;
+  tune.above = () => !!menu?.open || !!report?.open || !!mapView?.open || !!pins?.open;
   const menuAsk = opt('menu');
   const menuSection = MENU_SECTIONS.find((x) => x.toLowerCase() === (menuAsk ?? '').toLowerCase());
   if (menuAsk) menu.show(menuSection ?? 'Resume');
@@ -413,6 +414,7 @@ async function boot(): Promise<void> {
     prof.begin('panels');
     help?.afterStep(world);
     stats.afterStep();
+    tune.afterStep();
     tools.afterStep();
     if (!headless) saves.update(world.mode.reached?.(world), partyOf(world));
     prof.end();
@@ -466,7 +468,7 @@ async function boot(): Promise<void> {
     else if (net?.state === 'playing') netSteps(now);
     else if (net?.waiting) { /* in from the lobby: the match hasn't begun */ }
     else if (busy) { /* the room is still loading: offline, the world waits for it (online it can't) */ }
-    else if (report?.open || menu!.pausing || (mapView?.open && !onlinePlay())) { /* the world stands still */ }
+    else if (report?.open || menu!.pausing || ((mapView?.open || tune.covering) && !onlinePlay())) { /* the world stands still */ }
     else if (tools.paused) for (let n = tools.takeSteps(); n > 0; n--) runStep();
     else {
       acc = Math.min(acc + ((now - last) / 1000) * tools.timeScale, 8 * DT);
@@ -479,6 +481,7 @@ async function boot(): Promise<void> {
     prof.begin('panels');
     waitPanel?.frame();
     stats.frame(now);
+    tune.frame(now);
     inspect.frame();
     prof.end();
     try {

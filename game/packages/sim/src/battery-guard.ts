@@ -8,6 +8,9 @@
  *   CHARGE  hers alone, once for each start of the fight on foot. RAISE, SWING, LEAN: the yard's swing, slow as ever.
  *   POST    each stands at a spot of their own, goes only for what comes within GATE_HOLD.keep of it, and goes back.
  *
+ * An archer within GATE_HOLD.answer of the post of whoever it is shooting at is answered: the guard raises his shield
+ * towards it, which stops what comes from there, and she runs out, puts it on its back and comes back.
+ *
  * They stand clear of the well because a wizard's nova reaches 7 u and hurts them. They can be hurt but not killed
  * (Mode.spares): at the last of their health they go down for GATE_HOLD.out s, and nothing goes for them meanwhile. Who is
  * who is in battery.post, what she is doing in battery.guard; their bodies are in the world only while a wizard is
@@ -21,7 +24,7 @@ import { T } from './config';
 import { DS, drumOver } from './drum';
 import { EL } from './elements';
 import { inFight } from './encounter';
-import { len } from './geom';
+import { angleDiff, len } from './geom';
 import { addKnock } from './hit';
 import { steer } from './nav';
 import { savedPatients } from './patients';
@@ -46,6 +49,8 @@ export const GATE_HOLD = {
   knock: 6,
   /** u from their post within which they go for an enemy. */
   keep: 6,
+  /** u from their post within which an archer shooting at them is answered, and the half-angle (turns) the guard's shield covers. */
+  answer: 16, cover: 0.18,
   /** s one of them lies at the last of their health, and the share they get up with. */
   out: 4, upHp: 0.4,
   /** u: with no wizard this near the gate their bodies are gone, till one comes back. */
@@ -82,6 +87,32 @@ export function guardPost(w: World, i: number): [number, number] | undefined {
   const at = SPOTS[p < POST.saved ? p - POST.her : 2 + comrades(w).indexOf(PATIENTS[p - POST.saved])] ?? SPOTS[0];
   return [gate[0] + at[0], gate[1] + at[1]];
 }
+/** The archer shooting at the gate's people that they answer (the nearest to whom it shoots at), or -1. One on its back shoots nobody. */
+export function gateShooter(w: World): number {
+  if (!w.battery) return -1;
+  const b = w.bodies;
+  let best = -1, bd: number = GATE_HOLD.answer;
+  for (let k = MAX_SEATS; k < b.kind.length; k++) {
+    if (b.arch[k] !== ARCH.caster || !inFight(w, k) || b.hp[k] <= 0 || b.down[k] > 0) continue;
+    const t = b.target[k];
+    if (t < 0 || !atGate(w, t)) continue;
+    const [x, y] = guardPost(w, t)!, d = len(b.x[k] - x, b.y[k] - y);
+    if (d < bd) { bd = d; best = k; }
+  }
+  return best;
+}
+
+/** The archer the guard, body i, has his shield up against, or -1: not while he is down, held by cold or lightning, or fighting. */
+export function shieldAgainst(w: World, i: number): number {
+  const b = w.bodies;
+  return atGate(w, i) && w.battery!.post[i] === POST.guard && b.down[i] <= 0 && b.frozen[i] <= 0 && b.stun[i] <= 0 && b.target[i] < 0 ? gateShooter(w) : -1;
+}
+
+/** Does a raised shield stop what reaches body t going (dirX, dirY) (Mode.blocks)? */
+export function shieldStops(w: World, t: number, dirX: number, dirY: number): boolean {
+  return shieldAgainst(w, t) >= 0 && Math.abs(angleDiff(atan2Turns(-dirY, -dirX), w.bodies.face[t])) <= GATE_HOLD.cover;
+}
+
 /** May ally i go for enemy t: near enough its post (EnemyRules.allyMinds). */
 export function guardMinds(w: World, i: number, t: number): boolean {
   const at = guardPost(w, i);
@@ -180,7 +211,8 @@ function sergeant(w: World, her: number): void {
         const [i, d] = threat(w, (k) => len(b.x[k] - px, b.y[k] - py) < GATE_HOLD.charge);
         if (i >= 0 && d < GATE_HOLD.upon) { g[GS.charged] = 1; g[GS.prey] = i; go(GP.charge); return; }
       }
-      const near = nearestTo(w, her, (k) => guardMinds(w, her, k));
+      let near = nearestTo(w, her, (k) => guardMinds(w, her, k));
+      if (near < 0) near = gateShooter(w);
       if (near >= 0) { g[GS.prey] = near; go(GP.charge); return; }
       if (stride(w, her, px, py, 0, GATE_HOLD.run)) lookOut(w, her);
       return;
@@ -245,7 +277,9 @@ export function tickGuard(w: World, fighting: boolean, over: boolean): void {
     const [x, y] = guardPost(w, i)!;
     if (len(b.x[i] - x, b.y[i] - y) > 0.5) continue;
     b.speedMult[i] = 1;
-    if (b.ai[i] === AI.approach && b.target[i] < 0) lookOut(w, i);
+    const k = shieldAgainst(w, i);
+    if (k >= 0) b.face[i] = atan2Turns(b.y[k] - b.y[i], b.x[k] - b.x[i]);
+    else if (b.ai[i] === AI.approach && b.target[i] < 0) lookOut(w, i);
   }
 }
 

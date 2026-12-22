@@ -113,13 +113,11 @@ export function tickMissiles(w: World): void {
   }
 }
 
-const SEEK_COS = cosTurns(SHAPES.healSeekCone), TURN_COS = cosTurns(SHAPES.healTurn / 60), TURN_SIN = sinTurns(SHAPES.healTurn / 60);
-
 /** A healing shard turns toward the hurt ally (not its caster) nearest its heading, a limited angle a tick. */
 function seekHurt(w: World, j: number): void {
   const m = w.missiles, b = w.bodies, o = m.owner[j];
   const sp = len(m.vx[j], m.vy[j]) || 1, ux = m.vx[j] / sp, uy = m.vy[j] / sp;
-  let best = -1, bc = SEEK_COS, bx = 0, by = 0;
+  let best = -1, bc = cosTurns(SHAPES.healSeekCone), bx = 0, by = 0;
   for (let i = 0; i < b.kind.length; i++) {
     if (!alive(w, i) || i === o || b.team[i] !== b.team[o] || b.hp[i] >= b.maxHp[i]) continue;
     const dx = b.x[i] - m.x[j], dy = b.y[i] - m.y[j], d = len(dx, dy);
@@ -129,9 +127,10 @@ function seekHurt(w: World, j: number): void {
   }
   if (best < 0) return;
   let nx = bx, ny = by;
-  if (bc < TURN_COS) { // too far round to reach this tick: turn the most it can, toward the ally
-    const s = ux * by - uy * bx >= 0 ? TURN_SIN : -TURN_SIN;
-    nx = ux * TURN_COS - uy * s; ny = ux * s + uy * TURN_COS;
+  const turn = cosTurns(SHAPES.healTurn / 60);
+  if (bc < turn) { // too far round to reach this tick: turn the most it can, toward the ally
+    const s = (ux * by - uy * bx >= 0 ? 1 : -1) * sinTurns(SHAPES.healTurn / 60);
+    nx = ux * turn - uy * s; ny = ux * s + uy * turn;
   }
   m.vx[j] = nx * sp; m.vy[j] = ny * sp;
 }

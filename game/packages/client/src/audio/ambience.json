@@ -3,7 +3,7 @@
   "places": {
     "start": {"at": ["start--bench"], "full": 22, "gone": 45},
     "court": {"at": ["court--armillary", "armillary"], "full": 28, "gone": 75},
-    "yard": {"at": ["yard--focus", "drum", "focus"], "full": 35, "gone": 65},
+    "yard": {"at": ["drum"], "full": 18, "gone": 45},
     "infirmary": {"at": ["infirmary--well"], "rooms": ["infirmary"], "full": 45, "gone": 85},
     "battery": {"at": ["battery--well"], "rooms": ["battery"], "full": 40, "gone": 75}
   },

@@ -15,6 +15,6 @@ topic: Audio
 - One finished loop per place, crossfaded: two similar loops overlap at every border, and every change of balance is a new file.
 - The old engine's `bed` calls: one bed at a time, by room. Nothing called them any more.
 
-**Consequences.** Balance is data: a mix changes without rendering anything. Until a set is picked it is silent unless the page is opened with `?ambience=` (`ambience-trial.ts`), where B switches set and V the mood. The start court, courtyard and yard have an uneasy mix but nothing in the sim that says when to play it yet.
+**Consequences.** Balance is data: a mix changes without rendering anything. Until a set is picked it is silent unless the page is opened with `?ambience=` (`ambience-trial.ts`), where B switches set and V the mood. The start court and courtyard have an uneasy mix but nothing in the sim that says when to play it yet.
 
 **Record.** [#38](https://github.com/magnevan/wizard-sim/issues/38).

@@ -12,7 +12,6 @@ import { CLIFF, CLIFF_FOOT, CLIFF_MAP, cliffCopies, cliffDepthMap, cliffFront, c
 import { screeGeometry } from './kit-scree';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { inset, joinRuns, post as railPost, postPoints, railRun, simplify, spans, type RailPt, type RailSeg } from './kit-rail';
 import { fallMesh } from './kit-fall';
 import { pipeMesh, type PipeMats, type PipeRun } from './kit-pipe';
@@ -43,6 +42,7 @@ import { BAKED_ONLY, CACHE_GLSL, CACHE_U, splitBaked } from './ground-cache';
 import { tag } from '../census';
 import { runAll, type Step } from '../slices';
 import { loadTiming } from '../load-timing';
+export { setupStage } from './stage-lights';
 
 export type Inst = { p: string; /** degrees tipped toward its front (dress pieces) */ roll?: number; /** a building placed as a range piece: its length, storeys and roof (world/building/range.ts) */ range?: { length?: number; storeys?: number; roof?: 'flat' | 'hip' | 'gable' | 'shed' }; style?: string; mat?: string; inset?: number; x: number; y: number; x2?: number; y2?: number; h: number; low?: number; rot: number; len?: number; v?: string; dx?: number; dy?: number; n?: number; src?: string; e?: [number, number]; o?: string; ox?: number; oy?: number;
   /** a fall's lip (fall.curtain): its line in u, the lower water on the right */
@@ -57,29 +57,6 @@ export type KitData = { G: number; size: [number, number]; floors: Floor[]; inst
 
 export const M = 1 / 0.6;                         // u per metre
 export const yOf = (m: number) => m * M;
-
-/** Lights, environment and the sun (move the sun with its target to follow the camera). */
-export function setupStage(renderer: THREE.WebGLRenderer, scene: THREE.Scene): THREE.DirectionalLight {
-  renderer.shadowMap.enabled = true;
-  // three dropped PCFSoft and swaps it for PCF at the first shadow render, which changes every program's key: any
-  // shader compiled before then (the warm-up) would compile again
-  renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  scene.background = new THREE.Color(0x1d2027);
-  const pmrem = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment();
-  scene.environment = pmrem.fromScene(room, 0.04).texture;
-  // the map is made: the generator's and the room's own buffers aren't needed again (the map is the scene's to free)
-  pmrem.dispose(); room.dispose();
-  scene.environmentIntensity = 0.35;
-  scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x5a5048, 0.9));
-  const sun = new THREE.DirectionalLight(0xfff0dc, 2.6);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(4096, 4096);
-  Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 200 }); sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
-  scene.add(sun, sun.target);
-  return sun;
-}
 
 // greybox materials: one tone per role, so a join reads by shape, not by texture
 const mat = (c: number, r = 0.9) => new THREE.MeshStandardMaterial({ color: c, roughness: r });

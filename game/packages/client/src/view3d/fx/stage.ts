@@ -47,7 +47,8 @@ const HAZE = new THREE.ShaderMaterial({
  * gTone: x contrast round y (1: as is), z shaded greens' extra saturation (negative: duller), w how far lit greens brighten and
  * shaded ones deepen (0: none; 0.35: +-17%). gLift: added to the darks. gLawn: x every green's value (1: as is; under 1 keeps
  * lit lawn from reading lime), y lit greens' extra saturation. gStoneCool, gStoneLift: the shade multiplier and lift that warm
- * hues (stone, sand, rose paving) take in place of gCool and gLift (x 0: off), so stone shade stays warm-neutral.
+ * hues (stone, sand, rose paving) take in place of gCool and gLift (x 0: off), so stone shade stays warm-neutral. gCut 1: the frame
+ * is a cut-out over the page (premultiplied, on a canvas with alpha), graded by its own colours and as see-through as it was.
  */
 export const GRADE = {
   gA: { value: new THREE.Vector4(0, 1, 0, 0) },
@@ -61,6 +62,7 @@ export const GRADE = {
   gStoneCool: { value: new THREE.Vector3(0, 0, 0) },
   gStoneLift: { value: new THREE.Vector3(0, 0, 0) },
   gDebug: { value: 0 },
+  gCut: { value: 0 },
 };
 
 /** Grade presets for `?grade=` (Tune › URL options › Colour grade): 0 off, 2 round 2 (greener lawns, cooler shade),
@@ -98,7 +100,7 @@ const GRADE_MAT = new THREE.ShaderMaterial({
   uniforms: { tOut: { value: null }, tFin: { value: null }, tMask: { value: null }, ...GRADE },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: `
-    uniform sampler2D tOut, tFin, tMask; uniform vec4 gA; uniform vec3 gWarm, gCool, gGreen, gLift; uniform vec4 gSplit, gTone; uniform vec2 gLawn; uniform vec3 gStoneCool, gStoneLift; uniform float gDebug; varying vec2 vUv;
+    uniform sampler2D tOut, tFin, tMask; uniform vec4 gA; uniform vec3 gWarm, gCool, gGreen, gLift; uniform vec4 gSplit, gTone; uniform vec2 gLawn; uniform vec3 gStoneCool, gStoneLift; uniform float gDebug, gCut; varying vec2 vUv;
     vec3 rgb2hsv(vec3 c) {
       vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
       vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
@@ -111,7 +113,8 @@ const GRADE_MAT = new THREE.ShaderMaterial({
       return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);
     }
     void main() {
-      vec3 c = texture2D(tOut, vUv).rgb, fin = texture2D(tFin, vUv).rgb; vec4 m = texture2D(tMask, vUv);
+      vec4 src = texture2D(tOut, vUv); float cut = mix(1.0, src.a, gCut);
+      vec3 c = src.rgb / max(cut, 1e-3), fin = texture2D(tFin, vUv).rgb; vec4 m = texture2D(tMask, vUv);
       const vec3 Y = vec3(0.2126, 0.7152, 0.0722);
       // where the effects drew (their own picture on black, occluded by the world): by their brightest channel against
       // the frame's, so a faint blue or violet effect counts as much as a green one, and by their coverage
@@ -151,7 +154,7 @@ const GRADE_MAT = new THREE.ShaderMaterial({
       float k = 1.0 - gA.z; vec3 over = max(g - k, 0.0);
       g = min(g, vec3(k)) + over / (1.0 + over / max(gA.z, 1e-3));
       vec3 o = mix(c, mix(g, c, fx), gA.x);
-      gl_FragColor = vec4(gDebug > 1.5 ? abs(o - c) * 8.0 : gDebug > 0.5 ? vec3(fx) : o, 1.0);
+      gl_FragColor = vec4(gDebug > 1.5 ? abs(o - c) * 8.0 : gDebug > 0.5 ? vec3(fx) : o, 1.0) * cut;
     }`,
   depthTest: false, depthWrite: false,
 });

@@ -1,6 +1,7 @@
 /**
  * The lobby (?join=CODE, or ?join=new for a fresh room): who is here, where to, and Start. It comes up before any of the
- * game is loaded, so a friend with the link is in within a second or two. On Start every page loads the game in place
+ * game is loaded, so a friend with the link is in within a second or two; the wizards in the picture follow when they have
+ * loaded (lobby-scene.ts). On Start every page loads the game in place
  * (the connections stay up) and the match begins once all of them have (NetPlay.enterFrom, wait-panel.ts).
  * why: code/2026-12-22-lobby-before-the-game
  */
@@ -11,28 +12,51 @@ import { Room, party } from './net/lobby';
 import { MAX_MEMBERS, NAME_MAX, cleanCode, cleanName } from './net/room-msg';
 import { newCode, webrtcBus } from './net/webrtc';
 import { inviteLink, loadName, saveName } from './invite';
+import { SPOTS, VIEW, onPicture } from './lobby-view';
+import type { LobbyScene } from './lobby-scene';
 
 const CSS = `
 html, body { overflow: auto; }
-.lb { min-height: 100%; box-sizing: border-box; max-width: 980px; margin: 0 auto; padding: 28px 20px 40px; font: 15px/1.45 system-ui, sans-serif; color: #d6d9e2; }
-.lb h1 { font-size: 22px; margin: 0 0 18px; } .lb h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #8d93a6; margin: 0 0 8px; }
-.lb-cols { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); gap: 32px; }
-@media (max-width: 720px) { .lb-cols { grid-template-columns: 1fr; } }
-.lb-code { font-size: 40px; font-weight: 700; letter-spacing: .2em; color: #ffd860; line-height: 1.1; margin-bottom: 8px; }
-.lb button, .lb input { font: inherit; color: inherit; background: #262a34; border: 1px solid #454b5c; border-radius: 6px; padding: 6px 12px; }
-.lb button { cursor: pointer; } .lb button:hover:enabled { border-color: #8ec5ff; } .lb button:disabled { cursor: default; opacity: .7; }
-.lb-seat { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid #2a2e39; min-height: 24px; }
-.lb-seat i { width: 14px; height: 14px; border-radius: 50%; flex: none; } .lb-seat span { color: #8d93a6; font-size: 13px; margin-left: auto; }
-.lb-seat.free { color: #6d7384; }
-.lb-place { display: block; width: 100%; text-align: left; margin-bottom: 8px; } .lb-place small { display: block; color: #9aa0b2; }
-.lb .on { border-color: #ffd860; background: #353243; }
-.lb-at { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px 14px; } .lb-at button { font-size: 13px; padding: 3px 9px; }
-.lb .lb-start { width: 100%; margin-top: 10px; padding: 12px; font-size: 18px; font-weight: 700; color: #23180a; background: #ffd860; border-color: #ffd860; }
-.lb-note { color: #9aa0b2; font-size: 13px; margin: 8px 0; }
-.lb-name { margin: 22px 0; } .lb-name input { width: 11em; margin-left: 8px; }
+.lb { position: relative; min-height: 100%; overflow: hidden; box-sizing: border-box; background: #1a0d18; color: #f3e6cc; font: 16px/1.4 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif; }
+.lb *, .lb *::before { box-sizing: border-box; }
+.lb-court { position: absolute; left: 0; top: 0; right: 0; overflow: hidden; }
+.lb-court img, .lb-court canvas { position: absolute; display: block; max-width: none; }
+.lb-court canvas { opacity: 0; transition: opacity .5s; } .lb-court canvas.up { opacity: 1; }
+.lb-court::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#120a16c4, #0000 190px); }
+.lb-tag { position: absolute; z-index: 1; transform: translate(-50%, 0); max-width: 10.5em; padding: 3px 12px 5px; border-radius: 9px; background: #1a0d18e8; border: 2px solid; text-align: center; font-size: 18px; font-weight: 700; line-height: 1.2; box-shadow: 0 2px 6px #0008; }
+.lb-tag b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lb-tag small { display: block; font-size: 13.5px; font-weight: 400; color: #d9c7a6; white-space: nowrap; }
+.lb-tag.free { padding: 0; border: 0; background: none; box-shadow: none; font-size: 16px; text-shadow: 0 1px 3px #000, 0 0 8px #000, 0 0 2px #000; white-space: nowrap; max-width: none; }
+.lb-ring { position: absolute; z-index: 1; transform: translate(-50%, -50%); border: 3px dashed #fff3c4cc; border-radius: 50%; box-shadow: inset 0 0 16px #ffd86066, 0 0 6px #0006; }
+.lb-head { position: relative; z-index: 2; padding: 22px 0 0 40px; text-shadow: 0 1px 3px #000, 0 0 10px #000; width: max-content; max-width: 100%; }
+.lb h1 { margin: 0; font-size: 44px; line-height: 1.15; letter-spacing: 1.5px; color: #ffe2a0; } .lb-head p { margin: 2px 0 12px; font-size: 18px; }
+.lb h2 { margin: 0 0 8px; font-size: 14px; letter-spacing: 2px; text-transform: uppercase; color: #d8b071; }
+.lb-panel { position: relative; z-index: 2; background: #22112af5; border: 3px solid #b5652f; border-radius: 16px; box-shadow: 0 0 0 4px #7c3b1f, 0 12px 40px #000a, inset 0 0 30px #0008; padding: 20px 24px; }
+.lb.wide .lb-panel { position: absolute; right: 28px; top: 28px; max-height: calc(100% - 56px); overflow: auto; } .lb:not(.wide) .lb-panel { margin: 0 12px 16px; padding: 16px; }
+.lb button, .lb input { font: inherit; color: #ffe2a0; background: #351a3a; border: 2px solid #a8713a; border-radius: 9px; padding: 6px 14px; }
+.lb button { cursor: pointer; font-weight: 700; } .lb button:hover:enabled { border-color: #ffd860; } .lb button:disabled { cursor: default; }
+.lb :focus-visible { outline: 3px solid #fff3c4; outline-offset: 2px; }
+.lb-name input { width: 9.5em; margin: 0 10px 0 8px; font-weight: 400; background: #1a0d18d8; }
+.lb-top { display: flex; flex-wrap: wrap; gap: 6px 20px; justify-content: space-between; align-items: center; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 2px solid #6b3a2c; } .lb-top h2 { margin: 0; }
+.lb-code { font-size: 44px; font-weight: 700; letter-spacing: .2em; color: #ffd860; line-height: 1.1; }
+.lb-note { color: #cdb9a0; font-size: 14.5px; margin: 6px 0 0; } .lb-top .lb-note { flex-basis: 100%; margin: 0; }
+.lb-place { position: relative; margin-bottom: 9px; border-radius: 11px; border: 2px solid #5a3550; background: #190c1d; }
+.lb-place.on { border-color: #ffd860; background: #33183a; box-shadow: 0 0 16px #ffd86044; }
+.lb .lb-place > button { display: flex; gap: 14px; align-items: center; width: 100%; padding: 8px; text-align: left; font-weight: 400; color: #cdb9a0; background: none; border: 0; }
+.lb-place:has(> button:enabled:hover) { border-color: #d8a24a; }
+.lb-place img { flex: none; width: 27%; max-width: 150px; aspect-ratio: 2 / 1; object-fit: cover; border-radius: 7px; background: #2b1730; }
+.lb-place b { display: block; font-size: 19px; line-height: 1.25; color: #ffe9bd; } .lb-place span { display: block; font-size: 15px; line-height: 1.3; }
+.lb-at { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 10px; } .lb .lb-at button { font-size: 14px; font-weight: 400; padding: 2px 11px; border-width: 1px; border-radius: 14px; color: #e6d3b4; }
+.lb .lb-at button.on { background: #ffd860; border-color: #ffd860; color: #2a1420; font-weight: 700; }
+.lb .lb-more { width: 100%; margin-bottom: 9px; background: none; border-color: #5a3550; font-weight: 400; color: #e6d3b4; }
+.lb .lb-start { display: block; width: 100%; margin-top: 14px; padding: 11px; font-size: 24px; color: #30160a; background: linear-gradient(#ffd45c, #d98a1c); border: 2px solid #ffefb0; border-radius: 12px; box-shadow: 0 0 0 3px #6d3317, 0 4px 14px #000a; }
+.lb.wide .lb-start { position: sticky; bottom: 6px; z-index: 1; }
+.lb-start + .lb-note { text-align: center; }
+.lb:not(.wide) .lb-head { padding: 12px 14px 0; } .lb:not(.wide) h1 { font-size: 30px; } .lb:not(.wide) .lb-head p { font-size: 15px; margin-bottom: 8px; }
+.lb:not(.wide) .lb-tag { font-size: 14px; padding: 2px 7px 3px; max-width: 24vw; } .lb:not(.wide) .lb-tag small { font-size: 12px; } .lb:not(.wide) .lb-tag.free { font-size: 13px; padding: 0; max-width: none; white-space: normal; width: 6em; }
+@media (prefers-reduced-motion: reduce) { .lb-court canvas { transition: none; } }
 `;
-/** The robes, in seat order (art/px.ts TEAMS, which would pull the drawing code in). */
-const ROBES = ['#d23440', '#2f6ad6', '#dca22a', '#8048d0'];
+/** The robes in seat order (art/px.ts TEAMS, which would pull the drawing code in), a little lighter to be read as a line on dark. */
+const ROBES = ['#e2505a', '#4f8df0', '#f0bd3e', '#a06bf0'];
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag);
@@ -58,12 +82,16 @@ function launch(scenario: string): void {
   launched = true;
   party.room = room;
   try { history.replaceState(null, '', `${location.pathname}${location.search}#${scenario}`); } catch { /* sandboxed */ }
-  page.remove(); css.remove();
+  party3d?.dispose(); page.remove(); css.remove(); removeEventListener('resize', place);
   void import('./loading-screen').then((m) => m.openAtBoot());
   void import('./main3d');
 }
 
-const css = el('style', '', CSS), page = el('div', 'lb'), body = el('div');
+/** The pictures: the court (scripts/lobby-art.mjs), and each card's place. */
+const ART = import.meta.glob<string>('../../../content/assets/lobby/*.webp', { eager: true, query: '?url', import: 'default' });
+const art = (name: string): string => ART[`../../../content/assets/lobby/${name}.webp`] ?? '';
+
+const css = el('style', '', CSS), page = el('div', 'lb'), body = el('div', 'lb-panel');
 document.getElementById('hud')!.style.display = 'none';
 document.title = 'Wizard Sim: lobby';
 document.head.append(css);
@@ -73,10 +101,50 @@ document.getElementById('app')!.append(page);
 const nameBox = el('input');
 nameBox.maxLength = NAME_MAX; nameBox.value = loadName(); nameBox.placeholder = 'Type a name'; nameBox.id = 'lb-name';
 nameBox.addEventListener('input', () => { saveName(nameBox.value); room.rename(cleanName(nameBox.value)); });
-const nameRow = el('label', 'lb-name', 'Your name');
-nameRow.append(nameBox);
-nameRow.style.display = 'block';
-page.append(el('h1', '', 'Wizard Sim'), body, nameRow, button('', 'Leave the room', () => location.assign(location.pathname)));
+const nameRow = el('div', 'lb-name'), nameLabel = el('label', '', 'Your name');
+nameLabel.append(nameBox);
+nameRow.append(nameLabel, button('', 'Leave', () => location.assign(location.pathname)));
+const head = el('div', 'lb-head');
+head.append(el('h1', '', 'Wizard Sim'), el('p', '', 'Your party is gathering in the courtyard.'), nameRow);
+
+// The court: a picture, the wizards drawn over it, and their names. Everything in it is placed in the picture's px.
+const court = el('div', 'lb-court'), court2d = el('img'), canvas = el('canvas'), tags = el('div');
+court2d.src = art('court'); court2d.alt = '';
+court.append(court2d, canvas, tags);
+page.append(court, head, body);
+
+/** Fit the page to the window: beside each other with room for it, else the court on top of the panel. */
+function place(): void {
+  const W = page.clientWidth, H = document.getElementById('app')!.clientHeight, p = VIEW.party, d = VIEW.drawn, wide = W >= 940 && W > H;
+  page.classList.toggle('wide', wide);
+  const panel = Math.min(640, Math.max(400, W * 0.4)), free = wide ? W - panel - 28 : W;
+  body.style.width = wide ? `${panel}px` : '';
+  // px of the page to one of the picture: the court covers its space, and stacked the party fills the width
+  const s = wide ? Math.max(W / VIEW.w, H / VIEW.h) : Math.min(W / p.w, 1), tall = wide ? H : 780 * s + 40;
+  const left = Math.min(0, Math.max(W - VIEW.w * s, free / 2 - (p.x + p.w / 2) * s)), top = tall - VIEW.h * s;
+  court.style.height = `${tall}px`;
+  body.style.marginTop = wide ? '' : `${Math.max(12, tall - head.offsetHeight + 8)}px`;
+  const box = (e: HTMLElement, x: number, y: number, w: number, h: number): void => { Object.assign(e.style, { left: `${left + x * s}px`, top: `${top + y * s}px`, width: `${w * s}px`, height: `${h * s}px` }); };
+  box(court2d, 0, 0, VIEW.w, VIEW.h); box(canvas, d.x, d.y, d.w, d.h);
+  for (const t of tags.children as unknown as HTMLElement[]) {
+    const at = onPicture(SPOTS[Number(t.dataset.spot)]);
+    if (t.className === 'lb-ring') { box(t, at.x, at.y, 150, 52); continue; }
+    t.style.left = `${left + at.x * s}px`;
+    t.style.top = `${Math.min(top + (at.y + 24) * s, tall - t.offsetHeight - 6)}px`;
+  }
+}
+addEventListener('resize', place);
+
+/** The live wizards, once they have loaded; the page is whole without them. */
+let party3d: LobbyScene | null = null;
+if (!/[?&]norender=1(&|$)/.test(location.search)) {
+  void import('./lobby-scene').then((m) => (launched ? null : m.lobbyScene(canvas, matchMedia('(prefers-reduced-motion: reduce)').matches))).then((s) => {
+    if (launched) { s?.dispose(); return; }
+    party3d = s;
+    s?.show(room.status === 'in' ? room.members.length : 0);
+    if (s) canvas.classList.add('up');
+  }).catch((e) => console.warn('lobby: no wizards', e));
+}
 
 /** The Copy button says so for a moment: a redraw mustn't take that away. */
 let copied = 0;
@@ -86,52 +154,74 @@ function copyLink(): void {
 /** The browser wouldn't copy: show the link to copy by hand. */
 let prompted = false;
 
-function people(): HTMLElement {
-  const box = el('div');
-  box.append(el('h2', '', 'Wizards'));
-  for (let i = 0; i < MAX_MEMBERS; i++) {
-    const m = room.members[i];
-    const row = el('div', m ? 'lb-seat' : 'lb-seat free');
-    const dot = el('i');
-    dot.style.background = m ? ROBES[i] : 'transparent';
-    dot.style.border = `2px solid ${m ? ROBES[i] : '#454b5c'}`;
-    row.append(dot, document.createTextNode(m ? m.name || `Player ${i + 1}` : 'Free'));
-    if (m) row.append(el('span', '', [m.id === room.host ? 'host' : '', m.id === bus.self ? 'you' : ''].filter(Boolean).join(', ')));
-    box.append(row);
+/** Everyone's name under their wizard, and the next free spot. */
+function people(): void {
+  tags.replaceChildren();
+  const here = room.status === 'in' ? room.members : [];
+  here.slice(0, MAX_MEMBERS).forEach((m, i) => {
+    const tag = el('div', 'lb-tag lb-seat');
+    tag.style.borderColor = ROBES[i]; tag.dataset.spot = String(i);
+    tag.append(el('b', '', m.name || `Player ${i + 1}`), el('small', '', [m.id === room.host ? 'Host' : 'Ready', m.id === bus.self ? 'you' : ''].filter(Boolean).join(', ')));
+    tags.append(tag);
+  });
+  if (room.status === 'in' && here.length < MAX_MEMBERS) {
+    const ring = el('div', 'lb-ring'), free = el('div', 'lb-tag lb-seat free', 'Room for one more');
+    ring.dataset.spot = free.dataset.spot = String(here.length);
+    tags.append(ring, free);
   }
-  return box;
+  party3d?.show(here.length);
 }
+
+/** What the host has unfolded: the scenarios without a card, and the checkpoints inside a place. */
+let more = false, moreAt = false;
+/** The cards that come first, in order: the game itself, then its yard. */
+const FIRST = ['drum', 'opening'];
 
 function places(): HTMLElement {
   const box = el('div'), mine = room.isHost;
   const boss = room.nameOf(room.host) || 'The host';
   box.append(el('h2', '', 'Where to?'));
-  if (!mine) box.append(el('p', 'lb-note', `${boss} picks where you go.`));
-  for (const s of OFFERED) {
+  const card = (s: (typeof OFFERED)[number]): void => {
     const on = room.pick.scenario === s.id;
-    if (!mine && !on) continue;
-    const b = button(`lb-place${on ? ' on' : ''}`, s.name, () => room.setPick({ scenario: s.id }));
-    b.dataset.scenario = s.id;
-    b.append(el('small', '', s.blurb));
-    b.disabled = !mine;
-    box.append(b);
+    if (!mine && !on) return;
+    const c = el('div', `lb-place${on ? ' on' : ''}`), b = button('', '', () => room.setPick({ scenario: s.id })), words = el('span');
+    b.dataset.scenario = s.id; b.disabled = !mine;
+    words.append(el('b', '', s.name.replace(/: one world$/, '')), s.card ?? s.blurb);
+    if (s.card) { const pic = el('img'); pic.src = art(s.id); pic.alt = ''; b.append(pic); }
+    b.append(words); c.append(b);
     const cps = on ? CHECKPOINT_NAMES[s.id] ?? [] : [];
-    if (!cps.length) continue;
-    const row = el('div', 'lb-at');
-    for (const c of [{ id: undefined, name: 'From the start' }, ...cps]) {
-      if (!mine && room.pick.at !== c.id) continue;
-      const cb = button(room.pick.at === c.id ? 'on' : '', c.name, () => room.setPick(c.id ? { scenario: s.id, at: c.id } : { scenario: s.id }));
-      if (c.id) cb.dataset.at = c.id;
-      cb.disabled = !mine;
-      row.append(cb);
+    if (cps.length) {
+      const row = el('div', 'lb-at');
+      for (const cp of [{ id: undefined, name: 'From the start' }, ...cps]) {
+        // a stop's own name first ("The infirmary"); the moments inside it ("The infirmary: every line relit") under More
+        if (room.pick.at !== cp.id && (!mine || (!moreAt && cp.name.includes(':')))) continue;
+        const cb = button(room.pick.at === cp.id ? 'on' : '', cp.name, () => room.setPick(cp.id ? { scenario: s.id, at: cp.id } : { scenario: s.id }));
+        if (cp.id) cb.dataset.at = cp.id;
+        cb.disabled = !mine;
+        row.append(cb);
+      }
+      if (mine && cps.some((c2) => c2.name.includes(':'))) {
+        const all = button('lb-at-more', moreAt ? 'Fewer' : 'More…', () => { moreAt = !moreAt; draw(); });
+        all.setAttribute('aria-expanded', String(moreAt));
+        row.append(all);
+      }
+      c.append(row);
     }
-    box.append(row);
+    box.append(c);
+  };
+  const cards = OFFERED.filter((s) => s.card), rest = OFFERED.filter((s) => !s.card);
+  cards.sort((a, b) => FIRST.indexOf(b.id) - FIRST.indexOf(a.id)).forEach(card);
+  if (mine) {
+    const open = button('lb-more', more ? 'Fewer places' : 'More places', () => { more = !more; draw(); });
+    open.setAttribute('aria-expanded', String(more));
+    box.append(open);
   }
+  rest.filter((s) => more || s.id === room.pick.scenario).forEach(card);
   if (mine) {
     const n = room.members.length;
     box.append(button('lb-start', n > 1 ? `Start with ${n} wizards` : 'Start alone', () => room.start()));
     box.append(el('p', 'lb-note', 'Everyone loads first, then you all begin together.'));
-  }
+  } else box.append(el('p', 'lb-note', `${boss} picks where you go, and starts when everyone is here.`));
   return box;
 }
 
@@ -143,21 +233,28 @@ const TROUBLE = {
 
 function draw(): void {
   if (launched) return;
-  body.replaceChildren();
+  // (a redraw must not throw away the keyboard's place, nor how far down the panel is)
+  const at = document.activeElement as HTMLElement | null, down = body.scrollTop;
+  const key = at && body.contains(at) ? [...body.querySelectorAll('button')].indexOf(at as HTMLButtonElement) : -1;
+  body.replaceChildren(...panel());
+  if (key >= 0) body.querySelectorAll('button')[key]?.focus({ preventScroll: true });
+  body.scrollTop = down;
+  people();
+  place();
+}
+
+function panel(): (HTMLElement | string)[] {
   const st = room.status;
-  if (st === 'connecting') { body.append(el('p', '', code ? `Looking for room ${code}…` : 'Opening a room…')); return; }
-  if (st !== 'in') { body.append(el('p', '', TROUBLE[st]), button('', 'Try again', () => location.reload())); return; }
-  const head = el('div');
-  head.append(el('h2', '', 'Room code'), el('div', 'lb-code', room.code), button('', Date.now() - copied < 1500 ? 'Copied' : 'Copy invite link', copyLink));
-  if (prompted) { const i = el('input'); i.readOnly = true; i.value = inviteLink(room.code); i.addEventListener('focus', () => i.select()); head.append(' ', i); }
+  if (st === 'connecting') return [el('p', '', code ? `Looking for room ${code}…` : 'Opening a room…')];
+  if (st !== 'in') return [el('p', '', TROUBLE[st]), button('', 'Try again', () => location.reload())];
+  const top = el('div', 'lb-top'), left = el('div');
+  left.append(el('h2', '', 'Room code'), el('div', 'lb-code', room.code));
+  top.append(left, button('', Date.now() - copied < 1500 ? 'Copied' : 'Copy invite link', copyLink));
+  if (prompted) { const i = el('input'); i.readOnly = true; i.value = inviteLink(room.code); i.addEventListener('focus', () => i.select()); top.append(i); }
   const alone = room.members.length === 1;
-  head.append(el('p', 'lb-note', alone && code ? 'Nobody else is here yet. If a friend gave you this code, check it with them.' : 'Friends open the link and they\'re in.'));
-  const cols = el('div', 'lb-cols'), left = el('div'), right = el('div');
-  left.append(head, people());
-  if (room.playingIn && !room.go) right.append(el('p', '', 'They\'re playing now. You\'ll come in when the host next picks a scenario, or when a seat is free.'));
-  else right.append(places());
-  cols.append(left, right);
-  body.append(cols);
+  top.append(el('p', 'lb-note', alone && code ? 'Nobody else is here yet. If a friend gave you this code, check it with them.' : 'Friends open the link and they\'re in.'));
+  if (room.playingIn && !room.go) return [top, el('p', '', 'They\'re playing now. You\'ll come in when the host next picks a scenario, or when a seat is free.')];
+  return [top, places()];
 }
 
 room.onChange(() => {

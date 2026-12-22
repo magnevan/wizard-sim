@@ -667,7 +667,7 @@ export class View3D implements GameView {
       // the hurt by the well: nothing is made or posed while nobody is near it
       if (patientsHere(w)) (this.patients ??= new PatientsView(this.scene)).sync(w, alpha, now / 1000, (i) => this.drawnAt(w, i, alpha), ground, this.kit.data);
       else this.patients?.hide();
-      if (sinkOf(w)) (this.sunk ??= new SunkRings(this.scene)).sync(w, now, (i) => this.drawnAt(w, i, alpha), ground); else this.sunk?.hide();
+      if (sinkOf(w)) (this.sunk ??= new SunkRings(this.scene)).sync(w, now, (i) => this.drawnAt(w, i, alpha), ground, this.kit.loadedAt); else this.sunk?.hide();
       if (w.flame) (this.flame ??= new FlameView(this.scene)).sync(w, now, ground); else this.flame?.sync(w, now, ground);
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard
       if (w.drum) loadYard();

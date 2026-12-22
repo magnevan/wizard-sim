@@ -15,6 +15,8 @@ export const healedNow = (w: World, d: number): boolean => { const k = sinkOf(w)
 /** u from the body's edge to the ring's, the widths of its colour and of its dark rim, and its height over the ground. */
 const GAP = 0.75, WIDE = 0.09, RIM = 0.04, LIFT = 0.05;
 const SEG = 48;
+/** The most (u) the ring climbs or drops from the ground under its wizard: at a ledge it stays by them. */
+const CLIMB = 0.5;
 const DARK = new THREE.Color('#120e1a');
 
 /** Two bands sharing no corners, the rim outside the colour, so each keeps its own flat colour. */
@@ -30,7 +32,7 @@ function band(): THREE.BufferGeometry {
   return g;
 }
 
-interface Ring { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; x: number; y: number; green: boolean | null }
+interface Ring { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; x: number; y: number; loaded: number; green: boolean | null }
 
 export class SunkRings {
   private rings: (Ring | null)[] = Array.from({ length: MAX_SEATS }, () => null);
@@ -39,35 +41,35 @@ export class SunkRings {
 
   hide(): void { for (const r of this.rings) r?.mesh.removeFromParent(); }
 
-  /** Each frame: `at` is where a body is drawn, `ground` a sim point's place in the scene. */
-  sync(w: World, now: number, at: (i: number) => readonly [number, number], ground: (x: number, y: number) => THREE.Vector3): void {
+  /** Each frame: `at` is where a body is drawn, `ground` a sim point's place in the scene, `loaded` changes when the scene's ground does. */
+  sync(w: World, now: number, at: (i: number) => readonly [number, number], ground: (x: number, y: number) => THREE.Vector3, loaded: number): void {
     const k = sinkOf(w), b = w.bodies;
     for (let d = 0; d < MAX_SEATS; d++) {
       // in the scene only while it shows, so it costs a frame nothing otherwise
       if (!k || b.kind[d] !== KIND.wizard || !b.downed[d] || k.out[d]) { this.rings[d]?.mesh.removeFromParent(); continue; }
       const r = (this.rings[d] ??= this.make()), [x, y] = at(d), green = healedNow(w, d);
       if (!r.mesh.parent) this.parent.add(r.mesh);
-      if (x !== r.x || y !== r.y) this.lay(r, x, y, b.r[d] + GAP, ground);
+      if (loaded !== r.loaded || !(Math.hypot(x - r.x, y - r.y) < 0.005)) { r.loaded = loaded; this.lay(r, x, y, b.r[d] + GAP, ground); }
       if (green !== r.green) this.paint(r, green);
       r.mesh.material.opacity = 0.8 + 0.2 * Math.sin(now / 200);
     }
   }
 
   private make(): Ring {
-    const mesh = new THREE.Mesh(band(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    const mesh = new THREE.Mesh(band(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     mesh.frustumCulled = false;
+    mesh.renderOrder = 1; // over water and contact shadows, whatever the order they sort in
     tag(mesh, 'effects');
-    return { mesh, x: NaN, y: NaN, green: null };
+    return { mesh, x: NaN, y: NaN, loaded: NaN, green: null };
   }
 
-  /** Every corner on the ground under it, so the ring follows a slope. */
+  /** On the ground all the way round, so the ring follows a slope. Heights come in steps, so each angle takes the highest of itself and its neighbours. */
   private lay(r: Ring, x: number, y: number, R: number, ground: (x: number, y: number) => THREE.Vector3): void {
     r.x = x; r.y = y;
-    const p = r.mesh.geometry.attributes.position as THREE.BufferAttribute, radii = [R - WIDE, R, R, R + RIM];
-    for (let j = 0; j < SEG; j++) {
-      const a = (j / SEG) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
-      radii.forEach((q, o) => { const g = ground(x + c * q, y + s * q); p.setXYZ(j * 4 + o, g.x, g.y + LIFT, g.z); });
-    }
+    const p = r.mesh.geometry.attributes.position as THREE.BufferAttribute, mid = ground(x, y), radii = [R - WIDE, R, R, R + RIM];
+    const rim = Array.from({ length: SEG }, (_, j) => { const a = (j / SEG) * Math.PI * 2; return ground(x + Math.cos(a) * R, y + Math.sin(a) * R); });
+    const high = rim.map((g, j) => Math.min(mid.y + CLIMB, Math.max(mid.y - CLIMB, g.y, rim[(j + 1) % SEG].y, rim[(j + SEG - 1) % SEG].y)));
+    rim.forEach((g, j) => radii.forEach((q, o) => p.setXYZ(j * 4 + o, mid.x + (g.x - mid.x) * q / R, high[j] + LIFT, mid.z + (g.z - mid.z) * q / R)));
     p.needsUpdate = true;
   }
 

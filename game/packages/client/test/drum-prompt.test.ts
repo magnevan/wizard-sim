@@ -1,15 +1,15 @@
 // The drum room's prompts in the sergeant's bout (drum-text.ts): the hop and the Heavy, each away once it has worked,
 // and the hop's keys only while a press beats the blow.
 import { describe, expect, it } from 'vitest';
-import { BOUT, BOUT_PHASE, BOUT_SEAT, BS, BTN, EL, NO_INPUT, T, breakLoose, createWorld, restore, snapshot, step, type World } from '@wizard-sim/sim';
+import { BOUT, BOUT_PHASE, BOUT_SEAT, BS, BTN, EL, NO_INPUT, T, breakLoose, createWorld, inFront, restore, snapshot, step, type World } from '@wizard-sim/sim';
 import { drumPrompt } from '../src/drum-text';
-import { Player, bp, play } from '../../sim/test/bout-play';
+import { Player, boutDrum, bp, play } from '../../sim/test/bout-play';
+import { lineRoom, playLine } from '../../sim/test/line-play';
 import { conjure, drum, foldCalm, inputs, stand } from '../../sim/test/drum-play';
 
 describe('the bout’s prompts', () => {
   it('asks for the hop as a blow comes and the Heavy in an opening, one at a time, until each has worked', () => {
-    const w = createWorld(7, 1, { room: 'drum' });
-    step(w, [NO_INPUT]);
+    const w = boutDrum();
     w.seats.weapon[0] = EL.sigil; w.seats.weaponUses[0] = 30;
     const st = w.bout!.state, her = st[BS.her], head = () => drumPrompt(w, 0)?.head;
     expect(head()).toBe('Strike');
@@ -45,11 +45,24 @@ describe('the bout’s prompts', () => {
   });
 });
 
+describe('the line’s prompts', () => {
+  it('ask for a place in front of the line, then the hop and the Heavy, and leave a finished wizard to watch', () => {
+    const { w, bots } = lineRoom(['bars', 'hops']), heads: string[] = [];
+    const head = (i: number) => drumPrompt(w, i)?.head;
+    expect(head(0)).toBe('Stand in front of the chalk line');
+    playLine(w, bots, (x) => !!(x.bout!.seat[0] & BOUT_SEAT.done), 40, () => { const h = head(0) ?? ''; if (heads.at(-1) !== h) heads.push(h); });
+    expect(heads.filter((h) => h && h !== 'Stand in front of the chalk line')).toEqual(expect.arrayContaining(['Hop when it falls', 'Hop back', 'Heavy']));
+    playLine(w, bots, (x) => bp(x) === BOUT_PHASE.walk && inFront(x, 0), 20);
+    expect(head(0)).toBe('Let your friend stop her');
+    expect(head(1)).not.toBe('Let your friend stop her');
+  });
+});
+
 describe('the hop’s lit prompt is honest', () => {
   const lit = (w: World) => drumPrompt(w, 0)?.head === 'Hop back';
   /** A yard with a pair felled; seat 1 (if any) never answers an opening, so she owes seat 0 thrusts. */
   function yard(n: number) {
-    const w = drum(n), seats = Array.from({ length: n }, (_, i) => i);
+    const w = boutDrum(n), seats = Array.from({ length: n }, (_, i) => i);
     conjure(w, seats);
     foldCalm(w, 0);
     seats.forEach((i) => stand(w, i, 8.5 + i, 0.25));

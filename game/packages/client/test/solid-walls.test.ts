@@ -47,13 +47,19 @@ test('a hedge catches light from Fire only, once a blaze, and a rewind puts it o
   wl.type[0] = WALL.rock; wl.owner[0] = 0; wl.born[0] = 60;
   wl.x1[0] = 1; wl.x2[0] = 3; wl.y1[0] = wl.y2[0] = 1;
   wl.hp[0] = wl.maxHp[0] = 100;
-  const solid = () => { s.draw(w, { t: 2.3, alpha: 0, localSeat: -1, cam }); return s.batch.counts.solid; };
-  const stone = solid();
+  const draw = () => s.draw(w, { t: 2.3, alpha: 0, localSeat: -1, cam });
+  const plant = (s as unknown as { hedges: { plant: { verts: number; mesh: THREE.Mesh } } }).hedges.plant;
+  draw();
+  expect(plant.verts, 'a plain rock wall is no plant').toBe(0);
+  const stone = s.batch.counts.solid;
   wl.els[EL.life - 1] = 1;
-  const leafy = solid();
-  expect(leafy).toBeGreaterThan(stone);
+  draw();
+  const whole = plant.verts;
+  expect(whole).toBeGreaterThan(1000);
+  expect(s.batch.counts.solid, 'no rock under it').toBeLessThan(stone);
   wl.hp[0] = 40;
-  expect(solid()).toBeLessThan(leafy);
+  draw();
+  expect(plant.verts, 'hurt, it has fewer leaves').toBeLessThan(whole);
   const blazes = () => (s as unknown as { hedges: { blazes: { length: number } } }).hedges.blazes.length;
   const blow = (fire: number, tick: number) => { w.clock[0] = tick; w.events.length = 0; damageWall(w, 0, 1, fire, 2, 0); s.afterStep(w); };
   blow(0, 120);
@@ -61,13 +67,20 @@ test('a hedge catches light from Fire only, once a blaze, and a rewind puts it o
   blow(1, 121); blow(1, 122);
   expect(blazes()).toBe(1);
   const b = s.batch;
-  solid();
+  const spots = () => { draw(); return Array.from((plant.mesh.geometry.getAttribute('position') as THREE.BufferAttribute).array.subarray(0, plant.verts * 3)); };
+  const hit = spots();
+  expect(hit.every(Number.isFinite)).toBe(true);
   for (const buf of [b.solidBuf, b.tintBuf, b.glowBuf, b.veilBuf]) {
     expect(buf.pos.subarray(0, buf.n * 3).every(Number.isFinite)).toBe(true);
     expect(buf.col.subarray(0, buf.n * 4).every(Number.isFinite)).toBe(true);
   }
   s.rewind(120);
   expect(blazes()).toBe(0);
+  // the blow at 120 still shakes it; rewound past that, it stands still again
+  const shaken = spots();
+  s.rewind(119);
+  const still = spots();
+  expect(Math.max(...still.map((x, i) => Math.abs(x - shaken[i])))).toBeGreaterThan(0.01);
   s.dispose();
 });
 

@@ -113,6 +113,8 @@ export class Standins {
   private readonly bodySigils = new BodySigils();
   readonly orbit = new SigilOrbit();
   private readonly hedges = new Hedges();
+  /** The living hedges' plants: they stand in the lit world and cast shadows. */
+  get plants(): THREE.Object3D { return this.hedges.plant.mesh; }
   constructor() { this.group.add(this.sigil.group, this.wards.group, this.blink.group, this.bodySigils.echoes.group, this.hedges.fire.group); }
   readonly batch = new Batch();
   /** What's on the floor at sim (x, y) (u). */
@@ -298,8 +300,8 @@ export class Standins {
         const extra = leadOf(wl.els, k, EL.shield, ice ? EL.ice : EL.earth);
         const steam = has(wl.els, k, EL.water) && has(wl.els, k, EL.fire);
         const tint = steam ? STEAM.mid : fill > 0 ? palOf(EL.arcane).mid : extra ? palOf(extra).mid : undefined;
-        solidSegment(B, ax, ay, bx, by, ice, hpK, t - wl.born[k] / 60, k * 311 + wl.born[k], tint, fill);
-        if (isHedge(w, k)) this.hedges.draw(w, B, k, t, hpK, lights);
+        if (isHedge(w, k)) this.hedges.draw(w, B, k, t, hpK, lights);   // a plant all through: no stone
+        else solidSegment(B, ax, ay, bx, by, ice, hpK, t - wl.born[k] / 60, k * 311 + wl.born[k], tint, fill);
         continue;
       }
       if (ty === WALL.rock) { B.slab(ax, ay, bx, by, 0.55, h, scale(ROCK_COL, 0.7 + 0.3 * hpK), ROCK_TOP); continue; }

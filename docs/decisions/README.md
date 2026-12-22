@@ -162,6 +162,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-22 · [What a court fight shows is compiled before it, and a bench checks it](code/2026-12-22-fight-programs.md)
 - 2026-12-22 · [Baking and drawing a floor share one shader, floors that differ only in settings share it too, and all compile behind the loading screen](code/2026-12-22-ground-programs.md)
 - 2026-12-22 · [A knockdown is drawn as a throw and a get-up that finishes after control returns](code/2026-12-22-knockdown-get-up.md)
 - 2026-12-22 · [Shaders start compiling while the map is still downloaded and built, a few at a time](code/2026-12-22-load-overlap.md)

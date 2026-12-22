@@ -167,6 +167,11 @@ const GLINT = new THREE.SpriteMaterial({ map: glintTex, color: 0xffffff, transpa
 export function setWellLight(level: number): void {
   CRYSTAL.emissiveIntensity = 0.08 + 0.67 * level; CRYSTAL_HALO.opacity = 0.35 * level; GLINT.opacity = 0.9 * level;
 }
+/** On top of a level, a pulse k from 0 to 1: the crystal and its halo flare, to show what to walk to. */
+export function pulseWellLight(level: number, k: number): void {
+  setWellLight(level);
+  CRYSTAL.emissiveIntensity += 1.4 * k; CRYSTAL_HALO.opacity += 0.75 * k; GLINT.opacity = Math.max(GLINT.opacity, k);
+}
 
 /**
  * The crystal's profile (radius, height) as shares of the well model's width and height (battery-well.glb, 3.5 by

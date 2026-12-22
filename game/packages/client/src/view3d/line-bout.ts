@@ -16,6 +16,8 @@ const WIDE = 0.35, TREAD = 0.85, TREADS = 3, WALL_W = 1.1;
 const SLUG = 'old-soldier', SWORD = ['practice-sword'];
 /** s into his clips: his blow meets her, his foot is down from the hop, and his feet leave the ground as he is knocked over. s he turns in as he is knocked aside and his fall takes, and the share of the clip's throw it keeps (LivePose.knock). */
 const MEETS = 0.6, LANDS = 0.5, THROWN = 0.2, TURN = 0.1, FALL = 1.1, THROW = 0.4;
+/** The stretch (s) of his get-up's clip that BRAM_AT.rise plays: from flat on his back to standing. */
+const UP = [0.1, 1.45];
 
 export class LineView {
   private group = new THREE.Group();
@@ -67,7 +69,7 @@ export class LineView {
     was.gone += step < 1 ? step : 0;
     // he faces her, or the way he walks; knocked aside, his back turns halfway to where he lands, so he lies clear of her maul and side-on to the camera
     if (does === BRAM.walk && step > 1e-4) was.face = Math.atan2(y - was.y, x - was.x);
-    else if (does !== BRAM.walk && does !== BRAM.down) was.face = Math.atan2(b.y[her] - y, b.x[her] - x);
+    else if (does !== BRAM.walk && does !== BRAM.down && does !== BRAM.rise) was.face = Math.atan2(b.y[her] - y, b.x[her] - x);
     else if (does === BRAM.down && step > 1e-4 && step < 1) {
       const hx = b.x[her] - x, hy = b.y[her] - y, d = Math.hypot(hx, hy) || 1;
       const to = Math.atan2(hy / d + (was.y - y) / step, hx / d + (was.x - x) / step);
@@ -84,6 +86,7 @@ export class LineView {
     if (was.hopped && LANDS + t < clips.hop.duration) { move = 'hop'; s = LANDS + t; }
     if (does === BRAM.strike) { move = 'strike'; s = Math.min(clips.strike.duration - 1e-3, (t / BRAM_AT.strike) * MEETS); }
     if (does === BRAM.down) { move = 'fall'; s = THROWN + Math.min(1, t / FALL) * (clips.fall.duration - THROWN - 1e-3); }
+    if (does === BRAM.rise) { move = 'rise'; s = UP[0] + Math.min(1, t / BRAM_AT.rise) * (UP[1] - UP[0]); }
     this.holder.updateMatrixWorld(true);
     pose(this.inst, m, { move, t: s, face: was.face, flash: false, props: SWORD, knock: does === BRAM.down ? THROW : undefined, hl: 0.07, now: w.clock[0] / 60 }, 'line bram');
   }

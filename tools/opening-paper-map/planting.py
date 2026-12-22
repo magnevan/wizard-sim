@@ -106,13 +106,22 @@ STRETCHES = [
     dict(id='s-gate-east', name="walk A east of the court: the gate to the gorge lawn", built=True, seed=21,
          line=[(109, -47), (160, -62)],
          # the junction with the cistern road; its lamps and bench
-         keep=[((109, -51), 8), ((117, -42), 7)],
+         # and the guards' yard, its steps and its wall (greybox.py guards_yard())
+         keep=[((109, -51), 8), ((117, -42), 7), ((116, -72), 18), ((116, -56), 9)],
          # the walked line, 3 u each side: from the court's east kerb straight on east, then along the paving's south edge (the route cuts the curve)
          lanes=[(94, -50, 136, -44), (134, -55, 152, -46), (150, -62, 172, -52)],
          rules=[
              dict(kind='groves', side='far', off=12.0, every=15.0, phase=10.0, slide=6.0, back=6.0),
              dict(kind='borders', side='near', off=6.0, length=(5.0, 8.0), gap=(8.0, 12.0), step=1.7, phase=2.0),
          ]),
+    # the grove that stood where the guards' yard is, planted again round it where it never stands between the camera and
+    # the floor: north of its wall, and behind the guardhouse (on the court's sheet, as the court's rectangle ends at y -80)
+    dict(id='s-guards', name="north of the guards' yard", built=True, seed=23,
+         line=[(84, -90), (130, -90)], keep=[((57, -84), 6)],
+         rules=[dict(kind='groves', side='far', off=3.0, every=11.0, phase=2.0, slide=5.0, back=5.0)]),
+    dict(id='s-guardhouse', name='behind the guardhouse', built=True, seed=24, sheet='court',
+         line=[(89, -58), (89, -80)], keep=[],
+         rules=[dict(kind='groves', side='west', ground=('Z', 'V'), off=4.0, every=9.0, phase=3.0, size=2, slide=5.0, back=5.0)]),
     dict(id='s-shore', name='the shore walk from the infirmary to the battery road', built=True, seed=22,
          line=[(363, 55), (388, 22), (390, -48)],
          # the widening and its bench; the standing stone's ground; the ramps' foot
@@ -154,7 +163,8 @@ STRETCHES = [
          line=[(-46, -47), (94, -47)],
          # the gates (yard, north, battery), the great hall's arch, the lookout over the plaza; the stream bridge (its
          # deck is drawn wider than its cells, so the ground test can't see it)
-         keep=[((-46, -47), 6), ((1, -61), 6), ((94, -47), 6), ((1, -38), 5), ((9, -19), 3), ((49, -44), 10)],
+         keep=[((-46, -47), 6), ((1, -61), 6), ((94, -47), 6), ((1, -38), 5), ((9, -19), 3), ((49, -44), 10),
+               ((116, -72), 17), ((108, -58), 5)],   # (the guards' yard's wall and its banner)
          rules=[
              # clusters where the lawn meets the court's roads and paving, as on the yard's rim; drifts on the open lawn
              dict(kind='rims', ground=('V',), area=(-94, -80, 110, -30), edge=('T', 'X', 'W', 'Y'), every=9.0, size=(2, 3),

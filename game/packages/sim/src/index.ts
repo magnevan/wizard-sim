@@ -35,12 +35,12 @@ export { steamAbout, steamVeil } from './veil';
 export { TAP, blowSnap, bowDrawn, chargeStage, heavyCharge, strikeRecovery, strikeStartup, sweepFling, sweepSpin, sweepTurn } from './hands';
 export * from './replay';
 export { scriptedInput, scriptedReplay } from './script';
-export { ARCHETYPES, ARCH, ATTACK, type Archetype } from './archetypes';
+export { ARCHETYPES, ARCH, ATTACK, drillBody, type Archetype } from './archetypes';
 export { wavePlan, WAVE_TIMES } from './waves';
 export { YARD, YARD_CHECKPOINTS, YS, YST, YTAG, N_YST, yardDone, yardMarker } from './yard';
 export { ROUTE, grantEverything, grantRoute } from './route';
 export {
-  INF, INFIRMARY_CHECKPOINTS, atInfirmary, infirmaryScenePrefix, infirmaryWell, lineLit, vineGroups, vineLevels, vineSceneId, wellFree,
+  INF, INFIRMARY_CHECKPOINTS, atInfirmary, infirmaryScenePrefix, infirmaryWell, lineLit, vineGroups, vineLevels, vineSceneId, wellFree, wellKnot,
 } from './infirmary';
 export { wizardsUp } from './rally';
 export { survivePlan, SURVIVE_TIMES, grant, restartRun, raiseAltars, chooseElement, keyWave } from './survive';
@@ -54,3 +54,4 @@ export { DRILL, DRILL_RULES, stageDrill } from './director-drill';
 export * from './drum';
 export * from './orderly';
 export * from './bout';
+export * from './yard-gate';

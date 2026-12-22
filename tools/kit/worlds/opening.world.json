@@ -22,7 +22,14 @@
         "t-court": "t-plateau"
       },
       "spare": [
-        "range-2"
+        "range-2",
+        "guards-*",
+        "orderly"
+      ],
+      "keep": [
+        "t-guards-verge",
+        "t-guards-yard",
+        "t-guards-steps"
       ]
     },
     {

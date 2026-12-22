@@ -8,7 +8,7 @@
  * Built the first time a drum world is drawn; eight goblins are two instanced meshes.
  */
 import * as THREE from 'three';
-import { DA, DRUM, DRUM_PHASE, DS, N_STRAW, STRAW_OUT, drumAt, safeRadius, type World } from '@wizard-sim/sim';
+import { DA, DRUM, DRUM_PHASE, DS, N_STRAW, STRAW_OUT, drumAt, practiceDrum, safeRadius, type World } from '@wizard-sim/sim';
 
 /** Heights (u): the drum's top (chest high on a wizard 2.7 tall), the arms (over everyone's heads). */
 const TOP = 1.5, ARM_Y = 3.3;
@@ -19,6 +19,7 @@ const SAFE_COL = 0x4aa8ff, SAFE_DASHES = 28;
 
 export class DrumView {
   private group = new THREE.Group();
+  private parent: THREE.Object3D;
   private hub = new THREE.Group();
   private drum: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshStandardMaterial>;
   private arms: THREE.Group[] = [];
@@ -86,14 +87,19 @@ export class DrumView {
     for (let k = 0; k < SAFE_DASHES; k++) blue(new THREE.RingGeometry(edge - 0.22, edge, 4, 1, (k / SAFE_DASHES) * Math.PI * 2, (0.6 / SAFE_DASHES) * Math.PI * 2), 0.9, 0.05);
     this.group.add(this.safe);
     this.wave = ground(0.9, 1, 0xc9a0ff);
-    parent.add(this.group);
+    this.parent = parent;
   }
+
+  /** Out of the scene while nobody is near: a hidden group's matrices would still be updated every frame. */
+  hide(): void { this.group.removeFromParent(); }
 
   /** `ground` turns a sim point into the scene position of the ground there; `alpha` is the way to the next step. */
   sync(w: World, alpha: number, now: number, ground: (x: number, y: number) => THREE.Vector3): void {
+    if (!this.group.parent) this.parent.add(this.group);
     const d = w.drum;
     this.group.visible = !!d;
     if (!d) return;
+    this.glow.visible = practiceDrum(w); // no extra light in a world of several places: it would cost the whole map
     const st = d.state, phase = st[DS.phase], [cx, cy] = drumAt(w), t = now / 1000;
     const dt = Math.min(0.1, Math.max(0, t - this.last)), ease = 1 - Math.exp(-dt * 14);
     this.last = t;

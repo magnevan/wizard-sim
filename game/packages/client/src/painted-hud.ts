@@ -244,6 +244,7 @@ export class PaintedHud {
     // the caps
     if (runeKeys.version !== this.keysVer) this.keysVer = runeKeys.version;
     const freeB = freeBindings(w, i), bm = bindMax(w, i);
+    let runes = 0;
     for (const [letter, cap] of this.caps) {
       const element = runeKeys.elementAt(letter) as Element, id = elementId(element);
       cap.set(element, letter);
@@ -262,6 +263,7 @@ export class PaintedHud {
       }
       cap.state(cls.trim());
       if (locked) continue;
+      runes++;
       if (element === 'shield') { cap.noPool(); cap.setFree(''); }
       else if (element === 'sigil') { cap.noPool(); cap.setFree(`${freeB}/${bm}`); }
       else cap.pool(Math.round(max), s.runes[i * N_EL + id - 1]);
@@ -269,7 +271,7 @@ export class PaintedHud {
     this.slotsOf(w, i, bm);
     this.bannerOf(info, t);
     this.mode = info.mode;
-    this.tip(t);
+    if (runes > 2) this.tip(t);   // with one or two there is nothing to rearrange yet
     // the guard in your hands
     const g = info.guard, on = !!g;
     if (on !== this.chipOn) { this.chipOn = on; this.chip.style.display = on ? '' : 'none'; }

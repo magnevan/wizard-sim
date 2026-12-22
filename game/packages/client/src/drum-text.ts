@@ -2,10 +2,10 @@
  * The practice drum's prompts (sim drum.ts), grey-test simple: the next move for this seat as keys over a few words,
  * as the yard's are (yard-text.ts). The words are placeholders.
  */
-import { BOUT, BOUT_PHASE, BOUT_SEAT, BS, DID, DRUM, DRUM_PHASE, DS, EL, MAX_SEATS, drumAt, hopNow, type World } from '@wizard-sim/sim';
+import { BOUT, BOUT_PHASE, BOUT_SEAT, BS, DID, DRUM, DRUM_PHASE, DS, EL, MAX_SEATS, drumAt, drumOver, hopNow, onFloor, practiceDrum, type World } from '@wizard-sim/sim';
 import { CONJURE, type YardPrompt } from './yard-text';
 
-const BREAK = 'Run in close to the drum: the straw can\'t reach you there';
+const BREAK = 'Run in close to the drum';
 /** u from the drum's middle a Heavy reaches the brass. */
 const HEAVY_NEAR = DRUM.core + 2.3;
 
@@ -31,6 +31,8 @@ function boutPrompt(w: World, i: number): YardPrompt | undefined {
 export function drumPrompt(w: World, i: number): YardPrompt | undefined {
   const d = w.drum;
   if (!d || i < 0 || i >= MAX_SEATS || !w.seats.active[i] || w.bodies.down[i] > 0) return undefined;
+  // in a world of several places, only for a wizard on the yard's floor
+  if (!practiceDrum(w) && (drumOver(w) || !onFloor(w, i))) return undefined;
   const phase = d.state[DS.phase], did = d.did[i];
   if (phase === DRUM_PHASE.done) return undefined;
   if (w.seats.weapon[i] !== EL.sigil) return CONJURE;

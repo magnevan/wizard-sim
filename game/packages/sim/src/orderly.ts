@@ -10,9 +10,11 @@
  * ORDERLY.raise of it, less than her light would have given them, so falling is never the quick way to heal. Her state is in w.drum, and all of it runs inside step(). why: code/2026-12-22-drum-orderly
  */
 import { T } from './config';
-import { DRUM, DRUM_PHASE, DS, drumAt, drumParty } from './drum';
+import { DRUM, DRUM_PHASE, DS, drumAt, drumParty, practiceDrum } from './drum';
 import { EL } from './elements';
 import { len } from './geom';
+import { onFloor } from './bout';
+import { markerOf } from './room';
 import { EV, MAX_SEATS, type World } from './world';
 
 export const ORDERLY = {
@@ -28,7 +30,11 @@ export const ORDERLY = {
   fainted: 1,
 } as const;
 
-export const orderlyAt = (w: World): [number, number] => { const [x, y] = drumAt(w); return [x + ORDERLY.x, y + ORDERLY.y]; };
+/** The room's `orderly` marker, else her place by the drum. */
+export const orderlyAt = (w: World): [number, number] => {
+  const m = markerOf(w.def, 'orderly'), [x, y] = drumAt(w);
+  return m ? [m.x, m.y] : [x + ORDERLY.x, y + ORDERLY.y];
+};
 /** Her lamp: 1 lit, 0 out, and between them (how fast it heals beside lit) while the drum is loose. */
 export const orderlyLight = (w: World): number => {
   const p = w.drum!.state[DS.phase];
@@ -58,6 +64,7 @@ export function lateOrderly(w: World): void {
   const b = w.bodies, d = w.drum!;
   for (const e of w.events) {
     if (e.kind !== 'fizzle' || e.ev !== EV.downed || e.who < 0 || e.who >= MAX_SEATS) continue;
+    if (!practiceDrum(w) && !onFloor(w, e.who)) continue; // hers only on the yard's floor
     d.faintT[e.who] = b.down[e.who] = Math.max(b.down[e.who], T(DRUM.faint));
     b.hp[e.who] = ORDERLY.fainted;
   }

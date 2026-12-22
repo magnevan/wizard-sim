@@ -20,7 +20,7 @@
  *   DRY     the well has run dry (beat 6): everyone is stepped off their defence, the defences and the gate's fire go
  *           out, and WELL.surge later the infusion gives every wizard a Fire pool of its own (world.ts infused).
  *   HANDS   the enemies left come through the gate for you, and as many more as make it a fight (beat 7): your own fire now.
- *   AFTER   the last of them is down. X at the well stabilizes it (repairPress).
+ *   AFTER   the last of them is down. X at the well mends it (repairPress).
  *   REPAIR  the repair under way and done: wellT[2] counts its ticks (the well rising and
  *           lighting again, the defences with it: art/power-down.ts). WELL.relit after the press the flow is
  *           full again and the defences can be possessed again. Then the glass comes back (battery-glass.ts).
@@ -263,21 +263,25 @@ function infuse(w: World): void {
   goStep(w, LESSON, BSTEP.hands); // its group sets out as the ones already about turn on you
 }
 
-/** Can seat i stabilize the well now: the fight over, standing within WELL.repairReach of its middle? */
-export function wellNear(w: World, i: number): boolean {
-  if (!w.battery || w.enc.state[1] !== BSTEP.after || !alive(w, i)) return false;
+/** How far (u) seat i stands from the well's middle while it waits to be mended (the fight over, the seat up); else Infinity. */
+export function wellAway(w: World, i: number): number {
+  if (!w.battery || w.enc.state[1] !== BSTEP.after || !alive(w, i)) return Infinity;
   const well = siteOf(w.def).well;
-  return !!well && len(well[0] - w.bodies.x[i], well[1] - w.bodies.y[i]) < WELL.repairReach;
+  return well ? len(well[0] - w.bodies.x[i], well[1] - w.bodies.y[i]) : Infinity;
 }
+
+/** Can seat i mend the well now: standing within WELL.repairReach of it? */
+export const wellNear = (w: World, i: number): boolean => wellAway(w, i) < WELL.repairReach;
 
 /** The Use button, on the press edge, at the well once the fight is over: the repair begins (any one wizard's press does it for all). */
 export function repairPress(w: World, inputs: readonly PlayerInput[]): void {
   const s = w.seats;
   for (let i = 0; i < MAX_SEATS; i++) {
     const inp = inputs[i];
-    if (!inp || !s.active[i] || !(inp.buttons & ~s.prevButtons[i] & BTN.use) || !wellNear(w, i)) continue;
-    w.enc.state[1] = BSTEP.repair; w.battery!.wellT[2] = 1;
-    return;
+    if (!inp || !s.active[i] || !(inp.buttons & ~s.prevButtons[i] & BTN.use)) continue;
+    const away = wellAway(w, i), well = siteOf(w.def).well;
+    if (away < WELL.repairReach) { w.enc.state[1] = BSTEP.repair; w.battery!.wellT[2] = 1; return; }
+    if (away < WELL.repairSee) w.events.push({ tick: w.clock[0], kind: 'note', who: i, x: well![0], y: well![1], ev: EV.wellCall });
   }
 }
 

@@ -166,20 +166,20 @@ const DEPTH_COPY = new THREE.ShaderMaterial({
 /** What one step of handing shaders over compiles: `objects` as drawn in `scene` (`alone`: not their children), and with `textures` uploads theirs. */
 interface Group { scene: THREE.Scene; camera: THREE.Camera; objects: readonly THREE.Object3D[]; alone?: boolean; textures?: boolean }
 /**
- * handOver: how many programs may be unfinished before it hands over more, how often it looks (ms) and how many times
- * before it goes on anyway; and how many new materials of the world go at once.
+ * handOver: how many programs may be unfinished before it hands over more, how often it looks (ms), how many it asks at
+ * a look, how long before it goes on anyway (ms); and how many new materials of the world go at once.
  */
-const HAND_OUT = 24, HAND_MS = 25, HAND_LOOKS = 20, HAND_MATS = 4;
+const HAND_OUT = 24, HAND_MS = 25, HAND_ASK = 8, HAND_WAIT = 500, HAND_MATS = 4;
 
 /** Upload the textures of what is under `root` (sprite sheets, noise), which three otherwise does at their first draw. */
 function upload(renderer: THREE.WebGLRenderer, root: THREE.Object3D): void {
-  root.traverse((o) => {
+  try { root.traverse((o) => {
     for (const m of [o as THREE.Mesh].flatMap((x) => x.material ?? [])) {
       for (const u of Object.values((m as THREE.ShaderMaterial).uniforms ?? {})) if ((u.value as THREE.Texture)?.isTexture) renderer.initTexture(u.value as THREE.Texture);
       const map = (m as THREE.MeshBasicMaterial).map;
       if (map) renderer.initTexture(map);
     }
-  });
+  }); } catch { /* it is uploaded at its first draw instead */ }
 }
 
 export class FxStage {
@@ -238,6 +238,9 @@ export class FxStage {
 
   /** Nothing is drawn yet: the programs are about to compile, or compiling. Drawing with them now would wait on each in turn. */
   get holding(): boolean { return this.hold && (this.pending || this.warming !== null); }
+
+  /** Stop handing over and waiting: another scene is about to load, whose own warm-up (rewarm) hands over what is left. */
+  stopWarm(): void { this.turn++; }
 
   /** Compile again at the next render: a new scene brought its own materials. */
   rewarm(): void { this.pending = true; }
@@ -305,11 +308,12 @@ export class FxStage {
       out.push(...made);
       says?.(i);
       await painted();
-      // (a few effects never say they are ready until drawn, so no wait here is long)
-      for (let k = 0; go(); k++) {
-        out = out.filter((p) => p.program && !p.isReady());
-        if (out.length < HAND_OUT || k === HAND_LOOKS) break;
-        await new Promise((ok) => setTimeout(ok, HAND_MS));
+      // (a few effects never say they are ready until drawn, so it goes on after a while; at once in a hidden tab, whose timers are slow)
+      const until = performance.now() + HAND_WAIT;
+      while (go() && out.length >= HAND_OUT && performance.now() < until && document.visibilityState !== 'hidden') {
+        const asked = out.splice(0, HAND_ASK), unready = asked.filter((p) => p.program && !p.isReady());
+        out.push(...unready);
+        if (unready.length) await new Promise((ok) => setTimeout(ok, HAND_MS));
       }
       if (!go()) break;
     }

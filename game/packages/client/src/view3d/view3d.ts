@@ -71,6 +71,9 @@ const WIZ_H = 2.7;
 
 const SNAP_X = new THREE.Vector3(), SNAP_Y = new THREE.Vector3(), SNAP_Z = new THREE.Vector3(), SNAP_T = new THREE.Vector3();
 
+/** Scenes whose own lights are only made with the first frame drawn (drum.ts, orderly.ts), so floors compiled before it would compile twice. */
+const LATE_LIGHTS = new Set(['drum']);
+
 export class View3D implements GameView {
   readonly renderer: THREE.WebGLRenderer;
   /** The 2D canvas over the 3D one, for the HUD (transparent, takes no pointer events). */
@@ -299,23 +302,24 @@ export class View3D implements GameView {
     const told = loadTiming.mine();
     // before each long step: behind the loading screen a frame drawn, so the step's name is up while it holds the page
     const pause = () => (this.spells.stage.hold ? painted() : nextTask());
+    this.spells.stage.stopWarm();   // (what is left of the old scene's would compile in the new one's light)
     // the old scene's fader lets go now: the kit's occluder list is refilled mid-load, and a cut made then would be
     // batched in. why: code/2026-12-21-sliced-scene-build
     this.fader.dispose();
     (this as { fader: Fader }).fader = new Fader([]);
     try {
-      // the driver compiles beside the downloads and the build: the spells' programs from the start, the ground's, the
-      // slowest of all, once its floors are made. What the load draws itself goes first. why: code/2026-12-22-load-overlap
+      // the driver compiles beside the downloads and the build: the spells' programs once the files are asked for, the
+      // ground's, the slowest of all, once its floors are made. What the load draws itself goes first. why: code/2026-12-22-load-overlap
       const { stage } = this.spells, early = stage.hold && optOn('earlyshaders');
-      const floorsUp = (floors: THREE.Mesh[]) => { this.setHour(scene); stage.warmFirst(this.renderer, this.camera.cam, this.scene, floors); };
       this.spellsLoaded ??= this.spells.load();
-      if (early) {
-        await this.spellsLoaded;
+      await this.spellsLoaded;
+      const asked = () => {
         const m = this.setHour(scene);
         if (m.contact || m.lamps > 0) primeBakes(this.renderer, this.scene, m.lamps > 0);
         void stage.warmEarly(this.renderer, this.camera.cam);
-      }
-      await Promise.all([this.kit.load(scene, this.opts.art !== false, early ? floorsUp : undefined), this.spellsLoaded, this.bodies.loadWardrobe()]);
+      };
+      const floorsUp = (floors: THREE.Mesh[]) => { this.setHour(scene); stage.warmFirst(this.renderer, this.camera.cam, this.scene, floors); };
+      await Promise.all([this.kit.load(scene, this.opts.art !== false, early ? { asked, floorsUp: LATE_LIGHTS.has(scene) ? undefined : floorsUp } : undefined), this.bodies.loadWardrobe()]);
       told.enter('bake', 'the mood, the lamps and their shade');
       await pause();
       this.setMood();
@@ -326,10 +330,15 @@ export class View3D implements GameView {
       this.ground.invalidate();
       this.fader.enabled = enabled;
       this.bodies.showWardrobe(true);
+      if (this.loading !== scene) return;   // (another load has taken over, and warms up at its end)
       this.spells.stage.rewarm();
       this.groundDue = this.spells.stage.hold;
       told.enter('shaders', 'handing them to the graphics driver');
       await pause();
+    } catch (err) {
+      // the scene before stays up, in its own hour again
+      if (this.loading === scene && this.kit.name) { this.setMood(); this.spells.stage.rewarm(); }
+      throw err;
     } finally { if (this.loading === scene) this.loading = ''; }
   }
 

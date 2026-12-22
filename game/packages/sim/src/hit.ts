@@ -182,7 +182,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   const glass = stackOf(w, srcSeat, PU.glass);
   if (glass) dmg *= 1 + PERKS.glassDmg * glass;
   if (o.scald) dmg *= STATUS.steamDamage; // steam stays below Fire: its niche is cover, not damage
-  let phys = 0;
+  let phys = 0, through = 1; // through: the share of the hit that stone armour let past
   // Stone armour: a slab meets the blow, a weapon's physical damage with it; stopped whole, nothing of it lands (no status, no push)
   if (ward === WARD.stone) {
     if (o.blow) o.blow.met = true;
@@ -194,6 +194,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     }
     // what breaks through keeps its split: the physical share lands as it is, after the elements' multipliers below
     phys = met > 0 ? pass * (o.blow?.dmg ?? 0) / met : 0;
+    through = met > 0 ? pass / met : 1;
     dmg = pass - phys;
   }
 
@@ -245,7 +246,14 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   }
   if (earth) {
     if (b.frozen[t]) { dmg *= STATUS.shatterMult; b.frozen[t] = 0; b.chill[t] = 0; w.events.push({ tick, kind: 'shatter', who: t, x: b.x[t], y: b.y[t] }); }
-    if (o.down !== false) b.down[t] = Math.max(b.down[t], Math.round(T(STATUS.knockdown) * Math.min(1, ss * 4)));
+    // Knockdown is a chance shaped like the shock's (STATUS.knockRate), but a hit whose weight is under knockMin never
+    // floors: a leak through stone armour, a channel's tick. A floored body isn't rolled again until it is up, so nothing locks.
+    // why: design/2026-12-22-knockdown-is-a-chance
+    const weight = earth * o.scale * through * (guard ? taken(w, tSeat, RES.physical) : 1);
+    if (o.down !== false && !b.down[t] && weight >= STATUS.knockMin) {
+      const x = STATUS.knockRate * weight * Math.sqrt(STATUS.knockRef / Math.max(1, b.maxHp[t]));
+      if (nextFloat(w.rng) < x / (1 + x)) b.down[t] = T(STATUS.knockdown);
+    }
     addKnock(w, t, o.dirX, o.dirY, 3 * earth * ss);
   }
   if (arch?.onlyFire && !fire) dmg = 0; // nor do the mixes' bonuses without fire in them

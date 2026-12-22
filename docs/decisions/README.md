@@ -33,6 +33,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Spell grammar and elements
 
+- 2026-12-22 · [Earth's knockdown is a chance that falls with body size, with a minimum](design/2026-12-22-knockdown-is-a-chance.md)
 - 2026-12-22 · [Steam looks thick enough to hide you](design/2026-12-22-steam-thick-enough.md)
 - 2026-12-21 · [A plain Shield ward on yourself softens goblin blows and arrows too, by a quarter](design/2026-12-21-general-ward-softens-blows.md)
 - 2026-12-21 · [A refused Shield or Sigil fails the way any other element does](design/2026-12-21-refused-casts-alike.md)

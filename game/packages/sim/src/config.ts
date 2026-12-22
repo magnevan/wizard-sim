@@ -243,7 +243,12 @@ export const STATUS = {
    * stuns a second per rune on a wizard-sized body, rather than a lock.
    */
   shockRate: 0.85, shockRef: 100, stunTime: 0.4,
-  knockdown: 0.6,
+  /**
+   * Knockdown is a chance too: a hit with Earth floors for `knockdown` s with chance x / (1 + x), x = knockRate x its weight
+   * x sqrt(knockRef / max HP). Its weight is Earth runes x the hit's scale x the share that got through stone armour (and a
+   * guard's resistance); under knockMin it never floors. The lightest whole Earth hit, a maul's Sweep, weighs 0.4.
+   */
+  knockRate: 4, knockRef: 100, knockMin: 0.3, knockdown: 0.6,
   /** Lightning on a wet target. */
   wetShockMult: 2,
   /** A heavy (earth) hit on a frozen target. */

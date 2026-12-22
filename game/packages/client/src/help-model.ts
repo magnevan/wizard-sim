@@ -179,7 +179,7 @@ function payload(spec: SpellSpec, k: number, unit: string, out: Metric[]): void 
   }
 }
 
-/** The statuses one hit leaves: Burn starts small and grows with the Fire in the hit; Chill grows with each Cold rune; Stun is a chance. */
+/** The statuses one hit leaves: Burn starts small and grows with the Fire in the hit; Chill grows with each Cold rune; Stun and Knockdown are chances. */
 function statuses(spec: SpellSpec, out: Metric[]): void {
   if (spec.heal) return;
   if (count(spec, 'fire') && !spec.scald) out.push({ key: 'burn', label: 'BURN FROM', v: STATUS.burnBase, unit: '' });
@@ -188,6 +188,9 @@ function statuses(spec: SpellSpec, out: Metric[]): void {
   // the chance one hit stuns a wizard-sized body (shockRef): x / (1 + x)
   const x = STATUS.shockRate * count(spec, 'lightning');
   if (x) out.push({ key: 'stun', label: 'STUN CHANCE', v: Math.round((100 * x) / (1 + x)), unit: '%', hidden: spec.channel });
+  // and the chance a full Earth hit floors one
+  const y = STATUS.knockRate * count(spec, 'earth');
+  if (y) out.push({ key: 'knock', label: 'KNOCKDOWN CHANCE', v: Math.round((100 * y) / (1 + y)), unit: '%', hidden: spec.channel });
 }
 
 /** The queue without its Sigil runes (what a device or a conjured weapon carries). */

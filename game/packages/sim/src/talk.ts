@@ -9,7 +9,7 @@ import { BOUT_PHASE, BS, onFloor } from './bout';
 import { T } from './config';
 import { DID, DRUM, DRUM_PHASE, DS, STRAW_OUT, drumAt, drumOver } from './drum';
 import { len } from './geom';
-import { wellFree } from './infirmary';
+import { infirmaryWell, wellFree } from './infirmary';
 import { LINES, lineId, type LineKey } from './lines';
 import type { Mode } from './mode';
 import { markerOf } from './room';
@@ -27,6 +27,9 @@ export const TALK = {
   /** u from a marker that brings out its line. */
   near: 9,
 } as const;
+
+/** The guard at the road out (client view3d/townsfolk.ts): where from the infirmary's well he stands (u), and how near he is heard. */
+export const ROAD_GUARD = { fromWell: [90, 40], heard: 6 } as const;
 
 /** w.talk.state slots. `line` is a line's id plus one (0: none). */
 const TS = { line: 0, t: 1, gap: 2 } as const;
@@ -139,10 +142,27 @@ function tellYard(w: World): void {
   }
 }
 
-/** The road down: the guard at the main gate once the yard is over, the nurse at the infirmary's. */
+/**
+ * The guard at the road out: repeated every `TALK.again` while someone stands by him, never over another line, and silent
+ * while the drill is running, whose lines can't wait.
+ */
+function tellGuard(w: World): void {
+  const tk = w.talk!, well = w.inf && infirmaryWell(w.def);
+  if (!well) return;
+  const d = w.drum?.state;
+  if (d && d[DS.entered] && d[DS.phase] !== DRUM_PHASE.done && !d[DS.slept]) return;
+  const free = wellFree(w);
+  if (free) unsay(w, 'notYet');
+  if (tk.state[TS.line] || tk.queue[0]) return;
+  const [x, y] = ROAD_GUARD.fromWell;
+  if (someoneNear(w, well.x + x, well.y + y, ROAD_GUARD.heard)) say(w, free ? 'goOn' : 'notYet', 3, { again: TALK.again });
+}
+
+/** The road down: the guard at the main gate once the yard is over, the nurse at the infirmary's, the guard past it. */
 function tellRoad(w: World): void {
   if (w.drum && w.drum.state[DS.phase] === DRUM_PHASE.done) greetAt(w, 'court--gate-battery', 'wellLight');
   if (w.inf && !wellFree(w)) greetAt(w, 'infirmary--gate-court', 'thorns');
+  tellGuard(w);
 }
 
 /** A world whose places speak: the drill in the yard and the road to the infirmary. */

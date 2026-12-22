@@ -88,6 +88,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Visuals and deaths
 
+- 2026-12-22 · [Glyphs in the roads come from a small library, and whoever lays out a place picks one](design/2026-12-22-road-glyph-library.md)
 - 2026-12-21 · [Glyph traps are carved element seals, bigger; orbitals are tiny swarming sparks](design/2026-12-21-sigil-carved-glyphs-swarming-orbitals.md)
 - 2026-12-17 · [The opening's light: golden mood with colour grade 3](design/2026-12-17-golden-light.md)
 - 2026-12-17 · [Procedural for shape and placement, painted textures for organic surfaces](design/2026-12-17-painted-organic-surfaces.md)
@@ -294,6 +295,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Content pipeline
 
+- 2026-12-22 · [Road glyphs are laid as paving stones, from shapes in code](code/2026-12-22-roundels.md)
 - 2026-12-21 · [A bridge floored in grass is a compile warning](code/2026-12-21-no-grass-bridges.md)
 - 2026-12-18 · [An arcade's front is dressed by rule, from the buildings' own arcade geometry](code/2026-12-18-arcade-dressing.md)
 - 2026-12-18 · [Placement slips on the route: rails kept clear, lamps and towers by paving, warm paving, textured slate](code/2026-12-18-clear-of-the-rail.md)

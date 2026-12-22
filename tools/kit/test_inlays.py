@@ -21,7 +21,7 @@ MAXV = 12   # kit-stones.ts MAXV: the most corners a stone may have
 class Inlays(unittest.TestCase):
     def setUp(self):
         self.field = unary_union([Polygon(p[0], p[1:]).buffer(0) for f in KIT['floors'] if f['mat'] == 'sandsetts' for p in f['polys']])
-        self.inlay = [s for s in STONES if s.get('k')]
+        self.inlay = [s for s in STONES if s.get('k') in (1, 2)]   # (3 and up are roundels': test_roundels.py)
 
     def test_battery_court_is_inlaid(self):
         self.assertGreater(self.field.area, 800, 'the battery court is no longer a big sandsetts field: update this test')

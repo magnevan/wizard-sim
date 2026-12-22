@@ -20,9 +20,10 @@ from shapely.ops import unary_union
 
 MAXV = 12            # the most corners a stone may have (kit-stones.ts MAXV)
 JOINT, ROUND = 0.022, 0.012   # u: the joint between its stones, and how far their corners are rounded (cut finer than a road's)
+CANDS = 8            # the most stones a half-unit cell of the renderer's grid holds (kit-stones.ts CANDS)
 RING = 0.14          # the ring's width, as a share of the radius
 FIELD = 1 - RING     # the design's circle inside the ring
-SIZE = 5.0           # u across, when a scene doesn't say
+SIZE = 5.6           # u across, when a scene doesn't say
 # the stones by name -> their kind k (1 and 2 are the bands' and medallions': tess_layout.py inlays())
 KINDS = {'cream': 3, 'honey': 4, 'teal': 5, 'slate': 6, 'clay': 7}
 
@@ -72,9 +73,10 @@ def _leaf(length, width, light, shade, base, deg):
 
 
 def compass():
-    """The way-finder: an eight-point rose, its cardinal points long, over a teal ground. For crossroads and forks."""
-    return ([(_boss(0.13), 'honey')] + _star(4, 0.84, 0.2, 'cream', 'honey')
-            + [(unary_union(_point(d, 0.54, 0.2, 45)), 'slate') for d in (45, 135, 225, 315)] + [(_disc(0.44), 'teal')])
+    """The way-finder: an eight-point rose, its cardinal points long, on teal so it shows on a sandy road in golden light.
+    For crossroads and forks."""
+    return ([(_boss(0.15), 'honey')] + _star(4, 0.84, 0.23, 'cream', 'honey')
+            + [(unary_union(_point(d, 0.56, 0.22, 45)), 'honey') for d in (45, 135, 225, 315)])
 
 
 def sun():
@@ -88,7 +90,7 @@ def moon():
     crescent = _disc(0.62, 64).difference(_disc(0.5, 64, (0.2, -0.06)))
     at = (0.24, -0.06)
     star = [(translate(unary_union(_point(d, 0.38, 0.14, 45)), *at), k) for d, k in ((0, 'cream'), (90, 'honey'), (180, 'cream'), (270, 'honey'))]
-    return [(_boss(0.09, at), 'honey')] + star + [(crescent, 'cream')]
+    return star + [(crescent, 'cream')]
 
 
 def star():
@@ -100,8 +102,8 @@ def star():
 def leaf():
     """A sprig of three leaves in a teal ground: Life's, for the infirmary and its gardens."""
     stem = Polygon([(-0.04, 0.72), (0.04, 0.72), (0.035, 0.42), (-0.035, 0.42)])
-    return (_leaf(0.95, 0.21, 'cream', 'honey', (0, 0.24), 0) + _leaf(0.62, 0.17, 'cream', 'honey', (0.02, 0.44), 62)
-            + _leaf(0.62, 0.17, 'honey', 'cream', (-0.02, 0.44), -62) + [(stem, 'honey')])
+    side = [(unary_union([p for p, _ in _leaf(0.62, 0.17, 'cream', 'cream', (0.03 * s, 0.44), 62 * s)]).buffer(0), 'cream') for s in (-1, 1)]
+    return (_leaf(0.95, 0.21, 'cream', 'honey', (0, 0.24), 0) + side + [(stem, 'honey')])
 
 
 def flame():
@@ -123,15 +125,16 @@ def blades():
     return out
 
 
-# every design: its shapes, the stone of its ground and of its ring, how many sectors the ground is cut in and how much of its middle isn't
+# every design (what each is for: its function above): its shapes, the stone of its ground and of its ring, how many sectors the ground is cut in
+# (from north, or half a sector before it with phase 0.5, the default) and how much of its middle isn't
 DESIGNS = {
-    'compass': dict(draw=compass, field='honey', ring='cream', cuts=8, middle=0.4),
-    'sun': dict(draw=sun, field='clay', ring='honey', cuts=8, middle=0.4),
-    'moon': dict(draw=moon, field='slate', ring='honey', cuts=8, middle=0.55),
-    'star': dict(draw=star, field='slate', ring='honey', cuts=8, middle=0.4),
-    'leaf': dict(draw=leaf, field='teal', ring='honey', cuts=8, middle=0.4),
-    'flame': dict(draw=flame, field='slate', ring='clay', cuts=8, middle=0.4),
-    'blades': dict(draw=blades, field='slate', ring='honey', cuts=8, middle=0.4),
+    'compass': dict(draw=compass, field='teal', ring='cream', cuts=8, middle=0, phase=0),
+    'sun': dict(draw=sun, field='clay', ring='honey', cuts=8, middle=0, phase=0),
+    'moon': dict(draw=moon, field='slate', ring='honey', cuts=4, middle=0),
+    'star': dict(draw=star, field='slate', ring='honey', cuts=8, middle=0),
+    'leaf': dict(draw=leaf, field='teal', ring='honey', cuts=4, middle=0),
+    'flame': dict(draw=flame, field='slate', ring='clay', cuts=8, middle=0),
+    'blades': dict(draw=blades, field='slate', ring='honey', cuts=8, middle=0.6),
 }
 
 
@@ -159,9 +162,9 @@ def mosaic(design):
         out += [(p, k) for p in _cut(seen) if p.area > 4e-4]
     # the ground: sectors round a middle (`middle`, its radius) left in a few big stones, so no fan of slivers meets there
     n = D['cuts']; ground = field.difference(over); mid = _disc(D['middle'], 48)
-    parts = [ground.intersection(mid)] + [ground.difference(mid).intersection(_sector(2, 360 * (i - 0.5) / n, 360 * (i + 0.5) / n)) for i in range(n)]
+    parts = [ground.intersection(mid)] + [ground.difference(mid).intersection(_sector(2, 360 * (i - D.get('phase', 0.5)) / n, 360 * (i + 1 - D.get('phase', 0.5)) / n)) for i in range(n)]
     for part in parts: out += [(p, D['field']) for p in _cut(part) if p.area > 1e-3]
-    ring = _annulus(FIELD, 1); m = 16
+    ring = _annulus(FIELD, 1); m = D.get('segs', 16)
     for i in range(m): out += [(p, D['ring']) for p in _cut(ring.intersection(_sector(2, 360 * i / m, 360 * (i + 1) / m)))]
     return out
 
@@ -190,7 +193,7 @@ def stones(m, h, r):
 
 def crowded(st, cell=0.5):
     """The most stones any half-unit cell must list, at the worst place the grid can fall. kit-stones.ts lists a roundel's
-    stone only in the cells its outline comes near (cellNear), and drops those over CANDS (8)."""
+    stone only in the cells its outline comes near (cellNear), and drops those over CANDS."""
     worst = 0; P = [Polygon(s['q']) for s in st]; sub = cell / 3; reach = sub * math.sqrt(0.5) + ROUND + 0.06
     for ox in (0, 0.125, 0.25, 0.375):
         for oy in (0, 0.125, 0.25, 0.375):
@@ -213,5 +216,5 @@ if __name__ == '__main__':
         st = stones('x', 0, dict(design=name, x=0, y=0))
         s = W * 0.46 / (SIZE / 2)
         for t in st: d.polygon([(W * (i + 0.5) + x * s, W / 2 + y * s) for x, y in t['q']], fill=COL[back[t['k']]])
-        print(name, len(st), 'stones, at most', crowded(st), 'in a cell')
+        print(name, len(st), 'stones, at most', [crowded(stones('x', 0, dict(design=name, x=0, y=0, size=z))) for z in (4, 5, 6)], 'in a cell at 4, 5 and 6 u')
     im.save(sys.argv[1])

@@ -463,7 +463,8 @@ def road_roundels(objs, floors, inst, G, err, label):
     """Roundels ({kind: roundel, design, at: [x, y] corners, size?: u across, turn?: degrees}): round glyphs of cut stone
     set in the paving, from the library in roundels.py; tess_layout.py lays them. Each becomes {src, design, x, y, h,
     size, turn} (u). Never block. Checks: roundel-design (no such design), roundel-floor (its circle isn't wholly on one
-    laid paving), roundel-overlap; a warning, roundel-under (a piece stands on it)."""
+    laid paving), roundel-overlap; warnings roundel-small (so small its stones crowd) and
+    roundel-under (a piece stands on it)."""
     import roundels
     out = []
     laid = [(f['h'], unary_union([Polygon(p[0], p[1:]).buffer(0) for p in f['polys']])) for f in floors if f['mat'] in LAID_STONE] if objs else []
@@ -477,6 +478,9 @@ def road_roundels(objs, floors, inst, G, err, label):
             err('roundel-floor', f"{label(o)}: its circle ({size} u across) isn't wholly on one paved floor laid stone by stone", at, [o['id']]); continue
         if any(math.hypot(q['x'] - x, q['y'] - y) < (q['size'] + size) / 2 + 0.2 for q in out):
             err('roundel-overlap', f"{label(o)}: it overlaps another roundel", at, [o['id']]); continue
+        most = roundels.crowded(roundels.stones('', 0, r))
+        if most > roundels.CANDS:
+            err('roundel-small', f"{label(o)}: at {size} u across {most} of its stones can meet in one half-unit cell, where the renderer draws {roundels.CANDS}, so some may go missing: make it bigger", at, [o['id']], 'warning')
         for i in inst:
             if str(i['p']).startswith(('setpiece.', 'dress.', 'vignette.')) and math.hypot(i['x'] - x, i['y'] - y) < size / 2:
                 err('roundel-under', f"{label(o)}: {i['p']} stands on it", at, [o['id'], i.get('src')], 'warning')

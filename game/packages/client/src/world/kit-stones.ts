@@ -224,7 +224,7 @@ function jointWeeds(L: Layout): { x: number; y: number; h: number; s: number; lo
   const out: { x: number; y: number; h: number; s: number; long: boolean }[] = [];
   const rnd = (a: number, b: number, k: number) => { const v = Math.sin(a * 127.1 + b * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
   for (const s of L.stones) {
-    const P = L.mats[s.m]; if (!P || !WORN.has(s.m)) continue;
+    const P = L.mats[s.m]; if (!P || !WORN.has(s.m) || (s.k ?? 0) > 2) continue;   // (a roundel is kept weeded)
     const n = lookOf(P)[9], w = s.w ?? 0; if (n <= 0 || (FRAYING.has(s.m) && w < 0.15)) continue;   // (a plain paving's weeds only where it frays)
     const [cx, cy] = s.c;
     if (s.x) {   // a missing stone: a clump in its hole

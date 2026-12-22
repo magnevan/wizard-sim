@@ -4,7 +4,7 @@
  * (scripts/arcane3d-clips.mjs's clips), and with ?clip=1 a shot's spell is filmed (window.__seek,
  * scripts/cold3d-clips.mjs).
  */
-import { DS, DRUM_PHASE, ARCH, ARCHETYPES, BOUT_PHASE, BOUT_SEAT, BS, BTN, EL, KIND, MAX_BODIES, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, T, breakLoose, endDrum, LESSON, LESSON_PHASE, TS, orderlyAt, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, OLD, PATIENT, PATIENTS, PT, quantize, LINES, lineId, linePlace, say, spokenIn, type LineKey, type World } from '@wizard-sim/sim';
+import { STRAW_DID, DS, DRUM_PHASE, ARCH, ARCHETYPES, BOUT_PHASE, BOUT_SEAT, BS, BTN, EL, KIND, MAX_BODIES, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, T, breakLoose, endDrum, LESSON, LESSON_PHASE, TS, orderlyAt, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, OLD, PATIENT, PATIENTS, PT, quantize, LINES, lineId, linePlace, say, spokenIn, type LineKey, type World } from '@wizard-sim/sim';
 import { demoInput, parseDemo } from './demo';
 import { optNum, optOn } from './dev-options';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
@@ -20,7 +20,7 @@ import type { View3D } from './view3d/view3d';
  * `repair`: X pressed at the battery's well (with &at=battery-repair), then `ticks` of nobody moving.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
-export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; bout?: 'raise' | 'open' | 'thrust' | 'kneel'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over'; court?: 'on' | 'dead'; say?: LineKey; lead?: 'guard' | 'nurse'; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down' }
+export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; bout?: 'raise' | 'open' | 'thrust' | 'kneel'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over'; court?: 'on' | 'dead'; say?: LineKey; lead?: 'guard' | 'nurse'; then?: [number, number][]; struck?: boolean; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down' }
 interface ShotCast { spell: string; at: [number, number]; lag?: number }
 
 const SHOTS: Record<string, Shot> = {
@@ -87,6 +87,10 @@ const SHOTS: Record<string, Shot> = {
   'lead-road': { room: 'opening', wiz: [[323, 218], [321, 217]], gob: [], face: 0.25, lead: 'guard', ticks: 690 },
   'lead-straw': { room: 'opening', wiz: [[385, 249], [383, 250]], gob: [], face: 0, lead: 'guard', ticks: 1700 },
   'lead-yard': { room: 'opening', wiz: [[415, 248], [414, 249]], gob: [], face: 0, lead: 'guard', ticks: 2200 },
+  'lead-pair': { room: 'opening', wiz: [[401, 250], [400, 253]], gob: [], face: 0, lead: 'guard', ticks: 1700, struck: true },
+  // his words: on screen, and from off it once the wizards have run on (`then`: where they are by then)
+  'lead-say': { room: 'opening', wiz: [[323, 218], [321, 217]], gob: [], face: 0.25, lead: 'guard', ticks: 690, say: 'thisWay' },
+  'lead-say-off': { room: 'opening', wiz: [[385, 249], [383, 250]], gob: [], face: 0, lead: 'guard', ticks: 1700, then: [[372, 231], [370, 229]], say: 'comeOn' },
   'lead-ahead': { room: 'opening', wiz: [[375, 233], [372, 230]], gob: [], face: 0, lead: 'guard', ticks: 100 },
   'lead-nurse': { room: 'opening', wiz: [[418, 244], [417, 246]], gob: [], face: 0.25, lead: 'nurse', ticks: 420 },
   // the yard's soldiers, by the east wall, and its weapon rack
@@ -341,6 +345,9 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
   if (shot.lead) stageLead(world, view, shot.lead, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.yard) stageYard(world, view, shot.yard);
   if (shot.hurt) stageHurt(world, view, shot.hurt);
+  // (the single one has been struck: the pair's prompt is next)
+  if (shot.struck) shot.wiz.forEach((_, s) => { world.road!.state[1 + MAX_SEATS + s] |= STRAW_DID.strike; });
+  shot.then?.forEach(([x, y], s) => { world.bodies.x[s] = simX(x); world.bodies.y[s] = simY(y); });
   if (shot.say) stageSay(world, view, shot.say);
   if (shot.drill) {
     devDirectorDrill(world, simX(shot.drill[0]), simY(shot.drill[1]));

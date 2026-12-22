@@ -166,6 +166,9 @@ const SHOTS = [
   // following the young guard and the orderly (--only lead-road,lead-straw,lead-yard,lead-ahead,lead-nurse; -close zoomed in)
   { name: 'lead-road', q: 'shot=lead-road&cam=30' },
   { name: 'lead-straw', q: 'shot=lead-straw&cam=30' },
+  { name: 'lead-pair', q: 'shot=lead-pair&cam=20' },
+  { name: 'lead-say', q: 'shot=lead-say&cam=30' },
+  { name: 'lead-say-off', q: 'shot=lead-say-off&cam=30' },
   { name: 'lead-yard', q: 'shot=lead-yard&cam=30' },
   { name: 'lead-ahead', q: 'shot=lead-ahead&cam=30' },
   { name: 'lead-nurse', q: 'shot=lead-nurse&cam=30' },

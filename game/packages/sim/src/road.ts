@@ -1,6 +1,6 @@
 /**
  * The things on the way to cut (docs/explorations/2026-12-21-first-stage.md, "The road down"): straw goblins on their
- * poles by a tipped cart, one and then a pair (the place for a Strike and a Sweep), and three clumps of thorn vines across the road from the main gate to the infirmary, each
+ * stands by a tipped cart, one and then a pair (the place for a Strike and a Sweep), and three clumps of thorn vines across the road from the main gate to the infirmary, each
  * thicker than the last. The straw is harmless and gives nothing. A thorn knot falls to one blow of the plain blade, so
  * one Sweep clears a clump, and scratches whoever cuts it, lightly: nobody has Life yet. They are no part of the
  * infirmary's knots (infirmary.ts) or of any fight.

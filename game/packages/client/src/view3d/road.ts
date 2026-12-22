@@ -1,5 +1,5 @@
 /**
- * The things on the way to cut, drawn (sim road.ts): the straw goblins swinging from their poles by the tipped cart (the
+ * The things on the way to cut, drawn (sim road.ts): the straw goblins on their wooden practice stands by the tipped cart (the
  * drum's goblin model, yard-models.ts), and the clumps of thorn vines across the road, grown like the
  * infirmary's (world/overgrowth.ts) in from the road's edge and drawn back as their knots are cut; with them a few
  * loose runners along the way that nothing cuts. Each is grown the first time a wizard comes near it, and lives in the
@@ -37,9 +37,9 @@ const STRAW = 0xd9b04c, DARK = 0x6f5626;
 const MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
 /** The straw goblin model's colour is taken down by this, as the drum's is, or a low sun burns its folds out. */
 const TONE = 0.8;
-/** u: how far off the ground a goblin hangs on its pole, and the pole's height; rad it swings. */
-const HANG = 0.45, POLE = 3, SWING = 0.13;
-/** The goblin's size on its pole, over the drum's: it is alone on the road, and has to read as one. */
+/** u: where a goblin's feet are on its stand's foot board, and the post's height. */
+const HANG = 0.2, POLE = 2.7;
+/** The goblin's size on its stand, over the drum's: it is alone on the road, and has to read as one. */
 const SIZE = 1.3;
 
 type Put = (geo: THREE.BufferGeometry, color: number, x: number, y: number, z: number, rx?: number, ry?: number, rz?: number) => void;
@@ -69,12 +69,21 @@ const heapGeo = () => merged((part) => {
   }
 });
 
-/** The pole a straw goblin swings from: a post behind it and an arm over its head, its foot at the origin. */
-const poleGeo = () => merged((part) => {
-  part(new THREE.CylinderGeometry(0.11, 0.15, POLE, 7), 0x6b4a2b, -0.85, POLE / 2, 0);
-  part(new THREE.CylinderGeometry(0.075, 0.075, 1.15, 7), 0x6b4a2b, -0.35, POLE - 0.1, 0, 0, 0, Math.PI / 2);
-  part(new THREE.CylinderGeometry(0.02, 0.02, POLE - HANG - 1.45 * SIZE, 4), 0x4a3a28, 0, (POLE - 0.1 + HANG + 1.35 * SIZE) / 2, 0);
+/**
+ * The wooden practice stand a straw goblin is lashed to, its foot at the origin: two crossed planks, a post behind it
+ * with a bar for its arms, and a brace from the back of the foot.
+ */
+const standGeo = () => merged((part) => {
+  const WOOD = 0x8a5f36, END = 0x5e3f24, ROPE = 0xcbb37a;
+  part(new THREE.BoxGeometry(1.7, 0.2, 0.42), WOOD, 0, 0.1, -0.12);
+  part(new THREE.BoxGeometry(0.42, 0.18, 1.6), END, 0, 0.09, -0.2);
+  part(new THREE.BoxGeometry(0.26, POLE, 0.26), WOOD, 0, POLE / 2, -0.46);
+  part(new THREE.BoxGeometry(1.85, 0.2, 0.18), END, 0, 1.45, -0.46);
+  part(new THREE.BoxGeometry(0.17, 1.25, 0.17), END, 0, 0.6, -0.78, 0.55);
+  part(new THREE.CylinderGeometry(0.2, 0.2, 0.12, 8), ROPE, 0, 1.45, -0.44);
 });
+/** Stands off the cart with no goblin on them, tipped over: by the group's first and last straw (u along x and y). */
+const TIPPED: [number, number, number, number][] = [[0, -2.8, 1.8, 0.12], [2, 2.6, 1.4, 0.62]];
 
 /** All the goblins, or all the heaps, as one draw: `n` of them at most. */
 function figures(geo: THREE.BufferGeometry, mat: THREE.Material, n: number): THREE.InstancedMesh {
@@ -83,12 +92,10 @@ function figures(geo: THREE.BufferGeometry, mat: THREE.Material, n: number): THR
   return m;
 }
 const POSE = new THREE.Object3D();
-/** How far goblin j swings on its pole now (rad), by the world's clock. */
-const swing = (w: World, j: number): number => SWING * Math.sin(w.clock[0] / 22 + j * 2.1);
-/** Instance k of `m` at `p`, turned `turns` round, tipped `swing` rad and lifted `up`. */
-function place(m: THREE.InstancedMesh, k: number, p: THREE.Vector3, turns: number, up = 0, swing = 0, size = 1): void {
+/** Instance k of `m` at `p`, turned `turns` round, tipped `tip` rad and lifted `up`. */
+function place(m: THREE.InstancedMesh, k: number, p: THREE.Vector3, turns: number, up = 0, tip = 0, size = 1): void {
   POSE.position.copy(p); POSE.position.y += up; POSE.rotation.set(0, turns * Math.PI * 2, 0); POSE.scale.setScalar(size);
-  if (swing) POSE.rotateZ(swing);
+  if (tip) POSE.rotateZ(tip);
   POSE.updateMatrix();
   m.setMatrixAt(k, POSE.matrix);
 }
@@ -212,16 +219,17 @@ export class RoadView {
       // (its own copies: a rebuilt scene disposes what is under it, and the drum wears the loaded one)
       const mat = model.material.clone();
       mat.color.setScalar(TONE);
-      this.group.add((this.goblins = figures(model.geometry.clone(), mat, group.markers.length)), (this.heaps = figures(heapGeo(), MAT, group.markers.length)), (this.poles = figures(poleGeo(), MAT, group.markers.length)));
-      // the poles stand whether their goblins do or not
+      this.group.add((this.goblins = figures(model.geometry.clone(), mat, group.markers.length)), (this.heaps = figures(heapGeo(), MAT, group.markers.length)), (this.poles = figures(standGeo(), MAT, group.markers.length + TIPPED.length)));
+      // the stands are there whether their goblins are or not
       group.markers.forEach((m, j) => place(this.poles!, j, ground(m.x, m.y), 0));
-      this.poles.count = group.markers.length;
+      TIPPED.forEach(([j, x, y, turns], n) => { const m = group.markers[j]; place(this.poles!, group.markers.length + n, ground(m.x + x, m.y + y), turns, 0.2, Math.PI / 2 - 0.06); });
+      this.poles.count = group.markers.length + TIPPED.length;
       this.poles.computeBoundingSphere();
     }
     let n = 0;
     if (!roadLaid(w, k)) {
       // not laid in the sim yet (it does that nearer): drawn where it will lie, so it never pops into view
-      for (const [j, m] of group.markers.entries()) place(this.goblins, n++, ground(m.x, m.y), 0, HANG, swing(w, j), SIZE);
+      for (const m of group.markers) place(this.goblins, n++, ground(m.x, m.y), 0, HANG, 0, SIZE);
     } else {
       // heaps are placed afresh each time from what is gone now, so a cut that rolls back leaves none
       let cut = 0;
@@ -235,7 +243,7 @@ export class RoadView {
         }
         if (!at) this.seen.set(i, (at = { p: new THREE.Vector3() }));
         at.p.copy(ground(b.x[i], b.y[i]));
-        place(this.goblins, n++, at.p, 0, HANG, swing(w, n), SIZE);
+        place(this.goblins, n++, at.p, 0, HANG, 0, SIZE);
       }
       this.heaps!.count = cut;
       this.heaps!.instanceMatrix.needsUpdate = true;

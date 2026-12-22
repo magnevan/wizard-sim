@@ -142,10 +142,15 @@ function tellYard(w: World): void {
   }
 }
 
-/** The guard at the road out: again each time someone walks up to him after a while, and never over another line. */
+/**
+ * The guard at the road out: repeated every `TALK.again` while someone stands by him, never over another line, and silent
+ * while the drill is running, whose lines can't wait.
+ */
 function tellGuard(w: World): void {
   const tk = w.talk!, well = w.inf && infirmaryWell(w.def);
   if (!well) return;
+  const d = w.drum?.state;
+  if (d && d[DS.entered] && d[DS.phase] !== DRUM_PHASE.done && !d[DS.slept]) return;
   const free = wellFree(w);
   if (free) unsay(w, 'notYet');
   if (tk.state[TS.line] || tk.queue[0]) return;

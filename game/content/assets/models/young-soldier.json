@@ -1,0 +1,69 @@
+{
+ "slug": "young-soldier",
+ "fps": 24,
+ "clips": {
+  "walk": {
+   "source": "Idle",
+   "duration": 4.0,
+   "stride": 0.0084
+  },
+  "run": {
+   "source": "Idle",
+   "duration": 4.0,
+   "stride": 0.0084
+  },
+  "idle": {
+   "source": "Idle",
+   "duration": 4.0
+  },
+  "practise": {
+   "source": "Right_Hand_Sword_Slash",
+   "duration": 1.5
+  }
+ },
+ "attacks": [],
+ "casts": {},
+ "yaw": {},
+ "release": {},
+ "soft": [],
+ "height": 2.4552,
+ "props": [
+  {
+   "node": "practice-sword carrier",
+   "name": "practice-sword",
+   "bone": "RightHand",
+   "drop": true
+  }
+ ],
+ "tris": 4999,
+ "bones": [
+  "Hips",
+  "LeftUpLeg",
+  "LeftLeg",
+  "LeftFoot",
+  "LeftToeBase",
+  "LeftToe_end",
+  "RightUpLeg",
+  "RightLeg",
+  "RightFoot",
+  "RightToeBase",
+  "RightToe_end",
+  "Spine02",
+  "Spine01",
+  "Spine",
+  "LeftShoulder",
+  "LeftArm",
+  "LeftForeArm",
+  "LeftHand",
+  "LeftHand_End",
+  "neck",
+  "Head",
+  "head_end",
+  "headfront",
+  "RightShoulder",
+  "RightArm",
+  "RightForeArm",
+  "RightHand",
+  "RightHand_End"
+ ]
+}

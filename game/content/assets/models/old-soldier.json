@@ -1,0 +1,62 @@
+{
+ "slug": "old-soldier",
+ "fps": 24,
+ "clips": {
+  "walk": {
+   "source": "Idle",
+   "duration": 4.0,
+   "stride": 0.0106
+  },
+  "run": {
+   "source": "Idle",
+   "duration": 4.0,
+   "stride": 0.0106
+  },
+  "idle": {
+   "source": "Idle",
+   "duration": 4.0
+  },
+  "teach": {
+   "source": "Talk_with_Left_Hand_on_Hip",
+   "duration": 5.1667
+  }
+ },
+ "attacks": [],
+ "casts": {},
+ "yaw": {},
+ "release": {},
+ "soft": [],
+ "height": 2.5146,
+ "props": [],
+ "tris": 5000,
+ "bones": [
+  "Hips",
+  "LeftUpLeg",
+  "LeftLeg",
+  "LeftFoot",
+  "LeftToeBase",
+  "LeftToe_end",
+  "RightUpLeg",
+  "RightLeg",
+  "RightFoot",
+  "RightToeBase",
+  "RightToe_end",
+  "Spine02",
+  "Spine01",
+  "Spine",
+  "LeftShoulder",
+  "LeftArm",
+  "LeftForeArm",
+  "LeftHand",
+  "LeftHand_End",
+  "neck",
+  "Head",
+  "head_end",
+  "headfront",
+  "RightShoulder",
+  "RightArm",
+  "RightForeArm",
+  "RightHand",
+  "RightHand_End"
+ ]
+}

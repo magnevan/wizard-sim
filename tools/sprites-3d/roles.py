@@ -54,6 +54,10 @@ ROLES = {
     # plays them by her phase (view3d/bout.ts)
     'sergeant': {'walk': 'sgt_walk', 'run': 'sgt_run', 'attack': [],
                  'loops': {k: 'sgt_' + k for k in ('idle', 'smash', 'rock', 'thrust', 'kneel')}},
+    # the yard's three soldiers (2026-12-22): scenery that stays where it stands (the walk every model must have is a stand)
+    'old-soldier': {'walk': 'idle', 'run': 'idle', 'attack': [], 'loops': {'idle': 'idle', 'teach': 'talk_with_left_hand_on_hip'}},
+    'young-soldier': {'walk': 'idle', 'run': 'idle', 'attack': [], 'loops': {'idle': 'idle', 'practise': 'right_hand_sword_slash'}},
+    'sling-soldier': {'walk': 'sitting_answering', 'run': 'sitting_answering', 'attack': [], 'loops': {'sit': 'sitting_answering'}},
     'groundskeeper': {'walk': 'walking', 'run': 'running', 'attack': [],
                       'loops': {'idle': 'idle', 'weed': 'pull_radish', 'look': 'long_breathe'}},
     # the wounded: Toss_and_Turn lies the other way round from the other bed clips (head to the feet's end; README)

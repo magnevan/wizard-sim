@@ -13,4 +13,4 @@ topic: Sim and determinism
 
 **Rejected.** A second glass material chosen per instance in the kit renderer: more map plumbing for four lamps in a placeholder beat.
 
-**Consequences.** The cover's height is measured from the kit lamp; a new lamp model needs it re-measured (`view3d/teaching.ts`). The people block nothing and are not in the sim. They had stand-in models at first, a nurse and two groundskeepers; their own came the same day ([look](../design/2026-12-22-court-teacher-and-graduates.md)).
+**Consequences.** The cover's height is measured from the kit lamp; a new lamp model needs it re-measured (`view3d/teaching.ts`). The people block nothing and are not in the sim. They had stand-in models at first, a nurse and two groundskeepers; their own came the same day ([look](../design/2026-12-22-court-people-cream-navy.md)).

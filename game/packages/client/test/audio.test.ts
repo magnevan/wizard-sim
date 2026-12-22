@@ -244,6 +244,12 @@ describe('recipes', () => {
     expect(clipsOf(composeSustain({ shape: 'beam', els: { arcane: 2 } }))).toEqual(['y-plasma-core', 'y-plasma-edge']);
   });
 
+  test('the beam and the blast stay out of spells that are not theirs', () => {
+    expect(clipsOf(composeSustain({ shape: 'spray', els: { life: 2, fire: 1 }, lead: 'life' }))).not.toContain('y-canopy-flow');
+    expect(clipsOf(composeSustain({ shape: 'spray', els: { lightning: 2 } }))).toContain(BUILT_IN_KITS.lightning.beam[0].clips[0]);
+    expect(composeImpact('arcane', 1.6, seeded(1), false).name).toBe('impact:arcane');
+  });
+
   test('the blast fuse keeps its speed at full strength', () => {
     const plan = composeSpell({ shape: 'place', els: { arcane: 5 } });
     expect(plan.layers.find((l) => l.clip === 'y-plasma-fuse')?.rate).toBe(1);

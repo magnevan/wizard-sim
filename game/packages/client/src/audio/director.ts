@@ -259,7 +259,7 @@ export class SoundDirector {
         const gone = e.ev === EV.dismiss && el ? composeDismiss(el, r) : null;
         if (gone) { this.ask('burst', x, y, () => gone); return; }
         const size = Math.max(0.4, (e.amount ?? 1) / 2);
-        this.ask('burst', x, y, () => composeImpact(el ?? 'arcane', size * 1.4, r));
+        this.ask('burst', x, y, () => composeImpact(el ?? 'arcane', size * 1.4, r, !!el));
         return;
       }
       case 'zap': {

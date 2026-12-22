@@ -266,8 +266,9 @@ export class SoundLab {
   private loops = new Map<string, string>();
   private now: HTMLElement | null = null;
   private status: HTMLElement | null = null;
-  /** Redraws the open moment's buttons after a change. */
+  /** Lights the version chosen for the whole element. */
   private drawPreset?: () => void;
+  /** Redraws the open moment's buttons after a change. */
   private redraw: (() => void) | null = null;
 
   constructor(private audio: GameAudio, private name: string) {
@@ -371,9 +372,9 @@ export class SoundLab {
 
   /** Renders the clips the game skips, one at a time, so the first play of a version doesn't stall. */
   private async warm(): Promise<void> {
+    for (let tries = 0; !this.audio.engine && tries < 300; tries++) await new Promise((f) => setTimeout(f, 100));
     for (const id of SYNTH_IDS.filter((x) => LAB_ONLY.test(x))) {
-      while (!this.audio.engine) await new Promise((f) => setTimeout(f, 100));
-      this.audio.engine.warm([id]);
+      this.audio.engine?.warm([id]);
       await new Promise((f) => setTimeout(f, 12));
     }
   }

@@ -192,7 +192,7 @@ export function composeSpell(s: SpellSound, rand: Rand = Math.random): Plan {
 /** What a beam or spray sounds like while it's held: looping layers, played until stopped. */
 export function composeSustain(s: SpellSound, rand: Rand = Math.random): Plan {
   const m = runeMod(runesOf(s.els)), mix = mixOf(s), layers: Layer[] = [], kit = kitFor(s);
-  const held = s.shape === 'beam' ? kit?.beam ?? kit?.hold : kit?.hold ?? kit?.beam;
+  const held = s.shape === 'beam' ? kit?.beam ?? kit?.hold : kit?.hold ?? (kit?.start && kit.beam); // a spray whose cast isn't the kit's own doesn't hold the kit's beam either
   if (held) return kitPlan(`kit:hold:${s.shape}`, held, rand, m.rate, m.gain, m.wet);
   for (const { el, g } of mix) {
     const v = ELEMENTS[el];
@@ -233,9 +233,9 @@ export function composeShape(shape: ShapeName): Plan {
   return { name: `shape:${shape}`, layers, wet: sh.wet };
 }
 
-/** An element landing: a missile's second half, a hit, a burst somewhere. `size` 0.3 is a tap, 1 a full blow, 2 a boulder. */
-export function composeImpact(el: ElementName, size = 1, rand: Rand = Math.random): Plan {
-  const v = ELEMENTS[el], k = clamp(size, 0.2, 2.2), rate = v.rate * (1.2 - 0.25 * Math.min(k, 1.6)), kit = kitOf(el);
+/** An element landing: a missile's second half, a hit, a burst somewhere. `size` 0.3 is a tap, 1 a full blow, 2 a boulder. `own` false leaves the element's kit out. */
+export function composeImpact(el: ElementName, size = 1, rand: Rand = Math.random, own = true): Plan {
+  const v = ELEMENTS[el], k = clamp(size, 0.2, 2.2), rate = v.rate * (1.2 - 0.25 * Math.min(k, 1.6)), kit = own ? kitOf(el) : undefined;
   const landing = k >= 1.4 ? kit?.burst ?? kit?.land : kit?.land;
   if (landing) return kitPlan('kit:land', landing, rand, 1, Math.min(1, 0.45 + 0.45 * k), 0.02 * k);
   const layers: Layer[] = [{ clip: pick(v.impact, rand), gain: v.gain * Math.min(1, 0.45 + 0.45 * k), rate, at: 0, attack: 0.002, hold: 0, release: 0.08 }];

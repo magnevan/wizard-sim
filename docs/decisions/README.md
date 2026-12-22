@@ -128,6 +128,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sim and determinism
 
+- 2026-12-22 · [Which caption shows is sim state, read off the world](code/2026-12-22-captions-in-state.md)
 - 2026-12-22 · [The drill in the one world is a wrapper round the opening's mode, and its pieces are the practice drum's](code/2026-12-22-drill-in-the-one-world.md)
 - 2026-12-22 · [The drum room's orderly is no body, and the Sweep's slack is a mode hook](code/2026-12-22-drum-orderly.md)
 - 2026-12-22 · [The grey flame room burns passive bodies that only Fire touches](code/2026-12-22-flame-grey.md)

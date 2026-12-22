@@ -1,0 +1,156 @@
+/**
+ * Spoken lines in the opening: one caption at a time, a short queue, shown to every player and holding nobody.
+ *
+ * What has been said lives in w.talk, so it is the same for everyone and survives a rollback and a late joiner. A line
+ * is queued with a time by which it must start, and is dropped if its moment passes. While the sergeant's maul is moving
+ * the line on screen is put away and its clock stands. why: code/2026-12-22-captions-in-state
+ */
+import { BOUT_PHASE, BS, onFloor } from './bout';
+import { T } from './config';
+import { DID, DRUM, DRUM_PHASE, DS, STRAW_OUT, drumAt, drumOver } from './drum';
+import { len } from './geom';
+import { wellFree } from './infirmary';
+import { LINES, lineId, type LineKey } from './lines';
+import type { Mode } from './mode';
+import { markerOf } from './room';
+import { KIND, MAX_SEATS, type Talk, type World } from './world';
+
+export const TALK = {
+  /** Lines that can wait their turn. */
+  queue: 6,
+  /** s of quiet between two lines. */
+  gap: 0.3,
+  /** s after the drum stops before anyone speaks. */
+  quiet: 3,
+  /** s before the old soldier calls again, while someone stays outside the arms. */
+  again: 14,
+  /** u from a marker that brings out its line. */
+  near: 9,
+} as const;
+
+/** w.talk.state slots. `line` is a line's id plus one (0: none). */
+const TS = { line: 0, t: 1, gap: 2 } as const;
+
+export const newTalk = (): Talk => ({
+  state: new Int32Array(3), queue: new Int32Array(TALK.queue), by: new Int32Array(TALK.queue), told: new Int32Array(LINES.length),
+});
+
+/** Queues a line to start within `wait` s. Each is said once; with `again`, anew after that many s; `first` puts it ahead of those waiting. */
+export function say(w: World, key: LineKey, wait: number, { again = 0, first = false } = {}): void {
+  const tk = w.talk;
+  if (!tk) return;
+  const id = lineId(key), now = w.clock[0], last = tk.told[id];
+  if (last && (!again || now + 1 - last < T(again))) return;
+  const free = tk.queue.indexOf(0);
+  if (free < 0) return; // full: it is asked again next tick while its moment lasts
+  const at = first ? 0 : free;
+  if (first) { tk.queue.copyWithin(1, 0, free); tk.by.copyWithin(1, 0, free); }
+  tk.queue[at] = id + 1; tk.by[at] = now + T(wait); tk.told[id] = now + 1;
+}
+
+/** Takes a line back, waiting or on screen: what it answered is past. */
+function unsay(w: World, key: LineKey): void {
+  const tk = w.talk!, id = lineId(key) + 1;
+  if (tk.state[TS.line] === id) tk.state[TS.line] = 0;
+  for (let k = tk.queue.indexOf(id); k >= 0; k = tk.queue.indexOf(id)) { tk.queue.copyWithin(k, k + 1); tk.by.copyWithin(k, k + 1); tk.queue[tk.queue.length - 1] = 0; tk.by[tk.by.length - 1] = 0; }
+}
+
+/** Is the sergeant's maul on the move? Nobody should be reading then. */
+function hushed(w: World): boolean {
+  // a sleeping yard's bout stands where it was left: nobody is there to watch the maul
+  if (!w.bout || drumOver(w) || w.drum!.state[DS.slept]) return false;
+  const p = w.bout.state[BS.phase];
+  return p === BOUT_PHASE.swing || p === BOUT_PHASE.thrust || p === BOUT_PHASE.lift;
+}
+
+/** The line to show now, or undefined. */
+export const captionNow = (w: World) => (w.talk && w.talk.state[TS.line] && !hushed(w) ? LINES[w.talk.state[TS.line] - 1] : undefined);
+
+function take(tk: Talk): number {
+  const line = tk.queue[0];
+  tk.queue.copyWithin(0, 1); tk.by.copyWithin(0, 1);
+  tk.queue[tk.queue.length - 1] = 0; tk.by[tk.by.length - 1] = 0;
+  return line;
+}
+
+/** The caption's clock: ends the line that has had its time and starts the next one still wanted. */
+export function tickTalk(w: World): void {
+  const tk = w.talk!, st = tk.state;
+  if (hushed(w)) return;
+  if (st[TS.line]) {
+    if (++st[TS.t] >= T(LINES[st[TS.line] - 1].seconds)) { st[TS.line] = 0; st[TS.gap] = T(TALK.gap); }
+    return;
+  }
+  if (st[TS.gap] > 0) { st[TS.gap]--; return; }
+  while (tk.queue[0]) {
+    const late = w.clock[0] > tk.by[0], line = take(tk);
+    if (!late) { st[TS.line] = line; st[TS.t] = 0; return; }
+  }
+}
+
+/** Is a standing wizard within `r` u of (x, y)? */
+function someoneNear(w: World, x: number, y: number, r: number): boolean {
+  for (let i = 0; i < MAX_SEATS; i++) {
+    if (w.seats.active[i] && w.bodies.kind[i] === KIND.wizard && len(w.bodies.x[i] - x, w.bodies.y[i] - y) < r) return true;
+  }
+  return false;
+}
+/** Says a place's line to whoever comes up to its marker, once nobody else is talking, so it can't go stale in the queue. */
+function greetAt(w: World, marker: string, key: LineKey): void {
+  const tk = w.talk!;
+  if (tk.told[lineId(key)] || tk.state[TS.line] || tk.queue[0]) return;
+  const m = markerOf(w.def, marker);
+  if (m && someoneNear(w, m.x, m.y, TALK.near)) say(w, key, 3);
+}
+
+/** What the yard says, from where the drill has got to. */
+function tellYard(w: World): void {
+  const d = w.drum!, st = d.state, phase = st[DS.phase];
+  if (!st[DS.laid]) return;
+  if (phase === DRUM_PHASE.done) {
+    // only after a stop someone played (endDrum and a later start jump past this window)
+    if (st[DS.entered] && st[DS.t] >= T(TALK.quiet) && st[DS.t] < T(DRUM.replay)) {
+      say(w, 'choked', 30); say(w, 'mend', 30); say(w, 'mostly', 30); say(w, 'thatsUs', 30);
+    }
+    return;
+  }
+  let here = false, outside = false, struck = false, folded = false;
+  const [cx, cy] = drumAt(w);
+  for (let i = 0; i < MAX_SEATS; i++) {
+    struck ||= !!(d.did[i] & DID.strike); folded ||= !!(d.did[i] & DID.fold);
+    if (!w.seats.active[i] || !onFloor(w, i)) continue;
+    here = true;
+    outside ||= len(w.bodies.x[i] - cx, w.bodies.y[i] - cy) > STRAW_OUT;
+  }
+  const bt = w.bout!.state[BS.phase];
+  if (phase === DRUM_PHASE.calm) {
+    if (bt === BOUT_PHASE.wait) {
+      if (here) { say(w, 'greet', 8); say(w, 'greet2', 15); }
+      if (folded) unsay(w, 'both');
+      else if (struck) say(w, 'both', 6, { first: true }); // the hint is for the straw in front of you now
+    } else {
+      unsay(w, 'greet'); unsay(w, 'greet2'); unsay(w, 'both'); // past, once she has raised her maul
+      say(w, 'hitBack', 4); say(w, 'notUs', 12);
+      if (bt === BOUT_PHASE.raise) say(w, 'dontWalk', 3, { first: true });
+      if (bt === BOUT_PHASE.kneel) say(w, 'better', 4);
+    }
+  } else if (phase === DRUM_PHASE.wild && (outside || !w.talk!.told[lineId('wontShut')])) {
+    say(w, 'wontShut', 4, { again: TALK.again });
+  }
+}
+
+/** The road down: the guard at the main gate once the yard is over, the nurse at the infirmary's. */
+function tellRoad(w: World): void {
+  if (w.drum && w.drum.state[DS.phase] === DRUM_PHASE.done) greetAt(w, 'court--gate-battery', 'wellLight');
+  if (w.inf && !wellFree(w)) greetAt(w, 'infirmary--gate-court', 'thorns');
+}
+
+/** A world whose places speak: the drill in the yard and the road to the infirmary. */
+export function withTalk(m: Mode): Mode {
+  return {
+    ...m,
+    state: (w, opts) => { m.state?.(w, opts); w.talk = newTalk(); },
+    director: (w) => { m.director(w); if (w.drum) tellYard(w); tellRoad(w); tickTalk(w); },
+    pools: (w) => [...(m.pools?.(w) ?? []), w.talk!],
+  };
+}

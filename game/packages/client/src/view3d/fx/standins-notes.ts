@@ -102,8 +102,8 @@ export class StandinNotes {
           add('wallBreak', {});
           return;
         }
-        // a barrier breaking: force-field.ts shatters it (the burst sits at the gone wall's middle)
-        if (e.look === EL.shield && !this.standin.shield && e.ev === EV.wallBreak) return;
+        // a barrier breaking, or its coat spent: force-field.ts shatters the one and runs the other off (the burst sits at the wall's middle)
+        if (e.look === EL.shield && !this.standin.shield && (e.ev === EV.wallBreak || e.ev === EV.coatSpent)) return;
         add(e.who >= MAX_SEATS ? 'slam' : 'burst', { r: e.amount ?? 1, look: e.look ?? (sp ? sp.look || sp.form : 0), heal: !!sp?.heal, real: owners({
           cold: e.who < MAX_SEATS && (isColdNova(sp) || isColdFog(sp)),   // cold.ts
           fire: e.who < MAX_SEATS && (isFireNova(sp) || isFirePatch(sp)),   // fire-wave.ts

@@ -7,6 +7,7 @@ import { atInfirmary, type ModeId, type World } from '@wizard-sim/sim';
 import type { Token } from './key-caps';
 import { yardPrompt } from './yard-text';
 import { infirmaryPrompt } from './infirmary-text';
+import { drumPrompt } from './drum-text';
 
 /** What the HUD lends a mode for its banner (hud-core.ts). */
 export interface BannerKit {
@@ -29,6 +30,7 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
   battery: { banner: (k, w, t) => k.lesson(w, t) },
   infirmary: { banner: (k, w, t) => k.prompt(infirmaryPrompt(w, k.seat()), t) },
   yard: { banner: (k, w, t) => k.prompt(yardPrompt(w, k.seat()), t) },
+  drum: { banner: (k, w, t) => k.prompt(drumPrompt(w, k.seat()), t) },
   // the one world: the yard's prompt where its stations are, the infirmary's near its well, else the battery's lesson once it has begun
   opening: {
     banner: (k, w, t) => {

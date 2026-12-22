@@ -399,6 +399,9 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   s.aimY[i] = inp.aimY * AIM_UNIT;
   if (s.aimX[i] !== 0 || s.aimY[i] !== 0) b.face[i] = aimFace(w, i);
 
+  if (s.hopT[i] > 0) s.hopT[i]--;
+  if (s.hopCd[i] > 0) s.hopCd[i]--;
+
   // Regen: one shared budget R among the pools that aren't full (world.ts regenRate). Opening multiplies R.
   const mult = opened(w, i) ? OPENING.regen : 1;
   const full = fullMask(w, i);

@@ -55,3 +55,20 @@ export function sceneRoom({ file, doc }, scenes = KIT_SCENES) {
   if (r.height) room.height = { metres: r.height.metres, rows: r.height.rows, cliffs: r.height.cliffs };
   return { room, errors };
 }
+
+/**
+ * Rooms that are another scene's room with a few things changed, so a test room needs no map of its own. The client draws
+ * them on the source's scene (view3d/kit-scene.ts SCENES).
+ */
+export const DERIVED_ROOMS = {
+  // the practice drum (sim drum.ts): the practice ground without its dummies, the drum on its open floor, the party south of it
+  drum: { from: 'practice', set: { starts: [[-1.8, 13], [1.8, 13], [-3.6, 14.4], [3.6, 14.4]], dummies: [], markers: [{ id: 'drum', x: 0, y: 3.5 }] } },
+};
+
+/** The derived rooms of `rooms` (a room whose source isn't among them is left out). */
+export function derivedRooms(rooms) {
+  return Object.entries(DERIVED_ROOMS).flatMap(([id, d]) => {
+    const src = rooms.find((r) => r.id === d.from);
+    return src ? [{ ...src, id, ...d.set }] : [];
+  });
+}

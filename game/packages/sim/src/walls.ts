@@ -182,15 +182,16 @@ export function spendCoat(w: World, k: number): void {
 /**
  * Damages wall k. `fire`: Fire runes in what hit it; Fire melts an ice wall (STRUCT.iceMelt) and burns a hedge (STRUCT.hedgeBurn).
  * (px, py): where the blow came from, for the view's note (EV.wallHit) at the nearest point of the wall; the wall's middle when
- * not given. `disrupt`: the hit's disruption (disruptOf): a force field's holder loses that much more Concentration (less an Arcane
- * coat's share); rock and ice are matter and take none. `magic`: the magic the blow carries (magicOf): a charged rock wall stores
+ * not given; the note's `look` is Fire when Fire was in it, for a hedge catching light. `disrupt`: the hit's disruption
+ * (disruptOf): a force field's holder loses that much more Concentration (less an Arcane coat's share); rock and ice are matter
+ * and take none. `magic`: the magic the blow carries (magicOf): a charged rock wall stores
  * it, up to its cap, to burst later (structures.ts). A coated field's attacker is bitten by wallblow.ts batterWall.
  */
 export function damageWall(w: World, k: number, dmg: number, fire = 0, px = NaN, py = NaN, disrupt = 0, magic = 0): void {
   const wl = w.walls;
   if (k === TERRAIN_HIT || wl.owner[k] === TERRAIN) return; // the room's own rock doesn't break
   const at = px === px ? segT(px, py, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]) : 0.5;
-  w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.wallHit, who: k, x: wl.x1[k] + (wl.x2[k] - wl.x1[k]) * at, y: wl.y1[k] + (wl.y2[k] - wl.y1[k]) * at, amount: dmg, src: 0 });
+  w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.wallHit, who: k, x: wl.x1[k] + (wl.x2[k] - wl.x1[k]) * at, y: wl.y1[k] + (wl.y2[k] - wl.y1[k]) * at, amount: dmg, src: 0, look: fire > 0 ? EL.fire : 0 });
   // a force field has no hp of its own: it is held by its caster's concentration, which the blow drains, and it gives
   // way whole when that runs out (structures.ts)
   if (!solidWall(wl.type[k])) { drainShield(w, wl.owner[k], CASTING.barrierBlow * dmg + DISRUPT.shield * disrupt / (1 + fieldPoints(w, k, EL.arcane))); return; }

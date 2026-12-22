@@ -18,6 +18,11 @@ export const EL = {
 export const elementName = (id: number): Element => rules.ALL[id - 1];
 /** The key a conjured weapon's per-weapon tables (ARMS, STRUCT.reach) are read by: the plain blade (Sigil alone) swings as the sword does. why: code/2026-12-21-spell-pass-d */
 export const weaponKey = (id: number): string => (id === EL.sigil ? 'fire' : elementName(id));
+/**
+ * The row a conjured weapon's blows and Strike rhythm are read from (ARMS.blow*, strikeRecovery): the plain blade has its
+ * own, 'blade'; its startup, snaps, spin and looks stay the sword's (weaponKey). why: design/2026-12-21-plain-blade-row
+ */
+export const blowKey = (id: number): string => (id === EL.sigil ? 'blade' : elementName(id));
 export const elementId = (el: Element): number => EL[el];
 
 // The ids must match the rules' ALL order (they index rune pools and replays).

@@ -720,9 +720,11 @@ function edgeFrame(it: Inst): THREE.Group {
   return g;
 }
 const COP = 0.15, COP_OUT = 0.12, PROUD = 0.05;   // coping: m tall, u overhang, m it stands above the floor it caps
-function retain(g: THREE.Group, L: number, h: number, low: number) {
+/** How far in (u) a wall's coping reaches: under a railing only to the railing's middle, or its edge shows past the railing as a pale line along the floor. */
+const copeIn = (railed: boolean) => (railed ? yOf(RAIL_IN) : 0.5);
+function retain(g: THREE.Group, L: number, h: number, low: number, railed = false) {
   box(g, wallFace(), 0, L, yOf(low) - 0.4, yOf(h - COP), -0.45, 0);
-  box(g, copeFace(), 0, L, yOf(h - COP), yOf(h + PROUD), -0.5, COP_OUT);
+  box(g, copeFace(), 0, L, yOf(h - COP), yOf(h + PROUD), -copeIn(railed), COP_OUT);
 }
 // ---- arches, shaped by code to size (no models), dressed in the painted stone like the walls ----
 const GOLD = new THREE.MeshStandardMaterial({ color: 0xd8aa48, roughness: 0.35, metalness: 0.75 });
@@ -762,12 +764,12 @@ function findBays(insts: Inst[]) {
  * polygons, never a hole across the outline), the recess's back, its share of the sill and of the gold moulding (short
  * pieces along the arch, each drawn by the section it falls in), and a half-pilaster at the bay's two ends.
  */
-function bayWall(g: THREE.Group, L: number, h: number, low: number, bay: Bay) {
+function bayWall(g: THREE.Group, L: number, h: number, low: number, bay: Bay, railed = false) {
   const face = wallFace(), cop = copeFace(), R = 0.25, base = yOf(low) - 0.4, wallTop = yOf(h - COP);
   const r = Math.max(0.25, (bay.total - yOf(0.6)) / 2), cx = bay.total / 2 - bay.s0, top = wallTop - yOf(0.8);   // cx: in this section's x
   const bot = Math.max(yOf(low + 1.5), top - r * 2 * 4);   // down to a base course 1.5 m over the lower floor, at most 4:1
   const archY = (x: number) => top - r + Math.sqrt(Math.max(0, r * r - (x - cx) * (x - cx)));   // the opening's top at x
-  box(g, cop, 0, L, wallTop, yOf(h + PROUD), -0.5, COP_OUT);                                  // the coping
+  box(g, cop, 0, L, wallTop, yOf(h + PROUD), -copeIn(railed), COP_OUT);                                  // the coping
   const poly = (pts: number[][]) => slab(g, new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), R, -R, face);
   const xa = Math.max(0, cx - r), xb = Math.min(L, cx + r);
   if (cx - r > 0) poly([[0, base], [Math.min(L, cx - r), base], [Math.min(L, cx - r), wallTop], [0, wallTop]]);   // stone left of the arch
@@ -796,17 +798,17 @@ function bayWall(g: THREE.Group, L: number, h: number, low: number, bay: Bay) {
 }
 
 /** A wall section's body by its variant: a blind arch recessed in it, a bridge face's coping alone, or the plain wall. */
-function wallBody(g: THREE.Group, L: number, h: number, low: number, v?: string, bay?: Bay) {
-  if (bay && (v === 'blind' || v === 'blind-side')) { bayWall(g, L, h, low, bay); return; }
+function wallBody(g: THREE.Group, L: number, h: number, low: number, v?: string, bay?: Bay, railed = false) {
+  if (bay && (v === 'blind' || v === 'blind-side')) { bayWall(g, L, h, low, bay, railed); return; }
   const cop = copeFace();
-  if (v === 'bridge') { box(g, cop, 0, L, yOf(h - COP), yOf(h + PROUD), -0.5, COP_OUT); return; }   // the arch under it draws the wall
-  if (v !== 'blind') { retain(g, L, h, low); return; }
+  if (v === 'bridge') { box(g, cop, 0, L, yOf(h - COP), yOf(h + PROUD), -copeIn(railed), COP_OUT); return; }   // the arch under it draws the wall
+  if (v !== 'blind') { retain(g, L, h, low, railed); return; }
   // a blind arch (the court's sea walls; docs/reference/court-kit/court-sea-paintover.png): tall and narrow, up to four
   // times its width, high under the coping, recessed 0.25 u, with a sill, a thin gold moulding, and flat pilasters
   const face = wallFace(), R = 0.25, base = yOf(low) - 0.4, wallTop = yOf(h - COP);
   const r = Math.max(0.25, (L - yOf(0.6)) / 2), cx = L / 2, top = wallTop - yOf(0.8);
   const bot = Math.max(yOf(low + 1.5), top - r * 2 * 4);   // down to a base course 1.5 m over the lower floor, at most 4 times its width tall
-  box(g, cop, 0, L, wallTop, yOf(h + PROUD), -0.5, COP_OUT);                                    // the coping
+  box(g, cop, 0, L, wallTop, yOf(h + PROUD), -copeIn(railed), COP_OUT);                                    // the coping
   const front = new THREE.Shape([new THREE.Vector2(0, base), new THREE.Vector2(L, base), new THREE.Vector2(L, wallTop), new THREE.Vector2(0, wallTop)]);
   front.holes.push(archPath(new THREE.Path(), cx, r, bot, top));
   slab(g, front, R, -R, face);                                                                     // the face, the arch cut through it
@@ -1022,7 +1024,7 @@ function piece(it: Inst): THREE.Group | null {
     if (kind === 'retain') { if (!madeRetain) wallBody(g, L, it.h, low, vOf(it), BAYS.get(segKey(it))); }
     else if (kind === 'parapet') {
       // (its railing is drawn with its whole run along the wall: wallRails)
-      if (!madeRetain) wallBody(g, L, it.h, low, vOf(it), BAYS.get(segKey(it)));
+      if (!madeRetain) wallBody(g, L, it.h, low, vOf(it), BAYS.get(segKey(it)), true);
     }
     else if (kind === 'kerb') {
       // laid as blocks, all a scene's kerbs at once (buildKit, kit-road.ts, mortar bed and all): the piece itself is

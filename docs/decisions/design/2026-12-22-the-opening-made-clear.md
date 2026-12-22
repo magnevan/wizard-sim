@@ -1,0 +1,14 @@
+---
+status: accepted
+date: 2026-12-22
+topic: The opening and the battery
+---
+# The opening explains itself: a graduation, a guide, and a sergeant who plays the goblin
+
+**Decision.** The first room is your graduation: each graduate lights a lamp with a blade, and yours bursts and takes every light in the court with it. A young guard fetches you and leads the way to the main gate. Every spoken line sits over its speaker's head. In the yard the sergeant draws a chalk line for the gate and plays the goblin: she walks for the line, and swings only when a wizard bars her way. Two throws and it's done. The court's buildings on the camera's side go.
+
+**Why.** The user, playing it: "It's very unclear what the first room is, why we are there. It's not clear where we are supposed to move. When someone is talking to us, we can't see who's talking. The yard training needs to be fleshed out more, why is the guy suddenly attacking us?" They approved [the plan](../../explorations/2026-12-22-opening-made-clear.md) from its pictures.
+
+**Rejected.** The brass bench as a register that knows each graduate's blade: office talk made up to excuse a prop. A sparring ring you step into: it asks your leave to hit you but gives no reason. Straw as a warm-up in the yard: a second dummy lesson after the road's. The gate as your posting: you leave it a minute later.
+
+**Replaces.** The court's beat, the way to the yard and the bout's start in [the first stage](../../explorations/2026-12-21-first-stage.md). The graduates get navy pointed hats, which changes the bare heads in [cream and navy](2026-12-22-court-people-cream-navy.md): they should read as your fellow graduates. Not built yet: [thread](../../threads/opening.md).

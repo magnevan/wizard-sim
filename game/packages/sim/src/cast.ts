@@ -102,10 +102,13 @@ function pressElement(w: World, i: number, id: number): void {
   const { queue, event, kind } = rules.addElement(before, elementName(id));
   const cancels = kind === 'cancel'; // a cancel costs nothing, so it needs no rune
   const ghost = !cancels && !isStyle(id) && s.runes[rune(w, i, id)] < 1;
-  // Sigil with no free Binding and no weapon to swap: two such presses close together are the double-tap. Over a creation of yours it's
+  // With no free Binding, two Sigil presses close together are the double-tap, whatever the first one did.
+  const bound = id === EL.sigil && freeBindings(w, i) < 1;
+  const quick = bound && s.drySigil[i] > 0 && tick + 1 - s.drySigil[i] <= T(RHYTHM.dryTap);
+  // Sigil with no free Binding and no weapon to swap (or no room in the queue): two such presses close together are the double-tap. Over a creation of yours it's
   // dismissed; over nothing, your oldest is recalled. (Shield always queues: its Concentration is checked when it's cast.)
-  if ((ghost && !ghostable(w, i, id)) || (!cancels && id === EL.sigil && !sigilReady(w, i))) {
-    if (id === EL.sigil && s.drySigil[i] && tick + 1 - s.drySigil[i] <= T(RHYTHM.dryTap)) {
+  if ((ghost && !ghostable(w, i, id)) || (!cancels && bound && (quick || kind === 'full' || !sigilReady(w, i)))) {
+    if (quick) {
       s.drySigil[i] = 0;
       if (!dismissAt(w, i, b.x[i] + s.aimX[i], b.y[i] + s.aimY[i])) recallOldest(w, i);
       return;
@@ -124,10 +127,10 @@ function pressElement(w: World, i: number, id: number): void {
     next = owes.filter((_, j) => j !== k);
     // Double-tap Sigil over one of your creations, or Shield over one of your walls (or yourself, for a ward): it's dismissed.
     if (gone === 'sigil' && id === EL.sigil) {
-      // over nothing, a quick double-tap with no free Binding recalls your oldest
-      const quick = s.drySigil[i] > 0 && tick + 1 - s.drySigil[i] <= T(RHYTHM.dryTap);
-      s.drySigil[i] = 0;
-      if (!dismissAt(w, i, b.x[i] + s.aimX[i], b.y[i] + s.aimY[i]) && quick) recallOldest(w, i);
+      // over nothing, the second of a double-tap recalls your oldest, and a first one is remembered
+      const hit = dismissAt(w, i, b.x[i] + s.aimX[i], b.y[i] + s.aimY[i]);
+      if (!hit && quick) recallOldest(w, i);
+      s.drySigil[i] = !hit && !quick && bound ? tick + 1 : 0;
     }
     if (gone === 'shield' && id === EL.shield) dismissShieldAt(w, i, b.x[i] + s.aimX[i], b.y[i] + s.aimY[i]);
     w.events.push({ tick, kind: 'cancel', who: i, x: b.x[i], y: b.y[i], text: event ?? undefined, look: id });
@@ -141,7 +144,7 @@ function pressElement(w: World, i: number, id: number): void {
     next[k] = EL[before[k]] === PARTS[EL[queue[k]]][0] ? old * OWE_A | now * OWE_B : now * OWE_A | old * OWE_B; // the first part is bit 1
     w.events.push({ tick, kind: 'queue', who: i, x: b.x[i], y: b.y[i], look: EL[queue[k]], text: event ?? undefined });
   } else {
-    if (id === EL.sigil && freeBindings(w, i) < 1) s.drySigil[i] = tick + 1; // queued to swap the weapon: a quick second press is still the double-tap
+    if (bound) s.drySigil[i] = tick + 1; // queued to swap the weapon: a quick second press is still the double-tap
     if (!ghost && !isStyle(id)) s.runes[rune(w, i, id)] -= 1;
     next = owes.concat(ghost ? OWE_A : 0);
     w.events.push({ tick, kind: 'queue', who: i, x: b.x[i], y: b.y[i], look: id, text: ghost ? 'ghost' : undefined });
@@ -182,6 +185,8 @@ function stylePays(w: World, i: number, spec: SpellSpec): boolean {
     if (spec.shape === 'ward' && opened(w, on)) return false; // no ward holds on an opened wizard
     return w.seats.conc[i] > (spec.shape === 'blink' ? CASTING.blinkCost : STRUCT.reserve + lumpOf(spec)) && (!needsBinding(w, on, spec) || freeBindings(w, on) >= 1);
   }
+  // with every Binding used, a queued Sigil is only good for swapping the weapon you hold
+  if (spec.form === EL.sigil && spec.shape !== 'weapon' && w.seats.weapon[i] && freeBindings(w, i) < 1) return false;
   // an aura on an ally (Haste included) is held by the ally, so it's their Binding that must be free
   if (spec.form === EL.sigil) { const on = spec.shape === 'aura' ? selfTarget(w, i) : i; return !needsBinding(w, on, spec) || freeBindings(w, on) >= 1; }
   return true;

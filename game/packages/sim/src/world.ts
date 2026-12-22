@@ -187,7 +187,7 @@ export interface Seats {
   weapon: Uint8Array; weaponEls: Uint8Array; weaponUses: Int32Array;
   /** Rune motes circling you. */
   motes: Uint8Array;
-  /** The tick (+1; 0 none) of your last Sigil press with no free Binding: a second within RHYTHM.dryTap is a dry double-tap. */
+  /** The tick (+1; 0 none) of your last Sigil press with no free Binding, whether it failed or queued: a second within RHYTHM.dryTap is a dry double-tap. */
   drySigil: Int32Array;
   /** Concentration now (the max is concMax; structures.ts and hit.ts drain it, cast.ts regains it). */
   conc: Float64Array;

@@ -35,6 +35,22 @@ describe('swapping the weapon you hold, with no free Binding', () => {
     expect(w.seats.queueLen[0]).toBe(0);
   });
 
+  it('lets go with a double-tap after a Sigil left queued', () => {
+    const w = bladed();
+    press(w, EL.sigil); run(w, T(1));
+    press(w, EL.sigil); press(w, EL.sigil);
+    expect(w.seats.weapon[0]).toBe(0);
+  });
+
+  it('lets go with a double-tap on a full queue', () => {
+    const w = bladed();
+    unlock(w, EL.life, 5);
+    w.seats.runes[EL.life - 1] = 5;
+    for (let k = 0; k < 5; k++) press(w, EL.life);
+    press(w, EL.sigil); press(w, EL.sigil);
+    expect(w.seats.weapon[0]).toBe(0);
+  });
+
   it('keeps it when the two presses are slow', () => {
     const w = bladed();
     press(w, EL.sigil); run(w, T(1)); press(w, EL.sigil);

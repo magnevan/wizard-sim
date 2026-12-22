@@ -14,7 +14,7 @@ topic: Sound
 | Landing on something | Current's soft touch | the plasma rupture |
 | A weapon's swing | the short bow of each heal | the plasma rupture |
 
-That covers the cone of an imbued burst (the Healing palm), sprays, the heal-stone, boulders, charging, orbitals, glyphs, auras, wards, blinks, coated barriers, conjured weapons and every mix in which another element leads. The pure beam, spring, ring, blast and nova keep their kits as they were ([record](2026-12-22-life-and-arcane-sounds.md)).
+That covers the cone of an imbued burst (the Healing palm), sprays, the heal-stone, boulders, charging, orbitals, glyphs, auras, wards, blinks, coated barriers, conjured weapons and every mix in which another element leads. A charge building, and a stone in flight, use only the first half of the held sound: the leaves, or the plasma roar. The pure beam, spring, ring, blast and nova keep their kits as they were ([record](2026-12-22-life-and-arcane-sounds.md)).
 
 **Why.** Magne, while playing: "Are the placeholder sounds for life, arcane still in the game?", then "I think the life beam uses the new sound, and the full aoe, but not the arc".
 

@@ -257,6 +257,9 @@ describe('recipes', () => {
     const swing = composeMove('strike', 'life', seeded(1)).layers.find((l) => l.clip === 'y-grace-bow')!;
     expect(swing.hold + swing.release, 'a swing gets the short bow, as a heal does').toBeLessThan(0.3);
     expect(composeMove('parry', 'life', seeded(1)).layers.map((l) => l.clip)).not.toContain('y-grace-bow');
+    expect(clipsOf(composeMove('strike', 'arcane', seeded(1)))).toContain('y-plasma-break');
+    const attack = (el: 'life' | 'arcane') => composeSpell({ shape: 'conjure', els: { [el]: 2 } }, seeded(1)).layers.find((l) => l.clip === ELEMENTS[el].hit[0])!.gain / ELEMENTS[el].gain;
+    expect(attack('life') / attack('arcane'), 'the bowed strings come in at half level').toBeCloseTo(0.5);
   });
 
   test("a spray holds its element's kit only if the kit has one, and an ownerless impact stays plain", () => {

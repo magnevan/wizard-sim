@@ -4,7 +4,7 @@
  * relight from the well outward. A vined line lights once the well is free and its own knots are cut (lineLit); a line
  * with no vines of its own (the fields, the tents' branches and leads) lights once a lit line meets it.
  */
-import { infirmaryScenePrefix, lineLit, vineGroups, vineLevels, vineSceneId, wellFree, type World } from '@wizard-sim/sim';
+import { infirmaryScenePrefix, knotHint, lineLit, vineGroups, vineLevels, vineSceneId, wellFree, type World } from '@wizard-sim/sim';
 import { glyphIds, glyphPoints, setGlyphState } from '../world/kit-glyph';
 import { setOvergrowth } from '../world/overgrowth';
 
@@ -53,4 +53,10 @@ export function syncInfirmary(w: World): void {
     setGlyphState(id, v ? 'lit' : 'dark', fresh ? 0 : LIGHT_FADE);
     shown.set(k, v);
   }
+}
+
+/** Where the arrow on the ground points seat i (ground-arrow.ts), or undefined: the nearest of the well's knots left, once the cutting has stopped a while. */
+export function wellArrow(w: World, i: number): [number, number] | undefined {
+  const k = knotHint(w, i);
+  return k && [k.x, k.y];
 }

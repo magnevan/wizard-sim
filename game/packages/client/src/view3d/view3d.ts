@@ -20,7 +20,8 @@ import { WEATHER } from '../world/weather';
 import { setWaterColours } from '../world/kit-water';
 import { applyMood, hazeAt, sweepHaze, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../world/mood';
 import { bakeContact, bakeLamps, primeBakes, useContact, type Crown } from '../world/lamp-bake';
-import { syncInfirmary } from './infirmary';
+import { syncInfirmary, wellArrow } from './infirmary';
+import { GroundArrow } from './ground-arrow';
 import { RoadView } from './road';
 import { syncRoadOut } from './road-out';
 import { DrumView } from './drum';
@@ -152,6 +153,7 @@ export class View3D implements GameView {
   private prevKind = new Uint8Array(MAX_BODIES);
   private smoothX = new Float64Array(MAX_BODIES);
   private smoothY = new Float64Array(MAX_BODIES);
+  private wellArrow: GroundArrow | null = null;
   /** The rollback correction still to ease out, per body (sim u): what drawnAt adds, shared with the models. */
   private readonly smooth = { x: this.smoothX, y: this.smoothY };
   private preX = new Float64Array(MAX_BODIES);
@@ -607,6 +609,8 @@ export class View3D implements GameView {
     prof.begin('kit');
     if (this.kit.ready) {   // (not mid-build: kit-scene.ts load)
       syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
+      if (w.inf) (this.wellArrow ??= new GroundArrow(this.scene)).sync(now, (s) => (this.isLocal(s) ? wellArrow(w, s) : undefined), (s) => this.drawnAt(w, s, alpha), ground);
+      else this.wellArrow?.hide();
       if (w.road) (this.road ??= new RoadView()).sync(w, this.kit.root, ground);   // the straw and thorns on the way there (view3d/road.ts)
       else this.road?.hide();
       if (w.teach) (this.teaching ??= new TeachView(this.scene)).sync(w, now, ground);

@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import { rayTag } from '@wizard-sim/sim';
 import kitJson from '../../../../../tools/kit/kit.json';
 import { loadStones } from '../world/kit-stones';
+import { onFlight, type FlightRun } from './flight-foot';
 import { buildKitSteps, disposeKit, groundPlane, loadKitArt, setKitPieces, useKitArt, yOf, type KitData, type KitPiece } from '../world/kit-render';
 import { heightGrid, heightIn } from '../world/kit-bake';
 import type { Lamp } from '../world/lamp-bake';
@@ -120,7 +121,7 @@ export class KitScene {
   /** The floors' baked heights (world/kit-bake.ts), or null (a compile without a bake: everything is raycast). */
   private floorGrid: ReturnType<typeof heightGrid> | null = null;
   /** The walkable pieces (flights, steps, the plaza's disc), with their boxes: raycast where the floor grid can't tell. */
-  private walkPieces: { obj: THREE.Object3D; box: THREE.Box3 }[] = [];
+  private walkPieces: { obj: THREE.Object3D; box: THREE.Box3; run?: FlightRun }[] = [];
   /** Every walkable object's box (walkable's order): hitGround raycasts only the ones its ray crosses. */
   private walkBoxes: THREE.Box3[] = [];
   private ray = new THREE.Raycaster();
@@ -236,7 +237,11 @@ export class KitScene {
         if (road !== undefined && !b.isEmpty()) halos.push(roadHalo(road, (b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2));
         if (!b.isEmpty()) this.lamps.push({ x: (b.min.x + b.max.x) / 2, y: b.max.y + 0.25, z: (b.min.z + b.max.z) / 2, range: 15, self: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2 + 0.25, color: 0xffb060, power: 34 });
       }
-      if (inst && WALKABLE_PIECE.test(inst.p)) { this.walkable.push(o); this.walkPieces.push({ obj: o, box: new THREE.Box3().setFromObject(o) }); continue; }
+      if (inst && WALKABLE_PIECE.test(inst.p)) {
+        this.walkable.push(o);
+        this.walkPieces.push({ obj: o, box: new THREE.Box3().setFromObject(o), run: inst.p === 'connector.flight' ? inst as FlightRun : undefined });
+        continue;
+      }
       if (inst?.p.startsWith('building.')) {
         // a building's landings (compile.py: low flat volumes on the ground, with their steps) are walked on; the
         // rest of it stands in the way like any tall piece
@@ -257,14 +262,14 @@ export class KitScene {
   /**
    * The ground's height (u) under scene point (x, z), rounded to 1/4 u: the highest floor or flight there; NaN off
    * everything. The floors come from the scene's bake; only the walkable pieces whose box covers the point are raycast
-   * (cached). Without a bake, everything walkable is raycast.
+   * (cached), and a flight only on its paving, not on its side walls. Without a bake, everything walkable is raycast.
    */
   heightAt(x: number, z: number): number {
     const X = Math.round(x * 4) / 4, Z = Math.round(z * 4) / 4;
     const g = this.floorGrid, floor = g ? heightIn(g, X, Z) : NaN;
     let near: THREE.Object3D[] | null = null;
     if (g) {
-      for (const p of this.walkPieces) if (X >= p.box.min.x && X <= p.box.max.x && Z >= p.box.min.z && Z <= p.box.max.z) (near ??= []).push(p.obj);
+      for (const p of this.walkPieces) if (X >= p.box.min.x && X <= p.box.max.x && Z >= p.box.min.z && Z <= p.box.max.z && (!p.run || onFlight(p.run, X, Z))) (near ??= []).push(p.obj);
       if (!near) return floor;
     }
     const k = Math.round(x * 4) * 8192 + Math.round(z * 4);

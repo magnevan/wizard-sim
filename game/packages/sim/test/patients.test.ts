@@ -1,7 +1,7 @@
 // The hurt who come to the freed well (patients.ts): who comes, the two sinking, what healing and blows do to them, the
 // nurse, who is kept as saved, and what holds for a wizard who joins late or walks away, and nobody healing at all.
 import { describe, expect, it } from 'vitest';
-import { ARCH, BTN, CARE, EL, EV, KIND, MAX_SEATS, NO_INPUT, OLD, PATIENT, PATIENTS, PT, T, TENTS, createWorld, hashWorld, infirmaryWell, isSinking, partyOf, patientOf, quantize, restore, savedPatients, snapshot, stationAt, stationOn, step, wellKnot, type PartyState, type PlayerInput, type World } from '../src';
+import { ARCH, BTN, CARE, EL, EV, KIND, MAX_SEATS, NO_INPUT, OLD, PATIENT, PATIENTS, PT, T, TENTS, createWorld, hashWorld, infirmaryWell, isSinking, partyOf, patientOf, quantize, restore, runeMax, savedPatients, snapshot, stationAt, stationOn, step, wellKnot, type PartyState, type PlayerInput, type World } from '../src';
 
 const NONE: PlayerInput[] = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
 const run = (w: World, ticks: number) => { for (let i = 0; i < ticks; i++) step(w, NONE); };
@@ -41,21 +41,18 @@ describe('the hurt at the freed well', () => {
     expect(there.filter((k) => PATIENTS[k].sinking)).toHaveLength(sinking);
   });
 
-  it('they set out on the well\'s last knot, and no clock runs until it is free', () => {
+  it('nobody sets out while a knot holds the well, and they do the moment it comes free, with Life in every wizard', () => {
     const w = createWorld(7, 1, { room: 'infirmary' }), at = infirmaryWell(w.def)!, b = w.bodies;
     b.x[0] = at.x - 3; b.y[0] = at.y + 8;
     run(w, 5);
     const knots = Array.from(b.kind.keys()).filter((i) => i >= MAX_SEATS && b.kind[i] === KIND.enemy && wellKnot(w, i));
-    expect(phase(w, SHIELD)).toBe(PT.away);
     for (const i of knots.slice(1)) b.kind[i] = KIND.none;
+    run(w, T(20));
+    expect(PATIENTS.map((_, k) => phase(w, k)).filter((p) => p !== PT.away)).toEqual([PT.down]);
+    b.kind[knots[0]] = KIND.none;
     run(w, 2);
     expect(phase(w, SHIELD)).toBe(PT.coming);
-    until(w, () => phase(w, SHIELD) === PT.down, T(120));
-    run(w, T(3));
-    expect(w.inf!.sink[SHIELD]).toBe(T(PATIENT.sink));
-    b.kind[knots[0]] = KIND.none;
-    run(w, T(1));
-    expect(w.inf!.sink[SHIELD]).toBeLessThan(T(PATIENT.sink));
+    expect(runeMax(w, 0, EL.life)).toBeGreaterThan(0);
   });
 
   it('the sinking ones all sit down at about the same moment', () => {
@@ -178,16 +175,6 @@ describe('the hurt at the freed well', () => {
     expect(phase(w, SHIELD)).toBe(PT.cot);
   });
 
-  it('they come slowly while the well is still choked', () => {
-    const w = createWorld(7, 1, { room: 'infirmary' }), at = infirmaryWell(w.def)!, b = w.bodies;
-    b.x[0] = at.x - 3; b.y[0] = at.y + 8;
-    run(w, 5);
-    let left = 0;
-    for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && wellKnot(w, i) && left++) b.kind[i] = KIND.none;
-    run(w, T(18));
-    expect(phase(w, SHIELD)).toBe(PT.coming);
-  });
-
   it('the mended turn to whoever healed them, and then to the well, wherever that wizard stands', () => {
     const w = freed(2), b = w.bodies;
     until(w, () => phase(w, of('wick')) === PT.down);
@@ -286,6 +273,35 @@ describe('the hurt at the freed well', () => {
     run(w, T(PATIENT.sink) + 2);
     expect(phase(w, SHIELD)).toBe(PT.out);
     expect(w.inf!.care[CARE.came]).toBe(1);
+  });
+
+  it("a ring over the bunch is what puts its prompt away, not several wizards' beams at once", () => {
+    const w = freed(3), b = w.bodies, bunch = [of('wick'), of('joss'), of('hanne')];
+    until(w, () => bunch.every((k) => phase(w, k) === PT.down) && PATIENTS.every((p, k) => !p.sinking || phase(w, k) === PT.down));
+    PATIENTS.forEach((p, k) => { if (p.sinking) mend(w, k); });
+    // each wizard's beam on one of them
+    const slot = (k: number) => w.inf!.slot[k];
+    for (let t = 0; t < T(1.5); t++) {
+      step(w, [0, 1, 2, 3].map((s) => {
+        if (s > 2) return NO_INPUT;
+        const i = slot(bunch[s]);
+        b.x[s] = b.x[i] + [-1.6, 1.6, 0][s]; b.y[s] = b.y[i] + [0, 0, 1.6][s];
+        const ready = w.seats.queueLen[s] > 0 || w.seats.phase[s] !== 0;
+        return quantize({ ...NO_INPUT, press0: !ready && t % 8 === 0 ? EL.life : 0, buttons: ready ? BTN.force : 0, aimX: (b.x[i] - b.x[s]) * 32, aimY: (b.y[i] - b.y[s]) * 32 });
+      }));
+    }
+    expect(bunch.every((k) => b.hp[slot(k)] > PATIENT.hurtHp * b.maxHp[slot(k)])).toBe(true);
+    expect(w.inf!.care[CARE.ring]).toBe(0);
+    // and one wizard's ring
+    const mid = bunch.map(slot);
+    for (const i of mid) w.bodies.hp[i] = w.bodies.maxHp[i] * 0.3;
+    run(w, T(1));
+    b.x[0] = mid.reduce((n, i) => n + b.x[i], 0) / 3; b.y[0] = mid.reduce((n, i) => n + b.y[i], 0) / 3;
+    for (let t = 0; t < T(3) && !w.inf!.care[CARE.ring]; t++) {
+      const ready = w.seats.queueLen[0] > 0 || w.seats.phase[0] !== 0;
+      step(w, [quantize({ ...NO_INPUT, press0: t === 0 ? EL.life : 0, buttons: ready && t < T(0.4) ? BTN.weapon : 0 }), NO_INPUT, NO_INPUT, NO_INPUT]); // let go with the cursor on yourself: the ring
+    }
+    expect(w.inf!.care[CARE.ring]).toBe(1);
   });
 
   it('a rollback gets the same world: all of it is in the snapshot', () => {

@@ -2,7 +2,7 @@
  * The flame room's prompts (sim flame.ts), grey-test simple: the next move as keys over a few words. The words are
  * placeholders.
  */
-import { FLAME_PHASE, FS, FW, MAX_SEATS, WALL, atWell, glassStopped, inTheOpen, shelter, wellClear, type World } from '@wizard-sim/sim';
+import { CART, FLAME_PHASE, FS, FW, MAX_SEATS, WALL, atWell, glassStopped, inTheOpen, shelter, volleyLeft, wellClear, type World } from '@wizard-sim/sim';
 import type { BatteryPrompt } from './battery-text';
 import { ALL_DOWN, DOWNED } from './battery-text';
 
@@ -29,8 +29,8 @@ export function flamePrompt(w: World, i: number): BatteryPrompt | undefined {
   }
   if (phase === FLAME_PHASE.well) return wellClear(w) ? STEADY : atWell(w, i) ? CLEAR : undefined;
   if (!glassStopped(w)) return undefined;
+  if (inTheOpen(w, i) && (!f.state[FS.held] || volleyLeft(w) > 0)) return volleyLeft(w) <= 0 ? RUN : shelter(w, b.x[i], b.y[i]) >= 0 ? COVERED : ARROWS;
   // how much has burned is the bar's to tell
-  if (f.wedge[FW.lit]) return w.walls.owner.some((o, k) => o === i && (w.walls.type[k] === WALL.barrier || w.walls.type[k] === WALL.curtain)) ? SHIELDED : SHIELD;
-  if (inTheOpen(w, i) && !f.state[FS.held]) return !f.state[FS.volley] ? RUN : shelter(w, b.x[i], b.y[i]) >= 0 ? COVERED : ARROWS;
+  if (f.wedge[FW.lit]) return w.walls.owner.some((o, k) => o === i && w.walls.x1[k] < CART[1] + 1 && (w.walls.type[k] === WALL.barrier || w.walls.type[k] === WALL.curtain)) ? SHIELDED : SHIELD;
   return f.wedge[FW.burned] > 0 ? AGAIN : b.x[i] < 0 ? LIGHT : undefined;
 }

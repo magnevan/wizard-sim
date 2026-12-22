@@ -112,6 +112,23 @@ describe('the volleys', () => {
     expect(w.bodies.y[0]).toBeGreaterThan(FLAME.lineY);
   });
 
+  it('a friend can\'t wait at the cart and light it before the first volley', () => {
+    const w = flame(2);
+    for (let t = 0; t < T(12); t++) step(w, inputs({ 1: { moveX: -127 } }));
+    expect(w.bodies.x[1]).toBeGreaterThanOrEqual(FLAME.pylons[1] - 0.1);
+  });
+
+  it('closing the glass leaves a standing pane whole', () => {
+    const w = atStretch();
+    put(w, 0, -28, 5);
+    cast(w, EL.shield, BTN.area, 0, -5);
+    const n = panes(w).length;
+    w.flame!.wedge[FW.burned] = 0.9999; w.flame!.wedge[FW.lit] = 1;
+    step(w, inputs({})); step(w, inputs({}));
+    expect(phase(w)).toBe(FLAME_PHASE.done);
+    expect(panes(w).length).toBe(n);
+  });
+
   it('stop once the cart is alight', () => {
     const w = atStretch(), hands = party(1);
     expect(until(w, 60, lit, hands)).toBe(true);

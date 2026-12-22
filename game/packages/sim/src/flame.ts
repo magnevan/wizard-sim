@@ -87,12 +87,10 @@ export const FS = {
   volleys: 5,
   /** 1 once the cart has been alight since the party last started: the archers hold. */
   held: 6,
-  /** Seats that have planted a pane, a bit each. */
-  planted: 7,
   /** Seats that have been placed, a bit each. */
-  seen: 8,
+  seen: 7,
 } as const;
-const FS_LEN = 9;
+const FS_LEN = 8;
 /** w.flame.wedge: the cart. */
 export const FW = { burned: 0, lit: 1, stamp: 2, feedT: 3 } as const;
 /** w.flame.tag: what a body is here. */
@@ -272,7 +270,7 @@ function burnCart(w: World): void {
 /** The cart is ash: the glass closes, and the fight is over. */
 function burned(w: World): void {
   const f = w.flame!, b = w.bodies;
-  closeGlass(w, 2, -w.dims.w / 2, FLAME.pylons[1]);
+  closeGlass(w, 1, -w.dims.w / 2, FLAME.pylons[0]);
   f.state[FS.phase] = FLAME_PHASE.done;
   f.state[FS.volley] = 0;
   w.enc.state[0] = 0; // nobody stays down
@@ -369,12 +367,11 @@ function stampers(w: World): void {
 
 /** One pane each: raising a new one drops the one before. */
 function onePane(w: World): void {
-  const wl = w.walls, f = w.flame!;
+  const wl = w.walls;
   for (let s = 0; s < MAX_SEATS; s++) {
     let newest = -1;
     for (let k = 0; k < MAX_WALLS; k++) if (wl.owner[k] === s && isField(w, k) && wl.born[k] > newest) newest = wl.born[k];
     if (newest < 0) continue;
-    f.state[FS.planted] |= 1 << s;
     for (let k = 0; k < MAX_WALLS; k++) {
       if (wl.owner[k] !== s || !isField(w, k) || wl.born[k] === newest) continue;
       wl.type[k] = WALL.none;
@@ -454,9 +451,13 @@ function placeJoiners(w: World): void {
   }
 }
 
-/** The cart fills the causeway: nobody walks through it to the far bank. */
-function blockCauseway(w: World): void {
+/** Ticks the last rank of the volley under way has still to land (0 or less: it is on the ground, or none is called). */
+export const volleyLeft = (w: World): number => (w.flame!.state[FS.volley] ? warnTicks(w) + T(FLAME.rankSpan) - w.flame!.state[FS.volley] : 0);
+
+/** Where nobody walks: through the cart, which fills the causeway, and out ahead of the glass before it has stopped (else a friend at the cart lights it before a volley is called). */
+function keepIn(w: World): void {
   const b = w.bodies;
+  if (!glassStopped(w)) for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && b.x[s] < FLAME.pylons[1]) b.x[s] = FLAME.pylons[1];
   for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && b.x[s] > CART[0] - 3 && b.x[s] < CART[1] + 3 && b.y[s] < FLAME.lineY + FLAME.cartEdge) b.y[s] = FLAME.lineY + FLAME.cartEdge;
 }
 
@@ -466,7 +467,7 @@ export function tickFlame(w: World): void {
   placeJoiners(w);
   onePane(w);
   if (st[FS.phase] === FLAME_PHASE.done) return;
-  blockCauseway(w);
+  keepIn(w);
   tickRally(w);
   if (!wizardsUp(w)) { if (++st[FS.out] >= T(FLAME.again)) restart(w); return; }
   st[FS.out] = 0;

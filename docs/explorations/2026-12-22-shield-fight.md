@@ -9,7 +9,7 @@ Design, 2026-12-22, after two rounds with seven fresh critics and the opening's 
 1. **Mend the wall's well (about 30 s).** The glass from the battery has stopped just past the gorge bridge, at a pylon over a small well that feeds the next stretch of wall. Goblins have roped the pylon's arms and are hauling them out of true. Drive them off, cut or burn the ropes, steady the well with your hands.
 2. **Get Shield.** The pylon rings and the rune comes to you. Here it only puts up a pane of glass.
 3. **Run beside the wall** as it springs up and goes west. Small burning things move among the trees outside. Nothing attacks.
-4. **The wall can't close.** A log cart bursts from the trees and stops on the causeway, the one way over the ditch. The glass halts about 24 u short, and burning things run through and away south, too fast to catch. The guard: "Fire won't touch them! Shut the gap before they all come in!"
+4. **The wall can't close.** A log cart bursts from the trees and stops on the causeway, the one way over the ditch. The glass halts about 24 u short (30 in the grey room), and burning things run through and away south, too fast to catch. The guard: "Fire won't touch them! Shut the gap before they all come in!"
 5. **Cross to the cart.** A row of archers on the ditch's far bank looses together. A shout, the ground marked, about two seconds, then it lands. Run, plant, wait, run. They stop once the cart is lit.
 6. **Guard the fire (under a minute).** Goblins come over the causeway to put it out. A guard holds one end, your pane covers the rest.
 7. **The wall shuts.** The burning things still outside smack into it.
@@ -32,7 +32,7 @@ A bell has rung since the first got in. A young guard runs up from the south: "S
 
 ## With friends
 
-Alone, every step works with one pane. A friend who can't manage the glass shelters behind yours. For three or four, try two fires. With nobody up near the fire, it restarts from the last closed glass; what has charred stays charred.
+Alone, every step works with one pane. A friend who can't manage the glass shelters behind yours. For three or four, try two fires. With nobody up near the fire for 10 s, it restarts from the last closed glass; what has charred stays charred. (The grey room restarts only when everyone is down.)
 
 ## What the grey test shows (`#flame`)
 

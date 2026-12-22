@@ -11,7 +11,7 @@ import { AudioEngine } from './engine';
 import { spellSoundOf } from './director';
 import {
   ELEMENTS, ELEMENT_NAMES, ENEMY_KINDS, SHAPE_NAMES, SUSTAINS, composeBlink, composeBurning, composeDeath, composeDowned, composeDry, composeElement, composeFloorFire,
-  composeFootstep, composeHeal, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak, composeShape, composeSparkField, composeSpell,
+  composeFootstep, composeHeal, composeHorn, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak, composeShape, composeSparkField, composeSpell,
   composeFrostFog, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeSustain, composeTelegraph, composeUi, runesOf, type ElementName, type Plan,
 } from './recipes';
 import { CENTRE, ENVS, Limiter, jitter, occlusion, seeded, type EnvName, type Place, type Rand } from './variation';
@@ -163,6 +163,7 @@ export const ITEMS: readonly Item[] = [
   { id: 'ui-move', group: 'ui', title: 'Menu move', blurb: 'Moving between items.', steps: () => [once(composeUi('move'))] },
   { id: 'ui-select', group: 'ui', title: 'Menu select', blurb: 'Choosing an item.', steps: () => [once(composeUi('select'))] },
   { id: 'ui-adjust', group: 'ui', title: 'Setting changed', blurb: 'A slider step.', steps: () => [once(composeUi('adjust'))] },
+  { id: 'st-horn', group: 'ui', title: 'The academy horn', blurb: 'Two bugle blasts as the battery well runs dry.', steps: () => [once(composeHorn())] },
   { id: 'st-wave', group: 'ui', title: 'Wave begins', blurb: 'A low horn.', steps: () => [once(composeStinger('wave'))] },
   { id: 'st-clear', group: 'ui', title: 'Wave cleared', blurb: 'A rising run of bells.', steps: () => [once(composeStinger('clear'))] },
   { id: 'st-lose', group: 'ui', title: 'Everyone down', blurb: 'A tired, falling slide.', steps: () => [once(composeStinger('lose'))] },

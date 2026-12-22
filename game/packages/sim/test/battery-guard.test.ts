@@ -51,7 +51,6 @@ describe('the sergeant at the battery', () => {
     expect(through).toBe(true);
     expect(w.bodies.down[prey]).toBeGreaterThan(0);
     expect(w.bodies.hp[prey]).toBeGreaterThan(0); // yours to finish
-    expect(said).toContain('hornTwice');
     until(w, () => { const p = guardPost(w, her)!; return phase(w) === GP.post && Math.hypot(w.bodies.x[her] - p[0], w.bodies.y[her] - p[1]) < 0.3; }, 40);
     expect(w.battery!.guard[GS.charged]).toBe(1);
   });

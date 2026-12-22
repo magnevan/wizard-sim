@@ -69,6 +69,8 @@ Synthesized locally with numpy. The scripts live in the gitignored `.reference/t
 | `sources/made/rune-blop.ogg` | `rune-blops.py`, take 1: a sine gliding up, like a drop of water | A rune going into the queue, at each element's own pitch |
 | `sources/made/haste-hum.ogg` | `haste-hums.py`, take 3: noise shaped to the average spectrum of a reference thrum, under a 24 Hz vibration | Haste's loop. **Temporary:** it's derived from a reference recording that isn't ours. The user chose to ship it as is and to replace the whole Haste sound later (2026-11-11). |
 
+`sources/made/horn.ogg` (2026-12-22) is `python scripts/make-horn.py`, saved as Ogg: two bugle blasts, the second higher, heard as the battery's well runs dry. Synthesised from nothing (numpy, scipy); the design is Astra's and the person picked it from four.
+
 ### The opening's ambience (2026-12-22)
 
 In `sources/ambience/`. `python scripts/make-ambience.py --src content/audio/sources/ambience --out packages/client/public/audio/ambience` cuts and mixes them into the looping layers; `ambience.json` in the client's audio folder says which place plays what. The failing shield is made in code there. The sound design (what is cut from where, and the balance) is Astra's.

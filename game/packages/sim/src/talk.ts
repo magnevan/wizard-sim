@@ -44,8 +44,6 @@ export const TALK = {
   follow: 1.5,
   /** u from a marker that brings out its line. */
   near: 9,
-  /** s after the well runs dry the horn is heard. */
-  horn: 0.8,
   /** u from the main gate she calls after whoever makes for it, from the yard beside it. */
   call: 16,
 } as const;
@@ -287,10 +285,9 @@ function tellRoad(w: World): void {
   tellGuard(w);
 }
 
-/** The battery's end: the horn as the well runs dry, the sergeant as she runs to the party, and the crunch as the returning glass jams, out of everyone's sight. */
+/** The battery's end: the sergeant as she runs to the party, and the crunch as the returning glass jams, out of everyone's sight. */
 function tellBattery(w: World): void {
   if (w.battery && siteOf(w.def).lotus) {
-    if (w.battery.wellT[1] > T(TALK.horn) && w.enc.state[1] <= BSTEP.hands) say(w, 'hornTwice', 4);
     if (sergeantSpeaks(w, w.enc.state[1] === BSTEP.after)) say(w, 'thatWasTwo', 5, { first: true });
   }
   if (w.battery && w.battery.wellT[2] === glassJamAt(w.def)) say(w, 'crunch', 4);

@@ -11,6 +11,7 @@ import { AudioEngine } from './engine';
 import { spellSoundOf } from './director';
 import {
   ELEMENTS, ELEMENT_NAMES, ENEMY_KINDS, SHAPE_NAMES, SUSTAINS, composeBlink, composeBurning, composeDeath, composeDowned, composeDry, composeElement, composeFloorFire,
+  composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked,
   composeFootstep, composeHeal, composeHorn, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak, composeShape, composeSparkField, composeSpell,
   composeFrostFog, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeSustain, composeTelegraph, composeUi, runesOf, type ElementName, type Plan,
 } from './recipes';
@@ -163,6 +164,14 @@ export const ITEMS: readonly Item[] = [
   { id: 'ui-move', group: 'ui', title: 'Menu move', blurb: 'Moving between items.', steps: () => [once(composeUi('move'))] },
   { id: 'ui-select', group: 'ui', title: 'Menu select', blurb: 'Choosing an item.', steps: () => [once(composeUi('select'))] },
   { id: 'ui-adjust', group: 'ui', title: 'Setting changed', blurb: 'A slider step.', steps: () => [once(composeUi('adjust'))] },
+  { id: 'd-binding-back', group: 'ui', title: 'Binding back', blurb: 'A Binding returns, as heard by the one who gets it.', steps: () => [once(composeBindingBack())] },
+  { id: 'd-sigil-blocked', group: 'ui', title: 'Sigil refused', blurb: 'A cast the Sigil will not allow.', steps: () => [once(composeSigilBlocked())] },
+  { id: 'd-shield-blocked', group: 'ui', title: 'Shield refused', blurb: 'A cast the Shield will not allow.', steps: () => [once(composeShieldBlocked())] },
+  { id: 'd-conc-low', group: 'ui', title: 'Concentration running low', blurb: 'The barrier strains; loops while held.', steps: () => [once(held(composeConcLow(), 3))] },
+  { id: 'd-dispel', group: 'ui', title: 'Dispel', blurb: 'A held spell unravels.', steps: () => [once(composeDispel())] },
+  { id: 'd-coat-spent', group: 'ui', title: 'Coat spent', blurb: 'A weapon coat fizzles out.', steps: () => [once(composeCoatSpent())] },
+  { id: 'd-charge-burst', group: 'ui', title: 'Charged burst', blurb: 'A full charge lets go.', steps: () => [once(composeChargeBurst())] },
+  { id: 'd-boil', group: 'ui', title: 'Puddle boils', blurb: 'Steam hiss from a boiling puddle.', steps: () => [once(composeBoil())] },
   { id: 'st-horn', group: 'ui', title: 'The academy horn', blurb: 'Two bugle blasts as the battery well runs dry.', steps: () => [once(composeHorn())] },
   { id: 'st-wave', group: 'ui', title: 'Wave begins', blurb: 'A low horn.', steps: () => [once(composeStinger('wave'))] },
   { id: 'st-clear', group: 'ui', title: 'Wave cleared', blurb: 'A rising run of bells.', steps: () => [once(composeStinger('clear'))] },

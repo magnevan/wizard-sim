@@ -367,6 +367,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Audio
 
 - 2026-12-22 · [Ambience is shared layers whose levels follow where you stand](code/2026-12-22-ambience-layers.md)
+- 2026-12-22 · [Spell rule set D sounds go in on Astra's pick, to be judged in play](code/2026-12-22-rule-d-sounds.md)
 
 ### Content pipeline
 

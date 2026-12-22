@@ -57,7 +57,7 @@ ROLES = {
     # the yard's three soldiers and the start court's people (2026-12-22): scenery, their moves made by people_moves.py;
     # what the soldiers' are for is in view3d/townsfolk.ts. They only walk, so the run every model must name is the walk
     **{k: {'walk': 'walking', 'run': 'walking', 'attack': [], 'loops': {m: m for m in moves}} for k, moves in {
-        'old-soldier': ('teach', 'hurt', 'rest', 'groan', 'standup', 'floor'), 'young-soldier': ('practise', 'scared', 'rest', 'standup', 'floor', 'limp'),
+        'old-soldier': ('teach', 'hurt', 'rest', 'groan', 'standup', 'floor', 'idle', 'hop', 'strike', 'fall'), 'young-soldier': ('practise', 'scared', 'rest', 'standup', 'floor', 'limp'),
         'sling-soldier': ('sit', 'tense'),
         # the start court's teacher and two graduates (view3d/teaching.ts)
         'master': ('read', 'say'), 'graduate-1': ('watch', 'after'), 'graduate-2': ('watch', 'after')}.items()},

@@ -19,7 +19,7 @@ import type { View3D } from './view3d/view3d';
  * `repair`: X pressed at the battery's well (with &at=battery-repair), then `ticks` of nobody moving.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
-export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; bout?: 'raise' | 'open' | 'thrust' | 'kneel'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over'; court?: 'on' | 'dead'; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'tents' | 'ward' }
+export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; bout?: 'raise' | 'open' | 'thrust' | 'kneel'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over'; court?: 'on' | 'dead'; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'tents' | 'ward' | 'way' }
 interface ShotCast { spell: string; at: [number, number]; lag?: number }
 
 const SHOTS: Record<string, Shot> = {
@@ -116,6 +116,11 @@ const SHOTS: Record<string, Shot> = {
   'opening-hurt': { room: 'opening', wiz: [[566, 322], [571, 323]], gob: [], face: 0.4, hurt: 'sinking' },
   'opening-hurt-three': { room: 'opening', wiz: [[566, 322], [571, 323], [569, 326]], gob: [], face: 0.4, hurt: 'low' },
   'hurt-low': { room: 'infirmary', wiz: [[63, 44], [68, 45]], gob: [], face: 0.45, hurt: 'low' },
+  // the hurt on the road up (sim wayside.ts; &at=infirmary-free): the two at the ramp's foot, the one on the ledge's bench, and mended
+  'road-pair': { room: 'opening', wiz: [[697, 257], [695, 260]], gob: [], face: 0.9, hurt: 'lying' },
+  'road-bench': { room: 'opening', wiz: [[655, 247], [658, 250]], gob: [], face: 0.4, hurt: 'lying' },
+  'road-pair-mended': { room: 'opening', wiz: [[697, 257], [695, 260]], gob: [], face: 0.9, hurt: 'way' },
+  'road-bench-mended': { room: 'opening', wiz: [[655, 247], [658, 250]], gob: [], face: 0.4, hurt: 'way' },
   'hurt-nurse': { room: 'infirmary', wiz: [[63, 44], [68, 45]], gob: [], face: 0.45, hurt: 'nurse' },
   'hurt-led': { room: 'infirmary', wiz: [[60, 44], [65, 45]], gob: [], face: 0.45, hurt: 'led' },
   'hurt-cot': { room: 'infirmary', wiz: [[56, 32], [60, 33]], gob: [], face: 0.6, hurt: 'cot' },
@@ -217,6 +222,7 @@ function stageHurt(world: World, view: View3D, moment: NonNullable<Shot['hurt']>
   const down = (share: number) => () => inf.phase[SHIELD] === PT.down && inf.sink[SHIELD] < T(PATIENT.sink) * share;
   run(60);
   if (moment === 'lying') return;
+  if (moment === 'way') { inf.waySlot.forEach((i, k) => { if (i >= 0) { b.hp[i] = b.maxHp[i]; inf.wayBy[k] = 0; } }); run(T(3)); return; }
   mend(OLD);
   if (moment === 'tents' || moment === 'ward') {   // both tents' lines cut: the bunch at the lit one, or the last up in the ward
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && inf.tag[i]) b.hp[i] = 0;

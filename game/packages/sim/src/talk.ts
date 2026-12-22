@@ -17,6 +17,7 @@ import { PATIENT, PT, isSinking } from './patients';
 import { PATIENTS } from './patients-roster';
 import { markerOf } from './room';
 import { stationOn } from './tents';
+import { justMended } from './wayside';
 import { KIND, MAX_SEATS, type Talk, type World } from './world';
 
 export const TALK = {
@@ -177,6 +178,9 @@ function tellRoad(w: World): void {
   if (w.inf && isSinking(w, SHIELD) && w.inf.sink[SHIELD] < T(PATIENT.sink)) say(w, 'going', 2, { first: true });
   // for each who passes out, as she comes for them
   if (w.inf) for (let k = 0; k < PATIENTS.length; k++) if (w.inf.phase[k] === PT.out && w.inf.phaseT[k] >= T(1) && w.inf.phaseT[k] < T(2)) say(w, 'haveThis', 3, { again: 1.5, first: true });
+  // the hurt on the road up
+  if (justMended(w, 'bench')) say(w, 'benchThanks', 3);
+  if (justMended(w, 'pair-0') || justMended(w, 'pair-1')) say(w, 'pairThanks', 3);
   tellGuard(w);
 }
 

@@ -26,6 +26,8 @@ const LIST = [
   { key: 'going', who: 'Nurse', text: "She's going! Somebody, quick!", seconds: 2.5 },
   { key: 'feeds', who: 'Nurse', text: 'Cut the vines off the tent lines and it will reach the beds!', seconds: 3.5 },
   { key: 'haveThis', who: 'Nurse', text: 'I have this one. See to the others.', seconds: 3 },
+  { key: 'benchThanks', who: 'Soldier on the bench', text: "That's better than any view. Thank you.", seconds: 3 },
+  { key: 'pairThanks', who: 'Soldier on the road', text: 'Oh, thank you. We can walk from here.', seconds: 3 },
   // a sound told in words, for as long as it has none of its own (the audio's hook is EV.glassJam)
   { key: 'crunch', who: 'Far to the west', text: 'A long, splintering crunch. The glass has stopped.', seconds: 3.5 },
 ] as const satisfies readonly Line[];

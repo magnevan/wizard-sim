@@ -135,6 +135,7 @@ export class Bodies3D {
       sh.holder.position.copy(toScene(x, y));
       // another effect's hold on the body this frame (the infusion: a lift, a lean back, its own clip, a flash)
       const fx = this.fx?.(i, x, y) ?? null;
+      if (fx?.off) sh.holder.position.copy(toScene(x + fx.off[0], y + fx.off[1]));
       if (fx) sh.holder.position.y += fx.lift;
       // a maul's or a spear's Heavy held: the wizard sinks into it, stage by stage (the spear crouches lower: live-pose.ts TIMED)
       if (s.tb === 2 && s.tbTo !== s.tbTo && (s.weapon === EL.earth || s.weapon === EL.cold)) sh.holder.position.y -= (s.weapon === EL.cold ? 0.11 : 0.07) * s.stage / 3;

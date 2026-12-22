@@ -30,6 +30,7 @@ import type { Checkpoint } from './mode';
 import { markerOf, type MarkerDef, type RoomDef } from './room';
 import { spawnEnemy } from './spawn';
 import { latePatients, newPatients } from './patients';
+import { lateWayside, newWayside } from './wayside';
 import { EV, KIND, MAX_BODIES, MAX_SEATS, alive, runeMax, unlock, type Infirmary, type World } from './world';
 
 /** The main gate back up to the courtyard comes in by its east gate; the battery (no gate marker yet) at its starts. */
@@ -68,7 +69,7 @@ const BY_THEMSELVES = ['tents-e', 'greenhouse', 'purifier'];
 const knotted = (group: string): boolean => !BY_THEMSELVES.includes(group);
 
 export function newInfirmary(): Infirmary {
-  return { state: new Int32Array(IS_LEN), tag: new Uint8Array(MAX_BODIES), ...newPatients() };
+  return { state: new Int32Array(IS_LEN), tag: new Uint8Array(MAX_BODIES), ...newPatients(), ...newWayside() };
 }
 
 /** A marker's vine group (`vine-<group>-<k>`, in the one world `infirmary--vine-<group>-<k>`), or undefined. */
@@ -171,13 +172,15 @@ export function tickInfirmary(w: World): void {
 
 /** Body slot i was taken by someone new: neither a knot nor a patient of ours any more. */
 export function forgetBody(w: World, i: number): void {
-  const inf = w.inf!, k = inf.slot.indexOf(i);
+  const inf = w.inf!, k = inf.slot.indexOf(i), way = inf.waySlot.indexOf(i);
   inf.tag[i] = 0;
   if (k >= 0) inf.slot[k] = -1;
+  if (way >= 0) inf.waySlot[way] = -1;
 }
 
 /** Last in the step, so it sees every blow of the tick: thorns, and the well coming free. */
 export function lateInfirmary(w: World): void {
+  lateWayside(w);
   if (!w.inf!.state[IS.laid]) return; // no knots laid yet: none standing doesn't mean the well is cut free
   const inf = w.inf!, b = w.bodies, groups = vineGroups(w.def), wellG = groups.indexOf('well');
   for (const e of w.events) {

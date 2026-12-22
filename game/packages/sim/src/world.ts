@@ -636,6 +636,8 @@ export interface Infirmary {
   slot: Int16Array; phase: Uint8Array; leg: Uint8Array;
   legT: Int32Array; phaseT: Int32Array; sink: Int32Array; heldT: Int32Array;
   health: Float64Array; tent: Uint8Array; by: Int8Array;
+  /** The hurt on the road up (wayside.ts), per person: their body or -1, health, ticks since they were mended (0: hurt), who healed them last. */
+  waySlot: Int16Array; wayHealth: Float64Array; wayT: Int32Array; wayBy: Int8Array;
 }
 
 /** A party as plain data: what crosses between areas, over the network and into a save. */

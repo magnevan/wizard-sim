@@ -31,7 +31,11 @@ const MORTAR = 0.012;   // u: added to each joint, so it reads at the game camer
 // inlays (tess_layout.py inlays(), #281): a stone's kind k packed into its table row's last value as k * INLAY_K, and the
 // sRGB colours its kinds are painted: a band's lighter sandstone (a tone over the setts, not a painted line) and a medallion's warm boss
 const INLAY_K = 32768, INLAY_BAND = [178, 152, 140], INLAY_BOSS = [170, 124, 88];
+// a roundel's stones (tools/kit/roundels.py KINDS), by kind from 3: cream, honey, teal, slate, clay
+const ROUNDEL = [[226, 212, 184], [172, 130, 84], [92, 120, 108], [96, 93, 102], [154, 96, 76]];
 const v3 = (c: number[]) => { const k = new THREE.Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace); return `vec3(${k.r.toFixed(4)}, ${k.g.toFixed(4)}, ${k.b.toFixed(4)})`; };
+/** GLSL: an inlay stone's colour by its kind (inl). */
+const INLAY_COLOR = `(${[INLAY_BAND, INLAY_BOSS, ...ROUNDEL].map((c, i, a) => i < a.length - 1 ? `inl < ${i + 1}.5 ? ${v3(c)} : ` : v3(c)).join('')})`;
 /** The materials laid stone by stone, in the order the shader numbers them. */
 export const STONE_MATS = ['road', 'cobble', 'weathered', ...Object.keys(STONE_STYLES)];
 /** Each laid material's sheet of painted stones (textures/src/stones-<sheet>.png; tess_proof.py LAY's `sheet`). */
@@ -112,6 +116,25 @@ async function sheetMeans(tex: THREE.Texture, SHEET: Sheet): Promise<THREE.Vecto
   return out;
 }
 
+/** How far (px, py) lies from the outline q (0 inside it). */
+function outlineDist(q: number[][], px: number, py: number): number {
+  let d = Infinity, inside = false;
+  for (let i = 0, j = q.length - 1; i < q.length; j = i++) {
+    const [ax, ay] = q[j], [bx, by] = q[i], ex = bx - ax, ey = by - ay;
+    const t = Math.max(0, Math.min(1, ((px - ax) * ex + (py - ay) * ey) / (ex * ex + ey * ey || 1)));
+    d = Math.min(d, Math.hypot(ax + ex * t - px, ay + ey * t - py));
+    if ((ay > py) !== (by > py) && px < ax + (ex * (py - ay)) / ey) inside = !inside;
+  }
+  return inside ? 0 : d;
+}
+
+/** Whether the outline q comes within pad of the grid's cell at (x, y): looked at from the middles of its nine ninths. */
+function cellNear(q: number[][], x: number, y: number, pad: number): boolean {
+  const sub = CELL / 3, reach = pad + sub * Math.SQRT1_2;
+  for (let i = 0; i < 9; i++) if (outlineDist(q, x + ((i % 3) + 0.5) * sub, y + (Math.floor(i / 3) + 0.5) * sub) <= reach) return true;
+  return false;
+}
+
 /**
  * Load a scene's laid stones (none: its floors keep their tiles): from the map editor's server when given (it lays
  * them again after each edit), else as built with the page.
@@ -143,7 +166,8 @@ export async function loadStones(scene: string, server = false): Promise<boolean
     const xs = s.q.map((p) => p[0]), ys = s.q.map((p) => p[1]);
     const cx0 = Math.floor((Math.min(...xs) - pad - x0) / CELL), cx1 = Math.floor((Math.max(...xs) + pad - x0) / CELL);
     const cy0 = Math.floor((Math.min(...ys) - pad - y0) / CELL), cy1 = Math.floor((Math.max(...ys) + pad - y0) / CELL);
-    for (let y = cy0; y <= cy1; y++) for (let x = cx0; x <= cx1; x++) lists[y * nx + x].push(i);
+    // (a roundel's stones are long and pointed, so many boxes meet in a cell: list one only where its outline comes near)
+    for (let y = cy0; y <= cy1; y++) for (let x = cx0; x <= cx1; x++) if ((s.k ?? 0) <= 2 || cellNear(s.q, x0 + x * CELL, y0 + y * CELL, pad)) lists[y * nx + x].push(i);
   });
   const grid = new Float32Array(nx * 2 * ny * 4);
   let over = 0;
@@ -200,7 +224,7 @@ function jointWeeds(L: Layout): { x: number; y: number; h: number; s: number; lo
   const out: { x: number; y: number; h: number; s: number; long: boolean }[] = [];
   const rnd = (a: number, b: number, k: number) => { const v = Math.sin(a * 127.1 + b * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
   for (const s of L.stones) {
-    const P = L.mats[s.m]; if (!P || !WORN.has(s.m)) continue;
+    const P = L.mats[s.m]; if (!P || !WORN.has(s.m) || (s.k ?? 0) > 2) continue;   // (a roundel is kept weeded)
     const n = lookOf(P)[9], w = s.w ?? 0; if (n <= 0 || (FRAYING.has(s.m) && w < 0.15)) continue;   // (a plain paving's weeds only where it frays)
     const [cx, cy] = s.c;
     if (s.x) {   // a missing stone: a clump in its hole
@@ -347,6 +371,8 @@ ${fray ? `    ground = mix(stTile, ground, fz);
       ch += max(bury, 0.0) * 1.2;                                                           // under the drift
       // broken corners: bites out of the rim, bigger on worn stones (look: chip)
       ch += stLk.w * smoothstep(0.5, 0.8, stNoise(p * 4.2 + bestI * 7.1)) * (0.03 + 0.11 * sw);
+      // (a roundel's stones, tools/kit/roundels.py, are small and pointed: only a trace of wear and drift, or its figure melts)
+      if (stTx(bestI, 1).w >= ${(INLAY_K * 3).toFixed(1)}) ch *= 0.2;
       bestE += ch * ${FS};
     }`;
   return `
@@ -400,7 +426,7 @@ const PAINT_W = (matId: number, SHEET: Sheet, fray: boolean, FS: string) => { co
       col *= 1.0 + (gr - 1.0) * stK.z;
       // an inlay's stone (tess_layout.py inlays(): k 1 a band's lighter stone, k 2 a medallion's warm boss), its grain kept faint
       float inl = floor(h1.w / ${INLAY_K.toFixed(1)});
-      if (inl > 0.5) col = (inl > 1.5 ? ${v3(INLAY_BOSS)} : ${v3(INLAY_BAND)}) * (1.0 + (lum - 1.0) * 0.5) * (1.0 + (gr - 1.0) * 0.3);
+      if (inl > 0.5) col = ${INLAY_COLOR} * (1.0 + (lum - 1.0) * 0.5) * (1.0 + (gr - 1.0) * 0.3);
       col *= 1.0 + 0.07 * (stNoise(p / 1.6) * 2.0 - 1.0);   // broad, soft change over the ground
       // the joint, and the bevel: depth into the stone, rounded over across stK.y
       // (the joint a little wider than the cut's, so it reads at the game camera as the proof's does)
@@ -410,10 +436,11 @@ const PAINT_W = (matId: number, SHEET: Sheet, fray: boolean, FS: string) => { co
       vec3 colP = col;` : ''}
       // variation over the road: broad drifts of tone and warmth, and now and then an odd stone, a repair in other stone (look: drift, odd)
       col *= (1.0 + stLk2.z * 0.45 * (stNoise(p * 0.21 + 40.0) - 0.5)) * mix(vec3(1.0), vec3(1.07, 1.0, 0.9), stLk2.z * stNoise(p * 0.13 + 70.0));
-      if (stHash(bestI + 101.0) < stLk2.w) col *= mix(vec3(0.74, 0.72, 0.72), vec3(1.16, 1.0, 0.84), stHash(bestI + 103.0));
+      if (inl < 2.5 && stHash(bestI + 101.0) < stLk2.w) col *= mix(vec3(0.74, 0.72, 0.72), vec3(1.16, 1.0, 0.84), stHash(bestI + 103.0));
       // a crack across some stones, one side sunk a little (look: crack)
       float crk = 0.0, cr = stHash(bestI + 83.0);
-      if (cr < stLk3.z * (0.12 + 0.6 * sw)) {
+      float rdl = inl > 2.5 ? 0.2 : 1.0;   // (a roundel: no cracks, and a trace of the dust and drifts)
+      if (rdl > 0.5 && cr < stLk3.z * (0.12 + 0.6 * sw)) {
         vec2 cn = vec2(cos(cr * 400.0), sin(cr * 400.0));
         float cd = dot(d, cn) - (stHash(bestI + 91.0) - 0.5) * min(h1.x, h1.y) * 0.9 + (stNoise(p * 13.0 + bestI) - 0.5) * 0.06;
         float cw = 0.006 + 0.012 * sw;
@@ -425,14 +452,14 @@ const PAINT_W = (matId: number, SHEET: Sheet, fray: boolean, FS: string) => { co
       float mn = stNoise(p * 5.0 + 3.0) * 0.6 + stNoise(p * 1.6) * 0.4;
       col *= 1.0 - min(0.85, 0.2 * stLk.z * smoothstep(0.45, 0.9, stNoise(p * 2.7 + 7.0)) * (0.4 + 0.6 * sw));
       // dust: earth carried onto the stones by feet, in patches, most toward the lawn (docs/reference/dirt/d5-joints.jpg)
-      col = mix(col, earth * 1.08, min(0.9, 0.5 * stLk.y) * smoothstep(0.25, 0.75, wf + (stNoise(p * 0.9 + 4.0) - 0.5) * 0.7) * smoothstep(0.35, 0.65, stNoise(p * 3.1 + 9.0)));
+      col = mix(col, earth * 1.08, rdl * min(0.9, 0.5 * stLk.y) * smoothstep(0.25, 0.75, wf + (stNoise(p * 0.9 + 4.0) - 0.5) * 0.7) * smoothstep(0.35, 0.65, stNoise(p * 3.1 + 9.0)));
       vec3 moss = mix(lawnC, vec3(dot(lawnC, vec3(0.3, 0.59, 0.11))), 0.35) * vec3(0.66, 0.76, 0.5);
       float rim = 1.0 - clamp(depth / 0.1, 0.0, 1.0);
-      col = mix(col, moss, min(0.95, 0.85 * stLk.x) * smoothstep(0.5, 0.8, mn + 0.4 * max(sw, wf) + 0.25 * max(stLk.x - 1.0, 0.0)) * rim);
+      col = mix(col, moss, rdl * min(0.95, 0.85 * stLk.x) * smoothstep(0.5, 0.8, mn + 0.4 * max(sw, wf) + 0.25 * max(stLk.x - 1.0, 0.0)) * rim);
 ${STONE_STYLES[STONE_MATS[matId]]?.fray === 'sand' ? `      // windblown sand lying thin over the stones in drifts that cross them, feathered at its edges, streaked along the wind
       vec2 sW = vec2(0.93, 0.37); float sq = dot(p, sW), sr = dot(p, vec2(-sW.y, sW.x));
       float sd = stNoise(vec2(sq * 0.55, sr * 1.3) + 17.0) * 0.6 + stNoise(p * 2.6 + 3.0) * 0.25 + stNoise(vec2(sq * 3.0, sr * 9.0)) * 0.15;
-      col = mix(col, lawnC * 1.02, 0.9 * smoothstep(0.5, 0.72, sd + 0.25 * wf));
+      col = mix(col, lawnC * 1.02, rdl * 0.9 * smoothstep(0.5, 0.72, sd + 0.25 * wf));
 ` : ''}      // the joint: dark earth, or grass and moss in patches, fading out into the ground past the stone
       vec3 jointC = mix(ground * 0.6, moss * 0.85, smoothstep(0.48, 0.72, mn + wf * 0.4));   // (mostly warm earth: the joints read too green)
       if (stLJ > 0.5) jointC = mix(jointC, stJoint * (0.88 + 0.16 * stNoise(p * 2.3 + 13.0)), 0.92 * (1.0 - 0.85 * smoothstep(0.4, 0.85, wf)));   // (pale mortar, a little uneven, going to earth and moss where worn toward the lawn)
@@ -471,7 +498,7 @@ const PAINT_P = (mat: number, SHEET: Sheet) => { const weath = false, fray = fal
       col *= 1.0 + (gr - 1.0) * stK.z;
       // an inlay's stone (tess_layout.py inlays(): k 1 a band's lighter stone, k 2 a medallion's warm boss), its grain kept faint
       float inl = floor(h1.w / ${INLAY_K.toFixed(1)});
-      if (inl > 0.5) col = (inl > 1.5 ? ${v3(INLAY_BOSS)} : ${v3(INLAY_BAND)}) * (1.0 + (lum - 1.0) * 0.5) * (1.0 + (gr - 1.0) * 0.3);
+      if (inl > 0.5) col = ${INLAY_COLOR} * (1.0 + (lum - 1.0) * 0.5) * (1.0 + (gr - 1.0) * 0.3);
       col *= 1.0 + 0.07 * (stNoise(p / 1.6) * 2.0 - 1.0);   // broad, soft change over the ground
       // the joint, and the bevel: depth into the stone, rounded over across stK.y
       // (the joint a little wider than the cut's, so it reads at the game camera as the proof's does)
@@ -481,10 +508,11 @@ const PAINT_P = (mat: number, SHEET: Sheet) => { const weath = false, fray = fal
       vec3 colP = col;` : ''}
       // variation over the road: broad drifts of tone and warmth, and now and then an odd stone, a repair in other stone (look: drift, odd)
       col *= (1.0 + stLk2.z * 0.45 * (stNoise(p * 0.21 + 40.0) - 0.5)) * mix(vec3(1.0), vec3(1.07, 1.0, 0.9), stLk2.z * stNoise(p * 0.13 + 70.0));
-      if (stHash(bestI + 101.0) < stLk2.w) col *= mix(vec3(0.74, 0.72, 0.72), vec3(1.16, 1.0, 0.84), stHash(bestI + 103.0));
+      if (inl < 2.5 && stHash(bestI + 101.0) < stLk2.w) col *= mix(vec3(0.74, 0.72, 0.72), vec3(1.16, 1.0, 0.84), stHash(bestI + 103.0));
       // a crack across some stones, one side sunk a little (look: crack)
       float crk = 0.0, cr = stHash(bestI + 83.0);
-      if (cr < stLk3.z * (0.12 + 0.6 * sw)) {
+      float rdl = inl > 2.5 ? 0.2 : 1.0;   // (a roundel: no cracks, and a trace of the dust and drifts)
+      if (rdl > 0.5 && cr < stLk3.z * (0.12 + 0.6 * sw)) {
         vec2 cn = vec2(cos(cr * 400.0), sin(cr * 400.0));
         float cd = dot(d, cn) - (stHash(bestI + 91.0) - 0.5) * min(h1.x, h1.y) * 0.9 + (stNoise(p * 13.0 + bestI) - 0.5) * 0.06;
         float cw = 0.006 + 0.012 * sw;
@@ -496,14 +524,14 @@ const PAINT_P = (mat: number, SHEET: Sheet) => { const weath = false, fray = fal
       float mn = stNoise(p * 5.0 + 3.0) * 0.6 + stNoise(p * 1.6) * 0.4;
       col *= 1.0 - min(0.85, 0.2 * stLk.z * smoothstep(0.45, 0.9, stNoise(p * 2.7 + 7.0)) * (0.4 + 0.6 * sw));
       // dust: earth carried onto the stones by feet, in patches, most toward the lawn (docs/reference/dirt/d5-joints.jpg)
-      col = mix(col, earth * 1.08, min(0.9, 0.5 * stLk.y) * smoothstep(0.25, 0.75, wf + (stNoise(p * 0.9 + 4.0) - 0.5) * 0.7) * smoothstep(0.35, 0.65, stNoise(p * 3.1 + 9.0)));
+      col = mix(col, earth * 1.08, rdl * min(0.9, 0.5 * stLk.y) * smoothstep(0.25, 0.75, wf + (stNoise(p * 0.9 + 4.0) - 0.5) * 0.7) * smoothstep(0.35, 0.65, stNoise(p * 3.1 + 9.0)));
       vec3 moss = mix(lawnC, vec3(dot(lawnC, vec3(0.3, 0.59, 0.11))), 0.35) * vec3(0.66, 0.76, 0.5);
       float rim = 1.0 - clamp(depth / 0.1, 0.0, 1.0);
-      col = mix(col, moss, min(0.95, 0.85 * stLk.x) * smoothstep(0.5, 0.8, mn + 0.4 * max(sw, wf) + 0.25 * max(stLk.x - 1.0, 0.0)) * rim);
+      col = mix(col, moss, rdl * min(0.95, 0.85 * stLk.x) * smoothstep(0.5, 0.8, mn + 0.4 * max(sw, wf) + 0.25 * max(stLk.x - 1.0, 0.0)) * rim);
 ${STONE_STYLES[STONE_MATS[matId]]?.fray === 'sand' ? `      // windblown sand lying thin over the stones in drifts that cross them, feathered at its edges, streaked along the wind
       vec2 sW = vec2(0.93, 0.37); float sq = dot(p, sW), sr = dot(p, vec2(-sW.y, sW.x));
       float sd = stNoise(vec2(sq * 0.55, sr * 1.3) + 17.0) * 0.6 + stNoise(p * 2.6 + 3.0) * 0.25 + stNoise(vec2(sq * 3.0, sr * 9.0)) * 0.15;
-      col = mix(col, lawnC * 1.02, 0.9 * smoothstep(0.5, 0.72, sd + 0.25 * wf));
+      col = mix(col, lawnC * 1.02, rdl * 0.9 * smoothstep(0.5, 0.72, sd + 0.25 * wf));
 ` : ''}      // the joint: dark earth, or grass and moss in patches, fading out into the ground past the stone
       vec3 jointC = mix(ground * 0.6, moss * 0.85, smoothstep(0.48, 0.72, mn + wf * 0.4));   // (mostly warm earth: the joints read too green)
       ${L ? `jointC = mix(jointC, stJoint * (0.88 + 0.16 * stNoise(p * 2.3 + 13.0)), 0.92 * (1.0 - 0.85 * smoothstep(0.4, 0.85, wf)));   // (pale mortar, a little uneven, going to earth and moss where worn toward the lawn)` : `jointC = mix(jointC, stJoint * (0.9 + 0.2 * mn), stLk2.y);   // (a style's mortar or sand: stone_styles.py)`}

@@ -119,9 +119,9 @@ export function placedOpenings(v: Volume, doc: Building, walls: Face[], lost?: L
         }
       }
     }
-    // one above another is fine; side by side they must not overlap, and a door keeps its place over a window
+    // one above another is fine; side by side they must not overlap, and a door keeps its place over a window (a `first` set over any)
     const kept: Placed[] = [];
-    for (const h of [...here].sort((x, y) => Number(x.o.kind !== 'door') - Number(y.o.kind !== 'door') || x.shape[0][0] - y.shape[0][0])) {
+    for (const h of [...here].sort((x, y) => Number(!x.o.first) - Number(!y.o.first) || Number(x.o.kind !== 'door') - Number(y.o.kind !== 'door') || x.shape[0][0] - y.shape[0][0])) {
       const [x0, z0] = h.shape[0], x1 = h.shape[1][0], top = Math.max(...h.shape.map((p) => p[1]));
       if (kept.some((q) => { const qx0 = q.shape[0][0], qx1 = q.shape[1][0], qz0 = q.shape[0][1], qz1 = Math.max(...q.shape.map((p) => p[1])); return x0 < qx1 + 0.05 && x1 > qx0 - 0.05 && z0 < qz1 + 0.05 && top > qz0 - 0.05; })) { lost?.push({ o: h.o, why: 'overlap' }); continue; }
       kept.push(h);

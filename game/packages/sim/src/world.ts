@@ -266,8 +266,8 @@ export interface Zones {
   scale: Float64Array;
   flags: Uint8Array; mod: Uint8Array; look: Uint8Array;
 }
-/** Payload flags. */
-export const PF = { heal: 1, scald: 2, freeze: 4, pin: 16, coated: 32, arc: 64, land: 128 } as const;
+/** Payload flags. `arm`: a conjured weapon's payload, whose damage grows by ARMS.deepRune and wideShare. */
+export const PF = { heal: 1, scald: 2, freeze: 4, arm: 8, pin: 16, coated: 32, arc: 64, land: 128 } as const;
 export const MOD_ID = { none: 0, push: 1, shatter: 2, chain: 3, burst: 4 } as const;
 export const ZONE = { none: 0, blast: 1, geyser: 2, spring: 3, steam: 4, spark: 5, rain: 6, frost: 7, caltrops: 8, hail: 9 } as const;
 
@@ -571,6 +571,14 @@ export interface Party {
   sigilFull: Uint8Array;
 }
 
+/** Walk B's ambush (ambush.ts): its progress, and which bodies are its own. */
+export interface Ambush {
+  /** ambush.ts AS: the phase, and the tick of the soldier's thanks. */
+  state: Int32Array;
+  /** Per body: ambush.ts ATAG. */
+  tag: Uint8Array;
+}
+
 /**
  * The infirmary (infirmary.ts): its progress, and which vine group each body (a knot) is in. Only an infirmary world has one.
  */
@@ -649,6 +657,8 @@ export interface World {
   yard: Yard | null;
   /** The infirmary only (infirmary.ts). */
   inf: Infirmary | null;
+  /** Walk B's ambush (ambush.ts): the opening's one world only. */
+  ambush: Ambush | null;
   /** The practice drum's state (drum.ts). Only a drum world has one. */
   drum: Drum | null;
   /** The sergeant's bout (bout.ts), in a drum world. */
@@ -834,7 +844,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, drum: null, bout: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, drum: null, bout: null, party: mode.campaign ? newParty(opts.party) : null,
     events: [],
   };
   mode.state?.(w, opts);

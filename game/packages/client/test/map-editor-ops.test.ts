@@ -73,6 +73,18 @@ describe('map editor ops', () => {
     expect(() => applyOps(base(), [{ op: 'add', kind: 'building', building: '../x', at: [2, 1] }])).toThrow(OpError);
   });
 
+  it('places a portal, and refuses one without a design', () => {
+    const { minted } = applyOps(base(), [{ op: 'add', kind: 'portal', design: 'sun', at: [1, 1] }]);
+    expect(minted).toContain('portal-1');
+    expect(() => applyOps(base(), [{ op: 'add', kind: 'portal', at: [1, 1] }])).toThrow(OpError);
+  });
+  it('places a roundel, moves it, and refuses one without a design', () => {
+    const { scene, minted } = applyOps(base(), [{ op: 'add', kind: 'roundel', design: 'compass', at: [1, 1] }, { op: 'insert_rows', at: 0, n: 1 }]);
+    expect(minted).toContain('roundel-1');
+    expect(scene.objects.find((o) => o.id === 'roundel-1')).toMatchObject({ design: 'compass', at: [1, 2] });
+    expect(() => applyOps(base(), [{ op: 'add', kind: 'roundel', at: [1, 1] }])).toThrow(OpError);
+  });
+
   it("places, moves, renames and tags markers (the sim's starts and exits), and refuses a bad marker id", () => {
     const r = applyOps(base(), [
       { op: 'add', kind: 'marker', id: 'start-0', at: [1.2, 1.6], name: 'seat 0' },

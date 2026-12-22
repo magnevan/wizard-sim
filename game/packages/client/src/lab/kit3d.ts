@@ -14,7 +14,7 @@ import { buildKit, groundPlane, KIT_OPTS, loadKitArt, setKitPieces, setupStage, 
 
 const q = new URLSearchParams(location.search);
 const layouts = import.meta.glob<KitData>('../world/kit-*.json', { eager: true, import: 'default' });
-const data = layouts[`./kit-${q.get('layout') ?? 'patch-a'}.json`];
+const data = layouts[`../world/kit-${q.get('layout') ?? 'patch-a'}.json`];
 const modelUrls = import.meta.glob<string>('../../../../content/assets/models/wizard.glb', { eager: true, query: '?url', import: 'default' });
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });

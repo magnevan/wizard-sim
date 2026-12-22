@@ -493,7 +493,7 @@ export function tickStructures(w: World): void {
       const along = rx * v.dx[k] + ry * v.dy[k], side = -rx * v.dy[k] + ry * v.dx[k];
       if (Math.abs(along) > 0.5 + b.r[i] || Math.abs(side) > v.half[k] + b.r[i]) continue;
       v.hit[k * MAX_BODIES + i] = 1;
-      const p = stored(v.els, k, life ? PF.heal : 0, water ? 1 : 0, earth ? EL.earth : water ? EL.water : EL.shield);
+      const p = stored(v.els, k, PF.arm | (life ? PF.heal : 0), water ? 1 : 0, earth ? EL.earth : water ? EL.water : EL.shield);
       setHitKind(HIT_KIND.wave);
       hit(w, i, p, hitOpts(p, v.owner[k], v.scale[k], v.dx[k], v.dy[k]));
       if (onlyShield || water) addKnock(w, i, v.dx[k], v.dy[k], onlyShield ? STRUCT.shove : 4);

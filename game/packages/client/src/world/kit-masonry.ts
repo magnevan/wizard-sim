@@ -202,7 +202,7 @@ function portalBay(v: Volume, doc: Building, walls: number[], drop: number, at: 
   }
   if (!best) return null;
   const { k } = best.at;
-  return { at: best.at, opening: { id: 'portal', name: 'portal door', kind: 'door', walls: [best.wall], count: 1, shift: best.shift, width: PORTAL.door * k, height: PORTAL.doorH * k, sill: MASON.footing, head: 'round', depth: MASON.leaf, frame: 0.06, mullions: 0 } };
+  return { at: best.at, opening: { id: 'portal', name: 'portal door', kind: 'door', first: true, walls: [best.wall], count: 1, shift: best.shift, width: PORTAL.door * k, height: PORTAL.doorH * k, sill: MASON.footing, head: 'round', depth: MASON.leaf, frame: 0.06, mullions: 0 } };
 }
 
 /**
@@ -285,7 +285,7 @@ export function climbSpots(front: Pt[], closed: boolean, drop: number, holes: Pt
  * stops at the step, not at the leaf. `front`: the face line (m); `holes`: points (m, plan) of the doorways' parts.
  */
 export function doorsteps(front: Pt[], closed: boolean, holes: Pt[], D = 0.5): Face[] {
-  const out: Face[] = [], n = closed ? front.length : front.length - 1, H = 0.12;
+  const out: Face[] = [], n = closed ? front.length : front.length - 1, H = 0.12, B = 0.05 - MASON.leaf;   // (its top runs back into the reveal, to the door's frame)
   for (let i = 0; i < n; i++) {
     const a = front[i], b = front[(i + 1) % front.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (len < 1) continue;
@@ -297,7 +297,7 @@ export function doorsteps(front: Pt[], closed: boolean, holes: Pt[], D = 0.5): F
     for (const [t0, t1] of spans) {
       const ta = Math.max(0, t0 - 0.1), tb = Math.min(len, t1 + 0.1), P = (t: number, s: number, z: number): V3 => [a[0] + d[0] * t + o[0] * s, a[1] + d[1] * t + o[1] * s, z];
       out.push(
-        { pts: [P(ta, 0, H), P(ta, D, H), P(tb, D, H), P(tb, 0, H)], out: [0, 0, 1] },
+        { pts: [P(ta, B, H), P(ta, D, H), P(tb, D, H), P(tb, B, H)], out: [0, 0, 1] },
         { pts: [P(ta, D, -0.05), P(tb, D, -0.05), P(tb, D, H), P(ta, D, H)], out: [o[0], o[1], 0] },
         { pts: [P(ta, 0, -0.05), P(ta, D, -0.05), P(ta, D, H), P(ta, 0, H)], out: [-d[0], -d[1], 0] },
         { pts: [P(tb, D, -0.05), P(tb, 0, -0.05), P(tb, 0, H), P(tb, D, H)], out: [d[0], d[1], 0] },

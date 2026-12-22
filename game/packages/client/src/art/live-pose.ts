@@ -233,6 +233,26 @@ const GRIP_IN = 0.12, GRIP_OUT = 0.35;
 const BLOCK_IN = 0.12, GUARD_HOLD = 0.75, GUARD_RATE = 2.5;
 const smooth01 = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
 
+/**
+ * A knockdown, for any length the sim gives it (b.down): thrown onto the back over FALL.land s (`path`, [s, death clip s]),
+ * lying there, then up on the `rise` clip (flat, a hand, a knee, standing). The body reaches its knee (`knee`, clip s) as
+ * the sim lets it act again and finishes standing over `tail` s after, into its legs if it walks, so the short knockdowns
+ * (0.6 s) still show a whole get-up without holding the player any longer. `before` is the longest it takes to the knee.
+ * Under `stumble` s in all there is no time to fall: the body drops to its knee and comes back up.
+ * why: code/2026-12-22-knockdown-get-up
+ */
+const FALL = { land: 0.3, path: [[0, 0.2], [0.3, 1.0], [0.75, 1.75]], stumble: 0.4 } as const;
+const RISE = { from: 0.1, knee: 0.8, up: 1.35, before: 0.55, tail: 0.35, revive: 0.7, hl: 0.06 } as const;
+/** How much of the clip's throw above standing a knocked-down body keeps (LivePose.knock): the brute is heavy. */
+const THROW = { brute: 0.15, other: 0.4 };
+/** Seconds before it can act again that a body knocked down for `total` s starts getting up. */
+export const riseLead = (total: number): number => (total < FALL.stumble ? total : Math.min(RISE.before, total - FALL.land));
+/** How far into its death clip a body lying from a knockdown already is (0 when it isn't): killed there, it stays down. */
+export const lyingAt = (slug: string, s: RigState): number =>
+  (s.fell === s.fell && liveMeta(slug)?.clips.rise && s.toUp > riseLead(s.fell + s.toUp) ? pathTime(FALL.path, s.fell) : 0);
+/** Seconds a get-up runs on after the body can act again (RigState.fell ends with it). */
+export const riseTail = (revived: boolean): number => (revived ? RISE.revive : RISE.tail);
+
 /** Each conjured weapon's carrier, by element. Life uses the bare hands. */
 export const WEAPON_PROP: Record<string, string> ={ sigil: 'sword', fire: 'sword', earth: 'earthmaul', arcane: 'focus', ice: 'icebow', cold: 'frostspear', lightning: 'whip', water: 'trident' };
 /**
@@ -266,6 +286,8 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
     const k = over / BLEND;
     return { move, t: last, face, flash, ...extra, move2: s.spd > 0 ? legs : 'walk', t2: s.spd > 0 ? step(legs) : 0, w2: k * k * (3 - 2 * k) };
   };
+  const knocked = knockPose();
+  if (knocked) return knocked;
   if (s.dead > 0) return { move: 'death', t: dur('death') * Math.min(1, s.dead), face, flash, ...(s.kind === 'wizard' ? { props: wizardProps(s) } : {}) };
   // the wizard's changes of move blend from the pose on screen (model-pose blendPose); `settle` (a moveset's ready pose let go) eases slower
   let settle = 0, lift: number | undefined;
@@ -273,6 +295,28 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
     const p = wizardPose();
     // a two-handed weapon (the bow, the maul) carries the guard on its back
     return { ...p, drawBow: s.charge || bowFlex(p), infuse: s.infuse, hl: settle || BLEND_HL, ...(lift !== undefined && p.aim === undefined ? { aim: lift } : {}), ...(s.guard && twoHanded(s.weapon) ? { sling: 1 } : {}) };
+  }
+  /** Down from a knock, or getting up from one (FALL, RISE); null once it is up, or it acts before it is. */
+  function knockPose(): LivePose | null {
+    if (s.fell !== s.fell || !meta.clips.rise || !meta.clips.death) return null;
+    const wiz = s.kind === 'wizard', gear: Partial<LivePose> = wiz ? { props: wizardProps(s), seat: X.TEAMS[s.pal % X.TEAMS.length], grip: 1 } : {};
+    // out of health: thrown down the same way, but the staff drops and the body lies until it is raised
+    if (s.toUp === Infinity) return { move: 'death', t: pathTime(FALL.path, s.fell) + Math.min(0.6, Math.max(0, s.fell - 0.75)), face: turned(s.fell / 0.1), flash, ...gear };
+    const total = s.fell + s.toUp, lead = s.revived ? 0 : riseLead(total), short = !s.revived && total < FALL.stumble;
+    if (s.toUp > lead) return { move: 'death', t: pathTime(FALL.path, s.fell), knock: s.kind === 'brute' ? THROW.brute : THROW.other, hl: RISE.hl, face: turned(s.fell / 0.1), flash, ...gear };
+    const tail = riseTail(!!s.revived), after = Math.max(0, -s.toUp);
+    // a blow, a cast or a block takes over as soon as the sim allows it (an enemy's hitT runs on after its last blow: only a newer one)
+    if (s.toUp <= 0 && (wiz ? s.tb > 0 || s.cast > 0 || s.block > 0 || s.charge > 0 || (s.shot > 0 && s.shotT < after) : s.hitT < after || s.hold > 0)) return null;
+    const start = short ? RISE.knee - 0.15 : RISE.from, knee = s.revived ? start : RISE.knee;
+    const t = s.toUp > 0 ? start + (knee - start) * (1 - s.toUp / lead) : knee + (RISE.up - knee) * (after / tail);
+    const over = smooth01(s.revived ? (after / tail - 0.5) * 2 : after / tail);
+    return { move: 'rise', t, move2: s.spd > 0 ? legs : 'walk', t2: s.spd > 0 ? step(legs) : 0, w2: over, hl: RISE.hl, flash, ...gear, grip: 1 - over,
+      face: short ? face : turned(1 - (lead - s.toUp) / (lead + tail)) };
+  }
+  /** The facing between the body's own (k 0) and the one it fell with (k 1), the short way round. */
+  function turned(k: number): number {
+    const d = s.fallFace - face;
+    return face + Math.atan2(Math.sin(d), Math.cos(d)) * smooth01(k);
   }
   function wizardPose(): LivePose {
     const seat = X.TEAMS[s.pal % X.TEAMS.length], c = meta.casts?.cast, props = wizardProps(s);
@@ -380,10 +424,10 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
     if (s.spd > 0) return { move: legs, t: step(legs), face, flash, seat, props };
     return { move: 'walk', t: 0, face, flash, seat, props, ...turnSteps };
   }
-  // a model with a flinch blends between its moves (model-pose blendPose), so the flinch neither pops in over a swing
+  // a model with a flinch or a get-up blends between its moves (model-pose blendPose), so the flinch neither pops in over a swing
   // nor snaps back out of it
   const body = bodyPose();
-  return meta.clips.hurt ? { ...body, hl: HURT.hl } : body;
+  return meta.clips.hurt || meta.clips.rise ? { ...body, hl: HURT.hl } : body;
   function bodyPose(): LivePose {
     // a flinch: on a model that has one, from a full hit taken after its own blow's contact (bodies-track starts none in
     // a wind-up, and a new wind-up takes over from it); the legs keep walking under it

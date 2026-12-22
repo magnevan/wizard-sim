@@ -56,8 +56,9 @@ export function portalFaces(at: PortalAt, design: string): { stone: Face[]; art:
     if (!look) stone.push(f);
     else { const [u0, v0, u1, v1] = look.field; art.push({ ...f, uv: field.map((p): P2 => [u0 + ((u1 - u0) * p[0]) / R, v0 + ((v1 - v0) * (p[1] - zs)) / R]) }); }
   }
-  // the moulding round the door, from the wall's own reveal to a little proud of the slab
-  band(arch(r, zd, FOOT), arch(r + 0.2, zd, FOOT), 0, S + 0.09, 0.03);
+  // the moulding round the door, from just inside the wall's own reveal (a lip over its edge, whose curve is coarser) to
+  // a little proud of the slab
+  band(arch(r - 0.03, zd, FOOT), arch(r + 0.2, zd, FOOT), -0.03, S + 0.09, 0.03);
   // the pilasters, each on a base and under a capital, and the great arch springing from the capitals
   for (const sg of [-1, 1]) {
     const b = (a0: number, a1: number, z0: number, z1: number, s: number, fall = 0, under = false) => block(Math.min(sg * a0, sg * a1), Math.max(sg * a0, sg * a1), z0, z1, s, fall, under);

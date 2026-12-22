@@ -389,7 +389,7 @@ export function composeBlocked(rand: Rand = Math.random): Plan {
   return k?.length ? kitPlan('kit:blocked', k, rand) : one('blocked', pick(['shield-hit-2', 'shield-hit-3'], rand), 0.5, 1.1);
 }
 
-export const UI_SOUNDS = ['move', 'select', 'open', 'close', 'adjust', 'error'] as const;
+export const UI_SOUNDS = ['move', 'select', 'open', 'close', 'adjust', 'error', 'rebind-pick', 'rebind-hover', 'rebind-swap', 'rebind-reset'] as const;
 export type UiSound = typeof UI_SOUNDS[number];
 
 export function composeUi(kind: UiSound): Plan {
@@ -400,6 +400,10 @@ export function composeUi(kind: UiSound): Plan {
     case 'close': return one('ui:close', 'ui-close', 0.45);
     case 'adjust': return one('ui:adjust', 'ui-tick', 0.6);
     case 'error': return one('ui:error', 'ui-error', 0.42);
+    case 'rebind-pick': return one('ui:rebind-pick', 'd-ui-pickup', 0.6);
+    case 'rebind-hover': return one('ui:rebind-hover', 'd-ui-hover', 0.5);
+    case 'rebind-swap': return one('ui:rebind-swap', 'd-ui-swap', 0.6);
+    case 'rebind-reset': return one('ui:rebind-reset', 'd-ui-reset', 0.6);
   }
 }
 
@@ -410,6 +414,20 @@ export function composeQueue(el: ElementName, n: number): Plan {
   return { name: `queue:${el}`, wet: 0, layers: [{ clip: 'y-blip', gain: 0.34, rate: ELEMENTS[el].blip * Math.pow(1.06, Math.max(0, n - 1)), at: 0, attack: 0.002, hold: 0, release: 0.03 }] };
 }
 export const composeDry = (): Plan => one('dry', 'y-dry', 0.5);
+
+/**
+ * Spell rules D's cues (rules-d: Bindings and Concentration), each one clip. A Binding coming back; a Sigil cast with no
+ * free Binding; a Shield cast under the reserve; the low-Concentration hum a caster holding fields hears (a loop, its gain set
+ * by how strained they are); an Arcane dispel; a coat running out; a charged wall bursting; a puddle boiling.
+ */
+export const composeBindingBack = (): Plan => one('bind:back', 'd-binding-ready', 0.5, 1, 0.05);
+export const composeSigilBlocked = (): Plan => one('cast:sigil-blocked', 'd-sigil-blocked', 0.7);
+export const composeShieldBlocked = (): Plan => one('cast:shield-blocked', 'd-shield-blocked', 0.5);
+export const composeConcLow = (): Plan => ({ name: 'conc:low', wet: 0, layers: [{ clip: 'd-concentration-low', gain: 0.5, rate: 1, at: 0, attack: 0.4, hold: 0, release: 0.5, loop: true }] });
+export const composeDispel = (): Plan => one('cast:dispel', 'd-dispel-unravel', 0.7, 1, 0.1);
+export const composeCoatSpent = (): Plan => one('field:coat-spent', 'd-coat-fizzle', 0.7);
+export const composeChargeBurst = (): Plan => many('wall:charge-burst', 0.1, ['d-charged-burst', 0.8], ['y-sub', 0.35]);
+export const composeBoil = (): Plan => one('zone:boil', 'd-steam-hiss', 1, 1, 0.05);
 
 /** The director reads a text event's banner into one of these. */
 export const composeStinger = (kind: 'wave' | 'clear' | 'lose'): Plan => one(`stinger:${kind}`, `y-${kind}`, 0.5, 1, 0.1);

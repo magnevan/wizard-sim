@@ -27,7 +27,8 @@ export class RebindScreen {
   /** Which runes the player has; the rest are dimmed and empty, as on the HUD. */
   private has: (el: Element) => boolean = () => true;
 
-  constructor() {
+  /** @param sound the stone-cap sounds: picking a cap up, hovering a key to swap with, dropping, and Reset to default */
+  constructor(private readonly sound: (kind: 'rebind-pick' | 'rebind-hover' | 'rebind-swap' | 'rebind-reset') => void = () => {}) {
     ensureHudStyle();
     const r = this.root;
     r.style.display = 'none';
@@ -35,7 +36,7 @@ export class RebindScreen {
     const frame = img('frame', 'ph-frame');
     const done = mk('button', '', 'Done');
     done.addEventListener('click', () => this.close());
-    this.reset.addEventListener('click', () => { runeKeys.reset(); this.refresh(); });
+    this.reset.addEventListener('click', () => { runeKeys.reset(); this.refresh(); this.sound('rebind-reset'); });
     this.stage.append(
       mk('div', 'pause', 'PAUSED'), mk('h1', '', 'Rebind Runes'), frame, this.msg,
       mk('div', 'btns', this.reset, done),
@@ -123,6 +124,7 @@ export class RebindScreen {
     clone.root.style.width = '76px'; clone.root.style.height = '72px';
     this.root.append(clone.root);
     this.drag = { from: letter, clone, target: null, id: e.pointerId };
+    this.sound('rebind-pick');
     this.caps.get(letter)!.root.classList.add('from');
     this.root.setPointerCapture(e.pointerId);
     this.place(e);
@@ -149,6 +151,7 @@ export class RebindScreen {
     if (over === d.target) return;
     if (d.target) { const c = this.caps.get(d.target)!; c.root.classList.remove('target'); this.show(c, runeKeys.elementAt(d.target) as Element, d.target); }
     d.target = over;
+    if (over) this.sound('rebind-hover');
     // the letters show the swap too: the dragged rune answers the key it's over, the slid one the dragged rune's key
     d.clone.set(runeKeys.elementAt(d.from) as Element, over ?? d.from);
     if (over) {
@@ -167,7 +170,7 @@ export class RebindScreen {
     if (!d || e.pointerId !== d.id) return;
     const to = d.target, from = d.from;
     this.endDrag();
-    if (to) { runeKeys.swap(from, to); this.refresh(); }
+    if (to) { runeKeys.swap(from, to); this.refresh(); this.sound('rebind-swap'); }
   }
 
   private endDrag(): void {

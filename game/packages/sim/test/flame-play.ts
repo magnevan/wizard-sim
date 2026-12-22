@@ -1,10 +1,10 @@
 // Scripted play of the flame room (flame.ts) for its tests: real inputs, plus placing a wizard where a player would stand.
-import { AIM_UNIT, ARCH, BTN, EL, FLAME, FS, FW, KIND, MAX_SEATS, NO_INPUT, W_LEN, createWorld, heapSpan, quantize, stamping, step, type PlayerInput, type World } from '../src';
+import { AIM_UNIT, BTN, CART, EL, FLAME, FLAME_PHASE, FS, FTAG, FW, KIND, MAX_SEATS, N_EL, NO_INPUT, T, WALL, createWorld, glassStopped, inTheOpen, quantize, shelter, stamping, step, warnTicks, wellClear, type PlayerInput, type World } from '../src';
 
 export const flame = (players = 1, seed = 7): World => createWorld(seed, players, { room: 'flame' });
 export const phase = (w: World): number => w.flame!.state[FS.phase];
-export const burned = (w: World, k: number): number => w.flame!.wedge[k * W_LEN + FW.burned];
-export const lit = (w: World, k: number): boolean => !!w.flame!.wedge[k * W_LEN + FW.lit];
+export const burned = (w: World): number => w.flame!.wedge[FW.burned];
+export const lit = (w: World): boolean => !!w.flame!.wedge[FW.lit];
 export const inputs = (by: Record<number, Partial<PlayerInput>>): PlayerInput[] => [0, 1, 2, 3].map((s) => (by[s] ? { ...NO_INPUT, ...by[s] } : NO_INPUT));
 
 export const put = (w: World, i: number, x: number, y: number): void => {
@@ -16,66 +16,73 @@ export const aimAt = (w: World, i: number, x: number, y: number): Partial<Player
   return { aimX: q.aimX, aimY: q.aimY };
 };
 
-/** The nearest enemy of seat i's within `r` that isn't the heap or (unless `all`) an archer: [x, y, distance]. */
-export function foe(w: World, i: number, r: number, arch?: number): [number, number, number] | undefined {
+/** The nearest goblin of seat i's within `r` that isn't the cart or an archer: [x, y, distance]. */
+export function foe(w: World, i: number, r: number): [number, number, number] | undefined {
   const b = w.bodies, f = w.flame!;
   let best: [number, number, number] | undefined;
   for (let t = MAX_SEATS; t < b.kind.length; t++) {
-    if (b.kind[t] !== KIND.enemy || f.tag[t] === 1 || (arch !== undefined && b.arch[t] !== arch)) continue;
+    if (b.kind[t] !== KIND.enemy || f.tag[t] === FTAG.heap || f.tag[t] === FTAG.archer) continue;
     const d = Math.hypot(b.x[t] - b.x[i], b.y[t] - b.y[i]);
     if (d < r && (!best || d < best[2])) best = [b.x[t], b.y[t], d];
   }
   return best;
 }
 
-/** The solo script's memory: what it is in the middle of casting. */
-export interface Hands { t: number; cast?: 'light' | 'nova' | 'pane' | 'heal'; }
+type Cast = 'light' | 'nova' | 'pane' | 'fence' | 'heal';
+/** A script's memory: what it is in the middle of casting. */
+export interface Hands { t: number; cast?: Cast }
+/** How a script crosses: plants a pane at each shout, or just walks; and whether it shields the fire. */
+export interface Plan { cross?: 'pane' | 'walk'; fence?: boolean }
 
-/**
- * One tick of a plain player: stands `back` u south of the live heap, lights it with Fire when it is out, throws a Fire
- * nova when goblins are close, heals itself when hurt, and at the second heap
- * the first wizard keeps a pane up beyond it.
- */
-export function botInput(w: World, i: number, h: Hands, o: { pane?: boolean } = {}): Partial<PlayerInput> {
-  const b = w.bodies, s = w.seats, k = Math.min(1, phase(w));
-  if (b.downed[i] || phase(w) >= 2) { h.cast = undefined; return {}; }
-  const [x0, x1] = heapSpan(k), hx = (x0 + x1) / 2 + (i - 1.5) * 1.6, hy = FLAME.lineY + 3.2;
-  const near = foe(w, i, 4.2);
-  let on: number | undefined;
-  for (let t = MAX_SEATS; t < b.kind.length; t++) if (b.kind[t] === KIND.enemy && stamping(w, t)) on = t;
-  let paneUp = false;
-  for (let n = 0; n < w.walls.type.length; n++) if (w.walls.type[n] && w.walls.owner[n] === i) paneUp = true;
-  // with a pane on the second heap: the first wizard holds its west end, the others the open east one
-  const shields = o.pane !== false && k === 1 && i === 0;
-  const post = o.pane !== false && k === 1 ? (x0 + x1) / 2 + (i === 0 ? -1.5 : 2 + (i - 1) * 0.6) : hx;
-  // go to whoever is stamping, else to the post
-  const gx = on === undefined ? post : b.x[on], gy = on === undefined ? hy : b.y[on] + 1.8;
-  // round the two stumps, which stand on the straight way west
-  const far = k === 1 && b.x[i] > -15;
-  const dx = (far ? -18 : gx) - b.x[i], dy = (far ? 6.6 : gy) - b.y[i], d = Math.hypot(dx, dy);
-  const move = d > 0.6 ? { moveX: Math.round((dx / d) * 127), moveY: Math.round((dy / d) * 127) } : {};
-  const fire = s.runes[i * 11 + EL.fire - 1], life = s.runes[i * 11 + EL.life - 1];
+const CASTS: Record<Cast, [number, number, number]> = {
+  light: [EL.fire, BTN.force, 50], nova: [EL.fire, BTN.weapon, 14], pane: [EL.shield, BTN.area, 8], fence: [EL.shield, BTN.area, 14], heal: [EL.life, BTN.self, 14],
+};
+/** Seat i has a pane standing at the cart (one left on the open stretch is no help there). */
+const paneUp = (w: World, i: number): boolean => w.walls.owner.some((o, k) => o === i && w.walls.type[k] === WALL.barrier && w.walls.x1[k] < CART[1] + 1);
 
-  if (!h.cast) {
-    h.t = 0;
-    if (b.hp[i] < b.maxHp[i] * 0.5 && life >= 1) h.cast = 'heal';
-    else if (shields && !paneUp && d < 1.5 && s.conc[i] > 30 && (!near || near[2] > 1.6)) h.cast = 'pane';
-    else if (near && near[2] < 2.6 && fire >= 1) h.cast = 'nova';
-    else if (d < 1.5 && !lit(w, k) && fire >= 1) h.cast = 'light';
-    else return { ...move, ...aimAt(w, i, hx, FLAME.lineY) };
+/** One tick of a plain player, through the whole room. */
+export function botInput(w: World, i: number, h: Hands, o: Plan = {}): Partial<PlayerInput> {
+  const b = w.bodies, s = w.seats, at = phase(w), st = w.flame!.state;
+  if (b.downed[i] || at === FLAME_PHASE.done) { h.cast = undefined; return {}; }
+  const rune = (el: number) => s.runes[i * N_EL + el - 1], near = foe(w, i, 4.2), mid = (CART[0] + CART[1]) / 2;
+  const go = (x: number, y: number, slack = 0.6): Partial<PlayerInput> => {
+    const dx = x - b.x[i], dy = y - b.y[i], d = Math.hypot(dx, dy);
+    return d > slack ? { moveX: Math.round((dx / d) * 127), moveY: Math.round((dy / d) * 127) } : {};
+  };
+  if (h.cast) {
+    const t = h.t++, [el, button, hold] = CASTS[h.cast];
+    const aim = h.cast === 'pane' ? aimAt(w, i, b.x[i], b.y[i] - 2.5) : h.cast === 'fence' ? aimAt(w, i, mid - 0.5, FLAME.lineY - 1.8) : h.cast === 'nova' && near ? aimAt(w, i, near[0], near[1]) : aimAt(w, i, mid, FLAME.lineY);
+    if (t >= hold + (h.cast === 'pane' ? 10 : 30)) h.cast = undefined;
+    return t === 0 ? { press0: el, ...aim } : { ...(t > 1 && t < hold ? { buttons: button } : {}), ...aim };
   }
-  const t = h.t++, cast = h.cast;
-  const el = cast === 'heal' ? EL.life : cast === 'pane' ? EL.shield : EL.fire;
-  const button = cast === 'heal' ? BTN.self : cast === 'pane' ? BTN.area : cast === 'nova' ? BTN.weapon : BTN.force;
-  // a pane goes up beyond the heap
-  const at = cast === 'pane' ? aimAt(w, i, b.x[i], FLAME.lineY - 1.8) : cast === 'nova' && near ? aimAt(w, i, near[0], near[1]) : aimAt(w, i, (x0 + x1) / 2, FLAME.lineY);
-  const hold = cast === 'light' ? 50 : 14;
-  if (t >= hold + 30) h.cast = undefined;
-  if (t === 0) return { press0: el, ...at, ...move };
-  return { ...(t > 1 && t < hold ? { buttons: button } : {}), ...at, ...(cast === 'pane' ? {} : move) };
+  const start = (c: Cast): Partial<PlayerInput> => { h.cast = c; h.t = 0; return {}; };
+  const covered = shelter(w, b.x[i], b.y[i]) >= 0, open = glassStopped(w) && inTheOpen(w, i) && !st[FS.held];
+  if (b.hp[i] < b.maxHp[i] * 0.5 && rune(EL.life) >= 1 && (!open || covered)) return start('heal');
+  if (near && near[2] < 2.6 && rune(EL.fire) >= 1 && at === FLAME_PHASE.cart) return start('nova');
+  if (at === FLAME_PHASE.well) {
+    if (!wellClear(w)) return near ? { ...go(near[0], near[1], 1.2), ...aimAt(w, i, near[0], near[1]), ...(near[2] < 1.9 && w.clock[0] % 30 < 6 ? { buttons: BTN.force } : {}) } : go(FLAME.well[0], FLAME.well[1]);
+    const d = Math.hypot(b.x[i] - FLAME.well[0], b.y[i] - FLAME.well[1]);
+    return { ...go(FLAME.well[0], FLAME.well[1] + 1.5), ...(d < 2.4 && w.clock[0] % 20 < 3 ? { buttons: BTN.use } : {}) };
+  }
+  if (!glassStopped(w)) return go(FLAME.pylons[1] + 2, 4 + i * 0.7);
+  if (open) {
+    // somebody's glass is enough: only whoever has none over them plants
+    if ((o.cross ?? 'pane') === 'pane' && st[FS.volley] && st[FS.volley] - warnTicks(w) <= T(FLAME.rankSpan)) {
+      if (covered) return {};
+      if (st[FS.volley] > warnTicks(w) - T(1.1) - i * 3) return start('pane');
+    }
+    return go(FLAME.stretch[0] - 1, 3.4 + i * 0.7);
+  }
+  if (b.x[i] > CART[1] + 6) return go(CART[1] + 2, 3.4);
+  let on = -1;
+  for (let t = MAX_SEATS; t < b.kind.length; t++) if (stamping(w, t)) on = t;
+  const px = mid + (i === 0 ? -1.5 : 2 + (i - 1) * 0.6), d = Math.hypot(b.x[i] - px, b.y[i] - 3.2);
+  if (d < 1.5 && !lit(w) && rune(EL.fire) >= 1) return start('light');
+  if (o.fence !== false && i === 0 && lit(w) && d < 1.5 && !paneUp(w, 0) && s.conc[0] > 30) return start('fence');
+  return on < 0 ? go(px, 3.2) : { ...go(b.x[on], b.y[on] + 1.8), ...aimAt(w, i, b.x[on], b.y[on]) };
 }
 
-export function play(w: World, ticks: number, hands: Hands[], until?: (w: World) => boolean, o: { pane?: boolean } = {}): number {
+export function play(w: World, ticks: number, hands: Hands[], until?: (w: World) => boolean, o: Plan = {}): number {
   for (let t = 0; t < ticks; t++) {
     step(w, inputs(Object.fromEntries(hands.map((h, i) => [i, botInput(w, i, h, o)]))));
     if (until?.(w)) return t;

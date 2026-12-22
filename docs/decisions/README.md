@@ -21,6 +21,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-13 · [Spell text is written plainly, effect first, for the player](design/2026-12-13-plain-spell-text.md) · *proposed*
 - 2026-12-14 · [Every PR runs the two-page netcode check, and the deploy doesn't wait on it yet](design/2026-12-14-net-check-on-prs.md) · *proposed*
 - 2026-12-22 · [A weapon grows with depth, not width](design/2026-12-22-deep-weapons-beat-wide.md) · *proposed*
+- 2026-12-22 · [Conjuring a weapon while you hold one takes over its Binding at once](design/2026-12-22-weapon-swap-takes-its-binding.md) · *proposed*
 
 ## Design
 
@@ -61,6 +62,10 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Runes and economy
 
 - 2026-12-22 · [The opening starts with one Sigil, and the well gives one Life](design/2026-12-22-one-sigil-one-life.md)
+
+### Sigil, devices, the Double
+
+- 2026-12-22 · [Conjuring a weapon while you hold one takes over its Binding at once](design/2026-12-22-weapon-swap-takes-its-binding.md) · *proposed*
 
 ### Weapons and guards
 

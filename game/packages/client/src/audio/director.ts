@@ -15,13 +15,13 @@
  *   the last shown step saw, so a change made inside a replay is heard at the next shown step.
  */
 import {
-  AI, ARCH, DEVICE, EV, KIND, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_ZONES, N_EL, PHASE, QUEUE_MAX, SURF, ZONE, chargeTicks, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
+  AI, ARCH, DEVICE, EV, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_ZONES, N_EL, PHASE, QUEUE_MAX, SURF, T, TS, ZONE, chargeTicks, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
   silence, type SimEvent, type SpellSpec, type Terrain, type World,
 } from '@wizard-sim/sim';
 import {
   composeAuraLoop, composeBlink, composeOrbStrike, composeBlocked, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeFlight, composeFloorFire,
   composeFootstep, composeFrostFog, composeHeal, composeInfusion, composeMissileLand, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak,
-  composeSparkField, composeSpell, composeBench, composeLampWhine, composeWellBurst, composeWellOverload, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeStop, composeSustain, composeTelegraph, composeUi,
+  composeSparkField, composeSpell, composeBench, composeWellBurst, composeWellOverload, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeStop, composeSustain, composeTelegraph, composeUi,
   shapeOf, type ElementName, type EnemyKind, type Plan, type ShapeName, type SpellSound, type UiSound, type WeaponMove,
 } from './recipes';
 import { overload } from '../art/power-down';
@@ -310,7 +310,6 @@ export class SoundDirector {
         }
         // graduation's lanterns (sim teaching.ts), in sounds the game already has; the first graduate's is who -1
         if (e.ev === EV.benchChime) this.ask('stinger', x, y, () => composeBench(e.who + 1, r), 1, true, 'bench');
-        else if (e.ev === EV.benchDie) this.ask('stinger', x, y, composeLampWhine, 1, true);
         else if (e.ev === EV.benchBurst) this.ask('stinger', x, y, composeWellBurst, 0.7, true);
         // silent here: the well's coughs and the returning glass's panes and jam, and the sergeant's two horn calls (EV.wellCough, glassPane, glassJam, horn); see design/2026-12-22-glass-runs-west
         return;
@@ -471,6 +470,9 @@ export class SoundDirector {
     // the battery's well overloading: a drone that climbs as it nears bursting, centred on you wherever you are
     const o = overload(w);
     if (o > 0.05) { const stage = Math.min(3, Math.floor(o * 4)); add(`well:overload|${stage}`, { plan: () => composeWellOverload(stage), x: l.cx, y: l.cy, gain: 0.5 + 0.5 * o }); }
+    // graduation's lanterns failing: the same drone, climbing until they burst
+    const bench = w.teach?.state[TS.phase] === LESSON_PHASE.dying && w.teach.state[TS.t] < T(LESSON.burst) ? benchAt(w) : undefined;
+    if (bench) { const u = w.teach!.state[TS.t] / T(LESSON.burst), stage = Math.floor(u * 4); add(`well:overload|${stage}`, { plan: () => composeWellOverload(stage), x: bench.x, y: bench.y, gain: 0.5 + 0.5 * u }); }
     if (burns) add('burn|fire', { plan: composeBurning, x: burnX, y: burnY, gain: Math.min(1, 0.6 + burns * 0.08) });
     // burning floor: scanned a few times a second, it can't change faster than that matters
     const ff = this.floorFire;

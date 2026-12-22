@@ -10,7 +10,7 @@ topic: 3D view
 - The two waterfalls' foam puffs, spray and mist move in their shaders, so they were marked never to be culled (some 170,000 triangles).
 
 **Decision.**
-- `kit-water.ts` cuts each body's grid into tiles of 32 x 32 cells, each a mesh with its own index over the grid's shared points. The points, the shader and the material are the same, so the picture is too, with no seams. All of a body's tiles stand at its middle, so three sorts them among the see-through things as the one mesh was.
+- `kit-water.ts` cuts each body's grid into tiles of 32 x 32 cells, each a mesh with its own index over the grid's shared points. The points, the shader and the material are the same, so the picture is too, with no seams. three sorts see-through things by the centre of their bounding sphere, so every tile has the whole grid's centre (else a lamp's glow over water could be cut along a tile's edge), and is culled by its own box instead (`WaterTile`).
 - Triangles wholly past the shore, which the shader always drops, are left out.
 - A tile's bounds allow for the waves (`SWELL`, from the wave set's own heights). `kit-fall.ts` bounds its puffs, spray and mist by the box round everywhere the shader takes them. Change a shader's motion and its bounds change with it; `test/kit-fall.test.ts` holds the falls' to a copy of the motion.
 - Each of these is drawn once wherever it is, in the first frames behind the loading screen, and culled from then on (`seen-once.ts`). Some shaders are only finished when drawn ([the warm-up stall](2026-12-20-warm-stall.md)), and the sea's points are uploaded then: left to first sight, that would stop the game on the way to the water.

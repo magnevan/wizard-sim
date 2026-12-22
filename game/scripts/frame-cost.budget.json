@@ -1062,7 +1062,7 @@
     },
     {
       "date": "2026-12-22",
-      "why": "the sea is cut into tiles so those out of view are skipped: up to about 50 more water nodes for some 310,000 fewer triangles a frame (code/2026-12-22-water-in-tiles)",
+      "why": "the sea is cut into tiles so those out of view are skipped: up to about 50 more water nodes for some 310,000 fewer triangles a frame (code/2026-12-22-water-in-tiles); sigil.orbit is a counter main already had, with no budget yet",
       "raised": [
         "district/start court work.sigil.orbit: new, 10 (count 0)",
         "district/start court byCategory.water.walked: 50 -> 90 (count 68)",

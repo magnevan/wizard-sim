@@ -184,12 +184,22 @@ export function waterTiles(grid: THREE.PlaneGeometry, far: (k: number) => number
     const g = new THREE.BufferGeometry();
     for (const n of Object.keys(grid.attributes)) g.setAttribute(n, grid.attributes[n]);
     g.setIndex(index);
-    // set here, as three would measure the whole grid's points and leave out the waves
+    // set here, as three would measure the whole grid's points and leave out the waves. The box is what the view is tested
+    // against (WaterTile); three sorts see-through things by their sphere's centre, so every tile has the whole grid's
     g.boundingBox = box.clone(); g.boundingBox.min.y -= SWELL; g.boundingBox.max.y += SWELL;
-    g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
+    const b = g.boundingBox, far0 = v.set(Math.max(-b.min.x, b.max.x), Math.max(-b.min.y, b.max.y), Math.max(-b.min.z, b.max.z)).length();
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), far0);
     out.push(g);
   }
   return out;
+}
+
+const tileBox = new THREE.Box3();
+/** A tile of water: culled by its own box, as its sphere is the whole body's (waterTiles). */
+class WaterTile extends THREE.Mesh {
+  override intersectsFrustum(frustum: THREE.Frustum): boolean {
+    return frustum.intersectsBox(tileBox.copy(this.geometry.boundingBox!).applyMatrix4(this.matrixWorld));
+  }
 }
 
 /** A shore field read at a point (0..1 over its box) as the GPU does, linear filtered: the distance to the shore, u. */
@@ -357,9 +367,8 @@ vec2 wWind() { return wStream > 0.5 ? wDir : vec2(0.82, 0.57); }`;
   mat.customProgramCacheKey = () => 'water-toon-6';
   const pos = geo.attributes.position, sw = (f.W - 1) * 0.5, sh = (f.H - 1) * 0.5;
   const tiles = waterTiles(geo, (k) => shoreAt(f, (pos.getX(k) + bw / 2) / sw, (pos.getZ(k) + bh / 2) / sh));
-  // the tiles all stand at the body's middle, so three sorts them among the see-through things as one
   const body = new THREE.Group();
   body.position.set(box.x0 + bw / 2, y, box.y0 + bh / 2);
-  for (const g of tiles) { const m = new THREE.Mesh(g, mat); m.receiveShadow = true; cullOnceDrawn(m); body.add(m); }
+  for (const g of tiles) { const m = new WaterTile(g, mat); m.receiveShadow = true; cullOnceDrawn(m); body.add(m); }
   return body;
 }

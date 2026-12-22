@@ -9,12 +9,12 @@ describe('a fall\'s bounds', () => {
   const by = (name: string) => im.find((m) => m.geometry.attributes[name])!;
   /** How many of a mesh's copies leave its bounds, by the point and reach `at` gives a copy at the share k of its loop. */
   const strays = (m: THREE.InstancedMesh, at: (i: number, k: number, p: THREE.Vector3, r: number) => [THREE.Vector3, number]) => {
-    const M = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+    const M = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), room = new THREE.Box3();
     let n = 0;
     for (let i = 0; i < m.count; i++) for (let k = 0; k <= 1; k += 0.05) {
       m.getMatrixAt(i, M); M.decompose(p, q, s);
       const [c, r] = at(i, k, p.clone(), s.x);
-      if (m.boundingSphere!.distanceToPoint(c) > -r + 1e-4) n++;
+      if (!room.copy(m.boundingBox!).expandByScalar(1e-4 - r).containsPoint(c)) n++;
     }
     return n;
   };

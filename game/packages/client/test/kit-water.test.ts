@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { flowOf, MAX_D, shoreField, SWELL, waterMesh, waterTiles } from '../src/world/kit-water';
+import { flowOf, MAX_D, shoreAt, shoreField, SWELL, waterMesh, waterTiles } from '../src/world/kit-water';
 
 const decode = (v: number) => (v / 255 - 0.5) * 2 * MAX_D;
 
@@ -69,13 +69,28 @@ describe('water in tiles', () => {
     expect(out).toBe(0);
   });
 
+  it('sorts every tile of a body as the one grid was: by the grid\'s middle', () => {
+    const grid = new THREE.PlaneGeometry(100, 70, 100, 70).rotateX(-Math.PI / 2) as THREE.PlaneGeometry;
+    grid.computeBoundingSphere();
+    const off = waterTiles(grid, () => 1).map((t) => t.boundingSphere!.center.distanceTo(grid.boundingSphere!.center));
+    expect(Math.max(...off)).toBeLessThan(1e-6);
+  });
+
+  it('reads the shore field as the GPU does: texel middles, blended between, clamped at the edge', () => {
+    const f = { data: new Uint8Array([0, 0, 255, 0, 255, 0, 255, 0]), W: 2, H: 2 };
+    expect(shoreAt(f, 0.25, 0.25)).toBeCloseTo(-MAX_D, 5);
+    expect(shoreAt(f, 0, 0)).toBeCloseTo(-MAX_D, 5);
+    expect(shoreAt(f, 0.5, 0.25)).toBeCloseTo(0, 5);
+    expect(shoreAt(f, 0.75, 0.75)).toBeCloseTo(MAX_D, 5);
+  });
+
   it('draws a small part of a sea as wide as the map', () => {
     const sea = waterMesh([[[0, 0], [700, 0], [700, 460], [0, 460]]], 0, [746, 466], { value: 0 });
     const cam = new THREE.PerspectiveCamera(30, 1.6, 1, 300); cam.position.set(350, 60, 290); cam.lookAt(350, 0, 230);
     sea.updateMatrixWorld(true); cam.updateMatrixWorld(true);
     const view = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     const count = (ms: THREE.Object3D[]) => ms.reduce((n, m) => n + (m as THREE.Mesh).geometry.index!.count / 3, 0);
-    const seen = sea.children.filter((m) => view.intersectsObject(m));
+    const seen = sea.children.filter((m) => m.intersectsFrustum(view));
     expect(count(seen)).toBeGreaterThan(0);
     expect(count(seen)).toBeLessThan(count(sea.children) / 6);
   });

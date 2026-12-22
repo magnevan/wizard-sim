@@ -18,7 +18,7 @@ import { optOn } from '../dev-options';
  * right, `up` u over the ground (a cot's canvas), turned `turn` radians from the piece's front (clockwise on screen).
  * `move` is a clip of the model's; `hold` stops it at that time (a still pose), `from` starts its loop that far in.
  */
-interface Person { slug: string; at: string; move: string; along?: number; side?: number; up?: number; turn?: number; hold?: number; from?: number }
+interface Person { slug: string; at: string; move: string; moveFree?: string; along?: number; side?: number; up?: number; turn?: number; hold?: number; from?: number }
 
 /** u from the ground to a cot's canvas, where a lying body's back is. */
 const COT_TOP = yOf(0.5);
@@ -51,8 +51,9 @@ const FOLK: Record<string, Person[]> = {
     { slug: 'nurse', at: 'cot-e1-2', move: 'look', along: 3, turn: Math.PI, from: 4 },
     // the groundskeeper weeding the near field
     { slug: 'groundskeeper', at: 'field-5', move: 'weed', along: 4.2, turn: Math.PI },
-    // the guard at the road out, on the paving's edge by the last lamp, facing back along the road
-    { slug: 'guard', at: 'road-lamp-4', move: 'wave', along: 1.6, turn: Math.PI / 2, from: 1 },
+    // the guard at the road out, on the paving's edge by the last lamp, facing back along the road: he stands until the
+    // well is free, then waves you on (infirmary-text.ts has what he says)
+    { slug: 'guard', at: 'road-lamp-4', move: 'idle', moveFree: 'wave', along: 1.6, turn: Math.PI / 2, from: 1 },
   ],
 };
 // the one world has the infirmary's scene set into it, its pieces named `infirmary.<src>` (tools/kit/compose.py)
@@ -95,7 +96,7 @@ export class Townsfolk {
    * Pose everyone near the view for this moment (s, the page's clock); people whose model hasn't loaded yet join when it
    * has. Those out of reach leave the scene, so a place across the map costs nothing. `at` is what the camera looks at.
    */
-  update(now: number, at: { x: number; z: number }, viewH: number): void {
+  update(now: number, at: { x: number; z: number }, viewH: number, wellFreed: boolean): void {
     const reach2 = (REACH * viewH) ** 2, near = (x: number, z: number) => (x - at.x) ** 2 + (z - at.z) ** 2 < reach2;
     for (let k = this.waiting.length - 1; k >= 0; k--) {
       const w = this.waiting[k];
@@ -114,10 +115,11 @@ export class Townsfolk {
     for (const s of this.shown) {
       if (!near(s.holder.position.x, s.holder.position.z)) { s.holder.removeFromParent(); continue; }
       if (!s.holder.parent) this.group.add(s.holder);
-      const m = model(s.p.slug)!, dur = m.meta.clips[s.p.move]?.duration ?? 1;
+      const move = (wellFreed && s.p.moveFree) || s.p.move;
+      const m = model(s.p.slug)!, dur = m.meta.clips[move]?.duration ?? 1;
       const t = s.p.hold ?? ((now + (s.p.from ?? 0)) % dur);
       s.holder.updateMatrixWorld(true);
-      pose(s.inst, m, { move: s.p.move, t, face: s.face, flash: false });
+      pose(s.inst, m, { move, t, face: s.face, flash: false });
     }
   }
 

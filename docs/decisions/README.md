@@ -65,6 +65,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### The opening and the battery
 
 - 2026-12-22 · [Placeholder: downed in the battery's fight, you can get up again](design/2026-12-22-downed-in-the-battery.md)
+- 2026-12-22 · [The road out of the infirmary is held softly, by dark lamps and a guard's word](design/2026-12-22-road-held-softly.md)
 - 2026-12-21 · [Prompts sit over the health panel, and the battery's camera looks a little north](design/2026-12-21-battery-prompt-and-camera.md)
 - 2026-12-21 · [You start with a weapons-only Sigil, and elements arrive along the route](design/2026-12-21-route-progression.md)
 - 2026-12-21 · [The drill yard ends on the plain blade](design/2026-12-21-yard-ends-on-the-plain-blade.md)
@@ -165,6 +166,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [A knockdown is drawn as a throw and a get-up that finishes after control returns](code/2026-12-22-knockdown-get-up.md)
 - 2026-12-22 · [Shaders start compiling while the map is still downloaded and built, a few at a time](code/2026-12-22-load-overlap.md)
 - 2026-12-22 · [The loading screen lists every stage live, and each freeze is put down to what was running](code/2026-12-22-loading-detail.md)
+- 2026-12-22 · [The road's lamps go dark by their glass, one material a lamp](code/2026-12-22-road-lamps.md)
 - 2026-12-22 · [The loading screen waits for shaders without stopping the page, compiles the see-through walls too, and the effects' noise is cheap to compile](code/2026-12-22-shader-wait.md)
 - 2026-12-22 · [The soft shadow filter samples at fixed angles and blends a tight and a wide shadow](code/2026-12-22-smooth-soft-shadow.md)
 - 2026-12-22 · [Water is drawn a tile at a time, and falls only in view](code/2026-12-22-water-in-tiles.md)
@@ -324,6 +326,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-22 · [The guards' yard on the map: a wall that holds its own bank, a closed lawn](code/2026-12-22-guards-yard-on-the-map.md)
 - 2026-12-22 · [Road glyphs are laid as paving stones, from shapes in code](code/2026-12-22-roundels.md)
+- 2026-12-22 · [A scatter never stands a tree where it hides a road](code/2026-12-22-scatter-clear-of-roads.md)
 - 2026-12-22 · [A carved band is one more thing a retaining wall can wear, a panel to each bay](code/2026-12-22-spell-frieze.md)
 - 2026-12-22 · [Carved portals are built by the wall code to fit their bay, with all their carving in one picture](code/2026-12-22-sun-portal.md)
 - 2026-12-21 · [A bridge floored in grass is a compile warning](code/2026-12-21-no-grass-bridges.md)

@@ -228,7 +228,8 @@ export class KitScene {
       if (inst && /^setpiece\.tree-/.test(inst.p)) this.canopies.push(o);
       if (inst && LAMP.test(inst.p) && o.visible) {
         // the light leaves from just over the piece, so its own post and cage never stand in its way
-        const b = new THREE.Box3().setFromObject(o);
+        const b = new THREE.Box3();   // its solid parts: a road lamp's halo is no part of its size
+        o.traverse((c) => { if ((c as THREE.Mesh).isMesh) b.expandByObject(c); });
         if (!b.isEmpty()) this.lamps.push({ x: (b.min.x + b.max.x) / 2, y: b.max.y + 0.25, z: (b.min.z + b.max.z) / 2, range: 15, self: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2 + 0.25, color: 0xffb060, power: 34 });
       }
       if (inst && WALKABLE_PIECE.test(inst.p)) { this.walkable.push(o); this.walkPieces.push({ obj: o, box: new THREE.Box3().setFromObject(o) }); continue; }

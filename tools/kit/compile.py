@@ -21,7 +21,7 @@ Output (x, y and lengths in u, heights in metres): {G, size, floors, instances, 
 The greybox page (game/.../lab/kit3d.ts) and the map editor (game/.../editor/) draw it. Scene format: tools/kit/README.md.
 """
 import itertools, json, math, os, random, re, runpy, sys
-from shapely.geometry import Polygon, Point, LineString
+from shapely.geometry import Polygon, Point, LineString, box
 from shapely.ops import unary_union
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -205,6 +205,20 @@ def tree_reach(piece):
     """u: how far a grown tree's crown reaches from its trunk (planting.py crown()), or 0 for anything else."""
     g = (KIT['pieces'].get(piece, {}).get('grow') or {})
     return g['r'] * (1.29 if g.get('birch') else 1.37) / 0.6 if g.get('kind') == 'tree' else 0.0
+
+
+# the game camera looks north and down at this pitch (view3d/camera3d.ts PITCH), so what stands south of a road hides it
+CAMERA_PITCH = math.radians(46)
+
+
+def hidden_band(it, G):
+    """The ground in cells a tree hides from the game camera: as wide as its crown, from its trunk north as far as its top
+    throws, or None for anything that isn't a tree. why: code/2026-12-22-scatter-clear-of-roads"""
+    reach = tree_reach(it['p']) * it.get('scale', 1)
+    if not reach: return None
+    pc_ = KIT['pieces'][it['p']]
+    far = pc_['height'] * it.get('scale', 1) / M_PER_U / math.tan(CAMERA_PITCH)
+    return box((it['x'] - reach) / G, (it['y'] - far) / G, (it['x'] + reach) / G, it['y'] / G)
 
 
 def crown_disc(it, G):
@@ -1675,6 +1689,7 @@ def compile_scene(sc):
 
     # (a scattered shrub keeps out of a balustrade: rail-crowded below; why: code/2026-12-18-clear-of-the-rail)
     rails_s = [(LineString([(i['x'], i['y']), (i['x2'], i['y2'])]), i['h']) for i in inst if str(i['p']).startswith(PARAPETS) and 'x2' in i] if kind('scatter') else []
+    roads = [(T[c_]['h'], u_) for c_, u_ in floor_u.items() if T[c_]['mat'] in RAMP_PAVED] if kind('scatter') else []
     for s_ in kind('scatter'):
         tg = glyph_of.get(s_.get('terrace'), s_.get('terrace'))
         ground = floor_u.get(tg)
@@ -1704,6 +1719,15 @@ def compile_scene(sc):
                     it_ = dict(p=pc_, x=px * G, y=py * G, h=T[tg]['h'], rot=rng.uniform(-math.pi, math.pi), src=s_['id'], **vary(pc_, rng))
                     clear_, _ = rail_foot(it_)
                     if clear_ is not None and any(abs(rh - it_['h']) <= 0.35 and clear_.intersects(rl) for rl, rh in rails_s): xx += step; continue
+                    # a tree never stands where it hides a road from the camera: a shrub of the scatter instead, or nothing.
+                    # (the tree's draws are spent all the same, so the rest of the scatter stands as it did)
+                    hid = hidden_band(it_, G)
+                    if hid is not None and any(rh <= it_['h'] + 0.35 and hid.intersects(u_) for rh, u_ in roads):
+                        low = [p for p in pieces if not tree_reach(p)]
+                        if not low: xx += step; continue
+                        own = random.Random(f"{s_['id']}:{px:.3f}:{py:.3f}")
+                        pc_ = own.choice(low)
+                        it_ = dict(p=pc_, x=it_['x'], y=it_['y'], h=it_['h'], rot=it_['rot'], src=s_['id'], **vary(pc_, own))
                     inst.append(it_)
                     n += 1
                 xx += step

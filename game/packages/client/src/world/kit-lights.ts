@@ -36,6 +36,21 @@ const paneTex = canvasTex(64, 64, (x) => {
 /** The lantern's glass: lit from inside, bright enough to read in full sun. */
 const GLASS = new THREE.MeshStandardMaterial({ color: 0x2a1a0c, emissive: 0xffffff, emissiveMap: paneTex, emissiveIntensity: 1.0, roughness: 0.3 });
 
+/**
+ * The glass of the road out of the infirmary, one material a lamp (from the well outward, k from 0): their lanterns are
+ * dark until the well is free (view3d/road-out.ts). why: code/2026-12-22-road-lamps
+ */
+export const ROAD_GLASS = [0, 1, 2, 3].map(() => GLASS.clone());
+/** Each road lamp's soft halo (a sprite, no light), so a lamp coming on reads from far off in daylight. */
+export const ROAD_HALO = ROAD_GLASS.map(() => new THREE.SpriteMaterial({ map: glowTex, color: 0xffb45a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, visible: false }));
+/** u: a road halo's width, and its height on the lantern, from the post's top. */
+const HALO_U = 3.6, HALO_AT = 0.55;
+/** A road lamp's place in that order by its piece's id in the compiled scene, or undefined for any other piece. */
+export const roadLamp = (src: string | undefined): number | undefined => {
+  const n = src?.match(/(?:^|\.)road-lamp-([1-4])$/);
+  return n ? Number(n[1]) - 1 : undefined;
+};
+
 /** The lantern's iron and lit glass as materials of their own (a building's lamps: building/place.ts buildingMats). */
 export const lanternIron = (): THREE.MeshStandardMaterial => IRON.clone();
 export const lanternGlass = (): THREE.MeshStandardMaterial => GLASS.clone();
@@ -98,13 +113,14 @@ function lanternGeometry(): Record<keyof Parts, THREE.BufferGeometry> {
  * thin corner bars round glass lit from a bright core, and a tapered roof with a gilt finial. No glow sprite: one a
  * lamp is a node and a draw call each, over the lamps' frame-cost budget; the lit panes carry it.
  */
-export function ironLantern(g: THREE.Group, y0: number): void {
-  const G = lanternGeometry();
-  for (const [k, m] of [['iron', IRON], ['glass', GLASS], ['gilt', GILT]] as const) {
+export function ironLantern(g: THREE.Group, y0: number, road?: number): void {
+  const G = lanternGeometry(), glass = road === undefined ? GLASS : ROAD_GLASS[road];
+  for (const [k, m] of [['iron', IRON], ['glass', glass], ['gilt', GILT]] as const) {
     const o = new THREE.Mesh(G[k], m);
     o.position.y = y0; o.castShadow = k !== 'glass'; o.receiveShadow = true;   // (the glass casts none: it is lit)
     g.add(o);
   }
+  if (road !== undefined) g.add(halo(ROAD_HALO[road], HALO_U, y0 + HALO_AT * UM));
 }
 
 /** A halo sprite: light, not a thing, so the cursor, the ground's height and the fades look through it. */

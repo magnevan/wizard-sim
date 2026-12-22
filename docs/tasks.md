@@ -44,7 +44,9 @@ It writes what it finds as **one comment**, starting `Triage <date> at <commit>:
 
 - Every issue carries the commit it was filed at (the F8 body, or the `file` skill's footer).
 - Whoever looks at an issue leaves a dated comment: `Checked <date> at <commit>: still happens / obsolete because ...`.
-- Commits that fix an issue say `Fixes #n` in the message, so it closes on push to main.
+- A PR that finishes an issue says `Fixes #n` in its body, so the issue closes on merge. Repeat the word for each issue: `Fixes #1, fixes #2`.
+- Work that didn't start from an issue often finishes one anyway. Before opening the PR, search the open titles for two or three key words: `gh api -X GET search/issues -f q='repo:magnevan/wizard-sim is:issue is:open in:title <word>' --jq '.items[]|"#\(.number) \(.title)"'`, one search per word. For an issue the work finishes only in part, comment what remains instead.
+- Work that lands without a PR (a history rewrite, a setting, an artifact) closes its issues by hand, with a comment linking the record.
 - An issue made obsolete by other work is closed as **not planned**, with a comment naming the commit or thread that made it so.
 - When a thread finishes a step, its agent lists the open issues in that area (`gh issue list --label area:<x>`) and comments on or closes the ones the work affected.
 

@@ -437,8 +437,12 @@ export function tickStructures(w: World): void {
         }
       } else for (let j = 0; j < s.ward.length; j++) if (s.wardBy[j] === i && s.ward[j] !== WARD.stone) s.ward[j] = WARD.none;
     }
-    // Mending ward: heals you slowly while it holds.
-    if (s.ward[i] && s.wardEls[i * N_EL + EL.life - 1]) b.hp[i] = Math.min(b.maxHp[i], b.hp[i] + STRUCT.mendPerSec / 60);
+  }
+
+  // Mending ward (stone armour coated in Life too): heals its wearer slowly while it holds, whoever keeps it up.
+  // After the drains above, so a ward that breaks this tick doesn't heal.
+  for (let i = 0; i < MAX_SEATS; i++) {
+    if (s.active[i] && s.ward[i] && s.wardEls[i * N_EL + EL.life - 1]) b.hp[i] = Math.min(b.maxHp[i], b.hp[i] + STRUCT.mendPerSec / 60);
   }
 
   // Curtains pulse their elements on whoever stands in them (a Life curtain is a healing zone);

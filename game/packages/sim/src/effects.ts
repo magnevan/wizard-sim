@@ -104,14 +104,14 @@ export interface FireExtra {
 /** The share of a charged cast's runes spent (and of its strength) at `charge` 0..1 held: CHARGE.minShare at a tap, all of them at full. */
 export const chargeShare = (charge: number): number => CHARGE.minShare + (1 - CHARGE.minShare) * Math.max(0, Math.min(1, charge));
 
-/** A one-shot cast's multiplier: flat for Arcane and Ice; for Fire, Cold and Steam it also turns the spray's square-root curve into COMBAT.formScaling a rune; 1 for the rest. */
+/** A one-shot cast's multiplier: flat for Arcane and Ice; for Fire, Cold and a Steam-led spell it also turns the spray's square-root curve into COMBAT.formScaling a rune; 1 for the rest. */
 export function oneShotBlast(spec: SpellSpec): number {
   const n = spec.formN;
   // Arcane and Ice grow by COMBAT.formScaling in the hit itself (elements.ts formCurve), so they take a flat bonus here
   // why: design/2026-12-22-ice-ring-grows-once
   if (spec.form === EL.arcane && !spec.heal) return SHAPES.arcaneBlast;
   if (spec.form === EL.ice) return SHAPES.iceBlast;
-  const blastBase = spec.form === EL.fire || spec.scald ? SHAPES.fireBlast : spec.form === EL.cold && !spec.freeze ? SHAPES.coldBlast : 0;
+  const blastBase = spec.form === EL.fire || (spec.scald && spec.form === EL.water) ? SHAPES.fireBlast : spec.form === EL.cold && !spec.freeze ? SHAPES.coldBlast : 0;
   return blastBase ? (blastBase * (1 + COMBAT.formScaling * (n - 1))) / Math.sqrt(n) : 1;
 }
 
@@ -150,7 +150,8 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
   const n = spec.formN, p = payloadOf(spec), k = ex.scale ?? 1;
   // Fire's and Cold's one-shot casts: their table damage is a spray's per-second rate on the sqrt curve, so a
   // single blast needs its own multiplier, and it pays +70 % a rune like Arcane's nova rather than sqrt(n).
-  // (Steam, Water + Fire, takes Fire's blast whichever of the two leads: its hits are scaled down in hit.ts instead)
+  // (Steam, Water + Fire, takes Fire's blast whichever of the two leads: its hits are scaled down in hit.ts instead.
+  // Mixed into another element's spell it takes none: why: design/2026-12-22-steam-mixed-in-no-blast)
   const blast = oneShotBlast(spec);
   // close beats placed: Earth's and Arcane's close casts (the Earthquake, the Arcane nova, their
   // imbued bursts) hit harder than the Geyser and the Arcane blast

@@ -1,7 +1,8 @@
 // What extra runes do, after the rune-scaling audit (docs/explorations/2026-11-07-rune-scaling.md).
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
-import { BTN, COMBAT, KIND, NO_INPUT, RHYTHM, RUNES, SHAPES, compile, createWorld, elementId, quantize, step, type PlayerInput, type World } from '../src';
+import { BTN, COMBAT, KIND, NO_INPUT, RHYTHM, RUNES, SHAPES, STRUCT, compile, createWorld, elementId, quantize, step, type PlayerInput, type World } from '../src';
+import { oneShotBlast } from '../src/effects';
 
 /** Seat 0 at the origin aiming along +x; seat 1 (another wizard, idle) at (dx, 0); a dummy behind it when asked. */
 function scene(dx: number, dummy = false) {
@@ -58,6 +59,39 @@ describe('rune scaling', () => {
       const deep = ring(n);
       expect(deep.dmg / one.dmg).toBeCloseTo(1 + COMBAT.formScaling * (n - 1), 1);
       expect(deep.chill / one.chill).toBeCloseTo(n, 0);
+    }
+  });
+
+  it('Steam mixed into an Earthquake or Earth burst adds no blast bonus of its own', () => {
+    const dealt = (q: Element[], btn: number) => {
+      const { w, go, queue } = scene(1.6, true);
+      w.bodies.hp[4] = w.bodies.maxHp[4] = 4000;
+      queue(q);
+      go({ buttons: btn, aimX: btn === BTN.weapon ? 0 : 1.6 * 32 }, 2);
+      // the hit itself, before any burn it lights ticks
+      for (let t = 0; t < 40; t++) { go({ aimX: btn === BTN.weapon ? 0 : 1.6 * 32 }); if (w.bodies.hp[4] < 4000) break; }
+      return 4000 - w.bodies.hp[4];
+    };
+    for (const earth of [1, 2]) {
+      const q: Element[] = Array(earth).fill('earth');
+      expect(oneShotBlast(compile([...q, 'water', 'fire'], 'area'))).toBe(1);
+      // Steam's own damage is small beside the Earth's, and its hit is 0.8 of a plain one: nowhere near double
+      expect(dealt([...q, 'water', 'fire'], BTN.weapon) / dealt(q, BTN.weapon)).toBeLessThan(1.3);
+    }
+    // a Steam-led burst keeps Fire's blast, whichever of the two leads
+    expect(oneShotBlast(compile(['water', 'fire'], 'area'))).toBeGreaterThan(1);
+  });
+
+  it('a Life ward or Life stone armour heals an ally who keeps no ward or barrier of their own', () => {
+    for (const q of [['shield', 'life'], ['shield', 'earth', 'life']] as Element[][]) {
+      const { w, go, queue } = scene(3);
+      w.bodies.hp[1] = 20;
+      queue(q);
+      go({ buttons: BTN.self }, 2); // the cursor is on the ally
+      go({}, 120);
+      expect(w.seats.ward[1], q.join()).not.toBe(0);
+      expect(w.seats.ward[0]).toBe(0);
+      expect(w.bodies.hp[1] - 20, q.join()).toBeGreaterThan(STRUCT.mendPerSec * 1.8);
     }
   });
 

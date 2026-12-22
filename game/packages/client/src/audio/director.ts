@@ -21,7 +21,7 @@ import {
 import {
   composeAuraLoop, composeBlink, composeOrbStrike, composeBlocked, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeFlight, composeFloorFire,
   composeFootstep, composeFrostFog, composeHeal, composeInfusion, composeMissileLand, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak,
-  composeSparkField, composeSpell, composeBench, composeWellBurst, composeWellOverload, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeStop, composeSustain, composeTelegraph, composeUi,
+  composeSparkField, composeSpell, composeBench, composeLampWhine, composeWellBurst, composeWellOverload, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeStop, composeSustain, composeTelegraph, composeUi,
   shapeOf, type ElementName, type EnemyKind, type Plan, type ShapeName, type SpellSound, type UiSound, type WeaponMove,
 } from './recipes';
 import { overload } from '../art/power-down';
@@ -308,8 +308,9 @@ export class SoundDirector {
           for (const id of this.started.keys()) if (id.startsWith(`charge:${e.who}|`)) this.started.delete(id);   // a rise that filled needs no tail
           return;
         }
-        // the teaching court's bench (sim teaching.ts), in sounds the game already has
-        if (e.ev === EV.benchChime) this.ask('stinger', x, y, () => composeBench(e.who, r), 1, true, 'bench');
+        // graduation's lanterns (sim teaching.ts), in sounds the game already has; the first graduate's is who -1
+        if (e.ev === EV.benchChime) this.ask('stinger', x, y, () => composeBench(e.who + 1, r), 1, true, 'bench');
+        else if (e.ev === EV.benchDie) this.ask('stinger', x, y, composeLampWhine, 1, true);
         else if (e.ev === EV.benchBurst) this.ask('stinger', x, y, composeWellBurst, 0.7, true);
         // silent here: the well's coughs and the returning glass's panes and jam, and the sergeant's two horn calls (EV.wellCough, glassPane, glassJam, horn); see design/2026-12-22-glass-runs-west
         return;

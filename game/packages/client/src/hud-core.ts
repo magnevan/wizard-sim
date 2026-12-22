@@ -8,7 +8,7 @@
  * renderer. The 3D view's HUD (view3d/hud3d.ts) blits them onto its 2D overlay.
  */
 import type { Element } from '@wizard-sim/rules';
-import { BSTEP, bindMax, concMax, glassJamAt, siteOf, RUNES, infused, ARCHETYPES, ARMS, GUARD_NAME, KIND, guardSize, MAX_PORTALS, MAX_SEATS, N_ALTARS, N_EL, PERKS, PHASE, PHASE_ENC, WELL, wellAway, PICK_LOG, QUEUE_MAX, RHYTHM, SURVIVE_TIMES, T, elementId, elementName, fullMask, possessed, runeRate, runeMax, specOf, type World, wizardsUp } from '@wizard-sim/sim';
+import { BSTEP, bindMax, concMax, glassJamAt, siteOf, RUNES, infused, ARCHETYPES, ARMS, GUARD_NAME, KIND, guardSize, MAX_PORTALS, MAX_SEATS, N_ALTARS, N_EL, PERKS, PHASE, PHASE_ENC, WELL, wellAway, PICK_LOG, QUEUE_MAX, RHYTHM, SURVIVE_TIMES, T, elementId, elementName, fullMask, possessed, runeRate, runeMax, specOf, type World, wizardsUp, unasked } from '@wizard-sim/sim';
 import { badge, perkOf } from './art/perks';
 import { ALL_DOWN, APPROACH, DOWNED, FRIEND_DOWN, HEAL, HURT, lessonPrompt } from './battery-text';
 import { drawKeys, rowWidth, type Token } from './key-caps';
@@ -351,7 +351,7 @@ export class HudCore {
       L.dirty = true;
       place(L, Math.round(viewW / 2 - CW / 2), Math.max(0, viewH - CH - 3));
     }
-    this.info = this.paintInfo(w, i, t, !driven && unlocked > 0, spec, channel, upkeep);
+    this.info = this.paintInfo(w, i, t, !driven && unlocked > 0 && !unasked(w, i), spec, channel, upkeep);
   }
 
   /** What the painted HUD needs besides the world: whether it shows, its banner (the queue or the spell), the guard. */

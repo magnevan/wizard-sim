@@ -1,23 +1,76 @@
 import { describe, expect, it } from 'vitest';
-import { EL, EV, LESSON, LESSON_PHASE, NO_INPUT, T, TS, benchAt, captionNow, createWorld, step, type World } from '../src';
+import { EL, EV, LESSON, LESSON_PHASE, LINES, NO_INPUT, T, TS, benchAt, captionNow, createWorld, readyForRune, soundNow, step, unasked, type World } from '../src';
 
 const opening = (players = 2, checkpoint?: string): World => createWorld(7, players, { room: 'opening', checkpoint });
 const run = (w: World, ticks: number): void => { for (let k = 0; k < ticks; k++) step(w, [NO_INPUT, NO_INPUT]); };
 const blade = (w: World, i: number): void => { w.seats.weapon[i] = EL.sigil; w.seats.weaponUses[i] = 30; };
 const phase = (w: World): number => w.teach!.state[TS.phase];
 
-describe('the teaching court', () => {
-  it('chimes for each blade and dies once everyone in the court has one, then the master speaks', () => {
-    const w = opening();
-    run(w, 5);
+describe('graduation in the start court', () => {
+  it('opens with its name, the first graduate lights her lantern, then the teacher calls', () => {
+    const w = opening(), heard: string[] = [], chimes: number[] = [];
+    for (let k = 0; k < T(LESSON.call + 2); k++) {
+      run(w, 1);
+      const line = (soundNow(w) ?? captionNow(w, [0]))?.key;
+      if (line && heard.at(-1) !== line) heard.push(line);
+      for (const e of w.events) if (e.ev === EV.benchChime && e.tick === w.clock[0] - 1) chimes.push(e.who);
+    }
+    expect(heard).toEqual(['academy', 'yourTurn']);
+    expect(chimes).toEqual([-1]);
     expect(phase(w)).toBe(LESSON_PHASE.on);
-    blade(w, 0); run(w, 1);
+  });
+
+  it('asks for nothing until the call, then for a walk, and for the first rune wherever that leads', () => {
+    const w = opening(1), at = benchAt(w)!;
+    run(w, T(LESSON.call) - 2);
+    expect([unasked(w, 0), readyForRune(w, 0)]).toEqual([true, false]);
+    run(w, 5);
+    expect([unasked(w, 0), readyForRune(w, 0)]).toEqual([true, false]);
+    w.bodies.x[0] = at.x - 4; w.bodies.y[0] = at.y;
+    run(w, 1);
+    expect([unasked(w, 0), readyForRune(w, 0)]).toEqual([false, true]);
+  });
+
+  it('lets the first graduate have her moment before a quick caster ends it, and calls nobody who is done', () => {
+    const w = opening(1);
+    run(w, 1); blade(w, 0); run(w, T(LESSON.first) + 5);
+    expect(phase(w)).toBe(LESSON_PHASE.on);
+    expect(w.teach!.lit[0]).toBeGreaterThan(0);
+    run(w, T(LESSON.shown - LESSON.first));
+    expect(phase(w)).toBe(LESSON_PHASE.dying);
+    run(w, T(LESSON.call));
+    expect(w.talk!.told[LINES.findIndex((l) => l.key === 'yourTurn')]).toBe(0);
+  });
+
+  it('has no first lantern when somebody walks out before it', () => {
+    const w = opening(1), chimes: number[] = [];
+    run(w, 5);
+    w.bodies.y[0] = benchAt(w)!.y + LESSON.out + 1;
+    for (let k = 0; k < T(LESSON.first + 1); k++) { run(w, 1); for (const e of w.events) if (e.ev === EV.benchChime) chimes.push(e.who); }
+    expect(chimes).toEqual([]);
+  });
+
+  it('shows the keys at once to someone who has queued a rune already', () => {
+    const w = opening(1);
+    run(w, 5);
+    expect(unasked(w, 0)).toBe(true);
+    w.seats.queueLen[0] = 1;
+    expect(unasked(w, 0)).toBe(false);
+  });
+
+  it('chimes for each blade and dies once everyone in the court has one, then the teacher speaks and sends them on', () => {
+    const w = opening();
+    run(w, T(LESSON.shown));
+    expect(phase(w)).toBe(LESSON_PHASE.on);
+    blade(w, 0); run(w, T(LESSON.fly) + 1);
     expect(w.events.some((e) => e.ev === EV.benchChime && e.who === 0)).toBe(true);
     expect(phase(w)).toBe(LESSON_PHASE.on);
     blade(w, 1); run(w, 1);
     expect(phase(w)).toBe(LESSON_PHASE.dying);
-    run(w, T(LESSON.dies) + 5);
+    run(w, T(LESSON.dies) + T(1.5));   // (the place's name is still up when they are this quick)
     expect(phase(w)).toBe(LESSON_PHASE.dead);
+    expect(captionNow(w, [0])?.key).toBe('notYourFault');
+    run(w, T(LESSON.go) + 5);
     expect(captionNow(w, [0])?.key).toBe('postings');
   });
 
@@ -39,5 +92,11 @@ describe('the teaching court', () => {
 
   it('is already dead for a start past the court', () => {
     for (const at of ['court', 'yard', 'infirmary', 'battery']) expect(phase(opening(1, at))).toBe(LESSON_PHASE.dead);
+  });
+
+  it('says nothing of it at a start past the court', () => {
+    const w = opening(1, 'yard');
+    run(w, T(LESSON.go + 2));
+    for (const key of ['academy', 'yourTurn', 'notYourFault', 'postings']) expect(w.talk!.told[LINES.findIndex((l) => l.key === key)]).toBe(0);
   });
 });

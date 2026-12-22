@@ -299,6 +299,13 @@ export function composeDeath(kind: typeof DEATH_KINDS[number], el: ElementName |
 /** The bench machine's chime for the n-th blade lit: a step higher for each seat (sim teaching.ts). */
 export const composeBench = (n: number, rand: Rand = Math.random): Plan => one('bench', pick(['life-chime-1', 'life-chime-2'], rand), 0.9, 0.9 + 0.12 * n, 0);
 
+/** The lit lanterns before they burst (sim teaching.ts LESSON.burst): a rush of air, and chimes that quicken and climb. */
+export const composeLampWhine = (): Plan => {
+  const plan = many('lamp:whine', 0.15, ['y-rise', 0.6, 0.29, 0.1]);
+  [0.25, 0.65, 0.98, 1.24, 1.44, 1.6].forEach((at, n) => plan.layers.push({ clip: 'y-grace-bow', gain: 0.16 + 0.03 * n, rate: 1 + 0.22 * n, at, attack: 0.002, hold: 0, release: 0.06 }));
+  return plan;
+};
+
 export const composeDowned = (): Plan => many('downed', 0.1, ['y-lose', 0.5, 1.5], ['punch-heavy-1', 0.7]);
 
 export const composeFootstep = (rand: Rand = Math.random, heavy = false): Plan => {

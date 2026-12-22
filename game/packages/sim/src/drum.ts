@@ -54,6 +54,8 @@ export const DRUM = {
   brakeAt: 60, stopAt: 90,
   /** Grey test only: s after stopping before it is calm again. */
   replay: 8,
+  /** s after it stops for good that nothing more of it runs: the orderly has reached the old soldier by then, and spoken up (orderly.ts). */
+  over: 12,
   /** s a wizard lies still after fainting, before the orderly gets them up (orderly.ts). */
   faint: 1.5,
 } as const;
@@ -111,7 +113,7 @@ export const drumAt = (w: World): readonly [number, number] => {
 export const practiceDrum = (w: World): boolean => w.mode.id === 'drum';
 /** Stopped for good: its arms have folded and the yard's rules have ended (never in the practice room). */
 export const drumOver = (w: World): boolean =>
-  !practiceDrum(w) && !!w.drum && w.drum.state[DS.phase] === DRUM_PHASE.done && w.drum.state[DS.t] >= T(DRUM.replay);
+  !practiceDrum(w) && !!w.drum && w.drum.state[DS.phase] === DRUM_PHASE.done && w.drum.state[DS.t] >= T(DRUM.over);
 
 /** The armillary's silence, heard from the yard: `at` s after a drum someone played stops, `for` s long. */
 export const SILENCE = { at: 1, for: 1 } as const;
@@ -267,7 +269,7 @@ function stop(w: World): void {
 export function endDrum(w: World): void {
   const d = w.drum!, st = d.state, p = st[DS.phase];
   if (p !== DRUM_PHASE.calm && p !== DRUM_PHASE.done) for (const i of drumParty(w)) if (!w.seats.weapon[i]) relight(w, i);
-  st[DS.phase] = DRUM_PHASE.done; st[DS.t] = T(DRUM.replay); st[DS.shudder] = 0;
+  st[DS.phase] = DRUM_PHASE.done; st[DS.t] = T(DRUM.over); st[DS.shudder] = 0;
   d.arm[DA.speed] = 0;
   hang(w); // the straw comes down
 }

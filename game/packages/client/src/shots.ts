@@ -4,7 +4,7 @@
  * (scripts/arcane3d-clips.mjs's clips), and with ?clip=1 a shot's spell is filmed (window.__seek,
  * scripts/cold3d-clips.mjs).
  */
-import { ARCH, ARCHETYPES, BRAM_AT, BOUT_PHASE, BOUT_SEAT, BS, BTN, EL, KIND, MAX_BODIES, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, T, breakLoose, endDrum, LESSON, LESSON_PHASE, LINE, lineAt, TS, orderlyAt, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, quietLine, LINES, lineId, linePlace, say, spokenIn, type LineKey, type World } from '@wizard-sim/sim';
+import { ARCH, ARCHETYPES, BRAM_AT, BOUT_PHASE, BOUT_SEAT, BS, BTN, EL, KIND, MAX_BODIES, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, DS, T, breakLoose, endDrum, LESSON, LESSON_PHASE, LINE, lineAt, TS, orderlyAt, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, quietLine, LINES, lineId, linePlace, say, spokenIn, type LineKey, type World } from '@wizard-sim/sim';
 import { demoInput, parseDemo } from './demo';
 import { optNum, optOn } from './dev-options';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
@@ -21,7 +21,7 @@ import type { View3D } from './view3d/view3d';
  * `well`: at the choked well, the knot nearest seat 0 cut and nobody cutting on until the arrow shows.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
-export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; line?: 'show' | 'beaten' | 'wait' | 'raise' | 'fall' | 'open' | 'thrown' | 'tap' | 'sit'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over'; court?: 'on' | 'dead'; say?: LineKey; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down'; well?: 'stuck' }
+export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; line?: 'show' | 'beaten' | 'wait' | 'raise' | 'fall' | 'open' | 'thrown' | 'tap' | 'sit'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over' | 'run' | 'kneel' | 'out'; court?: 'on' | 'dead'; say?: LineKey; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down'; well?: 'stuck' }
 interface ShotCast { spell: string; at: [number, number]; lag?: number }
 
 const SHOTS: Record<string, Shot> = {
@@ -103,6 +103,10 @@ const SHOTS: Record<string, Shot> = {
   'opening-soldiers-loose': { room: 'opening', wiz: [[435, 228], [433, 231]], gob: [], yard: 'loose' },
   // the old soldier sat hurt in front of the wall, the drum stopped
   'opening-soldier-hurt': { room: 'opening', wiz: [[429, 233], [430.5, 234.5]], gob: [], yard: 'over' },
+  // the orderly running to him, by him with her lamp still lit, and it gone out
+  'opening-orderly-run': { room: 'opening', wiz: [[429.5, 234], [431, 235]], gob: [], yard: 'run' },
+  'opening-orderly-kneel': { room: 'opening', wiz: [[429.5, 234], [431, 235]], gob: [], yard: 'kneel' },
+  'opening-orderly-out': { room: 'opening', wiz: [[429.5, 234], [431, 235]], gob: [], yard: 'out' },
   'opening-soldiers-over': { room: 'opening', wiz: [[435, 219], [433, 222]], gob: [], yard: 'over' },
   // somebody speaking (captions.ts): the sergeant's welcome, the old soldier's shout with the drum loose, in view and off it,
   // the wounded guard as the party goes out by the main gate, the infirmary's nurse near, and off the view from its gate
@@ -242,6 +246,7 @@ function stageYard(world: World, view: View3D, moment: NonNullable<Shot['yard']>
     endDrum(world); quietLine(world);
     const at = world.bout!.at, [x, y] = drumAt(world);
     at[0] = x + BRAM_AT.sideX; at[1] = y + BRAM_AT.sideY;
+    world.drum!.state[DS.t] = T({ over: DRUM.over, run: 4, kneel: 5.9, out: 9.5 }[moment]) - 1;
     run(1);
   }
 }

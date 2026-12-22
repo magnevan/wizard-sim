@@ -25,6 +25,7 @@ const LIST = [
   { key: 'gone', by: 'sergeant', text: "Gate's gone.", seconds: 1.8 },
   { key: 'goneBram', by: 'sergeant', text: "Gate's gone, Bram.", seconds: 1.8 },
   { key: 'notPast', by: 'sergeant', text: "They won't get past that.", seconds: 2.4 },
+  { key: 'lampOut', by: 'orderly', text: "This is filled at the Life well. Without it I can't help any of them.", seconds: 4.2 },
   { key: 'choked', by: 'orderly', text: "The Life well's choked with vines. We can't get near it for thorns, and nobody down there can mend it.", seconds: 5 },
   { key: 'mend', by: 'sergeant', text: 'You mend machines.', seconds: 2 },
   { key: 'mostly', by: 'sergeant', text: 'Mostly.', seconds: 1.8 },

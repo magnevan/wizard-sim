@@ -13,12 +13,13 @@ import { BSTEP } from './battery-waves';
 import { BOUT_PHASE, BOUT_SEAT, BS, faceHer, onFloor } from './bout';
 import { glassJamAt } from './battery-glass';
 import { T } from './config';
-import { DRUM, DRUM_PHASE, DS, STRAW_OUT, drumAt, drumOver } from './drum';
+import { DRUM_PHASE, DS, STRAW_OUT, drumAt, drumOver, practiceDrum } from './drum';
 import { len } from './geom';
 import { IS, wellFree } from './infirmary';
 import { LINE, atLine, atPlace, lineLaid, lineShow } from './line-bout';
 import { LINES, lineId, linePlace, type Line, type LineKey } from './lines';
 import type { Mode } from './mode';
+import { orderlySpeaks } from './orderly';
 import { PATIENT, PT, isSinking } from './patients';
 import { PATIENTS } from './patients-roster';
 import { markerOf } from './room';
@@ -34,7 +35,7 @@ export const TALK = {
   gap: 0.3,
   /** s the sergeant lets somebody else finish before she says why she is coming. */
   hold: 5,
-  /** s after the drum stops before anyone speaks. */
+  /** s after the practice drum stops before anyone speaks (in the opening the orderly first runs to the old soldier). */
   quiet: 3,
   /** s before the old soldier calls again, while someone stays outside the arms. */
   again: 14,
@@ -209,8 +210,8 @@ function greetAt(w: World, marker: string, key: LineKey, r: number = TALK.near):
 /** What the yard says once its drum has stopped: only after a stop someone played (endDrum and a later start jump past this window). */
 function tellAfter(w: World): void {
   const st = w.drum!.state;
-  if (!st[DS.entered] || st[DS.t] < T(TALK.quiet) || st[DS.t] >= T(DRUM.replay)) return;
-  say(w, 'choked', 30); say(w, 'mend', 30); say(w, 'mostly', 30); say(w, 'thatsUs', 30);
+  if (!st[DS.entered] || drumOver(w) || !(practiceDrum(w) ? st[DS.t] >= T(TALK.quiet) : orderlySpeaks(w))) return;
+  say(w, 'lampOut', 30); say(w, 'choked', 30); say(w, 'mend', 30); say(w, 'mostly', 30); say(w, 'thatsUs', 30);
 }
 
 /** What the yard says while the sergeant plays the goblin (line-bout.ts), each on the tick its moment starts, and while the drum is loose. */

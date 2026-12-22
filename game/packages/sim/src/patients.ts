@@ -25,7 +25,7 @@ import { IS, infirmaryWell, wellFree, wellStirs } from './infirmary';
 import { OLD, PATIENTS, type Patient } from './patients-roster';
 import { spawnAlly } from './spawn';
 import { TENTS, mendAtTents, stationOn, tentFace, tentSeat, tentWay } from './tents';
-import { atan2Turns } from './trig';
+import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { workAdd } from './work';
 import { KIND, MAX_SEATS, type World } from './world';
 
@@ -46,6 +46,8 @@ export const PATIENT = {
   thanks: 6,
   /** Passed out: s until the nurse is there, until they are up and led off. */
   nurse: 2.5, led: 5,
+  /** u from the one she comes for that she stops, and how far off she is first seen. */
+  beside: 1.5, from: 7,
   /** u: with no wizard this near the well their bodies are gone, till one comes back. */
   leave: 55,
   /** u either way from every wizard that is off everybody's screen: where they come into the world. */
@@ -118,6 +120,31 @@ export function patientPost(w: World, i: number): [number, number] | undefined {
   const well = infirmaryWell(w.def)!, inf = w.inf!, p = PATIENTS[k], ph = inf.phase[k];
   const to = wayOf(w, k)?.[inf.leg[k]] ?? (ph === PT.safe && p.sinking && inf.phaseT[k] > T(1.5) ? p.stand : undefined);
   return to && [well.x + to[0], well.y + to[1]];
+}
+
+/** Where the nurse who comes for patient k is, `t` s into their phase (PT.out or PT.led), with them at (x, y): she comes from the way they will go, and then walks at their left hand. */
+export function nurseSpot(w: World, k: number, x: number, y: number, t: number): [number, number] {
+  const p = PATIENTS[k], [cx, cy] = p.toCot![0], d = len(cx - p.spot[0], cy - p.spot[1]) || 1;
+  const ux = (cx - p.spot[0]) / d, uy = (cy - p.spot[1]) / d;
+  if (w.inf!.phase[k] === PT.out) {
+    const off = PATIENT.from + (PATIENT.beside - PATIENT.from) * Math.min(1, t / PATIENT.nurse);
+    return [x + ux * off, y + uy * off];
+  }
+  const v = Math.min(1, t / 0.8), go = v * v * (3 - 2 * v), f = w.bodies.face[w.inf!.slot[k]], side = PATIENT.beside;
+  const sx = sinTurns(f) * side * 0.75, sy = -cosTurns(f) * side * 0.75;
+  return [x + ux * side + (sx - ux * side) * go, y + uy * side + (sy - uy * side) * go];
+}
+/** Where the nurse is who called out `said` ticks ago as she came for somebody (talk.ts haveThis): the last to set out by then. */
+export function comingNurse(w: World, said: number): [number, number] | undefined {
+  const inf = w.inf;
+  let best = -1, age = Infinity;
+  if (inf) for (let k = 0; k < PATIENTS.length; k++) {
+    const ph = inf.phase[k], a = inf.phaseT[k] + (ph === PT.led ? T(PATIENT.led) : 0);
+    if ((ph === PT.out || ph === PT.led) && inf.slot[k] >= 0 && a >= T(1) + said && a < age) { best = k; age = a; }
+  }
+  if (best < 0) return undefined;
+  const i = inf!.slot[best];
+  return nurseSpot(w, best, w.bodies.x[i], w.bodies.y[i], inf!.phaseT[best] / T(1));
 }
 
 function setPhase(w: World, k: number, phase: number): void {

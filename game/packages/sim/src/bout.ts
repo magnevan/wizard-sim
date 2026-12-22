@@ -170,7 +170,7 @@ const swingAt = (w: World): number => { const i = nearest(w, (s) => !(w.bout!.se
 /** Who is owed a thrust: the nearest who has landed one. */
 const thrustAt = (w: World): number => nearest(w, (s) => !!(w.bout!.seat[s] & BOUT_SEAT.done));
 
-const faceTo = (w: World, x: number, y: number): void => {
+export const faceHer = (w: World, x: number, y: number): void => {
   const b = w.bodies, her = w.bout!.state[BS.her];
   if (len(x - b.x[her], y - b.y[her]) > 1e-6) b.face[her] = atan2Turns(y - b.y[her], x - b.x[her]);
 };
@@ -178,7 +178,7 @@ const faceTo = (w: World, x: number, y: number): void => {
 /** A step toward (x, y), to `near` u from it: round the drum, never off the floor. */
 function walk(w: World, x: number, y: number, near: number): void {
   const b = w.bodies, her = w.bout!.state[BS.her], [cx, cy] = drumAt(w);
-  faceTo(w, x, y);
+  faceHer(w, x, y);
   const dx = x - b.x[her], dy = y - b.y[her], d = len(dx, dy), step = Math.min(BOUT.walk / 60, d - near);
   if (step <= 0) return;
   let nx = b.x[her] + (dx / d) * step, ny = b.y[her] + (dy / d) * step;
@@ -347,7 +347,7 @@ export function tickBout(w: World): void {
     case BOUT_PHASE.thrust:
       // the line follows them until the jab itself
       if (t >= 0 && b.kind[t] === KIND.wizard && st[BS.dur] - st[BS.t] >= T(BOUT.jab)) {
-        faceTo(w, b.x[t], b.y[t]);
+        faceHer(w, b.x[t], b.y[t]);
         bt.aim[0] = cosTurns(b.face[her]); bt.aim[1] = sinTurns(b.face[her]);
       }
       if (over) thrusted(w);

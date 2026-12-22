@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { BOUT_PHASE, BS, DID, DRUM_PHASE, DS, LINES, NO_INPUT, T, captionNow, createWorld, lineId, restore, say, snapshot, step, type World } from '../src';
+import { BOUT_PHASE, BS, DID, DRUM_PHASE, DS, LINES, NO_INPUT, SPEAKERS, T, captionNow as shown, createWorld, hears, infirmaryWell, lineId, markerOf, restore, say, snapshot, soundNow, speakerAt, spokenIn, standAt, step, type Line, type World } from '../src';
 
-const opening = (): World => createWorld(7, 2, { room: 'opening' });
+const put = (w: World, i: number, x: number, y: number): void => { w.bodies.x[i] = x; w.bodies.y[i] = y; };
+/** The opening with both wizards by the guards' yard, off its floor: near enough to hear it, and nothing there begins. */
+const opening = (): World => { const w = createWorld(7, 2, { room: 'opening' }); put(w, 0, 53, 25); put(w, 1, 54, 25); return w; };
+const captionNow = (w: World): Line | undefined => shown(w, [0, 1]);
 const run = (w: World, ticks: number): void => { for (let k = 0; k < ticks; k++) step(w, [NO_INPUT, NO_INPUT]); };
 
 describe('spoken lines', () => {
@@ -26,7 +29,6 @@ describe('spoken lines', () => {
 
   it('puts the line away while the maul moves, and brings it back', () => {
     const w = opening();
-    w.bodies.x[0] = 53; w.bodies.y[0] = 25; // near enough that the yard is awake, off its floor
     say(w, 'mend', 30);
     run(w, 5);
     const st = w.bout!.state, p = st[BS.phase];
@@ -78,5 +80,86 @@ describe('spoken lines', () => {
     const seen = new Set<string>();
     for (let k = 0; k < T(30); k++) { run(w, 1); const key = captionNow(w)?.key; if (key) seen.add(key); }
     expect([...seen]).toEqual(expect.arrayContaining(['choked', 'mend', 'mostly', 'thatsUs']));
+  });
+});
+
+describe('who says them, and to whom', () => {
+  const bench = (w: World) => markerOf(w.def, 'start--bench')!;
+
+  it('keeps a queue for each place, so two talk at once and neither waits', () => {
+    const w = opening(), at = bench(w);
+    put(w, 1, at.x, at.y + 4);
+    say(w, 'choked', 30); say(w, 'mend', 30); say(w, 'postings', 30);
+    run(w, 5);
+    expect([spokenIn(w, 'yard')?.key, spokenIn(w, 'court')?.key]).toEqual(['choked', 'postings']);
+    expect([shown(w, [0])?.key, shown(w, [1])?.key]).toEqual(['choked', 'postings']);
+    w.bout!.state[BS.phase] = BOUT_PHASE.swing; // the maul hushes its own yard only
+    expect([spokenIn(w, 'yard'), spokenIn(w, 'court')?.key]).toEqual([undefined, 'postings']);
+  });
+
+  it('starts no line till somebody can hear it, and drops it when its moment is past', () => {
+    const w = opening(), at = bench(w);
+    say(w, 'postings', 4);
+    run(w, T(2));
+    expect(spokenIn(w, 'court')).toBeUndefined();
+    put(w, 1, at.x, at.y + 4);
+    run(w, 2);
+    expect(spokenIn(w, 'court')?.key).toBe('postings');
+    const late = opening();
+    say(late, 'postings', 1);
+    run(late, T(2));
+    put(late, 1, at.x, at.y + 4);
+    run(late, 5);
+    expect(spokenIn(late, 'court')).toBeUndefined();
+  });
+
+  it('is heard within reach of whoever says it, and a far-off sound by all', () => {
+    const w = opening(), [x, y] = speakerAt(w, 'teacher')!, r = SPEAKERS.teacher.reach;
+    put(w, 0, x + r - 1, y); put(w, 1, x + r + 1, y);
+    expect([hears(w, 0, 'postings'), hears(w, 1, 'postings'), hears(w, 0, 'crunch'), hears(w, 1, 'crunch')]).toEqual([true, false, true, true]);
+    say(w, 'postings', 3); say(w, 'crunch', 3);
+    run(w, 3);
+    expect([shown(w, [0])?.key, shown(w, [1])?.key, soundNow(w)?.key]).toEqual(['postings', undefined, 'crunch']);
+  });
+
+  it('shows one screen the line of the nearest speaker', () => {
+    const w = opening(), well = infirmaryWell(w.def)!, guard = speakerAt(w, 'roadGuard')!, nurse = speakerAt(w, 'nurse')!;
+    put(w, 0, well.x, well.y); put(w, 1, guard[0] - 4, guard[1]);
+    say(w, 'goOn', 3); say(w, 'going', 3);
+    run(w, 2);
+    expect([shown(w, [0])?.key, shown(w, [1])?.key]).toEqual(['going', 'goOn']);
+    // a screen with both on it, one nearer her nurse than the other is to his guard
+    put(w, 0, nurse[0] + 2, nurse[1]);
+    expect(shown(w, [0, 1])?.key).toBe('going');
+  });
+
+  it('rolls back with what is waiting and being said at every place', () => {
+    const w = opening(), at = bench(w), other = opening();
+    put(w, 1, at.x, at.y + 4);
+    say(w, 'mend', 30); say(w, 'mostly', 30); say(w, 'postings', 30);
+    run(w, 20);
+    const then = snapshot(w);
+    run(w, T(3)); const once = [...w.talk!.state, ...w.talk!.queue, ...w.talk!.by, ...w.talk!.told];
+    restore(other, then); run(other, T(3));
+    expect([...other.talk!.state, ...other.talk!.queue, ...other.talk!.by, ...other.talk!.told]).toEqual(once);
+    expect([spokenIn(other, 'yard')?.key, spokenIn(other, 'court')?.key]).toEqual(['mostly', 'postings']);
+  });
+
+  it('has the sergeant turn to the wizard she speaks to', () => {
+    const w = opening();
+    put(w, 0, 53, 9); put(w, 1, 53, 25);
+    run(w, 5);
+    expect(captionNow(w)?.key).toBe('greet');
+    const [x, y] = speakerAt(w, 'sergeant')!, d = Math.hypot(53 - x, 9 - y), a = w.bodies.face[w.bout!.state[BS.her]] * Math.PI * 2;
+    expect(Math.cos(a) * (53 - x) / d + Math.sin(a) * (9 - y) / d).toBeGreaterThan(0.99);
+  });
+
+  it('has a place in the opening for everyone who has a line, and each line is somebody\'s or somewhere\'s', () => {
+    const w = opening();
+    run(w, 1);
+    const lost = Object.keys(SPEAKERS).filter((k) => k !== 'comingNurse' && !speakerAt(w, k as keyof typeof SPEAKERS));
+    expect(lost).toEqual([]);
+    expect(LINES.filter((l) => !l.by && !(l.who && l.place)).map((l) => l.key)).toEqual([]);
+    expect(standAt(w.def, 'oldSoldier', 'over')).not.toEqual(standAt(w.def, 'oldSoldier', 'calm'));
   });
 });

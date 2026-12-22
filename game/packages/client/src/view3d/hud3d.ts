@@ -20,6 +20,8 @@ import type { RuneFlight } from './fx/infusion';
 
 /** HUD px the pixel bar takes at the bottom of the view while a defence is driven (the painted HUD sets its own): the edge arrows keep above it. */
 const HUD_H = 74;
+/** How far from the view's edges speech keeps, as a share of its height. */
+const SPEECH_M = 0.012;
 /** The height (u) off-screen arrows aim at: a body's middle. */
 const AIM_H = 1.3;
 /** How far (u, along the ground) a point behind the camera is brought toward the target, so it projects the right way. */
@@ -31,7 +33,7 @@ export class Hud3D {
   readonly marks = new HudMarks();
   /** The painted rune keyboard, health, Concentration and Bindings (DOM over the view). */
   readonly paint: PaintedHud;
-  /** The spoken line, if any (DOM, near the top). */
+  /** What somebody near is saying, by their head (DOM). */
   private readonly spoken: Captions;
   private paintBox = { x: 0, y: 0, w: 0, h: 0 };
   private edges = new EdgeMarksCore();
@@ -73,6 +75,7 @@ export class Hud3D {
     this.art.c.width = this.hudW; this.art.c.height = this.hudH;
     this.art.x.imageSmoothingEnabled = false; this.art.x._fs = null;
     this.paintBox = this.paint.resize(screenW, screenH);
+    this.spoken.resize();
   }
 
   /** After each shown sim step: its events (dry runes, casts, hits). */
@@ -98,16 +101,20 @@ export class Hud3D {
       return { x: p.x / k, y: p.y / k };
     };
     this.marks.draw(c, w, { at, toHud }, t, ct);
+    const play = { x0: 0, y0: 0, x1: this.sw, y1: this.sh - (this.core.layers.bar.visible || !this.paint.rect.shown ? HUD_H * k : this.paintBox.h) };
     const edgeCam: EdgeCamera = {
       following: true, base: k, aimLift: 0,
-      playRect: () => ({ x0: 0, y0: 0, x1: this.sw, y1: this.sh - (this.core.layers.bar.visible || !this.paint.rect.shown ? HUD_H * k : this.paintBox.h) }),
+      playRect: () => play,
       viewToScreen: (x, y) => { const g = ground(x, y); return this.project(cam, g.x, g.y + AIM_H, g.z, true); },
     };
     this.edges.draw(w, edgeCam, ct, at, this.sink);
     this.core.draw(w, t, this.hudW, this.hudH);
     this.paint.update(w, t, this.core);
-    this.spoken.update(w, this.seat);
-    const L = this.core.layers;
+    const L = this.core.layers, m = Math.round(this.sh * SPEECH_M), top = L.top;
+    this.spoken.update(w, this.seat, {
+      view: { x0: m, y0: m, x1: this.sw - m, y1: play.y1 - m }, prompt: top.visible ? { x0: top.x * k, y0: top.y * k, x1: (top.x + top.c.width) * k, y1: (top.y + top.c.height) * k } : undefined,
+      at, now: ct, toScreen: (x, y, h) => { const g = ground(x, y); return this.project(cam, g.x, g.y + h, g.z, true); },
+    });
     for (const l of [L.top, L.bar, L.perks, L.over]) { if (l.visible) c.drawImage(l.c, l.x, l.y); l.dirty = false; }
     this.drawRune(c, t, toHud);
     if (this.caption) { const wd = this.caption.length * 4 + 6, x = Math.round(this.hudW / 2 - wd / 2); X.rect(c, x, 36, wd, 11, '#0a0810'); X.text(c, this.caption, x + 3, 39, '#ffd860'); }

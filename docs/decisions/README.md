@@ -52,6 +52,8 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Weapons and guards
 
+- 2026-12-21 · [The plain blade has its own numbers](design/2026-12-21-plain-blade-row.md)
+- 2026-12-21 · [The guardless hop passes through blows for a moment](design/2026-12-21-safe-hop.md)
 - 2026-12-15 · [Four guards redone as Shield's glass](design/2026-12-15-guards-redo.md)
 - 2026-12-15 · [The Ice bow's Special is Hail](design/2026-12-15-ice-bow-hail.md)
 - 2026-12-15 · [A weapon blow lands when the weapon connects](design/2026-12-15-weapon-blow-timeline.md)
@@ -117,6 +119,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-21 · [Arcane in devices and gear: the dormant glyph, Siphon, the Prism, Arcane weapons and guards](code/2026-12-21-arcane-gear.md)
 - 2026-12-21 · [Concentration and Bindings are derived from what stands, not stored as pools](code/2026-12-21-concentration-and-bindings.md)
 - 2026-12-21 · [Disruption: Arcane acts on held magic by amounts, and Expose is gone](code/2026-12-21-disruption.md)
+- 2026-12-21 · [The practice drum is turn-state plus rooted bodies, and blows reach it through a mode hook](code/2026-12-21-drum-state.md)
 - 2026-12-21 · [The infirmary's lesson is a wrapper on the opening's mode, woken by position](code/2026-12-21-infirmary-in-the-one-world.md)
 - 2026-12-21 · [Lightning in rule set D: one jump picker, the wettest then the nearest](code/2026-12-21-lightning-d.md)
 - 2026-12-21 · [A room's layout is its own module, fetched when the room is entered](code/2026-12-21-rooms-load-on-entry.md)

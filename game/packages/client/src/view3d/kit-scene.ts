@@ -45,6 +45,7 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   court: () => import('../world/kit-court.json'),
   practice: () => import('../world/kit-practice.json'),
   drum: () => import('../world/kit-practice.json'), // the practice ground with the drum on it (content's DERIVED_ROOMS)
+  flame: () => import('../world/kit-flame.json'),
   infirmary: () => import('../world/kit-infirmary.json'),
   buildings: () => import('../world/kit-buildings.json'),
   opening: () => import('../world/kit-opening.json'),

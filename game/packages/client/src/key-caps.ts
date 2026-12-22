@@ -9,11 +9,11 @@ import * as X from './art/px';
 import type { Ctx } from './art/px';
 import { runeKeys } from './rune-keys';
 
-export type Key = 'fire' | 'life' | 'sigil' | 'shift' | 'space' | 'rmb' | 'lmb' | 'x' | 'circle';
+export type Key = 'fire' | 'life' | 'shield' | 'sigil' | 'shift' | 'space' | 'rmb' | 'lmb' | 'x' | 'circle';
 export type Token = { key: Key; hold?: boolean } | 'then' | 'plus';
 
 const CAP_H = 16, GAP = 3;
-const CAP_W: Record<Key, number> = { fire: 17, life: 17, sigil: 17, shift: 30, space: 34, rmb: 14, lmb: 14, x: 15, circle: 22 };
+const CAP_W: Record<Key, number> = { fire: 17, life: 17, shield: 17, sigil: 17, shift: 30, space: 34, rmb: 14, lmb: 14, x: 15, circle: 22 };
 const SEP_W = 9;
 /** Seconds each press is shown for: a tap, and a hold. And a rest before it starts over. */
 const TAP = 0.42, HOLD = 1.1, REST = 0.7;
@@ -81,6 +81,9 @@ function cap(c: Ctx, tok: { key: Key; hold?: boolean }, x: number, y: number, do
   } else if (tok.key === 'life') {
     X.icon(c, 'life', x + Math.round(w / 2) - 4, fy + 2, down ? X.EL.life[1] : X.EL.life[2]);
     X.text(c, runeKeys.keyOf('life'), x + Math.round(w / 2) - 3, fy + 2, '#ffffff', OUT, 2); // a big W over the symbol
+  } else if (tok.key === 'shield') {
+    X.icon(c, 'shield', x + Math.round(w / 2) - 4, fy + 2, down ? X.EL.shield[1] : X.EL.shield[2]);
+    X.text(c, runeKeys.keyOf('shield'), x + Math.round(w / 2) - 3, fy + 2, '#ffffff', OUT, 2);
   } else if (tok.key === 'space') {
     X.text(c, 'SPACE', x + 7, fy + 4, down ? LIT : INK);
   } else if (tok.key === 'shift') {

@@ -52,5 +52,6 @@ export { MAX_GROUPS, ORDER, ORDER_NAME, groupHit, groupSeen, groupSize, joinGrou
 export { AMBUSH, AMBUSH_PHASE, AS, ATAG, ambushAt, ambushSoldier, ambushThanks, inAmbush } from './ambush';
 export { DRILL, DRILL_RULES, stageDrill } from './director-drill';
 export * from './drum';
+export * from './flame';
 export * from './orderly';
 export * from './bout';

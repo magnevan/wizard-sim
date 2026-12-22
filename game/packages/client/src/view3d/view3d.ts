@@ -22,6 +22,7 @@ import { applyMood, hazeAt, sweepHaze, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, t
 import { bakeContact, bakeLamps, primeBakes, useContact, type Crown } from '../world/lamp-bake';
 import { syncInfirmary } from './infirmary';
 import { DrumView } from './drum';
+import { FlameView } from './flame';
 import { BoutView, boutBodyFx } from './bout';
 import { OrderlyView } from './orderly';
 import { BatteryView } from './battery';
@@ -92,6 +93,8 @@ export class View3D implements GameView {
   readonly folk: Townsfolk;
   /** The practice drum's pieces, made the first time a drum world is drawn (view3d/drum.ts). */
   private drum: DrumView | null = null;
+  /** The ward line's heaps, made the first time a flame world is drawn (view3d/flame.ts). */
+  private flame: FlameView | null = null;
   private bout: BoutView | null = null;
   private orderly: OrderlyView | null = null;
   /** A battery set into the scene: its heads, circles, stakes and feed lines (battery.ts). */
@@ -530,6 +533,7 @@ export class View3D implements GameView {
     prof.begin('kit');
     if (this.kit.ready) {   // (not mid-build: kit-scene.ts load)
       syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
+      if (w.flame) (this.flame ??= new FlameView(this.scene)).sync(w, now, ground); else this.flame?.sync(w, now, ground);
       if (w.drum) (this.drum ??= new DrumView(this.scene)).sync(w, alpha, now, ground); else this.drum?.sync(w, alpha, now, ground);
       if (w.bout) (this.bout ??= new BoutView(this.scene)).sync(w, alpha, ground); else this.bout?.sync(w, alpha, ground);
       if (w.drum) (this.orderly ??= new OrderlyView(this.scene)).sync(w, now, ground); else this.orderly?.sync(w, now, ground);

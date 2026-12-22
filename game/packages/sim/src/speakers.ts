@@ -5,6 +5,7 @@
  * why: code/2026-12-22-lines-come-from-speakers
  */
 import { ARCH } from './archetypes';
+import { sergeantAtGate } from './battery-guard';
 import { BS } from './bout';
 import { DRUM_PHASE, DS } from './drum';
 import { len } from './geom';
@@ -44,9 +45,16 @@ interface Speaker {
   readonly spot?: (w: World, said: number) => Off | undefined;
 }
 
+/**
+ * To give a line its speaker, name one of these in its `by` (lines.ts). A new speaker is a row here: a body, or a `stand`
+ * the client's scenery is placed by (`who` on their row in client view3d/townsfolk.ts).
+ */
 const SPEAKER_LIST = {
   teacher: { who: 'Teacher', place: 'court', reach: 40, stand: { from: marker('start--bench'), at: [-18, -3.5] } },
-  sergeant: { who: 'Sergeant', place: 'yard', reach: 40, body: sergeant },
+  // (as far as from anywhere on her floor to the main gate)
+  sergeant: { who: 'Sergeant', place: 'yard', reach: 48, body: sergeant },
+  // and once she has come to the battery
+  gateSergeant: { who: 'Sergeant', place: 'battery', reach: 50, body: sergeantAtGate },
   orderly: { who: 'Orderly', place: 'yard', reach: 40, spot: (w) => (w.drum ? orderlyAt(w) : undefined) },
   oldSoldier: { who: 'Old soldier', place: 'yard', reach: 40, stand: { from: marker('drum'), at: { calm: [12.06, 4.47], loose: [12.06, 4.47], over: [12.1, -5.03] } } },
   // the one with his arm in a sling: from the yard he is heard by whoever goes out by the main gate beside it

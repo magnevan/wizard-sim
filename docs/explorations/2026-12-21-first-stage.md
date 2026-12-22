@@ -1,6 +1,6 @@
 # The first stage: from the spawn to the infirmary
 
-Design, 2026-12-21, with adversarial review rounds. The user approved it and its four pictures on 2026-12-21; the drum and the bout are built in grey (`#drum`). **Since 2026-12-22 the yard is [the gate guards' own, beside the main gate](2026-12-22-where-the-yard-belongs.md)**, which wins wherever this page still has the old place, its times, the runner or the map work for the old pit. It replaces the yard's walk-past stations ([2026-11-22](2026-11-22-weapons-yard-and-walks.md)).
+Design, 2026-12-21, with adversarial review rounds. The user approved it and its four pictures on 2026-12-21; the drum and the bout are built in grey (`#drum`). **Since 2026-12-22 the yard is [the gate guards' own, beside the main gate](2026-12-22-where-the-yard-belongs.md)**, which wins wherever this page still has the old place, its times, the runner or the map work for the old pit. **The court, the way to the yard, the whole bout (with what sets off the drum) and how lines are shown are replaced by [the opening made clear](2026-12-22-opening-made-clear.md)** after the user played it. It replaces the yard's walk-past stations ([2026-11-22](2026-11-22-weapons-yard-and-walks.md)).
 
 ## The question
 

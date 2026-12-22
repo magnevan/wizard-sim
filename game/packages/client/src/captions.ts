@@ -13,21 +13,21 @@ const CSS = `
   background: #1a0d18; border: .09em solid #c98b3c; box-shadow: 0 .15em .6em #000a, inset 0 0 0 .09em #3a2418;
   font: 400 clamp(15px, 1.95vh, 28px)/1.3 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; color: #f3e6cc; text-shadow: 0 1px 2px #000; }
 .speech.on { opacity: 1; }
-.speech b { display: block; font-size: .74em; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: #ffe2a0; }
+.speech b { display: block; font-size: .84em; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #ffe2a0; }
 .speech-sound { left: 50%; top: 1.85vh; transform: translateX(-50%); max-width: min(34em, 90%); background: #1a0d18b3; }
 .speech-say { max-width: min(23em, 60%); will-change: transform; }
 .speech-say svg { position: absolute; left: 0; top: 0; width: 1.5em; height: 1.5em; margin: -.75em 0 0 -.75em; overflow: visible; }
-.speech-say.far svg { width: 2em; height: 2em; margin: -1em 0 0 -1em; }
+.speech-say.far svg { width: 3.8em; height: 3.8em; margin: -1.9em 0 0 -1.9em; }
 .speech-say:not(.far) .arrow, .speech-say.far .tail { display: none; }
 `;
 /** The tail: a point 10 px past the rim (in its own 24 px square, the rim through the middle), its base inside the box so that the rim is broken there. And the edge's arrow, long and narrow so its way is plain, all of it outside the box. */
 const TAIL = '<svg viewBox="-12 -12 24 24"><g class="tail"><path d="M-2.4 -8 L10 0 L-2.4 8 Z" fill="#1a0d18"/><path d="M0 -7.4 L10 0 L0 7.4" fill="none" stroke="#c98b3c" stroke-width="1.5" stroke-linejoin="round"/></g>'
-  + '<path class="arrow" d="M1.5 -5.5 L17 0 L1.5 5.5 L4.5 0 Z" fill="#ffc766" stroke="#1a0d18" stroke-width="1.6" stroke-linejoin="round" paint-order="stroke"/></svg>';
+  + '<path class="arrow" d="M1.5 -5.5 L17 0 L1.5 5.5 L4.5 0 Z" fill="#e0a044" stroke="#1a0d18" stroke-width="2" stroke-linejoin="round" paint-order="stroke"/></svg>';
 /** How far the tail, and the edge's arrow, reach out of the box with the air past them, in ems. */
-const TAIL_EM = 0.8, ARROW_EM = 1.5;
+const TAIL_EM = 0.8, ARROW_EM = 2.8;
 /** How high (u) over where they stand a speaker's head ends. */
 export const HEAD = 2.8;
-const HEADS: Partial<Record<SpeakerKey, number>> = { sergeant: 3.3 };
+const HEADS: Partial<Record<SpeakerKey, number>> = { sergeant: 3.3, gateSergeant: 3.3 };
 /** A wizard's hat's tip (u). */
 const HAT = 3.1;
 /** Per s: how fast the box moves over when it changes side. */

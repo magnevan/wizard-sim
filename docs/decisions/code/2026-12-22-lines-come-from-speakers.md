@@ -16,6 +16,6 @@ topic: Sim and determinism
 - Letting a line nobody hears step aside for the next in its queue: an answer would then come before what it answers.
 - One queue per speaker: two people in one yard would talk over each other.
 
-**Consequences.** A new speaker is a row in `SPEAKERS`; one who talks at two places is two rows with one name. Moving a piece they stand by means moving their offset, which `client/test/speech.test.ts` and `road-out.test.ts` check. The wounded guard who speaks as you leave by the main gate is the soldier with the sling in the yard, about 35 u off, so his box is at the screen's edge.
+**Consequences.** A new speaker is a row in `SPEAKERS`; one who talks at two places is two rows with one name (the sergeant's yard and battery). Moving a piece they stand by means moving their offset, which `client/test/speech.test.ts` and `road-out.test.ts` check. The wounded guard who speaks as you leave by the main gate is the soldier with the sling in the yard, about 35 u off, so his box is at the screen's edge.
 
 **Record.** Builds on [which caption shows is sim state](2026-12-22-captions-in-state.md).

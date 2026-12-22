@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOUT_PHASE, BS, DID, DRUM_PHASE, DS, LINES, NO_INPUT, SPEAKERS, T, captionNow as shown, createWorld, hears, infirmaryWell, lineId, markerOf, restore, say, snapshot, soundNow, speakerAt, spokenIn, standAt, step, type Line, type World } from '../src';
+import { BOUT_PHASE, BS, DID, DRUM_PHASE, DS, LINES, NO_INPUT, SPEAKERS, T, captionNow as shown, createWorld, hears, infirmaryWell, lineId, markerOf, restore, say, sergeantAtGate, snapshot, soundNow, speakerAt, spokenIn, standAt, step, type Line, type World } from '../src';
 
 const put = (w: World, i: number, x: number, y: number): void => { w.bodies.x[i] = x; w.bodies.y[i] = y; };
 /** The opening with both wizards by the guards' yard, off its floor: near enough to hear it, and nothing there begins. */
@@ -81,6 +81,15 @@ describe('spoken lines', () => {
     for (let k = 0; k < T(30); k++) { run(w, 1); const key = captionNow(w)?.key; if (key) seen.add(key); }
     expect([...seen]).toEqual(expect.arrayContaining(['choked', 'mend', 'mostly', 'thatsUs']));
   });
+
+  it('has the sergeant call after whoever leaves by the main gate, drill or no drill', () => {
+    for (const checkpoint of ['court', 'infirmary']) { // the drill not begun, and over
+      const w = createWorld(7, 1, { room: 'opening', checkpoint }), m = markerOf(w.def, 'court--gate-battery')!;
+      w.bodies.x[0] = m.x; w.bodies.y[0] = m.y + 3;
+      run(w, 3);
+      expect(captionNow(w)?.key).toBe('horn');
+    }
+  });
 });
 
 describe('who says them, and to whom', () => {
@@ -161,9 +170,20 @@ describe('who says them, and to whom', () => {
   it('has a place in the opening for everyone who has a line, and each line is somebody\'s or somewhere\'s', () => {
     const w = opening();
     run(w, 1);
-    const lost = Object.keys(SPEAKERS).filter((k) => k !== 'comingNurse' && !speakerAt(w, k as keyof typeof SPEAKERS));
+    const lost = Object.keys(SPEAKERS).filter((k) => k !== 'comingNurse' && k !== 'gateSergeant' && !speakerAt(w, k as keyof typeof SPEAKERS));
     expect(lost).toEqual([]);
     expect(LINES.filter((l) => !l.by && !(l.who && l.place)).map((l) => l.key)).toEqual([]);
     expect(standAt(w.def, 'oldSoldier', 'over')).not.toEqual(standAt(w.def, 'oldSoldier', 'calm'));
+  });
+
+  it('has the sergeant speak from the battery once she has come to it, and no more from the yard', () => {
+    const w = createWorld(7, 1, { room: 'opening', checkpoint: 'battery-repair' });
+    run(w, 2);
+    const her = sergeantAtGate(w), [x, y] = speakerAt(w, 'gateSergeant')!;
+    expect([x, y]).toEqual([w.bodies.x[her], w.bodies.y[her]]);
+    put(w, 0, x, y - 20);
+    say(w, 'thatWasTwo', 3, { first: true });
+    run(w, 3);
+    expect(shown(w, [0])?.key).toBe('thatWasTwo');
   });
 });

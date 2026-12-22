@@ -63,19 +63,20 @@ function chillHolds(w: World, i: number): boolean {
 
 const canAct = (w: World, i: number) => !w.bodies.stun[i] && !w.bodies.frozen[i] && !w.bodies.down[i];
 
-/** Can body i (an enemy or an ally) fight body t: a wizard still up or an ally for an enemy, a live enemy that fights for an ally? */
+/** Can body i (an enemy or an ally) fight body t: a wizard still up or an ally for an enemy (not one the mode spares, while it lies floored), a live enemy that fights for an ally? */
 function isPrey(w: World, i: number, t: number): boolean {
   const b = w.bodies, k = b.kind[t];
   if (b.kind[i] === KIND.ally) return k === KIND.enemy && b.hp[t] > 0 && !ARCHETYPES[b.arch[t]].passive;
-  return (k === KIND.wizard && !b.downed[t]) || (k === KIND.ally && b.hp[t] > 0);
+  return (k === KIND.wizard && !b.downed[t]) || (k === KIND.ally && b.hp[t] > 0 && !(b.down[t] && w.mode.spares?.(w, t)));
 }
 
-/** The nearest body i can fight (isPrey); an ally looks only as far as its sight. -1: none. */
+/** The nearest body i can fight (isPrey); an ally looks only as far as its sight, and its mode's leave (allyMinds). -1: none. */
 function nearestPrey(w: World, i: number): number {
   const b = w.bodies;
+  const minds = b.kind[i] === KIND.ally ? w.mode.enemies?.allyMinds : undefined;
   let best = -1, bd = b.kind[i] === KIND.ally ? ARCHETYPES[b.arch[i]].sight ?? 0 : Infinity;
   for (let s = 0; s < b.kind.length; s++) {
-    if (s === i || !isPrey(w, i, s)) continue;
+    if (s === i || !isPrey(w, i, s) || (minds && !minds(w, i, s))) continue;
     // steam: a hidden one counts only where this enemy last saw it (veil.ts)
     const lost = hiddenFrom(w, i, s);
     if (lost && b.seenT[i] !== s) continue;

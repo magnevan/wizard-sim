@@ -290,6 +290,7 @@ function clocks(w: World): void {
 /** The bout each tick, before the drum's. */
 export function tickBout(w: World): void {
   const bt = w.bout!, st = bt.state, b = w.bodies, her = st[BS.her], drum = w.drum!;
+  if (her < 0) return; // she has gone to the battery (battery-guard.ts)
   b.hp[her] = b.maxHp[her];
   b.vx[her] = b.vy[her] = b.kx[her] = b.ky[her] = 0;
   if (st[BS.rockT] > 0) st[BS.rockT]--;

@@ -586,7 +586,7 @@ export class SoundLab {
           const n = this.takes.get(s.key) ?? 1;
           const ls = (this.ref as unknown as Record<string, readonly KitLayer[] | undefined>)?.[s.key] ?? this.ref?.spells?.[s.key] ?? [];
           const ours = ls.find((l) => l.about?.length);
-          said.textContent = n === 0 ? (s.other === 'Reference' ? 'Reference: Magicka\'s own sound (the dev baseline).' : `${s.other}: the sound it would replace, to compare.`) : ours?.about ? `Prompt: ${ours.about[Math.min(n, ours.about.length) - 1]}` : '';
+          said.textContent = n === 0 ? (s.other === 'Reference' ? 'Reference: Magicka\'s own sound (the dev baseline).' : s.other === 'Silent' ? 'Silent: what the game does today.' : `${s.other}: the sound it would replace, to compare.`) : ours?.about ? `Prompt: ${ours.about[Math.min(n, ours.about.length) - 1]}` : '';
           for (const [k, b] of picks) b.classList.toggle('on', k === n);
           for (const [k, b] of boxes) b.style.display = k === n || boxes.length === 1 ? '' : 'none';
           sec.classList.toggle('solo', this.solo === s.key && !!this.demo);

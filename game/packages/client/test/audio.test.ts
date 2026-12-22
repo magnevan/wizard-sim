@@ -608,6 +608,26 @@ describe('the director', () => {
     if (voice === 'arcane') expect(heard.indexOf('kit:nova')).toBeGreaterThan(heard.indexOf(voice));
   });
 
+  test('outside the Lab a full charge is silent, and a held nova has no rise', () => {
+    for (const spell of ['arcane,arcane/ringheld', 'earth,earth/force', 'earth,life/force']) {
+      const run = (hide: boolean): string[] => {
+        const d = new SoundDirector(new FakeSink(), seeded(1)), w = createWorld(7, 1, { room: 'sanctum' }), demo = parseDemo(spell)!, heard: string[] = [];
+        d.onPlan = name => heard.push(name);
+        for (let t = 0; t < 80; t++) {
+          w.seats.runes.fill(5);
+          step(w, [demoInput(w, t, 0, demo), NO_INPUT, NO_INPUT, NO_INPUT]);
+          if (hide) w.events = w.events.filter(e => e.ev !== EV.chargeFull);
+          d.afterStep(w, () => true);
+          d.frame(w, ear, t / 60);
+        }
+        return heard;
+      };
+      const heard = run(false);
+      expect(heard).toEqual(run(true));
+      if (spell.startsWith('arcane')) expect(heard.some(name => /charge/.test(name))).toBe(false);
+    }
+  });
+
   test('a real fight plays through the director without throwing, within its limits', () => {
     const s = new FakeSink(), d = new SoundDirector(s, seeded(1)), w = createWorld(7, 2, { room: 'sanctum', dummies: false }), demo = parseDemo('fire,fire/force')!;
     devWavesFromStart(w);

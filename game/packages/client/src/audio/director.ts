@@ -416,7 +416,7 @@ export class SoundDirector {
       if (ph === PHASE.channel) {
         const { snd, sig } = this.heldSpell(w, i);
         add(`chan:${i}|${sig}`, { plan: () => composeSustain(sustainOf(snd), this.rand), tail: () => composeStop(sustainOf(snd), this.rand), x: b.x[i], y: b.y[i], gain: 1 });
-      } else if (this.fullStudy && s.weaponArm[i]) {
+      } else if (this.fullStudy && s.weaponArm[i] && ph !== PHASE.charge) {
         // A nova arms before the cast, outside PHASE.charge. Fade the rise at the flash.
         const spec = chargingSpec(w, i);
         if (spec && s.chargeT[i] < chargeTicks(spec)) {

@@ -1,6 +1,6 @@
 // Someone to follow (guide.ts): they wait for the hindmost wizard, come back after dawdling, and roll back.
 import { describe, expect, it } from 'vitest';
-import { LEAD, LEAD_GUARD, LEAD_PHASE, DS, NO_INPUT, ORDERLY_LEAD, endDrum, T, createWorld, leadAlong, leadBody, leadPhase, leadRoutes, routePoint, step, type PlayerInput, type World } from '../src';
+import { LEAD, LEAD_GUARD, LEAD_PHASE, DS, NO_INPUT, ORDERLY_LEAD, endDrum, T, createWorld, leadAlong, leadBody, leadPhase, leadRoutes, lineAt, lineDone, routeAt, routePoint, spokenIn, step, type PlayerInput, type World } from '../src';
 import { TS, LESSON, LESSON_PHASE } from '../src/teaching';
 import { hashWorld, restore, snapshot } from '../src';
 
@@ -29,6 +29,47 @@ describe('the young guard', () => {
     run(w, T(8));
     expect(leadPhase(w, LEAD_GUARD)).toBe(LEAD_PHASE.lead);
     expect(Math.abs(leadAlong(w, LEAD_GUARD) - FROM - LEAD.ahead)).toBeLessThan(1.5);
+  });
+
+  /** Walks seat 0 down the guard's whole route after him, then stands at the steps: what was said in the yard and on the way, in order. He stands `wait` s on the road first. */
+  function follow(on: (w: World) => void, wait = 0): string[] {
+    const w = burst(), r = leadRoutes(w.def)[LEAD_GUARD]!, end = r.s[r.s.length - 1], said: string[] = [];
+    put(w, 0, FROM);
+    let hold = T(wait);
+    for (let k = 0; k < T(70); k++) {
+      const at = routeAt(r, w.bodies.x[0], w.bodies.y[0]), [x, y] = routePoint(r, Math.min(end - 3, at + 2));
+      const dx = x - w.bodies.x[0], dy = y - w.bodies.y[0], d = Math.hypot(dx, dy);
+      step(w, [d > 0.5 && !(at > 158 && hold-- > 0) ? { ...NO_INPUT, moveX: Math.round(dx / d * 127), moveY: Math.round(dy / d * 127) } : NO_INPUT]);
+      on(w);
+      for (const p of ['road', 'yard'] as const) { const l = spokenIn(w, p); if (l && !said.includes(l.key)) said.push(l.key); }
+    }
+    return said;
+  }
+  it('talks of the machines on the lawn, and says who the sergeant is before he calls to her', () => {
+    // (whatever the show is at as they come: longer on the road each time)
+    for (const wait of [0, 3, 6, 9, 12]) {
+      expect(follow(() => {}, wait).filter((key) => key !== 'goneBram'), `${wait} s`).toEqual(['thisWay', 'mends', 'practice', 'theSergeant', 'helpHere']);
+    }
+  });
+  it('keeps who she is for the hindmost, not for a friend who stands by the yard already', () => {
+    const w = burst(2), r = leadRoutes(w.def)[LEAD_GUARD]!;
+    put(w, 0, FROM + 80); put(w, 1, r.s[r.s.length - 1] - 1);
+    run(w, T(25)); // (he runs up to seat 0 from the court)
+    expect(lineDone(w, 'theSergeant') || spokenIn(w, 'yard')?.key === 'theSergeant').toBe(false);
+    put(w, 0, r.s[r.s.length - 1] - 3);
+    let heard = false;
+    for (let k = 0; k < T(8) && !heard; k++) { run(w, 1); heard = spokenIn(w, 'yard')?.key === 'theSergeant'; }
+    expect(heard).toBe(true);
+  });
+  it('explains nothing once somebody has stepped in front of the line', () => {
+    let done = false;
+    const said = follow((w) => {
+      if (done || !w.talk || spokenIn(w, 'yard')?.key !== 'theSergeant') return;
+      done = true;
+      const [x, y] = lineAt(w);
+      w.bodies.x[0] = x; w.bodies.y[0] = y - 1;
+    });
+    expect(said.slice(said.indexOf('theSergeant')).filter((key) => key !== 'goneBram')).toEqual(['theSergeant', 'gateLine']);
   });
 
   it('waits for the hindmost wizard, then comes back for them', () => {

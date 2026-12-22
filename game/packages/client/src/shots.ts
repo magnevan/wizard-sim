@@ -112,7 +112,7 @@ const SHOTS: Record<string, Shot> = {
   // a wizard run ahead of him, and the orderly setting off from the yard
   'lead-road': { room: 'opening', wiz: [[323, 218], [321, 217]], gob: [], face: 0.25, lead: 'guard', ticks: 690 },
   'lead-straw': { room: 'opening', wiz: [[385, 249], [383, 250]], gob: [], face: 0, lead: 'guard', ticks: 1700 },
-  'lead-yard': { room: 'opening', wiz: [[415, 248], [414, 249]], gob: [], face: 0, lead: 'guard', ticks: 2200 },
+  'lead-yard': { room: 'opening', wiz: [[415, 248], [414, 249]], gob: [], face: 0, lead: 'guard', ticks: 2200, say: 'theSergeant' },
   'lead-pair': { room: 'opening', wiz: [[401, 250], [400, 253]], gob: [], face: 0, lead: 'guard', ticks: 1700, struck: true },
   // his words: on screen, and from off it once the wizards have run on (`then`: where they are by then)
   'lead-say': { room: 'opening', wiz: [[323, 218], [321, 217]], gob: [], face: 0.25, lead: 'guard', ticks: 690, say: 'thisWay' },

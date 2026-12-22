@@ -57,6 +57,7 @@ const LIST = [
   { key: 'mends', by: 'youngGuardOnWay', text: "You mend machines, don't you? You'll have plenty to do today.", seconds: 4 },
   { key: 'comeOn', by: 'youngGuardOnWay', text: 'Come on! This way!', seconds: 2.5 },
   { key: 'watchIt', by: 'youngGuardOnWay', text: "Hey! Watch that thing, I'm on your side!", seconds: 2.5 },
+  { key: 'theSergeant', by: 'youngGuardAtYard', text: "That's the sergeant. She'll teach you to defend yourself.", seconds: 3.5 },
   { key: 'helpHere', by: 'youngGuardAtYard', text: "Sergeant! Help's here.", seconds: 2.5 },
   { key: 'followMe', by: 'leadOrderly', text: "Stay close. It's down this road.", seconds: 3 },
   { key: 'comeAlong', by: 'leadOrderly', text: "Please. They can't wait.", seconds: 2.5 },

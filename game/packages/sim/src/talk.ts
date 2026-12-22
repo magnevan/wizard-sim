@@ -238,7 +238,9 @@ function tellYard(w: World): void {
     return;
   }
   if (st[BS.brief] === T(LINE.brief)) {
-    unsay(w, 'goneBram'); say(w, 'gateLine', TALK.hold, { first: true });
+    unsay(w, 'goneBram');
+    for (const key of ['theSergeant', 'helpHere'] as const) if (waiting(w, key)) unsay(w, key); // she has seen them: too late to tell of her, or call her
+    say(w, 'gateLine', TALK.hold, { first: true });
     // a friend is still speaking: her time to say why runs from when she begins
     if (waiting(w, 'gateLine')) st[BS.brief]++;
   }

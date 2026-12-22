@@ -18,4 +18,6 @@ topic: Sim and determinism
 
 **Rejected.** Drawn scenery moved by the client, as the townsfolk are: two players would see him in different places. Running ahead of the front wizard: the slower friend loses the only cue they have. An arrow or a path on the ground for everyone: a person you follow also says why you're going.
 
+The path the ground does show is worn earth, not a marker: [the walk to the yard](2026-12-22-walk-to-the-yard.md).
+
 **Consequences.** A leader takes a body slot. A checkpoint past the court starts without the guard, and past the yard without the orderly. If something holds a leader for `LEAD.stuck` s, they are moved 1.5 u up their route.

@@ -163,6 +163,25 @@ const DEPTH_COPY = new THREE.ShaderMaterial({
   depthTest: true, depthFunc: THREE.AlwaysDepth, depthWrite: true, colorWrite: false,
 });
 
+/** What one step of handing shaders over compiles: `objects` as drawn in `scene` (`alone`: not their children), and with `textures` uploads theirs. */
+interface Group { scene: THREE.Scene; camera: THREE.Camera; objects: readonly THREE.Object3D[]; alone?: boolean; textures?: boolean }
+/**
+ * handOver: how many programs may be unfinished before it hands over more, how often it looks (ms) and how many times
+ * before it goes on anyway; and how many new materials of the world go at once.
+ */
+const HAND_OUT = 24, HAND_MS = 25, HAND_LOOKS = 20, HAND_MATS = 4;
+
+/** Upload the textures of what is under `root` (sprite sheets, noise), which three otherwise does at their first draw. */
+function upload(renderer: THREE.WebGLRenderer, root: THREE.Object3D): void {
+  root.traverse((o) => {
+    for (const m of [o as THREE.Mesh].flatMap((x) => x.material ?? [])) {
+      for (const u of Object.values((m as THREE.ShaderMaterial).uniforms ?? {})) if ((u.value as THREE.Texture)?.isTexture) renderer.initTexture(u.value as THREE.Texture);
+      const map = (m as THREE.MeshBasicMaterial).map;
+      if (map) renderer.initTexture(map);
+    }
+  });
+}
+
 export class FxStage {
   /**
    * Distortion: meshes here draw a screen offset in pixels (rg, added together; b only keeps a fragment from being
@@ -214,6 +233,9 @@ export class FxStage {
   /** Shaders are compiling and the picture is held back, or the first frames after are drawing (only with `hold`). */
   get busy(): boolean { return this.hold && (this.pending || this.warming !== null || this.settle > 0); }
 
+  /** The next render starts a warm-up. */
+  get due(): boolean { return this.hold && this.pending; }
+
   /** Nothing is drawn yet: the programs are about to compile, or compiling. Drawing with them now would wait on each in turn. */
   get holding(): boolean { return this.hold && (this.pending || this.warming !== null); }
 
@@ -221,35 +243,93 @@ export class FxStage {
   rewarm(): void { this.pending = true; }
 
   /**
-   * Compile shaders now, with the effects' own target bound so the programs match the ones drawn later: the world's
-   * (`world`, as drawn), and every effect's, hidden ones too, instead of each one the first time it shows. Returns what each program draws, by name.
+   * Compile the effects' shaders now, with their own target bound so the programs match the ones drawn later, hidden
+   * ones too, instead of each one the first time it shows (without `hold`: a held stage's go by handOver).
    */
-  private warm(renderer: THREE.WebGLRenderer, camera: THREE.Camera, world?: THREE.Scene, worldCam?: THREE.Camera): Map<unknown, string> {
-    const names = new Map<unknown, string>();
-    const compile = (scene: THREE.Scene, cam: THREE.Camera) => {
-      try {
-        for (const m of renderer.compile(scene, cam) as unknown as Set<THREE.Material>) names.set((renderer.properties.get(m) as { currentProgram?: unknown }).currentProgram, m.name || m.type);
-      } catch { /* a failed warm-up only costs the hitch */ }
-    };
-    // first: it draws, which waits for its programs and for every one queued before them
+  private warm(renderer: THREE.WebGLRenderer, camera: THREE.Camera): void {
+    this.warmGrade(renderer);   // (first: it draws, which waits for its programs and for every one queued before them)
+    for (const scene of [this.scene, this.distort]) { this.compileInto(renderer, camera, scene, scene.children); upload(renderer, scene); }
+  }
+
+  /** The effects' programs have been handed over ahead of the first warm-up (warmEarly), or are being. */
+  private early = false;
+
+  /**
+   * Hand the effects' programs to the driver while a scene still loads, once a page: they don't depend on the scene,
+   * and the driver compiles on cores of its own. The next warm-up ends this and hands over what is left.
+   * why: code/2026-12-22-load-overlap
+   */
+  async warmEarly(renderer: THREE.WebGLRenderer, camera: THREE.Camera): Promise<void> {
+    if (this.early || !this.hold) return;
+    this.early = true;
+    const turn = this.turn;
     this.warmGrade(renderer);
-    if (world && worldCam) compile(world, worldCam);
-    for (const scene of [this.scene, this.distort]) {
-      const hidden: THREE.Object3D[] = [];
-      scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
-      compile(scene, camera);
-      for (const o of hidden) o.visible = false;
-      // and upload their textures (sprite sheets, noise), which three otherwise does at their first draw
-      scene.traverse((o) => {
-        for (const m of [o as THREE.Mesh].flatMap((x) => x.material ?? [])) {
-          for (const u of Object.values((m as THREE.ShaderMaterial).uniforms ?? {})) if ((u.value as THREE.Texture)?.isTexture) renderer.initTexture(u.value as THREE.Texture);
-          const map = (m as THREE.MeshBasicMaterial).map;
-          if (map) renderer.initTexture(map);
-        }
-      });
+    await this.handOver(renderer, this.effectGroups(camera), () => turn === this.turn);
+  }
+
+  /** Hand over the programs of some of the world's meshes now, ahead of the warm-up: they must be lit as they will be drawn. */
+  warmFirst(renderer: THREE.WebGLRenderer, camera: THREE.Camera, world: THREE.Scene, meshes: readonly THREE.Object3D[]): void {
+    if (this.hold) this.compileInto(renderer, camera, world, meshes);
+  }
+
+  /** The effects, each effect's group on its own. */
+  private effectGroups(camera: THREE.Camera): Group[] {
+    return [this.scene, this.distort].flatMap((scene) => scene.children.map((o) => ({ scene, camera, objects: [o], textures: true })));
+  }
+
+  /** The world's meshes, a few new materials at a time, then the rest (the same materials on other shapes, most of whose programs are made by then). */
+  private worldGroups(world: THREE.Scene, camera: THREE.Camera): Group[] {
+    const seen = new Set<THREE.Material>(), firsts: THREE.Object3D[] = [], groups: Group[] = [];
+    world.traverse((o) => {
+      const mats = [(o as THREE.Mesh).material ?? []].flat();
+      if (mats.some((m) => !seen.has(m))) { firsts.push(o); for (const m of mats) seen.add(m); }
+    });
+    for (let i = 0; i < firsts.length; i += HAND_MATS) groups.push({ scene: world, camera, objects: firsts.slice(i, i + HAND_MATS), alone: true });
+    return [...groups, { scene: world, camera, objects: world.children }];
+  }
+
+  /**
+   * Hand groups' programs to the driver one after another with the page free in between, and never many unfinished at
+   * once: the graphics process takes them in one by one, and whatever the page asks or draws meanwhile waits behind
+   * all it was given. Stops when `go` says so. why: code/2026-12-22-load-overlap
+   */
+  private async handOver(renderer: THREE.WebGLRenderer, groups: Group[], go: () => boolean, says?: (done: number) => void): Promise<Map<unknown, string>> {
+    const names = new Map<unknown, string>();
+    let out: Prog[] = [];
+    for (const [i, g] of groups.entries()) {
+      const known = new Set(renderer.info.programs);
+      this.compileInto(renderer, g.camera, g.scene, g.objects, names, g.alone);
+      if (g.textures) for (const o of g.objects) upload(renderer, o);
+      const made = (renderer.info.programs ?? []).filter((p) => !known.has(p)) as unknown as Prog[];
+      if (!made.length) continue;
+      out.push(...made);
+      says?.(i);
+      await painted();
+      // (a few effects never say they are ready until drawn, so no wait here is long)
+      for (let k = 0; go(); k++) {
+        out = out.filter((p) => p.program && !p.isReady());
+        if (out.length < HAND_OUT || k === HAND_LOOKS) break;
+        await new Promise((ok) => setTimeout(ok, HAND_MS));
+      }
+      if (!go()) break;
     }
     return names;
   }
+
+  /**
+   * Start compiling what `objects` wear (with `alone`, not their children) as drawn into a target in `scene`, whose
+   * lights and haze count. three compiles a scene; this stands in for one with only these in it.
+   */
+  private compileInto(renderer: THREE.WebGLRenderer, camera: THREE.Camera, scene: THREE.Scene, objects: readonly THREE.Object3D[], names?: Map<unknown, string>, alone = false): void {
+    const some = { traverse: (f: (o: THREE.Object3D) => void) => { for (const o of objects) if (alone) f(o); else o.traverse(f); }, traverseVisible: () => {} } as unknown as THREE.Object3D;
+    const keep = renderer.getRenderTarget();
+    renderer.setRenderTarget(this.anyTarget);   // (a program for a target differs from one for the canvas)
+    try {
+      for (const m of renderer.compile(some, camera, scene) as unknown as Set<THREE.Material>) names?.set((renderer.properties.get(m) as { currentProgram?: unknown }).currentProgram, m.name || m.type);
+    } catch { /* a failed warm-up only costs the hitch */ } finally { renderer.setRenderTarget(keep); }
+  }
+  private readonly anyTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+
   /** Draw calls and triangles of the effects alone in the last frame (renderer.info, for the lab's stats). */
   readonly stats = { calls: 0, triangles: 0 };
 
@@ -270,11 +350,15 @@ export class FxStage {
     FX_U.uDepth.value = this.rt.depthTexture; FX_U.uRes.value.copy(size); FX_U.uNear.value = camera.near; FX_U.uFar.value = camera.far;
     if (this.hold && this.pending) {
       this.pending = false;
-      renderer.setRenderTarget(this.rt);
-      loadTiming.enter('shaders', 'the graphics driver is compiling');
-      const told = loadTiming.mine();
-      const names = this.warm(renderer, fxCamera, world, camera), turn = ++this.turn;
-      const job = programsReady([...(renderer.info.programs ?? [])] as unknown as Prog[], { told, names, current: () => turn === this.turn }).then(async () => {
+      loadTiming.enter('shaders', 'handing them to the graphics driver');
+      const told = loadTiming.mine(), turn = ++this.turn, current = () => turn === this.turn;
+      this.warmGrade(renderer);   // (it draws: before more is queued)
+      this.early = true;
+      const groups = [...this.worldGroups(world, camera), ...this.effectGroups(fxCamera)];
+      const job = this.handOver(renderer, groups, current, (i) => told.count(i, groups.length, 'groups', 'handing shaders to the graphics driver')).then((names) =>
+        // (the list is whole only now)
+        programsReady([...(renderer.info.programs ?? [])] as unknown as Prog[], { told, names, current }),
+      ).then(async () => {
         if (this.warming !== job) return;
         told.enter('ground', 'the ground in view');
         await painted();
@@ -283,7 +367,6 @@ export class FxStage {
         this.warming = null; this.settle = 2;
       });
       this.warming = job;
-      renderer.setRenderTarget(null);
     }
     // the canvas keeps the last frame drawn (or the page's background) meanwhile
     if (this.hold && this.warming) return;
@@ -406,7 +489,7 @@ export class FxStage {
     if (box) { const s = renderer.getSize(new THREE.Vector2()); renderer.setViewport(0, 0, s.x, s.y); renderer.setScissorTest(false); }
   }
 
-  dispose(): void { this.last = null; this.rt?.dispose(); this.rtOff?.dispose(); this.rtBent?.dispose(); this.quad.dispose(); this.out.dispose(); this.freeGrade(); this.gradeQuad.dispose(); this.depthQuad.dispose(); }
+  dispose(): void { this.last = null; this.turn++; this.anyTarget.dispose(); this.rt?.dispose(); this.rtOff?.dispose(); this.rtBent?.dispose(); this.quad.dispose(); this.out.dispose(); this.freeGrade(); this.gradeQuad.dispose(); this.depthQuad.dispose(); }
 }
 
 /** Whether anything shown under `o` draws into the depth buffer (an ice spike, a frost missile). */

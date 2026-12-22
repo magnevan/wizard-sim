@@ -1,6 +1,6 @@
 # Load time
 Status: active · Last touched: 2026-12-22
-Record: [first measurement](../explorations/2026-12-20-load-time.md), [code/2026-12-20-floor-program-key](../decisions/code/2026-12-20-floor-program-key.md), [code/2026-12-20-building-mesh-speed](../decisions/code/2026-12-20-building-mesh-speed.md), [code/2026-12-20-load-timing](../decisions/code/2026-12-20-load-timing.md), [code/2026-12-22-loading-detail](../decisions/code/2026-12-22-loading-detail.md). Related: [code/2026-12-14-effects-rehearsal](../decisions/code/2026-12-14-effects-rehearsal.md), [code/2026-12-03-loading-screen](../decisions/code/2026-12-03-loading-screen.md)
+Record: [first measurement](../explorations/2026-12-20-load-time.md), [code/2026-12-20-floor-program-key](../decisions/code/2026-12-20-floor-program-key.md), [code/2026-12-20-building-mesh-speed](../decisions/code/2026-12-20-building-mesh-speed.md), [code/2026-12-20-load-timing](../decisions/code/2026-12-20-load-timing.md), [code/2026-12-22-loading-detail](../decisions/code/2026-12-22-loading-detail.md), [code/2026-12-22-load-overlap](../decisions/code/2026-12-22-load-overlap.md). Related: [code/2026-12-14-effects-rehearsal](../decisions/code/2026-12-14-effects-rehearsal.md), [code/2026-12-03-loading-screen](../decisions/code/2026-12-03-loading-screen.md)
 
 ## Where it stands
 The user finds loading slow, on a fresh load and on room switches, locally too. Every load times its stages (`[load]` console lines, F4 Stats, `npm run check:loading -- --gpu`, `--profile dir` for a returning visit). Headless on the laptop GPU: a **cold** shader cache boots in 88 s (shaders 26, rehearsal 18, ground bake 17, settle 12: all shader compile); a **warm** one in 28 s. (Numbers from 2026-12-20, before the shader work of 2026-12-22.) Left on a warm boot: shaders 13 s, build 5.4 s, batch 1.6 s, rehearsal 2.9 s.
@@ -33,6 +33,7 @@ The scenario-change rows also run when switching rooms in a running game. A room
 - [ ] [#260](https://github.com/magnevan/wizard-sim/issues/260), only if the numbers show scene construction or texture decode matter.
 
 ## Done
+- [x] The steps overlap: the spells' shaders compile from the start of the load and the ground's from early in the build, while the page downloads and builds; the rest go over a few at a time; models and map textures download together ([code/2026-12-22-load-overlap](../decisions/code/2026-12-22-load-overlap.md)). In the opening 206 of 322 programs are handed over before the map is up (11 before). The gain in seconds is still to be measured on the laptop.
 - [x] Effects' shared noise and the three slowest effects made cheap to compile, see-through walls compiled at load: 285 s to 196 s of compile work in the opening, by Direct3D's compiler in the cloud.
 - [x] The loading screen shows every stage live, with counts, files and freezes, and a copy button.
 - [x] Floors: baking and drawing share a program, five weathered floors share one; 31 to 13 floor programs in the opening, about a third of the compile work, and none built mid-walk ([#417](https://github.com/magnevan/wizard-sim/issues/417)).

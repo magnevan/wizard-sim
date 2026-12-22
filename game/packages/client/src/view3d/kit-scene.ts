@@ -70,6 +70,8 @@ export function nearOnly(data: KitData, box: string | null): KitData {
 
 /** Is there a compiled scene for this room? */
 export const hasScene = (room: string): boolean => Object.prototype.hasOwnProperty.call(SCENES, room);
+/** Start a scene's data on its way ahead of its load, which then finds it there. A failure is the load's to report. */
+export function prefetchScene(name: string): void { if (hasScene(name)) SCENES[name]().catch(() => undefined); }
 /** The scene a room is drawn on, or undefined (it plays on the scene before). */
 export const sceneOf = (room: string): string | undefined => (hasScene(room) ? room : undefined);
 
@@ -125,9 +127,9 @@ export class KitScene {
    * Load a room's scene and build it in place of the one before. `art` false draws the kit's placeholders only (fast,
    * for checks). The art comes per scene, what it uses and no earlier scene did; ?kitall=1 loads every original at the
    * first load instead (dev server only: the build ships the scenes' art only), and ?kitbatch=0 leaves the pieces
-   * unbatched, to compare.
+   * unbatched, to compare. `floorsUp` gets the floors as soon as they are made, early in the build.
    */
-  async load(name: string, art = true): Promise<void> {
+  async load(name: string, art = true, floorsUp?: (floors: THREE.Mesh[]) => void): Promise<void> {
     // one load at a time, in the order asked: the build runs in slices (slices.ts) so the page keeps answering, and
     // its steps share module state (kit-render's scene state, the building maker, the stones). why: code/2026-12-21-sliced-scene-build
     const before = this.queue, told = loadTiming.mine();
@@ -136,7 +138,7 @@ export class KitScene {
     this.queue = new Promise<void>((r) => { done = r; });
     try {
       await before;
-      await this.loadNow(name, art, told);
+      await this.loadNow(name, art, told, floorsUp);
     } finally { done(); }
   }
 
@@ -149,7 +151,7 @@ export class KitScene {
    */
   ready = true;
 
-  private async loadNow(name: string, art: boolean, told: Told): Promise<void> {
+  private async loadNow(name: string, art: boolean, told: Told, floorsUp?: (floors: THREE.Mesh[]) => void): Promise<void> {
     const t0 = performance.now();
     if (!hasScene(name)) throw new Error(`no compiled scene ${name}`);
     const pieces = (kitJson as unknown as { pieces: Record<string, KitPiece> }).pieces;
@@ -166,7 +168,7 @@ export class KitScene {
     // the old scene stays up while the new one builds; from the swap until it's batched, nothing of the kit is drawn
     // (unbatched, its first frames would compile and draw every piece on its own)
     told.enter('build', 'paths and the ground\'s map');
-    const kit = await runSliced(buildKitSteps(data), says(told));
+    const kit = await runSliced(buildKitSteps(data, floorsUp), says(told));
     told.detail('what blocks the view and what is walked on');
     tagKit(kit, data.instances);
     this.ready = false;

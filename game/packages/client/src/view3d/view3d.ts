@@ -19,7 +19,7 @@ import { GroundCache } from '../world/ground-cache';
 import { WEATHER } from '../world/weather';
 import { setWaterColours } from '../world/kit-water';
 import { applyMood, hazeAt, sweepHaze, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../world/mood';
-import { bakeContact, bakeLamps, useContact, type Crown } from '../world/lamp-bake';
+import { bakeContact, bakeLamps, primeBakes, useContact, type Crown } from '../world/lamp-bake';
 import { syncInfirmary } from './infirmary';
 import { DrumView } from './drum';
 import { BoutView, boutBodyFx } from './bout';
@@ -216,9 +216,7 @@ export class View3D implements GameView {
    * and their glows, the carried lights. Run at each scene's load; a change of mood recompiles the lit materials.
    */
   setMood(): void {
-    MOOD.level = optNum('nightlevel', 1); MOOD.lampK = optNum('lamps', 1); MOOD.carryK = optNum('carry', 1); MOOD.shadows = optOn('moonshadow');
-    const m = (this.mood = applyMood(opt('mood') ?? SCENE_MOOD[this.kit.name] ?? 'day', { renderer: this.renderer, scene: this.scene, sun: this.sun }));
-    this.setGrade();
+    const m = this.setHour(this.kit.name);
     this.setShadowSize(this.shadowAsk);
     setWaterColours(m.water);
     GROUND_U.grLush.value = m.lush ?? 0; this.ground?.invalidate();
@@ -259,8 +257,16 @@ export class View3D implements GameView {
         this.lampGlow.add(s);
       }
     }
+  }
+
+  /** The hour's lights, haze and grade for a scene, without what is baked from its pieces: all of the mood that its materials' programs depend on. */
+  private setHour(scene: string): Mood {
+    MOOD.level = optNum('nightlevel', 1); MOOD.lampK = optNum('lamps', 1); MOOD.carryK = optNum('carry', 1); MOOD.shadows = optOn('moonshadow');
+    const m = (this.mood = applyMood(opt('mood') ?? SCENE_MOOD[scene] ?? 'day', { renderer: this.renderer, scene: this.scene, sun: this.sun }));
+    this.setGrade();
     for (const l of this.carry) { if (m.carry > 0) this.scene.add(l); else this.scene.remove(l); l.intensity = 0; l.distance = m.carryRange; }
     this.ground?.seeLights(this.scene);
+    return m;
   }
 
   /**
@@ -298,7 +304,18 @@ export class View3D implements GameView {
     this.fader.dispose();
     (this as { fader: Fader }).fader = new Fader([]);
     try {
-      await Promise.all([this.kit.load(scene, this.opts.art !== false), this.spellsLoaded ??= this.spells.load(), this.bodies.loadWardrobe()]);
+      // the driver compiles beside the downloads and the build: the spells' programs from the start, the ground's, the
+      // slowest of all, once its floors are made. What the load draws itself goes first. why: code/2026-12-22-load-overlap
+      const { stage } = this.spells, early = stage.hold && optOn('earlyshaders');
+      const floorsUp = (floors: THREE.Mesh[]) => { this.setHour(scene); stage.warmFirst(this.renderer, this.camera.cam, this.scene, floors); };
+      this.spellsLoaded ??= this.spells.load();
+      if (early) {
+        await this.spellsLoaded;
+        const m = this.setHour(scene);
+        if (m.contact || m.lamps > 0) primeBakes(this.renderer, this.scene, m.lamps > 0);
+        void stage.warmEarly(this.renderer, this.camera.cam);
+      }
+      await Promise.all([this.kit.load(scene, this.opts.art !== false, early ? floorsUp : undefined), this.spellsLoaded, this.bodies.loadWardrobe()]);
       told.enter('bake', 'the mood, the lamps and their shade');
       await pause();
       this.setMood();
@@ -516,8 +533,8 @@ export class View3D implements GameView {
     prof.begin('ground bake'); prof.gpuBegin('ground bake'); this.bakeGround(); prof.gpuEnd(); prof.end();
     const baked = this.groundDue && !this.held;
     if (baked) { this.groundDue = false; loadTiming.enter('settle', 'frame 1 of 2'); }
-    // (after everything this frame built, the battery and the wardrobe included, and before the warm-up in render())
-    if (this.spells.stage.holding) {
+    // (after everything this frame built, the battery and the wardrobe included, and once, before the warm-up in render(): these walk the whole map)
+    if (this.spells.stage.due) {
       this.ground.seeLights(this.scene);
       if (this.scene.fog) sweepHaze(this.scene, this.kit.root);
       this.fader.warm(this.kit.root);

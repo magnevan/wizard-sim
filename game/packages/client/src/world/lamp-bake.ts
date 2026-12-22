@@ -224,6 +224,25 @@ export function bakeContact(renderer: THREE.WebGLRenderer, scene: THREE.Scene, r
   return both;
 }
 
+/**
+ * Draw every bake above once, tiny, on pieces of each kind a scene has (a mesh, instances, a batch), so its programs are
+ * compiled before a load hands the driver a long queue: a bake that first meets its program then waits for the queue.
+ * The scene's lights must be the ones the bakes will run under. why: code/2026-12-22-load-overlap
+ */
+export function primeBakes(renderer: THREE.WebGLRenderer, scene: THREE.Scene, lamps: boolean): void {
+  const root = new THREE.Group(), geo = new THREE.PlaneGeometry(1, 1), mat = new THREE.MeshBasicMaterial();
+  const inst = new THREE.InstancedMesh(geo, mat, 1), batch = new THREE.BatchedMesh(1, 4, 6, mat);
+  inst.setMatrixAt(0, new THREE.Matrix4()); batch.addInstance(batch.addGeometry(geo));
+  root.add(new THREE.Mesh(geo, mat), inst, batch);
+  for (const o of root.children) o.frustumCulled = false;
+  batch.perObjectFrustumCulled = false;
+  scene.add(root);
+  try {
+    bakeContact(renderer, scene, root, [0, 0, 4, 4]).dispose();
+    if (lamps) bakeLamps(renderer, scene, root, [0, 0, 4, 4], []).dispose();
+  } finally { root.removeFromParent(); inst.dispose(); batch.dispose(); geo.dispose(); mat.dispose(); }
+}
+
 /** Give the ground and walls a baked contact map (bakeContact's, over the same box). */
 export function useContact(map: THREE.WebGLRenderTarget, [x0, z0, w, d]: [number, number, number, number]): void {
   MOOD_U.mdHeight.value = map.texture; MOOD_U.mdHBox.value.set(x0, z0, 1 / w, 1 / d);

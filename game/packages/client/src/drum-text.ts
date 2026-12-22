@@ -31,10 +31,9 @@ function boutPrompt(w: World, i: number): YardPrompt | undefined {
 /** u past the straw's ring within which its own lessons are shown, not the line's. */
 const STRAW_NEAR = 1.8;
 
-/** The line's move for seat i (sim line-bout.ts): the blow's keys as in the bout, else where to stand. */
+/** Where seat i should stand while she comes for the line (sim line-bout.ts). */
 function linePrompt(w: World, i: number): YardPrompt | undefined {
   const st = w.bout!.state, p = st[BS.phase], mine = !(w.bout!.seat[i] & BOUT_SEAT.done);
-  if (p === BOUT_PHASE.raise || p === BOUT_PHASE.swing || p === BOUT_PHASE.open) { const move = boutPrompt(w, i); if (move) return move; }
   if (!st[BS.show] && p !== BOUT_PHASE.back && p !== BOUT_PHASE.wait && p !== BOUT_PHASE.walk) return undefined;
   if (inFront(w, i)) return mine || canBar(w, i) ? undefined : { head: 'Let your friend stop her', keys: [] };
   return mine || canBar(w, i) ? { head: 'Stand in front of the chalk line', keys: [] } : undefined;
@@ -50,9 +49,11 @@ export function drumPrompt(w: World, i: number): YardPrompt | undefined {
   if (w.seats.weapon[i] !== EL.sigil) return CONJURE;
   if (phase === DRUM_PHASE.calm) {
     if (lineBout(w)) {
-      // the straw's lessons only beside the straw
+      // her blows first (the show's are not for them), then the straw's lessons beside the straw, else the line's
+      const move = w.bout!.state[BS.show] ? undefined : boutPrompt(w, i);
+      if (move) return move;
       const [cx, cy] = drumAt(w), r = Math.hypot(w.bodies.x[i] - cx, w.bodies.y[i] - cy);
-      if (did & DID.fold || r > STRAW_OUT + STRAW_NEAR || w.bout!.state[BS.target] === i) return linePrompt(w, i);
+      if (did & DID.fold || r > STRAW_OUT + STRAW_NEAR) return linePrompt(w, i);
     }
     // once she comes, the straw's lessons wait: a Strike or a Sweep only glances off her
     else if (w.bout!.state[BS.phase] !== BOUT_PHASE.wait) return boutPrompt(w, i);

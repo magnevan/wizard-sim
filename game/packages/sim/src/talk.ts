@@ -5,13 +5,13 @@
  * is queued with a time by which it must start, and is dropped if its moment passes. While the sergeant's maul is moving
  * the line on screen is put away and its clock stands. why: code/2026-12-22-captions-in-state
  */
-import { BOUT_PHASE, BOUT_SEAT, BS, awake, onFloor } from './bout';
+import { BOUT_PHASE, BOUT_SEAT, BS, onFloor } from './bout';
 import { glassJamAt } from './battery-glass';
 import { T } from './config';
 import { DID, DRUM, DRUM_PHASE, DS, STRAW_OUT, drumAt, drumOver } from './drum';
 import { len } from './geom';
 import { IS, infirmaryWell, wellFree } from './infirmary';
-import { LINE, lineBout } from './line-bout';
+import { LINE, atLine, lineBout } from './line-bout';
 import { LINES, lineId, type LineKey } from './lines';
 import type { Mode } from './mode';
 import { PATIENT, PT, isSinking } from './patients';
@@ -182,7 +182,7 @@ function tellLine(w: World): void {
   if (p === BOUT_PHASE.open) {
     unsay(w, 'whenFalls');
     let can = false; // somebody still up who has yet to land one
-    for (let i = 0; i < MAX_SEATS; i++) can ||= awake(w, i) && !(w.bout!.seat[i] & (BOUT_SEAT.beaten | BOUT_SEAT.done));
+    for (let i = 0; i < MAX_SEATS; i++) can ||= atLine(w, i) && !(w.bout!.seat[i] & (BOUT_SEAT.beaten | BOUT_SEAT.done));
     if (can) say(w, 'hitHard', 0.5, { again: 4, first: true });
   }
   if (p === BOUT_PHASE.thrown) unsay(w, 'hitHard');

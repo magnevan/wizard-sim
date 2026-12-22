@@ -1,13 +1,13 @@
 /**
  * The sergeant plays the goblin (docs/explorations/2026-12-22-opening-made-clear.md): a chalk line at the foot of the yard's
- * steps is the gate, she walks for it, and only a wizard who bars her way is swung at. In the practice room only, until
- * the user has tried it there; the opening still has bout.ts, whose state, body and first phases this shares.
+ * steps is the gate, she walks for it, and only a wizard who bars her way is swung at. It runs in the
+ * practice room; the opening has bout.ts, whose state, body and first phases this shares.
  *
  *   SHOW   (st.show, over the phases below) until a wizard steps in front of the line she and the old soldier show it:
  *          he hops and throws her once, is too slow once, and she taps the line.
  *   BACK, WAIT  to her place, and there until a wizard is in front of the line or she has waited long enough.
  *   WALK   for the line, never faster for anyone.
- *   RAISE  somebody bars her way: the maul goes up and she keeps walking. It starts to fall only with them within LINE.fall.
+ *   RAISE  somebody bars her way: the maul goes up and she keeps walking, to them if they are in front of the line. It starts to fall only with them within LINE.fall.
  *   SWING  it falls on everyone near. A hop pressed while it falls beats it (bout.ts hopNow).
  *   OPEN   she leans on the maul: a Heavy with the plain blade, from any side, throws her back the way she came (THROWN).
  *   RECOVER  she shakes that off. Won after LINE.throws, once everyone who counts has landed one: KNEEL, RISE.
@@ -19,7 +19,7 @@
 import { ARCH } from './archetypes';
 import type { Blow } from './blows';
 import {
-  BOUT, BOUT_PHASE, BOUT_SEAT, BS, awake, boutCounts, clocks, dodged, faceTo, glance, go, layBout, markHops, meet, steady,
+  BOUT, BOUT_PHASE, BOUT_SEAT, BS, boutCounts, dodged, faceTo, glance, go, layBout, markHops, meet, steady,
 } from './bout';
 import { T } from './config';
 import { DID, DRUM_PHASE, DS, breakLoose, drumAt } from './drum';
@@ -108,16 +108,24 @@ export function inFront(w: World, i: number): boolean {
   return w.bodies.kind[i] === KIND.wizard && dx <= LINE.half + LINE.side && dy <= LINE.deep && dy >= -LINE.behind;
 }
 
+/**
+ * Is wizard i at it: on the floor, and at the keys lately. In front of the line a longer wait is the exercise itself (she
+ * has said to wait for the fall), so there it is as long as they count at all.
+ */
+export function atLine(w: World, i: number): boolean {
+  return boutCounts(w, i) && w.bout!.offT[i] === 0 && (w.bout!.idleT[i] <= T(BOUT.aimIdle) || inFront(w, i));
+}
+
 /** Has everyone who counts landed a Heavy (and does anyone count)? */
 export function lineShown(w: World): boolean {
   let n = 0;
   for (let i = 0; i < MAX_SEATS; i++) if (boutCounts(w, i)) { if (!(w.bout!.seat[i] & BOUT_SEAT.done)) return false; n++; }
   return n > 0;
 }
-/** Can wizard i stop her: awake and up, not beaten this time, and with a Heavy still to land (once everyone has, all can again). */
+/** Can wizard i stop her: at it and up, not beaten this time, and with a Heavy still to land (once everyone has, all can again). */
 export function canBar(w: World, i: number): boolean {
   const s = w.bout!.seat[i];
-  return awake(w, i) && !(w.bodies.down[i] > 0) && !(s & BOUT_SEAT.beaten) && (!(s & BOUT_SEAT.done) || lineShown(w));
+  return atLine(w, i) && !(w.bodies.down[i] > 0) && !(s & BOUT_SEAT.beaten) && (!(s & BOUT_SEAT.done) || lineShown(w));
 }
 
 /** Where on the line she is heading: behind the nearest wizard in front of it, and of her, who can stop her, else its middle. */
@@ -125,12 +133,15 @@ function goal(w: World): [number, number] {
   const [lx, ly] = lineAt(w), b = w.bodies, her = w.bout!.state[BS.her];
   let x = lx, best = Infinity;
   if (!w.bout!.state[BS.show]) for (let i = 0; i < MAX_SEATS; i++) {
-    if (!canBar(w, i) || !inFront(w, i) || b.y[i] < b.y[her]) continue;
+    if (!canBar(w, i) || !ahead(w, i)) continue;
     const d = len(b.x[i] - b.x[her], b.y[i] - b.y[her]);
     if (d < best) { best = d; x = Math.max(lx - LINE.half, Math.min(lx + LINE.half, b.x[i])); }
   }
   return [x, ly];
 }
+
+/** Is wizard i in front of the line with her still to come past them? */
+const ahead = (w: World, i: number): boolean => inFront(w, i) && w.bodies.y[i] >= w.bodies.y[w.bout!.state[BS.her]];
 
 /** Does somebody at (px, py) stand between her and (gx, gy), or just behind it? */
 function between(w: World, px: number, py: number, gx: number, gy: number): boolean {
@@ -150,7 +161,7 @@ function barring(w: World, gx: number, gy: number): { who: number; d: number } {
   }
   let who = -1, best = Infinity;
   for (let i = 0; i < MAX_SEATS; i++) {
-    if (!canBar(w, i) || !between(w, b.x[i], b.y[i], gx, gy)) continue;
+    if (!canBar(w, i) || !(ahead(w, i) || between(w, b.x[i], b.y[i], gx, gy))) continue;
     const d = len(b.x[i] - b.x[her], b.y[i] - b.y[her]);
     if (d < best) { best = d; who = i; }
   }
@@ -180,10 +191,10 @@ function throwHer(w: World): void {
   go(w, BOUT_PHASE.thrown, LINE.slide);
 }
 
-/** The maul lands: everyone near who hasn't hopped goes down until she straightens. */
+/** The maul lands: everyone near who hasn't hopped goes down until she straightens. In the show it is meant for the old soldier alone. */
 function lands(w: World): void {
   const b = w.bodies, bt = w.bout!, st = bt.state, her = st[BS.her];
-  for (let i = 0; i < MAX_SEATS; i++) {
+  if (!st[BS.show]) for (let i = 0; i < MAX_SEATS; i++) {
     if (b.kind[i] !== KIND.wizard || b.down[i] > 0) continue;
     const near = len(b.x[i] - b.x[her], b.y[i] - b.y[her]) <= BOUT.reach;
     if (dodged(w, i) && (near || i === st[BS.target])) bt.seat[i] |= BOUT_SEAT.hopOk;
@@ -263,8 +274,11 @@ export function tickLine(w: World): void {
     return;
   }
   if (st[BS.phase] === BOUT_PHASE.clear) restart(w); // calm again
-  const busy = clocks(w), show = st[BS.show] === 1;
-  if (busy) {
+  const show = st[BS.show] === 1;
+  let busy = false, lit = false;
+  for (let i = 0; i < MAX_SEATS; i++) if (boutCounts(w, i)) { busy ||= atLine(w, i); lit ||= w.seats.weapon[i] === EL.sigil; }
+  if (busy) { // the clocks stand still while nobody is at it
+    if (lit || st[BS.lit]) st[BS.lit]++;
     if (st[BS.felled] || w.drum!.did.some((d) => d & DID.fold)) st[BS.felled]++;
     if (st[BS.raised]) st[BS.raised]++;
   }
@@ -308,9 +322,17 @@ export function tickLine(w: World): void {
     }
     case BOUT_PHASE.raise: {
       const [gx, gy] = goal(w), { who, d } = barring(w, gx, gy);
+      if (late) { loosen(w); break; } // nothing has started to fall
       if (who < 0) { st[BS.target] = -1; go(w, BOUT_PHASE.walk); break; } // they stood aside
       st[BS.target] = who < MAX_SEATS ? who : -1;
-      if (d > LINE.near) stepTo(w, gx, gy, LINE.walk);
+      if (who < MAX_SEATS && !(bt.seat[who] & BOUT_SEAT.swung)) { // somebody new has stepped nearer: their own warning, from the top
+        bt.seat[who] |= BOUT_SEAT.swung; st[BS.fresh] = 1;
+        go(w, BOUT_PHASE.raise, LINE.raiseLong);
+        break;
+      }
+      // on toward the line, or to whoever is in front of it: the maul is meant for them now, though they stand off her path
+      const them = who < MAX_SEATS && ahead(w, who);
+      if (d > LINE.near) stepTo(w, them ? b.x[who] : gx, them ? Math.min(b.y[who], gy) : gy, LINE.walk);
       if (d <= LINE.fall && over) go(w, BOUT_PHASE.swing, BOUT.swing);
       break;
     }
@@ -321,7 +343,7 @@ export function tickLine(w: World): void {
       if (over) go(w, BOUT_PHASE.walk);
       break;
     case BOUT_PHASE.thrown: {
-      const u = (k: number) => 1 - (1 - k / st[BS.dur]) ** 2, step = u(st[BS.t]) - u(st[BS.t] - 1); // fast, then slower
+      const u = (k: number) => 1 - (1 - k / st[BS.dur]) * (1 - k / st[BS.dur]), step = u(st[BS.t]) - u(st[BS.t] - 1); // fast, then slower
       b.x[her] += bt.aim[0] * step; b.y[her] += bt.aim[1] * step;
       if (over) go(w, BOUT_PHASE.recover, LINE.shake);
       break;

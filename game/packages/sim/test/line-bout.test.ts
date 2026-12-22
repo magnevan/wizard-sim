@@ -5,7 +5,7 @@ import {
   type World,
 } from '../src';
 import { bp, clock, done, gap, her, loose } from './bout-play';
-import { drum, inputs, phase, put } from './drum-play';
+import { conjure, drum, inputs, phase, put } from './drum-play';
 import { lineRoom, playLine, type LineBot, type Way } from './line-play';
 
 const st = (w: World) => w.bout!.state;
@@ -32,6 +32,12 @@ describe('the show', () => {
     });
     expect(seen.slice(0, 4)).toEqual(['throw', 'tap', 'throw', 'tap']);
     expect([st(w)[BS.show], st(w)[BS.taps], st(w)[BS.raised], w.bodies.hp[0]]).toEqual([1, 0, 0, w.bodies.maxHp[0]]);
+  });
+
+  it('hurts nobody who stands beside it', () => {
+    const w = drum(), i = 0;
+    playLine(w, [], () => false, 25, (x) => { const [hx, hy] = her(x); put(x, i, hx - 1.5, Math.min(hy - 1, lineAt(x)[1] - 4.5)); });
+    expect([w.bodies.hp[i], w.bodies.down[i], w.bout!.seat[i] & BOUT_SEAT.beaten, st(w)[BS.show]]).toEqual([w.bodies.maxHp[i], 0, 0, 1]);
   });
 
   it('ends the moment a wizard steps in front of the line, wherever she is in it', () => {
@@ -64,7 +70,8 @@ describe('the sergeant playing the goblin', () => {
 
   it('four who bar her way together: everyone lands one, each is told to hop, and it is over well inside the limit', () => {
     const { w, bots } = lineRoom(['bars', 'bars', 'bars', 'bars']);
-    const { ok, s } = through(w, bots);
+    const { ok, s, said } = through(w, bots);
+    expect(said.filter((k) => k === 'whenFalls')).toHaveLength(4);
     expect(ok).toBe(true);
     expect(s).toBeLessThan(45);
     for (let i = 0; i < 4; i++) expect(done(w, i)).toBe(true);
@@ -91,6 +98,45 @@ describe('the sergeant playing the goblin', () => {
     expect(s).toBeLessThan(75);
   });
 
+  it('one who takes their place and then only waits, pressing nothing, is swung at, not walked away from', () => {
+    for (const [dx, dy] of [[0, 0], [0, 0.9], [0, -1], [2, -0.5]]) {
+      const w = drum(), [lx, ly] = lineAt(w);
+      conjure(w);
+      put(w, 0, lx + dx, ly + dy);
+      step(w, inputs({ 0: { moveX: 1 } }));
+      expect([dx, dy, playLine(w, [], is(BOUT_PHASE.open), 15)]).toEqual([dx, dy, true]);
+      expect(w.bodies.down[0]).toBeGreaterThan(0);
+    }
+  });
+
+  it('swings at a wizard anywhere on the ground in front of the line', () => {
+    const missed: number[][] = [];
+    for (let dx = -3.4; dx <= 3.41; dx += 1.7) for (let dy = -3.4; dy <= 1.11; dy += 1.5) {
+      const w = drum(), [lx, ly] = lineAt(w);
+      conjure(w);
+      put(w, 0, lx + dx, ly + dy);
+      for (let k = 0; k < T(16) && bp(w) !== BOUT_PHASE.open && bp(w) !== BOUT_PHASE.tap; k++) step(w, inputs({ 0: { moveX: k & 1 ? 1 : -1 } }));
+      if (bp(w) !== BOUT_PHASE.open) missed.push([dx, dy]);
+    }
+    expect(missed).toEqual([]);
+  });
+
+  it('a newcomer who steps nearer during a raise gets their own warning', () => {
+    const { w, bots } = lineRoom(['hops', 'stands']);
+    const [cx, cy] = drumAt(w);
+    bots[1].act = () => ({ moveX: w.clock[0] & 1 ? 1 : -1 });
+    put(w, 1, cx - 10, cy);
+    playLine(w, bots, is(BOUT_PHASE.open), 20);
+    playLine(w, bots, is(BOUT_PHASE.raise), 10);
+    expect(st(w)[BS.dur]).toBe(T(LINE.raise));
+    const [hx, hy] = her(w), [lx, ly] = lineAt(w), d = Math.hypot(lx - hx, ly - hy);
+    put(w, 1, hx + ((lx - hx) / d) * 1.1, hy + ((ly - hy) / d) * 1.1);
+    step(w, inputs({ 1: { moveX: 1 } }));
+    expect([bp(w), st(w)[BS.target], st(w)[BS.t], st(w)[BS.dur]]).toEqual([BOUT_PHASE.raise, 1, 0, T(LINE.raiseLong)]);
+    step(w, inputs({ 1: { moveX: 1 } }));
+    expect(captionNow(w)?.key).toBe('whenFalls');
+  });
+
   it('walking off as the maul falls saves nobody', () => {
     const { w, bots } = lineRoom(['flees']);
     expect(playLine(w, bots, is(BOUT_PHASE.open), 20)).toBe(true);
@@ -111,7 +157,7 @@ describe('the sergeant playing the goblin', () => {
     const { w, bots } = lineRoom(['hops']);
     let last = -1;
     expect(playLine(w, bots, loose, 90, (x) => { if (!loose(x)) last = bp(x); })).toBe(true);
-    expect(last).toBe(BOUT_PHASE.walk);
+    expect([BOUT_PHASE.walk, BOUT_PHASE.raise]).toContain(last);
     expect(clock(w, BS.raised)).toBeGreaterThanOrEqual(LINE.limit);
     expect(clock(w, BS.raised)).toBeLessThan(LINE.limit + 6);
   });
@@ -122,7 +168,7 @@ describe('the sergeant playing the goblin', () => {
     bots[0].way = 'away';
     expect(playLine(w, bots, loose, LINE.limit + 40)).toBe(false);
     expect(bp(w)).toBe(BOUT_PHASE.wait);
-    expect(st(w)[BS.taps]).toBeLessThanOrEqual(1); // the one she was on her way to before BOUT.aimIdle s were up
+    expect(st(w)[BS.taps]).toBeLessThan(LINE.taps); // those before they stopped counting
     bots[0].way = 'bars';
     expect(playLine(w, bots, loose, 40)).toBe(true);
   });

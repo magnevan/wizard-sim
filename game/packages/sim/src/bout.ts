@@ -143,7 +143,7 @@ export const boutHere = (w: World, i: number): boolean => !!(w.bout!.seat[i] & B
 /** Does the bout count seat i: on the floor and with input, both lately. */
 export const boutCounts = (w: World, i: number): boolean => boutHere(w, i) && w.bout!.idleT[i] <= T(BOUT.inputFor);
 /** Somebody she may swing at: counted, on the floor now, and with input lately. */
-export const awake = (w: World, i: number): boolean => boutCounts(w, i) && w.bout!.offT[i] === 0 && w.bout!.idleT[i] <= T(BOUT.aimIdle);
+const awake = (w: World, i: number): boolean => boutCounts(w, i) && w.bout!.offT[i] === 0 && w.bout!.idleT[i] <= T(BOUT.aimIdle);
 
 /** The mode's press: who is still at the keys (the sim sees inputs nowhere else). A mouse only moved is not input. */
 export function boutPress(w: World, inputs: readonly PlayerInput[]): void {
@@ -284,8 +284,8 @@ export function boutPresence(w: World): void {
   for (let i = 0; i < MAX_SEATS; i++) if (bt.seat[i] & BOUT_SEAT.in) bt.offT[i] = onFloor(w, i) ? 0 : bt.offT[i] + 1;
 }
 
-/** The yard's clocks, which stand still while nobody is at it. True: somebody is. */
-export function clocks(w: World): boolean {
+/** The yard's clocks, which stand still while nobody is at it. */
+function clocks(w: World): void {
   const bt = w.bout!, st = bt.state;
   let busy = false, lit = false, done = false, allDone = true, coming = false;
   for (let i = 0; i < MAX_SEATS; i++) {
@@ -295,11 +295,10 @@ export function clocks(w: World): boolean {
     if (boutCounts(w, i)) { busy ||= bt.idleT[i] <= T(BOUT.aimIdle); allDone &&= d; lit ||= w.seats.weapon[i] === EL.sigil; }
     else if (!d && bt.idleT[i] <= T(BOUT.inputFor)) coming = true;
   }
-  if (!busy) return false;
+  if (!busy) return;
   if (lit || st[BS.lit]) st[BS.lit]++; // both limits wait for a blade: without one there is no bout to cut short
   if (done) st[BS.finished]++;
   if (done && allDone && coming) st[BS.spar]++;
-  return true;
 }
 
 /** Each tick, whichever exercise: nothing hurts or moves her but the bout, and her rock and glance run out. */

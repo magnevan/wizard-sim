@@ -30,6 +30,11 @@ export const HEAL: BatteryPrompt = { head: 'Hurt? Heal yourself', keys: [{ key: 
 /** How hurt you are (a share of your hp) before HEAL shows. */
 export const HURT = 0.6;
 
+/** Downed on foot, with someone still up; with nobody up (the step is about to start over); and for a wizard on foot while a friend lies downed. */
+export const DOWNED: BatteryPrompt = { head: 'Down! A friend can get you up', keys: [] };
+export const ALL_DOWN: BatteryPrompt = { head: 'Down! Get up and try again', keys: [] };
+export const FRIEND_DOWN: BatteryPrompt = { head: 'Friend down! Stand by them', keys: [] };
+
 /**
  * For every seat once the well has run dry, by step (beats 6 and 7, and the repair). The infusion's head is approved
  * wording (r2-battery-transition), and so is the repair's ("press X to stabilize", the opening's settled notes).

@@ -113,7 +113,7 @@ export interface Mode {
   director(w: World): void;
   /** Last in a step, so it sees every event of the tick. */
   late?(w: World): void;
-  /** Wizard i can't be downed here even while an encounter runs (the yard, in the one world). */
+  /** Wizard i can't stay down here even while an encounter runs, and gets straight back up (the yard, in the one world; the battery once its fight is over). */
   sheltered?(w: World, i: number): boolean;
   /** Seat i's most runes of element id (never Ice, which has no pool). Default: the config's. */
   runeMax?(w: World, i: number, id: number): number;

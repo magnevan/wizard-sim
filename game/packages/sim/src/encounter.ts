@@ -91,10 +91,13 @@ export function archAt(g: Group, j: number): number {
   return g[g.length - 1][0];
 }
 
-/** Enemies standing, and still to come out of the slots. The yard's lesson bodies and the infirmary's vine knots, elsewhere in the one world, aren't the fight's. */
+/** Is body i an enemy of the fight? The yard's lesson bodies and the infirmary's vine knots, elsewhere in the one world, aren't. */
+export const inFight = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && !w.yard?.tag[i] && !w.inf?.tag[i];
+
+/** The fight's enemies standing, and still to come out of the slots. */
 export function remaining(w: World): number {
   let n = 0;
-  for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy && !w.yard?.tag[i] && !w.inf?.tag[i]) n++;
+  for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (inFight(w, i)) n++;
   for (let k = 0; k < MAX_PORTALS; k++) n += w.enc.left[k];
   return n;
 }

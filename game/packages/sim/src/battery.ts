@@ -150,7 +150,7 @@ export function batteryPress(w: World, inputs: readonly PlayerInput[]): void {
     if (!inp || !s.active[i] || !alive(w, i) || !(inp.buttons & ~s.prevButtons[i] & BTN.use)) continue;
     if (d.drive[i] >= 0) { stepAway(w, i); continue; }
     const k = pedestalNear(w, i);
-    if (k >= 0 && w.bodies.heldBy[i] < 0) takeDefence(w, i, k);
+    if (k >= 0 && w.bodies.heldBy[i] < 0 && !w.bodies.downed[i]) takeDefence(w, i, k);
   }
 }
 

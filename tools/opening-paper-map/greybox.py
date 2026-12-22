@@ -431,20 +431,36 @@ LOOKOUTS = [
     ('lookout-harbor', 'the head of the harbor stair', (-152, -38), (-200, 23), 'the quay'),
     ('lookout-ward', "the ward line's back gate", (0, -156), (0, -217), 'the pylons'),
 ]
-def posts(pts, every, off):    # lantern posts along a road, every `every` u, `off` u to alternate sides
-    out, k, acc = [], 0, every / 2
+ROAD_LAMP = {'post': 'lamp-post-iron', 'lantern': 'lantern-gold'}     # one kind all the way to the battery
+LAMP_EVERY, LAMP_CLEAR = 16, 2.0     # u along the road between lamps, and from a lamp to the nearest paved corner
+def lamps(name, pts, start=0):
+    """Street lamps along a road's left edge as it is walked from the infirmary to the battery, one every LAMP_EVERY u,
+    each just off the paving abreast of it: a road that moves or widens takes its lamps along."""
+    out, along, done = [], start + LAMP_EVERY, 0
+    def paved_near(x, y):
+        ci, cj = round((x - OX) / G), round((y - OY) / G)
+        return any(grid[j][i] in 'rR' and math.hypot(x - OX - i * G, y - OY - j * G) <= LAMP_CLEAR
+                   for j in range(cj - 2, cj + 3) for i in range(ci - 2, ci + 3))
+    def one_ground(x, y):      # a post stands on one terrace, not across the seam of two
+        i0, i1, j0, j1 = (int((v - o) / G) for v, o in ((x - 0.5, OX), (x + 0.5, OX), (y - 0.5, OY), (y + 0.5, OY)))
+        return len({grid[j][i] for j in (j0, j1 + 1) for i in (i0, i1 + 1)}) == 1
     for (ax, ay), (bx, by) in zip(pts, pts[1:]):
-        L = math.hypot(bx - ax, by - ay); ux, uy = (bx - ax) / L, (by - ay) / L; t = acc
-        while t < L:
-            side = off if k % 2 == 0 else -off
-            x, y = ax + ux * t - uy * side, ay + uy * t + ux * side
-            front = ('E' if ux * side < 0 else 'W') if abs(uy) > abs(ux) else ('S' if uy * side > 0 else 'N')
-            if any(math.hypot(x - gx, y - gy) < r + 3 for (gx, gy), r in GROVES): t += 4; continue   # one floor under it: not on a grove's edge
-            out.append({'kind': 'vignette', 'id': f'post-b{k}', 'piece': 'dress.lantern-post', 'at': [cx(x), cy(y)], 'front': front})
-            k += 1; t += every
-        acc = t - L
+        L = math.hypot(bx - ax, by - ay); ux, uy = (bx - ax) / L, (by - ay) / L
+        while along <= done + L:
+            for shift in (0, 1, -1, 2, -2):
+                x, y = ax + ux * (along - done + shift), ay + uy * (along - done + shift)
+                d = 0
+                while paved_near(x + uy * d, y - ux * d): d += 0.25
+                x, y = x + uy * d, y - ux * d
+                if one_ground(x, y): break
+            out.append({'kind': 'vignette', 'id': f'lamp-{name}-{len(out)}', 'piece': 'dress.lamp', 'at': [cx(x), cy(y)], 'front': 'S', 'parts': ROAD_LAMP})
+            along += LAMP_EVERY
+        done += L
     return out
-objects += posts([(392, -62), (394, -50 - 22), (362, -120), (318, -160)], 22, 7.5)
+# the shore road's rhythm carries on from the infirmary road's last lamp (infirmary.scene.json road-lamp-4, at x 350),
+# and the battery road's from its foot; the ramps between them are too narrow for posts
+objects += lamps('shore', [(350, 56)] + SHORE_ROADS[1][1:-1] + [(392, -34)])
+objects += lamps('battery', ROADS[3][:-1])
 for lid, where, (x, y), (ax, ay), what in LOOKOUTS:
     objects.append({'kind': 'marker', 'id': lid, 'at': [cx(x), cy(y)], 'tag': 'lookout', 'name': f'a lookout: {where}'})
     objects.append({'kind': 'marker', 'id': lid + '-at', 'at': [cx(ax), cy(ay)], 'name': f'what {where} shows: {what}'})

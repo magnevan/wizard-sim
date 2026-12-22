@@ -8,11 +8,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import compile as kc  # noqa: E402
 
 
-def compiled(deck, bank='meadow'):
-    """Two banks 4 m up either side of a river, joined by a bridge (glyph B) with rails."""
+def compiled(deck, h=4):
+    """Two banks at h either side of a river, joined by a bridge (glyph B) with rails."""
     rows = ['AAAVVVVAAA'] * 3 + ['BBBBBBBBBB'] * 3 + ['AAAVVVVAAA'] * 3
-    ts = [dict(id='t-a', glyph='A', name='the banks', h=4, mat=bank, edge='open'),
-          dict(id='t-b', glyph='B', name='the bridge', h=4, mat=deck, edge='parapet'),
+    ts = [dict(id='t-a', glyph='A', name='the banks', h=h, mat='meadow', edge='open'),
+          dict(id='t-b', glyph='B', name='the bridge', h=h, mat=deck, edge='parapet'),
           dict(id='t-v', glyph='V', name='the river', h=-4, mat='water', edge='open', walk=False)]
     return kc.compile_scene(dict(schema=1, name='t', G=2, terraces=ts, corners=rows, objects=[]))
 
@@ -31,6 +31,11 @@ class Bridges(unittest.TestCase):
         r = compiled('weathered')
         self.assertTrue(any(i['p'] == 'arch.through' for i in r['instances']))
         self.assertEqual(self.found(r), [])
+
+    def test_a_grass_bridge_too_low_for_an_arch_warns_too(self):
+        r = compiled('meadow', h=-3.5)
+        self.assertFalse(any(i['p'] == 'arch.through' for i in r['instances']))
+        self.assertEqual(len(self.found(r)), 1)
 
 
 if __name__ == '__main__':

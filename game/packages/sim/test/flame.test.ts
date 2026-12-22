@@ -91,6 +91,7 @@ describe('the flame room', () => {
     const w = flame(), hands = party(1);
     until(w, 120, (x) => phase(x) === FLAME_PHASE.second, hands);
     w.flame!.wedge[W_LEN + FW.burned] = 0.4; // the second heap, part burned
+    w.flame!.falls[0] = 1; // alone, the first fall isn't the end (sink.ts)
     w.bodies.hp[0] = 0;
     for (let t = 0; t < T(FLAME.again) + 5; t++) step(w, inputs({}));
     expect(w.bodies.downed[0]).toBe(0);

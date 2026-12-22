@@ -515,7 +515,7 @@ export interface Drum {
 }
 
 /** Guarding a flame (flame.ts): its step, its two heaps, and what each body is there. */
-export interface Flame extends Rally {
+export interface Flame extends Sinks {
   /** FS slots. */
   state: Int32Array;
   /** Per heap: FW slots. */
@@ -542,7 +542,13 @@ export interface Bout {
 /** Rally (rally.ts; everyone can), per downed seat: ticks of revive so far, the seat reviving them (-1: nobody), and ticks till a hit can drain it again. */
 export interface Rally { rally: Int32Array; rallyBy: Int8Array; rallyCd: Int32Array }
 
-export interface Battery extends Rally {
+/**
+ * Wizards below zero health (sink.ts), per seat: ticks lain (0: up), falls this fight, 1 once sunk to the floor, the
+ * health they lie at, ticks since they were last healed, and ticks without any input.
+ */
+export interface Sinks { lain: Int32Array; falls: Uint8Array; out: Uint8Array; depth: Float64Array; calm: Int32Array; idle: Int32Array }
+
+export interface Battery extends Sinks {
   /** The defence each seat drives (its index among the room's towers), or -1. */
   drive: Int8Array;
   homeX: Float64Array; homeY: Float64Array;
@@ -554,8 +560,6 @@ export interface Battery extends Rally {
   wellT: Int32Array;
   /** [0] ticks since everyone was down: at BWAVES.restartAfter this part of the fight starts over. */
   outT: Int32Array;
-  /** Ticks each seat has lain downed: at BWAVES.aloneAfter it gets up by itself. */
-  lieT: Int32Array;
   /** Each body: a raider by the west gate as the glass comes back, and what it is doing (battery-glass.ts); 0: none. */
   raid: Uint8Array;
   /** Each body: who of the south gate's people it is (battery-guard.ts POST); 0: nobody. And what the sergeant is doing there (GS). */
@@ -793,8 +797,17 @@ function zones(n: number): Zones {
 }
 
 export const newRally = (): Rally => ({ rally: i32(MAX_SEATS), rallyBy: new Int8Array(MAX_SEATS).fill(-1), rallyCd: i32(MAX_SEATS) });
-/** The world's Rally state: Survive's run's or the battery's, or null where nobody stays down. */
-export const rallyOf = (w: World): Rally | null => w.run ?? w.battery ?? w.flame;
+/** Survive's Rally state, or null anywhere else. */
+export const rallyOf = (w: World): Rally | null => w.run;
+export const newSinks = (): Sinks => ({
+  lain: i32(MAX_SEATS), falls: u8(MAX_SEATS), out: u8(MAX_SEATS), depth: f64(MAX_SEATS), calm: i32(MAX_SEATS), idle: i32(MAX_SEATS),
+});
+/** The state of the downed where healing gets them up (sink.ts), or null anywhere else. */
+export const sinkOf = (w: World): Sinks | null => w.battery ?? w.flame;
+/** Is wizard i below zero, and can still be healed back up? */
+export const sinking = (w: World, i: number): boolean => w.bodies.downed[i] === 1 && sinkOf(w)?.out[i] === 0;
+/** May healing pick wizard i: up, or sinking? */
+export const mendable = (w: World, i: number): boolean => !w.bodies.downed[i] || sinking(w, i);
 
 /** Survive's state for a new world (modes.ts). */
 export function newRun(): Run {

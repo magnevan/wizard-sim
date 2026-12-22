@@ -4,7 +4,7 @@
  * (scripts/arcane3d-clips.mjs's clips), and with ?clip=1 a shot's spell is filmed (window.__seek,
  * scripts/cold3d-clips.mjs).
  */
-import { STRAW_DID, DRUM_PHASE, ARCH, ARCHETYPES, BRAM_AT, BOUT_PHASE, BOUT_SEAT, BS, BTN, EL, KIND, MAX_BODIES, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, DS, T, breakLoose, endDrum, LESSON, LESSON_PHASE, TS, LINE, lineAt, orderlyAt, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, quietLine, LINES, lineId, linePlace, say, spokenIn, type LineKey, type World } from '@wizard-sim/sim';
+import { AIM_UNIT, BSTEP, WELL, STRAW_DID, DRUM_PHASE, ARCH, ARCHETYPES, BRAM_AT, BOUT_PHASE, BOUT_SEAT, BS, BTN, EL, KIND, MAX_BODIES, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, DS, T, breakLoose, endDrum, LESSON, LESSON_PHASE, TS, LINE, lineAt, orderlyAt, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, quietLine, LINES, lineId, linePlace, say, spokenIn, type LineKey, type World } from '@wizard-sim/sim';
 import { demoInput, parseDemo } from './demo';
 import { optNum, optOn } from './dev-options';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
@@ -19,9 +19,10 @@ import type { View3D } from './view3d/view3d';
  * `say`: that line is said, and shown as the still is taken.
  * `repair`: X pressed at the battery's well (with &at=battery-repair), then `ticks` of nobody moving.
  * `well`: at the choked well, the knot nearest seat 0 cut and nobody cutting on until the arrow shows.
+ * `down`: on foot in the battery's fight, a wizard below zero (sim sink.ts): you, alone with it or healed; your friend, as you heal them; you, out.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
-export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; line?: 'show' | 'beaten' | 'wait' | 'raise' | 'fall' | 'open' | 'thrown' | 'tap' | 'sit'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over' | 'run' | 'kneel' | 'out'; court?: CourtMoment; lead?: 'guard' | 'nurse'; then?: [number, number][]; struck?: boolean; say?: LineKey; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down'; well?: 'stuck' }
+export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; line?: 'show' | 'beaten' | 'wait' | 'raise' | 'fall' | 'open' | 'thrown' | 'tap' | 'sit'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over' | 'run' | 'kneel' | 'out'; court?: CourtMoment; lead?: 'guard' | 'nurse'; then?: [number, number][]; struck?: boolean; say?: LineKey; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out' }
 /** Graduation, moment by moment: before anything, the first lantern, the teacher's call, a spark on its way, everybody's lit, yours surging, bursting, the birds, sent off, the graduates away. */
 type CourtMoment = 'on' | 'first' | 'call' | 'spark' | 'lit' | 'surge' | 'burst' | 'birds' | 'dead' | 'run';
 interface ShotCast { spell: string; at: [number, number]; lag?: number }
@@ -150,6 +151,11 @@ const SHOTS: Record<string, Shot> = {
   // walk B half way up its lawn run: the battery's smoking stack ahead over the groves (walker pin p7)
   'opening-battery-cue': { room: 'opening', wiz: [[668, 170], [671, 171]], gob: [], face: 0.625 },
   'opening-battery': { room: 'opening', wiz: [[605, 114], [609, 115]], gob: [], face: 0.75 },
+  // going down on foot by the battery's well (&at=battery-well-failing)
+  'down-sinking': { room: 'opening', wiz: [[603, 113], [609, 114.5]], gob: [], down: 'sinking' },
+  'down-healing': { room: 'opening', wiz: [[603, 113], [609, 114.5]], gob: [], down: 'healing' },
+  'down-friend': { room: 'opening', wiz: [[609, 114.5], [603, 113]], gob: [], down: 'friend' },
+  'down-out': { room: 'opening', wiz: [[603, 113], [609, 114.5]], gob: [], down: 'out' },
   'opening-battery-wall': { room: 'opening', wiz: [[590, 100], [594, 101]], gob: [[582, 73], [584, 72.5], [626, 71], [628, 71.5], [603, 66]], face: 0.75 },
   // the glass coming back along the battery (sim battery-glass.ts; &at=battery-repair): from between the lotuses, 9.5 s in
   'opening-glass': { room: 'opening', wiz: [[600, 95], [603, 96]], gob: [], face: 0.75, repair: true, ticks: 570 },
@@ -378,6 +384,25 @@ function stageOrderly(world: World, view: View3D, moment: NonNullable<Shot['orde
   }
 }
 
+/** On foot with goblins about, seat 1's Life beam on seat 0 or the other way about. */
+function stageDown(world: World, view: View3D, moment: NonNullable<Shot['down']>): () => void {
+  const b = world.bodies, st = world.enc.state, at = [b.x[0], b.y[0], b.x[1], b.y[1]];
+  const faller = moment === 'friend' ? 1 : 0, healer = 1 - faller, heals = moment === 'healing' || moment === 'friend';
+  const hold = () => { [b.x[0], b.y[0], b.x[1], b.y[1]] = at; b.hp[healer] = b.maxHp[healer]; };
+  let k = 0;
+  const run = () => {
+    const beam = { ...NO_INPUT, ...quantize({ ...NO_INPUT, aimX: (b.x[faller] - b.x[healer]) / AIM_UNIT, aimY: (b.y[faller] - b.y[healer]) / AIM_UNIT }), press0: heals && k === 1 ? elementId('life') : 0, buttons: heals && k > 2 ? BTN.force : 0 };
+    view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, (_, i) => (i === healer ? beam : i === faller ? { ...NO_INPUT, aimY: 1 } : NO_INPUT))); view.afterStep(world);
+    hold();
+  };
+  st[1] = BSTEP.dry; world.battery!.flow[0] = 0; world.battery!.wellT[1] = T(WELL.surge) - 1;
+  for (let i = 0; i < T(5); i++) run();
+  b.hp[faller] = 0;
+  k = 0;
+  for (let i = 0, n = optNum('shotTicks', moment === 'out' ? T(14) : moment === 'sinking' ? T(4) : 100); i < n; i++) { k++; run(); }
+  return () => { k++; run(); };
+}
+
 /**
  * Sets the shot's scene in `world` and runs its casts to the moment of the shot. Returns its next tick (its casts'
  * inputs, drawn), for window.__advance, or null for a shot with no casts.
@@ -399,6 +424,7 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
   if (shot.yard) stageYard(world, view, shot.yard);
   if (shot.hurt) stageHurt(world, view, shot.hurt);
   if (shot.well) stageWell(world, view);
+  if (shot.down) shotStep = stageDown(world, view, shot.down);
   // (the single one has been struck: the pair's prompt is next)
   if (shot.struck) shot.wiz.forEach((_, s) => { world.road!.state[1 + MAX_SEATS + s] |= STRAW_DID.strike; });
   shot.then?.forEach(([x, y], s) => { world.bodies.x[s] = simX(x); world.bodies.y[s] = simY(y); });

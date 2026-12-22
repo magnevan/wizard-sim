@@ -68,12 +68,13 @@ function nameOf(t: Tunable): { owner: string; name: string } {
   if (t.id === 'runes.regen') return { owner: '', name: 'Rune regen' };
   if (table === 'disrupt') return { owner: '', name: words(`disruption ${last}`) };
   if (table === 'structures' && rest[0] === 'reach') return { owner: WEAPON_NAMES[last] ?? '', name: 'Reach' };
+  if (t.id === 'surface.iceChill') return { owner: '', name: 'Ice floor chill' };
   if (table === 'surface' && /^(water|ice|fire)$/.test(last)) return { owner: '', name: words(`${last} floor life`) };
   return { owner: '', name: words((NAMED.has(table) ? `${table} ` : '') + rest.join(' ')) };
 }
 
 /** The name with its owner, where it has one: 'Flame sword: blow reach'. */
-const fullName = (k: Knob): string => (k.owner ? `${k.owner}: ${k.name[0].toLowerCase()}${k.name.slice(1)}` : k.name);
+const fullName = (k: Knob): string => (k.owner ? `${k.owner}: ${k.name.startsWith('HP') ? k.name : k.name[0].toLowerCase() + k.name.slice(1)}` : k.name);
 /** The page a knob is on: its group, or the one for every enemy. */
 const pageOf = (k: Knob): string => (k.t.group.startsWith('Enemy: ') ? 'Enemies' : k.t.group);
 
@@ -96,8 +97,8 @@ export class TunePanel extends DebugPanel {
   private nextLook = 0;
   /** Now sections opened with "Show all", by name. */
   private expanded = new Set<string>();
-  /** Where Back goes from a knob's own page. */
-  private from = { view: NOW, query: '', top: 0 };
+  /** Where Back goes from a knob's own page, the last one first out. */
+  private from: { view: string; query: string; top: number; wide: boolean }[] = [];
   private uses: Uses | null = null;
   private el: Record<'hash' | 'size' | 'rail' | 'main' | 'msg' | 'state', HTMLElement> & { search: HTMLInputElement } | null = null;
   private tabs: { name: string; b: HTMLButtonElement; n: HTMLElement }[] = [];
@@ -225,7 +226,12 @@ export class TunePanel extends DebugPanel {
   private search(q: string): void { this.query = q.trim().toLowerCase(); this.show(); }
 
   private go(view: string): void {
-    if (view.startsWith(WITH) && !this.view.startsWith(WITH)) this.from = { view: this.view, query: this.query, top: this.scroller().scrollTop };
+    if (view.startsWith(WITH)) this.from.push({ view: this.view, query: this.query, top: this.scroller().scrollTop, wide: this.wide });
+    else this.from = [];
+    this.open(view);
+  }
+
+  private open(view: string): void {
     this.view = view; this.query = ''; this.el!.search.value = '';
     if (view === NOW) this.look();
     this.show();
@@ -237,10 +243,10 @@ export class TunePanel extends DebugPanel {
 
   /** From a knob's own page to where you were. */
   private back(): void {
-    const { view, query, top } = this.from;
-    this.go(view);
+    const { view, query, top, wide } = this.from.pop() ?? { view: NOW, query: '', top: 0, wide: this.wide };
+    this.open(view);
     if (query) { this.el!.search.value = query; this.search(query); }
-    this.scroller().scrollTop = top;
+    if (wide === this.wide) this.scroller().scrollTop = top; // the other size scrolls by other lengths
   }
 
   private others(k: Knob): Knob[] { return k.note.works.map((id) => this.all.find((o) => o.t.id === id)).filter((o) => o !== undefined); }

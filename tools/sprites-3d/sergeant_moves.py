@@ -156,9 +156,9 @@ def write_clips(sc, arm, made):
     for pb in arm.pose.bones: pb.matrix_basis = Matrix()
 
 
-def close_fists(arm, mesh):
+def close_fists(arm, mesh, sides=('Right', 'Left')):
     """Curls the fingers round the haft: past the palm each hand's skin is wound round a line across it."""
-    for side in ('Right', 'Left'):
+    for side in sides:
         b = arm.data.bones[side + 'Hand']
         F = rest_frame(arm, side + 'Hand').to_4x4(); F.translation = b.head_local
         inv = F.inverted(); palm = 1 if side == 'Right' else -1

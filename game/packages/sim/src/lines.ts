@@ -20,6 +20,8 @@ const LIST = [
   { key: 'mostly', who: 'Sergeant', text: 'Mostly.', seconds: 1.8 },
   { key: 'thatsUs', who: 'Sergeant', text: "That's us. You: main gate, over the bridge. Stay together.", seconds: 4 },
   { key: 'wellLight', who: 'Wounded guard', text: "You used to see the well's light from here.", seconds: 3.5 },
+  { key: 'notYet', who: 'Guard', text: "Not that way yet. The well's choked, and we need it.", seconds: 3.5 },
+  { key: 'goOn', who: 'Guard', text: "Road's lit. Go on.", seconds: 2.5 },
   { key: 'thorns', who: 'Nurse', text: "You're here for the well? Good. Mind the thorns.", seconds: 3.5 },
 ] as const satisfies readonly Line[];
 

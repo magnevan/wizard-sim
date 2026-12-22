@@ -3,7 +3,7 @@
  * yourself when the thorns have hurt you (the battery's prompt). The words are placeholders: the real lines come from
  * the script stage, after the blockout (docs/campaign/README.md, stage 5).
  */
-import { infirmaryWell, KIND, MAX_BODIES, MAX_SEATS, wellFree, wellHeld, wellKnot, type World } from '@wizard-sim/sim';
+import { infirmaryWell, KIND, MAX_BODIES, MAX_SEATS, wellFree, wellHeld, wellKnot, type World, LINES, ROAD_GUARD, lineId } from '@wizard-sim/sim';
 import { HEAL, HURT } from './battery-text';
 import type { Token } from './key-caps';
 
@@ -14,13 +14,9 @@ export const CUT: InfPrompt = { head: 'Cut the vines', keys: [{ key: 'rmb' }] };
 export const HELD: InfPrompt = { head: 'Wait for your friends', keys: [] };
 /** The first cast, right as Life comes: what it is for. */
 export const FIRST_HEAL: InfPrompt = { head: 'Life: heal yourself', keys: HEAL.keys };
-/** The guard at the road out (view3d/townsfolk.ts), from the well, u: the two stand in one scene in both rooms. */
-export const GUARD_FROM_WELL = [90, 40] as const;
-/** What he says, before the well is free and after. */
-export const GUARD_WAIT: InfPrompt = { head: "Not that way yet. The well's choked, and we need it.", keys: [] };
-export const GUARD_GO: InfPrompt = { head: "Road's lit. Go on.", keys: [] };
-/** u: a wizard this near the guard hears him. */
-const HEARD = 6;
+/** The guard's two lines (sim lines.ts), as a prompt in a world with no captions: the infirmary on its own. */
+export const GUARD_WAIT: InfPrompt = { head: LINES[lineId('notYet')]!.text, keys: [] };
+export const GUARD_GO: InfPrompt = { head: LINES[lineId('goOn')]!.text, keys: [] };
 /** u: a knot this near shows CUT. */
 const NEAR = 4;
 /** ticks after the well comes free that FIRST_HEAL shows, hurt or not. */
@@ -46,9 +42,9 @@ export function infirmaryPrompt(w: World, i: number): InfPrompt | undefined {
 
 /** The guard's line, for a seat beside him: he is far down the road, past where the infirmary's other prompts reach. */
 export function guardPrompt(w: World, i: number): InfPrompt | undefined {
-  const well = w.inf && i >= 0 && i < MAX_SEATS ? infirmaryWell(w.def) : undefined;
+  const well = w.inf && !w.talk && i >= 0 && i < MAX_SEATS ? infirmaryWell(w.def) : undefined;
   if (!well) return undefined;
-  const [x, y] = GUARD_FROM_WELL;
-  if (Math.hypot(w.bodies.x[i] - well.x - x, w.bodies.y[i] - well.y - y) > HEARD) return undefined;
+  const [x, y] = ROAD_GUARD.fromWell;
+  if (Math.hypot(w.bodies.x[i] - well.x - x, w.bodies.y[i] - well.y - y) > ROAD_GUARD.heard) return undefined;
   return wellFree(w) ? GUARD_GO : GUARD_WAIT;
 }

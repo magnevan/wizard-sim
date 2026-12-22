@@ -90,7 +90,10 @@ function atEdge({ w, h, arrow, view: v, keep, past = [] }: SpeechAsk, to: { x: n
       return past.some((k) => px > k.x0 && px < k.x1 && py > k.y0 && py < k.y1);
     });
   };
+  // the first place along the edge clear of them and of what it must not cover, else where it was
+  const bad = (x: number): boolean => points(x) || keep.some((k) => hits({ x0: x, y0: y, x1: x + w, y1: y + h }, k));
   let at = x;
-  for (let n = 1; n <= 8 && points(at); n++) at = clamp(x + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * w * 0.3, x0, x1);
+  for (let n = 1; n <= 8 && bad(at); n++) at = clamp(x + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * w * 0.3, x0, x1);
+  if (bad(at)) at = x;
   return { side: 'edge', x: at, y, tail: from(at) };
 }

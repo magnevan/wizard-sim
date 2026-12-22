@@ -32,7 +32,7 @@ import { EV, KIND, MAX_SEATS, type Talk, type World } from './world';
 
 export const TALK = {
   /** Lines that can wait their turn at one place. */
-  queue: 6,
+  queue: 8,
   /** s of quiet between two lines. */
   gap: 0.3,
   /** s the sergeant lets somebody else finish before she says why she is coming. */
@@ -176,7 +176,7 @@ function anyHears(w: World, id: number): boolean {
 
 /**
  * Is line `id`, next at place p, still waiting for its speaker to come into the picture? The young guard's news waits for
- * him to run up into it (`TALK.hold` of nothing but this at most: then it is said from off the screen).
+ * him to run up into it (`TALK.shown` of nothing but this at most: then it is said from off the screen).
  */
 function held(w: World, p: number, id: number): boolean {
   if (id !== lineId('gotIn') || inPicture(w, 'youngGuard')) return false;

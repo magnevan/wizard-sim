@@ -319,6 +319,8 @@ export const EV = {
    * burst, an arm folded (who: the arm), a straw goblin was knocked down, it broke loose, it stopped.
    */
   drumRing: 30, drumCrack: 31, drumBurst: 32, drumFold: 33, strawDown: 34, drumLoose: 35, drumStop: 36,
+  /** Notes from the sergeant's bout (bout.ts): a Heavy rocked her, a blow glanced off (who: the seat). */
+  boutRock: 37, boutRing: 38,
 } as const;
 
 export interface SimEvent {
@@ -482,6 +484,18 @@ export interface Drum {
   hitT: Int32Array;
   /** Per seat: what they have done (DID bits), and ticks a burst's shove still carries them past the straw. */
   did: Uint8Array; shoveT: Int32Array;
+  /** Per seat: ticks before the orderly gets a fainted wizard up, and ticks her line to them still shows (orderly.ts). */
+  faintT: Int32Array; raiseT: Int32Array;
+}
+
+/** The sergeant's bout (bout.ts): her phase and clocks, what each seat has shown, and how long since they were at it. */
+export interface Bout {
+  /** BS slots. */
+  state: Int32Array;
+  /** Per seat: BOUT_SEAT bits, ticks since any input and since they were on the yard's floor, and thrusts they have hopped. */
+  seat: Uint8Array; idleT: Int32Array; offT: Int32Array; hopped: Int32Array;
+  /** The way her thrust goes (a unit vector). */
+  aim: Float64Array;
 }
 
 /** Rally (rally.ts; everyone can), per downed seat: ticks of revive so far, the seat reviving them (-1: nobody), and ticks till a hit can drain it again. */
@@ -647,6 +661,8 @@ export interface World {
   ambush: Ambush | null;
   /** The practice drum's state (drum.ts). Only a drum world has one. */
   drum: Drum | null;
+  /** The sergeant's bout (bout.ts), in a drum world. */
+  bout: Bout | null;
   /** A campaign area only: what the party has unlocked, carried between areas (Party). */
   party: Party | null;
   events: SimEvent[];
@@ -828,7 +844,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, drum: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, drum: null, bout: null, party: mode.campaign ? newParty(opts.party) : null,
     events: [],
   };
   mode.state?.(w, opts);

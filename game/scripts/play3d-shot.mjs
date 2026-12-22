@@ -114,6 +114,20 @@ const SHOTS = [
   { name: 'chwall-0-12', q: 'shot=chwall&cam=12&local=0&chwall=0' },
   { name: 'chwall-50-12', q: 'shot=chwall&cam=12&local=0&chwall=0.5' },
   { name: 'chwall-100-12', q: 'shot=chwall&cam=12&local=0&chwall=1' },
+  // the sergeant's bout in the drum room (--only bout-raise,bout-open,bout-thrust,bout-kneel; -close zoomed in)
+  { name: 'bout-raise', q: 'shot=bout-raise' },
+  { name: 'bout-open', q: 'shot=bout-open' },
+  { name: 'bout-thrust', q: 'shot=bout-thrust' },
+  { name: 'bout-kneel', q: 'shot=bout-kneel' },
+  { name: 'bout-raise-close', q: 'shot=bout-raise&cam=20' },
+  { name: 'bout-open-close', q: 'shot=bout-open&cam=20' },
+  { name: 'bout-thrust-close', q: 'shot=bout-thrust&cam=20' },
+  { name: 'bout-kneel-close', q: 'shot=bout-kneel&cam=20' },
+  // the drum room's orderly: lit beside a wizard, and dark in the break with the safe circle (--only orderly-lit,orderly-dark)
+  { name: 'orderly-lit', q: 'shot=orderly-lit&cam=26' },
+  { name: 'orderly-dark', q: 'shot=orderly-dark&cam=26' },
+  { name: 'orderly-lit-close', q: 'shot=orderly-lit&cam=14' },
+  { name: 'orderly-dark-close', q: 'shot=orderly-dark&cam=14' },
   { name: 'perf-plaza-26', q: 'shot=plaza&cam=26&perf=1' },
 ].filter((s) => !only || only.split(',').includes(s.name));
 

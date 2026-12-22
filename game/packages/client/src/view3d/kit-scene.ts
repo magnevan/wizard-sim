@@ -25,7 +25,8 @@ import { KIT_URLS, kitArt } from './kit-assets';
 import { batchKitSteps, type KitBatch } from './kit-batch';
 import { buildingsDrawn, landingsOf, useBuildings } from './kit-buildings';
 import { tag, tagKit } from '../census';
-import { runSliced } from '../slices';
+import { runSliced, type Step } from '../slices';
+import { loadTiming } from '../load-timing';
 
 /** Pieces a body stands on besides the floors: flights, and the plaza's disc and inlay (raised a little over the floor). Steps edges are drawn as runs (userData.walk). */
 const WALKABLE_PIECE = /^(connector\.flight|setpiece\.plaza-(disc|inlay))/;
@@ -82,6 +83,11 @@ export const LOW_BUILDING = 5;
 /** hole: cut only by the dithered hole round a wizard, never by its volumes' fade (LOW_BUILDING). */
 export interface Occluder { obj: THREE.Object3D; box: THREE.Box3; cut?: (on: boolean) => void; hole?: boolean }
 
+type Told = ReturnType<typeof loadTiming.mine>;
+
+/** What a build step is about to do, told to the load's timing. */
+const says = (told: Told) => (s: Step): void => { if (s.total) told.count(s.done ?? 0, s.total, s.unit ?? '', s.text); else told.detail(s.text ?? ''); };
+
 export class KitScene {
   readonly root = new THREE.Group();
   data!: KitData;
@@ -101,8 +107,6 @@ export class KitScene {
   loadMs = 0;
   loadedAt = 0;
   loadBytes = 0;
-  /** The last load's parts, ms: fetching the scene and its art, building it, batching it. */
-  timings = { fetch: 0, build: 0, batch: 0 };
   /** The scene built now ('' before the first load). */
   name = '';
   private heights = new Map<number, number>();
@@ -126,12 +130,13 @@ export class KitScene {
   async load(name: string, art = true): Promise<void> {
     // one load at a time, in the order asked: the build runs in slices (slices.ts) so the page keeps answering, and
     // its steps share module state (kit-render's scene state, the building maker, the stones). why: code/2026-12-21-sliced-scene-build
-    const before = this.queue;
+    const before = this.queue, told = loadTiming.mine();
+    told.detail('waiting for the scene before it');
     let done!: () => void;
     this.queue = new Promise<void>((r) => { done = r; });
     try {
       await before;
-      await this.loadNow(name, art);
+      await this.loadNow(name, art, told);
     } finally { done(); }
   }
 
@@ -144,11 +149,12 @@ export class KitScene {
    */
   ready = true;
 
-  private async loadNow(name: string, art: boolean): Promise<void> {
+  private async loadNow(name: string, art: boolean, told: Told): Promise<void> {
     const t0 = performance.now();
     if (!hasScene(name)) throw new Error(`no compiled scene ${name}`);
     const pieces = (kitJson as unknown as { pieces: Record<string, KitPiece> }).pieces;
     setKitPieces(pieces);
+    told.detail('the scene\'s data');
     const stones = loadStones(name);
     const mod = await SCENES[name]();
     const data = nearOnly((mod as unknown as { default: KitData }).default, opt('kitnear'));
@@ -157,11 +163,11 @@ export class KitScene {
       this.art = this.art.then(() => { useKitArt(all ? null : { urls: KIT_URLS, ...kitArt(data, pieces) }); return loadKitArt(); });
     }
     await Promise.all([art ? this.art : Promise.resolve(), stones, useBuildings(data)]);
-    this.timings.fetch = performance.now() - t0;
     // the old scene stays up while the new one builds; from the swap until it's batched, nothing of the kit is drawn
     // (unbatched, its first frames would compile and draw every piece on its own)
-    const t1 = performance.now();
-    const kit = await runSliced(buildKitSteps(data));
+    told.enter('build', 'paths and the ground\'s map');
+    const kit = await runSliced(buildKitSteps(data), says(told));
+    told.detail('what blocks the view and what is walked on');
     tagKit(kit, data.instances);
     this.ready = false;
     this.root.visible = false;
@@ -171,9 +177,9 @@ export class KitScene {
       this.data = data;
       this.root.add(tag(groundPlane(this.data), 'ground'), kit);
       this.index(kit);
+      told.detail('the buildings\' surfaces');
       await buildingsDrawn(data);
-      this.timings.build = performance.now() - t1;
-      await this.batchUp(kit);
+      await this.batchUp(kit, told);
     } finally { this.root.visible = true; this.ready = true; }
     this.loadedAt = performance.now();
     this.loadMs = this.loadedAt - t0;
@@ -181,11 +187,10 @@ export class KitScene {
   }
 
   /** The static pieces into batches (unless ?kitbatch=0). */
-  private async batchUp(kit: THREE.Group): Promise<void> {
+  private async batchUp(kit: THREE.Group, told: Told): Promise<void> {
     if (optOn('kitbatch')) {
-      const t2 = performance.now();
-      const b = (this.batch = await runSliced(batchKitSteps(kit)));
-      this.timings.batch = performance.now() - t2;
+      told.enter('batch', 'sorting the pieces');
+      const b = (this.batch = await runSliced(batchKitSteps(kit), says(told)));
       this.root.add(b.group);
       for (const o of this.occluders) o.cut = (on) => b.cut(o.obj, on);
     }

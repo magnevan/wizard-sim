@@ -6,6 +6,7 @@
  * Entities are slots in a pool: `alive[i]` (or `kind[i]`) marks a used slot, and iteration
  * always runs in slot order, so every peer visits entities in the same order.
  */
+import { PATIENTS } from './patients-roster';
 import { ARENA, ARMS, BODY, CASTING, CELL, NAV, PERKS, RUNES, T, WELL } from './config';
 import { EL, KEYED_EL, N_EL, elementName, slotHolds } from './elements';
 import { createRng, type RngState } from './rng';
@@ -605,6 +606,8 @@ export interface Party {
   pools: Uint8Array;
   /** [0]: 1 once Sigil's other casts are open; 0, only its weapon casts work (sigilWeaponsOnly). */
   sigilFull: Uint8Array;
+  /** Per patient (patients-roster.ts): 1 once the party has mended them at the infirmary (patients.ts savedPatients). */
+  saved: Uint8Array;
 }
 
 /** The things on the way to cut (road.ts): which of its groups are laid, a bit each, then per seat the tick the thorns can scratch again. */
@@ -628,6 +631,11 @@ export interface Infirmary {
   state: Int32Array;
   /** Per body: its vine group (infirmary.ts vineGroups) + 1, or 0. */
   tag: Uint8Array;
+  /** The patients (patients.ts): CARE slots, then per patient (patients-roster.ts) their body or -1, PT, the point of their way, clocks and health. */
+  care: Int32Array;
+  slot: Int16Array; phase: Uint8Array; leg: Uint8Array;
+  legT: Int32Array; phaseT: Int32Array; sink: Int32Array; heldT: Int32Array;
+  health: Float64Array;
 }
 
 /** A party as plain data: what crosses between areas, over the network and into a save. */
@@ -637,6 +645,8 @@ export interface PartyState {
   pools: Partial<Record<string, number>>;
   /** Sigil's other casts are open; missing, only its weapon casts work. */
   sigilFull?: boolean;
+  /** Who was mended at the infirmary, by id (patients-roster.ts); missing, nobody. */
+  saved?: string[];
 }
 
 /** The party, as data (undefined for a world that isn't a campaign area). */
@@ -644,12 +654,16 @@ export function partyOf(w: World): PartyState | undefined {
   if (!w.party) return undefined;
   const pools: Partial<Record<string, number>> = {};
   for (let id = 1; id <= KEYED_EL; id++) if (w.party.pools[id - 1]) pools[elementName(id)] = w.party.pools[id - 1];
-  return w.party.sigilFull[0] ? { v: 1, pools, sigilFull: true } : { v: 1, pools };
+  const out: PartyState = w.party.sigilFull[0] ? { v: 1, pools, sigilFull: true } : { v: 1, pools };
+  const saved = PATIENTS.filter((_, k) => w.party!.saved[k]).map((p) => p.id);
+  if (saved.length) out.saved = saved;
+  return out;
 }
 
 /** A campaign world's party, from what the last area handed over (or nothing: the campaign's start, all locked). */
 export function newParty(from?: PartyState): Party {
-  const p: Party = { pools: u8(N_EL), sigilFull: u8(1) };
+  const p: Party = { pools: u8(N_EL), sigilFull: u8(1), saved: u8(PATIENTS.length) };
+  if (from?.v === 1 && from.saved) PATIENTS.forEach((q, k) => { p.saved[k] = from.saved!.includes(q.id) ? 1 : 0; });
   if (from?.v === 1 && from.sigilFull) p.sigilFull[0] = 1;
   if (from?.v === 1) for (let id = 1; id <= KEYED_EL; id++) p.pools[id - 1] = Math.max(0, Math.min(255, Math.floor(from.pools[elementName(id)] ?? 0)));
   return p;

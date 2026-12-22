@@ -237,7 +237,7 @@
           "walked": 40,
           "updated": 30,
           "calls": 30,
-          "tris": 28800
+          "tris": 48000
         },
         "lamps": {
           "walked": 40,
@@ -422,7 +422,7 @@
           "tris": 9090
         },
         "props": {
-          "walked": 40,
+          "walked": 70,
           "updated": 30,
           "calls": 30,
           "tris": 38400
@@ -1382,6 +1382,14 @@
         "district/infirmary bend work.hedge verts: new, 10 (count 0)",
         "district/harbor stair work.hedge verts: new, 10 (count 0)",
         "opening/gorge bridge byCategory.props.tris: 110520 -> 148900 (count 124082)"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "why": "The battery's end: the pile of three trunks and stakes the returning glass jams on (dress.mossy-log and dress.spiked-barricade, 8,000 triangles each, the only new pieces there); it is drawn only near the gorge",
+      "raised": [
+        "district/gorge byCategory.props.tris: 28800 -> 48000 (count 39999)",
+        "district/infirmary bend byCategory.props.walked: 40 -> 70 (count 41)"
       ]
     }
   ],

@@ -44,7 +44,7 @@ Milestone 1 (deterministic core) is done, and the game has grown past it (online
   - a wave director with portals, lulls and breathers (waves.ts; the Tune panel's waves)
   - downed wizards are out until the wave ends (in Survive, anyone can Rally them mid-wave)
   - every attack drawn in four beats: telegraph, strike, impact, recovery (client only, `art/enemy-attacks.ts`)
-  - passive targets (flags in `archetypes.ts`): the straw goblin (the drill yard's), the bramble (rooted, only fire hurts it; spawn it from the F3 Tools panel) and the infirmary's vine knot
+  - passive targets (flags in `archetypes.ts`): the straw goblin (the drill yard's), the bramble (rooted, only fire hurts it; spawn it from the F3 Tools panel) and the infirmary's vine knot; the hurt at its well (`patient`) are allies that never fight
 - **Joining:** a new player joins through the input record (`BTN.join`). Gamepads join seats 1–3 with a fresh press of any button but Start, which opens the menu (`packages/client/src/gamepad.ts`, polled in `main3d.ts`).
 
 **Weapons and guards** (grammar v2; designed in `docs/explorations/2026-11-05-guards.md`, revised by the user's ratings through round 4 in `docs/explorations/2026-11-05-guards-round-2.md`). With nothing queued, your hands act:

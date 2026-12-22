@@ -23,6 +23,18 @@
   "rest": {
    "source": "rest",
    "duration": 11.3333
+  },
+  "standup": {
+   "source": "standup",
+   "duration": 8.25
+  },
+  "floor": {
+   "source": "floor",
+   "duration": 2.5
+  },
+  "limp": {
+   "source": "limp",
+   "duration": 3.5
   }
  },
  "attacks": [],

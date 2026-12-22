@@ -57,7 +57,7 @@ ROLES = {
     # the yard's three soldiers and the start court's people (2026-12-22): scenery, their moves made by people_moves.py;
     # what the soldiers' are for is in view3d/townsfolk.ts. They only walk, so the run every model must name is the walk
     **{k: {'walk': 'walking', 'run': 'walking', 'attack': [], 'loops': {m: m for m in moves}} for k, moves in {
-        'old-soldier': ('teach', 'hurt', 'rest'), 'young-soldier': ('practise', 'scared', 'rest'),
+        'old-soldier': ('teach', 'hurt', 'rest', 'groan', 'standup', 'floor'), 'young-soldier': ('practise', 'scared', 'rest', 'standup', 'floor', 'limp'),
         'sling-soldier': ('sit', 'tense'),
         # the start court's teacher and two graduates (view3d/teaching.ts)
         'master': ('read', 'say'), 'graduate-1': ('watch', 'after'), 'graduate-2': ('watch', 'after')}.items()},
@@ -66,7 +66,7 @@ ROLES = {
     # the wounded: Toss_and_Turn lies the other way round from the other bed clips (head to the feet's end; README)
     **{w: {'walk': 'walking', 'run': 'running', 'attack': [],
            'loops': {'sleep': 'sleep_normally', 'groan': 'groan_holding', 'toss': 'toss_and_turn', 'sitlie': 'sit_lie_bed',
-                     'standup': 'stand_up', 'idle': 'idle'}} for w in ('wounded', 'wounded2')},
+                     'standup': 'stand_up', 'idle': 'idle', 'floor': 'floor', 'limp': 'limp', 'hobble': 'hobble'}} for w in ('wounded', 'wounded2')},
 }
 LEAD = 1.2   # seconds of clip kept before an attack's hit: the longest game wind-up (the brute's 1.1)
 

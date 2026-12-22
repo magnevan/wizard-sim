@@ -257,8 +257,62 @@ function rupture(r: Rand, seconds: number): Float32Array {
     normal(shape(roll, 0.032, 1.9), 1.2)));
 }
 
+export const FULL_TAKES = ['Bell', 'Latch', 'Bloom'] as const;
+type FullVoice = 'arcane' | 'rock' | 'heal-stone';
+
+// Shared material across gestures. Rock has a short, hollow overtone, Life a major third.
+function fullCharge(take: typeof FULL_TAKES[number], voice: FullVoice): Float32Array {
+  const rock = voice === 'rock', life = voice === 'heal-stone';
+  const f = rock ? 392 : life ? 523.25 : 587.33;
+  const out = buf(take === 'Bell' ? 0.48 : take === 'Latch' ? 0.26 : 0.39);
+  function note(at: number, ratio: number, gain: number, decay: number, rise = 0, attack = 0.0015) {
+    let phase = 0;
+    const start = Math.round(at * SR);
+    for (let i = start; i < out.length; i++) {
+      const t = (i - start) / SR;
+      phase += TAU * f * ratio / SR * (1 - rise * Math.exp(-t * 48));
+      const env = Math.min(1, t / attack, (out.length - i) / (0.03 * SR)) * Math.exp(-decay * t);
+      out[i] += gain * env * Math.sin(phase);
+    }
+  }
+  note(0, rock ? 3.76 : 4.08, rock ? 0.85 : 0.42, 85);
+  note(0.005, life ? 1.25 : rock ? 0.5 : 2.012, 0.38, rock ? 24 : 12);
+  switch (take) {
+    case 'Bell':
+      note(0, 1, 1, rock ? 6 : 9);
+      note(0, 2, 0.48, 14);
+      note(0, 2.71, 0.38, 17);
+      note(0.009, 3.99, 0.21, 13);
+      break;
+    case 'Latch':
+      for (const [at, pitch, level] of [[0, 0.75, 0.86], [0.058, 1.125, 1]]) {
+        note(at, pitch, level, 27, -0.09);
+        note(at, pitch * 2.78, level * 0.58, 48);
+        note(at, pitch * 4.9, level * 0.3, 92);
+      }
+      break;
+    case 'Bloom':
+      note(0, 1, 1, 12, 0.17, 0.006);
+      note(0.042, 2.003, 0.45, 9, 0, 0.055);
+      note(0, 2, 0.41, 16, 0.17);
+      note(0.012, 1.5, 0.72, 8, 0.06, 0.042);
+      note(0.018, 0.5, 0.8, 8, 0.06, 0.032);
+      break;
+  }
+  return normal(out);
+}
+
 /** The recipes. Each returns samples at SYNTH_RATE, peak at most 1. */
 const MAKERS: Record<string, (r: Rand) => Float32Array> = {
+  'y-full-Bell-arcane': () => fullCharge('Bell', 'arcane'),
+  'y-full-Bell-rock': () => fullCharge('Bell', 'rock'),
+  'y-full-Bell-heal-stone': () => fullCharge('Bell', 'heal-stone'),
+  'y-full-Latch-arcane': () => fullCharge('Latch', 'arcane'),
+  'y-full-Latch-rock': () => fullCharge('Latch', 'rock'),
+  'y-full-Latch-heal-stone': () => fullCharge('Latch', 'heal-stone'),
+  'y-full-Bloom-arcane': () => fullCharge('Bloom', 'arcane'),
+  'y-full-Bloom-rock': () => fullCharge('Bloom', 'rock'),
+  'y-full-Bloom-heal-stone': () => fullCharge('Bloom', 'heal-stone'),
   'y-pulse-beat': r => pulse(r, 1),
   'y-pulse-flow': r => normal(makeLoop(pulse(r, 5), 1600)),
   'y-canopy-open': r => leaves(r, 0.81, true),
@@ -476,8 +530,8 @@ const MAKERS: Record<string, (r: Rand) => Float32Array> = {
 };
 
 export const SYNTH_IDS: readonly string[] = Object.keys(MAKERS);
-/** Clips only the Sound Lab's versions use (life-studies.ts): the game doesn't spend its load on them. */
-export const LAB_ONLY = /^y-(life-(bloom|wave|veil)|pulse-flow|canopy-open|grace-flow)$/;
+/** Clips only the Sound Lab's versions use: the game doesn't spend its load on them. */
+export const LAB_ONLY = /^y-(full-.+|life-(bloom|wave|veil)|pulse-flow|canopy-open|grace-flow)$/;
 
 /** Renders one synth clip (the same every time), or null if there's no such clip. */
 export function renderSynth(id: string): Float32Array | null {

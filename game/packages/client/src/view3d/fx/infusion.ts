@@ -313,6 +313,8 @@ export interface BodyFx {
   t?: number;
   /** What walking does to that clip: `legs` walks under it, `whole` replaces it. Unset, it plays as it is. */
   walk?: 'legs' | 'whole';
+  /** The model's props to show, by name; unset, the model's own choice. */
+  props?: readonly string[];
   /** A white flash (0..1, as the model's flash uniform). */
   flash: number;
 }

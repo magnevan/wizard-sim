@@ -8,7 +8,7 @@
  * the beam's line arrives, as on the body.
  * why: code/2026-12-14-beam-status-wait
  */
-import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, ORDER, ORDER_NAME, PERKS, STATUS, T, lostInSteam, rallyOf, steamAbout, workAdd, type World } from '@wizard-sim/sim';
+import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, PERKS, PT, STATUS, T, lostInSteam, patientOf, rallyOf, steamAbout, workAdd, type World } from '@wizard-sim/sim';
 import { optOn } from '../dev-options';
 import * as X from '../art/px';
 import { clamp, easeOut, rand } from '../art/util';
@@ -28,6 +28,7 @@ export function bodyHeight(w: World, i: number): number {
   const k = w.bodies.kind[i];
   if (k === KIND.wizard) return 2.7;
   if (k === KIND.dummy) return 2.4;
+  if (patientOf(w, i) === OLD) return 3.6; // clear of his face as he lies on the stretcher
   const a = w.bodies.arch[i];
   return a === ARCH.brute ? 3.4 : a === ARCH.bramble ? 1.6 : 1.8;
 }
@@ -38,7 +39,8 @@ const POP_LIFE = 0.9;
 
 /** Does body i show a health bar: hurt, burning or chilled? */
 const barred = (w: World, i: number): boolean => {
-  const b = w.bodies;
+  const b = w.bodies, who = patientOf(w, i);
+  if (who >= 0 && w.inf!.phase[who] !== PT.down) return false; // the hurt at the well show theirs only while they can be healed
   return b.hp[i] < b.maxHp[i] || b.chill[i] > 0.02 || (b.burn[i] > 0 && b.burnPool[i] > 0);
 };
 

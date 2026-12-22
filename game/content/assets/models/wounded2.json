@@ -35,6 +35,18 @@
   "idle": {
    "source": "Idle",
    "duration": 4.0
+  },
+  "floor": {
+   "source": "floor",
+   "duration": 2.5
+  },
+  "limp": {
+   "source": "limp",
+   "duration": 3.5
+  },
+  "hobble": {
+   "source": "hobble",
+   "duration": 8.6667
   }
  },
  "attacks": [],
@@ -43,7 +55,17 @@
  "release": {},
  "soft": [],
  "height": 2.4156,
- "props": [],
+ "props": [
+  {
+   "node": "soldier-shield carrier",
+   "name": "soldier-shield",
+   "bone": "LeftForeArm",
+   "drop": false
+  }
+ ],
+ "show": [
+  "none"
+ ],
  "tris": 5000,
  "bones": [
   "Hips",

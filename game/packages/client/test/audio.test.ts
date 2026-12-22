@@ -4,14 +4,14 @@
  * what can be checked without ears; `npm run check:sound` renders the real thing offline in Chrome.
  */
 import { describe, expect, test } from 'vitest';
-import { ELEMENT_NAMES, ENEMY_KINDS, INTERACTIONS, SHAPE_NAMES, UI_SOUNDS, WEAPON_MOVES, clipsOf, composeCharge, composeAuraLoop, composeDeath, composeDismiss, composeDowned, composeBench, composeDry, composeElement, composeFlight, composeFootstep, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak, composeShape, composeSpell, composeStop, composeSpring, composeSteamCloud, composeStrike, composeSustain, composeTelegraph, composeUi, composeBurning, composeFloorFire, composeSparkField, composeBlink, composeBlocked, composeChargeFull, composeHeal, composeHorn, composeStinger, composeBindingBack, composeSigilBlocked, composeShieldBlocked, composeConcLow, composeDispel, composeCoatSpent, composeChargeBurst, composeBoil, runesOf, shapeOf, type ElementName, type Plan, type SpellSound } from '../src/audio/recipes';
+import { ELEMENTS, ELEMENT_NAMES, ENEMY_KINDS, INTERACTIONS, SHAPE_NAMES, UI_SOUNDS, WEAPON_MOVES, clipsOf, composeCharge, composeArrow, composeAuraLoop, composeDeath, composeDismiss, composeDowned, composeBench, composeDry, composeElement, composeFlight, composeFootstep, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak, composeShape, composeSpell, composeStop, composeSpring, composeSteamCloud, composeStrike, composeSustain, composeTelegraph, composeUi, composeBurning, composeFloorFire, composeSparkField, composeBlink, composeBlocked, composeChargeFull, composeHeal, composeHorn, composeStinger, composeBindingBack, composeSigilBlocked, composeShieldBlocked, composeConcLow, composeDispel, composeCoatSpent, composeChargeBurst, composeBoil, runesOf, shapeOf, type ElementName, type Plan, type SpellSound } from '../src/audio/recipes';
 import { LIFE_STUDIES, lifeStudy } from '../src/audio/life-studies';
 import { BANK } from '../src/audio/bank.gen';
 import { BUILT_IN_KITS, FIRE_KIT, useKit, layersOf, type Kit } from '../src/audio/kits';
 import { LAB_ONLY, SYNTH_IDS, SYNTH_LOOPS, renderSynth } from '../src/audio/synth';
 import { ENVS, LOOP_GRACE, Limiter, LoopTable, OPEN_HZ, envOfRoom, impulse, jitter, occlusion, pick, placeOf, runeMod, seeded, wallsBetween, type EnvName, type Listener, type WallSet } from '../src/audio/variation';
 import { SoundDirector, type SoundSink } from '../src/audio/director';
-import { EV, HIT_KIND, NO_INPUT, PHASE, createWorld, devWavesFromStart, step, type SimEvent, type World } from '@wizard-sim/sim';
+import { ARCH, EL, EV, HIT_KIND, NO_INPUT, PHASE, createWorld, devWavesFromStart, loadRoom, looseArrow, spawnEnemy, step, type SimEvent, type World } from '@wizard-sim/sim';
 import { LoopbackHub, RollbackSession } from '@wizard-sim/net';
 import { demoInput, parseDemo } from '../src/demo';
 
@@ -195,7 +195,7 @@ function everyPlan(): Plan[] {
     for (const k of INTERACTIONS) out.push(composeInteraction(k, r));
     for (const k of ENEMY_KINDS) out.push(composeTelegraph(k, r), composeStrike(k, r));
     for (const k of UI_SOUNDS) out.push(composeUi(k));
-    out.push(composeHit(null, 3, r), composeChargeFull('arcane'), composeChargeFull('earth'), composeChargeFull('life'), composeHeal(r), composeDowned(), composeBench(0, r), composeDry(), composeFootstep(r, true), composeBlink(), composeBlocked(r), composeRockBreak(r), composeRain(), composeSteamCloud(), composeSpring(), composeSparkField(), composeBurning(), composeFloorFire(), composeHorn(), composeBindingBack(), composeSigilBlocked(), composeShieldBlocked(), composeConcLow(), composeDispel(), composeCoatSpent(), composeChargeBurst(), composeBoil(), composeStinger('wave'), composeStinger('clear'), composeStinger('lose'));
+    out.push(composeArrow(true, r), composeArrow(false), composeHit(null, 3, r), composeChargeFull('arcane'), composeChargeFull('earth'), composeChargeFull('life'), composeHeal(r), composeDowned(), composeBench(0), composeDry(), composeFootstep(r, true), composeBlink(), composeBlocked(r), composeRockBreak(r), composeRain(), composeSteamCloud(), composeSpring(), composeSparkField(), composeBurning(), composeFloorFire(), composeHorn(), composeBindingBack(), composeSigilBlocked(), composeShieldBlocked(), composeConcLow(), composeDispel(), composeCoatSpent(), composeChargeBurst(), composeBoil(), composeStinger('wave'), composeStinger('clear'), composeStinger('lose'));
   }
   return out;
 }
@@ -224,9 +224,9 @@ describe('recipes', () => {
     ['arcane', 'force', 'y-plasma-break'], ['arcane', 'place', 'y-plasma-fuse'], ['arcane', 'area', 'y-plasma-blast'],
   ])('%s %s plays its dedicated cast', (el, cast, onset) => {
     const { sink } = online(`${el},${el}/${cast}`, 170);
-    const clips = [...sink.plays, ...sink.live.values()].filter((p) => p.name !== 'charge:arcane').flatMap(clipsOf); // (the rise before the cast is the old hum)
+    const clips = [...sink.plays, ...sink.live.values()].flatMap(clipsOf);
     expect(clips).toContain(onset);
-    expect(clips.some((id) => /^(life-chime|water-gurgle|y-rise|arcane-bolt|y-arcane)/.test(id))).toBe(false);
+    expect(clips.some((id) => /^(life-chime|water-gurgle|y-rise|y-arcane)/.test(id))).toBe(false);
     if (cast === 'place') expect(clips).toContain(el === 'life' ? 'y-life-breath' : 'y-plasma-blast');
   });
 
@@ -247,8 +247,22 @@ describe('recipes', () => {
     expect(clipsOf(composeSustain({ shape: 'beam', els: { arcane: 2 } }))).toEqual(['y-plasma-core', 'y-plasma-edge']);
   });
 
-  test('the beam and the blast stay out of spells that are not theirs', () => {
-    expect(clipsOf(composeSustain({ shape: 'spray', els: { life: 2, fire: 1 }, lead: 'life' }))).not.toContain('y-canopy-flow');
+  test('casts the Life and Arcane kits leave out are made of the picked sounds too', () => {
+    for (const el of ['life', 'arcane'] as const) {
+      const picked = new Set(layersOf(BUILT_IN_KITS[el]).flatMap((l) => l.clips)), v = ELEMENTS[el];
+      for (const clip of [...v.body.map(([c]) => c), ...v.hit, ...v.impact]) expect(picked, clip).toContain(clip);
+    }
+    expect(clipsOf(composeSustain({ shape: 'spray', els: { life: 2, water: 1 }, lead: 'life' }))).toContain('y-canopy-flow');
+    expect(clipsOf(composeSustain({ shape: 'beam', els: { water: 1, arcane: 1 }, lead: 'water' }))).toContain('y-plasma-core');
+    const swing = composeMove('strike', 'life', seeded(1)).layers.find((l) => l.clip === 'y-grace-bow')!;
+    expect(swing.hold + swing.release, 'a swing gets the short bow, as a heal does').toBeLessThan(0.3);
+    expect(composeMove('parry', 'life', seeded(1)).layers.map((l) => l.clip)).not.toContain('y-grace-bow');
+    expect(clipsOf(composeMove('strike', 'arcane', seeded(1)))).toContain('y-plasma-break');
+    const attack = (el: 'life' | 'arcane') => composeSpell({ shape: 'conjure', els: { [el]: 2 } }, seeded(1)).layers.find((l) => l.clip === ELEMENTS[el].hit[0])!.gain / ELEMENTS[el].gain;
+    expect(attack('life') / attack('arcane'), 'the bowed strings come in at half level').toBeCloseTo(0.5);
+  });
+
+  test("a spray holds its element's kit only if the kit has one, and an ownerless impact stays plain", () => {
     expect(clipsOf(composeSustain({ shape: 'spray', els: { lightning: 2 } }))).toContain(BUILT_IN_KITS.lightning.beam[0].clips[0]);
     expect(composeImpact('arcane', 1.6, seeded(1), false).name).toBe('impact:arcane');
   });
@@ -303,6 +317,31 @@ describe('recipes', () => {
     expect(clips).toContain('sword-draw');
     expect(clips.some((c) => c.startsWith('sword-hit-')), 'a landed Strike cuts').toBe(true);
     expect(clips.filter((c) => bell.test(c))).toEqual([]);
+  });
+
+  test("an archer's arrow lands as an arrow, in a body or on the ground, with none of Arcane's sounds", () => {
+    const shoot = (x: number, turned = false) => {
+      loadRoom('sanctum');
+      const w = createWorld(7, 1, { room: 'sanctum', dummies: false }), sink = new FakeSink(), dir = new SoundDirector(sink, seeded(5));
+      w.bodies.x[0] = x; w.bodies.y[0] = 3;
+      looseArrow(w, spawnEnemy(w, ARCH.caster, 0, -3, {}), 0, 1, 20);
+      const j = w.missiles.alive.indexOf(1);
+      w.missiles.life[j] = 40;
+      for (let t = 0; t < 200 && w.missiles.alive[j]; t++) { if (turned && t === 5) w.missiles.lastHit[j] = 0; step(w, [NO_INPUT]); dir.afterStep(w, () => true); dir.frame(w, ear, t / 60); }
+      // the spent slot still names whom it hit: a later Arcane hit by the same body isn't an arrow
+      const before = sink.plays.length;
+      w.events = [{ tick: w.clock[0], kind: 'hit', who: 0, src: w.missiles.owner[j], x: 0, y: 3, amount: 5, look: EL.arcane }];
+      dir.afterStep(w, () => true); dir.frame(w, ear, 9);
+      expect(sink.plays.slice(before).map((p) => p.name)).toContain('hit:arcane');
+      return { plays: sink.plays.slice(0, before), live: sink.live };
+    };
+    const body = shoot(0), wall = shoot(6), mirrored = shoot(6, true);
+    const arrows = (s: { plays: Plan[] }) => s.plays.flatMap(clipsOf).filter((c) => c.startsWith('arrow-'));
+    expect(arrows(body)).toHaveLength(1);
+    expect(arrows(body)[0]).toMatch(/^arrow-body-/);
+    expect(arrows(wall)).toEqual(['arrow-wall-1']);
+    expect(arrows(mirrored), 'one a Mirror turned still lands').toEqual(['arrow-wall-1']);
+    for (const s of [body, wall]) expect([...s.plays, ...s.live.values()].flatMap(clipsOf).filter((c) => c.startsWith('y-plasma'))).toEqual([]);
   });
 
   test('the Lab turret demo plays the spawn once', () => {

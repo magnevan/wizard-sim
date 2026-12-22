@@ -12,7 +12,7 @@ import { spellSoundOf } from './director';
 import {
   ELEMENTS, ELEMENT_NAMES, ENEMY_KINDS, SHAPE_NAMES, SUSTAINS, composeBlink, composeBurning, composeDeath, composeDowned, composeDry, composeElement, composeFloorFire,
   composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked,
-  composeFootstep, composeHeal, composeHorn, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak, composeShape, composeSparkField, composeSpell,
+  composeArrow, composeFootstep, composeHeal, composeHorn, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak, composeShape, composeSparkField, composeSpell,
   composeFrostFog, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeSustain, composeTelegraph, composeUi, runesOf, type ElementName, type Plan,
 } from './recipes';
 import { CENTRE, ENVS, Limiter, jitter, occlusion, seeded, type EnvName, type Place, type Rand } from './variation';
@@ -51,11 +51,11 @@ export function addRune(queue: readonly ElementName[], el: ElementName): { queue
 
 const EL_BLURB: Record<ElementName, string> = {
   water: 'Rushing water with a gurgle under it; splashes for the attack.',
-  life: 'A warm open chord and wind chimes.',
+  life: 'Unfurling leaves over soft air; a bowed chord for the attack.',
   shield: 'A low humming field; struck bells and plate for the attack.',
   cold: 'Blowing frost with fine ice crackling underneath.',
   lightning: 'An uneven electric current with bright snapping sparks.',
-  arcane: 'Detuned, slowly turning saws; a falling, ringing bolt for the attack.',
+  arcane: 'A low plasma roar with a tearing edge; a sharp rupture for the attack.',
   sigil: 'A glassy rune tone and gong over thin shimmer.',
   fire: 'A jet roar and crackling flame.',
   earth: 'Tumbling gravel; a pick striking rock for the attack.',
@@ -144,6 +144,8 @@ export const ITEMS: readonly Item[] = [
 
   { id: 'sword-draw', group: 'weapons', title: 'Plain blade conjured', blurb: 'Sigil alone: a sword drawn.', steps: demo(['sigil'], 'conjure') },
   { id: 'sword-hit', group: 'weapons', title: 'Sword hit', blurb: 'A Strike with the plain blade that lands.', steps: (r) => [once(composeMove('strike', 'sigil', r)), once(composeHit('sigil', 8, r, true, true), 0.03)] },
+  { id: 'arrow-body', group: 'enemies', title: 'Arrow hits someone', blurb: 'An archer\'s arrow landing in a body.', steps: (r) => [once(composeArrow(true, r))] },
+  { id: 'arrow-wall', group: 'enemies', title: 'Arrow hits a wall', blurb: 'An arrow landing in the ground or a wall.', steps: () => [once(composeArrow(false))] },
   { id: 'move-strike', group: 'weapons', title: 'Strike', blurb: 'A quick swing.', steps: (r) => [once(composeMove('strike', null, r))] },
   { id: 'move-sweep', group: 'weapons', title: 'Sweep', blurb: 'A full circle.', steps: (r) => [once(composeMove('sweep', null, r))] },
   { id: 'move-heavy', group: 'weapons', title: 'Heavy', blurb: 'A big committed blow.', steps: (r) => [once(composeMove('heavy', null, r))] },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARCH, BATTERY, BODY, BSTEP, BTN, CAMPAIGN, EL, KIND, MAX_SEATS, NO_INPUT, WALL, WELL, createWorld, infused, pedestalNear, regenOf, runeMax, step, wellDry } from '../src';
+import { ARCH, BATTERY, BODY, BSTEP, BTN, CAMPAIGN, EL, EV, KIND, MAX_SEATS, NO_INPUT, WALL, WELL, createWorld, infused, pedestalNear, regenOf, runeMax, step, wellDry } from '../src';
 import { BWAVES } from '../src/battery-waves';
 import { driveSpray } from '../src/battery';
 
@@ -166,9 +166,14 @@ describe('the well failing (beats 5 to 7)', () => {
 
     // the repair: X out of the well's reach does nothing; at it, it begins
     const well = w.def.props.find((p) => p.asset === 'battery-well')!, x = [{ ...NO_INPUT, buttons: BTN.use }, NO_INPUT, NO_INPUT, NO_INPUT];
+    const calls = () => w.events.filter((e) => e.ev === EV.wellCall).length;
     w.bodies.x[0] = well.x + WELL.repairReach + 2; w.bodies.y[0] = well.y;
-    step(w, x); step(w, NO_INPUTS);
+    step(w, x); expect(calls()).toBe(1); // short of reach: the crystal answers
+    step(w, NO_INPUTS);
     expect(w.enc.state[1]).toBe(BSTEP.after);
+    w.bodies.x[0] = well.x + WELL.repairSee + 2;
+    step(w, x); expect(calls()).toBe(0);
+    step(w, NO_INPUTS);
     w.bodies.x[0] = well.x + WELL.repairReach - 0.6; w.bodies.y[0] = well.y;
     step(w, x); step(w, NO_INPUTS);
     expect(w.enc.state[1]).toBe(BSTEP.repair);

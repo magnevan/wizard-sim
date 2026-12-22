@@ -1,0 +1,69 @@
+{
+ "slug": "master",
+ "fps": 24,
+ "clips": {
+  "walk": {
+   "source": "walking",
+   "duration": 1.0417,
+   "stride": 1.526
+  },
+  "run": {
+   "source": "walking",
+   "duration": 1.0417,
+   "stride": 1.526
+  },
+  "read": {
+   "source": "read",
+   "duration": 11.25
+  },
+  "say": {
+   "source": "say",
+   "duration": 3.75
+  }
+ },
+ "attacks": [],
+ "casts": {},
+ "yaw": {},
+ "release": {},
+ "soft": [],
+ "height": 2.4948,
+ "props": [
+  {
+   "node": "list-board carrier",
+   "name": "list-board",
+   "bone": "LeftHand",
+   "drop": true
+  }
+ ],
+ "tris": 5000,
+ "bones": [
+  "Hips",
+  "LeftUpLeg",
+  "LeftLeg",
+  "LeftFoot",
+  "LeftToeBase",
+  "LeftToe_end",
+  "RightUpLeg",
+  "RightLeg",
+  "RightFoot",
+  "RightToeBase",
+  "RightToe_end",
+  "Spine02",
+  "Spine01",
+  "Spine",
+  "LeftShoulder",
+  "LeftArm",
+  "LeftForeArm",
+  "LeftHand",
+  "LeftHand_End",
+  "neck",
+  "Head",
+  "head_end",
+  "headfront",
+  "RightShoulder",
+  "RightArm",
+  "RightForeArm",
+  "RightHand",
+  "RightHand_End"
+ ]
+}

@@ -1,0 +1,69 @@
+{
+ "slug": "graduate-2",
+ "fps": 24,
+ "clips": {
+  "walk": {
+   "source": "walking",
+   "duration": 1.0417,
+   "stride": 1.535
+  },
+  "run": {
+   "source": "walking",
+   "duration": 1.0417,
+   "stride": 1.535
+  },
+  "watch": {
+   "source": "watch",
+   "duration": 6.75
+  },
+  "after": {
+   "source": "after",
+   "duration": 11.5
+  }
+ },
+ "attacks": [],
+ "casts": {},
+ "yaw": {},
+ "release": {},
+ "soft": [],
+ "height": 2.5344,
+ "props": [
+  {
+   "node": "hilt-left carrier",
+   "name": "hilt-left",
+   "bone": "LeftHand",
+   "drop": true
+  }
+ ],
+ "tris": 5000,
+ "bones": [
+  "Hips",
+  "LeftUpLeg",
+  "LeftLeg",
+  "LeftFoot",
+  "LeftToeBase",
+  "LeftToe_end",
+  "RightUpLeg",
+  "RightLeg",
+  "RightFoot",
+  "RightToeBase",
+  "RightToe_end",
+  "Spine02",
+  "Spine01",
+  "Spine",
+  "LeftShoulder",
+  "LeftArm",
+  "LeftForeArm",
+  "LeftHand",
+  "LeftHand_End",
+  "neck",
+  "Head",
+  "head_end",
+  "headfront",
+  "RightShoulder",
+  "RightArm",
+  "RightForeArm",
+  "RightHand",
+  "RightHand_End"
+ ]
+}

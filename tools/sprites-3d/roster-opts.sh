@@ -12,6 +12,8 @@ declare -A OPTS=(
   [wizard]="--prop=$P:staff~0.1@RightHand --firm=sword_slash --canvas=64 --height=1.28"   # 1.4x the code wizard (the user: 1.7 too big)
   [sergeant]="--prop=$P:sergeant-maul@RightHand --height=1.5"   # the guards' yard's drill sergeant (export.sh only)
   [old-soldier]="--height=1.27" [young-soldier]="--height=1.24 --prop=$P:practice-sword@RightHand" [sling-soldier]="--height=1.3"   # and her three soldiers
+  # the start court's teacher and graduates, as tall as the wizard in his hat
+  [master]="--height=1.26 --prop=$P:list-board@LeftHand" [graduate-1]="--height=1.28 --prop=$P:hilt@RightHand" [graduate-2]="--height=1.28 --prop=$P:hilt-left@LeftHand"
   # the infirmary's people, about the wizard's height (export.sh only: no baked sheets)
   [nurse]="--height=1.2" [guard]="--height=1.3 --prop=$P:shortsword@RightHand" [groundskeeper]="--height=1.2" [wounded]="--height=1.28" [wounded2]="--height=1.22"
 )

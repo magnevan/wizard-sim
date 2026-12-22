@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PORTAL } from '../src/world/building/portal';
 import { coursesOf, isPlinth } from '../src/world/building/trim';
 import { MASON, runFaces, runVolume, wallRuns, type WallEnd, type WallSeg } from '../src/world/kit-masonry';
 
@@ -56,5 +57,30 @@ describe('masonry plinth', () => {
     expect(f.plinth.every((x) => x.alt)).toBe(true);
     const r = wallRuns(L)[0], made = runVolume(r.pts, r.closed, r.h - r.low)!;
     expect(coursesOf(made.v, made.doc).filter(isPlinth)).toHaveLength(0);
+  });
+});
+
+describe('a carved portal (building/portal.ts)', () => {
+  // a straight wall 24 m long along y = 6 m, its lower floor toward +y
+  const pts = Array.from({ length: 21 }, (_, i): [number, number] => [i * 2, 10]), run = (h: number) => ({ pts, closed: false, h, low: 0 });
+  const mid = (f: { pts: number[][] }[]) => { const x = f.flatMap((q) => q.pts.map((p) => p[0])); return (Math.min(...x) + Math.max(...x)) / 2; };
+  it('stands in the bay nearest its point, out of the face, its picture whole', () => {
+    const f = runFaces(run(8.5), false, [null, null], { door: true, portal: { at: [20, 10], design: 'sun' } })!;
+    // field and laurel a side, medallion, leaf
+    expect(f.art).toHaveLength(6);
+    expect(f.art.every((q) => q.uv!.length === q.pts.length && q.uv!.flat().every((v) => v >= 0 && v <= 1))).toBe(true);
+    expect(Math.abs(mid(f.art) - 12)).toBeLessThan(MASON.spacing / 2);
+    expect(Math.max(...f.art.flatMap((q) => q.pts.map((p) => p[1])))).toBeCloseTo(6 + MASON.front + (PORTAL.proud + 0.04) * ((24 / 5 - 0.9 - 0.2) / (2 * PORTAL.half)), 1);
+    // it takes the place of a plain door there, and clears the bay's piers
+    const w = f.art.flatMap((q) => q.pts.map((p) => p[0])), plain = f.door.flatMap((q) => q.pts.map((p) => p[0]));
+    expect(plain.every((x) => x < Math.min(...w) || x > Math.max(...w))).toBe(true);
+  });
+  it('is scaled down whole on a lower wall, and left out where not even its smallest fits', () => {
+    const top = (h: number) => { const f = runFaces(run(h), false, [null, null], { door: true, portal: { at: [20, 10], design: 'sun' } })!; return f.art.length ? Math.max(...f.art.flatMap((q) => q.pts.map((p) => p[2]))) : 0; };
+    // (these bays take it at about four fifths of its size)
+    const bay = (24 / 5 - 0.9 - 0.2) / (2 * PORTAL.half);
+    expect(top(4.5) / top(8.5)).toBeCloseTo((4.5 - 0.6) / PORTAL.top / bay, 1);
+    expect(top(4.5)).toBeLessThan(3.9);
+    expect(top(4)).toBe(0);
   });
 });

@@ -588,7 +588,8 @@ def road_roundels(objs, floors, inst, G, err, label):
 def floor_ribbons(objs, floors, rounds, inst, G, nx, ny, err, label):
     """Ribbons ({kind: ribbon, pts: [[x, y], ...] corners, w?: u between its bands, r?: u, a turn's radius}): a walk drawn
     in the paving by two inlaid bands (ribbons.py); tess_layout.py lays them. Each becomes {src, pts, w, r, h} (u).
-    Never block. Checks: ribbon-point (fewer than two points, or one off the map), ribbon-floor (its bands aren't wholly
+    Never block. Checks: ribbon-point (fewer than two points, or one off the map), ribbon-turn (a turn too tight for its
+    width), ribbon-floor (its bands aren't wholly
     on one laid paving, or lie at a height of their own); a warning ribbon-under (a piece stands on a band)."""
     import ribbons, roundels
     out = []
@@ -598,6 +599,8 @@ def floor_ribbons(objs, floors, rounds, inst, G, nx, ny, err, label):
         if len(P) < 2 or any(not (0 <= x <= nx and 0 <= y <= ny) for x, y in P) or any(a == b for a, b in zip(P, P[1:])):
             err('ribbon-point', f"{label(o)}: a ribbon needs two points or more, all on the map and none twice in a row", P[0] if P else None, [o['id']]); continue
         r = dict(src=o['id'], pts=[[round(x * G, 3), round(y * G, 3)] for x, y in P], w=float(o.get('w', ribbons.W)), r=float(o.get('r', ribbons.R)))
+        if ribbons.too_tight(r):
+            err('ribbon-turn', f"{label(o)}: it turns too tightly for its width: give it longer legs or a smaller w", P[0], [o['id']]); continue
         band = ribbons.bands(r); off = band.difference(unary_union([roundels.circle(q) for q in rounds])) if rounds else band
         on = [h for h, g in laid if g.buffer(0.01).contains(band)]
         if not on:

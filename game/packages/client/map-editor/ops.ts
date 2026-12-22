@@ -47,7 +47,7 @@ export const FENCE_STYLES = ['field', 'garden', 'paling', 'railing'];
 export function eachPoint(o: Obj, f: (p: [number, number]) => [number, number]) {
   for (const k of ['at', 'centre', 'a', 'b']) if (Array.isArray(o[k])) o[k] = f(o[k] as [number, number]);   // a, b: a line's ends
   for (const k of ['head', 'ends']) if (Array.isArray(o[k])) o[k] = (o[k] as [number, number][]).map(f);
-  if ((o.kind === 'pipe' || o.kind === 'glyph') && Array.isArray(o.pts)) o.pts = (o.pts as number[][]).map((p) => [...f([p[0], p[1]]), ...p.slice(2)]);   // a pipe's route keeps its heights
+  if ((o.kind === 'pipe' || o.kind === 'glyph' || o.kind === 'ribbon') && Array.isArray(o.pts)) o.pts = (o.pts as number[][]).map((p) => [...f([p[0], p[1]]), ...p.slice(2)]);   // a pipe's route keeps its heights
   if (o.kind === 'fence') {   // a wall or fence run: its route and its gates move with it
     if (Array.isArray(o.pts)) o.pts = (o.pts as [number, number][]).map(f);
     if (Array.isArray(o.gates)) o.gates = (o.gates as { at: [number, number] }[]).map((g) => ({ ...g, at: f(g.at) }));

@@ -11,7 +11,7 @@
     {"id": "t-road", "glyph": "R", "name": "the roads", "h": 0, "mat": "weathered", "edge": "parapet"},
     {"id": "t-court", "glyph": "C", "name": "the courtyard (a stand-in for the built one)", "h": 0, "mat": "plaza", "edge": "parapet"},
     {"id": "t-dais", "glyph": "D", "name": "the armillary's dais", "h": 0.6, "mat": "plaza", "edge": "steps"},
-    {"id": "t-start", "glyph": "H", "name": "the start: the teaching court and its cloister", "h": 0, "mat": "flags", "edge": "parapet"},
+    {"id": "t-start", "glyph": "H", "name": "the start: the graduation court", "h": 0, "mat": "flags", "edge": "parapet"},
     {"id": "t-yard", "glyph": "Y", "name": "the drill yard", "h": 0, "mat": "plaza", "edge": "parapet"},
     {"id": "t-pit", "glyph": "p", "name": "the yard's pit", "h": -0.6, "mat": "dirt", "edge": "steps"},
     {"id": "t-cistern", "glyph": "G", "name": "the cistern's rim", "h": 0, "mat": "weathered", "edge": "parapet"},

@@ -24,6 +24,10 @@ def codes(r): return [f['code'] for f in r['findings']]
 
 
 class Bands(unittest.TestCase):
+    def test_a_turn_too_tight_is_refused(self):
+        for pts in ([[6, 3], [6, 4.5], [7.5, 4.5], [7.5, 3]], [[5, 3], [5, 8], [5.5, 3]]):
+            self.assertIn('ribbon-turn', codes(kc.compile_scene(scene(dict(pts=pts)))), pts)
+
     def test_a_turn_is_round(self):
         ln = ribbons.line(BEND)
         self.assertAlmostEqual(ln.length, 18 + 18 + math.pi / 2 * 12, 0)

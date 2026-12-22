@@ -47,28 +47,40 @@ def bands(r):
     return unary_union([_strip(ln, s * at, BAND) for s in (-1, 1)])
 
 
+def _rows(r):
+    """(the line a row's stones run along, its width, stone, stones' length), for each row of both bands."""
+    ln = line(r)
+    for s in (-1, 1):
+        at = r.get('w', W) / 2 + BAND
+        for rw, kind, long in ROWS:
+            yield ln.offset_curve(s * (at - rw / 2)), rw, kind, long
+            at -= rw
+
+
+def too_tight(r):
+    """Does it turn so tightly, for its width, that a row on the inside folds up or breaks?"""
+    return any(q.geom_type != 'LineString' or q.length < 0.1 for q, _, _, _ in _rows(r))
+
+
 def stones(m, h, r, keep_off=None):
     """The laid stones of ribbon r ({pts, w, r}, u) in a floor of material m at h, none over `keep_off` (the roundels)."""
-    ln, w, out = line(r), r.get('w', W), []
-    for s in (-1, 1):
-        at = w / 2 + BAND
-        for rw, kind, long in ROWS:
-            row = ln.offset_curve(s * (at - rw / 2)); at -= rw
-            n = max(1, round(row.length / long)); step = row.length / n
-            for i in range(n):
-                # cut across the walk at both ends, following the bend between
-                ts = [step * (i + k / 3) for k in range(4)]; side = [[], []]
-                for t in ts:
-                    p, a, b = row.interpolate(t), row.interpolate(max(0, t - 0.05)), row.interpolate(min(row.length, t + 0.05))
-                    dx, dy = b.x - a.x, b.y - a.y; k = math.hypot(dx, dy); nx, ny = -dy / k * rw / 2, dx / k * rw / 2
-                    side[0].append((p.x + nx, p.y + ny)); side[1].append((p.x - nx, p.y - ny))
-                g = Polygon(side[0] + side[1][::-1])
-                if keep_off is not None: g = g.difference(keep_off)
-                for part in _polys(g):
-                    for core in _polys(part.buffer(-(JOINT / 2 + ROUND), join_style=2)):
-                        q = next((c for t in (0.002, 0.01, 0.03) if len(c := list(core.simplify(t).exterior.coords)[:-1]) <= MAXV), [])
-                        if len(q) < 3 or core.area < 0.01: continue
-                        a, b = row.interpolate(ts[0]), row.interpolate(ts[-1]); c = part.centroid
-                        out.append(dict(m=m, h=h, q=[[round(x, 3), round(y, 3)] for x, y in q], r=ROUND, c=[round(c.x, 3), round(c.y, 3)],
-                                        t=round(math.atan2(b.y - a.y, b.x - a.x), 3), a=round(step / 2, 3), b=round(rw / 2, 3), w=0.0, k=KINDS[kind]))
+    out = []
+    for row, rw, kind, long in _rows(r):
+        n = max(1, round(row.length / long)); step = row.length / n
+        for i in range(n):
+            # cut across the walk at both ends, following the bend between
+            ts = [step * (i + k / 3) for k in range(4)]; side = [[], []]
+            for t in ts:
+                p, a, b = row.interpolate(t), row.interpolate(max(0, t - 0.05)), row.interpolate(min(row.length, t + 0.05))
+                dx, dy = b.x - a.x, b.y - a.y; k = math.hypot(dx, dy); nx, ny = -dy / k * rw / 2, dx / k * rw / 2
+                side[0].append((p.x + nx, p.y + ny)); side[1].append((p.x - nx, p.y - ny))
+            g = Polygon(side[0] + side[1][::-1])
+            if keep_off is not None: g = g.difference(keep_off)
+            for part in _polys(g):
+                for core in _polys(part.buffer(-(JOINT / 2 + ROUND), join_style=2)):
+                    q = next((c for t in (0.002, 0.01, 0.03) if len(c := list(core.simplify(t).exterior.coords)[:-1]) <= MAXV), [])
+                    if len(q) < 3 or core.area < 0.01: continue
+                    a, b = row.interpolate(ts[0]), row.interpolate(ts[-1]); c = part.centroid
+                    out.append(dict(m=m, h=h, q=[[round(x, 3), round(y, 3)] for x, y in q], r=ROUND, c=[round(c.x, 3), round(c.y, 3)],
+                                    t=round(math.atan2(b.y - a.y, b.x - a.x), 3), a=round(step / 2, 3), b=round(rw / 2, 3), w=0.0, k=KINDS[kind]))
     return out

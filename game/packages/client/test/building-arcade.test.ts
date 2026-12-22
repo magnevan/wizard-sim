@@ -97,8 +97,8 @@ describe('gate passages', () => {
   });
 });
 
-// The compiled start court (tools/kit/compile.py) against the cloister's own file: the pieces room.py walls in for an
-// arcade or a pierced volume must be the ones the game draws. Fails once the building changes after the scene was
+// The compiled opening (tools/kit/compile.py) against the court's own building files: the pieces room.py walls in for an
+// arcade or a pierced volume must be the ones the game draws. Fails once a building changes after the scene was
 // compiled (run compose.py opening, compile.py opening --room, then npm run content:build).
 describe('arcades in the game', () => {
   it("the opening walls in the court's arcades and gate passages where the building files put them", async () => {

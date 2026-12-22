@@ -18,7 +18,7 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('R', 't-road', 'the roads', 0, 'weathered', 'parapet', True),
     ('C', 't-court', 'the courtyard (a stand-in for the built one)', 0, 'plaza', 'parapet', True),
     ('D', 't-dais', "the armillary's dais", 0.6, 'plaza', 'steps', True),
-    ('H', 't-start', 'the start: the teaching court and its cloister', 0, 'flags', 'parapet', True),
+    ('H', 't-start', 'the start: the graduation court', 0, 'flags', 'parapet', True),
     ('Y', 't-yard', 'the drill yard', 0, 'plaza', 'parapet', True),
     ('p', 't-pit', "the yard's pit", -0.6, 'dirt', 'steps', True),
     ('G', 't-cistern', "the cistern's rim", 0, 'weathered', 'parapet', True),

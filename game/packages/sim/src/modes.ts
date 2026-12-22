@@ -14,7 +14,8 @@ import { tickWaves } from './waves';
 import { survivePress, tickSurvive } from './survive';
 import { atan2Turns } from './trig';
 import { BATTERY, batteryPress, driveButtons, driveSpray, driveTarget, driving, hasBattery, siteOf } from './battery';
-import { BATTERY_CHECKPOINTS, BWAVES, batteryReached, batteryStandoff, fightOver, holdSpot, laneTarget, repairPress, tickBatteryWaves } from './battery-waves';
+import { BATTERY_CHECKPOINTS, BWAVES, batteryReached, batteryStandoff, atRest, holdSpot, laneTarget, repairPress, tickBatteryWaves } from './battery-waves';
+import { raidLoot, raidRun } from './battery-glass';
 import { ARCH, ARCHETYPES, ATTACK } from './archetypes';
 import { courtLeaveTo } from './court';
 import { boutPresence, boutPress, boutStruck, layBout, newBout, tickBout } from './bout';
@@ -96,7 +97,7 @@ const LANES: EnemyRules = {
 const newBattery = (): Battery => ({
   drive: new Int8Array(MAX_SEATS).fill(-1), homeX: new Float64Array(MAX_SEATS), homeY: new Float64Array(MAX_SEATS),
   lane: new Int8Array(MAX_BODIES).fill(-1), flow: new Float64Array([1]), wellT: new Int32Array(3),
-  outT: new Int32Array(1), lieT: new Int32Array(MAX_SEATS), ...newRally(),
+  outT: new Int32Array(1), lieT: new Int32Array(MAX_SEATS), raid: new Uint8Array(MAX_BODIES), ...newRally(),
 });
 
 /** The battery: drive a defence from its possession circle, the well that feeds them (battery.ts, battery-waves.ts). */
@@ -109,7 +110,7 @@ const BATTERY_MODE: Mode = {
   setup: (w, opts) => { dummies(w, opts); raiseDefenceLine(w); },
   press: (w, inputs) => { batteryPress(w, inputs); repairPress(w, inputs); },
   director: (w) => tickBatteryWaves(w),
-  sheltered: fightOver,
+  sheltered: atRest,
   // a defence's pool is Fire only; your own is the Life you brought from the infirmary, and once the well has infused
   // you, a little Fire too
   runeMax: (w, i, id) => (w.battery!.drive[i] >= 0 ? (id === EL.fire ? RUNES.max.fire : 0)
@@ -118,7 +119,7 @@ const BATTERY_MODE: Mode = {
   regen: (w, i) => (i < 0 || i >= MAX_SEATS ? undefined : w.battery!.drive[i] >= 0 ? RUNES.regen * w.battery!.flow[0] : CAMPAIGN.regen),
   wizardHp: () => BODY.wizardHp * CAMPAIGN.hardy,
   pools: (w) => [w.battery!],
-  onSpawn: (w, i) => { w.battery!.lane[i] = -1; }, // no lane until the battery sends it at a defence
+  onSpawn: (w, i) => { w.battery!.lane[i] = -1; w.battery!.raid[i] = 0; }, // no lane until the battery sends it at a defence
   checkpoints: BATTERY_CHECKPOINTS,
   reached: batteryReached,
 };
@@ -261,7 +262,13 @@ const OPENING_MODE: Mode = {
   id: 'opening',
   campaign: true,
   possession: { ...DEFENCES, fullRing: true, refill: true },
-  enemies: { ...LANES, shotRange: (w, i) => (w.battery && w.battery.lane[i] >= 0 ? BWAVES.archerStandoff + 1.5 : undefined) },
+  enemies: {
+    ...LANES,
+    // the raiders by the west gate: at the crates, then running (battery-glass.ts)
+    holdAt: (w, i) => raidLoot(w, i) ?? LANES.holdAt!(w, i),
+    restAt: raidRun,
+    shotRange: (w, i) => (w.battery && w.battery.lane[i] >= 0 ? BWAVES.archerStandoff + 1.5 : undefined),
+  },
   state: (w) => {
     if (hasBattery(w.def)) w.battery = newBattery();
     unlock(w, EL.sigil, ROUTE.sigil);
@@ -286,12 +293,12 @@ const OPENING_MODE: Mode = {
       }
     }
   },
-  sheltered: fightOver,
+  sheltered: atRest,
   // a defence's pool is Fire only, filling as fast as the well still gives; your own are the party's
   runeMax: (w, i, id) => (w.battery && w.battery.drive[i] >= 0 ? (id === EL.fire ? RUNES.max.fire : 0) : w.party!.pools[id - 1]),
   regen: (w, i) => (w.battery && i >= 0 && i < MAX_SEATS && w.battery.drive[i] >= 0 ? RUNES.regen * w.battery.flow[0] : undefined),
   pools: (w) => (w.battery ? [w.battery] : []),
-  onSpawn: (w, i) => { if (w.battery) w.battery.lane[i] = -1; },
+  onSpawn: (w, i) => { if (w.battery) { w.battery.lane[i] = -1; w.battery.raid[i] = 0; } },
   checkpoints: [
     { id: 'start', name: 'The start court', apply: () => {} },
     { id: 'court', name: 'The courtyard', apply: (w) => toPlace(w, 'court') },

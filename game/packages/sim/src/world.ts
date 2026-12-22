@@ -323,6 +323,11 @@ export const EV = {
   boutRock: 37, boutRing: 38,
   /** Notes from the teaching court (teaching.ts): a blade lit (who: the seat), the bench failing, and its burst. */
   benchChime: 39, benchDie: 40, benchBurst: 41,
+  /**
+   * Notes from the battery's end: the failing well coughs (battery-waves.ts), the returning glass reaches a pylon, and it
+   * jams, far to the west (battery-glass.ts).
+   */
+  wellCough: 42, glassPane: 43, glassJam: 44,
 } as const;
 
 export interface SimEvent {
@@ -530,6 +535,8 @@ export interface Battery extends Rally {
   outT: Int32Array;
   /** Ticks each seat has lain downed: at BWAVES.aloneAfter it gets up by itself. */
   lieT: Int32Array;
+  /** Each body: a raider by the west gate as the glass comes back, and what it is doing (battery-glass.ts); 0: none. */
+  raid: Uint8Array;
 }
 
 /** Has the battery's well run dry (beat 6)? From then on the defences are dead and your runes are your own. */

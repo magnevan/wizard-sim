@@ -18,7 +18,7 @@
  * why: code/2026-12-05-force-field
  */
 import * as THREE from 'three';
-import { EL, EV, MAX_SEATS, MAX_WALLS, N_EL, PHASE, STRUCT, WALL, concMax, crackedOf, specOf, type World } from '@wizard-sim/sim';
+import { EL, EV, MAX_SEATS, MAX_WALLS, N_EL, PHASE, STRUCT, WALL, concMax, crackedOf, glassFront, glassRunning, siteOf, specOf, type World } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import type { CoatHit, CoatLook, CoatSeg } from './coat-kit';
@@ -39,6 +39,10 @@ export const FIELD_H = 4.9;
 const CREST_DROP = 0.45;
 const SEC = 1 / 60;
 const MAX_HITS = 16, MAX_SCARS = 24;
+/** The place's long glass (sim battery-glass.ts): culled in stretches this long (u), climbing over this much behind its running front (u), and its light. */
+const CHUNK = 6, FRONT = 2.6, GLASS_LIGHT = 0xffe0a0;
+/** u: ground lower than this is a gorge the glass spans. */
+const GORGE = -4;
 /** An ally's spell through the glass: the tent's radius and depth (u), and pixels of bend a unit of the normal's lean gives. */
 const PASS_R = 1.25, PASS_DEPTH = 0.55, PASS_REFRACT = 60;
 /** The seam mesh's half-width (u): room for the raise's shockwave to run out over the floor. */
@@ -147,7 +151,7 @@ function layout(segs: Seg[], groups: Map<string, number>): Map<Seg, Lay> {
  * its own; it weakens as that drains and gives way whole at the reserve (the sim's structures.ts).
  */
 export const holdOf = (w: World, owner: number): number => {
-  if (owner < 0 && w.battery) return 0.24 + 0.16 * Math.sin(w.clock[0] * 0.23) + 0.08 * Math.cos(w.clock[0] * 0.51);
+  if (owner < 0 && w.battery) return w.battery.wellT[2] > 0 ? 1 : 0.24 + 0.16 * Math.sin(w.clock[0] * 0.23) + 0.08 * Math.cos(w.clock[0] * 0.51);
   if (owner < 0 || owner >= MAX_SEATS) return 1;
   const max = concMax(w, owner);
   if (max <= STRUCT.reserve) return 1;
@@ -807,26 +811,57 @@ export class ForceFields {
 
   hide(): void { this.group.visible = this.haze.visible = this.coatHaze.visible = false; }
 
-  reset(): void { this.hits = []; this.ends = []; this.spent.reset(); this.prev.clear(); this.shots.clear(); this.hide(); for (const l of this.looks) l.reset?.(); }
+  reset(): void { this.foot.clear(); this.hits = []; this.ends = []; this.spent.reset(); this.prev.clear(); this.shots.clear(); this.hide(); for (const l of this.looks) l.reset?.(); }
 
   private readonly frustum = new THREE.Frustum();
   private readonly clip = new THREE.Matrix4();
   private readonly bounds = new THREE.Box3();
 
-  /** The academy gate stands even when the camera is rooms away. Keep its sim and hit history intact. */
-  private gateInView(s: Seg, cam: THREE.PerspectiveCamera, heightAt: HeightAt): boolean {
-    const ground = heightAt((s.ax + s.bx) / 2, (s.ay + s.by) / 2);
-    this.bounds.min.set(Math.min(s.ax, s.bx), ground, Math.min(s.ay, s.by));
-    this.bounds.max.set(Math.max(s.ax, s.bx), ground + FIELD_H, Math.max(s.ay, s.by));
-    this.bounds.expandByScalar(8); // include the seam, light spill, ground variation and camera shake
+  /**
+   * The stretch of a wall of the place that the camera can see, as shares of its length, or null for none of it: the
+   * academy's glass is up to 140 u long and stands when the camera is rooms away. Its sim and hit history stay whole.
+   */
+  private inView(s: Seg, cam: THREE.PerspectiveCamera, heightAt: HeightAt): [number, number] | null {
+    const n = Math.max(1, Math.ceil(Math.hypot(s.bx - s.ax, s.by - s.ay) / CHUNK));
+    let from = n, to = -1;
     this.frustum.setFromProjectionMatrix(this.clip.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    for (let i = 0; i < n; i++) if (this.chunkInView(s, i / n, (i + 1) / n, heightAt)) { from = Math.min(from, i); to = i; }
+    return to < 0 ? null : [from / n, (to + 1) / n];
+  }
+  private chunkInView(s: Seg, f0: number, f1: number, heightAt: HeightAt): boolean {
+    const at = (f: number): [number, number] => [s.ax + (s.bx - s.ax) * f, s.ay + (s.by - s.ay) * f];
+    const [x0, y0] = at(f0), [x1, y1] = at(f1), ground = heightAt((x0 + x1) / 2, (y0 + y1) / 2);
+    this.bounds.min.set(Math.min(x0, x1), ground, Math.min(y0, y1));
+    this.bounds.max.set(Math.max(x0, x1), ground + FIELD_H, Math.max(y0, y1));
+    this.bounds.expandByScalar(8); // include the seam, light spill, ground variation and camera shake
     return this.frustum.intersectsBox(this.bounds);
+  }
+
+  /** The foot of the running glass: the ground, but level with the banks over a gorge. */
+  private readonly foot = new Map<number, number>();
+  private footAt(s: Seg, x: number, heightAt: HeightAt): number {
+    const g = heightAt(x, s.ay);
+    if (s.owner >= 0 || g > GORGE) return g;
+    const key = Math.round(x);
+    let v = this.foot.get(key);
+    if (v === undefined) {
+      const bank = (dir: number) => { for (let d = 1; d < 40; d++) { const h = heightAt(key + dir * d, s.ay); if (h > GORGE) return h; } return g; };
+      v = Math.min(bank(1), bank(-1)); this.foot.set(key, v);
+    }
+    return v;
   }
 
   /** Draw at time t (s, the sim clock). */
   update(w: World, t: number, heightAt: HeightAt, lights: SpellLights | null, cam?: THREE.PerspectiveCamera): void {
     const segs = this.segments(w);
-    if (cam && segs.length && segs[0].owner < 0 && !this.gateInView(segs[0], cam, heightAt)) segs.shift();
+    const seen = new Map<Seg, readonly [number, number]>();   // a wall of the place is drawn only where the camera is
+    if (cam) for (let i = segs.length - 1; i >= 0; i--) {
+      if (segs[i].owner >= 0) continue;
+      const part = this.inView(segs[i], cam, heightAt);
+      if (part) seen.set(segs[i], part); else segs.splice(i, 1);
+    }
+    const front = glassRunning(w) ? glassFront(w)! : undefined;   // where the battery's returning glass has got to
+    if (lights) this.frontLight(w, heightAt, lights);
     if (!segs.length && !this.ends.length) { this.hide(); return; }
     if (this.spent.length) this.runOff(segs, t);
     this.coatHaze.visible = true;
@@ -838,11 +873,17 @@ export class ForceFields {
       const dx = s.bx - s.ax, dy = s.by - s.ay, L = Math.hypot(dx, dy) || 1e-3, nx = -dy / L, ny = dx / L, ly = lays.get(s)!, seed = ly.seed;
       // the normal at f: shared with the neighbour at a joint, its own between
       const nAt = (f: number): [number, number] => (f <= 0 ? [ly.nAx, ly.nAy] : f >= 1 ? [ly.nBx, ly.nBy] : [nx, ny]);
-      const cols = Math.max(2, Math.ceil(L / 0.25)), rows = 20;   // fine enough that a spell's tent through it has a shape
+      const [f0, f1] = seen.get(s) ?? [0, 1], L1 = L * (f1 - f0);
+      const cols = Math.max(2, Math.ceil(L1 / 0.25)), rows = 20;   // fine enough that a spell's tent through it has a shape
+      const running = s.owner < 0 && front !== undefined;
       if (live > 0 && rise > 0) {
         // Adjacent quads share vertices. A whole vertical column shares one ground sample.
         for (let i = 0; i <= cols; i++) {
-          const f = i / cols, x = s.ax + dx * f, y = s.ay + dy * f, g = heightAt(x, y), n = nAt(f);
+          const f = f0 + (f1 - f0) * i / cols, x = s.ax + dx * f, y = s.ay + dy * f, g = this.footAt(s, x, heightAt), n = nAt(f);
+          // the running glass climbs out of its seam behind the front, flaring as it does, in tongues that flicker
+          const behind = running ? x - front! : 99;
+          const up = behind < FRONT ? rise * Math.min(1, (behind / FRONT) * (0.75 + 0.5 * hash(Math.floor(x * 1.6), Math.floor(t * 14), 3)) + 0.12) : rise;
+          const flare = Math.max(intro, behind < FRONT * 2 ? 1 - behind / (FRONT * 2) : 0);
           const toEnd = Math.min(s.endA ? f * L : 99, s.endB ? (1 - f) * L : 99);
           for (let j = 0; j <= rows; j++) {
             const v = j / rows;
@@ -850,8 +891,8 @@ export class ForceFields {
               const a = P.length / 3, b = a + rows + 1;
               indices.push(a, b, b + 1, a, b + 1, a + 1);
             }
-            P.push(x, g + v * FIELD_H, y); N.push(n[0], intro, n[1]);
-            W.push(hpK, rise, live, ly.gid);
+            P.push(x, g + v * FIELD_H, y); N.push(n[0], flare, n[1]);
+            W.push(hpK, up, live, ly.gid);
             UV.push(ly.u0 + f * L + seed * 10, v, toEnd, seed);
             C.push(s.coat[0], s.coat[1], s.coat[2], s.coat[3]);
             ST.push(strainOf(w, s.owner)); LF.push(s.leftA + (s.leftB - s.leftA) * f);
@@ -859,15 +900,16 @@ export class ForceFields {
         }
       }
       if (seam > 0 && seamLive > 0) {
-        const wd = SEAM_GEO, n = Math.max(2, Math.ceil(L / 0.5));
+        const [f0s, f1s] = seen.get(s) ?? [0, 1];
+        const wd = SEAM_GEO, n = Math.max(2, Math.ceil(L * (f1s - f0s) / 0.5));
         for (let i = 0; i < n; i++) {
-          const f0 = i / n, f1 = (i + 1) / n;
+          const f0 = f0s + (f1s - f0s) * i / n, f1 = f0s + (f1s - f0s) * (i + 1) / n;
           const c = [[f0, -1], [f1, -1], [f1, 1], [f0, -1], [f1, 1], [f0, 1]];
           for (const [f, side] of c) {
             // mitred at a joint (the shared normal, stretched to keep the band's width), so neighbours meet edge to edge
             const n = nAt(f), m = wd * side / Math.max(0.5, n[0] * nx + n[1] * ny);
             const x = s.ax + dx * f + n[0] * m, y = s.ay + dy * f + n[1] * m;
-            SP.push(x, heightAt(x, y) + 0.02, y); SW.push(seam, seamLive, seamAge, 0); SUV.push(ly.u0 + f * L, side, ly.len, seed);
+            SP.push(x, (s.owner < 0 ? Math.max(heightAt(x, y), this.footAt(s, x, heightAt)) : heightAt(x, y)) + 0.02, y); SW.push(seam, s.owner < 0 && front !== undefined ? seamLive * Math.min(1, Math.max(0, (x - front) / 3)) : seamLive, seamAge, 0); SUV.push(ly.u0 + f * L, side, ly.len, seed);
           }
         }
       }
@@ -914,17 +956,18 @@ export class ForceFields {
     // motes of the field's light rising off the seam along its foot, fewer as its hold weakens
     for (const s of segs) {
       const dx = s.bx - s.ax, dy = s.by - s.ay, L = Math.hypot(dx, dy) || 1e-3, nx = -dy / L, ny = dx / L;
-      const on = Math.min(1, Math.max(0, (t - s.born * SEC - SEAM_IN) / RISE)), n = Math.round(L * 5 * (0.4 + 0.6 * holdOf(w, s.owner)));
+      const on = Math.min(1, Math.max(0, (t - s.born * SEC - SEAM_IN) / RISE)), [p0, p1] = seen.get(s) ?? [0, 1], n = Math.round(L * (p1 - p0) * 5 * (0.4 + 0.6 * holdOf(w, s.owner)));
       for (let i = 0; i < n; i++) {
         const r = (c: number) => hash(s.born, s.k * 97 + i, c);
-        const ph = (t * (0.35 + r(1) * 0.3) + r(2)) % 1, f = r(3), side = (r(4) - 0.5) * 0.5;
-        const x = s.ax + dx * f + nx * side, y = s.ay + dy * f + ny * side, g = heightAt(x, y) + ph * 1.8;
+        const ph = (t * (0.35 + r(1) * 0.3) + r(2)) % 1, f = p0 + (p1 - p0) * r(3), side = (r(4) - 0.5) * 0.5;
+        const x = s.ax + dx * f + nx * side, y = s.ay + dy * f + ny * side, g = this.footAt(s, x, heightAt) + ph * 1.8;
         const a = Math.sin(ph * Math.PI) * 0.9 * on, sz = 0.035 + r(5) * 0.04;
         if (a <= 0.02) continue;
         SH.push(x - (dx / L) * sz, g, y - (dy / L) * sz, x + (dx / L) * sz, g, y + (dy / L) * sz, x, g + sz * 2.2, y);
         SB.push(1, 0, 0, 0, 1, 0, 0, 0, 1); SA.push(a, a, a);
       }
     }
+    if (front !== undefined) this.crackle(segs.find((s) => s.owner < 0), front, t, heightAt, SH, SB, SA);
     // the hits drawn now: the newest on walls still standing (or ending)
     const shown = this.hits.filter((h) => groups.has(groupKey(h.owner, h.born)) && t - h.tick * SEC >= 0).sort((a, b) => b.last - a.last);
     let nh = 0;
@@ -955,10 +998,59 @@ export class ForceFields {
     for (const l of this.looks) l.update?.(worn.get(l.id) ?? [], coatHits, t, heightAt, lights);
     this.group.visible = P.length + SP.length + SH.length > 0 || worn.size > 0;
     if (lights) for (const s of segs) {
-      const mx = (s.ax + s.bx) / 2, my = (s.ay + s.by) / 2;
+      if (s.owner < 0 && front !== undefined) continue;   // its light is the front's (frontLight)
+      const [p0, p1] = seen.get(s) ?? [0, 1], mid = (p0 + p1) / 2, mx = s.ax + (s.bx - s.ax) * mid, my = s.ay + (s.by - s.ay) * mid;
       const age = t - s.born * SEC;   // a flash as it erupts
       lights.add(mx, heightAt(mx, my) + 0.4 + (age < 0.6 ? 0.8 : 0), my, 0xffd38a, 0.5 + 3 * Math.exp(-Math.max(0, age - 0.08) * 6), 2.5 + (age < 0.6 ? 2 : 0));
     }
+  }
+
+  /**
+   * The running glass's front: bolts crackling up its climbing edge and forking out ahead of it, struck anew many times a
+   * second, and slivers of light thrown off it.
+   */
+  private crackle(s: Seg | undefined, front: number, t: number, heightAt: HeightAt, P: number[], B: number[], A: number[]): void {
+    if (!s) return;
+    const top = FIELD_H - CREST_DROP, tri = (a: number, ...p: number[]) => { P.push(...p); B.push(0, 0, 0, 0, 0, 0, 0, 0, 0); A.push(a, a, a); };
+    /** A jagged line through `pts` ([x, height, z]), `wide` u across, thinning to its end. */
+    const bolt = (pts: [number, number, number][], wide: number, a: number) => {
+      for (let i = 1; i < pts.length; i++) {
+        const [x0, y0, z0] = pts[i - 1], [x1, y1, z1] = pts[i], L = Math.hypot(x1 - x0, y1 - y0) || 1e-3;
+        const w0 = wide * (1 - 0.7 * (i - 1) / pts.length), w1 = wide * (1 - 0.7 * i / pts.length), nx = -(y1 - y0) / L / 2, ny = (x1 - x0) / L / 2;
+        tri(a, x0 - nx * w0, y0 - ny * w0, z0, x0 + nx * w0, y0 + ny * w0, z0, x1 + nx * w1, y1 + ny * w1, z1);
+        tri(a, x0 - nx * w0, y0 - ny * w0, z0, x1 + nx * w1, y1 + ny * w1, z1, x1 - nx * w1, y1 - ny * w1, z1);
+      }
+    };
+    const foot = this.footAt(s, front, heightAt);
+    for (let b = 0; b < 9; b++) {
+      const beat = Math.floor(t * (11 + b * 1.7)), r = (c: number) => hash(beat, b, c), pts: [number, number, number][] = [];
+      if (r(0) < 0.2) continue;
+      const up = b < 4, n = up ? 9 : 6, from = r(1) * 0.75, len = 1.6 + r(2) * 2.6, rise = (r(3) - 0.35) * 2.2;
+      for (let i = 0; i <= n; i++) {
+        const k = i / n, jag = i && i < n ? 1 : 0;
+        if (up) pts.push([front + k * FRONT + (r(10 + i) - 0.6) * 0.8 * jag, foot + k * top + (r(30 + i) - 0.5) * 0.4 * jag, s.ay + 0.06]);
+        else pts.push([front + from * FRONT - k * len, foot + Math.max(0.05, from * top + rise * k + (r(10 + i) - 0.5) * 0.9 * jag), s.ay + (r(30 + i) - 0.3) * 1.2 * k]);
+      }
+      bolt(pts, up ? 0.17 : 0.12, 0.75 + 0.25 * r(4));
+    }
+    for (let i = 0; i < 40; i++) {
+      const life = 0.22 + hash(i, 0, 21) * 0.4, turn = Math.floor(t / life + hash(i, 0, 22)), age = (t / life + hash(i, 0, 22)) % 1;
+      const r = (c: number) => hash(turn, i, c), at = r(1), vx = -(2 + r(2) * 5), vy = 1 + r(4) * 2.4 - 4 * age, L = Math.hypot(vx, vy);
+      const x = front + at * FRONT + vx * age * life * 1.6, y = foot + at * top + (1 + r(4) * 2.4) * age - 2 * age * age, z = s.ay + (r(3) - 0.4) * (0.3 + age * 2);
+      const long = 0.16 + r(5) * 0.3, thin = 0.05 + r(6) * 0.04, ux = vx / L, uy = vy / L;
+      tri((1 - age) * 0.95, x - ux * long, y - uy * long, z, x - uy * thin, y + ux * thin, z, x + uy * thin, y - ux * thin, z);
+    }
+  }
+
+  /**
+   * The running glass's light: hot at the front's foot, and a wide pool that sweeps the ground well south of the wall, so
+   * it passes over a party standing where the wall itself is out of view (the battery's well is 23 u from it).
+   */
+  private frontLight(w: World, heightAt: HeightAt, lights: SpellLights): void {
+    if (!glassRunning(w)) return;
+    const x = glassFront(w)!, y = siteOf(w.def).wallY, h = heightAt(x + 1, y + 6), flick = 0.88 + 0.12 * Math.sin(w.clock[0] * 0.9) * Math.cos(w.clock[0] * 0.37);
+    lights.add(x + 0.6, h + 1.6, y + 0.8, GLASS_LIGHT, 90 * flick, 12);
+    lights.add(x + 1.5, h + 10, y + 19, GLASS_LIGHT, 1500 * flick, 32);
   }
 
   /** A broken segment's shards at `age` s: thrown off the face, tumbling, dissolving before they land. */

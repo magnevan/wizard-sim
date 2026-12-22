@@ -228,7 +228,7 @@ describe('the battery in the one world, and its fight', () => {
     take(w);
     for (const s of [BSTEP.spray, BSTEP.place, BSTEP.brute, BSTEP.free]) {
       clear(w);
-      idle(w, BWAVES.pause + 4);
+      idle(w, BWAVES.pause + 4 + (s === BSTEP.free ? BWAVES.breath : 0));
       expect(w.enc.state[1]).toBe(s);
       for (const i of enemies(w)) expect(Math.abs(w.bodies.x[i] - site.towers[1][0])).toBeLessThan(14);
     }
@@ -243,7 +243,7 @@ describe('the battery in the one world, and its fight', () => {
     for (let group = 0; group < 7; group++) { // spray, Place, brute, and a lap of the free fights and more
       clear(w);
       let seen: number[] = [];
-      for (let t = 0; t < 600 && !seen.length; t++) { step(w, NO_INPUTS); seen = enemies(w); }
+      for (let t = 0; t < 900 && !seen.length; t++) { step(w, NO_INPUTS); seen = enemies(w); }
       expect(seen.length).toBeGreaterThan(0);
       // each as it appears, till the whole group is out
       do { for (const i of seen) expect(w.bodies.y[i]).toBeLessThan(north + 1); clear(w); step(w, NO_INPUTS); seen = enemies(w); }

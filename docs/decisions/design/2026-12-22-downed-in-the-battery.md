@@ -11,7 +11,7 @@ topic: The opening and the battery
 - Winning the step gets everyone still down up at half health, as clearing a Survive wave does.
 - After 20 s down you get up by yourself, at Rally's health. A friend who left the game still stands in it, so without this you could wait for ever.
 - With everyone down, a moment later the party gets up where it fell, with full health and runes. The attackers are gone and the step starts over: on foot after the well runs dry, from its first group; at the turrets, that group comes again once someone takes one.
-- Once the fight is won, nobody stays down.
+- Once the fight is won, nobody stays down, until [the glass comes back](2026-12-22-glass-runs-west.md). From then on the rules above hold again, anywhere on the map.
 
 **Why.** You never got up, so a player alone was stuck ([#433](https://github.com/magnevan/wizard-sim/issues/433)). Reusing Rally means co-op players learn one rule for both places, and falling gives a friend something to do. The step, not the whole fight, starts over because it is a lesson: nobody should replay the turrets because they lost on foot.
 

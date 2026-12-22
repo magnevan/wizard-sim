@@ -5,6 +5,7 @@
         "ray tris aim": 19268,
         "surface grid cells": 15559,
         "standin surface cells": 10,
+        "hedge verts": 10,
         "sigil.orbit": 10,
         "ray tris fader": 4238,
         "ray tris aim /tick": 1867,
@@ -98,6 +99,7 @@
         "ray tris aim": 11742,
         "surface grid cells": 15559,
         "standin surface cells": 10,
+        "hedge verts": 10,
         "sigil.orbit": 10,
         "ray tris aim /tick": 1174,
         "veil slots": 247,
@@ -135,7 +137,7 @@
           "walked": 90,
           "updated": 20,
           "calls": 30,
-          "tris": 6600
+          "tris": 3920
         },
         "props": {
           "walked": 40,
@@ -190,6 +192,7 @@
         "ray tris aim": 18582,
         "surface grid cells": 15559,
         "standin surface cells": 10,
+        "hedge verts": 10,
         "sigil.orbit": 10,
         "ray tris fader": 152,
         "ray tris aim /tick": 1858,
@@ -234,7 +237,7 @@
           "walked": 40,
           "updated": 30,
           "calls": 30,
-          "tris": 9600
+          "tris": 28800
         },
         "lamps": {
           "walked": 40,
@@ -283,6 +286,7 @@
         "ray tris aim": 11601,
         "surface grid cells": 15559,
         "standin surface cells": 10,
+        "hedge verts": 10,
         "sigil.orbit": 10,
         "ray tris fader": 4726,
         "ray tris aim /tick": 1132,
@@ -376,6 +380,7 @@
         "ray tris aim": 19092,
         "surface grid cells": 15559,
         "standin surface cells": 10,
+        "hedge verts": 10,
         "sigil.orbit": 10,
         "ray tris fader": 330,
         "ray tris aim /tick": 1951,
@@ -469,6 +474,7 @@
         "ray tris aim": 12345,
         "surface grid cells": 15559,
         "standin surface cells": 10,
+        "hedge verts": 10,
         "sigil.orbit": 10,
         "ray tris aim /tick": 1828,
         "veil slots": 247,
@@ -1168,7 +1174,7 @@
           "walked": 580,
           "updated": 60,
           "calls": 50,
-          "tris": 110520
+          "tris": 148900
         },
         "lamps": {
           "walked": 210,
@@ -1362,6 +1368,20 @@
         "opening/guards yard byCategory.other.calls: 20 -> 50 (count 23)",
         "opening/guards yard byCategory.other.tris: 89600 -> 118090 (count 98402)",
         "opening/road byCategory.other.tris: 20 -> 21900 (count 18246)"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "why": "two stacks of crates by the battery's west gate (3.6k triangles each, drawn again for the shadow), the stores the raiders loot as the glass comes back",
+      "raised": [
+        "district/start court work.hedge verts: new, 10 (count 0)",
+        "district/court work.hedge verts: new, 10 (count 0)",
+        "district/gorge work.hedge verts: new, 10 (count 0)",
+        "district/gorge byCategory.props.tris: 9600 -> 28800 (count 23999)",
+        "district/cliff work.hedge verts: new, 10 (count 0)",
+        "district/infirmary bend work.hedge verts: new, 10 (count 0)",
+        "district/harbor stair work.hedge verts: new, 10 (count 0)",
+        "opening/gorge bridge byCategory.props.tris: 110520 -> 148900 (count 124082)"
       ]
     }
   ],

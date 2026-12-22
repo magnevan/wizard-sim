@@ -225,14 +225,17 @@ export class Lotus extends T.Group {
     this.head.add(rigid, this.glow);
   }
 
-  pose(w: World, seat: number, live: boolean, repaired: boolean) {
+  /** `gutter`: how much of the well's flow is gone, 0..1: a lotus someone drives stutters and smokes with it too. */
+  pose(w: World, seat: number, live: boolean, repaired: boolean, gutter = 0) {
     const s = w.seats, tick = w.clock[0], t = tick / 60 + this.position.x;
     const active = seat >= 0, failing = !active && live && !repaired;
     const cast = active && s.phase[seat] !== PHASE.idle ? s.castId[seat] : 0;
     const nova = cast === CAST_ID.area;
     if (tick < this.last || !active) this.flash = -100;
     if (nova) this.flash = tick;
-    const target = failing ? 0.48 : tick - this.flash < 21 ? 1 : 0;
+    // starved, a lotus falls half open and smokes, as it stood before anyone took it
+    const choke = active && live ? Math.min(1, Math.max(0, (gutter - 0.3) / 0.5)) : 0, sags = failing || (choke > 0.2 && !cast);
+    const target = sags ? 0.48 : tick - this.flash < 21 ? 1 : 0;
     const dt = this.last < 0 || tick < this.last ? 1 : (tick - this.last) / 60;
     this.last = tick;
     this.open += (target - this.open) * (1 - Math.exp(-dt * (nova ? 32 : 12)));
@@ -258,30 +261,30 @@ export class Lotus extends T.Group {
       m.position.set(hinge * Math.cos(angle), 0, -hinge * Math.sin(angle));
       // The swivel keeps petals 5, 0 and 1 facing downrange.
       const spread = i === 5 || i < 2 ? Math.max(this.open, this.vent) : this.open;
-      m.rotation.set(0, angle, -1.31 * spread * (failing ? 1 + 0.63 * Math.sin(2.4 * i + this.position.x) : 1));
+      m.rotation.set(0, angle, -1.31 * spread * (sags ? 1 + 0.63 * Math.sin(2.4 * i + this.position.x) : 1));
       m.updateMatrix();
       for (const leaves of this.petals) leaves.setMatrixAt(i, m.matrix);
     }
     for (const leaves of this.petals) leaves.instanceMatrix.needsUpdate = true;
     const pulse = Math.max(0, Math.sin(t * 9) * Math.cos(t * 5));
-    this.core.material.uniforms.heat.value = !live ? 0 : failing ? 0.25 + pulse * 0.75 : 1;
+    this.core.material.uniforms.heat.value = !live ? 0 : failing ? 0.25 + pulse * 0.75 : 1 - choke * (0.85 - pulse * 0.6);
     this.core.material.uniforms.time.value = t * 2;
     this.core.children.forEach(band => { band.visible = live; });
     this.glow.visible = live;
-    this.glow.scale.setScalar(failing ? 2.5 + pulse * 3 : cast || this.open > 0.65 ? 4 : 2);
+    this.glow.scale.setScalar(failing ? 2.5 + pulse * 3 : (cast || this.open > 0.65 ? 4 : 2) * (1 - choke * (0.7 - pulse * 0.7)));
     m.rotation.set(0, 0, 0);
-    this.smoke.visible = failing;
-    if (failing) {
+    this.smoke.visible = failing || choke > 0.2;
+    if (this.smoke.visible) {
       for (let i = 0; i < this.smoke.count; i++) {
         const a = (t * 0.61 + i / 9) % 1;
         m.position.set(a * 2.35 + Math.sin(i * 25 + t) * 0.32, 3.4 + a * 4.8, -a);
-        m.scale.set(1.32 + a * 2.6, 1.32 + a * 2.6, a);
+        m.scale.set((1.32 + a * 2.6) * (1 + 0.4 * choke), (1.32 + a * 2.6) * (1 + 0.4 * choke), a);
         m.updateMatrix();
         this.smoke.setMatrixAt(i, m.matrix);
       }
       this.smoke.instanceMatrix.needsUpdate = true;
     }
-    this.sparks.visible = failing || !!cast;
+    this.sparks.visible = failing || !!cast || choke > 0.2;
     if (this.sparks.visible) {
       for (let i = 0; i < this.sparks.count; i++) {
         const a = (t * 1.7 + i * 0.17) % 1;

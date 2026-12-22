@@ -231,6 +231,9 @@ export const GUARD_NAME: readonly string[] = ['none', 'bulwark', 'mirror', 'embe
 
 export const WARD = { none: 0, ward: 1, stone: 2 } as const;
 
+/** What a missile is: `rock` is Earth's (charged), `healStone` bursts where it lands, `arrow` is an archer's, whoever a Mirror makes its owner. */
+export const MISSILE = { bolt: 0, rock: 1, shard: 2, healStone: 3, arrow: 4 } as const;
+
 export interface Missiles {
   alive: Uint8Array;
   x: Float64Array; y: Float64Array; vx: Float64Array; vy: Float64Array;
@@ -240,7 +243,7 @@ export interface Missiles {
   els: Uint8Array;
   scale: Float64Array;
   r: Float64Array;
-  /** 0 bolt, 1 rock (charged), 2 shard, 3 heal-stone (bursts where it lands). */
+  /** MISSILE: what flies. */
   type: Uint8Array;
   pierce: Uint8Array;
   look: Uint8Array;

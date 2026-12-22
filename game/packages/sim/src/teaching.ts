@@ -18,7 +18,7 @@ import { EV, KIND, MAX_SEATS, type Teach, type World } from './world';
 
 export const LESSON = {
   /** u round the bench that is the court, and u south of it where the passage out begins. */
-  reach: 26, out: 12,
+  reach: 30, out: 16,
   /** s after the first blade that it fails anyway; s it chokes before it bursts, and s from failing to dead. */
   after: 15, burst: 1.8, dies: 3.2,
   /** u a wizard has moved before Walk is learned. */

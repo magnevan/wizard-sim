@@ -566,7 +566,7 @@ def road_roundels(objs, floors, inst, G, err, label):
     out = []
     laid = [(f['h'], unary_union([Polygon(p[0], p[1:]).buffer(0) for p in f['polys']])) for f in floors if f['mat'] in LAID_STONE] if objs else []
     for o in objs:
-        at = o.get('at') or [0, 0]; x, y = at[0] * G, at[1] * G; size = float(o.get('size', roundels.SIZE))
+        at = o.get('at') or [0, 0]; x, y = at[0] * G, at[1] * G; size = float(o.get('size') or (roundels.size_of(o['design']) if o.get('design') in roundels.DESIGNS else roundels.SIZE))
         if o.get('design') not in roundels.DESIGNS:
             err('roundel-design', f"{label(o)}: no design {o.get('design')!r}; there are {', '.join(roundels.DESIGNS)}", at, [o['id']]); continue
         r = dict(src=o['id'], design=o['design'], x=round(x, 3), y=round(y, 3), size=size, turn=float(o.get('turn', 0)))
@@ -581,6 +581,30 @@ def road_roundels(objs, floors, inst, G, err, label):
         for i in inst:
             if str(i['p']).startswith(('setpiece.', 'dress.', 'vignette.')) and math.hypot(i['x'] - x, i['y'] - y) < size / 2:
                 err('roundel-under', f"{label(o)}: {i['p']} stands on it", at, [o['id'], i.get('src')], 'warning')
+        out.append(dict(r, h=max(on)))
+    return out
+
+
+def floor_ribbons(objs, floors, rounds, inst, G, nx, ny, err, label):
+    """Ribbons ({kind: ribbon, pts: [[x, y], ...] corners, w?: u between its bands, r?: u, a turn's radius}): a walk drawn
+    in the paving by two inlaid bands (ribbons.py); tess_layout.py lays them. Each becomes {src, pts, w, r, h} (u).
+    Never block. Checks: ribbon-point (fewer than two points, or one off the map), ribbon-floor (its bands aren't wholly
+    on one laid paving, or lie at a height of their own); a warning ribbon-under (a piece stands on a band)."""
+    import ribbons, roundels
+    out = []
+    laid = [(f['h'], unary_union([Polygon(p[0], p[1:]).buffer(0) for p in f['polys']])) for f in floors if f['mat'] in LAID_STONE] if objs else []
+    for o in objs:
+        P = [p[:2] for p in o.get('pts') or []]
+        if len(P) < 2 or any(not (0 <= x <= nx and 0 <= y <= ny) for x, y in P) or any(a == b for a, b in zip(P, P[1:])):
+            err('ribbon-point', f"{label(o)}: a ribbon needs two points or more, all on the map and none twice in a row", P[0] if P else None, [o['id']]); continue
+        r = dict(src=o['id'], pts=[[round(x * G, 3), round(y * G, 3)] for x, y in P], w=float(o.get('w', ribbons.W)), r=float(o.get('r', ribbons.R)))
+        band = ribbons.bands(r); off = band.difference(unary_union([roundels.circle(q) for q in rounds])) if rounds else band
+        on = [h for h, g in laid if g.buffer(0.01).contains(band)]
+        if not on:
+            err('ribbon-floor', f"{label(o)}: its bands aren't wholly on one paved floor laid stone by stone", P[0], [o['id']]); continue
+        for i in inst:
+            if str(i['p']).startswith(('setpiece.', 'dress.', 'vignette.')) and off.distance(Point(i['x'], i['y'])) < 0.3:
+                err('ribbon-under', f"{label(o)}: {i['p']} stands on it", [i['x'] / G, i['y'] / G], [o['id'], i.get('src')], 'warning')
         out.append(dict(r, h=max(on)))
     return out
 
@@ -1242,7 +1266,7 @@ def compile_scene(sc):
                 mid = len(arc) // 2; p, q = arc[mid - 1], arc[mid]
                 ux, uy = q[0] - p[0], q[1] - p[1]
                 up_inside = True if is_line else (ux * (cy - p[1]) - uy * (cx - p[0])) < 0      # the higher (left) side faces the centre
-                lowg = [g for g in T if abs(T[g]['h'] - lower) < 1e-6]
+                lowg = [g for g in T if g != tg and abs(T[g]['h'] - lower) < 1e-6]      # (never the run's own terrace: at a seam both sides are at one height)
                 for piece in getattr(z, 'geoms', [z]):
                     if piece.geom_type != 'Polygon' or piece.area < 1e-9: continue
                     rp = piece.representative_point()
@@ -2390,6 +2414,7 @@ def compile_scene(sc):
         u = unary_union(ps).buffer(0)
         emit(ch, [u.intersection(crowns)], 'woods'); emit(ch, [u.difference(crowns)], 'meadow')
     rounds = road_roundels(kind('roundel'), out_floors, inst, G, err, label)
+    ribs = floor_ribbons(kind('ribbon'), out_floors, rounds, inst, G, nx, ny, err, label)
     counts = {}
     for it in inst: counts[it['p']] = counts.get(it['p'], 0) + 1
     # ---- a blocking plant in a gateway, or within 1 u of a door, a stair's head or foot: warn (planting.py keeps clear
@@ -2482,7 +2507,7 @@ def compile_scene(sc):
         if butts < 2:
             err('lone-gateway', f"{i['p']} at [{i['x'] / G:.1f}, {i['y'] / G:.1f}] ({i.get('src')}): a gateway with {butts} wall runs "
                 f"ending at it: run a wall (kind fence) to each flank", (i['x'] / G, i['y'] / G), [i.get('src')], 'warning')
-    return result(floors=out_floors, instances=inst, pieces=counts, **({'buildings': b_geo} if b_geo else {}), **({'portals': portals} if portals else {}), **({'friezes': friezes} if friezes else {}), **({'roundels': rounds} if rounds else {}),
+    return result(floors=out_floors, instances=inst, pieces=counts, **({'buildings': b_geo} if b_geo else {}), **({'portals': portals} if portals else {}), **({'friezes': friezes} if friezes else {}), **({'roundels': rounds} if rounds else {}), **({'ribbons': ribs} if ribs else {}),
                   **({'gateways': [[[round(x, 3), round(y, 3)] for x, y in g_.exterior.coords] for z in gates for g_ in getattr(z, 'geoms', [z]) if g_.geom_type == 'Polygon']} if gates else {}))
 
 

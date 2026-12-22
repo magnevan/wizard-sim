@@ -483,7 +483,6 @@ export class SoundDirector {
     const env = envOfRoom(w.def.id);
     if (env !== this.env) { this.env = env; this.sink.setEnv(env); }
     const hush = silence(w);
-    this.sink.mute(hush === 1);
     // a pause leaves it playing: the place is still there behind the menu
     if (this.frames % AMBIENCE_FRAMES === 1) {
       const set = ambienceSet();
@@ -518,6 +517,8 @@ export class SoundDirector {
     // the sim standing still (a pause, a stalled link): sustained sounds fade until it moves again
     if (w.clock[0] !== this.lastNowTick) { this.lastNowTick = w.clock[0]; this.stillSince = now; }
     const still = now - this.stillSince > STILL_S;
+    // (a pause or a stalled link inside the silence must not hold the menu's clicks mute)
+    this.sink.mute(silence(w) === 1 && !still);
     const want = still ? new Map<string, Want>() : this.wanted(w, l);
     const d = this.loops.sync(want);
     for (const id of d.stop) {

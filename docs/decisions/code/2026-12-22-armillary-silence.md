@@ -11,4 +11,4 @@ topic: Sim and determinism
 
 **Why.** No sound file may go in unheard by the user, so it is made of what already plays. The lanterns share one material, so all street lamps go out together; only those near are seen.
 
-**Consequences.** With `?ambience=` absent no background plays, so there is no hum to stop: the second is only the effects falling silent. A party that never plays the drum never gets it.
+**Consequences.** With `?ambience=` absent no background plays, so there is no hum to stop: the second is only the effects falling silent. A yard nobody entered never gets it. A start past the yard, or a drill ended on a party that has left, skips the second but finds the background already off key, as the story would have it.

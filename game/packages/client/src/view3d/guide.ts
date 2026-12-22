@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import { LEAD_GUARD, LEADERS, LEAD_PHASE, leadAlong, leadBody, leadFlinch, leadPhase, leadRoutes, leadWaiting, leaderOf, routeAt, routePoint, MAX_SEATS, KIND, type World } from '@wizard-sim/sim';
+import { tag } from '../census';
 import type { BodyFx } from './fx/infusion';
 
 /** s of standing before the guard waves, s a wave takes and s between waves. */
@@ -38,12 +39,12 @@ export class GuideView {
   private lean = { x: 0, y: 0 };
 
   constructor(private parent: THREE.Object3D) {
+    tag(this.group, 'effects');
     const geo = chevron();
     for (let s = 0; s < MAX_SEATS; s++) {
       this.arrows.push([0, 1, 2].map(() => {
         const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffd76a, transparent: true, depthWrite: false, depthTest: false }));
-        m.renderOrder = 5; m.visible = false;
-        this.group.add(m);
+        m.renderOrder = 5;
         return m;
       }));
     }
@@ -65,8 +66,9 @@ export class GuideView {
         if (mine > leadAlong(w, n) + AHEAD && mine < r.s[r.s.length - 1] - 2) to = routePoint(r, mine + POINT);
       }
       this.arrows[s].forEach((m, k) => {
-        m.visible = !!to;
-        if (!to) return;
+        // in the scene only while it shows, so idle arrows cost the frame nothing
+        if (!to) { m.removeFromParent(); return; }
+        if (!m.parent) this.group.add(m);
         const dx = to[0] - x, dy = to[1] - y, d = Math.hypot(dx, dy) || 1, u = 1.8 + k * 0.9;
         m.position.copy(ground(x + (dx / d) * u, y + (dy / d) * u));
         m.position.y += 0.12;

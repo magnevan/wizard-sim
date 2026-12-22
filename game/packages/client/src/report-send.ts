@@ -9,8 +9,8 @@
 import { BUILD_COMMIT, SIM_BUILD } from './build-id';
 import type { LegFile, MatchLogFile, Note } from './match-log';
 
-/** Where reports are posted; '' until there is somewhere, and then the box opens a GitHub issue instead. */
-const REPORT_URL: string = '';
+/** Where reports are posted. With '' the box opens a GitHub issue instead. */
+const REPORT_URL: string = 'https://script.google.com/macros/s/AKfycbzQzztT0vnit3DbBY194pXG0c4Qx8RQf6bsc9KS4YEd25wqC0s0fkh3swOsB7M1AUWalA/exec';
 /** The address in use; scripts/report-check.mjs sets its own on the window before the page runs (no link can). */
 export const reportUrl = (): string => (window as unknown as { __reportUrl?: string }).__reportUrl ?? REPORT_URL;
 

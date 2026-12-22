@@ -1391,6 +1391,13 @@
         "district/gorge byCategory.props.tris: 28800 -> 48000 (count 39999)",
         "district/infirmary bend byCategory.props.walked: 40 -> 70 (count 41)"
       ]
+    },
+    {
+      "date": "2026-12-22",
+      "why": "The battery's end: the ground under the jam's pile, 740 triangles more of the ground pieces that are drawn whole (0.6% over the gap allowed)",
+      "raised": [
+        "crop/opening tris: 118630 -> 119370 (gap 119370)"
+      ]
     }
   ],
   "crop": {
@@ -1402,7 +1409,7 @@
     },
     "opening": {
       "walked": 2470,
-      "tris": 118630,
+      "tris": 119370,
       "work.ray tris aim": 3440,
       "work.ray tris aim /tick": 350
     }

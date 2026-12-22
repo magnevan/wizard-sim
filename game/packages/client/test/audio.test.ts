@@ -11,7 +11,7 @@ import { BUILT_IN_KITS, FIRE_KIT, useKit, layersOf, type Kit } from '../src/audi
 import { LAB_ONLY, SYNTH_IDS, SYNTH_LOOPS, renderSynth } from '../src/audio/synth';
 import { ENVS, LOOP_GRACE, Limiter, LoopTable, OPEN_HZ, envOfRoom, impulse, jitter, occlusion, pick, placeOf, runeMod, seeded, wallsBetween, type EnvName, type Listener, type WallSet } from '../src/audio/variation';
 import { SoundDirector, type SoundSink } from '../src/audio/director';
-import { EV, NO_INPUT, PHASE, createWorld, devWavesFromStart, step, type SimEvent, type World } from '@wizard-sim/sim';
+import { EV, HIT_KIND, NO_INPUT, PHASE, createWorld, devWavesFromStart, step, type SimEvent, type World } from '@wizard-sim/sim';
 import { LoopbackHub, RollbackSession } from '@wizard-sim/net';
 import { demoInput, parseDemo } from '../src/demo';
 
@@ -187,7 +187,7 @@ function everyPlan(): Plan[] {
     // Sample all footstep variants independently of how many random draws the spell recipes use.
     out.push(composeFootstep(() => round / rounds));
     for (const el of ELEMENT_NAMES) {
-      out.push(composeElement(el, r), composeCharge(el), composeFlight(el), composeImpact(el, 0.4, r), composeImpact(el, 2, r), composeHit(el, 20, r), composeQueue(el, 2), composeDeath('small', el, r), composeDeath('big', el, r));
+      out.push(composeElement(el, r), composeCharge(el), composeFlight(el), composeImpact(el, 0.4, r), composeImpact(el, 2, r), composeHit(el, 20, r), composeHit(el, 4, r, true, true), composeQueue(el, 2), composeDeath('small', el, r), composeDeath('big', el, r));
       for (const m of WEAPON_MOVES) out.push(composeMove(m, el, r));
       for (const sh of SHAPE_NAMES) for (const n of [1, 3, 5]) { out.push(composeSpell({ els: { [el]: n }, shape: sh }, r), composeSustain({ els: { [el]: n }, shape: sh })); }
     }
@@ -284,6 +284,25 @@ describe('recipes', () => {
       expect(sink.started.some(id => id.startsWith('chan:'))).toBe(true);
       expect(sink.plays.flatMap(clipsOf).filter(id => id.startsWith('y-arc-hop-')).length).toBeGreaterThan(1);
     }
+  });
+
+  test('a sword is drawn, swung and lands with no rune bell in it', () => {
+    const bell = /^(y-sigil|sigil-gong|y-shimmer|y-arcane)/, blade: SpellSound = { els: { sigil: 1 }, shape: 'conjure', lead: 'sigil', form: 'weapon' };
+    for (let i = 0; i < 12; i++) {
+      const r = seeded(i), drawn = composeSpell(blade, r), flame = composeSpell({ ...blade, els: { sigil: 1, fire: 1 } }, r);
+      expect(clipsOf(drawn)).toEqual(['sword-draw']);
+      expect(clipsOf(flame).some((c) => c.startsWith('fire-'))).toBe(true);
+      for (const p of [drawn, flame, composeMove('strike', 'sigil', r), composeHit('sigil', 8, r, true, true), composeHit('fire', 20, r, true, true)]) expect(clipsOf(p).filter((c) => bell.test(c)), p.name).toEqual([]);
+      expect(clipsOf(composeHit('sigil', 8, r, true, true))[0]).toMatch(/^sword-hit-/);
+    }
+    // the whole path, from the sim's events: conjure the blade beside a dummy, then a Strike at it, while a partner's beam is the last thing to touch it
+    const w = createWorld(7, 1), sink = new FakeSink(), dir = new SoundDirector(sink, seeded(5)), d = parseDemo('sigil/weapon;strike')!;
+    w.bodies.x[0] = 0; w.bodies.y[0] = -3.8;
+    for (let t = 0; t < 340; t++) { step(w, [demoInput(w, t, 0, d)]); w.bodies.lastKind.fill(HIT_KIND.channel); dir.afterStep(w, () => true); dir.frame(w, ear, t / 60); }
+    const clips = sink.plays.filter((p) => !p.name.startsWith('queue')).flatMap(clipsOf);
+    expect(clips).toContain('sword-draw');
+    expect(clips.some((c) => c.startsWith('sword-hit-')), 'a landed Strike cuts').toBe(true);
+    expect(clips.filter((c) => bell.test(c))).toEqual([]);
   });
 
   test('the Lab turret demo plays the spawn once', () => {

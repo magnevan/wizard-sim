@@ -15,7 +15,7 @@
  *   the last shown step saw, so a change made inside a replay is heard at the next shown step.
  */
 import {
-  AI, ARCH, DEVICE, EL, EV, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MAX_ZONES, N_EL, PHASE, QUEUE_MAX, STRUCT, SURF, T, TS, WALL, ZONE, chargeTicks, concMax, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
+  AI, ARCH, DEVICE, EL, EV, HIT_KIND, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MAX_ZONES, N_EL, PHASE, QUEUE_MAX, STRUCT, SURF, T, TS, WALL, ZONE, chargeTicks, concMax, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
   silence, type SimEvent, type SpellSpec, type Terrain, type World,
   DISPELLED,
 } from '@wizard-sim/sim';
@@ -102,6 +102,16 @@ const ENEMY_NAME: Readonly<Record<number, EnemyKind>> = {
   [ARCH.swarmer]: 'swarmer', [ARCH.brute]: 'brute', [ARCH.shieldbearer]: 'shieldbearer', [ARCH.caster]: 'caster', [ARCH.grabber]: 'grabber', [ARCH.imp]: 'imp',
 };
 
+/** The weapons that are swords, by the look their blows carry: the plain blade and the flame sword. */
+const SWORDS: ReadonlySet<number> = new Set([EL.sigil, EL.fire]);
+
+/**
+ * Was this hit a sword's? Asked in the step it happened: its swing is among that step's events. A Sweep's later slices have
+ * no swing of their own, so the body's last hit answers for them (another spell landing in the same tick may hide it).
+ */
+const bySword = (w: World, e: SimEvent): boolean => e.kind === 'hit' && SWORDS.has(e.look ?? 0) && (e.src ?? -1) >= 0 && e.src! < MAX_SEATS
+  && (w.bodies.lastKind[e.who] === HIT_KIND.melee || w.events.some((m) => m.kind === 'move' && m.who === e.src && m.look === e.look && !!MOVES[m.text ?? ''] && m.text !== 'imbue'));
+
 /** The sim's move names, as the moves the ear knows. */
 const MOVES: Readonly<Record<string, WeaponMove>> = {
   strike: 'strike', staff: 'strike', lash: 'strike', javelin: 'strike', arrow: 'strike', volley: 'heavy', hail: 'heavy', chargedbolt: 'heavy', sweep: 'sweep', tideslash: 'heavy', firewave: 'heavy', fissure: 'heavy', lance: 'heavy', imbue: 'strike',
@@ -126,7 +136,7 @@ export class SoundDirector {
   /** Recently heard events, for telling a replayed event from a late one: a ring of tick, kind, who. */
   private heard: { tick: number; key: string }[] = [];
   private heardAt = 0;
-  private late: { e: SimEvent; spell: SpellSound | null }[] = [];
+  private late: { e: SimEvent; spell: SpellSound | null; blade: boolean }[] = [];
   private lastTick = -1;
   private lastNowTick = -1;
   private stillSince = 0;
@@ -192,7 +202,7 @@ export class SoundDirector {
     if (tick < this.lastTick) this.reset();
     this.lastTick = tick;
     if (!this.ok()) return;
-    for (const e of w.events) { this.seen(e); this.onEvent(w, e, isLocal, e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS ? spellSoundOf(specOf(w, e.who)) : null); }
+    for (const e of w.events) { this.seen(e); this.onEvent(w, e, isLocal, e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS ? spellSoundOf(specOf(w, e.who)) : null, bySword(w, e)); }
     this.watchMissiles(w);
     this.watchEnemies(w);
     this.watchWalls(w);
@@ -205,7 +215,7 @@ export class SoundDirector {
     for (const e of w.events) {
       if (e.who === localSeat || e.kind === 'queue' || e.kind === 'dry' || e.kind === 'cancel' || this.wasHeard(e)) continue;
       this.seen(e);
-      this.late.push({ e, spell: e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS ? spellSoundOf(specOf(w, e.who)) : null });
+      this.late.push({ e, spell: e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS ? spellSoundOf(specOf(w, e.who)) : null, blade: bySword(w, e) });
     }
   }
 
@@ -214,7 +224,7 @@ export class SoundDirector {
     const late = this.late, tick = w.clock[0];
     this.late = [];
     if (!this.ok()) return;
-    for (const { e, spell } of late) if (tick - e.tick <= LATE_MAX_TICKS) this.onEvent(w, e, () => false, spell);
+    for (const { e, spell, blade } of late) if (tick - e.tick <= LATE_MAX_TICKS) this.onEvent(w, e, () => false, spell, blade);
   }
 
   /** `sub` gives a kind of sound its own gap and ceiling within the group: a douse mustn't swallow a shatter. */
@@ -226,7 +236,7 @@ export class SoundDirector {
     this.pending.push({ group, key: group + sub, x, y, make, gain, centred });
   }
 
-  private onEvent(w: World, e: SimEvent, isLocal: (seat: number) => boolean, spell: SpellSound | null): void {
+  private onEvent(w: World, e: SimEvent, isLocal: (seat: number) => boolean, spell: SpellSound | null, blade: boolean): void {
     const r = this.rand, el = elOf(e.look), x = e.x, y = e.y;
     switch (e.kind) {
       case 'queue':
@@ -256,7 +266,7 @@ export class SoundDirector {
         // a burn's tick is silent: the burning loop already says so
         if (e.dot) return;
         const amount = e.amount ?? 0;
-        if (amount > 0) this.ask(`hit`, x, y, () => composeHit(el, amount, r, this.punches));
+        if (amount > 0) this.ask(`hit`, x, y, () => composeHit(el, amount, r, this.punches, blade));
         return;
       }
       case 'heal': this.ask('heal', x, y, () => composeHeal(r)); return;

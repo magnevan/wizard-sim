@@ -165,6 +165,8 @@ const SHOTS = [
   { name: 'yard-soldiers-loose', q: 'shot=opening-soldiers-loose&cam=16' },
   { name: 'yard-soldier-hurt', q: 'shot=opening-soldier-hurt&cam=30' },
   { name: 'yard-soldier-hurt-close', q: 'shot=opening-soldier-hurt&cam=14' },
+  // the orderly runs to him, kneels, and her lamp goes out
+  ...['run', 'kneel', 'out'].flatMap((m) => [{ name: `yard-orderly-${m}`, q: `shot=opening-orderly-${m}&cam=30` }, { name: `yard-orderly-${m}-close`, q: `shot=opening-orderly-${m}&cam=14` }]),
   { name: 'yard-soldiers-over', q: 'shot=opening-soldiers-over&cam=16' },
   { name: 'yard-bales', q: 'shot=opening-bales&cam=14' },
   { name: 'yard-loose-close', q: 'shot=opening-loose&cam=14' },

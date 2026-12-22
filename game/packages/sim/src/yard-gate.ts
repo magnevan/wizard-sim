@@ -97,7 +97,7 @@ function tickYardGate(w: World): void {
 export function yardOver(w: World): void {
   if (!w.drum) return;
   w.drum.state[DS.entered] = 1;
-  w.drum.state[DS.phase] = DRUM_PHASE.done; w.drum.state[DS.t] = T(DRUM.replay);
+  w.drum.state[DS.phase] = DRUM_PHASE.done; w.drum.state[DS.t] = T(DRUM.over);
   quietLine(w);
 }
 

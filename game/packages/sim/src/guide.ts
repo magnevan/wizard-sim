@@ -20,6 +20,7 @@ import { DRUM_PHASE, DS } from './drum';
 import { len } from './geom';
 import type { PlayerInput } from './input';
 import type { Checkpoint, Mode } from './mode';
+import { orderlyPlace } from './orderly';
 import { roadGroups, roadStanding } from './road';
 import type { RoomDef } from './room';
 import { spawnAlly } from './spawn';
@@ -202,7 +203,9 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
     if (from === undefined) return;
     // not before the sergeant has sent you with her (talk.ts tellAfter)
     if (n === ORDERLY_LEAD && (++st[o + LS.still] <= T(LEAD.after) || (st[o + LS.still] <= T(LEAD.latest) && !lineDone(w, 'thatsUs')))) return;
-    const [x, y] = routePoint(r, from);
+    // the orderly is the woman in the yard (orderly.ts), who gets up from wherever she is
+    const at = n === ORDERLY_LEAD ? orderlyPlace(w) : undefined;
+    const [x, y] = at ? [at.x, at.y] : routePoint(r, from);
     const i = spawnAlly(w, ARCH.guide, x, y, {});
     if (i < 0) return; // no room: tried again next tick
     st[o + LS.body] = i + 1;

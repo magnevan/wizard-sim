@@ -6,7 +6,7 @@
  *     the drum knocks him down, and he sits there till he is brought down to the infirmary's well (patients.ts draws him there)
  */
 import * as THREE from 'three';
-import { BOUT_PHASE, BRAM, BRAM_AT, BS, LINE, lineAt, practiceDrum, type World } from '@wizard-sim/sim';
+import { BOUT_PHASE, BRAM, BRAM_AT, BS, LINE, ORDERLY, lineAt, practiceDrum, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { instance, litLook, model, pose, type Inst } from '../art/model-pose';
 import { BODY_SCALE } from './bodies';
@@ -123,6 +123,9 @@ export class LineView {
     if (does === BRAM.down) { move = 'fall'; s = THROWN + Math.min(1, t / FALL) * (clips.fall.duration - THROWN - 1e-3); }
     if (does === BRAM.rise) { move = 'rise'; s = UP[0] + Math.min(1, t / BRAM_AT.rise) * (UP[1] - UP[0]); }
     if (does === BRAM.sit) {
+      // sitting up he turns to whoever comes to kneel by him (sim orderly.ts)
+      const to = Math.atan2(ORDERLY.besideY, ORDERLY.besideX);
+      was.face += Math.atan2(Math.sin(to - was.face), Math.cos(to - was.face)) * Math.min(1, (t / BRAM_AT.sit) ** 2);
       const u = Math.min(1, t / BRAM_AT.sit), still = w.clock[0] / 60 / BREATH;
       move = 'standup'; s = FLAT + (SAT - FLAT) * u * u * (3 - 2 * u) + (u < 1 ? 0 : 0.2 * (0.5 - 0.5 * Math.cos(still * Math.PI)));
     }

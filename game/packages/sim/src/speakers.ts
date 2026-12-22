@@ -12,7 +12,7 @@ import { len } from './geom';
 import { leadBody, LEAD_GUARD, ORDERLY_LEAD } from './guide';
 import { infirmaryWell } from './infirmary';
 import { lineLaid } from './line-bout';
-import { orderlyAt } from './orderly';
+import { orderlyPlace } from './orderly';
 import { PT, comingNurse } from './patients';
 import { OLD } from './patients-roster';
 import { markerOf, type RoomDef } from './room';
@@ -57,7 +57,7 @@ const SPEAKER_LIST = {
   sergeant: { who: 'Sergeant', place: 'yard', reach: 48, body: sergeant },
   // and once she has come to the battery
   gateSergeant: { who: 'Sergeant', place: 'battery', reach: 50, body: sergeantAtGate },
-  orderly: { who: 'Orderly', place: 'yard', reach: 40, spot: (w) => (w.drum ? orderlyAt(w) : undefined) },
+  orderly: { who: 'Orderly', place: 'yard', reach: 40, spot: (w) => { if (!w.drum) return undefined; const { x, y } = orderlyPlace(w); return [x, y]; } },
   // the two who lead the way (guide.ts)
   youngGuard: { who: 'Young guard', place: 'court', reach: 45, body: (w) => leadBody(w, LEAD_GUARD) },
   // (on the way his lines don't wait behind the teacher's)

@@ -151,6 +151,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [The sergeant's walk for the line is its own machine on her body and state](code/2026-12-22-line-bout.md)
 - 2026-12-22 · [The opening's yard runs the exercise at the line, and the old bout is gone](code/2026-12-22-line-in-the-opening.md)
 - 2026-12-22 · [A spoken line comes from a speaker with a place, heard only near them](code/2026-12-22-lines-come-from-speakers.md)
+- 2026-12-22 · [The orderly's way to the old soldier is worked out from the drum's clock](code/2026-12-22-orderly-goes-to-him.md)
 - 2026-12-22 · [The hurt at the well are ally bodies whose state is kept by name, not by body](code/2026-12-22-patients-in-the-sim.md)
 - 2026-12-22 · [Rally is one module, and its state sits in the mode's own pool](code/2026-12-22-rally-shared.md)
 - 2026-12-22 · [The gate's people are allies with a post; the sergeant is moved by hand](code/2026-12-22-sergeant-at-the-gate.md)

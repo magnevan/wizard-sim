@@ -24,6 +24,7 @@ import { trimStone as bTrimStone, wallStone as bWallStone } from './building/sur
 import type { Face, Pt, V3 } from './building/model';
 import { glyphMaterial, glyphPick, glyphScene, stepGlyphs, type GlyphRun } from './kit-glyph';
 import { waterMesh } from './kit-water';
+import { ravine, ravineTiles, type Bank } from './kit-ravine';
 import { shoreFromBake, type KitBake } from './kit-bake';
 import { clearInlays, flowInlays, inlayInto, type InlaySpec } from './kit-inlay';
 import { FOLIAGE_TIME, grow, groundShade, type Recipe } from './foliage';
@@ -47,6 +48,7 @@ export { setupStage } from './stage-lights';
 export type Inst = { p: string; /** degrees tipped toward its front (dress pieces) */ roll?: number; /** a building placed as a range piece: its length, storeys and roof (world/building/range.ts) */ range?: { length?: number; storeys?: number; roof?: 'flat' | 'hip' | 'gable' | 'shed' }; style?: string; mat?: string; inset?: number; x: number; y: number; x2?: number; y2?: number; h: number; low?: number; rot: number; len?: number; v?: string; dx?: number; dy?: number; n?: number; src?: string; e?: [number, number]; o?: string; ox?: number; oy?: number;
   /** a fall's lip (fall.curtain): its line in u, the lower water on the right */
   pts?: number[][];
+  /** a cliff.face over a ravine's water: its rock leans out (kit-ravine.ts) */ ravine?: number;
   /** per instance (scatters, dressing): size, a colour multiplied in, metres above h, and the parts chosen per slot */
   scale?: number; tint?: string; up?: number; parts?: Record<string, string>;
   /** a worn path's width (u); or its width at each point (ws), and whether each end opens into a trampled apron */
@@ -985,6 +987,7 @@ function piece(it: Inst): THREE.Group | null {
   if (cls === 'ground') return null;   // painted into the ground (kit-ground.ts): worn paths
   if (KIT_PIECES[it.p]?.class === 'inlay') return inlay(it);
   if (cls === 'fall') return it.pts && it.low != null ? fallMesh(it.pts, yOf(it.h), yOf(it.low), TP_TIME) : null;   // water pouring into lower water (kit-fall.ts)
+  if (cls === 'cliff' && it.ravine) return null;   // drawn with the whole ravine (buildKit, kit-ravine.ts)
   if (cls === 'cliff') return it.pts && it.low != null ? cliffFace(it.pts, it.h, it.low, !!it.inset, DRY_CLIFFS.has(it) ? CLIFF_FOOT.sink : CLIFF.sink, CLIFF_STOPS.get(it)) : null;   // a sea cliff laid from the cliff kit
   if (cls === 'pipe') return it.pts ? pipeMesh(it as Inst & PipeRun, yOf, pipeMats()) : null;   // a conduit pipe drawn along its route (kit-pipe.ts)
   if (cls === 'fence') return (it as Inst & FenceRun).spans ? fenceMesh(it as Inst & FenceRun, fenceArt()) : null;   // a wall or fence run, fitted from parts made in code (kit-fence.ts)
@@ -1301,7 +1304,7 @@ let screeMat: THREE.MeshStandardMaterial | null = null;
 /** The fallen stones' rock: the cliff tile at this many u a repeat (a stone shows a stone's worth of it, not a flat wash of a 12 u tile), lifted as the sides. */
 /** u: the fallen stones are drawn in tiles this size, each its own mesh (culled out of view). */
 const SCREE_TILE = 48;
-export const SCREE_ROCK = { tile: 4, lift: 1.12, warm: [1.08, 1.03, 0.94], moss: [0.26, 0.4, 0.12], mossK: 0.9 };
+export const SCREE_ROCK = { tile: 4, lift: 1.12, warm: [1.08, 1.03, 0.94], moss: [0.26, 0.4, 0.12], mossK: 0.9, /** multiplied in at the foot of a ravine (aSoil -1) */ deep: [1, 1, 1] };
 /**
  * The fallen stones' material (kit-scree.ts): the cliff's painted tile and its bump (as a side), at a stone's scale,
  * lit about as the rock run's ledges (a little warmer on top, CLIFF_LEDGE's cool undercuts) so a stone reads as a piece
@@ -1309,28 +1312,33 @@ export const SCREE_ROCK = { tile: 4, lift: 1.12, warm: [1.08, 1.03, 0.94], moss:
  * Front faces only, cast into the shadow map like any stone.
  * why: code/2026-12-17-cliff-foot
  */
-const SCREE_MAT = () => {
+const SCREE_MAT = () => (screeMat ??= brokenRock(SCREE_ROCK));
+let ravineMat: THREE.MeshStandardMaterial | null = null;
+/** A ravine's leaning rock (kit-ravine.ts): the same broken rock at a cliff's scale, mossy only in patches of its ledges. */
+export const RAVINE_ROCK = { ...SCREE_ROCK, tile: 15, lift: 1.3, warm: [1.32, 1.2, 1.0], mossK: 0.22, deep: [0.66, 0.74, 0.96] };
+/** Its boulders, wet and bare: greyer than the banks, hardly any moss. */
+const RIVER_ROCK = { ...SCREE_ROCK, tile: 5, lift: 1.1, warm: [1.0, 1.02, 1.04], mossK: 0.2 };
+let riverMat: THREE.MeshStandardMaterial | null = null;
+const RAVINE_MAT = () => (ravineMat ??= brokenRock(RAVINE_ROCK)), RIVER_MAT = () => (riverMat ??= brokenRock(RIVER_ROCK));
+function brokenRock(K: typeof SCREE_ROCK): THREE.MeshStandardMaterial | null {
   const cliff = RAW['cliff-rock'] ?? RAW.rock;
   if (!cliff) return null;
-  if (!screeMat) {
-    const m = triplanar(cliff, SCREE_ROCK.tile, undefined, true, 0, -1, false, undefined, true);
-    if (RAW['cliff-rock']) cliffBump(m);
-    m.color.setScalar(SCREE_ROCK.lift);
-    const prev = m.onBeforeCompile, key = m.customProgramCacheKey, L = CLIFF_LEDGE, v = (a: number[]) => `vec3(${a.map((x) => x.toFixed(3)).join(', ')})`;
-    m.onBeforeCompile = (sh, r) => {
-      prev.call(m, sh, r);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  const m = triplanar(cliff, K.tile, undefined, true, 0, -1, false, undefined, true);
+  if (RAW['cliff-rock']) cliffBump(m);
+  m.color.setScalar(K.lift);
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey, L = CLIFF_LEDGE, v = (a: number[]) => `vec3(${a.map((x) => x.toFixed(3)).join(', ')})`;
+  m.onBeforeCompile = (sh, r) => {
+    prev.call(m, sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
   { vec3 clN = normalize(vTpNrm);
-    diffuseColor.rgb *= mix(vec3(1.0), ${v(SCREE_ROCK.warm)}, smoothstep(${L.top[0].toFixed(2)}, ${L.top[1].toFixed(2)}, clN.y)) * mix(vec3(1.0), ${v(L.under)}, smoothstep(0.2, 0.6, -clN.y));
-    float scMn = 0.5 + 0.25 * sin(vTpPos.x * 2.7 + 1.7 * sin(vTpPos.z * 3.1)) + 0.25 * sin(vTpPos.z * 2.3 + 1.3 * sin(vTpPos.x * 1.9));
-    float scMoss = smoothstep(0.0, 0.45, clN.y) * smoothstep(0.3, 0.55, scMn);
-    diffuseColor.rgb = mix(diffuseColor.rgb, ${v(SCREE_ROCK.moss)} * (0.7 + 0.6 * tpC.g), scMoss * ${SCREE_ROCK.mossK.toFixed(2)}); }`);
-    };
-    m.customProgramCacheKey = () => key.call(m) + `scree${JSON.stringify(CLIFF_LEDGE)}${JSON.stringify(SCREE_ROCK)}`;
-    screeMat = m;
-  }
-  return screeMat;
-};
+  diffuseColor.rgb *= mix(vec3(1.0), ${v(K.warm)}, smoothstep(${L.top[0].toFixed(2)}, ${L.top[1].toFixed(2)}, clN.y)) * mix(vec3(1.0), ${v(L.under)}, smoothstep(0.2, 0.6, -clN.y)) * mix(vec3(1.0), ${v(K.deep)}, smoothstep(0.0, 1.0, -vTpSoil));
+  float scMn = 0.5 + 0.25 * sin(vTpPos.x * 2.7 + 1.7 * sin(vTpPos.z * 3.1)) + 0.25 * sin(vTpPos.z * 2.3 + 1.3 * sin(vTpPos.x * 1.9));
+  float scMoss = smoothstep(0.0, 0.45, clN.y) * smoothstep(0.3, 0.55, scMn);
+  diffuseColor.rgb = mix(diffuseColor.rgb, ${v(K.moss)} * (0.7 + 0.6 * tpC.g), scMoss * ${K.mossK.toFixed(2)}); }`);
+  };
+  m.customProgramCacheKey = () => key.call(m) + `scree${JSON.stringify(CLIFF_LEDGE)}${JSON.stringify(K)}`;
+  return m;
+}
 /** A lawn's side's earth top (m): how deep it hangs, least and most, broken point by point along the edge. */
 export const SIDE_EARTH: [number, number] = [0.25, 0.6];
 /** aRockA/B where no rock stands: off the depth map, so no shade. */
@@ -2671,6 +2679,14 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
       scree.name = 'cliff-scree'; scree.castShadow = scree.receiveShadow = true; scree.raycast = () => undefined; root.add(tag(scree, 'ground'));
     }
   }
+  // a ravine's banks, all of them at once (each leaves the river room against the others), in tiles like the scree
+  const banks = data.instances.filter((it) => it.p === 'cliff.face' && it.ravine && it.pts && it.low != null) as (Inst & Bank)[];
+  const gorge = banks.length && RAVINE_MAT() ? ravine(banks, data.instances.filter((it) => isMasonry(it) || /^(edge|sweep)\./.test(it.p) && it.x2 != null).map((it) => [it.x, it.y, it.x2!, it.y2!])) : null;
+  if (gorge) {
+    const rock = (g: THREE.BufferGeometry, m: THREE.Material, name: string) => { const o = new THREE.Mesh(g, m); o.name = name; o.castShadow = o.receiveShadow = true; root.add(tag(o, 'ground')); };
+    for (const g of ravineTiles(gorge.rock, SCREE_TILE, [yOf(Math.max(...banks.map((b) => b.h))), yOf(Math.min(...banks.map((b) => b.low)))], gorge.shade)) rock(g, RAVINE_MAT()!, 'ravine-rock');
+    for (const g of ravineTiles([screeGeometry(gorge.boulders, yOf).getAttribute('position').array as Float32Array], SCREE_TILE)) rock(g, RIVER_MAT()!, 'ravine-boulders');
+  }
   for (const it of data.instances) if (it.p.startsWith('joint.')) JOINTS.set(jkey(it.x, it.y), it);
   const bottom = yOf(Math.min(0, ...data.floors.map((f) => f.h)) - 0.4);
   // a lawn's lip over a cliff: the turf rolled over onto a band of earth, with tufts hanging over it (kit-lip.ts), drawn
@@ -2695,7 +2711,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   // a dry floor's top is one mesh however many pieces it has (every scene node costs every frame); its sides stay one
   // per piece, each a fade occluder with its own tight box (one map-wide box would put every side in every fade ray)
   makeRockMap();
-  const views = data.instances.flatMap((it) => (it.p === 'cliff.face' && it.pts && it.low != null ? cliffViews(it.pts, it.h, it.low, !!it.inset, DRY_CLIFFS.has(it) ? CLIFF_FOOT.sink : CLIFF.sink, M, CLIFF_STOPS.get(it)) : []));
+  const views = data.instances.flatMap((it) => (it.p === 'cliff.face' && !it.ravine && it.pts && it.low != null ? cliffViews(it.pts, it.h, it.low, !!it.inset, DRY_CLIFFS.has(it) ? CLIFF_FOOT.sink : CLIFF.sink, M, CLIFF_STOPS.get(it)) : []));
   for (const f of data.floors) if (f.mat !== 'water' && f.polys.length) {
     const rock = views.filter((v) => Math.abs(v.h - f.h) < 1e-3);
     if (!(f.mat === 'deck' && waters.length)) for (const p of f.polys) { const sd = sides(p, yOf(f.h), bottom, VARY.has(f.mat), rock); if (sd) root.add(tag(sd, 'ground')); }
@@ -2722,7 +2738,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
       // (an arch's mouth: the water runs on under it; a lip: no foam, and the water stops there for the fall's curtain)
       const lip = (ax: number, ay: number, bx: number, by: number) => onSegs(lips, ax, ay, bx, by);
       const baked = data.bake?.shore[`${fi}:${pi}`];
-      m.visible = false; root.add(tag(waterMesh([outer, ...holes], yOf(f.h), data.size, TP_TIME, 8, onArchFace, flow[0] || flow[1] ? [flow[0], flow[1]] : undefined, lip, baked && shoreFromBake(baked)), 'water'));
+      m.visible = false; root.add(tag(waterMesh([outer, ...holes], yOf(f.h), data.size, TP_TIME, 8, onArchFace, flow[0] || flow[1] ? [flow[0], flow[1]] : undefined, lip, baked && shoreFromBake(baked), gorge ? [...gorge.feet, ...gorge.stones] : undefined), 'water'));
     }
   }));
   console.info(`[kit-lip] ${lip.stations} stations on ${tops.runs.length} cliff tops, ${lip.tris} triangles in ${lip.geos.size} lawns' floors, ${lip.tufts.length} tufts, in ${Math.round(performance.now() - tLip)} ms`);
@@ -2783,6 +2799,14 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
     if (standsOnFloor(it)) standing.push([it, g]);
     if (it.p.startsWith('building.')) buildings.push([it, g]);
     root.add(g);
+  }
+  // bushes in a ravine's cracks, and here and there a small tree leaning out over the water
+  for (const [i, r] of (gorge?.roots ?? []).entries()) {
+    const k = hash2(r.x, r.y), g = piece({ p: r.big ? 'setpiece.tree-oak' : k < 0.8 ? 'setpiece.bush-gold' : 'setpiece.bush-white', x: r.x, y: r.y, h: r.h, rot: k * 6.28 });
+    if (!g) continue;
+    g.scale.multiplyScalar(r.big ? 0.3 + 0.15 * k : 0.5 + 0.5 * hash2(r.y, i));
+    if (r.big) g.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(r.out[1], 0, -r.out[0]), 0.38));
+    root.add(tag(g, 'foliage'));
   }
   for (const { c, low } of SIDE_CLIMBERS) climbers.add(climberAt(c, low));
   if (climbers.children.length) root.add(tag(climbers, 'foliage'));

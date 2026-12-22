@@ -53,7 +53,6 @@
   ],
   "objects": [
     {"id": "f-south", "kind": "flight", "name": "the south gate: down to the road from the shore", "head": [[20, 37.5], [24, 37.5]]},
-    {"id": "f-west", "kind": "flight", "name": "the west gate: down to the gorge bridge and the ward line", "head": [[0.5, 28], [0.5, 32]]},
     {"kind": "setpiece", "id": "well-head", "name": "the well that feeds the defences", "piece": "setpiece.battery-well", "at": [21.5, 27.5], "front": "S"},
     {"kind": "glyph", "id": "feed-w", "name": "the feed line west to defences 0 and 1", "pts": [[21.5, 26.3], [21.5, 24.5], [9, 24.5], [9, 21.5]], "tint": "#ff8a3a"},
     {"kind": "glyph", "id": "feed-e", "name": "the feed line east to defences 2 and 3", "pts": [[21.5, 24.5], [34, 24.5], [34, 21.5]], "tint": "#ff8a3a"},

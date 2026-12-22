@@ -262,7 +262,8 @@ export function shieldLine(site: BatterySite, scene: (x: number, y: number) => T
   for (const s of stretchesOf(jam - BEYOND, right + 1, y, heightAt)) {
     const stone = new Build(), metal = new Build(true), bed = new Build(), light = new Build(), glow = new Build(), shade = new Build(), roots: number[] = [], fans: number[] = [], g = s.g;
     const main = s.b > right;
-    const at = main ? Array.from({ length: spans + 1 }, (_, i) => left + (right - left) * i / spans) : s.a < jam ? [s.a + 1, jam + HELD] : evenly(s);
+    const upto = (p: number, q: number) => { const n = Math.max(1, Math.round((q - p) / APART)); return Array.from({ length: n + 1 }, (_, i) => p + (q - p) * i / n); };
+    const at = main ? [...(left - s.a > 5 ? upto(s.a + 2, left).slice(0, -1) : []), ...Array.from({ length: spans + 1 }, (_, i) => left + (right - left) * i / spans)] : s.a < jam ? [s.a + 1, ...upto(jam + HELD, s.b - 2)] : evenly(s);
     const rand = (i: number) => { const v = Math.sin(i * 127.1 + s.a * 3.7) * 43758.5; return v - Math.floor(v); };
     const { a, b } = s;
     // the kerbs, stone by stone, over a dark joint

@@ -185,7 +185,7 @@ def stones(m, h, r):
             # its grain runs along its longer side
             b = list(g.minimum_rotated_rectangle.exterior.coords)
             e = sorted(((b[i + 1][0] - b[i][0], b[i + 1][1] - b[i][1]) for i in range(2)), key=lambda v: -math.hypot(*v))
-            c = core.representative_point()
+            c = Polygon(b).centroid   # (the grain is laid from here to the stone's half-sizes: off its middle it smears)
             out.append(dict(m=m, h=h, q=[[round(x, 3), round(y, 3)] for x, y in q], r=ROUND, c=[round(c.x, 3), round(c.y, 3)],
                             t=round(math.atan2(e[0][1], e[0][0]), 3), a=round(math.hypot(*e[0]) / 2, 3), b=round(max(0.05, math.hypot(*e[1]) / 2), 3), w=0.0, k=KINDS[kind]))
     return out
@@ -210,7 +210,7 @@ def crowded(st, cell=0.5):
 if __name__ == '__main__':
     import sys
     from PIL import Image, ImageDraw
-    COL = {'cream': (214, 194, 158), 'honey': (184, 146, 98), 'teal': (92, 120, 108), 'slate': (96, 93, 102), 'clay': (154, 96, 76)}
+    COL = {'cream': (226, 212, 184), 'honey': (172, 130, 84), 'teal': (92, 120, 108), 'slate': (96, 93, 102), 'clay': (154, 96, 76)}
     W = 420; im = Image.new('RGB', (W * len(DESIGNS), W), (150, 136, 120)); d = ImageDraw.Draw(im); back = {v: k for k, v in KINDS.items()}
     for i, name in enumerate(DESIGNS):
         st = stones('x', 0, dict(design=name, x=0, y=0))

@@ -459,11 +459,14 @@ def wears(objs, G, nx, ny, err, label):
     return out
 
 
+ROUNDEL_EDGE = 1.0   # u: the paving a roundel needs round it (a threshold course is 0.9 deep: tess_layout.py COURSE_D)
+
+
 def road_roundels(objs, floors, inst, G, err, label):
     """Roundels ({kind: roundel, design, at: [x, y] corners, size?: u across, turn?: degrees}): round glyphs of cut stone
     set in the paving, from the library in roundels.py; tess_layout.py lays them. Each becomes {src, design, x, y, h,
-    size, turn} (u). Never block. Checks: roundel-design (no such design), roundel-floor (its circle isn't wholly on one
-    laid paving), roundel-overlap; warnings roundel-small (so small its stones crowd) and
+    size, turn} (u). Never block. Checks: roundel-design (no such design), roundel-floor (its circle, and
+    ROUNDEL_EDGE round it for a course or a kerb, isn't wholly on one laid paving), roundel-overlap; warnings roundel-small (so small its stones crowd) and
     roundel-under (a piece stands on it)."""
     import roundels
     out = []
@@ -473,9 +476,9 @@ def road_roundels(objs, floors, inst, G, err, label):
         if o.get('design') not in roundels.DESIGNS:
             err('roundel-design', f"{label(o)}: no design {o.get('design')!r}; there are {', '.join(roundels.DESIGNS)}", at, [o['id']]); continue
         r = dict(src=o['id'], design=o['design'], x=round(x, 3), y=round(y, 3), size=size, turn=float(o.get('turn', 0)))
-        c = roundels.circle(r); on = [h for h, g in laid if g.contains(c)]
+        c = roundels.circle(r).buffer(ROUNDEL_EDGE); on = [h for h, g in laid if g.contains(c)]
         if not on:
-            err('roundel-floor', f"{label(o)}: its circle ({size} u across) isn't wholly on one paved floor laid stone by stone", at, [o['id']]); continue
+            err('roundel-floor', f"{label(o)}: its circle ({size} u across) and {ROUNDEL_EDGE} u round it aren't wholly on one paved floor laid stone by stone", at, [o['id']]); continue
         if any(math.hypot(q['x'] - x, q['y'] - y) < (q['size'] + size) / 2 + 0.2 for q in out):
             err('roundel-overlap', f"{label(o)}: it overlaps another roundel", at, [o['id']]); continue
         most = roundels.crowded(roundels.stones('', 0, r))

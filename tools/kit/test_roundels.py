@@ -50,7 +50,8 @@ class Compiled(unittest.TestCase):
         self.assertEqual(r['roundels'], [dict(src='r0', design='compass', x=12.0, y=11.0, size=roundels.SIZE, turn=0.0, h=0)])
 
     def test_refuses_what_it_cannot_lay(self):
-        for o, code in ((dict(design='nope', at=[6, 5.5]), 'roundel-design'), (dict(design='sun', at=[1.5, 5.5]), 'roundel-floor')):
+        for o, code in ((dict(design='nope', at=[6, 5.5]), 'roundel-design'), (dict(design='sun', at=[1.5, 5.5]), 'roundel-floor'),
+                        (dict(design='sun', at=[2.2, 5.5]), 'roundel-floor')):
             self.assertIn(code, codes(kc.compile_scene(scene(o))))
         self.assertIn('roundel-overlap', codes(kc.compile_scene(scene(dict(design='sun', at=[6, 5.5]), dict(design='moon', at=[8, 5.5])))))
         self.assertIn('roundel-small', codes(kc.compile_scene(scene(dict(design='blades', at=[6, 5.5], size=2.5)))))
@@ -65,7 +66,7 @@ class Laid(unittest.TestCase):
             for r in rs:
                 c = Point(r['x'], r['y']).buffer(r['size'] / 2 - 0.05)
                 near = [s for s in st if len(s['q']) > 2 and abs(s['h'] - r['h']) < 0.01 and abs(s['c'][0] - r['x']) < 6 and abs(s['c'][1] - r['y']) < 6]
-                self.assertGreater(sum(1 for s in near if s.get('k', 0) > 2 and c.contains(Point(s['c']))), 25, f"{name}: {r['src']} isn't laid")
+                self.assertGreater(sum(1 for s in near if s.get('k', 0) > 2 and c.buffer(0.1).contains(Point(s["c"]))), 25, f"{name}: {r['src']} isn't laid")
                 self.assertFalse([s['c'] for s in near if s.get('k', 0) <= 2 and Polygon(s['q']).buffer(0).intersection(c).area > 0.01], f"{name}: road stones under {r['src']}")
 
 

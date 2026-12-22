@@ -12,6 +12,10 @@ import {
 import { anchored, damageGuard, guardBeam, resist, RES, taken, walkMult } from '../src/guards';
 import { N_EL } from '../src/elements';
 import { cellAt } from '../src/surfaces';
+import { DAMAGE } from '../src/config';
+import { compile } from '../src/compile';
+import { flagsOf, hit, hitOpts, stored, weaponPayload } from '../src/payload';
+import { PF } from '../src/world';
 import { measure } from '../../../tools/weapon-dps';
 
 class Driver {
@@ -829,5 +833,32 @@ describe('weapon rhythm: a weapon is the cheap option, not the strongest (explor
     for (; n < 200; n++) { const was = w.seats.phase[0]; d.tick(); if (was !== 0 && w.seats.phase[0] === 0) continue; if (second < 0 && was === 0 && w.seats.phase[0] !== 0) second = n; }
     expect(second).toBeGreaterThanOrEqual(full - 3);
     expect(w.seats.queueLen[0]).toBe(1);   // the Fire rune is still queued: the press went off as a Strike, not a Fire spell
+  });
+});
+
+describe('a weapon grows with depth, not width (ARMS.deepRune, wideShare)', () => {
+  /** Damage one hit of a weapon with these runes deals to a sturdy body, elements only. */
+  const dealt = (...queue: Element[]): number => {
+    const w = createWorld(1, 1, { dummies: false }), b = w.bodies, t = 8;
+    b.kind[t] = KIND.enemy; b.team[t] = 2; b.x[t] = 1; b.r[t] = 0.45; b.hp[t] = b.maxHp[t] = 1e6;
+    const p = weaponPayload(compile(queue, 'force').counts, 0);
+    hit(w, t, p, hitOpts(p, 0, 1, 1, 0));
+    return 1e6 - b.hp[t];
+  };
+  it('each further rune of the deepest element adds deepRune of a rune', () => {
+    expect(dealt('fire', 'fire', 'fire')).toBeCloseTo(DAMAGE.fire * (1 + 2 * ARMS.deepRune));
+    expect(dealt('earth', 'earth')).toBeCloseTo(DAMAGE.earth * (1 + ARMS.deepRune));
+  });
+  it('every other element adds only wideShare, and keeps its status', () => {
+    expect(dealt('fire', 'fire', 'lightning')).toBeCloseTo(DAMAGE.fire * (1 + ARMS.deepRune) + DAMAGE.lightning * ARMS.wideShare);
+    expect(dealt('fire', 'arcane')).toBeCloseTo(DAMAGE.arcane + DAMAGE.fire * ARMS.wideShare); // a tie: the form counts in full
+  });
+  it('two runes of the lead beat it with one each of two others', () => {
+    expect(dealt('arcane', 'arcane')).toBeGreaterThan(dealt('fire', 'lightning', 'arcane'));
+  });
+  it("the weapon's missiles and waves carry the rule with them", () => {
+    const p = weaponPayload(compile(['arcane', 'arcane'], 'force').counts, 0);
+    expect(flagsOf(p) & PF.arm).toBe(PF.arm);
+    expect(stored(p.counts, 0, flagsOf(p), 0, 0).arm).toBe(true);
   });
 });

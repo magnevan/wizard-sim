@@ -10,7 +10,7 @@
 import { rules, type Cast, type Element, type SpellDescriptor } from '@wizard-sim/rules';
 import {
   ARMS, CASTING, COMBAT, DAMAGE, GUARD_NAME, QUEUE_MAX, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, SURFACE,
-  WALL, compile, elementName, formCurve, imbueReach, sprayShape, twoHanded, type SpellSpec, blowKey, EL,
+  WALL, compile, elementName, formCurve, imbueReach, sprayShape, twoHanded, type SpellSpec, blowKey, EL, deepest, weaponRunes,
 } from '@wizard-sim/sim';
 import type { Demo } from './demo';
 
@@ -169,12 +169,13 @@ const count = (spec: SpellSpec, e: Element): number => spec.counts[EL_ID(e) - 1]
  * The payload's damage by element at scale k (hit.ts: the form element on its curve, the rest linear),
  * or its healing.
  */
-function payload(spec: SpellSpec, k: number, unit: string, out: Metric[]): void {
+function payload(spec: SpellSpec, k: number, unit: string, out: Metric[], arm = false): void {
   if (spec.heal) { out.push({ key: 'heal', label: 'HEALS', v: COMBAT.healPerLife * count(spec, 'life') * k, unit }); return; }
+  const deep = arm ? deepest(spec.counts, 0, spec.form) : 0;
   for (const e of ELS) {
     const c = count(spec, e);
     if (!c || !DAMAGE[e]) continue;
-    const id = EL_ID(e), mult = id === spec.form && c > 1 ? (formCurve(spec.form, c, COMBAT.sprayExp, COMBAT.rockExp, COMBAT.formScaling)) : c;
+    const id = EL_ID(e), mult = arm ? weaponRunes(c, id === deep) : id === spec.form && c > 1 ? (formCurve(spec.form, c, COMBAT.sprayExp, COMBAT.rockExp, COMBAT.formScaling)) : c;
     out.push({ key: 'dmg:' + e, label: name(e).toUpperCase(), v: DAMAGE[e] * mult * k, unit });
   }
 }
@@ -293,7 +294,7 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
     }
     case 'weapon': {
       const inner = rest(queue);
-      if (inner.length) payload(compile(inner, 'force'), ARMS.blowPayload, '', m);
+      if (inner.length) payload(compile(inner, 'force'), ARMS.blowPayload, '', m, true);
       note = 'A BLOW';
       m.push({ key: 'uses', label: 'USES', v: STRUCT.weaponUses, unit: '' });
       break;

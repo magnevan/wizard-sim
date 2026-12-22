@@ -21,6 +21,8 @@ export interface HitOpts {
   heal: boolean;
   scald: boolean;
   freeze: boolean;
+  /** From a conjured weapon: damage by weaponRunes instead of the forms' curves. */
+  arm?: boolean;
   /** Body index of the caster, or -1. */
   source: number;
   /** Direction of travel, for Push. */
@@ -46,6 +48,19 @@ export interface HitOpts {
 }
 
 const c = (els: Uint8Array, at: number, id: number) => els[at * N_EL + id - 1];
+
+/** A weapon's deepest element: the most runes among those that deal damage; the form wins a tie, then the first. */
+export function deepest(els: Uint8Array, at: number, form: number): number {
+  let best = 0, most = 0;
+  for (let id = 1; id <= N_EL; id++) {
+    const n = DAMAGE[elementName(id)] > 0 ? c(els, at, id) : 0;
+    if (n > most || (n > 0 && n === most && id === form)) { best = id; most = n; }
+  }
+  return best;
+}
+
+/** What n runes of an element count for in a weapon's damage (ARMS.deepRune, wideShare). */
+export const weaponRunes = (n: number, deep: boolean): number => (n <= 0 ? 0 : deep ? 1 + ARMS.deepRune * (n - 1) : ARMS.wideShare * n);
 
 /**
  * How the current hit is delivered (HIT_KIND), set by the effect code just before it hits, so a
@@ -148,14 +163,14 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   const ward = tSeat >= 0 && !arcane && !(blowHit && s.ward[tSeat] === WARD.ward && !wardGeneral(w, tSeat)) ? s.ward[tSeat] : WARD.none;
   const general = ward === WARD.ward && wardGeneral(w, tSeat);
   let dmg = 0, absorbed = 0, fireD = 0, allD = 0; // Fire's share and the whole, for the burn pool
-  const form = formOf(els, at);
+  const form = formOf(els, at), deep = o.arm ? deepest(els, at, form) : 0;
   for (let id = 1; id <= N_EL; id++) {
     const n = c(els, at, id);
     // The form element grows on its curve (elements.ts formCurve); a beam's counts once. The rest add a rune's worth each.
     // Earth's steep curve is Rock's alone, the hard-to-land single missile; its quake, geyser and burst hit a crowd, so they grow
     // like the other forms
     const curveForm = form === EL.earth && hitKind !== HIT_KIND.missile ? 0 : form;
-    let d = DAMAGE[elementName(id)] * (id === form && n > 1 ? formCurve(curveForm, n, COMBAT.sprayExp, COMBAT.rockExp, COMBAT.formScaling) : n);
+    let d = DAMAGE[elementName(id)] * (o.arm ? weaponRunes(n, id === deep) : id === form && n > 1 ? formCurve(curveForm, n, COMBAT.sprayExp, COMBAT.rockExp, COMBAT.formScaling) : n);
     if (arch && id === EL.fire && arch.fireMult !== undefined) d *= arch.fireMult;
     if (arch && (id === EL.cold || id === EL.ice) && arch.coldMult !== undefined) d *= arch.coldMult;
     if (arch?.onlyFire && id !== EL.fire) d = 0; // a bramble: only fire hurts it

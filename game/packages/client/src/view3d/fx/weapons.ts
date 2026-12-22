@@ -356,6 +356,10 @@ export class WeaponFx {
           }
         }
       } else this.ropes[i] = null;
+      if (el === EL.sigil) {
+        const tip = socket(i), q = f.weaponBase?.(i);
+        if (tip && q) plainBlade(b, f, tip, [simX(q.x), q.y, simY(q.z)], Math.min(1, Math.max(0, (age - 0.08) / 0.4)), s.handT[i], t);
+      }
       if (el !== EL.life && age >= 0.55 && s.handT[i] <= TAP && !s.specT[i]) continue;
       const p = material(el, s.weaponEls, i),
         hand: Point = socket(i) ?? f.castAt?.(i) ?? [x, g + 1.3, y];
@@ -442,6 +446,51 @@ const FLASH = 0.14;
 const flashOf = (n: number, age: number) => (age < FLASH ? (1 - age / FLASH) * (n === 3 ? 0.8 : 0.45) : 0);
 /** How far a held Heavy's charge has built, 0 at the charge pose to 1 at full, continuously (the stages are accents on it). */
 const chargeQ = (held: number) => Math.min(1, Math.max(0, (held - STAGE_AT[0]) / (STAGE_AT[2] - STAGE_AT[0])));
+
+/** The direction from a weapon toward the game's camera, near enough. */
+const TO_CAM: Point = [0, 0.8, 0.6];
+/**
+ * The plain blade (Sigil alone): light drawn into a blade over the sword's steel, out of a small rune turning at its guard.
+ * `grown` 0..1 as it is conjured, hilt to tip; a held Heavy swells and whitens it by stages, as the flame sword's heat climbs.
+ */
+function plainBlade(b: WeaponSurface, f: Frame, tip: Point, base: Point, grown: number, held: number, t: number) {
+  if (grown <= 0) return;
+  const charging = held > TAP, q = charging ? chargeQ(held) : 0, [n, age] = stageOf(held), fl = charging ? flashOf(n, age) : 0;
+  const A = [0, 1, 2].map((e) => tip[e] - base[e]) as Point, len = Math.hypot(...A) || 1;
+  for (let e = 0; e < 3; e++) A[e] /= len;
+  // two directions across it: S level (any level one if it stands straight up), T the rest
+  const sl = Math.hypot(A[0], A[2]), S: Point = sl > 1e-4 ? [-A[2] / sl, 0, A[0] / sl] : [1, 0, 0];
+  const T: Point = [A[1] * S[2] - A[2] * S[1], A[2] * S[0] - A[0] * S[2], A[0] * S[1] - A[1] * S[0]];
+  // `out`: drawn that far (u) toward the camera, high to the south, so the steel under it doesn't show through
+  const at = (d: number, x: number, y: number, out = 0): Point => [
+    base[0] + A[0] * d + S[0] * x + T[0] * y + out * TO_CAM[0],
+    base[1] + A[1] * d + S[1] * x + T[1] * y + out * TO_CAM[1],
+    base[2] + A[2] * d + S[2] * x + T[2] * y + out * TO_CAM[2],
+  ];
+  const guard = 0.2 * len, reach = (len * (1.1 + 0.35 * q) - guard) * grown;
+  const breath = 0.03 * Math.sin(3 * t);
+  // the blade: four-sided, widest a third of the way up, drawn to a point; in three shells: an amber glow, the gold body and a white core
+  for (const [wide, heat, alpha, out] of [[2.2, 0.12, 0.3 + 0.15 * q, 0.04], [1.05, 0.42, 1, 0.1], [0.45, 1, 1, 0.17]] as const)
+    b.patch(EL.sigil, 9, 8, (u, v) => {
+      const a = v * tau, sharp = 1 - 0.3 * Math.sin(2 * a) ** 2, r = (0.095 + 0.06 * q + 0.04 * fl) * wide * sharp * Math.min(1, 0.55 + 1.6 * u, 2.6 * (1 - u));
+      return [at(guard + reach * u + (wide > 1 ? 0.06 * (2 * u - 1) : 0), r * Math.cos(a), r * Math.sin(a), out), heat + 0.25 * q + 0.3 * fl + breath + 0.14 * Math.sin(9 * u - 6 * t), alpha];
+    });
+  // the rune: a ring and a triangle in it, turned to the camera so it reads as a glyph and not a hilt
+  const rune = at(guard, 0, 0, 0.16);
+  const R = (0.25 + 0.05 * q) * Math.min(1, grown * 2.5), spin = 0.9 * t + 5 * q;
+  const line = (p: (u: number) => [number, number], m: number) => b.patch(EL.sigil, m, 5, (u, v) => {
+    const [x, y] = p(u), a = v * tau, d = Math.hypot(x, y) || 1, r = 0.027;
+    const X = x + (x / d) * r * Math.cos(a), Y = y + (y / d) * r * Math.cos(a), Z = r * Math.sin(a);
+    return [[rune[0] + X, rune[1] + TO_CAM[2] * Y + TO_CAM[1] * Z, rune[2] - TO_CAM[1] * Y + TO_CAM[2] * Z], 0.5 + 0.35 * Math.cos(a), 1];
+  });
+  line((u) => [R * Math.cos(tau * u), R * Math.sin(tau * u)], 24);
+  line((u) => {
+    const s = u * 3, j = Math.floor(s) % 3, k = s % 1, a = spin + (j * tau) / 3, c = a + tau / 3;
+    return [R * (Math.cos(a) * (1 - k) + Math.cos(c) * k), R * (Math.sin(a) * (1 - k) + Math.sin(c) * k)];
+  }, 18);
+  if (fl > 0) gem(b, EL.sigil, tip, 0.13 * fl, 0.34 * fl, t * 9, Math.min(1, fl));
+  light(f, EL.sigil, at(guard + reach * 0.5, 0, 0), (1.6 + 4 * q + 8 * fl) * grown);
+}
 
 /**
  * The flame sword's charge: heat climbs the blade from the tip to the hilt and brightens as it climbs (orange, then
@@ -761,6 +810,7 @@ const lights: Record<number, Color> = {
   [EL.lightning]: new Color(0xc7a8ff),
   [EL.cold]: new Color(0x8fd4ff),
   [EL.ice]: new Color(0xbff4ff),
+  [EL.sigil]: new Color(0xffd98a),
 };
 function light(f: Frame, p: number, c: Point, k: number) {
   if (lights[p]) f.lights?.add(...c, lights[p], k, 3);
@@ -1232,6 +1282,13 @@ function otherSwing(b: WeaponSurface, r: Trace, k: number, t: number, point: Pro
     fade = r.spin ? Math.min(1, ((1 - k) * r.life) / SWEEP_TAIL) : 1 - k,
     loop = move === 'sweep';
   if (el === EL.fire) flames(b, p, arc, t, fade, loop, 0.68);
+  if (el === EL.sigil)
+    // the edge's path left in the air: bright where the blade is, thinning back along the swing
+    for (const [deep, heat, alpha] of [[1.4, 0.5, 0.95], [0.32, 0.95, 1]] as const)
+      b.patch(p, loop ? 64 : 26, 6, (u, v) => {
+        const body = loop ? 0.25 + 0.75 * u : Math.sin(Math.PI * Math.min(1, 0.08 + 0.92 * u)) ** 0.7;
+        return [arc(u, 0.62 * deep * body * v, 1 + 0.12 * Math.sin(Math.PI * v)), heat * (1 - 0.55 * v), alpha * fade * (1 - v) ** 0.8 * (0.25 + 0.75 * u)];
+      });
   if (el === EL.earth) {
     const n = loop ? 72 : 25;
     for (let j = 0; j < n; j++) {

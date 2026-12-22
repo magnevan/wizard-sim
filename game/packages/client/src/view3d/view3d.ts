@@ -508,9 +508,13 @@ export class View3D implements GameView {
     prof.begin('ground bake'); prof.gpuBegin('ground bake'); this.bakeGround(); prof.gpuEnd(); prof.end();
     loadTiming.add('ground', performance.now() - grounding);
     // (after everything this frame built, the battery and the wardrobe included, and before the warm-up in render())
-    if (this.spells.stage.holding) { this.ground.seeLights(this.scene); if (this.scene.fog) sweepHaze(this.scene, this.kit.root); }
-    // the loading screen is about to go: the wardrobe (bodies.ts) leaves before the first frame anyone sees
-    if (!this.busy) this.bodies.showWardrobe(false);
+    if (this.spells.stage.holding) {
+      this.ground.seeLights(this.scene);
+      if (this.scene.fog) sweepHaze(this.scene, this.kit.root);
+      this.fader.warm(this.kit.root);
+    }
+    // the loading screen is about to go: the wardrobe (bodies.ts) and the fader's stand-ins leave before the first frame anyone sees
+    if (!this.busy) { this.bodies.showWardrobe(false); this.fader.unwarm(); }
     prof.begin('render'); this.render(); prof.end();
     prof.begin('hud'); this.hud.draw(this.spells.statusView(w, w.clock[0] / 60), alpha, now, this.camera, (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y)); prof.end();
     this.ready = true;

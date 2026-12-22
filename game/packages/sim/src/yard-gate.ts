@@ -96,7 +96,7 @@ function toSteps(w: World): void {
 }
 
 /** The starts past the yard. */
-const past = (c: Checkpoint): boolean => c.id.startsWith('infirmary') || c.id.startsWith('battery');
+const past = (c: Checkpoint): boolean => /^(infirmary|ambush|battery)/.test(c.id);
 
 /** A world with the drill among its places, round the `drum` marker. Outside the yard the world's own rules hold. */
 export function withDrill(m: Mode): Mode {

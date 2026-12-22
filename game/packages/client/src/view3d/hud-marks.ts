@@ -1,14 +1,14 @@
 /**
  * The HUD's marks attached to the world in the 3D view, drawn in HUD px (whole art pixels) at
  * where each body's point projects: the health bar over a hurt body, with the burn it will still take and its chill
- * strip, the damage and heal numbers that rise off a body, and Survive's rally ring
+ * strip, a "?" over an enemy steam has hidden everyone from, the damage and heal numbers that rise off a body, and Survive's rally ring
  * round a downed wizard with its progress and RALLY over them. The ring lies on the ground,
  * as an ellipse fitted to the projected circle; it isn't hidden by what stands in front of it.
  * `w` is the world as the view draws it (spells3d.ts statusView): a beam's target shows its burn and chill bars only once
  * the beam's line arrives, as on the body.
  * why: code/2026-12-14-beam-status-wait
  */
-import { ARCH, KIND, MAX_BODIES, MAX_SEATS, ORDER, ORDER_NAME, PERKS, STATUS, T, type World } from '@wizard-sim/sim';
+import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, ORDER, ORDER_NAME, PERKS, STATUS, T, lostInSteam, rallyOf, steamAbout, workAdd, type World } from '@wizard-sim/sim';
 import { optOn } from '../dev-options';
 import * as X from '../art/px';
 import { clamp, easeOut, rand } from '../art/util';
@@ -36,6 +36,12 @@ export function bodyHeight(w: World, i: number): number {
 interface Pop { who: number; x: number; y: number; n: number; heal: boolean; text?: string; t0: number; seed: number; hx: number; hy: number; placed: boolean }
 const POP_LIFE = 0.9;
 
+/** Does body i show a health bar: hurt, burning or chilled? */
+const barred = (w: World, i: number): boolean => {
+  const b = w.bodies;
+  return b.hp[i] < b.maxHp[i] || b.chill[i] > 0.02 || (b.burn[i] > 0 && b.burnPool[i] > 0);
+};
+
 export class HudMarks {
   private pops: Pop[] = [];
 
@@ -53,8 +59,9 @@ export class HudMarks {
   reset(): void { this.pops.length = 0; }
 
   draw(c: X.Ctx, w: World, v: MarkView, t: number, ct: number): void {
-    if (w.run) this.rallies(c, w, v, ct);
+    if (rallyOf(w)) this.rallies(c, w, v, ct);
     this.bars(c, w, v);
+    this.lost(c, w, v, ct);
     this.drawPops(c, w, v, t);
     if (optOn('orders')) this.orders(c, w, v);
   }
@@ -78,8 +85,8 @@ export class HudMarks {
     const b = w.bodies;
     for (let i = 0; i < MAX_BODIES; i++) {
       if (!b.kind[i] || b.downed[i]) continue;
+      if (!barred(w, i)) continue;
       const chill = b.chill[i], burning = b.burn[i] > 0 ? b.burnPool[i] : 0;
-      if (b.hp[i] >= b.maxHp[i] && chill <= 0.02 && burning <= 0) continue;
       const [sx, sy] = v.at(i), p = v.toHud(sx, sy, bodyHeight(w, i));
       if (Number.isNaN(p.x)) continue;
       const f = Math.max(0, b.hp[i] / b.maxHp[i]), wd = b.arch[i] === ARCH.brute && b.kind[i] === KIND.enemy ? 18 : 12, cold = chill > 0.02;
@@ -92,6 +99,22 @@ export class HudMarks {
       // the frost pool, a 1 px strip that brightens once there's enough for Water to freeze
       if (cold) { X.rect(c, x, y + 2, wd, 1, '#1c2c44'); X.rect(c, x, y + 2, Math.max(1, Math.round(wd * chill)), 1, chill >= STATUS.freezeMin ? X.FROST[1] : X.FROST[3]); }
     }
+  }
+
+  /** Steam hides you (sim veil.ts): a "?" bobs over each enemy that has lost its target to it, so the team sees the cover working. */
+  private lost(c: X.Ctx, w: World, v: MarkView, ct: number): void {
+    if (!steamAbout(w)) return;
+    let asked = 0;
+    for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
+      if (w.bodies.kind[i] !== KIND.enemy) continue;
+      asked++;
+      if (!lostInSteam(w, i)) continue;
+      const [sx, sy] = v.at(i), p = v.toHud(sx, sy, bodyHeight(w, i));
+      if (Number.isNaN(p.x)) continue;
+      // close over the head, or over the health bar when it shows one; each at its own moment of the bob
+      X.text(c, '?', Math.round(p.x) - 3, Math.round(p.y - (barred(w, i) ? 20 : 14) + Math.sin(ct * 4 + i * 1.7)), '#fff6e4', '#2a2433', 2);
+    }
+    workAdd('lost marks', asked * MAX_SEATS * (MAX_ZONES + MAX_WALLS));   // the slots hiddenFrom may look through
   }
 
   /** Small damage and heal numbers: rise a few pixels over the head and fade (dithered), following the body while it lives. */
@@ -112,11 +135,11 @@ export class HudMarks {
   }
 
   /**
-   * Survive's Rally: a downed wizard lies in a faint dashed green ring the size of the rally range; while someone rallies
+   * Rally (Survive, the battery's fight): a downed wizard lies in a faint dashed green ring the size of the rally range; while someone rallies
    * them a ring outside the body fills clockwise in the rescuer's colour, and RALLY floats over them.
    */
   private rallies(c: X.Ctx, w: World, v: MarkView, ct: number): void {
-    const r = w.run!, b = w.bodies, TAU = Math.PI * 2;
+    const r = rallyOf(w)!, b = w.bodies, TAU = Math.PI * 2;
     for (let d = 0; d < MAX_SEATS; d++) {
       if (b.kind[d] !== KIND.wizard || !b.downed[d]) continue;
       const [sx, sy] = v.at(d), o = v.toHud(sx, sy, 0);

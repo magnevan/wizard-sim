@@ -402,7 +402,7 @@ export class Spells3D {
     this.fogs.group.visible = this.real('cold');
     prof.begin('fogs'); if (this.fogs.group.visible) this.fogs.update(w, t, (x, z) => this.simHeight(x, z), this.lights); prof.end();
     this.steamClouds.group.visible = this.real('steam');
-    prof.begin('steam clouds'); if (this.steamClouds.group.visible) this.steamClouds.update(w, t, (x, z) => this.simHeight(x, z), this.lights); prof.end();
+    prof.begin('steam clouds'); if (this.steamClouds.group.visible) this.steamClouds.update(w, t, (x, z) => this.simHeight(x, z), this.lights, bodyAt); prof.end();
     this.sigils.group.visible = this.real('arcane');
     prof.begin('sigils'); if (this.sigils.group.visible) this.sigils.update(w, t, (x, z) => this.simHeight(x, z), this.lights); prof.end();
     prof.begin('fields');

@@ -30,6 +30,8 @@ export { GUARD_EL, guardCoatLook, guardSize, twoHanded } from './guards';
 export { BIND, arcShape, bindingSlots, freeBindings, fullMask, poolCap, glyphRadiusOf, hasted, hasteOf, orbitAngle } from './structures';
 export { chargeCap, chargeOf } from './walls';
 export { step } from './step';
+export { lostInSteam } from './enemies';
+export { steamAbout, steamVeil } from './veil';
 export { TAP, blowSnap, bowDrawn, chargeStage, heavyCharge, strikeRecovery, strikeStartup, sweepFling, sweepSpin, sweepTurn } from './hands';
 export * from './replay';
 export { scriptedInput, scriptedReplay } from './script';
@@ -40,6 +42,7 @@ export { ROUTE, grantEverything, grantRoute } from './route';
 export {
   INF, INFIRMARY_CHECKPOINTS, atInfirmary, infirmaryScenePrefix, infirmaryWell, lineLit, vineGroups, vineLevels, vineSceneId, wellFree,
 } from './infirmary';
+export { wizardsUp } from './rally';
 export { survivePlan, SURVIVE_TIMES, grant, restartRun, raiseAltars, chooseElement, keyWave } from './survive';
 export { botInput, newBotMemory, type BotMemory } from './bot';
 export { tunables, findTunable, overrides, applyOverrides, resetTuning, tuningHash, type Tunable } from './tuning';

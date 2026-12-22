@@ -35,6 +35,22 @@
   "floor": {
    "source": "floor",
    "duration": 2.5
+  },
+  "idle": {
+   "source": "idle",
+   "duration": 5.0
+  },
+  "hop": {
+   "source": "hop",
+   "duration": 0.8333
+  },
+  "strike": {
+   "source": "strike",
+   "duration": 1.5
+  },
+  "fall": {
+   "source": "fall",
+   "duration": 2.5
   }
  },
  "attacks": [],
@@ -43,7 +59,17 @@
  "release": {},
  "soft": [],
  "height": 2.5146,
- "props": [],
+ "props": [
+  {
+   "node": "practice-sword carrier",
+   "name": "practice-sword",
+   "bone": "RightHand",
+   "drop": true
+  }
+ ],
+ "show": [
+  "none"
+ ],
  "tris": 5000,
  "bones": [
   "Hips",

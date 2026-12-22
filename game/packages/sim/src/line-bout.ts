@@ -258,7 +258,7 @@ function tickBram(w: World): void {
   if (p === BOUT_PHASE.swing) { if (!st[BS.throws] && st[BS.dur] - st[BS.t] <= T(BRAM_AT.hopAt)) act(BRAM.hop); return; }
   if (p === BOUT_PHASE.open) {
     if (st[BS.throws]) { if (st[BS.t] <= 1) act(BRAM.down); return; }
-    if (st[BS.t] >= T(BRAM_AT.strikeAt)) { if (d <= 2.4) act(BRAM.strike); else bramTo(w, [b.x[her], b.y[her]], BRAM_AT.walk); }
+    if (st[BS.t] >= T(BRAM_AT.strikeAt)) { if (d <= 2.4) act(BRAM.strike); else { st[BS.bram] = BRAM.walk; bramTo(w, [b.x[her], b.y[her]], BRAM_AT.walk); } }
     return;
   }
   st[BS.bram] = p !== BOUT_PHASE.raise && !bramTo(w, postAt(w), BRAM_AT.walk) ? BRAM.walk : BRAM.stand;

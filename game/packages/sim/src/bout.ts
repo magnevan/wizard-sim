@@ -318,6 +318,7 @@ export function markHops(w: World): void {
 /** The bout each tick, before the drum's. */
 export function tickBout(w: World): void {
   const bt = w.bout!, st = bt.state, b = w.bodies, her = st[BS.her], drum = w.drum!;
+  if (her < 0) return; // she has gone to the battery (battery-guard.ts)
   steady(w);
   const loose = drum.state[DS.phase];
   if (loose !== DRUM_PHASE.calm) {

@@ -8,7 +8,8 @@
  * All of it is read from w.bout, so a rollback needs nothing undone.
  */
 import * as THREE from 'three';
-import { ARCH, BOUT, BOUT_PHASE, BS, T, hopNow, type World } from '@wizard-sim/sim';
+import { ARCH, BOUT, BOUT_PHASE, BS, GATE_HOLD, GP, GS, T, comradeOf, comrades, hopNow, sergeantAtGate, type World } from '@wizard-sim/sim';
+import { SWORD, model } from '../art/model-pose';
 import type { BodyFx } from './fx/infusion';
 
 const REACH_COL = 0xff5a2a, OPEN_COL = 0xffd23a;
@@ -27,18 +28,46 @@ const SWAY = 0.3, BREATHE = 0.5;
 /** From `a` round to `b` and again, `t` s in: both ends are the same pose. */
 const round = (a: number, b: number, t: number): number => a + (t % (b - a));
 
-/** Her pose, as the body's own clip and its time (bodies.ts fx); null for anybody else. `alpha` is the way to the next step. */
+const play = (move: string, at: number, walk?: BodyFx['walk']): BodyFx => ({ lift: 0, lean: 0, away: [1, 0], flash: 0, move, t: at, walk });
+/** The maul up, `t` s in: she sways with it; and falling, `u` of the way. */
+const maulUp = (t: number): BodyFx => play('smash', t < SMASH.up ? t : round(SMASH.up, SMASH.fall, (t - SMASH.up) * SWAY), 'legs');
+const maulFalls = (u: number): BodyFx => play('smash', SMASH.fall + (SMASH.hit - SMASH.fall) * u ** 1.5);
+
+let gateAsked = false;
+/** Fetches the gate's people as the battery's well runs dry, some seconds before they run in: a start there has none of them loaded. */
+export function loadGate(w: World): void {
+  if (gateAsked || !w.battery || !(w.battery.wellT[1] > 0 || w.battery.guard[GS.came])) return;
+  gateAsked = true;
+  for (const slug of ['sergeant', 'guard', ...comrades(w).map((p) => p.model)]) model(slug);
+}
+
+/** The south gate's people at the battery (sim battery-guard.ts): her swing, and what the ones you saved have in hand; null for anybody else. */
+export function gateBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
+  if (!w.battery) return null;
+  const friend = comradeOf(w, i);
+  if (friend) return { lift: 0, lean: 0, away: [1, 0], flash: 0, props: friend.carries ? [SWORD, friend.carries] : [SWORD] };
+  if (sergeantAtGate(w) !== i) return null;
+  const g = w.battery.guard, t = (g[GS.t] + alpha) / 60;
+  if (w.bodies.down[i] > 0) return play('kneel', Math.min(KNEEL.end, T(GATE_HOLD.out) / 60 - (w.bodies.down[i] - alpha) / 60));
+  switch (g[GS.phase]) {
+    case GP.raise: return maulUp(t);
+    case GP.swing: return maulFalls(Math.min(1, t / GATE_HOLD.swing));
+    case GP.lean: return play('smash', Math.min(SMASH.end, SMASH.hit + t));
+    default: return play('idle', round(0, IDLE_S, w.clock[0] / 60), 'whole');
+  }
+}
+
+/** Her pose in the yard, as the body's own clip and its time (bodies.ts fx); null for anybody else. `alpha` is the way to the next step. */
 export function boutBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   const bt = w.bout;
   if (!bt || bt.state[BS.her] !== i || w.bodies.arch[i] !== ARCH.sergeant) return null;
   const st = bt.state, p = st[BS.phase], t = (st[BS.t] + alpha) / 60, dur = Math.max(1, st[BS.dur]) / 60, u = Math.min(1, t / dur);
-  const play = (move: string, at: number, walk?: BodyFx['walk']): BodyFx => ({ lift: 0, lean: 0, away: [1, 0], flash: 0, move, t: at, walk });
   // a Heavy rocks her: in the opening, and as she slides back from it (line-bout.ts)
   if (st[BS.rockT] > 0 && (p === BOUT_PHASE.open || p === BOUT_PHASE.thrown)) return play('rock', ROCK_S * (1 - (st[BS.rockT] - alpha) / T(BOUT.rock)));
   switch (p) {
     case BOUT_PHASE.raise: case BOUT_PHASE.lift:
-      return play('smash', t < SMASH.up ? t : round(SMASH.up, SMASH.fall, (t - SMASH.up) * SWAY), 'legs');
-    case BOUT_PHASE.swing: return play('smash', SMASH.fall + (SMASH.hit - SMASH.fall) * u ** 1.5);
+      return maulUp(t);
+    case BOUT_PHASE.swing: return maulFalls(u);
     case BOUT_PHASE.open: {
       const lean = SMASH.hit + t;
       return play('smash', lean < SMASH.lean ? lean : round(SMASH.lean, SMASH.end, (lean - SMASH.lean) * BREATHE));
@@ -93,8 +122,8 @@ export class BoutView {
   sync(w: World, alpha: number, ground: (x: number, y: number) => THREE.Vector3): void {
     if (!this.group.parent) this.parent.add(this.group);
     const bt = w.bout;
-    this.group.visible = !!bt;
-    if (!bt) return;
+    this.group.visible = !!bt && bt.state[BS.her] >= 0; // gone to the battery, she leaves no marks here
+    if (!bt || !this.group.visible) return;
     const st = bt.state, p = st[BS.phase], i = st[BS.her], b = w.bodies;
     const x = b.x[i], y = b.y[i], face = b.face[i] * Math.PI * 2;
     const u = st[BS.dur] ? Math.min(1, (st[BS.t] + alpha) / st[BS.dur]) : 0;

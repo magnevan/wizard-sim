@@ -61,8 +61,8 @@ export const ARCHETYPES: readonly Archetype[] = [
   // The practice drum's (drum.ts): its own brass body, solid and never hurt, and the straw goblins hanging from its arms.
   { id: 'drum', name: 'Practice drum', question: 'Can you crack it?', radius: 1, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true },
   { id: 'hung', name: 'Hung straw', question: 'Both at once?', radius: 0.3, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, hung: true },
-  // The sergeant (bout.ts moves and swings her herself; nothing moves or hurts her).
-  { id: 'sergeant', name: 'Sergeant', question: 'Can you hop, then hit hard?', radius: 0.7, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true },
+  // The sergeant (bout.ts in the yard and battery-guard.ts at the battery move and swing her themselves).
+  { id: 'sergeant', name: 'Sergeant', question: 'Can you hop, then hit hard?', radius: 0.7, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, sight: 0.01 },
   // A heap of trunks on the ward line (flame.ts): only Fire touches it, and goblins stand in it to stamp it out.
   { id: 'heap', name: 'Heap', question: 'Can you keep it burning?', radius: 1, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, hung: true, onlyFire: true },
   // The road to the infirmary (road.ts): straw goblins spilled off a cart, and knots of the thorn vines across the road.

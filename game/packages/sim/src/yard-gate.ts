@@ -9,6 +9,7 @@
  * One beat at a time: the infirmary's well stays shut while a drill someone has entered runs; a wizard there ends an
  * empty, idle or never-entered yard, and leaves a running bout 30 s and the whole drill GATE_YARD.wait. why: code/2026-12-22-drill-in-the-one-world
  */
+import { sergeantCame } from './battery-guard';
 import { BOUT, BS, boutCounts, boutPresence, boutPress, boutStruck, keepHer, layBout, newBout, onFloor, quietBout, tickBout } from './bout';
 import { T } from './config';
 import { DRUM, DRUM_PHASE, DS, drumAt, drumOver, drumSlack, drumStruck, endDrum, idleDrum, layDrum, newDrum, tickDrum } from './drum';
@@ -53,7 +54,8 @@ export const wellHeld = (w: World): boolean => !!w.drum && !!w.drum.state[DS.ent
 
 function lay(w: World): void {
   if (w.drum!.state[DS.laid]) return;
-  layDrum(w); layBout(w);
+  layDrum(w);
+  if (sergeantCame(w)) w.bout!.state[BS.her] = -1; else layBout(w);
   w.drum!.state[DS.laid] = 1;
 }
 

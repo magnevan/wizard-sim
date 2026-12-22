@@ -376,7 +376,7 @@ export class Spells3D {
   frame(w: World, t: number, o: SpellFrame = {}): void {
     // once the loading screen's shaders are compiled and settled, the rehearsal's world is drawn in place of the game's
     if (!this.rehearsed && this.stage.hold && !this.stage.busy && this.grid) { this.rehearsed = true; this.rehearsal = new Rehearsal(); this.rehearsalFrames = 0; }
-    if (this.rehearsal) loadTiming.count(this.rehearsal.at, this.rehearsal.ticks, 'ticks', this.rehearsal.casting);
+    if (this.rehearsal && loadTiming.open?.now.stage === 'rehearsal') loadTiming.count(this.rehearsal.at, this.rehearsal.ticks, 'ticks', this.rehearsal.casting);
     if (this.rehearsal?.advance((x) => this.shownStep(x))) { w = this.rehearsal.world; t = w.clock[0] / 60; o = { cam: o.cam }; }
     else if (this.rehearsal) {
       loadTiming.note('rehearsal', `${this.rehearsal.ticks} ticks, ${this.rehearsalFrames} frames`);
@@ -489,6 +489,8 @@ export class Spells3D {
    * screen covers: only the effects, but with the world (and its shadows) when a lit mesh shows that it hasn't drawn yet.
    */
   private renderRehearsal(renderer: THREE.WebGLRenderer, world: THREE.Scene, cam: THREE.PerspectiveCamera): void {
+    // (a room switch in the middle of it: the new scene is up and the rehearsal goes on)
+    if (!this.stage.busy && loadTiming.open && loadTiming.open.now.stage !== 'rehearsal') loadTiming.enter('rehearsal');
     const t0 = performance.now();
     for (let k = 0; ; k++) {
       this.syncCam(cam);

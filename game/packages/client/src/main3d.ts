@@ -107,7 +107,7 @@ async function boot(): Promise<void> {
   const roomReady = loadRoom(room);
   await view.load(sceneOf(room) ?? 'court');
   await roomReady;
-  loadTiming.detail('the game\'s rules, sound and panels');
+  loadTiming.enter('start');
   if (loading) await painted();
   // the first frame starts the shaders compiling; the loop hides the screen once view.busy clears
   fadeOpt(); onOption('fade', fadeOpt);
@@ -482,6 +482,7 @@ async function boot(): Promise<void> {
   });
   // headless shots run on timers (no animation frames in a hidden headless page)
   const schedule = headless || optOn('timerloop') ? (f: () => void) => setTimeout(f, 1000 / 60) : (f: () => void) => requestAnimationFrame(f);
+  if (loading) { loadTiming.enter('shaders', 'handing them to the graphics driver'); await painted(); }
   schedule(frame);
   const pump = () => {
     const now = performance.now();

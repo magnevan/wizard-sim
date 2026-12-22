@@ -60,6 +60,17 @@ describe('load timing', () => {
     expect(timing.finish()).toMatchObject({ files: 2, cached: 1, bytes: 2000, hidden: 500 });
   });
 
+  it('drops what a load overtaken by another still reports', () => {
+    const timing = new LoadTiming(() => 0);
+    timing.begin('court');
+    const old = timing.mine();
+    old.enter('build');
+    timing.begin('practice');
+    old.enter('ground', 'court'); old.count(1, 2, 'pieces');
+    timing.mine().detail('its own');
+    expect(timing.open!.now).toMatchObject({ stage: 'fetch', text: 'its own', total: 0 });
+  });
+
   it('drops reports with no load open', () => {
     const timing = new LoadTiming(() => 0);
     timing.enter('shaders'); timing.count(1, 2, 'x'); timing.note('js', 'x'); timing.freeze(0, 900); timing.file(0, 1);

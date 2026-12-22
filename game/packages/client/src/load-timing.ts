@@ -7,8 +7,8 @@
  * With no load open, reports are dropped (labs, a change of mood). why: code/2026-12-20-load-timing, code/2026-12-22-loading-detail
  */
 
-/** The stages, in the order they run. `js` and `setup` are boot only, `rehearsal` once a page. */
-export const STAGES = ['js', 'setup', 'fetch', 'build', 'batch', 'bake', 'shaders', 'ground', 'settle', 'rehearsal'] as const;
+/** The stages, in the order they run. `js`, `setup` and `start` are boot only, `rehearsal` once a page. */
+export const STAGES = ['js', 'setup', 'fetch', 'build', 'batch', 'bake', 'start', 'shaders', 'ground', 'settle', 'rehearsal'] as const;
 export type Stage = (typeof STAGES)[number];
 
 /** What each stage covers, in words. */
@@ -19,6 +19,7 @@ export const STAGE_TEXT: Record<Stage, string> = {
   build: 'Building the map',
   batch: 'Grouping the map\'s pieces',
   bake: 'Light and shade',
+  start: 'Rules, sound and panels',
   shaders: 'Compiling shaders',
   ground: 'Painting the ground',
   settle: 'First frames',
@@ -121,6 +122,16 @@ export class LoadTiming {
 
   /** More about a stage, for its row. */
   note(stage: Stage, text: string): void { if (this.open) this.open.notes[stage] = text; }
+
+  /**
+   * The same reports, dropped once another load has opened: for work that can outlive the load that asked for it (a room
+   * switch while a room still loads).
+   */
+  mine(): Pick<LoadTiming, 'enter' | 'detail' | 'count' | 'note'> {
+    const o = this.open;
+    const own = <A extends unknown[]>(f: (...a: A) => void) => (...a: A): void => { if (this.open === o) f.apply(this, a); };
+    return { enter: own(this.enter), detail: own(this.detail), count: own(this.count), note: own(this.note) };
+  }
 
   /** The page was frozen for `took` ms from `start` (performance.now): put down to what was named the longest meanwhile. */
   freeze(start: number, took: number): void {

@@ -286,6 +286,7 @@ export class View3D implements GameView {
     const enabled = this.fader.enabled;
     this.loading = scene;
     loadTiming.begin(scene);
+    const told = loadTiming.mine();
     // before each long step: behind the loading screen a frame drawn, so the step's name is up while it holds the page
     const pause = () => (this.spells.stage.hold ? painted() : nextTask());
     // the old scene's fader lets go now: the kit's occluder list is refilled mid-load, and a cut made then would be
@@ -294,10 +295,10 @@ export class View3D implements GameView {
     (this as { fader: Fader }).fader = new Fader([]);
     try {
       await Promise.all([this.kit.load(scene, this.opts.art !== false), this.spellsLoaded ??= this.spells.load(), this.bodies.loadWardrobe()]);
-      loadTiming.enter('bake', 'the mood, the lamps and their shade');
+      told.enter('bake', 'the mood, the lamps and their shade');
       await pause();
       this.setMood();
-      loadTiming.detail('what fades when it hides a wizard');
+      told.detail('what fades when it hides a wizard');
       await pause();
       this.fader.dispose();
       (this as { fader: Fader }).fader = new Fader(this.kit.occluders);
@@ -306,7 +307,7 @@ export class View3D implements GameView {
       this.bodies.showWardrobe(true);
       this.spells.stage.rewarm();
       this.groundDue = this.spells.stage.hold;
-      loadTiming.enter('shaders', 'handing them to the graphics driver');
+      told.enter('shaders', 'handing them to the graphics driver');
       await pause();
     } finally { if (this.loading === scene) this.loading = ''; }
   }

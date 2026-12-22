@@ -8,7 +8,7 @@
 performance.setResourceTimingBufferSize(3000);
 if (location.search === '' && location.hash === '') void import('./landing');
 else {
-  // the loading screen is up while the game's code comes down (not on a shot's or the bench's page, which have none)
-  if (!/[?&](shot|bench)=/.test(location.search)) void import('./loading-screen').then((m) => m.openAtBoot());
+  // the loading screen is up while the game's code comes down (not on a shot's, the bench's or the self-test's page, which have none)
+  if (!/[?&](shot|bench|selftest)=/.test(location.search)) void import('./loading-screen').then((m) => m.openAtBoot());
   void import('./main3d');
 }

@@ -15,9 +15,9 @@ const SHOW_AFTER = 150;
 /** The fade out (ms). */
 const FADE = 280;
 /** Each stage's share of the bar: roughly its share of a load with Chrome's shader cache warm. */
-const SHARE: Record<Stage, number> = { js: 5, setup: 4, fetch: 10, build: 20, batch: 6, bake: 3, shaders: 32, ground: 4, settle: 6, rehearsal: 10 };
-/** The stages only the page's first load has. */
-const BOOT_ONLY: readonly Stage[] = ['js', 'setup', 'rehearsal'];
+const SHARE: Record<Stage, number> = { js: 5, setup: 4, fetch: 10, build: 20, batch: 6, bake: 3, start: 1, shaders: 32, ground: 4, settle: 6, rehearsal: 10 };
+/** The stages only the page's first load has (or a room switch during it, for the ones still to come). */
+const BOOT_ONLY: readonly Stage[] = ['js', 'setup', 'start', 'rehearsal'];
 
 const CSS = `
 .ld { position: fixed; inset: 0; z-index: 40; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
@@ -142,8 +142,10 @@ export class LoadingScreen {
   private draw(): void {
     const o = loadTiming.open;
     if (!o) return;
+    const { now } = o;
     if (this.rowsFor !== o.at) this.build(o.at, o.boot);
-    const { now } = o, k = STAGES.indexOf(now.stage);
+    if (!this.rows.has(now.stage)) this.makeRows(o.boot, now.stage);
+    const k = STAGES.indexOf(now.stage);
     let sum = 0, before = 0;
     for (const [s, row] of this.rows) {
       const i = STAGES.indexOf(s), state = i < k ? 'done' : i === k ? 'now' : '';
@@ -174,16 +176,21 @@ export class LoadingScreen {
     this.fill.style.transform = 'scaleX(0)';
     this.copy.textContent = 'Copy details';
     this.totalEl.replaceChildren(clock(performance.now() - at));
+    this.foot.replaceChildren(...[0, 1, 2].map(() => document.createElement('div')));
+    this.makeRows(boot);
+  }
+
+  /** The rows: the stages this load has, and `also`. */
+  private makeRows(boot: boolean, also?: Stage): void {
     this.rows.clear();
     for (const s of STAGES) {
-      if (!boot && BOOT_ONLY.includes(s)) continue;
+      if (!boot && s !== also && BOOT_ONLY.includes(s)) continue;
       const el = document.createElement('div'), mark = document.createElement('span'), name = document.createElement('b'), time = document.createElement('span'), on = document.createElement('i');
       name.textContent = STAGE_TEXT[s];
       el.append(mark, name, time, on);
       this.rows.set(s, { el, mark, time, on });
     }
     this.list.replaceChildren(...[...this.rows.values()].map((r) => r.el));
-    this.foot.replaceChildren(...[0, 1, 2].map(() => document.createElement('div')));
   }
 }
 

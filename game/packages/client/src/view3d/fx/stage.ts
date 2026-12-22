@@ -179,10 +179,10 @@ let skipped = 0;
  * the middle of a walk. The rest go on compiling side by side meanwhile, and the page answers between them.
  * why: code/2026-12-22-ground-programs
  */
-async function finish(): Promise<void> {
+async function finish(told: Told): Promise<void> {
   let k = 0;
   for (const [p, name] of leftover) {
-    loadTiming.count(k++, leftover.size, 'slow shaders', `waiting for ${name}; the page may stop until it is done`);
+    told.count(k++, leftover.size, 'slow shaders', `waiting for ${name}; the page may stop until it is done`);
     if (p.isReady()) continue;
     await painted();   // (its name is on the loading screen before the wait, which may hold the page for seconds)
     try { p.getUniforms(); } catch { /* a program that fails says so at its first draw */ }
@@ -213,6 +213,8 @@ function shownFor(ms: number): Promise<void> {
 
 /** A warm-up's materials, over all its scenes: how many there are and how many can draw. */
 interface Tally { done: number; total: number }
+/** Where a warm-up reports: the load that started it. */
+type Told = ReturnType<typeof loadTiming.mine>;
 
 /**
  * Compile a scene's shaders and resolve when every program reports ready, when none has for WARM_STALL_MS, or at
@@ -222,7 +224,7 @@ interface Tally { done: number; total: number }
  * and the rehearsal do it in about a second; left to report, they took 80 s), so waiting on them is waste.
  * why: code/2026-12-16-frame-cost-by-map-size, code/2026-12-20-warm-stall
  */
-function compiled(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera, tally: Tally): Promise<void> {
+function compiled(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera, tally: Tally, told: Told): Promise<void> {
   const waiting = renderer.compile(scene, cam) as unknown as Set<THREE.Material>;
   const programOf = (m: THREE.Material) => (renderer.properties.get(m) as { currentProgram?: Prog }).currentProgram;
   // timed in shown time only: a warm-up timed in a hidden tab moved on with most programs unready, and coming back
@@ -238,7 +240,7 @@ function compiled(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.
         if (!p || p.isReady()) waiting.delete(m);
       }
       const now = clock();
-      if (waiting.size < left) { tally.done += left - waiting.size; left = waiting.size; progress = now; loadTiming.count(tally.done, tally.total, 'materials\' shaders ready'); }
+      if (waiting.size < left) { tally.done += left - waiting.size; left = waiting.size; progress = now; told.count(tally.done, tally.total, 'materials\' shaders ready'); }
       if (waiting.size && (now - t0 > WARM_CAP_MS || now - progress > WARM_STALL_MS)) {
         for (const m of waiting) leftover.set(programOf(m)!, m.name || m.type);
         skipped = leftover.size;
@@ -309,10 +311,10 @@ export class FxStage {
    * Compile shaders now, with the effects' own target bound so the programs match the ones drawn later: the world's
    * (`world`, as drawn), and every effect's, hidden ones too, instead of each one the first time it shows.
    */
-  private warm(renderer: THREE.WebGLRenderer, camera: THREE.Camera, world?: THREE.Scene, worldCam?: THREE.Camera): Promise<void> {
+  private warm(renderer: THREE.WebGLRenderer, camera: THREE.Camera, world?: THREE.Scene, worldCam?: THREE.Camera, told = loadTiming.mine()): Promise<void> {
     const jobs: Promise<unknown>[] = [], tally: Tally = { done: 0, total: 0 };
     const compile = (scene: THREE.Scene, cam: THREE.Camera) => {
-      try { jobs.push(compiled(renderer, scene, cam, tally)); } catch { /* a failed warm-up only costs the hitch */ }
+      try { jobs.push(compiled(renderer, scene, cam, tally, told)); } catch { /* a failed warm-up only costs the hitch */ }
     };
     if (world && worldCam) compile(world, worldCam);
     for (const scene of [this.scene, this.distort]) {
@@ -357,10 +359,11 @@ export class FxStage {
       renderer.setRenderTarget(this.rt);
       skipped = 0; leftover.clear();
       loadTiming.enter('shaders', 'the graphics driver is compiling');
-      const job = this.warm(renderer, fxCamera, world, camera).then(finish).then(async () => {
+      const told = loadTiming.mine();
+      const job = this.warm(renderer, fxCamera, world, camera, told).then(() => finish(told)).then(async () => {
         if (this.warming !== job) return;
-        loadTiming.note('shaders', `${renderer.info.programs?.length ?? 0} programs, ${skipped} waited for one by one`);
-        loadTiming.enter('ground', 'the ground in view');
+        told.note('shaders', `${renderer.info.programs?.length ?? 0} programs, ${skipped} waited for one by one`);
+        told.enter('ground', 'the ground in view');
         await painted();
       }).finally(() => {
         if (this.warming !== job) return;

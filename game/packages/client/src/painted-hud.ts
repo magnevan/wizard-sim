@@ -7,7 +7,7 @@
  * comparisons and no layout.
  * why: code/2026-12-21-painted-hud-dom
  */
-import { BIND, CASTING, N_EL, STRUCT, T, bindMax, bindingSlots, concMax, elementId, freeBindings, type World } from '@wizard-sim/sim';
+import { BIND, CASTING, KIND, MAX_SEATS, N_EL, STRUCT, T, bindMax, bindingSlots, concMax, drillBody, elementId, freeBindings, type World } from '@wizard-sim/sim';
 import type { Element } from '@wizard-sim/rules';
 import * as X from './art/px';
 import { BarDelta } from './bar-delta';
@@ -27,6 +27,12 @@ const CAP_W = 76, CAP_H = 72, GAP = 6, STAG = Math.round(CAP_W / 3);
 const SHARE_H = 0.25, SHARE_W = 0.94, MIN_SCALE = 0.5;
 /** Where the one-time rebind tip is remembered, and how long it shows (seconds of game time). */
 const TIP_KEY = 'wizard-sim.tip-rebind', TIP_SECONDS = 9;
+/** A click that opens the rebind screen: let go within this (ms) and this near (CSS px) of where it went down. */
+const CLICK_MS = 300, CLICK_PX = 8;
+/** An enemy this near your wizard (u) is engaged: no click opens anything. */
+const ENGAGED = 24;
+/** s your wizard has to have stood still. */
+const STILL = 0.2;
 const ELEMENT_BY_ID = (id: number): Element => ELS[id - 1];
 const ELS: Element[] = ['water', 'life', 'shield', 'cold', 'lightning', 'arcane', 'sigil', 'fire', 'earth', 'ice', 'steam'];
 /** What each kind of Binding holds, as its icon. */
@@ -114,6 +120,12 @@ export class PaintedHud {
   private readonly hint = mk('div', 'hint', 'Click to rearrange runes');
   private readonly toast = mk('div', 'toast', 'Tip: click the rune keyboard to rearrange your runes');
   private hintOn = false; private toastUntil = 0; private mode: PaintInfo['mode'] = 'none';
+  /** The world and seat last shown, for what a click may do and which runes are yours. */
+  private world: World | null = null;
+  private seat = 0;
+  private at = { x: 0, y: 0, t: 0 };
+  private readonly lacks = new Set<Element>();
+  private press: { x: number; y: number; ms: number } | null = null;
 
   /** `host`: the element the 3D view lives in (it must be positioned). */
   constructor(host: HTMLElement) {
@@ -163,29 +175,49 @@ export class PaintedHud {
     place(this.hint, MAIN.x + 150, MAIN.y - 24); place(this.toast, MAIN.x + 90, -34);
     host.append(r);
     addEventListener('pointermove', (e) => this.hover(e), { passive: true });
-    // capture on the window, so a click that opens the screen never reaches the game's input
-    addEventListener('pointerdown', (e) => this.click(e), true);
+    // the press goes on to the game (it walks): only its quick release opens the screen
+    addEventListener('pointerdown', (e) => this.down(e), true);
+    addEventListener('pointerup', (e) => this.up(e), true);
     addEventListener('contextmenu', (e) => { if (this.overKeys(e)) e.preventDefault(); }, true);
   }
 
-  /** Whether the pointer is over the rune keyboard and nothing is being cast, queued or held: the only time a click rearranges runes. */
+  /** Whether the pointer is over the rune keyboard. */
   private overKeys(e: MouseEvent): boolean {
-    if (!this.shown || this.mode !== 'none' || !this.onRebind || this.blocked?.()) return false;
+    if (!this.shown || !this.onRebind || this.blocked?.()) return false;
     const { x, y, w } = this.box, k = w / ROOT_W, px = (e.clientX - x) / k, py = (e.clientY - y) / k;
     return px >= MAIN.x + 24 && px <= MAIN.x + MAIN.w - 24 && py >= MAIN.y + 21 && py <= MAIN.y + 21 + 2 * CAP_H + GAP;
   }
 
+  /** Whether a click may rearrange runes now: nothing cast or queued, your wizard standing still, no enemy engaged. */
+  private quiet(): boolean {
+    const w = this.world;
+    if (!w || this.mode !== 'none' || this.lastT - this.at.t < STILL) return false;
+    const b = w.bodies, x = b.x[this.seat], y = b.y[this.seat];
+    for (let i = MAX_SEATS; i < b.kind.length; i++) {
+      if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && !drillBody(b.arch[i]) && Math.hypot(b.x[i] - x, b.y[i] - y) < ENGAGED) return false;
+    }
+    return true;
+  }
+
   private hover(e: PointerEvent): void {
-    const on = e.buttons === 0 && this.overKeys(e);
+    const on = e.buttons === 0 && this.overKeys(e) && this.quiet();
     if (on !== this.hintOn) { this.hintOn = on; this.hint.classList.toggle('on', on); }
   }
 
-  private click(e: PointerEvent): void {
-    if ((e.button !== 0 && e.button !== 2) || e.buttons !== 1 << e.button || !this.overKeys(e)) return;
-    e.stopImmediatePropagation(); e.preventDefault();
-    this.hintOn = false; this.hint.classList.remove('on');
-    this.onRebind?.();
+  private down(e: PointerEvent): void {
+    this.press = e.button === 0 && e.buttons === 1 && !e.shiftKey && this.overKeys(e) && this.quiet() ? { x: e.clientX, y: e.clientY, ms: e.timeStamp } : null;
   }
+
+  private up(e: PointerEvent): void {
+    const p = this.press;
+    this.press = null;
+    if (!p || e.button !== 0 || e.timeStamp - p.ms > CLICK_MS || Math.hypot(e.clientX - p.x, e.clientY - p.y) > CLICK_PX || !this.overKeys(e)) return;
+    this.hintOn = false; this.hint.classList.remove('on');
+    this.onRebind!();
+  }
+
+  /** Whether your wizard had this rune when last shown (true before any has been). */
+  has(element: Element): boolean { return !this.lacks.has(element); }
 
   /** Shows the one-time tip about rearranging runes (the first session; remembered in this browser). */
   private tip(t: number): void {
@@ -227,6 +259,8 @@ export class PaintedHud {
     if (info.show !== this.shown) { this.shown = info.show; this.root.style.display = info.show ? '' : 'none'; }
     if (!info.show) { if (this.lastT >= 0) { this.lastT = -1; this.health.reset(); this.conc.reset(); } return; }
     const s = w.seats, b = w.bodies;
+    this.world = w; this.seat = i;
+    if (Math.hypot(b.x[i] - this.at.x, b.y[i] - this.at.y) > 0.01 || t < this.at.t) this.at = { x: b.x[i], y: b.y[i], t };
     // left
     const hp = b.hp[i], mhp = b.maxHp[i], hq = `${Math.ceil(hp)}/${Math.round(mhp)}`;
     const dt = this.lastT < 0 ? 0 : t - this.lastT;
@@ -262,6 +296,7 @@ export class PaintedHud {
         if (fresh >= 0 && fresh < 1.2) cls += ' fresh';
       }
       cap.state(cls.trim());
+      if (locked) this.lacks.add(element); else this.lacks.delete(element);
       if (locked) continue;
       runes++;
       if (element === 'shield') { cap.noPool(); cap.setFree(''); }

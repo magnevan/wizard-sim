@@ -80,8 +80,8 @@ FOLK.opening = FOLK.infirmary.map((p) => ({ ...p, at: `infirmary.${p.at}` }));
 FOLK.opening.push(
   { slug: 'sling-soldier', at: 'guards-bench-3', who: 'slingSoldier', move: 'sit', up: 0.1,
     loose: { move: 'tense', up: 0, leap: true }, over: { move: 'tense', up: 0, turn: -0.7 } },
-  { slug: 'young-soldier', at: 'guards-rack-1', move: 'practise', along: 2, side: 0, turn: 0.9, rest: 1.3,
-    loose: { move: 'scared', leap: true, along: 1.1, side: -0.6, turn: 0.3, rest: 0 },
+  { slug: 'young-soldier', at: 'guards-rack-1', move: 'practise', along: 2.6, side: 0, turn: 0.9, rest: 1.3,
+    loose: { move: 'scared', leap: true, along: 1, side: -0.6, turn: 0.3, rest: 0 },
     over: { at: 'guards-bench-3', move: 'rest', along: 0.4, side: 0.55, up: 0.1, turn: 0, rest: 0, props: [] } },
 );
 

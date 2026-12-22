@@ -21,6 +21,7 @@ import { castPoint, fxTime, instance, litLook, liveMeta, liveNow, model, pose, s
 import { DEATH_EASE, deathFrom, livePose, statusTint } from '../art/live-pose';
 import { BodyTrack, modelOf, type Fallen } from './bodies-track';
 import type { BodyFx } from './fx/infusion';
+import type { Limb } from './body-pick';
 
 /**
  * World units per model unit: the pixel game's proportions (17 art px a model unit against 16 a world unit), so a body
@@ -52,7 +53,7 @@ interface Fall extends Fallen { slug: string; t0: number; from: number; rise?: n
 // soft, since the recoil carries the hit
 const flashLevel = (f: number): number => (f >= 16 ? 0.5 : f >= 9 ? 0.26 : f >= 4 ? 0.06 : 0);
 
-const UP = new THREE.Vector3(0, 1, 0), AXIS = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0), AXIS = new THREE.Vector3(), LIMB_A = new THREE.Vector3(), LIMB_B = new THREE.Vector3();
 
 export class Bodies3D {
   /** Everything this draws, under the parent the view gave. */
@@ -216,6 +217,29 @@ export class Bodies3D {
     const sh = this.shown[i], held = sh?.inst?.carriers.find(c => c.held && c.node.visible);
     return held && sh?.holder.visible && held.name !== 'staff' ? held.node.getWorldPosition(new THREE.Vector3()) : null;
   }
+
+  /** Body i as drawn, limb by limb, for the cursor (body-pick.ts): its bones, or the stand-in's middle line. False if it isn't drawn here. */
+  limbs(i: number, r: number, limb: Limb): boolean {
+    const sh = this.shown[i];
+    if (!sh || !sh.holder.visible) return false;
+    if (!sh.inst) {
+      const s = sh.stand!, half = s.scale.x / 2;
+      s.updateWorldMatrix(true, false);
+      limb(LIMB_A.set(0, -0.75, 0).applyMatrix4(s.matrixWorld), LIMB_B.set(0, 0.75, 0).applyMatrix4(s.matrixWorld), half);
+      return true;
+    }
+    // a frame that wasn't rendered has posed the bones but not placed them
+    sh.inst.root.updateWorldMatrix(false, true);
+    const thick = Math.max(0.24, r * 0.55), bones = sh.inst.blendNodes;
+    for (let k = 0; k < sh.inst.nBones; k++) {
+      const b = bones[k], up = b.parent as THREE.Bone | null;
+      if (!up?.isBone || b.name === 'headfront') continue;   // (a marker ahead of the face)
+      limb(LIMB_A.setFromMatrixPosition(up.matrixWorld), LIMB_B.setFromMatrixPosition(b.matrixWorld), b.name === 'head_end' ? Math.max(0.36, thick) : thick);
+    }
+    return true;
+  }
+  /** Where body i's holder stands (scene u), or null if it isn't drawn here. */
+  stoodAt(i: number): THREE.Vector3 | null { return this.shown[i]?.holder.position ?? null; }
 
   staffTip(i: number): THREE.Vector3 | null {
     const sh = this.shown[i], prop = sh?.inst?.carriers.find(c => c.name === 'staff' && c.node.visible);

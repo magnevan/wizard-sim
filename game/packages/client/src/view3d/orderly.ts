@@ -1,13 +1,14 @@
 /**
  * The orderly of the drum room (sim orderly.ts): the infirmary's nurse, standing where the sim has her, with
- *   - her light: a soft green circle on the ground as far as she heals, fainter while it is dim, a dark one once it is out
+ *   - her light: a soft green circle on the ground as far as she heals, there only while somebody is hurt, fainter while it is dim
+ *   - she ducks away as the drum breaks loose, and is up again to heal once it can hurt
  *   - her lamp, a small green lantern in her hand; the ground's circle goes as the drum splits, and she runs to the old soldier
  *     with it, kneels and sets it down (orderlyPlace); it flickers out as the lesson ends
  *   - a green line from her to a wizard she has just got up, and a ring where they stand
  * She is no body, so she is posed here (as townsfolk.ts poses the scenery people). All of it is read from w.drum.
  */
 import * as THREE from 'three';
-import { DS, MAX_SEATS, ORDERLY, ORDERLY_LEAD, leadBody, T, drumAt, drumOver, drumStopped, lampSpent, nearestSeat, orderlyAt, orderlyLight, orderlyPlace, practiceDrum, speakingFor, type OrderlyPlace, type World } from '@wizard-sim/sim';
+import { DRUM_PHASE, DS, KIND, MAX_SEATS, ORDERLY, ORDERLY_LEAD, leadBody, T, drumAt, drumOver, lampSpent, nearestSeat, orderlyAt, orderlyLight, orderlyPlace, practiceDrum, speakingFor, type OrderlyPlace, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { instance, litLook, model, pose, type Inst } from '../art/model-pose';
 import { BODY_SCALE } from './bodies';
@@ -16,11 +17,13 @@ const LIGHT = 0x5fe08a, DARK = 0x14201a;
 /** Heights (u) the line runs between. */
 const FROM_Y = 2, TO_Y = 1.2;
 /** s the ground's circle takes to fade as the drum splits. s into her `kneel` clip she is down on one knee, and how far on a breath takes her, s each way. */
-const FADE = 0.8, KNELT = 0.25, BREATH = 0.12, BREATHS = 1.6;
+const FADE = 0.4, KNELT = 0.25, BREATH = 0.12, BREATHS = 1.6;
 /** u: her lamp hangs this far below her hand, and stands this far from her as she kneels, toward the old soldier. */
 const HANG = 0.6, SET_DOWN = 0.95;
 /** Her lamp's size, and u its light reaches on the ground. */
 const LAMP = 1.5, POOL = 2.2;
+/** u she shrinks back from the drum as it breaks loose, s that takes, and s into it running wild that she is up again. */
+const DUCK = { back: 1.3, by: 0.25, up: 0.6 };
 /** How fast she turns (per s). */
 const TURN = 8;
 
@@ -30,6 +33,8 @@ export class OrderlyView {
   private holder = tag(new THREE.Group(), 'bodies');
   private inst: Inst | null = null;
   private face = NaN;
+  /** How far her circle is there, 0 to 1, eased. */
+  private shown = 0;
   private last = 0;
   private disc: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
   private edge: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
@@ -84,12 +89,12 @@ export class OrderlyView {
     this.glow.visible = practiceDrum(w); // as the drum's (view3d/drum.ts)
     const [ox, oy] = orderlyAt(w), [cx, cy] = drumAt(w), light = orderlyLight(w), lit = light > 0, k = 0.45 + 0.55 * light, t = now / 1000;
     this.group.position.copy(ground(ox, oy));
-    const at = orderlyPlace(w), moved = at.gone > 0, off = drumStopped(w) ? Math.max(0, 1 - d.state[DS.split] / 60 / FADE) : 1;
-    this.disc.visible = this.edge.visible = off > 0;
-    this.disc.material.color.setHex(lit ? LIGHT : DARK);
-    this.edge.material.color.setHex(lit ? LIGHT : DARK);
-    this.disc.material.opacity = lit ? k * (0.18 + 0.03 * Math.sin(t * 2)) : 0.35 * off;
-    this.edge.material.opacity = lit ? 0.8 * k : 0.6 * off;
+    const at = orderlyPlace(w), moved = at.gone > 0, phase = d.state[DS.phase], age = d.state[DS.t] / 60;
+    const by = Math.min(0.1, Math.max(0, t - this.last)), needed = lit && somebodyHurt(w, cx, cy);
+    this.shown = Math.max(0, Math.min(1, this.shown + (needed ? by : -by) / FADE));
+    this.disc.visible = this.edge.visible = this.shown > 0;
+    this.disc.material.opacity = this.shown * k * (0.18 + 0.03 * Math.sin(t * 2));
+    this.edge.material.opacity = this.shown * 0.8 * k;
     this.glow.intensity = 3 * light;
 
     const b = w.bodies;
@@ -110,11 +115,12 @@ export class OrderlyView {
       beam.quaternion.setFromUnitVectors(X, to.normalize());
       beam.material.opacity = ring.material.opacity = Math.min(1, u * 2);
     });
-    const by = 1 - Math.exp(-TURN * Math.min(0.1, Math.max(0, t - this.last)));
+    const turn = 1 - Math.exp(-TURN * by);
     this.last = t;
-    this.face = Number.isNaN(this.face) ? face : this.face + Math.atan2(Math.sin(face - this.face), Math.cos(face - this.face)) * by;
-    this.holder.position.copy(ground(at.x, at.y).sub(this.group.position));
-    this.pose(t, this.face, at);
+    this.face = Number.isNaN(this.face) ? face : this.face + Math.atan2(Math.sin(face - this.face), Math.cos(face - this.face)) * turn;
+    const duck = moved ? 0 : phase === DRUM_PHASE.breaking ? Math.min(1, age / DUCK.by) : phase === DRUM_PHASE.wild ? Math.max(0, 1 - Math.max(0, age - DUCK.up) / DUCK.by) : 0, far = Math.hypot(at.x - cx, at.y - cy) || 1;
+    this.holder.position.copy(ground(at.x + ((at.x - cx) / far) * DUCK.back * duck, at.y + ((at.y - cy) / far) * DUCK.back * duck).sub(this.group.position));
+    this.pose(t, this.face, at, duck > 0.4);
     this.light(w, t, at, light);
   }
 
@@ -139,7 +145,7 @@ export class OrderlyView {
     this.pool.position.set(this.lamp.position.x, this.holder.position.y + 0.07, this.lamp.position.z);
   }
 
-  private pose(t: number, face: number, at: OrderlyPlace): void {
+  private pose(t: number, face: number, at: OrderlyPlace, ducks: boolean): void {
     const m = model('nurse');
     if (!m) return;
     if (!this.inst) {
@@ -150,11 +156,20 @@ export class OrderlyView {
     }
     const { look, run } = m.meta.clips, dur = look?.duration ?? 1, on = at.gone > 0;
     this.holder.updateMatrixWorld(true);
-    pose(this.inst, m, at.knelt >= 0 ? { move: 'kneel', t: KNELT + BREATH * (0.5 - 0.5 * Math.cos((t / BREATHS) * Math.PI)), face, flash: false, hl: 0.15 }
+    pose(this.inst, m, ducks ? { move: 'kneel', t: KNELT, face, flash: false, hl: 0.06 } : at.knelt >= 0 ? { move: 'kneel', t: KNELT + BREATH * (0.5 - 0.5 * Math.cos((t / BREATHS) * Math.PI)), face, flash: false, hl: 0.15 }
       : on ? { move: 'run', t: ((at.gone / ((run.stride ?? 1) * BODY_SCALE)) % 1) * run.duration, face, flash: false, hl: 0.1 }
         : { move: 'look', t: t % dur, face, flash: false }, 'orderly');
   }
 }
+
+/** Is a wizard at the drum short of health, or down? */
+function somebodyHurt(w: World, cx: number, cy: number): boolean {
+  const b = w.bodies;
+  for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i] && b.kind[i] === KIND.wizard && b.hp[i] < b.maxHp[i] && Math.hypot(b.x[i] - cx, b.y[i] - cy) < HURT_NEAR) return true;
+  return false;
+}
+/** u from the drum a hurt wizard is still one of hers. */
+const HURT_NEAR = 16;
 
 /** A flat round of light, full in the middle and gone at its edge. */
 function poolGeo(): THREE.BufferGeometry {

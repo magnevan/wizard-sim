@@ -74,7 +74,7 @@ function table(prefix: string, group: string, obj: Record<string, unknown>, keys
 
 const T = (o: object): Record<string, unknown> => o as Record<string, unknown>;
 table('runes', 'Runes', T(RUNES));
-table('campaign', 'Runes', T(CAMPAIGN), ['regen', 'hardy']);
+table('campaign', 'Runes', T(CAMPAIGN), ['regen', 'hardy', 'sigil']);
 table('rhythm', 'Cast rhythm', T(RHYTHM));
 table('charge', 'Cast rhythm', T(CHARGE));
 table('damage', 'Damage & healing', T(DAMAGE));

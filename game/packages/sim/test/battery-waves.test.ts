@@ -199,7 +199,7 @@ describe('the campaign\'s early going in the battery', () => {
     expect(runeMax(w, 0, EL.life)).toBe(CAMPAIGN.life);
     expect(runeMax(w, 0, EL.fire)).toBe(0);
     idle(w, 12);
-    expect(w.seats.runes[EL.life - 1]).toBeGreaterThan(1);
+    expect(w.seats.runes[EL.life - 1]).toBe(CAMPAIGN.life);
   });
 });
 

@@ -10,11 +10,14 @@ supersedes: [code/2026-12-22-line-bout, code/2026-12-22-line-in-the-opening]
 
 **Decision.** `sim/src/yard-lesson.ts` (`YARD_LESSON`) replaces `line-bout.ts`. What each wizard has done is their own (`DID` in `drum.ts`): blade, strike, fold. The drum gets a phase of its own for going wrong, `breaking`, and `done` now comes after the sergeant's last step, not after the split. `bout.ts` keeps her rooted body, the hop window and what a blow does.
 
-**What makes the third step look wrong.**
-- Calm, the drum is gold with warm windows and its arms hang still. Violet appears nowhere in the yard until it breaks, and then it's the court's violet.
-- The arms turn fastest while it breaks (`DRUM.breakTurn`), faster than when they hurt, and nothing can be hit for `DRUM.breaking` s. No prompt shows: there is nothing to do but look.
-- The goblin that flies off is what knocks the old soldier down, so one event has a cause and a victim. It leaves when it has a line to him, between `DRUM.flingFrom` and `flingBy`.
-- When it splits, everything stops and the violet drains out.
+**What makes the third step look wrong.** A first version, violet and fast but level and tidy, still looked like the next exercise in stills. So:
+- Calm, the drum is gold with warm windows and its arms hang still. Violet appears nowhere in the yard until it breaks, and then it's the court's violet, flickering out over the ground instead of an even disc.
+- Nothing is marked on the ground while it breaks: a ring there says "game". The orange danger comes with "Hit the middle, hard!", and the blue circle for the safe floor is gone.
+- The machine rocks on its foot, the arms jerk and dip, the chains fly out, and it throws sparks and smoke (`view3d/drum.ts`). How far the drawing strays from where the straw really is, is small once it can hurt (`DIP`, `OUT`).
+- The arms turn fastest while it breaks (`DRUM.breakTurn`), and nothing can hurt for `DRUM.breaking` s. No prompt shows: there is nothing to do but look.
+- The goblin that tears off is what knocks the old soldier down, so one event has a cause and a victim. He stands close to the way in, near whoever is at the straw.
+- Everybody is alarmed: the sergeant jumps back, then points her maul at the middle; the soldiers leap away; the orderly ducks. Her green circle shows only while somebody is hurt.
+- Stopped, it is a wreck for good: leaning, sooty, split, one arm bent, smoking.
 
 **Choices the brief left open.**
 - The last wizard's Sweep sets it off, or any Sweep `DRUM.sweptFor` s after the first pair fell. A friend within `DRUM.waitR` u is waited for.

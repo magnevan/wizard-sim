@@ -24,8 +24,8 @@ import { lineBegun, lineDone } from './talk';
 import { KIND, MAX_SEATS, type World } from './world';
 
 export const YARD_LESSON = {
-  /** u from the drum's middle: her place, clear of the straw, and the old soldier's, by the way in and well off her maul. */
-  herX: 10.5, herY: 2, bramX: 8, bramY: 8.4,
+  /** u from the drum's middle: her place, clear of the straw, and the old soldier's, by the way in: near whoever is at the straw there, and well off her maul. */
+  herX: 10.5, herY: 2, bramX: 4.9, bramY: 8.8,
   /** s of the spin: the maul drawn back, all the way round, and brought home. */
   wind: 0.45, spin: 0.75, home: 0.6,
   /** u nobody should be within for the spin, and s she waits for them to step back before she does it over their heads. */

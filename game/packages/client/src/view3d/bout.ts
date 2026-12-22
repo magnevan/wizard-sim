@@ -7,7 +7,7 @@
  * All of it is read from w.bout, so a rollback needs nothing undone.
  */
 import * as THREE from 'three';
-import { ARCH, BOUT, BOUT_PHASE, BS, YARD_LESSON, GATE_HOLD, GP, GS, POST, T, atGate, comradeOf, comrades, sergeantAtGate, shieldAgainst, type World } from '@wizard-sim/sim';
+import { ARCH, BOUT, DRUM_PHASE, DS, BOUT_PHASE, BS, YARD_LESSON, GATE_HOLD, GP, GS, POST, T, atGate, comradeOf, comrades, sergeantAtGate, shieldAgainst, type World } from '@wizard-sim/sim';
 import { SWORD, model } from '../art/model-pose';
 import { tag } from '../census';
 import type { BodyFx } from './fx/infusion';
@@ -23,6 +23,10 @@ const SMASH = { up: 0.5, fall: 1.1, hit: 1.7, lean: 1.95, end: 3.3 };
 const KNEEL = { down: 0.5, end: 2.5 };
 /** Her thrust: drawn back, the maul straight out in front of her, and home. */
 const THRUST = { back: 0.35, out: 0.72, end: 1.7 };
+/** As the drum breaks loose: s of her starting back (the `rock` clip, held at its furthest), how far (u), how high she jumps, and how far she leans from it (rad). */
+const START = { rock: 0.24, by: 0.22, back: 1.1, up: 0.35, lean: 0.3 };
+/** s into it running wild she takes to come back to her place and point the maul at the middle of it. */
+const POINTS = 0.5;
 /** Turns she winds up the other way before she spins. */
 const WIND_UP = 0.14;
 /** How fast she sways with the maul up, against the clip's own time. */
@@ -49,6 +53,19 @@ function spins(t: number): BodyFx {
   const at = t < YARD_LESSON.wind ? THRUST.back * Math.min(1, t / (YARD_LESSON.wind * 0.6)) + (THRUST.out - THRUST.back) * Math.max(0, (t / YARD_LESSON.wind - 0.6) / 0.4)
     : t < YARD_LESSON.wind + YARD_LESSON.spin ? THRUST.out : THRUST.out + (THRUST.end - THRUST.out) * Math.min(1, (t - YARD_LESSON.wind - YARD_LESSON.spin) / YARD_LESSON.home);
   return { ...play('thrust', at), turn: spun(t) * Math.PI * 2 };
+}
+
+/** The drum goes wrong: she starts back from it with a jump; then she stands her ground and points the maul at the brass. Null while it's calm or stopped. */
+function alarmed(w: World, i: number, alpha: number): BodyFx | null {
+  const ds = w.drum?.state, p = ds?.[DS.phase];
+  if (!ds || (p !== DRUM_PHASE.breaking && p !== DRUM_PHASE.wild && p !== DRUM_PHASE.brake)) return null;
+  const f = w.bodies.face[i] * Math.PI * 2, t = (ds[DS.t] + alpha) / 60, away: [number, number] = [-Math.cos(f), -Math.sin(f)];
+  if (p === DRUM_PHASE.breaking) {
+    const u = Math.min(1, t / START.by), back = START.back * u * (2 - u);
+    return { ...play('rock', START.rock * u), lift: START.up * Math.sin(Math.PI * u), off: [away[0] * back, away[1] * back], away, lean: START.lean * u };
+  }
+  const u = p === DRUM_PHASE.wild ? Math.min(1, t / POINTS) : 1, back = START.back * (1 - u);
+  return { ...play('thrust', THRUST.back + (THRUST.out - THRUST.back) * u + 0.03 * Math.sin(t * 9) * u), off: [away[0] * back, away[1] * back], away, lean: START.lean * (1 - u) };
 }
 
 let gateAsked = false;
@@ -87,7 +104,7 @@ export function boutBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
     case BOUT_PHASE.lean: return play('smash', SMASH.hit + Math.min(t, SMASH.lean - SMASH.hit));
     case BOUT_PHASE.lower: return maulLowers(st[BS.held] > 0 ? SMASH.up : SMASH.lean, u);
   }
-  return play('idle', round(0, IDLE_S, w.clock[0] / 60), 'whole');
+  return alarmed(w, i, alpha) ?? play('idle', round(0, IDLE_S, w.clock[0] / 60), 'whole');
 }
 const IDLE_S = 3.5;
 

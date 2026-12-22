@@ -68,7 +68,7 @@ const SPEAKER_LIST = {
   // (he sits where the drum's goblin knocked him down: yard-lesson.ts)
   oldSoldier: { who: 'Bram', place: 'yard', reach: 40, spot: (w) => (yardLaid(w) ? [w.bout!.at[0], w.bout!.at[1]] : undefined) },
   // the one with his arm in a sling: from the yard he is heard by whoever goes out by the main gate beside it
-  slingSoldier: { who: 'Wounded guard', place: 'yard', reach: 45, stand: { from: marker('drum'), at: { calm: [11.86, -5.53], loose: [10.83, -5.05], over: [10, -7.31] } } },
+  slingSoldier: { who: 'Wounded guard', place: 'yard', reach: 45, stand: { from: marker('drum'), at: { calm: [11.86, -5.53], loose: [9.2, -9.2], over: [10, -7.31] } } },
   roadGuard: { who: 'Guard', place: 'road', reach: 30, stand: { from: well, at: [90, 40] } },
   // the nurse by the triage stool, and the one who comes for whoever has passed out
   nurse: { who: 'Nurse', place: 'infirmary', reach: 50, stand: { from: well, at: [-22.15, -10.16] } },

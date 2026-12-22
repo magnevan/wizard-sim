@@ -282,7 +282,7 @@ function stageLesson(world: World, view: View3D, moment: LessonMoment): void {
   if (moment === 'raise') return;
   until(() => world.bout!.state[BS.phase] === BOUT_PHASE.swing); run(0.25);
   if (moment === 'fall') return;
-  put(0, cx + 3, cy + 9.5, cx + 8, cy + 8.4); put(1, cx + 1.4, cy + 10.4, cx + 8, cy + 8.4);
+  put(0, cx + 0.4, cy + 9, cx + 5, cy + 9); put(1, cx - 1.2, cy + 10, cx + 5, cy + 9);
   until(() => orderlyPlace(world).knelt > 1);
   if (at <= LESSON_MOMENTS.indexOf('kneel')) return;
   d.state[DS.split] = T(YARD_LESSON.longest);

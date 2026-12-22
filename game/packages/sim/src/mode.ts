@@ -92,10 +92,10 @@ export interface Mode {
   /** A wizard can possess fixtures here (possess.ts). */
   readonly possession?: Possession;
   /**
-   * A weapon blow by body src reaches body t. 'skip': the mode has dealt with it, nothing lands. 'nudge': no damage, a
-   * small push. Undefined: the blow lands as usual.
+   * A weapon blow by body src reaches body t. 'skip': it did no harm, nothing lands. 'took': nothing lands either, but the blow did
+   * what it was for (straw felled, the brass cracked) and the mode shows it. 'nudge': no damage, a small push. Undefined: the blow lands as usual.
    */
-  struck?(w: World, src: number, t: number, o: Blow): 'skip' | 'nudge' | undefined;
+  struck?(w: World, src: number, t: number, o: Blow): 'skip' | 'took' | 'nudge' | undefined;
   /** u past its reach that a blow still meets body t (the drum's straw). */
   slack?(w: World, t: number, o: Blow): number;
   /** Does something body t holds up stop what reaches it going (dirX, dirY)? */

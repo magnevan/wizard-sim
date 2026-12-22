@@ -153,6 +153,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-21 · [The effects' textures load all at once, behind the loading screen](code/2026-12-21-fx-textures-in-parallel.md)
 - 2026-12-21 · [Dressed stone hashes a quantised face origin, never a raw varying](code/2026-12-21-hash-quantised-face-origin.md)
 - 2026-12-21 · [Painted textures ship as KTX2 where only the GPU reads them](code/2026-12-21-ktx2-textures.md)
+- 2026-12-21 · [An enemy that has lost you in steam wears a "?"](code/2026-12-21-lost-in-steam-mark.md)
 - 2026-12-21 · [The Opening, a peeling ward and Siphon's thread are read from the sim's state, with no new events](code/2026-12-21-opening-and-siphon-looks.md)
 - 2026-12-21 · [Counting the work that grows with the map, and holding it](code/2026-12-21-perf-work-gate.md)
 - 2026-12-21 · [The plain blade is drawn as light over the flame sword's prop](code/2026-12-21-plain-blade-look.md)

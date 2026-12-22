@@ -33,6 +33,9 @@ const SHOTS = [
   { name: 'hud-26', q: 'shot=hud&cam=26&local=0' },
   // a rock ring raised on yourself (--only selfring-26), for the self-ring radius look check
   { name: 'selfring-26', q: 'shot=selfring&cam=26&local=0' },
+  // goblins that have lost a wizard in a steam cloud (--only steam-26,steam-14)
+  { name: 'steam-26', q: 'shot=steam&cam=26&local=0' },
+  { name: 'steam-14', q: 'shot=steam&cam=14&local=0' },
   // an ally soldier on the plaza, set on by goblins and healed by a Life beam (--only ally-20,ally-12)
   { name: 'ally-20', q: 'shot=ally&cam=20&local=0' },
   { name: 'ally-12', q: 'shot=ally&cam=12&local=0' },

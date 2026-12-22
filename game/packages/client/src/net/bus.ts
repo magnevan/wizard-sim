@@ -15,6 +15,10 @@ export interface Bus {
   emit(topic: string, data: unknown): void;
   /** Hear a topic; the returned function stops hearing it. */
   on(topic: string, fn: (data: unknown, from: string) => void): () => void;
+  /** Hear that a page we were connected to is gone (only a bus that can tell: WebRTC). */
+  onLeave?(fn: (peer: string) => void): void;
+  /** These pages are in our room: connect to any we aren't yet (WebRTC). */
+  reach?(peers: readonly string[]): void;
 }
 
 export type Handlers = Map<string, ((data: unknown, from: string) => void)[]>;

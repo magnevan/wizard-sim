@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: superseded
+superseded-by: [code/2026-12-22-line-in-the-opening]
 date: 2026-12-22
 topic: Sim and determinism
 ---

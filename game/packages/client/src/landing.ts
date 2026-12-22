@@ -4,6 +4,7 @@
  * A scenario link is a #anchor and a reload: the same address the game writes back, so a reload there stays in the game.
  */
 import { CHECKPOINT_NAMES, KINDS, OFFERED } from './scenario-list';
+import { cleanCode } from './net/room-msg';
 
 interface Tool { href: string; name: string; blurb: string }
 
@@ -47,6 +48,19 @@ function go(scenario: string, at?: string): HTMLElement {
   return a;
 }
 
+/** Play with friends: a new room, or a friend's code (the lobby, lobby-page.ts). */
+function together(): HTMLElement {
+  const form = el('form', { class: 'together' }) as HTMLFormElement;
+  const box = el('input', { id: 'room-code', placeholder: 'CODE', maxlength: '4', autocomplete: 'off', 'aria-label': 'Room code' }) as HTMLInputElement;
+  box.addEventListener('input', () => { box.value = cleanCode(box.value); });
+  form.append(el('a', { class: 'host', href: './?join=new' }, 'Open a room'), el('span', { class: 'blurb' }, 'or join a friend\'s:'), box, el('button', { type: 'submit' }, 'Join'));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (box.value.length === 4) location.assign(`./?join=${box.value}`); else box.focus();
+  });
+  return form;
+}
+
 function render(): void {
   document.title = 'Wizard Sim: dev';
   document.getElementById('hud')?.remove();
@@ -59,11 +73,16 @@ function render(): void {
     ul { list-style: none; margin: 0; padding: 0; } li { display: flex; gap: 12px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid #2a2e39; }
     a { color: #8ec5ff; text-decoration: none; min-width: 230px; } a:hover { text-decoration: underline; }
     li.cp { padding-left: 18px; } li.cp a { min-width: 280px; font-size: 14px; }
+    .together { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } .together .blurb { flex: none; }
+    .together a, .together input, .together button { font: inherit; min-width: 0; padding: 7px 14px; border-radius: 6px; border: 1px solid #454b5c; background: #262a34; color: #d6d9e2; }
+    .together .host { background: #ffd860; border-color: #ffd860; color: #23180a; font-weight: 700; } .together input { width: 5em; letter-spacing: .15em; } .together button { cursor: pointer; }
     .off { color: #6d7384; min-width: 230px; } .blurb { color: #9aa0b2; font-size: 13px; flex: 1; } .tag { font-size: 11px; color: #6d7384; }
   `;
   document.head.append(style);
   const app = document.getElementById('app')!;
-  app.append(el('h1', {}, 'Wizard Sim'), el('p', { class: 'note' }, 'Development start page. Pick a scenario to play, or open a tool. This page loads none of the game.'));
+  app.append(el('h1', {}, 'Wizard Sim'), el('p', { class: 'note' }, 'Development start page. Play with friends, pick a scenario to play alone, or open a tool. This page loads none of the game.'));
+
+  app.append(el('h2', {}, 'Play together'), together());
 
   for (const { kind, title } of KINDS) {
     app.append(el('h2', {}, title));

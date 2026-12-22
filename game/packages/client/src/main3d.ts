@@ -31,6 +31,8 @@ import { loadSaved } from './tune-io';
 import { broadcastBus, roomBus } from './net/bus';
 import { webrtcBus } from './net/webrtc';
 import { NetPlay } from './net/netplay';
+import { party } from './net/lobby';
+import { WaitPanel } from './wait-panel';
 import { EscMenu, type Setting } from './menu';
 import { missingText, type AudioEngine } from './audio/engine';
 import { GameAudio, loadVolumes, volumeSettings } from './audio/game-audio';
@@ -216,11 +218,14 @@ async function boot(): Promise<void> {
   };
 
   let net: NetPlay | null = null;
+  let waitPanel: WaitPanel | null = null;
+  /** Frames drawn with nothing loading since the match was made: the view starts on a new room a frame after the world has it. */
+  let settled = 0;
   let menu: EscMenu | null = null;
   if (!headless) {
-    const bus = opt('net') === 'bc' ? broadcastBus() : (await roomBus()) ?? webrtcBus();
+    const bus = party.room ? party.room.bus : opt('net') === 'bc' ? broadcastBus() : (await roomBus()) ?? webrtcBus();
     if (bus) net = new NetPlay(bus, world, room, () => {
-      acc = 0;
+      acc = 0; settled = 0;
       menu?.hide();
       scenario = scenarioOfRoom(net!.roomName);
       saves.reset();
@@ -235,6 +240,11 @@ async function boot(): Promise<void> {
         preRewind: (w) => view.notePreRewind(w), postRewind: (w) => view.notePostRewind(w, net!.seat),
       };
     });
+    if (net && party.room) {
+      net.setRoom(room, party.room.pick.at);
+      net.onLeft = () => location.assign(location.pathname);
+      waitPanel = new WaitPanel(net);
+    }
     if (net) {
       tools.addSection('Network test', (body) => net!.attachDebug(body, view));
       const n = net;
@@ -296,7 +306,7 @@ async function boot(): Promise<void> {
       return;
     }
     const s = scenarioForKey(e.code);
-    if (s && !e.repeat && net?.state !== 'playing') switchScenario(s);
+    if (s && !e.repeat && net?.state !== 'playing' && !net?.waiting) switchScenario(s);
   });
 
   const settings: Setting[] = [...volumeSettings(audio, setOpt), ...displaySettings(view, display, (on) => { fps.shown = on; })];
@@ -332,7 +342,7 @@ async function boot(): Promise<void> {
     shot: async () => shotCanvas().toDataURL('image/jpeg', 0.82),
     go: (x, y) => switchScenario(scenario, hereCheckpoint(x, y)),
   }, () => { keyboard.release(); pads.resync(); });
-  const onlinePlay = (): boolean => net?.state === 'playing';
+  const onlinePlay = (): boolean => net?.state === 'playing' || !!net?.waiting;
   // M: the map (map-panel.ts); caught before the game and the menu, so Esc closes it first
   const mapView = headless ? null : new MapPanel({
     room: () => ({ id: world.def.id, w: world.def.w, h: world.def.h }),
@@ -420,7 +430,7 @@ async function boot(): Promise<void> {
   const netSteps = (now: number) => {
     net!.pump(now);
     const s = net!.session;
-    if (!s) return;
+    if (!s || net!.waiting) { acc = 0; return; }
     const tick = () => {
       while (s.nextScheduled <= world.clock[0] + s.delay) s.pushLocal(keyboard.sample(world, net!.seat));
       return s.advance(1) > 0;
@@ -440,10 +450,13 @@ async function boot(): Promise<void> {
   let lastFrame = performance.now();
   /** A bench steps and draws the world itself (__bench.run): the game's own loop stands by. */
   let benching = false;
+  /** Which asked-for frame is the live one: the pump below can draw one in a hidden tab, and the frame asked for before it must not run too. */
+  let asked = 0;
+  const nextFrame = () => { const n = ++asked; schedule(() => { if (n === asked) frame(); }); };
   const frame = () => {
     const now = performance.now();
     lastFrame = now;
-    if (benching) { last = now; schedule(frame); return; }
+    if (benching) { last = now; nextFrame(); return; }
     prof.frameStart(now, world.clock[0]);
     prof.begin('menu'); menu!.frame(now); prof.end();
     const busy = view.busy;
@@ -451,6 +464,7 @@ async function boot(): Promise<void> {
     prof.begin('sim');
     if (headless) { /* a shot: everyone stands still */ }
     else if (net?.state === 'playing') netSteps(now);
+    else if (net?.waiting) { /* in from the lobby: the match hasn't begun */ }
     else if (busy) { /* the room is still loading: offline, the world waits for it (online it can't) */ }
     else if (report?.open || menu!.pausing || (mapView?.open && !onlinePlay())) { /* the world stands still */ }
     else if (tools.paused) for (let n = tools.takeSteps(); n > 0; n--) runStep();
@@ -460,8 +474,10 @@ async function boot(): Promise<void> {
     }
     prof.end();
     last = now;
+    if (net) { settled = busy ? 0 : settled + 1; if (settled > 3) net.ready(); }
     log?.frame(now, net?.state === 'playing' ? net.sample() : null);
     prof.begin('panels');
+    waitPanel?.frame();
     stats.frame(now);
     inspect.frame();
     prof.end();
@@ -493,7 +509,7 @@ async function boot(): Promise<void> {
       hud.style.display = '';
       hud.textContent = `draw error at tick ${world.clock[0]}: ${(err as Error).stack ?? err}`;
     }
-    schedule(frame);
+    nextFrame();
   };
   const chunks = (str: string): [string, string][] => str.split(/\s{2,}/).filter(Boolean).map((x) => {
     const k = x.indexOf(' ');
@@ -511,9 +527,12 @@ async function boot(): Promise<void> {
   // headless shots run on timers (no animation frames in a hidden headless page)
   const schedule = headless || optOn('timerloop') ? (f: () => void) => setTimeout(f, 1000 / 60) : (f: () => void) => requestAnimationFrame(f);
   if (loading) { loadTiming.enter('shaders', 'handing them to the graphics driver'); await painted(); }
-  schedule(frame);
+  if (net && party.room) net.enterFrom(party.room); // may start the match at once: everything it touches is up by now
+  nextFrame();
   const pump = () => {
     const now = performance.now();
+    // a friend who looks at another tab meanwhile still gets loaded: a hidden tab has no frames, and everyone waits for this one
+    if (document.hidden && net?.waiting && now - lastFrame > 200) { asked++; frame(); return; }
     if (now - lastFrame < 120 || net?.state !== 'playing') return;
     netSteps(now);
     last = now;

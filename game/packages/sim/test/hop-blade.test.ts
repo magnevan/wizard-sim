@@ -27,6 +27,20 @@ function hop(w: World, n: number): string {
   return out;
 }
 
+/** Ticks from pressing Strike to the plain blade landing on a wizard beside you. */
+function landing(): number {
+  const w = createWorld(1, 2, { room: 'sanctum', dummies: false });
+  step(w, inputs({}));
+  put(w, 0, 0, 0); put(w, 1, -1.2, 0);
+  w.seats.weapon[1] = EL.sigil; w.seats.weaponUses[1] = 999;
+  for (let t = 0; t < 40; t++) {
+    const hp = w.bodies.hp[0], aim = aimAt(w, 1, 0, 0);
+    step(w, inputs({ 1: t === 0 ? { buttons: BTN.force, ...aim } : aim }));
+    if (w.bodies.hp[0] < hp) return t;
+  }
+  return -1;
+}
+
 describe('the hop', () => {
   it('nothing lands for hopSafe s; a hop inside the gap after it only moves you; after the gap it protects again', () => {
     const w = createWorld(1, 1, { room: 'sanctum', dummies: false });
@@ -51,16 +65,24 @@ describe('the hop', () => {
     }
   });
 
-  it("a partner's blade goes past a hopping wizard", () => {
-    const w = drum(2);
-    drumConjure(w, [0, 1]);
-    put(w, 0, 0, 12); put(w, 1, -1.2, 12);
-    const at: [number, number] = [0, 12];
-    step(w, inputs({ 0: HOP, 1: { buttons: BTN.force, ...aimAt(w, 1, ...at) } }));
-    const x = w.bodies.x[0];
-    step(w, inputs({ 1: aimAt(w, 1, ...at) }));
-    for (let t = 0; t < 14; t++) step(w, inputs({ 1: aimAt(w, 1, ...at) }));
-    expect(w.bodies.x[0]).toBeLessThan(x);
+  it("a partner's blade goes past a hopping wizard, and cuts one who stands there", () => {
+    const hurt = (hops: boolean): number => {
+      const w = createWorld(1, 2, { room: 'sanctum', dummies: false });
+      step(w, inputs({}));
+      put(w, 0, 0, 0); put(w, 1, -1.2, 0);
+      w.seats.weapon[1] = EL.sigil; w.seats.weaponUses[1] = 999;
+      const hp = w.bodies.hp[0];
+      // the blow lands after its wind-up: hop on the tick before it, so the wizard is still in reach
+      const before = landing() - 1;
+      for (let t = 0; t < 20; t++) {
+        const aim = aimAt(w, 1, w.bodies.x[0], w.bodies.y[0]);
+        // the cursor is on the far side, so the hop comes toward the blade and can't leave its reach
+        step(w, inputs({ 0: hops && t === before ? HOP : {}, 1: t === 0 ? { buttons: BTN.force, ...aim } : aim }));
+      }
+      return hp - w.bodies.hp[0];
+    };
+    expect(hurt(false)).toBeGreaterThan(0);
+    expect(hurt(true)).toBe(0);
   });
 });
 

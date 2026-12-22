@@ -83,6 +83,14 @@ describe('the practice drum, calm', () => {
     run(w, T(DRUM.looseAfter) + 4);
     expect(phase(w)).toBe(DRUM_PHASE.still);
   });
+
+  it('breaks loose on time though a friend never conjures a blade, and lets them light one with the rest', () => {
+    const w = drum(2);
+    conjure(w, [0]);
+    run(w, T(DRUM.waitLoose) - st(w)[DS.blades] + T(DRUM.looseAfter) + 4);
+    expect(phase(w)).toBe(DRUM_PHASE.still);
+    expect(Array.from(w.seats.bindHeld.slice(0, 2))).toEqual([0, 0]);
+  });
 });
 
 describe('the practice drum, loose', () => {

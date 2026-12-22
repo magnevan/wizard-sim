@@ -99,6 +99,8 @@ describe('online co-op over the bus', () => {
     // A new page sees the empty seat in the lobby (the coordinator announces it) and takes it.
     const wd = createWorld(9, 1);
     const d = new NetPlay(bus('dddd'), wd, 'court', () => {});
+    const ear = bus('ear'), resumes: unknown[] = [];
+    ear.on('nc', (m) => { if ((m as { t: string }).t === 'resume') resumes.push(m); });
     play([[a, worlds[0]], [b, worlds[1]]], 500);
     expect((d as unknown as { open: Map<string, { rejoin?: boolean }> }).open.get(match)?.rejoin).toBe(true);
     d.join(match);
@@ -106,6 +108,11 @@ describe('online co-op over the bus', () => {
     expect(d.seat).toBe(2);
     play([[a, worlds[0]], [b, worlds[1]], [d, wd]], 800);
     expect([worlds[0].clock[0], worlds[1].clock[0], wd.clock[0]]).toEqual([800, 800, 800]);
+    // The news of the resume is sent three times: a copy that comes once the seat's inputs are in must not throw them away.
+    expect(resumes.length).toBe(3);
+    ear.emit('nc', resumes[0]);
+    play([[a, worlds[0]], [b, worlds[1]], [d, wd]], 900);
+    expect([worlds[0].clock[0], worlds[1].clock[0], wd.clock[0]]).toEqual([900, 900, 900]);
     expect(hashWorld(wd)).toBe(hashWorld(worlds[0]));
     expect(hashWorld(worlds[1])).toBe(hashWorld(worlds[0]));
     expect([a, b, d].every((p) => p.session!.desyncs.length === 0)).toBe(true);

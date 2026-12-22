@@ -22,6 +22,8 @@ import { applyMood, hazeAt, sweepHaze, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, t
 import { bakeContact, bakeLamps, useContact, type Crown } from '../world/lamp-bake';
 import { syncInfirmary } from './infirmary';
 import { DrumView } from './drum';
+import { BoutView, boutBodyFx } from './bout';
+import { OrderlyView } from './orderly';
 import { BatteryView } from './battery';
 import { Townsfolk } from './townsfolk';
 import { Camera3D } from './camera3d';
@@ -87,6 +89,8 @@ export class View3D implements GameView {
   readonly folk: Townsfolk;
   /** The practice drum's pieces, made the first time a drum world is drawn (view3d/drum.ts). */
   private drum: DrumView | null = null;
+  private bout: BoutView | null = null;
+  private orderly: OrderlyView | null = null;
   /** A battery set into the scene: its heads, circles, stakes and feed lines (battery.ts). */
   private readonly batteryView: BatteryView;
   readonly spells: Spells3D;
@@ -426,7 +430,7 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => boutBodyFx(w, i) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     this.bodies.standAt = (i) => this.batteryView.standAt(w, i);
     this.hud.rune = this.localSeat >= 0 ? this.spells.infusion.rune(this.localSeat, infT, (i) => this.drawnAt(w, i, alpha)) : null;
     // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)
@@ -498,6 +502,8 @@ export class View3D implements GameView {
     if (this.kit.ready) {   // (not mid-build: kit-scene.ts load)
       syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
       if (w.drum) (this.drum ??= new DrumView(this.scene)).sync(w, alpha, now, ground); else this.drum?.sync(w, alpha, now, ground);
+      if (w.bout) (this.bout ??= new BoutView(this.scene)).sync(w, alpha, ground); else this.bout?.sync(w, alpha, ground);
+      if (w.drum) (this.orderly ??= new OrderlyView(this.scene)).sync(w, now, ground); else this.orderly?.sync(w, now, ground);
       this.batteryView.sync(w, ground);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
     }
     if (this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.folk.sync(this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));

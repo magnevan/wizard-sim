@@ -3,18 +3,19 @@
  * each, and the ring the straw sweeps. All of it is read from w.drum, so a rollback needs nothing undone:
  *   - the arms turn by the state's angle, carried back by the speed to where `alpha` is between two steps
  *   - a knocked goblin tips flat, a folded arm drops its end to the ground
- *   - the ring lights once it is loose, the drum glows violet as cracks mount, shakes while it shudders, and a ring
+ *   - the ring lights once it is loose, with a dashed blue circle round the floor the straw can't reach; the drum glows violet as cracks mount, shakes while it shudders, and a ring
  *     runs out from it as it bursts
  * Built the first time a drum world is drawn; eight goblins are two instanced meshes.
  */
 import * as THREE from 'three';
-import { DA, DRUM, DRUM_PHASE, DS, N_STRAW, drumAt, type World } from '@wizard-sim/sim';
+import { DA, DRUM, DRUM_PHASE, DS, N_STRAW, STRAW_OUT, drumAt, safeRadius, type World } from '@wizard-sim/sim';
 
 /** Heights (u): the drum's top (chest high on a wizard 2.7 tall), the arms (over everyone's heads). */
 const TOP = 1.5, ARM_Y = 3.3;
 /** How far out the arms reach, and a folded arm's droop (rad). */
 const REACH: number = DRUM.ring, DROOP = Math.atan2(ARM_Y - 0.4, REACH);
 const BURST_S = 0.45;
+const SAFE_COL = 0x4aa8ff, SAFE_DASHES = 28;
 
 export class DrumView {
   private group = new THREE.Group();
@@ -24,6 +25,7 @@ export class DrumView {
   private bodies: THREE.InstancedMesh;
   private heads: THREE.InstancedMesh;
   private ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
+  private safe = new THREE.Group();
   private wave: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   private glow = new THREE.PointLight(0x9a5cff, 0, 14, 1.5);
   /** Eased per arm (0 up, 1 folded) and per goblin (0 up, 1 knocked flat). */
@@ -71,8 +73,18 @@ export class DrumView {
       return m;
     };
     // the band the straw can touch a wizard in
-    const out = Math.hypot(DRUM.ring, DRUM.pairHalf);
-    this.ring = ground(out - 0.75, out + 0.75, 0xffffff);
+    const safe = safeRadius();
+    this.ring = ground(safe, 2 * STRAW_OUT - safe, 0xffffff);
+    // where the straw can't reach: a faint blue floor and a dashed edge, a little inside the danger
+    const blue = (g: THREE.BufferGeometry, opacity: number, y: number) => {
+      const m = new THREE.Mesh(g.rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: SAFE_COL, transparent: true, opacity, depthWrite: false }));
+      m.position.y = y;
+      this.safe.add(m);
+    };
+    const edge = safe - 0.2;
+    blue(new THREE.RingGeometry(DRUM.core + 0.15, edge - 0.22, 72), 0.14, 0.045);
+    for (let k = 0; k < SAFE_DASHES; k++) blue(new THREE.RingGeometry(edge - 0.22, edge, 4, 1, (k / SAFE_DASHES) * Math.PI * 2, (0.6 / SAFE_DASHES) * Math.PI * 2), 0.9, 0.05);
+    this.group.add(this.safe);
     this.wave = ground(0.9, 1, 0xc9a0ff);
     parent.add(this.group);
   }
@@ -110,6 +122,7 @@ export class DrumView {
     const loose = phase === DRUM_PHASE.still || phase === DRUM_PHASE.wild || phase === DRUM_PHASE.brake;
     this.ring.material.color.setHex(loose ? 0xff7a3a : 0xffffff);
     this.ring.material.opacity = loose ? 0.3 + 0.06 * Math.sin(t * 6) : 0.07;
+    this.safe.visible = loose;
 
     // violet: a little once it is loose, more with each crack; a fast pulse and a shake while it shudders
     const cracked = st[DS.need] ? Math.min(1, st[DS.cracks] / st[DS.need]) : 0;

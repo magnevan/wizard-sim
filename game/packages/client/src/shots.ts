@@ -4,7 +4,7 @@
  * (scripts/arcane3d-clips.mjs's clips), and with ?clip=1 a shot's spell is filmed (window.__seek,
  * scripts/cold3d-clips.mjs).
  */
-import { ARCH, KIND, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, restore, snapshot, step, type World } from '@wizard-sim/sim';
+import { ARCH, BOUT_PHASE, BOUT_SEAT, BS, BTN, EL, KIND, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, T, breakLoose, orderlyAt, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, snapshot, step, type World } from '@wizard-sim/sim';
 import { demoInput, parseDemo } from './demo';
 import { optNum, optOn } from './dev-options';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
@@ -18,10 +18,20 @@ import type { View3D } from './view3d/view3d';
  * where they were put (sim dev.ts devStage) instead of walking at the caster. `ally`: soldiers on the wizards' side.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
-export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number] }
+export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; bout?: 'raise' | 'open' | 'thrust' | 'kneel'; orderly?: 'lit' | 'dark' }
 interface ShotCast { spell: string; at: [number, number]; lag?: number }
 
 const SHOTS: Record<string, Shot> = {
+  // the sergeant's bout in the drum room (sim bout.ts), two wizards south of the ring (stageBout places them): her maul up,
+  // the opening after it, a thrust, and on one knee
+  'bout-raise': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], bout: 'raise' },
+  'bout-open': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], bout: 'open' },
+  'bout-thrust': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], bout: 'thrust' },
+  'bout-kneel': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], bout: 'kneel' },
+  // the drum room's orderly (sim orderly.ts, stageOrderly): lit, a wizard healing beside her and one just got up; dark,
+  // with the drum loose and the floor the straw can't reach marked
+  'orderly-lit': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], orderly: 'lit' },
+  'orderly-dark': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], orderly: 'dark' },
   // the plaza, south of the armillary's dais: two wizards facing an arc of six goblins
   plaza: { wiz: [[141.5, 135.5], [148.5, 135.5]], gob: [[133, 131], [136.5, 129.5], [140.5, 128.8], [149.5, 128.8], [153.5, 129.5], [157, 131]], face: 0.75 },
   // a wizard at the great hall's arch (the gate hall 24 x 35 u, 26 m to its eaves, towers 34 m), with goblins beside him to compare
@@ -136,6 +146,53 @@ function hudShot(w: World, gob: [number, number][]): void {
 }
 
 /**
+ * The bout's stills: blades in hand, she set walking, then stepped (wizards hopping her swings) until the moment asked
+ * for. For the kneel and the thrust the Heavies are marked as landed rather than played.
+ */
+function stageBout(world: World, view: View3D, moment: NonNullable<Shot['bout']>): void {
+  const b = world.bodies, s = world.seats, bt = world.bout!, st = bt.state, [cx, cy] = drumAt(world);
+  [[6, 9.5], [1, 8]].forEach(([dx, dy], i) => {
+    b.x[i] = cx + dx; b.y[i] = cy + dy; b.face[i] = 0.75;
+    s.weapon[i] = EL.sigil; s.weaponUses[i] = 30;
+  });
+  st[BS.phase] = BOUT_PHASE.walk;
+  const want = { raise: BOUT_PHASE.raise, open: BOUT_PHASE.open, thrust: BOUT_PHASE.thrust, kneel: BOUT_PHASE.kneel }[moment];
+  const there = () => st[BS.phase] === want && st[BS.t] >= (moment === 'raise' ? st[BS.dur] * 0.8 : moment === 'thrust' ? st[BS.dur] * 0.7 : moment === 'kneel' ? 60 : 30);
+  for (let k = 0; k < 900 && !there(); k++) {
+    if (st[BS.phase] === BOUT_PHASE.open) {
+      if (moment === 'kneel') { bt.seat[0] |= BOUT_SEAT.done; bt.seat[1] |= BOUT_SEAT.done; }
+      if (moment === 'thrust') bt.seat[0] |= BOUT_SEAT.done;
+    }
+    const inputs = Array.from({ length: MAX_SEATS }, (_, i) => {
+      const her = st[BS.her], hop = st[BS.phase] === BOUT_PHASE.swing && st[BS.dur] - st[BS.t] === 9;
+      return { ...NO_INPUT, moveX: k & 1 ? 1 : -1, buttons: hop ? BTN.weapon : 0, aimX: Math.round((b.x[her] - b.x[i]) * 32), aimY: Math.round((b.y[her] - b.y[i]) * 32) };
+    });
+    view.beforeStep(world); step(world, inputs); view.afterStep(world);
+  }
+}
+
+/** The orderly's stills: her light on over a healing wizard and a raise, or out with the drum wild. */
+function stageOrderly(world: World, view: View3D, moment: NonNullable<Shot['orderly']>): void {
+  const b = world.bodies, s = world.seats, d = world.drum!, [cx, cy] = drumAt(world), [ox, oy] = orderlyAt(world);
+  const put = (i: number, x: number, y: number) => { b.x[i] = x; b.y[i] = y; b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0; s.weapon[i] = EL.sigil; s.weaponUses[i] = 30; };
+  const idle = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
+  const run = (n: number) => { for (let k = 0; k < n; k++) { view.beforeStep(world); step(world, idle); view.afterStep(world); } };
+  run(1);
+  put(0, ox + 2, oy - 0.5);
+  if (moment === 'lit') {
+    put(1, ox + 4.5, oy - 3.5);
+    b.hp[0] = b.maxHp[0] * 0.3; b.hp[1] = 0;
+    for (let k = 0; k < 200 && !d.raiseT[1]; k++) run(1);
+    run(8);
+  } else {
+    put(1, cx - 1, cy + 3);
+    breakLoose(world);
+    run(T(DRUM.stillMax) + 40);
+    b.hp[0] = b.maxHp[0] * 0.3;
+  }
+}
+
+/**
  * Sets the shot's scene in `world` and runs its casts to the moment of the shot. Returns its next tick (its casts'
  * inputs, drawn), for window.__advance, or null for a shot with no casts.
  */
@@ -146,6 +203,8 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
   for (const [x, y] of shot.ally ?? []) { const i = devSpawnAlly(world, ARCH.soldier, simX(x), simY(y)); if (i >= 0) world.bodies.face[i] = ((shot.face ?? 0.75) + 0.5) % 1; }
   for (const [x, y] of shot.gob) { const i = devSpawnEnemy(world, ARCH.swarmer, simX(x), simY(y)); if (i >= 0) world.bodies.face[i] = ((shot.face ?? 0.75) + 0.5) % 1; }
   view.beforeStep(world);
+  if (shot.bout) stageBout(world, view, shot.bout);
+  if (shot.orderly) stageOrderly(world, view, shot.orderly);
   if (shot.drill) {
     devDirectorDrill(world, simX(shot.drill[0]), simY(shot.drill[1]));
     const inputs = Array.from({ length: MAX_SEATS }, () => NO_INPUT);

@@ -37,7 +37,7 @@ const QUEUES: [Element[], 'force' | 'area' | 'place'][] = [
 const DUMMY_HP = 1e6;
 
 /** The archetypes that are enemies to measure: not the empty one, nor the practice drum's fixtures. */
-const FOES = ARCHETYPES.filter((a) => a.id !== 'none' && a.id !== 'drum' && a.id !== 'hung');
+const FOES = ARCHETYPES.filter((a) => a.id !== 'none' && a.id !== 'drum' && a.id !== 'hung' && a.id !== 'sergeant');
 
 /** One wizard at the origin and `n` dummies around (dx, 0). Dummies don't reset in the harness. */
 function range(dx: number, n = 1): World {

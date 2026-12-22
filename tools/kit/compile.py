@@ -1672,7 +1672,8 @@ def compile_scene(sc):
         # id (the infirmary's road lamps stood as bare stand-in poles: their parts were never picked)
         parts = v.get('parts') or ({k: __import__('random').Random(v['id'] + k).choice(o) for k, o in pc['parts'].items()} if pc.get('parts') else None)
         inst.append(dict(p=v['piece'], x=v['at'][0] * G, y=v['at'][1] * G, h=T[on[0]]['h'], rot=math.atan2(dy, dx), src=v['id'],
-                         **({'parts': parts} if parts else {}), **scaled))
+                         **({'parts': parts} if parts else {}), **scaled,
+                         **({'roll': v['roll']} if v.get('roll') else {})))   # degrees: tipped toward its front
 
     # ---- scatter: a level filled with pieces at a spacing (the woods' trees), jittered and seeded, so a scene always
     # gives the same woods: {kind: scatter, terrace, pieces: [...], spacing (u, default 7), margin (cells, default 1), seed,

@@ -731,7 +731,7 @@
           "walked": 80,
           "updated": 110,
           "calls": 20,
-          "tris": 78540
+          "tris": 122960
         },
         "passes": {
           "walked": 20,
@@ -824,7 +824,7 @@
           "walked": 30,
           "updated": 30,
           "calls": 20,
-          "tris": 20
+          "tris": 21900
         },
         "passes": {
           "walked": 20,
@@ -1074,7 +1074,7 @@
           "walked": 690,
           "updated": 60,
           "calls": 60,
-          "tris": 168750
+          "tris": 205130
         },
         "lamps": {
           "walked": 240,
@@ -1103,8 +1103,8 @@
         "other": {
           "walked": 80,
           "updated": 110,
-          "calls": 20,
-          "tris": 89600
+          "calls": 50,
+          "tris": 118090
         },
         "passes": {
           "walked": 20,
@@ -1351,6 +1351,17 @@
         "opening/guards yard byCategory.bodies.tris: 25730 -> 37730 (count 31438)",
         "opening/road byCategory.bodies.walked: 150 -> 190 (count 154)",
         "opening/road byCategory.bodies.tris: 25730 -> 37730 (count 31438)"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "why": "the dressing of the way to the infirmary: straw goblin figures spilled from a tipped handcart, and three thorn clumps with their runners, drawn near the party",
+      "raised": [
+        "opening/main gate byCategory.other.tris: 78540 -> 122960 (count 102459)",
+        "opening/guards yard byCategory.props.tris: 168750 -> 205130 (count 170938)",
+        "opening/guards yard byCategory.other.calls: 20 -> 50 (count 23)",
+        "opening/guards yard byCategory.other.tris: 89600 -> 118090 (count 98402)",
+        "opening/road byCategory.other.tris: 20 -> 21900 (count 18246)"
       ]
     }
   ],

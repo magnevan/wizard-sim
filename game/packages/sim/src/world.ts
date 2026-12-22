@@ -586,6 +586,11 @@ export interface Party {
   sigilFull: Uint8Array;
 }
 
+/** The things on the way to cut (road.ts): which of its groups are laid, a bit each, then per seat the tick the thorns can scratch again. */
+export interface Road {
+  state: Int32Array;
+}
+
 /** Walk B's ambush (ambush.ts): its progress, and which bodies are its own. */
 export interface Ambush {
   /** ambush.ts AS: the phase, and the tick of the soldier's thanks. */
@@ -680,6 +685,8 @@ export interface World {
   inf: Infirmary | null;
   /** Walk B's ambush (ambush.ts): the opening's one world only. */
   ambush: Ambush | null;
+  /** The road to the infirmary's straw and thorns (road.ts): a world whose room has their markers. */
+  road: Road | null;
   /** The practice drum's state (drum.ts). Only a drum world has one. */
   drum: Drum | null;
   /** The sergeant's bout (bout.ts), in a drum world. */
@@ -871,7 +878,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, drum: null, bout: null, flame: null, talk: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, drum: null, bout: null, flame: null, talk: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     events: [],
   };
   mode.state?.(w, opts);

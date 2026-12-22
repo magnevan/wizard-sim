@@ -330,6 +330,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Content pipeline
 
 - 2026-12-22 · [The guards' yard on the map: a wall that holds its own bank, a closed lawn](code/2026-12-22-guards-yard-on-the-map.md)
+- 2026-12-22 · [The road's straw and thorns are the sim's own bodies, laid from the room's markers](code/2026-12-22-road-dressing.md)
 - 2026-12-22 · [Road glyphs are laid as paving stones, from shapes in code](code/2026-12-22-roundels.md)
 - 2026-12-22 · [A scatter never stands a tree where it hides a road](code/2026-12-22-scatter-clear-of-roads.md)
 - 2026-12-22 · [A carved band is one more thing a retaining wall can wear, a panel to each bay](code/2026-12-22-spell-frieze.md)

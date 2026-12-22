@@ -31,6 +31,7 @@ sys.argv = [sys.argv[0], os.devnull]              # (tess_proof reads its option
 import tess_proof as T                             # noqa: E402
 import model_base                                  # noqa: E402
 import stone_styles                                # noqa: E402
+import roundels                                    # noqa: E402
 from paving_edges import FRAYING, LAWNS, bare_edge, kept, lawn_edge   # noqa: E402  (where paving meets lawn, and which edges fray)
 
 ROOT = os.path.join(HERE, '..', '..')
@@ -225,6 +226,20 @@ def inlays(ps, scene_data):
     return out, extra
 
 
+def set_roundels(ps, scene_data):
+    """ps with every roundel's circle cut out of the paving it lies in (the scene's `roundels`, compile.py), and its
+    stones: the road's own stop at its ring."""
+    ps, extra = list(ps), []
+    for r in scene_data.get('roundels', []):
+        c = Point(r['x'], r['y'])
+        i = next((i for i, (m, h, g) in enumerate(ps) if abs(h - r['h']) < 0.01 and g.contains(c)), None)
+        if i is None: continue
+        m, h, g = ps[i]; left = g.difference(roundels.circle(r))
+        ps[i:i + 1] = [(m, h, p) for p in getattr(left, 'geoms', [left]) if p.geom_type == 'Polygon' and p.area > 1.0]
+        extra.append((m, h, roundels.stones(m, h, r)))
+    return ps, extra
+
+
 def _inlay_run(m, h, ln, w, taken):
     """One straight run of a band: long stones centred on the line, w wide, none over what's already laid."""
     import math
@@ -348,6 +363,7 @@ def lay_scene(name, data, force=False, log=print):
     edit re-lays only the pieces it touched. Returns {"path", "laid", "kept"} (path None with no laid floors)."""
     ps, courses = thresholds(pieces(data))
     ps, inlaid = inlays(ps, data)
+    ps, rounds = set_roundels(ps, data); inlaid += rounds
     out = os.path.join(OUT_DIR, f'{name}-stones.json')
     if not ps:
         if os.path.exists(out): os.remove(out)

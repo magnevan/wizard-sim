@@ -31,7 +31,11 @@ const MORTAR = 0.012;   // u: added to each joint, so it reads at the game camer
 // inlays (tess_layout.py inlays(), #281): a stone's kind k packed into its table row's last value as k * INLAY_K, and the
 // sRGB colours its kinds are painted: a band's lighter sandstone (a tone over the setts, not a painted line) and a medallion's warm boss
 const INLAY_K = 32768, INLAY_BAND = [178, 152, 140], INLAY_BOSS = [170, 124, 88];
+// a roundel's stones (tools/kit/roundels.py KINDS), by kind from 3: cream, honey, teal, slate, clay
+const ROUNDEL = [[214, 194, 158], [184, 146, 98], [92, 120, 108], [96, 93, 102], [154, 96, 76]];
 const v3 = (c: number[]) => { const k = new THREE.Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace); return `vec3(${k.r.toFixed(4)}, ${k.g.toFixed(4)}, ${k.b.toFixed(4)})`; };
+/** GLSL: an inlay stone's colour by its kind (inl). */
+const INLAY_COLOR = `(${[INLAY_BAND, INLAY_BOSS, ...ROUNDEL].map((c, i, a) => i < a.length - 1 ? `inl < ${i + 1}.5 ? ${v3(c)} : ` : v3(c)).join('')})`;
 /** The materials laid stone by stone, in the order the shader numbers them. */
 export const STONE_MATS = ['road', 'cobble', 'weathered', ...Object.keys(STONE_STYLES)];
 /** Each laid material's sheet of painted stones (textures/src/stones-<sheet>.png; tess_proof.py LAY's `sheet`). */
@@ -111,6 +115,25 @@ async function sheetMeans(tex: THREE.Texture, SHEET: Sheet): Promise<THREE.Vecto
   return out;
 }
 
+/** How far (px, py) lies from the outline q (0 inside it). */
+function outlineDist(q: number[][], px: number, py: number): number {
+  let d = Infinity, inside = false;
+  for (let i = 0, j = q.length - 1; i < q.length; j = i++) {
+    const [ax, ay] = q[j], [bx, by] = q[i], ex = bx - ax, ey = by - ay;
+    const t = Math.max(0, Math.min(1, ((px - ax) * ex + (py - ay) * ey) / (ex * ex + ey * ey || 1)));
+    d = Math.min(d, Math.hypot(ax + ex * t - px, ay + ey * t - py));
+    if ((ay > py) !== (by > py) && px < ax + (ex * (py - ay)) / ey) inside = !inside;
+  }
+  return inside ? 0 : d;
+}
+
+/** Whether the outline q comes within pad of the grid's cell at (x, y): looked at from the middles of its nine ninths. */
+function cellNear(q: number[][], x: number, y: number, pad: number): boolean {
+  const sub = CELL / 3, reach = pad + sub * Math.SQRT1_2;
+  for (let i = 0; i < 9; i++) if (outlineDist(q, x + ((i % 3) + 0.5) * sub, y + (Math.floor(i / 3) + 0.5) * sub) <= reach) return true;
+  return false;
+}
+
 /**
  * Load a scene's laid stones (none: its floors keep their tiles): from the map editor's server when given (it lays
  * them again after each edit), else as built with the page.
@@ -142,7 +165,8 @@ export async function loadStones(scene: string, server = false): Promise<boolean
     const xs = s.q.map((p) => p[0]), ys = s.q.map((p) => p[1]);
     const cx0 = Math.floor((Math.min(...xs) - pad - x0) / CELL), cx1 = Math.floor((Math.max(...xs) + pad - x0) / CELL);
     const cy0 = Math.floor((Math.min(...ys) - pad - y0) / CELL), cy1 = Math.floor((Math.max(...ys) + pad - y0) / CELL);
-    for (let y = cy0; y <= cy1; y++) for (let x = cx0; x <= cx1; x++) lists[y * nx + x].push(i);
+    // (a roundel's stones are long and pointed, so many boxes meet in a cell: list one only where its outline comes near)
+    for (let y = cy0; y <= cy1; y++) for (let x = cx0; x <= cx1; x++) if ((s.k ?? 0) <= 2 || cellNear(s.q, x0 + x * CELL, y0 + y * CELL, pad)) lists[y * nx + x].push(i);
   });
   const grid = new Float32Array(nx * 2 * ny * 4);
   let over = 0;
@@ -399,7 +423,7 @@ const PAINT_W = (matId: number, SHEET: Sheet, fray: boolean, FS: string) => { co
       col *= 1.0 + (gr - 1.0) * stK.z;
       // an inlay's stone (tess_layout.py inlays(): k 1 a band's lighter stone, k 2 a medallion's warm boss), its grain kept faint
       float inl = floor(h1.w / ${INLAY_K.toFixed(1)});
-      if (inl > 0.5) col = (inl > 1.5 ? ${v3(INLAY_BOSS)} : ${v3(INLAY_BAND)}) * (1.0 + (lum - 1.0) * 0.5) * (1.0 + (gr - 1.0) * 0.3);
+      if (inl > 0.5) col = ${INLAY_COLOR} * (1.0 + (lum - 1.0) * 0.5) * (1.0 + (gr - 1.0) * 0.3);
       col *= 1.0 + 0.07 * (stNoise(p / 1.6) * 2.0 - 1.0);   // broad, soft change over the ground
       // the joint, and the bevel: depth into the stone, rounded over across stK.y
       // (the joint a little wider than the cut's, so it reads at the game camera as the proof's does)
@@ -469,7 +493,7 @@ const PAINT_P = (mat: number, SHEET: Sheet) => { const weath = false, fray = fal
       col *= 1.0 + (gr - 1.0) * stK.z;
       // an inlay's stone (tess_layout.py inlays(): k 1 a band's lighter stone, k 2 a medallion's warm boss), its grain kept faint
       float inl = floor(h1.w / ${INLAY_K.toFixed(1)});
-      if (inl > 0.5) col = (inl > 1.5 ? ${v3(INLAY_BOSS)} : ${v3(INLAY_BAND)}) * (1.0 + (lum - 1.0) * 0.5) * (1.0 + (gr - 1.0) * 0.3);
+      if (inl > 0.5) col = ${INLAY_COLOR} * (1.0 + (lum - 1.0) * 0.5) * (1.0 + (gr - 1.0) * 0.3);
       col *= 1.0 + 0.07 * (stNoise(p / 1.6) * 2.0 - 1.0);   // broad, soft change over the ground
       // the joint, and the bevel: depth into the stone, rounded over across stK.y
       // (the joint a little wider than the cut's, so it reads at the game camera as the proof's does)

@@ -1,0 +1,81 @@
+{
+ "slug": "sergeant",
+ "fps": 24,
+ "clips": {
+  "walk": {
+   "source": "sgt_walk",
+   "duration": 1.0,
+   "stride": 1.6913
+  },
+  "run": {
+   "source": "sgt_run",
+   "duration": 0.625,
+   "stride": 2.0644
+  },
+  "idle": {
+   "source": "sgt_idle",
+   "duration": 3.5
+  },
+  "smash": {
+   "source": "sgt_smash",
+   "duration": 3.2917
+  },
+  "rock": {
+   "source": "sgt_rock",
+   "duration": 0.5
+  },
+  "thrust": {
+   "source": "sgt_thrust",
+   "duration": 1.7083
+  },
+  "kneel": {
+   "source": "sgt_kneel",
+   "duration": 2.5
+  }
+ },
+ "attacks": [],
+ "casts": {},
+ "yaw": {},
+ "release": {},
+ "soft": [],
+ "height": 2.97,
+ "props": [
+  {
+   "node": "sergeant-maul carrier",
+   "name": "sergeant-maul",
+   "bone": "RightHand",
+   "drop": true
+  }
+ ],
+ "tris": 4999,
+ "bones": [
+  "Hips",
+  "LeftUpLeg",
+  "LeftLeg",
+  "LeftFoot",
+  "LeftToeBase",
+  "LeftToe_end",
+  "RightUpLeg",
+  "RightLeg",
+  "RightFoot",
+  "RightToeBase",
+  "RightToe_end",
+  "Spine02",
+  "Spine01",
+  "Spine",
+  "LeftShoulder",
+  "LeftArm",
+  "LeftForeArm",
+  "LeftHand",
+  "LeftHand_End",
+  "neck",
+  "Head",
+  "head_end",
+  "headfront",
+  "RightShoulder",
+  "RightArm",
+  "RightForeArm",
+  "RightHand",
+  "RightHand_End"
+ ]
+}

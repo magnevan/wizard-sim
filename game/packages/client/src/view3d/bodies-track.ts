@@ -6,7 +6,7 @@
  *
  * The notes below that cite view.ts (the retired pixel view's body tracking) say where a number came from. No canvas.
  */
-import { PATIENTS, patientOf,
+import { PATIENTS, patientOf, comradeOf,
   AI, ARCH, ARMS, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, heavyCharge, strikeStartup, sweepSpin,
   type World, blowKey,
 } from '@wizard-sim/sim';
@@ -46,12 +46,13 @@ export function rigOf(w: World, i: number): RigKind {
   if (k === KIND.wizard) return 'wizard';
   if (k === KIND.dummy) return 'dummy';
   const a = w.bodies.arch[i];
+  if (a === ARCH.sergeant) return 'brute'; // in the yard or, on your side, at the battery
   if (k === KIND.ally || a === ARCH.soldier) return 'soldier'; // an ally, or one that just fell (its kind is none by then)
   if (a === ARCH.bramble || a === ARCH.vine) return 'bramble';
   if (a === ARCH.straw && w.yard?.tag[i] === YTAG.sack) return 'sack';
   const yt = w.yard?.tag[i];
   if (yt === YTAG.mallet || yt === YTAG.bow) return 'soldier';
-  return a === ARCH.brute || a === ARCH.sergeant ? 'brute' : a === ARCH.caster ? 'archer' : 'goblin';
+  return a === ARCH.brute ? 'brute' : a === ARCH.caster ? 'archer' : 'goblin';
 }
 
 /**
@@ -309,7 +310,7 @@ export class BodyTrack {
     const b = w.bodies, s = this.rig, kind = rigOf(w, i), arch = b.arch[i], seat = i < MAX_SEATS;
     s.kind = kind; s.seed = i & 1; s.variant = 0; s.pal = 0;
     const who = patientOf(w, i);
-    s.slug = who >= 0 ? PATIENTS[who].model : undefined;
+    s.slug = who >= 0 ? PATIENTS[who].model : comradeOf(w, i)?.model;
     s.hold = 0; s.hitT = NaN; s.swing = 0; s.shot = 0; s.shotT = 0; s.cast = 0; s.blow = 0; s.combo = 0;
     s.bare = kind === 'wizard' && seat && (w.seats.weapon[i] || w.seats.wand[i]) ? 1 : 0;
     s.weapon = kind === 'wizard' && seat ? w.seats.weapon[i] : 0;

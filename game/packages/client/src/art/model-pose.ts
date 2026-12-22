@@ -352,6 +352,30 @@ export interface Inst {
   /** The infusion's material (LivePose.infuse), shared by the element-bearing parts' shaders; the parts a material replaces (STEAM_HIDES). */
   infuse: { value: number }; hideOnSteam: THREE.Object3D[];
 }
+/**
+ * The hurt from the infirmary fight at the battery with the guard's sword and his slash: Meshy gives every person the
+ * same bones, so his clip's turns fit them. why: code/2026-12-22-sergeant-at-the-gate
+ */
+const LENT: Record<string, { from: string; clip: string; prop: string }> = Object.fromEntries(['wounded', 'wounded2'].map((s) => [s, { from: 'guard', clip: 'attack0', prop: 'shortsword' }]));
+/** The name of the sword they are lent. */
+export const SWORD = 'shortsword';
+
+/** Gives `m` what LENT says: the lender's clip without his own proportions, its place among the attacks, and his weapon in the same hand. */
+function lend(m: Model, by: Model, clip: string, prop: string): void {
+  const src = by.clips.get(clip), attack = by.meta.attacks.find((a) => a.clip === clip), held = by.meta.props?.find((p) => p.name === prop);
+  const thing = held && node(by.scene, held.node), hand = held && node(m.scene, held.bone);
+  if (!src || !attack || !held || !thing || !hand) return;
+  addClip(m.clips, new THREE.AnimationClip(clip, src.duration, src.tracks.filter((t) => t.name.endsWith('.quaternion') && !LOWER.test(t.name))));
+  hand.add(thing.clone());
+  m.meta = { ...m.meta, clips: { ...m.meta.clips, [clip]: by.meta.clips[clip] }, attacks: [attack], props: [...(m.meta.props ?? []), held] };
+  META.set(m.meta.slug, m.meta); // live-pose.ts picks the moves from it
+}
+/** Adds a clip and its halves, so a move can play over walking legs (LivePose.legs): '<clip>:upper' is everything above the hips, '<clip>:lower' the hips and legs. */
+function addClip(clips: Map<string, THREE.AnimationClip>, a: THREE.AnimationClip): void {
+  clips.set(a.name, a);
+  clips.set(a.name + ':upper', new THREE.AnimationClip(a.name + ':upper', a.duration, a.tracks.filter((t) => !LOWER.test(t.name))));
+  clips.set(a.name + ':lower', new THREE.AnimationClip(a.name + ':lower', a.duration, a.tracks.filter((t) => LOWER.test(t.name))));
+}
 const models = new Map<string, Model | 'loading' | 'failed'>();
 const loader = new GLTFLoader();
 const loads = new Map<string, Promise<void>>();
@@ -367,17 +391,13 @@ export function model(slug: string): Model | null {
     loads.set(slug, Promise.all([loader.loadAsync(url), slug === 'wizard' ? loader.loadAsync(armsUrl).catch(e => {
       console.warn('Using embedded wizard props', e);
       return null;
-    }) : null]).then(([g, arms]) => {
+    }) : null, LENT[slug] ? modelReady(LENT[slug].from) : null]).then(([g, arms, lender]) => {
       if (arms) installArms(g.scene, arms.scene);
-      const clips = new Map(g.animations.map((a) => [a.name, a]));
-      // each clip's halves, so a move can play over walking legs (LivePose.legs): '<clip>:upper' is everything above
-      // the hips, '<clip>:lower' the hips and legs
-      for (const a of g.animations) {
-        const lower = a.tracks.filter((t) => LOWER.test(t.name)), upper = a.tracks.filter((t) => !LOWER.test(t.name));
-        clips.set(a.name + ':upper', new THREE.AnimationClip(a.name + ':upper', a.duration, upper));
-        clips.set(a.name + ':lower', new THREE.AnimationClip(a.name + ':lower', a.duration, lower));
-      }
-      models.set(slug, { scene: g.scene, clips, meta });
+      const clips = new Map<string, THREE.AnimationClip>();
+      for (const a of g.animations) addClip(clips, a);
+      const m: Model = { scene: g.scene, clips, meta };
+      if (lender) lend(m, lender, LENT[slug].clip, LENT[slug].prop);
+      models.set(slug, m);
     }).catch((e) => { console.warn('live3d: could not load', slug, e); models.set(slug, 'failed'); }));
   }
   return null;

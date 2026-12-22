@@ -25,8 +25,11 @@ const LIST = [
   { key: 'thorns', who: 'Nurse', text: "You're here for the well? Good. Mind the thorns.", seconds: 3.5 },
   { key: 'going', who: 'Nurse', text: "She's going! Somebody, quick!", seconds: 2.5 },
   { key: 'haveThis', who: 'Nurse', text: 'I have this one. See to the others.', seconds: 3 },
-  // a sound told in words, for as long as it has none of its own (the audio's hook is EV.glassJam)
+  { key: 'horn', who: 'Sergeant', text: 'Two on the horn, and I come.', seconds: 2.5 },
+  // sounds told in words, for as long as they have none of their own (the audio's hooks are EV.horn and EV.glassJam)
+  { key: 'hornTwice', who: 'From the wall', text: 'The horn. Twice.', seconds: 2.5 },
   { key: 'crunch', who: 'Far to the west', text: 'A long, splintering crunch. The glass has stopped.', seconds: 3.5 },
+  { key: 'thatWasTwo', who: 'Sergeant', text: "That was two. The gate's ours. The well's yours.", seconds: 3.5 },
 ] as const satisfies readonly Line[];
 
 export type LineKey = (typeof LIST)[number]['key'];

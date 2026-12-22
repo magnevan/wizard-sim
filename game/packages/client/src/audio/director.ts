@@ -309,7 +309,7 @@ export class SoundDirector {
         // the teaching court's bench (sim teaching.ts), in sounds the game already has
         if (e.ev === EV.benchChime) this.ask('stinger', x, y, () => composeBench(e.who, r), 1, true, 'bench');
         else if (e.ev === EV.benchBurst) this.ask('stinger', x, y, composeWellBurst, 0.7, true);
-        // silent here: the well's coughs and the returning glass's panes and jam (EV.wellCough, glassPane, glassJam); see design/2026-12-22-glass-runs-west
+        // silent here: the well's coughs and the returning glass's panes and jam, and the sergeant's two horn calls (EV.wellCough, glassPane, glassJam, horn); see design/2026-12-22-glass-runs-west
         return;
       case 'todo': return;
     }

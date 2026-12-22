@@ -93,6 +93,16 @@ describe('cheats', () => {
     expect([runeMax(w, 0, EL.life), runeMax(w, 0, EL.fire)]).toEqual([2, 1]);
   });
 
+  it("someone driving a defence: the cheat is about their own runes, for when they step away", () => {
+    const w = createWorld(3, 1, { room: 'battery' }), b = w.battery!;
+    const own = runeMax(w, 0, EL.life);
+    b.drive[0] = 0;
+    applyCheat(w, { do: 'give', who: 0, arg: EL.water }); applyCheat(w, { do: 'take', who: 0, arg: EL.life });
+    expect([b.drive[0], runeMax(w, 0, EL.water), runeMax(w, 0, EL.fire)]).toEqual([0, 0, RUNES.max.fire]);
+    b.drive[0] = -1;
+    expect([runeMax(w, 0, EL.water), runeMax(w, 0, EL.life)]).toEqual([1, own - 1]);
+  });
+
   it('infinite runes and god mode hold for whoever they are for', () => {
     const w = createWorld(3, 2, { room: 'sanctum', dummies: false });
     send(w, 1, { do: 'infinite', who: 1 }); send(w, 1, { do: 'god', who: 0 });

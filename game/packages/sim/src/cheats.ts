@@ -74,10 +74,19 @@ export function holdCheats(w: World): void {
 
 const heal = (w: World, s: number): void => { if (w.bodies.kind[s] === KIND.wizard && w.bodies.team[s] === TEAM.players) devHeal(w, s); };
 
+/** `f` with seat `s` as themselves: a battery's driver holds the defence's runes, and a cheat is about their own. */
+function asThemselves(w: World, s: number, f: (driving: boolean) => void): void {
+  const drive = w.battery?.drive, was = drive ? drive[s] : -1;
+  if (drive) drive[s] = -1;
+  f(was >= 0);
+  if (drive) drive[s] = was;
+}
+
 /** Seat `s`'s runes of element `id` become `n` (as near as its cap allows); runes gained come full, runes lost are gone. */
-function setRunes(w: World, s: number, id: number, n: number): void {
+function setRunes(w: World, s: number, id: number, n: number, driving: boolean): void {
   const k = s * N_EL + id - 1, had = runesOf(w, s, id);
   w.cheats.runes[k] = Math.round(Math.max(0, Math.min(runeCap(w, s, id), n)) - runesOf(w, s, id, true));
+  if (driving) return; // the pools hold the defence's runes until they step away
   const more = runesOf(w, s, id) - had, seats = w.seats;
   if (id === EL.shield) seats.conc[s] = more > 0 ? concMax(w, s) : Math.min(seats.conc[s], concMax(w, s));
   else if (id !== EL.sigil) seats.runes[k] = Math.min(runeMax(w, s, id), seats.runes[k] + Math.max(0, more));
@@ -88,7 +97,7 @@ export function applyCheat(w: World, c: Cheat): void {
   const seats = (f: (s: number) => void): void => { for (let s = from; s <= to; s++) f(s); };
   const here = (f: (s: number) => void): void => seats((s) => { if (w.seats.active[s]) f(s); });
   const flag = (bit: number, on: boolean): void => seats((s) => { w.cheats.flags[s] = on ? w.cheats.flags[s] | bit : w.cheats.flags[s] & ~bit; });
-  const every = (n: (s: number, id: number) => number): void => seats((s) => { for (let id = 1; id <= KEYED_EL; id++) setRunes(w, s, id, n(s, id)); });
+  const every = (n: (s: number, id: number) => number): void => seats((s) => asThemselves(w, s, (d) => { for (let id = 1; id <= KEYED_EL; id++) setRunes(w, s, id, n(s, id), d); }));
   const inside = (v: number, size: number): number => Math.max(0.6 - size / 2, Math.min(size / 2 - 0.6, v));
   const x = inside(c.x ?? 0, w.dims.w), y = inside(c.y ?? 0, w.dims.h);
   switch (c.do) {
@@ -104,7 +113,7 @@ export function applyCheat(w: World, c: Cheat): void {
     case 'fullSigil': flag(CHEAT.fullSigil, true); break;
     case 'usualSigil': flag(CHEAT.fullSigil, false); break;
     case 'give': case 'take':
-      if (arg >= 1 && arg <= KEYED_EL) seats((s) => setRunes(w, s, arg, runesOf(w, s, arg) + (c.do === 'give' ? 1 : -1)));
+      if (arg >= 1 && arg <= KEYED_EL) seats((s) => asThemselves(w, s, (d) => setRunes(w, s, arg, runesOf(w, s, arg) + (c.do === 'give' ? 1 : -1), d)));
       break;
     case 'allRunes': flag(CHEAT.fullSigil, true); every((s, id) => runeCap(w, s, id)); break;
     case 'noRunes': flag(CHEAT.fullSigil, false); every(() => 0); break;

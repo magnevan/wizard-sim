@@ -56,6 +56,7 @@ export class ToolsPanel extends DebugPanel {
     addEventListener('keydown', (e) => {
       if (!this.isOpen || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'KeyN') this.spawn();
+      else if (this.online()) return;
       else if (e.code === 'KeyP') this.setPaused(!this.paused);
       else if (e.code === 'Period') this.stepOnce();
     });

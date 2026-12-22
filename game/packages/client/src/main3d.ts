@@ -17,7 +17,7 @@
  */
 import { TEAMS } from './art/px';
 import {
-  DT, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, roomLoaded, applyCheat, cheatsOf, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
+  DT, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
   type Cheat, type Mode, type PartyState, type PlayerInput, type Room, type World,
 } from '@wizard-sim/sim';
 import { PadSeats } from './gamepad';
@@ -226,6 +226,7 @@ async function boot(): Promise<void> {
     const bus = party.room ? party.room.bus : opt('net') === 'bc' ? broadcastBus() : (await roomBus()) ?? webrtcBus();
     if (bus) net = new NetPlay(bus, world, room, () => {
       acc = 0; settled = 0;
+      tools.dropWaiting();
       menu?.hide();
       scenario = scenarioOfRoom(net!.roomName);
       saves.reset();
@@ -284,11 +285,11 @@ async function boot(): Promise<void> {
     const rec = stopRecording();
     if (rec) void import('./bench').then((m) => m.downloadBench(rec));
     const party = s.kind === 'campaign' ? from ?? partyOf(world) : undefined;
-    if (net?.state === 'playing') { net.switchRoom(s.room, checkpoint, party, cheatsOf(world)); return; }
+    if (net?.state === 'playing') { net.switchRoom(s.room, checkpoint, party); return; }
     replaceWorld(world, worldFor(world, players, s.room as Room, checkpoint, party));
     scenario = s;
     saves.reset();
-    net?.setRoom(s.room, checkpoint, party, cheatsOf(world));
+    net?.setRoom(s.room, checkpoint, party);
     recorder = new ReplayRecorder(7, MAX_SEATS);
     view.camera.reset();
     acc = 0;

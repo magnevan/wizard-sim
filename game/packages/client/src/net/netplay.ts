@@ -32,7 +32,7 @@
  */
 import { RollbackSession, type AimPrediction, type Handover, type Transport } from '@wizard-sim/net';
 import { SIM_BUILD } from '../build-id';
-import { CONTENT_HASH, createWorld, loadRoom, roomLoaded, overrides, replaceWorld, snapshot, tuningHash, type CheatState, type PartyState, type World } from '@wizard-sim/sim';
+import { CONTENT_HASH, N_EL, cheatsOf, createWorld, loadRoom, roomLoaded, overrides, replaceWorld, snapshot, tuningHash, type CheatState, type PartyState, type World } from '@wizard-sim/sim';
 import { loadSaved, replaceTuning } from '../tune-io';
 import { roomOf, scenarioOfRoom } from '../scenarios';
 import { fromB64, toB64, type Bus } from './bus';
@@ -128,8 +128,6 @@ export class NetPlay {
   private checkpoint: string | undefined = undefined;
   /** What the party brings into that campaign area (sim PartyState). */
   private party: PartyState | undefined = undefined;
-  /** The Tools panel's cheats that stay on, carried into the match or on to its next room. */
-  private cheats: CheatState | undefined = undefined;
   private debugTimer = 0;
   /** The match whose room layout is being fetched before it begins (begin). */
   private beginning = '';
@@ -330,7 +328,7 @@ export class NetPlay {
   start(): void {
     if (this.state !== 'hosting') return;
     clearInterval(this.hostTimer);
-    const msg: StartMsg = { t: 'start', match: this.match, seed: (Date.now() & 0x7fffffff) >>> 0, room: this.room, checkpoint: this.checkpoint, party: this.party, cheats: this.cheats, delay: NET_DELAY, players: this.joinedPlayers, tuning: overrides() };
+    const msg: StartMsg = { t: 'start', match: this.match, seed: (Date.now() & 0x7fffffff) >>> 0, room: this.room, checkpoint: this.checkpoint, party: this.party, cheats: cheatsOf(this.world), delay: NET_DELAY, players: this.joinedPlayers, tuning: overrides() };
     this.sayStart(msg);
     this.startMsg = msg;
     this.begin(msg);
@@ -368,9 +366,9 @@ export class NetPlay {
   }
 
   /** Out of a match (alone, or hosting a lobby that hasn't started): the room this page announces and will start. */
-  setRoom(room: string, checkpoint?: string, party?: PartyState, cheats?: CheatState): void {
+  setRoom(room: string, checkpoint?: string, party?: PartyState): void {
     if (this.state === 'playing') return;
-    this.room = room; this.checkpoint = checkpoint; this.party = party; this.cheats = cheats;
+    this.room = room; this.checkpoint = checkpoint; this.party = party;
     this.render();
   }
 
@@ -379,13 +377,14 @@ export class NetPlay {
    * (in their seat order), which their pages follow by themselves (the start names this match as
    * `prev`). Returns false when this page can't (not in a match, or not the host).
    */
-  switchRoom(room: string, checkpoint?: string, party?: PartyState, cheats?: CheatState): boolean {
+  switchRoom(room: string, checkpoint?: string, party?: PartyState): boolean {
     const s = this.session;
     if (this.state !== 'playing' || !s || !this.isHost) return false;
     const players = this.joinedPlayers.filter((_, p) => p === this.seat || !s.isOut(p));
     for (const m of this.lobbyRoom?.members ?? []) if (players.length < MAX_SEATS && !players.includes(m.id)) players.push(m.id);
+    const cheats = this.cheatsBySeat();
     const prev = this.match;
-    this.room = room; this.checkpoint = checkpoint; this.party = party; this.cheats = cheats;
+    this.room = room; this.checkpoint = checkpoint; this.party = party;
     this.match = this.newMatch();
     const msg: StartMsg = { t: 'start', match: this.match, seed: (Date.now() & 0x7fffffff) >>> 0, room, checkpoint, party, cheats, delay: NET_DELAY, players, tuning: overrides(), prev };
     this.sayStart(msg);
@@ -394,6 +393,16 @@ export class NetPlay {
     this.begin(msg);
     this.message = `Moved the match to ${scenarioOfRoom(room).name}.`;
     return true;
+  }
+
+  /** The cheats on now, for the next match's seats: they follow their players, who close up over the seats of any who left. */
+  private cheatsBySeat(): CheatState | undefined {
+    const c = cheatsOf(this.world), s = this.session!;
+    if (!c) return undefined;
+    // 0: stays; 1: a seat nobody has had (a newcomer gets what was given to everyone); 2: left
+    const rank = (p: number): number => (p >= this.players ? 1 : p === this.seat || !s.isOut(p) ? 0 : 2);
+    const from = Array.from({ length: MAX_SEATS }, (_, p) => p).sort((p, q) => rank(p) - rank(q) || p - q);
+    return { flags: from.map((p) => c.flags[p]), runes: from.flatMap((p) => c.runes.slice(p * N_EL, (p + 1) * N_EL)) };
   }
 
   // ---- for the Esc menu (menu.ts): the same lobby as the panel, as data ----
@@ -477,7 +486,7 @@ export class NetPlay {
     this.seat = m.players.indexOf(this.bus.self);
     this.players = m.players.length;
     // The match plays the host's room (a joiner's own page may have been elsewhere): a rejoin's welcome must name it.
-    this.room = m.room; this.checkpoint = m.checkpoint; this.party = m.party; this.cheats = m.cheats;
+    this.room = m.room; this.checkpoint = m.checkpoint; this.party = m.party;
     this.joinedPlayers = m.players.slice();
     // A fresh world, put into the one everything already holds (a copy; or, from or to Survive, its pools swapped in).
     replaceWorld(this.world, createWorld(m.seed, this.players, { room: roomOf(m.room), checkpoint: m.checkpoint, party: m.party, cheats: m.cheats }));

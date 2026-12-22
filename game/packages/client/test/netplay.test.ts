@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BTN, EL, NO_INPUT, applyCheat, cheatsOf, createWorld, hashWorld, partyOf, quantize } from '@wizard-sim/sim';
+import { BTN, EL, NO_INPUT, N_EL, applyCheat, cheatsOf, createWorld, hashWorld, partyOf, quantize } from '@wizard-sim/sim';
 import { subscribe, type Bus } from '../src/net/bus';
 
 // A minimal DOM for the Co-op panel (it only needs elements to write into).
@@ -119,6 +119,41 @@ describe('online co-op over the bus', () => {
     vi.useRealTimers();
   });
 
+  it('cheats set before the match go into it, and follow their players when someone has left and the room changes', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const { NetPlay } = await import('../src/net/netplay');
+    const bus = hub(), worlds = [1, 2, 3].map((seed) => createWorld(seed, 1));
+    const pages = ['aaaa', 'bbbb', 'cccc'].map((id, i) => new NetPlay(bus(id), worlds[i], 'court', () => {})), [a, b, c] = pages;
+    a.host();
+    vi.advanceTimersByTime(1600);
+    const match = [...(b as unknown as { open: Map<string, unknown> }).open.keys()][0];
+    b.join(match); c.join(match);
+    applyCheat(worlds[0], { do: 'god' });
+    applyCheat(worlds[0], { do: 'take', who: 1, arg: EL.earth }); applyCheat(worlds[0], { do: 'take', who: 2, arg: EL.water });
+    a.start();
+    vi.advanceTimersByTime(1500);
+    const changed = (w: (typeof worlds)[0], id: number) => [0, 1, 2].map((s) => w.cheats.runes[s * N_EL + id - 1]);
+    expect(worlds.map((w) => [[...w.cheats.flags], changed(w, EL.earth), changed(w, EL.water)])).toEqual(worlds.map(() => [[2, 2, 2, 2], [0, -1, 0], [0, 0, -1]]));
+    b.leave();
+    let now = 0;
+    for (let f = 0; f < 200; f++) {
+      now += 17;
+      for (const [p, w] of [[a, worlds[0]], [c, worlds[2]]] as const) {
+        p.pump(now);
+        const s = p.session!;
+        while (s.nextScheduled <= w.clock[0] + s.delay) s.pushLocal(NO_INPUT);
+        s.advance(1);
+      }
+      vi.advanceTimersByTime(17);
+    }
+    expect(a.switchRoom('court')).toBe(true);
+    vi.advanceTimersByTime(50);
+    expect([a.players, c.seat]).toEqual([2, 1]);
+    expect(changed(worlds[0], EL.water)).toEqual([0, -1, 0]);
+    expect(hashWorld(worlds[0])).toBe(hashWorld(worlds[2]));
+    vi.useRealTimers();
+  });
+
   it('a joiner takes the host tuning, and the host can retune mid-match without a desync', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
     const { NetPlay } = await import('../src/net/netplay');
@@ -211,7 +246,7 @@ describe('online co-op over the bus', () => {
     expect(a.session!.desyncs.length + b.session!.desyncs.length).toBe(0);
     // the chapter jump: the host puts everyone into the infirmary with its well cut free, and both pages build that place
     applyCheat(wa, { do: 'give', who: 1, arg: EL.earth }); // and the cheats that are on go along
-    expect(a.switchRoom('infirmary', 'free', { v: 1, pools: { fire: 1, water: 2 } }, cheatsOf(wa))).toBe(true);
+    expect(a.switchRoom('infirmary', 'free', { v: 1, pools: { fire: 1, water: 2 } })).toBe(true);
     vi.advanceTimersByTime(50);
     expect(b.roomName).toBe('infirmary');
     expect(b.checkpointName).toBe('free');

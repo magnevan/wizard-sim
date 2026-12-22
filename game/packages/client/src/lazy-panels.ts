@@ -123,7 +123,7 @@ export class ToolsSlot extends PanelSlot<ToolsPanel> {
   get edited(): boolean { return this.real?.devEdited ?? false; }
   takeSteps(): number { return this.real?.takeSteps() ?? 0; }
   afterStep(): void {
-    if (!this.onlineNow()) this.waiting.length = 0; // the match they were for is over
+    if (!this.onlineNow()) this.dropWaiting();
     this.real?.afterStep();
   }
   flags(): string { return this.real?.flags() ?? ''; }
@@ -131,6 +131,8 @@ export class ToolsSlot extends PanelSlot<ToolsPanel> {
   set online(f: () => boolean) { this.onlineNow = f; if (this.real) this.real.online = f; }
   /** What to call the player in a seat. */
   set nameOf(f: (seat: number) => string) { this.names = f; if (this.real) this.real.nameOf = f; }
+  /** The match the waiting cheats were for is over, or has moved to another room. */
+  dropWaiting(): void { this.waiting.length = 0; }
   /** Online: this player's next input, with the next waiting cheat in it. An input with an element press keeps it, and the cheat waits a tick. */
   withCheat(input: PlayerInput, seat: number): PlayerInput {
     if (!this.waiting.length || input.press0 || input.press1) return input;

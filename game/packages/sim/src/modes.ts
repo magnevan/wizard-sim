@@ -15,7 +15,7 @@ import { tickWaves } from './waves';
 import { survivePress, tickSurvive } from './survive';
 import { atan2Turns } from './trig';
 import { BATTERY, batteryPress, driveButtons, driveSpray, driveTarget, driving, hasBattery, siteOf } from './battery';
-import { BATTERY_CHECKPOINTS, BWAVES, batteryReached, batteryStandoff, footStandoff, atRest, holdSpot, laneTarget, repairPress, tickBatteryWaves } from './battery-waves';
+import { BATTERY_CHECKPOINTS, BWAVES, batteryReached, batteryStandoff, footStandoff, atRest, crystalHolds, holdSpot, laneTarget, tickBatteryWaves } from './battery-waves';
 import { raidLoot, raidRun } from './battery-glass';
 import { ARCH, ARCHETYPES, ATTACK } from './archetypes';
 import { courtLeaveTo } from './court';
@@ -101,7 +101,7 @@ const LANES: EnemyRules = {
 
 const newBattery = (): Battery => ({
   drive: new Int8Array(MAX_SEATS).fill(-1), homeX: new Float64Array(MAX_SEATS), homeY: new Float64Array(MAX_SEATS), spent: new Float64Array(MAX_SEATS),
-  lane: new Int8Array(MAX_BODIES).fill(-1), flow: new Float64Array([1]), wellT: new Int32Array(3),
+  lane: new Int8Array(MAX_BODIES).fill(-1), flow: new Float64Array([1]), wellT: new Int32Array(3), mend: new Int32Array(3),
   outT: new Int32Array(1), raid: new Uint8Array(MAX_BODIES),
   post: new Uint8Array(MAX_BODIES), guard: newGuard(), ...newSinks(),
 });
@@ -114,9 +114,10 @@ const BATTERY_MODE: Mode = {
   enemies: LANES,
   state: (w) => { w.battery = newBattery(); },
   setup: (w, opts) => { dummies(w, opts); raiseDefenceLine(w); },
-  press: (w, inputs) => { batteryPress(w, inputs); repairPress(w, inputs); },
+  press: (w, inputs) => { batteryPress(w, inputs); },
   director: (w) => tickBatteryWaves(w),
   sheltered: atRest,
+  unhurt: crystalHolds,
   // a defence's pool is Fire only; your own is the Life you brought from the infirmary, and once the well has infused
   // you, a little Fire too
   runeMax: (w, i, id) => (w.battery!.drive[i] >= 0 ? (id === EL.fire ? RUNES.max.fire : 0)
@@ -287,7 +288,7 @@ const OPENING_MODE: Mode = {
     unlock(w, EL.sigil, ROUTE.sigil);
   },
   setup: (w, opts) => { dummies(w, opts); if (w.battery) raiseDefenceLine(w); },
-  press: (w, inputs) => { if (w.battery) { batteryPress(w, inputs); repairPress(w, inputs); } },
+  press: (w, inputs) => { if (w.battery) { batteryPress(w, inputs); } },
   director: (w) => {
     // the battery's lesson, once someone has come up to it (the encounter is the battery's here: no dev waves)
     if (batteryOn(w) || atBattery(w)) tickBatteryWaves(w);
@@ -307,6 +308,7 @@ const OPENING_MODE: Mode = {
     }
   },
   sheltered: atRest,
+  unhurt: crystalHolds,
   spares: atGate,
   blocks: shieldStops,
   // a defence's pool is Fire only, filling as fast as the well still gives; your own are the party's

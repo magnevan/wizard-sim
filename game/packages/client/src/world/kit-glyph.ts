@@ -49,6 +49,14 @@ export function setGlyphState(id: string, state: GlyphState | number, fade = GLY
   if (fade <= 0) LEVEL[i] = TARGET[i];
   return true;
 }
+/**
+ * Light a dark run outward from the network's start: lit as far as `reach` u along it (GlyphRun.s0 is where the run
+ * itself starts), dark beyond, at once. Kept in LEVEL as 2 + reach; setGlyphState ends it.
+ */
+export function runGlyph(id: string, reach: number): void {
+  const i = IDS.get(id);
+  if (i !== undefined) LEVEL[i] = TARGET[i] = 2 + Math.max(0, reach);
+}
 /** Advance the glyphs to time t (seconds): the pulse, and each run's brightness toward its target. Called by spinKit. */
 export function stepGlyphs(t: number) {
   U.uTime.value = t;
@@ -98,7 +106,8 @@ const FRAG = /* glsl */ `
   }
   void main() {
     #include <logdepthbuf_fragment>
-    float s = vG.x, hw = vG.w, run = vG.z, B = vB;
+    float s = vG.x, hw = vG.w, run = vG.z, B = vB, front = 0.0;
+    if (vB > 1.5) { float past = vB - 2.0 - s; B = smoothstep(0.0, 1.2, past); front = B * smoothstep(4.0, 0.6, past); }   // (runGlyph)
     // the swell running out from the start: slow, long, a broad bright crest
     float swell = pow(0.5 + 0.5 * sin(6.2832 * (s / 16.0 - uTime * 0.2)), 5.0);
     float pulse = 0.78 + 0.5 * swell;
@@ -138,7 +147,7 @@ const FRAG = /* glsl */ `
         halo = B * 0.34 * pulse * exp(-(r - 1.0) * hw / ${GLYPH.halo.toFixed(2)} * 3.0);
       }
     }
-    glow = clamp(glow, 0.0, 1.0);
+    glow = clamp(glow * (1.0 + 1.5 * front), 0.0, 1.0); halo *= 1.0 + front;   // hot at the front of a light running out
     // premultiplied: the carving darkens what's under it, the light adds to it
     vec3 dark = vec3(0.05, 0.045, 0.04);
     float cover = carve * (1.0 - 0.7 * glow);

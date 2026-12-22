@@ -1,4 +1,5 @@
 import { SPEAKERS, type Place, type SpeakerKey } from './speakers';
+import type { World } from './world';
 
 /**
  * Every spoken line: who says it (speakers.ts), the words, and how long it stays (talk.ts says when, client captions.ts
@@ -46,12 +47,14 @@ const LIST = [
   { key: 'feeds', by: 'nurse', text: 'Cut the vines off the tent lines and it will reach the beds!', seconds: 3.5 },
   { key: 'moreUp', by: 'wellSoldier', text: "There are more of us up the road who can't walk this far. Follow the lamps.", seconds: 5 },
   { key: 'haveThis', by: 'comingNurse', text: 'I have this one. See to the others.', seconds: 3 },
-  { key: 'horn', by: 'sergeant', text: 'Two on the horn, and I come.', seconds: 2.5 },
   { key: 'benchThanks', by: 'benchSoldier', text: "That's better than any view. Thank you.", seconds: 3 },
   { key: 'pairThanks', by: 'pairSoldier', text: 'Oh, thank you. We can walk from here.', seconds: 3 },
-  // a sound told in words, for as long as it has none of its own (the audio's hook is EV.glassJam)
-  { key: 'crunch', who: 'Far to the west', place: 'battery', text: 'A long, splintering crunch. The glass has stopped.', seconds: 3.5 },
-  { key: 'thatWasTwo', by: 'gateSergeant', text: "That was two. The gate's ours. The well's yours.", seconds: 3.5 },
+  // the battery's end
+  { key: 'keepAt', by: 'gateSergeant', text: "Keep at them! I've got the gate!", seconds: 3 },
+  { key: 'getItLit', by: 'gateSergeant', text: 'That crystal runs the battery and the wall. Get it lit.', seconds: 4 },
+  { key: 'goWest', by: 'gateSergeant', text: "It'll close from here to the bridge. Past that there's another well, and it's gone dark. Go, before they find the hole!", seconds: 7 },
+  { key: 'comeOnWest', by: 'westGuide', text: 'Come on! This way!', seconds: 2.5 },
+  { key: 'itsDead', by: 'westGuide', text: "That's the one. It's dead.", seconds: 3 },
   { key: 'gotIn', by: 'youngGuard', text: 'Goblins got in! The sergeant needs hands at the main gate.', seconds: 3.5 },
   { key: 'thisWay', by: 'youngGuardOnWay', text: 'This way!', seconds: 2 },
   { key: 'practice', by: 'youngGuardOnWay', text: 'Practice goblins. Cut us a way through!', seconds: 3 },
@@ -70,5 +73,5 @@ export type LineKey = (typeof LIST)[number]['key'];
 export const LINES: readonly Line[] = LIST;
 export const lineId = (key: LineKey): number => LIST.findIndex((l) => l.key === key);
 /** The name over a line, and the place it is said in. */
-export const lineWho = (l: Line): string => (l.by ? SPEAKERS[l.by].who : l.who ?? '');
+export const lineWho = (l: Line, w: World): string => (l.by ? SPEAKERS[l.by].name?.(w) ?? SPEAKERS[l.by].who : l.who ?? '');
 export const linePlace = (l: Line): Place => (l.by ? SPEAKERS[l.by].place : l.place!);

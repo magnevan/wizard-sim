@@ -111,7 +111,7 @@ function setAi(w: World, i: number, state: number): void { w.bodies.ai[i] = stat
 /** Plain damage from an enemy to a body, plus knockback. Stone armour's coat bites back. */
 function strike(w: World, src: number, t: number, dmg: number, knock: number, dx: number, dy: number, burn: boolean): void {
   const b = w.bodies, s = w.seats;
-  if (possessed(w, t) || hopSafe(w, t)) return; // a blow at a fixture (possess.ts), or at a wizard mid-hop: nothing lands
+  if (possessed(w, t) || hopSafe(w, t) || w.mode.unhurt?.(w, t)) return; // a blow at a fixture (possess.ts), or at a wizard mid-hop: nothing lands
   let d = dmg;
   // A conjured guard (guards.ts): a parry or a Bulwark block stops the blow; resistance cuts it.
   if (t < MAX_SEATS && s.guard[t]) {
@@ -380,7 +380,7 @@ function dash(w: World, i: number): void {
   if (tl > 0.05) { const k = Math.min(1, step / tl); b.x[i] += tx * k; b.y[i] += ty * k; }
   for (let s = 0; s < MAX_SEATS; s++) {
     if (b.kind[s] !== KIND.wizard || b.downed[s] || b.heldBy[s] >= 0) continue;
-    if (possessed(w, s) || hopSafe(w, s) || len(b.x[s] - b.x[i], b.y[s] - b.y[i]) > b.r[s] + b.r[i] + 0.2) continue;
+    if (possessed(w, s) || hopSafe(w, s) || w.mode.unhurt?.(w, s) || len(b.x[s] - b.x[i], b.y[s] - b.y[i]) > b.r[s] + b.r[i] + 0.2) continue;
     b.holding[i] = s; b.heldBy[s] = i; b.grabHp[i] = b.hp[i];
     w.events.push({ tick: w.clock[0], kind: 'hit', who: s, x: b.x[s], y: b.y[s], amount: 0, ev: EV.grabbed, text: 'Grabbed!' });
     setAi(w, i, AI.grab);

@@ -2,10 +2,10 @@
 import { shieldLine } from './shield-line';
 import { Lotus } from './lotus';
 import * as THREE from 'three';
-import { TERRAIN, WALL, BSTEP, MAX_SEATS, WELL, glassFront, glassRunning, pedestalNear, possessed, siteOf, wellDry, type BatterySite, type World } from '@wizard-sim/sim';
-import { glyphIds, setGlyphState } from '../world/kit-glyph';
+import { TERRAIN, WALL, BSTEP, MAX_SEATS, WELL, crystalState, glassFront, pedestalNear, possessed, siteOf, wellDry, type BatterySite, type World } from '@wizard-sim/sim';
+import { glyphIds, runGlyph, setGlyphState } from '../world/kit-glyph';
 import { hasKitModel, kitModel, M } from '../world/kit-render';
-import { pulseWellLight, setWellLight } from '../world/kit-lights';
+import { setWellLight } from '../world/kit-lights';
 
 /** u: where a head sits without the tower's model (kit.json setpiece.defence-tower's height, 8 m); with it, on its top. */
 const TOWER_H = 8 * M;
@@ -25,12 +25,14 @@ type KitGround = { loadedAt: number; heightAt(x: number, z: number): number };
 const madeModels = (): number =>
   (hasKitModel('defence-tower') ? 1 : 0) | (hasKitModel('battery-flame-head') ? 2 : 0) | (hasKitModel('spiked-barricade') ? 4 : 0);
 
-/** Ticks one pulse of the well's crystal lasts. */
-const PULSE_TICKS = 96;
+/** s after Fire touches the crystal that its light sets out along the feed lines, s it takes to the furthest lotus, and how far (u) that is from the crystal. */
+const RUN_FROM = 1, RUN = 3.2, RUN_FAR = 36;
+/** What a feed line and a lotus still have of their light as the crystal gives out: a third of the way less with each group beaten. */
+const FAILING = 0.7;
+/** s the lines take to dim a step, and to go dark. */
+const DIM = 0.6, OUT_S = 0.35;
 
 export class BatteryView {
-  private called = -PULSE_TICKS;
-  private pulsing = false;
   readonly group = new THREE.Group();
   private site: BatterySite | null = null;
   private line?: ReturnType<typeof shieldLine>;
@@ -68,7 +70,7 @@ export class BatteryView {
   }
 
   /** Bring the battery's stand-ins up to the world (built once per room that has one). */
-  sync(w: World, ground: Ground, kit: KitGround, look: THREE.Vector3): void {
+  sync(w: World, ground: Ground, kit: KitGround): void {
     if (!w.battery || !siteOf(w.def).towers.length || !siteOf(w.def).well) {
       if (this.world) setWellLight(1);   // a well seen with no battery in play stands lit
       this.show(false); this.world = null; return;
@@ -76,21 +78,19 @@ export class BatteryView {
     // a room entered before its art loaded is built with stand-ins, and again once the models arrive
     // (and one entered from another scene's room, while that scene still stands, again on its own)
     if (siteOf(w.def) !== this.site || kit.loadedAt !== this.builtOn || (!this.site.lotus && madeModels() !== this.made)) this.build(w, ground, kit);
-    if (this.world !== w) { this.world = w; this.feedLevel = -1; this.called = -PULSE_TICKS; }
+    if (this.world !== w) { this.world = w; this.feedLevel = -1; }
     this.show(true);
     // the shield's channel and pylons wake with the glass: the battery's own till the breach, then all of them as it comes back past each
     const back = glassFront(w), whole = w.battery.wellT[2] === 0 && w.walls.type[0] === WALL.barrier && w.walls.owner[0] === TERRAIN;
-    // the jam sputters only for someone near enough to see it
-    const held = back !== undefined && !glassRunning(w) && ground(back, this.site!.wallY).distanceTo(look) < 70;
-    this.line?.update(back ?? (whole ? this.site!.gate[0] : Infinity), held, w.clock[0] / 60);
-    const b = w.battery, step = w.enc.state[1], on = w.enc.state[0] !== 0;
+    this.line?.update(back ?? (whole ? this.site!.gate[0] : Infinity), w.clock[0] / 60);
+    const b = w.battery, crystal = crystalState(w), failing = crystal.is === 'failing' ? crystal.k : 0, step = w.enc.state[1], on = w.enc.state[0] !== 0;
     const live = !wellDry(w) || b.wellT[2] >= Math.round(WELL.relit * 60);
     // each head points where its driver aims, else straight out
     for (let k = 0; k < this.heads.length; k++) {
       const s = b.drive.indexOf(k);
       const head = this.heads[k];
       if (head instanceof Lotus) {
-        head.pose(w, s, live, b.wellT[2] > 0, b.wellT[2] > 0 ? 0 : 1 - b.flow[0]);
+        head.pose(w, s, live, b.wellT[2] > 0, failing);
         continue;
       }
       const f = s >= 0 && possessed(w, s) ? w.mode.possession!.face(w, s) : OUT;
@@ -105,23 +105,17 @@ export class BatteryView {
     }
     // the stakes break as the lesson moves on from your arrival
     this.stakes.visible = !on || step === BSTEP.arrive;
-    // the feed lines carry the well's flow: out once it's dry, back with the repair
-    const level = b.wellT[2] > 0 ? Math.min(1, b.wellT[2] / (WELL.relit * 60)) : wellDry(w) ? 0 : step === BSTEP.breath ? b.flow[0] : 0.35 + 0.65 * b.flow[0];
-    if (Math.abs(level - this.feedLevel) > 0.02) {
+    // the feed lines dim with the crystal and go dark as it bursts; lit again, its light runs out along them to the lotuses
+    const relit = b.wellT[2] / 60, level = crystal.is === 'relit' ? Math.min(1, Math.max(0.05, relit / WELL.relit)) : wellDry(w) ? 0 : 1 - FAILING * failing;
+    if (relit > 0 && relit < WELL.relit) for (const id of this.feeds) runGlyph(id, Math.max(0, relit - RUN_FROM) / RUN * RUN_FAR);
+    if (Math.abs(level - this.feedLevel) > 0.02 || (level === 1 && this.feedLevel < 1)) {
       const fresh = this.feedLevel < 0;
       this.feedLevel = level;
-      for (const id of this.feeds) setGlyphState(id, level, fresh ? 0 : step === BSTEP.breath ? 0.15 : 0.6);
+      if (!relit || relit >= WELL.relit) for (const id of this.feeds) setGlyphState(id, level, fresh || relit ? 0 : level ? DIM : OUT_S);
       // and the well's crystal (world/kit-lights.ts): lit while it flows, dark once it's dry
       setWellLight(level);
     }
-    // three beats of the crystal after a press too far off to mend it
-    const age = (w.clock[0] - this.called) / PULSE_TICKS;
-    if (age >= 0 && age < 1) { this.pulsing = true; pulseWellLight(this.feedLevel, Math.abs(Math.sin(age * 3 * Math.PI)) * (1 - age / 2)); }
-    else if (this.pulsing) { this.pulsing = false; setWellLight(this.feedLevel); }
   }
-
-  /** The crystal pulses from tick `tick` (EV.wellCall). */
-  pulse(tick: number): void { if (tick < this.called || tick - this.called >= PULSE_TICKS) this.called = tick; }
 
   private show(on: boolean): void { this.group.visible = on; if (this.line) this.line.fires.visible = on; }
 

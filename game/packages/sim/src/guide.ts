@@ -1,6 +1,7 @@
 /**
  * Someone you follow (docs/explorations/2026-12-22-opening-made-clear.md): the young guard from the start court to the
- * guards' yard, and the orderly from the yard down to the infirmary. Each walks a route of markers (`<prefix><n>`,
+ * guards' yard, the orderly from the yard down to the infirmary, and one of the battery's gate people west along the
+ * returning glass. Each walks a route of markers (`<prefix><n>`,
  * tools/kit/worlds/opening.world.json) ahead of the hindmost wizard who is playing:
  *
  *   COMING  (the guard) the court's lamps have burst: he runs up the walk to fetch you.
@@ -13,7 +14,9 @@
  * Their bodies are allies: a blade only nudges one (with a flinch and a scolding), nothing takes their last health, and
  * no enemy rule is theirs. All of it lives in w.guide and runs inside step(). why: code/2026-12-22-guide-in-the-sim
  */
-import { ARCH } from './archetypes';
+import { ARCH, ARCHETYPES } from './archetypes';
+import { GLASS } from './battery-glass';
+import { letGo } from './battery-guard';
 import type { Blow } from './blows';
 import { BS } from './bout';
 import { T } from './config';
@@ -26,11 +29,11 @@ import { orderlyPlace } from './orderly';
 import { ROAD, roadGroups, roadStanding } from './road';
 import type { RoomDef } from './room';
 import { spawnAlly } from './spawn';
-import { lineDone, say } from './talk';
+import { lineDone, say, saying } from './talk';
 import { lineId, type LineKey } from './lines';
 import { LESSON, LESSON_PHASE, TS } from './teaching';
 import { atan2Turns } from './trig';
-import { KIND, MAX_SEATS, type Guide, type World } from './world';
+import { AI, KIND, MAX_SEATS, type Guide, type World } from './world';
 
 export const LEAD = {
   /** u along the route they keep past the hindmost wizard. */
@@ -61,6 +64,8 @@ export const LEAD = {
   latest: 45,
   /** And when the yard ended before she sent you: nothing more will be said there. */
   quiet: 30,
+  /** s after the glass sets off at which somebody leads the party west though the sergeant hasn't sent them. */
+  unsent: 6,
   /** s without getting nearer before they are moved up the route. */
   stuck: 3,
 } as const;
@@ -71,12 +76,13 @@ export const LEAD_PHASE = { wait: 0, coming: 1, lead: 2, back: 3, there: 4, off:
 export const LEADERS = [
   { id: 'guard', marker: 'guide-' },
   { id: 'orderly', marker: 'lead-nurse-' },
+  { id: 'west', marker: 'lead-west-' },
 ] as const;
-export const LEAD_GUARD = 0, ORDERLY_LEAD = 1;
+export const LEAD_GUARD = 0, ORDERLY_LEAD = 1, WEST_LEAD = 2;
 
-/** w.guide.state, per leader: phase, body slot + 1, ticks waiting, ticks of flinch, lines said (bits), ticks stuck. */
-const LS = { phase: 0, body: 1, still: 2, flinch: 3, said: 4, stuck: 5 } as const;
-const N_LS = 6;
+/** w.guide.state, per leader: phase, body slot + 1, ticks waiting, ticks of flinch, lines said (bits), ticks stuck, and which patient they are, plus one. */
+const LS = { phase: 0, body: 1, still: 2, flinch: 3, said: 4, stuck: 5, who: 6 } as const;
+const N_LS = 7;
 /** w.guide.pos, per leader: how far along the route they are, how far they are going, and the hindmost's best. */
 const LP = { s: 0, goal: 1, mark: 2 } as const;
 const N_LP = 3;
@@ -129,6 +135,8 @@ export function routeAt(r: LeadRoute, x: number, y: number, from = 0, to = Infin
 export const leadPhase = (w: World, n: number): number => (w.guide ? w.guide.state[n * N_LS + LS.phase] : LEAD_PHASE.off);
 /** Leader n's body, or -1. */
 export const leadBody = (w: World, n: number): number => (w.guide ? w.guide.state[n * N_LS + LS.body] - 1 : -1);
+/** Which patient (an index into PATIENTS) leads the party west, or -1: the guard, or nobody yet. */
+export const leadWho = (w: World): number => (w.guide ? w.guide.state[WEST_LEAD * N_LS + LS.who] - 1 : -1);
 export const leadFlinch = (w: World, n: number): number => w.guide!.state[n * N_LS + LS.flinch];
 /** Ticks leader n has stood waiting. */
 export const leadWaiting = (w: World, n: number): number => w.guide!.state[n * N_LS + LS.still];
@@ -203,9 +211,17 @@ function due(w: World, n: number): number | undefined {
     const burst = !!t && (t[TS.phase] === LESSON_PHASE.dead || (t[TS.phase] === LESSON_PHASE.dying && t[TS.t] >= T(LESSON.burst)));
     return burst ? LEAD.from : undefined;
   }
+  // west: as the sergeant says where the wall is still open, or a while after the glass set off if she can't
+  if (n === WEST_LEAD) return w.battery && (saying(w, 'goWest') || w.battery.wellT[2] >= T(GLASS.from + LEAD.unsent)) ? 0 : undefined;
   // the orderly: once the drum someone played is stopped and the sergeant has sent you with her
   const d = w.drum?.state;
   return d && d[DS.entered] && d[DS.phase] === DRUM_PHASE.done ? 0 : undefined;
+}
+
+/** A soldier becomes someone you follow: their own body, unarmed of its fight. */
+function recruit(w: World, i: number): void {
+  const b = w.bodies, a = ARCHETYPES[ARCH.guide];
+  b.arch[i] = ARCH.guide; b.hp[i] = b.maxHp[i] = a.hp; b.speedMult[i] = 1; b.target[i] = -1; b.down[i] = 0; b.ai[i] = AI.approach; b.aiT[i] = 0;
 }
 
 function tickLeader(w: World, n: number, r: LeadRoute): void {
@@ -218,17 +234,20 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
     // not before the sergeant has sent you with her and had her say (talk.ts tellAfter), or the two would talk at once
     // (with the yard ended before she had a word there is nothing to wait for)
     const latest = drumOver(w) && !w.talk?.told[lineId('thatsUs')] ? LEAD.quiet : LEAD.latest;
-    if (n === ORDERLY_LEAD && (++st[o + LS.still] <= T(LEAD.after) || (st[o + LS.still] <= T(latest) && !(lineDone(w, 'thatsUs') && lineDone(w, 'horn'))))) return;
+    if (n === ORDERLY_LEAD && (++st[o + LS.still] <= T(LEAD.after) || (st[o + LS.still] <= T(latest) && !(lineDone(w, 'thatsUs'))))) return;
     // the orderly is the woman in the yard (orderly.ts), who gets up from wherever she is
     const at = n === ORDERLY_LEAD ? orderlyPlace(w) : undefined;
     const [x, y] = at ? [at.x, at.y] : routePoint(r, from);
-    const i = spawnAlly(w, ARCH.guide, x, y, {});
+    // (and whoever leads west is one of those who hold the battery's gate)
+    const theirs = n === WEST_LEAD ? letGo(w) : undefined;
+    if (theirs) { recruit(w, theirs.body); st[o + LS.who] = theirs.who + 1; }
+    const i = theirs?.body ?? spawnAlly(w, ARCH.guide, x, y, {});
     if (i < 0) return; // no room: tried again next tick
     st[o + LS.body] = i + 1;
     st[o + LS.still] = 0;
     pos[p + LP.s] = pos[p + LP.goal] = from;
     phase = st[o + LS.phase] = n === LEAD_GUARD ? LEAD_PHASE.coming : LEAD_PHASE.lead;
-    if (n !== LEAD_GUARD) say1(w, n, SAID.came, 'followMe', 8);
+    if (n === ORDERLY_LEAD) say1(w, n, SAID.came, 'followMe', 8);
   }
   const i = st[o + LS.body] - 1;
   if (i < 0) return;
@@ -263,7 +282,7 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
       // not while the thorns are what holds them up and you are at them
       else if (st[o + LS.still] > T(LEAD.dawdle) && hind.s < s - LEAD.back - 1 && s < total - LEAD.near) {
         phase = LEAD_PHASE.back; st[o + LS.still] = 0; pos[p + LP.mark] = hind.s;
-        say(w, n === LEAD_GUARD ? 'comeOn' : 'comeAlong', 3, { again: 6 });
+        say(w, n === LEAD_GUARD ? 'comeOn' : n === WEST_LEAD ? 'comeOnWest' : 'comeAlong', 3, { again: 6 });
       }
     } else st[o + LS.still] = 0;
   }
@@ -273,7 +292,8 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
   }
   if (phase === LEAD_PHASE.there) {
     goal = total;
-    if (n !== LEAD_GUARD) say1(w, n, SAID.there, 'hereWeAre', 6);
+    if (n === WEST_LEAD) say1(w, n, SAID.there, 'itsDead', 6);
+    else if (n !== LEAD_GUARD) say1(w, n, SAID.there, 'hereWeAre', 6);
     else if (lineShow(w)) { // (else somebody is in front of her line already, and she has seen them)
       say1(w, n, SAID.sergeant, 'theSergeant', 6); // wherever she is: first who she is, then the call
       say1(w, n, SAID.there, 'helpHere', 7);

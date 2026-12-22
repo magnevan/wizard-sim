@@ -1,10 +1,10 @@
 /**
  * The battery's prompts: the keys for what each step of the lesson asks of you (sim/src/battery-waves.ts has the
  * steps), drawn as pictures (key-caps.ts), with a few words over them for what each is for. No sentences: they're
- * hard to read as you enter a battle. The infusion's and the repair's lines are approved wording, not placeholders.
+ * hard to read as you enter a battle. The infusion's and the crystal's lines are approved wording, not placeholders.
  * why: design/2026-11-12-key-prompts-as-pictures
  */
-import { BSTEP, KIND, MAX_SEATS, allDown, risesAlone, sinking, type World } from '@wizard-sim/sim';
+import { BSTEP, KIND, LEAD_PHASE, MAX_SEATS, WELL, WEST_LEAD, allDown, infused, leadBody, leadPhase, lineDone, risesAlone, sinking, wellAway, type World } from '@wizard-sim/sim';
 import type { Token } from './key-caps';
 
 export interface BatteryPrompt { keys: Token[]; head?: string }
@@ -46,30 +46,33 @@ export function downPrompt(w: World, i: number, final = false): BatteryPrompt | 
   return undefined;
 }
 
-/** Near the well once the fight is over, but short of reach: no key, since it wouldn't work from there. */
-export const APPROACH: BatteryPrompt = { head: 'Go to the crystal', keys: [] };
-
 /**
- * For every seat once the well has run dry, by step (beats 6 and 7, and the repair). The infusion's head is approved
- * wording (r2-battery-transition). The repair's names the crystal you see.
+ * For every seat once the crystal has burst, by step: with its Fire in hand, and near the crystal while it waits to be
+ * lit. The infusion's head is approved wording (r2-battery-transition).
  */
 export const OWN_FIRE: Partial<Record<number, BatteryPrompt>> = {
-  [BSTEP.hands]: { head: 'You\'ve learned to channel fire', keys: [F, 'then', { key: 'rmb' }] },
-  [BSTEP.after]: { head: 'Mend the crystal', keys: [{ key: 'x' }] },
+  [BSTEP.hands]: { head: 'You\'ve learned to channel fire', keys: [F, 'then', { key: 'rmb', hold: true }] },
+  [BSTEP.after]: { head: 'Light the crystal', keys: [F, 'then', { key: 'rmb', hold: true }] },
 };
 
 const LOTUS_STEP_UP: BatteryPrompt = { ...STEP_UP, head: 'Turrets failing! Take manual control' };
 const LOTUS_RING: BatteryPrompt = { ...DRIVING[BSTEP.ring]!, head: 'Shield down! Fire nova' };
-/** Once the returning glass has jammed; it runs unremarked, for the party to watch. */
-const LOTUS_REPAIR: BatteryPrompt = { head: 'Shield jammed! Follow the glass west', keys: [] };
+/** Where the opening ends for now: past the bridge, once whoever led the party there has said their line, for a wizard this near them (u). */
+export const THE_END: BatteryPrompt = { head: 'The opening ends here for now', keys: [] };
+const END_NEAR = 25;
+/** Is seat i at the opening's end, with its guide? */
+export function atTheEnd(w: World, i: number): boolean {
+  const g = leadBody(w, WEST_LEAD), b = w.bodies;
+  return g >= 0 && leadPhase(w, WEST_LEAD) === LEAD_PHASE.there && lineDone(w, 'itsDead') && Math.hypot(b.x[g] - b.x[i], b.y[g] - b.y[i]) < END_NEAR;
+}
 
-/** The breath before the well fails: its coughs have no sound of their own, so they are told. */
-const CHOKING: BatteryPrompt = { head: 'The well is choking...', keys: [] };
-
-export function lessonPrompt(step: number, driving: boolean, lotus: boolean): BatteryPrompt | undefined {
-  if (lotus && step === BSTEP.repair) return LOTUS_REPAIR;
-  if (step === BSTEP.breath) return CHOKING;
-  if (step >= BSTEP.dry) return OWN_FIRE[step];
+/** What the lesson asks of seat i at this step. */
+export function lessonPrompt(w: World, i: number, driving: boolean, lotus: boolean): BatteryPrompt | undefined {
+  const step = w.enc.state[1];
+  if (step === BSTEP.repair) return atTheEnd(w, i) ? THE_END : undefined;
+  if (step === BSTEP.after && wellAway(w, i) >= WELL.see) return undefined; // it takes no Fire yet, or an arrow stands for the words (view3d/hud3d.ts)
+  if (step === BSTEP.hands && !infused(w)) return undefined;
+  if (step >= BSTEP.hands) return OWN_FIRE[step];
   if (driving) return lotus && step === BSTEP.ring ? LOTUS_RING : DRIVING[step];
   if (step <= BSTEP.brute) return lotus ? LOTUS_STEP_UP : STEP_UP;
 }

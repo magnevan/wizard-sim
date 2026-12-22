@@ -1,6 +1,6 @@
 /**
  * What the academy's shield rises from in the opening: a stone channel along its whole line, from the battery's east end
- * to the trunks it jams on and a little past them, with pylons standing in it. Asleep, the channel is dark and each
+ * to the last pylon its crystal feeds and on past the next one, which stays dark, with pylons standing in it. Asleep, the channel is dark and each
  * pylon's two bronze arms lie flat beside a steel ball. As the glass reaches a pylon its arms rise and close round the
  * ball, which climbs between them and lights; as the glass goes, they fall open again.
  *
@@ -24,8 +24,8 @@ const GORGE = -4, STOREY = 1.5;
 const LIP = 1.6, PARAPET = 0.1;
 /** u: about how far apart the pylons stand, and the straps across the channel. */
 const APART = 9.75, STRAP = 3.25;
-/** u past the jam that the channel runs on, dark, and where the last pylon the glass reached stands, east of it. */
-const BEYOND = 9.5, HELD = 3;
+/** u past the glass's end, where the last lit pylon stands, that the channel runs on, dark: to the next pylon. */
+const BEYOND = 12;
 /** Seconds a pylon takes to wake, and to fall asleep. */
 const WAKE = 0.75, SLEEP = 1;
 /** The channel's half widths (u): the light's bed, the bronze lip, the stone; and the tops of the stone and the lip. */
@@ -208,8 +208,8 @@ function spine(k: number): { x: number; y: number; lean: number }[] {
   return out;
 }
 
-/** Writes pylon p as it is at wakefulness `arms` (which overshoots a little) and light `lit`, its light at `flick`. */
-function pose(p: Pylon, z: number, arms: number, lit: number, flick: number): void {
+/** Writes pylon p as it is at wakefulness `arms` (which overshoots a little) and light `lit`. */
+function pose(p: Pylon, z: number, arms: number, lit: number): void {
   const m = new Pen(p.metal, p.metalAt), line = spine(arms);
   for (const side of [-1, 1]) {
     const at = (i: number, j: number) => {
@@ -231,10 +231,10 @@ function pose(p: Pylon, z: number, arms: number, lit: number, flick: number): vo
     const a = BALL.getX(i), b = BALL.getY(i), c = BALL.getZ(i), r = BALL_R * 0.97;
     m.put(p.x + a * r, by + b * r, z + c * r, a, b, c);
   }
-  const l = new Pen(p.light, p.lightAt), r = BALL_R * 1.03 * smooth(lit * 1.4) * (0.94 + 0.06 * flick);
+  const l = new Pen(p.light, p.lightAt), r = BALL_R * 1.03 * smooth(lit * 1.4);
   for (let i = 0; i < BALL.count; i++) l.put(p.x + BALL.getX(i) * r, by + BALL.getY(i) * r, z + BALL.getZ(i) * r);
   // the beam from the cup up to the ball
-  const w0 = 0.05 * lit * flick, w1 = w0;
+  const w0 = 0.05 * lit, w1 = w0;
   for (let i = 0; i < BEAM; i++) {
     const a0 = (i / BEAM) * Math.PI * 2, a1 = ((i + 1) / BEAM) * Math.PI * 2, y0 = p.g + 0.5, y1 = by;
     const q = (a: number, w: number, y: number) => l.put(p.x + Math.cos(a) * w, y, z + Math.sin(a) * w);
@@ -245,13 +245,13 @@ function pose(p: Pylon, z: number, arms: number, lit: number, flick: number): vo
     l.put(p.x, p.g + 0.53, z); l.put(p.x + Math.cos(a1) * c, p.g + 0.53, z + Math.sin(a1) * c); l.put(p.x + Math.cos(a0) * c, p.g + 0.53, z + Math.sin(a0) * c);
   }
   // the halo faces the camera, which never turns
-  const h = new Pen(p.glow, p.glowAt), s = 1.7 * lit * (0.8 + 0.2 * flick), sy = Math.cos(PITCH) * s, sz = -Math.sin(PITCH) * s, near = 0.5;
+  const h = new Pen(p.glow, p.glowAt), s = 1.7 * lit, sy = Math.cos(PITCH) * s, sz = -Math.sin(PITCH) * s, near = 0.5;
   for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) h.put(p.x + a * s, by + b * sy + Math.sin(PITCH) * near, z + b * sz + Math.cos(PITCH) * near);
 }
 
 /** `scene` puts a sim point in the kit's scene; `heightAt` is the kit's ground under a sim point, NaN where there is none. */
 export function shieldLine(site: BatterySite, scene: (x: number, y: number) => T.Vector3, heightAt: HeightAt) {
-  const [left, right] = site.gate, y = site.wallY, jam = site.jam?.[0] ?? left;
+  const [left, right] = site.gate, y = site.wallY, end = site.end?.[0] ?? left;
   const o = scene(right, y), dx = o.x - right, z = o.z;
   // the effects' scene is in sim space, the kit's is moved
   const group = new T.Group(), fires = new T.Group(), pylons: Pylon[] = [];
@@ -259,10 +259,10 @@ export function shieldLine(site: BatterySite, scene: (x: number, y: number) => T
   /** The channel's light: each vertex's sim x and full colour, dark west of the glass. */
   const beds: { a: number; b: number; mesh: T.Mesh; from: number; to: number; dark: Rgb; lit: Rgb }[] = [];
   const spans = Math.round((right - left) / APART);
-  for (const s of stretchesOf(jam - BEYOND, right + 1, y, heightAt)) {
+  for (const s of stretchesOf(end - BEYOND, right + 1, y, heightAt)) {
     const stone = new Build(), metal = new Build(true), bed = new Build(), light = new Build(), glow = new Build(), shade = new Build(), roots: number[] = [], fans: number[] = [], g = s.g;
     const main = s.b > right;
-    const at = main ? Array.from({ length: spans + 1 }, (_, i) => left + (right - left) * i / spans) : s.a < jam ? [s.a + 1, jam + HELD] : evenly(s);
+    const at = main ? Array.from({ length: spans + 1 }, (_, i) => left + (right - left) * i / spans) : s.a < end ? [s.a + 1, end] : evenly(s);
     const rand = (i: number) => { const v = Math.sin(i * 127.1 + s.a * 3.7) * 43758.5; return v - Math.floor(v); };
     const { a, b } = s;
     // the kerbs, stone by stone, over a dark joint
@@ -349,42 +349,38 @@ export function shieldLine(site: BatterySite, scene: (x: number, y: number) => T
     if (typeof document !== 'undefined' && roots.length) group.add(tuftCards(roots, fans));
   }
   // the map's own tufts would stand through the stone, and through the glass's foot at the gorge's lips
-  clearEdgeGrass(jam - BEYOND + dx, right + 1 + dx, z, EDGE + 0.3);
+  clearEdgeGrass(end - BEYOND + dx, right + 1 + dx, z, EDGE + 0.3);
   group.updateMatrixWorld(true);
   freeze(group);
   fires.updateMatrixWorld(true);
   freeze(fires);
 
-  let front = NaN, last = NaN, flickWas = 1;
+  let front = NaN, last = NaN;
   return {
     group,
     /** The orbs, beams and glow, for the effects' scene: there the colour grade leaves their white alone. */
     fires,
-    /** The glass stands east of sim x `from` (Infinity: nowhere), `held` there by the jam or not; `t` is the sim's clock (s). */
-    update(from: number, held: boolean, t: number): void {
-      // the held end sputters
-      const flick = held ? (Math.sin(t * 23) * Math.sin(t * 7.3) > 0.55 ? 0.35 : 0.85 + 0.15 * Math.sin(t * 31)) : 1;
+    /** The glass stands east of sim x `from` (Infinity: nowhere); `t` is the sim's clock (s). */
+    update(from: number, t: number): void {
       const dt = t - last, jump = !(dt >= 0 && dt < 0.5);
       last = t;
-      if (from !== front || flick !== flickWas) for (const b of beds) {
-        if (from === front && (b.a > from + 9 || b.b < from)) continue;   // (a sputter reaches 9 u)
+      if (from !== front) for (const b of beds) {
         const x = b.mesh.geometry.attributes.position, c = b.mesh.geometry.attributes.color;
         for (let i = b.from; i < b.to; i++) {
-          const past = x.getX(i) - dx - from, k = past <= 0 ? 0 : smooth(past / 1.6) * (past < 9 ? 1 - (1 - flick) * (1 - past / 9) : 1);
+          const past = x.getX(i) - dx - from, k = past <= 0 ? 0 : smooth(past / 1.6);
           c.setXYZ(i, b.dark[0] + (b.lit[0] - b.dark[0]) * k, b.dark[1] + (b.lit[1] - b.dark[1]) * k, b.dark[2] + (b.lit[2] - b.dark[2]) * k);
         }
         c.needsUpdate = true;
       }
       const touched = new Set<T.Mesh>();
       for (const p of pylons) {
-        const on = p.x - dx >= from - 0.01, near = held && on && p.x - dx < from + 9;
+        const on = p.x - dx >= from - 0.01;
         p.k = jump ? (on ? 1 : 0) : Math.max(0, Math.min(1, p.k + (on ? dt / WAKE : -dt / SLEEP)));
-        const fl = near ? flick : 1, sign = p.k * 100 + fl;
-        if (sign === p.drawn) continue;
-        p.drawn = sign;
+        if (p.k === p.drawn) continue;
+        p.drawn = p.k;
         // rising they swing a little past closed and settle; falling they drop
         const k = p.k, arms = on ? 1 - (1 - k) ** 3 * Math.cos(k * 4.4) : k * k;
-        pose(p, z, arms, smooth((k - 0.25) / 0.6), fl);
+        pose(p, z, arms, smooth((k - 0.25) / 0.6));
         touched.add(p.metal).add(p.light).add(p.glow);
       }
       for (const m of touched) { m.geometry.attributes.position.needsUpdate = true; m.geometry.attributes.normal.needsUpdate = true; }
@@ -392,7 +388,7 @@ export function shieldLine(site: BatterySite, scene: (x: number, y: number) => T
       for (const p of pylons) if (p.k > 0) lit.add(p.light).add(p.glow);
       for (const b of beds) if (b.b > from) lit.add(b.mesh);
       for (const m of fires.children) m.visible = lit.has(m);
-      front = from; flickWas = flick;
+      front = from;
     },
     dispose(): void { for (const g of [group, fires]) { g.removeFromParent(); g.traverse((m) => { if (m instanceof T.Mesh) m.geometry.dispose(); }); } },
   };

@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, lineLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, stationOn, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, EV, workAdd } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, lineLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, stationOn, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -287,7 +287,7 @@ export class View3D implements GameView {
     return this.inView(i >= 0 ? this.drawnAt(w, i, alpha) : speakerAt(w, by, Math.max(0, speakingFor(w, by))), ground);
   }
 
-  /** Whoever leads the way (sim guide.ts), as the fader takes a wizard; undefined with nobody leading near the view. One at most: the guard is done before the orderly sets off, and if not, the first in view. */
+  /** Whoever leads the way (sim guide.ts), as the fader takes a wizard; undefined with nobody leading near the view. One at most: each is done before the next sets off, and if not, the first in view. */
   private leader(w: World, alpha: number, ground: (x: number, y: number) => THREE.Vector3): { x: number; y: number; z: number; h: number } | undefined {
     for (let n = 0; n < LEADERS.length; n++) {
       const i = leadBody(w, n), phase = leadPhase(w, n);
@@ -508,15 +508,9 @@ export class View3D implements GameView {
     prof.begin('spells'); this.spells.afterStep(w); prof.end();
     prof.begin('hud'); this.hud.afterStep(w); prof.end();
     prof.begin('sound'); this.sound?.afterStep(w, this.isLocal); prof.end();
-    this.wellCalls(w);
   }
 
-  replayStep(w: World): void { this.smooth.replayed(w, this.prevX, this.prevY); this.wellCalls(w); this.spells.replayStep(w); this.sound?.replayStep(w, this.localSeat); }
-
-  /** A friend's late press is only ever seen in a re-run step, so both paths look for it. */
-  private wellCalls(w: World): void {
-    for (const e of w.events) if (e.ev === EV.wellCall) this.batteryView.pulse(w.clock[0]);
-  }
+  replayStep(w: World): void { this.smooth.replayed(w, this.prevX, this.prevY); this.spells.replayStep(w); this.sound?.replayStep(w, this.localSeat); }
 
   notePreRewind(w: World): void { this.smooth.before(w); }
   notePostRewind(w: World): void {
@@ -701,7 +695,7 @@ export class View3D implements GameView {
         if (leadPhase(w, ORDERLY_LEAD) <= LEAD_PHASE.wait || leadPhase(w, ORDERLY_LEAD) === LEAD_PHASE.off) (this.orderly ??= new OrderlyView(this.scene)).sync(w, now, ground);
         else this.orderly?.hide();
       } else { this.drum?.hide(); this.bout?.hide(); this.line?.hide(); this.orderly?.hide(); }
-      this.batteryView.sync(w, ground, this.kit, this.camera.target);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
+      this.batteryView.sync(w, ground, this.kit);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
     }
     if (this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.folk.sync(w.def, this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));
     this.folk.update(now / 1000, this.camera.target, this.camera.viewH, folkBeat(w), wellFree(w), this.hush(w, now / 1000, ground), this.gone(w), !!w.inf && stationOn(w, 0), (who) => {

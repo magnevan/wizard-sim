@@ -79,12 +79,12 @@ export class Captions {
 
   /** One frame, for the player in `seat` (below 0: a watcher, who hears what any wizard does). */
   update(w: World, seat: number, v: CaptionView): void {
-    if (!w.talk) { this.say.show(undefined); this.sound.show(undefined); return; }
-    this.sound.show(soundNow(w));
+    if (!w.talk) { this.say.show(w, undefined); this.sound.show(w, undefined); return; }
+    this.sound.show(w, soundNow(w));
     let seats = this.everyone;
     seats.length = 0;
     if (seat >= 0) seats.push(seat); else for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) seats.push(i);
-    const line = captionNow(w, seats), by = line?.by, fresh = this.say.show(line);
+    const line = captionNow(w, seats), by = line?.by, fresh = this.say.show(w, line);
     if (!by) return; // an ending line keeps its place as it fades
     const body = speakerBody(w, by), spot = body >= 0 ? v.at(body) : speakerAt(w, by, Math.max(0, speakingFor(w, by)));
     if (!spot) return;
@@ -155,14 +155,14 @@ class Box {
   stale(): void { this.old = true; }
 
   /** Shows a line, or fades the last one out with its words; true when it has just come up. */
-  show(line: Line | undefined): boolean {
+  show(w: World, line: Line | undefined): boolean {
     const key = line?.key ?? '', fresh = key !== this.shown;
     if (!fresh && !(this.old && key)) return false;
     this.shown = key;
     this.root.classList.toggle('on', !!line);
     if (!line) return false;
     this.root.classList.toggle('title', !!line.title);
-    this.who.textContent = lineWho(line); this.words.textContent = line.text;
+    this.who.textContent = lineWho(line, w); this.words.textContent = line.text;
     this.fit();
     this.old = false;
     return fresh;

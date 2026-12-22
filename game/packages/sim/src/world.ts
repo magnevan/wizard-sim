@@ -7,7 +7,7 @@
  * always runs in slot order, so every peer visits entities in the same order.
  */
 import { PATIENTS } from './patients-roster';
-import { ARENA, ARMS, BODY, CASTING, CELL, NAV, PERKS, RUNES, T, WELL } from './config';
+import { ARENA, ARMS, BODY, CASTING, CELL, NAV, PERKS, RUNES, T } from './config';
 import { EL, KEYED_EL, N_EL, elementName, slotHolds } from './elements';
 import { createRng, type RngState } from './rng';
 import { type Pt, type RoomDef, type Seg } from './room';
@@ -302,7 +302,7 @@ export const EV = {
   doused: 11, parry: 12, grabbed: 13, blocked: 14,
   /** A turret's orbital strike (zap). */
   orbital: 15,
-  /** The battery: the well runs dry (burst, who -1), a defence gutters out (burst), a wizard is infused (burst). */
+  /** The battery: the well runs dry (burst, who -1), a defence gutters out (burst), the crystal's Fire sets out for every wizard (burst, who -1). */
   wellDry: 16, gutter: 17, infuse: 18,
   /** A note (kind 'note', never drawn): an enemy's slam finished (amount 1: it hit someone). */
   slamDone: 20,
@@ -335,15 +335,12 @@ export const EV = {
   boutRock: 37, boutRing: 38,
   /** Notes from the teaching court (teaching.ts): a blade lit (who: the seat), the bench failing, and its burst. */
   benchChime: 39, benchDie: 40, benchBurst: 41,
-  /**
-   * Notes from the battery's end: the failing well coughs (battery-waves.ts), the returning glass reaches a pylon, and it
-   * jams, far to the west (battery-glass.ts).
-   */
-  wellCough: 42, glassPane: 43, glassJam: 44,
-  /** A note as the horn calls the sergeant to the battery, amount blasts (battery-waves.ts). */
+  /** Notes as the battery's glass comes back: a pane has risen at (x, y), and it has reached its last pylon (battery-glass.ts). */
+  glassPane: 43, glassEnd: 44,
+  /** A note as the academy's horn sounds, amount blasts (talk.ts). */
   horn: 45,
-  /** A note as X is pressed at the well from too far to mend it: the crystal pulses (battery-waves.ts repairPress). */
-  wellCall: 46,
+  /** A note as Fire touches the battery's dead crystal (battery-waves.ts). */
+  wellLit: 46,
   /** A note for the view: a blow by `src` met body `who` and did it no harm (it rang off, or only nudged them). */
   knock: 47,
 } as const;
@@ -562,10 +559,12 @@ export interface Battery extends Sinks {
   spent: Float64Array;
   /** Each body's lane: the defence it was sent at (battery-waves.ts), or -1. */
   lane: Int8Array;
-  /** How much the well still gives, 1 to 0: a defence's pool refills at this share of R (beat 5, battery-waves.ts). */
+  /** How much the well still gives, 1 to 0: a defence's pool refills at this share of R. It falls a step with each group beaten (battery-waves.ts). */
   flow: Float64Array;
-  /** [0] ticks since the flow ran out, [1] ticks since the well ran dry, [2] ticks since its repair began (0: not yet). */
+  /** [0] 1 once everyone has a Fire pool of their own, [1] ticks since the crystal burst, [2] ticks since it was lit again (0: not yet). */
   wellT: Int32Array;
+  /** The dead crystal: [0] ticks since the fight was won, [1] 1 once Fire can light it, [2] the body that waits for the Fire, plus one. */
+  mend: Int32Array;
   /** [0] ticks since everyone was down: at BWAVES.restartAfter this part of the fight starts over. */
   outT: Int32Array;
   /** Each body: a raider by the west gate as the glass comes back, and what it is doing (battery-glass.ts); 0: none. */
@@ -575,10 +574,10 @@ export interface Battery extends Sinks {
   guard: Int32Array;
 }
 
-/** Has the battery's well run dry (beat 6)? From then on the defences are dead and your runes are your own. */
+/** Has the battery's crystal burst? From then on the defences are dead and your runes are your own. */
 export const wellDry = (w: World): boolean => !!w.battery && w.battery.wellT[1] > 0;
-/** Has the infusion come (WELL.surge after the well ran dry)? Then every wizard has a Fire pool of its own. */
-export const infused = (w: World): boolean => !!w.battery && w.battery.wellT[1] > T(WELL.surge);
+/** Has the last of the crystal's Fire landed? Then every wizard has a Fire pool of its own. */
+export const infused = (w: World): boolean => !!w.battery && w.battery.wellT[0] > 0;
 
 /** The drill yard (yard.ts): its stations' progress and what each body is to it. Only a world with a yard has one. */
 export interface Yard {

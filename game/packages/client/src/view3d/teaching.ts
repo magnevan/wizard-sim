@@ -175,7 +175,11 @@ export class TeachView {
       const h = glow(WARM);
       h.material.blending = THREE.NormalBlending; h.material.toneMapped = false;
       this.halos.push(h);
-      for (let j = 0; j < TAIL; j++) this.motes.push(glow(0xe2c8ff));
+      for (let j = 0; j < TAIL; j++) {
+        const s = glow(0xc9a0ff);
+        s.material.blending = THREE.NormalBlending; s.material.toneMapped = false;
+        this.motes.push(s);
+      }
     }
     this.wave = new THREE.Mesh(new THREE.RingGeometry(0.78, 1, 64).rotateX(-Math.PI / 2), paint(0x8a3cff));
     this.sparks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.55, 0.11, 0.11), paint(0xffffff), SPARKS);
@@ -213,7 +217,7 @@ export class TeachView {
     if (!this.group.parent) this.parent.add(this.group);
     if (!this.covers.parent) this.parent.add(this.covers);
     const chokes = dying >= 0 && since < 0, k = chokes ? Math.max(0, (dying - STEADY) / (LESSON.burst - STEADY)) : 0;
-    const bench = ground(at.x, at.y - BENCH_NORTH).clone();
+    const bench = ground(at.x, at.y - BENCH_NORTH);
     const clock = c.state[TS.clock] / T(1);
 
     for (let i = 0; i < MAX_SEATS; i++) {
@@ -296,7 +300,7 @@ export class TeachView {
       d.position.copy(s.position);
     });
 
-    this.people(w, at, t, since, ran, clock, ground);
+    this.people(w, at, t, dying, since, ran, clock, ground);
   }
 
   /** Lantern n's spark, `u` of the way (0..1) from the blade of whoever stands at `from` to its glass. */
@@ -361,9 +365,10 @@ export class TeachView {
     this.birds.instanceMatrix.needsUpdate = true;
   }
 
-  private people(w: World, at: { x: number; y: number }, t: number, since: number, ran: number, clock: number, ground: (x: number, y: number) => THREE.Vector3): void {
+  private people(w: World, at: { x: number; y: number }, t: number, dying: number, since: number, ran: number, clock: number, ground: (x: number, y: number) => THREE.Vector3): void {
     const said = speakingFor(w, 'teacher'), speaking = said >= 0, turn = 1 - Math.exp(-TURN * Math.min(0.1, Math.max(0, t - this.peopleAt)));
     this.peopleAt = t;
+    const hadHers = dying < 0 || clock - dying >= LESSON.first;   // not if somebody walked out before the first graduate's turn
     PEOPLE.forEach((p, n) => {
       const m = model(p.slug);
       if (!m) return; // still loading
@@ -395,7 +400,10 @@ export class TeachView {
       const face = run ? run.face : p.back ? Math.atan2(-by, -bx) : listener >= 0 ? Math.atan2(w.bodies.y[listener] - y, w.bodies.x[listener] - x) : CALM;
       e.face = Number.isNaN(e.face) ? face : e.face + Math.atan2(Math.sin(face - e.face), Math.cos(face - e.face)) * turn;
       // a cheer for the first graduate's lantern, and for the first wizard's
-      const first = w.teach!.state[TS.first] / T(1), joy = p.cheer && since < 0 ? [clock - LESSON.first + BLADE_UP, first || -1].find((s) => s > 0 && s < p.cheer![1]) : undefined;
+      // (the count from the first wizard's stops as the lanterns begin to fail; the cheer goes on)
+      const first = w.teach!.state[TS.first], hers = clock - LESSON.first + BLADE_UP, ours = first ? first / T(1) + Math.max(0, dying) : -1;
+      const cheers = (s: number) => s > 0 && s < p.cheer![1];
+      const joy = p.cheer && since < 0 ? (hadHers && cheers(hers) ? hers : cheers(ours) ? ours : undefined) : undefined;
       const stepping = u > 0 && u < 1, move = run ? 'run' : stepping ? 'walk' : joy !== undefined ? 'cheer' : speaking && !p.back ? 'say' : since > 0 ? p.after : p.move;
       const clip = m.meta.clips[move], dur = clip?.duration ?? 1;
       let time = move === 'say' ? held(said / T(1)) : t + n * 0.7;   // she starts the gesture as she starts the line
@@ -404,7 +412,7 @@ export class TeachView {
       else if (stepping) time = -dur * step / ((clip?.stride ?? 1) * BODY_SCALE);   // the walk run backwards, as far as the feet carry them
       if (e.blade) {
         const up = Math.min(1, (clock - LESSON.first + BLADE_UP) / 0.25);
-        e.blade.visible = up > 0 && since < 0.2 && w.teach!.state[TS.t] < T(LESSON.over);
+        e.blade.visible = hadHers && up > 0 && since < 0.2 && w.teach!.state[TS.t] < T(LESSON.over);
         e.blade.scale.setScalar(Math.max(0.01, up) * (since > 0 ? 1.5 : 1));
       }
       pose(e.inst, m, { move, t: ((time % dur) + dur) % dur, face: p.mirror ? Math.PI - e.face : e.face, flash: false, hl: BLEND, now: t }, `court ${p.slug}`);

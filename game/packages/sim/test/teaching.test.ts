@@ -42,6 +42,14 @@ describe('graduation in the start court', () => {
     expect(w.talk!.told[LINES.findIndex((l) => l.key === 'yourTurn')]).toBe(0);
   });
 
+  it('gives a player who takes a left seat an unlit lantern', () => {
+    const w = opening();
+    run(w, T(LESSON.shown)); blade(w, 1); run(w, 2);
+    expect(w.teach!.lit[1]).toBeGreaterThan(0);
+    w.seats.active[1] = 0; run(w, 1);
+    expect(w.teach!.lit[1]).toBe(0);
+  });
+
   it('has no first lantern when somebody walks out before it', () => {
     const w = opening(1), chimes: number[] = [];
     run(w, 5);

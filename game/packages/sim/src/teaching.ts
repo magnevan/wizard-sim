@@ -97,7 +97,7 @@ export function tickTeach(w: World): void {
   const b = w.bodies;
   let here = 0, lit = 0, left = false;
   for (let i = 0; i < MAX_SEATS; i++) {
-    if (!w.seats.active[i] || b.kind[i] !== KIND.wizard) { c.seat[i] = 0; continue; }
+    if (!w.seats.active[i] || b.kind[i] !== KIND.wizard) { c.seat[i] = c.lit[i] = 0; continue; }
     const out = b.y[i] >= at.y + LESSON.out, inside = !out && len(b.x[i] - at.x, b.y[i] - at.y) < LESSON.reach;
     if (!inside) { left ||= out && !!(c.seat[i] & LESSON_SEAT.in); continue; }
     if (!(c.seat[i] & LESSON_SEAT.in)) { c.seat[i] |= LESSON_SEAT.in; c.from[i * 2] = b.x[i]; c.from[i * 2 + 1] = b.y[i]; }

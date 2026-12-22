@@ -71,7 +71,6 @@ const heapGeo = () => merged((part) => {
 function figures(geo: THREE.BufferGeometry, mat: THREE.Material, n: number): THREE.InstancedMesh {
   const m = new THREE.InstancedMesh(geo, mat, n);
   m.count = 0; m.castShadow = m.receiveShadow = true;
-  m.frustumCulled = false;
   return m;
 }
 const POSE = new THREE.Object3D();
@@ -227,6 +226,9 @@ export class RoadView {
     }
     this.goblins.count = n;
     this.goblins.instanceMatrix.needsUpdate = true;
+    // (culled by where they lie now, or they're drawn from anywhere on the map)
+    this.goblins.computeBoundingSphere();
+    this.heaps!.computeBoundingSphere();
   }
 }
 

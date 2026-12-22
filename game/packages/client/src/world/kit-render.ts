@@ -1517,7 +1517,7 @@ function topOf(g: THREE.Group): number {
 /** A model tipped `deg` degrees toward its front, about its long side, and set back down on the floor. */
 function tip(o: THREE.Object3D, deg: number): void {
   o.rotation.x = THREE.MathUtils.degToRad(deg);
-  o.position.y -= new THREE.Box3().setFromObject(o).min.y;   // (the group isn't placed in the world yet: its own frame)
+  o.position.y -= new THREE.Box3().setFromObject(o, true).min.y;   // (the group isn't placed in the world yet: its own frame)
 }
 /**
  * A dress piece: its made model (<name>.glb) if there is one; else, for a piece of parts, each slot's part (<part>.glb)

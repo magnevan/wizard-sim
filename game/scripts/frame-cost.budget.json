@@ -824,7 +824,7 @@
           "walked": 30,
           "updated": 30,
           "calls": 20,
-          "tris": 62220
+          "tris": 21900
         },
         "passes": {
           "walked": 20,
@@ -917,7 +917,7 @@
           "walked": 30,
           "updated": 30,
           "calls": 20,
-          "tris": 40320
+          "tris": 20
         },
         "passes": {
           "walked": 20,
@@ -1010,7 +1010,7 @@
           "walked": 30,
           "updated": 30,
           "calls": 20,
-          "tris": 40320
+          "tris": 20
         },
         "passes": {
           "walked": 20,
@@ -1104,7 +1104,7 @@
           "walked": 80,
           "updated": 110,
           "calls": 50,
-          "tris": 138250
+          "tris": 118090
         },
         "passes": {
           "walked": 20,
@@ -1198,7 +1198,7 @@
           "walked": 30,
           "updated": 30,
           "calls": 20,
-          "tris": 40320
+          "tris": 20
         },
         "passes": {
           "walked": 20,
@@ -1339,16 +1339,13 @@
     },
     {
       "date": "2026-12-22",
-      "why": "the dressing of the way to the infirmary: six straw goblin figures spilled from a tipped handcart, and three thorn clumps with their runners, drawn near the party",
+      "why": "the dressing of the way to the infirmary: straw goblin figures spilled from a tipped handcart, and three thorn clumps with their runners, drawn near the party",
       "raised": [
         "opening/main gate byCategory.other.tris: 78540 -> 122960 (count 102459)",
         "opening/guards yard byCategory.props.tris: 168750 -> 205130 (count 170938)",
-        "opening/guards yard byCategory.other.calls: 20 -> 50 (count 24)",
-        "opening/guards yard byCategory.other.tris: 89600 -> 138250 (count 115202)",
-        "opening/road byCategory.other.tris: 20 -> 62220 (count 51846)",
-        "opening/battery byCategory.other.tris: 20 -> 40320 (count 33600)",
-        "opening/drill yard byCategory.other.tris: 20 -> 40320 (count 33600)",
-        "opening/gorge bridge byCategory.other.tris: 20 -> 40320 (count 33600)"
+        "opening/guards yard byCategory.other.calls: 20 -> 50 (count 23)",
+        "opening/guards yard byCategory.other.tris: 89600 -> 118090 (count 98402)",
+        "opening/road byCategory.other.tris: 20 -> 21900 (count 18246)"
       ]
     }
   ],

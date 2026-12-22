@@ -23,7 +23,7 @@ import type { Checkpoint, Mode } from './mode';
 import { roadGroups, roadStanding } from './road';
 import type { RoomDef } from './room';
 import { spawnAlly } from './spawn';
-import { say } from './talk';
+import { lineDone, say } from './talk';
 import type { LineKey } from './lines';
 import { LESSON, LESSON_PHASE, TS } from './teaching';
 import { atan2Turns } from './trig';
@@ -50,6 +50,8 @@ export const LEAD = {
   thorns: 2.5,
   /** s after the yard's drill is over before the orderly sets off, so the sergeant has sent you with her. */
   after: 6,
+  /** s after the drill at which the orderly sets off even if the sergeant never sent you with her. */
+  latest: 30,
   /** s without getting nearer before they are moved up the route. */
   stuck: 3,
 } as const;
@@ -198,7 +200,8 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
   if (phase === LEAD_PHASE.wait) {
     const from = due(w, n);
     if (from === undefined) return;
-    if (n === ORDERLY_LEAD && ++st[o + LS.still] <= T(LEAD.after)) return;
+    // not before the sergeant has sent you with her (talk.ts tellAfter)
+    if (n === ORDERLY_LEAD && (++st[o + LS.still] <= T(LEAD.after) || (st[o + LS.still] <= T(LEAD.latest) && !lineDone(w, 'thatsUs')))) return;
     const [x, y] = routePoint(r, from);
     const i = spawnAlly(w, ARCH.guide, x, y, {});
     if (i < 0) return; // no room: tried again next tick

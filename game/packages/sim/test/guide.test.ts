@@ -48,7 +48,7 @@ describe('the young guard', () => {
     run(w, 1);
     w.drum!.state[DS.entered] = 1;
     endDrum(w);
-    run(w, T(LEAD.after) + 2);
+    run(w, T(LEAD.latest) + 2);
     expect(leadBody(w, ORDERLY_LEAD)).toBeGreaterThan(-1);
     const r = leadRoutes(w.def)[ORDERLY_LEAD]!, end = r.s[r.s.length - 1];
     // walk the route ahead of her and cut nothing

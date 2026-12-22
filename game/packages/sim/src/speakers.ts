@@ -60,6 +60,8 @@ const SPEAKER_LIST = {
   orderly: { who: 'Orderly', place: 'yard', reach: 40, spot: (w) => (w.drum ? orderlyAt(w) : undefined) },
   // the two who lead the way (guide.ts)
   youngGuard: { who: 'Young guard', place: 'court', reach: 45, body: (w) => leadBody(w, LEAD_GUARD) },
+  // (on the way his lines don't wait behind the teacher's)
+  youngGuardOnWay: { who: 'Young guard', place: 'road', reach: 45, body: (w) => leadBody(w, LEAD_GUARD) },
   youngGuardAtYard: { who: 'Young guard', place: 'yard', reach: 45, body: (w) => leadBody(w, LEAD_GUARD) },
   leadOrderly: { who: 'Orderly', place: 'road', reach: 40, body: (w) => leadBody(w, ORDERLY_LEAD) },
   leadOrderlyThere: { who: 'Orderly', place: 'infirmary', reach: 40, body: (w) => leadBody(w, ORDERLY_LEAD) },

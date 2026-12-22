@@ -1,6 +1,6 @@
 /**
- * The orderly from the infirmary in the drum room (drum.ts), in grey: who brings a wizard back. She stands at the south
- * edge of the floor and is no body, so nothing can hurt, hit, push or aim at her, and nothing counts her.
+ * The orderly from the infirmary in the drum room (drum.ts), in grey: who brings a wizard back. She stands at the
+ * south-west edge of the floor and is no body, so nothing can hurt, hit, push or aim at her, and nothing counts her.
  *
  *   LIT    while the drum is calm or stopped: a wizard within ORDERLY.reach of her heals, empty to full in ORDERLY.fill s.
  *   DARK   from the moment it breaks loose until it stops: no healing near her.
@@ -16,7 +16,7 @@ import { EV, MAX_SEATS, type World } from './world';
 
 export const ORDERLY = {
   /** u from the drum's middle: where she stands. */
-  x: -7.5, y: 9.5,
+  x: -8.5, y: 7.25,
   /** u round her that heals while she is lit (the circle on the ground), and s from empty to full in it. */
   reach: 3, fill: 3,
   /** s the line to a wizard she has got up stays. */

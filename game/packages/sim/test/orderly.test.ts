@@ -17,10 +17,15 @@ function faint(w: World): void {
 }
 
 describe('the orderly', () => {
-  it('stands at the south edge, clear of the ring, and is no body: nothing counts her or can touch her', () => {
+  it('stands at the south-west edge, clear of the ring and the props, and is no body: nothing counts her or can touch her', () => {
     const w = drum();
     const [x, y] = orderlyAt(w), [cx, cy] = drumAt(w), r = Math.hypot(x - cx, y - cy);
-    expect(y).toBeGreaterThan(cy + 9);
+    expect(y).toBeGreaterThan(cy + 6);
+    expect(x).toBeLessThan(cx - 6);
+    for (const [x1, y1, x2, y2] of w.def.propRock) { // the bench south-west of her, for one
+      const dx = x2 - x1, dy = y2 - y1, t = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy || 1)));
+      expect(Math.hypot(x - x1 - t * dx, y - y1 - t * dy)).toBeGreaterThan(ORDERLY.reach);
+    }
     expect(r - ORDERLY.reach).toBeGreaterThan(DRUM.ring + DRUM.pairHalf);
     for (let i = 0; i < w.bodies.kind.length; i++) if (alive(w, i)) expect(Math.hypot(w.bodies.x[i] - x, w.bodies.y[i] - y)).toBeGreaterThan(ORDERLY.reach);
     expect(w.seats.active.filter((a) => a)).toHaveLength(1);

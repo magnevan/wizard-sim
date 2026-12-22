@@ -1,7 +1,7 @@
 // The sergeant's bout (bout.ts) in the drum room, from calm to the drum breaking loose, played with real inputs.
 import { describe, expect, it } from 'vitest';
 import {
-  BOUT, BOUT_PHASE, BOUT_SEAT, BS, DRUM, DRUM_PHASE, DS, T, drumAt, hashWorld, restore, snapshot, step, thrustTime,
+  BOUT, BOUT_PHASE, BOUT_SEAT, BS, DRUM, DRUM_PHASE, DS, EV, T, drumAt, hashWorld, restore, snapshot, step, thrustTime,
   type World,
 } from '../src';
 import { Player, bp, clock, done, gap, her, loose, play } from './bout-play';
@@ -52,12 +52,13 @@ describe('the sergeant', () => {
     expect(w.bout!.seat[0] & BOUT_SEAT.hopOk).toBeTruthy();
     expect(w.bout!.state[BS.dur]).toBe(T(BOUT.openLong));
     expect(play(w, players, (x) => done(x, 0), 4)).toBe(true);
+    expect(w.bout!.seat[0] & BOUT_SEAT.heavyOk).toBeTruthy();
     let knelt = 0, lifting = 0;
     expect(play(w, players, loose, 12, (x) => { knelt += +(bp(x) === BOUT_PHASE.kneel); lifting += +(bp(x) === BOUT_PHASE.lift); })).toBe(true);
     expect(knelt / 60).toBeCloseTo(BOUT.kneel, 1);
     expect(lifting / 60).toBeCloseTo(BOUT.lift, 1);
     expect(phase(w)).toBe(DRUM_PHASE.still);
-    expect(clock(w, BS.arrived)).toBeLessThan(20);
+    expect(clock(w, BS.lit)).toBeLessThan(20);
   });
 
   it('walking out of the swing fails: it puts you down until she is ready again, for BOUT.dmg', () => {
@@ -82,8 +83,12 @@ describe('the sergeant', () => {
     const { w, players } = yard(1);
     play(w, players, raising);
     // a Heavy into the raised maul
-    for (let t = 0; t < 30; t++) step(w, inputs({ 0: { ...players[0].act(w), buttons: t < 20 ? 1 : 0 } }));
-    expect(w.bout!.state[BS.glanceT]).toBeGreaterThanOrEqual(0);
+    let rang = false;
+    for (let t = 0; t < 30; t++) {
+      step(w, inputs({ 0: { ...players[0].act(w), buttons: t < 20 ? 1 : 0 } }));
+      rang ||= w.events.some((e) => e.kind === 'note' && e.ev === EV.boutRing && e.who === 0);
+    }
+    expect(rang).toBe(true);
     expect(done(w, 0)).toBe(false);
     players[0].how = { answer: 'strike' };
     let glanced = false;
@@ -93,6 +98,19 @@ describe('the sergeant', () => {
     expect(done(w, 0)).toBe(false);
     expect(w.bodies.hp[w.bout!.state[BS.her]]).toBe(w.bodies.maxHp[w.bout!.state[BS.her]]);
     expect(loose(w)).toBe(false);
+  });
+
+  it('swings at everyone in reach, not only at whoever she goes for', () => {
+    const { w, players } = yard(2);
+    play(w, players, raising);
+    const other = 1 - w.bout!.state[BS.target];
+    players[other].how = { hops: false };
+    let hit = false;
+    play(w, players, opening, 8, (x) => {
+      hit ||= x.events.some((e) => e.kind === 'hit' && e.who === other);
+      if (raising(x) || bp(x) === BOUT_PHASE.swing) put(x, other, her(x)[0] + 2, her(x)[1]);
+    });
+    expect(hit).toBe(true);
   });
 
   it('owes a thrust to whoever has landed one, quicker each time it is hopped, never under the floor', () => {
@@ -149,23 +167,41 @@ describe('the sergeant', () => {
     });
   }
 
-  it('cuts her short BOUT.afterArrive s after the first arrival, mid-swing, when nobody ever finishes', () => {
+  it('cuts her short BOUT.afterBlade s after the first lit blade, mid-swing, when nobody ever finishes', () => {
     const { w, players } = yard(2);
     for (const p of players) p.how = { answer: 'none' };
-    play(w, players, (x) => clock(x, BS.arrived) > BOUT.afterArrive - 3, 160);
+    play(w, players, (x) => clock(x, BS.lit) > BOUT.afterBlade - 3, 160);
     expect(loose(w)).toBe(false);
     expect(play(w, players, (x) => bp(x) === BOUT_PHASE.lift, 4)).toBe(true);
-    expect(clock(w, BS.arrived)).toBeCloseTo(BOUT.afterArrive, 1);
+    expect(clock(w, BS.lit)).toBeCloseTo(BOUT.afterBlade, 1);
     expect(play(w, players, loose, 2)).toBe(true);
+  });
+
+  it('no limit cuts the kneel and the rise short', () => {
+    const { w, players } = yard(1);
+    expect(play(w, players, (x) => bp(x) === BOUT_PHASE.kneel)).toBe(true);
+    w.bout!.state[BS.lit] = T(BOUT.afterBlade);
+    w.bout!.state[BS.finished] = T(BOUT.afterFirst);
+    let knelt = 0, rose = 0;
+    expect(play(w, players, loose, 12, (x) => { knelt += +(bp(x) === BOUT_PHASE.kneel); rose += +(bp(x) === BOUT_PHASE.rise); })).toBe(true);
+    expect(knelt / 60).toBeCloseTo(BOUT.kneel, 1);
+    expect(rose / 60).toBeCloseTo(BOUT.rise, 1);
+  });
+
+  it('never breaks loose while nobody has conjured a blade', () => {
+    const w = drum();
+    play(w, [new Player(0)], loose, BOUT.afterBlade + 20);
+    expect(loose(w)).toBe(false);
+    expect(bp(w)).toBe(BOUT_PHASE.wait);
   });
 
   it('the yard waits while nobody is at it', () => {
     const { w, players } = yard(1);
     play(w, players, raising);
-    const then = clock(w, BS.arrived);
-    run(w, T(BOUT.afterArrive + 10));
+    const then = clock(w, BS.lit);
+    run(w, T(BOUT.afterBlade + 10));
     expect(loose(w)).toBe(false);
-    expect(clock(w, BS.arrived)).toBeLessThan(then + BOUT.aimIdle + 1);
+    expect(clock(w, BS.lit)).toBeLessThan(then + BOUT.aimIdle + 1);
   });
 
   it('does not aim at an idle seat, then stops counting it', () => {

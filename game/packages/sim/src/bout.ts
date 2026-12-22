@@ -4,7 +4,8 @@
  *
  *   WAIT   she stands by until a pair has been felled, or BOUT.startAfter s after the first lit blade.
  *   WALK   to the nearest wizard who still has to show a Heavy.
- *   RAISE  the maul is up and she follows: walking doesn't get you out. SWING: quick, everyone near her. A hop avoids it.
+ *   RAISE  the maul is up and she follows: walking doesn't get you out. SWING: it falls, on everyone near her. A hop
+ *          pressed while it falls (or in a thrust's last moments, hopNow) avoids it, however early in that.
  *   OPEN   the maul's head is on the ground: a Heavy with the plain blade rocks her. Anything else glances off.
  *   STALK, THRUST  one quick thrust at a wizard who has landed one, at most one between swings. Hopped: open again.
  *   RECOVER  the thrust landed.
@@ -35,8 +36,11 @@ export const BOUT = {
   standX: 7, standY: 8,
   /** u/s she walks and follows (a wizard walks 4.2), and u from her target she comes to before she raises. */
   walk: 5, close: 1.8,
-  /** s the maul is up (the first time she goes for a wizard: raiseFirst), then s the swing takes, and u it reaches from her. */
-  raise: 1.2, raiseFirst: 3.5, swing: 0.4, reach: 3.8,
+  /**
+   * s the maul is up (the first time she goes for a wizard: raiseFirst), then s it takes to fall, and u it reaches from
+   * her. `swing` is also the last s of a thrust in which a hop beats it.
+   */
+  raise: 1.2, raiseFirst: 3.5, swing: 0.6, reach: 4.5,
   /** s the opening lasts while its target has not landed a Heavy, and after. */
   openLong: 2.8, openShort: 1.5,
   /** s from a thrust's first move to its hit, less `thrustStep` for each one that wizard has hopped, never under thrustMin. */
@@ -49,8 +53,8 @@ export const BOUT = {
   dmg: 6,
   /** s: on one knee, getting up, and the maul up before the drum breaks. */
   kneel: 2, rise: 0.7, lift: 0.9,
-  /** s she spars on for a friend still on the way; s after the first finisher, and after the first arrival, that cut her short. */
-  sparFor: 30, afterFirst: 45, afterArrive: 150,
+  /** s she spars on for a friend still on the way; s after the first finisher, and after the first lit blade, that cut her short. */
+  sparFor: 30, afterFirst: 45, afterBlade: 150,
   /** s a Heavy that counted rocks her, and a blow that didn't shows. */
   rock: 0.5, glance: 0.25,
 } as const;
@@ -67,12 +71,12 @@ export const BS = {
   target: 4,
   /** 1: she has thrust since the last swing. */
   thrusted: 5,
-  /** Ticks since the first lit blade, the first arrival, the first finisher, and all finished with a friend on the way (0: not yet). Only while somebody is at it. */
-  lit: 6, arrived: 7, finished: 8, spar: 9,
+  /** Ticks since the first lit blade, the first finisher, and all finished with a friend on the way (0: not yet). Only while somebody is at it. */
+  lit: 6, finished: 7, spar: 8,
   /** Ticks left of a rock and of a glance. */
-  rockT: 10, glanceT: 11,
+  rockT: 9, glanceT: 10,
 } as const;
-const BS_LEN = 12;
+const BS_LEN = 11;
 /** w.bout.seat bits. */
 export const BOUT_SEAT = {
   /** Seen in this seat. */
@@ -83,6 +87,8 @@ export const BOUT_SEAT = {
   swung: 4,
   /** The hop, and the Heavy, last worked: their prompts stay away until the move fails. */
   hopOk: 8, heavyOk: 16,
+  /** Has hopped while the blow she is in could be hopped (hopNow): it misses them. */
+  dodged: 32,
 } as const;
 
 export function newBout(): Bout {
@@ -126,8 +132,16 @@ export function boutPress(w: World, inputs: readonly PlayerInput[]): void {
   }
 }
 
+/** Does a hop pressed now beat the blow she is in: while the maul falls, and at the end of a thrust. */
+export function hopNow(w: World): boolean {
+  const st = w.bout!.state, p = st[BS.phase];
+  return p === BOUT_PHASE.swing || (p === BOUT_PHASE.thrust && st[BS.dur] - st[BS.t] <= T(BOUT.swing));
+}
+const dodged = (w: World, i: number): boolean => hopSafe(w, i) || !!(w.bout!.seat[i] & BOUT_SEAT.dodged);
+
 function go(w: World, phase: number, seconds = 0): void {
-  const st = w.bout!.state;
+  const bt = w.bout!, st = bt.state;
+  if (phase === BOUT_PHASE.raise || phase === BOUT_PHASE.thrust) for (let i = 0; i < MAX_SEATS; i++) bt.seat[i] &= ~BOUT_SEAT.dodged;
   st[BS.phase] = phase; st[BS.t] = 0; st[BS.dur] = T(seconds);
 }
 
@@ -173,7 +187,7 @@ function walk(w: World, x: number, y: number, near: number): void {
 /** A swing or a thrust meets wizard i: a hop takes them past it, else they're put down for `down` s. True: it landed. */
 function meet(w: World, i: number, down: number): boolean {
   const b = w.bodies, bt = w.bout!;
-  if (hopSafe(w, i)) return false;
+  if (dodged(w, i)) return false;
   bt.seat[i] &= ~BOUT_SEAT.hopOk;
   b.hp[i] -= BOUT.dmg; b.lastHit[i] = w.clock[0];
   b.down[i] = Math.max(b.down[i], T(down));
@@ -192,7 +206,7 @@ function swung(w: World): void {
   for (let i = 0; i < MAX_SEATS; i++) {
     if (b.kind[i] !== KIND.wizard || b.down[i] > 0) continue;
     const near = len(b.x[i] - b.x[her], b.y[i] - b.y[her]) <= BOUT.reach;
-    if (hopSafe(w, i) && (near || i === t)) bt.seat[i] |= BOUT_SEAT.hopOk;
+    if (dodged(w, i) && (near || i === t)) bt.seat[i] |= BOUT_SEAT.hopOk;
     else if (near) meet(w, i, open);
   }
   st[BS.thrusted] = 0;
@@ -205,7 +219,7 @@ function thrusted(w: World): void {
   st[BS.thrusted] = 1;
   if (t >= 0 && b.kind[t] === KIND.wizard && !(b.down[t] > 0)) {
     const dx = b.x[t] - b.x[her], dy = b.y[t] - b.y[her], along = dx * bt.aim[0] + dy * bt.aim[1], off = Math.abs(dy * bt.aim[0] - dx * bt.aim[1]);
-    if (hopSafe(w, t)) { bt.seat[t] |= BOUT_SEAT.hopOk; bt.hopped[t]++; go(w, BOUT_PHASE.open, BOUT.openShort); return; }
+    if (dodged(w, t)) { bt.seat[t] |= BOUT_SEAT.hopOk; bt.hopped[t]++; go(w, BOUT_PHASE.open, BOUT.openShort); return; }
     if (along > 0 && along <= BOUT.thrustReach + b.r[t] && off <= BOUT.thrustHalf + b.r[t]) meet(w, t, BOUT.recover);
   }
   go(w, BOUT_PHASE.recover, BOUT.recover);
@@ -245,8 +259,7 @@ function clocks(w: World): void {
     else if (!d && bt.idleT[i] <= T(BOUT.inputFor)) coming = true;
   }
   if (!busy) return;
-  st[BS.arrived]++;
-  if (lit || st[BS.lit]) st[BS.lit]++;
+  if (lit || st[BS.lit]) st[BS.lit]++; // both limits wait for a blade: without one there is no bout to cut short
   if (done) st[BS.finished]++;
   if (done && allDone && coming) st[BS.spar]++;
 }
@@ -273,8 +286,10 @@ export function tickBout(w: World): void {
   clocks(w);
   st[BS.t]++;
   const phase = st[BS.phase];
-  const out = st[BS.finished] >= T(BOUT.afterFirst) || st[BS.arrived] >= T(BOUT.afterArrive);
-  if (out && phase !== BOUT_PHASE.lift) { go(w, BOUT_PHASE.lift, BOUT.lift); return; }
+  if (hopNow(w)) for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i] && w.seats.hopT[i] > 0) bt.seat[i] |= BOUT_SEAT.dodged;
+  const ending = phase === BOUT_PHASE.kneel || phase === BOUT_PHASE.rise || phase === BOUT_PHASE.lift;
+  const out = st[BS.finished] >= T(BOUT.afterFirst) || st[BS.lit] >= T(BOUT.afterBlade);
+  if (out && !ending) { go(w, BOUT_PHASE.lift, BOUT.lift); return; }
   const t = st[BS.target], over = st[BS.t] >= st[BS.dur];
   switch (phase) {
     case BOUT_PHASE.wait: {

@@ -22,6 +22,6 @@ topic: Sim and determinism
 - Hanging the pairs much closer: a Strike would start to take both.
 - Healing paused in a hop: no other heal pauses for one.
 
-**Consequences.** Wizards walk through her. The straw falls up to about 0.4 u past the drawn blade. A wizard struck while in her light starts healing on the same tick. A fainted wizard's hp is 1 and not full while they lie, only in this room.
+**Consequences.** She stands south-west, far enough in that her circle is clear of the practice ground's bench. Wizards walk through her. The straw falls up to about 0.4 u past the drawn blade. A wizard struck while in her light starts healing on the same tick. A fainted wizard's hp is 1 and not full while they lie, only in this room.
 
 **Record.** [Drum state](2026-12-21-drum-state.md), [the bout](2026-12-22-sergeant-bout.md), [the first stage](../../explorations/2026-12-21-first-stage.md).

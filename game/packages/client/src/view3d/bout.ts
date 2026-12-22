@@ -2,14 +2,14 @@
  * The sergeant's bout, drawn in grey (sim bout.ts): she is the brute's figure and maul (bodies.ts), posed from her
  * phase (art/enemy-attacks.ts); this adds what has to read from the game camera:
  *   - the swing's reach on the ground, filling while the maul is up and flashing as it swings
- *   - a thrust's line, filling until it goes
+ *   - a thrust's line, filling until it goes, brighter once a hop beats it
  *   - the opening: a gold ring where the maul's head lies
  *   - a ring as a Heavy rocks her, a short grey one as a blow glances off
  *   - on one knee: the figure sinks and leans (there is no kneel clip)
  * All of it is read from w.bout, so a rollback needs nothing undone.
  */
 import * as THREE from 'three';
-import { BOUT, BOUT_PHASE, BS, T, type World } from '@wizard-sim/sim';
+import { BOUT, BOUT_PHASE, BS, T, hopNow, type World } from '@wizard-sim/sim';
 import type { BodyFx } from './fx/infusion';
 
 const REACH_COL = 0xff5a2a, OPEN_COL = 0xffd23a;
@@ -77,6 +77,7 @@ export class BoutView {
     if (this.line.visible) {
       this.line.rotation.y = -Math.atan2(bt.aim[1], bt.aim[0]); // sim y is scene z
       this.lineFill.scale.x = Math.max(0.01, u);
+      this.lineFill.material.opacity = hopNow(w) ? 0.85 : 0.4;
     }
 
     this.open.visible = p === BOUT_PHASE.open;

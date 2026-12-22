@@ -14,15 +14,17 @@ topic: Sim and determinism
 **Rejected.** A new attack type in `enemies.ts`: the brute's rules would grow branches only she uses. A shockwave like the brute's slam: a swing that lands on one tick is easier to read and to hop. State in `w.drum`: the two have different lifetimes and tests.
 
 **First values** (`BOUT`, unplayed):
-- **Swing.** Raise 1.2 s, long enough to see and not to stall a party; 3.5 s the first time at each wizard, to read the prompt. The swing takes 0.4 s: a hop protects 0.3 s, so a press from about 0.1 to 0.4 s after the maul starts down works, which covers ordinary reaction.
-- **Reach and follow.** She walks at 5 u/s (a wizard 4.2), stops 1.8 u off and reaches 3.8 u, so walking away during the swing (1.7 u) stays inside.
+- **Swing.** Raise 1.2 s, long enough to see and not to stall a party; 3.5 s the first time at each wizard, to read the prompt. The fall takes 0.6 s, so a player reacting to it in 0.2 to 0.4 s is in time.
+- **The hop against her.** Any hop pressed while the maul falls, or in the last 0.6 s of a thrust, beats that blow, though the guardless hop protects only 0.3 s elsewhere. The hop's keys light exactly then; before it the prompt only says to wait. Lighting them with the raise asked for a press that still got hit, and lighting them for the last 0.3 s left no time to react.
+- **Reach and follow.** She walks at 5 u/s (a wizard 4.2), stops 1.8 u off and reaches 4.5 u, so walking away during the fall (2.5 u) stays inside.
 - **Opening.** 2.8 s until the target has landed a Heavy (walk back after the hop, charge, release), 1.5 s after.
-- **Thrust.** 0.8 s, 0.12 s quicker per hop, never under 0.45 s, so a hop pressed 0.2 to 0.3 s in still beats the quickest. Its line stops turning 0.15 s before it lands.
+- **Thrust.** 0.8 s, 0.12 s quicker per hop, never under 0.45 s, so a hop pressed 0.2 to 0.4 s in still beats the quickest. Its line stops turning 0.15 s before it lands.
 - **Damage.** 6 hp: it is felt, and nobody is near fainting from it.
 - **Where.** The floor is 14 u round the drum; she stands by 7 u east and 8 u south of it.
 
 **Choices the design left open.**
 - The 25 s before she starts runs from the first lit blade, whether or not that wizard has Struck, so a player who ignores the prompts still meets her.
+- Both time limits wait for a lit blade, and neither cuts off the kneel and rise: a party that never conjures has no bout to cut short.
 - A mouse only moved is not input: the aim is relative to the wizard, so it changes whenever they are pushed.
 - "All finished" is checked between blows, so an opening is never cut off under a friend.
 - Once she comes, the Strike and Sweep prompts stop: both glance off her.

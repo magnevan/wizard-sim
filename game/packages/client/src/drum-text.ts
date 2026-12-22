@@ -2,7 +2,7 @@
  * The practice drum's prompts (sim drum.ts), grey-test simple: the next move for this seat as keys over a few words,
  * as the yard's are (yard-text.ts). The words are placeholders.
  */
-import { BOUT, BOUT_PHASE, BOUT_SEAT, BS, DID, DRUM, DRUM_PHASE, DS, EL, MAX_SEATS, drumAt, type World } from '@wizard-sim/sim';
+import { BOUT, BOUT_PHASE, BOUT_SEAT, BS, DID, DRUM, DRUM_PHASE, DS, EL, MAX_SEATS, drumAt, hopNow, type World } from '@wizard-sim/sim';
 import { CONJURE, type YardPrompt } from './yard-text';
 
 const BREAK = 'Run in close to the drum: the straw can\'t reach you there';
@@ -12,13 +12,19 @@ const HEAVY_NEAR = DRUM.core + 2.3;
 /** u from the sergeant within which an opening can still be walked to. */
 const OPENING_NEAR = 5;
 
-/** The bout's move for seat i now (sim bout.ts): the hop while a blow is coming, the Heavy while she is open. Each stays away once it has worked. */
+/**
+ * The bout's move for seat i now (sim bout.ts): a word to wait while a blow is on its way, the hop's keys once a press
+ * beats it (hopNow), the Heavy while she is open. Each stays away once it has worked.
+ */
 function boutPrompt(w: World, i: number): YardPrompt | undefined {
   const bt = w.bout!, st = bt.state, p = st[BS.phase], her = st[BS.her], b = w.bodies;
   const gap = Math.hypot(b.x[i] - b.x[her], b.y[i] - b.y[her]), mine = st[BS.target] === i;
   if (b.down[i] > 0) return undefined;
   const coming = ((p === BOUT_PHASE.raise || p === BOUT_PHASE.swing) && (mine || gap <= BOUT.reach)) || (p === BOUT_PHASE.thrust && mine);
-  if (coming && !(bt.seat[i] & BOUT_SEAT.hopOk)) return { head: 'Hop back', keys: [{ key: 'shift' }, 'plus', { key: 'rmb' }] };
+  if (coming && !(bt.seat[i] & BOUT_SEAT.hopOk)) {
+    if (hopNow(w)) return { head: 'Hop back', keys: [{ key: 'shift' }, 'plus', { key: 'rmb' }] };
+    return { head: p === BOUT_PHASE.thrust ? 'Hop when she jabs' : 'Hop when it falls', keys: [] };
+  }
   if (p === BOUT_PHASE.open && !(bt.seat[i] & BOUT_SEAT.heavyOk) && gap <= OPENING_NEAR) return { head: 'Heavy', keys: [{ key: 'rmb', hold: true }] };
   return undefined;
 }

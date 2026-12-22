@@ -51,6 +51,33 @@
    "drop": true
   }
  ],
+ "looks": {
+  "bench": {
+   "shapes": [
+    "crop"
+   ],
+   "build": [
+    1,
+    1
+   ]
+  },
+  "joss": {
+   "shapes": [],
+   "build": [
+    0.97,
+    0.97
+   ]
+  },
+  "bette": {
+   "shapes": [
+    "crop"
+   ],
+   "build": [
+    0.95,
+    0.96
+   ]
+  }
+ },
  "tris": 4999,
  "bones": [
   "Hips",

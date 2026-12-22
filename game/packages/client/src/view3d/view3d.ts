@@ -192,8 +192,8 @@ export class View3D implements GameView {
       this.camera.kick(sceneX(s.dx) - sceneX(0), sceneZ(s.dy) - sceneZ(0), 0.22);
     };
     this.folk = new Townsfolk(this.scene);
-    this.batteryView = new BatteryView(this.scene);
     this.spells = new Spells3D(this.scene, (x, z) => this.kit.heightAt(x, z));
+    this.batteryView = new BatteryView(this.scene, this.spells.stage.scene);
     this.spells.infusion.demo = optNum('infusion');
     this.spells.infusion.onDemo = () => this.sound?.infuse(0);
     this.spells.stage.hold = !!opts.hold;
@@ -621,7 +621,7 @@ export class View3D implements GameView {
         (this.bout ??= new BoutView(this.scene)).sync(w, alpha, ground);
         (this.orderly ??= new OrderlyView(this.scene)).sync(w, now, ground);
       } else { this.drum?.hide(); this.bout?.hide(); this.orderly?.hide(); }
-      this.batteryView.sync(w, ground);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
+      this.batteryView.sync(w, ground, this.kit, this.camera.target);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
     }
     if (this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.folk.sync(w.def, this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));
     this.folk.update(now / 1000, this.camera.target, this.camera.viewH, folkBeat(w), wellFree(w), this.hush(w, now / 1000, ground), oldSoldierHere(w) ? OLD_SOLDIER : undefined, !!w.inf && stationOn(w, 0), (who) => {

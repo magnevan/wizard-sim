@@ -28,7 +28,7 @@ export const GLASS = {
   pace: 8, away: 12,
   /** The share of each pane's run that comes as a rush at the start of it (0: an even pace). */
   rush: 0.6,
-  /** u between two pylons, about: the panes (view3d/shield-pylons.ts spaces the pylons the same way). */
+  /** u between two pylons, about: the panes (view3d/shield-line.ts spaces the pylons the same way). */
   pane: 10,
 } as const;
 

@@ -634,7 +634,7 @@
           "tris": 73720
         },
         "effects": {
-          "walked": 270,
+          "walked": 340,
           "updated": 1210,
           "calls": 30,
           "tris": 20
@@ -917,7 +917,7 @@
           "walked": 270,
           "updated": 1210,
           "calls": 30,
-          "tris": 20
+          "tris": 5510
         },
         "other": {
           "walked": 30,
@@ -1173,8 +1173,8 @@
         "props": {
           "walked": 580,
           "updated": 60,
-          "calls": 50,
-          "tris": 148900
+          "calls": 80,
+          "tris": 206730
         },
         "lamps": {
           "walked": 210,
@@ -1397,6 +1397,16 @@
       "why": "The battery's end: the ground under the jam's pile, 740 triangles more of the ground pieces that are drawn whole (0.6% over the gap allowed)",
       "raised": [
         "crop/opening tris: 118630 -> 119370 (gap 119370)"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "why": "The shield's bronze pylons and ground channel run 155 u, from the battery to the trunks (they replace pylons at the battery alone): 3 props calls and 23k triangles over the old limit at the gorge bridge. Their orbs, beams and glow burn in the effects' scene: 9 nodes, 4 calls and 4.6k triangles at the battery.",
+      "raised": [
+        "opening/start court byCategory.effects.walked: 270 -> 340 (count 278)",
+        "opening/battery byCategory.effects.tris: 20 -> 5510 (count 4584)",
+        "opening/gorge bridge byCategory.props.calls: 50 -> 80 (count 53)",
+        "opening/gorge bridge byCategory.props.tris: 148900 -> 206730 (count 172268)"
       ]
     },
     {

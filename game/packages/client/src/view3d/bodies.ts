@@ -18,7 +18,7 @@ import * as THREE from 'three';
 import { ARCH, EL, KIND, MAX_BODIES, type World } from '@wizard-sim/sim';
 import type { RigKind, RigState } from '../art/rig-state';
 import { castPoint, fxTime, instance, litLook, liveMeta, liveNow, model, pose, scopedKey, stringOf, type Inst, type LivePose, type Model, modelReady } from '../art/model-pose';
-import { livePose, statusTint } from '../art/live-pose';
+import { DEATH_EASE, deathFrom, livePose, statusTint } from '../art/live-pose';
 import { BodyTrack, modelOf, type Fallen } from './bodies-track';
 import type { BodyFx } from './fx/infusion';
 
@@ -37,7 +37,7 @@ const STAND_IN_H: Record<RigKind, number> = { wizard: 2.7, goblin: 1.8, archer: 
 
 /** One body as drawn: its holder (placed on the ground at the body's spot), and either a posed model or a stand-in. */
 interface Shown { holder: THREE.Group; slug: string | null; inst: Inst | null; stand: THREE.Mesh | null }
-interface Fall extends Fallen { slug: string; t0: number; shown: Shown }
+interface Fall extends Fallen { slug: string; t0: number; from: number; rise?: number; shown: Shown }
 
 /**
  * How white a hit flashes a body (bodies-track.ts sets the level): a fresh hit 16 then 9 over its first 0.1 s, a hit
@@ -323,19 +323,22 @@ export class Bodies3D {
     const inst = this.copyOf(slug);
     if (!inst) return;
     const holder = new THREE.Group(); holder.add(inst.root); this.group.add(holder);
-    this.falls.push({ ...f, slug, t0: NaN, shown: { holder, slug, inst, stand: null } });
+    // killed in a knockdown: it stays down, or sinks back from the get-up
+    const k = deathFrom(slug, f.s, f.who);
+    this.falls.push({ ...f, ...(k ?? { from: 0 }), slug, t0: NaN, shown: { holder, slug, inst, stand: null } });
   }
 
   private drawFalls(ct: number, toScene: (x: number, y: number) => THREE.Vector3): void {
     for (const d of this.falls.slice()) {
-      if (Number.isNaN(d.t0)) d.t0 = ct;
+      if (Number.isNaN(d.t0)) d.t0 = ct - d.from;
       const td = ct - d.t0, m = model(d.slug)!, play = liveMeta(d.slug)?.clips.death?.duration ?? 2;
       if (td > play + DEATH_HOLD + DEATH_SINK || td < 0) { this.free(d.shown); this.falls.splice(this.falls.indexOf(d), 1); continue; }
       const sink = Math.max(0, td - play - DEATH_HOLD) / DEATH_SINK;
+      const w2 = d.rise === undefined ? 0 : 1 - (td - d.from) / DEATH_EASE, ease = w2 > 0 ? { move2: 'rise', t2: d.rise, w2 } : {};
       const at = toScene(d.x, d.y);
       d.shown.holder.position.set(at.x, at.y - sink * sink * 1.2 * this.scale, at.z);
       d.shown.holder.updateMatrixWorld(true);
-      this.poseInst(d.shown, m, { move: 'death', t: Math.min(td, play), face: d.face, flash: false }, scopedKey('3d|fall|' + d.who), statusTint(d.s), 0xffffff, 0, d.s.frozen > 0 ? 0 : d.s.wet, d.s.frozen > 0 ? 1 : 0);
+      this.poseInst(d.shown, m, { move: 'death', t: Math.min(td, play), face: d.face, flash: false, ...ease }, scopedKey('3d|fall|' + d.who), statusTint(d.s), 0xffffff, 0, d.s.frozen > 0 ? 0 : d.s.wet, d.s.frozen > 0 ? 1 : 0);
     }
   }
 }

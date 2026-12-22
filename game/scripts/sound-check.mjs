@@ -113,6 +113,24 @@ try {
     if (a1.active > 28) fail(`${a1.active} voices at once`);
     await p.close();
 
+    // the background: the court's layers load and play
+    const c = await browser.newPage();
+    c.on('pageerror', (e) => fail('ambience page error: ' + e.message));
+    await c.setViewport({ width: 640, height: 400 });
+    await c.goto(`${ROOT}?timerloop=1&ambience=plain#court`);
+    await c.waitForFunction(() => window.wizardSim?.audio?.loaded != null, { timeout: 120000 });
+    await c.keyboard.press('KeyQ');
+    const up = await c.waitForFunction(() => { const b = window.wizardSim.audio.engine.backgrounds; return b.length >= 2 && b.every((x) => x.playing) && b; }, { timeout: 60000 }).then((h) => h.jsonValue(), () => null);
+    console.log('ambience in the court', up);
+    if (!up) fail(`the court's background never played: ${JSON.stringify(await c.evaluate(() => window.wizardSim.audio.engine?.backgrounds))}`);
+    const names = () => c.evaluate(() => window.wizardSim.audio.engine.backgrounds.filter((x) => x.level > 0).map((x) => x.key).join());
+    const plain = await names();
+    await c.keyboard.press('KeyB');
+    if (!await c.waitForFunction((was) => { const b = window.wizardSim.audio.engine.backgrounds.filter((x) => x.level > 0); return b.length && b.map((x) => x.key).join() !== was; }, { timeout: 10000 }, plain).then(() => true, () => false)) fail('B did not switch the ambience set');
+    await c.keyboard.press('KeyB');
+    if (!await c.waitForFunction(() => window.wizardSim.audio.engine.backgrounds.every((x) => x.level === 0), { timeout: 10000 }).then(() => true, () => false)) fail('the ambience did not go silent');
+    await c.close();
+
     // the first input must not freeze the page: an online match notices (it once took 1.3 s, and the link drops at 2.5 s)
     // Headless Chrome doesn't enforce the autoplay rule, even with --autoplay-policy, so a new context runs at once.
     // This page plays the browser's part: every context starts suspended, as on a desktop before any input.

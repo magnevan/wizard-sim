@@ -15,7 +15,7 @@ export type Shift = { axis: 'x' | 'y'; at: number; n: number };
 export class OpError extends Error {}
 
 const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-const KINDS: Record<string, string> = { flight: 'f', curve: 'c', round: 'r', line: 'l', edge: 'e', vignette: 'v', setpiece: 's', scatter: 'w', dress: 'd', pipe: 'pipe', glyph: 'glyph', fence: 'fence-', building: 'b', marker: 'marker-' };
+const KINDS: Record<string, string> = { flight: 'f', curve: 'c', round: 'r', line: 'l', edge: 'e', vignette: 'v', setpiece: 's', scatter: 'w', dress: 'd', pipe: 'pipe', glyph: 'glyph', fence: 'fence-', roundel: 'roundel-', portal: 'portal-', frieze: 'frieze-', building: 'b', marker: 'marker-' };
 /** A marker's id, as tools/kit/room.py takes it: start-0 to start-3, dummy-<n>, gate-..., door-..., or any other name. */
 const MARKER_ID = /^[a-z][a-z0-9-]*$/;
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -118,6 +118,18 @@ export function applyOps(scene: Scene, ops: Op[]): { scene: Scene; minted: strin
           if (kind === 'flight') { const h = obj.head as unknown[]; if (!Array.isArray(h) || h.length !== 2) throw new OpError('a flight needs head: [[x, y], [x, y]]'); h.forEach((p) => pt(p, 'head')); }
           if (kind === 'edge') { pt(obj.at, 'at'); obj.v ??= 'window'; }
           if (kind === 'vignette') { pt(obj.at, 'at'); obj.piece ??= 'vignette.lamp'; obj.front ??= 'S'; }
+          if (kind === 'roundel') {   // a round glyph set in the paving, from the library (tools/kit/roundels.py): design, at, size?, turn?
+            pt(obj.at, 'at');
+            if (typeof obj.design !== 'string' || !obj.design) throw new OpError('a roundel needs design: one of tools/kit/roundels.py DESIGNS (compass, sun, moon, ...)');
+          }
+          if (kind === 'portal') {   // a carved doorway in the tall retaining wall nearest at (tools/kit/compile.py wall_portals): design, at
+            pt(obj.at, 'at');
+            if (typeof obj.design !== 'string' || !obj.design) throw new OpError('a portal needs design: sun');
+          }
+          if (kind === 'frieze') {   // a carved band along the retaining wall nearest at (tools/kit/compile.py wall_friezes): design, at
+            pt(obj.at, 'at');
+            if (typeof obj.design !== 'string' || !obj.design) throw new OpError('a frieze needs design: spells');
+          }
           if (kind === 'line') {   // a true straight line, at any angle, the edges near it snap onto (compile.py): a, b, tol?, terrace?
             pt(obj.a, 'a'); pt(obj.b, 'b');
             if (typeof obj.terrace === 'string') obj.terrace = terraceOf(sc, obj.terrace).id;

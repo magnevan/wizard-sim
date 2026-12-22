@@ -1,0 +1,5 @@
+The first image is a concept for our game: a carved stone portal round an arched door. The second is the layout of the stone field over the door, seen straight on: the cream shape is the stone, the tan disc is where a star medallion sits, dark grey is outside.
+
+Paint the carving of the cream field as a game texture on exactly that layout, orthographic, flat even light, warm cream sandstone, low relief: a spray of laurel and scrollwork with a small star and a crescent curling out from the medallion into each shoulder, the right side the mirror of the left. Continue the plain smooth stone over the disc and over all the dark grey, to every edge of the picture; paint no medallion, no frame and no arch moulding.
+
+Save one image as tympanum.png in the current folder, 1536x768.

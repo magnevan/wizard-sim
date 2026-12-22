@@ -1,0 +1,5 @@
+The first image is a concept for our game: an arched door with a gold sun boss. The second is the painted door picture we use today, for format and style.
+
+Paint the concept's door leaf as a game texture in that same format: a single round-headed door, seen dead straight on, orthographic, flat even light, filling the frame edge to edge, dark brown outside the arch. Teal-green vertical planks, a gold sun-face boss with rays, a ring pull under it, gilt strap hinges at both sides and a small lock plate. The arch is a true semicircle: the picture is 1060 wide and 1700 tall and the head is a half circle of radius 530 at the top. No stone frame, no shadow cast from outside.
+
+Save one image as door-sun.png in the current folder.

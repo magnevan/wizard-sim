@@ -12,3 +12,5 @@ topic: 3D view
 **Why.** The grain left is the average's own noise, about a third as strong. The extra taps run only on edge pixels, which are a small share of the screen.
 
 **Rejected.** A fixed pattern for the average too: at the 0.7 u radius it draws a thin caster's shadow as separate ghost copies.
+
+**Later.** Superseded for the average by [fixed angles and a blended tight and wide shadow](2026-12-22-smooth-soft-shadow.md).

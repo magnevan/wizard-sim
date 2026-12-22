@@ -10,7 +10,7 @@
 import { rules, type Cast, type Element, type SpellDescriptor } from '@wizard-sim/rules';
 import {
   ARMS, CASTING, COMBAT, DAMAGE, GUARD_NAME, QUEUE_MAX, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, SURFACE,
-  WALL, compile, elementName, formCurve, imbueReach, sprayShape, twoHanded, type SpellSpec, blowKey, EL,
+  WALL, compile, elementName, formCurve, imbueReach, sprayShape, twoHanded, type SpellSpec, blowKey, EL, deepest, weaponRunes,
 } from '@wizard-sim/sim';
 import type { Demo } from './demo';
 
@@ -169,17 +169,18 @@ const count = (spec: SpellSpec, e: Element): number => spec.counts[EL_ID(e) - 1]
  * The payload's damage by element at scale k (hit.ts: the form element on its curve, the rest linear),
  * or its healing.
  */
-function payload(spec: SpellSpec, k: number, unit: string, out: Metric[]): void {
+function payload(spec: SpellSpec, k: number, unit: string, out: Metric[], arm = false): void {
   if (spec.heal) { out.push({ key: 'heal', label: 'HEALS', v: COMBAT.healPerLife * count(spec, 'life') * k, unit }); return; }
+  const deep = arm ? deepest(spec.counts, 0, spec.form) : 0;
   for (const e of ELS) {
     const c = count(spec, e);
     if (!c || !DAMAGE[e]) continue;
-    const id = EL_ID(e), mult = id === spec.form && c > 1 ? (formCurve(spec.form, c, COMBAT.sprayExp, COMBAT.rockExp, COMBAT.formScaling)) : c;
+    const id = EL_ID(e), mult = arm ? weaponRunes(c, id === deep) : id === spec.form && c > 1 ? (formCurve(spec.form, c, COMBAT.sprayExp, COMBAT.rockExp, COMBAT.formScaling)) : c;
     out.push({ key: 'dmg:' + e, label: name(e).toUpperCase(), v: DAMAGE[e] * mult * k, unit });
   }
 }
 
-/** The statuses one hit leaves: Burn starts small and grows with the Fire in the hit; Chill grows with each Cold rune; Stun is a chance. */
+/** The statuses one hit leaves: Burn starts small and grows with the Fire in the hit; Chill grows with each Cold rune; Stun and Knockdown are chances. */
 function statuses(spec: SpellSpec, out: Metric[]): void {
   if (spec.heal) return;
   if (count(spec, 'fire') && !spec.scald) out.push({ key: 'burn', label: 'BURN FROM', v: STATUS.burnBase, unit: '' });
@@ -188,6 +189,21 @@ function statuses(spec: SpellSpec, out: Metric[]): void {
   // the chance one hit stuns a wizard-sized body (shockRef): x / (1 + x)
   const x = STATUS.shockRate * count(spec, 'lightning');
   if (x) out.push({ key: 'stun', label: 'STUN CHANCE', v: Math.round((100 * x) / (1 + x)), unit: '%', hidden: spec.channel });
+  // and the chance one Earth hit floors one
+  const weight = knockWeight(spec);
+  if (weight) out.push({ key: 'knock', label: 'KNOCKDOWN CHANCE', v: knockChance(weight), unit: '%', hidden: spec.channel });
+}
+
+/** How hard one hit of each Earth shape lands, for its knockdown (effects.ts). */
+const KNOCK_SCALE: Partial<Record<SpellSpec['shape'], number>> = { quake: SHAPES.closePower, geyser: SHAPES.geyserPower, imbue: SHAPES.imbuePower };
+/** The weight of one full hit (hit.ts): its Earth runes x its scale; an ice-shard rock's is one shard's. */
+const knockWeight = (spec: SpellSpec): number =>
+  count(spec, 'earth') * (spec.shape === 'missile' && spec.freeze ? SHAPES.iceShardShare : KNOCK_SCALE[spec.shape] ?? 1);
+/** The chance, in %, that a hit of this weight floors a wizard-sized body (knockRef). */
+function knockChance(weight: number): number {
+  if (weight < STATUS.knockMin) return 0;
+  const x = STATUS.knockRate * weight;
+  return Math.round((100 * x) / (1 + x));
 }
 
 /** The queue without its Sigil runes (what a device or a conjured weapon carries). */
@@ -275,7 +291,7 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
         const ic: Cast = sh === 'turret' ? 'force' : 'place', is = compile(inner, ic);
         const sub = spellNumbers(inner, ic, sh === 'turret' ? { ...is, charge: false } : is);
         const k = sh === 'turret' && is.shape === 'missile' ? 0.5 : 1; // a tap: half a charged rock
-        for (const x of sub.metrics) if (x.key !== 'windup') m.push({ ...x, v: x.key.startsWith('dmg:') || x.key === 'heal' ? x.v * k : x.v });
+        for (const x of sub.metrics) if (x.key !== 'windup') m.push({ ...x, v: x.key.startsWith('dmg:') || x.key === 'heal' ? x.v * k : x.key === 'knock' ? knockChance(k * knockWeight(is)) : x.v });
         note = sub.note === 'CHARGED' ? '' : sub.note;
       }
       if (sh === 'turret') {
@@ -293,7 +309,7 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
     }
     case 'weapon': {
       const inner = rest(queue);
-      if (inner.length) payload(compile(inner, 'force'), ARMS.blowPayload, '', m);
+      if (inner.length) payload(compile(inner, 'force'), ARMS.blowPayload, '', m, true);
       note = 'A BLOW';
       m.push({ key: 'uses', label: 'USES', v: STRUCT.weaponUses, unit: '' });
       break;
@@ -426,7 +442,7 @@ export const WEAPONS: Record<string, WeaponInfo> = {
   arcane: { name: 'Arcane wand', strike: 'Shoots a light arcane bolt.', heavy: 'Hold to charge a bolt that pierces.', specialName: 'Siphon', special: 'Hold on someone holding magic to strip it into your runes; on nothing, stand rooted while your runes come back faster.', held: true },
   sigil: { name: 'Plain blade', strike: 'A plain slash: physical only.', heavy: 'Hold, then let go, for a harder, wider blow.', specialName: 'Sweep', special: 'Swings all the way round you.' },
   fire: { name: 'Flame sword', strike: 'A slash that sets the target alight.', heavy: 'Sends a crescent of flame rolling forward, setting alight what it hits.', specialName: 'Sweep', special: 'Swings all the way round you.' },
-  earth: { name: 'Stone maul', strike: 'A slow, heavy blow that knocks back.', heavy: 'Splits the ground down one lane and knocks down everyone in it.', specialName: 'Sweep', special: 'Swings all the way round you.' },
+  earth: { name: 'Stone maul', strike: 'A slow, heavy blow that knocks back.', heavy: 'Splits the ground down one lane, often knocking down whoever is in it.', specialName: 'Sweep', special: 'Swings all the way round you.' },
   ice: { name: 'Ice bow', strike: 'One quick icicle, the quickest shot of any weapon.', heavy: 'Hold to draw a lance, one big icicle that pierces its whole line and grows as you draw.', specialName: 'Splinter shot', special: 'Fires an icicle at the cursor that bursts into flying shards.' },
 };
 

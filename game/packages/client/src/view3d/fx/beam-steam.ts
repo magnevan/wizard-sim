@@ -255,12 +255,18 @@ void main() {
   vec3 ld = vec3(dot(lw, uDir), lw.y, dot(lw, sd));
   for (int i = 0; i < ${VOL_STEPS}; i++) {
     vec3 q = lro + lrd * t;
-    float heat, hh, em, ee;
+    float heat, hh, em;
     behindSurface = t > sceneT;
-    float d = dens(q, heat, em);
+    // the density here, then a little toward the light and further: one call in a loop, as three written out took
+    // Direct3D 27 s to compile. why: code/2026-12-22-shader-wait
+    float d = 0.0, dl = 0.0, over = 0.0;
+    for (int j = 0; j < 3; j++) {
+      float v = dens(q + ld * (j == 0 ? 0.0 : j == 1 ? 0.11 : 0.26), hh, em);
+      if (j == 1) dl = v; else if (j == 2) over = v;
+      else { d = v; heat = hh; if (d <= 0.0) break; }
+    }
     if (d > 0.0) {
       float a = 1.0 - exp(-d * 14.0 * dt);
-      float dl = dens(q + ld * 0.11, hh, ee), over = dens(q + ld * 0.26, hh, ee);
       float facing = clamp((d - dl) * 13.0, -1.0, 1.0) * 0.5 + 0.5;
       float lit = clamp(0.16 + 0.92 * facing - 0.5 * over, 0.0, 1.0);
       vec3 c = mix(grey, cream, lit);

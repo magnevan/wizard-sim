@@ -1473,5 +1473,85 @@
   "lightning/shock-r1": {
     "mark": "Right",
     "at": "2026-12-20T17:38:54.078Z"
+  },
+  "life/beam-synth/beamStart/take1": {
+    "mark": "Close",
+    "at": "2026-12-22T02:33:24.701Z",
+    "note": "its pretty reasonable"
+  },
+  "arcane/beam-synth": {
+    "mark": "Right",
+    "at": "2026-12-21T10:28:41.951Z"
+  },
+  "arcane/beam-synth/beamStart/take1": {
+    "mark": "Right",
+    "at": "2026-12-21T10:28:41.951Z"
+  },
+  "arcane/beam-synth/beam/take1": {
+    "mark": "Right",
+    "at": "2026-12-21T10:28:41.951Z"
+  },
+  "arcane/blast-synth": {
+    "mark": "Right",
+    "at": "2026-12-21T10:28:41.951Z"
+  },
+  "arcane/blast-synth/place/take1": {
+    "mark": "Right",
+    "at": "2026-12-21T10:28:41.951Z"
+  },
+  "arcane/blast-synth/burst/take1": {
+    "mark": "Right",
+    "at": "2026-12-21T10:28:41.951Z"
+  },
+  "arcane/nova-synth": {
+    "mark": "Right",
+    "at": "2026-12-21T10:28:41.951Z"
+  },
+  "arcane/nova-synth/burst/take1": {
+    "mark": "Right",
+    "at": "2026-12-21T10:28:41.951Z"
+  },
+  "life/beam-synth/beamStart/take4": {
+    "mark": "Close",
+    "note": "",
+    "at": "2026-12-22T02:37:33.542Z"
+  },
+  "life/beam-synth/beamStart/take3": {
+    "note": "it grew on me",
+    "mark": "Close",
+    "at": "2026-12-22T02:37:47.847Z"
+  },
+  "life/beam-synth/beamStart/take2": {
+    "note": "the choppyness doesn't fit a beam",
+    "at": "2026-12-22T02:33:08.275Z"
+  },
+  "life/beam-synth/beam/take3": {
+    "note": "At first I thought this sounded too aggressive, but the more I listen to it, the more I think its a pretty cool sound",
+    "mark": "Close",
+    "at": "2026-12-22T02:36:37.507Z"
+  },
+  "life/beam-synth": {
+    "note": "I didn't like canopy at first because it sounded a bit aggressive, but its grown on me. The sounds from grace are also ok, but only in moderation. Maybe just from the contact.",
+    "at": "2026-12-22T02:38:58.423Z"
+  },
+  "life/spring-synth": {
+    "note": "Canopy is definitely too aggressive for this type of passive effect. Grace seems more correct, but the ongoing sound should be smoother. Grace, current, grace seems to be the best combo out of these.",
+    "at": "2026-12-22T02:43:13.302Z"
+  },
+  "life/spring-synth/ground/take4": {
+    "mark": "Close",
+    "at": "2026-12-22T02:42:43.101Z"
+  },
+  "life/spring-synth/tick/take4": {
+    "mark": "Close",
+    "at": "2026-12-22T02:40:48.385Z"
+  },
+  "life/spring-synth/ground/take1": {
+    "mark": "Right",
+    "at": "2026-12-22T02:42:08.410Z"
+  },
+  "life/ring-synth/burst/take2": {
+    "mark": "Right",
+    "at": "2026-12-22T02:44:00.809Z"
   }
 }

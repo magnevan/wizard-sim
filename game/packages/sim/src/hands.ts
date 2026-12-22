@@ -21,11 +21,10 @@
  *   Flame sword       a rolling crescent of flame that ignites, no lingering fire           Sweep
  *   Stone maul        a fissure down one lane, knocking down all in it    Sweep
  */
-import { compile, type SpellSpec } from './compile';
 import { ARMS, RHYTHM, SIPHON, STATUS, STRUCT, T } from './config';
-import { EL, N_EL, blowKey, queueFromCounts, weaponKey } from './elements';
+import { EL, N_EL, blowKey, weaponKey } from './elements';
 import { heldBlow } from './blows';
-import { hit, hitOpts, payloadOf } from './payload';
+import { hit, hitOpts, weaponPayload } from './payload';
 import { jumpTarget, zap } from './effects';
 import { spawnMissile } from './missiles';
 import { spawnZone } from './zones';
@@ -41,7 +40,6 @@ import { KIND, MAX_SEATS, PF, ZONE, loseWeapon, regenRate, runeMax, type World }
 /** Ticks a press may last and still be a tap (Strike rather than Heavy). */
 export const TAP = T(0.25);
 
-const weaponSpec = (w: World, i: number): SpellSpec => compile(queueFromCounts(w.seats.weaponEls, i), 'conjure');
 const weaponEls = (w: World, i: number): Uint8Array => w.seats.weaponEls.subarray(i * N_EL, i * N_EL + N_EL);
 const held = (w: World, i: number): number => (w.seats.weapon[i] && w.seats.weaponUses[i] > 0 ? w.seats.weapon[i] : 0);
 
@@ -74,7 +72,7 @@ export function strike(w: World, i: number, face: number): void {
  * the bow's elements. `pierce`: a full draw goes through the first body.
  */
 function arrow(w: World, i: number, face: number, scale: number, pierce: boolean): number {
-  const dx = cosTurns(face), dy = sinTurns(face), p = payloadOf(weaponSpec(w, i));
+  const dx = cosTurns(face), dy = sinTurns(face), p = weaponPayload(w.seats.weaponEls, i);
   const m = spawnMissile(w, i, p, dx, dy, 2, scale, 0, 0);
   if (m < 0) return -1;
   const mm = w.missiles;
@@ -96,7 +94,7 @@ function lance(w: World, i: number, face: number, charge: number): void {
 /** The Arcane wand's bolt: a light one (Strike) or a charged one that pierces (Heavy). */
 function bolt(w: World, i: number, face: number, scale: number, pierce: boolean): void {
   const dx = cosTurns(face), dy = sinTurns(face);
-  const m = spawnMissile(w, i, payloadOf(weaponSpec(w, i)), dx, dy, 0, scale, 0, 0);
+  const m = spawnMissile(w, i, weaponPayload(w.seats.weaponEls, i), dx, dy, 0, scale, 0, 0);
   if (m < 0) return;
   const mm = w.missiles;
   mm.vx[m] = dx * ARMS.boltSpeed; mm.vy[m] = dy * ARMS.boltSpeed; mm.r[m] = pierce ? 0.3 : 0.2; mm.pierce[m] = pierce ? 1 : 0;
@@ -132,7 +130,7 @@ function dash(w: World, i: number, face: number, k: number): void {
   let reach = (STRUCT.reach.cold ?? 2.8) * ARMS.dashMult;
   const [wd, wk] = clipRay(w, x, y, dx, dy, reach, b.team[i]);
   if (wk >= 0) reach = Math.max(0, wd - b.r[i]);
-  const p = payloadOf(weaponSpec(w, i));
+  const p = weaponPayload(w.seats.weaponEls, i);
   // bodies along the lane, nearest first
   const lane: number[] = [];
   for (let j = 0; j < b.kind.length; j++) {
@@ -161,7 +159,7 @@ function dash(w: World, i: number, face: number, k: number): void {
 
 /** The whip's chain lash: the first body in front within the whip's reach, then up to ARMS.lashJumps more. */
 function lash(w: World, i: number, face: number, k: number): void {
-  const b = w.bodies, x = b.x[i], y = b.y[i], range = (STRUCT.reach.lightning ?? 3.4) * ARMS.heavyReach, p = payloadOf(weaponSpec(w, i));
+  const b = w.bodies, x = b.x[i], y = b.y[i], range = (STRUCT.reach.lightning ?? 3.4) * ARMS.heavyReach, p = weaponPayload(w.seats.weaponEls, i);
   let first = -1, bd = range + 1;
   for (let j = 0; j < b.kind.length; j++) {
     if (j === i || b.kind[j] === KIND.none || grounded(w, j) || !inCone(x, y, face, 0.12, range, b.x[j], b.y[j], b.r[j])) continue;
@@ -215,7 +213,7 @@ export function special(w: World, i: number, face: number, tx: number, ty: numbe
   if (el === EL.cold) { // the spear's javelin: an ice copy splits off and flies; the spear stays in your hand
     const dx = tx - b.x[i], dy = ty - b.y[i], d = len(dx, dy);
     const ux = d > 1e-6 ? dx / d : cosTurns(face), uy = d > 1e-6 ? dy / d : sinTurns(face);
-    const m = spawnMissile(w, i, payloadOf(weaponSpec(w, i)), ux, uy, 2, 1, 0, 0);
+    const m = spawnMissile(w, i, weaponPayload(w.seats.weaponEls, i), ux, uy, 2, 1, 0, 0);
     if (m >= 0) {
       const mm = w.missiles;
       mm.vx[m] = ux * ARMS.javelinSpeed; mm.vy[m] = uy * ARMS.javelinSpeed; mm.life[m] = T(1.1); mm.r[m] = 0.22; mm.flags[m] |= PF.pin;
@@ -227,7 +225,7 @@ export function special(w: World, i: number, face: number, tx: number, ty: numbe
   if (el === EL.ice) { // the bow's Hail: an arrow lobbed at the cursor marks a circle there, then icicles rain on it
     const dx = tx - b.x[i], dy = ty - b.y[i], d = len(dx, dy), k = d > ARMS.hailRange ? ARMS.hailRange / d : 1;
     const x = b.x[i] + dx * k, y = b.y[i] + dy * k;
-    const z = spawnZone(w, ZONE.hail, i, payloadOf(weaponSpec(w, i)), x, y, ARMS.hailRadius, T(ARMS.hailFall), T(ARMS.hailFuse));
+    const z = spawnZone(w, ZONE.hail, i, weaponPayload(w.seats.weaponEls, i), x, y, ARMS.hailRadius, T(ARMS.hailFall), T(ARMS.hailFuse));
     if (z >= 0) w.zones.scale[z] = ARMS.hailScale / ARMS.hailPulses;
     move(w, i, 'hail', EL.ice, x, y);
     spend(w, i, 2);

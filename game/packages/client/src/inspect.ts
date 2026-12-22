@@ -31,7 +31,7 @@ const WEAPON_TEXT: Record<string, [string, string, string]> = {
   arcane: ['Arcane wand', 'a charged bolt that pierces', 'hold: Siphon (on magic: strips it into your runes; on nothing: rooted, runes regenerate 1.5x)'],
   sigil: ['Plain blade', 'a harder, wider blow', 'Sweep'],
   fire: ['Flame sword', 'fire wave (ignites, no lingering fire)', 'Sweep'],
-  earth: ['Stone maul', 'fissure down one lane (knocks down)', 'Sweep'],
+  earth: ['Stone maul', 'fissure down one lane (often knocks down)', 'Sweep'],
   ice: ['Ice bow', 'a drawn fan of three icicles (a full draw pierces)', 'Hail: icicles rain on a circle at the cursor (2 uses)'],
 };
 

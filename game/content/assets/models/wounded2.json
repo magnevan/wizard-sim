@@ -66,6 +66,84 @@
  "show": [
   "none"
  ],
+ "looks": {
+  "pair-0": {
+   "shapes": [
+    "no-braid",
+    "bun"
+   ],
+   "build": [
+    1,
+    1
+   ]
+  },
+  "cot-c": {
+   "shapes": [
+    "no-braid",
+    "bun"
+   ],
+   "build": [
+    1.02,
+    0.98
+   ]
+  },
+  "cot-d": {
+   "shapes": [
+    "no-braid"
+   ],
+   "build": [
+    0.97,
+    1.0
+   ]
+  },
+  "shield": {
+   "shapes": [],
+   "build": [
+    1.02,
+    1.04
+   ]
+  },
+  "third": {
+   "shapes": [
+    "no-braid",
+    "bun"
+   ],
+   "build": [
+    1,
+    1
+   ]
+  },
+  "hanne": {
+   "shapes": [
+    "no-braid",
+    "bun"
+   ],
+   "build": [
+    0.98,
+    0.97
+   ]
+  },
+  "corin": {
+   "shapes": [
+    "no-braid",
+    "crop"
+   ],
+   "build": [
+    1.03,
+    1.0
+   ]
+  },
+  "anselm": {
+   "shapes": [
+    "no-braid",
+    "crop"
+   ],
+   "build": [
+    1.0,
+    1.05
+   ]
+  }
+ },
  "tris": 5000,
  "bones": [
   "Hips",

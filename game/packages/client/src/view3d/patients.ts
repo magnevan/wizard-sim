@@ -18,6 +18,7 @@ import { tag } from '../census';
 import { instance, litLook, model, pose, type Inst, type LivePose } from '../art/model-pose';
 import { kitModel, yOf, type KitData } from '../world/kit-render';
 import { BODY_SCALE } from './bodies';
+import { patientModel } from './bodies-track';
 import type { BodyFx } from './fx/infusion';
 import { COT_HIPS, COT_TOP } from './townsfolk';
 
@@ -252,7 +253,7 @@ export class PatientsView {
   }
 
   private sleeper(w: World, k: number, on: boolean, now: number): void {
-    const cot = this.cots?.at[k], a = this.actor(this.asleep, k, on && cot ? PATIENTS[k].model : null);
+    const cot = this.cots?.at[k], a = this.actor(this.asleep, k, on && cot ? patientModel(k) : null);
     if (!a || !cot) return;
     a.holder.position.set(cot.x, cot.y, cot.z);
     a.holder.updateMatrixWorld(true);

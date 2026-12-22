@@ -169,6 +169,9 @@ def compose(world):
             if o.get('kind') == 'dress' and 'area' not in o and 'terrace' not in o: m['area'] = [ox, oy, ox + len(sc['corners'][0]) - 1, oy + len(sc['corners']) - 1]
             objects.append(m)
     objects += road_objects(world.get('road', {}), world['origin'], G)
+    # the routes people lead the way along (the world file's `leads`, district u; sim guide.ts): markers <name>-<n>
+    objects += [{'kind': 'marker', 'id': f'{name}-{n}', 'at': [round(world['origin'][0] + x / G, 3), round(world['origin'][1] + y / G, 3)]}
+                for name, pts in world.get('leads', {}).items() for n, (x, y) in enumerate(pts)]
     return {
         'schema': base['schema'], 'name': world['name'], 'G': G, 'terraces': terraces,
         'corners': [''.join(r) for r in rows], 'objects': objects,

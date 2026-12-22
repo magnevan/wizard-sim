@@ -163,6 +163,14 @@ const SHOTS = [
   { name: 'yard-soldiers-over', q: 'shot=opening-soldiers-over&cam=16' },
   { name: 'yard-bales', q: 'shot=opening-bales&cam=14' },
   { name: 'yard-loose-close', q: 'shot=opening-loose&cam=14' },
+  // following the young guard and the orderly (--only lead-road,lead-straw,lead-yard,lead-ahead,lead-nurse; -close zoomed in)
+  { name: 'lead-road', q: 'shot=lead-road&cam=30' },
+  { name: 'lead-straw', q: 'shot=lead-straw&cam=30' },
+  { name: 'lead-yard', q: 'shot=lead-yard&cam=30' },
+  { name: 'lead-ahead', q: 'shot=lead-ahead&cam=30' },
+  { name: 'lead-nurse', q: 'shot=lead-nurse&cam=30' },
+  { name: 'lead-road-close', q: 'shot=lead-road&cam=13' },
+  { name: 'lead-straw-close', q: 'shot=lead-straw&cam=14' },
   { name: 'perf-plaza-26', q: 'shot=plaza&cam=26&perf=1' },
 ].filter((s) => !only || only.split(',').includes(s.name));
 

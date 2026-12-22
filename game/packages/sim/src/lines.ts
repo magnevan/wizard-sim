@@ -30,6 +30,17 @@ const LIST = [
   { key: 'pairThanks', who: 'Soldier on the road', text: 'Oh, thank you. We can walk from here.', seconds: 3 },
   // a sound told in words, for as long as it has none of its own (the audio's hook is EV.glassJam)
   { key: 'crunch', who: 'Far to the west', text: 'A long, splintering crunch. The glass has stopped.', seconds: 3.5 },
+  { key: 'gotIn', who: 'Young guard', text: 'Goblins got in! The sergeant needs hands at the main gate.', seconds: 3.5 },
+  { key: 'thisWay', who: 'Young guard', text: 'This way!', seconds: 2 },
+  { key: 'practice', who: 'Young guard', text: 'Practice goblins. Cut us a way through!', seconds: 3 },
+  { key: 'mends', who: 'Young guard', text: "You mend machines, don't you? You'll have plenty to do today.", seconds: 4 },
+  { key: 'comeOn', who: 'Young guard', text: 'Come on! This way!', seconds: 2.5 },
+  { key: 'watchIt', who: 'Young guard', text: "Hey! Watch that thing, I'm on your side!", seconds: 2.5 },
+  { key: 'helpHere', who: 'Young guard', text: "Sergeant! Help's here.", seconds: 2.5 },
+  { key: 'followMe', who: 'Orderly', text: "Stay close. It's down this road.", seconds: 3 },
+  { key: 'comeAlong', who: 'Orderly', text: "Please. They can't wait.", seconds: 2.5 },
+  { key: 'cutThrough', who: 'Orderly', text: "I can't get through that. Cut it!", seconds: 3 },
+  { key: 'hereWeAre', who: 'Orderly', text: 'Here. Come and see the well.', seconds: 3 },
 ] as const satisfies readonly Line[];
 
 export type LineKey = (typeof LIST)[number]['key'];

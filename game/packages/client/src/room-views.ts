@@ -10,6 +10,7 @@ import { guardPrompt, infirmaryPrompt } from './infirmary-text';
 import { ambushPrompt } from './ambush-text';
 import { drumPrompt } from './drum-text';
 import { teachPrompt } from './teach-text';
+import { roadPrompt } from './road-text';
 import { flamePrompt } from './flame-text';
 
 /** What the HUD lends a mode for its banner (hud-core.ts). */
@@ -38,7 +39,7 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
   // the one world: the drill's prompt on the yard's floor, the infirmary's near its well, the ambush's on its lawn, else the battery's lesson once it has begun
   opening: {
     banner: (k, w, t) => {
-      const p = teachPrompt(w, k.seat()) ?? drumPrompt(w, k.seat()) ?? (atInfirmary(w) ? infirmaryPrompt(w, k.seat()) : guardPrompt(w, k.seat())) ?? ambushPrompt(w, k.seat());
+      const p = teachPrompt(w, k.seat()) ?? drumPrompt(w, k.seat()) ?? (atInfirmary(w) ? infirmaryPrompt(w, k.seat()) : guardPrompt(w, k.seat())) ?? roadPrompt(w, k.seat()) ?? ambushPrompt(w, k.seat());
       if (p || !w.battery) k.prompt(p, t); else k.lesson(w, t);
     },
   },

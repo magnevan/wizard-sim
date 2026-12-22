@@ -1,0 +1,320 @@
+/**
+ * Someone you follow (docs/explorations/2026-12-22-opening-made-clear.md): the young guard from the start court to the
+ * guards' yard, and the orderly from the yard down to the infirmary. Each walks a route of markers (`<prefix><n>`,
+ * tools/kit/worlds/opening.world.json) ahead of the hindmost wizard who is playing:
+ *
+ *   COMING  (the guard) the court's lamps have burst: he runs up the walk to fetch you.
+ *   LEAD    runs LEAD.ahead u along the route past the hindmost, waits there, looks back and waves. Never past thorns
+ *           that still stand. Whoever runs ahead of them is left to the arrow (client view3d/guide.ts).
+ *   BACK    nobody has gained LEAD.gained u in LEAD.dawdle s: they come back and call, and lead on once you move.
+ *   THERE   at the route's end, with a wizard by them.
+ *   OFF     not in this run: a start past their walk.
+ *
+ * Their bodies are allies: a blade only nudges one (with a flinch and a scolding), nothing takes their last health, and
+ * no enemy rule is theirs. All of it lives in w.guide and runs inside step(). why: code/2026-12-22-guide-in-the-sim
+ */
+import { ARCH } from './archetypes';
+import type { Blow } from './blows';
+import { T } from './config';
+import { DRUM_PHASE, DS } from './drum';
+import { len } from './geom';
+import type { PlayerInput } from './input';
+import type { Checkpoint, Mode } from './mode';
+import { roadGroups, roadStanding } from './road';
+import type { RoomDef } from './room';
+import { spawnAlly } from './spawn';
+import { say } from './talk';
+import type { LineKey } from './lines';
+import { LESSON, LESSON_PHASE, TS } from './teaching';
+import { atan2Turns } from './trig';
+import { KIND, MAX_SEATS, type Guide, type World } from './world';
+
+export const LEAD = {
+  /** u along the route they keep past the hindmost wizard. */
+  ahead: 9,
+  /** s nobody gains on the route before they come back, the u that counts as gaining, and how far past the hindmost they come. */
+  dawdle: 10, gained: 1.5, back: 2.5,
+  /** u a wizard gains before they lead on again. */
+  resume: 2,
+  /** s without a key or a stick before a wizard is not waited for. */
+  away: 45,
+  /** u along the route from its start where the guard comes into sight, running back to it. */
+  from: 26,
+  /** u along the route from its start where he calls out his news. */
+  news: 9,
+  /** u from the route's end that counts as there, and u from a wizard at which they have then arrived. */
+  near: 1.2, met: 10,
+  /** s of a flinch, and the u/s it pushes them. */
+  flinch: 0.7, shove: 3,
+  /** u short of standing thorns where they stop. */
+  thorns: 2.5,
+  /** s without getting nearer before they are moved up the route. */
+  stuck: 3,
+} as const;
+
+export const LEAD_PHASE = { wait: 0, coming: 1, lead: 2, back: 3, there: 4, off: 5 } as const;
+
+/** Who leads. A place in the list is a slot in w.guide. */
+export const LEADERS = [
+  { id: 'guard', marker: 'guide-' },
+  { id: 'orderly', marker: 'lead-nurse-' },
+] as const;
+export const LEAD_GUARD = 0, ORDERLY_LEAD = 1;
+
+/** w.guide.state, per leader: phase, body slot + 1, ticks waiting, ticks of flinch, lines said (bits), ticks stuck. */
+const LS = { phase: 0, body: 1, still: 2, flinch: 3, said: 4, stuck: 5 } as const;
+const N_LS = 6;
+/** w.guide.pos, per leader: how far along the route they are, how far they are going, and the hindmost's best. */
+const LP = { s: 0, goal: 1, mark: 2 } as const;
+const N_LP = 3;
+
+export const newGuide = (): Guide => ({ state: new Int32Array(N_LS * LEADERS.length), pos: new Float64Array(N_LP * LEADERS.length), idle: new Int32Array(MAX_SEATS) });
+
+/** A leader's route: its points, and each one's distance along it. */
+export interface LeadRoute { x: number[]; y: number[]; s: number[] }
+let last: { def: RoomDef; routes: (LeadRoute | undefined)[] } | undefined;
+/** Each leader's route in this room, in marker order; undefined where the room has none. */
+export function leadRoutes(def: RoomDef): (LeadRoute | undefined)[] {
+  if (last?.def === def) return last.routes;
+  const routes = LEADERS.map(({ marker }) => {
+    const r: LeadRoute = { x: [], y: [], s: [] };
+    for (let n = 0; ; n++) {
+      const m = def.markers.find((o) => o.id === `${marker}${n}`);
+      if (!m) break;
+      r.s.push(n ? r.s[n - 1] + len(m.x - r.x[n - 1], m.y - r.y[n - 1]) : 0);
+      r.x.push(m.x); r.y.push(m.y);
+    }
+    return r.x.length > 1 ? r : undefined;
+  });
+  last = { def, routes };
+  return routes;
+}
+export const hasGuide = (def: RoomDef): boolean => leadRoutes(def).some((r) => r);
+
+/** The point `s` u along a route. */
+export function routePoint(r: LeadRoute, s: number): [number, number] {
+  let k = 1;
+  while (k < r.s.length - 1 && r.s[k] < s) k++;
+  const u = Math.min(1, Math.max(0, (s - r.s[k - 1]) / (r.s[k] - r.s[k - 1] || 1)));
+  return [r.x[k - 1] + (r.x[k] - r.x[k - 1]) * u, r.y[k - 1] + (r.y[k] - r.y[k - 1]) * u];
+}
+/** How far along a route the point of it nearest (x, y) is, looking only between `from` and `to`. */
+export function routeAt(r: LeadRoute, x: number, y: number, from = 0, to = Infinity): number {
+  let best = from, bd = Infinity;
+  for (let k = 1; k < r.s.length; k++) {
+    if (r.s[k] < from || r.s[k - 1] > to) continue;
+    const ax = r.x[k - 1], ay = r.y[k - 1], dx = r.x[k] - ax, dy = r.y[k] - ay, l = r.s[k] - r.s[k - 1];
+    if (!l) continue;
+    let u = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (l * l)));
+    u = Math.min(1, Math.max(0, (Math.min(to, Math.max(from, r.s[k - 1] + u * l)) - r.s[k - 1]) / l));
+    const d = len(x - ax - dx * u, y - ay - dy * u);
+    if (d < bd) { bd = d; best = r.s[k - 1] + u * l; }
+  }
+  return best;
+}
+
+export const leadPhase = (w: World, n: number): number => (w.guide ? w.guide.state[n * N_LS + LS.phase] : LEAD_PHASE.off);
+/** Leader n's body, or -1. */
+export const leadBody = (w: World, n: number): number => (w.guide ? w.guide.state[n * N_LS + LS.body] - 1 : -1);
+export const leadFlinch = (w: World, n: number): number => w.guide!.state[n * N_LS + LS.flinch];
+/** Ticks leader n has stood waiting. */
+export const leadWaiting = (w: World, n: number): number => w.guide!.state[n * N_LS + LS.still];
+/** How far along its route leader n is. */
+export const leadAlong = (w: World, n: number): number => w.guide!.pos[n * N_LP + LP.s];
+/** Which leader body i is, or -1. */
+export function leaderOf(w: World, i: number): number {
+  if (!w.guide || w.bodies.kind[i] !== KIND.ally) return -1;
+  for (let n = 0; n < LEADERS.length; n++) if (w.guide.state[n * N_LS + LS.body] === i + 1) return n;
+  return -1;
+}
+
+/** A blade only nudges one, with a flinch and a scolding (Mode.struck). */
+export function leaderStruck(w: World, src: number, t: number, o: Blow): 'nudge' | undefined {
+  const n = leaderOf(w, t);
+  if (n < 0) return undefined;
+  if (src < MAX_SEATS && !o.p?.heal) {
+    w.guide!.state[n * N_LS + LS.flinch] = T(LEAD.flinch);
+    if (n === LEAD_GUARD) say(w, 'watchIt', 1, { again: 8, first: true });
+  }
+  return 'nudge';
+}
+
+/** Is seat i a wizard in the world? */
+const here = (w: World, i: number): boolean => w.seats.active[i] !== 0 && w.bodies.kind[i] === KIND.wizard;
+/** How far along r the hindmost wizard who is playing is; with all of them away, the hindmost of all. -1: nobody. */
+function hindmost(w: World, r: LeadRoute): { s: number; seat: number } {
+  let s = Infinity, seat = -1, any = Infinity, anySeat = -1;
+  for (let i = 0; i < MAX_SEATS; i++) {
+    if (!here(w, i)) continue;
+    const at = routeAt(r, w.bodies.x[i], w.bodies.y[i]);
+    if (at < any) { any = at; anySeat = i; }
+    if (w.guide!.idle[i] < T(LEAD.away) && at < s) { s = at; seat = i; }
+  }
+  return seat >= 0 ? { s, seat } : { s: anySeat >= 0 ? any : -1, seat: anySeat };
+}
+
+/** Where leader n stops for thorns that still stand across the route ahead. */
+function thornStop(w: World, r: LeadRoute, s: number): number {
+  let stop = Infinity;
+  if (!w.road) return stop;
+  const groups = roadGroups(w.def);
+  for (let k = 0; k < groups.length; k++) {
+    if (groups[k].id === 'straw') continue;
+    const m = groups[k].markers[0], at = routeAt(r, m.x, m.y);
+    const [px, py] = routePoint(r, at);
+    // only a clump the route goes through, and one still ahead of them
+    if (len(px - m.x, py - m.y) > 3 || at - LEAD.thorns < s - 1 || !roadStanding(w, k)) continue;
+    stop = Math.min(stop, Math.max(0, at - LEAD.thorns));
+  }
+  return stop;
+}
+
+function say1(w: World, n: number, bit: number, key: LineKey, wait: number): void {
+  const st = w.guide!.state, k = n * N_LS + LS.said;
+  if (st[k] & bit) return;
+  st[k] |= bit;
+  say(w, key, wait);
+}
+const SAID = { came: 1, straw: 2, mends: 4, there: 8, thorns: 16 } as const;
+
+/** Is leader n's start due, and where along the route they come into the world. */
+function due(w: World, n: number): number | undefined {
+  if (n === LEAD_GUARD) {
+    const t = w.teach?.state;
+    const burst = !!t && (t[TS.phase] === LESSON_PHASE.dead || (t[TS.phase] === LESSON_PHASE.dying && t[TS.t] >= T(LESSON.burst)));
+    return burst ? LEAD.from : undefined;
+  }
+  // the orderly: once the drum someone played is stopped and the sergeant has sent you with her
+  const d = w.drum?.state;
+  return d && d[DS.entered] && d[DS.phase] === DRUM_PHASE.done && d[DS.t] >= T(14) ? 0 : undefined;
+}
+
+function tickLeader(w: World, n: number, r: LeadRoute): void {
+  const st = w.guide!.state, pos = w.guide!.pos, b = w.bodies, o = n * N_LS, p = n * N_LP;
+  let phase = st[o + LS.phase];
+  if (phase === LEAD_PHASE.off) return;
+  if (phase === LEAD_PHASE.wait) {
+    const from = due(w, n);
+    if (from === undefined) return;
+    const [x, y] = routePoint(r, from);
+    const i = spawnAlly(w, ARCH.guide, x, y, {});
+    if (i < 0) return; // no room: tried again next tick
+    st[o + LS.body] = i + 1;
+    pos[p + LP.s] = pos[p + LP.goal] = from;
+    phase = st[o + LS.phase] = n === LEAD_GUARD ? LEAD_PHASE.coming : LEAD_PHASE.lead;
+    if (n !== LEAD_GUARD) say1(w, n, SAID.came, 'followMe', 8);
+  }
+  const i = st[o + LS.body] - 1;
+  if (i < 0) return;
+  b.hp[i] = b.maxHp[i];
+  if (st[o + LS.flinch] > 0) st[o + LS.flinch]--;
+  const total = r.s[r.s.length - 1], hind = hindmost(w, r);
+  let s = pos[p + LP.s];
+  // where they are now: the nearest of the route round where they were
+  s = routeAt(r, b.x[i], b.y[i], Math.max(0, s - 3), s + 3);
+  const near = (u: number) => hind.seat >= 0 && len(b.x[hind.seat] - b.x[i], b.y[hind.seat] - b.y[i]) < u;
+
+  if (phase === LEAD_PHASE.coming && (s < 0.6 || hind.s > s)) {
+    phase = LEAD_PHASE.lead; pos[p + LP.mark] = Math.max(0, hind.s);
+  }
+  // his news once he is up the walk, after the teacher has spoken
+  if (n === LEAD_GUARD && (s < LEAD.news || phase !== LEAD_PHASE.coming)) say1(w, n, SAID.came, 'gotIn', 8);
+  let goal = s;
+  if (phase === LEAD_PHASE.coming) goal = 0;
+  else if (phase === LEAD_PHASE.lead) {
+    const stop = thornStop(w, r, s);
+    goal = Math.max(s, Math.min(total, stop, Math.max(0, hind.s) + LEAD.ahead));
+    if (goal - s < 0.5 && s >= total - LEAD.near && near(LEAD.met)) phase = LEAD_PHASE.there;
+    else if (goal - s < 0.5) {
+      // waiting
+      if (hind.s > pos[p + LP.mark] + LEAD.gained) { pos[p + LP.mark] = hind.s; st[o + LS.still] = 0; }
+      st[o + LS.still]++;
+      if (stop < total && s >= stop - 0.6 && n === ORDERLY_LEAD) say1(w, n, SAID.thorns, 'cutThrough', 4);
+      // not while the thorns are what holds them up and you are at them
+      else if (st[o + LS.still] > T(LEAD.dawdle) && hind.s < s - LEAD.back - 1 && s < total - LEAD.near) {
+        phase = LEAD_PHASE.back; st[o + LS.still] = 0; pos[p + LP.mark] = hind.s;
+        say(w, n === LEAD_GUARD ? 'comeOn' : 'comeAlong', 3, { again: 6 });
+      }
+    } else st[o + LS.still] = 0;
+  }
+  if (phase === LEAD_PHASE.back) {
+    goal = Math.min(s, Math.max(0, hind.s) + LEAD.back);
+    if (hind.s > pos[p + LP.mark] + LEAD.resume) { phase = LEAD_PHASE.lead; pos[p + LP.mark] = hind.s; goal = s; }
+  }
+  if (phase === LEAD_PHASE.there) {
+    goal = total;
+    say1(w, n, SAID.there, n === LEAD_GUARD ? 'helpHere' : 'hereWeAre', 6);
+  }
+
+  // stuck against something: taken up the route a little
+  if (Math.abs(goal - s) > 1 && len(b.vx[i], b.vy[i]) > 0 && Math.abs(s - pos[p + LP.s]) < 0.02) {
+    if (++st[o + LS.stuck] > T(LEAD.stuck)) { st[o + LS.stuck] = 0; const [x, y] = routePoint(r, s + Math.sign(goal - s) * 1.5); b.x[i] = x; b.y[i] = y; s += Math.sign(goal - s) * 1.5; }
+  } else st[o + LS.stuck] = 0;
+
+  st[o + LS.phase] = phase;
+  pos[p + LP.s] = s;
+  pos[p + LP.goal] = goal;
+  // standing, they look back for you
+  if (Math.abs(goal - s) < 0.5 && hind.seat >= 0) b.face[i] = atan2Turns(b.y[hind.seat] - b.y[i], b.x[hind.seat] - b.x[i]);
+
+  if (n === LEAD_GUARD && phase !== LEAD_PHASE.coming) {
+    if (w.talk) say1(w, n, SAID.came << 8, 'thisWay', 10);
+    const straw = w.road ? roadGroups(w.def).find((g) => g.id === 'straw') : undefined;
+    if (straw) {
+      const at = routeAt(r, straw.markers[0].x, straw.markers[0].y);
+      if (s > at - 8 && s < at + 4) say1(w, n, SAID.straw, 'practice', 6);
+      if (hind.s > at + 14) say1(w, n, SAID.mends, 'mends', 8);
+    }
+  }
+}
+
+/** Where leader body i walks to now (EnemyRules.allyPost), or undefined to stay where it is. */
+export function leaderPost(w: World, i: number): [number, number] | undefined {
+  const n = leaderOf(w, i);
+  if (n < 0 || leadFlinch(w, n)) return undefined;
+  const r = leadRoutes(w.def)[n]!, s = w.guide!.pos[n * N_LP + LP.s], goal = w.guide!.pos[n * N_LP + LP.goal];
+  if (Math.abs(goal - s) < 0.5) return undefined;
+  return routePoint(r, goal > s ? Math.min(goal, s + 2) : Math.max(goal, s - 2));
+}
+
+/** Each tick, before nav and the enemies. */
+export function tickGuide(w: World): void {
+  const routes = leadRoutes(w.def);
+  for (let n = 0; n < LEADERS.length; n++) {
+    const r = routes[n];
+    if (!r) continue;
+    tickLeader(w, n, r);
+    const i = leadBody(w, n);
+    if (i >= 0) { const k = len(w.bodies.kx[i], w.bodies.ky[i]); if (k > LEAD.shove) { w.bodies.kx[i] *= LEAD.shove / k; w.bodies.ky[i] *= LEAD.shove / k; } }
+  }
+}
+
+/** Who is at the keys: a seat that hasn't pressed or pushed anything for a while is not waited for. */
+export function guidePress(w: World, inputs: readonly PlayerInput[]): void {
+  const idle = w.guide!.idle;
+  for (let i = 0; i < MAX_SEATS; i++) {
+    const p = inputs[i];
+    idle[i] = !w.seats.active[i] || (p && (p.moveX || p.moveY || p.buttons || p.press0)) ? 0 : Math.min(idle[i] + 1, T(LEAD.away));
+  }
+}
+
+/** Nobody leads: a start past their walk. */
+const off = (w: World, n: number): void => { if (w.guide) w.guide.state[n * N_LS + LS.phase] = LEAD_PHASE.off; };
+
+/** A world with people who lead the way. */
+export function withGuide(m: Mode): Mode {
+  return {
+    ...m,
+    state: (w, opts) => { m.state?.(w, opts); if (hasGuide(w.def)) w.guide = newGuide(); },
+    press: (w, inputs) => { m.press?.(w, inputs); if (w.guide) guidePress(w, inputs); },
+    director: (w) => { m.director(w); if (w.guide) tickGuide(w); },
+    struck: (w, src, t, o) => leaderStruck(w, src, t, o) ?? m.struck?.(w, src, t, o),
+    spares: (w, i) => leaderOf(w, i) >= 0 || (m.spares?.(w, i) ?? false),
+    enemies: { ...m.enemies, allyPost: (w, i) => (leaderOf(w, i) >= 0 ? leaderPost(w, i) : m.enemies?.allyPost?.(w, i)) },
+    pools: (w) => [...(m.pools?.(w) ?? []), ...(w.guide ? [w.guide] : [])],
+    checkpoints: (m.checkpoints ?? []).map((c): Checkpoint => (c.id === 'start' ? c : {
+      ...c,
+      apply: (w) => { c.apply(w); off(w, LEAD_GUARD); if (c.id !== 'yard') off(w, ORDERLY_LEAD); },
+    })),
+  };
+}

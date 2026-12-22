@@ -6,7 +6,7 @@
  *
  * The notes below that cite view.ts (the retired pixel view's body tracking) say where a number came from. No canvas.
  */
-import { PATIENTS, WAYSIDE, patientOf, wayfarerOf,
+import { PATIENTS, WAYSIDE, patientOf, wayfarerOf, leaderOf,
   AI, ARCH, ARMS, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, heavyCharge, strikeStartup, sweepSpin,
   type World, blowKey,
 } from '@wizard-sim/sim';
@@ -75,6 +75,8 @@ export function modelOf(s: RigState): string | null {
 /** A person's own look on their body (tools/sprites-3d/looks.py names them by id), or the body as it is. */
 const looked = (model: string, id: string): string => liveMeta(model)?.looks?.[id] ? `${model}~${id}` : model;
 /** Patient k's model. */
+/** What the people who lead the way are drawn with, in the sim's order (guide.ts LEADERS). */
+const LEADER_MODEL = ['young-soldier', 'nurse'];
 export const patientModel = (k: number): string => looked(PATIENTS[k].model, PATIENTS[k].id);
 /** Wayfarer k's model; none for k < 0. */
 export const wayfarerModel = (k: number): string | undefined => k < 0 ? undefined : looked(WAYSIDE[k].model, WAYSIDE[k].id);
@@ -317,7 +319,8 @@ export class BodyTrack {
     const b = w.bodies, s = this.rig, kind = rigOf(w, i), arch = b.arch[i], seat = i < MAX_SEATS;
     s.kind = kind; s.seed = i & 1; s.variant = 0; s.pal = 0;
     const who = patientOf(w, i);
-    s.slug = who >= 0 ? patientModel(who) : wayfarerModel(wayfarerOf(w, i));
+    const lead = leaderOf(w, i);
+    s.slug = who >= 0 ? patientModel(who) : lead >= 0 ? LEADER_MODEL[lead] : wayfarerModel(wayfarerOf(w, i));
     s.hold = 0; s.hitT = NaN; s.swing = 0; s.shot = 0; s.shotT = 0; s.cast = 0; s.blow = 0; s.combo = 0;
     s.bare = kind === 'wizard' && seat && (w.seats.weapon[i] || w.seats.wand[i]) ? 1 : 0;
     s.weapon = kind === 'wizard' && seat ? w.seats.weapon[i] : 0;

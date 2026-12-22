@@ -34,6 +34,10 @@ PEOPLE = {
     'young-soldier': {
         'practise': ('young-soldier-clips/animation.glb', 'right_hand', 0, None, False, None),
         'walking': ('young-soldier-rig/walking.glb', None, 0, None, False, None),
+        # leading the way (sim guide.ts): he runs, stands and waves you on
+        'running': ('young-soldier-rig/running.glb', None, 0, None, False, None),
+        'idle': ('young-soldier-lead/animation.glb', 'idle', 0, None, False, None),
+        'wave': ('young-soldier-lead/animation.glb', 'wave', 0, None, False, None),
         'scared': ('young-soldier-scared/animation.glb', None, 0, 2.1, True, None),
         'rest': ('young-soldier-sit/animation.glb', 'idle_f', 0, None, False, None),
         'standup': ('young-soldier-ground/animation.glb', 'stand_up', 0, None, False, None),

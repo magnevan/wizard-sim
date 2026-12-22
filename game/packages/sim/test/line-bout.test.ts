@@ -34,21 +34,32 @@ describe('the show', () => {
     expect([st(w)[BS.show], st(w)[BS.taps], st(w)[BS.raised], w.bodies.hp[0]]).toEqual([1, 0, 0, w.bodies.maxHp[0]]);
   });
 
-  it('he hops each swing once; knocked down, he gets up before he walks, and never walks through her', () => {
+  it('he hops each swing once, and knocked down he gets up before he walks', () => {
     const w = drum(), did: number[] = [];
-    let near = Infinity, rose = 0;
+    let rose = 0;
     playLine(w, [], () => false, 45, (x) => {
-      const a = st(x)[BS.bram], [hx, hy] = her(x), [bx, by] = x.bout!.at;
+      const a = st(x)[BS.bram];
       if (did.at(-1) !== a) did.push(a);
       if (a === BRAM.rise) rose++;
-      if (a === BRAM.walk) near = Math.min(near, Math.hypot(hx - bx, hy - by));
     });
     const downs = did.flatMap((a, k) => (a === BRAM.down && k + 1 < did.length ? [did[k + 1]] : []));
     expect(did.filter((a) => a === BRAM.hop).length).toBe(did.filter((a) => a === BRAM.strike).length);
     expect(downs.length).toBeGreaterThan(1);
     expect(downs.every((a) => a === BRAM.rise)).toBe(true);
-    expect(rose).toBeGreaterThanOrEqual(T(BRAM_AT.rise));
-    expect(near).toBeGreaterThan(1.5);
+    expect(rose).toBeGreaterThanOrEqual(did.filter((a) => a === BRAM.rise).length * T(BRAM_AT.rise));
+  });
+
+  it('he walks round her to his side when a wizard ends the show with her in his way', () => {
+    const w = drum(), [lx, ly] = lineAt(w);
+    playLine(w, [], () => false, 16);
+    put(w, 0, lx, ly - 1);
+    let near = Infinity;
+    playLine(w, [], () => false, 4, (x) => {
+      const [hx, hy] = her(x), [bx, by] = x.bout!.at;
+      if (st(x)[BS.bram] === BRAM.walk) near = Math.min(near, Math.hypot(hx - bx, hy - by));
+    });
+    expect(st(w)[BS.bram]).toBe(BRAM.stand);
+    expect(near).toBeGreaterThan(1.7);
   });
 
   it('hurts nobody who stands beside it', () => {

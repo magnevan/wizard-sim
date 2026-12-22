@@ -6,14 +6,13 @@
  * pedestal. A lotus takes you inside and returns you to (homeX, homeY). You can't be hurt or moved there, only wall mounts limit the turn, and
  * the pool on your bar is the defence's: Fire only. Your hands are put away.
  */
-import { refundQueue } from './cast';
 import { len } from './geom';
 import { markerOf, markersTagged, propsTagged, type Pt, type RoomDef } from './room';
 import { BTN, type PlayerInput } from './input';
 import { RUNES, T, WELL } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { MAX_SEATS, PHASE, alive, concMax, infused, runeMax, wellDry, type World } from './world';
+import { MAX_SEATS, PHASE, QUEUE_MAX, alive, concMax, infused, runeMax, wellDry, type World } from './world';
 
 export const BATTERY = {
   /** How near a possession circle's middle you have to stand: inside it (its radius is 1.6, client art/feed-lines.ts), and a little. */
@@ -143,8 +142,10 @@ export function stepAway(w: World, i: number): void {
   const b = w.bodies, d = w.battery!;
   if (siteW(w).lotus) w.events.push({ tick: w.clock[0], kind: 'blink', look: EL.fire, who: i, x: b.x[i], y: b.y[i], x2: d.homeX[i], y2: d.homeY[i] });
   b.x[i] = d.homeX[i]; b.y[i] = d.homeY[i]; b.vx[i] = b.vy[i] = 0;
-  refundQueue(w, i); // runes queued and never cast stay in the defence
-  d.spent[d.drive[i]] = RUNES.max.fire - w.seats.runes[i * N_EL + EL.fire - 1];
+  // runes queued and paid for but never cast stay in the defence (only Fire can be queued there)
+  let left = w.seats.runes[i * N_EL + EL.fire - 1];
+  for (let q = 0; q < w.seats.queueLen[i]; q++) if (!w.seats.owe[i * QUEUE_MAX + q]) left++;
+  d.spent[d.drive[i]] = Math.max(0, RUNES.max.fire - left);
   d.drive[i] = -1;
   clearHands(w, i);
   w.seats.runes.fill(0, i * N_EL, i * N_EL + N_EL);

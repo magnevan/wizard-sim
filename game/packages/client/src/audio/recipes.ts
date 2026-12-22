@@ -253,6 +253,9 @@ export function composeImpact(el: ElementName, size = 1, rand: Rand = Math.rando
 const one = (name: string, clip: string, gain = 1, rate = 1, wet = 0): Plan => ({ name, layers: [{ clip, gain, rate, at: 0, attack: 0.002, hold: 0, release: 0.06 }], wet });
 const many = (name: string, wet: number, ...ls: [string, number, number?, number?][]): Plan => ({ name, wet, layers: ls.map(([clip, gain, rate, at]) => ({ clip, gain, rate: rate ?? 1, at: at ?? 0, attack: 0.002, hold: 0, release: 0.06 })) });
 
+/** The academy's horn, two blasts from the wall (the battery's well running dry); they wait for the well's own burst to die. */
+export const composeHorn = (): Plan => ({ name: 'horn', wet: 0, layers: [{ clip: 'horn', gain: 0.6, rate: 1, at: 0.8, attack: 0.002, hold: 0, release: 0.1 }] });
+
 export const INTERACTIONS = ['cancel', 'douse', 'steam', 'freeze', 'shatter'] as const;
 export type Interaction = typeof INTERACTIONS[number];
 

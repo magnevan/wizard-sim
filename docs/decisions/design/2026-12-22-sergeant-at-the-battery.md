@@ -21,4 +21,4 @@ topic: The opening and the battery
 
 **Rejected.** A squad round the well: it takes the fight away, and dies to your own spells. Weaker goblins instead of fewer: each hit would mean less. Letting them die: too much for the opening to carry in passing.
 
-**Record.** Part of what Magne agreed on 2026-12-22 ([mend, hold, advance](2026-12-22-mend-hold-advance.md)); the lead asked for 60 to 90 s on foot. The words, spots and numbers are the builder's. The horn has no sound yet, only a caption: it waits for one the user has approved. Code: [the gate's people](../code/2026-12-22-sergeant-at-the-gate.md).
+**Record.** Part of what Magne agreed on 2026-12-22 ([mend, hold, advance](2026-12-22-mend-hold-advance.md)); the lead asked for 60 to 90 s on foot. The words, spots and numbers are the builder's. The horn is [a bugle, two blasts](2026-12-22-horn-bugle.md). Code: [the gate's people](../code/2026-12-22-sergeant-at-the-gate.md).

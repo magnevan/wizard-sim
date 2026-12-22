@@ -25,6 +25,7 @@ import { PATIENTS } from './patients-roster';
 import { markerOf } from './room';
 import { PLACES, SPEAKERS, nearestSeat, speakerAt, type Place, type SpeakerKey } from './speakers';
 import { stationOn } from './tents';
+import { roadOpen, roadOpenFor } from './way-on';
 import { justWell } from './wayside';
 import { KIND, MAX_SEATS, type Talk, type World } from './world';
 
@@ -266,6 +267,8 @@ function tellRoad(w: World): void {
   if (w.inf && !wellFree(w)) greetAt(w, 'infirmary--gate-court', 'thorns');
   // two ways to help, said as the well comes free, unless both tents have their light by then
   if (w.inf && wellFree(w) && w.inf.state[IS.free] < T(4) && !(stationOn(w, 0) && stationOn(w, 1))) say(w, 'feeds', 4);
+  // where next, as the road up opens (its lamps come on with it)
+  if (w.inf && roadOpen(w) && roadOpenFor(w) < 1) say(w, 'moreUp', 8);
   // called for the first of the sinking, as she lies down
   if (w.inf && isSinking(w, SHIELD) && w.inf.sink[SHIELD] < T(PATIENT.sink)) say(w, 'going', 2, { first: true });
   // for each who passes out, as she comes for them

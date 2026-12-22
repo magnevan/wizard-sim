@@ -29,8 +29,15 @@ export const FOLIAGE_DEBUG = { value: 0 };
 export const FOLIAGE_DENSITY = { value: 1 };
 
 /** Overgrowth groups a scene can hold (world/overgrowth.ts), and each group's level now (0 cut back, 1 fully grown): what the shaders read. */
-export const OVER_MAX = 32;
+export const OVER_MAX = 48;
 export const OVERGROWTH = { value: new Float32Array(OVER_MAX).fill(1) };
+/** How far (m) each group is thrown aside just now by a blow (shakeOvergrowth). */
+export const OVER_SHAKE = { value: new Float32Array(OVER_MAX) };
+/**
+ * GLSL: how much of a vine stands (0 to 1) at its group's level `oL` for its lag `z`: drawing back all the way from full, or, for a
+ * lag below 0, all at once as the level comes down through the quarter under -z (a loop of a knot, cut by one blow).
+ */
+export const OVER_STAND = 'float oT = aGrow.z < 0.0 ? smoothstep(-aGrow.z - 0.25, -aGrow.z, oL) : smoothstep(aGrow.z, 1.0, oL);';
 
 export type Rnd = () => number;
 export function rng(seed: number): Rnd {
@@ -280,13 +287,13 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide, alphaToCoverage: true });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.fTime = FOLIAGE_TIME; sh.uniforms.fDens = FOLIAGE_DENSITY; sh.uniforms.fWind = WEATHER.wind; sh.uniforms.fDebug = FOLIAGE_DEBUG; sh.uniforms.fMap = { value: atlasTexture() }; sh.uniforms.fPal = { value: paletteTexture() };
-    if (over) sh.uniforms.uOver = OVERGROWTH;
+    if (over) { sh.uniforms.uOver = OVERGROWTH; sh.uniforms.uShake = OVER_SHAKE; }
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec2 aCorner; attribute vec2 aUv; attribute vec4 aA; attribute vec4 aB; attribute vec2 aC;
         uniform float fTime, fWind, fDens; uniform vec3 mdPlant; varying vec2 vFuv; varying vec3 vFa; varying vec3 vFb; varying float vFw; varying vec4 vFl;
         const vec2 FWIND = vec2(0.93, 0.37);   // the wind's heading over the ground (x, z)
-        ${over ? `attribute vec4 aGrow; attribute float aRest; uniform float uOver[${OVER_MAX}];` : ''}`)
+        ${over ? `attribute vec4 aGrow; attribute float aRest; uniform float uOver[${OVER_MAX}]; uniform float uShake[${OVER_MAX}];` : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         // wind: the card's centre leans with slow gusts, more the further out on the plant it sits (aB.x), each on its own beat (aB.y)
         vFuv = aUv; vFa = vec3(aA.z, aA.w, aB.z);
@@ -294,12 +301,13 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
         ${over ? `{
           // the vine's front (m along it) at its group's level: past it the card has been cut. Each vine draws back on its
           // own beat (its lag: higher goes sooner); at level 1 the front stands half a metre past the tip, so none browns.
-          float oL = uOver[int(aGrow.w + 0.5)];
-          float oD = aGrow.x - (aGrow.y + 0.5) * smoothstep(aGrow.z, 1.0, oL);
+          float oL = uOver[int(aGrow.w + 0.5)]; ${OVER_STAND}
+          float oD = aGrow.x - (aGrow.y + 0.5) * oT;
           float oQ = clamp(oD / 0.6, 0.0, 1.0);                     // how far through its fall
           vFw = max(smoothstep(-0.5, 0.0, oD), oQ);                 // browning as the front nears, dead once past
           transformed.y = max(aRest, transformed.y - oQ * oQ * 2.4);
           transformed.xz += FWIND * oQ * 0.5;
+          transformed += vec3(0.8, 0.2, 0.45) * uShake[int(aGrow.w + 0.5)] * (1.0 + 0.5 * sin(aB.y));   // a blow: each leaf by its own amount
           oK = 1.0 - smoothstep(0.5, 1.0, oQ);
         }` : ''}
         if (fDens < 0.999) oK *= aB.y * 0.159155 < fDens ? pow(fDens, -0.25) : 0.0;   // thinned (FOLIAGE_DENSITY)`)

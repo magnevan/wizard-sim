@@ -156,6 +156,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [The gate's people are allies with a post; the sergeant is moved by hand](code/2026-12-22-sergeant-at-the-gate.md)
 - 2026-12-22 · [The sergeant is a body the bout moves itself, with its own state beside the drum's](code/2026-12-22-sergeant-bout.md) · *superseded by [The opening's yard runs the exercise at the line, and the old bout is gone](code/2026-12-22-line-in-the-opening.md)*
 - 2026-12-22 · [The teaching court's beat is sim state, and its lamps go out by being covered](code/2026-12-22-teaching-court.md)
+- 2026-12-22 · [The road up opens in the sim, as one of the hurt says where next](code/2026-12-22-the-road-opens-with-a-word.md)
 - 2026-12-21 · [Arcane's casts: one charge rule, the dispel, the Opening](code/2026-12-21-arcane-casts.md)
 - 2026-12-21 · [Arcane in devices and gear: the dormant glyph, Siphon, the Prism, Arcane weapons and guards](code/2026-12-21-arcane-gear.md)
 - 2026-12-21 · [Concentration and Bindings are derived from what stands, not stored as pools](code/2026-12-21-concentration-and-bindings.md)
@@ -184,6 +185,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-22 · [Pink flowers mark what a blade can cut, and a knot loses a loop at every blow](code/2026-12-22-a-knot-answers-every-blow.md)
 - 2026-12-22 · [Whoever walks along a ramp's wall is drawn beside it, and stands clear of it](code/2026-12-22-beside-a-ramp-is-not-on-it.md)
 - 2026-12-22 · [A dispel, a boiling puddle and a full charge are told to the view by the sim](code/2026-12-22-dispel-boil-full.md)
 - 2026-12-22 · [What a court fight shows is compiled before it, and a bench checks it](code/2026-12-22-fight-programs.md)

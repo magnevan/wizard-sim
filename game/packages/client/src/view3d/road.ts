@@ -7,9 +7,11 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ARCH, KIND, MAX_BODIES, MAX_SEATS, roadGroups, roadLaid, roadLie as lie, roadStanding, type RoadGroup, type World } from '@wizard-sim/sim';
+import { ARCH, KIND, MAX_BODIES, MAX_SEATS, roadGroups, roadLaid, roadLie as lie, roadKnots, roadStanding, type RoadGroup, type World } from '@wizard-sim/sim';
 import { M } from '../world/kit-render';
-import { overgrowthSlot, setOvergrowth, thicketOvergrowth, thicketVines, type Vine } from '../world/overgrowth';
+import { overgrowthSlot, setOvergrowth, shakeOvergrowth, thicketOvergrowth, thicketVines, type Vine } from '../world/overgrowth';
+import type { Cuttings } from './cuttings';
+import { Bitten, KNOT_FADE, KNOT_THROW, thrownFrom } from './vine-knots';
 import { drillModels, loadYard } from './yard-models';
 
 /** u: a clump is grown, and the straw drawn, once a wizard is this near (the sim lays them at 45). */
@@ -91,13 +93,16 @@ export class RoadView {
   private seen = new Map<number, { p: THREE.Vector3; turns: number }>();
   private clumps = new Set<number>();
   private runners = false;
+  private bitten = new Bitten();
+
+  constructor(private cuttings: Cuttings) {}
 
   hide(): void { this.group.removeFromParent(); this.world = null; }
 
   private reset(w: World): void {
     this.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose(); });
     if (this.goblins) { (this.goblins.material as THREE.Material).dispose(); this.goblins.dispose(); this.heaps?.dispose(); }
-    this.group.clear(); this.seen.clear(); this.clumps.clear(); this.runners = false; this.goblins = this.heaps = null;
+    this.group.clear(); this.seen.clear(); this.clumps.clear(); this.runners = false; this.bitten.reset(); this.goblins = this.heaps = null;
     this.world = w;
   }
 
@@ -114,9 +119,23 @@ export class RoadView {
         this.grow(k, id, groups[k], w, ground);
         setOvergrowth(id, level(w, k), 0);
       } else setOvergrowth(id, level(w, k), CUT_FADE);
+      this.bite(k, id, groups[k], w, ground);
     }
     this.syncRunners(w, ground);
     this.syncStraw(w, ground);
+  }
+
+  /** Each knot of a clump goes at its own blow, and the clump is shaken with it. */
+  private bite(k: number, id: string, g: RoadGroup, w: World, ground: Ground): void {
+    const n = Number(g.id.split('-')[1]), high = (TALL[n] ?? 0.6) * M;
+    roadKnots(w, k).forEach((left, j) => {
+      const own = `${id}-${j}`, m = g.markers[j];
+      setOvergrowth(own, left, KNOT_FADE);
+      if (!this.bitten.by(own, left)) return;
+      shakeOvergrowth(own, KNOT_THROW); shakeOvergrowth(id, KNOT_THROW / 2);
+      const at = ground(m.x, m.y), [dx, dz] = thrownFrom(w, m.x, m.y);
+      this.cuttings.burst(new THREE.Vector3(at.x, at.y + high * 0.5, at.z), at.y, dx, dz, 0.5 + high * 0.25, left <= 0);
+    });
   }
 
   private grow(k: number, id: string, g: RoadGroup, w: World, ground: Ground): void {
@@ -151,7 +170,7 @@ export class RoadView {
         runners.push(pts);
       }
     }
-    const clump = thicketOvergrowth(thicketVines(at.map(local), 71 + k, TALL[n] ?? 0.6, runners, n === 2 ? 0 : 0.3, n === 2 && edge ? (edge.y + 0.9 * M - mid.z) / M : undefined), 71 + k, slot);   // (bare off the ramp's wall: a leaf on a cane inside the rock would float)
+    const clump = thicketOvergrowth(thicketVines(at.map(local), 71 + k, TALL[n] ?? 0.6, runners, n === 2 ? 0 : 0.3, n === 2 && edge ? (edge.y + 0.9 * M - mid.z) / M : undefined, g.markers.map((_, j) => overgrowthSlot(`${id}-${j}`, 1))), 71 + k, slot);   // (bare off the ramp's wall: a leaf on a cane inside the rock would float)
     this.show(clump, mid);
     this.clumps.add(k);
   }

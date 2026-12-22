@@ -161,6 +161,12 @@ function wizardWithin(w: World, x: number, y: number, r: number): boolean {
   return false;
 }
 
+/** Is patient k sinking before a wizard's eyes, or being healed? One with nobody near waits as they are, and holds nobody else up. */
+export function goingNow(w: World, k: number): boolean {
+  const inf = w.inf!, i = inf.slot[k];
+  return i >= 0 && isSinking(w, k) && (inf.heldT[k] > 0 || wizardWithin(w, w.bodies.x[i], w.bodies.y[i], PATIENT.seen));
+}
+
 /** Patient k's body at (x, y), as hurt as they were. */
 function lay(w: World, k: number, x: number, y: number): void {
   const inf = w.inf!, i = spawnAlly(w, ARCH.patient, x, y, { face: 0.25 });
@@ -172,7 +178,7 @@ function lay(w: World, k: number, x: number, y: number): void {
 }
 
 /** The point `d` u out along the road in, and which of WAY_IN's points comes next on the way to the well. */
-function roadAt(d: number): readonly [number, number, number] {
+export function roadAt(d: number): readonly [number, number, number] {
   for (let q = 0; q + 1 < WAY_IN.length; q++) {
     const [ax, ay] = WAY_IN[q], [bx, by] = WAY_IN[q + 1], l = len(bx - ax, by - ay);
     if (d <= l) return [ax + (bx - ax) * d / l, ay + (by - ay) * d / l, q];
@@ -181,7 +187,21 @@ function roadAt(d: number): readonly [number, number, number] {
   const last = WAY_IN.length - 1;
   return [WAY_IN[last][0], WAY_IN[last][1], last];
 }
-const ROAD_LEN = WAY_IN.reduce((sum, [x, y], q) => (q ? sum + len(x - WAY_IN[q - 1][0], y - WAY_IN[q - 1][1]) : 0), 0);
+/** Each stretch of the road: where it starts, its unit way, its length, and how far along the road it starts. */
+const STRETCHES = WAY_IN.slice(1).map(([bx, by], q) => {
+  const [ax, ay] = WAY_IN[q], l = len(bx - ax, by - ay);
+  return { ax, ay, ux: (bx - ax) / l, uy: (by - ay) / l, l, from: WAY_IN.slice(1, q + 1).reduce((sum, [x, y], j) => sum + len(x - WAY_IN[j][0], y - WAY_IN[j][1]), 0) };
+});
+/** How far along the road the point nearest (x, y) is, and how far off it is; all in u, (x, y) from the well. */
+export function nearestOnRoad(x: number, y: number): readonly [number, number] {
+  let best = Infinity, at = 0;
+  for (const s of STRETCHES) {
+    const dx = x - s.ax, dy = y - s.ay, d = Math.min(s.l, Math.max(0, dx * s.ux + dy * s.uy)), off = len(dx - s.ux * d, dy - s.uy * d);
+    if (off < best) { best = off; at = s.from + d; }
+  }
+  return [at, best];
+}
+export const ROAD_LEN = WAY_IN.reduce((sum, [x, y], q) => (q ? sum + len(x - WAY_IN[q - 1][0], y - WAY_IN[q - 1][1]) : 0), 0);
 
 /** Is (x, y) on anybody's screen? */
 function onScreen(w: World, x: number, y: number): boolean {
@@ -327,8 +347,7 @@ export function tickPatients(w: World): void {
     if (kn > PATIENT.nudge) { b.kx[i] *= PATIENT.nudge / kn; b.ky[i] *= PATIENT.nudge / kn; }
     const healed = b.hp[i] > inf.health[k] + 1e-9;
     if (healed) inf.heldT[k] = T(PATIENT.held); else if (inf.heldT[k] > 0) inf.heldT[k]--;
-    // one sinking with nobody near waits as they are, and holds nobody else up
-    busy ||= inf.phase[k] === PT.coming || (isSinking(w, k) && (inf.heldT[k] > 0 || wizardWithin(w, b.x[i], b.y[i], PATIENT.seen)));
+    busy ||= inf.phase[k] === PT.coming || goingNow(w, k);
     if (inf.phase[k] === PT.down && inf.tent[k] && stationOn(w, inf.tent[k] - 1)) b.hp[i] = Math.min(b.maxHp[i], b.hp[i] + b.maxHp[i] / T(TENTS.cure));
     inf.health[k] = b.hp[i];
     if (k === OLD) {

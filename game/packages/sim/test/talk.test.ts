@@ -201,7 +201,7 @@ describe('who says them, and to whom', () => {
   it('has a place in the opening for everyone who has a line, and each line is somebody\'s or somewhere\'s', () => {
     const w = opening();
     run(w, 1);
-    const lost = Object.keys(SPEAKERS).filter((k) => k !== 'comingNurse' && k !== 'gateSergeant' && !speakerAt(w, k as keyof typeof SPEAKERS));
+    const lost = Object.keys(SPEAKERS).filter((k) => k !== 'comingNurse' && k !== 'wellSoldier' && k !== 'gateSergeant' && !speakerAt(w, k as keyof typeof SPEAKERS));
     expect(lost).toEqual([]);
     expect(LINES.filter((l) => !l.by && !(l.who && l.place)).map((l) => l.key)).toEqual([]);
     expect(standAt(w.def, 'slingSoldier', 'over')).not.toEqual(standAt(w.def, 'slingSoldier', 'calm'));

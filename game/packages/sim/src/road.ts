@@ -59,19 +59,21 @@ export const roadLaid = (w: World, group: number): boolean => !!w.road && (w.roa
 /** Which way (turns) a group's j-th body faces as it is laid: the straw lies every which way. */
 export const roadLie = (j: number): number => (j * 0.37) % 1;
 
-/** How many of a clump's knots still stand: all of them until it is laid. */
-export function roadStanding(w: World, group: number): number {
+/** How much of each of a clump's knots is left, 0 to 1, in marker order: whole until it is laid. */
+export function roadKnots(w: World, group: number): number[] {
   const g = roadGroups(w.def)[group];
-  if (!roadLaid(w, group)) return g.markers.length;
-  const b = w.bodies;
-  let n = 0;
+  if (!roadLaid(w, group)) return g.markers.map(() => 1);
+  const b = w.bodies, out = g.markers.map(() => 0);
   // knots are rooted, so a standing one is exactly on its marker
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (b.kind[i] !== KIND.enemy || b.arch[i] !== ARCH.thorns) continue;
-    if (g.markers.some((m) => Math.abs(b.x[i] - m.x) < 0.05 && Math.abs(b.y[i] - m.y) < 0.05)) n++;
+    const k = g.markers.findIndex((m) => Math.abs(b.x[i] - m.x) < 0.05 && Math.abs(b.y[i] - m.y) < 0.05);
+    if (k >= 0) out[k] = Math.max(0, b.hp[i]) / ARCHETYPES[ARCH.thorns].hp;
   }
-  return n;
+  return out;
 }
+/** How many of a clump's knots still stand. */
+export const roadStanding = (w: World, group: number): number => roadKnots(w, group).filter((left) => left > 0).length;
 
 /** Lay what a wizard has come near. */
 export function tickRoad(w: World): void {

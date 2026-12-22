@@ -7,7 +7,7 @@ topic: Sim and determinism
 
 **Context.** The first stage's bout needs a figure who follows, swings, opens, thrusts and kneels, counts who is taking part, and hands over to the drum, all under rollback.
 
-**Decision.** `World.bout` (`sim/src/bout.ts`) holds her phase and clocks and, per seat, what they have shown and how long since they pressed anything or stood on the floor. She is a rooted body (archetype `sergeant`) that `tickBout` places each tick. Blows reach her through `Mode.struck`, inputs reach the idle clock through `Mode.press`, and she ends by calling `breakLoose`. The view poses the brute's figure from her phase and draws the reach, the thrust's line and the opening on the ground.
+**Decision.** `World.bout` (`sim/src/bout.ts`) holds her phase and clocks and, per seat, what they have shown and how long since they pressed anything or stood on the floor. She is a rooted body (archetype `sergeant`) that `tickBout` places each tick. Blows reach her through `Mode.struck`, inputs reach the idle clock through `Mode.press`, and she ends by calling `breakLoose`. The view plays her clips by her phase ([maul-led moves](2026-12-22-maul-led-moves.md)) and draws the reach, the thrust's line and the opening on the ground.
 
 **Why.** The enemy machine in `enemies.ts` locks a spot and hits once per wind-up. Her swing needs a follow, a chosen target and an opening, and nothing of the chase, stun or status rules.
 
@@ -28,7 +28,6 @@ topic: Sim and determinism
 - A mouse only moved is not input: the aim is relative to the wizard, so it changes whenever they are pushed.
 - "All finished" is checked between blows, so an opening is never cut off under a friend.
 - Once she comes, the Strike and Sweep prompts stop: both glance off her.
-- A kneel is the figure sunk and leaning; there is no clip for it.
 
 **Consequences.** Thrusts happen only while someone still has to land a Heavy, or while she spars for a friend: alone, the first Heavy ends the bout. She walks straight and round the drum only, so the room's floor has to stay open. Spells would pass her mode hook; only the weapons-only Sigil is unlocked here.
 

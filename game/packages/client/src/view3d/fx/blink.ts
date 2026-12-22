@@ -92,24 +92,36 @@ function pane() {
   }));
 }
 
+/** What the first pane holds until a blink: the attributes a silhouette has (they are part of a program's key), no triangles. */
+const BLANK = new THREE.BufferGeometry()
+  .setAttribute('position', new THREE.Float32BufferAttribute([], 3))
+  .setAttribute('normal', new THREE.Float32BufferAttribute([], 3));
+
 export class Blink {
   readonly group = new THREE.Group();
   private body?: THREE.BufferGeometry;
   private readonly pool: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] = [];
+
+  /** The first pane is made with the effects, not at the first blink: the loading screen compiles it. why: code/2026-12-22-fight-programs */
+  constructor() { this.add(BLANK); }
+
+  private add(geo: THREE.BufferGeometry): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
+    const mesh = new THREE.Mesh(geo, pane());
+    mesh.name = 'blink.echo';
+    mesh.renderOrder = 4;
+    mesh.visible = false;
+    this.group.add(mesh);
+    this.pool.push(mesh);
+    return mesh;
+  }
 
   begin(): void {
     for (const mesh of this.pool) mesh.visible = false;
   }
 
   private glass(geo: THREE.BufferGeometry, age: number, x: number, h: number, z: number, face: number): void {
-    let mesh = this.pool.find(m => !m.visible);
-    if (!mesh) {
-      mesh = new THREE.Mesh(geo, pane());
-      mesh.name = 'blink.echo';
-      mesh.renderOrder = 4;
-      this.group.add(mesh);
-      this.pool.push(mesh);
-    }
+    const mesh = this.pool.find(m => !m.visible) ?? this.add(geo);
+    mesh.geometry = geo;
     mesh.visible = true;
     mesh.material.uniforms.age.value = age;
     mesh.position.set(x, h, z);

@@ -8,6 +8,7 @@ requests to api.meshy.ai. Elsewhere, set MESHY_API_KEY.
   meshy.py image <picture.png> <out-dir> [--smart [--polycount N] [--pose t-pose|a-pose]]
   meshy.py rig <image-task-id> <out-dir> [--quadruped] [--height M]
   meshy.py animate <rig-task-id> <out-dir> <action-id>[,<action-id>...]
+  meshy.py motion <rig-task-id> <out-dir> <seconds> <prompt>
   meshy.py actions [quadruped|biped]
   meshy.py get <task-id>
   meshy.py fetch <task-id> <out-dir>
@@ -63,6 +64,7 @@ def urls(t):
     out, o = {}, t.get("output") or {}
     for k, u in (o.get("model_urls") or {}).items():
         if u: out[f"model.{k}" if k in ("glb", "fbx", "obj", "usdz", "stl") else f"{k}.glb"] = u
+    if o.get("motion_url"): out[f"motion.{o.get('motion_format', 'bvh')}"] = o["motion_url"]
     if o.get("thumbnail_url"): out["thumbnail.png"] = o["thumbnail_url"]
     for k, u in (o.get("basic_animations") or {}).items():
         if isinstance(u, str) and u.endswith(".glb") or (isinstance(u, str) and ".glb?" in u):
@@ -127,6 +129,7 @@ def finish(kind, t, outdir, given):
         record(outdir, line)
         sys.exit(1)
     record(outdir, line)
+    return t["id"]
 
 
 def opt(args, name, default=None):
@@ -163,6 +166,13 @@ def main(a):
         ids = [int(x) for x in a[3].split(",")]
         body = {"rig_task_id": a[1]}
         body.update({"action_id": ids[0]} if len(ids) == 1 else {"action_ids": ids})
+        finish("animation", call("POST", "/v2/animations", body), a[2], body)
+    elif cmd == "motion":
+        # `swift`, never the default `prime`: prime's clips may not be shown in the EU, the UK or South Korea, and the
+        # game's page is open to everyone (docs.meshy.ai/api/v2/text-to-motion)
+        body = {"prompt": a[4], "duration": float(a[3]), "mode": "swift"}
+        tid = finish("text-to-motion", call("POST", "/v2/text-to-motion", body), a[2], body)
+        body = {"rig_task_id": a[1], "motion_task_id": tid}
         finish("animation", call("POST", "/v2/animations", body), a[2], body)
     elif cmd == "actions":
         print(json.dumps(call("GET", "/v2/animations/library" + (f"?rig_type={a[1]}" if len(a) > 1 else "")))[:20000])

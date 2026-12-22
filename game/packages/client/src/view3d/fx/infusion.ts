@@ -311,6 +311,8 @@ export interface BodyFx {
   /** A clip to play instead of the sim's (the wizard model's own: gather, self) and its time (s). */
   move?: string;
   t?: number;
+  /** What walking does to that clip: `legs` walks under it, `whole` replaces it. Unset, it plays as it is. */
+  walk?: 'legs' | 'whole';
   /** A white flash (0..1, as the model's flash uniform). */
   flash: number;
 }

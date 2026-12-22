@@ -35,6 +35,9 @@ const WET_TINT = 0xa8c4ff;
 /** A stand-in's height (u) by rig, for bodies with no model. */
 const STAND_IN_H: Record<RigKind, number> = { wizard: 2.7, goblin: 1.8, archer: 2.1, brute: 3.8, dummy: 2.4, bramble: 1.6, sack: 1.4, soldier: 3.0 };
 
+/** The models the wardrobe wears (Bodies3D.wardrobe): every other model's programs are among theirs. */
+const WARDROBE = ['wizard', 'raider-hooded'];
+
 /** One body as drawn: its holder (placed on the ground at the body's spot), and either a posed model or a stand-in. */
 interface Shown { holder: THREE.Group; slug: string | null; inst: Inst | null; stand: THREE.Mesh | null }
 interface Fall extends Fallen { slug: string; t0: number; from: number; rise?: number; shown: Shown }
@@ -67,11 +70,12 @@ export class Bodies3D {
   private standMats = new Set<THREE.MeshStandardMaterial>();
   private scale: number;
   /**
-   * A wizard with every part showing: each weapon and guard, which a wizard carries hidden until it is conjured. Drawn
-   * behind the loading screen, so their shaders are built there and not in the frame of the first conjure. Never worn:
-   * disposing its materials would free the programs. why: code/2026-12-21-wardrobe-warmup
+   * A body of each kind of look, every part showing: a wizard with each weapon and guard, which one carries hidden until
+   * it is conjured, and a goblin. Drawn behind the loading screen, so their shaders are built there and not in the frame
+   * of the first conjure or the first enemy. Never worn: disposing its materials would free the programs.
+   * why: code/2026-12-21-wardrobe-warmup, code/2026-12-22-fight-programs
    */
-  private wardrobe: Inst | null = null;
+  private wardrobe: Inst[] = [];
 
   constructor(parent: THREE.Object3D, opts: { scale?: number } = {}) {
     this.scale = opts.scale ?? BODY_SCALE;
@@ -80,21 +84,21 @@ export class Bodies3D {
     this.track.onFall = (f) => this.onFall(f);
   }
 
-  /** Makes the wardrobe, once the wizard's model has loaded. */
+  /** Makes the wardrobe, once its models have loaded. */
   async loadWardrobe(): Promise<void> {
-    if (this.wardrobe || !(await modelReady('wizard'))) return;
-    const inst = this.copyOf('wizard');
-    // an ice bow's string, shaft and head hang outside the model's tree until a bow is drawn
-    if (inst?.bow) inst.root.add(...inst.bow.parts);
-    inst?.root.traverse((o) => { o.visible = true; });
-    this.wardrobe ??= inst;
+    const ready = await Promise.all(WARDROBE.map(modelReady));
+    if (this.wardrobe.length) return;
+    this.wardrobe = WARDROBE.flatMap((slug, k) => (ready[k] ? this.copyOf(slug) ?? [] : []));
+    for (const inst of this.wardrobe) {
+      // a bow's string, shaft and head hang outside the model's tree until a bow is drawn
+      if (inst.bow) inst.root.add(...inst.bow.parts);
+      inst.root.traverse((o) => { o.visible = true; });
+    }
   }
 
   /** Puts the wardrobe in the scene (while the loading screen covers it) or takes it out. */
   showWardrobe(on: boolean): void {
-    const root = this.wardrobe?.root;
-    if (!root) return;
-    if (on) this.group.add(root); else root.removeFromParent();
+    for (const { root } of this.wardrobe) if (on) this.group.add(root); else root.removeFromParent();
   }
 
   /** Call right before each shown sim step (interpolation runs from these positions). */
@@ -145,7 +149,10 @@ export class Bodies3D {
       const tint = 0xffffff;
       if (sh.inst && m && slug) {
         let p = livePose(slug, s, i);
-        if (fx?.move && m.clips.has(fx.move)) p = { move: fx.move, t: fx.t ?? 0, face: p.face, flash: p.flash, seat: p.seat, hl: p.hl ?? 0.12 };
+        if (fx?.move && m.clips.has(fx.move) && !(fx.walk === 'whole' && s.spd > 0)) {
+          const under = fx.walk === 'legs' && s.spd > 0 ? { legs: p.move, tl: p.t } : {};
+          p = { move: fx.move, t: fx.t ?? 0, face: p.face, flash: p.flash, seat: p.seat, hl: p.hl ?? 0.12, ...under };
+        } else if (fx?.move) p.hl ??= 0.12;   // out of the clip as softly as into it
         if (s.frozen > 0 || stopped) { const held = this.frozenPose.get(i); if (held) p = { ...held, flash: p.flash }; else this.frozenPose.set(i, p); }
         else this.frozenPose.delete(i);
         if (s.guard) p.guardTime = real.clock[0] / 60;
@@ -174,7 +181,7 @@ export class Bodies3D {
     skins(this.group);
     for (const pool of this.spare.values()) for (const inst of pool) skins(inst.root);
     // a bow's string, shaft and head are made for each copy (model-pose.ts instance) and hang outside its tree
-    const insts = [...this.shown.map((s) => s?.inst), ...this.falls.map((f) => f.shown.inst), ...[...this.spare.values()].flat(), this.wardrobe];
+    const insts = [...this.shown.map((s) => s?.inst), ...this.falls.map((f) => f.shown.inst), ...[...this.spare.values()].flat(), ...this.wardrobe];
     for (const inst of new Set(insts)) for (const p of inst?.bow?.parts ?? []) { p.geometry.dispose(); if (!done.has(p.material as THREE.Material)) { done.add(p.material as THREE.Material); (p.material as THREE.Material).dispose(); } }
     for (const mat of this.standMats) mat.dispose();
     this.standGeo.dispose();

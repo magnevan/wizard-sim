@@ -1,33 +1,58 @@
 /**
- * The sergeant's bout, drawn in grey (sim bout.ts): she is the brute's figure and maul (bodies.ts), posed from her
- * phase (art/enemy-attacks.ts); this adds what has to read from the game camera:
+ * The sergeant's bout (sim bout.ts): she is a body with her own model (bodies.ts), and boutBodyFx poses her from her
+ * phase; BoutView adds what has to read from the game camera:
  *   - the swing's reach on the ground, filling while the maul is up and flashing as it swings
  *   - a thrust's line, filling until it goes, brighter once a hop beats it
  *   - the opening: a gold ring where the maul's head lies
  *   - a ring as a Heavy rocks her, a short grey one as a blow glances off
- *   - on one knee: the figure sinks and leans (there is no kneel clip)
  * All of it is read from w.bout, so a rollback needs nothing undone.
  */
 import * as THREE from 'three';
-import { BOUT, BOUT_PHASE, BS, T, hopNow, type World } from '@wizard-sim/sim';
+import { ARCH, BOUT, BOUT_PHASE, BS, T, hopNow, type World } from '@wizard-sim/sim';
 import type { BodyFx } from './fx/infusion';
 
 const REACH_COL = 0xff5a2a, OPEN_COL = 0xffd23a;
-/** u in front of her that the maul's head comes down. */
+/** u in front of her that the maul's head comes down (tools/sprites-3d/sergeant_moves.py puts it there). */
 const HEAD = 1.9;
-/** u she sinks on one knee, the radians she leans, and s to get down. */
-const SINK = 0.85, BOW = 0.4, DOWN_S = 0.3;
+/**
+ * Clip times (s) of her moves, as sergeant_moves.py keys them. The smash: the maul is up, sways there, falls, is on the
+ * ground, and she leans on it. The thrust: drawn back, held, out, and back on her shoulder. The kneel: down.
+ */
+const SMASH = { up: 0.5, fall: 1.1, hit: 1.7, lean: 1.95, end: 3.3 };
+const THRUST = { drawn: 0.35, go: 0.5, out: 0.65, end: 1.7 };
+const KNEEL = { down: 0.5, end: 2.5 }, ROCK_S = 0.5;
+/** How fast she sways with the maul up, and breathes leaning on it, against the clip's own time. */
+const SWAY = 0.3, BREATHE = 0.5;
 
-/** Her kneel, as the body's hold (bodies.ts fx), or null. */
-export function boutBodyFx(w: World, i: number): BodyFx | null {
+/** From `a` round to `b` and again, `t` s in: both ends are the same pose. */
+const round = (a: number, b: number, t: number): number => a + (t % (b - a));
+
+/** Her pose, as the body's own clip and its time (bodies.ts fx); null for anybody else. `alpha` is the way to the next step. */
+export function boutBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   const bt = w.bout;
-  if (!bt || bt.state[BS.her] !== i) return null;
-  const st = bt.state, p = st[BS.phase];
-  if (p !== BOUT_PHASE.kneel && p !== BOUT_PHASE.rise) return null;
-  const k = p === BOUT_PHASE.kneel ? Math.min(1, st[BS.t] / T(DOWN_S)) : Math.max(0, 1 - st[BS.t] / Math.max(1, st[BS.dur]));
-  const a = w.bodies.face[i] * Math.PI * 2;
-  return { lift: -SINK * k, lean: BOW * k, away: [Math.cos(a), Math.sin(a)], flash: 0 };
+  if (!bt || bt.state[BS.her] !== i || w.bodies.arch[i] !== ARCH.sergeant) return null;
+  const st = bt.state, p = st[BS.phase], t = (st[BS.t] + alpha) / 60, dur = Math.max(1, st[BS.dur]) / 60, u = Math.min(1, t / dur);
+  const play = (move: string, at: number, walk?: BodyFx['walk']): BodyFx => ({ lift: 0, lean: 0, away: [1, 0], flash: 0, move, t: at, walk });
+  switch (p) {
+    case BOUT_PHASE.raise: case BOUT_PHASE.lift:
+      return play('smash', t < SMASH.up ? t : round(SMASH.up, SMASH.fall, (t - SMASH.up) * SWAY), 'legs');
+    case BOUT_PHASE.swing: return play('smash', SMASH.fall + (SMASH.hit - SMASH.fall) * u ** 1.5);
+    case BOUT_PHASE.open: {
+      if (st[BS.rockT] > 0) return play('rock', ROCK_S * (1 - (st[BS.rockT] - alpha) / T(BOUT.rock)));
+      const lean = SMASH.hit + t;
+      return play('smash', lean < SMASH.lean ? lean : round(SMASH.lean, SMASH.end, (lean - SMASH.lean) * BREATHE));
+    }
+    case BOUT_PHASE.thrust: {
+      const jab = t - (dur - BOUT.jab); // the draw is squeezed as her thrusts quicken
+      return play('thrust', jab > 0 ? THRUST.go + (THRUST.out - THRUST.go) * (jab / BOUT.jab) : Math.min(THRUST.go, (t / Math.min(THRUST.drawn, dur - BOUT.jab)) * THRUST.drawn));
+    }
+    case BOUT_PHASE.recover: return play('thrust', THRUST.out + (THRUST.end - THRUST.out) * u);
+    case BOUT_PHASE.kneel: return play('kneel', Math.min(KNEEL.end, t));
+    case BOUT_PHASE.rise: return play('kneel', KNEEL.down * (1 - u));
+    default: return play('idle', round(0, IDLE_S, w.clock[0] / 60), 'whole');
+  }
 }
+const IDLE_S = 3.5;
 
 export class BoutView {
   private group = new THREE.Group();

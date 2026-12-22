@@ -17,6 +17,7 @@ import { BATTERY, batteryPress, driveButtons, driveSpray, driveTarget, driving, 
 import { BATTERY_CHECKPOINTS, BWAVES, batteryReached, batteryStandoff, holdSpot, laneTarget, repairPress, tickBatteryWaves } from './battery-waves';
 import { ARCHETYPES, ATTACK } from './archetypes';
 import { courtLeaveTo } from './court';
+import { drumStruck, lateDrum, layDrum, newDrum, tickDrum } from './drum';
 import {
   INFIRMARY_CHECKPOINTS, atInfirmary, hasInfirmary, inInfirmary, infirmaryLeaveTo, infirmaryReached, lateInfirmary, newInfirmary, tickInfirmary,
 } from './infirmary';
@@ -131,6 +132,21 @@ const YARD_MODE: Mode = {
   onSpawn: (w, i) => { w.yard!.tag[i] = 0; },
   checkpoints: YARD_CHECKPOINTS,
   reached: yardReached,
+};
+
+/**
+ * The practice drum in grey (drum.ts): the opening's rules (Sigil's weapon casts only) on the practice ground, played
+ * through calm, wild and stopped, then over again.
+ */
+const DRUM_MODE: Mode = {
+  id: 'drum',
+  campaign: true,
+  state: (w) => { w.drum = newDrum(); unlock(w, EL.sigil, ROUTE.sigil); },
+  setup: (w) => layDrum(w),
+  director: (w) => tickDrum(w),
+  late: (w) => lateDrum(w),
+  struck: drumStruck,
+  pools: (w) => [w.drum!],
 };
 
 /** The courtyard: the academy's central court and the opening's hub; for now only its gates out (court.ts). */
@@ -289,10 +305,10 @@ function withInfirmary(m: Mode): Mode {
   };
 }
 
-export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withInfirmary(OPENING_MODE) };
+export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: DRUM_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withInfirmary(OPENING_MODE) };
 
 const ROOM_MODE: Readonly<Record<Room, ModeId>> = {
-  sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'opening',
+  sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', drum: 'drum', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'opening',
 };
 
 export const modeOf = (room: Room): Mode => MODES[ROOM_MODE[room]];

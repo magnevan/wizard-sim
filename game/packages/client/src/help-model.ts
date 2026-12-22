@@ -10,7 +10,7 @@
 import { rules, type Cast, type Element, type SpellDescriptor } from '@wizard-sim/rules';
 import {
   ARMS, CASTING, COMBAT, DAMAGE, GUARD_NAME, QUEUE_MAX, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, SURFACE,
-  WALL, compile, elementName, formCurve, imbueReach, sprayShape, twoHanded, type SpellSpec,
+  WALL, compile, elementName, formCurve, imbueReach, sprayShape, twoHanded, type SpellSpec, blowKey, EL,
 } from '@wizard-sim/sim';
 import type { Demo } from './demo';
 
@@ -450,8 +450,9 @@ const ARMS_KEY = (weapon: number): string => (weapon ? elementName(weapon) : 'st
 export function handsRows(h: HandsState): HelpRow[] {
   const wk = ARMS_KEY(h.weapon), W = WEAPONS[wk] ?? WEAPONS.staff, look = (h.weapon ? elementName(h.weapon) : null) as Element | null;
   const gName = GUARD_NAME[h.guard] ?? 'none', G = h.guard ? GUARDS[gName] : null;
-  const dmg = (ARMS.blowDmg as Record<string, number>)[wk] ?? ARMS.blowDmg.staff;
-  const rec = (ARMS.strikeRecovery as Record<string, number>)[wk] ?? ARMS.strikeRecovery.staff;
+  const row = h.weapon ? blowKey(h.weapon) : 'staff';
+  const dmg = (ARMS.blowDmg as Record<string, number>)[row] ?? ARMS.blowDmg.staff;
+  const rec = (ARMS.strikeRecovery as Record<string, number>)[row] ?? ARMS.strikeRecovery.staff;
   const els = h.weapon ? ' + ELEMENTS AT HALF POWER' : '';
   const uses = (u: number) => (h.weapon ? `, ${plural(u, 'USE')}` : '');
   const no: Demo = { els: [], cast: 'wait' };
@@ -459,7 +460,7 @@ export function handsRows(h: HandsState): HelpRow[] {
     { slot: 'strike', keys: K('R', false, 'TAP', 'RT'), title: 'Strike', text: W.strike, tags: [], look,
       scale: '', stats: [`HIT ${dmg}${els}`, `RECOVERY ${rec}S${uses(1)}`], demo: { els: [], cast: 'strike' } },
     { slot: 'heavy', keys: K('R', false, 'HOLD', 'RT HOLD'), title: 'Heavy', text: W.heavy, tags: [], look,
-      scale: '', stats: [`${ARMS.heavyScale}X A STRIKE`, `CHARGE UP TO ${RHYTHM.chargeMax}S${uses(2)}`], demo: { els: [], cast: 'heavy' } },
+      scale: '', stats: [`${h.weapon === EL.sigil ? ARMS.bladeHeavy : ARMS.heavyScale}X A STRIKE`, `CHARGE UP TO ${RHYTHM.chargeMax}S${uses(2)}`], demo: { els: [], cast: 'heavy' } },
     { slot: 'special', keys: K('L', true, W.held ? 'HOLD' : '', W.held ? 'LT HOLD' : 'LT'), title: W.specialName, text: W.special, tags: [], look,
       scale: '', stats: [W.held ? `HOLD${h.weapon ? ', 1 USE/S' : ''}` : `${ARMS.sweepScale}X A STRIKE${uses(2)}`], demo: { els: [], cast: W.held ? 'channel' : 'special' } },
     G && twoHanded(h.weapon)

@@ -4,7 +4,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { GRID_PX, PX_PER_UNIT, layerOf, fieldOf, loadProps, loadTags, roomId, toWorldX, toWorldY } from './ldtk.mjs';
-import { loadSceneRooms, sceneRoom } from './scene-room.mjs';
+import { derivedRooms, loadSceneRooms, sceneRoom } from './scene-room.mjs';
 
 /** Terrain: IntGrid value identifier -> the character in a room's terrain rows. 0 (unpainted) is floor. */
 export const TERRAIN_CHARS = { floor: '.', rock: '#', void: '_' };
@@ -341,6 +341,7 @@ export function compileProject(loaded, sceneRooms = loadSceneRooms()) {
     errors.push(...r.errors);
   }
   rooms.push(...fromScene.values());
+  rooms.push(...derivedRooms(rooms));
   return { rooms, errors, sceneIds: new Set(sceneRooms.map(({ doc }) => doc.room?.id)) };
 }
 

@@ -46,3 +46,4 @@ export { devSpawnEnemy, devSpawnAlly, devRefillRunes, devHeal, devClearEnemies, 
 export { devDirectorDrill } from './dev';
 export { MAX_GROUPS, ORDER, ORDER_NAME, groupHit, groupSeen, groupSize, joinGroup, peel, resetDirector, ruleFired, setOrder, tickRules, wizardCount, wizardNear, wizardNearGroup, type Director, type OrderOpts, type Rule } from './director';
 export { DRILL, DRILL_RULES, stageDrill } from './director-drill';
+export * from './drum';

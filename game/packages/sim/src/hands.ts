@@ -23,7 +23,7 @@
  */
 import { compile, type SpellSpec } from './compile';
 import { ARMS, RHYTHM, SIPHON, STATUS, STRUCT, T } from './config';
-import { EL, N_EL, queueFromCounts, weaponKey } from './elements';
+import { EL, N_EL, blowKey, queueFromCounts, weaponKey } from './elements';
 import { heldBlow } from './blows';
 import { hit, hitOpts, payloadOf } from './payload';
 import { jumpTarget, zap } from './effects';
@@ -58,7 +58,7 @@ const move = (w: World, i: number, text: string, look: number, x2?: number, y2?:
  * One blow of your conjured weapon, or the staff's shove when you hold none: a physical hit plus the
  * weapon's elements (effects.ts heldBlow, numbers in ARMS.blow*). Spends `uses`.
  */
-function blow(w: World, i: number, face: number, move: string, o: { half?: number; scale?: number; reach?: number; knock?: number }, uses: number): void {
+function blow(w: World, i: number, face: number, move: string, o: { half?: number; scale?: number; reach?: number; knock?: number; heavy?: boolean }, uses: number): void {
   heldBlow(w, i, face, move, o);
   if (held(w, i)) spend(w, i, uses);
 }
@@ -106,6 +106,7 @@ function bolt(w: World, i: number, face: number, scale: number, pierce: boolean)
 export function heavy(w: World, i: number, face: number, charge: number): void {
   const el = held(w, i), k = ARMS.heavyScale * (0.6 + 0.4 * charge);
   switch (el) {
+    case EL.sigil: blow(w, i, face, 'strike', { scale: ARMS.bladeHeavy * (0.6 + 0.4 * charge), reach: ARMS.heavyReach, heavy: true }, 2); return;
     case 0: blow(w, i, face, 'strike', { scale: k, reach: ARMS.heavyReach, knock: (8 / 3) * k }, 2); return; // the staff's big shove
     case EL.life: return; // the Healing link was the hold itself (holdTick): nothing on release
     case EL.water: case EL.fire: case EL.earth: {
@@ -233,8 +234,11 @@ export function special(w: World, i: number, face: number, tx: number, ty: numbe
     return;
   }
   if (el === EL.arcane || el === EL.life) return; // Siphon and Mend are held (specialTick); a tap does nothing
-  blow(w, i, face, 'sweep', { half: 0.5, scale: ARMS.sweepScale }, 2); // a full circle round you, your partner too
+  blow(w, i, face, 'sweep', { half: 0.5, scale: ARMS.sweepScale, reach: sweepReach(w, i) }, 2); // a full circle round you, your partner too
 }
+
+/** How far a Sweep reaches, times the Strike's reach. */
+const sweepReach = (w: World, i: number): number => (held(w, i) === EL.sigil ? ARMS.bladeSweepReach : 1);
 
 /** A timed weapon's Sweep spin (s, ARMS.sweepSpin), or 0 for a weapon whose Sweep lands all at once. */
 export const sweepSpin = (w: World, i: number): number => ARMS.sweepSpin[armKey(w, i)] ?? 0;
@@ -250,7 +254,7 @@ export const sweepFling = (key: string): number => ARMS.sweepFling[key] ?? 0;
  * on) against the clock, hitting each body as it passes that body's bearing. The first tick sends the move event.
  */
 export function sweepSlice(w: World, i: number, face0: number, u0: number, u1: number): void {
-  heldBlow(w, i, face0, 'sweep', { half: 0.5, scale: ARMS.sweepScale, arc: [sweepTurn(u0, sweepFling(armKey(w, i))), sweepTurn(u1, sweepFling(armKey(w, i)))] });
+  heldBlow(w, i, face0, 'sweep', { half: 0.5, scale: ARMS.sweepScale, reach: sweepReach(w, i), arc: [sweepTurn(u0, sweepFling(armKey(w, i))), sweepTurn(u1, sweepFling(armKey(w, i)))] });
 }
 /** A timed Sweep's spin is done: it spends its 2 uses (the last takes the weapon). */
 export function sweepEnd(w: World, i: number): void { if (held(w, i)) spend(w, i, 2); }
@@ -303,7 +307,13 @@ export function specialTick(w: World, i: number): void {
 export function retreat(w: World, i: number, face: number): void {
   const s = w.seats;
   if (s.guard[i]) { if (s.guardCd[i] > 0) return; guardRetreat(w, i, face); }
-  else addKnock(w, i, -cosTurns(face), -sinTurns(face), ARMS.retreatPush);
+  else {
+    // the hop: it replaces whatever was carrying you, and protects unless the last safe window is too recent (ARMS.hopGap)
+    s.hopT[i] = T(ARMS.hopSafe);
+    if (!s.hopCd[i]) s.hopCd[i] = T(ARMS.hopSafe) + T(ARMS.hopGap);
+    w.bodies.vx[i] = w.bodies.vy[i] = 0;
+    w.bodies.kx[i] = -cosTurns(face) * ARMS.retreatPush; w.bodies.ky[i] = -sinTurns(face) * ARMS.retreatPush;
+  }
 }
 
 /**
@@ -312,7 +322,7 @@ export function retreat(w: World, i: number, face: number): void {
  */
 export function strikeRecovery(w: World, i: number): number {
   const el = held(w, i), t = ARMS.strikeRecovery as Record<string, number>;
-  return t[el ? weaponKey(el) : 'staff'] ?? RHYTHM.recovery;
+  return t[el ? blowKey(el) : 'staff'] ?? RHYTHM.recovery;
 }
 
 /** How far a held RMB has charged a Heavy (0 at the end of the tap window, 1 when full). */

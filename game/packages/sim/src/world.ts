@@ -6,7 +6,7 @@
  * Entities are slots in a pool: `alive[i]` (or `kind[i]`) marks a used slot, and iteration
  * always runs in slot order, so every peer visits entities in the same order.
  */
-import { ARENA, BODY, CASTING, CELL, NAV, PERKS, RUNES, T, WELL } from './config';
+import { ARENA, ARMS, BODY, CASTING, CELL, NAV, PERKS, RUNES, T, WELL } from './config';
 import { EL, KEYED_EL, N_EL, elementName, slotHolds } from './elements';
 import { createRng, type RngState } from './rng';
 import { type Pt, type RoomDef, type Seg } from './room';
@@ -210,6 +210,8 @@ export interface Seats {
   guardCd: Int32Array; retreatT: Int32Array;
   /** Ticks left of the spear's impaling dash (you pass through bodies). */
   dashT: Int32Array;
+  /** The guardless hop (hands.ts): ticks it still ignores walking, and ticks until a hop protects again (hopSafe). */
+  hopT: Int32Array; hopCd: Int32Array;
   /** The Healing link: the ally it holds (-1 none) and ticks it has held (it costs a use a second). */
   linkTo: Int16Array; linkT: Int32Array;
   /** Ticks a held weapon Special has channelled (the wand's Siphon, the hands' Mend); 0 when not. */
@@ -312,6 +314,11 @@ export const EV = {
   chargeBurst: 24, coatSpent: 25,
   /** A note for the view: seat `who` has a Binding back from its cooldown, at (x, y). */
   bindingBack: 26,
+  /**
+   * Notes from the practice drum (drum.ts): a blow rang off the brass, a Heavy cracked it (amount: cracks so far), it
+   * burst, an arm folded (who: the arm), a straw goblin was knocked down, it broke loose, it stopped.
+   */
+  drumRing: 30, drumCrack: 31, drumBurst: 32, drumFold: 33, strawDown: 34, drumLoose: 35, drumStop: 36,
 } as const;
 
 export interface SimEvent {
@@ -461,6 +468,22 @@ export const N_ALTARS = 3;
 export const PICK_LOG = 32;
 
 /** The battery: which defence each seat is driving, and where it stood to step up (battery.ts). Only a battery world has one. */
+/** The practice drum (drum.ts): its clock, its arms, the eight straw goblins and what each seat has done. */
+export interface Drum {
+  /** DS slots. */
+  state: Int32Array;
+  /** DA slots: the arms' angle and speed (turns, turns a tick), the wild turn's period and the shudder's length (s). */
+  arm: Float64Array;
+  /** Each straw's body slot (-1: down), ticks until it swings up, when it was last knocked down (tick + 1) and by whom. */
+  slot: Int16Array; downT: Int32Array; downAt: Int32Array; by: Int8Array;
+  /** Ticks each arm stays folded (both its straw down). */
+  foldT: Int32Array;
+  /** Per seat and arm: ticks before that arm's straw can hit them again. */
+  hitT: Int32Array;
+  /** Per seat: what they have done (DID bits), and ticks a burst's shove still carries them past the straw. */
+  did: Uint8Array; shoveT: Int32Array;
+}
+
 export interface Battery {
   /** The defence each seat drives (its index among the room's towers), or -1. */
   drive: Int8Array;
@@ -607,6 +630,8 @@ export interface World {
   yard: Yard | null;
   /** The infirmary only (infirmary.ts). */
   inf: Infirmary | null;
+  /** The practice drum's state (drum.ts). Only a drum world has one. */
+  drum: Drum | null;
   /** A campaign area only: what the party has unlocked, carried between areas (Party). */
   party: Party | null;
   events: SimEvent[];
@@ -635,7 +660,7 @@ function seats(n: number): Seats {
     weapon: u8(n), weaponEls: u8(n * N_EL), weaponUses: i32(n), motes: u8(n), drySigil: i32(n), conc: f64(n), bindCool: i32(n * MAX_BIND), bindHeld: u8(n), useDebt: f64(n), owe: u8(n * QUEUE_MAX),
     guard: u8(n), guardHp: f64(n), guardT: i32(n), guardCharge: f64(n), handT: i32(n), blowT: i32(n), blowK: u8(n), blowQ: f64(n), bowShot: i32(n), wandBorn: i32(n),
     guardEls: u8(n * N_EL), guardCd: i32(n), retreatT: i32(n), dashT: i32(n), linkTo: new Int16Array(n).fill(-1), linkT: i32(n),
-    specT: i32(n),
+    specT: i32(n), hopT: i32(n), hopCd: i32(n),
   };
 }
 function missiles(n: number): Missiles {
@@ -784,7 +809,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, drum: null, party: mode.campaign ? newParty(opts.party) : null,
     events: [],
   };
   mode.state?.(w, opts);
@@ -823,6 +848,9 @@ export function spawnBody(w: World, slot: number, kind: number, team: number, x:
 export const isPropWall = (w: World, k: number): boolean => k >= w.def.rock.length && k < w.terrain.n;
 
 export const tickOf = (w: World): number => w.clock[0];
+/** Is body i a wizard inside a hop's safe window: no blow, bolt or shove can hit them. */
+export const hopSafe = (w: World, i: number): boolean => i < MAX_SEATS && w.seats.hopCd[i] > T(ARMS.hopGap);
+
 /** Is body slot i in use (anything that can be hit: a wizard, a dummy, an enemy)? */
 export const alive = (w: World, i: number): boolean => w.bodies.kind[i] !== KIND.none;
 

@@ -28,6 +28,8 @@ export interface Archetype {
   fireMult?: number; coldMult?: number; burnImmune?: boolean; soakDamage?: number; hitBurn?: boolean;
   /** Never attacks or walks (straw targets, brambles, vine knots). */
   passive?: boolean;
+  /** Hangs in the air (the drum's straw): blows reach it, bodies pass it. */
+  hung?: boolean;
   /** Nothing moves it: not blows, not other bodies (brambles, like the Sanctum's dummies). */
   rooted?: boolean;
   /** Only fire hurts it (a bramble): every other element, and every blow, does nothing. */
@@ -56,6 +58,9 @@ export const ARCHETYPES: readonly Archetype[] = [
   // An academy soldier on your side (walk B's ambush, the ward line's guards): spawned as an ally, never as a foe.
   // Alone he loses to three goblins; with a wizard fighting or healing beside him he holds.
   { id: 'soldier', name: 'Soldier', question: 'Can you keep him standing?', radius: 0.45, hp: 120, speed: 2.8, attack: ATTACK.melee, reach: 0.45, windup: 0.5, cooldown: 1.0, damage: 6, knockback: 4, sight: 9 },
+  // The practice drum's (drum.ts): its own brass body, solid and never hurt, and the straw goblins hanging from its arms.
+  { id: 'drum', name: 'Practice drum', question: 'Can you crack it?', radius: 1, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true },
+  { id: 'hung', name: 'Hung straw', question: 'Both at once?', radius: 0.3, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, hung: true },
 ];
 
-export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10 } as const;
+export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12 } as const;

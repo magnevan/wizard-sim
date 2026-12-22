@@ -15,6 +15,7 @@ import {
   SHAPES,
   TAP,
   weaponKey,
+  blowKey,
   heavyCharge,
   sweepFling,
   sweepTurn,
@@ -839,7 +840,7 @@ function swing(b: WeaponSurface, r: Trace, g: number, k: number, t: number, sock
   ];
   const half = sweep
     ? Math.PI
-    : tau * ((ARMS.blowHalf as Record<string, number>)[weaponKey(el)] ?? SHAPES.swingHalfAngle);
+    : tau * ((ARMS.blowHalf as Record<string, number>)[blowKey(el)] ?? SHAPES.swingHalfAngle);
   // a timed Sweep's ring runs from where its spin started (u 0) to the blade (u 1), the way the blade turns (sim sweepTurn)
   const turned = r.spin ? tau * sweepTurn((k * r.life) / r.spin, sweepFling(weaponKey(el))) : 0;
   const arc = (u: number, back: number, h: number): Point => {

@@ -1,0 +1,310 @@
+/**
+ * The practice drum (docs/explorations/2026-12-21-first-stage.md, "1:05 The yard" and "2:30 The yard breaks"), in grey:
+ * a solid brass drum with four arms, a pair of straw goblins hanging from each on a ring round it.
+ *
+ *   CALM   the arms turn slowly and the straw is harmless. A knocked-down goblin swings back up; both of a pair down
+ *          within DRUM.pairWindow folds the arm for a while.
+ *   STILL  it has broken loose (breakLoose): every plain blade goes out and the arms stop dead, until each wizard has
+ *          relit one.
+ *   WILD   the arms go round fast and the straw hits. Only a Heavy with a lit plain blade cracks the brass, once per
+ *          wizard per burst; after a crack it shudders, then bursts and shoves everyone near out through the ring.
+ *   BRAKE  DRUM.brakeAt s after the stillness: the arms slow to a walk and any blow cracks.
+ *   DONE   the last crack, or DRUM.stopAt: everything stops, the arms fold down, blades come back. Then CALM again.
+ *
+ * The straw and the brass are bodies (so every blow finds them as it finds anything), but the mode answers the blow
+ * itself (drumStruck) and nothing ever hurts them. Where the straw hangs derives from the arms' angle, which is state.
+ * All of it lives in w.drum and runs inside step(). why: code/2026-12-21-drum-state
+ */
+import { ARCH } from './archetypes';
+import type { Blow } from './blows';
+import { STRUCT, T } from './config';
+import { EL, N_EL } from './elements';
+import { len } from './geom';
+import { addKnock } from './hit';
+import { markerOf } from './room';
+import { spawnEnemy } from './spawn';
+import { heldBindings } from './walls';
+import { cosTurns, sinTurns } from './trig';
+import { EV, KIND, MAX_BIND, MAX_SEATS, hopSafe, loseWeapon, type Drum, type World } from './world';
+
+export const DRUM = {
+  /** The drum's radius, the ring the straw hangs on, and half the gap between the two of a pair (side by side along the ring). */
+  core: 1, ring: 6, pairHalf: 1.5,
+  /** s a turn: calm, when it first runs wild, the fastest it gets, and slowed by the brake. */
+  calmTurn: 40, wildTurn: 6.5, minTurn: 5, brakeTurn: 14,
+  /** Each burst: the turn's time is multiplied by this, and the shudder loses `shudderStep` s down to `shudderMin`. */
+  speedUp: 0.93, shudder: 1, shudderStep: 0.1, shudderMin: 0.6,
+  /** A burst catches wizards within `burstR` u of the middle and shoves them out to `burstOut`, past the straw for `shoveImmune` s. */
+  burstR: 3.4, burstOut: 8.4, shoveImmune: 0.5,
+  /** s a knocked-down goblin takes to swing back up; both of a pair within `pairWindow` s folds their arm, calm for `calmFold` s (wild: one turn). */
+  strawUp: 1.5, pairWindow: 0.5, calmFold: 5,
+  /** A wild straw goblin's blow: damage, shove (u/s), and s before the same arm can hit you again. */
+  strawDmg: 15, strawShove: 14, strawAgain: 1,
+  /** Cracks for one wizard, and one more for each extra. */
+  cracks: 3,
+  /** The stillness, s: at least, and at most. */
+  stillMin: 1.5, stillMax: 5,
+  /** s after the stillness: the brake bites, and it stops whatever happened. */
+  brakeAt: 60, stopAt: 90,
+  /** Grey test only: it breaks loose this many s after every wizard holds a blade, if not all have folded an arm by then. */
+  waitLoose: 60,
+  /** Grey test only: s the trigger must hold before it breaks, so the last fold is seen to land. */
+  looseAfter: 1.5,
+  /** Grey test only: s after stopping before it is calm again. */
+  replay: 8,
+  /** s a wizard lies still after fainting. */
+  faint: 1.5,
+} as const;
+
+export const DRUM_PHASE = { calm: 0, still: 1, wild: 2, brake: 3, done: 4 } as const;
+/** w.drum.state slots. */
+export const DS = {
+  phase: 0,
+  /** Ticks in this phase. */
+  t: 1,
+  /** Ticks since the stillness ended. */
+  fight: 2,
+  cracks: 3,
+  /** Cracks it takes: set as it breaks loose, only ever lowered. */
+  need: 4,
+  bursts: 5,
+  /** Ticks left of the shudder before a burst (0: none). */
+  shudder: 6,
+  /** Seats that have cracked it since the last burst, a bit each. */
+  cracked: 7,
+  /** Calm: ticks every wizard has held a blade. */
+  blades: 8,
+  /** Calm: ticks the grey trigger has held (loosens). */
+  due: 9,
+} as const;
+const DS_LEN = 10;
+/** w.drum.arm slots. */
+export const DA = { angle: 0, speed: 1, period: 2, shudderDur: 3 } as const;
+/** w.drum.did bits, per seat: what a lesson can tick off. */
+export const DID = { blade: 1, strike: 2, sweep: 4, fold: 8, crack: 16 } as const;
+export const N_STRAW = 8;
+
+/** A burst's shove: u travelled for each u/s of knockback, with its decay of 0.86 a tick (step.ts). */
+const KNOCK_TRAVEL = 1 / (60 * 0.14);
+
+export function newDrum(): Drum {
+  const d: Drum = {
+    state: new Int32Array(DS_LEN), arm: new Float64Array(4),
+    slot: new Int16Array(N_STRAW).fill(-1), downT: new Int32Array(N_STRAW), downAt: new Int32Array(N_STRAW), by: new Int8Array(N_STRAW),
+    foldT: new Int32Array(4), hitT: new Int32Array(MAX_SEATS * 4), did: new Uint8Array(MAX_SEATS), shoveT: new Int32Array(MAX_SEATS),
+  };
+  d.arm[DA.period] = DRUM.wildTurn; d.arm[DA.shudderDur] = DRUM.shudder;
+  return d;
+}
+
+/** The drum's middle: the room's `drum` marker. */
+export const drumAt = (w: World): readonly [number, number] => { const m = markerOf(w.def, 'drum'); return m ? [m.x, m.y] : [0, 0]; };
+
+/** Where straw k hangs with the arms at `angle`: arm k / 2 (a quarter turn apart), one each side of its end. */
+export function strawPos(w: World, k: number, angle: number): [number, number] {
+  const [cx, cy] = drumAt(w), a = angle + (k >> 1) * 0.25, c = cosTurns(a), s = sinTurns(a), side = k & 1 ? DRUM.pairHalf : -DRUM.pairHalf;
+  return [cx + c * DRUM.ring - s * side, cy + s * DRUM.ring + c * side];
+}
+
+/** The wizards the drum counts: every seat in play. */
+export function drumParty(w: World): number[] {
+  const out: number[] = [];
+  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && w.bodies.kind[s] === KIND.wizard) out.push(s);
+  return out;
+}
+
+const lit = (w: World, i: number): boolean => w.seats.weapon[i] === EL.sigil && w.seats.weaponUses[i] > 0;
+const note = (w: World, ev: number, who: number, x: number, y: number, amount?: number): void => {
+  w.events.push({ tick: w.clock[0], kind: 'note', ev, who, x, y, amount });
+};
+
+/** The drum's body, once the seats are in. Its straw hangs from the first tick. */
+export function layDrum(w: World): void {
+  const [x, y] = drumAt(w);
+  spawnEnemy(w, ARCH.drum, x, y);
+}
+
+/** The straw goblins that should be up are bodies, where the arms have them. */
+function hang(w: World): void {
+  const d = w.drum!, b = w.bodies, done = d.state[DS.phase] === DRUM_PHASE.done;
+  for (let k = 0; k < N_STRAW; k++) {
+    const up = !done && !d.downT[k] && !d.foldT[k >> 1];
+    if (!up) { if (d.slot[k] >= 0) { b.kind[d.slot[k]] = KIND.none; d.slot[k] = -1; } continue; }
+    const [x, y] = strawPos(w, k, d.arm[DA.angle]);
+    if (d.slot[k] < 0) d.slot[k] = spawnEnemy(w, ARCH.hung, x, y);
+    const i = d.slot[k];
+    if (i < 0) continue;
+    b.x[i] = x; b.y[i] = y; b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0; b.hp[i] = b.maxHp[i];
+  }
+}
+
+function knockStraw(w: World, k: number, src: number, o: Blow): void {
+  const d = w.drum!, b = w.bodies, i = d.slot[k], a = k >> 1, j = k ^ 1, now = w.clock[0] + 1;
+  note(w, EV.strawDown, src, b.x[i], b.y[i]);
+  b.kind[i] = KIND.none; d.slot[k] = -1;
+  d.downT[k] = T(DRUM.strawUp); d.downAt[k] = now; d.by[k] = src;
+  d.did[src] |= o.move === 'sweep' ? DID.sweep : o.heavy ? 0 : DID.strike;
+  if (!d.downT[j] || now - d.downAt[j] > T(DRUM.pairWindow)) return;
+  // both of the pair: the arm folds, for a while when calm, for one turn once it has broken loose
+  const speed = d.arm[DA.speed], turning = d.state[DS.phase] === DRUM_PHASE.wild || d.state[DS.phase] === DRUM_PHASE.brake;
+  d.foldT[a] = turning && speed > 0 ? Math.round(1 / speed) : T(DRUM.calmFold);
+  d.downT[k] = d.downT[j] = 0;
+  d.did[src] |= DID.fold; d.did[d.by[j]] |= DID.fold;
+  note(w, EV.drumFold, a, b.x[i], b.y[i]);
+}
+
+/** The blow met the brass: a crack, or a ring. */
+function knockBrass(w: World, src: number, o: Blow): void {
+  const d = w.drum!, st = d.state, [cx, cy] = drumAt(w), phase = st[DS.phase];
+  const cracks = phase === DRUM_PHASE.brake || (phase === DRUM_PHASE.wild && !!o.heavy && o.look === EL.sigil);
+  if (!cracks || st[DS.cracked] & (1 << src)) { note(w, EV.drumRing, src, cx, cy); return; }
+  st[DS.cracked] |= 1 << src;
+  st[DS.cracks]++;
+  d.did[src] |= DID.crack;
+  note(w, EV.drumCrack, src, cx, cy, st[DS.cracks]);
+  // the last crack never lands before the first burst, so there are two rounds even when someone has left
+  if (st[DS.cracks] >= st[DS.need] && st[DS.bursts] > 0) stop(w);
+  else if (!st[DS.shudder]) st[DS.shudder] = T(d.arm[DA.shudderDur]);
+}
+
+/** mode.ts struck: the straw and the brass answer a blow here, and a friend is only nudged (not at all once it's loose). */
+export function drumStruck(w: World, src: number, t: number, o: Blow): 'skip' | 'nudge' | undefined {
+  const d = w.drum!, b = w.bodies;
+  if (src >= MAX_SEATS) return undefined;
+  if (t < MAX_SEATS) { const p = d.state[DS.phase]; return p === DRUM_PHASE.calm || p === DRUM_PHASE.done ? 'nudge' : 'skip'; }
+  if (b.kind[t] !== KIND.enemy) return undefined;
+  if (b.arch[t] === ARCH.drum) { knockBrass(w, src, o); return 'skip'; }
+  if (b.arch[t] !== ARCH.hung) return undefined;
+  const k = d.slot.indexOf(t);
+  if (k >= 0) knockStraw(w, k, src, o);
+  return 'skip';
+}
+
+/**
+ * It breaks loose: every plain blade goes out, its Binding free again at once, and the arms stop dead. The trigger is
+ * loosens(); this is what happens, whatever calls it.
+ */
+export function breakLoose(w: World): void {
+  const d = w.drum!, st = d.state, s = w.seats, party = drumParty(w), [cx, cy] = drumAt(w);
+  st[DS.phase] = DRUM_PHASE.still; st[DS.t] = 0; st[DS.fight] = 0;
+  st[DS.cracks] = 0; st[DS.need] = DRUM.cracks + party.length - 1; st[DS.bursts] = 0; st[DS.shudder] = 0; st[DS.cracked] = 0;
+  d.arm[DA.speed] = 0; d.arm[DA.period] = DRUM.wildTurn; d.arm[DA.shudderDur] = DRUM.shudder;
+  d.foldT.fill(0); d.downT.fill(0); // every arm comes up whole
+  for (const i of party) {
+    if (s.weapon[i] !== EL.sigil) continue;
+    loseWeapon(w, i);
+    s.blowT[i] = 0; s.blowK[i] = 0; s.handT[i] = 0;
+    s.bindCool.fill(0, i * MAX_BIND, (i + 1) * MAX_BIND);
+    s.bindHeld[i] = heldBindings(w, i); // nothing to cool down: the blade was taken, not let go
+  }
+  note(w, EV.drumLoose, -1, cx, cy);
+}
+
+/** Grey test trigger (the sergeant's bout will call breakLoose itself): blades lit, and arms folded or waitLoose gone by. */
+function loosens(w: World, party: readonly number[]): boolean {
+  const d = w.drum!;
+  if (!party.length || !party.every((i) => lit(w, i))) return false;
+  return d.state[DS.blades] >= T(DRUM.waitLoose) || party.every((i) => d.did[i] & DID.fold);
+}
+
+/** Puts a lit plain blade in seat i's hand, as conjuring it does. */
+function relight(w: World, i: number): void {
+  const s = w.seats;
+  s.weapon[i] = EL.sigil; s.wand[i] = 0; s.weaponEls.fill(0, i * N_EL, (i + 1) * N_EL);
+  s.weaponUses[i] = STRUCT.weaponUses; s.wandBorn[i] = w.clock[0];
+  s.bindCool.fill(0, i * MAX_BIND, (i + 1) * MAX_BIND);
+  s.bindHeld[i] = heldBindings(w, i);
+}
+
+function stop(w: World): void {
+  const d = w.drum!, st = d.state, [cx, cy] = drumAt(w);
+  st[DS.phase] = DRUM_PHASE.done; st[DS.t] = 0; st[DS.shudder] = 0;
+  d.arm[DA.speed] = 0;
+  for (const i of drumParty(w)) if (!w.seats.weapon[i]) relight(w, i);
+  note(w, EV.drumStop, -1, cx, cy);
+}
+
+function calm(w: World): void {
+  const d = w.drum!, angle = d.arm[DA.angle];
+  d.state.fill(0); d.downT.fill(0); d.foldT.fill(0); d.hitT.fill(0); d.did.fill(0); d.shoveT.fill(0);
+  d.arm[DA.angle] = angle; d.arm[DA.period] = DRUM.wildTurn; d.arm[DA.shudderDur] = DRUM.shudder;
+}
+
+function burst(w: World): void {
+  const d = w.drum!, st = d.state, b = w.bodies, [cx, cy] = drumAt(w);
+  st[DS.bursts]++; st[DS.cracked] = 0;
+  d.arm[DA.period] = Math.max(DRUM.minTurn, d.arm[DA.period] * DRUM.speedUp);
+  d.arm[DA.shudderDur] = Math.max(DRUM.shudderMin, d.arm[DA.shudderDur] - DRUM.shudderStep);
+  note(w, EV.drumBurst, -1, cx, cy, DRUM.burstR);
+  for (const i of drumParty(w)) {
+    const dx = b.x[i] - cx, dy = b.y[i] - cy, r = len(dx, dy);
+    if (r > DRUM.burstR || r < 1e-6 || hopSafe(w, i)) continue;
+    b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0;
+    addKnock(w, i, dx / r, dy / r, (DRUM.burstOut - r) / KNOCK_TRAVEL);
+    d.shoveT[i] = T(DRUM.shoveImmune);
+  }
+}
+
+/** The wild straw meets the wizards: once a pass, a shove outward and along the ring, and some hurt. */
+function swat(w: World): void {
+  const d = w.drum!, b = w.bodies, [cx, cy] = drumAt(w);
+  for (const i of drumParty(w)) {
+    if (b.down[i] > 0 || d.shoveT[i] > 0 || hopSafe(w, i)) continue;
+    for (let k = 0; k < N_STRAW; k++) {
+      const j = d.slot[k], at = i * 4 + (k >> 1);
+      if (j < 0 || d.hitT[at] > 0 || len(b.x[i] - b.x[j], b.y[i] - b.y[j]) > b.r[i] + b.r[j]) continue;
+      d.hitT[at] = T(DRUM.strawAgain);
+      // outward, and the way the arm is going (the angle grows)
+      const rx = b.x[i] - cx, ry = b.y[i] - cy, r = len(rx, ry) || 1, a = d.arm[DA.angle] + (k >> 1) * 0.25;
+      const ux = rx / r - sinTurns(a), uy = ry / r + cosTurns(a), u = len(ux, uy) || 1;
+      addKnock(w, i, ux / u, uy / u, DRUM.strawShove);
+      b.hp[i] -= DRUM.strawDmg; b.lastHit[i] = w.clock[0];
+      w.events.push({ tick: w.clock[0], kind: 'hit', who: i, src: -1, x: b.x[i], y: b.y[i], amount: DRUM.strawDmg, look: EL.earth });
+    }
+  }
+}
+
+/** The drum each tick, after the seats and before movement: its phase, the arms, the straw. */
+export function tickDrum(w: World): void {
+  const d = w.drum!, st = d.state, s = w.seats, party = drumParty(w);
+  for (const i of party) if (lit(w, i)) { s.weaponUses[i] = STRUCT.weaponUses; d.did[i] |= DID.blade; } // the blade doesn't wear out here
+  for (let k = 0; k < N_STRAW; k++) if (d.downT[k] > 0) d.downT[k]--;
+  for (let a = 0; a < 4; a++) if (d.foldT[a] > 0) d.foldT[a]--;
+  for (let k = 0; k < d.hitT.length; k++) if (d.hitT[k] > 0) d.hitT[k]--;
+  for (let i = 0; i < MAX_SEATS; i++) if (d.shoveT[i] > 0) d.shoveT[i]--;
+  st[DS.t]++;
+  switch (st[DS.phase]) {
+    case DRUM_PHASE.calm:
+      d.arm[DA.speed] = 1 / T(DRUM.calmTurn);
+      st[DS.blades] = party.length && party.every((i) => lit(w, i)) ? st[DS.blades] + 1 : 0;
+      st[DS.due] = loosens(w, party) ? st[DS.due] + 1 : 0;
+      if (st[DS.due] > T(DRUM.looseAfter)) breakLoose(w);
+      break;
+    case DRUM_PHASE.still:
+      if (st[DS.t] >= T(DRUM.stillMax) || (st[DS.t] >= T(DRUM.stillMin) && party.every((i) => lit(w, i)))) { st[DS.phase] = DRUM_PHASE.wild; st[DS.t] = 0; }
+      break;
+    case DRUM_PHASE.wild: case DRUM_PHASE.brake: {
+      st[DS.fight]++;
+      st[DS.need] = Math.min(st[DS.need], DRUM.cracks + party.length - 1); // someone left; it never goes up
+      if (st[DS.fight] >= T(DRUM.stopAt)) { stop(w); break; }
+      if (st[DS.phase] === DRUM_PHASE.wild && st[DS.fight] >= T(DRUM.brakeAt)) { st[DS.phase] = DRUM_PHASE.brake; st[DS.t] = 0; }
+      // up to speed over half a second; the brake drags it down as fast
+      const want = 1 / T(st[DS.phase] === DRUM_PHASE.brake ? DRUM.brakeTurn : d.arm[DA.period]), ramp = 1 / T(DRUM.wildTurn) / 30;
+      d.arm[DA.speed] += Math.max(-ramp, Math.min(ramp, want - d.arm[DA.speed]));
+      if (st[DS.shudder] > 0 && --st[DS.shudder] === 0) burst(w);
+      break;
+    }
+    case DRUM_PHASE.done:
+      if (st[DS.t] >= T(DRUM.replay)) calm(w);
+      break;
+  }
+  d.arm[DA.angle] = (d.arm[DA.angle] + d.arm[DA.speed]) % 1;
+  hang(w);
+  if (st[DS.phase] === DRUM_PHASE.wild || st[DS.phase] === DRUM_PHASE.brake) swat(w);
+}
+
+/** Last in the step: a wizard who fainted lies still a moment (they're already up at full hp, as in the yard). */
+export function lateDrum(w: World): void {
+  const b = w.bodies;
+  for (const e of w.events) if (e.kind === 'fizzle' && e.ev === EV.downed && e.who >= 0 && e.who < MAX_SEATS) b.down[e.who] = Math.max(b.down[e.who], T(DRUM.faint));
+}

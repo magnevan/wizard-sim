@@ -63,6 +63,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Weapons and guards
 
 - 2026-12-22 · [A swing that meets nobody is only air, and costs the plain blade nothing](design/2026-12-22-a-miss-shows.md) · *proposed*
+- 2026-12-22 · [A swing hits what the sword passes over](design/2026-12-22-a-swing-hits-what-it-passes.md)
 - 2026-12-22 · [A weapon grows with depth, not width](design/2026-12-22-deep-weapons-beat-wide.md) · *proposed*
 - 2026-12-21 · [The plain blade has its own numbers](design/2026-12-21-plain-blade-row.md)
 - 2026-12-21 · [The guardless hop passes through blows for a moment](design/2026-12-21-safe-hop.md)

@@ -611,6 +611,13 @@ export const ARMS = {
   chargeStage2: 0.65,
   blowKnock: { staff: 3, water: 12, life: 0, cold: 4, lightning: 3, fire: 4, earth: 9, blade: 4 },
   blowHalf: { staff: 0.15, water: 0.11, life: 0.12, cold: 0.07, lightning: 0.1, fire: 0.15, earth: 0.15, blade: 0.065 },
+  /**
+   * The swung blades: how far to each side of the aim the drawn blade passes (turns), wider than blowHalf. A Strike or Heavy
+   * with no enemy in its cone still takes the one nearest the aim that the blade passes over; swingSlack (u) is
+   * added to its reach for that, since a body is drawn a little wider than it is in the sim. why: design/2026-12-22-a-swing-hits-what-it-passes
+   */
+  swingHalf: { fire: 0.195, blade: 0.195 } as Partial<Record<string, number>>,
+  swingSlack: 0.2,
   blowReach: { staff: 1, water: 1.2, life: 1.5, cold: 1, lightning: 1, fire: 1, earth: 1, blade: 1 },
   /** A blow's elements land at this share of a spell's power (a Sweep at sweepScale of that again). */
   blowPayload: 0.5,

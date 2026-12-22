@@ -21,4 +21,4 @@ topic: Spell grammar and elements
 
 **How.** `game/packages/client/src/view3d/body-pick.ts` names the body, `input.ts` (`aimPoint`) turns it into the aim that is sent. Only this screen's own input changes, so the sim, a partner's view and rollback don't know about it.
 
-**Rejected.** Aiming at the plane of the wizard's chest instead of the ground: right for level ground and bodies of one height, wrong for somebody lying down, a brute, or a flight of steps. Widening the blade's cone: hides the error for blades and leaves the beam wrong.
+**Rejected.** Aiming at the plane of the wizard's chest instead of the ground: right for level ground and bodies of one height, wrong for somebody lying down, a brute, or a flight of steps. Only widening the blade's cone: hides the error for blades and leaves the beam wrong (blades got [their own forgiveness](2026-12-22-a-swing-hits-what-it-passes.md) as well).

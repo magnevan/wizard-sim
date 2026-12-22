@@ -71,6 +71,9 @@ interface Trace {
   missed?: boolean;
 }
 
+/** The chips a harmless blow throws: how long they fly (s), and how big they are against an ordinary contact's. */
+const KNOCK_LIFE = 0.45, KNOCK_CHIP = 1.8;
+
 /** Only moves and contacts need history. All holds, conjures and flying geometry follow the world directly. */
 export class WeaponFx {
   readonly frostCells = new Set<number>();
@@ -160,7 +163,11 @@ export class WeaponFx {
         continue;
       }
       // a blow that did no harm: chips off what it met, and none of the blade's own light
-      if (e.ev === EV.knock) { this.contact(tick, e.x, e.y, EL.earth, EL.earth); continue; }
+      if (e.ev === EV.knock) {
+        const src = e.src ?? e.who, dx = w.bodies.x[src] - e.x, dy = w.bodies.y[src] - e.y, d = Math.hypot(dx, dy) || 1, r = Math.min(d, w.bodies.r[e.who] + 0.1);
+        this.traces.push({ tick, x: e.x + (dx / d) * r, y: e.y + (dy / d) * r, el: EL.earth, tint: EL.earth, move: 'knock', face: 0, reach: 0, life: KNOCK_LIFE });
+        continue;
+      }
       // the bow's loose: a puff of frost out of the back of the bow
       if (e.kind === 'move' && (move === 'arrow' || move === 'volley' || move === 'hail') && e.who >= 0 && e.who < MAX_SEATS) {
         this.traces.push({ tick, who: e.who, move: 'puff', el: EL.ice, tint: EL.ice, x: e.x, y: e.y, face: tau * w.bodies.face[e.who], reach: 0, life: move === 'arrow' ? 0.55 : 0.7 });
@@ -315,7 +322,8 @@ export class WeaponFx {
         if (r.tint === EL.life) lifePulse(b, f, c, r.face, k, tau / 7);
         else burst(b, r.tint, c, k, 1, r.tick);
         light(f, r.tint, c, 6 * (1 - k));
-      } else if (r.move === 'crack') crack(b, f, [r.x, g + 1.15, r.y], k, r.tick);
+      } else if (r.move === 'knock') burst(b, r.tint, [r.x, g + 1, r.y], k, 1.1, r.tick, KNOCK_CHIP);
+      else if (r.move === 'crack') crack(b, f, [r.x, g + 1.15, r.y], k, r.tick);
       else if (r.move === 'spray') {
         if (!r.from && r.who !== undefined) r.from = socket(r.who);
         spray(b, r, g, k);
@@ -841,11 +849,11 @@ function gem(b: WeaponSurface, p: number, [x, h, y]: Point, r: number, len: numb
     ];
   });
 }
-function burst(b: WeaponSurface, p: number, [x, h, y]: Point, k: number, size: number, seed: number) {
+function burst(b: WeaponSurface, p: number, [x, h, y]: Point, k: number, size: number, seed: number, chunk = 1) {
   for (let j = 0; j < 26; j++) {
     const a = j * 2.4 + seed,
       d = size * (0.25 + noise(j + seed)) * k * (2 - k),
-      r = (0.055 + 0.12 * noise(j + 2)) * (1 - k);
+      r = chunk * (0.055 + 0.12 * noise(j + 2)) * (1 - k);
     const z = h + k * noise(j + 18) * 2.8 - k * k * (p === EL.fire || p === EL.life ? 0.3 : 2.3);
     gem(
       b,

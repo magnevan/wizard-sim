@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARCH, BTN, EL, EV, KIND, NO_INPUT, T, createWorld, devConjure, quantize, spawnEnemy, step, type SimEvent, type World } from '../src/index';
+import { ARCH, ARMS, BTN, EL, EV, KIND, NO_INPUT, T, createWorld, devConjure, quantize, spawnEnemy, step, type SimEvent, type World } from '../src/index';
 
 /** A wizard at the origin with the weapon of `el` in hand, facing east. */
 function armed(el: number): World {
@@ -56,4 +56,38 @@ it('a blow that meets a body and does it no harm is noted where it landed', () =
   expect(knock).toMatchObject({ who: i, src: 0 });
   expect(swing(ev, 'strike')!.met).toBe(1);
   expect(ev.some((e) => e.kind === 'hit')).toBe(false);
+});
+
+describe('a swing hits what the blade passes over', () => {
+  /** A foe `deg` degrees off the aim, 1.6 u away. */
+  const beside = (w: World, deg: number) => foe(w, 1.6 * Math.cos(deg * Math.PI / 180), 1.6 * Math.sin(deg * Math.PI / 180));
+  const hurt = (w: World, i: number) => w.bodies.hp[i] < 999;
+
+  it('takes an enemy well off the aim, on either side, and none behind', () => {
+    for (const el of [EL.sigil, EL.fire]) for (const [deg, yes] of [[75, true], [-75, true], [130, false]] as const) {
+      const w = armed(el), i = beside(w, deg);
+      press(w, BTN.force);
+      expect(hurt(w, i), `${el} at ${deg}`).toBe(yes);
+    }
+  });
+
+  it('takes one that way, the nearest the aim', () => {
+    const w = armed(EL.sigil), far = beside(w, -70), near = beside(w, 55);
+    press(w, BTN.force);
+    expect([hurt(w, near), hurt(w, far)]).toEqual([true, false]);
+  });
+
+  it('leaves the rest alone when the aim itself finds an enemy', () => {
+    const w = armed(EL.sigil), on = beside(w, 0), off = beside(w, 60);
+    press(w, BTN.force);
+    expect([hurt(w, on), hurt(w, off)]).toEqual([true, false]);
+  });
+
+  it('never takes a friend off the aim', () => {
+    const w = armed(EL.sigil), i = beside(w, 60);
+    w.bodies.team[i] = w.bodies.team[0];
+    press(w, BTN.force);
+    expect(hurt(w, i)).toBe(false);
+    expect(ARMS.swingHalf.blade! * 360).toBeGreaterThan(60);
+  });
 });

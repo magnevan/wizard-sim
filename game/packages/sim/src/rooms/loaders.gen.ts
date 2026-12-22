@@ -20,4 +20,5 @@ export const ROOM_LOADERS: Readonly<Record<keyof typeof ROOM_META, () => Promise
   district: () => import('./district.gen').then((m) => m.ROOM),
   opening: () => import('./opening.gen').then((m) => m.ROOM),
   practice: () => import('./practice.gen').then((m) => m.ROOM),
+  drum: () => import('./drum.gen').then((m) => m.ROOM),
 };

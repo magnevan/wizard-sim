@@ -1374,19 +1374,19 @@
  "waves": [
   {
    "name": "current",
-   "cleared": 5,
+   "cleared": 5.5,
    "clearedMin": 5,
-   "clearedMax": 5,
-   "downs": 9.8,
-   "wipes": 3.8,
-   "kills": 36,
-   "damageTaken": 2084,
+   "clearedMax": 7,
+   "downs": 8.5,
+   "wipes": 3.3,
+   "kills": 37.8,
+   "damageTaken": 1853,
    "clearSeconds": [
     8.3,
     19.9,
     9.2,
-    38.7,
-    16.6
+    51.4,
+    18.1
    ]
   },
   {
@@ -1394,16 +1394,16 @@
    "cleared": 4.8,
    "clearedMin": 4,
    "clearedMax": 5,
-   "downs": 9,
-   "wipes": 3.3,
-   "kills": 36.5,
-   "damageTaken": 1678.8,
+   "downs": 10,
+   "wipes": 3.8,
+   "kills": 36.3,
+   "damageTaken": 1777,
    "clearSeconds": [
     8.3,
     25.7,
     11.3,
-    40.8,
-    17.5
+    35.3,
+    28.8
    ]
   },
   {
@@ -1430,10 +1430,10 @@
    "cleared": 4.3,
    "clearedMin": 3,
    "clearedMax": 5,
-   "downs": 11.8,
-   "wipes": 5,
-   "kills": 37.5,
-   "damageTaken": 1557.8,
+   "downs": 10.5,
+   "wipes": 4.3,
+   "kills": 38.3,
+   "damageTaken": 1683,
    "clearSeconds": [
     8.3,
     23.3,
@@ -1445,28 +1445,32 @@
    "cleared": 3.8,
    "clearedMin": 3,
    "clearedMax": 5,
-   "downs": 9,
-   "wipes": 4.3,
-   "kills": 32.8,
-   "damageTaken": 2026,
+   "downs": 8.5,
+   "wipes": 4,
+   "kills": 32,
+   "damageTaken": 1700.5,
    "clearSeconds": [
     15.8,
     32.4,
-    8.6
+    9.7
    ]
   },
   {
    "name": "heavier casts (windup x2)",
-   "cleared": 3.8,
-   "clearedMin": 2,
-   "clearedMax": 5,
-   "downs": 9.5,
-   "wipes": 4.5,
-   "kills": 31.5,
-   "damageTaken": 1849.5,
+   "cleared": 4.8,
+   "clearedMin": 3,
+   "clearedMax": 6,
+   "downs": 8.5,
+   "wipes": 3.8,
+   "kills": 33.5,
+   "damageTaken": 1913.8,
    "clearSeconds": [
     11.2,
-    17.8
+    53.6,
+    8.6,
+    35.5,
+    11.8,
+    34.7
    ]
   }
  ],
@@ -1487,10 +1491,10 @@
   },
   {
    "seed": 3,
-   "cleared": 4,
-   "fell": false,
-   "clearSeconds": "14.7 22.9 26.5 47.4",
-   "minHp": 33
+   "cleared": 3,
+   "fell": true,
+   "clearSeconds": "14.7 22.9 28",
+   "minHp": 0
   },
   {
    "seed": 4,
@@ -1503,14 +1507,14 @@
    "seed": 5,
    "cleared": 4,
    "fell": false,
-   "clearSeconds": "12.5 43.2 20.1 47.3",
-   "minHp": 14
+   "clearSeconds": "12.5 43.3 21.5 49.2",
+   "minHp": 3
   },
   {
    "seed": 6,
    "cleared": 4,
    "fell": false,
-   "clearSeconds": "14.7 25.3 15.8 38",
+   "clearSeconds": "14.7 25.3 15.8 42.1",
    "minHp": 13
   },
   {
@@ -1524,7 +1528,7 @@
    "seed": 8,
    "cleared": 3,
    "fell": true,
-   "clearSeconds": "15 21.1 17.1",
+   "clearSeconds": "15 21.1 19",
    "minHp": 0
   }
  ]

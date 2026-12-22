@@ -12,6 +12,9 @@ import { EV, KIND, MAX_SEATS, WARD, alive, type World } from './world';
 /** Bodies nothing moves: the Sanctum's dummies, and rooted archetypes (brambles, vine knots). */
 export const fixedBody = (w: World, i: number): boolean => possessed(w, i) || w.bodies.kind[i] === KIND.dummy || (w.bodies.kind[i] === KIND.enemy && !!ARCHETYPES[w.bodies.arch[i]].rooted);
 
+/** Bodies that hang clear of everyone (the drum's straw): nothing bumps into them. */
+const hung = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && !!ARCHETYPES[w.bodies.arch[i]].hung;
+
 /** How far enemies keep from body `i`'s centre: its radius, or out to the slabs while it wears stone armour. */
 export function keepOut(w: World, i: number): number {
   const r = w.bodies.r[i];
@@ -22,9 +25,9 @@ export function keepOut(w: World, i: number): number {
 export function collide(w: World): void {
   const b = w.bodies;
   for (let i = 0; i < b.kind.length; i++) {
-    if (!alive(w, i)) continue;
+    if (!alive(w, i) || hung(w, i)) continue;
     for (let j = i + 1; j < b.kind.length; j++) {
-      if (!alive(w, j) || phased(w, i) || phased(w, j)) continue; // the Prism's Phase drifts through bodies
+      if (!alive(w, j) || hung(w, j) || phased(w, i) || phased(w, j)) continue; // the Prism's Phase drifts through bodies
       const enemyI = b.kind[i] === KIND.enemy, enemyJ = b.kind[j] === KIND.enemy;
       const ri = enemyJ && !enemyI ? keepOut(w, i) : b.r[i], rj = enemyI && !enemyJ ? keepOut(w, j) : b.r[j];
       const dx = b.x[j] - b.x[i], dy = b.y[j] - b.y[i], d = len(dx, dy), min = ri + rj;

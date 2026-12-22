@@ -10,7 +10,7 @@ import { cosTurns, sinTurns } from './trig';
 import { disruptOf, magicOf, fieldAt, wallAt, wallDamage } from './walls';
 import { batterWall } from './wallblow';
 import { guardMissile } from './guards';
-import { DT, KIND, MAX_MISSILES, MAX_SEATS, PF, alive, type World } from './world';
+import { DT, KIND, MAX_MISSILES, MAX_SEATS, PF, alive, type World, hopSafe } from './world';
 import { flagsOf, hit, hitOpts, modId, type Payload, stored } from './payload';
 import { burstEvent, disc, jumpTarget, zap } from './effects';
 import { floorDisc } from './surfaces';
@@ -86,6 +86,7 @@ export function tickMissiles(w: World): void {
         // Enemy bolts pass through other enemies.
         if (b.kind[m.owner[j]] === KIND.enemy && b.team[i] === b.team[m.owner[j]]) continue;
         if (len(b.x[i] - m.x[j], b.y[i] - m.y[j]) > b.r[i] + m.r[j]) continue;
+        if (hopSafe(w, i)) continue; // it flies past a wizard mid-hop
         // A conjured guard held up blocks shots from the front; a parry sets off its own effect (guards.ts).
         if (i < MAX_SEATS) {
           const g = guardMissile(w, i, j, ux, uy);

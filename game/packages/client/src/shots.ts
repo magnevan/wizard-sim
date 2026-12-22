@@ -76,6 +76,10 @@ const SHOTS: Record<string, Shot> = {
   'opening-start': { room: 'opening', wiz: [[342, 168], [344, 169]], gob: [], face: 0.25 },
   // the drill in the guards' yard, by the main gate: the sergeant's maul up; the drum loose
   'opening-bout': { room: 'opening', wiz: [[424, 243], [426, 243]], gob: [], bout: 'raise' },
+  // the yard's soldiers, by the east wall, and its weapon rack
+  'opening-soldiers': { room: 'opening', wiz: [[433, 232], [430, 230]], gob: [] },
+  // the straw bales at the guardhouse's end
+  'opening-bales': { room: 'opening', wiz: [[406, 242], [401, 243]], gob: [] },
   'opening-loose': { room: 'opening', wiz: [[424, 243], [426, 243]], gob: [], orderly: 'dark' },
   'opening-yard': { room: 'opening', wiz: [[226, 182], [228, 183]], gob: [], face: 0.5 },
   // the battery set into the one world: its rear yard and well from inside the south gate, and its wall, defences and killing

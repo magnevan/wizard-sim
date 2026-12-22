@@ -75,12 +75,12 @@ describe('a carved portal (building/portal.ts)', () => {
     const w = f.art.flatMap((q) => q.pts.map((p) => p[0])), plain = f.door.flatMap((q) => q.pts.map((p) => p[0]));
     expect(plain.every((x) => x < Math.min(...w) || x > Math.max(...w))).toBe(true);
   });
-  it('is scaled down whole on a lower wall, and left out where not even half fits', () => {
+  it('is scaled down whole on a lower wall, and left out where not even its smallest fits', () => {
     const top = (h: number) => { const f = runFaces(run(h), false, [null, null], { door: true, portal: { at: [20, 10], design: 'sun' } })!; return f.art.length ? Math.max(...f.art.flatMap((q) => q.pts.map((p) => p[2]))) : 0; };
     // (these bays take it at about four fifths of its size)
     const bay = (24 / 5 - 0.9 - 0.2) / (2 * PORTAL.half);
-    expect(top(4) / top(8.5)).toBeCloseTo((4 - 0.6) / PORTAL.top / bay, 1);
-    expect(top(4)).toBeLessThan(3.4);
-    expect(top(3)).toBe(0);
+    expect(top(4.5) / top(8.5)).toBeCloseTo((4.5 - 0.6) / PORTAL.top / bay, 1);
+    expect(top(4.5)).toBeLessThan(3.9);
+    expect(top(4)).toBe(0);
   });
 });

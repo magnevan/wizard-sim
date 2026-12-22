@@ -71,15 +71,16 @@ export function portalFaces(at: PortalAt, design: string): { stone: Face[]; art:
   band(arch(R - 0.12, zs, zs).slice(1, -1), arch(R + 0.06, zs, zs).slice(1, -1), 0, S + 0.07, 0.03);
   band(arch(R + 0.04, zs, zs).slice(1, -1), arch(PORTAL.half, zs, zs).slice(1, -1), 0, S + 0.12, 0.04);
   if (!look) return { stone, art };
+  // (t runs to the left as seen from outside, so the pictures are laid from their right)
   // the carving: the medallion over the door and a laurel panel beside each jamb, each on a raised block of its own
   const E = S + 0.04, rm = 0.6, zm = (PORTAL.doorH + 0.2 + PORTAL.top - 0.36) / 2, N = 32, [u0, v0, u1, v1] = look.medal;
   const disc = Array.from({ length: N }, (_, i): P2 => [Math.cos((2 * Math.PI * i) / N), Math.sin((2 * Math.PI * i) / N)]);
-  art.push({ pts: disc.map((p) => P(p[0] * rm, zm + p[1] * rm, E)), out, uv: disc.map((p): P2 => [(u0 + u1) / 2 + ((u1 - u0) / 2) * p[0], (v0 + v1) / 2 + ((v1 - v0) / 2) * p[1]]) });
+  art.push({ pts: disc.map((p) => P(p[0] * rm, zm + p[1] * rm, E)), out, uv: disc.map((p): P2 => [(u0 + u1) / 2 - ((u1 - u0) / 2) * p[0], (v0 + v1) / 2 + ((v1 - v0) / 2) * p[1]]) });
   disc.forEach((p, i) => { const q = disc[(i + 1) % N]; stone.push({ pts: [P(p[0] * rm, zm + p[1] * rm, S), P(q[0] * rm, zm + q[1] * rm, S), P(q[0] * rm, zm + q[1] * rm, E), P(p[0] * rm, zm + p[1] * rm, E)], out: dir(p[0] + q[0], p[1] + q[1]) }); });
   const [a0, b0, a1, b1] = look.laurel, hw = 0.21, z0 = 0.62, z1 = z0 + (hw * 2 * (b1 - b0)) / (a1 - a0);
   for (const sg of [-1, 1]) {
     const t = sg * 1.62, c: P2[] = [[t - hw, z0], [t + hw, z0], [t + hw, z1], [t - hw, z1]];
-    art.push({ pts: c.map((p) => P(p[0], p[1], E)), out, uv: [[a0, b0], [a1, b0], [a1, b1], [a0, b1]] });
+    art.push({ pts: c.map((p) => P(p[0], p[1], E)), out, uv: [[a1, b0], [a0, b0], [a0, b1], [a1, b1]] });
     c.forEach((p, i) => { const q = c[(i + 1) % 4], w: V3 = [dir(1, 0), dir(0, 1), dir(-1, 0), dir(0, -1)][(i + 3) % 4]; stone.push({ pts: [P(p[0], p[1], S), P(q[0], q[1], S), P(q[0], q[1], E), P(p[0], p[1], E)], out: w }); });
   }
   return { stone, art };

@@ -37,6 +37,7 @@ export const MASON = {
   pilaster: 0.1,    // how far a pilaster stands out of a wall a ramp runs along (no buttresses there)
   climbMin: 6,      // a stretch of face this long (m) over soil gets a climber
   climbEvery: 3,    // a climber in about every third free bay of it
+  portal: 0.7,      // the smallest a carved portal is scaled to (smaller, the wall's plinth would stand out through its slab)
   quoin: 0.55,      // the courses of the toothed end where a wall meets rock: this tall (m)
 };
 /**
@@ -178,14 +179,15 @@ export function runVolume(pts: Pt[], closed: boolean, drop: number, plain = fals
   const v: Volume = { id: 'wall', name: 'wall', poly, base: -MASON.footing, top: drop + 0.02, roof: { kind: 'flat', pitch: 0, axis: 'x', edge: 0, eave: 0, verge: 0, thick: 0.2 }, courses, piers, openings };
   // (its plinth is its own, from the lower floor: not the buildings' default, which would sit buried in the footing)
   const doc: Building = { schema: 1, name: 'wall', cell: 1, notes: '', plinth: false, volumes: [v] };
-  const portal = dress.portal && portalBay(v, doc, walls, drop, [dress.portal.at[0] / M, dress.portal.at[1] / M]);
+  const portal = dress.portal && !plain && portalBay(v, doc, walls, drop, [dress.portal.at[0] / M, dress.portal.at[1] / M]);
   if (portal) openings.unshift(portal.opening);
+  else if (dress.portal) console.warn(`[kit-masonry] no bay has room for the ${dress.portal.design} portal asked for at ${dress.portal.at}`);
   return { v, doc, face, closed, front, arched, ...(portal ? { portal: portal.at } : {}) };
 }
 
 /**
  * The bay of a run's face nearest `at` (m, plan) with room for a portal: its middle, the portal's scale there (whole,
- * or smaller to fit between the bay's piers and under the cornice) and the doorway it frames. Null where none fits at half size.
+ * or smaller to fit between the bay's piers and under the cornice) and the doorway it frames. Null where none fits at MASON.portal of its size.
  */
 function portalBay(v: Volume, doc: Building, walls: number[], drop: number, at: Pt): { at: PortalAt; opening: Openings } | null {
   let best: { at: PortalAt; wall: number; shift: number } | null = null, near = Infinity;
@@ -197,7 +199,7 @@ function portalBay(v: Volume, doc: Building, walls: number[], drop: number, at: 
     for (const [p0, p1] of [...pierSpans(v, doc, i, len, 0, PORTAL.top).sort((x, y) => x[0] - y[0]), [len, len]]) {
       const mid = (t + p0) / 2, k = Math.min(1, (p0 - t - 0.2) / (2 * PORTAL.half), (drop - 0.6) / PORTAL.top), o: Pt = [a[0] + d[0] * mid, a[1] + d[1] * mid], far = Math.hypot(o[0] - at[0], o[1] - at[1]);
       t = Math.max(t, p1);
-      if (k >= 0.5 && far < near) { near = far; best = { at: { o, d, n: [d[1], -d[0]], k }, wall: i, shift: mid - len / 2 }; }
+      if (k >= MASON.portal && far < near) { near = far; best = { at: { o, d, n: [d[1], -d[0]], k }, wall: i, shift: mid - len / 2 }; }
     }
   }
   if (!best) return null;

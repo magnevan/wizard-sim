@@ -32,7 +32,7 @@ class Portals(unittest.TestCase):
         self.assertEqual(codes(kc.compile_scene(scene(dict(design='sun', at=[9, 8])))), ['portal-wall'])
         self.assertEqual(codes(kc.compile_scene(scene(dict(design='sun', at=[9, 4.5]), h=2))), ['portal-wall'])
         self.assertEqual(codes(kc.compile_scene(scene(dict(design='sun', at=[9, 4.5]), low='water'))), ['portal-foot'])
-        self.assertEqual(codes(kc.compile_scene(scene(dict(design='sun', at=[9, 4.5]), dict(design='sun', at=[11, 4.5])))), ['portal-overlap'])
+        self.assertEqual(codes(kc.compile_scene(scene(dict(design='sun', at=[9, 4.5]), dict(design='sun', at=[16, 4.5])))), ['portal-overlap'])
 
     def test_no_vine_over_it(self):
         dress = dict(kind='dress', id='d', name='vines', style='wall-foot', seed=1)

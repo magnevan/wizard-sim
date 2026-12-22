@@ -460,8 +460,8 @@ def wears(objs, G, nx, ny, err, label):
 
 
 PORTALS = ('sun',)               # the designs the renderer has (game/packages/client/src/world/building/portal.ts PORTALS)
-PORTAL_DROP = 3.3                # m: a wall lower than this has no room for one, even at half size
-PORTAL_CLEAR = 2.6               # m: no vine hangs over the wall this near a portal's middle
+PORTAL_DROP = 4.4                # m: a wall lower than this has no room for one, even at its smallest (kit-masonry.ts portalBay)
+PORTAL_CLEAR = 5.0               # m: no vine hangs over the wall this near a portal's place: half a portal, and half a bay that the renderer may move it
 
 
 def wall_portals(objs, allsegs, T, low_of, G, err, label):
@@ -469,8 +469,9 @@ def wall_portals(objs, allsegs, T, low_of, G, err, label):
     nearest `at`; the renderer builds it to that bay (building/portal.ts). Each becomes {src, design, x, y} (u), the middle
     of the wall section it is asked for on. Dressing: it never blocks and leads nowhere. Checks: portal-design (no such
     design), portal-wall (no straight section of a retaining wall PORTAL_DROP tall within a cell and a half),
-    portal-foot (what lies at the wall's foot isn't walked ground), portal-overlap (two on one stretch)."""
-    out = []
+    portal-foot (what lies at the wall's foot isn't walked ground), portal-overlap (a second one on walls of the same level
+    and drop: the renderer gives a wall one)."""
+    out, walls = [], set()
     for o in objs:
         at = o.get('at') or [0, 0]
         if o.get('design') not in PORTALS:
@@ -484,8 +485,9 @@ def wall_portals(objs, allsegs, T, low_of, G, err, label):
         if not lo.get('walk', True) or lo.get('mat') in (None, 'water'):
             err('portal-foot', f"{label(o)}: the wall's foot there isn't ground anyone walks", at, [o['id']]); continue
         x, y = (round(v * G, 3) for v in mid(s))
-        if any(math.hypot(p['x'] - x, p['y'] - y) * 0.6 < 2 * PORTAL_CLEAR for p in out):
-            err('portal-overlap', f"{label(o)}: another portal stands within {2 * PORTAL_CLEAR} m", at, [o['id']]); continue
+        if (s[2], s[3]) in walls:
+            err('portal-overlap', f"{label(o)}: that wall has a portal already", at, [o['id']]); continue
+        walls.add((s[2], s[3]))
         out.append(dict(src=o['id'], design=o['design'], x=x, y=y))
     return out
 

@@ -60,7 +60,7 @@ export const LINE = {
 export const BRAM = { stand: 0, walk: 1, hop: 2, strike: 3, down: 4, rise: 5, sit: 6 } as const;
 export const BRAM_AT = {
   /** u up her path from the line that he bars it; from the drum's middle, where he stands once the show is over (behind her place, clear of the wizards and of any way she takes, and in front of the wall as the camera sees it). */
-  post: 3.2, sideX: 11.2, sideY: 5.2,
+  post: 3.2, sideX: 10.6, sideY: 4.6,
   /** u/s he walks. s before the maul lands that he hops, how long that takes, and u it carries him back; u aside a blow knocks him. */
   walk: 3.5, hopAt: 0.4, hop: 0.35, hopFar: 2, knock: 2.2,
   /** s into the opening that he starts his Heavy, and that it takes to land. */

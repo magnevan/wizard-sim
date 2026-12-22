@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOUT_PHASE, BS, DRUM_PHASE, DS, EL, LINE, LINES, NO_INPUT, SPEAKERS, T, captionNow as shown, createWorld, hears, infirmaryWell, lineId, markerOf, restore, say, sergeantAtGate, snapshot, soundNow, speakerAt, spokenIn, standAt, step, type Line, type World } from '../src';
+import { BOUT_PHASE, BS, DRUM_PHASE, DS, EL, LINE, LINES, NO_INPUT, SPEAKERS, T, captionNow as shown, createWorld, hears, infirmaryWell, lineId, markerOf, restore, say, sergeantAtGate, snapshot, soundNow, speakerAt, spokenIn, standAt, step, yardSteps, type Line, type World } from '../src';
 
 const put = (w: World, i: number, x: number, y: number): void => { w.bodies.x[i] = x; w.bodies.y[i] = y; };
 /** The opening with both wizards by the guards' yard, off its floor: near enough to hear it; she and the old soldier go on showing their exercise. */
@@ -101,9 +101,18 @@ describe('spoken lines', () => {
     expect([...seen]).toEqual(expect.arrayContaining(['choked', 'mend', 'mostly', 'thatsUs']));
   });
 
-  it('has the sergeant call after whoever leaves by the main gate, drill or no drill', () => {
-    for (const checkpoint of ['court', 'infirmary']) { // the drill not begun, and over
-      const w = createWorld(7, 1, { room: 'opening', checkpoint }), m = markerOf(w.def, 'court--gate-battery')!;
+  it('says nothing of the horn to whoever comes in by the main gate, on the way to the yard', () => {
+    const w = createWorld(7, 1, { room: 'opening' }), m = markerOf(w.def, 'court--gate-battery')!;
+    put(w, 0, m.x, m.y + 3);
+    run(w, 3);
+    put(w, 0, ...yardSteps(w));
+    run(w, 3);
+    expect(w.talk!.told[lineId('horn')]).toBe(0);
+  });
+
+  it('has the sergeant call after whoever goes on down the road, drill or no drill', () => {
+    for (const [checkpoint, at] of [['court', 'road-thorns-0-2'], ['infirmary', 'court--gate-battery']] as const) { // the drill not begun, and over
+      const w = createWorld(7, 1, { room: 'opening', checkpoint }), m = markerOf(w.def, at)!;
       w.bodies.x[0] = m.x; w.bodies.y[0] = m.y + 3;
       run(w, 3);
       expect(captionNow(w)?.key).toBe('horn');

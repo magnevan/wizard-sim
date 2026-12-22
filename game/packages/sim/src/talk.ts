@@ -258,9 +258,9 @@ function tellGuard(w: World): void {
 
 /** The road down: the sergeant's word at the main gate and, once the yard is over, the guard there, the nurse at the infirmary's, the guard past it. */
 function tellRoad(w: World): void {
-  // said to whoever goes out by the main gate, whatever they did in the yard; once that is over, called after them sooner
+  // called after whoever goes on down the road, whatever they did in the yard: with its drill still to do, only once they are past its steps, as the way in is by the main gate too
   const over = !!w.drum && w.drum.state[DS.phase] === DRUM_PHASE.done;
-  if (w.battery && !sergeantCame(w)) greetAt(w, 'court--gate-battery', 'horn', over ? TALK.call : TALK.near);
+  if (w.battery && !sergeantCame(w)) greetAt(w, over ? 'court--gate-battery' : 'road-thorns-0-2', 'horn', over ? TALK.call : TALK.near);
   if (over) greetAt(w, 'court--gate-battery', 'wellLight');
   if (w.inf && !wellFree(w)) greetAt(w, 'infirmary--gate-court', 'thorns');
   // two ways to help, said as the well comes free, unless both tents have their light by then

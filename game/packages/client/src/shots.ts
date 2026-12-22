@@ -4,7 +4,7 @@
  * (scripts/arcane3d-clips.mjs's clips), and with ?clip=1 a shot's spell is filmed (window.__seek,
  * scripts/cold3d-clips.mjs).
  */
-import { ARCH, ARCHETYPES, BRAM_AT, BOUT_PHASE, BOUT_SEAT, BS, BTN, EL, KIND, MAX_BODIES, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, T, breakLoose, endDrum, LESSON, LESSON_PHASE, LINE, lineAt, TS, orderlyAt, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, quietLine, LINES, lineId, linePlace, say, spokenIn, type LineKey, type World } from '@wizard-sim/sim';
+import { ARCH, ARCHETYPES, BRAM_AT, BOUT_PHASE, BOUT_SEAT, BS, BTN, EL, KIND, MAX_BODIES, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, T, breakLoose, endDrum, LESSON, LINE, lineAt, orderlyAt, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, quietLine, LINES, lineId, linePlace, say, spokenIn, type LineKey, type World } from '@wizard-sim/sim';
 import { demoInput, parseDemo } from './demo';
 import { optNum, optOn } from './dev-options';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
@@ -21,7 +21,9 @@ import type { View3D } from './view3d/view3d';
  * `well`: at the choked well, the knot nearest seat 0 cut and nobody cutting on until the arrow shows.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
-export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; line?: 'show' | 'beaten' | 'wait' | 'raise' | 'fall' | 'open' | 'thrown' | 'tap' | 'sit'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over'; court?: 'on' | 'dead'; say?: LineKey; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down'; well?: 'stuck' }
+export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; line?: 'show' | 'beaten' | 'wait' | 'raise' | 'fall' | 'open' | 'thrown' | 'tap' | 'sit'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over'; court?: CourtMoment; say?: LineKey; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down'; well?: 'stuck' }
+/** Graduation, moment by moment: before anything, the first lantern, the teacher's call, a spark on its way, everybody's lit, yours surging, bursting, the birds, sent off, the graduates away. */
+type CourtMoment = 'on' | 'first' | 'call' | 'spark' | 'lit' | 'surge' | 'burst' | 'birds' | 'dead' | 'run';
 interface ShotCast { spell: string; at: [number, number]; lag?: number }
 
 const SHOTS: Record<string, Shot> = {
@@ -98,6 +100,14 @@ const SHOTS: Record<string, Shot> = {
   'opening-court': { room: 'opening', wiz: [[345, 169], [349, 171]], gob: [], court: 'dead' },
   'opening-teacher': { room: 'opening', wiz: [[339, 165], [341, 168]], gob: [], court: 'dead' },
   'opening-graduates': { room: 'opening', wiz: [[352, 167], [356, 168]], gob: [], court: 'on' },
+  'graduation-first': { room: 'opening', wiz: [[343, 178], [345, 178]], gob: [], face: 0.75, court: 'first' },
+  'graduation-call': { room: 'opening', wiz: [[343, 178], [345, 178]], gob: [], face: 0.75, court: 'call' },
+  'graduation-spark': { room: 'opening', wiz: [[342, 172], [346, 175]], gob: [], face: 0.75, court: 'spark' },
+  'graduation-lit': { room: 'opening', wiz: [[342, 172], [346, 175]], gob: [], face: 0.75, court: 'lit' },
+  'graduation-surge': { room: 'opening', wiz: [[344, 170]], gob: [], face: 0.75, court: 'surge' },
+  'graduation-burst': { room: 'opening', wiz: [[344, 170]], gob: [], face: 0.75, court: 'burst' },
+  'graduation-birds': { room: 'opening', wiz: [[344, 170]], gob: [], face: 0.75, court: 'birds' },
+  'graduation-run': { room: 'opening', wiz: [[344, 170]], gob: [], face: 0.75, court: 'run' },
   // the yard's soldiers, by the east wall, and its weapon rack
   'opening-soldiers': { room: 'opening', wiz: [[433, 232], [430, 230]], gob: [] },
   'opening-soldiers-loose': { room: 'opening', wiz: [[435, 228], [433, 231]], gob: [], yard: 'loose' },
@@ -294,14 +304,20 @@ function stageWell(world: World, view: View3D): void {
   run(T(INF.hint) + 30);
 }
 
-/** The start court's lesson for its people's stills: the bench still working, or just dead and the teacher speaking. */
-function stageCourt(world: World, view: View3D, moment: NonNullable<Shot['court']>): void {
-  const run = (n: number) => { for (let k = 0; k < n; k++) { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); } };
-  run(1);
+/** The start court's graduation, at a moment of it. */
+function stageCourt(world: World, view: View3D, moment: CourtMoment): void {
+  const run = (s: number) => { for (let k = 0; k < Math.max(1, T(s)); k++) { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); } };
+  run(0);
   if (moment === 'on') return;
-  const st = world.teach!.state;
-  st[TS.phase] = LESSON_PHASE.dying; st[TS.t] = T(LESSON.dies) - 1;
-  run(60);
+  if (moment === 'first') { run(LESSON.first + 0.9); return; }
+  if (moment === 'call') { run(LESSON.call + 1.9); return; }
+  run(LESSON.call + 4);
+  const blade = (i: number) => { world.seats.weapon[i] = EL.sigil; world.seats.weaponUses[i] = 30; };
+  if (moment === 'spark') { blade(0); run(LESSON.fly * 0.6); return; }
+  for (let i = 0; i < MAX_SEATS; i++) if (world.seats.active[i]) blade(i);
+  run(0);
+  const dies = { lit: LESSON.fly + 0.3,  surge: LESSON.burst - 0.25, burst: LESSON.burst + 0.12, birds: LESSON.burst + 0.9, dead: LESSON.dies + 1, run: LESSON.dies + LESSON.run + 1.6 };
+  run(dies[moment]);
 }
 
 /** A line said now, ahead of any waiting there, once whoever is speaking has done. */

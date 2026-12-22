@@ -11,12 +11,18 @@ export interface Line {
   by?: SpeakerKey;
   who?: string;
   place?: Place;
+  /** A place's name, large, in place of a sound's box. */
+  title?: boolean;
   text: string;
   seconds: number;
 }
 
 const LIST = [
-  { key: 'postings', by: 'teacher', text: 'Postings will have to be after lunch. The main gate is short of hands this morning. Go and see the sergeant, please.', seconds: 5.5 },
+  // the opening's first words, in the middle of the view
+  { key: 'academy', who: 'The Academy', place: 'court', title: true, text: 'Graduation morning', seconds: 4 },
+  { key: 'yourTurn', by: 'teacher', text: 'Your turn. Come and light your lamp.', seconds: 3.5 },
+  { key: 'notYourFault', by: 'teacher', text: "Not your fault. That's the third thing this morning.", seconds: 3.2 },
+  { key: 'postings', by: 'teacher', text: 'Go. Your postings can wait.', seconds: 3 },
   { key: 'wontShut', by: 'oldSoldier', text: "It won't shut off! Get in under the arms and break it!", seconds: 3.5 },
   // the sergeant plays the goblin (line-bout.ts)
   { key: 'gateLine', by: 'sergeant', text: "Good. That line's the gate. I'm the goblin. Keep me off it.", seconds: 4.2 },

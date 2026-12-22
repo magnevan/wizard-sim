@@ -7,7 +7,7 @@ topic: Sim and determinism
 
 **Context.** `#flame` now plays the whole [shield fight](../design/2026-12-22-shield-fight.md) in grey: the well, the crossing, the cart. It keeps the heap, the stampers and the pane's cracks of [its first version](2026-12-22-flame-grey.md); the first heap, the brute and the lone archers are gone.
 
-**Decision.** A volley is a clock in `w.flame.state`. At each rank's tick every wizard on the open stretch who has no pane over them (`shelter`: up to 4 u south of it) takes one hit, and every pane out there costs its owner Concentration by its length. The arrows on screen are drawn from that clock. The mode's `panesOnly` closes Shield's other casts, so Blink, a ward or a buckler can't skip the lesson.
+**Decision.** A volley is a clock in `w.flame.state`. At each rank's tick every wizard on the open stretch who has no pane over them (`shelter`: up to 4 u south of it) takes one hit, and every pane out there costs its owner Concentration by its length. The arrows on screen are drawn from that clock and stop at the glass; the sheltered ground is marked while a volley is due. The mode's `panesOnly` closes Shield's other casts, so Blink, a ward or a buckler can't skip the lesson.
 
 **Why.** Real arrows were tried in a throwaway script: a volley wide enough to matter took 114 of the 256 missile slots, and a hit depended on the gaps between arrows. Counted ranks cost nothing and are the same for everyone.
 

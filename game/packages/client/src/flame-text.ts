@@ -14,8 +14,8 @@ const PANE_KEYS: BatteryPrompt['keys'] = [{ key: 'shield' }, 'then', { key: 'shi
 const ARROWS: BatteryPrompt = { head: 'Arrows! Put up your glass', keys: PANE_KEYS };
 const COVERED: BatteryPrompt = { head: 'Wait for them to land', keys: [] };
 const RUN: BatteryPrompt = { head: 'Run for the cart', keys: [] };
-const SHIELD: BatteryPrompt = { head: 'Shield the fire', keys: PANE_KEYS };
-const SHIELDED: BatteryPrompt = { head: 'Shield the fire', keys: [] };
+const SHIELD: BatteryPrompt = { head: 'Keep them off the fire', keys: PANE_KEYS };
+const SHIELDED: BatteryPrompt = { head: 'Keep them off the fire', keys: [] };
 const DONE: BatteryPrompt = { head: 'The wall is shut. Again?', keys: [{ key: 'x' }] };
 
 export function flamePrompt(w: World, i: number): BatteryPrompt | undefined {

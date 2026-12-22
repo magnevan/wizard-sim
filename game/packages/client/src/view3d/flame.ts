@@ -1,18 +1,21 @@
 /**
  * The ward line's fight, drawn in grey (sim flame.ts): the well under the first pylon, the log cart that sinks and chars
  * as it burns, tongues of flame while it is alight (lower while it is stamped on), a bar over it for how much has burned,
- * and a volley: the stretch it will land on tinted from the shout, then its arrows. All of it is read from w.flame, so a
+ * and a volley: the stretch it will land on tinted from the shout, the ground each pane shelters marked safe, then its
+ * arrows, which stop at the glass. The ditch gets a dark floor, so it reads as one. All of it is read from w.flame, so a
  * rollback needs nothing undone. The pylons and the ditch are the scene's.
  */
 import * as THREE from 'three';
-import { CART, FLAME, FLAME_PHASE, FS, FW, T, shelter, stamping, warnTicks, type World } from '@wizard-sim/sim';
+import { CART, FLAME, FLAME_PHASE, FS, FW, MAX_SEATS, MAX_WALLS, T, WALL, shelter, stamping, warnTicks, type World } from '@wizard-sim/sim';
 
 const TRUNKS = 9, FLAMES = 14, BAR = 5;
 /** Arrows drawn in a rank, how fast they fall (u a tick), how far they come from the north for each u they fall, and ticks they stay in the ground. */
-const PER_RANK = 40, FALL = 0.45, LEAN = 0.6, STUCK = 40;
+const PER_RANK = 40, FALL = 0.45, LEAN = 1.1, STUCK = 40;
 /** u south of the line the tint and the arrows reach: the whole stretch. */
 const DEPTH = 18;
 const WOOD = new THREE.Color(0x8a8378), CHAR = new THREE.Color(0x26211e);
+/** The ditch's two lengths, x from and to, either side of the causeway, and how far its floor lies below the lawn, u. */
+const DITCH = [[-42, -34], [-22, 42]] as const, DITCH_DEEP = 3.2;
 const HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
 
 export class FlameView {
@@ -28,6 +31,9 @@ export class FlameView {
   private core = new THREE.MeshBasicMaterial({ color: 0x6ad8ff });
   private zone: THREE.Mesh;
   private tint = new THREE.MeshBasicMaterial({ color: 0xff3a20, transparent: true, opacity: 0, depthWrite: false });
+  private safe: THREE.Mesh[] = [];
+  private ditch: THREE.Mesh[] = [];
+  private feed: THREE.Mesh;
   private arrows: THREE.InstancedMesh;
 
   constructor(parent: THREE.Object3D) {
@@ -52,10 +58,13 @@ export class FlameView {
       this.flames.push(m);
     }
     const back = new THREE.Mesh(new THREE.BoxGeometry(BAR + 0.14, 0.34, 0.1), new THREE.MeshBasicMaterial({ color: 0x14100e }));
-    this.fill = new THREE.Mesh(new THREE.BoxGeometry(1, 0.22, 0.12).translate(0.5, 0, 0), new THREE.MeshBasicMaterial({ color: 0xffb040 }));
+    this.fill = new THREE.Mesh(new THREE.BoxGeometry(1, 0.22, 0.12).translate(0.5, 0, 0), new THREE.MeshBasicMaterial({ color: 0xff5a1a }));
     this.fill.position.set(-BAR / 2, 0, 0.02);
-    this.bar.add(back, this.fill);
-    this.bar.position.y = 3.4;
+    // a flame beside it: what the bar counts is how much has burned
+    const mark = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.9, 8), new THREE.MeshBasicMaterial({ color: 0xff8a2a }));
+    mark.position.set(-BAR / 2 - 0.55, 0.15, 0);
+    this.bar.add(back, this.fill, mark);
+    this.bar.position.set(0, 0.5, 2);
     this.light.position.y = 2;
     this.cart.add(this.trunks, ...this.flames, this.bar, this.light);
 
@@ -66,13 +75,26 @@ export class FlameView {
     base.position.y = 0.25;
     const glow = new THREE.Mesh(new THREE.CircleGeometry(0.85, 20).rotateX(-Math.PI / 2), this.core);
     glow.position.y = 0.4;
-    this.well.add(rim, base, glow);
+    // its feed to the pylon, lit once it is steady
+    const dx = FLAME.pylons[0] - FLAME.well[0], dy = FLAME.lineY + 1 - FLAME.well[1], long = Math.hypot(dx, dy);
+    this.feed = new THREE.Mesh(new THREE.BoxGeometry(long, 0.06, 0.28).translate(long / 2, 0, 0), this.core);
+    this.feed.rotation.y = -Math.atan2(dy, dx);
+    this.feed.position.y = 0.06;
+    this.well.add(this.feed, rim, base, glow);
 
     const [a, b] = FLAME.stretch;
     this.zone = new THREE.Mesh(new THREE.PlaneGeometry(b - a, DEPTH).rotateX(-Math.PI / 2), this.tint);
     this.arrows = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, 1.3, 0.09).translate(0, 0.65, 0), new THREE.MeshStandardMaterial({ color: 0x4a3826 }), PER_RANK * FLAME.ranks);
     this.arrows.frustumCulled = false;
-    this.group.add(this.cart, this.well, this.zone, this.arrows);
+    const shade = new THREE.MeshBasicMaterial({ color: 0xbff4ff, transparent: true, opacity: 0.55, depthWrite: false });
+    for (let s = 0; s < MAX_SEATS; s++) this.safe.push(new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shade));
+    const dark = new THREE.MeshBasicMaterial({ color: 0x10181c });
+    for (const [x0, x1] of DITCH) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, 6).rotateX(-Math.PI / 2), dark);
+      m.userData.x = (x0 + x1) / 2;
+      this.ditch.push(m);
+    }
+    this.group.add(this.cart, this.well, this.zone, this.arrows, ...this.safe, ...this.ditch);
     parent.add(this.group);
   }
 
@@ -97,9 +119,27 @@ export class FlameView {
     this.fill.scale.x = Math.max(0.001, BAR * burned);
 
     this.well.position.copy(ground(FLAME.well[0], FLAME.well[1]));
+    for (const m of this.ditch) m.position.copy(ground(m.userData.x as number, 3)).add(new THREE.Vector3(0, -DITCH_DEEP, -6));
     const steady = f.state[FS.phase] !== FLAME_PHASE.well;
-    this.core.color.setHex(0x6ad8ff).multiplyScalar(steady ? 1.2 : Math.sin(t * 17) * Math.sin(t * 5.3) > 0.1 ? 0.75 : 0.15);
+    this.core.color.setHex(0x6ad8ff).multiplyScalar(steady ? 1.6 : Math.sin(t * 17) * Math.sin(t * 5.3) > 0.4 ? 0.45 : 0.08);
+    this.feed.visible = steady;
     this.volley(w, ground);
+  }
+
+  /** The ground behind each seat's pane out on the stretch, marked while a volley is on its way. */
+  private markSafe(w: World, ground: (x: number, y: number) => THREE.Vector3, on: boolean): void {
+    const wl = w.walls;
+    this.safe.forEach((m, s) => {
+      let x0 = Infinity, x1 = -Infinity, y = 0, n = 0;
+      if (on) for (let k = 0; k < MAX_WALLS; k++) {
+        if (wl.owner[k] !== s || (wl.type[k] !== WALL.barrier && wl.type[k] !== WALL.curtain)) continue;
+        x0 = Math.min(x0, wl.x1[k], wl.x2[k]); x1 = Math.max(x1, wl.x1[k], wl.x2[k]); y += (wl.y1[k] + wl.y2[k]) / 2; n++;
+      }
+      m.visible = n > 0 && x1 > FLAME.stretch[0] && x0 < FLAME.stretch[1];
+      if (!m.visible) return;
+      m.position.copy(ground((x0 + x1) / 2, y / n + FLAME.shade / 2)).y += 0.09;
+      m.scale.set(x1 - x0 + 2 * FLAME.shadeEnd, 1, FLAME.shade);
+    });
   }
 
   private volley(w: World, ground: (x: number, y: number) => THREE.Vector3): void {
@@ -107,6 +147,7 @@ export class FlameView {
     this.zone.position.copy(ground((a + b) / 2, DEPTH / 2)).y += 0.05;
     this.tint.opacity = !v || land > span ? 0 : land >= 0 ? 0.24 : 0.08 + 0.14 * Math.max(0, 1 + land / T(FLAME.warn));
     this.zone.visible = this.tint.opacity > 0;
+    this.markSafe(w, ground, this.zone.visible);
     this.arrows.visible = v > 0;
     if (!v) return;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.atan(LEAN)), one = new THREE.Vector3(1, 1, 1);
@@ -115,8 +156,9 @@ export class FlameView {
       for (let n = 0; n < PER_RANK; n++) {
         const k = r * PER_RANK + n, x = a + ((n + ((r * 7 + n * 3) % 5) / 5) / PER_RANK) * (b - a), y = 0.6 + ((n * 37 + r * 53) % 100) / 100 * (DEPTH - 1);
         const up = Math.max(0, -since * FALL);
-        // under a pane nothing gets through: the arrow stops where the glass is
-        if (since > STUCK || up > 24 || (up < 1.6 && shelter(w, x, y) >= 0)) { this.arrows.setMatrixAt(k, HIDE); continue; }
+        // the arrow comes down from the north on a slant: one bound for sheltered ground stops at the glass
+        const pane = shelter(w, x, y);
+        if (since > STUCK || up > 24 || (pane >= 0 && y - up * LEAN > w.walls.y1[pane] - 0.6)) { this.arrows.setMatrixAt(k, HIDE); continue; }
         const p = ground(x, y);
         p.y += up; p.z -= up * LEAN;
         this.arrows.setMatrixAt(k, m.compose(p, q, one));

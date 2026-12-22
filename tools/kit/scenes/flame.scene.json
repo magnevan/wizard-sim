@@ -6,7 +6,7 @@
   "terraces": [
     {"id": "t-out", "glyph": "L", "name": "the lawn outside", "h": -1.2, "mat": "lawn", "edge": "open", "walk": false},
     {"id": "t-field", "glyph": "P", "name": "the field", "h": 0, "mat": "lawn", "edge": "parapet"},
-    {"id": "t-ditch", "glyph": "D", "name": "the ditch outside the line", "h": -0.9, "mat": "lawn", "edge": "open", "walk": false}
+    {"id": "t-ditch", "glyph": "D", "name": "the ditch outside the line", "h": -2, "mat": "lawn", "edge": "open", "walk": false}
   ],
   "corners": [
     "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",

@@ -156,10 +156,12 @@ const SHOTS = [
   { name: 'court-people', q: 'shot=opening-court' },
   { name: 'court-teacher', q: 'shot=opening-teacher&cam=14' },
   { name: 'court-graduates', q: 'shot=opening-graduates&cam=14' },
-  // the drill in the guards' yard, by the main gate (--only yard-loose,yard-loose-close,yard-soldiers,yard-soldiers-loose,yard-soldiers-over,yard-bales)
+  // the drill in the guards' yard, by the main gate (--only yard-loose,yard-loose-close,yard-soldiers,yard-soldiers-loose,yard-soldiers-over,yard-soldier-hurt,yard-soldier-hurt-close,yard-bales)
   { name: 'yard-loose', q: 'shot=opening-loose&cam=30' },
   { name: 'yard-soldiers', q: 'shot=opening-soldiers&cam=16' },
   { name: 'yard-soldiers-loose', q: 'shot=opening-soldiers-loose&cam=16' },
+  { name: 'yard-soldier-hurt', q: 'shot=opening-soldier-hurt&cam=30' },
+  { name: 'yard-soldier-hurt-close', q: 'shot=opening-soldier-hurt&cam=14' },
   { name: 'yard-soldiers-over', q: 'shot=opening-soldiers-over&cam=16' },
   { name: 'yard-bales', q: 'shot=opening-bales&cam=14' },
   { name: 'yard-loose-close', q: 'shot=opening-loose&cam=14' },

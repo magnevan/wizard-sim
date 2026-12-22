@@ -12,7 +12,7 @@ supersedes: [code/2026-12-22-sergeant-bout]
 
 - **The show runs before anyone is on the floor.** It starts when the yard wakes, so whoever walks up sees it from the road. Its clocks toward setting off still count only wizards at the keys.
 - **The line reaches from wall to wall**, 11 u, in both rooms. At 5 u it could be walked round in full view, and it said nothing about the gap it closes. She may come 13 u from the drum (`BOUT.keepR`), since its ends are 12.75 u out.
-- **The old soldier is one person.** Only `w.bout.at` says where he is in the yard; the scenery's copy of him is gone. After the drum he sits up where it threw him and stays. He is on the stretcher at the infirmary's well only once the yard is over and nobody is near it, so a friend who is ahead never sees him while you still do.
+- **The old soldier is one person.** Only `w.bout.at` says where he is in the yard; the scenery's copy of him is gone. After the drum he sits up where it threw him and stays. He is on the stretcher at the infirmary's well from the party's first step near it, or, while the yard's drill still runs, from when neither place is on anybody's screen (`carriedDown`). The well's last knot brings him whoever is looking, since he is the first to heal; a friend at the well may then see him appear.
 - **Her brief waits its turn.** The time she has to say why (`LINE.brief`) stands still while somebody else at the yard is still speaking (`TALK.hold` s at most), so a line by whoever brought the party there neither drops hers nor overlaps it.
 - **What has been said stays said.** The practice room forgets its lines each time the exercise restarts; here it runs once, and other places share the list.
 

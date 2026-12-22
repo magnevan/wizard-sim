@@ -22,13 +22,14 @@ import type { Blow } from './blows';
 import { T } from './config';
 import { len } from './geom';
 import { IS, infirmaryWell, wellFree, wellStirs } from './infirmary';
+import { lineLaid } from './line-bout';
 import { OLD, PATIENTS, type Patient } from './patients-roster';
 import { spawnAlly } from './spawn';
 import { TENTS, mendAtTents, stationOn, tentFace, tentSeat, tentWay } from './tents';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { workAdd } from './work';
 import { KIND, MAX_SEATS, type World } from './world';
-import { wellHeld, yardNear } from './yard-gate';
+import { wellHeld } from './yard-gate';
 
 export const PATIENT = {
   /** Their full health is the soldier's; the share they come in with (sinking, and the rest), and the share at which they are mended, and well again. */
@@ -64,7 +65,7 @@ export const PATIENT = {
 /** w.inf.phase: where a patient has got to. */
 export const PT = { away: 0, coming: 1, down: 2, safe: 3, out: 4, led: 5, cot: 6, toTent: 7, back: 8 } as const;
 /** w.inf.care slots: how many wizards the hurt came for (0: not yet), ticks the ring's prompt has shown, ticks since anyone was coming in, or sinking with a wizard near. */
-export const CARE = { came: 0, ring: 1, calm: 2 } as const;
+export const CARE = { came: 0, ring: 1, calm: 2, begun: 3 } as const;
 
 /** The road in, u from the well, from where the bunch turns off to past the guard at its far end. */
 export const WAY_IN: readonly (readonly [number, number])[] = [
@@ -73,7 +74,7 @@ export const WAY_IN: readonly (readonly [number, number])[] = [
 
 /** The state the patients add to w.inf. */
 export const newPatients = () => ({
-  care: new Int32Array(3), slot: new Int16Array(PATIENTS.length).fill(-1), phase: new Uint8Array(PATIENTS.length),
+  care: new Int32Array(4), slot: new Int16Array(PATIENTS.length).fill(-1), phase: new Uint8Array(PATIENTS.length),
   /** Which point of their way they are walking to. */
   leg: new Uint8Array(PATIENTS.length),
   /** Ticks left to get there (0: not counted yet); sitting down, ticks since they were last healed. */
@@ -184,16 +185,28 @@ function roadAt(d: number): readonly [number, number, number] {
 }
 const ROAD_LEN = WAY_IN.reduce((sum, [x, y], q) => (q ? sum + len(x - WAY_IN[q - 1][0], y - WAY_IN[q - 1][1]) : 0), 0);
 
+/** Is (x, y) on anybody's screen? */
+function onScreen(w: World, x: number, y: number): boolean {
+  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && Math.abs(w.bodies.x[s] - x) < PATIENT.offX && Math.abs(w.bodies.y[s] - y) < PATIENT.offY) return true;
+  return false;
+}
+
+/**
+ * Is the old soldier to be on his stretcher from now on? He is still in the guards' yard while its drill holds the well
+ * shut, and changes places where nobody sees it: at the infirmary's `first` tick, or once neither place is on a screen.
+ * The well's last knot brings him whoever is looking: he is the first to heal. why: code/2026-12-22-line-in-the-opening
+ */
+function carriedDown(w: World, first: boolean): boolean {
+  if (wellHeld(w)) return false;
+  if (wellStirs(w)) return true;
+  const well = infirmaryWell(w.def)!, [x, y] = PATIENTS[OLD].spot;
+  return !(lineLaid(w) && onScreen(w, w.bout!.at[0], w.bout!.at[1])) && (first || !onScreen(w, well.x + x, well.y + y));
+}
+
 /** The hurt set out: from the nearest point of the road that is off everybody's screen, one behind the other. */
 function setOut(w: World, n: number): void {
   const inf = w.inf!, well = infirmaryWell(w.def)!, far = WAY_IN.length - 1;
-  const seen = (d: number): boolean => {
-    const [x, y] = roadAt(d);
-    for (let s = 0; s < MAX_SEATS; s++) {
-      if (w.seats.active[s] && Math.abs(w.bodies.x[s] - well.x - x) < PATIENT.offX && Math.abs(w.bodies.y[s] - well.y - y) < PATIENT.offY) return true;
-    }
-    return false;
-  };
+  const seen = (d: number): boolean => { const [x, y] = roadAt(d); return onScreen(w, well.x + x, well.y + y); };
   let from = 0;
   while (from < ROAD_LEN && seen(from)) from++; // wizards all along the road: from its end
   inf.care[CARE.came] = n;
@@ -285,12 +298,12 @@ export function tickPatients(w: World): void {
     return;
   }
   workAdd('patients', PATIENTS.length);
-  // (while the guards' yard still has him, or somebody there to see him go, he isn't here yet)
-  if (inf.phase[OLD] === PT.away && !wellHeld(w) && !(w.drum && yardNear(w))) {
-    setPhase(w, OLD, PT.down);
-    // a save picked up here: whoever was mended already stands by the well
+  const first = !inf.care[CARE.begun];
+  if (first) { // a save picked up here: whoever was mended already stands by the well
+    inf.care[CARE.begun] = 1;
     if (w.party) for (let k = 0; k < PATIENTS.length; k++) if (w.party.saved[k]) { setPhase(w, k, PT.safe); inf.health[k] = ARCHETYPES[ARCH.patient].hp; }
   }
+  if (inf.phase[OLD] === PT.away && carriedDown(w, first)) setPhase(w, OLD, PT.down);
   if (!inf.care[CARE.came] && wellStirs(w)) {
     let n = 0;
     for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) n++;

@@ -57,6 +57,7 @@ export const wellHeld = (w: World): boolean => !!w.drum && !!w.drum.state[DS.ent
 function lay(w: World): void {
   if (w.drum!.state[DS.laid]) return;
   layDrum(w);
+  if (sergeantCame(w) && !drumOver(w)) endDrum(w); // nobody left to run it
   layLine(w, drumOver(w), sergeantCame(w));
   w.drum!.state[DS.laid] = 1;
 }
@@ -80,6 +81,7 @@ function tickYardGate(w: World): void {
     st[DS.slept] = 0;
   }
   lay(w);
+  if (drumOver(w)) return;
   boutPresence(w);
   let counted = false;
   for (let i = 0; i < MAX_SEATS; i++) {

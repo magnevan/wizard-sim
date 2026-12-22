@@ -109,7 +109,8 @@ function quietFor(w: World, key: LineKey): boolean {
 /** Is the sergeant's maul on the move? Nobody should be reading then. */
 function hushed(w: World): boolean {
   // a sleeping yard's exercise stands where it was left: nobody is there to watch the maul
-  if (!w.bout || drumOver(w) || w.drum!.state[DS.slept]) return false;
+  // (nor is it meant for anyone while she and the old soldier show it)
+  if (!w.bout || drumOver(w) || w.drum!.state[DS.slept] || lineShow(w)) return false;
   return w.bout.state[BS.phase] === BOUT_PHASE.swing;
 }
 

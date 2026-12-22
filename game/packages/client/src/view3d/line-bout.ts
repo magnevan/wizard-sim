@@ -80,13 +80,13 @@ export class LineView {
   /** `ground` turns a sim point into the scene position of the ground there; `alpha` is the way to the next step. `gone`: the old soldier is at the well by now. */
   sync(w: World, alpha: number, ground: (x: number, y: number) => THREE.Vector3, gone: boolean): void {
     if (!this.group.parent) this.parent.add(this.group);
-    if (practiceDrum(w)) this.group.add(this.steps); else this.steps.removeFromParent();
+    if (practiceDrum(w)) { if (!this.steps.parent) this.group.add(this.steps); } else this.steps.removeFromParent();
     const bt = w.bout!, st = bt.state, p = st[BS.phase], at = ground(...lineAt(w));
     this.group.position.copy(at);
     this.chalk.material.color.set(p === BOUT_PHASE.tap ? RED : CHALK);
     if (p === BOUT_PHASE.thrown || p === BOUT_PHASE.recover) this.chalk.material.color.lerp(this.hue.set(GOLD), p === BOUT_PHASE.thrown ? 1 : 1 - st[BS.t] / Math.max(1, st[BS.dur]));
     if (gone) this.holder.removeFromParent();
-    else { this.group.add(this.holder); this.bram(w, alpha, ground(bt.at[0], bt.at[1]).sub(at)); }
+    else { if (!this.holder.parent) this.group.add(this.holder); this.bram(w, alpha, ground(bt.at[0], bt.at[1]).sub(at)); }
   }
 
   private bram(w: World, alpha: number, at: THREE.Vector3): void {

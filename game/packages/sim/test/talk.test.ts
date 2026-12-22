@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BOUT_PHASE, BS, DRUM_PHASE, DS, EL, LINE, LINES, NO_INPUT, SPEAKERS, T, captionNow as shown, createWorld, hears, infirmaryWell, lineId, markerOf, restore, say, sergeantAtGate, snapshot, soundNow, speakerAt, spokenIn, standAt, step, type Line, type World } from '../src';
 
 const put = (w: World, i: number, x: number, y: number): void => { w.bodies.x[i] = x; w.bodies.y[i] = y; };
-/** The opening with both wizards by the guards' yard, off its floor: near enough to hear it, and nothing there begins. */
+/** The opening with both wizards by the guards' yard, off its floor: near enough to hear it; she and the old soldier go on showing their exercise. */
 const opening = (): World => { const w = createWorld(7, 2, { room: 'opening' }); put(w, 0, 53, 25); put(w, 1, 54, 25); return w; };
 const captionNow = (w: World): Line | undefined => shown(w, [0, 1]);
 const run = (w: World, ticks: number): void => { for (let k = 0; k < ticks; k++) step(w, [NO_INPUT, NO_INPUT]); };

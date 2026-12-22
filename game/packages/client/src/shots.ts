@@ -97,6 +97,8 @@ const SHOTS: Record<string, Shot> = {
   // the yard's soldiers, by the east wall, and its weapon rack
   'opening-soldiers': { room: 'opening', wiz: [[433, 232], [430, 230]], gob: [] },
   'opening-soldiers-loose': { room: 'opening', wiz: [[435, 228], [433, 231]], gob: [], yard: 'loose' },
+  // the old soldier sat hurt in front of the wall, the drum stopped
+  'opening-soldier-hurt': { room: 'opening', wiz: [[429, 233], [430.5, 234.5]], gob: [], yard: 'over' },
   'opening-soldiers-over': { room: 'opening', wiz: [[435, 219], [433, 222]], gob: [], yard: 'over' },
   // somebody speaking (captions.ts): the sergeant's welcome, the old soldier's shout with the drum loose, in view and off it,
   // the wounded guard as the party goes out by the main gate, the infirmary's nurse near, and off the view from its gate

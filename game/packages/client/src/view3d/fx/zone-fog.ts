@@ -21,8 +21,8 @@ import { premulMaterial } from './particles';
 import { FX_U } from './stage';
 import type { SpellLights } from './lights';
 
-/** Fogs drawn at once. */
-const MAX = 8;
+/** Zones' fogs drawn at once, and with every seat's Steam veil. */
+const MAX_FOGS = 8, MAX = MAX_FOGS + MAX_SEATS;
 /** March steps through each fog's box. */
 const STEPS = 18;
 /** Seconds a fog takes to roll in. */
@@ -36,11 +36,13 @@ ${HASH}
 ${NOISE}
 uniform vec4 uZ[${MAX}];    // x, floor y, z (sim y), radius
 uniform vec4 uZ2[${MAX}];   // how much of it there is (0..1), seed, age (s), the most it covers (steam)
-uniform float uClock, uN;
+uniform float uClock;
 #if STEAM
 float topOf(int i) { return 3.1 + 0.2 * uZ[i].w; }
+float sideOf(int i) { return uZ[i].w * 1.35; }
 #else
 float topOf(int i) { return 0.75 + 0.12 * uZ[i].w; }
+float sideOf(int i) { return uZ[i].w + 0.8; }
 #endif
 `;
 
@@ -50,7 +52,7 @@ out vec3 vWorld; flat out int vI;
 void main() {
   vI = gl_InstanceID;
   vec4 Z = uZ[gl_InstanceID];
-  vec3 c = vec3(Z.x, Z.y + topOf(gl_InstanceID) * 0.5 + 0.1, Z.z), h = vec3(Z.w + 0.8, topOf(gl_InstanceID) * 0.5 + 0.3, Z.w + 0.8);
+  vec3 c = vec3(Z.x, Z.y + topOf(gl_InstanceID) * 0.5 + 0.1, Z.z), h = vec3(sideOf(gl_InstanceID), topOf(gl_InstanceID) * 0.5 + 0.3, sideOf(gl_InstanceID));
   vec3 wp = c + position * h;
   vWorld = wp;
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
@@ -94,16 +96,15 @@ vec2 fog(vec3 p, int i) {
   // thick low, thinning upward; lumps of it rising higher where the noise is high
   float body = edge * (1.0 - y / H) * 1.0 - 0.42;
 #endif
-  #if STEAM
   float d = (body + (n - 0.5) * 1.9) * Z2.x;
-#else
-  float d = (body + (n - 0.5) * 1.9) * Z2.x;
+#if STEAM
+  d *= smoothstep(0.0, 0.15, dome);   // no stray puffs past the dome, where the box would cut them square
 #endif
   return vec2(max(d, 0.0), y / H);
 }
 void main() {
   vec4 Z = uZ[vI];
-  vec3 c = vec3(Z.x, Z.y + topOf(vI) * 0.5 + 0.1, Z.z), h = vec3(Z.w + 0.8, topOf(vI) * 0.5 + 0.3, Z.w + 0.8);
+  vec3 c = vec3(Z.x, Z.y + topOf(vI) * 0.5 + 0.1, Z.z), h = vec3(sideOf(vI), topOf(vI) * 0.5 + 0.3, sideOf(vI));
   vec3 ro = cameraPosition, rd = normalize(vWorld - ro);
   float tIn = boxEntry(ro, rd, c - h, c + h), tOut = length(vWorld - ro);
   tOut = min(tOut, sceneDist(rd));
@@ -175,12 +176,16 @@ export class ZoneFogs {
   readonly group = new THREE.Group();
   private readonly P = Array.from({ length: MAX }, () => new THREE.Vector4());
   private readonly P2 = Array.from({ length: MAX }, () => new THREE.Vector4());
-  private readonly U = { uZ: { value: this.P }, uZ2: { value: this.P2 }, uClock: { value: 0 }, uN: { value: 0 } };
+  private readonly U = { uZ: { value: this.P }, uZ2: { value: this.P2 }, uClock: { value: 0 } };
+  /** How many of them wet or frost the ground: the zones, not a veil on the move (its decal would be rebuilt every frame). */
+  private readonly damp = { value: 0 };
   private geo: THREE.InstancedBufferGeometry;
   private readonly mesh: THREE.Mesh;
   private readonly rime: GroundDecal;
   /** Sim time each zone slot was first seen holding its current fog (keyed by slot, with where it is). */
   private seen = new Map<number, { t0: number; x: number; y: number }>();
+  /** Sim time each seat's Steam veil was first seen worn; NaN: not worn. */
+  private readonly worn = new Array<number>(MAX_SEATS).fill(NaN);
   private lastT = -Infinity;
 
   /** `steam`: the Steam cloud (ZONE.steam) instead of Freezing fog (ZONE.frost). */
@@ -193,14 +198,14 @@ export class ZoneFogs {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 2;
     this.mesh.name = steam ? 'steamcloud.mist' : 'fog.mist';   // ?fxoff= (view3d/fx-off.ts)
-    this.rime = new GroundDecal({ look: rime(steam), uniforms: this.U, order: -1 }, heightAt);
+    this.rime = new GroundDecal({ look: rime(steam), uniforms: { uZ: this.U.uZ, uZ2: this.U.uZ2, uN: this.damp }, order: -1 }, heightAt);
     this.rime.mesh.name = steam ? 'steamcloud.damp' : 'fog.rime';
     this.group.add(this.rime.mesh, this.mesh);
     this.group.name = steam ? 'steamcloud' : 'fog';
   }
 
   /** Forget when each fog appeared (a lab drawing another world). */
-  reset(): void { this.seen.clear(); this.lastT = -Infinity; }
+  reset(): void { this.seen.clear(); this.worn.fill(NaN); this.lastT = -Infinity; }
 
   /** One frame at sim time t. */
   update(w: World, t: number, heightAt: HeightAt, lights: SpellLights | null, at?: (i: number) => [number, number]): void {
@@ -210,28 +215,31 @@ export class ZoneFogs {
     const put = (x: number, y: number, r: number, amount: number, seed: number, age: number, cover: number): void => {
       this.P[n].set(x, heightAt(x, y), y, r);
       this.P2[n].set(amount, seed, age, cover);
-      x0 = Math.min(x0, x - r - 1); x1 = Math.max(x1, x + r + 1); z0 = Math.min(z0, y - r - 1); z1 = Math.max(z1, y + r + 1);
       if (lights) lights.add(x, heightAt(x, y) + 0.6, y, this.steam ? 0xffe2c4 : 0xbfe8ff, (this.steam ? 0.35 : 0.7) * amount, r + 1.5);
       n++;
     };
-    // the Steam veil: the same cloud, carried round its wearer, as wide as it hides them
-    if (this.steam && at) for (let s = 0; s < MAX_SEATS; s++) {
-      if (!steamVeil(w, s)) continue;
-      const [x, y] = at(s), left = w.seats.aura[s] * DT, age = Math.max(0, STRUCT.auraTime - left);
-      put(x, y, STRUCT.auraRadius, Math.min(1, left * 2) * Math.min(1, age / 0.2 + 0.2), 5.3 + s * 4.1, age, COVER.veil);
-    }
-    for (let k = 0; k < MAX_ZONES && n < MAX; k++) {
+    for (let k = 0; k < MAX_ZONES && n < MAX_FOGS; k++) {
       if (z.type[k] !== (this.steam ? ZONE.steam : ZONE.frost)) { this.seen.delete(k); continue; }
       const x = z.x[k], y = z.y[k], r = z.r[k];
       let s = this.seen.get(k);
       if (!s || s.x !== x || s.y !== y || s.t0 > t) { s = { t0: watching ? t : t - 9, x, y }; this.seen.set(k, s); }
       const age = t - s.t0, amount = Math.min(1, z.life[k] / 30) * Math.min(1, age / 0.2 + 0.2);
       put(x, y, r, amount, (k * 37.7) % 23, age, COVER.cloud);
+      x0 = Math.min(x0, x - r - 1); x1 = Math.max(x1, x + r + 1); z0 = Math.min(z0, y - r - 1); z1 = Math.max(z1, y + r + 1);
     }
-    this.U.uN.value = n; this.U.uClock.value = t;
+    const zones = n;
+    // the Steam veil: the same cloud, carried round its wearer, as wide as it hides them. A veil cast again while worn stays as thick.
+    if (this.steam && at) for (let s = 0; s < MAX_SEATS; s++) {
+      if (!steamVeil(w, s)) { this.worn[s] = NaN; continue; }
+      if (!(this.worn[s] <= t)) this.worn[s] = watching ? t : t - 9;
+      const [x, y] = at(s), age = t - this.worn[s];
+      put(x, y, STRUCT.auraRadius, Math.min(1, w.seats.aura[s] * DT * 2) * Math.min(1, age / 0.2 + 0.2), 5.3 + s * 4.1, age, COVER.veil);
+    }
+    this.damp.value = zones; this.U.uClock.value = t;
     this.geo.instanceCount = n;
     this.group.visible = n > 0;
-    if (n) { this.rime.heightAt = heightAt; this.rime.cover({ x0, z0, x1, z1 }); }
+    this.rime.mesh.visible = zones > 0;
+    if (zones) { this.rime.heightAt = heightAt; this.rime.cover({ x0, z0, x1, z1 }); }
   }
 
   dispose(): void { this.geo.dispose(); (this.mesh.material as THREE.Material).dispose(); this.rime.dispose(); }

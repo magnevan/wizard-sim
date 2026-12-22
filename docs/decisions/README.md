@@ -307,6 +307,10 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-20 · [A bare address opens a dev landing page; the game loads only when the URL names something](code/2026-12-20-bare-url-landing-page.md)
 - 2026-12-12 · [The report box's stand-in keeps what is typed while the box loads](code/2026-12-12-report-type-ahead.md)
 
+### Audio
+
+- 2026-12-22 · [Ambience is shared layers whose levels follow where you stand](code/2026-12-22-ambience-layers.md)
+
 ### Content pipeline
 
 - 2026-12-22 · [Road glyphs are laid as paving stones, from shapes in code](code/2026-12-22-roundels.md)

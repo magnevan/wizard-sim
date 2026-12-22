@@ -1,6 +1,6 @@
 # Spell sounds, music and ambience
 
-Status: active · Last touched: 2026-12-20 at 78ab51c (brought up to date from the repo; the Astra pass is [#339](https://github.com/magnevan/wizard-sim/issues/339))
+Status: active · Last touched: 2026-12-22 for ambience; the rest 2026-12-20 at 78ab51c (brought up to date from the repo; the Astra pass is [#339](https://github.com/magnevan/wizard-sim/issues/339))
 Record: [Fire sound](../explorations/2026-11-08-fire-sound.md) (Fire, Sigil) · [sound overnight](../explorations/2026-11-14-sound-overnight.md) (the rest) · [infusion moment](../explorations/2026-11-30-infusion-moment.md) (its sound, round 2) · [sound direction](../presentation/sound.md)
 
 ## Where it stands
@@ -11,7 +11,7 @@ Only the rune blop and Haste's hum (temporary) are in the public game (`SIGIL_KI
 - **Life, Shield, Cold, Arcane, Lightning** had round 1 reviewed 2026-11-14/15 (three takes per part); Life also rounds 2 and 3 and Cold's fog round 2. Marks and notes are in `game/content/audio/lab-notes.json`. Whether the picks reached `.reference/tools/kit-elements.py` is unchecked (the folder is gitignored).
 - **Sigil** went well past arming: glyphs, runes, auras, turret, motes, orbitals, lens, and Haste's intro and loop through round 10 (`tools/sfx/sigil-*.json`). Haste's public hum is still the temporary one.
 - **Infusion** (2026-11-30): 17 takes, then 6 "core" takes; picks are marked and the hover was re-timed to the winning take (`infusion-beats.ts`). Dev-only; Lab tab `?lab=infusion&at=free#infirmary`.
-- **Music and ambience:** 27 CC0 tracks in the Lab's atmosphere tab; room beds in the 3D game are [#38](https://github.com/magnevan/wizard-sim/issues/38).
+- **Music and ambience:** 27 CC0 tracks in the Lab's atmosphere tab; the opening's ambience is built but silent without `?ambience=`, waiting for the user to pick a set ([#38](https://github.com/magnevan/wizard-sim/issues/38)). His first marks: the start court was "mostly white noise", the courtyard's basin "sounds like a river", so no shaped noise and no wide water.
 - **Out of date:** the kits were built for the November element-by-job list. Spell rules D, Steam, Ice, quakes, the Shield rework, Sigil devices and weapons came after; a weapon swing has no sound ([weapons.md](weapons.md)).
 
 ## Next

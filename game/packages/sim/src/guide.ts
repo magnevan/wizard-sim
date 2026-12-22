@@ -186,7 +186,7 @@ function say1(w: World, n: number, bit: number, key: LineKey, wait: number): voi
   st[k] |= bit;
   say(w, key, wait);
 }
-const SAID = { came: 1, straw: 2, mends: 4, there: 8, thorns: 16, goblin: 32 } as const;
+const SAID = { came: 1, straw: 2, mends: 4, there: 8, thorns: 16, sergeant: 32 } as const;
 
 /** Has wizard `seat` the sergeant in view, at the exercise she and the old soldier show whoever is coming? */
 function seesHer(w: World, seat: number): boolean {
@@ -243,7 +243,7 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
   // (after the teacher's word on the lamps, which is asked for as the beat dies; 'This way' waits for her to send you)
   if (n === LEAD_GUARD && w.teach?.state[TS.phase] === LESSON_PHASE.dead && (s < LEAD.news || phase !== LEAD_PHASE.coming)) say1(w, n, SAID.came, 'gotIn', 8);
   // who she is, as the hindmost first sees her and before he calls to her (nothing to explain once somebody has stopped the show)
-  if (n === LEAD_GUARD && phase !== LEAD_PHASE.coming && seesHer(w, hind.seat)) say1(w, n, SAID.goblin, 'theGoblin', 6);
+  if (n === LEAD_GUARD && phase !== LEAD_PHASE.coming && seesHer(w, hind.seat)) say1(w, n, SAID.sergeant, 'theSergeant', 6);
   let goal = s;
   if (phase === LEAD_PHASE.coming) goal = 0;
   else if (phase === LEAD_PHASE.lead) {
@@ -270,7 +270,7 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
     goal = total;
     if (n !== LEAD_GUARD) say1(w, n, SAID.there, 'hereWeAre', 6);
     else if (lineShow(w)) { // (else somebody is in front of her line already, and she has seen them)
-      say1(w, n, SAID.goblin, 'theGoblin', 6); // wherever she is: first who she is, then the call
+      say1(w, n, SAID.sergeant, 'theSergeant', 6); // wherever she is: first who she is, then the call
       say1(w, n, SAID.there, 'helpHere', 7);
     }
   }

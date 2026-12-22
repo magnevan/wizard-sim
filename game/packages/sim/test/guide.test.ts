@@ -48,28 +48,28 @@ describe('the young guard', () => {
   it('talks of the machines on the lawn, and says who the sergeant is before he calls to her', () => {
     // (whatever the show is at as they come: longer on the road each time)
     for (const wait of [0, 3, 6, 9, 12]) {
-      expect(follow(() => {}, wait).filter((key) => key !== 'goneBram'), `${wait} s`).toEqual(['thisWay', 'mends', 'practice', 'theGoblin', 'helpHere']);
+      expect(follow(() => {}, wait).filter((key) => key !== 'goneBram'), `${wait} s`).toEqual(['thisWay', 'mends', 'practice', 'theSergeant', 'helpHere']);
     }
   });
   it('keeps who she is for the hindmost, not for a friend who stands by the yard already', () => {
     const w = burst(2), r = leadRoutes(w.def)[LEAD_GUARD]!;
     put(w, 0, FROM + 80); put(w, 1, r.s[r.s.length - 1] - 1);
     run(w, T(25)); // (he runs up to seat 0 from the court)
-    expect(lineDone(w, 'theGoblin') || spokenIn(w, 'yard')?.key === 'theGoblin').toBe(false);
+    expect(lineDone(w, 'theSergeant') || spokenIn(w, 'yard')?.key === 'theSergeant').toBe(false);
     put(w, 0, r.s[r.s.length - 1] - 3);
     let heard = false;
-    for (let k = 0; k < T(8) && !heard; k++) { run(w, 1); heard = spokenIn(w, 'yard')?.key === 'theGoblin'; }
+    for (let k = 0; k < T(8) && !heard; k++) { run(w, 1); heard = spokenIn(w, 'yard')?.key === 'theSergeant'; }
     expect(heard).toBe(true);
   });
   it('explains nothing once somebody has stepped in front of the line', () => {
     let done = false;
     const said = follow((w) => {
-      if (done || !w.talk || spokenIn(w, 'yard')?.key !== 'theGoblin') return;
+      if (done || !w.talk || spokenIn(w, 'yard')?.key !== 'theSergeant') return;
       done = true;
       const [x, y] = lineAt(w);
       w.bodies.x[0] = x; w.bodies.y[0] = y - 1;
     });
-    expect(said.slice(said.indexOf('theGoblin')).filter((key) => key !== 'goneBram')).toEqual(['theGoblin', 'gateLine']);
+    expect(said.slice(said.indexOf('theSergeant')).filter((key) => key !== 'goneBram')).toEqual(['theSergeant', 'gateLine']);
   });
 
   it('waits for the hindmost wizard, then comes back for them', () => {

@@ -7,9 +7,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { setOpt } from '../src/dev-options';
 import { blank, defaultRoof, type Building, type Pt, type Volume } from '../src/world/building/model';
 import { newPassage } from '../src/world/building/arcade';
-import { volumeGroup } from '../src/world/building/mesh';
-import { mergeBuilding, rangeLinks } from '../src/world/building/place';
+import { M, volumeGroup } from '../src/world/building/mesh';
+import { FADE_NEVER, mergeBuilding, rangeLinks, type FadeFloor } from '../src/world/building/place';
 import { FADE, FADE_DEFAULTS, Fader, readKnobs } from '../src/view3d/fade';
+import { wallsOf } from '../src/view3d/fade-stub';
 
 /** The game's camera at cam 34: up and toward +z from the wizard, looking at it. */
 function camera(): THREE.PerspectiveCamera {
@@ -179,6 +180,65 @@ describe('building fade, eaves and ranges', () => {
     g.add(inner);
     mergeBuilding(g);
     expect(g.userData.fadeLinks).toEqual([[1], [0], []]);
+  });
+});
+
+describe('building fade, the short walls it leaves', () => {
+  const vol = (id: string, poly: number[][], base: number, top: number, more: Partial<Volume> = {}): Volume => ({ id, name: id, poly: poly as Pt[], base, top, roof: { ...defaultRoof(), kind: 'flat' }, ...more });
+  const merged = (vols: Volume[]) => {
+    const d: Building = { ...blank('t'), cell: 1, volumes: vols }, m = { wall: new THREE.MeshBasicMaterial(), roof: new THREE.MeshBasicMaterial(), trim: new THREE.MeshBasicMaterial() };
+    const g = new THREE.Group(), inner = new THREE.Group();
+    for (const x of vols) inner.add(volumeGroup(x, d, m));
+    g.add(inner);
+    return mergeBuilding(g);
+  };
+  const vols = (g: THREE.Group) => { const all = new Set<number>(); g.traverse((o) => { const a = (o as THREE.Mesh).geometry?.attributes.fadeVol; if (a) for (let i = 0; i < a.count; i++) all.add(a.getX(i)); }); return all; };
+  const floors = (g: THREE.Group) => (g.userData.fadeFloors as FadeFloor[]);
+  const box = [[0, 0], [5, 0], [5, 3], [0, 3]];
+
+  it('has them for the volumes standing on the ground, not an upper storey', () => {
+    const g = merged([vol('a', box, 0, 3), vol('b', box, 3, 6), vol('c', [[8, 0], [10, 0], [10, 3], [8, 3]], 0, 3)]);
+    expect(floors(g).map((f) => f.vol)).toEqual([0, 2]);
+  });
+  it('stands them at a volume\'s own foot over its footing, whose walls never fade', () => {
+    const g = merged([vol('a', box, 0, 3), vol('a~footing', box, -1.5, 0)]);
+    expect(vols(g).has(FADE_NEVER)).toBe(true);
+    expect(floors(g).map((f) => [f.vol, f.y])).toEqual([[0, 0]]);
+  });
+  it('leaves a gate\'s way out of them', () => {
+    const g = merged([vol('g', [[-2.5, -4], [2.5, -4], [2.5, 4], [-2.5, 4]], 0, 7, { passages: [{ ...newPassage({} as Volume), wall: 0, width: 3, height: 4 }] })]);
+    const xs = floors(g)[0].polys.flat().map(([x]) => Math.abs(x));
+    expect(floors(g)[0].polys.length).toBe(2);
+    expect(Math.min(...xs)).toBeCloseTo(1.5 * M);   // the way's half width
+  });
+  it('stands them while the building is cut and takes them away after', () => {
+    const o = range('S', 0.6), fader = new Fader([o]), cam = camera(), size = new THREE.Vector2(1920, 1080);
+    fader.dispose();
+    o.obj.userData.fadeFloors = [{ vol: 0, y: 0, polys: [[[-4, -1], [4, -1], [4, 1], [-4, 1]]] }] satisfies FadeFloor[];
+    const stub = () => o.obj.getObjectByName('fade-stub');
+    expect(stub()).toBeUndefined();
+    fader.update(cam, [{ x: 0, y: 0, z: 0, h: 2.7 }], 0.1, size);
+    expect(stub()?.visible).toBe(true);
+    for (let i = 0; i < 30; i++) fader.update(cam, [{ x: 0, y: 0, z: 40, h: 2.7 }], 0.1, size);
+    expect(stub()).toBeUndefined();
+    fader.dispose();
+  });
+  it('runs them round the outline of volumes that meet, with one between only while either stands', () => {
+    const sq = (x: number): [number, number][] => [[x, 0], [x + 10, 0], [x + 10, 10], [x, 10]];
+    const w = wallsOf([{ vol: 0, y: 0, polys: [sq(0)] }, { vol: 1, y: 0, polys: [sq(10)] }]);
+    expect(w.filter((x) => x.beside < 0).length).toBe(6);   // the four that end at the join run on into the other volume by their thickness
+    expect(w.filter((x) => x.beside >= 0).map((x) => [x.vol, x.beside])).toEqual([[0, 1], [1, 0]]);   // drawn only while the other stands
+    expect(w.filter((x) => x.beside < 0).reduce((s, x) => s + x.to - x.from, 0)).toBeCloseTo(60 + 4 * 0.8);
+    // inward on every side, whichever way round the outline is given
+    const r = wallsOf([{ vol: 0, y: 0, polys: [sq(0).reverse()] }]);
+    for (const { a, d, n, from, to } of r) { const u = (from + to) / 2; expect(Math.hypot(a[0] + d[0] * u + n[0] * 5 - 5, a[1] + d[1] * u + n[1] * 5 - 5)).toBeCloseTo(0); }
+  });
+  it('turns an inward corner without a gap', () => {
+    // an L of two volumes: the walls meeting at the inward corner run on by their thickness
+    const w = wallsOf([{ vol: 0, y: 0, polys: [[[0, 0], [20, 0], [20, 5], [0, 5]]] }, { vol: 1, y: 0, polys: [[[0, 5], [5, 5], [5, 20], [0, 20]]] }]);
+    const north = w.find((x) => x.vol === 0 && x.n[1] === -1 && x.beside < 0)!, east = w.find((x) => x.vol === 1 && x.n[0] === -1 && x.beside < 0)!;
+    expect(north.to - north.from).toBeCloseTo(15 + 0.8);
+    expect(east.to - east.from).toBeCloseTo(15 + 0.8);
   });
 });
 

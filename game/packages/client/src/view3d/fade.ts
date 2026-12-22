@@ -5,8 +5,8 @@
  * whatever stands behind stay whole. (Fading the whole piece instead loses the wizard: a 26 u hall turns to noise.)
  *
  * A building (building mode's, kit-buildings.ts) fades by its volumes besides: each vertex carries its volume's index
- * (place.ts mergeBuilding, `fadeVol`), and a volume a ray to a wizard passes through thins out to a ghost above a low
- * band at its foot, so the whole roof and upper wall of the range in the way go, and its footprint stays readable.
+ * (place.ts mergeBuilding, `fadeVol`), and a volume a ray to a wizard passes through thins out, so the whole range in the
+ * way goes, and leaves a short wall round a dim floor (fade-stub.ts), so its footprint stays readable.
  * Each volume eases in and out on its own, and its shadow goes with it. A building gets the circle only where its
  * volumes can't say: a part a ray meets outside the walls it went through (an eave, a volume past the 32 the shader
  * holds, one without a wall to take an outline from), or a gate passage's tunnel, ribs, lanterns and archivolts, marked
@@ -21,26 +21,27 @@
  * top), so an eave or cornice reaching out over a wizard beside the wall doesn't count. A volume fades with the ones
  * that make its range with it (place.ts rangeLinks), all to the same ghost. Its materials are cloned the first time it's cut (kit pieces share theirs),
  * the clone's shader gets the cut, and the originals are handed back once the hole has closed.
- * why: code/2026-12-15-building-volume-fade
+ * why: code/2026-12-15-building-volume-fade, design/2026-12-21-faded-building-walls
  */
 import * as THREE from 'three';
 import { rayTag } from '@wizard-sim/sim';
 import { onOption, opt } from '../dev-options';
+import { stubOf } from './fade-stub';
 import type { Occluder } from './kit-scene';
 import { RayIndex, type Facing, type Triangles } from './ray-index';
 
 /**
  * The fade's knobs, in one place; `?fadeKnobs=ghost=0.1,in=0.2` (Tune › URL options › Fade knobs) overrides any of them live.
- * ghost: the share of a faded volume's pixels kept (0 gone, 1 whole). low: how high (u) the foot of its walls and
- * plinth course stays whole (0: none of it stays). soft: how far (u) above that it thins to the ghost. in, out: seconds a volume takes to fade out of the way and back.
+ * ghost: the share of a faded volume's pixels kept (0 gone, 1 whole). low: how high (u) the short wall it leaves stands
+ * round its floor (0: neither, the ground outside runs on). in, out: seconds a volume takes to fade out of the way and back.
  * hole: the circle's radius in wizard heights on screen. rate: how fast the circle opens and closes (per second).
  */
-export const FADE_DEFAULTS = { ghost: 0, low: 0, soft: 0.05, in: 0.25, out: 0.6, hole: 1.1, rate: 6 };
+export const FADE_DEFAULTS = { ghost: 0, low: 1, in: 0.25, out: 0.6, hole: 1.1, rate: 6 };
 export const FADE = { ...FADE_DEFAULTS };
 type Knob = keyof typeof FADE_DEFAULTS;
 /** Each knob's sensible range: an override outside it is clamped (a rate or time at 0 or below would never settle). */
 const KNOB_RANGE: Record<Knob, [number, number]> = {
-  ghost: [0, 1], low: [0, 100], soft: [0.01, 100], in: [0.01, 10], out: [0.01, 10], hole: [0, 10], rate: [0.1, 100],
+  ghost: [0, 1], low: [0, 10], in: [0.01, 10], out: [0.01, 10], hole: [0, 10], rate: [0.1, 100],
 };
 /** Reads `?fadeKnobs=` into FADE: the defaults, then each known `name=value`, clamped. */
 export function readKnobs(): void {
@@ -74,12 +75,14 @@ const MAX_CUTS = 4;
 /** A building's volumes past this many don't fade on their own: the circle cuts them instead. */
 const MAX_VOLS = 32;
 
-/** Shared by every cut material: each hole's centre (device px), radius (px) and the wizard's depth (0..1); the ghost's knobs. */
+/** Shared by every cut material: each hole's centre (device px), radius (px) and the wizard's depth (0..1); the ghost knob. */
 const CUT = {
   cutN: { value: 0 },
   cutP: { value: Array.from({ length: MAX_CUTS }, () => new THREE.Vector4()) },
-  cutGhost: { value: new THREE.Vector3() },
+  cutGhost: { value: 0 },
 };
+/** The height of the short walls every faded building leaves (the low knob). */
+const STUB_LOW = { value: 0 };
 
 const CUT_DECL = `
 uniform int cutN; uniform vec4 cutP[${MAX_CUTS}]; uniform float cutK;
@@ -103,22 +106,17 @@ const HOLE_FRAG = `
     if (r >= 1.0) continue;
     keep = min(keep, mix(0.15, 1.0, smoothstep(0.55, 1.0, r)));   // mostly open in the middle, closing toward the rim
   }`;
-/**
- * A building's volume fade: its volume's amount, all of it to the ghost but the foot of its walls and plinth course
- * (`vFadeKeep`), which stay up to `low` (cutGhost: ghost, low, soft). With `low` at 0 none of it stays: no sliver of `soft`
- * is left drawn round the volume's foot.
- */
+/** A building's volume fade: its volume's amount, down to the ghost. */
 const VOL_DECL = `
-uniform float cutVol[${MAX_VOLS}]; uniform float cutGate[${MAX_VOLS}]; uniform float cutBase[${MAX_VOLS}]; uniform vec3 cutGhost;
-varying float vFadeVol; varying float vFadeKeep; varying float vCutY;`;
+uniform float cutVol[${MAX_VOLS}]; uniform float cutGate[${MAX_VOLS}]; uniform float cutGhost;
+varying float vFadeVol;`;
 const VOL_FRAG = `
   int vi = int(floor(vFadeVol + 0.5));
   if (vi >= 0 && vi < ${MAX_VOLS}) {
-    float up = vFadeKeep > 0.5 && cutGhost.y > 0.0 ? smoothstep(cutGhost.y, cutGhost.y + max(0.01, cutGhost.z), vCutY - cutBase[vi]) : 1.0;
-    keep = min(keep, mix(1.0, cutGhost.x, cutVol[vi] * up));
+    keep = min(keep, mix(1.0, cutGhost, cutVol[vi]));
   } else if (vi <= -2 && -vi - 2 < ${MAX_VOLS}) {
     // a gate passage's parts (-2 - its volume): gone with the volume, unless a wizard stands in it (cutGate)
-    keep = min(keep, mix(1.0, cutGhost.x, cutGate[-vi - 2]));
+    keep = min(keep, mix(1.0, cutGhost, cutGate[-vi - 2]));
   }`;
 
 /**
@@ -140,6 +138,8 @@ interface Cutting {
   vol: { value: number[] } | null; lin: number[];
   /** each volume's gate passage: its eased amount (cutGate) and ramp, faded with the volume only while no wizard stands in it; and its box */
   gate: { value: number[] }; glin: number[]; gates: (THREE.Box3 | undefined)[] | undefined;
+  /** a building's short walls and floor, in the scene only while it's cut */
+  stub: THREE.Mesh | null;
 }
 
 /** A building volume as the fade tests it: its box, its wall's outline (world x, z; convex, anticlockwise) and its range. */
@@ -397,7 +397,8 @@ export class Fader {
     const cover = (o: Occluder) => { let c = covering.get(o); if (!c) covering.set(o, (c = { vols: new Set(), hole: false })); return c; };
     cam.getWorldPosition(this.from);
     CUT.cutN.value = 0;
-    CUT.cutGhost.value.set(FADE.ghost, FADE.low, FADE.soft);
+    CUT.cutGhost.value = FADE.ghost;
+    STUB_LOW.value = FADE.low;
     if (this.enabled) {
       const right = new THREE.Vector3(1, 0, 0);
       for (const t of targets) {
@@ -465,6 +466,7 @@ export class Fader {
     for (const o of covering.keys()) if (!this.cutting.has(o.obj)) this.cutting.set(o.obj, this.start(o));
     let n = 0;
     for (const [obj, f] of this.cutting) {
+      if (f.stub) f.stub.visible = FADE.low > 0;
       const c = covering.get(f.o), vols = c?.vols;
       // the circle: round a wizard behind a piece, or on a building only where its volumes can't take the fade
       f.k.value += ((c && (!f.vol || c.hole) ? 1 : 0) - f.k.value) * k;
@@ -535,14 +537,12 @@ export class Fader {
     const mats = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>(), k = { value: 0 };
     const vs = this.vols.get(o.obj)?.vols ?? null;
     const vol = vs ? { value: new Array<number>(MAX_VOLS).fill(0) } : null, gate = { value: new Array<number>(MAX_VOLS).fill(0) };
-    // each volume thins from its own foot
-    const base = { value: Array.from({ length: MAX_VOLS }, (_, i) => vs?.[i]?.box.min.y ?? o.box.min.y) };
     const cut = (m: THREE.Material, byVol: boolean): THREE.Material => {
       const c = m.clone(), prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
       // a kit material may carry a shader patch of its own (decals, laid stones, triplanar stone): run it first
       c.onBeforeCompile = (sh, r) => {
         prev.call(m, sh, r);
-        Object.assign(sh.uniforms, CUT, { cutK: k }, byVol ? { cutVol: vol, cutGate: gate, cutBase: base } : {});
+        Object.assign(sh.uniforms, CUT, { cutK: k }, byVol ? { cutVol: vol, cutGate: gate } : {});
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${CUT_DECL}${byVol ? VOL_DECL : ''}`)
           .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>${CUT_FRAG.replace('CUT_HOLE', HOLE_FRAG).replace('CUT_VOL', byVol ? VOL_FRAG : '')}`);
         if (byVol) VERT(sh);
@@ -551,14 +551,14 @@ export class Fader {
       return c;
     };
     const VERT = (sh: { vertexShader: string }) => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float fadeVol; attribute float fadeKeep; varying float vFadeVol; varying float vFadeKeep; varying float vCutY;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFadeVol = fadeVol; vFadeKeep = fadeKeep; vCutY = (modelMatrix * vec4(transformed, 1.0)).y;');
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float fadeVol; varying float vFadeVol;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFadeVol = fadeVol;');
     };
     // the shadow pass draws a volume's shadow thinned as the volume is
     const shadow = (): THREE.Material => {
       const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
       d.onBeforeCompile = (sh) => {
-        Object.assign(sh.uniforms, { cutVol: vol, cutGate: gate, cutBase: base, cutGhost: CUT.cutGhost });
+        Object.assign(sh.uniforms, { cutVol: vol, cutGate: gate, cutGhost: CUT.cutGhost });
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${CUT_DECL}${VOL_DECL}`)
           .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>${SHADOW_FRAG}`);
         VERT(sh);
@@ -575,8 +575,9 @@ export class Fader {
       m.material = Array.isArray(m.material) ? m.material.map((t) => cut(t, byVol)) : cut(m.material, byVol);
       if (byVol && m.castShadow) { depth.set(m, m.customDepthMaterial); m.customDepthMaterial = shadow(); }
     });
+    const stub = vol ? stubOf(o.obj, vol, STUB_LOW) : null;
     o.cut?.(true);   // a batched piece: drawn on its own (with these materials) while it's cut (kit-batch.ts)
-    return { o, k, mats, depth, vol, lin: new Array<number>(MAX_VOLS).fill(0), gate, glin: new Array<number>(MAX_VOLS).fill(0), gates: this.vols.get(o.obj)?.gates };
+    return { o, k, mats, depth, stub, vol, lin: new Array<number>(MAX_VOLS).fill(0), gate, glin: new Array<number>(MAX_VOLS).fill(0), gates: this.vols.get(o.obj)?.gates };
   }
 
   /** Hands back every cut piece's own materials (the scene is being replaced). */
@@ -591,6 +592,7 @@ export class Fader {
       m.material = orig;
     }
     for (const [m, orig] of f.depth) { m.customDepthMaterial?.dispose(); m.customDepthMaterial = orig; }
+    if (f.stub) { f.stub.removeFromParent(); f.stub.geometry.dispose(); (f.stub.material as THREE.Material).dispose(); }
     f.o.cut?.(false);
   }
 }

@@ -2,6 +2,8 @@
 
 Design proposal, 2026-12-22, fourth draft after five adversarial reviews (a first-time-player critic, a story-and-place critic, a systems critic who measured it in the sim, a lead designer on the second draft, and an encounter designer who checked the third against the code). The user said yes to the infirmary and to why you go west, and to the ward line's fight as a grey test first ([decision](../decisions/design/2026-12-22-mend-hold-advance.md)).
 
+> **The ward line and what follows it have moved on** (same day): [the shield fight](2026-12-22-shield-fight.md) replaces step 8, the section "The ward line: advance" and "After that" below.
+
 ## The question
 
 After the guards' yard, what carries a party through the infirmary and the battery and on to the ward line, so that it is one morning and not a list of errands? The user (2026-12-22): "continue planning and polishing the flow moving through the level... make sure we don't take silly shortcuts like before. Lead needs to think like a game designer."
@@ -25,7 +27,7 @@ The armillary stutters, and everything that draws on the fields misbehaves.
 5. On the lawn a soldier is cut off by goblins. If he lives he says the battery's well is failing.
 6. You take the lotuses, and the rest of the shield breaks. The battery's well coughs and dies. The horn sounds twice, which the sergeant told you at the gate means that she comes, and she does.
 7. You steady the well. The glass comes back along the battery and runs west over the gorge, until it stops with a crunch at the wedge. The raiders caught inside bolt for the only way out.
-8. You follow the glass, burn the wedges, and the wall closes. Silence, for now.
+8. You follow the glass, mend the wall's own well, burn the cart that jams it, and the wall closes. Something burning has already got in, and there is no water ([the shield fight](2026-12-22-shield-fight.md)).
 
 Why the armillary stutters stays unanswered.
 

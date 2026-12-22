@@ -2,16 +2,21 @@
  * The flame room's prompts (sim flame.ts), grey-test simple: the next move as keys over a few words. The words are
  * placeholders.
  */
-import { FLAME_PHASE, FS, FW, MAX_SEATS, WALL, W_LEN, type World } from '@wizard-sim/sim';
+import { FLAME_PHASE, FS, FW, MAX_SEATS, WALL, atWell, glassStopped, inTheOpen, shelter, wellClear, type World } from '@wizard-sim/sim';
 import type { BatteryPrompt } from './battery-text';
 import { ALL_DOWN, DOWNED } from './battery-text';
 
-const LIGHT: BatteryPrompt = { head: 'Set the heap alight', keys: [{ key: 'fire' }, 'then', { key: 'rmb', hold: true }] };
+const CLEAR: BatteryPrompt = { head: 'Drive them off the well', keys: [] };
+const STEADY: BatteryPrompt = { head: 'Steady the well', keys: [{ key: 'x' }] };
+const LIGHT: BatteryPrompt = { head: 'Set the cart alight', keys: [{ key: 'fire' }, 'then', { key: 'rmb', hold: true }] };
 const AGAIN: BatteryPrompt = { head: 'It\'s out: light it again', keys: [{ key: 'fire' }, 'then', { key: 'rmb', hold: true }] };
-const SHIELD: BatteryPrompt = { head: 'Shield the fire', keys: [{ key: 'shield' }, 'then', { key: 'shift' }, 'plus', { key: 'lmb' }] };
+const PANE_KEYS: BatteryPrompt['keys'] = [{ key: 'shield' }, 'then', { key: 'shift' }, 'plus', { key: 'lmb' }];
+const ARROWS: BatteryPrompt = { head: 'Arrows! Put up your glass', keys: PANE_KEYS };
+const COVERED: BatteryPrompt = { head: 'Wait for them to land', keys: [] };
+const RUN: BatteryPrompt = { head: 'Run for the cart', keys: [] };
+const SHIELD: BatteryPrompt = { head: 'Shield the fire', keys: PANE_KEYS };
 const SHIELDED: BatteryPrompt = { head: 'Shield the fire', keys: [] };
-const GUARD: BatteryPrompt = { head: 'Guard the flame', keys: [] };
-const DONE: BatteryPrompt = { head: 'Silence. Again?', keys: [{ key: 'x' }] };
+const DONE: BatteryPrompt = { head: 'The wall is shut. Again?', keys: [{ key: 'x' }] };
 
 export function flamePrompt(w: World, i: number): BatteryPrompt | undefined {
   const f = w.flame;
@@ -22,8 +27,10 @@ export function flamePrompt(w: World, i: number): BatteryPrompt | undefined {
     for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && !b.downed[s]) return DOWNED;
     return ALL_DOWN;
   }
-  const v = f.wedge, at = phase * W_LEN, lit = !!v[at + FW.lit], burned = v[at + FW.burned];
+  if (phase === FLAME_PHASE.well) return wellClear(w) ? STEADY : atWell(w, i) ? CLEAR : undefined;
+  if (!glassStopped(w)) return undefined;
   // how much has burned is the bar's to tell
-  if (lit) return phase === FLAME_PHASE.first ? GUARD : w.walls.owner.some((o, k) => o === i && (w.walls.type[k] === WALL.barrier || w.walls.type[k] === WALL.curtain)) ? SHIELDED : SHIELD;
-  return burned > 0 ? AGAIN : phase === FLAME_PHASE.first || b.x[i] < 0 ? LIGHT : undefined;
+  if (f.wedge[FW.lit]) return w.walls.owner.some((o, k) => o === i && (w.walls.type[k] === WALL.barrier || w.walls.type[k] === WALL.curtain)) ? SHIELDED : SHIELD;
+  if (inTheOpen(w, i) && !f.state[FS.held]) return !f.state[FS.volley] ? RUN : shelter(w, b.x[i], b.y[i]) >= 0 ? COVERED : ARROWS;
+  return f.wedge[FW.burned] > 0 ? AGAIN : b.x[i] < 0 ? LIGHT : undefined;
 }

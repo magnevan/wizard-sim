@@ -514,13 +514,13 @@ export interface Drum {
   faintT: Int32Array; raiseT: Int32Array;
 }
 
-/** Guarding a flame (flame.ts): its step, its two heaps, and what each body is there. */
+/** Guarding a flame (flame.ts): its step, the cart, and what each body is there. */
 export interface Flame extends Rally {
   /** FS slots. */
   state: Int32Array;
-  /** Per heap: FW slots. */
+  /** The cart: FW slots. */
   wedge: Float64Array;
-  /** Per body: FTAG, and its spot (a stamper's place on the heap, an archer's stand, a soldier's home; a heap piece's heap). */
+  /** Per body: FTAG, and its spot (a stamper's place on the cart, an archer's stand, the guard's start). */
   tag: Uint8Array; spotX: Float64Array; spotY: Float64Array;
   /** Per wall slot: the share of a pane broken by blows, and the born tick + 1 it was counted against. */
   cracks: Float64Array;

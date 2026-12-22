@@ -26,7 +26,7 @@ import { RoadView } from './road';
 import { syncRoadOut } from './road-out';
 import { DrumView } from './drum';
 import { FlameView } from './flame';
-import { BoutView, boutBodyFx, gateBodyFx, loadGate } from './bout';
+import { BoutView, GateShield, boutBodyFx, gateBodyFx, loadGate } from './bout';
 import { LineView } from './line-bout';
 import { loadYard } from './yard-models';
 import { OrderlyView } from './orderly';
@@ -114,6 +114,7 @@ export class View3D implements GameView {
   /** The ward line's heaps, made the first time a flame world is drawn (view3d/flame.ts). */
   private flame: FlameView | null = null;
   private bout: BoutView | null = null;
+  private gateShield: GateShield | null = null;
   /** The line she walks for and the old soldier, in the practice room (view3d/line-bout.ts). */
   private line: LineView | null = null;
   private orderly: OrderlyView | null = null;
@@ -629,6 +630,8 @@ export class View3D implements GameView {
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard
       if (w.drum) loadYard();
       loadGate(w);
+      if (w.battery) this.gateShield ??= new GateShield(this.scene);
+      this.gateShield?.sync(w, (i) => this.drawnAt(w, i, alpha), ground, now / 1000);
       if (w.drum && yardNear(w)) {
         (this.drum ??= new DrumView(this.scene)).sync(w, alpha, now, ground);
         (this.bout ??= new BoutView(this.scene)).sync(w, alpha, ground);

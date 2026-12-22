@@ -11,9 +11,10 @@ permissions:
   contents: read
   pull-requests: read
 
+# add.mjs pushes and then edits the description: the second run waits, so no cancelled run is left beside it
 concurrency:
   group: pictures-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   pictures:

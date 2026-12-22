@@ -6,6 +6,7 @@ import {
   SURF,
   SURFACE,
   EL,
+  EV,
   HIT_KIND,
   MAX_BODIES,
   MAX_SEATS,
@@ -15,6 +16,7 @@ import {
   SHAPES,
   TAP,
   weaponKey,
+  BLOW_SWEEP,
   blowKey,
   heavyCharge,
   siphonTarget,
@@ -65,7 +67,14 @@ interface Trace {
   from?: Point;
   /** A timed Sweep's spin (s, sim ARMS.sweepSpin): its ring is drawn behind the blade as it turns. */
   spin?: number;
+  /** The blow met nobody: only the air it cut is drawn, fainter. */
+  missed?: boolean;
 }
+
+/** The chips a harmless blow throws: how long they fly (s), and how big they are against an ordinary contact's. */
+const KNOCK_LIFE = 0.45, KNOCK_CHIP = 1.8;
+/** How bright a blow that met nobody is drawn, against one that did. */
+const MISSED = 0.5;
 
 /** Only moves and contacts need history. All holds, conjures and flying geometry follow the world directly. */
 export class WeaponFx {
@@ -132,6 +141,7 @@ export class WeaponFx {
           reach: Math.hypot(dx, dy),
           life,
           ...(spin ? { spin } : {}),
+          ...(e.met === 0 ? { missed: true } : {}),
         };
         this.traces.push(swung);
         let struck = false;
@@ -152,6 +162,12 @@ export class WeaponFx {
               this.traces.push({ tick, who: e.who, move: 'spray', el, tint, x: hit.x, y: hit.y, face: Math.atan2(hit.y - e.y, hit.x - e.x), reach: 0, life: 0.5 });
         // the healing hands' palms pulse as they push
         if (el === EL.life && move === 'strike') this.traces.push({ tick, who: e.who, move: 'pulse', el, tint, x: e.x, y: e.y, face: swung.face, reach: 0, life: 0.3 });
+        continue;
+      }
+      // a blow that did no harm: chips off what it met, and none of the blade's own light
+      if (e.ev === EV.knock) {
+        const src = e.src ?? e.who, dx = w.bodies.x[src] - e.x, dy = w.bodies.y[src] - e.y, d = Math.hypot(dx, dy) || 1, r = Math.min(d, w.bodies.r[e.who] + 0.1);
+        this.traces.push({ tick, x: e.x + (dx / d) * r, y: e.y + (dy / d) * r, el: EL.earth, tint: EL.earth, move: 'knock', face: 0, reach: 0, life: KNOCK_LIFE });
         continue;
       }
       // the bow's loose: a puff of frost out of the back of the bow
@@ -231,7 +247,7 @@ export class WeaponFx {
       return { dx: Math.cos(r.face) / n, dy: Math.sin(r.face) / n, k, fall: 0.45 };
     }
     if (s.blowT[i] > 0 && s.blowK[i]) {
-      const spin = s.blowK[i] === 3 ? Math.max(1, Math.round((ARMS.sweepSpin.lightning ?? 0) * 60)) : 0;
+      const spin = s.blowK[i] >= BLOW_SWEEP ? Math.max(1, Math.round((ARMS.sweepSpin.lightning ?? 0) * 60)) : 0;
       const tc = (s.blowT[i] - spin) / 60;
       // a Sweep's wind-up: the lash trails the body as it turns back and swings through into the spin (live-pose WHIP_WIND)
       if (spin && tc >= 0) {
@@ -308,7 +324,8 @@ export class WeaponFx {
         if (r.tint === EL.life) lifePulse(b, f, c, r.face, k, tau / 7);
         else burst(b, r.tint, c, k, 1, r.tick);
         light(f, r.tint, c, 6 * (1 - k));
-      } else if (r.move === 'crack') crack(b, f, [r.x, g + 1.15, r.y], k, r.tick);
+      } else if (r.move === 'knock') burst(b, r.tint, [r.x, g + 1, r.y], k, 1.1, r.tick, KNOCK_CHIP);
+      else if (r.move === 'crack') crack(b, f, [r.x, g + 1.15, r.y], k, r.tick);
       else if (r.move === 'spray') {
         if (!r.from && r.who !== undefined) r.from = socket(r.who);
         spray(b, r, g, k);
@@ -834,11 +851,11 @@ function gem(b: WeaponSurface, p: number, [x, h, y]: Point, r: number, len: numb
     ];
   });
 }
-function burst(b: WeaponSurface, p: number, [x, h, y]: Point, k: number, size: number, seed: number) {
+function burst(b: WeaponSurface, p: number, [x, h, y]: Point, k: number, size: number, seed: number, chunk = 1) {
   for (let j = 0; j < 26; j++) {
     const a = j * 2.4 + seed,
       d = size * (0.25 + noise(j + seed)) * k * (2 - k),
-      r = (0.055 + 0.12 * noise(j + 2)) * (1 - k);
+      r = chunk * (0.055 + 0.12 * noise(j + 2)) * (1 - k);
     const z = h + k * noise(j + 18) * 2.8 - k * k * (p === EL.fire || p === EL.life ? 0.3 : 2.3);
     gem(
       b,
@@ -888,7 +905,7 @@ function breaker(
 }
 function swing(b: WeaponSurface, r: Trace, g: number, k: number, t: number, socket?: Point) {
   const { x, y, face, reach, el, move, tint: p } = r,
-    fade = r.spin ? Math.min(1, ((1 - k) * r.life) / SWEEP_TAIL) : 1 - k,
+    fade = (r.missed ? MISSED : 1) * (r.spin ? Math.min(1, ((1 - k) * r.life) / SWEEP_TAIL) : 1 - k),
     sweep = move === 'sweep';
   const point = (d: number, s: number, h: number): Point => [
     x + Math.cos(face) * d - Math.sin(face) * s,
@@ -1280,7 +1297,7 @@ function quake(b: WeaponSurface, p: number, at: Profile, d: number, fade: number
 
 function otherSwing(b: WeaponSurface, r: Trace, k: number, t: number, point: Profile, arc: Profile, socket?: Point) {
   const { el, reach, move, tint: p } = r,
-    fade = r.spin ? Math.min(1, ((1 - k) * r.life) / SWEEP_TAIL) : 1 - k,
+    fade = (r.missed ? MISSED : 1) * (r.spin ? Math.min(1, ((1 - k) * r.life) / SWEEP_TAIL) : 1 - k),
     loop = move === 'sweep';
   if (el === EL.fire) flames(b, p, arc, t, fade, loop, 0.68);
   if (el === EL.sigil)

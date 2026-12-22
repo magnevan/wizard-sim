@@ -52,6 +52,7 @@ add('runes', {
 add('campaign', {
   regen: { text: 'Rune regen when you start the infirmary or battery directly, not through the opening.', reach: 'in:campregen you', works: 'opening.regen' },
   hardy: { text: 'Wizard health multiplier when you start the infirmary, battery or flame directly.', reach: 'in:hardy you', works: 'body.wizardHp', when: 'room' },
+  sigil: { text: "Bindings the opening starts you with. Applies from its next start.", reach: 'in:ownstyle sigil/* weapon', works: 'casting.bindings casting.bindCooldown' },
 });
 
 // ---- Cast rhythm ----
@@ -247,7 +248,7 @@ add('casting', {
   wardSpecific: { text: 'Concentration an elemental ward loses per point of damage it blocks.', reach: 'shield/self', works: 'structures.wardPerRune casting.concMax casting.concRegen' },
   barrierLump: { text: 'Concentration to raise a barrier.', reach: 'shield/place shield/area', works: 'structures.reserve structures.idleDrain casting.concMax' },
   barrierBlow: { text: 'Concentration a barrier loses per point of damage taken. Arcane drains more (Disruption shield).', reach: 'shield/place shield/area', works: 'disrupt.shield structures.idleDrain casting.concMax' },
-  bindings: { text: "Bindings per wizard. Applies from the opening's next start.", reach: 'in:ownstyle sigil/* shield/self+earth shield/place+earth shield/area+earth shield/place+ice shield/area+ice weapon guard', works: 'casting.bindCooldown' },
+  bindings: { text: 'Bindings per wizard. The opening sets its own.', reach: 'in:ownstyle sigil/* shield/self+earth shield/place+earth shield/area+earth shield/place+ice shield/area+ice weapon guard', works: 'casting.bindCooldown' },
   surviveBindings: { text: 'Survive: starting Bindings.', reach: 'in:survive sigil/* shield/self+earth shield/place+earth shield/area+earth shield/place+ice shield/area+ice weapon guard', works: 'casting.bindCooldown' },
   bindCooldown: { text: 'Seconds before a used Binding comes back.', reach: 'sigil/* shield/self+earth shield/place+earth shield/area+earth shield/place+ice shield/area+ice weapon guard', works: 'casting.bindings casting.surviveBindings' },
 });
@@ -430,6 +431,9 @@ add('arms', {
   'blowKnock.fire': { text: 'Strike and Sweep knockback (8 = about 1 u).', reach: 'weapon:fire' },
   'blowKnock.earth': { text: 'Strike and Sweep knockback (8 = about 1 u). Each Earth rune adds 3.', reach: 'weapon:earth' },
   'blowKnock.blade': { text: 'Knockback of all its attacks (8 = about 1 u).', reach: 'weapon:blade' },
+  'swingHalf.fire': { text: 'Half the arc the drawn sword passes over (turns): a swing with nobody in its own arc takes the nearest enemy in this one.', reach: 'weapon:fire', works: 'arms.blowHalf.fire arms.swingSlack' },
+  'swingHalf.blade': { text: 'Half the arc the drawn blade passes over (turns): a swing with nobody in its own arc takes the nearest enemy in this one.', reach: 'weapon:blade', works: 'arms.blowHalf.blade arms.swingSlack' },
+  swingSlack: { text: 'Extra reach (u) for the enemy a swing takes that way.', reach: 'weapon:blade', works: 'arms.swingHalf.blade arms.swingHalf.fire' },
   'blowHalf.staff': { text: 'Half the Strike and Heavy arc, in turns (0.125 = a 90° arc).', reach: 'weapon:staff', works: 'arms.blowReach.staff shapes.swingRange' },
   'blowHalf.water': { text: "Half the Strike's arc, in turns (0.125 = a 90° arc).", reach: 'weapon:water', works: 'arms.blowReach.water structures.reach.water' },
   'blowHalf.life': { text: "Half the Strike's arc, in turns (0.125 = a 90° arc).", reach: 'weapon:life', works: 'arms.blowReach.life structures.reach.life' },

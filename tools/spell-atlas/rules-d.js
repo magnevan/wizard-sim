@@ -102,7 +102,7 @@
     lightning: { trait: 'Shock', hit: 'is shocked and stunned for a moment (a stun breaks a cast, a wind-up or a channel, but you can still walk)', why: 'More lightning, more jumps, and each jump goes to the wettest body in reach, then the nearest. Rock grounds it: chains don\'t jump through rock walls.' },
     // D: Expose is gone (a switch). Arcane is damage plus disruption, as Fire is damage plus burn.
     arcane: { trait: 'Disrupt', hit: 'takes raw damage, and the magic it holds is disrupted: its wards and fields drain faster, its devices lose strength or charges, its buffs and imbues weaken. Stone, ice and flesh take only the damage', why: 'Raw magic overloads shaped magic, by amounts: more Arcane runes, more disruption. It can\'t touch what\'s been released into the world (burning, wet, stone).' },
-    earth: { trait: 'Weight', hit: 'is hit harder and knocked down', why: 'Earth is really the body: it outranks every form but Shield, Sigil and Life, so with them it becomes the material.' },
+    earth: { trait: 'Weight', hit: 'is hit harder and often knocked down', why: 'Earth is really the body: it outranks every form but Shield, Sigil and Life, so with them it becomes the material.' },
     life: { trait: 'Mend', hit: 'is healed', why: 'Life heals whatever it touches, friend or foe, as in Magicka. It leads every spell it is in except Shield and Sigil ones: in those it makes healing zones and healing devices.' },
     shield: { trait: 'Barrier', hit: '', why: 'Shield always takes the form, so it is never a payload.' },
     sigil: { trait: 'Device', hit: '', why: 'Sigil always takes the form, so it is never a payload.' },
@@ -225,7 +225,7 @@
   // What Sigil conjures, picked by its leading other element: the game's weapons (its hands.ts), used
   // with nothing queued: RMB Strike (hold for the Heavy), Shift+LMB the Special. The other elements ride on every blow.
   const WEAPON = {
-    earth: ['Stone maul', 'A slow, heavy hammer that knocks down everything it hits. Its Heavy splits the ground down one lane and knocks down all in it, and its Special is a Sweep round you.'],
+    earth: ['Stone maul', 'A slow, heavy hammer that often knocks down what it hits, small bodies most. Its Heavy splits the ground down one lane, and its Special is a Sweep round you.'],
     arcane: ['Arcane wand', 'A wand that shoots light arcane bolts that disrupt a little. Hold to charge a bolt that pierces. Its Special, Siphon, is held: aimed at someone holding magic, it disrupts that magic and turns what it strips into your regen, and aimed at nothing, you stand rooted while your runes come back faster.'],
     life: ['Healing hands', 'Your hands glow, and a Strike heals whoever is in front of you. Hold for the Healing link, which heals the ally under the cursor while you hold. The held Special, Mend, heals the allies around you as you walk slowly.'],
     lightning: ['Lightning whip', 'A long whip that shocks. Its Heavy lashes the first target and chains on to up to 3 more, and its Special is a Sweep round you.'],
@@ -636,7 +636,7 @@
     ['Drawn rock wall', ['shield', 'earth'], 'place', { drag: true }, 'Hold, drag, let go. A wall along your line; curve the drag and it bends.'],
     ['Drawn barrier', ['shield'], 'place', { drag: true }, 'The same, as energy: it costs upkeep while it stands.'],
     ['Quick arc wall', ['shield', 'earth'], 'place', {}, 'The same keys, but let go without dragging: an arc around you, facing the cursor.'],
-    ['Tidal wave', ['shield', 'water', 'water'], 'force', {}, 'Shield + Force: a wave that sweeps forward and breaks. Water soaks everyone it passes; Earth knocks them down.'],
+    ['Tidal wave', ['shield', 'water', 'water'], 'force', {}, 'Shield + Force: a wave that sweeps forward and breaks. Water soaks everyone it passes; Earth often knocks them down.'],
     ['Ring of stone', ['shield', 'earth'], 'area', {}, 'A closed ring around you, no gaps.'],
     ['Flamethrower turret', ['sigil', 'fire', 'fire'], 'force', {}, 'Sigil + Force plants a turret that casts the Force spell of the other elements. Each shot draws those elements from your pool; it stalls only when you run dry.'],
     ['Stone orbitals', ['sigil', 'earth', 'fire'], 'area', {}, 'Orbs circle you and strike whatever comes close. Release flings what is left.'],

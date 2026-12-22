@@ -245,10 +245,11 @@ export const STATUS = {
   shockRate: 0.85, shockRef: 100, stunTime: 0.4,
   /**
    * Knockdown is a chance too: a hit with Earth floors for `knockdown` s with chance x / (1 + x), x = knockRate x its weight
-   * x sqrt(knockRef / max HP). Its weight is Earth runes x the hit's scale x the share that got through stone armour (and a
-   * guard's resistance); under knockMin it never floors. The lightest whole Earth hit, a maul's Sweep, weighs 0.4.
+   * x sqrt(knockRef / max HP). Its weight is Earth runes x the hit's scale x the share that got through stone armour (and past
+   * a guard's resistance); under knockMin it never floors. Kept below the lightest whole Earth hit, a tapped ice-shard rock's
+   * shard (0.5 x iceShardShare = 0.285).
    */
-  knockRate: 4, knockRef: 100, knockMin: 0.3, knockdown: 0.6,
+  knockRate: 4, knockRef: 100, knockMin: 0.25, knockdown: 0.6,
   /** Lightning on a wet target. */
   wetShockMult: 2,
   /** A heavy (earth) hit on a frozen target. */

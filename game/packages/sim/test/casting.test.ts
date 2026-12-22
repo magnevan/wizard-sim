@@ -782,8 +782,11 @@ describe('Area and Place', () => {
 
   it('an earthquake knocks down everyone around you', () => {
     const { w, d, dummy } = range(2);
-    d.queue('earth').ring(2, 15);
-    expect(w.bodies.down[dummy] + (400 - w.bodies.hp[dummy])).toBeGreaterThan(0);
+    const { knockRate, knockdown } = STATUS;
+    STATUS.knockRate = 1e12; STATUS.knockdown = 100; // the fall is a chance: make it certain and long enough to see
+    try { d.queue('earth').ring(2, 15); } finally { STATUS.knockRate = knockRate; STATUS.knockdown = knockdown; }
+    expect(w.bodies.down[dummy]).toBeGreaterThan(0);
+    expect(w.bodies.hp[dummy]).toBeLessThan(400);
   });
 
   it('every non-structure cell of the grid compiles to a real shape', () => {

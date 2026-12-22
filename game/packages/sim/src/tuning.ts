@@ -63,7 +63,7 @@ export const TUNING_HELP: Readonly<Record<string, string>> = {
   'status.shockRate': 'How likely a Lightning hit is to stun: x = rate x Lightning runes x hit scale x sqrt(shockRef / max HP); chance x / (1 + x).',
   'status.shockRef': 'The max HP at which shockRate applies as is: bigger bodies are shocked less often.',
   'status.stunTime': 'How long a shock stuns, s.',
-  'status.knockRate': 'How likely an Earth hit is to knock down: x = rate x weight x sqrt(knockRef / max HP); chance x / (1 + x). Weight = Earth runes x hit scale x share through stone armour.',
+  'status.knockRate': 'How likely an Earth hit is to knock down: x = rate x weight x sqrt(knockRef / max HP); chance x / (1 + x). Weight = Earth runes x hit scale x share through stone armour and a guard.',
   'status.knockRef': 'The max HP at which knockRate applies as is: bigger bodies are floored less often.',
   'status.knockMin': 'The lightest Earth hit that can knock down, in runes: a leak through stone armour under this never does.',
   'status.knockdown': 'How long a knockdown lasts, s.',

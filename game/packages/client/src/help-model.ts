@@ -188,9 +188,21 @@ function statuses(spec: SpellSpec, out: Metric[]): void {
   // the chance one hit stuns a wizard-sized body (shockRef): x / (1 + x)
   const x = STATUS.shockRate * count(spec, 'lightning');
   if (x) out.push({ key: 'stun', label: 'STUN CHANCE', v: Math.round((100 * x) / (1 + x)), unit: '%', hidden: spec.channel });
-  // and the chance a full Earth hit floors one
-  const y = STATUS.knockRate * count(spec, 'earth');
-  if (y) out.push({ key: 'knock', label: 'KNOCKDOWN CHANCE', v: Math.round((100 * y) / (1 + y)), unit: '%', hidden: spec.channel });
+  // and the chance one Earth hit floors one
+  const weight = knockWeight(spec);
+  if (weight) out.push({ key: 'knock', label: 'KNOCKDOWN CHANCE', v: knockChance(weight), unit: '%', hidden: spec.channel });
+}
+
+/** How hard one hit of each Earth shape lands, for its knockdown (effects.ts). */
+const KNOCK_SCALE: Partial<Record<SpellSpec['shape'], number>> = { quake: SHAPES.closePower, geyser: SHAPES.geyserPower, imbue: SHAPES.imbuePower };
+/** The weight of one full hit (hit.ts): its Earth runes x its scale; an ice-shard rock's is one shard's. */
+const knockWeight = (spec: SpellSpec): number =>
+  count(spec, 'earth') * (spec.shape === 'missile' && spec.freeze ? SHAPES.iceShardShare : KNOCK_SCALE[spec.shape] ?? 1);
+/** The chance, in %, that a hit of this weight floors a wizard-sized body (knockRef). */
+function knockChance(weight: number): number {
+  if (weight < STATUS.knockMin) return 0;
+  const x = STATUS.knockRate * weight;
+  return Math.round((100 * x) / (1 + x));
 }
 
 /** The queue without its Sigil runes (what a device or a conjured weapon carries). */
@@ -278,7 +290,7 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
         const ic: Cast = sh === 'turret' ? 'force' : 'place', is = compile(inner, ic);
         const sub = spellNumbers(inner, ic, sh === 'turret' ? { ...is, charge: false } : is);
         const k = sh === 'turret' && is.shape === 'missile' ? 0.5 : 1; // a tap: half a charged rock
-        for (const x of sub.metrics) if (x.key !== 'windup') m.push({ ...x, v: x.key.startsWith('dmg:') || x.key === 'heal' ? x.v * k : x.v });
+        for (const x of sub.metrics) if (x.key !== 'windup') m.push({ ...x, v: x.key.startsWith('dmg:') || x.key === 'heal' ? x.v * k : x.key === 'knock' ? knockChance(k * knockWeight(is)) : x.v });
         note = sub.note === 'CHARGED' ? '' : sub.note;
       }
       if (sh === 'turret') {
@@ -429,7 +441,7 @@ export const WEAPONS: Record<string, WeaponInfo> = {
   arcane: { name: 'Arcane wand', strike: 'Shoots a light arcane bolt.', heavy: 'Hold to charge a bolt that pierces.', specialName: 'Siphon', special: 'Hold on someone holding magic to strip it into your runes; on nothing, stand rooted while your runes come back faster.', held: true },
   sigil: { name: 'Plain blade', strike: 'A plain slash: physical only.', heavy: 'Hold, then let go, for a harder, wider blow.', specialName: 'Sweep', special: 'Swings all the way round you.' },
   fire: { name: 'Flame sword', strike: 'A slash that sets the target alight.', heavy: 'Sends a crescent of flame rolling forward, setting alight what it hits.', specialName: 'Sweep', special: 'Swings all the way round you.' },
-  earth: { name: 'Stone maul', strike: 'A slow, heavy blow that knocks back.', heavy: 'Splits the ground down one lane and knocks down everyone in it.', specialName: 'Sweep', special: 'Swings all the way round you.' },
+  earth: { name: 'Stone maul', strike: 'A slow, heavy blow that knocks back.', heavy: 'Splits the ground down one lane, often knocking down whoever is in it.', specialName: 'Sweep', special: 'Swings all the way round you.' },
   ice: { name: 'Ice bow', strike: 'One quick icicle, the quickest shot of any weapon.', heavy: 'Hold to draw a lance, one big icicle that pierces its whole line and grows as you draw.', specialName: 'Splinter shot', special: 'Fires an icicle at the cursor that bursts into flying shards.' },
 };
 

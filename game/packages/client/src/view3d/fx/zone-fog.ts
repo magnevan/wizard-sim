@@ -65,14 +65,14 @@ ${DEPTH}
 ${MARCH}
 in vec3 vWorld; flat in int vI;
 out vec4 fxColor;
-// the mist at p: (density, height share)
-vec2 fog(vec3 p, int i) {
+// the mist at p: (density, height share, its noise)
+vec3 fog(vec3 p, int i) {
   vec4 Z = uZ[i], Z2 = uZ2[i];
   float y = p.y - Z.y, H = topOf(i);
-  if (y < 0.0 || y > H + 0.3) return vec2(0.0);
+  if (y < 0.0 || y > H + 0.3) return vec3(0.0);
   vec2 o = p.xz - Z.xz;
   float rr = length(o) / Z.w;
-  if (rr > 1.35) return vec2(0.0);
+  if (rr > 1.35) return vec3(0.0);
   // rolling in from the middle: its reach grows over ROLL_IN
   float reach = mix(0.35, 1.0, smoothstep(0.0, ${ROLL_IN.toFixed(2)}, Z2.z));
   // drifting, curling noise (slow: a fog, not a flame), and a ragged edge
@@ -100,7 +100,7 @@ vec2 fog(vec3 p, int i) {
 #if STEAM
   d *= smoothstep(0.0, 0.15, dome);   // no stray puffs past the dome, where the box would cut them square
 #endif
-  return vec2(max(d, 0.0), y / H);
+  return vec3(max(d, 0.0), y / H, n);
 }
 void main() {
   vec4 Z = uZ[vI];
@@ -112,20 +112,18 @@ void main() {
   float dt = (tOut - tIn) / ${STEPS}.0;
   float t = tIn + dt * marchJitter();
   vec3 col = vec3(0.0); float acc = 0.0;
-#if STEAM
-  float shade = 0.0; int looks = 0;
-#endif
   for (int s = 0; s < ${STEPS}; s++) {
-    vec2 g = fog(ro + rd * t, vI);
+    vec3 g = fog(ro + rd * t, vI);
     if (g.x > 0.0) {
       float a = (1.0 - exp(-g.x * 4.0 * dt)) * smoothstep(0.0, 0.25, g.x);
       // white and lit where it is thick and high, cyan in its shade and low (covering: light added over the pale stone
       // goes cream)
 #if STEAM
-      // warm white lit, grey in its rolls (the spray's colours): how much steam lies between here and the light, looked up
-      // for the first few samples only, which are what shows of so thick a cloud
-      if (looks < 5) { shade = fog(ro + rd * t + vec3(-0.32, 0.42, -0.2), vI).x; looks++; }
-      vec3 fc = mix(vec3(1.16, 1.1, 1.01), vec3(0.36, 0.37, 0.43), clamp(smoothstep(0.05, 0.85, shade) * 0.85 + 0.25 * (1.0 - smoothstep(0.0, 0.5, g.y)), 0.0, 1.0));
+      // warm white lit, grey in its rolls (the spray's colours): the dome's side toward the light, and the noise's bulges.
+      // (no second fog() toward the light: it would double what the compiler has to inline)
+      vec3 toP = (ro + rd * t - vec3(Z.x, Z.y, Z.z)) / vec3(Z.w, topOf(vI), Z.w);
+      float lit = dot(normalize(toP + 1e-4), vec3(-0.5, 0.72, -0.42)) + (g.z - 0.5) * 2.2;
+      vec3 fc = mix(vec3(0.42, 0.43, 0.49), vec3(1.16, 1.1, 1.01), smoothstep(-0.35, 1.0, lit));
 #else
       vec3 fc = mix(vec3(0.14, 0.42, 0.95), vec3(1.35, 1.5, 1.62), smoothstep(0.15, 0.75, g.x * 1.2 + g.y * 0.35));
 #endif

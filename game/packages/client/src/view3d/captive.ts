@@ -59,7 +59,7 @@ class Hang {
     geo.setIndex(index);
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.castShadow = true;
-    this.mesh.frustumCulled = false; // its bounds change each frame
+    geo.boundingSphere = new THREE.Sphere();
   }
 
   /** From a to b, its middle `sag` below the straight line but never under `floor`. */
@@ -77,6 +77,8 @@ class Hang {
         pos.setXYZ(k, p.x + nx * THICK, p.y + ny * THICK, p.z + nz * THICK);
       }
     }
+    const ball = this.mesh.geometry.boundingSphere!;
+    ball.center.lerpVectors(a, b, 0.5); ball.radius = a.distanceTo(b) / 2 + sag + THICK;
     pos.needsUpdate = nor.needsUpdate = true;
   }
 }
@@ -118,9 +120,9 @@ export class CaptiveView {
     if (!this.group.parent) this.parent.add(this.group);
     if (!this.barrel && (this.barrel = kitModel('barrel'))) {
       this.barrel.scale.multiplyScalar(BARREL);
-      this.barrel.position.copy(ground(...captiveSpot(w.def, 'guard')));
       this.group.add(this.barrel);
     }
+    this.barrel?.position.copy(ground(...captiveSpot(w.def, 'guard')));
     const at = ground(...captiveSpot(w.def, 'goblin'));
     if (data && data !== this.post?.data) this.post = { data, at: postBy(data, at) };
     const post = this.post?.at, back = bone(captiveBody(w, 'goblin'), 'Spine01'), hand = bone(captiveBody(w, 'guard'), 'RightHand');

@@ -33,7 +33,7 @@ import { terrainNear } from './terrain';
 import { TERRAIN_HIT, damageWall, segDist } from './walls';
 import { batterWall } from './wallblow';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { EV, AI, KIND, MAX_SEATS, PU, STATUS_BIT, TEAM, WARD, stackOf, hopSafe, isApart, type World } from './world';
+import { EV, AI, KIND, MAX_SEATS, PU, STATUS_BIT, TEAM, WARD, alive, stackOf, hopSafe, isApart, type World } from './world';
 import { possessed } from './possess';
 import { ORDER } from './director';
 import { aimSpot, hiddenFrom, veilWork } from './veil';
@@ -353,7 +353,7 @@ function slamWave(w: World, i: number): void {
   if (prev > dc + r) return;
   const dmg = a.damage * b.dmgMult[i];
   for (let s = 0; s < b.kind.length; s++) {
-    if (b.team[s] !== TEAM.players || b.kind[s] === KIND.none || b.downed[s]) continue;
+    if (b.team[s] !== TEAM.players || !alive(w, s) || b.downed[s]) continue;
     if (b.slamBy[s] === i && b.slamAt[s] === at) continue;
     const ox2 = b.x[s] - lx, oy2 = b.y[s] - ly, od = len(ox2, oy2);
     if (od - b.r[s] > r || len(b.x[s] - ox, b.y[s] - oy) - b.r[s] > front) continue;

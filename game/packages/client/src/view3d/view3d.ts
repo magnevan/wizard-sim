@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { captiveBody, KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, lineLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, stationOn, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, EV, workAdd } from '@wizard-sim/sim';
+import { captiveBody, isApart, KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, lineLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, stationOn, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, EV, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -538,7 +538,7 @@ export class View3D implements GameView {
     const b = w.bodies, pick = new Pick(ray, groundAt), t = this.camera.target, far = this.camera.span() * 1.2;
     let near = 0;
     for (let i = 0; i < MAX_BODIES; i++) {
-      if (!b.kind[i] || i === but || Math.hypot(sceneX(b.x[i]) - t.x, sceneZ(b.y[i]) - t.z) > far) continue;
+      if (!b.kind[i] || i === but || isApart(w, i) || Math.hypot(sceneX(b.x[i]) - t.x, sceneZ(b.y[i]) - t.z) > far) continue;
       const up = uprightOf(w, i);
       let foot = up ? null : this.bodies.stoodAt(i);
       if (up) {

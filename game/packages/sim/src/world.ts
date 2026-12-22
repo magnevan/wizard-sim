@@ -1030,8 +1030,10 @@ export const isApart = (w: World, i: number): boolean => w.bodies.kind[i] === KI
 /** Is body i a wizard inside a hop's safe window: no blow, bolt or shove can hit them. */
 export const hopSafe = (w: World, i: number): boolean => i < MAX_SEATS && w.seats.hopCd[i] > T(ARMS.hopGap);
 
-/** Is body slot i in use (anything that can be hit: a wizard, a dummy, an enemy)? */
-export const alive = (w: World, i: number): boolean => w.bodies.kind[i] !== KIND.none;
+/** Is body slot i somebody a spell, a floor or an aura can meet: a wizard, a dummy, an enemy, an ally? Whoever is apart isn't; what is in the way counts them too (inWay). */
+export const alive = (w: World, i: number): boolean => w.bodies.kind[i] !== KIND.none && !isApart(w, i);
+/** Is body slot i in use at all: what bodies bump into and a blade meets. */
+export const inWay = (w: World, i: number): boolean => w.bodies.kind[i] !== KIND.none;
 
 /** Does seat i shape its spells: it holds the plain blade conjured with spell shaping unlocked (Mode.shaping)? */
 export const shapes = (w: World, i: number): boolean => w.seats.wand[i] === 1 && w.seats.weapon[i] === EL.sigil && w.seats.weaponUses[i] > 0;

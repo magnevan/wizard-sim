@@ -67,6 +67,8 @@ function nearest(w: World, x: number, y: number): number {
 
 export function tickCaptive(w: World): void {
   const st = w.captive!.state, b = w.bodies, d = nearest(w, ...captiveSpot(w.def, 'goblin'));
+  // a slot that is no longer theirs is let go of before anybody new is laid, or one could take the other's
+  for (const who of WHO) if (captiveBody(w, who) < 0) st[CS[who]] = 0;
   for (const who of WHO) {
     const i = captiveBody(w, who);
     if (i >= 0 && d > CAPTIVE.leave) { b.kind[i] = KIND.none; st[CS[who]] = 0; }

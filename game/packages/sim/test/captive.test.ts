@@ -1,7 +1,8 @@
 // The goblin tied at the main gate and the guard with it (captive.ts): there while someone is near, and nothing changes them.
 import { describe, expect, it } from 'vitest';
-import { ARCH, CAPTIVE, EL, EV, KIND, NO_INPUT, T, captiveBody, captiveOf, captiveSpot, captiveStrain, createWorld, hashWorld, restore, snapshot, spawnEnemy, step, type PlayerInput, type World } from '../src';
+import { ARCH, CAPTIVE, EL, EV, KIND, NO_INPUT, T, captiveBody, captiveOf, captiveSpot, captiveStrain, createWorld, hashWorld, restore, snapshot, alive, spawnAlly, spawnEnemy, step, type PlayerInput, type World } from '../src';
 import { applyHit } from '../src/hit';
+import { floorDisc } from '../src/surfaces';
 import { weaponBlow } from '../src/blows';
 
 const run = (w: World, ticks: number, input: PlayerInput = NO_INPUT) => { for (let i = 0; i < ticks; i++) step(w, [input, NO_INPUT, NO_INPUT, NO_INPUT]); };
@@ -61,6 +62,32 @@ describe('the goblin at the gate', () => {
       expect([b.x[i], b.y[i], b.hp[i]]).toEqual([x, y, b.maxHp[i]]);
       expect([b.burn[i], b.wet[i], b.chill[i], b.frozen[i], b.stun[i], b.down[i]]).toEqual([0, 0, 0, 0, 0, 0]);
     }
+  });
+
+  it('stands in a fire, a puddle or the rain and shows nothing of it', () => {
+    for (const el of [EL.fire, EL.water, EL.ice]) {
+      const w = at(4, 6), b = w.bodies;
+      for (let k = 0; k < 90; k++) { for (const i of both(w)) floorDisc(w, b.x[i], b.y[i], 1, el); step(w, [NO_INPUT]); }
+      for (const i of both(w)) expect([b.hp[i], b.burn[i], b.wet[i], b.chill[i], b.frozen[i]], `floor ${el}`).toEqual([b.maxHp[i], 0, 0, 0, 0]);
+    }
+  });
+
+  it('is in the way of nothing you cast, but nobody walks through it', () => {
+    const w = at(-3, 0), b = w.bodies, g = captiveBody(w, 'goblin');
+    expect(alive(w, g)).toBe(false);
+    const from = b.x[g] - 0.5;
+    b.x[0] = from; b.y[0] = b.y[g];
+    run(w, 5);
+    expect(Math.hypot(b.x[0] - b.x[g], b.y[0] - b.y[g])).toBeGreaterThan(b.r[g] + b.r[0] - 0.05);
+  });
+
+  it('is laid again with its guard after its slot went to somebody else', () => {
+    const w = at(1, 3.5), b = w.bodies, [g, h] = both(w);
+    b.kind[g] = b.kind[h] = KIND.none;
+    expect(spawnAlly(w, ARCH.soldier, b.x[0] - 6, b.y[0], {})).toBe(Math.min(g, h));
+    run(w, 2);
+    expect(count(w)).toBe(2);
+    expect(new Set(both(w)).size).toBe(2);
   });
 
   it('is nothing an enemy goes for', () => {

@@ -293,6 +293,10 @@ export function composeHit(el: ElementName | null, amount: number, rand: Rand = 
   return { name: `hit:${el ?? 'plain'}`, layers, wet: 0 };
 }
 
+/** An archer's arrow landing: in a body, or in the ground or a wall. why: design/2026-12-22-arrows-sound-like-arrows */
+export const composeArrow = (body: boolean, rand: Rand = Math.random): Plan =>
+  body ? one('hit:arrow', pick(['arrow-body-1', 'arrow-body-2'], rand), 0.6) : one('impact:arrow', 'arrow-wall-1', 0.4);
+
 /** A heal's tick on a body: Life's kit, where it has one. */
 export function composeHeal(rand: Rand = Math.random): Plan {
   const k = kitOf('life')?.tick;

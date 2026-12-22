@@ -68,6 +68,9 @@
     { "id": "boom-2", "src": "commons/Explosion-LS100155.ogg", "start": 0.55, "dur": 1.0 },
     { "id": "boom-3", "src": "commons/Explosion_10.ogg", "start": 0.1, "dur": 1.6 },
 
+    { "id": "arrow-body-1", "src": "made/arrow-body-1.mp3" },
+    { "id": "arrow-body-2", "src": "made/arrow-body-2.mp3" },
+    { "id": "arrow-wall-1", "src": "made/arrow-wall-1.mp3" },
     { "id": "lantern-light", "src": "made/lantern-light.mp3" },
     { "id": "sword-draw", "src": "made/sword-draw.mp3" },
     { "id": "sword-hit-1", "src": "made/sword-hit-1.mp3" },

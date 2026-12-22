@@ -66,9 +66,13 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-15 · [The Ice bow's Special is Hail](design/2026-12-15-ice-bow-hail.md)
 - 2026-12-15 · [A weapon blow lands when the weapon connects](design/2026-12-15-weapon-blow-timeline.md)
 
+### Rooms, Survive, death
+
+- 2026-12-22 · [Out of health you sink below zero, and healing brings you back](design/2026-12-22-healed-back-from-below-zero.md)
+
 ### The opening and the battery
 
-- 2026-12-22 · [Placeholder: downed in the battery's fight, you can get up again](design/2026-12-22-downed-in-the-battery.md)
+- 2026-12-22 · [Placeholder: downed in the battery's fight, you can get up again](design/2026-12-22-downed-in-the-battery.md) · *superseded by [Out of health you sink below zero, and healing brings you back](design/2026-12-22-healed-back-from-below-zero.md)*
 - 2026-12-22 · [The battery ends with its glass running back west, until it jams](design/2026-12-22-glass-runs-west.md)
 - 2026-12-22 · [The academy's horn is a bugle, two blasts](design/2026-12-22-horn-bugle.md)
 - 2026-12-22 · [After the yard you mend at the infirmary, lose the battery, and follow the glass west](design/2026-12-22-mend-hold-advance.md)
@@ -144,6 +148,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-22 · [The armillary's silence is read off the drum, and only sound and view change](code/2026-12-22-armillary-silence.md)
 - 2026-12-22 · [Which caption shows is sim state, read off the world](code/2026-12-22-captions-in-state.md)
+- 2026-12-22 · [Cheats travel in the player's input](code/2026-12-22-cheats-in-the-input.md)
 - 2026-12-22 · [Six snags from the cold playtest, and the choices made fixing them](code/2026-12-22-cold-snags.md)
 - 2026-12-22 · [The drill in the one world is a wrapper round the opening's mode, and its pieces are the practice drum's](code/2026-12-22-drill-in-the-one-world.md)
 - 2026-12-22 · [The drum room's orderly is no body, and the Sweep's slack is a mode hook](code/2026-12-22-drum-orderly.md)
@@ -156,6 +161,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [The sergeant's walk for the line is its own machine on her body and state](code/2026-12-22-line-bout.md)
 - 2026-12-22 · [The opening's yard runs the exercise at the line, and the old bout is gone](code/2026-12-22-line-in-the-opening.md)
 - 2026-12-22 · [A spoken line comes from a speaker with a place, heard only near them](code/2026-12-22-lines-come-from-speakers.md)
+- 2026-12-22 · [The fallen keep their depth in the health column, and only the sinking can be healed](code/2026-12-22-negative-health.md)
 - 2026-12-22 · [The orderly's way to the old soldier is worked out from the drum's clock](code/2026-12-22-orderly-goes-to-him.md)
 - 2026-12-22 · [The hurt at the well are ally bodies whose state is kept by name, not by body](code/2026-12-22-patients-in-the-sim.md)
 - 2026-12-22 · [Rally is one module, and its state sits in the mode's own pool](code/2026-12-22-rally-shared.md)

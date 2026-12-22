@@ -14,7 +14,7 @@ import { tickWaves } from './waves';
 import { survivePress, tickSurvive } from './survive';
 import { atan2Turns } from './trig';
 import { BATTERY, batteryPress, driveButtons, driveSpray, driveTarget, driving, hasBattery, siteOf } from './battery';
-import { BATTERY_CHECKPOINTS, BWAVES, batteryReached, batteryStandoff, holdSpot, laneTarget, repairPress, tickBatteryWaves } from './battery-waves';
+import { BATTERY_CHECKPOINTS, BWAVES, batteryReached, batteryStandoff, fightOver, holdSpot, laneTarget, repairPress, tickBatteryWaves } from './battery-waves';
 import { ARCHETYPES, ATTACK } from './archetypes';
 import { courtLeaveTo } from './court';
 import { drumStruck, lateDrum, layDrum, newDrum, tickDrum } from './drum';
@@ -25,7 +25,7 @@ import { ROUTE, grantEverything, grantRoute } from './route';
 import { YARD_CHECKPOINTS, YS, YTAG, atYard, inYard, lateYard, newYard, sparRest, sparStandoff, sparTarget, tickYard, toYardGate, yardMarker, yardReached } from './yard';
 import type { Checkpoint, EnemyRules, Mode, ModeId, Possession, WorldOpts } from './mode';
 import {
-  KIND, MAX_BODIES, MAX_SEATS, N_PU, PHASE_ENC, PU, TEAM, TERRAIN, alive, infused, newRun, spawnBody, unlock, type Battery, type Room, type World,
+  KIND, MAX_BODIES, MAX_SEATS, N_PU, PHASE_ENC, PU, TEAM, TERRAIN, alive, infused, newRally, newRun, spawnBody, unlock, type Battery, type Room, type World,
 } from './world';
 
 const dummies = (w: World, opts: WorldOpts) => {
@@ -88,6 +88,7 @@ const LANES: EnemyRules = {
 const newBattery = (): Battery => ({
   drive: new Int8Array(MAX_SEATS).fill(-1), homeX: new Float64Array(MAX_SEATS), homeY: new Float64Array(MAX_SEATS),
   lane: new Int8Array(MAX_BODIES).fill(-1), flow: new Float64Array([1]), wellT: new Int32Array(3),
+  outT: new Int32Array(1), ...newRally(),
 });
 
 /** The battery: drive a defence from its possession circle, the well that feeds them (battery.ts, battery-waves.ts). */
@@ -100,6 +101,7 @@ const BATTERY_MODE: Mode = {
   setup: (w, opts) => { dummies(w, opts); raiseDefenceLine(w); },
   press: (w, inputs) => { batteryPress(w, inputs); repairPress(w, inputs); },
   director: (w) => tickBatteryWaves(w),
+  sheltered: fightOver,
   // a defence's pool is Fire only; your own is the Life you brought from the infirmary, and once the well has infused
   // you, a little Fire too
   runeMax: (w, i, id) => (w.battery!.drive[i] >= 0 ? (id === EL.fire ? RUNES.max.fire : 0)
@@ -265,7 +267,7 @@ const OPENING_MODE: Mode = {
       }
     }
   },
-  sheltered: (w, i) => !!w.yard && inYard(w, i),
+  sheltered: (w, i) => (!!w.yard && inYard(w, i)) || fightOver(w),
   // a defence's pool is Fire only, filling as fast as the well still gives; your own are the party's
   runeMax: (w, i, id) => (w.battery && w.battery.drive[i] >= 0 ? (id === EL.fire ? RUNES.max.fire : 0) : w.party!.pools[id - 1]),
   regen: (w, i) => (w.battery && i >= 0 && i < MAX_SEATS && w.battery.drive[i] >= 0 ? RUNES.regen * w.battery.flow[0] : undefined),

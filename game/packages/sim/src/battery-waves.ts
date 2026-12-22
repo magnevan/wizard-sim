@@ -24,18 +24,23 @@
  *           rising and lighting again, the defences with it: art/power-down.ts). WELL.relit after the press the flow is
  *           full again and the defences can be possessed again.
  *
+ * Downed on foot, you lie there until a friend rallies you (rally.ts) or the step is won (half health). With everyone
+ * down, BWAVES.restartAfter later the party is up again, healed and refilled where it fell, and the step starts over
+ * (restart). Once the fight is over nobody stays down (fightOver). why: design/2026-12-22-downed-in-the-battery
+ *
  * The step and its timer live in the encounter's state (enc.state: [0] on, [1] step, [2] ticks to the next group,
  * [3] which group of FREE or HANDS); the lanes' portal slots are the encounter's, one per defence (MAX_PORTALS is 4).
  */
 import { ARCH } from './archetypes';
 import { T, WELL } from './config';
-import { EL, N_EL } from './elements';
+import { EL, KEYED_EL, N_EL } from './elements';
 import { len } from './geom';
 import { BATTERY, siteOf, stepAway } from './battery';
 import { BTN, type PlayerInput } from './input';
-import { EV, MAX_PORTALS, MAX_SEATS, TERRAIN, alive, unlock, type World } from './world';
+import { EV, KIND, MAX_PORTALS, MAX_SEATS, TERRAIN, alive, concMax, runeMax, unlock, type World } from './world';
 import { spawnEnemy } from './spawn';
-import { goStep, runScript, type Script } from './encounter';
+import { goStep, inFight, remaining, runScript, type Script } from './encounter';
+import { getUp, tickRally, wizardsUp } from './rally';
 import type { Checkpoint } from './mode';
 import { WALL } from './compile';
 
@@ -75,6 +80,8 @@ export const BWAVES = {
   wallStand: 4, stakeStand: 0.9,
   /** How far apart a group comes out of its gap, across it. */
   spread: 2.4,
+  /** s everyone lies downed before this part of the fight starts over; the health a downed wizard has when a step is won. */
+  restartAfter: 2.5, wonHp: 0.5,
 } as const;
 
 const towersOf = (w: World) => siteOf(w.def).towers;
@@ -268,9 +275,51 @@ function wellClock(w: World): boolean {
   return false;
 }
 
+/** A step is won: whoever is still down gets up, as when a Survive wave is cleared. */
+function raiseDowned(w: World): void {
+  for (let i = 0; i < MAX_SEATS; i++) if (w.bodies.downed[i]) getUp(w, i, BWAVES.wonHp);
+}
+
+/** The fight is won: nobody stays down any more, whatever hurts them. */
+export const fightOver = (w: World): boolean => !!w.battery && w.enc.state[1] >= BSTEP.after;
+
+/**
+ * Everyone is down: the step's enemies go, the party gets up where it fell with full health and pools, and the step
+ * starts over. The defences' steps send their groups down the driven lanes only, and nobody is driving now, so they
+ * go back to just before their group: it comes once someone takes a defence again. The well keeps failing meanwhile.
+ */
+function restart(w: World): void {
+  const b = w.bodies, s = w.seats, st = w.enc.state, fought = remaining(w) > 0;
+  for (let i = MAX_SEATS; i < b.kind.length; i++) if (inFight(w, i)) b.kind[i] = KIND.none;
+  w.enc.left.fill(0);
+  for (let i = 0; i < MAX_SEATS; i++) {
+    if (b.kind[i] !== KIND.wizard) continue;
+    getUp(w, i, 1);
+    for (let id = 1; id <= KEYED_EL; id++) s.runes[i * N_EL + id - 1] = runeMax(w, i, id);
+    s.conc[i] = concMax(w, i);
+    w.events.push({ tick: w.clock[0], kind: 'burst', who: i, x: b.x[i], y: b.y[i], amount: 1.2, look: EL.life });
+  }
+  w.events.push({ tick: w.clock[0], kind: 'cast', who: -1, x: 0, y: 0, ev: EV.wiped, text: 'Again' });
+  if (!fought) return; // between groups already: what's next comes as it would have
+  if (st[1] <= BSTEP.ring) arrivals(w);
+  else if (st[1] <= BSTEP.brute) { st[1]--; st[2] = 0; }
+  else if (st[1] === BSTEP.free) { st[3] = Math.max(-1, st[3] - 1); st[2] = 0; }
+  else if (st[1] === BSTEP.hands) { st[2] = T(WELL.through); st[3] = -1; }
+}
+
+/** Rally, and the restart once everyone has lain down for BWAVES.restartAfter. */
+function tickDowned(w: World): void {
+  const out = w.battery!.outT;
+  tickRally(w);
+  out[0] = w.seats.active.some((a) => a) && !wizardsUp(w) ? out[0] + 1 : 0;
+  if (out[0] < T(BWAVES.restartAfter)) return;
+  out[0] = 0;
+  restart(w);
+}
+
 /**
  * The lesson as a script (encounter.ts), its steps in BSTEP's order (the client's battery-text.ts shows each step's
- * prompt by number). FREE leaves through the well failing (failWell), DRY through the infusion (infuse); AFTER waits
+ * prompt by number). A step won gets the downed up (raiseDowned). FREE leaves through the well failing (failWell), DRY through the infusion (infuse); AFTER waits
  * for the press at the well (repairPress).
  */
 export const LESSON: Script = {
@@ -283,13 +332,13 @@ export const LESSON: Script = {
   steps: [
     { id: 'arrive', until: driven },
     { id: 'ring', enter: breach, hold: nobodyAtADefence },
-    { id: 'spray', groups: [GROUPS[BSTEP.spray]], hold: nobodyAtADefence },
-    { id: 'place', groups: [GROUPS[BSTEP.place]], hold: nobodyAtADefence },
-    { id: 'brute', groups: [GROUPS[BSTEP.brute]], hold: nobodyAtADefence },
-    { id: 'free', groups: FREE, cycle: 'loop', hold: nobodyAtADefence, overlap: BWAVES.overlap, pause: BWAVES.freePause },
+    { id: 'spray', enter: raiseDowned, groups: [GROUPS[BSTEP.spray]], hold: nobodyAtADefence },
+    { id: 'place', enter: raiseDowned, groups: [GROUPS[BSTEP.place]], hold: nobodyAtADefence },
+    { id: 'brute', enter: raiseDowned, groups: [GROUPS[BSTEP.brute]], hold: nobodyAtADefence },
+    { id: 'free', enter: raiseDowned, groups: FREE, cycle: 'loop', hold: nobodyAtADefence, overlap: BWAVES.overlap, pause: BWAVES.freePause },
     { id: 'dry', end: true },
-    { id: 'hands', groups: HANDS, cycle: 'list', overlap: BWAVES.overlap, pause: BWAVES.freePause },
-    { id: 'after', end: true },
+    { id: 'hands', enter: raiseDowned, groups: HANDS, cycle: 'list', overlap: BWAVES.overlap, pause: BWAVES.freePause },
+    { id: 'after', enter: raiseDowned, end: true },
     { id: 'repair', end: true },
   ],
 };
@@ -323,6 +372,7 @@ export function batteryReached(w: World): string {
 }
 
 export function tickBatteryWaves(w: World): void {
+  tickDowned(w);
   runScript(w, LESSON);
 }
 

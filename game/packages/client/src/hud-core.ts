@@ -8,9 +8,9 @@
  * renderer. The 3D view's HUD (view3d/hud3d.ts) blits them onto its 2D overlay.
  */
 import type { Element } from '@wizard-sim/rules';
-import { BSTEP, bindMax, concMax, siteOf, WELL, RUNES, infused, ARCHETYPES, ARMS, GUARD_NAME, KIND, guardSize, MAX_PORTALS, MAX_SEATS, N_ALTARS, N_EL, PERKS, PHASE, PHASE_ENC, PICK_LOG, QUEUE_MAX, RHYTHM, SURVIVE_TIMES, T, elementId, elementName, fullMask, possessed, runeRate, runeMax, specOf, type World } from '@wizard-sim/sim';
+import { BSTEP, bindMax, concMax, siteOf, WELL, RUNES, infused, ARCHETYPES, ARMS, GUARD_NAME, KIND, guardSize, MAX_PORTALS, MAX_SEATS, N_ALTARS, N_EL, PERKS, PHASE, PHASE_ENC, PICK_LOG, QUEUE_MAX, RHYTHM, SURVIVE_TIMES, T, elementId, elementName, fullMask, possessed, runeRate, runeMax, specOf, type World, wizardsUp } from '@wizard-sim/sim';
 import { badge, perkOf } from './art/perks';
-import { HEAL, HURT, lessonPrompt } from './battery-text';
+import { ALL_DOWN, DOWNED, FRIEND_DOWN, HEAL, HURT, lessonPrompt } from './battery-text';
 import { drawKeys, rowWidth, type Token } from './key-caps';
 import * as X from './art/px';
 import { mod } from './art/util';
@@ -189,7 +189,10 @@ export class HudCore {
     const b = w.bodies, low = b.hp[this.seat] < HURT * b.maxHp[this.seat];
     const healing = !driving && low && runeMax(w, this.seat, elementId('life')) > 0 ? HEAL : undefined;
     const lotus = siteOf(w.def).lotus;
-    const p = healing ?? lessonPrompt(step, driving, lotus);
+    let friendDown = false;
+    for (let s = 0; s < MAX_SEATS; s++) if (s !== this.seat && b.downed[s]) friendDown = true;
+    const down = b.downed[this.seat] ? (wizardsUp(w) ? DOWNED : ALL_DOWN) : friendDown && !driving ? FRIEND_DOWN : undefined;
+    const p = down ?? healing ?? lessonPrompt(step, driving, lotus);
     const repaired = lotus && step === BSTEP.repair && w.battery!.wellT[2] > T(WELL.relit + 7);
     this.drawPrompt(w.enc.state[0] !== 0 && !repaired ? p : undefined, t);
   }

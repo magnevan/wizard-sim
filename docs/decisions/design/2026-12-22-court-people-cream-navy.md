@@ -11,4 +11,4 @@ topic: Visuals and deaths
 
 **Rejected.** Set B, plum.
 
-**Record.** Picked on a card in the opening's thread. The sheet is a project file, not in the repo.
+**Record.** Picked on a card while building [the opening](../../threads/opening.md). The sheet is a project file, not in the repo.

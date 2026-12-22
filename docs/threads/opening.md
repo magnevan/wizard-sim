@@ -1,6 +1,6 @@
 # The campaign opening (the morning everything breaks)
 
-Status: active; the first stage (court, guards' yard) is playable in `#opening`; the flow from there to the ward line is proposed and waits on the user's three picks · Last touched: 2026-12-22
+Status: active; the first stage (court, guards' yard) is playable in `#opening`; the flow from there to the ward line is agreed and being built, with the ward line's fight as a grey test first · Last touched: 2026-12-22
 Where each stop stands: the board at the top of the [Opening Segment](https://claude.ai/artifact/22rU6WpjmMRHrToc5YbiPi) page. The working rules: [staying on track](../campaign/README.md#staying-on-track).
 Record: [brief and route](../campaign/01-opening/brief.md) · [element order](../explorations/2026-11-16-element-order.md) · [encounters](../explorations/2026-11-16-opening-encounters.md) · [battery playtest todo](../explorations/2026-11-10-battery-playtest-todo.md) · [Opening Segment review](https://claude.ai/artifact/22rU6WpjmMRHrToc5YbiPi) (beats 1 to 7, source `tools/segments/01-opening/`) · [The Morning Everything Breaks](https://claude.ai/artifact/9DwUCZHa8ibckf2vWiFews) (the route, source `tools/element-order/`) · [canon](../campaign/canon.md) · [stylised 3D](../explorations/2026-11-23-stylised-3d.md) · [flexible building](../explorations/2026-11-23-flexible-building.md)
 

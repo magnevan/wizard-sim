@@ -21,6 +21,7 @@
 import * as THREE from 'three';
 import { GROUND_U } from './kit-ground';
 import { MOOD_U } from './mood';
+import { cullOnceDrawn } from './seen-once';
 import LIB from './kit-water-lib.glsl?raw';
 
 export type Ring = number[][];
@@ -117,14 +118,23 @@ export const WATER_LOOK = {
   swash: 0.45,                               // u: how far the water laps up a sandy shore past its outline
 };
 
+/** The long waves' heights, metres: the ones that move the surface (NOISE's wWaves). */
+const LONG = [0.045, 0.03, 0.012];
+/** How far (u) the waves can lift or drop the surface from where the grid has it: a tile's bounds allow for it. */
+export const SWELL = (LONG[0] + LONG[1] + LONG[2]) * U_PER_M;
+/** A tile's side in grid cells: a few tiles fill the view, and the sea is a few dozen scene nodes. why: code/2026-12-22-water-in-tiles */
+const TILE = 32;
+/** The shader drops the water this far (u) outside its outline, or sooner (the lap over sand reaches out WATER_LOOK.swash). */
+const PAST_SHORE = -0.6;
+
 // the shader's own pieces, on top of the skill's library (kit-water-lib.glsl): the wave set, and Voronoi borders with wandering points
 const NOISE = /* glsl */ `
   // the wave sum (metres): vec4(height, dh/dx, dh/dz, Laplacian); fine > 0.5 adds the short ripples (normals only)
   vec4 wWaves(vec2 xm, float t, vec2 wind, float foot, float fine) {
     mat2 r1 = mat2(0.877, 0.479, -0.479, 0.877), r2 = mat2(0.825, -0.565, 0.565, 0.825), r3 = mat2(0.454, 0.891, -0.891, 0.454);
-    vec4 s = waterWaveD(xm, t, wind, 7.0, 0.045, 3.0, foot);
-    s += waterWaveD(xm, t, r1 * wind, 4.3, 0.03, 3.0, foot);
-    s += waterWaveD(xm, t, r2 * wind, 2.1, 0.012, 3.0, foot);
+    vec4 s = waterWaveD(xm, t, wind, 7.0, ${LONG[0]}, 3.0, foot);
+    s += waterWaveD(xm, t, r1 * wind, 4.3, ${LONG[1]}, 3.0, foot);
+    s += waterWaveD(xm, t, r2 * wind, 2.1, ${LONG[2]}, 3.0, foot);
     if (fine > 0.5) {
       s += waterWaveD(xm, t, r3 * wind, 1.2, 0.006, 3.0, foot);
       s += waterWaveD(xm, t, r2 * r2 * wind, 0.7, 0.003, 3.0, foot);
@@ -153,8 +163,55 @@ const NOISE = /* glsl */ `
 export const WATER_GLSL = `${LIB}
 ${NOISE}`;
 
-/** A body of water: a grid over its box (for the swell), cut to its outline in the shader. `toward`: the way it must flow (water above a fall runs to the lip), whatever its shape. */
-export function waterMesh(rings: Ring[], y: number, size: [number, number], time: { value: number }, tile = 8, open?: (ax: number, ay: number, bx: number, by: number) => boolean, toward?: [number, number], lip?: (ax: number, ay: number, bx: number, by: number) => boolean, baked?: { data: Uint8Array; W: number; H: number }): THREE.Mesh {
+/**
+ * A water grid's triangles in tiles of TILE x TILE cells, each a geometry of its own over the grid's shared points, so
+ * the view draws only the tiles it sees. Triangles wholly past the shore, which the shader would drop, are left out.
+ * `far(k)`: the distance (u) to the shore at the grid's point k, as the vertex shader reads it.
+ */
+export function waterTiles(grid: THREE.PlaneGeometry, far: (k: number) => number): THREE.BufferGeometry[] {
+  const { widthSegments: nx, heightSegments: ny } = grid.parameters, pos = grid.attributes.position, all = grid.index!;
+  const wet = Uint8Array.from({ length: pos.count }, (_, k) => (far(k) > PAST_SHORE ? 1 : 0));
+  const out: THREE.BufferGeometry[] = [], box = new THREE.Box3(), v = new THREE.Vector3();
+  for (let j0 = 0; j0 < ny; j0 += TILE) for (let i0 = 0; i0 < nx; i0 += TILE) {
+    const index: number[] = [];
+    box.makeEmpty();
+    for (let j = j0; j < Math.min(ny, j0 + TILE); j++) for (let i = i0; i < Math.min(nx, i0 + TILE); i++) for (let t = 0; t < 6; t += 3) {
+      const at = (j * nx + i) * 6 + t, tri = [all.getX(at), all.getX(at + 1), all.getX(at + 2)];
+      if (!tri.some((k) => wet[k])) continue;
+      for (const k of tri) { index.push(k); box.expandByPoint(v.fromBufferAttribute(pos, k)); }
+    }
+    if (!index.length) continue;
+    const g = new THREE.BufferGeometry();
+    for (const n of Object.keys(grid.attributes)) g.setAttribute(n, grid.attributes[n]);
+    g.setIndex(index);
+    // set here, as three would measure the whole grid's points and leave out the waves. The box is what the view is tested
+    // against (WaterTile); three sorts see-through things by their sphere's centre, so every tile has the whole grid's
+    g.boundingBox = box.clone(); g.boundingBox.min.y -= SWELL; g.boundingBox.max.y += SWELL;
+    const b = g.boundingBox, far0 = v.set(Math.max(-b.min.x, b.max.x), Math.max(-b.min.y, b.max.y), Math.max(-b.min.z, b.max.z)).length();
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), far0);
+    out.push(g);
+  }
+  return out;
+}
+
+const tileBox = new THREE.Box3();
+/** A tile of water: culled by its own box, as its sphere is the whole body's (waterTiles). */
+class WaterTile extends THREE.Mesh {
+  override intersectsFrustum(frustum: THREE.Frustum): boolean {
+    return frustum.intersectsBox(tileBox.copy(this.geometry.boundingBox!).applyMatrix4(this.matrixWorld));
+  }
+}
+
+/** A shore field read at a point (0..1 over its box) as the GPU does, linear filtered: the distance to the shore, u. */
+export function shoreAt(f: { data: Uint8Array; W: number; H: number }, u: number, v: number): number {
+  const x = u * f.W - 0.5, y = v * f.H - 0.5, i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j;
+  const px = (p: number, q: number) => f.data[(Math.max(0, Math.min(f.H - 1, q)) * f.W + Math.max(0, Math.min(f.W - 1, p))) * 2] / 255;
+  const s = (px(i, j) * (1 - a) + px(i + 1, j) * a) * (1 - b) + (px(i, j + 1) * (1 - a) + px(i + 1, j + 1) * a) * b;
+  return (s - 0.5) * 2 * MAX_D;
+}
+
+/** A body of water: a grid over its box (for the swell), in tiles (waterTiles), cut to its outline in the shader. `toward`: the way it must flow (water above a fall runs to the lip), whatever its shape. */
+export function waterMesh(rings: Ring[], y: number, size: [number, number], time: { value: number }, tile = 8, open?: (ax: number, ay: number, bx: number, by: number) => boolean, toward?: [number, number], lip?: (ax: number, ay: number, bx: number, by: number) => boolean, baked?: { data: Uint8Array; W: number; H: number }): THREE.Group {
   const xs = rings.flat().map((p) => p[0]), ys = rings.flat().map((p) => p[1]);
   const box = { x0: Math.min(...xs) - 0.5, y0: Math.min(...ys) - 0.5, x1: Math.max(...xs) + 0.5, y1: Math.max(...ys) + 0.5 };
   const bw = box.x1 - box.x0, bh = box.y1 - box.y0;
@@ -308,8 +365,10 @@ vec2 wWind() { return wStream > 0.5 ? wDir : vec2(0.82, 0.57); }`;
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n        totalEmissiveRadiance += wSheen * diffuseColor.a;');
   };
   mat.customProgramCacheKey = () => 'water-toon-6';
-  const m = new THREE.Mesh(geo, mat);
-  m.position.set(box.x0 + bw / 2, y, box.y0 + bh / 2);
-  m.receiveShadow = true;
-  return m;
+  const pos = geo.attributes.position, sw = (f.W - 1) * 0.5, sh = (f.H - 1) * 0.5;
+  const tiles = waterTiles(geo, (k) => shoreAt(f, (pos.getX(k) + bw / 2) / sw, (pos.getZ(k) + bh / 2) / sh));
+  const body = new THREE.Group();
+  body.position.set(box.x0 + bw / 2, y, box.y0 + bh / 2);
+  for (const g of tiles) { const m = new WaterTile(g, mat); m.receiveShadow = true; cullOnceDrawn(m); body.add(m); }
+  return body;
 }

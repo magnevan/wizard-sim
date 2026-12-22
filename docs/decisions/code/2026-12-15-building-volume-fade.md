@@ -15,4 +15,4 @@ topic: 3D view
 
 **Consequences.** A building's volumes past 32 don't fade on their own: the circle cuts them. Working out a building's volumes takes some 50 ms for a 56k-corner building, at load. Merged buildings carry one more float per vertex. A volume much bigger than a range (a long hall) ghosts all along; split it in building mode if that reads badly.
 
-**Record.** [the ranges as kit buildings](2026-12-15-opening-ranges-as-kit-buildings.md) · [building kit](../../threads/building-kit.md)
+**Record.** What a faded volume leaves at its foot is now [short walls round a dim floor](../design/2026-12-21-faded-building-walls.md) (`low`; `soft` is gone) · [the ranges as kit buildings](2026-12-15-opening-ranges-as-kit-buildings.md) · [building kit](../../threads/building-kit.md)

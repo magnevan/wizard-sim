@@ -47,8 +47,7 @@ const LIST = [
   { key: 'horn', by: 'sergeant', text: 'Two on the horn, and I come.', seconds: 2.5 },
   { key: 'benchThanks', by: 'benchSoldier', text: "That's better than any view. Thank you.", seconds: 3 },
   { key: 'pairThanks', by: 'pairSoldier', text: 'Oh, thank you. We can walk from here.', seconds: 3 },
-  // sounds told in words, for as long as they have none of their own (the audio's hooks are EV.horn and EV.glassJam)
-  { key: 'hornTwice', who: 'From the wall', place: 'battery', text: 'The horn. Twice.', seconds: 2.5 },
+  // sounds told in words, for as long as they have none of their own (the audio's hook is EV.glassJam)
   { key: 'crunch', who: 'Far to the west', place: 'battery', text: 'A long, splintering crunch. The glass has stopped.', seconds: 3.5 },
   { key: 'thatWasTwo', by: 'gateSergeant', text: "That was two. The gate's ours. The well's yours.", seconds: 3.5 },
   { key: 'gotIn', by: 'youngGuard', text: 'Goblins got in! The sergeant needs hands at the main gate.', seconds: 3.5 },

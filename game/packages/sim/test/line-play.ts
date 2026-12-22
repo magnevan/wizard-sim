@@ -1,10 +1,17 @@
 // Scripted players for the sergeant playing the goblin (line-bout.ts), each answering with real keys what a player sees.
 import {
-  BOUT, BOUT_PHASE, BS, BTN, DRUM_PHASE, NO_INPUT, T, captionNow, drumAt, lineAt, lineShow, step,
+  BOUT, BOUT_PHASE, BOUT_SEAT, BS, BTN, DRUM_PHASE, NO_INPUT, T, captionNow, drumAt, lineAt, lineShow, step,
   type PlayerInput, type World,
 } from '../src';
-import { bp, gap, her } from './bout-play';
 import { aimAt, conjure, drum, inputs, phase } from './drum-play';
+
+export const her = (w: World): [number, number] => { const i = w.bout!.state[BS.her]; return [w.bodies.x[i], w.bodies.y[i]]; };
+export const bp = (w: World): number => w.bout!.state[BS.phase];
+export const gap = (w: World, i: number): number => Math.hypot(w.bodies.x[i] - her(w)[0], w.bodies.y[i] - her(w)[1]);
+export const done = (w: World, i: number): boolean => !!(w.bout!.seat[i] & BOUT_SEAT.done);
+/** s of the yard's clock in BS slot `k`. */
+export const clock = (w: World, k: number): number => w.bout!.state[k] / 60;
+export const loose = (w: World): boolean => phase(w) !== DRUM_PHASE.calm;
 
 export type Way =
   /** In front of the line: hops the fall, Heavies the opening. */
@@ -62,11 +69,14 @@ export class LineBot {
   }
 }
 
+/** Bots for a line of wizards standing side by side, each in their own way. */
+export const lineBots = (ways: Way[]): LineBot[] => ways.map((way, i) => new LineBot(i, way, (i - (ways.length - 1) / 2) * 1.3));
+
 /** The practice room with a lit blade for each seat, standing at the foot of the steps. */
 export function lineRoom(ways: Way[]): { w: World; bots: LineBot[] } {
   const w = drum(ways.length);
   conjure(w, ways.map((_, i) => i));
-  return { w, bots: ways.map((way, i) => new LineBot(i, way, (i - (ways.length - 1) / 2) * 1.3)) };
+  return { w, bots: lineBots(ways) };
 }
 
 /** Plays `bots` until `until` says so or `seconds` have gone: true if it did. */

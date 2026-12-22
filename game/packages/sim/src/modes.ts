@@ -153,7 +153,7 @@ const YARD_MODE: Mode = {
 /**
  * The practice drum (drum.ts) and the sergeant playing the goblin (line-bout.ts): the opening's rules (Sigil's weapon
  * casts only) on the practice ground, played through the show, her walks for the line, wild and stopped, then over again.
- * The opening has bout.ts's instead (withDrill). why: code/2026-12-22-line-bout
+ * The opening has the same in its guards' yard (withDrill). why: code/2026-12-22-line-bout
  */
 const DRUM_MODE: Mode = {
   id: 'drum',

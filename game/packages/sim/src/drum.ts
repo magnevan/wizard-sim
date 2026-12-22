@@ -227,7 +227,7 @@ export function drumSlack(w: World, t: number, o: Blow): number {
 
 /**
  * It breaks loose: every plain blade goes out, its Binding free again at once, and the arms stop dead. The sergeant's
- * bout calls it (bout.ts).
+ * exercise calls it (line-bout.ts).
  */
 export function breakLoose(w: World): void {
   const d = w.drum!, st = d.state, s = w.seats, party = drumParty(w), [cx, cy] = drumAt(w);

@@ -72,7 +72,7 @@ describe('the hurt on the road up', () => {
     b.x[1] = at.x + WAYSIDE[0].at[0] + 4; b.y[1] = at.y + WAYSIDE[0].at[1];
     expect([hears(w, 0, 'benchThanks'), hears(w, 1, 'benchThanks')]).toEqual([false, true]);
     expect([hears(w, 0, 'pairThanks'), hears(w, 1, 'pairThanks')]).toEqual([true, false]);
-    expect([hears(w, 0, 'feeds'), hears(w, 0, 'haveThis'), hears(w, 0, 'greet')]).toEqual([false, false, false]);
+    expect([hears(w, 0, 'feeds'), hears(w, 0, 'haveThis'), hears(w, 0, 'gateLine')]).toEqual([false, false, false]);
     b.x[0] = at.x - 3; b.y[0] = at.y + 6;
     expect(hears(w, 0, 'feeds')).toBe(true);
   });

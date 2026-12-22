@@ -17,7 +17,7 @@
  */
 import { TEAMS } from './art/px';
 import {
-  CASTING, DT, EL, KEYED_EL, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, RUNES, elementName, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, roomLoaded, devRefillRunes, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
+  DT, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, roomLoaded, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
   type Mode, type PartyState, type PlayerInput, type Room, type World,
 } from '@wizard-sim/sim';
 import { PadSeats } from './gamepad';
@@ -25,10 +25,14 @@ import { SaveWatch } from './saves';
 import { KeyboardMouse } from './input';
 import { MapPanel } from './map-panel';
 import { InspectSlot, PinsSlot, ProfileSlot, ReportSlot, StatsSlot, ToolsSlot, TuneSlot } from './lazy-panels';
+import { fillRunes, withAllRunes } from './rune-grant';
+import { MatchLog, plainInput } from './match-log';
 import { loadSaved } from './tune-io';
 import { broadcastBus, roomBus } from './net/bus';
 import { webrtcBus } from './net/webrtc';
 import { NetPlay } from './net/netplay';
+import { party } from './net/lobby';
+import { WaitPanel } from './wait-panel';
 import { EscMenu, type Setting } from './menu';
 import { missingText, type AudioEngine } from './audio/engine';
 import { GameAudio, loadVolumes, volumeSettings } from './audio/game-audio';
@@ -137,17 +141,14 @@ async function boot(): Promise<void> {
   loadSaved();
   const world = createWorld(7, players, { room, checkpoint: opt('at') ?? undefined });
   /**
-   * ?runes=1: the usual pools (config RUNES.max) in any room, the court's no-runes rule lifted, put back each time the
-   * world's mode is replaced (a room switch). Client-side: without it the sim is untouched; online, every peer needs it.
+   * ?runes=1 (rune-grant.ts), put back each time the world's mode is replaced (a room switch).
    */
   let runesMode: Mode | null = null;
   let benchRunes = false;
   const grantRunes = () => {
     if (!(optOn('runes') || benchRunes) || world.mode === runesMode) return;
-    runesMode = { ...world.mode, runeMax: (_w, _i, id) => (id > KEYED_EL ? 0 : id === EL.shield ? CASTING.concMax / CASTING.concPerRune : id === EL.sigil ? CASTING.bindings : RUNES.max[elementName(id)]) };
-    world.mode = runesMode;
-    if (world.party) world.party.sigilFull[0] = 1; // and a campaign area's limited Sigil
-    for (let s = 0; s < MAX_SEATS; s++) if (world.seats.active[s]) devRefillRunes(world, s);
+    world.mode = runesMode = withAllRunes(world.mode);
+    fillRunes(world);
   };
   grantRunes();
   /** A cast shot's next tick (its casts' inputs), for window.__advance. */
@@ -157,6 +158,15 @@ async function boot(): Promise<void> {
   const pads = new PadSeats();
   const keyboard = new KeyboardMouse(view.canvas, view.camera);
   let recorder = new ReplayRecorder(7, MAX_SEATS);
+  /** What a report sends of the match (match-log.ts). */
+  const log = headless ? null : new MatchLog(world, () => ({
+    room: world.def.id, party: partyOf(world), players, runes: optOn('runes') || benchRunes,
+  }));
+  if (log) {
+    addEventListener('error', (e) => log.error(e.error ?? e.message));
+    addEventListener('unhandledrejection', (e) => log.error(e.reason));
+    document.addEventListener('visibilitychange', () => log.visible(document.visibilityState !== 'hidden'));
+  }
   const tune = new TuneSlot(optOn('tune'));
   const tools = new ToolsSlot(world, view.camera, view.canvas, optOn('tools'));
   tools.addSection('Weather', weatherControls);   // wind and cloud knobs (world/weather.ts), to see they're there
@@ -208,21 +218,33 @@ async function boot(): Promise<void> {
   };
 
   let net: NetPlay | null = null;
+  let waitPanel: WaitPanel | null = null;
+  /** Frames drawn with nothing loading since the match was made: the view starts on a new room a frame after the world has it. */
+  let settled = 0;
   let menu: EscMenu | null = null;
   if (!headless) {
-    const bus = opt('net') === 'bc' ? broadcastBus() : (await roomBus()) ?? webrtcBus();
+    const bus = party.room ? party.room.bus : opt('net') === 'bc' ? broadcastBus() : (await roomBus()) ?? webrtcBus();
     if (bus) net = new NetPlay(bus, world, room, () => {
-      acc = 0;
+      acc = 0; settled = 0;
       menu?.hide();
       scenario = scenarioOfRoom(net!.roomName);
       saves.reset();
       const s = net!.session!;
       view.setLocalSeat(net!.seat);
+      grantRunes(); // before the log's first snapshot (and rollback's)
+      const { match, seat, tunes, ...at } = net!.began;
+      log?.beginOnline({ ...at, runes: optOn('runes') }, { match, seat, tunes });
+      s.onConfirm = (t, inputs, after) => log?.confirmed(t, inputs, after);
       s.hooks = {
-        before: (w) => { grantRunes(); net!.beforeTick(w.clock[0]); view.beforeStep(w); }, after: (w) => { if (!s.replaying) { view.afterStep(w); help?.afterStep(w); stats.afterStep(); tools.afterStep(); saves.update(w.mode.reached?.(w), partyOf(w)); checkLeave(); } else view.replayStep(w); },
+        before: (w) => { grantRunes(); net!.beforeTick(w.clock[0]); view.beforeStep(w); }, after: (w) => { if (!s.replaying) { log?.shown(); view.afterStep(w); help?.afterStep(w); stats.afterStep(); tools.afterStep(); saves.update(w.mode.reached?.(w), partyOf(w)); checkLeave(); } else view.replayStep(w); },
         preRewind: (w) => view.notePreRewind(w), postRewind: (w) => view.notePostRewind(w, net!.seat),
       };
     });
+    if (net && party.room) {
+      net.setRoom(room, party.room.pick.at);
+      net.onLeft = () => location.assign(location.pathname);
+      waitPanel = new WaitPanel(net);
+    }
     if (net) {
       tools.addSection('Network test', (body) => net!.attachDebug(body, view));
       const n = net;
@@ -284,40 +306,43 @@ async function boot(): Promise<void> {
       return;
     }
     const s = scenarioForKey(e.code);
-    if (s && !e.repeat && net?.state !== 'playing') switchScenario(s);
+    if (s && !e.repeat && net?.state !== 'playing' && !net?.waiting) switchScenario(s);
   });
 
   const settings: Setting[] = [...volumeSettings(audio, setOpt), ...displaySettings(view, display, (on) => { fps.shown = on; })];
   const report = headless ? null : new ReportSlot({
-    where: () => ({ name: `${scenario.name} (3D)`, id: scenario.id }),
-    checkpoint: () => world.mode.reached?.(world),
-    rows: () => stats.info().rows,
-    // the 3D canvas only (no panels): rendered and read in one task, so the drawing buffer is still there
-    shot: async () => { view.render(); return new Promise<Blob | null>((ok) => view.canvas.toBlob(ok, 'image/png')); },
+    about: () => ({
+      where: { name: scenario.name, id: scenario.id }, checkpoint: world.mode.reached?.(world), rows: stats.info().rows,
+      machine: [...aboutLoad().slice(1), `Window: ${innerWidth} x ${innerHeight} at ${devicePixelRatio}, drawn at ${view.canvas.width} x ${view.canvas.height}`],
+      load: stats.info().load?.(),
+    }),
+    log: () => log!.file(),
+    shot: () => shotCanvas(),
     onToggle: () => { keyboard.release(); pads.resync(); },
-  });
+  }, import.meta.env.DEV ? ['F8'] : ['F8', 'F9']);
+  /** The 3D view, no panels, at most 1280 px wide: rendered and read in one task, so the drawing buffer is still there. */
+  const shotCanvas = (): HTMLCanvasElement => {
+    view.render();
+    const src = view.canvas, k = Math.min(1, 1280 / src.width), c = document.createElement('canvas');
+    c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
+    c.getContext('2d')?.drawImage(src, 0, 0, c.width, c.height);
+    return c;
+  };
   /** The middle of the local party's wizards (sim u). */
   const partyMid = (): [number, number] => {
     let x = 0, y = 0, n = 0;
     for (let s = 0; s < MAX_SEATS; s++) if (world.seats.active[s] && world.bodies.kind[s] === KIND.wizard) { x += world.bodies.x[s]; y += world.bodies.y[s]; n++; }
     return n ? [x / n, y / n] : [0, 0];
   };
-  // F9: review pins where you stand (pins.ts); registered before the menu, so its boxes keep Esc
-  const pins = headless ? null : new PinsSlot({
+  // F9 on the dev server, which keeps them: review pins where you stand (pins.ts); before the menu, so its boxes keep Esc
+  const pins = headless || !import.meta.env.DEV ? null : new PinsSlot({
     room: () => ({ id: world.def.id, w: world.def.w, h: world.def.h }),
     party: () => partyMid(),
     toScreen: (x, y) => view.camera.worldToScreen(x, y),
-    // the 3D canvas only, at most 1280 px wide, as a JPEG: rendered and read in one task, as the report's
-    shot: async () => {
-      view.render();
-      const src = view.canvas, k = Math.min(1, 1280 / src.width), c = document.createElement('canvas');
-      c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
-      c.getContext('2d')?.drawImage(src, 0, 0, c.width, c.height);
-      return c.toDataURL('image/jpeg', 0.82);
-    },
+    shot: async () => shotCanvas().toDataURL('image/jpeg', 0.82),
     go: (x, y) => switchScenario(scenario, hereCheckpoint(x, y)),
   }, () => { keyboard.release(); pads.resync(); });
-  const onlinePlay = (): boolean => net?.state === 'playing';
+  const onlinePlay = (): boolean => net?.state === 'playing' || !!net?.waiting;
   // M: the map (map-panel.ts); caught before the game and the menu, so Esc closes it first
   const mapView = headless ? null : new MapPanel({
     room: () => ({ id: world.def.id, w: world.def.w, h: world.def.h }),
@@ -373,13 +398,16 @@ async function boot(): Promise<void> {
 
   const runStep = () => {
     prof.begin('input');
-    const inputs = inputsFor();
+    const inputs = inputsFor().map(plainInput); // what a replay of the log will run
     recorder.record(inputs);
     grantRunes();
     prof.end();
     if (benchRec) { prof.begin('recording'); benchRec.beforeStep(world, inputs); prof.end(); }
     view.beforeStep(world);
+    log?.beforeStep(inputs, tools.edited);
     prof.begin('step'); step(world, inputs); prof.end();
+    log?.afterStep(tools.edited);
+    log?.shown();
     if (benchRec) { prof.begin('recording'); benchRec.afterStep(world); prof.end(); }
     prof.begin('view'); view.afterStep(world); prof.end();
     prof.begin('panels');
@@ -402,7 +430,7 @@ async function boot(): Promise<void> {
   const netSteps = (now: number) => {
     net!.pump(now);
     const s = net!.session;
-    if (!s) return;
+    if (!s || net!.waiting) { acc = 0; return; }
     const tick = () => {
       while (s.nextScheduled <= world.clock[0] + s.delay) s.pushLocal(keyboard.sample(world, net!.seat));
       return s.advance(1) > 0;
@@ -422,10 +450,13 @@ async function boot(): Promise<void> {
   let lastFrame = performance.now();
   /** A bench steps and draws the world itself (__bench.run): the game's own loop stands by. */
   let benching = false;
+  /** Which asked-for frame is the live one: the pump below can draw one in a hidden tab, and the frame asked for before it must not run too. */
+  let asked = 0;
+  const nextFrame = () => { const n = ++asked; schedule(() => { if (n === asked) frame(); }); };
   const frame = () => {
     const now = performance.now();
     lastFrame = now;
-    if (benching) { last = now; schedule(frame); return; }
+    if (benching) { last = now; nextFrame(); return; }
     prof.frameStart(now, world.clock[0]);
     prof.begin('menu'); menu!.frame(now); prof.end();
     const busy = view.busy;
@@ -433,6 +464,7 @@ async function boot(): Promise<void> {
     prof.begin('sim');
     if (headless) { /* a shot: everyone stands still */ }
     else if (net?.state === 'playing') netSteps(now);
+    else if (net?.waiting) { /* in from the lobby: the match hasn't begun */ }
     else if (busy) { /* the room is still loading: offline, the world waits for it (online it can't) */ }
     else if (report?.open || menu!.pausing || (mapView?.open && !onlinePlay())) { /* the world stands still */ }
     else if (tools.paused) for (let n = tools.takeSteps(); n > 0; n--) runStep();
@@ -442,7 +474,10 @@ async function boot(): Promise<void> {
     }
     prof.end();
     last = now;
+    if (net) { settled = busy ? 0 : settled + 1; if (settled > 3) net.ready(); }
+    log?.frame(now, net?.state === 'playing' ? net.sample() : null);
     prof.begin('panels');
+    waitPanel?.frame();
     stats.frame(now);
     inspect.frame();
     prof.end();
@@ -470,10 +505,11 @@ async function boot(): Promise<void> {
       // a shot draws a few frames (the fading settles), then stops, so a slow software renderer leaves the page free to be read
       if (headless && ++frames >= SHOT_FRAMES) { (window as unknown as { __ready: boolean }).__ready = true; return; }
     } catch (err) {
+      log?.error(err);
       hud.style.display = '';
       hud.textContent = `draw error at tick ${world.clock[0]}: ${(err as Error).stack ?? err}`;
     }
-    schedule(frame);
+    nextFrame();
   };
   const chunks = (str: string): [string, string][] => str.split(/\s{2,}/).filter(Boolean).map((x) => {
     const k = x.indexOf(' ');
@@ -491,9 +527,12 @@ async function boot(): Promise<void> {
   // headless shots run on timers (no animation frames in a hidden headless page)
   const schedule = headless || optOn('timerloop') ? (f: () => void) => setTimeout(f, 1000 / 60) : (f: () => void) => requestAnimationFrame(f);
   if (loading) { loadTiming.enter('shaders', 'handing them to the graphics driver'); await painted(); }
-  schedule(frame);
+  if (net && party.room) net.enterFrom(party.room); // may start the match at once: everything it touches is up by now
+  nextFrame();
   const pump = () => {
     const now = performance.now();
+    // a friend who looks at another tab meanwhile still gets loaded: a hidden tab has no frames, and everyone waits for this one
+    if (document.hidden && net?.waiting && now - lastFrame > 200) { asked++; frame(); return; }
     if (now - lastFrame < 120 || net?.state !== 'playing') return;
     netSteps(now);
     last = now;
@@ -540,7 +579,7 @@ async function boot(): Promise<void> {
     },
   };
   (window as unknown as { wizardSim: unknown }).wizardSim = {
-    world, loads: loadTiming.loads, get recorder() { return recorder; }, tune, tools, stats, view, menu, audio, get net() { return net; }, perf, switchScenario, startWave: (n: number) => devStartWave(world, n, 1),
+    world, loads: loadTiming.loads, log, get recorder() { return recorder; }, tune, tools, stats, view, menu, audio, get net() { return net; }, perf, switchScenario, startWave: (n: number) => devStartWave(world, n, 1),
     // scripts/frame-cost.mjs --cost measures as the F7 panel's Measure cost does
     costMeasure: { meanPm, onInRun, RUNS, RUN_FRAMES, SKIP },
     // scripts/frame-cost.mjs reports each painted texture's download and video memory (world/tex-ktx2.ts)

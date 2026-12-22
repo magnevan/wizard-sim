@@ -1,5 +1,5 @@
 // The yard's prompts in the sergeant's exercise (drum-text.ts): the hop and the Heavy, each away once it has worked,
-// and the hop's keys only while a press beats the blow.
+// and the hop's keys lit only while a press beats the blow.
 import { describe, expect, it } from 'vitest';
 import { BOUT, BOUT_PHASE, BOUT_SEAT, BS, BTN, EL, NO_INPUT, T, breakLoose, createWorld, inFront, restore, snapshot, step, type World } from '@wizard-sim/sim';
 import { drumPrompt } from '../src/drum-text';
@@ -14,10 +14,13 @@ describe('the answers to her blows', () => {
     const st = w.bout!.state, her = st[BS.her], head = () => drumPrompt(w, 0)?.head;
     w.bodies.x[0] = w.bodies.x[her] - 2; w.bodies.y[0] = w.bodies.y[her];
     st[BS.phase] = BOUT_PHASE.raise; st[BS.target] = 0;
-    expect(head()).toBe('Hop when it falls');
-    expect(drumPrompt(w, 0)?.keys).toEqual([]);
+    const soon = drumPrompt(w, 0)!;
+    expect([soon.head, soon.press, soon.keys.length]).toEqual(['When it falls', 'soon', 3]);
+    w.seats.hopCd[0] = 20; // pressed already
+    expect([head(), drumPrompt(w, 0)?.press]).toEqual(['Wait for it to fall', 'soon']);
+    w.seats.hopCd[0] = 0;
     st[BS.phase] = BOUT_PHASE.swing;
-    expect(head()).toBe('Hop back');
+    expect(drumPrompt(w, 0)).toEqual({ head: 'Hop back', keys: soon.keys, press: 'now' });
     w.bout!.seat[0] |= BOUT_SEAT.hopOk;
     expect(head()).toBeUndefined();
     st[BS.phase] = BOUT_PHASE.open;
@@ -50,7 +53,7 @@ describe('the line’s prompts', () => {
     const head = (i: number) => drumPrompt(w, i)?.head;
     expect(head(0)).toBe('Stand in front of the chalk line');
     playLine(w, bots, (x) => !!(x.bout!.seat[0] & BOUT_SEAT.done), 40, () => { const h = head(0) ?? ''; if (heads.at(-1) !== h) heads.push(h); });
-    expect(heads.filter((h) => h && h !== 'Stand in front of the chalk line')).toEqual(expect.arrayContaining(['Hop when it falls', 'Hop back', 'Heavy']));
+    expect(heads.filter((h) => h && h !== 'Stand in front of the chalk line')).toEqual(expect.arrayContaining(['When it falls', 'Hop back', 'Heavy']));
     playLine(w, bots, (x) => bp(x) === BOUT_PHASE.walk && inFront(x, 0), 20);
     expect(head(0)).toBe('Let your friend stop her');
     expect(head(1)).not.toBe('Let your friend stop her');

@@ -146,8 +146,8 @@ const SHOTS = [
   { name: 'line-thrown', q: 'shot=line-thrown&cam=30' },
   { name: 'line-tap', q: 'shot=line-tap&cam=30' },
   { name: 'line-sit', q: 'shot=line-sit&cam=30' },
-  // the same in the opening's guards' yard (--only yard-show,yard-beaten,yard-wait,yard-raise,yard-open,yard-thrown,yard-tap,yard-sit; -close zoomed in)
-  ...['show', 'beaten', 'wait', 'raise', 'open', 'thrown', 'tap', 'sit'].flatMap((m) => [{ name: `yard-${m}`, q: `shot=yard-${m}&cam=30` }, { name: `yard-${m}-close`, q: `shot=yard-${m}&cam=14` }]),
+  // the same in the opening's guards' yard (--only yard-show,yard-beaten,yard-wait,yard-raise,yard-fall,yard-open,yard-thrown,yard-tap,yard-sit; -close zoomed in)
+  ...['show', 'beaten', 'wait', 'raise', 'fall', 'open', 'thrown', 'tap', 'sit'].flatMap((m) => [{ name: `yard-${m}`, q: `shot=yard-${m}&cam=30` }, { name: `yard-${m}-close`, q: `shot=yard-${m}&cam=14` }]),
   // the drum room's orderly: lit beside a wizard, and dark in the break with the safe circle (--only orderly-lit,orderly-dark)
   { name: 'orderly-lit', q: 'shot=orderly-lit&cam=26' },
   { name: 'orderly-dark', q: 'shot=orderly-dark&cam=26' },

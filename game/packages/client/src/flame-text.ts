@@ -24,6 +24,6 @@ export function flamePrompt(w: World, i: number): BatteryPrompt | undefined {
   }
   const v = f.wedge, at = phase * W_LEN, lit = !!v[at + FW.lit], burned = v[at + FW.burned];
   // how much has burned is the bar's to tell
-  if (lit) return phase === FLAME_PHASE.first ? GUARD : w.walls.owner.some((o, k) => o === i && w.walls.type[k] === WALL.barrier) ? SHIELDED : SHIELD;
+  if (lit) return phase === FLAME_PHASE.first ? GUARD : w.walls.owner.some((o, k) => o === i && (w.walls.type[k] === WALL.barrier || w.walls.type[k] === WALL.curtain)) ? SHIELDED : SHIELD;
   return burned > 0 ? AGAIN : phase === FLAME_PHASE.first || b.x[i] < 0 ? LIGHT : undefined;
 }

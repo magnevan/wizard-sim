@@ -18,7 +18,7 @@
  * why: code/2026-12-05-force-field
  */
 import * as THREE from 'three';
-import { EL, EV, MAX_SEATS, MAX_WALLS, N_EL, PHASE, STRUCT, WALL, concMax, specOf, type World } from '@wizard-sim/sim';
+import { EL, EV, MAX_SEATS, MAX_WALLS, N_EL, PHASE, STRUCT, WALL, concMax, crackedOf, specOf, type World } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import type { CoatHit, CoatLook, CoatSeg } from './coat-kit';
@@ -155,7 +155,7 @@ export const holdOf = (w: World, owner: number): number => {
 };
 
 /** What segment k looks to have left: how firmly it is held, or less where blows have cracked it (the flame room's panes). */
-const soundOf = (w: World, s: { k: number; owner: number }): number => Math.min(holdOf(w, s.owner), w.walls.maxHp[s.k] > 0 && w.walls.type[s.k] === WALL.barrier ? w.walls.hp[s.k] / w.walls.maxHp[s.k] : 1);
+const soundOf = (w: World, s: { k: number; owner: number }): number => Math.min(holdOf(w, s.owner), w.flame ? 1 - crackedOf(w, s.k) : 1);
 
 /** How strained a field looks, 0..1: nothing while its caster has over 45% of their headroom, full at the reserve. */
 const strainOf = (w: World, owner: number): number =>

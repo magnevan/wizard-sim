@@ -496,6 +496,9 @@ export interface Flame extends Rally {
   wedge: Float64Array;
   /** Per body: FTAG, and its spot (a stamper's place on the heap, an archer's stand, a soldier's home; a heap piece's heap). */
   tag: Uint8Array; spotX: Float64Array; spotY: Float64Array;
+  /** Per wall slot: the share of a pane broken by blows, and the born tick + 1 it was counted against. */
+  cracks: Float64Array;
+  crackBorn: Float64Array;
 }
 
 /** The sergeant's bout (bout.ts): her phase and clocks, what each seat has shown, and how long since they were at it. */

@@ -1,6 +1,6 @@
 // The flame room (flame.ts): guarding a heap from goblins, then from behind your own glass, played with real inputs.
 import { describe, expect, it } from 'vitest';
-import { ARCH, BTN, EL, EV, FLAME, FLAME_PHASE, FS, FTAG, FW, KIND, MAX_SEATS, MAX_WALLS, T, TERRAIN, WALL, W_LEN, joinSeat, hashWorld, paneInWay, restore, stamping, snapshot, step, type World } from '../src';
+import { ARCH, BTN, EL, EV, FLAME, FLAME_PHASE, FS, FTAG, FW, KIND, MAX_SEATS, MAX_WALLS, T, TERRAIN, WALL, W_LEN, joinSeat, crackedOf, hashWorld, paneInWay, restore, stamping, snapshot, step, type World } from '../src';
 import { burned, flame, inputs, lit, phase, play, put, botInput, type Hands } from './flame-play';
 
 const party = (n: number): Hands[] => Array.from({ length: n }, () => ({ t: 0 }));
@@ -141,6 +141,25 @@ describe('the flame room', () => {
     }
     expect(held).toBe(true);
     expect(broke).toBe(true);
+  });
+
+  it('a coated pane with its coat spent still takes more than one blow, and the brute swings at any pane in its way', () => {
+    const w = flame(), hands = party(1);
+    until(w, 120, (x) => phase(x) === FLAME_PHASE.second, hands);
+    until(w, 100, (x) => bodies(x, FTAG.brute).length > 0, hands);
+    const brute = bodies(w, FTAG.brute)[0];
+    for (let k = 0; k < MAX_WALLS; k++) if (w.walls.owner[k] === 0) w.walls.type[k] = WALL.none;
+    // one pane close before the brute, far outside the heap's span, with a spent coat's zero health
+    const k = 8, x = w.bodies.x[brute], y = w.bodies.y[brute];
+    w.walls.type[k] = WALL.barrier; w.walls.owner[k] = 0; w.walls.born[k] = w.clock[0];
+    w.walls.x1[k] = x - 2; w.walls.x2[k] = x + 2; w.walls.y1[k] = w.walls.y2[k] = y + 1;
+    w.walls.hp[k] = w.walls.maxHp[k] = 0;
+    w.seats.conc[0] = 100;
+    expect(paneInWay(w, brute)).toBe(k);
+    put(w, 0, -12, 14);
+    for (let t = 0; t < T(20) && crackedOf(w, k) === 0; t++) step(w, inputs({}));
+    expect(crackedOf(w, k)).toBeCloseTo(FLAME.bruteCrack);
+    expect(w.walls.type[k]).toBe(WALL.barrier);
   });
 
   it('once done, X starts it over', () => {

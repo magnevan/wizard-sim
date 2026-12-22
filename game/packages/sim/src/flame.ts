@@ -89,7 +89,8 @@ export const heapSpan = (k: number): readonly [number, number] => (k ? [FLAME.py
 
 export const newFlame = (): Flame => ({
   state: new Int32Array(FS_LEN), wedge: new Float64Array(2 * W_LEN), tag: new Uint8Array(MAX_BODIES),
-  spotX: new Float64Array(MAX_BODIES), spotY: new Float64Array(MAX_BODIES), ...newRally(),
+  spotX: new Float64Array(MAX_BODIES), spotY: new Float64Array(MAX_BODIES),
+  cracks: new Float64Array(MAX_WALLS), crackBorn: new Float64Array(MAX_WALLS), ...newRally(),
 });
 
 const note = (w: World, text: string, x: number, y: number): void => { w.events.push({ tick: w.clock[0], kind: 'fizzle', who: -1, x, y, ev: EV.wiped, text }); };
@@ -145,17 +146,22 @@ function heapPane(w: World): [number, number, number] | undefined {
   return best;
 }
 
-/** The pane stamper i is up against on its way to the fire (the brute: the one it has gone for), or -1. */
+/** Where stamper i is making for: its spot on the heap, or for the brute the pane it has gone for. */
+function goalOf(w: World, i: number): [number, number] {
+  const f = w.flame!, p = f.tag[i] === FTAG.brute ? heapPane(w) : undefined;
+  return p ? [p[1], p[2]] : [f.spotX[i], f.spotY[i]];
+}
+
+/** The pane stamper i is up against on its way there (the brute: also the one it has gone for), or -1. */
 export function paneInWay(w: World, i: number): number {
-  const f = w.flame!, b = w.bodies, wl = w.walls, x = b.x[i], y = b.y[i];
-  if (f.tag[i] === FTAG.brute) {
-    const p = heapPane(w);
-    return p && segLen(x, y, wl.x1[p[0]], wl.y1[p[0]], wl.x2[p[0]], wl.y2[p[0]]) <= b.r[i] + STRUCT.wallThickness + 0.3 ? p[0] : -1;
-  }
-  const dx = f.spotX[i] - x, dy = f.spotY[i] - y, d = len(dx, dy);
+  const f = w.flame!, b = w.bodies, wl = w.walls, x = b.x[i], y = b.y[i], brute = f.tag[i] === FTAG.brute;
+  const near = (k: number, slack: number) => segLen(x, y, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]) <= b.r[i] + STRUCT.wallThickness + slack;
+  const p = brute ? heapPane(w) : undefined;
+  if (p && near(p[0], 0.3)) return p[0];
+  const [gx, gy] = goalOf(w, i), dx = gx - x, dy = gy - y, d = len(dx, dy);
   if (d < 1e-6) return -1;
   for (let k = 0; k < MAX_WALLS; k++) {
-    if (!myPane(w, k) || segLen(x, y, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]) > b.r[i] + STRUCT.wallThickness + 0.15) continue;
+    if (!myPane(w, k) || !near(k, brute ? 0.3 : 0.15)) continue;
     const t = rayHitsSeg(x, y, dx / d, dy / d, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
     if (t >= 0 && t < d) return k;
   }
@@ -167,8 +173,7 @@ export function stamperSpot(w: World, i: number): [number, number] | undefined {
   const f = w.flame!, b = w.bodies;
   if (f.tag[i] !== FTAG.stamper && f.tag[i] !== FTAG.brute) return undefined;
   if (paneInWay(w, i) >= 0) return [b.x[i], b.y[i]];
-  const p = f.tag[i] === FTAG.brute ? heapPane(w) : undefined;
-  return p ? [p[1], p[2]] : [f.spotX[i], f.spotY[i]];
+  return goalOf(w, i);
 }
 
 /** Which way a stamper faces where it stands: at the pane it is beating, else as it came. */
@@ -177,13 +182,17 @@ export function stamperFace(w: World, i: number): number {
   return k < 0 ? b.face[i] : atan2Turns((wl.y1[k] + wl.y2[k]) / 2 - b.y[i], (wl.x1[k] + wl.x2[k]) / 2 - b.x[i]);
 }
 
+/** How broken the pane segment in slot k is, 0..1, by the blows counted on it (a barrier has no health of its own). */
+export const crackedOf = (w: World, k: number): number => (w.flame!.crackBorn[k] === w.walls.born[k] + 1 ? w.flame!.cracks[k]! : 0);
+
 /** A blow cracks the whole pane it lands on; enough of them break it. */
 function crack(w: World, k: number, share: number): void {
-  const wl = w.walls, owner = wl.owner[k], born = wl.born[k];
+  const f = w.flame!, wl = w.walls, owner = wl.owner[k], born = wl.born[k];
   for (let n = 0; n < MAX_WALLS; n++) {
     if (wl.owner[n] !== owner || wl.born[n] !== born || !isField(w, n)) continue;
-    wl.hp[n] -= wl.maxHp[n] * share;
-    if (wl.hp[n] > 1e-6) continue;
+    f.cracks[n] = crackedOf(w, n) + share;
+    f.crackBorn[n] = born + 1;
+    if (f.cracks[n]! < 1 - 1e-6) continue;
     wl.type[n] = WALL.none;
     w.events.push({ tick: w.clock[0], kind: 'burst', who: owner, x: (wl.x1[n] + wl.x2[n]) / 2, y: (wl.y1[n] + wl.y2[n]) / 2, amount: 0.8, look: EL.shield, ev: EV.wallBreak });
   }
@@ -413,7 +422,7 @@ export function flamePress(w: World, inputs: readonly PlayerInput[]): void {
     const b = w.bodies, wl = w.walls;
     for (let j = MAX_SEATS; j < MAX_BODIES; j++) { b.kind[j] = KIND.none; f.tag[j] = FTAG.none; }
     for (let k = 0; k < MAX_WALLS; k++) wl.type[k] = WALL.none;
-    f.state.fill(0); f.wedge.fill(0);
+    f.state.fill(0); f.wedge.fill(0); f.cracks.fill(0); f.crackBorn.fill(0);
     w.party!.pools[EL.shield - 1] = 0;
     for (let t = 0; t < MAX_SEATS; t++) s.conc[t] = concMax(w, t);
     restart(w);

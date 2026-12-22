@@ -74,6 +74,7 @@ export class CastCues {
     this.mesh = new THREE.Mesh(this.geo, m);
     this.mesh.name = 'cues'; this.mesh.frustumCulled = false; this.mesh.renderOrder = 6;
     this.group.add(this.mesh);
+    this.upload();   // (empty: which attributes there are is part of the program's key, so the warm-up must see them)
     this.group.visible = false;
   }
 
@@ -143,7 +144,7 @@ export class CastCues {
 
   private upload(): void {
     const verts = this.P.length / 3, need = Math.max(verts, this.I.length / 1.5);
-    if (need > this.cap) {
+    if (!this.cap || need > this.cap) {
       this.cap = 1 << Math.ceil(Math.log2(Math.max(256, need)));
       const dyn = (a: THREE.TypedArray, size: number) => new THREE.BufferAttribute(a, size).setUsage(THREE.DynamicDrawUsage);
       this.geo.dispose();

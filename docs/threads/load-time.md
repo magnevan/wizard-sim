@@ -33,7 +33,7 @@ The scenario-change rows also run when switching rooms in a running game. A room
 - [ ] [#260](https://github.com/magnevan/wizard-sim/issues/260), only if the numbers show scene construction or texture decode matter.
 
 ## Done
-- [x] The court fight's two mid-fight compiles (the rock wall's) and the first goblin's happen behind the loading screen; `node scripts/new-programs.mjs --bench court-horde` fails if one comes back ([code/2026-12-22-fight-programs](../decisions/code/2026-12-22-fight-programs.md)).
+- [x] The court fight's mid-fight compiles (the rock wall, the first goblin, the blink, the star over a hat) happen behind the loading screen; `node scripts/new-programs.mjs --bench court-horde` fails if one comes back ([code/2026-12-22-fight-programs](../decisions/code/2026-12-22-fight-programs.md)).
 - [x] The steps overlap: the spells' shaders compile from the start of the load and the ground's from early in the build, while the page downloads and builds; the rest go over a few at a time; models and map textures download together ([code/2026-12-22-load-overlap](../decisions/code/2026-12-22-load-overlap.md)). In the opening 206 of 322 programs are handed over before the map is up (11 before). On the laptop with an empty shader cache: playable in 52.5 s against 61.5 s, the longest freeze 3 to 4 s against 19 to 24 s. Return visits: 26 s against 30 s. The longest freezes left are "Light and shade" (3 to 4 s) and "First frames" (2 to 3 s).
 - [x] Effects' shared noise and the three slowest effects made cheap to compile, see-through walls compiled at load: 285 s to 196 s of compile work in the opening, by Direct3D's compiler in the cloud.
 - [x] The loading screen shows every stage live, with counts, files and freezes, and a copy button.

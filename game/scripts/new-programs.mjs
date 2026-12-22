@@ -5,7 +5,7 @@
 // why: code/2026-12-22-ground-programs, code/2026-12-22-shader-wait
 // With --bench it plays a fight (game/bench/) in the bench's room instead of walking, and exits 1 on any program at all.
 // why: code/2026-12-22-fight-programs
-// Usage (after npm run build): node scripts/new-programs.mjs --bench court-horde [--ticks 300] [--gpu] [--query ...]
+// Usage (after npm run build): node scripts/new-programs.mjs --bench court-horde [--ticks 1800] [--gpu] [--query ...]
 //        node scripts/new-programs.mjs [--gpu] [--room opening] [--at "140,-124 157,-124 ..."] [--query "norehearse=1"]
 import { readFileSync } from 'node:fs';
 import { ROOT, launchChrome, startPreview } from './serve.mjs';
@@ -75,7 +75,7 @@ try {
       }
     }
     return { start, out, at: [g.world.bodies.x[0], g.world.bodies.y[0]] };
-  }, at, gpu ? 2 : 6, bench, Number(arg('--ticks') ?? 300));
+  }, at, gpu ? 2 : 6, bench, Number(arg('--ticks') ?? bench?.ticks));
   console.log(`${rows.start} programs when ready; ${rows.out.length} more ${bench ? 'in the fight' : `on the walk (ended at ${rows.at.map((v) => v.toFixed(0)).join(', ')})`}`);
   for (const o of rows.out) console.log(`  at ${bench ? `tick ${o.tick}` : `x ${o.x}`}: ${o.what} (${o.kb} KB), frame ${o.ms.toFixed(0)} ms${o.kind ? `  ${o.kind}` : ''}`);
   if (rows.out.some((o) => o.kind)) { console.log(bench ? 'FAIL: programs were built after the loading screen' : 'FAIL: ground programs or cut pieces\' were built after the loading screen'); process.exitCode = 1; }

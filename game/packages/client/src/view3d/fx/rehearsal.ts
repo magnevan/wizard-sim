@@ -9,11 +9,11 @@ import { PERIOD, demoInput, parseDemo, type Demo } from '../../demo';
 
 /**
  * Each seat's casts in turn (demo.ts's notation), one per demo cycle: rings (area), bursts (weapon), sprays, beams,
- * rocks and carried missiles (force), zones, the barrier and the rock wall (place, drag), and the self casts.
+ * rocks and carried missiles (force), zones, the barrier and the rock wall (place, drag), the blink, and the self casts.
  */
 export const REHEARSAL: readonly string[] = [
   'fire+fire/area;cold+cold/force;arcane+arcane/force;earth+fire/force;life/place;water/self;ice/force;shield+earth/drag',
-  'cold+cold/area;fire+fire/force;lightning+lightning/force;earth+cold/force;shield/place;fire/self;fire+fire/weapon',
+  'cold+cold/area;fire+fire/force;lightning+lightning/force;earth+cold/force;shield/place;fire/self;fire+fire/weapon;shield/force',
   'water+water/area;water+water/force;life+life/force;earth/force;cold/place;life/self;arcane/area',
   'steam/area;steam/force;life+life/area;ice/area;steam/place;arcane/place;earth+water/force',
 ];

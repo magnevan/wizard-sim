@@ -21,6 +21,8 @@ The world file is tools/kit/worlds/<name>.world.json:
            `<place>--<id>`, as room.py allows), its terraces' ids as `<place>.<id>`.
 
   road     optional: the things on the way to cut (road_objects)
+  leads    optional: {name: [[x, y], ...]} the routes people lead the way along, district u (markers <name>-<n>)
+  lead-paths  optional: the earth paths worn along those routes (lead_paths)
 
 The output is generated: change the world file or the scenes it names, never opening.scene.json.
 why: code/2026-12-15-world-scene-composed
@@ -90,6 +92,28 @@ def road_objects(road, origin, G):
         out.append(mark(f'road-edge-{c}', *t['edge']))
     for i, ends in enumerate(road.get('runners', [])):
         out += [mark(f'road-runner-{i}-{e}', x, y) for e, (x, y) in enumerate(ends)]
+    return out
+
+
+def rounded(pts, times=3):
+    """An open line with its corners cut round (Chaikin), its ends where they were."""
+    for _ in range(times):
+        out = [pts[0]]
+        for a, b in zip(pts, pts[1:]):
+            out += [(a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25), (a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75)]
+        pts = out + [pts[-1]]
+    return pts
+
+
+def lead_paths(paths, leads, origin, G):
+    """The earth paths worn along the routes people lead the way on (the world file's `lead-paths`: {lead, from, to: the
+    first and last of the route's points it runs through, counted from 0, w: u wide}): the ground says where they went to
+    whoever loses sight of them. Taken from the route itself, so the two can't part. why: code/2026-12-22-walk-to-the-yard"""
+    out = []
+    for p in paths:
+        pts = rounded([tuple(q) for q in leads[p['lead']][p['from']:p['to'] + 1]])
+        out.append({'kind': 'wear', 'id': f"lead-path-{p['lead']}", 'name': p['name'], 'w': p['w'],
+                    'pts': [[round(origin[0] + x / G, 3), round(origin[1] + y / G, 3)] for x, y in pts]})
     return out
 
 
@@ -172,6 +196,7 @@ def compose(world):
     # the routes people lead the way along (the world file's `leads`, district u; sim guide.ts): markers <name>-<n>
     objects += [{'kind': 'marker', 'id': f'{name}-{n}', 'at': [round(world['origin'][0] + x / G, 3), round(world['origin'][1] + y / G, 3)]}
                 for name, pts in world.get('leads', {}).items() for n, (x, y) in enumerate(pts)]
+    objects += lead_paths(world.get('lead-paths', []), world.get('leads', {}), world['origin'], G)
     return {
         'schema': base['schema'], 'name': world['name'], 'G': G, 'terraces': terraces,
         'corners': [''.join(r) for r in rows], 'objects': objects,

@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, lineLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, type World, wellFree, stationOn, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, silence, silenceClock, SILENCE, EV } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, lineLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, type World, wellFree, stationOn, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, EV } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -278,7 +278,22 @@ export class View3D implements GameView {
   private speaker(w: World, alpha: number, ground: (x: number, y: number) => THREE.Vector3): { x: number; y: number; z: number; h: number } | undefined {
     const by = w.talk && this.localSeat >= 0 ? captionNow(w, [this.localSeat])?.by : undefined;
     if (!by) return undefined;
-    const i = speakerBody(w, by), at = i >= 0 ? this.drawnAt(w, i, alpha) : speakerAt(w, by, Math.max(0, speakingFor(w, by)));
+    const i = speakerBody(w, by);
+    return this.inView(i >= 0 ? this.drawnAt(w, i, alpha) : speakerAt(w, by, Math.max(0, speakingFor(w, by))), ground);
+  }
+
+  /** Whoever leads the way (sim guide.ts), as the fader takes a wizard; undefined with nobody leading near the view. One at most: the guard is done before the orderly sets off, and if not, the first in view. */
+  private leader(w: World, alpha: number, ground: (x: number, y: number) => THREE.Vector3): { x: number; y: number; z: number; h: number } | undefined {
+    for (let n = 0; n < LEADERS.length; n++) {
+      const i = leadBody(w, n), phase = leadPhase(w, n);
+      const t = i >= 0 && (phase === LEAD_PHASE.lead || phase === LEAD_PHASE.back) ? this.inView(this.drawnAt(w, i, alpha), ground) : undefined;
+      if (t) return t;
+    }
+    return undefined;
+  }
+
+  /** A person at sim (x, y) as the fader takes a wizard, or undefined far off the view. */
+  private inView(at: readonly [number, number] | undefined, ground: (x: number, y: number) => THREE.Vector3): { x: number; y: number; z: number; h: number } | undefined {
     if (!at) return undefined;
     const p = ground(at[0], at[1]), t = this.camera.target;
     return Math.hypot(p.x - t.x, p.z - t.z) < this.camera.span() ? { x: p.x, y: p.y, z: p.z, h: HEAD } : undefined;
@@ -595,6 +610,8 @@ export class View3D implements GameView {
     MOOD_U.mdFeet.value.forEach((f, i) => { const t = targets[i]; if (t && this.mood.contact) f.set(t.x, t.z, t.y, 0.8); else f.set(0, 0, 0, 0); });
     const said = this.speaker(w, alpha, ground);   // and whoever is speaking to the local wizard shows through what hides them
     if (said) targets.push(said);
+    const lead = this.leader(w, alpha, ground);   // and whoever they are following (the speaker already, when it is them)
+    if (lead && !(said && said.x === lead.x && said.z === lead.z)) targets.push(lead);
     this.fader.update(this.camera.cam, targets, dt, this.renderer.getDrawingBufferSize(this.bufSize));
     prof.end();
     prof.begin('grass pushers');

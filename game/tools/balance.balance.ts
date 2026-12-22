@@ -36,6 +36,9 @@ const QUEUES: [Element[], 'force' | 'area' | 'place'][] = [
 
 const DUMMY_HP = 1e6;
 
+/** The archetypes that are enemies to measure: not the empty one, nor the practice drum's fixtures. */
+const FOES = ARCHETYPES.filter((a) => a.id !== 'none' && a.id !== 'drum' && a.id !== 'hung');
+
 /** One wizard at the origin and `n` dummies around (dx, 0). Dummies don't reset in the harness. */
 function range(dx: number, n = 1): World {
   const w = createWorld(1, 1, { dummies: false });
@@ -145,7 +148,7 @@ function surviveSolo(seed: number, upTo = 4) {
 it('balance report', () => {
   const spellRows = spells();
   // Time to kill: burst uses the spell's own dps; sustained divides by how long the runes take to come back.
-  const ttk = ARCHETYPES.filter((a) => a.id !== 'none').map((a) => ({
+  const ttk = FOES.map((a) => ({
     archetype: a.name, hp: a.hp,
     spells: spellRows.filter((s) => s.damage > 0 && s.cast === 'force').map((s) => {
       const castsToKill = a.hp / Math.max(1, s.damage);
@@ -156,7 +159,7 @@ it('balance report', () => {
       return { spell: s.title, burst: Math.round((castsToKill * s.seconds) * 10) / 10, sustained: Math.round(castsToKill * Math.max(s.seconds, regenSeconds) * 10) / 10 };
     }),
   }));
-  const threat = ARCHETYPES.filter((a) => a.id !== 'none').map((a) => {
+  const threat = FOES.map((a) => {
     const cycle = a.windup + a.cooldown;
     return { archetype: a.name, damage: a.damage, cycle: Math.round(cycle * 100) / 100, dps: Math.round((a.damage / cycle) * 10) / 10, secondsToKillWizard: Math.round((100 / (a.damage / cycle)) * 10) / 10, speed: a.speed };
   });
@@ -164,8 +167,8 @@ it('balance report', () => {
     ['current', {}],
     ['slower regen (R 0.7)', { 'runes.regen': 0.7 }],
     ['faster regen (R 1.4)', { 'runes.regen': 1.4 }],
-    ['enemies hit 1.5x harder', Object.fromEntries(ARCHETYPES.filter((a) => a.id !== 'none').map((a) => [`enemy.${a.id}.damage`, a.damage * 1.5]))],
-    ['enemies 1.5x tougher', Object.fromEntries(ARCHETYPES.filter((a) => a.id !== 'none').map((a) => [`enemy.${a.id}.hp`, a.hp * 1.5]))],
+    ['enemies hit 1.5x harder', Object.fromEntries(FOES.map((a) => [`enemy.${a.id}.damage`, a.damage * 1.5]))],
+    ['enemies 1.5x tougher', Object.fromEntries(FOES.map((a) => [`enemy.${a.id}.hp`, a.hp * 1.5]))],
     ['heavier casts (windup x2)', { 'rhythm.windup': RHYTHM.windup * 2, 'rhythm.windupPerRune': RHYTHM.windupPerRune * 2 }],
   ];
   const waves = variants.map(([name, t]) => ({ name, ...waveRuns(t) }));

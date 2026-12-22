@@ -2,7 +2,7 @@
  * Weapon blows: a weapon's or the bare staff's melee cone, swung by a wizard or held by a structure.
  */
 import { ARMS, DISRUPT, PERKS, SHAPES, STRUCT } from './config';
-import { EL, queueFromCounts, weaponKey } from './elements';
+import { EL, blowKey, queueFromCounts } from './elements';
 import { inCone, len } from './geom';
 import { HIT_KIND, addKnock, setHitKind, slabBlock, softenBlow } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
@@ -10,7 +10,7 @@ import { compile } from './compile';
 import { RES, taken } from './guards';
 import { disruptSeat } from './held';
 import { disruptShare } from './walls';
-import { MAX_SEATS, PU, alive, shapes, stackOf, type World } from './world';
+import { MAX_SEATS, PU, alive, hopSafe, shapes, stackOf, type World } from './world';
 import { hit, hitEvent, hitOpts, type Payload, payloadOf } from './payload';
 
 /** One blow of a weapon, or of the bare staff (p null). */
@@ -33,7 +33,12 @@ export interface Blow {
    * hit. The move event goes out with the first slice (from 0) only.
    */
   arc?: readonly [number, number];
+  /** A plain blade's Heavy: a mode can ask for one (mode.ts struck: the drum's brass). */
+  heavy?: boolean;
 }
+
+/** The most a nudged friend is pushed (u/s). */
+const NUDGE = 3;
 
 /**
  * A weapon blow: everything in the cone takes a physical hit (damage and knockback) plus the
@@ -48,8 +53,12 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): void {
   setHitKind(HIT_KIND.melee);
   for (let i = 0; i < b.kind.length; i++) {
     if (!alive(w, i) || i === src || !(o.arc ? inArc(x, y, face, o.arc, o.reach, b.x[i], b.y[i], b.r[i]) : inCone(x, y, face, o.half, o.reach, b.x[i], b.y[i], b.r[i]))) continue;
+    if (hopSafe(w, i)) continue;
     // a full-circle sweep pushes outward from you, not along your facing
     const ox = b.x[i] - x, oy = b.y[i] - y, ol = len(ox, oy) || 1, ux = full ? ox / ol : dx, uy = full ? oy / ol : dy;
+    // the mode's say in what a blow meets (the drum's brass and straw, a friend who is only nudged)
+    const say = w.mode.struck?.(w, src, i, o);
+    if (say) { if (say === 'nudge') addKnock(w, i, ux, uy, Math.min(o.knock, NUDGE)); continue; }
     // stone armour meets the elements and the physical damage as one blow, so it wears one slab (STRUCT.slabs)
     const blow: { dmg: number; met: boolean; stopped?: boolean } = { dmg: strikes ? physical(i) : 0, met: false };
     let dealt = o.p ? hit(w, i, o.p, { ...hitOpts(o.p, src, o.scale * ARMS.blowPayload, ux, uy), blow }, false) : 0;
@@ -85,12 +94,12 @@ function inArc(ox: number, oy: number, face: number, arc: readonly [number, numb
  * (ARMS.blow*): a Strike with half undefined, a Sweep with half 0.5. `scale` multiplies the power,
  * `reach` the reach, `knock` the knockback. Spends nothing (hands.ts does).
  */
-export function heldBlow(w: World, i: number, face: number, move: string, o: { half?: number; scale?: number; reach?: number; knock?: number; arc?: readonly [number, number] } = {}): void {
-  const s = w.seats, el = s.weapon[i] && s.weaponUses[i] > 0 ? s.weapon[i] : 0, n = blowOf(el ? weaponKey(el) : 'staff');
+export function heldBlow(w: World, i: number, face: number, move: string, o: { half?: number; scale?: number; reach?: number; knock?: number; arc?: readonly [number, number]; heavy?: boolean } = {}): void {
+  const s = w.seats, el = s.weapon[i] && s.weaponUses[i] > 0 ? s.weapon[i] : 0, n = blowOf(el ? blowKey(el) : 'staff');
   const p = el ? payloadOf(compile(queueFromCounts(s.weaponEls, i), 'conjure')) : null;
   weaponBlow(w, i, face, {
     half: o.half ?? n.half, reach: n.reach * (o.reach ?? 1), dmg: n.dmg, knock: n.knock * (o.knock ?? 1),
-    scale: o.scale ?? 1, look: el, p, move, arc: o.arc,
+    scale: o.scale ?? 1, look: el, p, move, arc: o.arc, heavy: o.heavy,
   });
 }
 

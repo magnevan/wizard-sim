@@ -539,7 +539,7 @@ export const STRUCT = {
   /** A Shield + elements Blink leaves the elements' Area spell where you stood, at this share of its power (the blink is the rest of its worth). */
   partingPower: 0.8,
   /** Reach of each conjured weapon, by its leading element. */
-  reach: { earth: 1.6, arcane: 3.2, life: 1.2, lightning: 3.4, water: 2.2, fire: 1.8, cold: 2.8 } as Partial<Record<Element, number>>,
+  reach: { earth: 1.6, arcane: 3.2, life: 1.2, lightning: 3.4, water: 2.2, fire: 1.8, cold: 2.8, blade: 1.8 } as Partial<Record<Element | 'blade', number>>,
 };
 
 /**
@@ -548,14 +548,24 @@ export const STRUCT = {
  */
 export const ARMS = {
   /** Your hands (hands.ts): a Heavy's power and reach against a Strike, a Sweep's power, the Retreat hop without a guard. */
-  heavyScale: 1.8, heavyReach: 1.3, sweepScale: 0.8, retreatPush: 11,
+  heavyScale: 1.8, heavyReach: 1.3, sweepScale: 0.8, retreatPush: 17,
+  /**
+   * The guardless hop (retreatPush, about 2 u): no blow, bolt or shove lands for hopSafe s, and walking is ignored while
+   * it lasts. A hop protects again only hopGap s after the last safe window ended; inside that gap it only moves you.
+   * why: design/2026-12-21-safe-hop
+   */
+  hopSafe: 0.3, hopGap: 0.6,
+  /** The plain blade's Heavy, in place of heavyScale: a full draw is three and a half Strikes. */
+  bladeHeavy: 3.5,
+  /** The plain blade's Sweep reaches this much further than its Strike, so it takes both of a pair 3 u apart. */
+  bladeSweepReach: 1.15,
   /**
    * Every blow (Strike, Sweep, the staff's shove) is a physical hit as well as the weapon's elements,
    * so an element that deals no damage (Water) still lands. Per weapon (staff = none held): the
    * physical damage, the knockback (u/s), the Strike's cone half-angle (turns) and its reach as a
    * multiple of the weapon's (STRUCT.reach). The hands heal, so they deal no physical hit.
    */
-  blowDmg: { staff: 4, water: 5, life: 0, cold: 4, lightning: 3, fire: 2, earth: 2 }, // the maul's Earth is already the weight: 2 on top of its 11
+  blowDmg: { staff: 4, water: 5, life: 0, cold: 4, lightning: 3, fire: 2, earth: 2, blade: 6 }, // the maul's Earth is already the weight: 2 on top of its 11
   /** The share of a Strike's or Sweep's recovery that's committed: after it, a spell or a Retreat may cut the rest short (responsiveness over a full follow-through); another Strike still waits. */
   strikeCommit: 0.4,
   /**
@@ -564,7 +574,7 @@ export const ARMS = {
    * half the DPS of the same element's committed spell (docs/explorations/2026-11-05-weapon-dps.md):
    * a weapon is the cheap, always-ready option, not the strongest. Light weapons recover fast, the maul slowly.
    */
-  strikeRecovery: { staff: 0.6, water: 0.65, life: 0.35, cold: 0.9, lightning: 0.9, fire: 0.8, earth: 1.4, arcane: 0.62, ice: 0.45 }, // the bow nocks fastest
+  strikeRecovery: { staff: 0.6, water: 0.65, life: 0.35, cold: 0.9, lightning: 0.9, fire: 0.8, earth: 1.4, arcane: 0.62, ice: 0.45, blade: 0.65 }, // the bow nocks fastest
   /**
    * Timed blows: the Strike winds up from the press and lands on its contact tick, strikeStartup s after the press (or
    * strikeSnap s after the release, if that is later: the swing from the cocked pose to contact). The Heavy lands
@@ -593,9 +603,9 @@ export const ARMS = {
   sweepFling: { lightning: 1 } as Partial<Record<string, number>>,
   /** A timed weapon's Heavy charges in stages: the pose at the tap window's end, a second stage held this long (s from the press), full at the tap window plus RHYTHM.chargeMax. Its power snaps to the stage. */
   chargeStage2: 0.65,
-  blowKnock: { staff: 3, water: 12, life: 0, cold: 4, lightning: 3, fire: 4, earth: 9 },
-  blowHalf: { staff: 0.15, water: 0.11, life: 0.12, cold: 0.07, lightning: 0.1, fire: 0.15, earth: 0.15 },
-  blowReach: { staff: 1, water: 1.2, life: 1.5, cold: 1, lightning: 1, fire: 1, earth: 1 },
+  blowKnock: { staff: 3, water: 12, life: 0, cold: 4, lightning: 3, fire: 4, earth: 9, blade: 4 },
+  blowHalf: { staff: 0.15, water: 0.11, life: 0.12, cold: 0.07, lightning: 0.1, fire: 0.15, earth: 0.15, blade: 0.065 },
+  blowReach: { staff: 1, water: 1.2, life: 1.5, cold: 1, lightning: 1, fire: 1, earth: 1, blade: 1 },
   /** A blow's elements land at this share of a spell's power (a Sweep at sweepScale of that again). */
   blowPayload: 0.5,
   // ---- Heavies (2 uses unless noted) ----

@@ -16,7 +16,7 @@
  * Pure integer maths on the tick, so a given --ms shows the same moment.
  */
 import { rules, type Element } from '@wizard-sim/rules';
-import { AI, AIM_UNIT, ARCH, ARCHETYPES, ARMS, BTN, KIND, MAX_SEATS, EL, PHASE_ENC, PU, chooseElement, devSpawnEnemy, elementId, grant, quantize, raiseAltars, weaponKey, type PlayerInput, type World } from '@wizard-sim/sim';
+import { AI, AIM_UNIT, ARCH, ARCHETYPES, ARMS, BTN, KIND, MAX_SEATS, EL, PHASE_ENC, PU, chooseElement, devSpawnEnemy, elementId, grant, quantize, raiseAltars, blowKey, type PlayerInput, type World } from '@wizard-sim/sim';
 
 /**
  * ?room=survive&scene=rally (with the headless loop, e.g. the screenshot script): mid-wave, P2 is
@@ -164,7 +164,7 @@ export function demoInput(w: World, tick: number, seat: number, d: Demo): Player
   }
   // every weapon's review inputs: three taps its Strike's rhythm apart, RMB held past a full charge, then the Special
   else if (d.cast === 'arms') {
-    const el = w.seats.weapon[seat], rec = Math.round(((ARMS.strikeRecovery as Record<string, number>)[el ? weaponKey(el) : 'staff'] ?? 0.6) * 60);
+    const el = w.seats.weapon[seat], rec = Math.round(((ARMS.strikeRecovery as Record<string, number>)[el ? blowKey(el) : 'staff'] ?? 0.6) * 60);
     const gap = rec + 4, hold = go + 3 * gap + 30, spec = hold + 90 + rec + 40;
     buttons = ([0, gap, 2 * gap].some((k) => ph >= go + k && ph < go + k + 2) || (ph >= hold && ph < hold + 90)) ? BTN.force : ph >= spec && ph < spec + 2 ? BTN.area : 0;
   }

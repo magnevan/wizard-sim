@@ -101,6 +101,16 @@ export class WeaponSurface {
   });
   private pages: Page[] = [];
   private current = 0;
+  constructor() {
+    // one page from the start, so the loading screen's warm-up finds the material and builds its shader
+    this.page().finish();
+  }
+  private page(): Page {
+    const p = new Page(this.mat);
+    this.pages.push(p);
+    this.group.add(p.mesh);
+    return p;
+  }
   dispose() {
     this.mat.dispose();
     for (const p of this.pages) p.geo.dispose();
@@ -118,11 +128,7 @@ export class WeaponSurface {
   patch(el: number, n: number, m: number, sample: (u: number, v: number) => Sample) {
     let p = this.pages[this.current];
     if (p && p.vertices + (n + 1) * (m + 1) > p.pos.count) p = this.pages[++this.current];
-    if (!p) {
-      p = new Page(this.mat);
-      this.pages.push(p);
-      this.group.add(p.mesh);
-    }
+    p ??= this.page();
     const idx = p.geo.index!.array;
     for (let i = 0; i <= n; i++)
       for (let j = 0; j <= m; j++) {

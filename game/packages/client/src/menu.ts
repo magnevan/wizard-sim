@@ -20,6 +20,7 @@ import { escAction, keyToNav, menuScenarioKey, navigate, padMenuKeys, type NavIt
 import { readPad, type PadState } from './gamepad';
 import type { LobbyView, NetPlay } from './net/netplay';
 import * as X from './art/px';
+import { inviteLink } from './invite';
 import { RebindScreen } from './rebind-screen';
 import { rules } from '@wizard-sim/rules';
 import { KEY_ROWS, runeKeys } from './rune-keys';
@@ -123,6 +124,7 @@ export class EscMenu {
   private dirty = true;
   private lastDraw = 0;
   private code = '';
+  private copiedAt = -Infinity;
   private pads: (PadState | null)[] = [null, null, null, null];
   /** Hit boxes from the last draw, in art pixels. */
   private hits: { x: number; y: number; w: number; h: number; tab?: number; item?: number }[] = [];
@@ -148,7 +150,7 @@ export class EscMenu {
 
   /** Offline the sim stands still while the menu is open; online it can't. */
   get pausing(): boolean { return this.open && !this.online; }
-  private get online(): boolean { return this.host.net?.state === 'playing'; }
+  private get online(): boolean { return this.host.net?.state === 'playing' || !!this.host.net?.waiting; }
 
   show(section?: Section): void {
     if (section) { this.nav.section = SECTIONS.indexOf(section); this.nav.focus = 'tabs'; }
@@ -348,22 +350,20 @@ export class EscMenu {
     const out: Block[] = [];
     const say = (text: string, col: string = COL.sub, k?: number) => out.push({ text, col, k });
     const item = (it: Omit<Item, 'enabled'> & { enabled?: boolean }) => out.push({ item: { enabled: true, ...it } });
-    const seats = () => { if (v.seats.length) say(v.seats.map((s) => `P${s.seat + 1} ${s.status === 'you' ? 'YOU' : s.status === 'here' ? 'HERE' : s.status === 'quiet' ? 'NOT RESPONDING' : 'GONE'}`).join('   '), COL.text); };
-    const code = () => { if (v.code) { say('Room code', COL.dim); say(v.code, COL.gold, 3); } };
+    const seats = () => { if (v.seats.length) say(v.seats.map((s) => `${s.name || `P${s.seat + 1}`}: ${s.status === 'you' ? 'YOU' : s.status === 'here' ? 'HERE' : s.status === 'quiet' ? 'NOT RESPONDING' : 'GONE'}`).join('   '), COL.text); };
+    const code = () => {
+      if (!v.code) return;
+      say('Room code', COL.dim); say(v.code, COL.gold, 3);
+      item({ label: 'Copy invite link', tag: performance.now() - this.copiedAt < 1500 ? 'COPIED' : '', tagCol: COL.good, act: () => { void navigator.clipboard?.writeText(inviteLink(v.code)).then(() => { this.copiedAt = performance.now(); }, () => {}); } });
+      if (v.waiting.length) say(`${v.waiting.join(', ')} ${v.waiting.length > 1 ? 'are' : 'is'} waiting to come in. ${v.isHost ? 'Pick a scenario (or restart this one) to bring them.' : 'The host brings them in by picking a scenario.'}`, COL.warn);
+    };
     const matches = () => {
       for (const m of v.matches) item({ label: `${m.rejoin ? 'Rejoin' : 'Join'} ${m.name}`, tag: `${m.players}/4 ${m.room}`, tagCol: COL.dim, act: () => net.join(m.match) });
     };
     if (v.state === 'off' && v.kind === 'webrtc') {
-      const busy = /^(hosting|joined|connecting)/.test(v.rtcStatus);
-      if (!busy) {
-        say('Play over a direct connection (WebRTC).');
-        item({ label: 'Host a room', blurb: 'Opens a room with a four-letter code to tell your friends.', act: () => void net.createRoom() });
-        item({ label: `Join by code: ${(this.code + '____').slice(0, 4)}`, blurb: 'Type the code, then Enter.', field: true, act: () => { if (this.code.length === 4) void net.joinCode(this.code); } });
-        if (v.rtcStatus !== 'idle') say(v.rtcStatus, COL.bad);
-      } else {
-        say(v.rtcStatus === 'connecting' ? 'Connecting...' : `Room ${v.code} - connected to ${v.connected}${v.matches.length ? '' : ' - waiting for the host'}`, COL.text);
-        matches();
-      }
+      say('Up to four wizards, each in their own browser.');
+      item({ label: 'Open a room', blurb: 'Goes to the lobby, with a link to send your friends.', act: () => location.assign('./?join=new') });
+      item({ label: `Join by code: ${(this.code + '____').slice(0, 4)}`, blurb: 'Type the code, then Enter.', field: true, act: () => { if (this.code.length === 4) location.assign(`./?join=${this.code}`); } });
     } else if (v.state === 'off') {
       say(v.kind === 'room' ? 'Play with everyone who has this page open.' : 'Play with other tabs on this machine.');
       item({ label: 'Host a match', blurb: 'Others see it in their list and join.', act: () => net.host() });
@@ -382,7 +382,7 @@ export class EscMenu {
       code();
       say(`Online - seat ${v.seat + 1}${v.isHost ? ' (host)' : ''} - round trip ${v.rtt ? v.rtt + ' ms' : '...'}`, COL.text);
       seats();
-      item({ label: 'Leave the match', blurb: 'Back to playing alone. You can rejoin your seat from the lobby.', act: () => net.leave() });
+      item({ label: 'Leave the match', blurb: v.code ? 'Back to the start page. The link brings you back to your seat.' : 'Back to playing alone. You can rejoin your seat from the lobby.', act: () => net.leave() });
     }
     if (v.message) say(v.message, COL.warn);
     return out;

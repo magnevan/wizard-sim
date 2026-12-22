@@ -124,6 +124,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Menus, UI and onboarding
 
+- 2026-12-22 · [Friends meet in a lobby, pick a scenario and start together](design/2026-12-22-lobby.md)
 - 2026-12-20 · [The grey walk leaves the pickers, and the opening gets checkpoints; the infirmary scenario stays for now](design/2026-12-20-scenario-cleanup-opening-checkpoints.md)
 - 2026-12-13 · [The help panel comes back in 3D, with one live preview](design/2026-12-13-help-panel-3d.md)
 - 2026-12-13 · [Spell text is written plainly, effect first, for the player](design/2026-12-13-plain-spell-text.md) · *proposed*
@@ -335,6 +336,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Client and UI
 
+- 2026-12-22 · [The lobby runs before the game loads, and hands its connections to it in the same page](code/2026-12-22-lobby-before-the-game.md)
 - 2026-12-21 · [HUD delta cues, Binding order and the HUD's rebind entry](code/2026-12-21-hud-delta-cues.md)
 - 2026-12-21 · [The painted HUD is DOM over the view, and rune keys are a client-side map](code/2026-12-21-painted-hud-dom.md)
 - 2026-12-20 · [A bare address opens a dev landing page; the game loads only when the URL names something](code/2026-12-20-bare-url-landing-page.md)

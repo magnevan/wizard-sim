@@ -32,3 +32,7 @@ jobs:
       - run: npm run check:net:headless
         env:
           CHROME: /usr/bin/google-chrome
+      # the lobby: open a room, join by link, start together, come late, reload, lose the host (same build)
+      - run: node scripts/lobby-e2e.mjs
+        env:
+          CHROME: /usr/bin/google-chrome

@@ -7,6 +7,7 @@ import { atInfirmary, type ModeId, type World } from '@wizard-sim/sim';
 import type { Token } from './key-caps';
 import { yardPrompt } from './yard-text';
 import { infirmaryPrompt } from './infirmary-text';
+import { ambushPrompt } from './ambush-text';
 import { drumPrompt } from './drum-text';
 
 /** What the HUD lends a mode for its banner (hud-core.ts). */
@@ -31,10 +32,10 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
   infirmary: { banner: (k, w, t) => k.prompt(infirmaryPrompt(w, k.seat()), t) },
   yard: { banner: (k, w, t) => k.prompt(yardPrompt(w, k.seat()), t) },
   drum: { banner: (k, w, t) => k.prompt(drumPrompt(w, k.seat()), t) },
-  // the one world: the yard's prompt where its stations are, the infirmary's near its well, else the battery's lesson once it has begun
+  // the one world: the yard's prompt where its stations are, the infirmary's near its well, the ambush's on its lawn, else the battery's lesson once it has begun
   opening: {
     banner: (k, w, t) => {
-      const p = yardPrompt(w, k.seat()) ?? (atInfirmary(w) ? infirmaryPrompt(w, k.seat()) : undefined);
+      const p = yardPrompt(w, k.seat()) ?? (atInfirmary(w) ? infirmaryPrompt(w, k.seat()) : undefined) ?? ambushPrompt(w, k.seat());
       if (p || !w.battery) k.prompt(p, t); else k.lesson(w, t);
     },
   },

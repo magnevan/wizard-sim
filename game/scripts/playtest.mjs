@@ -101,9 +101,9 @@ async function serve() {
     view.ground.budget = 1e9;   // a picture seconds after the last one: the ground's cache fills in one go
     window.__step = (s, picture) => { view.opts.noRender = !picture; window.__tick(s); view.opts.noRender = false; };
     window.__words = () => {
-      const said = [...document.querySelectorAll('.speech.on')].map((c) => `${c.querySelector('b').textContent}: "${c.querySelector('span').textContent}"`).join(' / ');
+      const captions = [...document.querySelectorAll('.speech.on')].map((c) => `${c.querySelector('b').textContent}: "${c.querySelector('span').textContent}"`);
       const b = window.wizardSim.world.bodies;
-      return { hp: (100 * b.hp[0]) / b.maxHp[0], caption: said, prompt: window.__prompt };
+      return { hp: (100 * b.hp[0]) / b.maxHp[0], captions, prompt: window.__prompt };
     };
     window.__truth = () => {
       const { world: w } = window.wizardSim, b = w.bodies;
@@ -114,7 +114,7 @@ async function serve() {
   });
 
   let turn = 0, clock = 0;
-  const words = { caption: '', prompt: '' };
+  const words = { captions: [], prompt: '' };
   const picture = async () => {
     // a second draw at a standstill, or a wall that has just opened is drawn half gone
     for (let k = 0; k < 200 && await page.evaluate(() => window.wizardSim.view.busy); k++) { await page.evaluate(() => window.__step(0, true)); await new Promise((r) => setTimeout(r, 100)); }
@@ -132,7 +132,9 @@ async function serve() {
         top = Math.max(top, now.hp);
         if (top - now.hp >= HURT) cut = Math.min(cut, t + REACT);
         let fresh = false;
-        for (const k of ['caption', 'prompt']) if (now[k] !== words[k]) { words[k] = now[k]; if (now[k]) { said.push(`${t.toFixed(1)}s ${k === 'caption' ? 'caption' : 'prompt'}: ${now[k]}`); fresh ||= k === 'caption'; } }
+        for (const c of now.captions) if (!words.captions.includes(c)) { said.push(`${t.toFixed(1)}s caption: ${c}`); fresh = true; }
+        if (now.prompt && now.prompt !== words.prompt) said.push(`${t.toFixed(1)}s prompt: ${now.prompt}`);
+        Object.assign(words, { captions: now.captions, prompt: now.prompt });
         if ((fresh || t - lastPic >= every) && moments.length < 6) { await advanceTiny(); moments.push({ t, jpg: await picture() }); lastPic = t; }
       }
     };

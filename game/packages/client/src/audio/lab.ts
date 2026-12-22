@@ -15,7 +15,7 @@ import { LIFE_STUDIES, lifeStudy } from './life-studies';
 import { loadBaseline } from './baseline';
 import type { GameAudio } from './game-audio';
 import { BUILT_IN_KITS, kitPlan, SIGIL_KIT, useKit, type Kit, type KitLayer } from './kits';
-import { LAB_ONLY, SYNTH_IDS } from './synth';
+import { FULL_TAKES, LAB_ONLY, SYNTH_IDS } from './synth';
 import { INFUSION_CLIPS, type ElementName, type Plan } from './recipes';
 import { CENTRE } from './variation';
 
@@ -47,6 +47,17 @@ const BLAST = /^(kit:land$|impact:)/;
 const byEvent = (el: ElementName): boolean => el === 'life' || el === 'arcane';
 
 const LABS: Readonly<Record<string, { el: ElementName; moments: Moment[] }>> = {
+  charge: {
+    el: 'arcane',
+    moments: [
+      ['arcane', 'Arcane', 'arcane,arcane/ringheld'],
+      ['rock', 'Rock', 'earth,earth/force'],
+      ['heal-stone', 'Heal-stone', 'earth,life/force'],
+    ].map(([id, name, spell]) => ({
+      id, name, spell, listen: 'Listen for the flash, then the release after a short hold.',
+      sections: [{ name: 'Full charge', key: id, takes: FULL_TAKES.length, other: 'Silent' }],
+    })),
+  },
   // each lab's settled parts have left it: docs/explorations/2026-11-08-fire-sound.md (Fire, Sigil) and
   // docs/explorations/2026-11-14-sound-overnight.md (the rest)
   fire: {
@@ -131,7 +142,7 @@ const takeKeys = (el: string): string[] => (LABS[el]?.moments ?? []).flatMap((m)
 export const toReview = (el: string, n: Notes): number => takeKeys(el).filter((k) => !reviewed(n, k)).length;
 
 /** The page's tabs, in order: every lab. */
-const TABS: readonly [string, string][] = [['life', 'Life'], ['shield', 'Shield'], ['cold', 'Frost'], ['arcane', 'Arcane'], ['lightning', 'Lightning'], ['sigil', 'Sigil'], ['fire', 'Fire'], ['infusion', 'Infusion']];
+const TABS: readonly [string, string][] = [['life', 'Life'], ['charge', 'Full charge'], ['shield', 'Shield'], ['cold', 'Frost'], ['arcane', 'Arcane'], ['lightning', 'Lightning'], ['sigil', 'Sigil'], ['fire', 'Fire'], ['infusion', 'Infusion']];
 /** The infusion's takes, kept as `infusion/<beat>/take<n>` (infusion-lab.ts). */
 const infusionKeys = (): string[] => INFUSION_CLIPS.flatMap(([b, n]) => Array.from({ length: n }, (_, i) => `infusion/${b}/take${i + 1}`));
 /** Where a tab's lab runs: the Infusion's at the freed well in the infirmary, the rest by the practice ground's dummies. */
@@ -277,6 +288,7 @@ export class SoundLab {
     d.hear = (k) => { const x = extraOf(k); return this.solo !== null || !x || this.extras[x]; };
     d.hearPlan = (p: Plan) => {
       if (this.solo === null) return true;
+      if (this.name === 'charge') return p.name === `full:${this.solo}`;
       if (byEvent(this.lab.el)) return EVENTS[this.solo].test(p.name) || (this.lab.el === 'arcane' && this.solo === 'burst' && BLAST.test(p.name));
       return p.layers.some((l) => this.soloClips.has(l.clip));
     };
@@ -318,7 +330,11 @@ export class SoundLab {
       if (d >= 0) { b.x[0] = b.x[d]; b.y[0] = b.y[d] + this.near; }
     }
     this.stand = false;
-    return demoInput(w, this.tick++, 0, this.demo) ?? NO_INPUT;
+    const phase = this.tick % PERIOD;
+    const input = demoInput(w, this.tick++, 0, this.demo) ?? NO_INPUT;
+    // Release a second after demoInput starts holding. Keep ringheld's self aim.
+    if (this.name === 'charge' && phase >= 10 + this.demo.els.length * 6 + 60) return { ...input, buttons: 0 };
+    return input;
   }
 
   private play(spell: string, once: boolean, solo: string | null, done: () => void): void {
@@ -352,6 +368,18 @@ export class SoundLab {
     if (!LABS[this.name]) this.name = firstToReview(this.notes);
     this.lab = LABS[this.name];
     this.build();
+    if (this.name === 'charge') {
+      this.audio.director.fullStudy = (voice) => {
+        const take = FULL_TAKES[(this.takes.get(voice) ?? 1) - 1];
+        if (!take) return null;
+        return kitPlan(`full:${voice}`, [{
+          clips: [`y-full-${take}-${voice}`], gain: 0.8 * this.levelOf(voice), fixedRate: true,
+        }], Math.random);
+      };
+      this.apply();
+      void this.warm();
+      return;
+    }
     if (this.lab.el === 'cold' || this.lab.el === 'lightning' || this.lab.el === 'life' || this.lab.el === 'arcane') {
       this.ref = BUILT_IN_KITS[this.lab.el];
       this.apply();
@@ -373,7 +401,7 @@ export class SoundLab {
   /** Renders the clips the game skips, one at a time, so the first play of a version doesn't stall. */
   private async warm(): Promise<void> {
     for (let tries = 0; !this.audio.engine && tries < 300; tries++) await new Promise((f) => setTimeout(f, 100));
-    for (const id of SYNTH_IDS.filter((x) => LAB_ONLY.test(x))) {
+    for (const id of SYNTH_IDS.filter((x) => LAB_ONLY.test(x) && x.startsWith('y-full-') === (this.name === 'charge'))) {
       this.audio.engine?.warm([id]);
       await new Promise((f) => setTimeout(f, 12));
     }
@@ -384,6 +412,7 @@ export class SoundLab {
    * the level set.
    */
   private levelKey(key: string): string {
+    if (this.name === 'charge') return `charge/level/${key}`;
     // Keep trims for old recordings separate from the synthesized kits.
     return ['cold', 'life', 'arcane'].includes(this.lab.el) ? `${this.lab.el}/level/synth/${key}` : `${this.lab.el}/level/${key}`;
   }
@@ -392,13 +421,14 @@ export class SoundLab {
 
   /** The element's kit at the chosen takes, and what "just this part" lets through. */
   private apply(): void {
-    if (!this.ref) return;
-    const source = this.lab.el === 'life' ? lifeStudy(this.takes) : this.ref;
-    const kit = kitAt(source, (k) => this.takes.get(k) ?? 1, (k) => this.levelOf(k));
-    useKit(this.lab.el, kit);
-    this.live = kit;
+    if (this.ref) {
+      const source = this.lab.el === 'life' ? lifeStudy(this.takes) : this.ref;
+      const kit = kitAt(source, (k) => this.takes.get(k) ?? 1, (k) => this.levelOf(k));
+      useKit(this.lab.el, kit);
+      this.live = kit;
+      this.soloClips = this.solo === null ? new Set() : clipsOf(kit, this.solo);
+    }
     this.drawPreset?.();
-    this.soloClips = this.solo === null ? new Set() : clipsOf(kit, this.solo);
     // a loop already going would carry on as the old take; but restarting one that hasn't changed is heard as a new start
     const was = this.heard;
     this.heard = `${JSON.stringify([...this.takes])}|${this.solo}|${JSON.stringify(this.notesLevels())}`;
@@ -465,15 +495,15 @@ export class SoundLab {
     root.addEventListener('click', (e) => { if ((e.target as HTMLElement).tagName === 'BUTTON') (e.target as HTMLElement).blur(); });
     const el = (tag: string, text = '', parent: HTMLElement = root, cls = '') => { const n = document.createElement(tag); n.textContent = text; if (cls) n.className = cls; parent.appendChild(n); return n; };
     const button = (text: string, parent: HTMLElement) => el('button', text, parent) as HTMLButtonElement;
-    el('h2', `Sound Lab: ${this.lab.el}`);
+    el('h2', `Sound Lab: ${this.name}`);
     this.tabs = labTabs(root, this.name, this.notes);
     el('p', 'Amber: takes you haven\'t marked or written on yet; green: done. Open a moment. Play the whole spell, or just the part you are judging, and switch that part\'s takes while it plays. With nothing playing, your keys cast as usual.');
-    const versions = VERSIONS[this.lab.el];
+    const versions = this.name === 'charge' ? FULL_TAKES : VERSIONS[this.lab.el];
     if (versions) {
-      el('p', 'Current is the first version, Pulse a double heartbeat, Canopy unfurling leaves and Grace bowed strings. The game mixes them: choose one for all three spells here, then mix parts below.');
+      el('p', this.name === 'charge' ? 'Choose a sound for all three spells or compare them below.' : 'Current is the first version, Pulse a double heartbeat, Canopy unfurling leaves and Grace bowed strings. The game mixes them: choose one for all three spells here, then mix parts below.');
       const presets = el('div', '', root, 'row');
       const keys = this.lab.moments.flatMap((m) => m.sections.map((s) => s.key));
-      const picks = [[0, NOW] as const, ...versions.map((name, i) => [i + 1, name] as const)].map(([n, name]) => {
+      const picks = [[0, this.name === 'charge' ? 'Silent' : NOW] as const, ...versions.map((name, i) => [i + 1, name] as const)].map(([n, name]) => {
         const b = button(name, presets);
         b.onclick = () => { for (const key of keys) this.takes.set(key, n); this.apply(); };
         return [n, b] as const;
@@ -490,7 +520,7 @@ export class SoundLab {
     this.now = el('p', 'Now playing: nothing');
     const rows: HTMLElement[] = [];
     for (const m of this.lab.moments) {
-      const key = `${this.lab.el}/${m.id}`;
+      const key = `${this.name}/${m.id}`;
       const row = el('div', '', root, 'm'); rows.push(row);
       const open = button(m.name, row);
       const keysOf = (s: Section) => Array.from({ length: s.takes }, (_, i) => `${key}/${s.key}/take${i + 1}`);
@@ -526,7 +556,7 @@ export class SoundLab {
             if (ls?.length) this.audio.play(kitPlan(`kit:${s.key}`, ls, Math.random), CENTRE, 1);
           };
         } else player(sec, `Just the ${s.name.toLowerCase()}`, s.key);
-        const choices: [number, string][] = [...Array.from({ length: s.takes }, (_, i): [number, string] => [i + 1, VERSIONS[this.lab.el]?.[i] ?? `Take ${i + 1}`]), ...(s.other ? [[0, s.other] as [number, string]] : [])];
+        const choices: [number, string][] = [...Array.from({ length: s.takes }, (_, i): [number, string] => [i + 1, versions?.[i] ?? `Take ${i + 1}`]), ...(s.other ? [[0, s.other] as [number, string]] : [])];
         const pick = el('div', '', sec, 'row');
         const picks = choices.length > 1 ? choices.map(([n, label]) => {
           const b = button(label, pick); b.onclick = () => { this.takes.set(s.key, n); this.apply(); };

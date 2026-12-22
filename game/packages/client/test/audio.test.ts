@@ -587,6 +587,27 @@ describe('the director', () => {
     });
   });
 
+  test.each([
+    ['arcane,arcane/ringheld', 'arcane'],
+    ['earth,earth/force', 'rock'],
+    ['earth,life/force', 'heal-stone'],
+  ])('full charge plays once between the rise and release for %s in the Lab', (spell, voice) => {
+    const d = new SoundDirector(new FakeSink()), w = createWorld(7, 1, { room: 'sanctum' });
+    const demo = parseDemo(spell)!, heard: string[] = [];
+    d.fullStudy = member => ({ name: member, layers: [], wet: 0 });
+    d.onPlan = name => heard.push(name);
+    for (let t = 0; t < 100; t++) {
+      w.seats.runes.fill(5);
+      const input = demoInput(w, t, 0, demo);
+      step(w, [t >= 82 ? { ...input, buttons: 0 } : input, NO_INPUT, NO_INPUT, NO_INPUT]);
+      d.afterStep(w, () => true);
+      d.frame(w, ear, t / 60);
+    }
+    expect(heard.filter(name => name === voice)).toEqual([voice]);
+    expect(heard.slice(0, heard.indexOf(voice)).some(name => name.startsWith('charge:'))).toBe(true);
+    if (voice === 'arcane') expect(heard.indexOf('kit:nova')).toBeGreaterThan(heard.indexOf(voice));
+  });
+
   test('a real fight plays through the director without throwing, within its limits', () => {
     const s = new FakeSink(), d = new SoundDirector(s, seeded(1)), w = createWorld(7, 2, { room: 'sanctum', dummies: false }), demo = parseDemo('fire,fire/force')!;
     devWavesFromStart(w);

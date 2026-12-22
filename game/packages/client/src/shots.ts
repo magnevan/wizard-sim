@@ -102,6 +102,8 @@ const SHOTS: Record<string, Shot> = {
   chwall: { wiz: [[145, 137], [154, 139]], gob: [], face: 0.75, spell: 'shield+earth+arcane/drag', at: [150, 132], ticks: 100 },
   // a wizard in a steam cloud on the plaza, goblins outside it with nobody to go for (the "?" over them, view3d/hud-marks.ts)
   steam: { wiz: [[145, 137], [163, 139]], gob: [[137, 134], [139, 131.5], [152.5, 133], [153, 137.5]], face: 0.75, spell: 'water+fire/place', at: [145, 137], ticks: 75 },
+  // the same with the Steam veil worn (Sigil + Water + Fire on yourself): the cloud goes where the wizard goes
+  steamveil: { wiz: [[145, 137], [163, 139]], gob: [[137, 134], [139, 131.5], [152.5, 133], [153, 137.5]], face: 0.75, spell: 'sigil+water+fire/self', at: [145, 137], ticks: 90 },
   // a rock ring raised on yourself (Shield + Earth, on the caster), for the self-ring radius look check
   selfring: { wiz: [[145, 135], [156, 139]], gob: [], face: 0.75, spell: 'shield+earth/area', at: [145, 135], ticks: 40 },
   ally: { wiz: [[145, 134.5], [150.5, 134]], gob: [[142.5, 130], [147.5, 129.5], [145, 127.5]], ally: [[145, 130]], face: 0.75, spell: 'life+life/force', at: [145, 130], ticks: 80 },
@@ -152,6 +154,7 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
   const casts = shot.casts ?? (shot.spell ? [{ spell: shot.spell, at: shot.at! }] : []);
   if (casts.length) {
     world.mode = { ...world.mode, runeMax: () => 5 };   // the court (and the party's pools) give no runes: five each, for this shot only
+    if (world.party) world.party.sigilFull[0] = 1;   // and Sigil's other casts open
     casts.forEach((_, p) => devRefillRunes(world, p));
     if (shot.hold) devStage(world, { hold: true, puppet: -1, goal: null, aim: 0 });   // `hold`: the goblins stand where they were put
     const ds = casts.map((c) => parseDemo(`${c.spell}@${simX(c.at[0])},${simY(c.at[1])}`)!);

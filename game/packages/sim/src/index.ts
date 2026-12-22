@@ -31,7 +31,7 @@ export { BIND, arcShape, bindingSlots, freeBindings, fullMask, poolCap, glyphRad
 export { chargeCap, chargeOf } from './walls';
 export { step } from './step';
 export { lostInSteam } from './enemies';
-export { steamAbout } from './veil';
+export { steamAbout, steamVeil } from './veil';
 export { TAP, blowSnap, bowDrawn, chargeStage, heavyCharge, strikeRecovery, strikeStartup, sweepFling, sweepSpin, sweepTurn } from './hands';
 export * from './replay';
 export { scriptedInput, scriptedReplay } from './script';

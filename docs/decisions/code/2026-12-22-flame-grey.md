@@ -11,6 +11,8 @@ topic: Sim and determinism
 
 **Why.** Bodies are found by bolts, sprays, novas and burning floor alike. Taking the room out is deleting its file, scene and table rows.
 
-**Numbers that differ from the brief**, after scripted play: pairs every 3 s (first after 0.5 s, from 9 u) because slower ones left a lone nova-caster untroubled; the brute leaves the fire only once it has lost a tenth of its health, since at a touch it stopped mattering; archers hit 1.5 times as hard.
+**Numbers that differ from the brief**, after scripted play: pairs every 3 s (first after 0.5 s, from 9 u) because slower ones left a lone nova-caster untroubled; the brute leaves the fire only once it has lost a tenth of its health, since at a touch it stopped mattering; the second heap takes 14 s of burning.
+
+**Making the glass matter.** At the second heap every stamper comes from the north, so a pane beyond the heap stands in their way. A barrier has no hit points of its own, so the room counts blows on it: ten from goblins or three from the brute break the whole pane, and the field's cracks show it. A goblin that was hit goes back to the fire after 2 s. Scripted, alone and with two, the second heap goes out 0 to 1 times with a pane and 3 to 4 times without, and takes about 18 to 20 s to burn against 24 to 27. The aim was twice as long without; faster stampers and a later brute narrowed the gap, so it was left at this.
 
 **Rejected.** A heap as floor cells with fuel: a second fire system beside surfaces. A room derived from the practice ground: 54 u is too short for the line.

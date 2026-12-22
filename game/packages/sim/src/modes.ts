@@ -21,7 +21,7 @@ import { boutPresence, boutPress, boutStruck, layBout, newBout, tickBout } from 
 import { withDrill } from './yard-gate';
 import { drumSlack, drumStruck, layDrum, newDrum, tickDrum } from './drum';
 import { lateOrderly, tickOrderly } from './orderly';
-import { FLAME, FTAG, flamePress, layFlame, newFlame, soldierPost, tickFlame, archerMark } from './flame';
+import { FLAME, FTAG, flamePress, layFlame, newFlame, soldierPost, stamperFace, stamperSpot, tickFlame, archerMark } from './flame';
 import {
   INFIRMARY_CHECKPOINTS, atInfirmary, hasInfirmary, inInfirmary, infirmaryLeaveTo, infirmaryReached, lateInfirmary, newInfirmary, tickInfirmary,
 } from './infirmary';
@@ -170,11 +170,8 @@ const FLAME_MODE: Mode = {
   struck: (w, _src, t) => (w.bodies.kind[t] === KIND.enemy && w.bodies.arch[t] === ARCH.heap ? 'skip' : undefined),
   wizardHp: () => BODY.wizardHp * CAMPAIGN.hardy,
   enemies: {
-    holdAt: (w, i) => {
-      const f = w.flame!;
-      return f.tag[i] === FTAG.stamper || f.tag[i] === FTAG.brute ? [f.spotX[i], f.spotY[i]] : undefined;
-    },
-    holdFace: (w, i) => w.bodies.face[i],
+    holdAt: stamperSpot,
+    holdFace: stamperFace,
     target: archerMark,
     standoff: (w, i) => (w.flame!.tag[i] === FTAG.archer ? [w.flame!.spotX[i], w.flame!.spotY[i]] : undefined),
     shotRange: (w, i) => (w.flame!.tag[i] === FTAG.archer ? FLAME.shotRange : undefined),

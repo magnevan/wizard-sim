@@ -5,7 +5,8 @@
  *   FIRST   glass stands closed from the east edge to the first pylon. A heap of trunks lies on the line beyond it.
  *           Fire lights it, and it burns down while goblins come in from north and south to stamp it out.
  *   SECOND  the glass is on to the second pylon and the party has Shield. Archers across the open ground, soldiers who
- *           come up only behind a pane, and at the far end a second heap, with a brute as its last stamper.
+ *           come up only behind a pane, and at the far end a second heap, with a brute as its last stamper. A pane of
+ *           your own beyond the heap holds its stampers off the fire until they have beaten it down.
  *   DONE    the last glass is closed. X starts over.
  *
  * A heap is a few passive bodies that only Fire touches (ARCH.heap), so every spell that carries Fire lights or feeds it.
@@ -13,7 +14,7 @@
  */
 import { ARCH, ARCHETYPES } from './archetypes';
 import { WALL } from './compile';
-import { BODY, T } from './config';
+import { BODY, STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
 import type { PlayerInput } from './input';
@@ -21,14 +22,15 @@ import { BTN } from './input';
 import { tickRally, wizardsUp, getUp } from './rally';
 import { ROUTE, grantRoute } from './route';
 import { spawnAlly, spawnEnemy } from './spawn';
-import { damageWall, isField, segLen, wallAt } from './walls';
-import { EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, TEAM, SURF, TERRAIN, concMax, newRally, runeMax, type Flame, type World } from './world';
+import { damageWall, isField, rayHitsSeg, segLen } from './walls';
+import { atan2Turns } from './trig';
+import { AI, EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, SURF, TERRAIN, concMax, newRally, runeMax, type Flame, type World } from './world';
 
 export const FLAME = {
   /** The line's y, and the pylons' x from the east end: the first heap lies between the first two, the second between the last two. */
   lineY: 0, pylons: [24, 16, -24, -32],
-  /** s of burning a heap takes, and s of stamping that puts it out. */
-  burn: 8, stampOut: 1.5,
+  /** s of burning each heap takes, and s of stamping that puts it out. */
+  burn: [8, 14], stampOut: 1.5,
   /** s after it is stamped out that it can't catch again. */
   smother: 1,
   /** Share of a heap a further hit of Fire burns at once, and s before the next can. */
@@ -37,6 +39,10 @@ export const FLAME = {
   first: 0.5, stagger: 1.2, every: 3, morePer: 0.35,
   /** How far north and south of the line stampers come from, and the most on their way to the fire or on it: `capBase` + `capPer` a wizard. */
   from: 9, capBase: 2, capPer: 2,
+  /** s without being hit before a goblin that turned on you goes back to the fire. */
+  back: 2,
+  /** Share of a pane one blow takes off it: a goblin's, and the brute's (which goes for the pane before the fire). */
+  crack: 0.1, bruteCrack: 0.4,
   /** u from its spot within which a stamper is on the heap. */
   onHeap: 1.1,
   /** Share of its health the brute must lose before it leaves the fire for whoever is hitting it. */
@@ -44,7 +50,7 @@ export const FLAME = {
   /** Share burned at which the brute comes, and the share the heap can't pass until it has reached the fire or died. */
   bruteAt: 0.5, bruteCap: 0.75,
   /** Archers: where they stand, how far they shoot, and s before a fallen one is replaced. Two alone, three in a party. */
-  archers: [[-6, -10], [-20, -10], [6, -10]], shotRange: 32, archerBack: 10, arrow: 1.5,
+  archers: [[-6, -10], [-20, -10], [6, -10]], shotRange: 32, archerBack: 10,
   /** Where the soldiers crouch, behind the low wall, and u behind a pane they stand. */
   soldiers: [[6.8, 10.8], [9.2, 10.8], [8, 12]], behind: 1.4,
   /** Where the party starts over once the second pylon's glass is up. */
@@ -121,11 +127,73 @@ export function layFlame(w: World): void {
 /** Is heap k the one to burn now? */
 const active = (w: World, k: number): boolean => w.flame!.state[FS.phase] === k;
 
+const myPane = (w: World, k: number): boolean => w.walls.owner[k] >= 0 && isField(w, k);
+
+/** A wizard's pane standing between the heap and where its stampers come from: [slot, its middle], the nearest to the heap's middle, or undefined. */
+function heapPane(w: World): [number, number, number] | undefined {
+  const k0 = w.flame!.state[FS.phase];
+  if (k0 >= FLAME_PHASE.done) return undefined;
+  const [a, b] = heapSpan(k0), mid = (a + b) / 2, wl = w.walls;
+  let best: [number, number, number] | undefined, bd = Infinity;
+  for (let k = 0; k < MAX_WALLS; k++) {
+    if (!myPane(w, k)) continue;
+    const x = (wl.x1[k] + wl.x2[k]) / 2, y = (wl.y1[k] + wl.y2[k]) / 2;
+    if (x < a - 1 || x > b + 1 || y >= FLAME.lineY || y < FLAME.lineY - FLAME.from) continue;
+    const d = len(x - mid, y - FLAME.lineY);
+    if (d < bd) { bd = d; best = [k, x, y]; }
+  }
+  return best;
+}
+
+/** The pane stamper i is up against on its way to the fire (the brute: the one it has gone for), or -1. */
+export function paneInWay(w: World, i: number): number {
+  const f = w.flame!, b = w.bodies, wl = w.walls, x = b.x[i], y = b.y[i];
+  if (f.tag[i] === FTAG.brute) {
+    const p = heapPane(w);
+    return p && segLen(x, y, wl.x1[p[0]], wl.y1[p[0]], wl.x2[p[0]], wl.y2[p[0]]) <= b.r[i] + STRUCT.wallThickness + 0.3 ? p[0] : -1;
+  }
+  const dx = f.spotX[i] - x, dy = f.spotY[i] - y, d = len(dx, dy);
+  if (d < 1e-6) return -1;
+  for (let k = 0; k < MAX_WALLS; k++) {
+    if (!myPane(w, k) || segLen(x, y, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]) > b.r[i] + STRUCT.wallThickness + 0.15) continue;
+    const t = rayHitsSeg(x, y, dx / d, dy / d, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
+    if (t >= 0 && t < d) return k;
+  }
+  return -1;
+}
+
+/** Where a stamper is making for this tick: its spot on the heap, where it stands (to beat on a pane), or the brute's pane. */
+export function stamperSpot(w: World, i: number): [number, number] | undefined {
+  const f = w.flame!, b = w.bodies;
+  if (f.tag[i] !== FTAG.stamper && f.tag[i] !== FTAG.brute) return undefined;
+  if (paneInWay(w, i) >= 0) return [b.x[i], b.y[i]];
+  const p = f.tag[i] === FTAG.brute ? heapPane(w) : undefined;
+  return p ? [p[1], p[2]] : [f.spotX[i], f.spotY[i]];
+}
+
+/** Which way a stamper faces where it stands: at the pane it is beating, else as it came. */
+export function stamperFace(w: World, i: number): number {
+  const k = paneInWay(w, i), b = w.bodies, wl = w.walls;
+  return k < 0 ? b.face[i] : atan2Turns((wl.y1[k] + wl.y2[k]) / 2 - b.y[i], (wl.x1[k] + wl.x2[k]) / 2 - b.x[i]);
+}
+
+/** A blow cracks the whole pane it lands on; enough of them break it. */
+function crack(w: World, k: number, share: number): void {
+  const wl = w.walls, owner = wl.owner[k], born = wl.born[k];
+  for (let n = 0; n < MAX_WALLS; n++) {
+    if (wl.owner[n] !== owner || wl.born[n] !== born || !isField(w, n)) continue;
+    wl.hp[n] -= wl.maxHp[n] * share;
+    if (wl.hp[n] > 1e-6) continue;
+    wl.type[n] = WALL.none;
+    w.events.push({ tick: w.clock[0], kind: 'burst', who: owner, x: (wl.x1[n] + wl.x2[n]) / 2, y: (wl.y1[n] + wl.y2[n]) / 2, amount: 0.8, look: EL.shield, ev: EV.wallBreak });
+  }
+}
+
 /** Is body i on its spot and able to stamp? */
 export const stamping = (w: World, i: number): boolean => {
   const f = w.flame!, b = w.bodies;
   return (f.tag[i] === FTAG.stamper || f.tag[i] === FTAG.brute) && b.kind[i] === KIND.enemy && !b.stun[i] && !b.frozen[i] && !b.down[i]
-    && len(b.x[i] - f.spotX[i], b.y[i] - f.spotY[i]) <= FLAME.onHeap;
+    && len(b.x[i] - f.spotX[i], b.y[i] - f.spotY[i]) <= FLAME.onHeap && paneInWay(w, i) < 0;
 };
 
 /** Sends a stamper to heap k from the north (side -1) or the south (1). */
@@ -133,7 +201,8 @@ function send(w: World, k: number, side: number, tag: number): void {
   const [a, b] = heapSpan(k), mid = (a + b) / 2;
   let sent = 0;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.flame!.tag[i] === tag && w.bodies.kind[i] === KIND.enemy) sent++;
-  const at = [-2, 1.2, -0.4, 2.6][sent & 3];
+  // at the second heap, spread over more of it than one pane covers
+  const at = (k ? [-3, 1, 2.8, -1] : [-2, 1.2, -0.4, 2.6])[sent & 3];
   const i = spawnEnemy(w, tag === FTAG.brute ? ARCH.brute : ARCH.swarmer, mid + at * 1.5, FLAME.lineY + side * FLAME.from, { face: side < 0 ? 0.25 : 0.75 });
   body(w, i, tag, mid + at, FLAME.lineY + side * 0.3);
 }
@@ -169,7 +238,7 @@ function burnHeaps(w: World): void {
       if (++v[at + FW.stamp] >= T(FLAME.stampOut)) { v[at + FW.lit] = 0; v[at + FW.stamp] = 0; v[at + FW.feedT] = T(FLAME.smother); note(w, 'Stamped out', mid, FLAME.lineY); continue; }
     } else {
       if (v[at + FW.stamp] > 0) v[at + FW.stamp]--;
-      v[at + FW.burned] += 1 / T(FLAME.burn);
+      v[at + FW.burned] += 1 / T(FLAME.burn[k]!);
     }
     if (k === 1 && !st[FS.bruteCame]) v[at + FW.burned] = Math.min(v[at + FW.burned], FLAME.bruteCap);
     if (v[at + FW.burned] >= 1) { v[at + FW.burned] = 1; v[at + FW.lit] = 0; burned(w, k); }
@@ -181,7 +250,7 @@ function burned(w: World, k: number): void {
   const f = w.flame!, st = f.state, b = w.bodies;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (f.tag[i] === FTAG.heap && f.spotX[i] === k) { b.kind[i] = KIND.none; f.tag[i] = FTAG.none; }
-    else if (f.tag[i] === FTAG.stamper || f.tag[i] === FTAG.brute) f.tag[i] = FTAG.angry;
+    else if (f.tag[i] === FTAG.stamper || f.tag[i] === FTAG.brute || f.tag[i] === FTAG.angry) f.tag[i] = FTAG.none; // the party's now, for good
   }
   st[FS.wave] = -T(FLAME.first);
   if (k === 0) {
@@ -206,7 +275,7 @@ const archerCount = (w: World): number => (wizards(w) === 1 ? 2 : 3);
 
 function archer(w: World, k: number): void {
   const [x, y] = FLAME.archers[k];
-  body(w, spawnEnemy(w, ARCH.caster, x, y, { face: 0.25, dmg: FLAME.arrow }), FTAG.archer, x, y);
+  body(w, spawnEnemy(w, ARCH.caster, x, y, { face: 0.25 }), FTAG.archer, x, y);
 }
 
 function fillOpenGround(w: World): void {
@@ -228,24 +297,30 @@ function reinforce(w: World): void {
   }
 }
 
-/** The stampers: sent in pairs while the heap burns, turned on whoever hits them, breaking panes in their way. */
+/** The stampers: sent in pairs while the heap burns, turned for a moment on whoever hits them, beating down panes in their way. */
 function stampers(w: World): void {
   const f = w.flame!, st = f.state, b = w.bodies, phase = st[FS.phase];
   if (phase === FLAME_PHASE.done) return;
-  const at = phase * W_LEN, n = wizards(w);
+  const at = phase * W_LEN, n = wizards(w), pane = heapPane(w);
   let coming = 0, brute = -1;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
-    const tag = f.tag[i];
-    if (tag !== FTAG.stamper && tag !== FTAG.brute) continue;
+    let tag: number = f.tag[i];
+    if (tag !== FTAG.stamper && tag !== FTAG.brute && tag !== FTAG.angry) continue;
     if (b.kind[i] !== KIND.enemy) continue;
-    // a goblin turns on whoever touches it; the brute shrugs off a touch
-    if (tag === FTAG.brute ? b.hp[i] < b.maxHp[i] * (1 - FLAME.brutePatience) : b.lastHit[i] > 0) { f.tag[i] = FTAG.angry; continue; }
-    if (tag === FTAG.brute) brute = i; else coming++;
-    // a pane across its way is broken down: it wants the fire
-    if (!stamping(w, i) && w.clock[0] % 60 === i % 60) {
-      const k = wallAt(w, b.x[i], b.y[i], b.r[i] + 0.15, TEAM.enemies);
-      if (k >= 0 && k < MAX_WALLS && w.walls.owner[k] >= 0) damageWall(w, k, ARCHETYPES[b.arch[i]].damage * 2, 0, b.x[i], b.y[i]);
-    }
+    // a goblin turns on whoever hits it, and goes back once left alone; the brute shrugs off a touch, and everything while there is a pane to break
+    const big = b.arch[i] === ARCH.brute, hit = b.lastHit[i] > 0 && w.clock[0] - b.lastHit[i] < T(FLAME.back);
+    const roused = big ? hit && !pane && b.hp[i] < b.maxHp[i] * (1 - FLAME.brutePatience) : hit;
+    tag = f.tag[i] = roused ? FTAG.angry : big ? FTAG.brute : FTAG.stamper;
+    if (!big) coming++;
+    if (tag === FTAG.angry) continue;
+    if (big) brute = i;
+    const k = paneInWay(w, i);
+    if (k < 0) continue;
+    b.slamX[i] = b.x[i] + 100; // the brute's blow on glass rolls no shockwave: put its start out of reach
+    if (b.ai[i] !== AI.cooldown || b.aiT[i] !== 0) continue; // the tick its blow lands
+    damageWall(w, k, ARCHETYPES[b.arch[i]].damage, 0, b.x[i], b.y[i]);
+    crack(w, k, big ? FLAME.bruteCrack : FLAME.crack);
+    if (big) st[FS.bruteCame] = 1;
   }
   if (phase === FLAME_PHASE.second && st[FS.brute] && !st[FS.bruteCame] && (brute < 0 || stamping(w, brute))) st[FS.bruteCame] = 1;
   if (!f.wedge[at + FW.lit]) return;
@@ -255,7 +330,8 @@ function stampers(w: World): void {
   }
   const t = ++st[FS.wave], gap = T(FLAME.every / (1 + FLAME.morePer * (n - 1))), cap = FLAME.capBase + FLAME.capPer * n;
   if (t === 0 && coming < cap) send(w, phase, -1, FTAG.stamper);
-  if (t === T(FLAME.stagger) && coming < cap) send(w, phase, 1, FTAG.stamper);
+  // at the second heap every stamper comes from outside, so a pane beyond it stands in their way
+  if (t === T(FLAME.stagger) && coming < cap) send(w, phase, phase === FLAME_PHASE.first ? 1 : -1, FTAG.stamper);
   if (t >= Math.max(gap, T(FLAME.stagger) + 1)) st[FS.wave] = -1;
 }
 
@@ -297,7 +373,7 @@ export function soldierPost(w: World, i: number): [number, number] | undefined {
   for (let k = 0; k < MAX_WALLS; k++) {
     if (wl.owner[k] < 0 || !isField(w, k)) continue;
     const x = (wl.x1[k] + wl.x2[k]) / 2, y = (wl.y1[k] + wl.y2[k]) / 2;
-    if (y < home[1] - 2 && y > FLAME.lineY - 3 && x < px) { px = x; py = y; }
+    if (y < home[1] - 2 && y > FLAME.lineY + 0.5 && x < px) { px = x; py = y; }
   }
   if (px === Infinity) return home;
   return [px + (f.spotX[i] - FLAME.soldiers[2][0]), py + FLAME.behind];

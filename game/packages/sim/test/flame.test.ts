@@ -1,6 +1,6 @@
 // The flame room (flame.ts): guarding a heap from goblins, then from behind your own glass, played with real inputs.
 import { describe, expect, it } from 'vitest';
-import { ARCH, BTN, EL, FLAME, FLAME_PHASE, FS, FTAG, FW, KIND, MAX_SEATS, MAX_WALLS, T, TERRAIN, WALL, W_LEN, joinSeat, hashWorld, restore, snapshot, step, type World } from '../src';
+import { ARCH, BTN, EL, EV, FLAME, FLAME_PHASE, FS, FTAG, FW, KIND, MAX_SEATS, MAX_WALLS, T, TERRAIN, WALL, W_LEN, joinSeat, hashWorld, paneInWay, restore, stamping, snapshot, step, type World } from '../src';
 import { burned, flame, inputs, lit, phase, play, put, botInput, type Hands } from './flame-play';
 
 const party = (n: number): Hands[] => Array.from({ length: n }, () => ({ t: 0 }));
@@ -113,9 +113,34 @@ describe('the flame room', () => {
     w.bodies.lastHit[brute] = w.clock[0];
     step(w, inputs({}));
     expect(w.flame!.tag[brute]).toBe(FTAG.brute);
+    for (let k = 0; k < MAX_WALLS; k++) if (w.walls.owner[k] === 0) w.walls.type[k] = WALL.none; // with a pane up it goes for the pane instead
     w.bodies.hp[brute] = w.bodies.maxHp[brute] * 0.5;
+    w.bodies.lastHit[brute] = w.clock[0];
     step(w, inputs({}));
     expect(w.flame!.tag[brute]).toBe(FTAG.angry);
+    // left alone, both go back to the fire
+    w.bodies.lastHit[brute] = w.clock[0] - T(FLAME.back);
+    step(w, inputs({}));
+    expect(w.flame!.tag[brute]).toBe(FTAG.brute);
+  });
+
+  it('a pane beyond the second heap holds a stamper off it until it is beaten down', () => {
+    const w = flame(), hands = party(1);
+    until(w, 120, (x) => phase(x) === FLAME_PHASE.second, hands);
+    const paneUp = () => Array.from({ length: MAX_WALLS }, (_, k) => k).filter((k) => w.walls.type[k] === WALL.barrier && w.walls.owner[k] === 0);
+    until(w, 60, (x) => paneUp().length > 0 && lit(x, 1), hands);
+    const stuck = () => bodies(w, FTAG.stamper).filter((i) => paneInWay(w, i) >= 0);
+    // stand well back and leave it to them
+    put(w, 0, -12, 14);
+    w.seats.conc[0] = 100;
+    let held = false, broke = false;
+    for (let t = 0; t < T(60) && !broke; t++) {
+      step(w, inputs({}));
+      held ||= stuck().some((i) => !stamping(w, i));
+      broke = w.events.some((e) => 'ev' in e && e.ev === EV.wallBreak);
+    }
+    expect(held).toBe(true);
+    expect(broke).toBe(true);
   });
 
   it('once done, X starts it over', () => {

@@ -154,6 +154,9 @@ export const holdOf = (w: World, owner: number): number => {
   return Math.max(0, Math.min(1, (w.seats.conc[owner] - STRUCT.reserve) / (max - STRUCT.reserve)));
 };
 
+/** What segment k looks to have left: how firmly it is held, or less where blows have cracked it (the flame room's panes). */
+const soundOf = (w: World, s: { k: number; owner: number }): number => Math.min(holdOf(w, s.owner), w.walls.maxHp[s.k] > 0 && w.walls.type[s.k] === WALL.barrier ? w.walls.hp[s.k] / w.walls.maxHp[s.k] : 1);
+
 /** How strained a field looks, 0..1: nothing while its caster has over 45% of their headroom, full at the reserve. */
 const strainOf = (w: World, owner: number): number =>
   owner < 0 || owner >= MAX_SEATS ? 0 : Math.min(1, Math.max(0, (0.45 - holdOf(w, owner)) / 0.35));
@@ -731,7 +734,7 @@ export class ForceFields {
     this.passes(w, tick);
     // what went since the last step: broken (the sim's burst at its middle) or let go
     const now = new Map<number, { seg: Seg; hpK: number }>();
-    for (const s of this.segments(w)) now.set(s.k, { seg: s, hpK: holdOf(w, s.owner) });
+    for (const s of this.segments(w)) now.set(s.k, { seg: s, hpK: soundOf(w, s) });
     for (const [k, p] of this.prev) {
       const still = now.get(k);
       if (still && still.seg.born === p.seg.born) {
@@ -799,7 +802,7 @@ export class ForceFields {
     this.ends = this.ends.filter((e) => e.tick <= tick);
     this.spent.rewind(tick);
     this.prev.clear();
-    for (const s of this.segments(w)) this.prev.set(s.k, { seg: s, hpK: holdOf(w, s.owner) });
+    for (const s of this.segments(w)) this.prev.set(s.k, { seg: s, hpK: soundOf(w, s) });
   }
 
   hide(): void { this.group.visible = this.haze.visible = this.coatHaze.visible = false; }
@@ -881,7 +884,7 @@ export class ForceFields {
       }
     };
     for (const s of segs) {
-      const age = t - s.born * SEC, hpK = holdOf(w, s.owner);
+      const age = t - s.born * SEC, hpK = soundOf(w, s);
       // it erupts out of the seam, overshoots its height and settles with a wobble
       const up = age - SEAM_IN * 0.6, r = Math.max(0, Math.min(1, up / RISE)), q = r - 1;
       const settle = up > RISE ? 0.05 * Math.sin((up - RISE) * 20) * Math.exp(-(up - RISE) * 5) : 0;

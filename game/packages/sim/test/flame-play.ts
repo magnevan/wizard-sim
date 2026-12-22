@@ -33,7 +33,8 @@ export interface Hands { t: number; cast?: 'light' | 'nova' | 'pane' | 'heal'; }
 
 /**
  * One tick of a plain player: stands `back` u south of the live heap, lights it with Fire when it is out, throws a Fire
- * nova when goblins are close, heals itself when hurt, and on the open ground keeps a pane up north of itself.
+ * nova when goblins are close, heals itself when hurt, and at the second heap
+ * the first wizard keeps a pane up beyond it.
  */
 export function botInput(w: World, i: number, h: Hands, o: { pane?: boolean } = {}): Partial<PlayerInput> {
   const b = w.bodies, s = w.seats, k = Math.min(1, phase(w));
@@ -44,19 +45,21 @@ export function botInput(w: World, i: number, h: Hands, o: { pane?: boolean } = 
   for (let t = MAX_SEATS; t < b.kind.length; t++) if (b.kind[t] === KIND.enemy && stamping(w, t)) on = t;
   let paneUp = false;
   for (let n = 0; n < w.walls.type.length; n++) if (w.walls.type[n] && w.walls.owner[n] === i) paneUp = true;
+  // with a pane on the second heap: the first wizard holds its west end, the others the open east one
+  const shields = o.pane !== false && k === 1 && i === 0;
+  const post = o.pane !== false && k === 1 ? (x0 + x1) / 2 + (i === 0 ? -1.5 : 2 + (i - 1) * 0.6) : hx;
   // go to whoever is stamping, else to the post
-  const gx = on === undefined ? hx : b.x[on], gy = on === undefined ? hy : b.y[on] + 1.8;
+  const gx = on === undefined ? post : b.x[on], gy = on === undefined ? hy : b.y[on] + 1.8;
   // round the two stumps, which stand on the straight way west
   const far = k === 1 && b.x[i] > -15;
   const dx = (far ? -18 : gx) - b.x[i], dy = (far ? 6.6 : gy) - b.y[i], d = Math.hypot(dx, dy);
   const move = d > 0.6 ? { moveX: Math.round((dx / d) * 127), moveY: Math.round((dy / d) * 127) } : {};
   const fire = s.runes[i * 11 + EL.fire - 1], life = s.runes[i * 11 + EL.life - 1];
 
-  const bow0 = foe(w, i, 60, ARCH.caster);
   if (!h.cast) {
     h.t = 0;
     if (b.hp[i] < b.maxHp[i] * 0.5 && life >= 1) h.cast = 'heal';
-    else if (o.pane !== false && k === 1 && !paneUp && bow0 && b.x[i] < 0 && d < 8 && s.conc[i] > 45) h.cast = 'pane';
+    else if (shields && !paneUp && d < 1.5 && s.conc[i] > 30 && (!near || near[2] > 1.6)) h.cast = 'pane';
     else if (near && near[2] < 2.6 && fire >= 1) h.cast = 'nova';
     else if (d < 1.5 && !lit(w, k) && fire >= 1) h.cast = 'light';
     else return { ...move, ...aimAt(w, i, hx, FLAME.lineY) };
@@ -64,9 +67,8 @@ export function botInput(w: World, i: number, h: Hands, o: { pane?: boolean } = 
   const t = h.t++, cast = h.cast;
   const el = cast === 'heal' ? EL.life : cast === 'pane' ? EL.shield : EL.fire;
   const button = cast === 'heal' ? BTN.self : cast === 'pane' ? BTN.area : cast === 'nova' ? BTN.weapon : BTN.force;
-  // a pane goes up between the player and the nearest archer
-  const bow = foe(w, i, 60, ARCH.caster);
-  const at = cast === 'pane' && bow ? aimAt(w, i, b.x[i] + ((bow[0] - b.x[i]) / bow[2]) * 3.5, b.y[i] + ((bow[1] - b.y[i]) / bow[2]) * 3.5) : aimAt(w, i, (x0 + x1) / 2, FLAME.lineY);
+  // a pane goes up beyond the heap
+  const at = cast === 'pane' ? aimAt(w, i, b.x[i], FLAME.lineY - 1.8) : cast === 'nova' && near ? aimAt(w, i, near[0], near[1]) : aimAt(w, i, (x0 + x1) / 2, FLAME.lineY);
   const hold = cast === 'light' ? 50 : 14;
   if (t >= hold + 30) h.cast = undefined;
   if (t === 0) return { press0: el, ...at, ...move };

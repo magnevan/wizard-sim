@@ -189,7 +189,7 @@ class Pen {
 interface Pylon { x: number; g: number; metal: T.Mesh; metalAt: number; light: T.Mesh; lightAt: number; glow: T.Mesh; glowAt: number; k: number; drawn: number }
 
 /** Unit sphere's triangles, for the balls. */
-const BALL = new T.SphereGeometry(1, 14, 10).toNonIndexed().attributes.position as T.BufferAttribute;
+const BALL = new T.SphereGeometry(1, 14, 8).toNonIndexed().attributes.position as T.BufferAttribute;
 const BEAM = 6, BALL_R = 0.36, HINGE = 0.46;
 /** Vertices of a pylon's lights: the lit ball, its beam and the cup's. */
 const LIGHT_VERTS = BALL.count + BEAM * 6 + SIDES * 3;
@@ -333,7 +333,8 @@ export function shieldLine(site: BatterySite, scene: (x: number, y: number) => T
       for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) glow.vert([X, g, z], [0, 1, 0], col(0xffd998, 1.7), u, v);
     }
     const ms = stone.mesh(STONE), mm = metal.mesh(METAL), mb = bed.mesh(LIGHT), ml = light.mesh(LIGHT), mg = glow.mesh(GLOW), md = shade.mesh(SHADE);
-    for (const m of [ms, mm]) m.castShadow = m.receiveShadow = true;
+    // the stone lies too low to throw more than the shade painted at its foot
+    mm.castShadow = ms.receiveShadow = mm.receiveShadow = true;
     for (const q of own) pylons.push({ ...q, metal: mm, light: ml, glow: mg, k: 0, drawn: -1 });
     beds.push({ a, b, mesh: mb, from: 0, to: bed.p.length / 3, dark: ASLEEP, lit: LIT }, { a, b, mesh: mg, from: 0, to: glowBed, dark: [0, 0, 0], lit: col(0xffc870, 0.45) });
     // what moves stays inside these, so they are never measured again

@@ -17,4 +17,6 @@ topic: The opening and the battery
 
 **Rejected.** The other painted looks: broken stones that float up and lock together, carved stone blocks that open on a blade of light, tuning forks round a crystal, and a low channel with no tall pylons (`/mnt/project-files/astra/2026-12-22-shield-pylons/sheet.jpg`).
 
+![Before, and the new line](../../reference/shield-line-2026-12-22.jpg)
+
 **Record.** Replaces the blue and gold pylons of [the lotus blink](2026-12-19-lotus-blink.md). Code: [the shield's line](../code/2026-12-22-shield-line.md).

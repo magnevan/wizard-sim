@@ -1,12 +1,14 @@
-"""The yard's three soldiers' moves: one clips file each, from Meshy's downloads, with the arms a clip can't give.
+"""The scenery people's moves (the yard's soldiers, the start court's teacher and graduates): one clips file each, from
+Meshy's downloads, with the arms a clip can't give.
 
-  $BLENDER --background --python tools/sprites-3d/soldier_moves.py -- <folder of Meshy downloads> <slug> <out clips.glb>
+  $BLENDER --background --python tools/sprites-3d/people_moves.py -- <folder of Meshy downloads> <slug> <out clips.glb>
 
-SOLDIERS names each move's file, clip and stretch. A move marked `swing` runs there and back, so any clip loops. Arms are
+PEOPLE names each move's file, clip and stretch. A move marked `swing` runs there and back, so any clip loops. Arms are
 posed once and hold that place on the chest through the whole move (HOLDS): the hurt soldier's left arm lies in a sling,
-and the old one clutches his once the drum has hit him. The sling (a cradle under the forearm, a strap round the neck) is
-laid on that pose and skinned to the chest alone, which is what the still arm hangs on. Lengths are metres of Meshy's
-1.7 m rig, Blender axes: facing -Y, the left hand at +X.
+the old one clutches his once the drum has hit him, the teacher's left hand carries her list, and the graduates hold
+their hilts clear of their faces. The sling (a cradle
+under the forearm, a strap round the neck) is laid on that pose and skinned to the chest alone, which is what the still
+arm hangs on. Lengths are metres of Meshy's 1.7 m rig, Blender axes: facing -Y, the left hand at +X.
 """
 import math, os, sys
 import bpy, bmesh
@@ -15,10 +17,10 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from props import mat
-from sergeant_moves import FPS, solve, write_clips
+from sergeant_moves import FPS, close_fists, solve, write_clips
 
 # move: (folder/file, clip name part or None for the file's only one, from s, to s or None for its end, swing, arms held)
-SOLDIERS = {
+PEOPLE = {
     'old-soldier': {
         'teach': ('old-soldier-clips/animation.glb', 'talk_with', 0, None, False, None),
         'walking': ('old-soldier-rig/walking.glb', None, 0, None, False, None),
@@ -36,9 +38,27 @@ SOLDIERS = {
         'walking': ('sling-soldier-rig/walking.glb', None, 0, None, False, 'sling'),
         'tense': ('sling-soldier-tense/animation.glb', None, 0, None, True, 'sling'),
     },
+    'master': {
+        'read': ('master-clips/animation.glb', 'long_breathe', 0, None, False, 'board'),
+        'say': ('master-clips/animation.glb', 'right_hand_open', 0, None, False, 'board'),
+        'walking': ('master-rig/walking.glb', None, 0, None, False, 'board'),
+    },
+    'graduate-1': {
+        'watch': ('graduate-1-show/animation.glb', None, 0.6, None, True, None),
+        'after': ('graduate-1-clips/animation.glb', 'short_breathe', 0, None, False, 'clasp'),
+        'walking': ('graduate-1-rig/walking.glb', None, 0, None, False, None),
+    },
+    'graduate-2': {
+        'watch': ('graduate-2-nervous/animation.glb', None, 0.6, None, True, 'hilt'),
+        'after': ('graduate-2-clips/animation.glb', 'confused_scratch', 0, None, False, 'hilt'),
+        'walking': ('graduate-2-rig/walking.glb', None, 0, None, False, 'hilt'),
+    },
 }
 LEFT, RIGHT = ('LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand'), ('RightShoulder', 'RightArm', 'RightForeArm', 'RightHand')
-HOLDS = {'sling': LEFT, 'clutch': LEFT + RIGHT}
+HOLDS = {'sling': LEFT, 'clutch': LEFT + RIGHT, 'board': LEFT, 'hilt': LEFT, 'clasp': LEFT + RIGHT}
+TAKEN = {'clasp': ('graduate-1-shock/animation.glb', 0.42)}   # holds taken from a clip as it stands at that second
+FISTS = ('graduate-1', 'graduate-2')   # their hands are closed, for the hilt
+NOD = {('master', 'read'): 16}   # degrees the head bows on top of the clip
 FIST = (-0.03, 0.27, -0.06)   # the left fist from the chest's middle: to the left, ahead, up
 BLUE = (0.045, 0.12, 0.42)    # a guard's neckerchief, pressed into service
 OFF, WIDE = 0.018, 0.035      # the strap: off the shirt, and half its width
@@ -54,6 +74,14 @@ def hold(arm, how):
     """Poses the arms of HOLDS[how] on the body as it stands; each bone's own turn, to keep."""
     pose = arm.pose.bones
     mid = (pose['LeftArm'].head + pose['RightArm'].head) / 2
+    if how == 'board':   # the left hand out in front, palm up under the board, which tips toward her face
+        rot = frame((-0.4, -0.8, 0.45), (-0.2, -0.4, -0.9))
+        solve(arm, 'Left', rot, mid + Vector((0.13, -0.24, -0.2)), 1)
+        return {b: pose[b].matrix_basis.copy() for b in HOLDS[how]}, mid, rot
+    if how == 'hilt':   # the left fist up beside the belly, thumb up
+        rot = frame((-0.25, -0.95, 0.15), (0.95, -0.25, 0))
+        solve(arm, 'Left', rot, mid + Vector((0.17, -0.24, -0.24)), 1)
+        return {b: pose[b].matrix_basis.copy() for b in HOLDS[how]}, mid, rot
     # the left across the chest, the hand a little higher than the elbow, the thumb up
     rot = frame((-0.93, -0.25, 0.22), (0, -1, 0))
     solve(arm, 'Left', rot, mid + Vector((FIST[0], -FIST[1], FIST[2] - 0.16)), 1)
@@ -141,10 +169,10 @@ def sling(arm, mesh, mid, rot):
 
 def main():
     folder, slug, dst = sys.argv[sys.argv.index('--') + 1:][:3]
-    moves = SOLDIERS[slug]
+    moves = PEOPLE[slug]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene; arm = mesh = None; acts = {}
-    for path in dict.fromkeys(m[0] for m in moves.values()):
+    for path in dict.fromkeys([m[0] for m in moves.values()] + [TAKEN[m[5]][0] for m in moves.values() if m[5] in TAKEN]):
         old, had = set(bpy.data.objects), set(bpy.data.actions)
         bpy.ops.import_scene.gltf(filepath=os.path.join(folder, path))
         new = [o for o in bpy.data.objects if o not in old]
@@ -178,16 +206,22 @@ def main():
         act = next(a for a in acts[path] if not part or part in a.name.lower())
         end = act.frame_range[1] / fps; t1 = min(t1 or end, end)
         if how and how not in held:
-            show(act, t0); held[how], mid, rot = hold(arm, how)
+            if how in TAKEN:
+                show(acts[TAKEN[how][0]][0], TAKEN[how][1]); held[how] = {b: pose[b].matrix_basis.copy() for b in HOLDS[how]}
+            else:
+                show(act, t0); held[how], mid, rot = hold(arm, how)
             if how == 'sling': sling(arm, mesh, mid, rot)
         n = round((t1 - t0) * FPS); made[name] = frames = []
         for i in range(n + 1):
             show(act, min(t0 + i / FPS, t1))
             for b, m in held.get(how, {}).items(): pose[b].matrix_basis = m
+            if (slug, name) in NOD:
+                head = pose['Head']; head.matrix_basis = head.matrix_basis @ Matrix.Rotation(math.radians(NOD[slug, name]), 4, 'X')
             frames.append([(pb.location.copy(), pb.rotation_quaternion.copy()) for pb in pose])
         if swing: frames += frames[-2:0:-1] + frames[:1]
         print(f'{slug} {name}: {(len(frames) - 1) / FPS:.2f} s')
     write_clips(sc, arm, made)
+    if slug in FISTS: close_fists(arm, mesh)
     for img in bpy.data.images:
         if img.size[0] > 1024: img.scale(1024, 1024)
     bpy.ops.export_scene.gltf(filepath=dst, export_format='GLB', export_animation_mode='NLA_TRACKS', export_image_format='JPEG',

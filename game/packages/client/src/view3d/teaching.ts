@@ -1,6 +1,6 @@
 /**
  * The teaching court as seen (sim teaching.ts): the bench machine choking, bursting and smoking, the court lamps dying
- * after it one by one, and the people there (stand-ins from the scenery people's models: they block nothing). All of it
+ * after it one by one, and the people there (scenery: they block nothing). All of it
  * is read from w.teach, so a rollback or a late joiner sees the same. Placeholder effects until the court has its own art.
  */
 import * as THREE from 'three';
@@ -23,15 +23,19 @@ const SEEN = 45;
 const FLASH_S = 0.5, SPARK_S = 1.1, BURST_R = 6;
 const SPARKS = 90;
 
-/** Who stands in the court: a model and clip, where from the bench marker (u), and how far they step back at the burst. */
-const PEOPLE: readonly { slug: string; move: string; dx: number; dy: number; back: number; hold?: number }[] = [
-  // the master, beside the postings board (the board is 22 u west of the bench)
-  { slug: 'nurse', move: 'look', dx: -18, dy: -3.5, back: 0 },
-  // three graduates round the bench
-  { slug: 'groundskeeper', move: 'look', dx: -4.5, dy: -0.5, back: 1.8 },
-  { slug: 'groundskeeper', move: 'idle', dx: 3.6, dy: -0.5, back: 1.8 },
-  { slug: 'nurse', move: 'idle', dx: 2, dy: 2.6, back: 1.6 },
+/**
+ * Who stands in the court: a model, where from the bench marker (u), its clip until the bench bursts and the one after, and
+ * how far they step back at the burst.
+ */
+const PEOPLE: readonly { slug: string; move: string; after: string; dx: number; dy: number; back: number }[] = [
+  // the teacher, reading her list beside the postings board (the board is 22 u west of the bench)
+  { slug: 'master', move: 'read', after: 'read', dx: -18, dy: -3.5, back: 0 },
+  // two graduates, one off each end of the bench and on the side where the hand with the hilt is toward the camera
+  { slug: 'graduate-1', move: 'watch', after: 'after', dx: -5.6, dy: -3, back: 1.8 },
+  { slug: 'graduate-2', move: 'watch', after: 'after', dx: 5.6, dy: -3, back: 1.8 },
 ];
+/** Half-life (s) of the blend from one of their moves into the next, and how fast they turn (per s). */
+const BLEND = 0.1, TURN = 7;
 
 /** A soft round spot, made once: the halo every glow here is. */
 function halo(): THREE.Texture {
@@ -43,7 +47,7 @@ function halo(): THREE.Texture {
   return new THREE.CanvasTexture(c);
 }
 
-interface Extra { holder: THREE.Group; inst: Inst }
+interface Extra { holder: THREE.Group; inst: Inst; face: number }
 
 export class TeachView {
   private readonly group = tag(new THREE.Group(), 'effects');
@@ -63,6 +67,7 @@ export class TeachView {
   private readonly smoke = smokeMesh({ z: 0, r: 0.12, puffs: 12, life: 5, rise: 2.6, drift: 0.9, grow: 1, lit: '#b9b0aa', shade: '#4b4650' }, 1 / 0.6);
   private readonly light = new THREE.PointLight(VIOLET, 0, 18, 1.5);
   private readonly extras: (Extra | null)[] = PEOPLE.map(() => null);
+  private peopleAt = 0;
   private readonly at = new THREE.Object3D();
 
   constructor(private readonly parent: THREE.Object3D) {
@@ -208,7 +213,8 @@ export class TeachView {
   }
 
   private people(w: World, at: { x: number; y: number }, t: number, since: number, ground: (x: number, y: number) => THREE.Vector3): void {
-    const speaking = captionNow(w)?.key === 'postings';
+    const speaking = captionNow(w)?.key === 'postings', turn = 1 - Math.exp(-TURN * Math.min(0.1, Math.max(0, t - this.peopleAt)));
+    this.peopleAt = t;
     PEOPLE.forEach((p, n) => {
       const m = model(p.slug);
       if (!m) return; // still loading
@@ -219,7 +225,7 @@ export class TeachView {
         holder.scale.setScalar(BODY_SCALE);
         holder.add(inst.root);
         this.group.add(holder);
-        e = this.extras[n] = { holder, inst };
+        e = this.extras[n] = { holder, inst, face: NaN };
       }
       // away from the bench: a quick step at the burst, and they stay back
       const bx = p.dx, by = p.dy + BENCH_NORTH, away = Math.hypot(bx, by) || 1;
@@ -227,10 +233,13 @@ export class TeachView {
       const x = at.x + p.dx + (bx / away) * step, y = at.y + p.dy + (by / away) * step;
       e.holder.position.copy(ground(x, y));
       e.holder.updateMatrixWorld(true);
-      // the graduates watch the bench; the master turns to the court's middle to speak
-      const face = p.back ? Math.atan2(-by, -bx) : speaking ? Math.atan2(2, 10) : Math.atan2(-by, -bx);
-      const stepping = u > 0 && u < 1, move = stepping ? 'walk' : p.move, dur = m.meta.clips[move]?.duration ?? 1;
-      pose(e.inst, m, { move, t: (t + n * 0.7) % dur, face, flash: false });
+      // the graduates watch the bench; the teacher looks up from her list and turns to the court's middle to speak
+      const face = p.back ? Math.atan2(-by, -bx) : speaking ? Math.atan2(5, 10) : Math.atan2(-by, -bx);
+      e.face = Number.isNaN(e.face) ? face : e.face + Math.atan2(Math.sin(face - e.face), Math.cos(face - e.face)) * turn;
+      // (the step back is the walk run backwards)
+      const stepping = u > 0 && u < 1, move = stepping ? 'walk' : speaking && !p.back ? 'say' : since > 0 ? p.after : p.move;
+      const dur = m.meta.clips[move]?.duration ?? 1;
+      pose(e.inst, m, { move, t: stepping ? dur * (1 - u * 0.6) : (t + n * 0.7) % dur, face: e.face, flash: false, hl: BLEND, now: t }, `court ${p.slug}`);
     });
   }
 }

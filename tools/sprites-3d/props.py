@@ -32,6 +32,9 @@ STONE = lambda: mat('prop stone', (0.50, 0.50, 0.50))
 CLOTH = lambda: mat('prop cloth', (0.10, 0.14, 0.42))
 RUNE = lambda: mat('prop rune', (0.70, 0.30, 1.0), emit=3.0)
 STRING = lambda: mat('prop string', (0.85, 0.78, 0.55))
+GILT = lambda: mat('prop gilt', (0.76, 0.44, 0.08))
+PAPER = lambda: mat('prop paper', (0.86, 0.78, 0.60))
+INK = lambda: mat('prop ink', (0.20, 0.12, 0.08))
 
 
 def _obj(name, material):
@@ -54,6 +57,12 @@ def box(name, c, size, material, toward=None):
     o = _obj(name, material); o.scale = size
     if toward: o.rotation_euler = Vector(toward).to_track_quat('Z', 'Y').to_euler()
     return o
+
+
+def ball(name, c, r, material):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=6, radius=r, location=c)
+    bpy.ops.object.shade_smooth()
+    return _obj(name, material)
 
 
 def cone(name, a, b, r, material, verts=8):
@@ -257,4 +266,31 @@ def practice_sword():
             rod('practice tip', g + d * 0.69, g + d * 0.77, 0.055, ASH())]
 
 
-PROPS = {'knife': knife, 'shortsword': shortsword, 'practice-sword': practice_sword, 'bow': bow, 'spear': spear, 'shield': shield, 'hook': hook, 'maul': maul, 'sergeant-maul': sergeant_maul, 'staff': staff}
+
+def hilt(palm=1):
+    # a graduate's etched hilt, with no blade on it: a stubby grip, a round pommel and a broad brass guard with upturned
+    # ends, a star on its middle. Chunky, so it still shows from the game's camera
+    # held in a closed fist (sergeant_moves.py FIST, close_fists); `palm` is -1 for the left hand
+    g = Vector((0.13, 0.062 * palm, 0)) * 1.98 / 1.7; d = Vector((0.35, 0, 1)).normalized(); side = Vector((0, 1, 0))
+    top = g + d * 0.13
+    return [rod('hilt grip', g - d * 0.13, top, 0.036, LEATHER()),
+            rod('hilt collar', g - d * 0.15, g - d * 0.12, 0.045, GILT()),
+            ball('hilt pommel', g - d * 0.18, 0.05, GILT()),
+            box('hilt guard', top + d * 0.02, (0.2, 0.07, 0.05), GILT(), toward=d),
+            cone('hilt end l', top + side * 0.09 + d * 0.01, top + side * 0.19 + d * 0.07, 0.04, GILT(), verts=6),
+            cone('hilt end r', top - side * 0.09 + d * 0.01, top - side * 0.19 + d * 0.07, 0.04, GILT(), verts=6),
+            rod('hilt mouth', top + d * 0.04, top + d * 0.08, 0.04, GILT()),
+            box('hilt star', top + d * 0.02, (0.05, 0.085, 0.03), INK(), toward=d)]
+
+
+def list_board():
+    # the teacher's list: a sheet on a plain wooden board that lies along her open left hand (people_moves.py 'board')
+    n = Vector((0, -1, 0))   # out of the palm
+    c = Vector((0.13, 0, 0)) + n * 0.055
+    parts = [box('board wood', c, (0.44, 0.028, 0.32), WOOD()), box('board sheet', c + n * 0.017, (0.37, 0.008, 0.255), PAPER())]
+    for k in range(6):   # the names
+        parts.append(box(f'board line {k}', c + n * 0.022 + Vector((0.13 - k * 0.052, 0, 0.012 * (k % 3 - 1))), (0.014, 0.004, 0.16 + 0.024 * (k % 3)), INK()))
+    return parts
+
+
+PROPS = {'knife': knife, 'shortsword': shortsword, 'practice-sword': practice_sword, 'hilt': hilt, 'hilt-left': lambda: hilt(-1), 'list-board': list_board, 'bow': bow, 'spear': spear, 'shield': shield, 'hook': hook, 'maul': maul, 'sergeant-maul': sergeant_maul, 'staff': staff}

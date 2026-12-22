@@ -17,6 +17,7 @@
 import {
   AI, ARCH, DEVICE, EL, EV, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MAX_ZONES, N_EL, PHASE, QUEUE_MAX, STRUCT, SURF, T, TS, WALL, ZONE, chargeTicks, concMax, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
   silence, type SimEvent, type SpellSpec, type Terrain, type World,
+  DISPELLED,
 } from '@wizard-sim/sim';
 import {
   composeAuraLoop, composeBlink, composeOrbStrike, composeBlocked, composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeFlight, composeFloorFire,
@@ -317,7 +318,7 @@ export class SoundDirector {
           return;
         }
         if (e.ev === EV.bindingBack) { this.ask('ui', x, y, composeBindingBack, isLocal(e.who) ? 1 : 0.4, isLocal(e.who), isLocal(e.who) ? 'bind' : 'bind-other'); return; }
-        if (e.ev === EV.dispel) { this.ask('cast', x, y, composeDispel, isLocal(e.src ?? -1) ? 1 : 0.7, false, 'dispel'); return; }
+        if (e.ev === EV.dispel) { if (e.amount === DISPELLED.nothing) return; this.ask('cast', x, y, composeDispel, isLocal(e.src ?? -1) ? 1 : 0.7, false, 'dispel'); return; }
         if (e.ev === EV.horn) { this.ask('stinger', x, y, composeHorn, 1, true, 'horn'); return; }
         // graduation's lanterns (sim teaching.ts), in sounds the game already has; the first graduate's is who -1
         if (e.ev === EV.benchChime) this.ask('stinger', x, y, () => composeBench(e.who + 1, r), 1, true, 'bench');

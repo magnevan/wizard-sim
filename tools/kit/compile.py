@@ -459,6 +459,38 @@ def wears(objs, G, nx, ny, err, label):
     return out
 
 
+ROUNDEL_EDGE = 1.0   # u: the paving a roundel needs round it (a threshold course is 0.9 deep: tess_layout.py COURSE_D)
+
+
+def road_roundels(objs, floors, inst, G, err, label):
+    """Roundels ({kind: roundel, design, at: [x, y] corners, size?: u across, turn?: degrees}): round glyphs of cut stone
+    set in the paving, from the library in roundels.py; tess_layout.py lays them. Each becomes {src, design, x, y, h,
+    size, turn} (u). Never block. Checks: roundel-design (no such design), roundel-floor (its circle, and
+    ROUNDEL_EDGE round it for a course or a kerb, isn't wholly on one laid paving), roundel-overlap; warnings roundel-small (so small its stones crowd) and
+    roundel-under (a piece stands on it)."""
+    import roundels
+    out = []
+    laid = [(f['h'], unary_union([Polygon(p[0], p[1:]).buffer(0) for p in f['polys']])) for f in floors if f['mat'] in LAID_STONE] if objs else []
+    for o in objs:
+        at = o.get('at') or [0, 0]; x, y = at[0] * G, at[1] * G; size = float(o.get('size', roundels.SIZE))
+        if o.get('design') not in roundels.DESIGNS:
+            err('roundel-design', f"{label(o)}: no design {o.get('design')!r}; there are {', '.join(roundels.DESIGNS)}", at, [o['id']]); continue
+        r = dict(src=o['id'], design=o['design'], x=round(x, 3), y=round(y, 3), size=size, turn=float(o.get('turn', 0)))
+        c = roundels.circle(r).buffer(ROUNDEL_EDGE); on = [h for h, g in laid if g.contains(c)]
+        if not on:
+            err('roundel-floor', f"{label(o)}: its circle ({size} u across) and {ROUNDEL_EDGE} u round it aren't wholly on one paved floor laid stone by stone", at, [o['id']]); continue
+        if any(math.hypot(q['x'] - x, q['y'] - y) < (q['size'] + size) / 2 + 0.2 for q in out):
+            err('roundel-overlap', f"{label(o)}: it overlaps another roundel", at, [o['id']]); continue
+        most = roundels.crowded(roundels.stones('', 0, r))
+        if most > roundels.CANDS:
+            err('roundel-small', f"{label(o)}: at {size} u across {most} of its stones can meet in one half-unit cell, where the renderer draws {roundels.CANDS}, so some may go missing: make it bigger", at, [o['id']], 'warning')
+        for i in inst:
+            if str(i['p']).startswith(('setpiece.', 'dress.', 'vignette.')) and math.hypot(i['x'] - x, i['y'] - y) < size / 2:
+                err('roundel-under', f"{label(o)}: {i['p']} stands on it", at, [o['id'], i.get('src')], 'warning')
+        out.append(dict(r, h=max(on)))
+    return out
+
+
 BUILDINGS = os.path.join(HERE, 'buildings')
 if HERE not in sys.path: sys.path.insert(0, HERE)
 from building_features import ground_volumes  # noqa: E402
@@ -2247,6 +2279,7 @@ def compile_scene(sc):
         if T[ch]['mat'] != 'woods': emit(ch, ps, T[ch]['mat']); continue
         u = unary_union(ps).buffer(0)
         emit(ch, [u.intersection(crowns)], 'woods'); emit(ch, [u.difference(crowns)], 'meadow')
+    rounds = road_roundels(kind('roundel'), out_floors, inst, G, err, label)
     counts = {}
     for it in inst: counts[it['p']] = counts.get(it['p'], 0) + 1
     # ---- a blocking plant in a gateway, or within 1 u of a door, a stair's head or foot: warn (planting.py keeps clear
@@ -2339,7 +2372,7 @@ def compile_scene(sc):
         if butts < 2:
             err('lone-gateway', f"{i['p']} at [{i['x'] / G:.1f}, {i['y'] / G:.1f}] ({i.get('src')}): a gateway with {butts} wall runs "
                 f"ending at it: run a wall (kind fence) to each flank", (i['x'] / G, i['y'] / G), [i.get('src')], 'warning')
-    return result(floors=out_floors, instances=inst, pieces=counts, **({'buildings': b_geo} if b_geo else {}),
+    return result(floors=out_floors, instances=inst, pieces=counts, **({'buildings': b_geo} if b_geo else {}), **({'roundels': rounds} if rounds else {}),
                   **({'gateways': [[[round(x, 3), round(y, 3)] for x, y in g_.exterior.coords] for z in gates for g_ in getattr(z, 'geoms', [z]) if g_.geom_type == 'Polygon']} if gates else {}))
 
 

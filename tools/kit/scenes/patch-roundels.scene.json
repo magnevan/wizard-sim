@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "name": "patch-roundels",
+  "G": 2,
+  "notes": "The library of roundels (tools/kit/roundels.py), one of each in a weathered road over a coast road, for picking one: compass, sun, moon, star, leaf, flame, blades.",
+  "terraces": [
+    {"id": "t-meadow", "glyph": "M", "name": "the meadow", "h": 0, "mat": "meadow", "edge": "open"},
+    {"id": "t-road", "glyph": "W", "name": "a main road", "h": 0, "mat": "weathered", "edge": "open"},
+    {"id": "t-flags", "glyph": "F", "name": "court flags", "h": 0, "mat": "flags", "edge": "open"}
+  ],
+  "corners": [
+    "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM",
+    "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM",
+    "MWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWM",
+    "MWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWM",
+    "MWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWM",
+    "MWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWM",
+    "MWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWM",
+    "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM",
+    "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM",
+    "MFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFM",
+    "MFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFM",
+    "MFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFM",
+    "MFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFM",
+    "MFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFM",
+    "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM",
+    "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM"
+  ],
+  "objects": [
+    {"kind": "marker", "id": "start-0", "at": [2, 8], "name": "seat 0"},
+    {"kind": "roundel", "id": "compass-road", "design": "compass", "at": [3.5, 4.5]},
+    {"kind": "roundel", "id": "sun-road", "design": "sun", "at": [7.5, 4.5]},
+    {"kind": "roundel", "id": "moon-road", "design": "moon", "at": [11.5, 4.5]},
+    {"kind": "roundel", "id": "star-road", "design": "star", "at": [15.5, 4.5]},
+    {"kind": "roundel", "id": "leaf-road", "design": "leaf", "at": [19.5, 4.5]},
+    {"kind": "roundel", "id": "flame-road", "design": "flame", "at": [23.5, 4.5]},
+    {"kind": "roundel", "id": "blades-road", "design": "blades", "at": [27.5, 4.5]},
+    {"kind": "roundel", "id": "compass-flags", "design": "compass", "at": [3.5, 11.5]},
+    {"kind": "roundel", "id": "sun-flags", "design": "sun", "at": [7.5, 11.5]},
+    {"kind": "roundel", "id": "moon-flags", "design": "moon", "at": [11.5, 11.5]},
+    {"kind": "roundel", "id": "star-flags", "design": "star", "at": [15.5, 11.5]},
+    {"kind": "roundel", "id": "leaf-flags", "design": "leaf", "at": [19.5, 11.5]},
+    {"kind": "roundel", "id": "flame-flags", "design": "flame", "at": [23.5, 11.5]},
+    {"kind": "roundel", "id": "blades-flags", "design": "blades", "at": [27.5, 11.5]}
+  ]
+}

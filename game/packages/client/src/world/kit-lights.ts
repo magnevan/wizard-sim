@@ -38,17 +38,17 @@ const GLASS = new THREE.MeshStandardMaterial({ color: 0x2a1a0c, emissive: 0xffff
 
 /**
  * The glass of the road out of the infirmary, one material a lamp (from the well outward, k from 0): their lanterns are
- * dark until the well is free (view3d/road-out.ts). why: code/2026-12-22-road-lamps
+ * dark until the road up opens (view3d/road-out.ts). why: code/2026-12-22-road-lamps
  */
-export const ROAD_GLASS = [0, 1, 2, 3].map(() => GLASS.clone());
+export const ROAD_GLASS = [0, 1, 2, 3, 4, 5, 6].map(() => GLASS.clone());
 /** Each road lamp's soft halo (a sprite, no light), so a lamp coming on reads from far off in daylight. */
 export const ROAD_HALO = ROAD_GLASS.map(() => new THREE.SpriteMaterial({ map: glowTex, color: 0xffb45a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, visible: false }));
 /** u: a road halo's width, and how far under its lantern's finial it sits. */
 const HALO_U = 3.6, HALO_DOWN = 0.9;
-/** A road lamp's place in that order by its piece's id in the compiled scene, or undefined for any other piece. */
+/** A road lamp's place in that order (a and b either side of the road where it leaves the well, c on the way, 1 to 4 along it) by its piece's id in the compiled scene, or undefined for any other piece. */
 export const roadLamp = (src: string | undefined): number | undefined => {
-  const n = src?.match(/(?:^|\.)road-lamp-([1-4])$/);
-  return n ? Number(n[1]) - 1 : undefined;
+  const n = src?.match(/(?:^|\.)road-lamp-([abc1-4])$/);
+  return n ? 'abc1234'.indexOf(n[1]) : undefined;
 };
 
 /** The lantern's iron and lit glass as materials of their own (a building's lamps: building/place.ts buildingMats). */

@@ -43,7 +43,7 @@ export { wavePlan, WAVE_TIMES } from './waves';
 export { YARD, YARD_CHECKPOINTS, YS, YST, YTAG, N_YST, yardDone, yardMarker } from './yard';
 export { ROUTE, grantEverything, grantRoute } from './route';
 export {
-  INF, INFIRMARY_CHECKPOINTS, atInfirmary, infirmaryScenePrefix, infirmaryWell, lineLit, vineGroups, vineLevels, vineSceneId, wellFree, wellKnot, knotHint, wellKnots,
+  INF, INFIRMARY_CHECKPOINTS, atInfirmary, infirmaryScenePrefix, infirmaryWell, lineLit, vineGroups, vineLevels, vineSceneId, wellFree, wellKnot, knotHint, lineKnots, wellKnots,
 } from './infirmary';
 export { TENTS, stationOn, stationAt } from './tents';
 export { CARE, PATIENT, PT, isPatient, isSinking, nurseSpot, patientOf, patientsHere, ringPromptOn, savedPatients } from './patients';
@@ -56,7 +56,8 @@ export { tunables, findTunable, overrides, applyOverrides, resetTuning, tuningHa
 export { devSpawnEnemy, devSpawnAlly, devRefillRunes, devHeal, devClearEnemies, devWavesFromStart, devStartWave, devSkipLull, devStopWaves, devRestartRun, devStage, devStageOff, devPuppetAttack, devConjure, DEV_WEAPONS, devGuard, DEV_GUARDS, type DevStage } from './dev';
 export { devDirectorDrill } from './dev';
 export { MAX_GROUPS, ORDER, ORDER_NAME, groupHit, groupSeen, groupSize, joinGroup, peel, resetDirector, ruleFired, setOrder, tickRules, wizardCount, wizardNear, wizardNearGroup, type Director, type OrderOpts, type Rule } from './director';
-export { ROAD, roadGroups, roadLaid, roadLie, roadStanding, type RoadGroup } from './road';
+export { WAY_ON, roadOpen, roadOpenFor, wayOnHint } from './way-on';
+export { ROAD, roadGroups, roadKnots, roadLaid, roadLie, roadStanding, type RoadGroup } from './road';
 export { AMBUSH, AMBUSH_PHASE, AS, ATAG, ambushAt, ambushSoldier, ambushThanks, inAmbush } from './ambush';
 export { DRILL, DRILL_RULES, stageDrill } from './director-drill';
 export * from './drum';

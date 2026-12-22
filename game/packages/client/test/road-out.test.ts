@@ -1,4 +1,4 @@
-// The road out of the infirmary (view3d/road-out.ts, infirmary-text.ts): lamps dark until the well is free, then one
+// The road out of the infirmary (view3d/road-out.ts, infirmary-text.ts): lamps dark until the road opens (sim way-on.ts), then one
 // after another; the guard's two lines, beside him only, where the compiled scene has him.
 import { describe, expect, it } from 'vitest';
 import { createWorld, infirmaryWell, NO_INPUT, step, type World, captionNow, standAt } from '@wizard-sim/sim';
@@ -13,42 +13,29 @@ const lit = () => ROAD_GLASS.map((m) => m.emissiveIntensity >= 1);
 const free = (w: World, on: boolean) => { w.inf!.state[IS.life] = on ? 1 : 0; };
 
 describe('the road out of the infirmary', () => {
-  it('lights the lamps from the well outward, over a few seconds, once the well comes free', () => {
+  it('lights the lamps from the well outward, over a few seconds, once the road opens and not before', () => {
     const w = createWorld(1, 1, { room: 'infirmary' });
     step(w, [NO_INPUT]);
+    free(w, true);
     syncRoadOut(w);
     expect(ROAD_GLASS.every((m) => m.emissiveIntensity < 0.1)).toBe(true);
-    free(w, true);
+    const at = (s: number) => { w.inf!.state[IS.road] = 1 + s * 60; syncRoadOut(w); return lit(); };
+    expect(at(0.7)).toEqual([true, false, false, false, false, false, false]);
+    expect(at(1.4)).toEqual([true, true, false, false, false, false, false]);
+    expect(at(6)).toEqual(Array(7).fill(true));
+    w.inf!.state[IS.road] = 0;   // rolled back to before it
     syncRoadOut(w);
-    const run = (ticks: number) => { for (let k = 0; k < ticks; k++) { w.clock[0]++; syncRoadOut(w); } };
-    run(60);
-    expect(lit()).toEqual([true, false, false, false]);
-    run(3 * 60);
-    expect(lit()).toEqual([true, true, true, true]);
-    free(w, false);   // rolled back to before the freeing
-    syncRoadOut(w);
-    expect(lit()).toEqual([false, false, false, false]);
+    expect(lit()).toEqual(Array(7).fill(false));
   });
 
-  it('has them lit at once in a world first seen free (a late joiner, a checkpoint)', () => {
-    const w = createWorld(1, 1, { room: 'infirmary' });
-    free(w, true);
-    syncRoadOut(w);
-    expect(lit()).toEqual([true, true, true, true]);
-  });
-
-  it('lights them at once after a restart or checkpoint in the same World object', () => {
-    const w = createWorld(1, 1, { room: 'infirmary' });
-    free(w, true);
-    w.clock[0] = 20000;
-    syncRoadOut(w);
-    free(w, false);
-    syncRoadOut(w);
-    free(w, true);
-    syncRoadOut(w);
-    w.clock[0] = 0;   // state.ts replaceWorld: same object, a new game
-    syncRoadOut(w);
-    expect(lit()).toEqual([true, true, true, true]);
+  it('has the first two in view of the well, either side of the road', () => {
+    for (const d of [infirmary, opening]) {
+      const ins = d.instances as { src?: string; x: number; y: number }[], well = ins.find((i) => /^(infirmary\.)?well$/.test(i.src ?? ''))!;
+      for (const k of [0, 1]) {
+        const l = ins.find((i) => roadLamp(i.src) === k)!;
+        expect(Math.abs(l.x - well.x)).toBeLessThan(20); expect(Math.abs(l.y - well.y)).toBeLessThan(16);
+      }
+    }
   });
 
   it('ends each lamp at its steady light', () => {
@@ -56,10 +43,10 @@ describe('the road out of the infirmary', () => {
     expect(roadLampLevel(0, -1)).toBeLessThan(0.1);
   });
 
-  it('knows its four lamps by their piece ids in both rooms', () => {
+  it('knows its lamps by their piece ids in both rooms', () => {
     for (const d of [infirmary, opening]) {
       const found = (d.instances as { src?: string }[]).map((i) => roadLamp(i.src)).filter((k) => k !== undefined);
-      expect(found.sort()).toEqual([0, 1, 2, 3]);
+      expect(found.sort()).toEqual([0, 1, 2, 3, 4, 5, 6]);
     }
   });
 

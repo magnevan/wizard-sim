@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, lineBout, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, type World, wellFree, stationOn, markerOf, silence, silenceClock, SILENCE } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, lineBout, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, type World, wellFree, infirmaryWell, spokenIn, SPEAKERS, stationOn, markerOf, silence, silenceClock, SILENCE } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -21,7 +21,9 @@ import { setWaterColours } from '../world/kit-water';
 import { applyMood, hazeAt, sweepHaze, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../world/mood';
 import { bakeContact, bakeLamps, primeBakes, useContact, type Crown } from '../world/lamp-bake';
 import { syncInfirmary, wellArrow } from './infirmary';
+import { Cuttings } from './cuttings';
 import { GroundArrow } from './ground-arrow';
+import { VineKnots } from './vine-knots';
 import { RoadView } from './road';
 import { syncRoadOut } from './road-out';
 import { DrumView } from './drum';
@@ -154,6 +156,9 @@ export class View3D implements GameView {
   private smoothX = new Float64Array(MAX_BODIES);
   private smoothY = new Float64Array(MAX_BODIES);
   private wellArrow: GroundArrow | null = null;
+  /** The vine knots there are to cut, and what flies off them (vine-knots.ts, cuttings.ts). */
+  private knots: VineKnots | null = null;
+  private cuttings: Cuttings | null = null;
   /** The rollback correction still to ease out, per body (sim u): what drawnAt adds, shared with the models. */
   private readonly smooth = { x: this.smoothX, y: this.smoothY };
   private preX = new Float64Array(MAX_BODIES);
@@ -609,10 +614,13 @@ export class View3D implements GameView {
     prof.begin('kit');
     if (this.kit.ready) {   // (not mid-build: kit-scene.ts load)
       syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
-      if (w.inf) (this.wellArrow ??= new GroundArrow(this.scene)).sync(now, (s) => (this.isLocal(s) ? wellArrow(w, s) : undefined), (s) => this.drawnAt(w, s, alpha), ground);
+      if (w.inf) (this.wellArrow ??= new GroundArrow(this.scene)).sync(now, (s) => (this.isLocal(s) ? wellArrow(w, s) : undefined), (s) => this.drawnAt(w, s, alpha), ground, !wellFree(w));
       else this.wellArrow?.hide();
-      if (w.road) (this.road ??= new RoadView()).sync(w, this.kit.root, ground);   // the straw and thorns on the way there (view3d/road.ts)
+      if (w.road) (this.road ??= new RoadView((this.cuttings ??= new Cuttings(this.scene)))).sync(w, this.kit.root, ground);   // the straw and thorns on the way there (view3d/road.ts)
       else this.road?.hide();
+      if (w.inf) (this.knots ??= new VineKnots((this.cuttings ??= new Cuttings(this.scene)))).sync(w, this.kit.root, ground);
+      else this.knots?.hide();
+      this.cuttings?.sync(now);
       if (w.teach) (this.teaching ??= new TeachView(this.scene)).sync(w, now, ground);
       else this.teaching?.hide();
       syncRoadOut(w);
@@ -633,6 +641,10 @@ export class View3D implements GameView {
     }
     if (this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.folk.sync(w.def, this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));
     this.folk.update(now / 1000, this.camera.target, this.camera.viewH, folkBeat(w), wellFree(w), this.hush(w, now / 1000, ground), oldSoldierHere(w) ? OLD_SOLDIER : undefined, !!w.inf && stationOn(w, 0), (who) => {
+      if (w.talk && spokenIn(w, SPEAKERS[who].place)?.to === 'road' && speakingFor(w, who) >= 0) {
+        const well = infirmaryWell(w.def)!;
+        return { x: sceneX(well.x + 20), z: sceneZ(well.y + 24) };
+      }
       const said = w.talk ? speakingFor(w, who) : -1, at = said >= 0 ? speakerAt(w, who, said) : undefined, i = at ? nearestSeat(w, at[0], at[1]) : -1;
       return i >= 0 ? { x: sceneX(b.x[i]), z: sceneZ(b.y[i]) } : undefined;
     });

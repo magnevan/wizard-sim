@@ -203,6 +203,10 @@ FIXES = {
         ('object', dict(kind='wear', id='wear-boiler-east', name="the boiler house's east door, joining the west door's path", pts=[[68.4, 33.1], [67.2, 34.6], [64.8, 35.5]], w=1.0)),
         ('object', dict(kind='wear', id='wear-tents-boiler', name="from the tents round the boiler house's corner to its door", pts=[[54.3, 24.8], [57.0, 27.8], [60.2, 31.6], [62.0, 33.5], [64.9, 33.4]])),
         # lanterns on the road's far (north) side, so they never stand between the camera and the walkers (the user)
+        # either side of the road where it leaves the well, both in view of it, and one on the way to the rest
+        ('object', dict(kind='vignette', id='road-lamp-a', name='a lamp post', piece='dress.lamp', at=[41.2, 24.65], front='S')),
+        ('object', dict(kind='vignette', id='road-lamp-b', name='a lamp post', piece='dress.lamp', at=[44.35, 22.95], front='S')),
+        ('object', dict(kind='vignette', id='road-lamp-c', name='a lamp post', piece='dress.lamp', at=[47.75, 31.25], front='S')),
         ('object', dict(kind='vignette', id='road-lamp-1', name='a lamp post', piece='dress.lamp', at=[58.0, 35.4], front='S')),
         ('object', dict(kind='vignette', id='road-lamp-2', name='a lamp post', piece='dress.lamp', at=[66.0, 35.4], front='S')),
         ('object', dict(kind='vignette', id='road-lamp-3', name='a lamp post', piece='dress.lamp', at=[74.0, 35.4], front='S')),

@@ -15,7 +15,7 @@
  * Units: metres, y up, the set piece's foot at the origin, in its own frame (the model's); kit-render scales by M.
  */
 import * as THREE from 'three';
-import { blossom, Foliage, LEAVES, OVER_MAX, OVERGROWTH, rng, type Pal, type Rnd } from './foliage';
+import { blossom, Foliage, LEAVES, OVER_MAX, OVER_SHAKE, OVER_STAND, OVERGROWTH, rng, type Pal, type Rnd } from './foliage';
 
 /** kit.json's `overgrowth` on a set piece: the cage it chokes, in its model's frame (m; post angles in degrees, atan2(z, x)). */
 export type OvergrowthSpec = {
@@ -39,9 +39,11 @@ export type OvergrowthSpec = {
 const LEVEL = OVERGROWTH.value, TARGET = new Float32Array(OVER_MAX).fill(1), FADE = new Float32Array(OVER_MAX).fill(2.5);
 const IDS = new Map<string, number>();
 let lastT = -1;
+/** The blow each group last took: how hard (m) and how long ago (s). */
+const THROW = new Float32Array(OVER_MAX), SINCE = new Float32Array(OVER_MAX);
 
 /** Forget every group (a new scene is being built). */
-export function clearOvergrowth() { IDS.clear(); LEVEL.fill(1); TARGET.fill(1); }
+export function clearOvergrowth() { IDS.clear(); LEVEL.fill(1); TARGET.fill(1); THROW.fill(0); OVER_SHAKE.value.fill(0); }
 /** The group index for an id, made if new (at `level`); undefined once the scene holds OVER_MAX groups. */
 export function overgrowthSlot(id: string, level = 1): number | undefined {
   let i = IDS.get(id);
@@ -66,6 +68,11 @@ export function setOvergrowth(id: string, level: number, fade = 2.5): boolean {
   if (fade <= 0) LEVEL[i] = TARGET[i];
   return true;
 }
+/** A blow lands on a group: it is thrown `by` m aside and shakes itself still, within a second. */
+export function shakeOvergrowth(id: string, by: number): void {
+  const i = IDS.get(id);
+  if (i !== undefined) { THROW[i] = by; SINCE[i] = 0; }
+}
 /** A group's level now (0 to 1), or undefined. */
 export const overgrowthLevel = (id: string): number | undefined => { const i = IDS.get(id); return i === undefined ? undefined : LEVEL[i]; };
 /** Advance every group's level toward its target to time t (seconds): linear, so a vine draws back at a steady pace. Called by spinKit. */
@@ -73,31 +80,40 @@ export function stepOvergrowth(t: number) {
   const dt = lastT < 0 ? 0 : Math.max(0, Math.min(0.25, t - lastT)); lastT = t;
   for (const i of IDS.values()) {
     const d = TARGET[i] - LEVEL[i];
+    if (THROW[i]) {
+      SINCE[i] += dt;
+      if (SINCE[i] > 0.9) THROW[i] = 0;
+      OVER_SHAKE.value[i] = THROW[i] * Math.exp(-5.5 * SINCE[i]) * Math.cos(34 * SINCE[i]);
+    }
     LEVEL[i] = FADE[i] <= 0 || Math.abs(d) <= dt / FADE[i] ? TARGET[i] : LEVEL[i] + Math.sign(d) * dt / FADE[i];
   }
 }
 
 // ---- the stems: tubes with thorns, drawn back to their front in the vertex stage ----
 type V3 = [number, number, number];
-/** One vine: its route (m), its radius at the foot and the tip, its lag (0 to 0.5: higher draws back sooner), the stump it leaves (m). */
-export type Vine = { pts: V3[]; r0: number; r1: number; lag: number; stump: number; leaf?: number; bloom?: number; thorn?: number };
+/**
+ * One vine: its route (m), its radius at the foot and the tip, its lag (0 to 0.5: higher draws back sooner; below 0: OVER_STAND), the stump it leaves (m).
+ * \`group\`: an overgrowth group of its own, not the mesh's. \`live\`: something to cut, in green bark with big pink flowers, which no other vine has.
+ */
+export type Vine = { pts: V3[]; r0: number; r1: number; lag: number; stump: number; leaf?: number; bloom?: number; thorn?: number; group?: number; live?: boolean };
 
 const STEM = { seg: 0.05, sides: 7, taper: 0.2, thorn: 0.1 };
 let stemMats: { mat: THREE.MeshLambertMaterial; depth: THREE.MeshDepthMaterial } | null = null;
 /** The stems' vertex stage: past the front a ring collapses onto its axis; for the last `taper` m before it the stem narrows to a point. */
 const STEM_VERT = `{
-  float oL = uOver[int(aGrow.w + 0.5)];
-  float oF = max(aStump, (aGrow.y + 0.3) * smoothstep(aGrow.z, 1.0, oL));
+  float oL = uOver[int(aGrow.w + 0.5)]; ${OVER_STAND}
+  float oF = max(aStump, (aGrow.y + 0.3) * oT);
   float oD = oF - aGrow.x;
   transformed = aAxis + (transformed - aAxis) * sqrt(clamp(oD / ${STEM.taper.toFixed(2)}, 0.0, 1.0));
+  transformed += vec3(0.8, 0.2, 0.45) * uShake[int(aGrow.w + 0.5)] * min(1.0, aGrow.x * 2.0);
   vOw = (1.0 - smoothstep(0.85, 1.0, oL)) * (1.0 - smoothstep(0.0, 1.2, oD));
 }`;
-const STEM_DECL = `attribute vec3 aAxis; attribute vec4 aGrow; attribute float aStump; uniform float uOver[${OVER_MAX}]; varying float vOw;`;
+const STEM_DECL = `attribute vec3 aAxis; attribute vec4 aGrow; attribute float aStump; uniform float uOver[${OVER_MAX}]; uniform float uShake[${OVER_MAX}]; varying float vOw;`;
 function stemMaterials() {
   if (stemMats) return stemMats;
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uOver = OVERGROWTH;
+    sh.uniforms.uOver = OVERGROWTH; sh.uniforms.uShake = OVER_SHAKE;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${STEM_DECL}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${STEM_VERT}`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vOw;')
       .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.34, 0.26), vOw * 0.7);   // drying as it draws back');
@@ -106,7 +122,7 @@ function stemMaterials() {
   // the shadow follows the stems as they draw back
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {
-    sh.uniforms.uOver = OVERGROWTH;
+    sh.uniforms.uOver = OVERGROWTH; sh.uniforms.uShake = OVER_SHAKE;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${STEM_DECL}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${STEM_VERT}`);
   };
   depth.customProgramCacheKey = () => 'overgrowth-stem-depth';
@@ -114,6 +130,8 @@ function stemMaterials() {
 }
 
 const BARK = [new THREE.Color('#7a5a34'), new THREE.Color('#a88250'), new THREE.Color('#d6b67c'), new THREE.Color('#93a050')];
+/** The bark of a vine to cut (Vine.live). */
+const GREEN_BARK = [new THREE.Color('#5f9e2a'), new THREE.Color('#9ad83e'), new THREE.Color('#e0ff86'), new THREE.Color('#aee85a')];
 const THORN = [new THREE.Color('#3a2218'), new THREE.Color('#c8b48a')];
 
 /** A vine's route as a smooth curve, sampled every STEM.seg m: points, unit tangents, frames, and distance along. */
@@ -128,11 +146,14 @@ function sample(v: Vine, seg = STEM.seg) {
 function stems(r: Rnd, vines: Vine[], group: number, seg = STEM.seg, sides = STEM.sides): THREE.Mesh {
   const P: number[] = [], Nm: number[] = [], C: number[] = [], AX: number[] = [], G: number[] = [], S: number[] = [], I: number[] = [];
   const put = (p: THREE.Vector3, n: THREE.Vector3, c: THREE.Color, ax: THREE.Vector3, s: number, len: number, lag: number, stump: number) => {
-    P.push(p.x, p.y, p.z); Nm.push(n.x, n.y, n.z); C.push(c.r, c.g, c.b); AX.push(ax.x, ax.y, ax.z); G.push(s, len, lag, group); S.push(stump);
+    P.push(p.x, p.y, p.z); Nm.push(n.x, n.y, n.z); C.push(c.r, c.g, c.b); AX.push(ax.x, ax.y, ax.z); G.push(s, len, lag, own); S.push(stump);
     return P.length / 3 - 1;
   };
   const col = new THREE.Color(), n = new THREE.Vector3(), q = new THREE.Vector3();
+  let own = group;
   for (const v of vines) {
+    const bark = v.live ? GREEN_BARK : BARK;
+    own = v.group ?? group;
     const sm = sample(v, seg), stump = Math.min(sm.len, v.stump), twist = 5 + r() * 3, hue = r();
     const rad = (s: number) => THREE.MathUtils.lerp(v.r0, v.r1, Math.pow(s / sm.len, 0.7));
     const rings: number[] = [];
@@ -144,7 +165,7 @@ function stems(r: Rnd, vines: Vine[], group: number, seg = STEM.seg, sides = STE
         n.copy(sm.N[i]).multiplyScalar(Math.cos(a)).addScaledVector(sm.B[i], Math.sin(a));
         // twisted ridges: a light and a dark band winding round the stem; darker at the foot, greener toward the tip
         const ridge = 0.5 + 0.5 * Math.sin(a * 2 + s * twist);
-        col.copy(BARK[0]).lerp(BARK[1], 0.35 + 0.45 * ridge).lerp(BARK[2], 0.25 * ridge * (1 - k)).lerp(BARK[3], Math.max(0, k - 0.45) * (0.6 + hue * 0.4));
+        col.copy(bark[0]).lerp(bark[1], 0.35 + 0.45 * ridge).lerp(bark[2], 0.25 * ridge * (1 - k)).lerp(bark[3], Math.max(0, k - 0.45) * (0.6 + hue * 0.4));
         q.copy(c).addScaledVector(n, R * (0.92 + 0.08 * ridge));
         put(q, n, col, c, s, sm.len, v.lag, stump);
       }
@@ -199,7 +220,7 @@ function leaves(F: Foliage, vines: Vine[], group: number, rest: (p: THREE.Vector
     for (let s = 0.08 + r() * 0.1; s < sm.len; s += 0.24 / Math.max(0.2, la) * (0.7 + r() * 0.6)) {
       const i = Math.min(sm.n, Math.round((s / sm.len) * sm.n)), c = sm.pts[i], k = s / sm.len;
       const R = THREE.MathUtils.lerp(v.r0, v.r1, Math.pow(k, 0.7));
-      F.over = [s, sm.len, v.lag, group];
+      F.over = [s, sm.len, v.lag, v.group ?? group];
       const a = r() * Math.PI * 2;
       out.copy(sm.N[i]).multiplyScalar(Math.cos(a)).addScaledVector(sm.B[i], Math.sin(a));
       const size = 0.13 + 0.05 * r() + 0.03 * (1 - k);
@@ -209,7 +230,7 @@ function leaves(F: Foliage, vines: Vine[], group: number, rest: (p: THREE.Vector
       if (s < nextClump) continue;
       nextClump = s + 0.6 + r() * 0.5;
       // a clump: a few leaves round the stem, and maybe flowers among them
-      const nL = 2 + Math.floor(r() * 3 * la);
+      const nL = v.live ? 1 : 2 + Math.floor(r() * 3 * la);
       for (let j = 0; j < nL; j++) {
         const b = r() * Math.PI * 2;
         out.copy(sm.N[i]).multiplyScalar(Math.cos(b)).addScaledVector(sm.B[i], Math.sin(b));
@@ -218,14 +239,14 @@ function leaves(F: Foliage, vines: Vine[], group: number, rest: (p: THREE.Vector
         card(p, out, 0.14 + r() * 0.05, 0.45 + 0.45 * r(), 0.3 + k * 0.8);
       }
       if (r() < 0.6 * ba) {
-        const nB = 2 + Math.floor(r() * 2), pal: Pal = r() < 0.75 ? 'white' : 'yellow';
+        const nB = 2 + (v.live ? 0 : Math.floor(r() * 2)), pal: Pal = v.live ? 'pink' : r() < 0.75 ? 'white' : 'yellow', big = v.live ? 1.7 : 1;
         for (let j = 0; j < nB; j++) {
           const b = r() * Math.PI * 2;
           out.copy(sm.N[i]).multiplyScalar(Math.cos(b)).addScaledVector(sm.B[i], Math.sin(b));
           out.y = Math.abs(out.y) * 0.5 + 0.3;
           p.copy(c).addScaledVector(out, R + 0.12 + r() * 0.05).addScaledVector(sm.T[i], (r() - 0.5) * 0.22);
           F.rest = rest(p);
-          blossom(F, [p.x, p.y, p.z], [out.x, out.y, out.z], 0.11 + r() * 0.04, pal, 0.95, 0.4 + k, 1.0);
+          blossom(F, [p.x, p.y, p.z], [out.x, out.y, out.z], (0.11 + r() * 0.04) * big, pal, 0.95, 0.4 + k, 1.0);
         }
       }
     }
@@ -302,7 +323,7 @@ export function cageVines(o: OvergrowthSpec, seed: number): Vine[] {
       const t = i / 5, d = o.foot - 0.05 + len * t, aa = a + bend * t * t / Math.max(1, d) + Math.sin(t * 6 + k) * 0.08;
       pts.push(at(aa, d, r0 * 0.7 + 0.02));
     }
-    vines.push({ pts, r0, r1: 0.015, lag: 0.3 + r() * 0.2, stump: 0.25, bloom: 0.6 });
+    vines.push({ pts, r0, r1: 0.015, lag: 0.7 + r() * 0.05, stump: 0.25, bloom: 0.6 });   // (gone with the first knot: what is left on the ground near a cut one would look uncut)
   }
   return vines;
 }
@@ -316,22 +337,41 @@ function cageRest(o: OvergrowthSpec) {
 }
 
 /**
+ * A knot to cut (the infirmary's, sim infirmary.ts; the road's thorns): `loops` thick green canes wound round each other into a ball `size` m high
+ * at \`foot\` (m), in an overgrowth group of its own that `blows` blows cut through: each cuts its share of the loops as the level falls by its own, and the last leaves dry stumps.
+ */
+export function knotVines(foot: V3, group: number, seed: number, size: number, loops = 3, blows = loops): Vine[] {
+  const r = rng(seed), turn = r() * Math.PI * 2, vines: Vine[] = [];
+  for (let k = 0; k < loops; k++) {
+    const a = turn + (k / loops) * Math.PI + (r() - 0.5) * 0.4, R = size * (0.46 + 0.05 * k), lean = (r() - 0.5) * 0.5, pts: V3[] = [];
+    // out of the ground, round once and a bit across the ball, sliding sideways as it goes so it lies beside itself, and back in
+    const steps = 11, turns = 1.25;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps, ph = -Math.PI / 2 + t * turns * Math.PI * 2, along = Math.cos(ph) * R, side = (t - 0.5) * size * 0.45 + Math.sin(ph) * R * lean;
+      pts.push([foot[0] + Math.cos(a) * along - Math.sin(a) * side, foot[1] + Math.max(0.03, size * 0.5 + Math.sin(ph) * R), foot[2] + Math.sin(a) * along + Math.cos(a) * side]);
+    }
+    vines.push({ pts, r0: size * 0.13, r1: size * 0.075, lag: 0.04 - (1 - Math.floor((k * blows) / loops) / blows), stump: 0.18, leaf: 0.3, bloom: 1.3, thorn: 1.4, group, live: true });
+  }
+  return vines;
+}
+
+/**
  * A clump of thorn vines across open ground (the way to the infirmary, sim road.ts), in metres round its middle: from
  * each knot (`knots`, [x, y, z] m) woody canes arch up `tall` m and come down again, and each of `runners` (a path from
- * the road's edge to the knots) comes in as a thick cane from that edge. A runner draws back to where it starts, the
- * edge. Bare and thorny more than leafy, so it reads as vine and not as a bush. No knot's cane goes past `wall`
+ * the road's edge to the knots) comes in as a thick cane from that edge. A knot is cut on its own, by its group in `slots`; the runners go with the clump's. A runner draws back to where it starts, the
+ * edge. The runners are bare and thorny more than leafy, so they read as vine and not as a bush. No knot's cane goes past `wall`
  * (z), or its leaves would show on a rock face with their stem inside it.
  */
-export function thicketVines(knots: readonly V3[], seed: number, tall: number, runners: readonly V3[][], leaf = 0.3, wall = -Infinity): Vine[] {
+export function thicketVines(knots: readonly V3[], seed: number, tall: number, runners: readonly V3[][], leaf = 0.3, wall = -Infinity, slots: readonly (number | undefined)[] = []): Vine[] {
   const r = rng(seed), vines: Vine[] = [];
-  for (const [x, y, z] of knots) {
+  knots.forEach(([x, y, z], i) => {
     const turn = r() * Math.PI * 2;
     for (let k = 0; k < 2; k++) {
       const a = turn + k * Math.PI + (r() - 0.5) * 1.2, out = 0.45 + r() * 0.4, h = tall * (0.6 + r() * 0.4), r0 = 0.07 + r() * 0.025;
       const p = (d: number, up: number, bend: number): V3 => [x + Math.cos(a + bend) * d, y + up, Math.max(wall, z + Math.sin(a + bend) * d)];
-      vines.push({ pts: [p(0.05, 0.02, 0), p(out * 0.2, h * 0.75, 0.3), p(out * 0.65, h, 0.7), p(out, 0.06, 1.1)], r0, r1: 0.022, lag: r() * 0.3, stump: 0.14, leaf: 0.3, bloom: 0, thorn: 2.2 });
+      vines.push({ pts: [p(0.05, 0.02, 0), p(out * 0.2, h * 0.75, 0.3), p(out * 0.65, h, 0.7), p(out, 0.06, 1.1)], r0: r0 * 1.25, r1: 0.035, lag: r() * 0.02 - 0.97, stump: 0.14, leaf: 0.3, bloom: 1.3, thorn: 2.2, group: slots[i], live: true });
     }
-  }
+  });
   for (const pts of runners) vines.push({ pts: [...pts], r0: 0.09 + tall * 0.03 + r() * 0.025, r1: 0.03, lag: r() * 0.25, stump: 0.14, leaf, bloom: 0, thorn: 2.2 });
   return vines;
 }
@@ -341,7 +381,7 @@ export function thicketOvergrowth(vines: Vine[], seed: number, group: number): T
   const g = new THREE.Group();
   g.add(stems(rng(seed + 1), vines, group, 0.13, 5));   // half as fine as the well's: these are seen from the road only
   const F = new Foliage(rng(seed + 2)), floor = Math.min(...vines.map((v) => v.pts[v.pts.length - 1][1]));   // (the runners share one group)
-  leaves(F, vines.filter((v) => v.leaf !== 0), group, () => floor - 0.02, 0.7, 0);   // (leaf 0 is bare)
+  leaves(F, vines.filter((v) => v.leaf !== 0), group, () => floor - 0.02, 0.7);   // (leaf 0 is bare)
   g.add(F.build());
   g.userData.overgrowth = true;
   return g;

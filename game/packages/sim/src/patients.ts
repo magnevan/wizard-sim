@@ -170,7 +170,7 @@ function lay(w: World, k: number, x: number, y: number): void {
 }
 
 /** The point `d` u out along the road in, and which of WAY_IN's points comes next on the way to the well. */
-function roadAt(d: number): readonly [number, number, number] {
+export function roadAt(d: number): readonly [number, number, number] {
   for (let q = 0; q + 1 < WAY_IN.length; q++) {
     const [ax, ay] = WAY_IN[q], [bx, by] = WAY_IN[q + 1], l = len(bx - ax, by - ay);
     if (d <= l) return [ax + (bx - ax) * d / l, ay + (by - ay) * d / l, q];
@@ -179,7 +179,7 @@ function roadAt(d: number): readonly [number, number, number] {
   const last = WAY_IN.length - 1;
   return [WAY_IN[last][0], WAY_IN[last][1], last];
 }
-const ROAD_LEN = WAY_IN.reduce((sum, [x, y], q) => (q ? sum + len(x - WAY_IN[q - 1][0], y - WAY_IN[q - 1][1]) : 0), 0);
+export const ROAD_LEN = WAY_IN.reduce((sum, [x, y], q) => (q ? sum + len(x - WAY_IN[q - 1][0], y - WAY_IN[q - 1][1]) : 0), 0);
 
 /** The hurt set out: from the nearest point of the road that is off everybody's screen, one behind the other. */
 function setOut(w: World, n: number): void {

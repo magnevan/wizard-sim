@@ -32,6 +32,7 @@ import type { Checkpoint } from './mode';
 import { markerOf, type MarkerDef, type RoomDef } from './room';
 import { spawnEnemy } from './spawn';
 import { latePatients, newPatients } from './patients';
+import { tickWayOn } from './way-on';
 import { lateWayside, newWayside } from './wayside';
 import { wellHeld } from './yard-gate';
 import { EV, KIND, MAX_BODIES, MAX_SEATS, alive, runeMax, unlock, type Infirmary, type World } from './world';
@@ -67,8 +68,12 @@ export const IS = {
   free: 2,
   /** Ticks since a blow last landed on one of the well's knots, while a wizard is near it, up to INF.hint. */
   quiet: 3,
+  /** 0 while the road up is shut, then 1 and the ticks since it opened (way-on.ts). */
+  road: 4,
+  /** Ticks nobody has set off up the open road, up to WAY_ON.hint; -1 once somebody has. */
+  stay: 5,
 } as const;
-const IS_LEN = 4, IS_FREE_MAX = T(60);
+const IS_LEN = 6, IS_FREE_MAX = T(60);
 
 /** The vined lines that relight by themselves, in order. */
 const BY_THEMSELVES = ['tents-e', 'greenhouse', 'purifier'];
@@ -149,14 +154,14 @@ export const wellFree = (w: World): boolean => !!w.inf && w.inf.state[IS.life] =
 /** Is body t one of the knots that hold the well? */
 export const wellKnot = (w: World, t: number): boolean => !!w.inf && w.inf.tag[t] > 0 && vineGroups(w.def)[w.inf.tag[t] - 1] === 'well';
 
-/** One of the well's knots: where it stands, and how much of it is left, 0 to 1. */
-export interface WellKnot { x: number; y: number; left: number }
+/** One of the well's knots: where it stands, how much of it is left, 0 to 1, and the line whose arm it holds, if any. */
+export interface WellKnot { x: number; y: number; left: number; arm?: string }
 /** The well's knots, by their marker's number: whole until they are laid, gone once it is free. */
 export function wellKnots(w: World): WellKnot[] {
   const inf = w.inf, b = w.bodies;
   if (!inf) return [];
   const g = vineGroups(w.def).indexOf('well') + 1, laid = inf.state[IS.laid] === 1;
-  const out = w.def.markers.filter((m) => groupOf(m.id) === 'well').map((m) => ({ x: m.x, y: m.y, left: laid || wellFree(w) ? 0 : 1 }));
+  const out = w.def.markers.filter((m) => groupOf(m.id) === 'well').map((m, k): WellKnot => ({ x: m.x, y: m.y, left: laid || wellFree(w) ? 0 : 1, arm: Object.keys(ARMS).find((line) => ARMS[line] === k) }));
   if (!laid || wellFree(w)) return out;
   // knots are rooted, so a standing one is exactly on its marker
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
@@ -184,6 +189,18 @@ function tickQuiet(w: World, hit: boolean): void {
   }
 }
 
+/** The one knot on each line that has one: the line's group, where the knot stands, and how much of it is left (as wellKnots). */
+export function lineKnots(w: World): (WellKnot & { group: string })[] {
+  if (!w.inf) return [];
+  const laid = w.inf.state[IS.laid] === 1;
+  return vineGroups(w.def).flatMap((group, g) => (group === 'well' || !knotted(group) ? [] : [{ group, ...lineSpot(w.def, group), left: laid ? knotLeft(w, g) : 1 }]));
+}
+/** Where a line's one knot stands: amid its markers. */
+function lineSpot(def: RoomDef, group: string): { x: number; y: number } {
+  const own = def.markers.filter((o) => groupOf(o.id) === group);
+  return { x: own.reduce((sum, o) => sum + o.x, 0) / own.length, y: own.reduce((sum, o) => sum + o.y, 0) / own.length };
+}
+
 /** How much of a line's one knot is left, 0 to 1. */
 function knotLeft(w: World, g: number): number {
   const b = w.bodies, t = w.inf!.tag;
@@ -197,9 +214,8 @@ function layOut(w: World, cut: readonly string[] = []): void {
   for (const m of w.def.markers) {
     const g = groupOf(m.id);
     if (!g || !knotted(g) || cut.includes(g)) continue;
-    const own = g === 'well' ? [m] : w.def.markers.filter((o) => groupOf(o.id) === g);
-    if (m !== own[0]) continue;
-    const x = own.reduce((sum, o) => sum + o.x, 0) / own.length, y = own.reduce((sum, o) => sum + o.y, 0) / own.length;
+    if (g !== 'well' && m !== w.def.markers.find((o) => groupOf(o.id) === g)) continue;
+    const { x, y } = g === 'well' ? m : lineSpot(w.def, g);
     const i = spawnEnemy(w, ARCH.vine, x, y, { hp: INF.knotHp, r: g === 'well' ? INF.knotR : INF.lineR });
     if (i >= 0) inf.tag[i] = groups.indexOf(g) + 1;
   }
@@ -239,6 +255,7 @@ export function lateInfirmary(w: World): void {
   // the well's last knot cut: it relights, and Life spills into everyone here
   if (!inf.state[IS.life] && wellG >= 0 && standing(w, wellG) === 0) freeWell(w);
   latePatients(w);
+  tickWayOn(w);
 }
 
 /** The well is free: Life for the party, full in everyone here, and its burst at the well. */
@@ -254,7 +271,7 @@ function freeWell(w: World): void {
 export const INFIRMARY_CHECKPOINTS: readonly Checkpoint[] = [
   { id: 'start', name: 'Into the infirmary', apply: () => {} },
   { id: 'free', name: 'The well cut free', apply: (w) => { layOut(w, ['well']); freeWell(w); } },
-  { id: 'lit', name: 'Every line relit', apply: (w) => { layOut(w, vineGroups(w.def)); freeWell(w); w.inf!.state[IS.free] = IS_FREE_MAX; } },
+  { id: 'lit', name: 'Every line relit', apply: (w) => { layOut(w, vineGroups(w.def)); freeWell(w); w.inf!.state[IS.free] = w.inf!.state[IS.road] = IS_FREE_MAX; } },
 ];
 /** The last checkpoint this world has passed. */
 export const infirmaryReached = (w: World): string => (!wellFree(w) ? 'start' : vineGroups(w.def).every((g) => g === 'well' || lineLit(w, g)) ? 'lit' : 'free');

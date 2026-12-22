@@ -13,6 +13,8 @@ export interface Line {
   place?: Place;
   text: string;
   seconds: number;
+  /** Said looking up the road, not at the nearest wizard. */
+  to?: 'road';
 }
 
 const LIST = [
@@ -42,6 +44,7 @@ const LIST = [
   { key: 'thorns', by: 'nurse', text: "You're here for the well? Good. Mind the thorns.", seconds: 3.5 },
   { key: 'going', by: 'nurse', text: "She's going! Somebody, quick!", seconds: 2.5 },
   { key: 'feeds', by: 'nurse', text: 'Cut the vines off the tent lines and it will reach the beds!', seconds: 3.5 },
+  { key: 'moreUp', by: 'nurse', to: 'road', text: "There are more of them up there who can't walk this far.", seconds: 4 },
   { key: 'haveThis', by: 'comingNurse', text: 'I have this one. See to the others.', seconds: 3 },
   { key: 'horn', by: 'sergeant', text: 'Two on the horn, and I come.', seconds: 2.5 },
   { key: 'benchThanks', by: 'benchSoldier', text: "That's better than any view. Thank you.", seconds: 3 },

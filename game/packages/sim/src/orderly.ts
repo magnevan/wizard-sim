@@ -2,11 +2,12 @@
  * The orderly from the infirmary in the drum room (drum.ts), in grey: who brings a wizard back. She stands at the
  * south-west edge of the floor and is no body, so nothing can hurt, hit, push or aim at her, and nothing counts her.
  *
- *   LIT    while the drum is calm or stopped: a wizard within ORDERLY.reach of her heals, empty to full in ORDERLY.fill s.
- *   DARK   from the moment it breaks loose until it stops: no healing near her.
+ *   LIT    while the drum is calm: a wizard within ORDERLY.reach of her heals, empty to full in ORDERLY.fill s.
+ *   DIM    while it is loose: the same, but in ORDERLY.dimFill s.
+ *   OUT    once it has stopped: her lamp is spent, and nobody heals.
  *
- * Lit or dark, a wizard who faints lies DRUM.faint s with next to no health, then she gets them up whole, wherever they
- * fell. Her state is in w.drum, and all of it runs inside step(). why: code/2026-12-22-drum-orderly
+ * Whatever her lamp does, a wizard who faints lies DRUM.faint s with next to no health, then gets up where they fell with
+ * ORDERLY.raise of it, less than her light would have given them, so falling is never the quick way to heal. Her state is in w.drum, and all of it runs inside step(). why: code/2026-12-22-drum-orderly
  */
 import { T } from './config';
 import { DRUM, DRUM_PHASE, DS, drumAt, drumParty } from './drum';
@@ -17,8 +18,10 @@ import { EV, MAX_SEATS, type World } from './world';
 export const ORDERLY = {
   /** u from the drum's middle: where she stands. */
   x: -8.5, y: 7.25,
-  /** u round her that heals while she is lit (the circle on the ground), and s from empty to full in it. */
-  reach: 3, fill: 3,
+  /** u round her that heals (the circle on the ground), and s from empty to full in it: lit, and dim. */
+  reach: 3, fill: 3, dimFill: 10,
+  /** Share of full health a fainted wizard gets up with. */
+  raise: 0.5,
   /** s the line to a wizard she has got up stays. */
   pulse: 0.8,
   /** hp a fainted wizard lies with. */
@@ -26,23 +29,26 @@ export const ORDERLY = {
 } as const;
 
 export const orderlyAt = (w: World): [number, number] => { const [x, y] = drumAt(w); return [x + ORDERLY.x, y + ORDERLY.y]; };
-/** Her light: out while the drum is loose. */
-export const orderlyLit = (w: World): boolean => { const p = w.drum!.state[DS.phase]; return p === DRUM_PHASE.calm || p === DRUM_PHASE.done; };
+/** Her lamp: 1 lit, 0 out, and between them (how fast it heals beside lit) while the drum is loose. */
+export const orderlyLight = (w: World): number => {
+  const p = w.drum!.state[DS.phase];
+  return p === DRUM_PHASE.calm ? 1 : p === DRUM_PHASE.done ? 0 : ORDERLY.fill / ORDERLY.dimFill;
+};
 
 /** Each tick, after the drum: the faints run out and the light heals. */
 export function tickOrderly(w: World): void {
-  const d = w.drum!, b = w.bodies, [ox, oy] = orderlyAt(w), isLit = orderlyLit(w), party = drumParty(w);
+  const d = w.drum!, b = w.bodies, [ox, oy] = orderlyAt(w), light = orderlyLight(w), party = drumParty(w);
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!party.includes(i)) { d.faintT[i] = d.raiseT[i] = 0; continue; }
     if (d.raiseT[i] > 0) d.raiseT[i]--;
     if (d.faintT[i] > 0) {
       if (--d.faintT[i] > 0) continue;
-      b.hp[i] = b.maxHp[i];
-      if (!isLit) continue;
+      b.hp[i] = b.maxHp[i] * ORDERLY.raise;
+      if (!light) continue;
       d.raiseT[i] = T(ORDERLY.pulse);
-      w.events.push({ tick: w.clock[0], kind: 'heal', who: i, src: -1, x: b.x[i], y: b.y[i], amount: b.maxHp[i] - ORDERLY.fainted, look: EL.life });
-    } else if (isLit && b.hp[i] > 0 && b.hp[i] < b.maxHp[i] && len(b.x[i] - ox, b.y[i] - oy) <= ORDERLY.reach) {
-      b.hp[i] = Math.min(b.maxHp[i], b.hp[i] + b.maxHp[i] / T(ORDERLY.fill));
+      w.events.push({ tick: w.clock[0], kind: 'heal', who: i, src: -1, x: b.x[i], y: b.y[i], amount: b.hp[i] - ORDERLY.fainted, look: EL.life });
+    } else if (light && b.hp[i] > 0 && b.hp[i] < b.maxHp[i] && len(b.x[i] - ox, b.y[i] - oy) <= ORDERLY.reach) {
+      b.hp[i] = Math.min(b.maxHp[i], b.hp[i] + light * b.maxHp[i] / T(ORDERLY.fill));
     }
   }
 }

@@ -1,8 +1,8 @@
-// The drum room's orderly (orderly.ts), played with real inputs: her light heals, goes out with the break, and she
-// gets the fainted up either way.
+// The drum room's orderly (orderly.ts), played with real inputs: her lamp heals, dims with the break, is
+// spent once the drum stops, and the fainted get up either way.
 import { describe, expect, it } from 'vitest';
 import {
-  DA, DRUM, DRUM_PHASE, DS, KIND, MAX_SEATS, ORDERLY, T, alive, drumAt, orderlyAt, orderlyLit, safeRadius, step, strawPos,
+  DA, DRUM, DRUM_PHASE, DS, KIND, MAX_SEATS, ORDERLY, T, alive, drumAt, orderlyAt, orderlyLight, safeRadius, step, strawPos,
   type World,
 } from '../src';
 import { drum, goWild, inputs, phase, put, run, stand } from './drum-play';
@@ -44,22 +44,26 @@ describe('the orderly', () => {
     expect(hp(w, 1)).toBeLessThan(0.01);
   });
 
-  it('is dark from the break until the drum stops, and lit again after', () => {
+  it('heals slower while the drum is loose, not at all once it has stopped, and again when it is calm', () => {
     const w = drum();
     goWild(w);
-    expect(orderlyLit(w)).toBe(false);
     beside(w, 0);
-    w.bodies.hp[0] = 40;
+    const max = w.bodies.maxHp[0];
+    w.bodies.hp[0] = 0.2 * max;
     run(w, 120);
-    expect(w.bodies.hp[0]).toBe(40);
+    expect(hp(w, 0)).toBeCloseTo(0.2 + 120 / T(ORDERLY.dimFill), 2);
     run(w, T(DRUM.stopAt) - w.drum!.state[DS.fight] + 2);
     expect(phase(w)).toBe(DRUM_PHASE.done);
-    expect(orderlyLit(w)).toBe(true);
+    expect(orderlyLight(w)).toBe(0);
+    w.bodies.hp[0] = 0.4 * max;
     run(w, 60);
-    expect(w.bodies.hp[0]).toBeGreaterThan(40);
+    expect(hp(w, 0)).toBeCloseTo(0.4, 6);
+    run(w, T(DRUM.replay));
+    expect(orderlyLight(w)).toBe(1);
+    expect(hp(w, 0)).toBeGreaterThan(0.4);
   });
 
-  it('gets a fainted wizard up whole where they lie after the faint time, with her line', () => {
+  it('gets a fainted wizard up half healed where they lie after the faint time, with her line', () => {
     const w = drum();
     w.bodies.hp[0] = 0; // felled while calm
     run(w, 1);
@@ -69,20 +73,20 @@ describe('the orderly', () => {
     expect(w.bodies.hp[0]).toBe(ORDERLY.fainted);
     expect([w.bodies.x[0], w.bodies.y[0]]).toEqual([x, y]);
     run(w, 1);
-    expect(hp(w, 0)).toBe(1);
+    expect(hp(w, 0)).toBeCloseTo(ORDERLY.raise, 6);
     expect(w.bodies.down[0]).toBe(0);
     expect(w.drum!.raiseT[0]).toBeGreaterThan(0);
     expect(w.events.some((e) => e.kind === 'heal' && e.who === 0)).toBe(true);
   });
 
-  it('gets them up in the wild phase too, without her line', () => {
+  it('gets them up in the wild phase too', () => {
     const w = drum();
     goWild(w);
     faint(w);
     run(w, T(DRUM.faint));
-    expect(hp(w, 0)).toBe(1);
+    expect(hp(w, 0)).toBeCloseTo(ORDERLY.raise, 6);
     expect(w.bodies.down[0]).toBe(0);
-    expect(w.drum!.raiseT[0]).toBe(0);
+    expect(w.drum!.raiseT[0]).toBeGreaterThan(0);
   });
 
   it('doesn’t heal a fainted wizard early, even beside her, and forgets one who leaves', () => {

@@ -1,11 +1,11 @@
 /**
  * The orderly of the drum room (sim orderly.ts): the infirmary's nurse, standing where the sim has her, with
- *   - her light: a soft green circle on the ground as far as she heals, a dark one while it is out
+ *   - her light: a soft green circle on the ground as far as she heals, fainter while it is dim, a dark one once it is out
  *   - a green line from her to a wizard she has just got up, and a ring where they stand
  * She is no body, so she is posed here (as townsfolk.ts poses the scenery people). All of it is read from w.drum.
  */
 import * as THREE from 'three';
-import { MAX_SEATS, ORDERLY, T, drumAt, orderlyAt, orderlyLit, type World } from '@wizard-sim/sim';
+import { MAX_SEATS, ORDERLY, T, drumAt, orderlyAt, orderlyLight, type World } from '@wizard-sim/sim';
 import { instance, litLook, model, pose, type Inst } from '../art/model-pose';
 import { BODY_SCALE } from './bodies';
 
@@ -46,13 +46,13 @@ export class OrderlyView {
     const d = w.drum;
     this.group.visible = !!d;
     if (!d) return;
-    const [ox, oy] = orderlyAt(w), [cx, cy] = drumAt(w), lit = orderlyLit(w), t = now / 1000;
+    const [ox, oy] = orderlyAt(w), [cx, cy] = drumAt(w), light = orderlyLight(w), lit = light > 0, k = 0.45 + 0.55 * light, t = now / 1000;
     this.group.position.copy(ground(ox, oy));
     this.disc.material.color.setHex(lit ? LIGHT : DARK);
     this.edge.material.color.setHex(lit ? LIGHT : DARK);
-    this.disc.material.opacity = lit ? 0.18 + 0.03 * Math.sin(t * 2) : 0.35;
-    this.edge.material.opacity = lit ? 0.8 : 0.6;
-    this.glow.intensity = lit ? 3 : 0;
+    this.disc.material.opacity = lit ? k * (0.18 + 0.03 * Math.sin(t * 2)) : 0.35;
+    this.edge.material.opacity = lit ? 0.8 * k : 0.6;
+    this.glow.intensity = 3 * light;
 
     const b = w.bodies;
     let face = Math.atan2(cy - oy, cx - ox);

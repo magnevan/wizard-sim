@@ -1,7 +1,7 @@
 // The practice drum (drum.ts) in its room: calm, loose, wild, the brake and the end, played with real inputs.
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BTN, DA, DID, DRUM, DRUM_PHASE, DS, EL, KIND, MAX_SEATS, STRAW_OUT, T, bindMax, breakLoose, drumAt, freeBindings, hashWorld, restore, snapshot, step, strawPos,
+  ARCH, BTN, DA, DID, DRUM, DRUM_PHASE, DS, EL, KIND, MAX_SEATS, ORDERLY, STRAW_OUT, T, bindMax, breakLoose, drumAt, freeBindings, hashWorld, restore, snapshot, step, strawPos,
   type World,
 } from '../src';
 import { aimAt, aimDrum, armNear, conjure, drum, foldCalm, goWild, heavy, inputs, pairMid, phase, put, run, stand, strike, sweep } from './drum-play';
@@ -150,7 +150,8 @@ describe('the practice drum, loose', () => {
     for (let t = 0; t < 200 && !fainted; t++) { stand(w, 0, DRUM.ring, 0.25); step(w, inputs({})); fainted = w.bodies.down[0] > 0; }
     expect(fainted).toBe(true);
     run(w, T(DRUM.faint));
-    expect(w.bodies.hp[0]).toBe(w.bodies.maxHp[0]);
+    expect(w.bodies.down[0]).toBe(0);
+    expect(w.bodies.hp[0]).toBe(w.bodies.maxHp[0] * ORDERLY.raise);
   });
 
   it('the gap between arms lets a well timed walk through, not every walk; a folded arm lets more', () => {
@@ -237,6 +238,23 @@ describe('the brass', () => {
     // and each burst leaves it faster, with a shorter warning
     expect(w.drum!.arm[DA.period]).toBeCloseTo(DRUM.wildTurn * DRUM.speedUp, 9);
     expect(w.drum!.arm[DA.shudderDur]).toBeCloseTo(DRUM.shudder - DRUM.shudderStep, 9);
+  });
+
+  it('a hop pressed at any moment of the shudder answers the burst, and standing there does not', () => {
+    const out = (wait: number): number => {
+      const w = drum();
+      goWild(w);
+      stand(w, 0, DRUM.core + 1);
+      heavy(w, [0], 0);
+      for (let t = 0; t < 120 && !st(w)[DS.shudder]; t++) step(w, inputs({ 0: aimDrum(w, 0) }));
+      const left = st(w)[DS.shudder];
+      expect(left).toBeGreaterThan(0);
+      for (let t = 0; t <= left && !st(w)[DS.bursts]; t++) step(w, inputs({ 0: { ...aimDrum(w, 0), buttons: t === wait ? BTN.weapon : 0 } }));
+      expect(st(w)[DS.bursts]).toBe(1);
+      return w.drum!.shoveT[0];
+    };
+    expect(out(-1)).toBeGreaterThan(0);
+    for (const s of [0.2, 0.3, 0.4, 0.6, 0.8]) expect(out(T(s))).toBe(0);
   });
 
   it('a hop clears the burst from where a Heavy is landed, and leaves you inside the ring', () => {

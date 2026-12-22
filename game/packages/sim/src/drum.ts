@@ -238,7 +238,7 @@ function burst(w: World): void {
   note(w, EV.drumBurst, -1, cx, cy, DRUM.burstR);
   for (const i of drumParty(w)) {
     const dx = b.x[i] - cx, dy = b.y[i] - cy, r = len(dx, dy);
-    if (r > DRUM.burstR || r < 1e-6 || hopSafe(w, i)) continue;
+    if (r > DRUM.burstR || r < 1e-6 || w.seats.hopCd[i] > 0) continue; // a hop at any point of the shudder answers it, as the prompt says
     b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0;
     addKnock(w, i, dx / r, dy / r, (DRUM.burstOut - r) / KNOCK_TRAVEL);
     d.shoveT[i] = T(DRUM.shoveImmune);

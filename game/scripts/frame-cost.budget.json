@@ -1018,6 +1018,99 @@
       "updated": 1590,
       "calls": 520,
       "tris": 2034580
+    },
+    "gorge bridge": {
+      "work": {
+        "ray tris aim": 15858,
+        "surface grid cells": 15559,
+        "standin surface cells": 10,
+        "sigil.orbit": 10,
+        "ray tris fader": 96,
+        "ray tris aim /tick": 1564,
+        "veil slots": 247,
+        "move bodies": 106,
+        "zone slots": 74,
+        "surface cells": 10,
+        "surface bodies": 106
+      },
+      "walked": 8650,
+      "updated": 1630,
+      "calls": 410,
+      "tris": 2675930,
+      "byCategory": {
+        "foliage": {
+          "walked": 2800,
+          "updated": 20,
+          "calls": 90,
+          "tris": 112240
+        },
+        "buildings": {
+          "walked": 430,
+          "updated": 20,
+          "calls": 20,
+          "tris": 20
+        },
+        "walls": {
+          "walked": 2900,
+          "updated": 20,
+          "calls": 120,
+          "tris": 36240
+        },
+        "ground": {
+          "walked": 1170,
+          "updated": 30,
+          "calls": 110,
+          "tris": 2378650
+        },
+        "water": {
+          "walked": 120,
+          "updated": 20,
+          "calls": 30,
+          "tris": 8420
+        },
+        "props": {
+          "walked": 580,
+          "updated": 60,
+          "calls": 50,
+          "tris": 110520
+        },
+        "lamps": {
+          "walked": 210,
+          "updated": 30,
+          "calls": 30,
+          "tris": 3940
+        },
+        "glyphs": {
+          "walked": 70,
+          "updated": 20,
+          "calls": 30,
+          "tris": 220
+        },
+        "bodies": {
+          "walked": 150,
+          "updated": 330,
+          "calls": 70,
+          "tris": 25730
+        },
+        "effects": {
+          "walked": 290,
+          "updated": 1250,
+          "calls": 20,
+          "tris": 20
+        },
+        "other": {
+          "walked": 30,
+          "updated": 30,
+          "calls": 20,
+          "tris": 20
+        },
+        "passes": {
+          "walked": 20,
+          "updated": 20,
+          "calls": 30,
+          "tris": 30
+        }
+      }
     }
   },
   "raises": [
@@ -1086,6 +1179,13 @@
         "opening/battery byCategory.water.walked: 70 -> 120 (count 96)",
         "opening/drill yard work.sigil.orbit: new, 10 (count 0)",
         "opening/drill yard byCategory.water.walked: 70 -> 120 (count 94)"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "why": "new spot: the arched gorge bridge by the battery (#417), where the frame rate dropped",
+      "raised": [
+        "opening/gorge bridge: new spot"
       ]
     }
   ],

@@ -131,6 +131,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [Which caption shows is sim state, read off the world](code/2026-12-22-captions-in-state.md)
 - 2026-12-22 · [The drill in the one world is a wrapper round the opening's mode, and its pieces are the practice drum's](code/2026-12-22-drill-in-the-one-world.md)
 - 2026-12-22 · [The drum room's orderly is no body, and the Sweep's slack is a mode hook](code/2026-12-22-drum-orderly.md)
+- 2026-12-22 · [The grey flame room burns passive bodies that only Fire touches](code/2026-12-22-flame-grey.md)
 - 2026-12-22 · [The lawn ambush is its own state beside the battery's fight, and starts just off screen](code/2026-12-22-lawn-ambush.md)
 - 2026-12-22 · [Rally is one module, and its state sits in the mode's own pool](code/2026-12-22-rally-shared.md)
 - 2026-12-22 · [The sergeant is a body the bout moves itself, with its own state beside the drum's](code/2026-12-22-sergeant-bout.md)
@@ -163,10 +164,12 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-22 · [What a court fight shows is compiled before it, and a bench checks it](code/2026-12-22-fight-programs.md)
 - 2026-12-22 · [Baking and drawing a floor share one shader, floors that differ only in settings share it too, and all compile behind the loading screen](code/2026-12-22-ground-programs.md)
 - 2026-12-22 · [A knockdown is drawn as a throw and a get-up that finishes after control returns](code/2026-12-22-knockdown-get-up.md)
 - 2026-12-22 · [Shaders start compiling while the map is still downloaded and built, a few at a time](code/2026-12-22-load-overlap.md)
 - 2026-12-22 · [The loading screen lists every stage live, and each freeze is put down to what was running](code/2026-12-22-loading-detail.md)
+- 2026-12-22 · [The sergeant's moves are led by her maul, and the arms are solved to it](code/2026-12-22-maul-led-moves.md)
 - 2026-12-22 · [The loading screen waits for shaders without stopping the page, compiles the see-through walls too, and the effects' noise is cheap to compile](code/2026-12-22-shader-wait.md)
 - 2026-12-22 · [The soft shadow filter samples at fixed angles and blends a tight and a wide shadow](code/2026-12-22-smooth-soft-shadow.md)
 - 2026-12-22 · [Water is drawn a tile at a time, and falls only in view](code/2026-12-22-water-in-tiles.md)

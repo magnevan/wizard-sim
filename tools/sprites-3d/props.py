@@ -5,7 +5,7 @@ for a forearm), X along the limb toward the fingers, Z toward the character's fo
 Units are the render's: a goblin stands 1.98 tall (about a metre), so 0.1 is about 5 cm. Shapes are chunky on purpose:
 at 32 px a knife is a few pixels.
 """
-import math
+import math, os
 import bpy
 from mathutils import Matrix, Vector
 
@@ -27,6 +27,7 @@ IRON = lambda: mat('prop iron', (0.32, 0.32, 0.34))
 WOOD = lambda: mat('prop wood', (0.45, 0.24, 0.10))
 LEATHER = lambda: mat('prop leather', (0.30, 0.15, 0.07))
 BRASS = lambda: mat('prop brass', (0.78, 0.55, 0.15))
+ASH = lambda: mat('prop ash', (0.72, 0.50, 0.26))
 STONE = lambda: mat('prop stone', (0.50, 0.50, 0.50))
 CLOTH = lambda: mat('prop cloth', (0.10, 0.14, 0.42))
 RUNE = lambda: mat('prop rune', (0.70, 0.30, 1.0), emit=3.0)
@@ -187,6 +188,33 @@ def maul():
     return parts
 
 
+def sergeant_maul():
+    """The yard sergeant's padded maul (Meshy: output/sergeant/maul.glb), held where her moves were made for it
+    (sergeant_moves.py: its length, where the right hand holds it and how the haft runs through the fist)."""
+    length, right, fist, haft = 1.15, 0.27, (0.13, 0.062), Vector((0.35, 0, 1)).normalized()   # sergeant_moves.py MAUL, FIST, HAFT
+    k = 1.98 / 1.729   # its metres to a prop's units: her model stands 1.729 m in the T-pose
+    had = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'output', 'sergeant', 'maul.glb'))
+    new = [o for o in bpy.data.objects if o not in had]
+    o = next(o for o in new if o.type == 'MESH')
+    o.parent = None
+    bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    for x in new:
+        if x is not o: bpy.data.objects.remove(x)
+    o.name = 'sergeant maul'; o.data.materials[0].name = 'sergeant maul'
+    xs = [v.co.x for v in o.data.vertices]
+    s = length / (max(xs) - min(xs))
+    # the head a third bigger than Meshy made it, to read from the game's camera; about its own middle, so the haft still meets it
+    at = max(xs) - 0.12 / s
+    for v in o.data.vertices:
+        if v.co.x > at - 0.13 / s: v.co = Vector((at, 0, 0)) + (v.co - Vector((at, 0, 0))) * 1.35
+    # the model lies along X with its head at +X and the head's striking faces up and down
+    turn = Matrix((haft, Vector((0, -1, 0)), Vector((haft.z, 0, -haft.x)))).transposed().to_4x4()
+    o.matrix_world = Matrix.Translation(Vector((fist[0], fist[1], 0)) * k) @ turn @ Matrix.Scale(s * k, 4) @ Matrix.Translation((-(min(xs) + right / s), 0, 0))
+    return [o]
+
+
 PURPLE = lambda: mat('prop socket', (0.16, 0.13, 0.22))
 WRAP = lambda: mat('prop wrap', (0.85, 0.75, 0.62))
 
@@ -220,4 +248,13 @@ def staff():
 # a soft prop's main axis (render.py --prop=props.py:<name>~k@<Bone>), straightened toward upright each frame
 PROP_AXIS = {'staff': tuple(STAFF_DIR)}
 
-PROPS = {'knife': knife, 'shortsword': shortsword, 'bow': bow, 'spear': spear, 'shield': shield, 'hook': hook, 'maul': maul, 'staff': staff}
+def practice_sword():
+    # the guards' wooden drill sword (the yard's young soldier): the arming sword's build in ash, a blunt round end
+    g = GRIP; d = DOWNFWD
+    return [rod('practice grip', g - d * 0.10, g + d * 0.09, 0.034, LEATHER()),
+            box('practice guard', g + d * 0.11, (0.24, 0.07, 0.05), WOOD(), toward=d),
+            box('practice blade', g + d * 0.42, (0.05, 0.13, 0.58), ASH(), toward=d),
+            rod('practice tip', g + d * 0.69, g + d * 0.77, 0.055, ASH())]
+
+
+PROPS = {'knife': knife, 'shortsword': shortsword, 'practice-sword': practice_sword, 'bow': bow, 'spear': spear, 'shield': shield, 'hook': hook, 'maul': maul, 'sergeant-maul': sergeant_maul, 'staff': staff}

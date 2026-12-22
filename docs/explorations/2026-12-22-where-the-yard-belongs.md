@@ -45,4 +45,4 @@ Paintings over real game-camera frames. The guardhouse is long and low, not eigh
 
 ## As built (2026-12-22)
 
-In the game's camera: [at the main gate](../reference/first-stage/guards-yard-built-gate.jpg), [at the steps](../reference/first-stage/guards-yard-built-steps.jpg) and [on the floor](../reference/first-stage/guards-yard-built-floor.jpg). The drum, its straw goblins and the sergeant are grey stand-ins. The banner stands east of the steps, not west as painted: the gate's lodge hid it there, and nearer the steps it covered the fight.
+In the game's camera: [at the main gate](../reference/first-stage/guards-yard-built-gate.jpg), [at the steps](../reference/first-stage/guards-yard-built-steps.jpg) and [on the floor](../reference/first-stage/guards-yard-built-floor.jpg). The drum, its straw goblins and the sergeant were grey stand-ins in these pictures; they got their models the same day ([why they move as they do](../decisions/code/2026-12-22-maul-led-moves.md)). The banner stands east of the steps, not west as painted: the gate's lodge hid it there, and nearer the steps it covered the fight.

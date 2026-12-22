@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as {OUT} in the current directory. Reply with just the file name.
+
+The attached images are references only. The first is a character from our game: match its rendering style and finish (smooth, soft, chunky stylised shapes like a clay toy, simple saturated colours, soft even lighting, no fine texture detail). The second is a crop of the approved painting of the place, showing the object as we want it to come across.
+
+Subject: a model reference for an image-to-3D tool. One single object, the whole of it in frame with margin around it, centred, on a plain pure white background, with no ground, no shadow and no other objects, evenly and softly lit like a clean 3D game model turntable render, seen from the front and slightly above. Chunky, readable shapes that hold up from far above.
+
+The object:

@@ -22,11 +22,13 @@ import { applyMood, hazeAt, sweepHaze, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, t
 import { bakeContact, bakeLamps, primeBakes, useContact, type Crown } from '../world/lamp-bake';
 import { syncInfirmary } from './infirmary';
 import { DrumView } from './drum';
+import { FlameView } from './flame';
 import { BoutView, boutBodyFx } from './bout';
+import { loadYard } from './yard-models';
 import { OrderlyView } from './orderly';
 import { TeachView } from './teaching';
 import { BatteryView } from './battery';
-import { Townsfolk } from './townsfolk';
+import { folkBeat, Townsfolk } from './townsfolk';
 import { Camera3D } from './camera3d';
 import { Lookout } from './lookout';
 import { BatteryLead } from './battery-lead';
@@ -89,10 +91,12 @@ export class View3D implements GameView {
   readonly sun: THREE.DirectionalLight;
   readonly fader: Fader = new Fader([]);
   readonly bodies: Bodies3D;
-  /** The scenery people (townsfolk.ts): client only, by the clock. */
+  /** The scenery people (townsfolk.ts): client only, by the clock, the yard's soldiers by the drum too. */
   readonly folk: Townsfolk;
   /** The practice drum's pieces, made the first time a drum world is drawn (view3d/drum.ts). */
   private drum: DrumView | null = null;
+  /** The ward line's heaps, made the first time a flame world is drawn (view3d/flame.ts). */
+  private flame: FlameView | null = null;
   private bout: BoutView | null = null;
   private orderly: OrderlyView | null = null;
   private teaching: TeachView | null = null;
@@ -461,7 +465,7 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => boutBodyFx(w, i) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => boutBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     this.bodies.standAt = (i) => this.batteryView.standAt(w, i);
     this.hud.rune = this.localSeat >= 0 ? this.spells.infusion.rune(this.localSeat, infT, (i) => this.drawnAt(w, i, alpha)) : null;
     // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)
@@ -534,7 +538,9 @@ export class View3D implements GameView {
       syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
       if (w.teach) (this.teaching ??= new TeachView(this.scene)).sync(w, now, ground);
       else this.teaching?.hide();
+      if (w.flame) (this.flame ??= new FlameView(this.scene)).sync(w, now, ground); else this.flame?.sync(w, now, ground);
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard
+      if (w.drum) loadYard();
       if (w.drum && yardNear(w)) {
         (this.drum ??= new DrumView(this.scene)).sync(w, alpha, now, ground);
         (this.bout ??= new BoutView(this.scene)).sync(w, alpha, ground);
@@ -543,7 +549,7 @@ export class View3D implements GameView {
       this.batteryView.sync(w, ground);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
     }
     if (this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.folk.sync(this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));
-    this.folk.update(now / 1000, this.camera.target, this.camera.viewH);
+    this.folk.update(now / 1000, this.camera.target, this.camera.viewH, folkBeat(w));
     spinKit(now / 1000);
     prof.end();
     prof.begin('ground bake'); prof.gpuBegin('ground bake'); this.bakeGround(); prof.gpuEnd(); prof.end();

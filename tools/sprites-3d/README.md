@@ -111,6 +111,8 @@ The downloads themselves are committed in `output/<slug>/` (`output/meshy-rig/` 
 | gorse-imp (creature) | `01a27457-40d8-77c2-a66d-3beb9f8d25e8` | `01a27458-9223-76c4-937b-9b79267eb5be` | `01a27459-3ae6-739a-bf6f-56f3120167d4` |
 | brine-crab (creature) | `01a27457-3f78-770a-ab9e-bc3cdcd3eef1` | none | none |
 
+| sergeant (guards' yard) | `01a29c06-3ffa-778f-b2d5-091ffd0beabb` | `01a29c0a-4c70-739e-a47a-7cb5def0458c` | text-to-motion, see [the sergeant](#the-yards-sergeant-and-drill) |
+
 The hooded raider's are listed above under `--anim`. Credits spent: 40 on the hooded raider, 142 on the five (75 models, 25 rigs, 42 clips); 128 on the five creatures of 2026-12-14 (75 models, 20 rigs, 33 clips).
 
 The infirmary's people (2026-12-05, 163 credits for five) are scenery characters (`view3d/townsfolk.ts`). The guard is also the ally soldier: on 2026-12-18 a cloud session bought him Right-hand Sword Slash (219), Thrust Slash (240), Hit Reaction (178) and Knock Down (187) through `tools/meshy/meshy.py animate` on his v1 rig (12 credits; v2's animate takes a v1 rig), saved as `output/guard/attack-clips.glb`, which `export.sh` picks up as it does the wizard's `attack-*.glb`. He holds `props.py` `shortsword`. The two wounded soldiers' bed clips don't all lie the same way. Sleep Normally, Groan Holding Stomach, Sit Lie Bed and Stand Up lie with the head 0.6 m behind the hips (−forward). Toss and Turn lies the other way (head 0.5 m forward), so it needs a 180° yaw on the cot; don't edit the clip. Stand Up ends 0.5 m forward of where it starts, stepping off the cot's foot. The hips stay within 5 cm in the lying clips.
@@ -132,6 +134,20 @@ The players' wizard went through the same pipeline on 2026-11-17, because the co
 - **Moves:** `pack.py` `ROLES['wizard']` adds `casts` (one-shots trimmed and given a release frame like an attack's hit: `cast`, `area`, `self`) and `loops` (`gather`, the whole clip). `sheet.json` lists them under `casts`.
 - **Seats:** one red sheet; `art/sprites.ts` `seatSheet` recolours it for each seat from `px.ts` `TEAMS` when it loads (robe and hat keyed by crimson hue, trim by gold), so the seat colours keep one home.
 - **In the game:** drawn live (`art/live3d.ts`; the seat recolour and the staff's upright turn are done on the GPU there), on with the warband's sprites, `?wizsprite=0` for the code rig; the detailed drawing (hd) stays code. Self, Area and the staff blow play their clips; spells start at the live staff's tip. Not yet: a conjured weapon doesn't replace the staff (a follow-up, in the exploration). The baked fallback sheet doesn't play Area or Self.
+
+## The yard's sergeant and drill
+
+The guards' yard's people and things (2026-12-22), from the pictures and prompts in [`docs/reference/guards-yard/`](../../docs/reference/guards-yard/). Every Meshy call is in [`tools/meshy/ledger.jsonl`](../meshy/ledger.jsonl); the drum's and the straw goblin's source models live outside git.
+
+- **The sergeant's moves are led by the maul** ([why](../../docs/decisions/code/2026-12-22-maul-led-moves.md)). `sergeant_moves.py` takes `output/sergeant/moves-src.glb` (her rigged mesh with Meshy's raw clips) and writes `output/sergeant/clips.glb`; then `export.sh sergeant` as for anyone else:
+  `bash tools/sprites-3d/bpy-blender.sh --background --python tools/sprites-3d/sergeant_moves.py -- tools/sprites-3d/output/sergeant/moves-src.glb tools/sprites-3d/output/sergeant/clips.glb`
+  It prints how far short of the haft each move's hands fall: a few cm is unseen, more means the grip asks for longer arms.
+- **When the game plays each** is `view3d/bout.ts` `boutBodyFx`: the clip's own seconds for each phase of the bout. Change a key's time in `MOVES` and change it there.
+- **The drum and the straw goblin** are one file, `game/content/assets/yard/drill.glb`, from `drill_props.py` (sizes, triangle counts, the windows' glow map, the pale straw). The arms and chains are built in `view3d/drum.ts`.
+- **Three soldiers** stand by the east wall as scenery (`view3d/townsfolk.ts`): `old-soldier`, `young-soldier` and `sling-soldier`. Each has a move for the drill, one for the drum broken loose and a calm one for after, plus a walk between them. `soldier_moves.py` `SOLDIERS` names every move's Meshy download and stretch, and makes `clips.glb` from them (textures at 1024 px); then `export.sh <slug>`:
+  `bash tools/sprites-3d/bpy-blender.sh --background --python tools/sprites-3d/soldier_moves.py -- <folder of Meshy downloads> old-soldier tools/sprites-3d/output/old-soldier/clips.glb`
+- **Arms a clip can't give** are posed by the same script (`HOLDS`) and keep their place on the chest through the whole move: the arm in the sling, with the cloth made on that pose and skinned to the chest, and the old one clutching his arm.
+- **The weapon rack and the straw bales** are kit pieces (`dress.weapon-rack`, `dress.straw-bales`), fitted by `tools/kit/fit.py`. The bales' straw was paled before fitting to match the goblins' (as `drill_props.py` `dry`), in the full-size model outside git.
 
 ## From tools/CLAUDE.md
 

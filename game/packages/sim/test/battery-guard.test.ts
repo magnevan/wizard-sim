@@ -1,7 +1,7 @@
 /** The south gate at the battery (battery-guard.ts): the horn, the sergeant's one charge, who stands there with her, and that they hold their ground. */
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BSTEP, EV, GATE_HOLD, GP, GS, KIND, MAX_SEATS, NO_INPUT, PATIENTS, POST, T, atGate, captionNow, comradeOf, createWorld, sergeantAtGate, sergeantCame,
+  ARCH, BSTEP, EV, GATE_HOLD, GP, GS, KIND, MAX_SEATS, NO_INPUT, PATIENTS, POST, T, atGate, captionNow, comradeOf, createWorld, sergeantAtGate, sergeantCame, soundNow,
   spawnEnemy, step, type World,
 } from '../src';
 import { siteOf } from '../src/battery';
@@ -35,14 +35,14 @@ const phase = (w: World): number => w.battery!.guard[GS.phase];
 describe('the sergeant at the battery', () => {
   it('comes through the south gate as the first goblins are nearly on you, and floors the one nearest a wizard', () => {
     const w = dry(), [gx, gy] = gate(w), said: string[] = [];
-    const hear = () => { const c = captionNow(w)?.key; if (c && said.at(-1) !== c) said.push(c); };
+    const hear = () => { const c = (captionNow(w, [0, 1]) ?? soundNow(w))?.key; if (c && said.at(-1) !== c) said.push(c); };
     until(w, () => sergeantCame(w), 40, hear);
     const her = sergeantAtGate(w);
     expect(w.bodies.y[her]).toBeGreaterThan(gy + 10); // down the road, not in front of you
     expect(foes(w).length).toBeGreaterThan(0);
     let through = false, prey = -1;
     const pass = () => { hear(); if (Math.abs(w.bodies.y[her] - gy) < 0.5) through ||= Math.abs(w.bodies.x[her] - gx) < 3.5; };
-    until(w, () => captionNow(w)?.key === 'thatWasTwo', 30, pass);
+    until(w, () => captionNow(w, [0, 1])?.key === 'thatWasTwo', 30, pass);
     expect(phase(w)).toBe(GP.charge); // as she runs up, so that you look round
     until(w, () => phase(w) === GP.lean, 30, () => {
       pass();

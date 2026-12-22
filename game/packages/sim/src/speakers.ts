@@ -1,0 +1,114 @@
+/**
+ * Everybody who speaks in the opening: their name, the place whose queue their lines wait in (talk.ts), how near a wizard
+ * must be to hear them, and where they are. Some are bodies; the rest are scenery the client draws, and it reads where
+ * they stand from here (client view3d/townsfolk.ts, teaching.ts, patients.ts), so a line comes from the one who says it.
+ * why: code/2026-12-22-lines-come-from-speakers
+ */
+import { ARCH } from './archetypes';
+import { sergeantAtGate } from './battery-guard';
+import { BS } from './bout';
+import { DRUM_PHASE, DS } from './drum';
+import { len } from './geom';
+import { infirmaryWell } from './infirmary';
+import { orderlyAt } from './orderly';
+import { PT, comingNurse } from './patients';
+import { OLD } from './patients-roster';
+import { markerOf, type RoomDef } from './room';
+import { WAYSIDE } from './wayside';
+import { KIND, MAX_SEATS, type World } from './world';
+
+/** Where lines are said: each has its own queue, so one place's lines never wait for another's. */
+export const PLACES = ['court', 'yard', 'road', 'infirmary', 'battery'] as const;
+export type Place = (typeof PLACES)[number];
+
+/** What the guards' yard's soldiers go by. */
+export type Beat = 'calm' | 'loose' | 'over';
+export function folkBeat(w: World): Beat {
+  const ph = w.drum?.state[DS.phase] ?? DRUM_PHASE.calm;
+  return ph === DRUM_PHASE.calm ? 'calm' : ph === DRUM_PHASE.done ? 'over' : 'loose';
+}
+
+/** Where a speaker who is no body stands: u from a marker, by the yard's beat if they move with it. */
+type Off = readonly [number, number];
+interface Stand { from: (def: RoomDef) => Off | undefined; at: Off | Readonly<Record<Beat, Off>> }
+const marker = (id: string) => (def: RoomDef): Off | undefined => { const m = markerOf(def, id); return m && [m.x, m.y]; };
+const well = (def: RoomDef): Off | undefined => { const m = infirmaryWell(def); return m && [m.x, m.y]; };
+
+interface Speaker {
+  readonly who: string;
+  readonly place: Place;
+  /** u within which they are heard. */
+  readonly reach: number;
+  /** A place they stand, or else their body or a point worked out from the world. */
+  readonly stand?: Stand;
+  readonly body?: (w: World) => number;
+  readonly spot?: (w: World, said: number) => Off | undefined;
+}
+
+/**
+ * To give a line its speaker, name one of these in its `by` (lines.ts). A new speaker is a row here: a body, or a `stand`
+ * the client's scenery is placed by (`who` on their row in client view3d/townsfolk.ts).
+ */
+const SPEAKER_LIST = {
+  teacher: { who: 'Teacher', place: 'court', reach: 40, stand: { from: marker('start--bench'), at: [-18, -3.5] } },
+  // (as far as from anywhere on her floor to the main gate)
+  sergeant: { who: 'Sergeant', place: 'yard', reach: 48, body: sergeant },
+  // and once she has come to the battery
+  gateSergeant: { who: 'Sergeant', place: 'battery', reach: 50, body: sergeantAtGate },
+  orderly: { who: 'Orderly', place: 'yard', reach: 40, spot: (w) => (w.drum ? orderlyAt(w) : undefined) },
+  oldSoldier: { who: 'Old soldier', place: 'yard', reach: 40, stand: { from: marker('drum'), at: { calm: [12.06, 4.47], loose: [12.06, 4.47], over: [12.1, -5.03] } } },
+  // the one with his arm in a sling: from the yard he is heard by whoever goes out by the main gate beside it
+  slingSoldier: { who: 'Wounded guard', place: 'yard', reach: 45, stand: { from: marker('drum'), at: { calm: [11.86, -5.53], loose: [10.83, -5.05], over: [10, -7.31] } } },
+  roadGuard: { who: 'Guard', place: 'road', reach: 30, stand: { from: well, at: [90, 40] } },
+  // the nurse by the triage stool, and the one who comes for whoever has passed out
+  nurse: { who: 'Nurse', place: 'infirmary', reach: 50, stand: { from: well, at: [-22.15, -10.16] } },
+  comingNurse: { who: 'Nurse', place: 'infirmary', reach: 50, spot: comingNurse },
+  benchSoldier: { who: 'Soldier on the bench', place: 'road', reach: 30, body: (w) => w.inf?.waySlot[0] ?? -1, spot: (w) => wayside(w, 0) },
+  pairSoldier: { who: 'Soldier on the road', place: 'road', reach: 30, body: (w) => w.inf?.waySlot[1] ?? -1, spot: (w) => wayside(w, 1) },
+} as const satisfies Record<string, Speaker>;
+/** The sergeant's body, once the yard has been laid. */
+function sergeant(w: World): number {
+  const i = w.bout?.state[BS.her] ?? -1;
+  return i >= 0 && w.bodies.arch[i] === ARCH.sergeant ? i : -1;
+}
+export type SpeakerKey = keyof typeof SPEAKER_LIST;
+export const SPEAKERS: Readonly<Record<SpeakerKey, Speaker>> = SPEAKER_LIST;
+
+/** Where one of the hurt by the road waits, while their body isn't in the world. */
+function wayside(w: World, k: number): Off | undefined {
+  const m = well(w.def);
+  return m && [m[0] + WAYSIDE[k].at[0], m[1] + WAYSIDE[k].at[1]];
+}
+
+/** Where a speaker who only stands about is at that beat of the yard's, or undefined: they are a body, or this room hasn't their marker. */
+export function standAt(def: RoomDef, key: SpeakerKey, beat: Beat): Off | undefined {
+  const s = SPEAKERS[key].stand, o = s?.from(def);
+  if (!s || !o) return undefined;
+  const at = 'calm' in s.at ? s.at[beat] : s.at;
+  return [o[0] + at[0], o[1] + at[1]];
+}
+
+/** The body a speaker is, or -1. */
+export function speakerBody(w: World, key: SpeakerKey): number {
+  const i = SPEAKERS[key].body?.(w) ?? -1;
+  return i >= 0 && w.bodies.kind[i] !== KIND.none ? i : -1;
+}
+
+/** Where a speaker is now, or undefined if they aren't in the world. `said`: ticks they have been speaking. */
+export function speakerAt(w: World, key: SpeakerKey, said = 0): Off | undefined {
+  const i = speakerBody(w, key);
+  if (i >= 0) return [w.bodies.x[i], w.bodies.y[i]];
+  if (key === 'oldSoldier' && w.inf && w.inf.phase[OLD] !== PT.away) return undefined; // carried down to the well
+  return SPEAKERS[key].spot?.(w, said) ?? standAt(w.def, key, folkBeat(w));
+}
+
+/** The wizard nearest (x, y), or -1: whom a speaker there turns to. */
+export function nearestSeat(w: World, x: number, y: number): number {
+  let best = -1, d = Infinity;
+  for (let i = 0; i < MAX_SEATS; i++) {
+    if (!w.seats.active[i] || w.bodies.kind[i] !== KIND.wizard) continue;
+    const l = len(w.bodies.x[i] - x, w.bodies.y[i] - y);
+    if (l < d) { d = l; best = i; }
+  }
+  return best;
+}

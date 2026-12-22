@@ -18,7 +18,7 @@ describe('the teaching court', () => {
     expect(phase(w)).toBe(LESSON_PHASE.dying);
     run(w, T(LESSON.dies) + 5);
     expect(phase(w)).toBe(LESSON_PHASE.dead);
-    expect(captionNow(w)?.key).toBe('postings');
+    expect(captionNow(w, [0])?.key).toBe('postings');
   });
 
   it('does not wait for a slow friend past its limit', () => {

@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, lineLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, stationOn, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, EV } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, yardLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, stationOn, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, EV } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -30,7 +30,7 @@ import { syncRoadOut } from './road-out';
 import { DrumView } from './drum';
 import { FlameView } from './flame';
 import { BoutView, GateShield, boutBodyFx, gateBodyFx, loadGate } from './bout';
-import { LineView } from './line-bout';
+import { OldSoldierView } from './old-soldier';
 import { loadYard } from './yard-models';
 import { OrderlyView } from './orderly';
 import { CourtLook, TeachView } from './teaching';
@@ -121,8 +121,8 @@ export class View3D implements GameView {
   private flame: FlameView | null = null;
   private bout: BoutView | null = null;
   private gateShield: GateShield | null = null;
-  /** The line she walks for and the old soldier, in the practice room (view3d/line-bout.ts). */
-  private line: LineView | null = null;
+  /** The yard's old soldier (view3d/old-soldier.ts). */
+  private bram: OldSoldierView | null = null;
   private orderly: OrderlyView | null = null;
   private guide: GuideView | null = null;
   private patients: PatientsView | null = null;
@@ -645,7 +645,7 @@ export class View3D implements GameView {
       syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
       if (w.inf) (this.wellArrow ??= new GroundArrow(this.scene)).sync(now, (s) => (this.isLocal(s) ? wellArrow(w, s) : undefined), (s) => this.drawnAt(w, s, alpha), ground, !wellFree(w));
       else this.wellArrow?.hide();
-      if (w.road) (this.road ??= new RoadView((this.cuttings ??= new Cuttings(this.scene)))).sync(w, this.kit.root, ground);   // the straw and thorns on the way there (view3d/road.ts)
+      if (w.road) (this.road ??= new RoadView((this.cuttings ??= new Cuttings(this.scene)))).sync(w, this.kit.root, ground);   // the thorns on the way there (view3d/road.ts)
       else this.road?.hide();
       if (w.inf) (this.knots ??= new VineKnots((this.cuttings ??= new Cuttings(this.scene)))).sync(w, this.kit.root, ground);
       else this.knots?.hide();
@@ -668,11 +668,11 @@ export class View3D implements GameView {
       if (w.drum && yardNear(w)) {
         (this.drum ??= new DrumView(this.scene)).sync(w, alpha, now, ground);
         (this.bout ??= new BoutView(this.scene)).sync(w, alpha, ground);
-        if (lineLaid(w)) (this.line ??= new LineView(this.scene)).sync(w, alpha, ground, oldSoldierHere(w)); else this.line?.hide();
+        if (yardLaid(w) && !oldSoldierHere(w)) (this.bram ??= new OldSoldierView(this.scene)).sync(w, alpha, ground); else this.bram?.hide();
         // once she sets off to lead you she is a body (guide.ts), not the one standing by the floor
         if (leadPhase(w, ORDERLY_LEAD) <= LEAD_PHASE.wait || leadPhase(w, ORDERLY_LEAD) === LEAD_PHASE.off) (this.orderly ??= new OrderlyView(this.scene)).sync(w, now, ground);
         else this.orderly?.hide();
-      } else { this.drum?.hide(); this.bout?.hide(); this.line?.hide(); this.orderly?.hide(); }
+      } else { this.drum?.hide(); this.bout?.hide(); this.bram?.hide(); this.orderly?.hide(); }
       this.batteryView.sync(w, ground, this.kit, this.camera.target);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
     }
     if (this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.folk.sync(w.def, this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));

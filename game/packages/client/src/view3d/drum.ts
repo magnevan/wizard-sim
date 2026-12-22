@@ -4,6 +4,8 @@
  * rollback needs nothing undone:
  *   - the arms turn by the state's angle, carried back by the speed to where `alpha` is between two steps
  *   - a knocked goblin is thrown on its back with its chain paid out, a folded arm drops its end to the ground
+ *   - as it breaks loose the brass goes from gold to the violet of the court's lanterns, with its light on the ground, and
+ *     a goblin flies off at the old soldier (flungBy) and lies there; stopped, it is dull brass again
  *   - the ring lights once it is loose, with a dashed blue circle round the floor the straw can't reach; the windows
  *     burn brighter as cracks mount, the drum shakes while it shudders, and a ring runs out from it as it bursts
  * The drum and the goblin are models (yard-models.ts; tools/sprites-3d/drill_props.py), the arms and chains are made
@@ -11,7 +13,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { DA, DRUM, DRUM_PHASE, DS, N_STRAW, STRAW_OUT, drumAt, practiceDrum, safeRadius, type World, SILENCE, T } from '@wizard-sim/sim';
+import { DA, DRUM, DRUM_PHASE, DS, N_STRAW, STRAW_OUT, drumAt, drumLoose, drumStopped, flungBy, practiceDrum, type Flung, safeRadius, type World, SILENCE, T } from '@wizard-sim/sim';
 import { drillModels } from './yard-models';
 
 /** Heights (u): the drum's top (its model's, drill_props.py DRUM_H), and the arms, over everyone's heads. */
@@ -30,21 +32,31 @@ const CALM_GLOW = 0.35;
 const GUTTER_S = 0.45;
 const gutter = (u: number): number => (u < 0.35 ? 0.55 - 1.4 * u : u < 0.6 ? 0.06 + 3.6 * (u - 0.35) : 0.96 * (1 - (u - 0.6) / 0.4));
 
-/** Lets `dead` (0..1) take the colour out of a material's lit windows, those its emissive map marks. */
-function darkenable(m: THREE.MeshStandardMaterial, dead: { value: number }): void {
-  if (m.userData.darkenable) { (m.userData.darkenable as { dead: { value: number } }).dead = dead; return; }
-  const box = (m.userData.darkenable = { dead });
+/** What the overcharged brass goes to: the violet the court's lanterns burst in (view3d/teaching.ts). */
+const HOT = new THREE.Color(0x8a24ff);
+
+/** Its lit windows while nothing is wrong with it. */
+const WARM = new THREE.Color(0xffa024);
+
+/** Lets `dead` (0..1) take the colour out of a material's lit windows, those its emissive map marks, and `hot` (0..1) turn all of it from gold, warm windows and all, to a glowing violet. */
+function darkenable(m: THREE.MeshStandardMaterial, dead: { value: number }, hot: { value: number }): void {
+  if (m.userData.darkenable) { Object.assign(m.userData.darkenable, { dead, hot }); return; }
+  const box = (m.userData.darkenable = { dead, hot, hue: { value: HOT }, warm: { value: WARM } });
   const before = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
   m.onBeforeCompile = (s, r) => {
     before.call(m, s, r);
-    s.uniforms.uDead = box.dead;
-    s.fragmentShader = 'uniform float uDead;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>',
-      '#include <emissivemap_fragment>\n  diffuseColor.rgb *= 1.0 - 0.95 * uDead * step(0.05, dot(texture2D(emissiveMap, vEmissiveMapUv).rgb, vec3(0.333)));');
+    s.uniforms.uDead = box.dead; s.uniforms.uHot = box.hot; s.uniforms.uHue = box.hue; s.uniforms.uWarm = box.warm;
+    s.fragmentShader = 'uniform float uDead, uHot;\nuniform vec3 uHue, uWarm;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n  float pane = step(0.05, dot(texture2D(emissiveMap, vEmissiveMapUv).rgb, vec3(0.333))), glow = max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b));\n  diffuseColor.rgb = mix(diffuseColor.rgb, uWarm * max(diffuseColor.r, diffuseColor.b), pane * (1.0 - uHot));\n  totalEmissiveRadiance = mix(uWarm * glow, totalEmissiveRadiance, uHot);\n  diffuseColor.rgb *= 1.0 - 0.95 * uDead * pane;\n  float brass = dot(diffuseColor.rgb, vec3(0.333));\n  diffuseColor.rgb = mix(diffuseColor.rgb, uHue * (0.25 + brass), 0.9 * uHot);\n  totalEmissiveRadiance += uHue * uHot * (0.15 + 1.6 * brass);');
   };
   m.customProgramCacheKey = () => `${key()}|darkenable`;
   m.needsUpdate = true;
 }
 const BURST_S = 0.45;
+/** The goblin that flies off: how high it arcs, and how far short of the old soldier it comes to lie (u). */
+const ARC = 1.1, SHORT = 1.3, ASIDE = 1.3;
+/** u the violet's light on the ground reaches. */
+const POOL = 5;
 const SAFE_COL = 0x4aa8ff, SAFE_DASHES = 28;
 
 export class DrumView {
@@ -61,6 +73,10 @@ export class DrumView {
   private safe = new THREE.Group();
   private wave: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   private readonly dead = { value: 0 };
+  /** How far gone the brass is, 0 gold to 1 violet, eased. */
+  private readonly hot = { value: 0 };
+  /** Its light on the ground round it. */
+  private pool: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
   private glow = new THREE.PointLight(0x9a5cff, 0, 14, 1.5);
   /** Eased per arm (0 up, 1 folded) and per goblin (0 up, 1 knocked flat). */
   private fold = [0, 0, 0, 0];
@@ -112,6 +128,9 @@ export class DrumView {
     for (let k = 0; k < SAFE_DASHES; k++) blue(new THREE.RingGeometry(edge - 0.22, edge, 4, 1, (k / SAFE_DASHES) * Math.PI * 2, (0.6 / SAFE_DASHES) * Math.PI * 2), 0.9, 0.05);
     this.group.add(this.safe);
     this.wave = ground(0.9, 1, 0xc9a0ff);
+    this.pool = new THREE.Mesh(poolGeometry(), new THREE.MeshBasicMaterial({ color: HOT, transparent: true, vertexColors: true, depthWrite: false, toneMapped: false }));
+    this.pool.position.y = 0.055;
+    this.group.add(this.pool);
     this.parent = parent;
   }
 
@@ -124,7 +143,7 @@ export class DrumView {
     if (!m || this.straw) return;
     this.windows = m.drum.material;
     this.windows.emissiveIntensity = CALM_GLOW;
-    darkenable(this.windows, this.dead);
+    darkenable(this.windows, this.dead, this.hot);
     m.straw.material.color.setScalar(STRAW_TONE);
     this.drum.add(shadowed(new THREE.Mesh(m.drum.geometry, m.drum.material)));
     this.straw = shadowed(new THREE.InstancedMesh(m.straw.geometry, m.straw.material, N_STRAW));
@@ -149,6 +168,21 @@ export class DrumView {
     return n;
   }
 
+  /** The goblin that flew off, as instance k, `ticks` after: head over heels at the old soldier with its torn chain behind it, then off him in a heap to the side, clear of whoever kneels by him. The next free link. */
+  private fly(f: Flung, k: number, ticks: number, n: number, ground: (x: number, y: number) => THREE.Vector3): number {
+    const end = f.far - SHORT, u = Math.min(1, ((ticks / 60) * DRUM.fling) / end), at = this.at;
+    const down = Math.max(0, ticks / 60 - end / DRUM.fling), off = Math.min(1, down / 0.35), bounce = Math.max(0, 0.45 * Math.sin(off * Math.PI));
+    const p = ground(f.x + f.dx * (end * u - off * 0.3) + f.dy * off * ASIDE, f.y + f.dy * (end * u - off * 0.3) - f.dx * off * ASIDE).sub(this.group.position);
+    at.position.copy(p); at.position.y += LIE + ARC * 4 * u * (1 - u) + (HANG + 0.5) * (1 - u) + bounce;
+    at.rotation.set(0, -Math.atan2(f.dy, f.dx), 0);
+    at.rotateZ(-u * (Math.PI * 2 + 1.5)); // once over, and down on its face
+    at.updateMatrix();
+    this.straw?.setMatrixAt(k, at.matrix);
+    this.eye.set(0, RING_AT, 0).applyMatrix4(at.matrix);
+    this.hook.set(this.eye.x - f.dx * 1.1, Math.max(p.y + 0.08, this.eye.y - 0.25), this.eye.z - f.dy * 1.1);
+    return this.chain(n);
+  }
+
   /** `ground` turns a sim point into the scene position of the ground there; `alpha` is the way to the next step. */
   sync(w: World, alpha: number, now: number, ground: (x: number, y: number) => THREE.Vector3): void {
     if (!this.group.parent) this.parent.add(this.group);
@@ -161,7 +195,7 @@ export class DrumView {
     const dt = Math.min(0.1, Math.max(0, t - this.last)), ease = 1 - Math.exp(-dt * 14);
     this.last = t;
     this.group.position.copy(ground(cx, cy));
-    const angle = d.arm[DA.angle] - d.arm[DA.speed] * (1 - alpha), done = phase === DRUM_PHASE.done;
+    const angle = d.arm[DA.angle] - d.arm[DA.speed] * (1 - alpha), done = drumStopped(w), flung = flungBy(w);
     for (let a = 0; a < 4; a++) {
       this.fold[a] += ((done || d.foldT[a] > 0 ? 1 : 0) - this.fold[a]) * ease;
       const turn = (angle + a * 0.25) * Math.PI * 2;
@@ -170,6 +204,7 @@ export class DrumView {
     }
     let n = 0;
     for (let k = 0; k < N_STRAW; k++) {
+      if (flung?.k === k) { n = this.fly(flung, k, st[DS.flungT] + alpha, n, ground); continue; }
       const a = k >> 1, f = this.fold[a], turn = (angle + a * 0.25) * Math.PI * 2, c = Math.cos(turn), s = Math.sin(turn);
       this.flat[k] += ((done || d.foldT[a] > 0 || d.downT[k] > 0 ? 1 : 0) - this.flat[k]) * ease;
       const side = k & 1 ? DRUM.pairHalf : -DRUM.pairHalf, droop = DROOP * f, r = REACH * Math.cos(droop), flat = this.flat[k];
@@ -187,21 +222,27 @@ export class DrumView {
     this.links.instanceMatrix.needsUpdate = true;
     if (this.straw) this.straw.instanceMatrix.needsUpdate = true;
 
-    const loose = phase === DRUM_PHASE.still || phase === DRUM_PHASE.wild || phase === DRUM_PHASE.brake;
+    const loose = drumLoose(w), breaking = phase === DRUM_PHASE.breaking;
     this.ring.material.color.setHex(loose ? 0xff7a3a : 0xffffff);
     this.ring.material.opacity = loose ? 0.3 + 0.06 * Math.sin(t * 6) : 0.07;
-    this.safe.visible = loose;
+    this.safe.visible = loose && !breaking;
 
-    // violet: a little once it is loose, more with each crack; a fast pulse and a shake while it shudders
+    // it goes from gold to violet as it breaks loose, burns there, and is dull brass again the moment it stops
+    const age = (st[DS.t] + alpha) / 60, want = breaking ? Math.min(1, age / DRUM.fastest) : loose ? 0.86 + 0.14 * Math.sin(t * 9) : 0;
+    this.hot.value += (want - this.hot.value) * (1 - Math.exp(-dt * (loose ? 14 : 8)));
+    this.pool.visible = this.hot.value > 0.02;
+    this.pool.material.opacity = 0.7 * this.hot.value;
+    // the windows burn with it, more with each crack; a shake as it breaks loose, and a fast pulse while it shudders
     const cracked = st[DS.need] ? Math.min(1, st[DS.cracks] / st[DS.need]) : 0;
     const shudder = st[DS.shudder] > 0;
     // in the yard of the world the dead drum's light holds until the armillary's silence, gutters once in it and is out for good
-    const after = st[DS.t] / T(1) - SILENCE.at, dying = done && !practiceDrum(w);
+    const after = st[DS.split] / T(1) - SILENCE.at, dying = done && !practiceDrum(w);
     this.dead.value = dying && after >= GUTTER_S ? 1 : 0;
-    const violet = dying ? (after < 0 ? 0.55 : after < GUTTER_S ? gutter(after / GUTTER_S) : 0) : phase === DRUM_PHASE.done ? Math.max(0, 1 - st[DS.t] / 90) : loose ? 0.12 + 0.75 * cracked : 0;
+    const violet = dying ? (after < 0 ? 0.55 : after < GUTTER_S ? gutter(after / GUTTER_S) : 0) : done ? Math.max(0, 1 - st[DS.split] / 90) : loose ? 0.12 + 0.75 * cracked : 0;
     if (this.windows) this.windows.emissiveIntensity = (done ? 0 : CALM_GLOW) + 1.8 * violet + (shudder ? 0.5 + 0.5 * Math.sin(t * 50) : 0);
     this.glow.intensity = 6 * violet + (shudder ? 8 : 0);
-    this.drum.position.set(shudder ? Math.sin(t * 90) * 0.09 : 0, 0, shudder ? Math.cos(t * 77) * 0.09 : 0);
+    const shake = shudder ? 0.09 : breaking ? 0.06 * want : 0;
+    this.drum.position.set(Math.sin(t * 90) * shake, 0, Math.cos(t * 77) * shake);
     this.drum.scale.setScalar(shudder ? 1 + 0.05 * Math.sin(t * 50) : 1);
 
     if (st[DS.bursts] > this.bursts) this.burstAt = t;
@@ -221,6 +262,14 @@ const LIES = new THREE.Quaternion();
 const QUARTER = new THREE.Quaternion().setFromAxisAngle(UP, Math.PI / 2);
 
 const shadowed = <M extends THREE.Mesh>(m: M): M => { m.castShadow = m.receiveShadow = true; return m; };
+
+/** A flat round of light, full in the middle and gone at its edge. */
+function poolGeometry(): THREE.CircleGeometry {
+  const g = new THREE.CircleGeometry(POOL, 48).rotateX(-Math.PI / 2) as THREE.CircleGeometry, c = new Float32Array(g.getAttribute('position').count * 4).fill(1);
+  for (let i = 1; i < c.length / 4; i++) c[i * 4 + 3] = 0; // (its first point is the middle)
+  g.setAttribute('color', new THREE.BufferAttribute(c, 4));
+  return g;
+}
 
 /** The arms' dark bronze and its iron bands: only the drum itself, the thing to hit, is bright brass. */
 const BRONZE = new THREE.Color(0x5e4630), IRON = new THREE.Color(0x35312f);

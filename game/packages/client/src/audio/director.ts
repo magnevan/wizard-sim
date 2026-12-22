@@ -15,7 +15,7 @@
  *   the last shown step saw, so a change made inside a replay is heard at the next shown step.
  */
 import {
-  AI, ARCH, DEVICE, EL, EV, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MAX_ZONES, N_EL, PHASE, QUEUE_MAX, STRUCT, SURF, T, TS, WALL, ZONE, chargeTicks, concMax, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
+  AI, ARCH, DEVICE, DRUM, DRUM_PHASE, DS, drumAt, drumLoose, EL, EV, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MAX_ZONES, N_EL, PHASE, QUEUE_MAX, STRUCT, SURF, T, TS, WALL, ZONE, chargeTicks, concMax, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
   silence, type SimEvent, type SpellSpec, type Terrain, type World,
   DISPELLED,
 } from '@wizard-sim/sim';
@@ -497,6 +497,8 @@ export class SoundDirector {
     // graduation's lanterns failing: the same drone, climbing until they burst
     const bench = w.teach?.state[TS.phase] === LESSON_PHASE.dying && w.teach.state[TS.t] < T(LESSON.burst) ? benchAt(w) : undefined;
     if (bench) { const u = w.teach!.state[TS.t] / T(LESSON.burst), stage = Math.floor(u * 4); add(`well:overload|${stage}`, { plan: () => composeWellOverload(stage), x: bench.x, y: bench.y, gain: 0.5 + 0.5 * u }); }
+    // the yard's drum breaking loose and running wild: the same drone, climbing with it and with each crack
+    if (drumLoose(w)) { const st = w.drum!.state, u = st[DS.phase] === DRUM_PHASE.breaking ? 0.7 * st[DS.t] / T(DRUM.breaking) : 0.7 + 0.3 * st[DS.cracks] / Math.max(1, st[DS.need]), stage = Math.min(3, Math.floor(u * 4)), [x, y] = drumAt(w); add(`well:overload|${stage}`, { plan: () => composeWellOverload(stage), x, y, gain: 0.5 + 0.5 * u }); }
     if (burns) add('burn|fire', { plan: composeBurning, x: burnX, y: burnY, gain: Math.min(1, 0.6 + burns * 0.08) });
     // burning floor: scanned a few times a second, it can't change faster than that matters
     const ff = this.floorFire;

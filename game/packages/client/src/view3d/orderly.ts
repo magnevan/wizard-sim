@@ -1,13 +1,13 @@
 /**
  * The orderly of the drum room (sim orderly.ts): the infirmary's nurse, standing where the sim has her, with
  *   - her light: a soft green circle on the ground as far as she heals, fainter while it is dim, a dark one once it is out
- *   - her lamp, a small green lantern in her hand; the ground's circle goes as the opening's drum splits, and she runs to the
- *     old soldier with it, kneels, sets it down, and it flickers out (orderlyPlace)
+ *   - her lamp, a small green lantern in her hand; the ground's circle goes as the drum splits, and she runs to the old soldier
+ *     with it, kneels and sets it down (orderlyPlace); it flickers out as the lesson ends
  *   - a green line from her to a wizard she has just got up, and a ring where they stand
  * She is no body, so she is posed here (as townsfolk.ts poses the scenery people). All of it is read from w.drum.
  */
 import * as THREE from 'three';
-import { DS, MAX_SEATS, ORDERLY, ORDERLY_LEAD, leadBody, T, drumAt, nearestSeat, orderlyAt, orderlyLight, orderlyPlace, practiceDrum, speakingFor, type OrderlyPlace, type World } from '@wizard-sim/sim';
+import { DS, MAX_SEATS, ORDERLY, ORDERLY_LEAD, leadBody, T, drumAt, drumOver, drumStopped, lampSpent, nearestSeat, orderlyAt, orderlyLight, orderlyPlace, practiceDrum, speakingFor, type OrderlyPlace, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { instance, litLook, model, pose, type Inst } from '../art/model-pose';
 import { BODY_SCALE } from './bodies';
@@ -84,7 +84,7 @@ export class OrderlyView {
     this.glow.visible = practiceDrum(w); // as the drum's (view3d/drum.ts)
     const [ox, oy] = orderlyAt(w), [cx, cy] = drumAt(w), light = orderlyLight(w), lit = light > 0, k = 0.45 + 0.55 * light, t = now / 1000;
     this.group.position.copy(ground(ox, oy));
-    const at = orderlyPlace(w), moved = at.gone > 0, off = moved || (!lit && !practiceDrum(w)) ? Math.max(0, 1 - d.state[DS.t] / 60 / FADE) : 1;
+    const at = orderlyPlace(w), moved = at.gone > 0, off = drumStopped(w) ? Math.max(0, 1 - d.state[DS.split] / 60 / FADE) : 1;
     this.disc.visible = this.edge.visible = off > 0;
     this.disc.material.color.setHex(lit ? LIGHT : DARK);
     this.edge.material.color.setHex(lit ? LIGHT : DARK);
@@ -120,7 +120,7 @@ export class OrderlyView {
 
   /** Her lamp: in her hand, or on the ground by the old soldier; lit till it flickers out there. */
   private light(w: World, t: number, at: OrderlyPlace, light: number): void {
-    const dying = (at.knelt - ORDERLY.flicker) / ORDERLY.dying, spent = !light && !practiceDrum(w) ? (at.gone === 0 && w.drum!.state[DS.t] / 60 > ORDERLY.setOff) : !light;
+    const dying = (lampSpent(w) - ORDERLY.flicker) / ORDERLY.dying, spent = drumOver(w);
     // two dips and a last flare before it is gone
     const burn = spent || dying >= 1 ? 0 : dying > 0 ? Math.max(0, (1 - dying) * (0.55 + 0.45 * Math.sin(dying * 31)) + (dying > 0.72 && dying < 0.84 ? 0.5 : 0)) : light > 0 ? 0.45 + 0.55 * light : 0.8;
     this.glass.color.setHex(DARK).lerp(LIT, Math.min(1, burn));

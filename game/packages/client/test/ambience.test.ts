@@ -19,7 +19,7 @@ describe.each(SETS)('ambience, the %s set', (set) => {
   });
   test('the yard is uneasy from the drum breaking loose until it stops', () => {
     const w = createWorld(1, 1, { room: 'opening' }), m = markerOf(w.def, MARK.yard)!;
-    for (const [phase, mix] of [['calm', 'calm'], ['still', 'uneasy'], ['wild', 'uneasy'], ['brake', 'uneasy'], ['done', 'calm']] as const) {
+    for (const [phase, mix] of [['calm', 'calm'], ['breaking', 'uneasy'], ['wild', 'uneasy'], ['brake', 'uneasy'], ['done', 'calm']] as const) {
       w.drum!.state[DS.phase] = DRUM_PHASE[phase];
       expect(keys(ambienceAt(w, m.x, m.y, set)), phase).toEqual(keys(places.yard[mix]));
     }

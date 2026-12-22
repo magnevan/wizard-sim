@@ -313,6 +313,8 @@ export interface BodyFx {
   /** A clip to play instead of the sim's (the wizard model's own: gather, self) and its time (s). */
   move?: string;
   t?: number;
+  /** Turned this far (radians) from the way the body faces, with that clip. */
+  turn?: number;
   /** What walking does to that clip: `legs` walks under it, `whole` replaces it. Unset, it plays as it is. */
   walk?: 'legs' | 'whole';
   /** The model's props to show, by name; unset, the model's own choice. */

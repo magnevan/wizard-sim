@@ -5,7 +5,7 @@
  * Read from the state each time and never from events, so a rollback or a late join can't leave the wrong one playing.
  * why: code/2026-12-22-ambience-layers
  */
-import { DRUM_PHASE, DS, markerOf, wellFree, type RoomDef, type World } from '@wizard-sim/sim';
+import { drumLoose, markerOf, wellFree, type RoomDef, type World } from '@wizard-sim/sim';
 import { repairTime } from '../art/power-down';
 import DATA from './ambience.json';
 
@@ -25,7 +25,7 @@ export type Mood = 'live' | 'calm' | 'uneasy';
 
 /** Something is wrong here right now: the yard's drum has broken loose, the infirmary's well is choked, the battery's isn't repaired. The start court and courtyard have no such moment in the sim yet. */
 const UNEASY: Partial<Record<PlaceName, (w: World) => boolean>> = {
-  yard: (w) => !!w.drum && w.drum.state[DS.phase] > DRUM_PHASE.calm && w.drum.state[DS.phase] < DRUM_PHASE.done,
+  yard: drumLoose,
   infirmary: (w) => !!w.inf && !wellFree(w),
   battery: (w) => !!w.battery && repairTime(w) <= 0,
 };

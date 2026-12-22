@@ -1,28 +1,32 @@
 /**
- * The sergeant at her exercise (sim line-bout.ts; the line and the old soldier are view3d/line-bout.ts): she is a body with her own model (bodies.ts), and boutBodyFx poses her from her
- * phase; BoutView adds what has to read from the game camera:
+ * The sergeant at her lesson (sim yard-lesson.ts, bout.ts; the old soldier is view3d/old-soldier.ts): she is a body with her own
+ * model (bodies.ts), and boutBodyFx poses her from her phase; BoutView adds what has to read from the game camera:
  *   - the swing's reach on the ground, filling while the maul is up and flashing as it swings
- *   - the opening: a gold ring where the maul's head lies
- *   - a ring as a Heavy rocks her, a short grey one as a blow glances off
+ *   - the arc the maul's head draws as she shows the Sweep
+ *   - a short grey ring as a blow glances off her
  * All of it is read from w.bout, so a rollback needs nothing undone.
  */
 import * as THREE from 'three';
-import { ARCH, BOUT, BOUT_PHASE, BS, GATE_HOLD, GP, GS, POST, T, atGate, comradeOf, comrades, sergeantAtGate, shieldAgainst, type World } from '@wizard-sim/sim';
+import { ARCH, BOUT, BOUT_PHASE, BS, YARD_LESSON, GATE_HOLD, GP, GS, POST, T, atGate, comradeOf, comrades, sergeantAtGate, shieldAgainst, type World } from '@wizard-sim/sim';
 import { SWORD, model } from '../art/model-pose';
 import { tag } from '../census';
 import type { BodyFx } from './fx/infusion';
 
-const REACH_COL = 0xff5a2a, OPEN_COL = 0xffd23a;
-/** u in front of her that the maul's head comes down (tools/sprites-3d/sergeant_moves.py puts it there). */
-const HEAD = 1.9;
+const REACH_COL = 0xff5a2a, ARC_COL = 0xfff0c8;
+/** u from her middle that the maul's head goes round as she spins, how wide its arc is drawn, and the turn it trails. */
+const HEAD = 2.5, ARC_WIDE = 0.8, TRAIL = 0.45;
 /**
  * Clip times (s) of her moves, as sergeant_moves.py keys them. The smash: the maul is up, sways there, falls, is on the
  * ground, and she leans on it. The kneel: down.
  */
 const SMASH = { up: 0.5, fall: 1.1, hit: 1.7, lean: 1.95, end: 3.3 };
-const KNEEL = { down: 0.5, end: 2.5 }, ROCK_S = 0.5;
-/** How fast she sways with the maul up, and breathes leaning on it, against the clip's own time. */
-const SWAY = 0.3, BREATHE = 0.5;
+const KNEEL = { down: 0.5, end: 2.5 };
+/** Her thrust: drawn back, the maul straight out in front of her, and home. */
+const THRUST = { back: 0.35, out: 0.72, end: 1.7 };
+/** Turns she winds up the other way before she spins. */
+const WIND_UP = 0.14;
+/** How fast she sways with the maul up, against the clip's own time. */
+const SWAY = 0.3;
 
 /** From `a` round to `b` and again, `t` s in: both ends are the same pose. */
 const round = (a: number, b: number, t: number): number => a + (t % (b - a));
@@ -31,6 +35,21 @@ const play = (move: string, at: number, walk?: BodyFx['walk']): BodyFx => ({ lif
 /** The maul up, `t` s in: she sways with it; and falling, `u` of the way. */
 const maulUp = (t: number): BodyFx => play('smash', t < SMASH.up ? t : round(SMASH.up, SMASH.fall, (t - SMASH.up) * SWAY), 'legs');
 const maulFalls = (u: number): BodyFx => play('smash', SMASH.fall + (SMASH.hit - SMASH.fall) * u ** 1.5);
+
+/** Back to where she stands ready, `u` of the way: from holding it up, or from the ground through the end of the clip. */
+const maulLowers = (from: number, u: number): BodyFx => play('smash', from === SMASH.up ? SMASH.up * (1 - u) : from + (SMASH.end - from) * u);
+/** The turn (0..1, from -WIND_UP) she has made `t` s into showing the Sweep. */
+const spun = (t: number): number => {
+  if (t < YARD_LESSON.wind) { const u = t / YARD_LESSON.wind; return -WIND_UP * u * (2 - u); }
+  const u = Math.min(1, (t - YARD_LESSON.wind) / YARD_LESSON.spin);
+  return -WIND_UP + (1 + WIND_UP) * (1 - (1 - u) ** 1.6);
+};
+/** Showing the Sweep: she winds up, and goes all the way round with the maul held straight out. */
+function spins(t: number): BodyFx {
+  const at = t < YARD_LESSON.wind ? THRUST.back * Math.min(1, t / (YARD_LESSON.wind * 0.6)) + (THRUST.out - THRUST.back) * Math.max(0, (t / YARD_LESSON.wind - 0.6) / 0.4)
+    : t < YARD_LESSON.wind + YARD_LESSON.spin ? THRUST.out : THRUST.out + (THRUST.end - THRUST.out) * Math.min(1, (t - YARD_LESSON.wind - YARD_LESSON.spin) / YARD_LESSON.home);
+  return { ...play('thrust', at), turn: spun(t) * Math.PI * 2 };
+}
 
 let gateAsked = false;
 /** Fetches the gate's people as the battery's well runs dry, some seconds before they run in: a start there has none of them loaded. */
@@ -61,17 +80,12 @@ export function boutBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   const bt = w.bout;
   if (!bt || bt.state[BS.her] !== i || w.bodies.arch[i] !== ARCH.sergeant) return null;
   const st = bt.state, p = st[BS.phase], t = (st[BS.t] + alpha) / 60, dur = Math.max(1, st[BS.dur]) / 60, u = Math.min(1, t / dur);
-  // a Heavy rocks her: in the opening, and as she slides back from it
-  if (st[BS.rockT] > 0 && (p === BOUT_PHASE.open || p === BOUT_PHASE.thrown)) return play('rock', ROCK_S * (1 - (st[BS.rockT] - alpha) / T(BOUT.rock)));
   switch (p) {
+    case BOUT_PHASE.spin: return spins(t);
     case BOUT_PHASE.raise: return maulUp(t);
     case BOUT_PHASE.swing: return maulFalls(u);
-    case BOUT_PHASE.open: {
-      const lean = SMASH.hit + t;
-      return play('smash', lean < SMASH.lean ? lean : round(SMASH.lean, SMASH.end, (lean - SMASH.lean) * BREATHE));
-    }
-    case BOUT_PHASE.kneel: return play('kneel', Math.min(KNEEL.end, t));
-    case BOUT_PHASE.rise: return play('kneel', KNEEL.down * (1 - u));
+    case BOUT_PHASE.lean: return play('smash', SMASH.hit + Math.min(t, SMASH.lean - SMASH.hit));
+    case BOUT_PHASE.lower: return maulLowers(st[BS.held] > 0 ? SMASH.up : SMASH.lean, u);
   }
   return play('idle', round(0, IDLE_S, w.clock[0] / 60), 'whole');
 }
@@ -82,7 +96,7 @@ export class BoutView {
   private parent: THREE.Object3D;
   private edge: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   private fill: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
-  private open: THREE.Group;
+  private arc: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   private pulse: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
 
   constructor(parent: THREE.Object3D) {
@@ -94,10 +108,14 @@ export class BoutView {
     };
     this.edge = flat(new THREE.RingGeometry(BOUT.reach - 0.14, BOUT.reach, 72), REACH_COL, 0.9, 0.07);
     this.fill = flat(new THREE.CircleGeometry(BOUT.reach, 72), REACH_COL, 0.25, 0.05);
-    this.open = new THREE.Group();
-    this.open.add(flat(new THREE.RingGeometry(0.7, 0.95, 40), OPEN_COL, 1, 0.09), flat(new THREE.CircleGeometry(0.7, 40), OPEN_COL, 0.35, 0.08));
+    // full behind the maul's head (+x) and gone at the end of its trail
+    const arc = new THREE.RingGeometry(HEAD - ARC_WIDE / 2, HEAD + ARC_WIDE / 2, 48, 1, 0, TRAIL * Math.PI * 2), n = arc.getAttribute('position').count, fade = new Float32Array(n * 4).fill(1);
+    for (let k = 0; k < n; k++) fade[k * 4 + 3] = (1 - (k % 49) / 48) ** 1.5;
+    arc.setAttribute('color', new THREE.BufferAttribute(fade, 4));
+    this.arc = flat(arc, ARC_COL, 0.85, 1.35);
+    this.arc.material.vertexColors = true; this.arc.material.side = THREE.DoubleSide;
     this.pulse = flat(new THREE.RingGeometry(0.85, 1, 48), 0xffffff, 1, 0.3);
-    this.group.add(this.edge, this.fill, this.open, this.pulse);
+    this.group.add(this.edge, this.fill, this.arc, this.pulse);
     this.parent = parent;
   }
 
@@ -120,18 +138,19 @@ export class BoutView {
     this.fill.scale.setScalar(swing ? 1 : Math.max(0.01, u));
     this.fill.material.opacity = swing ? 0.6 : 0.22;
 
-    this.open.visible = p === BOUT_PHASE.open;
-    if (this.open.visible) {
-      this.open.position.set(Math.cos(face) * HEAD, 0, Math.sin(face) * HEAD);
-      this.open.scale.setScalar(1 + 0.12 * Math.sin((st[BS.t] + alpha) * 0.25));
+    const t = (st[BS.t] + alpha) / 60 - YARD_LESSON.wind;
+    this.arc.visible = p === BOUT_PHASE.spin && t > 0 && t < YARD_LESSON.spin + 0.2;
+    if (this.arc.visible) {
+      this.arc.rotation.y = -(face + spun(t + YARD_LESSON.wind) * Math.PI * 2);
+      this.arc.material.opacity = 0.85 * Math.min(1, t / 0.15, 1 - (t - YARD_LESSON.spin) / 0.2);
     }
 
-    const rock = st[BS.rockT] / T(BOUT.rock), glance = st[BS.glanceT] / T(BOUT.glance);
-    this.pulse.visible = rock > 0 || glance > 0;
+    const glance = st[BS.glanceT] / T(BOUT.glance);
+    this.pulse.visible = glance > 0;
     if (this.pulse.visible) {
-      this.pulse.scale.setScalar(rock > 0 ? 1 + 2.2 * (1 - rock) : 0.9);
-      this.pulse.material.color.setHex(rock > 0 ? 0xffffff : 0x8a8a8a);
-      this.pulse.material.opacity = rock > 0 ? rock : glance;
+      this.pulse.scale.setScalar(0.9);
+      this.pulse.material.color.setHex(0x8a8a8a);
+      this.pulse.material.opacity = glance;
     }
   }
 }

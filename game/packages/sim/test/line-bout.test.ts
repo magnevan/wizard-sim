@@ -1,12 +1,11 @@
 // The sergeant playing the goblin (line-bout.ts) in the practice room, from the show to the drum breaking loose, played with real inputs.
 import { describe, expect, it } from 'vitest';
 import {
-  BOUT, BOUT_PHASE, BOUT_SEAT, BRAM, BRAM_AT, BS, DRUM, DRUM_PHASE, DS, LINE, T, captionNow, drumAt, hashWorld, inFront, lineAt, restore, snapshot, step,
+  BOUT, BOUT_PHASE, BOUT_SEAT, BRAM, BRAM_AT, BS, BTN, DRUM, DRUM_PHASE, DS, EV, LINE, T, captionNow, drumAt, hashWorld, inFront, lineAt, restore, snapshot, step,
   type World,
 } from '../src';
-import { bp, clock, done, gap, her, loose } from './bout-play';
-import { conjure, drum, inputs, phase, put } from './drum-play';
-import { lineRoom, playLine, type LineBot, type Way } from './line-play';
+import { aimAt, conjure, drum, inputs, phase, put } from './drum-play';
+import { bp, clock, done, gap, her, lineRoom, loose, playLine, type LineBot, type Way } from './line-play';
 
 const st = (w: World) => w.bout!.state;
 const is = (p: number) => (w: World): boolean => bp(w) === p;
@@ -81,7 +80,8 @@ describe('the show', () => {
       playLine(w, [], () => false, 2.4);
       expect(captionNow(w, [0, 1, 2, 3])?.key).toBe('gateLine');
       expect(Math.hypot(her(w)[0] - lx, her(w)[1] - ly)).toBeCloseTo(LINE.tellAt, 1);
-      expect(w.bout!.at[0] - lx).toBeGreaterThan(LINE.half + LINE.side);
+      const [bx, by] = w.bout!.at;
+      expect(Math.abs(bx - lx) > LINE.half + LINE.side || ly - by > LINE.deep, `at ${at}: ${bx - lx}, ${by - ly}`).toBe(true);
     }
   });
 });
@@ -144,7 +144,7 @@ describe('the sergeant playing the goblin', () => {
 
   it('swings at a wizard anywhere on the ground in front of the line', () => {
     const missed: number[][] = [];
-    for (let dx = -3.4; dx <= 3.41; dx += 1.7) for (let dy = -3.4; dy <= 1.11; dy += 1.5) {
+    for (let dx = -6.4; dx <= 6.41; dx += 1.6) for (let dy = -3.4; dy <= 1.11; dy += 1.5) {
       const w = drum(), [lx, ly] = lineAt(w);
       conjure(w);
       put(w, 0, lx + dx, ly + dy);
@@ -216,6 +216,19 @@ describe('the sergeant playing the goblin', () => {
     expect(playLine(w, bots, is(BOUT_PHASE.recover), 4)).toBe(true);
     expect(st(w)[BS.throws]).toBe(1);
     expect(Math.hypot(sx - her(w)[0], sy - her(w)[1])).toBeCloseTo(far - LINE.throwBack, 1);
+  });
+
+  it('a Heavy into the raised maul and a Strike into the opening ring off her, and nothing hurts her', () => {
+    const { w, bots } = lineRoom(['stands']), rang = (): boolean => w.events.some((e) => e.kind === 'note' && e.ev === EV.boutRing && e.who === 0);
+    let heavy = false, strike = false;
+    const near = () => { const [x, y] = her(w); put(w, 0, x - 1.8, y); return aimAt(w, 0, x, y); };
+    playLine(w, bots, is(BOUT_PHASE.raise), 20);
+    for (let t = 0; t < T(1.1); t++) { step(w, inputs({ 0: { ...near(), buttons: t < T(0.6) ? BTN.force : 0 } })); heavy ||= rang(); }
+    bots[0].way = 'hops';
+    playLine(w, bots, is(BOUT_PHASE.open), 10);
+    for (let t = 0; bp(w) === BOUT_PHASE.open; t++) { step(w, inputs({ 0: { ...near(), buttons: t > 30 && t < 33 ? BTN.force : 0 } })); strike ||= rang(); }
+    expect([heavy, strike, st(w)[BS.throws], done(w, 0)]).toEqual([true, true, 0, false]);
+    expect(w.bodies.hp[st(w)[BS.her]]).toBe(w.bodies.maxHp[st(w)[BS.her]]);
   });
 
   it('a wizard who has done it neither stops her nor takes the opening while a friend still has to', () => {

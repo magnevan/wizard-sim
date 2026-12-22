@@ -29,7 +29,7 @@ const sitter = (id: string, name: string, model: string, wizards: number, back: 
 
 export const PATIENTS: readonly Patient[] = [
   // the yard's old soldier, on a stretcher by the well before anyone else comes
-  { id: 'old', name: 'Brandt', model: 'old-soldier', sinking: false, wizards: 1, back: 0, spot: [-7.5, -0.8], stand: [-7.5, -0.8], way: [] },
+  { id: 'old', name: 'Brandt', model: 'old-soldier', sinking: false, wizards: 1, back: 0, spot: [-9, -0.8], stand: [-9, -0.8], way: [] },
   { id: 'shield', name: 'Maren', model: 'wounded2', sinking: true, wizards: 1, back: 0, spot: [-10, 8.5], stand: [-6.8, 6.2],
     way: [[4, 6.6], [-4, 7]], cot: 'cot-n1-3', toCot: [[-11.5, 4], [-15, -1], [-17, -4], [-17.8, -7.5], [-17, -10.2]] },
   { id: 'archer', name: 'Tobin', model: 'wounded', sinking: true, wizards: 1, back: 9, spot: [10.5, -1.5], stand: [7.2, -0.6],

@@ -4,7 +4,7 @@
  * (scripts/arcane3d-clips.mjs's clips), and with ?clip=1 a shot's spell is filmed (window.__seek,
  * scripts/cold3d-clips.mjs).
  */
-import { ARCH, BOUT_PHASE, OLD, PATIENT, PATIENTS, PT, BOUT_SEAT, BS, BTN, EL, KIND, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, T, breakLoose, endDrum, orderlyAt, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, snapshot, step, type World } from '@wizard-sim/sim';
+import { ARCH, BOUT_PHASE, OLD, PATIENT, PATIENTS, PT, BOUT_SEAT, BS, BTN, EL, KIND, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, T, breakLoose, endDrum, orderlyAt, quantize, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, snapshot, step, type World } from '@wizard-sim/sim';
 import { demoInput, parseDemo } from './demo';
 import { optNum, optOn } from './dev-options';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
@@ -18,7 +18,7 @@ import type { View3D } from './view3d/view3d';
  * where they were put (sim dev.ts devStage) instead of walking at the caster. `ally`: soldiers on the wizards' side.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
-export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; bout?: 'raise' | 'open' | 'thrust' | 'kneel'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over'; hurt?: 'lying' | 'coming' | 'sinking' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' }
+export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; bout?: 'raise' | 'open' | 'thrust' | 'kneel'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over'; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' }
 interface ShotCast { spell: string; at: [number, number]; lag?: number }
 
 const SHOTS: Record<string, Shot> = {
@@ -105,6 +105,8 @@ const SHOTS: Record<string, Shot> = {
   'hurt-lying': { room: 'infirmary', wiz: [[66, 42], [71, 43]], gob: [], face: 0.6, hurt: 'lying' },
   'hurt-coming': { room: 'infirmary', wiz: [[66, 42], [71, 43]], gob: [], face: 0.1, hurt: 'coming' },
   'hurt-sinking': { room: 'infirmary', wiz: [[66, 42], [71, 43]], gob: [], face: 0.4, hurt: 'sinking' },
+  'hurt-healing': { room: 'infirmary', wiz: [[66, 42], [71, 43]], gob: [], face: 0.4, hurt: 'healing' },
+  'opening-hurt': { room: 'opening', wiz: [[566, 322], [571, 323]], gob: [], face: 0.4, hurt: 'sinking' },
   'hurt-low': { room: 'infirmary', wiz: [[63, 44], [68, 45]], gob: [], face: 0.45, hurt: 'low' },
   'hurt-nurse': { room: 'infirmary', wiz: [[63, 44], [68, 45]], gob: [], face: 0.45, hurt: 'nurse' },
   'hurt-led': { room: 'infirmary', wiz: [[60, 44], [65, 45]], gob: [], face: 0.45, hurt: 'led' },
@@ -208,6 +210,15 @@ function stageHurt(world: World, view: View3D, moment: NonNullable<Shot['hurt']>
   mend(OLD);
   if (moment === 'coming') { until(() => inf.phase[SHIELD] === PT.coming && inf.phaseT[SHIELD] > T(9)); return; }
   if (moment === 'sinking') { until(down(0.55)); return; }
+  if (moment === 'healing') {   // seat 0's beam on her, its first second and a half
+    until(down(0.35));
+    const s = world.seats, at = () => ({ aimX: (b.x[inf.slot[SHIELD]] - b.x[0]) * 32, aimY: (b.y[inf.slot[SHIELD]] - b.y[0]) * 32 });
+    for (let k = 0; k < 110; k++) {
+      const go = s.queueLen[0] > 0 || s.phase[0] !== 0;
+      view.beforeStep(world); step(world, [quantize({ ...NO_INPUT, ...at(), press0: go || k % 8 ? 0 : EL.life, buttons: go ? BTN.force : 0 }), ...idle.slice(1)]); view.afterStep(world);
+    }
+    return;
+  }
   if (moment === 'low') { until(down(0.08)); return; }
   if (moment === 'mended') { until(down(0.4)); PATIENTS.forEach((_, k) => mend(k)); until(() => inf.phase.every((p) => p !== PT.coming)); run(60); PATIENTS.forEach((_, k) => mend(k)); run(T(6)); return; }
   until(() => inf.phase[SHIELD] === PT.out && inf.phaseT[SHIELD] > T(3));

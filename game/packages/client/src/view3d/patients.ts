@@ -26,7 +26,7 @@ const CANVAS = 1.3;
 /** The nurse: u from the one she comes for, and how far off she is first seen. */
 const BESIDE = 1.5, FROM = 7;
 /** The light of a sinking one with all their time, with none left (a shadow by then), and while they are healed. */
-const HURT_LIGHT = new THREE.Color(0xffc040), GONE_LIGHT = new THREE.Color(0x1c1838), HEAL_LIGHT = new THREE.Color(0x5fe08a);
+const HURT_LIGHT = new THREE.Color(0xffe680).multiplyScalar(1.5), GONE_LIGHT = new THREE.Color(0x0a0816), HEAL_LIGHT = new THREE.Color(0x5fe08a);
 /** Its reach (u), at first and at the end. */
 const GLOW_R = 3.6, GONE_R = 1.9;
 
@@ -101,7 +101,7 @@ export class PatientsView {
     const map = softDisc(), geo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
     for (let k = 0; k < PATIENTS.length; k++) {
       const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, color: HURT_LIGHT, transparent: true, opacity: 0, depthWrite: false }));
-      mesh.visible = false; mesh.renderOrder = 2;
+      mesh.visible = false;
       this.glows.push({ mesh, r: 0, o: 0 });
       this.group.add(mesh);
     }
@@ -127,8 +127,8 @@ export class PatientsView {
       // the light round them
       const g = this.glows[k], lit = p.sinking && i >= 0 && ph === PT.down, healing = inf.heldT[k] > 0;
       const left = 1 - slump(w, k), wantR = mix(GONE_R, GLOW_R, left);
-      const wantO = !lit ? 0 : healing ? 0.9 : 0.75 + 0.12 * Math.sin(now * mix(1.4, 4, left));
-      const ease = 1 - Math.exp(-dt * 6);
+      const wantO = !lit ? 0 : healing ? 0.9 : 0.88 + 0.12 * Math.sin(now * mix(1.4, 4, left));
+      const ease = lit && !g.mesh.visible ? 1 : 1 - Math.exp(-dt * 6);   // (at once for whoever comes upon them)
       g.r += (wantR - g.r) * ease; g.o += (wantO - g.o) * ease;
       g.mesh.visible = g.o > 0.01;
       if (g.mesh.visible) {
@@ -209,7 +209,7 @@ function cotsOf(w: World, data: KitData): (THREE.Vector4 | null)[] {
 function softDisc(): THREE.DataTexture {
   const N = 64, px = new Uint8Array(N * N * 4);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const r = Math.hypot(x + 0.5 - N / 2, y + 0.5 - N / 2) / (N / 2), a = r >= 1 ? 0 : 0.75 * (1 - r) ** 1.2 + 0.4 * Math.exp(-(((r - 0.88) / 0.05) ** 2));
+    const r = Math.hypot(x + 0.5 - N / 2, y + 0.5 - N / 2) / (N / 2), a = r >= 1 ? 0 : 0.85 * (1 - r) ** 0.9 + 0.5 * Math.exp(-(((r - 0.88) / 0.05) ** 2));
     px.set([255, 255, 255, Math.round(255 * Math.min(1, a))], (y * N + x) * 4);
   }
   const tex = new THREE.DataTexture(px, N, N);

@@ -6,6 +6,7 @@
 import { STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
+import { forgetBody } from './infirmary';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import type { Mode } from './mode';
 import { openPortals } from './waves';
@@ -37,7 +38,7 @@ export function devHeal(w: World, seat: number): void {
 
 export function devClearEnemies(w: World): void {
   const b = w.bodies;
-  for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy || b.kind[i] === KIND.ally) b.kind[i] = KIND.none;
+  for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy || b.kind[i] === KIND.ally) { b.kind[i] = KIND.none; if (w.inf) forgetBody(w, i); }
   for (let p = 0; p < MAX_PORTALS; p++) w.enc.left[p] = 0;
 }
 

@@ -15,7 +15,9 @@ declare -A OPTS=(
   # the start court's teacher and graduates, as tall as the wizard in his hat
   [master]="--height=1.26 --prop=$P:list-board@LeftHand" [graduate-1]="--height=1.28 --prop=$P:hilt@RightHand" [graduate-2]="--height=1.28 --prop=$P:hilt-left@LeftHand"
   # the infirmary's people, about the wizard's height (export.sh only: no baked sheets)
-  [nurse]="--height=1.2" [guard]="--height=1.3 --prop=$P:shortsword@RightHand" [groundskeeper]="--height=1.2" [wounded]="--height=1.28" [wounded2]="--height=1.22"
+  [nurse]="--height=1.2" [guard]="--height=1.3 --prop=$P:shortsword@RightHand" [groundskeeper]="--height=1.2" 
+  # (two of them bring what they fought with to the freed well; hidden unless the game asks, view3d/patients.ts)
+  [wounded]="--height=1.28 --prop=$P:soldier-bow@LeftHand --show=none" [wounded2]="--height=1.22 --prop=$P:soldier-shield@LeftForeArm --show=none"
 )
 # the wizard also carries every conjured weapon and guard (wizprops.py), hidden: the game shows the one the seat holds
 # (--show: the props shown when the game names none; baked renders take only the staff)

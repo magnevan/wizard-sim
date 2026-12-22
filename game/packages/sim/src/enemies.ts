@@ -422,6 +422,7 @@ export function tickDeaths(w: World): void {
   const b = w.bodies;
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
     if ((b.kind[i] !== KIND.enemy && b.kind[i] !== KIND.ally) || b.hp[i] > 0) continue;
+    if (w.mode.spares?.(w, i)) { b.hp[i] = 1; b.burn[i] = 0; continue; }
     if (b.holding[i] >= 0) release(w, i);
     const status = (b.frozen[i] ? STATUS_BIT.frozen : 0) | (b.wet[i] ? STATUS_BIT.wet : 0) | (b.burn[i] ? STATUS_BIT.burning : 0) | (b.stun[i] ? STATUS_BIT.stunned : 0) | (b.chill[i] > 0.17 ? STATUS_BIT.chilled : 0);
     // look = archetype; el, status and the blow's direction (x2, y2) let the view pick a death that fits.

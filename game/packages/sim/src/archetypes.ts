@@ -68,8 +68,10 @@ export const ARCHETYPES: readonly Archetype[] = [
   // The road to the infirmary (road.ts): straw goblins spilled off a cart, and knots of the thorn vines across the road.
   { id: 'loose', name: 'Fallen straw', question: 'Does it cut?', radius: 0.3, hp: 4, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true },
   { id: 'thorns', name: 'Road thorns', question: 'Can you sweep it?', radius: 0.35, hp: 4, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true },
+  // The hurt at the infirmary's well (patients.ts): a soldier who can't fight. He walks where he is told and sees no enemy.
+  { id: 'patient', name: 'Hurt soldier', question: 'Whom first?', radius: 0.45, hp: 120, speed: 3.6, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, sight: 0.01 },
 ];
 
-export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, loose: 15, thorns: 16 } as const;
+export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, loose: 15, thorns: 16, patient: 17 } as const;
 /** The practice drum's brass, its straw and the sergeant (drum.ts, bout.ts): no part of any fight. */
 export const drillBody = (arch: number): boolean => arch === ARCH.drum || arch === ARCH.hung || arch === ARCH.sergeant || arch === ARCH.loose || arch === ARCH.thorns;

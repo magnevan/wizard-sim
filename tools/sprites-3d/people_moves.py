@@ -1,4 +1,4 @@
-"""The scenery people's moves (the yard's soldiers, the start court's teacher and graduates): one clips file each, from
+"""The scenery people's moves (the yard's soldiers, the start court's teacher and graduates, more of the infirmary's wounded's): one clips file each, from
 Meshy's downloads, with the arms a clip can't give.
 
   $BLENDER --background --python tools/sprites-3d/people_moves.py -- <folder of Meshy downloads> <slug> <out clips.glb>
@@ -27,18 +27,30 @@ PEOPLE = {
         'walking': ('old-soldier-rig/walking.glb', None, 0, None, False, None),
         'hurt': ('old-soldier-hurt2/animation.glb', None, 1.6, 3.9, True, 'clutch'),
         'rest': ('old-soldier-sit/animation.glb', None, 0, None, False, None),
+        'groan': ('old-soldier-ground/animation.glb', 'groan', 0, None, False, None),
+        'standup': ('old-soldier-ground/animation.glb', 'stand_up', 0, None, False, None),
+        'floor': ('old-soldier-ground/animation.glb', 'floor', 0, None, False, None),
     },
     'young-soldier': {
         'practise': ('young-soldier-clips/animation.glb', 'right_hand', 0, None, False, None),
         'walking': ('young-soldier-rig/walking.glb', None, 0, None, False, None),
         'scared': ('young-soldier-scared/animation.glb', None, 0, 2.1, True, None),
         'rest': ('young-soldier-sit/animation.glb', 'idle_f', 0, None, False, None),
+        'standup': ('young-soldier-ground/animation.glb', 'stand_up', 0, None, False, None),
+        'floor': ('young-soldier-ground/animation.glb', 'floor', 0, None, False, None),
+        'limp': ('young-soldier-ground/animation.glb', 'limp', 0, None, False, None),
     },
     'sling-soldier': {
         'sit': ('sling-soldier-clips/animation.glb', 'sitting_answering', 0, None, False, 'sling'),
         'walking': ('sling-soldier-rig/walking.glb', None, 0, None, False, 'sling'),
         'tense': ('sling-soldier-tense/animation.glb', None, 0, None, True, 'sling'),
     },
+    # the infirmary's wounded come limping to its well: their other moves are Meshy's own clips.glb
+    **{w: {
+        'floor': (w + '-ground/animation.glb', 'floor', 0, None, False, None),
+        'limp': (w + '-ground/animation.glb', 'limp', 0, None, False, None),
+        'hobble': (w + '-ground/animation.glb', 'injured', 0, None, False, None),
+    } for w in ('wounded', 'wounded2')},
     'master': {
         'read': ('master-clips/animation.glb', 'long_breathe', 0, None, False, 'board'),
         'say': ('master-clips/animation.glb', 'right_hand_open', 0, None, False, 'board'),

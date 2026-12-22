@@ -13,6 +13,7 @@
  * `well`, or a glyph line's scene id without its `glyph-` (the client's overgrowth and glyph ids are the scene ids).
  * In the opening's one world the markers are `infirmary--<id>` and the scene ids `infirmary.<id>`, and the knots are
  * laid once a wizard comes near the well (atInfirmary). why: code/2026-12-21-infirmary-in-the-one-world
+ * Then the hurt come to its light, and you choose whom to heal (patients.ts).
  * Everything is state in w.inf and runs inside step(), so it rolls back and replays like the rest. Nobody dies here: no
  * encounter runs, so a wizard at 0 hp gets up whole (effects.ts tickHealth).
  */
@@ -25,6 +26,7 @@ import { len } from './geom';
 import type { Checkpoint } from './mode';
 import { markerOf, type MarkerDef, type RoomDef } from './room';
 import { spawnEnemy } from './spawn';
+import { newPatients } from './patients';
 import { EV, KIND, MAX_BODIES, MAX_SEATS, alive, runeMax, unlock, type Infirmary, type World } from './world';
 
 /** The main gate back up to the courtyard comes in by its east gate; the battery (no gate marker yet) at its starts. */
@@ -52,7 +54,7 @@ export const IS = {
 const IS_LEN = 2;
 
 export function newInfirmary(): Infirmary {
-  return { state: new Int32Array(IS_LEN), tag: new Uint8Array(MAX_BODIES) };
+  return { state: new Int32Array(IS_LEN), tag: new Uint8Array(MAX_BODIES), ...newPatients() };
 }
 
 /** A marker's vine group (`vine-<group>-<k>`, in the one world `infirmary--vine-<group>-<k>`), or undefined. */
@@ -119,6 +121,9 @@ export const lineLit = (w: World, group: string): boolean => {
 };
 export const wellFree = (w: World): boolean => !!w.inf && w.inf.state[IS.life] === 1;
 
+/** Is the well about to come free, on its last knot, or free already? */
+export const wellStirs = (w: World): boolean => wellFree(w) || (!!w.inf && w.inf.state[IS.laid] === 1 && standing(w, vineGroups(w.def).indexOf('well')) <= 1);
+
 /** Is body t one of the knots that hold the well? */
 export const wellKnot = (w: World, t: number): boolean => !!w.inf && w.inf.tag[t] > 0 && vineGroups(w.def)[w.inf.tag[t] - 1] === 'well';
 
@@ -137,6 +142,13 @@ function layOut(w: World, cut: readonly string[] = []): void {
 /** The infirmary each tick, before nav and the enemies. */
 export function tickInfirmary(w: World): void {
   if (!w.inf!.state[IS.laid]) layOut(w);
+}
+
+/** Body slot i was taken by someone new: neither a knot nor a patient of ours any more. */
+export function forgetBody(w: World, i: number): void {
+  const inf = w.inf!, k = inf.slot.indexOf(i);
+  inf.tag[i] = 0;
+  if (k >= 0) inf.slot[k] = -1;
 }
 
 /** Last in the step, so it sees every blow of the tick: thorns, and the well coming free. */

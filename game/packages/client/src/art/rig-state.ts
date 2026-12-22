@@ -7,6 +7,8 @@ export type RigKind = 'wizard' | 'goblin' | 'archer' | 'brute' | 'dummy' | 'bram
 /** Everything a rig needs to draw one frame. */
 export interface RigState {
   kind: RigKind;
+  /** The live model they are drawn with whatever their kind: a patient's own (view3d/patients.ts). */
+  slug?: string;
   /** Wizard: seat (robe). Goblin: palette 0..2. */
   pal: number;
   variant: number;

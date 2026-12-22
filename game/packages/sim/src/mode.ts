@@ -94,6 +94,10 @@ export interface Mode {
   struck?(w: World, src: number, t: number, o: Blow): 'skip' | 'nudge' | undefined;
   /** u past its reach that a blow still meets body t (the drum's straw). */
   slack?(w: World, t: number, o: Blow): number;
+  /** Nothing takes body i's last health: it stays at 1 instead of dying (the infirmary's patients). */
+  spares?(w: World, i: number): boolean;
+  /** Nobody walking into body i moves it, though blows do (a patient sitting on the ground). */
+  planted?(w: World, i: number): boolean;
   /** The mode's rules for enemies. */
   readonly enemies?: EnemyRules;
   /** A campaign area: its world has a party (world.ts Party), carried in from the last area and out to the next. */

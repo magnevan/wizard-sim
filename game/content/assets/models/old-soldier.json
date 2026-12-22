@@ -23,6 +23,18 @@
   "rest": {
    "source": "rest",
    "duration": 10.6667
+  },
+  "groan": {
+   "source": "groan",
+   "duration": 2.1667
+  },
+  "standup": {
+   "source": "standup",
+   "duration": 8.25
+  },
+  "floor": {
+   "source": "floor",
+   "duration": 2.5
   }
  },
  "attacks": [],

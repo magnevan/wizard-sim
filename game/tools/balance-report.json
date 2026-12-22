@@ -1287,6 +1287,370 @@
      "sustained": null
     }
    ]
+  },
+  {
+   "archetype": "Heap",
+   "hp": 999,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 69.5,
+     "sustained": null
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 50.5,
+     "sustained": null
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 71.1,
+     "sustained": null
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 39.6,
+     "sustained": null
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 32.9,
+     "sustained": null
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 69.5,
+     "sustained": null
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 41.2,
+     "sustained": null
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 224.4,
+     "sustained": null
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 162.6,
+     "sustained": null
+    },
+    {
+     "spell": "Water spray",
+     "burst": 416.7,
+     "sustained": null
+    },
+    {
+     "spell": "Rock",
+     "burst": 49.2,
+     "sustained": null
+    },
+    {
+     "spell": "Rock",
+     "burst": 20,
+     "sustained": null
+    },
+    {
+     "spell": "Fireball",
+     "burst": 27.4,
+     "sustained": null
+    },
+    {
+     "spell": "Rock",
+     "burst": 11.7,
+     "sustained": null
+    },
+    {
+     "spell": "Water spray",
+     "burst": 44.3,
+     "sustained": null
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 31.8,
+     "sustained": null
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 42.4,
+     "sustained": null
+    }
+   ]
+  },
+  {
+   "archetype": "Fallen straw",
+   "hp": 4,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 0.3,
+     "sustained": null
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 0.2,
+     "sustained": null
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 0.3,
+     "sustained": null
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 0.2,
+     "sustained": null
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 0.1,
+     "sustained": null
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 0.3,
+     "sustained": null
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 0.2,
+     "sustained": null
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 0.9,
+     "sustained": null
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 0.7,
+     "sustained": null
+    },
+    {
+     "spell": "Water spray",
+     "burst": 1.7,
+     "sustained": null
+    },
+    {
+     "spell": "Rock",
+     "burst": 0.2,
+     "sustained": null
+    },
+    {
+     "spell": "Rock",
+     "burst": 0.1,
+     "sustained": null
+    },
+    {
+     "spell": "Fireball",
+     "burst": 0.1,
+     "sustained": null
+    },
+    {
+     "spell": "Rock",
+     "burst": 0,
+     "sustained": null
+    },
+    {
+     "spell": "Water spray",
+     "burst": 0.2,
+     "sustained": null
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 0.1,
+     "sustained": null
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 0.2,
+     "sustained": null
+    }
+   ]
+  },
+  {
+   "archetype": "Road thorns",
+   "hp": 4,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 0.3,
+     "sustained": null
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 0.2,
+     "sustained": null
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 0.3,
+     "sustained": null
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 0.2,
+     "sustained": null
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 0.1,
+     "sustained": null
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 0.3,
+     "sustained": null
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 0.2,
+     "sustained": null
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 0.9,
+     "sustained": null
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 0.7,
+     "sustained": null
+    },
+    {
+     "spell": "Water spray",
+     "burst": 1.7,
+     "sustained": null
+    },
+    {
+     "spell": "Rock",
+     "burst": 0.2,
+     "sustained": null
+    },
+    {
+     "spell": "Rock",
+     "burst": 0.1,
+     "sustained": null
+    },
+    {
+     "spell": "Fireball",
+     "burst": 0.1,
+     "sustained": null
+    },
+    {
+     "spell": "Rock",
+     "burst": 0,
+     "sustained": null
+    },
+    {
+     "spell": "Water spray",
+     "burst": 0.2,
+     "sustained": null
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 0.1,
+     "sustained": null
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 0.2,
+     "sustained": null
+    }
+   ]
+  },
+  {
+   "archetype": "Hurt soldier",
+   "hp": 120,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 8.3,
+     "sustained": null
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 6.1,
+     "sustained": null
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 8.5,
+     "sustained": null
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 4.8,
+     "sustained": null
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 4,
+     "sustained": null
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 8.3,
+     "sustained": null
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 5,
+     "sustained": null
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 27,
+     "sustained": null
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 19.5,
+     "sustained": null
+    },
+    {
+     "spell": "Water spray",
+     "burst": 50.1,
+     "sustained": null
+    },
+    {
+     "spell": "Rock",
+     "burst": 5.9,
+     "sustained": null
+    },
+    {
+     "spell": "Rock",
+     "burst": 2.4,
+     "sustained": null
+    },
+    {
+     "spell": "Fireball",
+     "burst": 3.3,
+     "sustained": null
+    },
+    {
+     "spell": "Rock",
+     "burst": 1.4,
+     "sustained": null
+    },
+    {
+     "spell": "Water spray",
+     "burst": 5.3,
+     "sustained": null
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 3.8,
+     "sustained": null
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 5.1,
+     "sustained": null
+    }
+   ]
   }
  ],
  "threat": [
@@ -1369,6 +1733,38 @@
    "dps": 4,
    "secondsToKillWizard": 25,
    "speed": 2.8
+  },
+  {
+   "archetype": "Heap",
+   "damage": 0,
+   "cycle": 2,
+   "dps": 0,
+   "secondsToKillWizard": null,
+   "speed": 0
+  },
+  {
+   "archetype": "Fallen straw",
+   "damage": 0,
+   "cycle": 2,
+   "dps": 0,
+   "secondsToKillWizard": null,
+   "speed": 0
+  },
+  {
+   "archetype": "Road thorns",
+   "damage": 0,
+   "cycle": 2,
+   "dps": 0,
+   "secondsToKillWizard": null,
+   "speed": 0
+  },
+  {
+   "archetype": "Hurt soldier",
+   "damage": 0,
+   "cycle": 2,
+   "dps": 0,
+   "secondsToKillWizard": null,
+   "speed": 3.6
   }
  ],
  "waves": [

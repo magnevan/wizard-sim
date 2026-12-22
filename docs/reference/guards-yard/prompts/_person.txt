@@ -1,0 +1,7 @@
+Generate one image with your image generation tool, then save it as {OUT} in the current directory. Reply with just the file name.
+
+The attached images are references only. The first is a character from our game: match its rendering style and finish exactly (smooth, soft, chunky stylised shapes like a clay toy, simple flat saturated colours, soft even lighting, no fine texture detail) and its proportions (stocky, big hands, short legs, large head), so the two clearly belong to the same game. The second is a crop of the approved painting of the place, showing this character as we want them to come across.
+
+Subject: a character model reference for an image-to-3D tool. One person, full body, standing in a T-pose (arms held straight out to the sides, level with the shoulders, hands open with fingers relaxed and empty, legs a little apart, feet flat), facing the viewer straight on, seen at eye level. The whole figure, head to boots and both hands, is in frame with margin around it, centred, on a plain pure white background, evenly and softly lit like a clean 3D game model turntable render. A simple friendly stylised face with small eyes and a clear expression, readable from far above. Chunky, readable shapes; every piece of clothing sits close to the body so the figure can be rigged and animated; hands are empty.
+
+The character:

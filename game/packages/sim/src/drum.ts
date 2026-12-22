@@ -1,5 +1,5 @@
 /**
- * The practice drum (docs/explorations/2026-12-21-first-stage.md, "1:05 The yard" and "2:30 The yard breaks"), in grey:
+ * The practice drum (docs/explorations/2026-12-21-first-stage.md, "1:05 The yard" and "2:30 The yard breaks"):
  * a solid brass drum with four arms, a pair of straw goblins hanging from each on a ring round it.
  *
  *   CALM   the arms turn slowly and the straw is harmless. A knocked-down goblin swings back up; both of a pair down

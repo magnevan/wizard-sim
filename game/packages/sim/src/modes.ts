@@ -19,6 +19,7 @@ import { ARCHETYPES, ATTACK } from './archetypes';
 import { courtLeaveTo } from './court';
 import { boutPresence, boutPress, boutStruck, layBout, newBout, tickBout } from './bout';
 import { hasRoad, lateRoad, newRoad, tickRoad } from './road';
+import { withTalk } from './talk';
 import { withDrill } from './yard-gate';
 import { drumSlack, drumStruck, layDrum, newDrum, tickDrum } from './drum';
 import { lateOrderly, tickOrderly } from './orderly';
@@ -142,7 +143,7 @@ const YARD_MODE: Mode = {
 };
 
 /**
- * The practice drum in grey (drum.ts) and the sergeant's bout (bout.ts): the opening's rules (Sigil's weapon casts only)
+ * The practice drum (drum.ts) and the sergeant's bout (bout.ts): the opening's rules (Sigil's weapon casts only)
  * on the practice ground, played through the straw, the bout, wild and stopped, then over again.
  */
 const DRUM_MODE: Mode = {
@@ -333,7 +334,7 @@ function withAmbush(m: Mode): Mode {
   };
 }
 
-export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: DRUM_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withDrill(withAmbush(withRoad(withInfirmary(OPENING_MODE)))) };
+export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: DRUM_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withTalk(withDrill(withAmbush(withRoad(withInfirmary(OPENING_MODE))))) };
 
 const ROOM_MODE: Readonly<Record<Room, ModeId>> = {
   sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', drum: 'drum', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'opening',

@@ -1,0 +1,3 @@
+Use the image generation tool to paint exactly one image, then save it as briar-bark.png in the current directory.
+
+A seamless tiling texture of old briar bark for a stylized hand-painted 3D game, square 1024x1024, seen straight on and filling the whole frame edge to edge, even flat lighting. The grain runs vertically, top to bottom: long, bold, slightly twisting ridges and deep grooves, a few knots, broad simple painted shapes that stay readable when small. Deep umber and warm chestnut on the ridges, dark violet brown in the grooves, a few soft touches of moss green. Left edge continues into the right edge, top edge continues into the bottom edge.

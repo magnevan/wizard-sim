@@ -198,6 +198,7 @@ export class Spells3D {
     this.standins.weaponFrost = this.weapons.frostCells;
     this.show(this.weapons.group, 'weapons');
     this.show(this.standins.group, 'standins');
+    this.lit(this.standins.plants, 'hedge');
     this.arcane = new ArcaneBeams(h, this.seats);
     this.show(this.arcane.group, 'arcane');
     this.distort(this.arcane.haze, 'arcane.haze');

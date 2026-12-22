@@ -16,6 +16,7 @@ import { T } from './config';
 import { DRUM_PHASE, DS, STRAW_OUT, drumAt, drumOver, practiceDrum } from './drum';
 import { len } from './geom';
 import { IS, wellFree } from './infirmary';
+import { LEAD } from './guide';
 import { LINE, atLine, atPlace, lineLaid, lineShow } from './line-bout';
 import { LINES, lineId, linePlace, type Line, type LineKey } from './lines';
 import type { Mode } from './mode';
@@ -27,11 +28,11 @@ import { PLACES, SPEAKERS, nearestSeat, speakerAt, type Place, type SpeakerKey }
 import { stationOn } from './tents';
 import { roadOpen, roadOpenFor } from './way-on';
 import { justWell } from './wayside';
-import { KIND, MAX_SEATS, type Talk, type World } from './world';
+import { EV, KIND, MAX_SEATS, type Talk, type World } from './world';
 
 export const TALK = {
   /** Lines that can wait their turn at one place. */
-  queue: 6,
+  queue: 8,
   /** s of quiet between two lines. */
   gap: 0.3,
   /** s the sergeant lets somebody else finish before she says why she is coming. */
@@ -44,6 +45,8 @@ export const TALK = {
   follow: 1.5,
   /** u from a marker that brings out its line. */
   near: 9,
+  /** s at most the young guard's news waits for him to be in the picture, and the u from a wizard that is, to each side, south and north (the panel covers the south). */
+  shown: 3, picture: { side: 22, south: 8, north: 13 },
   /** u from the main gate she calls after whoever makes for it, from the yard beside it. */
   call: 16,
 } as const;
@@ -55,8 +58,8 @@ export const ROAD_GUARD_NEAR = 6;
 const SHIELD = PATIENTS.findIndex((p) => p.id === 'shield');
 
 /** w.talk.state slots, one set per place. `line` is a line's id plus one (0: none). */
-const TS = { line: 0, t: 1, gap: 2 } as const;
-const SLOTS = 3;
+const TS = { line: 0, t: 1, gap: 2, held: 3 } as const;
+const SLOTS = 4;
 /** Each line's place, as its number in PLACES. */
 const PLACE_OF: readonly number[] = LINES.map((l) => PLACES.indexOf(linePlace(l)));
 const YARD = PLACES.indexOf('yard');
@@ -171,6 +174,34 @@ function anyHears(w: World, id: number): boolean {
   return false;
 }
 
+/**
+ * Is line `id`, next at place p, still waiting for its speaker to come into the picture? The young guard's news waits for
+ * him to run up into it (`TALK.shown` of nothing but this at most: then it is said from off the screen).
+ */
+function held(w: World, p: number, id: number): boolean {
+  if (id !== lineId('gotIn') || inPicture(w, 'youngGuard')) return false;
+  return ++w.talk!.state[p * SLOTS + TS.held] < T(TALK.shown);
+}
+
+/** Is speaker `by` on every wizard's screen and clear of the panel along its bottom, as the game camera frames them? */
+export function inPicture(w: World, by: SpeakerKey): boolean {
+  const at = speakerAt(w, by);
+  if (!at) return false;
+  for (let i = 0; i < MAX_SEATS; i++) {
+    if (!w.seats.active[i] || w.bodies.kind[i] !== KIND.wizard) continue;
+    const dx = at[0] - w.bodies.x[i], dy = at[1] - w.bodies.y[i];
+    if (Math.abs(dx) > TALK.picture.side || dy > TALK.picture.south || dy < -TALK.picture.north) return false;
+  }
+  return true;
+}
+
+/** What a line sets off as it begins. */
+function begin(w: World, id: number): void {
+  if (id !== lineId('hornTwice')) return;
+  const [x, y] = drumAt(w);
+  w.events.push({ tick: w.clock[0], kind: 'note', who: -1, x, y, amount: 2, ev: EV.horn });
+}
+
 /** Each place's clock: ends the line that has had its time and starts the next one still wanted. */
 export function tickTalk(w: World): void {
   const tk = w.talk!, st = tk.state;
@@ -184,7 +215,7 @@ export function tickTalk(w: World): void {
     if (st[s + TS.gap] > 0) { st[s + TS.gap]--; continue; }
     while (tk.queue[q] && w.clock[0] > tk.by[q]) drop(tk, p, q);
     // the first in the queue waits for someone to hear it, and the rest behind it: what people say to each other stays in order
-    if (tk.queue[q] && anyHears(w, tk.queue[q] - 1)) { st[s + TS.line] = tk.queue[q]; st[s + TS.t] = 0; drop(tk, p, q); }
+    if (tk.queue[q] && anyHears(w, tk.queue[q] - 1) && !held(w, p, tk.queue[q] - 1)) { begin(w, tk.queue[q] - 1); st[s + TS.line] = tk.queue[q]; st[s + TS.t] = 0; st[s + TS.held] = 0; drop(tk, p, q); }
   }
   faceListener(w);
 }
@@ -216,7 +247,16 @@ function greetAt(w: World, marker: string, key: LineKey, r: number = TALK.near):
 function tellAfter(w: World): void {
   const st = w.drum!.state;
   if (!st[DS.entered] || drumOver(w) || !(practiceDrum(w) ? st[DS.t] >= T(TALK.quiet) : orderlySpeaks(w))) return;
-  say(w, 'lampOut', 30); say(w, 'choked', 30); say(w, 'mend', 30); say(w, 'mostly', 30); say(w, 'thatsUs', 30);
+  say(w, 'lampOut', 30); say(w, 'choked', 30); say(w, 'mend', 30); say(w, 'mostly', 30);
+  say(w, 'hornTwice', 30); say(w, 'thatsUs', 30);
+  // what the horn means, while you are still there to hear it: before the orderly leads off (guide.ts)
+  if (w.battery) say(w, 'horn', 30);
+}
+
+/** Has any wizard the sergeant in view? */
+function seesYard(w: World): boolean {
+  const at = speakerAt(w, 'sergeant');
+  return !!at && someoneNear(w, at[0], at[1], LEAD.sees);
 }
 
 /** What the yard says while the sergeant plays the goblin (line-bout.ts), each on the tick its moment starts, and while the drum is loose. */
@@ -232,7 +272,8 @@ function tellYard(w: World): void {
   }
   if (d[DS.phase] !== DRUM_PHASE.calm) return;
   if (st[BS.show]) {
-    if (now && p === BOUT_PHASE.tap) say(w, 'goneBram', 1, { again: 1 });
+    // (news of nothing to whoever can't see the yard and hasn't been told who she is)
+    if (now && p === BOUT_PHASE.tap && (lineDone(w, 'theSergeant') || seesYard(w))) say(w, 'goneBram', 1, { again: 1 });
     return;
   }
   if (st[BS.brief] === T(LINE.brief)) {
@@ -268,7 +309,8 @@ function tellGuard(w: World): void {
 function tellRoad(w: World): void {
   // called after whoever goes on down the road, whatever they did in the yard: with its drill still to do, only once they are past its steps, as the way in is by the main gate too
   const over = !!w.drum && w.drum.state[DS.phase] === DRUM_PHASE.done;
-  if (w.battery && !sergeantCame(w)) greetAt(w, over ? 'court--gate-battery' : 'road-thorns-0-2', 'horn', over ? TALK.call : TALK.near);
+  // (after a drill someone played she says it in the yard, tellAfter)
+  if (w.battery && !sergeantCame(w) && !(over && w.drum!.state[DS.entered] && !drumOver(w))) greetAt(w, over ? 'court--gate-battery' : 'road-thorns-0-2', 'horn', over ? TALK.call : TALK.near);
   if (over) greetAt(w, 'court--gate-battery', 'wellLight');
   if (w.inf && !wellFree(w)) greetAt(w, 'infirmary--gate-court', 'thorns');
   // two ways to help, said as the well comes free, unless both tents have their light by then

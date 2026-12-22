@@ -35,6 +35,8 @@ const LIST = [
   { key: 'choked', by: 'orderly', text: "The Life well's choked with vines. We can't get near it for thorns, and nobody down there can mend it.", seconds: 5 },
   { key: 'mend', by: 'sergeant', text: 'You mend machines.', seconds: 2 },
   { key: 'mostly', by: 'sergeant', text: 'Mostly.', seconds: 1.8 },
+  // the academy's horn, told in words over its two blasts (EV.horn)
+  { key: 'hornTwice', who: 'From the wall', place: 'yard', text: 'The horn. Twice.', seconds: 2.5 },
   { key: 'thatsUs', by: 'sergeant', text: "That's us. You: main gate, over the bridge. Stay together.", seconds: 4 },
   { key: 'wellLight', by: 'slingSoldier', text: "You used to see the well's light from here.", seconds: 3.5 },
   { key: 'notYet', by: 'roadGuard', text: "Not that way yet. The well's choked, and we need it.", seconds: 3.5 },
@@ -47,7 +49,7 @@ const LIST = [
   { key: 'horn', by: 'sergeant', text: 'Two on the horn, and I come.', seconds: 2.5 },
   { key: 'benchThanks', by: 'benchSoldier', text: "That's better than any view. Thank you.", seconds: 3 },
   { key: 'pairThanks', by: 'pairSoldier', text: 'Oh, thank you. We can walk from here.', seconds: 3 },
-  // sounds told in words, for as long as they have none of their own (the audio's hook is EV.glassJam)
+  // a sound told in words, for as long as it has none of its own (the audio's hook is EV.glassJam)
   { key: 'crunch', who: 'Far to the west', place: 'battery', text: 'A long, splintering crunch. The glass has stopped.', seconds: 3.5 },
   { key: 'thatWasTwo', by: 'gateSergeant', text: "That was two. The gate's ours. The well's yours.", seconds: 3.5 },
   { key: 'gotIn', by: 'youngGuard', text: 'Goblins got in! The sergeant needs hands at the main gate.', seconds: 3.5 },

@@ -22,7 +22,7 @@ export const MAX_VOICES = 28;
 /** Code-made stand-ins for samples, by the clip id's first word: a browser that can't decode the bank still gets a rough game. */
 const STAND_INS: Readonly<Record<string, string>> = {
   earth: 'y-sub', debris: 'y-sub', fire: 'y-hiss', water: 'y-flow', life: 'y-life', shield: 'y-shield', arcane: 'y-arcane-hit', sigil: 'y-sigil',
-  thunder: 'y-zap-2', ice: 'y-shimmer', boom: 'y-sub', punch: 'y-sub', draw: 'y-whoosh-short', slice: 'y-whoosh-short', chop: 'y-whoosh-short', cloth: 'y-whoosh-short', ui: 'y-tick',
+  thunder: 'y-zap-2', ice: 'y-shimmer', boom: 'y-sub', punch: 'y-sub', sword: 'y-whoosh-short', slice: 'y-whoosh-short', chop: 'y-whoosh-short', cloth: 'y-whoosh-short', ui: 'y-tick',
 };
 
 /** How many distinct missing clips the engine names (and warns of, once each); the count goes on past it. */

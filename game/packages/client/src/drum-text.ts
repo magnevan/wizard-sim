@@ -32,11 +32,17 @@ function boutPrompt(w: World, i: number): YardPrompt | undefined {
 /** u past the straw's ring within which its own lessons are shown, not the line's. */
 const STRAW_NEAR = 1.8;
 
+/** Is there another wizard, up and in the yard, who can stop her now? */
+function friendCanBar(w: World, i: number): boolean {
+  for (let j = 0; j < MAX_SEATS; j++) if (j !== i && w.seats.active[j] && canBar(w, j)) return true;
+  return false;
+}
+
 /** Where seat i should stand while she comes for the line (sim line-bout.ts). */
 function linePrompt(w: World, i: number): YardPrompt | undefined {
   const st = w.bout!.state, p = st[BS.phase], mine = !(w.bout!.seat[i] & BOUT_SEAT.done);
   if (!st[BS.show] && p !== BOUT_PHASE.back && p !== BOUT_PHASE.wait && p !== BOUT_PHASE.walk) return undefined;
-  if (inFront(w, i)) return mine || canBar(w, i) ? undefined : { head: 'Let your friend stop her', keys: [] };
+  if (inFront(w, i)) return mine || canBar(w, i) || !friendCanBar(w, i) ? undefined : { head: 'Let your friend stop her', keys: [] };
   return mine || canBar(w, i) ? { head: 'Stand in front of the chalk line', keys: [] } : undefined;
 }
 

@@ -7,6 +7,7 @@
  * edge to what's off screen (edge-marks-core.ts), and the HUD's canvases (hud-core.ts: the wave strip or a lesson's prompt,
  * Survive's power-ups and run-over card, the device bar). The painted HUD (painted-hud.ts) is DOM over all of it.
  */
+import { graduateSpots } from './teaching';
 import * as THREE from 'three';
 import { WELL, siteOf, wellAway, type World } from '@wizard-sim/sim';
 import * as X from '../art/px';
@@ -122,7 +123,7 @@ export class Hud3D {
     const L = this.core.layers, m = Math.round(this.sh * SPEECH_M), pl = this.core.plate;
     this.spoken.update(w, this.seat, {
       view: { x0: m, y0: m, x1: this.sw - m, y1: play.y1 - m }, prompt: pl ? { x0: pl.x * k, y0: pl.y * k, x1: (pl.x + pl.w) * k, y1: (pl.y + pl.h) * k } : undefined,
-      at, now: ct, toScreen: (x, y, h) => { const g = ground(x, y); return this.project(cam, g.x, g.y + h, g.z, true); },
+      others: graduateSpots(w), at, now: ct, toScreen: (x, y, h) => { const g = ground(x, y); return this.project(cam, g.x, g.y + h, g.z, true); },
     });
     for (const l of [L.top, L.bar, L.perks, L.over]) { if (l.visible) c.drawImage(l.c, l.x, l.y); l.dirty = false; }
     this.drawRune(c, t, toHud);

@@ -1,6 +1,6 @@
 // Someone to follow (guide.ts): they wait for the hindmost wizard, come back after dawdling, and roll back.
 import { describe, expect, it } from 'vitest';
-import { LEAD, LEAD_GUARD, LEAD_PHASE, DS, NO_INPUT, ORDERLY_LEAD, endDrum, T, createWorld, leadAlong, leadBody, leadPhase, leadRoutes, lineAt, lineDone, routeAt, routePoint, spokenIn, step, type PlayerInput, type World } from '../src';
+import { LEAD, LEAD_GUARD, LEAD_PHASE, DRUM_PHASE, DS, NO_INPUT, ORDERLY_LEAD, endDrum, T, createWorld, leadAlong, leadBody, leadPhase, leadRoutes, lineAt, lineDone, lineId, routeAt, routePoint, spokenIn, step, type PlayerInput, type World } from '../src';
 import { TS, LESSON, LESSON_PHASE } from '../src/teaching';
 import { hashWorld, restore, snapshot } from '../src';
 
@@ -11,7 +11,7 @@ const put = (w: World, seat: number, s: number, n: number = LEAD_GUARD) => {
   w.bodies.x[seat] = x; w.bodies.y[seat] = y; w.bodies.vx[seat] = w.bodies.vy[seat] = 0;
 };
 /** A spot on the walk west of the start court, u along the route. */
-const FROM = 40;
+const FROM = 49;
 /** The opening with the court's lamps already burst. */
 function burst(seats = 1): World {
   const w = createWorld(7, seats, { room: 'opening' });
@@ -39,7 +39,7 @@ describe('the young guard', () => {
     for (let k = 0; k < T(70); k++) {
       const at = routeAt(r, w.bodies.x[0], w.bodies.y[0]), [x, y] = routePoint(r, Math.min(end - 3, at + 2));
       const dx = x - w.bodies.x[0], dy = y - w.bodies.y[0], d = Math.hypot(dx, dy);
-      step(w, [d > 0.5 && !(at > 158 && hold-- > 0) ? { ...NO_INPUT, moveX: Math.round(dx / d * 127), moveY: Math.round(dy / d * 127) } : NO_INPUT]);
+      step(w, [d > 0.5 && !(at > 167 && hold-- > 0) ? { ...NO_INPUT, moveX: Math.round(dx / d * 127), moveY: Math.round(dy / d * 127) } : NO_INPUT]);
       on(w);
       for (const p of ['road', 'yard'] as const) { const l = spokenIn(w, p); if (l && !said.includes(l.key)) said.push(l.key); }
     }
@@ -82,6 +82,15 @@ describe('the young guard', () => {
     run(w, T(LEAD.dawdle + 1));
     expect(leadPhase(w, LEAD_GUARD)).toBe(LEAD_PHASE.back);
     expect(leadAlong(w, LEAD_GUARD)).toBeLessThan(FROM + LEAD.back + 1.5);
+  });
+
+  it('keeps the orderly till the sergeant has sent you, though she spoke of the horn before', () => {
+    const w = createWorld(7, 1, { room: 'opening' });
+    run(w, 1);
+    w.talk!.told[lineId('horn')] = 1;
+    w.drum!.state[DS.entered] = 1; w.drum!.state[DS.phase] = DRUM_PHASE.done;
+    run(w, T(LEAD.after + 2));
+    expect(leadBody(w, ORDERLY_LEAD)).toBe(-1);
   });
 
   it('is followed by the orderly once the drill is over, past thorns someone has walked round', () => {

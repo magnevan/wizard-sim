@@ -23,7 +23,7 @@
  */
 import { ARMS, RHYTHM, SIPHON, STATUS, STRUCT, T } from './config';
 import { EL, N_EL, blowKey, weaponKey } from './elements';
-import { heldBlow } from './blows';
+import { blowOf, heldBlow } from './blows';
 import { hit, hitOpts, weaponPayload } from './payload';
 import { jumpTarget, zap } from './effects';
 import { spawnMissile } from './missiles';
@@ -235,6 +235,8 @@ export function special(w: World, i: number, face: number, tx: number, ty: numbe
   blow(w, i, face, 'sweep', { half: 0.5, scale: ARMS.sweepScale, reach: sweepReach(w, i) }, 2); // a full circle round you, your partner too
 }
 
+/** How far (u) seat i's Sweep catches a body's rim now. */
+export const sweepSpan = (w: World, i: number): number => blowOf(armKey(w, i)).reach * sweepReach(w, i);
 /** How far a Sweep reaches, times the Strike's reach. */
 const sweepReach = (w: World, i: number): number => (held(w, i) === EL.sigil ? ARMS.bladeSweepReach : 1);
 

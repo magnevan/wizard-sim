@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BOUT_PHASE, BS, DRUM_PHASE, DS, EL, LINE, LINES, NO_INPUT, SPEAKERS, T, captionNow as shown, createWorld, hears, infirmaryWell, lineId, markerOf, restore, say, sergeantAtGate, snapshot, soundNow, speakerAt, spokenIn, standAt, step, yardSteps, type Line, type World } from '../src';
 
+import { TALK } from '../src';
+import { LESSON_PHASE, TS } from '../src/teaching';
 const put = (w: World, i: number, x: number, y: number): void => { w.bodies.x[i] = x; w.bodies.y[i] = y; };
 /** The opening, its name already shown, with both wizards by the guards' yard, off its floor: near enough to hear it; she and the old soldier go on showing their exercise. */
 const opening = (): World => { const w = createWorld(7, 2, { room: 'opening' }); put(w, 0, 53, 25); put(w, 1, 54, 25); w.talk!.told[lineId('academy')] = 1; return w; };
@@ -97,8 +99,8 @@ describe('spoken lines', () => {
     run(w, 5);
     w.drum!.state[DS.phase] = DRUM_PHASE.done; w.drum!.state[DS.t] = 0;
     const seen = new Set<string>();
-    for (let k = 0; k < T(30); k++) { run(w, 1); const key = captionNow(w)?.key; if (key) seen.add(key); }
-    expect([...seen]).toEqual(expect.arrayContaining(['choked', 'mend', 'mostly', 'thatsUs']));
+    for (let k = 0; k < T(30); k++) { run(w, 1); for (const l of [captionNow(w), soundNow(w)]) if (l) seen.add(l.key); }
+    expect([...seen]).toEqual(expect.arrayContaining(['choked', 'mend', 'mostly', 'hornTwice', 'thatsUs', 'horn']));
   });
 
   it('says nothing of the horn to whoever comes in by the main gate, on the way to the yard', () => {
@@ -218,5 +220,21 @@ describe('who says them, and to whom', () => {
     say(w, 'thatWasTwo', 3, { first: true });
     run(w, 3);
     expect(shown(w, [0])?.key).toBe('thatWasTwo');
+  });
+});
+
+describe('what waits for its moment', () => {
+  it('holds the young guard\'s news until he is in the picture, for 3 s at most', () => {
+    const w = createWorld(7, 1, { room: 'opening' });
+    w.teach!.state[TS.phase] = LESSON_PHASE.dead;
+    put(w, 0, -23, -65);
+    let asked = -1, said = -1;
+    for (let k = 0; k < T(30) && said < 0; k++) {
+      run(w, 1);
+      if (asked < 0 && w.talk!.told[lineId('gotIn')]) asked = k;
+      if (spokenIn(w, 'court')?.key === 'gotIn') said = k;
+    }
+    expect(said - asked).toBeGreaterThanOrEqual(T(TALK.shown) - 1);
+    expect(said - asked).toBeLessThanOrEqual(T(TALK.shown) + 2);
   });
 });

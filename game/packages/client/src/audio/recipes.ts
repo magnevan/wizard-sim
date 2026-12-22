@@ -131,8 +131,8 @@ const SHAPES: Readonly<Record<ShapeName, ShapeEnvelope>> = {
   place: { at: 0.17, attack: 0.01, hold: 0.14, release: 0.5, hitAt: 0.17, hit: 0.9, body: 0.7, sig: [L('y-rise', 0.5, 0, 0.02, 0.15, 0.03)], wet: 0.05, sub: 0.55, glide: 1 },
   // grinds up out of the floor and thuds into place
   wall: { at: 0.05, attack: 0.05, hold: 0.2, release: 0.28, hitAt: 0.3, hit: 0.85, body: 0.4, sig: [L('y-grind', 0.8), L('earth-hit-2', 0.5, 0.3)], wet: 0.03, sub: 0.7, glide: 1 },
-  // steel coming out of nowhere, and a glint of the element on it
-  conjure: { at: 0.04, attack: 0.05, hold: 0.08, release: 0.32, hitAt: 0.09, hit: 0.5, body: 0.42, sig: [L('draw-1', 0.75), L('y-sigil', 0.28, 0.08)], wet: 0.03, sub: 0, glide: 1.05 },
+  // a blade drawn, and the weapon's elements on it (never Sigil's bell: composeSpell). why: design/2026-12-22-sword-sounds
+  conjure: { at: 0.04, attack: 0.05, hold: 0.08, release: 0.32, hitAt: 0.09, hit: 0.5, body: 0.42, sig: [L('sword-draw', 0.95)], wet: 0.03, sub: 0, glide: 1.05 },
   // drawn in toward you, rising, and held for a moment
   self: { at: 0, attack: 0.22, hold: 0.04, release: 0.34, hitAt: 0.24, hit: 0.5, body: 0.6, sig: [L('y-suck', 0.62)], wet: 0.04, sub: 0.1, glide: 1.3 },
 };
@@ -175,6 +175,7 @@ export function composeSpell(s: SpellSound, rand: Rand = Math.random): Plan {
   const baseRate = m.rate;
   for (const g of sh.sig) layers.push({ ...g, gain: g.gain * m.gain, rate: baseRate, hold: g.hold ? g.hold * m.length : 0, release: g.release * m.length });
   mix.forEach(({ el, g }, i) => {
+    if (s.shape === 'conjure' && el === 'sigil') return; // the drawn blade is Sigil's part
     const v = ELEMENTS[el], rate = baseRate * v.rate;
     // the lead's attack carries the shape's punch; the rest come in just behind it, so the attack stays clean
     layers.push({ clip: pick(v.hit, rand), gain: sh.hit * g * m.gain * v.gain, rate, at: sh.hitAt + i * 0.012, attack: 0.002, hold: 0, release: 0.08 });
@@ -272,9 +273,13 @@ export function composeInteraction(kind: Interaction, rand: Rand = Math.random):
 
 export const DEATH_KINDS = ['small', 'big', 'wizard'] as const;
 
-/** A body's blow: flesh, and the element on it if there is one. */
-export function composeHit(el: ElementName | null, amount: number, rand: Rand = Math.random, punched = true): Plan {
+/** A body's blow: flesh, and the element on it if there is one. `blade`: a sword's cut, with no bell from its Sigil. */
+export function composeHit(el: ElementName | null, amount: number, rand: Rand = Math.random, punched = true, blade = false): Plan {
   const big = amount >= 12;
+  if (blade) {
+    const cut: Layer = { clip: pick(['sword-hit-1', 'sword-hit-2', 'sword-hit-3'], rand), gain: big ? 0.75 : 0.6, rate: big ? 0.88 : 1, at: 0, attack: 0.002, hold: 0, release: 0.05 };
+    return { name: `hit:blade:${el ?? 'plain'}`, layers: [cut, ...(el && el !== 'sigil' ? composeHit(el, amount, rand, false).layers : [])], wet: 0 };
+  }
   const punch = pick(big ? ['punch-heavy-1', 'punch-heavy-2', 'punch-heavy-3'] : ['punch-1', 'punch-2', 'punch-3'], rand);
   const layers: Layer[] = punched ? [{ clip: punch, gain: big ? 0.8 : 0.55, rate: 1, at: 0, attack: 0.002, hold: 0, release: 0.05 }] : [];
   if (el) {
@@ -342,7 +347,7 @@ export type WeaponMove = typeof WEAPON_MOVES[number];
 
 /** A weapon move in the hands, tinted by what the weapon is made of. */
 export function composeMove(move: WeaponMove, el: ElementName | null, rand: Rand = Math.random): Plan {
-  const tint = el ? [[pick(ELEMENTS[el].hit, rand), 0.3 * ELEMENTS[el].gain, ELEMENTS[el].rate * 1.1] as [string, number, number]] : [];
+  const tint = el && el !== 'sigil' ? [[pick(ELEMENTS[el].hit, rand), 0.3 * ELEMENTS[el].gain, ELEMENTS[el].rate * 1.1] as [string, number, number]] : [];
   switch (move) {
     case 'strike': return many('move:strike', 0, ['y-whoosh-short', 0.52, 1.15], [pick(['cloth-1', 'cloth-2', 'cloth-3'], rand), 0.3], ...tint);
     case 'sweep': return many('move:sweep', 0, ['y-whoosh', 0.45, 1.3], ['slice-1', 0.42], ...tint);

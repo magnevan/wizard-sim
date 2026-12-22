@@ -1,6 +1,6 @@
 # From the yard to the ward line: the flow after the drill
 
-Design proposal, 2026-12-22, fourth draft after five adversarial reviews (a first-time-player critic, a story-and-place critic, a systems critic who measured it in the sim, a lead designer on the second draft, and an encounter designer who checked the third against the code). Nothing here is decided until the user says so; what needs their yes is listed at the end.
+Design proposal, 2026-12-22, fourth draft after five adversarial reviews (a first-time-player critic, a story-and-place critic, a systems critic who measured it in the sim, a lead designer on the second draft, and an encounter designer who checked the third against the code). The user said yes to the infirmary and to why you go west, and to the ward line's fight as a grey test first ([decision](../decisions/design/2026-12-22-mend-hold-advance.md)).
 
 ## The question
 
@@ -113,7 +113,9 @@ What the systems review found in today's build and we fix on the way: a heal bes
 
 Kept so nobody proposes it again: soldiers between the lotuses (your nova kills them); the raiders running west for no reason; a blade that can clear the wedges (the infirmary's vines again); buckler and walking taught at the same time as the pane; the horn at the infirmary (she would be minutes late); standing round the well (your nova again); waterworks and harbor in the first test.
 
-## Needs the user's yes
+## What the user was asked
+
+All three answered yes on 2026-12-22, the third as "try it in grey first".
 
 1. **The infirmary:** the hurt come to the well, two of them can't both be reached by a newcomer, and whoever you save comes back.
 2. **Why you go west:** the glass runs back along the wall until it jams on trunks the goblins shoved in, and the raiders bolt.

@@ -20,6 +20,8 @@ The world file is tools/kit/worlds/<name>.world.json:
            a place's rectangle are dropped; the place's objects come in with it, their ids as `<place>.<id>` (a marker:
            `<place>--<id>`, as room.py allows), its terraces' ids as `<place>.<id>`.
 
+  road     optional: the things on the way to cut (road_objects)
+
 The output is generated: change the world file or the scenes it names, never opening.scene.json.
 why: code/2026-12-15-world-scene-composed
 """
@@ -59,6 +61,32 @@ def moved(o, dx, dy):
     for g in o.get('gates', []):    # a wall's gates (fences.py)
         g['at'] = [g['at'][0] + dx, g['at'][1] + dy]
     return o
+
+
+ROW_U = 0.6     # u between a thorn clump's rows, along the road
+ROWS = {3: (3,), 5: (3, 2), 7: (3, 2, 2)}
+
+
+def road_objects(road, origin, G):
+    """The things on the way to cut (the world file's `road`, district u; sim road.ts): the handcart, the straw goblins
+    spilled from it (markers road-straw-<k>) and the clumps of thorns across the road (markers road-thorns-<c>-<k>), each
+    clump laid by rule: rows of 3, then 2, staggered, across a road that runs east and west."""
+    def at(x, y): return [round(origin[0] + x / G, 3), round(origin[1] + y / G, 3)]
+    out = []
+    if 'cart' in road:
+        c = road['cart']
+        out.append({'kind': 'vignette', 'id': 'road-cart', 'name': 'the handcart the straw goblins fell off', 'piece': 'dress.cart', 'at': at(*c['at']), 'front': c['front']})
+    for k, (x, y) in enumerate(road.get('straw', [])):
+        out.append({'kind': 'marker', 'id': f'road-straw-{k}', 'at': at(x, y)})
+    for c, t in enumerate(road.get('thorns', [])):
+        rows, k = ROWS[t['knots']], 0
+        step = t['width'] / (rows[0] - 1)
+        for r, n in enumerate(rows):
+            x = t['at'][0] + (r - (len(rows) - 1) / 2) * ROW_U
+            for i in range(n):
+                out.append({'kind': 'marker', 'id': f'road-thorns-{c}-{k}', 'at': at(x, t['at'][1] + (i - (n - 1) / 2) * step)})
+                k += 1
+    return out
 
 
 def compose(world):
@@ -136,6 +164,7 @@ def compose(world):
             # a dressing with neither area nor terrace dresses its whole scene: here, only the place
             if o.get('kind') == 'dress' and 'area' not in o and 'terrace' not in o: m['area'] = [ox, oy, ox + len(sc['corners'][0]) - 1, oy + len(sc['corners']) - 1]
             objects.append(m)
+    objects += road_objects(world.get('road', {}), world['origin'], G)
     return {
         'schema': base['schema'], 'name': world['name'], 'G': G, 'terraces': terraces,
         'corners': [''.join(r) for r in rows], 'objects': objects,

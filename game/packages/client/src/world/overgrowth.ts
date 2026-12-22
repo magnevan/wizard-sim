@@ -80,7 +80,7 @@ export function stepOvergrowth(t: number) {
 // ---- the stems: tubes with thorns, drawn back to their front in the vertex stage ----
 type V3 = [number, number, number];
 /** One vine: its route (m), its radius at the foot and the tip, its lag (0 to 0.5: higher draws back sooner), the stump it leaves (m). */
-export type Vine = { pts: V3[]; r0: number; r1: number; lag: number; stump: number; leaf?: number; bloom?: number };
+export type Vine = { pts: V3[]; r0: number; r1: number; lag: number; stump: number; leaf?: number; bloom?: number; thorn?: number };
 
 const STEM = { seg: 0.05, sides: 7, taper: 0.2, thorn: 0.1 };
 let stemMats: { mat: THREE.MeshLambertMaterial; depth: THREE.MeshDepthMaterial } | null = null;
@@ -117,15 +117,15 @@ const BARK = [new THREE.Color('#7a5a34'), new THREE.Color('#a88250'), new THREE.
 const THORN = [new THREE.Color('#3a2218'), new THREE.Color('#c8b48a')];
 
 /** A vine's route as a smooth curve, sampled every STEM.seg m: points, unit tangents, frames, and distance along. */
-function sample(v: Vine) {
+function sample(v: Vine, seg = STEM.seg) {
   const curve = new THREE.CatmullRomCurve3(v.pts.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
-  const len = curve.getLength(), n = Math.max(2, Math.ceil(len / STEM.seg));
+  const len = curve.getLength(), n = Math.max(2, Math.ceil(len / seg));
   const fr = curve.computeFrenetFrames(n, false);
   return { len, n, pts: curve.getSpacedPoints(n), T: fr.tangents, N: fr.normals, B: fr.binormals };
 }
 
 /** The stems of `vines` as one mesh in `group`: bark tubes twisted with ridges, thorns along the thick ones. */
-function stems(r: Rnd, vines: Vine[], group: number): THREE.Mesh {
+function stems(r: Rnd, vines: Vine[], group: number, seg = STEM.seg, sides = STEM.sides): THREE.Mesh {
   const P: number[] = [], Nm: number[] = [], C: number[] = [], AX: number[] = [], G: number[] = [], S: number[] = [], I: number[] = [];
   const put = (p: THREE.Vector3, n: THREE.Vector3, c: THREE.Color, ax: THREE.Vector3, s: number, len: number, lag: number, stump: number) => {
     P.push(p.x, p.y, p.z); Nm.push(n.x, n.y, n.z); C.push(c.r, c.g, c.b); AX.push(ax.x, ax.y, ax.z); G.push(s, len, lag, group); S.push(stump);
@@ -133,14 +133,14 @@ function stems(r: Rnd, vines: Vine[], group: number): THREE.Mesh {
   };
   const col = new THREE.Color(), n = new THREE.Vector3(), q = new THREE.Vector3();
   for (const v of vines) {
-    const sm = sample(v), stump = Math.min(sm.len, v.stump), twist = 5 + r() * 3, hue = r();
+    const sm = sample(v, seg), stump = Math.min(sm.len, v.stump), twist = 5 + r() * 3, hue = r();
     const rad = (s: number) => THREE.MathUtils.lerp(v.r0, v.r1, Math.pow(s / sm.len, 0.7));
     const rings: number[] = [];
     for (let i = 0; i <= sm.n; i++) {
       const s = (i / sm.n) * sm.len, c = sm.pts[i], R = rad(s), k = s / sm.len;
       rings.push(P.length / 3);
-      for (let j = 0; j <= STEM.sides; j++) {
-        const a = (j / STEM.sides) * Math.PI * 2;
+      for (let j = 0; j <= sides; j++) {
+        const a = (j / sides) * Math.PI * 2;
         n.copy(sm.N[i]).multiplyScalar(Math.cos(a)).addScaledVector(sm.B[i], Math.sin(a));
         // twisted ridges: a light and a dark band winding round the stem; darker at the foot, greener toward the tip
         const ridge = 0.5 + 0.5 * Math.sin(a * 2 + s * twist);
@@ -149,7 +149,7 @@ function stems(r: Rnd, vines: Vine[], group: number): THREE.Mesh {
         put(q, n, col, c, s, sm.len, v.lag, stump);
       }
     }
-    for (let i = 0; i < sm.n; i++) for (let j = 0; j < STEM.sides; j++) {
+    for (let i = 0; i < sm.n; i++) for (let j = 0; j < sides; j++) {
       const a = rings[i] + j, b = rings[i + 1] + j;
       I.push(a, b, a + 1, a + 1, b, b + 1);
     }
@@ -158,7 +158,7 @@ function stems(r: Rnd, vines: Vine[], group: number): THREE.Mesh {
     for (let s = 0.12 + r() * 0.05; s < sm.len - 0.1; s += STEM.thorn * (0.6 + r() * 0.8)) {
       const i = Math.round((s / sm.len) * sm.n), c = sm.pts[i], R = rad(s);
       if (R < 0.022) break;
-      const a = r() * Math.PI * 2, L = 0.05 + R * 0.6 + r() * 0.03, w = 0.012 + R * 0.18;
+      const a = r() * Math.PI * 2, big = v.thorn ?? 1, L = (0.05 + R * 0.6 + r() * 0.03) * big, w = (0.012 + R * 0.18) * big;
       const out = new THREE.Vector3().copy(sm.N[i]).multiplyScalar(Math.cos(a)).addScaledVector(sm.B[i], Math.sin(a));
       const tip = c.clone().addScaledVector(out, R + L).addScaledVector(sm.T[i], -L * 0.45);
       const side = new THREE.Vector3().crossVectors(out, sm.T[i]).normalize();
@@ -313,6 +313,42 @@ function cageRest(o: OvergrowthSpec) {
     const d = Math.hypot(p.x, p.z);
     return d < o.deck ? Math.min(p.y, o.floor + 0.03) : d < o.foot ? Math.min(p.y, o.floor * 0.4) : Math.min(p.y, 0.03);
   };
+}
+
+/**
+ * A clump of thorn vines lying across open ground (the road to the infirmary, sim road.ts), in metres round its middle,
+ * the road running along x: from each knot (`knots`, [x, y, z] m) woody canes arch up `tall` m and come down again, and
+ * long runners crawl out both ways across the road, `reach` m from the middle. Bare and thorny more than leafy, so it
+ * reads as vine and not as a bush.
+ */
+export function thicketVines(knots: readonly V3[], seed: number, tall: number, reach: number): Vine[] {
+  const r = rng(seed), vines: Vine[] = [], y0 = Math.min(...knots.map((k) => k[1]));
+  for (const [x, y, z] of knots) {
+    const turn = r() * Math.PI * 2;
+    for (let k = 0; k < 2; k++) {
+      const a = turn + k * Math.PI + (r() - 0.5) * 1.2, out = 0.55 + r() * 0.45, h = tall * (0.6 + r() * 0.4), r0 = 0.07 + r() * 0.025;
+      const p = (d: number, up: number, bend: number): V3 => [x + Math.cos(a + bend) * d, y + up, z + Math.sin(a + bend) * d];
+      vines.push({ pts: [p(0.05, 0.02, 0), p(out * 0.2, h * 0.75, 0.3), p(out * 0.65, h, 0.7), p(out, 0.06, 1.1)], r0, r1: 0.022, lag: r() * 0.3, stump: 0.14, leaf: 0.3, bloom: 0, thorn: 2.2 });
+    }
+  }
+  // the runners across the road, each wandering on its own beat
+  for (let k = 0; k < knots.length + 3; k++) {
+    const side = k % 2 ? 1 : -1, len = reach * (k < 2 ? 1 : 0.55 + r() * 0.4), x = (r() - 0.5) * 0.9, ph = r() * 6.28, r0 = 0.085 + r() * 0.03;
+    const pts: V3[] = [0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => [x + Math.sin(ph + t * 7) * 0.28, y0 + r0 * 0.7 + (t > 0.1 && t < 0.9 ? Math.abs(Math.sin(t * 9 + ph)) * tall * 0.2 : 0), side * len * t]);
+    vines.push({ pts, r0, r1: 0.016, lag: 0.15 + r() * 0.3, stump: 0.12, leaf: 0.35, bloom: 0, thorn: 2.2 });
+  }
+  return vines;
+}
+
+/** A thorn clump as one group (m, round its middle), its vines in overgrowth group `group`. */
+export function thicketOvergrowth(knots: readonly V3[], seed: number, tall: number, reach: number, group: number): THREE.Group {
+  const vines = thicketVines(knots, seed, tall, reach), g = new THREE.Group();
+  g.add(stems(rng(seed + 1), vines, group, 0.13, 5));   // half as fine as the well's: these are seen from the road only
+  const F = new Foliage(rng(seed + 2)), floor = Math.min(...knots.map((k) => k[1]));
+  leaves(F, vines, group, () => floor + 0.03, 0.7, 0);
+  g.add(F.build());
+  g.userData.overgrowth = true;
+  return g;
 }
 
 /** A caged set piece's overgrowth as one group (m, the model's frame), its vines in overgrowth group `group`. */

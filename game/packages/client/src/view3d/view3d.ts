@@ -21,6 +21,7 @@ import { setWaterColours } from '../world/kit-water';
 import { applyMood, hazeAt, sweepHaze, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../world/mood';
 import { bakeContact, bakeLamps, primeBakes, useContact, type Crown } from '../world/lamp-bake';
 import { syncInfirmary } from './infirmary';
+import { RoadView } from './road';
 import { DrumView } from './drum';
 import { BoutView, boutBodyFx } from './bout';
 import { OrderlyView } from './orderly';
@@ -90,6 +91,8 @@ export class View3D implements GameView {
   readonly bodies: Bodies3D;
   /** The scenery people (townsfolk.ts): client only, by the clock. */
   readonly folk: Townsfolk;
+  /** The road's straw and thorns, made the first time a world with them is drawn (view3d/road.ts). */
+  private road: RoadView | null = null;
   /** The practice drum's pieces, made the first time a drum world is drawn (view3d/drum.ts). */
   private drum: DrumView | null = null;
   private bout: BoutView | null = null;
@@ -530,6 +533,8 @@ export class View3D implements GameView {
     prof.begin('kit');
     if (this.kit.ready) {   // (not mid-build: kit-scene.ts load)
       syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
+      if (w.road) (this.road ??= new RoadView()).sync(w, this.kit.root, ground);   // the straw and thorns on the way there (view3d/road.ts)
+      else this.road?.hide();
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard
       if (w.drum && yardNear(w)) {
         (this.drum ??= new DrumView(this.scene)).sync(w, alpha, now, ground);

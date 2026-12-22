@@ -18,6 +18,7 @@ import { BATTERY_CHECKPOINTS, BWAVES, batteryReached, batteryStandoff, fightOver
 import { ARCHETYPES, ATTACK } from './archetypes';
 import { courtLeaveTo } from './court';
 import { boutPresence, boutPress, boutStruck, layBout, newBout, tickBout } from './bout';
+import { hasRoad, lateRoad, newRoad, tickRoad } from './road';
 import { withDrill } from './yard-gate';
 import { drumSlack, drumStruck, layDrum, newDrum, tickDrum } from './drum';
 import { lateOrderly, tickOrderly } from './orderly';
@@ -307,6 +308,17 @@ function toAmbush(w: World): void {
   for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) { w.bodies.x[i] = x + 13 + (i & 1) * 1.6; w.bodies.y[i] = y + 33 + (i >> 1) * 1.6; }
 }
 
+/** A world with things on the way to cut (road.ts): each group is laid as a wizard comes near, its thorns scratch. */
+function withRoad(m: Mode): Mode {
+  return {
+    ...m,
+    state: (w, opts) => { m.state?.(w, opts); if (hasRoad(w.def)) w.road = newRoad(); },
+    director: (w) => { if (w.road) tickRoad(w); m.director(w); },
+    late: (w) => { m.late?.(w); if (w.road) lateRoad(w); },
+    pools: (w) => [...(m.pools?.(w) ?? []), ...(w.road ? [w.road] : [])],
+  };
+}
+
 /** A world with walk B's ambush in it (ambush.ts): it runs beside the places' lessons, and its checkpoint comes before the battery's. */
 function withAmbush(m: Mode): Mode {
   const list = m.checkpoints ?? [], at = list.findIndex((c) => c.id === 'battery');
@@ -321,7 +333,7 @@ function withAmbush(m: Mode): Mode {
   };
 }
 
-export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: DRUM_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withDrill(withAmbush(withInfirmary(OPENING_MODE))) };
+export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: DRUM_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withDrill(withAmbush(withRoad(withInfirmary(OPENING_MODE)))) };
 
 const ROOM_MODE: Readonly<Record<Room, ModeId>> = {
   sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', drum: 'drum', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'opening',

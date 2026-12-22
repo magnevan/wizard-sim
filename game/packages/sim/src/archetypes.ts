@@ -63,8 +63,11 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'hung', name: 'Hung straw', question: 'Both at once?', radius: 0.3, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, hung: true },
   // The sergeant (bout.ts moves and swings her herself; nothing moves or hurts her).
   { id: 'sergeant', name: 'Sergeant', question: 'Can you hop, then hit hard?', radius: 0.7, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true },
+  // The road to the infirmary (road.ts): straw goblins spilled off a cart, and knots of the thorn vines across the road.
+  { id: 'loose', name: 'Fallen straw', question: 'Does it cut?', radius: 0.3, hp: 4, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true },
+  { id: 'thorns', name: 'Road thorns', question: 'Can you sweep it?', radius: 0.35, hp: 4, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true },
 ];
 
-export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13 } as const;
+export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, loose: 14, thorns: 15 } as const;
 /** The practice drum's brass, its straw and the sergeant (drum.ts, bout.ts): no part of any fight. */
-export const drillBody = (arch: number): boolean => arch === ARCH.drum || arch === ARCH.hung || arch === ARCH.sergeant;
+export const drillBody = (arch: number): boolean => arch === ARCH.drum || arch === ARCH.hung || arch === ARCH.sergeant || arch === ARCH.loose || arch === ARCH.thorns;

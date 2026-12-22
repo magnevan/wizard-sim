@@ -58,6 +58,11 @@ try {
   await p.keyboard.press('KeyF'); await sleep(200);
   if (await queue()) fail('a key reached the game under the full panel');
   await shot('now');
+  // how the spell works, in its knobs: a value opens its knob
+  if (!(await p.$('.tune-how .tune-ref'))) fail('the first spell does not say how it works');
+  await p.click('.tune-how .tune-ref'); await sleep(100);
+  if (!(await p.$$eval('.tune-main button', (bs) => bs.some((b) => b.textContent === '← Back')))) fail('a value in the lines did not open its knob');
+  await p.evaluate(() => { [...document.querySelectorAll('.tune-main button')].find((b) => b.textContent === '← Back').click(); }); await sleep(100);
   await p.click('.tune-knob .tune-reach.some'); await sleep(100); await shot('reach');
   // a knob beside the ones it works with, and back
   await p.evaluate(() => { [...document.querySelectorAll('.tune-knob')].find((k) => k.querySelector('.tune-name').textContent === 'Channel rate').querySelector('.tune-with').click(); }); await sleep(100);
@@ -66,7 +71,7 @@ try {
   await p.evaluate(() => { [...document.querySelectorAll('.tune-main button')].find((b) => b.textContent === '← Back').click(); }); await sleep(100);
   if ((await p.$$eval('.tune-block h3', (hs) => hs[0].textContent)) !== heads[0]) fail('Back did not return to Now');
   // clicks on the panel over the rune bar stay on the panel; the Esc menu and the report take the keys while they are up
-  await p.mouse.click(800, 780); await sleep(100);
+  await tab('Changed'); await p.mouse.click(800, 780); await sleep(100);
   if (await p.evaluate(() => window.wizardSim.menu.open)) fail('a click on the panel opened the rune keys under it');
   await p.keyboard.press('F8'); await sleep(1500); await p.keyboard.press('Escape'); await sleep(100);
   if (!(await covering())) fail('Esc for the report box closed the panel');
@@ -82,7 +87,7 @@ try {
   await tab('Starred');
   await p.evaluate(() => { const n = document.querySelector('.tune-knob input[type=number]'); n.value = '1.2'; n.dispatchEvent(new Event('change', { bubbles: true })); });
   // typing a number, then straight to a page: one click is enough
-  await p.click('.tune-knob input[type=number]', { clickCount: 3 }); await p.keyboard.type('1.3');
+  await p.$eval('.tune-knob input[type=number]', (n) => { n.focus(); n.select(); }); await p.keyboard.type('1.3');
   const at = await p.evaluate(() => { const r = [...document.querySelectorAll('.tune-tabb')].find((b) => b.firstChild.textContent === 'Changed').getBoundingClientRect(); return [r.x + 20, r.y + 12]; });
   await p.mouse.click(...at); await sleep(100);
   if (await p.$$eval('.tune-knob.chg', (x) => x.length) !== 1) fail('Changed does not list the one changed knob');

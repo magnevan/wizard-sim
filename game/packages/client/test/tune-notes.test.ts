@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { tunables } from '@wizard-sim/sim';
+import { GROUP_HOW, howOf, piecesOf } from '../src/tune/guide';
 import { noteIds, noteOf } from '../src/tune/notes';
 import { CATALOGUE, badTokens, blast, reaches, spellSubject } from '../src/tune/reach';
 
@@ -18,6 +19,21 @@ describe('tuning notes', () => {
   });
   it('every reach is made of tokens that match something', () => {
     expect(tunables().flatMap((t) => badTokens(noteOf(t.id)?.reach ?? '').map((x) => `${t.id}: ${x}`))).toEqual([]);
+  });
+});
+
+describe('how it works', () => {
+  const refs = (lines: readonly (readonly [string, string])[]): string[] => lines.flatMap(([, text]) => piecesOf(text)).flatMap((p) => (typeof p === 'string' ? [] : [p.id]));
+  it('every spell, weapon and guard says how, in knobs that are there', () => {
+    const ids = new Set(tunables().map((t) => t.id));
+    expect(CATALOGUE.filter((s) => s.kind !== 'enemy' && !howOf(s).length).map((s) => s.name)).toEqual([]);
+    expect([...CATALOGUE.flatMap((s) => refs(howOf(s)).filter((id) => !ids.has(id)).map((id) => `${s.name}: ${id}`)), ...refs(Object.values(GROUP_HOW).flat()).filter((id) => !ids.has(id))]).toEqual([]);
+  });
+  it('names only knobs that change the thing it is about', () => {
+    expect(CATALOGUE.flatMap((s) => refs(howOf(s)).filter((id) => !reaches(noteOf(id)!.reach, s) && !noteOf(id)!.reach.split(' ').includes('you')).map((id) => `${s.name}: ${id}`))).toEqual([]);
+  });
+  it('names a knob inside a formula, and shows the value alone in a sentence', () => {
+    expect(piecesOf('{damage.fire} × 2, for {status.burn} s')).toEqual([{ id: 'damage.fire', named: true }, ' × 2, for ', { id: 'status.burn', named: false }, ' s']);
   });
 });
 

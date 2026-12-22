@@ -19,7 +19,6 @@ const OPENING_NEAR = 5;
 function boutPrompt(w: World, i: number): YardPrompt | undefined {
   const bt = w.bout!, st = bt.state, p = st[BS.phase], her = st[BS.her], b = w.bodies;
   const gap = Math.hypot(b.x[i] - b.x[her], b.y[i] - b.y[her]), mine = st[BS.target] === i;
-  if (b.down[i] > 0) return undefined;
   const coming = ((p === BOUT_PHASE.raise || p === BOUT_PHASE.swing) && (mine || gap <= BOUT.reach)) || (p === BOUT_PHASE.thrust && mine);
   if (coming && !(bt.seat[i] & BOUT_SEAT.hopOk)) {
     if (hopNow(w)) return { head: 'Hop back', keys: [{ key: 'shift' }, 'plus', { key: 'rmb' }] };
@@ -31,7 +30,7 @@ function boutPrompt(w: World, i: number): YardPrompt | undefined {
 
 export function drumPrompt(w: World, i: number): YardPrompt | undefined {
   const d = w.drum;
-  if (!d || i < 0 || i >= MAX_SEATS || !w.seats.active[i]) return undefined;
+  if (!d || i < 0 || i >= MAX_SEATS || !w.seats.active[i] || w.bodies.down[i] > 0) return undefined;
   const phase = d.state[DS.phase], did = d.did[i];
   if (phase === DRUM_PHASE.done) return undefined;
   if (w.seats.weapon[i] !== EL.sigil) return CONJURE;

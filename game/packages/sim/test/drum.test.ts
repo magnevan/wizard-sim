@@ -241,7 +241,7 @@ describe('the brass', () => {
   });
 
   it('a hop pressed at any moment of the shudder answers the burst, and standing there does not', () => {
-    const out = (wait: number): number => {
+    const out = (wait: number, before = false): number => {
       const w = drum();
       goWild(w);
       stand(w, 0, DRUM.core + 1);
@@ -249,12 +249,14 @@ describe('the brass', () => {
       for (let t = 0; t < 120 && !st(w)[DS.shudder]; t++) step(w, inputs({ 0: aimDrum(w, 0) }));
       const left = st(w)[DS.shudder];
       expect(left).toBeGreaterThan(0);
+      if (before) w.seats.hopCd[0] = 3; // a hop's gap still running from before
       for (let t = 0; t <= left && !st(w)[DS.bursts]; t++) step(w, inputs({ 0: { ...aimDrum(w, 0), buttons: t === wait ? BTN.weapon : 0 } }));
       expect(st(w)[DS.bursts]).toBe(1);
       return w.drum!.shoveT[0];
     };
     expect(out(-1)).toBeGreaterThan(0);
-    for (const s of [0.2, 0.3, 0.4, 0.6, 0.8]) expect(out(T(s))).toBe(0);
+    for (const s of [0.2, 0.3, 0.4, 0.6, 0.8]) { expect(out(T(s))).toBe(0); expect(out(T(s), true)).toBe(0); }
+    expect(out(0, true)).toBe(0);
   });
 
   it('a hop clears the burst from where a Heavy is landed, and leaves you inside the ring', () => {

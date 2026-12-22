@@ -31,6 +31,18 @@ describe('the bout’s prompts', () => {
     w.bout!.seat[0] &= ~(BOUT_SEAT.heavyOk | BOUT_SEAT.hopOk); // failed since
     expect(head()).toBe('Heavy');
   });
+
+  it('says nothing to a wizard who lies fainted, whatever is going on', () => {
+    const w = drum();
+    conjure(w);
+    for (const loose of [false, true]) {
+      if (loose) breakLoose(w);
+      expect(drumPrompt(w, 0)).toBeDefined();
+      w.bodies.down[0] = 10;
+      expect(drumPrompt(w, 0)).toBeUndefined();
+      w.bodies.down[0] = 0;
+    }
+  });
 });
 
 describe('the hop’s lit prompt is honest', () => {

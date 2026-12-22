@@ -75,8 +75,8 @@ export const DS = {
 const DS_LEN = 8;
 /** w.drum.arm slots. */
 export const DA = { angle: 0, speed: 1, period: 2, shudderDur: 3 } as const;
-/** w.drum.did bits, per seat: what a lesson can tick off. */
-export const DID = { blade: 1, strike: 2, sweep: 4, fold: 8, crack: 16 } as const;
+/** w.drum.did bits, per seat: what a lesson can tick off, and `hop`: hopped since this shudder began. */
+export const DID = { hop: 32, blade: 1, strike: 2, sweep: 4, fold: 8, crack: 16 } as const;
 export const N_STRAW = 8;
 
 /** A burst's shove: u travelled for each u/s of knockback, with its decay of 0.86 a tick (step.ts). */
@@ -238,7 +238,7 @@ function burst(w: World): void {
   note(w, EV.drumBurst, -1, cx, cy, DRUM.burstR);
   for (const i of drumParty(w)) {
     const dx = b.x[i] - cx, dy = b.y[i] - cy, r = len(dx, dy);
-    if (r > DRUM.burstR || r < 1e-6 || w.seats.hopCd[i] > 0) continue; // a hop at any point of the shudder answers it, as the prompt says
+    if (r > DRUM.burstR || r < 1e-6 || b.down[i] > 0 || d.did[i] & DID.hop) continue; // a hop at any point of the shudder answers it, as the prompt says
     b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0;
     addKnock(w, i, dx / r, dy / r, (DRUM.burstOut - r) / KNOCK_TRAVEL);
     d.shoveT[i] = T(DRUM.shoveImmune);
@@ -288,7 +288,10 @@ export function tickDrum(w: World): void {
       // up to speed over half a second; the brake drags it down as fast
       const want = 1 / T(st[DS.phase] === DRUM_PHASE.brake ? DRUM.brakeTurn : d.arm[DA.period]), ramp = 1 / T(DRUM.wildTurn) / 30;
       d.arm[DA.speed] += Math.max(-ramp, Math.min(ramp, want - d.arm[DA.speed]));
-      if (st[DS.shudder] > 0 && --st[DS.shudder] === 0) burst(w);
+      if (st[DS.shudder] > 0) {
+        for (const i of party) if (s.hopT[i] > 0) d.did[i] |= DID.hop;
+        if (--st[DS.shudder] === 0) burst(w);
+      } else for (const i of party) d.did[i] &= ~DID.hop;
       break;
     }
     case DRUM_PHASE.done:

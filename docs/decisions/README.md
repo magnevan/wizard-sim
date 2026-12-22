@@ -20,6 +20,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-13 · [Spell text is written plainly, effect first, for the player](design/2026-12-13-plain-spell-text.md) · *proposed*
 - 2026-12-14 · [Every PR runs the two-page netcode check, and the deploy doesn't wait on it yet](design/2026-12-14-net-check-on-prs.md) · *proposed*
+- 2026-12-22 · [Knockdown is a chance that depends on the body, and a scrap of a hit never floors you](design/2026-12-22-knockdown-by-chance.md) · *proposed*
 
 ## Design
 
@@ -49,6 +50,10 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-03 · [A coat obeys the queue's cancels](design/2026-12-03-coats-cancel.md)
 - 2026-12-03 · [Earth's missiles fly at one speed, and a carried one splashes where it ends](design/2026-12-03-missile-speed-and-splash.md)
 - 2026-12-02 · [Ice outranks Arcane: Arcane + Ice is a stream of bursting shards, not an Ice beam](design/2026-12-02-ice-above-arcane.md)
+
+### Statuses
+
+- 2026-12-22 · [Knockdown is a chance that depends on the body, and a scrap of a hit never floors you](design/2026-12-22-knockdown-by-chance.md) · *proposed*
 
 ### Weapons and guards
 

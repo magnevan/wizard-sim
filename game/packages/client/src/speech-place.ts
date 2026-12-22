@@ -9,8 +9,8 @@ export type Side = 'over' | 'over-left' | 'over-right' | 'right' | 'left' | 'und
 export interface SpeechPlace { side: Side; x: number; y: number; tail: { x: number; y: number; angle: number } }
 
 export interface SpeechAsk {
-  /** The box's size, and how far its tail reaches out of it. */
-  w: number; h: number; tail: number;
+  /** The box's size, and how far its tail, and its arrow at the edge, reach out of it. */
+  w: number; h: number; tail: number; arrow: number;
   /** The view that is free for it. */
   view: Rect;
   /** The speaker: the top of their head, and where their feet are. */
@@ -65,8 +65,8 @@ function lifted(keep: readonly Rect[], x: number, y: number, w: number, h: numbe
 }
 
 /** At the view's edge, on the line from its middle to the speaker, clear of what it must not cover. */
-function atEdge({ w, h, tail, view: v, keep }: SpeechAsk, to: { x: number; y: number }): SpeechPlace {
-  const x0 = v.x0 + tail, y0 = v.y0 + tail, x1 = v.x1 - tail - w, y1 = v.y1 - tail - h;
+function atEdge({ w, h, arrow, view: v, keep }: SpeechAsk, to: { x: number; y: number }): SpeechPlace {
+  const x0 = v.x0 + arrow, y0 = v.y0 + arrow, x1 = v.x1 - arrow - w, y1 = v.y1 - arrow - h;
   const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, dx = to.x - w / 2 - mx, dy = to.y - h / 2 - my;
   const t = Math.min(1, dx ? ((dx > 0 ? x1 : x0) - mx) / dx : Infinity, dy ? ((dy > 0 ? y1 : y0) - my) / dy : Infinity);
   const x = clamp(mx + dx * t, x0, x1);

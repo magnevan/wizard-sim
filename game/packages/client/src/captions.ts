@@ -17,13 +17,14 @@ const CSS = `
 .speech-sound { left: 50%; top: 1.85vh; transform: translateX(-50%); max-width: min(34em, 90%); background: #1a0d18b3; }
 .speech-say { max-width: min(23em, 60%); will-change: transform; }
 .speech-say svg { position: absolute; left: 0; top: 0; width: 1.5em; height: 1.5em; margin: -.75em 0 0 -.75em; overflow: visible; }
-.speech-say.far svg { width: 2.7em; height: 2.7em; margin: -1.35em 0 0 -1.35em; }
-.speech-say.far path:first-of-type { fill: #ffc766; }
+.speech-say.far svg { width: 2em; height: 2em; margin: -1em 0 0 -1em; }
+.speech-say:not(.far) .arrow, .speech-say.far .tail { display: none; }
 `;
-/** The tail: a point 8 px past the rim (in its own 24 px square, the rim through the middle), its base inside the box so that the rim is broken there. */
-const TAIL = '<svg viewBox="-12 -12 24 24"><path d="M-2.4 -8 L10 0 L-2.4 8 Z" fill="#1a0d18"/><path d="M0 -7.4 L10 0 L0 7.4" fill="none" stroke="#c98b3c" stroke-width="1.5" stroke-linejoin="round"/></svg>';
-/** How far the tail and the air past it reach out of the box, in ems. */
-const TAIL_EM = 0.8;
+/** The tail: a point 10 px past the rim (in its own 24 px square, the rim through the middle), its base inside the box so that the rim is broken there. And the edge's arrow, long and narrow so its way is plain, all of it outside the box. */
+const TAIL = '<svg viewBox="-12 -12 24 24"><g class="tail"><path d="M-2.4 -8 L10 0 L-2.4 8 Z" fill="#1a0d18"/><path d="M0 -7.4 L10 0 L0 7.4" fill="none" stroke="#c98b3c" stroke-width="1.5" stroke-linejoin="round"/></g>'
+  + '<path class="arrow" d="M1.5 -5.5 L17 0 L1.5 5.5 L4.5 0 Z" fill="#ffc766" stroke="#1a0d18" stroke-width="1.6" stroke-linejoin="round" paint-order="stroke"/></svg>';
+/** How far the tail, and the edge's arrow, reach out of the box with the air past them, in ems. */
+const TAIL_EM = 0.8, ARROW_EM = 1.5;
 /** How high (u) over where they stand a speaker's head ends. */
 export const HEAD = 2.8;
 const HEADS: Partial<Record<SpeakerKey, number>> = { sergeant: 3.3 };
@@ -82,7 +83,7 @@ export class Captions {
       const [x, y] = v.at(seat), top = v.toScreen(x, y, HAT), foot = v.toScreen(x, y, 0), half = (foot.y - top.y) * 0.3;
       keep.push({ x0: top.x - half, y0: top.y, x1: top.x + half, y1: foot.y });
     }
-    const { w: bw, h: bh, em } = this.say, p = placeSpeech({ w: bw, h: bh, tail: em * TAIL_EM, view: v.view, head, feet, keep, last: fresh ? undefined : this.side });
+    const { w: bw, h: bh, em } = this.say, p = placeSpeech({ w: bw, h: bh, tail: em * TAIL_EM, arrow: em * ARROW_EM, view: v.view, head, feet, keep, last: fresh ? undefined : this.side });
     const dt = Math.min(0.1, Math.max(0, v.now - this.last)), k = fresh || p.side === 'edge' || this.side === 'edge' ? 1 : 1 - Math.exp(-dt * EASE);
     if (fresh || p.side !== this.side) this.say.root.classList.toggle('far', p.side === 'edge');
     this.last = v.now; this.side = p.side;

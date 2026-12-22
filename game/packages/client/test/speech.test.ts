@@ -5,7 +5,7 @@ import { placeSpeech, type Rect, type SpeechAsk } from '../src/speech-place';
 import opening from '../src/world/kit-opening.json';
 
 const view: Rect = { x0: 10, y0: 10, x1: 1270, y1: 560 };
-const ask = (x: number, y: number, more: Partial<SpeechAsk> = {}): SpeechAsk => ({ w: 300, h: 70, tail: 12, view, head: { x, y }, feet: { x, y: y + 70 }, keep: [], ...more });
+const ask = (x: number, y: number, more: Partial<SpeechAsk> = {}): SpeechAsk => ({ w: 300, h: 70, tail: 12, arrow: 20, view, head: { x, y }, feet: { x, y: y + 70 }, keep: [], ...more });
 const box = (q: SpeechAsk) => { const p = placeSpeech(q); return { ...p, x1: p.x + q.w, y1: p.y + q.h }; };
 const clear = (b: { x: number; y: number; x1: number; y1: number }, r: Rect) => b.x >= r.x1 || b.x1 <= r.x0 || b.y >= r.y1 || b.y1 <= r.y0;
 

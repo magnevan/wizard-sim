@@ -34,6 +34,8 @@ const status = (e: string): HowLine[] => (STATUS[e] ? [STATUS[e]] : []);
 const BLAST: Readonly<Record<string, string>> = { fire: ' × {shapes.fireBlast}', steam: ' × {shapes.fireBlast}', cold: ' × {shapes.coldBlast}', ice: ' × {shapes.iceBlast}', arcane: ' × {shapes.arcaneBlast}' };
 /** Steam's one-hit multiplier covers a whole Earth hit, and a Lightning orbital's. */
 const scald = (els: readonly string[]): string => (els.includes('steam') ? BLAST.steam : '');
+/** That multiplier grows with the lead's runes as well, on top of the hit's own growth. */
+const GROWS_MORE = 'Each extra rune adds at least {combat.formScaling} of that';
 /** Rings and bursts of these elements hit harder than the placed cast. */
 const CLOSE = ' × {shapes.closePower}';
 const HELD: HowLine = ['Cost', 'Free for {rhythm.naturalChannel} s, then {rhythm.upkeep} runes a second per rune.'];
@@ -43,7 +45,7 @@ const CHARGED: HowLine = ['Charge', '{charge.fullSec} s × √runes. A tap hits 
 
 const grows = (e: string): string => (e === 'water' ? 'Grows with runes ^ {combat.sprayExp}' : e === 'ice' || e === 'steam' ? 'Each extra rune adds at least {combat.formScaling} of that' : GROW);
 /** An element's one hit all round, or in a burst. */
-const blastHit = (e: string, more = ''): HowLine => ['Damage', `${base(e)}${BLAST[e] ?? ''}${e === 'earth' || e === 'arcane' ? CLOSE : ''}${more}. ${grows(e)}.`];
+const blastHit = (e: string, more = ''): HowLine => ['Damage', `${base(e)}${BLAST[e] ?? ''}${e === 'earth' || e === 'arcane' ? CLOSE : ''}${more}. ${more.includes(BLAST.steam) ? GROWS_MORE : grows(e)}.`];
 
 function force(s: Spell): HowLine[] {
   const e = s.form, has = (x: string): boolean => (s.els as readonly string[]).includes(x);
@@ -93,7 +95,7 @@ function place(s: Spell): HowLine[] {
     case 'ice': return [['Damage', '{damage.ice} × {shapes.caltropPerU} per unit walked in it. ' + GROW + '.'], ['Duration', '{shapes.caltropLife} s, + {shapes.lingerPerRune} of that per extra Ice.'], ...status(e)];
     case 'lightning': return [['Damage', `{damage.lightning} × {shapes.strikePower}. ${GROW}.`], ...status(e)];
     case 'arcane': return [['Damage', `{damage.arcane} × {shapes.arcaneBlast}, after {shapes.delayedBlast} s. ${GROW}.`], ...status(e)];
-    case 'earth': return [['Damage', `{damage.earth} × {shapes.geyserPower}${scald(s.els)}, after {shapes.delayedBlast} s. ${GROW}.`], ...status(e)];
+    case 'earth': return [['Damage', `{damage.earth} × {shapes.geyserPower}${scald(s.els)}, after {shapes.delayedBlast} s. ${scald(s.els) ? GROWS_MORE : GROW}.`], ...status(e)];
     case 'life': return [['Healing', '35% of {combat.healPerLife} per Life rune every 0.5 s to whoever stands in it.']];
     default: return [];
   }
@@ -191,7 +193,7 @@ function mixed(e: string, cast: Spell['cast'], all: readonly string[], tail = ''
     if (x === 'water') {
       const over = ['arcane', 'ice', 'cold'].find((y) => rest.includes(y)), iced = all.includes('ice');
       if (e === 'ice' && cast === 'place') does = 'Also rains on the spot.';
-      else if (iced || over) does = `${iced ? 'Puts out burning, but doesn\'t soak.' : 'Soaks.'}${over ? over === 'ice' ? '' : ` Shoves only with more Water than ${NAME[over]}.` : ' Shoves.'}`;
+      else if (iced || over) does = `${iced ? 'Puts out burning, but doesn\'t soak.' : 'Soaks.'}${over ? ` Shoves only with more Water than ${NAME[over]}.` : ' Shoves.'}`;
     }
     if (e === 'ice' && x === 'cold' && cast === 'place') does = 'Also lays a freezing fog: a quarter of {damage.cold} every 0.5 s for {shapes.patchLife} s.';
     if (e === 'ice' && cast === 'force' && x === 'arcane') does += ' Each shard bursts for 40% within {shapes.burstRadius} u.';
@@ -221,7 +223,7 @@ function sigil(s: Spell): HowLine[] {
     const split = `split over ${els.includes('steam') || els.includes('ice') ? 'the orbitals' : 'one orbital per element rune'}. Each hits once`;
     if (e === 'life') return [['Healing', `{combat.healPerLife} per Life rune × {structures.orbitPower}, ${split}.`]];
     const orb = BLAST[e] ?? scald(els);
-    return [['Damage', `${base(e)}${orb} × {structures.orbitPower}, ${split}. ${grows(e)}.`], ...status(e), ...mixed(e, 'area', els, ' × {structures.orbitPower}', orb)];
+    return [['Damage', `${base(e)}${orb} × {structures.orbitPower}, ${split}. ${!BLAST[e] && orb ? GROWS_MORE : grows(e)}.`], ...status(e), ...mixed(e, 'area', els, ' × {structures.orbitPower}', orb)];
   }
   if (!e) return [['Effect', 'Snares whoever steps on it for {structures.snareTime} s.']];
   if (s.cast === 'force') return [

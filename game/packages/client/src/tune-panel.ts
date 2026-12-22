@@ -108,13 +108,17 @@ export class TunePanel extends DebugPanel {
   /** Now sections opened with "Show all", by name. */
   private expanded = new Set<string>();
   /** Where Back goes from a knob's own page, the last one first out. */
-  private from: { view: string; query: string; top: number; wide: boolean }[] = [];
+  private from: { view: string; query: string; pick: string; top: number; wide: boolean }[] = [];
   private uses: Uses | null = null;
   /** What you picked from a page's list, by page; the first in it until you pick, and when it is gone. */
   private picked = new Map<string, string>();
+  /** The one whose knobs are on show, '' on a page without a list. */
+  private shownPick = '';
   /** The folds you opened, by name. */
   private unfolded = new Set<string>();
   private chips: { ks: readonly Knob[]; el: HTMLElement }[] = [];
+  /** The rail pages folded away, to move them only when that changes. */
+  private offPages = '';
   private away: HTMLButtonElement | null = null;
   private el: Record<'hash' | 'size' | 'rail' | 'main' | 'msg' | 'state', HTMLElement> & { search: HTMLInputElement } | null = null;
   private tabs: { name: string; b: HTMLButtonElement; n: HTMLElement }[] = [];
@@ -194,7 +198,7 @@ export class TunePanel extends DebugPanel {
     this.nextLook = now + 1500;
     this.drawState();
     if (this.wide || !this.root || this.root.matches(':hover') || this.root.contains(document.activeElement)) return;
-    const following = this.view === NOW && !this.query;
+    const following = (this.view === NOW || this.view === 'Enemies') && !this.query;
     if (following) this.look();
     // another room can use other knobs
     const room = JSON.stringify(usesOf(this.host.world, this.host.seat())) !== JSON.stringify(this.uses);
@@ -244,7 +248,7 @@ export class TunePanel extends DebugPanel {
   private search(q: string): void { this.query = q.trim().toLowerCase(); this.show(); }
 
   private go(view: string): void {
-    if (view.startsWith(WITH)) this.from.push({ view: this.view, query: this.query, top: this.scroller().scrollTop, wide: this.wide });
+    if (view.startsWith(WITH)) this.from.push({ view: this.view, query: this.query, pick: this.shownPick, top: this.scroller().scrollTop, wide: this.wide });
     else this.from = [];
     this.open(view);
   }
@@ -261,7 +265,8 @@ export class TunePanel extends DebugPanel {
 
   /** From a knob's own page to where you were. */
   private back(): void {
-    const { view, query, top, wide } = this.from.pop() ?? { view: NOW, query: '', top: 0, wide: this.wide };
+    const { view, query, pick, top, wide } = this.from.pop() ?? { view: NOW, query: '', pick: '', top: 0, wide: this.wide };
+    if (pick) this.picked.set(view, pick);
     this.open(view);
     if (query) { this.el!.search.value = query; this.search(query); }
     if (wide === this.wide) this.scroller().scrollTop = top; // the other size scrolls by other lengths
@@ -281,7 +286,7 @@ export class TunePanel extends DebugPanel {
 
   private look(): void { this.live = liveSubjects(this.host.context, this.host.world, this.host.seat()); }
   /** What Now is showing, but for the "12 s ago"s. */
-  private signature(): string { return this.live.map((l) => l.subject.name).join('|'); }
+  private signature(): string { return this.view === NOW ? this.live.map((l) => l.subject.name).join('|') : [...this.host.context.seen].sort().join('|'); }
 
   /** The list of pages, built once: a click that lands while a field is being left must still find its button. */
   private buildRail(): void {
@@ -329,6 +334,13 @@ export class TunePanel extends DebugPanel {
       n.textContent = !c ? '' : name === CHANGED ? String(c) : `${c} changed`;
       b.classList.toggle('on', !this.query && this.view === name);
     }
+    // after the fold's button in the page as on the screen, so Tab goes through them in order; moved only when they change
+    const offs = this.tabs.filter((t) => t.b.classList.contains('off')).map((t) => t.name).join('|');
+    if (offs !== this.offPages) {
+      this.offPages = offs;
+      const end = this.away!.parentElement!.querySelector('.last');
+      for (const { b } of this.tabs) if (b.classList.contains('grp') && !b.classList.contains('last')) this.away!.parentElement!.insertBefore(b, b.classList.contains('off') ? end : this.away);
+    }
     this.away!.textContent = `Not used here (${folded}) ${open ? '▴' : '▾'}${inFold ? ` · ${inFold} changed` : ''}`;
     this.away!.setAttribute('aria-expanded', String(open));
     this.away!.classList.toggle('shut', !folded);
@@ -343,7 +355,7 @@ export class TunePanel extends DebugPanel {
     if (!this.el) return;
     const main = this.el.main;
     main.textContent = '';
-    this.rows = []; this.refs = []; this.chips = []; this.opts = null; this.exp = null;
+    this.rows = []; this.refs = []; this.chips = []; this.shownPick = ''; this.opts = null; this.exp = null;
     this.uses = usesOf(this.host.world, this.host.seat());
     this.say('');
     if (this.query) this.showSearch(main);
@@ -386,6 +398,7 @@ export class TunePanel extends DebugPanel {
 
   /** The enemies, those that have been in this room first and the rest folded away. */
   private showEnemies(main: HTMLElement): void {
+    this.shown = this.signature();
     const seen = new Set([...this.host.context.seen].map((a) => ARCHETYPES[a]?.name));
     const items = [...new Set(this.all.map((k) => k.t.group))].filter((g) => g.startsWith('Enemy: ')).map((g): Pick => {
       const name = g.slice(7), ks = this.all.filter((k) => k.t.group === g);
@@ -398,26 +411,27 @@ export class TunePanel extends DebugPanel {
   private pickList(main: HTMLElement, lines: readonly PickLine[]): void {
     const all = lines.flatMap((l) => l.items), first = lines.find((l) => l.items.length && !l.fold)?.items[0];
     const mine = all.find((i) => i.name === this.picked.get(this.view)) ?? first;
+    this.shownPick = mine?.name ?? '';
     const box = h('div', 'tune-picks');
     for (const l of lines) {
       if (!l.items.length) continue;
       const fold = `${this.view}/${l.label}`, open = !l.fold || this.unfolded.has(fold);
-      const head = h('div', 'tune-k', l.fold ? '' : l.label), row = h('div', 'tune-chips');
+      const head = h('div', 'tune-k', l.fold ? '' : l.label), row = h('div', 'tune-pickrow');
       if (l.fold) {
-        const b = h('button', 'tune-fold', `${l.label} (${l.items.length}) ${open ? '▴' : '▾'}`);
+        const b = h('button', 'tune-fold', `${l.label} (${l.items.length}) ${open ? '▴' : '▾'}${changedIn(l.items.flatMap((i) => i.ks))}`);
         b.setAttribute('aria-expanded', String(open));
         b.addEventListener('click', () => { this.flip(fold); this.show(); });
         head.appendChild(b);
       }
       for (const i of l.items) {
         if (!open && i !== mine) continue;
-        const b = h('button', `tune-chip${i === mine ? ' on' : ''}`), n = h('span', 'tune-count');
-        b.append(h('b', '', i.name), i.why ? ` ${i.why}` : '', n);
+        const b = h('button', `tune-chip${i === mine ? ' on' : ''}`);
+        b.append(h('b', '', i.name), i.why ? ` ${i.why}` : '');
         b.setAttribute('aria-pressed', String(i === mine));
         // a second click lets go of it: the page follows the newest again
         b.addEventListener('click', () => { if (this.picked.get(this.view) === i.name) this.picked.delete(this.view); else this.picked.set(this.view, i.name); this.show(); });
-        renderCount(i.ks, n);
-        this.chips.push({ ks: i.ks, el: n });
+        renderCount(i.ks, b);
+        this.chips.push({ ks: i.ks, el: b });
         row.appendChild(b);
       }
       box.append(head, row);
@@ -452,7 +466,7 @@ export class TunePanel extends DebugPanel {
       this.section(main, label === n ? `${t[0].name} and others` : label, t.length > 1 ? n : '', ks, Infinity, howNamed(label));
     }
     if (use === every || !off.length) return;
-    const fold = `${group}/off`, open = this.unfolded.has(fold), b = h('button', 'tune-more', `Not used here (${off.length}) ${open ? '▴' : '▾'}`);
+    const fold = `${group}/off`, open = this.unfolded.has(fold), b = h('button', 'tune-more', `Not used here (${off.length}) ${open ? '▴' : '▾'}${changedIn(off)}`);
     b.setAttribute('aria-expanded', String(open));
     b.addEventListener('click', () => { this.flip(fold); this.show(); });
     main.appendChild(b);
@@ -465,7 +479,7 @@ export class TunePanel extends DebugPanel {
       const name = `${k.t.id} ${k.owner} ${k.name} ${k.t.group}`.toLowerCase(), text = k.note.text.toLowerCase(), things = `${k.blast.label} ${k.blast.things.map((s) => s.name).join(' ')}`.toLowerCase();
       let n = 0;
       for (const t of terms) { if (name.includes(t)) n += 0; else if (text.includes(t)) n += 1; else if (things.includes(t)) n += 2 + k.blast.things.length / 100; else return -1; }
-      return n + (this.idle(k) ? 3 : 0); // what does nothing here comes last
+      return n + (this.idle(k) ? 100 : 0); // what does nothing here comes last
     };
     const found = this.all.map((k) => ({ k, n: score(k) })).filter((x) => x.n >= 0).sort((a, b) => a.n - b.n).map((x) => x.k);
     if (found.length) this.section(main, `${found.length} knob${found.length === 1 ? '' : 's'}`, found.length > FOUND ? `The first ${FOUND} are here: add a word to narrow it.` : '', found.slice(0, FOUND));
@@ -704,8 +718,10 @@ export class TunePanel extends DebugPanel {
 
 /** A knob's value in a "how it works" line. */
 function renderRef(k: Knob, el: HTMLElement): void { const v = k.t.get(); el.textContent = fmt(v); el.classList.toggle('chg', v !== k.t.def); }
-/** How many of these knobs are changed, after a name. */
-function renderCount(ks: readonly Knob[], el: HTMLElement): void { const n = ks.filter((k) => k.t.get() !== k.t.def).length; el.textContent = n ? `${n} changed` : ''; }
+/** How many of these knobs are changed, after a fold's name. */
+const changedIn = (ks: readonly Knob[]): string => { const n = ks.filter((k) => k.t.get() !== k.t.def).length; return n ? ` · ${n} changed` : ''; };
+/** Marks a name in a list whose knobs are changed, without moving the names beside it: a click on one may be under way. */
+function renderCount(ks: readonly Knob[], el: HTMLElement): void { const n = ks.filter((k) => k.t.get() !== k.t.def).length; el.classList.toggle('chg', n > 0); el.title = n ? `${n} changed` : ''; }
 /** How the catalogue's thing of this name works. */
 const howNamed = (name: string): readonly HowLine[] => { const s = CATALOGUE.find((x) => x.name === name); return s ? howOf(s) : []; };
 const order = (k: Knob): number => (k.blast.size === 'one' ? 0 : k.t.id.startsWith('damage.') || k.t.id === 'combat.healPerLife' || k.t.id === 'combat.channelRate' ? 1 : 2);
@@ -750,16 +766,16 @@ function injectTuneStyle(): void {
 .tune-panel .tune-tabb .tune-count { padding-left: 6px; }
 .tune-rail .tune-k { padding: 12px 8px 4px; }
 .tune-rail .shut { display: none; }
-.tune-panel.wide .tune-away { order: 1; color: #a39cb8; font-size: 12px; margin-top: 6px; }
-.tune-panel.wide .tune-rail .off { order: 2; color: #a39cb8; } .tune-panel.wide .tune-rail .last { order: 3; }
+.tune-panel.wide .tune-away { color: #a39cb8; font-size: 12px; margin-top: 6px; }
+.tune-panel.wide .tune-rail .off { color: #a39cb8; }
 .tune-picks { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 7px 14px; align-items: baseline; padding: 12px 0; border-bottom: 1px solid #241f34; }
 .tune-panel:not(.wide) .tune-picks { grid-template-columns: 1fr; gap: 3px; }
-.tune-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.tune-pickrow { display: flex; flex-wrap: wrap; gap: 5px; }
 .tune .tune-chip { padding: 3px 9px; border-radius: 12px; background: #1a1726; border-color: #2a2540; color: #a39cb8; font-size: 12px; }
 .tune .tune-chip b { font-weight: 600; font-size: 13px; color: #e8e2f4; }
 .tune .tune-chip:hover { border-color: #6a5a90; } .tune .tune-chip.on { background: #2a2440; border-color: #ffd860; } .tune .tune-chip.on b { color: #ffd860; }
-.tune .tune-chip .tune-count { padding-left: 6px; }
-.tune .tune-chip .tune-count:empty { display: none; }
+.tune .tune-chip { position: relative; }
+.tune .tune-chip.chg::after { content: ''; position: absolute; top: -2px; right: 2px; width: 8px; height: 8px; border-radius: 50%; background: #ffd860; }
 .tune .tune-fold { border: 0; background: none; padding: 0; font: inherit; color: #a39cb8; } .tune .tune-fold:hover { color: #fff; }
 .tune-right { min-width: 0; display: flex; flex-direction: column; }
 .tune-panel.wide .tune-right { min-height: 0; }

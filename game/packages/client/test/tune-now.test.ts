@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARCH, BTN, NO_INPUT, createWorld, devRefillRunes, elementId, quantize, spawnEnemy, step, type PlayerInput, type World } from '@wizard-sim/sim';
+import { ARCH, BTN, NO_INPUT, createWorld, devRefillRunes, elementId, quantize, replaceWorld, spawnEnemy, step, type PlayerInput, type World } from '@wizard-sim/sim';
 import { TuneContext } from '../src/tune-context';
 import { liveSubjects, usesOf } from '../src/tune/now';
 
@@ -40,8 +40,10 @@ describe('the Now page', () => {
     spawnEnemy(w, ARCH.brute, w.bodies.x[0] + 60, w.bodies.y[0]);
     play(w, ctx, 31);
     expect([...ctx.seen]).toEqual([ARCH.brute]);
-    play(createWorld(1, 1, { dummies: false }), ctx, 31);
-    expect([...ctx.seen]).toEqual([]);
+    // as the game does it: the next room comes into the same world object
+    replaceWorld(w, createWorld(1, 1, { dummies: false, room: 'battery' }));
+    play(w, ctx, 1);
+    expect(ctx.seen.has(ARCH.brute)).toBe(false);
   });
   it('knows a plain room runs its own pools and no Survive', () => {
     expect(usesOf(createWorld(1, 1), 0)).toMatchObject({ survive: false, pools: true, ownregen: true, campregen: false });

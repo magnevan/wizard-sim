@@ -54,7 +54,7 @@ try {
   if (await tick() !== a) fail('the sim ran under the full panel offline');
   const heads = await p.$$eval('.tune-chip b', (hs) => hs.map((x) => x.textContent)), title = () => p.$eval('.tune-block h3', (x) => x.textContent);
   console.log('Now:', heads.join(' | '));
-  if (heads.length < 3) fail('the Now page did not pick up the casts');
+  if ((await p.$$eval('.tune-pickrow', (rows) => rows[0].childElementCount)) !== 2) fail('the Now page did not pick up the casts');
   if (await title() !== heads[0]) fail('Now does not open on the newest');
   await p.evaluate(() => document.querySelectorAll('.tune-chip')[1].click());
   if (await title() !== heads[1]) fail('picking from the list did not show it');

@@ -4,7 +4,7 @@
  * draws it before the first real frame. The effects' code then runs, fills its buffers and draws for the first time
  * here rather than at the first cast in a fight. why: code/2026-12-14-effects-rehearsal
  */
-import { ARCH, KEYED_EL, MAX_SEATS, QUEUE_MAX, createWorld, devHeal, devRefillRunes, devSpawnEnemy, devStage, step, type World } from '@wizard-sim/sim';
+import { ARCH, ARCHETYPES, KEYED_EL, MAX_SEATS, QUEUE_MAX, createWorld, devHeal, devRefillRunes, devSpawnEnemy, devStage, looseArrow, step, type World } from '@wizard-sim/sim';
 import { PERIOD, demoInput, parseDemo, type Demo } from '../../demo';
 
 /**
@@ -17,6 +17,9 @@ export const REHEARSAL: readonly string[] = [
   'water+water/area;water+water/force;life+life/force;earth/force;cold/place;life/self;arcane/area',
   'steam/area;steam/force;life+life/area;ice/area;steam/place;arcane/place;earth+water/force',
 ];
+
+/** The tick the rehearsal's arrows are loosed. */
+const ARROWS_AT = 30;
 
 /** Sim ticks stepped between two drawn frames of the rehearsal. */
 const TICKS_PER_FRAME = 12;
@@ -57,6 +60,8 @@ export class Rehearsal {
     const w = this.world;
     for (let k = 0; k < TICKS_PER_FRAME && this.tick < this.ticks; k++, this.tick++) {
       for (let s = 0; s < MAX_SEATS; s++) { devHeal(w, s); devRefillRunes(w, s); }
+      // an archer's arrow at a wizard, and one into the open: both of its ends draw (the goblins stand still, so nobody shoots)
+      if (this.tick === ARROWS_AT) { looseArrow(w, MAX_SEATS, 0, 1, ARCHETYPES[ARCH.caster].damage); looseArrow(w, MAX_SEATS, 0, -1, ARCHETYPES[ARCH.caster].damage); }
       step(w, this.demos.map((d, s) => demoInput(w, this.tick, s, d)));
       each(w);
     }

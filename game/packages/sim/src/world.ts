@@ -190,7 +190,7 @@ export interface Seats {
   weapon: Uint8Array; weaponEls: Uint8Array; weaponUses: Int32Array;
   /** Rune motes circling you. */
   motes: Uint8Array;
-  /** The tick (+1; 0 none) of your last Sigil press with no free Binding: a second within RHYTHM.dryTap is a dry double-tap. */
+  /** The tick (+1; 0 none) of your last Sigil press with no free Binding, whether it failed or queued: a second within RHYTHM.dryTap is a dry double-tap. */
   drySigil: Int32Array;
   /** Concentration now (the max is concMax; structures.ts and hit.ts drain it, cast.ts regains it). */
   conc: Float64Array;
@@ -234,6 +234,9 @@ export const GUARD_NAME: readonly string[] = ['none', 'bulwark', 'mirror', 'embe
 
 export const WARD = { none: 0, ward: 1, stone: 2 } as const;
 
+/** What a missile is: `rock` is Earth's (charged), `healStone` bursts where it lands, `arrow` is an archer's, whoever a Mirror makes its owner. */
+export const MISSILE = { bolt: 0, rock: 1, shard: 2, healStone: 3, arrow: 4 } as const;
+
 export interface Missiles {
   alive: Uint8Array;
   x: Float64Array; y: Float64Array; vx: Float64Array; vy: Float64Array;
@@ -243,7 +246,7 @@ export interface Missiles {
   els: Uint8Array;
   scale: Float64Array;
   r: Float64Array;
-  /** 0 bolt, 1 rock (charged), 2 shard, 3 heal-stone (bursts where it lands). */
+  /** MISSILE: what flies. */
   type: Uint8Array;
   pierce: Uint8Array;
   look: Uint8Array;

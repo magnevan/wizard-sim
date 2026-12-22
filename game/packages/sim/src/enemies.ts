@@ -7,7 +7,7 @@
  *   slam (brute): locks a circle on its target's spot, then slams the ground: a shockwave rolls out
  *     from its fists and hits whoever is in the circle as it reaches them.
  *   bolt (archer): keeps its distance or hides behind a brute or shieldbearer, aims (tracking, then
- *     locked: the dodge window), then looses a slow bolt.
+ *     locked: the dodge window), then looses an arrow.
  *   grab (grabber): dashes, holds a wizard and drags them toward the edge, then throws them.
  *     A hard shove on the held wizard, enough damage, a stun or a freeze breaks the hold.
  *
@@ -33,7 +33,7 @@ import { terrainNear } from './terrain';
 import { TERRAIN_HIT, damageWall, segDist } from './walls';
 import { batterWall } from './wallblow';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { EV, AI, KIND, MAX_SEATS, PU, STATUS_BIT, TEAM, WARD, alive, stackOf, hopSafe, isApart, type World } from './world';
+import { EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, WARD, alive, stackOf, hopSafe, isApart, type World } from './world';
 import { possessed } from './possess';
 import { ORDER } from './director';
 import { aimSpot, hiddenFrom, veilWork } from './veil';
@@ -42,9 +42,9 @@ const TRACK_SHARE = 0.55;
 const COVER_DIST = 2.2;
 const EDGE_MARGIN = 1.7;
 
-/** How far an archer's bolt flies, u: further only where its mode lets it shoot from further (EnemyRules.shotRange). */
+/** How far an archer's arrow flies, u: further only where its mode lets it shoot from further (EnemyRules.shotRange). */
 const BOLT_REACH = 15;
-/** The bolt an archer looses: one arcane rune's worth (about 16 damage), in its own colour. */
+/** What an archer's arrow hits with: one arcane rune's worth (about 16 damage). It flies as a MISSILE.arrow. */
 const BOLT_ELS = new Uint8Array(N_EL);
 BOLT_ELS[EL.arcane - 1] = 1;
 const BOLT: Payload = { counts: BOLT_ELS, at: 0, heal: false, scald: false, freeze: false, mod: null, look: EL.arcane, formN: 1 };
@@ -311,6 +311,14 @@ function wallInReach(w: World, i: number, reach: number): number {
   return best;
 }
 
+/** Body i looses an arrow along (dx, dy), a unit vector, for `dmg`. */
+export function looseArrow(w: World, i: number, dx: number, dy: number, dmg: number): void {
+  const m = w.missiles, v = ARCHETYPES[ARCH.caster].bolt!.speed, j = spawnMissile(w, i, BOLT, dx, dy, MISSILE.arrow, dmg / 14, 0, 0);
+  if (j < 0) return;
+  m.vx[j] = dx * v; m.vy[j] = dy * v; m.r[j] = 0.28;
+  m.life[j] = T(Math.max(BOLT_REACH, (w.mode.enemies?.shotRange?.(w, i) ?? 0) + 1) / v);
+}
+
 function attack(w: World, i: number, t: number): void {
   const b = w.bodies, a = ARCHETYPES[b.arch[i]];
   const dmg = a.damage * b.dmgMult[i];
@@ -328,8 +336,7 @@ function attack(w: World, i: number, t: number): void {
   } else if (a.attack === ATTACK.bolt) {
     const dx = b.lockX[i] - b.x[i], dy = b.lockY[i] - b.y[i], d = len(dx, dy) || 1;
     b.face[i] = atan2Turns(dy, dx);
-    const m = spawnMissile(w, i, BOLT, dx / d, dy / d, 0, dmg / 14, 0, 0);
-    if (m >= 0) { w.missiles.vx[m] = (dx / d) * a.bolt!.speed; w.missiles.vy[m] = (dy / d) * a.bolt!.speed; w.missiles.life[m] = T(Math.max(BOLT_REACH, (w.mode.enemies?.shotRange?.(w, i) ?? 0) + 1) / a.bolt!.speed); w.missiles.r[m] = 0.28; }
+    looseArrow(w, i, dx / d, dy / d, dmg);
   } else if (a.attack === ATTACK.grab) {
     const dx = b.lockX[i] - b.x[i], dy = b.lockY[i] - b.y[i], d = len(dx, dy) || 1, g = a.grab!;
     b.lockX[i] = b.x[i] + (dx / d) * g.dashSpeed * g.dashTime;

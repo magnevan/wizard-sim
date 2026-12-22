@@ -46,12 +46,16 @@ export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new S
   if (!inner) return g;
   const sets = new Map<string, Map<THREE.Material, THREE.BufferGeometry[]>>();
   let index = -1;
-  const plans: { id: string; of?: string; poly: [number, number][]; base: number; top: number }[] = [];
-  for (const vol of [...inner.children]) {
-    const id = vol.userData.vol as string | undefined;
-    if (id === undefined) continue;
+  const vols = inner.children.filter((v) => v.userData.vol !== undefined);
+  const plans: (Plan & { base: number })[] = vols.map(({ userData: u }) => ({ id: u.vol, of: u.of, poly: u.plan ?? [], base: u.base ?? 0, top: u.top ?? 0 }));
+  const foot = standing(plans), floors: FadeFloor[] = [];
+  for (const vol of vols) {
+    const id = vol.userData.vol as string;
     index++;
-    plans.push({ id, of: vol.userData.of, poly: vol.userData.plan ?? [], base: vol.userData.base ?? 0, top: vol.userData.top ?? 0 });
+    if (foot[index] && vol.userData.floor && !apart.has(id)) {   // (a landing walked on gets no walls round it)
+      const at = inner.position, polys = (vol.userData.floor as [number, number][][]).map((pl) => pl.map(([x, y]): [number, number] => [x * M + at.x, y * M + at.z]));
+      floors.push({ vol: index, y: plans[index].base * M + at.y, polys });
+    }
     const key = apart.has(id) ? id : '', byMat = sets.get(key) ?? new Map<THREE.Material, THREE.BufferGeometry[]>();
     sets.set(key, byMat);
     vol.updateMatrix();
@@ -62,10 +66,10 @@ export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new S
       const at = new THREE.Matrix4().multiplyMatrices(vol.matrix, m.matrix), mat = m.material as THREE.Material, list = byMat.get(mat) ?? [];
       // each vertex carries its volume's index, so the game fades a building volume by volume (view3d/fade.ts); a
       // gate passage's parts carry -2 - that index: they fade apart, staying while a wizard is seen through the gate
+      // (a footing's walls stand on as the ground its volume is cut down to: only the circle round a wizard cuts them;
+      // its lid, level with a gate's road, goes with the volume)
       const geo = at.equals(new THREE.Matrix4()) ? m.geometry.clone() : m.geometry.clone().applyMatrix4(at), n = geo.getAttribute('position').count;
-      geo.setAttribute('fadeVol', new THREE.BufferAttribute(new Float32Array(n).fill(m.userData.fadeStay ? -2 - index : index), 1));
-      // and whether it's the part a faded building keeps at its foot (its walls and plinth course: mesh.ts)
-      geo.setAttribute('fadeKeep', new THREE.BufferAttribute(new Float32Array(n).fill(m.userData.fadeKeep ? 1 : 0), 1));
+      geo.setAttribute('fadeVol', new THREE.BufferAttribute(new Float32Array(n).fill(isFooting(id) && m.userData.paint !== 'r:roof' ? FADE_NEVER : m.userData.fadeStay ? -2 - index : index), 1));
       list.push(geo);
       byMat.set(mat, list);
     }
@@ -84,9 +88,22 @@ export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new S
     inner.add(out);
   }
   g.userData.fadeLinks = rangeLinks(plans);
+  g.userData.fadeFloors = floors;
   g.userData.fadeWall = plans.map((p) => (p.top - p.base) * M);   // each volume's wall height (u, from metres): the fade takes its outline levels as shares of it, not of a box a spire stretches
   return g;
 }
+
+interface Plan { id?: string; of?: string; poly: readonly (readonly [number, number])[]; base?: number; top: number }
+/** The floor inside a ground-standing volume's walls (view3d/fade.ts): its index, height and outlines, in u in the building's space (x, z). */
+export interface FadeFloor { vol: number; y: number; polys: [number, number][][] }
+
+/** The volume index (fadeVol) of a part that never fades with a volume, past any the fade holds (view3d/fade.ts MAX_VOLS). */
+export const FADE_NEVER = 1000;
+/** A footing under a volume across terrace levels (features.ts footings), by its id. */
+const isFooting = (id?: string) => !!id?.endsWith('~footing');
+/** Which volumes stand on the ground, by index: no higher than the building's own ground, over no other volume's foot (a storey) but a footing's. */
+const standing = (plans: readonly (Plan & { base: number })[]): boolean[] => plans.map((p, i) => p.base <= 0.05 && !isFooting(p.id)
+  && !plans.some((q, j) => j !== i && !isFooting(q.id) && q.base < p.base - 0.05 && overlap(p.poly, q.poly) > 0.05));
 
 /**
  * Which volumes go with which when the game fades one (view3d/fade.ts), by index: those whose plans overlap it (not
@@ -96,7 +113,7 @@ export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new S
  * from the same ground beside it (a corner tower) stays. Plans overlap by more than a sliver on every axis that could
  * part them (each edge's normal: exact for convex plans, their hulls' overlap otherwise).
  */
-export function rangeLinks(plans: readonly { id?: string; of?: string; poly: readonly (readonly [number, number])[]; base?: number; top: number }[]): number[][] {
+export function rangeLinks(plans: readonly Plan[]): number[][] {
   const links = plans.map(() => [] as number[]);
   const on = (a: number, b: number) => (plans[a].base ?? 0) > (plans[b].base ?? 0) + 0.05;   // a starts above b's foot: on it or in it
   for (let i = 0; i < plans.length; i++) for (let j = i + 1; j < plans.length; j++) {

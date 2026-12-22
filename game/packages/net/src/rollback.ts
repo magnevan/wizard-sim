@@ -101,6 +101,12 @@ export class RollbackSession extends LockstepSession {
   private muted: boolean[];
   /** Ticks replayed because of corrections (a measure of how often prediction is wrong). */
   replayed = 0;
+  /**
+   * Tick `t` is confirmed: the inputs it ran with are all real. `after` is the world after it (null when it is no longer
+   * held), a buffer the session will reuse: copy what you keep. A tick can be confirmed again with other inputs (a
+   * change heard after it: unconfirm).
+   */
+  onConfirm: ((t: number, inputs: readonly PlayerInput[], after: () => Snapshot | null) => void) | null = null;
   /** Set while replaying, so the client can skip effects it already showed. */
   replaying = false;
   /** How remote aim is guessed (only predictions change: confirmed ticks always run the real inputs). */
@@ -384,11 +390,14 @@ export class RollbackSession extends LockstepSession {
     while (this.confirmed < this.tick && this.known(this.confirmed)) {
       this.confirmed++;
       const c = this.confirmed;
-      if (c % HASH_EVERY === 0 && c < this.tick) {
-        const s = this.snaps[c % this.snaps.length];
-        // The snapshot at the start of tick c is the world after tick c-1: confirmed, so comparable.
-        if (s && this.used.has(c)) { const h = hashSnapshot(s); this.hashes.set(c, h); this.lastHash = [c, h]; }
+      // The snapshot at the start of tick c is the world after tick c-1: confirmed, so comparable. On a quick link
+      // every tick is confirmed before the next one runs, and that world is the live one.
+      const after = () => (c === this.tick ? snapshot(this.world) : this.used.has(c) ? this.snaps[c % this.snaps.length] : null);
+      if (c % HASH_EVERY === 0) {
+        const s = after();
+        if (s) { const h = hashSnapshot(s); this.hashes.set(c, h); this.lastHash = [c, h]; }
       }
+      this.onConfirm?.(c - 1, this.seats.map((_, p) => this.inputFor(c - 1, p)), after);
       this.used.delete(c - this.window - 4);
       this.inputs.delete(c - this.window - 70);
     }

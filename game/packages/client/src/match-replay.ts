@@ -1,0 +1,48 @@
+/**
+ * Plays a leg of a match log again (match-log.ts), checking the world against the hashes the player's page kept. With no
+ * view, so it runs in node too (scripts/read-report.mjs, the tests).
+ *
+ * The replay must run the build the report came from: a snapshot fits one world layout, and a rule changed since plays
+ * out differently. Where it goes wrong it says so and carries on from the next keyframe.
+ */
+import { createWorld, hashWorld, loadRoom, restore, roomLoaded, step, type Room, type World } from '@wizard-sim/sim';
+import { legInputs, type LegFile } from './match-log';
+import { unpackSnap } from './net/peer-msg';
+import { withAllRunes } from './rune-grant';
+import { replaceTuning } from './tune-io';
+
+export interface LegReplay {
+  world: World;
+  /** Hashes compared, and the ticks where the replay's world differed from the player's (picked up again at the next keyframe). */
+  compared: number;
+  wrong: number[];
+}
+
+/** `each` sees the world after every step. `until`: stop at the start of this tick. */
+export async function replayLeg(f: LegFile, each: (w: World) => void = () => {}, until = Infinity): Promise<LegReplay> {
+  const room = f.room as Room;
+  if (!roomLoaded(room)) await loadRoom(room);
+  const tuneAt = (t: number) => f.tunes.filter((x) => x.at <= t).at(-1);
+  let tune = tuneAt(f.first);
+  replaceTuning(tune?.map ?? {});
+  const world = createWorld(7, f.players, { room, checkpoint: f.checkpoint, party: f.party });
+  if (f.runes) world.mode = withAllRunes(world.mode);
+  const keys = new Map(f.keyframes.map((k) => [k.tick, k]));
+  const hashes = new Map(f.hashes), inputs = legInputs(f), wrong: number[] = [];
+  let compared = 0, lost = true;
+  for (let t = f.first; ; t++) {
+    const want = hashes.get(t);
+    if (want !== undefined && !lost) {
+      compared++;
+      if (hashWorld(world) !== want) { wrong.push(t); lost = true; }
+    }
+    const key = keys.get(t);
+    if (key && (lost || key.edited)) { restore(world, await unpackSnap(key.snap)); lost = false; }
+    if (t >= f.first + f.ticks || t >= until) break;
+    const now = tuneAt(t);
+    if (now !== tune) { tune = now; replaceTuning(now?.map ?? {}); }
+    step(world, inputs(t));
+    each(world);
+  }
+  return { world, compared, wrong };
+}

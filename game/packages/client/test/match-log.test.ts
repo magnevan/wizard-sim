@@ -1,0 +1,139 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import {
+  MAX_SEATS, NO_INPUT, applyOverrides, botInput, createWorld, devHeal, hashWorld, loadRoom, newBotMemory, resetTuning, scriptedInput, step, tunables,
+  type PlayerInput, type World,
+} from '@wizard-sim/sim';
+import { LoopbackHub, RollbackSession } from '@wizard-sim/net';
+import { KEY_TICKS, MatchLog, plainInput, xorRows, type Place } from '../src/match-log';
+import { replayLeg } from '../src/match-replay';
+
+const place = (w: World, players = 2): Place => ({ room: w.def.id, players, runes: false });
+
+/** Offline play as main3d's runStep does it: two bots (or the script), the log written round each step. */
+function play(w: World, log: MatchLog, ticks: number, before: (t: number) => boolean = () => false): void {
+  const bots = [newBotMemory(), newBotMemory()];
+  let edited = false;
+  for (let k = 0; k < ticks; k++) {
+    if (before(k)) edited = true;
+    const inputs: PlayerInput[] = Array.from({ length: MAX_SEATS }, (_, p) => plainInput(p < 2 ? botInput(w, p, bots[p]) : NO_INPUT));
+    log.beforeStep(inputs, edited);
+    step(w, inputs);
+    log.afterStep(edited);
+    log.shown();
+  }
+}
+
+beforeAll(async () => { await Promise.all((['sanctum', 'opening', 'court'] as const).map((r) => loadRoom(r))); });
+
+describe('the match log', () => {
+  it('XORs rows and back', () => {
+    const b = Uint8Array.from({ length: 60 }, (_, i) => (i * 37) & 255);
+    expect(xorRows(xorRows(b, 12), 12, true)).toEqual(b);
+  });
+
+  it('plays an offline match again to the same world, through JSON', async () => {
+    const w = createWorld(7, 2, { room: 'sanctum' }), log = new MatchLog(w, () => place(w));
+    play(w, log, 900);
+    const f = JSON.parse(JSON.stringify(await log.file()));
+    expect(f.legs).toHaveLength(1);
+    const r = await replayLeg(f.legs[0]);
+    expect(r.wrong).toEqual([]);
+    expect(r.compared).toBe(15);
+    expect(hashWorld(r.world)).toBe(hashWorld(w));
+  });
+
+  it('starts part-way (a campaign room entered at a checkpoint, with a party) from its own snapshot', async () => {
+    const w = createWorld(7, 1, { room: 'opening', checkpoint: 'ambush', party: { v: 1, pools: { fire: 1 } } }), log = new MatchLog(w, () => place(w, 1));
+    play(w, log, 300);
+    const r = await replayLeg((await log.file()).legs[0]);
+    expect(r.wrong).toEqual([]);
+    expect(hashWorld(r.world)).toBe(hashWorld(w));
+  });
+
+  it('follows a tuning changed in play to the tick', async () => {
+    const w = createWorld(7, 2, { room: 'sanctum' }), log = new MatchLog(w, () => place(w));
+    const speed = tunables().find((t) => /^body\..*speed/i.test(t.id))!;
+    try {
+      play(w, log, 400, (t) => { if (t === 130) applyOverrides({ [speed.id]: speed.def * 1.5 }); return false; });
+      const f = await log.file();
+      expect(f.legs[0].tunes.map((t) => t.at)).toEqual([0, 130]);
+      const r = await replayLeg(f.legs[0]);
+      expect(r.wrong).toEqual([]);
+      expect(hashWorld(r.world)).toBe(hashWorld(w));
+    } finally { resetTuning(); }
+  });
+
+  it('picks up again after the Tools panel edits the world', async () => {
+    const w = createWorld(7, 2, { room: 'sanctum' }), log = new MatchLog(w, () => place(w));
+    play(w, log, 600, (t) => { if (t === 200) { w.bodies.hp[0] -= 7; devHeal(w, 1); return true; } return false; });
+    const f = await log.file();
+    expect(f.legs[0].keyframes.some((k) => k.edited)).toBe(true);
+    const r = await replayLeg(f.legs[0]);
+    expect(hashWorld(r.world)).toBe(hashWorld(w));
+  });
+
+  it('starts a new leg for a new world, and lets go of the oldest minutes', async () => {
+    const w = createWorld(7, 2, { room: 'sanctum' }), log = new MatchLog(w, () => place(w));
+    play(w, log, 50);
+    Object.assign(w, createWorld(7, 2, { room: 'court' }));
+    play(w, log, KEY_TICKS + 40);
+    const f = await log.file();
+    expect(f.legs.map((l) => [l.room, l.first, l.ticks])).toEqual([['sanctum', 0, 50], ['court', 0, KEY_TICKS + 40]]);
+    expect(f.legs[1].keyframes.map((k) => k.tick)).toEqual([0, KEY_TICKS]);
+    // the second leg without its first minute
+    const legs = (log as unknown as { legs: { dropOldest(): boolean }[] }).legs;
+    expect(legs[1].dropOldest()).toBe(true);
+    const cut = (await log.file()).legs[1];
+    expect([cut.first, cut.ticks]).toEqual([KEY_TICKS, 40]);
+    const r = await replayLeg(cut);
+    expect(hashWorld(r.world)).toBe(hashWorld(w));
+  });
+
+  for (const [name, link] of [['a slow, lossy link', { latency: 6, jitter: 4, loss: 0.1, seed: 5 }], ['a link with no delay', {}]] as const) {
+    it(`online, over ${name}: both pages keep the same confirmed match, whatever they guessed`, async () => {
+      const hub = new LoopbackHub(2, link), seats = [0, 1];
+      const pages = seats.map((seat) => {
+        const world = createWorld(11, 2, { room: 'sanctum' });
+        const s = new RollbackSession(world, hub.endpoint(seat), seats, 2, false), log = new MatchLog(world, () => place(world));
+        log.beginOnline(place(world), { match: 'm1', seat, tunes: [{ at: 0, map: {} }] });
+        s.onConfirm = (t, i, after) => log.confirmed(t, i, after);
+        return { s, log, world };
+      });
+      for (let frame = 0; frame < 4000 && pages.some((p) => p.s.tick < 700); frame++) {
+        pages.forEach(({ s, world }, p) => {
+          s.poll();
+          if (s.tick < 700 && s.nextScheduled <= s.tick + s.delay) s.pushLocal(scriptedInput(s.nextScheduled + p * 31, p));
+          s.flush();
+          if (world.clock[0] < 700) s.advance(1);
+        });
+        hub.tick();
+      }
+      for (let k = 0; k < 60; k++) { pages.forEach(({ s }) => { s.poll(); s.flush(); s.advance(0); }); hub.tick(); }
+      const [a, b] = await Promise.all(pages.map(async (p) => (await p.log.file()).legs[0]));
+      expect(a.ticks).toBe(700);
+      expect(a.inputs).toBe(b.inputs);
+      expect(a.hashes).toEqual(b.hashes);
+      expect(a.hashes).toHaveLength(11);
+      const r = await replayLeg(a);
+      expect(r.wrong).toEqual([]);
+      expect(hashWorld(r.world)).toBe(hashWorld(pages[0].world));
+      expect(hashWorld(pages[1].world)).toBe(hashWorld(pages[0].world));
+      if (link.latency) expect(pages[0].s.replayed).toBeGreaterThan(0);
+      // each page checked the other's hashes: with no delay too
+      expect((pages[0].s as unknown as { lastHash: [number, number] }).lastHash[0]).toBeGreaterThan(600);
+    });
+  }
+
+  it('notes who went down, a seat that left, a desync, and an error once it repeats', async () => {
+    const w = createWorld(7, 2, { room: 'sanctum' }), log = new MatchLog(w, () => place(w));
+    log.beginOnline(place(w), { match: 'm1', seat: 0, tunes: [] });
+    w.bodies.downed[1] = 1; log.shown();
+    const net = { rtt: 40, seats: ['here', 'here'], replayed: 0, waited: 0, lag: 0, desyncs: [] as { tick: number; mine: number; theirs: number; peer: number }[] };
+    log.frame(1000, net);
+    log.frame(1016, { ...net, seats: ['here', 'gone'], desyncs: [{ tick: 30, mine: 1, theirs: 2, peer: 1 }] });
+    for (let k = 0; k < 500; k++) log.error(new Error('boom'));
+    const notes = (await log.file()).legs[0].notes;
+    expect(notes.slice(0, 3).map((n) => n.kind)).toEqual(['downed', 'seat', 'desync']);
+    expect(notes.filter((n) => n.kind === 'error')).toHaveLength(20);
+  });
+});

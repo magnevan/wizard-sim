@@ -108,6 +108,7 @@ export const OPTIONS = [
   { key: 'lab', group: 'Sound', label: 'Sound Lab', kind: 'text', devOnly: true, help: 'The Sound Lab: a tab name (fire, ...) opens that tab (best by the practice dummies, #practice), infusion the infusion\'s takes with its effect; ?lab alone (type it in the address) the first lab with takes still to review (audio/lab.ts).' },
 
   // ---- Network ----
+  { key: 'join', group: 'Network', label: 'Room code', kind: 'text', help: 'Opens the lobby (lobby-page.ts) in this room: a friend\'s code, or new for a fresh room. The invite link is this.' },
   { key: 'net', group: 'Network', label: 'Co-op bus', kind: 'choice', choices: () => ['bc'], help: 'bc: online co-op between tabs on one machine (BroadcastChannel), for testing alone.' },
 
   // ---- Test runs: headless screenshots and checks (scripts/*.mjs) ----

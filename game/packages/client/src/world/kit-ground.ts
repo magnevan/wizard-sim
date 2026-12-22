@@ -1527,8 +1527,21 @@ export function marginGrass(): THREE.Group | null {
   // never rooted in masonry: a kit-drawn wall's plinth (wallPlinth) stands out over the lawn, which the ground map
   // doesn't know, so a card rooted there pokes up through the stone
   keepOutOfMasonry(roots, fans);
+  return (edgeGrass = roots.length ? tuftCards(roots, fans) : null);
+}
+/** The map's edge grass as last grown (marginGrass). */
+let edgeGrass: THREE.Group | null = null;
+/** Takes the map's edge grass out of a strip from (x0, z) to (x1, z), `half` u to each side: for what is built there after the map (view3d/shield-line.ts). */
+export function clearEdgeGrass(x0: number, x1: number, z: number, half: number): void {
+  for (const tile of (edgeGrass?.children ?? []) as THREE.Mesh[]) {
+    const root = tile.geometry.getAttribute('aRoot'), fan = tile.geometry.getAttribute('aFan');
+    for (let i = 0; i < root.count; i++) if (Math.abs(root.getZ(i) - z) < half && root.getX(i) > x0 && root.getX(i) < x1) { fan.setXY(i, 0, 0); fan.needsUpdate = true; }
+  }
+}
+
+/** Edge grass standing at `roots` (x, y, z in scene u), each fan as marginMaterial's aFan has it: width u, height u, sprite. */
+export function tuftCards(roots: readonly number[], fans: readonly number[]): THREE.Group {
   const n = roots.length / 3;
-  if (!n) return null;
   // one mesh a square of the map, each left out while it is out of view (a tuft is lit at its corners, seen or not) why: code/2026-12-18-edge-grass-in-tiles
   const tiles = new Map<string, number[]>();
   for (let i = 0; i < n; i++) {
@@ -1537,7 +1550,7 @@ export function marginGrass(): THREE.Group | null {
   }
   const pos = new THREE.Float32BufferAttribute(new Array(12).fill(0), 3), corner = new THREE.Float32BufferAttribute([-0.5, 0, 0.5, 0, 0.5, 1, -0.5, 1], 2);
   const all = new THREE.Group(); all.name = `margin-grass (${n})`;
-  const three = (from: number[], of: number[]) => new THREE.InstancedBufferAttribute(new Float32Array(of.flatMap((i) => from.slice(i * 3, i * 3 + 3))), 3);
+  const three = (from: readonly number[], of: number[]) => new THREE.InstancedBufferAttribute(new Float32Array(of.flatMap((i) => from.slice(i * 3, i * 3 + 3))), 3);
   for (const of of tiles.values()) {
     const quad = new THREE.InstancedBufferGeometry();
     quad.setAttribute('position', pos); quad.setAttribute('aCorner', corner); quad.setIndex([0, 1, 2, 0, 2, 3]);

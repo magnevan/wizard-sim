@@ -5,7 +5,7 @@ topic: Sim and determinism
 ---
 # The hurt at the well are ally bodies whose state is kept by name, not by body
 
-**Context.** The hurt who come to the freed well ([design](../design/2026-12-22-hurt-come-to-the-well.md)) must be healed by the spells as they are, be the same for a late joiner and after a rollback, cost nothing while nobody is there, and be known again at the battery.
+**Context.** The hurt who come to the freed well ([design](../design/2026-12-22-mend-hold-advance.md)) must be healed by the spells as they are, be the same for a late joiner and after a rollback, cost nothing while nobody is there, and be known again at the battery.
 
 **Decision.** Each is a body of its own archetype (`ARCH.patient`: an ally that never attacks), so every heal reaches them as it does an ally soldier. What became of them is in `w.inf`, one slot for each entry of `PATIENTS` (`sim/src/patients-roster.ts`): phase, clocks, health. The body is only its showing: with no wizard within `PATIENT.leave` of the well the bodies are taken out, and put back where the phase says. Who was mended is `w.party.saved`, sent and saved as ids (`PartyState.saved`), which outlive both the room and the list's order; `savedPatients(w)` reads it at any time.
 

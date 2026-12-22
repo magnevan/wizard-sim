@@ -20,7 +20,7 @@ export const ROOM_META = {
   flame: { w: 90, h: 46, hash: 0xa63bed5f },
   opening: { w: 746, h: 466, hash: 0x84f9cf93 },
   practice: { w: 54, h: 40, hash: 0xcaa5789d },
-  drum: { w: 54, h: 40, hash: 0x4806950f },
+  drum: { w: 54, h: 40, hash: 0xee4b635e },
 } as const;
 
 /** The rooms the sim needs at load, already in the entry chunk. */

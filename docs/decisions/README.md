@@ -66,6 +66,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-22 · [Placeholder: downed in the battery's fight, you can get up again](design/2026-12-22-downed-in-the-battery.md)
 - 2026-12-22 · [The battery ends with its glass running back west, until it jams](design/2026-12-22-glass-runs-west.md)
+- 2026-12-22 · [After the yard you mend at the infirmary, lose the battery, and follow the glass west](design/2026-12-22-mend-hold-advance.md)
 - 2026-12-22 · [The road out of the infirmary is held softly, by dark lamps and a guard's word](design/2026-12-22-road-held-softly.md)
 - 2026-12-21 · [Prompts sit over the health panel, and the battery's camera looks a little north](design/2026-12-21-battery-prompt-and-camera.md)
 - 2026-12-21 · [You start with a weapons-only Sigil, and elements arrive along the route](design/2026-12-21-route-progression.md)
@@ -96,6 +97,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Visuals and deaths
 
+- 2026-12-22 · [The start court's teacher and graduates wear cream and navy](design/2026-12-22-court-people-cream-navy.md)
 - 2026-12-22 · [The wall at the ramps' foot gets a sun door, and a band of carved spells above the ramp](design/2026-12-22-ramp-foot-wall.md)
 - 2026-12-22 · [Glyphs in the roads come from a small library, and whoever lays out a place picks one](design/2026-12-22-road-glyph-library.md)
 - 2026-12-21 · [A faded building leaves short walls round a dim floor](design/2026-12-21-faded-building-walls.md)

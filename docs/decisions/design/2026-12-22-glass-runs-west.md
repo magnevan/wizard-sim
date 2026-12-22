@@ -19,4 +19,4 @@ topic: The opening and the battery
 
 **Rejected.** A marker or an arrow to the west: it says where, not why. Raiders who attack: the fight has just been won, and it would hold the party back from the glass. An instant shield: nothing to follow.
 
-**Record.** Magne, 2026-12-22, on a decision card with pictures: "Yes, that's the story" ([the flow after the yard](../../explorations/2026-12-22-flow-after-the-yard.md)). The timings, the raiders' number and the words are the builder's, open to change after playing. Getting up again when downed is still [the placeholder](2026-12-22-downed-in-the-battery.md). Code: [the glass is one growing wall](../code/2026-12-22-glass-returns.md).
+**Record.** Magne, 2026-12-22, on a decision card with pictures: "Yes, that's the story" ([mend, hold, advance](2026-12-22-mend-hold-advance.md)). The timings, the raiders' number and the words are the builder's, open to change after playing. Getting up again when downed is still [the placeholder](2026-12-22-downed-in-the-battery.md). Code: [the glass is one growing wall](../code/2026-12-22-glass-returns.md).

@@ -14,7 +14,7 @@ import { demoInput, parseDemo, PERIOD, type Demo } from '../demo';
 import { LIFE_STUDIES, lifeStudy } from './life-studies';
 import { loadBaseline } from './baseline';
 import type { GameAudio } from './game-audio';
-import { BUILT_IN_KITS, LAB_KITS, kitPlan, SIGIL_KIT, useKit, type Kit, type KitLayer } from './kits';
+import { BUILT_IN_KITS, kitPlan, SIGIL_KIT, useKit, type Kit, type KitLayer } from './kits';
 import { LAB_ONLY, SYNTH_IDS } from './synth';
 import { INFUSION_CLIPS, type ElementName, type Plan } from './recipes';
 import { CENTRE } from './variation';
@@ -33,18 +33,18 @@ interface Section { name: string; key: string; takes: number; other?: string; di
  */
 interface Moment { id: string; name: string; spell: string; listen: string; sections: Section[]; near?: number; douse?: boolean; hurt?: boolean }
 
-/** The choice that plays what the game plays today, beside kits still being judged. */
+/** The choice that plays what the game plays today, beside the other versions. */
 const NOW = 'In the game now';
-/** What each version of an element in LAB_KITS is called, take 1 first. */
-const VERSIONS: Partial<Record<ElementName, readonly string[]>> = { life: LIFE_STUDIES.map((s) => s.name), arcane: ['New'] };
-// Versions reuse one recording for several gestures, and the game's own sounds aren't in the kit. Solo by event, not clip.
+/** What each version of an element with several is called, take 1 first. */
+const VERSIONS: Partial<Record<ElementName, readonly string[]>> = { life: LIFE_STUDIES.map((s) => s.name) };
+// Life and Arcane reuse one recording for several gestures. Solo by event, not clip.
 const EVENTS: Record<string, RegExp> = {
   beamStart: /^(kit:beam$|beam:)/, beam: /^(kit:)?hold:beam/, place: /^(kit:place$|place:)/,
   ground: /^(kit|zone):spring/, tick: /^(kit:tick|heal)$/, burst: /^(kit:nova$|nova:)/,
 };
 // Arcane's blast goes off as an impact.
 const BLAST = /^(kit:land$|impact:)/;
-const labKit = (el: ElementName): Kit | undefined => (LAB_KITS as Partial<Record<ElementName, Kit>>)[el];
+const byEvent = (el: ElementName): boolean => el === 'life' || el === 'arcane';
 
 const LABS: Readonly<Record<string, { el: ElementName; moments: Moment[] }>> = {
   // each lab's settled parts have left it: docs/explorations/2026-11-08-fire-sound.md (Fire, Sigil) and
@@ -85,11 +85,11 @@ const LABS: Readonly<Record<string, { el: ElementName; moments: Moment[] }>> = {
     el: 'arcane',
     moments: [
       { id: 'beam-synth', name: 'Plasma beam', spell: 'arcane,arcane/force', listen: 'A fast rupture gives way to a low roar with a tearing edge.',
-        sections: [{ name: 'Ignition', key: 'beamStart', takes: 1, other: NOW }, { name: 'Beam', key: 'beam', takes: 1, other: NOW }] },
+        sections: [{ name: 'Ignition', key: 'beamStart', takes: 1 }, { name: 'Beam', key: 'beam', takes: 1 }] },
       { id: 'blast-synth', name: 'Arcane blast', spell: 'arcane,arcane/place', listen: 'Pressure builds for the 0.6 seconds between placement and detonation.',
-        sections: [{ name: 'Fuse', key: 'place', takes: 1, other: NOW }, { name: 'Blast', key: 'burst', takes: 1, other: NOW }] },
+        sections: [{ name: 'Fuse', key: 'place', takes: 1 }, { name: 'Blast', key: 'burst', takes: 1 }] },
       { id: 'nova-synth', name: 'Arcane nova', spell: 'arcane,arcane/area', listen: 'A sharp tear over a rolling pressure wave.',
-        sections: [{ name: 'Nova', key: 'burst', takes: 1, other: NOW }] },
+        sections: [{ name: 'Nova', key: 'burst', takes: 1 }] },
     ],
   },
   lightning: {
@@ -276,7 +276,7 @@ export class SoundLab {
     d.hear = (k) => { const x = extraOf(k); return this.solo !== null || !x || this.extras[x]; };
     d.hearPlan = (p: Plan) => {
       if (this.solo === null) return true;
-      if (labKit(this.lab.el)) return EVENTS[this.solo].test(p.name) || (this.lab.el === 'arcane' && this.solo === 'burst' && BLAST.test(p.name));
+      if (byEvent(this.lab.el)) return EVENTS[this.solo].test(p.name) || (this.lab.el === 'arcane' && this.solo === 'burst' && BLAST.test(p.name));
       return p.layers.some((l) => this.soloClips.has(l.clip));
     };
     d.punches = false;
@@ -351,11 +351,10 @@ export class SoundLab {
     if (!LABS[this.name]) this.name = firstToReview(this.notes);
     this.lab = LABS[this.name];
     this.build();
-    const judged = labKit(this.lab.el);
-    if (judged || this.lab.el === 'cold' || this.lab.el === 'lightning') {
-      this.ref = judged ?? BUILT_IN_KITS[this.lab.el as 'cold' | 'lightning'];
+    if (this.lab.el === 'cold' || this.lab.el === 'lightning' || this.lab.el === 'life' || this.lab.el === 'arcane') {
+      this.ref = BUILT_IN_KITS[this.lab.el];
       this.apply();
-      if (judged) void this.warm();
+      if (this.lab.el === 'life') void this.warm();
       return;
     }
     const kits = await loadBaseline(this.audio);
@@ -395,11 +394,6 @@ export class SoundLab {
     if (!this.ref) return;
     const source = this.lab.el === 'life' ? lifeStudy(this.takes) : this.ref;
     const kit = kitAt(source, (k) => this.takes.get(k) ?? 1, (k) => this.levelOf(k));
-    // a part left out of the kit falls through to the game's own sound; `land` would stand in for a missing `burst`
-    if (labKit(this.lab.el)) {
-      const parts = kit as Record<string, unknown>;
-      for (const [k, n] of this.takes) if (n === 0) { delete parts[k]; if (k === 'burst') delete parts.land; }
-    }
     useKit(this.lab.el, kit);
     this.live = kit;
     this.drawPreset?.();
@@ -475,9 +469,7 @@ export class SoundLab {
     el('p', 'Amber: takes you haven\'t marked or written on yet; green: done. Open a moment. Play the whole spell, or just the part you are judging, and switch that part\'s takes while it plays. With nothing playing, your keys cast as usual.');
     const versions = VERSIONS[this.lab.el];
     if (versions) {
-      el('p', this.lab.el === 'life'
-        ? 'Current is the first new version (not in the game yet), Pulse a double heartbeat, Canopy unfurling leaves and Grace bowed strings. Choose one for all three spells here, then mix parts below.'
-        : 'Choose the new sounds or the ones in the game for all three spells here, then mix parts below.');
+      el('p', 'Current is the first version, Pulse a double heartbeat, Canopy unfurling leaves and Grace bowed strings. The game mixes them: choose one for all three spells here, then mix parts below.');
       const presets = el('div', '', root, 'row');
       const keys = this.lab.moments.flatMap((m) => m.sections.map((s) => s.key));
       const picks = [[0, NOW] as const, ...versions.map((name, i) => [i + 1, name] as const)].map(([n, name]) => {

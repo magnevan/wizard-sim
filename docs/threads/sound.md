@@ -1,11 +1,11 @@
 # Spell sounds, music and ambience
 
-Status: active · Last touched: 2026-12-20 at 78ab51c (brought up to date from the repo; the Astra pass is [#339](https://github.com/magnevan/wizard-sim/issues/339))
+Status: active · Last touched: 2026-12-22 (Life and Arcane in the game; the Astra pass is [#339](https://github.com/magnevan/wizard-sim/issues/339))
 Record: [Fire sound](../explorations/2026-11-08-fire-sound.md) (Fire, Sigil) · [sound overnight](../explorations/2026-11-14-sound-overnight.md) (the rest) · [infusion moment](../explorations/2026-11-30-infusion-moment.md) (its sound, round 2) · [sound direction](../presentation/sound.md)
 
 ## Where it stands
 
-Only the rune blop and Haste's hum (temporary) are in the public game (`SIGIL_KIT` in `kits.ts`). Everything else plays on the dev server from the local reference kit and the Sound Lab. The user can now commit generated clips: the project is non-commercial for now (2026-12-20), so the `.reference`-only rule is lifted and nothing stays dev-only for licence reasons.
+The public game plays the kits in `BUILT_IN_KITS` (`kits.ts`): Life, Arcane, Cold, Lightning, and Sigil's rune blop and Haste hum (temporary). Everything else plays on the dev server from the local reference kit and the Sound Lab. The user can now commit generated clips: the project is non-commercial for now (2026-12-20), so the `.reference`-only rule is lifted and nothing stays dev-only for licence reasons.
 
 - **Fire** is finished in the dev game, waiting for the user's OK to go public.
 - **Life, Shield, Cold, Arcane, Lightning** had round 1 reviewed 2026-11-14/15 (three takes per part); Life also rounds 2 and 3 and Cold's fog round 2. Marks and notes are in `game/content/audio/lab-notes.json`. Whether the picks reached `.reference/tools/kit-elements.py` is unchecked (the folder is gitignored).
@@ -14,9 +14,14 @@ Only the rune blop and Haste's hum (temporary) are in the public game (`SIGIL_KI
 - **Music and ambience:** 27 CC0 tracks in the Lab's atmosphere tab; room beds in the 3D game are [#38](https://github.com/magnevan/wizard-sim/issues/38).
 - **Out of date:** the kits were built for the November element-by-job list. Spell rules D, Steam, Ice, quakes, the Shield rework, Sigil devices and weapons came after; a weapon swing has no sound ([weapons.md](weapons.md)).
 
+- **Life and Arcane** come from the Astra pass, made in code (`synth.ts`). The user picked Life's parts from four versions on 2026-12-22 ([record](../decisions/design/2026-12-22-life-and-arcane-sounds.md)). The versions stay in the Lab's Life tab.
+
 ## Next
 
-- [ ] **The Astra pass ([#339](https://github.com/magnevan/wizard-sim/issues/339)).** Astra can hear; the aim is less human review. Pilot: **the Life (healing) beam**, because the user played it again after a break and doesn't like it (2026-12-20). Generate only a little, then the user hears the result; larger batches if the loop works. The approve-before-paid-calls rule can loosen if it does. Open: the pilot's call and credit cap, how Astra hears (clip directly or CLAP and spectrogram prescreen), what "good enough" means.
+- [ ] **Life, still only Close:** the beam's contact (Grace) and stream (Canopy), and the spring's heal (Grace). The user's words are in `lab-notes.json` under `life/`.
+- [ ] Life + Fire's healing spray and the Arcane burst have no takes of the new sounds in the Lab.
+
+- [ ] **The Astra pass ([#339](https://github.com/magnevan/wizard-sim/issues/339)).** Astra can hear; the aim is less human review. The pilot, Life and Arcane, is in the game (2026-12-22). Generate only a little for each element, then the user hears the result. The approve-before-paid-calls rule can loosen if it does. Open: a credit cap, how Astra hears (clip directly or CLAP and spectrogram prescreen), what "good enough" means.
 - [ ] Carry the picks already made into the kits (`kit-elements.py`) and decide Fire's public release.
 - [ ] A spell by moment list from today's game, with what already has a kept sound; the pass starts there.
 - [ ] Infusion and the other kept sounds: commit the clips and wire them for the public game.

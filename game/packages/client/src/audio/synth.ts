@@ -476,8 +476,8 @@ const MAKERS: Record<string, (r: Rand) => Float32Array> = {
 };
 
 export const SYNTH_IDS: readonly string[] = Object.keys(MAKERS);
-/** Clips only the Sound Lab's kits use (LAB_KITS): the game doesn't spend its load on them. */
-export const LAB_ONLY = /^y-(life|plasma|pulse|canopy|grace)-/;
+/** Clips only the Sound Lab's versions use (life-studies.ts): the game doesn't spend its load on them. */
+export const LAB_ONLY = /^y-(life-(bloom|wave|veil)|pulse-flow|canopy-open|grace-flow)$/;
 
 /** Renders one synth clip (the same every time), or null if there's no such clip. */
 export function renderSynth(id: string): Float32Array | null {

@@ -7,7 +7,7 @@ import { describe, expect, test } from 'vitest';
 import { ELEMENT_NAMES, ENEMY_KINDS, INTERACTIONS, SHAPE_NAMES, UI_SOUNDS, WEAPON_MOVES, clipsOf, composeCharge, composeAuraLoop, composeDeath, composeDismiss, composeDowned, composeDry, composeElement, composeFlight, composeFootstep, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak, composeShape, composeSpell, composeStop, composeSpring, composeSteamCloud, composeStrike, composeSustain, composeTelegraph, composeUi, composeBurning, composeFloorFire, composeSparkField, composeBlink, composeBlocked, composeHeal, composeStinger, runesOf, shapeOf, type ElementName, type Plan, type SpellSound } from '../src/audio/recipes';
 import { LIFE_STUDIES, lifeStudy } from '../src/audio/life-studies';
 import { BANK } from '../src/audio/bank.gen';
-import { BUILT_IN_KITS, FIRE_KIT, LAB_KITS, useKit, layersOf } from '../src/audio/kits';
+import { BUILT_IN_KITS, FIRE_KIT, useKit, layersOf, type Kit } from '../src/audio/kits';
 import { LAB_ONLY, SYNTH_IDS, SYNTH_LOOPS, renderSynth } from '../src/audio/synth';
 import { ENVS, LOOP_GRACE, Limiter, LoopTable, OPEN_HZ, envOfRoom, impulse, jitter, occlusion, pick, placeOf, runeMod, seeded, wallsBetween, type EnvName, type Listener, type WallSet } from '../src/audio/variation';
 import { SoundDirector, type SoundSink } from '../src/audio/director';
@@ -199,7 +199,7 @@ function everyPlan(): Plan[] {
 
 describe('recipes', () => {
   test('every clip a recipe names exists, and every bank clip is used', () => {
-    const kitClips = [FIRE_KIT, ...Object.values(BUILT_IN_KITS), ...Object.values(LAB_KITS)].flatMap(layersOf).flatMap((l) => l.clips);
+    const kitClips = [FIRE_KIT, ...Object.values(BUILT_IN_KITS), ...LIFE_STUDIES.map((s) => s.kit)].flatMap(layersOf).flatMap((l) => l.clips);
     const known = new Set([...BANK.map((c) => c.id), ...SYNTH_IDS]), used = new Set([...everyPlan().flatMap(clipsOf), ...kitClips]);
     expect([...used].filter((c) => !known.has(c))).toEqual([]);
     const game = new Set([...everyPlan().flatMap(clipsOf), ...Object.values(BUILT_IN_KITS).flatMap(layersOf).flatMap((l) => l.clips)]);
@@ -217,50 +217,36 @@ describe('recipes', () => {
   });
 
   test.each([
-    ['life', 'force', 'y-life-touch'], ['life', 'place', 'y-life-bloom'], ['life', 'area', 'y-life-wave'],
+    ['life', 'force', 'y-grace-bow'], ['life', 'place', 'y-grace-bow'], ['life', 'area', 'y-pulse-beat'],
     ['arcane', 'force', 'y-plasma-break'], ['arcane', 'place', 'y-plasma-fuse'], ['arcane', 'area', 'y-plasma-blast'],
-  ] as const)('%s %s plays its dedicated cast from the lab kit, and the game keeps its own', (el, cast, onset) => {
-    const run = () => { const { sink } = online(`${el},${el}/${cast}`, 170); return { sink, clips: [...sink.plays, ...sink.live.values()].flatMap(clipsOf) }; };
-    expect(run().clips.some((id) => /^y-(life-|plasma-|pulse-|canopy-|grace-)/.test(id))).toBe(false);
-    useKit(el, LAB_KITS[el]);
-    const { sink, clips } = (() => { try { return run(); } finally { useKit(el, null); } })();
+  ])('%s %s plays its dedicated cast', (el, cast, onset) => {
+    const { sink } = online(`${el},${el}/${cast}`, 170);
+    const clips = [...sink.plays, ...sink.live.values()].flatMap(clipsOf);
     expect(clips).toContain(onset);
-    expect(clips.some(id => /^(life-chime|water-gurgle|y-rise|arcane-bolt|y-arcane)/.test(id))).toBe(false);
-    if (cast === 'place' && el === 'arcane') {
-      const fuse = sink.plays.flatMap(p => p.layers).find(l => l.clip === 'y-plasma-fuse');
-      expect(fuse?.rate).toBe(1);
-    }
+    expect(clips.some((id) => /^(life-chime|water-gurgle|y-rise|arcane-bolt|y-arcane)/.test(id))).toBe(false);
     if (cast === 'place') expect(clips).toContain(el === 'life' ? 'y-life-breath' : 'y-plasma-blast');
   });
 
-  test('Life studies mix parts independently and leave the default kit intact', () => {
-    const mixed = lifeStudy(new Map([['beamStart', 2], ['beam', 3], ['burst', 4]]));
-    expect(mixed.beamStart?.[0].clips).toEqual(['y-pulse-beat']);
-    expect(mixed.beam?.[0].clips).toEqual(['y-canopy-flow']);
-    expect(mixed.burst?.[0].clips).toEqual(['y-grace-bow']);
-    expect(mixed.ground).toBe(LAB_KITS.life.ground);
-    expect(lifeStudy(new Map())).toEqual(LAB_KITS.life);
-    expect(lifeStudy(new Map([['beam', 0]])).beam).toBe(LAB_KITS.life.beam);
+  test('Life in the game mixes the picked versions, and the Lab mixes any part', () => {
+    const picked = lifeStudy(new Map([['beamStart', 4], ['beam', 3], ['place', 4], ['ground', 1], ['tick', 4], ['burst', 2]]));
+    const flat = (kit: Kit) => Object.fromEntries((['beamStart', 'beam', 'place', 'ground', 'tick', 'burst', 'land'] as const)
+      .map((k) => [k, kit[k]?.map((l) => ({ ...l, rate: l.rate ?? 1, at: l.at ?? 0, gain: Math.round(l.gain * 1e4) }))]));
+    expect(flat(BUILT_IN_KITS.life)).toEqual(flat(picked));
+    expect(lifeStudy(new Map([['beam', 0]])).beam).toBe(BUILT_IN_KITS.life.beam);
     for (const { kit } of LIFE_STUDIES) for (const layer of layersOf(kit)) {
       for (const clip of layer.clips) expect(layer.loop ? SYNTH_LOOPS.has(clip) : SYNTH_IDS.includes(clip)).toBe(true);
     }
   });
 
   test('healing ticks and both beam loops use their own textures', () => {
-    useKit('life', LAB_KITS.life); useKit('arcane', LAB_KITS.arcane);
-    try {
-    expect(clipsOf(composeHeal())).toEqual(['y-life-touch']);
-    expect(clipsOf(composeSustain({ shape: 'beam', els: { life: 2 } }))).toEqual(['y-life-breath', 'y-life-veil']);
+    expect(clipsOf(composeHeal())).toEqual(['y-grace-bow']);
+    expect(clipsOf(composeSustain({ shape: 'beam', els: { life: 2 } }))).toEqual(['y-canopy-flow']);
     expect(clipsOf(composeSustain({ shape: 'beam', els: { arcane: 2 } }))).toEqual(['y-plasma-core', 'y-plasma-edge']);
-    } finally { useKit('life', null); useKit('arcane', null); }
   });
 
   test('the blast fuse keeps its speed at full strength', () => {
-    useKit('arcane', LAB_KITS.arcane);
-    try {
-      const plan = composeSpell({ shape: 'place', els: { arcane: 5 } });
-      expect(plan.layers.find(l => l.clip === 'y-plasma-fuse')?.rate).toBe(1);
-    } finally { useKit('arcane', null); }
+    const plan = composeSpell({ shape: 'place', els: { arcane: 5 } });
+    expect(plan.layers.find((l) => l.clip === 'y-plasma-fuse')?.rate).toBe(1);
   });
 
   test('spray wind and ice have independent starting points and loop lengths', () => {

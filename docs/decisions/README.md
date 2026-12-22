@@ -103,6 +103,10 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-02 · [The arcs carrying an element: Lightning's whole bolt in the carried material](design/2026-12-02-carried-arcs.md)
 - 2026-12-01 · [In a combined spell, the second element dominates the look](design/2026-12-01-second-element-dominates.md)
 
+### Sound
+
+- 2026-12-22 · [Life mixes three of its versions, and Arcane sounds like plasma](design/2026-12-22-life-and-arcane-sounds.md)
+
 ### Menus, UI and onboarding
 
 - 2026-12-20 · [The grey walk leaves the pickers, and the opening gets checkpoints; the infirmary scenario stays for now](design/2026-12-20-scenario-cleanup-opening-checkpoints.md)

@@ -31,6 +31,8 @@ Paintings over real game-camera frames. The guardhouse is long and low, not eigh
 
 ## What it changes in the story
 
+Who sends you, the straw on the road and the test itself have since changed: [the opening made clear](2026-12-22-opening-made-clear.md) wins.
+
 - **Why you go.** Something got through this morning and most of the guard is on the wall. The court's master sends you to the gate because the sergeant is short of hands, and she wants to see what you can do first. An escort for the postings was dropped: the postings haven't been read out yet.
 - **The healer** is the infirmary's orderly, there for the wounded who come in from the wall. Her lamp was filled at the Life well. It dims in the break and goes out with the last crack, and she can't refill it: the well is choked. She asks you to come, so she replaces the runner.
 - **On the way there,** straw goblins have fallen off a cart along the balcony. You can cut them with the new blade, and they lead to the yard.

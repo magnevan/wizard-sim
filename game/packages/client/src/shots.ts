@@ -4,7 +4,7 @@
  * (scripts/arcane3d-clips.mjs's clips), and with ?clip=1 a shot's spell is filmed (window.__seek,
  * scripts/cold3d-clips.mjs).
  */
-import { ARCH, ARCHETYPES, BOUT_PHASE, BOUT_SEAT, BS, BTN, EL, KIND, MAX_BODIES, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, T, breakLoose, endDrum, LESSON, LESSON_PHASE, TS, orderlyAt, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, OLD, PATIENT, PATIENTS, PT, quantize, LINES, lineId, linePlace, say, spokenIn, type LineKey, type World } from '@wizard-sim/sim';
+import { ARCH, ARCHETYPES, BOUT_PHASE, BOUT_SEAT, BS, BTN, EL, KIND, MAX_BODIES, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, T, breakLoose, endDrum, LESSON, LESSON_PHASE, LINE, lineAt, TS, orderlyAt, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, OLD, PATIENT, PATIENTS, PT, quantize, LINES, lineId, linePlace, say, spokenIn, type LineKey, type World } from '@wizard-sim/sim';
 import { demoInput, parseDemo } from './demo';
 import { optNum, optOn } from './dev-options';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
@@ -20,16 +20,26 @@ import type { View3D } from './view3d/view3d';
  * `repair`: X pressed at the battery's well (with &at=battery-repair), then `ticks` of nobody moving.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
-export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; bout?: 'raise' | 'open' | 'thrust' | 'kneel'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over'; court?: 'on' | 'dead'; say?: LineKey; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down' }
+export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; bout?: 'raise' | 'open' | 'thrust' | 'kneel'; line?: 'show' | 'beaten' | 'wait' | 'raise' | 'open' | 'thrown' | 'tap' | 'sit'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over'; court?: 'on' | 'dead'; say?: LineKey; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down' }
 interface ShotCast { spell: string; at: [number, number]; lag?: number }
 
 const SHOTS: Record<string, Shot> = {
-  // the sergeant's bout in the drum room (sim bout.ts), two wizards south of the ring (stageBout places them): her maul up,
+  // the sergeant playing the goblin at the practice room's line (sim line-bout.ts, stageLine): the old soldier barring her in
+  // the show and beaten in it, her saying why, then with two wizards: maul up, the opening, thrown back, a tap, and sat down
+  'line-show': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], line: 'show' },
+  'line-beaten': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], line: 'beaten' },
+  'line-wait': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], line: 'wait' },
+  'line-raise': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], line: 'raise' },
+  'line-open': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], line: 'open' },
+  'line-thrown': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], line: 'thrown' },
+  'line-tap': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], line: 'tap' },
+  'line-sit': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], line: 'sit' },
+  // the sergeant's bout in the guards' yard (sim bout.ts), two wizards south of the ring (stageBout places them): her maul up,
   // the opening after it, a thrust, and on one knee
-  'bout-raise': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], bout: 'raise' },
-  'bout-open': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], bout: 'open' },
-  'bout-thrust': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], bout: 'thrust' },
-  'bout-kneel': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], bout: 'kneel' },
+  'bout-raise': { room: 'opening', wiz: [[424, 243], [426, 243]], gob: [], bout: 'raise' },
+  'bout-open': { room: 'opening', wiz: [[424, 243], [426, 243]], gob: [], bout: 'open' },
+  'bout-thrust': { room: 'opening', wiz: [[424, 243], [426, 243]], gob: [], bout: 'thrust' },
+  'bout-kneel': { room: 'opening', wiz: [[424, 243], [426, 243]], gob: [], bout: 'kneel' },
   // the drum room's orderly (sim orderly.ts, stageOrderly): lit, a wizard healing beside her and one just got up; dark,
   // with the drum loose and the floor the straw can't reach marked
   'orderly-lit': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], orderly: 'lit' },
@@ -222,6 +232,25 @@ function stageBout(world: World, view: View3D, moment: NonNullable<Shot['bout']>
   }
 }
 
+/** The line's stills: played from the show, or from two wizards in front of the line hopping her swings, to the moment asked for. */
+function stageLine(world: World, view: View3D, moment: NonNullable<Shot['line']>): void {
+  const b = world.bodies, s = world.seats, bt = world.bout!, st = bt.state, [lx, ly] = lineAt(world), show = moment === 'show' || moment === 'beaten';
+  const want = { show: BOUT_PHASE.swing, beaten: BOUT_PHASE.tap, wait: BOUT_PHASE.back, raise: BOUT_PHASE.raise, open: BOUT_PHASE.open, thrown: BOUT_PHASE.thrown, tap: BOUT_PHASE.tap, sit: BOUT_PHASE.kneel }[moment];
+  const after = { show: 10, beaten: 30, wait: 130, raise: 70, open: 45, thrown: 14, tap: 30, sit: 60 }[moment];
+  [[0.2, show ? 4.2 : -0.9], [-1.7, show ? 5 : -0.4]].forEach(([dx, dy], i) => { b.x[i] = lx + dx; b.y[i] = ly + dy; b.face[i] = 0.75; s.weapon[i] = EL.sigil; s.weaponUses[i] = 30; });
+  for (let k = 0; k < 2400 && !(st[BS.phase] === want && st[BS.t] >= after && !!st[BS.show] === show); k++) {
+    const p = st[BS.phase], her = st[BS.her];
+    if (moment === 'sit' && p === BOUT_PHASE.recover) { st[BS.throws] = LINE.throws; bt.seat[0] |= BOUT_SEAT.done; bt.seat[1] |= BOUT_SEAT.done; }
+    const inputs = Array.from({ length: MAX_SEATS }, (_, i) => {
+      const hop = p === BOUT_PHASE.swing && moment !== 'tap' && !show && st[BS.t] === 15, heavy = i === 0 && p === BOUT_PHASE.open && (moment === 'thrown' || moment === 'sit');
+      const near = Math.hypot(b.x[her] - b.x[0], b.y[her] - b.y[0]) < 2.5, dx = b.x[her] - b.x[i], dy = b.y[her] - b.y[i], d = Math.hypot(dx, dy) || 1;
+      const go = heavy && !near ? { moveX: Math.round((dx / d) * 127), moveY: Math.round((dy / d) * 127) } : { moveX: k & 1 ? 1 : -1 };
+      return { ...NO_INPUT, ...go, buttons: hop ? BTN.weapon : heavy && near && st[BS.t] % 60 < 30 ? BTN.force : 0, aimX: Math.round(dx * 32), aimY: Math.round(dy * 32) };
+    });
+    view.beforeStep(world); step(world, inputs); view.afterStep(world);
+  }
+}
+
 /** The drill's drum broken loose, or stopped, for the soldiers' stills. */
 function stageYard(world: World, view: View3D, moment: NonNullable<Shot['yard']>): void {
   const run = (n: number) => { for (let k = 0; k < n; k++) { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); } };
@@ -321,6 +350,7 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
   for (const [x, y] of shot.gob) { const i = devSpawnEnemy(world, ARCH.swarmer, simX(x), simY(y)); if (i >= 0) world.bodies.face[i] = ((shot.face ?? 0.75) + 0.5) % 1; }
   view.beforeStep(world);
   if (shot.bout) stageBout(world, view, shot.bout);
+  if (shot.line) stageLine(world, view, shot.line);
   if (shot.orderly) stageOrderly(world, view, shot.orderly);
   if (shot.court) stageCourt(world, view, shot.court);
   if (shot.yard) stageYard(world, view, shot.yard);

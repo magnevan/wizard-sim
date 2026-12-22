@@ -13,6 +13,7 @@
  *   CLEAR  the drum is loose: she stands clear and can't be hit. When it is calm again the bout starts over.
  *
  * All of it lives in w.bout and her body, and runs inside step(). why: code/2026-12-22-sergeant-bout
+ * The practice room has the exercise meant to replace this one, on the same state: line-bout.ts.
  */
 import { ARCH } from './archetypes';
 import type { Blow } from './blows';
@@ -61,7 +62,9 @@ export const BOUT = {
   rock: 0.5, glance: 0.25,
 } as const;
 
-export const BOUT_PHASE = { wait: 0, walk: 1, raise: 2, swing: 3, open: 4, stalk: 5, thrust: 6, recover: 7, kneel: 8, rise: 9, lift: 10, clear: 11 } as const;
+export const BOUT_PHASE = { wait: 0, walk: 1, raise: 2, swing: 3, open: 4, stalk: 5, thrust: 6, recover: 7, kneel: 8, rise: 9, lift: 10, clear: 11,
+  /** line-bout.ts only: to her place, her foot on the line, sliding back from a Heavy. */
+  back: 12, tap: 13, thrown: 14 } as const;
 /** w.bout.state slots. */
 export const BS = {
   phase: 0,
@@ -77,8 +80,20 @@ export const BS = {
   lit: 6, finished: 7, spar: 8,
   /** Ticks left of a rock and of a glance. */
   rockT: 9, glanceT: 10,
+  /** 1: this is the line's exercise (line-bout.ts), and the slots from here on are its own. */
+  line: 11,
+  /** 1: she and the old soldier are showing it. */
+  show: 12,
+  /** Throws and taps so far (in the show: this round's). */
+  throws: 13, taps: 14,
+  /** Ticks since the first straw pair fell and since her first raise at a wizard (0: not yet). Only while somebody is at it. */
+  felled: 15, raised: 16,
+  /** Ticks left of the line that says why; 1: this raise is at somebody new to it. */
+  brief: 17, fresh: 18,
+  /** What the old soldier is doing (BRAM) and for how many ticks. */
+  bram: 19, bramT: 20,
 } as const;
-const BS_LEN = 11;
+const BS_LEN = 21;
 /** w.bout.seat bits. */
 export const BOUT_SEAT = {
   /** Seen in this seat. */
@@ -91,12 +106,14 @@ export const BOUT_SEAT = {
   hopOk: 8, heavyOk: 16,
   /** Has hopped while the blow she is in could be hopped (hopNow): it misses them. */
   dodged: 32,
+  /** line-bout.ts: her swing met them, so they don't bar her way again until she has tapped the line or been thrown. */
+  beaten: 64,
 } as const;
 
 export function newBout(): Bout {
   return {
     state: new Int32Array(BS_LEN), seat: new Uint8Array(MAX_SEATS), idleT: new Int32Array(MAX_SEATS), offT: new Int32Array(MAX_SEATS),
-    hopped: new Int32Array(MAX_SEATS), aim: new Float64Array(2),
+    hopped: new Int32Array(MAX_SEATS), aim: new Float64Array(2), at: new Float64Array(2),
   };
 }
 
@@ -148,9 +165,9 @@ export function hopNow(w: World): boolean {
   const st = w.bout!.state, p = st[BS.phase];
   return p === BOUT_PHASE.swing || (p === BOUT_PHASE.thrust && st[BS.dur] - st[BS.t] <= T(BOUT.swing));
 }
-const dodged = (w: World, i: number): boolean => hopSafe(w, i) || !!(w.bout!.seat[i] & BOUT_SEAT.dodged);
+export const dodged = (w: World, i: number): boolean => hopSafe(w, i) || !!(w.bout!.seat[i] & BOUT_SEAT.dodged);
 
-function go(w: World, phase: number, seconds = 0): void {
+export function go(w: World, phase: number, seconds = 0): void {
   const bt = w.bout!, st = bt.state;
   if (phase === BOUT_PHASE.raise || phase === BOUT_PHASE.thrust) for (let i = 0; i < MAX_SEATS; i++) bt.seat[i] &= ~BOUT_SEAT.dodged;
   st[BS.phase] = phase; st[BS.t] = 0; st[BS.dur] = T(seconds);
@@ -203,7 +220,7 @@ export function keepHer(w: World): void {
 }
 
 /** A swing or a thrust meets wizard i: a hop takes them past it, else they're put down for `down` s. True: it landed. */
-function meet(w: World, i: number, down: number): boolean {
+export function meet(w: World, i: number, down: number): boolean {
   const b = w.bodies, bt = w.bout!;
   if (dodged(w, i)) return false;
   bt.seat[i] &= ~BOUT_SEAT.hopOk;
@@ -287,14 +304,25 @@ function clocks(w: World): void {
   if (done && allDone && coming) st[BS.spar]++;
 }
 
-/** The bout each tick, before the drum's. */
-export function tickBout(w: World): void {
-  const bt = w.bout!, st = bt.state, b = w.bodies, her = st[BS.her], drum = w.drum!;
-  if (her < 0) return; // she has gone to the battery (battery-guard.ts)
+/** Each tick, whichever exercise: nothing hurts or moves her but the bout, and her rock and glance run out. */
+export function steady(w: World): void {
+  const st = w.bout!.state, b = w.bodies, her = st[BS.her];
   b.hp[her] = b.maxHp[her];
   b.vx[her] = b.vy[her] = b.kx[her] = b.ky[her] = 0;
   if (st[BS.rockT] > 0) st[BS.rockT]--;
   if (st[BS.glanceT] > 0) st[BS.glanceT]--;
+}
+
+/** Each tick: a hop under way while a press beats the blow she is in answers it. */
+export function markHops(w: World): void {
+  if (hopNow(w)) for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i] && w.seats.hopT[i] > 0) w.bout!.seat[i] |= BOUT_SEAT.dodged;
+}
+
+/** The bout each tick, before the drum's. */
+export function tickBout(w: World): void {
+  const bt = w.bout!, st = bt.state, b = w.bodies, her = st[BS.her], drum = w.drum!;
+  if (her < 0) return; // she has gone to the battery (battery-guard.ts)
+  steady(w);
   const loose = drum.state[DS.phase];
   if (loose !== DRUM_PHASE.calm) {
     if (st[BS.phase] !== BOUT_PHASE.clear) { go(w, BOUT_PHASE.clear); st[BS.target] = -1; }
@@ -310,7 +338,7 @@ export function tickBout(w: World): void {
   clocks(w);
   st[BS.t]++;
   const phase = st[BS.phase];
-  if (hopNow(w)) for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i] && w.seats.hopT[i] > 0) bt.seat[i] |= BOUT_SEAT.dodged;
+  markHops(w);
   const ending = phase === BOUT_PHASE.kneel || phase === BOUT_PHASE.rise || phase === BOUT_PHASE.lift;
   const out = st[BS.finished] >= T(BOUT.afterFirst) || st[BS.lit] >= T(BOUT.afterBlade);
   if (out && !ending) { go(w, BOUT_PHASE.lift, BOUT.lift); return; }
@@ -371,6 +399,13 @@ export function tickBout(w: World): void {
   }
 }
 
+/** The blow rang off her: grey ring, no harm. */
+export function glance(w: World, src: number): void {
+  const st = w.bout!.state, her = st[BS.her];
+  st[BS.glanceT] = T(BOUT.glance);
+  w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.boutRing, who: src, x: w.bodies.x[her], y: w.bodies.y[her] });
+}
+
 /** mode.ts struck: a blow at the sergeant. Only a Heavy with the plain blade into an opening counts; nothing hurts her. */
 export function boutStruck(w: World, src: number, t: number, o: Blow): 'skip' | undefined {
   const bt = w.bout!, st = bt.state;
@@ -383,8 +418,7 @@ export function boutStruck(w: World, src: number, t: number, o: Blow): 'skip' | 
     w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.boutRock, who: src, x, y });
   } else {
     if (opening) bt.seat[src] &= ~BOUT_SEAT.heavyOk;
-    st[BS.glanceT] = T(BOUT.glance);
-    w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.boutRing, who: src, x, y });
+    glance(w, src);
   }
   return 'skip';
 }

@@ -21,7 +21,7 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: 'infirmary', name: 'The opening: the infirmary', blurb: 'Outside the main gate on the battery road: the wounded under tents round a failing well (grey-box).', room: 'infirmary', kind: 'campaign', hidden: true },
   { id: 'court', name: 'The opening: the courtyard', blurb: 'The academy\'s central court and its great armillary: the hub every road leaves from.', room: 'court', kind: 'campaign', key: '8' },
   { id: 'practice', name: 'The practice ground', blurb: 'The sandbox in 3D: three practice dummies, a platform and a dais, the tuning panel (F2).', room: 'practice', kind: 'sandbox', key: '1' },
-  { id: 'drum', name: 'The practice drum', blurb: 'The opening\'s yard: straw on turning arms, the sergeant\'s bout, and a brass drum to crack once it breaks loose.', room: 'drum', kind: 'sandbox' },
+  { id: 'drum', name: 'The practice drum', blurb: 'The opening\'s yard: straw on turning arms, the sergeant playing the goblin at a chalk line, and a brass drum to crack once it breaks loose.', room: 'drum', kind: 'sandbox' },
   { id: 'flame', name: 'Guard the flame', blurb: 'The ward line in grey: burn two heaps off its line while goblins stamp at them, the second from behind your own glass.', room: 'flame', kind: 'sandbox' },
   { id: 'buildings', name: 'The buildings yard', blurb: 'A building made in the map editor, standing in the game: walk round it and up its porch steps.', room: 'buildings', kind: 'sandbox' },
   { id: 'district', name: 'The opening: the grey walk', blurb: 'The whole opening district as grey boxes, to walk the hour end to end: every stop at its place and height, joined by roads and flights.', room: 'district', kind: 'sandbox', hidden: true },

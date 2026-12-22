@@ -19,7 +19,8 @@ import { BATTERY_CHECKPOINTS, BWAVES, batteryReached, batteryStandoff, footStand
 import { raidLoot, raidRun } from './battery-glass';
 import { ARCH, ARCHETYPES, ATTACK } from './archetypes';
 import { courtLeaveTo } from './court';
-import { boutPresence, boutPress, boutStruck, layBout, newBout, tickBout } from './bout';
+import { boutPresence, boutPress, newBout } from './bout';
+import { layLine, lineStruck, tickLine } from './line-bout';
 import { hasRoad, lateRoad, newRoad, tickRoad } from './road';
 import { withTalk } from './talk';
 import { withTeach } from './teaching';
@@ -150,19 +151,20 @@ const YARD_MODE: Mode = {
 };
 
 /**
- * The practice drum (drum.ts) and the sergeant's bout (bout.ts): the opening's rules (Sigil's weapon casts only)
- * on the practice ground, played through the straw, the bout, wild and stopped, then over again.
+ * The practice drum (drum.ts) and the sergeant playing the goblin (line-bout.ts): the opening's rules (Sigil's weapon
+ * casts only) on the practice ground, played through the show, her walks for the line, wild and stopped, then over again.
+ * The opening has bout.ts's instead (withDrill). why: code/2026-12-22-line-bout
  */
 const DRUM_MODE: Mode = {
   id: 'drum',
   campaign: true,
   state: (w) => { w.drum = newDrum(); w.bout = newBout(); unlock(w, EL.sigil, ROUTE.sigil); },
-  setup: (w) => { layDrum(w); layBout(w); },
+  setup: (w) => { layDrum(w); layLine(w); },
   press: boutPress,
-  director: (w) => { boutPresence(w); tickBout(w); tickDrum(w); tickOrderly(w); },
+  director: (w) => { boutPresence(w); tickLine(w); tickDrum(w); tickOrderly(w); },
   late: (w) => lateOrderly(w),
   slack: drumSlack,
-  struck: (w, src, t, o) => boutStruck(w, src, t, o) ?? drumStruck(w, src, t, o),
+  struck: (w, src, t, o) => lineStruck(w, src, t, o) ?? drumStruck(w, src, t, o),
   pools: (w) => [w.drum!, w.bout!],
 };
 
@@ -382,7 +384,7 @@ function withAmbush(m: Mode): Mode {
   };
 }
 
-export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: DRUM_MODE, flame: FLAME_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withTalk(withTeach(withDrill(withAmbush(withRoad(withInfirmary(OPENING_MODE)))))) };
+export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: withTalk(DRUM_MODE), flame: FLAME_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withTalk(withTeach(withDrill(withAmbush(withRoad(withInfirmary(OPENING_MODE)))))) };
 
 const ROOM_MODE: Readonly<Record<Room, ModeId>> = {
   sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', drum: 'drum', flame: 'flame', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'opening',

@@ -39,8 +39,10 @@ export const FIELD_H = 4.9;
 const CREST_DROP = 0.45;
 const SEC = 1 / 60;
 const MAX_HITS = 16, MAX_SCARS = 24;
-/** The place's long glass (sim battery-glass.ts): culled in stretches this long (u), climbing over this much behind its running front (u), and its light. */
-const CHUNK = 6, FRONT = 2.6, GLASS_LIGHT = 0xffe0a0;
+/** The place's long glass (sim battery-glass.ts): culled in stretches this long (u), climbing over this much behind its running front (u), and its light: cooler than the sun, so it reads as the glass's. */
+const CHUNK = 6, FRONT = 2.6, GLASS_LIGHT = 0x8fdcff;
+/** Jammed, the glass is cracked this far back from its end (u). */
+const CRACKED = 9;
 /** u: ground lower than this is a gorge the glass spans. */
 const GORGE = -4;
 /** An ally's spell through the glass: the tent's radius and depth (u), and pixels of bend a unit of the normal's lean gives. */
@@ -415,7 +417,7 @@ float glintOf(vec3 n, vec3 view) {
   return pow(max(abs(dot(reflect(-view, n), L)), 0.0), 40.0);
 }
 void main() {
-  float hp = vWall.x, live = vWall.z, v = vUV.y, u = vUV.x;
+  float jam = step(vWall.x, -0.5), hp = vWall.x + 2.0 * jam, live = vWall.z, v = vUV.y, u = vUV.x;
   vec3 gold = vec3(1.0, 0.7, 0.16), white = vec3(1.0, 0.95, 0.82);
   float H = ${FIELD_H.toFixed(2)};
   float y = v * H;
@@ -502,6 +504,7 @@ void main() {
       float d = distance(vWorld, uScar[i].xyz) + vnoise(vec2(u, vWorld.y) * 3.0) * 0.35;
       crack = max(crack, 1.0 - smoothstep(R * 0.6, R, d));
     }
+    crack = max(crack, jam * smoothstep(0.15, 0.6, hurt)); // jammed, it is cracked all through toward its end
     float flick = 0.75 + 0.25 * sin(uTime * 23.0 + u * 3.0);
     float c = crack * lines2 * flick;
     col += mix(gold, white, 0.4) * c * 1.4; a += c * 0.6;
@@ -587,6 +590,11 @@ const SHARD_FRAG = /* glsl */ `
 varying vec3 vBary;
 varying float vAlpha;
 void main() {
+  if (vBary.x < -1.0) {   // a bolt (crackle): y runs -1..1 across it, a white core in a soft cold glow
+    float c = 1.0 - abs(vBary.y), glow = c * c * c, core = smoothstep(0.74, 0.9, c);
+    gl_FragColor = vec4((vec3(0.35, 0.8, 1.0) * glow * 0.8 + vec3(1.0) * core) * vAlpha, (glow * 0.3 + core * 0.7) * vAlpha);
+    return;
+  }
   float e = min(vBary.x, min(vBary.y, vBary.z));
   float rim = exp(-e / 0.08), ink = exp(-e / 0.2);
   vec3 col = vec3(0.5, 0.25, 0.02) * 0.4 + vec3(1.0, 0.7, 0.16) * rim * 2.2 + vec3(1.0, 0.95, 0.82) * rim * rim * 0.8;
@@ -811,7 +819,7 @@ export class ForceFields {
 
   hide(): void { this.group.visible = this.haze.visible = this.coatHaze.visible = false; }
 
-  reset(): void { this.foot.clear(); this.hits = []; this.ends = []; this.spent.reset(); this.prev.clear(); this.shots.clear(); this.hide(); for (const l of this.looks) l.reset?.(); }
+  reset(): void { this.foot.clear(); this.tops.clear(); this.levels.clear(); this.hits = []; this.ends = []; this.spent.reset(); this.prev.clear(); this.shots.clear(); this.hide(); for (const l of this.looks) l.reset?.(); }
 
   private readonly frustum = new THREE.Frustum();
   private readonly clip = new THREE.Matrix4();
@@ -851,6 +859,29 @@ export class ForceFields {
     return v;
   }
 
+  /**
+   * How far above its `foot` the place's glass is raised at x, to meet it where the ground steps up (the ward's side of
+   * the gorge is a wall's height higher): its top climbs to the higher stretch's over the last few units.
+   */
+  private readonly tops = new Map<number, number>();
+  private readonly levels = new Map<number, number>();
+  private liftAt(s: Seg, x: number, foot: number, heightAt: HeightAt): number {
+    if (s.owner >= 0) return 0;
+    const at = Math.floor(x * 2), f = x * 2 - at;
+    return Math.max(0, this.levelOf(s, at, heightAt) * (1 - f) + this.levelOf(s, at + 1, heightAt) * f - foot);
+  }
+  /** The level the glass's top keeps to at a half unit `key`: the ground there, or a slope down from higher ground near by. */
+  private levelOf(s: Seg, key: number, heightAt: HeightAt): number {
+    let v = this.tops.get(key);
+    if (v === undefined) {
+      const level = (k: number) => { let h = this.levels.get(k); if (h === undefined) { h = this.footAt(s, k / 2, heightAt); this.levels.set(k, h); } return h; };
+      v = level(key);
+      for (let d = -16; d <= 16; d++) v = Math.max(v, level(key + d) - Math.max(0, Math.abs(d) - 1) * 0.45);
+      this.tops.set(key, v);
+    }
+    return v;
+  }
+
   /** Draw at time t (s, the sim clock). */
   update(w: World, t: number, heightAt: HeightAt, lights: SpellLights | null, cam?: THREE.PerspectiveCamera): void {
     const segs = this.segments(w);
@@ -860,7 +891,7 @@ export class ForceFields {
       const part = this.inView(segs[i], cam, heightAt);
       if (part) seen.set(segs[i], part); else segs.splice(i, 1);
     }
-    const front = glassRunning(w) ? glassFront(w)! : undefined;   // where the battery's returning glass has got to
+    const front = glassFront(w), runs = glassRunning(w);   // where the battery's returning glass has got to; stopped, its end stays torn
     if (lights) this.frontLight(w, heightAt, lights);
     if (!segs.length && !this.ends.length) { this.hide(); return; }
     if (this.spent.length) this.runOff(segs, t);
@@ -875,24 +906,25 @@ export class ForceFields {
       const nAt = (f: number): [number, number] => (f <= 0 ? [ly.nAx, ly.nAy] : f >= 1 ? [ly.nBx, ly.nBy] : [nx, ny]);
       const [f0, f1] = seen.get(s) ?? [0, 1], L1 = L * (f1 - f0);
       const cols = Math.max(2, Math.ceil(L1 / 0.25)), rows = 20;   // fine enough that a spell's tent through it has a shape
-      const running = s.owner < 0 && front !== undefined;
+      const torn = s.owner < 0 && front !== undefined;
       if (live > 0 && rise > 0) {
         // Adjacent quads share vertices. A whole vertical column shares one ground sample.
         for (let i = 0; i <= cols; i++) {
           const f = f0 + (f1 - f0) * i / cols, x = s.ax + dx * f, y = s.ay + dy * f, g = this.footAt(s, x, heightAt), n = nAt(f);
           // the running glass climbs out of its seam behind the front, flaring as it does, in tongues that flicker
-          const behind = running ? x - front! : 99;
-          const up = behind < FRONT ? rise * Math.min(1, (behind / FRONT) * (0.75 + 0.5 * hash(Math.floor(x * 1.6), Math.floor(t * 14), 3)) + 0.12) : rise;
+          const behind = torn ? x - front! : 99, beat = runs ? Math.floor(t * 14) : Math.floor(t * 3 + hash(i, 0, 5));
+          const up = behind < FRONT ? rise * Math.min(1, (behind / FRONT) * (0.75 + 0.5 * hash(Math.floor(x * 1.6), beat, 3)) + 0.12) : rise;
           const flare = Math.max(intro, behind < FRONT * 2 ? 1 - behind / (FRONT * 2) : 0);
           const toEnd = Math.min(s.endA ? f * L : 99, s.endB ? (1 - f) * L : 99);
+          const high = FIELD_H + this.liftAt(s, x, g, heightAt), hp = torn && !runs ? Math.min(hpK, 0.12 + 0.88 * Math.max(0, behind) / CRACKED) - 2 : hpK; // (less 2: jammed, for the shader)
           for (let j = 0; j <= rows; j++) {
             const v = j / rows;
             if (i < cols && j < rows) {
               const a = P.length / 3, b = a + rows + 1;
               indices.push(a, b, b + 1, a, b + 1, a + 1);
             }
-            P.push(x, g + v * FIELD_H, y); N.push(n[0], flare, n[1]);
-            W.push(hpK, up, live, ly.gid);
+            P.push(x, g + v * high, y); N.push(n[0], flare, n[1]);
+            W.push(hp, up, live, ly.gid);
             UV.push(ly.u0 + f * L + seed * 10, v, toEnd, seed);
             C.push(s.coat[0], s.coat[1], s.coat[2], s.coat[3]);
             ST.push(strainOf(w, s.owner)); LF.push(s.leftA + (s.leftB - s.leftA) * f);
@@ -909,7 +941,9 @@ export class ForceFields {
             // mitred at a joint (the shared normal, stretched to keep the band's width), so neighbours meet edge to edge
             const n = nAt(f), m = wd * side / Math.max(0.5, n[0] * nx + n[1] * ny);
             const x = s.ax + dx * f + n[0] * m, y = s.ay + dy * f + n[1] * m;
-            SP.push(x, (s.owner < 0 ? Math.max(heightAt(x, y), this.footAt(s, x, heightAt)) : heightAt(x, y)) + 0.02, y); SW.push(seam, s.owner < 0 && front !== undefined ? seamLive * Math.min(1, Math.max(0, (x - front) / 3)) : seamLive, seamAge, 0); SUV.push(ly.u0 + f * L, side, ly.len, seed);
+            const g = heightAt(x, y), over = s.owner < 0 && g <= GORGE; // over a gorge there is no ground for the seam to burn into: it thins
+            const lit = seamLive * (over ? 0.3 : 1) * (s.owner < 0 && front !== undefined ? Math.min(1, Math.max(0, (x - front) / 3)) : 1);
+            SP.push(x, (s.owner < 0 ? Math.max(g, this.footAt(s, x, heightAt)) : g) + 0.02, y); SW.push(seam, lit, seamAge, 0); SUV.push(ly.u0 + f * L, side, ly.len, seed);
           }
         }
       }
@@ -967,7 +1001,7 @@ export class ForceFields {
         SB.push(1, 0, 0, 0, 1, 0, 0, 0, 1); SA.push(a, a, a);
       }
     }
-    if (front !== undefined) this.crackle(segs.find((s) => s.owner < 0), front, t, heightAt, SH, SB, SA);
+    if (front !== undefined) this.crackle(segs.find((s) => s.owner < 0), front, runs, t, heightAt, SH, SB, SA);
     // the hits drawn now: the newest on walls still standing (or ending)
     const shown = this.hits.filter((h) => groups.has(groupKey(h.owner, h.born)) && t - h.tick * SEC >= 0).sort((a, b) => b.last - a.last);
     let nh = 0;
@@ -998,7 +1032,7 @@ export class ForceFields {
     for (const l of this.looks) l.update?.(worn.get(l.id) ?? [], coatHits, t, heightAt, lights);
     this.group.visible = P.length + SP.length + SH.length > 0 || worn.size > 0;
     if (lights) for (const s of segs) {
-      if (s.owner < 0 && front !== undefined) continue;   // its light is the front's (frontLight)
+      if (s.owner < 0 && runs) continue;   // its light is the front's (frontLight)
       const [p0, p1] = seen.get(s) ?? [0, 1], mid = (p0 + p1) / 2, mx = s.ax + (s.bx - s.ax) * mid, my = s.ay + (s.by - s.ay) * mid;
       const age = t - s.born * SEC;   // a flash as it erupts
       lights.add(mx, heightAt(mx, my) + 0.4 + (age < 0.6 ? 0.8 : 0), my, 0xffd38a, 0.5 + 3 * Math.exp(-Math.max(0, age - 0.08) * 6), 2.5 + (age < 0.6 ? 2 : 0));
@@ -1007,9 +1041,9 @@ export class ForceFields {
 
   /**
    * The running glass's front: bolts crackling up its climbing edge and forking out ahead of it, struck anew many times a
-   * second, and slivers of light thrown off it.
+   * second, and slivers of light thrown off it. Jammed (not `runs`), it spits and sputters where it is held, straining to go on.
    */
-  private crackle(s: Seg | undefined, front: number, t: number, heightAt: HeightAt, P: number[], B: number[], A: number[]): void {
+  private crackle(s: Seg | undefined, front: number, runs: boolean, t: number, heightAt: HeightAt, P: number[], B: number[], A: number[]): void {
     if (!s) return;
     const top = FIELD_H - CREST_DROP, tri = (a: number, ...p: number[]) => { P.push(...p); B.push(0, 0, 0, 0, 0, 0, 0, 0, 0); A.push(a, a, a); };
     /** A jagged line through `pts` ([x, height, z]), `wide` u across, thinning to its end. */
@@ -1017,23 +1051,23 @@ export class ForceFields {
       for (let i = 1; i < pts.length; i++) {
         const [x0, y0, z0] = pts[i - 1], [x1, y1, z1] = pts[i], L = Math.hypot(x1 - x0, y1 - y0) || 1e-3;
         const w0 = wide * (1 - 0.7 * (i - 1) / pts.length), w1 = wide * (1 - 0.7 * i / pts.length), nx = -(y1 - y0) / L / 2, ny = (x1 - x0) / L / 2;
-        tri(a, x0 - nx * w0, y0 - ny * w0, z0, x0 + nx * w0, y0 + ny * w0, z0, x1 + nx * w1, y1 + ny * w1, z1);
-        tri(a, x0 - nx * w0, y0 - ny * w0, z0, x1 + nx * w1, y1 + ny * w1, z1, x1 - nx * w1, y1 - ny * w1, z1);
+        P.push(x0 - nx * w0, y0 - ny * w0, z0, x0 + nx * w0, y0 + ny * w0, z0, x1 + nx * w1, y1 + ny * w1, z1, x0 - nx * w0, y0 - ny * w0, z0, x1 + nx * w1, y1 + ny * w1, z1, x1 - nx * w1, y1 - ny * w1, z1);
+        for (const c of [-1, 1, 1, -1, 1, -1]) { B.push(-5, c, 0); A.push(a); }
       }
     };
     const foot = this.footAt(s, front, heightAt);
     for (let b = 0; b < 9; b++) {
       const beat = Math.floor(t * (11 + b * 1.7)), r = (c: number) => hash(beat, b, c), pts: [number, number, number][] = [];
-      if (r(0) < 0.2) continue;
+      if (r(0) < 0.2 || (!runs && hash(Math.floor(t * 2.2), b, 7) < 0.6)) continue;
       const up = b < 4, n = up ? 9 : 6, from = r(1) * 0.75, len = 1.6 + r(2) * 2.6, rise = (r(3) - 0.35) * 2.2;
       for (let i = 0; i <= n; i++) {
         const k = i / n, jag = i && i < n ? 1 : 0;
         if (up) pts.push([front + k * FRONT + (r(10 + i) - 0.6) * 0.8 * jag, foot + k * top + (r(30 + i) - 0.5) * 0.4 * jag, s.ay + 0.06]);
         else pts.push([front + from * FRONT - k * len, foot + Math.max(0.05, from * top + rise * k + (r(10 + i) - 0.5) * 0.9 * jag), s.ay + (r(30 + i) - 0.3) * 1.2 * k]);
       }
-      bolt(pts, up ? 0.17 : 0.12, 0.75 + 0.25 * r(4));
+      bolt(pts, up ? 0.95 : 0.7, 0.75 + 0.25 * r(4));
     }
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < (runs ? 40 : 14); i++) {
       const life = 0.22 + hash(i, 0, 21) * 0.4, turn = Math.floor(t / life + hash(i, 0, 22)), age = (t / life + hash(i, 0, 22)) % 1;
       const r = (c: number) => hash(turn, i, c), at = r(1), vx = -(2 + r(2) * 5), vy = 1 + r(4) * 2.4 - 4 * age, L = Math.hypot(vx, vy);
       const x = front + at * FRONT + vx * age * life * 1.6, y = foot + at * top + (1 + r(4) * 2.4) * age - 2 * age * age, z = s.ay + (r(3) - 0.4) * (0.3 + age * 2);
@@ -1047,10 +1081,11 @@ export class ForceFields {
    * it passes over a party standing where the wall itself is out of view (the battery's well is 23 u from it).
    */
   private frontLight(w: World, heightAt: HeightAt, lights: SpellLights): void {
-    if (!glassRunning(w)) return;
-    const x = glassFront(w)!, y = siteOf(w.def).wallY, h = heightAt(x + 1, y + 6), flick = 0.88 + 0.12 * Math.sin(w.clock[0] * 0.9) * Math.cos(w.clock[0] * 0.37);
-    lights.add(x + 0.6, h + 1.6, y + 0.8, GLASS_LIGHT, 90 * flick, 12);
-    lights.add(x + 1.5, h + 10, y + 19, GLASS_LIGHT, 1500 * flick, 32);
+    const x = glassFront(w);
+    if (x === undefined) return;
+    const y = siteOf(w.def).wallY, h = heightAt(x + 1, y + 6), flick = 0.88 + 0.12 * Math.sin(w.clock[0] * 0.9) * Math.cos(w.clock[0] * 0.37);
+    lights.add(x + 0.6, h + 1.6, y + 0.8, GLASS_LIGHT, (glassRunning(w) ? 90 : 35) * flick, 12);
+    if (glassRunning(w)) lights.add(x + 1.5, h + 7, y + 19, GLASS_LIGHT, 900 * flick, 22);
   }
 
   /** A broken segment's shards at `age` s: thrown off the face, tumbling, dissolving before they land. */

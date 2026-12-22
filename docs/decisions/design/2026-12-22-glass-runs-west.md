@@ -5,10 +5,10 @@ topic: The opening and the battery
 ---
 # The battery ends with its glass running back west, until it jams
 
-**Decision.** Pressing X at the well brings the shield back, and the shield shows the way on. The lotuses light, then the glass springs up at the battery's east end and races west, pane by pane, past the last pylon and over the gorge. It stops out of sight with a crunch: goblins have jammed the ward line with tree trunks. That is why you go west.
+**Decision.** Pressing X at the well brings the shield back, and the shield shows the way on. The lotuses light, then the glass springs up at the battery's east end and races west, pane by pane, past the last pylon and over the gorge. It stops out of sight with a crunch: goblins have jammed the ward line with tree trunks, and there the glass stands cracked and sputtering. That is why you go west.
 
 - From the well you see its light cross the paving first. It runs slowly enough that a party walking up between the lotuses sees the wall itself go by.
-- Three raiders (four for three or four wizards) were at the stores by the west gate. They see the way closing and bolt along the glass and over the bridge, the way you are about to go. They hurt nobody unless hit.
+- Three raiders (four for three or four wizards) were at the stores by the west gate. They see the way closing and bolt along the glass and over the bridge, the way you are about to go. They hurt nobody unless hit, or followed all the way to where they stop.
 - The glass is a real wall again: it stops goblins and their arrows, and lets your side through.
 - After the brute the field is empty for about ten seconds. The lotuses gutter and the well coughs three times, worse each time, before it starts to fail. Until now it failed in the middle of a fight and read as one more thing going wrong.
 - The quiet after the fight, when nobody stays down, ends as the glass starts. It used to last for the rest of the map.

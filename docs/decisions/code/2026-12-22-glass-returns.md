@@ -7,7 +7,7 @@ topic: Sim and determinism
 
 **Context.** The battery's shield comes back from one end over about 15 s and stands 145 u long, out over a gorge ([design](../design/2026-12-22-glass-runs-west.md)). It must block enemies and shots at every tick of that, rolled back, and be cheap to draw.
 
-**Decision.** `sim/src/battery-glass.ts` keeps one TERRAIN-owned barrier segment in the wall pool, whose west end is a pure function of `battery.wellT[2]`, the ticks since X. The only new state is one byte a body, `battery.raid`: none, at a loot spot, or running to a waypoint. The view draws only the stretches of a place's wall the camera can see (6 u each), and levels its foot between the banks where it crosses a gorge.
+**Decision.** `sim/src/battery-glass.ts` keeps one TERRAIN-owned barrier segment in the wall pool, whose west end is a pure function of `battery.wellT[2]`, the ticks since X. The only new state is one byte a body, `battery.raid`: none, at a loot spot, or running to a waypoint. The view draws only the stretches of a place's wall the camera can see (6 u each), and levels its foot between the banks where it crosses a gorge. Where the ground steps up, its top climbs to meet the higher stretch, so it reads as one wall.
 
 - A raider is an ordinary goblin with a hold spot or a run spot (`EnemyRules.holdAt`, `restAt`). `inFight` leaves it out, so it neither holds up a step nor goes with a restart. Damage clears its byte, and it is then one more goblin.
 - The raiders walk in from the trees while the party fights on foot. The 3D game has no fade to black at the repair to place them behind.

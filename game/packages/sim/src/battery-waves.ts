@@ -396,7 +396,7 @@ export const BATTERY_CHECKPOINTS: readonly Checkpoint[] = [
 /** The last checkpoint the battery has passed. */
 export function batteryReached(w: World): string {
   const s = w.enc.state[1];
-  return s >= BSTEP.after ? 'repair' : s >= BSTEP.free ? 'well-failing' : 'start';
+  return s >= BSTEP.after ? 'repair' : s >= BSTEP.breath ? 'well-failing' : 'start';
 }
 
 export function tickBatteryWaves(w: World): void {

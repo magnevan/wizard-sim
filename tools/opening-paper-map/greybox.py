@@ -342,7 +342,7 @@ objects = [
     dict(flight_e('r-battery-2', 'the road up from the shore: the lower ramp', 348, -52, -48), style='ramp', gradient=RAMP),
     {'kind': 'marker', 'id': 'ambush-b', 'at': [cx(373), cy(-94)], 'name': "walk B's ambush (planned, not built): a few enemies on the lawn run up to the battery (pin p17)"},
     # where the battery's returning glass jams (game sim battery-glass.ts): the ward line's east end, over the gorge, on felled trunks
-    {'kind': 'marker', 'id': 'glass-jam', 'at': [cx(191.4), cy(-220)], 'name': "where the battery's glass stops: the goblins' trunks lie across its line"},
+    {'kind': 'marker', 'id': 'glass-jam', 'at': [cx(190.3), cy(-220)], 'name': "where the battery's glass stops: the goblins' trunks lie across its line"},
     {'kind': 'vignette', 'id': 'jam-trunk-0', 'piece': 'dress.mossy-log', 'at': [cx(191.2), cy(-221.4)], 'front': 'E', 'turn': 14, 'name': "a felled trunk across the shield's line"},
     {'kind': 'vignette', 'id': 'jam-trunk-1', 'piece': 'dress.mossy-log', 'at': [cx(189.4), cy(-218.6)], 'front': 'E', 'turn': -32, 'name': "a second trunk, shoved in beside it"},
     flight_n('f-gorge', 'down into the gorge to the wheel house', 204, 212, -128),

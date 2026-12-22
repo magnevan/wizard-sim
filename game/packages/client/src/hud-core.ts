@@ -192,10 +192,10 @@ export class HudCore {
     let friendDown = false;
     for (let s = 0; s < MAX_SEATS; s++) if (s !== this.seat && b.downed[s]) friendDown = true;
     const down = b.downed[this.seat] ? (wizardsUp(w) ? DOWNED : ALL_DOWN) : friendDown && !driving ? FRIEND_DOWN : undefined;
-    const p = down ?? healing ?? lessonPrompt(step, driving, lotus);
-    // after the repair, only a while after the glass has jammed
-    const since = lotus && step === BSTEP.repair ? w.battery!.wellT[2] - glassJamAt(w.def) : 0, repaired = since < 0 || since > T(8);
-    this.drawPrompt(w.enc.state[0] !== 0 && !repaired ? p : undefined, t);
+    // the lesson's own words end with the repair: after it, only a while after the glass has jammed
+    const since = lotus && step === BSTEP.repair ? w.battery!.wellT[2] - glassJamAt(w.def) : 0, over = since < 0 || since > T(8);
+    const p = down ?? (over ? undefined : healing ?? lessonPrompt(step, driving, lotus));
+    this.drawPrompt(w.enc.state[0] !== 0 ? p : undefined, t);
   }
 
   /**

@@ -39,8 +39,8 @@ export const RAID = {
   haste: 2.1,
   /** u: how near the glass's front comes before they all bolt; or a wizard, once it runs. */
   startle: 13, shy: 7,
-  /** u: how far from every wizard one that has got away vanishes. */
-  gone: 32,
+  /** u: how far from every wizard one that has got away vanishes; how near one that has followed it all the way is when it turns and fights. */
+  gone: 32, cornered: 12,
   hpMult: 0.65,
 } as const;
 
@@ -75,7 +75,7 @@ export function glassFront(w: World): number | undefined {
   return t > T(GLASS.from) && jamOf(w.def) ? siteOf(w.def).gate[1] - runAt(w.def, t) : undefined;
 }
 /** Is the glass still running west? */
-export const glassRunning = (w: World): boolean => { const x = glassFront(w); return x !== undefined && x > jamOf(w.def)![0]; };
+export const glassRunning = (w: World): boolean => { const x = glassFront(w); return x !== undefined && x > jamOf(w.def)![0] + 1e-6; };
 /** Has it started, or would it have by now (in a battery with none)? The battery's fight is behind the party then. */
 export const glassBack = (w: World): boolean => !!w.battery && w.battery.wellT[2] > T(GLASS.from);
 
@@ -124,7 +124,7 @@ export function sendRaiders(w: World, there = false): void {
 function wayOut(def: RoomDef, k: number): [number, number] | undefined {
   const gate = siteOf(def).west, jam = jamOf(def);
   if (!gate || !jam) return undefined;
-  return ([[gate[0] + 3, gate[1]], [jam[0] + 20, gate[1]], [jam[0] - 2, gate[1] - 1], [jam[0] - 5, jam[1] + 3], [jam[0] - 6, jam[1] - 30]] as [number, number][])[k];
+  return ([[gate[0] + 3, gate[1]], [jam[0] + 20, gate[1]], [jam[0] - 2, gate[1] - 1], [jam[0] - 5, jam[1] + 3], [jam[0] - 6, jam[1] - 36]] as [number, number][])[k];
 }
 
 /** Which place (0 to 3) raider i holds: by its slot, so they don't run in one file. */
@@ -159,7 +159,7 @@ export function tickRaiders(w: World): void {
   let bolt = false;
   for (let i = MAX_SEATS; i < raid.length; i++) {
     if (!raid[i]) continue;
-    if (b.kind[i] !== KIND.enemy || b.hp[i] < b.maxHp[i]) { raid[i] = NONE; continue; } // hit: it turns and fights
+    if (b.kind[i] !== KIND.enemy || b.hp[i] < b.maxHp[i]) { raid[i] = NONE; b.speedMult[i] = 1; continue; } // hit: it turns and fights
     if (raid[i] < RUN) {
       if (front !== undefined && (front - b.x[i] < RAID.startle || nearestWizard(w, b.x[i], b.y[i]) < RAID.shy)) bolt = true;
       continue;
@@ -167,7 +167,10 @@ export function tickRaiders(w: World): void {
     const [x, y] = raidRun(w, i)!, there = len(x - b.x[i], y - b.y[i]) < 1.2;
     if (!there) continue;
     if (wayOut(w.def, raid[i] - RUN + 1)) raid[i]++;
-    else if (nearestWizard(w, b.x[i], b.y[i]) > RAID.gone) { b.kind[i] = KIND.none; raid[i] = NONE; }
+    else {
+      const near = nearestWizard(w, b.x[i], b.y[i]);
+      if (near > RAID.gone) { b.kind[i] = KIND.none; raid[i] = NONE; } else if (near < RAID.cornered) { raid[i] = NONE; b.speedMult[i] = 1; }
+    }
   }
   if (bolt) for (let i = MAX_SEATS; i < raid.length; i++) if (raid[i] && raid[i] < RUN) { raid[i] = RUN; b.speedMult[i] = RAID.haste; }
 }

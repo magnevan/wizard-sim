@@ -100,6 +100,13 @@ describe('the raiders at the stores', () => {
     expect(b.hp.slice(0, n)).toEqual(hp);
   });
 
+  it('one followed all the way turns on you, rather than standing about', () => {
+    const w = pressed(), b = w.bodies, { jam } = siteOf(w.def);
+    b.x[0] = jam![0] - 6; b.y[0] = jam![1] - 30;
+    to(w, T(60), () => { b.hp[0] = b.maxHp[0]; });
+    expect(raiders(w)).toEqual([]);
+  });
+
   it('one that is hit turns and fights', () => {
     const w = pressed(), b = w.bodies, [i] = raiders(w);
     to(w, 5);

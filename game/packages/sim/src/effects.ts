@@ -104,7 +104,7 @@ export interface FireExtra {
 /** The share of a charged cast's runes spent (and of its strength) at `charge` 0..1 held: CHARGE.minShare at a tap, all of them at full. */
 export const chargeShare = (charge: number): number => CHARGE.minShare + (1 - CHARGE.minShare) * Math.max(0, Math.min(1, charge));
 
-/** A spray element's one-shot multiplier (Fire, Cold, Ice, Steam): its table damage is a per-second rate, so a single hit needs it; 1 for the rest. */
+/** A one-shot cast's multiplier: flat for Arcane and Ice; for Fire, Cold and Steam it also turns the spray's square-root curve into COMBAT.formScaling a rune; 1 for the rest. */
 export function oneShotBlast(spec: SpellSpec): number {
   const n = spec.formN;
   // Arcane and Ice grow by COMBAT.formScaling in the hit itself (elements.ts formCurve), so they take a flat bonus here

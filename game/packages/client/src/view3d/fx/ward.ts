@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ARMS, EL, MAX_SEATS, N_EL, WARD, opened, type World } from '@wizard-sim/sim';
+import { ARMS, DISPELLED, EL, EV, MAX_SEATS, N_EL, WARD, opened, type World } from '@wizard-sim/sim';
 import { bodyHeight } from '../hud-marks';
 import { glassCoats, holdOf } from './force-field';
 import type { StandinFrame } from './standins';
@@ -94,7 +94,9 @@ export class WardFx {
         dz = -b.ky[i];
       }
     }
-    if (prev?.kind && (!kind || raise)) {
+    // a ward broken by a dispel goes in the dispel's own panes, when its spark arrives (dispel.ts)
+    const dispelled = !faint && !kind && w.events.some((e) => e.ev === EV.dispel && e.who === i && e.amount === DISPELLED.wardBroken);
+    if (prev?.kind && (!kind || raise) && !dispelled) {
       this.ends.push({ tick, x: b.x[i], z: b.y[i], height: bodyHeight(w, i), dye: prev.dye, faint, peel: !faint && !kind && opened(w, i), dx, dz, simultaneous });
     }
     history.push({

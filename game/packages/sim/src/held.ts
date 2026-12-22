@@ -11,7 +11,7 @@ import { DISPEL, DISRUPT, OPENING, SIPHON, STRUCT, T } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
 import { len } from './geom';
 import { drainShield, wardCoat } from './walls';
-import { DEVICE, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, WARD, loseWeapon, runeMax, type World } from './world';
+import { DEVICE, DISPELLED, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, WARD, loseWeapon, runeMax, type World } from './world';
 import { WALL } from './compile';
 
 /** What a caster can hold that Arcane can disrupt (matter is not here). */
@@ -88,14 +88,28 @@ export const dropWard = (w: World, t: number): void => { w.seats.ward[t] = WARD.
 /**
  * Dispel: Arcane cast on seat t with `runes` of Arcane strips the magic it holds by amount, DISPEL.perRune points of D a
  * rune, through the same registry a hit's disruption uses (buffs and hostile effects alike); a ward or stone armour goes
- * outright once D reaches a ward's cushion (STRUCT.wardHp). No damage, and it dries and extinguishes nothing.
+ * outright once D reaches a ward's cushion (STRUCT.wardHp). No damage, and it dries and extinguishes nothing. `src` cast it.
  * why: code/2026-12-21-arcane-casts
  */
-export function dispel(w: World, t: number, runes: number): void {
+export function dispel(w: World, t: number, runes: number, src = t): void {
   if (t < 0 || t >= MAX_SEATS || runes <= 0) return;
+  const s = w.seats, b = w.bodies, ward = s.ward[t], held = ward > 0 || strippable(w, t), el = heldLead(w, t);
   const d = DISPEL.perRune * runes * (opened(w, t) ? OPENING.disrupt : 1);
   if (w.seats.ward[t] && d >= STRUCT.wardHp) dropWard(w, t);
   disruptSeat(w, t, DISPEL.perRune * runes);
+  const found = ward === WARD.ward && !s.ward[t] ? DISPELLED.wardBroken : held ? DISPELLED.stripped : DISPELLED.nothing;
+  w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.dispel, who: t, src, x: b.x[t], y: b.y[t], x2: b.x[src], y2: b.y[src], amount: found, el });
+}
+
+/** The element leading the magic seat t wears: its ward's, else its aura's, its weapon's or its imbue's; 0 for none. */
+function heldLead(w: World, t: number): number {
+  const s = w.seats;
+  const lead = (of: ArrayLike<number>, at: number, n: number): number => { let best = 0, most = 0; for (let k = 0; k < n; k++) if (of[at + k] > most) { most = of[at + k]; best = k + 1; } return best; };
+  if (s.ward[t] === WARD.stone) return EL.earth;
+  if (s.ward[t]) return lead(s.wardEls, t * N_EL, N_EL) || EL.shield;
+  if (s.aura[t] > 0) return lead(s.auraEls, t * N_EL, N_EL) || EL.sigil;
+  if (s.weapon[t] && s.weaponUses[t] > 0) return s.weapon[t];
+  return w.bodies.blessT[t] > 0 ? EL.life : 0;
 }
 
 /**

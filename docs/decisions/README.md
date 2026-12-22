@@ -34,6 +34,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Spell grammar and elements
 
+- 2026-12-22 · [Dispelling an ally, a boiling puddle and a full charge get their looks](design/2026-12-22-dispel-boil-full-looks.md)
 - 2026-12-22 · [Earth's knockdown is a chance that falls with body size, with a minimum](design/2026-12-22-knockdown-is-a-chance.md)
 - 2026-12-22 · [Steam looks thick enough to hide you](design/2026-12-22-steam-thick-enough.md)
 - 2026-12-21 · [A plain Shield ward on yourself softens goblin blows and arrows too, by a quarter](design/2026-12-21-general-ward-softens-blows.md)
@@ -166,6 +167,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-22 · [A dispel, a boiling puddle and a full charge are told to the view by the sim](code/2026-12-22-dispel-boil-full.md)
 - 2026-12-22 · [What a court fight shows is compiled before it, and a bench checks it](code/2026-12-22-fight-programs.md)
 - 2026-12-22 · [Baking and drawing a floor share one shader, floors that differ only in settings share it too, and all compile behind the loading screen](code/2026-12-22-ground-programs.md)
 - 2026-12-22 · [A knockdown is drawn as a throw and a get-up that finishes after control returns](code/2026-12-22-knockdown-get-up.md)

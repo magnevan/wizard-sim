@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { rules, type Element } from '@wizard-sim/rules';
 import {
-  BTN, CHARGE, DAMAGE, DISPEL, EL, KEYED_EL, KIND, N_EL, NO_INPUT, OPENING, PHASE, RHYTHM, RUNES, SHAPES, STATUS, SURF, T, WARD, ZONE, compile, createWorld, elementId, fullMask, quantize, regenRate, step, streamLane, streamLaneOf,
+  BTN, CHARGE, DAMAGE, DISPEL, DISPELLED, EL, EV, KEYED_EL, KIND, N_EL, NO_INPUT, OPENING, PHASE, RHYTHM, RUNES, SHAPES, STATUS, SURF, T, WARD, ZONE, compile, createWorld, elementId, fullMask, quantize, regenRate, step, streamLane, streamLaneOf,
   type PlayerInput, type World,
 } from '../src';
 import { cellAt } from '../src/surfaces';
@@ -154,6 +154,39 @@ describe('runes and the queue', () => {
     expect(w.seats.chargeT[0]).toBeGreaterThan(5);
     d.tick({ buttons: 0 }, 1);
     expect(w.seats.chargeT[0]).toBe(0);
+  });
+
+  it('says once when a charge fills: a held nova (EV.chargeFull), and the Rock with its runes', () => {
+    const fills = (els: Element[], btn: number, short: number) => {
+      const { w, d } = range();
+      d.queue(...els);
+      const seen: { el?: number; amount?: number }[] = [];
+      for (let k = 0; k < T(CHARGE.fullSec * Math.sqrt(els.length)) + short; k++) {
+        d.tick({ buttons: btn });
+        for (const e of w.events) if (e.kind === 'note' && e.ev === EV.chargeFull) seen.push({ el: e.el, amount: e.amount });
+      }
+      return seen;
+    };
+    expect(fills(['arcane', 'arcane'], BTN.weapon, 30)).toEqual([{ el: EL.arcane, amount: 0 }]);
+    expect(fills(['arcane', 'arcane'], BTN.weapon, -4)).toEqual([]);
+    expect(fills(['earth', 'earth'], BTN.force, 30)).toEqual([{ el: EL.earth, amount: 2 }]);
+  });
+
+  it('a Dispel tells the view who threw it, on whom, and whether a ward broke (EV.dispel)', () => {
+    const run = (ward: number) => {
+      const { w, d } = range(3, 2);
+      w.bodies.x[1] = 1.5; w.bodies.y[1] = 0;
+      if (ward) { w.seats.ward[1] = WARD.ward; w.seats.wardBy[1] = 1; w.seats.wardHp[1] = ward; }
+      d.aimAt(1.5, 0).queue('arcane', 'arcane');
+      const seen: (number | undefined)[][] = [];
+      for (let k = 0; k < 20; k++) {
+        d.tick({ buttons: k ? 0 : BTN.self });
+        for (const e of w.events) if (e.kind === 'note' && e.ev === EV.dispel) seen.push([e.who, e.src, e.amount]);
+      }
+      return seen;
+    };
+    expect(run(60)).toEqual([[1, 0, DISPELLED.wardBroken]]);
+    expect(run(0)).toEqual([[1, 0, DISPELLED.nothing]]);
   });
 
   it('Dispel (Arcane on yourself) strips an aura and Haste by amount, hurts nothing and does not change your regen', () => {

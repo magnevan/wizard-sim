@@ -59,6 +59,12 @@ export class QuadBatch {
     return [p[0] + R.x * u + U.x * v, p[1] + R.y * u + U.y * v, p[2] + R.z * u + U.z * v];
   }
 
+  /** p brought toward the camera (its place on screen kept) until a quad `h` tall there stands clear of the floor at `ground`. */
+  clear(p: V3, h: number, ground: number): V3 {
+    const R = this.right, U = this.up, by = R.z * U.x - R.x * U.z, d = (ground + h * U.y + 0.05 - p[1]) / by;
+    return by < 0.1 || d <= 0 ? p : [p[0] + (R.y * U.z - R.z * U.y) * d, p[1] + by * d, p[2] + (R.x * U.y - R.y * U.x) * d];
+  }
+
   /** The angle on screen (as `rot`) of the way from a to b, where 0 points right. */
   heading(a: V3, b: V3): number {
     const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], R = this.right, U = this.up;

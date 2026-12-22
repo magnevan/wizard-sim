@@ -117,7 +117,7 @@ Particle emitParticle(float k, float back) {
     o.alive = true;
     o.pos = uC + vec3(cos(th) * rr, 0.03 + big * 0.25 * q, sin(th) * rr);
     float pop = max(0.0, t - T) / 0.05;
-    o.size = big * (pop > 0.0 ? 1.0 + 0.5 * pop : sqrt(q)); o.col = vec4(pop > 0.0 ? 1.0 : 0.0, 0.0, 0.0, 1.0 - pop);
+    o.size = big * (pop > 0.0 ? 1.0 + 0.5 * pop : sqrt(q)); o.col = vec4(pop > 0.0 ? 1.0 : 0.0, 0.0, 0.0, (1.0 - pop) * (1.0 - smoothstep(0.3, 0.4, a)));   // (gone as the steam covers them)
     return o;
   }
   // a bead thrown off the crown, falling

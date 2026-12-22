@@ -101,7 +101,7 @@ void main() {
   float rim = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.6);
   vec3 mag = vec3(0.95, 0.04, 0.62);
   float a = clamp(0.1 + 0.6 * rim + 0.75 * crack + 0.16 * glow, 0.0, 1.0) * uFade;
-  vec3 c = mix(mag, vec3(1.5, 1.05, 1.4), clamp(crack + smoothstep(0.55, 0.95, rim), 0.0, 1.0));
+  vec3 c = mix(mag, vec3(1.5, 1.05, 1.4), clamp(crack + smoothstep(0.8, 1.05, rim), 0.0, 1.0));
   gl_FragColor = vec4(c * a, a * 0.85);
 }`;
 
@@ -190,7 +190,7 @@ export class DispelThrow {
       const out = 0.85 + (sp / 3.2) * (1 - Math.exp(-3.2 * b)), v = Math.sin(th) * out + 0.9 * b - 2.4 * b * b;
       const tumble = Math.cos(b * (3 + 3 * r(3)) * (r(4) > 0.5 ? 1 : -1) + (r(5) - 0.5) * 0.8), size = 0.6 + 0.2 * r(6);
       // the whole pane keeps its depth in front of the wizard, so none is cut by their body
-      const at = this.quads.off([mid[0], mid[1], mid[2]], Math.cos(th) * out * 1.1, v);
+      const at = this.quads.clear(this.quads.off([mid[0], mid[1], mid[2]], Math.cos(th) * out * 1.1, v), size, mid[1] - DISPEL_SHELL.y);
       this.quads.sprite({ at, w: size * 0.72 * tumble, h: size, color, a: Math.min(1, b / 0.03) * (1 - clamp01((q - 0.55) / 0.45)), kind: PANE_K, rot: th - Math.PI / 2 + (r(7) - 0.5) * 1.2 * b, seed: i + r(8) * 0.9 });
     }
   }

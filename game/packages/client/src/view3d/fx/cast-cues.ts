@@ -40,8 +40,8 @@ void shade(vec2 p, float k, float seed, out float cover, out float light) {
     light = exp(-r * r * 30.0);
   } else {
     // a flash bulb: a white heart in the spell's colour, a crisp ring leaving it (seed: how far out, 0..1)
-    float ring = exp(-pow((r - 0.2 - 0.7 * seed) / 0.045, 2.0)) * (1.0 - seed);
-    float heart = exp(-r * r * 26.0), body = exp(-r * r * 6.5) * (1.0 - smoothstep(0.8, 1.0, r));
+    float ring = 1.4 * exp(-pow((r - 0.2 - 0.7 * seed) / 0.045, 2.0)) * (1.0 - seed);
+    float fade = (1.0 - seed) * (1.0 - seed), heart = exp(-r * r * 26.0) * fade, body = exp(-r * r * 6.5) * (1.0 - smoothstep(0.8, 1.0, r)) * mix(fade, 1.0, 0.3);
     cover = min(1.0, body + ring);
     light = heart * 2.2 + ring * 0.4 + body * 0.08;
   }
@@ -91,7 +91,7 @@ export class CastCues {
       const hands: V3 = [bx + (ax / L) * d, g + (r ? Math.max(1.1, r + 0.2) : 1.1), by + (ay / L) * d];
       const at = new THREE.Vector3(...((r ? null : castAt?.(c.who)) ?? hands));
       // on the near side, or the rock (or the caster's own back) hides it
-      at.addScaledVector(new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 2), r ? r * 1.15 : 1.1);
+      at.add(new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld).sub(at).setLength(r ? r * 1.15 : 1.1));
       this.flash(c.full.el, age, [at.x, at.y, at.z], r ? 1.0 + r : 1.5, lights);
     }
     this.quads.end();
@@ -99,10 +99,10 @@ export class CastCues {
 
   /** The charge is full: one quick pop of light at `at`, white in the spell's colour, a ring leaving it. */
   private flash(el: number, age: number, at: V3, size: number, lights: SpellLights | null): void {
-    const q = age / FLASH, a = (1 - q) ** 1.4 * Math.min(1, age / 0.012 + 0.4), color = el === EL.earth ? EMBER : el === EL.arcane ? MAGENTA : palOf(el).mid;
+    const q = age / FLASH, a = (1 - q) ** 2 * Math.min(1, age / 0.012 + 0.4), color = el === EL.earth ? EMBER : el === EL.arcane ? MAGENTA : palOf(el).mid;
     this.quads.sprite({ at, w: size * (0.8 + 0.45 * q), color, a, kind: POP, seed: q });
     this.quads.sprite({ at, w: size * 1.35 * (1 - 0.4 * q), color, a, kind: STAR });
-    lights?.add(at[0], at[1], at[2], new THREE.Color(...color), 4 * a, 5);
+    lights?.add(at[0], at[1], at[2], new THREE.Color(...color), 2.2 * a * a, 5);
   }
 
   private back(c: Cue, age: number, bx: number, by: number, lights: SpellLights | null): void {

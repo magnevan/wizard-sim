@@ -36,7 +36,7 @@ import { smokeMesh, type SmokeSpec } from './kit-smoke';
 import { kerbRows, KERB_ROUND, KERB_W, type KerbSeg } from './kit-road';
 import { LAWN_VARY, STONE_MATS, STONE_PAINT, STONE_U, WORN, stoneDecl, stoneFrag, stoneKey } from './kit-stones';
 import { STONE_STYLES } from './stone-styles';
-import { ironLantern, sharedLightGeometry, wellCrystal } from './kit-lights';
+import { ironLantern, sharedLightGeometry, wellCrystal, roadLamp } from './kit-lights';
 import { buildGround, cliffScree, type Scree, cloudify, groundFields, footGrass, GROUND_U, GROUND_VER, marginGrass, setBasinJoints, setGroundArt, setLawnMean, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
 import { advanceWeather, WIND_TIME } from './weather';
 import { BAKED_ONLY, CACHE_GLSL, CACHE_U, splitBaked } from './ground-cache';
@@ -1570,7 +1570,7 @@ function dressPiece(it: Inst, kind: string): THREE.Group {
     for (const slot of stack) {
       const part = String(parts[slot] ?? ''), y0 = topOf(g) - sink, before = g.children.length;
       sink = 0;
-      if (slot === 'lantern' && kind === 'lamp') { ironLantern(g, y0); continue; }   // a street lamp's lantern: iron, lit (kit-lights.ts)
+      if (slot === 'lantern' && kind === 'lamp') { ironLantern(g, y0, roadLamp(it.src)); continue; }   // a street lamp's lantern: iron, lit (kit-lights.ts)
       if (!art(g, part, 0, y0)) {
         if (PLANT_PARTS[part]) { growInto(g, PLANT_PARTS[part], seedOf(it), y0); continue; }   // a plant grown in code (foliage)
         // a stand-in in the slot's proportions (share of the width, share of the height, shape) until the part is made

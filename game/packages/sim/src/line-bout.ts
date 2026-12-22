@@ -56,15 +56,17 @@ export const LINE = {
   sit: 2.4, rise: 0.7,
 } as const;
 
-/** The old soldier in the show, no body: he stands, walks, hops, strikes or lies knocked down. */
-export const BRAM = { stand: 0, walk: 1, hop: 2, strike: 3, down: 4 } as const;
+/** The old soldier in the show, no body: he stands, walks, hops, strikes, lies knocked down or gets up again. */
+export const BRAM = { stand: 0, walk: 1, hop: 2, strike: 3, down: 4, rise: 5 } as const;
 export const BRAM_AT = {
   /** u up her path from the line that he bars it; from the drum's middle, where he stands once the show is over (her side of the line, a step from the post, so he is out of the wizards' way). */
   post: 3.2, sideX: 5.2, sideY: 11.2,
   /** u/s he walks. s before the maul lands that he hops, how long that takes, and u it carries him back; u aside a blow knocks him. */
-  walk: 3.5, hopAt: 0.3, hop: 0.35, hopFar: 2, knock: 1.8,
+  walk: 3.5, hopAt: 0.4, hop: 0.35, hopFar: 2, knock: 2.2,
   /** s into the opening that he starts his Heavy, and that it takes to land. */
   strikeAt: 0.9, strike: 0.6,
+  /** s after she turns from the line that he starts to get up, once she is past him, and that it takes. u he keeps from her as he walks, going round her. */
+  riseAt: 0.9, rise: 1, clear: 1.9,
   /** s between one showing and the next. */
   rest: 1.5,
 } as const;
@@ -222,11 +224,18 @@ function loosen(w: World): void {
   breakLoose(w);
 }
 
-/** The old soldier's walk, a step at a time. True: he is there. */
+/** The old soldier's walk, a step at a time, round her if she is in his way. True: he is there. */
 function bramTo(w: World, [x, y]: readonly [number, number], speed: number): boolean {
   const at = w.bout!.at, dx = x - at[0], dy = y - at[1], d = len(dx, dy), step = speed / 60;
   if (d <= step) { at[0] = x; at[1] = y; return true; }
-  at[0] += (dx / d) * step; at[1] += (dy / d) * step;
+  const b = w.bodies, her = w.bout!.state[BS.her], hx = b.x[her] - at[0], hy = b.y[her] - at[1], h = len(hx, hy);
+  let ux = dx / d, uy = dy / d;
+  if (h > 1e-6 && h < BRAM_AT.clear && ux * hx + uy * hy > 0) { // toward her: along her side that is nearer his way, and off a little
+    const side = ux * hy - uy * hx > 0 ? 1 : -1, off = 1 - h / BRAM_AT.clear;
+    const tx = (side * hy - hx * off) / h, ty = (-side * hx - hy * off) / h, t = len(tx, ty);
+    ux = tx / t; uy = ty / t;
+  }
+  at[0] += ux * step; at[1] += uy * step;
   return false;
 }
 
@@ -238,11 +247,14 @@ function tickBram(w: World): void {
   if (w.drum!.state[DS.phase] !== DRUM_PHASE.calm) { // the first arm round knocks him flat; he is up again once it has stopped
     const stopped = w.drum!.state[DS.phase] === DRUM_PHASE.done;
     if (w.drum!.state[DS.phase] === DRUM_PHASE.wild && st[BS.bram] !== BRAM.down) act(BRAM.down);
-    else if (stopped && st[BS.bram] !== BRAM.stand) act(BRAM.stand);
+    else if (stopped && st[BS.bram] === BRAM.down) act(BRAM.rise);
+    else if (stopped && st[BS.bram] !== BRAM.stand && (st[BS.bram] !== BRAM.rise || st[BS.bramT] >= T(BRAM_AT.rise))) act(BRAM.stand);
     return;
   }
   const dx = bt.at[0] - b.x[her], dy = bt.at[1] - b.y[her], d = len(dx, dy) || 1, ux = dx / d, uy = dy / d;
   const slide = (x: number, y: number, far: number, s: number) => { if (st[BS.bramT] <= T(s)) { bt.at[0] += (x * far) / T(s); bt.at[1] += (y * far) / T(s); } };
+  if (st[BS.bram] === BRAM.down && (!st[BS.show] || (p === BOUT_PHASE.back && st[BS.t] >= T(BRAM_AT.riseAt)))) act(BRAM.rise);
+  if (st[BS.bram] === BRAM.rise) { if (st[BS.bramT] >= T(BRAM_AT.rise)) act(BRAM.stand); return; }
   if (!st[BS.show]) {
     act(bramTo(w, sideAt(w), BRAM_AT.walk) ? BRAM.stand : BRAM.walk);
     return;
@@ -253,9 +265,9 @@ function tickBram(w: World): void {
       if (st[BS.bramT] === T(BRAM_AT.strike) && p === BOUT_PHASE.open) throwHer(w);
       if (st[BS.bramT] >= T(BRAM_AT.strike) + T(0.4)) act(BRAM.stand);
       return;
-    case BRAM.down: slide(-uy, ux, BRAM_AT.knock, 0.3); if (p === BOUT_PHASE.back) act(BRAM.stand); return;
+    case BRAM.down: slide(-uy, ux, BRAM_AT.knock, 0.3); return;
   }
-  if (p === BOUT_PHASE.swing) { if (!st[BS.throws] && st[BS.dur] - st[BS.t] <= T(BRAM_AT.hopAt)) act(BRAM.hop); return; }
+  if (p === BOUT_PHASE.swing) { if (!st[BS.throws] && st[BS.dur] - st[BS.t] === T(BRAM_AT.hopAt)) act(BRAM.hop); return; }
   if (p === BOUT_PHASE.open) {
     if (st[BS.throws]) { if (st[BS.t] <= 1) act(BRAM.down); return; }
     if (st[BS.t] >= T(BRAM_AT.strikeAt)) { if (d <= 2.4) act(BRAM.strike); else { st[BS.bram] = BRAM.walk; bramTo(w, [b.x[her], b.y[her]], BRAM_AT.walk); } }

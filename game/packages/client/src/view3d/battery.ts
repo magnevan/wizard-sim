@@ -18,6 +18,8 @@ const IRON = new THREE.MeshStandardMaterial({ color: 0x3a3632, metalness: 0.5, r
 const WOOD = new THREE.MeshStandardMaterial({ color: 0x6b4f33, roughness: 0.9 });
 
 type Ground = (x: number, y: number, out?: THREE.Vector3) => THREE.Vector3;
+/** The kit scene that stands (kit-scene.ts): when it loaded, and its ground at a scene point, NaN where there is none. */
+type KitGround = { loadedAt: number; heightAt(x: number, z: number): number };
 
 /** The battery's made models that have loaded, as bits: the tower, the flame head, the barricade. */
 const madeModels = (): number =>
@@ -27,6 +29,8 @@ export class BatteryView {
   readonly group = new THREE.Group();
   private site: BatterySite | null = null;
   private line?: ReturnType<typeof shieldLine>;
+  /** The kit's loadedAt when this was built. */
+  private builtOn = NaN;
   private heads: THREE.Object3D[] = [];
   private circles: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
   private stakes = new THREE.Group();
@@ -59,18 +63,21 @@ export class BatteryView {
   }
 
   /** Bring the battery's stand-ins up to the world (built once per room that has one). */
-  sync(w: World, ground: Ground): void {
+  sync(w: World, ground: Ground, kit: KitGround, look: THREE.Vector3): void {
     if (!w.battery || !siteOf(w.def).towers.length || !siteOf(w.def).well) {
       if (this.world) setWellLight(1);   // a well seen with no battery in play stands lit
       this.show(false); this.world = null; return;
     }
     // a room entered before its art loaded is built with stand-ins, and again once the models arrive
-    if (siteOf(w.def) !== this.site || (!this.site.lotus && madeModels() !== this.made)) this.build(w, ground);
+    // (and one entered from another scene's room, while that scene still stands, again on its own)
+    if (siteOf(w.def) !== this.site || kit.loadedAt !== this.builtOn || (!this.site.lotus && madeModels() !== this.made)) this.build(w, ground, kit);
     if (this.world !== w) { this.world = w; this.feedLevel = -1; }
     this.show(true);
     // the shield's channel and pylons wake with the glass: the battery's own till the breach, then all of them as it comes back past each
     const back = glassFront(w), whole = w.battery.wellT[2] === 0 && w.walls.type[0] === WALL.barrier && w.walls.owner[0] === TERRAIN;
-    this.line?.update(back ?? (whole ? this.site!.gate[0] : Infinity), back !== undefined && !glassRunning(w), w.clock[0] / 60);
+    // the jam sputters only for someone near enough to see it
+    const held = back !== undefined && !glassRunning(w) && ground(back, this.site!.wallY).distanceTo(look) < 70;
+    this.line?.update(back ?? (whole ? this.site!.gate[0] : Infinity), held, w.clock[0] / 60);
     const b = w.battery, step = w.enc.state[1], on = w.enc.state[0] !== 0;
     const live = !wellDry(w) || b.wellT[2] >= Math.round(WELL.relit * 60);
     // each head points where its driver aims, else straight out
@@ -106,13 +113,13 @@ export class BatteryView {
 
   private show(on: boolean): void { this.group.visible = on; if (this.line) this.line.fires.visible = on; }
 
-  private build(w: World, ground: Ground): void {
+  private build(w: World, ground: Ground, kit: KitGround): void {
     this.group.clear();
     this.heads = []; this.circles = []; this.stakes = new THREE.Group();
     const site = siteOf(w.def);
-    this.site = site; this.made = madeModels(); this.feedLevel = -1;
+    this.site = site; this.made = madeModels(); this.builtOn = kit.loadedAt; this.feedLevel = -1;
     this.line?.dispose();
-    this.line = site.lotus ? shieldLine(site, ground) : undefined;
+    this.line = site.lotus ? shieldLine(site, ground, (x, y) => { const p = ground(x, y); return kit.heightAt(p.x, p.z); }) : undefined;
     if (this.line) { this.group.add(this.line.group); this.effects.add(this.line.fires); }
     const p = new THREE.Vector3();
     const tower = site.lotus ? null : kitModel('defence-tower'), towerH = tower ? new THREE.Box3().setFromObject(tower).max.y : TOWER_H;

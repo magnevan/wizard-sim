@@ -89,6 +89,8 @@ const METAL = new T.MeshStandardMaterial({ vertexColors: true, map: metalTex, me
 /** The shade the stone throws on the ground at its foot. */
 const SHADE = new T.MeshBasicMaterial({ color: 0x1a2410, map: haloTex, transparent: true, opacity: 0.75, depthWrite: false });
 const LIGHT = new T.MeshBasicMaterial({ vertexColors: true });
+/** The same in the effects' scene, where writing depth would cost every frame a copy of it (fx/stage.ts writesDepth). */
+const BURN = new T.MeshBasicMaterial({ vertexColors: true, depthWrite: false });
 const GLOW = new T.MeshBasicMaterial({ vertexColors: true, map: haloTex, transparent: true, blending: T.AdditiveBlending, depthWrite: false });
 
 type V3 = readonly [number, number, number];
@@ -247,7 +249,8 @@ function pose(p: Pylon, z: number, arms: number, lit: number, flick: number): vo
   for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) h.put(p.x + a * s, by + b * sy + Math.sin(PITCH) * near, z + b * sz + Math.cos(PITCH) * near);
 }
 
-export function shieldLine(site: BatterySite, scene: (x: number, y: number) => T.Vector3) {
+/** `scene` puts a sim point in the kit's scene; `heightAt` is the kit's ground under a sim point, NaN where there is none. */
+export function shieldLine(site: BatterySite, scene: (x: number, y: number) => T.Vector3, heightAt: HeightAt) {
   const [left, right] = site.gate, y = site.wallY, jam = site.jam?.[0] ?? left;
   const o = scene(right, y), dx = o.x - right, z = o.z;
   // the effects' scene is in sim space, the kit's is moved
@@ -255,9 +258,8 @@ export function shieldLine(site: BatterySite, scene: (x: number, y: number) => T
   fires.name = 'shield-line.fires'; fires.position.set(-dx, 0, y - z);
   /** The channel's light: each vertex's sim x and full colour, dark west of the glass. */
   const beds: { a: number; b: number; mesh: T.Mesh; from: number; to: number; dark: Rgb; lit: Rgb }[] = [];
-  const h = (x: number, yy: number) => scene(x, yy).y;
   const spans = Math.round((right - left) / APART);
-  for (const s of stretchesOf(jam - BEYOND, right + 1, y, h)) {
+  for (const s of stretchesOf(jam - BEYOND, right + 1, y, heightAt)) {
     const stone = new Build(), metal = new Build(true), bed = new Build(), light = new Build(), glow = new Build(), shade = new Build(), roots: number[] = [], fans: number[] = [], g = s.g;
     const main = s.b > right;
     const at = main ? Array.from({ length: spans + 1 }, (_, i) => left + (right - left) * i / spans) : s.a < jam ? [s.a + 1, jam + HELD] : evenly(s);
@@ -332,13 +334,14 @@ export function shieldLine(site: BatterySite, scene: (x: number, y: number) => T
       for (let k = 0; k < LIGHT_VERTS; k++) light.vert([X, g, z], [0, 1, 0], LIT);
       for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) glow.vert([X, g, z], [0, 1, 0], col(0xffd998, 1.7), u, v);
     }
-    const ms = stone.mesh(STONE), mm = metal.mesh(METAL), mb = bed.mesh(LIGHT), ml = light.mesh(LIGHT), mg = glow.mesh(GLOW), md = shade.mesh(SHADE);
+    const ms = stone.mesh(STONE), mm = metal.mesh(METAL), mb = bed.mesh(LIGHT), ml = light.mesh(BURN), mg = glow.mesh(GLOW), md = shade.mesh(SHADE);
     // the stone lies too low to throw more than the shade painted at its foot
     mm.castShadow = ms.receiveShadow = mm.receiveShadow = true;
     for (const q of own) pylons.push({ ...q, metal: mm, light: ml, glow: mg, k: 0, drawn: -1 });
     beds.push({ a, b, mesh: mb, from: 0, to: bed.p.length / 3, dark: ASLEEP, lit: LIT }, { a, b, mesh: mg, from: 0, to: glowBed, dark: [0, 0, 0], lit: col(0xffc870, 0.45) });
     // what moves stays inside these, so they are never measured again
     md.renderOrder = 2;
+    mm.name = 'metal'; ml.name = 'burn';
     for (const m of [ms, mm, mb, md, ml, mg]) {
       m.geometry.boundingSphere = new T.Sphere(new T.Vector3((a + b) / 2 + dx, g + 2.3, z), (b - a) / 2 + 5);
       (m === ml || m === mg ? fires : group).add(m);

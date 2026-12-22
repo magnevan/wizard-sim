@@ -17,11 +17,11 @@ describe('the shield line', () => {
   });
 
   const site = { gate: [195, 273], wallY: 0, jam: [127.3, 0] } as unknown as ReturnType<typeof siteOf>;
-  const built = () => shieldLine(site, (x) => new T.Vector3(x + 373, land(x), 80));
+  const built = () => shieldLine(site, (x) => new T.Vector3(x + 373, 80, 80), (x) => (x > 155 && x < 172.7 ? NaN : land(x)));
   const sound = (l: ReturnType<typeof built>) => [...l.group.children, ...l.fires.children].every((m) => ['position', 'normal', 'color'].every((k) => ((m as T.Mesh).geometry.getAttribute(k).array as Float32Array).every(Number.isFinite)));
   /** The top of what moves in the battery's metal, and its brightest light. */
   const look = (l: ReturnType<typeof built>) => {
-    const metal = l.group.children[13] as T.Mesh, light = l.fires.children[6] as T.Mesh, top = (metal.geometry.getAttribute('position').array as Float32Array).filter((_, i) => i % 3 === 1).reduce((a, b) => Math.max(a, b), -Infinity);
+    const metal = l.group.children.filter((m) => m.name === 'metal').at(-1) as T.Mesh, light = l.fires.children.filter((m) => m.name === 'burn').at(-1) as T.Mesh, top = (metal.geometry.getAttribute('position').array as Float32Array).filter((_, i) => i % 3 === 1).reduce((a, b) => Math.max(a, b), -Infinity);
     const c = light.geometry.getAttribute('color'); let lit = 0;
     for (let i = 0; i < c.count; i++) if (light.visible && c.getX(i) > 1) lit++;
     return { top: top - 10, lit };
@@ -33,11 +33,16 @@ describe('the shield line', () => {
     expect(sound(l)).toBe(true);
     const flat = look(l);
     expect(flat.top).toBeLessThan(1.4);
+    expect(l.group.children.filter((m) => m.name === 'metal').length).toBe(4);
+    expect(l.fires.children.some((m) => m.visible)).toBe(false);
     l.update(195, false, 10);
     expect(sound(l)).toBe(true);
     const up = look(l);
     expect(up.top).toBeGreaterThan(3.8); expect(up.top).toBeLessThan(5);
     expect(up.lit).toBeGreaterThan(flat.lit);
+    // only the battery's stretch burns, and nothing in the effects' scene writes depth
+    expect(l.fires.children.map((m) => m.visible)).toEqual([false, false, false, false, false, false, true, true]);
+    expect(l.fires.children.every((m) => !((m as T.Mesh).material as T.Material).depthWrite)).toBe(true);
     // the glass stands at the jam, sputtering
     for (let t = 10; t < 12; t += 1 / 60) l.update(127.3, true, t);
     expect(sound(l)).toBe(true);
@@ -46,5 +51,12 @@ describe('the shield line', () => {
     expect(look(l).top).toBeGreaterThan(3);
     for (let t = 12.1; t < 14; t += 1 / 60) l.update(Infinity, false, t);
     expect(look(l).top).toBeCloseTo(flat.top, 3);
+  });
+
+  it('leaves both scenes when it is disposed', () => {
+    const l = built(), world = new T.Group(), effects = new T.Group();
+    world.add(l.group); effects.add(l.fires);
+    l.dispose();
+    expect([world.children.length, effects.children.length]).toEqual([0, 0]);
   });
 });

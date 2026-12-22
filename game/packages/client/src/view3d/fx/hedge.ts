@@ -66,7 +66,9 @@ export class Hedges {
     if (!grown) return;
     const fires = this.blazes.items.filter((r) => r.owner === wl.owner[k] && r.born === wl.born[k] && r.tick / 60 <= t);
     // flame and char `along` the segment: each blaze reaches a spot later the farther it is
+    let last = NaN, was: [number, number] = [0, 0];   // the spot asked about last: a patch asks for each column ten times over
     const heat = (along: number): [number, number] => {
+      if (along === last) return was;
       let flame = 0, char = 0;
       for (const r of fires) {
         const a = t - r.tick / 60 - Math.hypot(ax + dx * along - r.x, az + dz * along - r.y) / RUN;
@@ -74,7 +76,8 @@ export class Hedges {
         flame = Math.max(flame, Math.min(1, a / 0.16) * clamp((BURN - a) / 0.5));
         char = Math.max(char, clamp((a - 0.45) / 0.7) * clamp((HEALED - a) / 1.4));
       }
-      return [flame, char];
+      last = along;
+      return was = [flame, char];
     };
     const at = (along: number, out: number, h: number): V3 => {
       const x = ax + dx * along - dz * out, z = az + dz * along + dx * out;

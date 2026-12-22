@@ -7,7 +7,7 @@
  * comparisons and no layout.
  * why: code/2026-12-21-painted-hud-dom
  */
-import { BIND, CASTING, KIND, MAX_SEATS, N_EL, STRUCT, T, bindMax, bindingSlots, concMax, drillBody, elementId, freeBindings, type World } from '@wizard-sim/sim';
+import { ARCHETYPES, BIND, CASTING, KIND, MAX_SEATS, N_EL, STRUCT, T, bindMax, bindingSlots, concMax, elementId, freeBindings, type World } from '@wizard-sim/sim';
 import type { Element } from '@wizard-sim/rules';
 import * as X from './art/px';
 import { BarDelta } from './bar-delta';
@@ -178,6 +178,9 @@ export class PaintedHud {
     // the press goes on to the game (it walks): only its quick release opens the screen
     addEventListener('pointerdown', (e) => this.down(e), true);
     addEventListener('pointerup', (e) => this.up(e), true);
+    // a key or a second button during the press: it was not a click on the keyboard
+    addEventListener('keydown', () => { this.press = null; }, true);
+    addEventListener('pointermove', (e) => { if (e.buttons & ~1) this.press = null; }, true);
     addEventListener('contextmenu', (e) => { if (this.overKeys(e)) e.preventDefault(); }, true);
   }
 
@@ -188,16 +191,19 @@ export class PaintedHud {
     return px >= MAIN.x + 24 && px <= MAIN.x + MAIN.w - 24 && py >= MAIN.y + 21 && py <= MAIN.y + 21 + 2 * CAP_H + GAP;
   }
 
-  /** Whether a click may rearrange runes now: nothing cast or queued, your wizard standing still, no enemy engaged. */
-  private quiet(): boolean {
+  /** Whether nothing is cast or queued and no enemy is engaged (straw and vine knots are not). */
+  private calm(): boolean {
     const w = this.world;
-    if (!w || this.mode !== 'none' || this.lastT - this.at.t < STILL) return false;
+    if (!w || this.mode !== 'none') return false;
     const b = w.bodies, x = b.x[this.seat], y = b.y[this.seat];
     for (let i = MAX_SEATS; i < b.kind.length; i++) {
-      if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && !drillBody(b.arch[i]) && Math.hypot(b.x[i] - x, b.y[i] - y) < ENGAGED) return false;
+      if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && !ARCHETYPES[b.arch[i]].passive && !w.battery?.raid[i] && Math.hypot(b.x[i] - x, b.y[i] - y) < ENGAGED) return false;
     }
     return true;
   }
+
+  /** Whether a click may rearrange runes now: calm, and your wizard standing still. */
+  private quiet(): boolean { return this.lastT - this.at.t >= STILL && this.calm(); }
 
   private hover(e: PointerEvent): void {
     const on = e.buttons === 0 && this.overKeys(e) && this.quiet();
@@ -211,7 +217,7 @@ export class PaintedHud {
   private up(e: PointerEvent): void {
     const p = this.press;
     this.press = null;
-    if (!p || e.button !== 0 || e.timeStamp - p.ms > CLICK_MS || Math.hypot(e.clientX - p.x, e.clientY - p.y) > CLICK_PX || !this.overKeys(e)) return;
+    if (!p || e.button !== 0 || e.timeStamp - p.ms > CLICK_MS || Math.hypot(e.clientX - p.x, e.clientY - p.y) > CLICK_PX || !this.overKeys(e) || !this.calm()) return;
     this.hintOn = false; this.hint.classList.remove('on');
     this.onRebind!();
   }
@@ -306,6 +312,7 @@ export class PaintedHud {
     this.slotsOf(w, i, bm);
     this.bannerOf(info, t);
     this.mode = info.mode;
+    if (this.hintOn && !this.quiet()) { this.hintOn = false; this.hint.classList.remove('on'); }
     if (runes > 2 && !w.flame) this.tip(t);   // with one or two there is nothing to rearrange yet; the flame room keeps its screen to the fire
     // the guard in your hands
     const g = info.guard, on = !!g;

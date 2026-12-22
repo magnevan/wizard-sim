@@ -21,6 +21,7 @@ import { EarthFx } from './fx/earth';
 import { FireSpray } from './fx/fire';
 import { FireFloor } from './fx/fire-floor';
 import { floorWindow, SurfGrid, sprays, type SprayKind, ICE_VOLLEY, rockKey, ROCK_STEAM } from './fx/from-sim';
+import type { Offsets } from './corrections';
 import { SpellLights } from './fx/lights';
 import { Infusion } from './fx/infusion';
 import { FxStage } from './fx/stage';
@@ -315,9 +316,13 @@ export class Spells3D {
     this.show(this.floor.group, 'floor');
   }
 
+  /** A rollback correction still easing out, per body (corrections.ts): a wizard's sprays and beams start where it is drawn. */
+  nudge: Offsets | null = null;
+
   /** Update every spray of every seat from this tick's sprays (lights null between frames: the aim trails keep every tick). */
   private updateSprays(w: World, t: number, lights: SpellLights | null, castAt?: SpellFrame['castAt'], only?: (k: number) => boolean): void {
-    const all = sprays(w, this.real('sigil'));
+    const all = sprays(w, this.real('sigil')), off = this.nudge;
+    if (off) for (const p of all) if (p.seat < MAX_SEATS) { p.x += off.x[p.seat]; p.z += off.y[p.seat]; }
     // Lazily allocate only combinations that actually fire. Keep updating
     // empty slots until the tail has cleared, just as for a player's spray.
     SPRAYS.forEach((d, k) => {
@@ -405,7 +410,7 @@ export class Spells3D {
       if (fireB) { prof.begin('fire floor'); this.floor.update(t, this.lights); prof.end(); }
     }
     this.arcane.group.visible = this.arcane.haze.visible = this.real('arcane');
-    prof.begin('arcane beam'); if (this.arcane.group.visible) this.arcane.update(w, t, this.lights, this.real('sigil')); prof.end();
+    prof.begin('arcane beam'); if (this.arcane.group.visible) this.arcane.update(w, t, this.lights, this.real('sigil'), this.nudge); prof.end();
     this.cold.group.visible = this.real('cold');
     prof.begin('cold'); if (this.cold.group.visible) this.cold.update(t, this.lights); prof.end();
     this.fogs.group.visible = this.real('cold');

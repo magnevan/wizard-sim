@@ -196,6 +196,10 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-10 · [Enemy nav covers a window round each wizard, not the whole room](code/2026-12-10-nav-window.md)
 - 2026-11-30 · [Rooms without portals open waves on the old Arena's ring](code/2026-11-30-default-wave-portals.md)
 
+### Netcode
+
+- 2026-12-22 · [A wrong guess about a friend's wizard is a glide on screen, never a jump](code/2026-12-22-remote-wizards-glide.md)
+
 ### 3D view
 
 - 2026-12-22 · [Pink flowers mark what a blade can cut, and a knot loses a loop at every blow](code/2026-12-22-a-knot-answers-every-blow.md)

@@ -116,7 +116,7 @@ export class DrumView {
   private chain(n: number): number {
     const at = this.at, run = this.eye.distanceTo(this.hook), count = Math.min(LINKS, Math.max(1, Math.round(run / LINK)));
     at.quaternion.setFromUnitVectors(UP, DIR.copy(this.eye).sub(this.hook).normalize());
-    const lie = at.quaternion.clone();
+    const lie = LIES.copy(at.quaternion);
     for (let i = 0; i < count; i++) {
       at.position.lerpVectors(this.hook, this.eye, (i + 0.5) / count);
       at.quaternion.copy(lie);
@@ -163,7 +163,7 @@ export class DrumView {
       this.hook.set(c * r - s * side, ARM_Y - REACH * Math.sin(droop) - 0.2, s * r + c * side);
       n = this.chain(n);
     }
-    this.links.count = n;
+    this.links.count = this.straw ? n : 0; // no chains hanging on nothing while the models load
     this.links.instanceMatrix.needsUpdate = true;
     if (this.straw) this.straw.instanceMatrix.needsUpdate = true;
 
@@ -194,6 +194,7 @@ export class DrumView {
 }
 
 const UP = new THREE.Vector3(0, 1, 0), DIR = new THREE.Vector3();
+const LIES = new THREE.Quaternion();
 const QUARTER = new THREE.Quaternion().setFromAxisAngle(UP, Math.PI / 2);
 
 const shadowed = <M extends THREE.Mesh>(m: M): M => { m.castShadow = m.receiveShadow = true; return m; };

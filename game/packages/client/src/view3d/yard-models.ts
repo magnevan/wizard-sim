@@ -16,9 +16,14 @@ export function loadYard(): void {
   if (asked) return;
   asked = true;
   model('sergeant');
+  fetchDrill();
+}
+
+/** Tried again until it comes: without it a party would fight a drum they can't see. */
+function fetchDrill(): void {
   new GLTFLoader().loadAsync(Object.values(URLS)[0]).then((g) => {
     made = { drum: g.scene.getObjectByName('drum') as DrillMesh, straw: g.scene.getObjectByName('straw') as DrillMesh };
-  }).catch((e) => console.warn('the yard drill has no models', e));
+  }).catch((e) => { console.warn('the yard drill has no models yet', e); setTimeout(fetchDrill, 5000); });
 }
 
 export const drillModels = (): typeof made => made;

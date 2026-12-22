@@ -48,6 +48,7 @@ import { Fader } from './fade';
 import { KitScene, sceneOf } from './kit-scene';
 import { sceneX, sceneZ, setSceneOrigin } from './scene-map';
 import { Bodies3D } from './bodies';
+import { Corrections } from './corrections';
 import { Spells3D } from './spells3d';
 import { setGrade } from './fx/stage';
 import { Hud3D } from './hud3d';
@@ -157,16 +158,12 @@ export class View3D implements GameView {
   private prevX = new Float64Array(MAX_BODIES);
   private prevY = new Float64Array(MAX_BODIES);
   private prevKind = new Uint8Array(MAX_BODIES);
-  private smoothX = new Float64Array(MAX_BODIES);
-  private smoothY = new Float64Array(MAX_BODIES);
   private wellArrow: GroundArrow | null = null;
   /** The vine knots there are to cut, and what flies off them (vine-knots.ts, cuttings.ts). */
   private knots: VineKnots | null = null;
   private cuttings: Cuttings | null = null;
   /** The rollback correction still to ease out, per body (sim u): what drawnAt adds, shared with the models. */
-  private readonly smooth = { x: this.smoothX, y: this.smoothY };
-  private preX = new Float64Array(MAX_BODIES);
-  private preY = new Float64Array(MAX_BODIES);
+  private readonly smooth = new Corrections();
   private lastDraw = 0;
   private def: RoomDef | null = null;
   private bufSize = new THREE.Vector2();
@@ -506,22 +503,16 @@ export class View3D implements GameView {
     this.wellCalls(w);
   }
 
-  replayStep(w: World): void { this.wellCalls(w); this.spells.replayStep(w); this.sound?.replayStep(w, this.localSeat); }
+  replayStep(w: World): void { this.smooth.replayed(w); this.wellCalls(w); this.spells.replayStep(w); this.sound?.replayStep(w, this.localSeat); }
 
   /** A friend's late press is only ever seen in a re-run step, so both paths look for it. */
   private wellCalls(w: World): void {
     for (const e of w.events) if (e.ev === EV.wellCall) this.batteryView.pulse(w.clock[0]);
   }
 
-  notePreRewind(w: World): void { this.preX.set(w.bodies.x); this.preY.set(w.bodies.y); }
-  notePostRewind(w: World, localSeat: number): void {
-    const b = w.bodies;
-    for (let i = 0; i < MAX_BODIES; i++) {
-      if (i === localSeat || !b.kind[i]) continue;
-      const dx = this.preX[i] - b.x[i], dy = this.preY[i] - b.y[i];
-      if (dx * dx + dy * dy > 9) { this.smoothX[i] = 0; this.smoothY[i] = 0; continue; } // a real teleport: snap
-      this.smoothX[i] += dx; this.smoothY[i] += dy;
-    }
+  notePreRewind(w: World): void { this.smooth.before(w); }
+  notePostRewind(w: World): void {
+    this.smooth.after(w);
     this.spells.rewind(w);
     this.sound?.postRewind(w);
   }
@@ -529,7 +520,7 @@ export class View3D implements GameView {
   /** Where body i is drawn (sim u), `alpha` of the way from the last step to this one, with any rollback correction. */
   drawnAt(w: World, i: number, alpha: number): [number, number] {
     const b = w.bodies, seat = wayfarerSeat(w, i, alpha);
-    return [this.prevX[i] + (b.x[i] - this.prevX[i]) * alpha + this.smoothX[i] + (seat?.[0] ?? 0), this.prevY[i] + (b.y[i] - this.prevY[i]) * alpha + this.smoothY[i] + (seat?.[1] ?? 0)];
+    return [this.prevX[i] + (b.x[i] - this.prevX[i]) * alpha + this.smooth.x[i] + (seat?.[0] ?? 0), this.prevY[i] + (b.y[i] - this.prevY[i]) * alpha + this.smooth.y[i] + (seat?.[1] ?? 0)];
   }
 
   draw(w: World, alpha: number, now = performance.now()): void {
@@ -544,9 +535,7 @@ export class View3D implements GameView {
         void this.load(scene).catch((err) => console.error(`the ${scene} scene didn't load`, err));
       }
     }
-    // rollback corrections ease out over ~100 ms
-    const ease = Math.exp(-Math.max(0, dt) / 0.1);
-    for (let i = 0; i < MAX_BODIES; i++) { this.smoothX[i] *= ease; this.smoothY[i] *= ease; }
+    this.smooth.ease(dt);
     prof.begin('camera');
     const b = w.bodies, up: { x: number; y: number }[] = [], down: { x: number; y: number }[] = [], all: { x: number; y: number }[] = [];
     for (let s = 0; s < MAX_SEATS; s++) {

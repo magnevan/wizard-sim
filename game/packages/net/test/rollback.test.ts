@@ -52,4 +52,18 @@ describe('rollback', () => {
     expect(a.world.bodies.x[0]).toBeGreaterThan(x0 + 0.3);
     void BTN;
   });
+
+  it('a friend whose page froze is guessed to walk on for a moment, then to stand still', () => {
+    const hub = new LoopbackHub(2, { latency: 0 });
+    const [a, b] = [0, 1].map((s) => new RollbackSession(createWorld(1, 2), hub.endpoint(s), [0, 1], 1, false, 60));
+    const east = quantize({ ...NO_INPUT, moveX: 127, aimX: 32 });
+    const run = (x: RollbackSession, input: typeof east) => { x.poll(); x.pushLocal(input); x.flush(); x.advance(1); };
+    for (let k = 0; k < 20; k++) { run(a, NO_INPUT); run(b, east); hub.tick(); }
+    // b's page freezes: a hears nothing more, and plays on
+    const at: number[] = [];
+    for (let k = 0; k < 50; k++) { run(a, NO_INPUT); hub.tick(); at.push(a.world.bodies.x[1]); }
+    expect(at[10]).toBeGreaterThan(at[0] + 0.3);
+    expect(at[49] - at[30]).toBeLessThan(0.05); // (it was a walk of 1.3 u)
+    expect(a.waitedTicks).toBe(0);
+  });
 });

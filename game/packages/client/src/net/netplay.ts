@@ -675,8 +675,17 @@ export class NetPlay {
     this.playing(`Rejoined as seat ${this.seat + 1} of ${this.players}.`);
   }
 
-  /** Call every frame while playing: read packets, send ours ~30 times a second, ping once a second. */
-  pump(now: number): void {
+  /** Send the others our inputs, at most ~30 times a second. */
+  flush(now: number): void {
+    if (!this.session || this.heldNow || now - this.lastFlush < FLUSH_MS) return;
+    this.session.flush(); this.lastFlush = now;
+  }
+
+  /**
+   * Call every frame while playing: read packets, send ours ~30 times a second, ping once a second. A loop that samples
+   * this frame's inputs after it passes `send` false and calls flush() once they're in: on a slow page a frame is a long wait.
+   */
+  pump(now: number, send = true): void {
     this.now = now;
     const s = this.session;
     if (!s) return;
@@ -686,7 +695,7 @@ export class NetPlay {
     this.lastPump = now;
     s.poll();
     if (this.readySeats.has(this.seat) && now < this.readyUntil && now - this.lastReady > 300) { this.lastReady = now; this.bus.emit('nc', { t: 'ready', m: this.match, f: this.seat } satisfies Control); }
-    if (!this.heldNow && now - this.lastFlush >= FLUSH_MS) { s.flush(); this.lastFlush = now; }
+    if (send) this.flush(now);
     // The host repeats the start for ~10 s, in case a joiner missed it (it starts a joiner still waiting, nobody else).
     // A held match says it until it begins (its coordinator does: the page that made it may be gone), and not after: a page it began without must come in by an empty seat, mid-match.
     if (this.startMsg && now - this.startSent >= 1000 && (this.holdStarts ? this.heldNow && this.coordinator() === this.seat : s.tick < 600)) { this.bus.emit('lobby', this.startMsg); this.startSent = now; }

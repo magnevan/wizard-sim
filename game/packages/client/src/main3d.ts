@@ -237,7 +237,7 @@ async function boot(): Promise<void> {
       s.onConfirm = (t, inputs, after) => log?.confirmed(t, inputs, after);
       s.hooks = {
         before: (w) => { grantRunes(); net!.beforeTick(w.clock[0]); view.beforeStep(w); }, after: (w) => { if (!s.replaying) { log?.shown(); view.afterStep(w); help?.afterStep(w); stats.afterStep(); tune.afterStep(); tools.afterStep(); saves.update(w.mode.reached?.(w), partyOf(w)); checkLeave(); } else view.replayStep(w); },
-        preRewind: (w) => view.notePreRewind(w), postRewind: (w) => view.notePostRewind(w, net!.seat),
+        preRewind: (w) => view.notePreRewind(w), postRewind: (w) => view.notePostRewind(w),
       };
     });
     if (net && party.room) {
@@ -429,20 +429,25 @@ async function boot(): Promise<void> {
   let workHeld = false;
   let acc = 0;
   let last = performance.now();
+  /** How long a page that fell behind takes to catch up with the others (s). */
+  const CATCH_UP_S = 0.15;
   const netSteps = (now: number) => {
-    net!.pump(now);
+    net!.pump(now, false);
     const s = net!.session;
-    if (!s || net!.waiting) { acc = 0; return; }
+    if (!s || net!.waiting) { acc = 0; net!.flush(now); return; }
     const tick = () => {
       while (s.nextScheduled <= world.clock[0] + s.delay) s.pushLocal(keyboard.sample(world, net!.seat));
       return s.advance(1) > 0;
     };
-    acc = Math.min(acc + (now - last) / 1000, 8 * DT);
+    const dt = (now - last) / 1000;
+    acc = Math.min(acc + dt, 8 * DT);
     while (acc >= DT) {
-      if (!tick()) break;
+      if (!tick()) { acc = DT; break; } // waiting for someone: the world stands still, so nothing is drawn past its last step
       acc -= DT;
     }
-    for (let k = Math.min(6, s.lag - 2); k > 0; k--) if (!tick()) break;
+    // Behind the others (we froze, or just rejoined): the rest is caught up over about CATCH_UP_S, not in one frame, which would throw our own wizard forward.
+    for (let k = Math.min(6, Math.ceil((s.lag - 2) * Math.min(1, dt / CATCH_UP_S))); k > 0; k--) if (!tick()) break;
+    net!.flush(now); // what this frame just sampled goes out now, not a frame later
   };
   // frame times, ms, for the shot script's perf note (window.__perf)
   const perf = { frame: [] as number[], render: [] as number[] };

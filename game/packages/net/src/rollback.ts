@@ -46,6 +46,12 @@ const MAX_SAMPLE_DELAY = 8;
 const SWEEP_TICKS = 10, SWEEP_MAX = 0.12;
 
 /**
+ * A friend we stopped hearing from is guessed to walk on for at most this many ticks (0.25 s), then to stand still until
+ * their inputs arrive: their page froze, and every further step would be one to take back.
+ */
+const WALK_ON = 15;
+
+/**
  * How a remote seat's aim is guessed. 'world': the cursor stays on the same world point (or a
  * steady sweep carries on). 'relative': the last relative aim repeats (kept for comparing).
  */
@@ -281,7 +287,8 @@ export class RollbackSession extends LockstepSession {
       const prev = this.inputs.get(k)?.[p];
       if (!prev) continue;
       const [aimX, aimY] = this.predictAim(t, p, k, prev);
-      return { ...prev, press0: 0, press1: 0, aimX, aimY };
+      const walks = t - k <= WALK_ON;
+      return { ...prev, press0: 0, press1: 0, moveX: walks ? prev.moveX : 0, moveY: walks ? prev.moveY : 0, aimX, aimY };
     }
     return NO_INPUT;
   }

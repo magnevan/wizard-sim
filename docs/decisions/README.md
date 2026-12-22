@@ -78,6 +78,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [After the yard you mend at the infirmary, lose the battery, and follow the glass west](design/2026-12-22-mend-hold-advance.md)
 - 2026-12-22 · [The road out of the infirmary is held softly, by dark lamps and a guard's word](design/2026-12-22-road-held-softly.md)
 - 2026-12-22 · [The sergeant comes to the battery and holds its gate; the well stays yours](design/2026-12-22-sergeant-at-the-battery.md)
+- 2026-12-22 · [Shield comes from mending the wall's well, and the archers stand where you can't reach them](design/2026-12-22-shield-fight.md)
 - 2026-12-22 · [Bronze arms hold up the shield, over a stone channel in the ground](design/2026-12-22-shield-pylons.md)
 - 2026-12-22 · [The opening explains itself: a graduation, a guide, and a sergeant who plays the goblin](design/2026-12-22-the-opening-made-clear.md)
 - 2026-12-21 · [Prompts sit over the health panel, and the battery's camera looks a little north](design/2026-12-21-battery-prompt-and-camera.md)
@@ -153,6 +154,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [The drill in the one world is a wrapper round the opening's mode, and its pieces are the practice drum's](code/2026-12-22-drill-in-the-one-world.md)
 - 2026-12-22 · [The drum room's orderly is no body, and the Sweep's slack is a mode hook](code/2026-12-22-drum-orderly.md)
 - 2026-12-22 · [The grey flame room burns passive bodies that only Fire touches](code/2026-12-22-flame-grey.md)
+- 2026-12-22 · [The grey flame room's volleys are counted, not flown](code/2026-12-22-flame-volleys.md)
 - 2026-12-22 · [The gate's people answer an archer, with no new state](code/2026-12-22-gate-answers-archers.md)
 - 2026-12-22 · [The returning glass is one growing wall, placed by the repair's clock](code/2026-12-22-glass-returns.md)
 - 2026-12-22 · [The people who lead the way are ally bodies the sim walks along marked routes](code/2026-12-22-guide-in-the-sim.md)
@@ -194,6 +196,10 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-10 · [Enemy nav fields: a bucket queue, the room's rock marked once, and the seats rebuilt on staggered ticks](code/2026-12-10-nav-field-bucket-queue.md)
 - 2026-12-10 · [Enemy nav covers a window round each wizard, not the whole room](code/2026-12-10-nav-window.md)
 - 2026-11-30 · [Rooms without portals open waves on the old Arena's ring](code/2026-11-30-default-wave-portals.md)
+
+### Netcode
+
+- 2026-12-22 · [A wrong guess about a friend's wizard is a glide on screen, never a jump](code/2026-12-22-remote-wizards-glide.md)
 
 ### 3D view
 
@@ -368,6 +374,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Audio
 
 - 2026-12-22 · [Ambience is shared layers whose levels follow where you stand](code/2026-12-22-ambience-layers.md)
+- 2026-12-22 · [Spell rule set D sounds go in on Astra's pick, to be judged in play](code/2026-12-22-rule-d-sounds.md)
 
 ### Content pipeline
 

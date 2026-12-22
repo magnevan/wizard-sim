@@ -11,6 +11,8 @@ Only the user approves story facts. Edit the approved facts here and record revi
 
 The academy's failing shield has already let attackers through, wounding the guards in the infirmary. It breaks while the wizards take manual control of the [fire lotuses](../decisions/design/2026-12-19-lotus.md). The shield encounter follows.
 
+When the wizards steady the battery's well, the shield comes back and runs west until it jams on tree trunks the goblins shoved across its line. That is why they go west. ([Record](../decisions/design/2026-12-22-mend-hold-advance.md).)
+
 ### Tone and shape
 
 - Classic fantasy with a light touch: warmth and the odd dry joke, not slapstick. Friendly fire makes its own comedy. (`vision.md` pillar 5; "Your Go" rejected as "too goofy and slapstick".)

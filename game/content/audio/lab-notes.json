@@ -1473,5 +1473,41 @@
   "lightning/shock-r1": {
     "mark": "Right",
     "at": "2026-12-20T17:38:54.078Z"
+  },
+  "life/beam-synth/beamStart/take1": {
+    "mark": "Wrong",
+    "at": "2026-12-21T10:19:30.115Z"
+  },
+  "arcane/beam-synth": {
+    "mark": "Right",
+    "at": "2026-12-21T10:28:41.951Z"
+  },
+  "arcane/beam-synth/beamStart/take1": {
+    "mark": "Right",
+    "at": "2026-12-21T10:28:41.951Z"
+  },
+  "arcane/beam-synth/beam/take1": {
+    "mark": "Right",
+    "at": "2026-12-21T10:28:41.951Z"
+  },
+  "arcane/blast-synth": {
+    "mark": "Right",
+    "at": "2026-12-21T10:28:41.951Z"
+  },
+  "arcane/blast-synth/place/take1": {
+    "mark": "Right",
+    "at": "2026-12-21T10:28:41.951Z"
+  },
+  "arcane/blast-synth/burst/take1": {
+    "mark": "Right",
+    "at": "2026-12-21T10:28:41.951Z"
+  },
+  "arcane/nova-synth": {
+    "mark": "Right",
+    "at": "2026-12-21T10:28:41.951Z"
+  },
+  "arcane/nova-synth/burst/take1": {
+    "mark": "Right",
+    "at": "2026-12-21T10:28:41.951Z"
   }
 }

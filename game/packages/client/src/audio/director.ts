@@ -483,7 +483,11 @@ export class SoundDirector {
         const j = q.group === 'ui' ? { rate: 1, gain: 1 } : jitter(this.rand);
         const plan = q.make();
         if (this.hearPlan && !this.hearPlan(plan)) continue;
-        for (const layer of plan.layers) { layer.rate *= j.rate; if (layer.rateTo) layer.rateTo *= j.rate; }
+        for (const layer of plan.layers) {
+          if (layer.fixedRate) continue;
+          layer.rate *= j.rate;
+          if (layer.rateTo) layer.rateTo *= j.rate;
+        }
         this.sink.play(plan, place, q.gain * g * j.gain);
         this.onPlan?.(plan.name, false);
       }

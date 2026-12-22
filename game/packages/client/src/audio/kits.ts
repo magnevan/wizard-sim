@@ -23,6 +23,8 @@ export interface KitLayer {
   /** Playback rate, and where it glides to. */
   rate?: number;
   glide?: number;
+  /** Keep a timed cue aligned with the simulation as rune count changes. */
+  fixedRate?: boolean;
   attack?: number;
   /** For a one-shot that should fade out before the end of the recording. */
   hold?: number;
@@ -165,7 +167,45 @@ export const LIGHTNING_KIT = {
   self: [{ clips: ['y-arc-discharge'], gain: 0.59, rate: 1.1, cents: 160 }],
 } satisfies Kit;
 
+export const LIFE_KIT = {
+  beamStart: [
+    { clips: ['y-life-touch'], gain: 0.48, cents: 90 },
+    { clips: ['y-life-bloom'], gain: 0.42, at: 0.035, rate: 1.14 },
+  ],
+  beam: [
+    { clips: ['y-life-breath'], gain: 0.42, loop: true, scatter: true, attack: 0.14, release: 0.24 },
+    { clips: ['y-life-veil'], gain: 0.15, loop: true, scatter: true, attack: 0.09, release: 0.14 },
+  ],
+  place: [{ clips: ['y-life-bloom'], gain: 0.68, rate: 0.88, cents: 85 }],
+  ground: [{ clips: ['y-life-breath'], gain: 0.115, rate: 0.87, loop: true, scatter: true, attack: 0.48, release: 0.52 }],
+  burst: [
+    { clips: ['y-life-wave'], gain: 0.83, cents: 80 },
+    { clips: ['y-life-bloom'], gain: 0.37, rate: 1.005, at: 0.085 },
+  ],
+  tick: [{ clips: ['y-life-touch'], gain: 0.14, cents: 170 }],
+  land: [{ clips: ['y-life-touch'], gain: 0.36, cents: 120 }],
+} satisfies Kit;
+
+export const ARCANE_KIT = {
+  beamStart: [{ clips: ['y-plasma-break'], gain: 0.86, cents: 85 }],
+  beam: [
+    { clips: ['y-plasma-core'], gain: 0.36, loop: true, scatter: true, attack: 0.045, release: 0.115 },
+    { clips: ['y-plasma-edge'], gain: 0.43, loop: true, scatter: true, attack: 0.065, release: 0.16 },
+  ],
+  place: [
+    { clips: ['y-plasma-break'], gain: 0.42, rate: 1.24, cents: 100 },
+    { clips: ['y-plasma-fuse'], gain: 0.39, fixedRate: true },
+  ],
+  burst: [
+    { clips: ['y-plasma-blast'], gain: 0.98, cents: 90 },
+    { clips: ['y-plasma-break'], gain: 0.56, rate: 1.34, at: 0.018, cents: 130 },
+  ],
+  land: [{ clips: ['y-plasma-break'], gain: 0.52, rate: 1.45, cents: 185 }],
+} satisfies Kit;
+
 export const BUILT_IN_KITS = { sigil: SIGIL_KIT, cold: COLD_KIT, lightning: LIGHTNING_KIT };
+/** Kits still being judged: only the Sound Lab plays them, and the game keeps its own sounds. Move one to BUILT_IN_KITS once it's picked. */
+export const LAB_KITS = { arcane: ARCANE_KIT, life: LIFE_KIT };
 const live: Partial<Record<ElementName, Kit>> = { ...BUILT_IN_KITS };
 
 /** A kit without its layers under review: what the game plays while they're judged. */
@@ -186,7 +226,8 @@ export function kitPlan(name: string, ls: readonly KitLayer[], rand: Rand, rate 
   const layers = ls.map((l): Layer => ({
     clip: pick(l.clips, rand),
     gain: l.gain * gain,
-    rate: rate * (l.rate ?? 1) * Math.pow(2, ((rand() * 2 - 1) * (l.cents ?? 0)) / 1200),
+    rate: (l.fixedRate ? 1 : rate) * (l.rate ?? 1) * Math.pow(2, ((rand() * 2 - 1) * (l.cents ?? 0)) / 1200),
+    fixedRate: l.fixedRate,
     rateTo: l.glide ? rate * l.glide : undefined,
     at: l.at ?? 0,
     attack: l.attack ?? 0.002,

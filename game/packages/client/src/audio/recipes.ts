@@ -19,6 +19,8 @@ export interface Layer {
   /** Playback rate at the start, and at the end if it glides. */
   rate: number;
   rateTo?: number;
+  /** Preserve timing through per-cast pitch variation. */
+  fixedRate?: boolean;
   /** Seconds after the sound's start. */
   at: number;
   /** Seconds to fade in. */

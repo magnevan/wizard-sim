@@ -12,7 +12,7 @@
 import { BANK } from './bank.gen';
 import { AudioEngine, loadBank, type Volumes } from './engine';
 import { SoundDirector, type SoundSink } from './director';
-import { SYNTH_IDS } from './synth';
+import { LAB_ONLY, SYNTH_IDS } from './synth';
 import type { Plan } from './recipes';
 import type { EnvName, Place } from './variation';
 import { opt } from '../dev-options';
@@ -89,7 +89,7 @@ export class GameAudio implements SoundSink {
       e.setVolumes(this.volumes);
       this.engine = e;
       // the code-made clips render one at a time, with room for frames between them
-      const ids = [...SYNTH_IDS];
+      const ids = SYNTH_IDS.filter((id) => !LAB_ONLY.test(id));
       const step = () => { e.warm(ids.splice(0, 1)); if (ids.length) setTimeout(step, 12); };
       setTimeout(step, 12);
       void loadBank(e, BANK, async (id) => {

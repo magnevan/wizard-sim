@@ -51,6 +51,10 @@
   "fall": {
    "source": "fall",
    "duration": 2.5
+  },
+  "rise": {
+   "source": "rise",
+   "duration": 1.8333
   }
  },
  "attacks": [],

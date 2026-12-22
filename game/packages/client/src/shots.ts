@@ -107,7 +107,7 @@ const SHOTS: Record<string, Shot> = {
   'say-guard-off': { room: 'opening', wiz: [[418, 253], [416, 254]], gob: [], yard: 'over', say: 'wellLight' },
   'say-nurse': { room: 'opening', wiz: [[561, 316], [564, 318]], gob: [], face: 0.5, say: 'feeds' },
   'say-nurse-off': { room: 'opening', wiz: [[570, 285], [572, 286]], gob: [], face: 0.25, say: 'thorns' },
-  'say-teacher-off': { room: 'opening', wiz: [[364, 172], [366, 174]], gob: [], court: 'dead' },
+  'say-teacher-off': { room: 'opening', wiz: [[356, 180], [354, 183]], gob: [], court: 'dead' },
   // the straw bales at the guardhouse's end
   'opening-bales': { room: 'opening', wiz: [[406, 242], [401, 243]], gob: [] },
   'opening-loose': { room: 'opening', wiz: [[424, 243], [426, 243]], gob: [], orderly: 'dark' },

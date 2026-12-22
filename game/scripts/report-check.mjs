@@ -1,9 +1,11 @@
-// The F8 report box in real Chrome: F8 opens it and pauses the sim; typing (digits too) stays in the box and
+// The report box in real Chrome: F8 (or F9) opens it and pauses the sim; typing (digits too) stays in the box and
 // doesn't switch rooms, from the first key after F8 on the first open (the box's chunk is held back while those
-// keys are pressed); Esc closes it without opening the menu; Enter opens a pre-filled GitHub issue URL
-// (title, room, checkpoint, commit) and the frame is on the clipboard; a screenshot of the open box.
+// keys are pressed); Esc closes it without opening the menu; Enter sends what the box showed, a refusal says why, and
+// the match log that was sent replays to the same world (read-report.mjs); the GitHub button opens a pre-filled issue
+// URL and puts the frame on the clipboard; screenshots of the open box.
 // Usage (after npm run build): node scripts/report-check.mjs [--out dir]
-import { mkdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { ROOT, launchChrome, startPreview } from './serve.mjs';
 
@@ -20,20 +22,28 @@ try {
   const p = await browser.newPage();
   p.on('pageerror', (e) => fail('page error: ' + e.message));
   await p.setViewport({ width: 1280, height: 800 });
-  await p.evaluateOnNewDocument(() => { window.__opened = []; window.open = (u) => { window.__opened.push(String(u)); return null; }; });
+  await p.evaluateOnNewDocument(() => { window.__reportUrl = 'https://reports.test/in'; window.__opened = []; window.open = (u) => { window.__opened.push(String(u)); return null; }; });
   // the box's chunk waits for release(), so the first keys are pressed while it still loads
   let release, held = false;
   const gate = new Promise((ok) => { release = ok; });
   await p.setRequestInterception(true);
+  const posted = [];
+  let answer = { ok: true };
   p.on('request', (req) => {
+    if (req.url().startsWith('https://reports.test/')) {
+      if (req.method() !== 'POST') fail(`the report was sent with ${req.method()} (a preflight the receiver can't answer?)`);
+      void req.fetchPostData().then((d) => { posted.push(d); return req.respond({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(answer) }); });
+      return;
+    }
     if (/\/report-[^/]*\.js$/.test(new URL(req.url()).pathname)) { held = true; void gate.then(() => req.continue()); }
     else void req.continue();
   });
-  await p.goto(`${ROOT}?timerloop=1&at=free#infirmary`);
+  await p.goto(`${ROOT}?timerloop=1&at=free&kitart=0&norender=1#infirmary`);
   await p.waitForFunction(() => !!window.wizardSim?.menu, { timeout: 90000, polling: 100 });
   const st = () => p.evaluate(() => ({ tick: window.wizardSim.world.clock[0], menu: window.wizardSim.menu.open, hash: location.hash }));
   const field = () => p.evaluate(() => document.querySelector('textarea')?.value ?? null);
-  await sleep(1500);
+  // some play for the log first (two seconds of it, however slow the machine)
+  await p.waitForFunction(() => window.wizardSim.world.clock[0] > 130, { timeout: 120000, polling: 100 });
 
   await p.keyboard.press('F8');
   await p.keyboard.type('Maul clipz');
@@ -64,28 +74,60 @@ try {
   await sleep(300);
   const d = await st();
   if (d.menu) fail('Esc in the box opened the menu');
-  await sleep(400);
-  if ((await st()).tick === d.tick) fail('the sim stayed paused after the box closed');
+  await p.waitForFunction((t) => window.wizardSim.world.clock[0] > t, { timeout: 15000, polling: 50 }, d.tick).catch(() => fail('the sim stayed paused after the box closed'));
 
-  await p.keyboard.press('F8');
+  // F9 opens it too on a build (its pins are the dev server's), and Enter sends the report where __reportUrl says
+  await p.keyboard.press('F9');
   await sleep(300);
   if (await field() !== '') fail(`the box reopened holding ${JSON.stringify(await field())}`);
+  await p.keyboard.press('Enter');
+  await sleep(200);
+  if (posted.length) fail('an empty report was sent');
   await p.keyboard.type('Second note');
   await p.keyboard.down('Shift'); await p.keyboard.press('Enter'); await p.keyboard.up('Shift');
   await p.keyboard.type('More detail here');
+  await p.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent === 'Read all of it').click());
+  await p.waitForFunction(() => document.querySelector('pre')?.textContent.includes('More detail here'), { timeout: 10000, polling: 50 });
+  await p.screenshot({ path: join(out, 'report-text.png') });
+  const shown = await p.evaluate(() => document.querySelector('pre').textContent);
+  answer = { ok: false, error: 'the inbox is full for today' };
   await p.keyboard.press('Enter');
+  await p.waitForFunction(() => document.body.textContent.includes('Not sent: the inbox is full for today'), { timeout: 20000, polling: 50 }).catch(() => fail('a refused report did not say so'));
+  answer = { ok: true };
+  await p.keyboard.press('Enter');
+  await p.waitForFunction(() => document.body.textContent.includes('Sent, thank you'), { timeout: 20000, polling: 50 }).catch(() => fail('a sent report did not say so'));
+  if (posted.length !== 2) fail(`expected two posts (one refused), got ${posted.length}`);
+  const sent = JSON.parse(posted.at(-1));
+  // the time it was made is the only line that may differ from what the player read
+  const same = (t) => t.replace(/^Made: .*$/m, '');
+  if (same(sent.text) !== same(shown)) fail('what was sent is not what the box showed');
+  if (!sent.picture.startsWith('/9j/')) fail('no JPEG with the report');
+  const report = join(out, 'report.json.gz');
+  writeFileSync(report, Buffer.from(sent.log, 'base64'));
+  console.log(`sent ${sent.id}: ${Math.round(posted.at(-1).length / 1024)} KB, log ${Math.round((sent.log.length * 0.75) / 1024)} KB`);
+  const read = execFileSync(process.execPath, [join(import.meta.dirname, 'read-report.mjs'), report], { encoding: 'utf8' });
+  if (!/Same as the player's world throughout \([1-9]/.test(read)) fail(`the sent match does not replay:\n${read.slice(-1500)}`);
+  await p.waitForFunction(() => document.querySelector('textarea').getBoundingClientRect().height === 0, { timeout: 8000, polling: 100 }).catch(() => fail('the box stayed open after sending'));
+
+  // the GitHub button: a pre-filled issue, the picture on the clipboard
+  await p.keyboard.press('F8');
   await sleep(300);
+  await p.keyboard.type('Third note');
+  await p.keyboard.down('Shift'); await p.keyboard.press('Enter'); await p.keyboard.up('Shift');
+  await p.keyboard.type('Even more');
+  await p.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent === 'GitHub issue').click());
+  await sleep(500);
   const opened = await p.evaluate(() => window.__opened);
   if (opened.length !== 1) fail(`expected one issue page, got ${opened.length}`);
   const u = new URL(opened[0] ?? 'about:blank');
   const title = u.searchParams.get('title'), body = u.searchParams.get('body') ?? '', labels = u.searchParams.get('labels');
   console.log('title:', title, '| labels:', labels);
-  console.log(body);
   if (!u.href.startsWith('https://github.com/magnevan/wizard-sim/issues/new')) fail('wrong repo URL');
-  if (title !== 'Second note') fail('title is not the first line');
-  if (!body.includes('More detail here')) fail('the second line is missing from the body');
+  if (title !== 'Third note') fail('title is not the first line');
+  if (!body.includes('Even more')) fail('the second line is missing from the body');
   if (!/checkpoint `[a-z-]+`/.test(body)) fail('no checkpoint in the body');
   if (!/commit `[0-9a-f]{7,}/.test(body)) fail('no commit in the body');
+  await sleep(1500);
   const clip = await p.evaluate(async () => { try { const items = await navigator.clipboard.read(); return items.flatMap((i) => i.types); } catch (e) { return ['error: ' + e.message]; } });
   console.log('clipboard:', clip.join(', '));
   if (!clip.includes('image/png')) fail('no screenshot on the clipboard');

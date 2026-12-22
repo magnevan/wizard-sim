@@ -8,9 +8,9 @@
  * Survive's power-ups and run-over card, the device bar). The painted HUD (painted-hud.ts) is DOM over all of it.
  */
 import * as THREE from 'three';
-import type { World } from '@wizard-sim/sim';
+import { WELL, siteOf, wellAway, type World } from '@wizard-sim/sim';
 import * as X from '../art/px';
-import { Captions } from '../captions';
+import { Captions, GoalArrow } from '../captions';
 import { HudCore } from '../hud-core';
 import { PaintedHud } from '../painted-hud';
 import { EdgeMarksCore, type EdgeCamera, type RectSink } from '../edge-marks-core';
@@ -27,6 +27,9 @@ const AIM_H = 1.3;
 /** How far (u, along the ground) a point behind the camera is brought toward the target, so it projects the right way. */
 const BEHIND_R = 20;
 
+/** u above the ground the well's crystal ends, where the arrow over it points. */
+const CRYSTAL_H = 4.5;
+
 export class Hud3D {
   /** The rune HUD; its seat is the local player's. */
   readonly core = new HudCore(0);
@@ -35,6 +38,8 @@ export class Hud3D {
   readonly paint: PaintedHud;
   /** What somebody near is saying, by their head (DOM). */
   private readonly spoken: Captions;
+  /** The way to the well's crystal (DOM). */
+  private readonly goal: GoalArrow;
   private paintBox = { x: 0, y: 0, w: 0, h: 0 };
   private edges = new EdgeMarksCore();
   private art = X.canvas(1, 1);
@@ -60,6 +65,7 @@ export class Hud3D {
     canvas.style.imageRendering = 'pixelated';
     this.paint = new PaintedHud(canvas.parentElement!);
     this.spoken = new Captions(canvas.parentElement!);
+    this.goal = new GoalArrow(canvas.parentElement!);
     this.core.capCentre = (id) => { const p = this.paint.capCentre(id); return p ? { x: p.x / this.base, y: p.y / this.base } : null; };
     this.core.paintRect = () => { const r = this.paint.rect, k = this.base; return { x: r.x / k, y: r.y / k, w: r.w / k, h: r.h / k, shown: r.shown }; };
   }
@@ -108,6 +114,9 @@ export class Hud3D {
       viewToScreen: (x, y) => { const g = ground(x, y); return this.project(cam, g.x, g.y + AIM_H, g.z, true); },
     };
     this.edges.draw(w, edgeCam, ct, at, this.sink);
+    const away = wellAway(w, this.seat), well = away >= WELL.repairSee && away < Infinity ? siteOf(w.def).well : undefined;
+    const onWell = (h: number) => { const g = ground(well![0], well![1]); return this.project(cam, g.x, g.y + h, g.z, true); };
+    this.goal.update({ x0: 0, y0: 0, x1: this.sw, y1: play.y1 }, well ? onWell(AIM_H) : undefined, well ? onWell(CRYSTAL_H) : undefined, ct);
     this.core.draw(w, t, this.hudW, this.hudH);
     this.paint.update(w, t, this.core);
     const L = this.core.layers, m = Math.round(this.sh * SPEECH_M), pl = this.core.plate;

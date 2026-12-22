@@ -10,7 +10,7 @@ export { archAt, goStep, groupNow, openAtMarkers, partyIn, remaining, runScript,
 export { BATTERY, drivePlace, driving, pedestalNear, siteOf, sprayReach, type BatterySite } from './battery';
 export { GLASS, RAID, glassBack, glassFront, glassJamAt, glassRunning, panesOf } from './battery-glass';
 export { GATE_HOLD, GP, GS, POST, atGate, comradeAt, comradeOf, comrades, sergeantAtGate, sergeantCame } from './battery-guard';
-export { BATTERY_CHECKPOINTS, BSTEP, wellNear } from './battery-waves';
+export { BATTERY_CHECKPOINTS, BSTEP, wellAway, wellNear } from './battery-waves';
 export { createTerrain, terrainNear, terrainAlong, type Terrain } from './terrain';
 export { firstCliff, inRegion, markerOf, markersTagged, propsTagged, regionOf, roomHash, type HeightDef, type MarkerDef, type RegionDef, type RoomDef, type Pt as RoomPt, type Seg as RoomSeg } from './room';
 export * from './config';
@@ -52,7 +52,7 @@ export { WAY, WAYSIDE, wayfarerOf, setOff, wellSince, type Wayfarer } from './wa
 export { wizardsUp } from './rally';
 export { survivePlan, SURVIVE_TIMES, grant, restartRun, raiseAltars, chooseElement, keyWave } from './survive';
 export { botInput, newBotMemory, type BotMemory } from './bot';
-export { tunables, findTunable, overrides, applyOverrides, resetTuning, tuningHash, type Tunable } from './tuning';
+export { tunables, findTunable, overrides, applyOverrides, resetTuning, tuningHash, tuningRevision, type Tunable } from './tuning';
 export { devSpawnEnemy, devSpawnAlly, devRefillRunes, devHeal, devClearEnemies, devWavesFromStart, devStartWave, devSkipLull, devStopWaves, devRestartRun, devStage, devStageOff, devPuppetAttack, devConjure, DEV_WEAPONS, devGuard, DEV_GUARDS, type DevStage } from './dev';
 export { devDirectorDrill } from './dev';
 export { MAX_GROUPS, ORDER, ORDER_NAME, groupHit, groupSeen, groupSize, joinGroup, peel, resetDirector, ruleFired, setOrder, tickRules, wizardCount, wizardNear, wizardNearGroup, type Director, type OrderOpts, type Rule } from './director';

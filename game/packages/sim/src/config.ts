@@ -13,10 +13,10 @@ export const T = (seconds: number): number => Math.round(seconds * 60);
  * the defences go dark, the gate's fire gutters out over `gutter` seconds, and `surge` seconds later (once the well has
  * died, art/power-down.ts, and a quiet beat) you feel the infusion: a Fire pool of your own, `own` runes deep. `through`
  * seconds after that, they come through the gate. Once they're all down, X within `repairReach` of the well's middle
- * stabilizes it (the repair: the client fades to black and back and the well rises, art/power-down.ts); `relit`
+ * mends its crystal (from within `repairSee` the prompt shows, and a press short of `repairReach` pulses the crystal; the repair: the client fades to black and back and the well rises, art/power-down.ts); `relit`
  * seconds after the press its flow is full again and the defences can be possessed again.
  */
-export const WELL = { fail: 75, grace: 6, gutter: 1.4, surge: 3.6, own: 1, through: 2, repairReach: 4, relit: 4.6 } as const;
+export const WELL = { fail: 75, grace: 6, gutter: 1.4, surge: 3.6, own: 1, through: 2, repairReach: 6, repairSee: 12, relit: 4.6 } as const;
 
 /**
  * The campaign's early going. `regen`: your own pools' R in a campaign area, far under the arenas' (at their rate a

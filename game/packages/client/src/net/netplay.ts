@@ -37,6 +37,7 @@ import { roomOf, scenarioOfRoom } from '../scenarios';
 import { fromB64, toB64, type Bus } from './bus';
 import { LinkSim, PRESETS } from './linksim';
 import { inputsFit, packSnap, parseControl, parseLobby, snapFits, unpackSnap, type Control, type HostMsg, type JoinMsg, type LobbyMsg, type StartMsg, type TuneAt, type Welcome } from './peer-msg';
+import type { NetNow } from '../match-log';
 import type { RtcBus } from './webrtc';
 
 /** Bump when the sim or the protocol changes in a way that breaks lockstep between builds. */
@@ -386,6 +387,11 @@ export class NetPlay {
     this.render();
   }
 
+  /** How the match this page is in began, for the match log (match-log.ts). `tunes` is the live schedule. */
+  get began(): { match: string; seat: number; players: number; room: string; checkpoint?: string; party?: PartyState; tunes: readonly TuneAt[] } {
+    return { match: this.match, seat: this.seat, players: this.players, room: roomOf(this.room), checkpoint: this.checkpoint, party: this.party, tunes: this.tunes };
+  }
+
   // ---- drop-out and rejoin ----
 
   /** The lowest seat still playing (from this page's view) speaks for everyone. */
@@ -616,6 +622,14 @@ export class NetPlay {
   private onRtt(ms: number): void {
     this.rttLast = ms; this.rttSamples++;
     this.rtt = this.rtt ? this.rtt * 0.8 + ms * 0.2 : ms;
+  }
+
+  /** The network as the match log samples it (match-log.ts), once a frame. */
+  sample(): NetNow | null {
+    const s = this.session;
+    if (!s) return null;
+    const seats = Array.from({ length: this.players }, (_, p) => (s.isGone(s.tick, p) ? 'gone' : s.isOut(p) ? 'quiet' : 'here'));
+    return { rtt: this.rtt, seats, replayed: s.replayed, waited: s.waitedTicks, lag: s.lag, desyncs: s.desyncs };
   }
 
   /** The debug line's network part. */

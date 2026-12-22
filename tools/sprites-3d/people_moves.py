@@ -34,6 +34,7 @@ PEOPLE = {
         'hop': ('old-soldier-fight/animation.glb', 'back_jump_inplace', 0.08, None, False, None),
         'strike': ('old-soldier-fight/animation.glb', 'right_hand_sword_slash', 0, None, False, None),
         'fall': ('old-soldier-fight/animation.glb', 'knock_down', 0, None, False, None),
+        'rise': ('old-soldier-rise/animation.glb', None, 0, None, False, None),
     },
     'young-soldier': {
         'practise': ('young-soldier-clips/animation.glb', 'right_hand', 0, None, False, None),

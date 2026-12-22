@@ -25,7 +25,7 @@ RING = 0.14          # the ring's width, as a share of the radius
 FIELD = 1 - RING     # the design's circle inside the ring
 SIZE = 5.6           # u across, when a scene doesn't say
 # the stones by name -> their kind k (1 and 2 are the bands' and medallions': tess_layout.py inlays())
-KINDS = {'cream': 3, 'honey': 4, 'teal': 5, 'slate': 6, 'clay': 7}
+KINDS = {'cream': 3, 'honey': 4, 'teal': 5, 'slate': 6, 'clay': 7, 'lapis': 8, 'gold': 9, 'pale': 10}
 
 
 def _at(r, deg):
@@ -125,8 +125,34 @@ def blades():
     return out
 
 
+def _wreath(r0, r1, n, kind):
+    """A band round the middle from r0 to r1, in n stones."""
+    a = _annulus(r0, r1); return [(a.intersection(_sector(2, 360 * (i - 0.5) / n, 360 * (i + 0.5) / n)), kind) for i in range(n)]   # (a stone, not a joint, at each quarter)
+
+
+def _diamond(r, h, w, deg):
+    """A lozenge standing at r toward deg, h long outward and w wide."""
+    return rotate(Polygon([(0, -r - h / 2), (w / 2, -r), (0, -r + h / 2), (-w / 2, -r)]), deg, origin=(0, 0))
+
+
+def honours():
+    """The graduates' star: eight long points of pale stone and lapis on a pale floor, in a lapis band with a lozenge at
+    each quarter. Big (12 u or more across): the middle of a court where people gather round it. One in the academy."""
+    out = [(_boss(0.1), 'gold')]
+    for d in range(0, 360, 90):
+        out += [(_diamond(0.845, 0.08, 0.07, d), 'lapis'), (_diamond(0.845, 0.19, 0.17, d), 'cream')]
+    for d in range(45, 360, 90): out += [(_diamond(0.835, 0.13, 0.10, d), 'gold')]
+    for d in range(0, 360, 45):   # a pair of leaves of pale stone each side of every lozenge
+        for s in (-1, 1):
+            c = d + s * (15.5 if d % 90 == 0 else 13)
+            out.append((Polygon([_at(0.765, c - s * 6), _at(0.83, c - s * 1.5), _at(0.905, c + s * 6), _at(0.80, c + s * 4.5)]), 'cream'))
+    out += _star(4, 0.665, 0.215, 'cream', 'lapis') + _star(4, 0.57, 0.28, 'cream', 'lapis', 45)
+    return out + _wreath(0.70, 0.735, 24, 'gold') + _wreath(0.735, 1, 32, 'lapis')
+
+
 # every design (what each is for: its function above): its shapes, the stone of its ground and of its ring, how many sectors the ground is cut in
-# (from north, or half a sector before it with phase 0.5, the default) and how much of its middle isn't
+# (from north, or half a sector before it with phase 0.5, the default) and how much of its middle isn't; `ring_w` its ring's own width (a share of
+# the radius), `rows` the radii its ground is cut at as well, `segs` the ring's stones, `size` its own size when a scene doesn't say
 DESIGNS = {
     'compass': dict(draw=compass, field='teal', ring='cream', cuts=8, middle=0, phase=0),
     'sun': dict(draw=sun, field='clay', ring='honey', cuts=8, middle=0, phase=0),
@@ -134,38 +160,44 @@ DESIGNS = {
     'star': dict(draw=star, field='slate', ring='honey', cuts=8, middle=0),
     'leaf': dict(draw=leaf, field='teal', ring='honey', cuts=4, middle=0),
     'flame': dict(draw=flame, field='slate', ring='clay', cuts=8, middle=0),
+    'honours': dict(draw=honours, field='pale', ring='gold', cuts=24, middle=0, ring_w=0.045, rows=(0.45,), segs=32, size=12.8),
     'blades': dict(draw=blades, field='slate', ring='honey', cuts=8, middle=0.6),
 }
+
+
+def size_of(design): return DESIGNS[design].get('size', SIZE)
 
 
 def _polys(g): return [p for p in getattr(g, 'geoms', [g]) if p.geom_type == 'Polygon' and not p.is_empty]
 
 
-def _cut(g, depth=0):
+def _cut(g, depth=0, tol=0.006):
     """g as whole stones: no holes, at most MAXV corners, halved across its longer side until so."""
     out = []
     for p in _polys(g):
-        s = p.simplify(0.006)
+        s = p.simplify(tol)
         if s.geom_type == 'Polygon' and not s.interiors and len(s.exterior.coords) - 1 <= MAXV: out.append(s); continue
         if depth > 6: continue
         x0, y0, x1, y1 = p.bounds; mx, my = (x0 + x1) / 2, (y0 + y1) / 2
         for half in ((box(x0, y0, mx, y1), box(mx, y0, x1, y1)) if x1 - x0 > y1 - y0 else (box(x0, y0, x1, my), box(x0, my, x1, y1))):
-            out += _cut(p.intersection(half), depth + 1)
+            out += _cut(p.intersection(half), depth + 1, tol)
     return out
 
 
 def mosaic(design):
     """The design's stones in its unit circle: [(polygon, kind name)], none over another."""
-    D = DESIGNS[design]; out = []; over = Polygon(); field = _disc(FIELD, 48)
+    D = DESIGNS[design]; tol = 0.006 * SIZE / size_of(design); out = []; over = Polygon(); inner = 1 - D.get('ring_w', RING); field = _disc(inner, 48)
     for g, k in D['draw']():
         g = g.buffer(0).intersection(field); seen = g.difference(over); over = over.union(g)
-        out += [(p, k) for p in _cut(seen) if p.area > 4e-4]
+        out += [(p, k) for p in _cut(seen, tol=tol) if p.area > 4e-4]
     # the ground: sectors round a middle (`middle`, its radius) left in a few big stones, so no fan of slivers meets there
     n = D['cuts']; ground = field.difference(over); mid = _disc(D['middle'], 48)
     parts = [ground.intersection(mid)] + [ground.difference(mid).intersection(_sector(2, 360 * (i - D.get('phase', 0.5)) / n, 360 * (i + 1 - D.get('phase', 0.5)) / n)) for i in range(n)]
-    for part in parts: out += [(p, D['field']) for p in _cut(part) if p.area > 1e-3]
-    ring = _annulus(FIELD, 1); m = D.get('segs', 16)
-    for i in range(m): out += [(p, D['ring']) for p in _cut(ring.intersection(_sector(2, 360 * i / m, 360 * (i + 1) / m)))]
+    if D.get('rows'):
+        rows = (0, *D['rows'], 1); parts = [q.intersection(_annulus(a, b) if a else _disc(b, 48)) for q in parts for a, b in zip(rows, rows[1:])]
+    for part in parts: out += [(p, D['field']) for p in _cut(part, tol=tol) if p.area > 1e-3]
+    ring = _annulus(inner, 1); m = D.get('segs', 16)
+    for i in range(m): out += [(p, D['ring']) for p in _cut(ring.intersection(_sector(2, 360 * i / m, 360 * (i + 1) / m)), tol=tol)]
     return out
 
 
@@ -210,11 +242,12 @@ def crowded(st, cell=0.5):
 if __name__ == '__main__':
     import sys
     from PIL import Image, ImageDraw
-    COL = {'cream': (226, 212, 184), 'honey': (172, 130, 84), 'teal': (92, 120, 108), 'slate': (96, 93, 102), 'clay': (154, 96, 76)}
+    COL = {'lapis': (46, 55, 98), 'gold': (206, 156, 70), 'pale': (180, 160, 128), 'cream': (226, 212, 184), 'honey': (172, 130, 84), 'teal': (92, 120, 108), 'slate': (96, 93, 102), 'clay': (154, 96, 76)}
     W = 420; im = Image.new('RGB', (W * len(DESIGNS), W), (150, 136, 120)); d = ImageDraw.Draw(im); back = {v: k for k, v in KINDS.items()}
     for i, name in enumerate(DESIGNS):
-        st = stones('x', 0, dict(design=name, x=0, y=0))
-        s = W * 0.46 / (SIZE / 2)
+        z = size_of(name); st = stones('x', 0, dict(design=name, x=0, y=0, size=z))
+        s = W * 0.46 / (z / 2)
         for t in st: d.polygon([(W * (i + 0.5) + x * s, W / 2 + y * s) for x, y in t['q']], fill=COL[back[t['k']]])
-        print(name, len(st), 'stones, at most', [crowded(stones('x', 0, dict(design=name, x=0, y=0, size=z))) for z in (4, 5, 6)], 'in a cell at 4, 5 and 6 u')
+        zs = (4, 5, 6) if z == SIZE else (z - 2, z, z + 2)
+        print(name, len(st), 'stones, at most', [crowded(stones('x', 0, dict(design=name, x=0, y=0, size=q))) for q in zs], 'in a cell at', *zs, 'u')
     im.save(sys.argv[1])

@@ -86,8 +86,10 @@ const CONTROLS: [string, string][] = [
   ['F1', 'What your runes do (Shift+F1: numbers)'],
   ['F2 F3 F4', 'Tuning, tools, stats panels'],
   ['F7', 'Frame profiler (where the time goes)'],
-  ['F8', 'Report an issue (opens GitHub)'],
-  ['F9', 'Pins: note what you see here, for Claude (dev server)'],
+  ...(import.meta.env.DEV ? [
+    ['F8', 'Report a problem'],
+    ['F9', 'Pins: note what you see here, for Claude (dev server)'],
+  ] satisfies [string, string][] : [['F9 or F8', 'Report a problem']] satisfies [string, string][]),
   ['F10', 'Grey walk: next walk on the route line (Shift: hide)'],
   ['Hold Alt', 'Inspect what is under the cursor'],
 ];
@@ -275,7 +277,7 @@ export class EscMenu {
         { text: 'Esc, Start or Enter on Resume to go back.', col: COL.dim },
         ...(this.host.report ? [
           { text: '', col: COL.sub },
-          { item: { label: 'Report an issue  (F8)', blurb: 'Write a line about what you saw; it opens as a GitHub issue with where you are.', enabled: true, act: () => this.host.report!() } },
+          { item: { label: `Report a problem  (${import.meta.env.DEV ? 'F8' : 'F9'})`, blurb: 'Write a line about what you saw. It goes with a recording of the match, so we can play it again.', enabled: true, act: () => this.host.report!() } },
         ] : []),
       ];
     }

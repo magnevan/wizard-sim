@@ -290,6 +290,9 @@ export function composeDeath(kind: typeof DEATH_KINDS[number], el: ElementName |
   return { name: `death:${kind}`, layers, wet: 0.04 };
 }
 
+/** The bench machine's chime for the n-th blade lit: a step higher for each seat (sim teaching.ts). */
+export const composeBench = (n: number, rand: Rand = Math.random): Plan => one('bench', pick(['life-chime-1', 'life-chime-2'], rand), 0.9, 0.9 + 0.12 * n, 0);
+
 export const composeDowned = (): Plan => many('downed', 0.1, ['y-lose', 0.5, 1.5], ['punch-heavy-1', 0.7]);
 
 export const composeFootstep = (rand: Rand = Math.random, heavy = false): Plan => {

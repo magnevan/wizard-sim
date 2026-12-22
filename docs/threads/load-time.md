@@ -33,7 +33,7 @@ The scenario-change rows also run when switching rooms in a running game. A room
 - [ ] [#260](https://github.com/magnevan/wizard-sim/issues/260), only if the numbers show scene construction or texture decode matter.
 
 ## Done
-- [x] The steps overlap: the spells' shaders compile from the start of the load and the ground's from early in the build, while the page downloads and builds; the rest go over a few at a time; models and map textures download together ([code/2026-12-22-load-overlap](../decisions/code/2026-12-22-load-overlap.md)). In the opening 206 of 322 programs are handed over before the map is up (11 before). The gain in seconds is still to be measured on the laptop.
+- [x] The steps overlap: the spells' shaders compile from the start of the load and the ground's from early in the build, while the page downloads and builds; the rest go over a few at a time; models and map textures download together ([code/2026-12-22-load-overlap](../decisions/code/2026-12-22-load-overlap.md)). In the opening 206 of 322 programs are handed over before the map is up (11 before). On the laptop with an empty shader cache: playable in 52.5 s against 61.5 s, the longest freeze 3 to 4 s against 19 to 24 s.
 - [x] Effects' shared noise and the three slowest effects made cheap to compile, see-through walls compiled at load: 285 s to 196 s of compile work in the opening, by Direct3D's compiler in the cloud.
 - [x] The loading screen shows every stage live, with counts, files and freezes, and a copy button.
 - [x] Floors: baking and drawing share a program, five weathered floors share one; 31 to 13 floor programs in the opening, about a third of the compile work, and none built mid-walk ([#417](https://github.com/magnevan/wizard-sim/issues/417)).

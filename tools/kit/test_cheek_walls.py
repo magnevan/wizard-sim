@@ -12,21 +12,22 @@ RAMP = dict(x=10, y=4, x2=10, y2=8, dx=1, dy=0, len=6, h=3, low=0)
 
 
 class CheekWalls(unittest.TestCase):
-    def test_the_open_side_is_closed_at_the_drawn_face_with_its_ends(self):
-        # low ground south of it only; within half a unit of the foot there is hardly a drop left
-        segs = cheek_walls(RAMP, lambda x, y, h: y > 8 and h > 0.3)
-        self.assertEqual(segs, [[10, 8 + CHEEK, 15.5, 8 + CHEEK], [10, 8, 10, 8 + CHEEK], [15.5, 8, 15.5, 8 + CHEEK]])
+    def test_the_open_side_is_closed_at_the_drawn_face_down_to_the_foot(self):
+        # level ground at the foot's height, south of it only
+        segs = cheek_walls(RAMP, lambda x, y, h: h if y > 8 else None)
+        self.assertEqual(segs, [[10, 8 + CHEEK, 16, 8 + CHEEK], [10, 8, 10, 8 + CHEEK], [16, 8, 16, 8 + CHEEK]])
 
     def test_both_sides(self):
-        self.assertEqual(len(cheek_walls(RAMP, lambda x, y, h: True)), 6)
-        ys = {s[1] for s in cheek_walls(RAMP, lambda x, y, h: True) if s[1] == s[3]}
-        self.assertEqual(ys, {4 - CHEEK, 8 + CHEEK})
+        segs = cheek_walls(RAMP, lambda x, y, h: h)
+        self.assertEqual(len(segs), 6)
+        self.assertEqual({s[1] for s in segs if s[1] == s[3]}, {4 - CHEEK, 8 + CHEEK})
 
-    def test_a_side_against_higher_ground_or_rock_gets_none(self):
-        self.assertEqual(cheek_walls(RAMP, lambda x, y, h: False), [])
+    def test_a_side_against_higher_ground_or_rock_or_a_kerbs_drop_gets_none(self):
+        for drop in (lambda x, y, h: None, lambda x, y, h: h - 4, lambda x, y, h: 0.2):
+            self.assertEqual(cheek_walls(RAMP, drop), [])
 
     def test_a_break_in_the_low_ground_parts_the_wall(self):
-        segs = cheek_walls(RAMP, lambda x, y, h: y > 8 and not 12 < x < 13)
+        segs = cheek_walls(RAMP, lambda x, y, h: h if y > 8 and not 12 < x < 13 else None)
         self.assertEqual([(s[0], s[2]) for s in segs if s[1] == s[3]], [(10, 12), (13, 16)])
 
 

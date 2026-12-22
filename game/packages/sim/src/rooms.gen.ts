@@ -12,15 +12,15 @@ export const ROOM_META = {
   survive: { w: 48, h: 34, hash: 0x36400ccc },
   battery: { w: 84, h: 72, hash: 0x6db66374 },
   yard: { w: 173, h: 173, hash: 0x5bd80d77 },
-  court: { w: 254, h: 230, hash: 0x93b2c5a0 },
+  court: { w: 254, h: 230, hash: 0x9a9cf186 },
   terraces: { w: 32, h: 24, hash: 0x9843504f },
-  infirmary: { w: 176, h: 102, hash: 0x0dcb4ad9 },
+  infirmary: { w: 176, h: 102, hash: 0x574f6815 },
   buildings: { w: 188, h: 80, hash: 0xcce23b54 },
-  district: { w: 746, h: 466, hash: 0x041a4cf9 },
+  district: { w: 746, h: 466, hash: 0xcff482d7 },
   flame: { w: 90, h: 46, hash: 0xa63bed5f },
-  opening: { w: 746, h: 466, hash: 0xcd2eb9fa },
-  practice: { w: 54, h: 40, hash: 0xb1a21a07 },
-  drum: { w: 54, h: 40, hash: 0xdeefbf20 },
+  opening: { w: 746, h: 466, hash: 0xfe718042 },
+  practice: { w: 54, h: 40, hash: 0x44c98cef },
+  drum: { w: 54, h: 40, hash: 0x43926a88 },
 } as const;
 
 /** The rooms the sim needs at load, already in the entry chunk. */

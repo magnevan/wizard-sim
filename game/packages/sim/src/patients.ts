@@ -60,7 +60,7 @@ export const PATIENT = {
 
 /** w.inf.phase: where a patient has got to. */
 export const PT = { away: 0, coming: 1, down: 2, safe: 3, out: 4, led: 5, cot: 6, toTent: 7, back: 8 } as const;
-/** w.inf.care slots: how many wizards the hurt came for (0: not yet), 1 once somebody has healed three of the bunch at once, ticks since anyone was coming in, or sinking with a wizard near. */
+/** w.inf.care slots: how many wizards the hurt came for (0: not yet), 1 once one wizard has healed three of the bunch at once, ticks since anyone was coming in, or sinking with a wizard near. */
 export const CARE = { came: 0, ring: 1, calm: 2 } as const;
 
 /** The road in, u from the well, from where the bunch turns off to past the guard at its far end. */
@@ -261,13 +261,20 @@ function tickTents(w: World): void {
   }
 }
 
-/** Last in the step, when all its healing is known: who healed whom. */
+/** Last in the step, when all its healing is known: who healed whom, and whether one wizard healed three of the bunch at once. */
 export function latePatients(w: World): void {
   if (!patientsHere(w)) return;
+  const healed = Array.from({ length: MAX_SEATS }, () => 0); // by seat: a bit for each of the bunch
   for (const e of w.events) {
     if (e.src === undefined || e.src < 0 || e.src >= MAX_SEATS || e.who < MAX_SEATS || e.kind !== 'heal') continue;
     const k = w.inf!.slot.indexOf(e.who);
     if (k >= 0) w.inf!.by[k] = e.src;
+    if (k > OLD && !PATIENTS[k].sinking) healed[e.src] |= 1 << k;
+  }
+  for (let s = 0; s < MAX_SEATS; s++) {
+    let n = 0;
+    for (let k = OLD + 1; k < PATIENTS.length; k++) n += (healed[s] >> k) & 1;
+    if (n >= 3) w.inf!.care[CARE.ring] = 1; // they have found the ring
   }
 }
 
@@ -291,7 +298,7 @@ export function tickPatients(w: World): void {
     for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) n++;
     setOut(w, n);
   }
-  let ringed = 0, busy = false;
+  let busy = false;
   tickTents(w);
   mendAtTents(w, well.x, well.y);
   for (let k = 0; k < PATIENTS.length; k++) {
@@ -304,7 +311,7 @@ export function tickPatients(w: World): void {
     const kn = len(b.kx[i], b.ky[i]);
     if (kn > PATIENT.nudge) { b.kx[i] *= PATIENT.nudge / kn; b.ky[i] *= PATIENT.nudge / kn; }
     const healed = b.hp[i] > inf.health[k] + 1e-9;
-    if (healed) { inf.heldT[k] = T(PATIENT.held); if (!p.sinking) ringed++; } else if (inf.heldT[k] > 0) inf.heldT[k]--;
+    if (healed) inf.heldT[k] = T(PATIENT.held); else if (inf.heldT[k] > 0) inf.heldT[k]--;
     // one sinking with nobody near waits as they are, and holds nobody else up
     busy ||= inf.phase[k] === PT.coming || (isSinking(w, k) && (inf.heldT[k] > 0 || wizardWithin(w, b.x[i], b.y[i], PATIENT.seen)));
     if (inf.phase[k] === PT.down && inf.tent[k] && stationOn(w, inf.tent[k] - 1)) b.hp[i] = Math.min(b.maxHp[i], b.hp[i] + b.maxHp[i] / T(TENTS.cure));
@@ -350,5 +357,4 @@ export function tickPatients(w: World): void {
     }
   }
   inf.care[CARE.calm] = busy ? 0 : Math.min(inf.care[CARE.calm] + 1, T(60));
-  if (ringed >= 3) inf.care[CARE.ring] = 1; // they have found the ring
 }

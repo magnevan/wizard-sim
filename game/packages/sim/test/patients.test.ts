@@ -275,6 +275,35 @@ describe('the hurt at the freed well', () => {
     expect(w.inf!.care[CARE.came]).toBe(1);
   });
 
+  it("a ring over the bunch is what puts its prompt away, not several wizards' beams at once", () => {
+    const w = freed(3), b = w.bodies, bunch = [of('wick'), of('joss'), of('hanne')];
+    until(w, () => bunch.every((k) => phase(w, k) === PT.down) && PATIENTS.every((p, k) => !p.sinking || phase(w, k) === PT.down));
+    PATIENTS.forEach((p, k) => { if (p.sinking) mend(w, k); });
+    // each wizard's beam on one of them
+    const slot = (k: number) => w.inf!.slot[k];
+    for (let t = 0; t < T(1.5); t++) {
+      step(w, [0, 1, 2, 3].map((s) => {
+        if (s > 2) return NO_INPUT;
+        const i = slot(bunch[s]);
+        b.x[s] = b.x[i] + [-1.6, 1.6, 0][s]; b.y[s] = b.y[i] + [0, 0, 1.6][s];
+        const ready = w.seats.queueLen[s] > 0 || w.seats.phase[s] !== 0;
+        return quantize({ ...NO_INPUT, press0: !ready && t % 8 === 0 ? EL.life : 0, buttons: ready ? BTN.force : 0, aimX: (b.x[i] - b.x[s]) * 32, aimY: (b.y[i] - b.y[s]) * 32 });
+      }));
+    }
+    expect(bunch.every((k) => b.hp[slot(k)] > PATIENT.hurtHp * b.maxHp[slot(k)])).toBe(true);
+    expect(w.inf!.care[CARE.ring]).toBe(0);
+    // and one wizard's ring
+    const mid = bunch.map(slot);
+    for (const i of mid) w.bodies.hp[i] = w.bodies.maxHp[i] * 0.3;
+    run(w, T(1));
+    b.x[0] = mid.reduce((n, i) => n + b.x[i], 0) / 3; b.y[0] = mid.reduce((n, i) => n + b.y[i], 0) / 3;
+    for (let t = 0; t < T(3) && !w.inf!.care[CARE.ring]; t++) {
+      const ready = w.seats.queueLen[0] > 0 || w.seats.phase[0] !== 0;
+      step(w, [quantize({ ...NO_INPUT, press0: t === 0 ? EL.life : 0, buttons: ready && t < T(0.4) ? BTN.weapon : 0 }), NO_INPUT, NO_INPUT, NO_INPUT]); // let go with the cursor on yourself: the ring
+    }
+    expect(w.inf!.care[CARE.ring]).toBe(1);
+  });
+
   it('a rollback gets the same world: all of it is in the snapshot', () => {
     for (const [make, from] of [[() => freed(2), (w: World) => phase(w, SHIELD) === PT.down], [lit, (w: World) => phase(w, of('wick')) === PT.toTent]] as const) {
       const w = make();

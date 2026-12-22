@@ -9,7 +9,7 @@ topic: 3D view
 
 **Decision.** Two rules, both for every flight.
 - *The drawing.* `KitScene.heightAt` asks a flight's model only for points on its paving, the footprint `tools/kit/room.py` gives the sim (`view3d/flight-foot.ts`). Anywhere else the floor there answers. `flight-foot.test.ts` holds it on every kit scene with a room.
-- *The sim.* A flight's side walls are drawn 0.6 u thick outside its paving, but the sim's wall stood on the paving's edge, so somebody pressed to it stood inside the masonry. A flight never fades, so once they were drawn at the right height they were out of sight. Where the ground beside a flight is lower and walked, `room.py` (`cheek_walls`) now blocks from the wall's drawn outer face. `test_cheek_walls.py` holds it.
+- *The sim.* A flight's side walls are drawn 0.6 u thick outside its paving, but the sim's wall stood on the paving's edge, so somebody pressed to it stood inside the masonry. A flight never fades, so once they were drawn at the right height they were out of sight. Where the ground beside a flight is lower and walked, `room.py` (`cheek_walls`) now blocks from the wall's drawn outer face, all the way to the flight's foot. `test_cheek_walls.py` holds it.
 
 **Consequences.** The court, the practice room, the infirmary, the district and the opening each have a 0.6 u strip less ground along the open sides of their flights. The practice room's hash trail moved for it.
 

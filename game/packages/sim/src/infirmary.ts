@@ -3,12 +3,12 @@
  * outside the academy's main gate on the battery road, where the wounded wait under tents round a well choked by vines.
  *
  *   ARRIVE   you come in with no runes; the well and the glyph lines it feeds are choked and dark
- *   CUT      vine knots round the well's cage and along the first stretch of each line: blows cut them (the blade).
+ *   CUT      vine knots in front of the well and one on each line that feeds a north tent: blows cut them (the blade).
  *            A knot's thorns scratch whoever hits it, lightly at the well, harder on the lines.
  *   LIFE     the well's last knot frees it: it relights faintly and Life spills into everyone (the party learns Life,
  *            CAMPAIGN.life runes, and carries it on to the battery). Your first cast: heal yourself.
  *   RELIGHT  the two lines that feed the north tents are held by a thick knot each: cut it and those tents' healing
- *            stations mend whoever lies in them (tents.ts). The other vined lines clear and relight by themselves, one after
+ *            stations mend whoever lies in them (tents.ts). The other vined lines relight by themselves, one after
  *            another (INF.relight), once the well is free.
  *
  * The knots are the room's markers vine-<group>-<k> (written by tools/kit/trace_plan.py's _vine_knots): the group is

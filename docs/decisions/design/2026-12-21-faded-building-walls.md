@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-21
-topic: 3D view
+topic: Visuals and deaths
 ---
 # A faded building leaves short walls round a dim floor
 

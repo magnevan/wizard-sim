@@ -24,7 +24,7 @@ import type { View3D } from './view3d/view3d';
  * `run`: Survive as bots play it (nobody dies): `lull`, at a portal of the first wave; `fight`, `ticks` into the first wave; `altars`, at them, `ticks` into its pick.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
-export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; drill?: [number, number]; line?: 'show' | 'beaten' | 'wait' | 'raise' | 'fall' | 'open' | 'thrown' | 'tap' | 'sit'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over' | 'run' | 'kneel' | 'out'; court?: CourtMoment; lead?: 'guard' | 'nurse'; then?: [number, number][]; struck?: boolean; say?: LineKey; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out'; run?: 'lull' | 'fight' | 'altars' }
+export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; /** Nobody does anything: it runs on `ticks`, and __advance steps it. */ stand?: boolean; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; drill?: [number, number]; line?: 'show' | 'beaten' | 'wait' | 'raise' | 'fall' | 'open' | 'thrown' | 'tap' | 'sit'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over' | 'run' | 'kneel' | 'out'; court?: CourtMoment; lead?: 'guard' | 'nurse'; then?: [number, number][]; struck?: boolean; say?: LineKey; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out'; run?: 'lull' | 'fight' | 'altars' }
 /** Graduation, moment by moment: before anything, the first lantern, the teacher's call, a spark on its way, everybody's lit, yours surging, bursting, the birds, sent off, the graduates away. */
 type CourtMoment = 'on' | 'first' | 'call' | 'spark' | 'lit' | 'surge' | 'burst' | 'birds' | 'dead' | 'run';
 interface ShotCast { spell: string; at: [number, number]; lag?: number }
@@ -131,6 +131,8 @@ const SHOTS: Record<string, Shot> = {
   'lead-court': { room: 'opening', wiz: [[343, 189], [346, 187]], gob: [], face: 0.25, lead: 'guard', ticks: 420, say: 'thisWay' },
   'lead-ahead': { room: 'opening', wiz: [[375, 233], [372, 230]], gob: [], face: 0, lead: 'guard', ticks: 100 },
   'lead-nurse': { room: 'opening', wiz: [[418, 244], [417, 246]], gob: [], face: 0.25, lead: 'nurse', ticks: 420 },
+  // past the goblin tied at the main gate (sim captive.ts), which throws itself at its rope
+  'gate-goblin': { room: 'opening', wiz: [[418, 252.5], [416, 254]], gob: [], face: 0.9, stand: true, ticks: 90 },
   // the yard's soldiers, by the east wall, and its weapon rack
   'opening-soldiers': { room: 'opening', wiz: [[433, 232], [430, 230]], gob: [] },
   'opening-soldiers-loose': { room: 'opening', wiz: [[435, 228], [433, 231]], gob: [], yard: 'loose' },
@@ -449,6 +451,10 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
   if (shot.line) {
     stageLine(world, view, shot.line);
     shotStep = () => { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); };
+  }
+  if (shot.stand) {
+    shotStep = () => { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); };
+    for (let k = 0, n = optNum('shotTicks', shot.ticks ?? 0); k < n; k++) shotStep();
   }
   if (shot.orderly) stageOrderly(world, view, shot.orderly);
   if (shot.court) stageCourt(world, view, shot.court);

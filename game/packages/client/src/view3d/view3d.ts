@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, lineLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, stationOn, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, EV, workAdd } from '@wizard-sim/sim';
+import { captiveBody, isApart, KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, lineLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, stationOn, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, EV, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -41,6 +41,7 @@ import { wayfarerBodyFx, wayfarerSeat } from './wayside';
 import { HEAD } from '../captions';
 import { Townsfolk } from './townsfolk';
 import { GuideView, guideBodyFx } from './guide';
+import { CaptiveView, captiveBodyFx } from './captive';
 import { setStreetLamps } from '../world/kit-lights';
 import { WIND } from '../world/weather';
 import { Pick, uprightOf } from './body-pick';
@@ -130,6 +131,7 @@ export class View3D implements GameView {
   private line: LineView | null = null;
   private orderly: OrderlyView | null = null;
   private guide: GuideView | null = null;
+  private captive: CaptiveView | null = null;
   private patients: PatientsView | null = null;
   private sunk: SunkRings | null = null;
   /** Survive's altars and portals, made the first time a run is drawn. */
@@ -539,7 +541,7 @@ export class View3D implements GameView {
     const b = w.bodies, pick = new Pick(ray, groundAt), t = this.camera.target, far = this.camera.span() * 1.2;
     let near = 0;
     for (let i = 0; i < MAX_BODIES; i++) {
-      if (!b.kind[i] || i === but || Math.hypot(sceneX(b.x[i]) - t.x, sceneZ(b.y[i]) - t.z) > far) continue;
+      if (!b.kind[i] || i === but || isApart(w, i) || Math.hypot(sceneX(b.x[i]) - t.x, sceneZ(b.y[i]) - t.z) > far) continue;
       const up = uprightOf(w, i);
       let foot = up ? null : this.bodies.stoodAt(i);
       if (up) {
@@ -599,7 +601,7 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? captiveBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     this.bodies.standAt = (i) => this.batteryView.standAt(w, i);
     this.hud.rune = this.localSeat >= 0 ? this.spells.infusion.rune(this.localSeat, infT, (i) => this.drawnAt(w, i, alpha)) : null;
     // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)
@@ -686,6 +688,8 @@ export class View3D implements GameView {
       syncRoadOut(w);
       if (w.guide) (this.guide ??= new GuideView(this.scene)).sync(w, now, (s) => this.isLocal(s), (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y));
       else this.guide?.hide();
+      if (captiveBody(w, 'goblin') >= 0) (this.captive ??= new CaptiveView(this.scene)).sync(w, (i, name) => this.bodies.boneAt(i, name), ground, this.kit.data);
+      else this.captive?.hide();
       // the hurt by the well: nothing is made or posed while nobody is near it
       if (patientsHere(w)) (this.patients ??= new PatientsView(this.scene)).sync(w, alpha, now / 1000, (i) => this.drawnAt(w, i, alpha), ground, this.kit.data);
       else this.patients?.hide();

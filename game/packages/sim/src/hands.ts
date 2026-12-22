@@ -35,7 +35,7 @@ import { fullMask, spawnFront } from './structures';
 import { cosTurns, sinTurns } from './trig';
 import { clipRay } from './walls';
 import { siphon, siphonTarget } from './held';
-import { KIND, MAX_SEATS, PF, ZONE, loseWeapon, mendable, regenRate, runeMax, type World } from './world';
+import { KIND, MAX_SEATS, PF, ZONE, alive, loseWeapon, mendable, regenRate, runeMax, type World } from './world';
 
 /** Ticks a press may last and still be a tap (Strike rather than Heavy). */
 export const TAP = T(0.25);
@@ -137,7 +137,7 @@ function dash(w: World, i: number, face: number, k: number): void {
   // bodies along the lane, nearest first
   const lane: number[] = [];
   for (let j = 0; j < b.kind.length; j++) {
-    if (j === i || b.kind[j] === KIND.none) continue;
+    if (j === i || !alive(w, j)) continue;
     const rx = b.x[j] - x, ry = b.y[j] - y, along = rx * dx + ry * dy, side = Math.abs(-rx * dy + ry * dx);
     if (along > 0 && along < reach + b.r[j] && side < b.r[j] + 0.5) lane.push(j);
   }
@@ -165,7 +165,7 @@ function lash(w: World, i: number, face: number, k: number): void {
   const b = w.bodies, x = b.x[i], y = b.y[i], range = (STRUCT.reach.lightning ?? 3.4) * ARMS.heavyReach, p = weaponPayload(w.seats.weaponEls, i);
   let first = -1, bd = range + 1;
   for (let j = 0; j < b.kind.length; j++) {
-    if (j === i || b.kind[j] === KIND.none || grounded(w, j) || !inCone(x, y, face, 0.12, range, b.x[j], b.y[j], b.r[j])) continue;
+    if (j === i || !alive(w, j) || grounded(w, j) || !inCone(x, y, face, 0.12, range, b.x[j], b.y[j], b.r[j])) continue;
     const d = len(b.x[j] - x, b.y[j] - y);
     if (d < bd) { bd = d; first = j; }
   }

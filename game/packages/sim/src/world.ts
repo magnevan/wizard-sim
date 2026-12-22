@@ -6,6 +6,7 @@
  * Entities are slots in a pool: `alive[i]` (or `kind[i]`) marks a used slot, and iteration
  * always runs in slot order, so every peer visits entities in the same order.
  */
+import { ARCHETYPES } from './archetypes';
 import { PATIENTS } from './patients-roster';
 import { ARENA, ARMS, BODY, CASTING, CELL, NAV, PERKS, RUNES, T, WELL } from './config';
 import { EL, KEYED_EL, N_EL, elementName, slotHolds } from './elements';
@@ -720,6 +721,8 @@ export const cheatsOf = (w: World): CheatState | undefined =>
 
 /** People who lead the way (guide.ts): per leader ints and places along their route, and per seat ticks without input. */
 export interface Guide { state: Int32Array; pos: Float64Array; idle: Int32Array }
+/** The goblin tied at the main gate and its guard (captive.ts): their bodies, and the clock of its throws at the rope. */
+export interface Captive { state: Int32Array }
 /** The opening's spoken lines (talk.ts): per place the one being said and those waiting, and when each was last asked for. */
 export interface Talk { state: Int32Array; queue: Int32Array; by: Int32Array; told: Int32Array }
 
@@ -767,6 +770,8 @@ export interface World {
   road: Road | null;
   /** People who lead the way (guide.ts): a world whose room has their routes. */
   guide: Guide | null;
+  /** The goblin tied at the main gate (captive.ts): a world whose room has that gate's marker. */
+  captive: Captive | null;
   /** The practice drum's state (drum.ts). Only a drum world has one. */
   drum: Drum | null;
   /** The sergeant's exercise (line-bout.ts), in a drum world. */
@@ -976,7 +981,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, drum: null, bout: null, flame: null, talk: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, captive: null, drum: null, bout: null, flame: null, talk: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [],
   };
@@ -1026,11 +1031,15 @@ export function spawnBody(w: World, slot: number, kind: number, team: number, x:
 export const isPropWall = (w: World, k: number): boolean => k >= w.def.rock.length && k < w.terrain.n;
 
 export const tickOf = (w: World): number => w.clock[0];
+/** Is body i no part of any fight (Archetype.apart)? */
+export const isApart = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.ally && !!ARCHETYPES[w.bodies.arch[i]].apart;
 /** Is body i a wizard inside a hop's safe window: no blow, bolt or shove can hit them. */
 export const hopSafe = (w: World, i: number): boolean => i < MAX_SEATS && w.seats.hopCd[i] > T(ARMS.hopGap);
 
-/** Is body slot i in use (anything that can be hit: a wizard, a dummy, an enemy)? */
-export const alive = (w: World, i: number): boolean => w.bodies.kind[i] !== KIND.none;
+/** Is body slot i somebody a spell, a floor or an aura can meet: a wizard, a dummy, an enemy, an ally? Whoever is apart isn't; what is in the way counts them too (inWay). */
+export const alive = (w: World, i: number): boolean => w.bodies.kind[i] !== KIND.none && !isApart(w, i);
+/** Is body slot i in use at all: what bodies bump into and a blade meets. */
+export const inWay = (w: World, i: number): boolean => w.bodies.kind[i] !== KIND.none;
 
 /** Does seat i shape its spells: it holds the plain blade conjured with spell shaping unlocked (Mode.shaping)? */
 export const shapes = (w: World, i: number): boolean => w.seats.wand[i] === 1 && w.seats.weapon[i] === EL.sigil && w.seats.weaponUses[i] > 0;

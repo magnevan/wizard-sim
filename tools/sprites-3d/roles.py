@@ -20,6 +20,8 @@ ROLES = {
     'shieldbearer': {'walk': 'walking', 'run': 'running', 'attack': ['thrust_slash', 'shield_push'], 'death': 'knock_down', 'loops': {'rise': 'fall_arise'},
                      'tune': {'thrust_slash': {'hit': 8, 'end': 10}}},
     'hooker': {'walk': 'walking', 'run': 'running', 'attack': ['crouch_pull_and_throw'], 'death': 'knock_down', 'loops': {'rise': 'fall_arise'}, 'grade': (0.84, 0.93, 0.9)},
+    # the goblin tied up at the main gate: the hooker's body, bound (people_moves.py `captive`)
+    'captive': {'walk': 'walking', 'run': 'walking', 'attack': [], 'loops': {'sit': 'sit', 'strain': 'strain'}, 'grade': (0.84, 0.93, 0.9)},
     'chieftain': {'walk': 'walking', 'run': 'running', 'attack': ['heavy_hammer_swing'], 'death': 'knock_down', 'loops': {'rise': 'fall_arise'}},
     # the wizard: the staff's shove and weapon Strike as its attack; spell moves as one-shots with a release frame
     # (`casts`, found like an attack's hit), gathering as a loop (`loops`, the whole clip)

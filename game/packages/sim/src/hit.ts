@@ -13,7 +13,7 @@ import { disruptShare, drainShield } from './walls';
 import { disruptSeat, opened } from './held';
 import { RES, anchored, bless, colOf, guardBeam, prismRaised, resist, taken, takenPlus, unburnable, wardGeneral, wardPoints, warm } from './guards';
 import { nextFloat } from './rng';
-import { EV, KIND, MAX_SEATS, PU, WARD, hopSafe, shapes, sinkOf, sinking, stackOf, type World } from './world';
+import { EV, KIND, MAX_SEATS, PU, WARD, hopSafe, isApart, shapes, sinkOf, sinking, stackOf, type World } from './world';
 
 export interface HitOpts {
   /** Multiplier on everything (channels pass DT x rate, charge and spread pass their share). */
@@ -114,6 +114,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   const b = w.bodies;
   if (b.kind[t] === KIND.none || possessed(w, t) || hopSafe(w, t)) return 0;
   if (b.downed[t] && sinkOf(w) && !(o.heal && sinking(w, t))) return 0; // below zero nothing makes it worse but time, and once out nothing helps
+  if (isApart(w, t)) return 0;
   const ss = o.statusScale ?? 1;
   const tick = w.clock[0];
   const water = c(els, at, EL.water), fire = c(els, at, EL.fire), cold = c(els, at, EL.cold), ice = c(els, at, EL.ice);
@@ -340,7 +341,7 @@ export function freezeBody(w: World, t: number): void {
 }
 
 export function addKnock(w: World, t: number, dx: number, dy: number, speed: number): void {
-  if (!speed || w.bodies.frozen[t] || anchored(w, t) || hopSafe(w, t)) return; // Anchored (the Bulwark): no knockback
+  if (!speed || isApart(w, t) || w.bodies.frozen[t] || anchored(w, t) || hopSafe(w, t)) return; // Anchored (the Bulwark): no knockback
   w.bodies.kx[t] += dx * speed;
   w.bodies.ky[t] += dy * speed;
 }

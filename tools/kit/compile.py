@@ -459,6 +459,86 @@ def wears(objs, G, nx, ny, err, label):
     return out
 
 
+PORTALS = ('sun',)               # the designs the renderer has (game/packages/client/src/world/building/portal.ts PORTALS)
+PORTAL_DROP = 4.4                # m: a wall lower than this has no room for one, even at its smallest (kit-masonry.ts portalBay)
+PORTAL_CLEAR = 5.0               # m: no vine hangs over the wall this near a portal's place: half a portal, and half a bay that the renderer may move it
+
+
+def wall_near(allsegs, T, at, drop):
+    """The section of a retaining wall at least `drop` m tall nearest `at` (corners), within a cell and a half, and its middle; or None."""
+    mid = lambda s: ((s[0][0] + s[1][0]) / 2, (s[0][1] + s[1][1]) / 2)
+    near = [(math.dist(mid(s), at), k, s) for k, s in enumerate(allsegs) if len(s) == 5 and s[4] in ('retain', 'parapet') and T[s[2]]['h'] - s[3] >= drop]
+    far, _, s = min(near, default=(9, 0, None))
+    return (s, mid(s)) if far <= 1.5 else None
+
+
+def wall_run(s, allsegs, T):
+    """The sections of the wall `s` belongs to, by id(): those of one height and foot joined end to end, up to where three
+    or more meet, as the renderer joins them (kit-masonry.ts wallRuns)."""
+    k = lambda p: (round(p[0], 4), round(p[1], 4))
+    like = [q for q in allsegs if len(q) == 5 and q[4] in ('retain', 'parapet') and (T[q[2]]['h'], q[3]) == (T[s[2]]['h'], s[3])]
+    ends = {}
+    for q in like:
+        for p in q[:2]: ends.setdefault(k(p), []).append(q)
+    run, todo = {id(s)}, [s]
+    while todo:
+        for p in todo.pop()[:2]:
+            for q in ends[k(p)]:
+                if len(ends[k(p)]) == 2 and id(q) not in run: run.add(id(q)); todo.append(q)
+    return run
+
+
+def wall_portals(objs, allsegs, T, low_of, G, err, label):
+    """Carved portals ({kind: portal, design, at: [x, y] corners}): a grand doorway in a tall retaining wall, in the bay
+    nearest `at`; the renderer builds it to that bay (building/portal.ts). Each becomes {src, design, x, y} (u), the middle
+    of the wall section it is asked for on. Dressing: it never blocks and leads nowhere. Checks: portal-design (no such
+    design), portal-wall (no straight section of a retaining wall PORTAL_DROP tall within a cell and a half),
+    portal-foot (what lies at the wall's foot isn't walked ground), portal-overlap (a second one on the
+    same wall: the renderer gives a wall one). Returns them and their walls' sections (wall_run)."""
+    out, walls = [], set()
+    for o in objs:
+        at = o.get('at') or [0, 0]
+        if o.get('design') not in PORTALS:
+            err('portal-design', f"{label(o)}: no design {o.get('design')!r}; there are {', '.join(PORTALS)}", at, [o['id']]); continue
+        s, m = wall_near(allsegs, T, at, PORTAL_DROP) or (None, None)
+        if not s:
+            err('portal-wall', f"{label(o)}: no retaining wall {PORTAL_DROP} m tall or more within a cell and a half of it", at, [o['id']]); continue
+        lo = T.get(low_of.get((round(s[0][0], 4), round(s[0][1], 4), round(s[1][0], 4), round(s[1][1], 4))), {})
+        if not lo.get('walk', True) or lo.get('mat') in (None, 'water'):
+            err('portal-foot', f"{label(o)}: the wall's foot there isn't ground anyone walks", at, [o['id']]); continue
+        x, y = (round(v * G, 3) for v in m)
+        if id(s) in walls:
+            err('portal-overlap', f"{label(o)}: that wall has a portal already", at, [o['id']]); continue
+        walls |= wall_run(s, allsegs, T)
+        out.append(dict(src=o['id'], design=o['design'], x=x, y=y))
+    return out, walls
+
+
+FRIEZES = ('spells',)            # the designs the renderer has (game/packages/client/src/world/building/frieze.ts FRIEZES)
+FRIEZE_DROP = 3.6                # m: a wall lower than this has no room for one between its string course and its cornice (kit-masonry.ts friezeBays)
+
+
+def wall_friezes(objs, allsegs, T, taken, G, err, label):
+    """Carved bands ({kind: frieze, design, at: [x, y] corners}): a panel in every bay of the retaining wall nearest `at`,
+    between its string course and its cornice (building/frieze.ts), in place of blind arches and vines. Each becomes
+    {src, design, x, y} (u), the middle of the section it is asked for on. `taken`: the sections of walls with a portal.
+    Checks: frieze-design (no such design), frieze-wall (no retaining wall FRIEZE_DROP tall within a cell and a half),
+    frieze-overlap (that wall has a frieze or a portal). Returns them and their walls' sections (wall_run)."""
+    out, walls = [], set()
+    for o in objs:
+        at = o.get('at') or [0, 0]
+        if o.get('design') not in FRIEZES:
+            err('frieze-design', f"{label(o)}: no design {o.get('design')!r}; there are {', '.join(FRIEZES)}", at, [o['id']]); continue
+        s, m = wall_near(allsegs, T, at, FRIEZE_DROP) or (None, None)
+        if not s:
+            err('frieze-wall', f"{label(o)}: no retaining wall {FRIEZE_DROP} m tall or more within a cell and a half of it", at, [o['id']]); continue
+        if id(s) in taken | walls:
+            err('frieze-overlap', f"{label(o)}: that wall has a frieze or a portal already", at, [o['id']]); continue
+        walls |= wall_run(s, allsegs, T)
+        out.append(dict(src=o['id'], design=o['design'], x=round(m[0] * G, 3), y=round(m[1] * G, 3)))
+    return out, walls
+
+
 ROUNDEL_EDGE = 1.0   # u: the paving a roundel needs round it (a threshold course is 0.9 deep: tess_layout.py COURSE_D)
 
 
@@ -1208,6 +1288,9 @@ def compile_scene(sc):
         m_ = linemerge(ls) if len(ls) > 1 else ls[0]
         mouths += [ln.buffer(MOUTH_PAD) for ln in getattr(m_, 'geoms', [m_]) if 0 < ln.length <= MOUTH_MAX]
 
+    portals, portal_walls = wall_portals(kind('portal'), allsegs, T, low_of, G, err, label)
+    friezes, frieze_walls = wall_friezes(kind('frieze'), allsegs, T, portal_walls, G, err, label)
+
     # ---- runs and joints ----
     key = lambda p: (round(p[0], 4), round(p[1], 4))
     at_vertex = {}
@@ -1714,6 +1797,8 @@ def compile_scene(sc):
                     if k4s(s[0][0] * G, s[0][1] * G, s[1][0] * G, s[1][1] * G) in vined: return False
                     mid = (round((s[0][0] + s[1][0]) / 2, 4), round((s[0][1] + s[1][1]) / 2, 4))
                     if mid in niche_at: return False
+                    if any(math.hypot(mid[0] * G - p['x'], mid[1] * G - p['y']) * 0.6 < PORTAL_CLEAR for p in portals): return False   # nor over a portal's carving
+                    if id(s) in frieze_walls: return False   # nor over a frieze
                     if any(z.intersects(LineString([s[0], s[1]]).buffer(0.3)) for z in fl_zones): return False   # never over a flight
                     return only is None or ok_at(*mid)
                 # runs: consecutive usable sections of one wall (same level, same drop), in order along the wall
@@ -2372,7 +2457,7 @@ def compile_scene(sc):
         if butts < 2:
             err('lone-gateway', f"{i['p']} at [{i['x'] / G:.1f}, {i['y'] / G:.1f}] ({i.get('src')}): a gateway with {butts} wall runs "
                 f"ending at it: run a wall (kind fence) to each flank", (i['x'] / G, i['y'] / G), [i.get('src')], 'warning')
-    return result(floors=out_floors, instances=inst, pieces=counts, **({'buildings': b_geo} if b_geo else {}), **({'roundels': rounds} if rounds else {}),
+    return result(floors=out_floors, instances=inst, pieces=counts, **({'buildings': b_geo} if b_geo else {}), **({'portals': portals} if portals else {}), **({'friezes': friezes} if friezes else {}), **({'roundels': rounds} if rounds else {}),
                   **({'gateways': [[[round(x, 3), round(y, 3)] for x, y in g_.exterior.coords] for z in gates for g_ in getattr(z, 'geoms', [z]) if g_.geom_type == 'Polygon']} if gates else {}))
 
 

@@ -93,6 +93,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Visuals and deaths
 
+- 2026-12-22 · [The wall at the ramps' foot gets a sun door, and a band of carved spells above the ramp](design/2026-12-22-ramp-foot-wall.md)
 - 2026-12-22 · [Glyphs in the roads come from a small library, and whoever lays out a place picks one](design/2026-12-22-road-glyph-library.md)
 - 2026-12-21 · [A faded building leaves short walls round a dim floor](design/2026-12-21-faded-building-walls.md)
 - 2026-12-21 · [Glyph traps are carved element seals, bigger; orbitals are tiny swarming sparks](design/2026-12-21-sigil-carved-glyphs-swarming-orbitals.md)
@@ -160,6 +161,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-22 · [Baking and drawing a floor share one shader, floors that differ only in settings share it too, and all compile behind the loading screen](code/2026-12-22-ground-programs.md)
 - 2026-12-22 · [A knockdown is drawn as a throw and a get-up that finishes after control returns](code/2026-12-22-knockdown-get-up.md)
+- 2026-12-22 · [Shaders start compiling while the map is still downloaded and built, a few at a time](code/2026-12-22-load-overlap.md)
 - 2026-12-22 · [The loading screen lists every stage live, and each freeze is put down to what was running](code/2026-12-22-loading-detail.md)
 - 2026-12-22 · [The loading screen waits for shaders without stopping the page, compiles the see-through walls too, and the effects' noise is cheap to compile](code/2026-12-22-shader-wait.md)
 - 2026-12-22 · [The soft shadow filter samples at fixed angles and blends a tight and a wide shadow](code/2026-12-22-smooth-soft-shadow.md)
@@ -319,6 +321,8 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Content pipeline
 
 - 2026-12-22 · [Road glyphs are laid as paving stones, from shapes in code](code/2026-12-22-roundels.md)
+- 2026-12-22 · [A carved band is one more thing a retaining wall can wear, a panel to each bay](code/2026-12-22-spell-frieze.md)
+- 2026-12-22 · [Carved portals are built by the wall code to fit their bay, with all their carving in one picture](code/2026-12-22-sun-portal.md)
 - 2026-12-21 · [A bridge floored in grass is a compile warning](code/2026-12-21-no-grass-bridges.md)
 - 2026-12-18 · [An arcade's front is dressed by rule, from the buildings' own arcade geometry](code/2026-12-18-arcade-dressing.md)
 - 2026-12-18 · [Placement slips on the route: rails kept clear, lamps and towers by paving, warm paving, textured slate](code/2026-12-18-clear-of-the-rail.md)

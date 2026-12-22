@@ -1,0 +1,5 @@
+The first image is a still from our game, a wizard academy seen from the game's camera. The second shows the game's nine spell elements: fire, water, cold, lightning, earth, life, arcane, shield and sigil.
+
+You're our art director. Repaint the still as the finished game should look, with a carved stone relief band on the long wall above the ramp, in the strip between the string course and the cornice: one framed panel in each bay between the pilasters, each panel showing one element's spell being cast as flowing low relief in the same stone, with only small touches of gold. It must read at a glance from this distance. Keep the camera, layout, wall, pilasters and wizards. Leave the door as it is. Ignore the UI and leave it out.
+
+Save one image as band-b.png in the current folder, 1920x1080.

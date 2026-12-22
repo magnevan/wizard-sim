@@ -53,7 +53,7 @@ export type Inst = { p: string; /** a building placed as a range piece: its leng
   w?: number; ws?: number[]; apron?: [boolean, boolean] };
 export type Floor = { t: string; id?: string; h: number; mat: string; polys: number[][][][] };
 /** `bake`: what tools/kit/bake.py baked into a compiled file (kit-bake.ts); none in the map editor's live compiles. */
-export type KitData = { G: number; size: [number, number]; floors: Floor[]; instances: Inst[]; bake?: KitBake };
+export type KitData = { G: number; size: [number, number]; floors: Floor[]; instances: Inst[]; portals?: { design: string; x: number; y: number }[]; friezes?: { design: string; x: number; y: number }[]; bake?: KitBake };
 
 export const M = 1 / 0.6;                         // u per metre
 export const yOf = (m: number) => m * M;
@@ -283,13 +283,21 @@ function cliffLedges(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial 
 }
 /** Load the fitted models once (skip it for pure greybox). */
 export async function loadKitArt(): Promise<void> {
+  // (side by side, not the textures after the models; the greys last: one with no file of its own is made from its original)
+  came = coming = 0;
+  await Promise.all([loadModels(), loadTextures().then(loadGreys)]);
+}
+/** The art files in so far, and asked for, in this load: for the loading screen. */
+let came = 0, coming = 0;
+const cameIn = (what: string) => loadTiming.count(++came, coming, 'models and textures', `got ${what}`);
+async function loadModels(): Promise<void> {
   const out: Record<string, THREE.Object3D> = {};
-  let came = 0;
   const models = GIVEN ? GIVEN.models.flatMap((n) => (!ART[n] && GIVEN!.urls[`meshy/kit/${n}.glb`] ? [[`${n}.glb`, GIVEN!.urls[`meshy/kit/${n}.glb`]]] : [])) : Object.entries(artUrls);
+  coming += models.length;
   await Promise.all(models.map(([p, url]) => new GLTFLoader().loadAsync(url).then((g) => {
     g.scene.traverse((c) => { if ((c as THREE.Mesh).isMesh) c.castShadow = c.receiveShadow = true; });
     out[p.split('/').pop()!.replace('.glb', '')] = g.scene;
-    loadTiming.count(++came, models.length, 'models', `got ${p.split('/').pop()}`);
+    cameIn(p.split('/').pop()!);
   })));
   for (const [n, skip] of Object.entries(GROUND_SLAB)) if (out[n]) dropGroundSlab(out[n], skip);
   ART = GIVEN ? { ...ART, ...out } : out;
@@ -299,8 +307,6 @@ export async function loadKitArt(): Promise<void> {
   for (const n of TRIM_STONE) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = inTrimStone(m.material as THREE.MeshStandardMaterial); });
   // the cliff run's ledges: warm lit tops, cool undercuts (CLIFF_LEDGE)
   if (RELIEF_ON) out['cliff-run']?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = cliffLedges((m.material as THREE.MeshStandardMaterial).clone()); });
-  await loadTextures();
-  await loadGreys();
 }
 
 // ---- tiling textures (content/generated/textures/<name>.png, seamless): floors by their mat, and the plain stone of
@@ -349,8 +355,8 @@ const NATURAL: Record<string, 'sand' | 'earth' | 'arena' | 'basin'> = { sand: 's
 const JOINT = mat(0x6a584a);   // a kerb piece under its blocks (a click target only)
 const TEX: Record<string, THREE.MeshStandardMaterial> = {}, RAW: Record<string, THREE.Texture> = {};
 async function loadTextures() {
-  let came = 0;
   const texs = GIVEN ? GIVEN.textures.flatMap((n) => (!TEX[n] && GIVEN!.urls[`textures/${n}.png`] ? [[`${n}.png`, GIVEN!.urls[`textures/${n}.png`]]] : [])) : Object.entries(texUrls);
+  coming += texs.length;
   await Promise.all(texs.map(([p, url]) => {
     const name = p.split('/').pop()!.replace('.png', ''), packed = !optOn('ktx2') ? undefined : GIVEN ? GIVEN.urls[`textures/${name}.ktx2`] : ktx2Urls[`../../../../content/generated/textures/${name}.ktx2`];
     // (a .ktx2 that won't load, say no transcoder, falls back to the PNG)
@@ -358,7 +364,7 @@ async function loadTextures() {
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
       TEX[name] = triplanar(t, TILE[name] ?? 4, FLOW[name], true, MACRO[name] ?? 0, STONE_MATS.indexOf(name), VARY.has(name), NATURAL[name]); RAW[name] = t;
       if (TONE[name]) TEX[name].color.setHex(TONE[name]);
-    }).catch(() => undefined).then(() => loadTiming.count(++came, texs.length, 'textures', `got ${name}`));
+    }).catch(() => undefined).then(() => cameIn(name));
   }));
   // a style of old paving (stone-styles.ts) draws its gaps with a tile the kit has, under its own stones
   for (const [m, S] of Object.entries(STONE_STYLES)) if (!TEX[m] && RAW[S.ground]) TEX[m] = triplanar(RAW[S.ground], TILE[S.ground] ?? 3, undefined, true, 0, STONE_MATS.indexOf(m));
@@ -2626,7 +2632,9 @@ function runDresser(data: KitData): { of: (r: Run) => RunDress; soil: (x: number
     }
     // (not on a run a ramp runs along: its ends are the ramp's)
     const rock: [boolean, boolean] = r.closed || r.segs.some((s) => ALONG_RAMP.has(s)) ? [false, false] : [free(r, 0), free(r, 1)];
-    return { door: n > 0 && walked / n > 0.5, climb: n > 0 && lawn > 0, rock };
+    // a carved portal, or a frieze, the scene asks for on one of this run's sections (compile.py wall_portals, wall_friezes)
+    const mine = (q: { x: number; y: number }) => r.segs.some((s) => Math.hypot((s.x + s.x2!) / 2 - q.x, (s.y + s.y2!) / 2 - q.y) < 0.05), p = data.portals?.find(mine), fr = data.friezes?.find(mine);
+    return { door: n > 0 && walked / n > 0.5, climb: n > 0 && lawn > 0, rock, ...(p ? { portal: { at: [p.x, p.y] as [number, number], design: p.design } } : {}), ...(fr ? { frieze: fr.design } : {}) };
   };
   return { of, soil, paved };
 }
@@ -2653,9 +2661,10 @@ export function buildKit(data: KitData): THREE.Group { return runAll(buildKitSte
 /**
  * buildKit's work in steps, yielding between them (after each piece, and between the floors, walls, steps and the rest),
  * so the game can build a scene in slices (slices.ts runSliced). The steps share this file's scene state (JOINTS,
- * WALL_FEET...), so only one build runs at a time. why: code/2026-12-21-sliced-scene-build
+ * WALL_FEET...), so only one build runs at a time. `floorsUp` gets the dry floors once they stand.
+ * why: code/2026-12-21-sliced-scene-build
  */
-export function* buildKitSteps(data: KitData): Generator<Step | void, THREE.Group> {
+export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) => void): Generator<Step | void, THREE.Group> {
   BUILD_NO++;
   const root = new THREE.Group();
   noteBridgeTails(data.instances); WALL_FEET.length = 0; SIDE_CLIMBERS.length = 0; RUN_SOIL = null; RUN_PAVED = null;
@@ -2711,6 +2720,12 @@ export function* buildKitSteps(data: KitData): Generator<Step | void, THREE.Grou
     const rock = views.filter((v) => Math.abs(v.h - f.h) < 1e-3);
     if (!(f.mat === 'deck' && waters.length)) for (const p of f.polys) { const sd = sides(p, yOf(f.h), bottom, VARY.has(f.mat), rock); if (sd) root.add(tag(sd, 'ground')); }
     floorMesh(f, f.polys.map(shapeOf), f.polys.flatMap((_, pi) => lip.geos.get(`${data.floors.indexOf(f)}:${pi}`) ?? []));
+  }
+  if (floorsUp) {
+    // (with the clouds' shadow the rest gets at the end, so their shaders are the ones drawn)
+    const floors = root.children.filter((o): o is THREE.Mesh => !!o.userData.floor);
+    for (const f of floors) cloudify(f);
+    floorsUp(floors);
   }
   yield { text: 'water and walls' };
   data.floors.forEach((f, fi) => f.mat === 'water' && f.polys.forEach(([outer, ...holes], pi) => {

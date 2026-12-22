@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "name": "patch-portal",
+  "G": 2,
+  "notes": "A carved portal (compile.py wall_portals) in a tall retaining wall over a road, small enough to load in seconds: for close-ups of its seams.",
+  "terraces": [
+    {"id": "t-u", "glyph": "U", "name": "the upper lawn", "h": 6, "mat": "meadow", "walk": false, "edge": "parapet"},
+    {"id": "t-l", "glyph": "L", "name": "the road below", "h": 0, "mat": "weathered", "edge": "open"}
+  ],
+  "corners": [
+    "UUUUUUUUUUUUUUUUUUUU",
+    "UUUUUUUUUUUUUUUUUUUU",
+    "UUUUUUUUUUUUUUUUUUUU",
+    "UUUUUUUUUUUUUUUUUUUU",
+    "UUUUUUUUUUUUUUUUUUUU",
+    "LLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLL"
+  ],
+  "objects": [
+    {"kind": "portal", "id": "portal-sun", "name": "the sun portal", "design": "sun", "at": [9.5, 4.5]}
+  ]
+}

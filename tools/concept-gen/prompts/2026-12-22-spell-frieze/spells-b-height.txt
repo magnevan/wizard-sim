@@ -1,0 +1,3 @@
+The image is a carved stone relief texture sheet, four carvings one under the other. Paint its height map: the same picture with exactly the same layout, size and outlines, in pure greyscale, where brightness is only how far each part stands out toward the viewer. The flat stone is mid grey, the carving lighter with rounded forms. No light, shadow, colour or grain.
+
+Save one image as spells-b-height.png in the current folder, 1024x1024.

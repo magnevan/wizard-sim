@@ -1,0 +1,7 @@
+The image is a concept for our game: a carved stone portal round an arched door.
+
+Paint the carved ornament of the portal as game texture sheets, seen dead straight on, orthographic, flat even light, in warm cream sandstone, low relief carving, the carvings' background a plain smooth stone in the same colour that runs to the picture's edge. Two separate images:
+1. portal-roundel.png, square: a round carved medallion with an eight-pointed star in a moulded ring, on plain stone.
+2. portal-laurel.png, 512 wide and 1536 tall: one upright laurel branch climbing a narrow recessed panel with a plain moulded frame.
+
+Save both in the current folder.

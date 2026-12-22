@@ -1,0 +1,5 @@
+The first image is the approved concept for our game: a carved stone band on a wall, one panel per bay, each showing one element's spell in flight as flowing low relief in the wall's own stone.
+
+Paint four of its panels as a game texture sheet: four rows of equal height, one under the other, each filling the full width, seen dead straight on, orthographic, flat even light, warm cream sandstone, low relief with bold, simple shapes that read from far away. In each row the spell flies from left to right with its trail behind it: 1. fire, a fireball with streaming flames; 2. water, a curling wave with spray; 3. cold, a blast of frost and ice shards with a snowflake; 4. lightning, a forked bolt out of storm cloud. Each row's plain stone background is the same colour and runs to the row's edges; keep the carving clear of the row's edges by a small margin. No frames, no lines between rows, only faint touches of gilt.
+
+Save one image as spells-a.png in the current folder, 1024x1024.

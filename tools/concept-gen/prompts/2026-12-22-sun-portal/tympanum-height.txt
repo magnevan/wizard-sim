@@ -1,0 +1,3 @@
+The image is a carved stone relief texture. Paint its height map: the same picture with exactly the same layout, size and outlines, in pure greyscale, where brightness is only how far each part stands out toward the viewer. The flat stone is mid grey, the carving lighter with rounded forms. No light, shadow, colour or grain.
+
+Save one image as tympanum-height.png in the current folder, 1536x768.

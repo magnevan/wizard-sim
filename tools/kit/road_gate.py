@@ -19,9 +19,10 @@ KIOSK_GAP = 0.5  # corners (1 u) between the paving's edge and the kiosk's face
 WALL = 6.0       # corners: how far each low wall runs east from its lodge
 
 
-def gate(prefix, name, x, edge_n, edge_s, lodge='gate-lodge', leaf_h=2.9, wall_h=1.3, emblem='star', gap=GAP, wall=WALL, plants_s=True, road='EW'):
+def gate(prefix, name, x, edge_n, edge_s, lodge='gate-lodge', leaf_h=2.9, wall_h=1.3, emblem='star', gap=GAP, wall=WALL, plants_s=True, road='EW', shut=False):
     """The objects of one gate across a road whose paving runs from edge_n to edge_s (corners: where the compiler draws
     its edge, half a corner outside its outermost paved corners). plants_s False leaves the south wall's foot bare.
+    shut closes the leaves across the road.
     road names the road's run: only 'EW' is built. The camera looks north, so on an east-west road the kiosk stands south
     (in front of a wizard in the gate) and the leaves swing along the road's edges; a north-south road would show its
     gate edge on and have no camera side for the kiosk, so it fails here until that form is designed."""
@@ -34,8 +35,8 @@ def gate(prefix, name, x, edge_n, edge_s, lodge='gate-lodge', leaf_h=2.9, wall_h
     w = round(run * 2 - 0.2 - 2 * 0.3 - 0.05, 2)  # u: the opening, less the cut at each face and the solid run each side
     o = [{'id': f'{prefix}-lodge-n', 'kind': 'building', 'building': lodge, 'at': [x, yn], 'front': 'S', 'name': f'{name}: the lodge north of the road'},
          {'id': f'{prefix}-lodge-s', 'kind': 'building', 'building': 'gate-kiosk', 'at': [x, ys], 'front': 'S', 'name': f'{name}: the low kiosk south of the road'},
-         {'id': f'{prefix}-leaves', 'kind': 'fence', 'name': f'{name}: its iron leaves, open', 'style': 'gateway', 'h': leaf_h,
-          'pts': [[x, yn], [x, ys]], 'gates': [{'at': [x, round((yn + ys) / 2, 3)], 'w': w, 'swing': 90}]},
+         {'id': f'{prefix}-leaves', 'kind': 'fence', 'name': f'{name}: its iron leaves, {"shut" if shut else "open"}', 'style': 'gateway', 'h': leaf_h,
+          'pts': [[x, yn], [x, ys]], 'gates': [{'at': [x, round((yn + ys) / 2, 3)], 'w': w, **({'shut': True} if shut else {'swing': 90})}]},
          {'id': f'{prefix}-wall-n', 'kind': 'fence', 'name': f'{name}: the low wall east from its north lodge', 'style': 'gatewall', 'h': wall_h,
           'pts': [[x, yn], [x + wall, yn]]},
          {'id': f'{prefix}-wall-s', 'kind': 'fence', 'name': f'{name}: the low wall east from its kiosk', 'style': 'gatewall', 'h': wall_h,

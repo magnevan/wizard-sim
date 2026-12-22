@@ -31,7 +31,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - run: python -m pip install shapely==2.2.0 numpy==2.5.3
+      - run: python -m pip install shapely==2.2.0 numpy==2.5.3 scipy==1.18.1
       # tools/kit's own tests (ranges, buildings across terraces and turned, fences)
       - run: python -m unittest discover -s ../tools/kit -p "test_*.py"
       # the decisions index is merged by keeping one side (tools/merge-generated.mjs), so check it is rebuilt

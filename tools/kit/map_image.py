@@ -19,7 +19,7 @@ import room as rm  # noqa: E402
 
 MAT = {'water': (70, 112, 156), 'plinth': (128, 118, 108), 'cobble': (186, 170, 146), 'deck': (160, 122, 82), 'woods': (62, 98, 60),
        'plaza': (206, 192, 160), 'rock': (110, 104, 98), 'road': (176, 150, 128), 'lawn': (112, 152, 86), 'meadow': (120, 148, 92),
-       'dirt': (150, 122, 92)}
+       'dirt': (150, 122, 92), 'earth': (125, 100, 80)}
 VOID = (26, 24, 30)
 OUT = os.path.join(rm.ROOT, 'game', 'packages', 'client', 'public', 'maps')
 

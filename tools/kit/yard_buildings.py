@@ -32,7 +32,7 @@ KINKS = [205, 248.3, 291.7, 322]
 TOWER_BACK = 4.6                  # u: a kink's tower stands this far behind the kink, on its bisector
 ARMOURY = (33, 192)               # the plan's armoury: its centre's radius and angle
 ARMOURY_FACE = 30                 # degrees its front turns from the pit's centre toward the south, so the game camera sees its door
-LANE_GATE = dict(x=46.5, edge_n=30.5, edge_s=34.5, wall=4.5)   # corners: the lane's gate, west of the marker 'gate' [49, 32] so its walls stay on the scene; its paving's edges (road_gate.py)
+LANE_GATE = dict(x=46.5, edge_n=30.5, edge_s=34.5, wall=4.5, shut=True)   # corners: the lane's gate, west of the marker 'gate' [49, 32] so its walls stay on the scene; its paving's edges (road_gate.py)
 DEPTH = 9.0                       # u: how deep the ground under a range runs behind its front (the range is 8 u deep)
 
 corner = lambda u, v: [round((u - U0) / 2, 3), round((v - V0) / 2, 3)]
@@ -81,6 +81,10 @@ def layout():
     objs.append({'id': 'armoury', 'kind': 'building', 'building': 'yard-armoury', 'at': corner(ax, ay), 'front': 'S',
                  'turn': bearing(-math.cos(math.radians(a + ARMOURY_FACE)), -math.sin(math.radians(a + ARMOURY_FACE))), 'name': 'the armoury: its door to the rack'})
     # the open gate on the lane in from the north road (the scene's marker 'gate'): a lodge each side, its leaves swung back
+    # (shut since the drill moved to the gate guards' yard: design/2026-12-22-guards-yard-by-the-main-gate), and by it the
+    # students' dead bench machines, off the lane's middle
+    for k, (x, y, t) in enumerate(((47.75, 31.75, 82), (47.7, 33.55, 104), (49.65, 33.4, 12))):
+        objs.append({'kind': 'setpiece', 'id': f'dead-machine-{k}', 'piece': 'setpiece.bench-machine', 'at': [x, y], 'front': 'S', 'turn': t, 'name': "a dead bench machine at the old yard's shut gate"})
     objs += road_gate.gate('gate-lane', 'the yard\'s gate on the lane in from the north road', **LANE_GATE)
     return objs, chords
 

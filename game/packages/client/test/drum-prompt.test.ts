@@ -124,6 +124,20 @@ describe('the break’s prompt', () => {
     const conjure = drumPrompt(w, 0)?.head;
     expect(conjure).toBeDefined();
     w.seats.weapon[0] = EL.sigil; w.seats.weaponUses[0] = 30;
-    expect(drumPrompt(w, 0)?.head).toBe("Run in close to the drum: the straw can't reach you there");
+    expect(drumPrompt(w, 0)?.head).toBe("Run in close to the drum");
+  });
+});
+
+describe('the drill\'s prompts in the one world', () => {
+  it('are for a wizard on the yard\'s floor, and gone once it has stopped', () => {
+    const w = createWorld(7, 1, { room: 'opening', checkpoint: 'yard' });
+    step(w, inputs({}));
+    expect(drumPrompt(w, 0)).toBeUndefined(); // still on the steps
+    stand(w, 0, 9);
+    expect(drumPrompt(w, 0)?.head).toBe('Conjure a blade');
+    const done = createWorld(7, 1, { room: 'opening', checkpoint: 'infirmary' });
+    stand(done, 0, 9);
+    step(done, inputs({}));
+    expect(drumPrompt(done, 0)).toBeUndefined();
   });
 });

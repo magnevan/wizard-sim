@@ -27,7 +27,6 @@
     "sweep.wall": {"class": "sweep", "length": [1.4, 2.6], "stack": "height", "note": "a building's wall along a curve (the great hall's front)"},
     "joint.pier": {"class": "joint", "footprint": [0.55, 0.55], "rot": "any", "note": "between two parapet sections; turned to the bisector of the two", "sockets": {"cap": {"up": 1.3}}},
     "joint.newel": {"class": "joint", "footprint": [0.7, 0.7], "rot": "any", "note": "where a parapet run ends: at a flight's head or a building", "sockets": {"cap": {"up": 1.45}}},
-    "joint.corner": {"class": "joint", "footprint": [0.7, 0.7], "rot": "any", "note": "a coping block where a retaining run turns; the two copings butt under it"},
     "joint.pilaster": {"class": "joint", "footprint": [0.5, 0.3], "rot": "any"},
     "connector.flight": {"class": "connector", "width": [4.0, 8.0], "going": 0.5, "rise_m": 0.15, "note": "a whole flight: treads and its two cheek walls with coping, sloping with the steps", "sockets": {"head-flank": {"note": "either side of the head, just beyond the cheek walls, on the top landing"}, "foot-flank": {"note": "either side of the foot, on the bottom landing"}}},
     "vignette.bench-planter": {"class": "vignette", "footprint": [4.0, 2.0], "clear": 2.0, "note": "a bench between two planters, its back to the front's opposite side"},

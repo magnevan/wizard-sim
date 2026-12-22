@@ -6,14 +6,15 @@ Where two places meet is on [the seams page](seams.md). The first district (2026
 
 ## What a player walks through
 
-You start in a teaching court on the north road, on the morning your postings are to be read out, and walk a few steps to the drill yard beside it. From the yard you go down the north road, a street through the academy, to the armillary in the courtyard. From there the hour is five trips out and back: east down to the infirmary on the shore, crossing the river's gorge on a bridge; north-east up to the battery on its bluff; along the lit ward line behind the academy; down into the gorge to the wheel house and back to the cistern by the main gate; west down the stair to the harbor; and home up the cliff road to the west gate for the finale at the armillary.
+You start in a teaching court on the north road, on the morning your postings are to be read out, and walk down the north road, a street through the academy, and along the courtyard's balcony to the main gate. The gate guards' yard stands just outside it, and the drill is there ([since 2026-12-22](../../decisions/design/2026-12-22-guards-yard-by-the-main-gate.md)). Walks S and A below are still measured by the old yard. From the armillary in the courtyard the hour is five trips out and back: east down to the infirmary on the shore, crossing the river's gorge on a bridge; north-east up to the battery on its bluff; along the lit ward line behind the academy; down into the gorge to the wheel house and back to the cistern by the main gate; west down the stair to the harbor; and home up the cliff road to the west gate for the finale at the armillary.
 
 ## The stops
 
 | Stop | Place | Centre (u) | Size (u) | Height | State |
 |---|---|---|---|---|---|
 | S | The start: a teaching court with a cloister | (34, −132) | 48 × 32 | 0 m | Grey kit scene (`tools/kit/scenes/start.scene.json`), the cloister ranges round it and its garth's gate on seam 1; the bench machine and postings board are stand-ins |
-| 0 | The drill yard | (−120, −136) (the pit's centre) | about 75 across | 0 m (the pit −3 m) | Kit scene traced from plan D (`tools/kit/scenes/yard.scene.json`), set in woods; placed so its gate lands on seam 2 |
+| 0 | The guards' yard, where the drill is | (116, −72) | 28 across | 0 m (the floor −0.5 m) | Built, with grey stand-ins for the drum and the people ([place](../../explorations/2026-12-22-where-the-yard-belongs.md)) |
+| – | The old drill yard, now the students' proving pit, shut | (−120, −136) (the pit's centre) | about 75 across | 0 m (the pit −3 m) | Kit scene traced from plan D (`tools/kit/scenes/yard.scene.json`), set in woods; placed so its gate lands on seam 2 |
 | 0, 7 | The courtyard and the armillary | (7, 1) | 204 × 162 | 0 m at its gates | Built |
 | 1 | The infirmary | (278, 31) | 176 × 102 | −8.5 m | Built |
 | 2 | The battery | (297, −214) | 84 × 72 | +6 m | Grey kit scene (`tools/kit/scenes/battery.scene.json`), the battery room's layout; its fight runs in the one world ([plan](../../explorations/2026-12-15-battery-plan.md)) |
@@ -44,7 +45,7 @@ About 410 u of walk F is the cliff road itself, which is a stop. The walks follo
 **Fixed, by the user's decisions:**
 - [The battery at the east end of the ward line](../../decisions/design/2026-12-11-battery-at-the-end-of-the-ward-line.md), across the gorge.
 - [The cliff road in three tiers](../../decisions/design/2026-12-11-cliff-road-in-three-tiers.md), coming home by the west gate.
-- [The start as an open court, with the yard beside it](../../decisions/design/2026-12-11-open-court-start-beside-the-yard.md).
+- [The guards' yard beside the main gate](../../decisions/design/2026-12-22-guards-yard-by-the-main-gate.md), with the start an open court.
 - [Fire creatures at the cistern](../../decisions/design/2026-12-10-waterworks-fire-creatures-not-spreading-fire.md), not a spreading fire.
 - [The camera may pull out at lookouts](../../decisions/design/2026-12-10-camera-pulls-out-at-lookouts.md).
 

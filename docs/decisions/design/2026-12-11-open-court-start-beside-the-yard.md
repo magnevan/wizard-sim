@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: superseded
+superseded-by: [design/2026-12-22-guards-yard-by-the-main-gate]
 date: 2026-12-11
 topic: World, map and story
 ---

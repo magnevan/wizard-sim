@@ -68,3 +68,5 @@ export const ARCHETYPES: readonly Archetype[] = [
 ];
 
 export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14 } as const;
+/** The practice drum's brass, its straw and the sergeant (drum.ts, bout.ts): no part of any fight. */
+export const drillBody = (arch: number): boolean => arch === ARCH.drum || arch === ARCH.hung || arch === ARCH.sergeant;

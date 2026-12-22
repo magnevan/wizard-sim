@@ -1,5 +1,5 @@
 """Roundels (roundels.py, #254): every design is whole, its stones fit the renderer's limits, and the compiler refuses a
-roundel it can't lay. Free of Pillow and scipy (not in CI), so the cut in the paving is measured on the committed layout.
+roundel it can't lay. Free of Pillow (not in CI), so the cut in the paving is measured on the committed layout.
 
   python tools/kit/test_roundels.py
 """

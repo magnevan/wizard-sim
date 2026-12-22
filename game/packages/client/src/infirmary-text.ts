@@ -3,13 +3,15 @@
  * yourself when the thorns have hurt you (the battery's prompt). The words are placeholders: the real lines come from
  * the script stage, after the blockout (docs/campaign/README.md, stage 5).
  */
-import { KIND, MAX_BODIES, MAX_SEATS, wellFree, type World } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, wellFree, wellHeld, wellKnot, type World } from '@wizard-sim/sim';
 import { HEAL, HURT } from './battery-text';
 import type { Token } from './key-caps';
 
 export interface InfPrompt { keys: Token[]; head?: string }
 
 export const CUT: InfPrompt = { head: 'Cut the vines', keys: [{ key: 'rmb' }] };
+/** At the well's knots while the drill still runs (yard-gate.ts): they take no blow yet. */
+export const HELD: InfPrompt = { head: 'Wait for your friends', keys: [] };
 /** The first cast, right as Life comes: what it is for. */
 export const FIRST_HEAL: InfPrompt = { head: 'Life: heal yourself', keys: HEAL.keys };
 /** u: a knot this near shows CUT. */
@@ -30,7 +32,7 @@ export function infirmaryPrompt(w: World, i: number): InfPrompt | undefined {
   if (free && b.hp[i] < HURT * b.maxHp[i]) return HEAL;
   for (let k = MAX_SEATS; k < MAX_BODIES; k++) {
     if (b.kind[k] !== KIND.enemy || !w.inf.tag[k]) continue;
-    if (Math.hypot(b.x[k] - b.x[i], b.y[k] - b.y[i]) < NEAR) return CUT;
+    if (Math.hypot(b.x[k] - b.x[i], b.y[k] - b.y[i]) < NEAR) return wellHeld(w) && wellKnot(w, k) ? HELD : CUT;
   }
   return undefined;
 }

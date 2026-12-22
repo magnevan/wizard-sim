@@ -17,7 +17,7 @@
 import { ARCH } from './archetypes';
 import type { Blow } from './blows';
 import { T } from './config';
-import { DID, DRUM, DRUM_PHASE, DS, breakLoose, drumAt } from './drum';
+import { DID, DRUM, DRUM_PHASE, DS, breakLoose, drumAt, practiceDrum } from './drum';
 import { EL } from './elements';
 import { len } from './geom';
 import type { PlayerInput } from './input';
@@ -28,6 +28,8 @@ import { EV, KIND, MAX_SEATS, hopSafe, type Bout, type World } from './world';
 export const BOUT = {
   /** u: the yard's floor reaches this far from the drum's middle. */
   floorR: 14,
+  /** u: in a world of several places a wall stands round the floor, and she keeps this near the drum's middle. */
+  keepR: 12.5,
   /** s: a wizard counts if on the floor this recently, and with input this recently; with none for aimIdle she doesn't aim at them. */
   floorFor: 15, inputFor: 30, aimIdle: 10,
   /** s after the first lit blade that she starts, pair or no pair. */
@@ -98,6 +100,12 @@ export function newBout(): Bout {
   };
 }
 
+/** Her bout over where it stands, for a yard ended early: no blow, target or ring left hanging. */
+export function quietBout(w: World): void {
+  const st = w.bout!.state;
+  st[BS.phase] = BOUT_PHASE.clear; st[BS.t] = 0; st[BS.dur] = 0; st[BS.target] = -1; st[BS.rockT] = 0; st[BS.glanceT] = 0;
+}
+
 /** Where she stands by. */
 const standSpot = (w: World): [number, number] => { const [x, y] = drumAt(w); return [x + BOUT.standX, y + BOUT.standY]; };
 
@@ -108,15 +116,15 @@ export function layBout(w: World): void {
   w.bout!.state[BS.target] = -1;
 }
 
-const onFloor = (w: World, i: number): boolean => {
+/** Is wizard i on the floor now. */
+export const onFloor = (w: World, i: number): boolean => {
   const [cx, cy] = drumAt(w);
   return w.bodies.kind[i] === KIND.wizard && len(w.bodies.x[i] - cx, w.bodies.y[i] - cy) <= BOUT.floorR;
 };
+/** Has seat i been on the floor lately. */
+export const boutHere = (w: World, i: number): boolean => !!(w.bout!.seat[i] & BOUT_SEAT.in) && w.bout!.offT[i] <= T(BOUT.floorFor);
 /** Does the bout count seat i: on the floor and with input, both lately. */
-export const boutCounts = (w: World, i: number): boolean => {
-  const bt = w.bout!;
-  return !!(bt.seat[i] & BOUT_SEAT.in) && bt.offT[i] <= T(BOUT.floorFor) && bt.idleT[i] <= T(BOUT.inputFor);
-};
+export const boutCounts = (w: World, i: number): boolean => boutHere(w, i) && w.bout!.idleT[i] <= T(BOUT.inputFor);
 /** Somebody she may swing at: counted, on the floor now, and with input lately. */
 const awake = (w: World, i: number): boolean => boutCounts(w, i) && w.bout!.offT[i] === 0 && w.bout!.idleT[i] <= T(BOUT.aimIdle);
 
@@ -180,8 +188,15 @@ function walk(w: World, x: number, y: number, near: number): void {
     const ox = b.x[her] - cx, oy = b.y[her] - cy, o = len(ox, oy) || 1, side = ox * (y - cy) - oy * (x - cx) < 0 ? -1 : 1;
     rx = ox / o - (side * oy / o) * (step / keep); ry = oy / o + (side * ox / o) * (step / keep); r = len(rx, ry);
     nx = cx + (rx / r) * keep; ny = cy + (ry / r) * keep;
-  } else if (r > BOUT.floorR) { nx = cx + (rx / r) * BOUT.floorR; ny = cy + (ry / r) * BOUT.floorR; }
+  } else if (practiceDrum(w) && r > BOUT.floorR) { nx = cx + (rx / r) * BOUT.floorR; ny = cy + (ry / r) * BOUT.floorR; }
   b.x[her] = nx; b.y[her] = ny;
+  if (!practiceDrum(w)) keepHer(w);
+}
+
+/** In a world of several places: back inside her ground, whether she walked or was pushed out of it. */
+export function keepHer(w: World): void {
+  const b = w.bodies, her = w.bout!.state[BS.her], [cx, cy] = drumAt(w), x = b.x[her] - cx, y = b.y[her] - cy, r = len(x, y);
+  if (r > BOUT.keepR) { b.x[her] = cx + (x / r) * BOUT.keepR; b.y[her] = cy + (y / r) * BOUT.keepR; }
 }
 
 /** A swing or a thrust meets wizard i: a hop takes them past it, else they're put down for `down` s. True: it landed. */
@@ -246,13 +261,18 @@ function next(w: World): void {
   go(w, t >= 0 ? BOUT_PHASE.stalk : BOUT_PHASE.walk);
 }
 
+/** Each tick, before the bout and the drum: how long since each seat was on the floor. */
+export function boutPresence(w: World): void {
+  const bt = w.bout!;
+  for (let i = 0; i < MAX_SEATS; i++) if (bt.seat[i] & BOUT_SEAT.in) bt.offT[i] = onFloor(w, i) ? 0 : bt.offT[i] + 1;
+}
+
 /** The yard's clocks, which stand still while nobody is at it. */
 function clocks(w: World): void {
   const bt = w.bout!, st = bt.state;
   let busy = false, lit = false, done = false, allDone = true, coming = false;
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!(bt.seat[i] & BOUT_SEAT.in)) continue;
-    bt.offT[i] = onFloor(w, i) ? 0 : bt.offT[i] + 1;
     const d = !!(bt.seat[i] & BOUT_SEAT.done);
     done ||= d;
     if (boutCounts(w, i)) { busy ||= bt.idleT[i] <= T(BOUT.aimIdle); allDone &&= d; lit ||= w.seats.weapon[i] === EL.sigil; }

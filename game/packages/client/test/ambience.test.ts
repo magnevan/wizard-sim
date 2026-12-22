@@ -2,12 +2,12 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
-import { createWorld, markerOf } from '@wizard-sim/sim';
+import { DRUM_PHASE, DS, createWorld, markerOf } from '@wizard-sim/sim';
 import { SETS, ambienceAt, layerKeys, layerOf, reach, type Mood, type SetName } from '../src/audio/ambience';
 import DATA from '../src/audio/ambience.json';
 
 const opening = createWorld(1, 1, { room: 'opening' });
-const MARK = { start: 'start--bench', court: 'court--armillary', yard: 'yard--focus', infirmary: 'infirmary--well', battery: 'battery--well' } as const;
+const MARK = { start: 'start--bench', court: 'court--armillary', yard: 'drum', infirmary: 'infirmary--well', battery: 'battery--well' } as const;
 const at = (place: keyof typeof MARK, set: SetName, mood?: Mood) => { const m = markerOf(opening.def, MARK[place])!; return ambienceAt(opening, m.x, m.y, set, mood); };
 const keys = (m: ReadonlyMap<string, number> | object) => (m instanceof Map ? [...m.keys()] : Object.keys(m)).sort();
 
@@ -16,6 +16,13 @@ describe.each(SETS)('ambience, the %s set', (set) => {
   test('each place plays its own mix, and the choked infirmary and failing battery their uneasy one', () => {
     for (const p of ['start', 'court', 'yard'] as const) expect(keys(at(p, set)), p).toEqual(expect.arrayContaining(keys(places[p].calm)));
     for (const p of ['infirmary', 'battery'] as const) expect(keys(at(p, set)), p).toEqual(expect.arrayContaining(keys(places[p].uneasy)));
+  });
+  test('the yard is uneasy from the drum breaking loose until it stops', () => {
+    const w = createWorld(1, 1, { room: 'opening' }), m = markerOf(w.def, MARK.yard)!;
+    for (const [phase, mix] of [['calm', 'calm'], ['still', 'uneasy'], ['wild', 'uneasy'], ['brake', 'uneasy'], ['done', 'calm']] as const) {
+      w.drum!.state[DS.phase] = DRUM_PHASE[phase];
+      expect(keys(ambienceAt(w, m.x, m.y, set)), phase).toEqual(keys(places.yard[mix]));
+    }
   });
   test('a mood can be asked for whatever is happening', () => {
     expect(keys(at('infirmary', set, 'calm'))).toEqual(expect.arrayContaining(keys(places.infirmary.calm)));

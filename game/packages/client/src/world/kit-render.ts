@@ -90,7 +90,7 @@ const MAT = {
 } as const;
 export const FLOOR: Record<string, THREE.Material> = { paving: MAT.paving, plaza: MAT.plaza, road: MAT.road, lawn: MAT.lawn, roof: MAT.roof, rock: mat(0x7d7468),
   deck: mat(0x9a7a58), water: mat(0x4f7f9c, 0.25),   // deck: timber (a quay, a bridge); water: the sea, a stream
-  woods: mat(0x5f6e45), dirt: mat(0x8a7356), sand: mat(0xd6c49a) };   // the forest floor, a packed earth path, a beach
+  woods: mat(0x5f6e45), dirt: mat(0x8a7356), earth: mat(0x7d6450), sand: mat(0xd6c49a) };   // the forest floor, a packed earth path, a trodden yard, a beach
 // props and set pieces have their own stone, so a decal on the ground never paints them
 const PROP = { stone: mat(0xd2cabd), coping: mat(0xe6e0d4) };
 // wrought iron and its gilt (a banner's pole and finial), as the made lamps' (lamp-post-iron, lantern-gold)
@@ -1057,8 +1057,6 @@ function piece(it: Inst): THREE.Group | null {
       const f: Face[] = []; railPost(0, 0, it.h + 0.05, 0, 1, true, f); g.add(railMesh(f));
       return g;
     }
-    if (kind === 'corner' && art(g, 'corner', 0, y + yOf(PROUD))) return g;
-    if (kind === 'corner') box(g, MAT.coping, -0.36, 0.36, y - yOf(COP), y + yOf(PROUD + 0.04), -0.36, 0.36);
     if (kind === 'pilaster') box(g, MAT.coping, -0.3, 0.3, yOf(it.low ?? it.h - 7) - 0.4, y - yOf(0.35), -0.3, 0.3);
     return g;
   }

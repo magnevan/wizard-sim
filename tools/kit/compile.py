@@ -1314,7 +1314,6 @@ def compile_scene(sc):
         piece = {'wall': 'joint.pilaster', 'parapet': 'joint.newel' if len(lst) == 1 else 'joint.pier', 'retain': None}.get(tr)
         straight_on = len(dirs) == 2 and abs(abs(dirs[0] - dirs[1]) - math.pi) < 1e-3
         if tr == 'wall' and straight_on and (round(v[0]) + round(v[1])) % 2: piece = None   # a pilaster every other bay, and at every corner
-        if tr == 'retain' and len(dirs) == 2 and not straight_on: piece = 'joint.corner'   # a coping block over every turn, so copings never overlap bare
         # where runs of two terraces meet, the post is the higher run's, so neither railing ends against a short post
         # (pin p25: a 6 m parapet started at the 5 m terrace's newel)
         if piece and (v not in joints or T[ter]['h'] > joints[v]['h']):
@@ -1488,6 +1487,7 @@ def compile_scene(sc):
                     mid, [over['id']], 'warning')
         it = dict(p=piece, x=ax * G, y=ay * G, x2=bx * G, y2=by * G, h=T[ter]['h'], low=lower, rot=rot, len=ln * G,
                   src=src, e=[round(mid[0], 4), round(mid[1], 4)])
+        if tr == 'steps' and 'tread' in T[ter]: it['tread'] = T[ter]['tread']     # m: broader treads than the steps' own (kit-steps.ts STEP.tread)
         if var: it['v'] = var
         if over: it['o'] = over['id']
         inst.append(it)
@@ -1605,7 +1605,7 @@ def compile_scene(sc):
         if s[4] != 'steps': continue
         (ax, ay), (bx, by) = s[0], s[1]; dx, dy = bx - ax, by - ay; L = math.hypot(dx, dy)
         if L <= 1.0 + 1e-6 and min(step_ends[key(s[0])], step_ends[key(s[1])]) < 2: continue   # a short piece ending a run: it turns the corner, its treads shared
-        depth = (T[s[2]]['h'] - s[3]) / RISE * GOING / G                         # cells
+        depth = (T[s[2]]['h'] - s[3]) / RISE * GOING / G * T[s[2]].get('tread', 0.3) / 0.3      # cells
         nx_, ny_ = -dy / L, dx / L                                                  # toward the lower side
         ux, uy = dx / L * 0.1 * L, dy / L * 0.1 * L                                  # trimmed at the ends: corners share their treads
         strip = Polygon([(ax + ux, ay + uy), (bx - ux, by - uy), (bx - ux + nx_ * depth, by - uy + ny_ * depth), (ax + ux + nx_ * depth, ay + uy + ny_ * depth)])

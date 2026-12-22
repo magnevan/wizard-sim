@@ -220,11 +220,11 @@ export function outsideOf(line: Pt[], traced: Pt[], closed: boolean, reach = STE
   });
 }
 
-/** The stair profile, [out, up] in metres from the edge's line at the lower floor: from under the upper floor's edge, its back foot, out along its bottom, up the last riser, then tread by tread back up to the top. */
-export function stairProfile(drop: number): { prof: Pt[]; reach: number; n: number; rise: number } {
-  const n = Math.max(2, Math.round(drop / STEP.rise)), rise = drop / n, reach = (n - 1) * STEP.tread;
+/** The stair profile, [out, up] in metres from the edge's line at the lower floor: from under the upper floor's edge, its back foot, out along its bottom, up the last riser, then tread by tread back up to the top. `tread`: each one's depth (a terrace's own, where its scene gives one). */
+export function stairProfile(drop: number, tread = STEP.tread): { prof: Pt[]; reach: number; n: number; rise: number } {
+  const n = Math.max(2, Math.round(drop / STEP.rise)), rise = drop / n, reach = (n - 1) * tread;
   const prof: Pt[] = [[-STEP.back, -STEP.under], [reach, -STEP.under]];
-  for (let k = n - 1; k >= 1; k--) prof.push([k * STEP.tread, drop - k * rise], [(k - 1) * STEP.tread, drop - k * rise]);
+  for (let k = n - 1; k >= 1; k--) prof.push([k * tread, drop - k * rise], [(k - 1) * tread, drop - k * rise]);
   // the top: a strip of dressed stone lying on the upper floor's edge, a hair proud of it, so it covers the strip
   // between the traced edge and the smooth line and the earth the floor's paving leaves along its edge
   prof.push([0, drop + STEP.proud], [-STEP.back, drop + STEP.proud]);
@@ -392,7 +392,7 @@ export function stepRunParts(r: { pts: Pt[]; closed: boolean; h: number; low: nu
   const drop = r.h - r.low, traced = [...r.pts].reverse().map((p): Pt => [p[0] / M, p[1] / M]);
   const none = { stretches: [], ends: [[], []] as [Face[], Face[]], line: [], traced, prof: [] };
   if (drop < 0.05) return none;
-  const { prof, reach, rise } = stairProfile(drop);
+  const { prof, reach, rise } = stairProfile(drop, (r.segs?.[0] as { tread?: number } | undefined)?.tread);
   // (the sections run with the lower floor on their left; sweep's out side is its right: so the line backwards)
   // (swept sections are arcs already: only the cell-traced ones are fitted with straights)
   const pts = stepLine(r.pts, r.closed, reach, keep, pin, r.segs?.map((s) => !(s as { p?: string }).p?.startsWith('sweep.')));

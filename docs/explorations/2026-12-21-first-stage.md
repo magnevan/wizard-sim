@@ -1,6 +1,6 @@
 # The first stage: from the spawn to the infirmary
 
-Design, 2026-12-21, with adversarial review rounds. A proposal: nothing here is built or approved. It replaces the yard's walk-past stations ([2026-11-22](2026-11-22-weapons-yard-and-walks.md)).
+Design, 2026-12-21, with adversarial review rounds. The user approved it and its four pictures on 2026-12-21; the drum and the bout are built in grey (`#drum`). **Since 2026-12-22 the yard is [the gate guards' own, beside the main gate](2026-12-22-where-the-yard-belongs.md)**, which wins wherever this page still has the old place, its times, the runner or the map work for the old pit. It replaces the yard's walk-past stations ([2026-11-22](2026-11-22-weapons-yard-and-walks.md)).
 
 ## The question
 
@@ -34,17 +34,17 @@ You stand among a few other graduates in robes, round the bench machine. One of 
 
 Prompt: **Walk** (hold LMB). Then, in two steps: **Sigil** (D), and when the rune lights on your hilt, **Conjure** (Shift + RMB). It works anywhere in the court. Your blade springs out and lights the walls, and the bench chimes for it. When you've all lit one, or 15 s after the first, or as soon as someone walks out, the chime climbs, every blade in the court flares, and people step back. The bench chokes, spits violet light and dies, and the court's lamps go out with it. Birds go up.
 
-The master looks at the bench, then at her list. "North yard, please, the sergeant is waiting for you. Postings will have to be after lunch. And I'm told there are no soldiers to escort anyone this year. Budget."
+The master looks at the bench, then at her list. "Postings will have to be after lunch. The main gate is short of hands this morning. Go and see the sergeant, please."
 
 ### 0:35 The road to the yard
 
-Half a minute. A dead lamp by the road. Ahead, wood knocking on wood.
+About 45 s: down the north road, along the balcony and out of the main gate. A dead lamp by the road. Straw goblins have fallen off a cart along the balcony, and you can cut them with the new blade. Ahead, wood knocking on wood.
 
 ### 1:05 The yard
 
-The lane ends at the rim of the yard, and there it opens below you, a man's height down: a floor of packed earth, and across it, facing the steps, the practice machine. It's a chest-high brass drum with a violet light in it, and four long arms reach out from it, turning slowly. From the end of each arm hang two straw goblins, side by side. Three soldiers are working on them with plain swords, the ones the wall couldn't use: an old one, one with his arm in a sling, one hardly grown. A few wide steps lead down. The sergeant is a broad, grey woman with a padded maul.
+Just outside the gate, beside the guardhouse, a few steps lead down from the road to a floor of packed earth, and across it, facing the steps, stands the practice machine. It's a chest-high brass drum with a violet light in it, and four long arms reach out from it, turning slowly. From the end of each arm hang two straw goblins, side by side. Three soldiers are working on them with plain swords, the ones the wall couldn't use: an old one, one with his arm in a sling, one hardly grown. A few wide steps lead down. The sergeant is a broad, grey woman with a padded maul.
 
-"Budget? Your escort's on the wall. Something got through this morning. These three are what's left, and we hold this yard till the horn blows twice. So nobody's walking with you, and I want to see you stay on your feet."
+"You're what they sent? Something got through this morning, and everyone's on the wall. These three are what's left, and we hold this gate till the horn blows twice. Let me see you stay on your feet."
 
 Prompt: **Strike** (RMB). A goblin goes over, and swings back up.
 
@@ -155,6 +155,6 @@ Seven rounds, each with new reviewers who hadn't seen earlier rounds: a first-ti
 ## What still stands
 
 1. **It's a slow advert for a game about magic.** Every first-time reviewer said so. After the blade, everything is swordplay until the infirmary's well is cut free, at about minute seven. The canon itself says that melee alone isn't that fun and that powers should unlock quickly. The unlock order is agreed, so this stage can only soften it.
-2. **The walk from the yard to the infirmary is over two minutes,** and by the tenth run it drags. Fixing it properly means moving places closer together.
+2. **The walk from the yard to the infirmary** was close to two minutes, and is about one since the yard moved. Players who have been here before may still want a skip.
 3. **An expert who rushes still leaves a new friend behind** by up to a minute or so. That follows from "first to arrive starts it".
 4. **Whether the drum is fun** can't be settled on paper: the ring, the burst and the hop have to be played, in grey. It's also the most a beginner is asked to understand at once. The first test should watch for that, and try it without the speed-up.

@@ -138,6 +138,8 @@ export const AI = { approach: 0, windup: 1, cooldown: 2, dash: 3, grab: 4 } as c
 /** Statuses at death, as bits. */
 export const STATUS_BIT = { frozen: 1, wet: 2, burning: 4, stunned: 8, chilled: 16 } as const;
 
+/** seats.blowK of a timed Sweep: one that has met nobody yet, and one that has. */
+export const BLOW_SWEEP = 3, BLOW_SWEPT = 4;
 export const PHASE = { idle: 0, windup: 1, charge: 2, channel: 3, recover: 4 } as const;
 export const CAST_ID = { force: 1, area: 2, place: 3, self: 4, conjure: 5 } as const;
 
@@ -201,7 +203,7 @@ export interface Seats {
   guard: Uint8Array; guardHp: Float64Array; guardT: Int32Array; guardCharge: Float64Array;
   /** Ticks RMB has been held for a Strike or Heavy with no runes queued (0: not held). */
   handT: Int32Array;
-  /** A timed blow on its way to contact (ARMS.strikeStartup): ticks until it lands (0: none), which (1 Strike, 2 Heavy), and the Heavy's charge. */
+  /** A timed blow on its way to contact (ARMS.strikeStartup): ticks until it lands (0: none), which (1 Strike, 2 Heavy, BLOW_SWEEP, BLOW_SWEPT), and the Heavy's charge. */
   blowT: Int32Array; blowK: Uint8Array; blowQ: Float64Array;
   /** The tick after the seat's last bow shot (0: none): the bow stays drawn ARMS.bowLinger after it (hands.ts bowDrawn). */
   bowShot: Int32Array;
@@ -342,6 +344,8 @@ export const EV = {
   horn: 45,
   /** A note as X is pressed at the well from too far to mend it: the crystal pulses (battery-waves.ts repairPress). */
   wellCall: 46,
+  /** A note for the view: a blow by `src` met body `who` and did it no harm (it rang off, or only nudged them). */
+  knock: 47,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */
@@ -376,6 +380,8 @@ export interface SimEvent {
   text?: string;
   look?: number;
   amount?: number;
+  /** A blow's move (blows.ts): how many bodies it met, whatever it did to them; 0 is a miss. Not on a timed Sweep, which goes out before it has met any. */
+  met?: number;
   /** The imbued burst's move: which elements it carried (bit 1 << element id). */
   els?: number;
   /** The imbued burst's move: its cone's half-angle (turns), narrower the further out it was aimed. */

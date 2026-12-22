@@ -395,7 +395,7 @@ export const SHAPES = {
   selfAim: 1, imbueStretchFrom: 2.5, imbueStretchTo: 9, imbueFarReach: 3.2, imbueFarHalf: 0.3,
   /** A Fire ring's or burst's direct hit, times Fire's table damage (which is set for a spray's per-second rate). */
   fireBlast: 2,
-  /** Ice's ring and burst, so the close cast beats the shards. */
+  /** Ice's ring, burst and orbitals, so the close cast beats the shards: a flat bonus, as Ice's hit already grows by COMBAT.formScaling. */
   iceBlast: 2,
   /** Arcane's one-shot casts (nova, blast, burst): a flat bonus, as its table damage is the beam's per-second rate. */
   arcaneBlast: 1.6,

@@ -10,7 +10,7 @@ Record: [the plan](../explorations/2026-11-25-port-3d-plan.md) (decisions, heigh
 ## Next
 
 - [x] **The help panel in 3D** (2026-12-13): F1, one live preview ([decision](../decisions/design/2026-12-13-help-panel-3d.md)).
-- [ ] **Room ambience beds** (and music): the pixel game's `audio/atmos.ts` went with it; the 3D page plays none yet ([#38](https://github.com/magnevan/wizard-sim/issues/38)).
+- [ ] **Room ambience beds** (and music): the pixel game's `audio/atmos.ts` went with it; the opening has ambience behind `?ambience=` until a set is picked, and no music ([#38](https://github.com/magnevan/wizard-sim/issues/38)).
 - [ ] **The sound check's clip miss:** `npm run check:sound` on the 3D page fails one assertion in the bot fight (`#practice?ally=1`): "2 clips were asked for and missing"; the engine doesn't log which, so a load race and a real miss look the same ([#37](https://github.com/magnevan/wizard-sim/issues/37)).
 - [ ] **Checks the pixel game took with it:** the scripted-run shot and the occlusion audit ([#39](https://github.com/magnevan/wizard-sim/issues/39)); route shots are back in 3D (`npm run shot:route`, 2026-12-14); `check:net` needs a GPU, but `check:net:headless` doesn't and every PR runs it ([#40](https://github.com/magnevan/wizard-sim/issues/40), [#124](https://github.com/magnevan/wizard-sim/issues/124)).
 - [ ] **Spell effects, how (agreed with the user 2026-11-25):** four tone pieces here (Fire spray and floor, Arcane beam, Earth rock and impact, Cold nova), each concept → build → the user's verdict; then a spell-look guide from them and a critic calibrated on it; then a dedicated effects thread works through every family in batches, one review page per batch. Stand-ins keep the game playable meanwhile; the swap doesn't wait.

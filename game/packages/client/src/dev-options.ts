@@ -13,6 +13,7 @@
  */
 import { BATTERY_CHECKPOINTS, INFIRMARY_CHECKPOINTS, MODES, YARD_CHECKPOINTS } from '@wizard-sim/sim';
 import { SCENARIOS } from './scenarios';
+import { SETS } from './audio/ambience';
 
 export type OptionGroup = 'Start' | 'Panels' | 'View' | 'Sound' | 'Network' | 'Test runs';
 
@@ -101,6 +102,8 @@ export const OPTIONS = [
   { key: 'vol-master', group: 'Sound', label: 'Master volume', kind: 'number', help: '0 to 1 (the Esc menu\'s volumes write these).' },
   { key: 'vol-effects', group: 'Sound', label: 'Effects volume', kind: 'number', help: '0 to 1.' },
   { key: 'vol-music', group: 'Sound', label: 'Music volume', kind: 'number', help: '0 to 1.' },
+  { key: 'ambience', group: 'Sound', label: 'Ambience', kind: 'choice', choices: () => [...SETS, 'off'], live: true, help: 'On trial (#38): the background under the opening\'s places. Absent: silent. With it, B switches set and V the mood while you play (audio/ambience-trial.ts).' },
+  { key: 'vol-ambience', group: 'Sound', label: 'Ambience volume', kind: 'number', help: '0 to 1.' },
   { key: 'lab', group: 'Sound', label: 'Sound Lab', kind: 'text', devOnly: true, help: 'The Sound Lab: a tab name (fire, ...) opens that tab (best by the practice dummies, #practice), infusion the infusion\'s takes with its effect; ?lab alone (type it in the address) the first lab with takes still to review (audio/lab.ts).' },
 
   // ---- Network ----

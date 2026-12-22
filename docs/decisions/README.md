@@ -78,6 +78,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### World, map and story
 
+- 2026-12-22 · [The drill yard is the gate guards' own, beside the main gate](design/2026-12-22-guards-yard-by-the-main-gate.md)
 - 2026-12-21 · [Plants read as distinct kinds: single-kind clumps, a leafy base, branching trees](design/2026-12-21-plants-distinct-kinds.md)
 - 2026-12-19 · [Railings: solid parapets on terrace edges, balustrades on stairs and ramps](design/2026-12-19-railings.md)
 - 2026-12-18 · [Walk B's ambush: the first goblins, and a soldier who fights beside you](design/2026-12-18-walk-b-ambush.md)
@@ -86,7 +87,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-11 · [The cliff road climbs in three tiers and brings you home by the west gate](design/2026-12-11-cliff-road-in-three-tiers.md)
 - 2026-12-11 · [You are graduates, on the morning your postings are read out](design/2026-12-11-graduates-on-posting-morning.md)
 - 2026-12-11 · [You are not a brand-new cohort](design/2026-12-11-not-a-new-cohort.md)
-- 2026-12-11 · [The opening starts in an open court, with the yard beside it](design/2026-12-11-open-court-start-beside-the-yard.md)
+- 2026-12-11 · [The opening starts in an open court, with the yard beside it](design/2026-12-11-open-court-start-beside-the-yard.md) · *superseded by [The drill yard is the gate guards' own, beside the main gate](design/2026-12-22-guards-yard-by-the-main-gate.md)*
 
 ### Visuals and deaths
 

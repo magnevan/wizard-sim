@@ -11,6 +11,7 @@ import { DRUM_PHASE, DS } from './drum';
 import { len } from './geom';
 import { leadBody, LEAD_GUARD, ORDERLY_LEAD } from './guide';
 import { infirmaryWell } from './infirmary';
+import { lineBout } from './line-bout';
 import { orderlyAt } from './orderly';
 import { PT, comingNurse } from './patients';
 import { OLD } from './patients-roster';
@@ -51,7 +52,7 @@ interface Speaker {
  * the client's scenery is placed by (`who` on their row in client view3d/townsfolk.ts).
  */
 const SPEAKER_LIST = {
-  teacher: { who: 'Teacher', place: 'court', reach: 40, stand: { from: marker('start--bench'), at: [-18, -3.5] } },
+  teacher: { who: 'Teacher', place: 'court', reach: 40, stand: { from: marker('start--bench'), at: [-16.4, -4.2] } },
   // (as far as from anywhere on her floor to the main gate)
   sergeant: { who: 'Sergeant', place: 'yard', reach: 48, body: sergeant },
   // and once she has come to the battery
@@ -62,7 +63,8 @@ const SPEAKER_LIST = {
   youngGuardAtYard: { who: 'Young guard', place: 'yard', reach: 45, body: (w) => leadBody(w, LEAD_GUARD) },
   leadOrderly: { who: 'Orderly', place: 'road', reach: 40, body: (w) => leadBody(w, ORDERLY_LEAD) },
   leadOrderlyThere: { who: 'Orderly', place: 'infirmary', reach: 40, body: (w) => leadBody(w, ORDERLY_LEAD) },
-  oldSoldier: { who: 'Old soldier', place: 'yard', reach: 40, stand: { from: marker('drum'), at: { calm: [12.06, 4.47], loose: [12.06, 4.47], over: [12.1, -5.03] } } },
+  // (in the practice room he walks about, sim line-bout.ts)
+  oldSoldier: { who: 'Old soldier', place: 'yard', reach: 40, spot: (w) => (lineBout(w) ? [w.bout!.at[0], w.bout!.at[1]] : undefined), stand: { from: marker('drum'), at: { calm: [12.06, 4.47], loose: [12.06, 4.47], over: [12.1, -5.03] } } },
   // the one with his arm in a sling: from the yard he is heard by whoever goes out by the main gate beside it
   slingSoldier: { who: 'Wounded guard', place: 'yard', reach: 45, stand: { from: marker('drum'), at: { calm: [11.86, -5.53], loose: [10.83, -5.05], over: [10, -7.31] } } },
   roadGuard: { who: 'Guard', place: 'road', reach: 30, stand: { from: well, at: [90, 40] } },

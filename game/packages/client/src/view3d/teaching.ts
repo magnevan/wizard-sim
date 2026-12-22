@@ -30,9 +30,9 @@ const SPARKS = 90;
 const PEOPLE: readonly { slug: string; move: string; after: string; dx: number; dy: number; back: number; who?: 'teacher' }[] = [
   // the teacher, reading her list beside the postings board (the board is 22 u west of the bench)
   { slug: 'master', move: 'read', after: 'read', dx: 0, dy: 0, back: 0, who: 'teacher' },
-  // two graduates, one off each end of the bench and on the side where the hand with the hilt is toward the camera
-  { slug: 'graduate-1', move: 'watch', after: 'after', dx: -5.6, dy: -3, back: 1.8 },
-  { slug: 'graduate-2', move: 'watch', after: 'after', dx: 5.6, dy: -3, back: 1.8 },
+  // two graduates, one each side of the star in the floor (its middle is 11 u west of the bench and 3 south)
+  { slug: 'graduate-1', move: 'watch', after: 'after', dx: -18.2, dy: 3.2, back: 1.8 },
+  { slug: 'graduate-2', move: 'watch', after: 'after', dx: -3.4, dy: 3.2, back: 1.8 },
 ];
 /** Half-life (s) of the blend from one of their moves into the next, and how fast they turn (per s). */
 const BLEND = 0.1, TURN = 7;

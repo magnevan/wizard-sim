@@ -62,12 +62,13 @@ export function boutBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   const bt = w.bout;
   if (!bt || bt.state[BS.her] !== i || w.bodies.arch[i] !== ARCH.sergeant) return null;
   const st = bt.state, p = st[BS.phase], t = (st[BS.t] + alpha) / 60, dur = Math.max(1, st[BS.dur]) / 60, u = Math.min(1, t / dur);
+  // a Heavy rocks her: in the opening, and as she slides back from it (line-bout.ts)
+  if (st[BS.rockT] > 0 && (p === BOUT_PHASE.open || p === BOUT_PHASE.thrown)) return play('rock', ROCK_S * (1 - (st[BS.rockT] - alpha) / T(BOUT.rock)));
   switch (p) {
     case BOUT_PHASE.raise: case BOUT_PHASE.lift:
       return maulUp(t);
     case BOUT_PHASE.swing: return maulFalls(u);
     case BOUT_PHASE.open: {
-      if (st[BS.rockT] > 0) return play('rock', ROCK_S * (1 - (st[BS.rockT] - alpha) / T(BOUT.rock)));
       const lean = SMASH.hit + t;
       return play('smash', lean < SMASH.lean ? lean : round(SMASH.lean, SMASH.end, (lean - SMASH.lean) * BREATHE));
     }
@@ -75,11 +76,12 @@ export function boutBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
       const jab = t - (dur - BOUT.jab); // the draw is squeezed as her thrusts quicken
       return play('thrust', jab > 0 ? THRUST.go + (THRUST.out - THRUST.go) * (jab / BOUT.jab) : Math.min(THRUST.go, (t / Math.min(THRUST.drawn, dur - BOUT.jab)) * THRUST.drawn));
     }
-    case BOUT_PHASE.recover: return play('thrust', THRUST.out + (THRUST.end - THRUST.out) * u);
+    case BOUT_PHASE.recover: if (st[BS.line]) break; // no thrust to draw back from
+      return play('thrust', THRUST.out + (THRUST.end - THRUST.out) * u);
     case BOUT_PHASE.kneel: return play('kneel', Math.min(KNEEL.end, t));
     case BOUT_PHASE.rise: return play('kneel', KNEEL.down * (1 - u));
-    default: return play('idle', round(0, IDLE_S, w.clock[0] / 60), 'whole');
   }
+  return play('idle', round(0, IDLE_S, w.clock[0] / 60), 'whole');
 }
 const IDLE_S = 3.5;
 

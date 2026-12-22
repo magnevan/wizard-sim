@@ -31,8 +31,8 @@ const MORTAR = 0.012;   // u: added to each joint, so it reads at the game camer
 // inlays (tess_layout.py inlays(), #281): a stone's kind k packed into its table row's last value as k * INLAY_K, and the
 // sRGB colours its kinds are painted: a band's lighter sandstone (a tone over the setts, not a painted line) and a medallion's warm boss
 const INLAY_K = 32768, INLAY_BAND = [178, 152, 140], INLAY_BOSS = [170, 124, 88];
-// a roundel's stones (tools/kit/roundels.py KINDS), by kind from 3: cream, honey, teal, slate, clay
-const ROUNDEL = [[226, 212, 184], [172, 130, 84], [92, 120, 108], [96, 93, 102], [154, 96, 76]];
+// a roundel's stones (tools/kit/roundels.py KINDS), by kind from 3: cream, honey, teal, slate, clay, lapis, gold, pale
+const ROUNDEL = [[226, 212, 184], [172, 130, 84], [92, 120, 108], [96, 93, 102], [154, 96, 76], [46, 55, 98], [206, 156, 70], [180, 160, 128]];
 const v3 = (c: number[]) => { const k = new THREE.Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace); return `vec3(${k.r.toFixed(4)}, ${k.g.toFixed(4)}, ${k.b.toFixed(4)})`; };
 /** GLSL: an inlay stone's colour by its kind (inl). */
 const INLAY_COLOR = `(${[INLAY_BAND, INLAY_BOSS, ...ROUNDEL].map((c, i, a) => i < a.length - 1 ? `inl < ${i + 1}.5 ? ${v3(c)} : ` : v3(c)).join('')})`;

@@ -14,7 +14,7 @@ const IRON = new THREE.MeshStandardMaterial({ color: 0x24211f, roughness: 0.5, m
 const GILT = new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: 0.35, metalness: 0.85 });
 
 /** A canvas texture drawn once (null where there is no DOM: a Node test builds no lights' pictures). */
-function canvasTex(n: number, w: number, draw: (x: CanvasRenderingContext2D) => void): THREE.Texture | null {
+export function canvasTex(n: number, w: number, draw: (x: CanvasRenderingContext2D) => void): THREE.Texture | null {
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas'); c.width = w; c.height = n;
   draw(c.getContext('2d')!);

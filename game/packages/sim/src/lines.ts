@@ -25,6 +25,13 @@ const LIST = [
   { key: 'dontWalk', by: 'sergeant', text: "Don't walk. Hop!", seconds: 2.5 },
   { key: 'better', by: 'sergeant', text: 'Better.', seconds: 2 },
   { key: 'wontShut', by: 'oldSoldier', text: "It won't shut off! Get in under the arms and break it!", seconds: 3.5 },
+  // the sergeant plays the goblin (line-bout.ts), in the practice room only for now
+  { key: 'gateLine', by: 'sergeant', text: "Good. That line's the gate. I'm the goblin. Keep me off it.", seconds: 4.2 },
+  { key: 'whenFalls', by: 'sergeant', text: 'When it falls, hop!', seconds: 2 },
+  { key: 'hitHard', by: 'oldSoldier', text: 'Now! Hit her hard!', seconds: 2 },
+  { key: 'gone', by: 'sergeant', text: "Gate's gone.", seconds: 1.8 },
+  { key: 'goneBram', by: 'sergeant', text: "Gate's gone, Bram.", seconds: 1.8 },
+  { key: 'notPast', by: 'sergeant', text: "They won't get past that.", seconds: 2.4 },
   { key: 'choked', by: 'orderly', text: "The Life well's choked with vines. We can't get near it for thorns, and nobody down there can mend it.", seconds: 5 },
   { key: 'mend', by: 'sergeant', text: 'You mend machines.', seconds: 2 },
   { key: 'mostly', by: 'sergeant', text: 'Mostly.', seconds: 1.8 },

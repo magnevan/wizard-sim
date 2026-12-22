@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, type World, wellFree, stationOn, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, silence, silenceClock, SILENCE } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, lineBout, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, type World, wellFree, stationOn, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, silence, silenceClock, SILENCE } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -26,6 +26,7 @@ import { syncRoadOut } from './road-out';
 import { DrumView } from './drum';
 import { FlameView } from './flame';
 import { BoutView, boutBodyFx, gateBodyFx, loadGate } from './bout';
+import { LineView } from './line-bout';
 import { loadYard } from './yard-models';
 import { OrderlyView } from './orderly';
 import { TeachView } from './teaching';
@@ -115,6 +116,8 @@ export class View3D implements GameView {
   /** The ward line's heaps, made the first time a flame world is drawn (view3d/flame.ts). */
   private flame: FlameView | null = null;
   private bout: BoutView | null = null;
+  /** The line she walks for and the old soldier, in the practice room (view3d/line-bout.ts). */
+  private line: LineView | null = null;
   private orderly: OrderlyView | null = null;
   private guide: GuideView | null = null;
   private patients: PatientsView | null = null;
@@ -196,8 +199,8 @@ export class View3D implements GameView {
       this.camera.kick(sceneX(s.dx) - sceneX(0), sceneZ(s.dy) - sceneZ(0), 0.22);
     };
     this.folk = new Townsfolk(this.scene);
-    this.batteryView = new BatteryView(this.scene);
     this.spells = new Spells3D(this.scene, (x, z) => this.kit.heightAt(x, z));
+    this.batteryView = new BatteryView(this.scene, this.spells.stage.scene);
     this.spells.infusion.demo = optNum('infusion');
     this.spells.infusion.onDemo = () => this.sound?.infuse(0);
     this.spells.stage.hold = !!opts.hold;
@@ -635,11 +638,12 @@ export class View3D implements GameView {
       if (w.drum && yardNear(w)) {
         (this.drum ??= new DrumView(this.scene)).sync(w, alpha, now, ground);
         (this.bout ??= new BoutView(this.scene)).sync(w, alpha, ground);
+        if (lineBout(w)) (this.line ??= new LineView(this.scene)).sync(w, alpha, ground); else this.line?.hide();
         // once she sets off to lead you she is a body (guide.ts), not the one standing by the floor
         if (leadPhase(w, ORDERLY_LEAD) <= LEAD_PHASE.wait || leadPhase(w, ORDERLY_LEAD) === LEAD_PHASE.off) (this.orderly ??= new OrderlyView(this.scene)).sync(w, now, ground);
         else this.orderly?.hide();
-      } else { this.drum?.hide(); this.bout?.hide(); this.orderly?.hide(); }
-      this.batteryView.sync(w, ground);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
+      } else { this.drum?.hide(); this.bout?.hide(); this.line?.hide(); this.orderly?.hide(); }
+      this.batteryView.sync(w, ground, this.kit, this.camera.target);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
     }
     if (this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.folk.sync(w.def, this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));
     this.folk.update(now / 1000, this.camera.target, this.camera.viewH, folkBeat(w), wellFree(w), this.hush(w, now / 1000, ground), this.gone(w), !!w.inf && stationOn(w, 0), (who) => {

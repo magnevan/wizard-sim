@@ -531,8 +531,10 @@ export interface Bout {
   state: Int32Array;
   /** Per seat: BOUT_SEAT bits, ticks since any input and since they were on the yard's floor, and thrusts they have hopped. */
   seat: Uint8Array; idleT: Int32Array; offT: Int32Array; hopped: Int32Array;
-  /** The way her thrust goes (a unit vector). */
+  /** The way her thrust goes (a unit vector). In line-bout.ts: how far a Heavy throws her (u). */
   aim: Float64Array;
+  /** line-bout.ts: where the old soldier stands. */
+  at: Float64Array;
 }
 
 /** Rally (rally.ts; everyone can), per downed seat: ticks of revive so far, the seat reviving them (-1: nobody), and ticks till a hit can drain it again. */

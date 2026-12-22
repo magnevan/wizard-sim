@@ -6,7 +6,7 @@ Positions are in game units, x east and y south, with the armillary at (0, 0), r
 
 | # | Seam | At (u) | Height | One side | Other side |
 |---|---|---|---|---|---|
-| 1 | The cloister's gate | (10, −98) | 0 m | The start court | The north road |
+| 1 | The graduation court's walk | (10, −98) | 0 m | The start court | The north road |
 | 2 | The yard's gate | (−62, −116) | 0 m | The drill yard | The lane to the north road |
 | 3 | The courtyard's north gate | (0, −80) | 0 m | The courtyard | The north road |
 | 4 | The back gate | (0, −150) | 0 m, rising to +4 m on the field | The north road | The ward line |

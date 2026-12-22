@@ -1,7 +1,26 @@
 // Scripted players for the sergeant's bout (bout.ts): each tick a seat reads what a player would see (her phase, the
 // opening, the line of a thrust) and answers with the keys, walking there on its own feet.
-import { BOUT, BOUT_PHASE, BOUT_SEAT, BS, BTN, DRUM_PHASE, EL, NO_INPUT, T, step, type PlayerInput, type World } from '../src';
-import { aimAt, inputs, phase } from './drum-play';
+import {
+  BOUT, BOUT_PHASE, BOUT_SEAT, BS, BTN, DRUM_PHASE, EL, NO_INPUT, T, boutPresence, boutStruck, drumAt, drumStruck, step, tickBout, tickDrum, tickOrderly,
+  type PlayerInput, type World,
+} from '../src';
+import { aimAt, drum, inputs, phase, put } from './drum-play';
+
+/** The practice room with the opening's bout in it (bout.ts), as it was before the line's exercise took its place there. */
+export function boutDrum(players = 1): World {
+  const w = drum(players), st = w.bout!.state, [x, y] = drumAt(w);
+  st.fill(0, BS.line);
+  st[BS.phase] = BOUT_PHASE.wait; st[BS.t] = 0;
+  put(w, st[BS.her], x + BOUT.standX, y + BOUT.standY);
+  w.talk = null;
+  w.mode = {
+    ...w.mode,
+    director: (v) => { boutPresence(v); tickBout(v); tickDrum(v); tickOrderly(v); },
+    struck: (v, src, t, o) => boutStruck(v, src, t, o) ?? drumStruck(v, src, t, o),
+    pools: (v) => [v.drum!, v.bout!],
+  };
+  return w;
+}
 
 export interface Manner {
   /** Hops swings and thrusts. */

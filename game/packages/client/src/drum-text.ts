@@ -2,7 +2,7 @@
  * The practice drum's prompts (sim drum.ts), grey-test simple: the next move for this seat as keys over a few words,
  * as the yard's are (yard-text.ts). The words are placeholders.
  */
-import { BOUT, BOUT_PHASE, BOUT_SEAT, BS, DID, DRUM, DRUM_PHASE, DS, EL, MAX_SEATS, drumAt, drumOver, hopNow, onFloor, practiceDrum, type World } from '@wizard-sim/sim';
+import { BOUT, BOUT_PHASE, BOUT_SEAT, BS, DID, DRUM, DRUM_PHASE, DS, EL, MAX_SEATS, STRAW_OUT, canBar, drumAt, drumOver, hopNow, inFront, lineBout, onFloor, practiceDrum, type World } from '@wizard-sim/sim';
 import { CONJURE, type YardPrompt } from './yard-text';
 
 const BREAK = 'Run in close to the drum';
@@ -28,6 +28,17 @@ function boutPrompt(w: World, i: number): YardPrompt | undefined {
   return undefined;
 }
 
+/** u past the straw's ring within which its own lessons are shown, not the line's. */
+const STRAW_NEAR = 1.8;
+
+/** Where seat i should stand while she comes for the line (sim line-bout.ts). */
+function linePrompt(w: World, i: number): YardPrompt | undefined {
+  const st = w.bout!.state, p = st[BS.phase], mine = !(w.bout!.seat[i] & BOUT_SEAT.done);
+  if (!st[BS.show] && p !== BOUT_PHASE.back && p !== BOUT_PHASE.wait && p !== BOUT_PHASE.walk) return undefined;
+  if (inFront(w, i)) return mine || canBar(w, i) ? undefined : { head: 'Let your friend stop her', keys: [] };
+  return mine || canBar(w, i) ? { head: 'Stand in front of the chalk line', keys: [] } : undefined;
+}
+
 export function drumPrompt(w: World, i: number): YardPrompt | undefined {
   const d = w.drum;
   if (!d || i < 0 || i >= MAX_SEATS || !w.seats.active[i] || w.bodies.down[i] > 0) return undefined;
@@ -37,8 +48,15 @@ export function drumPrompt(w: World, i: number): YardPrompt | undefined {
   if (phase === DRUM_PHASE.done) return undefined;
   if (w.seats.weapon[i] !== EL.sigil) return CONJURE;
   if (phase === DRUM_PHASE.calm) {
+    if (lineBout(w)) {
+      // her blows first (the show's are not for them), then the straw's lessons beside the straw, else the line's
+      const move = w.bout!.state[BS.show] ? undefined : boutPrompt(w, i);
+      if (move) return move;
+      const [cx, cy] = drumAt(w), r = Math.hypot(w.bodies.x[i] - cx, w.bodies.y[i] - cy);
+      if (did & DID.fold || r > STRAW_OUT + STRAW_NEAR) return linePrompt(w, i);
+    }
     // once she comes, the straw's lessons wait: a Strike or a Sweep only glances off her
-    if (w.bout!.state[BS.phase] !== BOUT_PHASE.wait) return boutPrompt(w, i);
+    else if (w.bout!.state[BS.phase] !== BOUT_PHASE.wait) return boutPrompt(w, i);
     if (!(did & (DID.strike | DID.sweep | DID.fold))) return { head: 'Strike', keys: [{ key: 'rmb' }] };
     if (!(did & DID.fold)) return { head: 'Sweep: both at once', keys: [{ key: 'shift' }, 'plus', { key: 'lmb' }] };
     return undefined;

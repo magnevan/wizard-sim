@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARCH, EL, N_EL, NO_INPUT, SURF, SURFACE, WARD, ZONE, createWorld, lostInSteam, spawnEnemy, steamAbout, step, type World } from '../src';
+import { ARCH, EL, EV, N_EL, NO_INPUT, SURF, SURFACE, WARD, ZONE, createWorld, lostInSteam, spawnEnemy, steamAbout, step, type World } from '../src';
 import { applyHit } from '../src/hit';
 import { compile, WALL } from '../src/compile';
 import { payloadOf } from '../src/payload';
@@ -104,7 +104,13 @@ describe('Water changes state across casts', () => {
     expect(w.zones.type.some((t) => t === ZONE.steam)).toBe(false);
     floorDisc(w, 5, 5, 1, EL.fire);
     expect(w.zones.type.filter((t) => t === ZONE.steam).length).toBe(1);
+    const boil = () => w.events.filter((e) => e.kind === 'burst' && e.ev === EV.boil);
+    expect(boil().length).toBe(1); // the view hears of it once, with the water that went
+    const { x2 = 0, y2 = 0, r2 = 0 } = boil()[0];
+    expect(Math.hypot(x2 - 5, y2 - 5)).toBeLessThan(0.5); // within a cell
+    expect(Math.abs(r2 - 1)).toBeLessThan(0.4);
     floorDisc(w, 5, 5, 1, EL.water); floorDisc(w, 5, 5, 1, EL.fire); // boiling again keeps the one cloud
+    expect(boil().length).toBe(1);
     expect(w.zones.type.filter((t) => t === ZONE.steam).length).toBe(1);
   });
   it('fire on an ice wall leaves a puddle', () => {

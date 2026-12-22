@@ -6,7 +6,7 @@ import { compile } from './compile';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
 import { drench, tryFreeze } from './hit';
-import { MAX_ZONES, ZONE, alive, type World } from './world';
+import { EV, MAX_ZONES, ZONE, alive, type World } from './world';
 import { flagsOf, hit, hitOpts, modId, payloadOf, type Payload, stored } from './payload';
 import { burstEvent, disc } from './effects';
 import { floorDisc } from './surfaces';
@@ -27,14 +27,16 @@ export function spawnZone(w: World, type: number, src: number, p: Payload, x: nu
 
 /**
  * A puddle boils: a steam cloud at (x, y) for SURFACE.steamLife, or the cloud already there kept up. Fire on water is how steam
- * comes without a Steam rune. why: code/2026-12-21-water-states
+ * comes without a Steam rune. `wet`: the disc of water that went, for the view (EV.boil). why: code/2026-12-21-water-states
  */
-export function boilPuddle(w: World, src: number, x: number, y: number, r: number): void {
+export function boilPuddle(w: World, src: number, x: number, y: number, r: number, wet: { x: number; y: number; r: number }): void {
   const z = w.zones, life = T(SURFACE.steamLife);
   for (let k = 0; k < MAX_ZONES; k++) {
     if (z.type[k] === ZONE.steam && len(z.x[k] - x, z.y[k] - y) <= SURFACE.steamRadius * 0.5) { z.life[k] = Math.max(z.life[k], life); return; }
   }
-  if (spawnZone(w, ZONE.steam, src, payloadOf(compile(['water', 'fire'], 'place')), x, y, r, life, 0) >= 0) burstEvent(w, src, x, y, r, EL.water);
+  if (spawnZone(w, ZONE.steam, src, payloadOf(compile(['water', 'fire'], 'place')), x, y, r, life, 0) >= 0) {
+    w.events.push({ tick: w.clock[0], kind: 'burst', ev: EV.boil, who: src, x, y, amount: r, look: EL.water, x2: wet.x, y2: wet.y, r2: wet.r });
+  }
 }
 
 /** Steam condenses where Cold reaches it: the cloud becomes a short drizzle (a rain zone) in place. */

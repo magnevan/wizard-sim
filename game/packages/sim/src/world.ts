@@ -315,6 +315,15 @@ export const EV = {
   /** A note for the view: seat `who` has a Binding back from its cooldown, at (x, y). */
   bindingBack: 26,
   /**
+   * A note for the view: a dispel landed on seat `who`, cast by `src` from (x2, y2). `amount`: DISPELLED (they held
+   * nothing, it stripped some of what they held, it broke their ward); `el`: the element leading what they held.
+   */
+  dispel: 27,
+  /** A puddle boils into a steam cloud (burst, amount the cloud's radius): the water that went is a disc of radius `r2` round (x2, y2). */
+  boil: 28,
+  /** A note for the view: seat `who`'s charge is full, at (x, y); `el` its element, `amount` its runes for one thrown from the hand (the Rock, the heal-stone), 0 for a nova or burst. */
+  chargeFull: 29,
+  /**
    * Notes from the practice drum (drum.ts): a blow rang off the brass, a Heavy cracked it (amount: cracks so far), it
    * burst, an arm folded (who: the arm), a straw goblin was knocked down, it broke loose, it stopped.
    */
@@ -324,6 +333,9 @@ export const EV = {
   /** Notes from the teaching court (teaching.ts): a blade lit (who: the seat), the bench failing, and its burst. */
   benchChime: 39, benchDie: 40, benchBurst: 41,
 } as const;
+
+/** What a dispel found (EV.dispel's `amount`). */
+export const DISPELLED = { nothing: 0, stripped: 1, wardBroken: 2 } as const;
 
 export interface SimEvent {
   tick: number;
@@ -349,6 +361,8 @@ export interface SimEvent {
   shape?: number;
   x: number; y: number;
   x2?: number; y2?: number;
+  /** EV.boil: the radius of the water that boiled, round (x2, y2). */
+  r2?: number;
   text?: string;
   look?: number;
   amount?: number;

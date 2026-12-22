@@ -332,7 +332,7 @@ export function selfHit(w: World, i: number, spec: SpellSpec, on = i): void {
   // With Life in it, it's a heal: the other elements imbue you (resist), as any heal's do, rather than hurt you. The
   // mistake elements hurt only in a cast without Life.
   if (life) { hitEvent(w, i, applyHit(w, i, c, 0, { scale: 1.5, heal: true, scald: false, freeze: false, source: i, dirX: 0, dirY: 0, push: 0 }), EL.life); return; }
-  if (arcane) dispel(w, on, arcane); // the dispel: held magic goes by amount (held.ts); no damage, no regen
+  if (arcane) dispel(w, on, arcane, i); // the dispel: held magic goes by amount (held.ts); no damage, no regen
 
   SELF_TMP.set(c); SELF_TMP[EL.life - 1] = 0; SELF_TMP[EL.arcane - 1] = 0;
   let any = false;

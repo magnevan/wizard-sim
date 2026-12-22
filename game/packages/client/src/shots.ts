@@ -350,7 +350,10 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
   for (const [x, y] of shot.gob) { const i = devSpawnEnemy(world, ARCH.swarmer, simX(x), simY(y)); if (i >= 0) world.bodies.face[i] = ((shot.face ?? 0.75) + 0.5) % 1; }
   view.beforeStep(world);
   if (shot.bout) stageBout(world, view, shot.bout);
-  if (shot.line) stageLine(world, view, shot.line);
+  if (shot.line) {
+    stageLine(world, view, shot.line);
+    shotStep = () => { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); };
+  }
   if (shot.orderly) stageOrderly(world, view, shot.orderly);
   if (shot.court) stageCourt(world, view, shot.court);
   if (shot.yard) stageYard(world, view, shot.yard);

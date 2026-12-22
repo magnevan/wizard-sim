@@ -23,15 +23,8 @@ const LIST = [
   { key: 'yourTurn', by: 'teacher', text: 'Your turn. Come and light your lamp.', seconds: 3.5 },
   { key: 'notYourFault', by: 'teacher', text: "Not your fault. That's the third thing this morning.", seconds: 3.2 },
   { key: 'postings', by: 'teacher', text: 'Go. Your postings can wait.', seconds: 3 },
-  { key: 'greet', by: 'sergeant', text: "You're what they sent? Something got through this morning, and everyone's on the wall.", seconds: 4.5 },
-  { key: 'greet2', by: 'sergeant', text: "These three are what's left, and we hold this gate till the horn blows twice. Let me see you stay on your feet.", seconds: 5 },
-  { key: 'both', by: 'sergeant', text: 'Both at once!', seconds: 2 },
-  { key: 'hitBack', by: 'sergeant', text: "They don't hit back. I do.", seconds: 2.5 },
-  { key: 'notUs', by: 'sergeant', text: 'Once. Not us.', seconds: 2 },
-  { key: 'dontWalk', by: 'sergeant', text: "Don't walk. Hop!", seconds: 2.5 },
-  { key: 'better', by: 'sergeant', text: 'Better.', seconds: 2 },
   { key: 'wontShut', by: 'oldSoldier', text: "It won't shut off! Get in under the arms and break it!", seconds: 3.5 },
-  // the sergeant plays the goblin (line-bout.ts), in the practice room only for now
+  // the sergeant plays the goblin (line-bout.ts)
   { key: 'gateLine', by: 'sergeant', text: "Good. That line's the gate. I'm the goblin. Keep me off it.", seconds: 4.2 },
   { key: 'whenFalls', by: 'sergeant', text: 'When it falls, hop!', seconds: 2 },
   { key: 'hitHard', by: 'oldSoldier', text: 'Now! Hit her hard!', seconds: 2 },

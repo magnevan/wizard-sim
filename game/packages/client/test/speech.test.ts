@@ -54,7 +54,5 @@ it('the people who speak stand where the scene has the piece they stand or sit b
     return Math.hypot(p.x + c * along - s * side - def.w / 2 - x, p.y + s * along + c * side - def.h / 2 - y);
   };
   expect(off('slingSoldier', 'calm', 'guards-bench-3', 0.36, 0)).toBeLessThan(0.05);   // on the bench's seat
-  expect(off('oldSoldier', 'over', 'guards-bench-3', 0.36, -0.55)).toBeLessThan(0.05);
-  expect(off('oldSoldier', 'calm', 'guards-rack-1', 2.5, -6.5)).toBeLessThan(0.5);
   expect(off('nurse', 'calm', 'infirmary.triage-stool-n1', 0, 1.4)).toBeLessThan(0.05);
 });

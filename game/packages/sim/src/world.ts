@@ -329,7 +329,7 @@ export const EV = {
    * burst, an arm folded (who: the arm), a straw goblin was knocked down, it broke loose, it stopped.
    */
   drumRing: 30, drumCrack: 31, drumBurst: 32, drumFold: 33, strawDown: 34, drumLoose: 35, drumStop: 36,
-  /** Notes from the sergeant's bout (bout.ts): a Heavy rocked her, a blow glanced off (who: the seat). */
+  /** Notes from the sergeant's exercise (line-bout.ts): a Heavy rocked her, a blow glanced off (who: the seat). */
   boutRock: 37, boutRing: 38,
   /** Notes from the teaching court (teaching.ts): a blade lit (who: the seat), the bench failing, and its burst. */
   benchChime: 39, benchDie: 40, benchBurst: 41,
@@ -527,15 +527,15 @@ export interface Flame extends Rally {
   crackBorn: Float64Array;
 }
 
-/** The sergeant's bout (bout.ts): her phase and clocks, what each seat has shown, and how long since they were at it. */
+/** The sergeant's exercise (bout.ts, line-bout.ts): her phase and clocks, what each seat has shown, and how long since they were at it. */
 export interface Bout {
   /** BS slots. */
   state: Int32Array;
-  /** Per seat: BOUT_SEAT bits, ticks since any input and since they were on the yard's floor, and thrusts they have hopped. */
-  seat: Uint8Array; idleT: Int32Array; offT: Int32Array; hopped: Int32Array;
-  /** The way her thrust goes (a unit vector). In line-bout.ts: how far a Heavy throws her (u). */
+  /** Per seat: BOUT_SEAT bits, and ticks since any input and since they were on the yard's floor. */
+  seat: Uint8Array; idleT: Int32Array; offT: Int32Array;
+  /** How far a Heavy throws her (u). */
   aim: Float64Array;
-  /** line-bout.ts: where the old soldier stands. */
+  /** Where the old soldier is. */
   at: Float64Array;
 }
 
@@ -735,7 +735,7 @@ export interface World {
   road: Road | null;
   /** The practice drum's state (drum.ts). Only a drum world has one. */
   drum: Drum | null;
-  /** The sergeant's bout (bout.ts), in a drum world. */
+  /** The sergeant's exercise (line-bout.ts), in a drum world. */
   bout: Bout | null;
   /** Guarding a flame (flame.ts). Only a flame world has one. */
   flame: Flame | null;

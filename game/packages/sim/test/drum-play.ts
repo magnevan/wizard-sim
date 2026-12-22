@@ -69,7 +69,7 @@ export function foldCalm(w: World, i: number): void {
 /** From calm with blades lit to the arms running wild, every seat in `seats` holding a relit blade. */
 export function goWild(w: World, seats: number[] = [0]): void {
   conjure(w, seats);
-  breakLoose(w); // the sergeant's bout calls it (bout.test.ts plays that)
+  breakLoose(w); // the exercise at the line calls it (line-bout.test.ts plays that)
   seats.forEach((i, k) => stand(w, i, 2.6, 0.2 + k * 0.08));
   run(w, T(DRUM.stillMin) - 30);
   conjure(w, seats);

@@ -1,7 +1,7 @@
 /** The south gate at the battery (battery-guard.ts): the horn, the sergeant's one charge, who stands there with her, and that they hold their ground. */
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BSTEP, EV, GATE_HOLD, GP, GS, KIND, MAX_SEATS, NO_INPUT, PATIENTS, POST, T, atGate, captionNow, comradeOf, createWorld, sergeantAtGate, sergeantCame, soundNow,
+  ARCH, BSTEP, EV, GATE_HOLD, GP, GS, KIND, MAX_SEATS, NO_INPUT, PATIENTS, POST, T, atGate, captionNow, comradeOf, createWorld, sergeantAtGate, sergeantCame, shieldAgainst, soundNow,
   spawnEnemy, step, type World,
 } from '../src';
 import { siteOf } from '../src/battery';
@@ -85,6 +85,31 @@ describe('the sergeant at the battery', () => {
     expect(b.kind[by]).toBe(KIND.none);
     expect(b.hp[far]).toBe(b.maxHp[far]);
     expect(Math.max(...out)).toBeLessThan(GATE_HOLD.keep + 2);
+  });
+
+  it('answers an archer shooting at them: the shield stops its bolts, she puts it on its back and comes back', () => {
+    const w = dry(), b = w.bodies, [gx, gy] = gate(w);
+    until(w, () => sergeantCame(w), 40);
+    until(w, () => people(w).every((i) => { const p = guardPost(w, i)!; return Math.hypot(b.x[i] - p[0], b.y[i] - p[1]) < 1 && phase(w) === GP.post; }), 40);
+    const clear = () => { for (const i of foes(w)) b.kind[i] = KIND.none; w.enc.left.fill(0); };
+    clear();
+    for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) { b.x[i] = gx; b.y[i] = gy - 45; } // nobody else to shoot at
+    const guard = people(w).find((k) => w.battery!.post[k] === POST.guard)!, her = sergeantAtGate(w);
+    const archer = spawnEnemy(w, ARCH.caster, b.x[guard] + 9, b.y[guard] - 6, {});
+    let raised = false, stopped = 0, floored = false;
+    for (let t = 0; t < T(25) && !floored; t++) {
+      b.frozen[her] = t < T(8) ? 2 : 0; // held a while, so that it gets its shots off
+      heal(w); step(w, NONE);
+      if (shieldAgainst(w, guard) === archer) raised = true;
+      for (const e of w.events) if (e.ev === EV.blocked && e.who === guard) stopped++;
+      floored = b.down[archer] > 0;
+    }
+    expect(raised).toBe(true);
+    expect(floored).toBe(true);
+    expect(stopped).toBeGreaterThan(0);
+    clear();
+    until(w, () => { const p = guardPost(w, her)!; return phase(w) === GP.post && Math.hypot(b.x[her] - p[0], b.y[her] - p[1]) < 0.3; }, 20);
+    expect(shieldAgainst(w, guard)).toBe(-1);
   });
 
   it('nobody there dies: at the last of their health they go down, nothing goes for them, and they get up', () => {

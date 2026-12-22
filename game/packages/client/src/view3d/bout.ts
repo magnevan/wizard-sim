@@ -7,8 +7,9 @@
  * All of it is read from w.bout, so a rollback needs nothing undone.
  */
 import * as THREE from 'three';
-import { ARCH, BOUT, BOUT_PHASE, BS, GATE_HOLD, GP, GS, T, comradeOf, comrades, sergeantAtGate, type World } from '@wizard-sim/sim';
+import { ARCH, BOUT, BOUT_PHASE, BS, GATE_HOLD, GP, GS, POST, T, atGate, comradeOf, comrades, sergeantAtGate, shieldAgainst, type World } from '@wizard-sim/sim';
 import { SWORD, model } from '../art/model-pose';
+import { tag } from '../census';
 import type { BodyFx } from './fx/infusion';
 
 const REACH_COL = 0xff5a2a, OPEN_COL = 0xffd23a;
@@ -132,5 +133,59 @@ export class BoutView {
       this.pulse.material.color.setHex(rock > 0 ? 0xffffff : 0x8a8a8a);
       this.pulse.material.opacity = rock > 0 ? rock : glance;
     }
+  }
+}
+
+/** The kite shield's outline, u: flat across the top, coming to a point below. */
+function kite(w: number, h: number): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-w / 2, h * 0.4);
+  s.quadraticCurveTo(0, h * 0.52, w / 2, h * 0.4);
+  s.quadraticCurveTo(w * 0.46, -h * 0.12, 0, -h / 2);
+  s.quadraticCurveTo(-w * 0.46, -h * 0.12, -w / 2, h * 0.4);
+  return s;
+}
+/** Where the shield hangs at rest and where it is held up: u ahead of him, to his left, over the ground, and turned (rad) from the way he faces. */
+const REST = { ahead: 0.1, left: 0.62, up: 1.25, turn: -1.35 }, UP = { ahead: 0.85, left: 0.15, up: 1.85, turn: 0 };
+
+/**
+ * The gate guard's shield: on his arm at his side, raised in front of him while an archer is shooting at the gate's
+ * people (sim battery-guard.ts shieldAgainst). His model has none of its own.
+ */
+export class GateShield {
+  private readonly group = new THREE.Group();
+  private raised = 0;
+  private last = 0;
+
+  constructor(private readonly parent: THREE.Object3D) {
+    const gilt = new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: 0.4, metalness: 0.75 });
+    const blue = new THREE.MeshStandardMaterial({ color: 0x24498f, roughness: 0.55, metalness: 0.2 });
+    const hide = new THREE.MeshStandardMaterial({ color: 0x5a3a26, roughness: 0.85 });
+    const slab = (s: THREE.Shape, depth: number, mat: THREE.Material, z: number) => {
+      const m = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1 }), mat);
+      m.position.z = z; m.castShadow = true;
+      return m;
+    };
+    const boss = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), gilt);
+    boss.position.set(0, 0.08, 0.14); boss.scale.z = 0.6;
+    // leather behind, a gilt rim, the academy's blue on the face
+    this.group.add(slab(kite(1.0, 1.38), 0.03, hide, -0.06), slab(kite(1.15, 1.55), 0.07, gilt, 0), slab(kite(0.95, 1.32), 0.04, blue, 0.07), boss);
+    tag(this.group, 'bodies');
+  }
+
+  /** `at` gives where body i is drawn (sim u), `ground` the scene point of the ground there, `now` in seconds. */
+  sync(w: World, at: (i: number) => [number, number], ground: (x: number, y: number) => THREE.Vector3, now: number): void {
+    const i = w.battery ? w.battery.post.indexOf(POST.guard) : -1;
+    if (i < 0 || !atGate(w, i) || w.bodies.down[i] > 0) { this.group.removeFromParent(); this.raised = 0; return; }
+    if (!this.group.parent) this.parent.add(this.group);
+    const dt = Math.min(0.1, Math.max(0, now - this.last));
+    this.last = now;
+    this.raised += ((shieldAgainst(w, i) >= 0 ? 1 : 0) - this.raised) * (1 - Math.exp(-dt * 12));
+    const k = this.raised, mix = (a: number, b: number) => a + (b - a) * k;
+    const f = w.bodies.face[i] * Math.PI * 2, fx = Math.cos(f), fy = Math.sin(f), ahead = mix(REST.ahead, UP.ahead), left = mix(REST.left, UP.left);
+    const [x, y] = at(i), p = ground(x + fx * ahead + fy * left, y + fy * ahead - fx * left);
+    this.group.position.set(p.x, p.y + mix(REST.up, UP.up), p.z);
+    // its face (local +z) turns with him: sim y is scene z
+    this.group.rotation.y = Math.PI / 2 - f - mix(REST.turn, UP.turn);
   }
 }

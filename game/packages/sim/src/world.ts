@@ -624,11 +624,11 @@ export interface Infirmary {
   state: Int32Array;
   /** Per body: its vine group (infirmary.ts vineGroups) + 1, or 0. */
   tag: Uint8Array;
-  /** The patients (patients.ts): CARE slots, then per patient (patients-roster.ts) their body or -1, PT, the point of their way, clocks and health. */
+  /** The patients (patients.ts): CARE slots, then per patient (patients-roster.ts) their body or -1, PT, the point of their way, clocks, health, the tent they sit by (tents.ts) and who healed them last (a seat, or -1). */
   care: Int32Array;
   slot: Int16Array; phase: Uint8Array; leg: Uint8Array;
   legT: Int32Array; phaseT: Int32Array; sink: Int32Array; heldT: Int32Array;
-  health: Float64Array;
+  health: Float64Array; tent: Uint8Array; by: Int8Array;
 }
 
 /** A party as plain data: what crosses between areas, over the network and into a save. */

@@ -7,10 +7,13 @@
  *            A knot's thorns scratch whoever hits it, lightly at the well, harder on the lines.
  *   LIFE     the well's last knot frees it: it relights faintly and Life spills into everyone (the party learns Life,
  *            CAMPAIGN.life runes, and carries it on to the battery). Your first cast: heal yourself.
- *   RELIGHT  each line relights once the well is free and its own knots are cut (the client draws it: vineLevel).
+ *   RELIGHT  the two lines that feed the north tents are held by knots of their own: cut them and those tents' healing
+ *            stations mend whoever lies in them (tents.ts). The other vined lines clear and relight by themselves, one after
+ *            another (INF.relight), once the well is free.
  *
  * The knots are the room's markers vine-<group>-<k> (written by tools/kit/trace_plan.py's _vine_knots): the group is
- * `well`, or a glyph line's scene id without its `glyph-` (the client's overgrowth and glyph ids are the scene ids).
+ * `well`, or a glyph line's scene id without its `glyph-` (the client's overgrowth and glyph ids are the scene ids). A
+ * line that relights by itself has the markers too, for where its vines are, but no knots are laid on them.
  * In the opening's one world the markers are `infirmary--<id>` and the scene ids `infirmary.<id>`, and the knots are
  * laid once a wizard comes near the well (atInfirmary). why: code/2026-12-21-infirmary-in-the-one-world
  * Then the hurt come to its light, and you choose whom to heal (patients.ts).
@@ -18,7 +21,7 @@
  * encounter runs, so a wizard at 0 hp gets up whole (effects.ts tickHealth).
  */
 import { ARCH } from './archetypes';
-import { CAMPAIGN } from './config';
+import { CAMPAIGN, T } from './config';
 import { gatesLeaveTo, type Gate } from './court';
 import { hitEvent } from './payload';
 import { EL, N_EL } from './elements';
@@ -26,7 +29,7 @@ import { len } from './geom';
 import type { Checkpoint } from './mode';
 import { markerOf, type MarkerDef, type RoomDef } from './room';
 import { spawnEnemy } from './spawn';
-import { newPatients } from './patients';
+import { latePatients, newPatients } from './patients';
 import { EV, KIND, MAX_BODIES, MAX_SEATS, alive, runeMax, unlock, type Infirmary, type World } from './world';
 
 /** The main gate back up to the courtyard comes in by its east gate; the battery (no gate marker yet) at its starts. */
@@ -42,6 +45,8 @@ export const INF = {
   scratch: 2, thorn: 8,
   /** u from the well: in a world of several places, the knots are laid once a wizard is this near. */
   arriveReach: 40,
+  /** s after the well is free that the first of the lines with no knots relights, and s between them. */
+  relight: { first: 4, gap: 3 },
 } as const;
 
 /** w.inf.state slots. */
@@ -50,8 +55,15 @@ export const IS = {
   laid: 0,
   /** The well is free: Life has come. */
   life: 1,
+  /** Ticks since then, up to IS_FREE_MAX. */
+  free: 2,
 } as const;
-const IS_LEN = 2;
+const IS_LEN = 3, IS_FREE_MAX = T(60);
+
+/** The vined lines that relight by themselves, in order. */
+const BY_THEMSELVES = ['tents-e', 'greenhouse', 'purifier'];
+/** Do knots hold this group: the well, or a line that feeds a tent (tents.ts)? */
+const knotted = (group: string): boolean => !BY_THEMSELVES.includes(group);
 
 export function newInfirmary(): Infirmary {
   return { state: new Int32Array(IS_LEN), tag: new Uint8Array(MAX_BODIES), ...newPatients() };
@@ -103,19 +115,20 @@ function standing(w: World, g: number): number {
 const total = (w: World, g: number): number => { const name = vineGroups(w.def)[g]; return w.def.markers.filter((m) => groupOf(m.id) === name).length; };
 
 /**
- * How overgrown each group is now, by the scene id the client draws it under: 1 choked, 0 cut clear. A line is lit when
+ * How overgrown each group is now, by the scene id the client draws it under: 1 choked, 0 clear. A line is lit when
  * its level is 0 and the well is free (lineLit).
  */
 export function vineLevels(w: World): Record<string, number> {
   const out: Record<string, number> = {};
   if (!w.inf) return out;
   const laid = w.inf.state[IS.laid] === 1;   // before the first tick lays the knots, everything is still choked
-  vineGroups(w.def).forEach((name, g) => { const n = total(w, g); out[vineSceneId(w.def, name)] = !laid ? 1 : n ? standing(w, g) / n : 0; });
+  vineGroups(w.def).forEach((name, g) => { out[vineSceneId(w.def, name)] = !laid ? 1 : knotted(name) ? standing(w, g) / total(w, g) : lineLit(w, name) ? 0 : 1; });
   return out;
 }
-/** Is the line (a group name, not `well`) relit: the well free and its own knots cut? */
+/** Is the line (a group name, not `well`) relit: the well free, and its own knots cut or, with none, its turn come? */
 export const lineLit = (w: World, group: string): boolean => {
   if (!w.inf || !w.inf.state[IS.life]) return false;
+  if (!knotted(group)) return w.inf.state[IS.free] >= T(INF.relight.first + INF.relight.gap * Math.max(0, BY_THEMSELVES.indexOf(group)));
   const g = vineGroups(w.def).indexOf(group);
   return g < 0 || standing(w, g) === 0;
 };
@@ -127,12 +140,12 @@ export const wellStirs = (w: World): boolean => wellFree(w) || (!!w.inf && w.inf
 /** Is body t one of the knots that hold the well? */
 export const wellKnot = (w: World, t: number): boolean => !!w.inf && w.inf.tag[t] > 0 && vineGroups(w.def)[w.inf.tag[t] - 1] === 'well';
 
-/** The first tick (or a checkpoint): a knot on every vine marker, but those of groups already cut. */
+/** The first tick (or a checkpoint): a knot on every vine marker of the groups they hold, but those already cut. */
 function layOut(w: World, cut: readonly string[] = []): void {
   const groups = vineGroups(w.def), inf = w.inf!;
   for (const m of w.def.markers) {
     const g = groupOf(m.id);
-    if (!g || cut.includes(g)) continue;
+    if (!g || !knotted(g) || cut.includes(g)) continue;
     const i = spawnEnemy(w, ARCH.vine, m.x, m.y, { hp: INF.knotHp, r: INF.knotR });
     if (i >= 0) inf.tag[i] = groups.indexOf(g) + 1;
   }
@@ -163,8 +176,10 @@ export function lateInfirmary(w: World): void {
     b.hp[e.src] = Math.max(0, b.hp[e.src] - dmg);
     hitEvent(w, e.src, dmg, EL.life, -1);
   }
+  if (inf.state[IS.life] && inf.state[IS.free] < IS_FREE_MAX) inf.state[IS.free]++;
   // the well's last knot cut: it relights, and Life spills into everyone here
   if (!inf.state[IS.life] && wellG >= 0 && standing(w, wellG) === 0) freeWell(w);
+  latePatients(w);
 }
 
 /** The well is free: Life for the party, full in everyone here, and its burst at the well. */
@@ -180,7 +195,7 @@ function freeWell(w: World): void {
 export const INFIRMARY_CHECKPOINTS: readonly Checkpoint[] = [
   { id: 'start', name: 'Into the infirmary', apply: () => {} },
   { id: 'free', name: 'The well cut free', apply: (w) => { layOut(w, ['well']); freeWell(w); } },
-  { id: 'lit', name: 'Every line relit', apply: (w) => { layOut(w, vineGroups(w.def)); freeWell(w); } },
+  { id: 'lit', name: 'Every line relit', apply: (w) => { layOut(w, vineGroups(w.def)); freeWell(w); w.inf!.state[IS.free] = IS_FREE_MAX; } },
 ];
 /** The last checkpoint this world has passed. */
 export const infirmaryReached = (w: World): string => (!wellFree(w) ? 'start' : vineGroups(w.def).every((g) => g === 'well' || lineLit(w, g)) ? 'lit' : 'free');

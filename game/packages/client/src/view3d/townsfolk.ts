@@ -22,9 +22,10 @@ import { DRUM_PHASE, DS, type World } from '@wizard-sim/sim';
  * `move` is a clip of the model's; `hold` stops it at that time (a still pose), `from` starts its loop that far in, `rest`
  * waits that long (s) on its last pose before it goes again. `props` are the held things shown (all of them if not given).
  * `moveFree` is the clip once the infirmary's well is free.
+ * `tent` is the healing tent they lie in: they sit up once it has its light.
  * `loose` and `over` are what changes while the yard's drum is loose and after it: they step or walk there.
  */
-interface Person { slug: string; at: string; move: string; moveFree?: string; along?: number; side?: number; up?: number; turn?: number; hold?: number; from?: number; rest?: number; props?: string[]; loose?: Change; over?: Change }
+interface Person { slug: string; at: string; move: string; moveFree?: string; tent?: 'n1'; along?: number; side?: number; up?: number; turn?: number; hold?: number; from?: number; rest?: number; props?: string[]; loose?: Change; over?: Change }
 type Change = Partial<Pick<Person, 'at' | 'move' | 'along' | 'side' | 'up' | 'turn' | 'hold' | 'rest' | 'props'>>;
 
 /** u from the ground to a cot's canvas, where a lying body's back is. */
@@ -45,9 +46,10 @@ const FOLK: Record<string, Person[]> = {
     lying('wounded2', 'cot-w2-1', 'sleep', 0.9),
     lying('wounded', 'cot-w2-2', 'groan', 0.3),   // not sitlie: it lies down with both arms flung out past the cot
     lying('wounded2', 'cot-w2-4', 'toss', 7, Math.PI),
-    lying('wounded2', 'cot-n1-1', 'sleep', 0.2),
-    lying('wounded', 'cot-n1-2', 'groan', 0.6),
-    lying('wounded', 'cot-n1-4', 'sleep', 1.3),
+    // the north-west one's sit up when the well's line reaches them
+    { ...lying('wounded2', 'cot-n1-1', 'sleep', 0.2), tent: 'n1' },
+    { ...lying('wounded', 'cot-n1-2', 'groan', 0.6), tent: 'n1' },
+    { ...lying('wounded', 'cot-n1-4', 'sleep', 1.3), tent: 'n1' },
     lying('wounded2', 'cot-e1-2', 'sleep', 0.7),
     lying('wounded', 'cot-e1-3', 'groan', 1.7),
     lying('wounded', 'cot-e2-1', 'toss', 11, Math.PI),
@@ -97,6 +99,8 @@ const SIDESTEP = 2;
 const SEAT_FRONT = 1.3;
 /** Half-life (s) of the blend from one move into the next. */
 const BLEND = 0.09;
+/** The time (s) in a wounded one's `standup` clip at which they are sitting up. */
+const SAT_UP = 3.2;
 
 /** A person at one beat: what they do, and where. */
 interface Spot { p: Person; x: number; y: number; z: number; face: number }
@@ -142,7 +146,7 @@ export class Townsfolk {
    * has. Those out of reach leave the scene, so a place across the map costs nothing, and
    * are where they belong when they come back into it. `at` is what the camera looks at, `gone` the model of someone who is elsewhere now.
    */
-  update(now: number, at: { x: number; z: number }, viewH: number, beat: Beat, wellFreed: boolean, watch?: { x: number; z: number }, gone?: string): void {
+  update(now: number, at: { x: number; z: number }, viewH: number, beat: Beat, wellFreed: boolean, watch?: { x: number; z: number }, gone?: string, tentLit = false): void {
     const dt = Math.min(0.1, Math.max(0, now - this.last));
     this.last = now;
     const reach2 = (REACH * viewH) ** 2, near = (x: number, z: number) => (x - at.x) ** 2 + (z - at.z) ** 2 < reach2;
@@ -156,7 +160,7 @@ export class Townsfolk {
       const holder = new THREE.Group();
       holder.scale.setScalar(BODY_SCALE);
       holder.add(inst.root);
-      this.shown.push({ spots, inst, holder, key: spots.loose === spots.calm ? undefined : `folk ${p.slug}`, face: 0, to: spots[beat], gone: 0, step: false, back: false, seat: 0 });
+      this.shown.push({ spots, inst, holder, key: spots.loose !== spots.calm ? `folk ${p.slug}` : p.tent ? `folk ${p.at}` : undefined, face: 0, to: spots[beat], gone: 0, step: false, back: false, seat: 0 });
       this.waiting.splice(k, 1);
     }
     for (const s of this.shown) {
@@ -174,7 +178,8 @@ export class Townsfolk {
         const sx = dx + fx * s.seat, sz = dz + fz * s.seat, d = Math.hypot(sx, sz);
         if (d > 0.02) { dx = sx; dz = sz; left = d; } else { s.seat = 0; s.step = s.back = true; }
       }
-      let move = (wellFreed && p.moveFree) || p.move, t: number, face = to.face;
+      const up = tentLit && !!p.tent;
+      let move = up ? 'standup' : (wellFreed && p.moveFree) || p.move, t: number, face = to.face;
       if (left > 0.02) {   // on the way there, with what they held
         const go = Math.min(left, WALK * dt), c = m.meta.clips.walk;
         at.x += (dx / left) * go; at.z += (dz / left) * go;
@@ -186,13 +191,13 @@ export class Townsfolk {
       } else {
         at.set(to.x, to.y, to.z); s.props = p.props;
         const dur = m.meta.clips[move]?.duration ?? 1;
-        t = p.hold ?? Math.min((now + (p.from ?? 0)) % (dur + (p.rest ?? 0)), dur - 1e-3);
+        t = up ? SAT_UP : p.hold ?? Math.min((now + (p.from ?? 0)) % (dur + (p.rest ?? 0)), dur - 1e-3);
       }
       // the soldiers (they have other beats) turn to look at `watch` once they are standing or sat
-      if (watch && s.key && left <= 0.02) face = Math.atan2(watch.z - at.z, watch.x - at.x);
+      if (watch && s.key && !p.tent && left <= 0.02) face = Math.atan2(watch.z - at.z, watch.x - at.x);
       s.face += Math.atan2(Math.sin(face - s.face), Math.cos(face - s.face)) * (1 - Math.exp(-dt * 10));
       s.holder.updateMatrixWorld(true);
-      pose(s.inst, m, { move, t, face: s.face, flash: false, props: s.props, hl: s.key ? BLEND : undefined, now }, s.key);
+      pose(s.inst, m, { move, t, face: s.face, flash: false, props: s.props, hl: p.tent ? 0.6 : s.key ? BLEND : undefined, now }, s.key);
     }
   }
 

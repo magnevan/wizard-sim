@@ -9,12 +9,13 @@ import { BOUT_PHASE, BS, onFloor } from './bout';
 import { T } from './config';
 import { DID, DRUM, DRUM_PHASE, DS, STRAW_OUT, drumAt, drumOver } from './drum';
 import { len } from './geom';
-import { infirmaryWell, wellFree } from './infirmary';
+import { IS, infirmaryWell, wellFree } from './infirmary';
 import { LINES, lineId, type LineKey } from './lines';
 import type { Mode } from './mode';
 import { PATIENT, PT, isSinking } from './patients';
 import { PATIENTS } from './patients-roster';
 import { markerOf } from './room';
+import { stationOn } from './tents';
 import { KIND, MAX_SEATS, type Talk, type World } from './world';
 
 export const TALK = {
@@ -169,6 +170,8 @@ function tellGuard(w: World): void {
 function tellRoad(w: World): void {
   if (w.drum && w.drum.state[DS.phase] === DRUM_PHASE.done) greetAt(w, 'court--gate-battery', 'wellLight');
   if (w.inf && !wellFree(w)) greetAt(w, 'infirmary--gate-court', 'thorns');
+  // two ways to help, said as the well comes free, unless both tents have their light by then
+  if (w.inf && wellFree(w) && w.inf.state[IS.free] < T(4) && !(stationOn(w, 0) && stationOn(w, 1))) say(w, 'feeds', 4);
   // called for the first of the sinking, as she lies down
   if (w.inf && isSinking(w, SHIELD) && w.inf.sink[SHIELD] < T(PATIENT.sink)) say(w, 'going', 2, { first: true });
   // for each who passes out, as she comes for them

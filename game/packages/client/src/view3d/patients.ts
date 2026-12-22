@@ -8,10 +8,12 @@
  *     and the ring that beats round them, faster and hotter to the last
  *   - the shield and the bow two of them came with, laid down beside them
  *   - the old soldier's stretcher
- *   - the nurse who comes for whoever passed out, walks them to their cot, and them asleep in it
+ *   - the light of a tent whose line is cut clear, at its healing station and over its cots
+ *   - the nurse who comes for whoever passed out, walks them to their cot, and them asleep in it, sitting up as a lit tent
+ *     mends them
  */
 import * as THREE from 'three';
-import { OLD, PATIENT, PATIENTS, PT, T, infirmaryScenePrefix, infirmaryWell, patientOf, type World } from '@wizard-sim/sim';
+import { ARCH, ARCHETYPES, OLD, PATIENT, PATIENTS, PT, T, TENTS, infirmaryScenePrefix, infirmaryWell, patientOf, stationOn, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { instance, litLook, model, pose, type Inst, type LivePose } from '../art/model-pose';
 import { kitModel, yOf, type KitData } from '../world/kit-render';
@@ -71,7 +73,8 @@ export function patientBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   }
   const low = mix(UP.sit, UP.propped, slump(w, k));
   switch (ph) {
-    case PT.coming: case PT.led: return limp();
+    case PT.coming: case PT.led: case PT.toTent: return limp();
+    case PT.back: return { lift: 0, lean: 0, away: [1, 0], flash: 0, props };
     case PT.down: {
       const down = smooth(t / SIT_S), breath = 0.1 * Math.sin(now * 1.9);
       return play('standup', mix(UP.feet, low, down) + breath * down);
@@ -82,7 +85,9 @@ export function patientBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
     }
     default: {
       const u = smooth(t / RISE_S);
-      return u < 1 ? play('standup', mix(UP.sit, UP.feet, u)) : play('standup', sway(UP.still, UP.end, 2.2, now), 'whole');
+      // the bunch thank whoever healed them, and every other one sits down again, at ease
+      if (!p.sinking && k % 2 && t > PATIENT.thanks) return play('floor', now % FLOOR_S);
+      return u < 1 && (!p.sinking || inf.by[k] >= 0) ? play('standup', mix(UP.sit, UP.feet, u)) : play('standup', sway(UP.still, UP.end, 2.2, now), 'whole');
     }
   }
 }
@@ -95,7 +100,7 @@ function laidDown(w: World, k: number, t: number): boolean {
 export const beats = (u: number): number => PATIENT.sink * (BEATS[0] * u + (BEATS[1] - BEATS[0]) * u * u / 2);
 
 /** Lengths (s) of the clips that loop. */
-const LIMP_S = { limp: 3.5, hobble: 8.66 }, GROAN_S = 2.16;
+const LIMP_S = { limp: 3.5, hobble: 8.66 }, GROAN_S = 2.16, FLOOR_S = 2.5;
 
 const TINT = new THREE.Color();
 
@@ -111,11 +116,15 @@ export class PatientsView {
   private asleep: (Actor | null)[] = PATIENTS.map(() => null);
   private stretcher: THREE.Object3D | null = null;
   private cots: { data: KitData; at: (THREE.Vector4 | null)[] } | null = null;
+  /** Each tent's lights (its station's, then its cots'), and how bright. */
+  private tents = TENTS.at.map(() => ({ discs: [] as THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[], lit: -1 }));
+  private disc: { map: THREE.Texture; geo: THREE.PlaneGeometry };
   private last = 0;
 
   constructor(private parent: THREE.Object3D) {
     this.group.name = 'patients';
     const map = softDisc(), hoop = new THREE.RingGeometry(0.9, 1, 48).rotateX(-Math.PI / 2), geo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+    this.disc = { map, geo };
     for (let k = 0; k < PATIENTS.length; k++) {
       const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, color: HURT_LIGHT, transparent: true, opacity: 0, depthWrite: false }));
       mesh.visible = false;
@@ -141,7 +150,12 @@ export class PatientsView {
       this.stretcher.rotation.y = Math.PI / 2;   // its length up the screen, as he lies
       this.group.add(this.stretcher);
     }
-    if (data && data !== this.cots?.data) this.cots = { data, at: cotsOf(w, data) };
+    if (data && data !== this.cots?.data) { this.cots = { data, at: cotsOf(w, data) }; this.lamps(w, data); }
+    this.tents.forEach((tent, t) => {
+      const on = stationOn(w, t) ? 1 : 0;
+      tent.lit = tent.lit < 0 ? on : tent.lit + (on - tent.lit) * (1 - Math.exp(-dt * 2));
+      tent.discs.forEach((d, n) => { d.visible = tent.lit > 0.02; d.material.opacity = tent.lit * ((n ? 0.5 : 0.75) + 0.12 * Math.sin(now * 1.8 - n * 0.7)); });
+    });
     for (let k = 0; k < PATIENTS.length; k++) {
       const i = inf.slot[k], ph = inf.phase[k], p = PATIENTS[k];
       // the light round them
@@ -158,7 +172,7 @@ export class PatientsView {
       }
       if (p.sinking) this.ring(w, k, lit, healing, g.mesh.position);
       if (p.carries) this.lay(w, k, alpha, at, ground);
-      if (p.sinking) { this.nurse(w, k, alpha, at, ground); this.sleeper(k, ph === PT.cot, now); }
+      if (p.sinking) { this.nurse(w, k, alpha, at, ground); this.sleeper(w, k, ph === PT.cot, now); }
     }
   }
 
@@ -218,13 +232,31 @@ export class PatientsView {
     pose(a.inst, m, p, `patients nurse ${k}`);
   }
 
-  private sleeper(k: number, on: boolean, now: number): void {
+  /** The lights over tent t's station and cots, where the scene has them. */
+  private lamps(w: World, data: KitData): void {
+    const prefix = infirmaryScenePrefix(w.def);
+    this.tents.forEach((tent, t) => {
+      for (const d of tent.discs) { d.removeFromParent(); d.material.dispose(); }
+      const { id } = TENTS.at[t], cots = [1, 2, 3, 4].map((n) => `cot-${id}-${n}`);
+      tent.discs = [`heal-station-${id}`, ...cots].flatMap((src, n) => {
+        const it = data.instances.find((c) => c.src === prefix + src);
+        if (!it) return [];
+        const d = new THREE.Mesh(this.disc.geo, new THREE.MeshBasicMaterial({ map: this.disc.map, color: HEAL_LIGHT, transparent: true, opacity: 0, depthWrite: false }));
+        d.position.set(it.x, yOf(it.h) + 0.07, it.y); d.scale.setScalar(n ? 1.9 : TENTS.reach);
+        this.group.add(d);
+        return [d];
+      });
+    });
+  }
+
+  private sleeper(w: World, k: number, on: boolean, now: number): void {
     const cot = this.cots?.at[k], a = this.actor(this.asleep, k, on && cot ? PATIENTS[k].model : null);
     if (!a || !cot) return;
     a.holder.position.set(cot.x, cot.y, cot.z);
     a.holder.updateMatrixWorld(true);
     const m = model(a.slug)!;
-    pose(a.inst, m, { move: 'sleep', t: (now + k) % (m.meta.clips.sleep?.duration ?? 1), face: cot.w, flash: false });
+    const up = smooth((w.inf!.health[k] / ARCHETYPES[ARCH.patient].hp - 0.6) / 0.3);
+    pose(a.inst, m, up > 0 ? { move: 'standup', t: mix(UP.flat, UP.sit, up), face: cot.w, flash: false } : { move: 'sleep', t: (now + k) % (m.meta.clips.sleep?.duration ?? 1), face: cot.w, flash: false });
   }
 
   /** The figure in `list` for patient k, in the scene while there is a model for it to show; null takes it out. */

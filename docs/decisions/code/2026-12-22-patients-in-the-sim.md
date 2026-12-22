@@ -25,6 +25,10 @@ The clock of a sinking one runs only while a wizard is within `PATIENT.seen` of 
 
 **Rejected.** Client-only people, as the ward's sleepers are: they can't be healed. A generic "wounded ally" state on every ally: only these need it. Saving who lived as a bit mask: it breaks when the list grows.
 
+**The bunch go to a lit tent themselves.** Mending only those on cots made cutting worth one soldier, late. With the bunch drawn to the light, a healer and a cutter are done as soon as two healers are, a little sooner. A station mends wizards too, as four tent knots' thorns take nearly a wizard's whole health.
+
+**The lines without knots keep their markers.** `vine-<group>-<k>` says where a line's vines are; which groups get knots is `infirmary.ts`'s to say, so the map didn't have to be made again.
+
 **If it proves too easy.** In scripted runs a wizard alone can lose one of the two; two or more wizards lose nobody. The numbers stay until the user has played it. The change to try then is one more sinking patient than there are wizards.
 
 **Consequences.** `PATIENTS`' order and ids are fixed; new people go at its end. The ward's other sleepers stay scenery (`view3d/townsfolk.ts`). The yard's old soldier leaves the yard's bench when his stretcher is by the well.

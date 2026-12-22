@@ -15,6 +15,7 @@
  * Units: metres, y up, the set piece's foot at the origin, in its own frame (the model's); kit-render scales by M.
  */
 import * as THREE from 'three';
+import { tag } from '../census';
 import { blossom, Foliage, LEAVES, OVER_MAX, OVER_SHAKE, OVER_STAND, OVERGROWTH, rng, type Pal, type Rnd } from './foliage';
 
 /** kit.json's `overgrowth` on a set piece: the cage it chokes, in its model's frame (m; post angles in degrees, atan2(z, x)). */
@@ -379,7 +380,7 @@ export function thicketVines(knots: readonly V3[], seed: number, tall: number, r
 
 /** Vines as one group (m), in overgrowth group `group`: a thorn clump, or runners along the ground. */
 export function thicketOvergrowth(vines: Vine[], seed: number, group: number): THREE.Group {
-  const g = new THREE.Group();
+  const g = tag(new THREE.Group(), 'foliage');
   g.add(stems(rng(seed + 1), vines, group, 0.13, 5));   // half as fine as the well's: these are seen from the road only
   const F = new Foliage(rng(seed + 2)), floor = Math.min(...vines.map((v) => v.pts[v.pts.length - 1][1]));   // (the runners share one group)
   leaves(F, vines.filter((v) => v.leaf !== 0), group, () => floor - 0.02, 0.7);   // (leaf 0 is bare)

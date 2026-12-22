@@ -6,9 +6,11 @@
  */
 import * as THREE from 'three';
 import { MAX_SEATS, infirmaryScenePrefix, infirmaryWell, lineKnots, vineSceneId, wellKnots, type World } from '@wizard-sim/sim';
+import { tag } from '../census';
 import { M } from '../world/kit-render';
 import { knotVines, overgrowthSlot, setOvergrowth, shakeOvergrowth, thicketOvergrowth, type Vine } from '../world/overgrowth';
 import type { Cuttings } from './cuttings';
+import { freeze } from './kit-batch';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 
@@ -47,7 +49,7 @@ export function thrownFrom(w: World, x: number, y: number): [number, number] {
 interface Knot { id: string; holds: string; x: number; y: number; left: number; size: number; hold: number }
 
 export class VineKnots {
-  private group = new THREE.Group();
+  private group = tag(new THREE.Group(), 'foliage');
   private world: World | null = null;
   private bitten = new Bitten();
 
@@ -65,7 +67,8 @@ export class VineKnots {
       this.group.clear(); this.bitten.reset(); this.world = w; root.add(this.group);
       this.grow(knotsOf(w), ground);
     }
-    if (!near(w, well)) return;
+    this.group.visible = near(w, well);
+    if (!this.group.visible) return;
     for (const k of knotsOf(w)) {
       setOvergrowth(k.id, k.left, KNOT_FADE);
       if (!this.bitten.by(k.id, k.left)) continue;
@@ -89,7 +92,7 @@ export class VineKnots {
     if (!vines.length) return;
     const g = thicketOvergrowth(vines, 311, 0);
     g.scale.setScalar(M); g.position.copy(from); g.userData.noFade = true;
-    this.group.add(g);
+    this.group.add(g); g.updateWorldMatrix(true, true); freeze(g);
   }
 }
 

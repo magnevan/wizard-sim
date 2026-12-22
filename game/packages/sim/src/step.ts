@@ -2,11 +2,12 @@
  * One fixed step: step(world, inputs) advances the world by DT. It is the whole game as far as
  * netcode is concerned: same world + same inputs => same world, on every machine.
  *
- * Order: the mode's presses -> seats (runes, queue, casts and channels; walking intent) -> the mode's
+ * Order: cheats (cheats.ts) -> the mode's presses -> seats (runes, queue, casts and channels; walking intent) -> the mode's
  * director (its encounter) -> nav -> enemies -> movement -> missiles -> zones -> structures -> surfaces ->
- * guards -> statuses -> collisions -> health -> deaths -> Doubles -> the mode's late checks (mode.ts).
+ * guards -> statuses -> collisions -> health -> deaths -> Doubles -> the mode's late checks (mode.ts) -> cheats that stay on.
  */
 import { canAct, tickSeat } from './cast';
+import { holdCheats, takeCheats } from './cheats';
 import { BODY, STATUS } from './config';
 import { TAP } from './hands';
 import { collide, fixedBody, tickHealth } from './body-ticks';
@@ -26,10 +27,11 @@ import { DT, KIND, MAX_SEATS, PHASE, joinSeat, type World } from './world';
 
 export { elementId, elementName } from './elements';
 
-export function step(w: World, inputs: readonly PlayerInput[]): void {
+export function step(w: World, given: readonly PlayerInput[]): void {
   w.events.length = 0;
   setHitKind(HIT_KIND.other); // module state isn't in the snapshot: a hit that names no kind must not see last tick's
   const b = w.bodies, s = w.seats, mode = w.mode;
+  const inputs = takeCheats(w, given);
   mode.press?.(w, inputs);
 
   for (let i = 0; i < MAX_SEATS; i++) {
@@ -82,5 +84,6 @@ export function step(w: World, inputs: readonly PlayerInput[]): void {
   tickHealth(w);
   tickDeaths(w);
   mode.late?.(w); // last, so a mode's checks see every event of the tick
+  holdCheats(w);
   w.clock[0]++;
 }

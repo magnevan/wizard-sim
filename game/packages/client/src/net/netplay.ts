@@ -32,7 +32,7 @@
  */
 import { RollbackSession, type AimPrediction, type Handover, type Transport } from '@wizard-sim/net';
 import { SIM_BUILD } from '../build-id';
-import { CONTENT_HASH, createWorld, loadRoom, roomLoaded, overrides, replaceWorld, snapshot, tuningHash, type PartyState, type World } from '@wizard-sim/sim';
+import { CONTENT_HASH, createWorld, loadRoom, roomLoaded, overrides, replaceWorld, snapshot, tuningHash, type CheatState, type PartyState, type World } from '@wizard-sim/sim';
 import { loadSaved, replaceTuning } from '../tune-io';
 import { roomOf, scenarioOfRoom } from '../scenarios';
 import { fromB64, toB64, type Bus } from './bus';
@@ -43,7 +43,7 @@ import type { RtcBus } from './webrtc';
 import type { Room } from './lobby';
 
 /** Bump when the sim or the protocol changes in a way that breaks lockstep between builds. */
-export const NET_VERSION = 3;
+export const NET_VERSION = 4;
 /** Input delay in ticks with rollback: tiny (your own actions are instant); the rest is predicted and corrected. */
 export const NET_DELAY = 2;
 /** How far rollback may rewind (1 s): past that, a peer waits for the slowest. */
@@ -128,6 +128,8 @@ export class NetPlay {
   private checkpoint: string | undefined = undefined;
   /** What the party brings into that campaign area (sim PartyState). */
   private party: PartyState | undefined = undefined;
+  /** The Tools panel's cheats that stay on, carried into the match or on to its next room. */
+  private cheats: CheatState | undefined = undefined;
   private debugTimer = 0;
   /** The match whose room layout is being fetched before it begins (begin). */
   private beginning = '';
@@ -328,7 +330,7 @@ export class NetPlay {
   start(): void {
     if (this.state !== 'hosting') return;
     clearInterval(this.hostTimer);
-    const msg: StartMsg = { t: 'start', match: this.match, seed: (Date.now() & 0x7fffffff) >>> 0, room: this.room, checkpoint: this.checkpoint, party: this.party, delay: NET_DELAY, players: this.joinedPlayers, tuning: overrides() };
+    const msg: StartMsg = { t: 'start', match: this.match, seed: (Date.now() & 0x7fffffff) >>> 0, room: this.room, checkpoint: this.checkpoint, party: this.party, cheats: this.cheats, delay: NET_DELAY, players: this.joinedPlayers, tuning: overrides() };
     this.sayStart(msg);
     this.startMsg = msg;
     this.begin(msg);
@@ -366,9 +368,9 @@ export class NetPlay {
   }
 
   /** Out of a match (alone, or hosting a lobby that hasn't started): the room this page announces and will start. */
-  setRoom(room: string, checkpoint?: string, party?: PartyState): void {
+  setRoom(room: string, checkpoint?: string, party?: PartyState, cheats?: CheatState): void {
     if (this.state === 'playing') return;
-    this.room = room; this.checkpoint = checkpoint; this.party = party;
+    this.room = room; this.checkpoint = checkpoint; this.party = party; this.cheats = cheats;
     this.render();
   }
 
@@ -377,15 +379,15 @@ export class NetPlay {
    * (in their seat order), which their pages follow by themselves (the start names this match as
    * `prev`). Returns false when this page can't (not in a match, or not the host).
    */
-  switchRoom(room: string, checkpoint?: string, party?: PartyState): boolean {
+  switchRoom(room: string, checkpoint?: string, party?: PartyState, cheats?: CheatState): boolean {
     const s = this.session;
     if (this.state !== 'playing' || !s || !this.isHost) return false;
     const players = this.joinedPlayers.filter((_, p) => p === this.seat || !s.isOut(p));
     for (const m of this.lobbyRoom?.members ?? []) if (players.length < MAX_SEATS && !players.includes(m.id)) players.push(m.id);
     const prev = this.match;
-    this.room = room; this.checkpoint = checkpoint; this.party = party;
+    this.room = room; this.checkpoint = checkpoint; this.party = party; this.cheats = cheats;
     this.match = this.newMatch();
-    const msg: StartMsg = { t: 'start', match: this.match, seed: (Date.now() & 0x7fffffff) >>> 0, room, checkpoint, party, delay: NET_DELAY, players, tuning: overrides(), prev };
+    const msg: StartMsg = { t: 'start', match: this.match, seed: (Date.now() & 0x7fffffff) >>> 0, room, checkpoint, party, cheats, delay: NET_DELAY, players, tuning: overrides(), prev };
     this.sayStart(msg);
     this.startMsg = msg; this.startSent = 0;
     this.reports.clear(); this.rejoin = null;
@@ -475,10 +477,10 @@ export class NetPlay {
     this.seat = m.players.indexOf(this.bus.self);
     this.players = m.players.length;
     // The match plays the host's room (a joiner's own page may have been elsewhere): a rejoin's welcome must name it.
-    this.room = m.room; this.checkpoint = m.checkpoint; this.party = m.party;
+    this.room = m.room; this.checkpoint = m.checkpoint; this.party = m.party; this.cheats = m.cheats;
     this.joinedPlayers = m.players.slice();
     // A fresh world, put into the one everything already holds (a copy; or, from or to Survive, its pools swapped in).
-    replaceWorld(this.world, createWorld(m.seed, this.players, { room: roomOf(m.room), checkpoint: m.checkpoint, party: m.party }));
+    replaceWorld(this.world, createWorld(m.seed, this.players, { room: roomOf(m.room), checkpoint: m.checkpoint, party: m.party, cheats: m.cheats }));
     const seats = m.players.map((_, i) => i);
     this.transport = this.newTransport(m.match);
     this.transport.self = this.seat;
@@ -487,7 +489,7 @@ export class NetPlay {
     this.session.aimPrediction = this.aimPrediction;
     if (this.holdStarts) this.startMsg = m;
     this.heldNow = this.holdStarts; this.heldMs = 0; this.heldDrops = []; this.readySeats.clear(); this.readyUntil = Infinity;
-    this.playing(`Playing as seat ${this.seat + 1} of ${this.players}. ${this.seat === 0 ? 'Your tuning changes go to everyone.' : 'The host sets the tuning; cheats are off online.'}`);
+    this.playing(`Playing as seat ${this.seat + 1} of ${this.players}. ${this.seat === 0 ? 'Your tuning changes go to everyone.' : 'The host sets the tuning.'}`);
   }
 
   private playing(message: string): void {

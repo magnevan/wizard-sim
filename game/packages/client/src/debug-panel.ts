@@ -159,6 +159,12 @@ function injectStyle(): void {
 .tune input[type=checkbox], .tune input[type=range] { accent-color: #ffd860; }
 .tune select, .tune .tune-num, .tune-search, .tune-io { background: #0a0810; border: 1px solid #3e3854; border-radius: 3px; padding: 2px 4px; }
 .tune .seg { padding: 3px 6px; }
+.tune button:disabled { opacity: 0.4; cursor: default; }
+.tune-runes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr) 24px 30px 24px); align-items: center; gap: 4px 3px; }
+.tune-runes span:nth-of-type(even) { padding-left: 10px; }
+.tune-runes b { text-align: center; font: 600 12px ui-monospace, Consolas, monospace; }
+.tune-runes b.chg { color: #ffd860; }
+.tune-runes button { padding: 1px 0; }
 .tune-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(60px, 112px) 62px 10px; align-items: center; column-gap: 6px; padding: 2px 6px; margin: 0 -6px; border-left: 2px solid transparent; border-radius: 2px; }
 .tune-row.chg { background: rgba(255, 216, 96, 0.07); border-left-color: #ffd860; }
 .tune-row.chg .tune-num { color: #ffd860; border-color: #5a4a24; }

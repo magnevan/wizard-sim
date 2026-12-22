@@ -137,6 +137,24 @@ try {
   const [ca, cb] = [await net(a), await net(b)];
   console.log(`slow link, B walking with the mouse still: A rewound ${rewinds.relative.perS} ticks/s guessing aim as before (${rewinds.relative.wrongPct}% of guesses wrong), ${rewinds.world.perS} ticks/s in world space (${rewinds.world.wrongPct}% wrong)`);
   if (ca.desyncs || cb.desyncs) fail('desync while comparing aim guesses');
+
+  // 2c. Cheats, still on the slow link, from both pages' own Tools panels: A gives B a rune, B turns god mode on for
+  // everyone and spawns an enemy. Both pages end with the same.
+  const press = async (p, sel) => { await p.waitForSelector(sel, { timeout: 15000 }); await p.evaluate((q) => document.querySelector(q).click(), sel); };
+  const cheats = (p) => p.evaluate(() => { const w = window.wizardSim.net.session.world; return { flags: [...w.cheats.flags].join(), runes: [...w.cheats.runes].join(), enemies: w.bodies.kind.filter((k) => k === 3).length }; });
+  const c0 = await cheats(a);
+  await Promise.all([a, b].map((p) => p.evaluate(() => { window.wizardSim.tools.toggle(); })));
+  await press(a, '[data-who="1"]'); await press(a, '[data-rune="take-sigil"]'); await press(a, '[data-rune="give-arcane"]');
+  await press(b, '[data-cheat="god"]'); await press(b, '[data-cheat="spawn"]');
+  await sleep(2000);
+  const [xa, xb] = [await cheats(a), await cheats(b)];
+  console.log('cheats: A', xa, 'B', xb);
+  if (JSON.stringify(xa) !== JSON.stringify(xb)) fail('the pages disagree about the cheats');
+  if (xa.flags !== '2,2,2,2') fail(`god mode is not on for everyone (${xa.flags})`);
+  if (!/[1-9]/.test(xa.runes) || xa.runes === c0.runes) fail("A's rune cheats did not run");
+  if (xa.enemies !== c0.enemies + 1) fail(`B's one enemy: ${c0.enemies} -> ${xa.enemies}`);
+  if ((await net(a)).desyncs || (await net(b)).desyncs) fail('desync after cheats');
+  await Promise.all([a, b].map((p) => p.evaluate(() => { window.wizardSim.tools.toggle(); })));
   await a.evaluate(() => { const l = window.wizardSim.net.link; l.lag = 0; l.jitter = 0; l.loss = 0; });
 
   // 3. B reloads mid-match: A drops it (the seat shows as gone), then B rejoins its seat.

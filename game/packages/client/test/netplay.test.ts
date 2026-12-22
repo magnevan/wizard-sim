@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BTN, NO_INPUT, createWorld, hashWorld, partyOf, quantize } from '@wizard-sim/sim';
+import { BTN, EL, NO_INPUT, applyCheat, cheatsOf, createWorld, hashWorld, partyOf, quantize } from '@wizard-sim/sim';
 import { subscribe, type Bus } from '../src/net/bus';
 
 // A minimal DOM for the Co-op panel (it only needs elements to write into).
@@ -210,12 +210,15 @@ describe('online co-op over the bus', () => {
     expect(hashWorld(wa)).toBe(hashWorld(wb));
     expect(a.session!.desyncs.length + b.session!.desyncs.length).toBe(0);
     // the chapter jump: the host puts everyone into the infirmary with its well cut free, and both pages build that place
-    expect(a.switchRoom('infirmary', 'free', { v: 1, pools: { fire: 1, water: 2 } })).toBe(true);
+    applyCheat(wa, { do: 'give', who: 1, arg: EL.earth }); // and the cheats that are on go along
+    expect(a.switchRoom('infirmary', 'free', { v: 1, pools: { fire: 1, water: 2 } }, cheatsOf(wa))).toBe(true);
     vi.advanceTimersByTime(50);
     expect(b.roomName).toBe('infirmary');
     expect(b.checkpointName).toBe('free');
     expect([wa.mode.reached?.(wa), wb.mode.reached?.(wb)]).toEqual(['free', 'free']);
     expect(partyOf(wa)).toEqual(partyOf(wb));
+    expect(cheatsOf(wa)).toBeDefined();
+    expect(cheatsOf(wa)).toEqual(cheatsOf(wb));
     play([[a, wa], [b, wb]], 120);
     expect(hashWorld(wa)).toBe(hashWorld(wb));
     expect(a.session!.desyncs.length + b.session!.desyncs.length).toBe(0);

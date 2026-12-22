@@ -102,10 +102,10 @@ export function gateShooter(w: World): number {
   return best;
 }
 
-/** The archer the guard, body i, has his shield up against, or -1: not while he is down or fighting. */
+/** The archer the guard, body i, has his shield up against, or -1: not while he is down, held by cold or lightning, or fighting. */
 export function shieldAgainst(w: World, i: number): number {
   const b = w.bodies;
-  return atGate(w, i) && w.battery!.post[i] === POST.guard && b.down[i] <= 0 && b.target[i] < 0 ? gateShooter(w) : -1;
+  return atGate(w, i) && w.battery!.post[i] === POST.guard && b.down[i] <= 0 && b.frozen[i] <= 0 && b.stun[i] <= 0 && b.target[i] < 0 ? gateShooter(w) : -1;
 }
 
 /** Does a raised shield stop what reaches body t going (dirX, dirY) (Mode.blocks)? */

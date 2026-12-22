@@ -9,7 +9,8 @@ roof (terraces t-ranges and t-armoury). This stands buildings there instead, rou
 - three range pieces (range-yard, the middle one range-yard-gate with its gate on the pit's axis) along chords of the
   arc, their fronts to the pit, joined at the kinks by round towers (yard-tower), and one tower at the free east end;
 - the armoury (yard-armoury) at the horseshoe's west end, its door to the rack;
-- the open gate on the lane in from the north road (road_gate.py: two lodges, iron leaves swung back, low walls);
+- the shut gate on the lane in from the north road (road_gate.py: two low towers, iron leaves) and, from it, a low
+  wall round the whole yard with walkable lawn outside (tidy());
 - the ground under and just behind them a non-walk floor at the pit's height (t-ranges-foot, so the paving runs on
   under their walls), in front of them the pit's path, and behind them meadow at the rim's height (t-behind).
 And in the battery, its storehouse block (t-store) becomes battery-store on the rear yard's paving.
@@ -19,6 +20,7 @@ why: code/2026-12-16-building-turn
 import json, math, os
 from scene import dump   # the scenes' one layout
 import road_gate
+from shapely.geometry import Point, Polygon
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCENES = os.path.join(HERE, 'scenes')
@@ -32,7 +34,12 @@ KINKS = [205, 248.3, 291.7, 322]
 TOWER_BACK = 4.6                  # u: a kink's tower stands this far behind the kink, on its bisector
 ARMOURY = (33, 192)               # the plan's armoury: its centre's radius and angle
 ARMOURY_FACE = 30                 # degrees its front turns from the pit's centre toward the south, so the game camera sees its door
-LANE_GATE = dict(x=46.5, edge_n=30.5, edge_s=34.5, wall=4.5, shut=True)   # corners: the lane's gate, west of the marker 'gate' [49, 32] so its walls stay on the scene; its paving's edges (road_gate.py)
+# corners: the lane's gate, west of the marker 'gate' [49, 32]; its paving's edges (road_gate.py). Two matching low
+# towers, and no walls of its own: the yard's wall (ENCLOSURE) runs from them
+LANE_GATE = dict(x=46.5, edge_n=30.5, edge_s=34.5, lodge='gate-kiosk', leaf_h=2.0, wall=0, shut=True)
+# corners: the line of the low wall round the shut yard, from the gate's north tower round to its south one. The lawn
+# outside it is walkable and the ground inside is not, so nothing stops a wizard but what they can see
+ENCLOSURE = [(46.5, 13), (40, 6), (32, 0.5), (16, 0.5), (9, 2), (4, 8), (0.5, 12), (0.5, 32), (12, 44), (40, 44), (46.5, 37.5)]
 DEPTH = 9.0                       # u: how deep the ground under a range runs behind its front (the range is 8 u deep)
 
 corner = lambda u, v: [round((u - U0) / 2, 3), round((v - V0) / 2, 3)]
@@ -162,10 +169,63 @@ def yard():
     # flight's corner is square (swept on, it left a sloped wedge of bare ground between the tower and the flight)
     for o in sc['objects']:
         if o.get('kind') == 'round' and o.get('r') == 14 and o.get('to') == 343: o['to'] = KINKS[-1]
+    # (the gate's ids all go first: an older gate had walls of its own; the well stood by the range tower for no reason)
     ids = {o['id'] for o in objs}
-    sc['objects'] = [o for o in sc['objects'] if o.get('id') not in ids] + objs
+    sc['objects'] = [o for o in sc['objects'] if o.get('id') not in ids | {'well'} and not str(o.get('id', '')).startswith('gate-lane-')] + objs
+    tidy(sc)
     with open(path, 'w', encoding='utf-8', newline='\n') as f:
         f.write(dump(sc))
+
+
+def tidy(sc):
+    """The shut yard's ground and edge (safe to run again)."""
+    T = {t['id']: t for t in sc['terraces']}
+    if 't-lawn' not in T:
+        sc['terraces'].append({'id': 't-lawn', 'glyph': 'L', 'name': 'the lawn outside the yard\'s wall', 'h': 6, 'mat': 'meadow', 'edge': 'open'})
+    lane, paving = T['t-path-at-6-m']['glyph'], T['t-paving-at-6-m']['glyph']
+    ends = road_gate.gate('gate-lane', '', **LANE_GATE)
+    yn, ys = (next(o for o in ends if o['id'] == f'gate-lane-lodge-{k}')['at'][1] for k in 'ns')
+    x = LANE_GATE['x']
+    line = [(x, yn)] + ENCLOSURE + [(x, ys)]
+    inside = Polygon(line)
+    rows = [list(r) for r in sc['corners']]
+    for j, row in enumerate(rows):
+        for i, ch in enumerate(row):
+            if ch in ('M', 'L'):
+                p = Point(i, j)
+                row[i] = 'M' if inside.contains(p) and inside.exterior.distance(p) > 0.4 else 'L'
+    # flat ground under the towers' banners (one terrace either side of the gate's line)
+    for y in (yn, ys):
+        for j in range(int(y) - 1, int(y) + 3):
+            for i in range(int(x) - 1, int(x) + 2):
+                if rows[j][i] == 'M': rows[j][i] = 'L'
+    # no saddle (two opposite corners on one terrace and neither other one on it, which compile.py can't build): one of
+    # the other two takes that terrace, as compose.py does
+    for _ in range(4):
+        for j in range(len(rows) - 1):
+            for i in range(len(rows[0]) - 1):
+                a, b, c, d = rows[j][i], rows[j][i + 1], rows[j + 1][i], rows[j + 1][i + 1]
+                if a == d and b != a and c != a: rows[j][i + 1] = a
+                elif b == c and a != b and d != b: rows[j][i] = b
+    # where the lane meets the round paving: the notch of bare ground at its south and north corners, paved
+    for i, j in ((38, 34), (39, 34), (39, 33), (39, 32)):
+        if rows[j][i] in ('M', 'L'): rows[j][i] = lane
+    # the lane is as wide as the road it comes off, up to the gate
+    for i in range(49, len(rows[0])):
+        if rows[35][i] in ('M', 'L'): rows[35][i] = lane
+    # the edge between the upper paving and the drill floor by the east range's tower: one straight diagonal, then one
+    # straight line south (it was two radii meeting, which read as a zig-zag wall)
+    for i, j in ((34, 18), (35, 18), (33, 23)):
+        rows[j][i] = paving
+    sc['corners'] = [''.join(r) for r in rows]
+    # ... and the pit's circle leaves that stretch alone: where its curve met the straight run, the wall end came out
+    # see-through
+    for o in sc['objects']:
+        if o.get('id') == 'r5': o['from'], o['to'] = 20, 340
+    wall = {'id': 'yard-wall', 'kind': 'fence', 'name': 'the low wall round the shut drill yard', 'style': 'ringwall', 'h': 1.0,
+            'pts': [list(p) for p in line]}
+    under = {'s-yrim-0', 's-yrim-3', 's-yrim-18'}   # rim planting the wall's line runs through (compile.py warns)
+    sc['objects'] = [o for o in sc['objects'] if o.get('id') != 'yard-wall' and o.get('id') not in under] + [wall]
 
 
 def battery():

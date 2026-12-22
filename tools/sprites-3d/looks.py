@@ -51,6 +51,8 @@ LOOKS = {
     'young-soldier': {
         'bench': {'paint': {'hair': (34, 28, 30), 'skin': DARK, 'vest': (74, 84, 112)}, 'wraps': [('RightLeg', 0.0, 0.5), ('brow', 0.38, 0.52)], 'shapes': ['crop'], 'build': (1, 1)},
         'joss': {'paint': {}, 'wraps': [('RightForeArm', 0.1, 0.95), ('brow', 0.38, 0.52)], 'shapes': [], 'build': (0.97, 0.97)},
+        # the young guard who leads the way (sim guide.ts): the academy's blue tabard with its gold star, to be found at a glance
+        'guard': {'paint': {'vest': (38, 82, 190), 'cream': (244, 238, 220)}, 'star': (240, 190, 60), 'shapes': [], 'build': (1.1, 1.1)},
         'bette': {'paint': {'hair': (140, 112, 82), 'skin': FAIR, 'vest': (96, 100, 78)}, 'wraps': [('LeftForeArm', 0.1, 0.95), ('LeftLeg', 0.0, 0.5)], 'shapes': ['crop'], 'build': (0.95, 0.96)},
     },
 }
@@ -120,6 +122,14 @@ def _wrap(px, on, along, a, b, turns):
     f = (s * turns) % 1
     k = 0.93 + 0.09 * f - 0.26 * (f < 0.12) - 0.2 * ((s < 0.03) | (s > 0.97))
     px[it] = np.clip(np.array(LINEN, np.float32) / 255 * k[it][:, None], 0, 1)
+
+
+def _star(px, on, at, x, z, colour):
+    """An eight-rayed star round (x, z), long and short rays in turn, seen from the front and from behind."""
+    dx, dz = at[..., 0] - x, at[..., 2] - z; r = np.hypot(dx, dz); t = np.arctan2(dz, dx)
+    ray = np.abs(((t / (math.pi / 4) + 0.5) % 1) - 0.5) * 2   # 0 along a ray, 1 between two
+    long = np.where((np.round(t / (math.pi / 4)) % 2) == 0, 0.2, 0.11)
+    px[on & (r < 0.045 + (long - 0.045) * (1 - ray) ** 2)] = np.array(colour, np.float32) / 255
 
 
 def run(mesh, arm, slug, out):
@@ -223,6 +233,8 @@ def run(mesh, arm, slug, out):
             up = old & skull; _shade(px, up, regions['cream'][0], regions['hair'][0]); reg[up] = hair_i
             limb = old & ~skull; _shade(px, limb, regions['cream'][0], regions['skin'][0]); reg[limb] = NAMES.index('skin')
         for name, colour in d['paint'].items(): _shade(px, reg == NAMES.index(name), regions[name][0], colour)
+        if 'star' in d:   # eight rays on the chest and again on the back, over whatever is there
+            _star(px, np.isin(zone, ('chest',)) & (tri >= 0), at, mid_x, _bone(arm, 'Spine01').z, d['star'])
         for bone, a, b in d.get('wraps', []):
             if bone == 'brow':   # tilted, lower at the back
                 along = (at[..., 2] - z0 + 0.12 * (at[..., 0] - mid[0])) / (z1 - z0)

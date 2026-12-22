@@ -42,7 +42,7 @@
   },
   "wave": {
    "source": "wave",
-   "duration": 5.3333
+   "duration": 2.2083
   }
  },
  "attacks": [],
@@ -74,6 +74,13 @@
    "build": [
     0.97,
     0.97
+   ]
+  },
+  "guard": {
+   "shapes": [],
+   "build": [
+    1.1,
+    1.1
    ]
   },
   "bette": {

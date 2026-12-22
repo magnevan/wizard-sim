@@ -77,7 +77,7 @@ export function modelOf(s: RigState): string | null {
 const looked = (model: string, id: string): string => liveMeta(model)?.looks?.[id] ? `${model}~${id}` : model;
 /** Patient k's model. */
 /** What the people who lead the way are drawn with, in the sim's order (guide.ts LEADERS). */
-const LEADER_MODEL = ['young-soldier', 'nurse'];
+const LEADER_MODEL = ['young-soldier~guard', 'nurse'];
 export const patientModel = (k: number): string => looked(PATIENTS[k].model, PATIENTS[k].id);
 /** Wayfarer k's model; none for k < 0. */
 export const wayfarerModel = (k: number): string | undefined => k < 0 ? undefined : looked(WAYSIDE[k].model, WAYSIDE[k].id);

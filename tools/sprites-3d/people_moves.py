@@ -37,7 +37,7 @@ PEOPLE = {
         # leading the way (sim guide.ts): he runs, stands and waves you on
         'running': ('young-soldier-rig/running.glb', None, 0, None, False, None),
         'idle': ('young-soldier-lead/animation.glb', 'idle', 0, None, False, None),
-        'wave': ('young-soldier-lead/animation.glb', 'wave', 0, None, False, None),
+        'wave': ('young-soldier-lead/animation.glb', 'idle', 0, 2.2, False, None),   # his right arm is `wave_high`'s
         'scared': ('young-soldier-scared/animation.glb', None, 0, 2.1, True, None),
         'rest': ('young-soldier-sit/animation.glb', 'idle_f', 0, None, False, None),
         'standup': ('young-soldier-ground/animation.glb', 'stand_up', 0, None, False, None),
@@ -108,6 +108,14 @@ def hold(arm, how):
         fore = pose['LeftForeArm'].head.lerp(pose['LeftHand'].head, 0.55)
         solve(arm, 'Right', frame((0.93, -0.1, 0.1), (0, 1, -0.3)), fore + Vector((0, -0.07, 0.03)), 1)
     return {b: pose[b].matrix_basis.copy() for b in HOLDS[how]}, mid, rot
+
+
+def wave_high(arm, s):
+    """The right hand up over the head, swung side to side three times in 2.2 s: a wave to be seen from down the road.
+    Up in the first quarter second and down in the last."""
+    k = max(0.0, min(1.0, s / 0.25, (2.2 - s) / 0.25)); swing = math.sin((s - 0.25) / 1.7 * 3 * math.tau)
+    at = arm.pose.bones['RightArm'].head + Vector((-0.28 + 0.18 * swing, -0.08, 0.66 - 0.04 * abs(swing)))
+    solve(arm, 'Right', frame((0.8 * swing - 0.35, -0.1, 1), (1, 0, 0)), at, k * k * (3 - 2 * k))
 
 
 def ribbon(bm, pts, out, wide):
@@ -262,6 +270,7 @@ def main():
         for i in range(n + 1):
             show(act, min(t0 + i / FPS, t1))
             for b, m in held.get(how, {}).items(): pose[b].matrix_basis = m
+            if (slug, name) == ('young-soldier', 'wave'): wave_high(arm, i / FPS); bpy.context.view_layer.update()
             if (slug, name) in NOD:
                 head = pose['Head']; head.matrix_basis = head.matrix_basis @ Matrix.Rotation(math.radians(NOD[slug, name]), 4, 'X')
             frames.append([(pb.location.copy(), pb.rotation_quaternion.copy()) for pb in pose])

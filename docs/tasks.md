@@ -16,7 +16,7 @@ Reviews in progress are listed in [work-in-progress.md](work-in-progress.md), wh
 
 You can file with no Claude usage left:
 
-- **From the game: F8** (or Esc › Resume › Report an issue). Write one line and press Enter. A new GitHub issue opens with the room, the checkpoint, the build's commit and the Stats panel's rows filled in. The frame is on your clipboard: press Ctrl+V on the page to attach it, then Submit.
+- **From the game: F8** (F9 too on the public page; or Esc › Resume › Report a problem). Write one line and press **GitHub issue**. A new GitHub issue opens with the room, the checkpoint, the build's commit and the Stats panel's rows filled in. The frame is on your clipboard: press Ctrl+V on the page to attach it, then Submit. **Send** (Enter) instead puts the report, with a recording of the match, in the [reports inbox](../tools/reports-inbox/README.md), once it has an address; until then Enter opens the issue.
 - **From GitHub:** New issue › Note. Only the title is required.
 - **In a session:** say "file that" (or "file: ..."). The `file` skill files it in one call and goes back to the work at hand.
 

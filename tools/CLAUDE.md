@@ -41,6 +41,7 @@ Its blocked calls to `ab.chatgpt.com` and `*.oaiusercontent.com` don't stop a jo
 - `enemy-roster/`, `enemy-wizards/`: enemies, companion AI, enemy casters.
 - `world-progression/`, `world-map/`, `map-labels/`, `tenth-element/`, `story-review/`: world, map and story design pages.
 - `sound-gallery/`, `sfx/`: game sounds to rate; ElevenLabs generation.
+- `reports-inbox/`: the Apps Script that takes F9 reports into the user's Google Drive, and how to read one.
 - `servers/`: terminal manager for local game servers across worktrees.
 - `docs-check/`: link and decision-index checks for the docs.
 - `regen.mjs`: rebuilds every committed generated file (scenes, kit JSON, stone layouts, rooms, `rooms.gen.ts`, the decisions index) in order; run it after merging main. `merge-generated.mjs` is the merge driver that keeps one side of those files during the merge (`--install` once per clone).

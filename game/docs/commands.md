@@ -15,7 +15,9 @@ npm run check:net:headless  # the same check with the 3D view never drawn (?nore
                        # the build; every PR runs it (.github/workflows/net-check.yml)
 npm run check:menu     # build, then the Esc menu in headless Chrome: Esc opens / pauses / clears / closes, hosting and
                        # switching the scenario from the keyboard; screenshots in shots/ (--out dir)
-npm run check:report   # build, then the F8 report box in headless Chrome (in the infirmary): it pauses, typing stays in it (from the first key, while it loads), Enter opens the issue
+npm run check:report   # build, then the report box in headless Chrome (in the infirmary): it pauses, typing stays in it (from the first key, while it loads), Enter sends what it
+                       # showed and the match log in it replays, the GitHub button opens the issue
+npm run report -- <report.json.gz>  # a report from the game (tools/reports-inbox/): prints it, replays its match, says where the replay parts from the player's world
 npm run servers        # the local game servers across all worktrees: port, worktree, clients; kill and start (tools/servers/)
 npm run check:sound    # build, then in headless Chrome: every sound of the Sound Gallery rendered offline through the game's audio graph (none
                        # silent or clipping, the variations really differ), then the game: sound starts on input, clips load, voices play,

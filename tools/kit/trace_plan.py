@@ -74,13 +74,14 @@ _VINED = {'glyph-greenhouse': [[32.6, 19.2], [26.0, 21.2]], 'glyph-purifier': [[
 def _vine_knots(well=(35.0, 18.0)):
     """
     The vine knots you cut (the infirmary's fix, sim infirmary.ts; the user agreed 2026-11-29: the blade cuts them): four
-    round the well's cage just outside its footprint (3 u radius), two along the first stretch of each vined line (its vines
-    run 6 u, 3 corners, from the well's end). Marker ids vine-<group>-<k>: the group is 'well' or the line's id without 'glyph-'.
+    at the well, all on the camera's side of it, two at the foot of its cage just outside its footprint (3 u radius) and one
+    on each of the thick arms the vines throw out along the greenhouse's and the east tents' lines; two along the first
+    stretch of each vined line (its vines run 6 u, 3 corners, from the well's end). Marker ids vine-<group>-<k>: the group is
+    'well' or the line's id without 'glyph-'.
     """
     out = []
-    for k, a in enumerate((45, 135, 225, 315)):
-        r = math.radians(a)
-        out.append(('object', dict(kind='marker', id=f'vine-well-{k}', at=[round(well[0] + 1.85 * math.cos(r), 2), round(well[1] + 1.85 * math.sin(r), 2)],
+    for k, (dx, dy) in enumerate(((1.31, 1.31), (-1.31, 1.31), (-3.36, 1.49), (3.36, 1.49))):
+        out.append(('object', dict(kind='marker', id=f'vine-well-{k}', at=[round(well[0] + dx, 2), round(well[1] + dy, 2)],
                                    name='a vine knot on the well')))
     for gid, (p, q) in _VINED.items():
         d = math.hypot(q[0] - p[0], q[1] - p[1])

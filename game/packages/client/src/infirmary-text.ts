@@ -1,7 +1,7 @@
 /**
  * The infirmary's prompts (sim infirmary.ts has the fix): near a knot still standing, cut it; once Life has come, heal
- * yourself when you are hurt (the battery's prompt), the old soldier by the well (sim patients.ts), and once, the bunch
- * all together. The words are placeholders: the real lines come from the script stage, after the blockout
+ * yourself when you are hurt (the battery's prompt), the old soldier by the well (sim patients.ts), and, until it has
+ * been done once, the bunch all together. The words are placeholders: the real lines come from the script stage, after the blockout
  * (docs/campaign/README.md, stage 5).
  */
 import { KIND, MAX_BODIES, MAX_SEATS, wellFree, wellHeld, wellKnot, type World, LINES, ROAD_GUARD_NEAR, standAt, lineId, OLD, PT, ringPromptOn } from '@wizard-sim/sim';
@@ -15,7 +15,7 @@ export const CUT: InfPrompt = { head: 'Cut the vines', keys: [{ key: 'rmb' }] };
 export const HELD: InfPrompt = { head: 'Wait for your friends', keys: [] };
 /** The first cast, once Life has come: the old soldier on the stretcher, till he sits up. */
 export const HEAL_OLD: InfPrompt = { head: 'Life: heal the old soldier', keys: [{ key: 'life' }, 'then', { key: 'rmb', hold: true }] };
-/** Once, by three or more of the hurt sitting together (sim patients.ts ringPromptOn). */
+/** By three or more of the hurt sitting together, until somebody has done it once (sim patients.ts ringPromptOn). */
 export const HEAL_RING: InfPrompt = { head: 'Heal them all at once', keys: [{ key: 'life' }, 'then', { key: 'shift' }, 'plus', { key: 'rmb' }] };
 /** The guard's two lines (sim lines.ts), as a prompt in a world with no captions: the infirmary on its own. */
 export const GUARD_WAIT: InfPrompt = { head: LINES[lineId('notYet')]!.text, keys: [] };

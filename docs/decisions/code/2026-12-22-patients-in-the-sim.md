@@ -15,7 +15,7 @@ Someone mended is put to full health at once. They are safe at `PATIENT.safe` of
 
 The clock of a sinking one runs only while a wizard is within `PATIENT.seen` of them, so nobody is lost out of sight.
 
-**They set out before the well is free,** on its last knot. The nearest stretch of road off everybody's screen is about 11 s away at a hurt soldier's walk; waiting for the freed well left the wizards with nothing to do. No clock runs until it is free.
+**They set out as the well comes free.** They first set out on its last knot, since the nearest stretch of road off everybody's screen is about 11 s away at a hurt soldier's walk. A cold player who couldn't find that knot then stood among five wounded people with no Life and a prompt to use it ([playtest](https://github.com/magnevan/wizard-sim/issues/503)). The old soldier on his stretcher fills those seconds.
 
 **No stretch of the way can hold one up.** Each has a time limit (`PATIENT.detour`), after which they make for the next point, or sit down where they are: pushed off the line, one could be caught on a corner by the road's gap for good.
 

@@ -17,9 +17,9 @@ const PANE = [0.54, 0.74, 0.54] as const;
 export const COURT_LAMPS = 4;
 /** s after the burst the nearest lamp dies, and between one lamp and the next. */
 const LAMP_FIRST = 0.15, LAMP_NEXT = 0.28;
-/** s the burst's flash and ring last, and its sparks. u the ring reaches. */
-/** u from the bench: with no wizard this near, nothing here is drawn or posed. */
+/** u from the bench: with no wizard this near, nothing but the dead lamps' covers is drawn or posed. */
 const SEEN = 45;
+/** s the burst's flash and ring last, and its sparks. u the ring reaches. */
 const FLASH_S = 0.5, SPARK_S = 1.1, BURST_R = 6;
 const SPARKS = 90;
 
@@ -50,6 +50,10 @@ export class TeachView {
   private readonly lamps: THREE.Sprite[] = [];
   /** Smoked glass over each lantern's lit panes, once it is out (the kit's lanterns share one lit material). */
   private readonly panes: THREE.Mesh[] = [];
+  /** The panes stay in the scene when the party walks off, so a dead lamp never shows lit again. */
+  private readonly covers = tag(new THREE.Group(), 'effects');
+  /** The lamps' markers and the order they die in, nearest the bench first: fixed for a room. */
+  private order: { def: World['def']; at: ({ x: number; y: number } | undefined)[]; rank: number[] } | null = null;
   private readonly core: THREE.Sprite;
   private readonly flash: THREE.Sprite;
   private readonly blades: THREE.Sprite[] = [];
@@ -76,7 +80,7 @@ export class TeachView {
       this.lamps.push(glow(WARM));
       const d = new THREE.Mesh(pane, smoked);
       this.panes.push(d);
-      this.group.add(d);
+      this.covers.add(d);
     }
     for (let i = 0; i < MAX_SEATS; i++) this.blades.push(glow(0xe8d8ff));
     this.core = glow(VIOLET);
@@ -89,16 +93,25 @@ export class TeachView {
     this.wave = new THREE.Mesh(new THREE.RingGeometry(0.78, 1, 64).rotateX(-Math.PI / 2), paint(0x8a3cff));
     this.sparks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.55, 0.11, 0.11), paint(0xa45cff), SPARKS);
     this.sparks.frustumCulled = false;
-    this.group.add(this.wave, this.sparks, this.smoke, this.light);
+    this.group.add(this.wave, this.sparks, this.smoke);
+    // in the scene for good and only ever dimmed: a change in the light count recompiles every lit material
+    parent.add(tag(this.light, 'effects'));
   }
 
-  hide(): void { this.group.removeFromParent(); }
+  /** `covers` too: false while the party is only away, true when the world has no teaching court. */
+  hide(covers = true): void {
+    this.group.removeFromParent();
+    this.light.intensity = 0;
+    if (covers) this.covers.removeFromParent();
+  }
 
   /** `ground` turns a sim point into the scene position of the ground there; `now` is the page's clock (ms). */
   sync(w: World, now: number, ground: (x: number, y: number) => THREE.Vector3): void {
     const c = w.teach, at = c && benchAt(w);
-    if (!c || !at || !w.seats.active.some((on, i) => on && Math.hypot(w.bodies.x[i]! - at.x, w.bodies.y[i]! - at.y) < SEEN)) { this.hide(); return; }
+    if (!c || !at) { this.hide(); return; }
+    if (!w.seats.active.some((on, i) => on && Math.hypot(w.bodies.x[i]! - at.x, w.bodies.y[i]! - at.y) < SEEN)) { this.hide(false); return; }
     if (!this.group.parent) this.parent.add(this.group);
+    if (!this.covers.parent) this.parent.add(this.covers);
     const phase = c.state[TS.phase], t = now / 1000;
     // s since the bench began to fail, and since it burst (negative: not yet)
     const dying = phase === LESSON_PHASE.dying ? c.state[TS.t] / T(1) : phase === LESSON_PHASE.dead ? 1e3 : -1;
@@ -142,10 +155,13 @@ export class TeachView {
     this.smoke.visible = since > 0.3;
     this.smoke.position.copy(bench);
 
-    const order = Array.from({ length: COURT_LAMPS }, (_, n) => markerOf(w.def, `start--court-lamp-${n}`));
-    const far = (m: { x: number; y: number } | undefined) => (m ? Math.hypot(m.x - at.x, m.y - (at.y - BENCH_NORTH)) : 1e9);
-    const rank = order.map((m) => order.filter((o) => far(o) < far(m)).length);
-    order.forEach((m, n) => {
+    if (this.order?.def !== w.def) {
+      const lamps = Array.from({ length: COURT_LAMPS }, (_, n) => markerOf(w.def, `start--court-lamp-${n}`));
+      const far = (m: { x: number; y: number } | undefined) => (m ? Math.hypot(m.x - at.x, m.y - (at.y - BENCH_NORTH)) : 1e9);
+      this.order = { def: w.def, at: lamps, rank: lamps.map((m) => lamps.filter((o) => far(o) < far(m)).length) };
+    }
+    const { rank } = this.order;
+    this.order.at.forEach((m, n) => {
       const s = this.lamps[n], d = this.panes[n], left = m ? LAMP_FIRST + rank[n] * LAMP_NEXT - since : 0;
       const out = since >= 0 && left <= 0;
       // the next to go stutters first

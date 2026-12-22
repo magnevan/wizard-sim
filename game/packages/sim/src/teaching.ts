@@ -44,10 +44,11 @@ function end(w: World, x: number, y: number): void {
 
 /** The court's lesson each tick. */
 export function tickTeach(w: World): void {
-  const c = w.teach, at = c && benchAt(w);
-  if (!c || !at) return;
+  const c = w.teach;
+  if (!c || c.state[TS.phase] === LESSON_PHASE.dead) return;
+  const at = benchAt(w);
+  if (!at) return;
   const st = c.state;
-  if (st[TS.phase] === LESSON_PHASE.dead) return;
   if (st[TS.phase] === LESSON_PHASE.dying) {
     if (++st[TS.t] === T(LESSON.burst)) w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.benchBurst, who: -1, x: at.x, y: at.y });
     if (st[TS.t] >= T(LESSON.dies)) { st[TS.phase] = LESSON_PHASE.dead; st[TS.t] = 0; say(w, 'postings', 30); }

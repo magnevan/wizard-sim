@@ -16,7 +16,7 @@
  */
 import { ARCH } from './archetypes';
 import { T } from './config';
-import { groupHit, groupSeen, joinGroup, ORDER, peel, resetDirector, setOrder, tickRules, wizardCount, wizardNear, wizardNearGroup, type Rule } from './director';
+import { groupHit, groupSeen, joinGroup, ORDER, peel, resetDirector, setOrder, tickRules, wizardCount, wizardNearGroup, type Rule } from './director';
 import { len } from './geom';
 import { markerOf, type MarkerDef, type RoomDef } from './room';
 import { spawnAlly, spawnEnemy } from './spawn';
@@ -86,8 +86,10 @@ export const AMBUSH = {
   startW: 34, startH: 26,
   /** u from the scrum at which a wizard draws goblins off it; s in view before the skulkers turn on the party. */
   peelAt: 7, seenFor: 3,
-  /** A body of the ambush with no wizard this near (u) is gone: the party left it behind. Past the start box's corner. */
-  leaveAt: 50,
+  /** A goblin drawn this far from the soldier's spot (u) turns back, and fights again once it's within `backAt` of it. */
+  leash: 40, backAt: 25,
+  /** A body with no wizard this near (u) is gone: the party left it behind. Past the start box's corner; for a goblin turned back, just off screen. */
+  leaveAt: 50, lostAt: 30,
   /** Nobody stays down within this of the soldier's spot (u), even with the battery's fight begun. */
   ground: 30,
 } as const;
@@ -98,6 +100,8 @@ export const AMBUSH_PHASE = { waiting: 0, fight: 1, over: 2 } as const;
 /** w.ambush.tag: what a body is in the ambush. */
 export const ATAG = { none: 0, goblin: 1, soldier: 2 } as const;
 
+/** The director's group of the goblins that turned back (AMBUSH.leash). */
+const BACK = 3;
 const RULES = ambushRules(AMBUSH.peelAt, AMBUSH.seenFor);
 
 export const newAmbush = (): Ambush => ({ state: new Int32Array(2), tag: new Uint8Array(MAX_BODIES) });
@@ -133,6 +137,13 @@ function arrived(w: World): boolean {
   return false;
 }
 
+/** Is any wizard, up or lying downed, within d of body i? */
+function seatNear(w: World, i: number, d: number): boolean {
+  const b = w.bodies;
+  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && len(b.x[s] - b.x[i], b.y[s] - b.y[i]) <= d) return true;
+  return false;
+}
+
 /** The ambush each tick, before nav and the enemies. */
 export function tickAmbush(w: World): void {
   const a = w.ambush!, st = a.state, b = w.bodies;
@@ -141,15 +152,22 @@ export function tickAmbush(w: World): void {
     const [x, y] = ambushAt(w.def);
     const soldier = stageAmbush(w, x, y, AMBUSH.layout, (i) => { a.tag[i] = ATAG.goblin; });
     if (soldier >= 0) a.tag[soldier] = ATAG.soldier;
+    setOrder(w, BACK, ORDER.flee, { at: [x, y] });
     st[AS.phase] = AMBUSH_PHASE.fight;
     return;
   }
-  // left behind: gone, so they neither follow the party into the battery's fight nor draw its goblins off
+  // a goblin drawn off the lawn turns back, and what the party leaves behind is gone: neither follows it into the
+  // battery's fight nor draws that fight's goblins off
+  const [x, y] = ambushAt(w.def);
   let goblins = 0;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (!a.tag[i] || b.kind[i] === KIND.none) continue;
-    if (!wizardNear(w, b.x[i], b.y[i], AMBUSH.leaveAt)) { b.kind[i] = KIND.none; continue; }
-    if (a.tag[i] === ATAG.goblin) goblins++;
+    if (!seatNear(w, i, b.grp[i] === BACK ? AMBUSH.lostAt : AMBUSH.leaveAt)) { b.kind[i] = KIND.none; continue; }
+    if (a.tag[i] !== ATAG.goblin) continue;
+    goblins++;
+    const off = len(b.x[i] - x, b.y[i] - y);
+    if (off > AMBUSH.leash) joinGroup(w, i, BACK);
+    else if (b.grp[i] === BACK && off < AMBUSH.backAt) joinGroup(w, i, AMBUSH_GROUP.party);
   }
   if (st[AS.phase] !== AMBUSH_PHASE.fight) return;
   tickRules(w, RULES);

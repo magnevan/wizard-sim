@@ -87,6 +87,7 @@ describe('walk B\'s ambush, in the one world', () => {
     const w = lawn(1, 14, 12);
     idle(w, 30);
     expect(ambushSoldier(w)).toBe(-1);
+    expect(goblins(w).length).toBeGreaterThan(0);
     for (const i of goblins(w)) expect(w.bodies.target[i]).toBe(0);
     for (const i of goblins(w)) w.bodies.hp[i] = 0;
     idle(w, 0.1);
@@ -104,6 +105,24 @@ describe('walk B\'s ambush, in the one world', () => {
     expect(ambushSoldier(w)).toBe(-1);
     expect(phase(w)).toBe(AMBUSH_PHASE.over);
     expect(w.bodies.kind.slice(MAX_SEATS).every((k) => k !== KIND.ally)).toBe(true);
+  });
+
+  it('does not follow a party that walks on to the battery', () => {
+    const w = lawn(1, 8, 8), [x, y] = ambushAt(w.def), b = w.bodies;
+    idle(w, 5);
+    expect(goblins(w).length).toBeGreaterThan(0);
+    let furthest = 0;
+    // at the goblins' own pace, so they are at the wizard's heels until they turn back
+    for (let t = 0; t < T(30); t++) {
+      b.x[0] -= 3.2 / 60 * 0.6; b.y[0] -= 3.2 / 60 * 0.8; b.hp[0] = b.maxHp[0];
+      step(w, NONE);
+      for (const i of goblins(w)) furthest = Math.max(furthest, Math.hypot(b.x[i] - x, b.y[i] - y));
+    }
+    expect(furthest).toBeGreaterThan(AMBUSH.leash - 2);
+    expect(furthest).toBeLessThan(AMBUSH.leash + 2);
+    expect(Math.hypot(b.x[0] - x, b.y[0] - y)).toBeGreaterThan(70);
+    expect(goblins(w)).toHaveLength(0);
+    expect(phase(w)).toBe(AMBUSH_PHASE.over);
   });
 
   it('leaves nobody lying there, even with the battery\'s fight begun', () => {

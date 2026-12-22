@@ -73,6 +73,13 @@
     1
    ]
   },
+  "gate": {
+   "shapes": [],
+   "build": [
+    1.08,
+    1.02
+   ]
+  },
   "joss": {
    "shapes": [],
    "build": [

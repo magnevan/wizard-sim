@@ -9,7 +9,7 @@ import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { RES, taken } from './guards';
 import { disruptSeat } from './held';
 import { clipRay, disruptShare } from './walls';
-import { EV, MAX_SEATS, PU, alive, hopSafe, shapes, stackOf, type World } from './world';
+import { EV, MAX_SEATS, PU, alive, hopSafe, inWay, shapes, stackOf, type World } from './world';
 import { hit, hitEvent, hitOpts, type Payload, weaponPayload } from './payload';
 
 /** One blow of a weapon, or of the bare staff (p null). */
@@ -55,7 +55,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
   setHitKind(HIT_KIND.melee);
   const passed = o.swing ? passedOver(w, src, x, y, face, o, o.swing) : -1;
   for (let i = 0; i < b.kind.length; i++) {
-    if (!alive(w, i) || i === src) continue;
+    if (!inWay(w, i) || i === src) continue;
     const reach = o.reach + (w.mode.slack?.(w, i, o) ?? 0);
     if (i !== passed && !(o.arc ? inArc(x, y, face, o.arc, reach, b.x[i], b.y[i], b.r[i]) : inCone(x, y, face, o.half, reach, b.x[i], b.y[i], b.r[i]))) continue;
     if (hopSafe(w, i)) continue;
@@ -113,7 +113,7 @@ function passedOver(w: World, src: number, x: number, y: number, face: number, o
 /** A timed Sweep's move goes out as its spin starts: is there nobody in its circle to meet? */
 function nobodyNear(w: World, src: number, x: number, y: number, reach: number): boolean {
   const b = w.bodies;
-  for (let i = 0; i < b.kind.length; i++) if (i !== src && alive(w, i) && len(b.x[i] - x, b.y[i] - y) <= reach + b.r[i]) return false;
+  for (let i = 0; i < b.kind.length; i++) if (i !== src && inWay(w, i) && len(b.x[i] - x, b.y[i] - y) <= reach + b.r[i]) return false;
   return true;
 }
 

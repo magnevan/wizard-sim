@@ -66,7 +66,7 @@ const SPEAKER_LIST = {
   // the nurse by the triage stool, and the one who comes for whoever has passed out
   nurse: { who: 'Nurse', place: 'infirmary', reach: 50, stand: { from: well, at: [-22.15, -10.16] } },
   // whoever of the hurt says where next (way-on.ts)
-  wellSoldier: { who: 'Soldier by the well', place: 'infirmary', reach: 50, body: guideBody },
+  wellSoldier: { who: 'Hurt soldier', place: 'infirmary', reach: 50, body: guideBody },
   comingNurse: { who: 'Nurse', place: 'infirmary', reach: 50, spot: comingNurse },
   benchSoldier: { who: 'Soldier on the bench', place: 'road', reach: 30, body: (w) => w.inf?.waySlot[0] ?? -1, spot: (w) => wayside(w, 0) },
   pairSoldier: { who: 'Soldier on the road', place: 'road', reach: 30, body: (w) => w.inf?.waySlot[1] ?? -1, spot: (w) => wayside(w, 1) },

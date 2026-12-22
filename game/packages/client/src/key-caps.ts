@@ -74,18 +74,11 @@ function cap(c: Ctx, tok: { key: Key; hold?: boolean }, x: number, y: number, do
   X.rect(c, x + 1, y + 1 + dy, w - 2, CAP_H - 5, down ? FACE_DOWN : FACE);
   X.rect(c, x + 1, y + 1 + dy, w - 2, 1, down ? LIT : TOP);
   const fy = y + 1 + dy;
-  if (tok.key === 'fire') {
-    X.icon(c, 'fire', x + Math.round(w / 2) - 5, fy + 1, down ? X.EL.fire[1] : X.EL.fire[2]);
-    letter(c, runeKeys.keyOf('fire'), x + w / 2, fy + 2); // a big F over the symbol
-  } else if (tok.key === 'sigil') {
-    X.icon(c, 'sigil', x + Math.round(w / 2) - 4, fy + 2, down ? X.EL.sigil[1] : X.EL.sigil[2]);
-    letter(c, runeKeys.keyOf('sigil'), x + w / 2, fy + 2); // a big D over the symbol
-  } else if (tok.key === 'life') {
-    X.icon(c, 'life', x + Math.round(w / 2) - 4, fy + 2, down ? X.EL.life[1] : X.EL.life[2]);
-    letter(c, runeKeys.keyOf('life'), x + w / 2, fy + 2); // a big W over the symbol
-  } else if (tok.key === 'shield') {
-    X.icon(c, 'shield', x + Math.round(w / 2) - 4, fy + 2, down ? X.EL.shield[1] : X.EL.shield[2]);
-    letter(c, runeKeys.keyOf('shield'), x + w / 2, fy + 2);
+  if (tok.key === 'fire' || tok.key === 'sigil' || tok.key === 'life' || tok.key === 'shield') {
+    const ch = runeKeys.keyOf(tok.key), fire = tok.key === 'fire', col = X.EL[tok.key];
+    // its symbol, under a big letter; a wide letter would let only a blot of it through
+    if (X.keyLetterW(ch) <= 3) X.icon(c, tok.key, x + Math.round(w / 2) - (fire ? 5 : 4), fy + (fire ? 1 : 2), down ? col[1] : col[2]);
+    X.keyLetter(c, ch, x + Math.round(w / 2) - X.keyLetterW(ch), fy + 2, '#ffffff', OUT, 2);
   } else if (tok.key === 'space') {
     X.text(c, 'SPACE', x + 7, fy + 4, down ? LIT : INK);
   } else if (tok.key === 'shift') {
@@ -98,9 +91,6 @@ function cap(c: Ctx, tok: { key: Key; hold?: boolean }, x: number, y: number, do
   }
   if (tok.hold) holdBar(c, x, y + CAP_H + 1, w, fill);
 }
-
-/** A key's big letter, centred on x. */
-const letter = (c: Ctx, ch: string, x: number, y: number): void => { X.keyLetter(c, ch, Math.round(x) - X.keyLetterW(ch), y, '#ffffff', OUT, 2); };
 
 /** A mouse seen from above: a rounded body, its cord, one button dull and the one to press lit (brighter while pressed). */
 function mouse(c: Ctx, x: number, y: number, down: boolean, fill: number, hold: boolean, left = false): void {

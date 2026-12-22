@@ -33,14 +33,14 @@ function trunk(): THREE.Group {
 
 /** Take the picture: a data URL of the game's canvas. */
 export function lobbyShot(view: View3D): string {
-  const { scene, renderer, camera: { cam, target } } = view;
+  const { scene, renderer, camera: { cam } } = view;
   // the people, wherever they hang: the skinned bodies' topmost group
   for (const c of [...scene.children]) {
     let people = false;
     c.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) people = true; });
     if (people) c.visible = false;
   }
-  const at = target.clone(), t = trunk();
+  const at = new THREE.Vector3(...VIEW.at), t = trunk();
   t.position.set(at.x + TRUNK.x, at.y, at.z + TRUNK.z); t.rotation.y = TRUNK.turn; scene.add(t); t.updateMatrixWorld(true);
   const sun = scene.children.find((o): o is THREE.DirectionalLight => (o as THREE.DirectionalLight).isDirectionalLight)!;
   const far = sun.position.distanceTo(sun.target.position);

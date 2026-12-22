@@ -1,6 +1,6 @@
 // The lobby's pictures (content/assets/lobby/*.webp), photographed in the game: the start court behind the wizards, with
 // the lobby's own camera (packages/client/src/lobby-view.ts), and a card for each scenario that has one. Run it again
-// when the start court or the camera changes. Usage: node scripts/lobby-art.mjs [name,name]   (two together take about a minute in the cloud)
+// when the start court or the camera changes. Usage: node scripts/lobby-art.mjs [name,name]   (about a minute each in the cloud)
 import { writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,16 +10,16 @@ import { startLab } from './lab-page.mjs';
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '../content/assets/lobby');
 /** Each picture: the shot page (shots.ts), and for a card the part of the frame it shows: its middle and width (0..1), twice as wide as high. */
 const PICS = {
-  court: { q: 'shot=opening-court' },
+  court: { q: 'shot=opening-graduates' },
   opening: { q: 'shot=opening-court&cam=26', part: [0.5, 0.5, 0.6] },
   drum: { q: 'shot=line-show&cam=40', part: [0.51, 0.26, 0.5] },
   practice: { q: 'shot=practice-fire&cam=24', part: [0.5, 0.32, 0.5] },
 };
 const names = process.argv[2]?.split(',') ?? Object.keys(PICS);
 const lab = await startLab('index', 5392);
-const browser = await launchChrome({ headless: true, protocolTimeout: 900_000, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
+const browser = await launchChrome({ headless: true, protocolTimeout: 900_000, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 try {
-  await Promise.all(names.map(async (name) => {
+  for (const name of names) {
     const page = await browser.newPage();
     await page.setViewport({ width: 1600, height: 900 });
     await page.goto(lab.url(PICS[name].q), { waitUntil: 'load', timeout: 180_000 });
@@ -40,5 +40,5 @@ try {
     writeFileSync(join(OUT, `${name}.webp`), bytes);
     console.log(`${name}.webp ${(bytes.length / 1024).toFixed(0)} KB`);
     await page.close();
-  }));
+  }
 } finally { await browser.close(); lab.stop(); }

@@ -1,9 +1,11 @@
 /**
  * Where the lobby's picture is taken from and where its wizards stand: shared by the live wizards (lobby-scene.ts) and
  * the script that photographs the start court behind them (scripts/lobby-art.mjs), so the two line up. Units are the
- * game's (u), from the start court's spawn point: x right, y up, z toward the camera.
+ * game's (u), from `at`: x right, y up, z toward the camera.
  */
 export const VIEW = {
+  /** The spot in the start court (the `opening` room) that everything here is measured from. */
+  at: [347, 0, 170],
   /** The picture's shape; the page crops it, never stretches it. */
   w: 1600, h: 900, fov: 32,
   cam: [-1.6, 3.0, 11.4], look: [-1.6, 1.95, -14],

@@ -34,7 +34,7 @@ import { hangLevels, hangPlan, rasterMax, rootPlan, rootZs } from './vine-hang';
 import { cageOvergrowth, clearOvergrowth, coreGlow, overgrowthSlot, pathOvergrowth, stepOvergrowth, type OvergrowthSpec } from './overgrowth';
 import { smokeMesh, type SmokeSpec } from './kit-smoke';
 import { kerbRows, KERB_ROUND, KERB_W, type KerbSeg } from './kit-road';
-import { LAWN_VARY, STONE_MATS, STONE_PAINT, STONE_U, WORN, stoneDecl, stoneFrag } from './kit-stones';
+import { LAWN_VARY, STONE_MATS, STONE_PAINT, STONE_U, WORN, stoneDecl, stoneFrag, stoneKey } from './kit-stones';
 import { STONE_STYLES } from './stone-styles';
 import { ironLantern, sharedLightGeometry, wellCrystal } from './kit-lights';
 import { buildGround, cliffScree, type Scree, cloudify, groundFields, footGrass, GROUND_U, GROUND_VER, marginGrass, setBasinJoints, setGroundArt, setLawnMean, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
@@ -444,7 +444,7 @@ function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0
   m.onBeforeCompile = (sh) => {
     sh.uniforms.tpMap = { value: tex }; sh.uniforms.tpScale = { value: 1 / tile };
     sh.uniforms.tpFlow = { value: new THREE.Vector2(...flow) }; sh.uniforms.tpTime = TP_TIME;
-    if (stone >= 0) { const P = STONE_PAINT[STONE_MATS[stone]]; Object.assign(sh.uniforms, STONE_U, { stPal: P.pal, stJoint: P.joint, stK: P.k, stSheet: P.sheet, stMean: P.mean, stLk: P.lk, stLk2: P.lk2, stLk3: P.lk3 }); }
+    if (stone >= 0) { const P = STONE_PAINT[STONE_MATS[stone]]; Object.assign(sh.uniforms, STONE_U, { stPal: P.pal, stJoint: P.joint, stK: P.k, stSheet: P.sheet, stMean: P.mean, stLk: P.lk, stLk2: P.lk2, stLk3: P.lk3, stMat: P.mat, stLJ: P.light }); }
     if (vary || weath || natural) Object.assign(sh.uniforms, GROUND_U);
     if (bake) Object.assign(sh.uniforms, CACHE_U);
     // (a lawn's floor may carry its cliff lip, kit-lip.ts, and a floor's side its earth top, sides(): aSoil 1 on its
@@ -478,7 +478,9 @@ function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0
     if (stone >= 0) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (stLaid > 0.5) normal = normalize((viewMatrix * vec4(stNrm, 0.0)).xyz);');
   };
   // the key leaves out `tile` (a uniform), so floors of any size share a program; why: code/2026-12-20-floor-program-key
-  m.customProgramCacheKey = () => `tpm${macro}s${stone}v${vary ? 4 : 0}e${earthTop ? 1 : 0}n${natural ?? ''}b${bakedOnly ? 2 : bake ? 1 : 0}d-${GROUND_VER}`;
+  // (what changes the code only: a short material reads of its floor's nature just whether it has wet sand)
+  const stones = stone >= 0 ? stoneKey(stone, bakedOnly) : '-', nature = bakedOnly ? (natural === 'sand' ? 'sand' : natural ? 'bare' : '') : natural ?? '';
+  m.customProgramCacheKey = () => `tpm${bakedOnly ? 0 : macro}s${stones}v${vary ? 4 : 0}e${earthTop ? 1 : 0}n${nature}b${bakedOnly ? 2 : bake ? 1 : 0}d-${GROUND_VER}`;
   return decal ? decalable(m) : m;
 }
 /** An inlay's rim stone: the smooth stone, kept clear of the decal, so the rim reads as its own kerb round the picture. */

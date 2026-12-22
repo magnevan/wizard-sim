@@ -18,7 +18,7 @@ import { GROUND_U, setGrassPushers } from '../world/kit-ground';
 import { GroundCache } from '../world/ground-cache';
 import { WEATHER } from '../world/weather';
 import { setWaterColours } from '../world/kit-water';
-import { applyMood, hazeAt, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../world/mood';
+import { applyMood, hazeAt, sweepHaze, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../world/mood';
 import { bakeContact, bakeLamps, useContact, type Crown } from '../world/lamp-bake';
 import { syncInfirmary } from './infirmary';
 import { BatteryView } from './battery';
@@ -253,6 +253,7 @@ export class View3D implements GameView {
       }
     }
     for (const l of this.carry) { if (m.carry > 0) this.scene.add(l); else this.scene.remove(l); l.intensity = 0; l.distance = m.carryRange; }
+    this.ground?.seeLights(this.scene);
   }
 
   /**
@@ -496,6 +497,8 @@ export class View3D implements GameView {
     const grounding = performance.now();
     prof.begin('ground bake'); prof.gpuBegin('ground bake'); this.bakeGround(); prof.gpuEnd(); prof.end();
     loadTiming.add('ground', performance.now() - grounding);
+    // (after everything this frame built, the battery and the wardrobe included, and before the warm-up in render())
+    if (this.spells.stage.holding && this.scene.fog) sweepHaze(this.scene, this.kit.root);
     // the loading screen is about to go: the wardrobe (bodies.ts) leaves before the first frame anyone sees
     if (!this.busy) this.bodies.showWardrobe(false);
     prof.begin('render'); this.render(); prof.end();
@@ -516,6 +519,7 @@ export class View3D implements GameView {
 
   /** Bake what the ground cache lacks round the view: the ground at rest, so no sheen, no tufts leaning, nobody parting the grass. */
   bakeGround(): void {
+    if (this.spells.stage.holding) return;   // (the first bake waits for the warm-up, which compiles the floors side by side)
     this.ground.enabled = optOn('groundbake');
     GROUND_U.grTuftWind.value = this.ground.enabled ? 0 : 1;
     const t = this.camera.target;

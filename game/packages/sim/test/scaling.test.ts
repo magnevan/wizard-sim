@@ -42,6 +42,25 @@ describe('rune scaling', () => {
     expect(dealt(['arcane', 'arcane'], BTN.force, 120) / dealt(['arcane'], BTN.force, 120)).toBeCloseTo(1.7 * (1 - 0.04 / 2), 1);
   });
 
+  it('an Ice ring hits, and chills, by its runes once: +70 % damage a rune, chill in step with the runes', () => {
+    const ring = (n: number) => {
+      const { w, go, queue } = scene(1.6, true);
+      w.bodies.hp[4] = w.bodies.maxHp[4] = 4000; // a pool five Ice don't fill, and one Ice's chill outlasts a tick's decay
+      queue(Array.from({ length: n }, () => ['water', 'cold'] as Element[]).flat());
+      go({ buttons: BTN.weapon, aimX: 0 }, 2);
+      let chill = 0;
+      for (let t = 0; t < 40; t++) { go({ aimX: 0 }); chill = Math.max(chill, w.bodies.chill[4]); }
+      return { dmg: 4000 - w.bodies.hp[4], chill };
+    };
+    const one = ring(1);
+    expect(one.dmg).toBeGreaterThan(0);
+    for (const n of [2, 3, 5]) {
+      const deep = ring(n);
+      expect(deep.dmg / one.dmg).toBeCloseTo(1 + COMBAT.formScaling * (n - 1), 1);
+      expect(deep.chill / one.chill).toBeCloseTo(n, 0);
+    }
+  });
+
   it("a Life beam heals as fast as it has Life runes", () => {
     const healed = (q: Element[]) => {
       const { w, go, queue } = scene(3);

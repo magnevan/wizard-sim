@@ -1,0 +1,30 @@
+# A pull request shows what it changes: fails until its description has a picture or a line "No pictures: <why>".
+# The rule and its messages are in tools/pr-pictures/rule.mjs; add pictures with tools/pr-pictures/add.mjs.
+# Runs again when the description is edited.
+name: Pictures
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+# add.mjs pushes and then edits the description: the second run waits, so no cancelled run is left beside it
+concurrency:
+  group: pictures-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  pictures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/pr-pictures
+      - run: node --test tools/pr-pictures/pr-pictures.test.mjs
+      - run: node tools/pr-pictures/check.mjs ${{ github.event.pull_request.number }}
+        env:
+          GH_TOKEN: ${{ github.token }}

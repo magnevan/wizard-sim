@@ -31,6 +31,19 @@ class ScatterCrowns(unittest.TestCase):
         for t in trees:
             self.assertGreater(kc.hidden_band(t, 2).bounds[1] * 2, road)
 
+    def test_a_hidden_tree_never_becomes_another_tree(self):
+        sc = dict(schema=1, name='t', G=2, corners=['R' * 30] * 4 + ['M' * 30] * 26,
+                  terraces=[dict(id='t-r', glyph='R', name='road', h=0, mat='road', edge='open'),
+                            dict(id='t-m', glyph='M', name='grove', h=0, mat='meadow', edge='open')],
+                  objects=[dict(kind='scatter', id='s', terrace='t-m', seed=3, spacing=3.5, margin=0.5,
+                                pieces=['setpiece.tree-birch', 'setpiece.tree-oak'])])
+        plain = dict(sc, terraces=[dict(sc['terraces'][0], mat='meadow'), sc['terraces'][1]])
+        at = lambda s: {(round(i['x'], 2), round(i['y'], 2)): i['p'] for i in kc.compile_scene(s)['instances'] if i.get('src') == 's'}
+        with_road, without = at(sc), at(plain)
+        self.assertLess(len(with_road), len(without))
+        for spot, piece in with_road.items():
+            self.assertEqual(piece, without.get(spot))
+
 
 if __name__ == '__main__':
     unittest.main()

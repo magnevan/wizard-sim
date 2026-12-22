@@ -1723,7 +1723,7 @@ def compile_scene(sc):
                     # (the tree's draws are spent all the same, so the rest of the scatter stands as it did)
                     hid = hidden_band(it_, G)
                     if hid is not None and any(rh <= it_['h'] + 0.35 and hid.intersects(u_) for rh, u_ in roads):
-                        low = [p for p in pieces if not tree_reach(p)]
+                        low = [p for p in pieces if not p.startswith('setpiece.tree-')]   # (an oak grows no crown here but is no shrub)
                         if not low: xx += step; continue
                         own = random.Random(f"{s_['id']}:{px:.3f}:{py:.3f}")
                         pc_ = own.choice(low)

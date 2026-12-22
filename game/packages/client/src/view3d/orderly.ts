@@ -5,7 +5,7 @@
  * She is no body, so she is posed here (as townsfolk.ts poses the scenery people). All of it is read from w.drum.
  */
 import * as THREE from 'three';
-import { MAX_SEATS, ORDERLY, T, drumAt, orderlyAt, orderlyLight, practiceDrum, type World } from '@wizard-sim/sim';
+import { MAX_SEATS, ORDERLY, T, drumAt, nearestSeat, orderlyAt, orderlyLight, practiceDrum, speakingFor, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { instance, litLook, model, pose, type Inst } from '../art/model-pose';
 import { BODY_SCALE } from './bodies';
@@ -13,12 +13,16 @@ import { BODY_SCALE } from './bodies';
 const LIGHT = 0x5fe08a, DARK = 0x14201a;
 /** Heights (u) the line runs between. */
 const FROM_Y = 2, TO_Y = 1.2;
+/** How fast she turns (per s). */
+const TURN = 8;
 
 export class OrderlyView {
   private group = new THREE.Group();
   private parent: THREE.Object3D;
   private holder = tag(new THREE.Group(), 'bodies');
   private inst: Inst | null = null;
+  private face = NaN;
+  private last = 0;
   private disc: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
   private edge: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   private glow = new THREE.PointLight(LIGHT, 0, 9, 1.5);
@@ -62,7 +66,9 @@ export class OrderlyView {
     this.glow.intensity = 3 * light;
 
     const b = w.bodies;
-    let face = Math.atan2(cy - oy, cx - ox);
+    // she watches the drum, and looks to the nearest wizard while she speaks
+    const to = speakingFor(w, 'orderly') >= 0 ? nearestSeat(w, ox, oy) : -1;
+    let face = to >= 0 ? Math.atan2(b.y[to] - oy, b.x[to] - ox) : Math.atan2(cy - oy, cx - ox);
     this.lines.forEach(({ beam, ring }, i) => {
       const u = lit ? d.raiseT[i] / T(ORDERLY.pulse) : 0;
       beam.visible = ring.visible = u > 0;
@@ -77,7 +83,10 @@ export class OrderlyView {
       beam.quaternion.setFromUnitVectors(X, to.normalize());
       beam.material.opacity = ring.material.opacity = Math.min(1, u * 2);
     });
-    this.pose(t, face);
+    const by = 1 - Math.exp(-TURN * Math.min(0.1, Math.max(0, t - this.last)));
+    this.last = t;
+    this.face = Number.isNaN(this.face) ? face : this.face + Math.atan2(Math.sin(face - this.face), Math.cos(face - this.face)) * by;
+    this.pose(t, this.face);
   }
 
   private pose(t: number, face: number): void {

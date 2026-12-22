@@ -338,6 +338,8 @@ export const EV = {
    * jams, far to the west (battery-glass.ts).
    */
   wellCough: 42, glassPane: 43, glassJam: 44,
+  /** A note as the horn calls the sergeant to the battery, amount blasts (battery-waves.ts). */
+  horn: 45,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */
@@ -552,6 +554,9 @@ export interface Battery extends Rally {
   lieT: Int32Array;
   /** Each body: a raider by the west gate as the glass comes back, and what it is doing (battery-glass.ts); 0: none. */
   raid: Uint8Array;
+  /** Each body: who of the south gate's people it is (battery-guard.ts POST); 0: nobody. And what the sergeant is doing there (GS). */
+  post: Uint8Array;
+  guard: Int32Array;
 }
 
 /** Has the battery's well run dry (beat 6)? From then on the defences are dead and your runes are your own. */
@@ -679,9 +684,9 @@ export function unlock(w: World, id: number, max: number): void {
   if (w.party && id >= 1 && id <= KEYED_EL) w.party.pools[id - 1] = Math.max(w.party.pools[id - 1], max);
 }
 
-/** The opening's captions (talk.ts): the line on screen, those waiting, and when each was last asked for. */
 /** People who lead the way (guide.ts): per leader ints and places along their route, and per seat ticks without input. */
 export interface Guide { state: Int32Array; pos: Float64Array; idle: Int32Array }
+/** The opening's spoken lines (talk.ts): per place the one being said and those waiting, and when each was last asked for. */
 export interface Talk { state: Int32Array; queue: Int32Array; by: Int32Array; told: Int32Array }
 
 /** The teaching court's bench (teaching.ts): its phase, what each seat has done there, and where it began. */

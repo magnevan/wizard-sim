@@ -19,7 +19,7 @@
  *           WELL.fail, and the defences' pools refill slower and slower.
  *   DRY     the well has run dry (beat 6): everyone is stepped off their defence, the defences and the gate's fire go
  *           out, and WELL.surge later the infusion gives every wizard a Fire pool of its own (world.ts infused).
- *   HANDS   the enemies left come through the gate for you, then a group or two more (beat 7): your own fire now.
+ *   HANDS   the enemies left come through the gate for you, and as many more as make it a fight (beat 7): your own fire now.
  *   AFTER   the last of them is down. X at the well stabilizes it (repairPress).
  *   REPAIR  the repair under way and done: wellT[2] counts its ticks (the well rising and
  *           lighting again, the defences with it: art/power-down.ts). WELL.relit after the press the flow is
@@ -32,12 +32,13 @@
  * The step and its timer live in the encounter's state (enc.state: [0] on, [1] step, [2] ticks to the next group,
  * [3] which group of FREE or HANDS); the lanes' portal slots are the encounter's, one per defence (MAX_PORTALS is 4).
  */
-import { ARCH } from './archetypes';
+import { ARCH, ARCHETYPES } from './archetypes';
 import { PERKS, T, WELL } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
 import { len } from './geom';
 import { BATTERY, siteOf, stepAway } from './battery';
 import { glassBack, sendRaiders, tickGlass, tickRaiders } from './battery-glass';
+import { guardAgain, guardThere, tickGuard } from './battery-guard';
 import { BTN, type PlayerInput } from './input';
 import { EV, KIND, MAX_PORTALS, MAX_SEATS, TERRAIN, alive, concMax, runeMax, unlock, type World } from './world';
 import { spawnEnemy } from './spawn';
@@ -60,10 +61,10 @@ const FREE: readonly (readonly (readonly [number, number])[])[] = [
   [[ARCH.brute, 1], [ARCH.swarmer, 3]],
   [[ARCH.caster, 2], [ARCH.swarmer, 3]],
 ];
-/** Through the gate once the well is dry, per wizard, in turn: small, since you have one rune (beat 7). */
+/** Through the gate once the well is dry, each lane in this order (beat 7); how many: handsShare. */
 const HANDS: readonly (readonly (readonly [number, number])[])[] = [
-  [[ARCH.swarmer, 3]],
-  [[ARCH.swarmer, 3], [ARCH.caster, 1]],
+  [[ARCH.swarmer, 2], [ARCH.caster, 1], [ARCH.swarmer, 5]],
+  [[ARCH.swarmer, 5]],
 ];
 
 export const BWAVES = {
@@ -76,6 +77,15 @@ export const BWAVES = {
   /** After the lesson the next group comes once this many of the last are left standing, after `freePause`: no lulls. */
   overlap: 1, freePause: 0.5,
   spawnEvery: 0.5,
+  /**
+   * On foot, with one rune: the enemies one wizard faces first, those still about as the well ran dry included, how many
+   * more each friend brings, and the fewest that come out of the trees for each wizard, and one more, however many are about. As many
+   * come once more, when `last` of the first are left.
+   */
+  hands: 7, friend: 5, fresh: 2,
+  last: 2,
+  /** u from the well the archers keep to on foot, so that the last of them can't back away across the whole map. */
+  footStand: 15,
   /** s of empty field after the brute's own pause; the well's coughs in it, each [at s, for s, how far its flow drops]. */
   breath: 8.5, coughs: [[1.2, 0.8, 0.55], [4, 1, 0.75], [6.8, 1.5, 0.95]],
   /** Archers here keep this far off their defence's muzzle: past the flamethrower, inside Place's 18. */
@@ -160,9 +170,22 @@ function spawnFromGap(w: World, k: number, arch: number, j: number, lap: number)
   spawnAt(w, w.enc.state[1] === BSTEP.hands ? -1 : k, arch, e.px[k] + ((j % 3) - 1) * BWAVES.spread, e.py[k] - (j % 2) * 0.8, lap);
 }
 
+/** What wizard k's lane sends on foot (of at most `most`): its share of what the enemies already about leave to come. */
+function handsShare(w: World, k: number, most: number): number {
+  const seats = [...w.seats.active], n = seats.filter(Boolean).length, before = seats.slice(0, k).filter(Boolean).length;
+  const come = Math.max(1 + n * BWAVES.fresh, w.enc.state[3] > 0 ? 0 : BWAVES.hands + BWAVES.friend * (n - 1) - aboutNow(w));
+  return Math.min(most, Math.floor(come / n) + (before < come % n ? 1 : 0));
+}
+/** The fight's enemies standing. */
+function aboutNow(w: World): number {
+  let n = 0;
+  for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (inFight(w, i)) n++;
+  return n;
+}
+
 /**
  * Open a group from the treeline gap nearest each defence that has someone: down every driven lane, or, once the well
- * is dry, one group for each wizard (from the gap nearest the defence of the same number).
+ * is dry, a share for each wizard (from the gap nearest the defence of the same number).
  */
 function openGroup(w: World, groups: readonly (readonly [number, number])[]): void {
   const e = w.enc, d = w.battery!, towers = towersOf(w), gaps = siteOf(w.def).gaps, dry = w.enc.state[1] >= BSTEP.dry;
@@ -173,7 +196,7 @@ function openGroup(w: World, groups: readonly (readonly [number, number])[]): vo
     let best = 0;
     for (let g = 1; g < gaps.length; g++) if (Math.abs(gaps[g][0] - towers[k][0]) < Math.abs(gaps[best][0] - towers[k][0])) best = g;
     e.px[k] = gaps[best][0]; e.py[k] = gaps[best][1];
-    e.left[k] = e.total[k] = n; e.next[k] = k * 6;
+    e.left[k] = e.total[k] = dry ? handsShare(w, k, n) : n; e.next[k] = k * 6;
   }
 }
 
@@ -214,6 +237,7 @@ function runDry(w: World): void {
   for (let i = 0; i < MAX_SEATS; i++) if (d.drive[i] >= 0) stepAway(w, i);
   const well = siteOf(w.def).well;
   if (well) w.events.push({ tick, kind: 'burst', who: -1, x: well[0], y: well[1], amount: 1, look: EL.fire, ev: EV.wellDry, text: 'dry' });
+  if (well && siteOf(w.def).lotus) w.events.push({ tick, kind: 'note', who: -1, x: well[0], y: well[1], amount: 2, ev: EV.horn });
 }
 
 /** WELL.gutter after the well runs dry, the gate's fire is out (the view lowers it till then: view-structures.ts curtain). */
@@ -228,7 +252,7 @@ function gutterGate(w: World): void {
 
 /** The infusion: a Fire pool of your own lights, full (world.ts infused), and the enemies left stop battering walls and come for you. */
 function infuse(w: World): void {
-  const d = w.battery!, s = w.seats, b = w.bodies, st = w.enc.state;
+  const d = w.battery!, s = w.seats, b = w.bodies;
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!s.active[i]) continue;
     s.runes[i * N_EL + EL.fire - 1] = WELL.own;
@@ -236,7 +260,7 @@ function infuse(w: World): void {
   }
   d.lane.fill(-1);
   unlock(w, EL.fire, WELL.own); // the party keeps it: Fire is yours from here on, in every area after this one
-  goStep(w, LESSON, BSTEP.hands, false); st[2] = T(WELL.through); st[3] = -1; // the first HANDS group opens once the pause is out (the runner)
+  goStep(w, LESSON, BSTEP.hands); // its group sets out as the ones already about turn on you
 }
 
 /** Can seat i stabilize the well now: the fight over, standing within WELL.repairReach of its middle? */
@@ -326,7 +350,7 @@ function restart(w: World): void {
   if (st[1] <= BSTEP.ring) arrivals(w);
   else if (st[1] <= BSTEP.brute) { st[1]--; st[2] = 1; } // (no pause: the group comes as the defence is taken)
   else if (st[1] === BSTEP.free) { st[3] = Math.max(-1, st[3] - 1); st[2] = 1; }
-  else if (st[1] === BSTEP.hands) { st[2] = T(WELL.through); st[3] = -1; }
+  else if (st[1] === BSTEP.hands) { st[2] = T(WELL.through); st[3] = -1; guardAgain(w); } // the whole fight anew, after a beat
 }
 
 /** Rally, and the restart once everyone has lain down for BWAVES.restartAfter. */
@@ -364,7 +388,7 @@ export const LESSON: Script = {
     { id: 'breath', enter: raiseDowned, wait: () => BWAVES.breath, tick: cough },
     { id: 'free', enter: (w) => { raiseDowned(w); w.battery!.flow[0] = 1; }, groups: FREE, cycle: 'loop', hold: nobodyAtADefence, overlap: BWAVES.overlap, pause: BWAVES.freePause },
     { id: 'dry', end: true },
-    { id: 'hands', enter: (w) => { raiseDowned(w); sendRaiders(w); }, groups: HANDS, cycle: 'list', overlap: BWAVES.overlap, pause: BWAVES.freePause },
+    { id: 'hands', enter: (w) => { raiseDowned(w); sendRaiders(w); }, groups: HANDS, cycle: 'list', overlap: BWAVES.last, pause: BWAVES.freePause },
     { id: 'after', enter: raiseDowned, end: true },
     { id: 'repair', end: true },
   ],
@@ -388,7 +412,7 @@ export const BATTERY_CHECKPOINTS: readonly Checkpoint[] = [
       w.battery!.flow[0] = 0; w.battery!.wellT[1] = T(WELL.gutter) - 1; // the gate's fire goes out on the next tick
       for (let i = 0; i < MAX_SEATS; i++) w.seats.runes[i * N_EL + EL.fire - 1] = WELL.own;
       unlock(w, EL.fire, WELL.own); // past the infusion
-      sendRaiders(w, true);
+      sendRaiders(w, true); guardThere(w);
     },
   },
 ];
@@ -403,6 +427,16 @@ export function tickBatteryWaves(w: World): void {
   tickDowned(w);
   if (w.enc.state[1] >= BSTEP.hands) tickRaiders(w);
   runScript(w, LESSON);
+  tickGuard(w, w.enc.state[1] === BSTEP.hands, w.enc.state[1] > BSTEP.hands);
+}
+
+/** On foot an archer keeps its distance as anywhere, but stays round the well; undefined while that needs no help. */
+export function footStandoff(w: World, i: number, t: number): [number, number] | undefined {
+  const well = siteOf(w.def).well, b = w.bodies;
+  if (!well || w.enc.state[1] !== BSTEP.hands || !inFight(w, i)) return undefined;
+  const ax = b.x[i] - b.x[t], ay = b.y[i] - b.y[t], al = len(ax, ay) || 1, off = ARCHETYPES[b.arch[i]].bolt!.keepAway;
+  const x = b.x[t] + (ax / al) * off - well[0], y = b.y[t] + (ay / al) * off - well[1], d = len(x, y);
+  return d > BWAVES.footStand ? [well[0] + (x / d) * BWAVES.footStand, well[1] + (y / d) * BWAVES.footStand] : undefined;
 }
 
 /** Where a battery archer stands: off its target, on the line it came in on, past the flamethrower's reach. */

@@ -1,6 +1,5 @@
 import { expect, it } from 'vitest';
-import { breakLoose, createWorld, endDrum, loadRoom } from '@wizard-sim/sim';
-import { folkBeat } from '../src/view3d/townsfolk';
+import { breakLoose, createWorld, endDrum, folkBeat, loadRoom } from '@wizard-sim/sim';
 
 it("the yard's soldiers go by the drum: at work, scared while it is loose, resting after", async () => {
   await loadRoom('drum');

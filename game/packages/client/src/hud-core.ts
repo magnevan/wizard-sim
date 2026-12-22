@@ -76,6 +76,8 @@ export class HudCore {
    * The canvases, back to front: `top` the wave strip at the top of the view or a lesson's prompt over the health panel, `bar` the rune bar and
    * its chips at the bottom, `perks` Survive's power-ups (top left), `over` its run-over card (centre).
    */
+  /** Where the prompt now showing is (HUD px), or null for none. */
+  plate: { x: number; y: number; w: number; h: number } | null = null;
   readonly layers = { top: layer(this.tc.c), bar: layer(this.c.c), perks: layer(this.pk.c, false), over: layer(this.ov.c, false) };
   /** Seconds (sim time) when each element last ran dry or was spent, for seat 0. */
   readonly dryAt = new Float64Array(N_EL + 1).fill(-9);
@@ -205,7 +207,7 @@ export class HudCore {
   private drawPrompt(p: { keys: Token[]; head?: string } | undefined, t: number): void {
     const c = this.tc.x;
     c.clearRect(0, 0, TW, TH); c._fs = null;
-    this.layers.top.visible = !!p;
+    this.layers.top.visible = !!p; this.plate = null;
     if (!p) return;
     // the keys, as pictures, pressing themselves in order (key-caps.ts); the step's one line over them, if any
     const head = p.head ? X.fontText(p.head.toUpperCase()) : '', kw = rowWidth(p.keys), top = head ? 8 : 0, hh = top + (p.keys.length ? 22 : 3);
@@ -216,10 +218,12 @@ export class HudCore {
     this.layers.top.dirty = true;
     const at = promptAt(this.paintRect(), wd + 2, hh);
     place(this.layers.top, at.x - (x - 1), at.y);
+    this.plate = { x: at.x, y: at.y, w: wd + 2, h: hh };
   }
 
   /** The wave director's state: the lull's countdown and the incoming mix, the wave's foes left. */
   private drawWave(w: World, t: number, viewW: number): void {
+    this.plate = null;
     const c = this.tc.x, st = w.enc.state, e = w.enc;
     c.clearRect(0, 0, TW, TH); c._fs = null;
     const room = roomView(w);

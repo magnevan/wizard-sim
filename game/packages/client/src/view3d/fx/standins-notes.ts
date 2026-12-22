@@ -109,7 +109,7 @@ export class StandinNotes {
           cold: e.who < MAX_SEATS && (isColdNova(sp) || isColdFog(sp)),   // cold.ts
           fire: e.who < MAX_SEATS && (isFireNova(sp) || isFirePatch(sp)),   // fire-wave.ts
           arcane: (e.who < MAX_SEATS && isArcaneNova(sp)) || (e.look === EL.arcane && isZoneBlast(w, e)),   // fire-wave.ts (Arcane's colours)
-          earth: (e.who < MAX_SEATS && isEarthQuake(sp)) || (e.look === EL.earth && isZoneBlast(w, e)),   // earth-ground.ts (the Earthquake)
+          earth: e.who < MAX_SEATS && (isEarthQuake(sp) || (e.look === EL.earth && isZoneBlast(w, e))),   // earth-ground.ts (the Earthquake); a brute's or the sergeant's slam is the ring here
           water: e.who < MAX_SEATS && (isWaterNova(sp) || isWaterRain(sp)),   // water.ts (the Splash ring, Rain)
           // Steam's ring (steam.ts), and its cloud's landing (the cloud is zone-fog.ts's)
           steam: e.who < MAX_SEATS && (isSteamNova(sp) || (!!sp && sp.scald && !sp.heal && sp.shape === 'patch')),

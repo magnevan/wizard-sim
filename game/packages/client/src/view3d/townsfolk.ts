@@ -1,11 +1,12 @@
 /**
  * The scene's people: scenery characters (the infirmary's wounded, nurses, guard and groundskeeper, the guards' yard's soldiers), drawn by the client
- * only. The sim doesn't know them: they block nothing, take no hits, and go by the clock. Each stands, sits or lies by a named piece of the room's kit scene (its `src`), in that
+ * only. The sim knows no more of them than where those who speak stand (speakers.ts): they block nothing, take no hits, and go by the clock. Each stands, sits or lies by a named piece of the room's kit scene (its `src`), in that
  * piece's frame, and loops one clip of its live model (tools/sprites-3d/export.sh) from its own start, so a ward doesn't
  * breathe in step.
  *
  * The guards' yard's soldiers do something else once the drum breaks loose, and rest when it is over (folkBeat): read
- * from w.drum each frame, never kept, so a late joiner sees them right and a rollback puts them back.
+ * from w.drum each frame, never kept, so a late joiner sees them right and a rollback puts them back. Whoever is speaking
+ * turns to the nearest wizard.
  *
  * ?folk=0 leaves them out.
  */
@@ -14,7 +15,8 @@ import { instance, litLook, model, pose, type Inst } from '../art/model-pose';
 import { yOf, type KitData } from '../world/kit-render';
 import { BODY_SCALE } from './bodies';
 import { optOn } from '../dev-options';
-import { DRUM_PHASE, DS, type World } from '@wizard-sim/sim';
+import { sceneX, sceneZ } from './scene-map';
+import { standAt, type Beat, type RoomDef, type SpeakerKey } from '@wizard-sim/sim';
 
 /**
  * One person: by piece `at` (its src in the compiled scene), `along` u toward the piece's front and `side` u to its
@@ -22,10 +24,12 @@ import { DRUM_PHASE, DS, type World } from '@wizard-sim/sim';
  * `move` is a clip of the model's; `hold` stops it at that time (a still pose), `from` starts its loop that far in, `rest`
  * waits that long (s) on its last pose before it goes again. `props` are the held things shown (all of them if not given).
  * `moveFree` is the clip once the infirmary's well is free.
+ * `who` is their name among the speakers: they stand where the sim says, and `at` gives only the way they face and the
+ * height; `says` is their clip while they speak.
  * `tent` is the healing tent they lie in: they sit up once it has its light.
  * `loose` and `over` are what changes while the yard's drum is loose and after it: they step or walk there.
  */
-interface Person { slug: string; at: string; move: string; moveFree?: string; tent?: 'n1'; along?: number; side?: number; up?: number; turn?: number; hold?: number; from?: number; rest?: number; props?: string[]; loose?: Change; over?: Change }
+interface Person { slug: string; at: string; move: string; who?: SpeakerKey; says?: string; moveFree?: string; tent?: 'n1'; along?: number; side?: number; up?: number; turn?: number; hold?: number; from?: number; rest?: number; props?: string[]; loose?: Change; over?: Change }
 type Change = Partial<Pick<Person, 'at' | 'move' | 'along' | 'side' | 'up' | 'turn' | 'hold' | 'rest' | 'props'>>;
 
 /** u from the ground to a cot's canvas, where a lying body's back is. */
@@ -57,13 +61,13 @@ const FOLK: Record<string, Person[]> = {
     lying('wounded2', 'cot-e2-3', 'sleep', 1.5),
     // nurses: one kneels at a cot's side, one fetches by the triage stool, one stands looking over the east ward
     { slug: 'nurse', at: 'cot-w1-2', move: 'kneel', side: 1.9, turn: -Math.PI / 2, hold: 0.25 },
-    { slug: 'nurse', at: 'triage-stool-n1', move: 'fetch', side: 1.4, from: 2 },
+    { slug: 'nurse', at: 'triage-stool-n1', move: 'fetch', from: 2, who: 'nurse', says: 'idle' },
     { slug: 'nurse', at: 'cot-e1-2', move: 'look', along: 3, turn: Math.PI, from: 4 },
     // the groundskeeper weeding the near field
     { slug: 'groundskeeper', at: 'field-5', move: 'weed', along: 4.2, turn: Math.PI },
     // the guard at the road out, on the paving's edge by the last lamp, facing back along the road: he stands until the
     // well is free, then waves you on (infirmary-text.ts has what he says)
-    { slug: 'guard', at: 'road-lamp-4', move: 'idle', moveFree: 'wave', along: 1.6, turn: Math.PI / 2, from: 1 },
+    { slug: 'guard', at: 'road-lamp-4', who: 'roadGuard', move: 'idle', moveFree: 'wave', turn: Math.PI / 2, from: 1 },
   ],
 };
 // the one world has the infirmary's scene set into it, its pieces named `infirmary.<src>` (tools/kit/compose.py)
@@ -72,25 +76,18 @@ FOLK.opening = FOLK.infirmary.map((p) => ({ ...p, at: `infirmary.${p.at}` }));
 // sword cut by the weapon rack (as near the wall as his swing clears it), the old one teaching him, the one with his arm
 // in a sling watching from the bench. At the edge of her walk (BOUT.keepR) the sergeant can brush past them
 FOLK.opening.push(
-  { slug: 'sling-soldier', at: 'guards-bench-3', move: 'sit', along: 0.36, up: 0.1,
-    loose: { move: 'tense', along: 1.5, up: 0 }, over: { move: 'tense', along: 1.3, side: 2.4, up: 0, turn: -0.7 } },
+  { slug: 'sling-soldier', at: 'guards-bench-3', who: 'slingSoldier', move: 'sit', up: 0.1,
+    loose: { move: 'tense', up: 0 }, over: { move: 'tense', up: 0, turn: -0.7 } },
   { slug: 'young-soldier', at: 'guards-rack-1', move: 'practise', along: 2, side: -3.6, turn: 0.9, rest: 1.3,
     loose: { move: 'scared', along: 0.9, side: -4.2, turn: 0.3, rest: 0 },
     over: { at: 'guards-bench-3', move: 'rest', along: 0.4, side: 0.55, up: 0.1, turn: 0, rest: 0, props: [] } },
-  { slug: 'old-soldier', at: 'guards-rack-1', move: 'teach', along: 2.5, side: -6.5, turn: 1.7, from: 1,
+  { slug: 'old-soldier', at: 'guards-rack-1', who: 'oldSoldier', move: 'teach', turn: 1.7, from: 1,
     loose: { move: 'hurt', turn: 0.5 },
-    over: { at: 'guards-bench-3', move: 'rest', along: 0.36, side: -0.55, up: 0.1, turn: 0 } },
+    over: { at: 'guards-bench-3', move: 'rest', up: 0.1, turn: 0 } },
 );
 
 /** How far from what the camera looks at people are drawn, in heights of the view (Camera3D.viewH): past the screen's corners, and their shadows. */
 const REACH = 2;
-
-/** What the guards' yard's soldiers go by. */
-export type Beat = 'calm' | 'loose' | 'over';
-export function folkBeat(w: World): Beat {
-  const ph = w.drum?.state[DS.phase] ?? DRUM_PHASE.calm;
-  return ph === DRUM_PHASE.calm ? 'calm' : ph === DRUM_PHASE.done ? 'over' : 'loose';
-}
 
 /** How fast a soldier walks to where the next beat has them (u/s): a brisk walk for their clip. */
 const WALK = 1.9;
@@ -122,32 +119,34 @@ export class Townsfolk {
   }
 
   /** Place the people of the scene built now (once per built scene). `ground` is the floor's height at a scene point. */
-  sync(room: string, data: KitData | undefined, ground: (x: number, z: number) => number): void {
+  sync(def: RoomDef, room: string, data: KitData | undefined, ground: (x: number, z: number) => number): void {
     if (!data || data === this.built) return;
     this.clear();
     this.built = data;
     if (!optOn('folk')) return;
     const bySrc = new Map(data.instances.filter((i) => i.src).map((i) => [i.src!, i]));
-    const spot = (p: Person): Spot | null => {
+    const spot = (p: Person, beat: Beat): Spot | null => {
       const it = bySrc.get(p.at);
       if (!it) { console.warn('townsfolk: no piece', p.at, 'in', room); return null; }
       const fx = Math.cos(it.rot), fz = Math.sin(it.rot);   // the piece's front, in scene x and z
-      const x = it.x + fx * (p.along ?? 0) - fz * (p.side ?? 0), z = it.y + fz * (p.along ?? 0) + fx * (p.side ?? 0);
+      const stand = p.who && standAt(def, p.who, beat);
+      const x = stand ? sceneX(stand[0]) : it.x + fx * (p.along ?? 0) - fz * (p.side ?? 0), z = stand ? sceneZ(stand[1]) : it.y + fz * (p.along ?? 0) + fx * (p.side ?? 0);
       const g = ground(x, z);
       return { p, x, y: (Number.isNaN(g) ? yOf(it.h) : g) + (p.up ?? 0), z, face: it.rot + (p.turn ?? 0) };
     };
     for (const p of FOLK[room] ?? []) {
-      const calm = spot(p);
-      if (calm) this.waiting.push({ calm, loose: (p.loose && spot({ ...p, ...p.loose })) || calm, over: (p.over && spot({ ...p, ...p.over })) || calm });
+      const calm = spot(p, 'calm');
+      if (calm) this.waiting.push({ calm, loose: (p.loose && spot({ ...p, ...p.loose }, 'loose')) || calm, over: (p.over && spot({ ...p, ...p.over }, 'over')) || calm });
     }
   }
 
   /**
    * Pose everyone near the view for this moment (s, the page's clock); people whose model hasn't loaded yet join when it
    * has. Those out of reach leave the scene, so a place across the map costs nothing, and
-   * are where they belong when they come back into it. `at` is what the camera looks at, `gone` the models of those who are elsewhere now.
+   * are where they belong when they come back into it. `at` is what the camera looks at, `gone` the models of those who are elsewhere now,
+   * `listener` whom a speaker is speaking to (undefined: they aren't).
    */
-  update(now: number, at: { x: number; z: number }, viewH: number, beat: Beat, wellFreed: boolean, watch?: { x: number; z: number }, gone: readonly string[] = [], tentLit = false): void {
+  update(now: number, at: { x: number; z: number }, viewH: number, beat: Beat, wellFreed: boolean, watch?: { x: number; z: number }, gone: readonly string[] = [], tentLit = false, listener?: (who: SpeakerKey) => { x: number; z: number } | undefined): void {
     const dt = Math.min(0.1, Math.max(0, now - this.last));
     this.last = now;
     const reach2 = (REACH * viewH) ** 2, near = (x: number, z: number) => (x - at.x) ** 2 + (z - at.z) ** 2 < reach2;
@@ -161,7 +160,7 @@ export class Townsfolk {
       const holder = new THREE.Group();
       holder.scale.setScalar(BODY_SCALE);
       holder.add(inst.root);
-      this.shown.push({ spots, inst, holder, key: spots.loose !== spots.calm ? `folk ${p.slug}` : p.tent ? `folk ${p.at}` : undefined, face: 0, to: spots[beat], gone: 0, step: false, back: false, seat: 0 });
+      this.shown.push({ spots, inst, holder, key: spots.loose !== spots.calm ? `folk ${p.slug}` : p.tent || p.who ? `folk ${p.at}` : undefined, face: 0, to: spots[beat], gone: 0, step: false, back: false, seat: 0 });
       this.waiting.splice(k, 1);
     }
     for (const s of this.shown) {
@@ -179,8 +178,8 @@ export class Townsfolk {
         const sx = dx + fx * s.seat, sz = dz + fz * s.seat, d = Math.hypot(sx, sz);
         if (d > 0.02) { dx = sx; dz = sz; left = d; } else { s.seat = 0; s.step = s.back = true; }
       }
-      const up = tentLit && !!p.tent;
-      let move = up ? 'standup' : (wellFreed && p.moveFree) || p.move, t: number, face = to.face;
+      const up = tentLit && !!p.tent, hears = p.who && listener?.(p.who);
+      let move = up ? 'standup' : (hears && p.says) || (wellFreed && p.moveFree) || p.move, t: number, face = to.face;
       if (left > 0.02) {   // on the way there, with what they held
         const go = Math.min(left, WALK * dt), c = m.meta.clips.walk;
         at.x += (dx / left) * go; at.z += (dz / left) * go;
@@ -195,7 +194,8 @@ export class Townsfolk {
         t = up ? SAT_UP : p.hold ?? Math.min((now + (p.from ?? 0)) % (dur + (p.rest ?? 0)), dur - 1e-3);
       }
       // the soldiers (they have other beats) turn to look at `watch` once they are standing or sat
-      if (watch && s.key && !p.tent && left <= 0.02) face = Math.atan2(watch.z - at.z, watch.x - at.x);
+      if (watch && s.spots.loose !== s.spots.calm && left <= 0.02) face = Math.atan2(watch.z - at.z, watch.x - at.x);
+      if (hears && left <= 0.02) face = Math.atan2(hears.z - at.z, hears.x - at.x);
       s.face += Math.atan2(Math.sin(face - s.face), Math.cos(face - s.face)) * (1 - Math.exp(-dt * 10));
       s.holder.updateMatrixWorld(true);
       pose(s.inst, m, { move, t, face: s.face, flash: false, props: s.props, hl: p.tent ? 0.6 : s.key ? BLEND : undefined, now }, s.key);

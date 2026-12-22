@@ -47,7 +47,7 @@ export const LEAD = {
   news: 9,
   /** u along the route the hindmost is when he talks about the machines: off the paving, with the long lawn still to cross. */
   chat: 58,
-  /** u from the sergeant that a wizard has her well in view. */
+  /** u from the sergeant that the hindmost wizard has her well in view. */
   sees: 22,
   /** u from the route's end that counts as there, and u from a wizard at which they have then arrived. */
   near: 1.2, met: 10,
@@ -188,13 +188,10 @@ function say1(w: World, n: number, bit: number, key: LineKey, wait: number): voi
 }
 const SAID = { came: 1, straw: 2, mends: 4, there: 8, thorns: 16, goblin: 32 } as const;
 
-/** Has a wizard the sergeant in view, at the exercise she and the old soldier show whoever is coming? */
-function seesHer(w: World): boolean {
-  const her = lineShow(w) ? w.bout!.state[BS.her] : -1;
-  if (her < 0) return false;
-  const x = w.bodies.x[her], y = w.bodies.y[her];
-  for (let i = 0; i < MAX_SEATS; i++) if (here(w, i) && len(w.bodies.x[i] - x, w.bodies.y[i] - y) < LEAD.sees) return true;
-  return false;
+/** Has wizard `seat` the sergeant in view, at the exercise she and the old soldier show whoever is coming? */
+function seesHer(w: World, seat: number): boolean {
+  const her = lineShow(w) ? w.bout!.state[BS.her] : -1, b = w.bodies;
+  return her >= 0 && seat >= 0 && len(b.x[seat] - b.x[her], b.y[seat] - b.y[her]) < LEAD.sees;
 }
 
 /** Is leader n's start due, and where along the route they come into the world. */
@@ -245,8 +242,8 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
   // his news once he is up the walk, after the teacher has spoken
   // (after the teacher's word on the lamps, which is asked for as the beat dies; 'This way' waits for her to send you)
   if (n === LEAD_GUARD && w.teach?.state[TS.phase] === LESSON_PHASE.dead && (s < LEAD.news || phase !== LEAD_PHASE.coming)) say1(w, n, SAID.came, 'gotIn', 8);
-  // who she is, as she first comes into view and before he calls to her (nothing to explain once somebody has stopped the show)
-  if (n === LEAD_GUARD && phase !== LEAD_PHASE.coming && seesHer(w)) say1(w, n, SAID.goblin, 'theGoblin', 6);
+  // who she is, as the hindmost first sees her and before he calls to her (nothing to explain once somebody has stopped the show)
+  if (n === LEAD_GUARD && phase !== LEAD_PHASE.coming && seesHer(w, hind.seat)) say1(w, n, SAID.goblin, 'theGoblin', 6);
   let goal = s;
   if (phase === LEAD_PHASE.coming) goal = 0;
   else if (phase === LEAD_PHASE.lead) {

@@ -1,6 +1,6 @@
 // Someone to follow (guide.ts): they wait for the hindmost wizard, come back after dawdling, and roll back.
 import { describe, expect, it } from 'vitest';
-import { LEAD, LEAD_GUARD, LEAD_PHASE, DS, NO_INPUT, ORDERLY_LEAD, endDrum, T, createWorld, leadAlong, leadBody, leadPhase, leadRoutes, lineAt, routeAt, routePoint, spokenIn, step, type PlayerInput, type World } from '../src';
+import { LEAD, LEAD_GUARD, LEAD_PHASE, DS, NO_INPUT, ORDERLY_LEAD, endDrum, T, createWorld, leadAlong, leadBody, leadPhase, leadRoutes, lineAt, lineDone, routeAt, routePoint, spokenIn, step, type PlayerInput, type World } from '../src';
 import { TS, LESSON, LESSON_PHASE } from '../src/teaching';
 import { hashWorld, restore, snapshot } from '../src';
 
@@ -50,6 +50,16 @@ describe('the young guard', () => {
     for (const wait of [0, 3, 6, 9, 12]) {
       expect(follow(() => {}, wait).filter((key) => key !== 'goneBram'), `${wait} s`).toEqual(['thisWay', 'mends', 'practice', 'theGoblin', 'helpHere']);
     }
+  });
+  it('keeps who she is for the hindmost, not for a friend who stands by the yard already', () => {
+    const w = burst(2), r = leadRoutes(w.def)[LEAD_GUARD]!;
+    put(w, 0, FROM + 80); put(w, 1, r.s[r.s.length - 1] - 1);
+    run(w, T(25)); // (he runs up to seat 0 from the court)
+    expect(lineDone(w, 'theGoblin') || spokenIn(w, 'yard')?.key === 'theGoblin').toBe(false);
+    put(w, 0, r.s[r.s.length - 1] - 3);
+    let heard = false;
+    for (let k = 0; k < T(8) && !heard; k++) { run(w, 1); heard = spokenIn(w, 'yard')?.key === 'theGoblin'; }
+    expect(heard).toBe(true);
   });
   it('explains nothing once somebody has stepped in front of the line', () => {
     let done = false;

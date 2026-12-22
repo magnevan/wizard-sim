@@ -11,7 +11,7 @@ topic: 3D view
 - **Fade.** `View3D.leader` hands the fader (`view3d/fade.ts`) whoever leads as one more target, while they lead or come back for you and are within a view's height of the camera's target. It is the test the person speaking already had, now shared as `inView`; when they are the same person they count once.
 - **Path.** `lead-paths` in `opening.world.json` names a stretch of a lead route. `compose.py` `lead_paths` rounds its corners and lays a kit `wear` along it. It is taken from the route itself, so the two can't part.
 - **Route.** He now goes along the railing and down the east side of the domed tower, not close behind it: the tower hid him, you and the path from the game's camera. The route also misses the lamp by the cart, which it ran through.
-- **Lines.** "That's the sergeant. She's being the goblin." comes once a wizard is within `LEAD.sees` of her while she and the old soldier show the exercise, and always before he calls to her. It waits in the yard's queue, so it can't overlap hers. If somebody steps in front of her line first, his lines still waiting are dropped: she has seen them.
+- **Lines.** "That's the sergeant. She's being the goblin." comes once the hindmost wizard is within `LEAD.sees` of her while she and the old soldier show the exercise, and always before he calls to her. It waits in the yard's queue, so it can't overlap hers (a "Gate's gone, Bram." that falls due while he speaks is dropped; the show brings the next). If somebody steps in front of her line first, his lines still waiting are dropped: she has seen them.
 - "You mend machines, don't you?" moved from the main gate to the lawn (`LEAD.chat`), a stretch that had no words. At the gate it was still up as the sergeant came into view.
 
 **Rejected.**

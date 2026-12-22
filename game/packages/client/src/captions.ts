@@ -19,10 +19,15 @@ const CSS = `
 .speech-say svg { position: absolute; left: 0; top: 0; width: 1.5em; height: 1.5em; margin: -.75em 0 0 -.75em; overflow: visible; }
 .speech-say.far svg { width: 3.8em; height: 3.8em; margin: -1.9em 0 0 -1.9em; }
 .speech-say:not(.far) .arrow, .speech-say.far .tail { display: none; }
+.speech-goal { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; font-size: clamp(15px, 1.95vh, 28px); width: 3.8em; height: 3.8em; margin: -1.9em 0 0 -1.9em; overflow: visible; }
 `;
+/** The edge's arrow, long and narrow. */
+const ARROW = '<path d="M1.5 -5.5 L17 0 L1.5 5.5 L4.5 0 Z" fill="#e0a044" stroke="#1a0d18" stroke-width="2" stroke-linejoin="round" paint-order="stroke"/>';
+/** How far (ems of the speech font) the goal's arrow keeps its middle inside the view, so that all of it shows. */
+const GOAL_INSET = 1.6;
 /** The tail: a point 10 px past the rim (in its own 24 px square, the rim through the middle), its base inside the box so that the rim is broken there. And the edge's arrow, long and narrow so its way is plain, all of it outside the box. */
 const TAIL = '<svg viewBox="-12 -12 24 24"><g class="tail"><path d="M-2.4 -8 L10 0 L-2.4 8 Z" fill="#1a0d18"/><path d="M0 -7.4 L10 0 L0 7.4" fill="none" stroke="#c98b3c" stroke-width="1.5" stroke-linejoin="round"/></g>'
-  + '<path class="arrow" d="M1.5 -5.5 L17 0 L1.5 5.5 L4.5 0 Z" fill="#e0a044" stroke="#1a0d18" stroke-width="2" stroke-linejoin="round" paint-order="stroke"/></svg>';
+  + ARROW.replace('<path', '<path class="arrow"') + '</svg>';
 /** How far the tail, and the edge's arrow, reach out of the box with the air past them, in ems. */
 const TAIL_EM = 0.8, ARROW_EM = 2.8;
 /** How high (u) over where they stand a speaker's head ends. */
@@ -91,6 +96,34 @@ export class Captions {
     this.say.root.style.transform = `translate(${(head.x + this.off.x).toFixed(1)}px, ${(head.y + this.off.y).toFixed(1)}px)`;
     // (measured from inside the rim)
     this.tail.style.transform = `translate(${(p.tail.x - p.x - this.say.rim).toFixed(1)}px, ${(p.tail.y - p.y - this.say.rim).toFixed(1)}px) rotate(${p.tail.angle.toFixed(3)}rad)`;
+  }
+}
+
+/**
+ * The way to what the party has to reach, drawn as the arrow on a far-off speaker's box: at the view's edge towards
+ * it, or, in view, bobbing down over it. Made after `Captions`, whose stylesheet it uses.
+ */
+export class GoalArrow {
+  private readonly root: SVGElement;
+
+  constructor(host: HTMLElement) {
+    host.insertAdjacentHTML('beforeend', `<svg class="speech-goal" viewBox="-12 -12 24 24" style="display:none"><g transform="translate(-9.25 0)">${ARROW}</g></svg>`);
+    this.root = host.lastElementChild as SVGElement;
+  }
+
+  /** `at`: the thing itself and `over`, just above it (CSS px); undefined hides the arrow. `now` in seconds. */
+  update(view: Rect, at: { x: number; y: number } | undefined, over: { x: number; y: number } | undefined, now: number): void {
+    this.root.style.display = at && over ? '' : 'none';
+    if (!at || !over) return;
+    const m = (parseFloat(getComputedStyle(this.root).fontSize) || 16) * GOAL_INSET;
+    const x0 = view.x0 + m, y0 = view.y0 + m, x1 = view.x1 - m, y1 = view.y1 - m;
+    let x = over.x, y = over.y - m * (0.3 * Math.abs(Math.sin(now * 4))), turn = Math.PI / 2;
+    if (!(x >= x0 && x <= x1 && y >= y0 && y <= y1)) { // off the view (or too near its rim to sit over it): at the edge, pointing there
+      const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, dx = at.x - mx, dy = at.y - my;
+      const t = Math.min(1, dx ? ((dx > 0 ? x1 : x0) - mx) / dx : Infinity, dy ? ((dy > 0 ? y1 : y0) - my) / dy : Infinity);
+      x = mx + dx * t; y = my + dy * t; turn = Math.atan2(dy, dx);
+    }
+    this.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${turn.toFixed(3)}rad)`;
   }
 }
 

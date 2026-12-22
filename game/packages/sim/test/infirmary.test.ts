@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { BTN, CAMPAIGN, EL, KIND, MAX_BODIES, MAX_SEATS, N_EL, NO_INPUT, T, createWorld, markerOf, newParty, partyOf, quantize, runeMax, step, type PlayerInput, type World } from '../src';
 import { remaining } from '../src/encounter';
-import { INF, infirmaryWell, lineLit, vineGroups, vineLevels, vineSceneId, wellFree } from '../src/infirmary';
+import { INF, infirmaryWell, knotHint, lineLit, vineGroups, vineLevels, vineSceneId, wellFree, wellKnots } from '../src/infirmary';
 
 const NONE: PlayerInput[] = [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT];
 const run = (w: World, ticks: number) => { for (let i = 0; i < ticks; i++) step(w, NONE); };
@@ -99,6 +99,42 @@ const ROOMS_WITH_IT = [
 ] as const;
 
 describe.each(ROOMS_WITH_IT)('cutting the vines, in %s', (_, make) => {
+  it('every knot of the well stands on the camera\'s side of it', () => {
+    const w = make(1), well = infirmaryWell(w.def)!;
+    expect(wellKnots(w).map((k) => k.left)).toEqual([1, 1, 1, 1]);
+    for (const k of wellKnots(w)) expect(k.y - well.y).toBeGreaterThan(2);
+  });
+
+  it('a thick arm of the vines falls with its own knot, while the well still holds', () => {
+    const w = make(1), arm = vineSceneId(w.def, 'greenhouse'), other = vineSceneId(w.def, 'tents-e');
+    run(w, 2);
+    const at = wellKnots(w)[2], k = knots(w, 'well').find((i) => w.bodies.x[i] === at.x)!;
+    w.bodies.hp[k] = INF.knotHp / 2;
+    expect(vineLevels(w)[arm]).toBe(0.5);
+    w.bodies.hp[k] = 0;
+    run(w, 2);
+    expect([vineLevels(w)[arm], vineLevels(w)[other], lineLit(w, 'greenhouse')]).toEqual([0, 1, false]);
+  });
+
+  it('after a while without a blow each wizard at the well is shown the nearest knot left, until one lands', () => {
+    const w = make(1), b = w.bodies, well = infirmaryWell(w.def)!;
+    run(w, 2);
+    b.x[0] = well.x - 8; b.y[0] = well.y + 4;
+    run(w, T(INF.hint) - 5);
+    expect(knotHint(w, 0)).toBeUndefined();
+    run(w, 10);
+    expect(knotHint(w, 0)).toMatchObject({ x: wellKnots(w)[2].x });
+    const k = knots(w, 'well').find((i) => b.x[i] === wellKnots(w)[2].x)!;
+    b.hp[k] = 0;
+    run(w, 1);
+    expect(knotHint(w, 0)).toMatchObject({ x: wellKnots(w)[1].x }); // that one is gone: the next nearest
+    strike(w, knots(w, 'well')[0]);
+    expect(knotHint(w, 0)).toBeUndefined();
+    b.x[0] = well.x; b.y[0] = well.y + INF.hintNear + 5;
+    run(w, T(INF.hint) + 5);
+    expect(knotHint(w, 0)).toBeUndefined(); // gone off: the clock waits
+  });
+
   it('the blade cuts a knot, and its thorns scratch you', () => {
     const w = make(1);
     run(w, 2);

@@ -3,11 +3,10 @@
  * your first magic is choosing whom to help. Who they are and where they go: patients-roster.ts.
  *
  *   OLD      the yard's old soldier lies on a stretcher by the well from the start (once the yard is done with him), with all the time in the world.
- *   ARRIVE   with the well on its last knot, 3 and 2 more for each wizard set out for its light, in by the east road, so
- *            that they limp into view while the old soldier is being healed. Most sit down in
+ *   ARRIVE   as the well comes free, 3 and 2 more for each wizard set out for its light, in by the east road, so
+ *            that they limp into view while the old soldier is being healed: never before anyone can heal them. Most sit down in
  *            a bunch, close enough for one ring; two (three with 3 or more wizards) are SINKING, on opposite sides.
- *   SINK     a sinking one has PATIENT.sink s from when they lie down, counted only once the well is free and while a
- *            wizard is near enough to see them. Any healing stops the count while it lasts. Healed to PATIENT.safe, they get up.
+ *   SINK     a sinking one has PATIENT.sink s from when they lie down, counted only while a wizard is near enough to see them. Any healing stops the count while it lasts. Healed to PATIENT.safe, they get up.
  *   OUT      left too long they pass out. A nurse (drawn by the client from these clocks) kneels by them, gets them on
  *            their feet and walks them to a cot.
  *   TENTS    a tent whose line is cut clear mends whoever lies in it, and the bunch make for it once the sinking
@@ -20,15 +19,16 @@
 import { ARCH, ARCHETYPES } from './archetypes';
 import type { Blow } from './blows';
 import { T } from './config';
+import { EL } from './elements';
 import { len } from './geom';
-import { IS, infirmaryWell, wellFree, wellStirs } from './infirmary';
+import { IS, infirmaryWell, wellFree } from './infirmary';
 import { lineLaid } from './line-bout';
 import { OLD, PATIENTS, type Patient } from './patients-roster';
 import { spawnAlly } from './spawn';
 import { TENTS, mendAtTents, stationOn, tentFace, tentSeat, tentWay } from './tents';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { workAdd } from './work';
-import { KIND, MAX_SEATS, type World } from './world';
+import { KIND, MAX_SEATS, runeMax, type World } from './world';
 import { wellHeld } from './yard-gate';
 
 export const PATIENT = {
@@ -42,8 +42,6 @@ export const PATIENT = {
   held: 0.4,
   /** u/s they walk in, and to where they stand or are led. */
   pace: ARCHETYPES[ARCH.patient].speed, slow: 1.8,
-  /** Short of the well this far (u), they slow to this share of their pace while it is still choked: nobody sits waiting for its light. */
-  tarry: 26, dawdle: 0.3,
   /** s the mended look at whoever healed them. */
   thanks: 6,
   /** Passed out: s until the nurse is there, until they are up and led off. */
@@ -58,13 +56,13 @@ export const PATIENT = {
   detour: 1.6, patience: 3,
   /** The most a hit pushes one (u/s), and how far the old soldier can be pushed along his stretcher (u). */
   nudge: 3, stretcher: 0.4,
-  /** s the ring's prompt shows in all, and how near the bunch (u). */
-  ringShown: 8, ringNear: 10,
+  /** u from the bunch at which the ring's prompt shows. */
+  ringNear: 10,
 } as const;
 
 /** w.inf.phase: where a patient has got to. */
 export const PT = { away: 0, coming: 1, down: 2, safe: 3, out: 4, led: 5, cot: 6, toTent: 7, back: 8 } as const;
-/** w.inf.care slots: how many wizards the hurt came for (0: not yet), ticks the ring's prompt has shown, ticks since anyone was coming in, or sinking with a wizard near. */
+/** w.inf.care slots: how many wizards the hurt came for (0: not yet), 1 once one wizard has healed three of the bunch at once, ticks since anyone was coming in, or sinking with a wizard near. */
 export const CARE = { came: 0, ring: 1, calm: 2, begun: 3 } as const;
 
 /** The road in, u from the well, from where the bunch turns off to past the guard at its far end. */
@@ -194,11 +192,11 @@ function onScreen(w: World, x: number, y: number): boolean {
 /**
  * Is the old soldier to be on his stretcher from now on? He is still in the guards' yard while its drill holds the well
  * shut, and changes places where nobody sees it: at the infirmary's `first` tick, or once neither place is on a screen.
- * The well's last knot brings him whoever is looking: he is the first to heal. why: code/2026-12-22-line-in-the-opening
+ * The well coming free brings him whoever is looking: he is the first to heal. why: code/2026-12-22-line-in-the-opening
  */
 function carriedDown(w: World, first: boolean): boolean {
   if (wellHeld(w)) return false;
-  if (wellStirs(w)) return true;
+  if (wellFree(w)) return true;
   const well = infirmaryWell(w.def)!, [x, y] = PATIENTS[OLD].spot;
   return !(lineLaid(w) && onScreen(w, w.bout!.at[0], w.bout!.at[1])) && (first || !onScreen(w, well.x + x, well.y + y));
 }
@@ -231,8 +229,7 @@ function walked(w: World, k: number, way: readonly (readonly [number, number])[]
   const d = len(w.bodies.x[i] - well.x - x, w.bodies.y[i] - well.y - y);
   // pushed off their line they can be caught on a corner, and someone may be standing where they mean to go
   if (!inf.legT[k]) inf.legT[k] = T(PATIENT.patience + PATIENT.detour * d / (PATIENT.pace * w.bodies.speedMult[i]));
-  const early = inf.phase[k] === PT.coming && !wellFree(w); // dawdling: no hurry
-  if ((early || --inf.legT[k] > 0) && d > (last ? 0.6 : 1)) return false;
+  if (--inf.legT[k] > 0 && d > (last ? 0.6 : 1)) return false;
   inf.legT[k] = 0;
   if (last) return true;
   inf.leg[k]++;
@@ -250,9 +247,9 @@ function ringSpot(w: World): readonly [number, number] | undefined {
   }
   return n >= 3 ? [x / n, y / n] : undefined;
 }
-/** Does the ring's prompt show to seat i now? */
+/** Does the ring's prompt show to seat i now: a wizard with Life by the bunch, until somebody has done it once? */
 export function ringPromptOn(w: World, i: number): boolean {
-  if (!w.inf || !w.inf.care[CARE.ring] || w.inf.care[CARE.ring] >= T(PATIENT.ringShown)) return false;
+  if (!w.inf || w.inf.care[CARE.ring] || !runeMax(w, i, EL.life)) return false;
   const at = ringSpot(w);
   return !!at && len(w.bodies.x[i] - at[0], w.bodies.y[i] - at[1]) < PATIENT.ringNear;
 }
@@ -278,13 +275,20 @@ function tickTents(w: World): void {
   }
 }
 
-/** Last in the step, when all its healing is known: who healed whom. */
+/** Last in the step, when all its healing is known: who healed whom, and whether one wizard healed three of the bunch at once. */
 export function latePatients(w: World): void {
   if (!patientsHere(w)) return;
+  const healed = Array.from({ length: MAX_SEATS }, () => 0); // by seat: a bit for each of the bunch
   for (const e of w.events) {
     if (e.src === undefined || e.src < 0 || e.src >= MAX_SEATS || e.who < MAX_SEATS || e.kind !== 'heal') continue;
     const k = w.inf!.slot.indexOf(e.who);
     if (k >= 0) w.inf!.by[k] = e.src;
+    if (k > OLD && !PATIENTS[k].sinking) healed[e.src] |= 1 << k;
+  }
+  for (let s = 0; s < MAX_SEATS; s++) {
+    let n = 0;
+    for (let k = OLD + 1; k < PATIENTS.length; k++) n += (healed[s] >> k) & 1;
+    if (n >= 3) w.inf!.care[CARE.ring] = 1; // they have found the ring
   }
 }
 
@@ -304,12 +308,12 @@ export function tickPatients(w: World): void {
     if (w.party) for (let k = 0; k < PATIENTS.length; k++) if (w.party.saved[k]) { setPhase(w, k, PT.safe); inf.health[k] = ARCHETYPES[ARCH.patient].hp; }
   }
   if (inf.phase[OLD] === PT.away && carriedDown(w, first)) setPhase(w, OLD, PT.down);
-  if (!inf.care[CARE.came] && wellStirs(w)) {
+  if (!inf.care[CARE.came] && wellFree(w)) {
     let n = 0;
     for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) n++;
     setOut(w, n);
   }
-  let ringed = 0, busy = false;
+  let busy = false;
   tickTents(w);
   mendAtTents(w, well.x, well.y);
   for (let k = 0; k < PATIENTS.length; k++) {
@@ -322,7 +326,7 @@ export function tickPatients(w: World): void {
     const kn = len(b.kx[i], b.ky[i]);
     if (kn > PATIENT.nudge) { b.kx[i] *= PATIENT.nudge / kn; b.ky[i] *= PATIENT.nudge / kn; }
     const healed = b.hp[i] > inf.health[k] + 1e-9;
-    if (healed) { inf.heldT[k] = T(PATIENT.held); if (!p.sinking) ringed++; } else if (inf.heldT[k] > 0) inf.heldT[k]--;
+    if (healed) inf.heldT[k] = T(PATIENT.held); else if (inf.heldT[k] > 0) inf.heldT[k]--;
     // one sinking with nobody near waits as they are, and holds nobody else up
     busy ||= inf.phase[k] === PT.coming || (isSinking(w, k) && (inf.heldT[k] > 0 || wizardWithin(w, b.x[i], b.y[i], PATIENT.seen)));
     if (inf.phase[k] === PT.down && inf.tent[k] && stationOn(w, inf.tent[k] - 1)) b.hp[i] = Math.min(b.maxHp[i], b.hp[i] + b.maxHp[i] / T(TENTS.cure));
@@ -339,14 +343,13 @@ export function tickPatients(w: World): void {
         break;
       }
       case PT.coming:
-        b.speedMult[i] = !wellFree(w) && len(b.x[i] - well.x, b.y[i] - well.y) < PATIENT.tarry ? PATIENT.dawdle : 1;
         if (walked(w, k, WAYS[k])) { setPhase(w, k, PT.down); b.face[i] = 0.25; }
         break;
       case PT.down:
         if (b.hp[i] >= PATIENT.safe * b.maxHp[i]) { // past it they are well again, so nobody goes on spending Life on them
           setPhase(w, k, PT.safe); b.hp[i] = inf.health[k] = b.maxHp[i];
           if (w.party) w.party.saved[k] = 1; break; }
-        if (!p.sinking || !wellFree(w) || inf.heldT[k] || !wizardWithin(w, b.x[i], b.y[i], PATIENT.seen)) break;
+        if (!p.sinking || inf.heldT[k] || !wizardWithin(w, b.x[i], b.y[i], PATIENT.seen)) break;
         if (--inf.sink[k] <= 0) setPhase(w, k, PT.out);
         break;
       case PT.out:
@@ -369,9 +372,4 @@ export function tickPatients(w: World): void {
     }
   }
   inf.care[CARE.calm] = busy ? 0 : Math.min(inf.care[CARE.calm] + 1, T(60));
-  if (ringed >= 3) inf.care[CARE.ring] = T(PATIENT.ringShown); // they have found the ring
-  else if (inf.care[CARE.came] && inf.care[CARE.ring] < T(PATIENT.ringShown)) {
-    const at = ringSpot(w);
-    if (at && wizardWithin(w, at[0], at[1], PATIENT.ringNear)) inf.care[CARE.ring]++;
-  }
 }

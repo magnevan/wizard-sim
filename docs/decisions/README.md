@@ -143,6 +143,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [The drum room's orderly is no body, and the Sweep's slack is a mode hook](code/2026-12-22-drum-orderly.md)
 - 2026-12-22 · [The grey flame room burns passive bodies that only Fire touches](code/2026-12-22-flame-grey.md)
 - 2026-12-22 · [The returning glass is one growing wall, placed by the repair's clock](code/2026-12-22-glass-returns.md)
+- 2026-12-22 · [The well's knots all stand on the camera's side, two of them on the thick arms in front](code/2026-12-22-knots-you-can-see.md)
 - 2026-12-22 · [The lawn ambush is its own state beside the battery's fight, and starts just off screen](code/2026-12-22-lawn-ambush.md)
 - 2026-12-22 · [The sergeant's walk for the line is its own machine on her body and state](code/2026-12-22-line-bout.md)
 - 2026-12-22 · [The opening's yard runs the exercise at the line, and the old bout is gone](code/2026-12-22-line-in-the-opening.md)
@@ -180,6 +181,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-22 · [Whoever walks along a ramp's wall is drawn beside it, and stands clear of it](code/2026-12-22-beside-a-ramp-is-not-on-it.md)
 - 2026-12-22 · [A dispel, a boiling puddle and a full charge are told to the view by the sim](code/2026-12-22-dispel-boil-full.md)
 - 2026-12-22 · [What a court fight shows is compiled before it, and a bench checks it](code/2026-12-22-fight-programs.md)
 - 2026-12-22 · [Baking and drawing a floor share one shader, floors that differ only in settings share it too, and all compile behind the loading screen](code/2026-12-22-ground-programs.md)

@@ -4,7 +4,7 @@
  * (scripts/arcane3d-clips.mjs's clips), and with ?clip=1 a shot's spell is filmed (window.__seek,
  * scripts/cold3d-clips.mjs).
  */
-import { ARCH, ARCHETYPES, BOUT_PHASE, BOUT_SEAT, BS, BTN, EL, KIND, MAX_BODIES, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, T, breakLoose, endDrum, LESSON, LESSON_PHASE, LINE, lineAt, TS, orderlyAt, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, OLD, PATIENT, PATIENTS, PT, quantize, LINES, lineId, linePlace, say, spokenIn, type LineKey, type World } from '@wizard-sim/sim';
+import { ARCH, ARCHETYPES, BRAM_AT, BOUT_PHASE, BOUT_SEAT, BS, BTN, EL, KIND, MAX_BODIES, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, T, breakLoose, endDrum, LESSON, LESSON_PHASE, LINE, lineAt, TS, orderlyAt, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, quietLine, LINES, lineId, linePlace, say, spokenIn, type LineKey, type World } from '@wizard-sim/sim';
 import { demoInput, parseDemo } from './demo';
 import { optNum, optOn } from './dev-options';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
@@ -18,9 +18,10 @@ import type { View3D } from './view3d/view3d';
  * where they were put (sim dev.ts devStage) instead of walking at the caster. `ally`: soldiers on the wizards' side.
  * `say`: that line is said, and shown as the still is taken.
  * `repair`: X pressed at the battery's well (with &at=battery-repair), then `ticks` of nobody moving.
+ * `well`: at the choked well, the knot nearest seat 0 cut and nobody cutting on until the arrow shows.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
-export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; line?: 'show' | 'beaten' | 'wait' | 'raise' | 'open' | 'thrown' | 'tap' | 'sit'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over'; court?: 'on' | 'dead'; say?: LineKey; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down' }
+export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; drill?: [number, number]; line?: 'show' | 'beaten' | 'wait' | 'raise' | 'open' | 'thrown' | 'tap' | 'sit'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over'; court?: 'on' | 'dead'; say?: LineKey; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down'; well?: 'stuck' }
 interface ShotCast { spell: string; at: [number, number]; lag?: number }
 
 const SHOTS: Record<string, Shot> = {
@@ -86,6 +87,7 @@ const SHOTS: Record<string, Shot> = {
   'opening-road': { room: 'opening', wiz: [[572, 262], [574, 263]], gob: [], face: 0.25 },
   // the infirmary's well in the one world (&at=infirmary-free for after)
   'opening-well': { room: 'opening', wiz: [[567, 320], [573, 320.5]], gob: [], face: 0.75 },
+  'opening-well-stuck': { room: 'opening', wiz: [[562, 324], [577, 323]], gob: [], face: 0.75, well: 'stuck' },
   'opening-infirmary': { room: 'opening', wiz: [[570, 292], [572, 293]], gob: [], face: 0.25 },
   // the start court and the drill yard set into the one world: the court's bench, and the yard's arrival on its rim
   'opening-start': { room: 'opening', wiz: [[342, 168], [344, 169]], gob: [], face: 0.25 },
@@ -234,7 +236,12 @@ function stageLine(world: World, view: View3D, moment: NonNullable<Shot['line']>
 function stageYard(world: World, view: View3D, moment: NonNullable<Shot['yard']>): void {
   const run = (n: number) => { for (let k = 0; k < n; k++) { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); } };
   run(1);
-  if (moment === 'loose') { breakLoose(world); run(T(DRUM.stillMax) + 20); } else { endDrum(world); run(1); }
+  if (moment === 'loose') { breakLoose(world); run(T(DRUM.stillMax) + 20); } else {
+    endDrum(world); quietLine(world);
+    const at = world.bout!.at, [x, y] = drumAt(world);
+    at[0] = x + BRAM_AT.sideX; at[1] = y + BRAM_AT.sideY;
+    run(1);
+  }
 }
 
 /** The hurt at the freed well (sim patients.ts), for a room opened with the well free: run on to the moment, the old soldier mended first. */
@@ -273,6 +280,16 @@ function stageHurt(world: World, view: View3D, moment: NonNullable<Shot['hurt']>
   until(() => inf.phase[SHIELD] === PT.out && inf.phaseT[SHIELD] > T(3));
   if (moment === 'led') until(() => inf.phase[SHIELD] === PT.led && inf.phaseT[SHIELD] > T(2));
   if (moment === 'cot') { until(() => inf.phase[SHIELD] === PT.cot); run(30); }
+}
+
+/** The choked well with one knot cut and the cutting stopped, for the arrow's still. */
+function stageWell(world: World, view: View3D): void {
+  const run = (n: number) => { for (let k = 0; k < n; k++) { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); } };
+  run(2);
+  const b = world.bodies, near = (i: number) => Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0]);
+  const knot = Array.from(b.kind.keys()).filter((i) => wellKnot(world, i) && b.kind[i] === KIND.enemy).sort((i, j) => near(i) - near(j))[0];
+  b.hp[knot] = 0;
+  run(T(INF.hint) + 30);
 }
 
 /** The start court's lesson for its people's stills: the bench still working, or just dead and the teacher speaking. */
@@ -336,6 +353,7 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
   if (shot.court) stageCourt(world, view, shot.court);
   if (shot.yard) stageYard(world, view, shot.yard);
   if (shot.hurt) stageHurt(world, view, shot.hurt);
+  if (shot.well) stageWell(world, view);
   if (shot.say) stageSay(world, view, shot.say);
   if (shot.drill) {
     devDirectorDrill(world, simX(shot.drill[0]), simY(shot.drill[1]));

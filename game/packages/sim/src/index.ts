@@ -10,7 +10,7 @@ export { archAt, goStep, groupNow, openAtMarkers, partyIn, remaining, runScript,
 export { BATTERY, drivePlace, driving, pedestalNear, siteOf, sprayReach, type BatterySite } from './battery';
 export { GLASS, RAID, glassBack, glassFront, glassJamAt, glassRunning, panesOf } from './battery-glass';
 export { GATE_HOLD, GP, GS, POST, atGate, comradeAt, comradeOf, comrades, sergeantAtGate, sergeantCame } from './battery-guard';
-export { BATTERY_CHECKPOINTS, BSTEP, wellNear } from './battery-waves';
+export { BATTERY_CHECKPOINTS, BSTEP, wellAway, wellNear } from './battery-waves';
 export { createTerrain, terrainNear, terrainAlong, type Terrain } from './terrain';
 export { firstCliff, inRegion, markerOf, markersTagged, propsTagged, regionOf, roomHash, type HeightDef, type MarkerDef, type RegionDef, type RoomDef, type Pt as RoomPt, type Seg as RoomSeg } from './room';
 export * from './config';
@@ -43,7 +43,7 @@ export { wavePlan, WAVE_TIMES } from './waves';
 export { YARD, YARD_CHECKPOINTS, YS, YST, YTAG, N_YST, yardDone, yardMarker } from './yard';
 export { ROUTE, grantEverything, grantRoute } from './route';
 export {
-  INF, INFIRMARY_CHECKPOINTS, atInfirmary, infirmaryScenePrefix, infirmaryWell, lineLit, vineGroups, vineLevels, vineSceneId, wellFree, wellKnot,
+  INF, INFIRMARY_CHECKPOINTS, atInfirmary, infirmaryScenePrefix, infirmaryWell, lineLit, vineGroups, vineLevels, vineSceneId, wellFree, wellKnot, knotHint, wellKnots,
 } from './infirmary';
 export { TENTS, stationOn, stationAt } from './tents';
 export { CARE, PATIENT, PT, isPatient, isSinking, nurseSpot, patientOf, patientsHere, ringPromptOn, savedPatients } from './patients';

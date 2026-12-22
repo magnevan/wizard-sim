@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { TERRAIN, WALL, BSTEP, MAX_SEATS, WELL, glassFront, glassRunning, pedestalNear, possessed, siteOf, wellDry, type BatterySite, type World } from '@wizard-sim/sim';
 import { glyphIds, setGlyphState } from '../world/kit-glyph';
 import { hasKitModel, kitModel, M } from '../world/kit-render';
-import { setWellLight } from '../world/kit-lights';
+import { pulseWellLight, setWellLight } from '../world/kit-lights';
 
 /** u: where a head sits without the tower's model (kit.json setpiece.defence-tower's height, 8 m); with it, on its top. */
 const TOWER_H = 8 * M;
@@ -25,7 +25,12 @@ type KitGround = { loadedAt: number; heightAt(x: number, z: number): number };
 const madeModels = (): number =>
   (hasKitModel('defence-tower') ? 1 : 0) | (hasKitModel('battery-flame-head') ? 2 : 0) | (hasKitModel('spiked-barricade') ? 4 : 0);
 
+/** Ticks one pulse of the well's crystal lasts. */
+const PULSE_TICKS = 96;
+
 export class BatteryView {
+  private called = -PULSE_TICKS;
+  private pulsing = false;
   readonly group = new THREE.Group();
   private site: BatterySite | null = null;
   private line?: ReturnType<typeof shieldLine>;
@@ -71,7 +76,7 @@ export class BatteryView {
     // a room entered before its art loaded is built with stand-ins, and again once the models arrive
     // (and one entered from another scene's room, while that scene still stands, again on its own)
     if (siteOf(w.def) !== this.site || kit.loadedAt !== this.builtOn || (!this.site.lotus && madeModels() !== this.made)) this.build(w, ground, kit);
-    if (this.world !== w) { this.world = w; this.feedLevel = -1; }
+    if (this.world !== w) { this.world = w; this.feedLevel = -1; this.called = -PULSE_TICKS; }
     this.show(true);
     // the shield's channel and pylons wake with the glass: the battery's own till the breach, then all of them as it comes back past each
     const back = glassFront(w), whole = w.battery.wellT[2] === 0 && w.walls.type[0] === WALL.barrier && w.walls.owner[0] === TERRAIN;
@@ -109,7 +114,14 @@ export class BatteryView {
       // and the well's crystal (world/kit-lights.ts): lit while it flows, dark once it's dry
       setWellLight(level);
     }
+    // three beats of the crystal after a press too far off to mend it
+    const age = (w.clock[0] - this.called) / PULSE_TICKS;
+    if (age >= 0 && age < 1) { this.pulsing = true; pulseWellLight(this.feedLevel, Math.abs(Math.sin(age * 3 * Math.PI)) * (1 - age / 2)); }
+    else if (this.pulsing) { this.pulsing = false; setWellLight(this.feedLevel); }
   }
+
+  /** The crystal pulses from tick `tick` (EV.wellCall). */
+  pulse(tick: number): void { if (tick < this.called || tick - this.called >= PULSE_TICKS) this.called = tick; }
 
   private show(on: boolean): void { this.group.visible = on; if (this.line) this.line.fires.visible = on; }
 

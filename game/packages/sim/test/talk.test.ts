@@ -32,7 +32,7 @@ describe('spoken lines', () => {
     say(w, 'mend', 30);
     run(w, 5);
     const st = w.bout!.state, p = st[BS.phase];
-    st[BS.phase] = BOUT_PHASE.swing;
+    st[BS.show] = 0; st[BS.phase] = BOUT_PHASE.swing;
     expect(captionNow(w)).toBeUndefined();
     st[BS.phase] = p;
     expect(captionNow(w)?.key).toBe('mend');
@@ -121,7 +121,7 @@ describe('who says them, and to whom', () => {
     run(w, 5);
     expect([spokenIn(w, 'yard')?.key, spokenIn(w, 'court')?.key]).toEqual(['choked', 'postings']);
     expect([shown(w, [0])?.key, shown(w, [1])?.key]).toEqual(['choked', 'postings']);
-    w.bout!.state[BS.phase] = BOUT_PHASE.swing; // the maul hushes its own yard only
+    w.bout!.state[BS.show] = 0; w.bout!.state[BS.phase] = BOUT_PHASE.swing; // the maul hushes its own yard only
     expect([spokenIn(w, 'yard'), spokenIn(w, 'court')?.key]).toEqual([undefined, 'postings']);
   });
 

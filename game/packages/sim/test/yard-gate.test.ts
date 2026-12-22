@@ -192,7 +192,7 @@ describe('the drill in the opening', () => {
     expect(w.inf!.phase[OLD]).toBe(PT.down);
   });
 
-  it('has him on his stretcher by the well\'s last knot, though a friend was left behind in the yard', () => {
+  it('has him on his stretcher as the well comes free, though a friend was left behind in the yard', () => {
     const w = opening(2, 'yard');
     walkIn(w, [0]);
     conjure(w);

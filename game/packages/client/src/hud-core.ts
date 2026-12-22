@@ -8,9 +8,9 @@
  * renderer. The 3D view's HUD (view3d/hud3d.ts) blits them onto its 2D overlay.
  */
 import type { Element } from '@wizard-sim/rules';
-import { BSTEP, bindMax, concMax, glassJamAt, siteOf, RUNES, infused, ARCHETYPES, ARMS, GUARD_NAME, KIND, guardSize, MAX_PORTALS, MAX_SEATS, N_ALTARS, N_EL, PERKS, PHASE, PHASE_ENC, PICK_LOG, QUEUE_MAX, RHYTHM, SURVIVE_TIMES, T, elementId, elementName, fullMask, possessed, runeRate, runeMax, specOf, type World, wizardsUp } from '@wizard-sim/sim';
+import { BSTEP, bindMax, concMax, glassJamAt, siteOf, RUNES, infused, ARCHETYPES, ARMS, GUARD_NAME, KIND, guardSize, MAX_PORTALS, MAX_SEATS, N_ALTARS, N_EL, PERKS, PHASE, PHASE_ENC, WELL, wellAway, PICK_LOG, QUEUE_MAX, RHYTHM, SURVIVE_TIMES, T, elementId, elementName, fullMask, possessed, runeRate, runeMax, specOf, type World, wizardsUp } from '@wizard-sim/sim';
 import { badge, perkOf } from './art/perks';
-import { ALL_DOWN, DOWNED, FRIEND_DOWN, HEAL, HURT, lessonPrompt } from './battery-text';
+import { ALL_DOWN, APPROACH, DOWNED, FRIEND_DOWN, HEAL, HURT, lessonPrompt } from './battery-text';
 import { drawKeys, rowWidth, type Token } from './key-caps';
 import * as X from './art/px';
 import { mod } from './art/util';
@@ -196,7 +196,10 @@ export class HudCore {
     const down = b.downed[this.seat] ? (wizardsUp(w) ? DOWNED : ALL_DOWN) : friendDown && !driving ? FRIEND_DOWN : undefined;
     // the lesson's own words end with the repair: after it, only a while after the glass has jammed
     const since = lotus && step === BSTEP.repair ? w.battery!.wellT[2] - glassJamAt(w.def) : 0, over = since < 0 || since > T(8);
-    const p = down ?? (over ? undefined : healing ?? lessonPrompt(step, driving, lotus));
+    // the crystal waits to be mended: its key shows only where it works, and from far off an arrow stands for the words (view3d/hud3d.ts)
+    const away = step === BSTEP.after ? wellAway(w, this.seat) : 0;
+    const lesson = away >= WELL.repairSee ? undefined : away >= WELL.repairReach ? APPROACH : lessonPrompt(step, driving, lotus);
+    const p = down ?? (over ? undefined : healing ?? lesson);
     this.drawPrompt(w.enc.state[0] !== 0 ? p : undefined, t);
   }
 

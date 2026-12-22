@@ -2078,7 +2078,7 @@ function findRampHugs(insts: Inst[]) {
     if (r.p !== 'connector.flight' || r.style !== 'ramp') continue;
     const hugs = rampHugs(r, edges), open = rampOpen(r, edges, cliffs as { pts?: number[][] }[]);
     // an open side: a wall of its own under its edge, down to the ramp's foot (as a wall falling away beyond)
-    // (OPEN_SIDE u outside the paving's edge, which the sim walls: so its coping and balustrade stand beyond where anyone walks)
+    // (OPEN_SIDE u outside the paving's edge. The sim walls that edge for whoever is on the ramp, and OPEN_SIDE out for whoever is beside it: tools/kit/room.py CHEEK, which must be the same)
     open.forEach((o, side) => { if (!hugs[side]) hugs[side] = o ? { d: OPEN_SIDE, kind: 'drop', floor: r.low!, secs: [] } : { d: OPEN_SIDE, kind: 'bank', floor: r.h, secs: [] }; });
     // against a masonry wall the fill meets the wall's face, which stands MASON.front out from the edge's line
     const fu = MASON.front * M;

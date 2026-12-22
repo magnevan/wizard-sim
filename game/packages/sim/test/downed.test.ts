@@ -7,7 +7,7 @@ import { siteOf } from '../src/battery';
 const NONE = [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT];
 const ticks = (w: World, n: number) => { for (let i = 0; i < n; i++) step(w, NONE); };
 const idle = (w: World, s: number) => ticks(w, T(s));
-const enemies = (w: World) => { const out: number[] = []; for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy && !w.yard?.tag[i] && !w.inf?.tag[i]) out.push(i); return out; };
+const enemies = (w: World) => { const out: number[] = []; for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy && !w.yard?.tag[i] && !w.inf?.tag[i] && !w.battery?.raid[i]) out.push(i); return out; };
 const clear = (w: World) => { for (const i of enemies(w)) w.bodies.kind[i] = KIND.none; };
 const fall = (w: World, s: number) => { w.bodies.hp[s] = 0; };
 function take(w: World, s: number, k: number) {
@@ -65,7 +65,7 @@ describe.each(WORLDS)('downed in the battery\'s fight, in %s', (room, checkpoint
     const w = world(1), s = BSTEP[name];
     idle(w, 1); take(w, 0, 1);
     clear(w); w.enc.state[1] = s - 1;
-    idle(w, BWAVES.pause + 1.5);
+    idle(w, BWAVES.pause + 1.5 + (name === 'free' ? BWAVES.breath : 0));
     expect(w.enc.state[1]).toBe(s);
     const place = w.enc.state[3];
     expect(enemies(w).length + w.enc.left[1]).toBeGreaterThan(0);

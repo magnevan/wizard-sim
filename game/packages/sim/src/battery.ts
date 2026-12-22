@@ -7,7 +7,7 @@
  * the pool on your bar is the defence's: Fire only. Your hands are put away.
  */
 import { len } from './geom';
-import { markersTagged, propsTagged, type Pt, type RoomDef } from './room';
+import { markerOf, markersTagged, propsTagged, type Pt, type RoomDef } from './room';
 import { BTN, type PlayerInput } from './input';
 import { RUNES, T, WELL } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
@@ -65,6 +65,10 @@ export interface BatterySite {
   readonly wallY: number;
   /** Extent of the shield or gate fire along x. */
   readonly gate: readonly [number, number];
+  /** The battery's end, in the opening only (battery-glass.ts): where the glass jams, the stores raiders loot, and the west gate they leave by. */
+  readonly jam: Pt | undefined;
+  readonly loot: readonly Pt[];
+  readonly west: Pt | undefined;
 }
 
 /** The last room asked about and its site: read from the room once, not every time a lane enemy looks for its wall. */
@@ -77,12 +81,14 @@ export function siteOf(def: RoomDef): BatterySite {
   const towerMarks = markersTagged(def, 'tower'), cut = towerMarks.length ? towerMarks[0].id.lastIndexOf('--') : -1;
   const prefix = cut >= 0 ? towerMarks[0].id.slice(0, cut + 2) : '';
   const shield = markersTagged(def, 'shield-line');
+  const point = (id: string): Pt | undefined => { const m = markerOf(def, id); return m && [m.x, m.y]; };
   const line = shield.length ? shield : markersTagged(def, 'gate-fire');
   s = {
     lotus: shield.length === 2, towers: parts('tower'), circles: parts('circle'), stakes: parts('stakes'), well: parts('well')[0],
     gaps: def.portals.length ? def.portals : markersTagged(def, 'gap').filter((m) => m.id.startsWith(prefix)).map((m) => [m.x, m.y] as const),
     wallY: line.length ? line[0].y : BATTERY.wallY,
     gate: line.length >= 2 ? [Math.min(line[0].x, line[1].x), Math.max(line[0].x, line[1].x)] : [-BATTERY.gate, BATTERY.gate],
+    jam: point('glass-jam'), loot: markersTagged(def, 'loot-spot').map((m) => [m.x, m.y] as const), west: point(`${prefix}gate-west`),
   };
   lastDef = def; lastSite = s;
   return s;

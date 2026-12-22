@@ -341,6 +341,13 @@ objects = [
     dict(flight_w('r-battery-1', 'the road up from the shore: the upper ramp', 384, -58, -54), style='ramp', gradient=RAMP),
     dict(flight_e('r-battery-2', 'the road up from the shore: the lower ramp', 348, -52, -48), style='ramp', gradient=RAMP),
     {'kind': 'marker', 'id': 'ambush-b', 'at': [cx(373), cy(-94)], 'name': "walk B's ambush (planned, not built): a few enemies on the lawn run up to the battery (pin p17)"},
+    # where the battery's returning glass jams (game sim battery-glass.ts): the ward line's east end, over the gorge, on felled trunks
+    {'kind': 'marker', 'id': 'glass-jam', 'at': [cx(190.3), cy(-220)], 'name': "where the battery's glass stops: the goblins' trunks lie across its line"},
+    # a pile somebody made: two trunks side by side across the line, a third thrown over them, and the battery's own stakes jammed between
+    {'kind': 'vignette', 'id': 'jam-trunk-0', 'piece': 'dress.mossy-log', 'at': [cx(190.6), cy(-220.6)], 'front': 'E', 'turn': 30, 'scale': 1.15, 'name': "a felled trunk across the shield's line"},
+    {'kind': 'vignette', 'id': 'jam-trunk-1', 'piece': 'dress.mossy-log', 'at': [cx(187.6), cy(-219.6)], 'front': 'E', 'turn': 16, 'name': "a second trunk, dragged in beside it"},
+    {'kind': 'vignette', 'id': 'jam-trunk-2', 'piece': 'dress.mossy-log', 'at': [cx(189.0), cy(-220.0)], 'front': 'E', 'turn': -48, 'raise': 0.42, 'name': "a third trunk, thrown across the two"},
+    {'kind': 'vignette', 'id': 'jam-stakes-0', 'piece': 'dress.spiked-barricade', 'at': [cx(189.2), cy(-217.0)], 'front': 'S', 'turn': -20, 'name': "stakes from the battery's field, jammed between the trunks"},
     flight_n('f-gorge', 'down into the gorge to the wheel house', 204, 212, -128),
     flight_s('f-harbor-stair', 'the stair down to the quay', -156, -148, -34),
     flight_w('f-cliff-top', 'the cliff road: the top flight', -156, -70, -62),

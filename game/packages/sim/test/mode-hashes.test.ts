@@ -10,7 +10,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  BTN, EL, KIND, MAX_SEATS, NO_INPUT, botInput, createWorld, hashWorld, hex, newBotMemory, step,
+  BSTEP, BTN, EL, KIND, MAX_SEATS, NO_INPUT, botInput, createWorld, hashWorld, hex, newBotMemory, step,
   type PlayerInput, type World,
 } from '../src';
 
@@ -68,7 +68,7 @@ function batteryLesson() {
       ins[0] = { ...NO_INPUT, buttons: BTN.use };
     }
     if (t % 90 === 0) for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy) b.kind[i] = KIND.none;
-    if (w.enc.state[1] === 8 && t % 20 === 0) { // after the fight: at the well, Use
+    if (w.enc.state[1] === BSTEP.after && t % 20 === 0) { // after the fight: at the well, Use
       const well = w.def.props.find((p) => p.asset === 'battery-well')!;
       b.x[0] = well.x + 1; b.y[0] = well.y + 1;
       ins[0] = { ...NO_INPUT, buttons: BTN.use };
@@ -99,7 +99,7 @@ const RUNS: Record<string, () => Trail> = {
   },
   'battery-lesson': () => {
     const w = createWorld(1, 1, { room: 'battery' }), out = trail(w, 9000, batteryLesson());
-    expect(w.enc.state[1], 'the run should reach the repair').toBe(9);
+    expect(w.enc.state[1], 'the run should reach the repair').toBe(BSTEP.repair);
     return out;
   },
   survive: () => trail(createWorld(7, 2, { room: 'survive' }), 2400, bots(2)),

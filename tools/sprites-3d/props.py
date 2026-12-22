@@ -370,7 +370,7 @@ def soldier_bow():
         parts += [rod(f'soldier bow limb a{s}', a, b, 0.052, dark), rod(f'soldier bow limb b{s}', b, c, 0.044, dark),
                   rod(f'soldier bow tip{s}', c, c + (c - b).normalized() * 0.09, 0.05, mat('prop cream', (0.80, 0.72, 0.52)))]
         ends.append(c)
-    loop = [g + up * (0.36 * math.cos(a) - 0.05) + Vector((0, 0, 0.32 + 0.32 * math.sin(a))) for a in (k * math.pi / 8 for k in range(16))]
+    loop = [g + up * (0.36 * math.cos(a) - 0.05) + Vector((0, 0, 0.285 + 0.285 * math.sin(a))) for a in (k * math.pi / 8 for k in range(16))]
     strap = [rod(f'soldier bow strap{k}', loop[k], loop[(k + 1) % 16], 0.026, LEATHER(), verts=6) for k in range(16)]
     return one_mesh(parts + strap + [rod('soldier bow cord', ends[0], ends[1], 0.014, STRING(), verts=5)])
 

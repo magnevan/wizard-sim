@@ -14,19 +14,20 @@
  *   SPRAY   goblins across the field down each driven lane. Teaches the flamethrower.
  *   PLACE   archers that stand off past the flamethrower. Teaches Place.
  *   BRUTE   one heavy one at the wall. Keep the flame on it.
+ *   BREATH  the field stays empty for a while: the lotuses gutter and the well coughs (cough). It is about to fail.
  *   FREE    mixed groups, quietly, one after another, while the well fails (beat 5): its flow falls to nothing over
  *           WELL.fail, and the defences' pools refill slower and slower.
  *   DRY     the well has run dry (beat 6): everyone is stepped off their defence, the defences and the gate's fire go
  *           out, and WELL.surge later the infusion gives every wizard a Fire pool of its own (world.ts infused).
  *   HANDS   the enemies left come through the gate for you, then a group or two more (beat 7): your own fire now.
  *   AFTER   the last of them is down. X at the well stabilizes it (repairPress).
- *   REPAIR  the repair under way and done: wellT[2] counts its ticks (the client's fade to black and back, the well
- *           rising and lighting again, the defences with it: art/power-down.ts). WELL.relit after the press the flow is
- *           full again and the defences can be possessed again.
+ *   REPAIR  the repair under way and done: wellT[2] counts its ticks (the well rising and
+ *           lighting again, the defences with it: art/power-down.ts). WELL.relit after the press the flow is
+ *           full again and the defences can be possessed again. Then the glass comes back (battery-glass.ts).
  *
  * Downed on foot, you lie there until a friend rallies you (rally.ts), the step is won (half health) or BWAVES.aloneAfter has passed. With everyone
  * down, BWAVES.restartAfter later the party is up again, healed and refilled where it fell, and the step starts over
- * (restart). Once the fight is over nobody stays down (fightOver). why: design/2026-12-22-downed-in-the-battery
+ * (restart). From the last blow until the glass comes back nobody stays down (atRest). why: design/2026-12-22-downed-in-the-battery
  *
  * The step and its timer live in the encounter's state (enc.state: [0] on, [1] step, [2] ticks to the next group,
  * [3] which group of FREE or HANDS); the lanes' portal slots are the encounter's, one per defence (MAX_PORTALS is 4).
@@ -36,6 +37,7 @@ import { PERKS, T, WELL } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
 import { len } from './geom';
 import { BATTERY, siteOf, stepAway } from './battery';
+import { glassBack, sendRaiders, tickGlass, tickRaiders } from './battery-glass';
 import { BTN, type PlayerInput } from './input';
 import { EV, KIND, MAX_PORTALS, MAX_SEATS, TERRAIN, alive, concMax, runeMax, unlock, type World } from './world';
 import { spawnEnemy } from './spawn';
@@ -44,7 +46,7 @@ import { getUp, tickRally, wizardsUp } from './rally';
 import type { Checkpoint } from './mode';
 import { WALL } from './compile';
 
-export const BSTEP = { arrive: 0, ring: 1, spray: 2, place: 3, brute: 4, free: 5, dry: 6, hands: 7, after: 8, repair: 9 } as const;
+export const BSTEP = { arrive: 0, ring: 1, spray: 2, place: 3, brute: 4, breath: 5, free: 6, dry: 7, hands: 8, after: 9, repair: 10 } as const;
 
 /** Each step's group, per driven lane, as [archetype, count]. */
 const GROUPS: Record<number, readonly (readonly [number, number])[]> = {
@@ -74,6 +76,8 @@ export const BWAVES = {
   /** After the lesson the next group comes once this many of the last are left standing, after `freePause`: no lulls. */
   overlap: 1, freePause: 0.5,
   spawnEvery: 0.5,
+  /** s of empty field after the brute's own pause; the well's coughs in it, each [at s, for s, how far its flow drops]. */
+  breath: 8.5, coughs: [[1.2, 0.8, 0.55], [4, 1, 0.75], [6.8, 1.5, 0.95]],
   /** Archers here keep this far off their defence's muzzle: past the flamethrower, inside Place's 18. */
   archerStandoff: 13,
   /** How far out from the wall's line enemies stand to batter it, and north of the stakes they hack at. */
@@ -189,6 +193,19 @@ function failWell(w: World): void {
   runDry(w);
 }
 
+/** The breath's tick (`left` ticks of it to go): the well's flow drops out for a moment and comes back, three times, worse each time. */
+function cough(w: World): void {
+  const d = w.battery!, t = T(BWAVES.breath) - w.enc.state[2], well = siteOf(w.def).well;
+  d.flow[0] = 1;
+  if (w.enc.state[2] <= 0) return; // the first tick: its timer isn't set yet
+  for (const [at, long, deep] of BWAVES.coughs) {
+    const k = (t - T(at)) / T(long);
+    if (k < 0 || k >= 1) continue;
+    d.flow[0] = 1 - deep * (k < 0.15 ? k / 0.15 : (1 - k) / 0.85);
+    if (t === T(at) && well) w.events.push({ tick: w.clock[0], kind: 'note', who: -1, x: well[0], y: well[1], amount: deep, ev: EV.wellCough });
+  }
+}
+
 /** Beat 6: everyone at a defence is put back where they stepped up, and the well goes dark (the gate's fire gutters: below). */
 function runDry(w: World): void {
   const d = w.battery!, tick = w.clock[0];
@@ -270,7 +287,7 @@ function breach(w: World): void {
 /** The well's clockwork, ahead of the runner each tick: the repair's fade, the gate guttering, the well failing, the infusion. */
 function wellClock(w: World): boolean {
   const d = w.battery!, st = w.enc.state;
-  if (d.wellT[2] > 0) { if (++d.wellT[2] === T(WELL.relit)) d.flow[0] = 1; return true; }
+  if (d.wellT[2] > 0) { if (++d.wellT[2] === T(WELL.relit)) d.flow[0] = 1; tickGlass(w); return true; }
   if (d.wellT[1] > 0) { d.wellT[1]++; if (d.wellT[1] === T(WELL.gutter)) gutterGate(w); }
   if (st[1] === BSTEP.free) failWell(w);
   if (st[1] === BSTEP.dry) { if (d.wellT[1] > T(WELL.surge)) infuse(w); return true; }
@@ -282,8 +299,11 @@ function raiseDowned(w: World): void {
   for (let i = 0; i < MAX_SEATS; i++) if (w.bodies.downed[i]) getUp(w, i, BWAVES.wonHp);
 }
 
-/** The fight is won: nobody stays down any more, whatever hurts them. */
-export const fightOver = (w: World): boolean => !!w.battery && w.enc.state[1] >= BSTEP.after;
+/**
+ * The quiet after the fight, until the glass comes back: nobody stays down, whatever hurts them. From then on the map
+ * is dangerous again, and a downed wizard gets up by this fight's rules (tickDowned).
+ */
+export const atRest = (w: World): boolean => !!w.battery && w.enc.state[1] >= BSTEP.after && !glassBack(w);
 
 /**
  * Everyone is down: the step's enemies go, the party gets up where it fell with full health and pools, and the step
@@ -341,9 +361,10 @@ export const LESSON: Script = {
     { id: 'spray', enter: raiseDowned, groups: [GROUPS[BSTEP.spray]], hold: nobodyAtADefence },
     { id: 'place', enter: raiseDowned, groups: [GROUPS[BSTEP.place]], hold: nobodyAtADefence },
     { id: 'brute', enter: raiseDowned, groups: [GROUPS[BSTEP.brute]], hold: nobodyAtADefence },
-    { id: 'free', enter: raiseDowned, groups: FREE, cycle: 'loop', hold: nobodyAtADefence, overlap: BWAVES.overlap, pause: BWAVES.freePause },
+    { id: 'breath', enter: raiseDowned, wait: () => BWAVES.breath, tick: cough },
+    { id: 'free', enter: (w) => { raiseDowned(w); w.battery!.flow[0] = 1; }, groups: FREE, cycle: 'loop', hold: nobodyAtADefence, overlap: BWAVES.overlap, pause: BWAVES.freePause },
     { id: 'dry', end: true },
-    { id: 'hands', enter: raiseDowned, groups: HANDS, cycle: 'list', overlap: BWAVES.overlap, pause: BWAVES.freePause },
+    { id: 'hands', enter: (w) => { raiseDowned(w); sendRaiders(w); }, groups: HANDS, cycle: 'list', overlap: BWAVES.overlap, pause: BWAVES.freePause },
     { id: 'after', enter: raiseDowned, end: true },
     { id: 'repair', end: true },
   ],
@@ -367,6 +388,7 @@ export const BATTERY_CHECKPOINTS: readonly Checkpoint[] = [
       w.battery!.flow[0] = 0; w.battery!.wellT[1] = T(WELL.gutter) - 1; // the gate's fire goes out on the next tick
       for (let i = 0; i < MAX_SEATS; i++) w.seats.runes[i * N_EL + EL.fire - 1] = WELL.own;
       unlock(w, EL.fire, WELL.own); // past the infusion
+      sendRaiders(w, true);
     },
   },
 ];
@@ -374,11 +396,12 @@ export const BATTERY_CHECKPOINTS: readonly Checkpoint[] = [
 /** The last checkpoint the battery has passed. */
 export function batteryReached(w: World): string {
   const s = w.enc.state[1];
-  return s >= BSTEP.after ? 'repair' : s >= BSTEP.free ? 'well-failing' : 'start';
+  return s >= BSTEP.after ? 'repair' : s >= BSTEP.breath ? 'well-failing' : 'start';
 }
 
 export function tickBatteryWaves(w: World): void {
   tickDowned(w);
+  if (w.enc.state[1] >= BSTEP.hands) tickRaiders(w);
   runScript(w, LESSON);
 }
 

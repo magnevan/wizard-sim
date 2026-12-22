@@ -31,6 +31,7 @@ sys.argv = [sys.argv[0], os.devnull]              # (tess_proof reads its option
 import tess_proof as T                             # noqa: E402
 import model_base                                  # noqa: E402
 import stone_styles                                # noqa: E402
+import roundels                                    # noqa: E402
 from paving_edges import FRAYING, LAWNS, bare_edge, kept, lawn_edge   # noqa: E402  (where paving meets lawn, and which edges fray)
 
 ROOT = os.path.join(HERE, '..', '..')
@@ -212,7 +213,7 @@ def inlays(ps, scene_data):
         r1 = ring / 2 + w
         discs = [q for q in pts if g.buffer(-r1).contains(q) and all(math.hypot(q.x - x, q.y - y) > r1 + INLAY_CLEAR for x, y in standing)]
         disc = unary_union([d.buffer(r1 + 0.03, 32) for d in discs]) if discs else Polygon()   # (the ring's own edge: no gap of ground round it)
-        taken = [disc]; st = []
+        taken = [unary_union([disc] + [roundels.circle(r) for r in scene_data.get('roundels', []) if abs(r['h'] - h) < 0.01])]; st = []
         for ln in [border] + axes:
             for run in straight_runs(ln):
                 st += _inlay_run(m, h, run, w, taken)
@@ -223,6 +224,20 @@ def inlays(ps, scene_data):
             if part.geom_type == 'Polygon' and part.area > 1.0: out.append((m, h, part))
         extra.append((m, h, st))
     return out, extra
+
+
+def set_roundels(ps, scene_data, log=print):
+    """ps with every roundel's circle cut out of the paving it lies in (the scene's `roundels`, compile.py), and its
+    stones. Cut first, so courses, bands and the road's own stones all stop at its ring."""
+    ps, extra = list(ps), []
+    for r in scene_data.get('roundels', []):
+        c = roundels.circle(r)
+        i = next((i for i, (m, h, g) in enumerate(ps) if abs(h - r['h']) < 0.01 and g.contains(c)), None)
+        if i is None:   # (compile.py checks the floors; a building's or a kerb's own cut is only known here)
+            log(f"! roundel {r['src']} is not laid: a building or a kerb takes some of its circle"); continue
+        m, h, g = ps[i]; ps[i] = (m, h, g.difference(c))
+        extra.append((m, h, roundels.stones(m, h, r)))
+    return ps, extra
 
 
 def _inlay_run(m, h, ln, w, taken):
@@ -346,8 +361,10 @@ def lay_scene(name, data, force=False, log=print):
     """Lays a compiled scene's stones and writes them. Each piece (a laid floor at one height, connected) is laid
     again only when it or the pattern's code changed: its stones are kept in the file under a key made of both, so an
     edit re-lays only the pieces it touched. Returns {"path", "laid", "kept"} (path None with no laid floors)."""
-    ps, courses = thresholds(pieces(data))
-    ps, inlaid = inlays(ps, data)
+    ps, rounds = set_roundels(pieces(data), data, log)
+    ps, courses = thresholds(ps)
+    ps, inlaid = inlays(ps, data); inlaid += rounds
+    circles = unary_union([roundels.circle(r).buffer(0.05) for r in data.get('roundels', [])])
     out = os.path.join(OUT_DIR, f'{name}-stones.json')
     if not ps:
         if os.path.exists(out): os.remove(out)
@@ -370,7 +387,7 @@ def lay_scene(name, data, force=False, log=print):
             seed = int(hashlib.md5(f'{m}{h}{poly.wkt[:200]}'.encode()).hexdigest()[:8], 16)   # the same piece lays the same
             try:
                 st = stones(m, h, poly, seed)
-                if m in WEAR and (m not in FRAYING or edge is not None): st = weather(m, st, edge, seed, kept(data, h) if m in FRAYING else None, poly)
+                if m in WEAR and (m not in FRAYING or edge is not None): st = weather(m, st, edge, seed, kept(data, h) if m in FRAYING else None, poly.union(circles) if poly.intersects(circles) else poly)   # (a roundel's ring is no edge to wear from)
             except Exception as e:   # (one piece the pattern can't lay keeps its tile; the rest are laid)
                 log(f'{name}: {m} at h={h} ({poly.area:.0f} u2) could not be laid: {type(e).__name__}: {e}'); st = []
             laid += 1

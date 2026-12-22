@@ -78,7 +78,7 @@ This replaces the shape-first order ("every other family in batches: sprays, bea
 1. Fire: Flamethrower (nearly locked), Fire ring, Fire patch, Burn (Self), Fire burst, Burning on bodies.
 2. Cold: Frost spray, Frost ring (anchor, "good for now"), Freezing fog, Chill (Self), Frost burst, Chilled and Frozen on bodies.
 3. Arcane: Arcane beam (anchor, locked), Arcane nova, Arcane blast, Attune (Self), Arcane burst.
-4. Earth: Rock (anchor), Earthquake, Geyser, Bruise (Self), Stone burst (a long narrow line); the big goblin's knockdown (#25).
+4. Earth: Rock (anchor), Earthquake, Geyser, Bruise (Self), Stone burst (a long narrow line); the big goblin's knockdown (#25, done 2026-12-22 with the wizard's, #143, and the smaller goblins' and ally soldier's, #444).
 5. Water: Water spray, Splash ring, Rain, Douse (Self), Water burst, Wet on bodies, puddles.
 6. Lightning: Lightning arc (the arc primitive, drawn twice with chain heal), Discharge, Lightning strike, Shock (Self), Shock burst (the fork), Stunned on bodies.
 7. Life: Life beam, Healing ring, Healing spring, Heal (Self), Healing palm, the imbue's outline.

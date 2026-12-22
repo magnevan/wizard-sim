@@ -303,11 +303,11 @@ describe('building fade, what the walls can\'t say', () => {
     const c = [...(fader as unknown as { cutting: Map<unknown, { k: { value: number } }> }).cutting.values()][0];
     expect(fader.count).toBe(1);
     expect(c.k.value).toBeGreaterThan(0.5);
-    // no volume uniforms: a shader asking for them would get none (the renderer reads each uniform it declares)
+    // every uniform the shader declares is given (the renderer reads each one), and its volumes never fade
     const sh = { uniforms: {} as Record<string, unknown>, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <clipping_planes_fragment>' };
     (mesh.material as THREE.Material).onBeforeCompile(sh as unknown as THREE.WebGLProgramParametersWithUniforms, undefined as unknown as THREE.WebGLRenderer);
     expect(Object.values(sh.uniforms).every((u) => u != null)).toBe(true);
-    expect(sh.uniforms.cutVol).toBeUndefined();
+    expect((sh.uniforms.cutVol as { value: number[] }).value.every((v) => v === 0)).toBe(true);
     expect(mesh.customDepthMaterial).toBeUndefined();
     fader.dispose();
   });

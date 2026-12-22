@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { KIND, MAX_BODIES, MAX_SEATS, type RoomDef, type World } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, type RoomDef, yardNear, type World } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -504,9 +504,12 @@ export class View3D implements GameView {
     prof.begin('kit');
     if (this.kit.ready) {   // (not mid-build: kit-scene.ts load)
       syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
-      if (w.drum) (this.drum ??= new DrumView(this.scene)).sync(w, alpha, now, ground); else this.drum?.sync(w, alpha, now, ground);
-      if (w.bout) (this.bout ??= new BoutView(this.scene)).sync(w, alpha, ground); else this.bout?.sync(w, alpha, ground);
-      if (w.drum) (this.orderly ??= new OrderlyView(this.scene)).sync(w, now, ground); else this.orderly?.sync(w, now, ground);
+      // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard
+      if (w.drum && yardNear(w)) {
+        (this.drum ??= new DrumView(this.scene)).sync(w, alpha, now, ground);
+        (this.bout ??= new BoutView(this.scene)).sync(w, alpha, ground);
+        (this.orderly ??= new OrderlyView(this.scene)).sync(w, now, ground);
+      } else { this.drum?.hide(); this.bout?.hide(); this.orderly?.hide(); }
       this.batteryView.sync(w, ground);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
     }
     if (this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.folk.sync(this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));

@@ -5,7 +5,7 @@
  * She is no body, so she is posed here (as townsfolk.ts poses the scenery people). All of it is read from w.drum.
  */
 import * as THREE from 'three';
-import { MAX_SEATS, ORDERLY, T, drumAt, orderlyAt, orderlyLight, type World } from '@wizard-sim/sim';
+import { MAX_SEATS, ORDERLY, T, drumAt, orderlyAt, orderlyLight, practiceDrum, type World } from '@wizard-sim/sim';
 import { instance, litLook, model, pose, type Inst } from '../art/model-pose';
 import { BODY_SCALE } from './bodies';
 
@@ -15,6 +15,7 @@ const FROM_Y = 2, TO_Y = 1.2;
 
 export class OrderlyView {
   private group = new THREE.Group();
+  private parent: THREE.Object3D;
   private holder = new THREE.Group();
   private inst: Inst | null = null;
   private disc: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
@@ -38,14 +39,19 @@ export class OrderlyView {
       this.lines.push({ beam, ring });
       this.group.add(beam, ring);
     }
-    parent.add(this.group);
+    this.parent = parent;
   }
+
+  /** Out of the scene while nobody is near: a hidden group's matrices would still be updated every frame. */
+  hide(): void { this.group.removeFromParent(); }
 
   /** `ground` turns a sim point into the scene position of the ground there; `now` is the page's clock (ms). */
   sync(w: World, now: number, ground: (x: number, y: number) => THREE.Vector3): void {
+    if (!this.group.parent) this.parent.add(this.group);
     const d = w.drum;
     this.group.visible = !!d;
     if (!d) return;
+    this.glow.visible = practiceDrum(w); // as the drum's (view3d/drum.ts)
     const [ox, oy] = orderlyAt(w), [cx, cy] = drumAt(w), light = orderlyLight(w), lit = light > 0, k = 0.45 + 0.55 * light, t = now / 1000;
     this.group.position.copy(ground(ox, oy));
     this.disc.material.color.setHex(lit ? LIGHT : DARK);

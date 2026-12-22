@@ -16,8 +16,8 @@
  * A station that acts on you (the slam, the bolts, the rush) waits until someone has stood in it for YARD.ready, so
  * you see it and its keys first. The sparring soldiers can't be beaten and never leave their station: with nobody there they wait at their spot
  * (EnemyRules.restAt). Nobody dies here: no encounter runs (enc.state[0] stays 0), so a wizard at 0 hp gets up whole
- * (body-ticks.ts tickHealth), and lies still a moment first (below). In the opening's one world the yard is laid out as
- * a wizard comes near (atYard), and shelters whoever is in it while the battery's fight runs (inYard).
+ * (body-ticks.ts tickHealth), and lies still a moment first (below). Only the room `yard` has it: the opening's drill is
+ * the drum's (yard-gate.ts).
  *
  * Spots are the level's Markers, by id: straw-0..3, heavy, heavy-ring, retreat, parry, parry-home, hands, hands-in-0..3,
  * focus, gate (the way in from the north road). Everything is state in w.yard and runs inside step(), so it rolls back and replays like the rest.
@@ -70,8 +70,6 @@ export const YARD = {
   ring: 6, rearm: 10,
   /** s before knocked-down straw goblins stand again. */
   strikeBack: 12,
-  /** In the one world: the yard is laid out once a wizard is this near a station, and shelters those this near one. */
-  wake: 50, shelter: 35,
   /** s a wizard lies still after fainting. */
   faint: 1.5,
   /** The training buckler's guard HP, times a Mirror buckler's. */
@@ -87,16 +85,9 @@ export function newYard(): Yard {
   return { state: new Int32Array(YS_LEN), tag: new Uint8Array(MAX_BODIES) };
 }
 
-/** A station's spot: the yard's own room names it `id`, the opening's one world `yard--id` (tools/kit/compose.py). */
-export const yardMarker = (w: World, id: string): MarkerDef | undefined => markerOf(w.def, `yard--${id}`) ?? (w.def.id === 'yard' ? markerOf(w.def, id) : undefined);
+/** A station's spot. */
+export const yardMarker = (w: World, id: string): MarkerDef | undefined => markerOf(w.def, id);
 const at = yardMarker;
-/** The stations' markers, for how near the yard a wizard is. */
-const SPOTS = ['strike', 'heavy', 'retreat', 'parry', 'parry-home', 'hands', 'focus'] as const;
-const within = (w: World, i: number, r: number): boolean => SPOTS.some((id) => near(w, i, at(w, id), r));
-/** Is wizard i in the yard (no downing there)? */
-export const inYard = (w: World, i: number): boolean => within(w, i, YARD.shelter);
-/** Is anyone near enough to lay the yard out? */
-export const atYard = (w: World): boolean => wizards(w).some((i) => within(w, i, YARD.wake));
 const wizards = (w: World): number[] => {
   const out: number[] = [];
   for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && w.bodies.kind[s] === KIND.wizard) out.push(s);
@@ -203,7 +194,7 @@ export function lateYard(w: World): void {
   if (!st[YS.laid]) return;
   for (const e of w.events) {
     // a wizard who fainted lies still a moment (they're already up at full hp)
-    if (e.kind === 'fizzle' && e.ev === EV.downed && e.who >= 0 && e.who < MAX_SEATS && inYard(w, e.who)) b.down[e.who] = Math.max(b.down[e.who], T(YARD.faint));
+    if (e.kind === 'fizzle' && e.ev === EV.downed && e.who >= 0 && e.who < MAX_SEATS) b.down[e.who] = Math.max(b.down[e.who], T(YARD.faint));
     // RETREAT: the mallet's slams that hit nobody, in a row
     if (e.kind === 'note' && e.ev === EV.slamDone && y.tag[e.who] === YTAG.mallet) st[YS.dodged] = e.amount === 1 ? 0 : st[YS.dodged] + 1;
     // PARRY: a bolt sent back
@@ -219,13 +210,6 @@ export function lateYard(w: World): void {
   if (st[YS.hands] === 1 && !tagged(w, YTAG.goblin).length) { st[YS.hands] = 2; finish(w, YST.hands); }
   // FOCUS: the plain blade is in someone's hand
   if (ws.some((i) => w.seats.weapon[i] === EL.sigil && w.seats.weaponUses[i] > 0)) finish(w, YST.focus);
-}
-
-/** The party just inside the yard's way in (the one world's `yard` checkpoint). */
-export function toYardGate(w: World): void {
-  const gate = at(w, 'gate');
-  if (!gate) return;
-  for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) { w.bodies.x[i] = gate.x - 1.5 - Math.floor(i / 2) * 1.2; w.bodies.y[i] = gate.y - 0.6 + (i % 2) * 1.2; }
 }
 
 /** The yard's places to start from: the beginning, and at the rack with every lesson done. */

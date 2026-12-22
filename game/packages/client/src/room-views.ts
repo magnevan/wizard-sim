@@ -31,10 +31,10 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
   infirmary: { banner: (k, w, t) => k.prompt(infirmaryPrompt(w, k.seat()), t) },
   yard: { banner: (k, w, t) => k.prompt(yardPrompt(w, k.seat()), t) },
   drum: { banner: (k, w, t) => k.prompt(drumPrompt(w, k.seat()), t) },
-  // the one world: the yard's prompt where its stations are, the infirmary's near its well, else the battery's lesson once it has begun
+  // the one world: the drill's prompt on the yard's floor, the infirmary's near its well, else the battery's lesson once it has begun
   opening: {
     banner: (k, w, t) => {
-      const p = yardPrompt(w, k.seat()) ?? (atInfirmary(w) ? infirmaryPrompt(w, k.seat()) : undefined);
+      const p = drumPrompt(w, k.seat()) ?? (atInfirmary(w) ? infirmaryPrompt(w, k.seat()) : undefined);
       if (p || !w.battery) k.prompt(p, t); else k.lesson(w, t);
     },
   },

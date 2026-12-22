@@ -140,16 +140,16 @@ export class Townsfolk {
   /**
    * Pose everyone near the view for this moment (s, the page's clock); people whose model hasn't loaded yet join when it
    * has. Those out of reach leave the scene, so a place across the map costs nothing, and
-   * are where they belong when they come back into it. `at` is what the camera looks at, `gone` the model of someone who is elsewhere now,
+   * are where they belong when they come back into it. `at` is what the camera looks at, `gone` the models of those who are elsewhere now,
    * `listener` whom a speaker is speaking to (undefined: they aren't).
    */
-  update(now: number, at: { x: number; z: number }, viewH: number, beat: Beat, wellFreed: boolean, watch?: { x: number; z: number }, gone?: string, tentLit = false, listener?: (who: SpeakerKey) => { x: number; z: number } | undefined): void {
+  update(now: number, at: { x: number; z: number }, viewH: number, beat: Beat, wellFreed: boolean, watch?: { x: number; z: number }, gone: readonly string[] = [], tentLit = false, listener?: (who: SpeakerKey) => { x: number; z: number } | undefined): void {
     const dt = Math.min(0.1, Math.max(0, now - this.last));
     this.last = now;
     const reach2 = (REACH * viewH) ** 2, near = (x: number, z: number) => (x - at.x) ** 2 + (z - at.z) ** 2 < reach2;
     for (let k = this.waiting.length - 1; k >= 0; k--) {
       const spots = this.waiting[k], { x, z, p } = spots[beat];
-      if (!near(x, z) || p.slug === gone) continue;
+      if (!near(x, z) || gone.includes(p.slug)) continue;
       const m = model(p.slug);
       if (!m) continue;
       const inst = instance(p.slug, m, litLook);
@@ -162,7 +162,7 @@ export class Townsfolk {
     }
     for (const s of this.shown) {
       const to = s.spots[beat], p = to.p, at = s.holder.position;
-      if (!near(to.x, to.z) || p.slug === gone) { s.holder.removeFromParent(); continue; }
+      if (!near(to.x, to.z) || gone.includes(p.slug)) { s.holder.removeFromParent(); continue; }
       if (!s.holder.parent) { this.group.add(s.holder); at.set(to.x, to.y, to.z); s.face = to.face; s.to = to; s.seat = 0; s.props = p.props; }
       const m = model(p.slug)!, fx = Math.cos(to.face), fz = Math.sin(to.face);
       let dx = to.x - at.x, dz = to.z - at.z, left = Math.hypot(dx, dz);

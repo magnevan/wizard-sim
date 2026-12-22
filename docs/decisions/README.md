@@ -145,6 +145,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [The grey flame room burns passive bodies that only Fire touches](code/2026-12-22-flame-grey.md)
 - 2026-12-22 · [The gate's people answer an archer, with no new state](code/2026-12-22-gate-answers-archers.md)
 - 2026-12-22 · [The returning glass is one growing wall, placed by the repair's clock](code/2026-12-22-glass-returns.md)
+- 2026-12-22 · [The people who lead the way are ally bodies the sim walks along marked routes](code/2026-12-22-guide-in-the-sim.md)
 - 2026-12-22 · [The well's knots all stand on the camera's side, two of them on the thick arms in front](code/2026-12-22-knots-you-can-see.md)
 - 2026-12-22 · [The lawn ambush is its own state beside the battery's fight, and starts just off screen](code/2026-12-22-lawn-ambush.md)
 - 2026-12-22 · [The sergeant's walk for the line is its own machine on her body and state](code/2026-12-22-line-bout.md)

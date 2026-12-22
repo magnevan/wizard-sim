@@ -51,6 +51,17 @@ const LIST = [
   { key: 'hornTwice', who: 'From the wall', place: 'battery', text: 'The horn. Twice.', seconds: 2.5 },
   { key: 'crunch', who: 'Far to the west', place: 'battery', text: 'A long, splintering crunch. The glass has stopped.', seconds: 3.5 },
   { key: 'thatWasTwo', by: 'gateSergeant', text: "That was two. The gate's ours. The well's yours.", seconds: 3.5 },
+  { key: 'gotIn', by: 'youngGuard', text: 'Goblins got in! The sergeant needs hands at the main gate.', seconds: 3.5 },
+  { key: 'thisWay', by: 'youngGuardOnWay', text: 'This way!', seconds: 2 },
+  { key: 'practice', by: 'youngGuardOnWay', text: 'Practice goblins. Cut us a way through!', seconds: 3 },
+  { key: 'mends', by: 'youngGuardOnWay', text: "You mend machines, don't you? You'll have plenty to do today.", seconds: 4 },
+  { key: 'comeOn', by: 'youngGuardOnWay', text: 'Come on! This way!', seconds: 2.5 },
+  { key: 'watchIt', by: 'youngGuardOnWay', text: "Hey! Watch that thing, I'm on your side!", seconds: 2.5 },
+  { key: 'helpHere', by: 'youngGuardAtYard', text: "Sergeant! Help's here.", seconds: 2.5 },
+  { key: 'followMe', by: 'leadOrderly', text: "Stay close. It's down this road.", seconds: 3 },
+  { key: 'comeAlong', by: 'leadOrderly', text: "Please. They can't wait.", seconds: 2.5 },
+  { key: 'cutThrough', by: 'leadOrderly', text: "I can't get through that. Cut it!", seconds: 3 },
+  { key: 'hereWeAre', by: 'leadOrderlyThere', text: 'Here. Come and see the well.', seconds: 3 },
 ] as const satisfies readonly Line[];
 
 export type LineKey = (typeof LIST)[number]['key'];

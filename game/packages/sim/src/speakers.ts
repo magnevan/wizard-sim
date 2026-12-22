@@ -9,6 +9,7 @@ import { sergeantAtGate } from './battery-guard';
 import { BS } from './bout';
 import { DRUM_PHASE, DS } from './drum';
 import { len } from './geom';
+import { leadBody, LEAD_GUARD, ORDERLY_LEAD } from './guide';
 import { infirmaryWell } from './infirmary';
 import { lineLaid } from './line-bout';
 import { orderlyPlace } from './orderly';
@@ -58,6 +59,13 @@ const SPEAKER_LIST = {
   // and once she has come to the battery
   gateSergeant: { who: 'Sergeant', place: 'battery', reach: 50, body: sergeantAtGate },
   orderly: { who: 'Orderly', place: 'yard', reach: 40, spot: (w) => { if (!w.drum) return undefined; const { x, y } = orderlyPlace(w); return [x, y]; } },
+  // the two who lead the way (guide.ts)
+  youngGuard: { who: 'Young guard', place: 'court', reach: 45, body: (w) => leadBody(w, LEAD_GUARD) },
+  // (on the way his lines don't wait behind the teacher's)
+  youngGuardOnWay: { who: 'Young guard', place: 'road', reach: 45, body: (w) => leadBody(w, LEAD_GUARD) },
+  youngGuardAtYard: { who: 'Young guard', place: 'yard', reach: 45, body: (w) => leadBody(w, LEAD_GUARD) },
+  leadOrderly: { who: 'Orderly', place: 'road', reach: 40, body: (w) => leadBody(w, ORDERLY_LEAD) },
+  leadOrderlyThere: { who: 'Orderly', place: 'infirmary', reach: 40, body: (w) => leadBody(w, ORDERLY_LEAD) },
   // (he shows the exercise with her, and sits where the drum knocked him down: line-bout.ts)
   oldSoldier: { who: 'Old soldier', place: 'yard', reach: 40, spot: (w) => (lineLaid(w) ? [w.bout!.at[0], w.bout!.at[1]] : undefined) },
   // the one with his arm in a sling: from the yard he is heard by whoever goes out by the main gate beside it

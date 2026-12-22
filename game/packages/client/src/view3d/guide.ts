@@ -1,0 +1,96 @@
+/**
+ * The people you follow (sim guide.ts), drawn from w.guide alone, so a late joiner and a rollback see them right:
+ * their bodies' standing poses (the young guard waves while he waits), an arrow on the ground for a wizard who has run
+ * ahead of the guard, and the view's small lean towards them while they wait for you.
+ */
+import * as THREE from 'three';
+import { LEAD_GUARD, LEADERS, LEAD_PHASE, leadAlong, leadBody, leadFlinch, leadPhase, leadRoutes, leadWaiting, leaderOf, routeAt, routePoint, MAX_SEATS, KIND, type World } from '@wizard-sim/sim';
+import { tag } from '../census';
+import type { BodyFx } from './fx/infusion';
+
+/** s of standing before the guard waves, s a wave takes and s between waves. */
+const WAVE_AFTER = 0.6, WAVE = 2.2, EVERY = 4;
+/** u along the route a wizard is past a leader before the arrow shows, and how far on it points. */
+const AHEAD = 6, POINT = 8;
+/** The most (u) the view leans towards a waiting guard, the share of the way it goes, and how far off one is still leaned to. */
+const LEAN = 3, LEAN_SHARE = 0.35, LEAN_REACH = 22;
+
+/** A leader's pose as they stand (walking and running are the body's own); null for anybody else. */
+export function guideBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
+  const n = leaderOf(w, i);
+  if (n < 0) return null;
+  const now = (w.clock[0] + alpha) / 60;
+  const pose: BodyFx = { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [] };
+  if (n !== LEAD_GUARD) return { ...pose, move: 'idle', t: now % 3, walk: 'whole' };
+  if (leadFlinch(w, n) > 0) return { ...pose, move: 'scared', t: 0.5 + now % 1.5, walk: 'whole' };
+  const waited = leadWaiting(w, n) / 60 - WAVE_AFTER, turn = waited % EVERY;
+  return waited >= 0 && turn < WAVE ? { ...pose, move: 'wave', t: turn, walk: 'whole' } : { ...pose, move: 'idle', t: now % 3.9, walk: 'whole' };
+}
+
+/** A chevron lying on the ground, pointing along +x. */
+function chevron(): THREE.BufferGeometry {
+  const s = new THREE.Shape([new THREE.Vector2(0.55, 0), new THREE.Vector2(-0.15, 0.6), new THREE.Vector2(-0.5, 0.6), new THREE.Vector2(0.2, 0), new THREE.Vector2(-0.5, -0.6), new THREE.Vector2(-0.15, -0.6)]);
+  return new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2);
+}
+
+export class GuideView {
+  private group = new THREE.Group();
+  private arrows: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[][] = [];
+  private lean = { x: 0, y: 0 };
+
+  constructor(private parent: THREE.Object3D) {
+    tag(this.group, 'effects');
+    const geo = chevron();
+    for (let s = 0; s < MAX_SEATS; s++) {
+      this.arrows.push([0, 1, 2].map(() => {
+        const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffd76a, transparent: true, depthWrite: false, depthTest: false }));
+        m.renderOrder = 5;
+        return m;
+      }));
+    }
+  }
+
+  hide(): void { this.group.removeFromParent(); this.lean.x = this.lean.y = 0; }
+
+  /** The arrows of this screen's wizards. `ground` turns a sim point into the scene position of the ground there. */
+  sync(w: World, now: number, local: (seat: number) => boolean, at: (i: number) => readonly [number, number], ground: (x: number, y: number) => THREE.Vector3): void {
+    if (!this.group.parent) this.parent.add(this.group);
+    const routes = leadRoutes(w.def);
+    for (let s = 0; s < MAX_SEATS; s++) {
+      let to: [number, number] | undefined, x = 0, y = 0;
+      for (let n = 0; n < LEADERS.length; n++) {
+        const r = routes[n], phase = leadPhase(w, n);
+        if (!r || !w.seats.active[s] || w.bodies.kind[s] !== KIND.wizard || !local(s) || (phase !== LEAD_PHASE.lead && phase !== LEAD_PHASE.back)) continue;
+        [x, y] = at(s);
+        const mine = routeAt(r, x, y);
+        if (mine > leadAlong(w, n) + AHEAD && mine < r.s[r.s.length - 1] - 2) to = routePoint(r, mine + POINT);
+      }
+      this.arrows[s].forEach((m, k) => {
+        // in the scene only while it shows, so idle arrows cost the frame nothing
+        if (!to) { m.removeFromParent(); return; }
+        if (!m.parent) this.group.add(m);
+        const dx = to[0] - x, dy = to[1] - y, d = Math.hypot(dx, dy) || 1, u = 1.8 + k * 0.9;
+        m.position.copy(ground(x + (dx / d) * u, y + (dy / d) * u));
+        m.position.y += 0.12;
+        m.rotation.y = -Math.atan2(dy, dx);
+        m.material.opacity = 0.45 + 0.45 * Math.max(0, Math.sin(now / 160 - k * 1.1));
+      });
+    }
+  }
+
+  /** How far (sim u) the view leans from the party's middle (x, y) towards a leader waiting for them, eased. */
+  towards(w: World, x: number, y: number, dt: number): { x: number; y: number } {
+    let tx = 0, ty = 0;
+    for (let n = 0; n < LEADERS.length; n++) {
+      const i = leadBody(w, n), phase = leadPhase(w, n);
+      if (i < 0 || phase !== LEAD_PHASE.lead) continue;
+      const dx = w.bodies.x[i] - x, dy = w.bodies.y[i] - y, d = Math.hypot(dx, dy);
+      if (d > LEAN_REACH || d < 1) continue;
+      const u = Math.min(LEAN, d * LEAN_SHARE) / d;
+      tx = dx * u; ty = dy * u;
+    }
+    const k = 1 - Math.exp(-dt * 1.5);
+    this.lean.x += (tx - this.lean.x) * k; this.lean.y += (ty - this.lean.y) * k;
+    return this.lean;
+  }
+}

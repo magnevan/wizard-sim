@@ -21,8 +21,9 @@ import { ARCH, ARCHETYPES, ATTACK } from './archetypes';
 import { courtLeaveTo } from './court';
 import { boutPresence, boutPress, newBout } from './bout';
 import { layLine, lineStruck, tickLine } from './line-bout';
-import { hasRoad, lateRoad, newRoad, tickRoad } from './road';
+import { hasRoad, lateRoad, newRoad, roadStruck, tickRoad } from './road';
 import { withTalk } from './talk';
+import { withGuide } from './guide';
 import { withTeach } from './teaching';
 import { withDrill } from './yard-gate';
 import { drumSlack, drumStruck, layDrum, newDrum, tickDrum } from './drum';
@@ -367,6 +368,7 @@ function withRoad(m: Mode): Mode {
     state: (w, opts) => { m.state?.(w, opts); if (hasRoad(w.def)) w.road = newRoad(); },
     director: (w) => { if (w.road) tickRoad(w); m.director(w); },
     late: (w) => { m.late?.(w); if (w.road) lateRoad(w); },
+    struck: (w, src, t, o) => roadStruck(w, src, t, o) ?? m.struck?.(w, src, t, o),
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.road ? [w.road] : [])],
   };
 }
@@ -385,7 +387,7 @@ function withAmbush(m: Mode): Mode {
   };
 }
 
-export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: withTalk(DRUM_MODE), flame: FLAME_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withTalk(withTeach(withDrill(withAmbush(withRoad(withInfirmary(OPENING_MODE)))))) };
+export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: withTalk(DRUM_MODE), flame: FLAME_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withTalk(withGuide(withTeach(withDrill(withAmbush(withRoad(withInfirmary(OPENING_MODE))))))) };
 
 const ROOM_MODE: Readonly<Record<Room, ModeId>> = {
   sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', drum: 'drum', flame: 'flame', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'opening',

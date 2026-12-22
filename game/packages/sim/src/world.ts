@@ -688,6 +688,8 @@ export function unlock(w: World, id: number, max: number): void {
   if (w.party && id >= 1 && id <= KEYED_EL) w.party.pools[id - 1] = Math.max(w.party.pools[id - 1], max);
 }
 
+/** People who lead the way (guide.ts): per leader ints and places along their route, and per seat ticks without input. */
+export interface Guide { state: Int32Array; pos: Float64Array; idle: Int32Array }
 /** The opening's spoken lines (talk.ts): per place the one being said and those waiting, and when each was last asked for. */
 export interface Talk { state: Int32Array; queue: Int32Array; by: Int32Array; told: Int32Array }
 
@@ -733,6 +735,8 @@ export interface World {
   ambush: Ambush | null;
   /** The road to the infirmary's straw and thorns (road.ts): a world whose room has their markers. */
   road: Road | null;
+  /** People who lead the way (guide.ts): a world whose room has their routes. */
+  guide: Guide | null;
   /** The practice drum's state (drum.ts). Only a drum world has one. */
   drum: Drum | null;
   /** The sergeant's exercise (line-bout.ts), in a drum world. */
@@ -924,7 +928,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, drum: null, bout: null, flame: null, talk: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, drum: null, bout: null, flame: null, talk: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     events: [],
   };
   mode.state?.(w, opts);

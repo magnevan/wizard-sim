@@ -1,6 +1,6 @@
 /**
- * The things on the way to cut (docs/explorations/2026-12-21-first-stage.md, "The road down"): straw goblins fallen off a
- * cart along the balcony, and three clumps of thorn vines across the road from the main gate to the infirmary, each
+ * The things on the way to cut (docs/explorations/2026-12-21-first-stage.md, "The road down"): straw goblins on their
+ * stands by a tipped cart, one and then a pair (the place for a Strike and a Sweep), and three clumps of thorn vines across the road from the main gate to the infirmary, each
  * thicker than the last. The straw is harmless and gives nothing. A thorn knot falls to one blow of the plain blade, so
  * one Sweep clears a clump, and scratches whoever cuts it, lightly: nobody has Life yet. They are no part of the
  * infirmary's knots (infirmary.ts) or of any fight.
@@ -9,6 +9,7 @@
  * laid once a wizard comes within ROAD.near of its first marker. why: code/2026-12-22-road-dressing
  */
 import { ARCH, ARCHETYPES } from './archetypes';
+import type { Blow } from './blows';
 import { T } from './config';
 import { EL } from './elements';
 import { len } from './geom';
@@ -52,7 +53,18 @@ export function roadGroups(def: RoomDef): RoadGroup[] {
   return out;
 }
 export const hasRoad = (def: RoomDef): boolean => roadGroups(def).length > 0;
-export const newRoad = (): Road => ({ state: new Int32Array(1 + MAX_SEATS) });
+export const newRoad = (): Road => ({ state: new Int32Array(1 + MAX_SEATS * 2) });
+/** The blows a seat has landed on the straw by the cart, bits in w.road.state[1 + MAX_SEATS + seat]: the lesson's (client road-text.ts). */
+export const STRAW_DID = { strike: 1, sweep: 2 } as const;
+export const strawDid = (w: World, i: number): number => w.road?.state[1 + MAX_SEATS + i] ?? 0;
+
+/** Notes a plain blade's blow on the straw; the blow lands as usual (Mode.struck). */
+export function roadStruck(w: World, src: number, t: number, o: Blow): undefined {
+  if (!w.road || src >= MAX_SEATS || w.bodies.kind[t] !== KIND.enemy || w.bodies.arch[t] !== ARCH.loose) return undefined;
+  if (o.move === 'sweep') w.road.state[1 + MAX_SEATS + src] |= STRAW_DID.sweep;
+  else if (!o.heavy) w.road.state[1 + MAX_SEATS + src] |= STRAW_DID.strike;
+  return undefined;
+}
 
 /** Is group `group` laid (its bodies spawned)? */
 export const roadLaid = (w: World, group: number): boolean => !!w.road && (w.road.state[0] & (1 << group)) !== 0;

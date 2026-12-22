@@ -1,4 +1,4 @@
-// The way to the infirmary (road.ts): fallen straw by the balcony, three clumps of thorns across the road, cut with the blade.
+// The way to the infirmary (road.ts): straw goblins by the tipped cart, three clumps of thorns across the road, cut with the blade.
 import { describe, expect, it } from 'vitest';
 import { ARCH, BTN, EL, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, ROAD, createWorld, quantize, roadGroups, roadStanding, step, type PlayerInput, type World } from '../src';
 import { remaining } from '../src/encounter';
@@ -29,7 +29,7 @@ describe('the road to the infirmary', () => {
     const w = createWorld(7, 1, { room: 'opening' });
     const g = roadGroups(w.def);
     expect(g.map((o) => o.id)).toEqual(['straw', 'thorns-0', 'thorns-1', 'thorns-2']);
-    expect(g.map((o) => o.markers.length)).toEqual([6, 5, 7, 10]);
+    expect(g.map((o) => o.markers.length)).toEqual([3, 5, 7, 10]);
   });
 
   it('lays every knot and straw on its marker, clear of walls', () => {
@@ -83,7 +83,7 @@ describe('the road to the infirmary', () => {
     stand(w, m.x - 1, m.y);
     run(w, 2);
     const n = bodies(w, ARCH.loose).length, hp = w.bodies.hp[0];
-    expect(n).toBe(6);
+    expect(n).toBe(3);
     sweep(w);
     expect(bodies(w, ARCH.loose).length).toBeLessThan(n);
     expect(w.bodies.hp[0]).toBe(hp);

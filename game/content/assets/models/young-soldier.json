@@ -8,9 +8,9 @@
    "stride": 1.5168
   },
   "run": {
-   "source": "walking",
-   "duration": 1.0417,
-   "stride": 1.5168
+   "source": "running",
+   "duration": 0.625,
+   "stride": 1.791
   },
   "practise": {
    "source": "practise",
@@ -35,6 +35,14 @@
   "limp": {
    "source": "limp",
    "duration": 3.5
+  },
+  "idle": {
+   "source": "idle",
+   "duration": 4.0
+  },
+  "wave": {
+   "source": "wave",
+   "duration": 2.2083
   }
  },
  "attacks": [],
@@ -66,6 +74,13 @@
    "build": [
     0.97,
     0.97
+   ]
+  },
+  "guard": {
+   "shapes": [],
+   "build": [
+    1.1,
+    1.1
    ]
   },
   "bette": {

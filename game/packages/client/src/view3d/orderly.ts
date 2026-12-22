@@ -7,7 +7,7 @@
  * She is no body, so she is posed here (as townsfolk.ts poses the scenery people). All of it is read from w.drum.
  */
 import * as THREE from 'three';
-import { DS, MAX_SEATS, ORDERLY, T, drumAt, nearestSeat, orderlyAt, orderlyLight, orderlyPlace, practiceDrum, speakingFor, type OrderlyPlace, type World } from '@wizard-sim/sim';
+import { DS, MAX_SEATS, ORDERLY, ORDERLY_LEAD, leadBody, T, drumAt, nearestSeat, orderlyAt, orderlyLight, orderlyPlace, practiceDrum, speakingFor, type OrderlyPlace, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { instance, litLook, model, pose, type Inst } from '../art/model-pose';
 import { BODY_SCALE } from './bodies';
@@ -78,8 +78,9 @@ export class OrderlyView {
   sync(w: World, now: number, ground: (x: number, y: number) => THREE.Vector3): void {
     if (!this.group.parent) this.parent.add(this.group);
     const d = w.drum;
-    this.group.visible = !!d;
-    if (!d) return;
+    // once she leads the way down she is a body of her own (guide.ts)
+    this.group.visible = !!d && (practiceDrum(w) || leadBody(w, ORDERLY_LEAD) < 0);
+    if (!d || !this.group.visible) return;
     this.glow.visible = practiceDrum(w); // as the drum's (view3d/drum.ts)
     const [ox, oy] = orderlyAt(w), [cx, cy] = drumAt(w), light = orderlyLight(w), lit = light > 0, k = 0.45 + 0.55 * light, t = now / 1000;
     this.group.position.copy(ground(ox, oy));

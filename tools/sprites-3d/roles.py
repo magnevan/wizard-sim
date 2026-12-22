@@ -55,9 +55,9 @@ ROLES = {
     'sergeant': {'walk': 'sgt_walk', 'run': 'sgt_run', 'attack': [],
                  'loops': {k: 'sgt_' + k for k in ('idle', 'smash', 'rock', 'thrust', 'kneel')}},
     # the yard's three soldiers and the start court's people (2026-12-22): scenery, their moves made by people_moves.py;
-    # what the soldiers' are for is in view3d/townsfolk.ts. They only walk, so the run every model must name is the walk
-    **{k: {'walk': 'walking', 'run': 'running' if k.startswith('graduate') else 'walking', 'attack': [], 'loops': {m: m for m in moves}} for k, moves in {
-        'old-soldier': ('teach', 'hurt', 'rest', 'groan', 'standup', 'floor', 'idle', 'hop', 'strike', 'fall', 'rise'), 'young-soldier': ('practise', 'scared', 'rest', 'standup', 'floor', 'limp'),
+    # what the soldiers' are for is in view3d/townsfolk.ts. The graduates run out ahead and the young soldier leads the way; the rest only walk, so the run every model must name is the walk
+    **{k: {'walk': 'walking', 'run': 'running' if k.startswith('graduate') or k == 'young-soldier' else 'walking', 'attack': [], 'loops': {m: m for m in moves}} for k, moves in {
+        'old-soldier': ('teach', 'hurt', 'rest', 'groan', 'standup', 'floor', 'idle', 'hop', 'strike', 'fall', 'rise'), 'young-soldier': ('practise', 'scared', 'rest', 'standup', 'floor', 'limp', 'idle', 'wave'),
         'sling-soldier': ('sit', 'tense'),
         # the start court's teacher and two graduates (view3d/teaching.ts)
         'master': ('read', 'say'), 'graduate-1': ('watch', 'after', 'cheer'), 'graduate-2': ('watch', 'after', 'cheer')}.items()},

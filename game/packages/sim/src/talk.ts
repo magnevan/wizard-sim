@@ -102,6 +102,12 @@ function waiting(w: World, key: LineKey): boolean {
   return w.talk!.queue.subarray(q, q + TALK.queue).includes(id + 1);
 }
 
+/** Has line `key` been said, or dropped for want of anyone to hear it: asked for, and no longer waiting or being said? */
+export function lineDone(w: World, key: LineKey): boolean {
+  const tk = w.talk, id = lineId(key);
+  return !!tk && !!tk.told[id] && !waiting(w, key) && tk.state[PLACE_OF[id] * SLOTS + TS.line] !== id + 1;
+}
+
 /** Is nothing being said or waiting where line `key` belongs? */
 function quietFor(w: World, key: LineKey): boolean {
   const tk = w.talk!, p = PLACE_OF[lineId(key)];

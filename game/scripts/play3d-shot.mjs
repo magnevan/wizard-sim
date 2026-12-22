@@ -170,6 +170,18 @@ const SHOTS = [
   { name: 'yard-soldiers-over', q: 'shot=opening-soldiers-over&cam=16' },
   { name: 'yard-bales', q: 'shot=opening-bales&cam=14' },
   { name: 'yard-loose-close', q: 'shot=opening-loose&cam=14' },
+  // following the young guard and the orderly (--only lead-road,lead-straw,lead-yard,lead-ahead,lead-nurse; -close zoomed in)
+  { name: 'lead-court', q: 'shot=lead-court&cam=30' },
+  { name: 'lead-road', q: 'shot=lead-road&cam=30' },
+  { name: 'lead-straw', q: 'shot=lead-straw&cam=30' },
+  { name: 'lead-pair', q: 'shot=lead-pair&cam=20' },
+  { name: 'lead-say', q: 'shot=lead-say&cam=30' },
+  { name: 'lead-say-off', q: 'shot=lead-say-off&cam=30' },
+  { name: 'lead-yard', q: 'shot=lead-yard&cam=30' },
+  { name: 'lead-ahead', q: 'shot=lead-ahead&cam=30' },
+  { name: 'lead-nurse', q: 'shot=lead-nurse&cam=30' },
+  { name: 'lead-road-close', q: 'shot=lead-road&cam=13' },
+  { name: 'lead-straw-close', q: 'shot=lead-straw&cam=14' },
   // somebody speaking (--only say-sergeant,say-soldier,say-soldier-off,say-guard-off,say-nurse,say-nurse-off,say-teacher,say-teacher-off, and
   // say-sergeant-720,say-nurse-off-720 on a small screen): client captions.ts
   ...['say-sergeant', 'say-soldier', 'say-soldier-off', 'say-guard-off', 'say-nurse-off', 'say-teacher-off'].map((name) => ({ name, q: `shot=${name}` })),

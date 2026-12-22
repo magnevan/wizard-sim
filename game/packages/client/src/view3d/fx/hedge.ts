@@ -4,18 +4,19 @@
  * runs along it from where it struck, low and quick, and leaves the leaves behind it charred until they recover.
  * why: code/2026-12-21-coat-and-hedge-looks
  */
-import { EL, EV, N_EL, WALL, type World } from '@wizard-sim/sim';
+import { EL, EV, MAX_WALLS, N_EL, WALL, workAdd, type World } from '@wizard-sim/sim';
 import type { SpellLights } from './lights';
 import type { V3 } from './math';
 import type { Batch, RGB } from './standins-batch';
 import { TickList } from './tick-list';
+import { WeaponSurface } from './weapon-surface';
 
 const hash = (n: number): number => { const x = Math.sin(n * 12.9898 + 3.7) * 43758.5453; return x - Math.floor(x); };
 const clamp = (x: number): number => Math.max(0, Math.min(1, x));
 const mix = (a: RGB, b: RGB, k: number): RGB => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 
 /** How fast fire runs along the hedge (u/s), how long it burns at a spot (s), and when the char there has healed (s). */
-const RUN = 3.6, BURN = 1.3, HEALED = 3.2;
+const RUN = 2.6, BURN = 2, HEALED = 4.2;
 /** Fire striking within this far (u) and this soon (ticks) of a blaze already running is the same blaze. */
 const SAME_R = 0.9, SAME_T = 24;
 /** The hedge's height (u), a little over the stone's; tufts of leaves along each u of it, and leaves in a tuft (the last three its heart). */
@@ -25,7 +26,7 @@ const thick = (h: number): number => 0.66 - 0.2 * clamp((h - 0.8) / 1.1);
 const clampTo = (x: number, hi: number): number => Math.max(0, Math.min(hi, x));
 
 const DARK: RGB = [0.018, 0.1, 0.022], LEAF: RGB = [0.07, 0.31, 0.035], SHOOT: RGB = [0.42, 0.86, 0.1], CHAR: RGB = [0.035, 0.018, 0.012];
-const BARK: RGB = [0.1, 0.062, 0.028], RED: RGB = [0.94, 0.032, 0.002], ORANGE: RGB = [1.5, 0.24, 0.005], GOLD: RGB = [3, 1.36, 0.09];
+const BARK: RGB = [0.1, 0.062, 0.028], ORANGE: RGB = [1.5, 0.24, 0.005];
 
 /** Fire landing on a hedge: where, and which cast's wall (owner, born), so it runs over every segment of it. */
 interface Blaze { tick: number; owner: number; born: number; x: number; y: number }
@@ -34,6 +35,8 @@ interface Blaze { tick: number; owner: number; born: number; x: number; y: numbe
 export const isHedge = (w: World, k: number): boolean => w.walls.type[k] === WALL.rock && w.walls.owner[k] >= 0 && w.walls.els[k * N_EL + EL.life - 1] > 0;
 
 export class Hedges {
+  /** The flames, in the weapons' own fire. */
+  readonly fire = new WeaponSurface();
   readonly blazes = new TickList<Blaze>((r) => r, () => HEALED + 4);
 
   afterStep(w: World): void {
@@ -50,6 +53,11 @@ export class Hedges {
   rewind(tick: number): void { this.blazes.rewind(tick); }
   reset(): void { this.blazes.reset(); }
 
+  /** Each frame: `begin` before the first `draw`, `finish` after the last. */
+  begin(t: number): void { this.fire.begin(t); }
+  finish(): void { this.fire.finish(); }
+  dispose(): void { this.fire.dispose(); }
+
   /** Draws wall k's leaves, and the fire on them, at time t (s). `hp` is its share of health. */
   draw(w: World, B: Batch, k: number, t: number, hp: number, lights?: SpellLights | null): void {
     const wl = w.walls, ax = wl.x1[k], az = wl.y1[k], bx = wl.x2[k], bz = wl.y2[k], len = Math.hypot(bx - ax, bz - az), age = t - wl.born[k] / 60;
@@ -64,7 +72,7 @@ export class Hedges {
         const a = t - r.tick / 60 - Math.hypot(ax + dx * along - r.x, az + dz * along - r.y) / RUN;
         if (a <= 0) continue;
         flame = Math.max(flame, Math.min(1, a / 0.16) * clamp((BURN - a) / 0.5));
-        char = Math.max(char, Math.min(1, a / 0.4) * clamp((HEALED - a) / 1.4));
+        char = Math.max(char, clamp((a - 0.45) / 0.7) * clamp((HEALED - a) / 1.4));
       }
       return [flame, char];
     };
@@ -85,7 +93,9 @@ export class Hedges {
     }
 
     // tufts of leaves on the hull, each with its own share of health above which it stands
-    const n = Math.round(len * TUFTS), up: V3 = [0, 1, 0];
+    const n = Math.round(len * TUFTS);
+    workAdd('hedge leaves', n * LEAVES);
+    const up: V3 = [0, 1, 0];
     for (let i = 0; i < n; i++) {
       const r = (j: number) => hash(seed + i * 53 + j), crown = i % 3 === 0;
       const over = hp * 1.1 - r(2), size = clamp(over * 5) * clamp(grown * 1.7 - r(3) * 0.7);
@@ -122,23 +132,35 @@ export class Hedges {
 
     if (!fires.length) return;
     let lit = 0;
-    for (let i = 0, n = Math.max(2, Math.round(len * 7)); i < n; i++) {
-      const r = (j: number) => hash(seed + i * 29 + j), along = (i + r(1)) * len / n, [flame] = heat(along);
-      if (flame <= 0.02) continue;
-      lit = Math.max(lit, flame);
-      const phase = t * (1.5 + r(2)) + r(3), f = phase % 1, lick = hash(i + 61 * Math.floor(phase)), face = i % 2 ? 1 : -1, crown = i % 3 === 0;
-      const h0 = (crown ? TALL * 0.95 : TALL * (0.12 + 0.62 * r(4))) * (1 - 0.45 * (1 - hp)), out = crown ? 0 : face * (thick(h0) + 0.08), tall = flame * (0.34 + 0.5 * lick) * (0.55 + 0.45 * Math.sin(Math.PI * f));
-      const path = Array.from({ length: 9 }, (_, j) => {
-        const u = j / 8;
-        return at(along + 0.1 * u * Math.sin(8 * u - 12 * t + i), out * (1 + 0.12 * Math.sin(Math.PI * u)), h0 + tall * u);
+    // a band of flame along the top, two curtains deep: tongues rise and fall along it, and its foot sits down in the leaves
+    const top = low * TALL;
+    // it runs on through a joint with the next segment of the cast, and tapers off at an end
+    const joined = (x: number, z: number): boolean => {
+      for (let o = 0; o < MAX_WALLS; o++)
+        if (o !== k && isHedge(w, o) && wl.born[o] === wl.born[k] && wl.owner[o] === wl.owner[k] && (Math.hypot(wl.x1[o] - x, wl.y1[o] - z) < 0.1 || Math.hypot(wl.x2[o] - x, wl.y2[o] - z) < 0.1)) return true;
+      return false;
+    };
+    const openA = !joined(ax, az), openB = !joined(bx, bz), from = openA ? 0 : -0.12, to = openB ? len : len + 0.12;   // lapped at a joint, where the wall turns
+    for (const side of [-1, 1])
+      this.fire.patch(EL.fire, Math.max(6, Math.round(len * 9)), 9, (u, v) => {
+        const along = from + (to - from) * u, end = Math.min(1, openA ? 0.15 + along / 0.5 : 1, openB ? 0.15 + (len - along) / 0.5 : 1), flame = heat(along)[0] * end;
+        const q = ax + dx * along + 0.8 * (az + dz * along) + side * 7.3;
+        const tongue = 0.5 + 0.5 * Math.sin(4.3 * q - 5 * t + 1.7 * Math.sin(1.9 * q + 3.1 * t)), fine = 0.5 + 0.5 * Math.sin(10.7 * q + 9 * t + 2 * Math.sin(3.9 * q - 6 * t));
+        const tall = flame * (0.75 + 0.85 * tongue ** 1.6 + 0.25 * fine);
+        lit = Math.max(lit, flame);
+        return [at(along + 0.2 * Math.sin(3.3 * q - 7 * t) * flame * v * v, side * (0.42 - 0.3 * v), top * 0.76 + tall * v), 0.8 - 0.68 * v, Math.min(1, flame * 1.3) * (1 - v ** 4) * Math.min(1, 0.1 + 4 * v) * (end < 1 ? end * end : 1)];
       });
-      const wide = 0.3 * flame * (0.7 + 0.5 * r(5));
-      B.ribbon(B.veilBuf, path, wide * 2.4, RED, 0.8 * flame, RED, 0, wide * 0.4);
-      B.ribbon(B.veilBuf, path, wide * 1.5, ORANGE, flame, ORANGE, 0.25 * flame, 0.03);
-      B.ribbon(B.veilBuf, path.slice(0, 6), wide * 0.75, GOLD, flame, ORANGE, 0.5 * flame, 0.03);
-      const ember = at(along + 0.2 * Math.sin(5 * f + i), out, h0 + 0.3 + 1.1 * f);
-      B.blob(B.glowBuf, ...ember, 0.032, ORANGE, flame * Math.sin(Math.PI * f));
+    // tongues licking up its faces, and embers off the top
+    for (let i = 0, m = Math.max(2, Math.round(len * 3)); i < m; i++) {
+      const r = (j: number) => hash(seed + i * 29 + j), along = (i + r(1)) * len / m, [flame] = heat(along);
+      if (flame <= 0.02) continue;
+      const f = (t * (1.1 + 0.6 * r(2)) + r(3)) % 1, face = i % 2 ? 1 : -1, h0 = top * (0.05 + 0.35 * r(4)), tall = flame * (0.65 + 0.5 * r(6)) * (0.6 + 0.4 * Math.sin(Math.PI * f)), wide = 0.26 * flame;
+      this.fire.patch(EL.fire, 8, 4, (u, v) => {
+        const w = wide * Math.sin(Math.PI * Math.min(1, 0.2 + 0.8 * u)) * (1 - 0.4 * u), s = 2 * v - 1;
+        return [at(along + w * s + 0.12 * u * Math.sin(6 * u - 10 * t + i), face * (thick(h0) + 0.14), h0 + tall * u), 0.8 - 0.62 * u, flame * (1 - s ** 4) * (1 - u ** 3)];
+      });
+      B.blob(B.glowBuf, ...at(along + 0.25 * Math.sin(5 * f + i), face * 0.2, top + 0.2 + 1.4 * f), 0.045, ORANGE, flame * Math.sin(Math.PI * f));
     }
-    if (lit > 0) lights?.add((ax + bx) / 2, B.ground(ax, az) + 1.5, (az + bz) / 2, 0xff7a20, 3 * lit, 4);
+    if (lit > 0) lights?.add((ax + bx) / 2, B.ground(ax, az) + 1.5, (az + bz) / 2, 0xff7a20, 8 * lit, 5);
   }
 }

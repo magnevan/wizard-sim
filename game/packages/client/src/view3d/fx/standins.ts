@@ -113,7 +113,7 @@ export class Standins {
   private readonly bodySigils = new BodySigils();
   readonly orbit = new SigilOrbit();
   private readonly hedges = new Hedges();
-  constructor() { this.group.add(this.sigil.group, this.wards.group, this.blink.group, this.bodySigils.echoes.group); }
+  constructor() { this.group.add(this.sigil.group, this.wards.group, this.blink.group, this.bodySigils.echoes.group, this.hedges.fire.group); }
   readonly batch = new Batch();
   /** What's on the floor at sim (x, y) (u). */
   ground: (x: number, y: number) => number = () => 0;
@@ -149,7 +149,7 @@ export class Standins {
   reset(): void { this.notes.reset(); this.sigil.rewind(-1); this.wards.reset(); this.armour.rewind(-1); this.bodySigils.reset(); this.hedges.reset(); }
 
 
-  dispose(): void { this.sigil.rewind(-1); this.orbit.dispose(); this.blink.dispose(); this.batch.dispose(); this.wards.dispose(); this.bodySigils.echoes.dispose(); }
+  dispose(): void { this.sigil.rewind(-1); this.orbit.dispose(); this.blink.dispose(); this.batch.dispose(); this.wards.dispose(); this.hedges.dispose(); this.bodySigils.echoes.dispose(); }
 
   /** Draws everything for this frame. */
   draw(w: World, f: StandinFrame): void {
@@ -161,7 +161,9 @@ export class Standins {
     prof.begin('surfaces'); this.surfaces(w, f); prof.end();
     prof.begin('structures');
     this.zones(w, f.t);
+    this.hedges.begin(f.t);
     this.walls(w, f.t, f.lights);
+    this.hedges.finish();
     this.devices(w, f, at);
     prof.end();
     prof.begin('casts');

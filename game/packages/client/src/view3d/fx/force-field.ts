@@ -326,6 +326,8 @@ varying float vIntro;
 varying vec3 vN, vN0;
 varying vec4 vCoat;
 ${NOISE}
+// How much of a coat's colour the glass itself takes here, 0..1: a pane whose coat has sunk is bare above its level.
+float gCoated = 1.0;
 // A polished bevel shared by bare and heated glass. Distances are in world units
 // along the cast, so the reflection and the inner lip continue across joins.
 vec4 polishedPane(float u, float y, float dC, float edge, float seed, float fire, float power, float flare) {
@@ -348,6 +350,7 @@ vec4 polishedPane(float u, float y, float dC, float edge, float seed, float fire
   // Light transmitted through the body and reflected by the cut edge.
   // Fire calls this function for its own layer, including as a lesser coat.
   if (fire < 0.5) {
+    vec3 tint0 = tint, glow0 = glow, pearl0 = pearl;
     float id = floor(vCoat.x + 0.5);
     if (id == ${COAT_COLD_ID}.0) {
       tint = vec3(0.05, 0.14, 0.28); glow = vec3(0.33, 0.75, 1.0);
@@ -363,6 +366,7 @@ vec4 polishedPane(float u, float y, float dC, float edge, float seed, float fire
       tint = vec3(0.14, 0.10, 0.13); glow = vec3(0.94, 0.64, 0.48);
     }
     if (id > 1.5) pearl = mix(glow, vec3(1.0), 0.68);
+    tint = mix(tint0, tint, gCoated); glow = mix(glow0, glow, gCoated); pearl = mix(pearl0, pearl, gCoated);
   }
   float heat = 0.0;
   if (fire > 0.5) {
@@ -418,7 +422,7 @@ void main() {
   // its standalone material (e.g. hot glass) would replace the entire pane.
   // A coat partly spent has sunk down the glass: a wavy level with rills still running down to it from above.
   float film = 1.0, lip = 0.0;
-  if (vLeft < 0.995 && vCoat.x > 0.5) {
+  if (vLeft < 0.995 && max(vCoat.x, vCoat.z) > 0.5) {
     float line = vLeft * H + ((vnoise(vec2(u * 1.7, sd)) - 0.5) * 0.5 + (vnoise(vec2(u * 5.0 + 3.0, sd)) - 0.5) * 0.3) * min(1.0, vLeft * 3.0);
     float over = y - line;
     film = 1.0 - smoothstep(-0.09, 0.09, over);
@@ -426,6 +430,7 @@ void main() {
     film = max(film, rill * smoothstep(0.35, 0.6, vnoise(vec2(u * 6.5, y * 2.2 + uTime * 3.2))) * 0.8);
     lip = exp(-abs(over) / 0.07) * smoothstep(0.0, 0.12, vLeft);
   }
+  gCoated = film;
   float dimG = coatDimOf(vCoat.x, vCoat.y, u, y, dC, y, dEdge, sd) * film;
   vec4 glass = vec4(0.0);
   if (dimG < 1.0) glass = polishedPane(u, y, dC, dEdge, sd, 0.0, 0.0, 0.0) * (1.0 - dimG);
@@ -435,7 +440,8 @@ void main() {
   float face = 1.0 - smoothstep(-0.16, -0.015, dC);
   if (vCoat.x > 1.5 && vCoat.x < 6.5) lead *= face;
   vec3 wet = lead.rgb * lip * face;
-  lead *= film;
+  // what is left lies thicker the less there is, so it shows against the bare glass over it
+  lead *= film * mix(1.0, clamp(0.88 / max(lead.a, 0.05), 1.0, 2.6), min(1.0, 1.6 * (1.0 - vLeft)) * step(0.5, vCoat.x));
   glass = lead + glass * (1.0 - min(1.0, lead.a));
   vec4 second = coatOf(vCoat.z, vCoat.w, u, y, dC, y, dEdge, sd + 3.0);
   if (vCoat.z > 1.5 && vCoat.z < 6.5) second *= face;

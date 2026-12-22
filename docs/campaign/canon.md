@@ -20,6 +20,8 @@ When the wizards steady the battery's well, the shield comes back and runs west 
 - The party is a cohort. Every line is written to "you", and no beat depends on how many players there are. (World and Progression `q-5-cohort`.)
 - You are not brand-new to the academy. You are new to spellcasting, as everyone is, but able enough at the work to be sent to do it: "I don't like being a new cohort. It wouldn't make sense that you'd be doing this work if you're brand new." (The user, 2026-12-11; [record](../decisions/design/2026-12-11-not-a-new-cohort.md).)
 - You are graduates of the academy, and the game opens on the morning your postings are to be read out. That is why you are trusted with the work, and why you are sent from region to region afterwards. (The user picked this from three sketches, 2026-12-11: "I like 1." [Record](../decisions/design/2026-12-11-graduates-on-posting-morning.md).)
+- The first room is your graduation. Each graduate lights a lamp with their blade; yours bursts, and the court goes dark. The postings are sealed letters, and yours have to wait. ([Record](../decisions/design/2026-12-22-the-opening-made-clear.md).)
+- A young guard fetches you because the sergeant needs hands at the main gate. Goblins are inside the walls, and one sits tied up by the gate. In the yard the sergeant plays the goblin and you hold the gate. When the nurse's lamp, filled at the Life well, goes out, she asks you to come and mend the well. (Same record.)
 - Many characters met in simple ways, with the world carrying the story. (Pillar 5.)
 
 ### The world

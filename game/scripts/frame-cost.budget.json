@@ -32,7 +32,7 @@
           "walked": 3820,
           "updated": 20,
           "calls": 60,
-          "tris": 21980
+          "tris": 42330
         },
         "ground": {
           "walked": 630,
@@ -125,7 +125,7 @@
           "walked": 3870,
           "updated": 20,
           "calls": 100,
-          "tris": 27140
+          "tris": 38030
         },
         "ground": {
           "walked": 590,
@@ -583,7 +583,7 @@
           "walked": 2980,
           "updated": 20,
           "calls": 60,
-          "tris": 69210
+          "tris": 102850
         },
         "buildings": {
           "walked": 430,
@@ -595,7 +595,7 @@
           "walked": 2910,
           "updated": 20,
           "calls": 90,
-          "tris": 26650
+          "tris": 46630
         },
         "ground": {
           "walked": 1120,
@@ -610,16 +610,16 @@
           "tris": 4050
         },
         "props": {
-          "walked": 580,
+          "walked": 710,
           "updated": 70,
-          "calls": 30,
-          "tris": 67200
+          "calls": 70,
+          "tris": 163770
         },
         "lamps": {
           "walked": 260,
           "updated": 30,
           "calls": 30,
-          "tris": 27600
+          "tris": 39090
         },
         "glyphs": {
           "walked": 70,
@@ -654,7 +654,7 @@
       },
       "walked": 10560,
       "updated": 1590,
-      "calls": 320,
+      "calls": 400,
       "tris": 1915490
     },
     "main gate": {
@@ -683,7 +683,7 @@
           "walked": 430,
           "updated": 20,
           "calls": 80,
-          "tris": 360630
+          "tris": 197510
         },
         "walls": {
           "walked": 2880,
@@ -704,7 +704,7 @@
           "tris": 6220
         },
         "props": {
-          "walked": 640,
+          "walked": 790,
           "updated": 70,
           "calls": 50,
           "tris": 243300
@@ -968,7 +968,7 @@
           "walked": 3000,
           "updated": 20,
           "calls": 120,
-          "tris": 39030
+          "tris": 49550
         },
         "ground": {
           "walked": 1180,
@@ -983,7 +983,7 @@
           "tris": 4050
         },
         "props": {
-          "walked": 580,
+          "walked": 720,
           "updated": 70,
           "calls": 40,
           "tris": 115260
@@ -1056,7 +1056,7 @@
           "walked": 440,
           "updated": 20,
           "calls": 100,
-          "tris": 296530
+          "tris": 175500
         },
         "walls": {
           "walked": 2990,
@@ -1407,6 +1407,24 @@
         "opening/battery byCategory.effects.tris: 20 -> 5510 (count 4584)",
         "opening/gorge bridge byCategory.props.calls: 50 -> 80 (count 53)",
         "opening/gorge bridge byCategory.props.tris: 148900 -> 206730 (count 172268)"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "why": "the start court is open and dressed: lawns with flower beds, five props, a landmark statue, banners and pots in view at once, and railings round its lawns; its south ranges are gone, so buildings fall by more",
+      "raised": [
+        "opening/main gate byCategory.props.walked: 640 -> 790 (count 654)",
+        "opening/drill yard byCategory.props.walked: 580 -> 720 (count 599)",
+        "district/start court byCategory.walls.tris: 21980 -> 42330 (count 35273)",
+        "district/court byCategory.walls.tris: 27140 -> 38030 (count 31687)",
+        "opening/start court calls: 320 -> 400 (count 328)",
+        "opening/start court byCategory.foliage.tris: 69210 -> 102850 (count 85702)",
+        "opening/start court byCategory.walls.tris: 26650 -> 46630 (count 38857)",
+        "opening/start court byCategory.props.walked: 580 -> 710 (count 585)",
+        "opening/start court byCategory.props.calls: 30 -> 70 (count 44)",
+        "opening/start court byCategory.props.tris: 67200 -> 163770 (count 136472)",
+        "opening/start court byCategory.lamps.tris: 27600 -> 39090 (count 32570)",
+        "opening/drill yard byCategory.walls.tris: 39030 -> 49550 (count 41289)"
       ]
     }
   ],

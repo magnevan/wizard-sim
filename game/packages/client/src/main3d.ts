@@ -419,9 +419,12 @@ async function boot(): Promise<void> {
   // ?perf=1: 240 frames, so the perf note's times are past the first frames' shader compiles
   const SHOT_FRAMES = optOn('perf') ? 240 : 10;
   let lastFrame = performance.now();
+  /** A bench steps and draws the world itself (__bench.run): the game's own loop stands by. */
+  let benching = false;
   const frame = () => {
     const now = performance.now();
     lastFrame = now;
+    if (benching) { last = now; schedule(frame); return; }
     prof.frameStart(now, world.clock[0]);
     prof.begin('menu'); menu!.frame(now); prof.end();
     const busy = view.busy;
@@ -524,7 +527,12 @@ async function boot(): Promise<void> {
     },
   };
   (window as unknown as { __bench: unknown }).__bench = {
-    run: (f: BenchFile, o?: BenchOptions) => import('./bench').then((m) => m.runBench(benchHost, f, o)),
+    run: async (f: BenchFile, o?: BenchOptions) => {
+      if (net?.state === 'playing') throw new Error('a bench replaces the world: not in a match');
+      const m = await import('./bench');
+      benching = true;
+      try { return await m.runBench(benchHost, f, o); } finally { benching = false; }
+    },
     gpu: () => {
       const gl = view.renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
       return { renderer: ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : 'unknown', timerQueries: prof.gpuTimer, size: [view.canvas.width, view.canvas.height] };

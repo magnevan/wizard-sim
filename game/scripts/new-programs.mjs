@@ -43,8 +43,7 @@ try {
       return who || 'a pass of its own, or the shadow map';
     };
     if (fight) {
-      // the game stands still and the bench steps it; one tick in three is drawn, which is enough to meet every material
-      g.tools.paused = true;
+      // one tick in three is drawn, which is enough to meet every material
       const draw = g.view.draw.bind(g.view); let n = 0;
       g.view.draw = (...a) => {
         if (n++ % 3) return;

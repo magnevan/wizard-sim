@@ -30,6 +30,8 @@ On the laptop (Radeon 780M, headless Chrome, empty shader cache, the opening), i
 
 So about 9 s less when fast (one load each) and 15 s less than without the early start when slow. The small groups alone take the long freeze away; the early start is what saves time. It costs about 4 s of download, with the CPU 67 to 88% busy.
 
+On a return visit (shaders cached) the gain is about 3 s: playable in 26.4 and 26.1 s, against 29.8 s before, all with the laptop fast. The build takes over a second longer beside the compiler, and the shaders 5 to 6 s instead of 11 s.
+
 **Rejected.**
 - The other world programs during the build: their shaders are final only once the build ends (batches, building stone, cloud shadows), so they would compile twice.
 - Asking after every program: each question may hold the page behind the queue.

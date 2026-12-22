@@ -1,7 +1,7 @@
 // Puts pictures on a pull request in one command, from any session (cloud or laptop):
 //   node tools/pr-pictures/add.mjs --before old.png --after new.png [--caption "The gate at the game camera"]
 //   node tools/pr-pictures/add.mjs shot.png="The well, freed" clip.gif="A blow lands"
-// Options: --pr <n>   the pull request to write on (default: this branch's open one)
+// Options: --pr <n>   the pull request to write on (default: this branch's own, which must be open either way)
 //          --print    only upload, and print the markdown (for a pull request you are about to open)
 //
 // The pictures go up on this branch as two commits pushed together, one that adds them and one that takes them out
@@ -13,7 +13,7 @@
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, extname, join } from 'node:path';
+import { basename, extname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { pictures } from './rule.mjs';
 
@@ -89,7 +89,7 @@ function shrink(file, dir, i) {
   if (ext !== '.gif') {
     const out = join(dir, `${stem}.jpg`);
     for (const py of ['python3', 'python']) {
-      try { run(py, ['-I', '-c', SHRINK, file, out]); if (existsSync(out)) return out; } catch { /* no Python or no Pillow: next, then as it is */ }
+      try { run(py, ['-c', SHRINK, resolve(file), out], { cwd: dir }); if (existsSync(out)) return out; } catch { /* no Python or no Pillow: next, then as it is */ }
     }
   }
   if (statSync(file).size > MAX_BYTES) die(`${file} is over ${MAX_BYTES / 1e6} MB and couldn't be made smaller${ext === '.gif' ? '' : ' (install Pillow: python -m pip install pillow)'}`);
@@ -128,10 +128,11 @@ function main() {
   const api = (args, opts) => JSON.parse(run('gh', ['api', ...args], opts));
 
   let pr = null;
-  if (o.pr) pr = api([`repos/${repo}/pulls/${o.pr}`]);
-  else if (!o.print) {
-    pr = api([`repos/${repo}/pulls?state=open&head=${repo.split('/')[0]}:${encodeURIComponent(branch)}`])[0];
-    if (!pr) die(`${branch} has no open pull request. Open it first, name one with --pr, or use --print to get the markdown for a new one.`);
+  if (!o.print) {
+    // the pictures' commit lives as long as this branch's own pull request, so there must be one, also with --pr
+    const own = api([`repos/${repo}/pulls?state=open&head=${repo.split('/')[0]}:${encodeURIComponent(branch)}`])[0];
+    if (!own) die(`${branch} has no open pull request on GitHub. Open it first, or use --print to get the markdown for a new one.`);
+    pr = o.pr ? api([`repos/${repo}/pulls/${o.pr}`]) : own;
   }
 
   const dir = mkdtempSync(join(tmpdir(), 'pr-pictures-'));
@@ -145,8 +146,9 @@ function main() {
     if (o.print) { console.log(md); return; }
 
     const body = join(dir, 'body.json');
-    writeFileSync(body, JSON.stringify({ body: place(pr.body, md) }));
-    api(['-X', 'PATCH', `repos/${repo}/pulls/${pr.number}`, '--input', body]);
+    writeFileSync(body, JSON.stringify({ body: place(api([`repos/${repo}/pulls/${pr.number}`]).body, md) }));
+    try { api(['-X', 'PATCH', `repos/${repo}/pulls/${pr.number}`, '--input', body]); }
+    catch (e) { die(`the pictures are up, but the description couldn't be saved (${(e.stderr || e.message).trim()}). Put this in it, don't upload again:\n\n${md}`); }
     const now = pictures(api([`repos/${repo}/pulls/${pr.number}`]).body);
     const lost = [...md.matchAll(/\]\((https:[^)]+)\)/g)].map((m) => m[1]).filter((u) => !now.includes(u));
     if (lost.length) die(`the description was saved, but GitHub doesn't show these as pictures, so fix its markdown:\n${lost.join('\n')}`);

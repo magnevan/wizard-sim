@@ -13,11 +13,15 @@ test('a picture passes, however it is written', () => {
     assert.equal(ok(b, VIEW), true, b);
 });
 test('what GitHub would not show as a picture does not count', () => {
-  for (const b of ['', null, '<!-- ![a](https://x.com/a.png) -->', '```\n![a](https://x.com/a.png)\n```', 'use `![a](https://x.com/a.png)`', '![b](https://img.shields.io/x.svg)', '[a](https://x.com/a.png)', '![a](shots/a.png)'])
+  for (const b of ['', null, '<!-- ![a](https://x.com/a.png) -->', '```\n![a](https://x.com/a.png)\n```', 'use `![a](https://x.com/a.png)`', '![b](https://img.shields.io/x.svg)', '[a](https://x.com/a.png)',
+    '- so:\n  ```\n  ![a](https://x.com/a.png)\n  ```', '> ```\n> ![a](https://x.com/a.png)\n> ```', '<pre>![a](https://x.com/a.png)</pre>', 'a `b\n![a](https://x.com/a.png)`', '![a](shots/a.png)'])
     assert.equal(ok(b), false, String(b));
 });
 test('a picture after a code block still counts', () => {
   assert.equal(pictures('```sh\nnpm test\n```\n\n![a](https://x.com/a.png)').length, 1);
+  assert.equal(pictures('Strips `<!--` comments.\n\n![a](https://x.com/a.png)').length, 1);
+  assert.equal(pictures('<!-- ``` -->\n![a](https://x.com/a.png)').length, 1);
+  assert.equal(pictures('one stray ` here\n\n![a](https://x.com/a.png) and ` there').length, 1);
   assert.equal(pictures('run `a` then ``b``\n![a](https://x.com/a.png)').length, 1);
 });
 test('a picture whose markdown got broken is named as such', () => {
@@ -28,13 +32,14 @@ test('a picture whose markdown got broken is named as such', () => {
 test('"No pictures" needs a reason', () => {
   assert.equal(ok('No pictures: only changes tests'), true);
   assert.equal(ok('- **No pictures:** only changes tests.'), true);
-  for (const b of ['No pictures', 'No pictures:', 'No pictures: n/a', '<!-- No pictures: only changes tests -->']) assert.equal(ok(b), false, b);
+  for (const b of ['No pictures', 'No pictures:', 'No pictures: n/a', 'No pictures:\r\n\r\nGenerated with something', '<!-- No pictures: only changes tests -->']) assert.equal(ok(b), false, b);
 });
 test('"No pictures" on files that draw the game needs the reviewer too', () => {
   assert.equal(ok('No pictures: only renames a function', VIEW), false);
   assert.equal(ok('No pictures: only renames a function. Reviewer agreed.', VIEW), true);
   assert.equal(ok('**No pictures:** only renames a function (reviewer agreed)', VIEW), true);
-  assert.equal(ok('No pictures: Reviewer agreed.', VIEW), false);
+  for (const b of ['No pictures: Reviewer agreed.', 'No pictures: only a rename, not yet reviewer agreed', 'No pictures: rename only. Waiting until reviewer agreed.', 'No pictures:\nWalls redone. Reviewer agreed.'])
+    assert.equal(ok(b, VIEW), false, b);
   assert.deepEqual(noPictures('No pictures: reviewer agreed to nothing yet'), { why: 'reviewer agreed to nothing yet', agreed: false });
 });
 test('which files draw the game', () => {

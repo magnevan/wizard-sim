@@ -9,12 +9,11 @@ const NEVER = [/(^|\/)tests?\//, /\.(test|spec)\.\w+$/, /\.md$/, /(^|\/)(package
 
 export const drawsTheGame = (path) => DRAWS.some((r) => r.test(path)) && !NEVER.some((r) => r.test(path));
 
+// Whichever starts first wins, as on GitHub: a comment, a fenced block (in a list or a quote too), <pre>/<code>, a code span.
+const HIDDEN = /<!--[\s\S]*?(?:-->|$)|^[ \t>]*(?:[-*+][ \t]+|\d+[.)][ \t]+)?(`{3,}|~{3,})[^\n]*(?:\n(?![ \t>]*\1)[^\n]*)*(?:\n[^\n]*)?|<(pre|code)\b[^>]*>[\s\S]*?(?:<\/\2>|$)|(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\3(?!`)/gim;
+
 /** The description as GitHub shows it: no comments, no code. */
-const shown = (body) => (body ?? '')
-  .replace(/\r/g, '')
-  .replace(/<!--[\s\S]*?(-->|$)/g, '')
-  .replace(/^ {0,3}(`{3,}|~{3,}).*\n[\s\S]*?(^ {0,3}\1.*$|$(?![\s\S]))/gm, '')
-  .replace(/(`+)(?!`)[^\n]*?[^`\n]\1(?!`)/g, '`code`');
+const shown = (body) => (body ?? '').replace(/\r/g, '').replace(HIDDEN, (m) => (m.startsWith('<!--') ? '' : 'code'));
 
 const BADGE = /shields\.io|\/badge(s)?[./]/i;
 
@@ -35,8 +34,9 @@ export const brokenPicture = (body) =>
   /\]\(\s*`+\s*https:\/\/\S+\.(png|jpe?g|webp|gif)\b/i.test(body ?? '')
   || /(^|[^!])\[[^\]]*\]\(https:\/\/raw\.githubusercontent\.com\/\S+\.(png|jpe?g|webp|gif)\)/im.test(body ?? '');
 
-const NO_PICTURES = /^[\s>*_-]*no pictures[*_]*\s*:[*_]*\s*(.*)$/im;
-const AGREED = /[.,;(\s]*\breviewer agreed\b[.)\s*_]*$/i;
+const NO_PICTURES = /^[\s>*_-]*no pictures[*_]*[ \t]*:[*_]*[ \t]*(.*)$/im;
+// its own sentence or bracket, so that "not yet reviewer agreed" isn't a yes
+const AGREED = /[.;(][\s*_]*reviewer agreed\b[.)\s*_]*$/i;
 
 /** The `No pictures:` line: its reason and whether the reviewer agreed, or null. */
 export function noPictures(body) {

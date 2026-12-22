@@ -247,9 +247,21 @@ const RISE = { from: 0.1, knee: 0.8, up: 1.35, before: 0.55, tail: 0.35, revive:
 const THROW = { brute: 0.15, other: 0.4 };
 /** Seconds before it can act again that a body knocked down for `total` s starts getting up. */
 export const riseLead = (total: number): number => (total < FALL.stumble ? total : Math.min(RISE.before, total - FALL.land));
-/** How far into its death clip a body lying from a knockdown already is (0 when it isn't): killed there, it stays down. */
-export const lyingAt = (slug: string, s: RigState): number =>
-  (s.fell === s.fell && liveMeta(slug)?.clips.rise && s.toUp > riseLead(s.fell + s.toUp) ? pathTime(FALL.path, s.fell) : 0);
+/**
+ * Where the death of a body killed in a knockdown starts: `from` s into the death clip, facing `face`. Lying, it stays
+ * down as it lies. Getting up (`rise`, its clip s then), it sinks back from there: the further up it was, the more of the
+ * fall it plays (from FALL.path's start when standing). Null when it isn't in a knockdown.
+ */
+export function deathFrom(slug: string, s: RigState, who: number): { from: number; face: number; rise?: number } | null {
+  if (s.fell !== s.fell) return null;
+  const p = livePose(slug, s, who);
+  if (p.move === 'death') return { from: p.t, face: p.face };
+  if (p.move !== 'rise') return null;
+  const up = Math.min(1, Math.max(0, (p.t - RISE.from) / (RISE.up - RISE.from)));
+  return { from: FALL.path[1][1] + (FALL.path[0][1] - FALL.path[1][1]) * up, face: p.face, rise: p.t };
+}
+/** How long (s) a body killed getting up takes to ease from that pose into its fall. */
+export const DEATH_EASE = 0.15;
 /** Seconds a get-up runs on after the body can act again (RigState.fell ends with it). */
 export const riseTail = (revived: boolean): number => (revived ? RISE.revive : RISE.tail);
 

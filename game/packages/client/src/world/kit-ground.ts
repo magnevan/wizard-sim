@@ -1732,6 +1732,9 @@ vec2 clDisc(int i, int n) {
   float a = float(i) * 2.399963;
   return vec2(cos(a), sin(a)) * sqrt(1.0 - sqrt(1.0 - (float(i) + 0.5) / float(n))) * clSoft.x * 1.2;
 }
+// one lookup, with zero gradients: Direct3D then really skips what an early return skips, and the vertex stage can
+// compile it (textureLod it can't). why: code/2026-12-22-smooth-soft-shadow
+float clTap(sampler2DShadow sm, vec3 p) { return textureGrad(sm, p, vec2(0.0), vec2(0.0)); }
 float clShadow(sampler2DShadow sm, vec2 size, float inten, float bias, float rad, vec4 sc) {
   sc.xyz /= sc.w;
   #ifdef USE_REVERSED_DEPTH_BUFFER
@@ -1743,22 +1746,22 @@ float clShadow(sampler2DShadow sm, vec2 size, float inten, float bias, float rad
   // Three's narrow PCF disc, with a fixed angle instead of screen-space noise.
   if (clSoft.x <= 0.0) {
     float sum = 0.0;
-    for (int i = 0; i < 5; i++) sum += texture(sm, vec3(sc.xy + vogelDiskSample(i, 5, 0.0) * rad / size, sc.z));
+    for (int i = 0; i < 5; i++) sum += clTap(sm, vec3(sc.xy + vogelDiskSample(i, 5, 0.0) * rad / size, sc.z));
     return mix(1.0, sum * 0.2, inten);
   }
   // Every lookup sits at a fixed angle, so neighbours agree and nothing crawls. why: code/2026-12-22-smooth-soft-shadow
-  float q = textureLod(sm, sc.xyz, 0.0), s = 0.0;
+  float q = clTap(sm, sc.xyz), s = 0.0;
   int n = size.x >= 4096.0 ? 32 : size.x >= 2048.0 ? 24 : 16;
-  for (int i = 0; i < 32; i += 2) { if (i >= n) break; s += textureLod(sm, vec3(sc.xy + clDisc(i, n), sc.z), 0.0); }
+  for (int i = 0; i < 32; i += 2) { if (i >= n) break; s += clTap(sm, vec3(sc.xy + clDisc(i, n), sc.z)); }
   float hn = float(n / 2);
   if (s == hn * q && (q == 0.0 || q == 1.0)) { clSh = 1.0 - q; return mix(1.0, q, inten); }
   float near = hn - s, high = 0.0, tight = 0.0;
   for (int i = 0; i < 32; i += 2) {
     if (i >= n) break;
-    s += textureLod(sm, vec3(sc.xy + clDisc(i + 1, n), sc.z), 0.0);
-    high += 1.0 - textureLod(sm, vec3(sc.xy + clDisc(i, n), sc.z + lift * 4.0), 0.0);
+    s += clTap(sm, vec3(sc.xy + clDisc(i + 1, n), sc.z));
+    high += 1.0 - clTap(sm, vec3(sc.xy + clDisc(i, n), sc.z + lift * 4.0));
   }
-  for (int i = 0; i < 5; i++) tight += textureLod(sm, vec3(sc.xy + vogelDiskSample(i, 5, 0.0) * max(rad, 1.0) / size, sc.z), 0.0);
+  for (int i = 0; i < 5; i++) tight += clTap(sm, vec3(sc.xy + vogelDiskSample(i, 5, 0.0) * max(rad, 1.0) / size, sc.z));
   // (the wide shadow eased at both ends: a thin caster the first half missed is then too faint to show where it's skipped)
   s = mix(tight * 0.2, smoothstep(0.05, 0.95, s / float(n)), near > 0.0 ? min(high / near, 1.0) : 0.0);
   clSh = 1.0 - s;

@@ -11,10 +11,12 @@ topic: 3D view
 - No rotation at all. The wide disc takes 32, 24 or 16 lookups by map size (it was 16, 12 or 8), packed toward the middle, so the steps are small, straight and fade out at the rim.
 - The caster's height no longer sets a radius. A tight and a wide shadow are both worked out and blended by the share of nearby casters that stand 4 u or more above, so the softness changes gradually.
 - The early-out reads the point and half of the disc's own lookups (17, 13 or 9, it was 5), and an edge pixel reuses them. The wide shadow is eased at both ends, so a thin caster the first half misses is too faint to show as a bright fleck.
-- Lookups use `textureLod`: the map has no mipmaps, and without gradients the compiler can really skip the work after the early-out.
+- Lookups use `textureGrad` with zero gradients (the map has no mipmaps). ANGLE turns that into Direct3D's `SampleCmpLevelZero`, so the early-out really skips the rest and the loops stay loops.
 
 The lawn's shadow keeps its 16 lookups and its blade-scale wobble, at one fixed angle.
 
 **Rejected.** Noise per pixel or per shadow texel: grain that crawls or twinkles as the view moves, with no temporal pass to hide it. A fixed 16-lookup disc: [ghost copies of thin casters](2026-12-18-steady-soft-shadow.md); at 32, weighted to the middle, each copy is too faint to see in the stills.
+
+`textureLod`: ANGLE turns it into `SampleCmp`, which needs gradients. A vertex shader (the cards') then fails with X4532, and pixel shaders unroll and run everything. On the laptop that build lost the graphics context on load; SwiftShader in the cloud showed nothing wrong.
 
 **Trade-off.** More lookups. A plainly lit or shaded pixel takes 17, 13 or 9 (it was 5); an edge pixel takes 54, 42 or 30 (it was 25, 21 or 17).

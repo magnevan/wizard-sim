@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import type { World } from '@wizard-sim/sim';
 import * as X from '../art/px';
+import { Captions } from '../captions';
 import { HudCore } from '../hud-core';
 import { PaintedHud } from '../painted-hud';
 import { EdgeMarksCore, type EdgeCamera, type RectSink } from '../edge-marks-core';
@@ -30,6 +31,8 @@ export class Hud3D {
   readonly marks = new HudMarks();
   /** The painted rune keyboard, health, Concentration and Bindings (DOM over the view). */
   readonly paint: PaintedHud;
+  /** The spoken line, if any (DOM, near the top). */
+  private readonly spoken: Captions;
   private paintBox = { x: 0, y: 0, w: 0, h: 0 };
   private edges = new EdgeMarksCore();
   private art = X.canvas(1, 1);
@@ -54,6 +57,7 @@ export class Hud3D {
     this.out = canvas.getContext('2d')!;
     canvas.style.imageRendering = 'pixelated';
     this.paint = new PaintedHud(canvas.parentElement!);
+    this.spoken = new Captions(canvas.parentElement!);
     this.core.capCentre = (id) => { const p = this.paint.capCentre(id); return p ? { x: p.x / this.base, y: p.y / this.base } : null; };
     this.core.paintRect = () => { const r = this.paint.rect, k = this.base; return { x: r.x / k, y: r.y / k, w: r.w / k, h: r.h / k, shown: r.shown }; };
   }
@@ -102,6 +106,7 @@ export class Hud3D {
     this.edges.draw(w, edgeCam, ct, at, this.sink);
     this.core.draw(w, t, this.hudW, this.hudH);
     this.paint.update(w, t, this.core);
+    this.spoken.update(w);
     const L = this.core.layers;
     for (const l of [L.top, L.bar, L.perks, L.over]) { if (l.visible) c.drawImage(l.c, l.x, l.y); l.dirty = false; }
     this.drawRune(c, t, toHud);

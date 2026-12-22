@@ -622,6 +622,9 @@ export function unlock(w: World, id: number, max: number): void {
   if (w.party && id >= 1 && id <= KEYED_EL) w.party.pools[id - 1] = Math.max(w.party.pools[id - 1], max);
 }
 
+/** The opening's captions (talk.ts): the line on screen, those waiting, and when each was last asked for. */
+export interface Talk { state: Int32Array; queue: Int32Array; by: Int32Array; told: Int32Array }
+
 export interface World {
   /** The play area (not state: fixed by the room, see Dims). */
   dims: Dims;
@@ -663,6 +666,8 @@ export interface World {
   drum: Drum | null;
   /** The sergeant's bout (bout.ts), in a drum world. */
   bout: Bout | null;
+  /** Spoken lines (talk.ts): the opening's one world only. */
+  talk: Talk | null;
   /** A campaign area only: what the party has unlocked, carried between areas (Party). */
   party: Party | null;
   events: SimEvent[];
@@ -844,7 +849,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, drum: null, bout: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, drum: null, bout: null, talk: null, party: mode.campaign ? newParty(opts.party) : null,
     events: [],
   };
   mode.state?.(w, opts);

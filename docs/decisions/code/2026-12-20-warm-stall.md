@@ -17,4 +17,6 @@ topic: 3D view
 
 **Consequences.** A program not ready at the move-on that is first drawn only later in play (a room switch has no rehearsal) can hitch once. The check's "worst frame after the screen" watches boot only. Revisit if a switch shows a hitch.
 
+**Since 2026-12-22** the programs it moves on from are waited for one at a time behind the loading screen, not left for their first draw ([ground programs](2026-12-22-ground-programs.md)).
+
 **Record.** [Load-time thread](../../threads/load-time.md), [first measurement](../../explorations/2026-12-20-load-time.md).

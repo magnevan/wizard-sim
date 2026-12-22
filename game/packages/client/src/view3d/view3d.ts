@@ -18,7 +18,7 @@ import { GROUND_U, setGrassPushers } from '../world/kit-ground';
 import { GroundCache } from '../world/ground-cache';
 import { WEATHER } from '../world/weather';
 import { setWaterColours } from '../world/kit-water';
-import { applyMood, hazeAt, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../world/mood';
+import { applyMood, hazeAt, sweepHaze, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../world/mood';
 import { bakeContact, bakeLamps, useContact, type Crown } from '../world/lamp-bake';
 import { syncInfirmary } from './infirmary';
 import { DrumView } from './drum';
@@ -256,6 +256,7 @@ export class View3D implements GameView {
       }
     }
     for (const l of this.carry) { if (m.carry > 0) this.scene.add(l); else this.scene.remove(l); l.intensity = 0; l.distance = m.carryRange; }
+    this.ground?.seeLights(this.scene);
   }
 
   /**
@@ -312,6 +313,12 @@ export class View3D implements GameView {
 
   /** A scene is loading or its shaders are compiling (with `hold`, nothing new is drawn meanwhile): the loading screen's cue. */
   get busy(): boolean { return this.loading !== '' || this.spells.busy; }
+
+  /**
+   * Behind the loading screen with programs still to compile: a scene is loading (its steps let frames in between them,
+   * and one drawn or baked there would compile the new scene's programs in that frame) or they are compiling.
+   */
+  private get held(): boolean { return this.spells.stage.hold && (this.loading !== '' || this.spells.stage.holding); }
 
   /** The scene being loaded now ('' when none). */
   private loading = '';
@@ -500,6 +507,8 @@ export class View3D implements GameView {
     const grounding = performance.now();
     prof.begin('ground bake'); prof.gpuBegin('ground bake'); this.bakeGround(); prof.gpuEnd(); prof.end();
     loadTiming.add('ground', performance.now() - grounding);
+    // (after everything this frame built, the battery and the wardrobe included, and before the warm-up in render())
+    if (this.spells.stage.holding) { this.ground.seeLights(this.scene); if (this.scene.fog) sweepHaze(this.scene, this.kit.root); }
     // the loading screen is about to go: the wardrobe (bodies.ts) leaves before the first frame anyone sees
     if (!this.busy) this.bodies.showWardrobe(false);
     prof.begin('render'); this.render(); prof.end();
@@ -520,6 +529,7 @@ export class View3D implements GameView {
 
   /** Bake what the ground cache lacks round the view: the ground at rest, so no sheen, no tufts leaning, nobody parting the grass. */
   bakeGround(): void {
+    if (this.held) return;   // (the first bake waits for the warm-up, which compiles the floors side by side)
     this.ground.enabled = optOn('groundbake');
     GROUND_U.grTuftWind.value = this.ground.enabled ? 0 : 1;
     const t = this.camera.target;
@@ -532,7 +542,7 @@ export class View3D implements GameView {
 
   /** Render the scene now (a report's screenshot renders, then reads the canvas in the same task). */
   render(): void {
-    if (this.opts.noRender) return;
+    if (this.opts.noRender || (this.held && !this.spells.stage.holding)) return;
     const t0 = performance.now();
     this.renderer.info.reset();
     this.switches.begin();

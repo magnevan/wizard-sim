@@ -15,7 +15,7 @@
  *   the last shown step saw, so a change made inside a replay is heard at the next shown step.
  */
 import {
-  AI, ARCH, DEVICE, EV, KIND, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_ZONES, N_EL, PHASE, QUEUE_MAX, SURF, ZONE, compile, elementName, queueFromCounts, specOf, terrainAlong,
+  AI, ARCH, DEVICE, EV, KIND, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_ZONES, N_EL, PHASE, QUEUE_MAX, SURF, ZONE, chargeTicks, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
   silence, type SimEvent, type SpellSpec, type Terrain, type World,
 } from '@wizard-sim/sim';
 import {
@@ -145,6 +145,8 @@ export class SoundDirector {
   hear: ((kind: string) => boolean) | null = null;
   punches = true;
   onPlan: ((name: string, looped: boolean, id?: string) => void) | null = null;
+  /** Only installed by the full-charge comparison in the Lab. */
+  fullStudy?: (voice: 'rock' | 'heal-stone' | 'arcane') => Plan | null;
   /** The Sound Lab's "just this part": a plan it returns false for isn't played (a loop it turns away stays silent until it restarts). */
   hearPlan: ((plan: Plan) => boolean) | null = null;
   private frameNow = 0;
@@ -299,6 +301,11 @@ export class SoundDirector {
         return;
       }
       case 'note':
+        if (e.ev === EV.chargeFull && this.fullStudy) {
+          const plan = this.fullStudy(!e.amount ? 'arcane' : elOf(e.el) === 'life' ? 'heal-stone' : 'rock');
+          if (plan) this.ask('cast', x, y, () => plan, isLocal(e.who) ? 1 : 0.45, false, 'full');
+          return;
+        }
         // the teaching court's bench (sim teaching.ts), in sounds the game already has
         if (e.ev === EV.benchChime) this.ask('stinger', x, y, () => composeBench(e.who, r), 1, true, 'bench');
         else if (e.ev === EV.benchBurst) this.ask('stinger', x, y, composeWellBurst, 0.7, true);
@@ -409,7 +416,14 @@ export class SoundDirector {
       if (ph === PHASE.channel) {
         const { snd, sig } = this.heldSpell(w, i);
         add(`chan:${i}|${sig}`, { plan: () => composeSustain(sustainOf(snd), this.rand), tail: () => composeStop(sustainOf(snd), this.rand), x: b.x[i], y: b.y[i], gain: 1 });
+      } else if (this.fullStudy && s.weaponArm[i] && ph !== PHASE.charge) {
+        // A nova arms before the cast, outside PHASE.charge. Fade the rise at the flash.
+        const spec = chargingSpec(w, i);
+        if (spec && s.chargeT[i] < chargeTicks(spec)) {
+          add(`charge:${i}|arcane`, { plan: () => composeCharge('arcane'), x: b.x[i], y: b.y[i], gain: 1 });
+        }
       } else if (ph === PHASE.charge) {
+        if (this.fullStudy && s.chanTicks[i] >= chargeTicks(specOf(w, i))) continue;
         const lead = this.heldSpell(w, i).snd.lead ?? 'earth';
         const id = `charge:${i}|${lead}`;
         add(id, { plan: () => composeCharge(lead), tail: () => this.chargeTail(id, lead), x: b.x[i], y: b.y[i], gain: 1 });

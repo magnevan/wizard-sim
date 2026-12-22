@@ -1,6 +1,6 @@
 # Spell sounds, music and ambience
 
-Status: active · Last touched: 2026-12-22 (Life and Arcane in the game, and ambience; the Astra pass is [#339](https://github.com/magnevan/wizard-sim/issues/339))
+Status: active · Last touched: 2026-12-22 (Life and Arcane in the game, ambience, and the full charge in the Lab; the Astra pass is [#339](https://github.com/magnevan/wizard-sim/issues/339))
 Record: [Fire sound](../explorations/2026-11-08-fire-sound.md) (Fire, Sigil) · [sound overnight](../explorations/2026-11-14-sound-overnight.md) (the rest) · [infusion moment](../explorations/2026-11-30-infusion-moment.md) (its sound, round 2) · [sound direction](../presentation/sound.md)
 
 ## Where it stands
@@ -14,9 +14,11 @@ The public game plays the kits in `BUILT_IN_KITS` (`kits.ts`): Life, Arcane, Col
 - **Music and ambience:** 27 CC0 tracks in the Lab's atmosphere tab; the opening's ambience is built but silent without `?ambience=`, waiting for the user to pick a set ([#38](https://github.com/magnevan/wizard-sim/issues/38)). His first marks: the start court was "mostly white noise", the courtyard's basin "sounds like a river", so no shaped noise and no wide water.
 - **Out of date:** the kits were built for the November element-by-job list. Spell rules D, Steam, Ice, quakes, the Shield rework, Sigil devices and weapons came after; a weapon swing has no sound ([weapons.md](weapons.md)).
 - **Life and Arcane** come from the Astra pass, made in code (`synth.ts`). The user picked Life's parts from four versions on 2026-12-22 ([record](../decisions/design/2026-12-22-life-and-arcane-sounds.md)). The versions stay in the Lab's Life tab.
+- **Full charge** (2026-12-22): three versions made by Astra in `synth.ts` (Bell, Latch, Bloom), each for Arcane, the Rock and the heal-stone. They play only in the Lab's Full charge tab (`?lab=charge#practice`); the game is silent there until the user picks one ([record](../decisions/design/2026-12-22-dispel-boil-full-looks.md)).
 
 ## Next
 
+- [ ] **Full charge:** the user picks Bell, Latch or Bloom; then wire it in `director.ts` (`EV.chargeFull`) and drop `fullStudy`. The nova and burst have no charge rise in the game, only in this Lab tab: decide it with the pick.
 - [ ] **Life, still only Close:** the beam's contact (Grace) and stream (Canopy), and the spring's heal (Grace). The user's words are in `lab-notes.json` under `life/`.
 - [ ] Life + Fire's healing spray and the Arcane burst have no takes of the new sounds in the Lab.
 - [ ] **The Astra pass ([#339](https://github.com/magnevan/wizard-sim/issues/339)).** Astra can hear; the aim is less human review. The pilot, Life and Arcane, is in the game (2026-12-22). Generate only a little for each element, then the user hears the result. The approve-before-paid-calls rule can loosen if it does. Open: a credit cap, how Astra hears (clip directly or CLAP and spectrogram prescreen), what "good enough" means.

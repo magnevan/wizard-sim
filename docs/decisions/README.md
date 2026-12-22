@@ -20,7 +20,6 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-13 · [Spell text is written plainly, effect first, for the player](design/2026-12-13-plain-spell-text.md) · *proposed*
 - 2026-12-14 · [Every PR runs the two-page netcode check, and the deploy doesn't wait on it yet](design/2026-12-14-net-check-on-prs.md) · *proposed*
-- 2026-12-22 · [Downed in the battery's fight, a friend gets you up, and everyone down starts that step over](design/2026-12-22-downed-in-the-battery.md) · *proposed*
 
 ## Design
 
@@ -61,7 +60,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### The opening and the battery
 
-- 2026-12-22 · [Downed in the battery's fight, a friend gets you up, and everyone down starts that step over](design/2026-12-22-downed-in-the-battery.md) · *proposed*
+- 2026-12-22 · [Placeholder: downed in the battery's fight, you can get up again](design/2026-12-22-downed-in-the-battery.md)
 - 2026-12-21 · [Prompts sit over the health panel, and the battery's camera looks a little north](design/2026-12-21-battery-prompt-and-camera.md)
 - 2026-12-21 · [You start with a weapons-only Sigil, and elements arrive along the route](design/2026-12-21-route-progression.md)
 - 2026-12-21 · [The drill yard ends on the plain blade](design/2026-12-21-yard-ends-on-the-plain-blade.md)

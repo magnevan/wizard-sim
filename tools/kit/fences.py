@@ -40,6 +40,7 @@ STYLES = {
     'paling':  dict(h=1.25, thick=0.2,  every=2.6,  post=0.13, gate=2.2, gate_kind='paling',  rack=True),    # wooden paling
     'railing': dict(h=1.7,  thick=0.55, every=6.0,  post=0.42, gate=3.0, gate_kind='iron2',   rack=False),   # iron railing on a stone plinth, stone piers
     'gatewall': dict(h=1.5, thick=0.6,  every=3.2,  post=0.45, gate=2.6, gate_kind='iron',    rack=False),   # a gate lodge's low wall: the garden wall, lower, a pier and a sunk panel each bay
+    'ringwall': dict(h=0.9, thick=1.1,  every=None, post=0.7,  gate=2.6, gate_kind='iron',    rack=False),   # a yard's low coped wall: its bends mitred, piers only at its ends and gates
     'gateway': dict(h=2.6,  thick=0.3,  every=None, post=0.0,  gate=6.0, gate_kind='grand',   rack=False),   # a road's open gate between two lodges: only its leaves are drawn
 }
 STEP_MIN = 0.05      # m: the ground changing by more than this within SAMPLE is a step (a terrace edge)

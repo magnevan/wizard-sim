@@ -12,6 +12,7 @@
  *   capped tops (a ball on gate and end piers); an iron gate;
  * - paling: a wooden paling: square posts with pointed heads, two rails, pointed pales; a paling gate with a brace;
  * - railing: iron railings with spear heads on a dressed stone plinth between stone piers; a double iron gate;
+ * - ringwall: a yard's low wall, broad and coped, its bends mitred with no pier on them, piers only at its ends and gates;
  * - gatewall: a gate lodge's low wall: the garden wall lower, with a pier and a sunk panel on each face every bay;
  * - gateway: a road's open gate between two lodges (buildings the run stops at): only its grand leaves are drawn, tall,
  *   blue-black iron with gilt scrolls, a star and spear heads, swung by the gate's `swing` back along the road's edges.
@@ -41,6 +42,7 @@ export const FENCE = {
   paling: { post: 0.075, pale: 0.085, gap: 0.045 },
   railing: { pier: 0.25, plinth: 0.5, bar: 0.12, bay: 1.8 },
   gatewall: { pier: 0.27, plinth: 0.35, coping: 0.26, bay: 1.9, panel: 0.16 },
+  ringwall: { pier: 0.42, coping: 0.2, stone: 0.95, over: 0.06, bevel: 0.05, joint: 0.012 },
 };
 
 /** A seeded random stream (mulberry32), so a run draws the same every time. */
@@ -123,14 +125,16 @@ const turned = (f: Frame, ang: number): Frame => {
 /**
  * One block: s0..s1 along, c0..c1 across at the bottom; its bottom at y b0 (at s0) and b1 (at s1), its top at t0, t1
  * (a slope racks it). The top may be pinched: `ins` along from each end and cT0..cT1 across (a ridge or a point).
+ * An end may be cut on the slant (`m0`, `m1`: how far along it runs per u across), so two blocks mitre at a bend.
  * Every face is wound outward. `top` colours the top's faces (moss), else `col`.
  */
-type Block = { s0: number; s1: number; c0: number; c1: number; b0: number; b1: number; t0: number; t1: number; ins?: number; cT0?: number; cT1?: number };
+type Block = { s0: number; s1: number; c0: number; c1: number; b0: number; b1: number; t0: number; t1: number; ins?: number; cT0?: number; cT1?: number; m0?: number; m1?: number };
 function block(m: Mesher, f: Frame, k: Block, col: THREE.Color, top?: THREE.Color) {
   const ins = k.ins ?? 0, ct0 = k.cT0 ?? k.c0, ct1 = k.cT1 ?? k.c1;
+  const a = (c: number) => k.s0 + (k.m0 ?? 0) * c, z = (c: number) => k.s1 + (k.m1 ?? 0) * c;
   const v = [
-    at(f, k.s0, k.c0, k.b0), at(f, k.s1, k.c0, k.b1), at(f, k.s1, k.c1, k.b1), at(f, k.s0, k.c1, k.b0),
-    at(f, k.s0 + ins, ct0, k.t0), at(f, k.s1 - ins, ct0, k.t1), at(f, k.s1 - ins, ct1, k.t1), at(f, k.s0 + ins, ct1, k.t0),
+    at(f, a(k.c0), k.c0, k.b0), at(f, z(k.c0), k.c0, k.b1), at(f, z(k.c1), k.c1, k.b1), at(f, a(k.c1), k.c1, k.b0),
+    at(f, a(ct0) + ins, ct0, k.t0), at(f, z(ct0) - ins, ct0, k.t1), at(f, z(ct1) - ins, ct1, k.t1), at(f, a(ct1) + ins, ct1, k.t0),
   ];
   const mid = v.reduce((a, b) => a.add(b), new THREE.Vector3()).multiplyScalar(1 / 8);
   const faces: [number[], boolean][] = [[[0, 1, 2, 3], false], [[4, 5, 6, 7], true], [[0, 1, 5, 4], false], [[1, 2, 6, 5], false], [[2, 3, 7, 6], false], [[3, 0, 4, 7], false]];
@@ -449,6 +453,31 @@ function gatewallSpan(P: Parts, f: Frame, L: number, g0: number, g1: number, k0:
     block(P.wall, f, { s0: s0 + fr, s1: s1 - fr, c0: fc0, c1: fc1, b0: Y(y0 + fr / M), b1: Y(y0 + fr / M), t0: Y(y1 - fr / M), t1: Y(y1 - fr / M) }, tone(0xdccdb6, rnd, 0.03));   // the field, a shade under the limestone
   }
 }
+/**
+ * A yard's low wall: one plain face either side and a broad coping laid in stones, every bend mitred along its bisector
+ * (the posts' angles), so a wall round a circle reads as one curve. A pier stands only at a free end or a gate.
+ */
+function ringwallSpan(P: Parts, f: Frame, L: number, g0: number, g1: number, k0: string, k1: string, run: FenceRun, rnd: () => number) {
+  const R = FENCE.ringwall, t = run.thick / 2, g = Math.max(g0, g1), top = g + run.hm, piered = (k: string) => k === 'end' || k === 'gate';
+  const s0 = piered(k0) ? R.pier * M * 0.9 : 0, s1 = L - (piered(k1) ? R.pier * M * 0.9 : 0);
+  if (s1 - s0 < 1e-3) return;
+  // how an end is cut: along the bisector of the bend there
+  const cut = (s: number, k: string) => {
+    if (piered(k)) return 0;
+    const x = f.ox + f.dx * s, z = f.oz + f.dz * s, p = run.posts.find((q) => Math.hypot(+q[0] - x, +q[1] - z) < 1e-3);
+    return p ? -Math.tan(+p[5] - Math.atan2(f.dz, f.dx)) : 0;
+  };
+  const m0 = cut(0, k0), m1 = cut(L, k1), ya = top - R.coping, ov = t + R.over * M, bev = R.bevel * M;
+  block(P.wall, f, { s0, s1, c0: -t, c1: t, b0: Y(Math.min(g0, g1) - 0.2), b1: Y(Math.min(g0, g1) - 0.2), t0: Y(ya + 0.02), t1: Y(ya + 0.02), m0, m1 }, tone(LIME, rnd, 0.02, 0.01));
+  const n = Math.max(1, Math.round((s1 - s0) / (R.stone * M))), at_ = (k: number) => s0 + ((s1 - s0) * k) / n, gap = R.joint * M / 2;
+  for (let k = 0; k < n; k++) {
+    // (the stones between turn from one end's cut to the other's)
+    const a = at_(k), b = at_(k + 1), ma = m0 + ((m1 - m0) * k) / n, mb = m0 + ((m1 - m0) * (k + 1)) / n, col = tone(DRESS, rnd, 0.06, 0.02);
+    const st = { s0: a + gap, s1: b - gap, m0: ma, m1: mb };
+    block(P.dressed, f, { ...st, c0: -ov, c1: ov, b0: Y(ya), b1: Y(ya), t0: Y(top) - bev, t1: Y(top) - bev }, col);
+    block(P.dressed, f, { ...st, c0: -ov, c1: ov, b0: Y(top) - bev, b1: Y(top) - bev, t0: Y(top), t1: Y(top), cT0: -ov + bev, cT1: ov - bev }, col);
+  }
+}
 /** A square pier: a plinth, the shaft, a cap with a shallow pyramid, a ball on gate and end piers. */
 function pier(P: Parts, p: Post, half: number, above: number, rnd: () => number, run: FenceRun, ballR: number) {
   if (!drawn(p.kind)) return;
@@ -661,6 +690,11 @@ const STYLES: Record<string, Style> = {
     span: gatewallSpan,
     post: (P, p, run, rnd) => pier(P, p, FENCE.gatewall.pier * M, 0.3, rnd, run, 0.18 * M),
     gate: (P, f, L, g, _k, shut, run, rnd) => { const h = FENCE.gatewall.pier * M, w = L - 2 * h - 0.06 * M; ironLeaf(P, leafFrame(f, h + 0.03 * M, false, shut), w, g, run.hm - 0.3, rnd); },
+  },
+  ringwall: {
+    span: ringwallSpan,
+    post: (P, p, run, rnd) => { if (p.kind === 'end' || p.kind === 'gate') pier(P, p, FENCE.ringwall.pier * M, 0.28, rnd, run, 0); },
+    gate: (P, f, L, g, _k, shut, run, rnd) => { const h = FENCE.ringwall.pier * M, w = L - 2 * h - 0.06 * M; ironLeaf(P, leafFrame(f, h + 0.03 * M, false, shut), w, g, run.hm - 0.2, rnd); },
   },
   gateway: {
     span: () => {},

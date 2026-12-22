@@ -15,7 +15,7 @@ The world file is tools/kit/worlds/<name>.world.json:
            own floor), `keep` [base terraces] keeps the base's corners on those terraces over the place's (a road
            running on into the place, so its flight still lands on it), `heights` {terrace: m} sets a terrace's height outright (its water at the base's sea level), and
            `as` {terrace: base terrace} draws a place's terrace as the base's (a road that runs on out of the place), and
-           `spare` [base object ids] keeps those base objects though the place's rectangle reaches them (its outside ground
+           `spare` [base object ids, or `<start>*` for every id that starts so] keeps those base objects though the place's rectangle reaches them (its outside ground
            shows there), and `bare` [marker ids] keeps those markers' own ids (the world's start-0 to start-3, from the place you start in). The base's objects standing in
            a place's rectangle are dropped; the place's objects come in with it, their ids as `<place>.<id>` (a marker:
            `<place>--<id>`, as room.py allows), its terraces' ids as `<place>.<id>`.
@@ -120,7 +120,7 @@ def compose(world):
     # the base's objects in a place give way to it; a marker and its `-at` target (a lookout and what it looks at) stay
     # or go together, whichever of them stands in the place
     drop = {o['id'] for o in base['objects'] if any(inside(q) for q in obj_points(o))}
-    drop -= {i for p in world['places'] for i in p.get('spare', [])}   # base objects a place's rectangle reaches but its ground leaves standing
+    drop -= {i for p in world['places'] for s in p.get('spare', []) for i in drop if i == s or s.endswith('*') and i.startswith(s[:-1])}   # base objects a place's rectangle reaches but its ground leaves standing
     for o in base['objects']:
         if o.get('kind') != 'marker': continue
         pair = o['id'][:-3] if o['id'].endswith('-at') else o['id'] + '-at'

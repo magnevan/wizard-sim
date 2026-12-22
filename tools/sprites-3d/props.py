@@ -286,10 +286,10 @@ def hilt(palm=1):
 def list_board():
     # the teacher's list: a sheet on a plain wooden board that lies along her open left hand (people_moves.py 'board')
     n = Vector((0, -1, 0))   # out of the palm
-    c = Vector((0.13, 0, 0)) + n * 0.055
-    parts = [box('board wood', c, (0.44, 0.028, 0.32), WOOD()), box('board sheet', c + n * 0.017, (0.37, 0.008, 0.255), PAPER())]
+    c = Vector((0.2, 0, 0)) + n * 0.1   # clear of the cuff
+    parts = [box('board wood', c, (0.52, 0.045, 0.40), WOOD()), box('board sheet', c + n * 0.026, (0.38, 0.008, 0.27), PAPER())]
     for k in range(6):   # the names
-        parts.append(box(f'board line {k}', c + n * 0.022 + Vector((0.13 - k * 0.052, 0, 0.012 * (k % 3 - 1))), (0.014, 0.004, 0.16 + 0.024 * (k % 3)), INK()))
+        parts.append(box(f'board line {k}', c + n * 0.031 + Vector((0.13 - k * 0.052, 0, 0.012 * (k % 3 - 1))), (0.014, 0.004, 0.16 + 0.024 * (k % 3)), INK()))
     return parts
 
 

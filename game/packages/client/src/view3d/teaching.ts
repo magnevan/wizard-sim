@@ -212,6 +212,17 @@ export class TeachView {
     this.sparks.instanceMatrix.needsUpdate = true;
   }
 
+  /** The way from (x, y) to the nearest wizard there. */
+  private nearest(w: World, x: number, y: number): number {
+    let best = Infinity, face = 0;
+    for (let i = 0; i < MAX_SEATS; i++) {
+      if (!w.seats.active[i]) continue;
+      const dx = w.bodies.x[i] - x, dy = w.bodies.y[i] - y, d = dx * dx + dy * dy;
+      if (d < best) { best = d; face = Math.atan2(dy, dx); }
+    }
+    return face;
+  }
+
   private people(w: World, at: { x: number; y: number }, t: number, since: number, ground: (x: number, y: number) => THREE.Vector3): void {
     const speaking = captionNow(w)?.key === 'postings', turn = 1 - Math.exp(-TURN * Math.min(0.1, Math.max(0, t - this.peopleAt)));
     this.peopleAt = t;
@@ -233,8 +244,8 @@ export class TeachView {
       const x = at.x + p.dx + (bx / away) * step, y = at.y + p.dy + (by / away) * step;
       e.holder.position.copy(ground(x, y));
       e.holder.updateMatrixWorld(true);
-      // the graduates watch the bench; the teacher looks up from her list and turns to the court's middle to speak
-      const face = p.back ? Math.atan2(-by, -bx) : speaking ? Math.atan2(5, 10) : Math.atan2(-by, -bx);
+      // the graduates watch the bench; the teacher looks up from her list to speak, to the nearest wizard
+      const face = p.back ? Math.atan2(-by, -bx) : speaking ? this.nearest(w, x, y) : Math.atan2(-by, -bx);
       e.face = Number.isNaN(e.face) ? face : e.face + Math.atan2(Math.sin(face - e.face), Math.cos(face - e.face)) * turn;
       // (the step back is the walk run backwards)
       const stepping = u > 0 && u < 1, move = stepping ? 'walk' : speaking && !p.back ? 'say' : since > 0 ? p.after : p.move;

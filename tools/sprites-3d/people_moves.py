@@ -12,6 +12,7 @@ arm hangs on. Lengths are metres of Meshy's 1.7 m rig, Blender axes: facing -Y, 
 """
 import math, os, sys
 import bpy, bmesh
+import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
@@ -58,6 +59,8 @@ LEFT, RIGHT = ('LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand'), ('RightSho
 HOLDS = {'sling': LEFT, 'clutch': LEFT + RIGHT, 'board': LEFT, 'hilt': LEFT, 'clasp': LEFT + RIGHT}
 TAKEN = {'clasp': ('graduate-1-shock/animation.glb', 0.42)}   # holds taken from a clip as it stands at that second
 FISTS = ('graduate-1', 'graduate-2')   # their hands are closed, for the hilt
+# hair tinted after Meshy (its texture's red, green and blue times these): the court's golden light turns brown to red
+HAIR = {'graduate-1': (0.36, 0.40, 0.50), 'graduate-2': (0.66, 0.80, 0.98)}
 NOD = {('master', 'read'): 16}   # degrees the head bows on top of the clip
 FIST = (-0.03, 0.27, -0.06)   # the left fist from the chest's middle: to the left, ahead, up
 BLUE = (0.045, 0.12, 0.42)    # a guard's neckerchief, pressed into service
@@ -75,7 +78,7 @@ def hold(arm, how):
     pose = arm.pose.bones
     mid = (pose['LeftArm'].head + pose['RightArm'].head) / 2
     if how == 'board':   # the left hand out in front, palm up under the board, which tips toward her face
-        rot = frame((-0.4, -0.8, 0.45), (-0.2, -0.4, -0.9))
+        rot = frame((-0.4, -0.65, 0.65), (-0.2, -0.6, -0.75))
         solve(arm, 'Left', rot, mid + Vector((0.13, -0.24, -0.2)), 1)
         return {b: pose[b].matrix_basis.copy() for b in HOLDS[how]}, mid, rot
     if how == 'hilt':   # the left fist up beside the belly, thumb up
@@ -167,6 +170,34 @@ def sling(arm, mesh, mid, rot):
     bpy.context.view_layer.objects.active = mesh; bpy.ops.object.join()
 
 
+def tint_hair(mesh, tint):
+    """Tints the hair: the head's faces that are brown and darker than skin (not the skin, the eyes' whites or a bow)."""
+    me = mesh.data
+    img = next(n for n in me.materials[0].node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Base Color'].links[0].from_node.image
+    w, h = img.size; px = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)
+    head = {g.index for g in mesh.vertex_groups if g.name.lower().startswith('head')}
+    on = [sum(g.weight for g in v.groups if g.group in head) > 0.4 for v in me.vertices]
+    uv = me.uv_layers.active.data; me.calc_loop_triangles()
+    r, g, b = px[..., 0], px[..., 1], px[..., 2]
+    hair = (r > g) & (g >= b * 0.8) & (r < 0.62) & (g < r * 0.72)
+    mask = np.zeros((h, w), bool)
+    for t in me.loop_triangles:
+        if not all(on[i] for i in t.vertices): continue
+        p = [(uv[l].uv[0] % 1.0001 * w, uv[l].uv[1] % 1.0001 * h) for l in t.loops]
+        x0, x1 = int(min(q[0] for q in p)) - 1, int(max(q[0] for q in p)) + 2
+        y0, y1 = int(min(q[1] for q in p)) - 1, int(max(q[1] for q in p)) + 2
+        if x0 < 0 or y0 < 0: x0, y0 = max(x0, 0), max(y0, 0)
+        X, Y = np.meshgrid(np.arange(x0, min(x1, w)) + 0.5, np.arange(y0, min(y1, h)) + 0.5)
+        s = [(p[(i + 1) % 3][0] - p[i][0]) * (Y - p[i][1]) - (p[(i + 1) % 3][1] - p[i][1]) * (X - p[i][0]) for i in range(3)]
+        lens = [math.dist(p[i], p[(i + 1) % 3]) + 1e-6 for i in range(3)]
+        turn = 1 if (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[1][1] - p[0][1]) * (p[2][0] - p[0][0]) > 0 else -1
+        mask[y0:min(y1, h), x0:min(x1, w)] |= np.all([turn * s[i] / lens[i] > -1.5 for i in range(3)], axis=0)   # and a texel and a half round it
+    mask &= hair
+    for c in range(3): px[..., c][mask] *= tint[c]
+    img.pixels[:] = px.ravel(); img.update(); img.pack()
+    print(f'hair: {mask.sum()} texels tinted')
+
+
 def main():
     folder, slug, dst = sys.argv[sys.argv.index('--') + 1:][:3]
     moves = PEOPLE[slug]
@@ -224,6 +255,7 @@ def main():
     if slug in FISTS: close_fists(arm, mesh)
     for img in bpy.data.images:
         if img.size[0] > 1024: img.scale(1024, 1024)
+    if slug in HAIR: tint_hair(mesh, HAIR[slug])
     bpy.ops.export_scene.gltf(filepath=dst, export_format='GLB', export_animation_mode='NLA_TRACKS', export_image_format='JPEG',
                               export_jpeg_quality=92, export_force_sampling=True, export_yup=True)
 

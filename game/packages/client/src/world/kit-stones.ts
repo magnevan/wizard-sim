@@ -86,12 +86,13 @@ export const STONE_U = {
   /** The sand's tile and its size in u, for styles that fray into the shore (stone-styles.ts fray). */
   stSand: { value: null as THREE.Texture | null }, stSandS: { value: 4 },
 };
-/** Per material: its palette (linear), joint colour, tone, bevel and grain, and its sheet of painted stones with each cell's mean. */
-export const STONE_PAINT: Record<string, { pal: { value: THREE.Vector3[] }; joint: { value: THREE.Vector3 }; k: { value: THREE.Vector4 }; sheet: { value: THREE.Texture | null }; mean: { value: THREE.Vector3[] }; lk: { value: THREE.Vector4 }; lk2: { value: THREE.Vector4 }; lk3: { value: THREE.Vector4 } }> = {};
+/** Per material: its place in STONE_MATS (mat), whether its joints are light (light: lightJ), its palette (linear), joint colour, tone, bevel and grain, and its sheet of painted stones with each cell's mean. */
+export const STONE_PAINT: Record<string, { pal: { value: THREE.Vector3[] }; joint: { value: THREE.Vector3 }; k: { value: THREE.Vector4 }; sheet: { value: THREE.Texture | null }; mean: { value: THREE.Vector3[] }; lk: { value: THREE.Vector4 }; lk2: { value: THREE.Vector4 }; lk3: { value: THREE.Vector4 }; mat: { value: number }; light: { value: number } }> = {};
 for (const m of STONE_MATS) {
   STONE_PAINT[m] = { pal: { value: Array.from({ length: 6 }, () => new THREE.Vector3(1, 1, 1)) }, joint: { value: new THREE.Vector3(0.3, 0.3, 0.3) }, k: { value: new THREE.Vector4(0.06, 0.035, 0.7, 0) },
     sheet: { value: null }, mean: { value: Array.from({ length: sheetOf(m).n }, () => new THREE.Vector3(1, 1, 1)) },
-    lk: { value: new THREE.Vector4(1, 1, 1, 1) }, lk2: { value: new THREE.Vector4(1, 0, 0, 0) }, lk3: { value: new THREE.Vector4(0, 0, 0, 0) } };
+    lk: { value: new THREE.Vector4(1, 1, 1, 1) }, lk2: { value: new THREE.Vector4(1, 0, 0, 0) }, lk3: { value: new THREE.Vector4(0, 0, 0, 0) },
+    mat: { value: STONE_MATS.indexOf(m) }, light: { value: lightJ(STONE_MATS.indexOf(m)) ? 1 : 0 } };
 }
 const SHEET_TEX: Record<string, Promise<{ tex: THREE.Texture; mean: THREE.Vector3[] }>> = {};
 
@@ -274,7 +275,7 @@ export const LAWN_VARY = GROUND_GLSL;
 /** The fragment shader's declarations for a laid floor (matId: its place in STONE_MATS). */
 export const stoneDecl = (matId: number) => `${WORN.has(STONE_MATS[matId]) ? LAWN_VARY : ''}
 uniform float stOn; uniform sampler2D stTab, stGrid, stSheet${WORN.has(STONE_MATS[matId]) ? ', stWear, stLawn, stSand; uniform float stLawnS, stLawnV, stSandS' : ''}; uniform vec2 stGridO, stGridN;
-uniform vec3 stMean[${sheetOf(STONE_MATS[matId]).n}]; uniform vec3 stPal[6]; uniform vec3 stJoint; uniform vec4 stK;${WORN.has(STONE_MATS[matId]) ? ' uniform vec4 stLk, stLk2, stLk3;' : ''}
+uniform vec3 stMean[${sheetOf(STONE_MATS[matId]).n}]; uniform vec3 stPal[6]; uniform vec3 stJoint; uniform vec4 stK; uniform float stMat;${WORN.has(STONE_MATS[matId]) ? ' uniform vec4 stLk, stLk2, stLk3; uniform float stLJ;' : ''}
 vec3 stNrm = vec3(0.0, 1.0, 0.0); float stLaid = 0.0;
 // the floor point's screen derivatives, set by the host at its top, outside any branch (as grDx in kit-ground.ts)
 vec2 stDx = vec2(0.0), stDy = vec2(0.0);
@@ -359,7 +360,7 @@ ${fray ? `    ground = mix(stTile, ground, fz);
         for (int c = 0; c < 4; c++) {
           float id = ids[c] - 1.0; if (id < 0.0) continue;
           vec4 h1 = stTx(id, 1); float meta = h1.w;
-          if (mod(floor(meta / 32.0), 32.0) != ${matId}.0) continue;
+          if (mod(floor(meta / 32.0), 32.0) != stMat) continue;
           vec2 dir; float e = stSd(p, id, int(mod(meta, 32.0)), dir) - h1.z;
           if (e < bestE) { bestE = e; bestI = id; bestDir = dir; }
         }
@@ -376,7 +377,7 @@ ${fray ? `    ground = mix(stTile, ground, fz);
 };
 
 /** The weathered painting of a stone (stoneFrag), for a weathered or fraying floor. */
-const PAINT_W = (matId: number, SHEET: Sheet, fray: boolean, FS: string) => { const weath = true, L = lightJ(matId); return `      stLaid = 1.0;
+const PAINT_W = (matId: number, SHEET: Sheet, fray: boolean, FS: string) => { const weath = true; return `      stLaid = 1.0;
       vec4 h0 = stTx(bestI, 0), h1 = stTx(bestI, 1);
       // its tone: a palette colour, lighter or darker and a little warmer or cooler, as in the proof
       float r1 = stHash(bestI), r2 = stHash(bestI + 17.0), r3 = stHash(bestI + 31.0), r4 = stHash(bestI + 47.0);
@@ -405,7 +406,7 @@ const PAINT_W = (matId: number, SHEET: Sheet, fray: boolean, FS: string) => { co
       // (the joint a little wider than the cut's, so it reads at the game camera as the proof's does)
       float depth = -bestE - ${MORTAR.toFixed(3)}, aa = (abs(dot(bestDir, stDx)) + abs(dot(bestDir, stDy))) * 1.2 + 0.002, wb = stK.y * 1.8;
       float k = smoothstep(-aa, aa, depth);
-      float ao = ${L ? '0.89 + 0.11' : '0.84 + 0.16'} * clamp(depth / (wb * ${L ? '1.2' : '1.6'}), 0.0, 1.0);   // (light joints: a thin, soft rim shadow)${weath ? `${fray ? `
+      float ao = mix(1.0, clamp(depth / (wb * (stLJ > 0.5 ? 1.2 : 1.6)), 0.0, 1.0), stLJ > 0.5 ? 0.11 : 0.16);   // (light joints: a thin, soft rim shadow)${weath ? `${fray ? `
       vec3 colP = col;` : ''}
       // variation over the road: broad drifts of tone and warmth, and now and then an odd stone, a repair in other stone (look: drift, odd)
       col *= (1.0 + stLk2.z * 0.45 * (stNoise(p * 0.21 + 40.0) - 0.5)) * mix(vec3(1.0), vec3(1.07, 1.0, 0.9), stLk2.z * stNoise(p * 0.13 + 70.0));
@@ -434,14 +435,15 @@ ${STONE_STYLES[STONE_MATS[matId]]?.fray === 'sand' ? `      // windblown sand ly
       col = mix(col, lawnC * 1.02, 0.9 * smoothstep(0.5, 0.72, sd + 0.25 * wf));
 ` : ''}      // the joint: dark earth, or grass and moss in patches, fading out into the ground past the stone
       vec3 jointC = mix(ground * 0.6, moss * 0.85, smoothstep(0.48, 0.72, mn + wf * 0.4));   // (mostly warm earth: the joints read too green)
-      ${L ? `jointC = mix(jointC, stJoint * (0.88 + 0.16 * stNoise(p * 2.3 + 13.0)), 0.92 * (1.0 - 0.85 * smoothstep(0.4, 0.85, wf)));   // (pale mortar, a little uneven, going to earth and moss where worn toward the lawn)` : `jointC = mix(jointC, stJoint * (0.9 + 0.2 * mn), stLk2.y);   // (a style's mortar or sand: stone_styles.py)`}
+      if (stLJ > 0.5) jointC = mix(jointC, stJoint * (0.88 + 0.16 * stNoise(p * 2.3 + 13.0)), 0.92 * (1.0 - 0.85 * smoothstep(0.4, 0.85, wf)));   // (pale mortar, a little uneven, going to earth and moss where worn toward the lawn)
+      else jointC = mix(jointC, stJoint * (0.9 + 0.2 * mn), stLk2.y);   // (a style's mortar or sand: stone_styles.py)
       jointC = mix(jointC, ground, smoothstep(0.03, 0.12, bestE));${fray ? `
-      col = mix(colP, col, fs); jointC = mix(${L ? 'stJoint * (0.88 + 0.16 * stNoise(p * 2.3 + 13.0))' : 'stJoint'}, jointC, fs); crk *= fs;   // (the plain painting's own mortar where unworn: no seam where the worn half starts)` : ''}
+      col = mix(colP, col, fs); jointC = mix(stJoint * (stLJ > 0.5 ? 0.88 + 0.16 * stNoise(p * 2.3 + 13.0) : 1.0), jointC, fs); crk *= fs;   // (the plain painting's own mortar where unworn: no seam where the worn half starts)` : ''}
       diffuseColor.rgb = mix(jointC, col * ao, k);
       diffuseColor.rgb = mix(diffuseColor.rgb, jointC * 0.8, crk);` : `
-      diffuseColor.rgb = mix(stJoint${L ? ' * (0.88 + 0.16 * stNoise(p * 2.3 + 13.0))' : ''}, col * ao, k);`}
+      diffuseColor.rgb = mix(stJoint, col * ao, k);`}
       float bev = clamp(depth / wb, 0.0, 1.0);
-      float slope = k * (1.0 - bev) * (1.0 - bev) * ${L ? '1.8' : '2.2'};   // steepest at the stone's edge, flat on its face
+      float slope = k * (1.0 - bev) * (1.0 - bev) * (stLJ > 0.5 ? 1.8 : 2.2);   // steepest at the stone's edge, flat on its face
       stNrm = normalize(vec3(bestDir.x * slope, 1.0, bestDir.y * slope));${weath ? `
       // worn stones sit unevenly, each tipped its own way (look: tilt)
       stNrm = normalize(stNrm + vec3(stHash(bestI + 5.0) - 0.5, 0.0, stHash(bestI + 9.0) - 0.5) * stLk3.w * (0.1 + 0.3 * sw) * ${FS});` : ''}`; };
@@ -515,3 +517,13 @@ ${STONE_STYLES[STONE_MATS[matId]]?.fray === 'sand' ? `      // windblown sand ly
       stNrm = normalize(vec3(bestDir.x * slope, 1.0, bestDir.y * slope));${weath ? `
       // worn stones sit unevenly, each tipped its own way (look: tilt)
       stNrm = normalize(stNrm + vec3(stHash(bestI + 5.0) - 0.5, 0.0, stHash(bestI + 9.0) - 0.5) * stLk3.w * (0.1 + 0.3 * sw) * ${FS});` : ''}`; };
+
+/**
+ * The program key of a laid floor's code: its text, hashed, so floors whose code is the same share a program (five of the
+ * weathered ones differ only in uniforms) and one whose code differs never does. why: code/2026-12-22-ground-programs
+ */
+export const stoneKey = (matId: number, declOnly = false): string => {
+  let h = 0; const s = stoneDecl(matId) + (declOnly ? '' : stoneFrag(matId));
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+};

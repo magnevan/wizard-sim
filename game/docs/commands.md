@@ -60,6 +60,8 @@ npm run perf:3d        # build, then the 3D page's weight (scripts/perf3d.mjs; -
                        # frame ms, first-load MB, time to the built scene, dist/ MB, and a shot -> shots/port-3d/weight/
 npm run textures:ktx2 [-- name]   # encodes the textures listed in content/generated/textures/ktx2.json to .ktx2 (scripts/textures-ktx2.mjs;
                        # --report: download and GPU bytes per texture). npm run check:textures fails on a missing or stale one
+node scripts/new-programs.mjs   # after a build: the shader programs still built after the loading screen on a walk (#opening, over the bridge by the
+                       # battery; --room, --at "x,y x,y" in sim u, --gpu), who wears each, and the frame it cost; fails on a ground program
 npm run frame-cost -- district opening   # what a frame costs at fixed spots of a room on the real GPU (scripts/frame-cost.mjs): nodes
                        # walked and updated, draw calls, triangles, script ms, frame ms, fps -> shots/frame-cost/<room>.json;
                        # --shots saves each spot's picture; npm run check:frame-cost holds the counts to

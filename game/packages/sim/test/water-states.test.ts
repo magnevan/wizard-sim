@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARCH, EL, N_EL, NO_INPUT, SURF, SURFACE, WARD, ZONE, createWorld, spawnEnemy, step, type World } from '../src';
+import { ARCH, EL, N_EL, NO_INPUT, SURF, SURFACE, WARD, ZONE, createWorld, lostInSteam, spawnEnemy, steamAbout, step, type World } from '../src';
 import { applyHit } from '../src/hit';
 import { compile, WALL } from '../src/compile';
 import { payloadOf } from '../src/payload';
@@ -54,6 +54,25 @@ describe('Steam hides from anything that aims', () => {
     expect(w.bodies.x[g]).toBeLessThan(9); // heading for the spot it last saw: about x = 6
     idle(w, 400);
     expect(Math.abs(w.bodies.x[g] - 6)).toBeLessThan(2); // it stops at the spot, not at the wizard
+  });
+  it('an enemy that has lost you says so: standing blind, or walking to the last spot, not once it sees you', () => {
+    const w = room(), g = spawnEnemy(w, ARCH.swarmer, 9, 0);
+    idle(w, 5);
+    expect([steamAbout(w), lostInSteam(w, g)]).toEqual([false, false]);
+    steamCloud(w, 0, 0, 2);
+    idle(w, 5);
+    expect([steamAbout(w), lostInSteam(w, g), w.bodies.target[g]]).toEqual([true, true, 0]); // it saw you, and makes for the spot
+    w.bodies.seenT[g] = -1;
+    idle(w, 5);
+    expect([lostInSteam(w, g), w.bodies.target[g]]).toEqual([true, -1]);
+    // not while it can't act, is dead, or is held at a spot by the mode: it isn't looking for anyone
+    w.bodies.frozen[g] = 60; expect(lostInSteam(w, g)).toBe(false); w.bodies.frozen[g] = 0;
+    const hp = w.bodies.hp[g]; w.bodies.hp[g] = 0; expect(lostInSteam(w, g)).toBe(false); w.bodies.hp[g] = hp;
+    const mode = w.mode;
+    w.mode = { ...mode, enemies: { ...mode.enemies, restAt: () => [9, 0] } }; expect(lostInSteam(w, g)).toBe(false); w.mode = mode;
+    expect(lostInSteam(w, g)).toBe(true);
+    w.bodies.x[0] = 5; idle(w, 5);
+    expect(lostInSteam(w, g)).toBe(false);
   });
   it('the wearer of the Steam veil is hidden from enemies outside the aura, not from those inside', () => {
     const w = room();

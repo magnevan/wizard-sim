@@ -5,15 +5,16 @@
  * half second. The same ray-marched gas as Fire's (body-burn.ts's set-up: one
  * instanced box per zone, the march stopping at the scene's depth), in mist instead of flame.
  *
- * The Steam cloud (Fire + Water, Place: ZONE.steam) is the same fog turned over (why: code/2026-11-30-steam-casts): taller,
- * thick through its middle, its noise rising instead of sinking, warm white with grey in its rolls (the spray's), a
+ * The Steam cloud (Fire + Water, Place: ZONE.steam) is the same fog turned over (why: code/2026-11-30-steam-casts): taller
+ * than a wizard and thick, since it hides whoever is in it, its noise rising instead of sinking, warm white with grey in its rolls (the spray's), a
  * faint warm light, and damp stone under it instead of rime (the card's line: steam rises where Cold's mist sinks).
+ * The Steam veil (the aura) is that cloud carried round its wearer. why: design/2026-12-22-steam-thick-enough
  *
  * Its inputs are the sim's zones and a note of when each was first seen (sim time), so a frozen frame or a rewind draws
  * the same; a zone found after a gap (the view's first frame, a jump) is drawn already rolled in.
  */
 import * as THREE from 'three';
-import { MAX_ZONES, ZONE, type World } from '@wizard-sim/sim';
+import { DT, MAX_SEATS, MAX_ZONES, STRUCT, ZONE, steamVeil, type World } from '@wizard-sim/sim';
 import { DEPTH, HASH, MARCH, NOISE } from './glsl';
 import { GroundDecal, type HeightAt } from './decal';
 import { premulMaterial } from './particles';
@@ -26,16 +27,18 @@ const MAX = 8;
 const STEPS = 18;
 /** Seconds a fog takes to roll in. */
 const ROLL_IN = 0.5;
+/** How much of what is in it steam covers at its thickest: a wizard inside stays a faint shape for whoever plays them, a little clearer in the veil, which is worn for 12 s. */
+const COVER = { cloud: 0.88, veil: 0.8 };
 
 const head = (steam: boolean): string => /* glsl */ `
 #define STEAM ${steam ? 1 : 0}
 ${HASH}
 ${NOISE}
 uniform vec4 uZ[${MAX}];    // x, floor y, z (sim y), radius
-uniform vec4 uZ2[${MAX}];   // how much of it there is (0..1), seed, age (s), -
+uniform vec4 uZ2[${MAX}];   // how much of it there is (0..1), seed, age (s), the most it covers (steam)
 uniform float uClock, uN;
 #if STEAM
-float topOf(int i) { return 1.5 + 0.18 * uZ[i].w; }
+float topOf(int i) { return 3.1 + 0.2 * uZ[i].w; }
 #else
 float topOf(int i) { return 0.75 + 0.12 * uZ[i].w; }
 #endif
@@ -80,17 +83,22 @@ vec2 fog(vec3 p, int i) {
 #endif
   q.xy += (vec2(vnoise3(q * 0.5 + 3.1), vnoise3(q * 0.5 + 7.7)) - 0.5) * 1.4;
   float n = fbm3(q);
-  float edge = 1.0 - smoothstep(0.55 * reach, 1.05 * reach, rr + (fbm3(vec3(o * 1.3, Z2.y + 4.0)) - 0.5) * 0.45);
+  float ragged = (fbm3(vec3(o * 1.3, Z2.y + 4.0)) - 0.5) * 0.45;
 #if STEAM
-  // thick through its middle height, thinning to wisps at the top; columns where a second noise is high
-  float hs = y / H, cols = smoothstep(0.35, 0.75, fbm3(vec3(p.xz * 0.9 + Z2.y, uClock * 0.15)));
-  // thinner than frost's (the first take read as one opaque white lump): mostly the columns and rolls the noise makes
-  float body = edge * (0.45 + 0.35 * sin(3.14159 * min(hs * 1.15, 1.0))) * (1.0 - smoothstep(0.45, 1.0, hs) * (1.0 - cols)) - 0.53;
+  // it hides whoever stands in it (sim veil.ts), so it is thick right out to the zone's radius and up past a hat, domed:
+  // the noise only carves its rolls, and tears wisps off the top and the rim
+  float dome = 1.0 - smoothstep(0.62, 1.0, length(vec2((rr + ragged) / reach * 0.88, y / H)));
+  float body = dome * 1.2 - 0.45;
 #else
+  float edge = 1.0 - smoothstep(0.55 * reach, 1.05 * reach, rr + ragged);
   // thick low, thinning upward; lumps of it rising higher where the noise is high
   float body = edge * (1.0 - y / H) * 1.0 - 0.42;
 #endif
+  #if STEAM
   float d = (body + (n - 0.5) * 1.9) * Z2.x;
+#else
+  float d = (body + (n - 0.5) * 1.9) * Z2.x;
+#endif
   return vec2(max(d, 0.0), y / H);
 }
 void main() {
@@ -103,6 +111,9 @@ void main() {
   float dt = (tOut - tIn) / ${STEPS}.0;
   float t = tIn + dt * marchJitter();
   vec3 col = vec3(0.0); float acc = 0.0;
+#if STEAM
+  float shade = 0.0; int looks = 0;
+#endif
   for (int s = 0; s < ${STEPS}; s++) {
     vec2 g = fog(ro + rd * t, vI);
     if (g.x > 0.0) {
@@ -110,8 +121,10 @@ void main() {
       // white and lit where it is thick and high, cyan in its shade and low (covering: light added over the pale stone
       // goes cream)
 #if STEAM
-      // warm white lit, grey in its rolls (the spray's colours)
-      vec3 fc = mix(vec3(0.4, 0.41, 0.46), vec3(1.2, 1.13, 1.03), smoothstep(0.1, 0.7, g.x * 1.2 + g.y * 0.25));
+      // warm white lit, grey in its rolls (the spray's colours): how much steam lies between here and the light, looked up
+      // for the first few samples only, which are what shows of so thick a cloud
+      if (looks < 5) { shade = fog(ro + rd * t + vec3(-0.32, 0.42, -0.2), vI).x; looks++; }
+      vec3 fc = mix(vec3(1.16, 1.1, 1.01), vec3(0.36, 0.37, 0.43), clamp(smoothstep(0.05, 0.85, shade) * 0.85 + 0.25 * (1.0 - smoothstep(0.0, 0.5, g.y)), 0.0, 1.0));
 #else
       vec3 fc = mix(vec3(0.14, 0.42, 0.95), vec3(1.35, 1.5, 1.62), smoothstep(0.15, 0.75, g.x * 1.2 + g.y * 0.35));
 #endif
@@ -123,7 +136,7 @@ void main() {
   }
   if (acc < 0.004) discard;
 #if STEAM
-  fxColor = vec4(col * 0.82, acc * 0.82);
+  fxColor = vec4(col, acc) * uZ2[vI].w;
 #else
   fxColor = vec4(col * 0.9, acc * 0.9);
 #endif
@@ -190,21 +203,30 @@ export class ZoneFogs {
   reset(): void { this.seen.clear(); this.lastT = -Infinity; }
 
   /** One frame at sim time t. */
-  update(w: World, t: number, heightAt: HeightAt, lights: SpellLights | null): void {
+  update(w: World, t: number, heightAt: HeightAt, lights: SpellLights | null, at?: (i: number) => [number, number]): void {
     const z = w.zones, watching = t >= this.lastT && t - this.lastT <= 0.25;
     this.lastT = t;
     let n = 0, x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    const put = (x: number, y: number, r: number, amount: number, seed: number, age: number, cover: number): void => {
+      this.P[n].set(x, heightAt(x, y), y, r);
+      this.P2[n].set(amount, seed, age, cover);
+      x0 = Math.min(x0, x - r - 1); x1 = Math.max(x1, x + r + 1); z0 = Math.min(z0, y - r - 1); z1 = Math.max(z1, y + r + 1);
+      if (lights) lights.add(x, heightAt(x, y) + 0.6, y, this.steam ? 0xffe2c4 : 0xbfe8ff, (this.steam ? 0.35 : 0.7) * amount, r + 1.5);
+      n++;
+    };
+    // the Steam veil: the same cloud, carried round its wearer, as wide as it hides them
+    if (this.steam && at) for (let s = 0; s < MAX_SEATS; s++) {
+      if (!steamVeil(w, s)) continue;
+      const [x, y] = at(s), left = w.seats.aura[s] * DT, age = Math.max(0, STRUCT.auraTime - left);
+      put(x, y, STRUCT.auraRadius, Math.min(1, left * 2) * Math.min(1, age / 0.2 + 0.2), 5.3 + s * 4.1, age, COVER.veil);
+    }
     for (let k = 0; k < MAX_ZONES && n < MAX; k++) {
       if (z.type[k] !== (this.steam ? ZONE.steam : ZONE.frost)) { this.seen.delete(k); continue; }
       const x = z.x[k], y = z.y[k], r = z.r[k];
       let s = this.seen.get(k);
       if (!s || s.x !== x || s.y !== y || s.t0 > t) { s = { t0: watching ? t : t - 9, x, y }; this.seen.set(k, s); }
       const age = t - s.t0, amount = Math.min(1, z.life[k] / 30) * Math.min(1, age / 0.2 + 0.2);
-      this.P[n].set(x, heightAt(x, y), y, r);
-      this.P2[n].set(amount, (k * 37.7) % 23, age, 0);
-      x0 = Math.min(x0, x - r - 1); x1 = Math.max(x1, x + r + 1); z0 = Math.min(z0, y - r - 1); z1 = Math.max(z1, y + r + 1);
-      if (lights) lights.add(x, heightAt(x, y) + 0.6, y, this.steam ? 0xffe2c4 : 0xbfe8ff, (this.steam ? 0.35 : 0.7) * amount, r + 1.5);
-      n++;
+      put(x, y, r, amount, (k * 37.7) % 23, age, COVER.cloud);
     }
     this.U.uN.value = n; this.U.uClock.value = t;
     this.geo.instanceCount = n;

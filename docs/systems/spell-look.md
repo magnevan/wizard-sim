@@ -101,7 +101,7 @@ What grows. File: `life.ts` (the beam, Healing ring, palm, spring, Heal, Healed)
 
 ## Steam
 
-Fire + Water: Water's gas state carrying Fire's heat (under rule set C a mix, `spec.scald`; under D its own rune). Files: `fire.ts` element `steam` (the Scalding spray), `steam.ts` (the Steam ring, burst, Scald and scalded bodies), `zone-fog.ts` with `steam` (the Steam cloud).
+Fire + Water: Water's gas state carrying Fire's heat (under rule set C a mix, `spec.scald`; under D its own rune). Files: `fire.ts` element `steam` (the Scalding spray), `steam.ts` (the Steam ring, burst, Scald and scalded bodies), `zone-fog.ts` with `steam` (the Steam cloud, and the Steam veil worn as an aura: thick enough to hide a wizard, who stays a faint shape inside).
 
 - **Palette:** warm white lit (cream, pale peach), cool grey in its rolls, a peach heat only where it's born; never blue. Light: none but a faint warm glow at its source (`0xffc8a0`, `0xffd8b8`).
 - **Material:** billowing vapour from the smoke sheet's painted puffs, with grey shading so it reads as a body rather than a flat white fog; a few scalding droplets; thin rising curls.

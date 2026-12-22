@@ -23,6 +23,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [A swing that meets nobody is only air, and costs the plain blade nothing](design/2026-12-22-a-miss-shows.md) · *proposed*
 - 2026-12-22 · [Pointing at somebody aims at them](design/2026-12-22-aim-at-the-body-under-the-cursor.md) · *proposed*
 - 2026-12-22 · [A weapon grows with depth, not width](design/2026-12-22-deep-weapons-beat-wide.md) · *proposed*
+- 2026-12-22 · [Conjuring a weapon while you hold one takes over its Binding at once](design/2026-12-22-weapon-swap-takes-its-binding.md) · *proposed*
 
 ## Design
 
@@ -65,6 +66,10 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-22 · [The opening starts with one Sigil, and the well gives one Life](design/2026-12-22-one-sigil-one-life.md)
 
+### Sigil, devices, the Double
+
+- 2026-12-22 · [Conjuring a weapon while you hold one takes over its Binding at once](design/2026-12-22-weapon-swap-takes-its-binding.md) · *proposed*
+
 ### Weapons and guards
 
 - 2026-12-22 · [A swing that meets nobody is only air, and costs the plain blade nothing](design/2026-12-22-a-miss-shows.md) · *proposed*
@@ -87,6 +92,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [The battery ends with its glass running back west, until it jams](design/2026-12-22-glass-runs-west.md) · *superseded by [The battery's crystal bursts with the field clear, one Fire cast lights it, and somebody you know leads you west](design/2026-12-22-crystal-bursts.md)*
 - 2026-12-22 · [The academy's horn is a bugle, two blasts](design/2026-12-22-horn-bugle.md)
 - 2026-12-22 · [After the yard you mend at the infirmary, lose the battery, and follow the glass west](design/2026-12-22-mend-hold-advance.md)
+- 2026-12-22 · [A cast already taught gets no second prompt](design/2026-12-22-no-prompt-for-a-taught-cast.md)
 - 2026-12-22 · [The road out of the infirmary is held softly, by dark lamps and a guard's word](design/2026-12-22-road-held-softly.md)
 - 2026-12-22 · [The sergeant comes to the battery and holds its gate; the well stays yours](design/2026-12-22-sergeant-at-the-battery.md)
 - 2026-12-22 · [Shield comes from mending the wall's well, and the archers stand where you can't reach them](design/2026-12-22-shield-fight.md)
@@ -121,6 +127,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Visuals and deaths
 
+- 2026-12-22 · [Archers shoot arrows: wood, iron and pale vanes, twice as fast](design/2026-12-22-archers-shoot-arrows.md)
 - 2026-12-22 · [The start court's teacher and graduates wear cream and navy](design/2026-12-22-court-people-cream-navy.md)
 - 2026-12-22 · [The wall at the ramps' foot gets a sun door, and a band of carved spells above the ramp](design/2026-12-22-ramp-foot-wall.md)
 - 2026-12-22 · [Glyphs in the roads come from a small library, and whoever lays out a place picks one](design/2026-12-22-road-glyph-library.md)
@@ -139,6 +146,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sound
 
+- 2026-12-22 · [An archer's arrow lands with a thunk, not a pew](design/2026-12-22-arrows-sound-like-arrows.md)
 - 2026-12-22 · [A full charge sounds like a catch snapping shut](design/2026-12-22-full-charge-latch.md)
 - 2026-12-22 · [Graduation's lanterns catch with a puff of flame, not a chime](design/2026-12-22-lanterns-catch.md)
 - 2026-12-22 · [Life mixes three of its versions, and Arcane sounds like plasma](design/2026-12-22-life-and-arcane-sounds.md)
@@ -171,8 +179,10 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [The grey flame room burns passive bodies that only Fire touches](code/2026-12-22-flame-grey.md)
 - 2026-12-22 · [The grey flame room's volleys are counted, not flown](code/2026-12-22-flame-volleys.md)
 - 2026-12-22 · [The gate's people answer an archer, with no new state](code/2026-12-22-gate-answers-archers.md)
+- 2026-12-22 · [The goblin tied at the main gate is a body that is no part of any fight](code/2026-12-22-gate-goblin.md)
 - 2026-12-22 · [The returning glass is one growing wall, placed by the repair's clock](code/2026-12-22-glass-returns.md)
 - 2026-12-22 · [The people who lead the way are ally bodies the sim walks along marked routes](code/2026-12-22-guide-in-the-sim.md)
+- 2026-12-22 · [Whoever leads commits to a run or a stand, and the people you pass answer you](code/2026-12-22-guides-commit-to-a-move.md)
 - 2026-12-22 · [The well's knots all stand on the camera's side, two of them on the thick arms in front](code/2026-12-22-knots-you-can-see.md)
 - 2026-12-22 · [The lawn ambush is its own state beside the battery's fight, and starts just off screen](code/2026-12-22-lawn-ambush.md)
 - 2026-12-22 · [The sergeant's walk for the line is its own machine on her body and state](code/2026-12-22-line-bout.md)

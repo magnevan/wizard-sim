@@ -70,6 +70,8 @@ Synthesized locally with numpy. The scripts live in the gitignored `.reference/t
 
 `sources/made/sword-draw.mp3` and `sword-hit-1` to `3` (2026-12-22): made by Astra, by ear, from foley generated for this game with ElevenLabs sound effects, layered with the bank's own cloth and punch.
 
+`sources/made/arrow-body-1.mp3`, `arrow-body-2` and `arrow-wall-1` (2026-12-22): made by Astra, by ear, from foley generated for this game with ElevenLabs sound effects.
+
 `sources/made/lantern-light.mp3` (2026-12-22): made by Astra, by ear, from a wick catching, generated for this game with ElevenLabs sound effects.
 
 `sources/made/horn.ogg` (2026-12-22) is `python scripts/make-horn.py content/audio/sources/made/horn.wav`, saved as Ogg: two bugle blasts, the second higher, heard as the battery's well runs dry. Synthesised from nothing (numpy, scipy); the design is Astra's and the person picked it from four.

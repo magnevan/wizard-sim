@@ -15,7 +15,7 @@ import { turretChannels } from './turret';
  *   `zoneKey` (a zone slot's key that changes when the slot is reused).
  */
 import * as THREE from 'three';
-import { CELL, EL, MAX_MISSILES, MAX_SEATS, MOD_ID, N_EL, PF, PHASE, SURF, ZONE, alive, compile, queueFromCounts, specOf, workAdd, type SimEvent, type SpellSpec, type World } from '@wizard-sim/sim';
+import { CELL, EL, MAX_MISSILES, MAX_SEATS, MISSILE, MOD_ID, N_EL, PF, PHASE, SURF, ZONE, alive, compile, queueFromCounts, specOf, workAdd, type SimEvent, type SpellSpec, type World } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import { inDropXY, sprayDrop } from '../../spray-drop';
 
@@ -466,6 +466,9 @@ export const isLifeSpring = (w: World, k: number): boolean => w.zones.type[k] ==
 
 /** Missile slot j is a missile in flight: alive and not waiting to be thrown (the slots every missile effect draws from). */
 export const inFlight = (w: World, j: number): boolean => !!w.missiles.alive[j] && !w.missiles.wait[j];
+
+/** Missile slot j holds an archer's arrow (in flight, or one that has just ended: a dead slot keeps what it held). */
+export const isArrow = (w: World, j: number): boolean => w.missiles.type[j] === MISSILE.arrow;
 
 /** Zone slot k is a zone of type `type` with life left. */
 export const liveZone = (w: World, k: number, type: number): boolean => w.zones.type[k] === type && w.zones.life[k] > 0;

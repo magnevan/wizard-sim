@@ -43,6 +43,10 @@
   "wave": {
    "source": "wave",
    "duration": 2.2083
+  },
+  "leg": {
+   "source": "leg",
+   "duration": 3.0
   }
  },
  "attacks": [],
@@ -67,6 +71,13 @@
    "build": [
     1,
     1
+   ]
+  },
+  "gate": {
+   "shapes": [],
+   "build": [
+    1.08,
+    1.02
    ]
   },
   "joss": {

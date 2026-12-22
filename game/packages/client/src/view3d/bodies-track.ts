@@ -6,7 +6,7 @@
  *
  * The notes below that cite view.ts (the retired pixel view's body tracking) say where a number came from. No canvas.
  */
-import { PATIENTS, WAYSIDE, WEST_LEAD, leadWho, patientOf, comradeAt, wayfarerOf, leaderOf,
+import { PATIENTS, WAYSIDE, WEST_LEAD, leadWho, patientOf, comradeAt, wayfarerOf, leaderOf, captiveOf, type CaptiveWho,
   AI, ARCH, ARMS, BLOW_SWEEP, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, heavyCharge, strikeStartup, sweepSpin,
   type World, blowKey,
 } from '@wizard-sim/sim';
@@ -75,6 +75,8 @@ export function modelOf(s: RigState): string | null {
   return s.variant === 1 ? 'raider-goggles' : 'raider-hooded';
 }
 
+/** The two at the main gate (sim captive.ts). */
+const CAPTIVE_MODEL: Readonly<Record<CaptiveWho, string>> = { goblin: 'captive', guard: 'young-soldier~gate' };
 /** A person's own look on their body (tools/sprites-3d/looks.py names them by id), or the body as it is. */
 const looked = (model: string, id: string): string => liveMeta(model)?.looks?.[id] ? `${model}~${id}` : model;
 /** Patient k's model. */
@@ -329,8 +331,8 @@ export class BodyTrack {
     const b = w.bodies, s = this.rig, kind = rigOf(w, i), arch = b.arch[i], seat = i < MAX_SEATS;
     s.kind = kind; s.seed = i & 1; s.variant = 0; s.pal = 0;
     const who = patientOf(w, i);
-    const here = who >= 0 ? who : comradeAt(w, i), lead = leaderOf(w, i);
-    s.slug = here >= 0 ? patientModel(here) : lead >= 0 ? leaderModel(w, lead) : wayfarerModel(wayfarerOf(w, i));
+    const here = who >= 0 ? who : comradeAt(w, i), lead = leaderOf(w, i), held = captiveOf(w, i);
+    s.slug = here >= 0 ? patientModel(here) : lead >= 0 ? leaderModel(w, lead) : held ? CAPTIVE_MODEL[held] : wayfarerModel(wayfarerOf(w, i));
     s.hold = 0; s.hitT = NaN; s.swing = 0; s.shot = 0; s.shotT = 0; s.cast = 0; s.blow = 0; s.combo = 0;
     s.bare = kind === 'wizard' && seat && (w.seats.weapon[i] || w.seats.wand[i]) ? 1 : 0;
     s.weapon = kind === 'wizard' && seat ? w.seats.weapon[i] : 0;

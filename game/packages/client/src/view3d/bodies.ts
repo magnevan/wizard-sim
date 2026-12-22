@@ -218,6 +218,12 @@ export class Bodies3D {
     return held && sh?.holder.visible && held.name !== 'staff' ? held.node.getWorldPosition(new THREE.Vector3()) : null;
   }
 
+  /** A bone of body i's model, by name, in scene space, after update(). */
+  boneAt(i: number, name: string): THREE.Vector3 | null {
+    const sh = this.shown[i];
+    return (sh?.holder.visible && sh.inst?.root.getObjectByName(name)?.getWorldPosition(new THREE.Vector3())) || null;
+  }
+
   /** Body i as drawn, limb by limb, for the cursor (body-pick.ts): its bones, or the stand-in's middle line. False if it isn't drawn here. */
   limbs(i: number, r: number, limb: Limb): boolean {
     const sh = this.shown[i];

@@ -47,6 +47,10 @@
   "hobble": {
    "source": "hobble",
    "duration": 8.6667
+  },
+  "held": {
+   "source": "held",
+   "duration": 3.0
   }
  },
  "attacks": [],

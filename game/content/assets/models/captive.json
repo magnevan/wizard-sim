@@ -1,0 +1,58 @@
+{
+ "slug": "captive",
+ "fps": 24,
+ "clips": {
+  "walk": {
+   "source": "walking",
+   "duration": 1.0833,
+   "stride": 1.0444
+  },
+  "run": {
+   "source": "walking",
+   "duration": 1.0833,
+   "stride": 1.0444
+  },
+  "sit": {
+   "source": "sit",
+   "duration": 9.9167
+  },
+  "strain": {
+   "source": "strain",
+   "duration": 4.4167
+  }
+ },
+ "attacks": [],
+ "casts": {},
+ "yaw": {},
+ "release": {},
+ "soft": [],
+ "height": 1.98,
+ "props": [],
+ "tris": 5000,
+ "bones": [
+  "Hips",
+  "LeftUpLeg",
+  "LeftLeg",
+  "LeftFoot",
+  "LeftToeBase",
+  "RightUpLeg",
+  "RightLeg",
+  "RightFoot",
+  "RightToeBase",
+  "Spine02",
+  "Spine01",
+  "Spine",
+  "LeftShoulder",
+  "LeftArm",
+  "LeftForeArm",
+  "LeftHand",
+  "neck",
+  "Head",
+  "head_end",
+  "headfront",
+  "RightShoulder",
+  "RightArm",
+  "RightForeArm",
+  "RightHand"
+ ]
+}

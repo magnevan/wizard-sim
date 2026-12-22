@@ -10,7 +10,7 @@
  * Sim <-> scene: scene-map.ts. Heights come from the scene's own ground (kit-scene.ts), since the sim has none yet.
  */
 import * as THREE from 'three';
-import { rayTag } from '@wizard-sim/sim';
+import { rayTag, type World } from '@wizard-sim/sim';
 import type { ViewCamera } from '../game-view';
 import type { KitScene } from './kit-scene';
 import { sceneX, sceneZ, simX, simY } from './scene-map';
@@ -104,17 +104,35 @@ export class Camera3D implements ViewCamera {
   private aimKey = new Float64Array(11).fill(NaN);
   private aimAt = { x: 0, y: 0 };
 
-  private groundUnder(sx: number, sy: number): { x: number; y: number } {
+  /** How far along the cursor's ray (u) screenToWorld's last answer is. */
+  private aimDist = Infinity;
+
+  /** Which body a ray from the camera is on, `groundAt` u from the ground under it (view3d.ts, which knows how they are drawn). */
+  pickBody: ((w: World, ray: THREE.Ray, groundAt: number, but: number) => number) | null = null;
+
+  /** The body under the cursor as drawn, never `but` (the asker's own); -1 for the bare ground. */
+  bodyUnder(w: World, sx: number, sy: number, but: number): number {
+    if (!this.pickBody) return -1;
+    this.screenToWorld(sx, sy);
+    return this.pickBody(w, this.rayThrough(sx, sy), this.aimDist, but);
+  }
+
+  /** The cursor's ray. The kick only translates the drawn view: it is cast from the unkicked camera, so a kick never moves the aim. */
+  private rayThrough(sx: number, sy: number): THREE.Ray {
     this.ndc.set((sx / this.sw) * 2 - 1, 1 - (sy / this.sh) * 2);
     this.rc.setFromCamera(this.ndc, this.cam);
-    // the kick only translates the drawn view: cast from the unkicked camera, so it never moves the aim
     const k = this.kickK();
     this.rc.ray.origin.x -= this.kickX * k; this.rc.ray.origin.z -= this.kickZ * k;
-    const r = this.rc.ray, was = rayTag('aim');
+    return this.rc.ray;
+  }
+
+  private groundUnder(sx: number, sy: number): { x: number; y: number } {
+    const r = this.rayThrough(sx, sy), was = rayTag('aim');
     let hit: THREE.Vector3 | null;
     try { hit = this.kit.hitGround(r); } finally { rayTag(was); }
-    if (hit) return { x: simX(hit.x), y: simY(hit.z) };
+    if (hit) { this.aimDist = hit.distanceTo(r.origin); return { x: simX(hit.x), y: simY(hit.z) }; }
     const t = Math.abs(r.direction.y) > 1e-6 ? (this.fallbackY - r.origin.y) / r.direction.y : 0;
+    this.aimDist = Infinity;   // nothing there to hide a body
     r.at(Math.max(0, t), this.v);
     return { x: simX(this.v.x), y: simY(this.v.z) };
   }

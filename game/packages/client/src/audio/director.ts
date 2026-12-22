@@ -297,7 +297,7 @@ export class SoundDirector {
         else if (e.ev === EV.rallyBroken) this.ask('ui', x, y, () => composeUi('error'));
         return;
       case 'move': {
-        const m = MOVES[e.text ?? ''];
+        const m = e.met === 0 ? 'miss' : MOVES[e.text ?? ''];
         if (m) this.ask('move', x, y, () => composeMove(m, el, r));
         return;
       }
@@ -308,6 +308,7 @@ export class SoundDirector {
           for (const id of this.started.keys()) if (id.startsWith(`charge:${e.who}|`)) this.started.delete(id);   // a rise that filled needs no tail
           return;
         }
+        if (e.ev === EV.knock) { this.ask('move', x, y, () => composeMove('knock', null, r), 1, false, 'knock'); return; }
         if (e.ev === EV.horn) { this.ask('stinger', x, y, composeHorn, 1, true, 'horn'); return; }
         // graduation's lanterns (sim teaching.ts), in sounds the game already has; the first graduate's is who -1
         if (e.ev === EV.benchChime) this.ask('stinger', x, y, () => composeBench(e.who + 1, r), 1, true, 'bench');

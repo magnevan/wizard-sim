@@ -337,7 +337,7 @@ export function composeStrike(kind: EnemyKind, rand: Rand = Math.random): Plan {
   }
 }
 
-export const WEAPON_MOVES = ['strike', 'sweep', 'heavy', 'block', 'parry', 'retreat', 'dash'] as const;
+export const WEAPON_MOVES = ['strike', 'sweep', 'heavy', 'block', 'parry', 'retreat', 'dash', 'miss', 'knock'] as const;
 export type WeaponMove = typeof WEAPON_MOVES[number];
 
 /** A weapon move in the hands, tinted by what the weapon is made of. */
@@ -351,6 +351,9 @@ export function composeMove(move: WeaponMove, el: ElementName | null, rand: Rand
     case 'parry': return many('move:parry', 0.1, ['shield-hit-1', 0.85, 1.25], ['y-sigil', 0.4, 1.4]);
     case 'retreat': return many('move:retreat', 0, ['y-whoosh-short', 0.45, 0.95], ['cloth-3', 0.3], ...tint);
     case 'dash': return many('move:dash', 0, ['y-whoosh', 0.55, 1.2], ...tint);
+    // a swing that meets nobody: the air alone. One that meets somebody and does them no harm: a dull thud on top of the swing
+    case 'miss': return many('move:miss', 0, ['y-whoosh-short', 0.45, 0.85]);
+    case 'knock': return many('move:knock', 0, ['punch-1', 0.6, 0.8], ['chop-1', 0.35, 0.7]);
   }
 }
 

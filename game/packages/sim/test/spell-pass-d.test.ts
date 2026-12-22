@@ -110,7 +110,8 @@ describe('damaging auras hit friends, closer in', () => {
 
 describe('spent blades and downed friends', () => {
   it('a blade that runs out of uses drops its wand mark too, so no ghost Binding is left', () => {
-    const { w, d } = arena();
+    const { w, d, dummy } = arena();
+    dummy(1.2, 0);   // (a blow that meets nobody costs it nothing)
     d.queue('sigil').cast(BTN.weapon, 1, 20);
     expect(w.seats.wand[0]).toBe(1);
     w.seats.weaponUses[0] = 1;

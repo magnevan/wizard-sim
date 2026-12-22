@@ -6,6 +6,7 @@ import {
   SURF,
   SURFACE,
   EL,
+  EV,
   HIT_KIND,
   MAX_BODIES,
   MAX_SEATS,
@@ -15,6 +16,7 @@ import {
   SHAPES,
   TAP,
   weaponKey,
+  BLOW_SWEEP,
   blowKey,
   heavyCharge,
   siphonTarget,
@@ -65,6 +67,8 @@ interface Trace {
   from?: Point;
   /** A timed Sweep's spin (s, sim ARMS.sweepSpin): its ring is drawn behind the blade as it turns. */
   spin?: number;
+  /** The blow met nobody: only the air it cut is drawn, fainter. */
+  missed?: boolean;
 }
 
 /** Only moves and contacts need history. All holds, conjures and flying geometry follow the world directly. */
@@ -132,6 +136,7 @@ export class WeaponFx {
           reach: Math.hypot(dx, dy),
           life,
           ...(spin ? { spin } : {}),
+          ...(e.met === 0 ? { missed: true } : {}),
         };
         this.traces.push(swung);
         let struck = false;
@@ -154,6 +159,8 @@ export class WeaponFx {
         if (el === EL.life && move === 'strike') this.traces.push({ tick, who: e.who, move: 'pulse', el, tint, x: e.x, y: e.y, face: swung.face, reach: 0, life: 0.3 });
         continue;
       }
+      // a blow that did no harm: chips off what it met, and none of the blade's own light
+      if (e.ev === EV.knock) { this.contact(tick, e.x, e.y, EL.earth, EL.earth); continue; }
       // the bow's loose: a puff of frost out of the back of the bow
       if (e.kind === 'move' && (move === 'arrow' || move === 'volley' || move === 'hail') && e.who >= 0 && e.who < MAX_SEATS) {
         this.traces.push({ tick, who: e.who, move: 'puff', el: EL.ice, tint: EL.ice, x: e.x, y: e.y, face: tau * w.bodies.face[e.who], reach: 0, life: move === 'arrow' ? 0.55 : 0.7 });
@@ -231,7 +238,7 @@ export class WeaponFx {
       return { dx: Math.cos(r.face) / n, dy: Math.sin(r.face) / n, k, fall: 0.45 };
     }
     if (s.blowT[i] > 0 && s.blowK[i]) {
-      const spin = s.blowK[i] === 3 ? Math.max(1, Math.round((ARMS.sweepSpin.lightning ?? 0) * 60)) : 0;
+      const spin = s.blowK[i] >= BLOW_SWEEP ? Math.max(1, Math.round((ARMS.sweepSpin.lightning ?? 0) * 60)) : 0;
       const tc = (s.blowT[i] - spin) / 60;
       // a Sweep's wind-up: the lash trails the body as it turns back and swings through into the spin (live-pose WHIP_WIND)
       if (spin && tc >= 0) {
@@ -1288,7 +1295,7 @@ function otherSwing(b: WeaponSurface, r: Trace, k: number, t: number, point: Pro
     for (const [deep, heat, alpha] of [[1.4, 0.5, 0.95], [0.32, 0.95, 1]] as const)
       b.patch(p, loop ? 64 : 26, 6, (u, v) => {
         const body = loop ? 0.25 + 0.75 * u : Math.sin(Math.PI * Math.min(1, 0.08 + 0.92 * u)) ** 0.7;
-        return [arc(u, 0.62 * deep * body * v, 1 + 0.12 * Math.sin(Math.PI * v)), heat * (1 - 0.55 * v), alpha * fade * (1 - v) ** 0.8 * (0.25 + 0.75 * u)];
+        return [arc(u, 0.62 * deep * body * v, 1 + 0.12 * Math.sin(Math.PI * v)), heat * (1 - 0.55 * v), alpha * fade * (r.missed ? 0.5 : 1) * (1 - v) ** 0.8 * (0.25 + 0.75 * u)];
       });
   if (el === EL.earth) {
     const n = loop ? 72 : 25;

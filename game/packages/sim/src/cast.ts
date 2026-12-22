@@ -30,7 +30,7 @@ import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, 
 import { atan2Turns } from './trig';
 import { chooseElement, echoChannel, echoLater } from './survive';
 import { possessed, possession } from './possess';
-import { CAST_ID, EV, KIND, PHASE, QUEUE_MAX, concMax, runeMax, runeRate, sigilWeaponsOnly, type World } from './world';
+import { BLOW_SWEEP, BLOW_SWEPT, CAST_ID, EV, KIND, PHASE, QUEUE_MAX, concMax, runeMax, runeRate, sigilWeaponsOnly, type World } from './world';
 
 /** The rules' cast for each CAST_ID (index 0, no cast, reads as Force). */
 export const CASTS: readonly Cast[] = ['force', 'force', 'area', 'place', 'self', 'conjure'];
@@ -353,7 +353,7 @@ function landBlow(w: World, i: number, face: number): void {
   const s = w.seats, k = s.blowK[i];
   s.blowK[i] = 0;
   if (k === 1) { const r = Math.max(0, strikeRecovery(w, i) - s.blowQ[i]); strike(w, i, face); toRecovery(w, i, r, true); }
-  else if (k === 3) { const r = Math.max(0, strikeRecovery(w, i) - strikeStartup(w, i) - sweepSpin(w, i)); sweepEnd(w, i); toRecovery(w, i, r, true); }
+  else if (k >= BLOW_SWEEP) { const r = Math.max(0, strikeRecovery(w, i) - strikeStartup(w, i) - sweepSpin(w, i)); sweepEnd(w, i, k === BLOW_SWEPT); toRecovery(w, i, r, true); }
   else { heavy(w, i, face, s.blowQ[i]); toRecovery(w, i); }
 }
 
@@ -368,7 +368,7 @@ function sweepTick(w: World, i: number, face: number, n: number): void {
   const S = spinTicks(w, i);
   if (n > S) return;
   if (n === S) w.seats.blowQ[i] = face;
-  sweepSlice(w, i, w.seats.blowQ[i], (S - n) / S, (S - n + 1) / S);
+  if (sweepSlice(w, i, w.seats.blowQ[i], (S - n) / S, (S - n + 1) / S) > 0) w.seats.blowK[i] = BLOW_SWEPT;
 }
 
 /** Recovery after a cast or a hand move; Haste (and Quickstep) shorten it as they do the wind-up. */
@@ -495,7 +495,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       // the weapon dismissed or spent before contact: the blow goes with it
       if (strikeStartup(w, i) <= 0) { s.blowT[i] = 0; s.blowK[i] = 0; return; }
       const n = s.blowT[i]--;
-      if (s.blowK[i] === 3) sweepTick(w, i, face, n);
+      if (s.blowK[i] >= BLOW_SWEEP) sweepTick(w, i, face, n);
       if (s.blowT[i] === 0) landBlow(w, i, face);
       return;
     }
@@ -521,7 +521,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       // a timed weapon's Sweep winds up from the press, then spins (sweepTick)
       if (!ch && sweeps && sweepSpin(w, i) > 0) {
         const st = Math.round(T(strikeStartup(w, i)) / hasteOf(w, i));
-        s.blowK[i] = 3; s.blowT[i] = Math.max(st - s.areaHeld[i], snapTicks(w, i, false)) + spinTicks(w, i); return;
+        s.blowK[i] = BLOW_SWEEP; s.blowT[i] = Math.max(st - s.areaHeld[i], snapTicks(w, i, false)) + spinTicks(w, i); return;
       }
       if (!ch) { const [tx, ty] = target(w, i); special(w, i, face, tx, ty); }
       toRecovery(w, i, r, sweeps); return;

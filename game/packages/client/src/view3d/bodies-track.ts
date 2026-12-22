@@ -7,7 +7,7 @@
  * The notes below that cite view.ts (the retired pixel view's body tracking) say where a number came from. No canvas.
  */
 import { PATIENTS, WAYSIDE, patientOf, comradeAt, wayfarerOf, leaderOf,
-  AI, ARCH, ARMS, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, heavyCharge, strikeStartup, sweepSpin,
+  AI, ARCH, ARMS, BLOW_SWEEP, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, heavyCharge, strikeStartup, sweepSpin,
   type World, blowKey,
 } from '@wizard-sim/sim';
 import type { RigKind, RigState } from '../art/rig-state';
@@ -28,6 +28,8 @@ const DIST_PX = 16;
 const TURN_MIN = 0.001, TURN_STEPS = 2, TURN_RATE = 1.8, TURN_OWE_MAX = 1.5, TURN_START = 0.2;
 /** The blow moves that put the wizard's body through its weapon's blow clip, and which of them are a Heavy (view.ts). */
 const HEAVY_MOVES = new Set(['tideslash', 'firewave', 'fissure', 'dash', 'chargedbolt']);
+/** How far a blow that did no harm leans whoever it met, against 1 for one that hurt. */
+const KNOCKED = 0.5;
 const BLOW_MOVES = new Set(['strike', 'sweep', 'arrow', 'volley', 'hail', 'dash', 'javelin', 'lash', 'tideslash', 'firewave', 'fissure', 'bolt', 'chargedbolt']);
 
 /** A warband body that died this step: the knock-down plays where it fell (bodies.ts), from its last rig state. */
@@ -209,6 +211,11 @@ export class BodyTrack {
           if (d > 1e-3) { this.recX[e.who] = dx / d; this.recY[e.who] = dy / d; this.recK[e.who] = this.flashSoft[e.who] ? 0.3 : 1; this.recT[e.who] = t; }
         }
       }
+      // a blow that did it no harm still rocks it a little
+      if (e.ev === EV.knock && e.who >= 0 && (e.src ?? -1) >= 0) {
+        const dx = e.x - b.x[e.src!], dy = e.y - b.y[e.src!], d = Math.hypot(dx, dy);
+        if (d > 1e-3) { this.recX[e.who] = dx / d; this.recY[e.who] = dy / d; this.recK[e.who] = KNOCKED; this.recT[e.who] = t; }
+      }
       if (e.kind === 'blink' && e.who >= 0) { this.prevX[e.who] = b.x[e.who]; this.prevY[e.who] = b.y[e.who]; }
       if (e.kind === 'fizzle' && e.ev === EV.death && e.who >= 0) this.fall(w, e.who, e.tick, t);
       if (e.kind === 'move' && BLOW_MOVES.has(e.text ?? '') && e.who >= 0 && e.who < MAX_SEATS) {
@@ -234,7 +241,7 @@ export class BodyTrack {
       // the healing hands time only their Strike (Link and Mend are their own)
       const life = s.weapon[i] === EL.life && (s.handT[i] > TAP || s.blowK[i] > 1);
       const on = (s.handT[i] > 0 || s.blowT[i] > 0) && strikeStartup(w, i) > 0 && !life;
-      if (on && !this.timedOn[i] && s.blowK[i] === 3) this.pressAt[i] = t - Math.max(0, s.areaHeld[i] - 1) / 60; // a Sweep: no combo
+      if (on && !this.timedOn[i] && s.blowK[i] >= BLOW_SWEEP) this.pressAt[i] = t - Math.max(0, s.areaHeld[i] - 1) / 60; // a Sweep: no combo
       else if (on && !this.timedOn[i]) {
         this.pressAt[i] = t - Math.max(0, s.handT[i] - 1) / 60;
         const rec = (ARMS.strikeRecovery as Record<string, number>)[blowKey(s.weapon[i])] ?? ARMS.strikeRecovery.staff;
@@ -242,7 +249,7 @@ export class BodyTrack {
       }
       this.timedOn[i] = on ? 1 : 0;
       // a Sweep's contact is its spin's start; its spin is the end of blowT
-      const spinT = s.blowK[i] === 3 ? Math.max(1, Math.round(sweepSpin(w, i) * 60)) : 0;
+      const spinT = s.blowK[i] >= BLOW_SWEEP ? Math.max(1, Math.round(sweepSpin(w, i) * 60)) : 0;
       this.contactAt[i] = on && s.blowT[i] > 0 ? t + (s.blowT[i] - spinT) / 60 : NaN;
       this.spinning[i] = spinT && s.blowT[i] < spinT ? 1 : 0;
     }
@@ -349,7 +356,7 @@ export class BodyTrack {
     s.spinFace = seat ? this.spinFace[i] : NaN; s.spin = seat ? this.spinLen[i] : 0;
     if (kind === 'wizard' && seat && this.timedOn[i] && !this.spinning[i]) {
       const se = w.seats;
-      s.tb = se.handT[i] > TAP || se.blowK[i] === 2 ? 2 : se.blowK[i] === 3 ? 3 : 1;
+      s.tb = se.handT[i] > TAP || se.blowK[i] === 2 ? 2 : se.blowK[i] >= BLOW_SWEEP ? 3 : 1;
       s.tbSince = t - this.pressAt[i];
       s.tbTo = se.blowT[i] > 0 ? Math.max(0, this.contactAt[i] - t) : NaN;
       s.stage = se.handT[i] > TAP ? chargeStage(se.handT[i]) : se.blowK[i] === 2 ? 1 + Math.round(se.blowQ[i] * 2) : 0;

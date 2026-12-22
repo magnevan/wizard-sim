@@ -9,7 +9,7 @@ import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { RES, taken } from './guards';
 import { disruptSeat } from './held';
 import { disruptShare } from './walls';
-import { MAX_SEATS, PU, alive, hopSafe, shapes, stackOf, type World } from './world';
+import { EV, MAX_SEATS, PU, alive, hopSafe, shapes, stackOf, type World } from './world';
 import { hit, hitEvent, hitOpts, type Payload, weaponPayload } from './payload';
 
 /** One blow of a weapon, or of the bare staff (p null). */
@@ -43,9 +43,10 @@ const NUDGE = 3;
  * A weapon blow: everything in the cone takes a physical hit (damage and knockback) plus the
  * weapon's elements, so a weapon whose element deals no damage (the trident's Water) still lands.
  * The hands heal instead: their payload is a heal, with no physical hit. Emits the move event the
- * view draws as the weapon thrusting or spinning (no burst event: it would read as a nova).
+ * view draws as the weapon thrusting or spinning (no burst event: it would read as a nova). Returns how many bodies it met.
  */
-export function weaponBlow(w: World, src: number, face: number, o: Blow): void {
+export function weaponBlow(w: World, src: number, face: number, o: Blow): number {
+  let met = 0;
   const b = w.bodies, x = o.ox ?? b.x[src], y = o.oy ?? b.y[src], dx = cosTurns(face), dy = sinTurns(face), full = o.half >= 0.5, tick = w.clock[0];
   const heal = !!o.p?.heal, glass = 1 + PERKS.glassDmg * stackOf(w, src, PU.glass), strikes = !heal && o.dmg > 0;
   const physical = (i: number) => o.dmg * o.scale * glass * taken(w, i, RES.physical);
@@ -59,7 +60,12 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): void {
     const ox = b.x[i] - x, oy = b.y[i] - y, ol = len(ox, oy) || 1, ux = full ? ox / ol : dx, uy = full ? oy / ol : dy;
     // the mode's say in what a blow meets (the drum's brass and straw, a friend who is only nudged)
     const say = w.mode.struck?.(w, src, i, o);
-    if (say) { if (say === 'nudge') addKnock(w, i, ux, uy, Math.min(o.knock, NUDGE)); continue; }
+    met++;
+    if (say) {
+      if (say === 'nudge') addKnock(w, i, ux, uy, Math.min(o.knock, NUDGE));
+      w.events.push({ tick, kind: 'note', ev: EV.knock, who: i, src, x: b.x[i], y: b.y[i], look: o.look });
+      continue;
+    }
     // stone armour meets the elements and the physical damage as one blow, so it wears one slab (STRUCT.slabs)
     const blow: { dmg: number; met: boolean; stopped?: boolean } = { dmg: strikes ? physical(i) : 0, met: false };
     let dealt = o.p ? hit(w, i, o.p, { ...hitOpts(o.p, src, o.scale * ARMS.blowPayload, ux, uy), blow }, false) : 0;
@@ -79,7 +85,8 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): void {
     if (!heal && !blow.stopped) addKnock(w, i, ux, uy, o.knock);
     hitEvent(w, i, dealt, o.look, src);
   }
-  if (!o.arc || o.arc[0] === 0) w.events.push({ tick, kind: 'move', who: src, x, y, x2: x + dx * o.reach, y2: y + dy * o.reach, text: o.move, look: o.look, amount: o.reach });
+  if (!o.arc || o.arc[0] === 0) w.events.push({ tick, kind: 'move', who: src, x, y, x2: x + dx * o.reach, y2: y + dy * o.reach, text: o.move, look: o.look, amount: o.reach, ...(o.arc ? {} : { met }) });
+  return met;
 }
 
 /** Is a body within `reach` of (ox, oy), its centre's bearing [arc[0], arc[1]) turns behind `face`? */
@@ -93,12 +100,12 @@ function inArc(ox: number, oy: number, face: number, arc: readonly [number, numb
 /**
  * A blow with seat i's conjured weapon (the staff's if it holds none), with that weapon's numbers
  * (ARMS.blow*): a Strike with half undefined, a Sweep with half 0.5. `scale` multiplies the power,
- * `reach` the reach, `knock` the knockback. Spends nothing (hands.ts does).
+ * `reach` the reach, `knock` the knockback. Spends nothing (hands.ts does). Returns how many bodies it met.
  */
-export function heldBlow(w: World, i: number, face: number, move: string, o: { half?: number; scale?: number; reach?: number; knock?: number; arc?: readonly [number, number]; heavy?: boolean } = {}): void {
+export function heldBlow(w: World, i: number, face: number, move: string, o: { half?: number; scale?: number; reach?: number; knock?: number; arc?: readonly [number, number]; heavy?: boolean } = {}): number {
   const s = w.seats, el = s.weapon[i] && s.weaponUses[i] > 0 ? s.weapon[i] : 0, n = blowOf(el ? blowKey(el) : 'staff');
   const p = el ? weaponPayload(s.weaponEls, i) : null;
-  weaponBlow(w, i, face, {
+  return weaponBlow(w, i, face, {
     half: o.half ?? n.half, reach: n.reach * (o.reach ?? 1), dmg: n.dmg, knock: n.knock * (o.knock ?? 1),
     scale: o.scale ?? 1, look: el, p, move, arc: o.arc, heavy: o.heavy,
   });

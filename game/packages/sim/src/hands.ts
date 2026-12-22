@@ -54,12 +54,15 @@ const move = (w: World, i: number, text: string, look: number, x2?: number, y2?:
 
 /**
  * One blow of your conjured weapon, or the staff's shove when you hold none: a physical hit plus the
- * weapon's elements (effects.ts heldBlow, numbers in ARMS.blow*). Spends `uses`.
+ * weapon's elements (effects.ts heldBlow, numbers in ARMS.blow*). Spends `uses`, unless it's freeMiss.
  */
 function blow(w: World, i: number, face: number, move: string, o: { half?: number; scale?: number; reach?: number; knock?: number; heavy?: boolean }, uses: number): void {
-  heldBlow(w, i, face, move, o);
-  if (held(w, i)) spend(w, i, uses);
+  const met = heldBlow(w, i, face, move, o);
+  if (held(w, i) && !(met === 0 && freeMiss(w, i))) spend(w, i, uses);
 }
+
+/** Does a blow of seat i's weapon that meets nobody cost it nothing? The plain blade's: it is what you learn to hit with. why: design/2026-12-22-a-miss-shows */
+const freeMiss = (w: World, i: number): boolean => held(w, i) === EL.sigil;
 
 export function strike(w: World, i: number, face: number): void {
   if (held(w, i) === EL.arcane) { bolt(w, i, face, ARMS.boltScale, false); move(w, i, 'bolt', EL.arcane); spend(w, i, 1); return; } // the wand: a light bolt (the move plays its cast: #7)
@@ -250,12 +253,13 @@ export const sweepFling = (key: string): number => ARMS.sweepFling[key] ?? 0;
 /**
  * One tick of a timed Sweep's spin, from share u0 to u1 of it: the blade turns from `face0` (the facing it started
  * on) against the clock, hitting each body as it passes that body's bearing. The first tick sends the move event.
+ * Returns how many bodies it met.
  */
-export function sweepSlice(w: World, i: number, face0: number, u0: number, u1: number): void {
-  heldBlow(w, i, face0, 'sweep', { half: 0.5, scale: ARMS.sweepScale, reach: sweepReach(w, i), arc: [sweepTurn(u0, sweepFling(armKey(w, i))), sweepTurn(u1, sweepFling(armKey(w, i)))] });
+export function sweepSlice(w: World, i: number, face0: number, u0: number, u1: number): number {
+  return heldBlow(w, i, face0, 'sweep', { half: 0.5, scale: ARMS.sweepScale, reach: sweepReach(w, i), arc: [sweepTurn(u0, sweepFling(armKey(w, i))), sweepTurn(u1, sweepFling(armKey(w, i)))] });
 }
-/** A timed Sweep's spin is done: it spends its 2 uses (the last takes the weapon). */
-export function sweepEnd(w: World, i: number): void { if (held(w, i)) spend(w, i, 2); }
+/** A timed Sweep's spin is done: it spends its 2 uses (the last takes the weapon), unless it met nobody and that is free. */
+export function sweepEnd(w: World, i: number, met: boolean): void { if (held(w, i) && (met || !freeMiss(w, i))) spend(w, i, 2); }
 
 /** Does seat i's weapon have a held Special (the wand's Siphon, the hands' Mend)? */
 export const channelsSpecial = (w: World, i: number): boolean => held(w, i) === EL.arcane || held(w, i) === EL.life;

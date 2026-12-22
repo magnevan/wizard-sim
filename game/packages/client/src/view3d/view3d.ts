@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, lineLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, type World, wellFree, stationOn, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, EV } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, lineLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, type World, wellFree, stationOn, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, EV, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -41,6 +41,7 @@ import { Townsfolk } from './townsfolk';
 import { GuideView, guideBodyFx } from './guide';
 import { setStreetLamps } from '../world/kit-lights';
 import { WIND } from '../world/weather';
+import { Pick, uprightOf } from './body-pick';
 import { Camera3D } from './camera3d';
 import { Lookout } from './lookout';
 import { BatteryLead } from './battery-lead';
@@ -93,6 +94,9 @@ const YOUNG_SOLDIER = 'young-soldier';
 
 /** Scenes whose own lights are only made with the first frame drawn (drum.ts, orderly.ts), so floors compiled before it would compile twice. */
 const LATE_LIGHTS = new Set(['drum']);
+/** u: a body whose middle is further than this from the cursor's ray can't be under it, a brute with its arms up included. */
+const PICK_REACH = 3.2;
+const PICK_FOOT = new THREE.Vector3(), PICK_MID = new THREE.Vector3(), PICK_A = new THREE.Vector3(), PICK_B = new THREE.Vector3();
 
 export class View3D implements GameView {
   readonly renderer: THREE.WebGLRenderer;
@@ -198,6 +202,7 @@ export class View3D implements GameView {
     this.camera = new Camera3D(this.kit);
     this.scene.add(this.kit.root);
     this.bodies = new Bodies3D(this.scene);
+    this.camera.pickBody = (w, ray, groundAt, but) => this.pickBody(w, ray, groundAt, but);
     // a Heavy landing jolts the view along its line (hitstop.ts); a re-simulated step's stop isn't kicked twice
     let kicked = -1;
     this.bodies.stops.onStop = (s) => {
@@ -530,6 +535,29 @@ export class View3D implements GameView {
   drawnAt(w: World, i: number, alpha: number): [number, number] {
     const b = w.bodies, seat = wayfarerSeat(w, i, alpha);
     return [this.prevX[i] + (b.x[i] - this.prevX[i]) * alpha + this.smoothX[i] + (seat?.[0] ?? 0), this.prevY[i] + (b.y[i] - this.prevY[i]) * alpha + this.smoothY[i] + (seat?.[1] ?? 0)];
+  }
+
+  /** The body `ray` is on, as the last frame drew it (body-pick.ts): only those in view are asked about, and only those near the ray limb by limb. */
+  private pickBody(w: World, ray: THREE.Ray, groundAt: number, but: number): number {
+    const b = w.bodies, pick = new Pick(ray, groundAt), t = this.camera.target, far = this.camera.span() * 1.2;
+    let near = 0;
+    for (let i = 0; i < MAX_BODIES; i++) {
+      if (!b.kind[i] || i === but || Math.hypot(sceneX(b.x[i]) - t.x, sceneZ(b.y[i]) - t.z) > far) continue;
+      const up = uprightOf(w, i);
+      let foot = up ? null : this.bodies.stoodAt(i);
+      if (up) {
+        const X = sceneX(b.x[i]), Z = sceneZ(b.y[i]), g = this.kit.heightAt(X, Z);
+        foot = PICK_FOOT.set(X, Number.isNaN(g) ? t.y : g, Z);
+      }
+      if (!foot || ray.distanceSqToPoint(PICK_MID.copy(foot).setY(foot.y + 1.3)) > PICK_REACH ** 2) continue;
+      near++;
+      pick.offer(i, b.r[i], (limb) => {
+        if (up) limb(PICK_A.copy(foot).setY(foot.y + up[0]), PICK_B.copy(foot).setY(foot.y + up[1]), up[2]);
+        else this.bodies.limbs(i, b.r[i], limb);
+      });
+    }
+    workAdd('aim bodies', near);
+    return pick.best;
   }
 
   draw(w: World, alpha: number, now = performance.now()): void {

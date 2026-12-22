@@ -7,8 +7,10 @@
  * at yourself); X Use. A Place drag stays a Place until its button is released, whatever Shift does meanwhile;
  * element keys from rune-keys.ts (Q W E R / A S D F G by default, swappable in the menu); Esc clears the queue. With an empty queue Esc
  * opens the menu instead: menu.ts catches that press before it gets here (menu-nav.ts escAction).
+ *
+ * The aim is the body under the cursor, at its feet, or else the ground there (aimPoint). Walking always goes by the ground.
  */
-import { AIM_UNIT, BTN, elementId, quantize, type PlayerInput, type World } from '@wizard-sim/sim';
+import { AIM_UNIT, BTN, CAST_ID, PHASE, SHAPES, elementId, quantize, type PlayerInput, type World } from '@wizard-sim/sim';
 import type { ViewCamera } from './game-view';
 import { liftAtWorld } from './art/heights';
 import { runeKeys } from './rune-keys';
@@ -70,17 +72,44 @@ export class KeyboardMouse {
     const p = this.camera.screenToWorld(this.sx, this.sy, liftAtWorld(w.def, w.bodies.x[seat], w.bodies.y[seat]));
     const dx = p.x - w.bodies.x[seat], dy = p.y - w.bodies.y[seat];
     const len = Math.hypot(dx, dy);
-    const walk = this.walking && len > 0.3;
+    const walk = this.walking && len > 0.3, aim = this.aimPoint(w, seat, p);
     const input = quantize({
       buttons: this.held | (this.tapClear ? BTN.clear : 0) | (this.tapUse ? BTN.use : 0),
       press0: this.presses.shift() ?? 0,
       press1: this.presses.shift() ?? 0,
       moveX: walk ? (dx / len) * 127 : 0,
       moveY: walk ? (dy / len) * 127 : 0,
-      aimX: dx / AIM_UNIT,
-      aimY: dy / AIM_UNIT,
+      aimX: (aim.x - w.bodies.x[seat]) / AIM_UNIT,
+      aimY: (aim.y - w.bodies.y[seat]) / AIM_UNIT,
     });
     this.tapClear = false; this.tapUse = false;
     return input;
   }
+
+  /** From the ground under the cursor to the feet of the body a Place was pressed on (0, 0 on bare ground); null with no Place going. */
+  private placeFrom: { x: number; y: number } | null = null;
+
+  /**
+   * Where the seat aims with `ground` under the cursor: at the feet of the body it is on, never its own. Otherwise the cursor would
+   * mean the ground behind whoever it points at. why: design/2026-12-22-aim-at-the-body-under-the-cursor
+   */
+  private aimPoint(w: World, seat: number, ground: { x: number; y: number }): { x: number; y: number } {
+    const s = w.seats, b = w.bodies, runes = s.queueLen[seat] > 0;
+    // a burst or a Place with the cursor at your own feet is the ring round you, whoever is drawn in front of them
+    const onYou = runes && Math.hypot(ground.x - b.x[seat], ground.y - b.y[seat]) <= SHAPES.selfAim;
+    // a Place is settled where it is pressed: from there to where it lands it moves as the cursor does, so a wall drawn past a body doesn't jump to it
+    const placing = ((this.held & BTN.area) !== 0 && (runes || this.placeFrom !== null)) || (this.placeFrom !== null && placeGoing(w, seat));
+    if (!placing) this.placeFrom = null;
+    else if (this.placeFrom) return { x: ground.x + this.placeFrom.x, y: ground.y + this.placeFrom.y };
+    const i = onYou && (placing || s.weaponArm[seat]) ? -1 : this.camera.bodyUnder(w, this.sx, this.sy, seat);
+    const at = i < 0 ? ground : { x: b.x[i], y: b.y[i] };
+    if (placing) this.placeFrom = { x: at.x - ground.x, y: at.y - ground.y };
+    return at;
+  }
+}
+
+/** Is a Place let go but not yet cast: its button still down as the sim last saw it, waiting its turn, or winding up? */
+function placeGoing(w: World, seat: number): boolean {
+  const s = w.seats, place = (id: number) => id === CAST_ID.place || id === CAST_ID.area;
+  return (s.prevButtons[seat] & BTN.area) !== 0 || place(s.bufCast[seat]) || (s.phase[seat] === PHASE.windup && place(s.castId[seat]));
 }

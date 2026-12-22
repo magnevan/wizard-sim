@@ -1,5 +1,5 @@
 /**
- * The sergeant's bout (docs/explorations/2026-12-21-first-stage.md, "1:45 The bout"), in grey: what comes between the
+ * The sergeant's bout (docs/explorations/2026-12-21-first-stage.md, "1:45 The bout"): what comes between the
  * straw and the drum breaking loose.
  *
  *   WAIT   she stands by until a pair has been felled, or BOUT.startAfter s after the first lit blade.

@@ -23,6 +23,7 @@ import { bakeContact, bakeLamps, primeBakes, useContact, type Crown } from '../w
 import { syncInfirmary } from './infirmary';
 import { DrumView } from './drum';
 import { BoutView, boutBodyFx } from './bout';
+import { loadYard } from './yard-models';
 import { OrderlyView } from './orderly';
 import { BatteryView } from './battery';
 import { Townsfolk } from './townsfolk';
@@ -459,7 +460,7 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => boutBodyFx(w, i) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => boutBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     this.bodies.standAt = (i) => this.batteryView.standAt(w, i);
     this.hud.rune = this.localSeat >= 0 ? this.spells.infusion.rune(this.localSeat, infT, (i) => this.drawnAt(w, i, alpha)) : null;
     // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)
@@ -531,6 +532,7 @@ export class View3D implements GameView {
     if (this.kit.ready) {   // (not mid-build: kit-scene.ts load)
       syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard
+      if (w.drum) loadYard();
       if (w.drum && yardNear(w)) {
         (this.drum ??= new DrumView(this.scene)).sync(w, alpha, now, ground);
         (this.bout ??= new BoutView(this.scene)).sync(w, alpha, ground);

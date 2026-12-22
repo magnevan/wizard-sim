@@ -145,7 +145,10 @@ export class Bodies3D {
       const tint = 0xffffff;
       if (sh.inst && m && slug) {
         let p = livePose(slug, s, i);
-        if (fx?.move && m.clips.has(fx.move)) p = { move: fx.move, t: fx.t ?? 0, face: p.face, flash: p.flash, seat: p.seat, hl: p.hl ?? 0.12 };
+        if (fx?.move && m.clips.has(fx.move) && !(fx.walk === 'whole' && s.spd > 0)) {
+          const under = fx.walk === 'legs' && s.spd > 0 ? { legs: p.move, tl: p.t } : {};
+          p = { move: fx.move, t: fx.t ?? 0, face: p.face, flash: p.flash, seat: p.seat, hl: p.hl ?? 0.12, ...under };
+        } else if (fx?.move) p.hl ??= 0.12;   // out of the clip as softly as into it
         if (s.frozen > 0 || stopped) { const held = this.frozenPose.get(i); if (held) p = { ...held, flash: p.flash }; else this.frozenPose.set(i, p); }
         else this.frozenPose.delete(i);
         if (s.guard) p.guardTime = real.clock[0] / 60;

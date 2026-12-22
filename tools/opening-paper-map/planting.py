@@ -144,20 +144,16 @@ STRETCHES = [
              # a few clumps scattered on the lawn north of L04, away from the cliff (as the repaint has)
              dict(kind='clumps', area=(244, -96, 290, -68), every=9.0, count=4, size=(2, 3)),
          ]),
-    dict(id='s-start', name="the start court's approach: the garth inside the gate", built=True, seed=14, sheet='start',
-         line=[(8, -98), (25, -98)],
-         # the walk through the gate and across the garth; the sundial; the gatehouse passage north to the cloister walk
-         keep=[((26, -102), 2.5), ((30, -107), 3.0)],
+    dict(id='s-start', name="the graduation court's lawns", built=True, seed=14, sheet='start',
+         line=[(34, -124), (34, -98), (8, -98)],
+         # the walk's mouth onto the north road; the sundial on the west lawn
+         keep=[((10, -98), 5.0), ((22, -110), 2.4)],
          rules=[
-             # formal, all mirrored about the gate's axis (world y -99: the opening runs sim y -36 to -28): a pair of
-             # topiary in their stone planters just inside the gate, before the lamps, and a pair of stone troughs of
-             # flowers facing the walk at the garth's east end. Nothing bare on the flags, nothing tall (no trees in a
-             # court). The garth is only y -104 to -94 between the lecture hall and the cloister walk, so nothing stands
-             # against those walls in pairs.
-             dict(kind='formal', ground=('Y',), mirror_at=-99.0, what='the garth, topiary at the gate',
-                  items=[('setpiece.topiary', 15.5, -102.4, 'E')]),
-             dict(kind='formal', ground=('Y',), mirror_at=-99.0, what='the garth, a trough facing the walk',
-                  items=[('setpiece.flowerbed', 31.5, -102.5, 'S')]),
+             # flowers all along where the lawns meet the court and its walk, low, so the walk out stays in plain sight;
+             # white, yellow and blue as the approved painting has them
+             dict(kind='rims', ground=('L',), area=(8, -118, 60, -86), edge=('C',), every=4.2, size=(3, 4), what="flowers along the walk",
+                  pieces=['setpiece.meadow-flowers', 'setpiece.lavender', 'setpiece.bush-white', 'setpiece.bush-yellow', 'setpiece.meadow-flowers']),
+             dict(kind='clumps', ground=('L',), area=(38, -114, 58, -86), every=8.0, count=4, size=(2, 3)),
          ]),
     dict(id='s-court', name="the courtyard's north lawn", built=True, seed=17, sheet='court',
          line=[(-46, -47), (94, -47)],

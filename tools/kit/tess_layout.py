@@ -31,6 +31,7 @@ sys.argv = [sys.argv[0], os.devnull]              # (tess_proof reads its option
 import tess_proof as T                             # noqa: E402
 import model_base                                  # noqa: E402
 import stone_styles                                # noqa: E402
+import ribbons                                     # noqa: E402
 import roundels                                    # noqa: E402
 from paving_edges import FRAYING, LAWNS, bare_edge, kept, lawn_edge   # noqa: E402  (where paving meets lawn, and which edges fray)
 
@@ -240,6 +241,22 @@ def set_roundels(ps, scene_data, log=print):
     return ps, extra
 
 
+def set_ribbons(ps, scene_data, log=print):
+    """ps with every ribbon's bands cut out of the paving they lie in (the scene's `ribbons`, compile.py), and their
+    stones. After the roundels: a ribbon stops at a roundel's ring."""
+    ps, extra = list(ps), []
+    rounds = unary_union([roundels.circle(r) for r in scene_data.get('roundels', [])])
+    for r in scene_data.get('ribbons', []):
+        band = ribbons.bands(r).difference(rounds)
+        i = next((i for i, (m, h, g) in enumerate(ps) if abs(h - r['h']) < 0.01 and g.buffer(0.02).contains(band)), None)
+        if i is None:
+            log(f"! ribbon {r['src']} is not laid: a building or a kerb takes some of its bands"); continue
+        m, h, g = ps.pop(i)
+        ps[i:i] = [(m, h, p) for p in getattr(g.difference(band), 'geoms', [g.difference(band)]) if p.geom_type == 'Polygon' and p.area > 0.05]
+        extra.append((m, h, ribbons.stones(m, h, r, rounds)))
+    return ps, extra
+
+
 def _inlay_run(m, h, ln, w, taken):
     """One straight run of a band: long stones centred on the line, w wide, none over what's already laid."""
     import math
@@ -362,9 +379,10 @@ def lay_scene(name, data, force=False, log=print):
     again only when it or the pattern's code changed: its stones are kept in the file under a key made of both, so an
     edit re-lays only the pieces it touched. Returns {"path", "laid", "kept"} (path None with no laid floors)."""
     ps, rounds = set_roundels(pieces(data), data, log)
+    ps, ribs = set_ribbons(ps, data, log); rounds += ribs
     ps, courses = thresholds(ps)
     ps, inlaid = inlays(ps, data); inlaid += rounds
-    circles = unary_union([roundels.circle(r).buffer(0.05) for r in data.get('roundels', [])])
+    circles = unary_union([roundels.circle(r).buffer(0.05) for r in data.get('roundels', [])] + [ribbons.bands(r).buffer(0.05) for r in data.get('ribbons', [])])
     out = os.path.join(OUT_DIR, f'{name}-stones.json')
     if not ps:
         if os.path.exists(out): os.remove(out)
@@ -387,7 +405,7 @@ def lay_scene(name, data, force=False, log=print):
             seed = int(hashlib.md5(f'{m}{h}{poly.wkt[:200]}'.encode()).hexdigest()[:8], 16)   # the same piece lays the same
             try:
                 st = stones(m, h, poly, seed)
-                if m in WEAR and (m not in FRAYING or edge is not None): st = weather(m, st, edge, seed, kept(data, h) if m in FRAYING else None, poly.union(circles) if poly.intersects(circles) else poly)   # (a roundel's ring is no edge to wear from)
+                if m in WEAR and (m not in FRAYING or edge is not None): st = weather(m, st, edge, seed, kept(data, h) if m in FRAYING else None, poly.union(circles) if poly.intersects(circles) else poly)   # (a roundel's ring or a ribbon's band is no edge to wear from)
             except Exception as e:   # (one piece the pattern can't lay keeps its tile; the rest are laid)
                 log(f'{name}: {m} at h={h} ({poly.area:.0f} u2) could not be laid: {type(e).__name__}: {e}'); st = []
             laid += 1

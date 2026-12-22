@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, lineBout, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, type World, wellFree, stationOn, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, silence, silenceClock, SILENCE, EV } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, lineLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, type World, wellFree, stationOn, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, silence, silenceClock, SILENCE, EV } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -86,8 +86,6 @@ function glowTex(): THREE.CanvasTexture {
 const WIZ_H = 2.7;
 
 const SNAP_X = new THREE.Vector3(), SNAP_Y = new THREE.Vector3(), SNAP_Z = new THREE.Vector3(), SNAP_T = new THREE.Vector3();
-/** The yard's old soldier, once he lies by the well. */
-const OLD_SOLDIER = 'old-soldier';
 /** The yard's young one, while he is the guard who fetches you (guide.ts). */
 const YOUNG_SOLDIER = 'young-soldier';
 
@@ -246,10 +244,9 @@ export class View3D implements GameView {
   /** The frame's draws by category (census.ts), hooked into the renderer at the first ask. */
   get drawCount(): DrawCount { return (this.draws ??= new DrawCount(this.renderer, [this.scene, this.spells.stage.scene, this.spells.stage.distort])); }
 
-  /** The yard's people who are elsewhere now: the old soldier at the well, the young one while he leads you in. */
+  /** The yard's scenery people who are elsewhere now: the young one, while he leads you in. */
   private gone(w: World): string[] {
     const out: string[] = [];
-    if (oldSoldierHere(w)) out.push(OLD_SOLDIER);
     if (w.guide && leadPhase(w, LEAD_GUARD) !== LEAD_PHASE.off) out.push(YOUNG_SOLDIER);
     return out;
   }
@@ -648,7 +645,7 @@ export class View3D implements GameView {
       if (w.drum && yardNear(w)) {
         (this.drum ??= new DrumView(this.scene)).sync(w, alpha, now, ground);
         (this.bout ??= new BoutView(this.scene)).sync(w, alpha, ground);
-        if (lineBout(w)) (this.line ??= new LineView(this.scene)).sync(w, alpha, ground); else this.line?.hide();
+        if (lineLaid(w)) (this.line ??= new LineView(this.scene)).sync(w, alpha, ground, oldSoldierHere(w)); else this.line?.hide();
         // once she sets off to lead you she is a body (guide.ts), not the one standing by the floor
         if (leadPhase(w, ORDERLY_LEAD) <= LEAD_PHASE.wait || leadPhase(w, ORDERLY_LEAD) === LEAD_PHASE.off) (this.orderly ??= new OrderlyView(this.scene)).sync(w, now, ground);
         else this.orderly?.hide();

@@ -24,7 +24,8 @@ npm run check:sound    # build, then in headless Chrome: every sound of the Soun
                        # volumes persist, it runs with ?sound=0 and with no Web Audio; levels and screenshots in shots/
 npm run audio:bank     # after changing content/audio: cuts and tunes the sample bank with local ffmpeg
 npm run sound-gallery  # after changing the audio code or the bank: rebuilds tools/sound-gallery/engine.js and bank.js
-npm run check:webrtc   # the same as check:net over real WebRTC (needs internet: PeerJS's public signalling server)
+npm run check:lobby    # build, then the lobby in headless pages: open a room, join by link, start together, come late, reload, lose the host
+npm run check:webrtc   # the same as check:lobby over real WebRTC (needs internet: PeerJS's public signalling server; --signal <host:port> for your own)
 npm run check:net3d    # the same as check:net (kept as a name)
 npm run shot:3d        # headless shots of the 3D game (scripts/play3d-shot.mjs: ?shot= scenes)
 npm run film:walks -- --gpu   # the opening's grey walk as walked: a frame every ~22 u along each of the seven walks (scripts/walk-film.mjs; --only S,A; shots/walk-film)

@@ -1,0 +1,111 @@
+// The lobby in real Chrome, start to finish: page A opens a room from the start page, B comes by the invite link, A picks
+// the practice ground and starts, both load, and the match begins for both at once. Then C comes mid-match and is brought
+// in by the host's next scenario, B reloads and gets its seat back, and A (the host) closes its page: the room goes on and
+// its link still works.
+// Usage (after npm run build):
+//   node scripts/lobby-e2e.mjs                 BroadcastChannel between the pages, nothing drawn, no GPU (npm run check:lobby)
+//   node scripts/lobby-e2e.mjs --webrtc        real WebRTC through PeerJS's public signalling server
+//   ... --signal <host:port>                   WebRTC with a PeerJS server of your own there (TLS), in place of the public one
+//   ... --shots <dir>                          screenshots of the lobby on the way
+// Exit code 0 on success.
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { ROOT, launchChrome, startPreview } from './serve.mjs';
+
+const arg = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
+const signal = arg('--signal'), shots = arg('--shots');
+const webrtc = process.argv.includes('--webrtc') || !!signal;
+const fail = (msg) => { console.error('FAIL:', msg); process.exitCode = 1; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+if (shots) mkdirSync(shots, { recursive: true });
+
+/** What step a hang was in. */
+const step = (s) => console.log(`${(performance.now() / 1000).toFixed(1)}s ${s}`);
+const stop = await startPreview();
+const browser = await launchChrome({
+  headless: true, protocolTimeout: 120_000,
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+    '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
+    ...(signal ? [`--host-resolver-rules=MAP 0.peerjs.com:443 ${signal}`, '--ignore-certificate-errors', '--no-proxy-server', '--disable-features=WebRtcHideLocalIpsWithMdns'] : [])],
+});
+step('browser up');
+const OPTS = `&timerloop=1&kitart=0&norender=1${webrtc ? '' : '&net=bc'}`;
+const wait = (p, f, what, ...args) => p.waitForFunction(f, { timeout: 60_000, polling: 100 }, ...args).catch(async () => { throw new Error(`timed out: ${what}: ${await p.evaluate(() => { const g = window.wizardSim, n = g?.net; return JSON.stringify(n ? { state: n.state, waiting: n.waiting, wait: n.waitView(), message: n.message, busy: g.view.busy, tick: n.session?.tick } : document.body.innerText.slice(0, 600)); })}`); });
+const open = async (join_, name) => {
+  const p = await browser.newPage();
+  await p.setViewport({ width: 1100, height: 700 });
+  p.on('pageerror', (e) => fail(`${name}: page error: ${e.message}`));
+  await p.goto(`${ROOT}?join=${join_}${OPTS}`, { waitUntil: 'domcontentloaded' });
+  await p.waitForSelector('#lb-name');
+  await p.$eval('#lb-name', (e, n) => { e.value = n; e.dispatchEvent(new Event('input')); }, name);
+  return p;
+};
+/** A click by script: a real one waits for the page to be drawn, which a page behind another never is. */
+const press = (p, sel) => p.$eval(sel, (e) => e.click());
+const playing = (p, what) => { step(`waiting: ${what}`); return wait(p, () => { const n = window.wizardSim?.net; return n?.state === 'playing' && !n.waiting && n.session.tick > 30; }, what); };
+const seen = (p) => p.evaluate(() => { const n = window.wizardSim.net, s = n.session; return { match: n.match, seat: n.seat, players: n.players, room: n.roomName, tick: s.tick, desyncs: s.desyncs.length, names: n.lobbyView().seats.map((x) => `${x.name} ${x.status}`), message: n.message }; });
+/** The pages play one match, in step. */
+const together = async (label, ...pages) => {
+  await sleep(2000);
+  const all = await Promise.all(pages.map(seen));
+  console.log(label, JSON.stringify(all.map(({ match: _m, ...x }) => x)));
+  if (new Set(all.map((x) => x.match)).size !== 1) fail(`${label}: different matches`);
+  if (all.some((x) => x.desyncs)) fail(`${label}: desync`);
+  const t = all.map((x) => x.tick);
+  if (Math.max(...t) - Math.min(...t) > 90) fail(`${label}: apart (${t})`);
+  return all;
+};
+const shoot = async (p, name) => { if (!shots) return; await p.bringToFront(); await p.screenshot({ path: join(shots, `${name}.png`) }); };
+
+try {
+  const front = await browser.newPage();
+  await front.goto(ROOT);
+  if (await front.$eval('.together .host', (a) => a.getAttribute('href')) !== './?join=new') fail('the start page has no way into a room');
+  await shoot(front, 'start-page');
+  await front.close();
+  step('start page seen');
+
+  const a = await open('new', 'Ada');
+  await a.waitForSelector('.lb-code');
+  const code = await a.$eval('.lb-code', (e) => e.textContent);
+  if (!new RegExp(`join=${code}(&|$)`).test(a.url())) fail(`the address is not the invite (${a.url()})`);
+  step(`room ${code} open`);
+  const b = await open(code, 'Bo');
+  await wait(b, () => document.querySelectorAll('.lb-seat:not(.free)').length === 2, 'B in the room');
+  await press(a, '[data-scenario="practice"]');
+  await wait(b, () => /practice ground/i.test(document.querySelector('.lb-place.on')?.textContent ?? ''), "B sees A's pick");
+  await wait(a, () => /Bo/.test(document.body.textContent), "A sees B's name");
+  await shoot(a, 'host'); await shoot(b, 'guest');
+  step('both in the lobby');
+  if (await b.$('.lb-start')) fail('B can start the match, and is not the host');
+  await press(a, '.lb-start');
+  await Promise.all([playing(a, 'A playing'), playing(b, 'B playing')]);
+  const first = await together('started:', a, b);
+  if (first.some((x) => x.room !== 'practice' || x.players !== 2)) fail('not the match that was picked');
+
+  const c = await open(code, 'Cy');
+  await wait(c, () => /playing now/.test(document.body.textContent), 'C sees the match is on');
+  await wait(a, () => window.wizardSim.net.lobbyView().waiting.includes('Cy'), 'A sees C waiting');
+  await a.evaluate(() => window.wizardSim.net.switchRoom('court'));
+  await Promise.all([playing(a, 'A in the court'), playing(b, 'B in the court'), playing(c, 'C playing')]);
+  await together('with a third:', a, b, c);
+
+  await b.reload({ waitUntil: 'domcontentloaded' });
+  await playing(b, 'B back in the match');
+  const back = await together('after B reloaded:', a, b, c);
+  if (back[1].seat !== 1) fail(`B came back in seat ${back[1].seat + 1}, not 2`);
+
+  await a.close();
+  await wait(c, () => window.wizardSim.net.lobbyView().seats[0].status === 'gone', "the host's seat empties");
+  await sleep(4000); // the next host takes the room's code
+  const d = await open(code, 'Di');
+  await playing(d, 'D in by the same link, after the host left');
+  const last = await together('the host left, a new friend came:', b, c, d);
+  if (last[2].seat !== 0) fail(`D took seat ${last[2].seat + 1}, not the empty one`);
+  if (!process.exitCode) console.log(`OK: ${webrtc ? 'WebRTC' : 'BroadcastChannel'} lobby: opened, joined by link, started together, a late friend came in, a reload and the host leaving were survived`);
+} catch (e) {
+  fail(e.stack ?? e);
+} finally {
+  await browser.close();
+  stop();
+}

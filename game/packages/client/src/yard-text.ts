@@ -6,7 +6,8 @@
 import { EL, MAX_SEATS, YARD, YST, yardDone, yardMarker, type World } from '@wizard-sim/sim';
 import type { Token } from './key-caps';
 
-export interface YardPrompt { keys: Token[]; head?: string }
+/** `press`: its keys wait for their moment, dimmed (soon), or are to be pressed this instant, lit and held down (now); else they press themselves in order. */
+export interface YardPrompt { keys: Token[]; head?: string; press?: 'soon' | 'now' }
 
 const RMB: Token = { key: 'rmb' };
 export const WALK: YardPrompt = { head: 'Walk', keys: [{ key: 'lmb', hold: true }] };

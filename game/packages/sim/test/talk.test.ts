@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { BOUT_PHASE, BS, DID, DRUM_PHASE, DS, LINES, NO_INPUT, SPEAKERS, T, captionNow as shown, createWorld, hears, infirmaryWell, lineId, markerOf, restore, say, sergeantAtGate, snapshot, soundNow, speakerAt, spokenIn, standAt, step, type Line, type World } from '../src';
+import { BOUT_PHASE, BS, DRUM_PHASE, DS, EL, LINE, LINES, NO_INPUT, SPEAKERS, T, captionNow as shown, createWorld, hears, infirmaryWell, lineId, markerOf, restore, say, sergeantAtGate, snapshot, soundNow, speakerAt, spokenIn, standAt, step, yardSteps, type Line, type World } from '../src';
 
 const put = (w: World, i: number, x: number, y: number): void => { w.bodies.x[i] = x; w.bodies.y[i] = y; };
-/** The opening with both wizards by the guards' yard, off its floor: near enough to hear it, and nothing there begins. */
+/** The opening with both wizards by the guards' yard, off its floor: near enough to hear it; she and the old soldier go on showing their exercise. */
 const opening = (): World => { const w = createWorld(7, 2, { room: 'opening' }); put(w, 0, 53, 25); put(w, 1, 54, 25); return w; };
 const captionNow = (w: World): Line | undefined => shown(w, [0, 1]);
 const run = (w: World, ticks: number): void => { for (let k = 0; k < ticks; k++) step(w, [NO_INPUT, NO_INPUT]); };
@@ -22,7 +22,7 @@ describe('spoken lines', () => {
 
   it('drops a line whose moment has passed', () => {
     const w = opening();
-    say(w, 'choked', 30); say(w, 'both', 1);
+    say(w, 'choked', 30); say(w, 'mostly', 1);
     run(w, T(LINES[lineId('choked')].seconds + 1));
     expect(captionNow(w)).toBeUndefined();
   });
@@ -32,7 +32,7 @@ describe('spoken lines', () => {
     say(w, 'mend', 30);
     run(w, 5);
     const st = w.bout!.state, p = st[BS.phase];
-    st[BS.phase] = BOUT_PHASE.swing;
+    st[BS.show] = 0; st[BS.phase] = BOUT_PHASE.swing;
     expect(captionNow(w)).toBeUndefined();
     st[BS.phase] = p;
     expect(captionNow(w)?.key).toBe('mend');
@@ -48,43 +48,71 @@ describe('spoken lines', () => {
     expect(captionNow(w)?.key).toBe('mostly');
   });
 
-  it('drops the welcome once the bout has begun', () => {
+  /** Both wizards at the foot of the steps, in front of the line. */
+  const comeIn = (w: World): void => { for (let i = 0; i < 2; i++) put(w, i, 53 + i, 5); };
+
+  it('has her say what the line is to whoever steps in front of it, and why comes before the first raise', () => {
     const w = opening();
-    for (let i = 0; i < 2; i++) { w.bodies.x[i] = 53 + i; w.bodies.y[i] = 5; }
+    run(w, T(3));
+    comeIn(w);
     run(w, 5);
-    expect(captionNow(w)?.key).toBe('greet');
-    w.bout!.state[BS.phase] = BOUT_PHASE.walk;
-    run(w, T(1));
-    expect(captionNow(w)?.key).toBe('hitBack');
-  });
-
-  it('says the hints in time through a real bout', () => {
-    const w = opening(), seen = new Set<string>();
-    for (let i = 0; i < 2; i++) { w.bodies.x[i] = 53 + i; w.bodies.y[i] = 5; }
-    for (let k = 0; k < T(40); k++) {
-      if (k === T(2)) w.drum!.did[0] |= DID.strike;
-      if (k === T(8)) w.drum!.did[0] |= DID.fold;
-      run(w, 1);
-      const key = captionNow(w)?.key;
-      if (key) seen.add(key);
+    expect(captionNow(w)?.key).toBe('gateLine');
+    for (let i = 0; i < 2; i++) { w.seats.weapon[i] = EL.sigil; w.seats.weaponUses[i] = 30; }
+    let over = -1, raised = -1;
+    for (let k = 0; k < T(20) && raised < 0; k++) {
+      step(w, [{ ...NO_INPUT, moveX: k & 1 ? 1 : -1 }, NO_INPUT]);
+      if (over < 0 && !captionNow(w)) over = k;
+      if (w.bout!.state[BS.phase] === BOUT_PHASE.raise) raised = k;
     }
-    expect([...seen]).toEqual(expect.arrayContaining(['greet', 'both', 'hitBack', 'dontWalk', 'notUs']));
+    expect(over).toBeGreaterThan(0);
+    expect(raised).toBeGreaterThan(over);
   });
 
-  it('greets whoever comes onto the yard floor, and sends the party on once the drum is stopped', () => {
-    const w = opening(), [x, y] = [53, -5];
-    for (let i = 0; i < 2; i++) { w.bodies.x[i] = x + i; w.bodies.y[i] = y + 10; }
+  it('has her wait for somebody who is still speaking there, and set off no sooner after her own words', () => {
+    const w = opening();
     run(w, 5);
-    expect(captionNow(w)?.key).toBe('greet');
+    say(w, 'choked', 1, { first: true }); // (anybody's line in the yard: 5 s)
+    run(w, T(1.5));
+    comeIn(w);
+    run(w, T(1));
+    expect(captionNow(w)?.key).toBe('choked');
+    let from = -1;
+    for (let k = 0; k < T(8) && from < 0; k++) { run(w, 1); if (captionNow(w)?.key === 'gateLine') from = k; }
+    expect(from).toBeGreaterThan(0);
+    expect(w.bout!.state[BS.brief]).toBeGreaterThanOrEqual(T(LINE.brief) - 1);
+  });
+
+  it('leaves what others said alone when the yard wakes', () => {
+    const w = createWorld(7, 2, { room: 'opening' });
+    say(w, 'postings', 30);
+    put(w, 0, 53, 25);
+    run(w, 3);
+    expect(w.bout!.state[BS.her]).toBeGreaterThanOrEqual(0);
+    expect(w.talk!.told[lineId('postings')]).toBeGreaterThan(0);
+  });
+
+  it('sends the party on once the drum is stopped', () => {
+    const w = opening();
+    comeIn(w);
+    run(w, 5);
     w.drum!.state[DS.phase] = DRUM_PHASE.done; w.drum!.state[DS.t] = 0;
     const seen = new Set<string>();
     for (let k = 0; k < T(30); k++) { run(w, 1); const key = captionNow(w)?.key; if (key) seen.add(key); }
     expect([...seen]).toEqual(expect.arrayContaining(['choked', 'mend', 'mostly', 'thatsUs']));
   });
 
-  it('has the sergeant call after whoever leaves by the main gate, drill or no drill', () => {
-    for (const checkpoint of ['court', 'infirmary']) { // the drill not begun, and over
-      const w = createWorld(7, 1, { room: 'opening', checkpoint }), m = markerOf(w.def, 'court--gate-battery')!;
+  it('says nothing of the horn to whoever comes in by the main gate, on the way to the yard', () => {
+    const w = createWorld(7, 1, { room: 'opening' }), m = markerOf(w.def, 'court--gate-battery')!;
+    put(w, 0, m.x, m.y + 3);
+    run(w, 3);
+    put(w, 0, ...yardSteps(w));
+    run(w, 3);
+    expect(w.talk!.told[lineId('horn')]).toBe(0);
+  });
+
+  it('has the sergeant call after whoever goes on down the road, drill or no drill', () => {
+    for (const [checkpoint, at] of [['court', 'road-thorns-0-2'], ['infirmary', 'court--gate-battery']] as const) { // the drill not begun, and over
+      const w = createWorld(7, 1, { room: 'opening', checkpoint }), m = markerOf(w.def, at)!;
       w.bodies.x[0] = m.x; w.bodies.y[0] = m.y + 3;
       run(w, 3);
       expect(captionNow(w)?.key).toBe('horn');
@@ -102,7 +130,7 @@ describe('who says them, and to whom', () => {
     run(w, 5);
     expect([spokenIn(w, 'yard')?.key, spokenIn(w, 'court')?.key]).toEqual(['choked', 'postings']);
     expect([shown(w, [0])?.key, shown(w, [1])?.key]).toEqual(['choked', 'postings']);
-    w.bout!.state[BS.phase] = BOUT_PHASE.swing; // the maul hushes its own yard only
+    w.bout!.state[BS.show] = 0; w.bout!.state[BS.phase] = BOUT_PHASE.swing; // the maul hushes its own yard only
     expect([spokenIn(w, 'yard'), spokenIn(w, 'court')?.key]).toEqual([undefined, 'postings']);
   });
 
@@ -160,9 +188,12 @@ describe('who says them, and to whom', () => {
 
   it('has the sergeant turn to the wizard she speaks to', () => {
     const w = opening();
+    run(w, 2);
+    w.drum!.state[DS.phase] = DRUM_PHASE.done; w.drum!.state[DS.entered] = 1; w.drum!.state[DS.t] = 0;
     put(w, 0, 53, 9); put(w, 1, 53, 25);
+    say(w, 'mostly', 30);
     run(w, 5);
-    expect(captionNow(w)?.key).toBe('greet');
+    expect(captionNow(w)?.key).toBe('mostly');
     const [x, y] = speakerAt(w, 'sergeant')!, d = Math.hypot(53 - x, 9 - y), a = w.bodies.face[w.bout!.state[BS.her]] * Math.PI * 2;
     expect(Math.cos(a) * (53 - x) / d + Math.sin(a) * (9 - y) / d).toBeGreaterThan(0.99);
   });
@@ -175,7 +206,7 @@ describe('who says them, and to whom', () => {
     const lost = Object.keys(SPEAKERS).filter((k) => !later.includes(k) && !speakerAt(w, k as keyof typeof SPEAKERS));
     expect(lost).toEqual([]);
     expect(LINES.filter((l) => !l.by && !(l.who && l.place)).map((l) => l.key)).toEqual([]);
-    expect(standAt(w.def, 'oldSoldier', 'over')).not.toEqual(standAt(w.def, 'oldSoldier', 'calm'));
+    expect(standAt(w.def, 'slingSoldier', 'over')).not.toEqual(standAt(w.def, 'slingSoldier', 'calm'));
   });
 
   it('has the sergeant speak from the battery once she has come to it, and no more from the yard', () => {

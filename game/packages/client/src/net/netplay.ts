@@ -9,6 +9,7 @@
  * In a match (topic "ls"): {m: match, f: seat, d: base64 packet} from LockstepSession's broadcast mode.
  *
  * Drop-out and rejoin (topic "nc", every message carries m: match):
+ *   ready   {f}                          this page has loaded the match's room (holdStarts: nobody steps before all have)
  *   bye     {f}                          a page leaving on purpose (Leave, closing the tab)
  *   lost    {f, seat, have, tail}        seat went quiet for 2.5 s (or said bye): we stopped listening,
  *                                        we hold its inputs up to `have`, and here are the last ones
@@ -36,9 +37,10 @@ import { loadSaved, replaceTuning } from '../tune-io';
 import { roomOf, scenarioOfRoom } from '../scenarios';
 import { fromB64, toB64, type Bus } from './bus';
 import { LinkSim, PRESETS } from './linksim';
-import { inputsFit, packSnap, parseControl, parseLobby, snapFits, unpackSnap, type Control, type HostMsg, type JoinMsg, type LobbyMsg, type StartMsg, type TuneAt, type Welcome } from './peer-msg';
+import { MAX_SEATS, inputsFit, packSnap, parseControl, parseLobby, snapFits, unpackSnap, type Control, type HostMsg, type JoinMsg, type LobbyMsg, type StartMsg, type TuneAt, type Welcome } from './peer-msg';
 import type { NetNow } from '../match-log';
 import type { RtcBus } from './webrtc';
+import type { Room } from './lobby';
 
 /** Bump when the sim or the protocol changes in a way that breaks lockstep between builds. */
 export const NET_VERSION = 3;
@@ -60,6 +62,12 @@ const SILENT_MS = 2500;
 const STALL_MS = 500;
 /** The coordinator decides a drop once every live seat has reported, or this long after the first report. */
 const DECIDE_MS = 1000;
+/** A match held at its start gives up on a page that still hasn't loaded after this long. */
+const HELD_MS = 90_000;
+/** A page keeps saying it's ready this long after its own match began, for whoever missed it. */
+const READY_MS = 5000;
+/** A seat asked for this long without an answer went to someone else: wait for the next chance. */
+const REJOIN_MS = 15_000;
 /** A newcomer's seat starts this many ticks after the coordinator's present, so the news reaches everyone first. */
 const RESUME_AHEAD = 45;
 
@@ -98,10 +106,12 @@ export type NetState = 'off' | 'hosting' | 'joining' | 'playing';
 export type SeatStatus = 'you' | 'here' | 'quiet' | 'gone';
 export interface LobbyView {
   kind: Bus['kind']; state: NetState;
-  /** WebRTC: the room code ('' until a room is open or joined), the bus's status line, and how many pages we're connected to. */
-  code: string; rtcStatus: string; connected: number;
+  /** The lobby's room code ('' without one), and over WebRTC how many pages we're connected to. */
+  code: string; connected: number;
   matches: { match: string; name: string; players: number; room: string; rejoin: boolean }[];
-  seats: { seat: number; status: SeatStatus }[];
+  seats: { seat: number; status: SeatStatus; name: string }[];
+  /** Names of pages in the room but not in the match: they come along when the host next picks a scenario. */
+  waiting: string[];
   seat: number; isHost: boolean; rejoining: boolean; rtt: number; message: string;
 }
 
@@ -135,8 +145,25 @@ export class NetPlay {
   rttLast = 0;
   rttSamples = 0;
   private lastPing = 0;
-  /** WebRTC: after joining a room by code, join its host's match as soon as we hear it. */
-  private autoJoin = false;
+  /** The lobby this page came through (enterFrom): who is in the room, and their names. */
+  private lobbyRoom: Room | null = null;
+  /** In the lobby's room but not in a match: take the first start that names us, or the first empty seat. */
+  private awaiting = false;
+  /**
+   * Hold each match at its first tick until every page has loaded the room (ready()): a page still loading can't
+   * answer, and would be dropped as silent.
+   */
+  holdStarts = false;
+  private heldNow = false;
+  /** Seats emptied while the match was held: a page that begins later hasn't heard, and would wait for them. */
+  private heldDrops: Extract<Control, { t: 'drop' }>[] = [];
+  /** How long the match has been held (ms), counting only time this page was running. */
+  private heldMs = 0;
+  private readySeats = new Set<number>();
+  private lastReady = 0;
+  private readyUntil = Infinity;
+  /** Left the match on purpose (the page goes back to the start page when it came from a lobby). */
+  onLeft: () => void = () => {};
   /** The host repeats its start message for the first seconds of a match, in case one was lost. */
   private startMsg: StartMsg | null = null;
   private startSent = 0;
@@ -154,7 +181,7 @@ export class NetPlay {
   private reports = new Map<number, { first: number; by: Map<number, { have: number; tail: string }> }>();
   private lastReport = 0;
   /** Rejoining a match: its transport (created early, so no packet is missed), and when we last asked. */
-  private rejoin: { match: string; transport: SeatTransport; asked: number } | null = null;
+  private rejoin: { match: string; transport: SeatTransport; asked: number; since: number; answered?: boolean } | null = null;
   private transport: (SeatTransport) | null = null;
   private lastAnnounce = 0;
   /** The match's tuning schedule, oldest first, and which entry is in force in the world now. */
@@ -180,21 +207,101 @@ export class NetPlay {
       });
     });
     bus.on('nc', (raw) => { const m = parseControl(raw); if (m) this.link.pass(() => void this.control(m), false); });
+    bus.onLeave?.((peer) => {
+      const s = this.session, p = this.joinedPlayers.indexOf(peer);
+      if (s && this.state === 'playing' && p >= 0 && p !== this.seat && !s.isOut(p)) this.lose(p);
+    });
     // Closing the tab: tell the others at once, rather than leaving them to notice the silence.
     window.addEventListener('pagehide', () => this.sayBye());
     this.el = this.buildPanel();
+    if (bus.kind === 'webrtc') this.el.style.display = 'none'; // the lobby and the Esc menu do its job
     setInterval(() => {
       // A rejoin request repeats until the coordinator answers (the match loop isn't running yet).
-      if (this.rejoin && this.state === 'joining' && performance.now() - this.rejoin.asked > 2000) this.sendRejoin();
+      if (this.rejoin && this.state === 'joining' && performance.now() - this.rejoin.asked > 2000) {
+        if (this.lobbyRoom && !this.rejoin.answered && performance.now() - this.rejoin.since > REJOIN_MS) this.awaitStart();
+        else this.sendRejoin();
+      }
+      this.leadStart(); // the others may have fallen out of their match without the room's list changing
       this.render();
     }, 500);
   }
+
+  // ---- the lobby's room (net/lobby.ts) ----
+
+  /** This page came from a lobby: play with the people in its room, by name, and start together. */
+  enterFrom(room: Room): void {
+    this.lobbyRoom = room;
+    this.holdStarts = true;
+    room.playing = () => (this.state === 'playing' ? this.room : '');
+    this.awaitStart();
+    room.onChange(() => this.leadStart());
+    this.leadStart();
+  }
+
+  private awaitStart(): void {
+    this.rejoin = null; this.match = ''; this.state = 'joining'; this.awaiting = true;
+    this.render();
+  }
+
+  /** The room's host starts the match for everyone in it, unless some of them are already in one. */
+  private leadStart(): void {
+    const room = this.lobbyRoom;
+    if (!room || !this.awaiting || this.beginning || !room.isHost || room.othersPlaying) return;
+    this.awaiting = false;
+    this.state = 'hosting';
+    this.match = this.newMatch();
+    this.joinedPlayers = room.members.map((m) => m.id);
+    this.start();
+    room.began();
+  }
+
+  private newMatch(): string { return `${this.bus.self.slice(0, 6)}${Date.now().toString(36).slice(-4)}`; }
+
+  /** The world must not run: we're waiting for the match, or the match for someone's page. */
+  get waiting(): boolean { return this.heldNow || (this.awaiting && this.state !== 'playing') || (!!this.lobbyRoom && this.state === 'joining'); }
+
+  /** Who is being waited for: null when nobody. `canSkip`: this page may start without them. */
+  waitView(): { title: string; people: { name: string; ready: boolean }[]; canSkip: boolean } | null {
+    if (!this.waiting) return null;
+    if (!this.heldNow) {
+      const room = this.lobbyRoom!;
+      return { title: this.rejoin || room.othersPlaying ? 'Joining the match' : `Waiting for ${room.nameOf(room.host) || 'the host'}`, people: [], canSkip: false };
+    }
+    const live = this.joinedPlayers.map((_, p) => p).filter((p) => !this.session!.isOut(p));
+    return { title: 'Waiting for everyone', people: live.map((p) => ({ name: this.who(p), ready: this.readySeats.has(p) })), canSkip: this.canSkip };
+  }
+
+  /** Only the room's host may start without someone, once its own page has loaded. */
+  private get canSkip(): boolean { return !!this.lobbyRoom?.isHost && this.readySeats.has(this.seat); }
+
+  /** This page has loaded the match's room and can play. */
+  ready(): void { if (this.heldNow) { this.readySeats.add(this.seat); this.release(); } }
+
+  /** Start without the pages still loading: their seats empty, and they can take them back. */
+  skipLoading(): void {
+    if (!this.heldNow || !this.canSkip) return;
+    for (let p = 0; p < this.players; p++) if (!this.readySeats.has(p) && !this.session!.isOut(p)) this.lose(p);
+    this.release();
+  }
+
+  private release(): void {
+    const s = this.session;
+    if (!this.heldNow || !s) return;
+    for (let p = 0; p < this.players; p++) if (!this.readySeats.has(p) && !s.isOut(p)) return;
+    this.heldNow = false;
+    this.readyUntil = this.now + READY_MS;
+    this.heard = [];
+    this.lastReady = 0;
+  }
+
+  /** A seat's player, by name when they came through the lobby. */
+  who(p: number): string { return this.lobbyRoom?.nameOf(this.joinedPlayers[p] ?? '') || `Player ${p + 1}`; }
 
   // ---- lobby ----
 
   host(): void {
     if (this.state !== 'off') return;
-    this.match = `${this.bus.self.slice(0, 6)}${Date.now().toString(36).slice(-4)}`;
+    this.match = this.newMatch();
     this.state = 'hosting';
     this.joinedPlayers = [this.bus.self];
     const announce = () => {
@@ -222,10 +329,15 @@ export class NetPlay {
     if (this.state !== 'hosting') return;
     clearInterval(this.hostTimer);
     const msg: StartMsg = { t: 'start', match: this.match, seed: (Date.now() & 0x7fffffff) >>> 0, room: this.room, checkpoint: this.checkpoint, party: this.party, delay: NET_DELAY, players: this.joinedPlayers, tuning: overrides() };
-    // The room can drop a moment; say it a few times.
-    for (const ms of [0, 250, 600, 1200]) setTimeout(() => this.bus.emit('lobby', msg), ms);
+    this.sayStart(msg);
     this.startMsg = msg;
     this.begin(msg);
+  }
+
+  /** The room can drop a moment: say the start a few times (pump() goes on with it). */
+  private sayStart(msg: StartMsg): void {
+    this.bus.emit('lobby', msg);
+    if (!this.holdStarts) for (const ms of [250, 600, 1200]) setTimeout(() => this.bus.emit('lobby', msg), ms);
   }
 
   leave(): void {
@@ -235,7 +347,9 @@ export class NetPlay {
     clearInterval(this.hostTimer);
     this.state = 'off'; this.session = null; this.match = ''; this.startMsg = null; this.rejoin = null; this.transport = null; this.reports.clear();
     this.message = 'Left the match.';
+    this.awaiting = false; this.heldNow = false;
     this.render();
+    this.onLeft();
   }
 
   // ---- scenarios ----
@@ -267,11 +381,12 @@ export class NetPlay {
     const s = this.session;
     if (this.state !== 'playing' || !s || !this.isHost) return false;
     const players = this.joinedPlayers.filter((_, p) => p === this.seat || !s.isOut(p));
+    for (const m of this.lobbyRoom?.members ?? []) if (players.length < MAX_SEATS && !players.includes(m.id)) players.push(m.id);
     const prev = this.match;
     this.room = room; this.checkpoint = checkpoint; this.party = party;
-    this.match = `${this.bus.self.slice(0, 6)}${Date.now().toString(36).slice(-4)}`;
+    this.match = this.newMatch();
     const msg: StartMsg = { t: 'start', match: this.match, seed: (Date.now() & 0x7fffffff) >>> 0, room, checkpoint, party, delay: NET_DELAY, players, tuning: overrides(), prev };
-    for (const ms of [0, 250, 600, 1200]) setTimeout(() => this.bus.emit('lobby', msg), ms);
+    this.sayStart(msg);
     this.startMsg = msg; this.startSent = 0;
     this.reports.clear(); this.rejoin = null;
     this.begin(msg);
@@ -281,18 +396,6 @@ export class NetPlay {
 
   // ---- for the Esc menu (menu.ts): the same lobby as the panel, as data ----
 
-  /** WebRTC: open a room with a fresh code and host a match in it. */
-  createRoom(): Promise<void> {
-    return (this.bus as RtcBus).createRoom().then(() => this.host()).catch(() => {}).finally(() => this.render());
-  }
-
-  /** WebRTC: join a room by its code; its host's match is joined as soon as we hear it. */
-  joinCode(code: string): Promise<void> {
-    if (!code.trim()) return Promise.resolve();
-    this.autoJoin = true;
-    return (this.bus as RtcBus).joinRoom(code).catch(() => {}).finally(() => this.render());
-  }
-
   /** What the menu shows: how we're connected, the room code, the open matches and who is in ours. */
   lobbyView(): LobbyView {
     const rtc = this.bus.kind === 'webrtc' ? (this.bus as RtcBus) : null;
@@ -301,12 +404,13 @@ export class NetPlay {
     const matches = [...this.open.values()].filter((h) => now - h.seen <= 5000 && !(h.match === this.match && this.state === 'hosting'))
       .map((h) => ({ match: h.match, name: String(h.name), players: Array.isArray(h.players) ? h.players.length : 0, room: String(h.room), rejoin: !!h.rejoin }));
     const seats = s
-      ? Array.from({ length: this.players }, (_, p) => ({ seat: p, status: (p === this.seat ? 'you' : s.isGone(s.tick, p) ? 'gone' : s.isOut(p) ? 'quiet' : 'here') as SeatStatus }))
+      ? Array.from({ length: this.players }, (_, p) => ({ seat: p, name: this.lobbyRoom ? this.who(p) : '', status: (p === this.seat ? 'you' : s.isGone(s.tick, p) ? 'gone' : s.isOut(p) ? 'quiet' : 'here') as SeatStatus }))
       : this.state === 'hosting' || this.state === 'joining'
-        ? this.joinedPlayers.map((peer, p) => ({ seat: p, status: (peer === this.bus.self ? 'you' : 'here') as SeatStatus }))
+        ? this.joinedPlayers.map((peer, p) => ({ seat: p, name: this.lobbyRoom ? this.who(p) : '', status: (peer === this.bus.self ? 'you' : 'here') as SeatStatus }))
         : [];
     return {
-      kind: this.bus.kind, state: this.state, code: rtc?.code ?? '', rtcStatus: rtc?.status ?? '', connected: rtc ? rtc.peerCount() : 0,
+      kind: this.bus.kind, state: this.state, code: this.lobbyRoom?.code ?? '', connected: rtc ? rtc.peerCount() : 0,
+      waiting: s ? (this.lobbyRoom?.members ?? []).filter((m) => !this.joinedPlayers.includes(m.id)).map((m) => m.name || 'A wizard') : [],
       matches, seats, seat: this.seat, isHost: this.isHost, rejoining: !!this.rejoin, rtt: Math.round(this.rtt), message: this.message,
     };
   }
@@ -316,17 +420,24 @@ export class NetPlay {
   }
 
   private lobby(m: LobbyMsg, from: string): void {
+    if (this.lobbyRoom && !this.lobbyRoom.members.some((x) => x.id === from)) return; // a page the room turned away is still connected
     if (m.t === 'host') {
       if (m.match === this.match && this.state === 'playing') return; // our own match's rejoin call
       this.open.set(m.match, { ...m, seen: Date.now() });
       // A joiner waiting on this host sees itself in the list once accepted.
       if (this.state === 'joining' && m.match === this.match && Array.isArray(m.players)) this.joinedPlayers = m.players.slice(0, 4);
-      if (this.autoJoin && this.state === 'off') { this.autoJoin = false; this.join(m.match); }
+      if (this.awaiting && m.rejoin && this.state === 'joining' && m.version === NET_VERSION && m.build === SIM_BUILD && m.maps === CONTENT_HASH) {
+        this.awaiting = false;
+        this.askRejoin(m.match);
+      }
       this.render();
     } else if (m.t === 'join' && this.state === 'hosting' && m.match === this.match) {
       if (m.version !== NET_VERSION || m.build !== SIM_BUILD || m.maps !== CONTENT_HASH || this.joinedPlayers.length >= 4 || this.joinedPlayers.includes(from)) return;
       this.joinedPlayers.push(from);
       this.render();
+    } else if (m.t === 'start' && this.lobbyRoom && this.state === 'joining' && m.players.includes(this.bus.self)) {
+      this.awaiting = false; this.rejoin = null; this.match = m.match;
+      this.begin(m);
     } else if (m.t === 'start' && this.state === 'joining' && m.match === this.match && Array.isArray(m.players) && m.players.includes(this.bus.self)) {
       this.begin(m);
     } else if (m.t === 'start' && this.state === 'playing' && m.prev && m.prev === this.match && Array.isArray(m.players) && m.players.includes(this.bus.self)) {
@@ -374,6 +485,8 @@ export class NetPlay {
     this.session = new RollbackSession(this.world, this.transport, seats, m.delay, false, ROLLBACK_WINDOW);
     this.session.delay = this.inputDelay;
     this.session.aimPrediction = this.aimPrediction;
+    if (this.holdStarts) this.startMsg = m;
+    this.heldNow = this.holdStarts; this.heldMs = 0; this.heldDrops = []; this.readySeats.clear(); this.readyUntil = Infinity;
     this.playing(`Playing as seat ${this.seat + 1} of ${this.players}. ${this.seat === 0 ? 'Your tuning changes go to everyone.' : 'The host sets the tuning; cheats are off online.'}`);
   }
 
@@ -381,7 +494,7 @@ export class NetPlay {
     this.state = 'playing';
     this.heard = [];
     this.message = message;
-    // Hand the keyboard back to the game: focus left in the room-code box would swallow every key.
+    // Hand the keyboard back to the game: focus left on a panel button would swallow every key.
     if (document.activeElement && this.el.contains?.(document.activeElement)) (document.activeElement as HTMLElement).blur();
     this.onStart();
     this.render();
@@ -397,6 +510,8 @@ export class NetPlay {
   /** The lowest seat still playing (from this page's view) speaks for everyone. */
   private coordinator(): number {
     const s = this.session!;
+    // Held: a page still loading can't answer for anyone, so the lowest seat that has loaded does.
+    if (this.heldNow) for (let p = 0; p < this.players; p++) if (this.readySeats.has(p) && !s.isOut(p)) return p;
     for (let p = 0; p < this.players; p++) if (!s.isOut(p)) return p;
     return this.seat;
   }
@@ -425,6 +540,11 @@ export class NetPlay {
     // Seats beyond this match's, and inputs that don't decode, are a stranger's (peer-msg.ts checked only the shape).
     if (('f' in m && m.f >= this.players) || ('seat' in m && m.seat >= this.players)) return;
     if ((m.t === 'lost' || m.t === 'drop') && !inputsFit(fromB64(m.tail), this.players)) return;
+    if (m.t === 'ready') {
+      for (const d of this.heldDrops) this.bus.emit('nc', d);
+      this.readySeats.add(m.f); this.release();
+      return;
+    }
     if (m.t === 'bye' && m.f !== this.seat && !s.isOut(m.f)) this.lose(m.f);
     else if (m.t === 'lost' && m.seat !== this.seat) {
       if (!s.isOut(m.seat)) this.lose(m.seat); // someone else noticed first: agree
@@ -432,15 +552,18 @@ export class NetPlay {
     } else if (m.t === 'drop') {
       if (m.seat === this.seat) { this.dropped(); return; }
       if (s.isOut(m.seat) && s.goneSeats()[m.seat]?.until === Infinity) return; // already applied
+      if (this.heldNow) this.heldDrops.push(m);
       s.dropSeat(m.seat, m.end, fromB64(m.tail));
       this.reports.delete(m.seat);
-      this.message = `Player ${m.seat + 1} disconnected. They can rejoin from the Co-op panel.`;
+      this.release();
+      this.message = `${this.who(m.seat)} disconnected. Their seat is kept for them.`;
     } else if (m.t === 'resume') {
       if (m.seat === this.seat) return;
+      this.heldDrops = this.heldDrops.filter((d) => d.seat !== m.seat);
       s.resumeSeat(m.seat, m.at, m.since);
       this.joinedPlayers[m.seat] = m.peer;
       this.heard[m.seat] = this.now + 3000; // the newcomer needs a moment to load
-      this.message = `Player ${m.seat + 1} rejoined.`;
+      this.message = `${this.who(m.seat)} rejoined.`;
     } else if (m.t === 'tune') {
       this.addTune({ n: m.n, at: m.at, map: m.map });
     } else if (m.t === 'rejoin') {
@@ -460,9 +583,11 @@ export class NetPlay {
       for (const x of r.by.values()) if (x.have > best.have) best = x;
       const msg = { t: 'drop', m: this.match, seat: p, end: best.have, tail: best.tail } satisfies Control;
       for (const ms of [0, 300, 800]) setTimeout(() => this.bus.emit('nc', msg), ms);
+      if (this.heldNow) this.heldDrops.push(msg);
       s.dropSeat(p, best.have, fromB64(best.tail));
       this.reports.delete(p);
-      this.message = `Player ${p + 1} disconnected. They can rejoin from the Co-op panel.`;
+      this.release();
+      this.message = `${this.who(p)} disconnected. Their seat is kept for them.`;
     }
   }
 
@@ -472,13 +597,14 @@ export class NetPlay {
     this.restoreOwnTuning();
     this.state = 'off'; this.session = null; this.transport = null; this.reports.clear();
     this.message = 'Your connection dropped and the match went on without you. Rejoin it below.';
-    this.match = '';
+    this.match = ''; this.heldNow = false;
+    if (this.lobbyRoom) { this.message = 'Your connection dropped. Getting your seat back…'; this.awaitStart(); }
     this.render();
   }
 
   /** Ask the match's coordinator for an empty seat (repeated until it answers). */
   private askRejoin(match: string): void {
-    this.rejoin = { match, transport: this.newTransport(match), asked: 0 };
+    this.rejoin = { match, transport: this.newTransport(match), asked: 0, since: performance.now() };
     this.state = 'joining';
     this.message = 'Rejoining…';
     this.sendRejoin();
@@ -494,6 +620,7 @@ export class NetPlay {
   /** Coordinator: give a newcomer the first empty seat, from a little ahead of now. */
   private async admit(peer: string): Promise<void> {
     const s = this.session!;
+    if (this.heldNow) return; // not begun yet: the request repeats
     const gone = s.goneSeats();
     let seat = this.joinedPlayers.indexOf(peer);
     if (seat < 0 || !gone[seat]) seat = gone.findIndex((g) => g?.until === Infinity);
@@ -502,6 +629,7 @@ export class NetPlay {
     s.resumeSeat(seat, at, s.tick);
     const h: Handover = s.handover();
     s.resumeSeat(seat, at, h.tick);
+    this.heldDrops = this.heldDrops.filter((d) => d.seat !== seat);
     this.joinedPlayers[seat] = peer;
     this.heard[seat] = this.now + 3000;
     const resume = { t: 'resume', m: this.match, seat, at, since: h.tick, peer } satisfies Control;
@@ -513,21 +641,23 @@ export class NetPlay {
       tick: h.tick, snap, inputs: toB64(h.inputs), gone: h.gone, tunes: this.tunes,
     };
     this.bus.emit('nc', welcome);
-    this.message = `Player ${seat + 1} is rejoining.`;
+    this.message = `${this.who(seat)} is rejoining.`;
   }
 
   /** Newcomer: the coordinator's handover arrived; start inside the match. */
   private async welcomed(m: Welcome): Promise<void> {
     const r = this.rejoin!;
+    r.answered = true;
     // A welcome that doesn't unpack, or doesn't fit the room's world, is ignored: the rejoin request keeps repeating.
     const snap = await unpackSnap(m.snap).catch(() => null);
     // Cancelled (Leave), or another welcome already taken, while the snapshot unpacked: stay out of the match.
-    if (!snap || this.rejoin !== r || this.state !== 'joining') return;
+    if (!snap) { r.answered = false; return; }
+    if (this.rejoin !== r || this.state !== 'joining') return;
     const inputs = fromB64(m.inputs);
     await loadRoom(roomOf(m.room));
     if (this.rejoin !== r || this.state !== 'joining') return;
     const fresh = createWorld(0, m.players.length, { room: roomOf(m.room) }); // the snapshot's layout
-    if (!snapFits(snap, snapshot(fresh)) || !inputsFit(inputs, m.players.length)) return;
+    if (!snapFits(snap, snapshot(fresh)) || !inputsFit(inputs, m.players.length)) { r.answered = false; return; }
     this.rejoin = null;
     this.match = m.m; this.seat = m.seat; this.players = m.players.length; this.joinedPlayers = m.players.slice();
     this.room = m.room;
@@ -550,19 +680,25 @@ export class NetPlay {
     const s = this.session;
     if (!s) return;
     for (let p = 0; p < this.players; p++) this.heard[p] ??= now;
+    if (this.heldNow) this.heldMs += Math.min(100, now - (this.lastPump || now));
     if (this.lastPump && now - this.lastPump > STALL_MS) for (let p = 0; p < this.players; p++) this.heard[p] = Math.max(this.heard[p], now);
     this.lastPump = now;
     s.poll();
-    if (now - this.lastFlush >= FLUSH_MS) { s.flush(); this.lastFlush = now; }
+    if (this.readySeats.has(this.seat) && now < this.readyUntil && now - this.lastReady > 300) { this.lastReady = now; this.bus.emit('nc', { t: 'ready', m: this.match, f: this.seat } satisfies Control); }
+    if (!this.heldNow && now - this.lastFlush >= FLUSH_MS) { s.flush(); this.lastFlush = now; }
     // The host repeats the start for ~10 s, in case a joiner missed it (it starts a joiner still waiting, nobody else).
-    if (this.startMsg && now - this.startSent >= 1000 && s.tick < 600) { this.bus.emit('lobby', this.startMsg); this.startSent = now; }
+    // A held match says it until it begins (its coordinator does: the page that made it may be gone), and not after: a page it began without must come in by an empty seat, mid-match.
+    if (this.startMsg && now - this.startSent >= 1000 && (this.holdStarts ? this.heldNow && this.coordinator() === this.seat : s.tick < 600)) { this.bus.emit('lobby', this.startMsg); this.startSent = now; }
     if (now - this.lastPing >= PING_MS) { this.link.pass(() => this.bus.emit('np', { m: this.match, t: 'ping', f: this.seat, at: now })); this.lastPing = now; }
     // Quiet seats: stop listening, report, and (coordinator) decide.
-    for (let p = 0; p < this.players; p++) if (p !== this.seat && !s.isOut(p) && now - this.heard[p] > SILENT_MS) this.lose(p);
+    for (let p = 0; p < this.players; p++) {
+      const quiet = this.heldNow ? !this.readySeats.has(p) && this.heldMs > HELD_MS : now - this.heard[p] > SILENT_MS;
+      if (p !== this.seat && !s.isOut(p) && quiet) this.lose(p);
+    }
     if (this.reports.size && now - this.lastReport > 500) { this.lastReport = now; for (const p of this.reports.keys()) this.report(p); }
     this.decide(now);
-    // An empty seat: say so in the lobby, so a dropped player (or anyone) can take it.
-    if (this.coordinator() === this.seat && s.goneSeats().some((g) => g?.until === Infinity) && now - this.lastAnnounce > 1500) {
+    // An empty seat: say so in the lobby, so a dropped player (or anyone) can take it. Not while the match is held: a page still loading must take the start, not the empty seat.
+    if (!this.heldNow && this.coordinator() === this.seat && s.goneSeats().some((g) => g?.until === Infinity) && now - this.lastAnnounce > 1500) {
       this.lastAnnounce = now;
       this.bus.emit('lobby', { t: 'host', match: this.match, name: `Wizard ${this.bus.self.slice(0, 4)}`, version: NET_VERSION, build: SIM_BUILD, maps: CONTENT_HASH, tuning: tuningHash(), room: this.room, players: this.joinedPlayers, rejoin: true } satisfies HostMsg);
     }
@@ -705,8 +841,7 @@ export class NetPlay {
     el.id = 'netplay';
     el.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:20;font:12px/1.4 ui-monospace,Consolas,monospace;color:#ecebf2;background:rgba(13,11,20,.88);border:1px solid #3c3552;border-radius:6px;padding:6px 8px;max-width:300px;';
     el.addEventListener('pointerdown', (e) => e.stopPropagation());
-    // Typing a room code must not queue elements or cast; Enter joins.
-    el.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') (el.querySelector('[data-act="rtc-join"]') as HTMLElement | null)?.click(); });
+    el.addEventListener('keydown', (e) => e.stopPropagation());
     el.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
       const a = t.dataset.act;
@@ -714,14 +849,6 @@ export class NetPlay {
       else if (a === 'start') this.start();
       else if (a === 'leave') this.leave();
       else if (a === 'join' && t.dataset.match) this.join(t.dataset.match);
-      else if (a === 'rtc-create') void this.createRoom();
-      else if (a === 'rtc-join') {
-        const code = (el.querySelector('#rtc-code') as HTMLInputElement | null)?.value ?? '';
-        if (code.trim()) {
-          (document.activeElement as HTMLElement | null)?.blur(); // give the keyboard back to the game
-          void this.joinCode(code);
-        }
-      }
       else if (a === 'toggle') { el.dataset.open = el.dataset.open === '1' ? '' : '1'; this.render(); }
     });
     document.body.appendChild(el);
@@ -729,7 +856,6 @@ export class NetPlay {
   }
 
   private render(): void {
-    if ((document.activeElement as HTMLElement | null)?.id === 'rtc-code') return; // don't wipe what's being typed
     const now = Date.now();
     for (const [k, v] of this.open) if (now - v.seen > 5000 || k === this.match && this.state === 'hosting') this.open.delete(k);
     const btn = (act: string, label: string, extra = '') => `<button data-act="${act}" ${extra} style="font:inherit;color:inherit;background:#1f1b2e;border:1px solid #3c3552;border-radius:4px;padding:2px 7px;margin:2px 4px 2px 0;cursor:pointer">${label}</button>`;
@@ -737,17 +863,10 @@ export class NetPlay {
     let body = '';
     if (this.el.dataset.open !== '1') { this.el.innerHTML = btn('toggle', this.state === 'playing' ? `Online: seat ${this.seat + 1}/${this.players}` : 'Co-op online'); return; }
     const list = () => [...this.open.values()].map((h) => `<div>${esc(h.name)} · ${Array.isArray(h.players) ? h.players.length : '?'}/4 · ${esc(h.room)} ${btn('join', h.rejoin ? 'Rejoin' : 'Join', `data-match="${esc(h.match)}"`)}</div>`).join('');
-    if (this.state === 'off' && this.bus.kind === 'webrtc') {
-      const rtc = this.bus as RtcBus;
-      const idle = rtc.status === 'idle' || !/^(hosting|joined|connecting)/.test(rtc.status);
-      body = idle
-        ? `<div style="color:#a8a3bb">Play over a direct connection (WebRTC).</div>${btn('rtc-create', 'Create room')}<div><input id="rtc-code" maxlength="4" placeholder="CODE" style="font:inherit;width:5em;text-transform:uppercase;background:#0d0b14;color:inherit;border:1px solid #3c3552;border-radius:4px;padding:2px 5px" /> ${btn('rtc-join', 'Join')}</div>${idle && rtc.status !== 'idle' ? `<div style="color:#e69191">${esc(rtc.status)}</div>` : ''}`
-        : `<div>${esc(rtc.status)}${rtc.code ? ` · room <b style="color:#f2c44a;letter-spacing:.1em">${esc(rtc.code)}</b>` : ''}</div>${list() || `<div style="color:#a8a3bb">Connected to ${rtc.peerCount()} · waiting for the host</div>`}`;
-    } else if (this.state === 'off') {
+    if (this.state === 'off') {
       body = `<div style="color:#a8a3bb">Play with ${via}.</div>${btn('host', 'Host a match')}${list() || '<div style="color:#6f6a85">No open matches yet.</div>'}<div style="color:#6f6a85">Build ${SIM_BUILD}</div>`;
     } else if (this.state === 'hosting') {
-      const code = this.bus.kind === 'webrtc' ? (this.bus as RtcBus).code : '';
-      body = `${code ? `<div>Room <b style="color:#f2c44a;font-size:15px;letter-spacing:.15em">${esc(code)}</b> · tell your friend the code</div>` : ''}<div>Hosting · ${this.joinedPlayers.length}/4 joined</div>${btn('start', 'Start')}${btn('leave', 'Cancel')}`;
+      body = `<div>Hosting · ${this.joinedPlayers.length}/4 joined</div>${btn('start', 'Start')}${btn('leave', 'Cancel')}`;
     } else if (this.state === 'joining') {
       body = this.rejoin ? `<div>Rejoining · waiting for the match</div>${btn('leave', 'Cancel')}` : `<div>Joined · waiting for the host to start (${this.joinedPlayers.length} in)</div>${btn('leave', 'Leave')}`;
     } else {

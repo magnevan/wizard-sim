@@ -22,6 +22,7 @@ export type LobbyMsg = HostMsg | JoinMsg | StartMsg;
 export interface Welcome { t: 'welcome'; m: string; to: string; seat: number; at: number; players: string[]; room: string; delay: number; tick: number; snap: string; inputs: string; gone: (Gone | null)[]; tunes: TuneAt[] }
 export type Control =
   | { t: 'bye'; m: string; f: number }
+  | { t: 'ready'; m: string; f: number }
   | { t: 'lost'; m: string; f: number; seat: number; have: number; tail: string }
   | { t: 'drop'; m: string; seat: number; end: number; tail: string }
   | { t: 'rejoin'; m: string; peer: string; version: number; build?: string; maps: number; tuning: number }
@@ -97,7 +98,7 @@ export function parseControl(raw: unknown): Control | null {
   const m = raw;
   let ok: boolean;
   switch (m.t) {
-    case 'bye': ok = seat(m.f); break;
+    case 'bye': case 'ready': ok = seat(m.f); break;
     case 'lost': ok = seat(m.f) && seat(m.seat) && tick(m.have) && b64(m.tail, MAX_TAIL_B64); break;
     case 'drop': ok = seat(m.seat) && tick(m.end) && b64(m.tail, MAX_TAIL_B64); break;
     case 'rejoin': ok = str(m.peer) && versions(m); break;

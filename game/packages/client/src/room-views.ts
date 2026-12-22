@@ -4,8 +4,7 @@
  * so a new chapter's banner is a new RoomView here, not another branch in hud-core.ts.
  */
 import { atInfirmary, type ModeId, type World } from '@wizard-sim/sim';
-import type { Token } from './key-caps';
-import { yardPrompt } from './yard-text';
+import { yardPrompt, type YardPrompt } from './yard-text';
 import { guardPrompt, infirmaryPrompt } from './infirmary-text';
 import { ambushPrompt } from './ambush-text';
 import { drumPrompt } from './drum-text';
@@ -20,7 +19,7 @@ export interface BannerKit {
   /** The seat the HUD is drawn for. */
   seat(): number;
   /** Any lesson's prompt (a few words over its keys), or nothing (the yard's: yard-text.ts). */
-  prompt(p: { keys: Token[]; head?: string } | undefined, t: number): void;
+  prompt(p: YardPrompt | undefined, t: number): void;
 }
 
 export interface RoomView {

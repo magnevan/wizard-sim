@@ -15,7 +15,7 @@ topic: 3D view
 
 The lawn's shadow keeps its 16 lookups and its blade-scale wobble, at one fixed angle.
 
-**Rejected.** Noise per pixel or per shadow texel: grain that crawls or twinkles as the view moves, with no temporal pass to hide it. A fixed 16-lookup disc: [ghost copies of thin casters](2026-12-18-steady-soft-shadow.md); at 32, weighted to the middle, each copy is too faint to see in the stills.
+**Rejected.** Noise per pixel or per shadow texel: grain that crawls or twinkles as the view moves, with no temporal pass to hide it. A fixed 16-lookup disc: [ghost copies of thin casters](2026-12-18-steady-soft-shadow.md); at 24 or more, weighted to the middle, each copy is too faint to see in the stills.
 
 `textureLod`: ANGLE turns it into `SampleCmp`, which needs gradients. A vertex shader (the cards') then fails with X4532, and pixel shaders unroll and run everything. On the laptop that build lost the graphics context on load; SwiftShader in the cloud showed nothing wrong.
 

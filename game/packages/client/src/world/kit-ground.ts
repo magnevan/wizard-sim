@@ -1718,7 +1718,7 @@ float contactShade(vec3 wp, vec3 n) {
 }
 `;
 /** The wide disc: a spiral of 24, closer together toward the middle, so the edge fades out at its rim. In widths of
- * clSoft.x. The first 8 are the ones that together miss least of a straight edge or a thin bar crossing the disc (at most
+ * clSoft.x. The first 8 are the ones found by a random search to miss little of a straight edge or a thin bar crossing the disc (at most
  * 5 of the 24). why: code/2026-12-22-smooth-soft-shadow */
 const CL_DISC = [0, 4, 5, 6, 7, 8, 9, 10, 1, 2, 3, ...Array.from({ length: 13 }, (_, i) => i + 11)].map((i) => {
   const a = i * 2.399963, r = 1.2 * Math.sqrt(1 - Math.sqrt(1 - (i + 0.5) / 24));
@@ -1756,7 +1756,7 @@ float clShadow(sampler2DShadow sm, vec2 size, float inten, float bias, float rad
   float q = clTap(sm, sc.xyz), s = 0.0;
   for (int i = 0; i < 8; i++) s += clTap(sm, vec3(sc.xy + clDisc[i] * clSoft.x, sc.z));
   if (s == 8.0 * q && (q == 0.0 || q == 1.0)) { clSh = 1.0 - q; return mix(1.0, q, inten); }
-  float near = 9.0 - s - q, high = 1.0 - clTap(sm, vec3(sc.xy, sc.z + lift * 4.0)), tight = 0.0;   // (near is 1 or more: some lookup met a caster)
+  float near = 9.0 - s - q, high = 1.0 - clTap(sm, vec3(sc.xy, sc.z + lift * 4.0)), tight = 0.0;   // (near is above 0: all lit returned early)
   for (int i = 0; i < 8; i++) high += 1.0 - clTap(sm, vec3(sc.xy + clDisc[i] * clSoft.x, sc.z + lift * 4.0));
   for (int i = 8; i < 24; i++) s += clTap(sm, vec3(sc.xy + clDisc[i] * clSoft.x, sc.z));
   for (int i = 0; i < 5; i++) tight += clTap(sm, vec3(sc.xy + vogelDiskSample(i, 5, 0.0) * max(rad, 1.0) / size, sc.z));

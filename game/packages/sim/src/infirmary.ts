@@ -4,7 +4,7 @@
  *
  *   ARRIVE   you come in with no runes; the well and the glyph lines it feeds are choked and dark
  *   CUT      vine knots in front of the well and one on each line that feeds a north tent: blows cut them (the blade).
- *            A knot's thorns scratch whoever hits it, lightly at the well, harder on the lines.
+ *            A knot's thorns scratch whoever hits it: lightly, and once Life has come, harder on the lines.
  *   LIFE     the well's last knot frees it: it relights faintly and Life spills into everyone (the party learns Life,
  *            CAMPAIGN.life runes, and carries it on to the battery). Your first cast: heal yourself.
  *   RELIGHT  the two lines that feed the north tents are held by a thick knot each: cut it and those tents' healing
@@ -48,7 +48,7 @@ export const INF = {
   knotR: 0.45,
   /** A tent line's one knot is thicker: the vines of the whole line draw back as it is cut. */
   lineR: 0.7,
-  /** What a knot's thorns do to whoever hits it: a scratch at the well (no Life yet to heal it), more on the lines: both lines' knots cost about half a wizard's health. */
+  /** What a knot's thorns do to whoever hits it: a scratch at the well, and on a line too until Life has come to heal it; then more on the lines, whose two knots cost about half a wizard's health. */
   scratch: 2, thorn: 8,
   /** u from the well: in a world of several places, the knots are laid once a wizard is this near. */
   arriveReach: 40,
@@ -258,7 +258,8 @@ export function lateInfirmary(w: World): void {
     const g = inf.tag[e.who] - 1;
     if (g < 0 || b.kind[e.src] !== KIND.wizard || b.hp[e.src] <= 0) continue;
     struck ||= g === wellG;
-    const dmg = g === wellG ? INF.scratch : INF.thorn;
+    // (nobody can heal a scratch before Life has come, so until then every knot costs what the well's do)
+    const dmg = g === wellG || !inf.state[IS.life] ? INF.scratch : INF.thorn;
     b.hp[e.src] = Math.max(0, b.hp[e.src] - dmg);
     hitEvent(w, e.src, dmg, EL.life, -1);
   }

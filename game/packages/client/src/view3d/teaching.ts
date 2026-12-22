@@ -47,6 +47,17 @@ const PEOPLE: readonly { slug: string; move: string; after: string; dx: number; 
   { slug: 'graduate-1', move: 'watch', after: 'after', dx: -18.2, dy: 3.2, back: 1.8, cheer: [4.6, 3.6] },
   { slug: 'graduate-2', move: 'watch', after: 'after', dx: -3.4, dy: 3.2, back: 1.8, cheer: [0.3, 2.6] },
 ];
+/** Where the two graduates stand (sim u) until they are sent, and for the first of their run, while they are still about there. */
+export function graduateSpots(w: World): [number, number][] {
+  const c = w.teach, at = c && benchAt(w);
+  if (!c || !at || (c.state[TS.phase] === LESSON_PHASE.dead && c.state[TS.t] >= T(LESSON.run + 2))) return [];
+  // (at the burst each steps back, away from the bench: `back` u)
+  const burst = c.state[TS.phase] !== LESSON_PHASE.on;
+  return PEOPLE.filter((p) => p.back).map((p) => {
+    const k = burst ? p.back / (Math.hypot(p.dx, p.dy + BENCH_NORTH) || 1) : 0;
+    return [at.x + p.dx * (1 + k), at.y + p.dy + (p.dy + BENCH_NORTH) * k];
+  });
+}
 /** The first graduate: the blade on her hilt, up this long before it lights her lantern. */
 const FIRST = 1, BLADE_UP = 0.5;
 /** Where the graduates run once they are sent, u from the bench marker: out of the court, round to the gate hall and in at its door; how fast (u/s), and s until both are in. */

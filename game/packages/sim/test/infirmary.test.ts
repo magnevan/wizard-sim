@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { BTN, CAMPAIGN, EL, KIND, MAX_BODIES, MAX_SEATS, N_EL, NO_INPUT, T, createWorld, markerOf, newParty, partyOf, quantize, runeMax, step, type PlayerInput, type World } from '../src';
 import { remaining } from '../src/encounter';
-import { INF, infirmaryWell, knotHint, lineLit, vineGroups, vineLevels, vineSceneId, wellFree, wellKnots } from '../src/infirmary';
+import { INF, IS, infirmaryWell, knotHint, lineLit, vineGroups, vineLevels, vineSceneId, wellFree, wellKnots } from '../src/infirmary';
 
 const NONE: PlayerInput[] = [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT];
 const run = (w: World, ticks: number) => { for (let i = 0; i < ticks; i++) step(w, NONE); };
@@ -147,9 +147,15 @@ describe.each(ROOMS_WITH_IT)('cutting the vines, in %s', (_, make) => {
     expect(vineLevels(w)[vineSceneId(w.def, 'well')]).toBeCloseTo(0.75);
   });
 
-  it('the line knots bite harder than the well\'s', () => {
+  it('a line knot costs what the well\'s do until there is Life to heal it, then more', () => {
+    const early = make(1);
+    run(early, 2);
+    const whole = early.bodies.hp[0];
+    strike(early, knots(early, 'tents-ne')[0]);
+    expect(early.bodies.hp[0]).toBe(whole - INF.scratch);
     const w = make(1);
     run(w, 2);
+    w.inf!.state[IS.life] = 1;
     const hp0 = w.bodies.hp[0];
     strike(w, knots(w, 'tents-ne')[0]);
     expect(w.bodies.hp[0]).toBe(hp0 - INF.thorn);

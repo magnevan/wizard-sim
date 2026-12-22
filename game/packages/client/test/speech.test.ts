@@ -33,6 +33,13 @@ describe('the box with the words', () => {
     expect(placeSpeech(ask(600, 130, { last })).side).toBe('over');
   });
 
+  it('slides along the edge until its arrow points at nobody else', () => {
+    const q = ask(600, 700), straight = box(q), tip = (p: typeof straight) => ({ x: p.tail.x + Math.cos(p.tail.angle) * q.arrow, y: p.tail.y + Math.sin(p.tail.angle) * q.arrow });
+    const there = tip(straight), past = [{ x0: there.x - 40, y0: there.y - 30, x1: there.x + 40, y1: there.y + 40 }];
+    const t = tip(box({ ...q, past }));
+    expect(t.x > past[0].x0 && t.x < past[0].x1 && t.y > past[0].y0 && t.y < past[0].y1).toBe(false);
+  });
+
   it('waits at the edge on the side of a speaker off the view, its arrow to them', () => {
     const at = (x: number, y: number) => { const p = box(ask(x, y)); return { ...p, ax: Math.cos(p.tail.angle), ay: Math.sin(p.tail.angle) }; };
     const west = at(-400, 300), east = at(2000, 300), north = at(640, -500), south = at(640, 900), far = at(-900, -500);

@@ -142,6 +142,14 @@ describe('the hurt at the freed well', () => {
     until(w, () => bunch.slice(1).every((k) => phase(w, k) === PT.safe));
   });
 
+  it('a cutter who stays by a tent does not leave the bunch waiting for a sinking one nobody is near', () => {
+    for (const t of [0, 1]) {
+      const w = lit(), at = infirmaryWell(w.def)!, [x, y] = stationAt(t), b = w.bodies;
+      b.x[0] = at.x + x; b.y[0] = at.y + y + 3;
+      until(w, () => [of('wick'), of('joss'), of('hanne')].every((k) => phase(w, k) === PT.safe), T(90));
+    }
+  });
+
   it('one healed to full on the nurse\'s arm is saved', () => {
     const w = freed();
     until(w, () => phase(w, SHIELD) === PT.led);
@@ -281,14 +289,15 @@ describe('the hurt at the freed well', () => {
   });
 
   it('a rollback gets the same world: all of it is in the snapshot', () => {
-    const w = freed(2);
-    until(w, () => phase(w, SHIELD) === PT.down);
-    const snap = snapshot(w);
-    run(w, T(12));
-    const end = hashWorld(w);
-    const other = freed(2);
-    restore(other, snap);
-    run(other, T(12));
-    expect(hashWorld(other)).toBe(end);
+    for (const [make, from] of [[() => freed(2), (w: World) => phase(w, SHIELD) === PT.down], [lit, (w: World) => phase(w, of('wick')) === PT.toTent]] as const) {
+      const w = make();
+      until(w, () => from(w), T(90));
+      const snap = snapshot(w);
+      run(w, T(12));
+      const end = hashWorld(w), other = make();
+      restore(other, snap);
+      run(other, T(12));
+      expect(hashWorld(other)).toBe(end);
+    }
   });
 });

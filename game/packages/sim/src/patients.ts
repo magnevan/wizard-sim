@@ -34,6 +34,8 @@ export const PATIENT = {
   sinkingHp: 0.1, hurtHp: 0.35, safe: 0.8,
   /** s a sinking one has, and how near (u) a wizard must be for it to count. */
   sink: 8, seen: 20,
+  /** s one of the bunch takes to get up before walking to a tent. */
+  rise: 1,
   /** s after a tick of healing that still counts as being healed. */
   held: 0.4,
   /** u/s they walk in, and to where they stand or are led. */
@@ -58,7 +60,7 @@ export const PATIENT = {
 
 /** w.inf.phase: where a patient has got to. */
 export const PT = { away: 0, coming: 1, down: 2, safe: 3, out: 4, led: 5, cot: 6, toTent: 7, back: 8 } as const;
-/** w.inf.care slots: how many wizards the hurt came for (0: not yet), ticks the ring's prompt has shown, ticks since anyone was coming in or sinking. */
+/** w.inf.care slots: how many wizards the hurt came for (0: not yet), ticks the ring's prompt has shown, ticks since anyone was coming in, or sinking with a wizard near. */
 export const CARE = { came: 0, ring: 1, calm: 2 } as const;
 
 /** The road in, u from the well, from where the bunch turns off to past the guard at its far end. */
@@ -279,7 +281,8 @@ export function tickPatients(w: World): void {
     if (kn > PATIENT.nudge) { b.kx[i] *= PATIENT.nudge / kn; b.ky[i] *= PATIENT.nudge / kn; }
     const healed = b.hp[i] > inf.health[k] + 1e-9;
     if (healed) { inf.heldT[k] = T(PATIENT.held); if (!p.sinking) ringed++; } else if (inf.heldT[k] > 0) inf.heldT[k]--;
-    busy ||= isSinking(w, k) || inf.phase[k] === PT.coming;
+    // one sinking with nobody near waits as they are, and holds nobody else up
+    busy ||= inf.phase[k] === PT.coming || (isSinking(w, k) && (inf.heldT[k] > 0 || wizardWithin(w, b.x[i], b.y[i], PATIENT.seen)));
     if (inf.phase[k] === PT.down && inf.tent[k] && stationOn(w, inf.tent[k] - 1)) b.hp[i] = Math.min(b.maxHp[i], b.hp[i] + b.maxHp[i] / T(TENTS.cure));
     inf.health[k] = b.hp[i];
     if (k === OLD) {
@@ -308,7 +311,9 @@ export function tickPatients(w: World): void {
         if (inf.phaseT[k] >= T(PATIENT.led)) setPhase(w, k, PT.led);
         break;
       case PT.toTent:
-        if (walked(w, k, wayToTent(w, k))) { setPhase(w, k, PT.down); b.face[i] = tentFace(k); }
+        if (w.party && b.hp[i] >= PATIENT.safe * b.maxHp[i]) w.party.saved[k] = 1; // healed on the way: they sit down there first
+        b.speedMult[i] = inf.phaseT[k] > T(PATIENT.rise) ? 1 : 0;
+        if (inf.phaseT[k] > T(PATIENT.rise) && walked(w, k, wayToTent(w, k))) { setPhase(w, k, PT.down); b.face[i] = tentFace(k); }
         break;
       case PT.back:
         if (walked(w, k, BACK[k])) setPhase(w, k, PT.safe);

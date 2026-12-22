@@ -32,7 +32,7 @@ What that is worth, in scripted runs with eight hurt (s from the well being free
 | Two wizards | Slow | Steady |
 |---|---|---|
 | One heals, one stands idle | 40.9 | 33.9 |
-| One heals, one cuts | 30.6 | 28.6 |
+| One heals, one cuts | 31.6 | 29.6 |
 | Both heal | 26.8 | 22.9 |
 
 With the bunch leaving for a lit tent at once, a healer and a cutter took 19.6 and 18.6, but the ring never had anyone to heal. The lead chose the ring's moment until the user has played it. Shorter waits gain little: most of the time is the walk.

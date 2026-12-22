@@ -329,6 +329,18 @@ def _plate(name, pts, y0, y1, material):
     return o
 
 
+def _between(pts, z0, z1):
+    """The part of a convex outline of (x, z) points with z between z0 and z1."""
+    for lim, s in ((z0, 1), (z1, -1)):
+        out = []
+        for (ax, az), (bx, bz) in zip(pts, pts[1:] + pts[:1]):
+            a, b = (az - lim) * s, (bz - lim) * s
+            if a >= 0: out.append((ax, az))
+            if (a > 0 > b) or (a < 0 < b): out.append((ax + (bx - ax) * a / (a - b), lim))
+        pts = out
+    return pts
+
+
 def soldier_shield():
     # A soldier of the academy's: a heater in its navy with a cream edge and a brass star, strapped along the forearm as
     # shield() is, its point toward the fingers, so it hangs point down at a walker's side.
@@ -337,9 +349,9 @@ def soldier_shield():
     c = 0.20; at = lambda pts, k: [(c + x * k, z * k) for x, z in pts]
     star = [((0.26 if k % 2 == 0 else 0.085) * math.cos(k * math.pi / 4) - 0.03, (0.26 if k % 2 == 0 else 0.085) * math.sin(k * math.pi / 4)) for k in range(8)]
     # the back, which is what shows when its bearer walks ahead of you: planks, and two straps the forearm goes through
-    plank = lambda k, z0, z1: _plate(f'soldier shield plank{k}', [(c + x * 0.86, max(z0, min(z1, z * 0.86))) for x, z in rim], 0.115, 0.135, mat('prop shield wood', (0.34, 0.18, 0.08)) if k % 2 else WOOD())
+    plank = lambda k, z0, z1: _plate(f'soldier shield plank{k}', _between(at(rim, 0.86), z0, z1), 0.115, 0.135, mat('prop shield wood', (0.34, 0.18, 0.08)) if k % 2 else WOOD())
     planks = [plank(k, -0.33 + k * 0.165, -0.33 + (k + 1) * 0.165) for k in range(4)]
-    straps = [box(f'soldier shield strap{k}', Vector((c + x, 0.10, 0)), (0.075, 0.04, 0.46), LEATHER()) for k, x in enumerate((-0.27, 0.06))]
+    straps = [box(f'soldier shield strap{k}', Vector((c + x, 0.10, 0)), (0.10, 0.05, 0.56), mat('prop strap', (0.09, 0.035, 0.015))) for k, x in enumerate((-0.27, 0.06))]
     return one_mesh([_plate('soldier shield rim', at(rim, 1), 0.13, 0.19, mat('prop cream', (0.80, 0.72, 0.52))),
             _plate('soldier shield face', at(rim, 0.84), 0.17, 0.21, mat('prop navy', (0.035, 0.07, 0.26))),
             _plate('soldier shield star', at(star, 1), 0.20, 0.235, BRASS()), *planks, *straps])
@@ -348,9 +360,9 @@ def soldier_shield():
 def soldier_bow():
     # A soldier's longbow, stouter than the goblins' so it reads lying on the ground: dark limbs, a navy grip and pale tips,
     # strung tip to tip. Slung flat across the back (on Spine02: X up the spine, Z the character's forward), its top
-    # over the right shoulder, so the hands are free and it clears the ground when they sit.
-    lean = math.radians(32); up = Vector((math.cos(lean), math.sin(lean), 0)); out = Vector((-up.y, up.x, 0))
-    g = Vector((0.02, 0, -0.26)); dark = mat('prop yew', (0.20, 0.085, 0.03)); navy = mat('prop navy', (0.035, 0.07, 0.26))
+    # over the right shoulder, on a strap round the chest, so the hands are free and it clears the ground when they sit.
+    lean = math.radians(40); up = Vector((math.cos(lean), math.sin(lean), 0)); out = Vector((-up.y, up.x, 0))
+    g = Vector((0.08, 0, -0.27)); dark = mat('prop yew', (0.20, 0.085, 0.03)); navy = mat('prop navy', (0.035, 0.07, 0.26))
     parts = [rod('soldier bow grip', g - up * 0.12, g + up * 0.12, 0.062, navy)]
     ends = []
     for s in (1, -1):
@@ -358,7 +370,9 @@ def soldier_bow():
         parts += [rod(f'soldier bow limb a{s}', a, b, 0.052, dark), rod(f'soldier bow limb b{s}', b, c, 0.044, dark),
                   rod(f'soldier bow tip{s}', c, c + (c - b).normalized() * 0.09, 0.05, mat('prop cream', (0.80, 0.72, 0.52)))]
         ends.append(c)
-    return one_mesh(parts + [rod('soldier bow cord', ends[0], ends[1], 0.014, STRING(), verts=5)])
+    loop = [g + up * (0.36 * math.cos(a) - 0.05) + Vector((0, 0, 0.32 + 0.32 * math.sin(a))) for a in (k * math.pi / 8 for k in range(16))]
+    strap = [rod(f'soldier bow strap{k}', loop[k], loop[(k + 1) % 16], 0.026, LEATHER(), verts=6) for k in range(16)]
+    return one_mesh(parts + strap + [rod('soldier bow cord', ends[0], ends[1], 0.014, STRING(), verts=5)])
 
 
 PROPS = {'knife': knife, 'shortsword': shortsword, 'practice-sword': practice_sword, 'hilt': hilt, 'hilt-left': lambda: hilt(-1), 'list-board': list_board, 'bow': bow, 'spear': spear, 'shield': shield, 'soldier-shield': soldier_shield, 'soldier-bow': soldier_bow, 'hook': hook, 'maul': maul, 'sergeant-maul': sergeant_maul, 'staff': staff}

@@ -73,7 +73,8 @@ export function patientBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   }
   const low = mix(UP.sit, UP.propped, slump(w, k));
   switch (ph) {
-    case PT.coming: case PT.led: case PT.toTent: return limp();
+    case PT.coming: case PT.led: return limp();
+    case PT.toTent: return t < PATIENT.rise ? play('standup', mix(UP.sit, UP.feet, smooth(t / PATIENT.rise))) : limp();
     case PT.back: return { lift: 0, lean: 0, away: [1, 0], flash: 0, props };
     case PT.down: {
       const down = smooth(t / SIT_S), breath = 0.1 * Math.sin(now * 1.9);
@@ -95,7 +96,7 @@ export function patientBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
 /** Is what patient k carries on the ground: from when they have sat down till they are getting up mended? `t` is s into their phase. */
 function laidDown(w: World, k: number, t: number): boolean {
   const ph = w.inf!.phase[k];
-  return ph === PT.down ? t > SIT_S * 0.6 : ph === PT.safe ? t < RISE_S * 0.6 : ph === PT.out || ph === PT.led || ph === PT.cot;
+  return ph === PT.down ? t > SIT_S * 0.6 : ph === PT.safe ? w.inf!.by[k] >= 0 && t < RISE_S * 0.6 : ph === PT.out || ph === PT.led || ph === PT.cot;
 }
 /** Beats so far of the ring round one whose time is gone by share u: ever faster. */
 export const beats = (u: number): number => PATIENT.sink * (BEATS[0] * u + (BEATS[1] - BEATS[0]) * u * u / 2);
@@ -300,6 +301,7 @@ function laidProp(slug: string, name: string): THREE.Object3D | null {
   // laid on its flat side: a prop thinnest along Z (tools/sprites-3d/props.py Y) has its face to -Z
   const thick = new THREE.Box3().setFromObject(flat).getSize(new THREE.Vector3());
   if (thick.z < thick.y) flat.rotation.x = Math.PI / 2;
+  else flat.scale.y = 0.3; // the bow's strap, which goes round a chest, lies slack
   const box = new THREE.Box3().setFromObject(flat), mid = box.getCenter(new THREE.Vector3());
   flat.position.set(-mid.x, 0.03 - box.min.y, -mid.z);
   out.add(flat);

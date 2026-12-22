@@ -62,7 +62,7 @@
  */
 import * as THREE from 'three';
 import {
-  AIM_UNIT, ARCH, BTN, EL, GUARD, KIND, KEYED_EL, MAX_SEATS, MAX_BIND, N_EL, NO_INPUT, STRUCT, WALL, WARD, concMax, PHASE, QUEUE_MAX, atan2Turns, createWorld, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, floorDisc, restore, quantize, snapshot, specOf, step,
+  AIM_UNIT, ARCH, BTN, EL, GUARD, KIND, KEYED_EL, MAX_SEATS, MISSILE, MAX_BIND, N_EL, NO_INPUT, STRUCT, WALL, WARD, concMax, PHASE, QUEUE_MAX, atan2Turns, createWorld, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, floorDisc, restore, quantize, snapshot, specOf, step,
   type World,
 } from '@wizard-sim/sim';
 import { rules, type Element } from '@wizard-sim/rules';
@@ -365,7 +365,7 @@ function stepLab(w: World, k: number, d: Demo, walkFrom = Infinity): void {
     for (let j = 0; j < m.alive.length; j++) if (m.alive[j] && w.bodies.arch[m.owner[j]] === ARCH.caster && m.look[j] === EL.arcane) {
       m.els[j * N_EL + EL.arcane - 1] = 0;
       m.els[j * N_EL + EL.ice - 1] = 1;
-      m.look[j] = EL.ice;
+      m.look[j] = EL.ice; m.type[j] = MISSILE.bolt;
       if (w.bodies.x[m.owner[j]] > AT[0]) m.wait[j] = 70;
     }
     // Keep the target in frame, alive and standing for successive volleys: ice shards (16) fit inside a slab, and any status a shard carries through a breaking slab is cleared.

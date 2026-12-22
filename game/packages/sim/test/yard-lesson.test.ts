@@ -1,7 +1,7 @@
 // The sergeant's lesson (yard-lesson.ts) in the practice room, played by scripted players with real inputs.
 import { describe, expect, it } from 'vitest';
 import {
-  BOUT, BOUT_PHASE, BRAM, BS, BTN, DID, DRUM, DRUM_PHASE, DS, EL, NO_INPUT, T, YARD_LESSON, captionNow, drumAt, hashWorld, hopsOf, restore, snapshot, step, unasked,
+  BOUT, BOUT_PHASE, BOUT_SEAT, BRAM, BS, BTN, DID, DRUM, DRUM_PHASE, DS, EL, NO_INPUT, T, YARD_LESSON, captionNow, drumAt, hashWorld, hopsOf, restore, snapshot, step, unasked,
   type World,
 } from '../src';
 import { aimAt, conjure, drum, heavy, inputs, phase, put, run, stand, strike } from './drum-play';
@@ -120,6 +120,16 @@ describe('the sergeant', () => {
     expect(captionNow(w, [0])?.key).toBe('again');
     run(w, T(6));
     expect([bp(w), hopsOf(w, 0)]).toEqual([BOUT_PHASE.wait, 0]);
+  });
+
+  it('hits nobody she gave no warning: one who has learned it, or who walks in as it falls', () => {
+    const w = stopped(3);
+    w.bout!.seat[1] |= BOUT_SEAT.once | BOUT_SEAT.twice;
+    run(w, T(8)); upTo(w, 0); upTo(w, 1, 1);
+    while (bp(w) !== BOUT_PHASE.swing) run(w, 1);
+    run(w, 10); upTo(w, 2, -1);
+    while (bp(w) !== BOUT_PHASE.lean) run(w, 1);
+    expect([0, 1, 2].map((i) => w.bodies.maxHp[i] - w.bodies.hp[i])).toEqual([BOUT.dmg, 0, 0]);
   });
 
   it('never empties a wizard, however often she meets them', () => {

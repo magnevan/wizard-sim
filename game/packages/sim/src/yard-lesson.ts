@@ -9,7 +9,8 @@
  *   BREAKING, WILD, BRAKE   the last of those Sweeps was too much for the drum; she only calls out (talk.ts).
  *   SPLIT     it has been stopped. WAIT at her place, till a wizard who has yet to hop her blow twice walks up to her: the
  *             maul goes up (RAISE), slowly the first time for each, falls (SWING) on everybody near, lies there (LEAN), and is
- *             taken back (LOWER). A hop pressed while it falls beats it (bout.ts hopNow); it knocks back whoever it meets.
+ *             taken back (LOWER). A hop pressed while it falls beats it (bout.ts hopNow); it knocks back whoever it fell on
+ *             and didn't, never somebody who has learned it or walked in late.
  *   DONE      everyone at it has hopped twice, or YARD_LESSON.limit s from the split.
  *
  * All of it lives in w.bout and her body, and runs inside step(). why: code/2026-12-22-four-steps-in-the-yard
@@ -113,13 +114,14 @@ function tickBram(w: World): void {
   if ((p === DRUM_PHASE.split || p === DRUM_PHASE.done) && st[BS.bram] !== BRAM.sit) { st[BS.bram] = BRAM.sit; st[BS.bramT] = 0; }
 }
 
-/** The maul lands: whoever hopped has learned something, and whoever didn't is knocked back. */
+/** The maul lands: whoever hopped has learned something, and whoever it fell on (told to hop as it began to, and still in reach) is knocked back. */
 function lands(w: World): void {
   const b = w.bodies, seat = w.bout!.seat;
   for (let i = 0; i < MAX_SEATS; i++) {
     if (b.kind[i] !== KIND.wizard || b.down[i] > 0) continue;
+    if (hopsOf(w, i) >= YARD_LESSON.hops) continue;
     if (dodged(w, i)) { if (from(w, i) <= BOUT.reach || seat[i] & BOUT_SEAT.under) seat[i] |= seat[i] & BOUT_SEAT.once ? BOUT_SEAT.twice : BOUT_SEAT.once; }
-    else if (from(w, i) <= BOUT.reach) meet(w, i);
+    else if (seat[i] & BOUT_SEAT.under && from(w, i) <= BOUT.reach) meet(w, i);
   }
   go(w, BOUT_PHASE.lean, YARD_LESSON.lean);
 }

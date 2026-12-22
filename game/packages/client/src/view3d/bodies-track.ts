@@ -310,7 +310,7 @@ export class BodyTrack {
   /** A warband body died: its last rig state goes to onFall. */
   private fall(w: World, i: number, tick: number, t: number): void {
     const a = w.bodies.arch[i];
-    // a cut vine or thorn knot draws back with its vines; the drum and the road draw their own straw
+    // a cut vine or thorn knot draws back with its vines; the drum draws its own straw
     if (!this.onFall || a === ARCH.vine || a === ARCH.thorns || a === ARCH.hung) return;
     // the sim's clock for the real one too: the corpse keeps this pose's flicker phases (burn, shock), and a wall-clock
     // phase would make a frozen lab frame depend on when the step ran

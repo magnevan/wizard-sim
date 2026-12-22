@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { LEAD, LEAD_GUARD, LEAD_PHASE, DRUM_PHASE, DS, NO_INPUT, ORDERLY_LEAD, drumAt, endDrum, T, createWorld, leadAlong, leadBody, leadPhase, leadRoutes, lineDone, lineId, routeAt, routePoint, spokenIn, step, type PlayerInput, type World } from '../src';
 import { TS, LESSON, LESSON_PHASE } from '../src/teaching';
-import { hashWorld, restore, snapshot } from '../src';
+import { ARCH, KIND, MAX_SEATS, hashWorld, restore, snapshot } from '../src';
+import { angleDiff } from '../src/geom';
 
 const NONE: PlayerInput[] = [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT];
 const run = (w: World, ticks: number) => { for (let i = 0; i < ticks; i++) step(w, NONE); };
@@ -114,5 +115,78 @@ describe('the young guard', () => {
     restore(w, kept);
     run(w, T(3));
     expect(hashWorld(w)).toBe(after);
+  });
+});
+
+describe('whoever leads, on the move', () => {
+  /** Seats 0 to n - 1 walk the guard's route at a wizard's pace, each `apart` u behind the last, for `s` s: how often he set off, his widest turn in a tick, and the farthest he got ahead of the hindmost. */
+  function walk(n: number, apart: number, s: number): { starts: number; turn: number; ahead: number } {
+    const w = burst(n), r = leadRoutes(w.def)[LEAD_GUARD]!;
+    for (let i = 0; i < n; i++) put(w, i, FROM - i * apart);
+    let starts = 0, was = false, turn = 0, face = NaN, ahead = 0;
+    for (let k = 0; k < T(s); k++) {
+      step(w, NONE.map((_, i) => {
+        if (i >= n || k < T(4)) return NO_INPUT;
+        const [x, y] = routePoint(r, routeAt(r, w.bodies.x[i], w.bodies.y[i]) + 2), dx = x - w.bodies.x[i], dy = y - w.bodies.y[i], d = Math.hypot(dx, dy);
+        return { ...NO_INPUT, moveX: Math.round(dx / d * 127), moveY: Math.round(dy / d * 127) };
+      }));
+      const g = leadBody(w, LEAD_GUARD);
+      if (g < 0) continue;
+      const on = Math.hypot(w.bodies.vx[g], w.bodies.vy[g]) > 0;
+      if (on && !was) starts++;
+      was = on;
+      if (face === face) turn = Math.max(turn, Math.abs(angleDiff(w.bodies.face[g], face)));
+      face = w.bodies.face[g];
+      ahead = Math.max(ahead, leadAlong(w, LEAD_GUARD) - Math.min(...Array.from({ length: n }, (_, i) => routeAt(r, w.bodies.x[i], w.bodies.y[i]))));
+    }
+    return { starts, turn, ahead };
+  }
+  it('runs on in long stretches, not at your every step, and turns round over a quarter second', () => {
+    for (const n of [1, 4]) {
+      const { starts, turn, ahead } = walk(n, 2, 24);
+      expect(starts, `${n} wizards`).toBeLessThanOrEqual(7);
+      expect(turn).toBeLessThanOrEqual(2 / 60 + 1e-9);
+      expect(ahead).toBeLessThan(LEAD.ahead + 1);
+    }
+  });
+
+  /** The orderly up at the thorns on the ramp, wizard 0 standing `back` u short of them. */
+  function atThorns(back: number) {
+    const w = createWorld(7, 1, { room: 'opening' });
+    run(w, 1);
+    w.drum!.state[DS.entered] = 1;
+    endDrum(w);
+    run(w, T(LEAD.latest) + 2);
+    const r = leadRoutes(w.def)[ORDERLY_LEAD]!, m = w.def.markers.find((o) => o.id === 'road-thorns-2-0')!, at = routeAt(r, m.x, m.y);
+    for (let s = 0; s < at - back; s += 3) { put(w, 0, s, ORDERLY_LEAD); run(w, 30); }
+    put(w, 0, at - back, ORDERLY_LEAD);
+    run(w, T(5));
+    const cut = (keep: (y: number) => boolean = () => false) => {
+      const b = w.bodies;
+      for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.arch[i] === ARCH.thorns && Math.abs(b.x[i] - m.x) < 4 && !keep(b.y[i])) b.kind[i] = KIND.none;
+    };
+    return { w, at, cut };
+  }
+  it('sets off as soon as the thorns are cut, wherever the wizard stands', () => {
+    // (after 20 s far behind her she has gone back for them)
+    for (const [back, wait] of [[3, 0], [9, 0], [9, 20], [14, 0], [14, 20]] as const) {
+      const { w, at, cut } = atThorns(back);
+      run(w, T(wait));
+      expect(leadAlong(w, ORDERLY_LEAD), `${back} u`).toBeLessThan(at);
+      cut();
+      let past = false;
+      for (let k = 0; k < T(7) && !past; k++) { run(w, 1); past = leadAlong(w, ORDERLY_LEAD) > at + 3; }
+      expect(past, `${back} u back, cut after ${wait} s`).toBe(true);
+    }
+  });
+  it('is not kept by a knot left at the side, but is by one in the middle', () => {
+    const side = atThorns(4);
+    side.cut((y) => y < 9.7);
+    run(side.w, T(4));
+    expect(leadAlong(side.w, ORDERLY_LEAD)).toBeGreaterThan(side.at + 3);
+    const mid = atThorns(4);
+    mid.cut((y) => Math.abs(y - 10.5) < 0.1);
+    run(mid.w, T(4));
+    expect(leadAlong(mid.w, ORDERLY_LEAD)).toBeLessThan(mid.at);
   });
 });

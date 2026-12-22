@@ -141,7 +141,7 @@ const SHOTS = [
   // yard-crack,yard-stopped,yard-raise,yard-fall,yard-kneel,yard-out,yard-over; -close zoomed in), and in the practice room
   ...['blade', 'strike', 'show', 'sweep', 'breaks', 'wild', 'crack', 'stopped', 'raise', 'fall', 'kneel', 'out', 'over'].flatMap((m) => [{ name: `yard-${m}`, q: `shot=yard-${m}&cam=30` }, { name: `yard-${m}-close`, q: `shot=yard-${m}&cam=14` }]),
   ...['blade', 'wild', 'raise'].map((m) => ({ name: `drum-${m}`, q: `shot=drum-${m}&cam=30` })),
-  // the drum room's orderly: lit beside a wizard, and dark in the break with the safe circle (--only orderly-lit,orderly-dark)
+  // the drum room's orderly: lit beside a wizard, and dark in the break (--only orderly-lit,orderly-dark)
   { name: 'orderly-lit', q: 'shot=orderly-lit&cam=26' },
   { name: 'orderly-dark', q: 'shot=orderly-dark&cam=26' },
   { name: 'orderly-lit-close', q: 'shot=orderly-lit&cam=14' },

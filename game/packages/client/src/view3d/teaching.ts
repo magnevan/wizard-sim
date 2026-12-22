@@ -65,8 +65,9 @@ export function graduateSpots(w: World): [number, number][] {
     return [at.x + p.dx * (1 + k) + on.dx, at.y + p.dy + (p.dy + BENCH_NORTH) * k + on.dy];
   });
 }
-/** Where the graduates run once they are sent, u from the bench marker: out of the court, round to the gate hall and in at its door; how fast (u/s), and s until both are in. */
-const RUN_OUT = [[-10.8, 19.4], [-11.8, 26.9], [-14.3, 30.9], [-18.3, 33.4], [-38.8, 34.4], [-41.8, 37.4], [-41.8, 46], [-43.8, 54.4], [-43.8, 73.4]] as const, RUN_SPEED = 6.4, RUN_S = 18;
+/** Where the graduates run once they are sent, u from the bench marker: out of the court, round to the gate hall and in at its door; how fast (u/s), and s until both are in.
+ * Each keeps to their own side of the way, LANE u off its middle (the young guard runs up the middle), closing to DOOR at the hall, and whoever starts second is PACE u behind as they come together. */
+const RUN_OUT = [[-10.8, 19.4], [-11.8, 26.9], [-14.3, 30.9], [-18.3, 33.4], [-38.8, 34.4], [-41.8, 37.4], [-41.8, 46], [-43.8, 54.4], [-43.8, 73.4]] as const, RUN_SPEED = 6.4, RUN_S = 18, LANE = 2.1, DOOR = 0.75, PACE = 2.2;
 /** Half-life (s) of the blend from one of their moves into the next, and how fast they turn (per s). */
 const BLEND = 0.1, TURN = 7;
 /** s into the teacher's gesture, `s` after she began: her open hand is out from OUT to BACK of the clip, and she holds it there. */
@@ -113,14 +114,32 @@ export class CourtLook {
 
 interface Extra { holder: THREE.Group; inst: Inst; face: number }
 
-/** A point `d` u along the run out from (x, y), and the way it goes there; undefined past its end. */
-function runOut(at: { x: number; y: number }, x: number, y: number, d: number): { x: number; y: number; face: number } | undefined {
-  for (const [ox, oy] of RUN_OUT) {
+/** RUN_OUT, `side` u to the right of its middle as they run. */
+const lane = (way: -1 | 1): (readonly [number, number])[] => RUN_OUT.map(([x, y], k) => {
+  const side = way * (k < RUN_OUT.length - 2 ? LANE : DOOR);
+  const [ax, ay] = RUN_OUT[Math.max(0, k - 1)], [bx, by] = RUN_OUT[Math.min(RUN_OUT.length - 1, k + 1)], l = Math.hypot(bx - ax, by - ay);
+  return [x - (by - ay) / l * side, y + (bx - ax) / l * side];
+});
+const LANES = [lane(1), lane(-1)];
+/** A point `d` u along lane `way` from (x, y), and the way it goes there; undefined past its end. */
+function runOut(way: readonly (readonly [number, number])[], at: { x: number; y: number }, x: number, y: number, d: number): { x: number; y: number; face: number } | undefined {
+  for (const [ox, oy] of way) {
     const tx = at.x + ox, ty = at.y + oy, l = Math.hypot(tx - x, ty - y), face = Math.atan2(ty - y, tx - x);
     if (d <= l) return { x: x + (tx - x) * d / l, y: y + (ty - y) * d / l, face };
     d -= l; x = tx; y = ty;
   }
   return undefined;
+}
+
+/**
+ * Where graduate n (0 or 1), who stood at (x, y) once they had stepped back, is `ran` s after they were sent, u from the
+ * bench marker `at`: undefined before they set off (`gone` 0) and once they are in at the gate hall.
+ */
+export function graduateRun(n: number, at: { x: number; y: number }, ran: number): { x: number; y: number; face: number; gone: number } | undefined {
+  const from = PEOPLE.slice(1).map((p) => { const k = 1 + p.back / Math.hypot(p.dx, p.dy + BENCH_NORTH); return [at.x + p.dx * k, at.y + (p.dy + BENCH_NORTH) * k - BENCH_NORTH] as const; });
+  const [first, own] = [from[0], from[n]].map(([x, y], k) => Math.hypot(at.x + LANES[k && n][0][0] - x, at.y + LANES[k && n][0][1] - y));
+  const gone = ran * RUN_SPEED - (n ? Math.max(0, first + PACE - own) : 0), run = gone > 0 ? runOut(LANES[n], at, from[n][0], from[n][1], gone) : undefined;
+  return run && { ...run, gone };
 }
 
 export class TeachView {
@@ -353,8 +372,8 @@ export class TeachView {
       const walk = n === FIRST ? herWalk(clock) : undefined;
       if (walk) { x += walk.dx; y += walk.dy; }
       // sent to the gate, they are off, the second a little after the first
-      const gone = p.back ? (ran - 0.35 * (n - 1)) * RUN_SPEED : 0, run = gone > 0 ? runOut(at, x, y, gone) : undefined;
-      e.holder.visible = gone <= 0 || !!run;
+      const run = p.back && ran > 0 ? graduateRun(n - 1, at, ran) : undefined, gone = run?.gone ?? 0;
+      e.holder.visible = !p.back || ran < RUN_S / 2 || !!run;
       if (!e.holder.visible) return;
       if (run) { x = run.x; y = run.y; }
       e.holder.position.copy(ground(x, y));

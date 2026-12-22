@@ -17,6 +17,7 @@ import { EL, MAX_SEATS, type World } from '@wizard-sim/sim';
 import { ArcaneBeams } from './fx/arcane';
 import { ColdNovas } from './fx/cold';
 import { FireWaves } from './fx/fire-wave';
+import { ArrowsFx } from './fx/arrows';
 import { EarthFx } from './fx/earth';
 import { FireSpray } from './fx/fire';
 import { FireFloor } from './fx/fire-floor';
@@ -165,6 +166,8 @@ export class Spells3D {
   readonly arcane: ArcaneBeams;
   /** Plain Earth's rock in flight and its impact (fx/earth.ts); its stones sit in the world scene (lit, shadowed) under lightRoot. */
   readonly earth: EarthFx;
+  /** The archers' arrows (fx/arrows.ts). */
+  readonly arrows: ArrowsFx;
   /** What hangs off bodies with a status (fx/statuses.ts): flames, frost glints, sparks, drips. */
   readonly statuses: BodyStatuses;
   /** The bodies' statuses as drawn: a beam's wait for its line to arrive (fx/status-hold.ts). */
@@ -258,6 +261,9 @@ export class Spells3D {
     this.iceStream.carry(EL.water, new StreamWater(h));
     this.lit(this.earth.meshes, 'earth.rocks');
     this.show(this.earth.group, 'earth');
+    this.arrows = new ArrowsFx(h);
+    this.lit(this.arrows.meshes, 'arrows');
+    this.show(this.arrows.group, 'arrows.air');
     this.statuses = new BodyStatuses(h);
     this.show(this.statuses.group, 'statuses');
     this.infusion = new Infusion(h);
@@ -278,7 +284,7 @@ export class Spells3D {
     this.lightning.orbitalStandin = () => this.standins.standin.orbit;
     this.lightning.beamDevices = () => this.real('sigil');
     this.distort(this.fields.coatHaze, 'coat.haze');
-    this.logs = [this.weapons, this.standins, this.standins.orbit, this.cold, this.fireWaves, this.arcWaves, this.arcNovas, this.earth, this.infusion, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.cues, this.boils];
+    this.logs = [this.weapons, this.standins, this.standins.orbit, this.cold, this.fireWaves, this.arcWaves, this.arcNovas, this.earth, this.arrows, this.infusion, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.cues, this.boils];
   }
 
   /**
@@ -453,6 +459,7 @@ export class Spells3D {
     prof.begin('earth');
     if (this.real('earth')) { this.earth.update(w, t, alpha, bodyAt, this.lights); this.shakeAt = t + alpha / 60; }
     prof.end();
+    prof.begin('arrows'); this.arrows.update(w, t, alpha); prof.end();
     // Burn's flare: the caster's flames surge up for a moment as the spell goes off, then settle into Burning; Chill's
     // (below 0): its frost bursts out round the caster
     const now = w.clock[0] + alpha;
@@ -544,7 +551,7 @@ export class Spells3D {
    */
   dispose(): void {
     this.lightRoot.removeFromParent();
-    for (const d of [this.weapons, this.standins, this.arcane, this.cold, this.fogs, this.steamClouds, this.sigils, this.fireWaves, this.arcWaves, this.arcNovas, this.windups, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.earth, this.statuses, this.infusion, this.fields, this.cues, this.boils, this.floor, this.grid, this.stage]) d?.dispose();
+    for (const d of [this.weapons, this.standins, this.arcane, this.cold, this.fogs, this.steamClouds, this.sigils, this.fireWaves, this.arcWaves, this.arcNovas, this.windups, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.earth, this.arrows, this.statuses, this.infusion, this.fields, this.cues, this.boils, this.floor, this.grid, this.stage]) d?.dispose();
     for (const row of this.spraysBy) row.forEach(f => f.dispose());
     this.spraysBy = SPRAYS.map(() => []); this.floor = null; this.grid = null;
   }

@@ -24,6 +24,8 @@ export interface Archetype {
   grab?: { dashSpeed: number; dashTime: number; dragSpeed: number; hold: number; breakDamage: number };
   /** Shieldbearer: a frontal guard (half angle in turns) that turns slowly (turns per second). */
   guard?: { half: number; turnRate: number };
+  /** How fast it turns (turns/s), if not at once. */
+  turn?: number;
   /** Imp: fire does nothing and it can't burn; cold hurts more; getting wet hurts. */
   fireMult?: number; coldMult?: number; burnImmune?: boolean; soakDamage?: number; hitBurn?: boolean;
   /** Never attacks or walks (straw targets, brambles, vine knots). */
@@ -46,7 +48,7 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'swarmer', name: 'Goblin', question: 'Can you hit many at once?', radius: 0.3, hp: 30, speed: 3.2, attack: ATTACK.melee, reach: 0.3, windup: 0.6, cooldown: 0.9, damage: 5, knockback: 3 },
   { id: 'brute', name: 'Brute', question: 'Can you sustain damage and protect its target?', radius: 0.85, hp: 345, speed: 1.8, attack: ATTACK.slam, reach: 2.6, windup: 1.1, cooldown: 1.8, damage: 38, knockback: 16, slamRadius: 2.1, slamSpeed: 14 },
   { id: 'shieldbearer', name: 'Shieldbearer', question: 'Can you go around?', radius: 0.55, hp: 135, speed: 2.2, attack: ATTACK.melee, reach: 0.4, windup: 0.8, cooldown: 1.2, damage: 18, knockback: 8, guard: { half: 0.18, turnRate: 0.24 } },
-  { id: 'caster', name: 'Archer', question: 'Can you reach past the front?', radius: 0.4, hp: 68, speed: 2.4, attack: ATTACK.bolt, reach: 11, windup: 1.0, cooldown: 2.4, damage: 20, knockback: 4, bolt: { speed: 6, keepAway: 8 } },
+  { id: 'caster', name: 'Archer', question: 'Can you reach past the front?', radius: 0.4, hp: 68, speed: 2.4, attack: ATTACK.bolt, reach: 11, windup: 1.0, cooldown: 2.4, damage: 20, knockback: 4, bolt: { speed: 12, keepAway: 8 } },
   { id: 'grabber', name: 'Grabber', question: 'Can you rescue?', radius: 0.45, hp: 90, speed: 2.8, attack: ATTACK.grab, reach: 5, windup: 0.8, cooldown: 3, damage: 13, knockback: 9, grab: { dashSpeed: 12, dashTime: 0.55, dragSpeed: 2.3, hold: 3.5, breakDamage: 25 } },
   { id: 'imp', name: 'Fire imp', question: 'Do you read the battlefield?', radius: 0.36, hp: 60, speed: 3.0, attack: ATTACK.melee, reach: 0.3, windup: 0.6, cooldown: 1.0, damage: 9, knockback: 2, fireMult: 0, coldMult: 2.5, burnImmune: true, soakDamage: 14, hitBurn: true },
   // A thornbush only fire clears (spawnable from the F3 Tools panel), and a goblin stuffed
@@ -62,7 +64,7 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'drum', name: 'Practice drum', question: 'Can you crack it?', radius: 1, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true },
   { id: 'hung', name: 'Hung straw', question: 'Both at once?', radius: 0.3, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, hung: true },
   // The sergeant (bout.ts in the yard and battery-guard.ts at the battery move and swing her themselves).
-  { id: 'sergeant', name: 'Sergeant', question: 'Can you hop, then hit hard?', radius: 0.7, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, sight: 0.01 },
+  { id: 'sergeant', name: 'Sergeant', question: 'Can you hop it?', radius: 0.7, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, sight: 0.01 },
   // The log cart on the ward line (flame.ts): only Fire touches it, and goblins stand in it to stamp it out.
   { id: 'heap', name: 'Heap', question: 'Can you keep it burning?', radius: 1, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, hung: true, onlyFire: true },
   // The road to the infirmary (road.ts): knots of the thorn vines across the road.
@@ -70,7 +72,7 @@ export const ARCHETYPES: readonly Archetype[] = [
   // The hurt at the infirmary's well (patients.ts): a soldier who can't fight. He walks where he is told and sees no enemy.
   { id: 'patient', name: 'Hurt soldier', question: 'Whom first?', radius: 0.45, hp: 120, speed: 3.6, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, sight: 0.01 },
   // Someone you follow (guide.ts): faster than a wizard walks, fights nobody.
-  { id: 'guide', name: 'Guide', question: 'This way?', radius: 0.45, hp: 120, speed: 5.6, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, sight: 0.01 },
+  { id: 'guide', name: 'Guide', question: 'This way?', radius: 0.45, hp: 120, speed: 5.6, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, sight: 0.01, turn: 2 },
 ];
 
 export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17 } as const;

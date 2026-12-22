@@ -18,8 +18,7 @@ describe('the lesson\'s prompts', () => {
     expect(seen.filter((h, k) => seen.indexOf(h) === k)).toEqual([
       'Conjure a blade', 'Strike a goblin', 'Sweep: both at once', 'Run in close to the drum', 'Heavy: hit the drum',
       'Walk up to the sergeant', 'When it falls', 'Hop back', 'Once more: walk up to the sergeant',
-    ].filter((h) => seen.includes(h)));
-    for (const h of ['Conjure a blade', 'Strike a goblin', 'Sweep: both at once', 'Heavy: hit the drum', 'Walk up to the sergeant', 'When it falls', 'Hop back']) expect(seen).toContain(h);
+    ]);
   });
 
   it('say nothing before the sergeant does, while it breaks loose, or once she is done', () => {
@@ -51,6 +50,8 @@ describe('the lesson\'s prompts', () => {
     expect(drumPrompt(w, 1)?.head).toBe('Conjure a blade');
     for (let t = 0; t < T(15.1); t++) step(w, inputs({}));
     expect(drumPrompt(w, 0)?.head).toBe('Sweep: both at once');
+    w.seats.weapon[0] = 0;
+    expect(drumPrompt(w, 0)?.head).toBe('Conjure a blade');
   });
 
   it('are for the seats in play', () => {

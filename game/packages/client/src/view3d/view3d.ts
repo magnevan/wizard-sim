@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, yardLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, stationOn, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, EV, workAdd } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, yardLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, stationOn, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, EV, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -117,7 +117,7 @@ export class View3D implements GameView {
   readonly bodies: Bodies3D;
   /** The scenery people (townsfolk.ts): client only, by the clock, the yard's soldiers by the drum too. */
   readonly folk: Townsfolk;
-  /** The road's straw and thorns, made the first time a world with them is drawn (view3d/road.ts). */
+  /** The road's thorns, made the first time a world with them is drawn (view3d/road.ts). */
   private road: RoadView | null = null;
   /** The practice drum's pieces, made the first time a drum world is drawn (view3d/drum.ts). */
   private drum: DrumView | null = null;
@@ -694,19 +694,24 @@ export class View3D implements GameView {
       if (w.battery) this.gateShield ??= new GateShield(this.scene);
       this.gateShield?.sync(w, (i) => this.drawnAt(w, i, alpha), ground, now / 1000);
       if (w.drum && yardNear(w)) {
+        const fresh = !this.drum, had = this.scene.children.length;
         (this.drum ??= new DrumView(this.scene)).sync(w, alpha, now, ground);
         (this.bout ??= new BoutView(this.scene)).sync(w, alpha, ground);
         if (yardLaid(w) && !oldSoldierHere(w)) (this.bram ??= new OldSoldierView(this.scene)).sync(w, alpha, ground); else this.bram?.hide();
         // once she sets off to lead you she is a body (guide.ts), not the one standing by the floor
         if (leadPhase(w, ORDERLY_LEAD) <= LEAD_PHASE.wait || leadPhase(w, ORDERLY_LEAD) === LEAD_PHASE.off) (this.orderly ??= new OrderlyView(this.scene)).sync(w, now, ground);
         else this.orderly?.hide();
+        // walked up to, their hidden parts (sparks, scorch, her swing) are handed over now, not as the drum breaks (a load's warm-up has them otherwise)
+        if (fresh && !this.spells.stage.busy) this.spells.stage.warmFirst(this.renderer, this.camera.cam, this.scene, this.scene.children.slice(had));
       } else { this.drum?.hide(); this.bout?.hide(); this.bram?.hide(); this.orderly?.hide(); }
       this.batteryView.sync(w, ground, this.kit, this.camera.target);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
     }
     if (this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.folk.sync(w.def, this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));
-    this.folk.update(now / 1000, this.camera.target, this.camera.viewH, folkBeat(w), wellFree(w), this.hush(w, now / 1000, ground), this.gone(w), !!w.inf && stationOn(w, 0), (who) => {
+    this.folk.update(now / 1000, this.camera.target, this.camera.viewH, folkBeat(w), this.hush(w, now / 1000, ground), this.gone(w), !!w.inf && stationOn(w, 0), (who) => {
+      const guard = who === 'roadGuard' && w.talk ? roadGuardLooks(w) : undefined;
+      if (guard) return { x: sceneX(guard[0]), z: sceneZ(guard[1]), speaks: false };
       const said = w.talk ? speakingFor(w, who) : -1, at = said >= 0 ? speakerAt(w, who, said) : undefined, i = at ? nearestSeat(w, at[0], at[1]) : -1;
-      return i >= 0 ? { x: sceneX(b.x[i]), z: sceneZ(b.y[i]) } : undefined;
+      return i >= 0 ? { x: sceneX(b.x[i]), z: sceneZ(b.y[i]), speaks: true } : undefined;
     });
     spinKit(now / 1000);
     prof.end();

@@ -4,8 +4,9 @@
  * tools/kit/worlds/opening.world.json) ahead of the hindmost wizard who is playing:
  *
  *   COMING  (the guard) the court's lamps have burst: he runs up the walk to fetch you.
- *   LEAD    runs LEAD.ahead u along the route past the hindmost, waits there, looks back and waves. Never past thorns
- *           that close the way while they stand. Whoever runs ahead of them is left to the arrow (client view3d/guide.ts).
+ *   LEAD    runs on till they are LEAD.ahead u along the route past the hindmost, waits there, looks back and waves, and
+ *           runs on again once you have all but caught up. Never past thorns that close the way while they do, and past them
+ *           as soon as they are cut. Whoever runs ahead of them is left to the arrow (client view3d/guide.ts).
  *   BACK    nobody has gained LEAD.gained u in LEAD.dawdle s: they come back and call, and lead on once you move.
  *   THERE   at the route's end, with a wizard by them.
  *   OFF     not in this run: a start past their walk.
@@ -18,11 +19,12 @@ import type { Blow } from './blows';
 import { BS } from './bout';
 import { T } from './config';
 import { DRUM_PHASE, DS, drumOver } from './drum';
+import { turnToward } from './enemies';
 import { len } from './geom';
 import type { PlayerInput } from './input';
 import type { Checkpoint, Mode } from './mode';
 import { orderlyPlace } from './orderly';
-import { ROAD, roadGroups, roadStanding } from './road';
+import { ROAD, roadGroups, roadKnots } from './road';
 import type { RoomDef } from './room';
 import { spawnAlly } from './spawn';
 import { lineDone, say } from './talk';
@@ -33,8 +35,10 @@ import { KIND, MAX_SEATS, type Guide, type World } from './world';
 import { lessonAwaits } from './yard-lesson';
 
 export const LEAD = {
-  /** u along the route they keep past the hindmost wizard. */
-  ahead: 9,
+  /** u along the route past the hindmost wizard that they stop, and how many of those the wizard has closed before they run on: far apart, or they stop and start at your every step. */
+  ahead: 10, closed: 5.5,
+  /** s they stand at least, before they run on. */
+  stand: 0.7,
   /** s nobody gains on the route before they come back, the u that counts as gaining, and how far past the hindmost they come. */
   dawdle: 10, gained: 1.5, back: 2.5,
   /** u a wizard gains before they lead on again. */
@@ -53,8 +57,8 @@ export const LEAD = {
   near: 1.2, met: 10,
   /** s of a flinch, and the u/s it pushes them. */
   flinch: 0.7, shove: 3,
-  /** u short of standing thorns where they stop. */
-  thorns: 2.5,
+  /** u short of standing thorns where they stop, how near their way a knot closes it, and u past the clump they run once it is cut, wherever the wizards are. */
+  thorns: 2.5, wide: 0.85, through: 6,
   /** s after the yard's drill is over before the orderly sets off, so the sergeant has sent you with her. */
   after: 6,
   /** s after the drill at which the orderly sets off even if the sergeant never sent you with her. */
@@ -74,12 +78,12 @@ export const LEADERS = [
 ] as const;
 export const LEAD_GUARD = 0, ORDERLY_LEAD = 1;
 
-/** w.guide.state, per leader: phase, body slot + 1, ticks waiting, ticks of flinch, lines said (bits), ticks stuck. */
-const LS = { phase: 0, body: 1, still: 2, flinch: 3, said: 4, stuck: 5 } as const;
-const N_LS = 6;
-/** w.guide.pos, per leader: how far along the route they are, how far they are going, and the hindmost's best. */
-const LP = { s: 0, goal: 1, mark: 2 } as const;
-const N_LP = 3;
+/** w.guide.state, per leader: phase, body slot + 1, ticks waiting, ticks of flinch, lines said (bits), ticks stuck, whether they are on the move, and ticks they have stood. */
+const LS = { phase: 0, body: 1, still: 2, flinch: 3, said: 4, stuck: 5, going: 6, stood: 7 } as const;
+const N_LS = 8;
+/** w.guide.pos, per leader: how far along the route they are, how far they are going, the hindmost's best, the thorns they wait by (0: none), and how far they go whoever follows. */
+const LP = { s: 0, goal: 1, mark: 2, thorns: 3, past: 4 } as const;
+const N_LP = 5;
 
 export const newGuide = (): Guide => ({ state: new Int32Array(N_LS * LEADERS.length), pos: new Float64Array(N_LP * LEADERS.length), idle: new Int32Array(MAX_SEATS) });
 
@@ -166,7 +170,7 @@ function hindmost(w: World, r: LeadRoute): { s: number; seat: number } {
   return seat >= 0 ? { s, seat } : { s: anySeat >= 0 ? any : -1, seat: anySeat };
 }
 
-/** Where leader n stops for the thorns that close the way (ROAD.shut) while they stand ahead, unless the hindmost (`behind` u along) is past them. */
+/** Where a leader stops for the thorns that close the way (ROAD.shut) while they do, unless the hindmost (`behind` u along) is past them. */
 function thornStop(w: World, r: LeadRoute, s: number, behind: number): number {
   let stop = Infinity;
   if (!w.road) return stop;
@@ -174,10 +178,14 @@ function thornStop(w: World, r: LeadRoute, s: number, behind: number): number {
   for (let k = 0; k < groups.length; k++) {
     if (groups[k].id !== ROAD.shut) continue;
     const m = groups[k].markers[0], at = routeAt(r, m.x, m.y);
-    const [px, py] = routePoint(r, at);
-    // only a clump the route goes through, and one still ahead of them
-    if (len(px - m.x, py - m.y) > 3 || at - LEAD.thorns < s - 1 || behind > at + 2 || !roadStanding(w, k)) continue;
-    stop = Math.min(stop, Math.max(0, at - LEAD.thorns));
+    if (at - LEAD.thorns < s - 1 || behind > at + 2) continue; // only a clump still ahead of them
+    // a knot left at the side closes nothing
+    const left = roadKnots(w, k), shut = groups[k].markers.some((o, j) => {
+      if (left[j] <= 0) return false;
+      const [px, py] = routePoint(r, routeAt(r, o.x, o.y, at - 4, at + 4));
+      return len(px - o.x, py - o.y) < LEAD.wide;
+    });
+    if (shut) stop = Math.min(stop, Math.max(0, at - LEAD.thorns));
   }
   return stop;
 }
@@ -249,30 +257,45 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
   if (n === LEAD_GUARD && w.teach?.state[TS.phase] === LESSON_PHASE.dead && (s < LEAD.news || phase !== LEAD_PHASE.coming)) say1(w, n, SAID.came, 'gotIn', 12);
   // who she is, as the hindmost first sees her and before he calls to her (nothing to explain once she has begun)
   if (n === LEAD_GUARD && phase !== LEAD_PHASE.coming && seesHer(w, hind.seat)) say1(w, n, SAID.sergeant, 'theSergeant', 6);
+  const go = () => { st[o + LS.going] = 1; };
   let goal = s;
-  if (phase === LEAD_PHASE.coming) goal = 0;
-  else if (phase === LEAD_PHASE.lead) {
-    const stop = thornStop(w, r, s, hind.s);
-    goal = Math.max(s, Math.min(total, stop, Math.max(0, hind.s) + LEAD.ahead));
-    if (goal - s < 0.5 && s >= total - LEAD.near && near(LEAD.met)) phase = LEAD_PHASE.there;
-    else if (goal - s < 0.5) {
-      // waiting
-      if (hind.s > pos[p + LP.mark] + LEAD.gained) { pos[p + LP.mark] = hind.s; st[o + LS.still] = 0; }
-      st[o + LS.still]++;
-      if (stop < total && s >= stop - 0.6 && n === ORDERLY_LEAD) say1(w, n, SAID.thorns, 'cutThrough', 4);
-      // not while the thorns are what holds them up and you are at them
-      else if (st[o + LS.still] > T(LEAD.dawdle) && hind.s < s - LEAD.back - 1 && s < total - LEAD.near) {
-        phase = LEAD_PHASE.back; st[o + LS.still] = 0; pos[p + LP.mark] = hind.s;
-        say(w, n === LEAD_GUARD ? 'comeOn' : 'comeAlong', 3, { again: 6 });
-      }
-    } else st[o + LS.still] = 0;
-  }
-  if (phase === LEAD_PHASE.back) {
-    goal = Math.min(s, Math.max(0, hind.s) + LEAD.back);
-    if (hind.s > pos[p + LP.mark] + LEAD.resume) { phase = LEAD_PHASE.lead; pos[p + LP.mark] = hind.s; goal = s; }
+  if (phase === LEAD_PHASE.coming) { goal = 0; go(); }
+  else if (phase === LEAD_PHASE.lead || phase === LEAD_PHASE.back) {
+    // the thorns that held them up are cut: on through, wherever the wizards stand
+    const stop = thornStop(w, r, s, hind.s), end = Math.min(total, stop);
+    if (stop === Infinity && pos[p + LP.thorns]) {
+      pos[p + LP.past] = pos[p + LP.thorns] + LEAD.thorns + LEAD.through; pos[p + LP.thorns] = 0;
+      phase = LEAD_PHASE.lead; pos[p + LP.mark] = hind.s; go();
+    }
+    if (phase === LEAD_PHASE.back && hind.s > pos[p + LP.mark] + LEAD.resume) { phase = LEAD_PHASE.lead; pos[p + LP.mark] = hind.s; go(); }
+    if (phase === LEAD_PHASE.lead) {
+      goal = Math.max(s, Math.min(end, Math.max(Math.max(0, hind.s) + LEAD.ahead, pos[p + LP.past])));
+      // (to the end of the way, or up to the thorns, there is nothing to wait for)
+      if (goal - s > LEAD.closed || (goal === end && goal - s >= 0.5)) { if (st[o + LS.stood] >= T(LEAD.stand)) go(); }
+      if (goal - s < 0.5) st[o + LS.going] = 0;
+      if (!st[o + LS.going]) goal = s;
+      if (goal === s && s >= total - LEAD.near && near(LEAD.met)) phase = LEAD_PHASE.there;
+      else if (goal === s) {
+        // waiting
+        if (hind.s > pos[p + LP.mark] + LEAD.gained) { pos[p + LP.mark] = hind.s; st[o + LS.still] = 0; }
+        st[o + LS.still]++;
+        if (stop < total && s >= stop - LEAD.ahead) pos[p + LP.thorns] = stop;
+        if (stop < total && s >= stop - 0.6 && n === ORDERLY_LEAD) say1(w, n, SAID.thorns, 'cutThrough', 4);
+        // not while the thorns are what holds them up and you are at them
+        if (st[o + LS.still] > T(LEAD.dawdle) && hind.s < s - LEAD.back - 1 && s < total - LEAD.near) {
+          phase = LEAD_PHASE.back; st[o + LS.still] = 0; pos[p + LP.mark] = hind.s; go();
+          say(w, n === LEAD_GUARD ? 'comeOn' : 'comeAlong', 3, { again: 6 });
+        }
+      } else st[o + LS.still] = 0;
+    } else {
+      goal = Math.min(s, Math.max(0, hind.s) + LEAD.back);
+      if (s - goal > LEAD.closed && st[o + LS.stood] >= T(LEAD.stand)) go();
+      if (s - goal < 0.5) st[o + LS.going] = 0;
+      if (!st[o + LS.going]) goal = s;
+    }
   }
   if (phase === LEAD_PHASE.there) {
-    goal = total;
+    goal = total; go();
     if (n !== LEAD_GUARD) say1(w, n, SAID.there, 'hereWeAre', 6);
     else if (lessonAwaits(w)) { // (else somebody is on her floor already, and she has seen them)
       say1(w, n, SAID.sergeant, 'theSergeant', 6); // wherever she is: first who she is, then the call
@@ -289,7 +312,9 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
   pos[p + LP.s] = s;
   pos[p + LP.goal] = goal;
   // standing, they look back for you
-  if (Math.abs(goal - s) < 0.5 && hind.seat >= 0) b.face[i] = atan2Turns(b.y[hind.seat] - b.y[i], b.x[hind.seat] - b.x[i]);
+  const stands = Math.abs(goal - s) < 0.5;
+  st[o + LS.stood] = stands ? st[o + LS.stood] + 1 : 0;
+  if (stands && hind.seat >= 0) turnToward(w, i, atan2Turns(b.y[hind.seat] - b.y[i], b.x[hind.seat] - b.x[i]));
 
   if (n === LEAD_GUARD && phase !== LEAD_PHASE.coming) {
     if (lineDone(w, 'postings')) say1(w, n, SAID.came << 8, 'thisWay', 10);

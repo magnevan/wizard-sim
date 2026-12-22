@@ -1,7 +1,8 @@
 // The hurt on the road up (wayside.ts): when they are there, healing them, their line, and what holds for a wizard who
 // passes by or walks away, one who joins late, and a rollback.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { KIND, LINES, MAX_SEATS, NO_INPUT, PATIENT, T, setOff, WAY, WAYSIDE, BTN, EL, createWorld, hashWorld, infirmaryWell, loadRoom, quantize, restore, savedPatients, snapshot, step, wayfarerOf, wellSince, hears, type PlayerInput, type World } from '../src';
+import { KIND, LINES, MAX_SEATS, NO_INPUT, PATIENT, T, setOff, WAY, WAYSIDE, BTN, EL, createWorld, hashWorld, infirmaryWell, loadRoom, quantize, restore, savedPatients, snapshot, step, wayfarerOf, wellSince, hears, spokenIn, lineId, OLD, type PlayerInput, type World } from '../src';
+import { lateWayside } from '../src/wayside';
 import { terrainNear } from '../src/terrain';
 
 const NONE: PlayerInput[] = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
@@ -58,6 +59,7 @@ describe('the hurt on the road up', () => {
     expect(Math.cos(b.face[slot(w, 0)] * Math.PI * 2)).toBeGreaterThan(0.95); // the healer stands east of him
     expect([said(w, 'benchThanks'), said(w, 'pairThanks')]).toEqual([true, false]);
     expect(savedPatients(w)).toEqual([]);
+    expect([...w.inf!.hasHealed.slice(0, 2)]).toEqual([1, 0]);
     const two = by(1);
     beam(two, 1, -5, 3);
     run(two, T(2));
@@ -65,6 +67,20 @@ describe('the hurt on the road up', () => {
     beam(two, 2, 3, 5);
     run(two, T(1));
     expect(said(two, 'pairThanks')).toBe(true);
+  });
+
+  it('remember which wizard has healed one of the hurt, and nothing else healed counts', () => {
+    const w = by(0, 2), healed = (who: number) => {
+      w.events.length = 0;
+      w.events.push({ tick: w.clock[0], kind: 'heal', who, src: 1, x: 0, y: 0, amount: 1 });
+      lateWayside(w);
+      return [...w.inf!.hasHealed.slice(0, 2)];
+    };
+    w.inf!.slot[OLD] = 60;
+    expect(healed(61)).toEqual([0, 0]);
+    expect(healed(60)).toEqual([0, 1]);
+    w.inf!.hasHealed[1] = 0;
+    expect(healed(slot(w, 0))).toEqual([0, 1]);
   });
 
   it('their thanks, and the nurse by the well, are heard only near them', () => {
@@ -117,11 +133,34 @@ describe('the hurt on the road up', () => {
     expect([setOff(w, 1), setOff(w, 2)]).toEqual([true, true]);
   });
 
-  it('nobody healing: they wait as they were, and say nothing', () => {
+  it('nobody healing: they wait as they were, and thank nobody', () => {
     const w = by(1);
     run(w, T(20));
     expect(w.bodies.hp[slot(w, 1)]).toBeCloseTo(WAY.hurt * w.bodies.maxHp[slot(w, 1)]);
     expect(said(w, 'pairThanks')).toBe(false);
+  });
+
+  it('they call out as they come into view, once, and only while they are hurt', () => {
+    for (const [k, key] of [[1, 'pairCall'], [0, 'benchCall']] as const) {
+      const w = by(k, 4), b = w.bodies, at = infirmaryWell(w.def)!, x = at.x + WAYSIDE[k].at[0], y = at.y + WAYSIDE[k].at[1];
+      const far = (d: number) => { for (let s = 0; s < 4; s++) { b.x[s] = x - (k ? 0 : d); b.y[s] = y + (k ? d + s : s); } };
+      w.talk!.told.fill(0); w.talk!.state.fill(0); w.talk!.queue.fill(0);
+      far(24);
+      run(w, T(2));
+      expect(said(w, key), 'out of view').toBe(false);
+      far(k ? 11 : 18);
+      run(w, T(1));
+      expect(spokenIn(w, 'road')?.key).toBe(key);
+      const told = w.talk!.told[lineId(key)];
+      run(w, T(20));
+      expect(w.talk!.told[lineId(key)]).toBe(told);
+      // already well, nobody calls
+      const o = by(k), c = o.bodies;
+      for (let j = 0; j < WAYSIDE.length; j++) if (slot(o, j) >= 0) c.hp[slot(o, j)] = c.maxHp[slot(o, j)];
+      o.talk!.told.fill(0); o.talk!.state.fill(0); o.talk!.queue.fill(0);
+      run(o, T(2));
+      expect(said(o, key)).toBe(false);
+    }
   });
 
   it('blows neither kill them nor move them from their place', () => {

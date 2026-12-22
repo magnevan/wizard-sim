@@ -11,4 +11,6 @@ topic: Sound
 
 **Trade-off.** Conjuring no longer says "Sigil" to the ear. The rune going into the queue still does.
 
-**Open.** The clips are generated foley, picked from spectrograms and not by ear, to be judged in play. The other takes are in the project files under `sword-sounds/`. To swap one, replace `game/content/audio/sources/made/sword-*.mp3`, fit its cut in `bank.json` and run `npm run audio:bank`. A parry still has the bell. Spears, mauls and the staff land with a plain punch.
+**Astra's versions.** The first clips were picked from spectrograms, not by ear. Asked whether Astra had looked at them, it hadn't; it then listened and heard the first hit as "a hammer on a pipe". It made the clips in the game now: a sliding draw that ends in a short steel click, and three hits with a little tearing cloth over the thump and no metal ring.
+
+**Open.** By Astra's own ear the third hit still sounds a bit like a punch. The raw takes are in the project files, under `sword-sounds/` and `astra-sounds-2026-12-22/`. To swap one, replace `game/content/audio/sources/made/sword-*.mp3` and run `npm run audio:bank`. A parry still has the bell. Spears, mauls and the staff land with a plain punch.

@@ -36,7 +36,7 @@ export function drumPrompt(w: World, i: number): YardPrompt | undefined {
   switch (st[DS.phase]) {
     case DRUM_PHASE.calm:
       if (!lineBegun(w, 'dangerous')) return undefined;
-      if (did & DID.fold) return blade && st[DS.swept] >= T(DRUM.sweptFor) ? SWEEP : undefined; // (a friend is slow: anybody's next one will do)
+      if (did & DID.fold) return st[DS.swept] < T(DRUM.sweptFor) ? undefined : blade ? SWEEP : CONJURE; // (a friend is slow: anybody's next one will do)
       if (!blade) return CONJURE;
       return did & DID.strike ? SWEEP : STRIKE;
     case DRUM_PHASE.wild: case DRUM_PHASE.brake: {

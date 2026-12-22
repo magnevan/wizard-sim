@@ -19,7 +19,7 @@ The public game plays the kits in `BUILT_IN_KITS` (`kits.ts`): Life, Arcane, Col
 ## Next
 
 - [ ] **Life, still only Close:** the beam's contact (Grace) and stream (Canopy), and the spring's heal (Grace). The user's words are in `lab-notes.json` under `life/`.
-- [ ] Life + Fire's healing spray and the Arcane burst have no takes of the new sounds in the Lab.
+- [ ] Hear the picked Life and Arcane clips in the casts that borrowed them on 2026-12-22 (sprays, palm, mixes, weapons), and give any that feels wrong its own layer.
 - [ ] **The Astra pass ([#339](https://github.com/magnevan/wizard-sim/issues/339)).** Astra can hear; the aim is less human review. The pilot, Life and Arcane, is in the game (2026-12-22). Generate only a little for each element, then the user hears the result. The approve-before-paid-calls rule can loosen if it does. Open: a credit cap, how Astra hears (clip directly or CLAP and spectrogram prescreen), what "good enough" means.
 - [ ] Carry the picks already made into the kits (`kit-elements.py`) and decide Fire's public release.
 - [ ] A spell by moment list from today's game, with what already has a kept sound; the pass starts there.

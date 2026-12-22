@@ -446,7 +446,7 @@ export class BatteryWell {
     this.beam.scale.set(0.62, tall, 0.62); this.beam.position.y = tall / 2;
     BEAM.color.setHex(0xffb440).multiplyScalar(pour);
     this.halo.position.y = this.pieces[0].position.y + 0.9;
-    HALO.opacity = 0.3 * mean + 0.75 * flare + 0.3 * swell + 0.3 * call; this.halo.visible = HALO.opacity > 0.01;
+    HALO.opacity = 0.14 * mean + 0.75 * flare + 0.3 * swell + 0.3 * call; this.halo.visible = HALO.opacity > 0.01;
     this.halo.scale.setScalar(6.5 + 3 * flare);
     // one thin ring of light runs out over the paving as it gives out
     const run = dead && back === 0 ? clamp01((out - 0.08) / 0.55) : 0;

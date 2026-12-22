@@ -27,6 +27,7 @@ import { FlameView } from './flame';
 import { BoutView, boutBodyFx } from './bout';
 import { loadYard } from './yard-models';
 import { OrderlyView } from './orderly';
+import { TeachView } from './teaching';
 import { BatteryView } from './battery';
 import { folkBeat, Townsfolk } from './townsfolk';
 import { Camera3D } from './camera3d';
@@ -99,6 +100,7 @@ export class View3D implements GameView {
   private flame: FlameView | null = null;
   private bout: BoutView | null = null;
   private orderly: OrderlyView | null = null;
+  private teaching: TeachView | null = null;
   /** A battery set into the scene: its heads, circles, stakes and feed lines (battery.ts). */
   private readonly batteryView: BatteryView;
   readonly spells: Spells3D;
@@ -535,6 +537,8 @@ export class View3D implements GameView {
     prof.begin('kit');
     if (this.kit.ready) {   // (not mid-build: kit-scene.ts load)
       syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
+      if (w.teach) (this.teaching ??= new TeachView(this.scene)).sync(w, now, ground);
+      else this.teaching?.hide();
       syncRoadOut(w);
       if (w.flame) (this.flame ??= new FlameView(this.scene)).sync(w, now, ground); else this.flame?.sync(w, now, ground);
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard

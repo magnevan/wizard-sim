@@ -19,6 +19,7 @@ import { ARCH, ARCHETYPES, ATTACK } from './archetypes';
 import { courtLeaveTo } from './court';
 import { boutPresence, boutPress, boutStruck, layBout, newBout, tickBout } from './bout';
 import { withTalk } from './talk';
+import { withTeach } from './teaching';
 import { withDrill } from './yard-gate';
 import { drumSlack, drumStruck, layDrum, newDrum, tickDrum } from './drum';
 import { lateOrderly, tickOrderly } from './orderly';
@@ -346,7 +347,7 @@ function withAmbush(m: Mode): Mode {
   };
 }
 
-export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: DRUM_MODE, flame: FLAME_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withTalk(withDrill(withAmbush(withInfirmary(OPENING_MODE)))) };
+export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: DRUM_MODE, flame: FLAME_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withTalk(withTeach(withDrill(withAmbush(withInfirmary(OPENING_MODE))))) };
 
 const ROOM_MODE: Readonly<Record<Room, ModeId>> = {
   sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', drum: 'drum', flame: 'flame', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'opening',

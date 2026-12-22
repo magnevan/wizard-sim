@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { KIND, MAX_BODIES, MAX_SEATS, type RoomDef, yardNear, patientsHere, type World, wellFree, stationOn, markerOf, silence, silenceClock, SILENCE } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, type RoomDef, lineBout, yardNear, patientsHere, type World, wellFree, stationOn, markerOf, silence, silenceClock, SILENCE } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -26,6 +26,7 @@ import { syncRoadOut } from './road-out';
 import { DrumView } from './drum';
 import { FlameView } from './flame';
 import { BoutView, boutBodyFx } from './bout';
+import { LineView } from './line-bout';
 import { loadYard } from './yard-models';
 import { OrderlyView } from './orderly';
 import { TeachView } from './teaching';
@@ -111,6 +112,8 @@ export class View3D implements GameView {
   /** The ward line's heaps, made the first time a flame world is drawn (view3d/flame.ts). */
   private flame: FlameView | null = null;
   private bout: BoutView | null = null;
+  /** The line she walks for and the old soldier, in the practice room (view3d/line-bout.ts). */
+  private line: LineView | null = null;
   private orderly: OrderlyView | null = null;
   private patients: PatientsView | null = null;
   private teaching: TeachView | null = null;
@@ -605,8 +608,9 @@ export class View3D implements GameView {
       if (w.drum && yardNear(w)) {
         (this.drum ??= new DrumView(this.scene)).sync(w, alpha, now, ground);
         (this.bout ??= new BoutView(this.scene)).sync(w, alpha, ground);
+        if (lineBout(w)) (this.line ??= new LineView(this.scene)).sync(w, alpha, ground); else this.line?.hide();
         (this.orderly ??= new OrderlyView(this.scene)).sync(w, now, ground);
-      } else { this.drum?.hide(); this.bout?.hide(); this.orderly?.hide(); }
+      } else { this.drum?.hide(); this.bout?.hide(); this.line?.hide(); this.orderly?.hide(); }
       this.batteryView.sync(w, ground);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
     }
     if (this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.folk.sync(this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));

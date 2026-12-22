@@ -5,12 +5,13 @@
  * is queued with a time by which it must start, and is dropped if its moment passes. While the sergeant's maul is moving
  * the line on screen is put away and its clock stands. why: code/2026-12-22-captions-in-state
  */
-import { BOUT_PHASE, BS, onFloor } from './bout';
+import { BOUT_PHASE, BOUT_SEAT, BS, awake, onFloor } from './bout';
 import { glassJamAt } from './battery-glass';
 import { T } from './config';
 import { DID, DRUM, DRUM_PHASE, DS, STRAW_OUT, drumAt, drumOver } from './drum';
 import { len } from './geom';
 import { IS, infirmaryWell, wellFree } from './infirmary';
+import { LINE, lineBout } from './line-bout';
 import { LINES, lineId, type LineKey } from './lines';
 import type { Mode } from './mode';
 import { PATIENT, PT, isSinking } from './patients';
@@ -161,6 +162,34 @@ function tellYard(w: World): void {
   }
 }
 
+/** What is said while the sergeant plays the goblin (line-bout.ts), each on the tick its moment starts. */
+function tellLine(w: World): void {
+  const st = w.bout!.state, d = w.drum!.state, now = st[BS.t] === 0, p = st[BS.phase];
+  if (d[DS.phase] === DRUM_PHASE.wild) {
+    const [cx, cy] = drumAt(w);
+    let outside = !w.talk!.told[lineId('wontShut')];
+    for (let i = 0; i < MAX_SEATS; i++) outside ||= !!w.seats.active[i] && onFloor(w, i) && len(w.bodies.x[i] - cx, w.bodies.y[i] - cy) > STRAW_OUT;
+    if (outside) say(w, 'wontShut', 4, { again: TALK.again });
+  }
+  if (d[DS.phase] !== DRUM_PHASE.calm) return;
+  if (st[BS.show]) {
+    if (now && p === BOUT_PHASE.tap) say(w, 'goneBram', 1, { again: 1 });
+    return;
+  }
+  if (st[BS.brief] === T(LINE.brief)) { unsay(w, 'goneBram'); say(w, 'gateLine', 1, { first: true }); }
+  if (!now) return;
+  if (p === BOUT_PHASE.raise && st[BS.fresh]) say(w, 'whenFalls', 1, { again: 1, first: true });
+  if (p === BOUT_PHASE.open) {
+    unsay(w, 'whenFalls');
+    let can = false; // somebody still up who has yet to land one
+    for (let i = 0; i < MAX_SEATS; i++) can ||= awake(w, i) && !(w.bout!.seat[i] & (BOUT_SEAT.beaten | BOUT_SEAT.done));
+    if (can) say(w, 'hitHard', 0.5, { again: 4, first: true });
+  }
+  if (p === BOUT_PHASE.thrown) unsay(w, 'hitHard');
+  if (p === BOUT_PHASE.tap) say(w, 'gone', 1, { again: 1, first: true });
+  if (p === BOUT_PHASE.kneel) say(w, 'notPast', 1, { first: true });
+}
+
 /**
  * The guard at the road out: repeated every `TALK.again` while someone stands by him, never over another line, and silent
  * while the drill is running, whose lines can't wait.
@@ -203,7 +232,7 @@ export function withTalk(m: Mode): Mode {
   return {
     ...m,
     state: (w, opts) => { m.state?.(w, opts); w.talk = newTalk(); },
-    director: (w) => { m.director(w); if (w.drum) tellYard(w); tellRoad(w); tellBattery(w); tickTalk(w); },
+    director: (w) => { m.director(w); if (lineBout(w)) tellLine(w); else if (w.drum) tellYard(w); tellRoad(w); tellBattery(w); tickTalk(w); },
     pools: (w) => [...(m.pools?.(w) ?? []), w.talk!],
   };
 }

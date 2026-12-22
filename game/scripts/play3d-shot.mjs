@@ -136,7 +136,16 @@ const SHOTS = [
   { name: 'chwall-0-12', q: 'shot=chwall&cam=12&local=0&chwall=0' },
   { name: 'chwall-50-12', q: 'shot=chwall&cam=12&local=0&chwall=0.5' },
   { name: 'chwall-100-12', q: 'shot=chwall&cam=12&local=0&chwall=1' },
-  // the sergeant's bout in the drum room (--only bout-raise,bout-open,bout-thrust,bout-kneel; -close zoomed in)
+  // the sergeant playing the goblin at the practice room's line (--only line-show,line-beaten,line-wait,line-raise,line-open,line-thrown,line-tap,line-sit)
+  { name: 'line-show', q: 'shot=line-show&cam=30' },
+  { name: 'line-beaten', q: 'shot=line-beaten&cam=30' },
+  { name: 'line-wait', q: 'shot=line-wait&cam=30' },
+  { name: 'line-raise', q: 'shot=line-raise&cam=30' },
+  { name: 'line-open', q: 'shot=line-open&cam=30' },
+  { name: 'line-thrown', q: 'shot=line-thrown&cam=30' },
+  { name: 'line-tap', q: 'shot=line-tap&cam=30' },
+  { name: 'line-sit', q: 'shot=line-sit&cam=30' },
+  // the sergeant's bout in the guards' yard (--only bout-raise,bout-open,bout-thrust,bout-kneel; -close zoomed in)
   { name: 'bout-raise', q: 'shot=bout-raise' },
   { name: 'bout-open', q: 'shot=bout-open' },
   { name: 'bout-thrust', q: 'shot=bout-thrust' },

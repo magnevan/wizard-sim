@@ -61,8 +61,9 @@ export function sceneRoom({ file, doc }, scenes = KIT_SCENES) {
  * them on the source's scene (view3d/kit-scene.ts SCENES).
  */
 export const DERIVED_ROOMS = {
-  // the practice drum (sim drum.ts): the practice ground without its dummies, the drum on its open floor, the party south of it
-  drum: { from: 'practice', set: { starts: [[-1.8, 13], [1.8, 13], [-3.6, 14.4], [3.6, 14.4]], dummies: [], markers: [{ id: 'drum', x: 0, y: 3.5 }] } },
+  // the practice drum (sim drum.ts): the practice ground without its dummies, the drum on its open floor, the party at the foot of
+  // the steps the sergeant's line runs across (sim line-bout.ts), which are south of it
+  drum: { from: 'practice', set: { starts: [[-1.2, 13.6], [1.2, 13.6], [-1.2, 15.2], [1.2, 15.2]], dummies: [], markers: [{ id: 'drum', x: 0, y: -2 }] } },
 };
 
 /** The derived rooms of `rooms` (a room whose source isn't among them is left out). */

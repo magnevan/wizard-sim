@@ -557,6 +557,14 @@ export interface Party {
   sigilFull: Uint8Array;
 }
 
+/** Walk B's ambush (ambush.ts): its progress, and which bodies are its own. */
+export interface Ambush {
+  /** ambush.ts AS: the phase, and the tick of the soldier's thanks. */
+  state: Int32Array;
+  /** Per body: ambush.ts ATAG. */
+  tag: Uint8Array;
+}
+
 /**
  * The infirmary (infirmary.ts): its progress, and which vine group each body (a knot) is in. Only an infirmary world has one.
  */
@@ -635,6 +643,8 @@ export interface World {
   yard: Yard | null;
   /** The infirmary only (infirmary.ts). */
   inf: Infirmary | null;
+  /** Walk B's ambush (ambush.ts): the opening's one world only. */
+  ambush: Ambush | null;
   /** The practice drum's state (drum.ts). Only a drum world has one. */
   drum: Drum | null;
   /** A campaign area only: what the party has unlocked, carried between areas (Party). */
@@ -818,7 +828,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, drum: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, drum: null, party: mode.campaign ? newParty(opts.party) : null,
     events: [],
   };
   mode.state?.(w, opts);

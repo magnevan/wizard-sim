@@ -21,6 +21,7 @@ import { drumStruck, lateDrum, layDrum, newDrum, tickDrum } from './drum';
 import {
   INFIRMARY_CHECKPOINTS, atInfirmary, hasInfirmary, inInfirmary, infirmaryLeaveTo, infirmaryReached, lateInfirmary, newInfirmary, tickInfirmary,
 } from './infirmary';
+import { ambushAt, hasAmbush, inAmbush, newAmbush, tickAmbush } from './ambush';
 import { ROUTE, grantEverything, grantRoute } from './route';
 import { YARD_CHECKPOINTS, YS, YTAG, atYard, inYard, lateYard, newYard, sparRest, sparStandoff, sparTarget, tickYard, toYardGate, yardMarker, yardReached } from './yard';
 import type { Checkpoint, EnemyRules, Mode, ModeId, Possession, WorldOpts } from './mode';
@@ -307,7 +308,29 @@ function withInfirmary(m: Mode): Mode {
   };
 }
 
-export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: DRUM_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withInfirmary(OPENING_MODE) };
+/** The party on the ramp up to walk B's lawn, with the Life the infirmary gives, a few steps before the ambush shows. */
+function toAmbush(w: World): void {
+  grantRoute(w, EL.life, ROUTE.life);
+  if (!hasAmbush(w.def)) return;
+  const [x, y] = ambushAt(w.def);
+  for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) { w.bodies.x[i] = x + 13 + (i & 1) * 1.6; w.bodies.y[i] = y + 33 + (i >> 1) * 1.6; }
+}
+
+/** A world with walk B's ambush in it (ambush.ts): it runs beside the places' lessons, and its checkpoint comes before the battery's. */
+function withAmbush(m: Mode): Mode {
+  const list = m.checkpoints ?? [], at = list.findIndex((c) => c.id === 'battery');
+  return {
+    ...m,
+    state: (w, opts) => { m.state?.(w, opts); if (hasAmbush(w.def)) w.ambush = newAmbush(); },
+    director: (w) => { if (w.ambush) tickAmbush(w); m.director(w); },
+    sheltered: (w, i) => (m.sheltered?.(w, i) ?? false) || inAmbush(w, i),
+    onSpawn: (w, i) => { m.onSpawn?.(w, i); if (w.ambush) w.ambush.tag[i] = 0; },
+    pools: (w) => [...(m.pools?.(w) ?? []), ...(w.ambush ? [w.ambush] : [])],
+    checkpoints: [...list.slice(0, at), { id: 'ambush', name: 'The lawn below the battery: the ambush', apply: toAmbush }, ...list.slice(at)],
+  };
+}
+
+export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: DRUM_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withAmbush(withInfirmary(OPENING_MODE)) };
 
 const ROOM_MODE: Readonly<Record<Room, ModeId>> = {
   sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', drum: 'drum', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'opening',

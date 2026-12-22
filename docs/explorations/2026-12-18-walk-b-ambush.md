@@ -1,6 +1,6 @@
 # Walk B's ambush
 
-Design session with the user, 2026-12-18, in the project thread "Design the first encounters". The start court's beat (the bench machine, the postings) was set aside for later in the same thread. Design only: nothing here is built yet.
+Design session with the user, 2026-12-18, in the project thread "Design the first encounters". The start court's beat (the bench machine, the postings) was set aside for later in the same thread. The first playable version was built on 2026-12-22 ([how it runs](../decisions/code/2026-12-22-lawn-ambush.md)).
 
 ## The question
 

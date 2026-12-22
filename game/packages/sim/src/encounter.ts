@@ -91,8 +91,8 @@ export function archAt(g: Group, j: number): number {
   return g[g.length - 1][0];
 }
 
-/** Is body i an enemy of the fight? The yard's lesson bodies and the infirmary's vine knots, elsewhere in the one world, aren't. */
-export const inFight = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && !w.yard?.tag[i] && !w.inf?.tag[i];
+/** Is body i an enemy of the fight? The yard's lesson bodies, the infirmary's vine knots and walk B's ambush, elsewhere in the one world, aren't. */
+export const inFight = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && !w.yard?.tag[i] && !w.inf?.tag[i] && !w.ambush?.tag[i];
 
 /** The fight's enemies standing, and still to come out of the slots. */
 export function remaining(w: World): number {

@@ -86,6 +86,7 @@ export class StandinNotes {
     switch (e.kind) {
       case 'burst': {
         if (e.ev === EV.dismiss || e.ev === EV.wellDry || e.ev === EV.gutter) return;
+        if (e.ev === EV.boil && !this.standin.water && !this.standin.steam) return;   // boil.ts
         const cast = seatSpec(), sp = cast && burstSpec(w, e, cast);
         // a geyser going off bursts with its extra, drawn by that element's own effect (geyser.ts)
         const go = this.goneOff.find((g) => g.x === e.x && g.y === e.y);

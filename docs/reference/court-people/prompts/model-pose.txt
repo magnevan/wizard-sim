@@ -1,0 +1,5 @@
+Generate one image with your image generation tool, then save it as {OUT} in the current directory. Reply with just the file name.
+
+The first attached image is the approved design of a character in our game. The second is another character from the same game, drawn the way a model reference has to be.
+
+Draw exactly the character of the first image, the same face, hair, clothes, colours and proportions, as a reference for an image-to-3D tool: one person, full body, in a T-pose like the second image (arms straight out to the sides, level with the shoulders, hands open, fingers relaxed and empty, legs a little apart, feet flat), facing the viewer straight on at eye level. Nothing in the hands and nothing else in the picture. The whole figure with both hands is in frame with margin around it, centred, on a plain pure white background, softly and evenly lit, smooth clay-toy finish. The clothes keep their design but sit close to the body, so the figure can be rigged and animated; no loose ends hang free.

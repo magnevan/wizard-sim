@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { KIND, MAX_BODIES, MAX_SEATS, type RoomDef, yardNear, patientsHere, type World, wellFree, markerOf, silence, silenceClock, SILENCE } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, type RoomDef, yardNear, patientsHere, type World, wellFree, stationOn, markerOf, silence, silenceClock, SILENCE } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -610,7 +610,7 @@ export class View3D implements GameView {
       this.batteryView.sync(w, ground);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
     }
     if (this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.folk.sync(this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));
-    this.folk.update(now / 1000, this.camera.target, this.camera.viewH, folkBeat(w), wellFree(w), this.hush(w, now / 1000, ground), oldSoldierHere(w) ? OLD_SOLDIER : undefined);
+    this.folk.update(now / 1000, this.camera.target, this.camera.viewH, folkBeat(w), wellFree(w), this.hush(w, now / 1000, ground), oldSoldierHere(w) ? OLD_SOLDIER : undefined, !!w.inf && stationOn(w, 0));
     spinKit(now / 1000);
     prof.end();
     prof.begin('ground bake'); prof.gpuBegin('ground bake'); this.bakeGround(); prof.gpuEnd(); prof.end();

@@ -4,14 +4,14 @@
  * what can be checked without ears; `npm run check:sound` renders the real thing offline in Chrome.
  */
 import { describe, expect, test } from 'vitest';
-import { ELEMENT_NAMES, ENEMY_KINDS, INTERACTIONS, SHAPE_NAMES, UI_SOUNDS, WEAPON_MOVES, clipsOf, composeCharge, composeAuraLoop, composeDeath, composeDismiss, composeDowned, composeDry, composeElement, composeFlight, composeFootstep, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak, composeShape, composeSpell, composeStop, composeSpring, composeSteamCloud, composeStrike, composeSustain, composeTelegraph, composeUi, composeBurning, composeFloorFire, composeSparkField, composeBlink, composeBlocked, composeHeal, composeStinger, runesOf, shapeOf, type ElementName, type Plan, type SpellSound } from '../src/audio/recipes';
+import { ELEMENT_NAMES, ENEMY_KINDS, INTERACTIONS, SHAPE_NAMES, UI_SOUNDS, WEAPON_MOVES, clipsOf, composeCharge, composeAuraLoop, composeDeath, composeDismiss, composeDowned, composeDry, composeElement, composeFlight, composeFootstep, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak, composeShape, composeSpell, composeStop, composeSpring, composeSteamCloud, composeStrike, composeSustain, composeTelegraph, composeUi, composeBurning, composeFloorFire, composeSparkField, composeBlink, composeBlocked, composeChargeFull, composeHeal, composeStinger, runesOf, shapeOf, type ElementName, type Plan, type SpellSound } from '../src/audio/recipes';
 import { LIFE_STUDIES, lifeStudy } from '../src/audio/life-studies';
 import { BANK } from '../src/audio/bank.gen';
 import { BUILT_IN_KITS, FIRE_KIT, useKit, layersOf, type Kit } from '../src/audio/kits';
 import { LAB_ONLY, SYNTH_IDS, SYNTH_LOOPS, renderSynth } from '../src/audio/synth';
 import { ENVS, LOOP_GRACE, Limiter, LoopTable, OPEN_HZ, envOfRoom, impulse, jitter, occlusion, pick, placeOf, runeMod, seeded, wallsBetween, type EnvName, type Listener, type WallSet } from '../src/audio/variation';
 import { SoundDirector, type SoundSink } from '../src/audio/director';
-import { EV, NO_INPUT, createWorld, devWavesFromStart, step, type SimEvent, type World } from '@wizard-sim/sim';
+import { EV, NO_INPUT, PHASE, createWorld, devWavesFromStart, step, type SimEvent, type World } from '@wizard-sim/sim';
 import { LoopbackHub, RollbackSession } from '@wizard-sim/net';
 import { demoInput, parseDemo } from '../src/demo';
 
@@ -195,7 +195,7 @@ function everyPlan(): Plan[] {
     for (const k of INTERACTIONS) out.push(composeInteraction(k, r));
     for (const k of ENEMY_KINDS) out.push(composeTelegraph(k, r), composeStrike(k, r));
     for (const k of UI_SOUNDS) out.push(composeUi(k));
-    out.push(composeHit(null, 3, r), composeHeal(r), composeDowned(), composeDry(), composeFootstep(r, true), composeBlink(), composeBlocked(r), composeRockBreak(r), composeRain(), composeSteamCloud(), composeSpring(), composeSparkField(), composeBurning(), composeFloorFire(), composeStinger('wave'), composeStinger('clear'), composeStinger('lose'));
+    out.push(composeHit(null, 3, r), composeChargeFull('arcane'), composeChargeFull('earth'), composeChargeFull('life'), composeHeal(r), composeDowned(), composeDry(), composeFootstep(r, true), composeBlink(), composeBlocked(r), composeRockBreak(r), composeRain(), composeSteamCloud(), composeSpring(), composeSparkField(), composeBurning(), composeFloorFire(), composeStinger('wave'), composeStinger('clear'), composeStinger('lose'));
   }
   return out;
 }
@@ -224,7 +224,7 @@ describe('recipes', () => {
     ['arcane', 'force', 'y-plasma-break'], ['arcane', 'place', 'y-plasma-fuse'], ['arcane', 'area', 'y-plasma-blast'],
   ])('%s %s plays its dedicated cast', (el, cast, onset) => {
     const { sink } = online(`${el},${el}/${cast}`, 170);
-    const clips = [...sink.plays, ...sink.live.values()].flatMap(clipsOf);
+    const clips = [...sink.plays, ...sink.live.values()].filter((p) => p.name !== 'charge:arcane').flatMap(clipsOf); // (the rise before the cast is the old hum)
     expect(clips).toContain(onset);
     expect(clips.some((id) => /^(life-chime|water-gurgle|y-rise|arcane-bolt|y-arcane)/.test(id))).toBe(false);
     if (cast === 'place') expect(clips).toContain(el === 'life' ? 'y-life-breath' : 'y-plasma-blast');
@@ -588,44 +588,27 @@ describe('the director', () => {
   });
 
   test.each([
-    ['arcane,arcane/ringheld', 'arcane'],
-    ['earth,earth/force', 'rock'],
-    ['earth,life/force', 'heal-stone'],
-  ])('full charge plays once between the rise and release for %s in the Lab', (spell, voice) => {
+    ['arcane,arcane/ringheld', 'full:y-full-arcane'],
+    ['earth,earth/force', 'full:y-full-rock'],
+    ['earth,fire/force', 'full:y-full-rock'],
+    ['earth,life/force', 'full:y-full-life'],
+  ])('a full charge sounds once, after the rise and before the release: %s', (spell, full) => {
     const d = new SoundDirector(new FakeSink()), w = createWorld(7, 1, { room: 'sanctum' });
-    const demo = parseDemo(spell)!, heard: string[] = [];
-    d.fullStudy = member => ({ name: member, layers: [], wet: 0 });
-    d.onPlan = name => heard.push(name);
+    const demo = parseDemo(spell)!, heard: string[] = [], rising = () => w.seats.phase[0] === PHASE.charge || w.seats.weaponArm[0] > 0;
+    let loops = 0;
+    d.onPlan = (name, looped) => { if (name) { heard.push(name); if (looped && /charge/.test(name)) loops++; } };
     for (let t = 0; t < 100; t++) {
       w.seats.runes.fill(5);
       const input = demoInput(w, t, 0, demo);
       step(w, [t >= 82 ? { ...input, buttons: 0 } : input, NO_INPUT, NO_INPUT, NO_INPUT]);
+      if (heard.includes(full) && t < 82) expect(rising()).toBe(true);
       d.afterStep(w, () => true);
       d.frame(w, ear, t / 60);
     }
-    expect(heard.filter(name => name === voice)).toEqual([voice]);
-    expect(heard.slice(0, heard.indexOf(voice)).some(name => name.startsWith('charge:'))).toBe(true);
-    if (voice === 'arcane') expect(heard.indexOf('kit:nova')).toBeGreaterThan(heard.indexOf(voice));
-  });
-
-  test('outside the Lab a full charge is silent, and a held nova has no rise', () => {
-    for (const spell of ['arcane,arcane/ringheld', 'earth,earth/force', 'earth,life/force']) {
-      const run = (hide: boolean): string[] => {
-        const d = new SoundDirector(new FakeSink(), seeded(1)), w = createWorld(7, 1, { room: 'sanctum' }), demo = parseDemo(spell)!, heard: string[] = [];
-        d.onPlan = name => heard.push(name);
-        for (let t = 0; t < 80; t++) {
-          w.seats.runes.fill(5);
-          step(w, [demoInput(w, t, 0, demo), NO_INPUT, NO_INPUT, NO_INPUT]);
-          if (hide) w.events = w.events.filter(e => e.ev !== EV.chargeFull);
-          d.afterStep(w, () => true);
-          d.frame(w, ear, t / 60);
-        }
-        return heard;
-      };
-      const heard = run(false);
-      expect(heard).toEqual(run(true));
-      if (spell.startsWith('arcane')) expect(heard.some(name => /charge/.test(name))).toBe(false);
-    }
+    expect(heard.filter(name => name === full)).toEqual([full]);
+    expect(loops).toBe(1);
+    expect(heard.findIndex(name => /charge/.test(name))).toBeLessThan(heard.indexOf(full));
+    if (spell.startsWith('arcane')) expect(heard.indexOf('kit:nova')).toBeGreaterThan(heard.indexOf(full));
   });
 
   test('a real fight plays through the director without throwing, within its limits', () => {

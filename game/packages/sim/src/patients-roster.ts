@@ -22,7 +22,7 @@ export interface Patient {
   /** The way in, from the end of the road (WAY_IN) to the spot. */
   readonly way: readonly (readonly [number, number])[];
   /** Sinking: the cot a nurse takes them to (its kit scene id), and the way there; its last point is the cot's foot. */
-  readonly cot?: string;
+  readonly cot?: `cot-${'n1' | 'n2'}-${number}`;
   readonly toCot?: readonly (readonly [number, number])[];
 }
 
@@ -37,7 +37,7 @@ export const PATIENTS: readonly Patient[] = [
   { id: 'archer', name: 'Tobin', model: 'wounded', carries: 'soldier-bow', sinking: true, wizards: 1, back: 12, spot: [13, 1], stand: [7.2, -0.6],
     way: [], cot: 'cot-n2-1', toCot: [[15, -6.5], [16.3, -10.2]] },
   { id: 'third', name: 'Edda', model: 'wounded2', sinking: true, wizards: 3, back: 4, spot: [7, -7.2], stand: [9.4, -4.4],
-    way: [[12, 5]], cot: 'cot-w1-4', toCot: [[0, -6.2], [-8, -5.5], [-12, -1.5], [-19, 1.5], [-22.8, 1]] },
+    way: [[12, 5]], cot: 'cot-n2-2', toCot: [[11.5, -5.8], [17, -7], [19.4, -10.4]] },
   // the rest sit down in a bunch, the first three close enough for one ring
   sitter('wick', 'Wick', 'wounded', 1, 16, 5.4, 9.2),
   sitter('joss', 'Joss', 'young-soldier', 1, 17.5, 7.6, 8.6),

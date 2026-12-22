@@ -65,11 +65,9 @@ const SPOTS: readonly (readonly [number, number])[] = [[0, -3.8], [3.4, -3.6], [
 
 /** Who of the saved comes: the ones who were sinking, who are soldiers and stand by the well since. */
 export const comrades = (w: World): Patient[] => savedPatients(w).filter((p) => p.sinking);
-/** The patient body i was, or undefined (the view draws them with their own model). */
-export const comradeOf = (w: World, i: number): Patient | undefined => {
-  const p = w.battery && w.bodies.kind[i] === KIND.ally ? w.battery.post[i] : 0;
-  return p >= POST.saved ? PATIENTS[p - POST.saved] : undefined;
-};
+/** The patient body i was, as an index into PATIENTS, or -1 (the view draws them as the same person). */
+export const comradeAt = (w: World, i: number): number => w.battery && w.bodies.kind[i] === KIND.ally ? Math.max(-1, w.battery.post[i] - POST.saved) : -1;
+export const comradeOf = (w: World, i: number): Patient | undefined => PATIENTS[comradeAt(w, i)];
 export const atGate = (w: World, i: number): boolean => !!w.battery && w.battery.post[i] !== POST.none && w.bodies.kind[i] === KIND.ally;
 /** Her body here, or -1. */
 export function sergeantAtGate(w: World): number {

@@ -41,15 +41,16 @@ describe('the sergeant at the battery', () => {
     expect(w.bodies.y[her]).toBeGreaterThan(gy + 10); // down the road, not in front of you
     expect(foes(w).length).toBeGreaterThan(0);
     let through = false, prey = -1;
+    const pass = () => { hear(); if (Math.abs(w.bodies.y[her] - gy) < 0.5) through ||= Math.abs(w.bodies.x[her] - gx) < 3.5; };
+    until(w, () => captionNow(w)?.key === 'thatWasTwo', 30, pass);
+    expect(phase(w)).toBe(GP.charge); // as she runs up, so that you look round
     until(w, () => phase(w) === GP.lean, 30, () => {
-      hear();
-      if (Math.abs(w.bodies.y[her] - gy) < 0.5) through ||= Math.abs(w.bodies.x[her] - gx) < 3.5;
+      pass();
       if (phase(w) === GP.swing) prey = w.battery!.guard[GS.prey];
     });
     expect(through).toBe(true);
     expect(w.bodies.down[prey]).toBeGreaterThan(0);
     expect(w.bodies.hp[prey]).toBeGreaterThan(0); // yours to finish
-    until(w, () => captionNow(w)?.key === 'thatWasTwo', 6, hear);
     expect(said).toContain('hornTwice');
     until(w, () => { const p = guardPost(w, her)!; return phase(w) === GP.post && Math.hypot(w.bodies.x[her] - p[0], w.bodies.y[her] - p[1]) < 0.3; }, 40);
     expect(w.battery!.guard[GS.charged]).toBe(1);
@@ -99,6 +100,16 @@ describe('the sergeant at the battery', () => {
     expect(b.target[gob]).not.toBe(i);
     until(w, () => b.down[i] === 0, GATE_HOLD.out + 1);
     expect(b.hp[i]).toBeGreaterThan(1);
+  });
+
+  it('is held by a wizard\'s cold or lightning, and goes on after', () => {
+    const w = dry(), b = w.bodies;
+    until(w, () => phase(w) === GP.charge, 40);
+    const her = sergeantAtGate(w), t = w.battery!.guard[GS.t], y = b.y[her];
+    b.frozen[her] = 60;
+    for (let k = 0; k < 30; k++) step(w, NONE);
+    expect([w.battery!.guard[GS.t], b.y[her]]).toEqual([t, y]);
+    until(w, () => phase(w) === GP.lean, 10);
   });
 
   it('looks west with you once the glass runs, and stays', () => {

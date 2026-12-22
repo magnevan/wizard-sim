@@ -6,7 +6,7 @@
  * the line on screen is put away and its clock stands. why: code/2026-12-22-captions-in-state
  */
 import { siteOf } from './battery';
-import { sergeantSpeaks } from './battery-guard';
+import { sergeantCame, sergeantSpeaks } from './battery-guard';
 import { BSTEP } from './battery-waves';
 import { BOUT_PHASE, BS, onFloor } from './bout';
 import { glassJamAt } from './battery-glass';
@@ -177,7 +177,7 @@ function tellGuard(w: World): void {
 function tellRoad(w: World): void {
   // said to whoever goes out by the main gate, whatever they did in the yard; once that is over, called after them sooner
   const over = !!w.drum && w.drum.state[DS.phase] === DRUM_PHASE.done;
-  if (w.battery) greetAt(w, 'court--gate-battery', 'horn', over ? TALK.call : TALK.near);
+  if (w.battery && !sergeantCame(w)) greetAt(w, 'court--gate-battery', 'horn', over ? TALK.call : TALK.near);
   if (over) greetAt(w, 'court--gate-battery', 'wellLight');
   if (w.inf && !wellFree(w)) greetAt(w, 'infirmary--gate-court', 'thorns');
   // called for the first of the sinking, as she lies down
@@ -187,7 +187,7 @@ function tellRoad(w: World): void {
   tellGuard(w);
 }
 
-/** The battery's end: the horn as the well runs dry, the sergeant once her maul has come down, and the crunch as the returning glass jams, out of everyone's sight. */
+/** The battery's end: the horn as the well runs dry, the sergeant as she runs to the party, and the crunch as the returning glass jams, out of everyone's sight. */
 function tellBattery(w: World): void {
   if (w.battery && siteOf(w.def).lotus) {
     if (w.battery.wellT[1] > T(TALK.horn) && w.enc.state[1] <= BSTEP.hands) say(w, 'hornTwice', 4);

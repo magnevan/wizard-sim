@@ -10,7 +10,7 @@ topic: Sim and determinism
 **Decision.** `sim/src/battery-guard.ts` keeps one byte a body (`battery.post`: her, the guard, or which patient) and five numbers for what she is doing (`battery.guard`).
 
 - The guard and the saved are ordinary allied soldiers. Two hooks hold them: `EnemyRules.allyPost`, where they stand, and the new `allyMinds`, which enemies they may go for. `Mode.spares` keeps their last health, and an enemy doesn't go for a spared one while it lies floored.
-- She is the yard's archetype, passive, moved and swung by her own code as in the yard (`bout.ts`), here with `steer` so that she goes round the well. Her yard body leaves the world once nobody is near the yard, so there is one of her.
+- She is the yard's archetype, passive, moved and swung by her own code as in the yard (`bout.ts`), here with `steer` so that she goes round the well. Her yard body leaves the world once the drill is over and nobody is near the yard. Until then there are two of her, and only a party split between yard and battery could tell.
 - Their bodies exist only while a wizard is within 60 u of the gate. On the way back they are at their posts.
 - Who comes is read from `w.party.saved`, so it holds after a save or a jump.
 - The hurt people's models have no attack. All of Meshy's people share one skeleton, so on loading they are lent the guard's slash (`model-pose.ts` LENT: its turns above the hips, not his proportions) and his sword. It costs no new file.

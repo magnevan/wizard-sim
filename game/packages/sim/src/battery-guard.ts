@@ -22,7 +22,7 @@ import { DS, drumOver } from './drum';
 import { EL } from './elements';
 import { inFight } from './encounter';
 import { len } from './geom';
-import { HIT_KIND, addKnock } from './hit';
+import { addKnock } from './hit';
 import { steer } from './nav';
 import { savedPatients } from './patients';
 import { PATIENTS, type Patient } from './patients-roster';
@@ -40,10 +40,10 @@ export const GATE_HOLD = {
   run: 7, follow: 4, haste: 1.9,
   /** She charges a goblin this near a wizard and this near the gate (u), for this long at most (s). */
   upon: 7, charge: 26, chase: 5,
-  /** u from her goblin she stops to raise the maul; s it is up, falls, and lies there; u it reaches; s whoever it meets stays down. */
-  close: 1.8, raise: 1.2, swing: 0.6, lean: 1, reach: 4.5, floor: 2.5,
-  /** What her swing takes, and how hard it pushes (u/s): it floors a goblin, it doesn't kill one. */
-  dmg: 8, knock: 6,
+  /** u from her goblin she stops to raise the maul; s it is up, falls, and lies there; u it reaches; s whoever it meets stays down, by the well and at the gate (where she swings again and again). */
+  close: 2.4, raise: 1.2, swing: 0.6, lean: 1, reach: 4.5, floor: 3.5, floorHome: 1.5,
+  /** u/s her swing pushes: it floors goblins and takes nothing from them. */
+  knock: 6,
   /** u from their post within which they go for an enemy. */
   keep: 6,
   /** s one of them lies at the last of their health, and the share they get up with. */
@@ -61,10 +61,10 @@ export const GP = { post: 0, charge: 1, raise: 2, swing: 3, lean: 4 } as const;
 export const newGuard = () => new Int32Array([GP.post, 0, -1, 0, 0]);
 
 /** Where they stand, u from the gate's middle: she in the middle, the guard, then whoever was saved. */
-const SPOTS: readonly (readonly [number, number])[] = [[0, -4.4], [3, -3.4], [-3, -3.4], [5.8, -2.6], [-5.8, -2.6]];
+const SPOTS: readonly (readonly [number, number])[] = [[0, -3.8], [3.4, -3.6], [-3.4, -3.6], [6.6, -3.4], [-6.6, -3.4]];
 
 /** Who of the saved comes: the ones who were sinking, who are soldiers and stand by the well since. */
-const comrades = (w: World): Patient[] => savedPatients(w).filter((p) => p.sinking);
+export const comrades = (w: World): Patient[] => savedPatients(w).filter((p) => p.sinking);
 /** The patient body i was, or undefined (the view draws them with their own model). */
 export const comradeOf = (w: World, i: number): Patient | undefined => {
   const p = w.battery && w.bodies.kind[i] === KIND.ally ? w.battery.post[i] : 0;
@@ -156,23 +156,22 @@ function stride(w: World, her: number, x: number, y: number, near: number, speed
 
 /** The maul comes down: whatever of theirs is near her is put on its back. */
 function floorThem(w: World, her: number): void {
-  const b = w.bodies;
+  const b = w.bodies, [px, py] = guardPost(w, her)!, down = T(len(b.x[her] - px, b.y[her] - py) > GATE_HOLD.keep ? GATE_HOLD.floor : GATE_HOLD.floorHome);
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
     if (!inFight(w, i) || b.hp[i] <= 0) continue;
     const dx = b.x[i] - b.x[her], dy = b.y[i] - b.y[her], d = len(dx, dy) || 1;
     if (d - b.r[i] > GATE_HOLD.reach) continue;
-    b.hp[i] -= GATE_HOLD.dmg; b.lastHit[i] = w.clock[0];
-    b.lastEl[i] = EL.earth; b.lastMix[i] = 0; b.lastKind[i] = HIT_KIND.melee; b.lastDX[i] = dx / d; b.lastDY[i] = dy / d;
-    b.down[i] = Math.max(b.down[i], T(GATE_HOLD.floor));
+    b.down[i] = Math.max(b.down[i], down);
     addKnock(w, i, dx / d, dy / d, GATE_HOLD.knock);
-    w.events.push({ tick: w.clock[0], kind: 'hit', who: i, x: b.x[i], y: b.y[i], amount: GATE_HOLD.dmg, look: 0 });
   }
   w.events.push({ tick: w.clock[0], kind: 'burst', who: her, x: b.x[her], y: b.y[her], amount: GATE_HOLD.reach, look: EL.earth });
 }
 
 /** What she does now. */
 function sergeant(w: World, her: number): void {
-  const b = w.bodies, g = w.battery!.guard, [px, py] = guardPost(w, her)!, t = ++g[GS.t];
+  const b = w.bodies, g = w.battery!.guard, [px, py] = guardPost(w, her)!;
+  if (b.down[her] <= 0 && (b.frozen[her] > 0 || b.stun[her] > 0)) return; // a wizard's cold or lightning holds her where she is
+  const t = ++g[GS.t];
   const go = (phase: number) => { g[GS.phase] = phase; g[GS.t] = 0; };
   b.kx[her] = b.ky[her] = 0;
   if (b.down[her] > 0) { go(GP.post); g[GS.prey] = -1; return; }
@@ -256,11 +255,11 @@ export function tickGuard(w: World, fighting: boolean, over: boolean): void {
 export function guardAgain(w: World): void { w.battery!.guard[GS.charged] = 0; }
 /** A start past the fight: they stand at the gate already. */
 export function guardThere(w: World): void { if (siteOf(w.def).lotus) w.battery!.guard[GS.came] = w.battery!.guard[GS.charged] = 1; }
-/** Has her maul just come down for the party, or is the fight won (`won`) without it and she at her post? Then she says her line. */
+/** Is she on her way to the well for the party, or is the fight won (`won`) without that and she at her post? Then she says her line. */
 export function sergeantSpeaks(w: World, won: boolean): boolean {
   const i = sergeantAtGate(w), g = w.battery?.guard;
-  if (i < 0 || !g) return false;
-  if (g[GS.charged]) return g[GS.phase] === GP.lean && w.battery!.wellT[2] === 0;
+  if (i < 0 || !g || w.battery!.wellT[2] > 0) return false;
+  if (g[GS.charged]) return g[GS.phase] !== GP.post;
   const [x, y] = guardPost(w, i)!;
   return won && len(w.bodies.x[i] - x, w.bodies.y[i] - y) < 1;
 }

@@ -8,8 +8,8 @@
  * All of it is read from w.bout, so a rollback needs nothing undone.
  */
 import * as THREE from 'three';
-import { ARCH, BOUT, BOUT_PHASE, BS, GATE_HOLD, GP, GS, T, comradeOf, hopNow, sergeantAtGate, type World } from '@wizard-sim/sim';
-import { SWORD } from '../art/model-pose';
+import { ARCH, BOUT, BOUT_PHASE, BS, GATE_HOLD, GP, GS, T, comradeOf, comrades, hopNow, sergeantAtGate, type World } from '@wizard-sim/sim';
+import { SWORD, model } from '../art/model-pose';
 import type { BodyFx } from './fx/infusion';
 
 const REACH_COL = 0xff5a2a, OPEN_COL = 0xffd23a;
@@ -32,6 +32,14 @@ const play = (move: string, at: number, walk?: BodyFx['walk']): BodyFx => ({ lif
 /** The maul up, `t` s in: she sways with it; and falling, `u` of the way. */
 const maulUp = (t: number): BodyFx => play('smash', t < SMASH.up ? t : round(SMASH.up, SMASH.fall, (t - SMASH.up) * SWAY), 'legs');
 const maulFalls = (u: number): BodyFx => play('smash', SMASH.fall + (SMASH.hit - SMASH.fall) * u ** 1.5);
+
+let gateAsked = false;
+/** Fetches the gate's people as the battery's well runs dry, some seconds before they run in: a start there has none of them loaded. */
+export function loadGate(w: World): void {
+  if (gateAsked || !w.battery || !(w.battery.wellT[1] > 0 || w.battery.guard[GS.came])) return;
+  gateAsked = true;
+  for (const slug of ['sergeant', 'guard', ...comrades(w).map((p) => p.model)]) model(slug);
+}
 
 /** The south gate's people at the battery (sim battery-guard.ts): her swing, and what the ones you saved have in hand; null for anybody else. */
 export function gateBodyFx(w: World, i: number, alpha = 0): BodyFx | null {

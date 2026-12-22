@@ -5,14 +5,14 @@ topic: The opening and the battery
 ---
 # The sergeant comes to the battery and holds its gate; the well stays yours
 
-**Decision.** As the well runs dry the horn sounds twice, the call she named at the main gate. When the first goblins of the fight on foot are nearly on you, the sergeant runs in by the south gate, puts the goblin nearest a wizard on its back with the yard's slow round swing, says "That was two. The gate's ours. The well's yours." and goes back to the gate. She, one guard and whoever of the sinking you saved at the infirmary stand there, with their own faces and what they came with, and hold it.
+**Decision.** As the well runs dry the horn sounds twice, the call she named at the main gate. When the first goblins of the fight on foot are nearly on you, the sergeant runs in by the south gate calling "That was two. The gate's ours. The well's yours.", puts the goblin nearest a wizard on its back with the yard's slow round swing, and goes back to the gate. She, one guard and whoever of the sinking you saved at the infirmary stand there, with their own faces and what they came with, and hold it.
 
 - They stand at the gate, not round the well: a wizard's nova would cut them down, and the fight at the well is yours. They go only for what comes within 6 u of their spot. Her charge to the well is the one exception, once.
-- Her swing floors everything near her for 2.5 s and hardly hurts it. Finishing is yours. In the scripted runs the gate's people killed 0 to 2 of the 10 to 39 goblins.
+- Her swing floors everything near her for 3.5 s (1.5 s at the gate, where she swings again and again) and takes no health. Finishing is yours. In the scripted runs the gate's people killed 0 to 3 of the 10 to 39 goblins.
 - They can be hurt and healed, and go down for 4 s at the last of their health. They don't die here.
 - After X she looks west along the glass with you and says nothing. She stays.
 - Nobody saved: she and the guard come all the same.
-- The fight on foot counts the goblins already about as the well runs dry, and sends only what makes up the number (7 for one wizard, 5 more for each friend; at least 2 a wizard and one), then 2 a wizard and one once more. It took 105, 159 and 160 s in the scripted runs with 1, 2 and 4 wizards, and takes 58, 68 and 72 s now. The last archer stays round the well instead of backing off across the map.
+- The fight on foot counts the goblins already about as the well runs dry, and sends only what makes up the number (7 for one wizard, 5 more for each friend; at least 2 a wizard and one), then 2 a wizard and one once more. It took 105, 159 and 160 s in the scripted runs with 1, 2 and 4 wizards, and takes 80, 78 and 82 s now. The last archer stays round the well instead of backing off across the map.
 - At the main gate she says "Two on the horn, and I come." to everyone, whatever they did in the yard.
 
 **Why.** She promised to come, and the ones you mended were worth mending. The long fight on foot was a slog after the climax.

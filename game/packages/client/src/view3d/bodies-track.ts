@@ -13,7 +13,7 @@ import {
 import type { RigKind, RigState } from '../art/rig-state';
 import { comboNext } from '../art/live-pose';
 import { attackK, hitT } from '../art/enemy-attacks';
-import { HURT_S } from '../art/live-pose';
+import { HURT_S, riseLead, riseTail } from '../art/live-pose';
 import { infusion } from '../art/infuse';
 import { extrasOf } from '../art/accent';
 import { HitStops } from './hitstop';
@@ -35,6 +35,7 @@ export interface Fallen { who: number; tick: number; x: number; y: number; face:
 /** A fresh RigState (art/rig-state.ts). */
 const blankRig = (): RigState => ({
   kind: 'goblin', pal: 0, variant: 0, seed: 0, face: 0, spd: 0, ph: 0, idle: 0, vx: 0, vy: 0, prep: 0, cast: 0, sq: 0, dead: 0,
+  fell: NaN, toUp: 0, fallFace: 0, revived: 0,
   burn: 0, burnF: 0, wet: 0, wetF: 0, frozen: 0, chill: 0, shock: 0, flash: 0, punch: -1, smash: -1, draw: 0, atk: -1, hold: 0, hitT: NaN, hurtT: NaN, swing: 0, faceT: 0, dist: 0, turnPh: 0, shot: 0, shotT: 0, blow: 0, charge: 0, tb: 0, tbSince: 0, tbTo: NaN, stage: 0, spinFace: NaN, spin: 0, combo: 0, aimed: 0, weapon: 0, guard: 0, infuse: 0, block: 0,
   bare: 0,
 });
@@ -89,6 +90,11 @@ export class BodyTrack {
   private recK = new Float32Array(MAX_BODIES);
   /** When each body's flinch (a `hurt` clip) last started: a full hit starts one once the last has played out (HURT_S). */
   private hurtAt = new Float64Array(MAX_BODIES).fill(-9);
+  /** Each body's last knockdown: when it fell (NaN none), when it can act again (Infinity while out of health), and the facing it fell with (rad). */
+  private fellAt = new Float64Array(MAX_BODIES).fill(NaN);
+  private upAt = new Float64Array(MAX_BODIES);
+  private fallFace = new Float64Array(MAX_BODIES);
+  private revived = new Uint8Array(MAX_BODIES);
   private swingN = new Uint16Array(MAX_BODIES);
   private lastHitT = new Float64Array(MAX_BODIES).fill(NaN);
   private hitAt = new Float64Array(MAX_BODIES).fill(NaN);
@@ -231,9 +237,10 @@ export class BodyTrack {
     for (let i = 0; i < MAX_BODIES; i++) {
       if (!b.kind[i]) continue;
       if (this.prevKind[i] !== b.kind[i]) {
-        this.prevX[i] = b.x[i]; this.prevY[i] = b.y[i]; this.dist[i] = 0; this.flashT[i] = -9; this.hurtAt[i] = -9; this.hitAt[i] = NaN;
+        this.prevX[i] = b.x[i]; this.prevY[i] = b.y[i]; this.dist[i] = 0; this.flashT[i] = -9; this.hurtAt[i] = -9; this.hitAt[i] = NaN; this.fellAt[i] = NaN;
         this.prevFace[i] = b.face[i]; this.turnPh[i] = 0; this.turnOwe[i] = 0;
       }
+      this.knockdown(w, i, t);
       const d = Math.hypot(b.x[i] - this.prevX[i], b.y[i] - this.prevY[i]);
       this.spd[i] += ((d * 60) / 4.2 - this.spd[i]) * 0.3;
       this.dist[i] += d * DIST_PX;
@@ -259,6 +266,24 @@ export class BodyTrack {
       const force = fromCast && (id === CAST_ID.force || id === CAST_ID.conjure);
       const cast = ph === PHASE.channel || (force && ph === PHASE.recover) || t < this.holdUntil[i] ? 1 : 0;
       this.castS[i] += (cast - this.castS[i]) * 0.35;
+    }
+  }
+
+  /** Body i's knockdown at this step: a new one, a longer one (knocked over again if it was getting up), or its end. */
+  private knockdown(w: World, i: number, t: number): void {
+    const b = w.bodies, out = b.downed[i] > 0, was = this.fellAt[i] === this.fellAt[i], up = this.upAt[i];
+    if (out || b.down[i] > 0) {
+      const ends = out ? Infinity : t + b.down[i] / 60;
+      const rising = was && t > up - riseLead(up - this.fellAt[i]);
+      if (!was || (rising && ends > up + 0.01)) {
+        this.fellAt[i] = t; this.revived[i] = 0;
+        // thrown onto its back along the knock; with none (a faint), straight back
+        this.fallFace[i] = Math.hypot(b.kx[i], b.ky[i]) > 0.5 ? Math.atan2(-b.ky[i], -b.kx[i]) : b.face[i] * TAU;
+      }
+      this.upAt[i] = ends;
+    } else if (was) {
+      if (up === Infinity) { this.upAt[i] = t; this.revived[i] = 1; }
+      else if (t - up > riseTail(this.revived[i] > 0)) this.fellAt[i] = NaN;
     }
   }
 
@@ -316,6 +341,8 @@ export class BodyTrack {
     s.hurtT = ha >= 0 && ha < HURT_S ? ha : NaN;
     s.flash = fa < 0 ? 0 : this.flashSoft[i] ? (fa < 0.08 ? 4 : 0) : fa < 0.05 ? 16 : fa < 0.1 ? 9 : fa < 0.18 ? 4 : 0;
     s.dead = b.downed[i] ? 1 : b.down[i] > 0 ? 0.7 : 0;
+    s.fell = t - this.fellAt[i]; s.toUp = this.upAt[i] - t; s.fallFace = this.fallFace[i]; s.revived = this.revived[i];
+    if (s.toUp < -riseTail(s.revived > 0)) s.fell = NaN;
     s.burn = b.burn[i] > 0 ? (b.burnPool[i] < 10 ? 0.5 : 1) : 0;
     s.burnF = s.burn ? Math.floor(ct * 16) % 4 : 0;
     s.wet = b.wet[i] > 0 ? Math.max(0.35, b.soak[i] > 0 ? b.soak[i] : 1) : 0;   // drying as the soak drains (sim hit.ts soakOf)

@@ -20,7 +20,7 @@ ROLES = {
     'shieldbearer': {'walk': 'walking', 'run': 'running', 'attack': ['thrust_slash', 'shield_push'], 'death': 'knock_down',
                      'tune': {'thrust_slash': {'hit': 8, 'end': 10}}},
     'hooker': {'walk': 'walking', 'run': 'running', 'attack': ['crouch_pull_and_throw'], 'death': 'knock_down', 'grade': (0.84, 0.93, 0.9)},
-    'chieftain': {'walk': 'walking', 'run': 'running', 'attack': ['heavy_hammer_swing'], 'death': 'knock_down'},
+    'chieftain': {'walk': 'walking', 'run': 'running', 'attack': ['heavy_hammer_swing'], 'death': 'knock_down', 'loops': {'rise': 'fall_arise'}},
     # the wizard: the staff's shove and weapon Strike as its attack; spell moves as one-shots with a release frame
     # (`casts`, found like an attack's hit), gathering as a loop (`loops`, the whole clip)
     'wizard': {'walk': 'walking_man', 'run': 'running', 'attack': ['right_hand_sword_slash'], 'death': 'knock_down',
@@ -39,7 +39,9 @@ ROLES = {
                'cast_times': {'shoot': {'first': 2.0, 'hit': 3.25, 'last': 4.75}, 'bolt': {'first': 0.2, 'hit': 0.6, 'last': 1.9}},
                # the guard clips (round 3): Meshy text-to-motion, a buckler held across the chest (output/wizard/guard-block.glb) and a
                # crouch braced behind a tower shield (guard-brace.glb); the library's boxing guards held it under the hat brim
-               'loops': {'gather': 'mage_soell_cast_8', 'block': 'guard_block', 'brace': 'guard_brace'}},
+               'loops': {'gather': 'mage_soell_cast_8', 'block': 'guard_block', 'brace': 'guard_brace',
+                         # up from a knockdown (output/wizard/fall-rise.glb, library Arise): flat on the back, a hand, a knee, up
+                         'rise': 'fall_arise'}},
     # the infirmary's people (2026-12-05): scenery, no attacks and no death; each clip a loop the scene picks by name
     'nurse': {'walk': 'walking', 'run': 'running', 'attack': [],
               'loops': {'idle': 'idle', 'kneel': 'kneel_on_one_knee', 'fetch': 'crouch_pick_up', 'look': 'long_breathe'}},

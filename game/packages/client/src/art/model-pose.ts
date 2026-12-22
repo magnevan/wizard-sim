@@ -56,6 +56,11 @@ export interface LivePose {
    * the pose last shown into the new one, its gap closing with this half-life (s). Unset: no blending (the goblins).
    */
   hl?: number;
+  /**
+   * The death clip as a knockdown the body gets up from (live-pose.ts knockPose): it keeps hold of its props, blends like any
+   * other move, and is thrown only this share as high above standing as the clip throws it.
+   */
+  knock?: number;
   /** The clock for blending (s); by default the page's. */
   now?: number;
   /** A jab: how far (model units) the shaft slides forward through the hands, along the facing. */
@@ -519,9 +524,11 @@ function expQ(x: number, y: number, z: number, out: THREE.Quaternion): THREE.Qua
  * Applies the body's blend to its nodes [lo, hi) after the clips posed them (pass 0: the bones, before the hips are placed;
  * pass 1: the soft props, after softProps aims them). Pass 0 also advances the springs and notices a transition.
  */
+/** A death (or a wizard out of health): the props drop and nothing blends. A knockdown plays the same clip but gets up again. */
+const dying = (p: LivePose): boolean => p.move === 'death' && p.knock === undefined;
 function blendPose(inst: Inst, key: string | undefined, p: LivePose, pass: 0 | 1, looping: boolean): void {
   const N = inst.blendNodes.length, lo = pass ? inst.nBones : 0, hi = pass ? N : inst.nBones;
-  if (!key || p.hl === undefined || p.move === 'death') { if (key && pass === 0) blends.delete(key); return; }
+  if (!key || p.hl === undefined || dying(p)) { if (key && pass === 0) blends.delete(key); return; }
   let b = blends.get(key);
   const now = p.now ?? liveNow();
   if (pass === 0) {
@@ -602,7 +609,7 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   inst.infuse.value = p.infuse ?? 0;
   for (const o of inst.hideOnSteam) o.visible = inst.infuse.value !== MAT_STEAM;
   // a held prop lets go early in the death and falls beside the body (dropProps): where it was when it let go
-  const fall = p.move === 'death' && inst.drops.length ? Math.min(DROP_AT, p.t) : -1;
+  const fall = dying(p) && inst.drops.length ? Math.min(DROP_AT, p.t) : -1;
   if (fall >= 0) {
     play(inst, [[clipName, 1, fall]]);
     place(inst, m, p);
@@ -634,6 +641,7 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   blendPose(inst, key, p, 1, looping);
   placeGuard(inst, p.guardUp ?? 0, sling, p.guardTime);
   if (fall >= 0) dropProps(inst, p.t - fall);
+  else if (p.knock !== undefined || p.move === 'rise') floorProps(inst);
 }
 
 /** Plays exactly these clips, each at its weight and time (update(0) applies them). */
@@ -663,7 +671,8 @@ function place(inst: Inst, m: Model, p: LivePose): void {
   inst.root.updateMatrixWorld(true);
   if (inst.hips) {   // sprites stay put (the game moves them): cancel the hips' travel over the ground, keep their rise and fall
     const h = inst.root.worldToLocal(inst.hips.getWorldPosition(v1));
-    inst.shift.position.set(-(h.x - inst.rest.x), 0, -(h.z - inst.rest.z));
+    const over = p.knock === undefined ? 0 : Math.max(0, h.y - inst.rest.y) * (1 - p.knock);
+    inst.shift.position.set(-(h.x - inst.rest.x), -over, -(h.z - inst.rest.z));
     inst.root.updateMatrixWorld(true);
   }
   inst.flash.value = p.flash ? 1 : 0;
@@ -708,6 +717,45 @@ function dropProps(inst: Inst, dt: number): void {
     m1.compose(dp, dq, ds).premultiply(inst.root.matrixWorld);
     m2.copy(d.node.parent!.matrixWorld).invert().multiply(m1);
     m2.decompose(d.node.position, d.node.quaternion, d.node.scale);
+    d.node.updateMatrixWorld(true);
+  }
+}
+
+/** The lowest corner of a prop's box as it stands, in the body's frame. */
+function lowestOf(inst: Inst, d: Drop): number {
+  d.node.updateWorldMatrix(true, false);
+  m1.copy(inst.root.matrixWorld).invert().multiply(d.node.matrixWorld);
+  let low = Infinity;
+  for (let c = 0; c < 8; c++) low = Math.min(low, v1.set(c & 1 ? d.box.max.x : d.box.min.x, c & 2 ? d.box.max.y : d.box.min.y, c & 4 ? d.box.max.z : d.box.min.z).applyMatrix4(m1).y);
+  return low;
+}
+/**
+ * A prop held through a knockdown stays out of the ground: where the hand's hold would sink it, it is tipped about the
+ * grip toward lying level, only as far as it needs, and lifted by whatever is left.
+ */
+function floorProps(inst: Inst): void {
+  inst.root.updateMatrixWorld(true);
+  for (const d of inst.drops) {
+    if (!d.node.visible || d.slide || lowestOf(inst, d) >= 0) continue;
+    const size = d.box.getSize(v1), long = size.x >= size.y && size.x >= size.z ? v2.set(1, 0, 0) : size.y >= size.z ? v2.set(0, 1, 0) : v2.set(0, 0, 1);
+    d.node.getWorldQuaternion(qa); d.node.parent!.getWorldQuaternion(qp).invert();
+    const a = long.applyQuaternion(qa).normalize(), flat = v3.set(a.x, 0, a.z);
+    if (flat.lengthSq() > 1e-4) {
+      const level = qb.setFromUnitVectors(a, flat.normalize());
+      let lo = 0, hi = 1;
+      for (let k = 0; k < 6; k++) {
+        const mid = (lo + hi) / 2;
+        d.node.quaternion.copy(qp).multiply(qi.identity().slerp(level, mid)).multiply(qa);
+        if (lowestOf(inst, d) >= 0) hi = mid; else lo = mid;
+      }
+      d.node.quaternion.copy(qp).multiply(qi.identity().slerp(level, hi)).multiply(qa);
+    }
+    const low = lowestOf(inst, d);
+    if (low < 0) {
+      v1.setFromMatrixPosition(d.node.matrixWorld).applyMatrix4(m2.copy(inst.root.matrixWorld).invert());
+      v1.y -= low;
+      d.node.position.copy(d.node.parent!.worldToLocal(v1.applyMatrix4(inst.root.matrixWorld)));
+    }
     d.node.updateMatrixWorld(true);
   }
 }

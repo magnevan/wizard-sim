@@ -66,11 +66,15 @@ PEOPLE = {
         'walking': ('master-rig/walking.glb', None, 0, None, False, 'board'),
     },
     'graduate-1': {
+        'cheer': ('graduate-1-cheer/animation.glb', 'motivational', 0, None, False, None),
+        'running': ('graduate-1-rig/running.glb', None, 0, None, False, None),
         'watch': ('graduate-1-show/animation.glb', None, 0.6, None, True, None),
         'after': ('graduate-1-clips/animation.glb', 'short_breathe', 0, None, False, 'clasp'),
         'walking': ('graduate-1-rig/walking.glb', None, 0, None, False, None),
     },
     'graduate-2': {
+        'cheer': ('graduate-2-clap/animation.glb', None, 0, None, False, None),
+        'running': ('graduate-2-rig/running.glb', None, 0, None, False, None),
         'watch': ('graduate-2-nervous/animation.glb', None, 0.6, None, True, 'hilt'),
         'after': ('graduate-2-clips/animation.glb', 'confused_scratch', 0, None, False, 'hilt'),
         'walking': ('graduate-2-rig/walking.glb', None, 0, None, False, 'hilt'),
@@ -83,7 +87,16 @@ TAKEN = {'clasp': ('graduate-1-shock/animation.glb', 0.42)}   # holds taken from
 FISTS = {'graduate-1': ('Right', 'Left'), 'graduate-2': ('Right', 'Left'), 'old-soldier': ('Right',)}
 # hair tinted after Meshy (its texture's red, green and blue times these): the court's golden light turns brown to red
 HAIR = {'graduate-1': (0.36, 0.40, 0.50), 'graduate-2': (0.66, 0.80, 0.98)}
+# a pointed hat, as metres on the bind pose: where the brim's middle is on the head, how far it tips back (degrees), its crown's
+# radius at the brim, and which way the point flops. Its cloth and band take the navy and gold of the coat's own texture
+HATS = {
+    'graduate-1': {'at': (0.02, 0.03, 1.47), 'tip': 9, 'crown': 0.275, 'flop': (0.5, 1)},
+    'graduate-2': {'at': (-0.015, 0.01, 1.50), 'tip': 9, 'crown': 0.25, 'flop': (-0.7, 1)},
+}
+NAVY, GOLD = (0.10, 0.11, 0.27), (0.82, 0.58, 0.20)   # what to look for in the coat's texture (sRGB)
 NOD = {('master', 'read'): 16}   # degrees the head bows on top of the clip
+# an open hand held out to the side, palm up, over (slug, move): s when it starts out, is out, starts back, is back
+OFFERS = {('master', 'say'): (0.35, 0.95, 1.75, 2.4)}
 FIST = (-0.03, 0.27, -0.06)   # the left fist from the chest's middle: to the left, ahead, up
 BLUE = (0.045, 0.12, 0.42)    # a guard's neckerchief, pressed into service
 OFF, WIDE = 0.018, 0.035      # the strap: off the shirt, and half its width
@@ -122,6 +135,15 @@ def wave_high(arm, s):
     k = max(0.0, min(1.0, s / 0.25, (2.2 - s) / 0.25)); swing = math.sin((s - 0.25) / 1.7 * 3 * math.tau)
     at = arm.pose.bones['RightArm'].head + Vector((-0.28 + 0.18 * swing, -0.08, 0.66 - 0.04 * abs(swing)))
     solve(arm, 'Right', frame((0.8 * swing - 0.35, -0.1, 1), (1, 0, 0)), at, k * k * (3 - 2 * k))
+
+
+def offer(arm, s, times):
+    """The right hand held out to the side at the shoulder, eased in and out by `times`, at s of the move."""
+    pose = arm.pose.bones; a, b, c, d = times
+    u = min(1, max(0, (s - a) / (b - a)), max(0, (d - s) / (d - c))); u = u * u * (3 - 2 * u)
+    if not u: return
+    mid = (pose['LeftArm'].head + pose['RightArm'].head) / 2
+    solve(arm, 'Right', frame((-0.92, -0.35, 0.2), (0.15, -0.25, 0.95)), mid + Vector((-0.62, -0.24, -0.02)), u)
 
 
 def ribbon(bm, pts, out, wide):
@@ -197,6 +219,65 @@ def sling(arm, mesh, mid, rot):
     cloth.vertex_groups.new(name=chest.name).add(range(len(cm.vertices)), 1, 'REPLACE')
     ev.to_mesh_clear()
     bpy.ops.object.select_all(action='DESELECT'); cloth.select_set(True); mesh.select_set(True)
+    bpy.context.view_layer.objects.active = mesh; bpy.ops.object.join()
+
+
+def swatch(mesh, want):
+    """The middle of the evenest patch of colour `want` in the body's texture, as a UV: what takes it needs no material of its own."""
+    img = next(n for n in mesh.data.materials[0].node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Base Color'].links[0].from_node.image
+    w, h = img.size; px = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)[..., :3]
+    B = 12; blocks = px[:h // B * B, :w // B * B].reshape(h // B, B, w // B, B, 3)
+    mean, dev = blocks.mean((1, 3)), blocks.std((1, 3)).sum(-1)
+    y, x = np.unravel_index(np.argmin(np.abs(mean - np.array(want)).sum(-1) + dev), dev.shape)
+    print('swatch', want, 'is', mean[y, x].round(2), 'spread', dev[y, x].round(3))
+    return ((x + 0.5) * B / w, (y + 0.5) * B / h)
+
+
+def part_boots(mesh):
+    """Takes out the faces Meshy left between the two legs, which stretch into a web as they stride."""
+    def side(v):
+        g = max(v.groups, key=lambda g: g.weight, default=None); n = mesh.vertex_groups[g.group].name if g else ''
+        return n[0] if n.endswith(('Leg', 'Foot', 'ToeBase', 'Toe_end')) and not n.endswith('UpLeg') else ''
+    sides = [side(v) for v in mesh.data.vertices]
+    bm = bmesh.new(); bm.from_mesh(mesh.data)
+    web = [f for f in bm.faces if len({sides[v.index] for v in f.verts} - {''}) == 2]
+    bmesh.ops.delete(bm, geom=web, context='FACES'); bm.to_mesh(mesh.data); bm.free()
+    print('web between the boots:', len(web), 'faces')
+
+
+def hat(mesh, at, tip, crown, flop):
+    """A tall pointed hat with a wide brim, worn by the head bone; the hair inside it is drawn in under the cloth."""
+    navy, gold = swatch(mesh, NAVY), swatch(mesh, GOLD)
+    at = Vector(at); turn = Matrix.Rotation(math.radians(-tip), 3, 'X'); back = turn.transposed()
+    for v in mesh.data.vertices:
+        p = back @ (v.co - at); r = math.hypot(p.x, p.y)
+        if p.z > -0.02 and abs(p.x) < 0.5 and abs(p.y) < 0.5:
+            most = crown * max(0.15, 0.9 - 0.9 * max(0, p.z))
+            if r > most: p.x *= most / r; p.y *= most / r
+            v.co = at + turn @ p
+    # rings from under the brim, out round its rim, up the band and the crown: (height, radius, cloth)
+    rings = [(0.0, crown * 0.8, 0), (-0.02, 0.36, 0), (-0.035, 0.455, 0), (-0.018, 0.47, 0), (0.002, 0.45, 0), (0.018, 0.34, 0), (0.03, crown + 0.012, 0),
+             (0.032, crown + 0.022, 1), (0.095, crown + 0.008, 1), (0.097, crown - 0.006, 0)]
+    TALL, N = 0.66, 28
+    for k in range(1, 9):
+        u = k / 9; rings.append((0.1 + (TALL - 0.1) * u, (crown - 0.006) * (1 - u) ** 0.86 + 0.012, 0))
+    bm = bmesh.new(); uv = bm.loops.layers.uv.new(mesh.data.uv_layers.active.name); rows = []
+    way = Vector((*flop, 0)).normalized()
+    def off(z): return way * 0.20 * max(0, (z - 0.25) / (TALL - 0.25)) ** 2 - Vector((0, 0, 0.09 * max(0, (z - 0.35) / (TALL - 0.35)) ** 2))
+    for z, r, _ in rings:
+        rows.append([bm.verts.new(at + turn @ (Vector((math.cos(a) * r, math.sin(a) * r, z)) + off(z))) for a in (math.tau * i / N for i in range(N))])
+    point = bm.verts.new(at + turn @ (Vector((0, 0, TALL)) + off(TALL)))
+    def paint(f, c):
+        for l in f.loops: l[uv].uv = c
+    for (a, b, ring) in zip(rows, rows[1:], rings):
+        for i in range(N): paint(bm.faces.new((a[i], a[(i + 1) % N], b[(i + 1) % N], b[i])), gold if ring[2] else navy)
+    for i in range(N): paint(bm.faces.new((rows[-1][i], rows[-1][(i + 1) % N], point)), navy)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new('hat'); bm.to_mesh(me); bm.free()
+    for p in me.polygons: p.use_smooth = True
+    o = bpy.data.objects.new('hat', me); bpy.context.scene.collection.objects.link(o); me.materials.append(mesh.data.materials[0])
+    o.vertex_groups.new(name='Head').add(range(len(me.vertices)), 1, 'REPLACE')
+    bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); mesh.select_set(True)
     bpy.context.view_layer.objects.active = mesh; bpy.ops.object.join()
 
 
@@ -279,11 +360,13 @@ def main():
             if (slug, name) == ('young-soldier', 'wave'): wave_high(arm, i / FPS); bpy.context.view_layer.update()
             if (slug, name) in NOD:
                 head = pose['Head']; head.matrix_basis = head.matrix_basis @ Matrix.Rotation(math.radians(NOD[slug, name]), 4, 'X')
+            if (slug, name) in OFFERS: offer(arm, i / FPS, OFFERS[slug, name])
             frames.append([(pb.location.copy(), pb.rotation_quaternion.copy()) for pb in pose])
         if swing: frames += frames[-2:0:-1] + frames[:1]
         print(f'{slug} {name}: {(len(frames) - 1) / FPS:.2f} s')
     write_clips(sc, arm, made)
     if slug in FISTS: close_fists(arm, mesh, FISTS[slug])
+    if slug in HATS: part_boots(mesh); hat(mesh, **HATS[slug])
     for img in bpy.data.images:
         if img.size[0] > 1024: img.scale(1024, 1024)
     if slug in HAIR: tint_hair(mesh, HAIR[slug])

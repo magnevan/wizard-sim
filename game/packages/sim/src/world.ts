@@ -694,7 +694,7 @@ export interface Guide { state: Int32Array; pos: Float64Array; idle: Int32Array 
 export interface Talk { state: Int32Array; queue: Int32Array; by: Int32Array; told: Int32Array }
 
 /** The teaching court's bench (teaching.ts): its phase, what each seat has done there, and where it began. */
-export interface Teach { state: Int32Array; seat: Uint8Array; from: Float64Array }
+export interface Teach { state: Int32Array; seat: Uint8Array; from: Float64Array; lit: Int32Array }
 
 export interface World {
   /** The play area (not state: fixed by the room, see Dims). */

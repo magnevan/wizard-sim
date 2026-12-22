@@ -225,7 +225,8 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
     phase = LEAD_PHASE.lead; pos[p + LP.mark] = Math.max(0, hind.s);
   }
   // his news once he is up the walk, after the teacher has spoken
-  if (n === LEAD_GUARD && (s < LEAD.news || phase !== LEAD_PHASE.coming)) say1(w, n, SAID.came, 'gotIn', 8);
+  // (after the teacher's word on the lamps, which is asked for as the beat dies; 'This way' waits for her to send you)
+  if (n === LEAD_GUARD && w.teach?.state[TS.phase] === LESSON_PHASE.dead && (s < LEAD.news || phase !== LEAD_PHASE.coming)) say1(w, n, SAID.came, 'gotIn', 8);
   let goal = s;
   if (phase === LEAD_PHASE.coming) goal = 0;
   else if (phase === LEAD_PHASE.lead) {
@@ -265,7 +266,7 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
   if (Math.abs(goal - s) < 0.5 && hind.seat >= 0) b.face[i] = atan2Turns(b.y[hind.seat] - b.y[i], b.x[hind.seat] - b.x[i]);
 
   if (n === LEAD_GUARD && phase !== LEAD_PHASE.coming) {
-    if (w.talk) say1(w, n, SAID.came << 8, 'thisWay', 10);
+    if (lineDone(w, 'postings')) say1(w, n, SAID.came << 8, 'thisWay', 10);
     const straw = w.road ? roadGroups(w.def).find((g) => g.id === 'straw') : undefined;
     if (straw) {
       const at = routeAt(r, straw.markers[0].x, straw.markers[0].y);

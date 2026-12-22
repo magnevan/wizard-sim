@@ -400,6 +400,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Tools, checks and tests
 
 - 2026-12-22 · [An agent's playtest owns the page's clock](code/2026-12-22-playtest-clock.md)
+- 2026-12-22 · [The Tune panel's reach is written by hand and checked by a probe](code/2026-12-22-tune-panel-reach.md)
 - 2026-12-21 · [Pins stay out of git; agents read a synced snapshot](code/2026-12-21-pins-out-of-git.md)
 - 2026-12-21 · [Generated files are kept as-is in a merge and rebuilt by one command](code/2026-12-21-regen-after-merge.md)
 - 2026-12-21 · [The warm render server drops the old page before a reload and survives a crashed page](code/2026-12-21-warm-render-reload.md)

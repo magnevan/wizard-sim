@@ -14,3 +14,13 @@ topic: Sim and determinism
 **Rejected.** A second glass material chosen per instance in the kit renderer: more map plumbing for four lamps in a placeholder beat.
 
 **Consequences.** The cover's height is measured from the kit lamp; a new lamp model needs it re-measured (`view3d/teaching.ts`). The people block nothing and are not in the sim. They had stand-in models at first, a nurse and two groundskeepers; their own came the same day ([look](../design/2026-12-22-court-people-cream-navy.md)).
+
+**Rebuilt the same day** as [your graduation](../design/2026-12-22-the-opening-made-clear.md): the bench machine is gone and each lit lantern is drawn over the unlit model (its panes, a glow, the spark that flies to it). A few choices in it:
+- The view gets every time from two clocks in `w.teach`: one from when a wizard is first in the court, one for the phase, which now runs on for `LESSON.over` s after the court's lamps are out so the graduates' run is the same for a late joiner. `lit` holds when each seat's blade was lit.
+- The keys panel is hidden by asking the sim (`unasked`), not by a client timer: it comes back at once for a player who queues a rune on their own.
+- The graduates run a fixed line of points in at the gate hall's door, not the guard's route: that one goes through the straw goblins you are asked to cut a way through, and two people who had just run through them would make nonsense of it.
+- The camera leans toward the bench (`CourtLook`), because at the start the lanterns sat at the screen's edge, under the teacher's words.
+- Casting quickly can't skip the ceremony: only walking out ends it before `LESSON.shown`, when the first graduate has had her moment. A review found that a blade in the first second did.
+- A lit lantern's glow is laid over the stone behind it, not added to it, which washed out in the sun; the lantern's own frame stays dark in front.
+- The teacher is drawn mirrored, so that her free hand is on the lanterns' side; her gesture is lifted by hand (`OFFERS`), as the clip's was lost from the game camera.
+- Their hats are part of the body's mesh, coloured from the navy and gold already in its texture, so a person is still one draw (`tools/sprites-3d/people_moves.py` `HATS`).

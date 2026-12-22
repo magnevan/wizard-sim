@@ -20,3 +20,6 @@ game/content/generated/rooms/*.room.json merge=generated
 game/content/generated/layouts/*-stones.json merge=generated
 tools/kit/scenes/opening.scene.json merge=generated
 tools/kit/scenes/district.scene.json merge=generated
+
+# one line per Meshy task, added at the end: both sides' lines are kept
+tools/meshy/ledger.jsonl merge=union

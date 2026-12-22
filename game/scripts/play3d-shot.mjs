@@ -157,6 +157,8 @@ const SHOTS = [
   { name: 'court-people', q: 'shot=opening-court' },
   { name: 'court-teacher', q: 'shot=opening-teacher&cam=14' },
   { name: 'court-graduates', q: 'shot=opening-graduates&cam=14' },
+  // graduation, moment by moment (--only grad-first,grad-call,grad-spark,grad-lit,grad-surge,grad-burst,grad-birds,grad-run)
+  ...['first', 'call', 'spark', 'lit', 'surge', 'burst', 'birds', 'run'].map((m) => ({ name: `grad-${m}`, q: `shot=graduation-${m}` })),
   // the drill in the guards' yard, by the main gate (--only yard-loose,yard-loose-close,yard-soldiers,yard-soldiers-loose,yard-soldiers-over,yard-soldier-hurt,yard-soldier-hurt-close,yard-bales)
   { name: 'yard-loose', q: 'shot=opening-loose&cam=30' },
   { name: 'yard-soldiers', q: 'shot=opening-soldiers&cam=16' },

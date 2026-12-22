@@ -22,13 +22,15 @@ import type { LobbyView, NetPlay } from './net/netplay';
 import * as X from './art/px';
 import { inviteLink } from './invite';
 import { RebindScreen } from './rebind-screen';
-import { rules } from '@wizard-sim/rules';
+import { rules, type Element } from '@wizard-sim/rules';
 import { KEY_ROWS, runeKeys } from './rune-keys';
 
 /** What the menu needs from the game (main3d.ts fills it in). */
 export interface MenuHost {
   /** Runes in the local player's queue (Esc clears those first). */
   queued(): number;
+  /** Whether the local player's wizard has this rune (the rebind screen dims the rest). */
+  hasRune(el: Element): boolean;
   net: NetPlay | null;
   scenario(): Scenario;
   /** Go to scenario `s`, from its checkpoint `checkpoint` when named. */
@@ -336,14 +338,14 @@ export class EscMenu {
   rebindRunes(): void {
     if (this.open) return;
     this.show('Controls');
-    this.rebind.open(() => this.hide());
+    this.rebind.open(() => this.hide(), this.host.hasRune);
     this.cvs.style.display = 'none';
   }
 
   /** Swaps the menu for the rebind screen; closing it brings the menu back on Controls. */
   private openRebind(): void {
     this.cvs.style.display = 'none';
-    this.rebind.open(() => { this.cvs.style.display = 'block'; this.dirty = true; });
+    this.rebind.open(() => { this.cvs.style.display = 'block'; this.dirty = true; }, this.host.hasRune);
   }
 
   private lobbyBlocks(net: NetPlay, v: LobbyView): Block[] {

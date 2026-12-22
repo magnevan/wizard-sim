@@ -365,6 +365,7 @@ async function boot(): Promise<void> {
   };
   menu = new EscMenu({
     queued: () => world.seats.queueLen[net?.state === 'playing' ? net.seat : 0],
+    hasRune: (el) => view.hud.paint.has(el),
     net,
     scenario: () => scenario,
     switchScenario,

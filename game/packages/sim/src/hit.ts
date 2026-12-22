@@ -247,7 +247,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   }
   if (lightning) {
     const col = physical ? RES.physical : RES.lightning, lr = guard ? resist(w, tSeat, col) : 0;
-    if (b.wet[t]) dmg += DAMAGE.lightning * lightning * o.scale * (STATUS.wetShockMult - 1) * soakOf(w, t) * (guard ? taken(w, tSeat, col) : 1); // a damp body conducts a little, a soaked one doubles it
+    if (b.wet[t]) dmg += DAMAGE.lightning * (o.arm ? weaponRunes(lightning, deep === EL.lightning) : lightning) * o.scale * (STATUS.wetShockMult - 1) * soakOf(w, t) * (guard ? taken(w, tSeat, col) : 1); // a damp body conducts a little, a soaked one doubles it
     // Shock is a chance (STATUS.shockRate): more Lightning, a bigger hit and a smaller body all make a stun likelier.
     // x / (1 + x) rather than 1 - e^-x: the same shape with exact ops only (an exponential may round differently across engines).
     // A stunned body can't be shocked again until it recovers: the stun never renews, so the share of time stunned is

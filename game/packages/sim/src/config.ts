@@ -610,8 +610,8 @@ export const ARMS = {
   blowPayload: 0.5,
   /**
    * How a weapon's damage grows with its runes, in every hit it makes. Its deepest element counts in full and each
-   * further rune of it adds deepRune of a rune's damage; every other element adds wideShare of its own. Statuses keep
-   * every rune. why: design/2026-12-22-deep-weapons-beat-wide
+   * further rune of it adds deepRune of a rune's damage; every other element adds wideShare of its own. Statuses count
+   * every rune (a burn grows with the damage). why: design/2026-12-22-deep-weapons-beat-wide
    */
   deepRune: 1.5, wideShare: 0.2,
   // ---- Heavies (2 uses unless noted) ----

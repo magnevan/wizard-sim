@@ -838,8 +838,10 @@ describe('weapon rhythm: a weapon is the cheap option, not the strongest (explor
 
 describe('a weapon grows with depth, not width (ARMS.deepRune, wideShare)', () => {
   /** Damage one hit of a weapon with these runes deals to a sturdy body, elements only. */
-  const dealt = (...queue: Element[]): number => {
+  const dealt = (...queue: Element[]): number => dealtTo(false, queue);
+  const dealtTo = (soaked: boolean, queue: Element[]): number => {
     const w = createWorld(1, 1, { dummies: false }), b = w.bodies, t = 8;
+    if (soaked) b.wet[t] = 600;
     b.kind[t] = KIND.enemy; b.team[t] = 2; b.x[t] = 1; b.r[t] = 0.45; b.hp[t] = b.maxHp[t] = 1e6;
     const p = weaponPayload(compile(queue, 'force').counts, 0);
     hit(w, t, p, hitOpts(p, 0, 1, 1, 0));
@@ -852,6 +854,10 @@ describe('a weapon grows with depth, not width (ARMS.deepRune, wideShare)', () =
   it('every other element adds only wideShare, and keeps its status', () => {
     expect(dealt('fire', 'fire', 'lightning')).toBeCloseTo(DAMAGE.fire * (1 + ARMS.deepRune) + DAMAGE.lightning * ARMS.wideShare);
     expect(dealt('fire', 'arcane')).toBeCloseTo(DAMAGE.arcane + DAMAGE.fire * ARMS.wideShare); // a tie: the form counts in full
+  });
+  it("Lightning's bonus on a soaked body follows the same rule", () => {
+    const bonus = (...q: Element[]) => dealtTo(true, q) - dealtTo(false, q);
+    expect(bonus('lightning', 'lightning')).toBeCloseTo(bonus('lightning') * (1 + ARMS.deepRune));
   });
   it('two runes of the lead beat it with one each of two others', () => {
     expect(dealt('arcane', 'arcane')).toBeGreaterThan(dealt('fire', 'lightning', 'arcane'));

@@ -1,6 +1,6 @@
 // The flame room (flame.ts): guarding a heap from goblins, then from behind your own glass, played with real inputs.
 import { describe, expect, it } from 'vitest';
-import { ARCH, BTN, EL, FLAME, FLAME_PHASE, FS, FTAG, KIND, MAX_SEATS, MAX_WALLS, T, TERRAIN, WALL, hashWorld, restore, snapshot, step, type World } from '../src';
+import { ARCH, BTN, EL, FLAME, FLAME_PHASE, FS, FTAG, FW, KIND, MAX_SEATS, MAX_WALLS, T, TERRAIN, WALL, W_LEN, joinSeat, hashWorld, restore, snapshot, step, type World } from '../src';
 import { burned, flame, inputs, lit, phase, play, put, botInput, type Hands } from './flame-play';
 
 const party = (n: number): Hands[] => Array.from({ length: n }, () => ({ t: 0 }));
@@ -16,6 +16,33 @@ describe('the flame room', () => {
     expect(w.walls.x1[0]).toBe(FLAME.pylons[0]);
     expect(bodies(w, FTAG.heap)).toHaveLength(8);
     expect(w.party!.pools[EL.shield - 1]).toBe(0);
+  });
+
+  it('neither a bare blow nor a Life cast lights a heap', () => {
+    const w = flame();
+    put(w, 0, 18, 2);
+    const aim = { aimX: 0, aimY: -2 * 32 };
+    for (let t = 0; t < 180; t++) step(w, inputs({ 0: { ...aim, ...(t === 60 ? { press0: EL.life } : {}), buttons: t % 40 < 10 ? BTN.force : t % 40 < 20 && t % 40 > 12 ? BTN.area : 0 } }));
+    expect(lit(w, 0)).toBe(false);
+    expect(burned(w, 0)).toBe(0);
+  });
+
+  it('nobody is left downed when the last heap burns, and a late joiner starts with the party', () => {
+    const w = flame(2), hands = party(2);
+    until(w, 120, (x) => phase(x) === FLAME_PHASE.second, hands);
+    w.seats.active[2] = 0;
+    joinSeat(w, 2);
+    step(w, inputs({}));
+    expect(w.bodies.x[2]).toBe(FLAME.retry[2][0]);
+    w.bodies.hp[1] = 0;
+    step(w, inputs({}));
+    expect(w.bodies.downed[1]).toBe(1);
+    w.flame!.state[FS.brute] = w.flame!.state[FS.bruteCame] = 1;
+    w.flame!.wedge[W_LEN + FW.burned] = 0.9999; w.flame!.wedge[W_LEN + FW.lit] = 1;
+    step(w, inputs({}));
+    step(w, inputs({}));
+    expect(phase(w)).toBe(FLAME_PHASE.done);
+    expect(w.bodies.downed[1]).toBe(0);
   });
 
   it('a scripted solo player clears it', () => {
@@ -63,7 +90,7 @@ describe('the flame room', () => {
   it('everyone down starts again at the last closed glass, keeping what burned', () => {
     const w = flame(), hands = party(1);
     until(w, 120, (x) => phase(x) === FLAME_PHASE.second, hands);
-    w.flame!.wedge[5] = 0.4; // the second heap, part burned
+    w.flame!.wedge[W_LEN + FW.burned] = 0.4; // the second heap, part burned
     w.bodies.hp[0] = 0;
     for (let t = 0; t < T(FLAME.again) + 5; t++) step(w, inputs({}));
     expect(w.bodies.downed[0]).toBe(0);

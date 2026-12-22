@@ -22,7 +22,7 @@ import { tickRally, wizardsUp, getUp } from './rally';
 import { ROUTE, grantRoute } from './route';
 import { spawnAlly, spawnEnemy } from './spawn';
 import { damageWall, isField, segLen, wallAt } from './walls';
-import { EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, TEAM, TERRAIN, concMax, newRally, runeMax, type Flame, type World } from './world';
+import { EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, TEAM, SURF, TERRAIN, concMax, newRally, runeMax, type Flame, type World } from './world';
 
 export const FLAME = {
   /** The line's y, and the pylons' x from the east end: the first heap lies between the first two, the second between the last two. */
@@ -67,11 +67,13 @@ export const FS = {
   planted: 5,
   /** Ticks each archer's place has been empty (three slots). */
   archer: 6,
+  /** Seats that have been placed, a bit each. */
+  seen: 9,
 } as const;
-const FS_LEN = 9;
+const FS_LEN = 10;
 /** w.flame.wedge: per heap (index * W_LEN). */
-export const FW = { burned: 0, lit: 1, stamp: 2, fed: 3, feedT: 4 } as const;
-export const W_LEN = 5;
+export const FW = { burned: 0, lit: 1, stamp: 2, feedT: 3 } as const;
+export const W_LEN = 4;
 /** w.flame.tag: what a body is here. */
 export const FTAG = { none: 0, heap: 1, stamper: 2, brute: 3, angry: 4, archer: 5, soldier: 6 } as const;
 
@@ -138,20 +140,20 @@ function send(w: World, k: number, side: number, tag: number): void {
 
 /** The heaps: what touched them this tick, the burning, the stamping. */
 function burnHeaps(w: World): void {
-  const f = w.flame!, b = w.bodies, st = f.state, now = w.clock[0];
+  const f = w.flame!, b = w.bodies, st = f.state;
   const touched = [false, false], hit = [false, false], stamp = [false, false];
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (b.kind[i] !== KIND.enemy) continue;
     if (f.tag[i] === FTAG.heap) {
       const k = f.spotX[i];
+      // only Fire gets this far (onlyFire; the mode skips blows), so any hit since last tick is Fire
       if (b.burn[i] > 0) touched[k] = true;
-      if (b.lastHit[i] > f.wedge[k * W_LEN + FW.fed]) { touched[k] = hit[k] = true; }
-      b.burn[i] = 0; b.burnPool[i] = 0; b.hp[i] = b.maxHp[i];
+      if (b.lastHit[i] > 0) { touched[k] = hit[k] = true; }
+      b.lastHit[i] = 0; b.burn[i] = 0; b.burnPool[i] = 0; b.hp[i] = b.maxHp[i];
     } else if (st[FS.phase] < FLAME_PHASE.done && stamping(w, i)) stamp[st[FS.phase]] = true;
   }
   for (let k = 0; k < 2; k++) {
     const at = k * W_LEN, v = f.wedge;
-    v[at + FW.fed] = now;
     if (v[at + FW.feedT] > 0) v[at + FW.feedT]--;
     if (!active(w, k)) continue;
     const [x0, x1] = heapSpan(k), mid = (x0 + x1) / 2;
@@ -193,6 +195,8 @@ function burned(w: World, k: number): void {
   closeGlass(w, 2, -w.dims.w / 2, FLAME.pylons[1]);
   st[FS.phase] = FLAME_PHASE.done;
   w.missiles.alive.fill(0);
+  w.enc.state[0] = 0; // the fight is over: nobody stays down
+  for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && b.downed[s]) getUp(w, s, 1);
   // what was caught inside the line is gone; what is outside can't reach anyone
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.y[i] >= FLAME.lineY) { b.kind[i] = KIND.none; f.tag[i] = FTAG.none; }
   note(w, 'Silence', FLAME.pylons[2], FLAME.lineY);
@@ -305,6 +309,10 @@ function restart(w: World): void {
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (f.tag[i] !== FTAG.heap && b.kind[i] !== KIND.none) { b.kind[i] = KIND.none; f.tag[i] = FTAG.none; }
   for (let k = 0; k < MAX_WALLS; k++) if (wl.owner[k] !== TERRAIN && wl.type[k] !== WALL.none) wl.type[k] = WALL.none;
   w.missiles.alive.fill(0);
+  // nothing still burning may relight a heap by itself
+  w.zones.type.fill(0);
+  for (let c = 0; c < w.surf.kind.length; c++) if (w.surf.kind[c] === SURF.fire) w.surf.life[c] = 1;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (f.tag[i] === FTAG.heap) b.burn[i] = b.burnPool[i] = b.lastHit[i] = 0;
   for (let k = 0; k < 2; k++) f.wedge[k * W_LEN + FW.lit] = 0;
   st[FS.wave] = -T(FLAME.first); st[FS.brute] = st[FS.bruteCame] = st[FS.out] = 0;
   for (let i = 0; i < MAX_SEATS; i++) {
@@ -338,9 +346,22 @@ export function flamePress(w: World, inputs: readonly PlayerInput[]): void {
   }
 }
 
+/** A player who joins once the glass has moved on starts with the party, not back at the east end. */
+function placeJoiners(w: World): void {
+  const st = w.flame!.state, b = w.bodies;
+  for (let s = 0; s < MAX_SEATS; s++) {
+    if (!w.seats.active[s] || st[FS.seen] & (1 << s)) continue;
+    st[FS.seen] |= 1 << s;
+    if (st[FS.phase] === FLAME_PHASE.first) continue;
+    b.x[s] = FLAME.retry[s][0]; b.y[s] = FLAME.retry[s][1];
+    w.seats.conc[s] = concMax(w, s);
+  }
+}
+
 /** The room each tick, after the seats and before the enemies. */
 export function tickFlame(w: World): void {
   const f = w.flame!, st = f.state;
+  placeJoiners(w);
   onePane(w);
   if (st[FS.phase] === FLAME_PHASE.done) return;
   tickRally(w);

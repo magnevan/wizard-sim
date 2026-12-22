@@ -15,7 +15,7 @@ import { survivePress, tickSurvive } from './survive';
 import { atan2Turns } from './trig';
 import { BATTERY, batteryPress, driveButtons, driveSpray, driveTarget, driving, hasBattery, siteOf } from './battery';
 import { BATTERY_CHECKPOINTS, BWAVES, batteryReached, batteryStandoff, fightOver, holdSpot, laneTarget, repairPress, tickBatteryWaves } from './battery-waves';
-import { ARCHETYPES, ATTACK } from './archetypes';
+import { ARCH, ARCHETYPES, ATTACK } from './archetypes';
 import { courtLeaveTo } from './court';
 import { boutPresence, boutPress, boutStruck, layBout, newBout, tickBout } from './bout';
 import { withDrill } from './yard-gate';
@@ -166,6 +166,8 @@ const FLAME_MODE: Mode = {
   setup: (w) => layFlame(w),
   press: flamePress,
   director: (w) => tickFlame(w),
+  // a blade does nothing to a heap: only a spell carrying Fire reaches it
+  struck: (w, _src, t) => (w.bodies.kind[t] === KIND.enemy && w.bodies.arch[t] === ARCH.heap ? 'skip' : undefined),
   wizardHp: () => BODY.wizardHp * CAMPAIGN.hardy,
   enemies: {
     holdAt: (w, i) => {

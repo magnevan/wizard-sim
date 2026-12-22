@@ -1,8 +1,8 @@
 /**
- * The spoken line on screen (sim talk.ts says which): the speaker's name over the words, near the top of the view, the
- * same for every player wherever they stand. Its look follows the painted HUD (hud-style.ts). It takes no input.
+ * The spoken line on screen (sim talk.ts says which): the speaker's name over the words, near the top of the view, for
+ * every player near enough to hear it (talk.ts hears). Its look follows the painted HUD (hud-style.ts). It takes no input.
  */
-import { captionNow, type World } from '@wizard-sim/sim';
+import { captionNow, hears, type World } from '@wizard-sim/sim';
 
 const CSS = `
 .cap-line { position: absolute; left: 50%; top: 1.85vh; transform: translateX(-50%); z-index: 4; pointer-events: none; user-select: none;
@@ -30,9 +30,9 @@ export class Captions {
     host.append(this.root);
   }
 
-  /** One frame: writes only when the line changes. */
-  update(w: World): void {
-    const line = captionNow(w), key = line?.key ?? '';
+  /** One frame, for the player in `seat` (below 0: a watcher, who hears all): writes only when the line changes. */
+  update(w: World, seat: number): void {
+    const now = captionNow(w), line = now && (seat < 0 || hears(w, seat, now.key)) ? now : undefined, key = line?.key ?? '';
     if (key === this.shown) return;
     this.shown = key;
     this.root.classList.toggle('on', !!line);

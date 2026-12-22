@@ -1,8 +1,9 @@
 /**
  * The hurt on the road up (sim wayside.ts), posed from w.inf alone. One sits on the ledge's bench and stands up from it
- * once mended; two lean on each other's shoulders at the ramp's foot and straighten up.
+ * once mended; two lean on each other's shoulders at the ramp's foot and straighten up once both are
+ * well. Then their own walk takes them down the road.
  */
-import { WAYSIDE, wayfarerOf, type World } from '@wizard-sim/sim';
+import { WAYSIDE, wayfarerOf, wellSince, type World } from '@wizard-sim/sim';
 import type { BodyFx } from './fx/infusion';
 
 /** Times (s) in the `standup` clip: getting up from low, on their feet, its still end. */
@@ -15,7 +16,7 @@ const smooth = (u: number): number => { const c = Math.min(1, Math.max(0, u)); r
 const sway = (a: number, b: number, s: number, t: number): number => a + (b - a) * (0.5 - 0.5 * Math.cos((t / s) * Math.PI * 2));
 
 /** How far wayfarer k has got up, 0 to 1. */
-const risen = (w: World, k: number, alpha: number): number => { const t = w.inf!.wayT[k]; return t ? smooth((t + alpha) / 60 / RISE_S) : 0; };
+const risen = (w: World, k: number, alpha: number): number => { const t = wellSince(w, k); return t ? smooth((t + alpha) / 60 / RISE_S) : 0; };
 
 /** The way from where body i stands to the bench seat it is drawn on (sim u), or null: he gets up forwards, round the bench's arm. */
 export function wayfarerSeat(w: World, i: number, alpha = 0): readonly [number, number] | null {
@@ -30,7 +31,7 @@ export function wayfarerBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   const k = wayfarerOf(w, i);
   if (k < 0) return null;
   const p = WAYSIDE[k], up = risen(w, k, alpha), now = (w.clock[0] + alpha) / 60 + k * 1.3;
-  const pose: BodyFx = { lift: 0, lean: 0, away: [1, 0], flash: 0, move: 'standup', t: sway(UP.still, UP.end, 2.2, now), props: [] };
+  const pose: BodyFx = { lift: 0, lean: 0, away: [1, 0], flash: 0, move: 'standup', t: sway(UP.still, UP.end, 2.2, now), walk: 'whole', props: [] };
   if (p.lean) return { ...pose, lean: LEAN * (1 - up), away: [p.lean, 0] };
   const off = wayfarerSeat(w, i, alpha);
   if (!off) return pose;

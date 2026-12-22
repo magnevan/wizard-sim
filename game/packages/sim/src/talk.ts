@@ -17,7 +17,7 @@ import { PATIENT, PT, isSinking } from './patients';
 import { PATIENTS } from './patients-roster';
 import { markerOf } from './room';
 import { stationOn } from './tents';
-import { justMended } from './wayside';
+import { WAYSIDE, justWell } from './wayside';
 import { KIND, MAX_SEATS, type Talk, type World } from './world';
 
 export const TALK = {
@@ -76,6 +76,15 @@ function hushed(w: World): boolean {
 
 /** The line to show now, or undefined. */
 export const captionNow = (w: World) => (w.talk && w.talk.state[TS.line] && !hushed(w) ? LINES[w.talk.state[TS.line] - 1] : undefined);
+/** u from the well its nurses are heard, and from the hurt on the road up. */
+const EARSHOT = { well: 45, wayside: 30 } as const;
+/** Is seat i near enough to hear line `key`? A line with no place of its own is heard everywhere. */
+export function hears(w: World, i: number, key: string): boolean {
+  const well = infirmaryWell(w.def), nurse = key === 'feeds' || key === 'going' || key === 'haveThis', k = key === 'benchThanks' ? 0 : key === 'pairThanks' ? 1 : -1;
+  if (!well || (!nurse && k < 0)) return true;
+  const [x, y] = nurse ? [0, 0] : WAYSIDE[k].at;
+  return len(w.bodies.x[i] - well.x - x, w.bodies.y[i] - well.y - y) < (nurse ? EARSHOT.well : EARSHOT.wayside);
+}
 /** How long the line on show has been up, in seconds. */
 export const captionTime = (w: World) => (w.talk ? w.talk.state[TS.t] / T(1) : 0);
 
@@ -179,8 +188,8 @@ function tellRoad(w: World): void {
   // for each who passes out, as she comes for them
   if (w.inf) for (let k = 0; k < PATIENTS.length; k++) if (w.inf.phase[k] === PT.out && w.inf.phaseT[k] >= T(1) && w.inf.phaseT[k] < T(2)) say(w, 'haveThis', 3, { again: 1.5, first: true });
   // the hurt on the road up
-  if (justMended(w, 0)) say(w, 'benchThanks', 3);
-  if (justMended(w, 1, 2)) say(w, 'pairThanks', 3);
+  if (justWell(w, 0)) say(w, 'benchThanks', 3);
+  if (justWell(w, 1)) say(w, 'pairThanks', 3);
   tellGuard(w);
 }
 

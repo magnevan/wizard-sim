@@ -1,7 +1,7 @@
 // The hurt on the road up (wayside.ts): when they are there, healing them, their line, and what holds for a wizard who
 // passes by or walks away, one who joins late, and a rollback.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { KIND, LINES, MAX_SEATS, NO_INPUT, T, WAY, WAYSIDE, BTN, EL, createWorld, hashWorld, infirmaryWell, loadRoom, quantize, restore, savedPatients, snapshot, step, wayfarerOf, type PlayerInput, type World } from '../src';
+import { KIND, LINES, MAX_SEATS, NO_INPUT, T, WAY, WAYSIDE, BTN, EL, createWorld, hashWorld, infirmaryWell, loadRoom, quantize, restore, savedPatients, snapshot, step, wayfarerOf, wellSince, hears, type PlayerInput, type World } from '../src';
 import { terrainNear } from '../src/terrain';
 
 const NONE: PlayerInput[] = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
@@ -61,10 +61,47 @@ describe('the hurt on the road up', () => {
     const two = by(1);
     beam(two, 1, -5, 3);
     run(two, T(2));
-    expect(said(two, 'pairThanks')).toBe(false);
+    expect([said(two, 'pairThanks'), wellSince(two, 1)]).toEqual([false, 0]); // she stays with him, who is still hurt
     beam(two, 2, 3, 5);
     run(two, T(1));
     expect(said(two, 'pairThanks')).toBe(true);
+  });
+
+  it('their thanks, and the nurse by the well, are heard only near them', () => {
+    const w = by(1, 2), b = w.bodies, at = infirmaryWell(w.def)!;
+    b.x[1] = at.x + WAYSIDE[0].at[0] + 4; b.y[1] = at.y + WAYSIDE[0].at[1];
+    expect([hears(w, 0, 'benchThanks'), hears(w, 1, 'benchThanks')]).toEqual([false, true]);
+    expect([hears(w, 0, 'pairThanks'), hears(w, 1, 'pairThanks')]).toEqual([true, false]);
+    expect([hears(w, 0, 'feeds'), hears(w, 0, 'haveThis'), hears(w, 0, 'greet')]).toEqual([false, false, true]);
+    b.x[0] = at.x - 3; b.y[0] = at.y + 6;
+    expect(hears(w, 0, 'feeds')).toBe(true);
+  });
+
+  it('well again, they walk on down to the camp, the two together, and are gone once out of sight', () => {
+    for (const [k, all] of [[0, [0]], [1, [1, 2]]] as const) {
+      const w = by(k), b = w.bodies, at = infirmaryWell(w.def)!;
+      for (const j of all) b.hp[slot(w, j)] = b.maxHp[slot(w, j)];
+      run(w, T(WAY.thanks) - 5);
+      expect(Math.hypot(b.x[slot(w, k)] - at.x - WAYSIDE[k].at[0], b.y[slot(w, k)] - at.y - WAYSIDE[k].at[1])).toBeLessThan(1);
+      // a wizard who walks down behind them sees them all the way to the camp
+      let t = 0;
+      const [cx, cy] = [at.x + 22, at.y + 26];
+      for (; t < T(200); t++) {
+        const i = slot(w, k);
+        expect(i).toBeGreaterThanOrEqual(0);
+        for (const j of all) expect(Math.hypot(b.x[slot(w, j)] - b.x[i], b.y[slot(w, j)] - b.y[i])).toBeLessThan(5);
+        if (Math.hypot(b.x[i] - cx, b.y[i] - cy) < 4) break;
+        b.x[0] = b.x[i] + 6; b.y[0] = b.y[i];
+        run(w, 1);
+      }
+      expect(t).toBeLessThan(T(200));
+      b.x[0] = at.x - 40; b.y[0] = at.y;
+      run(w, 2);
+      for (const j of all) expect(slot(w, j)).toBe(-1);
+      b.x[0] = at.x + WAYSIDE[k].at[0] + 4; b.y[0] = at.y + WAYSIDE[k].at[1];
+      run(w, 2);
+      for (const j of all) expect(slot(w, j)).toBe(-1);
+    }
   });
 
   it('nobody healing: they wait as they were, and say nothing', () => {
@@ -110,10 +147,12 @@ describe('the hurt on the road up', () => {
     expect(w.bodies.hp[slot(w, 1)]).toBeCloseTo(WAY.hurt * w.bodies.maxHp[slot(w, 1)]);
     w.bodies.hp[slot(w, 2)] = w.bodies.maxHp[slot(w, 2)];
     const snap = snapshot(w);
-    run(w, T(4));
+    w.bodies.hp[slot(w, 1)] = w.bodies.maxHp[slot(w, 1)];
+    run(w, T(9));
     const end = hashWorld(w), other = by(1);
     restore(other, snap);
-    run(other, T(4));
+    other.bodies.hp[slot(other, 1)] = other.bodies.maxHp[slot(other, 1)];
+    run(other, T(9));
     expect(hashWorld(other)).toBe(end);
   });
 });

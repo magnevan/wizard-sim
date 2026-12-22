@@ -1,22 +1,34 @@
 /**
  * The things on the way to cut, drawn (sim road.ts): the straw goblins fallen off the cart, lying where they are (the
  * drum's goblin model, yard-models.ts), and the clumps of thorn vines across the road, grown like the
- * infirmary's (world/overgrowth.ts) and drawn back as their knots are cut. Each clump is grown the first time a wizard
- * comes near it, and lives in the kit's scene, so a rebuilt scene grows them again.
+ * infirmary's (world/overgrowth.ts) in from the road's edge and drawn back as their knots are cut; with them a few
+ * loose runners along the way that nothing cuts. Each is grown the first time a wizard comes near it, and lives in the
+ * kit's scene, so a rebuilt scene grows them again.
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ARCH, KIND, MAX_BODIES, MAX_SEATS, roadGroups, roadLaid, roadLie as lie, roadStanding, type RoadGroup, type World } from '@wizard-sim/sim';
 import { M } from '../world/kit-render';
-import { overgrowthSlot, setOvergrowth, thicketOvergrowth } from '../world/overgrowth';
+import { overgrowthSlot, setOvergrowth, thicketOvergrowth, thicketVines, type Vine } from '../world/overgrowth';
 import { drillModels, loadYard } from './yard-models';
 
 /** u: a clump is grown, and the straw drawn, once a wizard is this near (the sim lays them at 45). */
 const NEAR = 55;
 /** s for a cut clump's vines to draw back. */
 const CUT_FADE = 0.9;
-/** m: how high each clump stands and how far its runners reach across the road, each thicker than the last (the ramp is narrow). */
-const TALL = [0.5, 0.75, 1.2], REACH = [2.6, 1.7, 1.05];
+/** m: how high each clump stands, each thicker than the last. */
+const TALL = [0.5, 0.75, 1.2];
+/**
+ * How each clump's runners come over the road's edge, as [m in from the edge, m above the road] pairs from where the
+ * runner starts: out of the grass past the gate, out of the bridge's side and up over its parapet, and off the top of the
+ * rock wall down onto the ramp. A height of null is on the ground there (the cliff's top), less a little so the cane's
+ * cut end is buried.
+ */
+const OVER: [number, number | null][][] = [
+  [[-0.4, 0.02], [0.3, 0.07]],
+  [[0.1, -0.55], [-0.3, 0.1], [-0.2, 0.95], [0.1, 1.2], [0.45, 0.45], [0.8, 0.07]],
+  [[-1.1, null], [-0.35, null], [0.15, 0.9], [0.45, 0.25], [0.85, 0.07]],
+];
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 
@@ -79,13 +91,14 @@ export class RoadView {
   /** Where each live straw body was last seen: a heap is left there when it's cut. */
   private seen = new Map<number, { p: THREE.Vector3; turns: number }>();
   private clumps = new Set<number>();
+  private runners = new Set<number>();
 
   hide(): void { this.group.removeFromParent(); this.world = null; }
 
   private reset(w: World): void {
     this.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose(); });
     if (this.goblins) { (this.goblins.material as THREE.Material).dispose(); this.goblins.dispose(); this.heaps?.dispose(); }
-    this.group.clear(); this.seen.clear(); this.clumps.clear(); this.goblins = this.heaps = null;
+    this.group.clear(); this.seen.clear(); this.clumps.clear(); this.runners.clear(); this.goblins = this.heaps = null;
     this.world = w;
   }
 
@@ -98,25 +111,79 @@ export class RoadView {
       if (groups[k].id === 'straw') continue;
       const id = `road-${groups[k].id}`;
       if (!this.clumps.has(k)) {
-        if (!near(w, groups[k])) continue;
-        this.grow(k, id, groups[k], ground);
+        if (!near(w, groups[k].markers[0])) continue;
+        this.grow(k, id, groups[k], w, ground);
         setOvergrowth(id, level(w, k), 0);
       } else setOvergrowth(id, level(w, k), CUT_FADE);
     }
+    this.syncRunners(w, ground);
     this.syncStraw(w, ground);
   }
 
-  private grow(k: number, id: string, g: RoadGroup, ground: Ground): void {
+  private grow(k: number, id: string, g: RoadGroup, w: World, ground: Ground): void {
     const slot = overgrowthSlot(id);
     if (slot === undefined) return;
+    const n = Number(g.id.split('-')[1]), edge = w.def.markers.find((m) => m.id === `road-edge-${n}`);
     const at = g.markers.map((m) => ground(m.x, m.y).clone());
     const mid = at.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(at.length);
-    const n = Number(g.id.split('-')[1]);
-    const clump = thicketOvergrowth(at.map((p) => [(p.x - mid.x) / M, (p.y - mid.y) / M, (p.z - mid.z) / M]), 71 + k, TALL[n] ?? 0.6, REACH[n] ?? 1.2, slot);
-    clump.scale.setScalar(M); clump.position.copy(mid);
-    clump.userData.noFade = true;
-    this.group.add(clump);
+    const local = (p: THREE.Vector3): [number, number, number] => [(p.x - mid.x) / M, (p.y - mid.y) / M, (p.z - mid.z) / M];
+    const runners: [number, number, number][][] = [];
+    if (edge) {
+      // from the edge to the knots, one for every other knot and one more, spread a little along the road
+      const count = Math.ceil(g.markers.length / 2) + 1, in_ = Math.sign(g.markers[0].y - edge.y) || 1;
+      for (let j = 0; j < count; j++) {
+        const knot = g.markers[(j * 2 + 1) % g.markers.length], x = edge.x + (j / (count - 1) - 0.5) * 3 + (lie(j) - 0.5) * 0.6;
+        const base = ground(x, edge.y + in_ * 0.7 * M).y;   // the road's own height, just inside the edge
+        // (slanting and wandering as it comes over, or a climb reads as a row of posts)
+        const lean = (j % 2 ? 1 : -1) * (2 + lie(j) * 1.6);
+        const pts = OVER[n].map(([d, up], i): [number, number, number] => {
+          const left = 1 - i / (OVER[n].length - 1);
+          const flat = ground(x + lean * left + Math.sin(j * 3.1 + i * 2.2) * 0.6 * left, edge.y + in_ * d * M);
+          // (measured from the road: past the edge is a gorge, or a cliff)
+          const y = up === null ? flat.y + (i ? 0.08 : -0.15) * M : base + up * M;
+          return local(new THREE.Vector3(flat.x, y, flat.z));
+        });
+        // and on over the road to its knot, wandering
+        const from = OVER[n][OVER[n].length - 1][0] * M, y0 = edge.y + in_ * from;
+        for (const t of [0.35, 0.7, 1]) {
+          const p = ground(x + (knot.x - x) * t + Math.sin(j * 2.7 + t * 5) * 0.5 * (1 - t), y0 + (knot.y - y0) * t);
+          pts.push(local(p.clone().setY(p.y + 0.07 * M)));
+        }
+        runners.push(pts);
+      }
+    }
+    const clump = thicketOvergrowth(thicketVines(at.map(local), 71 + k, TALL[n] ?? 0.6, runners), 71 + k, slot);
+    this.show(clump, mid);
     this.clumps.add(k);
+  }
+
+  private show(vines: THREE.Group, at: THREE.Vector3): void {
+    vines.scale.setScalar(M); vines.position.copy(at);
+    vines.userData.noFade = true;
+    this.group.add(vines);
+  }
+
+  /** The loose runners along the way (markers road-runner-<i>-<end>): flat on the ground, with no knots. */
+  private syncRunners(w: World, ground: Ground): void {
+    for (let i = 0; ; i++) {
+      if (this.runners.has(i)) continue;
+      const ends = [0, 1].map((e) => w.def.markers.find((m) => m.id === `road-runner-${i}-${e}`));
+      const a = ends[0], b = ends[1];
+      if (!a || !b) return;
+      const slot = near(w, a) ? overgrowthSlot('road-runners') : undefined;
+      if (slot === undefined) continue;
+      const from = ground(a.x, a.y).clone(), dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+      const vines: Vine[] = [[0, 1], [0.35, -0.6]].map(([start, side], k) => ({
+        pts: [0, 0.25, 0.5, 0.75, 1].map((u): [number, number, number] => {
+          const t = start + (1 - start) * u, off = (Math.sin(i * 2 + u * 6) * 0.35 + side * u) * (k ? 1 : 0.5);
+          const p = ground(a.x + dx * t - (dy / len) * off, a.y + dy * t + (dx / len) * off);
+          return [(p.x - from.x) / M, (p.y - from.y) / M + 0.06, (p.z - from.z) / M];
+        }),
+        r0: k ? 0.05 : 0.08, r1: 0.018, lag: 0, stump: 0.12, leaf: 0.3, bloom: 0, thorn: 2.2,
+      }));
+      this.show(thicketOvergrowth(vines, 131 + i, slot), from);
+      this.runners.add(i);
+    }
   }
 
   private syncStraw(w: World, ground: Ground): void {
@@ -125,7 +192,7 @@ export class RoadView {
     const group = roadGroups(w.def)[k];
     if (!this.goblins) {
       const model = drillModels()?.straw;
-      if (!model || !near(w, group)) return;
+      if (!model || !near(w, group.markers[0])) return;
       // (its own copies: a rebuilt scene disposes what is under it, and the drum wears the loaded one)
       const mat = model.material.clone();
       mat.color.setScalar(TONE);
@@ -164,8 +231,7 @@ function level(w: World, k: number): number {
   return n ? 0.55 + 0.45 * (n / roadGroups(w.def)[k].markers.length) : 0;
 }
 
-function near(w: World, g: RoadGroup): boolean {
-  const m = g.markers[0];
+function near(w: World, m: { x: number; y: number }): boolean {
   for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && Math.hypot(w.bodies.x[s] - m.x, w.bodies.y[s] - m.y) < NEAR) return true;
   return false;
 }

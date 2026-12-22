@@ -63,29 +63,33 @@ def moved(o, dx, dy):
     return o
 
 
-ROW_U = 0.6     # u between a thorn clump's rows, along the road
-ROWS = {3: (3,), 5: (3, 2), 7: (3, 2, 2)}
+ROW_U = 0.55     # u between a thorn clump's rows, along the road
+ROWS = {5: (3, 2), 7: (4, 3), 10: (3, 2, 3, 2)}
 
 
 def road_objects(road, origin, G):
-    """The things on the way to cut (the world file's `road`, district u; sim road.ts): the handcart, the straw goblins
-    spilled from it (markers road-straw-<k>) and the clumps of thorns across the road (markers road-thorns-<c>-<k>), each
-    clump laid by rule: rows of 3, then 2, staggered, across a road that runs east and west."""
+    """The things on the way to cut (the world file's `road`, district u; sim road.ts): the handcart tipped over, the straw
+    goblins spilled from it (markers road-straw-<k>) and the clumps of thorns across the road (markers
+    road-thorns-<c>-<k>), each clump's knots in staggered rows across a road that runs east and west. For the view only:
+    where each clump grows in from (road-edge-<c>) and the loose runners along the way (road-runner-<i>-<end>)."""
     def at(x, y): return [round(origin[0] + x / G, 3), round(origin[1] + y / G, 3)]
+    def mark(name, x, y): return {'kind': 'marker', 'id': name, 'at': at(x, y)}
     out = []
     if 'cart' in road:
         c = road['cart']
-        out.append({'kind': 'vignette', 'id': 'road-cart', 'name': 'the handcart the straw goblins fell off', 'piece': 'dress.cart', 'at': at(*c['at']), 'front': c['front']})
-    for k, (x, y) in enumerate(road.get('straw', [])):
-        out.append({'kind': 'marker', 'id': f'road-straw-{k}', 'at': at(x, y)})
+        out.append({'kind': 'vignette', 'id': 'road-cart', 'name': 'the handcart the straw goblins fell off', 'piece': 'dress.cart', 'at': at(*c['at']), 'front': c['front'], 'roll': c.get('roll', 0)})
+    out += [mark(f'road-straw-{k}', x, y) for k, (x, y) in enumerate(road.get('straw', []))]
     for c, t in enumerate(road.get('thorns', [])):
         rows, k = ROWS[t['knots']], 0
         step = t['width'] / (rows[0] - 1)
         for r, n in enumerate(rows):
             x = t['at'][0] + (r - (len(rows) - 1) / 2) * ROW_U
             for i in range(n):
-                out.append({'kind': 'marker', 'id': f'road-thorns-{c}-{k}', 'at': at(x, t['at'][1] + (i - (n - 1) / 2) * step)})
+                out.append(mark(f'road-thorns-{c}-{k}', x, t['at'][1] + (i - (n - 1) / 2) * step))
                 k += 1
+        out.append(mark(f'road-edge-{c}', *t['edge']))
+    for i, ends in enumerate(road.get('runners', [])):
+        out += [mark(f'road-runner-{i}-{e}', x, y) for e, (x, y) in enumerate(ends)]
     return out
 
 

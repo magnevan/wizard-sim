@@ -29,7 +29,7 @@ describe('the road to the infirmary', () => {
     const w = createWorld(7, 1, { room: 'opening' });
     const g = roadGroups(w.def);
     expect(g.map((o) => o.id)).toEqual(['straw', 'thorns-0', 'thorns-1', 'thorns-2']);
-    expect(g.map((o) => o.markers.length)).toEqual([6, 3, 5, 7]);
+    expect(g.map((o) => o.markers.length)).toEqual([6, 5, 7, 10]);
   });
 
   it('lays every knot and straw on its marker, clear of walls', () => {
@@ -53,22 +53,27 @@ describe('the road to the infirmary', () => {
     const m = roadGroups(w.def)[1].markers[0];
     stand(w, m.x - 10, m.y);
     run(w, 2);
-    expect(bodies(w, ARCH.thorns)).toHaveLength(3);
+    expect(bodies(w, ARCH.thorns)).toHaveLength(5);
     expect(remaining(w)).toBe(before);
   });
 
-  it('one Sweep of the plain blade clears each clump, and scratches lightly', () => {
-    for (const g of [1, 2, 3]) {
+  it('one Sweep of the plain blade clears a clump, all but the back of the ramp one, and scratches lightly', () => {
+    for (const [g, most] of [[1, 0], [2, 0], [3, 2]]) {
       const w = createWorld(7, 1, { room: 'opening' });
-      const at = middle(w, g);
-      stand(w, at.x - 0.9, at.y);
+      const at = middle(w, g), n = roadGroups(w.def)[g].markers.length;
+      stand(w, at.x - 0.8, at.y);   // walked up to the first knot
       run(w, 2);
       const hp = w.bodies.hp[0];
-      expect(roadStanding(w, g)).toBe(roadGroups(w.def)[g].markers.length);
+      expect(roadStanding(w, g)).toBe(n);
       sweep(w);
-      expect(roadStanding(w, g)).toBe(0);
+      expect(roadStanding(w, g), `thorns ${g}`).toBeLessThanOrEqual(most);
       expect(hp - w.bodies.hp[0]).toBeGreaterThan(0);
       expect(hp - w.bodies.hp[0]).toBeLessThanOrEqual(ROAD.scratch);
+      if (most) {   // a step on and a second one finishes it
+        stand(w, at.x + 0.4, at.y);
+        sweep(w);
+        expect(roadStanding(w, g)).toBe(0);
+      }
     }
   });
 

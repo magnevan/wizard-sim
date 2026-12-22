@@ -44,7 +44,7 @@ import { tag } from '../census';
 import { runAll, type Step } from '../slices';
 import { loadTiming } from '../load-timing';
 
-export type Inst = { p: string; /** a building placed as a range piece: its length, storeys and roof (world/building/range.ts) */ range?: { length?: number; storeys?: number; roof?: 'flat' | 'hip' | 'gable' | 'shed' }; style?: string; mat?: string; inset?: number; x: number; y: number; x2?: number; y2?: number; h: number; low?: number; rot: number; len?: number; v?: string; dx?: number; dy?: number; n?: number; src?: string; e?: [number, number]; o?: string; ox?: number; oy?: number;
+export type Inst = { p: string; /** degrees tipped toward its front (dress pieces) */ roll?: number; /** a building placed as a range piece: its length, storeys and roof (world/building/range.ts) */ range?: { length?: number; storeys?: number; roof?: 'flat' | 'hip' | 'gable' | 'shed' }; style?: string; mat?: string; inset?: number; x: number; y: number; x2?: number; y2?: number; h: number; low?: number; rot: number; len?: number; v?: string; dx?: number; dy?: number; n?: number; src?: string; e?: [number, number]; o?: string; ox?: number; oy?: number;
   /** a fall's lip (fall.curtain): its line in u, the lower water on the right */
   pts?: number[][];
   /** per instance (scatters, dressing): size, a colour multiplied in, metres above h, and the parts chosen per slot */
@@ -1514,6 +1514,11 @@ function topOf(g: THREE.Group): number {
   for (const c of g.children) b.union(new THREE.Box3().setFromObject(c).applyMatrix4(inv));
   return b.max.y;
 }
+/** A model tipped `deg` degrees toward its front, about its long side, and set back down on the floor. */
+function tip(o: THREE.Object3D, deg: number): void {
+  o.rotation.x = THREE.MathUtils.degToRad(deg);
+  o.position.y -= new THREE.Box3().setFromObject(o).min.y;   // (the group isn't placed in the world yet: its own frame)
+}
 /**
  * A dress piece: its made model (<name>.glb) if there is one; else, for a piece of parts, each slot's part (<part>.glb)
  * stacked on the one before; a banner wears its emblem's texture on its cloth; anything not made yet, a stand-in.
@@ -1522,7 +1527,7 @@ function dressPiece(it: Inst, kind: string): THREE.Group {
   const g = new THREE.Group(), k = KIT_PIECES[it.p] ?? {};
   g.position.set(it.x, yOf(it.h + (it.up ?? 0)), it.y); g.rotation.y = Math.atan2(Math.cos(it.rot), Math.sin(it.rot));
   const [w, d] = k.footprint ?? [0.8, 0.8], H = yOf(k.height ?? 1);
-  if (art(g, kind, 0, 0)) return g;
+  if (art(g, kind, 0, 0)) { if (it.roll) tip(g.children[0], it.roll); return g; }
   const parts = it.parts ?? {}, stack = k.stack ?? Object.keys(parts);
   if (kind === 'banner') {
     const map = bannerMap(String(parts.emblem ?? ''));

@@ -47,7 +47,7 @@ class Road(unittest.TestCase):
         self.assertLess(round_, clear * LONGER)
 
     def test_there(self):
-        self.assertEqual(len(self.knots), 15)
+        self.assertEqual(len(self.knots), 22)
         self.assertEqual(sum(k.startswith('road-straw-') for k in self.marks), 6)
 
 

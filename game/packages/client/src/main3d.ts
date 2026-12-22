@@ -265,13 +265,13 @@ async function boot(): Promise<void> {
     if (!to || leaving || headless) return;
     leaving = true;
     const next = scenarioOfRoom(to.room), at = to.arrive === undefined ? undefined : arriveCheckpoint(to.arrive);
-    queueMicrotask(() => switchScenario(next, at));
+    queueMicrotask(() => switchScenario(next, at, partyOf(world))); // the party walks through with what it has
   };
   /** Go to another scenario (the Esc menu). The view loads the new room's scene; a room without one plays on the last. */
-  const switchScenario = (s: Scenario, checkpoint?: string, from?: PartyState) => {
+  const switchScenario = (s: Scenario, checkpoint?: string, party?: PartyState) => {
     // a room's layout is its own chunk: fetched on first visit, then the switch goes ahead at once
     if (!roomLoaded(s.room as Room)) {
-      const seq = ++switchSeq, party = s.kind === 'campaign' ? from ?? partyOf(world) : undefined; // the party as it is now
+      const seq = ++switchSeq;
       void loadRoom(s.room as Room).then(
         () => { if (seq === switchSeq) switchScenario(s, checkpoint, party); },
         () => { if (seq === switchSeq) { leaving = false; flashNote('That room could not be loaded.'); } },
@@ -284,7 +284,6 @@ async function boot(): Promise<void> {
     // a recording is of one room: leaving it saves what there is
     const rec = stopRecording();
     if (rec) void import('./bench').then((m) => m.downloadBench(rec));
-    const party = s.kind === 'campaign' ? from ?? partyOf(world) : undefined;
     if (net?.state === 'playing') { net.switchRoom(s.room, checkpoint, party); return; }
     replaceWorld(world, worldFor(world, players, s.room as Room, checkpoint, party));
     scenario = s;
@@ -296,7 +295,7 @@ async function boot(): Promise<void> {
     try { history.replaceState(null, '', location.pathname + location.search + hashFor(s, ally)); } catch { /* sandboxed */ }
   };
 
-  // The number keys switch scenarios (scenarios.ts, this page's: 1 the practice ground, 8 the court); not online,
+  // The number keys switch scenarios (scenarios.ts, this page's: 1 the practice ground); not online,
   // where one stray key would move everyone and the host uses the menu.
   if (!headless) addEventListener('keydown', (e) => {
     // F6: the Fire spray's flames, flipbook, gas or mix (?spray=, on trial), cycled at once to compare while casting

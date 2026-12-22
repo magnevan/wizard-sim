@@ -14,20 +14,20 @@ export interface Scenario {
   /** The line on its picture card in the lobby (lobby-page.ts; the picture is assets/lobby/<id>.webp). Without one it's under More places. */
   card?: string;
   key?: string;
-  /** Reachable by URL (scripts, the Sound Lab, the court's east gate) but not offered in the menu or on the landing page. */
+  /** Reachable by URL (scripts, the Sound Lab, the old courtyard's gates) but not offered in the menu or on the landing page. */
   hidden?: boolean;
 }
 
 /** The scenarios the game offers, in menu order. */
 export const SCENARIOS: readonly Scenario[] = [
-  { id: 'infirmary', name: 'The opening: the infirmary', blurb: 'Outside the main gate on the battery road: the wounded under tents round a failing well (grey-box).', room: 'infirmary', kind: 'campaign', hidden: true },
-  { id: 'court', name: 'The opening: the courtyard', blurb: 'The academy\'s central court and its great armillary: the hub every road leaves from.', room: 'court', kind: 'campaign', key: '8' },
+  { id: 'opening', name: 'The opening', blurb: 'Graduation day at the academy, and the day everything breaks: from the start court to the battery with no loading on the way.', card: 'Graduation day at the academy, and the day everything breaks.', room: 'opening', kind: 'campaign' },
   { id: 'practice', name: 'The practice ground', blurb: 'The sandbox in 3D: three practice dummies, a platform and a dais, the tuning panel (F2).', card: 'Three dummies and every rune, to try things out.', room: 'practice', kind: 'sandbox', key: '1' },
   { id: 'drum', name: 'The practice drum', blurb: 'The opening\'s yard: straw on turning arms, the sergeant playing the goblin at a chalk line, and a brass drum to crack once it breaks loose.', card: 'Spar with the sergeant, then crack the drum when it breaks loose.', room: 'drum', kind: 'sandbox' },
   { id: 'flame', name: 'Guard the flame', blurb: 'The ward line in grey: burn two heaps off its line while goblins stamp at them, the second from behind your own glass.', room: 'flame', kind: 'sandbox' },
   { id: 'buildings', name: 'The buildings yard', blurb: 'A building made in the map editor, standing in the game: walk round it and up its porch steps.', room: 'buildings', kind: 'sandbox' },
+  { id: 'court', name: 'The old courtyard', blurb: 'The academy\'s central court and its great armillary: the hub every road leaves from.', room: 'court', kind: 'sandbox', hidden: true },
+  { id: 'infirmary', name: 'The opening: the infirmary', blurb: 'Outside the main gate on the battery road: the wounded under tents round a failing well (grey-box).', room: 'infirmary', kind: 'sandbox', hidden: true },
   { id: 'district', name: 'The opening: the grey walk', blurb: 'The whole opening district as grey boxes, to walk the hour end to end: every stop at its place and height, joined by roads and flights.', room: 'district', kind: 'sandbox', hidden: true },
-  { id: 'opening', name: 'The opening: one world', blurb: 'The grey walk with the built courtyard and infirmary set in at their places: walk out of the courtyard\'s main gate and down to the infirmary with no loading on the way.', card: 'Graduation day at the academy, and the day everything breaks.', room: 'opening', kind: 'sandbox' },
 ];
 
 /** The scenarios the menu and the landing page offer. */

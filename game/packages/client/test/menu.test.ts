@@ -14,15 +14,17 @@ describe('the scenario registry', () => {
     expect(SCENARIOS.every(isPlayable)).toBe(true);
   });
 
-  it('offers only the rooms with a kit scene: the court, the infirmary, the practice ground, the buildings yard, the opening and the grey walk', () => {
+  it('has only rooms with a kit scene', () => {
     expect(SCENARIOS.map((s) => s.id).sort()).toEqual(['buildings', 'court', 'district', 'drum', 'flame', 'infirmary', 'opening', 'practice']);
     expect(scenarioById('sanctum')).toBeUndefined();
   });
 
-  it('keeps the grey walk and the infirmary\'s own room reachable by URL but does not offer them', () => {
+  it('keeps the grey walk and the old courtyard and infirmary rooms reachable by URL but does not offer them', () => {
     expect(scenarioById('district')?.hidden).toBe(true);
     expect(scenarioById('infirmary')?.hidden).toBe(true);
-    expect(OFFERED.map((s) => s.id).sort()).toEqual(['buildings', 'court', 'drum', 'flame', 'opening', 'practice']);
+    expect(scenarioById('court')?.hidden).toBe(true);
+    expect(OFFERED.map((s) => s.id)).toEqual(['opening', 'practice', 'drum', 'flame', 'buildings']);
+    expect(OFFERED.filter((s) => s.kind === 'campaign').map((s) => s.id)).toEqual(['opening']);
   });
 
   it('lists on the landing page the checkpoints the sim has, in order', () => {
@@ -32,8 +34,9 @@ describe('the scenario registry', () => {
     }
   });
 
-  it('maps 1 / 8 to the practice ground and the court', () => {
-    expect(['Digit1', 'Digit8'].map((c) => scenarioForKey(c)?.id)).toEqual(['practice', 'court']);
+  it('maps 1 to the practice ground', () => {
+    expect(scenarioForKey('Digit1')?.id).toBe('practice');
+    expect(scenarioForKey('Digit8')).toBeUndefined();
     expect(scenarioForKey('Digit2')).toBeUndefined();
     expect(scenarioForKey('Digit0')).toBeUndefined();
     expect(scenarioForKey('KeyQ')).toBeUndefined();
@@ -155,7 +158,7 @@ describe('the menu on a gamepad', () => {
 describe('keys shared between the menu and the game', () => {
   it('the number keys switch scenarios from the menu too, offline and when not typing a room code', () => {
     expect(menuScenarioKey('Digit1', false, false)?.id).toBe('practice');
-    expect(menuScenarioKey('Digit8', false, false)?.id).toBe('court');
+    expect(menuScenarioKey('Digit1', false, false)?.id).toBe('practice');
     expect(menuScenarioKey('Digit1', true, false)).toBeUndefined(); // typing the code
     expect(menuScenarioKey('Digit1', false, true)).toBeUndefined(); // online: the host picks from the list
     expect(menuScenarioKey('KeyQ', false, false)).toBeUndefined();

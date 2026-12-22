@@ -82,7 +82,7 @@ const CONTROLS: [string, string][] = [
   ['Back / Start', 'Clear / this menu'],
   ['D-up, D-left/right', 'What your runes do; pick the preview'],
   ['', 'Other'],
-  ['1 8', 'Practice ground, courtyard'],
+  ['1', 'Practice ground'],
   ['M', 'Map (click to go there, offline)'],
   ['F1', 'What your runes do (Shift+F1: numbers)'],
   ['F2 F3 F4', 'Tuning, tools, stats panels'],

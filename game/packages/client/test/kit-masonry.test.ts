@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { FRIEZE } from '../src/world/building/frieze';
 import { PORTAL } from '../src/world/building/portal';
 import { coursesOf, isPlinth } from '../src/world/building/trim';
 import { MASON, runFaces, runVolume, wallRuns, type WallEnd, type WallSeg } from '../src/world/kit-masonry';
@@ -82,5 +83,32 @@ describe('a carved portal (building/portal.ts)', () => {
     expect(top(4.5) / top(8.5)).toBeCloseTo((4.5 - 0.6) / PORTAL.top / bay, 1);
     expect(top(4.5)).toBeLessThan(3.9);
     expect(top(4)).toBe(0);
+  });
+});
+
+describe('a carved band (building/frieze.ts)', () => {
+  // a straight wall 24 m long along y = 6 m, its lower floor toward +y (so its left, seen from the foot, is at x 0)
+  const pts = Array.from({ length: 21 }, (_, i): [number, number] => [i * 2, 10]), run = (h: number) => ({ pts, closed: false, h, low: 0 });
+  const panels = (h: number, plain = true) => runFaces(run(h), plain, [null, null], { door: true, climb: true, frieze: 'spells' })!;
+  const x = (f: { pts: number[][] }) => f.pts.reduce((n, p) => n + p[0], 0) / f.pts.length;
+  it('puts a panel in each bay between the pilasters, left to right, none of its picture used twice', () => {
+    const f = panels(4.25);
+    expect(f.art).toHaveLength(Math.round(24 / MASON.spacing));
+    expect(f.picture).toBe('frieze-spells');
+    for (let i = 1; i < f.art.length; i++) expect(x(f.art[i])).toBeGreaterThan(x(f.art[i - 1]));
+    // each picture upright and unmirrored: u grows to the viewer's right, v upward
+    for (const q of f.art) { expect(q.uv![1][0]).toBeGreaterThan(q.uv![0][0]); expect(q.pts[1][0]).toBeGreaterThan(q.pts[0][0]); expect(q.uv![2][1]).toBeGreaterThan(q.uv![1][1]); expect(q.pts[2][2]).toBeGreaterThan(q.pts[1][2]); }
+    expect(new Set(f.art.map((q) => q.uv!.flat().join())).size).toBe(f.art.length);
+    expect(f.art.every((q) => q.pts.every((p) => Math.abs(p[1] - 6 - MASON.front - FRIEZE.art) < 1e-6))).toBe(true);
+  });
+  it('takes the place of blind arches, doors and climbers', () => {
+    const f = panels(6, false);
+    expect(f.art.length).toBeGreaterThan(2);
+    expect(f.door).toHaveLength(0);
+    expect(f.climb).toHaveLength(0);
+  });
+  it('is left out where the wall is too low for it', () => {
+    expect(panels(3.6).art.length).toBeGreaterThan(0);
+    expect(panels(3).art).toHaveLength(0);
   });
 });

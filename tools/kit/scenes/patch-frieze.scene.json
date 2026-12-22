@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "name": "patch-frieze",
+  "G": 2,
+  "notes": "A carved frieze (compile.py wall_friezes) along a retaining wall over a road, small enough to load in seconds: for close-ups of its seams.",
+  "terraces": [
+    {"id": "t-u", "glyph": "U", "name": "the upper lawn", "h": 4.25, "mat": "meadow", "walk": false, "edge": "parapet"},
+    {"id": "t-l", "glyph": "L", "name": "the road below", "h": 0, "mat": "weathered", "edge": "open"}
+  ],
+  "corners": [
+    "UUUUUUUUUUUUUUUUUUUU",
+    "UUUUUUUUUUUUUUUUUUUU",
+    "UUUUUUUUUUUUUUUUUUUU",
+    "UUUUUUUUUUUUUUUUUUUU",
+    "UUUUUUUUUUUUUUUUUUUU",
+    "LLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLL"
+  ],
+  "objects": [
+    {"kind": "frieze", "id": "frieze-spells", "name": "the carved spells", "design": "spells", "at": [9.5, 4.5]}
+  ]
+}

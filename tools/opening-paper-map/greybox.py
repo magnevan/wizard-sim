@@ -326,6 +326,8 @@ objects = [
      'pts': [[cx(398.5), cy(14)], [cx(399), cy(-36)]]},
     # a carved door in the academy's wall where the ramps come down to the shore road (tools/kit/compile.py wall_portals; #256)
     {'kind': 'portal', 'id': 'sun-door', 'name': 'the sun door at the ramps\' foot', 'design': 'sun', 'at': [cx(258), cy(-53)]},
+    # a band of carved spells on the wall above the ramp there, one to a bay (tools/kit/compile.py wall_friezes; #255)
+    {'kind': 'frieze', 'id': 'spell-frieze', 'name': 'the carved spells above the ramp', 'design': 'spells', 'at': [cx(290), cy(-53)]},
     # a compass set in the paving where the ramps from the academy come down to the shore road (tools/kit/roundels.py; #254)
     {'kind': 'roundel', 'id': 'compass-shore', 'name': 'a compass in the paving at the ramps\' foot', 'design': 'compass', 'at': [cx(260), cy(-41)]},
     # (east of x 110: the court place's rectangle ends there and compose drops district objects inside it; the north

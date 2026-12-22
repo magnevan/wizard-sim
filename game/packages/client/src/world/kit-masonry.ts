@@ -15,7 +15,8 @@ import { area, wound, type Building, type Face, type Openings, type Pt, type V3,
 import { cutOpenings } from './building/openings';
 import { picture, trimStone, wallStone } from './building/surface';
 import { leafUv, PORTAL, portalFaces, PORTALS, type PortalAt } from './building/portal';
-import { pierSpans, trimParts, type Course, type Piers } from './building/trim';
+import { FRIEZE, friezeFaces, FRIEZES, type FriezeBay } from './building/frieze';
+import { pierSpans, profileHeight, profileOf, trimParts, type Course, type Piers } from './building/trim';
 
 const M = 1 / 0.6;   // u per metre
 /** A plain wall section as compiled (an edge piece): from (x, y) to (x2, y2) in u, the lower floor on its left (its edge frame's +z), heights in metres. */
@@ -38,6 +39,7 @@ export const MASON = {
   climbMin: 6,      // a stretch of face this long (m) over soil gets a climber
   climbEvery: 3,    // a climber in about every third free bay of it
   portal: 0.7,      // the smallest a carved portal is scaled to (smaller, the wall's plinth would stand out through its slab)
+  frieze: 0.9,      // the least height (m) between string course and cornice that a carved band is put in
   quoin: 0.55,      // the courses of the toothed end where a wall meets rock: this tall (m)
 };
 /**
@@ -45,16 +47,18 @@ export const MASON = {
  * arches are doorways (its foot is walked ground); `climb`, a climber grows up it from the soil at its foot; `rock`,
  * a free open end, standing against the ground it holds up or a cliff, is toothed into it (quoins), never a straight cut.
  * `portal`, a carved portal (building/portal.ts) in the bay nearest `at` (u, plan), in place of what stands there.
+ * `frieze`, a carved band (building/frieze.ts) between its string course and its cornice, which it then has in place of
+ * blind arches and climbers.
  * why: code/2026-12-18-walls-dressed-by-rule
  */
-export type RunDress = { door?: boolean; climb?: boolean; rock?: [boolean, boolean]; portal?: { at: Pt; design: string } };
+export type RunDress = { door?: boolean; climb?: boolean; rock?: [boolean, boolean]; portal?: { at: Pt; design: string }; frieze?: string };
 /** A climber's place on a wall: its root's foot (m, on the wall's face line at the lower floor), the face's way out (unit), how wide and tall it may grow (m). */
 export type ClimbSpot = { at: Pt; out: Pt; w: number; h: number };
 
 let MATS: { wall: THREE.Material; trim: THREE.Material; door: THREE.Material } | undefined;
-const PORTAL_MATS: Record<string, THREE.Material> = {};
-/** A portal design's picture: its leaf and carving. */
-const portalMat = (design: string) => (PORTAL_MATS[design] ??= Object.assign(picture(PORTALS[design].art, { rough: 0.75, metal: 0, glow: 0.06, plain: 0xdcc9a4, bump: 1.5 }), { side: THREE.DoubleSide }));
+const ART_MATS: Record<string, THREE.Material> = {};
+/** The picture a portal's leaf and carving, or a frieze's panels, are painted in. */
+const artMat = (art: string) => (ART_MATS[art] ??= Object.assign(picture(art, { rough: 0.75, metal: 0, glow: 0.06, plain: 0xdcc9a4, bump: 1.5 }), { side: THREE.DoubleSide }));
 /** The building system's own wall and dressed stone, and the doorways' door leaves (one set for every wall, so the game's batching merges them). */
 export const masonMats = () => (MATS ??= {
   // the buildings' own cream sandstone in their own colours, the warmth left to the light; each block its own shade with dark
@@ -119,7 +123,7 @@ export function straighten(pts: Pt[], closed: boolean): Pt[] {
  * the face. `dress` picks doorways over niches (RunDress); `front` is the face line as given (not wound), `arched`
  * whether it has the row of blind arches.
  */
-export function runVolume(pts: Pt[], closed: boolean, drop: number, plain = false, ends: [WallEnd | null, WallEnd | null] = [null, null], dress: RunDress = {}): { v: Volume; doc: Building; face: boolean[]; closed: boolean; front: Pt[]; arched: boolean; portal?: PortalAt } | null {
+export function runVolume(pts: Pt[], closed: boolean, drop: number, plain = false, ends: [WallEnd | null, WallEnd | null] = [null, null], dress: RunDress = {}): { v: Volume; doc: Building; face: boolean[]; closed: boolean; front: Pt[]; arched: boolean; portal?: PortalAt; frieze?: FriezeBay[] } | null {
   const F = straighten(pts.map((p): Pt => [p[0] / M, p[1] / M]), closed);
   if (F.length < 2) return null;
   // the upper side of each stretch (the lower floor is on its left as it runs, so the wall's strip goes to its right)
@@ -160,7 +164,7 @@ export function runVolume(pts: Pt[], closed: boolean, drop: number, plain = fals
   }
   const walls = face.flatMap((f, i) => (f ? [i] : []));
   const course = (id: string, profile: string, at: number, from: 'base' | 'top', scale: number): Course => ({ id, name: id, profile, at, from, scale, wrap: true, walls });
-  const tall = drop > 3, arched = !plain && drop >= MASON.arches;
+  const tall = drop > 3, arched = !plain && !dress.frieze && drop >= MASON.arches;
   const courses: Course[] = [course('plinth', 'plinth', MASON.footing, 'base', tall ? 1.25 : 1), course('cornice', 'cornice', 0, 'top', tall ? 0.8 : 0.6)];
   // a string course on a wall of any height to read as built (a long plain face reads flat), unless it has the row of
   // blind arches to break it up instead
@@ -182,7 +186,32 @@ export function runVolume(pts: Pt[], closed: boolean, drop: number, plain = fals
   const portal = dress.portal && !plain && portalBay(v, doc, walls, drop, [dress.portal.at[0] / M, dress.portal.at[1] / M]);
   if (portal) openings.unshift(portal.opening);
   else if (dress.portal) console.warn(`[kit-masonry] no bay has room for the ${dress.portal.design} portal asked for at ${dress.portal.at}`);
-  return { v, doc, face, closed, front, arched, ...(portal ? { portal: portal.at } : {}) };
+  const frieze = dress.frieze ? friezeBays(v, doc, walls) : [];
+  if (dress.frieze && !frieze.length) console.warn(`[kit-masonry] a wall ${drop} m tall has no room for the ${dress.frieze} frieze`);
+  return { v, doc, face, closed, front, arched, ...(portal ? { portal: portal.at } : {}), ...(frieze.length ? { frieze } : {}) };
+}
+
+/** The bays of a run's face between its string course and its cornice, for a frieze: from the left as seen from its foot, their edges tucked behind the piers and the cornice. */
+function friezeBays(v: Volume, doc: Building, walls: number[]): FriezeBay[] {
+  const band = v.courses!.find((c) => c.id === 'band'), cornice = v.courses!.find((c) => c.id === 'cornice')!, tall = (c: Course) => profileHeight(profileOf(doc, c.profile)) * c.scale;
+  if (!band) return [];
+  // (up behind the cornice's foot, where it stands out past the frame)
+  const z0 = v.base + band.at + tall(band), z1 = v.top - tall(cornice) * 0.78;
+  if (z1 - z0 < MASON.frieze) return [];
+  const out: FriezeBay[] = [];
+  for (const i of walls) {
+    const a = v.poly[i], b = v.poly[(i + 1) % v.poly.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (len < 1) continue;
+    const d: Pt = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+    let t = 0;
+    for (const [p0, p1] of [...pierSpans(v, doc, i, len, z0, z1).sort((x, y) => x[0] - y[0]), [len, len]]) {
+      // (the outline runs to the left as seen from outside, so a bay's left end is its far one)
+      // (a bay too narrow for a carving stays plain)
+      if (p0 - t >= FRIEZE.minW + 2 * FRIEZE.frame) out.push({ o: [a[0] + d[0] * p0, a[1] + d[1] * p0], d: [-d[0], -d[1]], n: [d[1], -d[0]], w: p0 - t, z0, z1 });
+      t = Math.max(t, p1);
+    }
+  }
+  return out.reverse();
 }
 
 /**
@@ -313,7 +342,7 @@ export function doorsteps(front: Pt[], closed: boolean, holes: Pt[], D = 0.5): F
  * A run's faces, in metres over its lower floor: the wall's own, and its dressing (plinth, courses, cornice, buttresses,
  * blind arches). A `plain` run (a ramp runs along it, kit-ramp.ts) keeps its courses but has no buttresses or arches.
  */
-export function runFaces(r: { pts: Pt[]; closed: boolean; h: number; low: number }, plain = false, ends: [WallEnd | null, WallEnd | null] = [null, null], dress: RunDress = {}): { wall: Face[]; trim: Face[]; plinth: Face[]; door: Face[]; art: Face[]; climb: ClimbSpot[] } | null {
+export function runFaces(r: { pts: Pt[]; closed: boolean; h: number; low: number }, plain = false, ends: [WallEnd | null, WallEnd | null] = [null, null], dress: RunDress = {}): { wall: Face[]; trim: Face[]; plinth: Face[]; door: Face[]; art: Face[]; picture?: string; climb: ClimbSpot[] } | null {
   const drop = r.h - r.low, made = runVolume(r.pts, r.closed, drop, plain, ends, dress);
   if (!made) return null;
   const w = wallFaces(made.v, made.doc, made.face, made.closed);
@@ -336,10 +365,12 @@ export function runFaces(r: { pts: Pt[]; closed: boolean; h: number; low: number
   // a carved portal: its stone, and its picture's faces (the door's leaf among them)
   const door = dress.portal && made.portal ? portalFaces(made.portal, dress.portal.design) : null, art: Face[] = door ? [...door.art, ...w.leaf.map((f) => ({ ...f, uv: f.uv!.map((q) => leafUv(dress.portal!.design, q)) }))] : [];
   if (door) teeth.push(...door.stone, ...doorsteps(F, made.closed, plan(w.leaf), PORTAL.step * made.portal!.k));
+  const carved = made.frieze ? friezeFaces(made.frieze, dress.frieze!) : null;
+  if (carved) { teeth.push(...carved.stone); art.push(...carved.art); }
   const holes = plan([...w.trim, ...w.door, ...(door?.stone ?? [])]);
-  const climb = dress.climb && drop >= MASON.band ? climbSpots(F, made.closed, drop, holes) : [];
+  const climb = dress.climb && !carved && drop >= MASON.band ? climbSpots(F, made.closed, drop, holes) : [];
   if (dress.door && w.door.length) teeth.push(...doorsteps(F, made.closed, plan(w.door)));
-  return { wall: w.wall, trim: [...w.trim, cap, ...teeth, ...parts.filter((p) => !isP(p)).flatMap((p) => p.faces)], plinth: parts.filter(isP).flatMap((p) => p.faces.map((f) => ({ ...f, alt: true }))), door: w.door, art, climb };
+  return { wall: w.wall, trim: [...w.trim, cap, ...teeth, ...parts.filter((p) => !isP(p)).flatMap((p) => p.faces)], plinth: parts.filter(isP).flatMap((p) => p.faces.map((f) => ({ ...f, alt: true }))), door: w.door, art, ...(door ? { picture: PORTALS[dress.portal!.design].art } : carved ? { picture: FRIEZES[dress.frieze!].art } : {}), climb };
 }
 /**
  * Every run of plain wall in a scene, drawn: one group, its meshes by material, each run standing on its lower floor. Runs
@@ -354,7 +385,7 @@ export function masonryRuns(segs: WallSeg[], yOf: (m: number) => number, plain?:
     const dress = dressOf(r), made = runFaces(r, !!plain && r.segs.some((s) => plain.has(s)), r.closed ? [null, null] : [endAt(...r.pts[0]), endAt(...r.pts[r.pts.length - 1])], dress);
     if (!made) continue;
     climb.push(...made.climb.map((c) => ({ ...c, low: r.low })));
-    for (const [faces, mat] of [[made.wall, mats.wall], [[...made.trim, ...made.plinth], mats.trim], [made.door, mats.door], ...(made.art.length ? [[made.art, portalMat(dress.portal!.design)]] : [])] as [Face[], THREE.Material][]) {
+    for (const [faces, mat] of [[made.wall, mats.wall], [[...made.trim, ...made.plinth], mats.trim], [made.door, mats.door], ...(made.art.length ? [[made.art, artMat(made.picture!)]] : [])] as [Face[], THREE.Material][]) {
       if (!faces.length) continue;
       const m = new THREE.Mesh(geometry(faces), mat);
       // (the surfaces' foot shade is measured from the mesh's own y 0: the lower floor)

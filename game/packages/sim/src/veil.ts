@@ -22,6 +22,14 @@ export const steamVeil = (w: World, t: number): boolean =>
 const steamField = (w: World, k: number): boolean =>
   w.walls.type[k] === WALL.curtain && w.walls.owner[k] >= 0 && w.walls.els[k * N_EL + EL.water - 1] > 0 && w.walls.els[k * N_EL + EL.fire - 1] > 0;
 
+/** Is there any steam to hide in: a cloud, a worn Steam veil or a Steam-coated field? A view asks once a frame, before it asks about each enemy. */
+export function steamAbout(w: World): boolean {
+  for (let s = 0; s < MAX_SEATS; s++) if (steamVeil(w, s)) return true;
+  for (let k = 0; k < MAX_ZONES; k++) if (w.zones.type[k] === ZONE.steam) return true;
+  for (let k = 0; k < MAX_WALLS; k++) if (steamField(w, k)) return true;
+  return false;
+}
+
 /** Can enemy i not pick out body t: t is in mist that i is outside of? Only enemies are blinded; an ally or wizard always sees. */
 export function hiddenFrom(w: World, i: number, t: number): boolean {
   const b = w.bodies;

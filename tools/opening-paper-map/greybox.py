@@ -324,6 +324,8 @@ objects = [
      'pts': [[cx(142.5), cy(-65.2)], [cx(154.0), cy(-68.6)]]},   # (clear of the junction's paving and the cistern disc)
     {'kind': 'fence', 'id': 'wall-shore', 'name': "a field wall along the shore walk's east side", 'style': 'field',
      'pts': [[cx(398.5), cy(14)], [cx(399), cy(-36)]]},
+    # a carved door in the academy's wall where the ramps come down to the shore road (tools/kit/compile.py wall_portals; #256)
+    {'kind': 'portal', 'id': 'sun-door', 'name': 'the sun door at the ramps\' foot', 'design': 'sun', 'at': [cx(258), cy(-53)]},
     # (east of x 110: the court place's rectangle ends there and compose drops district objects inside it; the north
     # corner is the junction's fillet, so both lamps stand on the south side, the bench between them; the lamps on the
     # road's paving, inside compile's LAMP_VERGE)

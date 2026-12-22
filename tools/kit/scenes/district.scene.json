@@ -323,6 +323,7 @@
     {"kind": "marker", "id": "armillary", "at": [155, 150], "tag": "landmark", "name": "the armillary"},
     {"kind": "fence", "id": "wall-gate-east", "name": "a field wall along walk A's north side, past the cistern road", "style": "field", "pts": [[226.25, 117.4], [232, 115.7]]},
     {"kind": "fence", "id": "wall-shore", "name": "a field wall along the shore walk's east side", "style": "field", "pts": [[354.25, 157], [354.5, 132]]},
+    {"kind": "portal", "id": "sun-door", "name": "the sun door at the ramps' foot", "design": "sun", "at": [284, 123.5]},
     {"kind": "vignette", "id": "lamp-junction-w", "piece": "dress.lamp", "at": [211, 127.9], "front": "N", "name": "a lamp at walk A's junction with the cistern road, west"},
     {"kind": "vignette", "id": "lamp-junction-e", "piece": "dress.lamp", "at": [216, 125.9], "front": "N", "name": "a lamp at walk A's junction with the cistern road, east"},
     {"kind": "vignette", "id": "bench-junction", "piece": "dress.bench", "at": [213.5, 126.95], "front": "N", "name": "a bench at walk A's junction, facing the road"},

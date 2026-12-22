@@ -53,7 +53,7 @@ export type Inst = { p: string; /** a building placed as a range piece: its leng
   w?: number; ws?: number[]; apron?: [boolean, boolean] };
 export type Floor = { t: string; id?: string; h: number; mat: string; polys: number[][][][] };
 /** `bake`: what tools/kit/bake.py baked into a compiled file (kit-bake.ts); none in the map editor's live compiles. */
-export type KitData = { G: number; size: [number, number]; floors: Floor[]; instances: Inst[]; bake?: KitBake };
+export type KitData = { G: number; size: [number, number]; floors: Floor[]; instances: Inst[]; portals?: { design: string; x: number; y: number }[]; bake?: KitBake };
 
 export const M = 1 / 0.6;                         // u per metre
 export const yOf = (m: number) => m * M;
@@ -2626,7 +2626,9 @@ function runDresser(data: KitData): { of: (r: Run) => RunDress; soil: (x: number
     }
     // (not on a run a ramp runs along: its ends are the ramp's)
     const rock: [boolean, boolean] = r.closed || r.segs.some((s) => ALONG_RAMP.has(s)) ? [false, false] : [free(r, 0), free(r, 1)];
-    return { door: n > 0 && walked / n > 0.5, climb: n > 0 && lawn > 0, rock };
+    // a carved portal the scene asks for on one of this run's sections (compile.py wall_portals)
+    const p = data.portals?.find((q) => r.segs.some((s) => Math.hypot((s.x + s.x2!) / 2 - q.x, (s.y + s.y2!) / 2 - q.y) < 0.05));
+    return { door: n > 0 && walked / n > 0.5, climb: n > 0 && lawn > 0, rock, ...(p ? { portal: { at: [p.x, p.y] as [number, number], design: p.design } } : {}) };
   };
   return { of, soil, paved };
 }

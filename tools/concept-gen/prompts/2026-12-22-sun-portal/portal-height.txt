@@ -1,0 +1,5 @@
+The image is a game texture sheet: a teal plank door with gilt ironwork, a carved stone medallion with a star, and a carved laurel panel.
+
+Paint its height map: the same picture with exactly the same layout, size and outlines, in pure greyscale, where brightness is only how far each part stands out toward the viewer. The flat stone field round the carvings and the door's planks are mid grey, joints and sunk grounds darker, raised parts lighter with rounded forms (the sun's face and rays, the hinges, the ring, the star's facets, the ring moulding, the leaves). No light, shadow, colour or texture grain.
+
+Save one image as portal-height.png in the current folder, 1024x1024.

@@ -144,6 +144,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [The grey flame room burns passive bodies that only Fire touches](code/2026-12-22-flame-grey.md)
 - 2026-12-22 · [The returning glass is one growing wall, placed by the repair's clock](code/2026-12-22-glass-returns.md)
 - 2026-12-22 · [The people who lead the way are ally bodies the sim walks along marked routes](code/2026-12-22-guide-in-the-sim.md)
+- 2026-12-22 · [The well's knots all stand on the camera's side, two of them on the thick arms in front](code/2026-12-22-knots-you-can-see.md)
 - 2026-12-22 · [The lawn ambush is its own state beside the battery's fight, and starts just off screen](code/2026-12-22-lawn-ambush.md)
 - 2026-12-22 · [The sergeant's walk for the line is its own machine on the bout's state, in the practice room only](code/2026-12-22-line-bout.md)
 - 2026-12-22 · [A spoken line comes from a speaker with a place, heard only near them](code/2026-12-22-lines-come-from-speakers.md)
@@ -180,6 +181,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-22 · [Whoever walks along a ramp's wall is drawn beside it, and stands clear of it](code/2026-12-22-beside-a-ramp-is-not-on-it.md)
 - 2026-12-22 · [A dispel, a boiling puddle and a full charge are told to the view by the sim](code/2026-12-22-dispel-boil-full.md)
 - 2026-12-22 · [What a court fight shows is compiled before it, and a bench checks it](code/2026-12-22-fight-programs.md)
 - 2026-12-22 · [Baking and drawing a floor share one shader, floors that differ only in settings share it too, and all compile behind the loading screen](code/2026-12-22-ground-programs.md)
@@ -336,6 +338,8 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Client and UI
 
+- 2026-12-22 · [A report carries the match as a snapshot and everyone's inputs, so it can be played again](code/2026-12-22-match-log.md)
+- 2026-12-22 · [Reports go to a folder in the user's Google Drive, through an Apps Script that only takes them in](code/2026-12-22-reports-inbox.md)
 - 2026-12-21 · [HUD delta cues, Binding order and the HUD's rebind entry](code/2026-12-21-hud-delta-cues.md)
 - 2026-12-21 · [The painted HUD is DOM over the view, and rune keys are a client-side map](code/2026-12-21-painted-hud-dom.md)
 - 2026-12-20 · [A bare address opens a dev landing page; the game loads only when the URL names something](code/2026-12-20-bare-url-landing-page.md)
@@ -391,6 +395,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Tools, checks and tests
 
+- 2026-12-22 · [An agent's playtest owns the page's clock](code/2026-12-22-playtest-clock.md)
 - 2026-12-21 · [Pins stay out of git; agents read a synced snapshot](code/2026-12-21-pins-out-of-git.md)
 - 2026-12-21 · [Generated files are kept as-is in a merge and rebuilt by one command](code/2026-12-21-regen-after-merge.md)
 - 2026-12-21 · [The warm render server drops the old page before a reload and survives a crashed page](code/2026-12-21-warm-render-reload.md)

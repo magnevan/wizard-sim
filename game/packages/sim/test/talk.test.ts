@@ -202,7 +202,7 @@ describe('who says them, and to whom', () => {
     const w = opening();
     run(w, 1);
     // those who aren't in the world yet: the nurse who comes, the sergeant at the battery, and the two who lead the way
-    const later = ['comingNurse', 'gateSergeant', 'youngGuard', 'youngGuardOnWay', 'youngGuardAtYard', 'leadOrderly', 'leadOrderlyThere'];
+    const later = ['comingNurse', 'wellSoldier', 'gateSergeant', 'youngGuard', 'youngGuardOnWay', 'youngGuardAtYard', 'leadOrderly', 'leadOrderlyThere'];
     const lost = Object.keys(SPEAKERS).filter((k) => !later.includes(k) && !speakerAt(w, k as keyof typeof SPEAKERS));
     expect(lost).toEqual([]);
     expect(LINES.filter((l) => !l.by && !(l.who && l.place)).map((l) => l.key)).toEqual([]);

@@ -21,7 +21,9 @@ import { setWaterColours } from '../world/kit-water';
 import { applyMood, hazeAt, sweepHaze, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../world/mood';
 import { bakeContact, bakeLamps, primeBakes, useContact, type Crown } from '../world/lamp-bake';
 import { syncInfirmary, wellArrow } from './infirmary';
+import { Cuttings } from './cuttings';
 import { GroundArrow } from './ground-arrow';
+import { VineKnots } from './vine-knots';
 import { RoadView } from './road';
 import { syncRoadOut } from './road-out';
 import { DrumView } from './drum';
@@ -158,6 +160,9 @@ export class View3D implements GameView {
   private smoothX = new Float64Array(MAX_BODIES);
   private smoothY = new Float64Array(MAX_BODIES);
   private wellArrow: GroundArrow | null = null;
+  /** The vine knots there are to cut, and what flies off them (vine-knots.ts, cuttings.ts). */
+  private knots: VineKnots | null = null;
+  private cuttings: Cuttings | null = null;
   /** The rollback correction still to ease out, per body (sim u): what drawnAt adds, shared with the models. */
   private readonly smooth = { x: this.smoothX, y: this.smoothY };
   private preX = new Float64Array(MAX_BODIES);
@@ -628,10 +633,13 @@ export class View3D implements GameView {
     prof.begin('kit');
     if (this.kit.ready) {   // (not mid-build: kit-scene.ts load)
       syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
-      if (w.inf) (this.wellArrow ??= new GroundArrow(this.scene)).sync(now, (s) => (this.isLocal(s) ? wellArrow(w, s) : undefined), (s) => this.drawnAt(w, s, alpha), ground);
+      if (w.inf) (this.wellArrow ??= new GroundArrow(this.scene)).sync(now, (s) => (this.isLocal(s) ? wellArrow(w, s) : undefined), (s) => this.drawnAt(w, s, alpha), ground, !wellFree(w));
       else this.wellArrow?.hide();
-      if (w.road) (this.road ??= new RoadView()).sync(w, this.kit.root, ground);   // the straw and thorns on the way there (view3d/road.ts)
+      if (w.road) (this.road ??= new RoadView((this.cuttings ??= new Cuttings(this.scene)))).sync(w, this.kit.root, ground);   // the straw and thorns on the way there (view3d/road.ts)
       else this.road?.hide();
+      if (w.inf) (this.knots ??= new VineKnots((this.cuttings ??= new Cuttings(this.scene)))).sync(w, this.kit.root, ground);
+      else this.knots?.hide();
+      this.cuttings?.sync(now);
       if (w.teach) (this.teaching ??= new TeachView(this.scene)).sync(w, now, ground);
       else this.teaching?.hide();
       syncRoadOut(w);

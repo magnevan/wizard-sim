@@ -1426,6 +1426,13 @@
         "opening/start court byCategory.lamps.tris: 27600 -> 39090 (count 32570)",
         "opening/drill yard byCategory.walls.tris: 39030 -> 49550 (count 41289)"
       ]
+    },
+    {
+      "date": "2026-12-22",
+      "why": "Three more lamps lead from the infirmary's well to the road (issue 504): the soft dark film each foot leaves on the paving, 528 triangles of ground films that are drawn whole (0.4% over the gap allowed)",
+      "raised": [
+        "crop/opening tris: 119370 -> 119900 (gap 119898)"
+      ]
     }
   ],
   "crop": {
@@ -1437,7 +1444,7 @@
     },
     "opening": {
       "walked": 2470,
-      "tris": 119370,
+      "tris": 119900,
       "work.ray tris aim": 3440,
       "work.ray tris aim /tick": 350
     }

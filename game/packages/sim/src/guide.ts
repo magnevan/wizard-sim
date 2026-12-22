@@ -5,7 +5,7 @@
  *
  *   COMING  (the guard) the court's lamps have burst: he runs up the walk to fetch you.
  *   LEAD    runs LEAD.ahead u along the route past the hindmost, waits there, looks back and waves. Never past thorns
- *           that still stand. Whoever runs ahead of them is left to the arrow (client view3d/guide.ts).
+ *           that close the way while they stand. Whoever runs ahead of them is left to the arrow (client view3d/guide.ts).
  *   BACK    nobody has gained LEAD.gained u in LEAD.dawdle s: they come back and call, and lead on once you move.
  *   THERE   at the route's end, with a wizard by them.
  *   OFF     not in this run: a start past their walk.
@@ -17,17 +17,17 @@ import { ARCH } from './archetypes';
 import type { Blow } from './blows';
 import { BS } from './bout';
 import { T } from './config';
-import { DRUM_PHASE, DS } from './drum';
+import { DRUM_PHASE, DS, drumOver } from './drum';
 import { len } from './geom';
 import type { PlayerInput } from './input';
 import { lineShow } from './line-bout';
 import type { Checkpoint, Mode } from './mode';
 import { orderlyPlace } from './orderly';
-import { roadGroups, roadStanding } from './road';
+import { ROAD, roadGroups, roadStanding } from './road';
 import type { RoomDef } from './room';
 import { spawnAlly } from './spawn';
 import { lineDone, say } from './talk';
-import type { LineKey } from './lines';
+import { lineId, type LineKey } from './lines';
 import { LESSON, LESSON_PHASE, TS } from './teaching';
 import { atan2Turns } from './trig';
 import { KIND, MAX_SEATS, type Guide, type World } from './world';
@@ -42,11 +42,11 @@ export const LEAD = {
   /** s without a key or a stick before a wizard is not waited for. */
   away: 45,
   /** u along the route from its start where the guard comes into sight, running back to it. */
-  from: 26,
-  /** u along the route from its start where he calls out his news. */
-  news: 9,
+  from: 41,
+  /** u along the route from its start where he calls out his news, on his way up to the star's south edge (the start). */
+  news: 4,
   /** u along the route the hindmost is when he talks about the machines: off the paving, with the long lawn still to cross. */
-  chat: 58,
+  chat: 67,
   /** u from the sergeant that the hindmost wizard has her well in view. */
   sees: 22,
   /** u from the route's end that counts as there, and u from a wizard at which they have then arrived. */
@@ -58,7 +58,9 @@ export const LEAD = {
   /** s after the yard's drill is over before the orderly sets off, so the sergeant has sent you with her. */
   after: 6,
   /** s after the drill at which the orderly sets off even if the sergeant never sent you with her. */
-  latest: 30,
+  latest: 45,
+  /** And when the yard ended before she sent you: nothing more will be said there. */
+  quiet: 30,
   /** s without getting nearer before they are moved up the route. */
   stuck: 3,
 } as const;
@@ -164,13 +166,13 @@ function hindmost(w: World, r: LeadRoute): { s: number; seat: number } {
   return seat >= 0 ? { s, seat } : { s: anySeat >= 0 ? any : -1, seat: anySeat };
 }
 
-/** Where leader n stops for thorns that still stand across the route ahead, unless the hindmost (`behind` u along) is past them. */
+/** Where leader n stops for the thorns that close the way (ROAD.shut) while they stand ahead, unless the hindmost (`behind` u along) is past them. */
 function thornStop(w: World, r: LeadRoute, s: number, behind: number): number {
   let stop = Infinity;
   if (!w.road) return stop;
   const groups = roadGroups(w.def);
   for (let k = 0; k < groups.length; k++) {
-    if (groups[k].id === 'straw') continue;
+    if (groups[k].id !== ROAD.shut) continue;
     const m = groups[k].markers[0], at = routeAt(r, m.x, m.y);
     const [px, py] = routePoint(r, at);
     // only a clump the route goes through, and one still ahead of them
@@ -213,8 +215,10 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
   if (phase === LEAD_PHASE.wait) {
     const from = due(w, n);
     if (from === undefined) return;
-    // not before the sergeant has sent you with her (talk.ts tellAfter)
-    if (n === ORDERLY_LEAD && (++st[o + LS.still] <= T(LEAD.after) || (st[o + LS.still] <= T(LEAD.latest) && !lineDone(w, 'thatsUs')))) return;
+    // not before the sergeant has sent you with her and had her say (talk.ts tellAfter), or the two would talk at once
+    // (with the yard ended before she had a word there is nothing to wait for)
+    const latest = drumOver(w) && !w.talk?.told[lineId('thatsUs')] ? LEAD.quiet : LEAD.latest;
+    if (n === ORDERLY_LEAD && (++st[o + LS.still] <= T(LEAD.after) || (st[o + LS.still] <= T(latest) && !(lineDone(w, 'thatsUs') && lineDone(w, 'horn'))))) return;
     // the orderly is the woman in the yard (orderly.ts), who gets up from wherever she is
     const at = n === ORDERLY_LEAD ? orderlyPlace(w) : undefined;
     const [x, y] = at ? [at.x, at.y] : routePoint(r, from);
@@ -236,12 +240,13 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
   s = routeAt(r, b.x[i], b.y[i], Math.max(0, s - 3), s + 3);
   const near = (u: number) => hind.seat >= 0 && len(b.x[hind.seat] - b.x[i], b.y[hind.seat] - b.y[i]) < u;
 
-  if (phase === LEAD_PHASE.coming && (s < 0.6 || hind.s > s)) {
+  // (he stays by the star until his news is out, unless they are off without it)
+  if (phase === LEAD_PHASE.coming && ((s < 0.6 && lineDone(w, 'gotIn')) || hind.s > s + 1)) {
     phase = LEAD_PHASE.lead; pos[p + LP.mark] = Math.max(0, hind.s);
   }
   // his news once he is up the walk, after the teacher has spoken
   // (after the teacher's word on the lamps, which is asked for as the beat dies; 'This way' waits for her to send you)
-  if (n === LEAD_GUARD && w.teach?.state[TS.phase] === LESSON_PHASE.dead && (s < LEAD.news || phase !== LEAD_PHASE.coming)) say1(w, n, SAID.came, 'gotIn', 8);
+  if (n === LEAD_GUARD && w.teach?.state[TS.phase] === LESSON_PHASE.dead && (s < LEAD.news || phase !== LEAD_PHASE.coming)) say1(w, n, SAID.came, 'gotIn', 12);
   // who she is, as the hindmost first sees her and before he calls to her (nothing to explain once somebody has stopped the show)
   if (n === LEAD_GUARD && phase !== LEAD_PHASE.coming && seesHer(w, hind.seat)) say1(w, n, SAID.sergeant, 'theSergeant', 6);
   let goal = s;

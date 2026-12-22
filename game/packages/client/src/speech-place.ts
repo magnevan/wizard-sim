@@ -17,6 +17,8 @@ export interface SpeechAsk {
   head: { x: number; y: number }; feet: { x: number; y: number };
   /** What it must not cover, the speaker aside. */
   keep: readonly Rect[];
+  /** Who the arrow at the edge must not point at: it would read as their words. */
+  past?: readonly Rect[];
   /** Where it was a frame ago: it stays on that side while it can. */
   last?: Side;
 }
@@ -64,8 +66,9 @@ function lifted(keep: readonly Rect[], x: number, y: number, w: number, h: numbe
   return y;
 }
 
-/** At the view's edge, on the line from its middle to the speaker, clear of what it must not cover. */
-function atEdge({ w, h, arrow, view: v, keep }: SpeechAsk, to: { x: number; y: number }): SpeechPlace {
+/** At the view's edge, on the line from its middle to the speaker, clear of what it must not cover; slid along the edge
+ *  until it and its arrow are clear of everybody else. */
+function atEdge({ w, h, arrow, view: v, keep, past = [] }: SpeechAsk, to: { x: number; y: number }): SpeechPlace {
   const x0 = v.x0 + arrow, y0 = v.y0 + arrow, x1 = v.x1 - arrow - w, y1 = v.y1 - arrow - h;
   const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, dx = to.x - w / 2 - mx, dy = to.y - h / 2 - my;
   const t = Math.min(1, dx ? ((dx > 0 ? x1 : x0) - mx) / dx : Infinity, dy ? ((dy > 0 ? y1 : y0) - my) / dy : Infinity);
@@ -73,7 +76,24 @@ function atEdge({ w, h, arrow, view: v, keep }: SpeechAsk, to: { x: number; y: n
   let y = clamp(my + dy * t, y0, y1);
   for (const k of keep) if (hits({ x0: x, y0: y, x1: x + w, y1: y + h }, k)) y = clamp(k.y0 - h - 4, y0, y1);
   // the arrow leaves the box toward the speaker
-  const cx = x + w / 2, cy = y + h / 2, ax = to.x - cx, ay = to.y - cy;
-  const s = Math.min(ax ? (w / 2) / Math.abs(ax) : Infinity, ay ? (h / 2) / Math.abs(ay) : Infinity);
-  return { side: 'edge', x, y, tail: { x: cx + ax * s, y: cy + ay * s, angle: Math.atan2(ay, ax) } };
+  const from = (x: number) => {
+    const cx = x + w / 2, cy = y + h / 2, ax = to.x - cx, ay = to.y - cy;
+    const s = Math.min(ax ? (w / 2) / Math.abs(ax) : Infinity, ay ? (h / 2) / Math.abs(ay) : Infinity);
+    return { x: cx + ax * s, y: cy + ay * s, angle: Math.atan2(ay, ax) };
+  };
+  // is the box over someone who isn't speaking, or does its arrow, or a little past the tip, land on them?
+  const points = (x: number): boolean => {
+    const a = from(x);
+    if (past.some((k) => hits({ x0: x, y0: y, x1: x + w, y1: y + h }, k))) return true;
+    return [0.5, 1, 1.5, 2].some((r) => {
+      const px = a.x + Math.cos(a.angle) * arrow * r, py = a.y + Math.sin(a.angle) * arrow * r;
+      return past.some((k) => px > k.x0 && px < k.x1 && py > k.y0 && py < k.y1);
+    });
+  };
+  // the first place along the edge clear of them and of what it must not cover, else where it was
+  const bad = (x: number): boolean => points(x) || keep.some((k) => hits({ x0: x, y0: y, x1: x + w, y1: y + h }, k));
+  let at = x;
+  for (let n = 1; n <= 8 && bad(at); n++) at = clamp(x + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * w * 0.3, x0, x1);
+  if (bad(at)) at = x;
+  return { side: 'edge', x: at, y, tail: from(at) };
 }

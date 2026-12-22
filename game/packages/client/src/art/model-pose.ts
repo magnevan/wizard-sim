@@ -37,6 +37,8 @@ export interface ModelMeta {
   show?: string[];
   /** Standing height in model units (--height included). */
   height?: number;
+  /** The people made of this one body (tools/sprites-3d/looks.py), drawn as the model '<slug>~<look>': the shapes that are theirs, and how much wider and taller. */
+  looks?: Record<string, { shapes: string[]; build: [number, number] }>;
 }
 
 /**
@@ -100,7 +102,12 @@ const metas = import.meta.glob<ModelMeta>('../../../../content/assets/models/*.j
 const slugOfPath = (p: string) => p.split('/').pop()!.replace(/\.(glb|json)$/, '');
 const META = new Map(Object.entries(metas).map(([p, m]) => [slugOfPath(p), m]));
 const URLS = new Map(Object.entries(urls).map(([p, u]) => [slugOfPath(p), u]));
-export const liveMeta = (slug: string): ModelMeta | undefined => META.get(slug);
+/** Each look's own texture, by '<slug>~<look>'. */
+const LOOK_URLS = new Map(Object.entries(import.meta.glob<string>('../../../../content/assets/models/*~*.jpg', { eager: true, query: '?url', import: 'default' }))
+  .map(([p, u]) => [p.split('/').pop()!.replace(/\.jpg$/, ''), u]));
+/** A look's body: 'wounded~wick' is the model 'wounded'. */
+const bodyOf = (slug: string): string => slug.split('~')[0];
+export const liveMeta = (slug: string): ModelMeta | undefined => META.get(bodyOf(slug));
 /** Every model the game can draw live. */
 export const liveSlugs = (): string[] => [...META.keys()].filter((s) => URLS.has(s)).sort();
 
@@ -253,7 +260,7 @@ export const litLook: Look = (src, u, fxMode, infused) => {
     });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vFx;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFx = position;');
+      .replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\nvFx = transformed;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float flash; uniform float seatOn; uniform vec3 seatMain; uniform vec3 seatTrim; uniform vec3 tint; uniform float wet; uniform float frozen;\nuniform int fxMode; uniform float fxTime; varying vec3 vFx; uniform int infMode; uniform float infHead;\n' + WET_GLSL + FROST_GLSL + TONE_GLSL + FX_GLSL)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -360,6 +367,7 @@ const loads = new Map<string, Promise<void>>();
 export function model(slug: string): Model | null {
   const m = models.get(slug);
   if (m && m !== 'loading' && m !== 'failed') return m;
+  if (!m && slug.includes('~')) return lookOf(slug);
   if (!m) {
     const url = URLS.get(slug), meta = META.get(slug);
     if (!url || !meta) { models.set(slug, 'failed'); return null; }
@@ -378,13 +386,37 @@ export function model(slug: string): Model | null {
         clips.set(a.name + ':lower', new THREE.AnimationClip(a.name + ':lower', a.duration, lower));
       }
       models.set(slug, { scene: g.scene, clips, meta });
+      for (const look of Object.keys(meta.looks ?? {})) model(`${slug}~${look}`);   // before anybody wearing one is in view
     }).catch((e) => { console.warn('live3d: could not load', slug, e); models.set(slug, 'failed'); }));
   }
   return null;
 }
 
+/** One of a body's people, once the body has loaded: its scene with their texture, shapes and build; the shapes' geometry and the clips are shared. */
+function lookOf(slug: string): Model | null {
+  const name = bodyOf(slug), body = model(name), look = META.get(name)?.looks?.[slug.slice(name.length + 1)], url = LOOK_URLS.get(slug);
+  if (!look || !url) return body;   // (nobody of that name: the body as it is)
+  if (!body) return null;
+  models.set(slug, 'loading');
+  loads.set(slug, new THREE.TextureLoader().loadAsync(url).then((map) => {
+    map.flipY = false; map.colorSpace = THREE.SRGBColorSpace;   // as the glTF loader has a model's own
+    const scene = SkeletonUtils.clone(body.scene);
+    scene.traverse((o) => {
+      const mesh = o as THREE.SkinnedMesh;
+      if (!mesh.isSkinnedMesh) return;
+      const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
+      mat.map = map; mesh.material = mat;
+      for (const s of look.shapes) mesh.morphTargetInfluences![mesh.morphTargetDictionary![s]] = 1;
+    });
+    scene.scale.set(look.build[0], look.build[1], look.build[0]);
+    models.set(slug, { ...body, scene });
+  }).catch((e) => { console.warn('live3d: could not load', slug, e); models.set(slug, body); }));
+  return null;
+}
+
 /** model(), waited for: resolves once the model has loaded, or with null if it can't. */
 export async function modelReady(slug: string): Promise<Model | null> {
+  if (slug.includes('~')) await modelReady(bodyOf(slug));
   model(slug);
   await loads.get(slug);
   return model(slug);

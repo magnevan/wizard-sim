@@ -39,19 +39,20 @@ const lying = (slug: string, at: string, move: string, from = 0, turn = 0): Pers
 /** By room: who is there. */
 const FOLK: Record<string, Person[]> = {
   infirmary: [
-    // the west tents: most cots taken, a few empty
+    // the west tents: most cots taken, a few empty. Their looks are the ward's own (tools/sprites-3d/looks.py
+    // `cot-…` and the two bodies as they are), none of them twice under one tent or worn by anybody at the well
     lying('wounded', 'cot-w1-1', 'sleep', 0.4),
     lying('wounded2', 'cot-w1-2', 'groan', 1.1),
-    lying('wounded', 'cot-w1-3', 'toss', 3, Math.PI),   // the toss lies the other way round (sprites-3d README)
-    lying('wounded2', 'cot-w2-1', 'sleep', 0.9),
-    lying('wounded', 'cot-w2-2', 'groan', 0.3),   // not sitlie: it lies down with both arms flung out past the cot
-    lying('wounded2', 'cot-w2-4', 'toss', 7, Math.PI),
+    lying('wounded~cot-a', 'cot-w1-3', 'toss', 3, Math.PI),   // the toss lies the other way round (sprites-3d README)
+    lying('wounded2~cot-c', 'cot-w2-1', 'sleep', 0.9),
+    lying('wounded~cot-b', 'cot-w2-2', 'groan', 0.3),   // not sitlie: it lies down with both arms flung out past the cot
+    lying('wounded2~cot-d', 'cot-w2-4', 'toss', 7, Math.PI),
     // the north-west one's sit up when the well's line reaches them
-    { ...lying('wounded2', 'cot-n1-1', 'sleep', 0.2), tent: 'n1' },
+    { ...lying('wounded2~cot-d', 'cot-n1-1', 'sleep', 0.2), tent: 'n1' },
     { ...lying('wounded', 'cot-n1-2', 'groan', 0.6), tent: 'n1' },
-    { ...lying('wounded', 'cot-n1-4', 'sleep', 1.3), tent: 'n1' },
-    lying('wounded2', 'cot-e1-2', 'sleep', 0.7),
-    lying('wounded', 'cot-e1-3', 'groan', 1.7),
+    { ...lying('wounded~cot-b', 'cot-n1-4', 'sleep', 1.3), tent: 'n1' },
+    lying('wounded2~cot-c', 'cot-e1-2', 'sleep', 0.7),
+    lying('wounded~cot-a', 'cot-e1-3', 'groan', 1.7),
     lying('wounded', 'cot-e2-1', 'toss', 11, Math.PI),
     lying('wounded2', 'cot-e2-3', 'sleep', 1.5),
     // nurses: one kneels at a cot's side, one fetches by the triage stool, one stands looking over the east ward

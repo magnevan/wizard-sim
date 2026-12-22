@@ -66,6 +66,73 @@
  "show": [
   "none"
  ],
+ "looks": {
+  "pair-1": {
+   "shapes": [
+    "crop"
+   ],
+   "build": [
+    1,
+    1
+   ]
+  },
+  "cot-a": {
+   "shapes": [
+    "full",
+    "beard"
+   ],
+   "build": [
+    1.03,
+    0.98
+   ]
+  },
+  "cot-b": {
+   "shapes": [
+    "crop"
+   ],
+   "build": [
+    0.97,
+    1.0
+   ]
+  },
+  "archer": {
+   "shapes": [
+    "beard"
+   ],
+   "build": [
+    1,
+    1.03
+   ]
+  },
+  "wick": {
+   "shapes": [
+    "full"
+   ],
+   "build": [
+    0.96,
+    0.98
+   ]
+  },
+  "rolf": {
+   "shapes": [
+    "beard",
+    "crop"
+   ],
+   "build": [
+    1.05,
+    1.0
+   ]
+  },
+  "perrin": {
+   "shapes": [
+    "full"
+   ],
+   "build": [
+    0.97,
+    1.03
+   ]
+  }
+ },
  "tris": 4999,
  "bones": [
   "Hips",

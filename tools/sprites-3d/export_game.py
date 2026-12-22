@@ -11,6 +11,8 @@ sampled at 24 fps), the body's --yaw turn and the bow's --release. The client (a
 import json, math, os, re
 import bpy
 from mathutils import Vector
+import looks
+from looks import LOOKS
 from roles import ROLES, beats, window
 
 FPS = 24
@@ -216,6 +218,8 @@ def run(g):
         if img.size[0] > tex or img.size[1] > tex: img.scale(tex, tex)
 
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+    # one body, several people: the infirmary's hurt (looks.py)
+    if slug in LOOKS: meta['looks'] = looks.run(meshes[0], arm, slug, out)
     bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_animation_mode='NLA_TRACKS', export_image_format='JPEG', export_jpeg_quality=90,
                               export_yup=True, export_apply=False, export_force_sampling=True, export_cameras=False, export_lights=False)
     hips = arm.pose.bones.get('Hips')

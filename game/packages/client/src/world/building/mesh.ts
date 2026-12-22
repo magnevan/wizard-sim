@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { shell, type Building, type Face, type V3, type Volume, emblemPicture } from './model';
 import { colonnade } from './columns';
-import { withArches } from './arcade';
+import { walkSolids, withArches } from './arcade';
 import { cutOpenings, inset } from './openings';
 import { roofParts } from './roofs';
 import { coursesOf, isPlinth, roofLift, trimParts } from './trim';
@@ -196,8 +196,6 @@ export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Materi
     ...roofParts(v, doc).map((p): [Face[], THREE.Material, string] => [p.faces, (p.mat ? mats[p.mat] : p.key === 'r:emblemArt' ? mats.art?.[emblemPicture(v.roof) ?? ''] ?? mats.emblem ?? mats.gold : GILT.has(p.key) ? mats.gold : undefined) ?? (p.roof ? mats.roof : trim), p.key]),
     ...(col ? [[col.faces, trim, 'k:columns'] as [Face[], THREE.Material, string], [col.caps, mats.capital ?? mats.gold ?? trim, 'k:capitals'] as [Face[], THREE.Material, string]] : []),
     ...drawn.map((p): [Face[], THREE.Material, string] => [p.faces, (p.mat === 'wall' ? trim : mats[p.mat] ?? (p.mat === 'plaque' || p.mat === 'keystone' || p.mat === 'iron' ? mats.frame : p.mat === 'doorArt' ? mats.door : p.mat === 'lit' ? mats.glass : undefined)) ?? mats.wall, p.key])];
-  // what a faded building keeps of this volume (view3d/fade.ts): its walls' foot and its plinth course, one line round it
-  const plinth = new Set(coursesOf(v, doc).filter(isPlinth).map((c) => `c:${c.id}`));
   const stays = new Set(drawn.filter((p) => p.stay).map((p) => p.faces));
   for (const [faces, mat, stone, part, edge] of parts) {
     if (!faces.length) continue;
@@ -206,13 +204,15 @@ export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Materi
     if (key) m.userData.paint = key;
     m.castShadow = m.receiveShadow = !worn.userData.noShadow;   // (a lantern's glow on the wall is light, not a thing)
     if (stone) m.userData.stone = stone;
-    if (part === 'w:walls' || (stone && plinth.has(stone))) m.userData.fadeKeep = true;
     // a gate passage's cutaway (its walls to the springing, lanterns, archivolts) fades apart from the volume (view3d/fade.ts)
     if (stays.has(faces)) m.userData.fadeStay = true;
     g.add(m);
   }
   g.userData.vol = v.id;
   if (v.of) g.userData.of = v.of;   // a grown volume (a cross gable, a turret) fades with the one it grew from
+  // the ground its walls stand on (metres), which a faded building keeps short walls round: an arcade's or gate's only
+  // where nobody walks, and none under a volume on columns (view3d/fade-stub.ts)
+  if (!v.colonnade) g.userData.floor = walkSolids(v, doc) ?? [v.poly.map((p) => [p[0] * doc.cell, p[1] * doc.cell])];
   g.userData.plan = v.poly; g.userData.base = v.base; g.userData.top = v.top;   // for the game's fade: which volumes make one range (place.ts mergeBuilding)
   return g;
 }

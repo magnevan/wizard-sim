@@ -16,6 +16,7 @@
  */
 import * as THREE from 'three';
 import { U_PER_M, WATER, WATER_GLSL, WATER_LOOK } from './kit-water';
+import { cullOnceDrawn } from './seen-once';
 
 /**
  * How a fall is shaped (u): how far it springs out from the lip, how far the wash reaches, how fast it leaves the lip
@@ -32,6 +33,12 @@ const STREAM_SPEED = 0.06 * 8;
 function rng(seed: number) {
   let a = seed >>> 0;
   return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+/** Bound an instanced mesh by the box round everywhere its shader moves its copies, and leave it out of views that don't see it. */
+function boundBy(im: THREE.InstancedMesh, box: THREE.Box3): void {
+  im.boundingBox = box; im.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+  cullOnceDrawn(im);
 }
 
 /** The lip's points with, at each, the way out over the lower water (unit, mitred at corners) and the distance along. */
@@ -273,6 +280,7 @@ ${WATER_GLSL}`;
     g.add(wash);
   }
 
+  const v = new THREE.Vector3();
   const rand = rng(Math.round(pts[0][0] * 73 + pts[0][1] * 151 + len * 31 + drop * 7));
   const frameAt = (s: number) => fr.reduce((best, p) => (Math.abs(p.s - s) < Math.abs(best.s - s) ? p : best), fr[0]);
 
@@ -314,13 +322,15 @@ ${WATER_GLSL}`;
     };
     pm.customProgramCacheKey = () => 'fall-puffs-2';
     const im = new THREE.InstancedMesh(sphere, pm, puffs.length);
-    const m4 = new THREE.Matrix4(), ap = new Float32Array(puffs.length * 2);
+    const m4 = new THREE.Matrix4(), ap = new Float32Array(puffs.length * 2), box = new THREE.Box3();
     puffs.forEach((p, i) => {
       m4.makeScale(p.r, p.r * (p.hop ? 1 : 0.85), p.r).setPosition(p.x, p.y, p.z); im.setMatrixAt(i, m4);
       ap[i * 2] = rand(); ap[i * 2 + 1] = p.hop;
+      // a puff's lumps and swell reach 1.7 radii from its middle at most; a drop rises by its hop
+      box.expandByPoint(v.set(p.x - 1.7 * p.r, p.y - 1.7 * p.r, p.z - 1.7 * p.r)).expandByPoint(v.set(p.x + 1.7 * p.r, p.y + 1.7 * p.r + p.hop, p.z + 1.7 * p.r));
     });
     sphere.setAttribute('aPuff', new THREE.InstancedBufferAttribute(ap, 2));
-    im.instanceMatrix.needsUpdate = true; im.receiveShadow = true; im.frustumCulled = false;
+    im.instanceMatrix.needsUpdate = true; im.receiveShadow = true; boundBy(im, box);
     g.add(im);
   }
 
@@ -347,15 +357,19 @@ ${WATER_GLSL}`;
       };
       sm.customProgramCacheKey = () => 'fall-spray';
       const im = new THREE.InstancedMesh(ball, sm, drops.length);
-      const m4 = new THREE.Matrix4(), as = new Float32Array(drops.length * 4), ad = new Float32Array(drops.length * 2);
+      const m4 = new THREE.Matrix4(), as = new Float32Array(drops.length * 4), ad = new Float32Array(drops.length * 2), box = new THREE.Box3();
       drops.forEach((d, i) => {
         m4.makeScale(d.r, d.r, d.r).setPosition(d.x, top + 0.05, d.z); im.setMatrixAt(i, m4);
-        as.set([rand(), 0.6 + rand() * 1.0, 0.6 + rand() * 2.0, 0.2 + rand() * 1.6], i * 4);
+        const phase = rand(), rate = 0.6 + rand() * 1.0, out = 0.6 + rand() * 2.0, up = 0.2 + rand() * 1.6, T = 1 / rate;   // T: its flight, s
+        as.set([phase, rate, out, up], i * 4);
         ad.set([d.nx, d.nz], i * 2);
+        // from the brink to where it goes out, by way of the top of its arc
+        const y = top + 0.05, end = up * T - 0.5 * grav * T * T, at = (x: number, h: number, z: number) => { for (const e of [-d.r, d.r]) box.expandByPoint(v.set(x + e, h + e, z + e)); };
+        at(d.x, y, d.z); at(d.x, y + (up * up) / (2 * grav), d.z); at(d.x + d.nx * out * T, y + end, d.z + d.nz * out * T);
       });
       ball.setAttribute('aSpray', new THREE.InstancedBufferAttribute(as, 4));
       ball.setAttribute('aDir', new THREE.InstancedBufferAttribute(ad, 2));
-      im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; im.raycast = () => undefined;
+      im.instanceMatrix.needsUpdate = true; boundBy(im, box); im.raycast = () => undefined;
       g.add(im);
     }
   }
@@ -363,10 +377,10 @@ ${WATER_GLSL}`;
   // ---- the mist: soft camera-facing spray rising off the foot and drifting out, fading as it goes ----
   {
     const n = Math.max(4, Math.round((len / 0.5) * 2 * FALL.mist * Math.min(1.5, 0.4 + drop / 10)));
-    const quad = new THREE.PlaneGeometry(1, 1);
+    const quad = new THREE.PlaneGeometry(1, 1), rise = Math.min(3.5, 0.8 + drop * 0.25);
     const ma = new Float32Array(n * 4);
     const im = new THREE.InstancedMesh(quad, new THREE.ShaderMaterial({
-      uniforms: { fTime: time, fCol: { value: col(WATER.foam) }, fRise: { value: Math.min(3.5, 0.8 + drop * 0.25) } },
+      uniforms: { fTime: time, fCol: { value: col(WATER.foam) }, fRise: { value: rise } },
       transparent: true, depthWrite: false,
       vertexShader: /* glsl */ `
         uniform float fTime, fRise;
@@ -399,16 +413,21 @@ ${WATER_GLSL}`;
           #include <colorspace_fragment>
         }`,
     }), n);
-    const m4 = new THREE.Matrix4();
+    const m4 = new THREE.Matrix4(), box = new THREE.Box3();
     for (let i = 0; i < n; i++) {
       const f = frameAt(rand() * len), o = R + rand() * 0.8;
       // the instance matrix carries where it starts (translation) and the way out (its x axis); billboarding ignores the rest
-      m4.set(f.nx, 0, 0, f.x + f.nx * o, 0, 1, 0, bottom + 0.2 + rand() * 0.5, f.ny, 0, 1, f.y + f.ny * o, 0, 0, 0, 1);
+      const x = f.x + f.nx * o, y = bottom + 0.2 + rand() * 0.5, z = f.y + f.ny * o;
+      m4.set(f.nx, 0, 0, x, 0, 1, 0, y, f.ny, 0, 1, z, 0, 0, 0, 1);
       im.setMatrixAt(i, m4);
-      ma.set([rand(), 1.2 + rand() * 1.4, 0.6 + rand() * 2.2, 0.12 + rand() * 0.14], i * 4);
+      const phase = rand(), size = 1.2 + rand() * 1.4, out = 0.6 + rand() * 2.2;
+      ma.set([phase, size, out, 0.12 + rand() * 0.14], i * 4);
+      // from the foot to the top of its drift, and round it the corner of its card, which grows to 1.7 of its size
+      const L = Math.hypot(f.nx, f.ny) || 1, half = 1.7 * size * Math.SQRT1_2;
+      for (const [k, e] of [[0, -half], [0, half], [1, -half], [1, half]]) box.expandByPoint(v.set(x + (f.nx / L) * out * k + e, y + rise * k + e, z + (f.ny / L) * out * k + e));
     }
     quad.setAttribute('aMist', new THREE.InstancedBufferAttribute(ma, 4));
-    im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; im.renderOrder = 3;
+    im.instanceMatrix.needsUpdate = true; boundBy(im, box); im.renderOrder = 3;
     im.raycast = () => undefined;
     g.add(im);
   }

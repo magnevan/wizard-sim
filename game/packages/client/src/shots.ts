@@ -287,7 +287,7 @@ function stageCourt(world: World, view: View3D, moment: NonNullable<Shot['court'
 /** Following: the lamps burst (or the drum stopped) and the world run on; the plain blade drawn for the straw's prompt. */
 function stageLead(world: World, view: View3D, moment: NonNullable<Shot['lead']>, ticks: number): void {
   if (moment === 'guard') world.teach!.state[TS.phase] = LESSON_PHASE.dead;
-  else { const d = world.drum!.state; d[DS.entered] = 1; d[DS.phase] = DRUM_PHASE.done; d[DS.t] = T(14); }
+  else { const d = world.drum!.state; d[DS.entered] = 1; d[DS.phase] = DRUM_PHASE.done; d[DS.t] = T(DRUM.replay); }
   for (let i = 0; i < 2; i++) { world.seats.weapon[i] = EL.sigil; world.seats.weaponUses[i] = 30; }
   for (let k = 0; k < ticks; k++) { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); }
 }

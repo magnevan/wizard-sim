@@ -48,6 +48,8 @@ export const LEAD = {
   flinch: 0.7, shove: 3,
   /** u short of standing thorns where they stop. */
   thorns: 2.5,
+  /** s after the yard's drill is over before the orderly sets off, so the sergeant has sent you with her. */
+  after: 6,
   /** s without getting nearer before they are moved up the route. */
   stuck: 3,
 } as const;
@@ -153,8 +155,8 @@ function hindmost(w: World, r: LeadRoute): { s: number; seat: number } {
   return seat >= 0 ? { s, seat } : { s: anySeat >= 0 ? any : -1, seat: anySeat };
 }
 
-/** Where leader n stops for thorns that still stand across the route ahead. */
-function thornStop(w: World, r: LeadRoute, s: number): number {
+/** Where leader n stops for thorns that still stand across the route ahead, unless the hindmost (`behind` u along) is past them. */
+function thornStop(w: World, r: LeadRoute, s: number, behind: number): number {
   let stop = Infinity;
   if (!w.road) return stop;
   const groups = roadGroups(w.def);
@@ -163,7 +165,7 @@ function thornStop(w: World, r: LeadRoute, s: number): number {
     const m = groups[k].markers[0], at = routeAt(r, m.x, m.y);
     const [px, py] = routePoint(r, at);
     // only a clump the route goes through, and one still ahead of them
-    if (len(px - m.x, py - m.y) > 3 || at - LEAD.thorns < s - 1 || !roadStanding(w, k)) continue;
+    if (len(px - m.x, py - m.y) > 3 || at - LEAD.thorns < s - 1 || behind > at + 2 || !roadStanding(w, k)) continue;
     stop = Math.min(stop, Math.max(0, at - LEAD.thorns));
   }
   return stop;
@@ -186,7 +188,7 @@ function due(w: World, n: number): number | undefined {
   }
   // the orderly: once the drum someone played is stopped and the sergeant has sent you with her
   const d = w.drum?.state;
-  return d && d[DS.entered] && d[DS.phase] === DRUM_PHASE.done && d[DS.t] >= T(14) ? 0 : undefined;
+  return d && d[DS.entered] && d[DS.phase] === DRUM_PHASE.done ? 0 : undefined;
 }
 
 function tickLeader(w: World, n: number, r: LeadRoute): void {
@@ -196,10 +198,12 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
   if (phase === LEAD_PHASE.wait) {
     const from = due(w, n);
     if (from === undefined) return;
+    if (n === ORDERLY_LEAD && ++st[o + LS.still] <= T(LEAD.after)) return;
     const [x, y] = routePoint(r, from);
     const i = spawnAlly(w, ARCH.guide, x, y, {});
     if (i < 0) return; // no room: tried again next tick
     st[o + LS.body] = i + 1;
+    st[o + LS.still] = 0;
     pos[p + LP.s] = pos[p + LP.goal] = from;
     phase = st[o + LS.phase] = n === LEAD_GUARD ? LEAD_PHASE.coming : LEAD_PHASE.lead;
     if (n !== LEAD_GUARD) say1(w, n, SAID.came, 'followMe', 8);
@@ -222,7 +226,7 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
   let goal = s;
   if (phase === LEAD_PHASE.coming) goal = 0;
   else if (phase === LEAD_PHASE.lead) {
-    const stop = thornStop(w, r, s);
+    const stop = thornStop(w, r, s, hind.s);
     goal = Math.max(s, Math.min(total, stop, Math.max(0, hind.s) + LEAD.ahead));
     if (goal - s < 0.5 && s >= total - LEAD.near && near(LEAD.met)) phase = LEAD_PHASE.there;
     else if (goal - s < 0.5) {

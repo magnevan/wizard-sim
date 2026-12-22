@@ -1,30 +1,32 @@
-// The drum room's prompts in the sergeant's bout (drum-text.ts): the hop and the Heavy, each away once it has worked,
-// and the hop's keys only while a press beats the blow.
+// The yard's prompts in the sergeant's exercise (drum-text.ts): the hop and the Heavy, each away once it has worked,
+// and the hop's keys lit only while a press beats the blow.
 import { describe, expect, it } from 'vitest';
 import { BOUT, BOUT_PHASE, BOUT_SEAT, BS, BTN, EL, NO_INPUT, T, breakLoose, createWorld, inFront, restore, snapshot, step, type World } from '@wizard-sim/sim';
 import { drumPrompt } from '../src/drum-text';
-import { Player, boutDrum, bp, play } from '../../sim/test/bout-play';
-import { lineRoom, playLine } from '../../sim/test/line-play';
-import { conjure, drum, foldCalm, inputs, stand } from '../../sim/test/drum-play';
+import { LineBot, bp, lineRoom, playLine } from '../../sim/test/line-play';
+import { conjure, drum, inputs, stand } from '../../sim/test/drum-play';
 
-describe('the bout’s prompts', () => {
+describe('the answers to her blows', () => {
   it('asks for the hop as a blow comes and the Heavy in an opening, one at a time, until each has worked', () => {
-    const w = boutDrum();
+    const w = drum();
+    w.bout!.state[BS.show] = 0;
     w.seats.weapon[0] = EL.sigil; w.seats.weaponUses[0] = 30;
     const st = w.bout!.state, her = st[BS.her], head = () => drumPrompt(w, 0)?.head;
-    expect(head()).toBe('Strike');
     w.bodies.x[0] = w.bodies.x[her] - 2; w.bodies.y[0] = w.bodies.y[her];
     st[BS.phase] = BOUT_PHASE.raise; st[BS.target] = 0;
-    expect(head()).toBe('Hop when it falls');
-    expect(drumPrompt(w, 0)?.keys).toEqual([]);
+    const soon = drumPrompt(w, 0)!;
+    expect([soon.head, soon.press, soon.keys.length]).toEqual(['When it falls', 'soon', 3]);
+    w.seats.hopCd[0] = 20; // pressed already
+    expect([head(), drumPrompt(w, 0)?.press]).toEqual(['Wait for it to fall', 'soon']);
+    w.seats.hopCd[0] = 0;
     st[BS.phase] = BOUT_PHASE.swing;
-    expect(head()).toBe('Hop back');
+    expect(drumPrompt(w, 0)).toEqual({ head: 'Hop back', keys: soon.keys, press: 'now' });
     w.bout!.seat[0] |= BOUT_SEAT.hopOk;
     expect(head()).toBeUndefined();
     st[BS.phase] = BOUT_PHASE.open;
     expect(head()).toBe('Heavy');
     w.bodies.x[0] = w.bodies.x[her] - 9;
-    expect(head()).toBeUndefined();
+    expect(head()).not.toBe('Heavy');
     w.bodies.x[0] = w.bodies.x[her] - 2;
     w.bout!.seat[0] |= BOUT_SEAT.heavyOk;
     expect(head()).toBeUndefined();
@@ -51,7 +53,7 @@ describe('the line’s prompts', () => {
     const head = (i: number) => drumPrompt(w, i)?.head;
     expect(head(0)).toBe('Stand in front of the chalk line');
     playLine(w, bots, (x) => !!(x.bout!.seat[0] & BOUT_SEAT.done), 40, () => { const h = head(0) ?? ''; if (heads.at(-1) !== h) heads.push(h); });
-    expect(heads.filter((h) => h && h !== 'Stand in front of the chalk line')).toEqual(expect.arrayContaining(['Hop when it falls', 'Hop back', 'Heavy']));
+    expect(heads.filter((h) => h && h !== 'Stand in front of the chalk line')).toEqual(expect.arrayContaining(['When it falls', 'Hop back', 'Heavy']));
     playLine(w, bots, (x) => bp(x) === BOUT_PHASE.walk && inFront(x, 0), 20);
     expect(head(0)).toBe('Let your friend stop her');
     expect(head(1)).not.toBe('Let your friend stop her');
@@ -60,72 +62,44 @@ describe('the line’s prompts', () => {
 
 describe('the hop’s lit prompt is honest', () => {
   const lit = (w: World) => drumPrompt(w, 0)?.head === 'Hop back';
-  /** A yard with a pair felled; seat 1 (if any) never answers an opening, so she owes seat 0 thrusts. */
-  function yard(n: number) {
-    const w = boutDrum(n), seats = Array.from({ length: n }, (_, i) => i);
-    conjure(w, seats);
-    foldCalm(w, 0);
-    seats.forEach((i) => stand(w, i, 8.5 + i, 0.25));
-    return { w, players: seats.map((i) => new Player(i, i ? { answer: 'none' } : {})) };
-  }
-  /** Runs until the keys light for seat 0, then has it press the hop `react` ticks later: was it hit? */
+  /** Runs from when the keys light for seat 0, which presses the hop `react` ticks later: was it hit? */
   function hit(w: World, react: number): boolean {
-    const me = new Player(0, { hops: false, answer: 'none' });
     let struck = false;
-    for (let t = 0; bp(w) === BOUT_PHASE.swing || bp(w) === BOUT_PHASE.thrust; t++) {
-      step(w, inputs({ 0: { ...me.act(w), buttons: t === react ? BTN.weapon : 0 } }));
+    for (let t = 0; bp(w) === BOUT_PHASE.swing; t++) {
+      step(w, inputs({ 0: { moveX: t & 1 ? 1 : -1, buttons: t === react ? BTN.weapon : 0 } }));
       struck ||= w.events.some((e) => e.kind === 'hit' && e.who === 0);
     }
     return struck;
   }
-  function check(w: World): void {
-    expect(lit(w)).toBe(true);
-    const s = snapshot(w);
-    expect(hit(w, -1)).toBe(true);
-    // every reaction from none to the end of what is lit
-    const left = (restore(w, s), w.bout!.state[BS.dur] - w.bout!.state[BS.t]);
-    expect(left).toBeGreaterThanOrEqual(T(0.4));
-    for (let react = 0; react < Math.min(left, T(BOUT.swing)); react++) { restore(w, s); expect([react, hit(w, react)]).toEqual([react, false]); }
-  }
-  /** To the tick the keys first light in a blow of `phase`, seat 0 not yet counting the hop as learned. */
-  function toLit(w: World, players: Player[], phase: number): void {
-    expect(play(w, players, (x) => { x.bout!.seat[0] &= ~BOUT_SEAT.hopOk; return bp(x) === phase && lit(x); }, 30)).toBe(true);
+  /** To the tick the keys first light in a swing, seat 0 not yet counting the hop as learned. */
+  function toLit(w: World, bots: LineBot[]): void {
+    expect(playLine(w, bots, (x) => { x.bout!.seat[0] &= ~BOUT_SEAT.hopOk; return bp(x) === BOUT_PHASE.swing && lit(x); }, 30)).toBe(true);
   }
 
-  it('on the first swing', () => {
-    const { w, players } = yard(1);
-    toLit(w, players, BOUT_PHASE.swing);
-    check(w);
-  });
-
-  it('on a later swing', () => {
-    const { w, players } = yard(2);
-    toLit(w, players, BOUT_PHASE.swing);
-    play(w, players, (x) => bp(x) === BOUT_PHASE.open);
-    toLit(w, players, BOUT_PHASE.swing);
-    expect(w.bout!.seat[0] & BOUT_SEAT.swung).toBeTruthy();
-    check(w);
+  it('on the first swing and a later one, for every reaction from none to the end of what is lit', () => {
+    const { w, bots } = lineRoom(['hops']);
+    for (let n = 0; n < 2; n++) {
+      toLit(w, bots);
+      const s = snapshot(w), late: number[] = [];
+      expect(hit(w, -1)).toBe(true);
+      restore(w, s);
+      const left = w.bout!.state[BS.dur] - w.bout!.state[BS.t];
+      expect(left).toBeGreaterThanOrEqual(T(BOUT.swing) - 2);
+      for (let react = 0; react < left; react++) { restore(w, s); if (hit(w, react)) late.push(react); }
+      expect(late).toEqual([]);
+      restore(w, s);
+      playLine(w, bots, (x) => bp(x) === BOUT_PHASE.open, 5);
+    }
   });
 
   it('after a hop pressed too soon', () => {
-    const { w, players } = yard(1);
-    const me = new Player(0, { hops: false });
-    play(w, players, (x) => bp(x) === BOUT_PHASE.raise && x.bout!.state[BS.dur] - x.bout!.state[BS.t] === T(0.45));
-    step(w, inputs({ 0: { ...me.act(w), buttons: BTN.weapon } }));
-    toLit(w, [me], BOUT_PHASE.swing);
+    const { w, bots } = lineRoom(['stands']);
+    playLine(w, bots, (x) => bp(x) === BOUT_PHASE.raise && x.bout!.state[BS.dur] - x.bout!.state[BS.t] === T(0.45), 30);
+    step(w, inputs({ 0: { buttons: BTN.weapon } }));
+    toLit(w, bots);
     const s = snapshot(w);
     for (const react of [T(0.2), T(0.3), T(0.4)]) { restore(w, s); expect(hit(w, react)).toBe(false); }
   });
-
-  for (const [name, hopped] of [['the first thrust', 0], ['the fastest thrust', 99]] as const) {
-    it(`on ${name}`, () => {
-      const { w, players } = yard(2);
-      play(w, players, (x) => { if (bp(x) !== BOUT_PHASE.thrust) x.bout!.hopped[0] = hopped; return bp(x) === BOUT_PHASE.stalk; }, 30);
-      toLit(w, players, BOUT_PHASE.thrust);
-      expect(w.bout!.state[BS.dur]).toBe(T(hopped ? BOUT.thrustMin : BOUT.thrust));
-      check(w);
-    });
-  }
 });
 
 describe('the break’s prompt', () => {

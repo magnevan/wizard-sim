@@ -26,16 +26,16 @@ def codes(r): return [f['code'] for f in r['findings']]
 class Designs(unittest.TestCase):
     def test_stones_are_sound(self):
         for name in roundels.DESIGNS:
-            st = roundels.stones('weathered', 0, dict(design=name, x=0, y=0)); P = [Polygon(s['q']) for s in st]
+            size = roundels.size_of(name); st = roundels.stones('weathered', 0, dict(design=name, x=0, y=0, size=size)); P = [Polygon(s['q']) for s in st]
             for s, p in zip(st, P):
                 self.assertTrue(3 <= len(s['q']) <= roundels.MAXV and p.is_valid, f'{name}: a bad stone at {s["c"]}')
             u = unary_union(P)
             self.assertAlmostEqual(u.area, sum(p.area for p in P), 3, f'{name}: stones overlap')
-            disc = Point(0, 0).buffer(roundels.SIZE / 2)
+            disc = Point(0, 0).buffer(size / 2)
             self.assertTrue(disc.buffer(0.01).contains(u), f'{name}: a stone sticks out of the ring')
             # no hole where a stone was lost: every spot is within a joint's reach of a stone
             gap = disc.difference(u.buffer(0.09))
-            self.assertLess(gap.area, 0.02, f'{name}: a stone is missing')
+            self.assertLess(gap.area, 0.02 * (size / roundels.SIZE) ** 2, f'{name}: a stone is missing')
             self.assertLessEqual(roundels.crowded(st), roundels.CANDS, f'{name}: too many stones meet in a cell at the default size')
 
     def test_renderer_knows_every_stone(self):

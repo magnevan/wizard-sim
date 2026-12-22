@@ -27,6 +27,10 @@ export interface Tunable {
 }
 
 const list: Tunable[] = [];
+let revision = 0;
+
+/** Goes up whenever a tunable is set: a cheap way to see that the tuning may have changed. */
+export function tuningRevision(): number { return revision; }
 
 function range(def: number): [number, number, number] {
   if (def === 0) return [0, 20, 0.5];
@@ -42,7 +46,7 @@ function add(id: string, group: string, obj: Record<string, unknown>, key: strin
   list.push({
     id, group, label: id.split('.').slice(1).join(' '), def, min, max, step,
     get: () => obj[key] as number,
-    set: (v: number) => { obj[key] = v; },
+    set: (v: number) => { obj[key] = v; revision++; },
   });
 }
 

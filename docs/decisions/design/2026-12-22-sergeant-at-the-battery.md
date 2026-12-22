@@ -13,7 +13,7 @@ topic: The opening and the battery
 - After X she looks west along the glass with you and says nothing. She stays.
 - Nobody saved: she and the guard come all the same.
 - The fight on foot counts the goblins already about as the well runs dry, and sends only what makes up the number (7 for one wizard, 5 more for each friend; at least 2 a wizard and one), then 2 a wizard and one once more. It took 105, 159 and 160 s in the scripted runs with 1, 2 and 4 wizards, and takes 80, 78 and 82 s now. The last archer stays round the well instead of backing off across the map.
-- At the main gate she says "Two on the horn, and I come." to everyone, whatever they did in the yard.
+- As you go on down the road past the yard (by the main gate, once the yard is over) she says "Two on the horn, and I come." to everyone, whatever they did in the yard.
 
 **Why.** She promised to come, and the ones you mended were worth mending. The long fight on foot was a slog after the climax.
 

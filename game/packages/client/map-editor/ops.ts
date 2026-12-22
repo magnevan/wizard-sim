@@ -15,7 +15,7 @@ export type Shift = { axis: 'x' | 'y'; at: number; n: number };
 export class OpError extends Error {}
 
 const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-const KINDS: Record<string, string> = { flight: 'f', curve: 'c', round: 'r', line: 'l', edge: 'e', vignette: 'v', setpiece: 's', scatter: 'w', dress: 'd', pipe: 'pipe', glyph: 'glyph', fence: 'fence-', roundel: 'roundel-', portal: 'portal-', frieze: 'frieze-', building: 'b', marker: 'marker-' };
+const KINDS: Record<string, string> = { flight: 'f', curve: 'c', round: 'r', line: 'l', edge: 'e', vignette: 'v', setpiece: 's', scatter: 'w', dress: 'd', pipe: 'pipe', glyph: 'glyph', fence: 'fence-', roundel: 'roundel-', ribbon: 'ribbon-', portal: 'portal-', frieze: 'frieze-', building: 'b', marker: 'marker-' };
 /** A marker's id, as tools/kit/room.py takes it: start-0 to start-3, dummy-<n>, gate-..., door-..., or any other name. */
 const MARKER_ID = /^[a-z][a-z0-9-]*$/;
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -47,7 +47,7 @@ export const FENCE_STYLES = ['field', 'garden', 'paling', 'railing'];
 export function eachPoint(o: Obj, f: (p: [number, number]) => [number, number]) {
   for (const k of ['at', 'centre', 'a', 'b']) if (Array.isArray(o[k])) o[k] = f(o[k] as [number, number]);   // a, b: a line's ends
   for (const k of ['head', 'ends']) if (Array.isArray(o[k])) o[k] = (o[k] as [number, number][]).map(f);
-  if ((o.kind === 'pipe' || o.kind === 'glyph') && Array.isArray(o.pts)) o.pts = (o.pts as number[][]).map((p) => [...f([p[0], p[1]]), ...p.slice(2)]);   // a pipe's route keeps its heights
+  if ((o.kind === 'pipe' || o.kind === 'glyph' || o.kind === 'ribbon') && Array.isArray(o.pts)) o.pts = (o.pts as number[][]).map((p) => [...f([p[0], p[1]]), ...p.slice(2)]);   // a pipe's route keeps its heights
   if (o.kind === 'fence') {   // a wall or fence run: its route and its gates move with it
     if (Array.isArray(o.pts)) o.pts = (o.pts as [number, number][]).map(f);
     if (Array.isArray(o.gates)) o.gates = (o.gates as { at: [number, number] }[]).map((g) => ({ ...g, at: f(g.at) }));
@@ -121,6 +121,10 @@ export function applyOps(scene: Scene, ops: Op[]): { scene: Scene; minted: strin
           if (kind === 'roundel') {   // a round glyph set in the paving, from the library (tools/kit/roundels.py): design, at, size?, turn?
             pt(obj.at, 'at');
             if (typeof obj.design !== 'string' || !obj.design) throw new OpError('a roundel needs design: one of tools/kit/roundels.py DESIGNS (compass, sun, moon, ...)');
+          }
+          if (kind === 'ribbon') {   // a walk drawn in the paving by two inlaid bands (tools/kit/ribbons.py): pts, w?, r?
+            if (!Array.isArray(obj.pts) || obj.pts.length < 2) throw new OpError('a ribbon needs pts: two or more [x, y]');
+            obj.pts.forEach((p) => pt(p, 'pts'));
           }
           if (kind === 'portal') {   // a carved doorway in the tall retaining wall nearest at (tools/kit/compile.py wall_portals): design, at
             pt(obj.at, 'at');

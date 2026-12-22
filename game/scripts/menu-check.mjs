@@ -21,7 +21,7 @@ try {
   await p.goto(`${ROOT}?net=bc&timerloop=1#practice`);
   await p.waitForFunction(() => !!window.wizardSim?.menu, { timeout: 90000, polling: 100 });
   const st = () => p.evaluate(() => { const g = window.wizardSim; return { open: g.menu.open, tick: g.world.clock[0], queue: g.world.seats.queueLen[0], run: !!g.world.run, net: g.net?.state, room: g.net?.roomName, hash: location.hash }; });
-  await sleep(800);
+  await p.waitForFunction(() => window.wizardSim.world.clock[0] > 5, { timeout: 90000, polling: 100 }); // past the loading screen
 
   // Esc on an empty queue: the menu opens, and the sim stands still
   await p.keyboard.press('Escape');
@@ -40,7 +40,7 @@ try {
   await sleep(500);
   const q = await st();
   await p.keyboard.press('Escape');
-  await sleep(500);
+  await p.waitForFunction(() => !window.wizardSim.world.seats.queueLen[0] || window.wizardSim.menu.open, { timeout: 8000, polling: 100 }).catch(() => {}); // software-drawn frames are slow
   const d = await st();
   console.log('queue', q.queue, '-> Esc ->', d.queue, 'menu open', d.open);
   if (q.queue < 1) fail('the runes did not queue');

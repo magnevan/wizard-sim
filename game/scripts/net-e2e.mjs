@@ -4,16 +4,18 @@
 // is dropped, and rejoins its seat.
 // Usage (after npm run build), on the 3D game (index.html):
 //   node scripts/net-e2e.mjs --gpu            BroadcastChannel between the two pages (offline, fast)
+// (Over WebRTC, through the lobby: scripts/lobby-e2e.mjs.)
 //   node scripts/net-e2e.mjs --norender      the same, with no drawing and no GPU (npm run check:net:headless)
-//   node scripts/net-e2e.mjs --gpu --webrtc   real WebRTC through PeerJS's public signalling server
-//   node scripts/net-e2e.mjs --gpu --webrtc --url https://magnevan.github.io/wizard-sim/   the deployed build
 // --gpu runs Chrome on the real GPU: two 3D pages drawn on software GL can't hold 60 ticks a second. --norender needs no
 // GPU (the pages never draw; why: code/2026-12-14-headless-net-check) and is the one CI runs on every PR.
 // (--3d is still accepted, and does nothing: the 3D game is the only one.)
 // Exit code 0 on success; prints what each page saw.
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { ROOT, launchChrome, startPreview } from './serve.mjs';
 
-const webrtc = process.argv.includes('--webrtc');
 /** --gpu: Chrome on the real GPU (D3D11), not SwiftShader: two 3D pages on software GL can't hold 60 ticks a second. */
 const gpu = process.argv.includes('--gpu');
 /** --norender: the page never draws (?norender=1), so no GPU is needed and software GL holds 60 ticks a second: the CI-able netcode check. */
@@ -38,7 +40,7 @@ const browser = await launchChrome({
 try {
   // the court as its greybox (kitart=0): the art's build blocks a page for longer than the check's polling waits, and
   // this is a test of the netcode, not of the art
-  const url = `${base}?timerloop=1${webrtc ? '' : '&net=bc'}&kitart=0${norender ? '&norender=1' : ''}#court`; // small and light: two pages share one machine
+  const url = `${base}?timerloop=1&net=bc&kitart=0${norender ? '&norender=1' : ''}#court`; // small and light: two pages share one machine
   const [a, b] = await Promise.all([browser.newPage(), browser.newPage()]);
   for (const p of [a, b]) {
     await p.setViewport({ width: 640, height: 400 }); p.on('pageerror', (e) => console.error('page error:', e.message));
@@ -70,24 +72,9 @@ try {
   console.log('pages loaded');
   // Open the panels, host, join.
   await click(a, 'toggle'); await click(b, 'toggle');
-  let code = '';
-  /** B enters the room code (WebRTC): it then joins, or rejoins, the host's match by itself. */
-  const enterCode = async () => {
-    await b.type('#rtc-code', code);
-    await click(b, 'rtc-join');
-  };
-  if (webrtc) {
-    await click(a, 'rtc-create');
-    await a.waitForFunction(() => /^hosting /.test(window.wizardSim.net.bus.status), { timeout: 20000, polling: 100 });
-    code = await a.evaluate(() => window.wizardSim.net.bus.code);
-    console.log('room code', code);
-    await enterCode();
-    await b.waitForFunction(() => window.wizardSim.net.state === 'joining', { timeout: 30000, polling: 100 });
-  } else {
-    await click(a, 'host');
-    await b.waitForSelector('#netplay [data-act="join"]', { timeout: 10000 });
-    await click(b, 'join');
-  }
+  await click(a, 'host');
+  await b.waitForSelector('#netplay [data-act="join"]', { timeout: 10000 });
+  await click(b, 'join');
   await a.waitForFunction(() => window.wizardSim.net.joinedPlayers?.length === 2 || window.wizardSim.net['joinedPlayers']?.length === 2, { timeout: 15000, polling: 100 }).catch(() => {});
   console.log('joined');
   await click(a, 'start');
@@ -159,8 +146,8 @@ try {
   const ta = (await net(a)).tick;
   console.log('A dropped B at about tick', ta);
   await click(b, 'toggle');
-  if (webrtc) await enterCode();
-  else { await b.waitForFunction(() => /Rejoin/.test(document.querySelector('#netplay [data-act="join"]')?.textContent ?? ''), { timeout: 15000, polling: 100 }); await click(b, 'join'); }
+  await b.waitForFunction(() => /Rejoin/.test(document.querySelector('#netplay [data-act="join"]')?.textContent ?? ''), { timeout: 15000, polling: 100 });
+  await click(b, 'join');
   await b.waitForFunction(() => window.wizardSim.net.state === 'playing', { timeout: 20000, polling: 100 });
   const rb = await net(b);
   console.log('B rejoined:', rb);
@@ -196,6 +183,21 @@ try {
   const roomB = await b.evaluate(() => window.wizardSim.net.roomName);
   if (roomB !== moveTo) fail(`B's page plays ${roomB}, not ${moveTo}`);
 
+  // 3c. The match logs a report would carry (client match-log.ts): each page's replays to the world that page had, and
+  // the two agree. The leg is the match before the move, slow link, drop and rejoin included.
+  const tmp = mkdtempSync(join(tmpdir(), 'net-e2e-'));
+  try {
+    const files = await Promise.all([a, b].map(async (p, i) => {
+      const log = await p.evaluate(() => window.wizardSim.log.file()), out = join(tmp, `${i}.json`);
+      writeFileSync(out, JSON.stringify({ kind: 'wizard-sim-report', v: 1, id: `R-${i}`, note: '', made: '', commit: 'test', sim: '', about: { where: { name: '', id: '' }, rows: [], machine: [] }, log }));
+      return { out, leg: log.legs.findIndex((l) => l.match === before) + 1 };
+    }));
+    const read = execFileSync(process.execPath, [join(import.meta.dirname, 'read-report.mjs'), files[0].out, '--leg', String(files[0].leg), '--against', files[1].out], { encoding: 'utf8' });
+    console.log(read.split('\n').filter((l) => /^(## Leg|Same|Parts|Can't|Inputs|Worlds|The other)|is (gone|back|quiet)$/.test(l)).join('\n'));
+    if (/^(Parts|Can't)/m.test(read) || !/^Same as/m.test(read)) fail("a match log doesn't replay to the world its page had");
+    if (!/^Inputs are the same/m.test(read) || !/^Worlds are the same at all [1-9]/m.test(read)) fail("the two pages' match logs differ");
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
+
   // 4. B's page hitches for 3.5 s (its loop and its messages both stall, as a frozen tab's would). A
   // rightly drops it; B, catching up, must see that the silence was its own and not drop A in turn
   // (it would be its own coordinator then, and its "drop" would kick the host out of the match).
@@ -207,7 +209,7 @@ try {
   if (ha.tick < ma.tick + 200) fail(`the host stalled after B's hitch (tick ${ma.tick} -> ${ha.tick})`);
   if (hb.state === 'playing' && !ha.gone[1]) console.log('(A kept B: the hitch was under the drop limit)');
   else if (hb.state === 'playing') fail('B still plays but A dropped it');
-  if (!process.exitCode) console.log(`OK: ${webrtc ? 'WebRTC' : 'BroadcastChannel'} match ran in both pages (rtt ${fast} ms; ${Math.round(rttLast)} ms with the simulated link), B rejoined after a reload, followed the host to ${moveTo}, and a hitch on B didn't drop the host`);
+  if (!process.exitCode) console.log(`OK: BroadcastChannel match ran in both pages (rtt ${fast} ms; ${Math.round(rttLast)} ms with the simulated link), B rejoined after a reload, followed the host to ${moveTo}, and a hitch on B didn't drop the host`);
 } catch (e) {
   fail(e.stack ?? e);
 } finally {

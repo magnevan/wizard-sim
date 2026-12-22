@@ -13,7 +13,7 @@ export type Key = 'fire' | 'life' | 'shield' | 'sigil' | 'shift' | 'space' | 'rm
 export type Token = { key: Key; hold?: boolean } | 'then' | 'plus';
 
 const CAP_H = 16, GAP = 3;
-const CAP_W: Record<Key, number> = { fire: 17, life: 17, shield: 17, sigil: 17, shift: 30, space: 34, rmb: 14, lmb: 14, x: 15, circle: 22 };
+const CAP_W: Record<Key, number> = { fire: 17, life: 17, shield: 17, sigil: 17, shift: 33, space: 34, rmb: 14, lmb: 14, x: 15, circle: 22 };
 const SEP_W = 9;
 /** Seconds each press is shown for: a tap, and a hold. And a rest before it starts over. */
 const TAP = 0.42, HOLD = 1.1, REST = 0.7;
@@ -46,9 +46,10 @@ function pressAt(row: readonly Token[], t: number): { group: number; k: number }
   return { group: -1, k: 0 };
 }
 
-/** Draws a row of tokens with its left edge at x, its caps' tops at y. Returns its width. */
-export function drawKeys(c: Ctx, row: readonly Token[], x: number, y: number, t: number): number {
-  const at = pressAt(row, t), gs = groupsOf(row);
+/** Draws a row of tokens with its left edge at x, its caps' tops at y. `press`: all up and dimmed (soon), or its first press down and lit (now), rather than playing in order. Returns its width. */
+export function drawKeys(c: Ctx, row: readonly Token[], x: number, y: number, t: number, press?: 'soon' | 'now'): number {
+  if (press === 'soon') c.globalAlpha = 0.6;
+  const at = press ? { group: press === 'now' ? 0 : -1, k: 0 } : pressAt(row, t), gs = groupsOf(row);
   let n = 0, px = x;
   for (const tok of row) {
     if (tok === 'then') { arrow(c, px, y + CAP_H / 2); px += SEP_W + GAP; continue; }
@@ -57,6 +58,7 @@ export function drawKeys(c: Ctx, row: readonly Token[], x: number, y: number, t:
     cap(c, tok, px, y, down, down && tok.hold ? at.k : down ? 1 : 0, t);
     px += CAP_W[tok.key] + GAP;
   }
+  if (press === 'soon') c.globalAlpha = 1;
   return px - x - GAP;
 }
 

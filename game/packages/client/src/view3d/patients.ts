@@ -42,7 +42,7 @@ const mix = (a: number, b: number, u: number): number => a + (b - a) * u;
 /** There and back between a and b over `s` seconds each way, eased. */
 const sway = (a: number, b: number, s: number, t: number): number => mix(a, b, 0.5 - 0.5 * Math.cos((t / s) * Math.PI));
 
-/** Has the yard's old soldier been brought to the well? Then he is no longer in the yard (townsfolk.ts). */
+/** Has the yard's old soldier been brought to the well? Then he is no longer in the yard (line-bout.ts). */
 export const oldSoldierHere = (w: World): boolean => !!w.inf && w.inf.phase[OLD] !== PT.away;
 
 /** How far gone patient k is: 0 sitting up, 1 lying flat, about to pass out. Healing brings them back up. */

@@ -11,7 +11,8 @@ import type { Element } from '@wizard-sim/rules';
 import { BSTEP, bindMax, concMax, glassJamAt, siteOf, RUNES, infused, ARCHETYPES, ARMS, GUARD_NAME, KIND, guardSize, MAX_PORTALS, MAX_SEATS, N_ALTARS, N_EL, PERKS, PHASE, PHASE_ENC, WELL, wellAway, PICK_LOG, QUEUE_MAX, RHYTHM, SURVIVE_TIMES, T, elementId, elementName, fullMask, possessed, runeRate, runeMax, specOf, type World, wizardsUp } from '@wizard-sim/sim';
 import { badge, perkOf } from './art/perks';
 import { ALL_DOWN, APPROACH, DOWNED, FRIEND_DOWN, HEAL, HURT, lessonPrompt } from './battery-text';
-import { drawKeys, rowWidth, type Token } from './key-caps';
+import { drawKeys, rowWidth } from './key-caps';
+import type { YardPrompt } from './yard-text';
 import * as X from './art/px';
 import { mod } from './art/util';
 import { roomView, type BannerKit } from './room-views';
@@ -207,7 +208,7 @@ export class HudCore {
    * A lesson's prompt, over the health panel (a mode's banner: the battery's, the yard's, the infirmary's), or nothing
    * for none. The top of the view stays clear: enemies come from there. why: design/2026-12-21-battery-prompt-and-camera
    */
-  private drawPrompt(p: { keys: Token[]; head?: string } | undefined, t: number): void {
+  private drawPrompt(p: YardPrompt | undefined, t: number): void {
     const c = this.tc.x;
     c.clearRect(0, 0, TW, TH); c._fs = null;
     this.layers.top.visible = !!p; this.plate = null;
@@ -217,7 +218,7 @@ export class HudCore {
     const wd = Math.min(TW - 2, Math.max(kw, head.length * 4) + 12), x = Math.round(TW / 2 - wd / 2);
     X.rect(c, x - 1, 0, wd + 2, hh, '#0a0810'); X.rect(c, x, 1, wd, hh - 2, '#1a1726'); X.rect(c, x, 1, wd, 1, '#3a3450');
     if (head) X.text(c, head, Math.round(TW / 2 - head.length * 2), 2, '#ffd860');
-    if (p.keys.length) drawKeys(c, p.keys, Math.round(TW / 2 - kw / 2), top + 2, t);
+    if (p.keys.length) drawKeys(c, p.keys, Math.round(TW / 2 - kw / 2), top + 2, t, p.press);
     this.layers.top.dirty = true;
     const at = promptAt(this.paintRect(), wd + 2, hh);
     place(this.layers.top, at.x - (x - 1), at.y);

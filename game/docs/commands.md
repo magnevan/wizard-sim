@@ -15,14 +15,17 @@ npm run check:net:headless  # the same check with the 3D view never drawn (?nore
                        # the build; every PR runs it (.github/workflows/net-check.yml)
 npm run check:menu     # build, then the Esc menu in headless Chrome: Esc opens / pauses / clears / closes, hosting and
                        # switching the scenario from the keyboard; screenshots in shots/ (--out dir)
-npm run check:report   # build, then the F8 report box in headless Chrome (in the infirmary): it pauses, typing stays in it (from the first key, while it loads), Enter opens the issue
+npm run check:report   # build, then the report box in headless Chrome (in the infirmary): it pauses, typing stays in it (from the first key, while it loads), Enter sends what it
+                       # showed and the match log in it replays, the GitHub button opens the issue
+npm run report -- <report.json.gz>  # a report from the game (tools/reports-inbox/): prints it, replays its match, says where the replay parts from the player's world
 npm run servers        # the local game servers across all worktrees: port, worktree, clients; kill and start (tools/servers/)
 npm run check:sound    # build, then in headless Chrome: every sound of the Sound Gallery rendered offline through the game's audio graph (none
                        # silent or clipping, the variations really differ), then the game: sound starts on input, clips load, voices play,
                        # volumes persist, it runs with ?sound=0 and with no Web Audio; levels and screenshots in shots/
 npm run audio:bank     # after changing content/audio: cuts and tunes the sample bank with local ffmpeg
 npm run sound-gallery  # after changing the audio code or the bank: rebuilds tools/sound-gallery/engine.js and bank.js
-npm run check:webrtc   # the same as check:net over real WebRTC (needs internet: PeerJS's public signalling server)
+npm run check:lobby    # build, then the lobby in headless pages: open a room, join by link, start together, come late, reload, lose the host
+npm run check:webrtc   # the same as check:lobby over real WebRTC (needs internet: PeerJS's public signalling server; --signal <host:port> for your own)
 npm run check:net3d    # the same as check:net (kept as a name)
 npm run shot:3d        # headless shots of the 3D game (scripts/play3d-shot.mjs: ?shot= scenes)
 npm run film:walks -- --gpu   # the opening's grey walk as walked: a frame every ~22 u along each of the seven walks (scripts/walk-film.mjs; --only S,A; shots/walk-film)

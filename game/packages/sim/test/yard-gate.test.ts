@@ -1,12 +1,12 @@
 // The drill in the guards' yard (yard-gate.ts), in the opening's one world, played with real inputs.
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BOUT, BOUT_PHASE, BS, BSTEP, BTN, DA, DRUM, DRUM_PHASE, DS, EL, GATE_YARD, KIND, NO_INPUT, T, createWorld, drumAt,
-  drumCounted, drumOver, drumParty, hashWorld, markerOf, orderlyAt, restore, snapshot, step, wellHeld, yardSteps, type World,
+  ARCH, BOUT, BOUT_PHASE, BRAM, BS, BSTEP, BTN, DA, DRUM, DRUM_PHASE, DS, EL, GATE_YARD, GS, KIND, LINE, MAX_BODIES, NO_INPUT, OLD, PATIENTS, PT, T, captionNow, createWorld,
+  drumAt, drumCounted, drumOver, drumParty, hashWorld, lineAt, markerOf, orderlyAt, restore, snapshot, speakerAt, step, wellHeld, wellKnot, yardSteps, type World,
 } from '../src';
 import { remaining } from '../src/encounter';
 import { aimDrum, conjure, heavy, inputs, phase, put, run, stand, strike } from './drum-play';
-import { Player, loose, play } from './bout-play';
+import { LineBot, bp, done, her, lineBots, loose, playLine, type Way } from './line-play';
 
 const opening = (players = 1, checkpoint?: string): World => {
   const w = createWorld(7, players, { room: 'opening', checkpoint });
@@ -26,12 +26,11 @@ const atBrass = (w: World, seats: number[]): void => seats.forEach((i, k) => sta
 function walkIn(w: World, seats: number[]): void {
   run(w, 70, Object.fromEntries(seats.map((i) => [i, { moveY: -127 }])));
 }
-/** From the steps: in, a blade each, the bout played out, then a Heavy each at the drum until it stops. */
+/** From the steps: in, a blade each, the exercise played out, then a Heavy each at the drum until it stops. */
 function playThrough(w: World, seats: number[]): void {
   walkIn(w, seats);
-  seats.forEach((i, k) => stand(w, i, 8.5, 0.16 + k * 0.06));
   conjure(w, seats);
-  expect(play(w, seats.map((i) => new Player(i)), loose, 200)).toBe(true);
+  expect(playLine(w, lineBots(seats.map(() => 'bars')), loose, 60)).toBe(true);
   atBrass(w, seats);
   run(w, T(DRUM.stillMin));
   conjure(w, seats);
@@ -64,7 +63,7 @@ describe('the drill in the opening', () => {
     expect(remaining(w)).toBe(0);
     expect(drumParty(w)).toEqual([]);
     run(w, T(1));
-    expect([phase(w), w.bout!.state[BS.phase], st(w)[DS.entered]]).toEqual([DRUM_PHASE.calm, 0, 0]);
+    expect([phase(w), w.bout!.state[BS.show], st(w)[DS.entered]]).toEqual([DRUM_PHASE.calm, 1, 0]);
     expect(w.drum!.arm[DA.angle]).toBeGreaterThan(0); // the arms turn for whoever is coming
     walkIn(w, [0]);
     expect(drumParty(w)).toEqual([0]);
@@ -89,18 +88,147 @@ describe('the drill in the opening', () => {
     }, 30000);
   }
 
-  it('she follows no further out than the wall, to a wizard at the floor\'s edge', () => {
-    const w = opening(1, 'yard'), [cx, cy] = drumAt(w);
+  it('has the exercise going on for whoever is still on their way, and stopped by the first to come down to the line', () => {
+    const w = opening(1, 'yard'), seen = new Set<number>(), lines = new Set<string>();
+    playLine(w, [], () => false, 25, (x) => { seen.add(bp(x)); const l = captionNow(x, [0]); if (l) lines.add(l.key); });
+    expect([...seen]).toEqual(expect.arrayContaining([BOUT_PHASE.swing, BOUT_PHASE.thrown, BOUT_PHASE.tap]));
+    expect([...lines]).toEqual(['goneBram']);
+    expect([w.bout!.state[BS.show], st(w)[DS.entered], w.bout!.state[BS.raised]]).toEqual([1, 0, 0]);
     walkIn(w, [0]);
-    stand(w, 0, 8.5);
-    conjure(w);
+    expect(w.bout!.state[BS.show]).toBe(0);
+    run(w, T(1));
+    expect(captionNow(w, [0])?.key).toBe('gateLine');
+  });
+
+  /** Seconds from the first step onto the floor to the drum breaking loose. */
+  const timed = (ways: Way[], seconds = 100): { w: World; s: number; far: number } => {
+    const w = opening(ways.length, 'yard'), seats = ways.map((_, i) => i);
+    walkIn(w, seats);
+    const t0 = w.clock[0];
+    conjure(w, seats);
     let far = 0;
-    const p = new Player(0, { answer: 'none' });
-    const act = p.act.bind(p);
-    p.act = (x) => { put(x, 0, cx + BOUT.floorR - 0.1, cy); return act(x); };
-    play(w, [p], () => false, BOUT.startAfter + 12, (x) => { far = Math.max(far, out(x, x.bout!.state[BS.her])); });
-    expect(far).toBeGreaterThan(BOUT.keepR - 0.5);
-    expect(far).toBeLessThanOrEqual(BOUT.keepR + 1e-6);
+    expect(playLine(w, lineBots(ways), loose, seconds, (x) => { far = Math.max(far, out(x, x.bout!.state[BS.her])); })).toBe(true);
+    return { w, s: (w.clock[0] - t0) / 60, far };
+  };
+  for (const [name, ways, max, throws] of [
+    ['one who bars her way', ['bars'], 30, LINE.throws], ['four who do', ['bars', 'bars', 'bars', 'bars'], 45, 4],
+    ['one who stands there', ['stands'], 80, 0], ['one who only hits straw', ['straw'], 80, 0], ['one who only hits her from behind', ['behind'], 85, 0],
+  ] as [string, Way[], number, number][]) {
+    it(`breaks loose in time for ${name}`, () => {
+      const { w, s, far } = timed(ways);
+      expect(s).toBeLessThan(max);
+      expect(w.bout!.state[BS.throws]).toBe(throws);
+      if (throws) ways.forEach((_, i) => expect(done(w, i)).toBe(true));
+      expect(far).toBeLessThanOrEqual(BOUT.keepR + 1e-6);
+    });
+  }
+
+  it('reaches the line at either end of it, inside the wall, and taps', () => {
+    for (const end of [-1, 1]) {
+      const w = opening(1, 'yard'), [lx, ly] = lineAt(w), x0 = lx + end * LINE.half;
+      walkIn(w, [0]);
+      conjure(w);
+      put(w, 0, x0, ly - 1);
+      const bot = new LineBot(0, 'stands', end * LINE.half);
+      expect(playLine(w, [bot], (x) => bp(x) === BOUT_PHASE.open, 30)).toBe(true); // they were in her way
+      expect(playLine(w, [bot], (x) => bp(x) === BOUT_PHASE.tap, 15)).toBe(true);
+      expect(out(w, w.bout!.state[BS.her])).toBeLessThanOrEqual(BOUT.keepR);
+    }
+  });
+
+  it('has a wizard who steps in and then presses nothing swung at, then waits for them', () => {
+    const w = opening(1, 'yard'), [lx, ly] = lineAt(w);
+    walkIn(w, [0]);
+    conjure(w);
+    put(w, 0, lx, ly - 0.8);
+    step(w, inputs({ 0: { moveX: 1 } }));
+    expect(playLine(w, [], (x) => bp(x) === BOUT_PHASE.open, 20)).toBe(true);
+    playLine(w, [], () => false, 90);
+    expect([phase(w), bp(w)]).toEqual([DRUM_PHASE.calm, BOUT_PHASE.wait]);
+    expect(playLine(w, lineBots(['bars']), loose, 40)).toBe(true);
+  });
+
+  it('has the old soldier in one place throughout: showing it, by the wall, knocked down, sat there, then at the well', () => {
+    const w = opening(1, 'yard'), bt = w.bout!, does = () => bt.state[BS.bram], jumps: number[] = [];
+    let at = speakerAt(w, 'oldSoldier')!;
+    const watch = () => { const to = speakerAt(w, 'oldSoldier')!; const d = Math.hypot(to[0] - at[0], to[1] - at[1]); if (d > 0.3) jumps.push(d); at = to; };
+    playLine(w, [], () => false, 20, watch);
+    walkIn(w, [0]); watch(); at = speakerAt(w, 'oldSoldier')!; jumps.length = 0;
+    conjure(w); at = speakerAt(w, 'oldSoldier')!;
+    playLine(w, lineBots(['bars']), loose, 60, watch);
+    playLine(w, [], (x) => phase(x) === DRUM_PHASE.wild, 10, watch);
+    run(w, 1);
+    expect(does()).toBe(BRAM.down);
+    const there = new LineBot(0, 'stands'); // (the drum waits for somebody at the keys)
+    playLine(w, [there], (x) => phase(x) === DRUM_PHASE.done, DRUM.stopAt + 5, watch);
+    run(w, 1);
+    expect(does()).toBe(BRAM.sit);
+    expect(jumps).toEqual([]);
+    const sat = speakerAt(w, 'oldSoldier');
+    run(w, T(DRUM.replay + 5));
+    expect([drumOver(w), speakerAt(w, 'oldSoldier')]).toEqual([true, sat]);
+    w.inf!.phase[OLD] = PT.down;
+    expect(speakerAt(w, 'oldSoldier')).toBeUndefined();
+  });
+
+  it('keeps him in the yard while its drill runs, though a friend is at the well already', () => {
+    const w = opening(2, 'yard');
+    walkIn(w, [0]);
+    conjure(w);
+    well(w, 1);
+    run(w, T(1), { 0: { moveX: 1 } });
+    expect([wellHeld(w), w.inf!.phase[OLD]]).toEqual([true, PT.away]);
+    expect(speakerAt(w, 'oldSoldier')).toEqual([w.bout!.at[0], w.bout!.at[1]]);
+    playLine(w, lineBots(['bars']), loose, 60);
+    w.drum!.state[DS.phase] = DRUM_PHASE.done; w.drum!.state[DS.t] = T(DRUM.replay);
+    run(w, 2);
+    expect(w.inf!.phase[OLD]).toBe(PT.away); // seat 0 would see him go
+    put(w, 0, ...yardSteps(w)); w.bodies.y[0] += 40;
+    run(w, 2);
+    expect(w.inf!.phase[OLD]).toBe(PT.away); // and seat 1 would see him come
+    const x = w.bodies.x[1];
+    w.bodies.x[1] = x - 58;
+    run(w, 2);
+    expect(w.inf!.phase[OLD]).toBe(PT.down);
+  });
+
+  it('has him on his stretcher as the well comes free, though a friend was left behind in the yard', () => {
+    const w = opening(2, 'yard');
+    walkIn(w, [0]);
+    conjure(w);
+    well(w, 1);
+    run(w, T(GATE_YARD.wait) + T(BOUT.floorFor));
+    expect([wellHeld(w), w.inf!.phase[OLD]]).toEqual([false, PT.away]);
+    for (let t = 0; t < MAX_BODIES; t++) if (wellKnot(w, t)) w.bodies.hp[t] = 0;
+    run(w, 5);
+    expect(w.inf!.phase[OLD]).toBe(PT.down);
+  });
+
+  it('puts whoever was saved back by the well at once, though a friend is still in the yard', () => {
+    const w = createWorld(7, 2, { room: 'opening', checkpoint: 'infirmary' }), k = PATIENTS.findIndex((p) => p.sinking);
+    w.party!.saved[k] = 1;
+    put(w, 0, ...yardSteps(w)); well(w, 1);
+    run(w, 2);
+    expect(w.inf!.phase[k]).toBe(PT.safe);
+  });
+
+  it('is over when nobody is left to run it', () => {
+    const w = opening(1);
+    w.battery!.guard[GS.came] = 1;
+    put(w, 0, ...yardSteps(w));
+    run(w, 3);
+    expect([drumOver(w), wellHeld(w), w.bout!.state[BS.bram]]).toEqual([true, false, BRAM.sit]);
+  });
+
+  it('has him sat by the wall already in a yard that was over before anyone came', () => {
+    const w = opening(1, 'infirmary');
+    put(w, 0, ...yardSteps(w));
+    run(w, 3);
+    expect([w.bout!.state[BS.bram], bp(w), w.bout!.state[BS.show]]).toEqual([BRAM.sit, BOUT_PHASE.clear, 0]);
+    expect(speakerAt(w, 'oldSoldier')).toBeUndefined(); // this start has him at the well by now
+    w.inf!.phase[OLD] = PT.away;
+    expect(speakerAt(w, 'oldSoldier')).toEqual([w.bout!.at[0], w.bout!.at[1]]);
+    expect(Math.hypot(...her(w).map((v, k) => v - drumAt(w)[k]) as [number, number])).toBeCloseTo(Math.hypot(LINE.startX, LINE.startY), 1);
   });
 
   it('leaves a friend in the court their blade, their fire and the count', () => {
@@ -110,7 +238,7 @@ describe('the drill in the opening', () => {
     conjure(w, [0, 1]);
     stand(w, 0, 8.5);
     expect(drumCounted(w)).toEqual([0]);
-    expect(play(w, [new Player(0)], loose, 200)).toBe(true);
+    expect(playLine(w, lineBots(['bars']), loose, 60)).toBe(true);
     expect(w.seats.weapon[0]).toBe(0);
     expect(w.seats.weapon[1]).toBe(EL.sigil);
     expect(st(w)[DS.need]).toBe(DRUM.cracks);
@@ -177,11 +305,12 @@ describe('the drill in the opening', () => {
     well(w, 1);
     run(w, 2);
     expect(drumOver(w)).toBe(false);
-    expect(w.bout!.state[BS.lit]).toBeGreaterThanOrEqual(T(BOUT.afterBlade - GATE_YARD.hurry));
+    expect(w.bout!.state[BS.raised]).toBeGreaterThanOrEqual(T(LINE.limit - GATE_YARD.hurry));
     // a knot of the well takes no blow while the drill runs
     const knot = bodies(w, ARCH.vine).find((i) => w.mode.struck!(w, 1, i, {} as never) === 'skip');
     expect(knot).toBeDefined();
-    expect(play(w, [new Player(0, { answer: 'none' })], loose, GATE_YARD.hurry + 8)).toBe(true);
+    expect(playLine(w, lineBots(['hops']), loose, GATE_YARD.hurry + 8)).toBe(true);
+    expect(drumOver(w)).toBe(false);
 
     const e = opening(1, 'yard');
     walkIn(e, [0]);
@@ -218,17 +347,19 @@ describe('the drill in the opening', () => {
     expect([w.bout!.state[BS.phase], w.bout!.state[BS.target], w.bout!.state[BS.glanceT]]).toEqual([BOUT_PHASE.clear, -1, 0]);
   });
 
-  it('waits while nobody who counts is at it', () => {
+  it('waits while nobody who counts is at it, the sergeant at her place', () => {
     const w = opening(1, 'yard');
     walkIn(w, [0]);
     conjure(w);
     stand(w, 0, 8.5);
     run(w, T(3));
-    court(w, 0);
+    put(w, 0, ...yardSteps(w)); // off the floor, near enough to see it
+    w.bodies.y[0] += 6;
     run(w, T(BOUT.floorFor) + 2);
-    const clocks = [w.bout!.state[BS.lit], w.bout!.state[BS.t], st(w)[DS.t]];
-    run(w, T(60), { 0: { moveX: 1 } });
-    expect([w.bout!.state[BS.lit], w.bout!.state[BS.t], st(w)[DS.t]]).toEqual(clocks);
+    const clocks = [w.bout!.state[BS.lit], w.bout!.state[BS.taps], st(w)[DS.t]];
+    for (let k = 0; k < 60; k++) { run(w, 30, { 0: { moveX: 40 } }); run(w, 30, { 0: { moveX: -40 } }); }
+    expect([w.bout!.state[BS.lit], w.bout!.state[BS.taps], st(w)[DS.t]]).toEqual(clocks);
+    expect(bp(w)).toBe(BOUT_PHASE.wait);
     expect(phase(w)).toBe(DRUM_PHASE.calm);
   });
 
@@ -251,9 +382,12 @@ describe('the drill in the opening', () => {
     const go = () => {
       put(w, 0, ...yardSteps(w)); put(w, 1, ...yardSteps(w));
       walkIn(w, [0, 1]);
+      conjure(w, [0, 1]);
+      expect(playLine(w, lineBots(['bars', 'bars']), loose, 60)).toBe(true);
+      expect(playLine(w, [], (x) => phase(x) === DRUM_PHASE.wild, 10)).toBe(true);
       atBrass(w, [0, 1]);
       conjure(w, [0, 1]);
-      for (let t = 0; t < T(30); t++) step(w, inputs({ 0: { ...NO_INPUT, ...aimDrum(w, 0), buttons: t % 60 < 30 ? BTN.force : 0 } }));
+      for (let t = 0; t < T(20); t++) step(w, inputs({ 0: { ...NO_INPUT, ...aimDrum(w, 0), buttons: t % 60 < 30 ? BTN.force : 0 } }));
       return hashWorld(w);
     };
     const first = go();

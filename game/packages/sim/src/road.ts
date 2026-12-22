@@ -24,6 +24,8 @@ export const ROAD = {
   scratch: 2,
   /** s before the thorns can scratch the same wizard again: longer than a Sweep's spin, which lands over several ticks. */
   again: 0.8,
+  /** u: only a wizard this near the knot is scratched, so a burn or a spell from afar costs nothing. */
+  reach: 3.5,
 } as const;
 
 /** The straw, or one clump of thorns, and its markers. */
@@ -90,8 +92,9 @@ export function tickRoad(w: World): void {
 export function lateRoad(w: World): void {
   const b = w.bodies, st = w.road!.state, tick = w.clock[0];
   for (const e of w.events) {
-    if (e.kind !== 'hit' || e.src === undefined || e.src < 0 || e.src >= MAX_SEATS || e.who < MAX_SEATS || e.who >= MAX_BODIES) continue;
+    if (e.kind !== 'hit' || e.dot || e.src === undefined || e.src < 0 || e.src >= MAX_SEATS || e.who < MAX_SEATS || e.who >= MAX_BODIES) continue;
     if (b.arch[e.who] !== ARCH.thorns || b.kind[e.src] !== KIND.wizard || b.hp[e.src] <= 0 || tick < st[1 + e.src]) continue;
+    if (len(b.x[e.src] - b.x[e.who], b.y[e.src] - b.y[e.who]) > ROAD.reach) continue;
     st[1 + e.src] = tick + T(ROAD.again);
     b.hp[e.src] = Math.max(1, b.hp[e.src] - ROAD.scratch);
     hitEvent(w, e.src, ROAD.scratch, EL.life, -1);

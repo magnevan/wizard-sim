@@ -1,6 +1,6 @@
 /**
- * The things on the way to cut, drawn (sim road.ts): the straw goblins fallen off the cart, lying where they are (grey
- * stand-ins, the drum's straw until the real model comes), and the clumps of thorn vines across the road, grown like the
+ * The things on the way to cut, drawn (sim road.ts): the straw goblins fallen off the cart, lying where they are (the
+ * drum's goblin model, yard-models.ts), and the clumps of thorn vines across the road, grown like the
  * infirmary's (world/overgrowth.ts) and drawn back as their knots are cut. Each clump is grown the first time a wizard
  * comes near it, and lives in the kit's scene, so a rebuilt scene grows them again.
  */
@@ -9,6 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ARCH, KIND, MAX_BODIES, MAX_SEATS, roadGroups, roadLaid, roadLie as lie, roadStanding, type RoadGroup, type World } from '@wizard-sim/sim';
 import { M } from '../world/kit-render';
 import { overgrowthSlot, setOvergrowth, thicketOvergrowth } from '../world/overgrowth';
+import { drillModels, loadYard } from './yard-models';
 
 /** u: a clump is grown, and the straw drawn, once a wizard is this near (the sim lays them at 45). */
 const NEAR = 55;
@@ -19,17 +20,21 @@ const TALL = [0.5, 0.75, 1.2], REACH = [2.6, 1.7, 1.05];
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 
-/** The straw figures' colours, painted on their vertices, so each goblin or heap is one mesh. */
-const STRAW = 0xd9b04c, DARK = 0x6f5626, SKIN = 0x7f9a3c, CLOTH = 0x8a4a2e, EYE = 0x231708;
+/** A cut goblin's heap, painted on its vertices, so it is one mesh. */
+const STRAW = 0xd9b04c, DARK = 0x6f5626;
 const MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+/** The straw goblin model's colour is taken down by this, as the drum's is, or a low sun burns its folds out. */
+const TONE = 0.8;
+/** u: how far off the ground a goblin lies on its back (the model stands on its feet, drum.ts). */
+const LIE = 0.3;
 
-type Put = (geo: THREE.BufferGeometry, color: number, x: number, y: number, z: number, rx?: number, ry?: number, rz?: number, sx?: number, sz?: number) => void;
+type Put = (geo: THREE.BufferGeometry, color: number, x: number, y: number, z: number, rx?: number, ry?: number, rz?: number) => void;
 
 /** One geometry from the parts `build` places. */
 function merged(build: (part: Put) => void): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [], c = new THREE.Color(), o = new THREE.Object3D();
-  build((geo, color, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sz = 1) => {
-    o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.scale.set(sx, 1, sz); o.updateMatrix();
+  build((geo, color, x, y, z, rx = 0, ry = 0, rz = 0) => {
+    o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.updateMatrix();
     geo.applyMatrix4(o.matrix);
     c.set(color);
     const n = geo.attributes.position.count, col = new Float32Array(n * 3);
@@ -42,23 +47,6 @@ function merged(build: (part: Put) => void): THREE.BufferGeometry {
   return out;
 }
 
-/** One straw goblin lying on its back: a stuffed sack body, a green painted head with long ears, straw at its ends (u). */
-const goblinGeo = () => merged((part) => {
-  const flat = Math.PI / 2;
-  part(new THREE.CylinderGeometry(0.3, 0.42, 0.85, 7), CLOTH, 0, 0.3, 0, 0, 0, flat, 0.75);
-  part(new THREE.TorusGeometry(0.34, 0.06, 4, 8), DARK, -0.1, 0.3, 0, 0, flat, 0, 0.75);   // the twine
-  part(new THREE.SphereGeometry(0.36, 8, 6), SKIN, 0.72, 0.32, 0);
-  for (const s of [-1, 1]) {
-    part(new THREE.ConeGeometry(0.11, 0.6, 5), SKIN, 0.7, 0.34, s * 0.55, s * flat);   // long ears, out to the sides
-    part(new THREE.SphereGeometry(0.06, 6, 4), EYE, 0.82, 0.64, s * 0.13);
-    part(new THREE.CylinderGeometry(0.09, 0.09, 0.65, 6), CLOTH, 0.15, 0.2, s * 0.55, flat - s * 0.5, 0, s * 0.3);   // arms, flung out
-    part(new THREE.ConeGeometry(0.17, 0.34, 6), STRAW, 0.05, 0.18, s * 0.92, -s * flat);
-    part(new THREE.CylinderGeometry(0.11, 0.11, 0.6, 6), CLOTH, -0.65, 0.18, s * 0.22, 0, s * 0.25, flat);   // legs
-    part(new THREE.ConeGeometry(0.2, 0.4, 6), STRAW, -1.08, 0.18, s * 0.33, 0, s * 0.25, flat);
-  }
-  part(new THREE.ConeGeometry(0.2, 0.3, 7), STRAW, 1.08, 0.36, 0, 0, 0, -flat);   // the tuft on its crown
-});
-
 /** What is left of a cut one: a low heap of loose straw (u). */
 const heapGeo = () => merged((part) => {
   for (let k = 0; k < 26; k++) {
@@ -68,16 +56,18 @@ const heapGeo = () => merged((part) => {
 });
 
 /** All the goblins, or all the heaps, as one draw: `n` of them at most. */
-function figures(geo: THREE.BufferGeometry, n: number): THREE.InstancedMesh {
-  const m = new THREE.InstancedMesh(geo, MAT, n);
+function figures(geo: THREE.BufferGeometry, mat: THREE.Material, n: number): THREE.InstancedMesh {
+  const m = new THREE.InstancedMesh(geo, mat, n);
   m.count = 0; m.castShadow = m.receiveShadow = true;
   m.frustumCulled = false;
   return m;
 }
 const POSE = new THREE.Object3D();
-/** Instance k of `m` at `p`, turned `turns` round. */
-function place(m: THREE.InstancedMesh, k: number, p: THREE.Vector3, turns: number): void {
-  POSE.position.copy(p); POSE.rotation.set(0, turns * Math.PI * 2, 0); POSE.updateMatrix();
+/** Instance k of `m` at `p`, turned `turns` round; `fallen`: tipped onto its back and lifted off the ground. */
+function place(m: THREE.InstancedMesh, k: number, p: THREE.Vector3, turns: number, fallen = false): void {
+  POSE.position.copy(p); POSE.rotation.set(0, turns * Math.PI * 2, 0);
+  if (fallen) { POSE.position.y += LIE; POSE.rotateZ(1.5); }
+  POSE.updateMatrix();
   m.setMatrixAt(k, POSE.matrix);
 }
 
@@ -94,6 +84,7 @@ export class RoadView {
 
   private reset(w: World): void {
     this.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose(); });
+    if (this.goblins) { (this.goblins.material as THREE.Material).dispose(); this.goblins.dispose(); this.heaps?.dispose(); }
     this.group.clear(); this.seen.clear(); this.clumps.clear(); this.goblins = this.heaps = null;
     this.world = w;
   }
@@ -101,6 +92,7 @@ export class RoadView {
   sync(w: World, root: THREE.Object3D, ground: Ground): void {
     // a new world, or a scene rebuilt under us (its overgrowth groups forgotten): start over
     if (w !== this.world || this.group.parent !== root) { this.reset(w); root.add(this.group); }
+    loadYard();
     const groups = roadGroups(w.def);
     for (let k = 0; k < groups.length; k++) {
       if (groups[k].id === 'straw') continue;
@@ -108,8 +100,8 @@ export class RoadView {
       if (!this.clumps.has(k)) {
         if (!near(w, groups[k])) continue;
         this.grow(k, id, groups[k], ground);
-        setOvergrowth(id, roadStanding(w, k) / groups[k].markers.length, 0);
-      } else setOvergrowth(id, roadStanding(w, k) / groups[k].markers.length, CUT_FADE);
+        setOvergrowth(id, level(w, k), 0);
+      } else setOvergrowth(id, level(w, k), CUT_FADE);
     }
     this.syncStraw(w, ground);
   }
@@ -132,30 +124,44 @@ export class RoadView {
     if (k < 0) return;
     const group = roadGroups(w.def)[k];
     if (!this.goblins) {
-      if (!near(w, group)) return;
-      this.group.add((this.goblins = figures(goblinGeo(), group.markers.length)), (this.heaps = figures(heapGeo(), group.markers.length)));
+      const model = drillModels()?.straw;
+      if (!model || !near(w, group)) return;
+      // (its own copies: a rebuilt scene disposes what is under it, and the drum wears the loaded one)
+      const mat = model.material.clone();
+      mat.color.setScalar(TONE);
+      this.group.add((this.goblins = figures(model.geometry.clone(), mat, group.markers.length)), (this.heaps = figures(heapGeo(), MAT, group.markers.length)));
     }
     let n = 0;
     if (!roadLaid(w, k)) {
       // not laid in the sim yet (it does that nearer): drawn where it will lie, so it never pops into view
-      for (const [j, m] of group.markers.entries()) place(this.goblins, n++, ground(m.x, m.y), lie(j));
+      for (const [j, m] of group.markers.entries()) place(this.goblins, n++, ground(m.x, m.y), lie(j), true);
     } else {
+      // heaps are placed afresh each time from what is gone now, so a cut that rolls back leaves none
+      let cut = 0;
       for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
         const live = b.kind[i] === KIND.enemy && b.arch[i] === ARCH.loose;
         let at = this.seen.get(i);
         if (!live) {
           // cut: it comes apart where it lay
-          if (at && this.heaps!.count < group.markers.length) { place(this.heaps!, this.heaps!.count++, at.p, at.turns); this.heaps!.instanceMatrix.needsUpdate = true; this.seen.delete(i); }
+          if (at && cut < group.markers.length) place(this.heaps!, cut++, at.p, at.turns);
           continue;
         }
         if (!at) this.seen.set(i, (at = { p: new THREE.Vector3(), turns: 0 }));
         at.p.copy(ground(b.x[i], b.y[i])); at.turns = b.face[i];
-        place(this.goblins, n++, at.p, at.turns);
+        place(this.goblins, n++, at.p, at.turns, true);
       }
+      this.heaps!.count = cut;
+      this.heaps!.instanceMatrix.needsUpdate = true;
     }
     this.goblins.count = n;
     this.goblins.instanceMatrix.needsUpdate = true;
   }
+}
+
+/** How grown a clump is drawn: while any knot stands, well clear of its stumps, so what still blocks you is still seen. */
+function level(w: World, k: number): number {
+  const n = roadStanding(w, k);
+  return n ? 0.55 + 0.45 * (n / roadGroups(w.def)[k].markers.length) : 0;
 }
 
 function near(w: World, g: RoadGroup): boolean {

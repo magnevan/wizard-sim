@@ -93,20 +93,21 @@ export const dropWard = (w: World, t: number): void => { w.seats.ward[t] = WARD.
  */
 export function dispel(w: World, t: number, runes: number, src = t): void {
   if (t < 0 || t >= MAX_SEATS || runes <= 0) return;
-  const s = w.seats, b = w.bodies, ward = s.ward[t], held = ward > 0 || strippable(w, t), el = heldLead(w, t);
-  const d = DISPEL.perRune * runes * (opened(w, t) ? OPENING.disrupt : 1);
-  if (w.seats.ward[t] && d >= STRUCT.wardHp) dropWard(w, t);
+  const s = w.seats, b = w.bodies, ward = s.ward[t], d = DISPEL.perRune * runes * (opened(w, t) ? OPENING.disrupt : 1);
+  // stone armour goes whole or not at all: too few runes take nothing from it
+  const drops = ward > 0 && d >= STRUCT.wardHp, held = drops || strippable(w, t), el = heldLead(w, t, drops);
+  if (drops) dropWard(w, t);
   disruptSeat(w, t, DISPEL.perRune * runes);
   const found = ward === WARD.ward && !s.ward[t] ? DISPELLED.wardBroken : held ? DISPELLED.stripped : DISPELLED.nothing;
   w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.dispel, who: t, src, x: b.x[t], y: b.y[t], x2: b.x[src], y2: b.y[src], amount: found, el });
 }
 
-/** The element leading the magic seat t wears: its ward's, else its aura's, its weapon's or its imbue's; 0 for none. */
-function heldLead(w: World, t: number): number {
+/** The element leading the magic seat t wears: its ward's (stone armour's only if it `drops`), else its aura's, its weapon's or its imbue's; 0 for none. */
+function heldLead(w: World, t: number, drops: boolean): number {
   const s = w.seats;
   const lead = (of: ArrayLike<number>, at: number, n: number): number => { let best = 0, most = 0; for (let k = 0; k < n; k++) if (of[at + k] > most) { most = of[at + k]; best = k + 1; } return best; };
-  if (s.ward[t] === WARD.stone) return EL.earth;
-  if (s.ward[t]) return lead(s.wardEls, t * N_EL, N_EL) || EL.shield;
+  if (s.ward[t] === WARD.stone && drops) return EL.earth;
+  if (s.ward[t] === WARD.ward) return lead(s.wardEls, t * N_EL, N_EL) || EL.shield;
   if (s.aura[t] > 0) return lead(s.auraEls, t * N_EL, N_EL) || EL.sigil;
   if (s.weapon[t] && s.weaponUses[t] > 0) return s.weapon[t];
   return w.bodies.blessT[t] > 0 ? EL.life : 0;

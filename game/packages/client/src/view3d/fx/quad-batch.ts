@@ -1,6 +1,6 @@
 /**
  * Camera-facing quads built on the CPU, one mesh and one draw call: for a cue with a handful of sprites, where a particle
- * batch (particles.ts) isn't worth its own shader pair. A family writes `void shade(vec2 p, float kind, vec4 c, out float
+ * batch (particles.ts) isn't worth its own shader pair. A family writes `void shade(vec2 p, float kind, float seed, out float
  * cover, out float light)` and, each frame, begin(), sprite() for each quad, end().
  */
 import * as THREE from 'three';

@@ -170,14 +170,15 @@ describe('runes and the queue', () => {
     expect(fills(['arcane', 'arcane'], BTN.weapon, 30)).toEqual([{ el: EL.arcane, amount: 0 }]);
     expect(fills(['arcane', 'arcane'], BTN.weapon, -4)).toEqual([]);
     expect(fills(['earth', 'earth'], BTN.force, 30)).toEqual([{ el: EL.earth, amount: 2 }]);
+    expect(fills(['earth', 'life'], BTN.force, 30)).toEqual([{ el: EL.life, amount: 2 }]); // the heal-stone
   });
 
   it('a Dispel tells the view who threw it, on whom, and whether a ward broke (EV.dispel)', () => {
-    const run = (ward: number) => {
+    const run = (wear: (w: World) => void, ...els: Element[]) => {
       const { w, d } = range(3, 2);
       w.bodies.x[1] = 1.5; w.bodies.y[1] = 0;
-      if (ward) { w.seats.ward[1] = WARD.ward; w.seats.wardBy[1] = 1; w.seats.wardHp[1] = ward; }
-      d.aimAt(1.5, 0).queue('arcane', 'arcane');
+      wear(w);
+      d.aimAt(1.5, 0).queue(...els);
       const seen: (number | undefined)[][] = [];
       for (let k = 0; k < 20; k++) {
         d.tick({ buttons: k ? 0 : BTN.self });
@@ -185,8 +186,12 @@ describe('runes and the queue', () => {
       }
       return seen;
     };
-    expect(run(60)).toEqual([[1, 0, DISPELLED.wardBroken]]);
-    expect(run(0)).toEqual([[1, 0, DISPELLED.nothing]]);
+    const ward = (kind: number) => (w: World) => { w.seats.ward[1] = kind; w.seats.wardBy[1] = 1; w.seats.wardHp[1] = 60; };
+    expect(run(ward(WARD.ward), 'arcane', 'arcane')).toEqual([[1, 0, DISPELLED.wardBroken]]);
+    expect(run(() => {}, 'arcane', 'arcane')).toEqual([[1, 0, DISPELLED.nothing]]);
+    expect(run((w) => { w.seats.aura[1] = T(12); w.seats.auraEls[N_EL + EL.fire - 1] = 1; }, 'arcane')).toEqual([[1, 0, DISPELLED.stripped]]);
+    expect(run(ward(WARD.stone), 'arcane', 'arcane')).toEqual([[1, 0, DISPELLED.stripped]]);
+    expect(run(ward(WARD.stone), 'arcane')).toEqual([[1, 0, DISPELLED.nothing]]); // stone goes whole or not at all
   });
 
   it('Dispel (Arcane on yourself) strips an aura and Haste by amount, hurts nothing and does not change your regen', () => {

@@ -86,6 +86,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [The battery ends with its glass running back west, until it jams](design/2026-12-22-glass-runs-west.md)
 - 2026-12-22 · [The academy's horn is a bugle, two blasts](design/2026-12-22-horn-bugle.md)
 - 2026-12-22 · [After the yard you mend at the infirmary, lose the battery, and follow the glass west](design/2026-12-22-mend-hold-advance.md)
+- 2026-12-22 · [A cast already taught gets no second prompt](design/2026-12-22-no-prompt-for-a-taught-cast.md)
 - 2026-12-22 · [The road out of the infirmary is held softly, by dark lamps and a guard's word](design/2026-12-22-road-held-softly.md)
 - 2026-12-22 · [The sergeant comes to the battery and holds its gate; the well stays yours](design/2026-12-22-sergeant-at-the-battery.md)
 - 2026-12-22 · [Shield comes from mending the wall's well, and the archers stand where you can't reach them](design/2026-12-22-shield-fight.md)

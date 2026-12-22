@@ -1,6 +1,7 @@
 /**
  * Walk B's ambush's prompts (sim ambush.ts): heal yourself when hurt, and the soldier's thanks once the last goblin
- * falls. Healing him has no prompt: the infirmary has just taught it. The words are placeholders: the real lines come from the script stage, after the blockout
+ * falls. Healing him has no prompt: the infirmary has just taught it.
+ * why: design/2026-12-22-no-prompt-for-a-taught-cast The words are placeholders: the real lines come from the script stage, after the blockout
  * (docs/campaign/README.md, stage 5).
  */
 import { AMBUSH_PHASE, AS, EL, MAX_SEATS, ambushThanks, inAmbush, runeMax, type World } from '@wizard-sim/sim';

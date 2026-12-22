@@ -43,7 +43,7 @@ import { addChill, addKnock, applyHit, ignite } from './hit';
 import { cosTurns, sinTurns } from './trig';
 import { siphonTarget } from './held';
 import { isRockHit, payloadDamage, wallAt } from './walls';
-import { EV, GUARD, GUARD_NAME, KIND, MAX_SEATS, ZONE, alive, hopSafe, mendable, type World } from './world';
+import { EV, GUARD, GUARD_NAME, KIND, MAX_SEATS, ZONE, alive, hopSafe, inWay, mendable, type World } from './world';
 
 /** Resistance columns. */
 export const RES = { physical: 0, fire: 1, cold: 2, lightning: 3, arcane: 4 } as const;
@@ -499,7 +499,7 @@ function free(w: World, i: number, x: number, y: number): boolean {
   const b = w.bodies, r = b.r[i];
   if (Math.abs(x) > w.dims.w / 2 - r || Math.abs(y) > w.dims.h / 2 - r) return false;
   if (isRockHit(w, wallAt(w, x, y, r))) return false;
-  for (let j = 0; j < b.kind.length; j++) if (j !== i && alive(w, j) && len(b.x[j] - x, b.y[j] - y) < b.r[j] + r) return false;
+  for (let j = 0; j < b.kind.length; j++) if (j !== i && inWay(w, j) && len(b.x[j] - x, b.y[j] - y) < b.r[j] + r) return false;
   return true;
 }
 

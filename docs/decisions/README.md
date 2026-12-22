@@ -177,6 +177,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [The grey flame room burns passive bodies that only Fire touches](code/2026-12-22-flame-grey.md)
 - 2026-12-22 · [The grey flame room's volleys are counted, not flown](code/2026-12-22-flame-volleys.md)
 - 2026-12-22 · [The gate's people answer an archer, with no new state](code/2026-12-22-gate-answers-archers.md)
+- 2026-12-22 · [The goblin tied at the main gate is a body that is no part of any fight](code/2026-12-22-gate-goblin.md)
 - 2026-12-22 · [The returning glass is one growing wall, placed by the repair's clock](code/2026-12-22-glass-returns.md)
 - 2026-12-22 · [The people who lead the way are ally bodies the sim walks along marked routes](code/2026-12-22-guide-in-the-sim.md)
 - 2026-12-22 · [Whoever leads commits to a run or a stand, and the people you pass answer you](code/2026-12-22-guides-commit-to-a-move.md)

@@ -61,6 +61,7 @@ export class AudioEngine {
   readonly master: GainNode;
   private effects: GainNode;
   private music: GainNode;
+  private volumes: Volumes = { master: 1, effects: 1, music: 1, ambience: 1 };
   private sendBus: GainNode;
   private reverb: ConvolverNode;
   private buffers = new Map<string, AudioBuffer>();
@@ -93,9 +94,19 @@ export class AudioEngine {
     this.setEnv(this.env);
   }
 
+  private muted = false;
+
+  /** All sound off and back, over a few hundredths of a second: the armillary's silence. */
+  mute(on: boolean): void {
+    if (on === this.muted) return;
+    this.muted = on;
+    this.master.gain.setTargetAtTime(on ? 0 : this.volumes.master * this.volumes.master, this.ctx.currentTime, 0.02);
+  }
+
   setVolumes(v: Volumes): void {
+    this.volumes = v;
     // squared: a slider's middle should sound like the middle
-    this.master.gain.value = v.master * v.master;
+    this.master.gain.value = this.muted ? 0 : v.master * v.master;
     this.effects.gain.value = v.effects * v.effects;
     this.music.gain.value = v.music * v.music;
     this.ambient.gain.value = v.ambience * v.ambience;

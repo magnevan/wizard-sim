@@ -18,6 +18,7 @@ import { demoInput, parseDemo } from '../src/demo';
 const ear: Listener = { cx: 0, cy: 0, halfW: 20, earX: 0, earY: 0 };
 
 class FakeSink implements SoundSink {
+  mute(): void {}
   ready = true;
   plays: Plan[] = [];
   live = new Map<string, Plan>();

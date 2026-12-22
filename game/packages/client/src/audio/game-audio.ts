@@ -114,6 +114,7 @@ export class GameAudio implements SoundSink {
   place(key: string, place: Place, gain: number): void { this.engine?.place(key, place, gain); }
   stop(key: string): void { this.engine?.stop(key); }
   setEnv(env: EnvName): void { this.engine?.setEnv(env); }
+  mute(on: boolean): void { this.engine?.mute(on); }
   ambience(levels: ReadonlyMap<string, number>): void {
     this.engine?.ambience(new Map([...levels].map(([key, gain]) => { const l = layerOf(key); return [key, { url: `${this.baseUrl}ambience/${l.file}.ogg`, rate: l.rate, gain }]; })));
   }

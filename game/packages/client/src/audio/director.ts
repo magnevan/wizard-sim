@@ -16,7 +16,7 @@
  */
 import {
   AI, ARCH, DEVICE, EV, KIND, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_ZONES, N_EL, PHASE, QUEUE_MAX, SURF, ZONE, compile, elementName, queueFromCounts, specOf, terrainAlong,
-  type SimEvent, type SpellSpec, type Terrain, type World,
+  silence, type SimEvent, type SpellSpec, type Terrain, type World,
 } from '@wizard-sim/sim';
 import {
   composeAuraLoop, composeBlink, composeOrbStrike, composeBlocked, composeBurning, composeCharge, composeDeath, composeDismiss, composeDowned, composeDry, composeFlight, composeFloorFire,
@@ -26,7 +26,7 @@ import {
 } from './recipes';
 import { overload } from '../art/power-down';
 import { INF } from '../infusion-beats';
-import { ambienceAt } from './ambience';
+import { ambienceAt, offKey } from './ambience';
 import { ambienceMood, ambienceSet } from './ambience-trial';
 import { LoopTable, Limiter, crosses, envOfRoom, jitter, placeOf, type EnvName, type GroupRule, type Listener, type Place, type Rand } from './variation';
 
@@ -51,6 +51,8 @@ export interface SoundSink {
   setEnv(env: EnvName): void;
   /** The background's layers and their levels (ambience.ts); one left out fades away. */
   ambience(levels: ReadonlyMap<string, number>): void;
+  /** All sound off (the armillary's silence) or back on. */
+  mute(on: boolean): void;
 }
 
 /** Roughly how long each group's sounds ring, s, for the limiter's count of what's still sounding. */
@@ -480,10 +482,14 @@ export class SoundDirector {
     this.frames++;
     const env = envOfRoom(w.def.id);
     if (env !== this.env) { this.env = env; this.sink.setEnv(env); }
+    const hush = silence(w);
+    this.sink.mute(hush === 1);
     // a pause leaves it playing: the place is still there behind the menu
     if (this.frames % AMBIENCE_FRAMES === 1) {
       const set = ambienceSet();
-      this.sink.ambience(set ? ambienceAt(w, l.earX, l.earY, set, ambienceMood()) : SILENT);
+      const bed = set ? ambienceAt(w, l.earX, l.earY, set, ambienceMood()) : SILENT;
+      // after the silence the background comes back a little flat, and stays that way
+      this.sink.ambience(hush ? offKey(bed) : bed);
     }
     this.limiter.frame();
     // the room's own rock, as near the line as it is, counts as well as the walls that come and go

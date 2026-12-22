@@ -129,6 +129,9 @@ export const roadHalo = (road: number, x: number, top: number, z: number): THREE
   return s;
 };
 
+/** The street lamps' lit panes, all at once (they share one material): off for the armillary's silence. */
+export function setStreetLamps(on: boolean): void { GLASS.emissiveIntensity = on ? 1 : 0; }
+
 /** A halo sprite: light, not a thing, so the cursor, the ground's height and the fades look through it. */
 function halo(m: THREE.SpriteMaterial, size: number, y: number): THREE.Sprite {
   const s = new THREE.Sprite(m);

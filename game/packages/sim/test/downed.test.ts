@@ -77,7 +77,8 @@ describe.each(WORLDS)('downed in the battery\'s fight, in %s', (room, checkpoint
     idle(w, BWAVES.restartAfter + 0.2);
     expect(enemies(w)).toHaveLength(0);
     take(w, 0, 1);
-    idle(w, BWAVES.pause + 1.5);
+    expect(w.enc.state[1]).toBe(s); // at once, so its own prompt shows, not the last lesson's
+    idle(w, 1.5);
     expect(w.enc.state[1]).toBe(s);
     expect(w.enc.state[3]).toBe(place);
     expect(enemies(w).map((i) => w.bodies.arch[i])).toContain(arch);
@@ -95,6 +96,28 @@ describe.each(WORLDS)('downed in the battery\'s fight, in %s', (room, checkpoint
     idle(w, PERKS.rallyTime + 0.1);
     expect(w.bodies.downed[0]).toBe(0);
     expect(w.bodies.hp[0]).toBeCloseTo(w.bodies.maxHp[0] * PERKS.rallyHp, 6);
+  });
+
+  it('a friend who never comes: you get up by yourself after a while', () => {
+    const w = world(2);
+    idle(w, 1); take(w, 1, 1); // the partner is safe at a defence, and gone from the game
+    w.bodies.x[0] += 6;
+    fall(w, 0);
+    idle(w, BWAVES.aloneAfter - 0.5);
+    expect(w.bodies.downed[0]).toBe(1);
+    idle(w, 1);
+    expect(w.bodies.downed[0]).toBe(0);
+  });
+
+  it('downed in a possession circle, you can\'t take its defence', () => {
+    const w = world(2);
+    idle(w, 1);
+    const [x, y] = siteOf(w.def).circles[1];
+    w.bodies.x[0] = x; w.bodies.y[0] = y; w.enc.state[0] = 1;
+    fall(w, 0); step(w, NONE);
+    expect(w.bodies.downed[0]).toBe(1);
+    step(w, [{ ...NO_INPUT, buttons: BTN.use }, NO_INPUT, NO_INPUT, NO_INPUT]);
+    expect(w.battery!.drive[0]).toBe(-1);
   });
 
   it('a won step gets the downed up at half health', () => {

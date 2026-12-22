@@ -88,7 +88,7 @@ const LANES: EnemyRules = {
 const newBattery = (): Battery => ({
   drive: new Int8Array(MAX_SEATS).fill(-1), homeX: new Float64Array(MAX_SEATS), homeY: new Float64Array(MAX_SEATS),
   lane: new Int8Array(MAX_BODIES).fill(-1), flow: new Float64Array([1]), wellT: new Int32Array(3),
-  outT: new Int32Array(1), ...newRally(),
+  outT: new Int32Array(1), lieT: new Int32Array(MAX_SEATS), ...newRally(),
 });
 
 /** The battery: drive a defence from its possession circle, the well that feeds them (battery.ts, battery-waves.ts). */

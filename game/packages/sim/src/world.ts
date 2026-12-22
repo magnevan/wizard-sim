@@ -499,6 +499,8 @@ export interface Battery extends Rally {
   wellT: Int32Array;
   /** [0] ticks since everyone was down: at BWAVES.restartAfter this part of the fight starts over. */
   outT: Int32Array;
+  /** Ticks each seat has lain downed: at BWAVES.aloneAfter it gets up by itself. */
+  lieT: Int32Array;
 }
 
 /** Has the battery's well run dry (beat 6)? From then on the defences are dead and your runes are your own. */

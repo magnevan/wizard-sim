@@ -9,6 +9,7 @@ topic: The opening and the battery
 
 - A friend standing by them gets them up: Survive's Rally, with the same range, time and health.
 - Winning the step gets everyone still down up at half health, as clearing a Survive wave does.
+- After 20 s down you get up by yourself, at Rally's health. A friend who left the game still stands in it, so without this you could wait for ever.
 - With everyone down, a moment later the party gets up where it fell, with full health and runes. The attackers are gone and the step starts over: on foot after the well runs dry, from its first group; at the turrets, that group comes again once someone takes one.
 - Once the fight is won, nobody stays down.
 

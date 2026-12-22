@@ -24,7 +24,7 @@
  *           rising and lighting again, the defences with it: art/power-down.ts). WELL.relit after the press the flow is
  *           full again and the defences can be possessed again.
  *
- * Downed on foot, you lie there until a friend rallies you (rally.ts) or the step is won (half health). With everyone
+ * Downed on foot, you lie there until a friend rallies you (rally.ts), the step is won (half health) or BWAVES.aloneAfter has passed. With everyone
  * down, BWAVES.restartAfter later the party is up again, healed and refilled where it fell, and the step starts over
  * (restart). Once the fight is over nobody stays down (fightOver). why: design/2026-12-22-downed-in-the-battery
  *
@@ -32,7 +32,7 @@
  * [3] which group of FREE or HANDS); the lanes' portal slots are the encounter's, one per defence (MAX_PORTALS is 4).
  */
 import { ARCH } from './archetypes';
-import { T, WELL } from './config';
+import { PERKS, T, WELL } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
 import { len } from './geom';
 import { BATTERY, siteOf, stepAway } from './battery';
@@ -82,6 +82,8 @@ export const BWAVES = {
   spread: 2.4,
   /** s everyone lies downed before this part of the fight starts over; the health a downed wizard has when a step is won. */
   restartAfter: 2.5, wonHp: 0.5,
+  /** s a wizard lies downed before getting up by themselves, at Rally's health: a friend who has left the game still stands there, so neither Rally nor the restart would come. */
+  aloneAfter: 20,
 } as const;
 
 const towersOf = (w: World) => siteOf(w.def).towers;
@@ -302,15 +304,19 @@ function restart(w: World): void {
   w.events.push({ tick: w.clock[0], kind: 'cast', who: -1, x: 0, y: 0, ev: EV.wiped, text: 'Again' });
   if (!fought) return; // between groups already: what's next comes as it would have
   if (st[1] <= BSTEP.ring) arrivals(w);
-  else if (st[1] <= BSTEP.brute) { st[1]--; st[2] = 0; }
-  else if (st[1] === BSTEP.free) { st[3] = Math.max(-1, st[3] - 1); st[2] = 0; }
+  else if (st[1] <= BSTEP.brute) { st[1]--; st[2] = 1; } // (no pause: the group comes as the defence is taken)
+  else if (st[1] === BSTEP.free) { st[3] = Math.max(-1, st[3] - 1); st[2] = 1; }
   else if (st[1] === BSTEP.hands) { st[2] = T(WELL.through); st[3] = -1; }
 }
 
 /** Rally, and the restart once everyone has lain down for BWAVES.restartAfter. */
 function tickDowned(w: World): void {
-  const out = w.battery!.outT;
+  const out = w.battery!.outT, lie = w.battery!.lieT;
   tickRally(w);
+  for (let i = 0; i < MAX_SEATS; i++) {
+    lie[i] = w.bodies.downed[i] ? lie[i] + 1 : 0;
+    if (lie[i] >= T(BWAVES.aloneAfter)) getUp(w, i, PERKS.rallyHp);
+  }
   out[0] = w.seats.active.some((a) => a) && !wizardsUp(w) ? out[0] + 1 : 0;
   if (out[0] < T(BWAVES.restartAfter)) return;
   out[0] = 0;

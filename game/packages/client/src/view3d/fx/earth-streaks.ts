@@ -15,7 +15,7 @@ const ROCKS = 8, HITS = 8, PER = 3;
 const STREAKS = /* glsl */ `
 uniform vec4 uA[${ROCKS}];   // x0, flight height, z0, t0
 uniform vec4 uV[${ROCKS}];   // vx, vz, radius, end (or 1e9 in flight)
-uniform float uT, uN;
+uniform float uT, uN, uLong;
 Particle emitParticle(float slot, float back) {
   float b = floor(slot / ${PER}.0), j = slot - b * ${PER}.0;
   if (b >= uN) return P0();
@@ -25,7 +25,7 @@ Particle emitParticle(float slot, float back) {
   float sp = max(length(V.xy), 1e-3), r = V.z; vec2 d = V.xy / sp, nn = vec2(-d.y, d.x);
   // five lines across the rock's width behind it, each its length re-rolled 30 times a second (the pixel streaks)
   float across = (j - 1.0) * r * (0.55 + 0.35 * rnd(j + A.w * 60.0, 5.0)), fr = floor(uT * 30.0);
-  float L = (0.5 + 0.06 * sp) * (0.6 + r) * (j == 1.0 ? 1.0 : 0.55) * (0.6 + 0.5 * rnd(fr * 7.0 + j + A.w * 60.0, 3.0));
+  float L = uLong * (0.5 + 0.06 * sp) * (0.6 + r) * (j == 1.0 ? 1.0 : 0.55) * (0.6 + 0.5 * rnd(fr * 7.0 + j + A.w * 60.0, 3.0));
   vec2 head = A.xz + V.xy * tt;
   Particle p = P0(); p.alive = true;
   // centred a little behind the rock's back edge; stretched back along the motion by its length
@@ -93,11 +93,13 @@ export class EarthStreaks {
   private readonly V = Array.from({ length: ROCKS }, () => new THREE.Vector4());
   private readonly H = Array.from({ length: HITS }, () => new THREE.Vector4());
   private readonly Hn = Array.from({ length: HITS }, () => new THREE.Vector4());
-  private readonly U = { uA: { value: this.A }, uV: { value: this.V }, uH: { value: this.H }, uHn: { value: this.Hn }, uT: { value: 0 }, uN: { value: 0 }, uHN: { value: 0 } };
+  private readonly U = { uA: { value: this.A }, uV: { value: this.V }, uH: { value: this.H }, uHn: { value: this.Hn }, uT: { value: 0 }, uN: { value: 0 }, uHN: { value: 0 }, uLong: { value: 1 } };
   private streaks = new ParticleBatch({ motion: STREAKS, look: LOOK_STREAK, cap: ROCKS * PER, order: 2, soft: 0.05, uniforms: this.U });
   private flash = new ParticleBatch({ motion: FLASH, look: LOOK_FLASH, cap: HITS, order: 6, soft: 0.2, uniforms: this.U });
 
-  constructor() {
+  /** `long`: the streaks' length, x a rock's. */
+  constructor(long = 1) {
+    this.U.uLong.value = long;
     for (const b of [this.streaks, this.flash]) { b.mesh.frustumCulled = false; this.group.add(b.mesh); }
   }
 

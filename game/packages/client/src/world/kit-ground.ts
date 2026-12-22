@@ -1717,21 +1717,23 @@ float contactShade(vec3 wp, vec3 n) {
   return mix(foot, o, smoothstep(0.3, 0.7, up)) * clShadeK.y;
 }
 `;
+/** The wide disc: a spiral, closer together toward the middle, so the edge fades out at its rim. In widths of clSoft.x. */
+const CL_DISC = Array.from({ length: 32 }, (_, i) => {
+  const a = i * 2.399963, r = 1.2 * Math.sqrt(1 - Math.sqrt(1 - (i + 0.5) / 32));
+  return `vec2(${(Math.cos(a) * r).toFixed(5)}, ${(Math.sin(a) * r).toFixed(5)})`;
+}).join(', ');
 // a far-cast shadow's soft edge. The point itself and half the lookups of a wide disc come first: where they agree, the
 // point is plainly lit or plainly shaded, and that's the answer (most of the screen). Near an edge it takes the disc's
 // other half for a wide shadow (clSoft.x, in the map's uv from a width in u, so the edge is as wide on every shadow
 // quality) and five lookups at the sun's own radius for a tight one, and blends them by the share of the disc's casters
 // that still shade it with the surface lifted 4 u toward the sun. The court's range shadow lands with an edge about a
-// stone wide while a wizard's, a cornice's or a buttress's stays tight. The disc has 32, 24 or 16 lookups by the map's
-// size (the Display menu's Shadows row).
+// stone wide while a wizard's, a cornice's or a buttress's stays tight. The disc has 32 lookups on the largest
+// map and 16 on the smaller ones (the Display menu's Shadows row).
 const CL_SHADOW_GLSL = `
 #if defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 0
 uniform vec2 clSoft;
-// lookup i of n on the wide disc: a spiral, closer together toward the middle, so the edge fades out at its rim
-vec2 clDisc(int i, int n) {
-  float a = float(i) * 2.399963;
-  return vec2(cos(a), sin(a)) * sqrt(1.0 - sqrt(1.0 - (float(i) + 0.5) / float(n))) * clSoft.x * 1.2;
-}
+// the wide disc's lookups, worked out once (CL_DISC). why: code/2026-12-22-smooth-soft-shadow
+const vec2 clDisc[32] = vec2[32](${CL_DISC});
 // one lookup, with zero gradients: Direct3D then really skips what an early return skips, and the vertex stage can
 // compile it (textureLod it can't). why: code/2026-12-22-smooth-soft-shadow
 float clTap(sampler2DShadow sm, vec3 p) { return textureGrad(sm, p, vec2(0.0), vec2(0.0)); }
@@ -1751,19 +1753,18 @@ float clShadow(sampler2DShadow sm, vec2 size, float inten, float bias, float rad
   }
   // Every lookup sits at a fixed angle, so neighbours agree and nothing crawls. why: code/2026-12-22-smooth-soft-shadow
   float q = clTap(sm, sc.xyz), s = 0.0;
-  int n = size.x >= 4096.0 ? 32 : size.x >= 2048.0 ? 24 : 16;
-  for (int i = 0; i < 32; i += 2) { if (i >= n) break; s += clTap(sm, vec3(sc.xy + clDisc(i, n), sc.z)); }
-  float hn = float(n / 2);
+  int k = size.x >= 4096.0 ? 1 : 2;   // every lookup, or every other one
+  for (int i = 0; i < 32; i += 2 * k) s += clTap(sm, vec3(sc.xy + clDisc[i] * clSoft.x, sc.z));
+  float hn = k == 1 ? 16.0 : 8.0;
   if (s == hn * q && (q == 0.0 || q == 1.0)) { clSh = 1.0 - q; return mix(1.0, q, inten); }
   float near = hn - s, high = 0.0, tight = 0.0;
-  for (int i = 0; i < 32; i += 2) {
-    if (i >= n) break;
-    s += clTap(sm, vec3(sc.xy + clDisc(i + 1, n), sc.z));
-    high += 1.0 - clTap(sm, vec3(sc.xy + clDisc(i, n), sc.z + lift * 4.0));
+  for (int i = 0; i < 32; i += 2 * k) {
+    s += clTap(sm, vec3(sc.xy + clDisc[i + k] * clSoft.x, sc.z));
+    high += 1.0 - clTap(sm, vec3(sc.xy + clDisc[i] * clSoft.x, sc.z + lift * 4.0));
   }
   for (int i = 0; i < 5; i++) tight += clTap(sm, vec3(sc.xy + vogelDiskSample(i, 5, 0.0) * max(rad, 1.0) / size, sc.z));
   // (the wide shadow eased at both ends: a thin caster the first half missed is then too faint to show where it's skipped)
-  s = mix(tight * 0.2, smoothstep(0.05, 0.95, s / float(n)), near > 0.0 ? min(high / near, 1.0) : 0.0);
+  s = mix(tight * 0.2, smoothstep(0.05, 0.95, s / (2.0 * hn)), near > 0.0 ? min(high / near, 1.0) : 0.0);
   clSh = 1.0 - s;
   return mix(1.0, s, inten);
 }

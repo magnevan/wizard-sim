@@ -8,11 +8,11 @@ supersedes: [design/2026-12-22-downed-in-the-battery]
 
 **Decision.** In a fight on the opening's route, a wizard out of health falls to a negative amount of health and slowly sinks deeper. Healing them by that amount gets them up.
 
-- Any Life that heals a friend works: beam, spring, ring, a coated weapon. While it comes in, they stop sinking.
+- Any Life that heals a friend works: beam, spring, ring, ward, a coated weapon. While it comes in, they stop sinking. Your own Life counts too if it is still going when you fall, such as a spring you fell in.
 - At zero they stand up with a little health. Nobody has to stand still beside them, so the healer can keep moving and keep a distance.
 - Sink to the floor and you are out until the step is won or starts over. Each fall in the same step starts deeper, so the second rescue costs more than the first.
 - Down, you can crawl but not cast, so you can drag yourself towards your healer or out of their way. Enemies leave you alone.
-- Playing alone, you get up by yourself once a step, and the enemies round you are thrown back. The next fall starts the step over.
+- Playing alone, you get up by yourself once a step, and the enemies round you are thrown back. The next fall in that step starts the step over.
 - With nobody left standing, the step starts over. A friend who left the game doesn't count as standing.
 - Winning the step gets everyone up at half health.
 - The health bar shows the debt: it fills from the right end towards the left, and healing empties it back to the right. Friends see the same bar over the body.

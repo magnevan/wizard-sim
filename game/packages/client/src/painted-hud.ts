@@ -7,7 +7,7 @@
  * comparisons and no layout.
  * why: code/2026-12-21-painted-hud-dom
  */
-import { ARCHETYPES, BIND, CASTING, KIND, MAX_SEATS, N_EL, SINK, STRUCT, T, bindMax, bindingSlots, concMax, elementId, freeBindings, type World } from '@wizard-sim/sim';
+import { ARCHETYPES, BIND, CASTING, KIND, MAX_SEATS, N_EL, SINK, STRUCT, T, bindMax, bindingSlots, concMax, elementId, freeBindings, sinkOf, type World } from '@wizard-sim/sim';
 import type { Element } from '@wizard-sim/rules';
 import * as X from './art/px';
 import { BarDelta } from './bar-delta';
@@ -101,7 +101,7 @@ export class PaintedHud {
   private caps = new Map<string, CapView>();
   private health = new Bar('fill-red');
   /** Health below zero (sim sink.ts), over the health bar's trough. */
-  private debt = new Bar('fill-red', true);
+  private debt = new Bar('fill-red', true); private out = false;
   private conc = new Bar('fill-gold');
   private hpNum = mk('div', 'num'); private concNum = mk('div', 'num'); private tag = mk('div', 'lab');
   private banner = mk('div', 'banner');
@@ -275,11 +275,13 @@ export class PaintedHud {
     this.world = w; this.seat = i;
     if (Math.hypot(b.x[i] - this.at.x, b.y[i] - this.at.y) > 0.01 || t < this.at.t) this.at = { x: b.x[i], y: b.y[i], t };
     // left
-    const hp = b.hp[i], mhp = b.maxHp[i], hq = `${Math.ceil(hp)}/${Math.round(mhp)}`;
+    const hp = b.hp[i], mhp = b.maxHp[i], hq = hp < 0 ? `${Math.ceil(hp)}` : `${Math.ceil(hp)}/${Math.round(mhp)}`;
     const dt = this.lastT < 0 ? 0 : t - this.lastT;
     this.lastT = t;
     this.health.set(mhp > 0 ? hp / mhp : 0, false, dt);
     this.debt.set(mhp > 0 ? -hp / (SINK.floor * mhp) : 0, false, dt);
+    const out = sinkOf(w)?.out[i] === 1;
+    if (out !== this.out) { this.out = out; this.debt.root.classList.toggle('out', out); }
     if (hq !== this.hpQ) { this.hpQ = hq; this.hpNum.textContent = hq; }
     const cmax = concMax(w, i), cv = Math.max(0, Math.min(cmax, s.conc[i]));
     if (cmax > 0 && cmax !== this.tickMax) { this.tickMax = cmax; this.conc.addTick(STRUCT.reserve / cmax); }

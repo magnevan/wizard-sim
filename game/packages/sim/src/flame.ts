@@ -58,7 +58,7 @@ export const FLAME = {
   retry: [[18, 5], [20, 5], [18, 7], [20, 7]],
   /** s with everyone down before the step starts again. */
   again: 2.5,
-  /** The share of health the fallen get up with as the glass closes over the first heap. */
+  /** The share of health the fallen get up with as the glass closes over a heap. */
   closedHp: 0.5,
 } as const;
 
@@ -271,6 +271,7 @@ function burned(w: World, k: number): void {
     grantRoute(w, EL.shield, ROUTE.shield);
     fillOpenGround(w);
     for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && b.downed[s]) getUp(w, s, FLAME.closedHp);
+    forgetFalls(w);
     note(w, 'The glass comes down', FLAME.pylons[1], FLAME.lineY);
     return;
   }
@@ -278,7 +279,7 @@ function burned(w: World, k: number): void {
   st[FS.phase] = FLAME_PHASE.done;
   w.missiles.alive.fill(0);
   w.enc.state[0] = 0; // the fight is over: nobody stays down
-  for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && b.downed[s]) getUp(w, s, 1);
+  for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && b.downed[s]) getUp(w, s, FLAME.closedHp);
   // what was caught inside the line is gone; what is outside can't reach anyone
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.y[i] >= FLAME.lineY) { b.kind[i] = KIND.none; f.tag[i] = FTAG.none; }
   note(w, 'Silence', FLAME.pylons[2], FLAME.lineY);

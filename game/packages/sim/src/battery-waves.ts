@@ -326,6 +326,7 @@ function wellClock(w: World): boolean {
 /** A step is won: whoever is still down gets up, as when a Survive wave is cleared. */
 function raiseDowned(w: World): void {
   for (let i = 0; i < MAX_SEATS; i++) if (w.bodies.downed[i]) getUp(w, i, BWAVES.wonHp);
+  forgetFalls(w);
 }
 
 /**

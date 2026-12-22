@@ -1,8 +1,9 @@
 /** Downed on foot in the battery's fight (#433): friends heal you back from below zero, a won step gets you up, and everyone down starts the step over. */
 import { describe, expect, it } from 'vitest';
-import { ARCH, BSTEP, BTN, EL, KIND, MAX_SEATS, NO_INPUT, SINK, T, WELL, createWorld, runeMax, spawnEnemy, step, type Room, type World } from '../src';
+import { ARCH, BSTEP, BTN, EL, KIND, MAX_SEATS, NO_INPUT, SINK, T, WARD, WELL, createWorld, runeMax, spawnEnemy, step, type Room, type World } from '../src';
 import { BWAVES } from '../src/battery-waves';
 import { siteOf } from '../src/battery';
+import { nearest } from '../src/effects';
 import { applyHit } from '../src/hit';
 import { N_EL } from '../src/elements';
 
@@ -162,6 +163,40 @@ describe.each(WORLDS)('downed in the battery\'s fight, in %s', (room, checkpoint
     run(w, SINK.awayAfter + 0.5, [NO_INPUT, { ...NO_INPUT, aimX: 1 }, NO_INPUT, NO_INPUT]);
     fall(w, 1); run(w, SINK.aloneAfter + 0.3, [NO_INPUT, { ...NO_INPUT, aimX: 1 }, NO_INPUT, NO_INPUT]);
     expect(w.bodies.downed[1]).toBe(0);
+  });
+
+  it.each([3, 12.5])('a friend who leaves %s s after you fall doesn\'t leave you stuck', (after) => {
+    const w = pair(), gone = [NO_INPUT, { ...NO_INPUT, aimX: 1 }, NO_INPUT, NO_INPUT];
+    fall(w, 1); run(w, after); expect(w.bodies.downed[1]).toBe(1);
+    let t = 0;
+    for (; t < T(30) && w.bodies.downed[1]; t++) step(w, gone);
+    expect(w.bodies.downed[1]).toBe(0);
+  });
+
+  it('a won step forgets your falls: alone you rise again in the next', () => {
+    const w = world(1);
+    idle(w, 1); take(w, 0, 1); step(w, [{ ...NO_INPUT, buttons: BTN.use }, NO_INPUT, NO_INPUT, NO_INPUT]);
+    fall(w, 0); idle(w, SINK.aloneAfter + 0.2);
+    expect(w.battery!.falls[0]).toBe(1);
+    take(w, 0, 1);
+    const s = w.enc.state[1];
+    for (let k = 0; k < 40 && w.enc.state[1] === s; k++) { clear(w); idle(w, 0.25); }
+    expect(w.enc.state[1]).toBe(s + 1);
+    expect(w.battery!.falls[0]).toBe(0);
+  });
+
+  it('a Life ward heals the sinking; nothing heals or picks whoever is out', () => {
+    const w = pair(), b = w.bodies, max = b.maxHp[1];
+    fall(w, 1); step(w, busy()); step(w, busy());
+    w.seats.ward[1] = WARD.stone; w.seats.wardHp[1] = 50; w.seats.wardEls[N_EL + EL.life - 1] = 1;
+    const hp = b.hp[1]; run(w, 1);
+    expect(b.hp[1]).toBeGreaterThan(hp);
+    expect(nearest(w, b.x[0], b.y[0], 20, [0], b.team[0])).toBe(1);
+    w.seats.ward[1] = WARD.none;
+    run(w, 20); expect(w.battery!.out[1]).toBe(1);
+    expect(nearest(w, b.x[0], b.y[0], 20, [0], b.team[0])).toBe(-1);
+    heal(w, 1, 0.1 * max);
+    expect(b.hp[1]).toBeCloseTo(-SINK.floor * max, 6);
   });
 
   it('downed in a possession circle, you can\'t take its defence', () => {

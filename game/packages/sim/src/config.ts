@@ -422,7 +422,7 @@ export const BODY = {
  * -floor, and stand up once healed to zero. why: design/2026-12-22-healed-back-from-below-zero
  */
 export const SINK = {
-  /** How far below zero the first fall of a fight takes you, and how much further each one after it. */
+  /** How far below zero the first fall of a step takes you, and how much further each one after it. */
   start: 0.6, deeper: 0.2,
   /** Sunk a second, and how deep you are out until the fight gets you up. */
   rate: 0.05, floor: 1.2,
@@ -432,7 +432,7 @@ export const SINK = {
   upHp: 0.2,
   /** Downed, you crawl at this share of walking speed. */
   crawl: 0.25,
-  /** Playing alone, once a fight: s until you get up by yourself, with what health, and how far round and how hard (u/s) enemies are thrown back. */
+  /** Playing alone, once a step: s until you get up by yourself, with what health, and how far round and how hard (u/s) enemies are thrown back. */
   aloneAfter: 2.5, aloneHp: 0.3, shoveRange: 3, shove: 18,
   /** s without a button or any aim after which nobody is taken to be playing a seat. */
   awayAfter: 10,

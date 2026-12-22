@@ -16,10 +16,10 @@ const away = (w: World, s: number): boolean => sinkOf(w)!.idle[s] >= T(SINK.away
 /** Seats with somebody at them. */
 const here = (w: World, s: number): boolean => w.seats.active[s] === 1 && w.bodies.kind[s] === KIND.wizard && !away(w, s);
 
-/** Will seat d get up by itself: playing alone, on its first fall? */
+/** Will seat d get up by itself: playing alone, on its first fall, and not out yet? */
 export function risesAlone(w: World, d: number): boolean {
   const k = sinkOf(w);
-  if (!k || !w.bodies.downed[d] || k.falls[d] > 1) return false;
+  if (!k || !w.bodies.downed[d] || k.falls[d] > 1 || k.out[d]) return false;
   for (let s = 0; s < MAX_SEATS; s++) if (s !== d && here(w, s)) return false;
   return true;
 }
@@ -36,12 +36,13 @@ export function allDown(w: World): boolean {
   return down;
 }
 
-/** The fight starts over, or is won: everyone's next fall is their first again. */
+/** A step starts over, or is won: everyone's next fall is their first again. */
 export function forgetFalls(w: World): void { sinkOf(w)!.falls.fill(0); }
 
 /** Seat d stands up with `share` of its health. */
 function rise(w: World, d: number, share: number): void {
-  const b = w.bodies;
+  const b = w.bodies, k = sinkOf(w)!;
+  k.lain[d] = k.depth[d] = 0; // a blow later this tick is a new fall
   getUp(w, d, share);
   w.events.push({ tick: w.clock[0], kind: 'burst', who: d, x: b.x[d], y: b.y[d], amount: 1.2, look: EL.life, ev: EV.rally });
 }

@@ -2,7 +2,8 @@
 // shaders), the screen goes once the view is ready and the world then runs; a room switch (key 1) is held the same way.
 // Screenshots of the screen mid-load and of the first frame after it. Prints each load's time by stage (load-timing.ts);
 // --query adds URL options, such as norehearse=1, to compare; --profile keeps Chrome's profile (and its shader cache) in dir, so a second run shows a returning visit.
-// Usage (after npm run build): node scripts/loading-check.mjs [--out dir] [--gpu] [--query "norehearse=1"] [--profile dir] [--room name]
+// Usage (after npm run build): node scripts/loading-check.mjs [--out dir] [--gpu] [--query "norehearse=1"] [--profile dir] [--room name] [--every ms]
+// (--every: a screenshot of the screen that often while it loads)
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ROOT, launchChrome, startPreview } from './serve.mjs';
@@ -17,6 +18,8 @@ const roomArg = process.argv.indexOf('--room');
 const room = roomArg > 0 ? process.argv[roomArg + 1] : 'court';
 const queryArg = process.argv.indexOf('--query');
 const query = queryArg > 0 ? `&${process.argv[queryArg + 1]}` : '';
+const everyArg = process.argv.indexOf('--every');
+const shotEvery = everyArg > 0 ? Number(process.argv[everyArg + 1]) : 0;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const fail = (msg) => { console.error('FAIL:', msg); process.exitCode = 1; };
 
@@ -39,6 +42,19 @@ try {
   await sleep(300);
   if (!(await cover())) fail('the loading screen is not up at boot');
   await p.screenshot({ path: `${out}/loading-screen-1280.png` });
+  // every stage the load enters is read off the screen (from a timer in the page, so a freeze skips but never blocks it)
+  const seen = p.evaluate(() => new Promise((ok) => {
+    const names = new Set();
+    const look = () => {
+      const row = document.querySelector('.ld-row.now b');
+      if (row) names.add(row.textContent);
+      if (window.wizardSim && !window.wizardSim.view.busy) ok([...names]); else setTimeout(look, 10);
+    };
+    look();
+  }));
+  if (shotEvery) {
+    for (let k = 0; !(await p.evaluate(() => !!window.wizardSim && !window.wizardSim.view.busy)); k++) { await p.screenshot({ path: `${out}/loading-${String(k).padStart(3, '0')}.png` }); await sleep(shotEvery); }
+  }
 
   // loaded: the game exists (its scene and art are in); ready: its view is no longer busy (the shaders are compiled)
   await p.waitForFunction(() => !!window.wizardSim, { timeout: 180000, polling: 50 });
@@ -46,6 +62,10 @@ try {
   await p.waitForFunction(() => !window.wizardSim.view.busy, { timeout: 180000, polling: 50 });
   const readyMs = Date.now() - t0;
   console.log(`scene loaded after ${loadedMs} ms, shaders compiled ${readyMs - loadedMs} ms later`);
+  const stages = await seen;
+  console.log(`stages seen on the screen: ${stages.join(', ')}`);
+  // (the quick ones can come and go between two looks)
+  for (const name of ['Compiling shaders', 'First frames', ...(query.includes('norehearse=1') ? [] : ['Casting every spell once'])]) if (!stages.includes(name)) fail(`the loading screen never named the stage "${name}"`);
   const programs = await p.evaluate(() => window.wizardSim.view.renderer.info.programs?.length ?? 0);
   await p.evaluate(() => { window.wizardSim.perf.frame.length = 0; });
   await sleep(500);

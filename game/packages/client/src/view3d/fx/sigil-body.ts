@@ -112,14 +112,16 @@ export class BodySigils {
           this.echoes.draw(source, p.x, B.ground(x + p.x, z + p.z) - B.ground(x, z), p.z, strength);
         }
       } else {
+        // Fire and Water that made Steam are the Steam veil's cloud (zone-fog.ts); only what is left over burns or soaks
+        const runes = (e: number): number => s.auraEls[i * N_EL + e - 1], steam = Math.min(runes(EL.fire), runes(EL.water));
         const elements: number[] = [EL.fire, EL.life, EL.cold, EL.ice, EL.water, EL.earth, EL.lightning]
-          .filter(e => s.auraEls[i * N_EL + e - 1]);
+          .filter(e => runes(e) > (e === EL.fire || e === EL.water ? steam : 0));
         if (opened(w, i)) {
           // It builds over its first moments, so a ward peeling off is seen before it, and thins out over its last.
           const age = Math.max(0, STRUCT.auraTime - s.aura[i] * DT), on = Math.min(1, age / OPEN_IN) ** 2 * Math.min(1, s.aura[i] * DT * 2);
           opening(B, x, z, t, K.uKAura.v * on, pal(EL.arcane));
         }
-        else if (!elements.length) elements.push(id);
+        else if (!elements.length && !steam) elements.push(id);
         const cycle = (s.aura[i] % 30) / 30;
         const reach = elements.find(e => e === EL.fire || e === EL.cold || e === EL.ice || e === EL.water || e === EL.lightning);
         if (reach) {

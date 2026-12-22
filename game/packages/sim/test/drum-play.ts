@@ -1,6 +1,6 @@
 // Scripted play of the practice drum (drum.ts) for its tests: real inputs, wizards placed where a player would stand.
 import {
-  AIM_UNIT, BTN, DA, DRUM, DRUM_PHASE, DS, EL, NO_INPUT, T, createWorld, drumAt, quantize, step, strawPos,
+  AIM_UNIT, BTN, DA, DRUM, DRUM_PHASE, DS, EL, NO_INPUT, T, breakLoose, createWorld, drumAt, quantize, step, strawPos,
   type PlayerInput, type World,
 } from '../src';
 
@@ -57,7 +57,7 @@ export const pairMid = (w: World, arm: number): [number, number] => {
   return [(x0 + x1) / 2, (y0 + y1) / 2];
 };
 
-/** Fold each seat's arm with a Sweep from just outside the ring (calm), which is also what breaks it loose. */
+/** Fold seat i's arm with a Sweep from just outside the ring (calm), then stand it well south. */
 export function foldCalm(w: World, i: number): void {
   const arm = armNear(w, 0.25 + i * 0.25), [cx, cy] = drumAt(w), [mx, my] = pairMid(w, arm);
   const a = Math.atan2(my - cy, mx - cx) / (2 * Math.PI);
@@ -69,9 +69,7 @@ export function foldCalm(w: World, i: number): void {
 /** From calm with blades lit to the arms running wild, every seat in `seats` holding a relit blade. */
 export function goWild(w: World, seats: number[] = [0]): void {
   conjure(w, seats);
-  for (const i of seats) foldCalm(w, i);
-  run(w, T(DRUM.looseAfter) + 2);
-  if (phase(w) === DRUM_PHASE.calm) throw new Error('it did not break loose');
+  breakLoose(w); // the sergeant's bout calls it (bout.test.ts plays that)
   seats.forEach((i, k) => stand(w, i, 2.6, 0.2 + k * 0.08));
   run(w, T(DRUM.stillMin) - 30);
   conjure(w, seats);

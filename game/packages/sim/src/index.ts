@@ -31,7 +31,7 @@ export { BIND, arcShape, bindingSlots, freeBindings, fullMask, poolCap, glyphRad
 export { chargeCap, chargeOf } from './walls';
 export { step } from './step';
 export { lostInSteam } from './enemies';
-export { steamAbout } from './veil';
+export { steamAbout, steamVeil } from './veil';
 export { TAP, blowSnap, bowDrawn, chargeStage, heavyCharge, strikeRecovery, strikeStartup, sweepFling, sweepSpin, sweepTurn } from './hands';
 export * from './replay';
 export { scriptedInput, scriptedReplay } from './script';
@@ -51,3 +51,5 @@ export { devDirectorDrill } from './dev';
 export { MAX_GROUPS, ORDER, ORDER_NAME, groupHit, groupSeen, groupSize, joinGroup, peel, resetDirector, ruleFired, setOrder, tickRules, wizardCount, wizardNear, wizardNearGroup, type Director, type OrderOpts, type Rule } from './director';
 export { DRILL, DRILL_RULES, stageDrill } from './director-drill';
 export * from './drum';
+export * from './orderly';
+export * from './bout';

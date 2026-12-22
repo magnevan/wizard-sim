@@ -40,6 +40,14 @@ export class Rehearsal {
     this.ticks = Math.max(...this.demos.map((d) => (d.seq?.length ?? 1) * PERIOD)) + (MAX_SEATS - 1) * 37;
   }
 
+  /** How far it is, in ticks. */
+  get at(): number { return this.tick; }
+
+  /** What the seats are casting now (demo.ts's notation), for the loading screen. */
+  get casting(): string {
+    return REHEARSAL.map((s, k) => s.split(';')[Math.floor((this.tick - k * 37) / PERIOD)]).filter(Boolean).join(', ');
+  }
+
   /** Every cast has played out: the next advance() ends it. */
   get done(): boolean { return this.tick >= this.ticks; }
 

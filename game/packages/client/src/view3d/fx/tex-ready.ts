@@ -5,10 +5,15 @@
  * each file's downloads in turn, before any game code ran: a slow connection showed a blank page for minutes, the
  * downloads one after another. why: code/2026-12-21-fx-textures-in-parallel
  */
+import { loadTiming } from '../../load-timing';
+
 const pending: Promise<unknown>[] = [];
+let done = 0, asked = false;
 
 /** An effect file's texture loads, started. */
-export function fxTexLoad(p: Promise<unknown>): void { pending.push(p); }
+export function fxTexLoad(p: Promise<unknown>): void { pending.push(p); void p.catch(() => {}).then(() => { done++; if (asked) tell(); }); }
+
+const tell = (): void => loadTiming.count(done, pending.length, 'spell textures');
 
 /** Every texture load handed in so far, done (failures are each file's own: drawn without it). */
-export function fxTexReady(): Promise<void> { return Promise.all(pending).then(() => {}); }
+export function fxTexReady(): Promise<void> { asked = true; tell(); return Promise.all(pending).then(() => {}); }

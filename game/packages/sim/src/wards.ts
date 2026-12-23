@@ -11,6 +11,9 @@ import { wardGeneral, wardPoints } from './guards';
 import { drainShield, wardResist } from './walls';
 import { MAX_SEATS, WARD, WARD_SLOTS, type World } from './world';
 
+/** The Seats.wardBy of a ward lent by the ground you stand on (old-stone.ts): no seat's, and not -1 either, any other ward nobody keeps up. */
+export const LENT = -2;
+
 /** The seat wearing the ward at index `k`. */
 export const wearerOf = (k: number): number => k % MAX_SEATS;
 
@@ -24,7 +27,7 @@ export function wardsOn(w: World, i: number, kind = 0): number[] {
 
 /** The ward seat `by` keeps on seat i, or -1. Your own takes in one that nobody holds (Charm's). */
 export function wardFrom(w: World, i: number, by: number): number {
-  for (const k of wardsOn(w, i)) if (w.seats.wardBy[k] === by || (by === i && w.seats.wardBy[k] < 0)) return k;
+  for (const k of wardsOn(w, i)) if (w.seats.wardBy[k] === by || (by === i && w.seats.wardBy[k] === -1)) return k;
   return -1;
 }
 

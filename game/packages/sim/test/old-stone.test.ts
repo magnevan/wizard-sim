@@ -1,6 +1,6 @@
 // The old ward stone by the Water well (old-stone.ts).
 import { describe, expect, it } from 'vitest';
-import { BASIN, EL, MAX_SEATS, N_EL, WARD, byWell, step, wardsOn, type World } from '../src';
+import { BASIN, EL, MAX_SEATS, N_EL, WARD, byWell, dismissShieldAt, step, wardPlace, wardsOn, type World } from '../src';
 import { atBasin } from './basin-play';
 import { inputs, put } from './flame-play';
 
@@ -27,6 +27,16 @@ describe('the old ward stone', () => {
     at(w, [0, 9]);
     expect(wardsOn(w, 0).length).toBe(1);
     expect([s.ward[0], s.wardBy[0], s.wardEls[EL.life - 1], s.wardEls[EL.fire - 1]]).toEqual([WARD.ward, 0, 1, 0]);
+  });
+
+  it('lends beside your own, and dismissing takes yours, never the stone\'s', () => {
+    const w = atBasin(), s = w.seats;
+    at(w, BASIN.stone);
+    expect(wardPlace(w, 0, 0)).toBe(MAX_SEATS);
+    expect(dismissShieldAt(w, 0, w.bodies.x[0], w.bodies.y[0])).toBe(false);
+    s.ward[MAX_SEATS] = WARD.ward; s.wardBy[MAX_SEATS] = 0;
+    expect(dismissShieldAt(w, 0, w.bodies.x[0], w.bodies.y[0])).toBe(true);
+    expect([...wardsOn(w, 0)].map((k) => s.wardBy[k])).toEqual([-2]);
   });
 
   it('is dark, and gives nothing, until the Shield well has been mended', () => {

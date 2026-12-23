@@ -17,7 +17,7 @@ import { EL, N_EL, elementName, formCurve, formOf } from './elements';
 import { len } from './geom';
 import { terrainAlong, terrainNear } from './terrain';
 import { ARCHETYPES } from './archetypes';
-import { wardGeneral } from './guards';
+import { lifeUpkeep, wardLife, wardsOn, wearerOf } from './wards';
 import { DEVICE, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, TEAM, TERRAIN, WARD, alive, freeDevice, normalHp, type Bodies, type World } from './world';
 
 /** What clipRay and wallAt return for the room's terrain: never a slot in w.walls. (Which segment it was never matters.) */
@@ -140,11 +140,6 @@ export function disruptShare(els: Uint8Array, at: number): number {
 
 /** The resistance points a ward's `n` runes of an element give: one turns away as much of it as a general ward does of everything, and n let through an n-th of what one does. why: design/2026-12-23-wards-count-every-rune */
 export const wardResist = (n: number): number => (n ? n / (1 - STRUCT.wardSoftens) - 1 : 0);
-
-/** Disruption's share that gets through seat t's ward: 1 / (1 + wardResist of its Arcane runes). */
-export function wardCoat(w: World, t: number): number {
-  return 1 / (1 + wardResist(w.seats.wardEls[t * N_EL + EL.arcane - 1]));
-}
 
 /** Damage a shot or beam does to a wall: the plain element damage of its payload. */
 export function payloadDamage(els: Uint8Array, at: number, scale: number, spell = false): number {
@@ -327,8 +322,8 @@ const castBorn = new Float64Array(16);
 
 /** Whose Binding holds the aura seat j wears: its caster's, or j's own when nobody cast it. why: design/2026-12-23-playtest-numbers */
 export const auraHolder = (w: World, j: number): number => (w.seats.auraBy[j] >= 0 ? w.seats.auraBy[j] : j);
-/** Whose Binding holds the stone armour seat j wears, likewise. */
-export const wardHolder = (w: World, j: number): number => (w.seats.wardBy[j] >= 0 ? w.seats.wardBy[j] : j);
+/** Whose Binding holds the stone armour at index k (wards.ts), likewise. */
+export const wardHolder = (w: World, k: number): number => (w.seats.wardBy[k] >= 0 ? w.seats.wardBy[k] : wearerOf(k));
 
 /** How many Bindings a seat holds right now: devices, auras, motes, conjured weapons, rock and ice walls, stone armour and guards (Clockwork's turrets hold none). */
 export function heldBindings(w: World, seat: number): number {
@@ -342,26 +337,15 @@ export function heldBindings(w: World, seat: number): number {
   // an aura and stone armour are held by whoever cast them, on themselves or on an ally
   for (let j = 0; j < MAX_SEATS; j++) {
     if (s.aura[j] > 0 && auraHolder(w, j) === seat) n++;
-    if (s.ward[j] === WARD.stone && wardHolder(w, j) === seat) n++;
+    for (const k of wardsOn(w, j, WARD.stone)) if (wardHolder(w, k) === seat) n++;
   }
   if (s.guard[seat]) n++;
   n += stoneCasts(w, seat);
   return n;
 }
 
-/** The Life runes in seat j's ward or stone armour. */
-export const wardLife = (w: World, j: number): number => (w.seats.ward[j] ? w.seats.wardEls[j * N_EL + EL.life - 1] : 0);
-
-/** Takes the Life out of seat j's ward: other elements and stone stay, a ward of Life alone ends. */
-export function endWardLife(w: World, j: number): void {
-  const s = w.seats;
-  if (!wardLife(w, j)) return;
-  s.wardEls[j * N_EL + EL.life - 1] = 0;
-  if (s.ward[j] === WARD.ward && wardGeneral(w, j)) s.ward[j] = WARD.none; // (left alone it would turn into a plain Shield ward)
-}
-
 /**
- * Brings seat i's max health in line with its ward: wardLife of its normal max a Life rune while it stands up. What is added
+ * Brings seat i's max health in line with its wards: wardLife of its normal max a Life rune while it stands up. What is added
  * starts empty, and only health above the new max is lost when it goes. why: design/2026-12-23-life-ward-raises-max-health
  */
 export function settleWardLife(w: World, i: number): void {
@@ -378,6 +362,6 @@ export function energyLoad(w: World, seat: number): number {
   let n = 0;
   for (let k = 0; k < MAX_WALLS; k++) if ((wl.type[k] === WALL.barrier || wl.type[k] === WALL.curtain) && wl.owner[k] === seat) n++;
   const s = w.seats;
-  for (let j = 0; j < s.ward.length; j++) if (s.ward[j] && s.wardBy[j] === seat) n += STRUCT.wardDrainMult * Math.max(s.ward[j] === WARD.stone ? 0 : 1, wardLife(w, j));
+  for (let k = 0; k < s.ward.length; k++) if (s.ward[k] && s.wardBy[k] === seat) n += STRUCT.wardDrainMult * Math.max(s.ward[k] === WARD.stone ? 0 : 1, lifeUpkeep(w, k));
   return n;
 }

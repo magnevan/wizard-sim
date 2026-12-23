@@ -9,7 +9,7 @@ topic: Spell grammar and elements
 
 - **The extra starts empty.** Any healing fills it: a friend's beam or spring, or your own Sigil + Life. It shows as its own strip under your health bar, and as a longer bar over a friend.
 - **It costs for as long as it stands.** The caster pays a ward's upkeep for each Life rune (1.5 Concentration a second), not for each hit.
-- **It is a ward like the others.** You wear one, so it takes the place of a plain Shield. Mixing is how you stack: Shield + Fire + Life resists Fire and adds health, and Life in stone armour adds the same.
+- **It is a ward like the others.** You wear one of your own (a friend's stands beside it: [wards from several casters](2026-12-23-wards-from-several-casters.md)), so it takes the place of a plain Shield. Mixing is how you stack: Shield + Fire + Life resists Fire and adds health, and Life in stone armour adds the same.
 - **Going down ends it**, before the fall is measured, so getting you up takes the healing it always took. When it ends while you stand, only health above your normal max is lost.
 
 **Why.** The ward healed 2 health a second however many Life runes went in, which the user found "a little weird and overlaps with the sigil regen": Sigil + Life heals 4 a second for each rune. Their idea: "we could maybe change it to a buff that increases your max HP? That synergizes nicely with heals." Healing a friend at full health was wasted; now one player raises the bar and another fills it, and the regeneration aura becomes the ward's partner instead of its better copy. They set the size: "lets be more generous than 25%. 50% at least."

@@ -334,11 +334,11 @@
    "cast": "place",
    "runes": 2,
    "seconds": 0.87,
-   "damage": 29,
+   "damage": 0,
    "heal": 0,
-   "crowd": 144,
-   "dps": 33,
-   "perRune": 14
+   "crowd": 0,
+   "dps": 0,
+   "perRune": 0
   },
   {
    "title": "Life beam",
@@ -2166,81 +2166,86 @@
  "waves": [
   {
    "name": "current",
-   "cleared": 3.5,
-   "clearedMin": 3,
+   "cleared": 5,
+   "clearedMin": 5,
    "clearedMax": 5,
-   "downs": 10.3,
-   "wipes": 4.5,
-   "kills": 33.8,
-   "damageTaken": 1929.8,
+   "downs": 8.3,
+   "wipes": 3.3,
+   "kills": 35.8,
+   "damageTaken": 1802.3,
    "clearSeconds": [
-    13.4,
-    15.4,
-    4
+    11,
+    14.1,
+    7.2,
+    26.3,
+    19.9
    ]
   },
   {
    "name": "slower regen (R 0.7)",
-   "cleared": 4.5,
+   "cleared": 5.3,
    "clearedMin": 4,
-   "clearedMax": 5,
-   "downs": 9.8,
-   "wipes": 3.5,
-   "kills": 36,
-   "damageTaken": 1837.5,
+   "clearedMax": 7,
+   "downs": 8.3,
+   "wipes": 3,
+   "kills": 35.8,
+   "damageTaken": 1606,
    "clearSeconds": [
-    13.4,
-    22.7,
-    5.3,
-    39.8
+    11,
+    13.7,
+    7.3,
+    46.3,
+    25.6
    ]
   },
   {
    "name": "faster regen (R 1.4)",
-   "cleared": 5.3,
-   "clearedMin": 3,
+   "cleared": 6.8,
+   "clearedMin": 6,
    "clearedMax": 7,
-   "downs": 6.3,
+   "downs": 5,
    "wipes": 2,
-   "kills": 40.8,
-   "damageTaken": 1879.8,
+   "kills": 44.3,
+   "damageTaken": 1543.8,
    "clearSeconds": [
-    13.4,
-    19.2,
-    6,
-    20,
-    13.2,
-    41
+    11,
+    14.1,
+    8.9,
+    50.4,
+    13.8,
+    26.5
    ]
   },
   {
    "name": "enemies hit 1.5x harder",
-   "cleared": 4,
-   "clearedMin": 3,
+   "cleared": 4.8,
+   "clearedMin": 4,
    "clearedMax": 5,
-   "downs": 10,
+   "downs": 11.3,
    "wipes": 4.3,
-   "kills": 40.8,
-   "damageTaken": 1832.3,
+   "kills": 37,
+   "damageTaken": 1562.3,
    "clearSeconds": [
-    13.4,
-    13.5,
-    6.7
+    11,
+    14.1,
+    7.3,
+    62.2,
+    15.9
    ]
   },
   {
    "name": "enemies 1.5x tougher",
-   "cleared": 3.5,
+   "cleared": 3,
    "clearedMin": 3,
-   "clearedMax": 4,
-   "downs": 8,
-   "wipes": 3.8,
-   "kills": 31.5,
-   "damageTaken": 1842.5,
+   "clearedMax": 3,
+   "downs": 8.8,
+   "wipes": 4.3,
+   "kills": 29.8,
+   "damageTaken": 1848.3,
    "clearSeconds": [
-    17.2,
-    29.9,
-    10.8
+    12.2,
+    22.7,
+    15
    ]
   },
   {
@@ -2248,16 +2253,16 @@
    "cleared": 4.5,
    "clearedMin": 3,
    "clearedMax": 5,
-   "downs": 9.8,
-   "wipes": 4.3,
-   "kills": 30.5,
-   "damageTaken": 1790.8,
+   "downs": 8.5,
+   "wipes": 3.5,
+   "kills": 33.3,
+   "damageTaken": 1597.8,
    "clearSeconds": [
-    12.6,
-    44.8,
-    20.6,
-    45.1,
-    16.5
+    12.7,
+    16.8,
+    9.6,
+    67.2,
+    14.4
    ]
   }
  ],
@@ -2266,57 +2271,57 @@
    "seed": 1,
    "cleared": 3,
    "fell": true,
-   "clearSeconds": "18 21.5 23.3",
+   "clearSeconds": "13.9 17.3 14",
    "minHp": 0
   },
   {
    "seed": 2,
    "cleared": 3,
    "fell": true,
-   "clearSeconds": "16.5 24.6 21.3",
+   "clearSeconds": "15 15.6 42.5",
    "minHp": 0
   },
   {
    "seed": 3,
-   "cleared": 3,
+   "cleared": 2,
    "fell": true,
-   "clearSeconds": "16.8 22.6 25",
+   "clearSeconds": "15.9 28.2",
    "minHp": 0
   },
   {
    "seed": 4,
-   "cleared": 1,
+   "cleared": 3,
    "fell": true,
-   "clearSeconds": "15.4",
+   "clearSeconds": "15.3 45.6 62.6",
    "minHp": 0
   },
   {
    "seed": 5,
-   "cleared": 3,
+   "cleared": 1,
    "fell": true,
-   "clearSeconds": "17 42.1 24",
+   "clearSeconds": "12.5",
    "minHp": 0
   },
   {
    "seed": 6,
-   "cleared": 3,
+   "cleared": 1,
    "fell": true,
-   "clearSeconds": "15 19 16.5",
+   "clearSeconds": "12.5",
    "minHp": 0
   },
   {
    "seed": 7,
    "cleared": 1,
    "fell": true,
-   "clearSeconds": "15.3",
+   "clearSeconds": "13",
    "minHp": 0
   },
   {
    "seed": 8,
-   "cleared": 3,
-   "fell": true,
-   "clearSeconds": "15.2 19.8 35.8",
-   "minHp": 0
+   "cleared": 4,
+   "fell": false,
+   "clearSeconds": "17.8 24.8 39.2 46.7",
+   "minHp": 6
   }
  ]
 }

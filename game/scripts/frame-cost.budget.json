@@ -508,7 +508,7 @@
           "tris": 19090
         },
         "ground": {
-          "walked": 690,
+          "walked": 830,
           "updated": 30,
           "calls": 140,
           "tris": 2143640
@@ -1636,6 +1636,13 @@
       "why": "The harbor's three stone landings (two in the quay's edge, one at the causeway's end) are ground of their own: 24 more ground nodes walked in the grey district, seen at the court; no more calls or triangles over budget. They are the only ways up from the bay, so the fight needs them",
       "raised": [
         "district/court byCategory.ground.walked: 590 -> 740 (count 614)"
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "why": "The same 24 landing nodes at the harbor stair, on top of what the dry basin's look added in main (#693): 691 against 690, one node over; calls and triangles there are within budget",
+      "raised": [
+        "district/harbor stair byCategory.ground.walked: 690 -> 830 (count 691)"
       ]
     }
   ],

@@ -113,6 +113,7 @@ The downloads themselves are committed in `output/<slug>/` (`output/meshy-rig/` 
 | brine-crab (creature) | `01a27457-3f78-770a-ab9e-bc3cdcd3eef1` | none | none |
 
 | sergeant (guards' yard) | `01a29c06-3ffa-778f-b2d5-091ffd0beabb` | `01a29c0a-4c70-739e-a47a-7cb5def0458c` | text-to-motion, see [the sergeant](#the-yards-sergeant-and-drill) |
+| well-keeper (Water well) | `01a2a47a-02c5-7372-9038-2a0f349bdf2c` | `01a2a47b-161d-77ba-b849-a1db78e94a90` | 311, 26, 51, 336 (task `01a2a47b-a266-7136-b14f-acda5a48cc9e`), reworked by `people_moves.py` |
 
 The hooded raider's are listed above under `--anim`. Credits spent: 40 on the hooded raider, 142 on the five (75 models, 25 rigs, 42 clips); 128 on the five creatures of 2026-12-14 (75 models, 20 rigs, 33 clips).
 

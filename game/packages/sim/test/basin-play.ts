@@ -38,7 +38,11 @@ export function botInput(w: World, i: number, h: Hand, o: Plan = {}): Partial<Pl
   if (p === BASIN_PHASE.dormant) return go(x + 5, y);
   if (p === BASIN_PHASE.well) {
     if (Math.hypot(x - wx, y - wy) > 10) return go(...byWell(w, [-6, -4]));
-    if (basinWellClear(w)) return atBasinWell(w, i) ? { buttons: BTN.use } : go(wx - 1, wy - 3);
+    if (basinWellClear(w)) { // from the keeper's stone, round the fire in front of it; or through the fire, from the other side of the well
+      if (atBasinWell(w, i)) return { buttons: BTN.use };
+      if (y < wy + 4.5) return go(wx - 1, wy - 3);
+      return y > wy + 7.4 || x > wx + 1 ? go(...byWell(w, [4.2 + (i & 1) * 1.4, 5.6])) : go(...byWell(w, [1.5, 8]));
+    }
     if (o.clear === 'lure') {
       if (rune(EL.fire) >= 1 && w.clock[0] > (h.lured ?? 0)) { h.el = EL.fire; h.t = 0; h.at = byWell(w, [-13, 5]); h.lured = w.clock[0] + T(8); }
       return go(...byWell(w, [-2, -3.2]));

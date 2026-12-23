@@ -76,7 +76,7 @@ describe('the young guard', () => {
     run(w, T(8));
     put(w, 0, FROM + 30);
     run(w, T(3));
-    expect(leadAlong(w, LEAD_GUARD)).toBeLessThan(FROM + LEAD.ahead + 1.5);
+    expect(leadAlong(w, LEAD_GUARD)).toBeLessThan(FROM + LEAD.atMost + 1.5);
     run(w, T(LEAD.dawdle + 1));
     expect(leadPhase(w, LEAD_GUARD)).toBe(LEAD_PHASE.back);
     expect(leadAlong(w, LEAD_GUARD)).toBeLessThan(FROM + LEAD.back + 1.5);
@@ -165,12 +165,26 @@ describe('whoever leads, on the move', () => {
     const looksBack = () => { const b = w.bodies, a = Math.atan2(b.y[0] - b.y[g()], b.x[0] - b.x[g()]) / (2 * Math.PI); return Math.abs(angleDiff(b.face[g()], a)) < 0.1; };
     run(w, T(6)); go(4);
     expect(moving()).toBe(true);
-    run(w, T(0.8));
+    run(w, T(1.2));
     expect(moving()).toBe(false); expect(looksBack()).toBe(false);
     run(w, T(1.5));
     expect(looksBack()).toBe(true);
     go(0.6);
     expect(moving()).toBe(true);
+  });
+
+  it('runs on through short stops', () => {
+    const w = burst(), r = leadRoutes(w.def)[LEAD_GUARD]!;
+    put(w, 0, FROM); run(w, T(6));
+    let starts = 0, was = false;
+    for (let k = 0; k < T(12); k++) {
+      const [x, y] = routePoint(r, routeAt(r, w.bodies.x[0], w.bodies.y[0]) + 2), dx = x - w.bodies.x[0], dy = y - w.bodies.y[0], d = Math.hypot(dx, dy);
+      step(w, [k % 60 < 30 ? { ...NO_INPUT, moveX: Math.round(dx / d * 127), moveY: Math.round(dy / d * 127) } : NO_INPUT]);
+      const g = leadBody(w, LEAD_GUARD), on = Math.hypot(w.bodies.vx[g], w.bodies.vy[g]) > 0;
+      if (on && !was) starts++;
+      was = on;
+    }
+    expect(starts).toBeLessThanOrEqual(2);
   });
 
   /** The orderly up at the thorns on the ramp, wizard 0 standing `back` u short of them. */

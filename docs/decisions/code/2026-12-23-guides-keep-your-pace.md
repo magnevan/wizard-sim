@@ -10,7 +10,7 @@ topic: Sim and determinism
 **Decision: the pace** (`sim/src/guide.ts` `LEAD`).
 - A leader aims to be `ahead` u past the hindmost wizard along the route. Their speed is the hindmost's own pace along the route, a little faster or slower while they are short of or past that distance.
 - With friends strung out in front of the hindmost they keep `before` u past the first of them, up to `atMost`, so nobody runs on a leader's heels.
-- They set off as you do and stop as you do. They turn round to look back only after `look` s of standing, so a short stop doesn't spin them.
+- They set off as you do and slow to a stop over about half a second as you do, so tapping along doesn't start and stop them. They turn round to look back only after `look` s of standing, so a short stop doesn't spin them.
 - They go on without you only to get `ahead` of you in the first place, to the end of the way, and through thorns that have just been cut.
 - The pace is measured from how far along the route the wizard got, not from the body's velocity: a wizard who walks into a wall has no pace.
 

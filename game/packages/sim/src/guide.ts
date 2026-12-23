@@ -48,10 +48,10 @@ export const LEAD = {
   ahead: 7, closed: 4,
   /** With friends between them and the hindmost: u past the foremost of those that they keep, up to this many past the hindmost. */
   before: 4, atMost: 10,
-  /** u/s along the route at which the hindmost is on the way, the share of its change taken up a tick, and the most of it that is matched. */
-  moves: 1.5, ease: 0.08, most: 10,
+  /** u/s along the route at which the hindmost is on the way, the share of its change taken up a tick as they get faster and slower (slowly, so they run on through your short stops), and the most of it that is matched. */
+  moves: 1.5, ease: 0.08, slows: 0.03, most: 10,
   /** u/s faster or slower for each u they are short of or past that distance; the slowest they go before they stand and wait, and with the wizard standing. */
-  pull: 0.6, slowest: 1.5, alone: 3,
+  pull: 0.6, slowest: 0.7, alone: 5,
   /** u past that distance within which they set off as the wizard does. */
   slack: 1,
   /** s they stand at least before they go on, and before they turn round to look back. */
@@ -197,13 +197,13 @@ function hindmost(w: World, r: LeadRoute, n: number): { s: number; seat: number 
   return seat >= 0 ? { s, seat } : { s: anySeat >= 0 ? any : -1, seat: anySeat };
 }
 
-/** How far past the hindmost (`behind` u along) a leader keeps: ahead of the whole party while it is together. */
+/** How far past the hindmost (`behind` u along) a leader keeps: ahead of the whole party while it is together, and no further on for a friend who is far in front. */
 function leadBy(w: World, r: LeadRoute, behind: number): number {
   let by: number = LEAD.ahead;
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!here(w, i)) continue;
     const past = routeAt(r, w.bodies.x[i], w.bodies.y[i]) - behind;
-    if (past <= LEAD.atMost) by = Math.max(by, Math.min(LEAD.atMost, past + LEAD.before));
+    by = Math.max(by, Math.min(LEAD.atMost, past + LEAD.before));
   }
   return by;
 }
@@ -271,11 +271,11 @@ function recruit(w: World, i: number): void {
   b.arch[i] = ARCH.guide; b.hp[i] = b.maxHp[i] = a.hp; b.speedMult[i] = 1; b.target[i] = -1; b.down[i] = 0; b.ai[i] = AI.approach; b.aiT[i] = 0;
 }
 
-/** The hindmost's pace along the route (u/s, never back), eased; a blink, or another wizard falling hindmost, is no pace. */
+/** The hindmost's pace along the route (u/s, never back), eased; a blink counts as a tick at LEAD.most, and another wizard falling hindmost as nothing. */
 function keepPace(st: Int32Array, pos: Float64Array, o: number, p: number, hind: { s: number; seat: number }): number {
   if (hind.seat >= 0 && st[o + LS.seat] === hind.seat + 1) {
     const now = Math.min(LEAD.most, Math.max(0, (hind.s - pos[p + LP.was]) * T(1)));
-    pos[p + LP.pace] += (now - pos[p + LP.pace]) * LEAD.ease;
+    pos[p + LP.pace] += (now - pos[p + LP.pace]) * (now > pos[p + LP.pace] ? LEAD.ease : LEAD.slows);
   }
   st[o + LS.seat] = hind.seat + 1; pos[p + LP.was] = hind.s;
   return hind.seat >= 0 ? pos[p + LP.pace] : 0;

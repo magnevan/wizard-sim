@@ -41,14 +41,16 @@ vec3 sheetColour(vec2 p, out float rough) {
   // its south edge has a thickness
   if (ice.y < .5) { if (iceAt(q - vec2(0., .3)).y < .5) discard; return vec3(.05, .20, .30); }
   float drift = vnoise(p * .13) * .6 + vnoise(p * .7) * .4;
-  vec3 old = mix(vec3(.05, .20, .42), vec3(.22, .46, .74), smoothstep(.3, .75, drift));
-  old = mix(old, vec3(.50, .78, 1.), (1. - smoothstep(.0, .03, cracks(p * .14))) * .7);
-  old = mix(old, vec3(.40, .68, .95), (1. - smoothstep(.0, .035, cracks(p * .43 + 7.))) * .3);
-  vec3 col = mix(old, mix(vec3(.26, .55, .84), vec3(.48, .78, 1.), vnoise(p * 1.7)), ice.x);
+  vec3 old = mix(vec3(.04, .16, .42), vec3(.16, .37, .76), smoothstep(.3, .75, drift));
+  old = mix(old, vec3(.40, .66, 1.05), (1. - smoothstep(.0, .03, cracks(p * .14))) * .7);
+  old = mix(old, vec3(.32, .56, .98), (1. - smoothstep(.0, .035, cracks(p * .43 + 7.))) * .3);
+  vec3 col = mix(old, mix(vec3(.20, .46, .86), vec3(.38, .66, 1.05), vnoise(p * 1.7)), ice.x);
   float going = max(uCrack * (1. - ice.x), ice.x * (1. - smoothstep(.45, .98, cellsAt(q).r)));
   return mix(col, vec3(.03, .20, .27), (1. - smoothstep(going * .05, going * .13 + .001, cracks(p * mix(.42, 1.1, ice.x)))) * step(.02, going));
 }`;
 
+/** A shared effect's white, bluer: the opening's golden grade turns plain white to cream. */
+const cold = (frag: string): string => frag.replace(/vec3\(\.93?, \.9[78], 1\.\)/g, 'vec3(.58, .78, 1.12)');
 const PASS = 'varying vec2 vUv; varying vec3 vP; void main() { vUv = uv; vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }';
 const ease = (k: number): number => { const e = Math.max(0, Math.min(1, k)); return e * e * (3 - 2 * e); };
 const COLD = new THREE.Color(0x1f9ad8), EMBER = new THREE.Color(0xff7a2c);
@@ -121,11 +123,11 @@ export class HarborView {
       this.doors.push(d); this.group.add(d);
     }
     const [qx0, qy0, , qy1] = BAY.land[0], qx1 = BAY.lee[0];
-    this.wind = new THREE.Mesh(new THREE.PlaneGeometry(qx1 - qx0, qy1 - qy0).rotateX(-Math.PI / 2).translate(sceneX(ox + (qx0 + qx1) / 2), 0, sceneZ(oy + (qy0 + qy1) / 2)), new THREE.ShaderMaterial({ uniforms: this.windU, transparent: true, depthWrite: false, fragmentShader: WIND_FRAG.replace('smoothstep(0., .08, vUv.x)', 'smoothstep(1., .93, vUv.y) * smoothstep(0., .08, vUv.x)'), vertexShader: PASS }));
+    this.wind = new THREE.Mesh(new THREE.PlaneGeometry(qx1 - qx0, qy1 - qy0).rotateX(-Math.PI / 2).translate(sceneX(ox + (qx0 + qx1) / 2), 0, sceneZ(oy + (qy0 + qy1) / 2)), new THREE.ShaderMaterial({ uniforms: this.windU, transparent: true, depthWrite: false, fragmentShader: cold(WIND_FRAG).replace('smoothstep(0., .08, vUv.x)', 'smoothstep(1., .93, vUv.y) * smoothstep(0., .08, vUv.x)'), vertexShader: PASS }));
     this.wind.renderOrder = 4;
-    this.wall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, WALL_H, 96, 1, true).translate(0, WALL_H / 2, 0), new THREE.ShaderMaterial({ uniforms: this.breath, transparent: true, depthWrite: false, side: THREE.DoubleSide, fragmentShader: WALL_FRAG, vertexShader: PASS }));
+    this.wall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, WALL_H, 96, 1, true).translate(0, WALL_H / 2, 0), new THREE.ShaderMaterial({ uniforms: this.breath, transparent: true, depthWrite: false, side: THREE.DoubleSide, fragmentShader: cold(WALL_FRAG), vertexShader: PASS }));
     this.trail = new THREE.Mesh(new THREE.CircleGeometry(1, 96).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-      uniforms: this.breath, transparent: true, depthWrite: false, fragmentShader: TRAIL_FRAG,
+      uniforms: this.breath, transparent: true, depthWrite: false, fragmentShader: cold(TRAIL_FRAG),
       vertexShader: 'varying vec2 vR; void main() { vec4 p = modelMatrix * vec4(position, 1.); vR = p.xz - modelMatrix[3].xz; gl_Position = projectionMatrix * viewMatrix * p; }',
     }));
     this.pool = new THREE.Mesh(new THREE.PlaneGeometry(13, 17).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({

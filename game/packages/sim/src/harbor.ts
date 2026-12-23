@@ -48,7 +48,7 @@ export const BAY = {
   /** u round the crystal's middle that Fire has to touch, that X reaches to haul its shutters to, and that a wizard whose Fire counts may stand from it. */
   gem: 2.2, haul: 4.5, by: 10.5,
   /** One-rune Cold hits a gust is worth to a goblin. */
-  chill: 0.75,
+  chill: 0.8,
   /** Where the first goblins stand, in the order they are laid: ICE.walkers says how many. The first `slushed` waded in and are still soaked, for the first gust to freeze. */
   spots: [[6, 36], [0, 34], [8, 28], [-2, 26], [4, 22], [-4, 18], [3, 16], [0, 13], [-7, 21], [7, 18], [0, 20], [-2, 15], [6, 13], [-7, 15], [8, 22], [-4, 23], [2, 25]] as readonly At[],
   slushed: 2,

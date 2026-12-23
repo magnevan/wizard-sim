@@ -3,7 +3,7 @@
  * It ends where nobody can see both. The waves are two looping films baked in a worker as the harbor is made (world/sea-bake.ts) and
  * played by the sim's clock, so every screen of a match shows the same ones. How hard it storms is the sim's (storm.ts).
  *
- * One sheet of triangles rides along under the view, so its cost follows what is on screen. Where it storms comes from the
+ * It is laid in blocks, only where there is water on screen, so its cost follows what you see of it. Where it storms comes from the
  * bay's own cells: small swells at the ice, growing with the way from it, and still water round ice a wizard has laid.
  * why: code/2026-12-23-storm-sea-baked
  */
@@ -28,10 +28,8 @@ const WILD = 1.18, CALM = 0.27;
 const NEAR = 220;
 /** s in which the sea settles round new ice, or rises again. */
 const SETTLES = 0.7;
-/** The sheet: cells across and down, and the smallest cell, u. It takes cells twice as wide when the view is too wide for them. */
-const NX = 280, NZ = 232, CELL_MIN = 0.25;
-/** u a side of the blocks that say where there is water at all, so that the sheet isn't laid under land. */
-const BLOCK = 4;
+/** The sheet is laid in blocks, this many u a side and cells across, and only where there is water in view. Where the view is wider than WIDE u they are twice as wide, with as many cells. */
+const BLOCK = 4, CELLS = 12, WIDE = 80;
 /** The highest a crest stands over the calm sea, u. */
 const TALLEST = 3;
 
@@ -56,12 +54,14 @@ float tall(vec2 sea) { return max(${WILD.toFixed(2)} * wHigh * sea.x, ${CALM.toF
 
 const VERT = /* glsl */ `
 varying vec2 vP; varying vec4 vH;     // the water's height here (u), how wild and how free it is, and how near the bay's ice
-uniform vec4 wSheet;                  // the sheet's corner (scene x, z), its cell (u), the calm sea's height
+attribute vec2 aBlock;                // its block's corner (scene x, z)
+uniform vec2 wSheet;                  // a cell (u), the calm sea's height
 ${SEA}
 void main() {
-  vec2 p = wSheet.xy + position.xz * wSheet.z; vec4 sea = seaAt(p); float d = shoreD(p);
-  vP = p; vH = vec4(0.0, sea.xy, sea.w);
+  vec2 p = aBlock + position.xz * wSheet.x; float d = shoreD(p);
+  vP = p; vH = vec4(0.0);
   if (d < -2.5) { gl_Position = vec4(0.0); return; }   // (its triangles shrink to nothing)
+  vec4 sea = seaAt(p); vH = vec4(0.0, sea.xy, sea.w);
   vec3 a = (film(wMoveA, uvA(p), wFilmA).xyz * 2.0 - 1.0) * wFilmA.w, b = (film(wMoveB, uvB(p), wFilmB).xyz * 2.0 - 1.0) * wFilmB.w;
   b.xz = b.xz * TURN;
   vec3 m = (a + b) * tall(sea.xy);
@@ -76,7 +76,7 @@ void main() {
   m.y = max(m.y, mix(-0.05, -3.0, smoothstep(0.2, 3.5, d)));
   vH.x = m.y;
   // (the storm's middle level lies lower, so that its crests stay under a quay's floor; under the ice it lies just below that)
-  gl_Position = projectionMatrix * viewMatrix * vec4(p.x + m.x, wSheet.w + m.y - mix(0.04, 0.28, sea.x * smoothstep(0.0, 3.0, d)), p.y + m.z, 1.0);
+  gl_Position = projectionMatrix * viewMatrix * vec4(p.x + m.x, wSheet.y + m.y - mix(0.04, 0.28, sea.x * smoothstep(0.0, 3.0, d)), p.y + m.z, 1.0);
 }`;
 
 const FRAG = /* glsl */ `
@@ -171,14 +171,16 @@ export class StormSea {
     ...STORM_U, wSdf: { value: null as THREE.Texture | null }, wBox: { value: new THREE.Vector4(0, 0, 1, 1) }, wNoise: { value: null as THREE.Texture | null }, wFoam: { value: null as THREE.Texture | null },
     wMoveA: { value: null as THREE.Texture | null }, wMoveB: { value: null as THREE.Texture | null }, wSkinA: { value: null as THREE.Texture | null }, wSkinB: { value: null as THREE.Texture | null },
     wFilmA: { value: new THREE.Vector4() }, wFilmB: { value: new THREE.Vector4() }, wTime: { value: 0 }, wHigh: { value: 1 }, wGo: { value: new THREE.Vector2(...STORM_GO) },
-    wSheet: { value: new THREE.Vector4() }, wSun: { value: new THREE.Vector3(-0.72, 0.56, 0.42).normalize() }, wFoamLod: { value: 0 }, wExposure: { value: 1 }, wUnfilmA: { value: filmOut }, wUnfilmB: { value: filmIn },
+    wSheet: { value: new THREE.Vector2() }, wSun: { value: new THREE.Vector3(-0.72, 0.56, 0.42).normalize() }, wFoamLod: { value: 0 }, wExposure: { value: 1 }, wUnfilmA: { value: filmOut }, wUnfilmB: { value: filmIn },
   };
   /** Where it storms, a texel a u (storm.ts stMap), and its first point in the sim's x, y. */
   private map: THREE.DataTexture; private nx: number; private ny: number; private x0: number; private y0: number;
   /** How calm the ice laid now wants each texel, the texels that aren't there yet, and the floes it was worked out from (their cells, hashed). */
   private want: Uint8Array; private easing: number[] = []; private floes = 0; private last = -1;
   /** Which blocks of the box, BLOCK u a side, have any water in them. */
-  private wet: Uint8Array; private bx: number;
+  private wet: Uint8Array; private bx: number; private by: number;
+  /** The corners of the blocks laid now. */
+  private blocks: THREE.InstancedBufferAttribute; private frustum = new THREE.Frustum(); private ball = new THREE.Sphere(); private eye = new THREE.Matrix4();
   /** Textures still to be handed to the graphics card, one a frame. */
   private toUpload: THREE.Texture[] = [];
   private asked = false; private ready = false;
@@ -190,17 +192,19 @@ export class StormSea {
     this.x0 = Math.floor(ox + REACH[0]) - 1; this.y0 = Math.floor(oy + REACH[2]) - 1;
     this.nx = Math.ceil(REACH[1] - REACH[0]) + 3; this.ny = Math.ceil(REACH[3] - REACH[2]) + 3;
     this.want = new Uint8Array(this.nx * this.ny);
-    this.bx = Math.ceil(this.nx / BLOCK); this.wet = new Uint8Array(this.bx * Math.ceil(this.ny / BLOCK));
+    this.bx = Math.ceil(this.nx / BLOCK); this.by = Math.ceil(this.ny / BLOCK); this.wet = new Uint8Array(this.bx * this.by);
     this.map = new THREE.DataTexture(this.chart(w), this.nx, this.ny, THREE.RGBAFormat);
     this.map.magFilter = this.map.minFilter = THREE.LinearFilter; this.map.needsUpdate = true;
     STORM_U.stMap.value = this.map;
     // (a texel's middle is its point)
     STORM_U.stBox.value.set(sceneX(this.x0) - 0.5, sceneZ(this.y0) - 0.5, 1 / this.nx, 1 / this.ny);
-    const at = new Float32Array((NX + 1) * (NZ + 1) * 3), index = new Uint32Array(NX * NZ * 6);
-    for (let j = 0, k = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++, k += 3) { at[k] = i; at[k + 2] = j; }
-    for (let j = 0, k = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const a = j * (NX + 1) + i, b = a + NX + 1; index.set([a, b, a + 1, a + 1, b, b + 1], k); k += 6; }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(at, 3)); g.setIndex(new THREE.BufferAttribute(index, 1));
+    const at: number[] = [], index: number[] = [];
+    for (let j = 0; j <= CELLS; j++) for (let i = 0; i <= CELLS; i++) at.push(i, 0, j);
+    for (let j = 0; j < CELLS; j++) for (let i = 0; i < CELLS; i++) { const a = j * (CELLS + 1) + i, b = a + CELLS + 1; index.push(a, b, a + 1, a + 1, b, b + 1); }
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setIndex(index);
+    this.blocks = new THREE.InstancedBufferAttribute(new Float32Array(this.wet.length * 2), 2); this.blocks.setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('aBlock', this.blocks); g.instanceCount = 0;
     this.mesh = tag(new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'storm sea', uniforms: this.u, vertexShader: VERT, fragmentShader: FRAG, transparent: true, side: THREE.DoubleSide })), 'water');   // (both sides: a crest can fold over itself)
     // over the kit's water (-4), under the ice (-3, view3d/harbor.ts)
     this.mesh.renderOrder = -3.5; this.mesh.frustumCulled = false; this.mesh.matrixAutoUpdate = false; this.mesh.visible = false;
@@ -294,7 +298,7 @@ export class StormSea {
       for (let j = 0; j < this.ny; j++) for (let i = 0; i < this.nx; i++) {
         const a = Math.floor(((sceneX(this.x0 + i) - bx) / bw) * width), b = Math.floor(((sceneZ(this.y0 + j) - by) / bh) * height);
         // (a value of 112 is half a u past the shore)
-        if (data[(Math.max(0, Math.min(height - 1, b)) * width + Math.max(0, Math.min(width - 1, a))) * 2] > 112) this.wet[Math.floor(j / BLOCK) * this.bx + Math.floor(i / BLOCK)] = 1;
+        if (data[(Math.max(0, Math.min(height - 1, b)) * width + Math.max(0, Math.min(width - 1, a))) * 2] > 112) for (let c = 0; c < 4; c++) this.wet[Math.floor(Math.max(0, j - (c >> 1)) / BLOCK) * this.bx + Math.floor(Math.max(0, i - (c & 1)) / BLOCK)] = 1;   // (a point on a block's edge is both blocks')
       }
     });
   }
@@ -329,21 +333,26 @@ export class StormSea {
       x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
     }
     this.middle = [(x0 + x1) / 2, this.level, (z0 + z1) / 2];
+    const wide = x1 - x0 > WIDE;
     const mx = sceneX(this.x0), mz = sceneZ(this.y0);
     x0 = Math.max(x0 - 2, mx); z0 = Math.max(z0 - 2, mz); x1 = Math.min(x1 + 2, mx + this.nx); z1 = Math.min(z1 + 2, mz + this.ny);
     if (x0 >= x1 || z0 >= z1) return false;
-    // down to the blocks with water in them
-    let i0 = Infinity, j0 = Infinity, i1 = -1, j1 = -1;
-    for (let j = Math.floor((z0 - mz) / BLOCK); j <= Math.min(this.wet.length / this.bx - 1, Math.floor((z1 - mz) / BLOCK)); j++) for (let i = Math.floor((x0 - mx) / BLOCK); i <= Math.min(this.bx - 1, Math.floor((x1 - mx) / BLOCK)); i++) {
-      if (this.wet[j * this.bx + i]) { i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); }
+    // the blocks with water in them that the camera sees. Their corners stay on the same bits of water as the view moves
+    const by = wide ? 2 : 1, size = BLOCK * by, at = this.blocks.array as Float32Array, { bx } = this;
+    this.frustum.setFromProjectionMatrix(this.eye.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); this.ball.radius = size * 0.71 + TALLEST;
+    let n = 0;
+    for (let j = Math.floor((z0 - mz) / size) * by; j < this.by && mz + j * BLOCK < z1; j += by) for (let i = Math.floor((x0 - mx) / size) * by; i < bx && mx + i * BLOCK < x1; i += by) {
+      let wet = this.wet[j * bx + i];
+      if (wide && !wet) wet = (i + 1 < bx ? this.wet[j * bx + i + 1] : 0) || (j + 1 < this.by ? this.wet[(j + 1) * bx + i] || (i + 1 < bx ? this.wet[(j + 1) * bx + i + 1] : 0) : 0);
+      if (!wet) continue;
+      const x = mx + i * BLOCK, z = mz + j * BLOCK;
+      this.ball.center.set(x + size / 2, this.level, z + size / 2);
+      if (this.frustum.intersectsSphere(this.ball)) { at[n * 2] = x; at[n * 2 + 1] = z; n++; }
     }
-    if (i1 < 0) return false;
-    x0 = Math.max(x0, mx + i0 * BLOCK - 1); x1 = Math.min(x1, mx + (i1 + 1) * BLOCK + 1); z0 = Math.max(z0, mz + j0 * BLOCK - 1); z1 = Math.min(z1, mz + (j1 + 1) * BLOCK + 1);
-    let cell = CELL_MIN;
-    while ((x1 - x0) / cell > NX - 2 || (z1 - z0) / cell > NZ - 2) cell *= 2;
-    // on whole cells, so that its corners stay on the same bits of water as the view moves
-    this.u.wSheet.value.set(Math.floor(x0 / cell) * cell, Math.floor(z0 / cell) * cell, cell, this.level);
-    return true;
+    (this.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = n;
+    this.blocks.clearUpdateRanges(); this.blocks.addUpdateRange(0, n * 2); this.blocks.needsUpdate = true;
+    this.u.wSheet.value.set(size / CELLS, this.level);
+    return n > 0;
   }
 
   hide(): void { this.mesh.visible = false; STORM_U.stK.value.w = 0; }

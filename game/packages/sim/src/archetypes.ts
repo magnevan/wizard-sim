@@ -2,7 +2,7 @@
  * Enemy archetypes (docs/explorations/2026-11-03-encounters.md).
  * Each asks the players one readable question. Pure data: behaviour is in enemies.ts, and hit.ts
  * reads the defensive fields (the shieldbearer's guard, the imp's weaknesses).
- * Every dangerous attack has a 0.6-1.2 s telegraph. Speeds sit at ~70-80% of a wizard's (BODY.walkSpeed).
+ * Every dangerous attack has a 0.6-1.2 s telegraph. Speeds were set at ~70-80% of a wizard's when that was 4.2 u/s; a wizard now outruns them by more (BODY.walkSpeed).
  * The art names them: swarmers are goblins, casters are archers.
  */
 export const ATTACK = { melee: 0, slam: 1, bolt: 2, grab: 3 } as const;
@@ -76,7 +76,7 @@ export const ARCHETYPES: readonly Archetype[] = [
   // The hurt at the infirmary's well (patients.ts): a soldier who can't fight. He walks where he is told and sees no enemy.
   { id: 'patient', name: 'Hurt soldier', question: 'Whom first?', radius: 0.45, hp: 120, speed: 3.6, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, sight: 0.01 },
   // Someone you follow (guide.ts): faster than a wizard walks, fights nobody.
-  { id: 'guide', name: 'Guide', question: 'This way?', radius: 0.45, hp: 120, speed: 5.6, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, sight: 0.01, turn: 2 },
+  { id: 'guide', name: 'Guide', question: 'This way?', radius: 0.45, hp: 120, speed: 7.3, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, sight: 0.01, turn: 2 },
   // The goblin and the guard of the fight at the main gate (gate-fight.ts): there to be seen.
   { id: 'actor', name: 'Actor', question: 'What did that?', radius: 0.45, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, apart: true, sight: 0.01 },
   // The battery's dead crystal while it waits for Fire (battery-waves.ts): it stands in its well's stone, a little wider than it.

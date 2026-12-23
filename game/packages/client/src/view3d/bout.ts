@@ -7,7 +7,7 @@
  * All of it is read from w.bout, so a rollback needs nothing undone.
  */
 import * as THREE from 'three';
-import { ARCH, BOUT, DRUM_PHASE, DS, BOUT_PHASE, BS, YARD_LESSON, GATE_HOLD, GP, GS, POST, T, atGate, comradeOf, comrades, sergeantAtGate, shieldAgainst, gateSwing, type World } from '@wizard-sim/sim';
+import { ARCH, BOUT, DRUM_PHASE, DS, BOUT_PHASE, BS, YARD_LESSON, GATE_HOLD, GP, GS, POST, T, atGate, comradeOf, comrades, pointsWest, sergeantAtGate, shieldAgainst, gateSwing, type World } from '@wizard-sim/sim';
 import { SWORD, model } from '../art/model-pose';
 import { tag } from '../census';
 import type { BodyFx } from './fx/infusion';
@@ -70,6 +70,9 @@ function alarmed(w: World, i: number, alpha: number): BodyFx | null {
   return { ...play('thrust', THRUST.back + (THRUST.out - THRUST.back) * u + 0.03 * Math.sin(t * 9) * u), off: [away[0] * back, away[1] * back], away, lean: START.lean * (1 - u) };
 }
 
+/** She points the maul the way she faces, `t` s in, and holds it there. */
+const points = (t: number): BodyFx => { const u = Math.min(1, t / POINTS); return play('thrust', THRUST.back + (THRUST.out - THRUST.back) * u + 0.02 * Math.sin(t * 2.2) * u); };
+
 let gateAsked = false;
 /** Fetches the gate's people as the battery's well runs dry, some seconds before they run in: a start there has none of them loaded. */
 export function loadGate(w: World): void {
@@ -92,7 +95,10 @@ export function gateBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
     case GP.raise: return maulUp(t);
     case GP.swing: return maulFalls(Math.min(1, t / GATE_HOLD.swing));
     case GP.lean: return play('smash', Math.min(SMASH.end, SMASH.hit + t));
-    default: return play('idle', round(0, IDLE_S, w.clock[0] / 60), 'whole');
+    default: {
+      const said = pointsWest(w);
+      return said >= 0 ? points((said + alpha) / 60) : play('idle', round(0, IDLE_S, w.clock[0] / 60), 'whole');
+    }
   }
 }
 

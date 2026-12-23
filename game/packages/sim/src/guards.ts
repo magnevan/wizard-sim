@@ -32,7 +32,7 @@
  *   Leaf aegis (S+Li)      heals allies around you / burst heal   Seed step     Regrowth: slow healing
  */
 import { ARCHETYPES } from './archetypes';
-import { ARMS, STATUS, STRUCT, T } from './config';
+import { ARMS, STATUS, T } from './config';
 import { EL, N_EL, cancelOpposed, formOf } from './elements';
 import { cellAt, floorDisc, touchFloor } from './surfaces';
 import { hit, hitOpts, type Payload } from './payload';
@@ -42,7 +42,7 @@ import { inCone, len } from './geom';
 import { addChill, addKnock, applyHit, ignite } from './hit';
 import { cosTurns, sinTurns } from './trig';
 import { siphonTarget } from './held';
-import { isRockHit, payloadDamage, wallAt } from './walls';
+import { isRockHit, payloadDamage, wallAt, wardResist } from './walls';
 import { EV, GUARD, GUARD_NAME, KIND, MAX_SEATS, ZONE, alive, hopSafe, inWay, mendable, type World } from './world';
 
 /** Resistance columns. */
@@ -127,14 +127,14 @@ export function wardGeneral(w: World, seat: number): boolean {
 }
 
 /**
- * The resistance points seat `seat`'s ward gives against element `id`: wardPerRune a rune of it. Cold's chill and an Ice coat
+ * The resistance points seat `seat`'s ward gives against element `id`: a general ward's share for the first rune of it, wardPerRune more for each one after. Cold's chill and an Ice coat
  * are one family against Cold; Ice's impact is matter, which only an Ice coat meets (a Cold coat refuses its chill, not its stab).
  * why: code/2026-12-21-water-states
  */
 export function wardPoints(w: World, seat: number, id: number): number {
   const e = w.seats.wardEls, at = seat * N_EL;
   const n = id === EL.cold ? Math.max(e[at + EL.cold - 1], e[at + EL.ice - 1]) : e[at + id - 1];
-  return n * STRUCT.wardPerRune;
+  return wardResist(n);
 }
 
 /**

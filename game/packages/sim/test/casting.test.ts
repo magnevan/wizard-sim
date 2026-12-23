@@ -685,9 +685,9 @@ describe('Life (support)', () => {
 
   it('heal + element: more Ice lends more healing shards; Cold lends a cooling spray', () => {
     expect(compile(['life', 'ice', 'ice'], 'force').sizeN).toBe(2);
-    expect(compile(['life', 'ice'], 'force').shape).toBe('shards');
+    expect(compile(['life', 'ice'], 'force').shape).toBe('stream');
     expect(compile(['life', 'cold'], 'force').shape).toBe('spray');
-    const shards = (q: Element[]) => { const { w, d } = range(8, 2); d.queue(...q).cast(BTN.force, 1, 20); return Array.from(w.missiles.alive).filter((a) => a).length; };
+    const shards = (q: Element[]) => { const { w, d } = range(8, 2); d.queue(...q).tick({ buttons: BTN.force }, 24); return Array.from(w.missiles.alive).filter((a) => a).length; };
     expect(shards(['life', 'water', 'cold', 'water', 'cold'])).toBeGreaterThan(shards(['life', 'water', 'cold']));
   });
 

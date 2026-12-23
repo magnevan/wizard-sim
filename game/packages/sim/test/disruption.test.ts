@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CASTING, DAMAGE, DISRUPT, EL, KIND, N_EL, STRUCT, T, WARD, createWorld, DEVICE, type World } from '../src';
 import { applyHit, type HitOpts } from '../src/hit';
 import { heldMagic, HELD, disruptDevices } from '../src/held';
-import { damageWall, disruptOf } from '../src/walls';
+import { damageWall, disruptOf, wardResist } from '../src/walls';
 import { WALL } from '../src/compile';
 
 const opts = (over: Partial<HitOpts> = {}): HitOpts => ({ scale: 1, heal: false, scald: false, freeze: false, source: -1, dirX: 1, dirY: 0, push: 0, ...over });
@@ -30,7 +30,7 @@ describe('Arcane disruption', () => {
   });
 
   it('an Arcane coat resists the disruption by rune', () => {
-    for (const [n, k] of [[1, 0.6], [2, 0.4286], [3, 0.3322]].map(([n, k]) => [n, k * DISRUPT.shield]) as [number, number][]) { // the coat's cut times the shield rate
+    for (const [n, k] of [1, 2, 3].map((n) => [n, 1 / (1 + wardResist(n)) * DISRUPT.shield])) { // the coat's cut times the shield rate
       const w = world(), s = w.seats;
       s.ward[1] = WARD.ward; s.wardBy[1] = 0; s.wardHp[1] = 60; s.wardEls[1 * N_EL + EL.arcane - 1] = n;
       const before = s.conc[0];

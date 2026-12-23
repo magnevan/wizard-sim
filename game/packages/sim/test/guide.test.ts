@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { LEAD, LEAD_GUARD, LEAD_PHASE, DRUM_PHASE, DS, NO_INPUT, ORDERLY_LEAD, drumAt, endDrum, T, createWorld, leadAlong, leadBody, leadPhase, leadRoutes, lineDone, lineId, routeAt, routePoint, spokenIn, step, type PlayerInput, type World } from '../src';
 import { TS, LESSON, LESSON_PHASE } from '../src/teaching';
-import { ARCH, KIND, MAX_SEATS, hashWorld, restore, snapshot } from '../src';
+import { ARCH, BODY, KIND, MAX_SEATS, hashWorld, restore, snapshot } from '../src';
 import { angleDiff } from '../src/geom';
 
 const NONE: PlayerInput[] = [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT];
@@ -32,15 +32,15 @@ describe('the young guard', () => {
     expect(Math.abs(leadAlong(w, LEAD_GUARD) - FROM - LEAD.ahead)).toBeLessThan(1.5);
   });
 
-  /** Walks seat 0 down the guard's whole route after him, then stands at the steps: what was said in the yard and on the way, in order. He stands `wait` s on the road first. */
+  /** Walks seat 0 down the guard's whole route after him, then stands at the steps: what was said in the yard and on the way, in order. He gets to FROM when a walk from the court would, and stands `wait` s on the road. */
   function follow(on: (w: World) => void, wait = 0): string[] {
     const w = burst(), r = leadRoutes(w.def)[LEAD_GUARD]!, end = r.s[r.s.length - 1], said: string[] = [];
     put(w, 0, FROM);
-    let hold = T(wait);
+    let hold = T(wait), court = T(FROM / BODY.walkSpeed);
     for (let k = 0; k < T(70); k++) {
       const at = routeAt(r, w.bodies.x[0], w.bodies.y[0]), [x, y] = routePoint(r, Math.min(end - 3, at + 2));
       const dx = x - w.bodies.x[0], dy = y - w.bodies.y[0], d = Math.hypot(dx, dy);
-      step(w, [d > 0.5 && !(at > 167 && hold-- > 0) ? { ...NO_INPUT, moveX: Math.round(dx / d * 127), moveY: Math.round(dy / d * 127) } : NO_INPUT]);
+      step(w, [court-- <= 0 && d > 0.5 && !(at > 167 && hold-- > 0) ? { ...NO_INPUT, moveX: Math.round(dx / d * 127), moveY: Math.round(dy / d * 127) } : NO_INPUT]);
       on(w);
       for (const p of ['road', 'yard'] as const) { const l = spokenIn(w, p); if (l && !said.includes(l.key)) said.push(l.key); }
     }

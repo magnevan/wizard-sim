@@ -8,14 +8,14 @@ export const T = (seconds: number): number => Math.round(seconds * 60);
 
 /**
  * The battery's crystal giving out (sim/src/battery-waves.ts), in s unless said. After the lesson its flow (a defence's
- * share of R) falls by `step` with each group beaten, easing over `ease`. The field is clear for a `breath`, then it
- * bursts, for `burst`; the gate's fire is out after `gutter`. `surge` after the burst its Fire sets out for every wizard,
+ * share of R) falls by `step` with each group beaten, easing over `ease`. The field is clear for a `breath`, `shut` into
+ * which the defences have shut and let go, then it bursts, for `burst`; the gate's fire is out after `gutter`. `surge` after the burst its Fire sets out for every wizard,
  * each `stagger` after the one before, and lands `land` later (the picture's beats: client infusion-beats.ts): a pool of
  * your own, `own` runes deep. `through`: before a fight on foot starts over. The dead crystal takes Fire once the sergeant
  * has begun to ask for it, or after `wait`; within `see` u of it the prompt shows, and an arrow from further. `relit`
  * after the touch its flow is full again and the defences can be possessed.
  */
-export const WELL = { step: 0.25, ease: 1, breath: 1.2, burst: 1.4, gutter: 1.4, surge: 1.4, land: 3.3, stagger: 0.3, own: 1, through: 2, wait: 6, see: 14, relit: 4.6 } as const;
+export const WELL = { step: 0.25, ease: 1, breath: 2.8, shut: 0.6, burst: 1.4, gutter: 1.4, surge: 1.4, land: 3.3, stagger: 0.3, own: 1, through: 2, wait: 6, see: 14, relit: 4.6 } as const;
 
 /**
  * The campaign's early going. `regen`: your own pools' R in a campaign area, far under the arenas' (at their rate a
@@ -183,8 +183,8 @@ export const COMBAT = {
   sprayFalloff: 0.6,
   /** Forms without their own curve (lightning, arcane, shield, sigil): each extra rune adds this share of the first rune's damage. Beams too: a channel's runes are paid for every second (rhythm.upkeep), so they buy power, not time. */
   formScaling: 0.7,
-  /** Sprays grow with n^sprayExp (0.5 = square root, as Magicka's); rocks with n^rockExp (above 1: going all-in pays). */
-  sprayExp: 0.5,
+  /** Sprays grow with n^sprayExp (0.5 = square root, as Magicka's; 0.8 makes five runes hit about as hard as five of a beam's); rocks with n^rockExp (above 1: going all-in pays). */
+  sprayExp: 0.8,
   rockExp: 1.3, // with DAMAGE.earth: a 1-rune rock is worth casting
 };
 
@@ -270,7 +270,7 @@ export const SHAPES = {
    * past the first, ending in a round bulb of sprayBulb (+ sprayBulbPerRune a rune) of that reach; its straight edges
    * run from the hands tangent to the bulb.
    */
-  sprayRange: 6, sprayPerRune: 0.75, sprayBulb: 0.2, sprayBulbPerRune: 0.02,
+  sprayRange: 6, sprayPerRune: 1, sprayBulb: 0.2, sprayBulbPerRune: 0.02,
   /**
    * Each zap of a held arc (it aims itself and chains, so it gives up damage to the aimed beam),
    * a Discharge's zap and a Strike's hit, as shares of the payload; and the close casts' edge over the placed ones
@@ -280,7 +280,7 @@ export const SHAPES = {
   /** The Geyser's eruption: below the Earthquake's closePower, as it's at range, but its delay and small aimed circle earn some back. */
   geyserPower: 1.15,
   /** Heals, judged by effective healing: the Life beam (hard to aim at allies, blockable); the Healing ring; the Healing palm (strictly close, so above the self-heal); each Chain heal zap (the easy, auto-aimed version, kept low). */
-  lifeBeamPower: 1.5, healRingPower: 1.8, palmPower: 2.1, chainHealPower: 0.25,
+  lifeBeamPower: 1.5, healRingPower: 1.8, palmPower: 2.1, palmRange: 3, palmHalf: 0.08, chainHealPower: 0.25, healStrikePower: 2,
   arcRange: 6, arcJump: 3.5, arcInterval: 0.2, arcJumps: 2, // jumps, plus one per extra lightning rune (Chain)
   /** A Lightning jump counts a body as wet (and so preferred) from this much soak: a barely damp body at the edge of reach shouldn't beat a dry one beside you. why: code/2026-12-21-lightning-d */
   arcWetPick: 0.25,
@@ -309,13 +309,6 @@ export const SHAPES = {
    */
   splashCore: 0.5, splashCoreEarth: 0.25, splashMid: 0.6, splashMidRune: 0.35, splashOuterRune: 0.6, splashPower: 0.4,
   splashAhead: 0.3, splashCharge0: 0.2, splashChargeK: 0.8,
-  shardCount: 5, shardSpread: 0.035, // turns between shards
-  /**
-   * Healing shards (Life + Ice) seek hurt allies. Each
-   * shard turns toward the hurt ally nearest its heading, within healSeekCone turns of it and healSeekRange u, at up to
-   * healTurn turns a second. They reach farther than Ice's shards (healShardRange u), and heal at healShardPower each.
-   */
-  healShardRange: 10, healSeekCone: 0.16, healSeekRange: 10, healTurn: 1.2, healShardPower: 0.75,
   /**
    * Caltrops (Ice Place): ice spikes on the ground for caltropLife s (+ lingerPerRune a rune), no hit
    * when they land. Whoever walks through is stabbed by the distance walked: caltropPerU of the payload a unit, so crossing
@@ -324,18 +317,18 @@ export const SHAPES = {
   caltropLife: 10, caltropPerU: 0.25,
   /** Ice shards fly this much faster than other missiles (Ice: damage and quick flight). */
   iceFlight: 1.5,
-  /** Each ice shard's share of the payload. */
-  shardPower: 0.75,
   /**
    * The Shard stream (Ice Force, Ice's other beam; docs/explorations/2026-11-22-ice-rework.md): a channel that looses
    * streamRate shards a second along your aim at one Ice; every extra Ice fires faster instead of harder (the rate grows
    * on Ice's form curve, and each shard's share shrinks to match). Its damage a second is streamPower x a beam's for the
    * same payload (an Ice is two runes of regen, so it deals what a two-rune beam does).
+   * Life + Ice is the same stream of healing shards: each heals healStreamPower / streamRate of a second of the payload,
+   * whatever the Ice, so every extra Ice is more shards and more healing.
    * The aim starts loose (streamSpread turns either side) and settles to streamSettled over streamSettle s of holding.
    * streamRange u, a beam's reach, is the farthest you can aim. A shard stops at the first body: you sweep a crowd, you
    * don't pierce it.
    */
-  streamRate: 7, streamPower: 1.7, streamSpread: 0.03, streamSettled: 0.006, streamSettle: 0.6, streamRange: 30,
+  streamRate: 7, streamPower: 1.7, healStreamPower: 1.5, streamSpread: 0.03, streamSettled: 0.006, streamSettle: 0.6, streamRange: 30,
   /**
    * Where stream shards come down: each lands just past the aim point, scattered up to streamLandAlong u further along
    * the aim (never short, so what you aim at is hit) and streamLandAcross u across it, and ends there; a body in the way
@@ -364,7 +357,6 @@ export const SHAPES = {
   /** 1: each round of the lanes fires in its own shuffled order (effects.ts streamLaneOf), so the shards don't arrive in the same waves every round; 0: in order. */
   streamShuffle: 1,
   novaRadius: 4.2, novaPerRune: 0.6,
-  placeRange: 9,
   patchRadius: 2, patchLife: 8,
   /** Each extra rune of a Place patch's lead: steam and the floors it leaves last this share of their life longer. */
   lingerPerRune: 0.2,
@@ -410,7 +402,7 @@ export const SHAPES = {
 };
 
 export const BODY = {
-  wizardHp: 100, wizardRadius: 0.45, walkSpeed: 4.2,
+  wizardHp: 100, wizardRadius: 0.45, walkSpeed: 5.5,
   /** Walking speed while you hold a channel or a charge, as a fraction of walkSpeed. */
   castWalk: 0.5,
   dummyHp: 400, dummyRadius: 0.5, dummyResetAfter: 3,
@@ -508,14 +500,14 @@ export const STRUCT = {
   idleDrain: 0.75, wardDrainMult: 2, reserve: 12.5,
   /**
    * Wards (a ward is a battery that can wear out if overloaded). An
-   * elemental ward gives wardPerRune resistance points a rune of each element, on the guards' and the imbue's hyperbolic
-   * scale and added to them (1 / 2 / 3 runes: 40 / 57 / 67 % less), and never decays. It has no HP of its own: what it
+   * elemental ward stops wardSoftens of an element with its first rune of it and gives wardPerRune resistance points for each one after, on the guards' and the imbue's hyperbolic
+   * scale and added to them (1 / 2 / 3 runes: 75 / 79 / 81 % less), and never decays. It has no HP of its own: what it
    * absorbs drains its caster's Concentration, CASTING.wardSpecific a point, on top of the idle drain, and at the reserve floor it
    * breaks. Stone armour (with Earth) is stuff, paid once: what it absorbs comes off its own wardHp.
    */
   wardHp: 60, wardHpPerRune: 20, wardPerRune: 0.67, mendPerSec: 2,
-  /** A general ward (Shield alone) takes this share off every element's damage: a quarter, so it is a cushion, not cover; a specific ward resists its own elements (wardPerRune) far harder. why: code/2026-12-21-shield-rework */
-  wardSoftens: 0.25,
+  /** A general ward (Shield alone) takes this share off every element's damage and every blow; a specific ward stops as much of its own elements with its first rune, for a third of the Concentration (CASTING.wardSpecific). why: design/2026-12-23-playtest-numbers */
+  wardSoftens: 0.75,
   /** Coat budget a coated force field starts each segment with, a rune of coat; each bite on an enemy spends coatBite of it: ten bites (five seconds of one enemy pressing on it) a rune, then it is a plain barrier. why: code/2026-12-21-shield-rework */
   coatPerRune: 30, coatBite: 3,
   /** A charged rock wall segment stores magic that hits it, chargePerArcane a rune of Arcane in it (about two bolts a rune), and bursts it chargeRadius u around when it breaks or is dismissed. why: code/2026-12-21-shield-rework */
@@ -541,8 +533,8 @@ export const STRUCT = {
   glyphRearm: 1.5, snareTime: 1.5,
   /** A glyph goes off as its Place spell at this power: the trap earns a little for its delay and the Binding it holds until then. */
   glyphPower: 1.25,
-  /** Orbitals: ring radius, turns a second, and how far from an orb (to the enemy's edge) it strikes: 1.6 u, so a foe is struck as it closes to about 3 u of you, not when it walks into the orb. */
-  orbitRadius: 1.3, orbitSpeed: 0.38, orbitStrike: 1.6,
+  /** Orbitals: ring radius, turns a second, and how far from an orb (to the enemy's edge) it strikes: 3 u, so a foe is struck about 4 u from you, not when it walks into the orb. why: design/2026-12-23-playtest-numbers */
+  orbitRadius: 1.3, orbitSpeed: 0.38, orbitStrike: 3,
   /** All the orbs one orbital cast makes strike this many times its spell between them (Discharge's 1.6); your ring holds at most orbitMax orbs, and holds one Binding. */
   orbitPower: 1.6, orbitMax: 4, // what one full cast (Sigil + 4) makes: feeding the ring refills it, it never banks more than a cast could
   auraTime: 12, auraRadius: 2.5,
@@ -557,12 +549,10 @@ export const STRUCT = {
   /** Regeneration (Sigil + Life on yourself): health each half second a Life rune. */
   regenAura: 2,
   /** Haste (Sigil alone on yourself or an ally): how many times as fast they walk, wind up and recover while it lasts (auraTime). */
-  hasteMult: 1.4,
+  hasteMult: 2,
   /** The Lightning aura: each half second an arc to the enemy in auraRadius (the wettest, then the nearest), at this scale per Lightning rune. */
   shockAura: 0.35,
   weaponUses: 30, motes: 3, moteRefund: 0.5,
-  /** Blink goes to the cursor, up to this far. */
-  blinkRange: 30,
   /** A Shield + elements Blink leaves the elements' Area spell where you stood, at this share of its power (the blink is the rest of its worth). */
   partingPower: 0.8,
   /** Reach of each conjured weapon, by its leading element. */
@@ -675,11 +665,11 @@ export const ARMS = {
    * lanceScale at a full draw (0.6 of it untouched), lanceRadius u wide at a full draw, flying lanceLife s. */
   arrowScale: 0.45, arrowSpeed: 22, arrowLife: 0.8, lanceScale: 1.5, lanceRadius: 0.35, lanceLife: 1.1,
   /**
-   * Ice bow's Special, Hail: an arrow lobbed at the cursor (up to hailRange u away) marks a hailRadius u circle there
+   * Ice bow's Special, Hail: an arrow lobbed at the cursor (at any distance) marks a hailRadius u circle there
    * for hailFuse s (the telegraph), then icicles rain on it for hailFall s in hailPulses pulses, hitting everyone
    * inside (friends too), hailScale of a spell's payload in all. why: design/2026-12-15-ice-bow-hail
    */
-  hailScale: 0.45, hailRange: 9, hailRadius: 1.6, hailFuse: 0.5, hailFall: 0.4, hailPulses: 4,
+  hailScale: 0.45, hailRadius: 1.6, hailFuse: 0.5, hailFall: 0.4, hailPulses: 4,
   /** Mend (Healing hands' held Special): heals allies within auraRange (not you) auraHeal hp/s, auraUses a second; you walk at auraWalk. */
   auraRange: 3.5, auraHeal: 7, auraUses: 1, auraWalk: 0.5,
   /** Carrying a guard, or a weapon, costs this much walking speed each. */

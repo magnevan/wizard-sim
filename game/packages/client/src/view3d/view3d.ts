@@ -221,6 +221,7 @@ export class View3D implements GameView {
     this.spells = new Spells3D(this.scene, (x, z) => this.kit.heightAt(x, z));
     this.spells.nudge = this.smooth;
     this.batteryView = new BatteryView(this.scene, this.spells.stage.scene);
+    this.spells.fedAt = (w, s) => this.batteryView.fed01(w, s);
     this.spells.infusion.demo = optNum('infusion');
     this.spells.infusion.onDemo = () => this.sound?.infuse(0);
     this.spells.stage.hold = !!opts.hold;
@@ -595,10 +596,10 @@ export class View3D implements GameView {
       const look = this.lookout.frame(w.def, (x0 + x1) / 2, (y0 + y1) / 2, dt, this.camera.viewH);
       this.camera.pull = look.pull;
       // and led north at the battery's turrets (battery-lead.ts), and toward graduation's lanterns (teaching.ts)
-      const north = this.batteryLead.frame(w.def, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH, leadTo(w));
+      const north = this.batteryLead.frame(w.def, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH, leadTo(w, !!w.battery?.drive.some((k, s) => k >= 0 && this.isLocal(s))), (x1 - x0) / 2), east = this.batteryLead.east;
       // and leant towards someone waiting for you to follow (guide.ts)
       const lean = w.guide ? (this.guide ??= new GuideView(this.scene)).towards(w, (x0 + x1) / 2, (y0 + y1) / 2, dt) : { x: 0, y: 0 };
-      this.camera.follow([{ x: look.x + lean.x, y: look.y - north + lean.y - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt) }], dt);
+      this.camera.follow([{ x: look.x + lean.x + east, y: look.y - north + lean.y - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt) }], dt);
     }
     prof.end();
     const ground = (x: number, y: number, out = new THREE.Vector3()) => {
@@ -695,6 +696,7 @@ export class View3D implements GameView {
       this.cuttings?.sync(now);
       if (w.teach) (this.teaching ??= new TeachView(this.scene)).sync(w, now, ground);
       else this.teaching?.hide();
+      this.batteryView.way(w, now, (s) => this.isLocal(s), (s) => this.drawnAt(w, s, alpha), ground);
       syncRoadOut(w);
       if (w.guide) (this.guide ??= new GuideView(this.scene)).sync(w, now, (s) => this.isLocal(s), (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y));
       else this.guide?.hide();

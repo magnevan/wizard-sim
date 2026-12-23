@@ -771,6 +771,9 @@ export class FireSpray {
     this.group.add(this.fan.mesh);
   }
 
+  /** SprayIn.fed, as last seen. */
+  private fed = 1;
+
   /** Forget the channel being drawn (a lab running its cast again from the start: the next one starts on the same tick). */
   reset(): void { this.rec = null; this.trail.clear(); this.clearHits(); }
 
@@ -791,9 +794,10 @@ export class FireSpray {
       if (!r || r.end < t || Math.abs(r.t0 - t0) > 0.05) { r = this.rec = { t0, end: Infinity, last: t, n: spray.n }; this.clearHits(); }
       r.last = t; r.n = spray.n;
       this.U.uHeat.value = spray.heat;
-      this.U.uHalf.value = spray.half; this.U.uRange.value = spray.range; this.U.uRb.value = spray.rb;
+      const fed = this.fed = spray.fed ?? 1, thin = 0.15 + 0.85 * fed;
+      this.U.uHalf.value = spray.half * thin; this.U.uRange.value = spray.range * (0.35 + 0.65 * fed); this.U.uRb.value = spray.rb * thin;
       // the channel's end isn't set on its first tick (it reads as the room's origin): never past the sim's range
-      this.trail.record(t, { x: spray.x, z: spray.z, ang: spray.ang, reach: Math.min(spray.reach, spray.range) });
+      this.trail.record(t, { x: spray.x, z: spray.z, ang: spray.ang, reach: Math.min(spray.reach, spray.range) * (0.35 + 0.65 * fed) });
       // each slot keeps the last place it was hit and when its body left the stream, so the water already thrown off
       // it flies out its life
       if (this.hits && this.hitEnd) {
@@ -835,7 +839,7 @@ export class FireSpray {
       noz.y = fixture ? hand[1] - groundY : Math.min(1.9, Math.max(0.5, hand[1] - groundY));
     } else { noz.x = NOZZLE.forward; noz.y = NOZZLE.height; }
     this.F.uNozF.value = noz.x + 0.6;
-    for (const l of this.layers) { l.b.u.uRate.value = l.rate(n) * (l.dens ? l.dens.v : 1); l.b.u.uLife.value = l.life(n); }
+    for (const l of this.layers) { l.b.u.uRate.value = l.rate(n) * (l.dens ? l.dens.v : 1) * (0.06 + 0.94 * this.fed ** 1.5); l.b.u.uLife.value = l.life(n); }
     for (const h of this.byHeat) h.b.u.uRate.value *= h.k(this.U.uHeat.value as number);
     // phases (phase.ts): the stream's light grows in 0.15 s and goes out in 0.3 s; the smoke and ash linger after (6 s)
     const ph = phaseOf(t, r.t0, r.end, PHASE), now = this.trail.at(t), on = Math.min(ph.on, Math.min(1, (t - r.t0) / 0.15));
@@ -848,7 +852,7 @@ export class FireSpray {
     if (lights && t <= r.end && this.element !== 'water') {
       const A = now, cs = Math.cos(A.ang), sn = Math.sin(A.ang), on2 = Math.min(1, (t - r.t0) / 0.12);
       const nf = this.U.uNoz.value.x, at = (f: number) => nf + f * Math.max(0, A.reach - nf);
-      const flick = 0.85 + 0.15 * Math.sin(t * 23) * Math.sin(t * 7.3);
+      const flick = (0.85 + 0.15 * Math.sin(t * 23) * Math.sin(t * 7.3)) * (0.3 + 0.7 * this.fed);
       const cold = this.element === 'cold', steam = this.element === 'steam', k = cold ? 0.45 : steam ? 0.1 + 0.3 * (this.U.uHeat.value as number) : 1;
       lights.add(A.x + cs * at(0.1), groundY + NOZZLE.height, A.z + sn * at(0.1), cold ? 0xd8f4ff : steam ? 0xffc8a0 : 0xffc070, (2.2 + 0.5 * n) * on2 * flick * k, 5 + n);
       // steam carries heat, not flame: only the warmth at the hands

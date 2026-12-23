@@ -98,7 +98,7 @@ describe('the Terraces: walking its stairs and cliffs', () => {
 
   it('pressed on the cliff face and sliding toward the stair, the wizard rounds the cliff\'s end and goes up', () => {
     for (const side of [-1, 1]) {
-      const a = new Walker().to(side * 8, 5).hold(0, -1, 2).hold(-side, -1, 4);
+      const a = new Walker().to(side * 8, 5).hold(0, -1, 1.5).hold(-side, -1, 3);
       expect(a.trail).toEqual(['0', '/', '1']);
       expect(a.y).toBeLessThan(EDGE_Y - 2);
       expect(a.bad).toEqual([]);

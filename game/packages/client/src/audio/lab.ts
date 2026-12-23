@@ -116,7 +116,7 @@ const LABS: Readonly<Record<string, { el: ElementName; moments: Moment[] }>> = {
       // other elements' glyphs arming, made from the elements' round 1 clips; one Sigil rune each, as two cancel
       { id: 'glyph-arm-r2', name: 'Glyphs arming', spell: 'sigil,life/place;sigil,lightning/place;sigil,arcane/place;sigil,fire/place', listen: 'A Life, Lightning, Arcane and Fire glyph, in turn: each etches, then arms 0.8 s later. Arming played the same click for all but Cold. Each now has a small sound of its element (one take), with the click to compare: Life a soft breath of light, Lightning a zap, Arcane the thump of its beam, Fire its soft hit.',
         sections: [{ name: 'Life', key: 'glyph+life', takes: 1, other: 'Click' }, { name: 'Lightning', key: 'glyph+lightning', takes: 1, other: 'Click' }, { name: 'Arcane', key: 'glyph+arcane', takes: 1, other: 'Click' }, { name: 'Fire', key: 'glyph+fire', takes: 1, other: 'Click' }] },
-      // orbitals have no row (circling is silent); one would need `near: 3.2` (an orb strikes within 1.6 u of a dummy's
+      // orbitals have no row (circling is silent); one would need `near: 4.6` (an orb strikes within 3 u of a dummy's
       // edge, and its ring starts due east)
     ],
   },

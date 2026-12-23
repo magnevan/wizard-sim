@@ -81,7 +81,7 @@ export function queueFromCounts(flat: Uint8Array, at = 0): Element[] {
 
 /**
  * How much the form element's damage grows with its rune count n (1 = one rune's worth). Each form
- * has its own curve, as in Magicka: sprays flatten (stacking a spray barely pays), rocks steepen
+ * has its own curve, as in Magicka: sprays flatten a little, rocks steepen
  * (going all-in does), the rest grow linearly, beams included.
  * Exponents use exp/log-free maths: n is a small integer, so the curves are tabled by n.
  */

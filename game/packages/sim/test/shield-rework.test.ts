@@ -30,14 +30,14 @@ describe('wards: general and specific', () => {
     expect(c - s.conc[0]).toBeCloseTo(CASTING.wardGeneral * plain * STRUCT.wardSoftens, 4);
   });
 
-  it('a specific ward resists its element far harder and cheaper, and leaves the others alone', () => {
+  it('an elemental ward stops its element as well as a plain one with one rune, and far cheaper, and leaves the others alone', () => {
     const w = world(), s = w.seats;
     s.ward[1] = WARD.ward; s.wardBy[1] = 0; s.wardHp[1] = 60; s.wardEls[1 * N_EL + EL.fire - 1] = 1;
     const c = s.conc[0], hp = w.bodies.hp[1];
     applyHit(w, 1, els({ fire: 1 }), 0, opts(0));
     const took = hp - w.bodies.hp[1];
-    expect(took).toBeCloseTo(DAMAGE.fire / (1 + STRUCT.wardPerRune), 4);
-    expect(took).toBeLessThan(DAMAGE.fire * (1 - STRUCT.wardSoftens));
+    expect(took).toBeCloseTo(DAMAGE.fire * (1 - STRUCT.wardSoftens), 4);
+    expect(CASTING.wardSpecific).toBeLessThan(0.5);
     expect(c - s.conc[0]).toBeCloseTo(CASTING.wardSpecific * (DAMAGE.fire - took), 4);
     const hp2 = w.bodies.hp[1];
     applyHit(w, 1, els({ cold: 1 }), 0, opts(0));

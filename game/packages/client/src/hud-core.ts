@@ -7,7 +7,7 @@
  * renderer. The 3D view's HUD (view3d/hud3d.ts) blits them onto its 2D overlay.
  */
 import type { Element } from '@wizard-sim/rules';
-import { BSTEP, bindMax, concMax, siteOf, RUNES, infused, ARMS, GUARD_NAME, guardSize, N_EL, PHASE, QUEUE_MAX, RHYTHM, T, elementId, fullMask, possessed, USED, runeRate, runeMax, specOf, type World, unasked } from '@wizard-sim/sim';
+import { BSTEP, bindMax, concMax, siteOf, RUNES, infused, crystalGivesOut, shutDown, ARMS, GUARD_NAME, guardSize, N_EL, PHASE, QUEUE_MAX, RHYTHM, T, elementId, fullMask, possessed, USED, runeRate, runeMax, specOf, type World, unasked } from '@wizard-sim/sim';
 import { HEAL, downPrompt, HURT, lessonPrompt } from './battery-text';
 import { drawKeys, rowWidth } from './key-caps';
 import type { YardPrompt } from './yard-text';
@@ -106,7 +106,8 @@ export class HudCore {
     const lotus = siteOf(w.def).lotus;
     const down = driving ? undefined : downPrompt(w, this.seat, step >= BSTEP.after);
     const p = down ?? healing ?? lessonPrompt(w, this.seat, driving, lotus);
-    this.drawPrompt(w.enc.state[0] !== 0 ? p : undefined, t);
+    // (nothing is asked of anybody while the crystal gives out: they should see it)
+    this.drawPrompt(w.enc.state[0] !== 0 && !crystalGivesOut(w) ? p : undefined, t);
   }
 
   /**
@@ -190,7 +191,7 @@ export class HudCore {
     }
     const driven = possessed(w, i);
     const L = this.layers.bar;
-    L.visible = driven; // a defence has its own bar, in pixels; otherwise the painted HUD shows
+    L.visible = driven && !shutDown(w); // a defence has its own bar, in pixels, till it shuts; otherwise the painted HUD shows
     const channel = s.phase[i] === PHASE.channel, spec = s.phase[i] !== PHASE.idle && (s.phase[i] !== PHASE.recover || this.spellRecovery) ? specOf(w, i) : null;
     const upkeep = channel && spec && s.chanTicks[i] >= T(RHYTHM.naturalChannel) ? spec.form : 0;
     if (driven) {

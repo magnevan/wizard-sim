@@ -33,14 +33,14 @@ export class GroundArrow {
       m.renderOrder = 5;
       return m;
     };
-    // the hanging one is seen against flowers as pale as it is, so a larger dark one lies behind it
+    // seen against flowers or steps as pale as they are, so a larger dark one lies behind each
     const backed = (m: ReturnType<typeof mesh>) => {
-      const dark = mesh(hanging);
+      const dark = mesh(m.geometry);
       dark.material.color.set(0x2a1840); dark.renderOrder = 4; dark.scale.setScalar(1.35);
-      m.scale.setScalar(1.25);
-      return m.add(dark);
+      m.add(dark);
+      return m;
     };
-    for (let s = 0; s < MAX_SEATS; s++) { this.arrows.push([0, 1, 2].map(() => mesh(flat))); this.hung.push(backed(mesh(hanging))); }
+    for (let s = 0; s < MAX_SEATS; s++) { this.arrows.push([0, 1, 2].map(() => backed(mesh(flat)))); this.hung.push(backed(mesh(hanging))); this.hung[s].scale.setScalar(1.25); }
   }
 
   hide(): void { this.group.removeFromParent(); }
@@ -66,6 +66,7 @@ export class GroundArrow {
         m.position.y += 0.12;
         m.rotation.y = -Math.atan2(dy, dx);
         m.material.opacity = 0.45 + 0.45 * Math.max(0, Math.sin(now / 160 - k * 1.1));
+        (m.children[0] as typeof m).material.opacity = 0.6 * m.material.opacity;
       });
     }
   }

@@ -57,7 +57,7 @@ function add(id: string, group: string, obj: Record<string, unknown>, key: strin
  * long as its caster's Concentration, not by its health; the Mirror buckler never wears; the Healing hands' Strike heals;
  * the archer's arrow doesn't throw; and the two Refs only repeat their Rates.
  */
-const UNUSED: readonly string[] = ['shapes.shardPower', 'shapes.shardRange', 'shapes.swingHalfAngle', 'structures.reach.arcane', 'structures.waveRange', 'structures.waveHalf', 'structures.waveHalfPerRune', 'structures.shove', 'structures.energyHp', 'structures.energyHpPerRune', 'shapes.missileRadius',
+const UNUSED: readonly string[] = ['shapes.shardRange', 'shapes.swingHalfAngle', 'structures.reach.arcane', 'structures.waveRange', 'structures.waveHalf', 'structures.waveHalfPerRune', 'structures.shove', 'structures.energyHp', 'structures.energyHpPerRune', 'shapes.missileRadius',
   'arms.hp.mirror', 'arms.blowDmg.life', 'arms.blowKnock.life', 'status.shockRef', 'status.knockRef', 'enemy.caster.knockback', ...['shield', 'sigil', 'ice', 'steam'].map((e) => `runes.max.${e}`), ...['life', 'shield', 'sigil', 'steam'].map((e) => `damage.${e}`)];
 
 /** Adds every numeric leaf of `obj` (one level of nesting) under `prefix`, or only its `keys`. */

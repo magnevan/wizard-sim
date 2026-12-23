@@ -60,12 +60,15 @@ export function drawKeys(c: Ctx, row: readonly Token[], x: number, y: number, t:
   return px - x - GAP;
 }
 
+/** How brightly a possession circle beats at t (s), 0..1: a quick swell and a slow fall. The prompt's and the ground's are the same. */
+export const circleBeat = (t: number): number => { const u = (((t / 1.3) % 1) + 1) % 1; return u < 0.25 ? Math.sin((u / 0.25) * Math.PI / 2) : (1 - (u - 0.25) / 0.75) ** 1.6; };
+
 const OUT = '#0a0810', FACE = '#2a2638', FACE_DOWN = '#4a3020', TOP = '#4a4460', SIDE = '#16131f', LIT = '#ffb040', INK = '#e8e4f0';
 
 function cap(c: Ctx, tok: { key: Key; hold?: boolean }, x: number, y: number, down: boolean, fill: number, t: number): void {
   const w = CAP_W[tok.key], dy = down ? 1 : 0;
   if (tok.key === 'rmb' || tok.key === 'lmb') { mouse(c, x, y, down, fill, !!tok.hold, tok.key === 'lmb'); return; }
-  if (tok.key === 'circle') { circle(c, x, y, t, false); return; }
+  if (tok.key === 'circle') { circle(c, x, y, t); return; }
   if (tok.key === 'you') { onYou(c, x, y, down); return; }
   // the cap: an outline, its side showing under it (less when pressed), a bevelled face
   X.rect(c, x, y + dy, w, CAP_H - dy, OUT);
@@ -108,12 +111,11 @@ function mouse(c: Ctx, x: number, y: number, down: boolean, fill: number, hold: 
   if (hold) holdBar(c, x, y + CAP_H + 1, w, fill);
 }
 
-/** A glyph circle on the ground, softly pulsing: where you stand to possess a defence, or (green) to channel Life. */
-function circle(c: Ctx, x: number, y: number, t: number, life = false): void {
-  const cx = x + 11, cy = y + 9, k = 0.6 + 0.4 * Math.sin(t * 4);
-  const [hot, mid, dark, rune] = life ? ['#8af08e', '#3fae5a', '#1e5a30', '#eaffd8'] : [LIT, '#e0701c', '#8a3c14', '#ffd860'];
-  X.ring(c, cx, cy, 10, 5, OUT); X.ring(c, cx, cy, 9, 4.5, k > 0.8 ? hot : mid); X.ring(c, cx, cy, 6, 3, dark);
-  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + t * 0.8; X.px(c, cx + Math.cos(a) * 7.5, cy + Math.sin(a) * 3.8, rune); }
+/** The circle you stand in to possess a defence, as it lies on the ground (view3d/battery.ts): a broad ring of fire, beating, round a sprout. */
+function circle(c: Ctx, x: number, y: number, t: number): void {
+  const cx = x + 11, cy = y + 9, k = circleBeat(t), hot = k > 0.6 ? '#ffb060' : k > 0.25 ? '#ff7a2a' : '#e8481a', seed = '#ffe6b0';
+  X.ring(c, cx, cy, 10, 5.5, hot); X.ring(c, cx, cy, 9, 4.8, '#ff5a1e'); X.ring(c, cx, cy, 8, 4.1, '#7a2410');
+  X.rect(c, cx, cy - 1, 1, 4, seed); X.rect(c, cx - 4, cy - 2, 3, 1, seed); X.rect(c, cx - 3, cy - 1, 3, 1, seed); X.rect(c, cx + 2, cy - 2, 3, 1, seed); X.rect(c, cx + 1, cy - 1, 3, 1, seed);
 }
 
 /** Your own wizard, seen small, with the mouse's cursor on them: where to point. */

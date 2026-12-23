@@ -31,6 +31,7 @@ node scripts/lobby-shot.mjs shots/lobby --players 4   # stills of the lobby with
 node scripts/lobby-art.mjs   # retake the lobby's court and card pictures, after the start court or its light changes
 npm run check:webrtc   # the same as check:lobby over real WebRTC (needs internet: PeerJS's public signalling server; --signal <host:port> for your own)
 npm run check:net3d    # the same as check:net (kept as a name)
+node scripts/download-size.mjs   # after a build: what a first visit downloads (--room opening, or --query join=new for the lobby)
 npm run shot:3d        # headless shots of the 3D game (scripts/play3d-shot.mjs: ?shot= scenes)
 npm run film:walks -- --gpu   # the opening's grey walk as walked: a frame every ~22 u along each of the seven walks (scripts/walk-film.mjs; --only S,A; shots/walk-film)
 npm run film:walks -- --warm --only S --frames 3-5   # the same through the warm render server: the room stays loaded between runs (Renders, below)

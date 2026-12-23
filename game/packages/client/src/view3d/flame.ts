@@ -7,7 +7,7 @@
  * In the opening (the same fight at its dark pylon) the ditch is the map's gully, and the cart rolls onto the road as the glass comes.
  */
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { modelLoader } from '../world/gltf';
 import { CART, FLAME, FLAME_PHASE, cartComing, flameOn, guardSits, hauling, KIND, type FlameSite, flameSite, FTAG, FS, FW, MAX_WALLS, T, WALL, archerShare, arrowsOf, muzzled, shelter, stamping, warnTicks, type World } from '@wizard-sim/sim';
 import { arrowGeometry } from './fx/arrows';
 import { BodyBurn } from './fx/body-burn';
@@ -62,7 +62,7 @@ const URLS = import.meta.glob<string>('../../../../content/assets/ward/log-cart.
 type CartMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
 let cartModel: Promise<CartMesh> | null = null;
 function loadCart(use: (m: CartMesh) => void): void {
-  const get = (): Promise<CartMesh> => new GLTFLoader().loadAsync(Object.values(URLS)[0]).then((g) => g.scene.getObjectByName('log-cart') as CartMesh)
+  const get = (): Promise<CartMesh> => modelLoader().loadAsync(Object.values(URLS)[0]).then((g) => g.scene.getObjectByName('log-cart') as CartMesh)
     .catch((e) => { console.warn('the log cart has no model yet', e); return new Promise((r) => setTimeout(r, 5000)).then(get); });
   void (cartModel ??= get()).then(use);
 }

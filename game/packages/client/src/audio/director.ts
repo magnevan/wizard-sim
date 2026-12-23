@@ -31,12 +31,12 @@ import { ambienceAt, offKey } from './ambience';
 import { ambienceMood, ambienceSet } from './ambience-trial';
 import { LoopTable, Limiter, crosses, envOfRoom, jitter, placeOf, type EnvName, type GroupRule, type Listener, type Place, type Rand } from './variation';
 
-/** How many of the room's own rock walls lie on the line from the ears to a source. */
+/** How many of the room's own rock walls lie on the line from the ears to a source (a low bank muffles nothing). */
 function terrainBetween(t: Terrain, ax: number, ay: number, bx: number, by: number): number {
   let n = 0;
   for (let q = 0, m = terrainAlong(t, ax, ay, bx, by, 0); q < m; q++) {
     const k = t.out[q];
-    if (crosses(ax, ay, bx, by, t.x1[k], t.y1[k], t.x2[k], t.y2[k])) n++;
+    if (!t.low[k] && crosses(ax, ay, bx, by, t.x1[k], t.y1[k], t.x2[k], t.y2[k])) n++;
   }
   return n;
 }

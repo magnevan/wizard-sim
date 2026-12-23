@@ -11,4 +11,6 @@ topic: Sim and determinism
 
 **Asked for, not automatic.** The same rule applied to every low pool would change the court, the infirmary, the district and the opening, whose fights are tuned with their pools as walls. Those rooms are unchanged to the byte.
 
+**Nobody stands on it.** The banks no longer seal the water, so a blink asks the cell too: without that a wizard could blink onto the river and fight from where nobody reaches.
+
 **Known gap.** Enemies find their way as before and don't pick a spot to shoot over the water on purpose.

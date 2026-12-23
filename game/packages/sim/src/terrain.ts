@@ -23,7 +23,7 @@ export interface Terrain {
   readonly x1: Float64Array; readonly y1: Float64Array; readonly x2: Float64Array; readonly y2: Float64Array;
   /** 1: a low bank (room.ts low), which stops bodies and not shots. */
   readonly low: Uint8Array;
-  /** Per floor cell (world.ts cellAt), 1 where there is low water; empty when the room has none. */
+  /** Per floor cell (world.ts cellAt), 1 where there is low water; empty when the room has none. The sim's own: the 3D view's turned copy (iso-world.ts) doesn't turn the cells. */
   readonly water: Uint8Array;
   /** The grid's corner and size in cells. It covers every segment; queries clamp to it. */
   readonly x0: number; readonly y0: number; readonly gw: number; readonly gh: number;

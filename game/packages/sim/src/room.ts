@@ -26,7 +26,7 @@ export interface RoomDef {
   /** The play area in world units, centred on the origin. */
   readonly w: number;
   readonly h: number;
-  /** The Terrain layer, one row of characters per CELL from the top: '.' floor, '#' rock. */
+  /** The Terrain layer, one row of characters per CELL from the top: '.' floor, '#' rock, '~' low water (nobody stands there; shots fly over). */
   readonly terrain: readonly string[];
   /** Static rock walls (never break): the map's free Rock segments, then the outline of its painted rock. */
   readonly rock: readonly Seg[];
@@ -45,6 +45,8 @@ export interface RoomDef {
   /** Named spots and areas for the encounter script (encounter.ts) and code. Ids are unique across both. */
   readonly markers: readonly MarkerDef[];
   readonly regions: readonly RegionDef[];
+  /** Which of `rock` (indices, ascending) are the banks of low water: they stop bodies, and shots fly over them. */
+  readonly low?: readonly number[];
   /** The room's tiers (LDtk Height layer). A flat room has none, and its hash is what it was before tiers. */
   readonly height?: HeightDef;
 }

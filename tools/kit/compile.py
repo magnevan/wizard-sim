@@ -135,6 +135,8 @@ RAIL_U = 0.6
 BRIDGE_SEAT_U = 2.5
 # street lamps, and how far off paving (u) one may stand: on its verge, not out on the lawn
 LAMPS = ('dress.lamp',)
+IN_WALL = 0.2        # of a piece's width: how much of it may lean over a building's wall (in-building)
+HUNG = ('dress.banner',)   # hung on a wall, not standing at its foot
 LAMP_VERGE = 1.5
 SEATS = ('dress.bench', 'dress.stone-bench', 'vignette.bench-planter')
 
@@ -2457,6 +2459,18 @@ def compile_scene(sc):
         if narrows(foot, i.get('h', 0), walk_fl):
             err('narrows-path', f"{i['p']} at [{i['x'] / G:.1f}, {i['y'] / G:.1f}] ({i.get('src')}): leaves under {PASS} u to pass it",
                 (i['x'] / G, i['y'] / G), [i.get('src')], 'warning')
+    # ---- a piece standing in a building: hidden while the building is solid, it shows on the bare floor when the building
+    # fades to its low walls (view3d/fade-stub.ts). An error: move it out. It may lean over the wall's foot by IN_WALL of
+    # its width (leaves against a wall). (why: code/2026-12-23-nothing-in-a-house)
+    inside = [Polygon(v['poly']).buffer(0) for b in b_geo for v in b['volumes'] if v['role'] == 'block']
+    woods = {o['id'] for o in kind('scatter')}   # a warning for now: #617
+    for i in inst if inside else ():
+        pc = KIT['pieces'].get(i['p'], {})
+        if pc.get('class') not in ('setpiece', 'vignette', 'dress') or 'footprint' not in pc or i.get('up') or i['p'] in HUNG: continue
+        body = Point(i['x'], i['y']).buffer(max(pc['footprint']) * i.get('scale', 1) * (0.5 - IN_WALL))
+        if any(g.intersects(body) for g in inside):
+            err('in-building', f"{i['p']} at [{i['x'] / G:.1f}, {i['y'] / G:.1f}] ({i.get('src')}): stands in a building; it shows when the building fades",
+                (i['x'] / G, i['y'] / G), [i.get('src')], 'warning' if i.get('src') in woods else 'error')
     # ---- a shrub or seat crowding a balustrade (a parapet's rail) on its own level: an error. A shrub there grows
     # through the balusters, a seat set against it leaves no room for legs (A-06, A-10 on the 2026-12-18 walk). Dress
     # keeps its inset by rule (along: view, its benches never on a bridge); this catches what is set by hand or by

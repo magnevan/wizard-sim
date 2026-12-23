@@ -5,7 +5,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadProject } from './ldtk.mjs';
-import { compileProject, TIER_CHARS } from './compile.mjs';
+import { compileProject, TIER_CHARS, isBlocked } from './compile.mjs';
 import { SCENES } from './scene.mjs';
 
 const [id, out] = process.argv.slice(2);
@@ -26,7 +26,7 @@ for (const rg of scene.regions) {
 }
 const px = Buffer.alloc(gw * gh * 3);
 for (let cy = 0; cy < gh; cy++) for (let cx = 0; cx < gw; cx++) {
-  const k = cy * gw + cx, t = room.terrain[cy][cx], sw = t !== '#' && t !== '_', s = walk[k];
+  const k = cy * gw + cx, t = room.terrain[cy][cx], sw = !isBlocked(t), s = walk[k];
   let c = sw ? [150, 150, 150] : [40, 40, 50];
   if (!sw && s === 1) c = [230, 40, 40];
   else if (sw && s !== 1) c = [40, 90, 240];

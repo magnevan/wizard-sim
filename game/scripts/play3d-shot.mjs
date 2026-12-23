@@ -45,7 +45,7 @@ const SHOTS = [
   { name: 'survive-lull', q: 'shot=survive-lull&local=0' },
   { name: 'survive-fight', q: 'shot=survive-fight&local=0' },
   { name: 'survive-altars', q: 'shot=survive-altars&local=0' },
-  ...['apart', 'over', 'bridge', 'ford', 'garden', 'mill'].map((s) => ({ name: `survive-${s}`, q: `shot=survive-${s}&local=0` })),
+  ...['apart', 'over', 'river', 'bridge', 'ford', 'garden', 'mill'].map((s) => ({ name: `survive-${s}`, q: `shot=survive-${s}&local=0` })),
   // the practice ground (out-dir shots/port-3d/practice, --only practice-26,practice-34,practice-fire)
   { name: 'practice-26', q: 'shot=practice&cam=26' },
   { name: 'practice-34', q: 'shot=practice&cam=34' },

@@ -24,7 +24,7 @@ const surfLife = (k: number): number => T(k === SURF.water ? SURFACE.water : k =
  * An element reaching the floor. Water floods, cold freezes water (or frosts the ground), fire burns or melts.
  * `mult` stretches the floor's life (a Place patch with more of its lead element lasts longer). */
 export function touchFloor(w: World, cell: number, el: number, mult = 1, heat = 1): void {
-  if (cell < 0) return;
+  if (cell < 0 || w.terrain.water[cell]) return; // the river takes it
   const s = w.surf, k = s.kind[cell];
   let next: number = k;
   if (el === EL.water) next = k === SURF.fire ? SURF.none : k === SURF.ice ? SURF.ice : SURF.water;

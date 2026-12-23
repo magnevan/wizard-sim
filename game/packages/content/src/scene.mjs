@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CONTENT } from './ldtk.mjs';
-import { TIER_CHARS } from './compile.mjs';
+import { TIER_CHARS, isBlocked } from './compile.mjs';
 
 export const SCENES = join(CONTENT, 'maps/scenes');
 const BASELINE = join(SCENES, 'agreement-baseline.json');
@@ -56,7 +56,7 @@ export function agreement(room, scene) {
   // is a staircase a cell deep, which isn't a disagreement (step 2b removes it, with collision from outlines).
   const near = (cx, cy, ok) => { for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = cx + dx, y = cy + dy; if (x >= 0 && y >= 0 && x < gw && y < gh && ok(y * gw + x)) return true; } return false; };
   for (let cy = 0; cy < gh; cy++) for (let cx = 0; cx < gw; cx++) {
-    const t = room.terrain[cy][cx], simWalk = t !== '#' && t !== '_';
+    const t = room.terrain[cy][cx], simWalk = !isBlocked(t);
     if (!simWalk) { if (!near(cx, cy, (k) => walk[k] !== 1)) note('invisibleWall', cx, cy); continue; }
     if (!near(cx, cy, (k) => walk[k] === 1)) { note('hiddenHole', cx, cy); continue; }
     if (!hd) continue;

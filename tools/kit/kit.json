@@ -63,6 +63,8 @@
     "setpiece.meadow-ruin": {"class": "setpiece", "shape": "box", "footprint": [6.0, 5.0], "height": 5.5, "note": "a broken stone tower with its stair, in the open meadow (2026-12-15 Meshy batch, dressing)"},
     "dress.wayside-shrine": {"class": "dress", "shape": "box", "footprint": [2.4, 1.8], "height": 2.8, "note": "a roofed wayside shrine to the elements (2026-12-15 Meshy batch, dressing)"},
     "dress.standing-stone": {"class": "dress", "shape": "box", "footprint": [2.6, 2.0], "height": 2.6, "scuff": true, "note": "a mossy standing stone with a carved ring (2026-12-15 Meshy batch, dressing)"},
+    "dress.outcrop": {"class": "dress", "shape": "box", "footprint": [4.0, 2.4], "height": 1.0, "scuff": false, "note": "weathered rock standing out of a lawn, a big stone with smaller ones against it; made in code, its own shape in each place (kit-render.ts outcrop)"},
+    "dress.lawn-stone": {"class": "dress", "shape": "box", "footprint": [2.4, 1.6], "height": 0.25, "scuff": false, "note": "low rock just breaking a lawn's turf, walked over; made in code (kit-render.ts outcrop)"},
     "dress.mossy-log": {"class": "dress", "shape": "box", "footprint": [5.0, 1.5], "height": 0.9, "scuff": true, "note": "a fallen mossy log (2026-12-15 Meshy batch, dressing)"},
     "dress.cart": {"class": "dress", "shape": "box", "footprint": [4.5, 2.25], "height": 1.8, "note": "a two-wheeled handcart (2026-12-15 Meshy batch, dressing)"},
     "dress.stone-bench": {"class": "dress", "shape": "box", "scuff": false, "footprint": [3.9, 1.3], "height": 1.2, "note": "a carved stone bench (2026-12-15 Meshy batch, dressing)"},

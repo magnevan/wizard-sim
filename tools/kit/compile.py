@@ -129,12 +129,25 @@ def standing_foot(i):
     return affinity.translate(affinity.rotate(Polygon([(-w, -d), (w, -d), (w, d), (-w, d)]), i.get('rot', 0.0), origin=(0, 0), use_radians=True), i['x'], i['y'])
 
 
+def in_a_building(i, inside):
+    """Whether a piece's instance stands inside one of the `inside` polygons (u): its standing foot, or for a plant and
+    what a wizard steps over a round of its width, less IN_WALL of it. why: code/2026-12-23-nothing-in-a-house"""
+    pc = KIT['pieces'].get(i['p'], {})
+    if not inside or 'footprint' not in pc: return False
+    from shapely import affinity
+    foot = standing_foot(dict(i, rot=i.get('rot', 0.0) - math.pi / 2))   # (turned back a quarter: #622)
+    body = Point(i['x'], i['y']).buffer(max(pc['footprint']) * i.get('scale', 1) * (0.5 - IN_WALL)) if foot is None else affinity.scale(foot, 1 - 2 * IN_WALL, 1 - 2 * IN_WALL)
+    return any(g.intersects(body) for g in inside)
+
+
 # u: how far a balustrade's own stone reaches back from its edge's line (why: code/2026-12-18-clear-of-the-rail)
 RAIL_U = 0.6
 # seats: never along a bridge's rail, where the deck is the way across (BRIDGE_SEAT_U: how near counts as along it)
 BRIDGE_SEAT_U = 2.5
 # street lamps, and how far off paving (u) one may stand: on its verge, not out on the lawn
 LAMPS = ('dress.lamp',)
+IN_WALL = 0.1        # of a piece's width: how much of it may lean over a building's wall (in-building)
+HUNG = ('dress.banner',)   # hung on a wall, not standing at its foot
 LAMP_VERGE = 1.5
 SEATS = ('dress.bench', 'dress.stone-bench', 'vignette.bench-planter')
 
@@ -1589,7 +1602,8 @@ def compile_scene(sc):
                 # under the upper floor, overlapping the walkable foot by about a u (CLIFF.inset); over the sea and its rocks it stands out in front
                 inset = T[lg].get('mat') not in CLIFF_FOOT
                 out.append(dict(p='cliff.face', x=pts[0][0] * G, y=pts[0][1] * G, pts=[[round(x * G, 4), round(y * G, 4)] for x, y in pts],
-                                closed=closed, h=T[ter]['h'], low=T[lg]['h'], rot=0, src=gid[ter], **({'inset': 1} if inset else {})))
+                                closed=closed, h=T[ter]['h'], low=T[lg]['h'], rot=0, src=gid[ter], **({'inset': 1} if inset else {}),
+                                **({'ravine': 1} if T[lg].get('banks') == 'ravine' else {})))   # rock leaning out over the water (kit-ravine.ts)
         return out
     inst += cliffs(allsegs)
     inst += list(joints.values())
@@ -1720,6 +1734,9 @@ def compile_scene(sc):
     # (a scattered shrub keeps out of a balustrade: rail-crowded below; why: code/2026-12-18-clear-of-the-rail)
     rails_s = [(LineString([(i['x'], i['y']), (i['x2'], i['y2'])]), i['h']) for i in inst if str(i['p']).startswith(PARAPETS) and 'x2' in i] if kind('scatter') else []
     roads = [(T[c_]['h'], u_) for c_, u_ in floor_u.items() if T[c_]['mat'] in RAMP_PAVED] if kind('scatter') else []
+    # buildings first: scattered woods and dressing keep out of them, and dress dresses their arcades' fronts (along: arcade)
+    b_inst, b_geo = buildings(kind('building'), floor_u, T, G, err, label)
+    inside = [Polygon(v['poly']).buffer(0) for b in b_geo for v in b['volumes'] if v['role'] == 'block']
     for s_ in kind('scatter'):
         tg = glyph_of.get(s_.get('terrace'), s_.get('terrace'))
         ground = floor_u.get(tg)
@@ -1749,6 +1766,7 @@ def compile_scene(sc):
                     it_ = dict(p=pc_, x=px * G, y=py * G, h=T[tg]['h'], rot=rng.uniform(-math.pi, math.pi), src=s_['id'], **vary(pc_, rng))
                     clear_, _ = rail_foot(it_)
                     if clear_ is not None and any(abs(rh - it_['h']) <= 0.35 and clear_.intersects(rl) for rl, rh in rails_s): xx += step; continue
+                    if in_a_building(it_, inside): xx += step; continue   # (its draws are spent too)
                     # a tree never stands where it hides a road from the camera: a shrub of the scatter instead, or nothing.
                     # (the tree's draws are spent all the same, so the rest of the scatter stands as it did)
                     hid = hidden_band(it_, G)
@@ -1758,6 +1776,7 @@ def compile_scene(sc):
                         own = random.Random(f"{s_['id']}:{px:.3f}:{py:.3f}")
                         pc_ = own.choice(low)
                         it_ = dict(p=pc_, x=it_['x'], y=it_['y'], h=it_['h'], rot=it_['rot'], src=s_['id'], **vary(pc_, own))
+                        if in_a_building(it_, inside): xx += step; continue   # (a shrub can be wider than the tree it replaces)
                     inst.append(it_)
                     n += 1
                 xx += step
@@ -1769,8 +1788,6 @@ def compile_scene(sc):
     railed = unary_union([LineString([s[0], s[1]]) for s in allsegs if s[4] not in ('kerb', 'open', 'steps')])   # what a wizard can't step over
     ways = mouths + [LineString(e).buffer(WAY_PAD) for f in flights
                      for e in ((f['a'], f['b']), ((f['a'][0] + f['dx'] * f['length'], f['a'][1] + f['dy'] * f['length']), (f['b'][0] + f['dx'] * f['length'], f['b'][1] + f['dy'] * f['length'])))]
-    # buildings first: dressing keeps out of their footprints and dresses their arcades' fronts (along: arcade)
-    b_inst, b_geo = buildings(kind('building'), floor_u, T, G, err, label)
     for d_ in kind('dress'):
         style = KIT.get('styles', {}).get(d_.get('style'))
         if style and style.get('extends'):    # a style built on another: its rules after the other's
@@ -2457,6 +2474,14 @@ def compile_scene(sc):
         if narrows(foot, i.get('h', 0), walk_fl):
             err('narrows-path', f"{i['p']} at [{i['x'] / G:.1f}, {i['y'] / G:.1f}] ({i.get('src')}): leaves under {PASS} u to pass it",
                 (i['x'] / G, i['y'] / G), [i.get('src')], 'warning')
+    # ---- a piece standing in a building: hidden while the building is solid, it shows on the bare floor when the building
+    # fades to its low walls (view3d/fade-stub.ts). An error: move it out. It may lean over the wall's foot by IN_WALL of
+    # its width (leaves against a wall). (why: code/2026-12-23-nothing-in-a-house)
+    for i in inst if inside else ():
+        if KIT['pieces'].get(i['p'], {}).get('class') not in ('setpiece', 'vignette', 'dress') or i.get('up') or i['p'] in HUNG: continue
+        if in_a_building(i, inside):
+            err('in-building', f"{i['p']} at [{i['x'] / G:.1f}, {i['y'] / G:.1f}] ({i.get('src')}): stands in a building; it shows when the building fades",
+                (i['x'] / G, i['y'] / G), [i.get('src')])
     # ---- a shrub or seat crowding a balustrade (a parapet's rail) on its own level: an error. A shrub there grows
     # through the balusters, a seat set against it leaves no room for legs (A-06, A-10 on the 2026-12-18 walk). Dress
     # keeps its inset by rule (along: view, its benches never on a bridge); this catches what is set by hand or by

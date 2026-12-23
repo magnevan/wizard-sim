@@ -648,7 +648,7 @@ function shockAura(w: World, i: number, n: number): void {
   const b = w.bodies;
   for (const friend of [false, true]) {
     const reach = friend ? STRUCT.auraRadius * STRUCT.auraFriendShare : STRUCT.auraRadius;
-    const best = jumpTarget(w, b.x[i], b.y[i], reach, [i], b.team[i], false, friend ? 1 : -1);
+    const best = jumpTarget(w, b.x[i], b.y[i], reach, [i], b.team[i], undefined, friend ? 1 : -1);
     if (best < 0) continue;
     const dx = b.x[best] - b.x[i], dy = b.y[best] - b.y[i], d = len(dx, dy);
     w.events.push({ tick: w.clock[0], kind: 'zap', who: i, x: b.x[i], y: b.y[i], x2: b.x[best], y2: b.y[best], look: EL.lightning, text: 'aura' });

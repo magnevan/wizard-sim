@@ -8,6 +8,8 @@ import { siteOf } from '../src/battery';
 
 const NONE = [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT];
 const raiders = (w: World): number[] => { const out: number[] = []; w.battery!.raid.forEach((r, i) => { if (r) out.push(i); }); return out; };
+/** Every stretch of the glass, the battery's first. */
+const panes = (w: World): number[] => [...w.walls.type.keys()].filter((k) => w.walls.type[k] === WALL.barrier && w.walls.owner[k] === TERRAIN).sort((a, b) => w.walls.x1[b] - w.walls.x1[a]);
 const glass = (w: World): number => { for (let k = 0; k < w.walls.type.length; k++) if (w.walls.type[k] === WALL.barrier && w.walls.owner[k] === TERRAIN) return k; return -1; };
 
 /** `n` wizards at the opening's crystal, the fight over, and Fire just come to it. */
@@ -27,7 +29,7 @@ function to(w: World, t: number, each: () => void = () => {}): void {
 
 describe('the glass comes back', () => {
   it('from the east end, once the lotuses are lit, pane by pane over the gorge to the last pylon', () => {
-    const w = lit(), { gate, end, wallY, well } = siteOf(w.def), notes: number[] = [], bad: string[] = [];
+    const w = lit(), { gate, brink, end, wallY, well } = siteOf(w.def), notes: number[] = [], bad: string[] = [];
     expect(GLASS.from).toBeGreaterThan(WELL.relit);
     to(w, T(GLASS.from) - 1);
     expect(glass(w)).toBe(-1);
@@ -38,8 +40,11 @@ describe('the glass comes back', () => {
       if (x > last + 1e-9) bad.push(`back east at ${w.battery!.wellT[2]}`);
       if (last > well![0] && x <= well![0]) passed = w.battery!.wellT[2] / 60;
       last = x;
-      const k = glass(w);
-      if (k < 0 || Math.abs(w.walls.x2[k] - x) > 1e-6 || w.walls.x1[k] !== gate[1] || w.walls.y2[k] !== wallY) bad.push(`the wall isn't at the front at ${w.battery!.wellT[2]}`);
+      const ks = panes(w), near = ks[0], far = ks[1];
+      if (near === undefined || w.walls.x1[near] !== gate[1] || Math.abs(w.walls.x2[near] - Math.max(x, brink![1])) > 1e-6) bad.push(`the near stretch is wrong at ${w.battery!.wellT[2]}`);
+      if ((far !== undefined) !== (x < brink![0])) bad.push(`the far stretch stands too soon or too late at ${w.battery!.wellT[2]}`);
+      if (far !== undefined && (w.walls.x1[far] !== brink![0] || Math.abs(w.walls.x2[far] - x) > 1e-6)) bad.push(`the far stretch is wrong at ${w.battery!.wellT[2]}`);
+      if (ks.some((k) => w.walls.y1[k] !== wallY || w.walls.y2[k] !== wallY)) bad.push('off its line');
       for (const e of w.events) { if (e.ev === EV.glassPane) notes.push(e.x); if (e.ev === EV.glassEnd) ends++; }
     });
     expect(bad).toEqual([]);

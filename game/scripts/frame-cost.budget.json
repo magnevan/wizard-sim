@@ -48,7 +48,7 @@
           "tris": 3920
         },
         "props": {
-          "walked": 40,
+          "walked": 70,
           "updated": 30,
           "calls": 20,
           "tris": 20
@@ -142,7 +142,7 @@
           "tris": 3920
         },
         "props": {
-          "walked": 40,
+          "walked": 70,
           "updated": 30,
           "calls": 20,
           "tris": 20
@@ -210,7 +210,7 @@
           "walked": 1970,
           "updated": 20,
           "calls": 100,
-          "tris": 107040
+          "tris": 68750
         },
         "buildings": {
           "walked": 140,
@@ -221,14 +221,14 @@
         "walls": {
           "walked": 3930,
           "updated": 20,
-          "calls": 170,
+          "calls": 90,
           "tris": 45180
         },
         "ground": {
           "walked": 710,
           "updated": 30,
           "calls": 90,
-          "tris": 2077110
+          "tris": 648250
         },
         "water": {
           "walked": 90,
@@ -237,10 +237,10 @@
           "tris": 9750
         },
         "props": {
-          "walked": 40,
+          "walked": 80,
           "updated": 30,
           "calls": 30,
-          "tris": 48000
+          "tris": 11760
         },
         "lamps": {
           "walked": 40,
@@ -282,7 +282,7 @@
       "walked": 7220,
       "updated": 1540,
       "calls": 400,
-      "tris": 2168620
+      "tris": 801440
     },
     "cliff": {
       "work": {
@@ -332,7 +332,7 @@
           "tris": 5570
         },
         "props": {
-          "walked": 40,
+          "walked": 70,
           "updated": 30,
           "calls": 20,
           "tris": 20
@@ -418,7 +418,7 @@
           "walked": 700,
           "updated": 30,
           "calls": 100,
-          "tris": 2547860
+          "tris": 836160
         },
         "water": {
           "walked": 90,
@@ -472,7 +472,7 @@
       "walked": 7020,
       "updated": 1540,
       "calls": 380,
-      "tris": 2539890
+      "tris": 1403160
     },
     "harbor stair": {
       "work": {
@@ -521,7 +521,7 @@
           "tris": 4820
         },
         "props": {
-          "walked": 40,
+          "walked": 70,
           "updated": 30,
           "calls": 20,
           "tris": 20
@@ -703,7 +703,7 @@
           "walked": 1190,
           "updated": 30,
           "calls": 130,
-          "tris": 2589410
+          "tris": 1536570
         },
         "water": {
           "walked": 120,
@@ -743,9 +743,9 @@
         },
         "other": {
           "walked": 80,
-          "updated": 110,
+          "updated": 70,
           "calls": 20,
-          "tris": 122960
+          "tris": 80800
         },
         "passes": {
           "walked": 20,
@@ -779,7 +779,7 @@
           "walked": 3110,
           "updated": 20,
           "calls": 90,
-          "tris": 246360
+          "tris": 299470
         },
         "buildings": {
           "walked": 440,
@@ -797,7 +797,7 @@
           "walked": 1160,
           "updated": 30,
           "calls": 100,
-          "tris": 3249220
+          "tris": 1466650
         },
         "water": {
           "walked": 120,
@@ -839,7 +839,7 @@
           "walked": 30,
           "updated": 30,
           "calls": 20,
-          "tris": 21900
+          "tris": 20
         },
         "passes": {
           "walked": 20,
@@ -891,7 +891,7 @@
           "walked": 1180,
           "updated": 30,
           "calls": 130,
-          "tris": 2614850
+          "tris": 1708600
         },
         "water": {
           "walked": 120,
@@ -902,7 +902,7 @@
         "props": {
           "walked": 600,
           "updated": 70,
-          "calls": 90,
+          "calls": 120,
           "tris": 453510
         },
         "lamps": {
@@ -1081,7 +1081,7 @@
           "walked": 1200,
           "updated": 30,
           "calls": 130,
-          "tris": 2660030
+          "tris": 1469360
         },
         "water": {
           "walked": 120,
@@ -1121,7 +1121,7 @@
         },
         "other": {
           "walked": 80,
-          "updated": 110,
+          "updated": 70,
           "calls": 50,
           "tris": 118090
         },
@@ -1144,7 +1144,7 @@
         "standin surface cells": 10,
         "hedge verts": 10,
         "sigil.orbit": 10,
-        "ray tris fader": 96,
+        "ray tris fader": 115,
         "ray tris aim /tick": 1564,
         "aim bodies": 10,
         "veil slots": 247,
@@ -1176,7 +1176,7 @@
           "walked": 1170,
           "updated": 30,
           "calls": 110,
-          "tris": 2378650
+          "tris": 1535400
         },
         "water": {
           "walked": 120,
@@ -1212,7 +1212,7 @@
           "walked": 290,
           "updated": 1250,
           "calls": 20,
-          "tris": 20
+          "tris": 6130
         },
         "other": {
           "walked": 30,
@@ -1476,18 +1476,47 @@
       "raised": [
         "crop/opening walked: 2470 -> 2480 (gap 2480)"
       ]
+    },
+    {
+      "date": "2026-12-23",
+      "why": "The ravine west of the battery (#588, #589): its two brink pylons' light burns in view of the gorge bridge, the bushes and small oaks in its rock stand in the road's view, and the raised banks add a few fader triangles; the rock itself is inside the ground budget",
+      "raised": [
+        "opening/road byCategory.foliage.tris: 246360 -> 299470 (count 249557)",
+        "opening/gorge bridge work.ray tris fader: 96 -> 115 (count 104)",
+        "opening/gorge bridge byCategory.effects.tris: 20 -> 6130 (count 5104)"
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "why": "The ravine west of the battery (#588, #589): 14 weathered rocks on its two lawns, in a rock material of their own, are about 10 more merged props over the whole map (3 calls in view of the battery)",
+      "raised": [
+        "district/start court byCategory.props.walked: 40 -> 70 (count 50)",
+        "district/court byCategory.props.walked: 40 -> 70 (count 50)",
+        "district/gorge byCategory.props.walked: 40 -> 80 (count 59)",
+        "district/cliff byCategory.props.walked: 40 -> 70 (count 47)",
+        "district/harbor stair byCategory.props.walked: 40 -> 70 (count 47)",
+        "opening/battery byCategory.props.calls: 90 -> 120 (count 93)"
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "why": "The ravine (#588, #589): its winding banks give the whole-map lawn meshes a longer edge, 1.3k to 2.9k triangles more (0.2% of the start court frame); the rock itself is in tiles and never drawn there",
+      "raised": [
+        "crop/district tris: 17810 -> 18750 (gap 18744)",
+        "crop/opening tris: 119900 -> 121530 (gap 121522)"
+      ]
     }
   ],
   "crop": {
     "district": {
       "walked": 1850,
-      "tris": 17810,
+      "tris": 18750,
       "work.ray tris aim": 4230,
       "work.ray tris aim /tick": 430
     },
     "opening": {
       "walked": 2480,
-      "tris": 119900,
+      "tris": 121530,
       "work.ray tris aim": 3440,
       "work.ray tris aim /tick": 350
     }

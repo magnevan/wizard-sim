@@ -53,6 +53,32 @@ const devices = (w: World, type: number) => Array.from(w.devices.type).filter((t
 const rune = (w: World, el: Element, seat = 0) => w.seats.runes[seat * 9 + elementId(el) - 1];
 
 describe('Shield', () => {
+  it("your own force field, plain or coated, lets your sprays and arcs through; stone doesn't", () => {
+    const dealt = (wall: Element[], ...spell: Element[]) => {
+      const { w, d, dummy } = arena();
+      const t = dummy(5, 0);
+      d.aimAt(ARC, 0).queue(...wall).cast(BTN.area, 20, 20);
+      d.aimAt(5, 0).queue(...spell).cast(BTN.force, 60, 1);
+      return 400 - w.bodies.hp[t];
+    };
+    for (const spell of ['fire', 'lightning'] as Element[]) {
+      expect(dealt(['shield'], spell), `${spell} through a barrier`).toBeGreaterThan(3);
+      expect(dealt(['shield', 'fire'], spell), `${spell} through a coated field`).toBeGreaterThan(3);
+      expect(dealt(['shield', 'earth'], spell), `${spell} into stone`).toBe(0);
+    }
+  });
+
+  it("the other side's force field still stops a spray and an arc", () => {
+    for (const spell of ['fire', 'lightning'] as Element[]) {
+      const { w, d, dummy } = arena();
+      const t = dummy(5, 0);
+      d.aimAt(ARC, 0).queue('shield').cast(BTN.area, 20, 20);
+      w.bodies.team[1] = 2; w.walls.owner.fill(1); // the pane is now an enemy wizard's
+      d.aimAt(5, 0).queue(spell).cast(BTN.force, 60, 1);
+      expect(w.bodies.hp[t], spell).toBe(400);
+    }
+  });
+
   it('Shield + Earth as Place raises a stone arc that stops a rock', () => {
     const { w, d, dummy } = arena();
     const t = dummy(5, 0);

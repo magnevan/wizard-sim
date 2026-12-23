@@ -18,8 +18,8 @@ const EASE = 2.2;
 /** u: the turrets' ground reaches this far south of the possession circles, north of the shield's line and past its ends. */
 const SOUTH = 4, NORTH = 14, SIDE = 6;
 
-/** u: turned to the crystal, the view aims this far north of it, for a party up to FAR north of that and ASIDE to either side, and moves at most ROOM less the party's own reach, or whoever is furthest north would leave the picture. */
-const BEFORE_CRYSTAL = 6, FAR = 16, ASIDE = 32, ROOM = 11;
+/** u: turned to the crystal, the view aims this far north of it, for a party up to FAR north of that (less and less over the last FADE) and ASIDE to either side, and moves at most ROOM less the party's own reach, or whoever is furthest north would leave the picture. */
+const BEFORE_CRYSTAL = 6, FAR = 24, FADE = 8, ASIDE = 32, ROOM = 11;
 
 /** Whether (x, y) is on the turrets' ground, in a room with the lotus battery. */
 export function atTurrets(def: RoomDef, x: number, y: number): boolean {
@@ -52,7 +52,7 @@ export class BatteryLead {
   frame(def: RoomDef, cx: number, cy: number, half: number, dt: number, viewH: number, to: LeadTo = 'north'): number {
     const on = to === 'north' && atTurrets(def, cx, cy) ? 1 : 0, well = siteOf(def).well, scale = viewH / VIEW_H;
     const south = to === 'crystal' && well && Math.abs(cx - well[0]) < ASIDE ? well[1] - BEFORE_CRYSTAL * scale - cy : 0;
-    const wants = south > 0 && south < FAR ? Math.min(south, Math.max(0, ROOM * scale - half)) : 0;
+    const wants = south > 0 ? Math.min(south, Math.max(0, ROOM * scale - half)) * Math.max(0, Math.min(1, (FAR - south) / FADE)) : 0;
     // a room's first frame starts settled, as the camera jumps there
     const k = def === this.def ? 1 - Math.exp(-Math.min(0.1, Math.max(0, dt)) * EASE) : 1;
     this.def = def;

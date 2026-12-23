@@ -271,6 +271,24 @@ export function wellAway(w: World, i: number): number {
   return well ? len(well[0] - w.bodies.x[i], well[1] - w.bodies.y[i]) : Infinity;
 }
 
+/** What the well's crystal shows, for the view: `k` runs 0..1 through a state, and is 0 where nothing runs. */
+export interface CrystalState { is: 'healthy' | 'failing' | 'burst' | 'dead' | 'relit'; k: number }
+/** How badly the crystal is failing before anyone takes a defence: the lotuses already stutter with it. */
+const FAILING_FROM = 0.33;
+/**
+ * The crystal's state, from the world's state alone. It is failing from the start, worse as the flow falls; the burst runs
+ * for WELL.burst from the tick it runs dry; relit runs for WELL.relit from the mending, then stays at 1. A well with no
+ * battery in play is healthy.
+ */
+export function crystalState(w: World): CrystalState {
+  const d = w.battery;
+  if (!d || !siteOf(w.def).well) return { is: 'healthy', k: 0 };
+  if (d.wellT[2] > 0) return { is: 'relit', k: Math.min(1, d.wellT[2] / T(WELL.relit)) };
+  if (d.wellT[1] > T(WELL.burst)) return { is: 'dead', k: 0 };
+  if (d.wellT[1] > 0) return { is: 'burst', k: d.wellT[1] / T(WELL.burst) };
+  return { is: 'failing', k: FAILING_FROM + (1 - FAILING_FROM) * (1 - d.flow[0]) };
+}
+
 /** Can seat i mend the well now: standing within WELL.repairReach of it? */
 export const wellNear = (w: World, i: number): boolean => wellAway(w, i) < WELL.repairReach;
 

@@ -2,7 +2,7 @@
 north edge (gate-lodge or gate-lodge-main) and a low kiosk at its south edge (gate-kiosk), set a little back from the
 paving: the camera looks north, so the kiosk is the one in front of a wizard in the gate, and it is low and never fades.
 Between them is a fence run of style gateway, whose two iron leaves stand open, swung back along the road's edges toward
-the west (fences.py, kit-fence.ts grandGate). A low wall (style gatewall) runs east from each, with planting at its foot.
+the west (fences.py, kit-fence.ts grandGate). A low wall (style gatewall) runs east from each, with planting at its foot (wall 0: none).
 Each wears a banner hung on its south face, and a lamp stands east of each by the road. yard_buildings.py places the
 lane's gate with it; the court's main gate is written into court.scene.json with it (python road_gate.py court).
 
@@ -22,7 +22,7 @@ WALL = 6.0       # corners: how far each low wall runs east from its lodge
 def gate(prefix, name, x, edge_n, edge_s, lodge='gate-lodge', leaf_h=2.9, wall_h=1.3, emblem='star', gap=GAP, wall=WALL, plants_s=True, road='EW', shut=False):
     """The objects of one gate across a road whose paving runs from edge_n to edge_s (corners: where the compiler draws
     its edge, half a corner outside its outermost paved corners). plants_s False leaves the south wall's foot bare.
-    shut closes the leaves across the road.
+    shut closes the leaves across the road. wall 0 builds no low walls (a gate set in a longer wall of the place's own).
     road names the road's run: only 'EW' is built. The camera looks north, so on an east-west road the kiosk stands south
     (in front of a wizard in the gate) and the leaves swing along the road's edges; a north-south road would show its
     gate edge on and have no camera side for the kiosk, so it fails here until that form is designed."""
@@ -37,10 +37,12 @@ def gate(prefix, name, x, edge_n, edge_s, lodge='gate-lodge', leaf_h=2.9, wall_h
          {'id': f'{prefix}-lodge-s', 'kind': 'building', 'building': 'gate-kiosk', 'at': [x, ys], 'front': 'S', 'name': f'{name}: the low kiosk south of the road'},
          {'id': f'{prefix}-leaves', 'kind': 'fence', 'name': f'{name}: its iron leaves, {"shut" if shut else "open"}', 'style': 'gateway', 'h': leaf_h,
           'pts': [[x, yn], [x, ys]], 'gates': [{'at': [x, round((yn + ys) / 2, 3)], 'w': w, **({'shut': True} if shut else {'swing': 90})}]},
-         {'id': f'{prefix}-wall-n', 'kind': 'fence', 'name': f'{name}: the low wall east from its north lodge', 'style': 'gatewall', 'h': wall_h,
-          'pts': [[x, yn], [x + wall, yn]]},
-         {'id': f'{prefix}-wall-s', 'kind': 'fence', 'name': f'{name}: the low wall east from its kiosk', 'style': 'gatewall', 'h': wall_h,
-          'pts': [[x, ys], [x + wall, ys]]}]
+         ]
+    if wall:
+        o += [{'id': f'{prefix}-wall-n', 'kind': 'fence', 'name': f'{name}: the low wall east from its north lodge', 'style': 'gatewall', 'h': wall_h,
+               'pts': [[x, yn], [x + wall, yn]]},
+              {'id': f'{prefix}-wall-s', 'kind': 'fence', 'name': f'{name}: the low wall east from its kiosk', 'style': 'gatewall', 'h': wall_h,
+               'pts': [[x, ys], [x + wall, ys]]}]
     for k, y, r, b in (('n', yn, rn, lodge), ('s', ys, rs, 'gate-kiosk')):
         o.append({'kind': 'vignette', 'id': f'{prefix}-banner-{k}', 'piece': 'dress.banner', 'at': [x, round(y + r - 0.12, 3)], 'front': 'S',
                   'parts': {'cloth': 'banner-cloth', 'emblem': emblem, 'hang': 'wall', 'out': '0.26', 'top': str(BANNER_TOP[b]), 'scale': str(BANNER_SCALE[b])},
@@ -50,7 +52,7 @@ def gate(prefix, name, x, edge_n, edge_s, lodge='gate-lodge', leaf_h=2.9, wall_h
     north = (('setpiece.lavender', 0.3, -1.1), ('setpiece.bush-lilac', 0.55, -1.0), ('setpiece.bush-white', 0.82, -1.1))
     south = (('setpiece.bush-white', 0.3, 1.0), ('setpiece.lavender', 0.55, 1.0), ('setpiece.lavender', 0.82, 1.0)) if plants_s else ()
     for k, (piece, f, dy) in enumerate(north + south):
-        o.append({'kind': 'setpiece', 'id': f'{prefix}-plant-{k + 1}', 'piece': piece, 'at': [round(x + wall * f, 3), round((yn if dy < 0 else ys) + dy, 3)], 'front': 'S',
+        o.append({'kind': 'setpiece', 'id': f'{prefix}-plant-{k + 1}', 'piece': piece, 'at': [round(x + (wall or 3.0) * f, 3), round((yn if dy < 0 else ys) + dy, 3)], 'front': 'S',
                   'name': f'{name}: planting at its wall\'s foot'})
     return o
 

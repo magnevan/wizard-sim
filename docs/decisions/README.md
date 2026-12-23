@@ -190,6 +190,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sound
 
+- 2026-12-23 · [A cast is one sound, a plain kill has no bell, and taking things back is quiet](design/2026-12-23-playtest-sounds.md)
 - 2026-12-23 · [Vines are chopped, not killed](design/2026-12-23-vines-sound-like-vines.md)
 - 2026-12-22 · [An archer's arrow lands with a thunk, not a pew](design/2026-12-22-arrows-sound-like-arrows.md)
 - 2026-12-22 · [A full charge sounds like a catch snapping shut](design/2026-12-22-full-charge-latch.md)
@@ -482,6 +483,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Audio
 
+- 2026-12-23 · [Fire is two crackles that swell and die, not clips that start and stop](code/2026-12-23-fire-heard-as-one.md)
 - 2026-12-22 · [Ambience is shared layers whose levels follow where you stand](code/2026-12-22-ambience-layers.md)
 - 2026-12-22 · [Spell rule set D sounds go in on Astra's pick, to be judged in play](code/2026-12-22-rule-d-sounds.md)
 

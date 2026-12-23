@@ -20,27 +20,29 @@ describe('the bay on the map', () => {
     expect(isHarbor(w)).toBe(true);
     step(w, inputs({}));
     expect(harborPhase(w)).toBe(ICE_PHASE.still);
-    expect(openWater(w, ...byStore(w, [-30, 30]))).toBe(true);
+    expect(openWater(w, ...byStore(w, [-30, 14]))).toBe(true);
     yardSaved(w); at(w, 0, 0, 40);
     step(w, inputs({}));
     expect(harborPhase(w)).toBe(ICE_PHASE.quay);
-    expect(openWater(w, ...byStore(w, [-30, 30]))).toBe(false);
+    expect(openWater(w, ...byStore(w, [-30, 14]))).toBe(false);
     expect(openWater(w, ...byStore(w, [0, 75]))).toBe(true);
-    // (all round the islet, and between it and the causeway)
+    // (all round the rock, and between it and the causeway)
     for (let x = -80; x < -15; x += 3) for (let y = 47; y < 80; y += 3) { const p = byStore(w, [x, y]); if (iceSite(w).bay[cellAt(w, ...p)]) expect(openWater(w, ...p), `${x},${y}`).toBe(true); }
   });
 
-  it('lets nobody walk over the ice to the islet or the causeway', () => {
+  it('lets nobody walk over the ice to the lighthouse\'s rock or the causeway', () => {
     const w = harbor(1), bay = iceSite(w).bay, { gw } = w.dims, [ox, oy] = byStore(w, [0, 0]);
     const at = (x: number, y: number): number => Math.floor((y + oy + w.dims.h / 2) / CELL) * gw + Math.floor((x + ox + w.dims.w / 2) / CELL);
-    const seen = new Set([at(-30, 30)]), todo = [...seen];
+    const seen = new Set([at(-30, 14)]), todo = [...seen];
     for (let c = todo.pop(); c !== undefined; c = todo.pop()) for (const d of [1, -1, gw, -gw]) if (bay[c + d] === 1 && !seen.has(c + d)) { seen.add(c + d); todo.push(c + d); }
     const south = Math.max(...[...seen].map((c) => (Math.floor(c / gw) + 0.5) * CELL - w.dims.h / 2 - oy));
     expect(seen.size).toBeGreaterThan(2500);
-    expect(south).toBeLessThan(49);
-    const near: string[] = [];
-    // (the islet's foot, rocks and all, reaches from -78 to -33)
-    for (const c of seen) { const x = ((c % gw) + 0.5) * CELL - w.dims.w / 2 - ox, y = (Math.floor(c / gw) + 0.5) * CELL - w.dims.h / 2 - oy; if (Math.hypot(Math.max(-78 - x, 0, x + 33), Math.max(0, 39 - y)) < 6) near.push(`${x},${y}`); }
+    expect(south).toBeLessThan(36);
+    // 25 u of open water between it and any cell of the lighthouse's rock
+    const near: string[] = [], rock: [number, number][] = [], [rx0, ry0, rx1, ry1] = BAY.rock;
+    for (let x = rx0; x < rx1; x += CELL) for (let y = ry0; y < ry1; y += CELL) if (!bay[at(x, y)]) rock.push([x, y]);
+    expect(rock.length).toBeGreaterThan(2500);
+    for (const c of seen) { const x = ((c % gw) + 0.5) * CELL - w.dims.w / 2 - ox, y = (Math.floor(c / gw) + 0.5) * CELL - w.dims.h / 2 - oy; if (rock.some(([px, py]) => Math.abs(px - x) < 25 && Math.hypot(px - x, py - y) < 25)) near.push(`${x},${y}`); }
     expect(near).toEqual([]);
   });
 
@@ -50,14 +52,14 @@ describe('the bay on the map', () => {
     for (let x = -75; x < 18; x += 6) for (let y = 14; y < 100; y += 6) {
       const p = byStore(w, [x, y]);
       if (!openWater(w, ...p)) continue;
-      put(w, 0, ...p); w.bodies.hp[0] = 100; w.ice!.wetT[0] = 0;
+      put(w, 0, ...p); w.bodies.hp[0] = 100; w.ice!.wetT[0] = 0; w.ice!.dryX[0] = Infinity;
       if (!afloat(w, 0)) continue;
       const end = nearestEdge(w, ...p);
       if (openWater(w, ...end)) stuck.push(`${x},${y} -> water`);
       for (let t = 0; t < T(5) && (t < 2 || w.ice!.wetT[0]); t++) step(w, inputs({}));
       if (afloat(w, 0) || Math.hypot(w.bodies.x[0] - end[0], w.bodies.y[0] - end[1]) > 0.8) stuck.push(`${x},${y} -> ${from(w, 0)}`);
-      // (the causeway's far end is land with a way back; the islet has none)
-      if (from(w, 0)[0] < -15) stuck.push(`${x},${y} -> the islet`);
+      // (never the lighthouse's rock)
+      if (from(w, 0)[0] < -18) stuck.push(`${x},${y} -> the rock`);
     }
     expect(stuck).toEqual([]);
   });
@@ -193,7 +195,7 @@ describe('the ice goes', () => {
     expect(swam).toBeGreaterThan(0);
     expect(climbed).toEqual([]);
     expect(harborPhase(w)).toBe(ICE_PHASE.over);
-    expect(openWater(w, ...byStore(w, [-30, 30]))).toBe(true);
+    expect(openWater(w, ...byStore(w, [-30, 14]))).toBe(true);
   });
 });
 

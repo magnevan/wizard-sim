@@ -424,6 +424,8 @@ async function loadTextures() {
   for (const [m, S] of Object.entries(STONE_STYLES)) if (!TEX[m] && RAW[S.ground]) TEX[m] = triplanar(RAW[S.ground], TILE[S.ground] ?? 3, undefined, true, 0, STONE_MATS.indexOf(m));
   // a fight ground: the sand's tile, its own recipe (kit-ground.ts groundArena; why: code/2026-12-17-fight-grounds)
   if (RAW.sand && !TEX.arena) TEX.arena = triplanar(RAW.sand, TILE.sand ?? 4, undefined, true, 0, -1, false, 'arena');
+  // the lighthouse's rock: the rock's tile, dark where the waves run over it, pale where they don't reach (stand-ins for its real look)
+  if (RAW.rock) for (const [m, c] of [['skerry', 0x4d5f78], ['skerry-dry', 0xd9e6e0]] as const) if (!TEX[m]) { TEX[m] = triplanar(RAW.rock, TILE.rock ?? 6, undefined, true); TEX[m].color.setHex(c); }
   // a dry basin: the paving's tile, stained toward its drain (kit-ground.ts groundBasin; why: code/2026-12-17-dry-basin)
   if (RAW.paving && !TEX.basin) TEX.basin = triplanar(RAW.paving, TILE.paving ?? 4, undefined, true, 0, -1, false, 'basin');
   if (TEX.basin) setBasinJoints(TEX_STATS.paving.joints);

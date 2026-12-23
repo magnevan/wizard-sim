@@ -49,12 +49,13 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     # the harbor, first half (design/2026-12-23-the-harbor-under-the-west-wall). The bay is floor: whether it is ice or water,
     # and what it does to whoever is on it, is the sim's (harbor.ts). Its region is how the sim finds it (code/2026-12-23-the-bay-on-the-map)
     ('b', 't-bay', 'the bay', -13, 'water', 'open', True),
-    ('s', 't-quay-steps', "the stone landings cut in the quay's edge and the causeway's end, with steps down to the bay", -12.5, 'flags', 'steps', True),
+    ('s', 't-quay-steps', "the stone landings cut in the quay's edge and the causeway's broken ends, with steps down to the bay", -12.5, 'flags', 'steps', True),
     ('Q', 't-quay', 'the harbor: the quay', -12, 'deck', 'open', True),
     ('x', 't-icehouse', "the icehouse's stone floor", -12, 'flags', 'open', True),
-    ('c', 't-causeway', 'the stone causeway to the islet, broken in the middle', -12, 'flags', 'open', True),
-    ('L', 't-islet', 'the islet of the lamp tower', -12, 'deck', 'open', True),
-    ('J', 't-tier-0', 'the foot of the cliff road, under the rockslide', -12, 'dirt', 'open', True),
+    ('c', 't-causeway', "the stone causeway to the lighthouse's rock, its middle gone", -12, 'flags', 'open', True),
+    ('L', 't-islet', "the lighthouse's rock: the low, wet part the waves run over", -12, 'skerry', 'open', True),
+    ('O', 't-islet-dry', "the lighthouse's rock: its dry top, out of the waves' reach", -10, 'skerry-dry', 'open', True),
+    ('J', 't-tier-0', 'the foot of the cliff road, under the ice', -12, 'dirt', 'open', True),
     ('M', 't-tier-1', 'the cliff road, middle tier', -8, 'dirt', 'parapet', True),
     ('N', 't-tier-2', 'the cliff road, top tier', -4, 'dirt', 'parapet', True),
     # each stop's fight ground (`arena`: sand drawn as a fight ground, kit-ground.ts groundArena: clear and calm in the
@@ -172,12 +173,20 @@ rect('7', TIMBER_X[0], -222, TIMBER_X[1], STRIP_S, only='F4')
 rect('5', 242, -196, 256, -188)
 # the harbor: the quay runs down the bay's east side along the courtyard's west wall, so the bay lies beside whoever stands
 # on it, never below them (the camera sees 14 u up the screen and 8 down, and the runes cover the 8). The icehouse stands
-# half in the cliff at its north end; at its south end the causeway sets out for the islet
-ICEHOUSE, CRYSTAL, LAMP_TOWER, ISLET, ISLET_R = (-162, -8), (-162, -9), (-202, 38), (-220, 50), 19     # middles, and the islet's radius
-# the only ways up from the bay are three landings: two in the quay's edge and one at the causeway's end
+# half in the cliff at its north end; at its south end a stone causeway ran to the lighthouse on its rock, and the storm has
+# taken its middle: 20 u, wider than a wizard on either end sees across. The rock is steep and high in the north and west,
+# where the sea breaks, and slopes to a low saddle in the east, which the causeway comes in over; a few steps lead up to its
+# dry top (design/2026-12-23-the-lighthouse-rock)
+ICEHOUSE, CRYSTAL, LAMP_TOWER = (-162, -8), (-162, -9), (-239, 37)     # middles
+CAUSEWAY_Y, GAP_E, GAP_W = 46, -179, -203     # its middle line, and where the road stops at the broken ends: a step of rubble 2 u wide lies past each
+SADDLE = [(-205, 43), (-208, 40), (-213, 37), (-219, 39), (-224, 36), (-230, 36), (-236, 44), (-243, 52), (-242, 57), (-236, 58), (-231, 60), (-224, 57), (-219, 58), (-214, 53), (-208, 53), (-207, 49)]
+DRY_TOP = [(-228, 41), (-229, 36), (-234, 32), (-239, 29), (-244, 31), (-248, 35), (-249, 42), (-247, 48), (-244, 53), (-237, 54), (-231, 53), (-228, 51)]
+# the only ways up from the bay are landings: two in the quay's edge and one at each of the causeway's broken ends
 rect('Q', -170, -2, -144, 50); rect('x', -168, -14, -156, -2)
-rect('c', -178, 42, -172, 48); disc('L', ISLET, ISLET_R + 0.3); rect('L', -208, 34, -196, 48)
-rect('s', -172, 8, -166, 16); rect('s', -172, 26, -166, 34); rect('s', -180, 40, -176, 50)
+rect('c', GAP_E + 3, CAUSEWAY_Y - 2, -172, CAUSEWAY_Y + 2)
+poly('L', SADDLE); poly('O', DRY_TOP); rect('O', -232, 44, -228, 50); rect('c', -212, CAUSEWAY_Y - 2, GAP_W - 3, CAUSEWAY_Y + 2)
+rect('s', -172, 8, -166, 16); rect('s', -172, 26, -166, 34)
+for x in (GAP_E + 1, GAP_W - 1): rect('s', x, CAUSEWAY_Y - 4, x, CAUSEWAY_Y + 4)   # (a step wider than the road, so that they go round its corners)
 
 # the roads (the walks' lines), on the plateau and on the shore
 lane, cW, cE1, cEdge, west_end = (0, -116), (-47, -47), (40, -47), (109, -47), (-128, -47)
@@ -309,7 +318,7 @@ STOPS = [   # id, name, machine glyph or None, machine's rect (x0, y0, x1, y1) o
     ('stop-3', 'the ward line: burn the log cart out of the gap, Shield', None, (116, -212, 116, -212)),
     ('stop-4', "the dry basin: clear the burning creatures off the Water well and mend it, Water; the basin fills", None, (204, -112, 204, -112)),
     ('stop-5a', "the harbor: calm the icehouse's crystal, Cold", None, (-162, -5, -162, -5)),
-    ('stop-5b', 'the harbor: the lamp tower on the islet, Lightning', None, (-201, 44, -201, 44)),
+    ('stop-5b', 'the harbor: the lighthouse on its rock, Lightning', None, (-236, 49, -236, 49)),
     ('stop-6', 'the cliff road: wash the buried anchor clear, Earth', 'y', (-270, -60, -266, -56)),
     ('stop-7', 'the finale: lock the armillary, Arcane', None, (0, 0, 0, 0)),
 ]
@@ -426,21 +435,21 @@ def goblins_garden():
 
 
 def harbor():
-    """The harbor's plain shapes: the icehouse and the lamp tower as stand-in buildings, the crystal's foot, the islet's true
-    circle, the rockslide that shuts the cliff road, and the markers later work starts from."""
+    """The harbor's plain shapes: the icehouse and the lighthouse as stand-in buildings, the crystal's foot, the steps up the
+    rock, and the markers the sim and later work start from."""
     c = lambda p: [round(cx(p[0]), 3), round(cy(p[1]), 3)]
     return [
         {'kind': 'building', 'id': 'icehouse', 'building': 'icehouse', 'at': c(ICEHOUSE), 'front': 'S', 'name': "the icehouse: a stand-in, open to the camera"},
-        {'kind': 'building', 'id': 'lamp-tower', 'building': 'lamp-tower', 'at': c(LAMP_TOWER), 'front': 'S', 'name': 'the lamp tower (a stand-in)'},
+        {'kind': 'building', 'id': 'lamp-tower', 'building': 'lamp-tower', 'at': c(LAMP_TOWER), 'front': 'S', 'name': 'the lighthouse (a stand-in)'},
         {'kind': 'round', 'id': 'crystal-round', 'name': "the foot of the icehouse's crystal, a true circle", 'centre': c(CRYSTAL), 'r': 2.5 / G, 'terrace': 't-m-cold'},
-        {'kind': 'round', 'id': 'islet-round', 'name': 'the islet, a true circle', 'centre': c(ISLET), 'r': (ISLET_R + 1) / G, 'terrace': 't-islet'},
-        # it covers the road's foot from the cliff to the water, wide enough that nobody can walk round it over the ice either
-        {'kind': 'vignette', 'id': 'rockslide', 'piece': 'dress.rockslide', 'at': c((-180, -3.8)), 'front': 'S', 'name': 'the rockslide that shuts the cliff road'},
+        flight_e('f-rock-steps', "the steps up the lighthouse's rock, out of the waves", -226, 44, 50),
         {'kind': 'marker', 'id': 'cold-well', 'at': c(CRYSTAL), 'tag': 'landmark', 'name': "the Cold crystal's middle, in the icehouse"},
         {'kind': 'marker', 'id': 'icehouse-door', 'at': c((ICEHOUSE[0], 1)), 'name': "just outside the icehouse's doorway"},
         {'kind': 'marker', 'id': 'quay-stair-foot', 'at': c((-148, 39)), 'name': 'the foot of the stair, on the quay'},
-        {'kind': 'marker', 'id': 'causeway-gap-e', 'at': c((-178, 45)), 'name': "the gap in the causeway, the quay's side"},
-        {'kind': 'marker', 'id': 'causeway-gap-w', 'at': c((-196, 45)), 'name': "the gap in the causeway, the islet's side"},
+        {'kind': 'marker', 'id': 'causeway-gap-e', 'at': c((GAP_E + 1, CAUSEWAY_Y)), 'name': "the gap in the causeway, the quay's side"},
+        {'kind': 'marker', 'id': 'causeway-gap-w', 'at': c((GAP_W - 1, CAUSEWAY_Y)), 'name': "the gap in the causeway, the rock's side"},
+        {'kind': 'marker', 'id': 'lighthouse', 'at': c(LAMP_TOWER), 'tag': 'landmark', 'name': "the lighthouse's middle, on the dry top of its rock"},
+        {'kind': 'marker', 'id': 'cliff-road-foot', 'at': c((-184, -12)), 'name': "the foot of the cliff road, under the ice"},
     ]
 
 
@@ -502,7 +511,7 @@ objects = [
     flight_s('f-harbor-stair', 'the stair down to the quay', -152, -144, -4),
     flight_w('f-cliff-top', 'the cliff road: the top flight', -156, -70, -62),
     flight_s('f-cliff-mid', 'the cliff road: the west bend', -282, -274, -50),
-    flight_s('f-cliff-low', 'the cliff road: the last flight, down to the rockslide', -188, -180, -26),
+    flight_s('f-cliff-low', 'the cliff road: the last flight, down to the ice', -188, -180, -26),
     *harbor(),
     {'kind': 'scatter', 'id': 'g-coast', 'name': 'the coast road groves', 'terrace': 't-grove', 'seed': 7, 'spacing': 3.5, 'margin': 0.5,
      # the newer, grown tree family (planting.py TREES), spaced by the recipe's crowns (compile.py scatter)

@@ -1,6 +1,6 @@
 /** Downed on foot in the battery's fight (#433): friends heal you back from below zero, a won step gets you up, and everyone down starts the step over. */
 import { describe, expect, it } from 'vitest';
-import { ARCH, BSTEP, BTN, EL, KIND, MAX_SEATS, NO_INPUT, SINK, T, WARD, WELL, createWorld, runeMax, spawnEnemy, step, type Room, type World } from '../src';
+import { ARCH, BSTEP, BTN, EL, KIND, MAX_SEATS, NO_INPUT, SINK, T, WARD, WELL, createWorld, infused, runeMax, spawnEnemy, step, type Room, type World } from '../src';
 import { BWAVES } from '../src/battery-waves';
 import { siteOf } from '../src/battery';
 import { nearest } from '../src/effects';
@@ -21,9 +21,9 @@ function take(w: World, s: number, k: number) {
 }
 /** Beat 7: on foot, the enemies coming for you. */
 function hands(w: World) {
-  w.enc.state[0] = 1; w.enc.state[1] = BSTEP.dry; w.battery!.flow[0] = 0; w.battery!.wellT[1] = T(WELL.surge) - 1;
-  ticks(w, 3);
-  expect(w.enc.state[1]).toBe(BSTEP.hands);
+  w.enc.state[0] = 1; w.enc.state[1] = BSTEP.breath; w.enc.state[2] = 1;
+  for (let t = 0; t < T(10) && !infused(w); t++) step(w, NONE);
+  expect([w.enc.state[1], infused(w)]).toEqual([BSTEP.hands, true]);
 }
 const WORLDS: [Room, string | undefined][] = [['battery', undefined], ['opening', 'battery']];
 
@@ -42,7 +42,7 @@ describe.each(WORLDS)('downed in the battery\'s fight, in %s', (room, checkpoint
   it('everyone down on foot: the attackers go, you get up refilled, and the step comes again from its first group', () => {
     const w = world(2);
     idle(w, 1); hands(w);
-    idle(w, WELL.through + 3);
+    idle(w, 1);
     expect(enemies(w).length).toBeGreaterThan(0);
     w.seats.runes.fill(0);
     fall(w, 0); fall(w, 1);
@@ -68,7 +68,7 @@ describe.each(WORLDS)('downed in the battery\'s fight, in %s', (room, checkpoint
     const w = world(1), s = BSTEP[name];
     idle(w, 1); take(w, 0, 1);
     clear(w); w.enc.state[1] = s - 1;
-    idle(w, BWAVES.pause + 1.5 + (name === 'free' ? BWAVES.breath : 0));
+    idle(w, BWAVES.pause + 1.5);
     expect(w.enc.state[1]).toBe(s);
     const place = w.enc.state[3];
     expect(enemies(w).length + w.enc.left[1]).toBeGreaterThan(0);

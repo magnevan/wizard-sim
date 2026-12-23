@@ -1,4 +1,4 @@
-/** The south gate at the battery (battery-guard.ts): the horn, the sergeant's one charge, who stands there with her, and that they hold their ground. */
+/** The south gate at the battery (battery-guard.ts): the sergeant's one charge, who stands there with her, and that they hold their ground. */
 import { describe, expect, it } from 'vitest';
 import {
   ARCH, BSTEP, EV, GATE_HOLD, GP, GS, KIND, MAX_SEATS, NO_INPUT, PATIENTS, POST, T, atGate, captionNow, comradeOf, createWorld, sergeantAtGate, sergeantCame, shieldAgainst, soundNow,
@@ -16,13 +16,12 @@ const people = (w: World): number[] => [...w.bodies.kind.keys()].filter((i) => a
 const foes = (w: World): number[] => [...w.bodies.kind.keys()].filter((i) => inFight(w, i));
 const heal = (w: World): void => { for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) w.bodies.hp[i] = w.bodies.maxHp[i]; };
 
-/** `n` wizards by the well as it runs dry, with nobody left on the field; `saved` of the sinking were mended at the infirmary. */
+/** `n` wizards by the crystal as it bursts, with nobody left on the field; `saved` of the sinking were mended at the infirmary. */
 function dry(n = 1, saved = 0): World {
-  const w = createWorld(1, n, { room: 'opening', checkpoint: 'battery' }), [x, y] = siteOf(w.def).well!, st = w.enc.state;
+  const w = createWorld(1, n, { room: 'opening', checkpoint: 'battery-burst' }), [x, y] = siteOf(w.def).well!;
   PATIENTS.forEach((p, k) => { if (p.sinking && saved-- > 0) w.party!.saved[k] = 1; });
   for (let i = 0; i < n; i++) { w.bodies.x[i] = x - 3 + 2 * i; w.bodies.y[i] = y - 6; }
   w.walls.type[0] = 0;
-  st[0] = 1; st[1] = BSTEP.dry; w.battery!.flow[0] = 0; w.battery!.wellT[1] = 1;
   return w;
 }
 /** Steps until `done`, the wizards kept healthy, or fails after `s` seconds. */
@@ -30,20 +29,26 @@ function until(w: World, done: () => boolean, s: number, each: () => void = () =
   for (let t = 0; t < T(s); t++) { if (done()) return; heal(w); step(w, NONE); each(); }
   expect.fail(`nothing in ${s} s: step ${w.enc.state[1]}, guard ${[...w.battery!.guard]}`);
 }
+/** The first group beaten: the second, and she with it, are next. */
+const second = (w: World): void => { until(w, () => w.enc.state[3] > 0, 40, () => { if (w.enc.state[1] === BSTEP.hands && w.clock[0] % 30 === 0) for (const i of foes(w)) w.bodies.kind[i] = KIND.none; }); };
 const phase = (w: World): number => w.battery!.guard[GS.phase];
 
 describe('the sergeant at the battery', () => {
-  it('comes through the south gate as the first goblins are nearly on you, and floors the one nearest a wizard', () => {
+  it('comes with the second group, calls from the gate, and floors the goblin nearest a wizard', () => {
     const w = dry(), [gx, gy] = gate(w), said: string[] = [];
-    const hear = () => { const c = (captionNow(w, [0, 1]) ?? soundNow(w))?.key; if (c && said.at(-1) !== c) said.push(c); };
-    until(w, () => sergeantCame(w), 40, hear);
+    const hear = () => { const c = (captionNow(w, [0, 1]) ?? soundNow(w))?.key; if (c && said.at(-1) !== c) said.push(c); expect(w.events.some((e) => e.ev === EV.horn)).toBe(false); };
+    until(w, () => w.enc.state[1] === BSTEP.hands, 10, hear);
+    for (let t = 0; t < T(12); t++) { heal(w); step(w, NONE); hear(); }
+    expect(sergeantCame(w)).toBe(false); // the first group is yours
+    second(w);
+    until(w, () => sergeantCame(w), 3, hear);
     const her = sergeantAtGate(w);
     expect(w.bodies.y[her]).toBeGreaterThan(gy + 10); // down the road, not in front of you
-    expect(foes(w).length).toBeGreaterThan(0);
+    expect(foes(w).length + w.enc.left.reduce((a, c) => a + c, 0)).toBeGreaterThan(0);
     let through = false, prey = -1;
     const pass = () => { hear(); if (Math.abs(w.bodies.y[her] - gy) < 0.5) through ||= Math.abs(w.bodies.x[her] - gx) < 3.5; };
-    until(w, () => captionNow(w, [0, 1])?.key === 'thatWasTwo', 30, pass);
-    expect(phase(w)).toBe(GP.charge); // as she runs up, so that you look round
+    until(w, () => captionNow(w, [0, 1])?.key === 'keepAt', 30, pass);
+    expect(Math.abs(w.bodies.y[her] - gy)).toBeLessThan(GATE_HOLD.hail + 1); // as she comes in
     until(w, () => phase(w) === GP.lean, 30, () => {
       pass();
       if (phase(w) === GP.swing) prey = w.battery!.guard[GS.prey];
@@ -53,17 +58,36 @@ describe('the sergeant at the battery', () => {
     expect(w.bodies.hp[prey]).toBeGreaterThan(0); // yours to finish
     until(w, () => { const p = guardPost(w, her)!; return phase(w) === GP.post && Math.hypot(w.bodies.x[her] - p[0], w.bodies.y[her] - p[1]) < 0.3; }, 40);
     expect(w.battery!.guard[GS.charged]).toBe(1);
+    expect(said).toEqual(['keepAt']);
   });
 
-  it('the horn is a note of two blasts, once', () => {
-    const w = createWorld(1, 1, { room: 'opening', checkpoint: 'battery-well-failing' }), blasts: number[] = [];
-    until(w, () => w.enc.state[1] === BSTEP.hands, 60, () => { for (const e of w.events) if (e.ev === EV.horn) blasts.push(e.amount!); });
-    expect(blasts).toEqual([2]);
+  it('gets as far as a wizard fighting at the furthest lotus, so whoever fights there sees her', () => {
+    const w = dry(), towers = siteOf(w.def).towers, [gx, gy] = gate(w);
+    const [x, y] = [...towers].sort((p, q) => Math.hypot(q[0] - gx, q[1] - gy) - Math.hypot(p[0] - gx, p[1] - gy))[0];
+    w.bodies.x[0] = x; w.bodies.y[0] = y + 3;
+    second(w);
+    until(w, () => phase(w) === GP.lean, 40);
+    const her = sergeantAtGate(w);
+    expect(Math.hypot(w.bodies.x[her] - w.bodies.x[0], w.bodies.y[her] - w.bodies.y[0])).toBeLessThan(9);
+  });
+
+  it('the fight won, walks up beside the crystal before she speaks of it, and goes back once she has sent you west', () => {
+    const w = createWorld(1, 1, { room: 'opening', checkpoint: 'battery-repair' }), [x, y] = siteOf(w.def).well!, [, gy] = gate(w);
+    w.bodies.x[0] = x - 2; w.bodies.y[0] = y - 6;
+    until(w, () => captionNow(w, [0])?.key === 'getItLit', 6);
+    const her = sergeantAtGate(w), off = () => Math.hypot(w.bodies.x[her] - x, w.bodies.y[her] - y);
+    expect(off()).toBeLessThan(6);
+    until(w, () => w.battery!.mend[2] > 0, 1);
+    w.bodies.burn[w.battery!.mend[2] - 1] = 60;
+    until(w, () => captionNow(w, [0])?.key === 'goWest', 20);
+    expect(off()).toBeLessThan(6);
+    until(w, () => Math.abs(w.bodies.y[her] - gy) < 5, 20);
   });
 
   it('brings one guard, and whoever of the sinking was saved', () => {
     for (const [n, saved] of [[1, 0], [2, 2], [4, 3]]) {
       const w = dry(n, saved);
+      second(w);
       until(w, () => sergeantCame(w), 40);
       const who = people(w);
       expect(who.length).toBe(2 + saved);
@@ -75,6 +99,7 @@ describe('the sergeant at the battery', () => {
 
   it('they hold the gate: they go for what comes near and back, never out to the well', () => {
     const w = dry(2, 2), b = w.bodies, [gx, gy] = gate(w), [wx, wy] = siteOf(w.def).well!;
+    second(w);
     until(w, () => w.battery!.guard[GS.charged] === 1 && phase(w) === GP.post, 60);
     until(w, () => people(w).every((i) => { const p = guardPost(w, i)!; return Math.hypot(b.x[i] - p[0], b.y[i] - p[1]) < 1; }), 40);
     for (const i of foes(w)) b.kind[i] = KIND.none;
@@ -88,6 +113,7 @@ describe('the sergeant at the battery', () => {
 
   it('answers an archer shooting at them: the shield stops its bolts, she puts it on its back and comes back', () => {
     const w = dry(), b = w.bodies, [gx, gy] = gate(w);
+    second(w);
     until(w, () => sergeantCame(w), 40);
     until(w, () => people(w).every((i) => { const p = guardPost(w, i)!; return Math.hypot(b.x[i] - p[0], b.y[i] - p[1]) < 1 && phase(w) === GP.post; }), 40);
     const clear = () => { for (const i of foes(w)) b.kind[i] = KIND.none; w.enc.left.fill(0); };
@@ -113,6 +139,7 @@ describe('the sergeant at the battery', () => {
 
   it('nobody there dies: at the last of their health they go down, nothing goes for them, and they get up', () => {
     const w = dry(1, 1), b = w.bodies;
+    second(w);
     until(w, () => sergeantCame(w), 40);
     const i = people(w).find((k) => w.battery!.post[k] === POST.guard)!;
     b.hp[i] = -50;
@@ -128,6 +155,7 @@ describe('the sergeant at the battery', () => {
 
   it('is held by a wizard\'s cold or lightning, and goes on after', () => {
     const w = dry(), b = w.bodies;
+    second(w);
     until(w, () => phase(w) === GP.charge, 40);
     const her = sergeantAtGate(w), t = w.battery!.guard[GS.t], y = b.y[her];
     b.frozen[her] = 60;
@@ -142,11 +170,12 @@ describe('the sergeant at the battery', () => {
     step(w, NONE); step(w, NONE);
     const her = sergeantAtGate(w);
     expect(her).toBeGreaterThan(0);
+    const other = people(w).find((i) => i !== her)!;
     for (let t = 0; t < 60; t++) step(w, NONE);
-    expect(w.bodies.face[her]).toBe(0.75);
+    expect(w.bodies.face[other]).toBe(0.75);
     w.battery!.wellT[2] = 1;
-    for (let t = 0; t < T(12); t++) { step(w, NONE); expect(captionNow(w)?.who).not.toBe('Sergeant'); }
-    expect(people(w).map((i) => w.bodies.face[i])).toEqual([0.5, 0.5]);
+    for (let t = 0; t < T(12); t++) { step(w, NONE); }
+    expect(w.bodies.face[her]).toBe(0.5); // (the other has left to lead)
   });
 
   it('is gone from the world while nobody is near, back at her post when somebody is, and in the yard no more', () => {

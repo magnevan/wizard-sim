@@ -65,8 +65,8 @@ export interface BatterySite {
   readonly wallY: number;
   /** Extent of the shield or gate fire along x. */
   readonly gate: readonly [number, number];
-  /** The battery's end, in the opening only (battery-glass.ts): where the glass jams, the stores raiders loot, and the west gate they leave by. */
-  readonly jam: Pt | undefined;
+  /** The battery's end, in the opening only (battery-glass.ts): the last pylon the glass reaches, the stores raiders loot, and the west gate they leave by. */
+  readonly end: Pt | undefined;
   readonly loot: readonly Pt[];
   readonly west: Pt | undefined;
   /** The south gate, where the party comes in and the sergeant after it (battery-guard.ts). */
@@ -90,7 +90,7 @@ export function siteOf(def: RoomDef): BatterySite {
     gaps: def.portals.length ? def.portals : markersTagged(def, 'gap').filter((m) => m.id.startsWith(prefix)).map((m) => [m.x, m.y] as const),
     wallY: line.length ? line[0].y : BATTERY.wallY,
     gate: line.length >= 2 ? [Math.min(line[0].x, line[1].x), Math.max(line[0].x, line[1].x)] : [-BATTERY.gate, BATTERY.gate],
-    jam: point('glass-jam'), loot: markersTagged(def, 'loot-spot').map((m) => [m.x, m.y] as const), west: point(`${prefix}gate-west`), south: point(`${prefix}gate-south`),
+    end: point('glass-end'), loot: markersTagged(def, 'loot-spot').map((m) => [m.x, m.y] as const), west: point(`${prefix}gate-west`), south: point(`${prefix}gate-south`),
   };
   lastDef = def; lastSite = s;
   return s;

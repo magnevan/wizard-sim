@@ -19,3 +19,5 @@ topic: Sim and determinism
 **Rejected.** A wall slot per pane: the pool has few slots, and the party's own walls use them. Growing the terrain: it isn't rolled back.
 
 **Consequences.** Both battery hash trails moved. With the new byte left out of the pool `battery` keeps its old trail and `battery-lesson` parts first at tick 900, when the breath begins, so nothing before it changed. The breath and its coughs run in the sim-only `#battery` room too. The glass and the raiders don't, since that room has no `glass-jam` marker.
+
+**Later.** The clock starts when Fire lights the crystal, not at a press of X. The coughs and the jam are gone, and the glass stops at the `glass-end` marker ([the crystal is a body](2026-12-22-crystal-is-a-body.md)).

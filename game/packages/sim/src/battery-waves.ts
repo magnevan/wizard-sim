@@ -14,16 +14,17 @@
  *   SPRAY   goblins across the field down each driven lane. Teaches the flamethrower.
  *   PLACE   archers that stand off past the flamethrower. Teaches Place.
  *   BRUTE   one heavy one at the wall. Keep the flame on it.
- *   BREATH  the field stays empty for a while: the lotuses gutter and the well coughs (cough). It is about to fail.
- *   FREE    mixed groups, quietly, one after another, while the well fails (beat 5): its flow falls to nothing over
- *           WELL.fail, and the defences' pools refill slower and slower.
- *   DRY     the well has run dry (beat 6): everyone is stepped off their defence, the defences and the gate's fire go
- *           out, and WELL.surge later the infusion gives every wizard a Fire pool of its own (world.ts infused).
- *   HANDS   the enemies left come through the gate for you, and as many more as make it a fight (beat 7): your own fire now.
- *   AFTER   the last of them is down. X at the well mends it (repairPress).
- *   REPAIR  the repair under way and done: wellT[2] counts its ticks (the well rising and
- *           lighting again, the defences with it: art/power-down.ts). WELL.relit after the press the flow is
- *           full again and the defences can be possessed again. Then the glass comes back (battery-glass.ts).
+ *   FREE    three mixed groups, one after another. Each one beaten takes a step off the crystal's flow, so the defences'
+ *           pools refill slower, and the crystal, the lotuses and their lines show it (crystalState).
+ *   BREATH  the field is clear, for one breath.
+ *   HANDS   the crystal bursts: everyone at a defence is put down beside it, whoever is down gets up, and its Fire flies
+ *           to each wizard. Nothing hurts anybody till the last has landed (landing). The goblins leave the trees at the
+ *           burst, at a run, and reach you soon after: your own fire now.
+ *   AFTER   the last of them is down, and the crystal waits for Fire: any one touch of it, once the sergeant has begun to
+ *           ask (askLight). No Use button.
+ *   REPAIR  it is lit again: wellT[2] counts its ticks (its light runs out along the lines to the defences). WELL.relit
+ *           after the touch the flow is full again and the defences can be possessed. Then the glass comes back
+ *           (battery-glass.ts).
  *
  * Downed on foot, you sink below zero until healed back up (sink.ts), or the step is won (half health). With everyone
  * down, BWAVES.restartAfter later the party is up again, healed and refilled where it fell, and the step starts over
@@ -39,16 +40,17 @@ import { len } from './geom';
 import { BATTERY, siteOf, stepAway } from './battery';
 import { glassBack, sendRaiders, tickGlass, tickRaiders } from './battery-glass';
 import { guardAgain, guardThere, tickGuard } from './battery-guard';
-import { BTN, type PlayerInput } from './input';
-import { EV, KIND, MAX_PORTALS, MAX_SEATS, TERRAIN, alive, concMax, runeMax, unlock, type World } from './world';
+import { atan2Turns, cosTurns, sinTurns } from './trig';
+import { EV, KIND, MAX_PORTALS, MAX_SEATS, TERRAIN, alive, concMax, infused, runeMax, unlock, wellDry, type World } from './world';
 import { spawnEnemy } from './spawn';
-import { goStep, inFight, remaining, runScript, type Script } from './encounter';
+import { snuffFloor } from './surfaces';
+import { inFight, remaining, runScript, type Script } from './encounter';
 import { getUp } from './rally';
 import { allDown, forgetFalls, tickSink } from './sink';
 import type { Checkpoint } from './mode';
 import { WALL } from './compile';
 
-export const BSTEP = { arrive: 0, ring: 1, spray: 2, place: 3, brute: 4, breath: 5, free: 6, dry: 7, hands: 8, after: 9, repair: 10 } as const;
+export const BSTEP = { arrive: 0, ring: 1, spray: 2, place: 3, brute: 4, free: 5, breath: 6, hands: 7, after: 8, repair: 9 } as const;
 
 /** Each step's group, per driven lane, as [archetype, count]. */
 const GROUPS: Record<number, readonly (readonly [number, number])[]> = {
@@ -56,13 +58,13 @@ const GROUPS: Record<number, readonly (readonly [number, number])[]> = {
   [BSTEP.place]: [[ARCH.caster, 2]],
   [BSTEP.brute]: [[ARCH.brute, 1]],
 };
-/** After the lesson: these in turn. */
+/** After the lesson: these in turn, and then the crystal gives out. */
 const FREE: readonly (readonly (readonly [number, number])[])[] = [
   [[ARCH.swarmer, 4], [ARCH.caster, 1]],
   [[ARCH.brute, 1], [ARCH.swarmer, 3]],
   [[ARCH.caster, 2], [ARCH.swarmer, 3]],
 ];
-/** Through the gate once the well is dry, each lane in this order (beat 7); how many: handsShare. */
+/** On foot, each lane in this order; how many: handsShare. The sergeant comes with the second (battery-guard.ts). */
 const HANDS: readonly (readonly (readonly [number, number])[])[] = [
   [[ARCH.swarmer, 2], [ARCH.caster, 1], [ARCH.swarmer, 5]],
   [[ARCH.swarmer, 5]],
@@ -79,7 +81,7 @@ export const BWAVES = {
   overlap: 1, freePause: 0.5,
   spawnEvery: 0.5,
   /**
-   * On foot, with one rune: the enemies one wizard faces first, those still about as the well ran dry included, how many
+   * On foot, with one rune: the enemies one wizard faces first, how many
    * more each friend brings, and the fewest that come out of the trees for each wizard, and one more, however many are about. As many
    * come once more, when `last` of the first are left.
    */
@@ -87,8 +89,10 @@ export const BWAVES = {
   last: 2,
   /** u from the well the archers keep to on foot, so that the last of them can't back away across the whole map. */
   footStand: 15,
-  /** s of empty field after the brute's own pause; the well's coughs in it, each [at s, for s, how far its flow drops]. */
-  breath: 8.5, coughs: [[1.2, 0.8, 0.55], [4, 1, 0.75], [6.8, 1.5, 0.95]],
+  /** How many times their own pace the enemies on foot come at, till they are this near a wizard (u). */
+  rush: 1.5, rushTo: 15,
+  /** u round the crystal at which it puts down whoever was at a defence, the turns between two of them, and the turns the two sides keep from due north, where the crystal's frame would hide them. */
+  arc: 5.5, arcGap: 0.08, arcOff: 0.06,
   /** Archers here keep this far off their defence's muzzle: past the flamethrower, inside Place's 18. */
   archerStandoff: 13,
   /** How far out from the wall's line enemies stand to batter it, and north of the stakes they hack at. */
@@ -158,17 +162,17 @@ export function laneTarget(w: World, i: number): number {
 }
 
 /** An enemy out of the trees, sent at defence `k`'s lane (-1: none, it hunts wizards as anywhere else). */
-function spawnAt(w: World, k: number, arch: number, x: number, y: number, loop: number): void {
+function spawnAt(w: World, k: number, arch: number, x: number, y: number, loop: number, speed = 1): void {
   // The opening has no campaign health bonus. Keep the final attackers within reach of hand casts.
   const hpMult = siteOf(w.def).lotus ? (arch === ARCH.brute ? 0.36 : arch === ARCH.caster ? 0.52 : 0.65) : 1 + 0.3 * loop;
-  const i = spawnEnemy(w, arch, x, y, { hpMult, face: 0.25 });
+  const i = spawnEnemy(w, arch, x, y, { hpMult, face: 0.25, speed });
   if (i >= 0) w.battery!.lane[i] = k;
 }
 
 /** The j-th of slot k's group, out of its gap in a loose knot; once the well is dry they come for the wizards, not a lane. */
 function spawnFromGap(w: World, k: number, arch: number, j: number, lap: number): void {
-  const e = w.enc;
-  spawnAt(w, w.enc.state[1] === BSTEP.hands ? -1 : k, arch, e.px[k] + ((j % 3) - 1) * BWAVES.spread, e.py[k] - (j % 2) * 0.8, lap);
+  const e = w.enc, foot = e.state[1] === BSTEP.hands;
+  spawnAt(w, foot ? -1 : k, arch, e.px[k] + ((j % 3) - 1) * BWAVES.spread, e.py[k] - (j % 2) * 0.8, lap, foot ? BWAVES.rush : 1);
 }
 
 /** What wizard k's lane sends on foot (of at most `most`): its share of what the enemies already about leave to come. */
@@ -189,7 +193,7 @@ function aboutNow(w: World): number {
  * is dry, a share for each wizard (from the gap nearest the defence of the same number).
  */
 function openGroup(w: World, groups: readonly (readonly [number, number])[]): void {
-  const e = w.enc, d = w.battery!, towers = towersOf(w), gaps = siteOf(w.def).gaps, dry = w.enc.state[1] >= BSTEP.dry;
+  const e = w.enc, d = w.battery!, towers = towersOf(w), gaps = siteOf(w.def).gaps, dry = w.enc.state[1] >= BSTEP.hands;
   const n = groups.reduce((s, [, c]) => s + c, 0);
   for (let k = 0; k < MAX_PORTALS; k++) {
     e.left[k] = e.total[k] = 0;
@@ -202,43 +206,50 @@ function openGroup(w: World, groups: readonly (readonly [number, number])[]): vo
 }
 
 
-/**
- * Beat 5: the well's flow falls, and once it's out the well runs dry when no defence has a whole rune left (or after
- * WELL.grace, so holding a rune back doesn't stall it).
- */
-function failWell(w: World): void {
-  const d = w.battery!, s = w.seats;
-  d.flow[0] = Math.max(0, d.flow[0] - 1 / T(WELL.fail));
-  if (d.flow[0] > 0) return;
-  d.wellT[0]++;
-  let held = false;
-  for (let i = 0; i < MAX_SEATS; i++) if (d.drive[i] >= 0 && s.runes[i * N_EL + EL.fire - 1] >= 1) held = true;
-  if (held && d.wellT[0] < T(WELL.grace)) return;
-  runDry(w);
+/** What is left of the flow by now: a step less for each group of FREE beaten. */
+function drain(w: World): void {
+  const f = w.battery!.flow, beaten = w.enc.state[1] === BSTEP.breath ? FREE.length : Math.max(0, w.enc.state[3]);
+  f[0] = Math.max(Math.min(f[0], 1 - WELL.step * beaten), f[0] - WELL.step / T(WELL.ease));
 }
 
-/** The breath's tick (`left` ticks of it to go): the well's flow drops out for a moment and comes back, three times, worse each time. */
-function cough(w: World): void {
-  const d = w.battery!, t = T(BWAVES.breath) - w.enc.state[2], well = siteOf(w.def).well;
-  d.flow[0] = 1;
-  if (w.enc.state[2] <= 0) return; // the first tick: its timer isn't set yet
-  for (const [at, long, deep] of BWAVES.coughs) {
-    const k = (t - T(at)) / T(long);
-    if (k < 0 || k >= 1) continue;
-    d.flow[0] = 1 - deep * (k < 0.15 ? k / 0.15 : (1 - k) / 0.85);
-    if (t === T(at) && well) w.events.push({ tick: w.clock[0], kind: 'note', who: -1, x: well[0], y: well[1], amount: deep, ev: EV.wellCough });
-  }
+/** Ticks after the burst at which its Fire has landed on the last wizard. */
+const landing = (w: World): number => T(WELL.surge) + T(WELL.land) + T(WELL.stagger) * (w.seats.active.reduce((n, a) => n + (a ? 1 : 0), 0) - 1);
+/** From the burst till its Fire has landed on the last wizard nothing hurts anybody (Mode.unhurt). */
+export const crystalHolds = (w: World, i: number): boolean => i < MAX_SEATS && wellDry(w) && !infused(w);
+
+/** How much of what the crystal gives has gone by now, 0 to 1 at the last group of FREE. */
+export const drained = (w: World): number => (w.battery ? Math.min(1, (1 - w.battery.flow[0]) / (WELL.step * FREE.length)) : 0);
+
+/** What the battery's crystal is doing, for the picture: `k` runs 0 to 1 through a state, and is 0 where nothing runs. */
+export interface CrystalState { is: 'healthy' | 'failing' | 'burst' | 'dead' | 'relit'; k: number }
+/** How badly it is failing as you arrive, before it has given up anything: the lotuses already stutter with it. */
+const FAILING_FROM = 0.33;
+/** The crystal's state, from the world's state alone. A well with no battery in play is healthy. */
+export function crystalState(w: World): CrystalState {
+  const d = w.battery;
+  if (!d || !siteOf(w.def).well) return { is: 'healthy', k: 0 };
+  if (d.wellT[2] > 0) return { is: 'relit', k: Math.min(1, d.wellT[2] / T(WELL.relit)) };
+  if (d.wellT[1] > 0) return d.wellT[1] <= T(WELL.burst) ? { is: 'burst', k: d.wellT[1] / T(WELL.burst) } : { is: 'dead', k: 0 };
+  return { is: 'failing', k: FAILING_FROM + (1 - FAILING_FROM) * drained(w) };
 }
 
-/** Beat 6: everyone at a defence is put back where they stepped up, and the well goes dark (the gate's fire gutters: below). */
-function runDry(w: World): void {
-  const d = w.battery!, tick = w.clock[0];
-  goStep(w, LESSON, BSTEP.dry); d.wellT[1] = 1;
-  w.enc.left.fill(0); // what was still to come out of the trees stays there
-  for (let i = 0; i < MAX_SEATS; i++) if (d.drive[i] >= 0) stepAway(w, i);
-  const well = siteOf(w.def).well;
+/** The crystal gives out with the field clear: whoever was at a defence is put down in an arc north of it, from west to east as they stood, facing it. */
+function burst(w: World): void {
+  const d = w.battery!, b = w.bodies, tick = w.clock[0], { well, towers } = siteOf(w.def), at: number[] = [];
+  d.wellT[1] = 1; d.flow[0] = 0; d.lane.fill(-1);
+  for (let i = 0; i < MAX_SEATS; i++) if (d.drive[i] >= 0) at.push(i);
+  at.sort((p, q) => towers[d.drive[p]][0] - towers[d.drive[q]][0]);
+  at.forEach((i, k) => {
+    if (well) {
+      const o = k - (at.length - 1) / 2, a = 0.75 + o * BWAVES.arcGap + (o < 0 ? -1 : 1) * BWAVES.arcOff;
+      d.homeX[i] = well[0] + cosTurns(a) * BWAVES.arc; d.homeY[i] = well[1] + sinTurns(a) * BWAVES.arc;
+    }
+    stepAway(w, i);
+    if (well) b.face[i] = atan2Turns(well[1] - b.y[i], well[0] - b.x[i]);
+  });
+  raiseDowned(w);
   if (well) w.events.push({ tick, kind: 'burst', who: -1, x: well[0], y: well[1], amount: 1, look: EL.fire, ev: EV.wellDry, text: 'dry' });
-  if (well && siteOf(w.def).lotus) w.events.push({ tick, kind: 'note', who: -1, x: well[0], y: well[1], amount: 2, ev: EV.horn });
+  sendRaiders(w);
 }
 
 /** WELL.gutter after the well runs dry, the gate's fire is out (the view lowers it till then: view-structures.ts curtain). */
@@ -251,63 +262,55 @@ function gutterGate(w: World): void {
   }
 }
 
-/** The infusion: a Fire pool of your own lights, full (world.ts infused), and the enemies left stop battering walls and come for you. */
-function infuse(w: World): void {
-  const d = w.battery!, s = w.seats, b = w.bodies;
-  for (let i = 0; i < MAX_SEATS; i++) {
-    if (!s.active[i]) continue;
-    s.runes[i * N_EL + EL.fire - 1] = WELL.own;
-    w.events.push({ tick: w.clock[0], kind: 'burst', who: i, x: b.x[i], y: b.y[i], amount: 1, look: EL.fire, ev: EV.infuse, text: 'infuse' });
-  }
-  d.lane.fill(-1);
-  unlock(w, EL.fire, WELL.own); // the party keeps it: Fire is yours from here on, in every area after this one
-  goStep(w, LESSON, BSTEP.hands); // its group sets out as the ones already about turn on you
+/** The crystal's Fire sets out for every wizard (the picture: client view3d/fx/infusion.ts). */
+function surge(w: World): void {
+  const well = siteOf(w.def).well;
+  if (well) w.events.push({ tick: w.clock[0], kind: 'burst', who: -1, x: well[0], y: well[1], amount: 1, look: EL.fire, ev: EV.infuse, text: 'infuse' });
 }
 
-/** How far (u) seat i stands from the well's middle while it waits to be mended (the fight over, the seat up); else Infinity. */
+/** And has landed on the last of them: a Fire pool of your own, full. */
+function infuse(w: World): void {
+  w.battery!.wellT[0] = 1;
+  unlock(w, EL.fire, WELL.own); // the party keeps it: Fire is yours from here on, in every area after this one
+  for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) w.seats.runes[i * N_EL + EL.fire - 1] = WELL.own;
+}
+
+/** How far (u) seat i stands from the crystal's middle while it waits for Fire (the seat up); else Infinity. */
 export function wellAway(w: World, i: number): number {
-  if (!w.battery || w.enc.state[1] !== BSTEP.after || !alive(w, i)) return Infinity;
+  if (!w.battery?.mend[1] || w.enc.state[1] !== BSTEP.after || !alive(w, i)) return Infinity;
   const well = siteOf(w.def).well;
   return well ? len(well[0] - w.bodies.x[i], well[1] - w.bodies.y[i]) : Infinity;
 }
 
-/** What the well's crystal shows, for the view: `k` runs 0..1 through a state, and is 0 where nothing runs. */
-export interface CrystalState { is: 'healthy' | 'failing' | 'burst' | 'dead' | 'relit'; k: number }
-/** How badly the crystal is failing before anyone takes a defence: the lotuses already stutter with it. */
-const FAILING_FROM = 0.33;
-/**
- * The crystal's state, from the world's state alone. It is failing from the start, worse as the flow falls; the burst runs
- * for WELL.burst from the tick it runs dry; relit runs for WELL.relit from the mending, then stays at 1. A well with no
- * battery in play is healthy.
- */
-export function crystalState(w: World): CrystalState {
-  const d = w.battery;
-  if (!d || !siteOf(w.def).well) return { is: 'healthy', k: 0 };
-  if (d.wellT[2] > 0) return { is: 'relit', k: Math.min(1, d.wellT[2] / T(WELL.relit)) };
-  if (d.wellT[1] > T(WELL.burst)) return { is: 'dead', k: 0 };
-  if (d.wellT[1] > 0) return { is: 'burst', k: d.wellT[1] / T(WELL.burst) };
-  return { is: 'failing', k: FAILING_FROM + (1 - FAILING_FROM) * (1 - d.flow[0]) };
-}
+/** From here on the dead crystal takes Fire. */
+export function askLight(w: World): void { if (w.battery && w.enc.state[1] === BSTEP.after) w.battery.mend[1] = 1; }
 
-/** Can seat i mend the well now: standing within WELL.repairReach of it? */
-export const wellNear = (w: World, i: number): boolean => wellAway(w, i) < WELL.repairReach;
-
-/** The Use button, on the press edge, at the well once the fight is over: the repair begins (any one wizard's press does it for all). */
-export function repairPress(w: World, inputs: readonly PlayerInput[]): void {
-  const s = w.seats;
-  for (let i = 0; i < MAX_SEATS; i++) {
-    const inp = inputs[i];
-    if (!inp || !s.active[i] || !(inp.buttons & ~s.prevButtons[i] & BTN.use)) continue;
-    const away = wellAway(w, i), well = siteOf(w.def).well;
-    if (away < WELL.repairReach) { w.enc.state[1] = BSTEP.repair; w.battery!.wellT[2] = 1; return; }
-    if (away < WELL.repairSee) w.events.push({ tick: w.clock[0], kind: 'note', who: i, x: well![0], y: well![1], ev: EV.wellCall });
+/** The dead crystal: a body only Fire reaches stands in it while it waits, and the first touch, anybody's, lights it for all. */
+function tickMend(w: World): void {
+  const d = w.battery!, m = d.mend, b = w.bodies, well = siteOf(w.def).well;
+  if (!well) return;
+  // (nobody to ask for it in a room where nobody speaks)
+  if (++m[0] >= T(WELL.wait) || !w.talk) askLight(w);
+  if (!m[1]) return;
+  const i = m[2] - 1;
+  // (none yet, or no room for it, or something else took it away)
+  if (i < 0 || b.kind[i] !== KIND.enemy || b.arch[i] !== ARCH.crystal) {
+    snuffFloor(w, well[0], well[1], ARCHETYPES[ARCH.crystal].radius); // what the fight left burning there is nobody's answer
+    m[2] = spawnEnemy(w, ARCH.crystal, well[0], well[1]) + 1;
+    return;
   }
+  if (b.burn[i] <= 0 && b.hp[i] >= b.maxHp[i]) return;
+  b.kind[i] = KIND.none; m[2] = 0; m[1] = 0;
+  w.enc.state[1] = BSTEP.repair; d.wellT[2] = 1;
+  w.events.push({ tick: w.clock[0], kind: 'note', who: -1, x: well[0], y: well[1], ev: EV.wellLit });
 }
 
 /** Is anyone at a defence? */
 const driven = (w: World): boolean => w.battery!.drive.some((k) => k >= 0);
 /** Before the well is dry nothing comes while nobody is at a defence. */
 const nobodyAtADefence = (w: World): boolean => !driven(w);
+/** With the last group beaten the crystal gives out whoever is where. */
+const restOfFree = (w: World): boolean => !driven(w) && !(w.enc.state[3] >= FREE.length - 1 && remaining(w) === 0);
 
 /** As you arrive: goblins hacking at the stakes out in front of every defence (they take their spots: holdSpot). */
 function arrivals(w: World): void {
@@ -331,14 +334,32 @@ function breach(w: World): void {
     y: wl.y1[0], amount: 1, look: EL.shield, ev: EV.wallBreak });
 }
 
-/** The well's clockwork, ahead of the runner each tick: the repair's fade, the gate guttering, the well failing, the infusion. */
+/** The crystal's clockwork, ahead of the runner each tick: its light coming back, the gate guttering, its Fire setting out and landing. */
 function wellClock(w: World): boolean {
   const d = w.battery!, st = w.enc.state;
   if (d.wellT[2] > 0) { if (++d.wellT[2] === T(WELL.relit)) { d.flow[0] = 1; d.spent.fill(0); } tickGlass(w); return true; }
-  if (d.wellT[1] > 0) { d.wellT[1]++; if (d.wellT[1] === T(WELL.gutter)) gutterGate(w); }
-  if (st[1] === BSTEP.free) failWell(w);
-  if (st[1] === BSTEP.dry) { if (d.wellT[1] > T(WELL.surge)) infuse(w); return true; }
+  if (d.wellT[1] > 0) {
+    d.wellT[1]++;
+    if (d.wellT[1] === T(WELL.gutter)) gutterGate(w);
+    if (!infused(w)) {
+      w.bodies.burn.fill(0, 0, MAX_SEATS); // (what they were already burning with, too)
+      if (d.wellT[1] === T(WELL.surge)) surge(w);
+      if (d.wellT[1] >= landing(w)) infuse(w);
+    }
+  }
+  if (st[1] === BSTEP.after) tickMend(w);
   return false;
+}
+
+/** The enemies on foot come at a run, and slow to their own pace as they reach a wizard, or are hit. */
+function tickRush(w: World): void {
+  const b = w.bodies;
+  for (let i = MAX_SEATS; i < b.kind.length; i++) {
+    if (b.speedMult[i] !== BWAVES.rush || !inFight(w, i)) continue;
+    let near = b.hp[i] < b.maxHp[i];
+    for (let s = 0; s < MAX_SEATS && !near; s++) near = !!w.seats.active[s] && alive(w, s) && len(b.x[s] - b.x[i], b.y[s] - b.y[i]) < BWAVES.rushTo;
+    if (near) b.speedMult[i] = 1;
+  }
 }
 
 /** A step is won: whoever is still down gets up, as when a Survive wave is cleared. */
@@ -356,7 +377,7 @@ export const atRest = (w: World): boolean => !!w.battery && w.enc.state[1] >= BS
 /**
  * Everyone is down: the step's enemies go, the party gets up where it fell with full health and pools, and the step
  * starts over. The defences' steps send their groups down the driven lanes only, and nobody is driving now, so they
- * go back to just before their group: it comes once someone takes a defence again. The well keeps failing meanwhile.
+ * go back to just before their group: it comes once someone takes a defence again. The crystal keeps what it has lost.
  */
 function restart(w: World): void {
   w.battery!.spent.fill(0); // the defences' pools are full again, like the party's
@@ -395,8 +416,8 @@ function tickDowned(w: World): void {
 
 /**
  * The lesson as a script (encounter.ts), its steps in BSTEP's order (the client's battery-text.ts shows each step's
- * prompt by number). A step won gets the downed up (raiseDowned). FREE leaves through the well failing (failWell), DRY through the infusion (infuse); AFTER waits
- * for the press at the well (repairPress).
+ * prompt by number). A step won gets the downed up (raiseDowned). AFTER waits for Fire at
+ * the crystal (tickMend).
  */
 export const LESSON: Script = {
   every: BWAVES.spawnEvery,
@@ -411,31 +432,34 @@ export const LESSON: Script = {
     { id: 'spray', enter: raiseDowned, groups: [GROUPS[BSTEP.spray]], hold: nobodyAtADefence },
     { id: 'place', enter: raiseDowned, groups: [GROUPS[BSTEP.place]], hold: nobodyAtADefence },
     { id: 'brute', enter: raiseDowned, groups: [GROUPS[BSTEP.brute]], hold: nobodyAtADefence },
-    { id: 'breath', enter: raiseDowned, wait: () => BWAVES.breath, tick: cough },
-    { id: 'free', enter: (w) => { raiseDowned(w); w.battery!.flow[0] = 1; }, groups: FREE, cycle: 'loop', hold: nobodyAtADefence, overlap: BWAVES.overlap, pause: BWAVES.freePause },
-    { id: 'dry', end: true },
-    { id: 'hands', enter: (w) => { raiseDowned(w); sendRaiders(w); }, groups: HANDS, cycle: 'list', overlap: BWAVES.last, pause: BWAVES.freePause },
+    { id: 'free', enter: raiseDowned, tick: drain, groups: FREE, cycle: 'list', hold: restOfFree, overlap: BWAVES.overlap, pause: BWAVES.freePause },
+    { id: 'breath', wait: () => WELL.breath, tick: drain },
+    { id: 'hands', enter: burst, groups: HANDS, cycle: 'list', overlap: BWAVES.last, pause: BWAVES.freePause },
     { id: 'after', enter: raiseDowned, end: true },
     { id: 'repair', end: true },
   ],
 };
 
 /**
- * Where the battery can be started from (the chapter jump, saves). The well failing: past the lesson, into the free
- * fights with the well nearly out, so beats 5 to 7 come in about 11 s. The repair: the well just dry and the fight
- * over, with a Fire rune of your own; Use at the well is next.
+ * Where the battery can be started from (the chapter jump, saves). The crystal failing: past the lesson, its last group
+ * next. The crystal bursting: that group beaten, nobody at a defence. The repair: the fight on foot over, with a Fire
+ * rune of your own, and the crystal waiting for it.
  */
 export const BATTERY_CHECKPOINTS: readonly Checkpoint[] = [
   { id: 'start', name: 'Arriving at the wall', apply: () => {} },
   {
-    id: 'well-failing', name: 'The well failing',
-    apply: (w) => { const st = w.enc.state; st[0] = 1; st[1] = BSTEP.free; st[2] = 0; st[3] = 0; w.battery!.flow[0] = 0.15; },
+    id: 'well-failing', name: 'The crystal failing',
+    apply: (w) => { const st = w.enc.state; st[0] = 1; st[1] = BSTEP.free; st[2] = 0; st[3] = FREE.length - 2; w.battery!.flow[0] = 1 - WELL.step * st[3]; },
+  },
+  {
+    id: 'burst', name: 'The crystal bursting',
+    apply: (w) => { const st = w.enc.state; st[0] = 1; st[1] = BSTEP.breath; st[2] = 0; st[3] = 0; w.battery!.flow[0] = 1 - WELL.step * (FREE.length - 1); },
   },
   {
     id: 'repair', name: 'The repair',
     apply: (w) => {
-      const st = w.enc.state; st[0] = 1; st[1] = BSTEP.after; st[2] = 0; st[3] = 0;
-      w.battery!.flow[0] = 0; w.battery!.wellT[1] = T(WELL.gutter) - 1; // the gate's fire goes out on the next tick
+      const st = w.enc.state, d = w.battery!; st[0] = 1; st[1] = BSTEP.after; st[2] = 0; st[3] = 0;
+      d.flow[0] = 0; d.wellT[0] = 1; d.wellT[1] = T(WELL.gutter) - 1; // the gate's fire goes out on the next tick
       for (let i = 0; i < MAX_SEATS; i++) w.seats.runes[i * N_EL + EL.fire - 1] = WELL.own;
       unlock(w, EL.fire, WELL.own); // past the infusion
       sendRaiders(w, true); guardThere(w);
@@ -446,14 +470,14 @@ export const BATTERY_CHECKPOINTS: readonly Checkpoint[] = [
 /** The last checkpoint the battery has passed. */
 export function batteryReached(w: World): string {
   const s = w.enc.state[1];
-  return s >= BSTEP.after ? 'repair' : s >= BSTEP.breath ? 'well-failing' : 'start';
+  return s >= BSTEP.after ? 'repair' : s >= BSTEP.hands ? 'burst' : s >= BSTEP.free ? 'well-failing' : 'start';
 }
 
 export function tickBatteryWaves(w: World): void {
   tickDowned(w);
-  if (w.enc.state[1] >= BSTEP.hands) tickRaiders(w);
+  if (w.enc.state[1] >= BSTEP.hands) { tickRaiders(w); tickRush(w); }
   runScript(w, LESSON);
-  tickGuard(w, w.enc.state[1] === BSTEP.hands, w.enc.state[1] > BSTEP.hands);
+  tickGuard(w, w.enc.state[1] === BSTEP.hands, w.enc.state[1] > BSTEP.hands, w.enc.state[3] > 0);
 }
 
 /** On foot an archer keeps its distance as anywhere, but stays round the well; undefined while that needs no help. */

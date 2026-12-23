@@ -16,6 +16,7 @@ import { floorDisc } from './surfaces';
 import { EL, N_EL, elementName } from './elements';
 import { len } from './geom';
 import { terrainAlong, terrainNear } from './terrain';
+import { ARCHETYPES } from './archetypes';
 import { DEVICE, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, TEAM, TERRAIN, WARD, alive, freeDevice, type Bodies, type World } from './world';
 
 /** What clipRay and wallAt return for the room's terrain: never a slot in w.walls. (Which segment it was never matters.) */
@@ -268,7 +269,7 @@ export function collideWalls(w: World): void {
   if (!nr && !tr.n) return;
   const out = tr.out;
   for (let i = 0; i < b.kind.length; i++) {
-    if (!alive(w, i) || b.kind[i] === KIND.dummy) continue;
+    if (!alive(w, i) || b.kind[i] === KIND.dummy || (b.kind[i] === KIND.enemy && ARCHETYPES[b.arch[i]].inStone)) continue;
     const min = b.r[i] + STRUCT.wallThickness;
     let n = terrainNear(tr, b.x[i], b.y[i], min);
     for (let q = 0; q < n; q++) {

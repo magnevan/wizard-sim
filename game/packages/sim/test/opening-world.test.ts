@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BATTERY, BODY, TEAM, BSTEP, BTN, CAMPAIGN, CASTING, EL, KIND, MAX_SEATS, NO_INPUT, ROOMS, ROUTE, RUNES, WALL, bindMax, createTerrain, createWorld, markerOf, runeMax, specOf, step, terrainNear,
+  BATTERY, BODY, TEAM, BSTEP, BTN, CAMPAIGN, CASTING, EL, KIND, MAX_SEATS, NO_INPUT, ROOMS, ROUTE, RUNES, T, WALL, WELL, bindMax, createTerrain, createWorld, markerOf, runeMax, specOf, step, terrainNear,
   wellDry, yardSteps, type RoomDef,
 } from '../src';
 import { siteOf } from '../src/battery';
@@ -228,19 +228,19 @@ describe('the battery in the one world, and its fight', () => {
     take(w);
     for (const s of [BSTEP.spray, BSTEP.place, BSTEP.brute, BSTEP.free]) {
       clear(w);
-      idle(w, BWAVES.pause + 4 + (s === BSTEP.free ? BWAVES.breath : 0));
+      idle(w, BWAVES.pause + 4);
       expect(w.enc.state[1]).toBe(s);
       for (const i of enemies(w)) expect(Math.abs(w.bodies.x[i] - site.towers[1][0])).toBeLessThan(14);
     }
   });
 
-  it('sends every group of the lesson and the free fights out of the treeline gaps, north and off screen', () => {
+  it('sends every group of the lesson and the last fights out of the treeline gaps, north and off screen', () => {
     const w = createWorld(1, 1, { room: 'opening', checkpoint: 'battery' });
     idle(w, 1);
     take(w);
     const north = Math.max(...site.gaps.map((g) => g[1]));
     expect(site.towers[1][1] - north).toBeGreaterThan(25); // the game camera shows about 20 u north of a driver
-    for (let group = 0; group < 7; group++) { // spray, Place, brute, and a lap of the free fights and more
+    for (let group = 0; group < 6; group++) { // spray, Place, brute, and the three after
       clear(w);
       let seen: number[] = [];
       for (let t = 0; t < 900 && !seen.length; t++) { step(w, NO_INPUTS); seen = enemies(w); }
@@ -252,18 +252,18 @@ describe('the battery in the one world, and its fight', () => {
     expect(w.enc.state[1]).toBe(BSTEP.free);
   });
 
-  it('runs the well dry from its checkpoint, and Use at the well after the fight starts the repair', () => {
+  it('bursts the crystal from its checkpoint, and Fire at it after the fight lights it', () => {
     const w = createWorld(1, 1, { room: 'opening', checkpoint: 'battery-well-failing' });
     take(w);
-    for (let t = 0; t < 120 && !wellDry(w); t++) { clear(w); idle(w, 1); }
+    for (let t = 0; t < 20 && !wellDry(w); t++) { clear(w); idle(w, 1); }
     expect(wellDry(w)).toBe(true);
     expect(w.battery!.drive[0]).toBe(-1);
     const r = createWorld(1, 1, { room: 'opening', checkpoint: 'battery-repair' });
     expect(r.walls.type[0]).toBe(WALL.none);
     const [x, y] = site.well!;
     r.bodies.x[0] = x; r.bodies.y[0] = y + 3;
-    step(r, NO_INPUTS);
-    step(r, [{ ...NO_INPUT, buttons: BTN.use }, NO_INPUT, NO_INPUT, NO_INPUT]);
+    r.bodies.face[0] = 0.75;
+    for (let t = 0; t < T(WELL.wait + 2); t++) step(r, [{ ...NO_INPUT, aimY: -96, press0: r.battery!.mend[2] && t % 60 === 0 ? EL.fire : 0, buttons: t % 60 > 3 && t % 60 < 40 ? BTN.force : 0 }, NO_INPUT, NO_INPUT, NO_INPUT]);
     expect(r.enc.state[1]).toBe(BSTEP.repair);
     expect(BATTERY.arriveReach).toBeGreaterThan(Math.hypot(at('battery--start-0')[0] - x, at('battery--start-0')[1] - y));
   });

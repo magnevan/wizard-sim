@@ -4,7 +4,7 @@
  * far-off sound told in words has nobody to stand over, so it is a line at the top; a place's name stands there large, with no box. Their look follows the painted HUD
  * (hud-style.ts). They take no input.
  */
-import { MAX_SEATS, captionNow, lineWho, soundNow, speakerAt, speakerBody, speakingFor, type Line, type SpeakerKey, type World } from '@wizard-sim/sim';
+import { MAX_SEATS, captionNow, lineWho, siteOf, soundNow, speakerAt, speakerBody, speakingFor, wellDry, type Line, type SpeakerKey, type World } from '@wizard-sim/sim';
 import { placeSpeech, type Rect, type Side } from './speech-place';
 
 const CSS = `
@@ -38,6 +38,8 @@ export const HEAD = 2.8;
 const HEADS: Partial<Record<SpeakerKey, number>> = { sergeant: 3.3, gateSergeant: 3.3 };
 /** A wizard's hat's tip (u). */
 const HAT = 3.1;
+/** u: how much of the battery's crystal and its stone the words keep off, once it has burst; and how high its arms stand, where a box at the view's edge would read as the crystal's own words. */
+const CRYSTAL = { high: 4.5, half: 2, arms: 7.5 };
 /** Per s: how fast the box moves over when it changes side. */
 const EASE = 16;
 
@@ -79,12 +81,12 @@ export class Captions {
 
   /** One frame, for the player in `seat` (below 0: a watcher, who hears what any wizard does). */
   update(w: World, seat: number, v: CaptionView): void {
-    if (!w.talk) { this.say.show(undefined); this.sound.show(undefined); return; }
-    this.sound.show(soundNow(w));
+    if (!w.talk) { this.say.show(w, undefined); this.sound.show(w, undefined); return; }
+    this.sound.show(w, soundNow(w));
     let seats = this.everyone;
     seats.length = 0;
     if (seat >= 0) seats.push(seat); else for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) seats.push(i);
-    const line = captionNow(w, seats), by = line?.by, fresh = this.say.show(line);
+    const line = captionNow(w, seats), by = line?.by, fresh = this.say.show(w, line);
     if (!by) return; // an ending line keeps its place as it fades
     const body = speakerBody(w, by), spot = body >= 0 ? v.at(body) : speakerAt(w, by, Math.max(0, speakingFor(w, by)));
     if (!spot) return;
@@ -93,7 +95,15 @@ export class Captions {
       const [x, y] = v.at(seat), top = v.toScreen(x, y, HAT), foot = v.toScreen(x, y, 0), half = (foot.y - top.y) * 0.3;
       keep.push({ x0: top.x - half, y0: top.y, x1: top.x + half, y1: foot.y });
     }
-    const past: Rect[] = [], person = (x: number, y: number) => {
+    // what the words are about
+    const well = wellDry(w) ? siteOf(w.def).well : undefined;
+    if (well) {
+      const top = v.toScreen(well[0], well[1], CRYSTAL.high), foot = v.toScreen(well[0], well[1] + CRYSTAL.half, 0), side = v.toScreen(well[0] + CRYSTAL.half, well[1], 0).x - top.x;
+      keep.push({ x0: top.x - side, y0: top.y, x1: top.x + side, y1: foot.y });
+    }
+    const past: Rect[] = [], arms = well && keep.at(-1)!;
+    if (arms) past.push({ ...arms, y0: v.toScreen(well[0], well[1], CRYSTAL.arms).y });
+    const person = (x: number, y: number) => {
       const top = v.toScreen(x, y, HAT), foot = v.toScreen(x, y, 0), half = (foot.y - top.y) * 0.3;
       past.push({ x0: top.x - half, y0: top.y, x1: top.x + half, y1: foot.y });
     };
@@ -155,14 +165,14 @@ class Box {
   stale(): void { this.old = true; }
 
   /** Shows a line, or fades the last one out with its words; true when it has just come up. */
-  show(line: Line | undefined): boolean {
+  show(w: World, line: Line | undefined): boolean {
     const key = line?.key ?? '', fresh = key !== this.shown;
     if (!fresh && !(this.old && key)) return false;
     this.shown = key;
     this.root.classList.toggle('on', !!line);
     if (!line) return false;
     this.root.classList.toggle('title', !!line.title);
-    this.who.textContent = lineWho(line); this.words.textContent = line.text;
+    this.who.textContent = lineWho(line, w); this.words.textContent = line.text;
     this.fit();
     this.old = false;
     return fresh;

@@ -66,6 +66,7 @@ export { AMBUSH, AMBUSH_PHASE, AS, ATAG, ambushAt, ambushSoldier, ambushThanks, 
 export { DRILL, DRILL_RULES, stageDrill } from './director-drill';
 export * from './drum';
 export * from './flame';
+export * from './ice';
 export * from './yard-fire';
 export { SLIPPED, crossing, isCinder, newsBody } from './slipped';
 export * from './basin';

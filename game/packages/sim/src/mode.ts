@@ -9,7 +9,7 @@ import type { Blow } from './blows';
 import type { PlayerInput } from './input';
 import type { CheatState, PartyState, Room, World } from './world';
 
-export type ModeId = 'sandbox' | 'survive' | 'battery' | 'yard' | 'court' | 'infirmary' | 'drum' | 'flame' | 'opening';
+export type ModeId = 'sandbox' | 'survive' | 'battery' | 'yard' | 'court' | 'infirmary' | 'drum' | 'flame' | 'ice' | 'opening';
 
 export interface WorldOpts {
   /** False: no practice dummies in a room that would have them. */
@@ -142,6 +142,10 @@ export interface Mode {
   runeMax?(w: World, i: number, id: number): number;
   /** Seat i's regen R in runes per second, or undefined for the config's. */
   regen?(w: World, i: number): number | undefined;
+  /** Runes a second that the place itself adds to seat i's element id while that pool isn't full, on top of its share of R. */
+  feeds?(w: World, i: number, id: number): number;
+  /** Body i can't be frozen solid now. */
+  noFreeze?(w: World, i: number): boolean;
   /** A wizard's hp as it joins, or undefined for the config's (a campaign area's are hardier: CAMPAIGN.hardy). */
   wizardHp?(w: World, i: number): number | undefined;
   /** The mode's own state pools, appended to buffers() in this order. */

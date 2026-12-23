@@ -18,6 +18,7 @@ import { ARCHETYPES } from './archetypes';
 import { DT, KIND, MAX_SEATS, PF, SURF, ZONE, alive, mendable, lingerLife, lingerSize, type World } from './world';
 import { hit, hitEvent, hitOpts, type Payload, payloadOf } from './payload';
 import { FLASH, SPRAYED, kindle } from './blazes';
+import { castOnBay } from './ice';
 import { cellAt, floorDisc, surfAt, touchFloor } from './surfaces';
 import { blowOf, weaponBlow } from './blows';
 import { spawnMissile, withCoat } from './missiles';
@@ -151,6 +152,7 @@ function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y:
       struck.push(i);
     }
     if (carriesOnHit(spec)) carryOnHit(w, p, src, struck);
+    castOnBay(w, spec.counts, 0, x, y, reach, (px, py) => inCone(x, y, face, half, reach, px, py));
   }
   if (flames(spec)) kindle(w, x + dx * reach * 0.6, y + dy * reach * 0.6, 1, FLASH);
   let mask = 0;
@@ -218,6 +220,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       const struck: number[] | undefined = carriesOnHit(spec) ? [] : undefined, scale = k * blast * close * sh * (spec.heal ? SHAPES.healRingPower : 1);
       disc(w, p, src, x, y, r, scale, spec.heal ? -1 : src, fixed && !possession(w).fullRing ? y : undefined, axis, struck); // the Healing ring heals you too; a wall fixture covers only the field
       if (struck) carryOnHit(w, p, src, struck);
+      castOnBay(w, spec.counts, 0, x, y, r, (px, py) => len(px - x, py - y) <= r);
       if (flames(spec)) kindle(w, x, y, 1, FLASH);
       burstEvent(w, src, x, y, r, spec.look);
       break;
@@ -252,6 +255,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
             if (c >= 0 && w.surf.kind[c] === SURF.water) touchFloor(w, c, EL.cold, (1 + SHAPES.lingerPerRune * (nc - 1)) * lasts);
           }
         }
+        castOnBay(w, spec.counts, 0, tx, ty, r, (px, py) => len(px - tx, py - ty) <= r);
         burstEvent(w, src, tx, ty, r, spec.look);
         break;
       }
@@ -265,6 +269,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
         }
       }
       else for (const el of [EL.water, EL.cold, EL.fire]) if (spec.counts[el - 1]) floorDisc(w, tx, ty, r, el, longer, spec.counts[EL.fire - 1], src); // a fire floor burns by its Fire
+      if (fog) castOnBay(w, spec.counts, 0, tx, ty, r, (px, py) => len(px - tx, py - ty) <= r);
       if (flames(spec)) kindle(w, tx, ty, r, SURFACE.fire * longer, { floor: true });
       // Rain: Water Place keeps falling for a while.
       if (spec.form === EL.water && !spec.scald && !spec.freeze) spawnZone(w, ZONE.rain, src, p, tx, ty, r, Math.round(T(SHAPES.rainLife + SHAPES.rainPerRune * (n - 1)) * lasts), 0);
@@ -274,7 +279,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
     }
     case 'blast': { const z = spawnZone(w, ZONE.blast, src, p, tx, ty, placeRadius(w, src, spec), T(SHAPES.delayedBlast), T(SHAPES.delayedBlast)); if (z >= 0) w.zones.scale[z] = k * blast; break; } // the delayed blast keeps its cast's scale (a glyph's power, the one-shot blast)
     case 'geyser': { const z = spawnZone(w, ZONE.geyser, src, p, tx, ty, placeRadius(w, src, spec), T(SHAPES.delayedBlast), T(SHAPES.delayedBlast)); if (z >= 0) w.zones.scale[z] = k * blast; break; }
-    case 'spring': spawnZone(w, ZONE.spring, src, p, tx, ty, placeRadius(w, src, spec), Math.round(T(6 + 2 * n) * lingerLife(w, src) * (ex.lasts ?? 1)), 0); break;
+    case 'spring': spawnZone(w, ZONE.spring, src, p, tx, ty, placeRadius(w, src, spec), Math.round(T(6 + 2 * n) * lingerLife(w, src) * (ex.lasts ?? 1)), 0); castOnBay(w, spec.counts, 0, tx, ty, placeRadius(w, src, spec), (px, py) => len(px - tx, py - ty) <= placeRadius(w, src, spec)); break;
     case 'strike':
       w.events.push({ tick: w.clock[0], kind: 'zap', who: src, x: tx, y: ty - 6, x2: tx, y2: ty, look: spec.look });
       if (spec.heal) { healStrike(w, src, spec, p, tx, ty, k); break; }
@@ -307,6 +312,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       }
       w.events.push({ tick: w.clock[0], kind: 'blink', who: src, x, y, x2: nx, y2: ny });
       b.x[src] = nx; b.y[src] = ny;
+      if (w.ice) w.ice.wetT[src] = 0; // out of the water, unless you land in it
       // Shield + elements: the parting gift, the elements' own Area spell on the spot you left, for whoever chased you there.
       // Cast after you've gone, so it never catches you. Life lands with you instead: a rescue blink,
       // its Healing ring heals the partners you blink to, and you.
@@ -500,6 +506,9 @@ function fork(w: World, src: number, spec: SpellSpec, face: number, reach: numbe
 
 // ---- channels (beams, sprays, arcs) -------------------------------------------------------------
 
+/** A spray reaches the bay under it once in this many ticks, this far past its own edge (u): a path you can walk, though it leaves your hand narrow. */
+const SPRAY_BAY = 6, SPRAY_WIDE = 0.8;
+
 /**
  * One tick of a channel (beam, spray, arc) from body `src`, aimed at `face`. With `from`, it runs from a
  * turret's spot (or the Echo's): the hits are still `src`'s, but the channel keeps its own clock and its own far end. A
@@ -548,6 +557,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     setEnd(x + dx * wallD, y + dy * wallD);
     if (flames(spec)) kindle(w, x + dx * wallD * 0.8, y + dy * wallD * 0.8, 1, SPRAYED, { src });
     if (cools) coolSteamAlong(w, x, y, dx, dy, wallD);
+    if (t % SPRAY_BAY === 0) castOnBay(w, spec.counts, 0, x, y, range, (px, py) => inDrop(x, y, dx, dy, range, rb, px, py, SPRAY_WIDE) && (px - x) * dx + (py - y) * dy <= wallD);
     const [fd, fk] = spec.heal ? [0, -1] : fieldAlong(w, x, y, dx, dy, wallD, b.team[src]), pc = withCoat(w, p, fk); // beyond your coated field, the spray carries its elements
     // Falloff (combat.sprayFalloff): the nearest body takes it all, each one behind takes a share less.
     const inside: number[] = [];

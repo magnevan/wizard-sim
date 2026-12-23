@@ -816,7 +816,7 @@ export class View3D implements GameView {
       // (what joins while the warm-up runs is looked over once it is done)
       if (stage.due || this.loading !== '') this.newcomers.take(this.scene, this.kit.root);
       else if (!this.busy) this.newcomers.frame(this.scene, this.kit.root, now, {
-        compile: (m) => stage.compileWorn(this.renderer, this.camera.cam, this.scene, m, (lights ??= lightsOf(this.scene))), upload: (t) => this.renderer.initTexture(t),
+        compile: (m) => stage.compileWorn(this.renderer, this.camera.cam, this.scene, m, (lights ??= this.lightsNow())), upload: (t) => this.renderer.initTexture(t),
       });
     }
     prof.end();
@@ -850,6 +850,14 @@ export class View3D implements GameView {
   }
 
   private newcomers: Newcomers | null = null;
+  /** The map's own lights, found once a build: the map is not walked for them again. */
+  private kitLights: { at: number; lights: THREE.Object3D[] } | null = null;
+  private lightsNow(): THREE.Object3D[] {
+    const { root, loadedAt } = this.kit;
+    if (this.kitLights?.at !== loadedAt) { this.kitLights = { at: loadedAt, lights: [] }; root.traverse((o) => { if ((o as THREE.Light).isLight) this.kitLights!.lights.push(o); }); }
+    const shines = (o: THREE.Object3D | null): boolean => !o || (o.visible && shines(o.parent));
+    return this.scene.children.flatMap((c) => (c === root ? this.kitLights!.lights.filter(shines) : lightsOf(c)));
+  }
 
   /** Render the scene now (a report's screenshot renders, then reads the canvas in the same task). */
   render(): void {

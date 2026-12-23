@@ -18,8 +18,8 @@ const FRESH_MS = 1000;
 /** Parts under this many ms more than usual aren't named. */
 const PART_MS = 4;
 
-/** What the page holds on the graphics card, counted once a frame (three's renderer.info). */
-export interface Held { programs: number; textures: number; geometries: number }
+/** What the page holds on the graphics card, once a frame (three's renderer.info); `program` is the newest shader program's number: a count would miss one made as another goes. */
+export interface Held { program: number; textures: number; geometries: number }
 
 export interface Spike {
   /** ms the player waited from this frame's start to the next one's, and what a frame took round then. */
@@ -48,8 +48,8 @@ export interface Spike {
 
 export interface SpikeHost {
   held(): Held;
-  /** Names of the shader programs made since there were `n`. */
-  shaders(n: number): string[];
+  /** Names of the shader programs made after number `after`. */
+  shaders(after: number): string[];
   spot(): { room: string; x: number; y: number };
 }
 
@@ -70,7 +70,7 @@ export class SpikeLog {
   private work = 0;
   private tick = 0;
   private steps = 0;
-  private was: Held = { programs: 0, textures: 0, geometries: 0 };
+  private was: Held = { program: -1, textures: 0, geometries: 0 };
   private now: Held = this.was;
   private files: { name: string; at: number }[] = [];
 
@@ -106,7 +106,7 @@ export class SpikeLog {
       const s: Spike = {
         ms, usual, work: this.work, at: this.began / 1000, tick: this.tick, room, x, y, steps: this.steps,
         parts: this.scopes.map((p) => ({ path: p.path, ms: self[p.id] - (mean[p.id] || 0) })).filter((p) => p.ms >= PART_MS).sort((a, b) => b.ms - a.ms).slice(0, 4),
-        shaders: this.now.programs > this.was.programs ? this.host.shaders(this.was.programs) : [],
+        shaders: this.now.program > this.was.program ? this.host.shaders(this.was.program) : [],
         textures: Math.max(0, this.now.textures - this.was.textures), geometries: Math.max(0, this.now.geometries - this.was.geometries),
         files: this.files.filter((f) => f.at > this.began - FRESH_MS && f.at < t).map((f) => f.name),
         scripts: [],
@@ -167,14 +167,14 @@ function detail(s: Spike): string {
 
 type LongFrame = PerformanceEntry & { scripts?: { duration: number; invoker: string; sourceURL: string; sourceFunctionName: string }[] };
 
-/** Tell the log what the browser itself knows: files as they arrive, and what ran in its long frames. */
-export function watchSpikes(log: SpikeLog): void {
+/** Tell the log what the browser itself knows: files as they arrive, and what ran in its long frames but the game's frame itself (`own`, by its invoker). */
+export function watchSpikes(log: SpikeLog, own: RegExp): void {
   const observe = (type: string, each: (e: PerformanceEntry) => void) => {
     if (PerformanceObserver.supportedEntryTypes?.includes(type)) new PerformanceObserver((l) => l.getEntries().forEach(each)).observe({ type });
   };
   observe('resource', (e) => log.file(e.name, (e as PerformanceResourceTiming).responseEnd));
   observe('long-animation-frame', (e) => log.ran(e.startTime, e.duration, ((e as LongFrame).scripts ?? [])
-    .filter((s) => s.duration >= 10 && !/requestAnimationFrame/.test(s.invoker))
+    .filter((s) => s.duration >= 10 && !own.test(s.invoker))
     .map((s) => `${s.sourceFunctionName || s.invoker} in ${fileName(s.sourceURL)} ${s.duration.toFixed(0)} ms`)));
   document.addEventListener('visibilitychange', () => log.skip());
 }

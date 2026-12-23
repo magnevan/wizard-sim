@@ -4,8 +4,8 @@ import { SpikeLog, cause, fileName, type Held } from '../src/spike-log';
 
 /** A log over a made-up clock: `frame(gap)` is one frame, then `gap` ms until the next. */
 function rig() {
-  const held: Held = { programs: 5, textures: 10, geometries: 20 }, names = ['a', 'b', 'c', 'd', 'e'];
-  const log = new SpikeLog({ held: () => ({ ...held }), shaders: (n) => names.slice(n), spot: () => ({ room: 'opening', x: 3, y: 4 }) });
+  const held: Held = { program: 4, textures: 10, geometries: 20 }, names = ['a', 'b', 'c', 'd', 'e'];
+  const log = new SpikeLog({ held: () => ({ ...held }), shaders: (after) => names.slice(after + 1), spot: () => ({ room: 'opening', x: 3, y: 4 }) });
   const scopes = [{ id: 0, name: 'draw', path: 'draw', parent: -1, depth: 0 }, { id: 1, name: 'kit', path: 'draw/kit', parent: 0, depth: 1 }];
   let t = 1000, tick = 0;
   const frame = (wall: number, work = 8, kit = 2) => {
@@ -32,7 +32,7 @@ describe('the spike log', () => {
 
   it('names the shaders made in the frame, once', () => {
     const { log, held, names, frame } = rig();
-    held.programs = 7; names.push('drum', 'straw');
+    held.program = 6; names.push('drum', 'straw');
     frame(120, 110, 2); frame(100, 90, 85); frame(16);
     expect(log.spikes.map((s) => s.shaders)).toEqual([['drum', 'straw'], []]);
     expect(cause(log.spikes[0])).toBe('2 shaders compiled');

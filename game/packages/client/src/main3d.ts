@@ -170,16 +170,21 @@ async function boot(): Promise<void> {
   }
   /** A spike this long (ms) goes in the match log too, for reports. */
   const SPIKE_NOTE_MS = 100;
+  /** So many a visit, or a machine that stutters would push the log's other notes out. */
+  const SPIKE_NOTES = 80;
   /** Every lag spike since boot, and why (spike-log.ts). */
   const spikes = headless ? null : new SpikeLog({
-    held: () => ({ programs: view.renderer.info.programs?.length ?? 0, textures: view.renderer.info.memory.textures, geometries: view.renderer.info.memory.geometries }),
-    shaders: (n) => (view.renderer.info.programs ?? []).slice(n).map((p) => p.name || 'unnamed'),
+    held: () => ({ program: (view.renderer.info.programs ?? []).reduce((n, p) => Math.max(n, (p as unknown as { id: number }).id), -1), textures: view.renderer.info.memory.textures, geometries: view.renderer.info.memory.geometries }),
+    shaders: (after) => (view.renderer.info.programs ?? []).filter((p) => (p as unknown as { id: number }).id > after).map((p) => p.name || 'unnamed'),
     spot: () => { const [x, y] = partyMid(); return { room: world.def.id, x, y }; },
   });
   if (spikes) {
-    watchSpikes(spikes);
+    // (the loop's own callback is the frame, not something else that ran)
+    watchSpikes(spikes, optOn('timerloop') ? /TimerHandler/ : /requestAnimationFrame/);
     prof.light = true;
-    spikes.onSpike = (s) => { if (s.ms >= SPIKE_NOTE_MS) log?.note('lag spike', { ms: Math.round(s.ms), why: cause(s) }); };
+    let noted = 0;
+    // (a moment later, when the browser has said what ran)
+    spikes.onSpike = (s) => { if (s.ms >= SPIKE_NOTE_MS && noted++ < SPIKE_NOTES) setTimeout(() => log?.note('lag spike', { ms: Math.round(s.ms), tick: s.tick, why: cause(s) }), 1500); };
   }
   const tune = new TuneSlot(world, () => (net?.state === 'playing' ? net.seat : 0), () => { if (tune.covering && menu?.open) menu.hide(); keyboard.release(); pads.resync(); }, optOn('tune'));
   const tools = new ToolsSlot(world, view.camera, view.canvas, optOn('tools'));

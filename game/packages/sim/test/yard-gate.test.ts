@@ -123,8 +123,7 @@ describe('the drill in the opening', () => {
     put(w, 0, ...yardSteps(w)); w.bodies.y[0] += 40;
     run(w, 2);
     expect(w.inf!.phase[OLD]).toBe(PT.away); // and seat 1 would see him come
-    const x = w.bodies.x[1];
-    w.bodies.x[1] = x - 58;
+    w.bodies.y[1] += 30;
     run(w, 2);
     expect(w.inf!.phase[OLD]).toBe(PT.down);
   });

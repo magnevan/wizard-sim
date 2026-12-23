@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, yardLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, stationOn, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
+import { crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, yardLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -36,6 +36,7 @@ import { loadYard } from './yard-models';
 import { OrderlyView } from './orderly';
 import { CourtLook, TeachView } from './teaching';
 import { BatteryView } from './battery';
+import { campBodyFx } from './camp';
 import { PatientsView, oldSoldierHere, patientBodyFx } from './patients';
 import { wayfarerBodyFx, wayfarerSeat } from './wayside';
 import { HEAD } from '../captions';
@@ -300,6 +301,15 @@ export class View3D implements GameView {
       if (t) return t;
     }
     return undefined;
+  }
+
+  /** The infirmary's walking hurt while they limp up and stand round a wizard (sim camp.ts), as one tall enough for the fader's hole to take in all three; undefined with none about or far off the view. */
+  private crowd(w: World, alpha: number, ground: (x: number, y: number) => THREE.Vector3): { x: number; y: number; z: number; h: number } | undefined {
+    const at = crowdBodies(w).map((i) => this.drawnAt(w, i, alpha));
+    if (!at.length) return undefined;
+    const x = at.reduce((n, p) => n + p[0], 0) / at.length, y = at.reduce((n, p) => n + p[1], 0) / at.length;
+    const t = this.inView([x, y], ground);
+    return t && { ...t, h: HEAD + Math.max(...at.map((p) => Math.hypot(p[0] - x, p[1] - y))) };
   }
 
   /** A person at sim (x, y) as the fader takes a wizard, or undefined far off the view. */
@@ -595,7 +605,7 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => gateFightFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => gateFightFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     this.bodies.standAt = (i) => this.batteryView.standAt(w, i);
     this.hud.rune = this.localSeat >= 0 ? this.spells.infusion.rune(this.localSeat, infT, (i) => this.drawnAt(w, i, alpha)) : null;
     // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)
@@ -632,6 +642,8 @@ export class View3D implements GameView {
     if (said) targets.push(said);
     const lead = this.leader(w, alpha, ground);   // and whoever they are following (the speaker already, when it is them)
     if (lead && !(said && said.x === lead.x && said.z === lead.z)) targets.push(lead);
+    const crowd = this.crowd(w, alpha, ground);   // and the infirmary's walking hurt, as one
+    if (crowd) targets.push(crowd);
     this.fader.update(this.camera.cam, targets, dt, this.renderer.getDrawingBufferSize(this.bufSize));
     prof.end();
     prof.begin('grass pushers');
@@ -709,7 +721,7 @@ export class View3D implements GameView {
       this.batteryView.sync(w, ground, this.kit);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
     }
     if (this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.folk.sync(w.def, this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));
-    this.folk.update(now / 1000, this.camera.target, this.camera.viewH, folkBeat(w), this.hush(w, now / 1000, ground), this.gone(w), !!w.inf && stationOn(w, 0), (who) => {
+    this.folk.update(now / 1000, this.camera.target, this.camera.viewH, folkBeat(w), this.hush(w, now / 1000, ground), this.gone(w), (who) => {
       const guard = who === 'roadGuard' && w.talk ? roadGuardLooks(w) : undefined;
       if (guard) return { x: sceneX(guard[0]), z: sceneZ(guard[1]), speaks: false };
       const said = w.talk ? speakingFor(w, who) : -1, at = said >= 0 ? speakerAt(w, who, said) : undefined, i = at ? nearestSeat(w, at[0], at[1]) : -1;

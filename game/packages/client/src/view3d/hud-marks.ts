@@ -8,7 +8,7 @@
  * the beam's line arrives, as on the body.
  * why: code/2026-12-14-beam-status-wait
  */
-import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, PERKS, PT, SINK, STATUS, T, lostInSteam, patientOf, rallyOf, sinkOf, steamAbout, wayfarerOf, workAdd, type World } from '@wizard-sim/sim';
+import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, PERKS, PT, SINK, STATUS, T, lostInSteam, patientOf, rallyOf, sinkOf, sleeperOf, steamAbout, wayfarerOf, wellFree, workAdd, type World } from '@wizard-sim/sim';
 import { DEBT, MENDED, healedNow } from './sunk-ring';
 import { optOn } from '../dev-options';
 import * as X from '../art/px';
@@ -31,6 +31,7 @@ export function bodyHeight(w: World, i: number): number {
   if (k === KIND.dummy) return 2.4;
   if (wayfarerOf(w, i) >= 0) return 2.5; // the two at the ramp stand with their heads together
   if (patientOf(w, i) === OLD) return 3.6; // clear of his face as he lies on the stretcher
+  if (sleeperOf(w, i) >= 0) return 2.4;
   const a = w.bodies.arch[i];
   return a === ARCH.brute ? 3.4 : a === ARCH.bramble ? 1.6 : 1.8;
 }
@@ -43,6 +44,7 @@ const POP_LIFE = 0.9;
 const barred = (w: World, i: number): boolean => {
   const b = w.bodies, who = patientOf(w, i);
   if (who >= 0 && w.inf!.phase[who] !== PT.down) return false; // the hurt at the well show theirs only while they can be healed
+  if (sleeperOf(w, i) >= 0 && !wellFree(w)) return false; // nor before anyone has Life to heal them with
   return b.hp[i] < b.maxHp[i] || b.chill[i] > 0.02 || (b.burn[i] > 0 && b.burnPool[i] > 0);
 };
 

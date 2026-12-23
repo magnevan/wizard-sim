@@ -5,7 +5,7 @@
  * why: code/2026-12-22-a-knot-answers-every-blow
  */
 import * as THREE from 'three';
-import { MAX_SEATS, infirmaryScenePrefix, infirmaryWell, lineKnots, vineSceneId, wellKnots, type World } from '@wizard-sim/sim';
+import { MAX_SEATS, infirmaryScenePrefix, infirmaryWell, vineSceneId, wellKnots, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { M } from '../world/kit-render';
 import { knotVines, overgrowthSlot, setOvergrowth, shakeOvergrowth, thicketOvergrowth, type Vine } from '../world/overgrowth';
@@ -17,7 +17,7 @@ type Ground = (x: number, y: number) => THREE.Vector3;
 /** u from the well: the knots are grown once a wizard is this near. */
 const NEAR = 60;
 /** m: how high a knot stands at the well, and on a line. s: how fast a blow's loop goes. */
-const SIZE = 0.85, LINE_SIZE = 1.15;
+const SIZE = 0.85;
 export const KNOT_FADE = 0.22;
 /** m: how far a blow throws the knot aside, the vines it holds, and the well's own. */
 export const KNOT_THROW = 0.16;
@@ -101,7 +101,6 @@ function knotsOf(w: World): Knot[] {
   const pre = `${infirmaryScenePrefix(w.def)}knot-`;
   return [
     ...wellKnots(w).map((k, i) => ({ id: `${pre}well-${i}`, holds: vineSceneId(w.def, k.arm ?? 'well'), x: k.x, y: k.y, left: k.left, size: SIZE, hold: k.arm ? ARM_THROW : WELL_THROW })),
-    ...lineKnots(w).map((k) => ({ id: `${pre}${k.group}`, holds: vineSceneId(w.def, k.group), x: k.x, y: k.y, left: k.left, size: LINE_SIZE, hold: ARM_THROW })),
   ];
 }
 

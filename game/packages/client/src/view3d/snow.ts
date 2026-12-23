@@ -21,6 +21,8 @@ const THICKEST = 215;
 const QUAY = [22.7, 12.7, -12] as const;
 /** z (sim) north of which the courtyard's lawn has less and less. */
 const NORTH = -12;
+/** How far (u) east of the gate the camera looks at when none of the snow is in its picture any more: no pixel works it out from there on. */
+const OUT = 75;
 /** Flakes, and the box (u) they fill round what the camera looks at. */
 const FLAKES = 2000, BOX = [64, 15, 44] as const;
 /** What the wind carries out through the gate: streaks and flakes; how far (u) it reaches. */
@@ -121,7 +123,7 @@ export class SnowView {
   sync(w: World, t: number, target: THREE.Vector3): void {
     turnLeaf(0, w.mainGate!.at[0]); turnLeaf(1, w.mainGate!.at[1]);
     const s = gateSnow(w), k = SNOW_U.snK.value, far = Math.hypot(target.x - k.z, target.z - k.w);
-    k.x = s < 0 ? 0 : smooth((s + 0.15) / SETTLES);
+    k.x = s < 0 || target.x > k.z + OUT ? 0 : smooth((s + 0.15) / SETTLES);
     k.y = FROM + RUNS * Math.max(0, s);
     this.gust.value = gustAt(s);
     SNOW_U.snEnds.value.w = s < 0 ? 0 : smooth(s / 7);

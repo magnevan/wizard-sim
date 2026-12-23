@@ -85,6 +85,12 @@ function foremost(w: World): number {
   for (let i = 0; i < MAX_SEATS; i++) if (here(w, i)) s = Math.min(s, routeAt(route, w.bodies.x[i], w.bodies.y[i]));
   return s;
 }
+/** The wizard furthest behind, the same way: they run on till they are past that one too. */
+function hindmost(w: World): number {
+  let s = 0;
+  for (let i = 0; i < MAX_SEATS; i++) if (here(w, i)) s = Math.max(s, routeAt(route, w.bodies.x[i], w.bodies.y[i]));
+  return s;
+}
 function due(w: World, group: number): boolean {
   const b = w.bodies;
   for (let i = 0; i < MAX_SEATS; i++) {
@@ -125,7 +131,7 @@ export function tickHarborFolk(w: World): void {
   const h = w.harbor!, b = w.bodies;
   if (mainPhase(w) !== MAIN_PHASE.wide || h.phase.every((p) => p === HP.gone)) return;
   workAdd('harbor folk', N);
-  const front = foremost(w), total = route.s[route.s.length - 1];
+  const front = foremost(w), last = hindmost(w), total = route.s[route.s.length - 1];
   if (front === Infinity) return;
   for (let g = 0; g <= HARBOR.west.length; g++) if (HARBOR_FOLK.every((p, k) => p.group !== g || h.phase[k] === HP.wait) && due(w, g)) setOff(w, g, front);
   for (let k = 0; k < N; k++) {
@@ -140,7 +146,7 @@ export function tickHarborFolk(w: World): void {
     if (p.on !== undefined) { if (h.slot[p.on] < 0) leave(w, k); continue; }
     const was = h.s[k];
     h.s[k] = routeAt(route, b.x[i], b.y[i], Math.max(0, was - 3), was + 3);
-    if (h.s[k] >= total - 3 || (h.s[k] > front + 10 && !onScreen(w, b.x[i], b.y[i]))) { leave(w, k); continue; }
+    if (h.s[k] >= total - 3 || (h.s[k] > last + 10 && !onScreen(w, b.x[i], b.y[i]))) { leave(w, k); continue; }
     if (k === DOCK) {
       const [who, d] = nearestWizard(w, i);
       if (h.phase[k] === HP.run && d < HARBOR.stops && !lineDone(w, 'seaFrozen')) h.phase[k] = HP.stop;

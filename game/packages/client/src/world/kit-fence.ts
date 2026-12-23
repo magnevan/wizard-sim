@@ -604,10 +604,6 @@ function grandLeaf(P: Parts, lf: Frame, w: number, g: number, h: number, rnd: ()
   const ym = Y(g + b1) + (Y(top(sc)) - Y(g + b1)) * 0.45, rm = Math.min(Bu * 0.16, (Y(top(sc)) - Y(g + b1)) * 0.3);
   if (rm > 0.05 * M) ring(P.iron, lf, sc, ym, rm, hw * 1.6, t, gold, Math.PI * 0.35, Math.PI * 1.65, 10);
 }
-/**
- * A grand gate: two leaves, each half the opening, hinged at its edges and swung `swing` degrees (as SWING turns: the
- * leaf at the far edge turns the other way, so both stand on the same side), or shut across it.
- */
 /** The run whose grand leaves turn (the academy's main gate). */
 const GATE_THAT_TURNS = 'court.gate-main-leaves';
 /** Its two leaves as last built, the run's start first: each hung at its hinge, `shut` its turn (rad) when shut and `swing` how much further it turns to stand open. */
@@ -637,6 +633,10 @@ function turningLeaves(f: Frame, L: number, g: number, h: number, swing: number,
   });
 }
 
+/**
+ * A grand gate: two leaves, each half the opening, hinged at its edges and swung `swing` degrees (as SWING turns: the
+ * leaf at the far edge turns the other way, so both stand on the same side), or shut across it.
+ */
 function grandGate(P: Parts, f: Frame, L: number, g: number, h: number, shut: boolean, swing: number, rnd: () => number) {
   const w = L / 2 - 0.05, a = THREE.MathUtils.degToRad(swing);
   const left: Frame = { ox: f.ox, oz: f.oz, dx: f.dx, dz: f.dz }, e = at(f, L, 0, 0);

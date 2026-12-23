@@ -1,6 +1,6 @@
 // The old ward stone by the Water well (old-stone.ts).
 import { describe, expect, it } from 'vitest';
-import { BASIN, EL, N_EL, WARD, byWell, step, type World } from '../src';
+import { BASIN, EL, MAX_SEATS, N_EL, WARD, byWell, step, wardsOn, type World } from '../src';
 import { atBasin } from './basin-play';
 import { inputs, put } from './flame-play';
 
@@ -18,11 +18,14 @@ describe('the old ward stone', () => {
     expect(s.ward[0]).toBe(WARD.none);
   });
 
-  it('leaves a ward somebody cast alone', () => {
+  it('goes beside a ward somebody cast, and leaves that one alone', () => {
     const w = atBasin(), s = w.seats;
     s.ward[0] = WARD.ward; s.wardBy[0] = 0; s.wardEls[EL.life - 1] = 1;
     at(w, BASIN.stone);
+    expect(wardsOn(w, 0).length).toBe(2);
+    expect(s.wardEls[MAX_SEATS * N_EL + EL.fire - 1]).toBe(1);
     at(w, [0, 9]);
+    expect(wardsOn(w, 0).length).toBe(1);
     expect([s.ward[0], s.wardBy[0], s.wardEls[EL.life - 1], s.wardEls[EL.fire - 1]]).toEqual([WARD.ward, 0, 1, 0]);
   });
 

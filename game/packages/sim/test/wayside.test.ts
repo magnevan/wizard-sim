@@ -93,7 +93,7 @@ describe('the hurt on the road up', () => {
     expect(hears(w, 0, 'himFirst')).toBe(true);
   });
 
-  it('well again, they walk on down to the camp, the two together, and are gone once out of sight', () => {
+  it('well again, they run on down to the camp, the two together, and are gone once out of sight', () => {
     for (const [k, all] of [[0, [0]], [1, [1, 2]]] as const) {
       const w = by(k), b = w.bodies, at = infirmaryWell(w.def)!;
       for (const j of all) b.hp[slot(w, j)] = b.maxHp[slot(w, j)];

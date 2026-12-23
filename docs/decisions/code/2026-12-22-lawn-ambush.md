@@ -8,7 +8,7 @@ topic: Sim and determinism
 **Context.** [Walk B's ambush](../../explorations/2026-12-18-walk-b-ambush.md) is the first fight in the opening's one world that isn't a place's lesson. The [encounter director](2026-12-18-encounter-director.md) had only its dev drill, and the world's one wave runner (`w.enc`) is the battery's fight there.
 
 **Decision.**
-- `sim/src/ambush.ts` holds its staging, rules and numbers (`AMBUSH`); `withAmbush(mode)` (modes.ts) adds it to a mode whose room has the marker `ambush-b`, as [the infirmary's wrapper](2026-12-21-infirmary-in-the-one-world.md) does. Its state is `w.ambush`: a phase, the tick of the soldier's thanks, and a tag per body. Tagged bodies don't count as the battery's (`encounter.ts` `inFight`).
+- `sim/src/ambush.ts` holds its staging, rules and numbers (`AMBUSH`); `withAmbush(mode)` (modes.ts) adds it to a mode whose room has the marker `ambush-b`, as [the infirmary's wrapper](2026-12-21-infirmary-in-the-one-world.md) does. Its state is `w.ambush`: a phase, the ticks of the soldier's thanks and first healing, who healed him, how far he is on his way to the camp, and a tag per body. Tagged bodies don't count as the battery's (`encounter.ts` `inFight`).
 - The director's drill is the same staging and rules with its own numbers.
 - It starts when a wizard comes into a box round the soldier's spot a little past the screen's edge, so the party walks up on a fight that has just begun.
 - The soldier starts hurt (85 %), deals half his usual damage and has 25 % more health per wizard past the first. At his full strength he beat the solo scrum of two alone, and with four wizards the scrum of five killed him before anyone could reach him.

@@ -17,7 +17,7 @@ describe('the shield line', () => {
   });
 
   const site = { gate: [195, 273], wallY: 0, end: [130.3, 0] } as unknown as ReturnType<typeof siteOf>;
-  const built = () => shieldLine(site, (x) => new T.Vector3(x + 373, 80, 80), (x) => (x > 155 && x < 172.7 ? NaN : land(x)));
+  const built = () => shieldLine(site, undefined, (x) => new T.Vector3(x + 373, 80, 80), (x) => (x > 155 && x < 172.7 ? NaN : land(x)));
   const sound = (l: ReturnType<typeof built>) => [...l.group.children, ...l.fires.children].every((m) => ['position', 'normal', 'color'].every((k) => ((m as T.Mesh).geometry.getAttribute(k).array as Float32Array).every(Number.isFinite)));
   /** The top of what moves in the battery's metal, and its brightest light. */
   const look = (l: ReturnType<typeof built>) => {

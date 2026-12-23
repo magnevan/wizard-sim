@@ -34,10 +34,10 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
   yard: { banner: (k, w, t) => k.prompt(yardPrompt(w, k.seat()), t) },
   drum: { banner: (k, w, t) => k.prompt(drumPrompt(w, k.seat()), t) },
   flame: { banner: (k, w, t) => k.prompt(flamePrompt(w, k.seat()), t) },
-  // the one world: the drill's prompt on the yard's floor, the infirmary's near its well, the ambush's on its lawn, else the battery's lesson once it has begun
+  // the one world: the shield fight's prompt once it is on, the drill's prompt on the yard's floor, the infirmary's near its well, the ambush's on its lawn, else the battery's lesson once it has begun
   opening: {
     banner: (k, w, t) => {
-      const p = teachPrompt(w, k.seat()) ?? drumPrompt(w, k.seat()) ?? (atInfirmary(w) ? infirmaryPrompt(w, k.seat()) : guardPrompt(w, k.seat())) ?? wayPrompt(w, k.seat()) ?? ambushPrompt(w, k.seat());
+      const p = flamePrompt(w, k.seat()) ?? teachPrompt(w, k.seat()) ?? drumPrompt(w, k.seat()) ?? (atInfirmary(w) ? infirmaryPrompt(w, k.seat()) : guardPrompt(w, k.seat())) ?? wayPrompt(w, k.seat()) ?? ambushPrompt(w, k.seat());
       if (p || !w.battery) k.prompt(p, t); else k.lesson(w, t);
     },
   },

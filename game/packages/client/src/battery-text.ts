@@ -4,7 +4,7 @@
  * hard to read as you enter a battle. The infusion's and the crystal's lines are approved wording, not placeholders.
  * why: design/2026-11-12-key-prompts-as-pictures
  */
-import { BSTEP, KIND, LEAD_PHASE, MAX_SEATS, USED, WELL, WEST_LEAD, alive, allDown, framed, infused, leadBody, leadPhase, lineOver, possessed, risesAlone, sinking, siteOf, wellAway, type World } from '@wizard-sim/sim';
+import { BSTEP, KIND, MAX_SEATS, USED, WELL, alive, allDown, framed, infused, possessed, risesAlone, sinking, siteOf, wellAway, type World } from '@wizard-sim/sim';
 import type { Token } from './key-caps';
 
 export interface BatteryPrompt { keys: Token[]; head?: string }
@@ -60,14 +60,8 @@ export const OWN_FIRE: Partial<Record<number, BatteryPrompt>> = {
 
 const LOTUS_STEP_UP: BatteryPrompt = { ...STEP_UP, head: 'Turrets failing! Take manual control' };
 const LOTUS_RING: BatteryPrompt = { ...DRIVING[BSTEP.ring]!, head: 'Shield down! Fire nova' };
-/** Where the opening ends for now: past the bridge, once whoever led the party there has said their line, for a wizard this near them (u). */
+/** Where the opening ends for now: past the shield fight (flame-text.ts). */
 export const THE_END: BatteryPrompt = { head: 'The opening ends here for now', keys: [] };
-const END_NEAR = 25;
-/** Is seat i at the opening's end, with its guide? */
-export function atTheEnd(w: World, i: number): boolean {
-  const g = leadBody(w, WEST_LEAD), b = w.bodies;
-  return g >= 0 && leadPhase(w, WEST_LEAD) === LEAD_PHASE.there && lineOver(w, 'itsDead', 1.2) && Math.hypot(b.x[g] - b.x[i], b.y[g] - b.y[i]) < END_NEAR;
-}
 
 /** u from a wizard within which a free lotus's circle is near enough to ask them onto it, once it is on their screen; and from the crystal within which they are shown the way to one. */
 const CIRCLE_NEAR = 12, CIRCLE_WAY = 45;
@@ -90,7 +84,7 @@ export function circleFor(w: World, i: number, last = -1): { k: number; at: read
 /** What the lesson asks of seat i at this step. */
 export function lessonPrompt(w: World, i: number, driving: boolean, lotus: boolean): BatteryPrompt | undefined {
   const step = w.enc.state[1];
-  if (step === BSTEP.repair) return atTheEnd(w, i) ? THE_END : undefined;
+  if (step === BSTEP.repair) return undefined;
   if (step === BSTEP.after && wellAway(w, i) >= WELL.see) return undefined; // it takes no Fire yet, or an arrow stands for the words (view3d/hud3d.ts)
   if (step === BSTEP.hands && !infused(w)) return undefined;
   // (the crystal's is a goal, not a lesson: it stays till the crystal is lit)

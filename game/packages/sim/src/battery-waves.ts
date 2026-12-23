@@ -38,13 +38,14 @@ import { T, WELL } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
 import { len } from './geom';
 import { BATTERY, clearHands, siteOf, stepAway } from './battery';
-import { glassBack, sendRaiders, tickGlass, tickRaiders } from './battery-glass';
+import { glassBack, glassEndAt, sendRaiders, tickGlass, tickRaiders } from './battery-glass';
 import { guardAgain, guardThere, tickGuard } from './battery-guard';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { EV, KIND, MAX_PORTALS, MAX_SEATS, TERRAIN, alive, concMax, infused, runeMax, unlock, wellDry, type World } from './world';
 import { spawnEnemy } from './spawn';
 import { snuffFloor } from './surfaces';
 import { inFight, remaining, runScript, type Script } from './encounter';
+import { flameFought } from './flame';
 import { getUp } from './rally';
 import { allDown, forgetFalls, tickSink } from './sink';
 import type { Checkpoint } from './mode';
@@ -429,6 +430,7 @@ function restart(w: World): void {
 
 /** The downed sink or are healed up (sink.ts), and the step starts over once nobody has been left standing for BWAVES.restartAfter. */
 function tickDowned(w: World): void {
+  if (flameFought(w)) { w.battery!.outT[0] = 0; return; } // the shield fight's rules, while it lasts
   const d = w.battery!, out = d.outT;
   tickSink(w);
   if (w.enc.state[1] >= BSTEP.after) {
@@ -493,6 +495,15 @@ export const BATTERY_CHECKPOINTS: readonly Checkpoint[] = [
     },
   },
 ];
+
+/** The battery as it is once its crystal is lit and the glass has run all the way: for a start further on. */
+export function glassAtEnd(w: World): void {
+  const d = w.battery!;
+  w.enc.state[1] = BSTEP.repair; d.flow[0] = 1; d.mend.fill(0);
+  for (let i = MAX_SEATS; i < d.raid.length; i++) if (d.raid[i]) { w.bodies.kind[i] = KIND.none; d.raid[i] = 0; }
+  for (d.wellT[2] = 1; d.wellT[2] < glassEndAt(w.def); d.wellT[2]++) tickGlass(w);
+  w.events.length = 0;
+}
 
 /** The last checkpoint the battery has passed. */
 export function batteryReached(w: World): string {

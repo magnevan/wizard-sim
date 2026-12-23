@@ -21,7 +21,7 @@ describe('the road out of the infirmary', () => {
     syncRoadOut(w);
     expect(ROAD_GLASS.every((m) => m.emissiveIntensity < 0.1)).toBe(true);
     const at = (s: number) => { w.inf!.state[IS.road] = 1 + s * 60; syncRoadOut(w); return lit(); };
-    expect(at(0.7)).toEqual([true, false, false, false, false, false, false]);
+    expect(at(0.7)).toEqual([true, false, false, false, false, false]);
     expect(at(1.4)).toEqual([true, true, false, false, false, false]);
     expect(at(6)).toEqual(Array(6).fill(true));
     w.inf!.state[IS.road] = 0;   // rolled back to before it

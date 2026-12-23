@@ -30,7 +30,7 @@ describe('the hurt at the well, drawn', () => {
       run(w, 1);
       PATIENTS.forEach((p, k) => {
         const i = w.inf!.slot[k], fx = i >= 0 ? patientBodyFx(w, i) : null;
-        if (i < 0) return;
+        if (i < 0 || w.inf!.phase[k] === PT.back) return; // on their way out they walk as any ally does
         const c = liveMeta(p.model)?.clips[fx!.move!];
         if (!c || !(fx!.t! >= 0 && fx!.t! <= c.duration)) missing.push(`${p.id} ${fx!.move} ${fx!.t}`);
       });
@@ -60,8 +60,8 @@ describe("the infirmary's prompts once Life has come", () => {
     expect(CAST.beam.head).toBeUndefined();
     b.hp[0] = b.maxHp[0] * 0.4;
     expect(infirmaryPrompt(w, 0)).toBe(CAST.beam); // the one Life is his
-    mend(w, OLD); put(-26, 7); run(w, 1);
-    expect(infirmaryPrompt(w, 0)).toBe(CAST.spring);
+    mend(w, OLD); put(-26, 7);
+    until(w, () => infirmaryPrompt(w, 0) === CAST.spring); // once their tent is lit
     w.inf!.campPhase.fill(CP.well);
     put(4, 6);
     until(w, () => PATIENTS.every((p, k) => !p.sinking || p.wizards > 1 || w.inf!.phase[k] === PT.down));

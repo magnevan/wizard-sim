@@ -294,20 +294,19 @@ export function castHint(w: World, s: number): Taught | undefined {
 export function campCall(w: World, seat: number): [number, number] | undefined {
   const inf = w.inf, well = inf && infirmaryWell(w.def);
   if (!well || !wellFree(w) || inf.state[IS.road] || inf.phase.some((_, k) => goingNow(w, k))) return undefined;
-  const open: { r: number; at: readonly [number, number] }[] = [];
-  const taken = new Set<number>();
+  const open: { r: number; at: readonly [number, number]; taken: boolean }[] = [];
   const idle = (s: number): boolean => !!w.seats.active[s] && alive(w, s) && inf.idleT[s] >= T(CAMP_IS.idle);
-  for (let r = 0; r < ROWS.length; r++) if (left(w, r) && !rowTended(w, r)) open.push({ r, at: MIDDLE[r] });
+  for (let r = 0; r < ROWS.length; r++) if (left(w, r) && !rowTended(w, r)) open.push({ r, at: MIDDLE[r], taken: false });
   const old = inf.slot[OLD];
-  if (old >= 0 && inf.phase[OLD] === PT.down && !inf.heldT[OLD]) open.unshift({ r: -1, at: [w.bodies.x[old] - well.x, w.bodies.y[old] - well.y] });
+  if (old >= 0 && inf.phase[OLD] === PT.down && !inf.heldT[OLD]) open.unshift({ r: -1, at: [w.bodies.x[old] - well.x, w.bodies.y[old] - well.y], taken: false });
   const far = (s: number, o: { at: readonly [number, number] }): number => len(well.x + o.at[0] - w.bodies.x[s], well.y + o.at[1] - w.bodies.y[s]);
   // whoever is already at one has it
-  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) for (const o of open) if (!taken.has(o.r) && far(s, o) < CAMP_IS.at) { taken.add(o.r); if (s === seat) return undefined; break; }
+  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) for (const o of open) if (!o.taken && far(s, o) < CAMP_IS.at) { o.taken = true; if (s === seat) return undefined; break; }
   for (let s = 0; s < MAX_SEATS; s++) {
     if (!idle(s) || len(w.bodies.x[s] - well.x, w.bodies.y[s] - well.y) > CAMP_IS.follow) continue;
     let best: typeof open[number] | undefined;
-    for (const o of open) if (!taken.has(o.r) && (o.r < 0 || !best || (best.r >= 0 && far(s, o) < far(s, best)))) best = o;
-    if (best) taken.add(best.r);
+    for (const o of open) if (!o.taken && (o.r < 0 || !best || (best.r >= 0 && far(s, o) < far(s, best)))) best = o;
+    if (best) best.taken = true;
     if (s === seat) return best && [well.x + best.at[0], well.y + best.at[1]];
   }
   return undefined;

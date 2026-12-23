@@ -2,11 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   ARCH, BA, BASIN, BASIN_PHASE, BP, BTAG, BTN, EL, KIND, NO_INPUT, T, basinRunner, basinSite, basinWellClear, bucketHand, byWell, createWorld, floorDisc, hashWorld, inPond, kindle, lineId,
-  restore, runeMax, snapshot, spawnEnemy, step, SURF, yardFireCalled, type World,
+  restore, runeMax, snapshot, spawnEnemy, step, SURF, YF_PHASE, yardFireCalled, yardFirePhase, type World,
 } from '../src';
 import { surfAt } from '../src/surfaces';
 import { atBasin, cinders, phase, play } from './basin-play';
 import { inputs, put } from './flame-play';
+import { playYard, yard } from './yard-fire-play';
 
 const at = (w: World, p: readonly [number, number]): void => put(w, 0, ...byWell(w, p));
 const idle = (w: World, s: number): void => { for (let t = 0; t < T(s); t++) step(w, inputs({})); };
@@ -213,5 +214,21 @@ describe('the dry basin', () => {
     restore(run, mid);
     idle(run, 6);
     expect(hashWorld(run)).toBe(after);
+  });
+
+  it('leads on: down the runner\'s road the guards\' yard is burning, and it can be won from there', () => {
+    const w = atBasin(1), up = yard(1).bodies;
+    play(w, T(120), (v) => phase(v) === BASIN_PHASE.fill);
+    // its road, and then the yard's steps
+    const way = [...BASIN.way.slice(2).map((q) => byWell(w, q)), [up.x[0], up.y[0]] as [number, number]];
+    let leg = 0;
+    for (let t = 0; t < T(60) && (leg < way.length || phase(w) !== BASIN_PHASE.done); t++) {
+      const [x, y] = way[Math.min(leg, way.length - 1)], dx = x - w.bodies.x[0], dy = y - w.bodies.y[0], d = Math.hypot(dx, dy);
+      if (d < 2) leg++;
+      step(w, [{ ...NO_INPUT, moveX: Math.round((dx / (d || 1)) * 127), moveY: Math.round((dy / (d || 1)) * 127) }, NO_INPUT, NO_INPUT, NO_INPUT]);
+    }
+    expect([leg >= way.length, phase(w), yardFirePhase(w) !== YF_PHASE.cold]).toEqual([true, BASIN_PHASE.done, true]);
+    expect(playYard(w, 'spray').s).toBeLessThan(60);
+    expect(yardFirePhase(w)).toBe(YF_PHASE.out);
   });
 });

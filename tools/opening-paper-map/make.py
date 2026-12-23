@@ -28,16 +28,16 @@ cN0, cN, cNedge, plaza, landing = (0, -42), (0, -61), (0, -80), (0, 12), (0, 56)
 gorge_gate, back_gate, ward_mid = (57, -80), (0, -150), (116, -212)
 iN, well, iE = (IX + 70, IY), (IX + 70, IY + 36), (IX + 173, IY + 75)
 bat_start, basin, water_well = (BX + 42, BY + 64), (184, -106), (204, -112)     # the dry basin's middle (greybox.py BASIN), and the grass before its well
-stair_top, quay_e = (-152, -36), (-162, 22)    # the harbor stair and quay, 30 u west of the first draft (court massing)
+stair_top, stair_foot, icehouse = (-148, -8), (-148, 39), (-162, 1)     # the harbor stair along the courtyard's west wall, and the icehouse's doorway (greybox.py ICEHOUSE)
 roadA = [cEdge, (160, -62), (225, -58), (IX + 70, -38), iN]
 roadB = [iE, (388, 22), (394, -50), (362, -120), (318, -160), (BX + 42, BY + 72), bat_start]
 along_line = [bat_start, (262, -194), (242, -192), (201, -192), (182, -212), ward_mid]
 log_road = [ward_mid, (108, -204), (108, -188), (108, -155), (118, -139), (121, -130), (196, -129), (203, -122), (203.5, -114.5), water_well]
 gorge_path = [cE1, (56, -62), gorge_gate, (74, -110), (118, -128), (196, -129), (203, -122), (203.5, -114.5), water_well]
 to_gate = [water_well, (200, -107.5), (169, -91), (134, -56), cEdge]     # across the basin and down its road
-stairs = [west_end, stair_top, (-152, -24), (-152, -10), (-152, 2), quay_e]
-quay_w, road_top = (-276, 22), (-150, -58)
-climb = [quay_w, (-294, 10), (-296, -8), (-282, -18), (-185, -18), (-173, -30), (-185, -42), (-262, -42), (-274, -54), (-262, -66), (-175, -66), road_top, west_end]
+stairs = [west_end, (-148, -27), stair_top, stair_foot, (-162, 18), icehouse]
+slide, road_top = (-184, -10), (-150, -58)        # just above the rockslide that shuts the cliff road's foot
+climb = [slide, (-184, -30), (-185, -42), (-262, -42), (-274, -54), (-262, -66), (-175, -66), road_top, west_end]
 
 gy, gy_door, gy_turn = (116, -72), (116, -56), (108, -50)      # the guards' yard beside the main gate (greybox.py GY), its steps, the turn off the road
 WALKS = [   # id, name, [(points, walked before?)], label spot
@@ -47,13 +47,13 @@ WALKS = [   # id, name, [(points, walked before?)], label spot
     ('C', 'The battery to the ward line', [(along_line, 0)], (150, -186)),
     ('D', 'The ward line to the waterworks', [(log_road, 0)], (138, -150)),
     ('E', 'The waterworks to the harbor', [(to_gate, 0), ([cEdge, cE, cE1], 1), ([cE1, cMid, cW, west_end], 0), (stairs, 0)], (124, -80)),
-    ('F', 'The harbor home by the cliff road', [([quay_e, (-200, 26), quay_w], 0), (climb, 0), ([west_end, (-95, -47), cW], 1), ([cW, (-24, -22), plaza], 0)], (-228, -8)),
+    ('F', 'The cliff road home, from above the rockslide', [(climb, 0), ([west_end, (-95, -47), cW], 1), ([cW, (-24, -22), plaza], 0)], (-228, -8)),
 ]
 
 # ---------------------------------------------------------------- the land
 COAST = [(-310, -300), (435, -300), (435, 96), (392, 86), (366, 76), (366, 52), (190, 52), (190, 72),
-         (160, 70), (135, 50), (118, 20), (112, -10), (109, -37), (-95, -37), (-120, -20), (-150, -8), (-230, -5), (-310, 6)]
-HIGH = [(-310, -258), (198, -258), (200, -160), (175, -120), (150, -80), (128, -62), (124, -30), (112, -12), (109, -37), (-95, -37), (-120, -22), (-150, -10), (-230, -7), (-310, 4)]
+         (160, 70), (135, 50), (118, 20), (112, -10), (109, -37), (-95, -37), (-143, -10), (-143, -3), (-171, -3), (-171, -11), (-189, -11), (-189, -25), (-310, -25)]
+HIGH = [(-310, -258), (198, -258), (200, -160), (175, -120), (150, -80), (128, -62), (124, -30), (112, -12), (109, -37), (-95, -37), (-143, -10), (-143, -3), (-171, -3), (-171, -11), (-189, -11), (-189, -25), (-310, -25)]
 FRONTS = [(-36, -146, 24, 24), (-36, -108, 24, 22), (-120, -74, 22, 18),      # along the north road and the harbor road
           (66, -146, 34, 12), (-196, -146, 54, 10), (-196, -136, 10, 46), (-186, -100, 40, 10),     # the band: east range, the west quad
           (-310, -150, 104, 10), (-244, -140, 10, 26), (-310, -96, 22, 14)]                         # and the ranges that run off the sheet
@@ -123,7 +123,7 @@ def world(uid, view):
     # sea cliffs
     A(cliff_ticks([(435, 96), (392, 86), (366, 76)], 1))
     A(cliff_ticks([(190, 72), (160, 70), (135, 50), (118, 20), (112, -10), (109, -37)], 1))
-    A(cliff_ticks([(-95, -37), (-120, -20), (-150, -8), (-230, -5), (-310, 6)], -1))
+    A(cliff_ticks([(-95, -37), (-143, -10), (-143, -3), (-171, -3), (-171, -11), (-189, -11), (-189, -25), (-310, -25)], -1))
     # the built places, as pictures
     A(f'<image href="court.jpg" x="-95" y="-80" width="204" height="162" preserveAspectRatio="none"/><rect x="-95" y="-80" width="204" height="162" class="built"/>')
     A(f'<image href="infirmary.jpg" x="{IX}" y="{IY}" width="176" height="102" preserveAspectRatio="none"/><rect x="{IX}" y="{IY}" width="176" height="102" class="built"/>')
@@ -163,22 +163,19 @@ def world(uid, view):
     A(f'<circle cx="{basin[0]}" cy="{basin[1]}" r="21" class="ground"/><circle cx="{basin[0]}" cy="{basin[1]}" r="17" class="fight basin"/>')
     A('<rect x="176" y="-78" width="8" height="8" class="bldg"/>')
     for tx, ty in ((201, -118), (203, -117), (202, -115)): A(f'<path d="M{tx - 3} {ty + 3} l3 -5 l3 5" class="foe"/>')
-    # ---- the harbor (not built): the bay under the academy's west cliff
-    A('<rect x="-305" y="-2" width="207" height="152" class="open"/>')
-    A('<polygon points="-288,6 -112,6 -112,40 -288,40" class="ground quay"/><rect x="-288" y="6" width="84" height="34" class="fight"/>')
-    A('<polygon points="-288,6 -234,6 -214,22 -226,40 -288,40" class="frost"/>')
-    A('<path d="M-280 6 q18 -16 36 0 v6 h-36 z" class="bldg cave"/><circle cx="-262" cy="6" r="3.4" class="mach dark"/>')
-    for wx in (-204, -174): A(f'<rect x="{wx}" y="6" width="24" height="10" class="bldg"/>')
-    for jx in (-172, -148): A(f'<rect x="{jx}" y="40" width="6" height="26" class="ground quay"/>')
-    A('<path d="M-288 41 q6 5 12 0' + ' t12 0' * 13 + '" class="surf"/>')
-    A('<polygon points="-236,40 -228,40 -220,84 -228,84" class="ground quay"/><circle cx="-224" cy="104" r="22" class="ground"/><circle cx="-224" cy="104" r="5" class="mach dark"/>')
-    A(f'<polygon points="{P([(-126, -32), (-112, -27), (-126, -12), (-114, 0), (-120, 6), (-136, -10), (-124, -22)])}" class="stair"/>')
-    for cx_, cy_ in ((-140, 16), (-126, 28)): A(f'<path d="M{cx_ - 3} {cy_ + 3} l3 -5 l3 5" class="foe"/>')
-    # ---- the cliff road (not built): three tiers up the south-facing cliff behind the harbor
-    A(f'<polygon points="{P([(-302, -2), (-302, -78), (-140, -78), (-140, -50), (-160, -34), (-160, -10), (-232, -8)])}" class="open"/>')
-    A(cliff_ticks([(-268, -30), (-190, -30)], 1) + cliff_ticks([(-256, -54), (-180, -54)], 1))
+    # ---- the harbor (grey ground): the quay down the bay's east side, along the courtyard's west wall
+    A('<rect x="-310" y="-25" width="167" height="125" class="open"/>')
+    A('<polygon points="-171,-3 -143,-3 -143,51 -171,51" class="ground quay"/><rect x="-171" y="2" width="18" height="38" class="fight"/>')
+    A('<rect x="-169" y="-15" width="14" height="14" class="bldg cave"/><circle cx="-162" cy="-9" r="2.5" class="mach dark"/>')
+    A('<polygon points="-179,41 -171,41 -171,49 -179,49" class="ground quay"/><circle cx="-220" cy="50" r="20" class="ground"/><rect x="-209" y="33" width="14" height="16" class="ground"/><circle cx="-202" cy="38" r="3" class="mach dark"/>')
+    A('<rect x="-152" y="-3" width="8" height="40" class="stair"/>')
+    A('<rect x="-188.4" y="-8" width="16.8" height="8.6" class="slide"/>')
+    for cx_, cy_ in ((-184, 8), (-188, 16), (-182, 24)): A(f'<path d="M{cx_ - 3} {cy_ - 3} l5 3 l-5 3" class="foe"/>')
+    # ---- the cliff road (not built): two tiers along the south-facing cliff over the bay
+    A(f'<polygon points="{P([(-302, -25), (-302, -78), (-140, -78), (-140, -50), (-160, -40), (-170, -25)])}" class="open"/>')
+    A(cliff_ticks([(-256, -54), (-180, -54)], 1))
     A('<rect x="-250" y="-50" width="50" height="16" class="fight"/><circle cx="-226" cy="-42" r="7" class="slide"/>')
-    for ax_, ay_ in ((-296, -8), (-173, -30), (-274, -54), road_top): A(f'<rect x="{ax_ - 2.6}" y="{ay_ - 2.6}" width="5.2" height="5.2" class="mach{" dark" if (ax_, ay_) == (-274, -54) else ""}"/>')
+    for ax_, ay_ in ((-184, -30), (-274, -54), road_top): A(f'<rect x="{ax_ - 2.6}" y="{ay_ - 2.6}" width="5.2" height="5.2" class="mach{" dark" if (ax_, ay_) == (-274, -54) else ""}"/>')
 
     # ---- roads and walks
     for wid, _, parts, _ in WALKS:
@@ -188,15 +185,15 @@ def world(uid, view):
             for pts, o_ in parts:
                 if o_ == old: A(f'<polyline points="{P(pts)}" class="walk {"old" if old else "new"}"/>')
     # camera zones: the frame at three times the pull-out (90 x 63.6 u), led towards what it shows; you stand at the dot
-    ZONES = (((240, -49), (195, -55)), (( 2, -156), (-43, -221.6)), ((222, -192), (177, -198)), (stair_top, (-196, -42)))
+    ZONES = (((240, -49), (195, -55)), (( 2, -156), (-43, -221.6)), ((222, -192), (177, -198)), (stair_top, (-196, -14)))
     for _, (zx, zy) in ZONES: A(f'<rect x="{zx}" y="{zy}" width="90" height="63.6" class="zone"/>')
     for vx, vy in [v for v, _ in ZONES]:      # one screen: 15 u to each side, 13.6 up, 7.6 down
         A(f'<rect x="{vx - 15}" y="{vy - 13.6}" width="30" height="21.2" class="frame"/><circle cx="{vx}" cy="{vy}" r="1.6" class="eye"/>')
     # seams: where one map hands over to the next
-    SEAMS = [(-95, -47), yard_gate, (10, -98), cEdge, cNedge, gorge_gate, iN, iE, back_gate, (BX + 42, BY + 72), (BX, -196), stair_top, (-294, 10), road_top]
+    SEAMS = [(-95, -47), yard_gate, (10, -98), cEdge, cNedge, gorge_gate, iN, iE, back_gate, (BX + 42, BY + 72), (BX, -196), stair_top, slide, road_top]
     # heights, in metres against the courtyard's gates (proposals for the grey walk to test)
     HEIGHTS = [('0 m', -14, -92), ('0 m', 22, -126), ('+4 m', -150, -172), ('+6 m', BX + 14, BY + 62), ('−10 m', 252, -132), ('0 m', 165, -146),
-               ('−8.5 m', IX + 40, IY + 8), ('−12 m', -200, 34), ('0 m', -150, -66)]
+               ('−8.5 m', IX + 40, IY + 8), ('−12 m', -157, 46), ('0 m', -150, -66)]
     for sx, sy in SEAMS: A(f'<rect x="{sx - 2.4}" y="{sy - 2.4}" width="4.8" height="4.8" class="seam" transform="rotate(45 {sx} {sy})"/>')
     A('<circle cx="0" cy="0" r="10" class="landmark"/>')
     for t_, hx, hy in HEIGHTS: A(f'<g class="ht"><rect x="{hx - 11}" y="{hy - 5}" width="22" height="8" rx="2"/><text x="{hx}" y="{hy + 1.2}">{t_}</text></g>')
@@ -222,8 +219,8 @@ def world(uid, view):
     ov('The battery', 388, -224, 'grey-box'); stop(2, BX + 72, BY + 63)
     ov('The ward line', -110, -266, 'not built · 390 × 115 u'); stop(3, -180, -244)
     ov('The waterworks', 292, -112, 'ground only'); stop(4, 236, -150)
-    ov('The harbor', -150, 124, 'not built · 205 × 150 u'); stop(5, -292, 60)
-    ov('The cliff road', -214, -86, 'not built · three tiers'); stop(6, -300, -64)
+    ov('The harbor', -230, 92, 'ground only'); stop(5, -160, 62)
+    ov('The cliff road', -214, -86, 'not built · two tiers'); stop(6, -300, -64)
     for wid, _, _, (lx, ly) in WALKS:
         A(f'<g class="ov"><rect x="{lx - 8}" y="{ly - 8}" width="16" height="16" rx="3" class="wl"/><text x="{lx}" y="{ly + 4.4}" class="wlt">{wid}</text></g>')
         A(f'<g class="dt"><rect x="{lx - 4.5}" y="{ly - 4.5}" width="9" height="9" rx="1.5" class="wl"/><text x="{lx}" y="{ly + 2.3}" class="wlt">{wid}</text></g>')
@@ -269,16 +266,14 @@ def world(uid, view):
     lab('the academy’s basin, dry:|34 u across. Clear its well,|mend it, and it fills', 158, -112, 'end')
     lab('burning creatures|on the well', basin[0], basin[1] + 8, 'middle')
     # the harbor
-    dn('The harbor', -150, 118, 'not built · 205 × 150 u')
-    lab('camera zone at the stair top, 3×:|the stair foot and half the quay', -142, -1, 'end'); lab('crabs hold|the foot', -146, 30, 'end'); lab('warehouses', -178, 22, 'middle')
-    lab('the quay: 175 × 34 u', -160, 52, 'start'); lab('surf along this edge:|wet patches come and go', -200, 76, 'start')
-    lab('icehouse:|the frost heart', -292, -8); lab('frost fan:|waves freeze|into sheets', -262, 22, 'middle'); lab('the causeway:|waves soak you', -244, 62, 'end')
-    lab('the islet: the coil', -224, 134, 'middle')
-    lab('the two machines are 105 u apart:|still no one view of both', -298, 146, 'start', True)
+    dn('The harbor', -240, 82, 'ground only · the bay beside you, never below')
+    lab('camera zone at the stair top, 3×', -140, -14); lab('the stair:|12 m down', -141, 16); lab('the quay', -162, 30, 'middle')
+    lab('the icehouse,|half in the cliff:|its crystal, Cold', -152, -34, 'middle'); lab('the bay: frozen,|goblins walk in over it', -230, 8, 'middle')
+    lab('the causeway,|a gap of 16 u in it', -186, 56, 'middle'); lab('the lamp tower|on its islet', -216, 44, 'middle')
     # the cliff road
-    dn('The cliff road', -214, -84, 'not built · three tiers, 12 m up')
-    lab('rams charge the straights', -228, -23, 'middle'); lab('the slide: blast it|off the road', -214, -47); lab('the dark anchor: wash|it clear with Water', -268, -58)
-    lab('archers on the tier above', -218, -70, 'middle'); lab('anchor stones|at each bend', -166, -31); lab('out of the harbor|by its west end', -300, 0, 'start')
+    dn('The cliff road', -214, -84, 'not built · 12 m up from the quay')
+    lab('the rockslide: shut|until you own Earth', -192, -12, 'end'); lab('the slide: blast it|off the road', -214, -47); lab('the dark anchor: wash|it clear with Water', -268, -58)
+    lab('archers on the tier above', -218, -70, 'middle'); lab('anchor stones|at each bend', -176, -31)
     lab('a real climb on the cliff face the camera sees best.|You come home by the west gate, not the sea landing', -300, -96, 'start', True)
     return '\n'.join(o)
 
@@ -292,9 +287,9 @@ CLOSE = [   # id, title, crop, what must fit, size note, how sure
      'The hall is 48 × 32 u, the size the old lecture-hall map was marked about right at. The hall to the yard is a short first walk; the yard to the armillary runs down the north road with the beam ahead.',
      'The courtyard is as built. The hall, the yard’s move into the north quad and the basin’s place are proposals. The game has no interiors yet, so the hall may have to be an open court.'),
     ('west', 'The west side: the harbor and the cliff road', (-308, -104, 322, 264),
-     'The harbor’s two machines (frost heart, coil), the stair with crabs at its foot, a quay with surf along its edge, the frost fan, a causeway the waves cross, the islet. The cliff road’s anchors, slide, rams and archers.',
-     'The harbor is 205 × 150 u. The cliff road is 160 × 75 u: three straights of about 80 u, joined by two bends, climbing 12 m from the quay’s west end to the west road.',
-     'The harbor under the west cliff and the tiers are my placing. The yard’s old ground gives the road its room. Nothing has to be added to the built courtyard.'),
+     'The harbor: a stair down the courtyard’s west wall, a quay with the bay on its west side, the icehouse with its Cold crystal, a broken causeway, the lamp tower’s islet. The cliff road’s anchors, rams and archers.',
+     'The quay is 28 × 54 u and the islet 40 u across, with a gap of 16 u in the causeway between them. The cliff road is two straights of about 80 u and a flight, climbing 12 m from the quay’s north end to the west road.',
+     'The user agreed to the harbor’s place from a map (2026-12-23). Its ground is built in plain shapes. A rockslide shuts the cliff road at its foot for now.'),
     ('inf', 'The main gate, the road down and the infirmary', (100, -96, 300, 196),
      'The road out of the gate dropping 8.5 m, the well and its vines, 24 cots, the great greenhouse, the fields, the cove.',
      'Built: 176 × 102 u. The road down is 176 u, about six screens.',

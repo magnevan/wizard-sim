@@ -1,0 +1,244 @@
+{
+ "schema": 1,
+ "name": "lamp-tower",
+ "cell": 0.6,
+ "notes": "A plain stand-in for the lamp tower on the harbor's islet (tools/opening-paper-map/greybox.py harbor()): 6 u across, a twelve-sided shaft, a gallery and the lamp's room under a cap. Its real look comes later.",
+ "volumes": [
+  {
+   "id": "shaft",
+   "name": "shaft",
+   "poly": [
+    [
+     5.898,
+     3.776
+    ],
+    [
+     5.121,
+     5.121
+    ],
+    [
+     3.776,
+     5.898
+    ],
+    [
+     2.224,
+     5.898
+    ],
+    [
+     0.879,
+     5.121
+    ],
+    [
+     0.102,
+     3.776
+    ],
+    [
+     0.102,
+     2.224
+    ],
+    [
+     0.879,
+     0.879
+    ],
+    [
+     2.224,
+     0.102
+    ],
+    [
+     3.776,
+     0.102
+    ],
+    [
+     5.121,
+     0.879
+    ],
+    [
+     5.898,
+     2.224
+    ]
+   ],
+   "base": 0,
+   "top": 7.2,
+   "roof": {
+    "kind": "flat",
+    "pitch": 45,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.2,
+    "verge": 0.2,
+    "thick": 0.2
+   },
+   "courses": [
+    {
+     "id": "c1",
+     "name": "plinth",
+     "profile": "plinth",
+     "at": 0,
+     "from": "base",
+     "scale": 0.9,
+     "wrap": true
+    }
+   ],
+   "piers": [],
+   "openings": [
+    {
+     "id": "o1",
+     "name": "door",
+     "kind": "door",
+     "walls": [
+      2
+     ],
+     "count": 1,
+     "width": 0.7,
+     "height": 2.0,
+     "sill": 0,
+     "head": "low",
+     "depth": 0.3,
+     "frame": 0.08,
+     "mullions": 0,
+     "hood": false,
+     "keystone": false
+    }
+   ],
+   "features": []
+  },
+  {
+   "id": "gallery",
+   "name": "gallery",
+   "poly": [
+    [
+     6.188,
+     3.854
+    ],
+    [
+     5.333,
+     5.333
+    ],
+    [
+     3.854,
+     6.188
+    ],
+    [
+     2.146,
+     6.188
+    ],
+    [
+     0.667,
+     5.333
+    ],
+    [
+     -0.188,
+     3.854
+    ],
+    [
+     -0.188,
+     2.146
+    ],
+    [
+     0.667,
+     0.667
+    ],
+    [
+     2.146,
+     -0.188
+    ],
+    [
+     3.854,
+     -0.188
+    ],
+    [
+     5.333,
+     0.667
+    ],
+    [
+     6.188,
+     2.146
+    ]
+   ],
+   "base": 7.2,
+   "top": 7.6,
+   "roof": {
+    "kind": "flat",
+    "pitch": 45,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.2,
+    "verge": 0.2,
+    "thick": 0.2
+   },
+   "courses": [],
+   "piers": [],
+   "openings": [],
+   "features": []
+  },
+  {
+   "id": "lamp",
+   "name": "the lamp room",
+   "poly": [
+    [
+     4.835,
+     3.492
+    ],
+    [
+     4.344,
+     4.344
+    ],
+    [
+     3.492,
+     4.835
+    ],
+    [
+     2.508,
+     4.835
+    ],
+    [
+     1.656,
+     4.344
+    ],
+    [
+     1.165,
+     3.492
+    ],
+    [
+     1.165,
+     2.508
+    ],
+    [
+     1.656,
+     1.656
+    ],
+    [
+     2.508,
+     1.165
+    ],
+    [
+     3.492,
+     1.165
+    ],
+    [
+     4.344,
+     1.656
+    ],
+    [
+     4.835,
+     2.508
+    ]
+   ],
+   "base": 7.6,
+   "top": 9.6,
+   "roof": {
+    "kind": "hip",
+    "pitch": 40,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.3,
+    "verge": 0.2,
+    "thick": 0.2
+   },
+   "courses": [],
+   "piers": [],
+   "openings": [],
+   "features": []
+  }
+ ]
+}

@@ -25,7 +25,8 @@
         "range-2",
         "guards-*", "garden-*",
         "orderly",
-        "lamp-guard-turn"
+        "lamp-guard-turn",
+        "f-harbor-stair"
       ],
       "keep": [
         "t-guard-way",

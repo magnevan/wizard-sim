@@ -67,6 +67,7 @@ STANDS = {
     'setpiece.purifier-tower': "the infirmary's purifier, a structure entered from its jetty",
     'setpiece.purifier-drum': "the purifier's drum, part of the same structure",
     'setpiece.great-hall': "a building: its ways run through its own gate passage",
+    'dress.rockslide': "a rockslide shuts its road: that is what it's for",
     'dress.planter': "the court's formal planters at flight heads and balustrade ends: its identity, set by the flight rules",
 }
 

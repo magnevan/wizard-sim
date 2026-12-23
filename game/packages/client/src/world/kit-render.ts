@@ -1398,7 +1398,9 @@ export const RAVINE_ROCK = { ...SCREE_ROCK, tile: 15, lift: 1.3, warm: [1.32, 1.
 const RIVER_ROCK = { ...SCREE_ROCK, tile: 5, lift: 1.1, warm: [1.0, 1.02, 1.04], mossK: 0.2, grey: 0.35 };
 /** Rock standing out of a lawn (outcrop): weathered grey, moss in its tops. */
 const LAWN_ROCK = { ...SCREE_ROCK, tile: 6, lift: 1.25, warm: [1.12, 1.08, 1.0], mossK: 0.55, grey: 0.6 };
-let riverMat: THREE.MeshStandardMaterial | null = null, lawnRockMat: THREE.MeshStandardMaterial | null = null;
+/** A rockslide's stones (rockslide): the cliff's own rock, freshly broken, so hardly any moss. */
+const SLIDE_ROCK = { ...SCREE_ROCK, tile: 9, lift: 1.25, mossK: 0.12 };
+let riverMat: THREE.MeshStandardMaterial | null = null, lawnRockMat: THREE.MeshStandardMaterial | null = null, slideMat: THREE.MeshStandardMaterial | null = null;
 const RAVINE_MAT = () => (ravineMat ??= brokenRock(RAVINE_ROCK)), RIVER_MAT = () => (riverMat ??= brokenRock(RIVER_ROCK));
 function brokenRock(K: typeof SCREE_ROCK): THREE.MeshStandardMaterial | null {
   const cliff = RAW['cliff-rock'] ?? RAW.rock;
@@ -1631,6 +1633,29 @@ function outcrop(it: Inst, w: number, d: number, H: number): THREE.Mesh | null {
   return m;
 }
 /**
+ * A heap of fallen rock over a road, w by d u and H tall: great stones over its whole ground, no gap a body could try,
+ * smaller ones piled on them up to a ridge that falls from one end (+x) to the other, and rubble at its foot.
+ */
+function rockslide(it: Inst, w: number, d: number, H: number): THREE.Mesh | null {
+  const mat = (slideMat ??= brokenRock(SLIDE_ROCK));
+  if (!mat) return null;
+  let k = 0;
+  const h = () => hash2(it.x + ++k * 3.7, it.y - k * 1.9), stones: Scree[] = [];
+  /** The heap's top (u) at (x, y) from its middle. */
+  const top = (x: number, y: number) => H * (0.72 + 0.56 * (x / w)) * (1 - 0.8 * ((2 * y) / d) ** 2);
+  const lay = (nx: number, ny: number, r0: number, r1: number, lift: boolean) => {
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const r = r0 + (r1 - r0) * h() ** 2, at = (n: number, q: number, len: number) => ((q + 0.5 + (h() - 0.5) * 0.7) / n - 0.5) * (len - r * 1.2);
+      const x = at(nx, i, w), y = at(ny, j, d), up = lift ? Math.max(0, top(x, y) - r * 1.4) : 0;
+      stones.push({ x, y, h: up * 0.6, r, seed: Math.floor(h() * 997) });   // (h in metres, 0.6 to the u)
+    }
+  };
+  lay(6, 3, 1.4, 2.9, false); lay(7, 3, 0.8, 2.6, true); lay(9, 2, 0.4, 1.1, true); lay(16, 5, 0.25, 0.7, false);
+  const m = new THREE.Mesh(screeGeometry(stones, yOf), mat);
+  m.name = 'rockslide'; m.castShadow = m.receiveShadow = true;
+  return m;
+}
+/**
  * A dress piece: its made model (<name>.glb) if there is one; else, for a piece of parts, each slot's part (<part>.glb)
  * stacked on the one before; a banner wears its emblem's texture on its cloth; anything not made yet, a stand-in.
  */
@@ -1640,6 +1665,7 @@ function dressPiece(it: Inst, kind: string): THREE.Group {
   const [w, d] = k.footprint ?? [0.8, 0.8], H = yOf(k.height ?? 1);
   if (art(g, kind, 0, 0)) { if (it.roll) tip(g.children[0], it.roll); return g; }
   if (kind === 'outcrop' || kind === 'lawn-stone') { const o = outcrop(it, w, d, H); if (o) g.add(o); return g; }
+  if (kind === 'rockslide') { const o = rockslide(it, w, d, H); if (o) g.add(o); return g; }
   const parts = it.parts ?? {}, stack = k.stack ?? Object.keys(parts);
   if (kind === 'banner') {
     const map = bannerMap(String(parts.emblem ?? ''));

@@ -7,7 +7,7 @@ import {
 } from '../src';
 import { cellAt, floorDisc } from '../src/surfaces';
 import { glyphRadiusOf, hasteOf } from '../src/structures';
-import { keyWave } from '../src/survive';
+import { holdAt, holdOf, holdsOf, keyWave, openGates } from '../src/survive';
 import { applyHit } from '../src/hit';
 
 /** One Fire and one Earth rune, as a payload (9 counts). */
@@ -737,6 +737,36 @@ describe('survive: power-ups', () => {
     const { w } = quiet();
     grant(w, 0, PU.pyre); grant(w, 0, PU.pyre);
     expect(w.run!.stacks[PU.pyre]).toBe(1);
+  });
+});
+
+describe('survive: the river crossing', () => {
+  it('raises the altars in another place each time, all three in it, and in every place in the end', () => {
+    const w = createWorld(3, 2, { room: 'crossing' }), seen = new Set<number>();
+    expect(holdsOf(w)).toBe(3);
+    const bad: string[] = [];
+    for (let n = 0; n < 40; n++) {
+      const was = holdOf(w);
+      raiseAltars(w);
+      const now = holdOf(w);
+      if (n && now === was) bad.push(`pick ${n} stayed at ${was}`);
+      for (let a = 0; a < 3; a++) if (w.def.altars[now * 3 + a][0] !== w.run!.ax[a] || w.def.altars[now * 3 + a][1] !== w.run!.ay[a]) bad.push(`pick ${n}: altar ${a} is out of place`);
+      seen.add(now);
+    }
+    expect(bad).toEqual([]);
+    expect(seen.size).toBe(3);
+  });
+
+  it("opens a wave's first portal within reach of the place the altars are in, never on top of it", () => {
+    const w = createWorld(5, 2, { room: 'crossing' }), off: number[] = [];
+    for (let n = 1; n <= 12; n++) {
+      w.enc.state[1] = n;
+      raiseAltars(w); openGates(w);
+      const [x, y] = holdAt(w, holdOf(w));
+      off.push(Math.hypot(w.enc.px[0] - x, w.enc.py[0] - y));
+    }
+    expect(Math.min(...off)).toBeGreaterThan(15);
+    expect(Math.max(...off)).toBeLessThan(60);
   });
 });
 

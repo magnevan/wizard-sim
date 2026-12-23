@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { BOUT_PHASE, BS, DRUM_PHASE, DS, EL, LINE, LINES, NO_INPUT, SPEAKERS, T, captionNow as shown, createWorld, hears, infirmaryWell, lineId, markerOf, restore, say, sergeantAtGate, snapshot, soundNow, speakerAt, spokenIn, standAt, step, yardSteps, type Line, type World } from '../src';
+import { BOUT_PHASE, BS, DRUM_PHASE, DS, LINES, NO_INPUT, SPEAKERS, T, captionNow as shown, createWorld, hears, infirmaryWell, lineBegun, lineId, markerOf, restore, say, sergeantAtGate, snapshot, soundNow, speakerAt, spokenIn, standAt, step, yardSteps, type Line, type World } from '../src';
 
 import { TALK } from '../src';
 import { LESSON_PHASE, TS } from '../src/teaching';
 const put = (w: World, i: number, x: number, y: number): void => { w.bodies.x[i] = x; w.bodies.y[i] = y; };
-/** The opening, its name already shown, with both wizards by the guards' yard, off its floor: near enough to hear it; she and the old soldier go on showing their exercise. */
+/** The opening, its name already shown, with both wizards by the guards' yard, off its floor: near enough to hear it. */
 const opening = (): World => { const w = createWorld(7, 2, { room: 'opening' }); put(w, 0, 53, 25); put(w, 1, 54, 25); w.talk!.told[lineId('academy')] = 1; return w; };
 const captionNow = (w: World): Line | undefined => shown(w, [0, 1]);
 const run = (w: World, ticks: number): void => { for (let k = 0; k < ticks; k++) step(w, [NO_INPUT, NO_INPUT]); };
@@ -34,7 +34,7 @@ describe('spoken lines', () => {
     say(w, 'mend', 30);
     run(w, 5);
     const st = w.bout!.state, p = st[BS.phase];
-    st[BS.show] = 0; st[BS.phase] = BOUT_PHASE.swing;
+    st[BS.phase] = BOUT_PHASE.swing;
     expect(captionNow(w)).toBeUndefined();
     st[BS.phase] = p;
     expect(captionNow(w)?.key).toBe('mend');
@@ -50,27 +50,19 @@ describe('spoken lines', () => {
     expect(captionNow(w)?.key).toBe('mostly');
   });
 
-  /** Both wizards at the foot of the steps, in front of the line. */
+  /** Both wizards at the foot of the steps, on the yard's floor. */
   const comeIn = (w: World): void => { for (let i = 0; i < 2; i++) put(w, i, 53 + i, 5); };
 
-  it('has her say what the line is to whoever steps in front of it, and why comes before the first raise', () => {
+  it('has her say why they are here to whoever comes onto the floor, and nobody before', () => {
     const w = opening();
     run(w, T(3));
+    expect([captionNow(w), lineBegun(w, 'dangerous')]).toEqual([undefined, false]);
     comeIn(w);
     run(w, 5);
-    expect(captionNow(w)?.key).toBe('gateLine');
-    for (let i = 0; i < 2; i++) { w.seats.weapon[i] = EL.sigil; w.seats.weaponUses[i] = 30; }
-    let over = -1, raised = -1;
-    for (let k = 0; k < T(20) && raised < 0; k++) {
-      step(w, [{ ...NO_INPUT, moveX: k & 1 ? 1 : -1 }, NO_INPUT]);
-      if (over < 0 && !captionNow(w)) over = k;
-      if (w.bout!.state[BS.phase] === BOUT_PHASE.raise) raised = k;
-    }
-    expect(over).toBeGreaterThan(0);
-    expect(raised).toBeGreaterThan(over);
+    expect(captionNow(w)?.key).toBe('dangerous');
   });
 
-  it('has her wait for somebody who is still speaking there, and set off no sooner after her own words', () => {
+  it('has her wait for somebody who is still speaking there', () => {
     const w = opening();
     run(w, 5);
     say(w, 'choked', 1, { first: true }); // (anybody's line in the yard: 5 s)
@@ -79,9 +71,8 @@ describe('spoken lines', () => {
     run(w, T(1));
     expect(captionNow(w)?.key).toBe('choked');
     let from = -1;
-    for (let k = 0; k < T(8) && from < 0; k++) { run(w, 1); if (captionNow(w)?.key === 'gateLine') from = k; }
+    for (let k = 0; k < T(8) && from < 0; k++) { run(w, 1); if (captionNow(w)?.key === 'dangerous') from = k; }
     expect(from).toBeGreaterThan(0);
-    expect(w.bout!.state[BS.brief]).toBeGreaterThanOrEqual(T(LINE.brief) - 1);
   });
 
   it('leaves what others said alone when the yard wakes', () => {
@@ -97,7 +88,7 @@ describe('spoken lines', () => {
     const w = opening();
     comeIn(w);
     run(w, 5);
-    w.drum!.state[DS.phase] = DRUM_PHASE.done; w.drum!.state[DS.t] = 0;
+    w.drum!.state[DS.phase] = DRUM_PHASE.done; w.drum!.state[DS.t] = 0; w.drum!.state[DS.split] = T(40);
     const seen = new Set<string>();
     for (let k = 0; k < T(30); k++) { run(w, 1); for (const l of [captionNow(w), soundNow(w)]) if (l) seen.add(l.key); }
     expect([...seen]).toEqual(expect.arrayContaining(['choked', 'mend', 'mostly', 'hornTwice', 'thatsUs', 'horn']));
@@ -132,7 +123,7 @@ describe('who says them, and to whom', () => {
     run(w, 5);
     expect([spokenIn(w, 'yard')?.key, spokenIn(w, 'court')?.key]).toEqual(['choked', 'postings']);
     expect([shown(w, [0])?.key, shown(w, [1])?.key]).toEqual(['choked', 'postings']);
-    w.bout!.state[BS.show] = 0; w.bout!.state[BS.phase] = BOUT_PHASE.swing; // the maul hushes its own yard only
+    w.bout!.state[BS.phase] = BOUT_PHASE.swing; // the maul hushes its own yard only
     expect([spokenIn(w, 'yard'), spokenIn(w, 'court')?.key]).toEqual([undefined, 'postings']);
   });
 

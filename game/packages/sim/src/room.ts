@@ -36,7 +36,7 @@ export interface RoomDef {
   readonly dummies: readonly Pt[];
   /** Where enemy portals can open, in order (ties go to the first). */
   readonly portals: readonly Pt[];
-  /** Survive's altar spots (left, middle, right). */
+  /** Survive's altar spots, three (left, middle, right) for each place to hold. */
   readonly altars: readonly Pt[];
   /** Furniture and decoration. The sim never reads this; the client draws it. */
   readonly props: readonly PropDef[];

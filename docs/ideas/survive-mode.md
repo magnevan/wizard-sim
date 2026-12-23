@@ -1,5 +1,5 @@
 ---
-status: prototyping    # in the game as #survive (2026-11-05)
+status: prototyping    # in the game as #survive (2026-11-05; in 3D 2026-12-22)
 pillars: [1, 3, 7]
 related: [../explorations/2026-11-05-survive-mode.md, ../explorations/2026-11-03-encounters.md, progression.md, death-and-revival.md]
 ---
@@ -7,7 +7,7 @@ related: [../explorations/2026-11-05-survive-mode.md, ../explorations/2026-11-03
 # Survive mode
 
 ## One-liner
-Endless waves in a walled arena. Between waves, each player walks onto one of three altars to take a power-up for the rest of the run.
+Endless waves on a map with three places to hold; the altars rise at a different one after each wave. Between waves, each player walks onto one of three altars to take a power-up for the rest of the run.
 
 ## In the hands
 Walk onto an altar and stand there for under a second. That's the whole input. Your partner sees you walk there, and your colour lands on the altar. The rest is the normal game: the gates are chokepoints to hold or wall shut.

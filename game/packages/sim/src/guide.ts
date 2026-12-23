@@ -22,7 +22,6 @@ import { DRUM_PHASE, DS, drumOver } from './drum';
 import { turnToward } from './enemies';
 import { len } from './geom';
 import type { PlayerInput } from './input';
-import { lineShow } from './line-bout';
 import type { Checkpoint, Mode } from './mode';
 import { orderlyPlace } from './orderly';
 import { ROAD, roadGroups, roadKnots } from './road';
@@ -33,6 +32,7 @@ import { lineId, type LineKey } from './lines';
 import { LESSON, LESSON_PHASE, TS } from './teaching';
 import { atan2Turns } from './trig';
 import { KIND, MAX_SEATS, type Guide, type World } from './world';
+import { lessonAwaits } from './yard-lesson';
 
 export const LEAD = {
   /** u along the route past the hindmost wizard that they stop, and how many of those the wizard has closed before they run on: far apart, or they stop and start at your every step. */
@@ -50,7 +50,7 @@ export const LEAD = {
   /** u along the route from its start where he calls out his news, on his way up to the star's south edge (the start). */
   news: 4,
   /** u along the route the hindmost is when he talks about the machines: off the paving, with the long lawn still to cross. */
-  chat: 67,
+  chat: 67, /** And u short of the route's end past which he saves his breath for who she is. */ quietEnd: 35,
   /** u from the sergeant that the hindmost wizard has her well in view. */
   sees: 22,
   /** u from the route's end that counts as there, and u from a wizard at which they have then arrived. */
@@ -196,11 +196,11 @@ function say1(w: World, n: number, bit: number, key: LineKey, wait: number): voi
   st[k] |= bit;
   say(w, key, wait);
 }
-const SAID = { came: 1, straw: 2, mends: 4, there: 8, thorns: 16, sergeant: 32 } as const;
+const SAID = { came: 1, mends: 4, there: 8, thorns: 16, sergeant: 32 } as const;
 
-/** Has wizard `seat` the sergeant in view, at the exercise she and the old soldier show whoever is coming? */
+/** Has wizard `seat` the sergeant in view, before she has begun with anybody? */
 function seesHer(w: World, seat: number): boolean {
-  const her = lineShow(w) ? w.bout!.state[BS.her] : -1, b = w.bodies;
+  const her = lessonAwaits(w) ? w.bout!.state[BS.her] : -1, b = w.bodies;
   return her >= 0 && seat >= 0 && len(b.x[seat] - b.x[her], b.y[seat] - b.y[her]) < LEAD.sees;
 }
 
@@ -255,7 +255,7 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
   // his news once he is up the walk, after the teacher has spoken
   // (after the teacher's word on the lamps, which is asked for as the beat dies; 'This way' waits for her to send you)
   if (n === LEAD_GUARD && w.teach?.state[TS.phase] === LESSON_PHASE.dead && (s < LEAD.news || phase !== LEAD_PHASE.coming)) say1(w, n, SAID.came, 'gotIn', 12);
-  // who she is, as the hindmost first sees her and before he calls to her (nothing to explain once somebody has stopped the show)
+  // who she is, as the hindmost first sees her and before he calls to her (nothing to explain once she has begun)
   if (n === LEAD_GUARD && phase !== LEAD_PHASE.coming && seesHer(w, hind.seat)) say1(w, n, SAID.sergeant, 'theSergeant', 6);
   const go = () => { st[o + LS.going] = 1; };
   let goal = s;
@@ -297,7 +297,7 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
   if (phase === LEAD_PHASE.there) {
     goal = total; go();
     if (n !== LEAD_GUARD) say1(w, n, SAID.there, 'hereWeAre', 6);
-    else if (lineShow(w)) { // (else somebody is in front of her line already, and she has seen them)
+    else if (lessonAwaits(w)) { // (else somebody is on her floor already, and she has seen them)
       say1(w, n, SAID.sergeant, 'theSergeant', 6); // wherever she is: first who she is, then the call
       say1(w, n, SAID.there, 'helpHere', 7);
     }
@@ -318,12 +318,7 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
 
   if (n === LEAD_GUARD && phase !== LEAD_PHASE.coming) {
     if (lineDone(w, 'postings')) say1(w, n, SAID.came << 8, 'thisWay', 10);
-    const straw = w.road ? roadGroups(w.def).find((g) => g.id === 'straw') : undefined;
-    if (straw) {
-      const at = routeAt(r, straw.markers[0].x, straw.markers[0].y);
-      if (s > at - 8 && s < at + 4) say1(w, n, SAID.straw, 'practice', 6);
-      if (hind.s > LEAD.chat && s < at - 8 && lineDone(w, 'thisWay')) say1(w, n, SAID.mends, 'mends', 8);
-    }
+    if (hind.s > LEAD.chat && s < total - LEAD.quietEnd && lineDone(w, 'thisWay')) say1(w, n, SAID.mends, 'mends', 8);
   }
 }
 

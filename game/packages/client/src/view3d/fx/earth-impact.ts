@@ -213,7 +213,7 @@ export class EarthImpacts {
     // the aftermath (docs/explorations/2026-11-26-spell-effects-lessons.md: what's left lingers): the dust hangs and settles slowly, the gravel stays
     set(D.ring, true, 2.3 + 0.1 * i.n, { uTube: 0.22 + 0.04 * i.n, uRate: 5.5, uR0: 0.2 }, g, R * 0.15);
     if (i.splash) {
-      set(D.shock, true, 0.75, { uTube: 0.2 + 0.03 * i.n, uRate: 9, uR0: 0.25 }, g);
+      set(D.shock, true, 1.1, { uTube: 0.4 + 0.05 * i.n, uRate: 9, uR0: 0.25 }, g);
       (D.shock.u.uDir.value as THREE.Vector2).set(0, 0);   // even all round: the shape reaches EVEN of uR with no direction
       D.shock.u.uR.value = i.splash / EVEN;
     } else {

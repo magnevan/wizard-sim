@@ -656,11 +656,14 @@ export interface Infirmary {
   state: Int32Array;
   /** Per body: its vine group (infirmary.ts vineGroups) + 1, or 0. */
   tag: Uint8Array;
-  /** The patients (patients.ts): CARE slots, then per patient (patients-roster.ts) their body or -1, PT, the point of their way, clocks, health, the tent they sit by (tents.ts) and who healed them last (a seat, or -1). */
+  /** The patients (patients.ts): CARE slots, then per patient (patients-roster.ts) their body or -1, PT, the point of their way, clocks, health and who healed them last (a seat, or -1). */
   care: Int32Array;
   slot: Int16Array; phase: Uint8Array; leg: Uint8Array;
   legT: Int32Array; phaseT: Int32Array; sink: Int32Array; heldT: Int32Array;
-  health: Float64Array; tent: Uint8Array; by: Int8Array;
+  health: Float64Array; by: Int8Array;
+  /** The camp (camp.ts newCamp), per sleeper: their body or -1, CP, clocks, health, who healed them last; the seat the crowd are round, or -1; per seat, the casts it has used and the ticks since it healed somebody. */
+  campSlot: Int16Array; campPhase: Uint8Array; campT: Int32Array; campHeldT: Int32Array; campHealth: Float64Array; campBy: Int8Array;
+  crowdOf: Int8Array; taught: Uint8Array; idleT: Int32Array;
   /** The hurt on the road up (wayside.ts), per person: their body or -1, health, ticks since they were mended (0: hurt), who healed them last, how far down the road they are. */
   waySlot: Int16Array; wayHealth: Float64Array; wayT: Int32Array; wayBy: Int8Array; wayLeg: Uint8Array; wayLegT: Int32Array;
   /** Per seat: has it healed one of the hurt yet, here or in the camp (wayside.ts)? */

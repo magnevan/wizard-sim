@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { captiveBody, isApart, KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, lineLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, stationOn, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, EV, workAdd } from '@wizard-sim/sim';
+import { captiveBody, isApart, KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, lineLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, EV, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -35,6 +35,7 @@ import { loadYard } from './yard-models';
 import { OrderlyView } from './orderly';
 import { CourtLook, TeachView } from './teaching';
 import { BatteryView } from './battery';
+import { campBodyFx } from './camp';
 import { PatientsView, oldSoldierHere, patientBodyFx } from './patients';
 import { wayfarerBodyFx, wayfarerSeat } from './wayside';
 import { HEAD } from '../captions';
@@ -598,7 +599,7 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? captiveBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? captiveBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     this.bodies.standAt = (i) => this.batteryView.standAt(w, i);
     this.hud.rune = this.localSeat >= 0 ? this.spells.infusion.rune(this.localSeat, infT, (i) => this.drawnAt(w, i, alpha)) : null;
     // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)
@@ -708,7 +709,7 @@ export class View3D implements GameView {
       this.batteryView.sync(w, ground, this.kit, this.camera.target);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
     }
     if (this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.folk.sync(w.def, this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));
-    this.folk.update(now / 1000, this.camera.target, this.camera.viewH, folkBeat(w), this.hush(w, now / 1000, ground), this.gone(w), !!w.inf && stationOn(w, 0), (who) => {
+    this.folk.update(now / 1000, this.camera.target, this.camera.viewH, folkBeat(w), this.hush(w, now / 1000, ground), this.gone(w), (who) => {
       const guard = who === 'roadGuard' && w.talk ? roadGuardLooks(w) : undefined;
       if (guard) return { x: sceneX(guard[0]), z: sceneZ(guard[1]), speaks: false };
       const said = w.talk ? speakingFor(w, who) : -1, at = said >= 0 ? speakerAt(w, who, said) : undefined, i = at ? nearestSeat(w, at[0], at[1]) : -1;

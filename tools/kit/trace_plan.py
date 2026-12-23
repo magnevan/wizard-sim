@@ -158,14 +158,13 @@ FIXES = {
         # the camp kit (one Meshy sheet, split): poles, canvas and stakes left where they were dropped, stretchers and
         # medical crates where the triage is happening, never on a rune line (the user, 2026-11-27: "beds placed randomly
         # right on the rune road"; compile.py now warns when a line runs through dressing) (the user: "some sense that things happened fast")
-        ('object', dict(kind='vignette', id='camp-stretcher-1', name='stretcher', piece='dress.stretcher', at=[23.3, 20.1], front='S', turn=3)),
         ('object', dict(kind='vignette', id='camp-stretcher-2', name='stretcher', piece='dress.stretcher', at=[47.6, 20.1], front='S', turn=-4)),
         ('object', dict(kind='vignette', id='camp-stretcher-3', name='stretcher', piece='dress.stretcher', at=[28.0, 14.6], front='S', turn=80)),
         ('object', dict(kind='vignette', id='camp-medcrate-1', name='medical crate', piece='dress.medical-crate', at=[27.6, 23.0], front='S', turn=0)),
-        ('object', dict(kind='vignette', id='camp-medcrate-2', name='medical crate', piece='dress.medical-crate', at=[42.6, 23.0], front='S', turn=15)),
+        ('object', dict(kind='vignette', id='camp-medcrate-2', name='medical crate', piece='dress.medical-crate', at=[43.4, 21.9], front='S', turn=15)),
         # the triage sheet (b, the user's OK 2026-11-27): a few things at each tent's open front and free end, a tray and
         # supplies by the stretchers; the middle round the well stays open
-        *[('object', dict(kind='vignette', id=f'triage-{n}', name=nm, piece=f'dress.{pc}', at=at, front='S', turn=tu)) for n, nm, pc, at, tu in (
+        *[('object', dict(kind='vignette', id=f'triage-{n}', name=nm, piece=f'dress.{pc}', at=at, front='S', turn=tu, **({'scale': 0.56} if pc == 'cloak-stand' else {}))) for n, nm, pc, at, tu in (
             ('table-n1', 'a supply table', 'supply-table', [22.4, 13.5], 4), ('stool-n1', 'a camp stool', 'camp-stool', [24.6, 13.1], 15),
             ('cloaks-n1', 'a cloak stand', 'cloak-stand', [19.8, 10.9], 8),
             ('wash-n2', 'a washstand', 'washstand', [50.2, 10.4], -10), ('buckets-n2', 'buckets', 'buckets', [49.9, 12.7], 0),
@@ -174,11 +173,10 @@ FIXES = {
             ('lantern-w2', 'a lantern post', 'lantern-post', [17.4, 27.7], 0), ('buckets-w2', 'buckets', 'buckets', [24.6, 27.8], 10),
             ('table-e1', 'a supply table', 'supply-table', [51.4, 19.8], -6), ('chest-e1', 'a potion chest', 'potion-chest', [53.2, 19.9], 14),
             ('wash-e2', 'a washstand', 'washstand', [53.0, 28.0], 8), ('stool-e2', 'a camp stool', 'camp-stool', [51.0, 27.6], 25),
-            ('tray-e2', 'an instrument tray', 'instrument-tray', [50.4, 22.4], -10), ('cloaks-e2', 'a cloak stand', 'cloak-stand', [46.2, 27.9], -4))],
+            ('tray-e2', 'an instrument tray', 'instrument-tray', [50.4, 22.4], -10), ('cloaks-e2', 'a cloak stand', 'cloak-stand', [51.95, 26.9], -14))],
         ('object', dict(kind='vignette', id='camp-blankets-1', name='blankets', piece='dress.blankets', at=[18.6, 22.8], front='S', turn=0)),
         ('object', dict(kind='vignette', id='camp-blankets-2', name='blankets', piece='dress.blankets', at=[52.0, 21.2], front='S', turn=-10)),
         ('object', dict(kind='vignette', id='camp-poles-1', name='tent poles', piece='dress.tent-poles', at=[32.6, 12.4], front='S', turn=30)),
-        ('object', dict(kind='vignette', id='camp-poles-2', name='tent poles', piece='dress.tent-poles', at=[41.3, 26.6], front='S', turn=-25)),
         ('object', dict(kind='vignette', id='camp-canvas-1', name='tent canvas', piece='dress.tent-canvas', at=[39.2, 13.0], front='S', turn=-10)),
         ('object', dict(kind='vignette', id='camp-canvas-2', name='tent canvas', piece='dress.tent-canvas', at=[29.0, 26.4], front='S', turn=12)),
         ('object', dict(kind='vignette', id='camp-stakes-1', name='tent stakes', piece='dress.tent-stakes', at=[33.4, 13.8], front='S', turn=0)),
@@ -204,7 +202,6 @@ FIXES = {
         ('object', dict(kind='wear', id='wear-tents-boiler', name="from the tents round the boiler house's corner to its door", pts=[[54.3, 24.8], [57.0, 27.8], [60.2, 31.6], [62.0, 33.5], [64.9, 33.4]])),
         # lanterns on the road's far (north) side, so they never stand between the camera and the walkers (the user)
         # either side of the road where it leaves the well, both in view of it, and one on the way to the rest
-        ('object', dict(kind='vignette', id='road-lamp-a', name='a lamp post', piece='dress.lamp', at=[41.2, 24.65], front='S')),
         ('object', dict(kind='vignette', id='road-lamp-b', name='a lamp post', piece='dress.lamp', at=[44.35, 22.95], front='S')),
         ('object', dict(kind='vignette', id='road-lamp-c', name='a lamp post', piece='dress.lamp', at=[47.75, 31.25], front='S')),
         ('object', dict(kind='vignette', id='road-lamp-1', name='a lamp post', piece='dress.lamp', at=[58.0, 35.4], front='S')),

@@ -8,12 +8,12 @@
  *     and the ring that beats round them, faster and hotter to the last
  *   - the shield and the bow two of them came with, laid down beside them
  *   - the old soldier's stretcher
- *   - the light of a tent whose line is cut clear, at its healing station and over its cots
- *   - the nurse who comes for whoever passed out, walks them to their cot, and them asleep in it, sitting up as a lit tent
- *     mends them
+ *   - the light over a row's cots while a spring mends it
+ *   - the nurse who comes for whoever passed out, walks them to their cot, and them asleep in it, sitting up as the well's
+ *     light mends them
  */
 import * as THREE from 'three';
-import { ARCH, ARCHETYPES, OLD, PATIENT, PATIENTS, PT, T, TENTS, infirmaryScenePrefix, infirmaryWell, nurseSpot, patientOf, stationOn, type World } from '@wizard-sim/sim';
+import { ARCH, ARCHETYPES, CAMP, OLD, PATIENT, PATIENTS, PT, ROWS, T, infirmaryScenePrefix, infirmaryWell, nurseSpot, patientOf, rowTended, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { instance, litLook, model, pose, type Inst, type LivePose } from '../art/model-pose';
 import { kitModel, yOf, type KitData } from '../world/kit-render';
@@ -23,7 +23,7 @@ import type { BodyFx } from './fx/infusion';
 import { COT_HIPS, COT_TOP, tiltOnCot } from './townsfolk';
 
 /** Times (s) in the `standup` clip, the same in every model: flat on the back, propped on the elbows, sitting up, on their feet, and its still end. */
-const UP = { flat: 0.6, propped: 1.75, sit: 3.2, feet: 6.1, still: 6.6, end: 8.2 };
+export const UP = { flat: 0.6, propped: 1.75, sit: 3.2, feet: 6.1, still: 6.6, end: 8.2 };
 /** s to sit down on arriving, to get to their feet mended, and what the nurse needs to lift them. */
 const SIT_S = 1.2, RISE_S = 1.5, LIFT_S = 1.6;
 /** u the old soldier lies over the ground: his stretcher's canvas. */
@@ -37,10 +37,14 @@ const RING_R = 1.75, THROW = 0.4, BEATS = [0.9, 3.4] as const, RING_LIGHT = new 
 /** What they carry lies this far (u) to the side of them, away from the well. */
 const LAID = 2.2;
 
-const smooth = (u: number): number => { const k = Math.min(1, Math.max(0, u)); return k * k * (3 - 2 * k); };
-const mix = (a: number, b: number, u: number): number => a + (b - a) * u;
+/** The bodies the spring about to be placed would heal (fx/standins.ts fills it), and how much light is on them. */
+export const aimedAt = new Set<number>();
+export const AIMED = 0.35;
+
+export const smooth = (u: number): number => { const k = Math.min(1, Math.max(0, u)); return k * k * (3 - 2 * k); };
+export const mix = (a: number, b: number, u: number): number => a + (b - a) * u;
 /** There and back between a and b over `s` seconds each way, eased. */
-const sway = (a: number, b: number, s: number, t: number): number => mix(a, b, 0.5 - 0.5 * Math.cos((t / s) * Math.PI));
+export const sway = (a: number, b: number, s: number, t: number): number => mix(a, b, 0.5 - 0.5 * Math.cos((t / s) * Math.PI));
 
 /** Has the yard's old soldier been brought to the well? Then he is no longer in the yard (line-bout.ts). */
 export const oldSoldierHere = (w: World): boolean => !!w.inf && w.inf.phase[OLD] !== PT.away;
@@ -60,7 +64,7 @@ export function patientBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   if (k < 0) return null;
   const inf = w.inf!, p = PATIENTS[k], ph = inf.phase[k], t = (inf.phaseT[k] + alpha) / 60, now = (w.clock[0] + alpha) / 60 + k * 1.7;
   const props = p.carries && !laidDown(w, k, t) ? [p.carries] : [];
-  const play = (move: string, at: number, walk?: BodyFx['walk'], lift = 0): BodyFx => ({ lift, lean: 0, away: [1, 0], flash: 0, move, t: at, walk, props });
+  const play = (move: string, at: number, walk?: BodyFx['walk'], lift = 0): BodyFx => ({ lift, lean: 0, away: [1, 0], flash: aimedAt.has(i) ? AIMED : 0, move, t: at, walk, props });
   const limp = (): BodyFx => {
     const clip = p.sinking ? 'hobble' : 'limp', dur = LIMP_S[clip];
     return play(clip, now % dur, 'legs');
@@ -73,7 +77,6 @@ export function patientBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   const low = mix(UP.sit, UP.propped, slump(w, k));
   switch (ph) {
     case PT.coming: case PT.led: return limp();
-    case PT.toTent: return t < PATIENT.rise ? play('standup', mix(UP.sit, UP.feet, smooth(t / PATIENT.rise))) : limp();
     case PT.back: return { lift: 0, lean: 0, away: [1, 0], flash: 0, props };
     case PT.down: {
       const down = smooth(t / SIT_S), breath = 0.1 * Math.sin(now * 1.9);
@@ -101,7 +104,7 @@ function laidDown(w: World, k: number, t: number): boolean {
 export const beats = (u: number): number => PATIENT.sink * (BEATS[0] * u + (BEATS[1] - BEATS[0]) * u * u / 2);
 
 /** Lengths (s) of the clips that loop. */
-const LIMP_S = { limp: 3.5, hobble: 8.66 }, GROAN_S = 2.16, FLOOR_S = 2.5;
+export const LIMP_S = { limp: 3.5, hobble: 8.66 }, GROAN_S = 2.16, FLOOR_S = 2.5;
 
 const TINT = new THREE.Color();
 
@@ -117,8 +120,8 @@ export class PatientsView {
   private asleep: (Actor | null)[] = PATIENTS.map(() => null);
   private stretcher: THREE.Object3D | null = null;
   private cots: { data: KitData; at: (THREE.Vector4 | null)[] } | null = null;
-  /** Each tent's lights (its station's, then its cots'), and how bright. */
-  private tents = TENTS.at.map(() => ({ discs: [] as THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[], lit: -1 }));
+  /** Each row's lights, one over each cot, and how bright. */
+  private rows = ROWS.map(() => ({ discs: [] as THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[], lit: -1 }));
   private disc: { map: THREE.Texture; geo: THREE.PlaneGeometry };
   private last = 0;
 
@@ -152,10 +155,10 @@ export class PatientsView {
       this.group.add(this.stretcher);
     }
     if (data && data !== this.cots?.data) { this.cots = { data, at: cotsOf(w, data) }; this.lamps(w, data); }
-    this.tents.forEach((tent, t) => {
-      const on = stationOn(w, t) ? 1 : 0;
-      tent.lit = tent.lit < 0 ? on : tent.lit + (on - tent.lit) * (1 - Math.exp(-dt * 2));
-      tent.discs.forEach((d, n) => { d.visible = tent.lit > 0.02; d.material.opacity = tent.lit * ((n ? 0.5 : 0.75) + 0.12 * Math.sin(now * 1.8 - n * 0.7)); });
+    this.rows.forEach((row, r) => {
+      const on = rowTended(w, r) ? 1 : 0;
+      row.lit = row.lit < 0 ? on : row.lit + (on - row.lit) * (1 - Math.exp(-dt * 4));
+      row.discs.forEach((d, n) => { d.visible = row.lit > 0.02; d.material.opacity = row.lit * (0.7 + 0.12 * Math.sin(now * 1.8 - n * 0.7)); });
     });
     for (let k = 0; k < PATIENTS.length; k++) {
       const i = inf.slot[k], ph = inf.phase[k], p = PATIENTS[k];
@@ -227,17 +230,16 @@ export class PatientsView {
     pose(a.inst, m, p, `patients nurse ${k}`);
   }
 
-  /** The lights over tent t's station and cots, where the scene has them. */
+  /** The light over each row's cots, where the scene has them. */
   private lamps(w: World, data: KitData): void {
     const prefix = infirmaryScenePrefix(w.def);
-    this.tents.forEach((tent, t) => {
-      for (const d of tent.discs) { d.removeFromParent(); d.material.dispose(); }
-      const { id } = TENTS.at[t], cots = [1, 2, 3, 4].map((n) => `cot-${id}-${n}`);
-      tent.discs = [`heal-station-${id}`, ...cots].flatMap((src, n) => {
-        const it = data.instances.find((c) => c.src === prefix + src);
+    this.rows.forEach((row, r) => {
+      for (const d of row.discs) { d.removeFromParent(); d.material.dispose(); }
+      row.discs = CAMP.flatMap((p) => {
+        const it = p.row === r ? data.instances.find((c) => c.src === prefix + p.cot) : undefined;
         if (!it) return [];
         const d = new THREE.Mesh(this.disc.geo, new THREE.MeshBasicMaterial({ map: this.disc.map, color: HEAL_LIGHT, transparent: true, opacity: 0, depthWrite: false }));
-        d.position.set(it.x, yOf(it.h) + 0.07, it.y); d.scale.setScalar(n ? 1.9 : TENTS.reach);
+        d.position.set(it.x, yOf(it.h) + 0.07, it.y); d.scale.setScalar(2.6);
         this.group.add(d);
         return [d];
       });

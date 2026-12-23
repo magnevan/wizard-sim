@@ -43,10 +43,10 @@ export { wavePlan, WAVE_TIMES } from './waves';
 export { YARD, YARD_CHECKPOINTS, YS, YST, YTAG, N_YST, yardDone, yardMarker } from './yard';
 export { ROUTE, grantEverything, grantRoute } from './route';
 export {
-  INF, INFIRMARY_CHECKPOINTS, atInfirmary, infirmaryScenePrefix, infirmaryWell, lineLit, vineGroups, vineLevels, vineSceneId, wellFree, wellKnot, knotHint, lineKnots, wellKnots,
+  INF, INFIRMARY_CHECKPOINTS, atInfirmary, infirmaryScenePrefix, infirmaryWell, lineLit, vineGroups, vineLevels, vineSceneId, wellFree, wellKnot, knotHint, wellKnots,
 } from './infirmary';
-export { TENTS, stationOn, stationAt } from './tents';
-export { CARE, PATIENT, PT, isPatient, isSinking, nurseSpot, patientOf, patientsHere, ringPromptOn, savedPatients } from './patients';
+export { CAMP, CAMP_IS, CAMP_SIZE, CP, CROWD, ROWS, TAUGHT, campCall, campWell, castHint, rowLit, rowTended, sleeperOf, springFinds, type Taught } from './camp';
+export { CARE, PATIENT, PT, isPatient, isSinking, nurseSpot, patientOf, patientsHere, savedPatients } from './patients';
 export { OLD, PATIENTS, type Patient } from './patients-roster';
 export { WAY, WAYSIDE, wayfarerOf, setOff, wellSince, type Wayfarer } from './wayside';
 export { wizardsUp } from './rally';

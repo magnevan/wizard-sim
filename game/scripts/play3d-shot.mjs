@@ -81,13 +81,11 @@ const SHOTS = [
   { name: 'opening-battery', q: 'shot=opening-battery&cam=60' },   // (--only opening-battery,opening-battery-wall)
   { name: 'opening-battery-cue', q: 'shot=opening-battery-cue&cam=60' },
   { name: 'opening-battery-wall', q: 'shot=opening-battery-wall&cam=60' },
-  // the hurt at the freed well (--only hurt-lying,hurt-coming,hurt-sinking,hurt-healing,hurt-low,hurt-nurse,hurt-led,hurt-cot,hurt-mended,hurt-tents,hurt-ward,opening-hurt,opening-hurt-three, and road-pair,road-bench,road-pair-mended,road-pair-down,road-bench-mended; sim patients.ts), at the game's own distance
+  // the hurt at the freed well (--only hurt-lying,hurt-coming,hurt-sinking,hurt-healing,hurt-low,hurt-nurse,hurt-led,hurt-cot,hurt-mended,opening-hurt,opening-hurt-three, and road-pair,road-bench,road-pair-mended,road-pair-down,road-bench-mended; sim patients.ts), at the game's own distance
   { name: 'hurt-lying', q: 'shot=hurt-lying&at=free&cam=30' },
   { name: 'hurt-coming', q: 'shot=hurt-coming&at=free&cam=30' },
   { name: 'hurt-sinking', q: 'shot=hurt-sinking&at=free&cam=30' },
   { name: 'hurt-healing', q: 'shot=hurt-healing&at=free&cam=30' },
-  { name: 'hurt-tents', q: 'shot=hurt-tents&at=free&cam=30' },
-  { name: 'hurt-ward', q: 'shot=hurt-ward&at=free&cam=30' },
   { name: 'hurt-bunch', q: 'shot=hurt-bunch&at=free&cam=30' },
   { name: 'hurt-shield', q: 'shot=hurt-shield&at=free&cam=13' },
   { name: 'hurt-archer', q: 'shot=hurt-archer&at=free&cam=13' },
@@ -103,6 +101,17 @@ const SHOTS = [
   { name: 'road-pair-down', q: 'shot=road-pair-down&at=infirmary-free&cam=30' },
   { name: 'road-bench-mended', q: 'shot=road-bench-mended&at=infirmary-free&cam=30' },
   { name: 'opening-hurt-three', q: 'shot=opening-hurt-three&at=infirmary-free&cam=30' },
+  // the camp (--only camp-free,camp-beam,camp-aim,camp-spring,camp-ring,camp-ringed,camp-far,camp-well,camp-west,camp-out; sim camp.ts): each cast's people, and the way out
+  { name: 'camp-free', q: 'shot=camp-free&at=free&cam=30' },
+  { name: 'camp-beam', q: 'shot=camp-beam&at=free&cam=30' },
+  { name: 'camp-aim', q: 'shot=camp-aim&at=free&cam=30' },
+  { name: 'camp-spring', q: 'shot=camp-spring&at=free&cam=30' },
+  { name: 'camp-ring', q: 'shot=camp-ring&at=free&cam=30' },
+  { name: 'camp-ringed', q: 'shot=camp-ringed&at=free&cam=30' },
+  { name: 'camp-far', q: 'shot=camp-far&at=free&cam=30' },
+  { name: 'camp-well', q: 'shot=camp-well&at=free&cam=30' },
+  { name: 'camp-west', q: 'shot=camp-west&at=free&cam=30' },
+  { name: 'camp-out', q: 'shot=camp-out&at=free&cam=30' },
   // the pull-out test (--only lookout-plaza-off,lookout-plaza-2,lookout-plaza-3,lookout-infirmary-3,lookout-harbor-3,lookout-ward-3):
   // each lookout at rest and pulled out (view3d/lookout.ts, ?lookout=), led halfway towards what it shows
   { name: 'lookout-plaza-off', q: 'shot=lookout-plaza&cam=30' },

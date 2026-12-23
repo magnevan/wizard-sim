@@ -1,7 +1,6 @@
 // The infirmary (infirmary.ts): its gates, the vine knots you cut with the blade, their thorns, and Life when the well is free.
 import { describe, expect, it } from 'vitest';
 import { BTN, CAMPAIGN, EL, KIND, MAX_BODIES, MAX_SEATS, N_EL, NO_INPUT, T, createWorld, markerOf, newParty, partyOf, quantize, runeMax, step, type PlayerInput, type World } from '../src';
-import { remaining } from '../src/encounter';
 import { INF, IS, infirmaryWell, knotHint, lineLit, vineGroups, vineLevels, vineSceneId, wellFree, wellKnots } from '../src/infirmary';
 
 const NONE: PlayerInput[] = [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT];
@@ -44,21 +43,20 @@ describe('the infirmary', () => {
     expect(w.mode.leaveTo?.(w)).toEqual({ room: 'battery' });
   });
 
-  it('you arrive with no runes; the well and five lines are choked with knots', () => {
+  it('you arrive with no runes; the well is choked with knots, and its five lines are dark', () => {
     const w = createWorld(7, 1, { room: 'infirmary' });
     run(w, 2);
     for (let id = 1; id <= 9; id++) expect(runeMax(w, 0, id)).toBe(0);
     expect(vineGroups(w.def)).toEqual(expect.arrayContaining(['well', 'greenhouse', 'purifier', 'tents-nw', 'tents-ne', 'tents-e']));
     expect(knots(w, 'well')).toHaveLength(4);
-    expect(knots(w, 'tents-nw')).toHaveLength(1);
-    expect(knots(w, 'greenhouse')).toHaveLength(0); // it relights by itself
+    for (const g of vineGroups(w.def)) if (g !== 'well') expect(knots(w, g)).toHaveLength(0); // they relight by themselves
     const lv = vineLevels(w);
     expect(lv['well']).toBe(1);
     expect(lv['glyph-greenhouse']).toBe(1);
     expect(wellFree(w)).toBe(false);
   });
 
-  it('freeing the well gives everyone Life, which the party carries on; a cleared line relights', () => {
+  it('freeing the well gives everyone Life, which the party carries on', () => {
     const w = createWorld(7, 2, { room: 'infirmary' });
     run(w, 2);
     for (const k of knots(w, 'well')) w.bodies.hp[k] = 0;
@@ -67,11 +65,6 @@ describe('the infirmary', () => {
     expect(runeMax(w, 0, EL.life)).toBe(CAMPAIGN.life);
     for (const seat of [0, 1]) expect(w.seats.runes[seat * N_EL + EL.life - 1]).toBe(CAMPAIGN.life); // it spills into everyone here, full
     expect(partyOf(w)?.pools.life).toBe(CAMPAIGN.life);
-    expect(lineLit(w, 'tents-ne')).toBe(false);
-    for (const k of knots(w, 'tents-ne')) w.bodies.hp[k] = 0;
-    run(w, 3);
-    expect(lineLit(w, 'tents-ne')).toBe(true);
-    expect(vineLevels(w)['glyph-tents-ne']).toBe(0);
   });
 
   it('starts part-way from its checkpoints: the well just freed, or every line cleared', () => {
@@ -80,7 +73,7 @@ describe('the infirmary', () => {
     expect(wellFree(free)).toBe(true);
     expect(runeMax(free, 0, EL.life)).toBe(CAMPAIGN.life);
     expect(knots(free, 'well')).toHaveLength(0);
-    expect(knots(free, 'tents-ne')).toHaveLength(1);
+    expect(lineLit(free, 'tents-ne')).toBe(false);
     expect(free.mode.reached?.(free)).toBe('free');
     const lit = createWorld(7, 1, { room: 'infirmary', checkpoint: 'lit' });
     run(lit, 2);
@@ -147,21 +140,7 @@ describe.each(ROOMS_WITH_IT)('cutting the vines, in %s', (_, make) => {
     expect(vineLevels(w)[vineSceneId(w.def, 'well')]).toBeCloseTo(0.75);
   });
 
-  it('a line knot costs what the well\'s do until there is Life to heal it, then more', () => {
-    const early = make(1);
-    run(early, 2);
-    const whole = early.bodies.hp[0];
-    strike(early, knots(early, 'tents-ne')[0]);
-    expect(early.bodies.hp[0]).toBe(whole - INF.scratch);
-    const w = make(1);
-    run(w, 2);
-    w.inf!.state[IS.life] = 1;
-    const hp0 = w.bodies.hp[0];
-    strike(w, knots(w, 'tents-ne')[0]);
-    expect(w.bodies.hp[0]).toBe(hp0 - INF.thorn);
-  });
-
-  it('the well\'s last knot brings Life to everyone, and a cleared line relights', () => {
+  it('the well\'s last knot brings Life to everyone', () => {
     const w = make(2);
     run(w, 2);
     expect(vineGroups(w.def)).toEqual(expect.arrayContaining(['well', 'greenhouse', 'purifier', 'tents-nw', 'tents-ne', 'tents-e']));
@@ -170,22 +149,17 @@ describe.each(ROOMS_WITH_IT)('cutting the vines, in %s', (_, make) => {
     run(w, 3);
     expect(wellFree(w)).toBe(true);
     for (const seat of [0, 1]) expect(w.seats.runes[seat * N_EL + EL.life - 1]).toBe(runeMax(w, seat, EL.life));
-    expect(lineLit(w, 'tents-ne')).toBe(false);
-    for (const k of knots(w, 'tents-ne')) w.bodies.hp[k] = 0;
-    run(w, 3);
-    expect(lineLit(w, 'tents-ne')).toBe(true);
-    expect(vineLevels(w)[vineSceneId(w.def, 'tents-ne')]).toBe(0);
   });
 });
 
-describe('the lines with no knots', () => {
-  it('relight by themselves once the well is free, one after another, and the tents\' two wait for you', () => {
+describe('the lines', () => {
+  it('relight by themselves once the well is free, one after another, the west tents\' first', () => {
     const w = createWorld(7, 1, { room: 'infirmary', checkpoint: 'free' }), at: Record<string, number> = {};
-    for (let t = 0; t < T(20); t++) { run(w, 1); for (const g of vineGroups(w.def)) if (g !== 'well' && lineLit(w, g)) at[g] ??= t; }
-    expect(Object.keys(at).sort()).toEqual(['greenhouse', 'purifier', 'tents-e']);
+    for (let t = 0; t < T(10); t++) { run(w, 1); for (const g of vineGroups(w.def)) if (g !== 'well' && lineLit(w, g)) at[g] ??= t; }
+    expect(Object.keys(at).sort((a, b) => at[a] - at[b])).toEqual(['greenhouse', 'tents-e', 'tents-nw', 'tents-ne', 'purifier']);
     const times = Object.values(at).sort((a, b) => a - b);
-    expect(times[1] - times[0]).toBe(T(INF.relight.gap));
-    expect(times[2] - times[1]).toBe(T(INF.relight.gap));
+    for (let k = 1; k < times.length; k++) expect(times[k] - times[k - 1]).toBe(T(INF.relight.gap));
+    expect(vineLevels(w)[vineSceneId(w.def, 'tents-ne')]).toBe(0);
   });
 });
 
@@ -216,19 +190,12 @@ describe('the infirmary in the opening', () => {
     run(free, 2);
     expect(wellFree(free)).toBe(true);
     expect(knots(free, 'well')).toHaveLength(0);
-    expect(knots(free, 'tents-ne')).toHaveLength(1);
+    expect(lineLit(free, 'tents-ne')).toBe(false);
     const lit = createWorld(7, 1, { room: 'opening', checkpoint: 'infirmary-lit' });
     run(lit, 2);
     expect(vineGroups(lit.def).every((g) => g === 'well' || lineLit(lit, g))).toBe(true);
     const m = markerOf(lit.def, 'infirmary--start-0')!;
     expect([lit.bodies.x[0], lit.bodies.y[0]]).toEqual([m.x, m.y]);
-  });
-
-  it("vines left uncut don't hold up the battery's fight", () => {
-    const w = createWorld(7, 1, { room: 'opening', checkpoint: 'infirmary-free' });
-    run(w, 2);
-    expect(knots(w, 'tents-ne')).toHaveLength(1);
-    expect(remaining(w)).toBe(0);
   });
 
   it('thorns down nobody there, even with a fight begun', () => {

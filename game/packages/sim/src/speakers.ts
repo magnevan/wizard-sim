@@ -71,8 +71,10 @@ const SPEAKER_LIST = {
   // the one with his arm in a sling: from the yard he is heard by whoever goes out by the main gate beside it
   slingSoldier: { who: 'Wounded guard', place: 'yard', reach: 45, stand: { from: marker('drum'), at: { calm: [11.86, -5.53], loose: [10.83, -5.05], over: [10, -7.31] } } },
   roadGuard: { who: 'Guard', place: 'road', reach: 30, stand: { from: well, at: [90, 40] } },
-  // the nurse by the triage stool, and the one who comes for whoever has passed out
-  nurse: { who: 'Nurse', place: 'infirmary', reach: 50, stand: { from: well, at: [-22.15, -10.16] } },
+  // the nurse between Bram and the row beside him, the one at the last row before the road out, and the one who comes for whoever has passed out
+  nurse: { who: 'Nurse', place: 'infirmary', reach: 50, stand: { from: well, at: [-24.8, 3.4] } },
+  farNurse: { who: 'Nurse', place: 'infirmary', reach: 70, stand: { from: well, at: [22.4, 18.6] } },
+  bram: { who: 'Bram', place: 'infirmary', reach: 40, body: (w) => w.inf?.slot[OLD] ?? -1 },
   // whoever of the hurt says where next (way-on.ts)
   wellSoldier: { who: 'Hurt soldier', place: 'infirmary', reach: 50, body: guideBody },
   comingNurse: { who: 'Nurse', place: 'infirmary', reach: 50, spot: comingNurse },

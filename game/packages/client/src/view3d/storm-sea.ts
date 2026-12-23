@@ -13,7 +13,7 @@ import { tag } from '../census';
 import { opt, optNum } from '../dev-options';
 import type { Shore } from '../world/kit-water';
 import { STORM_GO, bakeSea, type Film, type SeaBake } from '../world/sea-bake';
-import { STORM_GLSL, STORM_U } from '../world/storm';
+import { ICE_FAR, STORM_GLSL, STORM_U } from '../world/storm';
 import { sceneX, sceneZ } from './scene-map';
 
 /** Its reach from the store's crystal, u: x from and to, y from and to. It holds the whole bay, and as much open sea as any view from the harbor shows. */
@@ -24,10 +24,14 @@ const FROM_ICE = 15, FROM_LANDING = [6, 13] as const, FROM_FLOE = [3.5, 7] as co
 const STONE = [-14, 58, 18, 62] as const, TO_STONE = [3, 14] as const;
 /** How high the waves stand in the storm, and in the calmest water, as a share of the baked ones. */
 const WILD = 1.18, CALM = 0.27;
+/** u from the store within which the camera has the films baked, which takes a second or two: a good way before any of the sea is in view. */
+const NEAR = 220;
 /** s in which the sea settles round new ice, or rises again. */
 const SETTLES = 0.7;
 /** The sheet: cells across and down, and the smallest cell, u. It takes cells twice as wide when the view is too wide for them. */
 const NX = 280, NZ = 232, CELL_MIN = 0.25;
+/** u a side of the blocks that say where there is water at all, so that the sheet isn't laid under land. */
+const BLOCK = 4;
 /** The highest a crest stands over the calm sea, u. */
 const TALLEST = 3;
 
@@ -51,19 +55,23 @@ vec2 uvB(vec2 p) { return TURN * p * wFilmB.x; }
 float tall(vec2 sea) { return max(${WILD.toFixed(2)} * wHigh * sea.x, ${CALM.toFixed(2)} * sea.y); }`;
 
 const VERT = /* glsl */ `
-varying vec2 vP; varying vec3 vH;     // the water's height here (u), and how wild and how free it is
+varying vec2 vP; varying vec4 vH;     // the water's height here (u), how wild and how free it is, and how near the bay's ice
 uniform vec4 wSheet;                  // the sheet's corner (scene x, z), its cell (u), the calm sea's height
 ${SEA}
 void main() {
-  vec2 p = wSheet.xy + position.xz * wSheet.z; vec2 sea = seaAt(p); float d = shoreD(p);
-  vP = p; vH = vec3(0.0, sea);
+  vec2 p = wSheet.xy + position.xz * wSheet.z; vec4 sea = seaAt(p); float d = shoreD(p);
+  vP = p; vH = vec4(0.0, sea.xy, sea.w);
   if (d < -2.5) { gl_Position = vec4(0.0); return; }   // (its triangles shrink to nothing)
   vec3 a = (film(wMoveA, uvA(p), wFilmA).xyz * 2.0 - 1.0) * wFilmA.w, b = (film(wMoveB, uvB(p), wFilmB).xyz * 2.0 - 1.0) * wFilmB.w;
   b.xz = b.xz * TURN;
-  vec3 m = (a + b) * tall(sea);
+  vec3 m = (a + b) * tall(sea.xy);
   m.xz *= smoothstep(0.0, 2.5, d);
   // lower at the shore, so it stays under a quay's floor
   m.y = min(m.y, mix(1.45, 1.0 + 2.4 * max(wHigh, 1.0), smoothstep(0.0, 1.6, d))) * smoothstep(-1.2, 0.5, d);
+  // and lower still at the outer landing, whose steps go down into it: only their outer side is climbed
+  m.y = min(m.y, mix(4.0, mix(0.05, 2.6, smoothstep(1.0, 4.5, d)), smoothstep(0.02, 0.25, sea.z)));
+  // at the ice it stays under that
+  m.y = min(m.y, mix(4.0, 0.03, smoothstep(0.1, 0.6, sea.w)));
   // and no deep trough there: it would bare the ground that a wall stands on
   m.y = max(m.y, mix(-0.05, -3.0, smoothstep(0.2, 3.5, d)));
   vH.x = m.y;
@@ -73,7 +81,7 @@ void main() {
 
 const FRAG = /* glsl */ `
 uniform vec3 wSun; uniform sampler2D wFoam; uniform float wFoamLod, wExposure; uniform mat3 wUnfilmA, wUnfilmB;
-varying vec2 vP; varying vec3 vH;
+varying vec2 vP; varying vec4 vH;
 ${SEA}
 /** The bubbles, lying on the water and pulled long the way the crests lie; bent by a slow noise so the picture's repeat doesn't show. */
 vec2 bubbles(float s, float c) { return textureLod(wFoam, (vec2(c * 0.80, s * 1.15) + 1.1 * (tn2(vP * 0.22 + 4.0) - 0.5) + 0.25 * (tn2(vP * 1.1) - 0.5)) / 8.0, wFoamLod).rg; }
@@ -113,9 +121,10 @@ void main() {
     float soft = mix(0.16, 0.07, fresh);
     foam = smoothstep(1.0 - much - soft, 1.0 - much + soft, bub.x) * smoothstep(0.03, 0.20, much) * mix(0.50, 1.0, smoothstep(0.15, 0.85, much));
   }
-  // round stone and posts: wider as a wave stands against them
-  if (d < 2.6) {
-    float wide = (0.16 + 0.26 * full + 0.30 * full * smoothstep(0.2, 1.2, h)) * (0.25 + 2.6 * tn(vP * 1.7 + drift * 5.0) * tn(vP * 0.7 - drift * 3.0 + 4.0)), rim = clamp(1.0 - d / max(wide, 0.02), 0.0, 0.85);
+  // round stone and posts, wider as a wave stands against them, and a thin line along the ice
+  float ice = (1.0 - vH.w) * ${ICE_FAR.toFixed(1)} - 0.55, edge = min(d, max(ice, 0.0));
+  if (edge < 2.6 && vH.w < 0.98) {
+    float wide = ice < d ? 0.10 + 0.45 * tn(vP * 1.3 + drift * 3.0) : (0.16 + 0.26 * full + 0.30 * full * smoothstep(0.2, 1.2, h)) * (0.25 + 2.6 * tn(vP * 1.7 + drift * 5.0) * tn(vP * 0.7 - drift * 3.0 + 4.0)), rim = clamp(1.0 - edge / max(wide, 0.02), 0.0, 0.85);
     if (rim > 0.0) {
       bub = bubbles(s, c);
       rim = smoothstep(1.0 - rim - 0.08, 1.0 - rim + 0.08, bub.x) * mix(0.75, 0.95, full);
@@ -166,11 +175,13 @@ export class StormSea {
   };
   /** Where it storms, a texel a u (storm.ts stMap), and its first point in the sim's x, y. */
   private map: THREE.DataTexture; private nx: number; private ny: number; private x0: number; private y0: number;
-  /** How calm the ice laid now wants each texel, those that aren't there yet, and the floes it was worked out from. */
-  private want: Uint8Array; private moving = false; private floes = ''; private last = -1;
+  /** How calm the ice laid now wants each texel, the texels that aren't there yet, and the floes it was worked out from (their cells, hashed). */
+  private want: Uint8Array; private easing: number[] = []; private floes = 0; private last = -1;
+  /** Which blocks of the box, BLOCK u a side, have any water in them. */
+  private wet: Uint8Array; private bx: number;
   /** Textures still to be handed to the graphics card, one a frame. */
   private toUpload: THREE.Texture[] = [];
-  private ready = false;
+  private asked = false; private ready = false;
   private placed = -1; private level = 0;
   private ray = new THREE.Vector3();
 
@@ -179,6 +190,7 @@ export class StormSea {
     this.x0 = Math.floor(ox + REACH[0]) - 1; this.y0 = Math.floor(oy + REACH[2]) - 1;
     this.nx = Math.ceil(REACH[1] - REACH[0]) + 3; this.ny = Math.ceil(REACH[3] - REACH[2]) + 3;
     this.want = new Uint8Array(this.nx * this.ny);
+    this.bx = Math.ceil(this.nx / BLOCK); this.wet = new Uint8Array(this.bx * Math.ceil(this.ny / BLOCK));
     this.map = new THREE.DataTexture(this.chart(w), this.nx, this.ny, THREE.RGBAFormat);
     this.map.magFilter = this.map.minFilter = THREE.LinearFilter; this.map.needsUpdate = true;
     STORM_U.stMap.value = this.map;
@@ -190,11 +202,10 @@ export class StormSea {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(at, 3)); g.setIndex(new THREE.BufferAttribute(index, 1));
     this.mesh = tag(new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'storm sea', uniforms: this.u, vertexShader: VERT, fragmentShader: FRAG, transparent: true, side: THREE.DoubleSide })), 'water');   // (both sides: a crest can fold over itself)
-    // over today's water, under the ice (view3d/harbor.ts)
-    this.mesh.renderOrder = -3; this.mesh.frustumCulled = false; this.mesh.matrixAutoUpdate = false; this.mesh.visible = false;
+    // over the kit's water (-4), under the ice (-3, view3d/harbor.ts)
+    this.mesh.renderOrder = -3.5; this.mesh.frustumCulled = false; this.mesh.matrixAutoUpdate = false; this.mesh.visible = false;
     this.mesh.raycast = () => undefined;
     parent.add(this.mesh);
-    void bake().then((s) => this.take(s));
   }
 
   private take(s: SeaBake): void {
@@ -228,7 +239,7 @@ export class StormSea {
       const x = this.x0 + i - ox, y = this.y0 + j - oy, k = (j * nx + i) * 4, ice = Math.max(0, far[j * nx + i] - (land[j * nx + i] ? 4 : 0));   // (the water runs in under a landing's steps, and is as still there as beside them)
       const stone = 1 - smooth(TO_STONE[0], TO_STONE[1], Math.hypot(x - Math.max(STONE[0], Math.min(STONE[2], x)), y - Math.max(STONE[1], Math.min(STONE[3], y))));
       px[k] = Math.round(255 * smooth(0, FROM_ICE, ice * (1 + 2 * stone)));
-      px[k + 3] = Math.round(255 * (1 - smooth(0, 1.5, ice)));
+      px[k + 3] = Math.round(255 * Math.max(0, 1 - ice / ICE_FAR));
       px[k + 1] = Math.round(255 * (1 - smooth(FROM_LANDING[0], FROM_LANDING[1], Math.hypot(x - cx0, y - (cy0 + cy1) / 2))));
     }
     return px;
@@ -236,17 +247,19 @@ export class StormSea {
 
   /** Calm round the ice wizards have laid, easing in and out by `dt` s. */
   private settle(w: World, dt: number): void {
-    const { nx, ny, want } = this, { gw, w: W, h: H } = w.dims, s = w.surf, px = this.map.image.data as Uint8Array, at = new Set<number>();
-    for (let k = 0; k < w.live.n; k++) {
-      const c = w.live.cells[k];
-      if (s.kind[c] !== SURF.floe) continue;
-      const i = Math.round(((c % gw) + 0.5) * CELL - W / 2 - this.x0), j = Math.round((Math.floor(c / gw) + 0.5) * CELL - H / 2 - this.y0);
-      if (i > 0 && j > 0 && i < nx - 1 && j < ny - 1) at.add(j * nx + i);
-    }
-    const key = [...at].sort((a, b) => a - b).join();
+    const { nx, ny, want } = this, { gw, w: W, h: H } = w.dims, s = w.surf, px = this.map.image.data as Uint8Array, live = w.live;
+    let key = 0;
+    for (let k = 0; k < live.n; k++) if (s.kind[live.cells[k]] === SURF.floe) key = (key + Math.imul(live.cells[k] + 1, 0x9e3779b1)) | 0;
+    workAdd('storm floe cells', live.n);
     if (key !== this.floes) {
-      this.floes = key; want.fill(0); this.moving = true;
-      const r = Math.ceil(FROM_FLOE[1]);
+      this.floes = key; want.fill(0);
+      const at = new Set<number>(), r = Math.ceil(FROM_FLOE[1]);
+      for (let k = 0; k < live.n; k++) {
+        const c = live.cells[k];
+        if (s.kind[c] !== SURF.floe) continue;
+        const i = Math.round(((c % gw) + 0.5) * CELL - W / 2 - this.x0), j = Math.round((Math.floor(c / gw) + 0.5) * CELL - H / 2 - this.y0);
+        if (i > 0 && j > 0 && i < nx - 1 && j < ny - 1) at.add(j * nx + i);
+      }
       workAdd('storm floe texels', at.size * (2 * r + 1) ** 2);
       for (const q of at) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
         const i = (q % nx) + di, j = Math.floor(q / nx) + dj;
@@ -254,27 +267,35 @@ export class StormSea {
         const v = Math.round(255 * (1 - smooth(FROM_FLOE[0], FROM_FLOE[1], Math.hypot(di, dj))));
         if (v > want[j * nx + i]) want[j * nx + i] = v;
       }
+      this.easing.length = 0;
+      for (let k = 0; k < want.length; k++) if (px[k * 4 + 2] !== want[k]) this.easing.push(k);
     }
-    if (!this.moving) return;
+    if (!this.easing.length) return;
     const step = Math.max(1, Math.round((255 * dt) / SETTLES));
-    this.moving = false;
-    for (let k = 0; k < want.length; k++) {
-      const was = px[k * 4 + 2], to = want[k];
-      if (was === to) continue;
-      px[k * 4 + 2] = was < to ? Math.min(to, was + step) : Math.max(to, was - step);
-      this.moving ||= px[k * 4 + 2] !== to;
+    let n = 0;
+    for (const k of this.easing) {
+      const was = px[k * 4 + 2], to = want[k], now = was < to ? Math.min(to, was + step) : Math.max(to, was - step);
+      px[k * 4 + 2] = now;
+      if (now !== to) this.easing[n++] = k;
     }
+    this.easing.length = n;
     this.map.needsUpdate = true;
   }
 
   /** Take the shore and the sea's height from the kit's own water. */
   private place(kit: THREE.Object3D, level: number): void {
     const p = new THREE.Vector3();
-    this.level = level; this.u.wSdf.value = null;
+    this.level = level; this.u.wSdf.value = null; this.wet.fill(0);
     kit.traverse((o) => {
       const m = o as THREE.Mesh, shore = (m.material as THREE.Material | undefined)?.userData?.shore as Shore | undefined;
       if (!m.isMesh || !shore || Math.abs(m.getWorldPosition(p).y - level) > 0.5) return;
       this.u.wSdf.value = shore.sdf; this.u.wBox.value.set(...shore.box);
+      const { data, width, height } = shore.sdf.image as { data: Uint8Array; width: number; height: number }, [bx, by, bw, bh] = shore.box;
+      for (let j = 0; j < this.ny; j++) for (let i = 0; i < this.nx; i++) {
+        const a = Math.floor(((sceneX(this.x0 + i) - bx) / bw) * width), b = Math.floor(((sceneZ(this.y0 + j) - by) / bh) * height);
+        // (a value of 112 is half a u past the shore)
+        if (data[(Math.max(0, Math.min(height - 1, b)) * width + Math.max(0, Math.min(width - 1, a))) * 2] > 112) this.wet[Math.floor(j / BLOCK) * this.bx + Math.floor(i / BLOCK)] = 1;
+      }
     });
   }
 
@@ -282,6 +303,7 @@ export class StormSea {
     const t = (w.clock[0] + alpha) / 60, asked = opt('storm'), p = harborPhase(w), since = (w.ice!.state[IS.since] + alpha) / 60;
     if (this.placed !== loadedAt) { this.place(kit, ground(...byStore(w, [-28, 30])).y); this.placed = loadedAt; }
     if (this.toUpload.length) renderer.initTexture(this.toUpload.pop()!);
+    if (!this.asked && Math.hypot(cam.position.x - sceneX(this.x0 - REACH[0]), cam.position.z - sceneZ(this.y0 - REACH[2])) < NEAR) { this.asked = true; void bake().then((s) => this.take(s)); }
     const there = this.ready && !this.toUpload.length && !!this.u.wSdf.value, storm = asked ? optNum('storm', 1) : harborStorm(w);
     // the landing out in open water is calm from the cracking ice until the last of them is out; the bay moves once its ice has gone
     const swims = p === ICE_PHASE.crack ? smooth(0, 2, since) : p === ICE_PHASE.swim ? 1 : p === ICE_PHASE.over ? 1 - smooth(0, 3, since) : 0;
@@ -310,6 +332,13 @@ export class StormSea {
     const mx = sceneX(this.x0), mz = sceneZ(this.y0);
     x0 = Math.max(x0 - 2, mx); z0 = Math.max(z0 - 2, mz); x1 = Math.min(x1 + 2, mx + this.nx); z1 = Math.min(z1 + 2, mz + this.ny);
     if (x0 >= x1 || z0 >= z1) return false;
+    // down to the blocks with water in them
+    let i0 = Infinity, j0 = Infinity, i1 = -1, j1 = -1;
+    for (let j = Math.floor((z0 - mz) / BLOCK); j <= Math.min(this.wet.length / this.bx - 1, Math.floor((z1 - mz) / BLOCK)); j++) for (let i = Math.floor((x0 - mx) / BLOCK); i <= Math.min(this.bx - 1, Math.floor((x1 - mx) / BLOCK)); i++) {
+      if (this.wet[j * this.bx + i]) { i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); }
+    }
+    if (i1 < 0) return false;
+    x0 = Math.max(x0, mx + i0 * BLOCK - 1); x1 = Math.min(x1, mx + (i1 + 1) * BLOCK + 1); z0 = Math.max(z0, mz + j0 * BLOCK - 1); z1 = Math.min(z1, mz + (j1 + 1) * BLOCK + 1);
     let cell = CELL_MIN;
     while ((x1 - x0) / cell > NX - 2 || (z1 - z0) / cell > NZ - 2) cell *= 2;
     // on whole cells, so that its corners stay on the same bits of water as the view moves

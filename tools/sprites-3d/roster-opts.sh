@@ -4,7 +4,7 @@ P=tools/sprites-3d/props.py
 # slug: render options (props and grafted parts on bones, size, and a clip's body turn or bow release)
 declare -A OPTS=(
   [raider-hooded]="--add=tools/sprites-3d/raider_codex.py:blade"
-  [raider-goggles]="--prop=$P:knife@RightHand"
+  [raider-goggles]="--prop=$P:knife@RightHand --prop=$P:lantern@Spine02 --prop=$P:lantern-cap@Spine02 --show=knife"   # (one makes off with the tower's lantern: view3d/garden.ts)
   [archer]="--prop=$P:bow@LeftHand --release=archery_shot:39 --yaw=archery_shot:-90:14:30:48:58"   # the clip shoots out of its left side
   [shieldbearer]="--prop=$P:spear@RightHand --prop=$P:shield@LeftForeArm"
   [hooker]="--prop=$P:hook@RightHand"

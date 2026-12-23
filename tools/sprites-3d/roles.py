@@ -10,7 +10,7 @@ import math
 
 ROLES = {
     'raider-hooded': {'walk': 'walking', 'run': 'sprint', 'attack': ['left_slash', 'thrust_slash', 'right_hand_sword_slash'], 'death': 'knock_down', 'loops': {'rise': 'fall_arise'}},
-    'raider-goggles': {'walk': 'walking', 'run': 'sprint', 'attack': ['left_slash', 'thrust_slash', 'right_hand_sword_slash'], 'death': 'knock_down', 'loops': {'rise': 'fall_arise'}},
+    'raider-goggles': {'walk': 'walking', 'run': 'sprint', 'attack': ['left_slash', 'thrust_slash', 'right_hand_sword_slash'], 'death': 'knock_down', 'loops': {'rise': 'fall_arise', 'lug': 'lug'}},
     # the archer's shot: the arrow leaves at clip frame 39 (render.py --release); the full draw held before it (34..38)
     # is left out, so the game's 1 s wind-up shows the draw rising into the shot
     'archer': {'walk': 'walking', 'run': 'running', 'attack': ['archery_shot'], 'death': 'knock_down', 'loops': {'rise': 'fall_arise'},
@@ -44,7 +44,7 @@ ROLES = {
                          'rise': 'fall_arise'}},
     # the infirmary's people (2026-12-05): scenery, no attacks and no death; each clip a loop the scene picks by name
     'nurse': {'walk': 'walking', 'run': 'running', 'attack': [],
-              'loops': {'idle': 'idle', 'kneel': 'kneel_on_one_knee', 'fetch': 'crouch_pick_up', 'look': 'long_breathe'}},
+              'loops': {'idle': 'idle', 'kneel': 'kneel_on_one_knee', 'fetch': 'crouch_pick_up', 'look': 'long_breathe', 'point': 'point'}},
     # the guard is also the ally soldier (2026-12-18, output/guard/attack-clips.glb): the raiders' sword slash and the
     # thrust (cut to its thrust, as the shieldbearer's), a hit reaction (`hurt`, played on a full hit) and Knock Down
     'guard': {'walk': 'walking', 'run': 'running', 'attack': ['right_hand_sword_slash', 'thrust_slash'], 'death': 'knock_down',
@@ -62,7 +62,7 @@ ROLES = {
         # the start court's teacher and two graduates (view3d/teaching.ts)
         'master': ('read', 'say'), 'graduate-1': ('watch', 'after', 'cheer'), 'graduate-2': ('watch', 'after', 'cheer')}.items()},
     'groundskeeper': {'walk': 'walking', 'run': 'running', 'attack': [],
-                      'loops': {'idle': 'idle', 'weed': 'pull_radish', 'look': 'long_breathe'}},
+                      'loops': {'idle': 'idle', 'weed': 'pull_radish', 'look': 'long_breathe', 'point': 'point'}},
     # the wounded: Toss_and_Turn lies the other way round from the other bed clips (head to the feet's end; README)
     **{w: {'walk': 'walking', 'run': 'running', 'attack': [],
            'loops': {'sleep': 'sleep_normally', 'groan': 'groan_holding', 'toss': 'toss_and_turn', 'sitlie': 'sit_lie_bed',

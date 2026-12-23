@@ -486,6 +486,26 @@ def wears(objs, G, nx, ny, err, label):
     return out
 
 
+def tramples(objs, floor_u, T, G, nx, ny, err, label):
+    """What feet that ran through a flower bed left behind ({kind: trample, pts: [[x, y], ...] corners, w?: u wide, default 2,
+    prints?: lines of muddy footprints, default 0, thick?: how much lies per u, default 10, soil?: on a bed's dark earth}): crushed flowers, clods and small bare
+    prints, thinning out toward its last point. One ground.trample each, pts in [x u, y u, floor m]; the renderer scatters them
+    (kit-trample.ts). Dressing only: it never blocks. Lay a `wear` under it for the bared earth.
+    Checks: trample-point (fewer than two points, or a point over no floor)."""
+    out = []
+    for o in objs:
+        raw, pts = o.get('pts') or [], []
+        for q in raw:
+            hs = [T[ch]['h'] for ch, u in floor_u.items() if u.covers(Point(q[0], q[1]))]
+            if hs: pts.append([round(q[0] * G, 3), round(q[1] * G, 3), max(hs)])
+        if len(raw) < 2 or len(pts) < len(raw):
+            err('trample-point', f"{label(o)}: needs two points or more, each over a floor", raw[0][:2] if raw else None, [o['id']]); continue
+        soil = {'soil': True} if o.get('soil') else {}
+        out.append({'p': 'ground.trample', 'x': pts[0][0], 'y': pts[0][1], 'h': pts[0][2], 'rot': 0.0, 'pts': pts, 'w': float(o.get('w', 2)),
+                    'prints': int(o.get('prints', 0)), 'thick': float(o.get('thick', 10)), **soil, 'src': o['id']})
+    return out
+
+
 PORTALS = ('sun',)               # the designs the renderer has (game/packages/client/src/world/building/portal.ts PORTALS)
 PORTAL_DROP = 4.4                # m: a wall lower than this has no room for one, even at its smallest (kit-masonry.ts portalBay)
 PORTAL_CLEAR = 5.0               # m: no vine hangs over the wall this near a portal's place: half a portal, and half a bay that the renderer may move it
@@ -2358,6 +2378,7 @@ def compile_scene(sc):
     inst += pipes(kind('pipe'), floor_u, T, G, nx, ny, kind('setpiece') + kind('vignette'), err, label)
     inst += glyphs(kind('glyph'), floor_u, T, G, nx, ny, kind('setpiece') + kind('vignette'), err, label)
     inst += wears(kind('wear'), G, nx, ny, err, label)
+    inst += tramples(kind('trample'), floor_u, T, G, nx, ny, err, label)
     inst += b_inst
     inst += fences(kind('fence'), floor_u, T, G, nx, ny, flights, kind('setpiece') + kind('vignette'), footprint, b_geo, err, label)
 

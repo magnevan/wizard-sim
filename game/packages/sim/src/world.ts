@@ -729,6 +729,8 @@ export const cheatsOf = (w: World): CheatState | undefined =>
 export interface Guide { state: Int32Array; pos: Float64Array; idle: Int32Array }
 /** The fight at the main gate (gate-fight.ts): its bodies, how far it has got, and its clocks. */
 export interface GateFight { state: Int32Array }
+/** The goblin with the lantern (garden.ts): its body, how far it has got, and where it ran. */
+export interface Garden { state: Int32Array }
 /** The opening's spoken lines (talk.ts): per place the one being said and those waiting, and when each was last asked for. */
 export interface Talk { state: Int32Array; queue: Int32Array; by: Int32Array; told: Int32Array }
 
@@ -778,6 +780,8 @@ export interface World {
   guide: Guide | null;
   /** The fight at the main gate (gate-fight.ts): a world whose room has that gate's marker. */
   gate: GateFight | null;
+  /** The goblin with the lantern (garden.ts): a world whose room has the marker under the tower's hook. */
+  garden: Garden | null;
   /** The practice drum's state (drum.ts). Only a drum world has one. */
   drum: Drum | null;
   /** The sergeant's lesson (yard-lesson.ts), in a drum world. */
@@ -987,7 +991,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, drum: null, bout: null, flame: null, talk: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, talk: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [],
   };

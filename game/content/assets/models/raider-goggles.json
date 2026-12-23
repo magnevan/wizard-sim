@@ -31,6 +31,10 @@
   "rise": {
    "source": "fall_arise",
    "duration": 1.8333
+  },
+  "lug": {
+   "source": "lug",
+   "duration": 2.7083
   }
  },
  "attacks": [
@@ -67,7 +71,22 @@
    "name": "knife",
    "bone": "RightHand",
    "drop": true
+  },
+  {
+   "node": "lantern carrier",
+   "name": "lantern",
+   "bone": "Spine02",
+   "drop": false
+  },
+  {
+   "node": "lantern-cap carrier",
+   "name": "lantern-cap",
+   "bone": "Spine02",
+   "drop": false
   }
+ ],
+ "show": [
+  "knife"
  ],
  "tris": 5000,
  "bones": [

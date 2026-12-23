@@ -377,7 +377,7 @@ def guards_yard():
          'pts': [c((47, -84.2)), c((47, -80)), c((91, -80))], 'gates': [{'at': c((57, -80)), 'w': 3.4}]},
         # the graduation court's lawns: closed behind, so its paved walk to the north road is the way out
         {'kind': 'fence', 'id': 'start-rail', 'name': "the railing round the graduation court's lawns, from the north road to its east range", 'style': 'railing',
-         'pts': [c((9, -84.2)), c((49, -84.2)), c((56, -92)), c((56, -118.8))]},
+         'pts': [c((9, -84.2)), c((49, -84.2)), c((56, -92)), c((56, -118.8))], 'bent': [c((34.7, -84.2)), c((40.4, -84.2))]},   # (goblins_garden)
         {'kind': 'fence', 'id': 'guards-rail-house', 'name': "the railing from the guardhouse to its yard's wall", 'style': 'railing', 'pts': [c((98, -80)), c((gx - math.sqrt((wall_r + 1.05) ** 2 - 64), -80))]},
         {'kind': 'fence', 'id': 'guards-rail-gate', 'name': "the railing from the main gate's lodge to the yard's wall", 'style': 'railing',
          'pts': [c((105, -54.6)), c((105, gy + math.sqrt((wall_r + 1.05) ** 2 - 11 ** 2)))]},
@@ -393,6 +393,29 @@ def guards_yard():
     for k, a in enumerate((270, 350)): by_wall(f'rack-{k}', 'dress.weapon-rack', a, 13.6, 1, "a rack of practice arms against the guards' yard's wall")
     out.append({'kind': 'vignette', 'id': 'guards-bales', 'piece': 'dress.straw-bales', 'at': c((93.4, -61.9)), 'front': 'S', 'turn': -14, 'name': "straw bales for the goblins, at the guardhouse's end"})
     return out
+
+
+def goblins_garden():
+    """What the goblins left on the walk from the graduation court to the main gate, seen on the way after the young guard (docs/decisions/
+    design/2026-12-23-goblins-in-the-garden.md): they climbed in over the lawn's railing (start-rail's `bent`), trampled its flowers and
+    ran on along the way's north side, past the gardener and the barrow they knocked over; and the bushes one of them vanishes into."""
+    c = lambda p: [round(cx(p[0]), 3), round(cy(p[1]), 3)]
+    prop = lambda k, piece, at, name, **more: {'kind': 'setpiece' if piece.startswith('setpiece') else 'vignette', 'id': f'garden-{k}', 'piece': piece, 'at': c(at), 'front': 'S', 'name': name, **more}
+    over, bed, way = [(35.5, -95), (36.6, -91), (37.2, -88)], [(31.8, -87.3), (37.5, -87.6), (43, -87.1)], [(37.8, -83.3), (40.5, -81), (45, -79.6), (51, -79), (57, -78.7), (62, -78.4)]
+    return [
+        {'kind': 'wear', 'id': 'garden-bed-earth', 'name': 'the flower bed the goblins ran through', 'w': 4, 'pts': [c(p) for p in bed]},
+        {'kind': 'wear', 'id': 'garden-lawn-earth', 'name': 'the lawn they came over', 'w': 1.8, 'pts': [c(p) for p in over]},
+        {'kind': 'wear', 'id': 'garden-verge-earth', 'name': 'where they came down over the railing', 'w': 2.2, 'pts': [c(p) for p in way[:2]]},
+        {'kind': 'trample', 'id': 'garden-bed', 'name': 'its crushed flowers', 'w': 4.4, 'thick': 26, 'soil': True, 'pts': [c(p) for p in bed]},
+        {'kind': 'trample', 'id': 'garden-lawn', 'name': 'their prints over the lawn', 'w': 1.8, 'thick': 9, 'prints': 3, 'pts': [c(p) for p in over]},
+        {'kind': 'trample', 'id': 'garden-trail', 'name': 'the trail they left along the way', 'w': 2, 'thick': 13, 'prints': 4, 'pts': [c(p) for p in way]},
+        prop('bed-0', 'setpiece.bush-pink', (32.4, -90.6), 'what is left of the bed'), prop('bed-1', 'setpiece.bush-yellow', (41.2, -91.2), 'what is left of the bed'),
+        prop('bed-2', 'setpiece.bush-lilac', (40.4, -94.4), 'what is left of the bed'),
+        {'kind': 'marker', 'id': 'garden-hook', 'at': c((72.4, -63.6)), 'name': "under the round tower's bare hook, where the goblin sets off with its lantern"},
+        prop('barrow', 'dress.tipped-barrow', (39.4, -72.6), "the gardener's barrow, knocked over", scale=0.85),
+        prop('laurel-0', 'setpiece.bush-laurel', (89.7, -61.4), 'the bushes the goblin with the lantern dives into'),
+        prop('laurel-1', 'setpiece.bush-laurel', (89.6, -64.6), 'the bushes the goblin with the lantern dives into'),
+    ]
 
 
 def log_ruts():
@@ -411,6 +434,7 @@ def log_ruts():
 
 objects = [
     *guards_yard(),
+    *goblins_garden(),
     *log_ruts(),
     *campus_buildings(CAMPUS),
     *campus_buildings([r[:5] + r[6:] for r in RANGES], prefix='range', names=[f"an academy range {r[5]}" for r in RANGES]),

@@ -83,6 +83,8 @@ export interface LivePose {
    * that strikes off its own facing, as the jab's thrust drives 49° to the left, is turned so the strike runs along it.
    */
   turn?: number;
+  /** Looking this far (radians, + to its right) to a side of where it is going, whatever it does: the head goes most of it and the chest comes round after. */
+  glance?: number;
   /** The guard slung behind the shoulder (0..1): a two-handed weapon (the bow, the maul) leaves it on the back. By default 1 while the bow shoots. */
   sling?: number;
   /** The props to show by name (ModelMeta.props); the rest are hidden. By default the model's `show`, else all. */
@@ -641,6 +643,18 @@ function rodBetween(mesh: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3): void 
 }
 
 /** Poses an instance: the clip at its time, the clip's body turn, the hips held over the feet as the bake does. */
+const GLANCE = [['Spine02', 0.3], ['neck', 0.3], ['Head', 0.4]] as const;
+/** Turns the chest, neck and head about the vertical, each its share of `by`. */
+function glance(inst: Inst, by: number): void {
+  for (const [name, share] of GLANCE) {
+    const bone = inst.root.getObjectByName(name);
+    if (!bone?.parent) continue;
+    bone.parent.updateWorldMatrix(true, false);
+    v1.set(0, 1, 0).applyQuaternion(bone.parent.getWorldQuaternion(bq).invert());
+    bone.quaternion.premultiply(bq2.setFromAxisAngle(v1, -by * share));
+  }
+}
+
 export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   const clipName = m.clips.has(p.move) ? p.move : 'walk';
   const second = p.move2 && p.w2 && m.clips.has(p.move2) && p.move2 !== clipName ? p.move2 : null;
@@ -692,6 +706,7 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
     bq2.setFromAxisAngle(v1, (-p.turn * Math.PI) / 180);
     inst.hips.quaternion.premultiply(bq2); inst.hips.position.applyQuaternion(bq2);
   }
+  if (p.glance) glance(inst, p.glance);
   const looping = !!m.meta.clips[clipName]?.stride;   // walk and run wrap round: their time going back is no cut
   blendPose(inst, key, p, 0, looping);
   place(inst, m, p);

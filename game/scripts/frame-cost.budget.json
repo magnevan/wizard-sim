@@ -1563,6 +1563,14 @@
         "district/start court byCategory.lamps.tris: 20 -> 3940 (count 3283)",
         "opening/start court work.ray tris aim /tick: 1625 -> 1792 (count 1629)"
       ]
+    },
+    {
+      "date": "2026-12-23",
+      "why": "the young guard's paved way and the lamp at its turn (#604)",
+      "raised": [
+        "crop/opening work.ray tris aim: 3440 -> 3680 (gap 3680)",
+        "crop/opening work.ray tris aim /tick: 350 -> 370 (gap 368)"
+      ]
     }
   ],
   "crop": {
@@ -1575,8 +1583,8 @@
     "opening": {
       "walked": 2480,
       "tris": 121530,
-      "work.ray tris aim": 3440,
-      "work.ray tris aim /tick": 350
+      "work.ray tris aim": 3680,
+      "work.ray tris aim /tick": 370
     }
   }
 }

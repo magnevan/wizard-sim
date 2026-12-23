@@ -66,13 +66,13 @@ export const holdQuay = (w: World, players: number, how: Fight, limit = 120, eac
 
 /** The ice's last job done: at the causeway's broken end with Cold and the bay open, `n` of them. */
 export const gap = (n = 1): World => createWorld(5, n, { room: 'opening', checkpoint: 'lighthouse' });
-/** The gap's ends, and the causeway's middle line, u from the crystal. */
-export const GAP_X = [-19, -39] as const, ROAD_Y = 55;
+/** The gap's ends, the causeway's middle line, and the way over north of the piers' feet, u from the crystal. */
+export const GAP_X = [-19, -39] as const, ROAD_Y = 55, LANE_Y = 51.4;
 export const onRock = (w: World, i: number): boolean => { const [x, y] = from(w, i); return inBox(BAY.rock, x, y) && x < GAP_X[1] - 0.6 && !openWater(w, w.bodies.x[i], w.bodies.y[i]); };
 export type Lay = 'place' | 'ring' | 'spray';
 /** One tick of a wizard who lays their own ice west along the broken causeway's line. */
 function layWest(w: World, i: number, h: Hands, way: Lay): Partial<PlayerInput> {
-  const b = w.bodies, [x, y] = from(w, i), line = byStore(w, [0, ROAD_Y])[1];
+  const b = w.bodies, [x, y] = from(w, i), line = byStore(w, [0, LANE_Y])[1];
   let ahead = 0;
   while (ahead < 12 && !openWater(w, b.x[i] - ahead - 0.25, b.y[i])) ahead += 0.25;
   const walk = ahead > 0.9 ? { moveX: -127, moveY: Math.round(Math.max(-1, Math.min(1, line - b.y[i])) * 60) } : {};
@@ -80,18 +80,18 @@ function layWest(w: World, i: number, h: Hands, way: Lay): Partial<PlayerInput> 
   if (way === 'spray' && h.t > 30 && w.seats.phase[i] !== PHASE.channel) h.t = -1;
   const c = casting(h);
   if (c) return { ...walk, ...aim, ...c };
-  if (x > GAP_X[1] && y > 50 && ahead < (way === 'ring' ? 1.2 : 3) && rune(w, i, EL.cold) >= 1) begin(h, EL.cold, way === 'place' ? BTN.area : way === 'ring' ? BTN.weapon : BTN.force, way === 'spray' ? 400 : 6);
+  if (x > GAP_X[1] && y > 48 && ahead < (way === 'ring' ? 1.2 : 3) && rune(w, i, EL.cold) >= 1) begin(h, EL.cold, way === 'place' ? BTN.area : way === 'ring' ? BTN.weapon : BTN.force, way === 'spray' ? 400 : 6);
   return { ...walk, ...aim };
 }
 export interface Over { seconds: number; falls: number; longest: number; casts: number; arrived: number[] }
 /** The party over the gap: the first lays the way, the others follow `behind[k]` u after. */
 export function crossGap(n: number, way: Lay, behind: readonly number[] = [], limit = 40, spent = false): Over {
-  const w = gap(n), h = hands(), out: Over = { seconds: -1, falls: 0, longest: 0, casts: 0, arrived: [] }, [x0, y0] = byStore(w, [GAP_X[0] + 1.4, ROAD_Y]), b = w.bodies, wet = [0, 0, 0, 0];
+  const w = gap(n), h = hands(), out: Over = { seconds: -1, falls: 0, longest: 0, casts: 0, arrived: [] }, [x0, y0] = byStore(w, [GAP_X[0] + 1.4, LANE_Y]), b = w.bodies, wet = [0, 0, 0, 0];
   if (spent) for (const el of [EL.life, EL.fire, EL.water]) w.seats.runes[el - 1] = 0;
   for (let i = 0; i < n; i++) { b.x[i] = x0 + (i ? behind[i - 1] : 0); b.y[i] = y0; }
   let still = 0;
   for (let t = 0; t < limit * 60; t++) {
-    const x = b.x[0], rest = byStore(w, [-50, ROAD_Y]);
+    const x = b.x[0], rest = byStore(w, [-50, LANE_Y]);
     if (h.t === 0) out.casts++;
     step(w, inputs(Object.fromEntries(Array.from({ length: n }, (_, i) => [i, onRock(w, i) ? goTo(w, i, rest[0] - i * 2, rest[1]) : !i ? layWest(w, 0, h, way) : goTo(w, i, onRock(w, 0) ? rest[0] : x + behind[i - 1], y0, 0.3)]))));
     for (let i = 0; i < n; i++) { const d = w.ice!.wetT[i]; if (d && !wet[i]) out.falls++; wet[i] = d; if (onRock(w, i)) out.arrived[i] ??= t / 60; }

@@ -184,7 +184,7 @@ DRY_TOP = [(-228, 41), (-229, 36), (-234, 32), (-239, 29), (-244, 31), (-248, 35
 # the only ways up from the bay are landings: two in the quay's edge and one at each of the causeway's broken ends
 rect('Q', -170, -2, -144, 50); rect('x', -168, -14, -156, -2)
 rect('c', GAP_E + 3, CAUSEWAY_Y - 2, -172, CAUSEWAY_Y + 2)
-poly('L', SADDLE); poly('O', DRY_TOP); rect('O', -232, 44, -228, 50); rect('c', -212, CAUSEWAY_Y - 2, GAP_W - 3, CAUSEWAY_Y + 2)
+poly('L', SADDLE); poly('O', DRY_TOP); rect('O', -232, 44, -228, 50); rect('c', -210, CAUSEWAY_Y - 2, GAP_W - 3, CAUSEWAY_Y + 2)
 rect('s', -172, 8, -166, 16); rect('s', -172, 26, -166, 34)
 for x in (GAP_E + 1, GAP_W - 1): rect('s', x, CAUSEWAY_Y - 4, x, CAUSEWAY_Y + 4)   # (a step wider than the road, so that they go round its corners)
 
@@ -440,9 +440,8 @@ def harbor():
     c = lambda p: [round(cx(p[0]), 3), round(cy(p[1]), 3)]
     return [
         {'kind': 'building', 'id': 'icehouse', 'building': 'icehouse', 'at': c(ICEHOUSE), 'front': 'S', 'name': "the icehouse: a stand-in, open to the camera"},
-        {'kind': 'building', 'id': 'lamp-tower', 'building': 'lamp-tower', 'at': c(LAMP_TOWER), 'front': 'S', 'name': 'the lighthouse (a stand-in)'},
         {'kind': 'round', 'id': 'crystal-round', 'name': "the foot of the icehouse's crystal, a true circle", 'centre': c(CRYSTAL), 'r': 2.5 / G, 'terrace': 't-m-cold'},
-        flight_e('f-rock-steps', "the steps up the lighthouse's rock, out of the waves", -226, 44, 50),
+        flight_e('f-rock-steps', "the steps up the lighthouse's rock, out of the waves", -226, 44, 50) | {'style': 'plain'},
         {'kind': 'marker', 'id': 'cold-well', 'at': c(CRYSTAL), 'tag': 'landmark', 'name': "the Cold crystal's middle, in the icehouse"},
         {'kind': 'marker', 'id': 'icehouse-door', 'at': c((ICEHOUSE[0], 1)), 'name': "just outside the icehouse's doorway"},
         {'kind': 'marker', 'id': 'quay-stair-foot', 'at': c((-148, 39)), 'name': 'the foot of the stair, on the quay'},
@@ -451,6 +450,52 @@ def harbor():
         {'kind': 'marker', 'id': 'lighthouse', 'at': c(LAMP_TOWER), 'tag': 'landmark', 'name': "the lighthouse's middle, on the dry top of its rock"},
         {'kind': 'marker', 'id': 'cliff-road-foot', 'at': c((-184, -12)), 'name': "the foot of the cliff road, under the ice"},
     ]
+
+
+def lighthouse_rock():
+    """The lighthouse, its rock and the broken causeway: models set to a height and a bearing of their own (0 east, 90 south),
+    since they stand in the sea or hang over an edge. The ground under them says where wizards walk."""
+    def loose(k, piece, x, y, h, bearing, name, **more):
+        return {'kind': 'loose', 'id': f'rock-{k}', 'piece': piece, 'at': [round(cx(x), 3), round(cy(y), 3)], 'h': h, 'bearing': bearing, 'name': name, **more}
+    own = lambda x0, x1, half: [round(v, 3) for v in (cx(x0), cy(CAUSEWAY_Y - half), cx(x1), cy(CAUSEWAY_Y + half))]
+    e, w = GAP_E + 2, GAP_W - 2     # where the paving stops
+    (tx, ty), out = LAMP_TOWER, []
+    out += [
+        loose('end-e', 'setpiece.causeway-end-quay', e + 3.5, CAUSEWAY_Y, -12, 180, "the causeway's broken end at the quay", floors=[own(e - 5, e + 1.2, 6), own(e + 1, e + 5.5, 3)]),
+        loose('end-w', 'setpiece.causeway-end-rock', w - 3.8, CAUSEWAY_Y, -12, 0, "the causeway's broken end at the rock", floors=[own(w - 1.2, w + 5, 6), own(w - 7, w - 1, 3)]),
+        loose('lighthouse', 'setpiece.lighthouse', tx, ty, -10, 90, 'the lighthouse', solid=True),
+        loose('well', 'setpiece.lighthouse-well', tx, ty + 2.6, -9.75, 90, "the lighthouse's well"),
+        loose('crystal', 'setpiece.lighthouse-crystal', tx, ty + 2.6, -8.9, 90, "the lighthouse's Lightning crystal", scale=0.72, live=True),
+        loose('hut', 'setpiece.keepers-hut', -246, 50.5, -10, 20, "the keeper's hut", solid=True),
+        loose('boat', 'dress.old-boat', -230.5, 39.5, -10, 60, "the keeper's old boat", solid=True),
+        loose('road-ice', 'setpiece.road-ice', -184.5, -14, -12, 90, "the ice over the cliff road's foot", live=True),
+    ]
+    for k, (piece, dx, dy, h, bearing) in enumerate((
+            ('pier-stump-capped', 4.5, -0.4, -13.9, 80), ('pier-stump-split', 9.2, 0.6, -13.95, 290), ('pier-stump-low', 13.6, -0.2, -13.35, 60),
+            ('road-block-kerb', 7, 3.4, -13.5, 40), ('road-block-slab', 11.6, -2.8, -13.2, 120), ('road-block-pair', 3, -3.4, -13.7, 10),
+            ('road-block-slab', 16, 4.6, -13.15, 300), ('road-block-kerb', 15.6, -4, -13.5, 200), ('road-block-pair', 9.8, 4.8, -13.9, 170))):
+        stump = {'solid': True, 'low': True} if 'stump' in piece else {}     # (nobody stands on one: they pass on either side)
+        out.append(loose(f'gap-{k}', 'dress.' + piece, GAP_E - 2 - dx, CAUSEWAY_Y + dy, h, bearing, "what is left of the causeway's middle, awash", **stump))
+    # what lies at the broken ends' feet, in place of steps: slabs and rock tipped into the water, which wizards climb out over
+    for side, foot, (d, turn) in (('e', GAP_E, (-1, 0)), ('w', GAP_W, (1, 180))):
+        for k, (piece, dx, dy, h, bearing) in enumerate((
+                ('skerry-slab', 0.4, -3.1, -13.25, 95), ('skerry-slab', 0.5, 3.2, -13.3, 265), ('skerry-ledge', 0.9, 0.2, -13.4, 180), ('road-block-slab', 2.4, -1.7, -13.15, 60),
+                ('road-block-kerb', 2.2, 2.2, -13.4, 130), ('skerry-boulder', -0.6, 5.2, -13.7, 40), ('road-block-pair', -0.9, -5, -13.5, 200))):
+            out.append(loose(f'foot-{side}{k}', 'dress.' + piece, foot + d * dx, CAUSEWAY_Y + dy, h, (bearing + turn) % 360, "rubble at the causeway's broken end"))
+    for k, (x, bearing) in enumerate(((e + 2.8, 270), (w - 2.7, 90))): out.append(loose(f'rail-{k}', 'dress.causeway-rail', x, CAUSEWAY_Y - 3.3, -11.8, bearing, "the causeway's railing"))
+    for k, (x, bearing) in enumerate(((e + 0.8, 270), (w - 0.7, 90))): out.append(loose(f'torn-{k}', 'dress.causeway-rail-bent', x, CAUSEWAY_Y - 3.3, -11.8, bearing, "the causeway's railing, torn"))
+    for k, (piece, x, y, h, bearing) in enumerate((
+            ('skerry-ledge', -213, 37.6, -12.35, 80), ('skerry-ledge', -220, 57, -12.3, 275), ('skerry-slab', -207, 53.6, -12.35, 20),
+            ('skerry-boulder', -205, 38.6, -12.5, 0), ('skerry-tooth', -222, 37, -12.3, 200), ('skerry-tooth', -204.5, 53.5, -12.7, 90),
+            ('skerry-boulder', -213.5, 54.5, -12.6, 120), ('skerry-slab', -226, 56.5, -12.3, 100), ('dry-ledge', -231.5, 33.8, -10.4, 120),
+            ('dry-boulder', -227.6, 41.6, -11, 40), ('dry-cluster', -229.8, 51.8, -10.2, 90), ('dry-ledge', -240.5, 53.4, -10.6, 100),
+            ('dry-boulder', -247.8, 44.5, -10.5, 10), ('dry-cluster', -246.5, 35.5, -10.2, 200),
+            # and along the saddle's edges, half in the water, so that it ends as rock does and not in a line
+            ('skerry-slab', -216.6, 36.6, -12.9, 70), ('skerry-boulder', -209.6, 37.2, -12.9, 200), ('skerry-ledge', -225.8, 33.8, -12.8, 95), ('skerry-ledge', -206, 41, -12.7, 40),
+            ('skerry-ledge', -211, 56, -12.8, 300), ('skerry-slab', -216.5, 59.3, -12.9, 200), ('skerry-tooth', -222, 59.6, -12.8, 10), ('skerry-ledge', -228, 61.2, -12.9, 265),
+            ('skerry-boulder', -233.5, 60.6, -12.7, 70), ('skerry-slab', -239.5, 59.4, -12.9, 330), ('skerry-tooth', -243.6, 56, -12.6, 150))):
+        out.append(loose(f'stone-{k}', 'dress.' + piece, x, y, h, bearing, 'a rock of the skerry' if piece[0] == 's' else 'a rock above the waves', solid=True))
+    return out
 
 
 def log_ruts():
@@ -471,6 +516,7 @@ objects = [
     *guards_yard(),
     *goblins_garden(),
     *log_ruts(),
+    *lighthouse_rock(),
     # (0.2 u wider than the cells' own edges: a circle just touching them leaves slivers the steps' check trips on)
     {'kind': 'round', 'id': 'basin-round', 'name': "the basin, a true circle", 'centre': [cx(BASIN[0]), cy(BASIN[1])], 'r': (BASIN_R + 0.2) / G},
     # (3 u of steps bulging into the basin, their middle on its rim; and the low round steps the Water well stands on)

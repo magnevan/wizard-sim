@@ -317,6 +317,7 @@ def flight_frame(f, rows, T):
     return None
 
 
+LOOSE_UP = 0.001                 # m: what marks a loose piece as not standing on the floor (as a piece on a socket is)
 PIPE_H, PIPE_R = 0.5, 0.22       # a pipe's default height above the floor (m) and radius (u)
 PIPE_SADDLE = 3.0                # u between the sandstone saddles under a level run
 PIPE_FLOAT = 1.0                 # m: a level run higher than this over its floor (away from its ends) is a warning
@@ -1671,7 +1672,7 @@ def compile_scene(sc):
     for f in flights:
         inst.append(dict(p='connector.flight', x=f['a'][0] * G, y=f['a'][1] * G, x2=f['b'][0] * G, y2=f['b'][1] * G,
                          dx=f['dx'], dy=f['dy'], len=f['length'] * G, n=f['n'], h=f['top_h'], low=f['bot_h'], rot=0, name=f['name'], src=f['id'],
-                         **({'style': 'ramp', 'mat': f.get('mat') or (T[f['bottom']]['mat'] if T[f['bottom']]['mat'] in RAMP_PAVED else 'road')} if f.get('style') == 'ramp' else {})))   # a ramp is paved as it says (`mat`), as the ground at its foot, or as a road
+                         **({'style': 'ramp', 'mat': f.get('mat') or (T[f['bottom']]['mat'] if T[f['bottom']]['mat'] in RAMP_PAVED else 'road')} if f.get('style') == 'ramp' else {'style': 'plain'} if f.get('style') == 'plain' else {})))   # (plain: steps with no balustrade); a ramp is paved as it says (`mat`), as the ground at its foot, or as a road
 
     # ---- vignettes: on flat ground, clear of flights and their landings ----
     fl_zones, fl_paths = [], []
@@ -1778,6 +1779,13 @@ def compile_scene(sc):
         inst.append(dict(p=v['piece'], x=v['at'][0] * G, y=v['at'][1] * G, h=T[on[0]]['h'] + v.get('raise', 0), rot=math.atan2(dy, dx), src=v['id'],   # 'raise': m, lying on another piece
                          **({'parts': parts} if parts else {}), **scaled,
                          **({'roll': v['roll']} if v.get('roll') else {})))   # degrees: tipped toward its front
+
+    # ---- loose pieces: set by hand to a height and a bearing of their own, over water or across an edge, where no floor
+    # carries them. Drawn only unless `solid`: the ground under them says where bodies go. `low`: shots fly over a solid one. `live`: drawn by the game itself, which moves it.
+    for v in kind('loose'):
+        if v['piece'] not in KIT['pieces']: err('piece', f"no piece {v['piece']!r} in kit.json", v['at'], [v['id']]); continue
+        inst.append(dict(p=v['piece'], x=v['at'][0] * G, y=v['at'][1] * G, h=v['h'], rot=round(math.radians(v.get('bearing', 90)), 4), src=v['id'],
+                         **({} if v.get('solid') else {'up': LOOSE_UP}), **({'scale': v['scale']} if v.get('scale', 1) != 1 else {}), **({'live': True} if v.get('live') else {}), **({'low': True} if v.get('low') else {})))
 
     # ---- scatter: a level filled with pieces at a spacing (the woods' trees), jittered and seeded, so a scene always
     # gives the same woods: {kind: scatter, terrace, pieces: [...], spacing (u, default 7), margin (cells, default 1), seed,
@@ -2475,8 +2483,15 @@ def compile_scene(sc):
         cds = [c for c in (crown_disc(i, G) for i in inst) if c is not None]
         # neighbouring patches run into one irregular patch (closed over gaps under 1.2 cells), then the grass bites in
         crowns = unary_union([p_ for p_, _ in cds]).buffer(0.6, 6).buffer(-0.6, 6).difference(unary_union([b_ for _, bs in cds for b_ in bs]))
+    # loose pieces that bring their own floor (`floors`: boxes in corners) hide the drawn one there, and the steps down
+    # from it; bodies still stand at its height
+    own_floor = unary_union([Polygon([(x0, y0), (x1, y0), (x1, y1), (x0, y1)]) for v in kind('loose') for x0, y0, x1, y1 in v.get('floors', ())])
+    if not own_floor.is_empty:
+        inst = [i for i in inst if not (str(i['p']).startswith('edge.steps') and own_floor.buffer(1e-6).contains(LineString([(i['x'] / G, i['y'] / G), (i['x2'] / G, i['y2'] / G)])))]
     def emit(ch, ps, mat):
         u = unary_union(ps).buffer(0)
+        if mat not in ('water', 'hidden') and not own_floor.is_empty and u.intersects(own_floor):
+            emit(ch, [u.intersection(own_floor)], 'hidden'); u = u.difference(own_floor)
         geoms = getattr(u, 'geoms', [u])
         polys = [[[[x * G, y * G] for x, y in g.exterior.coords]] + [[[x * G, y * G] for x, y in r.coords] for r in g.interiors] for g in geoms if g.area > 1e-6]
         if polys: out_floors.append(dict(t=ch, id=gid[ch], h=T[ch]['h'], mat=mat, polys=polys))

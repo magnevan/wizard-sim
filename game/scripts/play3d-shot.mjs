@@ -183,6 +183,8 @@ const SHOTS = [
   { name: 'yard-bales', q: 'shot=opening-bales&cam=14' },
   // the opening's harbor (--only harbor-up-4,harbor-calm-1,harbor-crack-9,harbor-over-0, ..., in s; -close zoomed in; sim harbor.ts)
   ...Object.entries({ up: [0, 4, 9, 16], calm: [1, 3, 6, 12], crack: [4, 8, 9, 11, 20], over: [0] }).flatMap(([m, at]) => at.flatMap((s) => [{ name: `harbor-${m}-${s}`, q: `shot=harbor-${m}&at=harbor&cam=30&shotTicks=${s * 60 + 20}` }, { name: `harbor-${m}-${s}-close`, q: `shot=harbor-${m}&at=harbor&cam=14&shotTicks=${s * 60 + 20}` }])),
+  // the look round, the broken causeway, the rock and the iced road (--only harbor-look,harbor-gap,harbor-crossing,harbor-saddle,harbor-arch,harbor-road)
+  ...['look', 'gap', 'crossing', 'saddle', 'arch', 'road'].map((m) => ({ name: `harbor-${m}`, q: `shot=harbor-${m}&at=harbor&cam=30&shotTicks=130` })),
   // the guards' yard on fire (--only yard-fire-0,yard-fire-10,yard-fire-20,yard-fire-34, in s; -close zoomed in; sim yard-fire.ts)
   ...[0, 10, 20, 34].flatMap((s) => [{ name: `yard-fire-${s}`, q: `shot=yard-fire&at=yard-fire&cam=30&shotTicks=${s * 60 + 20}` }, { name: `yard-fire-${s}-close`, q: `shot=yard-fire&at=yard-fire&cam=14&shotTicks=${s * 60 + 20}` }]),
   // following the young guard and the orderly (--only lead-road,lead-yard,lead-ahead,lead-nurse; -close zoomed in)

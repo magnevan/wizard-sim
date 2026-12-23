@@ -46,7 +46,8 @@ export function planFan(w: World): void {
   toGo.fill(0); toEdge.fill(0); waits.fill(0); goingIn.fill(0);
   if (!FAN.gap) return;
   comers.length = 0;
-  for (let i = MAX_SEATS; i < n; i++) if (b.kind[i] === KIND.enemy && b.target[i] >= 0 && ARCHETYPES[b.arch[i]].fans) comers.push(i);
+  // (one that is frozen, stunned or floored holds no place: somebody else steps in)
+  for (let i = MAX_SEATS; i < n; i++) if (b.kind[i] === KIND.enemy && b.target[i] >= 0 && ARCHETYPES[b.arch[i]].fans && !b.frozen[i] && !b.stun[i] && !b.down[i]) comers.push(i);
   if (comers.length < 2) return;
   let asked = 0;
   for (let t = 0; t < n; t++) {
@@ -98,9 +99,14 @@ function places(w: World, t: number, pack: number[]): void {
 /** Does body i have to wait for a place at its target? */
 export const waiting = (i: number): boolean => waits[i] === 1;
 
-/** How much further off body t seems to goblin i for having no room (u): one that goes in there already sees none of it. */
-export const crowdedOut = (w: World, i: number, t: number): number =>
-  (FAN.fit && ARCHETYPES[w.bodies.arch[i]].fans && goingIn[t] >= FAN.fit && (w.bodies.target[i] !== t || waits[i]) ? FAN.detour : 0);
+/**
+ * How much further off body t seems to goblin i for having no room (u): nothing if it goes in there already, and a little
+ * more if it waits for somebody else, so that between two with no room it stays with its own.
+ */
+export function crowdedOut(w: World, i: number, t: number): number {
+  if (!FAN.fit || !ARCHETYPES[w.bodies.arch[i]].fans || goingIn[t] < FAN.fit) return 0;
+  return w.bodies.target[i] !== t ? FAN.detour + FAN.keep : waits[i] ? FAN.detour : 0;
+}
 
 /**
  * Where body i, waiting, goes while its target is at (tx, ty): its own distance off and its own place in the ring of those who

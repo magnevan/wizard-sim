@@ -61,7 +61,7 @@ for (const s of STYLES) {
   console.log(JSON.stringify({ scene: 'one falls, one comes', style: s, 'open side deg': Math.round(mean(gaps)) }));
 }
 
-// twelve on two wizards 7 u apart, standing still: how many are in reach of each, and the blows they land
+// twelve on two wizards 6 u apart, standing still: how many are in reach of each, and the blows they land
 for (const s of STYLES) {
   const l = make(s, false, 1, 2), b = l.w.bodies; group(l, 12, 9, Math.PI);
   let in0 = 0, in1 = 0, n = 0, blows = 0;

@@ -29,7 +29,7 @@ import { angleDiff, len } from './geom';
 import type { Post } from './mode';
 import { HIT_KIND, addKnock, applyHit, ignite, setHitKind, slabBlock, softenBlow } from './hit';
 import { crowdedOut, fanEdge, fanFace, fanSpot, paceOf, planFan, prowl, waiting } from './fan';
-import { atBarrier, cutOff, enemyWall, steer } from './nav';
+import { atBarrier, clearWay, cutOff, enemyWall, steer } from './nav';
 import { guardMelee, unburnable } from './guards';
 import { keepOut } from './body-ticks';
 import { solidWall } from './compile';
@@ -216,7 +216,7 @@ export function tickEnemies(w: World): void {
     const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]);
 
     if (b.ai[i] === AI.approach) {
-      if (live && waiting(i) && !cutOff(w, i, t) && !atBarrier(w, i, t)) { // no room at its target; walled off, they all batter
+      if (live && waiting(i) && clearWay(w, b.x[i], b.y[i], sx, sy)) { // no room at its target; with a wall or a barrier between, they all come on
         const wait = prowl(w, i, sx, sy, walked);
         if (wait.spot) { b.face[i] = atan2Turns(wait.spot[1] - b.y[i], wait.spot[0] - b.x[i]); move(w, i, wait.spot, t, speed * 0.7); }
         if (!wait.far) continue;

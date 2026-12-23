@@ -22,7 +22,7 @@ topic: Enemies
 **Trade-offs.**
 
 - One blast catches fewer: 59% of ten goblins stand within 2 u of the most crowded one, from 95%.
-- Running in circles no longer shakes them off: all ten reach a wizard on a wide ring within 20 s, where 75% never did.
+- Running in circles no longer shakes them off: 87% of ten reach a wizard on a wide ring within 20 s, where 75% never did.
 - Stand still among ten and you take more: 48 blows in 20 s, from 40. Keep walking and you take fewer: 33, from 41.
 - With room for six, standing still costs a little more again (53 blows) and walking less (24). A friend beside you gets the goblins you have no room for.
 - Brutes arrive sooner: behind ten goblins the first swing comes after 6 s, from 11 s.

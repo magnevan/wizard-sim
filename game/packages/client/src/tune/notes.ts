@@ -584,7 +584,7 @@ add('body', {
 
 // ---- How goblins come at you ----
 add('fan', {
-  gap: { text: 'Angle goblins keep between each other round you (degrees). More goblins than fit share the circle. 0 = no fan: they come straight in, but for their own pace and weave.', reach: 'enemy:swarmer', works: 'fan.turn fan.eager fan.from' },
+  gap: { text: 'Angle goblins keep between each other round you (degrees). More goblins than fit share the circle. 0 = no fan and no waiting: they all come straight in, but for their own pace and weave.', reach: 'enemy:swarmer', works: 'fan.turn fan.eager fan.from' },
   from: { text: 'How near (u) goblins start to fan out.', reach: 'enemy:swarmer', works: 'fan.gap' },
   turn: { text: 'Sharpest bend in their path (degrees off straight at you). Higher = wider arcs and later arrival.', reach: 'enemy:swarmer', works: 'fan.gap fan.eager' },
   eager: { text: 'Bend per degree still to go to their place. Higher = they swing wide sooner.', reach: 'enemy:swarmer', works: 'fan.gap fan.turn' },

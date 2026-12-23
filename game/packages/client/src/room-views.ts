@@ -9,6 +9,7 @@ import { guardPrompt, infirmaryPrompt, wayPrompt } from './infirmary-text';
 import { ambushPrompt } from './ambush-text';
 import { drumPrompt } from './drum-text';
 import { teachPrompt } from './teach-text';
+import { basinPrompt } from './basin-text';
 import { flamePrompt } from './flame-text';
 import { yardFirePrompt } from './yard-fire-text';
 
@@ -38,7 +39,7 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
   // the one world: the shield fight's prompt once it is on, the drill's prompt on the yard's floor, the infirmary's near its well, the ambush's on its lawn, else the battery's lesson once it has begun
   opening: {
     banner: (k, w, t) => {
-      const p = flamePrompt(w, k.seat()) ?? yardFirePrompt(w, k.seat()) ?? teachPrompt(w, k.seat()) ?? drumPrompt(w, k.seat()) ?? (atInfirmary(w) ? infirmaryPrompt(w, k.seat()) : guardPrompt(w, k.seat())) ?? wayPrompt(w, k.seat()) ?? ambushPrompt(w, k.seat());
+      const p = basinPrompt(w, k.seat()) ?? flamePrompt(w, k.seat()) ?? yardFirePrompt(w, k.seat()) ?? teachPrompt(w, k.seat()) ?? drumPrompt(w, k.seat()) ?? (atInfirmary(w) ? infirmaryPrompt(w, k.seat()) : guardPrompt(w, k.seat())) ?? wayPrompt(w, k.seat()) ?? ambushPrompt(w, k.seat());
       if (p || !w.battery) k.prompt(p, t); else k.lesson(w, t);
     },
   },

@@ -4,7 +4,11 @@
  * (scripts/arcane3d-clips.mjs's clips), and with ?clip=1 a shot's spell is filmed (window.__seek,
  * scripts/cold3d-clips.mjs).
  */
+<<<<<<< HEAD
 import { YF, YF_PHASE, PU, PICK_LOG, AIM_UNIT, BSTEP, WELL, CART, FLAME, FLAME_PHASE, FS, FTAG, FW, WALL, flameSite, glassStopped, DRUM_PHASE, ARCH, BOUT_PHASE, BS, BTN, DA, DID, EL, KIND, MAX_WALLS, N_EL, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, DS, ORDERLY, T, YARD_LESSON, benchAt, breakLoose, LESSON, LESSON_PHASE, TS, lampSpent, lineBegun, orderlyAt, orderlyPlace, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, strawPos, CAMP, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, inFight, leadBody, leadRoutes, LEAD_GUARD, routeAt, routePoint, WEST_LEAD, LINES, lineId, linePlace, say, spokenIn, type LineKey, type PlayerInput, type World, PHASE_ENC, newBotMemory, botInput, devHeal, floorDisc, kindle } from '@wizard-sim/sim';
+=======
+import { BA, BASIN, BASIN_PHASE, BTAG, basinRunner, byWell, YF, YF_PHASE, PU, PICK_LOG, AIM_UNIT, BSTEP, WELL, CART, FLAME, FLAME_PHASE, FS, FTAG, FW, WALL, flameSite, glassStopped, DRUM_PHASE, ARCH, BOUT_PHASE, BS, BTN, DA, DID, EL, KIND, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, DS, ORDERLY, T, YARD_LESSON, benchAt, breakLoose, LESSON, LESSON_PHASE, TS, lampSpent, lineBegun, orderlyAt, orderlyPlace, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, strawPos, CAMP, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, inFight, leadBody, leadRoutes, LEAD_GUARD, routeAt, routePoint, WEST_LEAD, LINES, lineId, linePlace, say, spokenIn, type LineKey, type PlayerInput, type World, PHASE_ENC, newBotMemory, botInput, devHeal, floorDisc, kindle } from '@wizard-sim/sim';
+>>>>>>> origin/main
 import { demoInput, parseDemo } from './demo';
 import { optNum, optOn } from './dev-options';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
@@ -19,6 +23,7 @@ import type { View3D } from './view3d/view3d';
  * `archers`: archers, shooting from where they stand while nobody else moves, `ticks` in.
  * `say`: that line is said, and shown as the still is taken.
  * `repair`: Fire come to the battery's crystal (with &at=battery-repair), then `ticks` of nobody moving.
+ * `basin`: the dry basin played through, `ticks` of it (with &at=water): stageBasin.
  * `shield`: the shield fight at the dark pylon played through, `ticks` of it (with &at=shield): stageShield.
  * `ending`: the battery's end played through, `ticks` of it (with &at=battery-well-failing or later): stageEnding.
  * `well`: at the choked well, the knot nearest seat 0 cut and nobody cutting on until the arrow shows.
@@ -26,7 +31,11 @@ import type { View3D } from './view3d/view3d';
  * `run`: Survive as bots play it (nobody dies): `lull`, at a portal of the first wave; `fight`, `ticks` into the first wave; `altars`, at them, `ticks` into its pick.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
+<<<<<<< HEAD
 export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; /** Nobody does anything: it runs on `ticks`, and __advance steps it. */ stand?: boolean; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; brutes?: [number, number][]; /** A raised rock wall, from there to there. */ wall?: [number, number, number, number]; /** Cinders there, and a fire burning on the floor. */ cinders?: [number, number][]; blaze?: [number, number]; drill?: [number, number]; lesson?: LessonMoment; orderly?: 'lit' | 'dark'; court?: CourtMoment; lead?: 'guard' | 'nurse'; /** With `lead: 'guard'`, once he has come: every wizard walks after him along his route, this many ticks and on as it is stepped. */ follow?: number; then?: [number, number][]; say?: LineKey; ending?: boolean; repair?: boolean; shield?: boolean; yard?: boolean | 'enter' | 'won'; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'way' | 'down'; camp?: 'free' | 'beam' | 'aim' | 'spring' | 'crowd' | 'ringed' | 'far' | 'mended'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out'; run?: 'lull' | 'fight' | 'altars' | 'apart' | 'over' }
+=======
+export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; /** Nobody does anything: it runs on `ticks`, and __advance steps it. */ stand?: boolean; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; brutes?: [number, number][]; /** Cinders there, and a fire burning on the floor. */ cinders?: [number, number][]; blaze?: [number, number]; drill?: [number, number]; lesson?: LessonMoment; orderly?: 'lit' | 'dark'; court?: CourtMoment; lead?: 'guard' | 'nurse'; /** With `lead: 'guard'`, once he has come: every wizard walks after him along his route, this many ticks and on as it is stepped. */ follow?: number; then?: [number, number][]; say?: LineKey; ending?: boolean; repair?: boolean; shield?: boolean; basin?: boolean; yard?: boolean | 'enter' | 'won'; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'way' | 'down'; camp?: 'free' | 'beam' | 'aim' | 'spring' | 'crowd' | 'ringed' | 'far' | 'mended'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out'; run?: 'lull' | 'fight' | 'altars' | 'apart' | 'over' }
+>>>>>>> origin/main
 /**
  * The yard's lesson, in order: told to make a blade, told to hit a goblin, shown the Sweep, about to Sweep, that Sweep breaking
  * the drum loose, wild, cracked, stopped, her maul up, falling, the orderly by the old soldier, her lamp out, and all of it over.
@@ -194,6 +203,8 @@ const SHOTS: Record<string, Shot> = {
   'yard-won': { room: 'opening', wiz: [[0, 0], [0, 0]], gob: [], face: 0.75, yard: 'won', ticks: 0 },
   // the shield fight past the bridge (sim flame.ts; &at=shield), moment by moment: &shotTicks= or window.__advance
   'opening-shield': { room: 'opening', wiz: [[0, 0], [0, 0]], gob: [], face: 0.5, shield: true, ticks: 0 },
+  // the dry basin (sim basin.ts; &at=water), moment by moment: &shotTicks= or window.__advance
+  'opening-basin': { room: 'opening', wiz: [[0, 0], [0, 0]], gob: [], face: 0.5, basin: true, ticks: 0 },
   // the battery's end, moment by moment: &shotTicks= or window.__advance to where you want it
   'battery-end': { room: 'opening', wiz: [[600, 91], [582, 91], [614, 91], [632, 91]], gob: [], face: 0.75, ending: true, ticks: 0 },
   'battery-end-one': { room: 'opening', wiz: [[600, 91]], gob: [], face: 0.75, ending: true, ticks: 0 },
@@ -579,6 +590,37 @@ function stageShield(world: World, view: View3D, ticks: number): () => void {
   return next;
 }
 
+/**
+ * The dry basin, played: seats 0 and 1 come up to the burning cart, its pack falls, seat 0 steadies the well, and both go
+ * down to the boat, where seat 0 sprays Water at the nearest cinder; then they run after the last one. Returns its next tick.
+ */
+function stageBasin(world: World, view: View3D, ticks: number): () => void {
+  const b = world.bodies, st = world.basin!.state;
+  for (let i = 0; i < MAX_SEATS; i++) [b.x[i], b.y[i]] = byWell(world, [-22 + i * 2, -9.5 - i]);
+  let k = 0, cast = -1;
+  const next = () => {
+    const p = st[BA.phase], run = basinRunner(world);
+    if (p === BASIN_PHASE.well && k > T(6)) for (let i = MAX_SEATS; i < b.kind.length; i++) if (world.basin!.tag[i] === BTAG.pack) b.kind[i] = KIND.none;
+    const inputs = Array.from({ length: MAX_SEATS }, (_, i): PlayerInput => {
+      if (b.kind[i] !== KIND.wizard) return NO_INPUT;
+      b.hp[i] = b.maxHp[i];
+      const [tx, ty] = run >= 0 && p === BASIN_PHASE.run ? [b.x[run], b.y[run]] : byWell(world, p <= BASIN_PHASE.well ? (k > T(6) ? [-2.6 - i * 5, -2.8 + i] : [-6.5 - i * 3, 0.5 - i]) : [-10.5 - i * 1.5, 5 + i * 2.5]);
+      const dx = tx - b.x[i], dy = ty - b.y[i], r = Math.hypot(dx, dy) || 1, go = r > (run >= 0 ? 4 : 0.4) ? 127 : 0;
+      let foe = -1;
+      for (let j = MAX_SEATS; j < b.kind.length; j++) if (b.kind[j] === KIND.enemy && b.arch[j] === ARCH.cinder && b.hp[j] > 0 && (foe < 0 || Math.hypot(b.x[j] - b.x[i], b.y[j] - b.y[i]) < Math.hypot(b.x[foe] - b.x[i], b.y[foe] - b.y[i]))) foe = j;
+      const [ax, ay] = foe >= 0 ? [b.x[foe], b.y[foe]] : byWell(world, BASIN.cart);
+      if (i === 0 && cast < 0 && foe >= 0 && ((p === BASIN_PHASE.lesson && st[BA.t] > T(7)) || (p === BASIN_PHASE.run && st[BA.t] > T(8))) && Math.hypot(ax - b.x[0], ay - b.y[0]) < 6.5) cast = 0;
+      const c = i === 0 && cast >= 0 ? cast++ : -1;
+      if (c > 100) cast = -1;
+      return quantize({ ...NO_INPUT, moveX: (dx / r) * go, moveY: (dy / r) * go, aimX: (ax - b.x[i]) / AIM_UNIT, aimY: (ay - b.y[i]) / AIM_UNIT, press0: c === 0 ? EL.water : 0, buttons: c > 1 && c < 100 ? BTN.force : i === 0 && p === BASIN_PHASE.well && k > T(6) && !go ? BTN.use : 0 });
+    });
+    view.beforeStep(world); step(world, inputs); view.afterStep(world);
+    k++;
+  };
+  while (k < ticks) next();
+  return next;
+}
+
 /** On foot with goblins about, seat 1's Life beam on seat 0 or the other way about. */
 function stageDown(world: World, view: View3D, moment: NonNullable<Shot['down']>): () => void {
   const b = world.bodies, st = world.enc.state, at = [b.x[0], b.y[0], b.x[1], b.y[1]];
@@ -659,6 +701,7 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
     const inputs = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
     for (let k = 0, n = optNum('shotTicks', optNum('ticks', shot.ticks ?? 0)); k < n; k++) { view.beforeStep(world); step(world, inputs); view.afterStep(world); }
   }
+  if (shot.basin) shotStep = stageBasin(world, view, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.shield) shotStep = stageShield(world, view, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.yard) shotStep = stageYardFire(world, view, shot.yard, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.ending) shotStep = stageEnding(world, view, optNum('shotTicks', shot.ticks ?? 0));

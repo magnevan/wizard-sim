@@ -70,6 +70,10 @@ const LIST = [
   { key: 'needLife', by: 'lineGuard', text: "I'm hurt! Help me up!", seconds: 3 },
   { key: 'itHolds', by: 'lineGuard', text: "It's shut. It'll hold!", seconds: 3 },
   { key: 'noWater', by: 'newsGuard', text: "Some got past you! They're inside, and there's no water!", seconds: 4.5 },
+  // the dry basin (basin.ts)
+  { key: 'wellDead', by: 'bucketHand', text: "The well's dead, and we can't get near it!", seconds: 3.5 },
+  { key: 'itsComing', by: 'bucketHand', text: "It's coming! There's water!", seconds: 3 },
+  { key: 'gotAway', by: 'bucketHand', text: "The rest went for the guards' yard! Down the road!", seconds: 3.5 },
   { key: 'gotIn', by: 'youngGuard', text: 'Goblins got in! The sergeant needs hands at the main gate.', seconds: 3.5 },
   { key: 'thisWay', by: 'youngGuardOnWay', text: 'This way!', seconds: 2 },
   { key: 'mends', by: 'youngGuardOnWay', text: "You mend machines, don't you? You'll have plenty to do today.", seconds: 4 },

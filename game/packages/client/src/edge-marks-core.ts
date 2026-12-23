@@ -36,6 +36,8 @@ export interface EdgeCamera {
   playRect(): { x0: number; y0: number; x1: number; y1: number };
   /** A world point -> screen px. */
   viewToScreen(x: number, y: number): { x: number; y: number };
+  /** Is this place on screen (px) in plain sight outside the play area, beside a panel along the bottom? */
+  beside?(x: number, y: number): boolean;
 }
 
 /** A panel lying over the view, screen px. */
@@ -51,7 +53,7 @@ export function edgeMarks(w: World, cam: EdgeCamera, k: number, at: (i: number) 
   /** The way to a world point off screen, and where along the view's edge it is marked; null when it is in view. */
   const place = (x: number, y: number): Spot | null => {
     const p = cam.viewToScreen(x, y);
-    if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || (p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1)) return null;
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || (p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1) || cam.beside?.(p.x, p.y)) return null;
     const dx = p.x - mx, dy = p.y - my, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
     const tx = dx ? ((dx > 0 ? X1 : X0) - mx) / dx : Infinity, ty = dy ? ((dy > 0 ? Y1 : Y0) - my) / dy : Infinity;
     return tx < ty ? { side: dx > 0 ? 'right' : 'left', s: my + dy * tx, ux, uy } : { side: dy > 0 ? 'bottom' : 'top', s: mx + dx * ty, ux, uy };

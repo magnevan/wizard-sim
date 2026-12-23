@@ -81,26 +81,12 @@ export function queueFromCounts(flat: Uint8Array, at = 0): Element[] {
 
 /**
  * How much the form element's damage grows with its rune count n (1 = one rune's worth):
- * rocks steepen (n^rockExp, by exp/log-free maths), the rest add `linear` of the first rune for each further one.
+ * each further one adds `linear` of the first.
  */
-export function formCurve(form: number, n: number, rockExp: number, linear: number): number {
+export function formCurve(form: number, n: number, linear: number): number {
   if (n <= 1) return n;
   if (form === EL.life) return 1; // Life heals: its damage is none, its healing counts every rune
-  if (form === EL.earth) return powSmall(n, rockExp);
   return 1 + linear * (n - 1);
-}
-
-/** n^e for n in 1..9 and e a multiple of 0.5 (sqrt is exact); other exponents fall back to linear interpolation between halves. */
-function powSmall(n: number, e: number): number {
-  const half = Math.round(e * 2);
-  const at = (h: number): number => {
-    let r = 1;
-    for (let k = 0; k < Math.floor(h / 2); k++) r *= n;
-    return h % 2 ? r * Math.sqrt(n) : r;
-  };
-  if (Math.abs(e * 2 - half) < 1e-9) return at(half);
-  const lo = Math.floor(e * 2), f = e * 2 - lo;
-  return at(lo) * (1 - f) + at(lo + 1) * f;
 }
 
 /** The form element of a payload: the rules' dominant() on counts (order never matters). 0 for none. */

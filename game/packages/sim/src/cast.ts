@@ -238,8 +238,11 @@ const charges = (w: World, i: number, spec: SpellSpec): boolean =>
 /** The runes a cast is made of, not counting its style (Shield, Sigil), at least one: the n in its full charge time. */
 const runeCount = (spec: SpellSpec): number => Math.max(1, spec.power - spec.counts[EL.shield - 1] - spec.counts[EL.sigil - 1]);
 
-/** Ticks a cast takes to charge fully: CHARGE.fullSec x sqrt(n) for n runes. */
-export const chargeTicks = (spec: SpellSpec): number => Math.max(1, Math.round(T(CHARGE.fullSec * Math.sqrt(runeCount(spec)))));
+/** Seconds a one-rune cast takes to charge fully: a rock's or a heal-stone's, or an Arcane ring's or burst's. */
+export const chargeSec = (spec: SpellSpec): number => (spec.charge ? CHARGE.fullSec : CHARGE.arcaneSec);
+
+/** Ticks a cast takes to charge fully: chargeSec x sqrt(n) for n runes. */
+export const chargeTicks = (spec: SpellSpec): number => Math.max(1, Math.round(T(chargeSec(spec) * Math.sqrt(runeCount(spec)))));
 
 /** Tell the view seat i's charge is full now (EV.chargeFull): `thrown` its runes when it is thrown from the hand, else 0. */
 const chargeFull = (w: World, i: number, spec: SpellSpec, thrown: number): void => {

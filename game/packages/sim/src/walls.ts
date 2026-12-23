@@ -11,9 +11,9 @@
  * elements on whoever is in it.
  */
 import { WALL, solidWall } from './compile';
-import { CASTING, DAMAGE, DISRUPT, STRUCT, SURFACE } from './config';
+import { CASTING, COMBAT, DAMAGE, DISRUPT, GEAR, STRUCT, SURFACE } from './config';
 import { floorDisc } from './surfaces';
-import { EL, N_EL, elementName } from './elements';
+import { EL, N_EL, elementName, formCurve, formOf } from './elements';
 import { len } from './geom';
 import { terrainAlong, terrainNear } from './terrain';
 import { ARCHETYPES } from './archetypes';
@@ -84,10 +84,11 @@ function fieldPoints(w: World, k: number, id: number): number {
 }
 
 /** What a shot or beam does to wall k: payloadDamage, less what a coated force field resists of each element. */
-export function wallDamage(w: World, k: number, els: Uint8Array, at: number, scale: number): number {
-  if (k < 0 || k >= MAX_WALLS || w.walls.type[k] !== WALL.curtain) return payloadDamage(els, at, scale);
+export function wallDamage(w: World, k: number, els: Uint8Array, at: number, scale: number, spell = false): number {
+  if (k < 0 || k >= MAX_WALLS || w.walls.type[k] !== WALL.curtain) return payloadDamage(els, at, scale, spell);
+  const per = spell ? DAMAGE : GEAR;
   let d = 0;
-  for (let id = 1; id <= N_EL; id++) d += (DAMAGE[elementName(id)] * els[at * N_EL + id - 1]) / (1 + fieldPoints(w, k, id));
+  for (let id = 1; id <= N_EL; id++) d += (per[elementName(id)] * els[at * N_EL + id - 1]) / (1 + fieldPoints(w, k, id));
   return Math.max(4, d) * scale;
 }
 
@@ -114,10 +115,15 @@ export function fieldAlong(w: World, ox: number, oy: number, dx: number, dy: num
 }
 
 /**
- * A hit's disruption: its Arcane runes' share of the runes in it (Shield and Sigil are styles, not payload) times its plain
- * damage at `scale`, so Arcane + Fire disrupts less than pure Arcane. 0 when it carries no Arcane. why: code/2026-12-21-disruption
+ * A hit's disruption at `scale`; 0 when it carries no Arcane. A spell's Arcane runes bring DISRUPT.perRune each, whatever they are
+ * mixed with. Anything else's is its Arcane runes' share of the runes in it (Shield and Sigil are styles, not payload) times its plain
+ * damage. why: design/2026-12-23-arcane-against-magic
  */
-export const disruptOf = (els: Uint8Array, at: number, scale: number): number => {
+export const disruptOf = (els: Uint8Array, at: number, scale: number, spell = false): number => {
+  if (spell) {
+    const n = els[at * N_EL + EL.arcane - 1];
+    return n ? DISRUPT.perRune * scale * (formOf(els, at) === EL.arcane ? formCurve(EL.arcane, n, COMBAT.formScaling) : n) : 0;
+  }
   const share = disruptShare(els, at);
   return share > 0 ? share * payloadDamage(els, at, scale) : 0;
 };
@@ -140,9 +146,10 @@ export function wardCoat(w: World, t: number): number {
 }
 
 /** Damage a shot or beam does to a wall: the plain element damage of its payload. */
-export function payloadDamage(els: Uint8Array, at: number, scale: number): number {
+export function payloadDamage(els: Uint8Array, at: number, scale: number, spell = false): number {
+  const per = spell ? DAMAGE : GEAR;
   let d = 0;
-  for (let id = 1; id <= N_EL; id++) d += DAMAGE[elementName(id)] * els[at * N_EL + id - 1];
+  for (let id = 1; id <= N_EL; id++) d += per[elementName(id)] * els[at * N_EL + id - 1];
   return Math.max(4, d) * scale;
 }
 
@@ -154,10 +161,11 @@ export function coatRunes(els: Uint8Array, at: number): number {
 }
 
 /** How much magic a payload (els at `at`) hands a charged rock wall it hits: its plain damage at `scale`, nothing for a rock (anything with Earth in it is matter). */
-export function magicOf(els: Uint8Array, at: number, scale: number): number {
+export function magicOf(els: Uint8Array, at: number, scale: number, spell = false): number {
   if (els[at * N_EL + EL.earth - 1]) return 0;
+  const per = spell ? DAMAGE : GEAR;
   let d = 0;
-  for (let id = 1; id <= N_EL; id++) if (id !== EL.shield && id !== EL.sigil) d += DAMAGE[elementName(id)] * els[at * N_EL + id - 1];
+  for (let id = 1; id <= N_EL; id++) if (id !== EL.shield && id !== EL.sigil) d += per[elementName(id)] * els[at * N_EL + id - 1];
   return d * scale;
 }
 

@@ -11,7 +11,7 @@
  * What each one does and what changes with it is written in the client (client/src/tune/notes.ts), which loads with the panel.
  */
 import { ARCHETYPES } from './archetypes';
-import { ARMS, BODY, CAMPAIGN, CASTING, CHARGE, COMBAT, DAMAGE, DISPEL, DISRUPT, FAN, NAV, OPENING, PERKS, RHYTHM, RUNES, SHAPES, SINK, SIPHON, STATUS, STRUCT, SURFACE } from './config';
+import { ARMS, BODY, CAMPAIGN, CASTING, CHARGE, COMBAT, DAMAGE, DISPEL, DISRUPT, FAN, GEAR, NAV, OPENING, PERKS, RHYTHM, RUNES, SHAPES, SINK, SIPHON, STATUS, STRUCT, SURFACE } from './config';
 import { WAVE_TIMES } from './waves';
 
 export interface Tunable {
@@ -58,7 +58,7 @@ function add(id: string, group: string, obj: Record<string, unknown>, key: strin
  * the archer's arrow doesn't throw; and the two Refs only repeat their Rates.
  */
 const UNUSED: readonly string[] = ['shapes.shardRange', 'shapes.swingHalfAngle', 'structures.reach.arcane', 'structures.waveRange', 'structures.waveHalf', 'structures.waveHalfPerRune', 'structures.shove', 'structures.energyHp', 'structures.energyHpPerRune', 'shapes.missileRadius',
-  'arms.hp.mirror', 'arms.blowDmg.life', 'arms.blowKnock.life', 'status.shockRef', 'status.knockRef', 'enemy.caster.knockback', ...['shield', 'sigil', 'ice', 'steam'].map((e) => `runes.max.${e}`), ...['life', 'shield', 'sigil', 'steam'].map((e) => `damage.${e}`)];
+  'arms.hp.mirror', 'arms.blowDmg.life', 'arms.blowKnock.life', 'status.shockRef', 'status.knockRef', 'enemy.caster.knockback', ...['shield', 'sigil', 'ice', 'steam'].map((e) => `runes.max.${e}`), ...['life', 'shield', 'sigil', 'steam'].flatMap((e) => [`damage.${e}`, `gear.${e}`])];
 
 /** Adds every numeric leaf of `obj` (one level of nesting) under `prefix`, or only its `keys`. */
 function table(prefix: string, group: string, obj: Record<string, unknown>, keys = Object.keys(obj)): void {
@@ -78,6 +78,7 @@ table('campaign', 'Runes', T(CAMPAIGN), ['regen', 'hardy', 'sigil']);
 table('rhythm', 'Cast rhythm', T(RHYTHM));
 table('charge', 'Cast rhythm', T(CHARGE));
 table('damage', 'Damage & healing', T(DAMAGE));
+table('gear', 'Damage & healing', T(GEAR));
 table('combat', 'Damage & healing', T(COMBAT));
 table('status', 'Statuses', T(STATUS));
 table('shapes', 'Spell shapes', T(SHAPES));

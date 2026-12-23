@@ -71,7 +71,7 @@ export function tickMissiles(w: World): void {
     // Rock and barriers stop shots; nothing turns back (the parry's job)
     const wk = dead ? -1 : wallAt(w, m.x[j], m.y[j], m.r[j], b.team[m.owner[j]]);
     if (wk >= 0) {
-      batterWall(w, wk, wallDamage(w, wk, m.els, j, m.scale[j]), m.els[j * N_EL + EL.fire - 1], m.x[j], m.y[j], disruptOf(m.els, j, m.scale[j]), m.owner[j], magicOf(m.els, j, m.scale[j]));
+      batterWall(w, wk, wallDamage(w, wk, m.els, j, m.scale[j], p.spell), m.els[j * N_EL + EL.fire - 1], m.x[j], m.y[j], disruptOf(m.els, j, m.scale[j], p.spell), m.owner[j], magicOf(m.els, j, m.scale[j], p.spell));
       dead = true;
     }
     // Passing out through your team's coated force field, a shot picks up its elements, once (not a heal's, and never Life or Shield)
@@ -96,25 +96,32 @@ export function tickMissiles(w: World): void {
         }
         setHitKind(HIT_KIND.missile);
         hit(w, i, p, hitOpts(p, m.owner[j], m.scale[j], ux, uy, 1, true));
-        setHitKind(HIT_KIND.other); // Rock's steep curve is for this hit only (hit.ts)
+        setHitKind(HIT_KIND.other);
         m.lastHit[j] = i;
         // The spear's javelin pins what it hits and frosts the ground there.
         if (m.flags[j] & PF.pin) { b.root[i] = Math.max(b.root[i], T(ARMS.pin)); floorDisc(w, m.x[j], m.y[j], ARMS.frostRadius, EL.cold); }
         if (p.mod === 'burst' && !splashes(w, j)) disc(w, p, m.owner[j], m.x[j], m.y[j], SHAPES.burstRadius, 0.4 * m.scale[j], i);
         if (p.mod === 'chain') { const n2 = jumpTarget(w, b.x[i], b.y[i], SHAPES.arcJump, [i, m.owner[j]], 0); if (n2 >= 0) zap(w, i, n2, p, 0.4 * m.scale[j]); }
         if (!m.pierce[j]) dead = true;
+        else if (m.pierce[j] === PIERCE_ONE) { // a stream shard goes on through, past where it was to land, to one more body
+          m.pierce[j] = 0; m.scale[j] *= SHAPES.icePierce; m.flags[j] &= ~(PF.arc | PF.land); m.life[j] = T(SHAPES.icePast / sp);
+          break;
+        }
       }
     }
     if (dead) {
       m.alive[j] = 0;
       if (m.els[j * N_EL + EL.fire - 1] && !p.heal && !p.scald) kindle(w, m.x[j], m.y[j], 1, FLASH);
       castOnBay(w, m.els, j, m.x[j], m.y[j], 0.8, (px, py) => len(px - m.x[j], py - m.y[j]) <= 0.8);
-      // a carried rock splashes what it carries wherever it ends (Cold's frost puff, Arcane's burst and the rest)
+      // a carried or fully charged rock splashes wherever it ends (Cold's frost puff, Arcane's burst and the rest)
       if (splashes(w, j)) splash(w, j, p);
       w.events.push({ tick: w.clock[0], kind: 'fizzle', who: m.owner[j], x: m.x[j], y: m.y[j], look: m.look[j] });
     }
   }
 }
+
+/** `pierce` of a shard that goes through one body and no more (1 goes through them all). */
+export const PIERCE_ONE = 2;
 
 /**
  * An arcing shard of the Shard stream, each tick: it floats at streamArcStart of its speed straight out (arcL u), then
@@ -171,21 +178,22 @@ export function carriedRunes(w: World, j: number): number {
   return n;
 }
 
-/** Whether missile j is an Earth rock carrying an element, which splashes where it ends (not a heal-stone, not the Ice volley's shards). */
+/** Whether missile j is an Earth rock carrying an element, or fully charged, which splashes where it ends (not a heal-stone, not the Ice volley's shards). */
 export function splashes(w: World, j: number): boolean {
   const m = w.missiles;
-  return m.type[j] === 1 && !(m.flags[j] & (PF.heal | PF.freeze)) && m.els[j * N_EL + EL.earth - 1] > 0 && carriedRunes(w, j) > 0;
+  return m.type[j] === 1 && !(m.flags[j] & (PF.heal | PF.freeze)) && m.els[j * N_EL + EL.earth - 1] > 0 && (carriedRunes(w, j) > 0 || !!(m.flags[j] & PF.charged));
 }
 
 /**
- * Missile j's splash rings, u: [the impact (the full hit), the reduced ring, the status-only ring], each its outer radius,
+ * Missile j's splash rings, u: [the impact (part of the whole hit), the reduced ring, the status-only ring], each its outer radius,
  * grown by the charge (the hit's scale). The impact is centred where it ended, the outer two splashAhead of their radius on.
  */
 export function splashRings(w: World, j: number): [number, number, number] {
   const m = w.missiles, S = SHAPES;
-  const f = Math.max(0.4, Math.min(1.6, S.splashCharge0 + S.splashChargeK * m.scale[j]));
+  const f = Math.max(0.4, Math.min(1.6, S.splashCharge0 + S.splashChargeK * m.scale[j] / S.rockFull));
   const earth = m.els[j * N_EL + EL.earth - 1], c = carriedRunes(w, j);
   const r1 = (S.splashCore + S.splashCoreEarth * earth) * f;
+  if (!c) return [r1, r1, r1]; // a plain rock carries nothing further
   const r2 = r1 + (S.splashMid + S.splashMidRune * c) * f;
   return [r1, r2, r2 + S.splashOuterRune * c * f];
 }
@@ -194,8 +202,8 @@ export function splashRings(w: World, j: number): [number, number, number] {
 export function splashRadius(w: World, j: number): number { return splashRings(w, j)[2]; }
 
 /**
- * A carried rock's splash where it ends, in three rings (splashRings): the full hit at the impact, then what it carries
- * (no Earth, so no weight or knockdown) at splashPower of the hit's damage and status, then the status alone. The outer two
+ * A carried rock's splash where it ends, in three rings (splashRings): splashPower of the hit's damage and status
+ * all through, the whole of it at the impact (though nobody there is floored), then only what it carries (no Earth), then the status alone. The outer two
  * wash on along the flight (a cloud sitting on the impact would break its momentum). Water keeps its push. The body it
  * struck has had its hit.
  */
@@ -213,7 +221,8 @@ function splash(w: World, j: number, p: Payload): void {
     if (!alive(w, i) || i === m.lastHit[j] || i === src) continue;
     const dx = b.x[i] - x0, dy = b.y[i] - y0, d = len(dx, dy), br = b.r[i];
     const nx = d > 1e-6 ? dx / d : ux, ny = d > 1e-6 ? dy / d : uy;
-    if (d <= r1 + br) { hit(w, i, p, hitOpts(p, src, m.scale[j], nx, ny)); continue; }
+    if (d <= r1 + br) { hit(w, i, p, { ...hitOpts(p, src, SHAPES.splashPower * m.scale[j], nx, ny), down: false }); continue; }
+    if (!carriedRunes(w, j)) continue;
     if (len(b.x[i] - (x0 + ux * a2), b.y[i] - (y0 + uy * a2)) <= r2 + br) { hit(w, i, q, hitOpts(q, src, SHAPES.splashPower * m.scale[j], nx, ny)); continue; }
     if (len(b.x[i] - (x0 + ux * a3), b.y[i] - (y0 + uy * a3)) <= r3 + br) hit(w, i, q, { ...hitOpts(q, src, SHAPES.splashPower * m.scale[j], nx, ny), noDamage: true });
   }

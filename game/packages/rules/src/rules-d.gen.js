@@ -343,8 +343,8 @@ const module = { exports: {} };
       },
     },
     earth: {
-      // D: every charged cast spends only the share you charged and refunds the rest; more runes, a longer full charge (0.4 × √n s).
-      force: () => ['Rock', `Hold to charge and let go to throw. ${CHARGE} A full charge pierces and carries the first body.`],
+      // D: every charged cast spends only the share you charged and refunds the rest; more runes, a longer full charge (0.4 × √n s; Arcane 0.6).
+      force: () => ['Rock', `Hold to charge and let go to throw. ${CHARGE} A full charge also splashes whoever stands near where it lands.`],
       area: () => ['Earthquake', 'A shockwave ring that knocks everything around you down.'],
       place: () => ['Geyser', 'The ground at the cursor rumbles, then erupts.'],
       conjure: swing('earth'),

@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import { BTN, COMBAT, KIND, NO_INPUT, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, compile, createWorld, elementId, quantize, step, type PlayerInput, type World } from '../src';
-import { oneShotBlast } from '../src/effects';
 
 /** Seat 0 at the origin aiming along +x; seat 1 (another wizard, idle) at (dx, 0); a dummy behind it when asked. */
 function scene(dx: number, dummy = false) {
@@ -76,7 +75,7 @@ describe('rune scaling', () => {
     }
   });
 
-  it('Steam mixed into an Earthquake or Earth burst adds no blast bonus of its own', () => {
+  it('Steam mixed into an Earth burst adds only its own two runes', () => {
     const dealt = (q: Element[], btn: number) => {
       const { w, go, queue } = scene(1.6, true);
       w.bodies.hp[4] = w.bodies.maxHp[4] = 4000;
@@ -88,12 +87,9 @@ describe('rune scaling', () => {
     };
     for (const earth of [1, 2]) {
       const q: Element[] = Array(earth).fill('earth');
-      expect(oneShotBlast(compile([...q, 'water', 'fire'], 'area'))).toBe(1);
-      // Steam's own damage is small beside the Earth's, and its hit is 0.8 of a plain one: nowhere near double
-      expect(dealt([...q, 'water', 'fire'], BTN.weapon) / dealt(q, BTN.weapon)).toBeLessThan(1.3);
+      const own = earth === 1 ? 10 : 22;
+      expect(dealt([...q, 'water', 'fire'], BTN.weapon) / dealt(q, BTN.weapon)).toBeCloseTo((own + 10) / own, 1);
     }
-    // a Steam-led burst keeps Fire's blast, whichever of the two leads
-    expect(oneShotBlast(compile(['water', 'fire'], 'area'))).toBeGreaterThan(1);
   });
 
   it('a Life ward or Life stone armour heals an ally who keeps no ward or barrier of their own', () => {
@@ -152,7 +148,7 @@ describe('rune scaling', () => {
         go({ buttons: BTN.force });
         for (let j = 0; j < w.missiles.alive.length; j++) {
           if (!w.missiles.alive[j] || w.missiles.type[j] !== 2) continue;
-          scales.add(w.missiles.scale[j]);
+          if (w.missiles.pierce[j]) scales.add(w.missiles.scale[j]); // one that has gone through a body hits less
           const k = `${j}:${w.missiles.life[j] + t}`; // a shard's slot and its death tick name it
           if (!seen.has(k)) { seen.add(k); shots++; }
         }
@@ -178,10 +174,10 @@ describe('rune scaling', () => {
     }
     expect(ice.length).toBe(3);
     for (const j of ice) expect(Math.hypot(w.missiles.vx[j], w.missiles.vy[j])).toBeGreaterThan(SHAPES.missileSpeed);
-    // launched one after another, and together worth 1.7 rocks
+    // launched one after another, and together worth one rock
     expect(ice.map((j) => w.missiles.wait[j]).sort((a, c) => a - c)).toEqual([0, SHAPES.iceShardGap, 2 * SHAPES.iceShardGap].map((v) => Math.max(0, v - 1)));
     expect(new Set(ice.map((j) => w.missiles.scale[j])).size).toBe(1);
-    expect(3 * SHAPES.iceShardShare).toBeCloseTo(1.7, 1);
+    expect(3 * SHAPES.iceShardShare).toBeCloseTo(1, 1);
   });
 
   it('an Earth + Cold rock ends in a frost puff that chills what stands near, and throws no shards', () => {

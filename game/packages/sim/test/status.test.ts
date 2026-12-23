@@ -211,7 +211,7 @@ describe('what a placed spell leaves', () => {
 });
 
 describe('knockdown', () => {
-  const ROCK: HitOpts = { scale: 0.5, heal: false, scald: false, freeze: false, source: -1, dirX: 1, dirY: 0, push: 0 };
+  const ROCK: HitOpts = { spell: true, scale: SHAPES.rockTap, heal: false, scald: false, freeze: false, source: -1, dirX: 1, dirY: 0, push: 0 };
   const earth = (n: number) => { const c = new Uint8Array(N_EL); c[EL.earth - 1] = n; return c; };
   /** Share of 2000 Earth hits that floor a standing body of `hp`. */
   const floored = (hp: number, o: Partial<HitOpts> = {}, n = 1) => {
@@ -259,7 +259,7 @@ describe('knockdown', () => {
       let hurt = 0, down = 0;
       for (let k = 0; k < 200; k++) {
         w.seats.ward[0] = WARD.stone; w.seats.wardMax[0] = w.seats.wardHp[0] = 60; b.hp[0] = 100; b.down[0] = 0; // slabs of 20
-        if (applyHit(w, 0, earth(n), 0, { ...ROCK, scale: 1 }) > 0) hurt++;
+        if (applyHit(w, 0, earth(n), 0, { ...ROCK, scale: 2.8 }) > 0) hurt++;
         if (b.down[0]) down++;
       }
       return { hurt, down };

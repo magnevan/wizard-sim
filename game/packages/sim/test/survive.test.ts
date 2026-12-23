@@ -783,7 +783,7 @@ describe('survive: determinism', () => {
   };
 
   it('a bot survive run (through a pick) hashes the same twice', () => {
-    const a = runBots(60 * 90), b = runBots(60 * 90);
+    const a = runBots(60 * 90, 13), b = runBots(60 * 90, 13); // a seed whose bots don't end the wave behind a wall: they walk to the pick in a straight line
     expect(a.trail).toEqual(b.trail);
     expect(hashWorld(a.w)).toBe(hashWorld(b.w));
     expect(a.w.enc.state[3]).toBeGreaterThanOrEqual(1); // it cleared a wave

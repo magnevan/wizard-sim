@@ -9,8 +9,8 @@
  */
 import { rules, type Cast, type Element, type SpellDescriptor } from '@wizard-sim/rules';
 import {
-  ARMS, CASTING, COMBAT, DAMAGE, GUARD_NAME, QUEUE_MAX, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, SURFACE,
-  CHARGE, WALL, compile, oneShotBlast, elementName, formCurve, imbueReach, palmReach, sprayShape, twoHanded, type SpellSpec, blowKey, EL, deepest, weaponRunes,
+  ARMS, CASTING, COMBAT, DAMAGE, GEAR, GUARD_NAME, QUEUE_MAX, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, SURFACE,
+  WALL, compile, chargeSec, closePower, orbBlast, elementName, formCurve, imbueReach, palmReach, sprayShape, twoHanded, type SpellSpec, blowKey, EL, deepest, weaponRunes,
 } from '@wizard-sim/sim';
 import type { Demo } from './demo';
 
@@ -142,23 +142,22 @@ export function clip(lines: string[], max: number, cols: number): string[] {
  * an arc zaps every arcInterval, a spring heals every half second. A charged cast counts as fully charged.
  */
 function hitScale(spec: SpellSpec): number {
-  const S = SHAPES, h = spec.heal, blast = oneShotBlast(spec), close = !h && (spec.form === EL.earth || spec.form === EL.arcane) ? S.closePower : 1;
-  const steam = spec.scald ? STATUS.steamDamage : 1;
+  const S = SHAPES, h = spec.heal;
   switch (spec.shape) {
-    case 'beam': return COMBAT.channelRate * (h ? S.lifeBeamPower : 1) * steam;
-    case 'spray': return COMBAT.channelRate * steam;
-    case 'arc': return ((h ? S.chainHealPower : S.arcPower) / S.arcInterval) * steam;
+    case 'beam': return COMBAT.channelRate * (h ? S.lifeBeamPower : S.beamPower);
+    case 'spray': return COMBAT.channelRate * (h ? 1 : S.sprayPower);
+    case 'arc': return ((h ? S.chainHealPower : S.arcPower) / S.arcInterval);
     // a healing stream's rate grows by the Ice lent to it, each shard healing the same
-    case 'stream': return COMBAT.channelRate * (h ? S.healStreamPower * formCurve(EL.ice, spec.sizeN, COMBAT.rockExp, COMBAT.formScaling) : S.streamPower) * steam;
-    case 'missile': return (spec.freeze && !h ? 3 * S.iceShardShare : 1) * steam;
-    case 'nova': case 'quake': return (h ? S.healRingPower : blast * close) * steam;
-    case 'imbue': return (spec.form === EL.lightning ? S.forkPower : blast * close * S.imbuePower) * steam;
+    case 'stream': return COMBAT.channelRate * (h ? S.healStreamPower * formCurve(EL.ice, spec.sizeN, COMBAT.formScaling) : S.streamPower);
+    case 'missile': return h ? 1 : (spec.freeze ? 3 * S.iceShardShare : 1) * S.rockFull;
+    case 'nova': case 'quake': return h ? S.healRingPower : closePower(spec, false, 1);
+    case 'imbue': return h ? 1 : closePower(spec, true, 1);
     case 'palm': return S.palmPower;
-    case 'discharge': return S.dischargePower * steam;
-    case 'strike': return (h ? S.healStrikePower : S.strikePower) * steam;
-    case 'patch': return 0.5 * steam;
-    case 'blast': return blast * steam;
-    case 'geyser': return blast * S.geyserPower * steam;
+    case 'discharge': return S.ringPower;
+    case 'strike': return (h ? S.healStrikePower : S.strikePower);
+    case 'patch': return 0.5;
+    case 'blast': return S.blastPower;
+    case 'geyser': return S.blastPower;
     case 'spring': return 0.7;
     default: return 1;
   }
@@ -189,17 +188,17 @@ const count = (spec: SpellSpec, e: Element): number => spec.counts[EL_ID(e) - 1]
 
 /**
  * The payload's damage by element at scale k (hit.ts: the form element on its curve, the rest linear),
- * or its healing.
+ * or its healing. `gear`: hit by GEAR's numbers, not a spell's (an orb, a weapon: `arm`).
  */
-function payload(spec: SpellSpec, k: number, unit: string, out: Metric[], arm = false): void {
+function payload(spec: SpellSpec, k: number, unit: string, out: Metric[], gear = false, arm = false): void {
   if (spec.heal) { out.push({ key: 'heal', label: 'HEALS', v: COMBAT.healPerLife * count(spec, 'life') * k, unit }); return; }
   const deep = arm ? deepest(spec.counts, 0, spec.form) : 0;
-  const curve = spec.form === EL.earth && spec.shape !== 'missile' ? 0 : spec.form; // only a Rock itself steepens (hit.ts)
+  const per = gear ? GEAR : DAMAGE;
   for (const e of ELS) {
     const c = count(spec, e);
-    if (!c || !DAMAGE[e]) continue;
-    const id = EL_ID(e), mult = arm ? weaponRunes(c, id === deep) : id === spec.form && c > 1 ? (formCurve(curve, c, COMBAT.rockExp, COMBAT.formScaling)) : c;
-    out.push({ key: 'dmg:' + e, label: name(e).toUpperCase(), v: DAMAGE[e] * mult * k, unit });
+    if (!c || !per[e]) continue;
+    const id = EL_ID(e), mult = arm ? weaponRunes(c, id === deep) : id === spec.form && c > 1 ? formCurve(id, c, COMBAT.formScaling) : c;
+    out.push({ key: 'dmg:' + e, label: name(e).toUpperCase(), v: per[e] * mult * k, unit });
   }
 }
 
@@ -210,7 +209,7 @@ const stunChance = (runes: number): number => { const x = STATUS.shockRate * run
 function statuses(spec: SpellSpec, out: Metric[]): void {
   if (spec.heal) return;
   const fire = out.find((m) => m.key === 'dmg:fire');
-  if (fire && !spec.scald) out.push({ key: 'burn', label: 'BURN', v: fire.v * STATUS.burnShareFire, unit: fire.unit });
+  if (fire) out.push({ key: 'burn', label: spec.scald ? 'SCALD' : 'BURN', v: fire.v * STATUS.burnShareFire * (spec.scald ? STATUS.scaldShare : 1), unit: fire.unit });
   const frost = STATUS.chillPerRune * (count(spec, 'cold') + STATUS.iceChill * count(spec, 'ice')); // by rune (hit.ts)
   if (frost) out.push({ key: 'chill', label: 'FROST', v: frost, unit: '', hidden: spec.channel });
   if (count(spec, 'lightning')) out.push({ key: 'stun', label: 'STUN CHANCE', v: stunChance(count(spec, 'lightning')), unit: '%', hidden: spec.channel });
@@ -219,11 +218,9 @@ function statuses(spec: SpellSpec, out: Metric[]): void {
   if (weight) out.push({ key: 'knock', label: 'KNOCKDOWN CHANCE', v: knockChance(weight), unit: '%', hidden: spec.channel });
 }
 
-/** How hard one hit of each Earth shape lands, for its knockdown (effects.ts). */
-const KNOCK_SCALE: Partial<Record<SpellSpec['shape'], number>> = { quake: SHAPES.closePower, geyser: SHAPES.geyserPower, imbue: SHAPES.imbuePower };
 /** The weight of one full hit (hit.ts): its Earth runes x its scale; an ice-shard rock's is one shard's. */
 const knockWeight = (spec: SpellSpec): number =>
-  count(spec, 'earth') * (spec.shape === 'missile' && spec.freeze ? SHAPES.iceShardShare : KNOCK_SCALE[spec.shape] ?? 1);
+  count(spec, 'earth') * hitScale(spec) / (spec.shape === 'missile' && spec.freeze ? 3 : 1);
 /** The chance, in %, that a hit of this weight floors a wizard-sized body (knockRef). */
 function knockChance(weight: number): number {
   if (weight < STATUS.knockMin) return 0;
@@ -327,14 +324,14 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
     }
     case 'orbitals': {
       const inner = rest(queue), orbs = Math.max(1, inner.length);
-      if (inner.length) { const shot = compile(inner, 'force'); payload({ ...shot, shape: 'orbitals' }, (STRUCT.orbitPower * oneShotBlast(shot) * (shot.scald ? STATUS.steamDamage : 1)) / spec.counts.reduce((t, c, k) => t + (k === EL.sigil - 1 ? 0 : c), 0), '', m); }
+      if (inner.length) { const shot = compile(inner, 'force'); payload({ ...shot, shape: 'orbitals' }, (STRUCT.orbitPower * orbBlast(shot) * (shot.scald ? STATUS.steamDamage : 1)) / spec.counts.reduce((t, c, k) => t + (k === EL.sigil - 1 ? 0 : c), 0), '', m, true); }
       m.push({ key: 'orbs', label: 'ORBS', v: orbs, unit: '' });
       note = 'AN ORB';
       break;
     }
     case 'weapon': {
       const inner = rest(queue);
-      if (inner.length) payload(compile(inner, 'force'), ARMS.blowPayload, '', m, true);
+      if (inner.length) payload(compile(inner, 'force'), ARMS.blowPayload, '', m, true, true);
       note = 'A BLOW';
       m.push({ key: 'uses', label: 'USES', v: STRUCT.weaponUses, unit: '' });
       break;
@@ -342,7 +339,7 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
     case 'aura': {
       // every half second (structures.ts): Life regenerates the wearer, Cold chills, Earth shoves; Fire, Haste and Glass don't grow
       const life = count(spec, 'life'), cold = count(spec, 'cold'), earth = count(spec, 'earth'), ice = count(spec, 'ice');
-      if (ice) m.push({ key: 'spike', label: 'SPIKES', v: 2 * DAMAGE.ice * STRUCT.spikeAura * ice, unit: '/S' }); // the Spike aura stabs twice a second
+      if (ice) m.push({ key: 'spike', label: 'SPIKES', v: 2 * GEAR.ice * STRUCT.spikeAura * ice, unit: '/S' }); // the Spike aura stabs twice a second
       if (life) m.push({ key: 'regen', label: 'REGEN', v: 2 * STRUCT.regenAura * life, unit: '/S' });
       if (cold) m.push({ key: 'chill', label: 'FROST', v: 5 * cold, unit: '/S' });
       if (earth) m.push({ key: 'shove', label: 'SHOVE', v: 6 * earth, unit: 'U/S' });
@@ -376,7 +373,7 @@ export function spellStats(queue: readonly Element[], cast: Cast, d: SpellDescri
   for (const x of metrics) if (!isDmg(x) && x.key !== 'heal' && !x.hidden) out.push(fmt(x));
   const free = metrics.find((x) => x.key === 'free');
   if (spec.channel && free) out.push(`HOLD: CHANNEL, FREE ${n1(free.v)}S THEN ${RHYTHM.upkeep}/S`);
-  if (spec.charge || (spec.form === EL.arcane && (spec.shape === 'nova' || spec.shape === 'imbue'))) out.push(`HOLD: CHARGE UP TO ${n1(CHARGE.fullSec * Math.sqrt(spec.power))}S`);
+  if (spec.charge || (spec.form === EL.arcane && (spec.shape === 'nova' || spec.shape === 'imbue'))) out.push(`HOLD: CHARGE UP TO ${n1(chargeSec(spec) * Math.sqrt(spec.power))}S`);
   return out;
 }
 

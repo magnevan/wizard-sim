@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CASTING, DAMAGE, DISRUPT, EL, KIND, N_EL, STRUCT, T, WARD, createWorld, DEVICE, type World } from '../src';
+import { CASTING, GEAR, DISRUPT, EL, KIND, N_EL, STRUCT, T, WARD, createWorld, DEVICE, type World } from '../src';
 import { applyHit, type HitOpts } from '../src/hit';
 import { heldMagic, HELD, disruptDevices } from '../src/held';
 import { damageWall, disruptOf, wardResist } from '../src/walls';
@@ -15,8 +15,8 @@ const world = (): World => createWorld(1, 2, { dummies: false });
 
 describe('Arcane disruption', () => {
   it('its amount is the Arcane share of the hit times its damage', () => {
-    expect(disruptOf(els({ arcane: 1 }), 0, 1)).toBeCloseTo(DAMAGE.arcane);
-    expect(disruptOf(els({ arcane: 1, fire: 1 }), 0, 1)).toBeCloseTo((DAMAGE.arcane + DAMAGE.fire) / 2);
+    expect(disruptOf(els({ arcane: 1 }), 0, 1)).toBeCloseTo(GEAR.arcane);
+    expect(disruptOf(els({ arcane: 1, fire: 1 }), 0, 1)).toBeCloseTo((GEAR.arcane + GEAR.fire) / 2);
     expect(disruptOf(els({ fire: 2 }), 0, 1)).toBe(0);
   });
 
@@ -25,8 +25,8 @@ describe('Arcane disruption', () => {
     s.ward[1] = WARD.ward; s.wardBy[1] = 0; s.wardHp[1] = 60;
     const before = s.conc[0], hp = w.bodies.hp[1];
     applyHit(w, 1, els({ arcane: 1 }), 0, opts());
-    expect(hp - w.bodies.hp[1]).toBeCloseTo(DAMAGE.arcane);
-    expect(before - s.conc[0]).toBeCloseTo(DISRUPT.shield * DAMAGE.arcane);
+    expect(hp - w.bodies.hp[1]).toBeCloseTo(GEAR.arcane);
+    expect(before - s.conc[0]).toBeCloseTo(DISRUPT.shield * GEAR.arcane);
   });
 
   it('an Arcane coat resists the disruption by rune', () => {
@@ -35,7 +35,7 @@ describe('Arcane disruption', () => {
       s.ward[1] = WARD.ward; s.wardBy[1] = 0; s.wardHp[1] = 60; s.wardEls[1 * N_EL + EL.arcane - 1] = n;
       const before = s.conc[0];
       applyHit(w, 1, els({ arcane: 1 }), 0, opts());
-      expect((before - s.conc[0]) / DAMAGE.arcane).toBeCloseTo(k, 2);
+      expect((before - s.conc[0]) / GEAR.arcane).toBeCloseTo(k, 2);
     }
   });
 
@@ -51,7 +51,7 @@ describe('Arcane disruption', () => {
   it('a force field drains its owner more from Arcane; a rock wall takes the damage and nothing more', () => {
     const w = world(), wl = w.walls, s = w.seats;
     wl.type[0] = WALL.barrier; wl.owner[0] = 0; wl.type[1] = WALL.rock; wl.owner[1] = 0; wl.hp[1] = 100; wl.maxHp[1] = 100;
-    const d = disruptOf(els({ arcane: 1 }), 0, 1), dmg = DAMAGE.arcane;
+    const d = disruptOf(els({ arcane: 1 }), 0, 1), dmg = GEAR.arcane;
     let c = s.conc[0];
     damageWall(w, 0, dmg, 0, NaN, NaN, d);
     expect(c - s.conc[0]).toBeCloseTo(CASTING.barrierBlow * dmg + DISRUPT.shield * d);
@@ -65,8 +65,8 @@ describe('Arcane disruption', () => {
     const w = world(), s = w.seats;
     s.weapon[1] = 1; s.weaponUses[1] = STRUCT.weaponUses; s.aura[1] = T(12);
     applyHit(w, 1, els({ arcane: 1 }), 0, opts());
-    expect(s.weaponUses[1]).toBe(STRUCT.weaponUses - Math.floor(DAMAGE.arcane / DISRUPT.perUse));
-    expect(s.aura[1]).toBe(T(12) - Math.round(T(DISRUPT.auraSecPerD) * DAMAGE.arcane));
+    expect(s.weaponUses[1]).toBe(STRUCT.weaponUses - Math.floor(GEAR.arcane / DISRUPT.perUse));
+    expect(s.aura[1]).toBe(T(12) - Math.round(T(DISRUPT.auraSecPerD) * GEAR.arcane));
     expect(heldMagic(w, 1).map(([k]) => k)).toEqual([HELD.weapon, HELD.aura]);
   });
 
@@ -89,7 +89,7 @@ describe('Arcane disruption', () => {
     const hp = w.bodies.hp[1];
     applyHit(w, 1, els({ arcane: 1 }), 0, opts());
     applyHit(w, 1, els({ fire: 1 }), 0, opts());
-    expect(hp - w.bodies.hp[1]).toBeCloseTo(DAMAGE.arcane + DAMAGE.fire);
+    expect(hp - w.bodies.hp[1]).toBeCloseTo(GEAR.arcane + GEAR.fire);
     expect(w.bodies.kind[1]).not.toBe(KIND.none);
   });
 });

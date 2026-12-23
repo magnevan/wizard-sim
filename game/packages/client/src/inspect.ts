@@ -110,7 +110,7 @@ export class Inspect {
     const out = [name, `Health ${Math.ceil(b.hp[i])} / ${Math.round(b.maxHp[i])}`];
     const st: string[] = [];
     if (b.wet[i] > 0) st.push('wet (lightning hurts more, cold freezes)');
-    if (b.burn[i] > 0) st.push('burning');
+    if (b.burn[i] > 0) st.push(b.scald[i] ? 'scalded (Cold stops it, Water doesn\'t)' : 'burning');
     if (b.chill[i] > 0.02) st.push(`chilled ${Math.round(b.chill[i] * 100)} % (slower)`);
     if (b.frozen[i] > 0) st.push('frozen (shatters from a hard hit)');
     if (b.stun[i] > 0) st.push('stunned');

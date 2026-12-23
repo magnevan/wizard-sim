@@ -132,6 +132,29 @@ describe('the frozen bay', () => {
     expect(b.frozen[0]).toBeGreaterThan(0);
   });
 
+  it('a gust reaches everyone once, also who runs with it or into it', () => {
+    const wrong: string[] = [];
+    for (const dir of [-127, 0, 127]) for (let k = 0; k < 20; k++) {
+      const w = iceRoom(), b = w.bodies;
+      w.ice!.state[IS.group] = ICE.groups.length; spawnEnemy(w, ARCH.swarmer, -40, 20);
+      put(w, 0, 25, 6 + k * 0.05); w.ice!.state[IS.gust] = 1;
+      let hits = 0;
+      for (let t = 0, was = 0; t < 70; t++) { step(w, inputs({ 0: { moveY: dir } })); if (b.chill[0] > was + 0.05) hits++; was = b.chill[0]; }
+      if (hits !== 1) wrong.push(`${dir}/${k}: ${hits}`);
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it('starts over with nothing left of the last time', () => {
+    const w = atGap(), b = w.bodies, st = w.ice!.state;
+    put(w, 0, -21, 0);
+    step(w, inputs({ 0: { press0: EL.cold } }));
+    b.wet[0] = 60; b.soak[0] = 1; b.chill[0] = 0.2;
+    idle(w, 2);
+    step(w, inputs({ 0: { buttons: BTN.use } }));
+    expect([st[IS.phase], w.seats.queueLen[0], b.wet[0], b.chill[0], floes(w)]).toEqual([ICE_PHASE.quay, 0, 0, 0, 0]);
+  });
+
   it('breaks up under the goblins on it, and leaves a piece under a wizard', () => {
     const w = iceRoom(1, 'cold'), st = w.ice!.state;
     put(w, 0, ICE.store[0], ICE.store[1]);
@@ -164,6 +187,28 @@ describe('the whole of it', () => {
     expect(w.party!.pools[EL.cold - 1]).toBe(0);
     expect(w.seats.runes[EL.cold - 1]).toBe(0);
     expect(floes(w)).toBe(0);
+  });
+
+  it('is laid by Cold and its mixes with Water and Life, but for a healing touch', () => {
+    const dry: string[] = [];
+    for (const more of [0, EL.water, EL.life]) for (const [how, button] of [['place', BTN.area], ['spray', BTN.force], ['burst', BTN.weapon]] as const) {
+      const w = atGap();
+      let most = 0;
+      for (let t = 0; t < 130; t++) {
+        step(w, inputs({ 0: { ...aimAt(w, 0, -3, 0), ...(t === 0 ? { press0: EL.cold } : t === 3 && more ? { press0: more } : t > 8 && t < 70 ? { buttons: button } : {}) } }));
+        most = Math.max(most, floes(w));
+      }
+      if (!most) dry.push(`${how} with ${more}`);
+    }
+    expect(dry).toEqual([`burst with ${EL.life}`]);
+  });
+
+  it('lets a Blink out of the water', () => {
+    const w = atGap(), b = w.bodies;
+    put(w, 0, -1, 0);
+    for (let t = 0; t < 45; t++) step(w, inputs({ 0: { ...aimAt(w, 0, 8, 0), ...(t === 0 ? { press0: EL.shield } : t > 1 && t < 12 ? { buttons: BTN.force } : {}) } }));
+    expect(b.x[0]).toBeGreaterThan(6);
+    expect(w.ice!.wetT[0]).toBe(0);
   });
 
   it('comes out the same after a rollback in the middle of a crossing', () => {

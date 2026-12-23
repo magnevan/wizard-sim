@@ -24,11 +24,14 @@ import { BTN, type PlayerInput } from './input';
 import type { Mode } from './mode';
 import type { RoomDef } from './room';
 import { ROUTE, grantRoute } from './route';
+import { clearHands } from './battery';
+import { getUp } from './rally';
 import { spawnEnemy } from './spawn';
 import { cellAt, touchFloor } from './surfaces';
 import { liveAdd } from './surf-state';
+import { WALL } from './compile';
 import { workAdd } from './work';
-import { DT, EV, KIND, MAX_BODIES, MAX_SEATS, SURF, alive, concMax, runeMax, unlock, type Ice, type World } from './world';
+import { DT, EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, SURF, TERRAIN, alive, concMax, runeMax, unlock, type Ice, type World } from './world';
 
 export const ICE = {
   /** The cold store's door, where X gives Cold, and u from it that X reaches; and where the gusts come from. */
@@ -83,7 +86,7 @@ export const IS = {
 } as const;
 
 export const newIce = (): Ice => ({
-  state: new Int32Array(7), wetT: new Int32Array(MAX_BODIES), outX: new Float64Array(MAX_BODIES), outY: new Float64Array(MAX_BODIES), thaw: new Int32Array(MAX_SEATS),
+  state: new Int32Array(7), wetT: new Int32Array(MAX_BODIES), outX: new Float64Array(MAX_BODIES), outY: new Float64Array(MAX_BODIES), thaw: new Int32Array(MAX_SEATS), blown: new Uint8Array(MAX_BODIES),
 });
 
 export const onLand = (x: number, y: number): boolean => LAND.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
@@ -132,7 +135,8 @@ export function touchBay(w: World, c: number, el: number): boolean {
 export function castOnBay(w: World, counts: Uint8Array, at: number, x: number, y: number, r: number, inside: (px: number, py: number) => boolean): void {
   if (!w.ice) return;
   const has = (e: number): boolean => counts[at * N_EL + e - 1] > 0, el = has(EL.fire) ? (has(EL.water) ? 0 : EL.fire) : has(EL.cold) || has(EL.ice) ? EL.cold : 0;
-  if (!el || has(EL.life)) return;
+  // healing fire warms your friends, not the ice they stand on
+  if (!el || (el === EL.fire && has(EL.life))) return;
   workAdd('bay cast cells', Math.ceil((2 * r) / CELL) * Math.ceil((2 * r) / CELL));
   for (let gy = -r; gy <= r; gy += CELL) for (let gx = -r; gx <= r; gx += CELL) {
     const c = cellAt(w, x + gx, y + gy);
@@ -191,19 +195,23 @@ export const gustTell = (w: World): number => (w.ice!.state[IS.phase] <= ICE_PHA
 function tickGust(w: World): void {
   const st = w.ice!.state, b = w.bodies;
   if (st[IS.front]) st[IS.front]++;
-  if (st[IS.phase] <= ICE_PHASE.store && --st[IS.gust] <= 0) { st[IS.gust] = T(ICE.gustEvery); st[IS.front] = 1; }
+  if (st[IS.phase] <= ICE_PHASE.store && --st[IS.gust] <= 0) { st[IS.gust] = T(ICE.gustEvery); st[IS.front] = 1; w.ice!.blown.fill(0); }
   const front = gustFront(w);
   if (!front) return;
-  const [ox, oy] = ICE.breath, passed = (x: number, y: number): boolean => { const d = len(x - ox, y - oy); return d >= front[0] && d < front[1]; };
+  const [ox, oy] = ICE.breath, from = (x: number, y: number): number => len(x - ox, y - oy), blown = w.ice!.blown;
   for (let i = 0; i < b.kind.length; i++) {
-    if (!alive(w, i) || !passed(b.x[i], b.y[i]) || (i < MAX_SEATS && warm(w, i))) continue;
+    // once each, however they run with it or against it
+    if (!alive(w, i) || blown[i] || from(b.x[i], b.y[i]) >= front[1]) continue;
+    blown[i] = 1;
+    if (i < MAX_SEATS && warm(w, i)) continue;
     b.burn[i] = 0;
     addChill(w, i, ICE.gustChill * STATUS.chillPerRune * (ARCHETYPES[b.arch[i]]?.coldMult ?? 1));
     tryFreeze(w, i);
   }
   for (let k = 0; k < w.live.n; k++) {
     const c = w.live.cells[k];
-    if (w.surf.kind[c] === SURF.hole && passed(...middle(w, c))) touchBay(w, c, EL.cold);
+    const d = w.surf.kind[c] === SURF.hole ? from(...middle(w, c)) : -1;
+    if (d >= front[0] && d < front[1]) touchBay(w, c, EL.cold);
   }
 }
 
@@ -345,12 +353,14 @@ function restart(w: World): void {
   const b = w.bodies, s = w.surf;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) b.kind[i] = KIND.none;
   for (let k = 0; k < w.live.n; k++) { const c = w.live.cells[k]; s.kind[c] = SURF.none; s.life[c] = 0; }
-  w.zones.type.fill(0);
-  w.ice!.state.fill(0); w.ice!.wetT.fill(0); w.ice!.thaw.fill(0);
+  w.zones.type.fill(0); w.missiles.alive.fill(0);
+  for (let k = 0; k < MAX_WALLS; k++) if (w.walls.owner[k] !== TERRAIN) w.walls.type[k] = WALL.none;
+  w.ice!.state.fill(0); w.ice!.wetT.fill(0); w.ice!.thaw.fill(0); w.ice!.blown.fill(0);
   w.party!.pools[EL.cold - 1] = 0;
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!w.seats.active[i]) continue;
-    b.x[i] = w.starts[i][0]; b.y[i] = w.starts[i][1]; b.hp[i] = b.maxHp[i];
+    b.x[i] = w.starts[i][0]; b.y[i] = w.starts[i][1]; b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0;
+    getUp(w, i, 1); clearHands(w, i); b.wet[i] = b.soak[i] = 0;
     for (let e = 1; e <= N_EL; e++) w.seats.runes[i * N_EL + e - 1] = runeMax(w, i, e);
     w.seats.conc[i] = concMax(w, i);
   }
@@ -376,7 +386,7 @@ export const ICE_MODE: Mode = {
   noFreeze: (w, i) => i < MAX_SEATS && w.ice!.thaw[i] > 0,
   feeds: (w, _i, id) => (id === EL.cold ? ICE.feed : 0),
   pools: (w) => [w.ice!],
-  onSpawn: (w, i) => { w.ice!.wetT[i] = 0; },
+  onSpawn: (w, i) => { const f = gustFront(w), b = w.bodies; w.ice!.wetT[i] = 0; w.ice!.blown[i] = f && len(b.x[i] - ICE.breath[0], b.y[i] - ICE.breath[1]) < f[1] ? 1 : 0; },
   checkpoints: [
     { id: 'start', name: 'The quay', apply: () => {} },
     { id: 'cold', name: 'Take Cold', apply: (w) => skipTo(w, false) },

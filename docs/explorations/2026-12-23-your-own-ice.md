@@ -26,9 +26,9 @@ The bad wait is real, but only for somebody who has just spent everything: the s
 
 | Wizards | Blade | Water, then blade | Fire |
 |---|---|---|---|
-| 1 | 55 s, 290 | 77 s, 227 | 42 s, 65 |
-| 2 | 49 s, 137 | 58 s, 160 | 42 s, 98 |
-| 4 | 43 s, 165 | 53 s, 154 | 35 s, 182 |
+| 1 | 55 s, 290 | 77 s, 227 | 38 s, 35 |
+| 2 | 49 s, 134 | 58 s, 113 | 34 s, 90 |
+| 4 | 44 s, 155 | 54 s, 153 | 35 s, 139 |
 
 **The soaked goblins, once you have it:**
 
@@ -44,8 +44,10 @@ Each script knows one trick and repeats it, and heals itself with Life when it i
 
 1. **Laying ice works.** You're never stuck, and friends can follow at a walk. A sprayed path is the smoothest; circles have a rhythm.
 2. **Cold is the right answer to the soaked goblins.** It halves the blade's time. Fire is about as fast, and costs a party of two or four more health.
-3. **Water at the quay is a picture more than a tool.** One splash before a breath turns a crowd to statues, and it froze 56 to 78 goblins a fight. It also froze the wizards 12 to 31 times, and the fight took 9 to 22 s longer, because a frozen goblin takes no more damage than any other. As the lesson before Cold it needs a reason to want them still: something to reach or to carry while they stand there, or fewer goblins and a clearer look at the first one freezing.
+3. **Water at the quay is a picture more than a tool.** One splash before a breath turns a crowd to statues, and it froze 61 to 83 goblins a fight. It also froze the wizards 12 to 31 times, and the fight took 9 to 22 s longer, because a frozen goblin takes no more damage than any other. As the lesson before Cold it needs a reason to want them still: something to reach or to carry while they stand there, or fewer goblins and a clearer look at the first one freezing.
 4. **The refill for Cold belongs to the place, not to the game.** It does little for the second fight, where every goblin is wet and one cast stops several.
+
+The opening's lead took the third point into the plan the same day: the first fight won't be won by killing. Goblins keep walking in until the store is calmed, and a frozen one is one fewer in your way. That is the next grey test.
 
 ## Still open
 

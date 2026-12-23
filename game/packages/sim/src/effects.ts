@@ -255,6 +255,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
             if (c >= 0 && w.surf.kind[c] === SURF.water) touchFloor(w, c, EL.cold, (1 + SHAPES.lingerPerRune * (nc - 1)) * lasts);
           }
         }
+        castOnBay(w, spec.counts, 0, tx, ty, r, (px, py) => len(px - tx, py - ty) <= r);
         burstEvent(w, src, tx, ty, r, spec.look);
         break;
       }
@@ -278,7 +279,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
     }
     case 'blast': { const z = spawnZone(w, ZONE.blast, src, p, tx, ty, placeRadius(w, src, spec), T(SHAPES.delayedBlast), T(SHAPES.delayedBlast)); if (z >= 0) w.zones.scale[z] = k * blast; break; } // the delayed blast keeps its cast's scale (a glyph's power, the one-shot blast)
     case 'geyser': { const z = spawnZone(w, ZONE.geyser, src, p, tx, ty, placeRadius(w, src, spec), T(SHAPES.delayedBlast), T(SHAPES.delayedBlast)); if (z >= 0) w.zones.scale[z] = k * blast; break; }
-    case 'spring': spawnZone(w, ZONE.spring, src, p, tx, ty, placeRadius(w, src, spec), Math.round(T(6 + 2 * n) * lingerLife(w, src) * (ex.lasts ?? 1)), 0); break;
+    case 'spring': spawnZone(w, ZONE.spring, src, p, tx, ty, placeRadius(w, src, spec), Math.round(T(6 + 2 * n) * lingerLife(w, src) * (ex.lasts ?? 1)), 0); castOnBay(w, spec.counts, 0, tx, ty, placeRadius(w, src, spec), (px, py) => len(px - tx, py - ty) <= placeRadius(w, src, spec)); break;
     case 'strike':
       w.events.push({ tick: w.clock[0], kind: 'zap', who: src, x: tx, y: ty - 6, x2: tx, y2: ty, look: spec.look });
       if (spec.heal) { healStrike(w, src, spec, p, tx, ty, k); break; }
@@ -311,6 +312,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       }
       w.events.push({ tick: w.clock[0], kind: 'blink', who: src, x, y, x2: nx, y2: ny });
       b.x[src] = nx; b.y[src] = ny;
+      if (w.ice) w.ice.wetT[src] = 0; // out of the water, unless you land in it
       // Shield + elements: the parting gift, the elements' own Area spell on the spot you left, for whoever chased you there.
       // Cast after you've gone, so it never catches you. Life lands with you instead: a rescue blink,
       // its Healing ring heals the partners you blink to, and you.

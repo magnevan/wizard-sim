@@ -283,8 +283,7 @@ export const PF = { heal: 1, scald: 2, freeze: 4, arm: 8, pin: 16, coated: 32, a
 export const MOD_ID = { none: 0, push: 1, shatter: 2, chain: 3, burst: 4 } as const;
 export const ZONE = { none: 0, blast: 1, geyser: 2, spring: 3, steam: 4, spark: 5, rain: 6, frost: 7, caltrops: 8, hail: 9 } as const;
 
-/** The floor: one byte of surface per cell, plus ticks left. */
-/** `floe` and `hole` are the bay's alone (ice.ts): your own ice on open water, and open water in a frozen bay. */
+/** The floor: one byte of surface per cell, plus ticks left. `floe` and `hole` are the bay's alone (ice.ts): your own ice on open water, and open water in a frozen bay. */
 export const SURF = { none: 0, water: 1, ice: 2, fire: 3, floe: 4, hole: 5 } as const;
 export interface Surfaces {
   kind: Uint8Array;
@@ -550,6 +549,8 @@ export interface Ice {
   wetT: Int32Array; outX: Float64Array; outY: Float64Array;
   /** Per seat: ticks before they can be frozen again. */
   thaw: Int32Array;
+  /** Per body: the gust under way has gone over it. */
+  blown: Uint8Array;
 }
 
 /** The guards' yard on fire (yard-fire.ts). */

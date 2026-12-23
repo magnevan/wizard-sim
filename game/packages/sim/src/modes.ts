@@ -29,7 +29,7 @@ import { withTeach } from './teaching';
 import { withDrill } from './yard-gate';
 import { drumSlack, drumStruck, layDrum, newDrum, tickDrum } from './drum';
 import { lateOrderly, tickOrderly } from './orderly';
-import { archerRest, flamePress, layFlame, lineGuardPost, newFlame, stamperFace, stamperSpot, tickFlame } from './flame';
+import { archerRest, flamePress, layFlame, lineGuardMinds, lineGuardPost, newFlame, withFlame, stamperFace, stamperSpot, tickFlame } from './flame';
 import {
   INFIRMARY_CHECKPOINTS, atInfirmary, forgetBody, hasInfirmary, inInfirmary, infirmaryLeaveTo, infirmaryReached, lateInfirmary, newInfirmary, tickInfirmary,
 } from './infirmary';
@@ -188,6 +188,7 @@ const FLAME_MODE: Mode = {
     holdFace: stamperFace,
     restAt: archerRest,
     allyPost: lineGuardPost,
+    allyMinds: lineGuardMinds,
   },
   pools: (w) => [w.flame!],
   onSpawn: (w, i) => { w.flame!.tag[i] = 0; },
@@ -392,7 +393,7 @@ function withAmbush(m: Mode): Mode {
   };
 }
 
-export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: withTalk(DRUM_MODE), flame: FLAME_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withTalk(withGateFight(withGuide(withTeach(withDrill(withAmbush(withRoad(withInfirmary(OPENING_MODE)))))))) };
+export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: withTalk(DRUM_MODE), flame: FLAME_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withTalk(withFlame(withGateFight(withGuide(withTeach(withDrill(withAmbush(withRoad(withInfirmary(OPENING_MODE))))))))) };
 
 const ROOM_MODE: Readonly<Record<Room, ModeId>> = {
   sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', drum: 'drum', flame: 'flame', crossing: 'survive', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'opening',

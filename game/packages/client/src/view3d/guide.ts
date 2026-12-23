@@ -4,7 +4,7 @@
  * ahead of the guard, and the view's small lean towards them while they wait for you.
  */
 import * as THREE from 'three';
-import { LEAD_GUARD, LEADERS, LEAD_PHASE, leadAlong, leadBody, leadFlinch, leadPhase, leadRoutes, leadWaiting, leaderOf, routeAt, routePoint, MAX_SEATS, KIND, PATIENTS, WEST_LEAD, leadWho, type World } from '@wizard-sim/sim';
+import { flameOn, LEAD_GUARD, LEADERS, LEAD_PHASE, leadAlong, leadBody, leadFlinch, leadPhase, leadRoutes, leadWaiting, leaderOf, routeAt, routePoint, MAX_SEATS, KIND, PATIENTS, WEST_LEAD, leadWho, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { inHand } from './bout';
 import type { BodyFx } from './fx/infusion';
@@ -72,6 +72,7 @@ export class GuideView {
       for (let n = 0; n < LEADERS.length; n++) {
         const r = routes[n], phase = leadPhase(w, n);
         if (!r || !w.seats.active[s] || w.bodies.kind[s] !== KIND.wizard || !local(s) || (phase !== LEAD_PHASE.lead && phase !== LEAD_PHASE.back)) continue;
+        if (n === WEST_LEAD && flameOn(w)) continue; // the shield fight has begun: nobody leads there
         [x, y] = at(s);
         const mine = routeAt(r, x, y);
         // well past where the way west ends there is nothing to be sent back to

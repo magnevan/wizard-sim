@@ -62,7 +62,11 @@ const LIST = [
   { key: 'goWest', by: 'gateSergeant', text: "It'll close from here to the bridge. Past that it's gone dark.", seconds: 4.5 },
   { key: 'alongWall', by: 'westGuide', text: 'This way, along the wall!', seconds: 2.5 },
   { key: 'comeOnWest', by: 'westGuide', text: 'Come on! This way!', seconds: 2.5 },
-  { key: 'itsDead', by: 'westGuide', text: "That's the one. It's dead.", seconds: 3 },
+  { key: 'itsDead', by: 'westGuide', text: "That's the one. Get them off it!", seconds: 3 },
+  // the shield fight (flame.ts)
+  { key: 'putItUp', by: 'lineGuard', text: "That's Shield. Put one up, you'll want it past here.", seconds: 3.5 },
+  { key: 'cantClose', by: 'lineGuard', text: "It can't close! Burn that cart!", seconds: 3 },
+  { key: 'stamping', by: 'lineGuard', text: "They're stamping it out!", seconds: 2.5 },
   { key: 'gotIn', by: 'youngGuard', text: 'Goblins got in! The sergeant needs hands at the main gate.', seconds: 3.5 },
   { key: 'thisWay', by: 'youngGuardOnWay', text: 'This way!', seconds: 2 },
   { key: 'mends', by: 'youngGuardOnWay', text: "You mend machines, don't you? You'll have plenty to do today.", seconds: 4 },

@@ -1,6 +1,6 @@
 // The flame room (flame.ts): the well, the crossing under volleys and the burning cart, played with real inputs.
 import { describe, expect, it } from 'vitest';
-import { AI, BTN, CART, EL, EV, FLAME, FLAME_PHASE, FS, FTAG, FW, KIND, MAX_SEATS, MAX_WALLS, N_EL, T, TERRAIN, WALL, glassEnd, glassStopped, hashWorld, joinSeat, paneInWay, restore, snapshot, stamping, step, warnTicks, type World } from '../src';
+import { AI, BTN, archerShare, CART, EL, EV, FLAME, FLAME_PHASE, FS, FTAG, FW, KIND, MAX_SEATS, MAX_WALLS, N_EL, T, TERRAIN, WALL, glassEnd, glassStopped, hashWorld, joinSeat, paneInWay, restore, snapshot, stamping, step, warnTicks, type World } from '../src';
 import { aimAt, botInput, burned, flame, inputs, lit, phase, play, put, type Hands, type Plan } from './flame-play';
 
 const party = (n: number): Hands[] => Array.from({ length: n }, () => ({ t: 0 }));
@@ -218,8 +218,9 @@ describe('the volleys', () => {
 
   it('an archer off fighting a wizard who crossed looses no arrows with the others', () => {
     const w = atStretch(2);
-    put(w, 0, FLAME.archers[3][0], 5); put(w, 1, 20, 8);
-    const i = bodies(w, FTAG.archer)[3], hp = w.bodies.hp[0];
+    put(w, 1, 20, 8);
+    const i = bodies(w, FTAG.archer)[3], hp = w.bodies.hp[0], [from, to] = archerShare(3);
+    put(w, 0, (from + to) / 2, 5);
     until(w, 5, (x) => { put(x, i, FLAME.archers[3][0], -20); return x.flame!.state[FS.volley] > warnTicks(x) + T(FLAME.rankSpan); }, []);
     expect(w.bodies.hp[0]).toBe(hp);
   });

@@ -2,7 +2,7 @@
 import { shieldLine } from './shield-line';
 import { Lotus } from './lotus';
 import * as THREE from 'three';
-import { TERRAIN, WALL, BSTEP, MAX_SEATS, WELL, crystalState, drained, faltering, glassFront, pedestalNear, possessed, shutDown, siteOf, wellDry, type BatterySite, type World } from '@wizard-sim/sim';
+import { armsRoped, FLAME_PHASE, FS, TERRAIN, WALL, flameOn, flamePylons, flameSite, glassEnd, BSTEP, MAX_SEATS, WELL, crystalState, drained, faltering, glassFront, pedestalNear, possessed, shutDown, siteOf, wellDry, type BatterySite, type World } from '@wizard-sim/sim';
 import { circleBeat } from '../key-caps';
 import { circleFor } from '../battery-text';
 import { GroundArrow } from './ground-arrow';
@@ -134,7 +134,10 @@ export class BatteryView {
     this.show(true);
     // the shield's channel and pylons wake with the glass: the battery's own till the breach, then all of them as it comes back past each
     const back = glassFront(w), whole = w.battery.wellT[2] === 0 && w.walls.type[0] === WALL.barrier && w.walls.owner[0] === TERRAIN;
-    this.line?.update(back ?? (whole ? this.site!.gate[0] : Infinity), w.clock[0] / 60);
+    // (past the battery's own, the dark pylon's part of the line: flame.ts)
+    const ward = flameOn(w) && w.flame!.state[FS.phase] !== FLAME_PHASE.well ? flameSite(w.def)!.x + glassEnd(w) : undefined;
+    const roped = flameOn(w) && w.flame!.state[FS.phase] === FLAME_PHASE.well ? armsRoped(w) : undefined, at = roped && flameSite(w.def)!;
+    this.line?.update(ward ?? back ?? (whole ? this.site!.gate[0] : Infinity), w.clock[0] / 60, roped && at ? { x: at.x + at.pylon, arms: [!roped[0], !roped[1]] } : undefined);
     const b = w.battery, crystal = crystalState(w), gone = crystal.is === 'failing' ? drained(w) : 0, step = w.enc.state[1], on = w.enc.state[0] !== 0;
     const live = !wellDry(w) || b.wellT[2] >= Math.round(WELL.relit * 60);
     // each head points where its driver aims, else straight out
@@ -196,7 +199,7 @@ export class BatteryView {
     const site = siteOf(w.def);
     this.site = site; this.made = madeModels(); this.builtOn = kit.loadedAt; this.fed = false;
     this.line?.dispose();
-    this.line = site.lotus ? shieldLine(site, ground, (x, y) => { const p = ground(x, y); return kit.heightAt(p.x, p.z); }) : undefined;
+    this.line = site.lotus ? shieldLine(site, flamePylons(w.def), ground, (x, y) => { const p = ground(x, y); return kit.heightAt(p.x, p.z); }) : undefined;
     if (this.line) { this.group.add(this.line.group); this.effects.add(this.line.fires); }
     const p = new THREE.Vector3();
     const tower = site.lotus ? null : kitModel('defence-tower'), towerH = tower ? new THREE.Box3().setFromObject(tower).max.y : TOWER_H;

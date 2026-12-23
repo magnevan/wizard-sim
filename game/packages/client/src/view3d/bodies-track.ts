@@ -20,6 +20,7 @@ import { infusion } from '../art/infuse';
 import { extrasOf } from '../art/accent';
 import { HitStops } from './hitstop';
 import { beamsArriving } from './fx/arcane';
+import { flames } from './burning';
 
 const TAU = Math.PI * 2;
 const mod = (a: number, n: number) => ((a % n) + n) % n;
@@ -415,7 +416,7 @@ export class BodyTrack {
     s.dead = b.downed[i] ? 1 : b.down[i] > 0 ? 0.7 : 0;
     s.fell = t - this.fellAt[i]; s.toUp = this.upAt[i] - t; s.fallFace = this.fallFace[i]; s.revived = this.revived[i];
     if (s.toUp < -riseTail(s.revived > 0)) s.fell = NaN;
-    s.burn = b.burn[i] > 0 ? (b.burnPool[i] < 10 ? 0.5 : 1) : 0;
+    s.burn = flames(w, i);
     s.burnF = s.burn ? Math.floor(ct * 16) % 4 : 0;
     s.wet = b.wet[i] > 0 ? Math.max(0.35, b.soak[i] > 0 ? b.soak[i] : 1) : 0;   // drying as the soak drains (sim hit.ts soakOf)
     s.frozen = b.frozen[i] > 0 ? 1 : 0;

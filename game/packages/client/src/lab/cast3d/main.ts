@@ -28,6 +28,7 @@
  *   &impact=b                the Arcane beam's impact variant: a (restrained, the default) or b (the fuller burst)
  *   &undying=1               the goblins take hits but never die (a held beam stays on its target)
  *   &burn=1                  every goblin kept burning (and alive), whatever is cast: to judge Burning on bodies
+ *   &burn=scald              the same with a scald, steam's burn
  *   &frozen=1                every goblin frozen until the cast goes off, then left to thaw: to judge a shatter (Earth on the frozen)
  *   &scene=knock             a wizard and a brute, nothing cast: &knock=0.6@0,1.5@2 knocks both down for that long at that
  *                            time (s), pushed &push=x,y (sim u/s; default 6,0); knock=out@1 is out of health for 1 s, die@1 kills the goblins;
@@ -92,7 +93,7 @@ let SCENE = q.get('scene') ?? 'crowd';
 const ALL_STANDINS = q.get('standins') === 'all';
 const IMPACT = q.get('impact') === 'b' ? 'b' : 'a';
 let SWEEP = q.get('sweep') === '1', UNDYING = q.get('undying') === '1';
-const BURN = q.get('burn') === '1';
+const SCALD = q.get('burn') === 'scald', BURN = SCALD || q.get('burn') === '1';
 /** ?frozen=1: every goblin frozen up to the cast (then left to thaw or shatter): to judge a shatter. */
 const ICED = q.get('frozen') === '1';
 /** ?sweep=1: the aim swings this far either way (rad), this fast (rad/s of the sine), from the cast on. */
@@ -378,7 +379,7 @@ function stepLab(w: World, k: number, d: Demo, walkFrom = Infinity): void {
   }
   if (UNDYING || BURN) for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.hp[i] = w.bodies.maxHp[i];
   if (ICED && k <= sweepFrom) for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.frozen[i] = Math.max(w.bodies.frozen[i], 240);
-  if (BURN) for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) { w.bodies.burn[i] = Math.max(w.bodies.burn[i], 60); w.bodies.burnPool[i] = Math.max(w.bodies.burnPool[i], 40); }
+  if (BURN) for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) { w.bodies.burn[i] = Math.max(w.bodies.burn[i], SCALD ? 200 : 60); w.bodies.burnPool[i] = Math.max(w.bodies.burnPool[i], 40); w.bodies.scald[i] = SCALD ? 1 : 0; }
 }
 /** Every seat's input at tick k: seat 0's demo, swung by ?sweep after the cast, walking east by ?move from `walkFrom`. */
 const inputs = (w: World, k: number, d: Demo, walkFrom = Infinity) => Array.from({ length: MAX_SEATS }, (_, p) => {

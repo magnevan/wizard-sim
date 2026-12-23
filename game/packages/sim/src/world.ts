@@ -99,6 +99,8 @@ export interface Bodies {
   face: Float64Array;
   // Statuses, in ticks left (chill is how full the frost pool is, 0..1; burnPool is the damage still to burn, burnRate what it spends a tick).
   burnPool: Float64Array; burnRate: Float64Array;
+  /** 1 while the burn is only a scald (steam's): no flames, and Water doesn't put it out. */
+  scald: Uint8Array;
   wet: Int32Array; burn: Int32Array; frozen: Int32Array; stun: Int32Array; down: Int32Array;
   /** A heal's lent resistance (guards.ts bless): r per resistance column (5 a body), and ticks left. */
   bless: Float64Array; blessT: Int32Array;
@@ -258,7 +260,7 @@ export interface Missiles {
   /** Last body hit, so a piercing rock hits each body once. */
   lastHit: Int16Array;
   /** Payload flags (PF) and shape modifier (MOD_ID). */
-  flags: Uint8Array; mod: Uint8Array;
+  flags: Uint16Array; mod: Uint8Array;
   /** Ticks before it leaves (a staggered volley): till then it waits at its caster's staff, harmless and unseen. */
   wait: Uint8Array;
   /**
@@ -276,10 +278,10 @@ export interface Zones {
   owner: Int16Array;
   els: Uint8Array;
   scale: Float64Array;
-  flags: Uint8Array; mod: Uint8Array; look: Uint8Array;
+  flags: Uint16Array; mod: Uint8Array; look: Uint8Array;
 }
-/** Payload flags. `arm`: a conjured weapon's payload, whose damage grows by ARMS.deepRune and wideShare. */
-export const PF = { heal: 1, scald: 2, freeze: 4, arm: 8, pin: 16, coated: 32, arc: 64, land: 128 } as const;
+/** Payload flags. `arm`: a conjured weapon's payload, whose damage grows by ARMS.deepRune and wideShare; `spell`: a cast spell's (Payload.spell); `charged`: a fully charged rock, which splashes. */
+export const PF = { heal: 1, scald: 2, freeze: 4, arm: 8, pin: 16, coated: 32, arc: 64, land: 128, spell: 256, charged: 512 } as const;
 export const MOD_ID = { none: 0, push: 1, shatter: 2, chain: 3, burst: 4 } as const;
 export const ZONE = { none: 0, blast: 1, geyser: 2, spring: 3, steam: 4, spark: 5, rain: 6, frost: 7, caltrops: 8, hail: 9 } as const;
 
@@ -833,13 +835,13 @@ export interface World {
   events: SimEvent[];
 }
 
-const f64 = (n: number) => new Float64Array(n), i32 = (n: number) => new Int32Array(n), u8 = (n: number) => new Uint8Array(n);
+const f64 = (n: number) => new Float64Array(n), i32 = (n: number) => new Int32Array(n), u8 = (n: number) => new Uint8Array(n), u16 = (n: number) => new Uint16Array(n);
 
 function bodies(n: number): Bodies {
   return {
     kind: u8(n), team: u8(n), x: f64(n), y: f64(n), vx: f64(n), vy: f64(n), kx: f64(n), ky: f64(n), r: f64(n),
     hp: f64(n), maxHp: f64(n), face: f64(n),
-    burnPool: f64(n), burnRate: f64(n), wet: i32(n), burn: i32(n), frozen: i32(n), stun: i32(n), down: i32(n), bless: f64(n * 5), blessT: i32(n), chill: f64(n), soak: f64(n), lastHit: i32(n),
+    burnPool: f64(n), burnRate: f64(n), scald: u8(n), wet: i32(n), burn: i32(n), frozen: i32(n), stun: i32(n), down: i32(n), bless: f64(n * 5), blessT: i32(n), chill: f64(n), soak: f64(n), lastHit: i32(n),
     arch: u8(n), ai: u8(n), aiT: i32(n), target: new Int16Array(n), lockX: f64(n), lockY: f64(n), seenT: new Int16Array(n).fill(-1), seenX: f64(n), seenY: f64(n),
     holding: new Int16Array(n).fill(-1), grabHp: f64(n), heldBy: new Int16Array(n).fill(-1),
     slamX: f64(n), slamY: f64(n), slamBy: new Int16Array(n).fill(-1), slamAt: i32(n),
@@ -863,13 +865,13 @@ function missiles(n: number): Missiles {
   return {
     alive: u8(n), x: f64(n), y: f64(n), vx: f64(n), vy: f64(n), life: i32(n), owner: new Int16Array(n), els: u8(n * N_EL),
     scale: f64(n), r: f64(n), type: u8(n), pierce: u8(n), look: u8(n), lastHit: new Int16Array(n),
-    flags: u8(n), mod: u8(n), wait: u8(n), tx: f64(n), ty: f64(n), arcR: f64(n), arcL: f64(n),
+    flags: u16(n), mod: u8(n), wait: u8(n), tx: f64(n), ty: f64(n), arcR: f64(n), arcL: f64(n),
   };
 }
 function zones(n: number): Zones {
   return {
     type: u8(n), x: f64(n), y: f64(n), r: f64(n), life: i32(n), timer: i32(n), owner: new Int16Array(n), els: u8(n * N_EL), scale: f64(n),
-    flags: u8(n), mod: u8(n), look: u8(n),
+    flags: u16(n), mod: u8(n), look: u8(n),
   };
 }
 

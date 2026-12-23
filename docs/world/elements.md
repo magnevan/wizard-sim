@@ -86,7 +86,7 @@ Water is the medium, and each of its states has one job *(agreed 2026-11-28)*: *
 - **In play: control.** The biggest crowd control, for less damage (except freeze and shatter).
   - **On a body:** chill slows walking and attacks on a sliding scale; with Water it freezes; ice sheets and shatter. *(built)*
   - **Shape:** colours another element's shape; alone a frost spray, the Frost ring, freezing fog. *(built)*
-  - **With other magic:** with Water it makes Ice, whose identity is damage (16 a rune, the fastest missiles, spikes), so Cold is control and Ice the damage. *(built)*
+  - **With other magic:** with Water it makes Ice, whose identity is damage (24 a rune, the fastest missiles, spikes), so Cold is control and Ice the damage. *(built)*
   - **More runes:** a harder chill.
   - **Weakness:** little damage until something freezes.
   - **Parked:** "preserve" as a verb in play: Frost slowing the decay of a standing effect. If it ever comes, it's for matter only (a frozen body, an ice wall), never energy: Frost wouldn't make a lightning storm last longer (the user).
@@ -133,7 +133,7 @@ Water is the medium, and each of its states has one job *(agreed 2026-11-28)*: *
 - **People:** scholars and wizards. Arcane draws out a caster's innate abilities, which is why **the academy sits on an Arcane vein**.
 - **Creatures:** few, strange, out of place.
 - **In play: raw magic, concentrated; it overloads shaped magic.** The first element not rooted in a physical effect. *(agreed 2026-11-28)*
-  - **It concentrates:** Arcane trades immediacy for intensity, and each cast shows it differently. Force is the beam *(built)*; Area is a charge and a release *(agreed, new; like every charged cast, releasing early spends only the share you charged and refunds the rest, and full charge takes longer with more runes, as 0.4 × √n s)*; Place is a delayed explosion (concentrate, then release) rather than a slow lingering effect *(built)*. It never makes a lasting thing; that's what a Binding is for.
+  - **It concentrates:** Arcane trades immediacy for intensity, and each cast shows it differently. Force is the beam *(built)*; Area is a charge and a release *(agreed, new; like every charged cast, releasing early spends only the share you charged and refunds the rest, and full charge takes longer with more runes, as 0.6 × √n s)*; Place is a delayed explosion (concentrate, then release) rather than a slow lingering effect *(built)*. It never makes a lasting thing; that's what a Binding is for.
   - **Damage plus disruption** *(the user)*: Arcane always deals its damage; disruption is its added effect, as burn is Fire's and slow is Cold's.
   - **It disrupts magic, like overvoltage:** raw magic poured into shaped magic overloads it. It acts on what a caster is still paying for, by amounts (non-binary). Against **Concentration** it drains the holder's pool faster, so a shield takes more from Arcane than flesh or stone does. Against a **Binding** it strips charges or HP. A timed magical effect loses strength or duration. Released effects (burning, wet) aren't magic any more and it can't touch them. *(agreed)*
   - **Power comes from regen and slots, not a stat** (the user): a weak wizard's Arcane beam may never outpace a strong wizard's Concentration regen. A separate caster power stat was proposed and not taken, for now.

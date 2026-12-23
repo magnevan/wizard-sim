@@ -44,6 +44,7 @@ const SHOTS = [
   { name: 'pack-12', q: 'shot=pack&cam=12&local=0' },
   { name: 'pack-come', q: 'shot=pack-come&cam=20&local=0' },
   { name: 'pack-brute', q: 'shot=pack-brute&cam=20&local=0' },
+  { name: 'pack-skulk', q: 'shot=pack-skulk&cam=20&local=0' },
   { name: 'pack-wall', q: 'shot=pack-wall&cam=18&local=0' },
   // the director's drill (sim director-drill.ts) with each goblin's group and order over it (--only director-26)
   { name: 'director-26', q: 'shot=director&cam=26&local=0&orders=1' },

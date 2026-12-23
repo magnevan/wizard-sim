@@ -1,17 +1,17 @@
-/** One trial world: the game's own sim, a wizard who can't die, and goblins and brutes to send at them, walking as they do now, as they did before the rest kept their distance, or as they did at first. */
+/** One trial world: the game's own sim, a wizard who can't die, and goblins and brutes to send at them, walking as they do now, or as they did at each step on the way there. */
 import { ARCH, ARCHETYPES, BODY, BTN, EL, KIND, NO_INPUT, createTerrain, createWorld, devHeal, devRefillRunes, quantize, spawnEnemy, step, type PlayerInput, type World } from '@wizard-sim/sim';
 import { FAN } from '@wizard-sim/sim/config';
 export { ARCH, KIND, NO_INPUT, quantize };
 /** What the page presses for a fire ring: three Fire, then the burst aimed at yourself. */
 export const CAST = { fire: EL.fire, btn: BTN.weapon };
 export const WALK = BODY.walkSpeed;
-export const STYLES = ['first', 'spread', 'now'] as const;
+export const STYLES = ['first', 'spread', 'crowd', 'now'] as const;
 export type Style = (typeof STYLES)[number];
 
 const NOW = { ...FAN }, brute = ARCHETYPES[ARCH.brute] as { heavy?: boolean };
-/** The game's rules as they are (now), with everyone going in at once (spread), or with no fan and no shove either (first). */
+/** The game's rules as they are (now), with nobody skulking (crowd), with everyone going in at once too (spread), or with no fan and no shove either (first). */
 function rules(style: Style): void {
-  Object.assign(FAN, NOW, style === 'now' ? {} : style === 'spread' ? { fit: 0 } : { gap: 0, uneven: 0, weave: 0 });
+  Object.assign(FAN, NOW, style === 'now' ? {} : style === 'crowd' ? { lurk: 0 } : style === 'spread' ? { fit: 0, lurk: 0 } : { gap: 0, uneven: 0, weave: 0 });
   brute.heavy = style !== 'first';
 }
 

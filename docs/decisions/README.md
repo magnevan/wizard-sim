@@ -42,8 +42,10 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Spell grammar and elements
 
 - 2026-12-23 · [A mixed-in rune counts in full, a doubled rune counts 1.2](design/2026-12-23-a-doubled-rune-counts-more.md)
+- 2026-12-23 · [Arcane's edge is against magic, by its own runes](design/2026-12-23-arcane-against-magic.md)
 - 2026-12-23 · [Burn comes from Fire's own damage, has no ceiling, and never cools when hit again](design/2026-12-23-burn-from-fire-alone.md)
 - 2026-12-23 · [Chill slows by half from one rune and by 80 % at most](design/2026-12-23-chill-is-worth-the-damage.md)
+- 2026-12-23 · [A rune has a baseline, the form multiplies it](design/2026-12-23-element-times-form.md)
 - 2026-12-23 · [Every glyph goes off three times, and runes make each blast stronger](design/2026-12-23-glyphs-go-off-three-times.md)
 - 2026-12-23 · [Fire patches, fogs and springs get stronger and wider with runes, not longer](design/2026-12-23-ground-spells-last-the-same.md)
 - 2026-12-23 · [Extra Earth keeps you down longer](design/2026-12-23-more-earth-longer-knockdown.md)
@@ -101,7 +103,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Enemies
 
 - 2026-12-23 · [The cinders: small burning creatures that run to the newest flame](design/2026-12-23-fire-draws-the-cinders.md)
-- 2026-12-23 · [Goblins fan out round you, then a few hang back; brutes shove through](design/2026-12-23-goblins-fan-out.md)
+- 2026-12-23 · [Goblins fan out round you, a few hang back; brutes shove through](design/2026-12-23-goblins-fan-out.md)
 
 ### Rooms, Survive, death
 
@@ -221,6 +223,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [The sim remembers which casts each wizard has used](code/2026-12-23-prompts-gone-once-used.md)
 - 2026-12-23 · [Who goes in is the nearest six, asked again each tick](code/2026-12-23-room-for-six.md)
 - 2026-12-23 · [Shots fly over low water](code/2026-12-23-shots-over-low-water.md)
+- 2026-12-23 · [Whose turn it is to skulk follows from the clock](code/2026-12-23-skulking-by-the-clock.md)
 - 2026-12-23 · [The basin's water is a circle that grows, not wet floor](code/2026-12-23-the-pond-is-a-rule.md)
 - 2026-12-23 · [The burning yard is a mode of its own, and its straw is bodies](code/2026-12-23-the-yard-on-fire.md)
 - 2026-12-23 · [The walk to the cold store: a cap that counts statues, and wind as lost ground](code/2026-12-23-walk-into-the-wind.md)

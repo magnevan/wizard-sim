@@ -13,7 +13,7 @@
  *    tumbling forward as it flies. It has no light of its own: its weight is its dark values.
  *
  * Size from the sim (earth-sheets.ts rockRadius): one rune about the sim's 0.3 u circle, growing with the damage's
- * n^rockExp as mass; more runes also a thicker, longer wake and more grit. While a seat charges a plain Earth Force,
+ * n^1.3 as mass; more runes also a thicker, longer wake and more grit. While a seat charges a plain Earth Force,
  * the rock grows at its staff.
  *
  * The rock and its wake are pure functions of the clock and what was seen of the missile: where and when it left (its
@@ -25,11 +25,11 @@
  */
 import * as THREE from 'three';
 import { devicePayload } from './device-events';
-import { EL, MAX_MISSILES, MAX_SEATS, N_EL, PHASE, specOf, splashRadius, splashRings, splashes, type SpellSpec, type World } from '@wizard-sim/sim';
+import { EL, MAX_MISSILES, MAX_SEATS, N_EL, PHASE, SHAPES, specOf, splashRadius, splashRings, splashes, type SpellSpec, type World } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import { DustMesh, paramGrid } from './dust-mesh';
 import { EarthGround } from './earth-ground';
-import { missileRunes, rockRadius } from './earth-sheets';
+import { missileRunes, rockRadius, rockShare } from './earth-sheets';
 import { EarthImpacts } from './earth-impact';
 import { EarthStreaks, type StreakRock } from './earth-streaks';
 import { rockGeometry, stoneMaterial } from './rock-mesh';
@@ -140,7 +140,7 @@ export class EarthFx {
       best.end = t; best.endX = e.x; best.endZ = e.y;
       if (best.key) continue;   // a carried look draws its own impact
       const sp = Math.hypot(best.vx, best.vz) || 1;
-      this.impacts.add({ t, x: e.x, z: e.y, y: this.flightY(e.x, e.y, best.r), ux: best.vx / sp, uz: best.vz / sp, n: best.n, r: best.r, seed: best.seed, key: `${tick}:${best.slot}` });
+      this.impacts.add({ t, x: e.x, z: e.y, y: this.flightY(e.x, e.y, best.r), ux: best.vx / sp, uz: best.vz / sp, n: best.n, r: best.r, seed: best.seed, splash: best.splash, key: `${tick}:${best.slot}` });
     }
     // only the Ice volley's full-charge shards go through what they hit (effects.ts: pierce; no rock does): a 'hit' on a body where a live shard is passing
     for (const e of w.events) {
@@ -163,7 +163,7 @@ export class EarthFx {
       // the same rock if it's on the line seen
       if (r && r.end === Infinity && r.owner === m.owner[j] && Math.hypot(r.x0 + r.vx * (t - r.t0) - m.x[j], r.z0 + r.vz * (t - r.t0) - m.y[j]) < 0.3) continue;
       if (r && r.end === Infinity) r.end = t;
-      const n = missileRunes(w, j), rr = rockRadius(n, m.scale[j]);
+      const n = missileRunes(w, j), rr = rockRadius(n, m.scale[j] / SHAPES.rockFull);
       const share = new Float32Array(N_EL);
       for (let e = 0; e < N_EL; e++) share[e] = m.els[j * N_EL + e] / n;
       const rec: RockRec = { slot: j, owner: m.owner[j], t0: t, x0: m.x[j], z0: m.y[j], vx: m.vx[j], vz: m.vy[j], n, r: rr, seed: (tick * 7 + j * 31) % 100003, end: Infinity, endX: 0, endZ: 0, y: this.flightY(m.x[j], m.y[j], rr) - this.heightAt(m.x[j], m.y[j]), key, share, splash: splashes(w, j) ? splashRadius(w, j) : 0, rings: splashes(w, j) ? splashRings(w, j) : [0, 0, 0], through: [] };
@@ -236,14 +236,14 @@ export class EarthFx {
       if (key && this.carried.has(key)) {
         // a carried Earth Force charging: its look grows it at the staff
         const [x, z] = at(i), a = Math.atan2(ss.aimY[i], ss.aimX[i]), k = Math.min(1, ss.chanTicks[i] / 60);
-        const n = Math.max(1, Math.min(5, spec.power || 1)), R = rockRadius(n, 0.5 + 0.5 * k);
+        const n = Math.max(1, Math.min(5, spec.power || 1)), R = rockRadius(n, rockShare(k));
         const px = x + Math.cos(a) * (0.55 + R), pz = z + Math.sin(a) * (0.55 + R);
         charges.push({ seat: i, x: px, y: this.flightY(px, pz, R), z: pz, ax: Math.cos(a), az: Math.sin(a), k, n, r: R, key });
         continue;
       }
       if (spec.form !== EL.earth || (spec.look && spec.look !== EL.earth) || spec.heal || spec.shape !== 'missile' || Array.from(spec.counts).some((c, e) => c > 0 && e !== EL.earth - 1)) continue;
       const [x, z] = at(i), a = Math.atan2(ss.aimY[i], ss.aimX[i]), k = Math.min(1, ss.chanTicks[i] / 60);
-      const n = Math.max(1, Math.min(5, spec.formN || 1)), R = rockRadius(n, 0.5 + 0.5 * k);
+      const n = Math.max(1, Math.min(5, spec.formN || 1)), R = rockRadius(n, rockShare(k));
       const px = x + Math.cos(a) * (0.55 + R), pz = z + Math.sin(a) * (0.55 + R);
       const mesh = this.rocks[ri++];
       this.q.setFromAxisAngle(this.ax.set(0, 1, 0), td * 2.2 + i).multiply(this.q2.setFromAxisAngle(this.ax.set(1, 0, 0), Math.sin(td * 3) * 0.4));

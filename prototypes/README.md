@@ -15,6 +15,6 @@ Prototypes are disposable. Once one has answered its question, it's done. Any sh
 |---|---|---|
 | [01-skeleton](01-skeleton/) | A first playable of proposal A (TypeScript + Vite + Canvas2D): casting, waves, gamepads. Published at https://claude.ai/artifact/HmEKJfEUvzY7amrNTCXHSv. | **Superseded by `game/`** (2026-11-04). Its input buffer, gamepad mapping, flow fields and wave director were ported there. Kept as a record. |
 | [02-realtime-3d](02-realtime-3d/) | Does a goblin drawn live from its 3D model through a pixel shader look as good as its baked sprite (moving, turning, slowed), and how many fit in a frame? | **Answered** (2026-11-17): yes; the user chose live 3D for all characters, now in the game (`art/live3d.ts`). |
-| [03-goblin-movement](03-goblin-movement/) | Which way of walking makes a group of goblins look alive, and what does it do to the fight? | **Answered** (2026-12-23): spreading round the wizard, now in the game; then a few that skulk. It now shows the game before and after. |
+| [03-goblin-movement](03-goblin-movement/) | Which way of walking makes a group of goblins look alive, and what does it do to the fight? | **Answered** (2026-12-23): spreading round the wizard, with room for six and a few that skulk, all in the game. It now shows the game before and after. |
 
 New mechanics are now usually tried straight in `game/` (the user's "build optimistically"); a prototype here is still the right tool when a question needs a throwaway test outside the game.

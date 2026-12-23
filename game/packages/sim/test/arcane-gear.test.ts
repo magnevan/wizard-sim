@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARMS, ARCH, ARCHETYPES, DAMAGE, DEVICE, DISRUPT, EL, GUARD, KIND, N_EL, NO_INPUT, TEAM, WARD, createWorld, spawnBody, step, type World } from '../src';
+import { ARMS, ARCH, ARCHETYPES, GEAR, DEVICE, DISRUPT, EL, GUARD, KIND, N_EL, NO_INPUT, TEAM, WARD, createWorld, spawnBody, step, type World } from '../src';
 import { applyHit, type HitOpts } from '../src/hit';
 import { holdsMagic } from '../src/held';
 import { RES, resist } from '../src/guards';
@@ -67,7 +67,7 @@ describe('the Prism as the anti-magic guard', () => {
     const dmg = (w: World) => { const hp = w.bodies.hp[1]; applyHit(w, 1, els({ arcane: 1 }), 0, opts()); return hp - w.bodies.hp[1]; };
     const lowered = dmg(guarded(GUARD.prism, false)), raised = dmg(guarded(GUARD.prism, true));
     expect(raised).toBeCloseTo(lowered * (1 - ARMS.prismBlock), 5);
-    expect(lowered).toBeCloseTo(DAMAGE.arcane / (1 + resist(guarded(GUARD.prism, false), 1, RES.arcane)), 5);
+    expect(lowered).toBeCloseTo(GEAR.arcane / (1 + resist(guarded(GUARD.prism, false), 1, RES.arcane)), 5);
     const drained = (w: World) => { w.seats.aura[1] = 600; applyHit(w, 1, els({ arcane: 1 }), 0, opts()); return 600 - w.seats.aura[1]; };
     expect(drained(guarded(GUARD.prism, true))).toBeLessThan(drained(guarded(GUARD.prism, false)) * 0.4);
   });
@@ -75,7 +75,7 @@ describe('the Prism as the anti-magic guard', () => {
     expect(resist(guarded(GUARD.prism, true), 1, RES.physical)).toBe(0);
     const w = guarded(GUARD.ember, true), hp = w.bodies.hp[1];
     applyHit(w, 1, els({ arcane: 1 }), 0, opts());
-    expect(hp - w.bodies.hp[1]).toBeCloseTo(DAMAGE.arcane);
+    expect(hp - w.bodies.hp[1]).toBeCloseTo(GEAR.arcane);
   });
   it('Arcane in another guard resists Arcane and disruption', () => {
     const w = guarded(GUARD.bulwark, false);
@@ -96,6 +96,6 @@ describe('Arcane on a weapon', () => {
       return 600 - w.seats.aura[1];
     };
     expect(run(false)).toBe(0);
-    expect(run(true)).toBeGreaterThanOrEqual(Math.round(6 * (DAMAGE.arcane * ARMS.blowPayload + 10 * DISRUPT.blow))); // the payload's own D plus the blow's
+    expect(run(true)).toBeGreaterThanOrEqual(Math.round(6 * (GEAR.arcane * ARMS.blowPayload + 10 * DISRUPT.blow))); // the payload's own D plus the blow's
   });
 });

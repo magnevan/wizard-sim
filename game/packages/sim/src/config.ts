@@ -52,6 +52,8 @@ export const RUNES = {
 export const CHARGE = {
   /** Seconds a one-rune cast takes to charge fully; n runes take this x sqrt(n) (more runes charge slower, not in proportion). */
   fullSec: 0.4,
+  /** The same for an Arcane ring or burst: you charge it walking slowly among enemies, so full pays well over a tap. */
+  arcaneSec: 0.6,
   /** The share of its runes (and of its strength and size) a tap spends: the Rock has thrown at half strength since it charged; a cast with no charge is not free. */
   minShare: 0.5,
   /** A nova's or burst's reach at a tap, as a share of full (its strength is the share itself). */
@@ -120,6 +122,8 @@ export const CASTING = {
 export const DISRUPT = {
   /** Barriers and wards are weak to Arcane: the holder's Concentration drains this much more a point of D, on top of the per-kind drain. */
   shield: 0.5, // lead first pass: 1.0 let one archer bolt (one Arcane rune, 16) take 16 Concentration from a warded wizard, 20 with the barrier drain; half keeps Arcane the shield-breaker without archers erasing shields
+  /** D from each Arcane rune of a spell, times its form's number, whatever else is in the spell; anything else with Arcane in it (GEAR) disrupts by its damage. */
+  perRune: 12,
   /** A turret has this much HP, lost a point per D (nothing else harms a device): four hits of one Arcane rune. */
   turretHp: 60,
   /** A glyph or orbital ring loses one charge per this much D (at least one an Arcane hit). */
@@ -169,11 +173,21 @@ export const RHYTHM = {
   chargeMax: 1.0,
 };
 
-/** Damage per rune of an element, for one hit. Channels deal this per second times `channelRate`. */
+/**
+ * A spell's damage per rune of an element, before its form's number (SHAPES: rockFull, ringPower...): 10 is a plain rune, and the
+ * more an element does besides damage the lower it sits. why: design/2026-12-23-element-times-form
+ */
 export const DAMAGE: Record<Element, number> = {
-  water: 4, life: 0, shield: 0, cold: 5, lightning: 10, arcane: 16, sigil: 0, fire: 6, earth: 28,
-  ice: 16, // Water and Cold shaped into a sharp one (its identity is damage, quick flight, spikiness): one Ice is two runes, so it hits like two
+  water: 4, life: 0, shield: 0, cold: 5, lightning: 10, arcane: 9, sigil: 0, fire: 6, earth: 10,
+  ice: 24, // one Ice is two runes, a Water and a Cold: above Lightning's pair, under Fire's with its burn
   steam: 0, // never in a payload: a Steam rune hits as a Water and a Fire, scalding (elements.ts payloadCounts)
+};
+/**
+ * The same for everything that hits with an element but isn't a cast spell, and so has no form's number: weapons, orbs, auras, ice walls,
+ * coated shields and enemies' arrows. A Steam rune's two parts are scaled by STATUS.steamDamage.
+ */
+export const GEAR: Record<Element, number> = {
+  water: 4, life: 0, shield: 0, cold: 5, lightning: 10, arcane: 16, sigil: 0, fire: 6, earth: 28, ice: 16, steam: 0,
 };
 export const COMBAT = {
   healPerLife: 14,
@@ -189,8 +203,6 @@ export const COMBAT = {
    * why: design/2026-12-23-a-doubled-rune-counts-more
    */
   formScaling: 1.2,
-  /** A Rock's direct hit grows with n^rockExp instead: the hard-to-land single missile, where going all-in pays most. */
-  rockExp: 1.3, // with DAMAGE.earth: a 1-rune rock is worth casting
 };
 
 /** How long floor surfaces last, in seconds. */
@@ -255,17 +267,23 @@ export const STATUS = {
    * Knockdown is a chance too: a hit with Earth floors for `knockdown` s with chance x / (1 + x), x = knockRate x its weight
    * x sqrt(knockRef / max HP). Its weight is Earth runes x the hit's scale x the share that got through stone armour (and past
    * a guard's resistance); under knockMin it never floors. Kept below the lightest whole Earth hit, a tapped ice-shard rock's
-   * shard (0.5 x iceShardShare = 0.285).
+   * shard (rockTap x iceShardShare = 0.47).
    */
-  knockRate: 4, knockRef: 100, knockMin: 0.25, knockdown: 0.6,
+  knockRate: 1.44, knockRef: 100, knockMin: 0.45, knockdown: 0.6,
+  /** The same for blows, orbs and the rest that isn't a cast spell: their hits carry no form's number, so a light one counts for more. */
+  gearKnockRate: 4, gearKnockMin: 0.25,
   /** Each Earth rune past the first keeps the body down this much longer, s. */
   knockPerRune: 0.1,
   /** Lightning on a wet target. */
   wetShockMult: 2,
-  /** A heavy (earth) hit on a frozen target. */
+  /** The hit that breaks a frozen target: Earth's, or an Ice spell's. */
   shatterMult: 2,
-  /** Steam (Water + Fire in one spell): it never soaks and its water doesn't douse its own fire; its hits deal steamDamage of what they would, and the burn it lights steamBurn. Fire stays the damage element. */
-  steamDamage: 0.8, steamBurn: 0.75,
+  /**
+   * Steam (Water + Fire in one spell) never soaks. What it leaves is a scald: the burn's pool with no flames, so Water doesn't put
+   * it out (Cold does). A steam spell deals its runes' damage in full and scalds for scaldShare of the burn its Fire would light;
+   * steam from anything else (a veil, a weapon) deals steamDamage and steamBurn of them.
+   */
+  scaldShare: 0.95, steamDamage: 0.8, steamBurn: 0.75,
   /**
    * What aims can't see in steam (veil.ts): an enemy that lost sight of its target walks to (and fires at) the spot it last saw
    * them, and gives up once within veilForget u of it, still blind. 0.9 u: inside a melee reach, so it has plainly checked the spot.
@@ -282,13 +300,17 @@ export const SHAPES = {
    */
   sprayRange: 6, sprayPerRune: 1, sprayBulb: 0.2, sprayBulbPerRune: 0.02,
   /**
-   * Each zap of a held arc (it aims itself and chains, so it gives up damage to the aimed beam),
-   * a Discharge's zap and a Strike's hit, as shares of the payload; and the close casts' edge over the placed ones
-   * (Earthquake over Geyser, Arcane nova over blast).
+   * Each form's number: one for every element, on everything in the spell, effects included. Held forms are per second (arcPower is
+   * one zap, every arcInterval). Harder to land or closer to danger is worth more; a cast from safety, or one that aims itself, less.
+   * why: design/2026-12-23-element-times-form
    */
-  arcPower: 0.35, dischargePower: 1.6, strikePower: 1.9, closePower: 1.3,
-  /** The Geyser's eruption: below the Earthquake's closePower, as it's at range, but its delay and small aimed circle earn some back. */
-  geyserPower: 1.15,
+  sprayPower: 1.25, beamPower: 1.8, arcPower: 0.35,
+  /** A rock tapped, for half its runes, and fully charged; the charge runs between them. */
+  rockTap: 1.4, rockFull: 3.2,
+  /** Rings (the Discharge and the Earthquake too), bursts, the Lightning strike, and the delayed Arcane blast and Geyser. */
+  ringPower: 2, burstPower: 1.6, strikePower: 1.6, blastPower: 1.8,
+  /** A charged Arcane ring, tapped (for half its runes) and full; its burst is arcaneBurst of that. */
+  arcaneTap: 0.9, arcaneFull: 3, arcaneBurst: 0.8,
   /** Heals, judged by effective healing: the Life beam (hard to aim at allies, blockable); the Healing ring; the Healing palm (strictly close, so above the self-heal); each Chain heal zap (the easy, auto-aimed version, kept low). */
   lifeBeamPower: 1.5, healRingPower: 1.8, palmPower: 2.1, palmRange: 3, palmHalf: 0.08, chainHealPower: 0.25, healStrikePower: 2,
   arcRange: 6, arcJump: 3.5, arcInterval: 0.2, arcJumps: 2, // jumps, plus one per extra lightning rune (Chain)
@@ -303,21 +325,21 @@ export const SHAPES = {
   shardRange: 7.2,
   /** Earth + Water + Cold's three ice shards fly this fast, u/s: faster than other missiles, for their shape. */
   iceShardSpeed: 32,
-  /** Each ice shard's share of the rock: three of them hit 1.7 rocks. */
-  iceShardShare: 0.57,
+  /** Each ice shard's share of the rock: three of them hit as one. */
+  iceShardShare: 0.334,
   /** Ticks between the ice shards leaving, and how far apart they fan, turns. */
   iceShardGap: 4, iceShardFan: 0.006,
   /** Earth's missiles (the rock and every rock carrying an element) fly this fast whatever the charge, u/s, this far, u. */
   rockSpeed: 25, rockRange: 28,
   /**
-   * An Earth missile carrying an element splashes where it ends (on a body or at the end of its flight), in three rings, each
-   * radius times the charge factor (splashCharge0 + splashChargeK x the hit's scale: 0.6 on a quick throw, 1 fully charged):
-   * the impact, splashCore + splashCoreEarth an Earth rune, the rock's full hit (Earth's weight included) round where it
-   * ended; then out to splashMid + splashMidRune a carried rune further, splashPower of the hit's damage and status; then
-   * splashOuterRune a carried rune further, the status alone. The outer two are centred splashAhead of their radius on along
+   * An Earth missile carrying an element, or fully charged, splashes where it ends (on a body or at the end of its flight), in three rings, each
+   * radius times the charge factor (splashCharge0 + splashChargeK x the hit's scale over rockFull: 0.55 on a quick throw, 1 fully charged):
+   * the impact, splashCore + splashCoreEarth an Earth rune, splashPower of the whole hit (but only the body it struck can be floored) round where it
+   * ended; then out to splashMid + splashMidRune a carried rune further, splashPower of what it carries; then
+   * splashOuterRune a carried rune further, the status alone. A plain rock, fully charged, makes the impact alone. The outer two are centred splashAhead of their radius on along
    * the flight, so it washes on. The body it struck has had its hit.
    */
-  splashCore: 0.5, splashCoreEarth: 0.25, splashMid: 0.6, splashMidRune: 0.35, splashOuterRune: 0.6, splashPower: 0.4,
+  splashCore: 1.25, splashCoreEarth: 0.25, splashMid: 0.6, splashMidRune: 0.35, splashOuterRune: 0.6, splashPower: 0.4,
   splashAhead: 0.3, splashCharge0: 0.2, splashChargeK: 0.8,
   /**
    * Caltrops (Ice Place): ice spikes on the ground for caltropLife s (+ lingerPerRune a rune), no hit
@@ -335,9 +357,10 @@ export const SHAPES = {
    * Life + Ice is the same stream of healing shards: each heals healStreamPower / streamRate of a second of the payload,
    * whatever the Ice, so every extra Ice is more shards and more healing.
    * The aim starts loose (streamSpread turns either side) and settles to streamSettled over streamSettle s of holding.
-   * streamRange u, a beam's reach, is the farthest you can aim. A shard stops at the first body: you sweep a crowd, you
-   * don't pierce it.
+   * streamRange u, a beam's reach, is the farthest you can aim. A shard goes through the first body and flies
+   * icePast u on, to one more at icePierce of the hit.
    */
+  icePierce: 0.6, icePast: 4,
   streamRate: 7, streamPower: 1.7, healStreamPower: 1.5, streamSpread: 0.03, streamSettled: 0.006, streamSettle: 0.6, streamRange: 30,
   /**
    * Where stream shards come down: each lands just past the aim point, scattered up to streamLandAlong u further along
@@ -386,31 +409,19 @@ export const SHAPES = {
    * A Lightning-led burst forks: bolts from the staff to the nearest targets in the cone, each jumping on to one more.
    * Against the channelled arc it is all up front: more damage at once, a little less rune-efficient, no channel.
    */
-  forkRange: 4, forkTargets: 3, forkPower: 1.6, forkJump: 0.6,
-  /** The burst's power against the ring's. It's 1 because the cone already earns its place: it spares allies beside and behind you. */
-  imbuePower: 1,
+  forkRange: 4, forkTargets: 3, forkJump: 0.6,
   /**
    * The ring is the burst aimed at yourself: a Weapon cast released with the
    * cursor within selfAim (u) of you is the element's ring, and a Place there lands on you (Shield's ring, Sigil's orbitals
    * and motes). Further out the cone stretches: from stretchFrom to stretchTo (u of aim) its reach grows to farReach times
    * and its half-angle shrinks to farHalf times, smoothly. Power per target stays. farReach 3.2 (was 2) lets a far-aimed burst reach about
-   * 8 u, past the self-ring's 4.2 u nova reach; a close one is unchanged. why: code/2026-12-21-self-ring-and-burst-reach
+   * 8 u, past the self-ring's 4.2 u nova reach; a close one is unchanged. No burst that harms reaches past reachMax, however many its runes. why: code/2026-12-21-self-ring-and-burst-reach
    */
-  selfAim: 1, imbueStretchFrom: 2.5, imbueStretchTo: 9, imbueFarReach: 3.2, imbueFarHalf: 0.3,
-  /** A Fire ring's or burst's direct hit, times Fire's table damage (which is set for a spray's per-second rate). */
-  fireBlast: 2,
-  /** Ice's ring, burst and orbitals, so the close cast beats the shards: a flat bonus, as Ice's hit already grows by COMBAT.formScaling. */
-  iceBlast: 2,
-  /** Arcane's one-shot casts (nova, blast, burst): a flat bonus, as its table damage is the beam's per-second rate. */
-  arcaneBlast: 1.6,
-  /** The same for Cold, kept below Fire's: Cold's job is the slow, and it has no burn on top. */
-  coldBlast: 1.6,
+  selfAim: 1, imbueStretchFrom: 2.5, imbueStretchTo: 9, imbueFarReach: 3.2, imbueFarHalf: 0.3, imbueReachMax: 8,
   push: 6, // u/s added per water rune (Push)
-  /** The rings are a spray element's strongest instant hit on its axis: the Frost ring chills this many times as hard, the Splash ring pushes this many times as far. */
-  ringChill: 2, ringPush: 2,
   burstRadius: 1.4,
   /** A beam carrying Arcane bursts (burstRadius) round its target; carrying Lightning, it jumps on to the nearest other body within arcJump. Once every beamModEvery s, at beamModPower of a one-shot hit. */
-  beamModEvery: 0.5, beamModPower: 0.3,
+  beamModEvery: 0.5, beamModPower: 0.54,
 };
 
 export const BODY = {
@@ -433,9 +444,11 @@ export const BODY = {
  * how near they turn their eyes on you (u), how much their paces differ (a share either way) and how far they weave (degrees).
  * `fit` go in at one body at once (0: all of them); the rest prowl from `ring` u off, or go for another no more than `detour` u
  * further away. One at its blows counts as `keep` u nearer, so it keeps its place.
+ * With `pack` or more on one body, up to a third of them skulk in turn: each `lurk` s out of every `turns` it circles where the
+ * others prowl, stands a moment, then goes in at `rush` times its walk (lurk 0: nobody).
  * Between two blows they edge round to their place when it is more than `settle` degrees off, at `edge` of their walk.
  */
-export const FAN = { gap: 40, from: 14, turn: 65, eager: 1.3, straight: 2, look: 2.5, eyes: 2.5, uneven: 0.12, weave: 11, settle: 25, edge: 0.45, fit: 6, keep: 1.5, ring: 3.4, detour: 8 };
+export const FAN = { gap: 40, from: 14, turn: 65, eager: 1.3, straight: 2, look: 2.5, eyes: 2.5, uneven: 0.12, weave: 11, settle: 25, edge: 0.45, fit: 6, keep: 1.5, ring: 3.4, detour: 8, pack: 3, lurk: 4, turns: 10, rush: 1.3 };
 
 /**
  * Going down where friends heal you back up (sink.ts). Healths are shares of max health: you fall to -start, sink to
@@ -565,6 +578,7 @@ export const STRUCT = {
   /** Orbitals: ring radius, turns a second, and how far from an orb (to the enemy's edge) it strikes: 3 u, so a foe is struck about 4 u from you, not when it walks into the orb. why: design/2026-12-23-playtest-numbers */
   orbitRadius: 1.3, orbitSpeed: 0.38, orbitStrike: 3,
   /** All the orbs one orbital cast makes strike this many times its spell between them, as a glyph's three do (glyphCharges x glyphPower); your ring holds at most orbitMax orbs, and holds one Binding. */
+  orbFire: 2, orbIce: 2, orbArcane: 1.6, orbCold: 1.6, // an orb's one hit, times GEAR's damage: orbs keep their strength of before the forms had one number each
   orbitPower: 1.5, orbitMax: 4, // what one full cast (Sigil + 4) makes: feeding the ring refills it, it never banks more than a cast could
   auraTime: 12, auraRadius: 2.5,
   /** The Steam veil (Sigil + Water + Fire on yourself): each half second a scalding hit on enemies in auraRadius, at this scale per Steam rune: as hard as Fire's aura burn (burnAura 3 over 1.5 s), but the Water's soak is gone. */

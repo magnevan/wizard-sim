@@ -30,6 +30,7 @@ import { INF } from '../infusion-beats';
 import { ambienceAt, offKey } from './ambience';
 import { ambienceMood, ambienceSet } from './ambience-trial';
 import { LoopTable, Limiter, crosses, envOfRoom, jitter, placeOf, type EnvName, type GroupRule, type Listener, type Place, type Rand } from './variation';
+import { flames } from '../view3d/burning';
 
 /** How many of the room's own rock walls lie on the line from the ears to a source (a low bank muffles nothing). */
 function terrainBetween(t: Terrain, ax: number, ay: number, bx: number, by: number): number {
@@ -528,7 +529,7 @@ export class SoundDirector {
     // burning bodies share one crackle, at the nearest of them
     let burnX = 0, burnY = 0, burnD = Infinity, burns = 0;
     for (let i = 0; i < b.kind.length; i++) {
-      if (!b.kind[i] || !b.burn[i]) continue;
+      if (!b.kind[i] || !flames(w, i)) continue;
       const d = Math.hypot(b.x[i] - l.cx, b.y[i] - l.cy);
       burns++;
       if (d < burnD) { burnD = d; burnX = b.x[i]; burnY = b.y[i]; }

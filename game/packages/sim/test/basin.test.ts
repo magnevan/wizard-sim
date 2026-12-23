@@ -136,6 +136,23 @@ describe('the dry basin', () => {
     expect(b.kind[r]).toBe(KIND.none);
   });
 
+  it('the fires it drops burn on until the last wizard is past, or somebody puts one out', () => {
+    const w = mended(), st = w.basin!.state, drop = (n: number): [number, number] => [w.basin!.at[BP.drops + 2 * n], w.basin!.at[BP.drops + 2 * n + 1]];
+    at(w, BASIN.way[0]);
+    st[BA.phase] = BASIN_PHASE.fill;
+    idle(w, BASIN.fill + 30);
+    expect(st[BA.drops]).toBeGreaterThan(1);
+    expect(st[BA.lit]).toBe((1 << st[BA.drops]) - 1);
+    for (let n = 0; n < st[BA.drops]; n++) expect(surfAt(w, ...drop(n))).toBe(SURF.fire);
+    floorDisc(w, ...drop(1), 1, EL.water);
+    idle(w, 2);
+    expect(st[BA.lit] & 2).toBe(0);
+    expect(surfAt(w, ...drop(1))).not.toBe(SURF.fire);
+    at(w, BASIN.way[BASIN.way.length - 1]);
+    idle(w, 14);
+    expect(surfAt(w, ...drop(0))).not.toBe(SURF.fire);
+  });
+
   it('a rollback replays it the same', () => {
     const w = atBasin(2);
     play(w, T(8), () => false);

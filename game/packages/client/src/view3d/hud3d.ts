@@ -117,8 +117,10 @@ export class Hud3D {
     };
     this.marks.draw(c, w, { at, toHud }, t, ct);
     const play = { x0: 0, y0: 0, x1: this.sw, y1: this.sh - (this.core.layers.bar.visible || !this.paint.rect.shown ? HUD_H * k : this.paintBox.h) };
+    const bar = this.core.layers.bar.visible || !this.paint.rect.shown ? undefined : this.paintBox;
     const edgeCam: EdgeCamera = {
       playRect: () => play,
+      beside: (x, y) => !!bar && y > play.y1 && y < this.sh && x > 0 && x < this.sw && (x < bar.x || x > bar.x + bar.w),
       viewToScreen: (x, y) => { const g = ground(x, y); return this.project(cam, g.x, g.y + AIM_H, g.z, true); },
     };
     const size = Math.max(0.7, this.sh / 1080), tip = this.paint.tipBox(), covers = this.waves.covers();

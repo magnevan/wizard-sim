@@ -9,7 +9,7 @@
  *           boat and shrink back from it. It waits until one has been put out by Water, or both are gone, or a while has passed.
  *   FILL    the basin fills, and takes whatever burns in it.
  *   RUN     one that was hiding in the chain house shoots out past the well and off down the road south, dropping fires. It keeps in sight of
- *           whoever follows and can be caught.
+ *           whoever follows and can be caught. Each fire burns until the last wizard is past it.
  *   DONE    it is out, or over the guards' wall.
  *
  * Dormant until the shield fight's wall is shut and somebody comes down its ramp. The pond is a rule here, not wet floor:
@@ -30,7 +30,7 @@ import { markerOf, type RoomDef } from './room';
 import { ROUTE, grantRoute } from './route';
 import { spawnAlly, spawnEnemy } from './spawn';
 import { drench } from './hit';
-import { floorDisc, snuffFloor } from './surfaces';
+import { floorDisc, snuffFloor, surfAt } from './surfaces';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { EV, KIND, MAX_BODIES, MAX_SEATS, STATUS_BIT, SURF, type Basin, type World } from './world';
 
@@ -61,6 +61,8 @@ export const BASIN = {
   way: [[9, 0.6], [7.5, 7], [1, 20], [-9, 30], [-22, 33], [-36, 29], [-73, 63], [-81, 65]] as readonly Pt[],
   /** The first legs, which it runs whatever happens; u to the nearest wizard under which it bolts, and over which it dawdles, and stops; u/s at each; and u between the fires it drops. */
   dash: 2, close: 7, far: 14, lost: 20, bolt: 6.3, run: 5.2, dawdle: 2.6, drops: 8,
+  /** The fires it dropped: u across half of one, u of its way a wizard has to be past one for it to be let go, and how often they are fed, s. */
+  ember: 0.8, past: 3, feed: 1,
   /** The bucket people: where they come from, where they stand and watch, and where they fetch water once there is some (counted from the well), and u/s they run. */
   hands2: [
     { from: [-33, -9], stand: [-12, -7], fetch: [-13.5, -4.6] },
@@ -84,13 +86,17 @@ export const BA = {
   folk: 6, folk2: 7,
   /** Seats that have sent Water out since it came, a bit each. */
   cast: 8,
+  /** Fires the runner has dropped, and which of them still burn, a bit each. */
+  drops: 9, lit: 10,
 } as const;
-/** w.basin.at slots: where the runner dropped its last fire, and how far the water has come from the spout, u. */
-export const BP = { dropX: 0, dropY: 1, front: 2 } as const;
+/** Fires the runner can drop. */
+const DROPS = 24;
+/** w.basin.at slots: how far the water has come from the spout, u, and where the runner dropped its fires (x, y each). */
+export const BP = { front: 0, drops: 1 } as const;
 /** w.basin.tag: what a cinder is here. */
 export const BTAG = { none: 0, pack: 1, last: 2, runner: 3 } as const;
 
-export const newBasin = (): Basin => ({ state: new Int32Array(9), at: new Float64Array(3), tag: new Uint8Array(MAX_BODIES) });
+export const newBasin = (): Basin => ({ state: new Int32Array(11), at: new Float64Array(BP.drops + 2 * DROPS), tag: new Uint8Array(MAX_BODIES) });
 
 export interface BasinSite { readonly well: Pt; readonly spout: Pt; readonly mid: Pt }
 let siteDef: RoomDef | undefined, site: BasinSite | undefined;
@@ -232,9 +238,37 @@ function runOn(w: World): void {
   const d = nearestWizard(w, b.x[i], b.y[i]), leg = st[BA.leg];
   const pace = leg <= BASIN.dash || leg === BASIN.way.length - 1 || d < BASIN.close ? BASIN.bolt : d < BASIN.far ? BASIN.run : d < BASIN.lost ? BASIN.dawdle : 0;
   b.speedMult[i] = pace / a;
-  if (leg > 1 && len(b.x[i] - g.at[BP.dropX], b.y[i] - g.at[BP.dropY]) >= BASIN.drops) {
-    g.at[BP.dropX] = b.x[i]; g.at[BP.dropY] = b.y[i];
-    floorDisc(w, b.x[i], b.y[i], 0.8, EL.fire);
+  const n = st[BA.drops], [fx, fy] = n ? [g.at[BP.drops + 2 * n - 2], g.at[BP.drops + 2 * n - 1]] : byWell(w, BASIN.way[0]);
+  if (leg > 1 && n < DROPS && len(b.x[i] - fx, b.y[i] - fy) >= BASIN.drops) {
+    g.at[BP.drops + 2 * n] = b.x[i]; g.at[BP.drops + 2 * n + 1] = b.y[i];
+    st[BA.drops]++; st[BA.lit] |= 1 << n;
+    floorDisc(w, b.x[i], b.y[i], BASIN.ember, EL.fire);
+  }
+}
+
+/** How far along the runner's way (x, y) is, u: at the point of it that is nearest. */
+function along(w: World, x: number, y: number): number {
+  let best = Infinity, at = 0, sum = 0;
+  for (let k = 1; k < BASIN.way.length; k++) {
+    const [ax, ay] = byWell(w, BASIN.way[k - 1]), [bx, by] = byWell(w, BASIN.way[k]), l = len(bx - ax, by - ay);
+    const f = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / (l * l))), d = len(x - ax - f * (bx - ax), y - ay - f * (by - ay));
+    if (d < best) { best = d; at = sum + f * l; }
+    sum += l;
+  }
+  return at;
+}
+
+/** The fires the runner dropped are fed until every wizard who is up is past them, or somebody has put them out. */
+function feed(w: World): void {
+  const st = w.basin!.state, at = w.basin!.at, b = w.bodies;
+  if (!st[BA.lit] || w.clock[0] % T(BASIN.feed)) return;
+  let last = Infinity;
+  for (let s = 0; s < MAX_SEATS; s++) if (up(w, s)) last = Math.min(last, along(w, b.x[s], b.y[s]));
+  for (let n = 0; n < st[BA.drops]; n++) {
+    if (!(st[BA.lit] & (1 << n))) continue;
+    const x = at[BP.drops + 2 * n], y = at[BP.drops + 2 * n + 1];
+    if (surfAt(w, x, y) !== SURF.fire || along(w, x, y) + BASIN.past < last) st[BA.lit] &= ~(1 << n);
+    else floorDisc(w, x, y, BASIN.ember, EL.fire);
   }
 }
 
@@ -266,6 +300,7 @@ export function tickBasin(w: World): void {
   const t = ++st[BA.t];
   walkFolk(w);
   soak(w);
+  feed(w);
   switch (st[BA.phase]) {
     case BASIN_PHASE.well:
       if (t % T(BASIN.relight) === 1) for (const f of BASIN.fires) floorDisc(w, ...byWell(w, f), 0.8, EL.fire);
@@ -294,7 +329,7 @@ export function tickBasin(w: World): void {
       if (t === T(BASIN.bolts)) {
         const [x, y] = byWell(w, BASIN.way[0]);
         st[BA.runner] = cinder(w, BTAG.runner, x, y) + 1;
-        st[BA.leg] = 1; at[BP.dropX] = x; at[BP.dropY] = y;
+        st[BA.leg] = 1;
       }
       if (t > T(BASIN.bolts) && basinRunner(w) >= 0) runOn(w);
       if (st[BA.phase] === BASIN_PHASE.fill && t >= T(BASIN.fill)) { at[BP.front] = 3 * BASIN.pond; go(w, BASIN_PHASE.run); }

@@ -2,10 +2,10 @@
 import { shieldLine } from './shield-line';
 import { Lotus } from './lotus';
 import * as THREE from 'three';
-import { TERRAIN, WALL, BSTEP, MAX_SEATS, WELL, glassFront, glassRunning, pedestalNear, possessed, siteOf, wellDry, type BatterySite, type World } from '@wizard-sim/sim';
+import { TERRAIN, WALL, BSTEP, MAX_SEATS, WELL, crystalState, glassFront, glassRunning, pedestalNear, possessed, siteOf, wellDry, type BatterySite, type World } from '@wizard-sim/sim';
 import { glyphIds, setGlyphState } from '../world/kit-glyph';
 import { hasKitModel, kitModel, M } from '../world/kit-render';
-import { pulseWellLight, setWellLight } from '../world/kit-lights';
+import { stutter, type BatteryWell } from '../world/battery-well';
 
 /** u: where a head sits without the tower's model (kit.json setpiece.defence-tower's height, 8 m); with it, on its top. */
 const TOWER_H = 8 * M;
@@ -19,7 +19,7 @@ const WOOD = new THREE.MeshStandardMaterial({ color: 0x6b4f33, roughness: 0.9 })
 
 type Ground = (x: number, y: number, out?: THREE.Vector3) => THREE.Vector3;
 /** The kit scene that stands (kit-scene.ts): when it loaded, and its ground at a scene point, NaN where there is none. */
-type KitGround = { loadedAt: number; heightAt(x: number, z: number): number };
+type KitGround = { loadedAt: number; heightAt(x: number, z: number): number; wells: readonly BatteryWell[] };
 
 /** The battery's made models that have loaded, as bits: the tower, the flame head, the barricade. */
 const madeModels = (): number =>
@@ -30,7 +30,6 @@ const PULSE_TICKS = 96;
 
 export class BatteryView {
   private called = -PULSE_TICKS;
-  private pulsing = false;
   readonly group = new THREE.Group();
   private site: BatterySite | null = null;
   private line?: ReturnType<typeof shieldLine>;
@@ -40,7 +39,8 @@ export class BatteryView {
   private circles: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
   private stakes = new THREE.Group();
   private feeds: string[] = [];
-  private feedLevel = -1;
+  /** The feed lines have been set once, so from now on they ease. */
+  private fed = false;
   private world: World | null = null;
   /** Which of the battery's made models were loaded when it was built (madeModels()): built again once more load. */
   private made = -1;
@@ -70,13 +70,13 @@ export class BatteryView {
   /** Bring the battery's stand-ins up to the world (built once per room that has one). */
   sync(w: World, ground: Ground, kit: KitGround, look: THREE.Vector3): void {
     if (!w.battery || !siteOf(w.def).towers.length || !siteOf(w.def).well) {
-      if (this.world) setWellLight(1);   // a well seen with no battery in play stands lit
+      if (this.world) for (const well of kit.wells) well.pose({ is: 'healthy', k: 0 }, 0);   // a well seen with no battery in play stands whole
       this.show(false); this.world = null; return;
     }
     // a room entered before its art loaded is built with stand-ins, and again once the models arrive
     // (and one entered from another scene's room, while that scene still stands, again on its own)
     if (siteOf(w.def) !== this.site || kit.loadedAt !== this.builtOn || (!this.site.lotus && madeModels() !== this.made)) this.build(w, ground, kit);
-    if (this.world !== w) { this.world = w; this.feedLevel = -1; this.called = -PULSE_TICKS; }
+    if (this.world !== w) { this.world = w; this.fed = false; this.called = -PULSE_TICKS; }
     this.show(true);
     // the shield's channel and pylons wake with the glass: the battery's own till the breach, then all of them as it comes back past each
     const back = glassFront(w), whole = w.battery.wellT[2] === 0 && w.walls.type[0] === WALL.barrier && w.walls.owner[0] === TERRAIN;
@@ -107,17 +107,15 @@ export class BatteryView {
     this.stakes.visible = !on || step === BSTEP.arrive;
     // the feed lines carry the well's flow: out once it's dry, back with the repair
     const level = b.wellT[2] > 0 ? Math.min(1, b.wellT[2] / (WELL.relit * 60)) : wellDry(w) ? 0 : step === BSTEP.breath ? b.flow[0] : 0.35 + 0.65 * b.flow[0];
-    if (Math.abs(level - this.feedLevel) > 0.02) {
-      const fresh = this.feedLevel < 0;
-      this.feedLevel = level;
-      for (const id of this.feeds) setGlyphState(id, level, fresh ? 0 : step === BSTEP.breath ? 0.15 : 0.6);
-      // and the well's crystal (world/kit-lights.ts): lit while it flows, dark once it's dry
-      setWellLight(level);
-    }
-    // three beats of the crystal after a press too far off to mend it
-    const age = (w.clock[0] - this.called) / PULSE_TICKS;
-    if (age >= 0 && age < 1) { this.pulsing = true; pulseWellLight(this.feedLevel, Math.abs(Math.sin(age * 3 * Math.PI)) * (1 - age / 2)); }
-    else if (this.pulsing) { this.pulsing = false; setWellLight(this.feedLevel); }
+    // the crystal (world/battery-well.ts), with three beats of its light after a press too far off to mend it
+    const crystal = crystalState(w), t = w.clock[0] / 60, age = (w.clock[0] - this.called) / PULSE_TICKS;
+    const call = age >= 0 && age < 1 ? Math.abs(Math.sin(age * 3 * Math.PI)) * (1 - age / 2) : 0;
+    for (const well of kit.wells) well.pose(crystal, t, call);
+    // as the crystal fails its lines cut in and out with it, one of them always out; as it bursts the last light swells and runs out along them
+    const fails = crystal.is === 'failing' ? crystal.k : 0, last = crystal.is === 'burst' && crystal.k * WELL.burst < 0.12, brim = b.wellT[2] > 0 ? 1.4 : 1;
+    const dark = fails ? Math.floor(t / 1.5) % this.feeds.length : -1, fade = !this.fed ? 0 : fails ? 0.12 : last ? 0.08 : 0.6;
+    this.feeds.forEach((id, k) => setGlyphState(id, last ? 1.4 : k === dark ? 0 : brim * level * stutter(20 + k, t, fails), fade));
+    this.fed = true;
   }
 
   /** The crystal pulses from tick `tick` (EV.wellCall). */
@@ -129,7 +127,7 @@ export class BatteryView {
     this.group.clear();
     this.heads = []; this.circles = []; this.stakes = new THREE.Group();
     const site = siteOf(w.def);
-    this.site = site; this.made = madeModels(); this.builtOn = kit.loadedAt; this.feedLevel = -1;
+    this.site = site; this.made = madeModels(); this.builtOn = kit.loadedAt; this.fed = false;
     this.line?.dispose();
     this.line = site.lotus ? shieldLine(site, ground, (x, y) => { const p = ground(x, y); return kit.heightAt(p.x, p.z); }) : undefined;
     if (this.line) { this.group.add(this.line.group); this.effects.add(this.line.fires); }

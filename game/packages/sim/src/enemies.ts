@@ -21,7 +21,7 @@
 import { ARCHETYPES, ATTACK, ARCH } from './archetypes';
 import { DIRECTOR, STATUS, STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
-import { burstEvent, disc } from './effects';
+import { burstEvent, clearLine, disc } from './effects';
 import { newestBlaze } from './blazes';
 import { spawnMissile } from './missiles';
 import { stored, type Payload } from './payload';
@@ -269,17 +269,26 @@ function seatIn(w: World, i: number, k: number): [number, number] {
   return [z.x[k] + cosTurns(a) * r, z.y[k] + sinTurns(a) * r];
 }
 
+/** The newest flame body i can see, or -1: walls and shields hide one. (Only as far as its edge: a burning cart is itself in the way.) */
+function flameFor(w: World, i: number, sight: number): number {
+  const b = w.bodies, z = w.blazes, x = b.x[i], y = b.y[i];
+  return newestBlaze(w, x, y, sight, (k) => {
+    const dx = z.x[k] - x, dy = z.y[k] - y, d = len(dx, dy), s = d > z.r[k] ? (d - z.r[k]) / d : 0;
+    return clearLine(w, x, y, x + dx * s, y + dy * s, b.team[i]);
+  });
+}
+
 /** The slot of the flame body i sits in, or -1: for the view. */
 export function baskingIn(w: World, i: number): number {
   const b = w.bodies, a = ARCHETYPES[b.arch[i]];
   if (b.kind[i] !== KIND.enemy || !a.lured || b.ai[i] !== AI.approach || b.target[i] >= 0) return -1;
-  const k = newestBlaze(w, b.x[i], b.y[i], a.lured.sight);
+  const k = flameFor(w, i, a.lured.sight);
   return k >= 0 && len(w.blazes.x[k] - b.x[i], w.blazes.y[k] - b.y[i]) <= w.blazes.r[k] + 0.6 ? k : -1;
 }
 
 /** The newest flame draws it: it runs there and sits in it. False: nothing burns that it can see, or it is there and somebody stands close enough to bite. */
 function toBlaze(w: World, i: number, a: (typeof ARCHETYPES)[number]): boolean {
-  const b = w.bodies, l = a.lured!, k = newestBlaze(w, b.x[i], b.y[i], l.sight);
+  const b = w.bodies, l = a.lured!, k = flameFor(w, i, l.sight);
   if (k < 0) return false;
   if (len(w.blazes.x[k] - b.x[i], w.blazes.y[k] - b.y[i]) <= w.blazes.r[k] + l.snap) {
     if (b.ai[i] !== AI.approach) return false; // a bite it has begun, or is getting over

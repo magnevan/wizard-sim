@@ -532,7 +532,7 @@ export class View3D implements GameView {
     prof.begin('sound'); this.sound?.afterStep(w, this.isLocal); prof.end();
   }
 
-  replayStep(w: World): void { this.smooth.replayed(w, this.prevX, this.prevY); this.spells.replayStep(w); this.sound?.replayStep(w, this.localSeat); }
+  replayStep(w: World): void { this.smooth.replayed(w, this.prevX, this.prevY); this.spells.replayStep(w); this.cinders?.afterStep(w); this.sound?.replayStep(w, this.localSeat); }
 
   notePreRewind(w: World): void { this.smooth.before(w); }
   notePostRewind(w: World): void {

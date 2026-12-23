@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
-import { ARCH, BTN, EL, EV, KIND, NO_INPUT, SURF, T, baskingIn, createWorld, douseBlazes, elementId, floorDisc, hashWorld, kindle, newestBlaze, quantize, restore, snapshot, spawnEnemy, step, type PlayerInput, type World } from '../src';
+import { ARCH, BTN, EL, EV, KIND, NO_INPUT, SURF, T, WALL, baskingIn, createWorld, douseBlazes, elementId, floorDisc, hashWorld, kindle, newestBlaze, quantize, restore, snapshot, spawnEnemy, step, type PlayerInput, type World } from '../src';
 
 const pit = (): World => { const w = createWorld(1, 1, { dummies: false }); w.bodies.x[0] = 0; w.bodies.y[0] = 0; return w; };
 const cinder = (w: World, x: number, y = 0): number => spawnEnemy(w, ARCH.cinder, x, y);
@@ -25,6 +25,14 @@ describe('the cinder', () => {
     douseBlazes(w, 8, 8, 1);
     run(w, 150);
     expect(near(w, e, 0, 0)).toBeLessThan(1.6);
+  });
+
+  it('a flame behind a wall does not draw it', () => {
+    const w = pit(), e = cinder(w, 10), wl = w.walls;
+    kindle(w, 10, 10, 1, 60);
+    wl.type[0] = WALL.barrier; wl.x1[0] = 2; wl.y1[0] = 5; wl.x2[0] = 18; wl.y2[0] = 5; wl.hp[0] = wl.maxHp[0] = 999; wl.owner[0] = 0;
+    run(w, 90);
+    expect(near(w, e, 0, 0)).toBeLessThan(5);
   });
 
   it('a pack fills a fire, bites whoever steps up to it, and leaves those further off alone', () => {
@@ -96,6 +104,7 @@ describe('the cinder', () => {
     const w = pit(); for (let k = 0; k < 4; k++) cinder(w, 8, k);
     kindle(w, 5, 5, 1, 3); run(w, 60);
     const s = snapshot(w); run(w, 200); const h = hashWorld(w);
+    kindle(w, -9, 0, 1, 60); // a flame lit after the snapshot is gone with the restore
     restore(w, s); run(w, 200);
     expect(hashWorld(w)).toEqual(h);
   });

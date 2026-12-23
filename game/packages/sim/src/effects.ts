@@ -422,7 +422,7 @@ export function jumpTarget(w: World, x: number, y: number, r: number, skip: read
 }
 
 /** No rock or barrier on the straight line between two points, for something of `team`: its own side's force fields let it through. */
-function clearLine(w: World, ax: number, ay: number, bx: number, by: number, team: number): boolean {
+export function clearLine(w: World, ax: number, ay: number, bx: number, by: number, team: number): boolean {
   const d = len(bx - ax, by - ay);
   return d < 1e-6 || clipRay(w, ax, ay, (bx - ax) / d, (by - ay) / d, d, team)[1] < 0;
 }

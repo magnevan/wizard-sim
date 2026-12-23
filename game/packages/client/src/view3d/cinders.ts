@@ -29,7 +29,7 @@ function lump(): THREE.BufferGeometry {
   const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position as THREE.BufferAttribute, col = new Float32Array(p.count * 3), v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
-    const n = Math.sin(v.x * 5.1 + 1.3) * Math.sin(v.y * 4.7 + 0.4) * Math.sin(v.z * 5.5 + 2.1) + 0.35 * Math.sin(v.x * 11 + v.y * 9 - v.z * 8), deep = Math.max(0, Math.min(1, (-n - 0.5) * 4));
+    const n = Math.sin(v.x * 5.1 + 1.3) * Math.sin(v.y * 4.7 + 0.4) * Math.sin(v.z * 5.5 + 2.1) + 0.35 * Math.sin(v.x * 11 + v.y * 9 - v.z * 8), deep = v.y > 0.1 ? 0 : Math.max(0, Math.min(1, (-n - 0.5) * 4));   // (none on top, where one looked like a third eye)
     v.multiplyScalar(1 + 0.12 * n);
     p.setXYZ(i, v.x, v.y, v.z);
     col.set([0.02 + 1.5 * deep, 0.016 + 0.2 * deep, 0.018 + 0.01 * deep], i * 3);
@@ -72,6 +72,9 @@ Particle emitParticle(float k, float back) {
   o.pos = uAt[i].xyz + vec3(cos(a) * r, -0.16 + rise * t, sin(a) * r) + vec3(uBack[i].x, 0.0, uBack[i].y) * (uBack[i].z * 0.42 * t - 0.03);
   o.pos += vec3(sin(uTime * 15.0 + seed * 2.3), 0.4 * sin(uTime * 19.0 + seed * 1.3), cos(uTime * 17.0 + seed * 1.7)) * 0.1 * q;
   o.size = (0.25 + 0.1 * rnd(seed, 6.0)) * (1.0 - 0.8 * q) * smoothstep(-0.1, 0.12, q) * (0.35 + 0.65 * s); o.aspect = 0.9; o.stretch = 0.055;
+  if (n > float(${FLAMES - 4})) {   // the last three are sparks: small, and thrown further
+    o.pos.y += 0.9 * t; o.pos += vec3(cos(a), 0.0, sin(a)) * 0.9 * t; o.size = 0.045 * s * (1.0 - q); o.stretch = 0.02;
+  }
   o.col = vec4(q, rnd(seed, 7.0), s, 0.0); o.alive = true;
   return o;
 }`;
@@ -79,10 +82,11 @@ const FLAME_LOOK = /* glsl */ `
 vec4 look(vec2 uv, vec4 col, vec4 data) {
   // a tongue: round at its foot, drawn to a point where it is going (uv.y 1)
   float w = 0.9 * sqrt(max(0.0, 1.0 - uv.y * uv.y)) * mix(1.0, 0.45, smoothstep(-0.6, 0.9, uv.y)), e = 1.0 - smoothstep(w * 0.3, w + 0.02, abs(uv.x));
-  float a = e * smoothstep(1.0, 0.6, abs(uv.y)) * (1.0 - smoothstep(0.6, 1.0, col.x));
+  float n = vnoise3(vec3(uv.x * 2.2 + col.y * 40.0, uv.y * 2.0 - col.x * 3.0, col.y * 17.0));
+  float a = e * smoothstep(1.0, 0.6, abs(uv.y)) * (1.0 - smoothstep(0.6, 1.0, col.x)) * smoothstep(0.0, 0.22, n - 0.5 * smoothstep(-0.5, 1.0, uv.y) - 0.25 * col.x + 0.26);
   // yellow at the heart, orange, red where it goes out: deeper than the kit's fireRamp, which a small flame on pale paving washes out
   float h = 0.75 * col.x + 0.45 * (1.0 - e) + 0.2 * col.y;
-  vec3 c = mix(mix(vec3(2.6, 1.35, 0.1), vec3(1.7, 0.4, 0.012), smoothstep(0.1, 0.45, h)), vec3(0.75, 0.07, 0.004), smoothstep(0.45, 1.0, h));
+  vec3 c = mix(mix(vec3(2.2, 0.95, 0.03), vec3(1.5, 0.27, 0.006), smoothstep(0.05, 0.36, h)), vec3(0.7, 0.045, 0.002), smoothstep(0.4, 0.95, h));
   return vec4(c * a, a);
 }`;
 const STEAM_MOTION = /* glsl */ `
@@ -133,7 +137,7 @@ export class CindersView {
   /** `parent`: the scene; `fx`: the effects' scene (fx/stage.ts), where a place is the sim's own x and y and the scene's height. */
   constructor(parent: THREE.Object3D, private fx: THREE.Object3D) {
     this.coal = new THREE.InstancedMesh(lump(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), (MAX + MAX_DEAD) * PARTS);
-    this.eyes = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 0.85, 0.05) }), MAX * 2);
+    this.eyes = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.25, 0.66, 0) }), MAX * 2);
     this.coal.setColorAt(0, COAL);
     this.coal.castShadow = this.coal.receiveShadow = true;
     this.coal.frustumCulled = this.eyes.frustumCulled = false;
@@ -147,10 +151,12 @@ export class CindersView {
     fx.add(this.flames.mesh, this.steam.mesh);
   }
 
+  /** After each step, a replayed one too: what this tick brings replaces what was kept of it, so a kill a rewind took back leaves nothing. */
   afterStep(w: World): void {
     const tick = w.clock[0];
+    if (this.dead.length) this.dead.items = this.dead.items.filter((d) => d.tick !== tick);
     for (const e of w.events) {
-      if (e.kind !== 'fizzle' || e.ev !== EV.death || e.look !== ARCH.cinder || this.dead.some((d) => d.tick === tick && d.who === e.who)) continue;
+      if (e.kind !== 'fizzle' || e.ev !== EV.death || e.look !== ARCH.cinder) continue;
       this.dead.push({ tick, who: e.who, x: e.x, y: e.y, face: w.bodies.face[e.who], out: !!((e.status ?? 0) & STATUS_BIT.wet) || e.el === EL.water, dx: e.x2 ?? 0, dy: e.y2 ?? 0 });
     }
     if (this.dead.length) this.dead.prune(tick);
@@ -219,12 +225,12 @@ export class CindersView {
     const head = HEAD.copy(TORSO).multiply(place(M, 0.05, 0.47, 0, 0, p.headYaw, -p.headTilt, 1));
     this.part(M.copy(head).multiply(place(N, 0, 0, 0, 0, 0, 0, 0.24, 0.225, 0.25)), tint);
     for (const side of [-1, 1]) {
-      this.eyes.setMatrixAt(this.sockets++, M.copy(head).multiply(place(N, 0.2, 0.03, side * 0.11, 0, 0, 0, 0.055, 0.078, 0.065)));
+      this.eyes.setMatrixAt(this.sockets++, M.copy(head).multiply(place(N, 0.212, 0.03, side * 0.088, 0, 0, 0, 0.055, 0.078, 0.065)));
       const k = side < 0 ? 0 : 1;
       const leg = HIP.copy(ROOT).multiply(limb(p.hip, side * 0.09, p.legs[k])), arm = SHOULDER.copy(TORSO).multiply(limb(0.28, side * 0.17, p.arms[k], side * 0.5));
-      this.part(M.copy(leg).multiply(place(N, 0, -0.14, 0, 0, 0, 0, 0.062, 0.16, 0.062)), tint);
-      this.part(M.copy(leg).multiply(place(N, 0.035, -0.29, 0, 0, 0, 0, 0.1, 0.055, 0.075)), tint);
-      this.part(M.copy(arm).multiply(place(N, 0, -0.16, 0, 0, 0, 0, 0.055, 0.19, 0.055)), tint);
+      this.part(M.copy(leg).multiply(place(N, 0, -0.14, 0, 0, 0, 0, 0.08, 0.16, 0.08)), tint);
+      this.part(M.copy(leg).multiply(place(N, 0.035, -0.29, 0, 0, 0, 0, 0.13, 0.065, 0.095)), tint);
+      this.part(M.copy(arm).multiply(place(N, 0, -0.16, 0, 0, 0, 0, 0.068, 0.19, 0.068)), tint);
     }
   }
 
@@ -251,7 +257,7 @@ export function anyCinder(w: World): boolean {
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.arch[i] === ARCH.cinder) return true;
   return false;
 }
-const DEAD = new THREE.Color(0.5, 0.5, 0.52);
+const DEAD = new THREE.Color(0.25, 0.6, 0.7);   // (little red: the ember in it is out)
 
 const L = new THREE.Matrix4(), N = new THREE.Matrix4();
 /** A limb's own frame at (0, y, z): it hangs down its -y, swung forward by `swing` and out by `splay`. */

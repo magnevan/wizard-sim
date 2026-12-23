@@ -53,7 +53,7 @@ const VERT = /* glsl */ `
 const FRAG = /* glsl */ `
   #include <common>
   #include <fog_pars_fragment>
-  uniform vec3 uLit, uMid, uShade;
+  uniform vec3 uLit, uMid, uShade; uniform float uAlpha;
   varying vec2 vQ; varying vec4 vP; varying float vA; varying float vAge;
   void main() {
     // a billow: a body and three lumps as one soft field (a sum of round falloffs, so they melt together), and its slope
@@ -75,12 +75,19 @@ const FRAG = /* glsl */ `
     float b1 = smoothstep(0.34, 0.46, lit), b2 = smoothstep(0.62, 0.74, lit);
     vec3 col = mix(mix(uShade, uMid, b1), uLit, b2);
     col = mix(col, uMid, vAge * 0.3);   // the old smoke greys and flattens
-    a *= vA * mix(0.95, 0.6, vAge);
+    a *= uAlpha * vA * mix(0.95, 0.6, vAge);
     gl_FragColor = vec4(col, a);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     #include <fog_fragment>
   }`;
+
+/** Recolour a plume: its lit cap and its shade, and how much of it shows (0 to 1). */
+export function tintSmoke(m: THREE.Mesh, lit: THREE.Color, shade: THREE.Color, alpha: number): void {
+  const u = (m.material as THREE.ShaderMaterial).uniforms;
+  u.uLit.value.copy(lit); u.uShade.value.copy(shade); u.uMid.value.copy(lit).lerp(shade, 0.45); u.uAlpha.value = alpha;
+  m.visible = alpha > 0.01;
+}
 
 /** The plume as one mesh, its flue's mouth at the origin, in u (`M`: u per metre). */
 export function smokeMesh(o: SmokeSpec, M: number, seed = 1): THREE.Mesh {
@@ -103,7 +110,7 @@ export function smokeMesh(o: SmokeSpec, M: number, seed = 1): THREE.Mesh {
   const lit = new THREE.Color(o.lit ?? '#fbf3e4'), shade = new THREE.Color(o.shade ?? '#7c8298');
   const mat = new THREE.ShaderMaterial({
     uniforms: { ...THREE.UniformsUtils.merge([THREE.UniformsLib.fog]), uTime: FOLIAGE_TIME, uLife: { value: o.life ?? 16 }, uRise: { value: rise }, uDrift: { value: drift },
-      uR0: { value: (o.r ?? 0.8) * M }, uR1: { value: r1 }, uLit: { value: lit }, uMid: { value: lit.clone().lerp(shade, 0.45) }, uShade: { value: shade } },
+      uR0: { value: (o.r ?? 0.8) * M }, uR1: { value: r1 }, uLit: { value: lit }, uMid: { value: lit.clone().lerp(shade, 0.45) }, uShade: { value: shade }, uAlpha: { value: 1 } },
     vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, fog: true,
   });
   const m = new THREE.Mesh(geo, mat);

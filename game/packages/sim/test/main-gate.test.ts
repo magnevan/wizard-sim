@@ -82,7 +82,7 @@ describe('the yard is saved', () => {
 describe('the harbor\'s people', () => {
   it.each([1, 4])('run in past %i wizards, all of them seen, none in the way, the dock worker heard on the stair, and all gone after', (n) => {
     const w = at('gate', n), leg = Array(n).fill(0), seen = new Set<number>(), b = w.bodies;
-    let t = 0, spoke = false, open = 0, near = Infinity, stood = 0, most = 0;
+    let t = 0, spoke = false, open = 0, near = Infinity, stood = 0, most = 0, apart = 0;
     for (; t < T(140) && leg.some((l) => l < ROAD.length); t++) {
       const x0 = b.x[0], y0 = b.y[0];
       const ins = walkOn(w, n, leg);
@@ -90,6 +90,8 @@ describe('the harbor\'s people', () => {
       if (!open && mainPhase(w) === MAIN_PHASE.wide) open = t / 60;
       if (open && (ins[0].moveX || ins[0].moveY) && Math.hypot(b.x[0] - x0, b.y[0] - y0) < 0.02) { stood++; most = Math.max(most, stood); } else stood = 0;
       HARBOR_FOLK.forEach((_, k) => { const i = harborBody(w, k); if (i >= 0 && Math.abs(b.x[i] - b.x[0]) < 20 && b.y[i] - b.y[0] < 8 && b.y[i] - b.y[0] > -13) seen.add(k); });
+      const porter = harborBody(w, 2), sister = harborBody(w, 4);
+      if (porter >= 0 && sister >= 0) apart = Math.max(apart, Math.hypot(b.x[porter] - b.x[sister], b.y[porter] - b.y[sister]));
       if (spokenIn(w, 'harbor')?.key === 'seaFrozen') { spoke = true; const i = harborBody(w, DOCK); near = Math.min(near, Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0])); }
     }
     console.log(`${n}: gate open ${open} s after the last fire, quay's foot ${(t / 60).toFixed(1)} s`);
@@ -98,6 +100,7 @@ describe('the harbor\'s people', () => {
     expect(spoke).toBe(true);
     expect(near).toBeLessThan(8);
     expect(most).toBeLessThan(20);
+    expect(apart).toBeLessThan(5);
     run(w, 30);
     expect(HARBOR_FOLK.map((_, k) => harborBody(w, k))).toEqual(HARBOR_FOLK.map(() => -1));
   });

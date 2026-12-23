@@ -96,7 +96,7 @@ export function collide(w: World): void {
       const enemyI = b.kind[i] === KIND.enemy, enemyJ = b.kind[j] === KIND.enemy;
       const ri = enemyJ && !enemyI ? keepOut(w, i) : b.r[i], rj = enemyI && !enemyJ ? keepOut(w, j) : b.r[j];
       const dx = b.x[j] - b.x[i], dy = b.y[j] - b.y[i], d = len(dx, dy), min = ri + rj;
-      if (d >= min || d < 1e-9) continue;
+      if (d >= min || d < 1e-9 || w.mode.passes?.(w, i) || w.mode.passes?.(w, j)) continue;
       let wi = fixedBody(w, i) || w.mode.planted?.(w, i) ? 0 : 1, wj = fixedBody(w, j) || w.mode.planted?.(w, j) ? 0 : 1;
       // Stone armour's slabs are a wall for the enemy, not a shove on the wearer: only real body contact moves the wearer.
       // why: code/2026-12-21-slab-spacing

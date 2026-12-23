@@ -4,7 +4,7 @@
  * somebody behind them. On the stair a dock worker comes up, stops by you, says what has happened, and runs on.
  *
  * Each comes into the world off everybody's screen, ahead of the foremost wizard, and leaves it once they are past and nobody
- * sees them. They are ally bodies in nobody's way: a wizard walks through them (Mode.givesWay). They are hurt and
+ * sees them. They are ally bodies in nobody's way: they run through a wizard, and he through them (Mode.passes). They are hurt and
  * chilled like any body, so Life heals them and Fire thaws them, and either way they run the better for it; nothing
  * takes their last health. All of it lives in w.harbor. why: code/2026-12-23-the-gate-shuts
  */
@@ -55,8 +55,8 @@ export const HARBOR = {
   west: [60, -48], stair: 68,
   /** u ahead of the foremost wizard that they come into the world, at least; and further, till nobody sees it. */
   ahead: 36, step: 4,
-  /** Their share of health, and of a guide's pace; how chilled they are till a Fire or the sun outside thaws them; health at which they are well. */
-  hurt: 0.55, pace: 0.85, chill: 0.1, well: 0.8,
+  /** Their share of health, and of a guide's pace; how chilled they are till a Fire thaws them (a trace: their frost is on their coats, not the mist of a Cold hit); health at which they are well. */
+  hurt: 0.55, pace: 0.85, chill: 0.03, well: 0.8,
   /** u from a wizard that the dock worker stops, how near he speaks, and s after his words that he runs on. */
   stops: 3.6, speaks: 7.5, after: 0.3,
   /** The most a hit pushes one (u/s). */
@@ -184,7 +184,7 @@ export function withHarborFolk(m: Mode): Mode {
     late: (w) => { m.late?.(w); if (w.harbor) carry(w); },
     struck: (w, src, t, o) => (mine(w, t) && !o.p ? 'nudge' : m.struck?.(w, src, t, o)),
     spares: (w, i) => mine(w, i) || (m.spares?.(w, i) ?? false),
-    givesWay: (w, i) => mine(w, i) || (m.givesWay?.(w, i) ?? false),
+    passes: (w, i) => mine(w, i) || (m.passes?.(w, i) ?? false),
     enemies: { ...m.enemies, allyPost: (w, i) => (w.harbor ? harborPost(w, i) : undefined) ?? m.enemies?.allyPost?.(w, i) },
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.harbor ? [w.harbor] : [])],
     onSpawn: (w, i) => { m.onSpawn?.(w, i); const k = w.harbor ? w.harbor.slot.indexOf(i) : -1; if (k >= 0) { w.harbor!.slot[k] = -1; w.harbor!.phase[k] = HP.gone; } },

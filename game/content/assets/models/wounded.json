@@ -51,6 +51,10 @@
   "held": {
    "source": "held",
    "duration": 3.0
+  },
+  "carry": {
+   "source": "carry",
+   "duration": 1.0
   }
  },
  "attacks": [],
@@ -125,6 +129,44 @@
    "build": [
     1.05,
     1.0
+   ]
+  },
+  "dock-cook": {
+   "shapes": [
+    "beard"
+   ],
+   "build": [
+    1.12,
+    0.96
+   ]
+  },
+  "dock-cook-rime": {
+   "shapes": [
+    "beard"
+   ],
+   "build": [
+    1.12,
+    0.96
+   ]
+  },
+  "dock-porter": {
+   "shapes": [
+    "full",
+    "beard"
+   ],
+   "build": [
+    1.1,
+    1.05
+   ]
+  },
+  "dock-porter-rime": {
+   "shapes": [
+    "full",
+    "beard"
+   ],
+   "build": [
+    1.1,
+    1.05
    ]
   },
   "perrin": {

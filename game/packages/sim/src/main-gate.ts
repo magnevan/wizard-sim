@@ -26,12 +26,12 @@ export const MAIN_GATE = {
   swings: 1.2, lets: 5, clear: 2.5,
   /** u with nobody in it as the guards shut it. */
   away: 45,
-  /** s of the push: a first heave, a breath, and then it goes; the share the first heave moves it. The wind takes the other leaf. */
-  heave: 0.9, rest: 0.4, go: 2.2, first: 0.12, wind: 2.1, windGo: 1.3,
+  /** s of the push: a first heave, a breath, and then it goes; the share the first heave moves it. The other leaf, off the latch, swings back ahead of it. */
+  heave: 0.9, rest: 0.4, go: 2.2, first: 0.12, loose: 0.35, looseGo: 1.9,
   /** How far open lets a body through. */
   passes: 0.55,
   /** u from the hinge that he sets his shoulder, and u out from the leaf that he stands. */
-  shoulder: 2.7, stands: 0.8,
+  shoulder: 2.7, stands: 1,
 } as const;
 
 export const MAIN_PHASE = { open: 0, shut: 1, push: 2, wide: 3 } as const;
@@ -97,11 +97,11 @@ export function tickMainGate(w: World): void {
       return;
     }
     case MAIN_PHASE.push: {
-      const t = st[MG.t] / T(1), { heave, rest, go: goes, first, wind, windGo } = MAIN_GATE;
+      const t = st[MG.t] / T(1), { heave, rest, go: goes, first, loose, looseGo } = MAIN_GATE;
       if (!st[MG.snow]) st[MG.snow] = 1;
       // (never back towards shut, if it stood open for somebody)
       at[0] = Math.max(at[0], first * smooth(t / heave) + (1 - first) * smooth((t - heave - rest) / goes));
-      at[1] = Math.max(at[1], smooth((t - wind) / windGo));
+      at[1] = Math.max(at[1], smooth((t - loose) / looseGo));
       if (at[0] >= 1 && at[1] >= 1) go(w, MAIN_PHASE.wide);
     }
   }

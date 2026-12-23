@@ -13,8 +13,8 @@ const floor = (x: number, y: number) => def.terrain[Math.floor((y + def.h / 2) /
 const MID = (brink![0] + brink![1]) / 2;
 /** Each bank's edge at y: the last floor going from its pylon toward the water. */
 const edge = (side: -1 | 1, y: number): number => { let x = brink![side < 0 ? 0 : 1]; while (floor(x - side * 0.25, y)) x -= side * 0.25; return x; };
-/** Along both banks, clear of the shield's line. */
-const SPOTS = [-1, 1].flatMap((side) => [-188, -176, -162, -145, -138, -132].map((y) => ({ side: side as -1 | 1, y, x: edge(side as -1 | 1, y) })));
+/** Along both banks, clear of the shield's line; north of it the west bank is trees and the gully's mouth. */
+const SPOTS = [-1, 1].flatMap((side) => [...(side > 0 ? [-188, -176, -162] : []), -145, -138, -132].map((y) => ({ side: side as -1 | 1, y, x: edge(side as -1 | 1, y) })));
 const push = (mx: number): PlayerInput => quantize({ ...NO_INPUT, moveX: mx * 127, moveY: 0 });
 
 /** Puts seat 0 `back` u from the brink, does `first` to it, and plays `s` seconds walking at the water; every tick off the floor. */

@@ -122,7 +122,7 @@ STRETCHES = [
          rules=[dict(kind='groves', side='far', off=3.0, every=11.0, phase=2.0, slide=5.0, back=5.0)]),
     dict(id='s-guardhouse', name='behind the guardhouse', built=True, seed=24, sheet='court',
          line=[(89, -58), (89, -80)],
-         keep=[((72, -73), 7), ((76, -66), 7), ((76, -58), 7), ((81, -57), 7), ((87, -51), 7), ((77, -53), 8), ((93, -52), 8), ((64, -54), 3)],   # the young guard's way (greybox.py GUARD_WAY)
+         keep=[((72, -73), 7), ((76, -66), 7), ((76, -58), 7), ((81, -57), 7), ((87, -51), 7), ((77, -53), 8), ((93, -52), 8), ((64, -54), 3), ((82, -68), 4)],   # the young guard's way (greybox.py GUARD_WAY)
          rules=[dict(kind='groves', side='west', ground=('Z', 'V'), off=4.0, every=9.0, phase=3.0, size=2, slide=5.0, back=5.0)]),
     dict(id='s-shore', name='the shore walk from the infirmary to the battery road', built=True, seed=22,
          line=[(363, 55), (388, 22), (390, -48)],
@@ -188,6 +188,10 @@ STRETCHES = [
     dict(id='s-wilds', name="the wilds' edge over the battery: the treeline the killing ground looks up to", built=True, seed=19,
          line=[(252, -259), (352, -259)], keep=[],
          rules=[dict(kind='groves', side='far', ground=('W',), off=2.0, every=10.0, phase=2.0, size=2, slide=3.0, back=2.0,
+                     trees=['setpiece.tree-birch', 'setpiece.tree-cherry', 'setpiece.tree-birch'], feet=False)]),
+    dict(id='s-belt', name='the belt of trees behind the gully, past the ward line', built=True, seed=23,
+         line=[(52, -236), (212, -236)], keep=[((112, -242), 6), ((122, -236), 5), ((130, -236), 5), ((140, -236), 5)],
+         rules=[dict(kind='groves', side='far', ground=('W',), off=3.5, every=7.0, phase=2.0, size=2, slide=2.0, back=2.5,
                      trees=['setpiece.tree-birch', 'setpiece.tree-cherry', 'setpiece.tree-birch'], feet=False)]),
     dict(id='s-battery', name="the battery wall's foot and walk B's lawn", built=True, seed=16, place_margin=0.5,
          line=[(256, -176), (340, -176)],

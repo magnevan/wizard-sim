@@ -155,7 +155,7 @@ export function cliffLips(runs: LipRun[], ok: LipTest, clear: LipClear = (_x, _y
 }
 
 /** A scene as the lip reads it: its floors and the instances standing in it (kit-render.ts KitData). */
-type Scene = { floors: { h: number; mat: string; polys: number[][][][] }[]; instances: { p: string; x: number; y: number; x2?: number; y2?: number; h: number; low?: number; inset?: number | boolean; pts?: number[][]; dx?: number; dy?: number; len?: number }[] };
+type Scene = { floors: { h: number; mat: string; polys: number[][][][] }[]; instances: { p: string; x: number; y: number; x2?: number; y2?: number; h: number; low?: number; inset?: number | boolean; gully?: number; pts?: number[][]; dx?: number; dy?: number; len?: number }[] };
 
 /** A ring for quick inside tests: its edges binned by the 1 u band of y they cross (a lawn's ring runs to over a thousand points). */
 type Ring = { pts: number[][]; rows: Map<number, number[]> };
@@ -178,13 +178,13 @@ const inRing = (x: number, y: number, ring: Ring) => {
 };
 
 /**
- * Every cliff top in a scene that may get a lip (cliff.face), and the test each station must pass: the floor just
+ * Every cliff top in a scene that may get a lip (cliff.face; not a gully's, whose rock stands out past any lip, so its earth would show through in patches), and the test each station must pass: the floor just
  * behind it at the cliff's height is lawn (`meadow`), and no wall, parapet, pier, steps or ramp (edge, sweep, joint,
  * connector) stands within LIP.wall u of it; and how far out each may reach before built stone (a flight's footprint, a
  * parapet) out over the drop.
  */
 export function lipPlan(scene: Scene): { runs: LipRun[]; ok: LipTest; clear: LipClear } {
-  const runs = scene.instances.filter((i) => i.p === 'cliff.face' && i.pts && i.pts.length >= 2).map((i) => ({ pts: i.pts!, h: i.h, drop: i.low != null ? i.h - i.low : undefined, inset: !!i.inset }));
+  const runs = scene.instances.filter((i) => i.p === 'cliff.face' && !i.gully && i.pts && i.pts.length >= 2).map((i) => ({ pts: i.pts!, h: i.h, drop: i.low != null ? i.h - i.low : undefined, inset: !!i.inset }));
   // each lawn's rings with their boxes, so a station only walks the rings round it
   const lawns = scene.floors.flatMap((f, fi) => (f.mat !== 'meadow' ? [] : f.polys.map(([o, ...hs], pi) => {
     const xs = o.map((p) => p[0]), ys = o.map((p) => p[1]);

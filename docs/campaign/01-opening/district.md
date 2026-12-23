@@ -18,7 +18,7 @@ You start in a court off the north road, on the morning of your graduation, and 
 | 0, 7 | The courtyard and the armillary | (7, 1) | 204 × 162 | 0 m at its gates | Built |
 | 1 | The infirmary | (278, 31) | 176 × 102 | −8.5 m | Built |
 | 2 | The battery | (297, −214) | 84 × 72 | +6 m | Grey kit scene (`tools/kit/scenes/battery.scene.json`), the battery room's layout; its fight runs in the one world ([plan](../../explorations/2026-12-15-battery-plan.md)) |
-| 3 | The ward line | (1, −200) | 390 × 115 | +4 m | Not built |
+| 3 | The ward line | (1, −200) | 390 × 115 | +4 m | Grey ground east of x 62: [the shield fight's place](../../decisions/design/2026-12-23-shield-fight-on-the-map.md) |
 | 4 | The waterworks: wheel house, aqueduct, cistern | (213, −177) and (165, −104) | 130 × 165 | −10 m and 0 m | Not built |
 | 5 | The harbor | (−200, 74) | 205 × 150 | −12 m | Not built |
 | 6 | The cliff road | (−221, −42) | 160 × 75 | −12 m to 0 m | Not built |
@@ -32,11 +32,11 @@ Heights are against the courtyard's gates. The infirmary's drop is as built; eve
 | S | The start to the yard | 183 u | 6 | 43 | 0% |
 | A | The yard to the infirmary, by the armillary | 540 u | 18 | 129 | 23% |
 | B | The infirmary to the battery | 396 u | 13 | 94 | 0% |
-| C | The battery to the ward line | 253 u | 8 | 60 | 0% |
-| D | The ward line to the waterworks | 440 u | 15 | 105 | 17% |
+| C | The battery to the ward line | 191 u | 6 | 45 | 0% |
+| D | The ward line to the waterworks, by [the log road's ramp](../../decisions/design/2026-12-23-shield-fight-on-the-map.md) | 198 u | 7 | 47 | 0% |
 | E | The waterworks to the harbor | 492 u | 16 | 117 | 14% |
 | F | The harbor home by the cliff road | 737 u | 25 | 176 | 11% |
-| | **All seven** | 3,042 u | 101 | 12.1 min | 11% |
+| | **All seven** | 2,737 u | 91 | 10.9 min | 10% |
 
 About 410 u of walk F is the cliff road itself, which is a stop. The walks follow [rules 24 and 25](../level-design.md#between-places): a walk's length follows the spell list, and no long direct return.
 

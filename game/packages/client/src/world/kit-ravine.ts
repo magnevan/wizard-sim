@@ -5,7 +5,7 @@
  * dipping one way along a bank as beds of rock do; boulders lie at its foot and in the river. The slope takes its room
  * from the water, never from the lawn: the walkable edge stays where the scene has it. Pure geometry in three's units
  * (x and z in u, y in m times M); kit-render.ts gives it the cliff's painted rock.
- * why: code/2026-12-22-ravine-banks
+ * why: code/2026-12-23-ravine-banks
  */
 import * as THREE from 'three';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';

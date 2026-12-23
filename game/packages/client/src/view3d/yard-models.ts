@@ -4,7 +4,7 @@
  * anybody walks up to the yard; drillModels() is null until then.
  */
 import type * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { modelLoader } from '../world/gltf';
 import { model } from '../art/model-pose';
 
 const URLS = import.meta.glob<string>('../../../../content/assets/yard/drill.glb', { eager: true, query: '?url', import: 'default' });
@@ -21,7 +21,7 @@ export function loadYard(): void {
 
 /** Tried again until it comes: without it a party would fight a drum they can't see. */
 function fetchDrill(): void {
-  new GLTFLoader().loadAsync(Object.values(URLS)[0]).then((g) => {
+  modelLoader().loadAsync(Object.values(URLS)[0]).then((g) => {
     made = { drum: g.scene.getObjectByName('drum') as DrillMesh, straw: g.scene.getObjectByName('straw') as DrillMesh };
   }).catch((e) => { console.warn('the yard drill has no models yet', e); setTimeout(fetchDrill, 5000); });
 }

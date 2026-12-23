@@ -4,7 +4,7 @@
  * throws up as it goes into the bushes. gardenGlance has the young guard look round at it as he runs.
  */
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { modelLoader } from '../world/gltf';
 import { GARDEN, T, gardenAt, gardenBody, gardenBrass, gardenDived, gardenSince, gardenTicks, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import type { BodyFx } from './fx/infusion';
@@ -75,7 +75,7 @@ export class GardenView {
     this.leaves = new THREE.InstancedMesh(leaf, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.8 }), LEAVES);
     for (let k = 0; k < LEAVES; k++) this.leaves.setColorAt(k, LEAF[k % LEAF.length]);
     this.leaves.frustumCulled = false;
-    new GLTFLoader().loadAsync(lanternUrl).then((g) => {
+    modelLoader().loadAsync(lanternUrl).then((g) => {
       const cap = g.scene.getObjectByName('cap') as THREE.Mesh | undefined;
       if (!cap) return;
       cap.geometry.center();

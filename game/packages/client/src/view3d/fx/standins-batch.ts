@@ -13,6 +13,8 @@
  * (the stage is HDR and tone-maps at the end).
  */
 import * as THREE from 'three';
+import rockUrl from '../../../../../content/generated/textures/rock.png?url';
+import reliefUrl from '../../../../../content/generated/textures/relief/rock-relief.png?url';
 import type { V3 } from './math';
 import { fxTexLoad } from './tex-ready';
 
@@ -113,10 +115,10 @@ const ROCK: number[] = (() => {
 /** The rock tile and its height map (linear, broad lighting removed; R height, GB its slopes), the painted grain of cast stone. */
 const ROCK_TEX: { map: THREE.Texture | null; relief: THREE.Texture | null } = { map: null, relief: null };
 if (typeof document !== 'undefined') {
-  const load = (url: URL) => new THREE.TextureLoader().loadAsync(url.href).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; });
+  const load = (url: string) => new THREE.TextureLoader().loadAsync(url).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; });
   fxTexLoad(Promise.all([
-    load(new URL('../../../../../content/generated/textures/rock.png', import.meta.url)),
-    load(new URL('../../../../../content/generated/textures/relief/rock-relief.png', import.meta.url)),
+    load(rockUrl),
+    load(reliefUrl),
   ]).then(([map, relief]) => { map.colorSpace = THREE.SRGBColorSpace; ROCK_TEX.map = map; ROCK_TEX.relief = relief; }, () => { /* drawn without them */ }));   // (awaited all together: tex-ready.ts)
 }
 

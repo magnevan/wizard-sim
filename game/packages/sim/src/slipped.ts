@@ -13,9 +13,9 @@ import { turnToward } from './enemies';
 import { FLAME_PHASE, CART, FLAME, FS, FTAG, FW, flameSite, wallShut } from './flame';
 import { len } from './geom';
 import { spawnAlly, spawnEnemy } from './spawn';
-import { floorDisc } from './surfaces';
+import { floorDisc, surfAt } from './surfaces';
 import { atan2Turns } from './trig';
-import { KIND, MAX_BODIES, MAX_SEATS, type World } from './world';
+import { KIND, MAX_BODIES, MAX_SEATS, SURF, type World } from './world';
 
 type Pt = readonly [number, number];
 
@@ -32,8 +32,8 @@ export const SLIPPED = {
   apart: 1.1, ahead: 2.5,
   /** The small fires they drop, as they pass, and how big each is (the ramp is narrow: along its east side); s between feeding them; their life, in shares of a floor fire's; how near a wizard has to be for them to burn; and u on from one that everybody has to be for it to be let go. */
   fires: [[-34.4, 11, 1.3], [-29.4, 19, 1.3], [-34.4, 26.5, 1.3], [-30.9, 34, 0.8], [-30.9, 43, 0.8], [-30.9, 53, 0.8], [-30.9, 63, 0.8], [-24.5, 78, 1.3], [-12.5, 84.5, 1.3], [-1, 93, 1.3], [13, 89, 1.3], [25, 92.5, 1.3]] as readonly (readonly [number, number, number])[], feed: 1, burns: 0.5, near: 45, past: 4,
-  /** The fire at the bend, which burns even if none of them comes that far, and how far, u past it and from the way's end, they dash whoever is near. */
-  bend: 7, until: 2, home: 42,
+  /** The fire at the bend, which burns even if none of them comes that far, or not within `held` s, and how far, u past it and from the way's end, they dash whoever is near. */
+  bend: 7, held: 14, until: 2, home: 42,
   /** u/s they dash at; u off a wizard (a u down the picture counts for `tall`, as less of it shows) under which they bolt, and over which they dawdle, and stop to be seen; and u/s at each. */
   dash: 8.8, close: 7, far: 13, lost: 19, tall: 1.6, bolt: 6.6, run: 5.4, dawdle: 2.6,
   /** s after the wall stands shut that the young guard sets off, from how far down the ramp, how near he comes to a wizard, from how near he speaks, s after which he calls out instead, and from how far. */
@@ -101,10 +101,10 @@ function pace(w: World, x: number, y: number, u: number): number {
   for (let s = 0; s < MAX_SEATS; s++) {
     if (!w.seats.active[s] || b.kind[s] !== KIND.wizard) continue;
     const wx = b.x[s] - o.x, wy = b.y[s] - o.y;
-    if (alongWay(wx, wy) > u + 1) return SLIPPED.bolt; // (it waits for whoever is behind it, not for a party that has gone ahead)
+    if (alongWay(wx, wy) > u + 1) continue; // (it waits for whoever is behind it, not for those who have gone ahead)
     d = Math.min(d, len(wx - x, (wy - y) * SLIPPED.tall));
   }
-  return d < SLIPPED.close ? SLIPPED.bolt : d < SLIPPED.far ? SLIPPED.run : d < SLIPPED.lost ? SLIPPED.dawdle : 0;
+  return d < SLIPPED.close || d === Infinity ? SLIPPED.bolt : d < SLIPPED.far ? SLIPPED.run : d < SLIPPED.lost ? SLIPPED.dawdle : 0;
 }
 
 /** Those on their way: each drops the fires it passes. Returns how many there are. */
@@ -127,6 +127,12 @@ function runOn(w: World): number {
   return n;
 }
 
+/** Where the fires on their trail burn now, in the world. */
+export function trailFires(w: World): [number, number][] {
+  const st = w.flame!.state, o = flameSite(w.def)!;
+  return SLIPPED.fires.map(([x, y]): [number, number] => [o.x + x, o.y + y]).filter(([x, y], k) => (st[FS.dropped] & (1 << k)) !== 0 && surfAt(w, x, y) === SURF.fire);
+}
+
 /** The fires they dropped burn until the last of the party is past them. */
 function feedFires(w: World): void {
   const b = w.bodies, st = w.flame!.state, o = flameSite(w.def)!;
@@ -144,7 +150,7 @@ function feedFires(w: World): void {
 export function tickSlipped(w: World): void {
   const st = w.flame!.state;
   if (st[FS.phase] !== FLAME_PHASE.done) { draw(w); return; }
-  if (!runOn(w)) st[FS.dropped] |= 1 << SLIPPED.bend;
+  if (!runOn(w) || st[FS.shut] > T(SLIPPED.held)) st[FS.dropped] |= 1 << SLIPPED.bend;
   if (w.clock[0] % T(SLIPPED.feed) === 0) feedFires(w);
   bringNews(w);
 }

@@ -66,11 +66,21 @@ describe('what gets past the wall', () => {
     expect(burns(w, 1)).toBe(false);
   }, 60000);
 
-  it('a fire waits for the last of the party', () => {
+  it('a fire waits for the last of the party, and so do they', () => {
     const w = giving(-28, 4, 2), o = site(w);
     wait(w, 12);
-    put(w, 0, o.x - 10, o.y + 91); wait(w, 3);
+    put(w, 0, o.x + 10, o.y + 91); wait(w, 5);
     expect(burns(w, 0)).toBe(true);
+    const bend = SLIPPED.fires[SLIPPED.bend];
+    expect(where(w).filter(([x, y]) => Math.hypot(x - bend[0], y - bend[1]) < 7).length).toBe(3);
+  }, 60000);
+
+  it('the fire at the bend burns even while something holds them up on the ramp', () => {
+    const w = giving(-28, 4), o = site(w);
+    wait(w, 1);
+    for (let t = 0; t < T(SLIPPED.held); t++) { for (const i of tagged(w, FTAG.slipped)) put(w, i, o.x + SLIPPED.ramp, o.y + 20); step(w, inputs({})); }
+    put(w, 0, o.x - 32, o.y + 72); wait(w, 1.5);
+    expect(burns(w, SLIPPED.bend)).toBe(true);
   }, 60000);
 
   it('a wizard who only follows the fires finds the basin', () => {

@@ -364,8 +364,9 @@ vec4 decal(vec3 wp) {
   return vec4(col + glowC, a);
 }`;
 
+interface Box { x0: number; z0: number; x1: number; z1: number }
 /** A patch of fire: the box round its cells (three's x, z) with the flames' reach past them, the ground's height at the box's middle and how it leans, u up per u along x and z. */
-export interface FirePatch { x0: number; z0: number; x1: number; z1: number; y: number; leanX: number; leanZ: number }
+export interface FirePatch extends Box { y: number; leanX: number; leanZ: number }
 
 /** The burning cells gathered into patches, the biggest first. */
 export function patchesOf(g: Pick<SurfGrid, 'burning' | 'count' | 'dims' | 'gridSize'>): FirePatch[] {
@@ -388,6 +389,21 @@ export function patchesOf(g: Pick<SurfGrid, 'burning' | 'count' | 'dims' | 'grid
   }
   patches.sort((p, q) => q.length - p.length);
   if (patches.length > PATCHES) patches.push(patches.splice(PATCHES - 1).flat());
+  // a volume draws every flame inside its box, so patches whose boxes meet are one, or they would be drawn twice
+  const boxOf = (cells: readonly number[]): Box => {
+    const o = { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
+    for (const i of cells) { const x = X(i), z = Z(i); o.x0 = Math.min(o.x0, x - 1.5); o.x1 = Math.max(o.x1, x + 1.5); o.z0 = Math.min(o.z0, z - 1.5); o.z1 = Math.max(o.z1, z + 1.5); }
+    return o;
+  };
+  const boxes = patches.map(boxOf);
+  for (let i = 0; i < patches.length; i++) for (let k = i + 1; k < patches.length; k++) {
+    const a = boxes[i], b = boxes[k];
+    if (a.x0 >= b.x1 || b.x0 >= a.x1 || a.z0 >= b.z1 || b.z0 >= a.z1) continue;
+    patches[i] = patches[i].concat(patches[k]);
+    boxes[i] = { x0: Math.min(a.x0, b.x0), z0: Math.min(a.z0, b.z0), x1: Math.max(a.x1, b.x1), z1: Math.max(a.z1, b.z1) };
+    patches.splice(k, 1); boxes.splice(k, 1);
+    i = -1; break; // (grown, it may meet others)
+  }
   /** The plane that lies best on some cells' ground (least squares): its height at (x, z), and how it leans. */
   const plane = (cells: readonly number[]): { at: (x: number, z: number) => number; leanX: number; leanZ: number } => {
     let mx = 0, mz = 0, my = 0, xx = 0, zz = 0, xz = 0, xy = 0, zy = 0;
@@ -397,16 +413,15 @@ export function patchesOf(g: Pick<SurfGrid, 'burning' | 'count' | 'dims' | 'grid
     const leanX = lean(xy * zz - zy * xz), leanZ = lean(zy * xx - xy * xz);
     return { at: (x, z) => my + leanX * (x - mx) + leanZ * (z - mz), leanX, leanZ };
   };
-  return patches.map((cells) => {
-    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity, my = 0;
-    for (const i of cells) { const x = X(i), z = Z(i); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); my += L[i * 4 + 3] / cells.length; }
+  return patches.map((cells, n) => {
+    const { x0, z0, x1, z1 } = boxes[n], my = cells.reduce((sum, i) => sum + L[i * 4 + 3], 0) / cells.length;
     let p = plane(cells);
     // over an edge no plane fits both levels: it stands on the one most of it lies on
     if (cells.some((i) => Math.abs(p.at(X(i), Z(i)) - L[i * 4 + 3]) > EDGE)) {
       const up = cells.filter((i) => L[i * 4 + 3] > my), down = cells.filter((i) => L[i * 4 + 3] <= my);
       p = plane(up.length >= down.length ? up : down);
     }
-    return { x0: x0 - 1.5, z0: z0 - 1.5, x1: x1 + 1.5, z1: z1 + 1.5, y: p.at((x0 + x1) / 2, (z0 + z1) / 2), leanX: p.leanX, leanZ: p.leanZ };
+    return { x0, z0, x1, z1, y: p.at((x0 + x1) / 2, (z0 + z1) / 2), leanX: p.leanX, leanZ: p.leanZ };
   });
 }
 

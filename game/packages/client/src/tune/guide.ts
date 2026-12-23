@@ -85,14 +85,15 @@ function area(s: Spell): HowLine[] {
 function place(s: Spell): HowLine[] {
   const e = s.form;
   switch (e) {
-    case 'fire': return [['Damage', 'Half of {damage.fire} as it lands. ' + GROW + '.'], ['Fire floor', 'Per Fire rune: {status.burnFloorTouch} burn on entering, then {status.burnFloorRate} a second. Fire damage doesn\'t change it.'], ['Duration', '{surface.fire} s, + {shapes.lingerPerRune} of that per extra Fire.']];
+    case 'fire': return [['Damage', 'Half of {damage.fire} as it lands. ' + GROW + '.'], ['Fire floor', 'Per Fire rune: {status.burnFloorTouch} burn on entering, then {status.burnFloorRate} a second. Fire damage doesn\'t change it.'], ['Duration', '{surface.fire} s.']];
     case 'water': return [['Damage', 'Half of {damage.water} as it lands, none after. ' + GROW + '.'], ['Rain', 'Soaks fully for {shapes.rainLife} s, then leaves a puddle for {surface.water} s.']];
-    case 'cold': case 'steam': return [['Damage', `Half of ${base(e)} as it lands, then a quarter of it every 0.5 s. ${grows(e)}.`], ['Duration', '{shapes.patchLife} s, + {shapes.lingerPerRune} of that per extra rune.'], ...status(e)];
+    case 'cold': return [['Damage', `Half of ${base(e)} as it lands, then a quarter of it every 0.5 s. ${grows(e)}.`], ['Duration', '{shapes.patchLife} s.'], ...status(e)];
+    case 'steam': return [['Damage', 'None. The cloud only hides.'], ['Duration', '{shapes.patchLife} s, + {shapes.lingerPerRune} of that per extra rune.']];
     case 'ice': return [['Damage', '{damage.ice} × {shapes.caltropPerU} per unit walked in it. ' + GROW + '.'], ['Duration', '{shapes.caltropLife} s, + {shapes.lingerPerRune} of that per extra Ice.'], ...status(e)];
     case 'lightning': return [['Damage', `{damage.lightning} × {shapes.strikePower}. ${GROW}.`], ...status(e)];
     case 'arcane': return [['Damage', `{damage.arcane} × {shapes.arcaneBlast}, after {shapes.delayedBlast} s. ${GROW}.`], ...status(e)];
     case 'earth': return [['Damage', `{damage.earth} × {shapes.geyserPower}, after {shapes.delayedBlast} s. ${GROW}.`], ...status(e)];
-    case 'life': return (s.els as readonly string[]).includes('lightning') && !(s.els as readonly string[]).includes('earth') && !(s.els as readonly string[]).includes('ice') ? [['Healing', '{combat.healPerLife} per Life rune × {shapes.healStrikePower}, once, you included. It then leaps to {shapes.arcJumps} hurt allies, + 1 per Lightning, within {shapes.arcJump} u each, for 80%.']] : [['Healing', '35% of {combat.healPerLife} per Life rune every 0.5 s to whoever stands in it.']];
+    case 'life': return (s.els as readonly string[]).includes('lightning') && !(s.els as readonly string[]).includes('earth') && !(s.els as readonly string[]).includes('ice') ? [['Healing', '{combat.healPerLife} per Life rune × {shapes.healStrikePower}, once, you included. It then leaps to {shapes.arcJumps} hurt allies, + 1 per Lightning, within {shapes.arcJump} u each, for 80%.']] : [['Healing', '35% of {combat.healPerLife} per Life rune every 0.5 s for {shapes.springLife} s, to whoever stands in it.']];
     default: return [];
   }
 }

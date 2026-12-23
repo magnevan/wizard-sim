@@ -19,7 +19,7 @@
  * A body in a director's group with an order (director.ts) follows the order instead of the mode's rules.
  */
 import { ARCHETYPES, ATTACK, ARCH } from './archetypes';
-import { DIRECTOR, FAN, STATUS, STRUCT, T } from './config';
+import { DIRECTOR, FAN, STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
 import { burstEvent, clearLine, disc } from './effects';
 import { newestBlaze } from './blazes';
@@ -27,7 +27,7 @@ import { spawnMissile } from './missiles';
 import { stored, type Payload } from './payload';
 import { angleDiff, len } from './geom';
 import type { Post } from './mode';
-import { HIT_KIND, addKnock, applyHit, ignite, setHitKind, slabBlock, softenBlow } from './hit';
+import { HIT_KIND, addKnock, applyHit, chillSlowOf, ignite, setHitKind, slabBlock, softenBlow } from './hit';
 import { crowdedOut, fanEdge, fanFace, fanSpot, paceOf, planFan, prowl, waiting } from './fan';
 import { atBarrier, clearWay, cutOff, enemyWall, steer } from './nav';
 import { guardMelee, unburnable } from './guards';
@@ -54,7 +54,7 @@ BOLT_ELS[EL.arcane - 1] = 1;
 const BOLT: Payload = { counts: BOLT_ELS, at: 0, heal: false, scald: false, freeze: false, mod: null, look: EL.arcane, formN: 1 };
 
 /** How much of its normal pace a chilled body keeps, walking and attacking. */
-const chillPace = (chill: number) => 1 - STATUS.chillSlow * chill;
+const chillPace = (chill: number) => 1 - chillSlowOf(chill);
 
 /** This tick, chill holds back a wind-up or a recovery. A brute's rolling shockwave is exempt: its age is aiT. */
 function chillHolds(w: World, i: number): boolean {

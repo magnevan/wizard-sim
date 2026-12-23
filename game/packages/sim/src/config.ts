@@ -99,6 +99,8 @@ export const CASTING = {
   wardGeneral: 1,
   /** A specific ward (Shield + elements) drains this much for each point of its own elements that gets through it: at 1, what is left of a hit is split evenly between Concentration and health. why: design/2026-12-23-wards-count-every-rune */
   wardSpecific: 1,
+  /** What a Cold or Water rune costs a ward, as damage: a full rune's worth, though they deal less, as the ward stops their effect too. why: design/2026-12-23-wards-stop-effects-too */
+  wardRune: 10,
   /** Raising a barrier or force field costs this lump at the cast (the cast needs Concentration above reserve + lump): walls are not free to spam. */
   barrierLump: 15,
   /** A barrier then drains a quarter of that a point of a blow it takes, on top of the idle drain. */
@@ -230,15 +232,18 @@ export const STATUS = {
   /**
    * Chill is how full a body's frost pool is, 0..1. The pool holds chillPool x sqrt(max HP) frost damage, so big
    * bodies take more but never become unfreezable. It drains chillDecay of the whole pool a second, even under fire,
-   * so a weak source plateaus or fails on a tough body. Full chill slows by chillSlow.
+   * so a weak source plateaus or fails on a tough body. Full chill slows by chillSlow, and the first of it slows most
+   * (hit.ts chillSlowOf). Fire takes thawPerRune off a rune, times the hit's scale, and burns with what is left of it. why: design/2026-12-23-chill-is-worth-the-damage
    * It fills by rune, not by damage (a frost-heavy spell is a slow-heavy spell): each Cold rune
    * in a hit adds chillPerRune frost, times the hit's scale (a channel's per-tick share, a shard's 0.75).
    */
-  chillPool: 2.5, chillPerRune: 8, chillDecay: 0.1, chillSlow: 0.6,
+  chillPool: 2.5, chillPerRune: 8, chillDecay: 0.1, chillSlow: 0.8, thawPerRune: 8,
   /** An Ice rune chills this share of a Cold rune: some chill comes with it, but its identity is damage. */
   iceChill: 0.6, // enough that one Ice on a wet goblin still freezes it (the special case of frost)
   /** Cold on a wet body freezes it from this much chill up: freezeShort s at that chill, up to `freeze` s when full. */
   freezeMin: 0.3, freezeShort: 1.5, freeze: 4,
+  /** The share of its chill a body still has when it thaws. */
+  freezeKeeps: 0.5,
   /**
    * Shock is a chance, not a meter (electricity is instant). Each hit with Lightning stuns for
    * stunTime with chance x / (1 + x), x = shockRate x Lightning runes x the hit's scale x sqrt(shockRef / max HP). So one
@@ -253,6 +258,8 @@ export const STATUS = {
    * shard (0.5 x iceShardShare = 0.285).
    */
   knockRate: 4, knockRef: 100, knockMin: 0.25, knockdown: 0.6,
+  /** Each Earth rune past the first keeps the body down this much longer, s. */
+  knockPerRune: 0.1,
   /** Lightning on a wet target. */
   wetShockMult: 2,
   /** A heavy (earth) hit on a frozen target. */
@@ -361,7 +368,9 @@ export const SHAPES = {
   streamShuffle: 1,
   novaRadius: 4.2, novaPerRune: 0.6,
   patchRadius: 2, patchLife: 8,
-  /** Each extra rune of a Place patch's lead: steam and the floors it leaves last this share of their life longer. */
+  /** How long a Healing spring lasts, s, whatever its runes: they make it stronger and wider. */
+  springLife: 8,
+  /** Each extra rune of steam or caltrops makes them last this share of their life longer. Fire and Cold get stronger and wider instead. why: design/2026-12-23-ground-spells-last-the-same */
   lingerPerRune: 0.2,
   /** Rain (Water Place): it keeps falling this long, plus rainPerRune per extra Water, soaking and dousing whoever is under it. */
   rainLife: 7, rainPerRune: 1,

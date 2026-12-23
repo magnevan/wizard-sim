@@ -39,7 +39,7 @@ export const ICE = {
   /** s between gusts, before the first, seen coming for, and how fast the front runs, u/s. */
   gustEvery: 6, firstGust: 5, tell: 1, gustPace: 40,
   /** One-rune Cold hits a gust is worth. It does no damage. */
-  gustChill: 2,
+  gustChill: 1,
   /** s after thawing that a wizard can't be frozen again. */
   thawed: 3,
   /** The three groups over the ice: how many for one wizard, more a wizard past the first, and where. The first two of all have waded through slush. */

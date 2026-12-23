@@ -300,6 +300,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [Floor fire is drawn in patches, each on its own ground](code/2026-12-23-fire-floor-patches.md)
 - 2026-12-23 · [A narrow gully's rock goes dark with depth](code/2026-12-23-gully-goes-dark.md)
 - 2026-12-23 · [Low cliff faces are laid from a lighter copy of the rock](code/2026-12-23-light-rock-for-low-faces.md)
+- 2026-12-23 · [The lighthouse rock's models: whole ends for the broken causeway, and paint changed after Meshy](code/2026-12-23-lighthouse-models.md)
 - 2026-12-23 · [A low bank is sloping earth with boulders, not a small cliff](code/2026-12-23-low-banks.md)
 - 2026-12-23 · [The mill's wheel is made in code](code/2026-12-23-mill-wheel.md)
 - 2026-12-23 · [A ravine's rock is built from the bank's line, out over the water](code/2026-12-23-ravine-banks.md)

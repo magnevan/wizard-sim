@@ -20,8 +20,8 @@ You start in a court off the north road, on the morning of your graduation, and 
 | 2 | The battery | (297, −214) | 84 × 72 | +6 m | Grey kit scene (`tools/kit/scenes/battery.scene.json`), the battery room's layout; its fight runs in the one world ([plan](../../explorations/2026-12-15-battery-plan.md)) |
 | 3 | The ward line | (1, −200) | 390 × 115 | +4 m | Grey ground east of x 62: [the shield fight's place](../../decisions/design/2026-12-23-shield-fight-on-the-map.md) |
 | 4 | The waterworks: the dry basin, its well and the chain house | (184, −106), the well at (206, −118) | 60 × 45 | 0 m (the basin −0.9 m) | Grey ground: [the dry basin](../../decisions/design/2026-12-23-the-dry-basin.md) |
-| 5 | The harbor | (−200, 74) | 205 × 150 | −12 m | Not built |
-| 6 | The cliff road | (−221, −42) | 160 × 75 | −12 m to 0 m | Not built |
+| 5 | The harbor: the quay, the icehouse, the bay and the lamp tower's islet | the quay (−157, 24), the icehouse (−162, −8), the lamp tower (−202, 38) | 97 × 86 | −12 m | Grey ground: [the harbor under the west wall](../../decisions/design/2026-12-23-the-harbor-under-the-west-wall.md) |
+| 6 | The cliff road | (−230, −49) | 144 × 47, and the flight at its foot | −12 m to 0 m | Grey ground; a rockslide shuts its foot |
 
 Heights are against the courtyard's gates. The infirmary's drop is as built; every other height is a proposal for the grey walk to test.
 
@@ -34,17 +34,17 @@ Heights are against the courtyard's gates. The infirmary's drop is as built; eve
 | B | The infirmary to the battery | 396 u | 13 | 94 | 0% |
 | C | The battery to the ward line | 191 u | 6 | 45 | 0% |
 | D | The ward line to the waterworks, by [the log road's ramp](../../decisions/design/2026-12-23-shield-fight-on-the-map.md) | 184 u | 6 | 44 | 0% |
-| E | The waterworks to the harbor | 447 u | 15 | 107 | 15% |
-| F | The harbor home by the cliff road | 708 u | 24 | 168 | 11% |
-| | **All seven** | 2,417 u | 81 | 9.6 min | 7% |
+| E | The waterworks to the harbor | 497 u | 17 | 118 | 14% |
+| F | The cliff road home, from above the rockslide | 437 u | 15 | 104 | 19% |
+| | **All seven** | 2,197 u | 73 | 8.7 min | 8% |
 
-About 410 u of walk F is the cliff road itself, which is a stop. The walks follow [rules 24 and 25](../level-design.md#between-places): a walk's length follows the spell list, and no long direct return.
+About 270 u of walk F is the cliff road itself, which is a stop. The walks follow [rules 24 and 25](../level-design.md#between-places): a walk's length follows the spell list, and no long direct return.
 
 ## What is fixed, and what is still free
 
 **Fixed, by the user's decisions:**
 - [The battery at the east end of the ward line](../../decisions/design/2026-12-11-battery-at-the-end-of-the-ward-line.md), across the gorge.
-- [The cliff road in three tiers](../../decisions/design/2026-12-11-cliff-road-in-three-tiers.md), coming home by the west gate.
+- [The cliff road in three tiers](../../decisions/design/2026-12-11-cliff-road-in-three-tiers.md), coming home by the west gate; its lowest straight went when [the harbor](../../decisions/design/2026-12-23-the-harbor-under-the-west-wall.md) moved.
 - [The guards' yard beside the main gate](../../decisions/design/2026-12-22-guards-yard-by-the-main-gate.md), with the start an open court.
 - [Fire creatures at the basin](../../decisions/design/2026-12-10-waterworks-fire-creatures-not-spreading-fire.md), not a spreading fire.
 - [The camera may pull out at lookouts](../../decisions/design/2026-12-10-camera-pulls-out-at-lookouts.md).
@@ -64,4 +64,3 @@ About 410 u of walk F is the cliff road itself, which is a stop. The walks follo
 
 - The camera pull-out and its 3× factor are untested in the game ([the thread's to-do](../../threads/opening.md)).
 - Walk B is the longest early walk, with one element in hand. It wants one small beat, or the battery brought closer. **The user, 2026-12-15:** a small enemy ambush on the lawn run after the flight up from the shore (pin p17 on the grey walk, near sim (310, −27)); Heal is in hand, so it is survivable, it breaks up the walk and shows the district is dangerous now. Designed with the user on 2026-12-18 ([walk B's ambush](../../explorations/2026-12-18-walk-b-ambush.md)); first playable version built on 2026-12-22.
-- The harbor's two machines are 105 u apart, so no one view shows both.

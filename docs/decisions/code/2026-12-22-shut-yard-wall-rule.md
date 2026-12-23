@@ -9,6 +9,8 @@ topic: Content pipeline
 
 **Decision.** `tidy()` in `tools/kit/yard_buildings.py` adds the walkable `t-lawn` outside `ENCLOSURE` and lays the `ringwall` fence on that same line, so what blocks is what is drawn. The lane takes the district's road terrace (`as` in `opening.world.json`). The circle `r5` stops short of the east stretch, which is straight runs only.
 
+The planting recipe (`planting.py`, `s-yrim`) takes the new lawn as ground too. The wall is marked `overhung`: a tree's crown may hang over it, its trunk and every shrub keep off it, so the groves stay where they were.
+
 **Rejected.**
 - A hand edit in the map editor: `yard_buildings.py` re-places these objects.
 - Mending the masonry where a curve meets a straight run: the frame is not one joint piece (removing the pier there did not remove it), and no other wall on the map showed it in these pins. It can come back anywhere a `round` ends mid-wall.

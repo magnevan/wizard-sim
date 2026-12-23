@@ -23,9 +23,9 @@ Read through search summaries, since the pages themselves were out of reach; tre
 
 ## What was tried
 
-Ten goblins from 13 u, eight directions, 20 s each, the game's own sim with only the approach changed and a push that keeps goblins 0.95 u apart in every style (standing in for the game's own spacing fix, being built separately).
+Ten goblins from 13 u, eight directions, 20 s each, the game's own sim with only the approach changed and a push that keeps goblins 0.95 u apart in every style (standing in for the game's own spacing fix, being built separately). The first number is the share of the group round its most crowded goblin, averaged over seconds 3 to 10.
 
-| Style | Rule | In one 2 u circle, walking to and fro | Never reach you, running a wide ring | Blows in 20 s, walking to and fro |
+| Style | Rule | Within 2 u of one goblin, walking to and fro | Never reach you, running a wide ring | Blows in 20 s, walking to and fro |
 |---|---|---|---|---|
 | Today | straight at you | 98% | 76% | 48 |
 | Uneven | own pace (±12%) and a slight weave | 98% | 78% | 48 |
@@ -37,7 +37,7 @@ Ten goblins from 13 u, eight directions, 20 s each, the game's own sim with only
 - **Spread does the most with the least.** It scales by itself: three goblins open to 80°, nine surround you. It only bends the path; close up they come straight in.
 - **Uneven alone barely shows** and doesn't change the fight.
 - **Skulking gives character and room to think** (fewer blows at once), but a skulking group is the easiest to outrun.
-- **Cutting off** hardly matters for something slower than you. It fits a fast enemy.
+- **Cutting off** changes little until you run; then more goblins reach you (46% never do, from 76%), but Spread does that better (0%). It would show most on a fast enemy.
 
 ## Recommendation
 
@@ -49,8 +49,8 @@ Ten goblins from 13 u, eight directions, 20 s each, the game's own sim with only
 
 - **Area spells catch fewer goblins.** That is a balance change: rings and blasts lose value, and gathering a crowd takes work. Skulkers and brutes keep some clumps. Check it against pillar 4 (room to think): enemies come from behind you more often.
 - **Animation:** the goblin has one forward walk. In the trial a goblin looks where it walks until it is about 2.5 u away, so an arc needs nothing new; sidling needs a side-step clip or it will slide.
-- **Rollback:** spread needs no new state (it follows from positions), and pace can use the `speedMult` a spawn already takes. Skulking needs a timer and a mode per body, in `buffers()`. Both change the replay hashes once.
+- **Rollback:** spread needs no new state (it follows from positions), and pace can use the `speedMult` a spawn already takes, once the battery's rules (`battery-waves.ts`, `battery-glass.ts`, `battery-guard.ts`) stop setting it back to 1. Skulking needs a timer and a mode per body, in `buffers()`. Both change the replay hashes once.
 - **Cost:** order the goblins round each wizard once a tick, not once per goblin as the trial does.
-- **Walls:** with no clear line to the target a goblin uses today's path finding, untouched. In the walled arena none got stuck with Spread.
+- **Walls:** with no clear line to the target a goblin uses today's path finding, untouched. In the walled arena none got stuck with Spread (a one-off check, not part of `measure.mjs`).
 - **Orders and modes win:** a body with a director's order to hold or flee, or a mode's post, is not affected.
 - Bears on [#493](https://github.com/magnevan/wizard-sim/issues/493) (goblins bunch up at the battery).

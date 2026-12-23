@@ -87,7 +87,7 @@ const again = () => { labs = STYLES.map((s) => { const l = make(s); eye(l); if (
 picks($('scenes'), Object.entries(SCENES).map(([k, v]) => [k, v[0]]), scene, (k) => { scene = k; again(); });
 const six = () => { if (labs[0].t > 720) again(); for (const l of labs) { const [x, y] = SCENES[scene][1](l.t); tick(l, quantize({ ...NO_INPUT, moveX: x * 127, moveY: y * 127, aimX: 64 })); follow(l); } };
 start(); again();
-const BARS = [['inOneBlast', 'Caught by one blast', 'The most goblins inside any 2 u circle, on average, while you walk to and fro.', '%'], ['never', 'Never get to you', 'Share still behind you after 20 seconds, while you run in a wide ring.', '%'], ['hits', 'Blows you take in 20 seconds', 'While you walk to and fro and never fight back.', '']];
+const BARS = [['inOneBlast', 'Caught by one blast', 'Goblins within 2 u of the most crowded one, on average, while you walk to and fro.', '%'], ['never', 'Never get to you', 'Share still behind you after 20 seconds, while you run in a wide ring.', '%'], ['hits', 'Blows you take in 20 seconds', 'While you walk to and fro and never fight back.', '']];
 $('bars').innerHTML = BARS.map(([k, h, p, u]) => { const top = Math.max(...STYLES.map((s) => NUM[s]?.[k] ?? 0)) || 1; return `<div><h3>${h}</h3><p>${p}</p>${STYLES.map((s) => `<div class="bar ${s}"><span>${NAME[s]}</span><i style="width:${(NUM[s]?.[k] ?? 0) / top * 100}%"></i><span>${NUM[s]?.[k] ?? ''}${u}</span></div>`).join('')}</div>`; }).join('');
 let last = 0, debt = 0, shown = false; new IntersectionObserver((e) => { shown = e[0].isIntersecting; }).observe($('six'));
 let bigOn = true; new IntersectionObserver((e) => { bigOn = e[0].isIntersecting; }).observe(big);

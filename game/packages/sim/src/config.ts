@@ -444,9 +444,11 @@ export const BODY = {
  * how near they turn their eyes on you (u), how much their paces differ (a share either way) and how far they weave (degrees).
  * `fit` go in at one body at once (0: all of them); the rest prowl from `ring` u off, or go for another no more than `detour` u
  * further away. One at its blows counts as `keep` u nearer, so it keeps its place.
+ * With `pack` or more on one body, up to a third of them skulk in turn: each `lurk` s out of every `turns` it circles where the
+ * others prowl, stands a moment, then goes in at `rush` times its walk (lurk 0: nobody).
  * Between two blows they edge round to their place when it is more than `settle` degrees off, at `edge` of their walk.
  */
-export const FAN = { gap: 40, from: 14, turn: 65, eager: 1.3, straight: 2, look: 2.5, eyes: 2.5, uneven: 0.12, weave: 11, settle: 25, edge: 0.45, fit: 6, keep: 1.5, ring: 3.4, detour: 8 };
+export const FAN = { gap: 40, from: 14, turn: 65, eager: 1.3, straight: 2, look: 2.5, eyes: 2.5, uneven: 0.12, weave: 11, settle: 25, edge: 0.45, fit: 6, keep: 1.5, ring: 3.4, detour: 8, pack: 3, lurk: 4, turns: 10, rush: 1.3 };
 
 /**
  * Going down where friends heal you back up (sink.ts). Healths are shares of max health: you fall to -start, sink to

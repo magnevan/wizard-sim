@@ -82,6 +82,8 @@ const SHOTS: Record<string, Shot> = {
   // the same pack on its way in, and with a brute shoving through it (fan.ts, body-ticks.ts; --only pack-come,pack-brute)
   'pack-come': { wiz: [[145, 137], [175, 137]], gob: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((k): [number, number] => [141 + (k % 4) * 1.3, 126 + Math.floor(k / 4) * 1.3]), face: 0.75, stand: true, ticks: 130 },
   'pack-brute': { wiz: [[145, 137], [175, 137]], gob: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((k): [number, number] => [141 + (k % 4) * 1.3, 126 + Math.floor(k / 4) * 1.3]), brutes: [[143, 124.5]], face: 0.75, stand: true, ticks: 390 },
+  // six on one wizard, two of them skulking (fan.ts; --only pack-skulk)
+  'pack-skulk': { wiz: [[145, 137], [175, 137]], gob: [0, 1, 2, 3, 4, 5].map((k): [number, number] => [143 + (k % 3) * 1.3, 127 + Math.floor(k / 3) * 1.3]), face: 0.75, stand: true, ticks: 330 },
   // a pack and a brute going round a raised wall (nav.ts, enemies.ts; --only pack-wall)
   'pack-wall': { wiz: [[145, 137], [175, 137]], gob: [0, 1, 2, 3, 4, 5].map((k): [number, number] => [143.2 + (k % 3) * 1.5, 128.6 + Math.floor(k / 3) * 1.3]), brutes: [[148.4, 128.4]], wall: [141, 133, 149, 133], face: 0.75, stand: true, ticks: 50 },
   // two archers shooting at two wizards, the arrows on their way (--only archers-34,archers-14; archers-battery out on the battery's lawn)
@@ -212,7 +214,7 @@ const SHOTS: Record<string, Shot> = {
   // walk's three (the last bend above the infirmary, the harbor stair's head, the ward line's back gate)
   'lookout-plaza': { wiz: [[153, 77], [155, 77.8]], gob: [], face: 0.75 },
   'lookout-infirmary': { room: 'district', wiz: [[570, 244], [572, 244.8]], gob: [], face: 0.75 },
-  'lookout-harbor': { room: 'district', wiz: [[158, 262], [160, 262.8]], gob: [], face: 0.75 },
+  'lookout-harbor': { room: 'district', wiz: [[162, 291], [164, 291.8]], gob: [], face: 0.75 },
   'lookout-ward': { room: 'district', wiz: [[310, 144], [312, 144.8]], gob: [], face: 0.25 },
   // the infirmary's lawn by the beds (the grass: kit-ground.ts), one wizard standing on it
   infirmary: { room: 'infirmary', wiz: [[150, 70], [152, 70.8]], gob: [], face: 0.75 },

@@ -623,6 +623,10 @@ add('fan', {
   keep: { text: 'Head start (u) a goblin already fighting you has over the rest when places are given out. Low = they swap more.', reach: 'enemy:swarmer', works: 'fan.fit' },
   ring: { text: 'How far off (u) the ones with no room prowl.', reach: 'enemy:swarmer', works: 'fan.fit' },
   detour: { text: 'How much further (u) one with no room walks to fight somebody else instead.', reach: 'enemy:swarmer', works: 'fan.fit' },
+  pack: { text: 'How many must be on one body before some of them skulk.', reach: 'enemy:swarmer', works: 'fan.lurk' },
+  lurk: { text: 'How long (s) one circles you before it rushes in. 0 = nobody skulks.', reach: 'enemy:swarmer', works: 'fan.turns fan.ring' },
+  turns: { text: 'How often (s) each one takes a turn at skulking.', reach: 'enemy:swarmer', works: 'fan.lurk' },
+  rush: { text: 'Walk speed multiplier of one that has just skulked.', reach: 'enemy:swarmer', works: 'fan.lurk' },
   edge: { text: 'Share of their walk speed for that edging round.', reach: 'enemy:swarmer', works: 'fan.settle' },
 });
 

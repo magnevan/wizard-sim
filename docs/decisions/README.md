@@ -103,7 +103,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Enemies
 
 - 2026-12-23 · [The cinders: small burning creatures that run to the newest flame](design/2026-12-23-fire-draws-the-cinders.md)
-- 2026-12-23 · [Goblins fan out round you, then a few hang back; brutes shove through](design/2026-12-23-goblins-fan-out.md)
+- 2026-12-23 · [Goblins fan out round you, a few hang back; brutes shove through](design/2026-12-23-goblins-fan-out.md)
 
 ### Rooms, Survive, death
 
@@ -120,6 +120,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [The shield fight stands just past the bridge, between a dry gully and a raised strip](design/2026-12-23-shield-fight-on-the-map.md)
 - 2026-12-23 · [The Water stop is the academy's basin, run dry, with its well beside it at the gorge's edge](design/2026-12-23-the-dry-basin.md)
 - 2026-12-23 · [The fight at the Water well: clear it any way you like, then Water does it best](design/2026-12-23-the-fight-at-the-water-well.md)
+- 2026-12-23 · [The harbor lies along the courtyard's west wall, with the bay beside you](design/2026-12-23-the-harbor-under-the-west-wall.md)
 - 2026-12-23 · [Once you have Water, the guards' yard is on fire, and Water is the best way to save it](design/2026-12-23-the-yard-on-fire.md)
 - 2026-12-23 · [The shield fight ends with something having got past the wall](design/2026-12-23-what-got-past-the-wall.md)
 - 2026-12-22 · [The battery's crystal comes apart, and can be put back together](design/2026-12-22-battery-crystal.md)
@@ -222,6 +223,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [The sim remembers which casts each wizard has used](code/2026-12-23-prompts-gone-once-used.md)
 - 2026-12-23 · [Who goes in is the nearest six, asked again each tick](code/2026-12-23-room-for-six.md)
 - 2026-12-23 · [Shots fly over low water](code/2026-12-23-shots-over-low-water.md)
+- 2026-12-23 · [Whose turn it is to skulk follows from the clock](code/2026-12-23-skulking-by-the-clock.md)
 - 2026-12-23 · [The basin's water is a circle that grows, not wet floor](code/2026-12-23-the-pond-is-a-rule.md)
 - 2026-12-23 · [The burning yard is a mode of its own, and its straw is bodies](code/2026-12-23-the-yard-on-fire.md)
 - 2026-12-23 · [The walk to the cold store: a cap that counts statues, and wind as lost ground](code/2026-12-23-walk-into-the-wind.md)

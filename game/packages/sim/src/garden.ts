@@ -46,12 +46,11 @@ export const GARDEN_PHASE = { wait: 0, run: 1, over: 2 } as const;
 const GS = { body: 0, phase: 1, t: 2, side: 3, dropped: 4 } as const;
 
 export const newGarden = (): Garden => ({ state: new Int32Array(5) });
-/** Each room's hook, looked up once: it is asked for every tick. */
-const hooks = new WeakMap<RoomDef, RoomDef['markers'][number] | null>();
-function hookOf(def: RoomDef): RoomDef['markers'][number] | null {
-  let m = hooks.get(def);
-  if (m === undefined) hooks.set(def, m = def.markers.find((o) => o.id === GARDEN.marker) ?? null);
-  return m;
+/** The hook of the room asked about last: it is asked for every tick. */
+let last: { def: RoomDef; hook: RoomDef['markers'][number] | undefined } | null = null;
+function hookOf(def: RoomDef): RoomDef['markers'][number] | undefined {
+  if (last?.def !== def) last = { def, hook: def.markers.find((m) => m.id === GARDEN.marker) };
+  return last.hook;
 }
 export const hasGarden = (def: RoomDef): boolean => !!hookOf(def);
 export const gardenPhase = (w: World): number => (w.garden ? w.garden.state[GS.phase] : GARDEN_PHASE.over);

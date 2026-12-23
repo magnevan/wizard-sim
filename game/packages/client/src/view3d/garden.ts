@@ -19,7 +19,7 @@ export function gardenBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
 }
 
 /** The lantern's light on the goblin and the road round it: how high and how far to the camera's side of it (u), how strong and how far it reaches. */
-const GLOW = { up: 3.4, out: 1.6, color: 0xffd6a0, strength: 9, reach: 9 };
+const GLOW = { up: 3.4, out: 1.6, color: 0xffd09a, strength: 14, reach: 9 };
 /** One of the spell effects' pool of lights (fx/lights.ts), so nothing is compiled for it. `at` and `height` are in sim space. */
 export function gardenGlow(w: World, alpha: number, at: (i: number) => [number, number], lights: SpellLights, height: (x: number, y: number) => number): void {
   const i = gardenBody(w);

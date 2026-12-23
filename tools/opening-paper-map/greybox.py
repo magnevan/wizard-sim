@@ -163,8 +163,8 @@ def wander(x): return G * round((1.1 * math.sin(x * 0.11) + 0.7 * math.sin(x * 0
 def gully(g, x0, x1, more=0): paint(g, lambda p: x0 <= p[0] <= x1 and -230 + min(0, wander(p[0])) - more <= p[1] <= -224 + max(-G, min(0, wander(p[0] + 9))), only='F4')
 gully('6', TIMBER_X[1] - 2, LOG_X - 6); gully('6', LOG_X + 6, 200); gully('8', 202, 212, more=2); gully('V', 214, 224, more=4)
 # a belt of trees closes the view behind it, with the archers' shelf cut into it, and the strip ends in felled timber
-rect('W', 50, -258, 214, -236, only='F4'); rect('4', LOG_X + 4, -240, 148, -234, only='W')
-rect('W', 50, -232, TIMBER_X[0], -222, only='F4')
+rect('W', 50, -258, 216, -236, only='F4'); rect('4', LOG_X + 4, -240, 148, -234, only='W')
+rect('W', 50, -236, TIMBER_X[1], -232, only='F4'); rect('W', 50, -232, TIMBER_X[0] + G, -224, only='F4')
 rect('7', TIMBER_X[0], -222, TIMBER_X[1], STRIP_S, only='F4')
 rect('5', 242, -196, 256, -188)
 # the harbor

@@ -7,7 +7,8 @@
  * comparisons and no layout.
  * why: code/2026-12-21-painted-hud-dom
  */
-import { ARCHETYPES, BIND, CASTING, KIND, MAX_SEATS, N_EL, SINK, STRUCT, T, bindMax, bindingSlots, concMax, elementId, freeBindings, sigilReady, sinkOf, type World } from '@wizard-sim/sim';
+import type { Cover } from './edge-marks-core';
+import { ARCHETYPES, BIND, CASTING, KIND, LEAD_PHASE, MAX_SEATS, N_EL, SINK, STRUCT, T, WEST_LEAD, bindMax, bindingSlots, concMax, elementId, freeBindings, leadPhase, sigilReady, sinkOf, type World } from '@wizard-sim/sim';
 import type { Element } from '@wizard-sim/rules';
 import * as X from './art/px';
 import { BarDelta } from './bar-delta';
@@ -125,6 +126,7 @@ export class PaintedHud {
   blocked: (() => boolean) | null = null;
   private readonly hint = mk('div', 'hint', 'Click to rearrange runes');
   private readonly toast = mk('div', 'toast', 'Tip: click the rune keyboard to rearrange your runes');
+  private tipLies: Cover | null = null;
   private hintOn = false; private toastUntil = 0; private mode: PaintInfo['mode'] = 'none';
   /** The world and seat last shown, for what a click may do and which runes are yours. */
   private world: World | null = null;
@@ -242,10 +244,18 @@ export class PaintedHud {
     } else if (this.toastUntil > 0 && t > this.toastUntil) { this.toastUntil = -1; this.toast.classList.remove('on'); }
   }
 
+  /** Where the tip lies while it shows, CSS px in the view (measured once a size). */
+  tipBox(): Cover | null {
+    if (this.toastUntil <= 0) return null;
+    if (!this.tipLies) { const r = this.toast.getBoundingClientRect(), o = this.root.parentElement!.getBoundingClientRect(); this.tipLies = { x0: r.left - o.left, y0: r.top - o.top, x1: r.right - o.left, y1: r.bottom - o.top }; }
+    return this.tipLies;
+  }
+
   /** Scales the box to the window; returns where it lies (CSS px). */
   resize(sw: number, sh: number): { x: number; y: number; w: number; h: number } {
     const s = Math.max(MIN_SCALE, Math.min((sw * SHARE_W) / ROOT_W, (sh * SHARE_H) / ROOT_H));
     this.root.style.transform = `translateX(-50%) scale(${s})`;
+    this.tipLies = null;
     const w = ROOT_W * s, h = ROOT_H * s;
     this.box = { x: (sw - w) / 2, y: sh - h, w, h };
     return this.box;
@@ -323,7 +333,7 @@ export class PaintedHud {
     this.bannerOf(info, t);
     this.mode = info.mode;
     if (this.hintOn && !this.quiet()) { this.hintOn = false; this.hint.classList.remove('on'); }
-    if (runes > 2 && !w.flame) this.tip(t);   // with one or two there is nothing to rearrange yet; the flame room keeps its screen to the fire
+    if (runes > 2 && !w.flame && !(w.def.id === 'opening' && leadPhase(w, WEST_LEAD) !== LEAD_PHASE.there)) this.tip(t);   // with one or two there is nothing to rearrange yet; the flame room keeps its screen to the fire, and the opening to its story until its end
     // the guard in your hands
     const g = info.guard, on = !!g;
     if (on !== this.chipOn) { this.chipOn = on; this.chip.style.display = on ? '' : 'none'; }

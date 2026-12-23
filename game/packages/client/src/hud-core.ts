@@ -1,15 +1,13 @@
 /**
  * The HUD's pixel half. The rune keyboard, health, Concentration and Bindings are the painted HUD
  * (painted-hud.ts, DOM); this reads the world for it (`info`: what its banner says, whether it shows) and draws what
- * stays in art pixels: the wave strip at the top, a lesson's prompt over the health panel, Survive's power-ups and run-over card, and the flame
- * turret's bar while you drive a defence (the painted HUD hides then).
+ * stays in art pixels: a lesson's prompt over the health panel, and the flame turret's bar while you drive a defence (the painted HUD hides then).
  *
  * It draws into small canvases, each with where it goes on the view (HUD px) and whether it shows, and needs no
  * renderer. The 3D view's HUD (view3d/hud3d.ts) blits them onto its 2D overlay.
  */
 import type { Element } from '@wizard-sim/rules';
-import { BSTEP, bindMax, concMax, siteOf, RUNES, infused, ARCHETYPES, ARMS, GUARD_NAME, KIND, guardSize, MAX_PORTALS, MAX_SEATS, N_ALTARS, N_EL, PERKS, PHASE, PHASE_ENC, PICK_LOG, QUEUE_MAX, RHYTHM, SURVIVE_TIMES, T, elementId, elementName, fullMask, possessed, runeRate, runeMax, specOf, type World, unasked } from '@wizard-sim/sim';
-import { badge, perkOf } from './art/perks';
+import { BSTEP, bindMax, concMax, siteOf, RUNES, infused, ARMS, GUARD_NAME, guardSize, N_EL, PHASE, QUEUE_MAX, RHYTHM, T, elementId, fullMask, possessed, runeRate, runeMax, specOf, type World, unasked } from '@wizard-sim/sim';
 import { HEAL, downPrompt, HURT, lessonPrompt } from './battery-text';
 import { drawKeys, rowWidth } from './key-caps';
 import type { YardPrompt } from './yard-text';
@@ -36,8 +34,6 @@ export const promptAt = (paint: { x: number; y: number; w: number; h: number }, 
   const x = Math.max(3, Math.round(paint.x + paint.w * 0.239 - wd)), clear = x + wd <= paint.x + paint.w * 0.327;
   return { x, y: Math.max(3, Math.floor(paint.y + (clear ? paint.h * 0.2 : 0)) - h) };
 };
-/** Survive: the power-ups panel (top left) and the run-over card. */
-const PKW = 150, PKH = 4 * 13 + 2, OVW = 220, OVH = 132;
 
 /** What a device's bar shows. Each new kind of defence is one more of these. */
 interface DeviceBar { el: Element; name: string; plate: string; rim: string }
@@ -71,15 +67,13 @@ const place = (l: HudLayer, x: number, y: number): void => { l.x = x; l.y = y; }
 export class HudCore {
   private tc = X.canvas(TW, TH);
   private c = X.canvas(CW, CH);
-  private pk = X.canvas(PKW, PKH);
-  private ov = X.canvas(OVW, OVH);
   /**
-   * The canvases, back to front: `top` the wave strip at the top of the view or a lesson's prompt over the health panel, `bar` the rune bar and
-   * its chips at the bottom, `perks` Survive's power-ups (top left), `over` its run-over card (centre).
+   * The canvases, back to front: `top` a lesson's prompt over the health panel, `bar` the
+   * rune bar and its chips at the bottom.
    */
   /** Where the prompt now showing is (HUD px), or null for none. */
   plate: { x: number; y: number; w: number; h: number } | null = null;
-  readonly layers = { top: layer(this.tc.c), bar: layer(this.c.c), perks: layer(this.pk.c, false), over: layer(this.ov.c, false) };
+  readonly layers = { top: layer(this.tc.c), bar: layer(this.c.c) };
   /** Seconds (sim time) when each element last ran dry or was spent, for seat 0. */
   readonly dryAt = new Float64Array(N_EL + 1).fill(-9);
   readonly spentAt = new Float64Array(N_EL + 1).fill(-9);
@@ -93,90 +87,9 @@ export class HudCore {
    * last spell, so without this the chip showed that old combo on every swing (#2). Kept per sim step (noteStep).
    */
   private spellRecovery = false;
-  private pkKey = '';
 
   /** Whose runes and queue the HUD shows: the local player's seat (online it isn't always 0). */
   constructor(public seat = 0) {}
-
-  /** One player's picks, stacked: [power-up, element, count] in the order first taken. */
-  private picksOf(w: World, s: number): [number, number, number][] {
-    const r = w.run!, out: [number, number, number][] = [];
-    for (let k = 0; k < r.logN[s]; k++) {
-      const pu = r.log[s * PICK_LOG + k], el = r.logEl[s * PICK_LOG + k];
-      const same = out.find((q) => q[0] === pu && q[1] === el);
-      if (same) same[2]++; else out.push([pu, el, 1]);
-    }
-    return out;
-  }
-
-  /** Survive: who holds which power-ups, as badges in a row per player (top left). */
-  private drawPerks(w: World): void {
-    const r = w.run;
-    this.layers.perks.visible = !!r;
-    if (!r) return;
-    const seats: number[] = [];
-    for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) seats.push(s);
-    const key = seats.map((s) => `${s}:${Array.from(r.log.subarray(s * PICK_LOG, s * PICK_LOG + r.logN[s])).join(',')}/${Array.from(r.logEl.subarray(s * PICK_LOG, s * PICK_LOG + r.logN[s])).join(',')}`).join(';');
-    if (key === this.pkKey) return;
-    this.pkKey = key;
-    const c = this.pk.x;
-    c.clearRect(0, 0, PKW, PKH); c._fs = null;
-    seats.forEach((s, row) => {
-      const y = 1 + row * 13, team = X.TEAMS[s % 4], picks = this.picksOf(w, s);
-      X.rect(c, 0, y, 13, 11, '#0a0810'); X.rect(c, 1, y + 1, 11, 9, team.dark); X.text(c, 'P' + (s + 1), 2, y + 3, team.light);
-      if (!picks.length) { X.text(c, '-', 16, y + 3, '#4a4560'); return; }
-      let x = 15;
-      for (const [pu, el, n] of picks) {
-        if (x > PKW - 12) break;
-        badge(c, perkOf(pu, el), x, y + 1);
-        x += 10;
-        if (n > 1) { X.rect(c, x - 1, y + 3, 9, 7, '#0a0810'); X.text(c, '×' + n, x, y + 4, '#cfc9e6'); x += 9; }
-        x += 1;
-      }
-    });
-    this.layers.perks.dirty = true;
-  }
-
-  /** Survive: the run is over. Waves survived, everyone's power-ups, and how to go again. */
-  private drawOver(w: World, t: number, viewW: number, viewH: number): void {
-    const r = w.run, on = !!r && w.enc.state[0] === PHASE_ENC.over;
-    this.layers.over.visible = on;
-    if (!on) return;
-    const c = this.ov.x;
-    c.clearRect(0, 0, OVW, OVH); c._fs = null;
-    X.rect(c, 0, 0, OVW, OVH, '#0a0810'); X.rect(c, 1, 1, OVW - 2, OVH - 2, '#141220'); X.rect(c, 1, 1, OVW - 2, 1, '#3a3450');
-    const mid = (str: string, y: number, col: string, k = 1) => X.text(c, str, Math.round(OVW / 2 - (str.length * 4 - 1) * k / 2), y, col, '#0a0810', k);
-    mid('THE WIZARDS FELL', 7, '#ff6a6a', 2);
-    const n = r!.state[1];
-    mid(`WAVES SURVIVED: ${n}`, 23, '#ffd860');
-    mid(`FELL ON WAVE ${r!.state[4]}`, 31, '#8a8498');
-    // everyone's picks, badge and name, wrapping under the player's tab
-    let y = 43;
-    for (let s = 0; s < MAX_SEATS; s++) {
-      if (!w.seats.active[s]) continue;
-      const team = X.TEAMS[s % 4], picks = this.picksOf(w, s);
-      X.rect(c, 8, y, 13, 11, team.dark); X.text(c, 'P' + (s + 1), 10, y + 3, team.light);
-      if (!picks.length) X.text(c, 'NO POWER-UPS', 26, y + 3, '#4a4560');
-      let x = 26;
-      for (const [pu, el, k] of picks) {
-        const p = perkOf(pu, el), label = p.name.toUpperCase() + (k > 1 ? ' ×' + k : ''), wd = 12 + label.length * 4 + 6;
-        if (x + wd > OVW - 6 && x > 26) { x = 26; y += 12; }
-        if (y > OVH - 30) break;
-        badge(c, p, x, y + 1);
-        X.text(c, label, x + 12, y + 3, p.ramp[1]);
-        x += wd;
-      }
-      y += 14;
-    }
-    const h = Math.min(OVH, y + 14);
-    const ready = r!.state[3] >= T(SURVIVE_TIMES.restartAfter);
-    if (ready && Math.floor(t * 2.5) % 2 === 0) mid('SPACE: NEW RUN', h - 11, '#e8e4f0');
-    else if (!ready) mid('...', h - 11, '#4a4560');
-    // the card ends under its last line (the canvas is the tallest it can be)
-    c.clearRect(0, h, OVW, OVH - h); X.rect(c, 0, h - 1, OVW, 1, '#0a0810');
-    this.layers.over.dirty = true;
-    place(this.layers.over, Math.round(viewW / 2 - OVW / 2), Math.round(viewH / 2 - h / 2 - 20));
-  }
 
   /** What a mode's banner may draw with (room-views.ts). */
   private readonly bannerKit: BannerKit = { lesson: (w, t) => this.drawLesson(w, t), prompt: (p, t) => this.drawPrompt(p, t), seat: () => this.seat };
@@ -217,63 +130,12 @@ export class HudCore {
     this.plate = { x: at.x, y: at.y, w: wd + 2, h: hh };
   }
 
-  /** The wave director's state: the lull's countdown and the incoming mix, the wave's foes left. */
-  private drawWave(w: World, t: number, viewW: number): void {
+  /** A mode's own banner (the battery's lesson, the yard's), where it has one; the waves' is wave-panel.ts. */
+  private drawBanner(w: World, t: number): void {
     this.plate = null;
-    const c = this.tc.x, st = w.enc.state, e = w.enc;
+    const c = this.tc.x, room = roomView(w);
     c.clearRect(0, 0, TW, TH); c._fs = null;
-    const room = roomView(w);
-    if (room.banner) { room.banner(this.bannerKit, w, t); return; } // the mode draws its own (the battery's lesson)
-    this.layers.top.visible = st[0] !== PHASE_ENC.off;
-    if (!this.layers.top.visible) return;
-    const secs = Math.ceil(st[2] / 60);
-    let line = '', sub = '';
-    if (st[0] === PHASE_ENC.lull) {
-      line = `WAVE ${st[1]} IN ${secs}S - PREPARE`;
-      const mix: string[] = [];
-      for (let p = 0; p < MAX_PORTALS; p++) if (e.total[p] && e.arch[p]) mix.push(`${ARCHETYPES[e.arch[p]].name} ×${e.total[p]}`);
-      sub = mix.join('  ');
-    } else if (st[0] === PHASE_ENC.wave) {
-      let foes = 0, left = 0;
-      for (let i = 0; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) foes++;
-      for (let p = 0; p < MAX_PORTALS; p++) left += e.left[p];
-      line = `WAVE ${st[1]}`; sub = `${foes + left} LEFT`;
-    } else if (w.run && w.run.choose[this.seat]) {
-      // +1 to three: the element keys pick, and the blanks fill in as you tap
-      const r = w.run, at = this.seat * 3;
-      line = '+1 TO: ' + [0, 1, 2].map((k) => (r.chosen[at + k] ? elementName(r.chosen[at + k]) : '_')).join(' ');
-      sub = 'TAP THREE ELEMENT KEYS (NOT SHIELD OR SIGIL)';
-    } else if (st[0] === PHASE_ENC.pick && w.run) {
-      // which altar am I on (or nearest), and who still has to choose
-      const r = w.run, b = w.bodies, me = this.seat;
-      let near = -1, nd = 1e9;
-      for (let a = 0; a < N_ALTARS; a++) { const d = Math.hypot(b.x[me] - r.ax[a], b.y[me] - r.ay[a]); if (r.offer[a] && d < nd) { nd = d; near = a; } }
-      const left = [];
-      for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && !w.bodies.downed[s] && (r.picked[s] < 0 || r.choose[s])) left.push('P' + (s + 1));
-      if (r.picked[me] >= 0) { line = 'PICKED: ' + perkOf(r.offer[r.picked[me]], r.offerEl[r.picked[me]]).name; sub = left.length ? `WAITING FOR ${left.join(' ')}` : ''; }
-      else {
-        line = 'PICK A POWER-UP: STAND ON AN ALTAR';
-        sub = near >= 0 && nd < 2.2 ? perkOf(r.offer[near], r.offerEl[near]).rule : 'NO RUSH: THE WAVE WAITS FOR EVERYONE';
-      }
-    } else if (st[0] === PHASE_ENC.over) { line = 'RUN OVER'; sub = `WAVES SURVIVED: ${w.run ? w.run.state[1] : st[3]}`; }
-    else { line = `BREATHER ${secs}S`; sub = `${st[3]} CLEARED`; }
-    // Rally in progress: who is bringing whom back, and how far along
-    if (w.run && st[0] !== PHASE_ENC.over) {
-      for (let d = 0; d < MAX_SEATS; d++) {
-        const by = w.run.rallyBy[d];
-        if (by >= 0 && w.run.rally[d] > 0) sub += `${sub ? '  ' : ''}P${by + 1} RALLYING P${d + 1} ${Math.floor((100 * w.run.rally[d]) / T(PERKS.rallyTime))}%`;
-      }
-    }
-    // Echo is a one-wave power: say so while it lasts
-    if (w.run && w.run.echoOn[this.seat] && (st[0] === PHASE_ENC.lull || st[0] === PHASE_ENC.wave)) sub += `${sub ? '  ' : ''}ECHO: YOUR SPELLS GO OFF TWICE`;
-    line = X.fontText(line); sub = X.fontText(sub);
-    const wd = Math.max(line.length, sub.length) * 4 + 10, x = Math.round(TW / 2 - wd / 2);
-    X.rect(c, x - 1, 0, wd + 2, sub ? 17 : 10, '#0a0810'); X.rect(c, x, 1, wd, sub ? 15 : 8, '#1a1726');
-    const pulse = st[0] === PHASE_ENC.lull && secs <= 3 && Math.floor(t * 4) % 2 === 0;
-    X.text(c, line, Math.round(TW / 2 - line.length * 2), 3, pulse ? '#ffffff' : '#ffd860');
-    if (sub) X.text(c, sub, Math.round(TW / 2 - sub.length * 2), 10, '#8a8498');
-    this.layers.top.dirty = true;
-    place(this.layers.top, Math.round(viewW / 2 - TW / 2), 3);
+    if (room.banner) room.banner(this.bannerKit, w, t); else this.layers.top.visible = false;
   }
 
   /** Feed it each tick's events (dry runes, casts). */
@@ -314,10 +176,7 @@ export class HudCore {
 
   /** Redraws the HUD for time t (sim seconds) and places it at the bottom of a view w x h art px. */
   draw(w: World, t: number, viewW: number, viewH: number): void {
-    this.drawWave(w, t, viewW);
-    this.drawPerks(w);
-    place(this.layers.perks, 3, 3);
-    this.drawOver(w, t, viewW, viewH);
+    this.drawBanner(w, t);
     const s = w.seats, i = this.seat;
     // Locked elements (a chapter's gating: max 0) show as empty sockets in the whole bar, filling in as
     // they're given; the bar shows once any rune is.

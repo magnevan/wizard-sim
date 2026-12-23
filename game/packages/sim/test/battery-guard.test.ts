@@ -71,6 +71,19 @@ describe('the sergeant at the battery', () => {
     expect(Math.hypot(w.bodies.x[her] - w.bodies.x[0], w.bodies.y[her] - w.bodies.y[0])).toBeLessThan(9);
   });
 
+  it('the fight won, walks up beside the crystal before she speaks of it, and goes back once she has sent you west', () => {
+    const w = createWorld(1, 1, { room: 'opening', checkpoint: 'battery-repair' }), [x, y] = siteOf(w.def).well!, [, gy] = gate(w);
+    w.bodies.x[0] = x - 2; w.bodies.y[0] = y - 6;
+    until(w, () => captionNow(w, [0])?.key === 'getItLit', 6);
+    const her = sergeantAtGate(w), off = () => Math.hypot(w.bodies.x[her] - x, w.bodies.y[her] - y);
+    expect(off()).toBeLessThan(6);
+    until(w, () => w.battery!.mend[2] > 0, 1);
+    w.bodies.burn[w.battery!.mend[2] - 1] = 60;
+    until(w, () => captionNow(w, [0])?.key === 'goWest', 20);
+    expect(off()).toBeLessThan(6);
+    until(w, () => Math.abs(w.bodies.y[her] - gy) < 5, 20);
+  });
+
   it('brings one guard, and whoever of the sinking was saved', () => {
     for (const [n, saved] of [[1, 0], [2, 2], [4, 3]]) {
       const w = dry(n, saved);
@@ -157,11 +170,12 @@ describe('the sergeant at the battery', () => {
     step(w, NONE); step(w, NONE);
     const her = sergeantAtGate(w);
     expect(her).toBeGreaterThan(0);
+    const other = people(w).find((i) => i !== her)!;
     for (let t = 0; t < 60; t++) step(w, NONE);
-    expect(w.bodies.face[her]).toBe(0.75);
+    expect(w.bodies.face[other]).toBe(0.75);
     w.battery!.wellT[2] = 1;
     for (let t = 0; t < T(12); t++) { step(w, NONE); }
-    expect(w.bodies.face[her]).toBe(0.5);
+    expect(w.bodies.face[her]).toBe(0.5); // (the other has left to lead)
   });
 
   it('is gone from the world while nobody is near, back at her post when somebody is, and in the yard no more', () => {

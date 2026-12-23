@@ -1,142 +1,152 @@
 /**
- * Off-screen marks, for an arena the camera pans over: a small pixel arrow on the edge of the
- * view for enemies outside it (red; bigger for a pack), one in the seat's colour for each wizard
- * outside it (blinking while downed), and a pulsing violet diamond for each open portal, pointing
- * the way. Enemies close together share one mark, so a wave coming in reads
- * as a few marks, not a fringe of them. Drawn in the HUD layer (it doesn't zoom), in whole pixels.
- *
- * This half only works out the pixels and hands them, a colour at a time, to a sink: the 3D view's HUD
- * (view3d/hud3d.ts) draws them on a 2D canvas.
+ * Off-screen marks, for an arena the camera pans over: a dart on the edge of the view for enemies outside it (red;
+ * bigger for a pack), one in the seat's colour with their number for each wizard outside it (pulsing while downed), a
+ * violet flame for each open portal and a gold star for the altars, each pointing the way. Enemies close together share
+ * one mark, so a wave coming in reads as a few marks, not a fringe of them. `edgeMarks` says what is marked and where;
+ * `paintMarks` draws them on a canvas of their own (view3d/hud3d.ts), smooth, in the painted HUD's dress.
  */
 import { ARCH, KIND, MAX_PORTALS, N_ALTARS, MAX_SEATS, PHASE_ENC, YTAG, drillBody, type World } from '@wizard-sim/sim';
 import { TEAMS } from './art/px';
 
-const hex = (css: string): number => parseInt(css.slice(1), 16);
-const ENEMY = 0xff5a46, ENEMY_HOT = 0xffc0a0, PORTAL = 0xc77dff, PORTAL_HOT = 0xf0d8ff, ALTAR = 0xffd860, ALTAR_HOT = 0xfff6d0, EDGE = 0x120e1a;
-/** Inset from the edge of the play area, HUD px. */
-const INSET = 6;
-/** Marks closer than this along the edge merge, HUD px. */
-const BUCKET = 12;
+/** px at a view 1080 high: how far in from the edge a mark stands, and how near along the edge enemies' marks merge. */
+const INSET = 44, BUCKET = 48;
+/** An enemy pack this big gets the bigger dart, and this big a pulsing one. */
+const PACK = 3, HORDE = 5;
 
-/** What the marks need of a camera: the pixel view's Camera has it all; the 3D view gives its own. */
+export interface EdgeMark {
+  kind: 'foe' | 'wizard' | 'portal' | 'altars';
+  /** screen px: where it stands; (ux, uy) the way it points */
+  x: number; y: number; ux: number; uy: number;
+  /** how many it stands for (a pack of enemies) */
+  n: number;
+  /** a wizard's seat, and whether they are down */
+  seat?: number; down?: boolean;
+}
+
+/** Same px: the least there is between two marks, and between a mark's middle and a panel. */
+const GAP = 46, CLEAR = 48;
+
+type Side = 'left' | 'right' | 'top' | 'bottom';
+/** A place `s` px along a side of the view, and the way to what is marked there. */
+interface Spot { side: Side; s: number; ux: number; uy: number }
+
+/** What the marks need of a camera. */
 export interface EdgeCamera {
-  /** Marks show only while the camera follows (one local seat, or an arena bigger than the view). */
-  readonly following: boolean;
-  /** Screen px per HUD px. */
-  readonly base: number;
   /** The play area on screen (screen px), between whatever the HUD covers. */
   playRect(): { x0: number; y0: number; x1: number; y1: number };
   /** A world point -> screen px. */
   viewToScreen(x: number, y: number): { x: number; y: number };
-  /** HUD px above that point the marks aim at (the pixel view: 6, the body rather than its feet). */
-  readonly aimLift?: number;
 }
 
-/** Takes one colour's pixels (x, y in HUD px, w, h), as rects. */
-export type RectSink = (rects: readonly (readonly [number, number, number, number])[], col: number) => void;
+/** A panel lying over the view, screen px. */
+export interface Cover { x0: number; y0: number; x1: number; y1: number }
 
-export class EdgeMarksCore {
-  private px: [number, number][] = [];
-  private ex: [number, number][] = [];
-  private out: [number, number, number, number][] = [];
-  private sink: RectSink = () => {};
-
-  draw(w: World, cam: EdgeCamera, ct: number, at: (i: number) => [number, number], sink: RectSink): void {
-    if (!cam.following || w.enc.state[0] === PHASE_ENC.over) return;
-    this.sink = sink;
-    const k = cam.base, r = cam.playRect(), lift = cam.aimLift ?? 6;
-    const X0 = r.x0 / k + INSET, Y0 = r.y0 / k + INSET, X1 = r.x1 / k - INSET, Y1 = r.y1 / k - INSET;
-    const mx = (X0 + X1) / 2, my = (Y0 + Y1) / 2;
-    /** Where on the edge a world point off screen is marked, and the way to it; null when it is in view. */
-    const place = (x: number, y: number): [number, number, number, number] | null => {
-      const p = cam.viewToScreen(x, y), hx = p.x / k, hy = p.y / k - lift; // aim at the body, not its feet
-      if (hx >= X0 - INSET && hx <= X1 + INSET && hy >= Y0 - INSET && hy <= Y1 + INSET) return null;
-      const dx = hx - mx, dy = hy - my;
-      const t = Math.min(dx ? ((dx > 0 ? X1 : X0) - mx) / dx : Infinity, dy ? ((dy > 0 ? Y1 : Y0) - my) / dy : Infinity);
-      const l = Math.hypot(dx, dy) || 1;
-      return [Math.round(mx + dx * t), Math.round(my + dy * t), dx / l, dy / l];
-    };
-    // enemies, merged along the edge
-    const packs = new Map<number, { x: number; y: number; ux: number; uy: number; n: number }>();
-    const b = w.bodies;
-    for (let i = MAX_SEATS; i < b.kind.length; i++) {
-      if (b.kind[i] !== KIND.enemy || (w.yard && w.yard.tag[i] !== YTAG.none && w.yard.tag[i] !== YTAG.goblin) || w.inf?.tag[i] || w.battery?.raid[i] || drillBody(b.arch[i]) || b.arch[i] === ARCH.heap) continue; // the old yard's straw, sack and sparring soldiers, the infirmary's vine knots, the drum's bodies, the battery's raiders: no threat
-      const [x, y] = at(i), m = place(x, y);
-      if (!m) continue;
-      const key = Math.round(m[0] / BUCKET) * 4096 + Math.round(m[1] / BUCKET);
-      const p = packs.get(key);
-      if (p) { p.n++; p.ux += m[2]; p.uy += m[3]; } else packs.set(key, { x: m[0], y: m[1], ux: m[2], uy: m[3], n: 1 });
+/** The marks for everything worth knowing about that is off screen; `k`: screen px per px of a view 1080 high; `at`: where body i is drawn;
+ * `covers`: the panels over the view, which the marks keep clear of. */
+export function edgeMarks(w: World, cam: EdgeCamera, k: number, at: (i: number) => [number, number], covers: readonly Cover[] = []): EdgeMark[] {
+  const out: EdgeMark[] = [];
+  if (w.enc.state[0] === PHASE_ENC.over) return out;
+  const r = cam.playRect(), inset = INSET * k, gap = GAP * k, clear = CLEAR * k;
+  const X0 = r.x0 + inset, Y0 = r.y0 + inset, X1 = r.x1 - inset, Y1 = r.y1 - inset, mx = (X0 + X1) / 2, my = (Y0 + Y1) / 2;
+  /** The way to a world point off screen, and where along the view's edge it is marked; null when it is in view. */
+  const place = (x: number, y: number): Spot | null => {
+    const p = cam.viewToScreen(x, y);
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || (p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1)) return null;
+    const dx = p.x - mx, dy = p.y - my, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
+    const tx = dx ? ((dx > 0 ? X1 : X0) - mx) / dx : Infinity, ty = dy ? ((dy > 0 ? Y1 : Y0) - my) / dy : Infinity;
+    return tx < ty ? { side: dx > 0 ? 'right' : 'left', s: my + dy * tx, ux, uy } : { side: dy > 0 ? 'bottom' : 'top', s: mx + dx * ty, ux, uy };
+  };
+  /** Where a mark `s` along a side stands: on the edge, or just past a panel that lies there. */
+  const stand = (side: Side, s: number): { x: number; y: number } => {
+    const x = side === 'left' ? X0 : side === 'right' ? X1 : s, at = side === 'top' ? Y0 : side === 'bottom' ? Y1 : s;
+    let y = at;
+    for (const c of covers) if (x > c.x0 - clear && x < c.x1 + clear && at > c.y0 - clear && at < c.y1 + clear) y = c.y0 + c.y1 < r.y0 + r.y1 ? Math.max(y, c.y1 + clear) : Math.min(y, c.y0 - clear);
+    return { x, y };
+  };
+  /** Adds a mark, at the free spot nearest its own along the edge: foes chase a friend off screen, so theirs is the same way. */
+  const add = (m: Omit<EdgeMark, 'x' | 'y' | 'ux' | 'uy'>, q: Spot): void => {
+    const upright = q.side === 'left' || q.side === 'right', lo = upright ? Y0 : X0, hi = upright ? Y1 : X1, step = gap / 4;
+    let at = stand(q.side, q.s);
+    for (let i = 1; out.some((o) => Math.hypot(o.x - at.x, o.y - at.y) < gap) && i < 80; i++) {
+      const s = q.s + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * step;
+      if (s >= lo && s <= hi) at = stand(q.side, s);
     }
-    const hot = Math.floor(ct * 4) % 2 === 0;
-    for (const p of packs.values()) {
-      const l = Math.hypot(p.ux, p.uy) || 1;
-      this.arrow(p.x, p.y, p.ux / l, p.uy / l, p.n >= 3 ? 4 : 3, p.n >= 5 && hot ? ENEMY_HOT : ENEMY);
-    }
-    // wizards off screen (each screen follows its own: Survive Review Q8): an arrow in their seat's
-    // colour with a light rim, so it never reads as an enemy's; a downed one blinks (go rally them)
-    for (let s = 0; s < MAX_SEATS; s++) {
-      if (b.kind[s] !== KIND.wizard) continue;
-      const [x, y] = at(s), m = place(x, y);
-      if (!m) continue;
-      const pal = TEAMS[s % TEAMS.length], down = !!b.downed[s];
-      const col = hex(down && hot ? pal.trim : pal.light), rim = hex(down ? pal.deep : pal.trim);
-      this.arrow(m[0], m[1], m[2], m[3], 4, col, rim);
-      // a head behind the arrow: a dot in the seat's main colour
-      const hx = m[0] - Math.round(m[2] * 6), hy = m[1] - Math.round(m[3] * 6);
-      sink([[hx - 2, hy - 1, 5, 3], [hx - 1, hy - 2, 3, 5]], rim);
-      sink([[hx - 1, hy - 1, 3, 3]], hex(pal.main));
-    }
-    // open portals (the next wave's, during the lull and the pick; still spilling, during the wave)
-    for (let q = 0; q < MAX_PORTALS; q++) {
-      if (!w.enc.total[q] || !w.enc.left[q]) continue;
-      const m = place(w.enc.px[q], w.enc.py[q]);
-      if (!m) continue;
-      this.portal(m[0], m[1], m[2], m[3], hot ? PORTAL_HOT : PORTAL);
-    }
-    this.altars(w, place, hot);
+    out.push({ ...m, ...at, ux: q.ux, uy: q.uy });
+  };
+  const b = w.bodies, run = w.run;
+  // the wizards first, so theirs keep their places: each screen follows its own
+  for (let s = 0; s < MAX_SEATS; s++) {
+    const q = b.kind[s] === KIND.wizard ? place(...at(s)) : null;
+    if (q) add({ kind: 'wizard', n: 1, seat: s, down: !!b.downed[s] }, q);
   }
-
-  /** Survive's pick: one gold mark toward the altars while they are off screen, as they rise somewhere else each time. */
-  private altars(w: World, place: (x: number, y: number) => [number, number, number, number] | null, hot: boolean): void {
-    const r = w.run;
-    if (!r || w.enc.state[0] !== PHASE_ENC.pick) return;
+  // Survive's pick: one mark toward the altars while they are off screen, as they rise somewhere else each time
+  if (run && w.enc.state[0] === PHASE_ENC.pick) {
     let x = 0, y = 0;
-    for (let a = 0; a < N_ALTARS; a++) { x += r.ax[a] / N_ALTARS; y += r.ay[a] / N_ALTARS; }
-    const m = place(x, y);
-    if (m) this.portal(m[0], m[1], m[2], m[3], hot ? ALTAR_HOT : ALTAR);
+    for (let a = 0; a < N_ALTARS; a++) { x += run.ax[a] / N_ALTARS; y += run.ay[a] / N_ALTARS; }
+    const q = place(x, y);
+    if (q) add({ kind: 'altars', n: 1 }, q);
   }
+  // open portals (the next wave's, during the lull and the pick; still spilling, during the wave)
+  for (let i = 0; i < MAX_PORTALS; i++) {
+    const q = w.enc.total[i] && w.enc.left[i] ? place(w.enc.px[i], w.enc.py[i]) : null;
+    if (q) add({ kind: 'portal', n: 1 }, q);
+  }
+  // enemies, merged along the edge
+  const packs = new Map<string, Spot & { n: number }>();
+  for (let i = MAX_SEATS; i < b.kind.length; i++) {
+    if (b.kind[i] !== KIND.enemy || (w.yard && w.yard.tag[i] !== YTAG.none && w.yard.tag[i] !== YTAG.goblin) || w.inf?.tag[i] || w.battery?.raid[i] || drillBody(b.arch[i]) || b.arch[i] === ARCH.heap) continue; // the old yard's straw, sack and sparring soldiers, the infirmary's vine knots, the drum's bodies, the battery's raiders: no threat
+    const q = place(...at(i));
+    if (!q) continue;
+    const key = `${q.side}${Math.round(q.s / (BUCKET * k))}`, p = packs.get(key);
+    if (p) { p.s += q.s; p.ux += q.ux; p.uy += q.uy; p.n++; } else packs.set(key, { ...q, n: 1 });
+  }
+  for (const p of packs.values()) { const l = Math.hypot(p.ux, p.uy) || 1; add({ kind: 'foe', n: p.n }, { side: p.side, s: p.s / p.n, ux: p.ux / l, uy: p.uy / l }); }
+  return out.reverse(); // the wizards' drawn last, on top
+}
 
-  /** A pixel arrow pointing (ux, uy), tip ahead of (x, y), with a rim (dark, unless given). */
-  private arrow(x: number, y: number, ux: number, uy: number, r: number, col: number, rim = EDGE): void {
-    const inside = (i: number, j: number, rr: number) => {
-      const a = i * ux + j * uy, c = -i * uy + j * ux;
-      return a <= rr && a >= -rr * 0.55 && Math.abs(c) <= (rr - a) * 0.75 + 0.35;
+const RIM = '#170c14', GOLD = '#ffd98a';
+/** Draws the marks; `t` seconds, for their pulse. */
+export function paintMarks(c: CanvasRenderingContext2D, marks: readonly EdgeMark[], k: number, t: number): void {
+  const beat = 0.5 + 0.5 * Math.sin(t * 6.5);
+  for (const m of marks) {
+    const big = m.kind === 'foe' ? (m.n >= PACK ? 1.25 : 1) : 1.15;
+    c.save();
+    c.translate(m.x, m.y); c.scale(k * big, k * big); c.lineJoin = 'round';
+    c.shadowColor = '#000a'; c.shadowBlur = 7 * k;
+    const a = Math.atan2(m.uy, m.ux);
+    /** a swept dart, its tip toward the thing; `back`: how far from the middle it starts */
+    const dart = (back: number, len: number, half: number, light: string, dark: string, rim: string) => {
+      c.save(); c.rotate(a);
+      const g = c.createLinearGradient(back, 0, back + len, 0); g.addColorStop(0, dark); g.addColorStop(1, light);
+      c.beginPath(); c.moveTo(back + len, 0); c.quadraticCurveTo(back + len * 0.35, half * 0.45, back, half); c.quadraticCurveTo(back + len * 0.28, 0, back, -half); c.quadraticCurveTo(back + len * 0.35, -half * 0.45, back + len, 0); c.closePath();
+      c.lineWidth = 5; c.strokeStyle = rim; c.stroke(); c.shadowBlur = 0; c.fillStyle = g; c.fill();
+      c.restore();
     };
-    this.px.length = 0; this.ex.length = 0;
-    for (let j = -r - 2; j <= r + 2; j++) for (let i = -r - 2; i <= r + 2; i++) {
-      if (inside(i, j, r)) this.px.push([i, j]); else if (inside(i, j, r + 1.3)) this.ex.push([i, j]);
+    /** a medallion in a gilt ring */
+    const disc = (r: number, light: string, dark: string, ring: string) => {
+      const g = c.createRadialGradient(-r * 0.3, -r * 0.4, r * 0.1, 0, 0, r); g.addColorStop(0, light); g.addColorStop(1, dark);
+      c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.lineWidth = 6; c.strokeStyle = RIM; c.stroke(); c.shadowBlur = 0; c.fillStyle = g; c.fill(); c.lineWidth = 2.4; c.strokeStyle = ring; c.stroke();
+    };
+    if (m.kind === 'foe') {
+      const hot = m.n >= HORDE ? beat : 0;
+      dart(-9, 25, 11, hot > 0.5 ? '#ffd0b0' : '#ff8a66', '#c22a20', RIM);
+    } else if (m.kind === 'wizard') {
+      const pal = TEAMS[m.seat! % TEAMS.length];
+      if (m.down) c.globalAlpha = 0.55 + 0.45 * beat;
+      dart(12, 17, 10, pal.light, pal.main, RIM); disc(14, pal.light, pal.main, m.down ? '#ff6a5a' : GOLD);
+      c.fillStyle = '#fff'; c.strokeStyle = RIM; c.lineWidth = 3; c.font = "700 16px 'Palatino Linotype', Georgia, serif"; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.strokeText(String(m.seat! + 1), 0, 1); c.fillText(String(m.seat! + 1), 0, 1);
+    } else if (m.kind === 'portal') {
+      dart(13, 17, 10, '#e2b0ff', '#8a35e0', RIM); disc(15, '#4a1590', '#1a0636', '#c78bff');
+      // a small flame of the portal's own fire
+      c.beginPath(); c.moveTo(0, -11); c.bezierCurveTo(7, -3, 8, 8, 0, 9); c.bezierCurveTo(-8, 8, -6, 0, -2.5, -3); c.bezierCurveTo(-1, -5, 0, -8, 0, -11); c.closePath();
+      c.fillStyle = beat > 0.5 ? '#d9a0ff' : '#b970f8'; c.fill();
+    } else {
+      dart(13, 17, 10, '#ffeeb8', '#d8942c', RIM); disc(15, '#5a3a18', '#2a1608', GOLD);
+      c.beginPath();
+      for (let i = 0; i < 8; i++) { const q = (i * Math.PI) / 4 - Math.PI / 2, d = i % 2 ? 3.4 : 10 + beat; c.lineTo(Math.cos(q) * d, Math.sin(q) * d); }
+      c.closePath(); c.fillStyle = '#ffe49a'; c.fill();
     }
-    this.fill(x, y, this.ex, rim); this.fill(x, y, this.px, col);
-  }
-
-  /** A portal: a diamond with a notch of arrow toward it. */
-  private portal(x: number, y: number, ux: number, uy: number, col: number): void {
-    this.px.length = 0; this.ex.length = 0;
-    const cx = x - Math.round(ux * 4), cy = y - Math.round(uy * 4);
-    for (let j = -6; j <= 6; j++) for (let i = -6; i <= 6; i++) {
-      const d = Math.abs(i) + Math.abs(j);
-      if (d <= 4) this.px.push([cx - x + i, cy - y + j]); else if (d <= 5) this.ex.push([cx - x + i, cy - y + j]);
-    }
-    this.fill(x, y, this.ex, EDGE); this.fill(x, y, this.px, col);
-    // a dark eye in the middle, and the way to the portal
-    this.sink([[cx - 1, cy, 3, 1], [cx, cy - 1, 1, 3]], EDGE);
-    this.arrow(x + Math.round(ux * 4), y + Math.round(uy * 4), ux, uy, 3, col);
-  }
-
-  private fill(x: number, y: number, pts: [number, number][], col: number): void {
-    if (!pts.length) return;
-    this.out.length = 0;
-    for (const [i, j] of pts) this.out.push([x + i, y + j, 1, 1]);
-    this.sink(this.out, col);
+    c.restore();
   }
 }

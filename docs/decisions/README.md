@@ -67,6 +67,10 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-22 · [The opening starts with one Sigil, and the well gives one Life](design/2026-12-22-one-sigil-one-life.md)
 
+### Shield and walls
+
+- 2026-12-23 · [A Shield wall goes anywhere you can point, and a drag is always straight](design/2026-12-23-shield-walls-anywhere.md)
+
 ### Sigil, devices, the Double
 
 - 2026-12-22 · [Conjuring a weapon while you hold one takes over its Binding at once](design/2026-12-22-weapon-swap-takes-its-binding.md) · *proposed*
@@ -401,6 +405,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Client and UI
 
+- 2026-12-23 · [The waves' panels are page elements, the edge marks are drawn](code/2026-12-23-painted-wave-panels.md)
 - 2026-12-22 · [The lobby runs before the game loads, and hands its connections to it in the same page](code/2026-12-22-lobby-before-the-game.md)
 - 2026-12-22 · [The lobby's court is a photograph; only its wizards are live](code/2026-12-22-lobby-stage.md)
 - 2026-12-22 · [A report carries the match as a snapshot and everyone's inputs, so it can be played again](code/2026-12-22-match-log.md)
@@ -420,6 +425,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [The way out of the graduation court is drawn in its paving, and its lawns are railed behind](code/2026-12-22-graduation-court-ground.md)
 - 2026-12-22 · [The guards' yard on the map: a wall that holds its own bank, a closed lawn](code/2026-12-22-guards-yard-on-the-map.md)
 - 2026-12-22 · [The road's straw and thorns are the sim's own bodies, laid from the room's markers](code/2026-12-22-road-dressing.md)
+- 2026-12-22 · [The road lamps up to the battery are laid from the road](code/2026-12-22-road-lamps-follow-the-road.md)
 - 2026-12-22 · [Road glyphs are laid as paving stones, from shapes in code](code/2026-12-22-roundels.md)
 - 2026-12-22 · [A scatter never stands a tree where it hides a road](code/2026-12-22-scatter-clear-of-roads.md)
 - 2026-12-22 · [The shut yard's wall, lawn and edges are made by one function over the traced scene](code/2026-12-22-shut-yard-wall-rule.md)

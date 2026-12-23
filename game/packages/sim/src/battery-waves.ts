@@ -43,6 +43,7 @@ import { guardAgain, guardThere, tickGuard } from './battery-guard';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { EV, KIND, MAX_PORTALS, MAX_SEATS, TERRAIN, alive, concMax, infused, runeMax, unlock, wellDry, type World } from './world';
 import { spawnEnemy } from './spawn';
+import { snuffFloor } from './surfaces';
 import { inFight, remaining, runScript, type Script } from './encounter';
 import { getUp } from './rally';
 import { allDown, forgetFalls, tickSink } from './sink';
@@ -216,15 +217,20 @@ const landing = (w: World): number => T(WELL.surge) + T(WELL.land) + T(WELL.stag
 /** From the burst till its Fire has landed on the last wizard nothing hurts anybody (Mode.unhurt). */
 export const crystalHolds = (w: World, i: number): boolean => i < MAX_SEATS && wellDry(w) && !infused(w);
 
-/** What the battery's crystal is doing, for the picture: all of it follows from the world's state. */
+/** How much of what the crystal gives has gone by now, 0 to 1 at the last group of FREE. */
+export const drained = (w: World): number => (w.battery ? Math.min(1, (1 - w.battery.flow[0]) / (WELL.step * FREE.length)) : 0);
+
+/** What the battery's crystal is doing, for the picture: `k` runs 0 to 1 through a state, and is 0 where nothing runs. */
 export interface CrystalState { is: 'healthy' | 'failing' | 'burst' | 'dead' | 'relit'; k: number }
+/** How badly it is failing as you arrive, before it has given up anything: the lotuses already stutter with it. */
+const FAILING_FROM = 0.33;
+/** The crystal's state, from the world's state alone. A well with no battery in play is healthy. */
 export function crystalState(w: World): CrystalState {
   const d = w.battery;
-  if (!d) return { is: 'healthy', k: 0 };
+  if (!d || !siteOf(w.def).well) return { is: 'healthy', k: 0 };
   if (d.wellT[2] > 0) return { is: 'relit', k: Math.min(1, d.wellT[2] / T(WELL.relit)) };
-  if (d.wellT[1] > 0) return d.wellT[1] < T(WELL.burst) ? { is: 'burst', k: d.wellT[1] / T(WELL.burst) } : { is: 'dead', k: 0 };
-  const k = Math.min(1, (1 - d.flow[0]) / (WELL.step * FREE.length));
-  return k > 0 ? { is: 'failing', k } : { is: 'healthy', k: 0 };
+  if (d.wellT[1] > 0) return d.wellT[1] <= T(WELL.burst) ? { is: 'burst', k: d.wellT[1] / T(WELL.burst) } : { is: 'dead', k: 0 };
+  return { is: 'failing', k: FAILING_FROM + (1 - FAILING_FROM) * drained(w) };
 }
 
 /** The crystal gives out with the field clear: whoever was at a defence is put down in an arc north of it, from west to east as they stood, facing it. */
@@ -286,8 +292,13 @@ function tickMend(w: World): void {
   // (nobody to ask for it in a room where nobody speaks)
   if (++m[0] >= T(WELL.wait) || !w.talk) askLight(w);
   if (!m[1]) return;
-  if (!m[2]) { m[2] = spawnEnemy(w, ARCH.crystal, well[0], well[1]) + 1; return; } // (0 when there was no room: tried again)
   const i = m[2] - 1;
+  // (none yet, or no room for it, or something else took it away)
+  if (i < 0 || b.kind[i] !== KIND.enemy || b.arch[i] !== ARCH.crystal) {
+    snuffFloor(w, well[0], well[1], ARCHETYPES[ARCH.crystal].radius); // what the fight left burning there is nobody's answer
+    m[2] = spawnEnemy(w, ARCH.crystal, well[0], well[1]) + 1;
+    return;
+  }
   if (b.burn[i] <= 0 && b.hp[i] >= b.maxHp[i]) return;
   b.kind[i] = KIND.none; m[2] = 0; m[1] = 0;
   w.enc.state[1] = BSTEP.repair; d.wellT[2] = 1;
@@ -298,6 +309,8 @@ function tickMend(w: World): void {
 const driven = (w: World): boolean => w.battery!.drive.some((k) => k >= 0);
 /** Before the well is dry nothing comes while nobody is at a defence. */
 const nobodyAtADefence = (w: World): boolean => !driven(w);
+/** With the last group beaten the crystal gives out whoever is where. */
+const restOfFree = (w: World): boolean => !driven(w) && !(w.enc.state[3] >= FREE.length - 1 && remaining(w) === 0);
 
 /** As you arrive: goblins hacking at the stakes out in front of every defence (they take their spots: holdSpot). */
 function arrivals(w: World): void {
@@ -419,7 +432,7 @@ export const LESSON: Script = {
     { id: 'spray', enter: raiseDowned, groups: [GROUPS[BSTEP.spray]], hold: nobodyAtADefence },
     { id: 'place', enter: raiseDowned, groups: [GROUPS[BSTEP.place]], hold: nobodyAtADefence },
     { id: 'brute', enter: raiseDowned, groups: [GROUPS[BSTEP.brute]], hold: nobodyAtADefence },
-    { id: 'free', enter: raiseDowned, tick: drain, groups: FREE, cycle: 'list', hold: nobodyAtADefence, overlap: BWAVES.overlap, pause: BWAVES.freePause },
+    { id: 'free', enter: raiseDowned, tick: drain, groups: FREE, cycle: 'list', hold: restOfFree, overlap: BWAVES.overlap, pause: BWAVES.freePause },
     { id: 'breath', wait: () => WELL.breath, tick: drain },
     { id: 'hands', enter: burst, groups: HANDS, cycle: 'list', overlap: BWAVES.last, pause: BWAVES.freePause },
     { id: 'after', enter: raiseDowned, end: true },

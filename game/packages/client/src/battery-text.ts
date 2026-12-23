@@ -74,5 +74,5 @@ export function lessonPrompt(w: World, i: number, driving: boolean, lotus: boole
   if (step === BSTEP.hands && !infused(w)) return undefined;
   if (step >= BSTEP.hands) return OWN_FIRE[step];
   if (driving) return lotus && step === BSTEP.ring ? LOTUS_RING : DRIVING[step];
-  if (step <= BSTEP.brute) return lotus ? LOTUS_STEP_UP : STEP_UP;
+  if (step <= BSTEP.free) return lotus ? LOTUS_STEP_UP : STEP_UP;
 }

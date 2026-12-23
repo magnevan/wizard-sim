@@ -28,7 +28,7 @@ const AIM_H = 1.3;
 /** How far (u, along the ground) a point behind the camera is brought toward the target, so it projects the right way. */
 const BEHIND_R = 20;
 
-/** u above the ground the well's crystal ends, where the arrow over it points. */
+/** u above the ground the arrow over the dead well points: clear of the half that still stands. */
 const CRYSTAL_H = 4.5;
 
 export class Hud3D {

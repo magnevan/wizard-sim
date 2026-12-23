@@ -159,7 +159,7 @@ function send(w: World, there: boolean): void {
 
 /**
  * One of them leaves the gate to lead the party: the first saved at the infirmary, else the guard. Their body, and the
- * patient they are (an index into PATIENTS; -1: the guard); undefined with none of them here.
+ * patient they are (an index into PATIENTS; -1: the guard). With nobody near enough for them to be in the world the body is -1.
  */
 export function letGo(w: World): { body: number; who: number } | undefined {
   const d = w.battery;
@@ -169,9 +169,9 @@ export function letGo(w: World): { body: number; who: number } | undefined {
   for (let i = MAX_SEATS; i < d.post.length; i++) {
     if (atGate(w, i) && d.post[i] !== POST.her && (body < 0 || rank(d.post[i]) < rank(d.post[body]))) body = i;
   }
-  if (body < 0) return undefined;
-  const post = d.post[body];
-  d.guard[GS.left] = post; d.post[body] = POST.none;
+  const first = comrades(w)[0], post = body >= 0 ? d.post[body] : first ? POST.saved + PATIENTS.indexOf(first) : POST.guard;
+  d.guard[GS.left] = post;
+  if (body >= 0) d.post[body] = POST.none;
   return { body, who: post - POST.saved < 0 ? -1 : post - POST.saved };
 }
 

@@ -354,7 +354,7 @@ export class SoundDirector {
         // graduation's lanterns (sim teaching.ts); the first graduate's is who -1
         if (e.ev === EV.benchChime) this.ask('stinger', x, y, () => composeBench(e.who + 1), 1, true, 'bench');
         else if (e.ev === EV.benchBurst) this.ask('stinger', x, y, composeWellBurst, 0.7, true);
-        // silent here: the crystal lit, and the returning glass's panes and end (EV.wellLit, glassPane, glassEnd); see design/2026-12-22-glass-runs-west
+        // silent here: the crystal lit, and the returning glass's panes and end (EV.wellLit, glassPane, glassEnd); see design/2026-12-22-crystal-bursts
         return;
       case 'todo': return;
     }

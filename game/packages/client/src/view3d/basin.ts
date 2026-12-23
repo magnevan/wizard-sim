@@ -15,6 +15,7 @@ import { waterMesh } from '../world/kit-water';
 import { model } from '../art/model-pose';
 import { BUCKET_MODEL } from './bodies-track';
 import { BodyBurn } from './fx/body-burn';
+import { TRAIL } from './flame';
 import { MAX } from './fx/statuses';
 import { WELL_AT, vesselAt, wellMeshes } from './shield-line';
 
@@ -34,8 +35,6 @@ const CHANNEL = [[8, -4], [-4, -4], [-8, 0]] as const;
 const BED = 2.6, DEEP = 0.2, LONG = 17;
 /** The stream out of the spout: u up it starts, u/s out and u/s² down (as steep as reads well), u thick. It clears the steps. */
 const POUR = { up: 0.75, out: 5.2, fall: 6, r: 0.25 };
-/** The small fires on the road: u up, u tall, u in radius. */
-const EMBER = [0.3, 0.85, 0.5] as const;
 /** s the cart takes to burn down once the well is steady. */
 const DIES = 2.2;
 /** u from the basin's middle to the nearest wizard within which it is drawn, and from one of the small fires, which lead a good way off. */
@@ -158,10 +157,14 @@ export class BasinView {
     // the small fires that lead there, and the ones the last cinder dropped
     const small = (x: number, y: number, seed: number) => {
       if (!seen(x, y)) return;
-      const n = count++;
-      uP.value[n].set(x, ground(x, y).y + EMBER[0], y, EMBER[1]);
-      uS.value[n].set(1, 0, 0, 0);
-      uS2.value[n].set(0, EMBER[2], seed * 3.1 + 40, 0);
+      const up = ground(x, y).y;
+      for (const [dx, dy, h, r] of TRAIL) {
+        if (count === MAX) return;
+        const n = count++;
+        uP.value[n].set(x + dx, up + 0.15, y + dy, h);
+        uS.value[n].set(1, 0, 0, 0);
+        uS2.value[n].set(0, r, seed * 3.1 + 40 + n * 2.7, 0);
+      }
     };
     if (p === BASIN_PHASE.well) BASIN.fires.forEach((f, n) => { const [x, y] = byWell(w, f); if (surfAt(w, x, y) === SURF.fire) small(x, y, n); });
     for (let n = 0; n < st[BA.drops]; n++) if (st[BA.lit] & (1 << n)) small(w.basin!.at[BP.drops + 2 * n], w.basin!.at[BP.drops + 2 * n + 1], n + 5);

@@ -44,7 +44,7 @@ export const FLAME = {
   /** The line's y, and the pylons' x from the east end: the well is by the first, the glass stops at the second, the cart lies between the last two. */
   lineY: 0, pylons: [24, 6, -24, -32],
   /** The first pylon's well, u from it that X reaches, u round it that nobody walks into while its shields lie open and once they have closed, u round it that has to be clear of goblins, and the goblins at it (one more a wizard past the first). */
-  well: [21, 4.4], wellReach: 4.3, wellBody: [2.6, 2.05], wellClear: 7, haulers: 3,
+  well: [21, 4.4], wellReach: 4.3, wellBody: [2.85, 2.05], wellClear: 7, haulers: 3,
   /** In the opening: s of hands on the well that steady it (each wizard's count), s of quiet at most behind this pylon's own glass before the wall runs on (sooner once somebody has put up a shield, but not before Shield has landed), and how near a goblin on a rope lets a wizard come, u. */
   hands: 2.5, calm: 10, landed: 3, nerve: 5,
   /** u/s the glass runs west once the well is steady. */
@@ -780,14 +780,20 @@ function keepIn(w: World): void {
   for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && X(w, b.x[s]) > CART[0] - 3 && X(w, b.x[s]) < CART[1] + 3 && Math.abs(Y(w, b.y[s]) - FLAME.lineY) < FLAME.cartEdge && cartComing(w) === 0) b.y[s] = o.y + FLAME.lineY + (Y(w, b.y[s]) < FLAME.lineY ? -1 : 1) * FLAME.cartEdge;
 }
 
-/** Nobody walks through the well. */
+/** Nobody walks through the well. A goblin or a guard who walks into it is carried on round it, or they would stand pushing at it with their goal behind it. */
 function keepOffWell(w: World): void {
   const b = w.bodies, o = at(w), x = o.x + o.well[0], y = o.y + o.well[1];
   for (let i = 0; i < MAX_BODIES; i++) {
     if (b.kind[i] !== KIND.wizard && b.kind[i] !== KIND.ally && b.kind[i] !== KIND.enemy) continue;
     const dx = b.x[i] - x, dy = b.y[i] - y, d = len(dx, dy), r = FLAME.wellBody[w.flame!.state[FS.phase] === FLAME_PHASE.well ? 0 : 1] + b.r[i];
     if (d >= r) continue;
-    b.x[i] = d < 1e-6 ? x : x + (dx / d) * r; b.y[i] = d < 1e-6 ? y + r : y + (dy / d) * r;
+    let nx = d < 1e-6 ? 0 : dx / d, ny = d < 1e-6 ? 1 : dy / d;
+    const into = -(b.vx[i] * nx + b.vy[i] * ny);
+    if (b.kind[i] !== KIND.wizard && into > 0) {
+      const k = (b.vy[i] * nx - b.vx[i] * ny < 0 ? -into : into) / (T(1) * r), tx = nx - ny * k, ty = ny + nx * k, l = len(tx, ty);
+      nx = tx / l; ny = ty / l;
+    }
+    b.x[i] = x + nx * r; b.y[i] = y + ny * r;
   }
 }
 

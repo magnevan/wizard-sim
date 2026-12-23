@@ -76,6 +76,18 @@ describe('the shield fight in the opening', () => {
     expect(Math.hypot(b.x[0] - x, b.y[0] - y)).toBeGreaterThan(FLAME.wellBody[0]);
   });
 
+  it.each([[0, 1], [1, 0], [0.7, -0.7]])('a goblin with the well between it and a wizard at (%d, %d) walks round it', (ux, uy) => {
+    const w = open(1), o = site(w), b = w.bodies, x = o.x + o.well[0], y = o.y + o.well[1];
+    step(w, inputs({}));
+    // (with nobody else there: it would go for the guard)
+    const all = [...b.kind.keys()].filter((i) => i >= MAX_SEATS && b.kind[i] !== KIND.none), i = all.find((k) => w.flame!.tag[k] === FTAG.hauler)!;
+    for (const k of all) if (k !== i) b.kind[k] = KIND.none;
+    put(w, 0, x + ux * 4, y + uy * 4); put(w, i, x - ux * 4, y - uy * 4);
+    let t = 0;
+    for (; t < T(8) && Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0]) > 2; t++) step(w, inputs({}));
+    expect(t / T(1)).toBeLessThan(4);
+  });
+
   it('Shield comes in the quiet: this pylon\'s own glass closes, and the wall runs on once somebody has put one up, or after a while', () => {
     const wait = (up: boolean): number => {
       const w = open(1), o = site(w);

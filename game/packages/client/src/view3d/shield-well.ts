@@ -10,7 +10,7 @@ import { canvasTex } from '../world/kit-lights';
 import { PITCH } from './camera3d';
 import { Build, ENAMEL, GOLD, METAL, STONE, STONES, col, haloTex, smooth, type Rgb, type V3 } from './shield-line';
 
-const BRONZE = col(0x8a7040), RIM = col(0xb08a44), DARK = col(0x14201f);
+const BRONZE = col(0x8a7040), PIN = col(0x9a8a66), GEM = col(0x2a6a54), DARK = col(0x14201f);
 /** The stone foot's radius, and the ball's radius and height, u. */
 const FOOT = 1.95, BALL = { r: 0.5, up: 1.42 };
 /** The shields: how many, u out and up their hinges are, u tall, half their width at the hinge and at the widest, how far they bulge out, and u every other one stands further in, so they overlap. */
@@ -24,70 +24,65 @@ const BED = 0.13;
 const DULL = new THREE.Color(0x4d4a48), WHITE = new THREE.Color(0xfff6e4);
 
 /** A shield's half width at the share `t` of its height: broad from low down to the shoulder, so closed they meet edge to edge, then drawn in to a point. */
-const half = (t: number): number => (t < 0.3 ? SHIELD.foot + (SHIELD.wide - SHIELD.foot) * smooth(t / 0.3) : t < 0.58 ? SHIELD.wide : SHIELD.wide * Math.max(0, 1 - ((t - 0.58) / 0.42) ** 1.7));
+const half = (t: number): number => (t < 0.3 ? SHIELD.foot + (SHIELD.wide - SHIELD.foot) * Math.sin((t / 0.3) * Math.PI / 2) : t < 0.58 ? SHIELD.wide : SHIELD.wide * Math.max(0, 1 - ((t - 0.58) / 0.42) ** 1.7));
 /** A point of the closed shield, from its hinge: x out from the well, y up, z along the ring. `lift`: u out from its face. */
 function plate(s: number, t: number, lift = 0): V3 {
   const r = SHIELD.out + SHIELD.bulge * Math.sin(Math.PI * Math.min(1, t * 1.1)) + lift, a = s / (SHIELD.out + SHIELD.bulge);
   return [r * Math.cos(a) - SHIELD.out, t * SHIELD.tall, r * Math.sin(a)];
 }
 
+/** The frame's cross-section: the share of the way in from its outer edge, and u out from the shield's face. */
+const BAND = [[0, -0.03], [0, 0.03], [0.24, 0.085], [0.76, 0.085], [1, 0.03], [1, -0.03], [0.76, -0.085], [0.24, -0.085]] as const;
 /** One shield's metal: its frame, a stud of enamel at its point, and its half of the hinge. */
 function frame(): THREE.BufferGeometry {
-  const g = new Build(true), line: [number, number][] = [], n = 20, round = 8;
+  const g = new Build(true), line: [number, number][] = [], n = 20;
   for (let i = -3; i <= 3; i++) line.push([(i / 3) * SHIELD.foot, 0]);
   for (let i = 1; i <= n; i++) { const t = Math.sin((i / n) * Math.PI / 2); line.push([half(t), t]); }
   for (let i = n - 1; i >= 1; i--) { const t = Math.sin((i / n) * Math.PI / 2); line.push([-half(t), t]); }
-  // a rounded bar bent along that line, its light running on from one length to the next
+  // a flat band with bevelled edges, bent along that line: smooth the long way, crisp across
   const mid = 0.45, bar = line.map(([s, t]) => {
-    const si = s * 0.8, ti = mid + (t - mid) * (t < mid ? 0.78 : 0.82);
-    return Array.from({ length: round }, (_, j): V3 => {
-      const a = (j / round) * Math.PI * 2, e = 0.5 - 0.5 * Math.cos(a);
-      return plate(s + (si - s) * e, t + (ti - t) * e, 0.085 * Math.sin(a));
-    });
+    const si = s * 0.8, ti = mid + (t - mid) * (t < mid ? 0.76 : 0.78);
+    return BAND.map(([e, lift]) => plate(s + (si - s) * e, t + (ti - t) * e, lift));
   });
-  const L = line.length, at = (k: number, j: number): V3 => bar[(k + L) % L][(j + round) % round];
-  const mean = (r: V3[], e: number): number => r.reduce((q, p) => q + p[e], 0) / round, heart = bar.map((r): V3 => [mean(r, 0), mean(r, 1), mean(r, 2)]);
+  const L = line.length, B = BAND.length, at = (k: number, j: number): V3 => bar[(k + L) % L][j % B];
+  const mean = (r: V3[], e: number): number => r.reduce((q, p) => q + p[e], 0) / B, heart = bar.map((r): V3 => [mean(r, 0), mean(r, 1), mean(r, 2)]);
+  /** The way face j looks at k, away from the band's middle. */
   const normal = (k: number, j: number): V3 => {
-    const [a, b, c, d] = [at(k + 1, j), at(k - 1, j), at(k, j + 1), at(k, j - 1)], u = a.map((q, e) => q - b[e]), v = c.map((q, e) => q - d[e]);
-    const m: V3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], h = heart[(k + L) % L], p = at(k, j);
-    const l = (Math.hypot(...m) || 1) * (m[0] * (p[0] - h[0]) + m[1] * (p[1] - h[1]) + m[2] * (p[2] - h[2]) < 0 ? -1 : 1);
+    const a = at(k + 1, j), b = at(k - 1, j), p = at(k, j), q = at(k, j + 1), h = heart[(k + L) % L];
+    const u = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], v = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
+    const m: V3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const l = (Math.hypot(...m) || 1) * ([0, 1, 2].reduce((d, e) => d + m[e] * ((p[e] + q[e]) / 2 - h[e]), 0) < 0 ? -1 : 1);
     return [m[0] / l, m[1] / l, m[2] / l];
   };
-  let run = 0;
-  for (let k = 0; k < L; k++) {
-    const long = Math.hypot(...heart[(k + 1) % L].map((q, e) => q - heart[k][e]));
-    for (let j = 0; j < round; j++) {
-      const put = (dk: number, dj: number) => { const e = (j + dj) / round; g.vert(at(k + dk, j + dj), normal(k + dk, j + dj), RIM, (run + dk * long) * 0.3, 0.55 + 0.4 * (e < 0.5 ? e : 1 - e)); };
-      for (const [dk, dj] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) put(dk, dj);
-    }
-    run += long;
+  for (let k = 0; k < L; k++) for (let j = 0; j < B; j++) for (const [dk, dj] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) {
+    g.vert(at(k + dk, j + dj), normal(k + dk, j), GOLD, ((k + dk) / L) * 0.5, 0.6 + 0.06 * dj);
   }
   // the stud
   const [cx, cy] = plate(0, 0.88, 0.05), disc = (r0: number, x0: number, r1: number, x1: number, c: Rgb) => {
-    for (let i = 0; i < 10; i++) {
-      const a0 = (i / 10) * Math.PI * 2, a1 = ((i + 1) / 10) * Math.PI * 2, at = (a: number, r: number, x: number): V3 => [cx + x, cy + Math.sin(a) * r, Math.cos(a) * r];
+    for (let i = 0; i < 16; i++) {
+      const a0 = (i / 16) * Math.PI * 2, a1 = ((i + 1) / 16) * Math.PI * 2, at = (a: number, r: number, x: number): V3 => [cx + x, cy + Math.sin(a) * r, Math.cos(a) * r];
       if (x1 >= x0 && x1 > 0) g.quad(at(a1, r0, x0), at(a0, r0, x0), at(a0, r1, x1), at(a1, r1, x1), c);
       else g.quad(at(a0, r0, x0), at(a1, r0, x0), at(a1, r1, x1), at(a0, r1, x1), c);
     }
   };
-  for (const e of [1, -1]) { disc(0.19, 0, 0.17, 0.07 * e, GOLD); disc(0.17, 0.07 * e, 0.12, 0.07 * e, GOLD); disc(0.12, 0.07 * e, 0, 0.13 * e, ENAMEL); }
+  for (const e of [1, -1]) { disc(0.19, 0, 0.17, 0.07 * e, GOLD); disc(0.17, 0.07 * e, 0.12, 0.07 * e, GOLD); disc(0.12, 0.07 * e, 0, 0.13 * e, GEM); }
   // its knuckle, with a strap up both faces
-  barrel(g, 0, 0, -0.17, 0.17, 0.155, GOLD);
-  box(g, [0.05, 0, -0.09], [0.14, 0.3, 0.09], GOLD); box(g, [-0.12, 0, -0.09], [-0.03, 0.3, 0.09], GOLD);
+  barrel(g, 0, 0, -0.17, 0.17, 0.15, PIN);
+  box(g, [0.05, 0, -0.1], [0.11, 0.24, 0.1], PIN); box(g, [-0.11, 0, -0.1], [-0.05, 0.24, 0.1], PIN);
   return g.mesh(METAL).geometry;
 }
 /** The half of a hinge that stays on the foot: a leaf bolted to the deck and a knuckle at each end of the pin. */
 function leaf(): THREE.BufferGeometry {
   const g = new Build(true), low = 0.5 - SHIELD.up;
-  for (const e of [-1, 1]) { const a = 0.2 * e, b = 0.4 * e; barrel(g, 0, 0, Math.min(a, b), Math.max(a, b), 0.155, GOLD); box(g, [-0.3, low, Math.min(a, b)], [0.02, low + 0.1, Math.max(a, b)], RIM); }
-  barrel(g, 0, 0, -0.46, 0.46, 0.08, BRONZE);
+  for (const e of [-1, 1]) { const a = 0.2 * e, b = 0.4 * e; barrel(g, 0, 0, Math.min(a, b), Math.max(a, b), 0.15, PIN); box(g, [-0.3, low, Math.min(a, b)], [0.02, low + 0.08, Math.max(a, b)], GOLD); }
+  barrel(g, 0, 0, -0.47, 0.47, 0.075, GOLD);
   return g.mesh(METAL).geometry;
 }
 /** A short round bar along z. */
 function barrel(g: Build, x: number, y: number, z0: number, z1: number, r: number, c: Rgb): void {
-  for (let i = 0, n = 12; i < n; i++) {
-    const p = (k: number, z: number): V3 => [x + Math.cos((k / n) * Math.PI * 2) * r, y + Math.sin((k / n) * Math.PI * 2) * r, z];
-    g.quad(p(i, z0), p(i + 1, z0), p(i + 1, z1), p(i, z1), c);
+  for (let i = 0, n = 14; i < n; i++) {
+    const way = (k: number): V3 => [Math.cos((k / n) * Math.PI * 2), Math.sin((k / n) * Math.PI * 2), 0], p = (k: number, z: number): V3 => [x + way(k)[0] * r, y + way(k)[1] * r, z];
+    for (const [k, z] of [[i, z0], [i + 1, z0], [i + 1, z1], [i, z0], [i + 1, z1], [i, z1]]) g.vert(p(k, z), way(k), c, 0.2 + (z - z0) * 0.1, 0.7);
     g.quad([x, y, z1], p(i, z1), p(i + 1, z1), [x, y, z1], c); g.quad([x, y, z0], p(i + 1, z0), p(i, z0), [x, y, z0], c);
   }
 }
@@ -127,9 +122,12 @@ export class ShieldWell {
   /** What burns white, in the effects' scene: the world's golden grade would turn it cream. */
   private fire = new THREE.Group();
   private shields: THREE.Group[] = [];
+  /** The dark each fallen shield lays on the ground under it. */
+  private shades: THREE.Mesh[] = [];
+  private shade = new THREE.MeshBasicMaterial({ color: 0x1a2410, map: haloTex, transparent: true, opacity: 0.75, depthWrite: false });
   private dull = new THREE.MeshStandardMaterial({ color: DULL, roughness: 0.45, metalness: 0.4, emissive: WHITE, emissiveIntensity: 0 });
   private hot = new THREE.MeshBasicMaterial({ color: WHITE, depthWrite: false });
-  private halo = new THREE.MeshBasicMaterial({ color: 0xfff0cc, map: haloTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  private halo = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd998).multiplyScalar(1.7), map: haloTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
   private glass = new THREE.MeshBasicMaterial({ map: glassTex, transparent: true, depthWrite: false, side: THREE.DoubleSide });
 
   /** `fx`: the effects' scene; (dx, dy): where the pylon stands, u from the well. */
@@ -153,13 +151,15 @@ export class ShieldWell {
     const ball = new THREE.SphereGeometry(BALL.r, 24, 16), dark = new THREE.Mesh(ball, this.dull);
     dark.position.y = BALL.up; dark.castShadow = true;
     this.group.add(dark);
-    const rim = frame(), sheet = pane(), foot = leaf();
+    const rim = frame(), sheet = pane(), foot = leaf(), under = new THREE.PlaneGeometry(1, 2.5).rotateX(-Math.PI / 2);
     for (let n = 0; n < SHIELD.n; n++) {
       const a = ((n + 0.5) / SHIELD.n) * Math.PI * 2, out = SHIELD.out - (n & 1 ? SHIELD.nested : 0), round = new THREE.Group(), hinge = new THREE.Group(), metalwork = new THREE.Mesh(rim, METAL), stays = new THREE.Mesh(foot, METAL);
       round.position.set(Math.cos(a) * out, SHIELD.up, Math.sin(a) * out); round.rotation.y = -a;
       metalwork.castShadow = metalwork.receiveShadow = stays.castShadow = stays.receiveShadow = true;
       hinge.add(metalwork, new THREE.Mesh(sheet, this.glass));
-      round.add(stays, hinge); this.group.add(round); this.shields.push(hinge);
+      const dark = new THREE.Mesh(under, this.shade);
+      dark.position.y = 0.05 - SHIELD.up; dark.renderOrder = 2; this.shades.push(dark);
+      round.add(stays, hinge, dark); this.group.add(round); this.shields.push(hinge);
     }
 
     const lit = new THREE.Mesh(new THREE.SphereGeometry(BALL.r * 1.02, 24, 16), this.hot), glow = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4), this.halo);
@@ -179,11 +179,13 @@ export class ShieldWell {
     this.group.position.copy(at);
     this.fire.position.set(x, at.y, y);
     this.fire.visible = steady;
-    this.halo.opacity = 0.6 + 0.05 * Math.sin(t * 1.7);
+    this.halo.opacity = 0.95 + 0.05 * Math.sin(t * 1.7);
     ORDER.forEach((k, n) => {
       const up = smooth((hands * (SHIELD.n + 0.6) - n) / 1.6);
       // (turning about the ring's tangent, which is its z)
-      this.shields[k].rotation.z = -(FALLEN[k] + (CLOSED - FALLEN[k]) * up);
+      const lean = FALLEN[k] + (CLOSED - FALLEN[k]) * up, reach = SHIELD.tall * Math.max(0, Math.sin(lean)), shade = this.shades[k];
+      this.shields[k].rotation.z = -lean;
+      shade.visible = reach > 0.2; shade.position.x = reach * 0.6; shade.scale.x = Math.max(0.01, reach * 1.6);
     });
     // dead, it only flickers now and then
     this.dull.emissiveIntensity = steady ? 1 : 0.25 * hands * hands + (Math.sin(t * 17) * Math.sin(t * 5.3) > 0.55 ? 0.1 : 0);
@@ -194,6 +196,6 @@ export class ShieldWell {
   dispose(): void {
     this.fire.removeFromParent();
     this.fire.traverse((m) => { if (m instanceof THREE.Mesh) m.geometry.dispose(); });
-    for (const m of [this.dull, this.hot, this.halo, this.glass]) m.dispose();
+    for (const m of [this.dull, this.hot, this.halo, this.glass, this.shade]) m.dispose();
   }
 }

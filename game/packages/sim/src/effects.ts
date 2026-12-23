@@ -562,7 +562,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     }
     if (COMBAT.sprayFalloff < 1) inside.sort((a, c) => len(b.x[a] - x, b.y[a] - y) - len(b.x[c] - x, b.y[c] - y) || a - c);
     inside.forEach((i, k) => {
-      const share = k === 0 || (spec.counts[EL.water - 1] > 0 && b.kind[i] === KIND.enemy && ARCHETYPES[b.arch[i]].soaksThrough) ? 1 : COMBAT.sprayFalloff;
+      const share = k === 0 || (spec.counts[EL.water - 1] > 0 && !spec.counts[EL.fire - 1] && b.kind[i] === KIND.enemy && ARCHETYPES[b.arch[i]].soaksThrough) ? 1 : COMBAT.sprayFalloff;
       const q = fk >= 0 && len(b.x[i] - x, b.y[i] - y) > fd ? pc : p;
       const dealt = hit(w, i, q, hitOpts(q, src, rate * share, dx, dy, COMBAT.channelStatus * DT, true), false);
       if (t % 12 === 0) hitEvent(w, i, dealt * 12, spec.look, src);

@@ -32,7 +32,7 @@ export interface Archetype {
   fireMult?: number; coldMult?: number; burnImmune?: boolean; soakDamage?: number; hitBurn?: readonly [damage: number, seconds: number];
   /** Cinder: soaked this far (0..1, soakOf) it goes out and dies, whatever its health. */
   putOut?: number;
-  /** A Water spray soaks it whole, however many stand in front of it (others get COMBAT.sprayFalloff). */
+  /** A Water spray with no Fire in it soaks it whole, however many stand in front of it (others get COMBAT.sprayFalloff). */
   soaksThrough?: boolean;
   /** Cinder: the newest flame within `sight` u draws it, at `rush` times its pace, and it sits in it; it still bites whoever comes within `snap` u. */
   lured?: { sight: number; rush: number; snap: number };

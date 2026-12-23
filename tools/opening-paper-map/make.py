@@ -27,15 +27,14 @@ cW, cMid, cE1, cE, cEdge = (-47, -47), (0, -30), (40, -47), (93, -47), (109, -47
 cN0, cN, cNedge, plaza, landing = (0, -42), (0, -61), (0, -80), (0, 12), (0, 56)
 gorge_gate, back_gate, ward_mid = (57, -80), (0, -150), (116, -212)
 iN, well, iE = (IX + 70, IY), (IX + 70, IY + 36), (IX + 173, IY + 75)
-bat_start, wheel, cistern = (BX + 42, BY + 64), (213, -169), (165, -104)
+bat_start, basin, water_well = (BX + 42, BY + 64), (184, -106), (204, -112)     # the dry basin's middle (greybox.py BASIN), and the grass before its well
 stair_top, quay_e = (-152, -36), (-162, 22)    # the harbor stair and quay, 30 u west of the first draft (court massing)
 roadA = [cEdge, (160, -62), (225, -58), (IX + 70, -38), iN]
 roadB = [iE, (388, 22), (394, -50), (362, -120), (318, -160), (BX + 42, BY + 72), bat_start]
 along_line = [bat_start, (262, -194), (242, -192), (201, -192), (182, -212), ward_mid]
-log_road = [ward_mid, (108, -204), (108, -188), (108, -155), (110, -130), (118, -133), (170, -146), (200, -156), wheel]
-gorge_path = [cE1, (56, -62), gorge_gate, (74, -110), (118, -133), (170, -146), (200, -156), wheel]
-aqueduct_walk = [wheel, (202, -152), (184, -136), cistern]
-to_gate = [cistern, (140, -78), (124, -58), cEdge]
+log_road = [ward_mid, (108, -204), (108, -188), (108, -155), (118, -139), (121, -130), (196, -129), (203, -122), (203.5, -114.5), water_well]
+gorge_path = [cE1, (56, -62), gorge_gate, (74, -110), (118, -128), (196, -129), (203, -122), (203.5, -114.5), water_well]
+to_gate = [water_well, (200, -107.5), (169, -91), (134, -56), cEdge]     # across the basin and down its road
 stairs = [west_end, stair_top, (-152, -24), (-152, -10), (-152, 2), quay_e]
 quay_w, road_top = (-276, 22), (-150, -58)
 climb = [quay_w, (-294, 10), (-296, -8), (-282, -18), (-185, -18), (-173, -30), (-185, -42), (-262, -42), (-274, -54), (-262, -66), (-175, -66), road_top, west_end]
@@ -47,7 +46,7 @@ WALKS = [   # id, name, [(points, walked before?)], label spot
     ('B', 'The infirmary to the battery', [([well, iE], 0), (roadB, 0)], (406, -14)),
     ('C', 'The battery to the ward line', [(along_line, 0)], (150, -186)),
     ('D', 'The ward line to the waterworks', [(log_road, 0)], (138, -150)),
-    ('E', 'The waterworks to the harbor', [(aqueduct_walk, 0), (to_gate, 0), ([cEdge, cE, cE1], 1), ([cE1, cMid, cW, west_end], 0), (stairs, 0)], (124, -80)),
+    ('E', 'The waterworks to the harbor', [(to_gate, 0), ([cEdge, cE, cE1], 1), ([cE1, cMid, cW, west_end], 0), (stairs, 0)], (124, -80)),
     ('F', 'The harbor home by the cliff road', [([quay_e, (-200, 26), quay_w], 0), (climb, 0), ([west_end, (-95, -47), cW], 1), ([cW, (-24, -22), plaza], 0)], (-228, -8)),
 ]
 
@@ -156,15 +155,14 @@ def world(uid, view):
     for tx in (16, 29, 55, 68): A(f'<circle cx="{BX + tx}" cy="{BY + 38}" r="3.4" class="mach"/>')
     A(f'<circle cx="{BX + 42}" cy="{BY + 54}" r="4.5" class="mach well"/><rect x="{BX + 62}" y="{BY + 45}" width="16" height="11" class="bldg"/>')
     for px_ in (22, 42, 64): A(f'<path d="M{BX + px_ - 3} {BY + 1} l3 5 l3 -5" class="foe"/>')
-    # ---- the waterworks (not built): the wheel house in the gorge, the aqueduct, the cistern by the main gate
+    # ---- the waterworks (grey ground): the dry basin, its well and the chain house at the gorge's brink
     A(f'<polygon points="{P([(178, -150), (198, -224), (250, -224), (250, -184), (232, -158), (214, -146), (208, -118), (208, -72), (172, -60), (130, -70), (122, -104), (130, -136)])}" class="open"/>')
     A('<line x1="201" y1="-192" x2="244" y2="-192" class="bridge"/>')
-    A('<rect x="204" y="-183" width="18" height="12" class="bldg"/><circle cx="227" cy="-178" r="6" class="wheel"/><circle cx="210" cy="-177" r="3.4" class="mach dark"/>')
-    A(f'<polyline points="{P([(216, -170), (206, -152), (190, -140), (178, -137)])}" class="aqueduct"/>')
-    A(f'<circle cx="{cistern[0]}" cy="{cistern[1]}" r="36" class="ground"/><circle cx="{cistern[0]}" cy="{cistern[1]}" r="28" class="fight basin"/>')
-    for sx, sy in ((198, -100), (194, -84), (182, -74)): A(f'<rect x="{sx - 6}" y="{sy - 4}" width="12" height="8" class="bldg"/>')
-    A('<polygon points="141,-84 148,-77 153,-82 146,-89" class="stair"/><polygon points="174,-128 181,-135 186,-130 179,-123" class="stair"/>')
-    for tx, ty in ((152, -112), (172, -98), (158, -90)): A(f'<path d="M{tx - 3} {ty + 3} l3 -5 l3 5" class="foe"/>')
+    A('<rect x="212.5" y="-124" width="5" height="4" class="bldg"/><circle cx="206" cy="-118" r="2.5" class="mach dark"/>')
+    A(f'<polyline points="{P([(212.5, -122), (202, -122), (197.5, -117.5)])}" class="aqueduct"/>')
+    A(f'<circle cx="{basin[0]}" cy="{basin[1]}" r="21" class="ground"/><circle cx="{basin[0]}" cy="{basin[1]}" r="17" class="fight basin"/>')
+    A('<rect x="176" y="-78" width="8" height="8" class="bldg"/>')
+    for tx, ty in ((201, -118), (203, -117), (202, -115)): A(f'<path d="M{tx - 3} {ty + 3} l3 -5 l3 5" class="foe"/>')
     # ---- the harbor (not built): the bay under the academy's west cliff
     A('<rect x="-305" y="-2" width="207" height="152" class="open"/>')
     A('<polygon points="-288,6 -112,6 -112,40 -288,40" class="ground quay"/><rect x="-288" y="6" width="84" height="34" class="fight"/>')
@@ -250,7 +248,7 @@ def world(uid, view):
     lab('fields', IX + 17, IY + 24, 'middle'); lab('the cove and|the purifier', IX + 70, IY + 92, 'middle'); lab('the battery’s|boiler house', IX + 134, IY + 62, 'middle')
     lab('the road drops 8.5 m|from the gate to the tents', 246, -64); lab('camera zone at the last bend, 3×:|the gate, the tents and the well', 193, -44, 'end')
     lab('fields', 137, -38, 'middle'); lab('the river’s gorge runs on|down to the sea', 156, 46, 'end')
-    lab('a bridge over the gorge:|your first sight of the river,|long before you fix the wheel', 238, -86)
+    lab('a bridge over the gorge:|your first sight of the river,|long before you fill the basin', 238, -86)
     lab('the west quad', -168, -83, 'middle'); lab('ranges running on west,|off the sheet', -262, -132, 'middle')
     lab('the battery on its own bluff', BX + 42, -164, 'middle')
     lab('the longest early walk, with one|element in hand: it wants one small|beat, or the battery brought closer', 356, -72, 'end', True)
@@ -258,7 +256,7 @@ def world(uid, view):
     dn('The battery', BX + 42, BY - 8, 'grey-box · 84 × 72 u')
     lab('killing ground', BX + 42, BY + 18, 'middle'); lab('goblins come|from the woods', BX + 88, BY + 6); lab('the wall carries|the line east', BX + 88, BY + 36)
     lab('gate: a wall of fire', BX + 42, BY + 31, 'middle'); lab('the well', BX + 48, BY + 56); lab('you arrive here', BX + 42, BY + 78, 'middle')
-    lab('the gorge bridge:|camera zone 3×, down|on the wheel house.|South and down: to test', 204, -252, 'start', True)
+    lab('the gorge bridge:|camera zone 3×, down|on the river.|South and down: to test', 204, -252, 'start', True)
     dn('The ward line', -110, -262, 'not built · 390 × 115 u')
     lab('nine pylons, 43 u apart, from the west|woods to the falls; panels between the lit ones', -168, -224); lab('the log cart in the gap:|burn it, and the wall shuts', 45, -206, 'middle')
     lab('thornspitters lob|over the line', 112, -240); lab('the guards’ line', 60, -180); lab('the field, 65 u deep:|a bigger fight than the battery,|with allies', -110, -180, 'middle')
@@ -267,9 +265,9 @@ def world(uid, view):
     lab('you walk in along the lit line|from the battery: new ground,|stragglers to try Fire on', 122, -176, 'middle')
     # the waterworks
     dn('The waterworks', 292, -100, 'not built · 130 × 165 u')
-    lab('the falls|and the pool', 199, -206, 'end'); lab('wheel house and boiler:|relight it with Fire', 232, -166); lab('the aqueduct, 80 u:|the water runs back|with you', 212, -134)
-    lab('the cistern beside the main gate:|the arena, 56 u across. You pass it|dry on the way out and fight|in it as it fills', 124, -120, 'end')
-    lab('fire imps: Water|puts them out', cistern[0] - 2, cistern[1] + 20, 'middle'); lab('sheds', 190, -108, 'end')
+    lab('the falls|and the pool', 199, -206, 'end'); lab('the chain of buckets:|it lifts the river to the basin,|turned by the Water well', 226, -134)
+    lab('the academy’s basin, dry:|34 u across. Clear its well,|mend it, and it fills', 158, -112, 'end')
+    lab('burning creatures|on the well', basin[0], basin[1] + 8, 'middle')
     # the harbor
     dn('The harbor', -150, 118, 'not built · 205 × 150 u')
     lab('camera zone at the stair top, 3×:|the stair foot and half the quay', -142, -1, 'end'); lab('crabs hold|the foot', -146, 30, 'end'); lab('warehouses', -178, 22, 'middle')
@@ -292,7 +290,7 @@ CLOSE = [   # id, title, crop, what must fit, size note, how sure
     ('hub', 'The academy: the start, the yard, the courtyard and the main gate', (-204, -165, 434, 262),
      'A place to start with a little story, the yard’s stations, the briefing at the armillary, the finale’s battle round the plinth, and enough academy between them that the courtyard reads as the middle of a larger one.',
      'The hall is 48 × 32 u, the size the old lecture-hall map was marked about right at. The hall to the yard is a short first walk; the yard to the armillary runs down the north road with the beam ahead.',
-     'The courtyard is as built. The hall, the yard’s move into the north quad and the cistern’s place are proposals. The game has no interiors yet, so the hall may have to be an open court.'),
+     'The courtyard is as built. The hall, the yard’s move into the north quad and the basin’s place are proposals. The game has no interiors yet, so the hall may have to be an open court.'),
     ('west', 'The west side: the harbor and the cliff road', (-308, -104, 322, 264),
      'The harbor’s two machines (frost heart, coil), the stair with crabs at its foot, a quay with surf along its edge, the frost fan, a causeway the waves cross, the islet. The cliff road’s anchors, slide, rams and archers.',
      'The harbor is 205 × 150 u. The cliff road is 160 × 75 u: three straights of about 80 u, joined by two bends, climbing 12 m from the quay’s west end to the west road.',
@@ -306,9 +304,9 @@ CLOSE = [   # id, title, crop, what must fit, size note, how sure
      '390 × 115 u. The field is 65 u deep, down from 110, so the pylons show from the back gate.',
      'The parts come from its design. The spacing, the depth, and the line running on to the falls and the battery are mine.'),
     ('gorge', 'The gorge: the battery, the bridge and the waterworks', (112, -268, 330, 232),
-     'The battery as its grey-box. A bridge over the gorge between the battery and the line. The wheel house and boiler at the bottom of the gorge, the aqueduct, and the cistern as an arena that fills while fire imps come at you.',
-     'The battery is 84 × 72 u. The boiler and the cistern are 80 u apart, down from 150.',
-     'The battery’s place at the east end of the line is the main move of this drawing. Fire imps at the cistern are your note; the burning gorse is gone.'),
+     'The battery as its grey-box. A bridge over the gorge between the battery and the line. The dry basin by the gorge, with the Water well that turns its chain of buckets, held by small burning creatures.',
+     'The battery is 84 × 72 u. The basin, its well and the chain house stand within 10 u of each other, in one screen.',
+     'The battery’s place at the east end of the line is the main move of this drawing. Fire creatures at the basin are your note; the burning gorse is gone.'),
 ]
 
 def stats():

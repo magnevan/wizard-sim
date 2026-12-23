@@ -23,7 +23,7 @@ Where each stop stands, stage by stage, is the board at the top of the [Opening 
 | 1 | The infirmary, outside the main gate | **Life, your first cast** (the user) | cut the vines off the conduits with your hands and blade; the thorns cut you, so you heal yourself (the user) | none: heal the wounded on cots at your own pace, combinations shown on screen | 5 |
 | 2 | The battery (beats 4 to 7) | Fire | man a [fire lotus](../../decisions/design/2026-12-19-lotus.md) as the shield breaks, then stabilize the well | goblin raiders, archers, a brute | 8 |
 | 3 | The ward line, behind the academy | Shield (third: the user) | burn something off the pylons (the user; what it is, open) | rift wolves, goblin archers' volleys, guards beside you | 8 |
-| 4 | The waterworks | Water | relight the boiler with Fire | gorse imps (the built fire imp), wolves; the cistern fills | 7 |
+| 4 | The waterworks: [the dry basin](../../decisions/design/2026-12-23-the-dry-basin.md) | Water | clear the Water well and mend it by hand | small burning creatures; the basin fills | 7 |
 | 5 | The harbor | Cold, then Lightning | the frost heart, then the coil | brine crabs, surf-soaked wolves; the friendly-fire lesson | 10 |
 | 6 | The cliff road | Earth | wash the buried anchor clear with Water | crag rams, archers | 5 |
 | 7 | The courtyard finale | Arcane | lock the armillary's rings | the warband and beasts, the rift aurochs | 10 |

@@ -1,6 +1,6 @@
 // The shield fight at the opening's dark pylon (flame.ts withFlame): the same fight as the grey room's (flame.test.ts), where the map has it.
 import { describe, expect, it } from 'vitest';
-import { BTN, EL, FLAME, FLAME_PHASE, FS, FTAG, FW, KIND, MAX_SEATS, T, armsRoped, createWorld, flameFought, flameOn, flameSite, glassEnd, glassStopped, guardSits, hashWorld, lineId, restore, snapshot, step, type World } from '../src';
+import { BTN, EL, FLAME, FLAME_PHASE, FS, FTAG, FW, KIND, MAX_SEATS, T, armsRoped, atWell, createWorld, flameFought, flameOn, flameSite, glassEnd, glassStopped, guardSits, hashWorld, lineId, restore, snapshot, step, type World } from '../src';
 import { inputs, phase, play, put, type Plan } from './flame-play';
 
 const open = (players: number): World => createWorld(3, players, { room: 'opening', checkpoint: 'shield' });
@@ -54,12 +54,38 @@ describe('the shield fight in the opening', () => {
     step(w, inputs({}));
     expect(armsRoped(w)).toEqual([true, false]);
     for (const tag of [FTAG.roped, FTAG.hauler]) for (const i of tagged(w, tag)) b.kind[i] = KIND.none;
-    put(w, 0, o.x + o.well[0], o.y + o.well[1] + 1);
+    put(w, 0, o.x + o.well[0], o.y + o.well[1] + 3.2);
     const hold = (s: number): void => { for (let t = 0; t < T(s); t++) step(w, inputs({ 0: { buttons: BTN.use } })); };
     hold(1); step(w, inputs({}));
     expect(phase(w)).toBe(FLAME_PHASE.well);
     hold(FLAME.hands);
     expect(phase(w)).toBe(FLAME_PHASE.cart);
+  });
+
+  it('the well is solid, and four wizards round it all reach it, wherever they stand', () => {
+    const w = open(4), o = site(w), b = w.bodies, x = o.x + o.well[0], y = o.y + o.well[1];
+    step(w, inputs({}));
+    for (let i = 0; i < 4; i++) put(w, i, x + (i & 1 ? 0.4 : -0.4), y + (i >> 1 ? 0.4 : -0.4));
+    step(w, inputs({}));
+    for (let i = 0; i < 4; i++) {
+      expect(Math.hypot(b.x[i] - x, b.y[i] - y)).toBeGreaterThan(FLAME.wellBody[0]);
+      expect(atWell(w, i)).toBe(true);
+    }
+    put(w, 0, x, y);
+    step(w, inputs({}));
+    expect(Math.hypot(b.x[0] - x, b.y[0] - y)).toBeGreaterThan(FLAME.wellBody[0]);
+  });
+
+  it.each([[0, 1], [1, 0], [0.7, -0.7]])('a goblin with the well between it and a wizard at (%d, %d) walks round it', (ux, uy) => {
+    const w = open(1), o = site(w), b = w.bodies, x = o.x + o.well[0], y = o.y + o.well[1];
+    step(w, inputs({}));
+    // (with nobody else there: it would go for the guard)
+    const all = [...b.kind.keys()].filter((i) => i >= MAX_SEATS && b.kind[i] !== KIND.none), i = all.find((k) => w.flame!.tag[k] === FTAG.hauler)!;
+    for (const k of all) if (k !== i) b.kind[k] = KIND.none;
+    put(w, 0, x + ux * 4, y + uy * 4); put(w, i, x - ux * 4, y - uy * 4);
+    let t = 0;
+    for (; t < T(8) && Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0]) > 2; t++) step(w, inputs({}));
+    expect(t / T(1)).toBeLessThan(4);
   });
 
   it('Shield comes in the quiet: this pylon\'s own glass closes, and the wall runs on once somebody has put one up, or after a while', () => {

@@ -600,7 +600,7 @@ function stageShield(world: World, view: View3D, ticks: number): () => void {
       if (b.kind[i] !== KIND.wizard) return NO_INPUT;
       b.hp[i] = b.maxHp[i];
       const x = b.x[i] - o.x, y = b.y[i] - o.y, near = st[FS.held] !== 0 || x < last + 2;
-      const [tx, ty] = well ? [wx + i * 2, wy + 1.6 + i] : stopped && (glass || st[FS.held]) ? [last - i * 2.5, 3.2 + i * 0.6] : done ? [x, y] : [FLAME.pylons[1] + 1 + i * 1.6, 4.5 + i * 0.8];
+      const [tx, ty] = well ? [wx + 3 + i * 1.6, wy + 0.6 + i * 1.4] : stopped && (glass || st[FS.held]) ? [last - i * 2.5, 3.2 + i * 0.6] : done ? [x, y] : [FLAME.pylons[1] + 1 + i * 1.6, 4.5 + i * 0.8];
       const dx = tx - x, dy = ty - y, r = Math.hypot(dx, dy) || 1, go = r > 0.5 ? 127 : 0;
       const aim = (ax: number, ay: number) => ({ aimX: (ax - x) / AIM_UNIT, aimY: (ay - y) / AIM_UNIT });
       if (i === 0 && !go && cast < 0 && stopped && (!glass || (near && !world.flame!.wedge[FW.lit]))) cast = 0;

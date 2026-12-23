@@ -25,4 +25,6 @@ What stays from before: the glass runs west from the battery's east end, pane by
 
 **Rejected.** Fire handed out during the fight, as before. X at the crystal: it says nothing about what you just learned. Trunks jamming the glass out of sight, told in a caption: you can't see it, and there was nothing to do there.
 
+**Since.** How points 1, 2 and 7 are shown, and the words of 7, changed on 2026-12-23: [you see the crystal give out](2026-12-23-crystal-gives-out-in-view.md).
+
 **Record.** Magne, 2026-12-22, on the lead's decision card: "Yes, build it" (issues #584 to #587 and #590). The spoken words are the plan's. The seconds, the turn of the view and the arc are the builder's, open to change after playing. The crystal's look is its own work. Code: [the crystal is a body in its stone](../code/2026-12-22-crystal-is-a-body.md).

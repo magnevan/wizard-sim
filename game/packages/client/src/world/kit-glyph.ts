@@ -62,6 +62,17 @@ export function drainGlyph(id: string, from: number): void {
   const i = IDS.get(id);
   if (i !== undefined) LEVEL[i] = TARGET[i] = -1 - Math.max(0, from);
 }
+/** The dips glyphs hold at once, on their way along a network (dipGlyphs), in each of the two sets a run can follow. */
+export const GLYPH_DIPS = 8;
+/** Where the dips running out from the network's start are: each one's middle and half its length (u), for the lines dipGlyph gives this `set`. */
+export function dipGlyphs(dips: readonly (readonly [number, number])[], set: 0 | 1 = 0): void {
+  for (let k = 0; k < GLYPH_DIPS; k++) { const d = dips[k]; U.uDips.value[set * GLYPH_DIPS + k].set(d ? d[0] : -99, d ? d[1] : 0); }
+}
+/** A run lit to `level`, but for the dips of `set` running along it (dipGlyphs), each dark with a bright edge behind it. Kept in LEVEL as 10 (or 20) + level; setGlyphState ends it. */
+export function dipGlyph(id: string, level: number, set: 0 | 1 = 0): void {
+  const i = IDS.get(id);
+  if (i !== undefined) LEVEL[i] = TARGET[i] = 10 + 10 * set + Math.max(0, level);
+}
 /** Advance the glyphs to time t (seconds): the pulse, and each run's brightness toward its target. Called by spinKit. */
 export function stepGlyphs(t: number) {
   U.uTime.value = t;
@@ -75,6 +86,7 @@ export function stepGlyphs(t: number) {
 const U = {
   uTime: { value: 0 }, uLevel: { value: LEVEL as unknown as number[] },
   uRunes: { value: null as THREE.Texture | null }, uMedal: { value: null as THREE.Texture | null }, uTex: { value: 0 },
+  uDips: { value: Array.from({ length: 2 * GLYPH_DIPS }, () => new THREE.Vector2(-99, 0)) },
 };
 
 const VERT = /* glsl */ `
@@ -100,6 +112,7 @@ const FRAG = /* glsl */ `
   #include <fog_pars_fragment>
   uniform float uTime, uTex;
   uniform sampler2D uRunes, uMedal;
+  uniform vec2 uDips[${2 * GLYPH_DIPS}];
   varying vec4 vG; varying vec3 vCol; varying vec2 vL; varying float vB;
   float gHash(float n) { return fract(sin(n * 127.1 + 31.7) * 43758.5453); }
   // a rune's strokes, 0..1: from the painted sheet, or a plain diamond without it
@@ -112,7 +125,19 @@ const FRAG = /* glsl */ `
   void main() {
     #include <logdepthbuf_fragment>
     float s = vG.x, hw = vG.w, run = vG.z, B = vB, front = 0.0;
-    if (vB > 1.5) { float past = vB - 2.0 - s; B = 1.4 * smoothstep(0.0, 1.2, past); front = min(B, 1.0) * smoothstep(4.0, 0.6, past); }   // (runGlyph)
+    if (vB > 5.0) {   // (dipGlyph)
+      int first = vB > 15.0 ? ${GLYPH_DIPS} : 0;
+      B = vB - (first > 0 ? 20.0 : 10.0);
+      for (int k = 0; k < ${GLYPH_DIPS}; k++) {
+        vec2 dip = uDips[first + k];
+        float d = s - dip.x, h = dip.y;
+        if (h <= 0.0) continue;
+        B *= 0.04 + 0.96 * smoothstep(0.55 * h, h, abs(d));
+        front = max(front, smoothstep(-h - 2.6, -h - 0.3, d) * (1.0 - smoothstep(-h - 0.3, -h + 0.2, d)));
+      }
+      B = min(1.4, B * (1.0 + 0.7 * front)); front *= 0.8;
+    }
+    else if (vB > 1.5) { float past = vB - 2.0 - s; B = 1.4 * smoothstep(0.0, 1.2, past); front = min(B, 1.0) * smoothstep(4.0, 0.6, past); }   // (runGlyph)
     if (vB < -0.5) { float past = s + 1.0 + vB; front = smoothstep(7.0, 1.2, past); B = smoothstep(0.0, 1.2, past) * mix(0.3, 1.0, front); front *= B; }   // (drainGlyph)
     // the swell running out from the start: slow, long, a broad bright crest
     float swell = pow(0.5 + 0.5 * sin(6.2832 * (s / 16.0 - uTime * 0.2)), 5.0);

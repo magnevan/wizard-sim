@@ -15,7 +15,7 @@ export const T = (seconds: number): number => Math.round(seconds * 60);
  * has begun to ask for it, or after `wait`; within `see` u of it the prompt shows, and an arrow from further. `relit`
  * after the touch its flow is full again and the defences can be possessed.
  */
-export const WELL = { step: 0.25, ease: 1, breath: 1.2, burst: 1.4, gutter: 1.4, surge: 1.4, land: 3.3, stagger: 0.3, own: 1, through: 2, wait: 6, see: 14, relit: 4.6 } as const;
+export const WELL = { step: 0.25, ease: 1, breath: 2.8, shut: 0.6, burst: 1.4, gutter: 1.4, surge: 1.4, land: 3.3, stagger: 0.3, own: 1, through: 2, wait: 6, see: 14, relit: 4.6 } as const;
 
 /**
  * The campaign's early going. `regen`: your own pools' R in a campaign area, far under the arenas' (at their rate a

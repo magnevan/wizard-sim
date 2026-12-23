@@ -4,7 +4,8 @@
  * returning glass. Each walks a route of markers (`<prefix><n>`,
  * tools/kit/worlds/opening.world.json) ahead of the hindmost wizard who is playing:
  *
- *   COMING  (the guard) the court's lamps have burst: he runs up the walk to fetch you.
+ *   COMING  (the guard) the court's lamps have burst: he runs up the walk to fetch you. (Whoever leads west) the sergeant
+ *           is saying where the wall is still open: they run up from the gate past the crystal, and wait there to be seen.
  *   LEAD    runs on till they are LEAD.ahead u along the route past the hindmost, waits there, looks back and waves, and
  *           runs on again once you have all but caught up. Never past thorns that close the way while they do, and past them
  *           as soon as they are cut. Whoever runs ahead of them is left to the arrow (client view3d/guide.ts).
@@ -32,7 +33,7 @@ import { orderlyPlace } from './orderly';
 import { ROAD, roadGroups, roadKnots } from './road';
 import type { RoomDef } from './room';
 import { spawnAlly } from './spawn';
-import { lineDone, say, saying } from './talk';
+import { framed, lineDone, say, saying } from './talk';
 import { lineId, type LineKey } from './lines';
 import { LESSON, LESSON_PHASE, TS } from './teaching';
 import { atan2Turns } from './trig';
@@ -74,6 +75,8 @@ export const LEAD = {
   latest: 45,
   /** And when the yard ended before she sent you: nothing more will be said there. */
   quiet: 30,
+  /** u along the way west where whoever leads it waits to be seen, between the crystal and the lotuses; and how far along it they still say where it goes. As they say it they run `off` u on, whoever follows. */
+  ready: 24, wall: 90, off: 6,
   /** s after the glass sets off at which somebody leads the party west though the sergeant hasn't sent them. */
   unsent: 6,
   /** s without getting nearer before they are moved up the route. */
@@ -214,12 +217,18 @@ function say1(w: World, n: number, bit: number, key: LineKey, wait: number): voi
   st[k] |= bit;
   say(w, key, wait);
 }
-const SAID = { came: 1, mends: 4, there: 8, thorns: 16, sergeant: 32 } as const;
+const SAID = { came: 1, mends: 4, there: 8, thorns: 16, sergeant: 32, wall: 64 } as const;
 
 /** Has wizard `seat` the sergeant in view, before she has begun with anybody? */
 function seesHer(w: World, seat: number): boolean {
   const her = lessonAwaits(w) ? w.bout!.state[BS.her] : -1, b = w.bodies;
   return her >= 0 && !gateFightOn(w) && seat >= 0 && len(b.x[seat] - b.x[her], b.y[seat] - b.y[her]) < LEAD.sees;
+}
+
+/** Has any wizard leader body i on their screen? */
+function seen(w: World, i: number): boolean {
+  for (let s = 0; s < MAX_SEATS; s++) if (here(w, s) && framed(w, s, [w.bodies.x[i], w.bodies.y[i]])) return true;
+  return false;
 }
 
 /** Is leader n's start due, and where along the route they come into the world. */
@@ -264,7 +273,7 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
     st[o + LS.body] = i + 1;
     st[o + LS.still] = 0;
     pos[p + LP.s] = pos[p + LP.goal] = from;
-    phase = st[o + LS.phase] = n === LEAD_GUARD ? LEAD_PHASE.coming : LEAD_PHASE.lead;
+    phase = st[o + LS.phase] = n === ORDERLY_LEAD ? LEAD_PHASE.lead : LEAD_PHASE.coming;
     if (n === ORDERLY_LEAD) say1(w, n, SAID.came, 'followMe', 8);
   }
   const i = st[o + LS.body] - 1;
@@ -278,9 +287,15 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
   const near = (u: number) => hind.seat >= 0 && len(b.x[hind.seat] - b.x[i], b.y[hind.seat] - b.y[i]) < u;
 
   // (he stays by the star until his news is out, unless they are off without it)
-  if (phase === LEAD_PHASE.coming && ((s < 0.6 && lineDone(w, 'gotIn')) || hind.s > s + 1)) {
+  if (n === LEAD_GUARD && phase === LEAD_PHASE.coming && ((s < 0.6 && lineDone(w, 'gotIn')) || hind.s > s + 1)) {
     phase = LEAD_PHASE.lead; pos[p + LP.mark] = Math.max(0, hind.s);
   }
+  // (whoever leads west: once the sergeant has said where, and somebody sees them go; or after somebody who is off already)
+  if (n === WEST_LEAD && phase === LEAD_PHASE.coming && ((s > LEAD.ready - 1 && !saying(w, 'goWest') && seen(w, i)) || hind.s > LEAD.ready + LEAD.ahead)) {
+    phase = LEAD_PHASE.lead; pos[p + LP.mark] = Math.max(0, hind.s); st[o + LS.still] = 0;
+    pos[p + LP.past] = LEAD.ready + LEAD.off; st[o + LS.going] = 1;
+  }
+  if (n === WEST_LEAD && phase === LEAD_PHASE.lead && s < LEAD.wall && seen(w, i)) say1(w, n, SAID.wall, 'alongWall', 3);
   // his news once he is up the walk, after the teacher has spoken
   // (after the teacher's word on the lamps, which is asked for as the beat dies; 'This way' waits for her to send you)
   if (n === LEAD_GUARD && w.teach?.state[TS.phase] === LESSON_PHASE.dead && (s < LEAD.news || phase !== LEAD_PHASE.coming)) say1(w, n, SAID.came, 'gotIn', 12);
@@ -288,7 +303,11 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
   if (n === LEAD_GUARD && phase !== LEAD_PHASE.coming && seesHer(w, hind.seat)) say1(w, n, SAID.sergeant, 'theSergeant', 6);
   const go = () => { st[o + LS.going] = 1; };
   let goal = s;
-  if (phase === LEAD_PHASE.coming) { goal = 0; go(); }
+  if (phase === LEAD_PHASE.coming) {
+    goal = n === WEST_LEAD ? LEAD.ready : 0; go();
+    // (nobody sees them there: they call)
+    if (n === WEST_LEAD && s > LEAD.ready - 1 && !saying(w, 'goWest') && ++st[o + LS.still] > T(LEAD.dawdle)) { st[o + LS.still] = 0; say(w, 'comeOnWest', 3, { again: LEAD.dawdle }); }
+  }
   else if (phase === LEAD_PHASE.lead || phase === LEAD_PHASE.back) {
     // the thorns that held them up are cut: on through, wherever the wizards stand
     const stop = thornStop(w, r, s, hind.s), end = Math.min(total, stop, n === LEAD_GUARD && gateFightOn(w) ? fightStop(w, r) : Infinity);

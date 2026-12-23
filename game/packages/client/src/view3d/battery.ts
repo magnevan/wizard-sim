@@ -2,10 +2,13 @@
 import { shieldLine } from './shield-line';
 import { Lotus } from './lotus';
 import * as THREE from 'three';
-import { TERRAIN, WALL, BSTEP, MAX_SEATS, WELL, crystalState, drained, glassFront, pedestalNear, possessed, siteOf, wellDry, type BatterySite, type World } from '@wizard-sim/sim';
-import { drainGlyph, glyphIds, runGlyph, setGlyphState } from '../world/kit-glyph';
+import { TERRAIN, WALL, BSTEP, MAX_SEATS, WELL, crystalState, drained, faltering, glassFront, pedestalNear, possessed, shutDown, siteOf, wellDry, type BatterySite, type World } from '@wizard-sim/sim';
+import { circleBeat } from '../key-caps';
+import { circleFor } from '../battery-text';
+import { GroundArrow } from './ground-arrow';
+import { dipGlyph, dipGlyphs, drainGlyph, glyphIds, runGlyph, setGlyphState } from '../world/kit-glyph';
 import { hasKitModel, kitModel, M } from '../world/kit-render';
-import { stutter, type BatteryWell } from '../world/battery-well';
+import { gasps, heave, stutter, supply, type BatteryWell } from '../world/battery-well';
 
 /** u: where a head sits without the tower's model (kit.json setpiece.defence-tower's height, 8 m); with it, on its top. */
 const TOWER_H = 8 * M;
@@ -31,6 +34,20 @@ const RUN_FROM = 1, RUN = 3.2, RUN_FAR = 36;
 const FAILING = 0.7;
 /** s of the last light swelling in the lines as the crystal bursts, and s it takes to leave them for the lotuses. */
 const SWELL = 0.12, LEAVE = 0.5;
+/** u along the lines from their start by the crystal to a lotus: up to where they part, and on from there to its circle and into it. */
+const STEM = 1.8, BRANCH = 6.5;
+/** s the crystal's gulps go east later than west: with the way out to the far lotuses, no four falter at once, and somebody is always firing. */
+export const EAST_LATE = 0.31;
+/** What reaches lotus k of a site at `t` (s) as the crystal falters, 0..1. */
+export function suppliedAt(site: BatterySite, k: number, t: number): number {
+  if (!site.well) return 1;
+  const off = site.towers[k][0] - site.well[0];
+  return supply(t - (off > 0 ? EAST_LATE : 0), STEM + Math.abs(off) + BRANCH);
+}
+/** The colour a free lotus's circle beats in: its own fire. And how far (u) the wave it sends out goes. */
+const CALL = 0xf02a04, WAVE = 1.1;
+/** u: the medallion the feed line ends in lies this far south of the circle's middle; its ring of light goes round it. */
+const PAD = 0.5;
 /** The lines' brightness while the crystal is whole again (kit-glyph.ts: 1 is lit). */
 const BRIM = 1.4;
 
@@ -42,6 +59,11 @@ export class BatteryView {
   private builtOn = NaN;
   private heads: THREE.Object3D[] = [];
   private circles: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
+  /** A free lotus circle's light and the wave it sends out, one pair per circle (none at the wall's pedestals). */
+  private calls: { glow: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>; wave: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> }[] = [];
+  private arrow: GroundArrow | null = null;
+  /** The circle each seat was last shown the way to. */
+  private readonly shown: number[] = new Array(MAX_SEATS).fill(-1);
   private stakes = new THREE.Group();
   private feeds: string[] = [];
   /** The feed lines have been set once, so from now on they ease. */
@@ -53,7 +75,7 @@ export class BatteryView {
   private made = -1;
 
   /** `effects`: the effects' scene (fx/stage.ts), for what burns. */
-  constructor(parent: THREE.Object3D, private readonly effects: THREE.Object3D) {
+  constructor(private readonly parent: THREE.Object3D, private readonly effects: THREE.Object3D) {
     this.group.name = 'battery';
     this.group.matrixAutoUpdate = false;
     parent.add(this.group);
@@ -72,6 +94,31 @@ export class BatteryView {
     if (!siteOf(w.def).lotus) return [x, ground(x, y).y + MUZZLE_H, y];
     const a = w.mode.possession!.face(w, i) * Math.PI * 2;
     return [x + 2.45 * Math.cos(a), ground(x, y).y + 3.2, y + 2.45 * Math.sin(a)];
+  }
+
+  /** How well the crystal feeds seat i's lotus now, 0..1: 1 but while it falters (its flame, lotus and line all choke by this). */
+  fed01(w: World, i: number): number {
+    const k = w.battery && i < MAX_SEATS ? w.battery.drive[i] : -1;
+    return k >= 0 && faltering(w) ? this.supplied(w, k) : 1;
+  }
+  /** Whether a feed line runs east of the crystal. */
+  private goesEast(id: string): boolean { return /-(e|2)$/.test(id); }
+  private supplied(w: World, k: number): number {
+    return suppliedAt(siteOf(w.def), k, w.clock[0] / 60);
+  }
+
+  /** The way to the nearest free lotus, on the ground before each of this screen's wizards who could take one and isn't by it yet. */
+  way(w: World, now: number, local: (seat: number) => boolean, at: (seat: number) => readonly [number, number], ground: Ground): void {
+    const to = (s: number): readonly [number, number] | undefined => {
+      const c = local(s) ? circleFor(w, s, this.shown[s]) : undefined;
+      this.shown[s] = c ? c.k : -1;
+      if (!c || c.near) return undefined;
+      // up the stairs first
+      const south = siteOf(w.def).south;
+      return south && w.bodies.y[s] > south[1] + 1 ? [south[0], south[1] - 5] : c.at;
+    };
+    if (w.battery) (this.arrow ??= new GroundArrow(this.parent)).sync(now, to, at, ground, false);
+    else this.arrow?.hide();
   }
 
   /** Bring the battery's stand-ins up to the world (built once per room that has one). */
@@ -95,7 +142,7 @@ export class BatteryView {
       const s = b.drive.indexOf(k);
       const head = this.heads[k];
       if (head instanceof Lotus) {
-        head.pose(w, s, live, b.wellT[2] > 0, gone);
+        head.pose(w, s, live, b.wellT[2] > 0, gone, s >= 0 && faltering(w) ? this.supplied(w, k) : 1, shutDown(w));
         continue;
       }
       const f = s >= 0 && possessed(w, s) ? w.mode.possession!.face(w, s) : OUT;
@@ -106,7 +153,17 @@ export class BatteryView {
       let near = false;
       for (let s = 0; s < MAX_SEATS && !near; s++) if (w.seats.active[s] && pedestalNear(w, s) === k) near = true;
       const taken = b.drive.includes(k);
-      this.circles[k].material.opacity = !live ? 0.08 : taken ? 0.25 : near ? 0.95 : 0.55;
+      const call = this.calls[k];
+      if (!call) { this.circles[k].material.opacity = !live ? 0.08 : taken ? 0.25 : near ? 0.95 : 0.55; continue; }
+      // a lotus's asks for you: it beats in the colour of its fire till somebody takes it
+      const asks = live && !taken && on && step <= BSTEP.free, beat = circleBeat(w.clock[0] / 60);
+      this.circles[k].material.opacity = !live || shutDown(w) ? 0.08 : asks ? 0.55 + 0.45 * beat : 0.25;
+      call.glow.visible = call.wave.visible = asks;
+      if (!asks) continue;
+      call.glow.material.opacity = (near ? 0.62 : 0.5) - 0.2 * beat;
+      const u = (w.clock[0] / 60 / 1.3) % 1;
+      call.wave.scale.setScalar(1 + WAVE * u); call.wave.material.opacity = 0.75 * (1 - u) ** 1.5;
+      call.wave.updateMatrix();
     }
     // the stakes break as the lesson moves on from your arrival
     this.stakes.visible = !on || step === BSTEP.arrive;
@@ -114,9 +171,13 @@ export class BatteryView {
     for (const well of kit.wells) well.pose(crystal, t);
     // The feed lines dim with what the crystal has left, and cut in and out with it, one of them always out. As it bursts
     // the last light swells and runs out along them to the lotuses; lit again, its light runs out along them once more.
+    // In its last wave its power comes along them in gulps, the dark between them running out to whoever drives a lotus; and
+    // then they swell with each of its last heaves.
     const dry = b.wellT[1] / 60, relit = b.wellT[2] / 60, fails = crystal.is === 'failing' ? crystal.k : 0;
     if (relit > 0 && relit < WELL.relit) { this.moving = true; for (const id of this.feeds) runGlyph(id, Math.max(0, relit - RUN_FROM) / RUN * RUN_FAR); }
     else if (!relit && dry > SWELL && dry < SWELL + LEAVE) { this.moving = true; for (const id of this.feeds) drainGlyph(id, (dry - SWELL) / LEAVE * RUN_FAR); }
+    else if (faltering(w)) { this.moving = true; dipGlyphs(gasps(t)); dipGlyphs(gasps(t - EAST_LATE), 1); for (const id of this.feeds) dipGlyph(id, 1.15, this.goesEast(id) ? 1 : 0); }
+    else if (crystal.strain) { this.moving = true; for (const id of this.feeds) setGlyphState(id, 0.05 + 1.1 * heave(crystal.strain), 0); }
     else {
       const swells = !relit && dry > 0 && dry <= SWELL, level = relit || swells ? BRIM : dry ? 0 : 1 - FAILING * gone;
       const dark = fails ? Math.floor(t / 1.5) % this.feeds.length : -1, fade = !this.fed || this.moving ? 0 : fails ? 0.12 : swells ? 0.08 : 0.6;
@@ -130,7 +191,7 @@ export class BatteryView {
 
   private build(w: World, ground: Ground, kit: KitGround): void {
     this.group.clear();
-    this.heads = []; this.circles = []; this.stakes = new THREE.Group();
+    this.heads = []; this.circles = []; this.calls = []; this.stakes = new THREE.Group();
     const site = siteOf(w.def);
     this.site = site; this.made = madeModels(); this.builtOn = kit.loadedAt; this.fed = false;
     this.line?.dispose();
@@ -163,10 +224,17 @@ export class BatteryView {
       this.heads.push(head); this.group.add(head);
     }
     for (const [x, y] of site.circles) {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(site.lotus ? 1.12 : 1.25, site.lotus ? 1.24 : 1.6, 40), new THREE.MeshBasicMaterial({ color: 0xff8a3a, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }));
+      const ring = new THREE.Mesh(new THREE.RingGeometry(site.lotus ? 1.0 : 1.25, site.lotus ? 1.3 : 1.6, 48), new THREE.MeshBasicMaterial({ color: site.lotus ? CALL : 0xff8a3a, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }));
       ground(x, y, p);
-      ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, p.y + (site.lotus ? 0.105 : 0.04), p.z);
+      ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, p.y + (site.lotus ? 0.105 : 0.04), p.z + (site.lotus ? PAD : 0));
       this.circles.push(ring); this.group.add(ring);
+      if (!site.lotus) continue;
+      // (a dark bed under it, or the fire's colour is lost on the terracotta)
+      const lit = (color: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false });
+      const glow = new THREE.Mesh(new THREE.CircleGeometry(1.42, 40), lit(0x4a0c04)), wave = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.32, 48), lit(CALL));
+      ring.renderOrder = wave.renderOrder = 2;   // over the lines' own glow (world/kit-glyph.ts), which would wash it out
+      for (const m of [glow, wave]) { m.rotation.x = -Math.PI / 2; m.position.copy(ring.position); m.position.y -= m === glow ? 0.01 : 0; this.group.add(m); }
+      this.calls.push({ glow, wave });
     }
     const stake = new THREE.CylinderGeometry(0.09, 0.12, 1.3, 6);
     for (const [x, y] of site.lotus ? [] : site.stakes) {

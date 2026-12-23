@@ -13,6 +13,7 @@
 import type { Layer, Plan } from './recipes';
 import { SYNTH_LOOPS, SYNTH_RATE, renderSynth } from './synth';
 import { CENTRE, ENVS, OPEN_HZ, clamp, impulse, type EnvName, type Place } from './variation';
+import { MIX, TIER, type Tier } from './mix';
 
 /** Seconds a sustained sound takes to fade when it's stopped or a prediction is corrected: long enough never to click. */
 export const FADE_S = 0.09;
@@ -45,7 +46,7 @@ interface Bed { g: GainNode; level: number; url: string; src: AudioBufferSourceN
 
 interface Voice {
   out: GainNode; pan: StereoPannerNode | null; lp: BiquadFilterNode; send: GainNode;
-  sources: AudioScheduledSourceNode[]; ends: number; gain: number; loop: boolean; wet: number;
+  sources: AudioScheduledSourceNode[]; ends: number; gain: number; tier: Tier; loop: boolean; wet: number;
   /** A sustained sound's fade when stopped: its layers' longest release, at least FADE_S. */
   tail?: number;
 }
@@ -60,6 +61,8 @@ const ramp = (p: AudioParam, ctx: BaseAudioContext, to: number, secs: number) =>
 export class AudioEngine {
   readonly master: GainNode;
   private effects: GainNode;
+  /** Every effect that isn't the player's own goes through here, to dip under a warning at them. */
+  private rest: GainNode;
   private music: GainNode;
   private volumes: Volumes = { master: 1, effects: 1, music: 1, ambience: 1 };
   private sendBus: GainNode;
@@ -86,6 +89,7 @@ export class AudioEngine {
     limiter.threshold.value = -9; limiter.knee.value = 8; limiter.ratio.value = 10; limiter.attack.value = 0.003; limiter.release.value = 0.16;
     this.master.connect(limiter).connect(ctx.destination);
     this.effects = ctx.createGain(); this.effects.connect(this.master);
+    this.rest = ctx.createGain(); this.rest.connect(this.effects);
     this.music = ctx.createGain(); this.music.connect(this.master); // nothing plays through it yet
     this.ambient = ctx.createGain(); this.ambient.connect(this.master);
     this.sendBus = ctx.createGain();
@@ -215,16 +219,16 @@ export class AudioEngine {
   /** Code-made clips, rendered ahead of use a few at a time, so the first cast of the session doesn't hitch. */
   warm(ids: readonly string[]): void { for (const id of ids) this.clip(id); }
 
-  private voice(place: Place, gain: number, wet: number, loop: boolean): Voice {
+  private voice(place: Place, gain: number, wet: number, loop: boolean, tier: Tier): Voice {
     const c = this.ctx, lp = c.createBiquadFilter(), out = c.createGain(), send = c.createGain();
     lp.type = 'lowpass'; lp.frequency.value = place.lowpass; lp.Q.value = 0.5;
     out.gain.value = gain * place.gain;
     send.gain.value = (ENVS[this.env].send + wet) * place.wet;
     const pan = c.createStereoPanner ? c.createStereoPanner() : null;
     if (pan) { pan.pan.value = place.pan; lp.connect(pan).connect(out); } else lp.connect(out);
-    out.connect(this.effects);
+    out.connect(tier === TIER.you ? this.effects : this.rest);
     out.connect(send).connect(this.sendBus);
-    return { out, pan, lp, send, sources: [], ends: 0, gain, loop, wet };
+    return { out, pan, lp, send, sources: [], ends: 0, gain: gain * place.gain, loop, wet, tier };
   }
 
   private layer(v: Voice, l: Layer, t0: number): void {
@@ -266,14 +270,27 @@ export class AudioEngine {
     v.out.disconnect(); v.send.disconnect(); v.lp.disconnect(); v.pan?.disconnect();
   }
 
-  /** Makes room: the quietest one-shot goes (with a short fade), or the oldest if they tie. */
-  private makeRoom(): void {
-    if (this.voices.size < MAX_VOICES) return;
+  /**
+   * Makes room: the least important one-shot goes (with a short fade), the quietest as heard among equals, the oldest if they tie.
+   * False when everything sounding matters more than the newcomer: then that one isn't played.
+   */
+  private makeRoom(tier: Tier): boolean {
+    if (this.voices.size < MAX_VOICES) return true;
     let worst: Voice | null = null;
-    for (const v of this.voices) if (!v.loop && (!worst || v.gain < worst.gain)) worst = v;
-    if (!worst) return;
+    for (const v of this.voices) if (!v.loop && (!worst || v.tier < worst.tier || (v.tier === worst.tier && v.gain < worst.gain))) worst = v;
+    if (!worst) return true;
     this.stats.stolen++;
+    if (worst.tier > tier) return false;
     this.fadeOut(worst, 0.03);
+    return true;
+  }
+
+  /** Everything but the player's own drops for a moment, and comes back. Again before it's over: it stays down longer. */
+  dip(): void {
+    const g = this.rest.gain, t = this.ctx.currentTime;
+    ramp(g, this.ctx, MIX.dip, MIX.dipIn);
+    g.setValueAtTime(MIX.dip, t + MIX.dipIn + MIX.dipHold);
+    g.linearRampToValueAtTime(1, t + MIX.dipIn + MIX.dipHold + MIX.dipOut);
   }
 
   private fadeOut(v: Voice, secs: number): void {
@@ -292,10 +309,10 @@ export class AudioEngine {
   }
 
   /** Plays a one-shot plan. `when` delays it, in seconds. */
-  play(plan: Plan, place: Place = CENTRE, gain = 1, when = 0): void {
+  play(plan: Plan, place: Place = CENTRE, gain = 1, when = 0, tier: Tier = TIER.you): void {
     this.trim();
-    this.makeRoom();
-    const v = this.voice(place, gain, plan.wet, false), t0 = this.ctx.currentTime + when;
+    if (!this.makeRoom(tier)) return;
+    const v = this.voice(place, gain, plan.wet, false, tier), t0 = this.ctx.currentTime + when;
     for (const l of plan.layers) this.layer(v, l, t0);
     if (!v.sources.length) { this.close(v); return; }
     this.voices.add(v);
@@ -303,10 +320,10 @@ export class AudioEngine {
   }
 
   /** Starts a sustained plan under a key. A key already sounding is left alone: use place() to move it. */
-  loop(key: string, plan: Plan, place: Place = CENTRE, gain = 1): void {
+  loop(key: string, plan: Plan, place: Place = CENTRE, gain = 1, tier: Tier = TIER.you): void {
     if (this.loops.has(key)) return;
     this.trim();
-    const v = this.voice(place, gain, plan.wet, true), t0 = this.ctx.currentTime;
+    const v = this.voice(place, gain, plan.wet, true, tier), t0 = this.ctx.currentTime;
     for (const l of plan.layers) this.layer(v, l, t0);
     if (!v.sources.length) { this.close(v); return; }
     v.tail = Math.min(1, Math.max(FADE_S, ...plan.layers.filter((l) => l.loop).map((l) => l.release)));
@@ -319,11 +336,11 @@ export class AudioEngine {
   place(key: string, place: Place, gain = 1): void {
     const v = this.loops.get(key);
     if (!v) return;
-    const t = this.ctx.currentTime, tc = 0.05;
-    v.gain = gain;
-    v.out.gain.setTargetAtTime(gain * place.gain, t, tc);
+    const t = this.ctx.currentTime, tc = 0.05, wall = 0.15; // stepping behind a wall fades the sound, and doesn't switch it
+    v.gain = gain * place.gain;
+    v.out.gain.setTargetAtTime(gain * place.gain, t, wall);
     v.pan?.pan.setTargetAtTime(place.pan, t, tc);
-    v.lp.frequency.setTargetAtTime(clamp(place.lowpass, 60, OPEN_HZ), t, tc);
+    v.lp.frequency.setTargetAtTime(clamp(place.lowpass, 60, OPEN_HZ), t, wall);
     v.send.gain.setTargetAtTime((ENVS[this.env].send + v.wet) * place.wet, t, tc);
   }
 

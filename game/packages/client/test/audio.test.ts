@@ -9,10 +9,11 @@ import { LIFE_STUDIES, lifeStudy } from '../src/audio/life-studies';
 import { BANK } from '../src/audio/bank.gen';
 import { BUILT_IN_KITS, FIRE_KIT, useKit, layersOf, type Kit } from '../src/audio/kits';
 import { LAB_ONLY, SYNTH_IDS, SYNTH_LOOPS, renderSynth } from '../src/audio/synth';
+import { Crowd, MIX, TIER, type Tier } from '../src/audio/mix';
 import { ENVS, LOOP_GRACE, Limiter, LoopTable, OPEN_HZ, envOfRoom, impulse, jitter, occlusion, pick, placeOf, runeMod, seeded, wallsBetween, type EnvName, type Listener, type WallSet } from '../src/audio/variation';
 import { SoundDirector, type SoundSink } from '../src/audio/director';
 import { FireEar } from '../src/audio/fires';
-import { ARCH, EL, EV, HIT_KIND, NO_INPUT, PHASE, createWorld, devRefillRunes, devWavesFromStart, douseBlazes, floorDisc, kindle, loadRoom, looseArrow, spawnEnemy, step, type SimEvent, type World } from '@wizard-sim/sim';
+import { AI, ARCH, EL, EV, HIT_KIND, NO_INPUT, PHASE, createWorld, devRefillRunes, devWavesFromStart, douseBlazes, floorDisc, kindle, loadRoom, looseArrow, spawnEnemy, step, type SimEvent, type World } from '@wizard-sim/sim';
 import { LoopbackHub, RollbackSession } from '@wizard-sim/net';
 import { demoInput, parseDemo } from '../src/demo';
 
@@ -27,7 +28,10 @@ class FakeSink implements SoundSink {
   stopped: string[] = [];
   doubled: string[] = [];
   env: EnvName | null = null;
-  play(plan: Plan): void { this.plays.push(plan); }
+  heard: { name: string; gain: number; tier: Tier }[] = [];
+  dips = 0;
+  play(plan: Plan, _p?: unknown, gain = 1, tier: Tier = TIER.near): void { this.plays.push(plan); this.heard.push({ name: plan.name, gain, tier }); }
+  dip(): void { this.dips++; }
   loop(key: string, plan: Plan): void { if (this.live.has(key)) this.doubled.push(key); this.live.set(key, plan); this.started.push(key); }
   place(): void {}
   stop(key: string): void { this.live.delete(key); this.stopped.push(key); }
@@ -63,6 +67,7 @@ describe('rooms', () => {
   });
   test('rooms map to profiles, and an unknown room is a hall', () => {
     expect(envOfRoom('survive')).toBe('outdoor');
+    expect(envOfRoom('opening')).toBe('outdoor');
     expect(envOfRoom('Battery')).toBe('outdoor');
     expect(envOfRoom('no-such-room')).toBe('hall');
   });
@@ -96,6 +101,10 @@ describe('where a sound is', () => {
     expect(Math.abs(placeOf(0, 5, ear, null).pan)).toBe(0);
     expect(placeOf(40, 0, ear, null).gain).toBeLessThan(placeOf(12, 0, ear, null).gain);
     expect(placeOf(4, 0, ear, null).gain).toBe(1);
+    // the camera looks elsewhere: what's beside you is as loud as ever, and so is what it shows
+    const away: Listener = { ...ear, earX: 60 };
+    expect(placeOf(58, 0, away, null).gain).toBe(1);
+    expect(placeOf(2, 0, away, null).gain).toBe(1);
   });
   test('occlusion listens from the wizard, not the camera', () => {
     const l = { ...ear, earX: 7 }; // the wizard is already past the wall
@@ -826,5 +835,41 @@ describe('the director', () => {
       expect(s.live.size).toBeLessThanOrEqual(10);
     }
     expect(s.plays.length).toBeGreaterThan(0);
+  });
+});
+
+describe('danger to you is heard first', () => {
+  const at = (w: World): Listener => ({ cx: w.bodies.x[0], cy: w.bodies.y[0], halfW: 20, earX: w.bodies.x[0], earY: w.bodies.y[0] });
+  /** Two wizards far apart, and `n` imps between them that all wind up in the same step, imp k at target(k). */
+  const windups = (n: number, target: (k: number) => number) => {
+    const w = createWorld(7, 2, { room: 'survive', dummies: false }), s = new FakeSink(), d = new SoundDirector(s, seeded(3)), b = w.bodies;
+    const ids = Array.from({ length: n }, (_, k) => spawnEnemy(w, ARCH.imp, b.x[0] + 8, b.y[0] + k * 0.1));
+    w.events = [];
+    d.afterStep(w, (seat) => seat === 0);
+    ids.forEach((i, k) => { b.ai[i] = AI.windup; b.target[i] = target(k); });
+    d.afterStep(w, (seat) => seat === 0); d.frame(w, at(w), 1);
+    return s;
+  };
+
+  test('plays a warning at you though a crowd of others goes first, and dips the rest under it', () => {
+    const s = windups(20, (k) => (k === 19 ? 0 : 1));
+    expect(s.heard.filter((h) => h.name.startsWith('tell') && h.tier === TIER.you)).toHaveLength(1);
+    expect(s.dips).toBe(1);
+  });
+
+  test('leaves the rest alone when nobody is after you', () => {
+    const s = windups(6, () => 1);
+    expect(s.heard.some((h) => h.tier === TIER.you)).toBe(false);
+    expect(s.dips).toBe(0);
+  });
+
+  test('turns down the crowd, never what is yours', () => {
+    const c = new Crowd();
+    expect(c.gain(TIER.back, 0)).toBe(1);
+    for (let k = 0; k < 30; k++) c.add(0.01 * k);
+    expect(c.gain(TIER.you, 0.3)).toBe(1);
+    expect(c.gain(TIER.near, 0.3)).toBeCloseTo(MIX.floor[TIER.near]);
+    expect(c.gain(TIER.back, 0.3)).toBeCloseTo(MIX.floor[TIER.back]);
+    expect(c.gain(TIER.back, 0.3 + MIX.window)).toBe(1);
   });
 });

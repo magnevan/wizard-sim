@@ -77,8 +77,10 @@ export const DISPEL = {
 export const OPENING = {
   /** Rune regen multiplier while open: a sustained 1.5x over the aura's 12 s, not a 2x burst, so the price is a whole aura of exposure. */
   regen: 1.5,
-  /** Damage taken while open: a quarter more, the vulnerability the Arcane self casts have always carried. */
-  taken: 1.25,
+  /** What each hit on an opened wizard also costs whoever opened it: this share of the hit as it was before any ward, and no ward stops it. */
+  share: 0.25,
+  /** You open a friend, and keep them open, from within this far (u): about a screen, so you are in the same fight. */
+  range: 20,
   /** Disruption against the magic held on an opened wizard, a multiple of D (so a dispel cast on them lands harder too). */
   disrupt: 1.5,
 };

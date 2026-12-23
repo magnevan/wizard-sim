@@ -24,7 +24,7 @@ import { socketHeight, turretZap } from './turret';
  * never moves once fired (a pure function of its seed and ends); only its brightness fades. Records are kept per tick and cut back on a rewind.
  */
 import * as THREE from 'three';
-import { EL, EV, MAX_SEATS, N_EL, specOf, type World } from '@wizard-sim/sim';
+import { aurasOn, auraRunes, EL, EV, MAX_SEATS, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import { GeyserWatch } from './geyser';
 import { caltropPops } from './caltrops-extra';
@@ -752,9 +752,11 @@ export class LightningFx {
     // Stagger the local channels and leave the brightest flash for the actual hit.
     if (!this.auraStandin()) for (let i = 0; i < MAX_SEATS; i++) {
       const s = w.seats;
-      if (!s.active[i] || !w.bodies.kind[i] || !s.aura[i] || !s.auraEls[i * N_EL + EL.lightning - 1]) continue;
+      if (!s.active[i] || !w.bodies.kind[i] || !s.aura[i]) continue;
+      const shock = aurasOn(w, i).find((k) => auraRunes(w, k, EL.lightning)); // a second one beats with it: the arcs that hit are drawn apart
+      if (shock === undefined) continue;
       const [x, z] = bodyAt(i), y = g(x, z);
-      const pulse = ((s.aura[i] % 30 || 30) / 30) ** 5;
+      const pulse = ((s.aura[shock] % 30 || 30) / 30) ** 5;
       for (let j = 0; j < 5; j++) {
         const phase = t + j * 0.4, seed = 89 * Math.floor(phase / 2) + 13 * j + i;
         const age = phase % 2; // Five channels over two seconds, with full-speed fades.

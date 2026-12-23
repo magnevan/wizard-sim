@@ -19,6 +19,7 @@
  * A body in a director's group with an order (director.ts) follows the order instead of the mode's rules.
  */
 import { ARCHETYPES, ATTACK, ARCH } from './archetypes';
+import { openPrice } from './auras';
 import { DIRECTOR, FAN, STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
 import { burstEvent, clearLine, disc } from './effects';
@@ -125,6 +126,8 @@ function strike(w: World, src: number, t: number, dmg: number, knock: number, dx
     if (land <= 0) { w.events.push({ tick: w.clock[0], kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' }); return; }
     d *= land;
   }
+  const own = openPrice(w, t, d); // an Opening's price, which no ward stops
+  if (own) { b.hp[t] -= own; b.lastHit[t] = w.clock[0]; }
   const stone = wardsOn(w, t, WARD.stone)[0] ?? -1;
   if (stone >= 0) {
     // Melee attackers get the armour's coat (Shield + Earth + Fire burns them, and so on), but never its Life, which would heal them.
@@ -134,6 +137,7 @@ function strike(w: World, src: number, t: number, dmg: number, knock: number, dx
     let any = false;
     for (let k = 0; k < N_EL; k++) if (coat[k]) any = true;
     if (any) applyHit(w, src, coat, 0, { scale: 0.5, heal: false, scald: false, freeze: false, source: t, dirX: -dx, dirY: -dy, push: 0 });
+    if (d <= 0 && own) w.events.push({ tick: w.clock[0], kind: 'hit', who: t, src, x: b.x[t], y: b.y[t], amount: own, look: EL.arcane, ev: EV.openPrice });
     if (d <= 0) { w.events.push({ tick: w.clock[0], kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' }); return; }
   }
   const whole = d;
@@ -145,7 +149,7 @@ function strike(w: World, src: number, t: number, dmg: number, knock: number, dx
   if (b.kind[src] === KIND.ally) { b.lastEl[t] = EL.earth; b.lastMix[t] = 0; b.lastKind[t] = HIT_KIND.melee; b.lastDX[t] = dx; b.lastDY[t] = dy; }
   addKnock(w, t, dx, dy, knock * past);
   if (burn && !(t < MAX_SEATS && unburnable(w, t))) ignite(w, t, burn[0] * past, src, T(burn[1]));
-  w.events.push({ tick: w.clock[0], kind: 'hit', who: t, x: b.x[t], y: b.y[t], amount: d, look: 0 });
+  w.events.push({ tick: w.clock[0], kind: 'hit', who: t, x: b.x[t], y: b.y[t], amount: d + own, look: 0 });
 }
 
 /**

@@ -59,6 +59,8 @@ const SHOTS = [
   { name: 'practice-fire', q: 'shot=practice-fire&cam=26&local=0' },
   // two casters' wards on one wizard (--only two-wards)
   { name: 'two-wards', q: 'shot=two-wards&cam=12' },
+  // one wizard with three casters' buffs, one of them Opening (--only friend-opened)
+  { name: 'friend-opened', q: 'shot=friend-opened&cam=18' },
   // the infirmary's lawn (--only infirmary-20,infirmary-12,infirmary-feet): the natural ground in the game, not only in kit3d.html
   { name: 'infirmary-20', q: 'shot=infirmary&cam=20' },
   { name: 'infirmary-12', q: 'shot=infirmary&cam=12' },

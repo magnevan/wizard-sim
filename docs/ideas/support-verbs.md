@@ -16,7 +16,7 @@ Spells that act on *allies and their spells*, so a skilled player can carry a ne
 | Lenses / conduits | promising | Objects that modify spells passing through them |
 | Grand ritual (protect the caster) | promising | A big channeled spell; the caster is rooted |
 | Sustained ritual (supporter's ongoing benefit) | promising | A continuous aura or zone maintained by the supporter |
-| Targeted ally shields / enhancements | promising | Shields placed on allies or at arbitrary points, not centered on yourself. Wards from several casters are built, Sigil's buffs agreed: [buffing friends](../explorations/2026-12-23-buffing-friends.md) |
+| Targeted ally shields / enhancements | promising | Shields placed on allies or at arbitrary points, not centered on yourself. Wards and Sigil's buffs from several casters are built: [buffing friends](../explorations/2026-12-23-buffing-friends.md) |
 | Single-target healing | promising | Heal *one* ally without splash |
 | Friendly-fire avoidance shaping | promising | A deliberate way to spare allies; accidental friendly fire stays |
 | Rescue movement (tether, swap, yank) | promising | |

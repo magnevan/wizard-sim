@@ -17,6 +17,7 @@ import { EL, N_EL, elementName, formCurve, formOf } from './elements';
 import { len } from './geom';
 import { terrainAlong, terrainNear } from './terrain';
 import { ARCHETYPES } from './archetypes';
+import { auraHolder, aurasOn } from './auras';
 import { lifeUpkeep, wardLife, wardsOn, wearerOf } from './wards';
 import { DEVICE, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, TEAM, TERRAIN, WARD, alive, freeDevice, normalHp, type Bodies, type World } from './world';
 
@@ -320,9 +321,7 @@ export function stoneCasts(w: World, seat: number): number {
 /** Scratch for stoneCasts: the birth ticks of the casts counted so far (more than this many can't be held: Bindings cap them). */
 const castBorn = new Float64Array(16);
 
-/** Whose Binding holds the aura seat j wears: its caster's, or j's own when nobody cast it. why: design/2026-12-23-playtest-numbers */
-export const auraHolder = (w: World, j: number): number => (w.seats.auraBy[j] >= 0 ? w.seats.auraBy[j] : j);
-/** Whose Binding holds the stone armour at index k (wards.ts), likewise. */
+/** Whose Binding holds the stone armour at index k (wards.ts): its caster's, or the wearer's own when nobody cast it. */
 export const wardHolder = (w: World, k: number): number => (w.seats.wardBy[k] >= 0 ? w.seats.wardBy[k] : wearerOf(k));
 
 /** How many Bindings a seat holds right now: devices, auras, motes, conjured weapons, rock and ice walls, stone armour and guards (Clockwork's turrets hold none). */
@@ -336,7 +335,7 @@ export function heldBindings(w: World, seat: number): number {
   if (s.weapon[seat] || s.wand[seat]) n++;
   // an aura and stone armour are held by whoever cast them, on themselves or on an ally
   for (let j = 0; j < MAX_SEATS; j++) {
-    if (s.aura[j] > 0 && auraHolder(w, j) === seat) n++;
+    for (const k of aurasOn(w, j)) if (auraHolder(w, k) === seat) n++;
     for (const k of wardsOn(w, j, WARD.stone)) if (wardHolder(w, k) === seat) n++;
   }
   if (s.guard[seat]) n++;

@@ -10,61 +10,61 @@
      "n": 1,
      "title": "Flamethrower",
      "shape": "spray",
-     "value": 42.2,
-     "crowd": 150.1,
+     "value": 42.1,
+     "crowd": 143.1,
      "runes": 1,
      "seconds": 2.93,
-     "perRune": 42.2,
-     "perSecond": 14.4,
+     "perRune": 42.1,
+     "perSecond": 14.3,
      "gain": null
     },
     {
      "n": 2,
      "title": "Flamethrower",
      "shape": "spray",
-     "value": 71.1,
-     "crowd": 248.1,
+     "value": 92,
+     "crowd": 312.7,
      "runes": 2,
      "seconds": 2.95,
-     "perRune": 35.5,
-     "perSecond": 24.1,
-     "gain": 1.68
+     "perRune": 46,
+     "perSecond": 31.2,
+     "gain": 2.19
     },
     {
      "n": 3,
      "title": "Flamethrower",
      "shape": "spray",
-     "value": 97.5,
-     "crowd": 337.8,
+     "value": 140.3,
+     "crowd": 476.8,
      "runes": 3,
      "seconds": 2.97,
-     "perRune": 32.5,
-     "perSecond": 32.9,
-     "gain": 1.37
+     "perRune": 46.8,
+     "perSecond": 47.3,
+     "gain": 1.53
     },
     {
      "n": 4,
      "title": "Flamethrower",
      "shape": "spray",
-     "value": 122.4,
-     "crowd": 422.6,
+     "value": 187.2,
+     "crowd": 636.5,
      "runes": 4,
      "seconds": 2.98,
-     "perRune": 30.6,
-     "perSecond": 41,
-     "gain": 1.26
+     "perRune": 46.8,
+     "perSecond": 62.8,
+     "gain": 1.33
     },
     {
      "n": 5,
      "title": "Flamethrower",
      "shape": "spray",
-     "value": 146.1,
-     "crowd": 503.3,
+     "value": 232.9,
+     "crowd": 791.8,
      "runes": 5,
      "seconds": 3,
-     "perRune": 29.2,
-     "perSecond": 48.7,
-     "gain": 1.19
+     "perRune": 46.6,
+     "perSecond": 77.6,
+     "gain": 1.24
     }
    ]
   },
@@ -77,61 +77,61 @@
      "n": 1,
      "title": "Fire ring",
      "shape": "nova",
-     "value": 34,
-     "crowd": 170,
+     "value": 33,
+     "crowd": 165,
      "runes": 1,
      "seconds": 0.4,
-     "perRune": 34,
-     "perSecond": 85,
+     "perRune": 33,
+     "perSecond": 82.5,
      "gain": null
     },
     {
      "n": 2,
      "title": "Fire ring",
      "shape": "nova",
-     "value": 55,
-     "crowd": 275,
+     "value": 72.6,
+     "crowd": 363,
      "runes": 2,
      "seconds": 0.43,
-     "perRune": 27.5,
-     "perSecond": 126.9,
-     "gain": 1.62
+     "perRune": 36.3,
+     "perSecond": 167.5,
+     "gain": 2.2
     },
     {
      "n": 3,
      "title": "Fire ring",
      "shape": "nova",
-     "value": 76,
-     "crowd": 380,
+     "value": 112.2,
+     "crowd": 561,
      "runes": 3,
      "seconds": 0.48,
-     "perRune": 25.3,
-     "perSecond": 157.2,
-     "gain": 1.38
+     "perRune": 37.4,
+     "perSecond": 232.1,
+     "gain": 1.55
     },
     {
      "n": 4,
      "title": "Fire ring",
      "shape": "nova",
-     "value": 97,
-     "crowd": 485,
+     "value": 151.8,
+     "crowd": 759,
      "runes": 4,
      "seconds": 0.53,
-     "perRune": 24.2,
-     "perSecond": 181.9,
-     "gain": 1.28
+     "perRune": 37.9,
+     "perSecond": 284.6,
+     "gain": 1.35
     },
     {
      "n": 5,
      "title": "Fire ring",
      "shape": "nova",
-     "value": 118,
-     "crowd": 590,
+     "value": 191.4,
+     "crowd": 957,
      "runes": 5,
      "seconds": 0.58,
-     "perRune": 23.6,
-     "perSecond": 202.3,
-     "gain": 1.22
+     "perRune": 38.3,
+     "perSecond": 328.1,
+     "gain": 1.26
     }
    ]
   },
@@ -144,61 +144,61 @@
      "n": 1,
      "title": "Fire patch",
      "shape": "patch",
-     "value": 55.1,
-     "crowd": 275.7,
+     "value": 51.9,
+     "crowd": 259.6,
      "runes": 1,
      "seconds": 0.87,
-     "perRune": 55.1,
-     "perSecond": 63.6,
+     "perRune": 51.9,
+     "perSecond": 59.9,
      "gain": null
     },
     {
      "n": 2,
      "title": "Fire patch",
      "shape": "patch",
-     "value": 104.7,
-     "crowd": 523.3,
+     "value": 105.6,
+     "crowd": 527.9,
      "runes": 2,
      "seconds": 0.9,
-     "perRune": 52.3,
-     "perSecond": 116.3,
-     "gain": 1.9
+     "perRune": 52.8,
+     "perSecond": 117.3,
+     "gain": 2.03
     },
     {
      "n": 3,
      "title": "Fire patch",
      "shape": "patch",
-     "value": 153.5,
-     "crowd": 767.5,
+     "value": 158.8,
+     "crowd": 793.9,
      "runes": 3,
      "seconds": 0.95,
-     "perRune": 51.2,
-     "perSecond": 161.6,
-     "gain": 1.47
+     "perRune": 52.9,
+     "perSecond": 167.1,
+     "gain": 1.5
     },
     {
      "n": 4,
      "title": "Fire patch",
      "shape": "patch",
-     "value": 201.9,
-     "crowd": 1009.6,
+     "value": 211.7,
+     "crowd": 1058.6,
      "runes": 4,
      "seconds": 1,
-     "perRune": 50.5,
-     "perSecond": 201.9,
-     "gain": 1.32
+     "perRune": 52.9,
+     "perSecond": 211.7,
+     "gain": 1.33
     },
     {
      "n": 5,
      "title": "Fire patch",
      "shape": "patch",
-     "value": 250,
-     "crowd": 1249.9,
+     "value": 264.4,
+     "crowd": 1322,
      "runes": 5,
      "seconds": 1.05,
-     "perRune": 50,
-     "perSecond": 238.1,
-     "gain": 1.24
+     "perRune": 52.9,
+     "perSecond": 251.8,
+     "gain": 1.25
     }
    ]
   },
@@ -223,49 +223,49 @@
      "n": 2,
      "title": "Frost spray",
      "shape": "spray",
-     "value": 22.4,
-     "crowd": 76,
+     "value": 27.9,
+     "crowd": 94.7,
      "runes": 2,
      "seconds": 2.95,
-     "perRune": 11.2,
-     "perSecond": 7.6,
-     "gain": 1.75
+     "perRune": 13.9,
+     "perSecond": 9.4,
+     "gain": 2.19
     },
     {
      "n": 3,
      "title": "Frost spray",
      "shape": "spray",
-     "value": 31.2,
-     "crowd": 105.9,
+     "value": 42.5,
+     "crowd": 144.5,
      "runes": 3,
      "seconds": 2.97,
-     "perRune": 10.4,
-     "perSecond": 10.5,
-     "gain": 1.39
+     "perRune": 14.2,
+     "perSecond": 14.3,
+     "gain": 1.53
     },
     {
      "n": 4,
      "title": "Frost spray",
      "shape": "spray",
-     "value": 39.5,
-     "crowd": 134.2,
+     "value": 56.7,
+     "crowd": 192.9,
      "runes": 4,
      "seconds": 2.98,
-     "perRune": 9.9,
-     "perSecond": 13.2,
-     "gain": 1.27
+     "perRune": 14.2,
+     "perSecond": 19,
+     "gain": 1.33
     },
     {
      "n": 5,
      "title": "Frost spray",
      "shape": "spray",
-     "value": 47.4,
-     "crowd": 161.1,
+     "value": 70.6,
+     "crowd": 239.9,
      "runes": 5,
      "seconds": 3,
-     "perRune": 9.5,
-     "perSecond": 15.8,
-     "gain": 1.2
+     "perRune": 14.1,
+     "perSecond": 23.5,
+     "gain": 1.24
     }
    ]
   },
@@ -290,49 +290,49 @@
      "n": 2,
      "title": "Frost ring",
      "shape": "nova",
-     "value": 13.6,
-     "crowd": 68,
+     "value": 17.6,
+     "crowd": 88,
      "runes": 2,
      "seconds": 0.43,
-     "perRune": 6.8,
-     "perSecond": 31.4,
-     "gain": 1.7
+     "perRune": 8.8,
+     "perSecond": 40.6,
+     "gain": 2.2
     },
     {
      "n": 3,
      "title": "Frost ring",
      "shape": "nova",
-     "value": 19.2,
-     "crowd": 96,
+     "value": 27.2,
+     "crowd": 136,
      "runes": 3,
      "seconds": 0.48,
-     "perRune": 6.4,
-     "perSecond": 39.7,
-     "gain": 1.41
+     "perRune": 9.1,
+     "perSecond": 56.3,
+     "gain": 1.55
     },
     {
      "n": 4,
      "title": "Frost ring",
      "shape": "nova",
-     "value": 24.8,
-     "crowd": 124,
+     "value": 36.8,
+     "crowd": 184,
      "runes": 4,
      "seconds": 0.53,
-     "perRune": 6.2,
-     "perSecond": 46.5,
-     "gain": 1.29
+     "perRune": 9.2,
+     "perSecond": 69,
+     "gain": 1.35
     },
     {
      "n": 5,
      "title": "Frost ring",
      "shape": "nova",
-     "value": 30.4,
-     "crowd": 152,
+     "value": 46.4,
+     "crowd": 232,
      "runes": 5,
      "seconds": 0.58,
-     "perRune": 6.1,
-     "perSecond": 52.1,
-     "gain": 1.23
+     "perRune": 9.3,
+     "perSecond": 79.5,
+     "gain": 1.26
     }
    ]
   },
@@ -357,49 +357,49 @@
      "n": 2,
      "title": "Freezing fog",
      "shape": "patch",
-     "value": 46.3,
-     "crowd": 231.7,
+     "value": 57.8,
+     "crowd": 288.8,
      "runes": 2,
      "seconds": 0.9,
-     "perRune": 23.2,
-     "perSecond": 51.5,
-     "gain": 2.06
+     "perRune": 28.9,
+     "perSecond": 64.2,
+     "gain": 2.57
     },
     {
      "n": 3,
      "title": "Freezing fog",
      "shape": "patch",
-     "value": 74.8,
-     "crowd": 373.9,
+     "value": 102,
+     "crowd": 510,
      "runes": 3,
      "seconds": 0.95,
-     "perRune": 24.9,
-     "perSecond": 78.7,
-     "gain": 1.61
+     "perRune": 34,
+     "perSecond": 107.4,
+     "gain": 1.77
     },
     {
      "n": 4,
      "title": "Freezing fog",
      "shape": "patch",
-     "value": 108,
-     "crowd": 540,
+     "value": 155.3,
+     "crowd": 776.3,
      "runes": 4,
      "seconds": 1,
-     "perRune": 27,
-     "perSecond": 108,
-     "gain": 1.44
+     "perRune": 38.8,
+     "perSecond": 155.3,
+     "gain": 1.52
     },
     {
      "n": 5,
      "title": "Freezing fog",
      "shape": "patch",
-     "value": 146,
-     "crowd": 730.2,
+     "value": 217.5,
+     "crowd": 1087.5,
      "runes": 5,
      "seconds": 1.05,
-     "perRune": 29.2,
-     "perSecond": 139.1,
-     "gain": 1.35
+     "perRune": 43.5,
+     "perSecond": 207.1,
+     "gain": 1.4
     }
    ]
   },
@@ -424,49 +424,49 @@
      "n": 2,
      "title": "Water spray",
      "shape": "spray",
-     "value": 8.2,
-     "crowd": 29.1,
+     "value": 10.3,
+     "crowd": 36.3,
      "runes": 2,
      "seconds": 2.95,
-     "perRune": 4.1,
-     "perSecond": 2.8,
-     "gain": 1.18
+     "perRune": 5.1,
+     "perSecond": 3.5,
+     "gain": 1.47
     },
     {
      "n": 3,
      "title": "Water spray",
      "shape": "spray",
-     "value": 9.6,
-     "crowd": 33.4,
+     "value": 13.1,
+     "crowd": 45.6,
      "runes": 3,
      "seconds": 2.97,
-     "perRune": 3.2,
-     "perSecond": 3.2,
-     "gain": 1.17
+     "perRune": 4.4,
+     "perSecond": 4.4,
+     "gain": 1.28
     },
     {
      "n": 4,
      "title": "Water spray",
      "shape": "spray",
-     "value": 11.1,
-     "crowd": 38.3,
+     "value": 15.9,
+     "crowd": 55,
      "runes": 4,
      "seconds": 2.98,
-     "perRune": 2.8,
-     "perSecond": 3.7,
-     "gain": 1.15
+     "perRune": 4,
+     "perSecond": 5.3,
+     "gain": 1.21
     },
     {
      "n": 5,
      "title": "Water spray",
      "shape": "spray",
-     "value": 12.7,
-     "crowd": 43.1,
+     "value": 18.9,
+     "crowd": 64.2,
      "runes": 5,
      "seconds": 3,
-     "perRune": 2.5,
-     "perSecond": 4.2,
-     "gain": 1.15
+     "perRune": 3.8,
+     "perSecond": 6.3,
+     "gain": 1.19
     }
    ]
   },
@@ -491,49 +491,49 @@
      "n": 2,
      "title": "Splash ring",
      "shape": "nova",
-     "value": 7.1,
-     "crowd": 35.3,
+     "value": 8.8,
+     "crowd": 44,
      "runes": 2,
      "seconds": 0.43,
-     "perRune": 3.5,
-     "perSecond": 16.3,
-     "gain": 1.77
+     "perRune": 4.4,
+     "perSecond": 20.3,
+     "gain": 2.2
     },
     {
      "n": 3,
      "title": "Splash ring",
      "shape": "nova",
-     "value": 10,
-     "crowd": 49.9,
+     "value": 13.6,
+     "crowd": 68,
      "runes": 3,
      "seconds": 0.48,
-     "perRune": 3.3,
-     "perSecond": 20.6,
-     "gain": 1.41
+     "perRune": 4.5,
+     "perSecond": 28.1,
+     "gain": 1.55
     },
     {
      "n": 4,
      "title": "Splash ring",
      "shape": "nova",
-     "value": 12.8,
-     "crowd": 64,
+     "value": 18.4,
+     "crowd": 92,
      "runes": 4,
      "seconds": 0.53,
-     "perRune": 3.2,
-     "perSecond": 24,
-     "gain": 1.28
+     "perRune": 4.6,
+     "perSecond": 34.5,
+     "gain": 1.35
     },
     {
      "n": 5,
      "title": "Splash ring",
      "shape": "nova",
-     "value": 15.6,
-     "crowd": 77.9,
+     "value": 23.2,
+     "crowd": 116,
      "runes": 5,
      "seconds": 0.58,
-     "perRune": 3.1,
-     "perSecond": 26.7,
-     "gain": 1.22
+     "perRune": 4.6,
+     "perSecond": 39.8,
+     "gain": 1.26
     }
    ]
   },
@@ -558,49 +558,49 @@
      "n": 2,
      "title": "Rain",
      "shape": "patch",
-     "value": 3.5,
-     "crowd": 17.7,
+     "value": 4.4,
+     "crowd": 22,
      "runes": 2,
      "seconds": 0.9,
-     "perRune": 1.8,
-     "perSecond": 3.9,
-     "gain": 1.77
+     "perRune": 2.2,
+     "perSecond": 4.9,
+     "gain": 2.2
     },
     {
      "n": 3,
      "title": "Rain",
      "shape": "patch",
-     "value": 5,
-     "crowd": 24.9,
+     "value": 6.8,
+     "crowd": 34,
      "runes": 3,
      "seconds": 0.95,
-     "perRune": 1.7,
-     "perSecond": 5.2,
-     "gain": 1.41
+     "perRune": 2.3,
+     "perSecond": 7.2,
+     "gain": 1.55
     },
     {
      "n": 4,
      "title": "Rain",
      "shape": "patch",
-     "value": 6.4,
-     "crowd": 32,
+     "value": 9.2,
+     "crowd": 46,
      "runes": 4,
      "seconds": 1,
-     "perRune": 1.6,
-     "perSecond": 6.4,
-     "gain": 1.28
+     "perRune": 2.3,
+     "perSecond": 9.2,
+     "gain": 1.35
     },
     {
      "n": 5,
      "title": "Rain",
      "shape": "patch",
-     "value": 7.8,
-     "crowd": 38.9,
+     "value": 11.6,
+     "crowd": 58,
      "runes": 5,
      "seconds": 1.05,
-     "perRune": 1.6,
-     "perSecond": 7.4,
-     "gain": 1.22
+     "perRune": 2.3,
+     "perSecond": 11,
+     "gain": 1.26
     }
    ]
   },
@@ -625,48 +625,48 @@
      "n": 2,
      "title": "Lightning arc",
      "shape": "arc",
-     "value": 71.4,
-     "crowd": 242.8,
+     "value": 92.4,
+     "crowd": 314.2,
      "runes": 2,
      "seconds": 2.95,
-     "perRune": 35.7,
-     "perSecond": 24.2,
-     "gain": 1.7
+     "perRune": 46.2,
+     "perSecond": 31.3,
+     "gain": 2.2
     },
     {
      "n": 3,
      "title": "Lightning arc",
      "shape": "arc",
-     "value": 100.8,
-     "crowd": 423.4,
+     "value": 142.8,
+     "crowd": 599.8,
      "runes": 3,
      "seconds": 2.97,
-     "perRune": 33.6,
-     "perSecond": 34,
-     "gain": 1.41
+     "perRune": 47.6,
+     "perSecond": 48.1,
+     "gain": 1.55
     },
     {
      "n": 4,
      "title": "Lightning arc",
      "shape": "arc",
-     "value": 130.2,
-     "crowd": 546.8,
+     "value": 193.2,
+     "crowd": 811.4,
      "runes": 4,
      "seconds": 2.98,
-     "perRune": 32.5,
-     "perSecond": 43.6,
-     "gain": 1.29
+     "perRune": 48.3,
+     "perSecond": 64.8,
+     "gain": 1.35
     },
     {
      "n": 5,
      "title": "Lightning arc",
      "shape": "arc",
-     "value": 130.2,
-     "crowd": 546.8,
+     "value": 193.2,
+     "crowd": 811.4,
      "runes": 5,
      "seconds": 3,
-     "perRune": 26,
-     "perSecond": 43.4,
+     "perRune": 38.6,
+     "perSecond": 64.4,
      "gain": 1
     }
    ]
@@ -692,48 +692,48 @@
      "n": 2,
      "title": "Discharge",
      "shape": "discharge",
-     "value": 27.2,
-     "crowd": 136,
+     "value": 35.2,
+     "crowd": 176,
      "runes": 2,
      "seconds": 0.43,
-     "perRune": 13.6,
-     "perSecond": 62.8,
-     "gain": 1.7
+     "perRune": 17.6,
+     "perSecond": 81.2,
+     "gain": 2.2
     },
     {
      "n": 3,
      "title": "Discharge",
      "shape": "discharge",
-     "value": 38.4,
-     "crowd": 192,
+     "value": 54.4,
+     "crowd": 272,
      "runes": 3,
      "seconds": 0.48,
-     "perRune": 12.8,
-     "perSecond": 79.4,
-     "gain": 1.41
+     "perRune": 18.1,
+     "perSecond": 112.6,
+     "gain": 1.55
     },
     {
      "n": 4,
      "title": "Discharge",
      "shape": "discharge",
-     "value": 49.6,
-     "crowd": 248,
+     "value": 73.6,
+     "crowd": 368,
      "runes": 4,
      "seconds": 0.53,
-     "perRune": 12.4,
-     "perSecond": 93,
-     "gain": 1.29
+     "perRune": 18.4,
+     "perSecond": 138,
+     "gain": 1.35
     },
     {
      "n": 5,
      "title": "Discharge",
      "shape": "discharge",
-     "value": 49.6,
-     "crowd": 248,
+     "value": 73.6,
+     "crowd": 368,
      "runes": 5,
      "seconds": 0.55,
-     "perRune": 9.9,
-     "perSecond": 90.2,
+     "perRune": 14.7,
+     "perSecond": 133.8,
      "gain": 1
     }
    ]
@@ -759,48 +759,48 @@
      "n": 2,
      "title": "Lightning strike",
      "shape": "strike",
-     "value": 32.3,
-     "crowd": 161.5,
+     "value": 41.8,
+     "crowd": 209,
      "runes": 2,
      "seconds": 0.9,
-     "perRune": 16.2,
-     "perSecond": 35.9,
-     "gain": 1.7
+     "perRune": 20.9,
+     "perSecond": 46.4,
+     "gain": 2.2
     },
     {
      "n": 3,
      "title": "Lightning strike",
      "shape": "strike",
-     "value": 45.6,
-     "crowd": 228,
+     "value": 64.6,
+     "crowd": 323,
      "runes": 3,
      "seconds": 0.95,
-     "perRune": 15.2,
-     "perSecond": 48,
-     "gain": 1.41
+     "perRune": 21.5,
+     "perSecond": 68,
+     "gain": 1.55
     },
     {
      "n": 4,
      "title": "Lightning strike",
      "shape": "strike",
-     "value": 58.9,
-     "crowd": 294.5,
+     "value": 87.4,
+     "crowd": 437,
      "runes": 4,
      "seconds": 1,
-     "perRune": 14.7,
-     "perSecond": 58.9,
-     "gain": 1.29
+     "perRune": 21.9,
+     "perSecond": 87.4,
+     "gain": 1.35
     },
     {
      "n": 5,
      "title": "Lightning strike",
      "shape": "strike",
-     "value": 58.9,
-     "crowd": 294.5,
+     "value": 87.4,
+     "crowd": 437,
      "runes": 5,
      "seconds": 1.02,
-     "perRune": 11.8,
-     "perSecond": 57.9,
+     "perRune": 17.5,
+     "perSecond": 86,
      "gain": 1
     }
    ]
@@ -826,48 +826,48 @@
      "n": 2,
      "title": "Arcane beam",
      "shape": "beam",
-     "value": 136.9,
-     "crowd": 136.9,
+     "value": 89.2,
+     "crowd": 89.2,
      "runes": 2,
-     "seconds": 5.45,
-     "perRune": 68.5,
-     "perSecond": 25.1,
-     "gain": 3.36
+     "seconds": 2.95,
+     "perRune": 44.6,
+     "perSecond": 30.2,
+     "gain": 2.19
     },
     {
      "n": 3,
      "title": "Arcane beam",
      "shape": "beam",
-     "value": 288,
-     "crowd": 288,
+     "value": 136,
+     "crowd": 136,
      "runes": 3,
-     "seconds": 7.97,
-     "perRune": 96,
-     "perSecond": 36.2,
-     "gain": 2.1
+     "seconds": 2.97,
+     "perRune": 45.3,
+     "perSecond": 45.8,
+     "gain": 1.53
     },
     {
      "n": 4,
      "title": "Arcane beam",
      "shape": "beam",
-     "value": 258.7,
-     "crowd": 258.7,
+     "value": 181.5,
+     "crowd": 181.5,
      "runes": 4,
-     "seconds": 10.28,
-     "perRune": 64.7,
-     "perSecond": 25.2,
-     "gain": 0.9
+     "seconds": 2.98,
+     "perRune": 45.4,
+     "perSecond": 60.9,
+     "gain": 1.33
     },
     {
      "n": 5,
      "title": "Arcane beam",
      "shape": "beam",
-     "value": 258.7,
-     "crowd": 258.7,
+     "value": 181.5,
+     "crowd": 181.5,
      "runes": 5,
-     "seconds": 12.8,
-     "perRune": 51.7,
-     "perSecond": 20.2,
+     "seconds": 3,
+     "perRune": 36.3,
+     "perSecond": 60.5,
      "gain": 1
     }
    ]
@@ -893,48 +893,48 @@
      "n": 2,
      "title": "Arcane nova",
      "shape": "nova",
-     "value": 29.1,
-     "crowd": 145.6,
+     "value": 37.7,
+     "crowd": 188.4,
      "runes": 2,
      "seconds": 0.43,
-     "perRune": 14.6,
-     "perSecond": 67.2,
-     "gain": 1.68
+     "perRune": 18.8,
+     "perSecond": 87,
+     "gain": 2.17
     },
     {
      "n": 3,
      "title": "Arcane nova",
      "shape": "nova",
-     "value": 40.9,
-     "crowd": 204.4,
+     "value": 57.9,
+     "crowd": 289.6,
      "runes": 3,
      "seconds": 0.48,
-     "perRune": 13.6,
-     "perSecond": 84.6,
-     "gain": 1.4
+     "perRune": 19.3,
+     "perSecond": 119.8,
+     "gain": 1.54
     },
     {
      "n": 4,
      "title": "Arcane nova",
      "shape": "nova",
-     "value": 52.7,
-     "crowd": 263.3,
+     "value": 78.1,
+     "crowd": 390.7,
      "runes": 4,
      "seconds": 0.53,
-     "perRune": 13.2,
-     "perSecond": 98.7,
-     "gain": 1.29
+     "perRune": 19.5,
+     "perSecond": 146.5,
+     "gain": 1.35
     },
     {
      "n": 5,
      "title": "Arcane nova",
      "shape": "nova",
-     "value": 52.7,
-     "crowd": 263.3,
+     "value": 78.1,
+     "crowd": 390.7,
      "runes": 5,
      "seconds": 0.55,
-     "perRune": 10.5,
-     "perSecond": 95.7,
+     "perRune": 15.6,
+     "perSecond": 142.1,
      "gain": 1
     }
    ]
@@ -960,48 +960,48 @@
      "n": 2,
      "title": "Arcane blast",
      "shape": "blast",
-     "value": 43.5,
-     "crowd": 217.6,
+     "value": 56.3,
+     "crowd": 281.6,
      "runes": 2,
      "seconds": 0.9,
-     "perRune": 21.8,
-     "perSecond": 48.4,
-     "gain": 1.7
+     "perRune": 28.2,
+     "perSecond": 62.6,
+     "gain": 2.2
     },
     {
      "n": 3,
      "title": "Arcane blast",
      "shape": "blast",
-     "value": 61.4,
-     "crowd": 307.2,
+     "value": 87,
+     "crowd": 435.2,
      "runes": 3,
      "seconds": 0.95,
-     "perRune": 20.5,
-     "perSecond": 64.7,
-     "gain": 1.41
+     "perRune": 29,
+     "perSecond": 91.6,
+     "gain": 1.55
     },
     {
      "n": 4,
      "title": "Arcane blast",
      "shape": "blast",
-     "value": 79.4,
-     "crowd": 396.8,
+     "value": 117.8,
+     "crowd": 588.8,
      "runes": 4,
      "seconds": 1,
-     "perRune": 19.8,
-     "perSecond": 79.4,
-     "gain": 1.29
+     "perRune": 29.4,
+     "perSecond": 117.8,
+     "gain": 1.35
     },
     {
      "n": 5,
      "title": "Arcane blast",
      "shape": "blast",
-     "value": 79.4,
-     "crowd": 396.8,
+     "value": 117.8,
+     "crowd": 588.8,
      "runes": 5,
      "seconds": 1.02,
-     "perRune": 15.9,
-     "perSecond": 78.1,
+     "perRune": 23.6,
+     "perSecond": 115.8,
      "gain": 1
     }
    ]
@@ -1094,48 +1094,48 @@
      "n": 2,
      "title": "Earthquake",
      "shape": "quake",
-     "value": 61.9,
-     "crowd": 309.4,
+     "value": 80.1,
+     "crowd": 400.4,
      "runes": 2,
      "seconds": 0.43,
-     "perRune": 30.9,
-     "perSecond": 142.8,
-     "gain": 1.7
+     "perRune": 40,
+     "perSecond": 184.8,
+     "gain": 2.2
     },
     {
      "n": 3,
      "title": "Earthquake",
      "shape": "quake",
-     "value": 87.4,
-     "crowd": 436.8,
+     "value": 123.8,
+     "crowd": 618.8,
      "runes": 3,
      "seconds": 0.48,
-     "perRune": 29.1,
-     "perSecond": 180.7,
-     "gain": 1.41
+     "perRune": 41.3,
+     "perSecond": 256.1,
+     "gain": 1.55
     },
     {
      "n": 4,
      "title": "Earthquake",
      "shape": "quake",
-     "value": 112.8,
-     "crowd": 564.2,
+     "value": 167.4,
+     "crowd": 837.2,
      "runes": 4,
      "seconds": 0.53,
-     "perRune": 28.2,
-     "perSecond": 211.6,
-     "gain": 1.29
+     "perRune": 41.9,
+     "perSecond": 313.9,
+     "gain": 1.35
     },
     {
      "n": 5,
      "title": "Earthquake",
      "shape": "quake",
-     "value": 112.8,
-     "crowd": 564.2,
+     "value": 167.4,
+     "crowd": 837.2,
      "runes": 5,
      "seconds": 0.55,
-     "perRune": 22.6,
-     "perSecond": 205.2,
+     "perRune": 33.5,
+     "perSecond": 304.4,
      "gain": 1
     }
    ]
@@ -1161,48 +1161,48 @@
      "n": 2,
      "title": "Geyser",
      "shape": "geyser",
-     "value": 54.7,
-     "crowd": 273.7,
+     "value": 70.8,
+     "crowd": 354.2,
      "runes": 2,
      "seconds": 0.9,
-     "perRune": 27.4,
-     "perSecond": 60.8,
-     "gain": 1.7
+     "perRune": 35.4,
+     "perSecond": 78.7,
+     "gain": 2.2
     },
     {
      "n": 3,
      "title": "Geyser",
      "shape": "geyser",
-     "value": 77.3,
-     "crowd": 386.4,
+     "value": 109.5,
+     "crowd": 547.4,
      "runes": 3,
      "seconds": 0.95,
-     "perRune": 25.8,
-     "perSecond": 81.3,
-     "gain": 1.41
+     "perRune": 36.5,
+     "perSecond": 115.2,
+     "gain": 1.55
     },
     {
      "n": 4,
      "title": "Geyser",
      "shape": "geyser",
-     "value": 99.8,
-     "crowd": 499.1,
+     "value": 148.1,
+     "crowd": 740.6,
      "runes": 4,
      "seconds": 1,
-     "perRune": 25,
-     "perSecond": 99.8,
-     "gain": 1.29
+     "perRune": 37,
+     "perSecond": 148.1,
+     "gain": 1.35
     },
     {
      "n": 5,
      "title": "Geyser",
      "shape": "geyser",
-     "value": 99.8,
-     "crowd": 499.1,
+     "value": 148.1,
+     "crowd": 740.6,
      "runes": 5,
      "seconds": 1.02,
-     "perRune": 20,
-     "perSecond": 98.2,
+     "perRune": 29.6,
+     "perSecond": 145.7,
      "gain": 1
     }
    ]
@@ -1228,48 +1228,48 @@
      "n": 2,
      "title": "Life beam",
      "shape": "beam",
-     "value": 211.4,
+     "value": 106.4,
      "crowd": 0,
      "runes": 2,
-     "seconds": 5.45,
-     "perRune": 105.7,
-     "perSecond": 38.8,
-     "gain": 3.95
+     "seconds": 2.95,
+     "perRune": 53.2,
+     "perSecond": 36.1,
+     "gain": 1.99
     },
     {
      "n": 3,
      "title": "Life beam",
      "shape": "beam",
-     "value": 472.5,
+     "value": 157.5,
      "crowd": 0,
      "runes": 3,
-     "seconds": 7.97,
-     "perRune": 157.5,
-     "perSecond": 59.3,
-     "gain": 2.24
+     "seconds": 2.97,
+     "perRune": 52.5,
+     "perSecond": 53.1,
+     "gain": 1.48
     },
     {
      "n": 4,
      "title": "Life beam",
      "shape": "beam",
-     "value": 438.2,
+     "value": 207.2,
      "crowd": 0,
      "runes": 4,
-     "seconds": 10.28,
-     "perRune": 109.5,
-     "perSecond": 42.6,
-     "gain": 0.93
+     "seconds": 2.98,
+     "perRune": 51.8,
+     "perSecond": 69.5,
+     "gain": 1.32
     },
     {
      "n": 5,
      "title": "Life beam",
      "shape": "beam",
-     "value": 438.2,
+     "value": 207.2,
      "crowd": 0,
      "runes": 5,
-     "seconds": 12.8,
-     "perRune": 87.6,
-     "perSecond": 34.2,
+     "seconds": 3,
+     "perRune": 41.4,
+     "perSecond": 69.1,
      "gain": 1
     }
    ]
@@ -1414,16 +1414,16 @@
    "form": "fire",
    "cast": "force",
    "heals": false,
-   "base": 42.2,
-   "baseCrowd": 150.1,
+   "base": 42.1,
+   "baseCrowd": 143.1,
    "rows": [
     {
      "add": "fire",
      "title": "Flamethrower",
-     "value": 71.1,
-     "crowd": 248.1,
-     "gain": 1.68,
-     "crowdGain": 1.65
+     "value": 92,
+     "crowd": 312.7,
+     "gain": 2.19,
+     "crowdGain": 2.19
     }
    ]
   },
@@ -1431,16 +1431,16 @@
    "form": "fire",
    "cast": "area",
    "heals": false,
-   "base": 34,
-   "baseCrowd": 170,
+   "base": 33,
+   "baseCrowd": 165,
    "rows": [
     {
      "add": "fire",
      "title": "Fire ring",
-     "value": 55,
-     "crowd": 275,
-     "gain": 1.62,
-     "crowdGain": 1.62
+     "value": 72.6,
+     "crowd": 363,
+     "gain": 2.2,
+     "crowdGain": 2.2
     }
    ]
   },
@@ -1448,16 +1448,16 @@
    "form": "fire",
    "cast": "place",
    "heals": false,
-   "base": 55.1,
-   "baseCrowd": 275.7,
+   "base": 51.9,
+   "baseCrowd": 259.6,
    "rows": [
     {
      "add": "fire",
      "title": "Fire patch",
-     "value": 104.7,
-     "crowd": 523.3,
-     "gain": 1.9,
-     "crowdGain": 1.9
+     "value": 105.6,
+     "crowd": 527.9,
+     "gain": 2.03,
+     "crowdGain": 2.03
     }
    ]
   },
@@ -1471,10 +1471,10 @@
     {
      "add": "cold",
      "title": "Frost spray",
-     "value": 22.4,
-     "crowd": 76,
-     "gain": 1.75,
-     "crowdGain": 1.75
+     "value": 27.9,
+     "crowd": 94.7,
+     "gain": 2.19,
+     "crowdGain": 2.19
     }
    ]
   },
@@ -1488,10 +1488,10 @@
     {
      "add": "cold",
      "title": "Frost ring",
-     "value": 13.6,
-     "crowd": 68,
-     "gain": 1.7,
-     "crowdGain": 1.7
+     "value": 17.6,
+     "crowd": 88,
+     "gain": 2.2,
+     "crowdGain": 2.2
     }
    ]
   },
@@ -1505,10 +1505,10 @@
     {
      "add": "cold",
      "title": "Freezing fog",
-     "value": 46.3,
-     "crowd": 231.7,
-     "gain": 2.06,
-     "crowdGain": 2.06
+     "value": 57.8,
+     "crowd": 288.8,
+     "gain": 2.57,
+     "crowdGain": 2.57
     }
    ]
   },
@@ -1522,10 +1522,10 @@
     {
      "add": "water",
      "title": "Water spray",
-     "value": 8.2,
-     "crowd": 29.1,
-     "gain": 1.18,
-     "crowdGain": 1.11
+     "value": 10.3,
+     "crowd": 36.3,
+     "gain": 1.47,
+     "crowdGain": 1.39
     }
    ]
   },
@@ -1539,10 +1539,10 @@
     {
      "add": "water",
      "title": "Splash ring",
-     "value": 7.1,
-     "crowd": 35.3,
-     "gain": 1.77,
-     "crowdGain": 1.77
+     "value": 8.8,
+     "crowd": 44,
+     "gain": 2.2,
+     "crowdGain": 2.2
     }
    ]
   },
@@ -1556,10 +1556,10 @@
     {
      "add": "water",
      "title": "Rain",
-     "value": 3.5,
-     "crowd": 17.7,
-     "gain": 1.77,
-     "crowdGain": 1.77
+     "value": 4.4,
+     "crowd": 22,
+     "gain": 2.2,
+     "crowdGain": 2.2
     }
    ]
   },
@@ -1581,18 +1581,18 @@
     {
      "add": "lightning",
      "title": "Lightning arc",
-     "value": 71.4,
-     "crowd": 242.8,
-     "gain": 1.7,
-     "crowdGain": 2.22
+     "value": 92.4,
+     "crowd": 314.2,
+     "gain": 2.2,
+     "crowdGain": 2.88
     },
     {
      "add": "fire",
      "title": "Flame arc",
-     "value": 115.3,
-     "crowd": 301.4,
-     "gain": 2.75,
-     "crowdGain": 2.76
+     "value": 111.3,
+     "crowd": 289.4,
+     "gain": 2.65,
+     "crowdGain": 2.65
     }
    ]
   },
@@ -1614,18 +1614,18 @@
     {
      "add": "lightning",
      "title": "Discharge",
-     "value": 27.2,
-     "crowd": 136,
-     "gain": 1.7,
-     "crowdGain": 1.7
+     "value": 35.2,
+     "crowd": 176,
+     "gain": 2.2,
+     "crowdGain": 2.2
     },
     {
      "add": "fire",
      "title": "Fire discharge",
-     "value": 46.4,
-     "crowd": 232,
-     "gain": 2.9,
-     "crowdGain": 2.9
+     "value": 42.4,
+     "crowd": 212,
+     "gain": 2.65,
+     "crowdGain": 2.65
     }
    ]
   },
@@ -1647,18 +1647,18 @@
     {
      "add": "lightning",
      "title": "Lightning strike",
-     "value": 32.3,
-     "crowd": 161.5,
-     "gain": 1.7,
-     "crowdGain": 1.7
+     "value": 41.8,
+     "crowd": 209,
+     "gain": 2.2,
+     "crowdGain": 2.2
     },
     {
      "add": "fire",
      "title": "Fire strike",
-     "value": 54.3,
-     "crowd": 271.7,
-     "gain": 2.86,
-     "crowdGain": 2.86
+     "value": 50.4,
+     "crowd": 251.8,
+     "gain": 2.65,
+     "crowdGain": 2.65
     }
    ]
   },
@@ -1696,18 +1696,18 @@
     {
      "add": "arcane",
      "title": "Arcane beam",
-     "value": 136.9,
-     "crowd": 136.9,
-     "gain": 3.36,
-     "crowdGain": 3.36
+     "value": 89.2,
+     "crowd": 89.2,
+     "gain": 2.19,
+     "crowdGain": 2.19
     },
     {
      "add": "fire",
      "title": "Fire beam",
-     "value": 88.6,
-     "crowd": 88.6,
-     "gain": 2.17,
-     "crowdGain": 2.17
+     "value": 82.3,
+     "crowd": 82.3,
+     "gain": 2.02,
+     "crowdGain": 2.02
     }
    ]
   },
@@ -1745,18 +1745,18 @@
     {
      "add": "arcane",
      "title": "Arcane nova",
-     "value": 29.1,
-     "crowd": 145.6,
-     "gain": 1.68,
-     "crowdGain": 1.68
+     "value": 37.7,
+     "crowd": 188.4,
+     "gain": 2.17,
+     "crowdGain": 2.17
     },
     {
      "add": "fire",
      "title": "Fire nova",
-     "value": 39.8,
-     "crowd": 198.8,
-     "gain": 2.29,
-     "crowdGain": 2.29
+     "value": 34.8,
+     "crowd": 174,
+     "gain": 2.01,
+     "crowdGain": 2.01
     }
    ]
   },
@@ -1794,18 +1794,18 @@
     {
      "add": "arcane",
      "title": "Arcane blast",
-     "value": 43.5,
-     "crowd": 217.6,
-     "gain": 1.7,
-     "crowdGain": 1.7
+     "value": 56.3,
+     "crowd": 281.6,
+     "gain": 2.2,
+     "crowdGain": 2.2
     },
     {
      "add": "fire",
      "title": "Fire blast",
-     "value": 57.4,
-     "crowd": 287.2,
-     "gain": 2.24,
-     "crowdGain": 2.24
+     "value": 52,
+     "crowd": 260,
+     "gain": 2.03,
+     "crowdGain": 2.03
     }
    ]
   },
@@ -1843,10 +1843,10 @@
     {
      "add": "fire",
      "title": "Fireball",
-     "value": 51.2,
-     "crowd": 132.4,
-     "gain": 1.83,
-     "crowdGain": 4.73
+     "value": 44.5,
+     "crowd": 108.8,
+     "gain": 1.59,
+     "crowdGain": 3.89
     },
     {
      "add": "earth",
@@ -1892,18 +1892,18 @@
     {
      "add": "fire",
      "title": "Fire quake",
-     "value": 65.4,
-     "crowd": 326.8,
-     "gain": 1.8,
-     "crowdGain": 1.8
+     "value": 57.9,
+     "crowd": 289.3,
+     "gain": 1.59,
+     "crowdGain": 1.59
     },
     {
      "add": "earth",
      "title": "Earthquake",
-     "value": 61.9,
-     "crowd": 309.4,
-     "gain": 1.7,
-     "crowdGain": 1.7
+     "value": 80.1,
+     "crowd": 400.4,
+     "gain": 2.2,
+     "crowdGain": 2.2
     }
    ]
   },
@@ -1941,18 +1941,18 @@
     {
      "add": "fire",
      "title": "Fire geyser",
-     "value": 58.3,
-     "crowd": 291.4,
-     "gain": 1.81,
-     "crowdGain": 1.81
+     "value": 51.2,
+     "crowd": 255.9,
+     "gain": 1.59,
+     "crowdGain": 1.59
     },
     {
      "add": "earth",
      "title": "Geyser",
-     "value": 54.7,
-     "crowd": 273.7,
-     "gain": 1.7,
-     "crowdGain": 1.7
+     "value": 70.8,
+     "crowd": 354.2,
+     "gain": 2.2,
+     "crowdGain": 2.2
     }
    ]
   },
@@ -1974,9 +1974,9 @@
     {
      "add": "life",
      "title": "Life beam",
-     "value": 211.4,
+     "value": 106.4,
      "crowd": 0,
-     "gain": 3.95,
+     "gain": 1.99,
      "crowdGain": null
     },
     {

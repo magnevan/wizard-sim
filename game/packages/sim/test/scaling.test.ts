@@ -1,7 +1,7 @@
 // What extra runes do, after the rune-scaling audit (docs/explorations/2026-11-07-rune-scaling.md).
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
-import { BTN, COMBAT, KIND, NO_INPUT, RHYTHM, RUNES, SHAPES, STRUCT, compile, createWorld, elementId, quantize, step, type PlayerInput, type World } from '../src';
+import { BTN, COMBAT, KIND, NO_INPUT, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, compile, createWorld, elementId, quantize, step, type PlayerInput, type World } from '../src';
 import { oneShotBlast } from '../src/effects';
 
 /** Seat 0 at the origin aiming along +x; seat 1 (another wizard, idle) at (dx, 0); a dummy behind it when asked. */
@@ -16,6 +16,20 @@ function scene(dx: number, dummy = false) {
 }
 
 describe('rune scaling', () => {
+  it('a doubled rune adds formScaling of the first, in Fire and Cold sprays and rings as in every other form', () => {
+    const dealt = (q: Element[], btn: number) => {
+      const { w, go, queue } = scene(1.6, true);
+      const share = STATUS.burnShareFire; STATUS.burnShareFire = 0; // the hits alone
+      try { queue(q); go({ buttons: btn, aimX: btn === BTN.weapon ? 0 : 1.6 * 32 }, btn === BTN.weapon ? 2 : 120); go({ aimX: btn === BTN.weapon ? 0 : 1.6 * 32 }, 40); }
+      finally { STATUS.burnShareFire = share; }
+      return 1e5 - w.bodies.hp[4];
+    };
+    for (const e of ['fire', 'cold'] as Element[]) {
+      expect(dealt([e, e, e], BTN.weapon) / dealt([e], BTN.weapon), e).toBeCloseTo(1 + 2 * COMBAT.formScaling, 1);
+      expect(dealt([e, e, e], BTN.force) / dealt([e], BTN.force), e).toBeCloseTo((1 + 2 * COMBAT.formScaling) * (1 - 0.08 / 2), 1);
+    }
+  });
+
   it("Water's own spray and splash push, harder with more Water; Rain and steam don't", () => {
     const pushed = (q: Element[], btn: number, hold: number) => {
       const { w, go, queue } = scene(2.2);
@@ -31,19 +45,19 @@ describe('rune scaling', () => {
     expect(compile(['water', 'fire'], 'force').mod).toBeNull();
   });
 
-  it('an Arcane nova and an Arcane beam both hit +70 % harder a rune', () => {
+  it('an Arcane nova and an Arcane beam both grow by formScaling a rune', () => {
     const dealt = (q: Element[], btn: number, hold: number) => {
       const { w, go, queue } = scene(1.6, true);
       queue(q);
       if (btn === BTN.area) { go({ buttons: BTN.weapon, aimX: 0 }, hold); go({ aimX: 0 }, 40); } else { go({ buttons: btn }, hold); go({}, 40); }
       return 1e5 - w.bodies.hp[4];
     };
-    expect(dealt(['arcane', 'arcane'], BTN.area, 2) / dealt(['arcane'], BTN.area, 2)).toBeCloseTo(1.7, 1);
+    expect(dealt(['arcane', 'arcane'], BTN.area, 2) / dealt(['arcane'], BTN.area, 2)).toBeCloseTo(1 + COMBAT.formScaling, 1);
     // over the same 2 s (less the second rune's 0.04 s of wind-up): a channel's runes buy power, its upkeep pays for time
-    expect(dealt(['arcane', 'arcane'], BTN.force, 120) / dealt(['arcane'], BTN.force, 120)).toBeCloseTo(1.7 * (1 - 0.04 / 2), 1);
+    expect(dealt(['arcane', 'arcane'], BTN.force, 120) / dealt(['arcane'], BTN.force, 120)).toBeCloseTo((1 + COMBAT.formScaling) * (1 - 0.04 / 2), 1);
   });
 
-  it('an Ice ring hits, and chills, by its runes once: +70 % damage a rune, chill in step with the runes', () => {
+  it('an Ice ring hits, and chills, by its runes once: formScaling damage a rune, chill in step with the runes', () => {
     const ring = (n: number) => {
       const { w, go, queue } = scene(1.6, true);
       w.bodies.hp[4] = w.bodies.maxHp[4] = 4000; // a pool five Ice don't fill, and one Ice's chill outlasts a tick's decay

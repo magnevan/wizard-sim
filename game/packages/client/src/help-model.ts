@@ -149,7 +149,7 @@ function hitScale(spec: SpellSpec): number {
     case 'spray': return COMBAT.channelRate * steam;
     case 'arc': return ((h ? S.chainHealPower : S.arcPower) / S.arcInterval) * steam;
     // a healing stream's rate grows by the Ice lent to it, each shard healing the same
-    case 'stream': return COMBAT.channelRate * (h ? S.healStreamPower * formCurve(EL.ice, spec.sizeN, COMBAT.sprayExp, COMBAT.rockExp, COMBAT.formScaling) : S.streamPower) * steam;
+    case 'stream': return COMBAT.channelRate * (h ? S.healStreamPower * formCurve(EL.ice, spec.sizeN, COMBAT.rockExp, COMBAT.formScaling) : S.streamPower) * steam;
     case 'missile': return (spec.freeze && !h ? 3 * S.iceShardShare : 1) * steam;
     case 'nova': case 'quake': return (h ? S.healRingPower : blast * close) * steam;
     case 'imbue': return (spec.form === EL.lightning ? S.forkPower : blast * close * S.imbuePower) * steam;
@@ -198,15 +198,16 @@ function payload(spec: SpellSpec, k: number, unit: string, out: Metric[], arm = 
   for (const e of ELS) {
     const c = count(spec, e);
     if (!c || !DAMAGE[e]) continue;
-    const id = EL_ID(e), mult = arm ? weaponRunes(c, id === deep) : id === spec.form && c > 1 ? (formCurve(curve, c, COMBAT.sprayExp, COMBAT.rockExp, COMBAT.formScaling)) : c;
+    const id = EL_ID(e), mult = arm ? weaponRunes(c, id === deep) : id === spec.form && c > 1 ? (formCurve(curve, c, COMBAT.rockExp, COMBAT.formScaling)) : c;
     out.push({ key: 'dmg:' + e, label: name(e).toUpperCase(), v: DAMAGE[e] * mult * k, unit });
   }
 }
 
-/** The statuses one hit leaves: Burn starts small and grows with the Fire in the hit; Chill grows with each Cold rune; Stun and Knockdown are chances. */
+/** The statuses one hit leaves, after its payload: Burn is a share of its Fire damage; Chill grows with each Cold rune; Stun and Knockdown are chances. */
 function statuses(spec: SpellSpec, out: Metric[]): void {
   if (spec.heal) return;
-  if (count(spec, 'fire') && !spec.scald) out.push({ key: 'burn', label: 'BURN FROM', v: STATUS.burnBase, unit: '' });
+  const fire = out.find((m) => m.key === 'dmg:fire');
+  if (fire && !spec.scald) out.push({ key: 'burn', label: 'BURN', v: fire.v * STATUS.burnShareFire, unit: fire.unit });
   const frost = STATUS.chillPerRune * (count(spec, 'cold') + STATUS.iceChill * count(spec, 'ice')); // by rune (hit.ts)
   if (frost) out.push({ key: 'chill', label: 'FROST', v: frost, unit: '', hidden: spec.channel });
   // the chance one hit stuns a wizard-sized body (shockRef): x / (1 + x)
@@ -308,7 +309,7 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
         const ic: Cast = sh === 'turret' ? 'force' : 'place', is = compile(inner, ic);
         const sub = spellNumbers(inner, ic, sh === 'turret' ? { ...is, charge: false } : is);
         const k = sh === 'turret' && is.shape === 'missile' ? 0.5 : 1; // a tap: half a charged rock
-        for (const x of sub.metrics) if (x.key !== 'windup' && !(sh === 'turret' && x.key === 'reach')) m.push({ ...x, v: x.key.startsWith('dmg:') || x.key === 'heal' ? x.v * k : x.key === 'knock' ? knockChance(k * knockWeight(is)) : x.v });
+        for (const x of sub.metrics) if (x.key !== 'windup' && !(sh === 'turret' && x.key === 'reach')) m.push({ ...x, v: x.key.startsWith('dmg:') || x.key === 'heal' || x.key === 'burn' ? x.v * k : x.key === 'knock' ? knockChance(k * knockWeight(is)) : x.v });
         note = sub.note === 'CHARGED' ? '' : sub.note;
       }
       if (sh === 'turret') {
@@ -414,6 +415,7 @@ export function scaleLine(queue: readonly Element[], cast: Cast): string {
     if (isDmg(y) || y.key === 'heal') continue;
     const x = a.find((z) => z.key === y.key);
     if (!x) { parts.push(fmt(y)); continue; }
+    if (y.key === 'burn') continue; // it grows with the damage
     const dv = y.v - x.v;
     if (Math.abs(dv) < 1e-6) continue;
     const v = Math.abs(dv) < 0.1 ? (Math.round(dv * 100) / 100).toString() : n1(dv);

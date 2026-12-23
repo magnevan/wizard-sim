@@ -35,7 +35,7 @@ describe('the shield fight\'s prompts', () => {
     st[FS.phase] = FLAME_PHASE.done; st[FS.shut] = 1;
     st[FS.shut] -= wallShut(w); // shut this tick
     expect(head(w)).toBeUndefined();
-    st[FS.shut] += T(4);
+    st[FS.shut] += T(25); // (sooner once the young guard has had his say)
     for (const [x, y] of [[-28, 5], [20, 6], [-75, 5], [-31.5, 13], [-31.5, 40], [-31.5, 72]]) { stand(w, x, y); expect(head(w)).toBe('The opening ends here for now'); }
     stand(w, 100, 5);
     expect(head(w)).toBeUndefined();

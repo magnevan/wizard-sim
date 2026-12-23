@@ -117,15 +117,12 @@ export interface FireExtra {
 /** The share of a charged cast's runes spent (and of its strength) at `charge` 0..1 held: CHARGE.minShare at a tap, all of them at full. */
 export const chargeShare = (charge: number): number => CHARGE.minShare + (1 - CHARGE.minShare) * Math.max(0, Math.min(1, charge));
 
-/** A one-shot cast's multiplier: flat for Arcane and Ice; for Fire, Cold and a Steam-led spell it also turns the spray's curve (COMBAT.sprayExp) into COMBAT.formScaling a rune; 1 for the rest. */
+/** A one-shot cast's flat multiplier, by its lead element (runes count in the hit itself: elements.ts formCurve). why: design/2026-12-22-ice-ring-grows-once */
 export function oneShotBlast(spec: SpellSpec): number {
-  const n = spec.formN;
-  // Arcane and Ice grow by COMBAT.formScaling in the hit itself (elements.ts formCurve), so they take a flat bonus here
-  // why: design/2026-12-22-ice-ring-grows-once
   if (spec.form === EL.arcane && !spec.heal) return SHAPES.arcaneBlast;
   if (spec.form === EL.ice) return SHAPES.iceBlast;
-  const blastBase = spec.form === EL.fire || (spec.scald && spec.form === EL.water) ? SHAPES.fireBlast : spec.form === EL.cold && !spec.freeze ? SHAPES.coldBlast : 0;
-  return blastBase ? (blastBase * (1 + COMBAT.formScaling * (n - 1))) / formCurve(EL.fire, n, COMBAT.sprayExp, COMBAT.rockExp, COMBAT.formScaling) : 1;
+  if (spec.form === EL.fire || (spec.scald && spec.form === EL.water)) return SHAPES.fireBlast;
+  return spec.form === EL.cold && !spec.freeze ? SHAPES.coldBlast : 1;
 }
 
 /** How far src's burst stretches, 0..1: aimed further out it grows longer and narrower (a seat's own aim; anything else casts it unstretched). */
@@ -167,8 +164,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
   const b = w.bodies, x = ex.ox ?? b.x[src], y = ex.oy ?? b.y[src];
   const dx = cosTurns(face), dy = sinTurns(face);
   const n = spec.formN, p = payloadOf(spec), k = ex.scale ?? 1;
-  // Fire's and Cold's one-shot casts: their table damage is a spray's per-second rate on the spray's curve, so a
-  // single blast needs its own multiplier, and it pays +70 % a rune like Arcane's nova rather than n ^ sprayExp.
+  // Fire's and Cold's one-shot casts: their table damage is a spray's per-second rate, so a single blast needs its own multiplier.
   // (Steam, Water + Fire, takes Fire's blast whichever of the two leads: its hits are scaled down in hit.ts instead.
   // Mixed into another element's spell it takes none: why: design/2026-12-22-steam-mixed-in-no-blast)
   const blast = oneShotBlast(spec);
@@ -580,7 +576,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     setEnd(x + dx * SHAPES.streamRange, y + dy * SHAPES.streamRange);
     // A heal's (Life + Ice) lanes and rate go by the Ice lent to it, and each shard heals the same, so more Ice heals more.
     const ice = Math.max(1, spec.sizeN);
-    const grow = formCurve(EL.ice, ice, COMBAT.sprayExp, COMBAT.rockExp, COMBAT.formScaling), rate = SHAPES.streamRate * grow;
+    const grow = formCurve(EL.ice, ice, COMBAT.rockExp, COMBAT.formScaling), rate = SHAPES.streamRate * grow;
     const fire = (shot: number): void => {
     const settle = Math.min(1, t / T(SHAPES.streamSettle));
     const spread = SHAPES.streamSpread + (SHAPES.streamSettled - SHAPES.streamSpread) * settle;

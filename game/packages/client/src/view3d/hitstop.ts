@@ -63,7 +63,7 @@ export class HitStops {
       if (!k) continue;
       if (e.text === 'dash') {
         const victims: number[] = [];
-        for (const h of w.events) if (h.kind === 'hit' && h.src === e.who && h.who >= 0 && h.who !== e.who && (h.amount ?? 0) > 0 && !victims.includes(h.who)) victims.push(h.who);
+        for (const h of w.events) if (h.kind === 'hit' && h.src === e.who && h.who >= 0 && h.who !== e.who && (h.amount ?? 0) > 0 && !h.dot && !victims.includes(h.who)) victims.push(h.who);
         if (victims.length) this.start(w, e.who, t, DASH_STOP, false, victims, e.x2 !== undefined ? [e.x2 - e.x, (e.y2 ?? e.y) - e.y] : null, false);
         continue;
       }
@@ -71,7 +71,7 @@ export class HitStops {
       if (e.text === 'sweep') { this.spinAt[e.who] = t; this.spinLen[e.who] = ARMS.sweepSpin[k] ?? 0; this.spinEl[e.who] = e.look ?? 0; this.spinHit[e.who] = 0; continue; }
       if (e.text !== 'strike') continue;
       const victims: number[] = [];
-      for (const h of w.events) if (h.kind === 'hit' && h.src === e.who && h.who >= 0 && h.who !== e.who && (h.amount ?? 0) > 0 && !victims.includes(h.who)) victims.push(h.who);
+      for (const h of w.events) if (h.kind === 'hit' && h.src === e.who && h.who >= 0 && h.who !== e.who && (h.amount ?? 0) > 0 && !h.dot && !victims.includes(h.who)) victims.push(h.who);
       if (victims.length) this.start(w, e.who, t, STOP[k], false, victims, e.x2 !== undefined ? [e.x2 - e.x, (e.y2 ?? e.y) - e.y] : null);
     }
     // the wand's bolts and the bow's arrows stop only the body they hit, as they hit it
@@ -95,7 +95,7 @@ export class HitStops {
     for (let i = 0; i < MAX_SEATS; i++) {
       if (t - this.heavyAt[i] > HEAVY_WINDOW) continue;
       const victims: number[] = [];
-      for (const h of w.events) if (h.kind === 'hit' && h.src === i && h.who >= 0 && h.who !== i && (h.amount ?? 0) > 0 && (b.lastKind[h.who] === HIT_KIND.wave || b.lastKind[h.who] === HIT_KIND.arc) && !victims.includes(h.who)) victims.push(h.who);
+      for (const h of w.events) if (h.kind === 'hit' && h.src === i && h.who >= 0 && h.who !== i && (h.amount ?? 0) > 0 && !h.dot && (b.lastKind[h.who] === HIT_KIND.wave || b.lastKind[h.who] === HIT_KIND.arc) && !victims.includes(h.who)) victims.push(h.who);
       if (!victims.length) continue;
       this.heavyAt[i] = -9;
       this.start(w, i, t, STOP[timedKey(this.heavyEl[i])] + HEAVY_ADD, true, victims, null);

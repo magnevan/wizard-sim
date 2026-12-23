@@ -149,6 +149,8 @@ export type KitPiece = { class?: string; shape?: string; footprint?: [number, nu
   overgrowth?: OvergrowthSpec;
   /** smoke from its flue (world/kit-smoke.ts: the battery's stack) */
   smoke?: SmokeSpec;
+  /** false: no grime is laid round its foot (standsOnFloor): it stands in the sea, or its foot is broken rock that an outline round it would miss */
+  grime?: boolean;
   /** a mill's water wheel, made in code (world/kit-wheel.ts) */
   wheel?: WheelSpec };
 const KIT_PIECES: Record<string, KitPiece> = {};
@@ -3068,12 +3070,12 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
  * that isn't a plant in the ground (a tree, grown or a model; a grown plant's own shade and long grass ring it,
  * kit-ground.ts; a plant grown in a box,
  * a bed or a topiary's tub, stands on the box's foot), a picture laid on the floor, or set up off it (`up`: on a
- * pier's cap, a wall).
+ * pier's cap, a wall), or a piece that wants none (`grime` false in kit.json).
  */
 export function standsOnFloor(it: Inst): boolean {
   if (!/^(setpiece|dress|vignette)\./.test(it.p) || /\.tree-/.test(it.p) || ((it as { up?: number }).up ?? 0) > 0.1) return false;
   const k = KIT_PIECES[it.p] as (KitPiece & { grow?: { box?: unknown } }) | undefined;
-  return (!k?.grow || !!k.grow.box) && k?.class !== 'decal' && k?.class !== 'inlay';
+  return (!k?.grow || !!k.grow.box) && k?.grime !== false && k?.class !== 'decal' && k?.class !== 'inlay';
 }
 
 let PLAIN: Record<string, THREE.Material> | undefined;

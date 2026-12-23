@@ -159,7 +159,8 @@ function installHaze(max: number): void {
 
 /** Materials already kept out of the haze, so the sweep only touches new ones. */
 const unhazed = new WeakSet<THREE.Material>();
-const unhaze = (x: THREE.Material) => {
+/** Keep a material out of the haze: before it is first drawn, or its program is made twice. */
+export const unhaze = (x: THREE.Material): void => {
   if (unhazed.has(x)) return;
   unhazed.add(x);
   const f = x as THREE.Material & { fog?: boolean };

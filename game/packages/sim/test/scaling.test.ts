@@ -1,7 +1,8 @@
 // What extra runes do, after the rune-scaling audit (docs/explorations/2026-11-07-rune-scaling.md).
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
-import { BTN, COMBAT, KIND, NO_INPUT, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, compile, createWorld, elementId, quantize, step, type PlayerInput, type World } from '../src';
+import { ARCH, BTN, COMBAT, KIND, NO_INPUT, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, compile, createWorld, elementId, normalHp, quantize, spawnEnemy, step, type PlayerInput, type World } from '../src';
+import { energyLoad } from '../src/walls';
 
 /** Seat 0 at the origin aiming along +x; seat 1 (another wizard, idle) at (dx, 0); a dummy behind it when asked. */
 function scene(dx: number, dummy = false) {
@@ -92,17 +93,61 @@ describe('rune scaling', () => {
     }
   });
 
-  it('a Life ward or Life stone armour heals an ally who keeps no ward or barrier of their own', () => {
-    for (const q of [['shield', 'life'], ['shield', 'earth', 'life']] as Element[][]) {
+  describe('a ward with Life in it', () => {
+    /** Seat 0 casts `q` on seat 1, both at full health, and time passes for the cast to land. */
+    const warded = (q: Element[]) => {
       const { w, go, queue } = scene(3);
-      w.bodies.hp[1] = 20;
-      queue(q);
-      go({ buttons: BTN.self }, 2); // the cursor is on the ally
-      go({}, 120);
-      expect(w.seats.ward[1], q.join()).not.toBe(0);
-      expect(w.seats.ward[0]).toBe(0);
-      expect(w.bodies.hp[1] - 20, q.join()).toBeGreaterThan(STRUCT.mendPerSec * 1.8);
-    }
+      queue(q); go({ buttons: BTN.self }, 2); go({}, 60);
+      return { w, go, queue, b: w.bodies, s: w.seats };
+    };
+
+    it('raises max health by wardLife a Life rune, empty until healed, in a mix and in stone armour too', () => {
+      for (const q of [['shield', 'life'], ['shield', 'life', 'life', 'life', 'life'], ['shield', 'fire', 'life'], ['shield', 'earth', 'life']] as Element[][]) {
+        const { w, go, queue, b } = warded(q), n = q.filter((e) => e === 'life').length;
+        expect(b.maxHp[1], q.join()).toBeCloseTo(100 * (1 + STRUCT.wardLife * n));
+        expect(b.hp[1], q.join()).toBe(100);
+        expect(normalHp(w, 1)).toBeCloseTo(100);
+        queue(['life']); go({ buttons: BTN.force }, 90); // a beam at a friend who would otherwise be full
+        expect(b.hp[1], q.join()).toBeGreaterThan(110);
+      }
+    });
+
+    it('takes only what is above the new max when another ward replaces it', () => {
+      const { go, queue, b, s } = warded(['shield', 'life', 'life']);
+      b.hp[1] = 180;
+      queue(['shield']); go({ buttons: BTN.self }, 2); go({}, 60);
+      expect([s.ward[1], b.maxHp[1], b.hp[1]]).toEqual([1, 100, 100]);
+    });
+
+    it('costs its caster upkeep for every Life rune', () => {
+      const upkeep = (q: Element[]) => { const { w } = warded(q); return energyLoad(w, 0) * STRUCT.idleDrain; };
+      const one = STRUCT.idleDrain * STRUCT.wardDrainMult;
+      expect(upkeep(['shield'])).toBeCloseTo(one);
+      expect(upkeep(['shield', 'life'])).toBeCloseTo(one);
+      expect(upkeep(['shield', 'fire', 'life'])).toBeCloseTo(one);
+      expect(upkeep(['shield', 'life', 'life', 'life', 'life'])).toBeCloseTo(4 * one);
+      expect(upkeep(['shield', 'earth'])).toBe(0);
+      expect(upkeep(['shield', 'earth', 'life'])).toBeCloseTo(one);
+    });
+
+    it('in stone armour never heals whoever hits it', () => {
+      const { w, go, b } = warded(['shield', 'earth', 'life']);
+      const g = spawnEnemy(w, ARCH.swarmer, b.x[1] + 1.6, b.y[1]);
+      b.hp[g] = 5;
+      const slabs = w.seats.wardHp[1];
+      for (let k = 0; k < 600 && w.seats.wardHp[1] === slabs; k++) go();
+      expect(w.seats.wardHp[1]).toBeLessThan(slabs); // it did hit
+      expect(b.hp[g]).toBe(5);
+    });
+
+    it('out of Concentration, a Life ward breaks and stone armour only loses its Life', () => {
+      for (const [q, left] of [[['shield', 'life'], 0], [['shield', 'earth', 'life'], 2]] as [Element[], number][]) {
+        const { w, go, b, s } = warded(q);
+        s.conc[0] = 0; go({}, 2);
+        expect([s.ward[1], b.maxHp[1]], q.join()).toEqual([left, 100]);
+        expect(energyLoad(w, 0)).toBe(0);
+      }
+    });
   });
 
   it("a Life beam heals as fast as it has Life runes", () => {

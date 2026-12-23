@@ -17,7 +17,8 @@ import { EL, N_EL, elementName, formCurve, formOf } from './elements';
 import { len } from './geom';
 import { terrainAlong, terrainNear } from './terrain';
 import { ARCHETYPES } from './archetypes';
-import { DEVICE, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, TEAM, TERRAIN, WARD, alive, freeDevice, type Bodies, type World } from './world';
+import { wardGeneral } from './guards';
+import { DEVICE, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, TEAM, TERRAIN, WARD, alive, freeDevice, normalHp, type Bodies, type World } from './world';
 
 /** What clipRay and wallAt return for the room's terrain: never a slot in w.walls. (Which segment it was never matters.) */
 export const TERRAIN_HIT = MAX_WALLS;
@@ -348,12 +349,35 @@ export function heldBindings(w: World, seat: number): number {
   return n;
 }
 
-/** Energy structures a seat keeps up (a ward counts double). */
+/** The Life runes in seat j's ward or stone armour. */
+export const wardLife = (w: World, j: number): number => (w.seats.ward[j] ? w.seats.wardEls[j * N_EL + EL.life - 1] : 0);
+
+/** Takes the Life out of seat j's ward: other elements and stone stay, a ward of Life alone ends. */
+export function endWardLife(w: World, j: number): void {
+  const s = w.seats;
+  if (!wardLife(w, j)) return;
+  s.wardEls[j * N_EL + EL.life - 1] = 0;
+  if (s.ward[j] === WARD.ward && wardGeneral(w, j)) s.ward[j] = WARD.none; // (left alone it would turn into a plain Shield ward)
+}
+
+/**
+ * Brings seat i's max health in line with its ward: wardLife of its normal max a Life rune while it stands up. What is added
+ * starts empty, and only health above the new max is lost when it goes. why: design/2026-12-23-life-ward-raises-max-health
+ */
+export function settleWardLife(w: World, i: number): void {
+  const b = w.bodies, s = w.seats, normal = normalHp(w, i);
+  const extra = s.active[i] && !b.downed[i] ? normal * STRUCT.wardLife * wardLife(w, i) : 0;
+  if (Math.abs(extra - s.lifeHp[i]) < 1e-6) return;
+  b.maxHp[i] = normal + extra; s.lifeHp[i] = extra;
+  b.hp[i] = Math.min(b.hp[i], b.maxHp[i]);
+}
+
+/** Energy structures a seat keeps up: a ward counts wardDrainMult, and as much again for each Life rune past the first. Stone armour is matter, so only its Life counts. */
 export function energyLoad(w: World, seat: number): number {
   const wl = w.walls;
   let n = 0;
   for (let k = 0; k < MAX_WALLS; k++) if ((wl.type[k] === WALL.barrier || wl.type[k] === WALL.curtain) && wl.owner[k] === seat) n++;
   const s = w.seats;
-  for (let j = 0; j < s.ward.length; j++) if (s.ward[j] && s.ward[j] !== WARD.stone && s.wardBy[j] === seat) n += STRUCT.wardDrainMult;
+  for (let j = 0; j < s.ward.length; j++) if (s.ward[j] && s.wardBy[j] === seat) n += STRUCT.wardDrainMult * Math.max(s.ward[j] === WARD.stone ? 0 : 1, wardLife(w, j));
   return n;
 }

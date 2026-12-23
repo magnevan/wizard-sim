@@ -35,10 +35,10 @@
     "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
   ],
   "objects": [
-    {"id": "start-0", "kind": "marker", "at": [36.0, 14.0]},
-    {"id": "start-1", "kind": "marker", "at": [37.0, 14.0]},
-    {"id": "start-2", "kind": "marker", "at": [36.0, 15.5]},
-    {"id": "start-3", "kind": "marker", "at": [37.0, 15.5]},
+    {"id": "start-0", "kind": "marker", "at": [36, 14]},
+    {"id": "start-1", "kind": "marker", "at": [37, 14]},
+    {"id": "start-2", "kind": "marker", "at": [36, 15.5]},
+    {"id": "start-3", "kind": "marker", "at": [37, 15.5]},
     {"id": "lamp-tower", "kind": "vignette", "piece": "setpiece.post", "at": [13.5, 9.5], "front": "S", "name": "the lamp tower on the islet"}
   ]
 }

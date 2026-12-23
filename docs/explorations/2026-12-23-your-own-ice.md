@@ -38,13 +38,13 @@ The bad wait is real, but only for somebody who has just spent everything: the s
 | 2 | 27 s, 245 | 13 s, 110 | 14 s, 49 | 14 s, 133 |
 | 4 | 25 s, 196 | 10 s, 35 | 16 s, 43 | 15 s, 157 |
 
-Each script knows one trick and repeats it, and the lone wizard's health is topped up so the fight can finish.
+Each script knows one trick and repeats it, and heals itself with Life when it is under 45 health, so the health lost can pass 100.
 
 ## What it says
 
 1. **Laying ice works.** You're never stuck, and friends can follow at a walk. A sprayed path is the smoothest; circles have a rhythm.
 2. **Cold is the right answer to the soaked goblins.** It halves the blade's time. Fire is about as fast, and costs a party of two or four more health.
-3. **Water at the quay is a picture more than a tool.** One splash before a breath turns a crowd to statues, and it froze 56 to 78 goblins a fight. It also froze the wizards 12 to 31 times, and the fight took 10 to 22 s longer, because a frozen goblin takes no more damage than any other. As the lesson before Cold it needs a reason to want them still: something to reach or to carry while they stand there, or fewer goblins and a clearer look at the first one freezing.
+3. **Water at the quay is a picture more than a tool.** One splash before a breath turns a crowd to statues, and it froze 56 to 78 goblins a fight. It also froze the wizards 12 to 31 times, and the fight took 9 to 22 s longer, because a frozen goblin takes no more damage than any other. As the lesson before Cold it needs a reason to want them still: something to reach or to carry while they stand there, or fewer goblins and a clearer look at the first one freezing.
 4. **The refill for Cold belongs to the place, not to the game.** It does little for the second fight, where every goblin is wet and one cast stops several.
 
 ## Still open

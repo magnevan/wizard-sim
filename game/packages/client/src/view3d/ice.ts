@@ -103,7 +103,7 @@ export class IceView {
   private breath = { uK: { value: 0 }, uTime: { value: 0 }, uR: { value: 0 } };
   private wall: THREE.Mesh;
   private trail: THREE.Mesh;
-  private crystal = new THREE.MeshBasicMaterial({ color: 0x9fe6ff });
+  private crystal = new THREE.MeshStandardMaterial({ color: 0x9fe6ff, roughness: 0.2, flatShading: true, emissive: 0x3f9fc4 });
   private light = new THREE.PointLight(0x9fe6ff, 0, 18, 1.4);
 
   constructor(parent: THREE.Object3D, w: World) {
@@ -129,6 +129,11 @@ export class IceView {
     const sheet = new THREE.Mesh(g, mat);
     sheet.receiveShadow = true;
     this.group.add(sheet);
+
+    // plain ground carried on past the quay, under the store and to the camera's edge
+    const yard = new THREE.Mesh(new THREE.PlaneGeometry(d.w, south - north).rotateX(-Math.PI / 2).translate(sceneX(LAND[0][0] + d.w / 2), -0.06, sceneZ(0)), stone(0x9a8d72));
+    yard.receiveShadow = true;
+    this.group.add(yard);
 
     // a pale stone lip round the land
     const lip = stone(0xc9bfa6), add = (x0: number, y0: number, x1: number, y1: number): void => {
@@ -180,7 +185,7 @@ export class IceView {
     const front = gustFront(w), tell = gustTell(w), run = front ? front[1] : 0;
     const quiet = st[IS.phase] > ICE_PHASE.store || st[IS.gust] > T(ICE.gustEvery);
     this.light.intensity = quiet ? 6 : 12 + 70 * tell;
-    this.crystal.color.setHex(0x9fe6ff).lerp(new THREE.Color(0xffffff), quiet ? 0 : tell);
+    this.crystal.emissiveIntensity = quiet ? 0.5 : 0.8 + 2 * tell;
     // before it comes, the doorway fills with white; then it goes out over the bay
     const r = front ? Math.max(3, run) : 1.5 + 4 * tell, k = front ? Math.max(0, 1 - run / 75) : tell;
     this.wall.visible = this.trail.visible = !!front || tell > 0;

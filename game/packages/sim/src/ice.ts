@@ -133,7 +133,7 @@ export function castOnBay(w: World, counts: Uint8Array, at: number, x: number, y
   if (!w.ice) return;
   const has = (e: number): boolean => counts[at * N_EL + e - 1] > 0, el = has(EL.fire) ? (has(EL.water) ? 0 : EL.fire) : has(EL.cold) || has(EL.ice) ? EL.cold : 0;
   if (!el || has(EL.life)) return;
-  workAdd('bay cast cells', Math.ceil((2 * r) / CELL) ** 2);
+  workAdd('bay cast cells', Math.ceil((2 * r) / CELL) * Math.ceil((2 * r) / CELL));
   for (let gy = -r; gy <= r; gy += CELL) for (let gx = -r; gx <= r; gx += CELL) {
     const c = cellAt(w, x + gx, y + gy);
     if (c < 0 || !bay(w)[c]) continue;

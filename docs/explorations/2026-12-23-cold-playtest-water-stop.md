@@ -19,8 +19,8 @@ Yes from the basin on. Both mended the well, got Water, used it at once without 
 
 Each was checked against the pictures, and against the code or a replay of the same moves.
 
-1. **The three creatures that get past the wall are never seen** (player 1; still 1). They run in as the wall sets off, while the party is still at the mended pylon. The replay has them about 60 u west of the wizard, off screen for the whole run, and the view doesn't move: the pull-out needs a wizard near the cart. [#682](https://github.com/magnevan/wizard-sim/issues/682)
-2. **At the foot of the ramp nothing says which way the basin is** (player 1; still 2). They turned west, reached the court garden and walked back: about a minute of the 79 s from the guard's news to the basin. [#683](https://github.com/magnevan/wizard-sim/issues/683)
+1. **The three creatures that get past the wall are never seen** (player 1; still 1). They run in as the wall sets off, while the party is still at the mended pylon. The replay has them about 60 u west of the wizard, off screen for the whole run. The view's small lead west doesn't reach them, and the pull-out that would needs a wizard near the cart. [#682](https://github.com/magnevan/wizard-sim/issues/682)
+2. **At the foot of the ramp nothing says which way the basin is** (player 1; still 2). They turned west, reached the court garden and walked back: about a minute of the 81 s from the guard's news to the basin. [#683](https://github.com/magnevan/wizard-sim/issues/683)
 3. **The last creature at the well hides in the fire, and X does nothing without saying why** (player 2; still 3). About 25 s and nine moves; "a real player might have left the well for good". Player 1 had no trouble. [#684](https://github.com/magnevan/wizard-sim/issues/684)
 4. **Nothing marks the yard as saved** (both; still 4). Bram walks off and points without a word. Both followed; neither knew who he was (the brief didn't name him, and player 2 never saw the lesson) or what lay beyond. [#685](https://github.com/magnevan/wizard-sim/issues/685)
 
@@ -36,9 +36,9 @@ Game time, from the logs. Time stands still while an agent thinks, so fights are
 
 | Part | Player 1 | Player 2 |
 |---|---|---|
-| Guard's news to the basin | 79 (about 60 lost) | (began there) |
+| Guard's news to the basin | 81 (about 60 lost) | (began there) |
 | Reaching the well until X is offered | 32 | 50 (about 25 on the hidden one) |
-| Well steadied until "the rest went for the yard" | 25 | 24 |
+| Well steadied (not counting the hold) until "the rest went for the yard" | 22 | 20 |
 | Walk to the yard | 33 | 30 |
 | The yard | 58 | 46 |
 | Yard to the closing words | 10 | 10 |

@@ -575,6 +575,9 @@ add('body', {
   dummyRadius: { text: 'Dummy hitbox radius (u).', reach: 'enemy:dummy', when: 'spawn' },
   dummyResetAfter: { text: 'Seconds without damage before a dummy heals to full.', reach: 'enemy:dummy' },
   friction: { text: 'Wizard acceleration and braking. 1 = instant.', reach: 'you', works: 'body.walkSpeed' },
+  spread: { text: 'How hard enemies push apart when their models overlap: the share of the overlap closed each tick. 0 = off, they pack as tight as their hitboxes.', reach: 'enemy', works: 'body.spreadSpeed body.spreadPlanted' },
+  spreadSpeed: { text: 'Fastest enemies push each other apart (u/s). Below their walk speed, a crowd packs tight again.', reach: 'enemy', works: 'body.spread body.spreadPlanted' },
+  spreadPlanted: { text: 'Share of that speed for an enemy winding up a blow. Higher keeps a crowd looser, but attackers slide.', reach: 'enemy', works: 'body.spread body.spreadSpeed' },
 });
 
 // ---- Going down ----

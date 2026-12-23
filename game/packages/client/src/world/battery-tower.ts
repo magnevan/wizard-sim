@@ -13,7 +13,7 @@ import { M, geometry, volumeGroup } from './building/mesh';
 import type { Building, Face, Pt, V3, Volume } from './building/model';
 
 /** `dressed` is the railings' and copings' plain cut stone; `star` the pipes' enamel band. */
-export type TowerMats = Record<'wall' | 'dressed' | 'gold' | 'glass' | 'lit' | 'brass' | 'star' | 'copper', THREE.Material>;
+export type TowerMats = Record<'wall' | 'dressed' | 'gold' | 'glass' | 'brass' | 'star' | 'copper', THREE.Material>;
 
 const TAU = Math.PI * 2, SIDES = 16;
 /** m: radius to the corners (the plinth, the drum, the battlements, the dome's drum) and the heights they stand between. */
@@ -103,6 +103,12 @@ function shifted(g: THREE.BufferGeometry, at: number, size: number): THREE.Buffe
 }
 /** The star of the enamel band's picture, `s` across, on the wall facing `a`, its middle r out at height z: the picture's middle, clear of its gilt edges. */
 const starPlate = (a: number, r: number, z: number, s: number): THREE.BufferGeometry => shifted(new THREE.PlaneGeometry(s * M, s * M), 0.18, 0.64).rotateY(Math.PI / 2 - a).translate(Math.cos(a) * r * M, z * M, Math.sin(a) * r * M);
+/** A round pane, `r` across from its middle, its picture coordinates saying which window it is (surface.ts glazing reads them, as openings.ts writes them). */
+function pane(r: number, own: number): THREE.BufferGeometry {
+  const g = new THREE.CircleGeometry(r * M, 20), p = g.getAttribute('position'), uv = g.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / M + 32 + 64 * own, p.getY(i) / M + r + 16 * Math.round(r * 4));
+  return g;
+}
 const box = (a: number, r0: number, r1: number, w: number, z0: number, z1: number): THREE.BufferGeometry => new THREE.BoxGeometry(w * M, (z1 - z0) * M, (r1 - r0) * M).rotateY(Math.PI / 2 - a).translate(Math.cos(a) * ((r0 + r1) / 2) * M, ((z0 + z1) / 2) * M, Math.sin(a) * ((r0 + r1) / 2) * M);
 
 /** Points of a pipe's way: [degrees round from east toward the south, m out, m up]. */
@@ -148,7 +154,7 @@ function hook(): THREE.BufferGeometry[] {
 export function batteryTower(mats: TowerMats): THREE.Group {
   const g = new THREE.Group(), doc = tower(), stone = { wall: mats.wall, trim: mats.dressed, roof: mats.dressed, frame: mats.gold, glass: mats.glass, gold: mats.gold };
   for (const v of doc.volumes) g.add(volumeGroup(v, doc, v.id === 'dome' ? { ...stone, wall: mats.dressed } : stone));
-  const cut: Face[] = [], gold: THREE.BufferGeometry[] = [], star: THREE.BufferGeometry[] = [], copper: THREE.BufferGeometry[] = [], lit: THREE.BufferGeometry[] = [], brass: THREE.BufferGeometry[] = [];
+  const cut: Face[] = [], gold: THREE.BufferGeometry[] = [], star: THREE.BufferGeometry[] = [], copper: THREE.BufferGeometry[] = [], panes: THREE.BufferGeometry[] = [], brass: THREE.BufferGeometry[] = [];
   // a star on a gilt-edged plate, on the face `r` out
   const badge = (a: number, r: number, z: number, s: number) => { gold.push(box(a, r - 0.02, r + 0.025, s + 0.1, z - s / 2 - 0.05, z + s / 2 + 0.05)); star.push(starPlate(a, r + 0.032, z, s)); };
 
@@ -172,7 +178,7 @@ export function batteryTower(mats: TowerMats): THREE.Group {
     if (i === EAST) continue;   // the lantern's hook is there
     const a = facing(i), r = flat(R.drum), z = 5.75;
     cut.push(...surround(a, r, z, 0.27, 0.42, 0.09));
-    lit.push(new THREE.CircleGeometry(0.28 * M, 20).rotateY(Math.PI / 2 - a).translate(Math.cos(a) * (r + 0.02) * M, z * M, Math.sin(a) * (r + 0.02) * M));
+    panes.push(pane(0.28, i).rotateY(Math.PI / 2 - a).translate(Math.cos(a) * (r + 0.02) * M, z * M, Math.sin(a) * (r + 0.02) * M));
     gold.push(box(a, r + 0.02, r + 0.06, 0.045, z - 0.28, z + 0.28), box(a, r + 0.02, r + 0.06, 0.56, z - 0.022, z + 0.022));
   }
   // the dome: copper sheets between gilt ribs, a gilt cornice under it, a small cupola and a spire over it
@@ -198,7 +204,7 @@ export function batteryTower(mats: TowerMats): THREE.Group {
   brass.push(...hook());
 
   g.add(new THREE.Mesh(geometry(cut), mats.dressed));
-  for (const [parts, mat] of [[gold, mats.gold], [star, mats.star], [copper, mats.copper], [lit, mats.lit], [brass, mats.brass]] as const) {
+  for (const [parts, mat] of [[gold, mats.gold], [star, mats.star], [copper, mats.copper], [panes, mats.glass], [brass, mats.brass]] as const) {
     g.add(new THREE.Mesh(mergeGeometries(parts.map((p) => (p.index ? p.toNonIndexed() : p)))!, mat));
   }
   for (const o of g.children) if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true;

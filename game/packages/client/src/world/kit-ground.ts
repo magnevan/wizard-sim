@@ -1826,8 +1826,8 @@ const CLOUD_LIGHT = `{ // a cloud takes most of the sun and some of the sky, and
     // paving, walls and props: a shallower hint at clDapPave.x, its edge softer as it gets shallower (pave 1: as the lawn)
     float pv = min(clDapPave.x, 0.7); vec2 lp = leafShade(clW, min(1.0, 3.0 * (1.0 - pv)), 0.0);   // (never past 0.7 of the lawn's: the road stays readable)
     #endif
-    #ifdef CL_FOOT
-    lp *= 1.0 - smoothstep(6.0, 7.5, vFoot);   // (a tower's head and a high roof stand over the crowns: no leaves shade them)
+    #if defined(CL_FOOT) && defined(P_STONE)
+    lp *= 1.0 - smoothstep(6.0, 7.5, vFoot);   // (a building's stone, building/surface.ts leafless, by its height over its ground: a tower's head and a high roof stand over the crowns)
     #endif
     // leaf shade keeps a cool share of the sun (blue-green on grass, lavender on stone), deeper at its core by clShadeK.w;
     // the gaps between leaves in a patch are hot sun pools (clDap.y), and held
@@ -1891,8 +1891,6 @@ export function cloudify(root: THREE.Object3D) {
             ${CLOUD_LIGHT}`);
         // see-through surfaces (the water) take the clouds but not the leaf or contact shade
         if (m.transparent) sh.fragmentShader = `#define CL_CLEAR\n${sh.fragmentShader}`;
-        // (stone that knows its height over its building's ground, m: building/surface.ts)
-        else if (sh.fragmentShader.includes('varying float vFoot')) sh.fragmentShader = `#define CL_FOOT\n${sh.fragmentShader}`;
         else if (sh.fragmentShader.includes('GR_SHADOW')) sh.fragmentShader = `#define CL_LAWN\n${sh.fragmentShader}`;
         if (!m.transparent) sh.fragmentShader = sh.fragmentShader.replace(/#include <lights_(physical|lambert|phong)_fragment>/, `${SNOW_ALBEDO}\n$&`);
         // the sun's shadow softens with its caster's height (clShadow); a lawn has its own (softLawnShadow) and keeps it

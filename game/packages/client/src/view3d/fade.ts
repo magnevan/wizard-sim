@@ -329,6 +329,7 @@ const NO_VOLS: VolUniforms = { cutVol: none(), cutGate: none() };
  */
 function cutMaterial(m: THREE.Material, k: { value: number }, vol: VolUniforms): THREE.Material {
   const c = m.clone(), prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+  if (m.defines) c.defines = { ...m.defines };   // (three's copy sets a standard material's back to its own)
   // a kit material may carry a shader patch of its own (decals, laid stones, triplanar stone): run it first
   c.onBeforeCompile = (sh, r) => {
     prev.call(m, sh, r);

@@ -22,7 +22,7 @@ import * as THREE from 'three';
 import { GROUND_U } from './kit-ground';
 import { MOOD_U } from './mood';
 import { cullOnceDrawn } from './seen-once';
-import { STORM_FULL, STORM_GLSL, STORM_U } from './storm';
+import { STORM_FULL, STORM_GONE, STORM_GLSL, STORM_U } from './storm';
 import LIB from './kit-water-lib.glsl?raw';
 
 export type Ring = number[][];
@@ -282,7 +282,9 @@ vec2 wWind() { return wStream > 0.5 ? wDir : vec2(0.82, 0.57); }`;
         float wt0 = wTime * ${fl(L.timeScale)};
         // the long waves move the surface (metres to u), calm at the shore
         transformed.y += wWaves(wXm(wp0.xz, wt0), wt0, wWind(), 0.0001, 0.0).x * ${fl(U_PER_M)} * smoothstep(0.0, 0.4, sd0);
-        vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vSd = sd0;`);
+        vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vSd = sd0;`)
+      // where the stormy sea is all there, its triangles shrink to nothing: a discard alone would still pay for the whole shader
+      .replace('#include <project_vertex>', `#include <project_vertex>\n        if (stormAt(vWPos.xz) > ${STORM_GONE.toFixed(2)}) gl_Position = vec4(0.0);`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${decl}`)
       .replace('#include <map_fragment>', `
         if (stormAt(vWPos.xz) > ${STORM_FULL.toFixed(2)}) discard;   // the stormy sea is drawn here (view3d/storm-sea.ts)
@@ -389,7 +391,7 @@ vec2 wWind() { return wStream > 0.5 ? wDir : vec2(0.82, 0.57); }`;
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n        normal = normalize(mat3(viewMatrix) * wN);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n        totalEmissiveRadiance += wSheen * diffuseColor.a;');
   };
-  mat.customProgramCacheKey = () => 'water-toon-7';
+  mat.customProgramCacheKey = () => 'water-toon-8';
   const pos = geo.attributes.position, sw = (f.W - 1) * 0.5, sh = (f.H - 1) * 0.5;
   const tiles = waterTiles(geo, (k) => shoreAt(f, (pos.getX(k) + bw / 2) / sw, (pos.getZ(k) + bh / 2) / sh));
   const body = new THREE.Group();

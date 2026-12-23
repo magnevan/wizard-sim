@@ -53,7 +53,7 @@ ${SEA}
 void main() {
   vec2 p = wSheet.xy + position.xz * wSheet.z; float st = stormAt(p), d = shoreD(p);
   vP = p; vH = vec2(0.0, st);
-  if (st < 0.004 || d < -2.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }   // (off the screen: nothing to shade)
+  if (st < 0.004 || d < -2.5) { gl_Position = vec4(0.0); return; }   // (its triangles shrink to nothing)
   vec3 a = (film(wMoveA, uvA(p), wFilmA).xyz * 2.0 - 1.0) * wFilmA.w, b = (film(wMoveB, uvB(p), wFilmB).xyz * 2.0 - 1.0) * wFilmB.w;
   b.xz = b.xz * TURN;
   vec3 m = (a + b) * tall(st);

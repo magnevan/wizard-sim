@@ -13,6 +13,8 @@ export const STORM_U = { stMap: { value: none as THREE.Texture }, stBox: { value
 
 /** Today's water is gone, and the stormy sea is all there, from here on up. */
 export const STORM_FULL = 0.2;
+/** And here even a whole triangle of today's water (3 u a side) lies inside that. */
+export const STORM_GONE = 0.9;
 
 export const STORM_GLSL = /* glsl */ `
 uniform sampler2D stMap; uniform vec4 stBox; uniform vec2 stK;

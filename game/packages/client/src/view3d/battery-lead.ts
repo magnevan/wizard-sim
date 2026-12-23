@@ -2,7 +2,8 @@
  * The camera's lead north at the battery's turrets: everything there comes from the north, up the screen, so round the
  * lotuses the view aims a little past the party, and eases back as it walks away. It is drawn only: the sim doesn't
  * know, and the mouse aims through the same camera. In the breath before the crystal bursts it turns south instead, so
- * the burst is on the screen from its first moment.
+ * the burst is on the screen from its first moment, and from the fight on foot being won it doesn't lead at all,
+ * or the rune panel would cover the crystal for whoever stands by it.
  * why: design/2026-12-21-battery-prompt-and-camera, design/2026-12-22-crystal-bursts
  */
 import { BSTEP, siteOf, wellDry, type RoomDef, type World } from '@wizard-sim/sim';
@@ -28,7 +29,12 @@ export function atTurrets(def: RoomDef, x: number, y: number): boolean {
 }
 
 /** The field is clear, and the crystal is a breath from bursting. */
-export const aboutToBurst = (w: World): boolean => !!w.battery && w.enc.state[1] === BSTEP.breath && !wellDry(w);
+const aboutToBurst = (w: World): boolean => !!w.battery && w.enc.state[1] === BSTEP.breath && !wellDry(w);
+
+/** Which way the view leads: north to where the goblins come from, south to the crystal, or nowhere once the fight is won. */
+export type LeadTo = 'north' | 'crystal' | 'nowhere';
+
+export const leadTo = (w: World): LeadTo => (aboutToBurst(w) ? 'crystal' : w.battery && w.enc.state[1] >= BSTEP.after ? 'nowhere' : 'north');
 
 export class BatteryLead {
   /** 0 at rest, 1 fully led. */
@@ -39,17 +45,17 @@ export class BatteryLead {
 
   /**
    * How far north (u) to aim of the followed wizards' middle (cx, cy), who reach `half` u either way of it north to
-   * south; dt in real seconds, viewH the ground the camera shows top to bottom; `toCrystal` while it is about to burst.
+   * south; dt in real seconds, viewH the ground the camera shows top to bottom; `to` from leadTo.
    */
-  frame(def: RoomDef, cx: number, cy: number, half: number, dt: number, viewH: number, toCrystal = false): number {
+  frame(def: RoomDef, cx: number, cy: number, half: number, dt: number, viewH: number, to: LeadTo = 'north'): number {
     const on = atTurrets(def, cx, cy) ? 1 : 0, well = siteOf(def).well;
     // a room's first frame starts settled, as the camera jumps there
     const k = def === this.def ? 1 - Math.exp(-Math.min(0.1, Math.max(0, dt)) * EASE) : 1;
     this.def = def;
-    this.w += (on - this.w) * k;
-    if (!on && this.w < 1e-3) this.w = 0;
-    this.turn += ((on && well && toCrystal ? 1 : 0) - this.turn) * k;
-    if (!toCrystal && this.turn < 1e-3) this.turn = 0;
+    this.w += ((to === 'nowhere' ? 0 : on) - this.w) * k;
+    if ((!on || to === 'nowhere') && this.w < 1e-3) this.w = 0;
+    this.turn += ((on && well && to === 'crystal' ? 1 : 0) - this.turn) * k;
+    if (to !== 'crystal' && this.turn < 1e-3) this.turn = 0;
     const scale = viewH / VIEW_H, north = this.w * Math.max(0, Math.min(LEAD * scale, SOUTH_ROOM * scale - half));
     return this.turn && well ? north + (cy - (well[1] - BEFORE_CRYSTAL * scale) - north) * this.turn : north;
   }

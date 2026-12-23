@@ -9,6 +9,7 @@
         "sigil.orbit": 10,
         "ray tris fader": 4238,
         "ray tris aim /tick": 1867,
+        "aim bodies": 10,
         "veil slots": 247,
         "move bodies": 106,
         "zone slots": 74,
@@ -102,6 +103,7 @@
         "hedge verts": 10,
         "sigil.orbit": 10,
         "ray tris aim /tick": 1174,
+        "aim bodies": 10,
         "veil slots": 247,
         "move bodies": 106,
         "zone slots": 74,
@@ -196,6 +198,7 @@
         "sigil.orbit": 10,
         "ray tris fader": 152,
         "ray tris aim /tick": 1858,
+        "aim bodies": 10,
         "veil slots": 247,
         "move bodies": 106,
         "zone slots": 74,
@@ -290,6 +293,7 @@
         "sigil.orbit": 10,
         "ray tris fader": 4726,
         "ray tris aim /tick": 1132,
+        "aim bodies": 10,
         "veil slots": 247,
         "move bodies": 106,
         "zone slots": 74,
@@ -384,6 +388,7 @@
         "sigil.orbit": 10,
         "ray tris fader": 330,
         "ray tris aim /tick": 1951,
+        "aim bodies": 10,
         "veil slots": 247,
         "move bodies": 106,
         "zone slots": 74,
@@ -477,6 +482,7 @@
         "hedge verts": 10,
         "sigil.orbit": 10,
         "ray tris aim /tick": 1828,
+        "aim bodies": 10,
         "veil slots": 247,
         "move bodies": 106,
         "zone slots": 74,
@@ -948,6 +954,7 @@
         "standin surface cells": 10,
         "hedge verts": 10,
         "sigil.orbit": 10,
+        "ray tris fader": 3617,
         "ray tris aim /tick": 1747,
         "aim bodies": 10,
         "veil slots": 247,
@@ -961,7 +968,7 @@
           "walked": 3090,
           "updated": 20,
           "calls": 110,
-          "tris": 84440
+          "tris": 106320
         },
         "buildings": {
           "walked": 430,
@@ -973,7 +980,7 @@
           "walked": 3000,
           "updated": 20,
           "calls": 120,
-          "tris": 49550
+          "tris": 69440
         },
         "ground": {
           "walked": 1180,
@@ -1442,18 +1449,33 @@
       ]
     },
     {
-      "date": "2026-12-23",
-      "why": "The ravine west of the battery (#588, #589): its two brink pylons' light burns in view of the gorge bridge, the bushes and small oaks in its rock stand in the road's view, and the raised banks add a few fader triangles; the rock itself is inside the ground budget",
+      "date": "2026-12-22",
+      "why": "the low wall round the shut drill yard and the lawn opened outside it (#320, #322): at the drill yard spot, the wall's triangles and the camera fader's rays meeting it, and the new lawn's foliage. 'aim bodies' rows are a counter main had not budgeted yet (count 0)",
       "raised": [
+        "district/start court work.aim bodies: new, 10 (count 0)",
+        "district/court work.aim bodies: new, 10 (count 0)",
+        "district/gorge work.aim bodies: new, 10 (count 0)",
+        "district/cliff work.aim bodies: new, 10 (count 0)",
+        "district/infirmary bend work.aim bodies: new, 10 (count 0)",
+        "district/harbor stair work.aim bodies: new, 10 (count 0)",
         "opening/start court work.aim bodies: new, 10 (count 0)",
         "opening/main gate work.aim bodies: new, 10 (count 0)",
         "opening/guards yard work.aim bodies: new, 10 (count 0)",
         "opening/road work.aim bodies: new, 10 (count 0)",
-        "opening/road byCategory.foliage.tris: 246360 -> 299470 (count 249557)",
         "opening/battery work.aim bodies: new, 10 (count 0)",
+        "opening/drill yard work.ray tris fader: new, 3617 (count 3288)",
         "opening/drill yard work.aim bodies: new, 10 (count 0)",
+        "opening/drill yard byCategory.foliage.tris: 84440 -> 106320 (count 88592)",
+        "opening/drill yard byCategory.walls.tris: 49550 -> 69440 (count 57860)",
+        "opening/gorge bridge work.aim bodies: new, 10 (count 0)"
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "why": "The ravine west of the battery (#588, #589): its two brink pylons' light burns in view of the gorge bridge, the bushes and small oaks in its rock stand in the road's view, and the raised banks add a few fader triangles; the rock itself is inside the ground budget",
+      "raised": [
+        "opening/road byCategory.foliage.tris: 246360 -> 299470 (count 249557)",
         "opening/gorge bridge work.ray tris fader: 96 -> 115 (count 104)",
-        "opening/gorge bridge work.aim bodies: new, 10 (count 0)",
         "opening/gorge bridge byCategory.effects.tris: 20 -> 6130 (count 5104)"
       ]
     }

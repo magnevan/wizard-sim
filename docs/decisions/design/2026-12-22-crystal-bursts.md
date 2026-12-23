@@ -13,7 +13,7 @@ supersedes: design/2026-12-22-glass-runs-west
 3. **Fire comes in the quiet.** A ball of its fire flies to each wizard, one after another, wherever they are. Nothing can hurt anybody until the last has landed. Then the Fire key lights.
 4. **Then the fight on foot.** The goblins left the trees at the burst, at a run, and reach you about 9 s after it.
 5. **The sergeant comes with the second group**, calling "Keep at them! I've got the gate!". No horn sounds here.
-6. **You light the crystal with the element you just got.** She says why: "That crystal runs the battery and the wall. Get it lit." Any one cast of Fire that touches it does it, from any side, by anyone. There is no Use key. Its light runs out along the lines to the lotuses, and then the glass comes back.
+6. **You light the crystal with the element you just got.** She says why: "That crystal runs the battery and the wall. Get it lit." Any one cast of Fire that touches it does it, from any side, by anyone. There is no Use key. The view stops leading north once the fight is won, so the rune panel does not cover the crystal for whoever stands by it. Its light runs out along the lines to the lotuses, and then the glass comes back.
 7. **Somebody leads you west.** "It'll close from here to the bridge. Past that there's another well, and it's gone dark. Go, before they find the hole!" Maren goes first if you saved them, else Tobin, else Edda, else a guard.
 8. **The opening ends on purpose.** Past the bridge the glass stops at the last lit pylon, and the next is dark. "That's the one. It's dead." A line on the screen says the opening ends here for now.
 

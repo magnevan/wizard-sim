@@ -39,10 +39,17 @@ describe("the camera's lead at the battery (view3d/battery-lead.ts)", () => {
     expect(new BatteryLead().frame(def, cx, cy, 20, 0, VIEW_H)).toBe(0);
   });
 
+  it('stops leading while the dead crystal waits to be lit', () => {
+    const l = new BatteryLead(); stand(l, cx, cy, 1);
+    let v = 0; for (let i = 0; i < 6 * 60; i++) v = l.frame(def, cx, cy, 0, 1 / 60, VIEW_H, 'nowhere');
+    expect(v).toBe(0);
+    expect(stand(l, cx, cy, 4)).toBeCloseTo(LEAD, 2);
+  });
+
   it('turns to the crystal in the breath before it bursts, whichever lotus you are in, and lets go again', () => {
     for (const [x, y] of site.towers) {
       const l = new BatteryLead(); stand(l, x, y, 1);
-      let v = 0; for (let i = 0; i < WELL.breath * 60; i++) v = l.frame(def, x, y, 0, 1 / 60, VIEW_H, true);
+      let v = 0; for (let i = 0; i < WELL.breath * 60; i++) v = l.frame(def, x, y, 0, 1 / 60, VIEW_H, 'crystal');
       const aim = y - v;
       expect(wy - aim).toBeGreaterThan(4); expect(wy - aim).toBeLessThan(9); // well inside the view, above the rune panel
       expect(stand(l, wx, wy - 4, 6)).toBe(0);

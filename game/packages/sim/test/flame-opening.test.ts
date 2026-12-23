@@ -140,7 +140,7 @@ describe('the shield fight in the opening', () => {
     // with nobody coming he has gone ahead to the glass's end
     expect(w.bodies.x[tagged(w, FTAG.guard)[0]] - o.x).toBeLessThan(16);
     put(w, 0, o.x + 12, o.y + 5);
-    for (let t = 0; t < T(1); t++) step(w, inputs({}));
+    for (let t = 0; t < T(2); t++) step(w, inputs({}));
     expect(told('cantClose')).toBe(true);
     w.flame!.state[FS.held] = 1; w.flame!.wedge[FW.lit] = 1; w.flame!.wedge[FW.burned] = 0.9999;
     for (let t = 0; t < T(3); t++) step(w, inputs({}));

@@ -80,7 +80,12 @@ export const BWAVES = {
   /** The same in front of each lotus: the whole front rank, waiting at the shield, so none has to appear when it breaks. */
   lotusArrivals: 3,
   /** s of quiet before each group comes out of the trees. */
-  pause: 1.5,
+  pause: 0.7,
+  /**
+   * At the defences: the pace (u/s) every enemy comes out of the trees at, whatever its own, till it is within `comeTo` (u)
+   * of a wizard, about the top of the screen. The stretch before that nobody sees, and at their own pace it was most of the wait between two groups. why: design/2026-12-23-battery-breaks-shorter
+   */
+  come: 8, comeTo: 20,
   /** After the lesson the next group comes once this many of the last are left standing, after `freePause`: no lulls. */
   overlap: 1, freePause: 0.5,
   spawnEvery: 0.5,
@@ -176,7 +181,7 @@ function spawnAt(w: World, k: number, arch: number, x: number, y: number, loop: 
 /** The j-th of slot k's group, out of its gap in a loose knot; once the well is dry they come for the wizards, not a lane. */
 function spawnFromGap(w: World, k: number, arch: number, j: number, lap: number): void {
   const e = w.enc, foot = e.state[1] === BSTEP.hands;
-  spawnAt(w, foot ? -1 : k, arch, e.px[k] + ((j % 3) - 1) * BWAVES.spread, e.py[k] - (j % 2) * 0.8, lap, foot ? BWAVES.rush : 1);
+  spawnAt(w, foot ? -1 : k, arch, e.px[k] + ((j % 3) - 1) * BWAVES.spread, e.py[k] - (j % 2) * 0.8, lap, foot ? BWAVES.rush : BWAVES.come / ARCHETYPES[arch].speed);
 }
 
 /** What wizard k's lane sends on foot (of at most `most`): its share of what the enemies already about leave to come. */
@@ -382,13 +387,13 @@ function wellClock(w: World): boolean {
   return false;
 }
 
-/** The enemies on foot come at a run, and slow to their own pace as they reach a wizard, or are hit. */
+/** The enemies come at a run, and slow to their own pace as they reach a wizard, or are hit. */
 function tickRush(w: World): void {
-  const b = w.bodies;
+  const b = w.bodies, to = w.enc.state[1] === BSTEP.hands ? BWAVES.rushTo : BWAVES.comeTo;
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
-    if (b.speedMult[i] !== BWAVES.rush || !inFight(w, i)) continue;
+    if (b.speedMult[i] <= 1 || !inFight(w, i)) continue;
     let near = b.hp[i] < b.maxHp[i];
-    for (let s = 0; s < MAX_SEATS && !near; s++) near = !!w.seats.active[s] && alive(w, s) && len(b.x[s] - b.x[i], b.y[s] - b.y[i]) < BWAVES.rushTo;
+    for (let s = 0; s < MAX_SEATS && !near; s++) near = !!w.seats.active[s] && alive(w, s) && len(b.x[s] - b.x[i], b.y[s] - b.y[i]) < to;
     if (near) b.speedMult[i] = 1;
   }
 }
@@ -516,7 +521,8 @@ export function batteryReached(w: World): string {
 
 export function tickBatteryWaves(w: World): void {
   tickDowned(w);
-  if (w.enc.state[1] >= BSTEP.hands) { tickRaiders(w); tickRush(w); }
+  if (w.enc.state[1] >= BSTEP.hands) tickRaiders(w);
+  tickRush(w);
   runScript(w, LESSON);
   tickGuard(w, w.enc.state[1] === BSTEP.hands, w.enc.state[1] > BSTEP.hands, w.enc.state[3] > 0);
 }

@@ -49,6 +49,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [A shape you hold on the floor follows the floor](design/2026-12-23-floor-shapes-follow-the-floor.md)
 - 2026-12-23 · [Every glyph goes off three times, and runes make each blast stronger](design/2026-12-23-glyphs-go-off-three-times.md)
 - 2026-12-23 · [Fire patches, fogs and springs get stronger and wider with runes, not longer](design/2026-12-23-ground-spells-last-the-same.md)
+- 2026-12-23 · [Life in a ward raises max health, and healing fills it](design/2026-12-23-life-ward-raises-max-health.md)
 - 2026-12-23 · [Extra Earth keeps you down longer](design/2026-12-23-more-earth-longer-knockdown.md)
 - 2026-12-23 · [Orbs, auras and spiky walls hit like the spells they came from](design/2026-12-23-orbs-and-auras-on-the-baseline.md)
 - 2026-12-23 · [Playtest notes: stronger wards, faster walking, no range limits](design/2026-12-23-playtest-numbers.md)
@@ -114,6 +115,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### The opening and the battery
 
+- 2026-12-23 · [The battery's enemies run the stretch nobody sees, so the breaks between waves are half as long](design/2026-12-23-battery-breaks-shorter.md)
 - 2026-12-23 · [You see the crystal fail your lotus, and see it burst; a circle in the scene asks for you, not a prompt on the stairs](design/2026-12-23-crystal-gives-out-in-view.md) · *proposed*
 - 2026-12-23 · [On the way to the main gate you see where the goblins came in, and one running off with a lantern](design/2026-12-23-goblins-in-the-garden.md)
 - 2026-12-23 · [West of the battery the ground breaks off into a ravine, and no shield stands over it](design/2026-12-23-ravine.md)
@@ -126,6 +128,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [The fights on the frozen bay](design/2026-12-23-the-frozen-bay.md)
 - 2026-12-23 · [Bram opens the main gate, and it is winter inside](design/2026-12-23-the-gate-onto-the-snow.md)
 - 2026-12-23 · [The harbor lies along the courtyard's west wall, with the bay beside you](design/2026-12-23-the-harbor-under-the-west-wall.md)
+- 2026-12-23 · [The stopped wall keeps trying to reach the cart, so you see what blocks it](design/2026-12-23-the-wall-keeps-trying.md)
 - 2026-12-23 · [Once you have Water, the guards' yard is on fire, and Water is the best way to save it](design/2026-12-23-the-yard-on-fire.md)
 - 2026-12-23 · [The shield fight ends with something having got past the wall](design/2026-12-23-what-got-past-the-wall.md)
 - 2026-12-22 · [The battery's crystal comes apart, and can be put back together](design/2026-12-22-battery-crystal.md)
@@ -160,6 +163,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### World, map and story
 
+- 2026-12-23 · [A healed soldier is startled, thanks you, and runs off to the camp](design/2026-12-23-the-healed-run-off.md)
 - 2026-12-22 · [The drill yard is the gate guards' own, beside the main gate](design/2026-12-22-guards-yard-by-the-main-gate.md)
 - 2026-12-21 · [Plants read as distinct kinds: single-kind clumps, a leafy base, branching trees](design/2026-12-21-plants-distinct-kinds.md)
 - 2026-12-19 · [Railings: solid parapets on terrace edges, balustrades on stairs and ramps](design/2026-12-19-railings.md)
@@ -303,13 +307,17 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-23 · [A basin's wall is a run of steps with another profile, and round steps are a piece of their own](code/2026-12-23-a-basins-wall-is-steps.md)
 - 2026-12-23 · [The battery's gulps are one function of time and distance, read by the lines, the lotuses and the flames](code/2026-12-23-battery-gulps.md)
+- 2026-12-23 · [The battery's tower is built in code, in the walls' own stone](code/2026-12-23-battery-tower-in-code.md)
 - 2026-12-23 · [A crowd's falls are planned together, from the tick's deaths alone](code/2026-12-23-crowd-deaths.md)
 - 2026-12-23 · [A faint glow keeps the grade's lift under it](code/2026-12-23-faint-glow-keeps-the-lift.md)
 - 2026-12-23 · [Floor fire is drawn in patches, each on its own ground](code/2026-12-23-fire-floor-patches.md)
 - 2026-12-23 · [A narrow gully's rock goes dark with depth](code/2026-12-23-gully-goes-dark.md)
 - 2026-12-23 · [Low cliff faces are laid from a lighter copy of the rock](code/2026-12-23-light-rock-for-low-faces.md)
+- 2026-12-23 · [The lighthouse rock's models: whole ends for the broken causeway, and paint changed after Meshy](code/2026-12-23-lighthouse-models.md)
 - 2026-12-23 · [A low bank is sloping earth with boulders, not a small cliff](code/2026-12-23-low-banks.md)
 - 2026-12-23 · [The mill's wheel is made in code](code/2026-12-23-mill-wheel.md)
+- 2026-12-23 · [Whoever joins the scene in play waits, undrawn, until its shaders are ready](code/2026-12-23-newcomers-wait-for-shaders.md)
+- 2026-12-23 · [No piece of rail is left standing at the turn between two ramps](code/2026-12-23-no-rail-left-at-a-ramps-turn.md)
 - 2026-12-23 · [The leaf shade draws the same pattern on every graphics card, with soft edges](code/2026-12-23-one-leaf-pattern-everywhere.md)
 - 2026-12-23 · [A ravine's rock is built from the bank's line, out over the water](code/2026-12-23-ravine-banks.md)
 - 2026-12-23 · [A shield's and a ward's looks compile in the background, and simpler glass stands in until they are ready](code/2026-12-23-shields-ready-soon-after-load.md)
@@ -489,6 +497,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Audio
 
+- 2026-12-23 · [In a crowd, danger to you is heard first](code/2026-12-23-danger-heard-first.md)
 - 2026-12-23 · [Fire is two crackles that swell and die, not clips that start and stop](code/2026-12-23-fire-heard-as-one.md)
 - 2026-12-22 · [Ambience is shared layers whose levels follow where you stand](code/2026-12-22-ambience-layers.md)
 - 2026-12-22 · [Spell rule set D sounds go in on Astra's pick, to be judged in play](code/2026-12-22-rule-d-sounds.md)
@@ -543,6 +552,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Tools, checks and tests
 
+- 2026-12-23 · [The game keeps a log of its lag spikes from boot](code/2026-12-23-spike-log.md)
 - 2026-12-22 · [An agent's playtest owns the page's clock](code/2026-12-22-playtest-clock.md)
 - 2026-12-22 · [A pull request's pictures live in a commit on its own branch that the next commit undoes](code/2026-12-22-pr-pictures-on-the-branch.md)
 - 2026-12-22 · [The Tune panel's reach is written by hand and checked by a probe](code/2026-12-22-tune-panel-reach.md)

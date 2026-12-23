@@ -12,11 +12,19 @@ import { DebugPanel, esc, h, panelSection, renderFlags } from './debug-panel';
 import type { Meters } from './meters';
 import type { PanelButton } from './panel-bar';
 import type { StatsInfo } from './lazy-panels';
+import { line } from './spike-log';
+
+/** The spikes listed, the latest first (all are in the copied text). */
+const SPIKES_SHOWN = 6;
+
+function copy(button: HTMLButtonElement, text: string): void {
+  void navigator.clipboard?.writeText(text).then(() => { button.textContent = 'Copied'; }, () => { button.textContent = 'Copy refused by the browser'; });
+}
 
 export class StatsPanel extends DebugPanel {
   private nextRender = 0;
   private frames: number[] = [];
-  private el: Record<'game' | 'flags' | 'meters', HTMLElement> | null = null;
+  private el: Record<'game' | 'flags' | 'meters' | 'spikes', HTMLElement> | null = null;
 
   /** `meters` count from boot, open or not (lazy-panels.ts StatsSlot steps them); `info` is main3d.ts's rows and flags. */
   constructor(button: PanelButton, private meters: Meters, private info: () => StatsInfo) {
@@ -42,16 +50,18 @@ export class StatsPanel extends DebugPanel {
     const game = h('div', 'tune-kv');
     const copyLoad = h('button', '', 'Copy last load');
     copyLoad.title = 'The last load\'s stages, freezes and files, as text';
-    copyLoad.addEventListener('click', () => {
-      void navigator.clipboard?.writeText(this.info().load?.() ?? '').then(() => { copyLoad.textContent = 'Copied'; }, () => { copyLoad.textContent = 'Copy refused by the browser'; });
-    });
+    copyLoad.addEventListener('click', () => copy(copyLoad, this.info().load?.() ?? ''));
     panelSection('Game', true, root).append(game, copyLoad);
+    const spikes = h('div'), copySpikes = h('button', '', 'Copy lag spikes');
+    copySpikes.title = 'Every lag spike since the page opened: where, how long, and what was going on';
+    copySpikes.addEventListener('click', () => copy(copySpikes, this.info().spikeText?.() ?? ''));
+    panelSection('Lag spikes', true, root).append(spikes, copySpikes);
     const meters = h('div', 'tune-meters');
     const ms = panelSection('Meters', true, root);
     const resetM = h('button', '', 'Reset meters');
     resetM.addEventListener('click', () => { this.meters.reset(); this.renderMeters(); });
     ms.append(meters, resetM);
-    this.el = { game, flags, meters };
+    this.el = { game, flags, meters, spikes };
   }
 
   private render(): void {
@@ -61,6 +71,8 @@ export class StatsPanel extends DebugPanel {
     const rows: [string, string][] = [['fps', fps ? fps.toFixed(0) : '…'], ...info.rows];
     this.el.game.innerHTML = rows.map(([k, v]) => `<span>${esc(k)}</span><b>${esc(v)}</b>`).join('');
     renderFlags(this.el.flags, info.flags);
+    const log = info.spikes?.spikes ?? [];
+    this.el.spikes.innerHTML = log.length ? log.slice(-SPIKES_SHOWN).reverse().map((s) => `<div class="tune-hint">${esc(line(s))}</div>`).join('') : '<div class="tune-hint">None since the page opened.</div>';
     this.renderMeters();
   }
 

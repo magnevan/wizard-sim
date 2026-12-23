@@ -13,9 +13,12 @@ permissions:
   pages: write
   id-token: write
 
+# A run takes 6 to 9 minutes and merges can land faster than that, so a running deploy is never cancelled:
+# cancelling it left the page stuck while each merge stopped the one before. It finishes, and only the
+# newest push waits behind it (GitHub drops any older one still waiting).
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   check:
@@ -25,6 +28,7 @@ jobs:
   deploy:
     needs: [check, browser-check]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

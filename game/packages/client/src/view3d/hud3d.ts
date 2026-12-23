@@ -4,8 +4,8 @@
  * stays crisp in whole art pixels (screen height / 270, rounded down).
  *
  * Back to front: the marks attached to the world (hud-marks.ts: health bars, numbers, the rally ring), the arrows at the
- * edge to what's off screen (edge-marks-core.ts), and the HUD's canvases (hud-core.ts: the wave strip or a lesson's prompt,
- * Survive's power-ups and run-over card, the device bar). The painted HUD (painted-hud.ts) is DOM over all of it.
+ * edge to what's off screen (edge-marks-core.ts), and the HUD's canvases (hud-core.ts: a lesson's prompt, the
+ * device bar). The painted HUD (painted-hud.ts) and the waves' panel (wave-panel.ts) are DOM over all of it.
  */
 import { graduateSpots } from './teaching';
 import * as THREE from 'three';
@@ -14,7 +14,9 @@ import * as X from '../art/px';
 import { Captions, GoalArrow } from '../captions';
 import { HudCore } from '../hud-core';
 import { PaintedHud } from '../painted-hud';
-import { EdgeMarksCore, type EdgeCamera, type RectSink } from '../edge-marks-core';
+import { WavePanel } from '../wave-panel';
+import { roomView } from '../room-views';
+import { edgeMarks, paintMarks, type EdgeCamera, type EdgeMark } from '../edge-marks-core';
 import { HudMarks } from './hud-marks';
 import type { Camera3D } from './camera3d';
 import type { RuneFlight } from './fx/infusion';
@@ -37,34 +39,37 @@ export class Hud3D {
   readonly marks = new HudMarks();
   /** The painted rune keyboard, health, Concentration and Bindings (DOM over the view). */
   readonly paint: PaintedHud;
+  /** The waves' banner, the power-ups and the run's last card (DOM). */
+  private readonly waves: WavePanel;
   /** What somebody near is saying, by their head (DOM). */
   private readonly spoken: Captions;
   /** The way to the well's crystal (DOM). */
   private readonly goal: GoalArrow;
   private paintBox = { x: 0, y: 0, w: 0, h: 0 };
-  private edges = new EdgeMarksCore();
+  /** The marks at the view's edge: their own canvas, at the screen's full resolution, on the page only while there are any. */
+  private readonly edge = document.createElement('canvas');
+  private readonly edgeCtx: CanvasRenderingContext2D;
   private art = X.canvas(1, 1);
   private out: CanvasRenderingContext2D;
   /** Screen px per HUD px. */
   base = 1;
   hudW = 1;
   hudH = 1;
+  private dpr = 1;
   private sw = 1;
   private sh = 1;
   private lastTick = 0;
   private epoch = 0;
   private v = new THREE.Vector3();
-  private sink: RectSink = (rects, col) => {
-    const c = this.art.x;
-    c.fillStyle = `#${col.toString(16).padStart(6, '0')}`; c._fs = null;
-    for (const [x, y, w, h] of rects) c.fillRect(x, y, w, h);
-  };
-
   /** `canvas`: the 2D canvas over the 3D one. */
   constructor(private canvas: HTMLCanvasElement) {
     this.out = canvas.getContext('2d')!;
     canvas.style.imageRendering = 'pixelated';
+    this.edge.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none';
+    this.edgeCtx = this.edge.getContext('2d')!;
+    canvas.after(this.edge);
     this.paint = new PaintedHud(canvas.parentElement!);
+    this.waves = new WavePanel(canvas.parentElement!);
     this.spoken = new Captions(canvas.parentElement!);
     this.goal = new GoalArrow(canvas.parentElement!);
     this.core.capCentre = (id) => { const p = this.paint.capCentre(id); return p ? { x: p.x / this.base, y: p.y / this.base } : null; };
@@ -79,10 +84,12 @@ export class Hud3D {
     this.sw = screenW; this.sh = screenH;
     this.base = Math.max(1, Math.floor(screenH / 270));
     this.hudW = Math.ceil(screenW / this.base); this.hudH = Math.ceil(screenH / this.base);
+    const d = this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.edge.width = Math.round(screenW * d); this.edge.height = Math.round(screenH * d);
     this.art.c.width = this.hudW; this.art.c.height = this.hudH;
     this.art.x.imageSmoothingEnabled = false; this.art.x._fs = null;
     this.paintBox = this.paint.resize(screenW, screenH);
-    this.spoken.resize();
+    this.spoken.resize(); this.waves.resize(screenH);
   }
 
   /** After each shown sim step: its events (dry runes, casts, hits). */
@@ -110,28 +117,37 @@ export class Hud3D {
     this.marks.draw(c, w, { at, toHud }, t, ct);
     const play = { x0: 0, y0: 0, x1: this.sw, y1: this.sh - (this.core.layers.bar.visible || !this.paint.rect.shown ? HUD_H * k : this.paintBox.h) };
     const edgeCam: EdgeCamera = {
-      following: true, base: k, aimLift: 0,
       playRect: () => play,
       viewToScreen: (x, y) => { const g = ground(x, y); return this.project(cam, g.x, g.y + AIM_H, g.z, true); },
     };
-    this.edges.draw(w, edgeCam, ct, at, this.sink);
+    const size = Math.max(0.7, this.sh / 1080), tip = this.paint.tipBox(), covers = this.waves.covers();
+    this.drawEdge(edgeMarks(w, edgeCam, size, at, tip ? [...covers, tip] : covers), size, ct);
     const away = wellAway(w, this.seat), well = away >= WELL.repairSee && away < Infinity ? siteOf(w.def).well : undefined;
     const onWell = (h: number) => { const g = ground(well![0], well![1]); return this.project(cam, g.x, g.y + h, g.z, true); };
     this.goal.update({ x0: 0, y0: 0, x1: this.sw, y1: play.y1 }, well ? onWell(AIM_H) : undefined, well ? onWell(CRYSTAL_H) : undefined, ct);
     this.core.draw(w, t, this.hudW, this.hudH);
-    this.paint.update(w, t, this.core);
+    this.paint.update(w, t, this.core); this.waves.update(w, this.seat, !!roomView(w).banner);
     const L = this.core.layers, m = Math.round(this.sh * SPEECH_M), pl = this.core.plate;
     this.spoken.update(w, this.seat, {
       view: { x0: m, y0: m, x1: this.sw - m, y1: play.y1 - m }, prompt: pl ? { x0: pl.x * k, y0: pl.y * k, x1: (pl.x + pl.w) * k, y1: (pl.y + pl.h) * k } : undefined,
       others: graduateSpots(w), at, now: ct, toScreen: (x, y, h) => { const g = ground(x, y); return this.project(cam, g.x, g.y + h, g.z, true); },
     });
-    for (const l of [L.top, L.bar, L.perks, L.over]) { if (l.visible) c.drawImage(l.c, l.x, l.y); l.dirty = false; }
+    for (const l of [L.top, L.bar]) { if (l.visible) c.drawImage(l.c, l.x, l.y); l.dirty = false; }
     this.drawRune(c, t, toHud);
     if (this.caption) { const wd = this.caption.length * 4 + 6, x = Math.round(this.hudW / 2 - wd / 2); X.rect(c, x, 36, wd, 11, '#0a0810'); X.text(c, this.caption, x + 3, 39, '#ffd860'); }
     const o = this.out;
     o.clearRect(0, 0, this.canvas.width, this.canvas.height);
     o.imageSmoothingEnabled = false;
     o.drawImage(this.art.c, 0, 0, this.hudW * k, this.hudH * k);
+  }
+
+  private drawEdge(marks: readonly EdgeMark[], size: number, ct: number): void {
+    const show = marks.length ? '' : 'none', c = this.edgeCtx;
+    if (this.edge.style.display !== show) this.edge.style.display = show;
+    if (!marks.length) return;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, this.edge.width, this.edge.height);
+    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    paintMarks(c, marks, size, ct);
   }
 
   /**

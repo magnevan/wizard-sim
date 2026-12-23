@@ -6,7 +6,7 @@
  * rollback needs nothing undone. The pylons and the ditch are the scene's.
  */
 import * as THREE from 'three';
-import { CART, FLAME, FLAME_PHASE, FS, FW, MAX_SEATS, MAX_WALLS, T, WALL, shelter, stamping, warnTicks, type World } from '@wizard-sim/sim';
+import { CART, FLAME, FLAME_PHASE, FS, FW, MAX_WALLS, T, WALL, shelter, stamping, warnTicks, type World } from '@wizard-sim/sim';
 
 const TRUNKS = 9, FLAMES = 14, BAR = 5;
 /** Arrows drawn in a rank, how fast they fall (u a tick), how far they come from the north for each u they fall, and ticks they stay in the ground. */
@@ -31,7 +31,7 @@ export class FlameView {
   private core = new THREE.MeshBasicMaterial({ color: 0x6ad8ff });
   private zone: THREE.Mesh;
   private tint = new THREE.MeshBasicMaterial({ color: 0xff3a20, transparent: true, opacity: 0, depthWrite: false });
-  private safe: THREE.Mesh[] = [];
+  private safe: THREE.InstancedMesh;
   private ditch: THREE.Mesh[] = [];
   private feed: THREE.Mesh;
   private arrows: THREE.InstancedMesh;
@@ -87,14 +87,15 @@ export class FlameView {
     this.arrows = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, 1.3, 0.09).translate(0, 0.65, 0), new THREE.MeshStandardMaterial({ color: 0x4a3826 }), PER_RANK * FLAME.ranks);
     this.arrows.frustumCulled = false;
     const shade = new THREE.MeshBasicMaterial({ color: 0xbff4ff, transparent: true, opacity: 0.55, depthWrite: false });
-    for (let s = 0; s < MAX_SEATS; s++) this.safe.push(new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shade));
+    this.safe = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shade, MAX_WALLS);
+    this.safe.frustumCulled = false;
     const dark = new THREE.MeshBasicMaterial({ color: 0x10181c });
     for (const [x0, x1] of DITCH) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, 6).rotateX(-Math.PI / 2), dark);
       m.userData.x = (x0 + x1) / 2;
       this.ditch.push(m);
     }
-    this.group.add(this.cart, this.well, this.zone, this.arrows, ...this.safe, ...this.ditch);
+    this.group.add(this.cart, this.well, this.zone, this.arrows, this.safe, ...this.ditch);
     parent.add(this.group);
   }
 
@@ -126,20 +127,22 @@ export class FlameView {
     this.volley(w, ground);
   }
 
-  /** The ground behind each seat's pane out on the stretch, marked while a volley is on its way. */
+  /** The ground behind every piece of a pane out on the stretch, marked while a volley is on its way. */
   private markSafe(w: World, ground: (x: number, y: number) => THREE.Vector3, on: boolean): void {
-    const wl = w.walls;
-    this.safe.forEach((m, s) => {
-      let x0 = Infinity, x1 = -Infinity, y = 0, n = 0;
-      if (on) for (let k = 0; k < MAX_WALLS; k++) {
-        if (wl.owner[k] !== s || (wl.type[k] !== WALL.barrier && wl.type[k] !== WALL.curtain)) continue;
-        x0 = Math.min(x0, wl.x1[k], wl.x2[k]); x1 = Math.max(x1, wl.x1[k], wl.x2[k]); y += (wl.y1[k] + wl.y2[k]) / 2; n++;
-      }
-      m.visible = n > 0 && x1 > FLAME.stretch[0] && x0 < FLAME.stretch[1];
-      if (!m.visible) return;
-      m.position.copy(ground((x0 + x1) / 2, y / n + FLAME.shade / 2)).y += 0.09;
-      m.scale.set(x1 - x0 + 2 * FLAME.shadeEnd, 1, FLAME.shade);
-    });
+    const wl = w.walls, m = new THREE.Matrix4(), q = new THREE.Quaternion(), size = new THREE.Vector3();
+    this.safe.visible = on;
+    if (!on) return;
+    let n = 0;
+    for (let k = 0; k < MAX_WALLS; k++) {
+      if (wl.owner[k] < 0 || (wl.type[k] !== WALL.barrier && wl.type[k] !== WALL.curtain)) continue;
+      const x = (wl.x1[k] + wl.x2[k]) / 2, wide = Math.abs(wl.x2[k] - wl.x1[k]);
+      if (wide < 0.01 || x < FLAME.stretch[0] || x > FLAME.stretch[1]) continue;
+      const p = ground(x, (wl.y1[k] + wl.y2[k]) / 2 + FLAME.shade / 2);
+      p.y += 0.09;
+      this.safe.setMatrixAt(n++, m.compose(p, q, size.set(wide, 1, FLAME.shade)));
+    }
+    this.safe.count = n;
+    this.safe.instanceMatrix.needsUpdate = true;
   }
 
   private volley(w: World, ground: (x: number, y: number) => THREE.Vector3): void {

@@ -33,7 +33,7 @@ import * as THREE from 'three';
 import {
   AI, ARCHETYPES, ATTACK, ARCH, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
   N_EL, PHASE, SHAPES, STRUCT, SURF, T, WALL, WARD, ZONE, arcShape, chargeOf, compile, glyphRadiusOf, imbueHalf, imbueLine, imbueReach, imbueStretch, orbitAngle,
-  placeRadius, possessed, queueOf, specOf, springFinds, type SpellSpec, type World,
+  placeRadius, possessed, placeReach, queueOf, specOf, springFinds, type SpellSpec, type World,
   workAdd,
 } from '@wizard-sim/sim';
 import * as X from '../../art/px';
@@ -72,6 +72,8 @@ const STEAM = fromRamp(X.EL.steam);
 const ENEMY: RGB = lin('#ff3a3a'), SLAM: RGB = lin('#ff8a3a'), GRAB: RGB = lin('#4fe0d6'), PORTAL: RGB = lin('#ff4f9b');
 const WHITE: RGB = [1, 1, 1];
 const ROCK_COL: RGB = lin('#8a6a48'), ROCK_TOP: RGB = lin('#b8946a'), ICE_COL: RGB = lin('#a8dcef'), ICE_TOP: RGB = lin('#e8fbff');
+/** A force field's preview: pale glass like the wall itself, so it shows on grass, stone and a warning's orange alike (Shield's gold vanished there). */
+const GLASS_COL: RGB = [0.72, 0.95, 1];
 /** An element id's colours (0: the bare staff's grey-white). */
 export const palOf = (id: number): Pal => PALS[id] ?? PALS[EL.arcane];
 const scale = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
@@ -590,8 +592,11 @@ export class Standins {
     if (i < 0 || i >= MAX_SEATS || !s.active[i] || !s.queueLen[i] || s.phase[i] !== PHASE.idle) return;
     const held = !!(s.prevButtons[i] & BTN.area), aiming = !held && !!(s.prevButtons[i] & BTN.force);
     if (!held && !aiming) return;
-    const [bx, by] = at(i), dd = Math.hypot(s.aimX[i], s.aimY[i]), lim = dd > SHAPES.placeRange ? SHAPES.placeRange / dd : 1;
-    const [cx, cy] = possessed(w, i) ? w.mode.possession!.target(w, i) : [w.bodies.x[i] + s.aimX[i] * lim, w.bodies.y[i] + s.aimY[i] * lim];
+    const [bx, by] = at(i), dd = Math.hypot(s.aimX[i], s.aimY[i]), inReach = (max: number): [number, number] => {
+      const k = dd > max ? max / dd : 1;
+      return possessed(w, i) ? w.mode.possession!.target(w, i) : [w.bodies.x[i] + s.aimX[i] * k, w.bodies.y[i] + s.aimY[i] * k];
+    };
+    let [cx, cy] = inReach(SHAPES.placeRange);
     const team = lin(X.TEAMS[i % 4].main);
     const reticle = () => { B.circle(B.aimBuf, cx, cy, 0.28, 0.06, team, 0.75); B.ring(B.aimBuf, cx, cy, 0, 0.07, team, 0.7); };
     if (aiming) {
@@ -607,11 +612,12 @@ export class Standins {
     try { spec = compile(queueOf(w, i), 'place', { drag }); } catch { return; }
     if (onMe && (spec.form === EL.shield || spec.form === EL.sigil)) { try { spec = compile(queueOf(w, i), 'area'); } catch { return; } }
     if (spec.shape === 'todo') return;
-    const P = specPal(spec), mat = spec.wall === WALL.rock ? ROCK_COL : spec.wall === WALL.ice ? ICE_COL : spec.wall === WALL.barrier ? palOf(EL.shield).mid : P.mid;
+    [cx, cy] = inReach(placeReach(spec));
+    const P = specPal(spec), mat = spec.wall === WALL.rock ? ROCK_COL : spec.wall === WALL.ice ? ICE_COL : spec.wall === WALL.barrier ? GLASS_COL : P.mid;
     const ghostWall = (pts: [number, number][]) => {
       for (let k = 0; k + 1 < pts.length; k++) {
-        B.strip(B.aimBuf, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], 0.4, mat, 0.6);
-        B.sheet(B.aimBuf, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], 1.6 * (0.85 + 0.15 * Math.sin(t * 6)), mat, 0.25, mat, 0.0);
+        B.strip(B.aimBuf, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], 0.4, mat, 0.95);
+        B.sheet(B.aimBuf, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], 1.6 * (0.9 + 0.1 * Math.sin(t * 6)), mat, 0.5, mat, 0.3);
       }
     };
     if (spec.shape === 'orbitals' || spec.shape === 'motes') {

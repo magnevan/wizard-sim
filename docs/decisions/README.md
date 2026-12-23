@@ -67,6 +67,10 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-22 · [The opening starts with one Sigil, and the well gives one Life](design/2026-12-22-one-sigil-one-life.md)
 
+### Shield and walls
+
+- 2026-12-23 · [A Shield wall goes anywhere you can point, and a drag is always straight](design/2026-12-23-shield-walls-anywhere.md)
+
 ### Sigil, devices, the Double
 
 - 2026-12-22 · [Conjuring a weapon while you hold one takes over its Binding at once](design/2026-12-22-weapon-swap-takes-its-binding.md) · *proposed*
@@ -401,6 +405,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Client and UI
 
+- 2026-12-23 · [The waves' panels are page elements, the edge marks are drawn](code/2026-12-23-painted-wave-panels.md)
 - 2026-12-22 · [The lobby runs before the game loads, and hands its connections to it in the same page](code/2026-12-22-lobby-before-the-game.md)
 - 2026-12-22 · [The lobby's court is a photograph; only its wizards are live](code/2026-12-22-lobby-stage.md)
 - 2026-12-22 · [A report carries the match as a snapshot and everyone's inputs, so it can be played again](code/2026-12-22-match-log.md)

@@ -40,6 +40,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Spell grammar and elements
 
+- 2026-12-23 · [Playtest notes: stronger wards, faster walking, no range limits](design/2026-12-23-playtest-numbers.md)
 - 2026-12-22 · [Pointing at somebody aims at them](design/2026-12-22-aim-at-the-body-under-the-cursor.md) · *proposed*
 - 2026-12-22 · [Dispelling an ally, a boiling puddle and a full charge get their looks](design/2026-12-22-dispel-boil-full-looks.md)
 - 2026-12-22 · [An Ice ring grows by 70 % a rune, once](design/2026-12-22-ice-ring-grows-once.md)
@@ -243,11 +244,13 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Netcode
 
+- 2026-12-23 · [When a match splits in two, one side steps down and rejoins the other](code/2026-12-23-one-side-steps-down.md)
 - 2026-12-22 · [A wrong guess about a friend's wizard is a glide on screen, never a jump](code/2026-12-22-remote-wizards-glide.md)
 
 ### 3D view
 
 - 2026-12-23 · [A narrow gully's rock goes dark with depth](code/2026-12-23-gully-goes-dark.md)
+- 2026-12-23 · [Low cliff faces are laid from a lighter copy of the rock](code/2026-12-23-light-rock-for-low-faces.md)
 - 2026-12-23 · [A low bank is sloping earth with boulders, not a small cliff](code/2026-12-23-low-banks.md)
 - 2026-12-23 · [The mill's wheel is made in code](code/2026-12-23-mill-wheel.md)
 - 2026-12-23 · [A ravine's rock is built from the bank's line, out over the water](code/2026-12-23-ravine-banks.md)

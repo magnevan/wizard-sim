@@ -227,7 +227,7 @@
           "walked": 710,
           "updated": 30,
           "calls": 120,
-          "tris": 648250
+          "tris": 898840
         },
         "water": {
           "walked": 90,
@@ -281,7 +281,7 @@
       "walked": 7220,
       "updated": 1540,
       "calls": 400,
-      "tris": 801440
+      "tris": 1042790
     },
     "cliff": {
       "work": {
@@ -322,7 +322,7 @@
           "walked": 700,
           "updated": 30,
           "calls": 100,
-          "tris": 481000
+          "tris": 632530
         },
         "water": {
           "walked": 90,
@@ -376,7 +376,7 @@
       "walked": 6940,
       "updated": 1540,
       "calls": 300,
-      "tris": 627400
+      "tris": 778930
     },
     "infirmary bend": {
       "work": {
@@ -417,7 +417,7 @@
           "walked": 700,
           "updated": 30,
           "calls": 100,
-          "tris": 445780
+          "tris": 546800
         },
         "water": {
           "walked": 90,
@@ -890,7 +890,7 @@
           "walked": 1180,
           "updated": 30,
           "calls": 130,
-          "tris": 899810
+          "tris": 1094630
         },
         "water": {
           "walked": 120,
@@ -1542,6 +1542,18 @@
         "opening/gorge bridge work.ray tris aim /tick: 1564 -> 2259 (count 2053)",
         "opening/gorge bridge byCategory.ground.calls: 110 -> 150 (count 123)",
         "opening/gorge bridge byCategory.props.walked: 580 -> 730 (count 602)"
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "why": "The shield fight's ground past the bridge (#627): a strip, a gully, a log road and their rock and boulders stand where there was only open lawn",
+      "raised": [
+        "district/gorge tris: 801440 -> 1042790 (count 868985)",
+        "district/gorge byCategory.ground.tris: 648250 -> 898840 (count 749033)",
+        "district/cliff tris: 627400 -> 778930 (count 649105)",
+        "district/cliff byCategory.ground.tris: 481000 -> 632530 (count 527101)",
+        "district/infirmary bend byCategory.ground.tris: 445780 -> 546800 (count 455661)",
+        "opening/battery byCategory.ground.tris: 899810 -> 1094630 (count 912189)"
       ]
     }
   ],

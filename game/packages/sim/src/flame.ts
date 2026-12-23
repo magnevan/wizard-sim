@@ -37,19 +37,21 @@ import { ROUTE, grantRoute } from './route';
 import { spawnAlly, spawnEnemy } from './spawn';
 import { damageWall, drainShield, isField, rayHitsSeg, segLen } from './walls';
 import { atan2Turns } from './trig';
-import { AI, EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, SURF, TERRAIN, WARD, concMax, newSinks, runeMax, sinkOf, type Flame, type World } from './world';
+import { AI, EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, PHASE, SURF, TERRAIN, WARD, concMax, newSinks, runeMax, sinkOf, type Flame, type World } from './world';
 
 export const FLAME = {
   /** The line's y, and the pylons' x from the east end: the well is by the first, the glass stops at the second, the cart lies between the last two. */
   lineY: 0, pylons: [24, 6, -24, -32],
   /** The first pylon's well, u from it that X reaches, u round it that has to be clear of goblins, and the goblins at it (one more a wizard past the first). */
-  well: [21, 3], wellReach: 2.6, wellClear: 7, haulers: 3,
+  well: [21, 3], wellReach: 3.5, wellClear: 7, haulers: 3,
   /** In the opening: s of hands on the well that steady it (each wizard's count), s of quiet at most behind this pylon's own glass before the wall runs on (sooner once somebody has put up a shield, but not before Shield has landed), and how near a goblin on a rope lets a wizard come, u. */
   hands: 2.5, calm: 10, landed: 3, nerve: 5,
   /** u/s the glass runs west once the well is steady. */
   glassPace: 7,
   /** Volleys: ranks of arrows in one, s over which they land, damage each, s from the shout to the first rank (longer for the first volley), and s from one volley's shout to the next (sooner after the first, or a plain walk across outruns the second). */
   ranks: 4, rankSpan: 1, arrow: 20, warn: 1.7, firstWarn: 1.9, volleyEvery: 4, firstEvery: 3,
+  /** The very first volley is a warning, once: called as a wizard comes this near (x), before they are out in the open, it lands in front of the glass's end (x from and to, and how far south), with this many s from its first arrow to its last. No other is called till it is down. */
+  warnFrom: 18, warnOn: [0.5, 5], warnDeep: 7, warnSpan: 0.5,
   /** The share of an arrow that gets through a ward on yourself: the rest glances off. You reach the cart alive but badly hurt, where glass brings you there whole. */
   warded: 0.7,
   /** The open stretch the arrows land on, x from and to: past it the cart is cover. */
@@ -82,8 +84,14 @@ export const FLAME = {
   onHeap: 1.1,
   /** The archers' places on the far bank. */
   archers: [[-20.2, -11.4], [-18.3, -12.9], [-12.6, -12.4], [-11, -11.2], [-9.1, -12.8], [-1.6, -11.9]],
-  /** The one guard: where he starts, where he holds the cart's east end, where he waits once the wall is shut (in the opening), and u behind the wizard ahead he keeps. */
-  guard: [25, 7], guardPost: [-23, 1.2], after: [-19, 4], behind: 1.4,
+  /** The one guard: where he starts, where he holds the cart's east end (clear of its fire), where he waits once the wall is shut (in the opening), and u behind the wizard ahead he keeps. */
+  guard: [25, 7], guardPost: [-20.5, 2.6], after: [-19, 4], behind: 1.4,
+  /** With nothing left he sits down, out of the fight, until healed to this share of his health; s he takes to get up. */
+  mended: 0.4, rises: 0.6,
+  /** u from the burning cart within which he goes for nobody. */
+  scorch: 1.2,
+  /** u from the cart's middle, along the line, at which a wizard has it in their picture (the view pulls out for it there: flame-lead.ts), and s of that before he shouts about it. After `goesOn` s with nobody that near he walks on to the glass's end. */
+  sight: 42, seen: 0.7, goesOn: 4,
   /** How far north of the line a goblin may be for the guard to go for it, u. */
   guardReach: 3,
   /** How near the line a wizard gets at the cart: it fills the causeway. */
@@ -177,8 +185,14 @@ export const FS = {
   caught: 19,
   /** Ticks since goblins first came for the fire. */
   came: 20,
+  /** Ticks since the warning volley was called (0: not yet). */
+  warning: 21,
+  /** Ticks the guard has sat hurt, and those he still needs to get up. */
+  sat: 22, rising: 23,
+  /** Ticks since the wall stopped at the cart, and of them those with a wizard near who isn't casting: the cart is in their picture. */
+  stopped: 24, sight: 25,
 } as const;
-const FS_LEN = 21;
+const FS_LEN = 26;
 /** w.flame.wedge: the cart. */
 export const FW = { burned: 0, lit: 1, stamp: 2, feedT: 3 } as const;
 /** w.flame.tag: what a body is here. */
@@ -226,6 +240,8 @@ const enemyAt = (w: World, arch: number, x: number, y: number, o: Parameters<typ
 const shutAt = (w: World): number => (at(w).grey ? -w.dims.w / 2 : FLAME.shut);
 /** The west end of the running glass, x. */
 export const glassEnd = (w: World): number => w.flame!.state[FS.phase] === FLAME_PHASE.done ? Math.max(shutAt(w), FLAME.pylons[1] - (FLAME.shutPace * w.flame!.state[FS.shut]) / 60) : Math.max(FLAME.pylons[1], at(w).from - (FLAME.glassPace * w.flame!.state[FS.glass]) / 60);
+/** Ticks the opening's wall has stood shut from end to end; under 0 before that. */
+export const wallShut = (w: World): number => (w.flame!.state[FS.phase] === FLAME_PHASE.done ? w.flame!.state[FS.shut] - T((FLAME.pylons[1] - shutAt(w)) / FLAME.shutPace) : -1);
 /** The glass has run as far as it can. */
 export const glassStopped = (w: World): boolean => w.flame!.state[FS.phase] === FLAME_PHASE.cart && glassEnd(w) <= FLAME.pylons[1];
 
@@ -291,7 +307,24 @@ function letGo(w: World): void {
   }
 }
 
-const guard = (w: World, x: number, y: number): number => body(w, spawnAlly(w, ARCH.soldier, at(w).x + x, at(w).y + y, { face: 0.5 }), FTAG.guard, x, y);
+function guard(w: World, x: number, y: number): void {
+  body(w, spawnAlly(w, ARCH.soldier, at(w).x + x, at(w).y + y, { face: 0.5 }), FTAG.guard, x, y);
+  w.flame!.state[FS.sat] = w.flame!.state[FS.rising] = 0;
+}
+export const isLineGuard = (w: World, i: number): boolean => w.flame!.tag[i] === FTAG.guard && w.bodies.kind[i] === KIND.ally;
+/** Does the guard, body i, sit hurt or is he getting up? Nothing harms him then, and nobody goes for him. */
+export const guardSits = (w: World, i: number): boolean => isLineGuard(w, i) && (w.flame!.state[FS.sat] > 0 || w.flame!.state[FS.rising] > 0);
+/** The guard out of health (Mode.spares keeps him at the last of it) sits down where he is; Life, or the wall shut, gets him up. */
+function tickGuard(w: World): void {
+  const st = w.flame!.state, b = w.bodies, i = w.flame!.tag.findIndex((_, k) => isLineGuard(w, k));
+  if (i < 0) return;
+  if (st[FS.rising] > 0) { st[FS.rising]--; return; }
+  if (!st[FS.sat]) { if (b.hp[i] > 1) return; b.burn[i] = b.burnPool[i] = 0; }
+  if (st[FS.phase] === FLAME_PHASE.done) b.hp[i] = Math.max(b.hp[i], b.maxHp[i] * FLAME.closedHp);
+  if (b.hp[i] < b.maxHp[i] * FLAME.mended) { st[FS.sat]++; b.down[i] = T(1); return; } // (floored: enemies.ts leaves him be)
+  st[FS.sat] = 0;
+  st[FS.rising] = b.down[i] = T(FLAME.rises);
+}
 
 /** Is the well free to steady: no goblin near it? */
 export function wellClear(w: World): boolean {
@@ -444,6 +477,20 @@ function archers(w: World): void {
   for (const [x, y] of FLAME.archers) body(w, enemyAt(w, ARCH.caster, x, y, { face: 0.25 }), FTAG.archer, x, y);
 }
 
+/** Is a wizard near enough that their picture takes in the cart, and not in the middle of a cast (the view holds still for one)? */
+const cartInSight = (w: World): boolean => {
+  for (let s = 0; s < MAX_SEATS; s++) if (w.bodies.kind[s] === KIND.wizard && !w.bodies.downed[s] && nearCart(X(w, w.bodies.x[s])) && w.seats.phase[s] === PHASE.idle) return true;
+  return false;
+};
+/** Is x (counted from the site's origin) near enough to the cart for the view to show it? */
+export const nearCart = (x: number): boolean => x - CART_MID < FLAME.sight;
+/** Does a goblin stand on the cart, stamping or not? */
+export function cartHeld(w: World): boolean {
+  const f = w.flame!, b = w.bodies;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && (f.tag[i] === FTAG.stamper || f.tag[i] === FTAG.angry) && X(w, b.x[i]) > CART[0] && X(w, b.x[i]) < CART[1] && Math.abs(Y(w, b.y[i]) - FLAME.lineY) <= FLAME.onHeap) return true;
+  return false;
+}
+
 /** Does body i stand on the ground the arrows cover? */
 function onStretch(w: World, i: number): boolean {
   const x = X(w, w.bodies.x[i]), y = Y(w, w.bodies.y[i]);
@@ -560,17 +607,27 @@ function rank(w: World, r: number): void {
 /** Do the archers loose at whoever is in the open? In the opening also before the wall has stopped, or running ahead of it would skip them. */
 const shooting = (w: World): boolean => glassStopped(w) || (!at(w).grey && w.flame!.state[FS.phase] === FLAME_PHASE.cart);
 
+/** Is a wizard who is up about to come out from behind the glass's end? In the quiet at the pylon nobody is. */
+function nearing(w: World, i: number): boolean {
+  const b = w.bodies, x = X(w, b.x[i]), y = Y(w, b.y[i]);
+  return b.kind[i] === KIND.wizard && !b.downed[i] && x < FLAME.warnFrom && x >= FLAME.stretch[1] && !resting(w) && y >= FLAME.lineY - FLAME.cartEdge && y < FLAME.deep;
+}
+
 /** The archers: a shout, a wait, the ranks, and the next shout, for as long as somebody is out in the open and nobody has been at the cart. */
 function volleys(w: World): void {
   const st = w.flame!.state;
+  if (st[FS.warning]) st[FS.warning]++;
+  else for (let s = 0; s < MAX_SEATS; s++) if (!st[FS.warning] && !st[FS.held] && nearing(w, s)) { st[FS.warning] = 1; note(w, 'Loose!', FLAME.archers[5][0], FLAME.archers[5][1]); }
   if (!shooting(w)) return;
   if (glassStopped(w)) for (let s = 0; s < MAX_SEATS; s++) if (atCart(w, s)) st[FS.held] = 1;
   if (!FLAME.archers.some((_, n) => archerBody(w, n) >= 0)) { st[FS.volley] = 0; return; } // nobody left to loose
   if (!st[FS.volley]) {
     if (st[FS.held]) return;
+    if (st[FS.warning] && st[FS.warning] <= T(FLAME.firstWarn)) return;
     let out = false;
     for (let s = 0; s < MAX_SEATS; s++) if (inTheOpen(w, s)) out = true;
     if (!out) return;
+    st[FS.warning] ||= T(60); // (whoever is out before any warning gets none)
     st[FS.volleys]++; st[FS.burst] = st[FS.flown] = 0;
     note(w, 'Loose!', FLAME.archers[2][0], FLAME.archers[2][1]);
   }
@@ -608,14 +665,18 @@ export function lineGuardPost(w: World, i: number): [number, number] | undefined
   if (f.state[FS.phase] === FLAME_PHASE.done && at(w).grey) return spot(w, i);
   if (f.state[FS.phase] === FLAME_PHASE.done) return [at(w).x + FLAME.after[0], at(w).y + FLAME.after[1]];
   if (f.wedge[FW.lit]) return [at(w).x + FLAME.guardPost[0], at(w).y + FLAME.guardPost[1]];
+  if (!f.state[FS.held] && !f.state[FS.sight] && f.state[FS.stopped] > T(FLAME.goesOn)) return [at(w).x + FLAME.retry[0][0], at(w).y + FLAME.retry[0][1] - 1];
   let by = -1;
   for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && !b.downed[s] && (by < 0 || b.x[s] < b.x[by])) by = s;
   return by < 0 || f.state[FS.phase] === FLAME_PHASE.well ? spot(w, i) : [b.x[by] + 0.6, b.y[by] + FLAME.behind];
 }
 
-/** May the guard go for enemy t: not beyond the cart, or the wall shuts with them outside and the ditch between them and their post. */
+/** May the guard go for enemy t: not beyond the cart, or the wall shuts with them outside and the ditch between them and their post; and not at the cart while it burns, where the party pours its fire. */
 export function lineGuardMinds(w: World, i: number, t: number): boolean {
-  return w.flame!.tag[i] !== FTAG.guard || Y(w, w.bodies.y[t]) > FLAME.lineY - FLAME.guardReach;
+  const x = X(w, w.bodies.x[t]), y = Y(w, w.bodies.y[t]), by = FLAME.scorch;
+  if (w.flame!.tag[i] !== FTAG.guard) return true;
+  if (w.flame!.wedge[FW.lit] && x > CART[0] - by && x < CART[1] + by && y < FLAME.lineY + by) return false;
+  return y > FLAME.lineY - FLAME.guardReach;
 }
 
 /**
@@ -725,7 +786,9 @@ function wakes(w: World): boolean {
 /** The wall is shut in the opening: whoever is left outside runs off into the trees. */
 function scatter(w: World): void {
   const f = w.flame!, b = w.bodies;
-  if (glassEnd(w) > shutAt(w)) { f.state[FS.shut]++; closeGlass(w, 1, glassEnd(w), at(w).from); }
+  const running = glassEnd(w) > shutAt(w);
+  f.state[FS.shut]++; // (it counts on: wallShut)
+  if (running) closeGlass(w, 1, glassEnd(w), at(w).from);
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (b.kind[i] !== KIND.enemy || f.tag[i] === FTAG.none) continue;
     flee(w, i);
@@ -753,6 +816,7 @@ export function tickFlame(w: World): void {
   const st = w.flame!.state, o = at(w);
   if (!st[FS.on]) { if (wakes(w)) layFlame(w); return; }
   if (o.grey) placeJoiners(w);
+  tickGuard(w);
   if (st[FS.phase] === FLAME_PHASE.done) { if (!o.grey) scatter(w); return; }
   keepIn(w);
   tickSink(w);
@@ -767,6 +831,7 @@ export function tickFlame(w: World): void {
     if (glassStopped(w) && !o.grey) layCart(w);
     if (glassStopped(w)) note(w, 'The wall stops: a cart is in its way', FLAME.pylons[1], FLAME.lineY);
   }
+  if (glassStopped(w)) { st[FS.stopped]++; if (cartInSight(w)) st[FS.sight]++; }
   if (!o.grey) pushCart(w);
   burnCart(w);
   if ((st[FS.phase] as number) === FLAME_PHASE.done) return;
@@ -786,6 +851,8 @@ export function withFlame(m: Mode): Mode {
     state: (w, opts) => { m.state?.(w, opts); if (flameSite(w.def) && w.battery) w.flame = newFlame(); },
     press: (w, inputs) => { m.press?.(w, inputs); if (mine(w)) flamePress(w, inputs); },
     director: (w) => { m.director(w); if (w.flame) tickFlame(w); },
+    spares: (w, i) => (mine(w) && isLineGuard(w, i)) || (m.spares?.(w, i) ?? false),
+    unhurt: (w, i) => (mine(w) && guardSits(w, i)) || (m.unhurt?.(w, i) ?? false),
     struck: (w, src, t, o) => (mine(w) && w.bodies.kind[t] === KIND.enemy && w.bodies.arch[t] === ARCH.heap ? 'skip' : m.struck?.(w, src, t, o)),
     enemies: {
       ...m.enemies,

@@ -162,7 +162,10 @@ const GRADE_MAT = new THREE.ShaderMaterial({
       g += lift * (1.0 - smoothstep(0.0, 0.5, dot(g, Y)));
       float k = 1.0 - gA.z; vec3 over = max(g - k, 0.0);
       g = min(g, vec3(k)) + over / (1.0 + over / max(gA.z, 1e-3));
-      vec3 o = mix(c, mix(g, c, fx), gA.x);
+      // a faint glow over a dark place: the place keeps the grade's lift under it, or the glow would have a dark rim. Not where
+      // the effect itself makes the colour, nor under a dark one that covers (smoke). why: code/2026-12-23-faint-glow-keeps-the-lift
+      float faint = (1.0 - smoothstep(0.06, 0.4, hi)) * smoothstep(0.3, 0.8, hi / max(m.a, 1e-5));
+      vec3 o = mix(c, mix(g, mix(c, max(c, g), faint), fx), gA.x);
       gl_FragColor = vec4(gDebug > 1.5 ? abs(o - c) * 8.0 : gDebug > 0.5 ? vec3(fx) : o, 1.0) * cut;
     }`,
   depthTest: false, depthWrite: false,

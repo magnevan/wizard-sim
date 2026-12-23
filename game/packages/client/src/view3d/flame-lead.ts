@@ -1,9 +1,9 @@
 /**
- * The camera's lead in the shield fight (sim flame.ts): west to the log cart while the glass runs towards it and until the
+ * The camera's lead in the shield fight (sim flame.ts): west to the log cart while the glass runs towards it, past the pylon that was mended, and until the
  * party is near, so the wall is seen to stop at something, and north to the archers and the goblins who come from their
- * side, for as long as it is fought. It is drawn only: the sim doesn't know, and the mouse aims through the same camera.
+ * side, for as long as it is fought. It holds still while a wizard it follows casts, so their aim stays where it was. It is drawn only: the sim doesn't know, and the mouse aims through the same camera.
  */
-import { CART, FLAME, FLAME_PHASE, FS, cartComing, flameFought, flameSite, glassStopped, type World } from '@wizard-sim/sim';
+import { CART, FLAME, FLAME_PHASE, FS, cartComing, flameFought, flameSite, glassStopped, glassEnd, nearCart, type World } from '@wizard-sim/sim';
 import { SOUTH_ROOM } from './battery-lead';
 import { VIEW_H } from './camera3d';
 
@@ -19,18 +19,19 @@ const SLAM = { s: 2, pull: 1.32, west: 10.5, room: 6.5 };
 export class FlameLead {
   private x = 0;
   private y = 0;
-  /** s since the cart came to rest. */
+  /** s since the cart came to rest with the party near enough to see it. */
   private rested = 0;
   private pull = 1;
 
-  /** How far (sim u) to aim from the followed wizards' middle (cx, cy), who reach halfX and halfY either way of it; dt in real seconds, viewH the ground the camera shows top to bottom. */
-  frame(w: World, cx: number, cy: number, halfX: number, halfY: number, dt: number, viewH: number): { x: number; y: number; pull: number } {
+  /** How far (sim u) to aim from the followed wizards' middle (cx, cy), who reach halfX and halfY either way of it; dt in real seconds, viewH the ground the camera shows top to bottom; `still`: one of them is casting. */
+  frame(w: World, cx: number, cy: number, halfX: number, halfY: number, dt: number, viewH: number, still = false): { x: number; y: number; pull: number } {
+    if (still) return { x: this.x, y: this.y, pull: this.pull };
     let tx = 0, ty = 0, pull = 1;
     const o = flameFought(w) ? flameSite(w.def) : undefined, scale = viewH / VIEW_H;
-    if (o && Math.abs(cy - o.y) < 45 && cx - o.x < o.pylon + 30 && w.flame!.state[FS.phase] === FLAME_PHASE.cart) {
-      const to = (CART[0] + CART[1]) / 2 - (cx - o.x), x = cx - o.x;
-      this.rested = glassStopped(w) ? this.rested + dt : 0;
-      const slam = cartComing(w) !== undefined && this.rested < SLAM.s && !w.flame!.state[FS.held], more = slam ? 1 : 0;
+    if (o && Math.abs(cy - o.y) < 45 && cx - o.x < o.pylon + 30 && w.flame!.state[FS.phase] === FLAME_PHASE.cart && glassEnd(w) < o.pylon - 0.5) {
+      const to = (CART[0] + CART[1]) / 2 - (cx - o.x), x = cx - o.x, near = nearCart(x);
+      this.rested = !glassStopped(w) ? 0 : near ? this.rested + dt : this.rested;
+      const slam = cartComing(w) !== undefined && near && this.rested < SLAM.s && !w.flame!.state[FS.held], more = slam ? 1 : 0;
       if (slam) pull = SLAM.pull;
       if (to < 0) tx = -Math.min(-to * (SHARE + 0.2 * more), (WEST + SLAM.west * more) * scale, Math.max(0, (SIDE_ROOM + SLAM.room * more) * scale - halfX));
       // (nobody up on the far bank is led further north still)

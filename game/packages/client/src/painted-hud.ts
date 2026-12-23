@@ -8,7 +8,7 @@
  * why: code/2026-12-21-painted-hud-dom
  */
 import type { Cover } from './edge-marks-core';
-import { ARCHETYPES, BIND, CASTING, KIND, LEAD_PHASE, MAX_SEATS, N_EL, SINK, STRUCT, T, WEST_LEAD, bindMax, bindingSlots, concMax, elementId, flameFought, freeBindings, leadPhase, sigilReady, sinkOf, type World } from '@wizard-sim/sim';
+import { ARCHETYPES, BIND, CASTING, FLAME_PHASE, FS, KIND, LEAD_PHASE, MAX_SEATS, N_EL, SINK, STRUCT, T, WEST_LEAD, bindMax, bindingSlots, concMax, elementId, flameFought, flameOn, freeBindings, leadPhase, sigilReady, sinkOf, wallShut, type World } from '@wizard-sim/sim';
 import type { Element } from '@wizard-sim/rules';
 import * as X from './art/px';
 import { BarDelta } from './bar-delta';
@@ -28,6 +28,9 @@ const CAP_W = 76, CAP_H = 72, GAP = 6, STAG = Math.round(CAP_W / 3);
 const SHARE_H = 0.25, SHARE_W = 0.94, MIN_SCALE = 0.5;
 /** Where the one-time rebind tip is remembered, and how long it shows (seconds of game time). */
 const TIP_KEY = 'wizard-sim.tip-rebind', TIP_SECONDS = 9;
+/** s after the shield fight's wall stands shut before the tip: that moment is the wall's. */
+const TIP_AFTER = 3;
+const shieldStory = (w: World): boolean => flameOn(w) && (flameFought(w) || (w.flame!.state[FS.phase] === FLAME_PHASE.done && wallShut(w) < T(TIP_AFTER)));
 /** A click that opens the rebind screen: let go within this (ms) and this near (CSS px) of where it went down. */
 const CLICK_MS = 300, CLICK_PX = 8;
 /** An enemy this near your wizard (u) is engaged: no click opens anything. */
@@ -333,7 +336,7 @@ export class PaintedHud {
     this.bannerOf(info, t);
     this.mode = info.mode;
     if (this.hintOn && !this.quiet()) { this.hintOn = false; this.hint.classList.remove('on'); }
-    if (runes > 2 && !(w.flame && flameFought(w)) && !(w.def.id === 'opening' && leadPhase(w, WEST_LEAD) !== LEAD_PHASE.there)) this.tip(t);   // with one or two there is nothing to rearrange yet; the flame room keeps its screen to the fire, and the opening to its story until its end
+    if (runes > 2 && !shieldStory(w) && !(w.def.id === 'opening' && leadPhase(w, WEST_LEAD) !== LEAD_PHASE.there)) this.tip(t);   // with one or two there is nothing to rearrange yet; the flame room keeps its screen to the fire, and the opening to its story until its end
     // the guard in your hands
     const g = info.guard, on = !!g;
     if (on !== this.chipOn) { this.chipOn = on; this.chip.style.display = on ? '' : 'none'; }

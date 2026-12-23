@@ -16,7 +16,7 @@ import { GLASS } from './battery-glass';
 import { T } from './config';
 import { DID, DRUM_PHASE, DS, drumAt, drumCounted, drumOver, drumStopped, practiceDrum } from './drum';
 import { sergeantAway } from './gate-fight';
-import { FLAME, FLAME_PHASE, FS, FW, flameFought, flameOn, glassStopped, resting } from './flame';
+import { FLAME, FLAME_PHASE, FS, FW, flameFought, flameOn, resting, wallShut } from './flame';
 import { len } from './geom';
 import { IS, infirmaryWell, wellFree } from './infirmary';
 import { LINES, lineId, linePlace, type Line, type LineKey } from './lines';
@@ -371,13 +371,16 @@ function tellBattery(w: World): void {
   if (step === BSTEP.repair && d.wellT[2] >= T(GLASS.from)) say(w, 'goWest', 5, { first: true });
 }
 
-/** The soldier at the shield fight: as Shield has landed, as the wall stops at the cart, and as the first goblins get at its fire. */
+/** The soldier at the shield fight: as Shield has landed, once somebody has the cart in view that stops the wall, as the first goblins get at its fire, and as the wall stands shut. */
 function tellShield(w: World): void {
-  if (flameOn(w) && w.flame!.state[FS.phase] === FLAME_PHASE.done) unsay(w, 'stamping');
+  if (flameOn(w) && w.flame!.state[FS.phase] === FLAME_PHASE.done) {
+    unsay(w, 'stamping');
+    if (wallShut(w) >= 0) say(w, 'itHolds', 6, { first: true });
+  }
   if (!flameFought(w)) return;
   const st = w.flame!.state;
   if (resting(w) && st[FS.calm] >= T(FLAME.landed)) say(w, 'putItUp', 2, { first: true });
-  if (glassStopped(w) && !st[FS.held]) say(w, 'cantClose', 3, { first: true });
+  if (st[FS.sight] >= T(FLAME.seen) && !st[FS.held]) say(w, 'cantClose', 3, { first: true });
   if (w.flame!.wedge[FW.stamp] > 0 && st[FS.held]) say(w, 'stamping', 1.5, { first: true });
 }
 

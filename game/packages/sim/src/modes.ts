@@ -29,7 +29,7 @@ import { withTeach } from './teaching';
 import { withDrill } from './yard-gate';
 import { drumSlack, drumStruck, layDrum, newDrum, tickDrum } from './drum';
 import { lateOrderly, tickOrderly } from './orderly';
-import { archerRest, flamePress, layFlame, lineGuardMinds, lineGuardPost, newFlame, withFlame, stamperFace, stamperSpot, tickFlame } from './flame';
+import { archerRest, flamePress, layFlame, lineGuardMinds, lineGuardPost, guardSits, isLineGuard, newFlame, withFlame, stamperFace, stamperSpot, tickFlame } from './flame';
 import {
   INFIRMARY_CHECKPOINTS, atInfirmary, forgetBody, hasInfirmary, inInfirmary, infirmaryLeaveTo, infirmaryReached, lateInfirmary, newInfirmary, tickInfirmary,
 } from './infirmary';
@@ -190,6 +190,8 @@ const FLAME_MODE: Mode = {
     allyPost: lineGuardPost,
     allyMinds: lineGuardMinds,
   },
+  spares: isLineGuard,
+  unhurt: guardSits,
   pools: (w) => [w.flame!],
   onSpawn: (w, i) => { w.flame!.tag[i] = 0; },
 };

@@ -8,7 +8,7 @@
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { CART, FLAME, FLAME_PHASE, cartComing, flameOn, hauling, KIND, type FlameSite, flameSite, FTAG, FS, FW, MAX_WALLS, T, WALL, archerShare, arrowsOf, muzzled, shelter, stamping, warnTicks, type World } from '@wizard-sim/sim';
+import { CART, FLAME, FLAME_PHASE, cartComing, flameOn, guardSits, hauling, KIND, type FlameSite, flameSite, FTAG, FS, FW, MAX_WALLS, T, WALL, archerShare, arrowsOf, muzzled, shelter, stamping, warnTicks, type World } from '@wizard-sim/sim';
 import { arrowGeometry } from './fx/arrows';
 import { BodyBurn } from './fx/body-burn';
 import type { BodyFx } from './fx/infusion';
@@ -39,6 +39,10 @@ const ON_LOGS = 2.1, CLIMB = 1.6, HOP = 0.55, HOPS = 2.2;
 const FALLS = 3.1, COLLAPSE = 0.15;
 /** u south of the line somebody beside the cart is drawn, at least. */
 const BESIDE = 1.9;
+/** The guard sitting hurt, held in his clip of getting up: s into it that he sits and that he is on one knee (live-pose.ts RISE takes over there), s it takes him to go down, and how far (clip s) and how often a second he breathes. */
+const SIT = { at: 0.5, knee: 0.8, down: 0.9, sway: 0.02, breaths: 0.35 };
+/** Arrows in the warning volley. */
+const WARNING = 26;
 const vec4s = (): THREE.Vector4[] => Array.from({ length: MAX }, () => new THREE.Vector4());
 
 /** A patch's opacity over it: fading out toward its west and east side and its two ends, over that share of its size. */
@@ -67,7 +71,18 @@ const standing = (w: World): number => Math.min(1, (1 - w.flame!.wedge[FW.burned
 /** A goblin at the cart climbs onto its logs and stamps there, and the soldier fights them from beside it: drawn only, the sim has both on the ground where it stands. */
 export function flameBodyFx(w: World, i: number, x: number, y: number, now: number): BodyFx | null {
   const f = w.flame;
-  if (!f || !flameOn(w) || cartComing(w) === undefined) return null;
+  if (!f || !flameOn(w)) return null;
+  const drawn = beside(w, i, x, y, now);
+  if (guardSits(w, i) && (f.state[FS.rising] > 0 || f.state[FS.sat] > T(SIT.down))) {
+    const up = f.state[FS.rising] > 0 ? 1 - f.state[FS.rising] / T(FLAME.rises) : 0;
+    return { lift: 0, lean: 0, away: [1, 0], flash: 0, ...drawn, move: 'rise', t: SIT.at + (SIT.knee - SIT.at) * up + (1 - up) * SIT.sway * Math.sin((now / 1000) * Math.PI * 2 * SIT.breaths) };
+  }
+  return drawn;
+}
+/** Where a body at the cart is drawn. */
+function beside(w: World, i: number, x: number, y: number, now: number): BodyFx | null {
+  const f = w.flame!;
+  if (cartComing(w) === undefined) return null;
   if (w.bodies.kind[i] === KIND.ally) {
     const o = flameSite(w.def)!, past = Math.max(CART[0] - (x - o.x), x - o.x - CART[1], 0), dy = y - o.y - FLAME.lineY;
     // (nothing at BESIDE to either side of the line, so nobody jumps on their way past or through)
@@ -97,6 +112,10 @@ export class FlameView {
   private zone: THREE.Mesh[] = [];
   /** The archers' shares of the ground, west to east: the outer two fade out at the stretch's ends. */
   private tints = [[0.6, 0], [0, 0], [0, 0.6]].map(([west, east]) => new THREE.MeshBasicMaterial({ color: 0xff3a20, transparent: true, opacity: 0, depthWrite: false, alphaMap: softEdges(west, east, 0.3) }));
+  /** The ground the warning volley lands on. */
+  private warned: THREE.Mesh;
+  /** Its arrows are out of sight in the mesh. */
+  private warnedHid = false;
   private safe: THREE.InstancedMesh;
   private ditch: THREE.Mesh[] = [];
   private feed: THREE.Mesh;
@@ -147,12 +166,14 @@ export class FlameView {
     const [a, b] = FLAME.stretch;
     const share = new THREE.PlaneGeometry((b - a) / FLAME.archers.length, DEPTH).rotateX(-Math.PI / 2);
     this.zone = FLAME.archers.map(() => new THREE.Mesh(share, this.tints[1]));
-    this.arrows = new THREE.InstancedMesh(arrowGeometry().rotateZ(-Math.PI / 2).translate(0, 0.55, 0), stoneMaterial(0.25), PER_RANK * FLAME.ranks);
+    this.arrows = new THREE.InstancedMesh(arrowGeometry().rotateZ(-Math.PI / 2).translate(0, 0.55, 0), stoneMaterial(0.25), PER_RANK * FLAME.ranks + WARNING);
     this.arrows.frustumCulled = false;
     this.arrows.castShadow = true;
     const share0 = (n: number): number => archerShare(n)[0], outer = this.zone.map((_, n) => n).sort((p, r) => share0(p) - share0(r));
     this.zone[outer[0]].material = this.tints[0];
     this.zone[outer[outer.length - 1]].material = this.tints[2];
+    const [w0, w1] = FLAME.warnOn, own = new THREE.MeshBasicMaterial({ color: 0xff3a20, transparent: true, opacity: 0, depthWrite: false, alphaMap: softEdges(0.3, 0.3, 0.3) });
+    this.warned = new THREE.Mesh(new THREE.PlaneGeometry(w1 - w0 + 2, FLAME.warnDeep + 2).rotateX(-Math.PI / 2), own);
     const rope = new THREE.CylinderGeometry(0.07, 0.07, 1, 6).rotateZ(Math.PI / 2).translate(0.5, 0, 0), hemp = new THREE.MeshStandardMaterial({ color: 0xa8843f, roughness: 1 });
     if (!site.grey) for (let n = 0; n < ROPES; n++) { const m = new THREE.Mesh(rope, hemp); m.castShadow = true; this.ropes.push(m); }
     const shade = new THREE.MeshBasicMaterial({ color: 0xbff4ff, transparent: true, opacity: 0.5, depthWrite: false, alphaMap: softEdges(0, 0, 0.35) });
@@ -164,14 +185,14 @@ export class FlameView {
       m.userData.x = (x0 + x1) / 2;
       this.ditch.push(m);
     }
-    this.group.add(this.cart, this.well, ...this.zone, this.arrows, this.safe, ...this.ditch, ...this.ropes);
+    this.group.add(this.cart, this.well, ...this.zone, this.warned, this.arrows, this.safe, ...this.ditch, ...this.ropes);
     parent.add(this.group);
     fx.add(this.burn.mesh);
   }
 
   hide(): void { this.group.visible = false; this.burn.count = 0; }
 
-  dispose(): void { this.group.removeFromParent(); this.burn.mesh.removeFromParent(); this.burn.dispose(); this.group.traverse((m) => { if (m instanceof THREE.Mesh) m.geometry.dispose(); }); for (const m of [...this.tints, this.safe.material as THREE.MeshBasicMaterial]) { m.alphaMap?.dispose(); m.dispose(); } }
+  dispose(): void { this.group.removeFromParent(); this.burn.mesh.removeFromParent(); this.burn.dispose(); this.group.traverse((m) => { if (m instanceof THREE.Mesh) m.geometry.dispose(); }); for (const m of [...this.tints, this.warned.material as THREE.MeshBasicMaterial, this.safe.material as THREE.MeshBasicMaterial]) { m.alphaMap?.dispose(); m.dispose(); } }
 
   sync(w: World, now: number, world: (x: number, y: number) => THREE.Vector3): void {
     const f = w.flame, t = now / 1000, o = this.site;
@@ -263,6 +284,27 @@ export class FlameView {
     return new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2), new THREE.Vector3(1, 1, 1));
   }
 
+  /** The warning volley: its patch of ground from the shout, and its arrows after the common ones in the mesh. Is any of it to be seen? */
+  private warning(w: World, ground: (x: number, y: number) => THREE.Vector3): boolean {
+    const t = w.flame!.state[FS.warning], land = t - T(FLAME.firstWarn), span = T(FLAME.warnSpan), [a, b] = FLAME.warnOn, on = t > 0 && land < span + STUCK;
+    const tint = this.warned.material as THREE.MeshBasicMaterial;
+    this.warned.visible = t > 0 && land <= span;
+    tint.opacity = land >= 0 ? 0.24 : 0.08 + 0.14 * Math.max(0, 1 + land / T(FLAME.warn));
+    this.warned.position.copy(ground((a + b) / 2, FLAME.warnDeep / 2)).y += 0.05;
+    if (!on && this.warnedHid) return false;
+    this.warnedHid = !on;
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), from = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+    for (let n = 0; n < WARNING; n++) {
+      const since = land - (span * ((n * 5) % WARNING)) / WARNING, up = Math.max(0, -since * FALL), k = PER_RANK * FLAME.ranks + n;
+      if (!on || up > 24 || since > STUCK) { this.arrows.setMatrixAt(k, HIDE); continue; }
+      const across = SLANT * Math.sin(n * 2.4), p = ground(a + ((n + 0.5) / WARNING) * (b - a), 0.6 + (((n * 37) % 100) / 100) * (FLAME.warnDeep - 0.6));
+      p.y += up; p.z -= up * LEAN; p.x -= up * across;
+      this.arrows.setMatrixAt(k, m.compose(p, q.setFromUnitVectors(UP, from.set(-across, 1, -LEAN).normalize()), one));
+    }
+    this.arrows.instanceMatrix.needsUpdate = true;
+    return on;
+  }
+
   private volley(w: World, ground: (x: number, y: number) => THREE.Vector3): void {
     const v = w.flame!.state[FS.volley], [a, b] = FLAME.stretch, land = v - warnTicks(w), span = T(FLAME.rankSpan);
     const glow = !v || land > span ? 0 : land >= 0 ? 0.24 : 0.08 + 0.14 * Math.max(0, 1 + land / T(FLAME.warn));
@@ -274,8 +316,9 @@ export class FlameView {
       m.visible = due && arrowsOf(w, n, FLAME.ranks - 1) === 'land';
     });
     this.markSafe(w, ground, due);
-    this.arrows.visible = v > 0;
-    if (!v) return;
+    const warning = this.warning(w, ground);
+    this.arrows.visible = v > 0 || warning;
+    if (!v) { if (warning) for (let k = 0; k < PER_RANK * FLAME.ranks; k++) this.arrows.setMatrixAt(k, HIDE); return; }
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), from = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
     for (let r = 0; r < FLAME.ranks; r++) {
       const since = land - (span * r) / (FLAME.ranks - 1);

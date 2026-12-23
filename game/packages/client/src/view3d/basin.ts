@@ -38,8 +38,8 @@ const POUR = { up: 0.75, out: 5.2, fall: 6, r: 0.25 };
 const EMBER = [0.3, 0.85, 0.5] as const;
 /** s the cart takes to burn down once the well is steady. */
 const DIES = 2.2;
-/** u from the basin's middle within which it is drawn. */
-const NEAR = 100;
+/** u from the basin's middle to the nearest wizard within which it is drawn, and from one of the small fires, which lead a good way off. */
+const NEAR = 70, FIRE_NEAR = 45;
 
 const vec4s = (): THREE.Vector4[] => Array.from({ length: MAX }, () => new THREE.Vector4());
 const ease = (k: number): number => { const e = Math.max(0, Math.min(1, k)); return e * e * (3 - 2 * e); };
@@ -122,11 +122,11 @@ export class BasinView {
 
   sync(w: World, now: number, ground: Ground): void {
     const o = basinSite(w.def)!, b = w.bodies, t = now / 1000, st = w.basin!.state, p = basinPhase(w);
-    let near = false;
-    for (let s = 0; s < MAX_SEATS; s++) near ||= b.kind[s] === KIND.wizard && Math.hypot(b.x[s] - o.mid[0], b.y[s] - o.mid[1]) < NEAR;
+    const within = (x: number, y: number, d: number): boolean => { for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && Math.hypot(b.x[s] - x, b.y[s] - y) < d) return true; return false; };
+    const near = within(o.mid[0], o.mid[1], NEAR);
     this.water(w, ground);
     this.group.visible = near;
-    this.burn.count = 0;
+    this.fire(w, t, ground, near, (x, y) => within(x, y, FIRE_NEAR));
     if (!near) return;
     for (const slug of BUCKET_MODEL) model(slug);   // (asked for before they are in the picture)
     // the water rights the boat and lifts it
@@ -135,7 +135,6 @@ export class BasinView {
     hull.rotation.x = LIES * (1 - floats) + 0.04 * floats * Math.sin(t * 1.1);
     hull.position.y = 0.62 + (FULL + 0.95 - DRAFT - 0.62) * floats + 0.03 * floats * Math.sin(t * 1.5);
     this.well.position.copy(ground(...o.well));
-    this.fire(w, t, ground);
     const steady = p > BASIN_PHASE.well, hands = Math.min(1, st[BA.hands] / T(BASIN.hands));
     const lit = (m: THREE.MeshStandardMaterial, k: number) => { m.emissiveIntensity = 1.1 * k; m.color.setHex(DEAD).multiplyScalar(1 - 0.9 * k); };
     lit(this.core, steady ? 1 : 0);
@@ -146,7 +145,7 @@ export class BasinView {
   }
 
   /** The cart alight, and what is left of it: before anybody comes it stands there burning already. */
-  private fire(w: World, t: number, ground: Ground): void {
+  private fire(w: World, t: number, ground: Ground, near: boolean, seen: (x: number, y: number) => boolean): void {
     const [cx, cy] = byWell(w, BASIN.cart), p = basinPhase(w), at = ground(cx, cy);
     const left = p <= BASIN_PHASE.well ? 1 : p === BASIN_PHASE.calm ? 1 - ease(basinTicks(w) / T(DIES)) : 0;
     this.cart.position.copy(at);
@@ -158,6 +157,7 @@ export class BasinView {
     let count = 0;
     // the small fires that lead there, and the ones the last cinder dropped
     const small = (x: number, y: number, seed: number) => {
+      if (!seen(x, y)) return;
       const n = count++;
       uP.value[n].set(x, ground(x, y).y + EMBER[0], y, EMBER[1]);
       uS.value[n].set(1, 0, 0, 0);
@@ -165,7 +165,7 @@ export class BasinView {
     };
     if (p === BASIN_PHASE.well) BASIN.fires.forEach((f, n) => { const [x, y] = byWell(w, f); if (surfAt(w, x, y) === SURF.fire) small(x, y, n); });
     for (let n = 0; n < st[BA.drops]; n++) if (st[BA.lit] & (1 << n)) small(w.basin!.at[BP.drops + 2 * n], w.basin!.at[BP.drops + 2 * n + 1], n + 5);
-    if (left > 0.02) FIRES.forEach(([x, y, h, r], k) => {
+    if (near && left > 0.02) FIRES.forEach(([x, y, h, r], k) => {
       const n = count++;
       uP.value[n].set(cx + x, at.y + y * this.cart.scale.y, cy, h * (0.3 + 0.7 * left));
       uS.value[n].set(Math.max(0.1, left), 0, 0, 0);

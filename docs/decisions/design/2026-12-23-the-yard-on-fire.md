@@ -24,7 +24,7 @@ topic: The opening and the battery
 | 1 | 72 to 82 | 27 | 26 |
 | 2 | 52 to 60 | 27 | 25 |
 | 3 | 48 to 52 | 25 to 32 | 24 to 25 |
-| 4 | 47 to 48 | 24 to 27 | 20 to 23 |
+| 4 | 48 to 51 | 24 to 27 | 20 to 23 |
 
 With the blade alone Bram usually goes down once on the way.
 

@@ -100,12 +100,14 @@ describe('online co-op over the bus', () => {
     const wd = createWorld(9, 1);
     const d = new NetPlay(bus('dddd'), wd, 'court', () => {});
     const ear = bus('ear'), resumes: unknown[] = [];
-    ear.on('nc', (m) => { if ((m as { t: string }).t === 'resume') resumes.push(m); });
+    let ask: unknown;
+    ear.on('nc', (m) => { if ((m as { t: string }).t === 'rejoin') ask = m; if ((m as { t: string }).t === 'resume') resumes.push(m); });
     play([[a, worlds[0]], [b, worlds[1]]], 500);
     expect((d as unknown as { open: Map<string, { rejoin?: boolean }> }).open.get(match)?.rejoin).toBe(true);
     d.join(match);
     await vi.waitFor(() => expect(d.state).toBe('playing'), { timeout: 5000 });
     expect(d.seat).toBe(2);
+    ear.emit('nc', ask); // it had asked twice, and the second comes after it was let in: its seat keeps the time it was given
     play([[a, worlds[0]], [b, worlds[1]], [d, wd]], 800);
     expect([worlds[0].clock[0], worlds[1].clock[0], wd.clock[0]]).toEqual([800, 800, 800]);
     // The news of the resume is sent three times: a copy that comes once the seat's inputs are in must not throw them away.
@@ -311,6 +313,108 @@ describe('online co-op over the bus', () => {
     await new Promise<void>((r) => { const t0 = Date.now(); const k = () => (Date.now() - t0 > 300 ? r() : setImmediate(k)); k(); });
     expect(d.state).toBe('off');
     expect(d.session).toBe(null);
+    vi.useRealTimers();
+  });
+
+  /** Pages on links that can go quiet: what crosses a cut link is held, and lands all at once when it heals (as WebRTC does). */
+  async function cutMatch(ids: string[]) {
+    const { NetPlay } = await import('../src/net/netplay');
+    const cut = new Set<string>(), held: { key: string; run: () => void }[] = [];
+    const link = hub();
+    const worlds = ids.map((_, i) => createWorld(i + 1, 1));
+    const pages = ids.map((id, i) => {
+      const bus = link(id);
+      return new NetPlay({ ...bus, on: (topic, fn) => bus.on(topic, (d, from) => {
+        const key = [id, from].sort().join();
+        if (cut.has(key)) held.push({ key, run: () => fn(d, from) }); else fn(d, from);
+      }) }, worlds[i], 'court', () => {});
+    });
+    pages[0].host();
+    vi.advanceTimersByTime(1600);
+    for (const p of pages.slice(1)) p.join([...(p as unknown as { open: Map<string, unknown> }).open.keys()][0]);
+    pages[0].start();
+    vi.advanceTimersByTime(1500);
+    let now = 0;
+    /** `ms` of everyone's frames; the pages in `asleep` run none. */
+    const play = (ms: number, asleep: number[] = []) => {
+      for (const end = now + ms; now < end;) {
+        now += 17;
+        pages.forEach((p, i) => {
+          if (asleep.includes(i)) return;
+          p.pump(now);
+          const s = p.session, w = worlds[i];
+          if (!s) return;
+          for (let r = 1 + Math.max(0, Math.min(6, s.lag - 2)); r > 0; r--) {
+            while (s.nextScheduled <= w.clock[0] + s.delay) s.pushLocal(quantize({ ...NO_INPUT, moveX: [60, -60, 30][p.seat], aimX: 64, aimY: 0 }));
+            s.advance(1);
+          }
+        });
+        vi.advanceTimersByTime(17);
+      }
+    };
+    const sever = (a: string, b: string) => cut.add([a, b].sort().join());
+    const heal = () => { cut.clear(); for (const h of held.splice(0)) h.run(); };
+    return { pages, worlds, play, sever, heal, states: () => pages.map((p) => p.state) };
+  }
+
+  it.each([2600, 3000, 3400, 6000, 14000])('two pages that give each other up over %i ms of silence: one goes on, one steps down', async (ms) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const m = await cutMatch(['aaaa', 'bbbb']);
+    m.play(2000);
+    m.sever('aaaa', 'bbbb');
+    m.play(ms);
+    const tick = m.worlds[0].clock[0];
+    m.heal();
+    m.play(6000);
+    expect(m.states().filter((s) => s === 'playing').length).toBe(1);
+    expect(m.states()[0]).toBe('playing'); // two alike: the lowest seat's world
+    expect(m.worlds[0].clock[0]).toBeGreaterThan(tick);
+    expect(m.pages[0].session!.goneSeats()[1]?.until).toBe(Infinity); // and the seat is there to come back to
+    vi.useRealTimers();
+  });
+
+  it('a page cut off from two others steps down, even the host, and they stay together', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const m = await cutMatch(['aaaa', 'bbbb', 'cccc']);
+    m.play(2000);
+    m.sever('aaaa', 'bbbb'); m.sever('aaaa', 'cccc');
+    m.play(6000);
+    m.heal();
+    m.play(6000);
+    expect(m.states()).toEqual(['off', 'playing', 'playing']);
+    expect(m.pages[1].session!.isOut(2) || m.pages[2].session!.isOut(1)).toBe(false);
+    expect(m.pages[1].session!.desyncs).toEqual([]);
+    vi.useRealTimers();
+  });
+
+  it('a page that slept through the others going on without it steps down', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const m = await cutMatch(['aaaa', 'bbbb']);
+    m.play(2000);
+    m.sever('aaaa', 'bbbb');
+    m.play(20000, [0]);
+    m.heal();
+    m.play(5000);
+    expect(m.states()).toEqual(['off', 'playing']);
+    vi.useRealTimers();
+  });
+
+  it('a page that steps down comes back in step, though its old packets were still waiting to be read', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const m = await cutMatch(['aaaa', 'bbbb']), [a, b] = m.pages;
+    const room = { members: [], isHost: false, othersPlaying: true, host: 'aaaa', code: 'ABCD', nameOf: () => '' };
+    for (const p of m.pages) (p as unknown as { lobbyRoom: unknown }).lobbyRoom = { ...room, members: ['aaaa', 'bbbb'].map((id) => ({ id, name: id })) };
+    m.play(2000);
+    m.sever('aaaa', 'bbbb');
+    m.play(4500);
+    m.play(2000, [0]); // the page that goes on freezes a while, so the other's world is ahead of the tick its seat will come back at
+    m.heal(); // and everything lands before its next frame
+    await vi.waitFor(() => { m.play(17); expect(b.state).toBe('playing'); }, { timeout: 5000 });
+    expect(b.message).toMatch(/Rejoined/);
+    m.play(5000);
+    expect([a.state, b.state]).toEqual(['playing', 'playing']);
+    expect([...a.session!.desyncs, ...b.session!.desyncs]).toEqual([]);
+    expect(Math.abs(m.worlds[0].clock[0] - m.worlds[1].clock[0])).toBeLessThan(5);
     vi.useRealTimers();
   });
 });

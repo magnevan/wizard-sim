@@ -242,6 +242,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Netcode
 
+- 2026-12-23 · [When a match splits in two, one side steps down and rejoins the other](code/2026-12-23-one-side-steps-down.md)
 - 2026-12-22 · [A wrong guess about a friend's wizard is a glide on screen, never a jump](code/2026-12-22-remote-wizards-glide.md)
 
 ### 3D view

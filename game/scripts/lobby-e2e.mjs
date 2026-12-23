@@ -1,5 +1,6 @@
 // The lobby in real Chrome, start to finish: page A opens a room from the start page, B comes by the invite link, A picks
-// the practice ground and starts, both load, and the match begins for both at once. Then C comes mid-match and is brought
+// the practice ground and starts, both load, and the match begins for both at once. Their link goes quiet for a while and
+// comes back: the match goes on. Then C comes mid-match and is brought
 // in by the host's next scenario, B reloads and gets its seat back, and A (the host) closes its page: the room goes on and
 // its link still works.
 // Usage (after npm run build):
@@ -55,6 +56,16 @@ const together = async (label, ...pages) => {
   if (Math.max(...t) - Math.min(...t) > 90) fail(`${label}: apart (${t})`);
   return all;
 };
+/** The link between the pages goes quiet for `ms`, and what they said meanwhile lands all at once after it (WebRTC sends lost messages again). */
+const outage = async (ms, ...pages) => {
+  await Promise.all(pages.map((p) => p.evaluate(() => {
+    const bus = window.wizardSim.net.bus, emit = bus.emit, held = [];
+    bus.emit = (...m) => { held.push(m); };
+    window.heal = () => { bus.emit = emit; for (const m of held) bus.emit(...m); };
+  })));
+  await sleep(ms);
+  await Promise.all(pages.map((p) => p.evaluate(() => window.heal())));
+};
 const shoot = async (p, name) => { if (!shots) return; await p.bringToFront(); await p.screenshot({ path: join(shots, `${name}.png`) }); };
 
 try {
@@ -83,6 +94,15 @@ try {
   await Promise.all([playing(a, 'A playing'), playing(b, 'B playing')]);
   const first = await together('started:', a, b);
   if (first.some((x) => x.room !== 'practice' || x.players !== 2)) fail('not the match that was picked');
+
+  // The connection goes quiet for long enough that each page gives the other up: the match goes on, it doesn't start over.
+  const before = await seen(a);
+  await outage(4000, a, b);
+  await sleep(4000);
+  await Promise.all([playing(a, 'A after 4 s of silence'), playing(b, 'B after 4 s of silence')]);
+  const after = await together('the link was gone for 4 s:', a, b);
+  if (after[0].match !== before.match || after[0].tick < before.tick) fail('the match started over after 4 s of silence');
+  if (after.some((x) => x.names.some((n) => !/ (you|here)$/.test(n)))) fail('a seat stayed empty after 4 s of silence');
 
   const c = await open(code, 'Cy');
   await wait(c, () => /playing now/.test(document.body.textContent), 'C sees the match is on');

@@ -35,6 +35,7 @@ import { markerOf, type RoomDef } from './room';
 import { allDown, forgetFalls, risesAlone, tickSink } from './sink';
 import { ROUTE, grantRoute } from './route';
 import { spawnAlly, spawnEnemy } from './spawn';
+import { SLIPPED, isCinder, newsBody, newsPost, slipIn, tickSlipped } from './slipped';
 import { damageWall, drainShield, isField, rayHitsSeg, segLen } from './walls';
 import { atan2Turns } from './trig';
 import { AI, EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, PHASE, SURF, TERRAIN, WARD, concMax, newSinks, runeMax, sinkOf, type Flame, type World } from './world';
@@ -191,12 +192,14 @@ export const FS = {
   sat: 22, rising: 23,
   /** Ticks since the wall stopped at the cart, and of them those with a wizard near who isn't casting: the cart is in their picture. */
   stopped: 24, sight: 25,
+  /** What gets in (slipped.ts): ticks since the first dashed through, 1 once the late ones have been drawn to the cart, and ticks since the young guard set off with the news. */
+  slips: 26, drawn: 27, news: 28,
 } as const;
-const FS_LEN = 26;
+const FS_LEN = 29;
 /** w.flame.wedge: the cart. */
 export const FW = { burned: 0, lit: 1, stamp: 2, feedT: 3 } as const;
 /** w.flame.tag: what a body is here. */
-export const FTAG = { none: 0, heap: 1, stamper: 2, angry: 3, archer: 4, guard: 5, hauler: 6, pusher: 7, roped: 8 } as const;
+export const FTAG = { none: 0, heap: 1, stamper: 2, angry: 3, archer: 4, guard: 5, hauler: 6, pusher: 7, roped: 8, slipped: 9, late: 10, news: 11 } as const;
 
 /** The cart's bodies, and where it lies (its ends' x). */
 const PIECES = 4;
@@ -381,7 +384,7 @@ const across = (w: World, i: number): boolean => { const x = X(w, w.bodies.x[i])
 /** An archer keeps its place on the far bank, where what it looses is the volley's, until a wizard comes across: then it fights. */
 export function archerRest(w: World, i: number): [number, number] | undefined {
   const f = w.flame!, b = w.bodies;
-  if (f.tag[i] === FTAG.pusher) return spot(w, i);
+  if (f.tag[i] === FTAG.pusher || isCinder(w, i)) return spot(w, i);
   if (f.tag[i] !== FTAG.archer) return undefined;
   for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && !b.downed[s] && across(w, s)) return undefined;
   return spot(w, i);
@@ -469,7 +472,7 @@ function burned(w: World): void {
   if (o.grey) w.enc.state[0] = 0; // nobody stays down
   for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && b.downed[s]) getUp(w, s, FLAME.closedHp);
   // the cart is gone, and what was caught inside the line with it; what is outside can't reach anyone
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && f.tag[i] !== FTAG.none && (f.tag[i] === FTAG.heap || Y(w, b.y[i]) >= FLAME.lineY)) { b.kind[i] = KIND.none; f.tag[i] = FTAG.none; }
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && f.tag[i] !== FTAG.none && !isCinder(w, i) && (f.tag[i] === FTAG.heap || Y(w, b.y[i]) >= FLAME.lineY)) { b.kind[i] = KIND.none; f.tag[i] = FTAG.none; }
   note(w, 'The wall is shut', FLAME.pylons[2], FLAME.lineY);
 }
 
@@ -675,6 +678,7 @@ export function lineGuardPost(w: World, i: number): [number, number] | undefined
 export function lineGuardMinds(w: World, i: number, t: number): boolean {
   const x = X(w, w.bodies.x[t]), y = Y(w, w.bodies.y[t]), by = FLAME.scorch;
   if (w.flame!.tag[i] !== FTAG.guard) return true;
+  if (isCinder(w, t)) return false;
   if (w.flame!.wedge[FW.lit] && x > CART[0] - by && x < CART[1] + by && y < FLAME.lineY + by) return false;
   return y > FLAME.lineY - FLAME.guardReach;
 }
@@ -701,8 +705,8 @@ function restart(w: World): void {
   for (let c = 0; c < w.surf.kind.length; c++) if (w.surf.kind[c] === SURF.fire && ours(((c % w.def.w) + 0.5) * CELL - w.dims.w / 2, (Math.floor(c / w.def.w) + 0.5) * CELL - w.dims.h / 2)) w.surf.life[c] = 1;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (f.tag[i] === FTAG.heap) b.burn[i] = b.burnPool[i] = b.lastHit[i] = 0;
   f.wedge[FW.lit] = 0;
-  st[FS.wave] = -T(FLAME.first); st[FS.out] = st[FS.volley] = st[FS.volleys] = st[FS.held] = st[FS.empty] = st[FS.crossed] = st[FS.came] = st[FS.hands] = 0;
-  if (!glassStopped(w)) st[FS.pushed] = 0;
+  st[FS.wave] = -T(FLAME.first); st[FS.out] = st[FS.volley] = st[FS.volleys] = st[FS.held] = st[FS.empty] = st[FS.crossed] = st[FS.came] = st[FS.hands] = st[FS.drawn] = 0;
+  if (!glassStopped(w)) st[FS.pushed] = st[FS.slips] = 0;
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!s.active[i]) continue;
     const [x, y] = well && o.grey ? w.starts[i] : well ? [o.x + o.well[0] + 14 + (i & 1) * 2, o.y + 9 + (i >> 1) * 2] : [o.x + FLAME.retry[i][0], o.y + FLAME.retry[i][1]];
@@ -790,7 +794,10 @@ function scatter(w: World): void {
   f.state[FS.shut]++; // (it counts on: wallShut)
   if (running) closeGlass(w, 1, glassEnd(w), at(w).from);
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
-    if (b.kind[i] !== KIND.enemy || f.tag[i] === FTAG.none) continue;
+    if (b.kind[i] !== KIND.enemy || f.tag[i] === FTAG.none || f.tag[i] === FTAG.slipped) continue;
+    if (f.tag[i] === FTAG.late) { if (f.state[FS.shut] < T(SLIPPED.stay)) continue; f.spotX[i] = CART_MID; }
+    // (one whose way a pane bars goes out there)
+    if (b.arch[i] === ARCH.cinder && f.state[FS.shut] > T(SLIPPED.stay + SLIPPED.off)) b.hp[i] = 0;
     flee(w, i);
   }
 }
@@ -804,6 +811,7 @@ function flee(w: World, i: number): void {
 function pushCart(w: World): void {
   const f = w.flame!, b = w.bodies, far = cartComing(w);
   if (far === undefined) return;
+  slipIn(w);
   if (far > 0 && !f.state[FS.pushed]) {
     f.state[FS.pushed] = 1;
     for (const x of [-1.6, 1.6]) { const i = enemyAt(w, ARCH.swarmer, CART_MID + x, FLAME.lineY - far - 1.7, { face: 0.25 }); body(w, i, FTAG.pusher, CART_MID + x, -far - 1.7); if (i >= 0) b.speedMult[i] = FLAME.push; }
@@ -817,7 +825,7 @@ export function tickFlame(w: World): void {
   if (!st[FS.on]) { if (wakes(w)) layFlame(w); return; }
   if (o.grey) placeJoiners(w);
   tickGuard(w);
-  if (st[FS.phase] === FLAME_PHASE.done) { if (o.grey) st[FS.shut]++; else scatter(w); return; }
+  if (st[FS.phase] === FLAME_PHASE.done) { if (o.grey) st[FS.shut]++; else { scatter(w); tickSlipped(w); } return; }
   keepIn(w);
   tickSink(w);
   noRiseInTheOpen(w);
@@ -834,6 +842,7 @@ export function tickFlame(w: World): void {
   if (glassStopped(w)) { st[FS.stopped]++; if (cartInSight(w)) st[FS.sight]++; }
   if (!o.grey) pushCart(w);
   burnCart(w);
+  if (!o.grey) tickSlipped(w);
   if ((st[FS.phase] as number) === FLAME_PHASE.done) return;
   stampers(w);
   relieve(w);
@@ -851,15 +860,15 @@ export function withFlame(m: Mode): Mode {
     state: (w, opts) => { m.state?.(w, opts); if (flameSite(w.def) && w.battery) w.flame = newFlame(); },
     press: (w, inputs) => { m.press?.(w, inputs); if (mine(w)) flamePress(w, inputs); },
     director: (w) => { m.director(w); if (w.flame) tickFlame(w); },
-    spares: (w, i) => (mine(w) && isLineGuard(w, i)) || (m.spares?.(w, i) ?? false),
-    unhurt: (w, i) => (mine(w) && guardSits(w, i)) || (m.unhurt?.(w, i) ?? false),
+    spares: (w, i) => (mine(w) && (isLineGuard(w, i) || i === newsBody(w))) || (m.spares?.(w, i) ?? false),
+    unhurt: (w, i) => (mine(w) && (guardSits(w, i) || i === newsBody(w))) || (m.unhurt?.(w, i) ?? false),
     struck: (w, src, t, o) => (mine(w) && w.bodies.kind[t] === KIND.enemy && w.bodies.arch[t] === ARCH.heap ? 'skip' : m.struck?.(w, src, t, o)),
     enemies: {
       ...m.enemies,
       holdAt: (w, i) => (mine(w) ? stamperSpot(w, i) : undefined) ?? m.enemies?.holdAt?.(w, i),
       holdFace: (w, i) => (mine(w) && (w.flame!.tag[i] === FTAG.stamper || w.flame!.tag[i] === FTAG.roped) ? stamperFace(w, i) : m.enemies?.holdFace?.(w, i)),
       restAt: (w, i) => (mine(w) ? archerRest(w, i) : undefined) ?? m.enemies?.restAt?.(w, i),
-      allyPost: (w, i) => (mine(w) ? lineGuardPost(w, i) : undefined) ?? m.enemies?.allyPost?.(w, i),
+      allyPost: (w, i) => (mine(w) ? lineGuardPost(w, i) ?? newsPost(w, i) : undefined) ?? m.enemies?.allyPost?.(w, i),
       allyMinds: (w, i, t) => (mine(w) && w.flame!.tag[i] === FTAG.guard ? lineGuardMinds(w, i, t) : m.enemies?.allyMinds?.(w, i, t) ?? true),
     },
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.flame ? [w.flame] : [])],

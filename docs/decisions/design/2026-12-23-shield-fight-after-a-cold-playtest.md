@@ -14,7 +14,7 @@ topic: The opening and the battery
 - **The call comes with the cart in view.** The pull-out and "Burn that cart!" both wait for a wizard within 42 u of the cart. If nobody comes for 4 s, he walks on to the wall's end.
 - **The view holds still while you cast**, and doesn't lean west until the wall runs on past the mended pylon.
 - **Prompts only where they are true.** "Steady the well" shows where X works (3.5 u, was 2.6), and "Light it again" only with no goblin on the cart; the tip about runes waits until 3 s after the wall stands shut.
-- **It ends here on purpose, for now.** The soldier says "It's shut. It'll hold!", and 4 s later "The opening ends here for now" shows anywhere on the strip or down the ramp. Nothing sends anybody down the ramp until the next stop is decided.
+- **It ends here on purpose, for now.** The soldier says "It's shut. It'll hold!", and 4 s later "The opening ends here for now" shows anywhere on the strip or down the ramp. Nothing sends anybody down the ramp until the next stop is decided. (Since then [the young guard comes with news](2026-12-23-what-got-past-the-wall.md), and the line waits for it.)
 
 **Measured** with scripted wizards: at the fire one wizard needs 23 s (was 26), two 28 s (was 49), four 55 s (was 51).
 

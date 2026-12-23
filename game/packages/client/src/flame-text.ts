@@ -2,7 +2,7 @@
  * The flame room's prompts (sim flame.ts), grey-test simple: the next move as keys over a few words. The words are
  * placeholders.
  */
-import { FLAME, FLAME_PHASE, FS, FW, MAX_SEATS, T, archerOver, arrowsOf, atFlame, atWell, cartHeld, flameOn, flameSite, glassStopped, inTheOpen, resting, shelter, volleyLeft, wallShut, wellClear, type World } from '@wizard-sim/sim';
+import { FLAME, FLAME_PHASE, FS, FW, MAX_SEATS, T, archerOver, arrowsOf, atFlame, atWell, cartHeld, flameOn, flameSite, glassStopped, inTheOpen, newsTold, resting, shelter, volleyLeft, wallShut, wellClear, type World } from '@wizard-sim/sim';
 import type { BatteryPrompt } from './battery-text';
 import { THE_END, downPrompt } from './battery-text';
 
@@ -21,11 +21,11 @@ const DONE: BatteryPrompt = { head: 'The wall is shut. Again?', keys: [{ key: 'x
 
 /** s the word about keeping the goblins off the fire stays up, once they first come for it. */
 const FENCE = 5;
-/** s after the wall stands shut (the guard has said so) that the opening ends here for now, and how far that is told, u from the line and its ends: over the strip and down the whole ramp. */
-const ENDS = 4, SOUTH = 75, ROUND = 30, EAST = 10;
+/** Once the young guard has said what got past (or this many s after the wall stands shut) the opening ends here for now, and how far that is told, u from the line and its ends: over the strip and down the whole ramp. */
+const ENDS = 25, SOUTH = 75, ROUND = 30, EAST = 10;
 function atEnd(w: World, i: number): boolean {
   const o = flameSite(w.def)!, x = w.bodies.x[i] - o.x, y = w.bodies.y[i] - o.y;
-  return wallShut(w) >= T(ENDS) && x > FLAME.shut - ROUND && x < o.pylon + EAST && y > -ROUND && y < SOUTH;
+  return (newsTold(w) || wallShut(w) >= T(ENDS)) && x > FLAME.shut - ROUND && x < o.pylon + EAST && y > -ROUND && y < SOUTH;
 }
 
 /** Is the volley under way stopped at the archers for whoever stands at x? */

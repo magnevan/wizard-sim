@@ -20,6 +20,7 @@ import { markerOf, type RoomDef } from './room';
 import { guideBody } from './way-on';
 import { WAYSIDE } from './wayside';
 import { KIND, MAX_SEATS, type World } from './world';
+import { newsBody } from './slipped';
 import { yardLaid } from './yard-lesson';
 
 /** Where lines are said: each has its own queue, so one place's lines never wait for another's. */
@@ -64,6 +65,8 @@ const SPEAKER_LIST = {
   // whoever leads the party west from there (guide.ts)
   // the soldier who holds the ward line with you (flame.ts)
   lineGuard: { who: 'Guard', place: 'battery', reach: 60, body: lineGuard },
+  // the young guard again, up the ramp with the news (slipped.ts)
+  newsGuard: { who: 'Young guard', place: 'battery', reach: 60, body: newsBody },
   westGuide: { who: 'Guard', name: (w) => PATIENTS[leadWho(w)]?.name, place: 'battery', reach: 45, body: (w) => leadBody(w, WEST_LEAD) },
   orderly: { who: 'Orderly', place: 'yard', reach: 40, spot: (w) => { if (!w.drum) return undefined; const { x, y } = orderlyPlace(w); return [x, y]; } },
   // the two who lead the way (guide.ts)

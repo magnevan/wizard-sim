@@ -79,6 +79,16 @@ export function flameBodyFx(w: World, i: number, x: number, y: number, now: numb
   }
   return drawn;
 }
+/** How high the cart's logs are, sinking as they burn. */
+const logs = (w: World): number => ON_LOGS * (1 - 0.6 * w.flame!.wedge[FW.burned]) * standing(w);
+/** Where the small ones sit on them: how high, in shares of that, and how far south of the line, u, so the flames don't hide them. */
+const PERCH = { up: 1.15, south: 0.7 };
+/** The small burning creatures that ran to the cart sit up on its burning logs: how high, and how far south of where the sim has them. */
+export function onCart(w: World, i: number, y: number): [number, number] {
+  if (w.flame?.tag[i] !== FTAG.late || !flameOn(w)) return [0, 0];
+  const north = flameSite(w.def)!.y + FLAME.lineY - y, k = Math.max(0, Math.min(1, 1 - (Math.abs(north) - 1.6) / CLIMB));
+  return [k * logs(w) * PERCH.up, k * standing(w) * (north + PERCH.south)];
+}
 /** Where a body at the cart is drawn. */
 function beside(w: World, i: number, x: number, y: number, now: number): BodyFx | null {
   const f = w.flame!;
@@ -92,8 +102,7 @@ function beside(w: World, i: number, x: number, y: number, now: number): BodyFx 
   if (f.tag[i] !== FTAG.stamper && f.tag[i] !== FTAG.angry) return null;
   const up = Math.max(0, Math.min(1, 1 - (Math.abs(y - flameSite(w.def)!.y - FLAME.lineY) - 0.5) / CLIMB));
   if (!up) return null;
-  const stand = ON_LOGS * (1 - 0.6 * f.wedge[FW.burned]) * standing(w);
-  return { lift: up * stand + (stamping(w, i) ? HOP * Math.abs(Math.sin((now / 1000 + i * 0.17) * Math.PI * HOPS)) : 0), lean: 0, away: [1, 0], flash: 0 };
+  return { lift: up * logs(w) + (stamping(w, i) ? HOP * Math.abs(Math.sin((now / 1000 + i * 0.17) * Math.PI * HOPS)) : 0), lean: 0, away: [1, 0], flash: 0 };
 }
 
 export class FlameView {

@@ -1,0 +1,359 @@
+{
+ "schema": 1,
+ "name": "river-cottage-wing",
+ "cell": 1.2,
+ "notes": "A bigger cottage of the river crossing: river-cottage with a wing behind it. Stonework from guardhouse.",
+ "volumes": [
+  {
+   "id": "r",
+   "name": "range",
+   "poly": [
+    [
+     0,
+     0
+    ],
+    [
+     7.2,
+     0
+    ],
+    [
+     7.2,
+     4
+    ],
+    [
+     0,
+     4
+    ]
+   ],
+   "base": 0,
+   "top": 2.8,
+   "roof": {
+    "kind": "gable",
+    "pitch": 46,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.5,
+    "verge": 0.35,
+    "thick": 0.22,
+    "cap": 0.12,
+    "finial": 0,
+    "rake": 0.26,
+    "dormers": []
+   },
+   "courses": [
+    {
+     "id": "c1",
+     "name": "plinth",
+     "profile": "plinth",
+     "at": 0,
+     "from": "base",
+     "scale": 1.2,
+     "wrap": true
+    },
+    {
+     "id": "c2",
+     "name": "cornice",
+     "profile": "cornice",
+     "at": 0,
+     "from": "top",
+     "scale": 0.9,
+     "wrap": true
+    }
+   ],
+   "piers": [
+    {
+     "id": "p2",
+     "name": "corners",
+     "kind": "pilaster",
+     "place": "corners",
+     "width": 0.6,
+     "depth": 0.24,
+     "spacing": 3,
+     "from": 0,
+     "to": 0.5,
+     "pinnacle": 0,
+     "strip": true
+    }
+   ],
+   "openings": [
+    {
+     "id": "o1",
+     "name": "windows",
+     "kind": "window",
+     "count": 3,
+     "width": 0.9,
+     "height": 1.15,
+     "sill": 0.95,
+     "head": "low",
+     "depth": 0.3,
+     "frame": 0.06,
+     "mullions": 1,
+     "transom": 0.8,
+     "hood": true,
+     "walls": [
+      0,
+      2
+     ],
+     "rows": 1,
+     "every": 2.6,
+     "place": "bays",
+     "tracery": false,
+     "room": true,
+     "keystone": false
+    },
+    {
+     "id": "o2",
+     "name": "end windows",
+     "kind": "window",
+     "count": 1,
+     "width": 0.9,
+     "height": 1.15,
+     "sill": 0.95,
+     "head": "low",
+     "depth": 0.3,
+     "frame": 0.06,
+     "mullions": 1,
+     "transom": 0.8,
+     "hood": true,
+     "walls": [
+      1,
+      3
+     ],
+     "rows": 1,
+     "every": 2.6,
+     "place": "bays",
+     "tracery": false,
+     "room": true,
+     "keystone": false
+    }
+   ],
+   "features": [
+    {
+     "id": "f1",
+     "name": "chimneys",
+     "kind": "chimneys",
+     "place": "ridge",
+     "count": 1,
+     "width": 1.2,
+     "depth": 0.7,
+     "rise": 1.1
+    }
+   ]
+  },
+  {
+   "id": "w",
+   "name": "back wing",
+   "poly": [
+    [
+     0.4,
+     -2.6
+    ],
+    [
+     3.4,
+     -2.6
+    ],
+    [
+     3.4,
+     1
+    ],
+    [
+     0.4,
+     1
+    ]
+   ],
+   "base": 0,
+   "top": 2.5,
+   "roof": {
+    "kind": "gable",
+    "pitch": 46,
+    "axis": "y",
+    "edge": 0,
+    "eave": 0.5,
+    "verge": 0.35,
+    "thick": 0.22,
+    "cap": 0.12,
+    "finial": 0,
+    "rake": 0.26,
+    "dormers": []
+   },
+   "courses": [
+    {
+     "id": "c1",
+     "name": "plinth",
+     "profile": "plinth",
+     "at": 0,
+     "from": "base",
+     "scale": 1.2,
+     "wrap": true
+    },
+    {
+     "id": "c2",
+     "name": "cornice",
+     "profile": "cornice",
+     "at": 0,
+     "from": "top",
+     "scale": 0.9,
+     "wrap": true
+    }
+   ],
+   "piers": [
+    {
+     "id": "p2",
+     "name": "corners",
+     "kind": "pilaster",
+     "place": "corners",
+     "width": 0.6,
+     "depth": 0.24,
+     "spacing": 3,
+     "from": 0,
+     "to": 0.5,
+     "pinnacle": 0,
+     "strip": true
+    }
+   ],
+   "openings": [
+    {
+     "id": "o1",
+     "name": "windows",
+     "kind": "window",
+     "count": 2,
+     "width": 0.9,
+     "height": 1.15,
+     "sill": 0.95,
+     "head": "low",
+     "depth": 0.3,
+     "frame": 0.06,
+     "mullions": 1,
+     "transom": 0.8,
+     "hood": true,
+     "walls": [
+      0,
+      2
+     ],
+     "rows": 1,
+     "every": 2.6,
+     "place": "bays",
+     "tracery": false,
+     "room": true,
+     "keystone": false
+    },
+    {
+     "id": "o2",
+     "name": "end windows",
+     "kind": "window",
+     "count": 1,
+     "width": 0.9,
+     "height": 1.15,
+     "sill": 0.95,
+     "head": "low",
+     "depth": 0.3,
+     "frame": 0.06,
+     "mullions": 1,
+     "transom": 0.8,
+     "hood": true,
+     "walls": [
+      1,
+      3
+     ],
+     "rows": 1,
+     "every": 2.6,
+     "place": "bays",
+     "tracery": false,
+     "room": true,
+     "keystone": false
+    }
+   ],
+   "features": []
+  },
+  {
+   "id": "d",
+   "name": "door bay",
+   "poly": [
+    [
+     4.2,
+     3
+    ],
+    [
+     5.9,
+     3
+    ],
+    [
+     5.9,
+     4.5
+    ],
+    [
+     4.2,
+     4.5
+    ]
+   ],
+   "base": 0,
+   "top": 2.9,
+   "roof": {
+    "kind": "gable",
+    "pitch": 50,
+    "axis": "y",
+    "edge": 0,
+    "eave": 0.3,
+    "verge": 0.3,
+    "thick": 0.22,
+    "cap": 0.12,
+    "finial": 0,
+    "rake": 0.26
+   },
+   "courses": [
+    {
+     "id": "c1",
+     "name": "plinth",
+     "profile": "plinth",
+     "at": 0,
+     "from": "base",
+     "scale": 1.2,
+     "wrap": true
+    },
+    {
+     "id": "c2",
+     "name": "cornice",
+     "profile": "cornice",
+     "at": 0,
+     "from": "top",
+     "scale": 0.9,
+     "wrap": true
+    }
+   ],
+   "piers": [
+    {
+     "id": "p2",
+     "name": "corners",
+     "kind": "pilaster",
+     "place": "corners",
+     "width": 0.6,
+     "depth": 0.24,
+     "spacing": 3,
+     "from": 0,
+     "to": 1.0,
+     "strip": true
+    }
+   ],
+   "openings": [
+    {
+     "id": "o1",
+     "name": "door",
+     "kind": "door",
+     "walls": [
+      2
+     ],
+     "count": 1,
+     "width": 1.2,
+     "height": 2.1,
+     "sill": 0,
+     "head": "round",
+     "depth": 0.6,
+     "frame": 0.1,
+     "mullions": 0,
+     "hood": true,
+     "keystone": false
+    }
+   ]
+  }
+ ]
+}

@@ -36,6 +36,8 @@ import { kerbRows, KERB_ROUND, KERB_W, type KerbSeg } from './kit-road';
 import { LAWN_VARY, STONE_MATS, STONE_PAINT, STONE_U, WORN, stoneDecl, stoneFrag, stoneKey } from './kit-stones';
 import { STONE_STYLES } from './stone-styles';
 import { ironLantern, sharedLightGeometry, wellCrystal, roadLamp } from './kit-lights';
+import { BANK_MAX, bankStones } from './kit-bank';
+import { millWheel, type WheelSpec } from './kit-wheel';
 import { buildGround, cliffScree, type Scree, cloudify, groundFields, footGrass, GROUND_U, GROUND_VER, marginGrass, setBasinJoints, setGroundArt, setLawnMean, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
 import { advanceWeather, WIND_TIME } from './weather';
 import { BAKED_ONLY, CACHE_GLSL, CACHE_U, splitBaked } from './ground-cache';
@@ -139,7 +141,9 @@ export type KitPiece = { class?: string; shape?: string; footprint?: [number, nu
   /** vines grown in code round its made structure (world/overgrowth.ts: the infirmary's well), cut back at run time by setOvergrowth */
   overgrowth?: OvergrowthSpec;
   /** smoke from its flue (world/kit-smoke.ts: the battery's stack) */
-  smoke?: SmokeSpec };
+  smoke?: SmokeSpec;
+  /** a mill's water wheel, made in code (world/kit-wheel.ts) */
+  wheel?: WheelSpec };
 const KIT_PIECES: Record<string, KitPiece> = {};
 export function setKitPieces(p: Record<string, KitPiece>) { Object.assign(KIT_PIECES, p); }
 export const kitPiece = (p: string): KitPiece | undefined => KIT_PIECES[p];
@@ -1123,6 +1127,7 @@ function piece(it: Inst): THREE.Group | null {
     const k = KIT_PIECES[it.p] ?? { shape: 'box', footprint: [2, 2], height: 4 };
     if (it.p === 'setpiece.grass-long' && GROUND_U.grOn.value) return g;   // long grass is painted into the ground (kit-ground.ts), not grown as cards
     if (k.grow) return growInto(g, k.grow, seedOf(it), y);
+    if (k.wheel) { const w = millWheel(k.wheel, M, WHEEL_WOOD()); g.add(w); findSpinners(w); return g; }
     // vines grown round its structure (world/overgrowth.ts), their level settable by its scene id (setOvergrowth)
     const slot = k.overgrowth && it.src ? overgrowthSlot(it.src, k.overgrowth.level ?? 1) : undefined;
     if (slot !== undefined) { const v = cageOvergrowth(k.overgrowth!, seedOf(it), slot); v.scale.setScalar(M); v.position.y = y; g.add(v); }
@@ -1343,16 +1348,17 @@ const earthAt = (x: number, y: number, tall: number) => Math.min(tall * 0.7, (SI
  * A floor's sides (rings in u, top and bottom in three's y). A lawn's (`earth`) carry a band of earth under the top,
  * its foot broken at each corner and mid-edge, fading into the rock below (aSoil from 1.5 to 0), so where the rock run
  * doesn't cover a lawn's edge the lawn still stands on earth over rock, not on a flat slab. `rock`: the copies of the
- * rock run along this floor's cliffs, which shade the side where they come close (rockContact).
+ * rock run along this floor's cliffs, which shade the side where they come close (rockContact). `bank`: a low bank
+ * (kit-bank.ts), earth all the way down.
  */
-export function sides(rings: number[][][], top: number, bottom: number, earth = false, rock: readonly RockView[] = []): THREE.Mesh | null {
+export function sides(rings: number[][][], top: number, bottom: number, earth = false, rock: readonly RockView[] = [], bank = false): THREE.Mesh | null {
   if (top - bottom < 0.02) return null;
   const pos: number[] = [], soil: number[] = [], rockA: number[] = [], rockB: number[] = [], tall = top - bottom;
   let along: RockView[] = [];   // the rock along the edge being laid
   // a span of side from (a) to (b), each with its top and foot height (three's y), its top aSoil s and its foot's 0
-  const quad = (ax: number, ay: number, at: number, ab: number, bx: number, by: number, bt: number, bb: number, s: number) => {
+  const quad = (ax: number, ay: number, at: number, ab: number, bx: number, by: number, bt: number, bb: number, s: number, foot = 0) => {
     pos.push(ax, at, ay, bx, bt, by, bx, bb, by, ax, at, ay, bx, bb, by, ax, ab, ay);
-    soil.push(s, s, 0, s, 0, 0);
+    soil.push(s, s, foot, s, foot, foot);
     for (const [arr, v] of [[rockA, along[0]], [rockB, along[1]]] as [number[], RockView | undefined][]) {
       if (!v) { for (let k = 0; k < 18; k++) arr.push(NO_ROCK); continue; }
       const a0 = v.at(ax, ay, at), b0 = v.at(bx, by, bt), b1 = v.at(bx, by, bb), a1 = v.at(ax, ay, ab);
@@ -1365,6 +1371,7 @@ export function sides(rings: number[][][], top: number, bottom: number, earth = 
     if (ax === bx && ay === by) continue;
     along = rockAlong(rock, ax, ay, bx, by);
     if (!earth) { quad(ax, ay, top, bottom, bx, by, top, bottom, 0); continue; }
+    if (bank) { quad(ax, ay, top, bottom, bx, by, top, bottom, 1.1, 2); continue; }
     // the earth band, in two spans with a broken foot mid-edge, then the rock under it
     const mx = (ax + bx) / 2, my = (ay + by) / 2, ea = top - earthAt(ax, ay, tall), em = top - earthAt(mx, my, tall) * (0.6 + 0.6 * hash2(mx, my)), eb = top - earthAt(bx, by, tall);
     quad(ax, ay, top, ea, mx, my, top, em, 1.5);
@@ -1412,6 +1419,9 @@ const inRing = (x: number, y: number, ring: number[][]) => {
   return inside;
 };
 const inFloor = (x: number, y: number, f: Floor) => f.polys.some(([o, ...hs]) => inRing(x, y, o) && !hs.some((h) => inRing(x, y, h)));
+let wheelMat: THREE.Material | null = null;
+/** A mill wheel's timber: the deck's planks by the timber's own texture coordinates (TEX.deck is laid by world position, and would swim over a turning wheel), wet and dark. */
+const WHEEL_WOOD = (): THREE.Material => (wheelMat ??= new THREE.MeshStandardMaterial({ map: RAW.deck ?? null, color: RAW.deck ? 0xb59a80 : 0x6a5038, vertexColors: true, roughness: 0.85 }));
 let pileMat: THREE.Material | null = null;
 /** The deck's paint, darker and wetter, for piles and the fascia. */
 const PILE = (): THREE.Material => {
@@ -2663,16 +2673,18 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   for (const it of data.instances) if (it.p === 'cliff.face' && it.pts && it.low != null && cliffOnLawn(it.pts, it.low, !!it.inset)) DRY_CLIFFS.add(it);
   // the fallen stones at the cliffs' feet on the lawn (kit-ground.ts cliffFoot), all in one mesh, in the sides' painted rock
   // (in tiles of SCREE_TILE u, so the camera culls those out of view: one mesh over the whole map would draw them all)
-  if (SCREE_MAT() && cliffScree().length) {
+  // and the boulders along a low bank's waterline (kit-bank.ts)
+  const fallen = [...cliffScree(), ...bankStones(data.floors, (mat) => VARY.has(mat))];
+  if (fallen.length && SCREE_MAT()) {
     const tiles = new Map<string, Scree[]>();
-    for (const st of cliffScree()) { const k = `${Math.floor(st.x / SCREE_TILE)},${Math.floor(st.y / SCREE_TILE)}`; (tiles.get(k) ?? tiles.set(k, []).get(k)!).push(st); }
+    for (const st of fallen) { const k = `${Math.floor(st.x / SCREE_TILE)},${Math.floor(st.y / SCREE_TILE)}`; (tiles.get(k) ?? tiles.set(k, []).get(k)!).push(st); }
     for (const list of tiles.values()) {
       const scree = new THREE.Mesh(screeGeometry(list, yOf), SCREE_MAT()!);
       scree.name = 'cliff-scree'; scree.castShadow = scree.receiveShadow = true; scree.raycast = () => undefined; root.add(tag(scree, 'ground'));
     }
   }
   for (const it of data.instances) if (it.p.startsWith('joint.')) JOINTS.set(jkey(it.x, it.y), it);
-  const bottom = yOf(Math.min(0, ...data.floors.map((f) => f.h)) - 0.4);
+  const lowest = Math.min(0, ...data.floors.map((f) => f.h)), bottom = yOf(lowest - 0.4);
   // a lawn's lip over a cliff: the turf rolled over onto a band of earth, with tufts hanging over it (kit-lip.ts), drawn
   // as part of its lawn's floor mesh (no mesh of its own)
   const tLip = performance.now(), tops = lipPlan(data), lip = cliffLips(tops.runs, tops.ok, tops.clear);
@@ -2698,7 +2710,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   const views = data.instances.flatMap((it) => (it.p === 'cliff.face' && it.pts && it.low != null ? cliffViews(it.pts, it.h, it.low, !!it.inset, DRY_CLIFFS.has(it) ? CLIFF_FOOT.sink : CLIFF.sink, M, CLIFF_STOPS.get(it)) : []));
   for (const f of data.floors) if (f.mat !== 'water' && f.polys.length) {
     const rock = views.filter((v) => Math.abs(v.h - f.h) < 1e-3);
-    if (!(f.mat === 'deck' && waters.length)) for (const p of f.polys) { const sd = sides(p, yOf(f.h), bottom, VARY.has(f.mat), rock); if (sd) root.add(tag(sd, 'ground')); }
+    if (!(f.mat === 'deck' && waters.length)) for (const p of f.polys) { const sd = sides(p, yOf(f.h), bottom, VARY.has(f.mat), rock, f.h - lowest < BANK_MAX); if (sd) root.add(tag(sd, 'ground')); }
     floorMesh(f, f.polys.map(shapeOf), f.polys.flatMap((_, pi) => lip.geos.get(`${data.floors.indexOf(f)}:${pi}`) ?? []));
   }
   if (floorsUp) {

@@ -1371,7 +1371,7 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
   return (marginMats[feet ? 1 : 0] = m);
 }
 /** m: a drop this deep under a lawn's edge grows a lip of long grass (marginGrass), rooted LIP_OUT u out over it. */
-const LIP_DROP = 1.5, LIP_OUT = 0.3;
+const LIP_DROP = 1.15, LIP_OUT = 0.3;
 let WEEDS: readonly { x: number; y: number; h: number; s: number; long: boolean }[] = [];
 /** Weeds in worn paving's joints (kit-stones.ts jointWeeds; h in metres, s the fan's width in u), grown by marginGrass. */
 export function setJointWeeds(list: readonly { x: number; y: number; h: number; s: number; long: boolean }[]) { WEEDS = list; }

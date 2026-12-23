@@ -12,6 +12,7 @@
     "@wizard-sim/net": "*",
     "@wizard-sim/rules": "*",
     "@wizard-sim/sim": "*",
+    "meshoptimizer": "^1.1.1",
     "peerjs": "^1.5.4",
     "three": "^0.187.0"
   },

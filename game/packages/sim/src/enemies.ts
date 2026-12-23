@@ -28,7 +28,7 @@ import { stored, type Payload } from './payload';
 import { angleDiff, len } from './geom';
 import type { Post } from './mode';
 import { HIT_KIND, addKnock, applyHit, ignite, setHitKind, slabBlock, softenBlow } from './hit';
-import { crowdedOut, fanEdge, fanFace, fanSpot, paceOf, planFan, prowl, prowlPace, rushOf, waiting } from './fan';
+import { crowdedOut, fanEdge, fanFace, fanSpot, paceOf, planFan, prowl, prowlFace, prowlPace, rushOf, waiting } from './fan';
 import { atBarrier, clearWay, cutOff, enemyWall, steer } from './nav';
 import { guardMelee, unburnable } from './guards';
 import { keepOut } from './body-ticks';
@@ -218,7 +218,7 @@ export function tickEnemies(w: World): void {
     if (b.ai[i] === AI.approach) {
       if (live && waiting(i) && clearWay(w, b.x[i], b.y[i], sx, sy)) { // no room at its target; with a wall or a barrier between, they all come on
         const wait = prowl(w, i, sx, sy, walked);
-        if (wait.spot) { lookFrom(w, i, faced, atan2Turns(wait.spot[1] - b.y[i], wait.spot[0] - b.x[i])); move(w, i, wait.spot, t, speed * prowlPace(i, d)); }
+        if (wait.spot) { lookFrom(w, i, faced, prowlFace(w, i, wait.spot, sx, sy)); move(w, i, wait.spot, t, speed * prowlPace(i, d)); }
         if (!wait.far) continue;
       }
       const fan = live ? fanSpot(w, i, sx, sy, gap - a.reach) : null, look = fan && fanFace(w, i, fan, d);

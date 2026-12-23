@@ -12,7 +12,7 @@
  */
 import { ARCHETYPES } from './archetypes';
 import { FAN } from './config';
-import { len } from './geom';
+import { angleDiff, len } from './geom';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { keepOut } from './body-ticks';
 import { clearWay } from './nav';
@@ -28,7 +28,7 @@ export const paceOf = (w: World, i: number): number => (ARCHETYPES[w.bodies.arch
 // Scratch, worked out afresh by each tick's planFan (not state): how far round its target each body has yet to go, turns, on its
 // way in (toGo) and once it is there (toEdge: no nearer its neighbours than they are wide, or `spread` would push it off again).
 const toGo = new Float64Array(MAX_BODIES), toEdge = new Float64Array(MAX_BODIES), bearing = new Float64Array(MAX_BODIES), near = new Float64Array(MAX_BODIES);
-/** Whether each body has to wait for a place at its target, and how many are going in at each. */
+/** Whether each body has to wait for a place at its target, and how many places are taken at each. */
 const waits = new Uint8Array(MAX_BODIES), goingIn = new Uint8Array(MAX_BODIES);
 /** What each body does of its turn at skulking: circling, standing to watch, or rushing in after it. */
 const skulk = new Uint8Array(MAX_BODIES);
@@ -65,13 +65,13 @@ export function planFan(w: World): void {
       near[i] = d - (b.ai[i] === AI.approach ? 0 : FAN.keep); // one already at its blows keeps its place
       pack.push(i);
     }
+    goingIn[t] = FAN.fit ? Math.min(pack.length, FAN.fit) : pack.length; // whoever skulks counts: it is still after this one
     lurk(w, t);
     if (FAN.fit && pack.length > FAN.fit) {
       pack.sort(byNear);
       for (let k = FAN.fit; k < pack.length; k++) { waits[pack[k]] = 1; out.push(pack[k]); }
       pack.length = FAN.fit;
     }
-    goingIn[t] = pack.length;
     places(w, t, pack);
     places(w, t, out);
   }
@@ -82,16 +82,21 @@ export function planFan(w: World): void {
 const intoTurn = (w: World, i: number): number => (w.clock[0] / 60 + FAN.turns * own(i, 7)) % FAN.turns;
 const byTurn = (w: World) => (i: number, j: number): number => intoTurn(w, j) - intoTurn(w, i) || i - j;
 
-/** Takes those whose turn it is to skulk round body t out of `pack` and into `out`: a third of it at most, whoever began first. */
+/**
+ * Takes those whose turn it is to skulk round body t out of `pack` and into `out`: a third of it at most, whoever began first.
+ * One with its target in reach though it has had time to back off (you walked up to it) doesn't: it strikes.
+ */
 function lurk(w: World, t: number): void {
   if (!FAN.lurk || pack.length < FAN.pack) return;
   const b = w.bodies;
   lurkers.length = 0;
   for (const i of pack) {
     const s = intoTurn(w, i);
-    if (b.ai[i] !== AI.approach || len(b.x[i] - b.x[t], b.y[i] - b.y[t]) > FAN.ring + 3) continue;
-    if (s < FAN.lurk) lurkers.push(i);
-    else if (s < FAN.lurk + 1.5) skulk[i] = SKULK.rush;
+    if (b.ai[i] !== AI.approach || s >= FAN.lurk + 1.5) continue;
+    const d = len(b.x[i] - b.x[t], b.y[i] - b.y[t]);
+    if (d > FAN.ring + 3) continue;
+    if (s < FAN.lurk) { if ((s < 2 || d - b.r[i] - keepOut(w, t) > ARCHETYPES[b.arch[i]].reach) && clearWay(w, b.x[i], b.y[i], b.x[t], b.y[t])) lurkers.push(i); }
+    else skulk[i] = SKULK.rush;
   }
   lurkers.sort(byTurn(w));
   lurkers.length = Math.min(lurkers.length, Math.floor(pack.length / 3));
@@ -105,7 +110,7 @@ function lurk(w: World, t: number): void {
 /** Body i's pace while it waits, as a share of its walk: it steps back from a fight faster than it prowls. */
 export const prowlPace = (i: number, d: number): number => (skulk[i] === SKULK.circle && d < FAN.ring ? 1 : 0.7);
 
-/** Body i's pace on its way in, as a multiple of its walk: it rushes once it has skulked. */
+/** Body i's pace on its way in, as a multiple of its walk: it rushes when its turn at skulking is just over. */
 export const rushOf = (i: number): number => (skulk[i] === SKULK.rush ? FAN.rush : 1);
 
 /** Everyone's place in the fan that `pack` makes round body t. */
@@ -136,10 +141,13 @@ export const waiting = (i: number): boolean => waits[i] === 1;
 /**
  * How much further off body t seems to goblin i for having no room (u): nothing if it goes in there already, and a little
  * more if it waits for somebody else, so that between two with no room it stays with its own.
+ * One that skulks keeps to its own while it does, though it may pass nearer to somebody else.
  */
 export function crowdedOut(w: World, i: number, t: number): number {
+  const own = w.bodies.target[i] === t;
+  if (own && skulk[i]) return -FAN.detour;
   if (!FAN.fit || !ARCHETYPES[w.bodies.arch[i]].fans || goingIn[t] < FAN.fit) return 0;
-  return w.bodies.target[i] !== t ? FAN.detour + FAN.keep : waits[i] ? FAN.detour : 0;
+  return !own ? FAN.detour + FAN.keep : waits[i] ? FAN.detour : 0;
 }
 
 /**
@@ -156,6 +164,12 @@ export function prowl(w: World, i: number, tx: number, ty: number, walked: boole
   const x = tx + ((dx * c - dy * s) / d) * r, y = ty + ((dx * s + dy * c) / d) * r;
   const go = len(x - b.x[i], y - b.y[i]) > (walked ? 0.3 : 1) && clearWay(w, b.x[i], b.y[i], x, y);
   return { spot: go ? [x, y] : null, far: false };
+}
+
+/** Which way body i looks as it prowls to `spot`: along its path, turned as far towards its target at (tx, ty) as its walk allows (it has no side step). */
+export function prowlFace(w: World, i: number, spot: [number, number], tx: number, ty: number): number {
+  const b = w.bodies, path = atan2Turns(spot[1] - b.y[i], spot[0] - b.x[i]);
+  return path + Math.max(-0.12, Math.min(0.12, angleDiff(atan2Turns(ty - b.y[i], tx - b.x[i]), path)));
 }
 
 /** Where body i walks now on its way to its target at (tx, ty), `gap` u short of its reach; null: straight there. */

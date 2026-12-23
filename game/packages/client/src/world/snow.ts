@@ -15,7 +15,7 @@ export const SNOW_U = {
   snQuay: { value: new THREE.Vector3(0, 0, -1000) },
 };
 
-/** Needs clN (kit-ground.ts NOISE_GLSL). */
+/** Needs clN (drift-shade.ts NOISE_GLSL). */
 export const SNOW_GLSL = /* glsl */ `
 uniform vec4 snK, snEnds; uniform vec3 snYard, snQuay;
 // where the cold is, 0 to 1: inside the gate's line (a lodge's roof on it included), out of the yard, as far as it has come

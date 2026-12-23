@@ -5,12 +5,12 @@
   "walk": {
    "source": "walking",
    "duration": 1.0417,
-   "stride": 1.5168
+   "stride": 1.6048
   },
   "run": {
    "source": "running",
    "duration": 0.625,
-   "stride": 1.791
+   "stride": 3.4213
   },
   "practise": {
    "source": "practise",

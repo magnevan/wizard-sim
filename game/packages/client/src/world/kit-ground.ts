@@ -1718,14 +1718,15 @@ vec2 leafShade(vec3 wp, float soft, float lawn) {
   vec2 l = (vec2(dot(q, a) * sy * 1.1 / clDap.x, dot(q, b)) + sway) / (0.9 * sz * clDap.w);
   float lv = clN(l * 0.5 + 2.9) * 0.4 + clN(l) * 0.3 + clN(l * 2.1 + 7.1) * 0.2 + clN(l * 4.7 + 3.3) * 0.1;
   // a tree's pool: dense at its core, breaking up to scattered clusters at its rim (clDap.z: more leaf everywhere)
-  float th = mix(0.72, 0.3, cb) - clDap.z, e = mix(0.11, 0.045, cb) + 0.04 * soft;   // softer where the pool thins out
+  float th = mix(0.72, 0.3, cb) - clDap.z, e = mix(0.13, 0.085, cb) + 0.04 * soft;   // softer where the pool thins out
   float lfIn = smoothstep(th - e, th + e, lv), pl = cb > 0.0 ? lfIn * smoothstep(0.0, 0.2, cb) : 0.0;
   // a drift mass: the leaf clusters bite its blurred edge (wider bites on paving's soft hint); inside, sun flecks where
   // the clusters part most, about one patch in six
   // a finer leaf layer (about a third the clusters' size) breaks the mass into dapple, not a soft blot: its edge bitten
-  // finer and small sun flecks scattered through it
+  // finer and small sun flecks scattered through it. Every edge here is wide, as the light round a leaf far above is: hard
+  // patches of two greens read as two surfaces fighting (why: code/2026-12-23-one-leaf-pattern-everywhere)
   float lv2 = clN(l * 2.6 + 5.3) * 0.6 + clN(l * 5.3 + 1.7) * 0.4;
-  float dl = smoothstep(0.34, 0.56 + 0.12 * soft, dm + 0.8 * (lv - 0.5) + 0.3 * (lv2 - 0.6)), fl = max(smoothstep(0.6, 0.72, lv), 0.85 * smoothstep(0.58, 0.66, lv2)) * smoothstep(0.45, 0.9, dm);
+  float dl = smoothstep(0.22, 0.68 + 0.06 * soft, dm + 0.8 * (lv - 0.5) + 0.3 * (lv2 - 0.6)), fl = max(smoothstep(0.54, 0.8, lv), 0.7 * smoothstep(0.48, 0.78, lv2)) * smoothstep(0.45, 0.9, dm);
   dl *= (1.0 - 0.75 * fl) * mix(0.78, 1.0, smoothstep(0.32, 0.5, lv));   // (and thinner leaf between the clusters)
   return vec2(max(pl, 0.9 * dl) * clShadeK.x, max(cb * (1.0 - lfIn), 0.7 * fl));   // holes in the crowns let flecks of sun through
 }

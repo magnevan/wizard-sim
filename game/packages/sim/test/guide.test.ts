@@ -76,7 +76,7 @@ describe('the young guard', () => {
     run(w, T(8));
     put(w, 0, FROM + 30);
     run(w, T(3));
-    expect(leadAlong(w, LEAD_GUARD)).toBeLessThan(FROM + LEAD.ahead + 1.5);
+    expect(leadAlong(w, LEAD_GUARD)).toBeLessThan(FROM + LEAD.atMost + 1.5);
     run(w, T(LEAD.dawdle + 1));
     expect(leadPhase(w, LEAD_GUARD)).toBe(LEAD_PHASE.back);
     expect(leadAlong(w, LEAD_GUARD)).toBeLessThan(FROM + LEAD.back + 1.5);
@@ -119,11 +119,11 @@ describe('the young guard', () => {
 });
 
 describe('whoever leads, on the move', () => {
-  /** Seats 0 to n - 1 walk the guard's route at a wizard's pace, each `apart` u behind the last, for `s` s: how often he set off, his widest turn in a tick, and the farthest he got ahead of the hindmost. */
-  function walk(n: number, apart: number, s: number): { starts: number; turn: number; ahead: number } {
+  /** Seats 0 to n - 1 walk the guard's route at a wizard's pace, each `apart` u behind the last, for `s` s: how often he set off, his widest turn in a tick, the farthest he got ahead of the hindmost, and how far his pace was from a wizard's once he was ahead (the mean, u/s). */
+  function walk(n: number, apart: number, s: number): { starts: number; turn: number; ahead: number; off: number } {
     const w = burst(n), r = leadRoutes(w.def)[LEAD_GUARD]!;
     for (let i = 0; i < n; i++) put(w, i, FROM - i * apart);
-    let starts = 0, was = false, turn = 0, face = NaN, ahead = 0;
+    let starts = 0, was = false, turn = 0, face = NaN, ahead = 0, off = 0, n10 = 0;
     for (let k = 0; k < T(s); k++) {
       step(w, NONE.map((_, i) => {
         if (i >= n || k < T(4)) return NO_INPUT;
@@ -132,22 +132,59 @@ describe('whoever leads, on the move', () => {
       }));
       const g = leadBody(w, LEAD_GUARD);
       if (g < 0) continue;
-      const on = Math.hypot(w.bodies.vx[g], w.bodies.vy[g]) > 0;
+      const v = Math.hypot(w.bodies.vx[g], w.bodies.vy[g]), on = v > 0;
+      if (k > T(10)) { off += Math.abs(v - BODY.walkSpeed); n10++; }
       if (on && !was) starts++;
       was = on;
       if (face === face) turn = Math.max(turn, Math.abs(angleDiff(w.bodies.face[g], face)));
       face = w.bodies.face[g];
       ahead = Math.max(ahead, leadAlong(w, LEAD_GUARD) - Math.min(...Array.from({ length: n }, (_, i) => routeAt(r, w.bodies.x[i], w.bodies.y[i]))));
     }
-    return { starts, turn, ahead };
+    return { starts, turn, ahead, off: off / n10 };
   }
-  it('runs on in long stretches, not at your every step, and turns round over a quarter second', () => {
+  it('keeps your pace without stopping, and turns round over a quarter second', () => {
     for (const n of [1, 4]) {
-      const { starts, turn, ahead } = walk(n, 2, 24);
-      expect(starts, `${n} wizards`).toBeLessThanOrEqual(7);
+      const { starts, turn, ahead, off } = walk(n, 2, 24);
+      expect(starts, `${n} wizards`).toBeLessThanOrEqual(2); // up to where he leads from, and off with them
+      expect(off, `${n} wizards`).toBeLessThan(0.5);
       expect(turn).toBeLessThanOrEqual(2 / 60 + 1e-9);
-      expect(ahead).toBeLessThan(LEAD.ahead + 1);
+      expect(ahead, `${n} wizards`).toBeLessThan((n > 1 ? LEAD.atMost : LEAD.ahead) + 1); // four walk 6 u long: he keeps ahead of the first
     }
+  });
+
+  it('stops as you stop, looks back only if you stay, and sets off as you do', () => {
+    const w = burst(), r = leadRoutes(w.def)[LEAD_GUARD]!;
+    put(w, 0, FROM);
+    const go = (s: number) => {
+      for (let k = 0; k < T(s); k++) {
+        const [x, y] = routePoint(r, routeAt(r, w.bodies.x[0], w.bodies.y[0]) + 2), dx = x - w.bodies.x[0], dy = y - w.bodies.y[0], d = Math.hypot(dx, dy);
+        step(w, [{ ...NO_INPUT, moveX: Math.round(dx / d * 127), moveY: Math.round(dy / d * 127) }]);
+      }
+    };
+    const g = () => leadBody(w, LEAD_GUARD), moving = () => Math.hypot(w.bodies.vx[g()], w.bodies.vy[g()]) > 0;
+    const looksBack = () => { const b = w.bodies, a = Math.atan2(b.y[0] - b.y[g()], b.x[0] - b.x[g()]) / (2 * Math.PI); return Math.abs(angleDiff(b.face[g()], a)) < 0.1; };
+    run(w, T(6)); go(4);
+    expect(moving()).toBe(true);
+    run(w, T(1.2));
+    expect(moving()).toBe(false); expect(looksBack()).toBe(false);
+    run(w, T(1.5));
+    expect(looksBack()).toBe(true);
+    go(0.6);
+    expect(moving()).toBe(true);
+  });
+
+  it('runs on through short stops', () => {
+    const w = burst(), r = leadRoutes(w.def)[LEAD_GUARD]!;
+    put(w, 0, FROM); run(w, T(6));
+    let starts = 0, was = false;
+    for (let k = 0; k < T(12); k++) {
+      const [x, y] = routePoint(r, routeAt(r, w.bodies.x[0], w.bodies.y[0]) + 2), dx = x - w.bodies.x[0], dy = y - w.bodies.y[0], d = Math.hypot(dx, dy);
+      step(w, [k % 60 < 30 ? { ...NO_INPUT, moveX: Math.round(dx / d * 127), moveY: Math.round(dy / d * 127) } : NO_INPUT]);
+      const g = leadBody(w, LEAD_GUARD), on = Math.hypot(w.bodies.vx[g], w.bodies.vy[g]) > 0;
+      if (on && !was) starts++;
+      was = on;
+    }
+    expect(starts).toBeLessThanOrEqual(2);
   });
 
   /** The orderly up at the thorns on the ramp, wizard 0 standing `back` u short of them. */

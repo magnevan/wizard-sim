@@ -356,6 +356,7 @@ async function boot(): Promise<void> {
     toScreen: (x, y) => view.camera.worldToScreen(x, y),
     shot: async () => shotCanvas().toDataURL('image/jpeg', 0.82),
     go: (x, y) => switchScenario(scenario, hereCheckpoint(x, y), partyOf(world)),
+    canPause: () => !onlinePlay(),
   }, () => { keyboard.release(); pads.resync(); });
   const onlinePlay = (): boolean => net?.state === 'playing' || !!net?.waiting;
   // M: the map (map-panel.ts); caught before the game and the menu, so Esc closes it first
@@ -490,7 +491,7 @@ async function boot(): Promise<void> {
     else if (net?.state === 'playing') netSteps(now);
     else if (net?.waiting) { /* in from the lobby: the match hasn't begun */ }
     else if (busy) { /* the room is still loading: offline, the world waits for it (online it can't) */ }
-    else if (report?.open || menu!.pausing || ((mapView?.open || tune.covering) && !onlinePlay())) { /* the world stands still */ }
+    else if (report?.open || menu!.pausing || pins?.holding || ((mapView?.open || tune.covering) && !onlinePlay())) { /* the world stands still */ }
     else if (tools.paused) for (let n = tools.takeSteps(); n > 0; n--) runStep();
     else {
       acc = Math.min(acc + ((now - last) / 1000) * tools.timeScale, 8 * DT);

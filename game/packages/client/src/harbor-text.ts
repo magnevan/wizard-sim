@@ -1,11 +1,18 @@
-/** Where the opening ends for now: at the foot of the harbor stair, once the main gate is open. */
-import { MAIN_PHASE, mainPhase, markerOf, type World } from '@wizard-sim/sim';
-import { THE_END, type BatteryPrompt } from './battery-text';
+/** The harbor's words on the screen (sim harbor.ts): the crystal's shutters' key, Cold's, and that the opening ends out on the causeway. */
+import { BAY, ICE_PHASE, IS, MAX_SEATS, T, atShutters, byStore, harborFought, harborPhase, inBox, isHarbor, type World } from '@wizard-sim/sim';
+import { THE_END, downPrompt, type BatteryPrompt } from './battery-text';
 
-/** How near (u) the stair's foot it is told. */
-const NEAR = 10;
+const HAUL: BatteryPrompt = { keys: [{ key: 'x', hold: true }] };
+const COLD: BatteryPrompt = { head: 'You\'ve learned to call cold', keys: [{ key: 'cold' }, 'then', { key: 'rmb', hold: true }] };
+
+/** s after Cold comes that its keys are shown: it has landed in everybody. */
+const LANDED = 3.4;
 
 export function harborPrompt(w: World, i: number): BatteryPrompt | undefined {
-  const foot = i >= 0 && w.mainGate && mainPhase(w) === MAIN_PHASE.wide ? markerOf(w.def, 'quay-stair-foot') : undefined;
-  return foot && Math.hypot(w.bodies.x[i] - foot.x, w.bodies.y[i] - foot.y) < NEAR ? THE_END : undefined;
+  if (!isHarbor(w) || i < 0 || i >= MAX_SEATS || !w.seats.active[i]) return undefined;
+  const p = harborPhase(w), st = w.ice!.state, [ox, oy] = byStore(w, [0, 0]);
+  if (harborFought(w)) { const down = downPrompt(w, i); if (down) return down; }
+  if (p === ICE_PHASE.quay) return st[IS.woke] && atShutters(w, i) ? HAUL : undefined;
+  if (p === ICE_PHASE.store || p === ICE_PHASE.crack) return !st[IS.cast] && (p === ICE_PHASE.crack || st[IS.since] >= T(BAY.cold + LANDED)) ? COLD : undefined;
+  return p === ICE_PHASE.over && inBox(BAY.land[1], w.bodies.x[i] - ox, w.bodies.y[i] - oy) ? THE_END : undefined;
 }

@@ -1,8 +1,9 @@
 /**
  * F9: review pins in the game. The panel pins a note where the party stands, with a picture of the view, and lists the
  * room's pins (yours, Claude's and review agents'), the nearest at the top, with their threads, a reply box, Go and
- * Resolve; while it's open each pin stands in the view as a flag. The game keeps running, so you can walk with it open;
- * keys go to the panel only while one of its boxes has the focus.
+ * Resolve; while it's open each pin stands in the view as a flag. Keys go to the panel only while one of its boxes has
+ * the focus; in single player the game then stands still, and a pin's picture is of the moment the box took it. With
+ * the focus off the boxes the game runs, so you can walk with the panel open.
  *
  * The pins are the map editor's (tools/kit/scenes/<scene>.pins.json, through its server's /__map/pins), so they show
  * in the editor too, and your pins and replies go to Claude with its next prompt (tools/map-editor/hook.mjs). That
@@ -23,6 +24,8 @@ export interface PinsHost {
   shot(): Promise<string | null>;
   /** Start the room again with the party standing at (x, y) (sim u). */
   go(x: number, y: number): void;
+  /** May the game stand still while a note is written? Not online: the others play on. */
+  canPause(): boolean;
 }
 
 interface Thread { author: string; text: string; time: string }
@@ -64,6 +67,8 @@ export class PinsPanel {
   private scene: { name: string; G: number; ox: number; oy: number } | null = null;
   private loadedFor = '';
   private flagEls = new Map<string, HTMLDivElement>();
+  /** While the game is held for writing: the picture as it stood then, before effects and the camera settle. */
+  private held: Promise<string | null> | null = null;
 
   constructor(private host: PinsHost) {
     const root = document.createElement('div');
@@ -74,7 +79,6 @@ export class PinsPanel {
     head.style.cssText = 'color:#ffd860;font-weight:600;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;';
     const field = document.createElement('textarea');
     field.rows = 2;
-    field.placeholder = 'Pin a note here, with a picture of this view (Enter). Esc to walk, F9 to close.';
     field.style.cssText = css.field;
     const status = document.createElement('div');
     status.style.cssText = 'margin-top:4px;color:#8a8498;font-size:12px;min-height:14px;';
@@ -96,6 +100,9 @@ export class PinsPanel {
     return this.open && !!a && this.root.contains(a) && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT');
   }
 
+  /** Is the game standing still for a note being written? */
+  get holding(): boolean { return this.typing() && this.host.canPause(); }
+
   /**
    * A key while a box has the focus (lazy-panels.ts PinsSlot catches it before the box and the game see it): Esc leaves
    * the box, back to walking; Enter pins the note, or sends a card's reply.
@@ -114,12 +121,15 @@ export class PinsPanel {
     this.open = true;
     this.root.style.display = 'flex';
     this.flags.style.display = '';
+    this.field.placeholder = 'Pin a note here, with a picture of this view (Enter). '
+      + (this.host.canPause() ? 'The game waits while you write. ' : '') + 'Esc to walk, F9 to close.';
     this.field.focus();
     void this.refresh();
   }
 
   hide(): void {
     this.open = false;
+    this.held = null;
     this.root.style.display = 'none';
     this.flags.style.display = 'none';
     (document.activeElement as HTMLElement | null)?.blur();
@@ -128,7 +138,8 @@ export class PinsPanel {
   /** Each frame while open: the flags follow the view, and a new room loads its pins. */
   frame(): void {
     if (!this.open) return;
-    if (this.host.room().id !== this.loadedFor) void this.refresh();
+    if (this.host.room().id !== this.loadedFor) { this.held = null; void this.refresh(); }
+    else if (this.holding) this.held ??= this.host.shot(); else this.held = null;
     const [px, py] = this.host.party();
     for (const p of this.pins) {
       const el = this.flagEls.get(p.id), at = this.simOf(p);
@@ -176,7 +187,7 @@ export class PinsPanel {
     const [x, y] = this.host.party(), s = this.scene;
     this.setStatus('Pinning...');
     try {
-      const shot = await this.host.shot();
+      const shot = await (this.held ?? this.host.shot());
       const anchor = { x: Math.round(((x + s.ox) / s.G) * 10) / 10, y: Math.round(((y + s.oy) / s.G) * 10) / 10, sim: [Math.round(x * 10) / 10, Math.round(y * 10) / 10] };
       const { pin } = await api<{ pin: Pin }>('POST', 'pins', { name: s.name, op: 'add', note, author: AUTHOR, anchor, ...(shot ? { shot } : {}) });
       this.field.value = '';

@@ -14,9 +14,9 @@ export const BANK_MAX = 2;
  * group is; the stones' radius (u), least and most; how far out into the water (u); how clear (u) of paving and
  * bridges they keep; and the share that have a smaller one lying above them on the slope.
  */
-export const BANK = { every: 1, share: 0.95, r: [0.34, 1.2] as [number, number], out: [0.5, 1.25] as [number, number], clear: 1.4, above: 0.45 };
-/** The grass hanging over the bank's edge: how far apart (u) the tufts are, the share of places that have one, their size. */
-export const FRINGE = { every: 0.55, share: 0.8, size: [1.2, 2] as [number, number] };
+export const BANK = { every: 1, share: 0.95, r: [0.34, 1.2] as [number, number], out: [0.5, 1.25] as [number, number], clear: 0.9, above: 0.6 };
+/** The grass hanging over the bank's edge: how far apart (u) the tufts are, the share of places that have one, their size, and the share that have another rooted half way down the earth. */
+export const FRINGE = { every: 0.55, share: 0.8, size: [1.2, 2] as [number, number], below: 0.4 };
 
 type Ring = number[][];
 export type BankFloor = { h: number; mat: string; polys: Ring[][] };
@@ -57,7 +57,7 @@ export function bankStones(floors: readonly BankFloor[], lawn: (mat: string) => 
   for (const p of waterside(floors, lawn, BANK.every)) {
     // in groups: a slow wave along the bank says where they gather
     const group = 0.5 + 0.5 * Math.sin(p.x * 0.43 + 1.9 * Math.sin(p.y * 0.31));
-    if (hash(p.x, p.y) > BANK.share * (0.35 + 0.65 * group)) continue;
+    if (hash(p.x, p.y) > BANK.share * (0.7 + 0.3 * group)) continue;
     if ([0, 1, 2, 3, 4, 5, 6, 7].some((k) => { const a = (k * Math.PI) / 4, x = p.x + Math.cos(a) * BANK.clear, y = p.y + Math.sin(a) * BANK.clear; return hard.some((f) => onFloor(f, x, y)); })) continue;
     const big = hash(p.y, p.x + 3.1), r = BANK.r[0] + (BANK.r[1] - BANK.r[0]) * big * big * (0.4 + 0.6 * group), o = BANK.out[0] + (BANK.out[1] - BANK.out[0]) * hash(p.x + 7.7, p.y);
     out.push({ x: p.x + p.nx * o, y: p.y + p.ny * o, h: p.low, r, seed: hash(p.x + 1.3, p.y + 9.1) });
@@ -69,7 +69,11 @@ export function bankStones(floors: readonly BankFloor[], lawn: (mat: string) => 
 /** The grass rooted at every low bank's edge, hanging out over the earth, so the lawn doesn't end in a ruled line. */
 export function bankFringe(floors: readonly BankFloor[], lawn: (mat: string) => boolean): FootTuft[] {
   const out: FootTuft[] = [];
-  for (const p of waterside(floors, lawn, FRINGE.every)) if (hash(p.x * 3.1, p.y * 1.7) < FRINGE.share) out.push({ x: p.x - p.nx * 0.12, y: p.y - p.ny * 0.12, h: p.h, nx: p.nx, ny: p.ny, s: FRINGE.size[0] + (FRINGE.size[1] - FRINGE.size[0]) * hash(p.x * 2.3, p.y * 0.9) });
+  for (const p of waterside(floors, lawn, FRINGE.every)) {
+    const tuft = (d: number, down: number) => out.push({ x: p.x + p.nx * d, y: p.y + p.ny * d, h: p.h - (p.h - p.low) * down, nx: p.nx, ny: p.ny, s: FRINGE.size[0] + (FRINGE.size[1] - FRINGE.size[0]) * hash(p.x * 2.3 + down, p.y * 0.9) });
+    if (hash(p.x * 3.1, p.y * 1.7) < FRINGE.share) tuft(-0.12, 0);
+    if (hash(p.x * 1.9, p.y * 4.3) < FRINGE.below) tuft(SLOPE.out * 0.45, 0.6);
+  }
   return out;
 }
 

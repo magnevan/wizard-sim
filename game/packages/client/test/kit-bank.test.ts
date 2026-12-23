@@ -39,7 +39,7 @@ describe('a low bank', () => {
     const stones = bankStones([water, lawn], (m) => m === 'lawn');
     expect(stones.length).toBeGreaterThan(5);
     for (const s of stones) { expect(s.y).toBeGreaterThan(0); expect(s.y).toBeLessThan(2); }
-    for (const t of bankFringe([water, lawn], (m) => m === 'lawn')) { expect(t.y).toBeLessThan(0); expect(t.h).toBe(0); expect(t.ny).toBeCloseTo(1); }
+    for (const t of bankFringe([water, lawn], (m) => m === 'lawn')) { expect(t.h === 0 ? t.y < 0 : t.y > 0 && t.h > water.h).toBe(true); expect(t.ny).toBeCloseTo(1); }
     expect(bankStones([water, { ...lawn, mat: 'road' }], (m) => m === 'lawn')).toEqual([]);
     expect(bankStones([water, { ...lawn, h: 3 }], (m) => m === 'lawn')).toEqual([]);
   });

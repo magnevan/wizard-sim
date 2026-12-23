@@ -15,7 +15,7 @@ import { ParticleBatch } from './fx/particles';
 import { TickList } from './fx/tick-list';
 
 /** Drawn at once, alive and dead; what one is made of, and how many flames and puffs of steam it has. */
-const MAX = 24, MAX_DEAD = 12, PARTS = 8, FLAMES = 16, PUFFS = 14;
+const MAX = 34, MAX_DEAD = 12, PARTS = 8, FLAMES = 16, PUFFS = 14;
 /** s a dead one lies there, over the last of which it shrinks away; s its steam rises. */
 const LIES = 5, GOES = 0.8, STEAM = 1.5;
 /** u a stride covers; s a turn takes to ease in. */
@@ -168,7 +168,7 @@ export class CindersView {
   hide(): void { this.group.visible = false; this.flames.count = this.steam.count = 0; }
 
   /** `t` is the sim's clock (s), `drawnAt` where body i is drawn (sim u), `ground` the scene point of the ground there. */
-  sync(w: World, t: number, drawnAt: (i: number) => [number, number], ground: (x: number, y: number) => THREE.Vector3): void {
+  sync(w: World, t: number, drawnAt: (i: number) => [number, number], ground: (x: number, y: number) => THREE.Vector3, leap?: (i: number) => { x: number; y: number; up: number } | null): void {
     const b = w.bodies, a = ARCHETYPES[ARCH.cinder];
     let n = 0;
     this.parts = this.sockets = 0;
@@ -185,8 +185,8 @@ export class CindersView {
       this.sat[i] = by < 0 ? Number(sits) : Math.max(0, Math.min(1, this.sat[i] + (sits ? by : -by * 2) / 0.35));
       this.stride[i] = by < 0 ? seed % 1 : (this.stride[i] + (speed * by) / STRIDE) % 1;
       const pose = cinderPose(Math.min(1, speed / 3), this.stride[i], this.sat[i], ai === AI.windup ? Math.min(1, age / a.windup) : 0, ai === AI.cooldown ? Math.max(0, 1 - age / 0.3) : 0, still ? seed : t, seed);
-      const soaked = soakOf(w, i), struck = b.lastHit[i] > 0 && t - b.lastHit[i] / 60 < 0.09, [x, at] = drawnAt(i), [up, south] = onCart(w, i, at), y = at + south, foot = ground(x, y);
-      foot.y += up;
+      const soaked = soakOf(w, i), struck = b.lastHit[i] > 0 && t - b.lastHit[i] / 60 < 0.09, [x0, at] = drawnAt(i), over = leap?.(i), [up, south] = onCart(w, i, at), x = x0 + (over?.x ?? 0), y = at + south + (over?.y ?? 0), foot = ground(x, y);
+      foot.y += up + (over?.up ?? 0);
       this.body(foot, this.yaw[i], pose, b.down[i] > 0, struck ? STRUCK : b.frozen[i] || b.chill[i] > 0.4 ? COLD : soaked > 0.25 ? DOUSED : COAL);
       const c = Math.cos(this.yaw[i]), s = Math.sin(this.yaw[i]);
       this.at[n].set(x - c * 0.13, foot.y + (pose.hip + 0.32) * SIZE, y - s * 0.13, b.frozen[i] ? 0 : Math.max(0.12, 1 - 0.95 * soaked));

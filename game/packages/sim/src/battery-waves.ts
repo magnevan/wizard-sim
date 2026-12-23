@@ -46,6 +46,7 @@ import { spawnEnemy } from './spawn';
 import { snuffFloor } from './surfaces';
 import { inFight, remaining, runScript, type Script } from './encounter';
 import { flameFought } from './flame';
+import { yardFought } from './yard-fire';
 import { nearEnough } from './body-ticks';
 import { getUp } from './rally';
 import { allDown, forgetFalls, tickSink } from './sink';
@@ -431,7 +432,7 @@ function restart(w: World): void {
 
 /** The downed sink or are healed up (sink.ts), and the step starts over once nobody has been left standing for BWAVES.restartAfter. */
 function tickDowned(w: World): void {
-  if (flameFought(w)) { w.battery!.outT[0] = 0; return; } // the shield fight's rules, while it lasts
+  if (flameFought(w) || yardFought(w)) { w.battery!.outT[0] = 0; return; } // the shield fight's rules, or the burning yard's, while they last
   const d = w.battery!, out = d.outT;
   tickSink(w);
   if (w.enc.state[1] >= BSTEP.after) {

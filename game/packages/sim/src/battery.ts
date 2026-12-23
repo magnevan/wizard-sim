@@ -6,6 +6,7 @@
  * pedestal. A lotus takes you inside and returns you to (homeX, homeY). You can't be hurt or moved there, only wall mounts limit the turn, and
  * the pool on your bar is the defence's: Fire only. Your hands are put away.
  */
+import { BSTEP } from './battery-waves';
 import { len } from './geom';
 import { markerOf, markersTagged, propsTagged, type Pt, type RoomDef } from './room';
 import { BTN, type PlayerInput } from './input';
@@ -107,10 +108,13 @@ const siteW = (w: World): BatterySite => siteOf(w.def);
 
 export const driving = (w: World, i: number): boolean => !!w.battery && i >= 0 && i < MAX_SEATS && w.battery.drive[i] >= 0;
 
+/** The last group is beaten and the crystal is about to give out: the defences shut, and nobody takes one or casts from one. */
+const shutting = (w: World): boolean => w.enc.state[0] !== 0 && w.enc.state[1] === BSTEP.breath;
+
 /** The possession circle (the old pedestal's place) within reach of this seat that nobody is using, or -1. */
 export function pedestalNear(w: World, i: number): number {
   // the well's dry: the defences are dead, till the repair has relit them
-  if (!w.battery || (wellDry(w) && w.battery.wellT[2] < T(WELL.relit))) return -1;
+  if (!w.battery || shutting(w) || (wellDry(w) && w.battery.wellT[2] < T(WELL.relit))) return -1;
   const b = w.bodies, pads = siteW(w).circles;
   let best = -1, bd: number = BATTERY.reach;
   for (let k = 0; k < pads.length; k++) {
@@ -121,7 +125,8 @@ export function pedestalNear(w: World, i: number): number {
   return best;
 }
 
-function clearHands(w: World, i: number): void {
+/** Whatever a wizard has queued, or is casting, is put away. */
+export function clearHands(w: World, i: number): void {
   const s = w.seats;
   s.queueLen[i] = 0; s.phase[i] = PHASE.idle; s.timer[i] = 0; s.chanTicks[i] = 0; s.chanTimer[i] = 0; s.handT[i] = 0; s.blowT[i] = 0; s.blowK[i] = 0;
 }
@@ -167,7 +172,7 @@ export function batteryPress(w: World, inputs: readonly PlayerInput[]): void {
   for (let i = 0; i < MAX_SEATS; i++) {
     const inp = inputs[i];
     if (!inp || !s.active[i] || !alive(w, i) || !(inp.buttons & ~s.prevButtons[i] & BTN.use)) continue;
-    if (d.drive[i] >= 0) { stepAway(w, i); continue; }
+    if (d.drive[i] >= 0) { if (!shutting(w)) stepAway(w, i); continue; }
     const k = pedestalNear(w, i);
     if (k >= 0 && w.bodies.heldBy[i] < 0 && !w.bodies.downed[i]) takeDefence(w, i, k);
   }
@@ -179,6 +184,7 @@ export function batteryPress(w: World, inputs: readonly PlayerInput[]): void {
  */
 export function driveButtons(w: World, i: number, buttons: number): number {
   const s = w.seats;
+  if (shutting(w)) return 0;
   return s.queueLen[i] > 0 || s.phase[i] !== PHASE.idle ? buttons & (BTN.force | BTN.area | BTN.weapon | BTN.clear | BTN.use) : buttons & (BTN.clear | BTN.use);
 }
 

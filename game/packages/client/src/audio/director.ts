@@ -22,7 +22,7 @@ import {
 import {
   composeAuraLoop, composeBlink, composeOrbStrike, composeBlocked, composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeFlight, composeFloorFire,
   composeFootstep, composeFrostFog, composeHeal, composeInfusion, composeMissileLand, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak,
-  composeSparkField, composeSpell, composeArrow, composeBench, composeWellBurst, composeWellOverload, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeStop, composeSustain, composeTelegraph, composeUi,
+  composeSparkField, composeSpell, composeArrow, composeVineBreak, composeVineHit, composeBench, composeWellBurst, composeWellOverload, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeStop, composeSustain, composeTelegraph, composeUi,
   shapeOf, type ElementName, type EnemyKind, type Plan, type ShapeName, type SpellSound, type UiSound, type WeaponMove,
 } from './recipes';
 import { overload } from '../art/power-down';
@@ -126,9 +126,16 @@ const byArrow = (w: World, e: SimEvent): boolean => {
   return false;
 };
 
-/** What a hit was struck with, where that has a sound of its own. Asked in the step it happened. */
-type Struck = 'sword' | 'arrow' | null;
-const struckBy = (w: World, e: SimEvent): Struck => (bySword(w, e) ? 'sword' : byArrow(w, e) ? 'arrow' : null);
+/** Thorny growth, cut rather than killed: the road's thorns, a well's vine knots, a bramble. why: design/2026-12-23-vines-sound-like-vines */
+const PLANTS: ReadonlySet<number> = new Set([ARCH.thorns, ARCH.vine, ARCH.bramble]);
+
+/** What a hit was struck with, or what it struck, where that has a sound of its own: a plant chopped by a blow or only touched by a spell. Asked in the step it happened. */
+type Struck = 'sword' | 'arrow' | 'chop' | 'plant' | null;
+const struckBy = (w: World, e: SimEvent): Struck => {
+  const sword = bySword(w, e);
+  if (e.kind === 'hit' && e.who >= 0 && w.bodies.kind[e.who] !== KIND.wizard && PLANTS.has(w.bodies.arch[e.who])) return sword || w.bodies.lastKind[e.who] === HIT_KIND.melee || !e.look || e.look === EL.sigil || e.look === EL.earth ? 'chop' : 'plant';
+  return sword ? 'sword' : byArrow(w, e) ? 'arrow' : null;
+};
 
 /** The sim's move names, as the moves the ear knows. */
 const MOVES: Readonly<Record<string, WeaponMove>> = {
@@ -286,7 +293,7 @@ export class SoundDirector {
         // a burn's tick is silent: the burning loop already says so
         if (e.dot) return;
         const amount = e.amount ?? 0;
-        if (amount > 0) this.ask(`hit`, x, y, () => (struck === 'arrow' ? composeArrow(true, r) : composeHit(el, amount, r, this.punches, struck === 'sword')));
+        if (amount > 0) this.ask(`hit`, x, y, () => (struck === 'arrow' ? composeArrow(true, r) : struck === 'chop' || struck === 'plant' ? composeVineHit(el, amount, struck === 'chop', r) : composeHit(el, amount, r, this.punches, struck === 'sword')));
         return;
       }
       case 'heal': this.ask('heal', x, y, () => composeHeal(r)); return;
@@ -329,6 +336,7 @@ export class SoundDirector {
       case 'freeze': this.ask('interaction', x, y, () => composeInteraction('freeze', r), 1, false, 'freeze'); return;
       case 'fizzle':
         if (e.ev === EV.death) {
+          if (PLANTS.has(e.look ?? 0)) { this.ask('death', x, y, () => composeVineBreak(r)); return; }
           const kind = e.look === ARCH.brute ? 'big' : 'small', killer = elOf(e.el);
           this.ask('death', x, y, () => composeDeath(kind, killer, r));
         } else if (e.ev === EV.downed) this.ask('death', x, y, composeDowned);

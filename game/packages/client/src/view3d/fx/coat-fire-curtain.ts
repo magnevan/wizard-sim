@@ -294,7 +294,8 @@ export class FireCurtain {
     });
     this.hazeMesh = new THREE.Mesh(this.hazeGeo, hm);
     this.hazeMesh.name = 'coat.fire.haze'; this.hazeMesh.frustumCulled = false;
-    this.haze.add(this.hazeMesh); this.hazeMesh.visible = false;
+    this.haze.add(this.hazeMesh); this.hazeMesh.visible = this.sheets.visible = false;
+    for (const g of [this.sheetGeo, this.hazeGeo]) set(g, 'position', [], 3);   // (three's program depends on whether there are positions)
   }
 
   /** Rebuilt each frame from the segments wearing the coat (`on` false: nothing drawn; `fire` false: the haze alone). */

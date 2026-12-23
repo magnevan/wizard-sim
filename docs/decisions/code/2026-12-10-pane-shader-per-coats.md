@@ -25,6 +25,7 @@ The old fire modes alone cost over a minute when a Fire shield is worn.
 
 - The first time a new set of coats appears, its shader compiles then, so a hitch moves from startup to first use. For a coat as heavy as the old fire modes that hitch is still long. Before coats ship, this wants asynchronous compiling or a warm-up at load.
 - Materials are cached and never evicted; there are few sets in practice.
+- **Since 2026-12-23** the set is per segment, not per screen, and compiles in the background: [code/2026-12-23-shields-ready-soon-after-load](2026-12-23-shields-ready-soon-after-load.md).
 - All materials share one uniforms object, so nothing else changes per coat.
 
 ## Not done

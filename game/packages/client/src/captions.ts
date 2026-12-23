@@ -4,7 +4,7 @@
  * far-off sound told in words has nobody to stand over, so it is a line at the top; a place's name stands there large, with no box. Their look follows the painted HUD
  * (hud-style.ts). They take no input.
  */
-import { MAX_SEATS, captionNow, lineWho, siteOf, soundNow, speakerAt, speakerBody, speakingFor, wellDry, type Line, type SpeakerKey, type World } from '@wizard-sim/sim';
+import { MAX_SEATS, captionNow, crystalGivesOut, lineWho, siteOf, soundNow, speakerAt, speakerBody, speakingFor, wellDry, type Line, type SpeakerKey, type World } from '@wizard-sim/sim';
 import { placeSpeech, type Rect, type Side } from './speech-place';
 
 const CSS = `
@@ -96,7 +96,7 @@ export class Captions {
       keep.push({ x0: top.x - half, y0: top.y, x1: top.x + half, y1: foot.y });
     }
     // what the words are about
-    const well = wellDry(w) ? siteOf(w.def).well : undefined;
+    const well = wellDry(w) || crystalGivesOut(w) ? siteOf(w.def).well : undefined;
     if (well) {
       const top = v.toScreen(well[0], well[1], CRYSTAL.high), foot = v.toScreen(well[0], well[1] + CRYSTAL.half, 0), side = v.toScreen(well[0] + CRYSTAL.half, well[1], 0).x - top.x;
       keep.push({ x0: top.x - side, y0: top.y, x1: top.x + side, y1: foot.y });

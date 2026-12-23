@@ -225,16 +225,19 @@ export class Lotus extends T.Group {
     this.head.add(rigid, this.glow);
   }
 
-  /** `gutter`: how far the crystal has failed, 0..1: a lotus someone drives dims and stutters with it, and smokes. */
-  pose(w: World, seat: number, live: boolean, repaired: boolean, gutter = 0) {
+  /**
+   * `gutter`: how far the crystal has failed, 0..1: a lotus someone drives dims and stutters with it, and smokes. `fed`:
+   * what reaches it from the crystal now, 0..1: starved, its petals shiver and its heart goes out for a moment. `shut`: it closes, whoever is in it.
+   */
+  pose(w: World, seat: number, live: boolean, repaired: boolean, gutter = 0, fed = 1, shut = false) {
     const s = w.seats, tick = w.clock[0], t = tick / 60 + this.position.x;
-    const active = seat >= 0, failing = !active && live && !repaired;
+    const active = seat >= 0, failing = !active && live && !repaired && !shut;
     const cast = active && s.phase[seat] !== PHASE.idle ? s.castId[seat] : 0;
     const nova = cast === CAST_ID.area;
     if (tick < this.last || !active) this.flash = -100;
     if (nova) this.flash = tick;
     // starved, a lotus falls half open and smokes, as it stood before anyone took it
-    const choke = active && live ? gutter * 0.95 : 0, sags = failing || (choke > 0.5 && !cast);
+    const choke = active && live ? gutter * 0.95 : 0, sags = !shut && (failing || (choke > 0.5 && !cast)), starved = shut ? 0 : 1 - fed;
     const target = sags ? 0.48 : tick - this.flash < 21 ? 1 : 0;
     const dt = this.last < 0 || tick < this.last ? 1 : (tick - this.last) / 60;
     this.last = tick;
@@ -261,17 +264,19 @@ export class Lotus extends T.Group {
       m.position.set(hinge * Math.cos(angle), 0, -hinge * Math.sin(angle));
       // The swivel keeps petals 5, 0 and 1 facing downrange.
       const spread = i === 5 || i < 2 ? Math.max(this.open, this.vent) : this.open;
-      m.rotation.set(0, angle, -1.31 * spread * (sags ? 1 + 0.63 * Math.sin(2.4 * i + this.position.x) : 1));
+      // (each petal on its own beat, and all of them a little looser while nothing comes)
+      const shiver = starved * (0.1 + 0.09 * Math.sin(t * 41 + i * 2.1) + 0.05 * Math.sin(t * 67 + i * 4.7));
+      m.rotation.set(0, angle, -1.31 * spread * (sags ? 1 + 0.63 * Math.sin(2.4 * i + this.position.x) : 1) - shiver);
       m.updateMatrix();
       for (const leaves of this.petals) leaves.setMatrixAt(i, m.matrix);
     }
     for (const leaves of this.petals) leaves.instanceMatrix.needsUpdate = true;
     const pulse = Math.max(0, Math.sin(t * 9) * Math.cos(t * 5));
-    this.core.material.uniforms.heat.value = !live ? 0 : failing ? 0.25 + pulse * 0.75 : 1 - choke * (0.85 - pulse * 0.6);
+    this.core.material.uniforms.heat.value = !live || (shut && this.open < 0.1) ? 0 : failing ? 0.25 + pulse * 0.75 : (1 - choke * (0.85 - pulse * 0.6)) * (1 - 0.85 * starved);
     this.core.material.uniforms.time.value = t * 2;
     this.core.children.forEach(band => { band.visible = live; });
-    this.glow.visible = live;
-    this.glow.scale.setScalar(failing ? 2.5 + pulse * 3 : (cast || this.open > 0.65 ? 4 : 2) * (1 - choke * (0.7 - pulse * 0.7)));
+    this.glow.visible = live && !shut;
+    this.glow.scale.setScalar(failing ? 2.5 + pulse * 3 : (cast || this.open > 0.65 ? 4 : 2) * (1 - choke * (0.7 - pulse * 0.7)) * (1 - 0.6 * starved));
     m.rotation.set(0, 0, 0);
     this.smoke.visible = failing || choke > 0.2;
     if (this.smoke.visible) {

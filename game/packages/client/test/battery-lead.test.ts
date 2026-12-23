@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ROOMS, WELL, loadRoom, siteOf } from '@wizard-sim/sim';
-import { BatteryLead, LEAD, SOUTH_ROOM, atTurrets } from '../src/view3d/battery-lead';
+import { ROOMS, loadRoom, siteOf } from '@wizard-sim/sim';
+import { BatteryLead, FEED_LEAD, FEED_THEN, LEAD, SOUTH_ROOM, atTurrets } from '../src/view3d/battery-lead';
 import { VIEW_H } from '../src/view3d/camera3d';
 
 await loadRoom('opening');
@@ -39,6 +39,12 @@ describe("the camera's lead at the battery (view3d/battery-lead.ts)", () => {
     expect(new BatteryLead().frame(def, cx, cy, 20, 0, VIEW_H)).toBe(0);
   });
 
+  it('holds back for the line as a lotus falters, then goes most of the way north again', () => {
+    const l = new BatteryLead(), [x, y] = site.towers[1], held: number[] = []; stand(l, x, y, 1);
+    for (let i = 0; i < 9 * 60; i++) held.push(l.frame(def, x, y, 0, 1 / 60, VIEW_H, 'feed'));
+    expect(held[3 * 60]).toBeCloseTo(FEED_LEAD, 1); expect(held.at(-1)).toBeCloseTo(FEED_THEN, 1);
+  });
+
   it('stops leading once the crystal runs again', () => {
     const l = new BatteryLead(); stand(l, cx, cy, 1);
     let v = 0; for (let i = 0; i < 6 * 60; i++) v = l.frame(def, cx, cy, 0, 1 / 60, VIEW_H, 'nowhere');
@@ -54,13 +60,21 @@ describe("the camera's lead at the battery (view3d/battery-lead.ts)", () => {
     }
   });
 
-  it('turns to the crystal in the breath before it bursts, whichever lotus you are in, and lets go again', () => {
-    for (const [x, y] of site.towers) {
+  it('goes to the crystal as it gives out, from every lotus and from on foot about the battery, and keeps it in the picture', () => {
+    for (const [x, y] of [...site.towers, [wx, wy + 14], [wx - 30, wy - 8], [wx + 20, wy + 6]] as const) {
       const l = new BatteryLead(); stand(l, x, y, 1);
-      let v = 0; for (let i = 0; i < WELL.breath * 60; i++) v = l.frame(def, x, y, 0, 1 / 60, VIEW_H, 'crystal');
-      const aim = y - v;
-      expect(wy - aim).toBeGreaterThan(4); expect(wy - aim).toBeLessThan(9); // well inside the view, above the rune panel
-      expect(stand(l, wx, wy - 4, 6)).toBe(0);
+      let v = 0; for (let i = 0; i < 1.6 * 60; i++) v = l.frame(def, x, y, 0, 1 / 60, VIEW_H, 'burst');
+      expect(Math.abs(wx - (x + l.east))).toBeLessThan(17);
+      expect(wy - (y - v)).toBeLessThan(8.6); expect(wy - (y - v)).toBeGreaterThan(-10); // above the rune panel, below the top edge
+      expect(Math.abs(stand(l, wx, wy + 4, 6))).toBe(0); expect(l.east).toBe(0);
     }
+  });
+
+  it('does not jump when the lotus sets its wizard down by the crystal', () => {
+    const [x, y] = site.towers[0], l = new BatteryLead(); stand(l, x, y, 1);
+    let v = 0; for (let i = 0; i < 30; i++) v = l.frame(def, x, y, 0, 1 / 60, VIEW_H, 'burst');
+    const before = [x + l.east, y - v];
+    v = l.frame(def, wx - 2, wy - 5, 0, 1 / 60, VIEW_H, 'burst');
+    expect(Math.hypot(wx - 2 + l.east - before[0], wy - 5 - v - before[1])).toBeLessThan(1.5);
   });
 });

@@ -26,7 +26,7 @@ describe('rune scaling', () => {
     };
     for (const e of ['fire', 'cold'] as Element[]) {
       expect(dealt([e, e, e], BTN.weapon) / dealt([e], BTN.weapon), e).toBeCloseTo(1 + 2 * COMBAT.formScaling, 1);
-      expect(dealt([e, e, e], BTN.force) / dealt([e], BTN.force), e).toBeCloseTo((1 + 2 * COMBAT.formScaling) * (1 - 0.08 / 2), 0);
+      expect(dealt([e, e, e], BTN.force) / dealt([e], BTN.force), e).toBeCloseTo((1 + 2 * COMBAT.formScaling) * (1 - 0.08 / 2), 1);
     }
   });
 

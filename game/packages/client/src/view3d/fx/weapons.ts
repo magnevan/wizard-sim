@@ -146,7 +146,7 @@ export class WeaponFx {
         this.traces.push(swung);
         let struck = false;
         for (const hit of w.events) {
-          if ((hit.kind === 'hit' || hit.kind === 'heal') && hit.src === e.who && hit.look === e.look) {
+          if ((hit.kind === 'hit' || hit.kind === 'heal') && hit.src === e.who && !hit.dot && hit.look === e.look) {
             this.contact(tick, hit.x, hit.y, el, tint);
             struck = true;
           }
@@ -158,7 +158,7 @@ export class WeaponFx {
         // the trident throws spray along the shove, off each body it struck
         if (el === EL.water && move === 'strike')
           for (const hit of w.events)
-            if (hit.kind === 'hit' && hit.src === e.who && hit.look === e.look)
+            if (hit.kind === 'hit' && hit.src === e.who && !hit.dot && hit.look === e.look)
               this.traces.push({ tick, who: e.who, move: 'spray', el, tint, x: hit.x, y: hit.y, face: Math.atan2(hit.y - e.y, hit.x - e.x), reach: 0, life: 0.5 });
         // the healing hands' palms pulse as they push
         if (el === EL.life && move === 'strike') this.traces.push({ tick, who: e.who, move: 'pulse', el, tint, x: e.x, y: e.y, face: swung.face, reach: 0, life: 0.3 });

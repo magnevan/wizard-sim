@@ -13,12 +13,12 @@ Damage to one target, a hold of 2.5 s, at 1 to 4 runes (`npm run scaling`):
 
 | | Before | Now |
 |---|---|---|
-| Flamethrower, burn included | 42 / 71 / 98 / 122 | 38 / 84 / 128 / 170 |
+| Flamethrower, burn included | 42 / 71 / 98 / 122 | 42 / 92 / 140 / 187 |
 | Arcane beam | 41 / 68 / 95 / 122 | 41 / 89 / 136 / 182 |
 | Lightning arc | 42 / 71 / 101 / 130 | 42 / 92 / 143 / 193 |
-| Fire ring | 34 / 55 / 76 / 97 | 30 / 66 / 102 / 138 |
+| Fire ring | 34 / 55 / 76 / 97 | 33 / 73 / 112 / 152 |
 
-One-rune Fire is lower because of [the new burn](2026-12-23-burn-from-fire-alone.md).
+Fire's own changes are in [the new burn](2026-12-23-burn-from-fire-alone.md). An Ice rune lent to a held heal follows the same rule: each extra Ice heals 1.2 of the first (was 0.7), and an Ice costs two runes.
 
 **Rejected.** Diminishing returns, to reward many different casts: the shared rune regen and the full pools at a fight's start already do that. Taxing mixed-in runes, as weapons do: mixing would feel like a penalty, most of all early on, when pools are one rune deep. 1.5 a rune: depth would win too clearly.
 

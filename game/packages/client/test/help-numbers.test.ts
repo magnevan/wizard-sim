@@ -36,6 +36,18 @@ const burn = STATUS.burnShareFire;
 beforeAll(() => { STATUS.burnShareFire = 0; });
 afterAll(() => { STATUS.burnShareFire = burn; });
 
+it("the panel's BURN is what a Fire hit leaves burning", () => {
+  STATUS.burnShareFire = burn;
+  try {
+    const w = stage(false);
+    for (const e of ['fire', 'fire'] as Element[]) step(w, [quantize({ ...NO_INPUT, press0: elementId(e), aimX: 64 })]);
+    let peak = 0;
+    for (let t = 0; t < 60; t++) { step(w, [quantize({ ...NO_INPUT, aimX: 64, buttons: t < 8 ? BTN.weapon : 0 })]); peak = Math.max(peak, w.bodies.burnPool[TARGET]); }
+    const b = spellNumbers(['fire', 'fire'], 'conjure').metrics.find((m) => m.key === 'burn')!;
+    expect(peak / b.v).toBeCloseTo(1, 1);
+  } finally { STATUS.burnShareFire = 0; }
+});
+
 describe('the numbers on the F1 panel are the sim\'s', () => {
   for (const [q, friend] of [
     [['fire'], false], [['fire', 'fire', 'fire'], false], [['cold', 'cold'], false], [['ice'], false], [['ice', 'ice'], false], [['arcane', 'arcane'], false], [['lightning'], false], [['lightning', 'lightning'], false],

@@ -22,11 +22,11 @@
    "cast": "force",
    "runes": 1.01,
    "seconds": 2.92,
-   "damage": 38,
+   "damage": 42,
    "heal": 0,
-   "crowd": 130,
-   "dps": 13,
-   "perRune": 38
+   "crowd": 143,
+   "dps": 14,
+   "perRune": 42
   },
   {
    "title": "Flamethrower",
@@ -34,11 +34,11 @@
    "cast": "force",
    "runes": 2.01,
    "seconds": 2.93,
-   "damage": 84,
+   "damage": 92,
    "heal": 0,
-   "crowd": 284,
-   "dps": 28,
-   "perRune": 42
+   "crowd": 313,
+   "dps": 31,
+   "perRune": 46
   },
   {
    "title": "Arcane beam",
@@ -70,11 +70,11 @@
    "cast": "force",
    "runes": 2.01,
    "seconds": 2.93,
-   "damage": 79,
+   "damage": 82,
    "heal": 0,
-   "crowd": 79,
-   "dps": 27,
-   "perRune": 39
+   "crowd": 82,
+   "dps": 28,
+   "perRune": 41
   },
   {
    "title": "Lightning arc",
@@ -166,11 +166,11 @@
    "cast": "force",
    "runes": 2,
    "seconds": 1.4,
-   "damage": 43,
+   "damage": 44,
    "heal": 0,
-   "crowd": 104,
-   "dps": 31,
-   "perRune": 21
+   "crowd": 109,
+   "dps": 32,
+   "perRune": 22
   },
   {
    "title": "Rock",
@@ -226,11 +226,11 @@
    "cast": "area",
    "runes": 1,
    "seconds": 0.38,
-   "damage": 29,
+   "damage": 32,
    "heal": 0,
-   "crowd": 147,
-   "dps": 77,
-   "perRune": 29
+   "crowd": 162,
+   "dps": 84,
+   "perRune": 32
   },
   {
    "title": "Arcane nova",
@@ -286,11 +286,11 @@
    "cast": "place",
    "runes": 1,
    "seconds": 0.85,
-   "damage": 11,
+   "damage": 12,
    "heal": 0,
-   "crowd": 57,
-   "dps": 13,
-   "perRune": 11
+   "crowd": 59,
+   "dps": 14,
+   "perRune": 12
   },
   {
    "title": "Arcane blast",
@@ -334,10 +334,10 @@
    "cast": "place",
    "runes": 2,
    "seconds": 0.87,
-   "damage": 28,
+   "damage": 29,
    "heal": 0,
-   "crowd": 138,
-   "dps": 32,
+   "crowd": 144,
+   "dps": 33,
    "perRune": 14
   },
   {
@@ -384,7 +384,7 @@
    "spells": [
     {
      "spell": "Flamethrower",
-     "burst": 2.3,
+     "burst": 2.1,
      "sustained": null
     },
     {
@@ -475,12 +475,12 @@
    "spells": [
     {
      "spell": "Flamethrower",
-     "burst": 26.5,
+     "burst": 24,
      "sustained": null
     },
     {
      "spell": "Flamethrower",
-     "burst": 12,
+     "burst": 11,
      "sustained": null
     },
     {
@@ -495,7 +495,7 @@
     },
     {
      "spell": "Fire beam",
-     "burst": 12.8,
+     "burst": 12.3,
      "sustained": null
     },
     {
@@ -535,7 +535,7 @@
     },
     {
      "spell": "Fireball",
-     "burst": 11.2,
+     "burst": 11,
      "sustained": null
     },
     {
@@ -566,12 +566,12 @@
    "spells": [
     {
      "spell": "Flamethrower",
-     "burst": 10.4,
+     "burst": 9.4,
      "sustained": null
     },
     {
      "spell": "Flamethrower",
-     "burst": 4.7,
+     "burst": 4.3,
      "sustained": null
     },
     {
@@ -586,7 +586,7 @@
     },
     {
      "spell": "Fire beam",
-     "burst": 5,
+     "burst": 4.8,
      "sustained": null
     },
     {
@@ -626,7 +626,7 @@
     },
     {
      "spell": "Fireball",
-     "burst": 4.4,
+     "burst": 4.3,
      "sustained": null
     },
     {
@@ -657,12 +657,12 @@
    "spells": [
     {
      "spell": "Flamethrower",
-     "burst": 5.2,
+     "burst": 4.7,
      "sustained": null
     },
     {
      "spell": "Flamethrower",
-     "burst": 2.4,
+     "burst": 2.2,
      "sustained": null
     },
     {
@@ -677,7 +677,7 @@
     },
     {
      "spell": "Fire beam",
-     "burst": 2.5,
+     "burst": 2.4,
      "sustained": null
     },
     {
@@ -748,12 +748,12 @@
    "spells": [
     {
      "spell": "Flamethrower",
-     "burst": 6.9,
+     "burst": 6.3,
      "sustained": null
     },
     {
      "spell": "Flamethrower",
-     "burst": 3.1,
+     "burst": 2.9,
      "sustained": null
     },
     {
@@ -768,7 +768,7 @@
     },
     {
      "spell": "Fire beam",
-     "burst": 3.3,
+     "burst": 3.2,
      "sustained": null
     },
     {
@@ -839,12 +839,12 @@
    "spells": [
     {
      "spell": "Flamethrower",
-     "burst": 4.6,
+     "burst": 4.2,
      "sustained": null
     },
     {
      "spell": "Flamethrower",
-     "burst": 2.1,
+     "burst": 1.9,
      "sustained": null
     },
     {
@@ -859,7 +859,7 @@
     },
     {
      "spell": "Fire beam",
-     "burst": 2.2,
+     "burst": 2.1,
      "sustained": null
     },
     {
@@ -899,7 +899,7 @@
     },
     {
      "spell": "Fireball",
-     "burst": 2,
+     "burst": 1.9,
      "sustained": null
     },
     {
@@ -930,7 +930,7 @@
    "spells": [
     {
      "spell": "Flamethrower",
-     "burst": 0.8,
+     "burst": 0.7,
      "sustained": null
     },
     {
@@ -1021,7 +1021,7 @@
    "spells": [
     {
      "spell": "Flamethrower",
-     "burst": 0.9,
+     "burst": 0.8,
      "sustained": null
     },
     {
@@ -1112,7 +1112,7 @@
    "spells": [
     {
      "spell": "Flamethrower",
-     "burst": 0.9,
+     "burst": 0.8,
      "sustained": null
     },
     {
@@ -1203,12 +1203,12 @@
    "spells": [
     {
      "spell": "Flamethrower",
-     "burst": 9.2,
+     "burst": 8.3,
      "sustained": null
     },
     {
      "spell": "Flamethrower",
-     "burst": 4.2,
+     "burst": 3.8,
      "sustained": null
     },
     {
@@ -1223,7 +1223,7 @@
     },
     {
      "spell": "Fire beam",
-     "burst": 4.5,
+     "burst": 4.3,
      "sustained": null
     },
     {
@@ -1263,7 +1263,7 @@
     },
     {
      "spell": "Fireball",
-     "burst": 3.9,
+     "burst": 3.8,
      "sustained": null
     },
     {
@@ -1294,12 +1294,12 @@
    "spells": [
     {
      "spell": "Flamethrower",
-     "burst": 76.8,
+     "burst": 69.5,
      "sustained": null
     },
     {
      "spell": "Flamethrower",
-     "burst": 34.8,
+     "burst": 31.8,
      "sustained": null
     },
     {
@@ -1314,7 +1314,7 @@
     },
     {
      "spell": "Fire beam",
-     "burst": 37.1,
+     "burst": 35.7,
      "sustained": null
     },
     {
@@ -1354,7 +1354,7 @@
     },
     {
      "spell": "Fireball",
-     "burst": 32.5,
+     "burst": 31.8,
      "sustained": null
     },
     {
@@ -1476,12 +1476,12 @@
    "spells": [
     {
      "spell": "Flamethrower",
-     "burst": 9.2,
+     "burst": 8.3,
      "sustained": null
     },
     {
      "spell": "Flamethrower",
-     "burst": 4.2,
+     "burst": 3.8,
      "sustained": null
     },
     {
@@ -1496,7 +1496,7 @@
     },
     {
      "spell": "Fire beam",
-     "burst": 4.5,
+     "burst": 4.3,
      "sustained": null
     },
     {
@@ -1536,7 +1536,7 @@
     },
     {
      "spell": "Fireball",
-     "burst": 3.9,
+     "burst": 3.8,
      "sustained": null
     },
     {
@@ -1567,12 +1567,12 @@
    "spells": [
     {
      "spell": "Flamethrower",
-     "burst": 9.2,
+     "burst": 8.3,
      "sustained": null
     },
     {
      "spell": "Flamethrower",
-     "burst": 4.2,
+     "burst": 3.8,
      "sustained": null
     },
     {
@@ -1587,7 +1587,7 @@
     },
     {
      "spell": "Fire beam",
-     "burst": 4.5,
+     "burst": 4.3,
      "sustained": null
     },
     {
@@ -1627,7 +1627,7 @@
     },
     {
      "spell": "Fireball",
-     "burst": 3.9,
+     "burst": 3.8,
      "sustained": null
     },
     {
@@ -1658,12 +1658,12 @@
    "spells": [
     {
      "spell": "Flamethrower",
-     "burst": 76.8,
+     "burst": 69.5,
      "sustained": null
     },
     {
      "spell": "Flamethrower",
-     "burst": 34.8,
+     "burst": 31.8,
      "sustained": null
     },
     {
@@ -1678,7 +1678,7 @@
     },
     {
      "spell": "Fire beam",
-     "burst": 37.1,
+     "burst": 35.7,
      "sustained": null
     },
     {
@@ -1718,7 +1718,7 @@
     },
     {
      "spell": "Fireball",
-     "burst": 32.5,
+     "burst": 31.8,
      "sustained": null
     },
     {
@@ -1749,12 +1749,12 @@
    "spells": [
     {
      "spell": "Flamethrower",
-     "burst": 76.8,
+     "burst": 69.5,
      "sustained": null
     },
     {
      "spell": "Flamethrower",
-     "burst": 34.8,
+     "burst": 31.8,
      "sustained": null
     },
     {
@@ -1769,7 +1769,7 @@
     },
     {
      "spell": "Fire beam",
-     "burst": 37.1,
+     "burst": 35.7,
      "sustained": null
     },
     {
@@ -1809,7 +1809,7 @@
     },
     {
      "spell": "Fireball",
-     "burst": 32.5,
+     "burst": 31.8,
      "sustained": null
     },
     {
@@ -1840,7 +1840,7 @@
    "spells": [
     {
      "spell": "Flamethrower",
-     "burst": 1.4,
+     "burst": 1.3,
      "sustained": null
     },
     {
@@ -1860,7 +1860,7 @@
     },
     {
      "spell": "Fire beam",
-     "burst": 0.7,
+     "burst": 0.6,
      "sustained": null
     },
     {
@@ -2067,158 +2067,162 @@
  "waves": [
   {
    "name": "current",
-   "cleared": 5.3,
-   "clearedMin": 5,
-   "clearedMax": 6,
-   "downs": 8.3,
-   "wipes": 3.5,
+   "cleared": 4.5,
+   "clearedMin": 3,
+   "clearedMax": 5,
+   "downs": 7.8,
+   "wipes": 3.3,
    "kills": 36.3,
-   "damageTaken": 1616,
+   "damageTaken": 1631.3,
    "clearSeconds": [
-    10.9,
-    43,
-    9.5,
-    40.2,
-    22.4,
-    37.6
+    10.4,
+    35.6,
+    6.8,
+    68.4,
+    25.3
    ]
   },
   {
    "name": "slower regen (R 0.7)",
-   "cleared": 5,
+   "cleared": 5.3,
    "clearedMin": 5,
-   "clearedMax": 5,
-   "downs": 8.8,
-   "wipes": 3.5,
-   "kills": 37.8,
-   "damageTaken": 1508,
+   "clearedMax": 6,
+   "downs": 8,
+   "wipes": 3.3,
+   "kills": 36.5,
+   "damageTaken": 1600.8,
    "clearSeconds": [
-    10.9,
-    13.4,
-    6.8,
-    21.6,
-    30.8
+    10.4,
+    12.7,
+    8.4,
+    47.3,
+    24.8
    ]
   },
   {
    "name": "faster regen (R 1.4)",
-   "cleared": 5.8,
-   "clearedMin": 5,
-   "clearedMax": 7,
-   "downs": 6.8,
-   "wipes": 2.5,
-   "kills": 46.5,
-   "damageTaken": 1364.8,
+   "cleared": 5.3,
+   "clearedMin": 3,
+   "clearedMax": 8,
+   "downs": 5.8,
+   "wipes": 2.3,
+   "kills": 43.3,
+   "damageTaken": 1885.3,
    "clearSeconds": [
-    10.9,
-    12.6,
-    7.5,
-    16.6,
-    8.2
+    10.4,
+    35,
+    9.9,
+    20.4,
+    20.2,
+    32.5,
+    35.7,
+    24.6
    ]
   },
   {
    "name": "enemies hit 1.5x harder",
-   "cleared": 3.8,
+   "cleared": 3.5,
    "clearedMin": 2,
    "clearedMax": 5,
-   "downs": 11,
+   "downs": 10.3,
    "wipes": 4.8,
-   "kills": 37.5,
-   "damageTaken": 1615.5,
+   "kills": 29,
+   "damageTaken": 2815,
    "clearSeconds": [
-    10.9,
-    16.8
+    10.4,
+    13.6,
+    6.7,
+    36.1
    ]
   },
   {
    "name": "enemies 1.5x tougher",
-   "cleared": 3.5,
+   "cleared": 3.8,
    "clearedMin": 3,
    "clearedMax": 5,
-   "downs": 9.5,
-   "wipes": 4.3,
-   "kills": 28.3,
-   "damageTaken": 1733.8,
+   "downs": 8.3,
+   "wipes": 3.5,
+   "kills": 33,
+   "damageTaken": 1536,
    "clearSeconds": [
-    10.2,
-    22.5,
-    5.7
+    11.2,
+    33.6,
+    13.9
    ]
   },
   {
    "name": "heavier casts (windup x2)",
-   "cleared": 4,
+   "cleared": 4.3,
    "clearedMin": 3,
    "clearedMax": 5,
-   "downs": 7.5,
-   "wipes": 3.3,
-   "kills": 38.5,
-   "damageTaken": 1467.3,
+   "downs": 9.8,
+   "wipes": 4.3,
+   "kills": 33.8,
+   "damageTaken": 1670,
    "clearSeconds": [
     10.8,
-    13.1,
-    9.1,
-    28.1,
-    21.5
+    14.3,
+    10.3,
+    46.1,
+    12.2
    ]
   }
  ],
  "survive": [
   {
    "seed": 1,
-   "cleared": 3,
-   "fell": true,
-   "clearSeconds": "16 22.6 29.3",
-   "minHp": 0
+   "cleared": 4,
+   "fell": false,
+   "clearSeconds": "15.9 20.6 25.7 43.7",
+   "minHp": 1
   },
   {
    "seed": 2,
    "cleared": 3,
    "fell": true,
-   "clearSeconds": "15.3 23.6 25.5",
+   "clearSeconds": "15.2 21.7 24.4",
    "minHp": 0
   },
   {
    "seed": 3,
    "cleared": 2,
    "fell": true,
-   "clearSeconds": "15 19.8",
+   "clearSeconds": "15.3 18.7",
    "minHp": 0
   },
   {
    "seed": 4,
-   "cleared": 1,
+   "cleared": 2,
    "fell": true,
-   "clearSeconds": "15.7",
+   "clearSeconds": "15.6 18.9",
    "minHp": 0
   },
   {
    "seed": 5,
-   "cleared": 2,
-   "fell": true,
-   "clearSeconds": "15.7 23.1",
+   "cleared": 4,
+   "fell": false,
+   "clearSeconds": "15.6 29.4 38.8 68.2",
    "minHp": 0
   },
   {
    "seed": 6,
-   "cleared": 3,
+   "cleared": 1,
    "fell": true,
-   "clearSeconds": "15.9 19.4 16.7",
+   "clearSeconds": "15.1",
    "minHp": 0
   },
   {
    "seed": 7,
-   "cleared": 4,
-   "fell": false,
-   "clearSeconds": "15.1 33 23.4 53.7",
-   "minHp": 39
+   "cleared": 3,
+   "fell": true,
+   "clearSeconds": "15.1 32.5 27.9",
+   "minHp": 0
   },
   {
    "seed": 8,
-   "cleared": 3,
+   "cleared": 2,
    "fell": true,
-   "clearSeconds": "15.1 23.8 33.2",
+   "clearSeconds": "15.1 22",
    "minHp": 0
   }
  ]

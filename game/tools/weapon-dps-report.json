@@ -43,27 +43,27 @@
   },
   {
    "row": "Flame sword strike",
-   "dps10": 9.8,
-   "dps30": 10.8,
+   "dps10": 10.4,
+   "dps30": 11.6,
    "runes30": 2,
-   "perRune30": 161.8,
-   "dmg30": 324
+   "perRune30": 173.9,
+   "dmg30": 348
   },
   {
    "row": "Flame sword heavy",
-   "dps10": 6,
-   "dps30": 7,
+   "dps10": 6.5,
+   "dps30": 7.7,
    "runes30": 2,
-   "perRune30": 105,
-   "dmg30": 210
+   "perRune30": 114.8,
+   "dmg30": 230
   },
   {
    "row": "Flame sword sweep",
-   "dps10": 8.3,
-   "dps30": 8.7,
+   "dps10": 8.8,
+   "dps30": 9.4,
    "runes30": 3,
-   "perRune30": 87.4,
-   "dmg30": 262
+   "perRune30": 93.8,
+   "dmg30": 282
   },
   {
    "row": "Stone maul strike",
@@ -195,19 +195,19 @@
   },
   {
    "row": "Fire spray",
-   "dps10": 10.5,
-   "dps30": 12.1,
+   "dps10": 11.4,
+   "dps30": 13.2,
    "runes30": 11,
-   "perRune30": 32.9,
-   "dmg30": 362
+   "perRune30": 36,
+   "dmg30": 396
   },
   {
    "row": "Fire spray x2",
-   "dps10": 22.8,
-   "dps30": 26.2,
+   "dps10": 24.7,
+   "dps30": 28.7,
    "runes30": 22,
-   "perRune30": 35.7,
-   "dmg30": 786
+   "perRune30": 39.1,
+   "dmg30": 861
   },
   {
    "row": "Earth rock",

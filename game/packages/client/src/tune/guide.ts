@@ -39,7 +39,7 @@ const HELD: HowLine = ['Cost', 'Free for {rhythm.naturalChannel} s, then {rhythm
 const held = (s: Spell): HowLine => ((s.els as readonly string[]).some((e) => e === 'ice' || e === 'steam') ? [HELD[0], `${HELD[1].slice(0, -1)}; Ice and Steam count twice.`] : HELD);
 const CHARGED: HowLine = ['Charge', '{charge.fullSec} s × √runes. A tap hits at half and spends {charge.minShare} of the runes.'];
 
-const grows = (e: string): string => (e === 'steam' ? 'Each extra rune adds about {combat.formScaling} of one' : GROW);
+const grows = (e: string): string => (e === 'steam' ? 'Each extra Steam adds a little more than the first' : GROW);
 /** An element's one hit all round, or in a burst. */
 const blastHit = (e: string, more = ''): HowLine => ['Damage', `${base(e)}${BLAST[e] ?? ''}${e === 'earth' || e === 'arcane' ? CLOSE : ''}${more}. ${grows(e)}.`];
 

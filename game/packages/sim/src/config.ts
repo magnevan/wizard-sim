@@ -218,9 +218,9 @@ export const STATUS = {
   /**
    * Burning is a pool of damage on the body. A hit adds burnShareFire x its Fire damage (nothing of the other elements'), and the
    * pool burns at the rate that spends it in `burn` seconds. A new hit can raise that rate, never lower it: what is too little
-   * to burn hotter burns longer. It has no ceiling. why: design/2026-12-23-burn-from-fire-alone
+   * to burn hotter burns longer. It has no ceiling. At 1.75 one Fire ring still kills a goblin (30 HP). why: design/2026-12-23-burn-from-fire-alone
    */
-  burn: 4, burnShareFire: 1.5,
+  burn: 4, burnShareFire: 1.75,
   /**
    * Burn-only sources, per Fire rune in them. A fire floor lights you for burnFloorTouch on contact, then adds burnFloorRate
    * a second while you stand in it (a brush is forgivable, standing in fire isn't). A fire aura adds

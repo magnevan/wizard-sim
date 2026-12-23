@@ -357,6 +357,18 @@ describe('Force casts', () => {
     expect(said).toBeCloseTo(from - b.hp[dummy], 4);
   });
 
+  it('a doused body lit again burns from nothing, and a short burn on a burning body only adds to it', () => {
+    const { w, d, dummy } = range(2), b = w.bodies;
+    ignite(w, dummy, 200, 0); d.tick({}, 10);
+    b.burn[dummy] = 0; // a douse
+    ignite(w, dummy, 8, 0);
+    expect(b.burnPool[dummy]).toBe(8);
+    expect(b.burnRate[dummy]).toBeCloseTo(8 / T(STATUS.burn), 10);
+    ignite(w, dummy, 18, 0, T(3)); // an imp's bite, 3 s, while 4 s are left
+    expect(b.burn[dummy]).toBe(T(STATUS.burn));
+    expect(b.burnRate[dummy]).toBeCloseTo(26 / T(STATUS.burn), 10);
+  });
+
   it('shock is a chance: a Lightning channel stuns now and then but never locks, and a big body less often', () => {
     const stunned = (maxHp: number) => {
       const { w, d, dummy } = range();

@@ -222,7 +222,7 @@ export function lateInfirmary(w: World): void {
   const inf = w.inf!, b = w.bodies, groups = vineGroups(w.def), wellG = groups.indexOf('well');
   let struck = false;
   for (const e of w.events) {
-    if (e.kind !== 'hit' || e.src === undefined || e.src < 0 || e.src >= MAX_SEATS || e.who < MAX_SEATS || e.who >= MAX_BODIES) continue;
+    if (e.kind !== 'hit' || e.dot || e.src === undefined || e.src < 0 || e.src >= MAX_SEATS || e.who < MAX_SEATS || e.who >= MAX_BODIES) continue; // a knot scratches back at blows, not at its own burning
     const g = inf.tag[e.who] - 1;
     if (g < 0 || b.kind[e.src] !== KIND.wizard || b.hp[e.src] <= 0) continue;
     struck = true;

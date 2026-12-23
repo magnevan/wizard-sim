@@ -1,7 +1,7 @@
 /**
  * The well that feeds a pylon of the academy's shield: a ball on a stone foot in the pylons' own bronze and enamel, ringed by
  * six glass shields on hinges. Broken, the shields have fallen open, unevenly, and the ball is dull. Hands on it swing them
- * up one after another; closed, they overlap in a ring, the ball burns white over their tops, and its light runs down a
+ * up one after another; closed, they meet in a ring, the ball burns white over their tops, and its light runs down a
  * short channel to the pylon. Only the ball and the channel are lit: a well holds nothing, so nothing in it may look like a level.
  * why: design/2026-12-23-the-shield-wells-look
  */
@@ -10,40 +10,58 @@ import { canvasTex } from '../world/kit-lights';
 import { PITCH } from './camera3d';
 import { Build, ENAMEL, GOLD, METAL, STONE, STONES, col, haloTex, smooth, type Rgb, type V3 } from './shield-line';
 
-const BRONZE = col(0x8a7040), DARK = col(0x14201f);
+const BRONZE = col(0x8a7040), RIM = col(0xb08a44), DARK = col(0x14201f);
 /** The stone foot's radius, and the ball's radius and height, u. */
 const FOOT = 1.95, BALL = { r: 0.5, up: 1.42 };
 /** The shields: how many, u out and up their hinges are, u tall, half their width at the hinge and at the widest, how far they bulge out, and u every other one stands further in, so they overlap. */
-const SHIELD = { n: 6, out: 1.4, up: 0.5, tall: 1.58, foot: 0.48, wide: 0.86, bulge: 0.2, nested: 0.09 } as const;
+const SHIELD = { n: 6, out: 1.42, up: 0.62, tall: 1.58, foot: 0.62, wide: 0.89, bulge: 0.2, nested: 0.07 } as const;
 /** How far each has fallen open, in turns of its hinge from upright (rad), from the south-east round by the south: those at the back lean, so they show. */
-const FALLEN = [1.58, 1.74, 1.5, 1.12, 0.72, 1.22] as const;
+const FALLEN = [1.24, 1.38, 1.16, 0.9, 0.62, 0.98] as const;
 /** The order they swing up in, and how far in they lean when closed (rad). */
 const ORDER = [0, 3, 1, 4, 2, 5] as const, CLOSED = -0.07;
 /** Half the channel's width inside its lips, u. */
 const BED = 0.13;
 const DULL = new THREE.Color(0x4d4a48), WHITE = new THREE.Color(0xfff6e4);
 
-/** A shield's half width at the share `t` of its height: broad at the shoulder, drawn in to a point. */
-const half = (t: number): number => (t < 0.42 ? SHIELD.foot + (SHIELD.wide - SHIELD.foot) * smooth(t / 0.42) : SHIELD.wide * Math.max(0, 1 - ((t - 0.42) / 0.58) ** 2.1) ** 0.8);
+/** A shield's half width at the share `t` of its height: broad from low down to the shoulder, so closed they meet edge to edge, then drawn in to a point. */
+const half = (t: number): number => (t < 0.3 ? SHIELD.foot + (SHIELD.wide - SHIELD.foot) * smooth(t / 0.3) : t < 0.58 ? SHIELD.wide : SHIELD.wide * Math.max(0, 1 - ((t - 0.58) / 0.42) ** 1.7));
 /** A point of the closed shield, from its hinge: x out from the well, y up, z along the ring. `lift`: u out from its face. */
 function plate(s: number, t: number, lift = 0): V3 {
   const r = SHIELD.out + SHIELD.bulge * Math.sin(Math.PI * Math.min(1, t * 1.1)) + lift, a = s / (SHIELD.out + SHIELD.bulge);
   return [r * Math.cos(a) - SHIELD.out, t * SHIELD.tall, r * Math.sin(a)];
 }
 
-/** One shield's metal: its frame, a stud of enamel at its point, and two knuckles on its hinge. */
+/** One shield's metal: its frame, a stud of enamel at its point, and its half of the hinge. */
 function frame(): THREE.BufferGeometry {
-  const g = new Build(true), line: [number, number][] = [], n = 14;
-  for (let i = -2; i <= 2; i++) line.push([(i / 2) * SHIELD.foot, 0]);
+  const g = new Build(true), line: [number, number][] = [], n = 20, round = 8;
+  for (let i = -3; i <= 3; i++) line.push([(i / 3) * SHIELD.foot, 0]);
   for (let i = 1; i <= n; i++) { const t = Math.sin((i / n) * Math.PI / 2); line.push([half(t), t]); }
   for (let i = n - 1; i >= 1; i--) { const t = Math.sin((i / n) * Math.PI / 2); line.push([-half(t), t]); }
-  const mid = 0.45, IN = 0.8, ring = (k: number): V3[] => {
-    const [s, t] = line[k % line.length], si = s * IN, ti = mid + (t - mid) * (t < mid ? 0.78 : 0.82);
-    return [plate(s, t, -0.06), plate(s, t, 0.06), plate(si, ti, 0.08), plate(si, ti, -0.08)];
+  // a rounded bar bent along that line, its light running on from one length to the next
+  const mid = 0.45, bar = line.map(([s, t]) => {
+    const si = s * 0.8, ti = mid + (t - mid) * (t < mid ? 0.78 : 0.82);
+    return Array.from({ length: round }, (_, j): V3 => {
+      const a = (j / round) * Math.PI * 2, e = 0.5 - 0.5 * Math.cos(a);
+      return plate(s + (si - s) * e, t + (ti - t) * e, 0.085 * Math.sin(a));
+    });
+  });
+  const L = line.length, at = (k: number, j: number): V3 => bar[(k + L) % L][(j + round) % round];
+  const mean = (r: V3[], e: number): number => r.reduce((q, p) => q + p[e], 0) / round, heart = bar.map((r): V3 => [mean(r, 0), mean(r, 1), mean(r, 2)]);
+  const normal = (k: number, j: number): V3 => {
+    const [a, b, c, d] = [at(k + 1, j), at(k - 1, j), at(k, j + 1), at(k, j - 1)], u = a.map((q, e) => q - b[e]), v = c.map((q, e) => q - d[e]);
+    const m: V3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], h = heart[(k + L) % L], p = at(k, j);
+    const l = (Math.hypot(...m) || 1) * (m[0] * (p[0] - h[0]) + m[1] * (p[1] - h[1]) + m[2] * (p[2] - h[2]) < 0 ? -1 : 1);
+    return [m[0] / l, m[1] / l, m[2] / l];
   };
-  // (its inside is gilt too: fallen open, that is the side that shows)
-  const tone: Rgb[] = [BRONZE, GOLD, BRONZE, GOLD];
-  for (let k = 0; k < line.length; k++) { const a = ring(k), b = ring(k + 1); for (let e = 0; e < 4; e++) g.quad(a[e], a[(e + 1) % 4], b[(e + 1) % 4], b[e], tone[e]); }
+  let run = 0;
+  for (let k = 0; k < L; k++) {
+    const long = Math.hypot(...heart[(k + 1) % L].map((q, e) => q - heart[k][e]));
+    for (let j = 0; j < round; j++) {
+      const put = (dk: number, dj: number) => { const e = (j + dj) / round; g.vert(at(k + dk, j + dj), normal(k + dk, j + dj), RIM, (run + dk * long) * 0.3, 0.55 + 0.4 * (e < 0.5 ? e : 1 - e)); };
+      for (const [dk, dj] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) put(dk, dj);
+    }
+    run += long;
+  }
   // the stud
   const [cx, cy] = plate(0, 0.88, 0.05), disc = (r0: number, x0: number, r1: number, x1: number, c: Rgb) => {
     for (let i = 0; i < 10; i++) {
@@ -53,8 +71,25 @@ function frame(): THREE.BufferGeometry {
     }
   };
   for (const e of [1, -1]) { disc(0.19, 0, 0.17, 0.07 * e, GOLD); disc(0.17, 0.07 * e, 0.12, 0.07 * e, GOLD); disc(0.12, 0.07 * e, 0, 0.13 * e, ENAMEL); }
-  for (const s of [-0.26, 0.26]) box(g, [-0.09, -0.09, s - 0.09], [0.11, 0.12, s + 0.09], GOLD);
+  // its knuckle, with a strap up both faces
+  barrel(g, 0, 0, -0.17, 0.17, 0.155, GOLD);
+  box(g, [0.05, 0, -0.09], [0.14, 0.3, 0.09], GOLD); box(g, [-0.12, 0, -0.09], [-0.03, 0.3, 0.09], GOLD);
   return g.mesh(METAL).geometry;
+}
+/** The half of a hinge that stays on the foot: a leaf bolted to the deck and a knuckle at each end of the pin. */
+function leaf(): THREE.BufferGeometry {
+  const g = new Build(true), low = 0.5 - SHIELD.up;
+  for (const e of [-1, 1]) { const a = 0.2 * e, b = 0.4 * e; barrel(g, 0, 0, Math.min(a, b), Math.max(a, b), 0.155, GOLD); box(g, [-0.3, low, Math.min(a, b)], [0.02, low + 0.1, Math.max(a, b)], RIM); }
+  barrel(g, 0, 0, -0.46, 0.46, 0.08, BRONZE);
+  return g.mesh(METAL).geometry;
+}
+/** A short round bar along z. */
+function barrel(g: Build, x: number, y: number, z0: number, z1: number, r: number, c: Rgb): void {
+  for (let i = 0, n = 12; i < n; i++) {
+    const p = (k: number, z: number): V3 => [x + Math.cos((k / n) * Math.PI * 2) * r, y + Math.sin((k / n) * Math.PI * 2) * r, z];
+    g.quad(p(i, z0), p(i + 1, z0), p(i + 1, z1), p(i, z1), c);
+    g.quad([x, y, z1], p(i, z1), p(i + 1, z1), [x, y, z1], c); g.quad([x, y, z0], p(i + 1, z0), p(i, z0), [x, y, z0], c);
+  }
 }
 function box(g: Build, [x0, y0, z0]: V3, [x1, y1, z1]: V3, c: Rgb): void {
   g.quad([x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], c);
@@ -118,13 +153,13 @@ export class ShieldWell {
     const ball = new THREE.SphereGeometry(BALL.r, 24, 16), dark = new THREE.Mesh(ball, this.dull);
     dark.position.y = BALL.up; dark.castShadow = true;
     this.group.add(dark);
-    const rim = frame(), sheet = pane();
+    const rim = frame(), sheet = pane(), foot = leaf();
     for (let n = 0; n < SHIELD.n; n++) {
-      const a = ((n + 0.5) / SHIELD.n) * Math.PI * 2, out = SHIELD.out - (n & 1 ? SHIELD.nested : 0), round = new THREE.Group(), hinge = new THREE.Group(), metalwork = new THREE.Mesh(rim, METAL);
+      const a = ((n + 0.5) / SHIELD.n) * Math.PI * 2, out = SHIELD.out - (n & 1 ? SHIELD.nested : 0), round = new THREE.Group(), hinge = new THREE.Group(), metalwork = new THREE.Mesh(rim, METAL), stays = new THREE.Mesh(foot, METAL);
       round.position.set(Math.cos(a) * out, SHIELD.up, Math.sin(a) * out); round.rotation.y = -a;
-      metalwork.castShadow = metalwork.receiveShadow = true;
+      metalwork.castShadow = metalwork.receiveShadow = stays.castShadow = stays.receiveShadow = true;
       hinge.add(metalwork, new THREE.Mesh(sheet, this.glass));
-      round.add(hinge); this.group.add(round); this.shields.push(hinge);
+      round.add(stays, hinge); this.group.add(round); this.shields.push(hinge);
     }
 
     const lit = new THREE.Mesh(new THREE.SphereGeometry(BALL.r * 1.02, 24, 16), this.hot), glow = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4), this.halo);

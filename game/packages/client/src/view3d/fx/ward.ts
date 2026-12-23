@@ -1,28 +1,16 @@
 import * as THREE from 'three';
-import { ARMS, DISPELLED, EL, EV, MAX_SEATS, N_EL, WARD, opened, type World } from '@wizard-sim/sim';
+import { ARMS, DISPELLED, EV, MAX_SEATS, N_EL, WARD, opened, type World } from '@wizard-sim/sim';
 import { bodyHeight } from '../hud-marks';
 import { glassCoats, holdOf } from './force-field';
 import type { StandinFrame } from './standins';
 import type { Batch, RGB } from './standins-batch';
 import { sceneX, sceneZ } from '../scene-map';
-import { surface, wardKnobs } from './ward-glass';
+import { arcOf, arcOver, dyes, growthOf } from './ward-arc';
+import { surface } from './ward-glass';
 import { FirstUse } from './first-use';
 
-// Same order as the field's coats, followed by physical resistance.
-const dyes: RGB[] = [
-  [1, 0.52, 0.04],
-  [1, 0.12, 0.005],
-  [0.42, 0.82, 1],
-  [0.01, 0.47, 0.83],
-  [0.49, 0.08, 1],
-  [0.13, 0.92, 0.19],
-  [1, 0.026, 0.37],
-  [0.96, 0.69, 0.55],
-  [0.61, 0.31, 0.12],
-];
+/** The coat id (ward-arc.ts dyes) of each resistance column. */
 const resistance = [8, 1, 2, 4, 6];
-/** Life's coat id: it has no colour of its own here, since the wizard grows (bodies.ts) and the health bar gets a segment (hud-marks.ts). */
-const LIFE = 5;
 interface Contact { dx: number; dz: number }
 interface Skin extends Contact {
   tick: number;
@@ -48,13 +36,13 @@ type At = (i: number) => [number, number];
 
 export class WardFx {
   readonly group = new THREE.Group();
-  private meshes: { mesh: THREE.Mesh; material: THREE.ShaderMaterial; source: THREE.Mesh; outer?: THREE.Mesh[] }[] = [];
+  private meshes: { mesh: THREE.Mesh; material: THREE.ShaderMaterial; source: THREE.Mesh }[] = [];
   /**
    * One of each look on a mesh that is never drawn, so its program is there before the first wearer and stays after the
-   * last. The loading screen compiles the mirror, each element follows in play, and a mix once it is worn.
+   * last. The loading screen compiles the mirror, and the imbue's elements follow in play.
    * why: code/2026-12-23-shields-ready-soon-after-load
    */
-  private looks = new Map<string, THREE.Mesh>();
+  private looks = new Map<number, THREE.Mesh>();
   /** Those meshes, in no scene (a frame shouldn't walk them), but for the mirror, which the warm-up has to find. */
   private readonly kept = new THREE.Group();
   private readonly shape = new THREE.BufferGeometry();
@@ -66,18 +54,17 @@ export class WardFx {
 
   constructor() {
     for (const name of ['position', 'normal']) this.shape.setAttribute(name, new THREE.BufferAttribute(new Float32Array(9), 3));
-    for (let id = 0; id < 8; id++) this.keep(id ? [id] : []);
+    for (const id of [0, ...resistance]) if (id < 8) this.keep(id);
   }
 
-  private keep(ids: number[]): THREE.Mesh {
-    const key = ids.join('.');
-    let mesh = this.looks.get(key);
+  private keep(id: number): THREE.Mesh {
+    let mesh = this.looks.get(id);
     if (!mesh) {
       // (skinned, as a wizard's body is: that is part of the program)
-      mesh = new THREE.SkinnedMesh(this.shape, surface(ids));
+      mesh = new THREE.SkinnedMesh(this.shape, surface(id));
       mesh.name = 'ward.kept'; mesh.visible = false;
-      this.looks.set(key, mesh);
-      if (ids.length) { this.kept.add(mesh); this.firstUse.later(mesh); } else this.group.add(mesh);
+      this.looks.set(id, mesh);
+      if (id) { this.kept.add(mesh); this.firstUse.later(mesh); } else this.group.add(mesh);
     }
     return mesh;
   }
@@ -195,24 +182,22 @@ export class WardFx {
       const i = key >> 1,
         faint = key & 1,
         [x, z] = at(i),
-        h = bodyHeight(w, i);
-      const coat = faint ? [a.dye, 0.65, 0, 0] : glassCoats(s.wardEls, i * N_EL);
-      const worn = coat.filter((id, j) => j % 2 === 0 && id > 0 && id < 8);
-      // until its program is ready it wears its lead elements alone, or the bare mirror
-      let ids = worn;
-      while (ids.length && !this.firstUse.ready(this.keep(ids))) ids = ids.slice(0, -1);
-      const name = 'ward.' + (ids.join('.') || (faint ? 'physical' : 'mirror'));
+        grow = growthOf(w, i),
+        h = bodyHeight(w, i) * grow;
+      // the imbue takes its element's look (bare until its program is ready), a ward the gold of the plain one
+      const dyed = faint && a.dye < 8 && this.firstUse.ready(this.keep(a.dye)) ? a.dye : 0;
+      const name = 'ward.' + (dyed || (faint ? 'physical' : 'mirror'));
       const source = f.wardMesh?.(i);
       if (!source) continue;
       let slot = this.meshes[used];
       if (!slot || slot.source !== source) {
         if (slot) {
-          this.group.remove(slot.mesh); for (const o of slot.outer ?? []) this.group.remove(o);
+          this.group.remove(slot.mesh);
           slot.material.dispose();
         }
         // A shallow clone shares the geometry, skeleton and bind transform.
         // Keep its matrix in scene space for skinning, then shift into FX space in GLSL.
-        const material = surface(ids);
+        const material = surface(dyed);
         const mesh = source.clone(false);
         mesh.material = material;
         mesh.matrixAutoUpdate = false;
@@ -222,7 +207,7 @@ export class WardFx {
         slot = this.meshes[used] = { mesh, material, source };
       } else if (slot.mesh.name !== name) {
         slot.material.dispose();
-        slot.mesh.material = slot.material = surface(ids);
+        slot.mesh.material = slot.material = surface(dyed);
         slot.mesh.name = name;
       }
       used++;
@@ -240,56 +225,19 @@ export class WardFx {
       U.origin.value.set(sceneX(0), 0, sceneZ(0));
       U.center.value.set(x, y, z, halfHeight);
       const age = Math.max(0, f.t - a.born / 60);
-      if (!faint && !wardKnobs.k.uKLook.v) spill(B, x, y, z, r, h, age, strength, coat);
       U.uTime.value = f.t;
-      U.coat.value.fromArray(coat);
-      U.state.value.set(strength, age, faint, Number(!faint && !!s.wardEls[i * N_EL + EL.life - 1]));
-      if (coat.length > 4) U.extras.value.set(coat[4], coat[5], coat[6] ?? 0, coat[7] ?? 0);
-      U.dye.value.fromArray(dyes[a.dye]);
-      const hues = worn.filter((id) => id !== LIFE);
-      hues.slice(0, 4).forEach((id, n) => U.hues.value[n].fromArray(dyes[id]));
-      U.hueN.value = Math.min(4, hues.length);
+      U.coat.value.set(faint ? a.dye : 0, 0.65, 0, 0);
+      U.state.value.set(strength, age, faint);
+      U.dye.value.fromArray(dyes[faint ? a.dye : 0]);
       const len = Math.hypot(a.dx, a.dz) || 1;
       U.strike.value.set(a.dx / len, -0.08, a.dz / len, dt);
-      const outside = !faint && hues.length > 0 && wardKnobs.k.uKLook.v === 2;
-      // each shell lays down its depth first and then colours only its nearest layer, so folds never show through each other
-      if (outside && !slot.outer) slot.outer = [0.15, 0.09, 0.04].flatMap((d, n) => [false, true].map((ink) => {
-        const o = source.clone(false), m = surface(ids);
-        o.geometry = smooth(source.geometry);
-        o.matrixAutoUpdate = false; o.castShadow = o.receiveShadow = false; o.name = 'ward.outer'; m.side = THREE.BackSide;
-        m.colorWrite = ink; m.depthWrite = !ink; m.depthFunc = ink ? THREE.EqualDepth : THREE.LessEqualDepth;
-        o.renderOrder = 20 + 2 * n + Number(ink);
-        Object.assign(m.uniforms, { ...U, outer: { value: d } }); o.material = m; this.group.add(o);
-        return o;
-      }));
-      for (const o of slot.outer ?? []) { o.visible = outside; o.matrix.copy(mesh.matrix); o.matrixWorldNeedsUpdate = true; }
-      if (!faint && hues.length) {
-        const look = wardKnobs.k.uKLook.v;
-        if (look === 1) arcOver(B, x, y - halfHeight, z, f.t, age, strength, hues);
-        if (look === 3) ringRound(B, x, y - halfHeight, z, f.t, age, strength, hues);
-        if (look === 4) ringFeet(B, x, z, f.t, age, strength, hues);
-      }
+      const colours = faint ? [] : arcOf(w, i);
+      if (colours.length) arcOver(B, x, y - halfHeight, z, f.t, age, strength, dt < 0.25 ? 1 - dt / 0.25 : 0, grow, colours);
       // Each bolt carries a separate glint, even when a second hits before the first ripple fades.
       for (let j = list.length - 1; j >= 0 && list[j].tick >= (f.t - 0.18) * 60; j--) {
         const hit = list[j];
         if (hit.tick !== hit.hit || hit.born !== a.born) continue;
         this.flash(B, f, x, y, z, r, hit, Math.max(0, f.t - hit.tick / 60), faint ? 0.45 : 1);
-      }
-      if (U.state.value.w && !wardKnobs.k.uKLook.v) {
-        for (let j = 0; j < 19; j++) {
-          const p = (age * 0.47 + j * 0.013) % 1,
-            angle = j * 2.4 + p * 2;
-          const size = Math.sin(p * Math.PI) * (0.092 + 0.065 * (j % 3));
-          B.blob(
-            B.glowBuf,
-            x + r * Math.cos(angle),
-            y + h * (p - 0.5),
-            z + r * Math.sin(angle),
-            size,
-            [1.2, 1.7, 0.28],
-            strength
-          );
-        }
       }
     }
     for (; used < this.meshes.length; used++) this.meshes[used].mesh.visible = false;
@@ -340,80 +288,6 @@ export class WardFx {
   }
 }
 
-type V3 = [number, number, number];
-/** The same body with one normal per point in space, so a shell pushed out along them has no cracks at hard edges. */
-const smoothed = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
-function smooth(g: THREE.BufferGeometry): THREE.BufferGeometry {
-  let out = smoothed.get(g);
-  if (out) return out;
-  out = g.clone();
-  const p = g.attributes.position, n = g.attributes.normal, sum = new Map<string, THREE.Vector3>(), v = new THREE.Vector3();
-  const key = (i: number) => [p.getX(i), p.getY(i), p.getZ(i)].map((c) => Math.round(c * 2000)).join();
-  for (let i = 0; i < p.count; i++) { const k = key(i); v.fromBufferAttribute(n, i); const q = sum.get(k); if (q) q.add(v); else sum.set(k, v.clone()); }
-  const flat = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) v.copy(sum.get(key(i))!).normalize().toArray(flat, 3 * i);
-  out.setAttribute('normal', new THREE.BufferAttribute(flat, 3));
-  smoothed.set(g, out);
-  return out;
-}
-/** A curve of light: `on(a, r)` places angle a at r u off its middle line; bright in the middle, soft at both sides, `k(f)` its width and strength along it (f 0..1). */
-function lightCurve(B: Batch, on: (a: number, r: number) => V3, a0: number, a1: number, dyeAt: RGB | ((f: number) => RGB), live: number, w: number, k: (f: number) => number, hot: (f: number) => number): void {
-  const N = 40, prof: [number, number, number][] = [[-1, 0, 0], [-0.3, 0.42, 0.95], [0, 0.5, 1], [0.3, 0.42, 0.95], [1, 0, 0]];
-  for (let j = 0; j < N; j++) {
-    const f0 = j / N, f1 = (j + 1) / N, m = (f0 + f1) / 2, k0 = k(f0), k1 = k(f1), a = live * Math.min(1, 1.3 * k(m)), h = hot(m), dye = typeof dyeAt === 'function' ? dyeAt(m) : dyeAt;
-    if (a < 0.01) continue;
-    const p0 = a0 + (a1 - a0) * f0, p1 = a0 + (a1 - a0) * f1;
-    const quads = (buf: Batch['glowBuf'], scale: number, col: RGB, gain: number, c: 1 | 2): void => {
-      for (let n = 0; n + 1 < prof.length; n++) {
-        const [r0, ...u] = prof[n], [r1, ...v] = prof[n + 1];
-        B.quad(buf, on(p0, r0 * w * scale * k0), on(p1, r0 * w * scale * k1), on(p1, r1 * w * scale * k1), on(p0, r1 * w * scale * k0), col, a * gain * u[c - 1], col, a * gain * v[c - 1]);
-      }
-    };
-    quads(B.glowBuf, 2.6, dye, 0.55, 1);
-    quads(B.tintBuf, 1, dye, 1, 2);
-    quads(B.glowBuf, 0.55, [0.6 * dye[0] + 1.1 * h, 0.6 * dye[1] + 1.05 * h, 0.6 * dye[2] + 0.95 * h], 0.4 + 0.6 * h, 2);
-  }
-}
-/** A light running along a curve at f = p (0..1). */
-const runner = (p: number, wide = 0.12) => (f: number): number => { const d = Math.abs(((f - p + 1.5) % 1) - 0.5); return Math.exp(-((d / wide) ** 2)); };
-
-/** The colour at p (turns, any number) of a loop through the worn elements, each held a while and then melting into the next. */
-function flow(ids: number[], p: number): RGB {
-  const at = (((p % 1) + 1) % 1) * ids.length, n = Math.floor(at), e = Math.max(0, Math.min(1, (at - n - 0.25) * 2)), k = e * e * (3 - 2 * e);
-  const a = dyes[ids[n % ids.length]], b = dyes[ids[(n + 1) % ids.length]];
-  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
-}
-/** A half arc over the head. A mix's colours flow along it. */
-function arcOver(B: Batch, x: number, g: number, z: number, t: number, age: number, hold: number, ids: number[]): void {
-  const R = B.right, U = B.up, open = 1 - (1 - Math.min(1, age / 0.35)) ** 3, live = open * Math.sqrt(hold);
-  // drawn a step nearer the camera, or a goblin right behind the wizard covers half of it
-  const d = new THREE.Vector3(B.eye.x - x, B.eye.y - g - 2.5, B.eye.z - z).normalize().multiplyScalar(1.2);
-  x += d.x; g += d.y; z += d.z;
-  const on = (a: number, r: number): V3 => {
-    const q = 1.2 + r, c = q * Math.sin(a), s = q * Math.cos(a);
-    return [x + R.x * c + U.x * s, g + 1.55 + R.y * c + U.y * s, z + R.z * c + U.z * s];
-  };
-  lightCurve(B, on, -1.2 * open, 1.2 * open, (f) => flow(ids, f - 0.16 * t), live * (0.9 + 0.1 * Math.sin(2.2 * t)), 0.15, (f) => Math.sin(Math.PI * f) ** 0.8, runner(-0.2 + 1.4 * ((t * 0.4) % 1)));
-}
-/** A slim ring round the shoulders, tilting slowly; the body hides its far side. A mix shares one ring. */
-function ringRound(B: Batch, x: number, g: number, z: number, t: number, age: number, hold: number, ids: number[]): void {
-  const open = 1 - (1 - Math.min(1, age / 0.4)) ** 3, live = open * Math.sqrt(hold), part = Math.PI * 2 / ids.length;
-  const on = (a: number, r: number): V3 => {
-    const q = (0.98 + 0.25 * (1 - open)), tilt = 0.13 * Math.sin(a + 0.7 * t);
-    return [x + q * Math.cos(a) + B.up.x * r, g + 1.02 + tilt + B.up.y * r, z + q * Math.sin(a) + B.up.z * r];
-  };
-  ids.forEach((id, n) => lightCurve(B, on, t * 0.5 + n * part, t * 0.5 + (n + 1) * part, dyes[id], live, 0.085, () => 0.9, runner((t * 0.35) % 1, 0.08)));
-}
-/** A thin ring on the floor round the feet. A mix shares one ring. */
-function ringFeet(B: Batch, x: number, z: number, t: number, age: number, hold: number, ids: number[]): void {
-  const open = 1 - (1 - Math.min(1, age / 0.4)) ** 3, live = open * Math.sqrt(hold), part = Math.PI * 2 / ids.length;
-  const on = (a: number, r: number): V3 => {
-    const q = 0.92 * open + r, px = x + q * Math.cos(a), pz = z + q * Math.sin(a);
-    return [px, B.ground(px, pz) + 0.05, pz];
-  };
-  ids.forEach((id, n) => lightCurve(B, on, t * 0.4 + n * part, t * 0.4 + (n + 1) * part, dyes[id], live, 0.085, () => 1, runner((t * 0.35) % 1, 0.08)));
-}
-
 /** How long each pane of a ward takes to peel off an opened wizard (s), how many there are, and the gap between their starts. */
 const PEEL = 0.85, PANES = 5, PEEL_LAG = 0.09;
 /** A ward leaving an opened wizard: tall panes of its glass roll down from the top one after another, held at the hem, then slide off and thin to nothing. */
@@ -448,81 +322,6 @@ function peel(B: Batch, e: Break, t: number): void {
       const a = vert(iu, iv), b = vert(iu + 1, iv), c = vert(iu + 1, iv + 1), d = vert(iu, iv + 1);
       B.tri(B.glowBuf, a.p, b.p, c.p, a.c, a.a, b.c, b.a, c.c, c.a);
       B.tri(B.glowBuf, a.p, c.p, d.p, a.c, a.a, c.c, c.a, d.c, d.a);
-    }
-  }
-}
-
-// Carry a little of the coat beyond the silhouette. The wall-sized features in the
-// glass alone can shrink to subpixel lines on a wizard at the game camera.
-function spill(B: Batch, x: number, y: number, z: number, r: number, h: number, age: number, hold: number, coat: number[]): void {
-  const live = Math.min(1, age * 4) * Math.sqrt(hold);
-  for (let n = 0; n < coat.length; n += 2) {
-    const id = coat[n],
-      power = coat[n + 1];
-    if (!id || id === 5) continue;
-    // Keep a pair of secondary arcs on opposite visible edges, even at low power.
-    const flank = id === 4 && n > 0;
-    const count = flank ? 2 : Math.ceil((id === 4 ? 5 : 19) * power);
-    for (let j = 0; j < count; j++) {
-      const seed = flank ? Math.atan2(B.right.z, B.right.x) + j * Math.PI - 0.47 : j * 2.4 + id;
-      const a = seed + 0.24 * Math.sin(age * 2 + seed);
-      const phase = age * (id === 4 ? 2.4 : 0.65 + 0.14 * Math.cos(seed)) + j * (flank ? 0.5 : 0.618);
-      const p = phase % 1,
-        alpha = live * Math.sin(Math.PI * p);
-      const up = id !== 2 && id !== 3;
-      const radius = r * (0.81 + 0.38 * Math.sin(p * Math.PI));
-      const px = x + radius * Math.cos(a),
-        pz = z + radius * Math.sin(a),
-        py = y + h * (up ? p - 0.5 : 0.5 - p);
-      if (id === 4) {
-        const pts: [number, number, number][] = [];
-        for (let k = 0; k <= 10; k++) {
-          const q = k / 10,
-            angle = a + q * 0.94 + 0.15 * Math.sin(k * 21 + Math.floor(phase * 4));
-          const rad = r * (0.77 + 0.49 * Math.sin(q * Math.PI) + 0.11 * Math.sin(k * 17 + Math.floor(phase * 7)));
-          pts.push([x + rad * Math.cos(angle), y + h * (q - 0.5) * 0.72, z + rad * Math.sin(angle)]);
-        }
-        B.ribbon(B.glowBuf, pts, flank ? 0.27 : 0.19, dyes[id], alpha, [0.33, 0.04, 1], alpha, 0.05);
-        B.ribbon(B.glowBuf, pts, 0.083, [1.5, 1.2, 2], alpha, [1, 1, 1.6], alpha, 0.014);
-      } else if (id === 1) {
-        const rise = alpha * (0.36 + 0.52 * power);
-        const curl = 0.16 * Math.sin(3 * a + 6 * age);
-        const path: [number, number, number][] = [
-          [px, py, pz], [px + curl, py + rise * 0.44, pz], [px - curl * 0.55, py + rise, pz],
-        ];
-        B.ribbon(B.glowBuf, path, 0.21 * alpha, [1.2, 0.12, 0.002], alpha, [1, 0.036, 0.001], 0, 0.008);
-        B.ribbon(B.glowBuf, path, 0.104 * alpha, [2, 1.01, 0.033], alpha, [1.5, 0.32, 0.014], 0, 0.005);
-      } else if (id === 3) {
-        const dy = -(0.16 + 0.36 * power) * alpha;
-        B.ribbon(
-          B.glowBuf,
-          [
-            [px, py, pz],
-            [px + 0.05 * Math.sin(a), py + dy * 0.5, pz],
-            [px, py + dy, pz],
-          ],
-          0.115,
-          dyes[id],
-          alpha,
-          [0.35, 0.92, 1],
-          alpha,
-          0.018
-        );
-        B.blob(B.glowBuf, px, py, pz, 0.13, [0.42, 0.86, 1], alpha);
-      } else {
-        if (id === 7) {
-          // Let vapour boil up at the flanks without masking the robe.
-          const drift = p * (0.38 + 0.17 * Math.sin(a + age));
-          const across = Math.abs((px + drift - x) * B.right.x + (pz - z) * B.right.z);
-          const opacity = alpha * Math.min(1, (across / r) ** 2);
-          B.blob(B.glowBuf, px + drift, py, pz, 0.47 + p * 0.48, [0.29, 0.23, 0.25], opacity * 0.56);
-          B.blob(B.glowBuf, px + drift, py + 0.2, pz, 0.43 + p * 0.42, [1, 0.91, 0.83], opacity * 0.77);
-          continue;
-        }
-        const mist = id === 2;
-        if (mist) B.blob(B.tintBuf, px, py, pz, 0.44, dyes[id], alpha * 0.38);
-        B.blob(B.glowBuf, px, py, pz, mist ? 0.085 : 0.15, dyes[id], alpha);
-      }
     }
   }
 }

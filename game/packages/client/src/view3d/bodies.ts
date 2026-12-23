@@ -15,12 +15,13 @@
  * new tick itself, taking it as one step. No Pixi.
  */
 import * as THREE from 'three';
-import { ARCH, EL, KIND, MAX_BODIES, MAX_SEATS, normalHp, type World } from '@wizard-sim/sim';
+import { ARCH, EL, KIND, MAX_BODIES, type World } from '@wizard-sim/sim';
 import type { RigKind, RigState } from '../art/rig-state';
 import { castPoint, fxTime, instance, litLook, liveMeta, liveNow, model, pose, scopedKey, stringOf, type Inst, type LivePose, type Model, modelReady } from '../art/model-pose';
 import { DEATH_EASE, deathFrom, livePose, statusTint } from '../art/live-pose';
 import { FALLS, FALL_EASE, FALL_TURN, fallAt, type FallPlan } from '../art/death-falls';
 import { BodyTrack, modelOf, type Fallen } from './bodies-track';
+import { growthOf } from './fx/ward-arc';
 import type { BodyFx } from './fx/infusion';
 import type { Limb } from './body-pick';
 
@@ -161,7 +162,7 @@ export class Bodies3D {
         if (s.frozen > 0 || stopped) { const held = this.frozenPose.get(i); if (held) p = { ...held, flash: p.flash }; else this.frozenPose.set(i, p); }
         else this.frozenPose.delete(i);
         // a Life ward's extra health: they stand a little taller while it lasts (the picture only: they are as easy to hit as before)
-        const more = i < MAX_SEATS && b.hp[i] > 0 ? real.seats.lifeHp[i] / Math.max(1, normalHp(real, i)) : 0, big = 1 + 0.2 * (1 - Math.exp(-1.2 * more));
+        const big = growthOf(real, i);
         sh.grow = sh.grownAt < 0 ? big : big + (sh.grow - big) * Math.exp(-6 * Math.min(0.1, Math.abs(ct - sh.grownAt)));
         sh.grownAt = ct;
         if (s.guard) p.guardTime = real.clock[0] / 60;

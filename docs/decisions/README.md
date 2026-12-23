@@ -179,6 +179,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Visuals and deaths
 
 - 2026-12-23 · [The Regeneration aura is quiet](design/2026-12-23-quiet-regeneration-aura.md)
+- 2026-12-23 · [An elemental ward is an arc of light over the head, and Life makes you a little bigger](design/2026-12-23-ward-arc-over-the-head.md)
 - 2026-12-22 · [Archers shoot arrows: wood, iron and pale vanes, twice as fast](design/2026-12-22-archers-shoot-arrows.md)
 - 2026-12-22 · [The start court's teacher and graduates wear cream and navy](design/2026-12-22-court-people-cream-navy.md)
 - 2026-12-22 · [The wall at the ramps' foot gets a sun door, and a band of carved spells above the ramp](design/2026-12-22-ramp-foot-wall.md)
@@ -189,7 +190,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-17 · [Procedural for shape and placement, painted textures for organic surfaces](design/2026-12-17-painted-organic-surfaces.md)
 - 2026-12-13 · [Sigil looks like a chalk diagram that rises; its turret is an obelisk](design/2026-12-13-sigil-chalk-diagram.md)
 - 2026-12-13 · [Stone armour is a ring of orbiting slabs, and enemies stop at it](design/2026-12-13-stone-ward-slabs.md)
-- 2026-12-13 · [Glass wards are a skin on the body, not a bubble](design/2026-12-13-ward-skin-layer.md)
+- 2026-12-13 · [Glass wards are a skin on the body, not a bubble](design/2026-12-13-ward-skin-layer.md) · *superseded by [An elemental ward is an arc of light over the head, and Life makes you a little bigger](design/2026-12-23-ward-arc-over-the-head.md)*
 - 2026-12-10 · [Shield with Fire is the same glass, glowing hot](design/2026-12-10-shield-fire-hot-glass.md)
 - 2026-12-09 · [Time of day is set per visit to a place, and night is properly dark](design/2026-12-09-time-of-day-per-visit.md)
 - 2026-12-05 · [Shield's force field is a pane of glass](design/2026-12-05-shield-glass-pane.md)

@@ -1505,12 +1505,19 @@
         "crop/district tris: 17810 -> 18750 (gap 18744)",
         "crop/opening tris: 119900 -> 121530 (gap 121522)"
       ]
+    },
+    {
+      "date": "2026-12-23",
+      "why": "The shield fight's ground past the bridge (#627): a gully, a raised strip, a log road and its ramp are more floor outline in the one ground mesh",
+      "raised": [
+        "crop/district tris: 18750 -> 19550 (gap 19544)"
+      ]
     }
   ],
   "crop": {
     "district": {
       "walked": 1850,
-      "tris": 18750,
+      "tris": 19550,
       "work.ray tris aim": 4230,
       "work.ray tris aim /tick": 430
     },

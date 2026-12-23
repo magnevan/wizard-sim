@@ -151,7 +151,7 @@ async function packFile(file: string): Promise<Packed> {
 
 /** packFile, through the cache: <key>.json lists what a file became, each part in a file of its own. */
 async function cached(file: string): Promise<Packed> {
-  const own = [fileURLToPath(import.meta.url), join(dirname(fileURLToPath(import.meta.url)), 'src/world/stones-pack.ts')].map((f) => readFileSync(f));   // (a change to the packing leaves no stale result)
+  const own = [fileURLToPath(import.meta.url), join(dirname(fileURLToPath(import.meta.url)), 'src/world/stones-pack.ts'), join(dirname(fileURLToPath(import.meta.url)), '../../package-lock.json')].map((f) => readFileSync(f));   // (a change to the packing, or to the encoders' versions, leaves no stale result)
   const shared = file.endsWith('.glb') ? [...sharedPictures(dirname(file))].join() : '';
   const key = sha(...own, basename(file), shared, readFileSync(file)), index = join(CACHE, `${key}.json`);
   if (existsSync(index)) {

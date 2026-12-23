@@ -117,7 +117,7 @@ export function lineDone(w: World, key: LineKey): boolean {
   return !!tk && !!tk.told[id] && !waiting(w, key) && tk.state[PLACE_OF[id] * SLOTS + TS.line] !== id + 1;
 }
 
-/** Has line `key` been over for `s` seconds? */
+/** Has line `key` been over for `s` seconds (less, if it had to wait its turn)? */
 export const lineOver = (w: World, key: LineKey, s: number): boolean => lineDone(w, key) && w.clock[0] - w.talk!.told[lineId(key)] > T(LINES[lineId(key)].seconds + s);
 
 /** Is nothing being said or waiting where line `key` belongs? */

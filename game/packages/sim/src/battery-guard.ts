@@ -1,9 +1,9 @@
 /**
  * The sergeant comes to the battery. As the second group of the fight on foot leaves the trees she runs in by the south
  * gate, goes to the goblin nearest a wizard, puts it on its back with the yard's round swing, and goes back to the gate.
- * The fight won, she walks up beside the crystal to speak of it, and stays there until she has sent the party west.
  * From there she, one guard and whoever the party saved at the infirmary (patients.ts savedPatients) hold it. Once the
  * crystal is lit again one of them leaves to lead the party west (guide.ts, letGo).
+ * The fight won, she walks up beside the crystal to speak of it, and stays there until she has sent the party west.
  *
  *   COME    along the road and through the gate, once; on a return or a later start they are at their posts already.
  *   CHARGE  hers alone, once for each start of the fight on foot. RAISE, SWING, LEAN: the yard's swing, slow as ever.

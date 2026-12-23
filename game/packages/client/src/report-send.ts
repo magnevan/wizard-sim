@@ -52,6 +52,7 @@ function noteText(n: Note): string {
     case 'checkpoint': return `Checkpoint ${n.id}`;
     case 'seat': return `${seatName(n.seat)} is ${n.is === 'here' ? 'back' : n.is}`;
     case 'desync': return `DESYNC with ${seatName(n.seat)} at tick ${n.at} (ours ${Number(n.mine).toString(16)}, theirs ${Number(n.theirs).toString(16)})`;
+    case 'lag spike': return `Lag spike of ${n.ms} ms: ${n.why}`;
     case 'long frame': return `One frame took ${n.ms} ms`;
     case 'error': return `ERROR${n.times ? ` (${n.times} times)` : ''} ${n.text}`;
     default: return n.kind[0].toUpperCase() + n.kind.slice(1);

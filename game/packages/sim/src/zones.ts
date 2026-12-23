@@ -9,6 +9,7 @@ import { drench, tryFreeze } from './hit';
 import { EV, MAX_ZONES, ZONE, alive, type World } from './world';
 import { flagsOf, hit, hitOpts, modId, payloadOf, type Payload, stored } from './payload';
 import { burstEvent, disc } from './effects';
+import { FLASH, kindle } from './blazes';
 import { floorDisc } from './surfaces';
 import { segLen } from './walls';
 import { workAdd } from './work';
@@ -69,6 +70,7 @@ export function tickZones(w: World): void {
     if (z.type[k] === ZONE.blast || z.type[k] === ZONE.geyser) {
       if (--z.timer[k] <= 0) {
         disc(w, p, z.owner[k], z.x[k], z.y[k], z.r[k], z.scale[k] * (z.type[k] === ZONE.geyser ? SHAPES.geyserPower : 1), -1);
+        if (z.els[k * N_EL + EL.fire - 1] && !p.heal && !p.scald) kindle(w, z.x[k], z.y[k], 1, FLASH);
         burstEvent(w, z.owner[k], z.x[k], z.y[k], z.r[k], p.look);
         z.type[k] = ZONE.none;
       }

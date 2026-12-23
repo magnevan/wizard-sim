@@ -12,6 +12,7 @@ import { guardMissile } from './guards';
 import { DT, KIND, MAX_MISSILES, MAX_SEATS, PF, alive, type World, hopSafe } from './world';
 import { flagsOf, hit, hitOpts, modId, type Payload, stored } from './payload';
 import { burstEvent, disc, jumpTarget, zap } from './effects';
+import { FLASH, kindle } from './blazes';
 import { floorDisc } from './surfaces';
 import { coolSteam } from './zones';
 import { arcTurn } from './stream-lanes';
@@ -105,6 +106,7 @@ export function tickMissiles(w: World): void {
     }
     if (dead) {
       m.alive[j] = 0;
+      if (m.els[j * N_EL + EL.fire - 1] && !p.heal && !p.scald) kindle(w, m.x[j], m.y[j], 1, FLASH);
       // a carried rock splashes what it carries wherever it ends (Cold's frost puff, Arcane's burst and the rest)
       if (splashes(w, j)) splash(w, j, p);
       w.events.push({ tick: w.clock[0], kind: 'fizzle', who: m.owner[j], x: m.x[j], y: m.y[j], look: m.look[j] });

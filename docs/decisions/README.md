@@ -90,6 +90,10 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-15 · [The Ice bow's Special is Hail](design/2026-12-15-ice-bow-hail.md)
 - 2026-12-15 · [A weapon blow lands when the weapon connects](design/2026-12-15-weapon-blow-timeline.md)
 
+### Enemies
+
+- 2026-12-23 · [The cinders: small burning creatures that run to the newest flame](design/2026-12-23-fire-draws-the-cinders.md)
+
 ### Rooms, Survive, death
 
 - 2026-12-22 · [Out of health you sink below zero, and healing brings you back](design/2026-12-22-healed-back-from-below-zero.md)
@@ -190,6 +194,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sim and determinism
 
+- 2026-12-23 · [Flames are remembered in a short list, so whoever fire draws needs no search](code/2026-12-23-fire-draws-the-cinders.md)
 - 2026-12-23 · [The shield fight runs from one file, in its grey room and in the opening](code/2026-12-23-flame-in-the-opening.md)
 - 2026-12-23 · [Your own force field never hides a target; a walled-off brute slams the wall](code/2026-12-23-own-fields-and-walled-brutes.md)
 - 2026-12-23 · [The sim remembers which casts each wizard has used](code/2026-12-23-prompts-gone-once-used.md)

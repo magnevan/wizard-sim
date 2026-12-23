@@ -31,6 +31,7 @@ import { RoadView } from './road';
 import { syncRoadOut } from './road-out';
 import { DrumView } from './drum';
 import { FlameView, flameBodyFx } from './flame';
+import { CindersView, anyCinder } from './cinders';
 import { BoutView, GateShield, boutBodyFx, gateBodyFx, loadGate } from './bout';
 import { OldSoldierView } from './old-soldier';
 import { loadYard } from './yard-models';
@@ -129,6 +130,7 @@ export class View3D implements GameView {
   private drum: DrumView | null = null;
   /** The ward line's heaps, made the first time a flame world is drawn (view3d/flame.ts). */
   private flame: FlameView | null = null;
+  private cinders: CindersView | null = null;
   private bout: BoutView | null = null;
   private gateShield: GateShield | null = null;
   /** The yard's old soldier (view3d/old-soldier.ts). */
@@ -524,7 +526,7 @@ export class View3D implements GameView {
     const b = w.bodies;
     for (const e of w.events) if (e.kind === 'blink' && e.who >= 0) { this.prevX[e.who] = b.x[e.who]; this.prevY[e.who] = b.y[e.who]; }
     for (let i = 0; i < MAX_BODIES; i++) if (b.kind[i] && this.prevKind[i] !== b.kind[i]) { this.prevX[i] = b.x[i]; this.prevY[i] = b.y[i]; }
-    prof.begin('bodies'); this.bodies.afterStep(w); prof.end();
+    prof.begin('bodies'); this.bodies.afterStep(w); this.cinders?.afterStep(w); prof.end();
     prof.begin('spells'); this.spells.afterStep(w); prof.end();
     prof.begin('hud'); this.hud.afterStep(w); prof.end();
     prof.begin('sound'); this.sound?.afterStep(w, this.isLocal); prof.end();
@@ -536,6 +538,7 @@ export class View3D implements GameView {
   notePostRewind(w: World): void {
     this.smooth.after(w, performance.now());
     this.spells.rewind(w);
+    this.cinders?.rewind(w.clock[0]);
     this.sound?.postRewind(w);
   }
 
@@ -715,6 +718,9 @@ export class View3D implements GameView {
       const fight = flameOn(w) ? flameSite(w.def) : undefined;
       if (this.flame && fight && this.flame.site !== fight) { this.flame.dispose(); this.flame = null; }
       if (fight) (this.flame ??= new FlameView(this.scene, this.spells.stage.scene, fight)).sync(w, now, ground); else this.flame?.hide();
+      // the burning creatures, made with the room where they come so that their shaders are ready
+      if (!this.cinders && (w.flame || anyCinder(w))) this.cinders = new CindersView(this.scene, this.spells.stage.scene);
+      this.cinders?.sync(w, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground);
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard
       if (w.drum) loadYard();
       loadGate(w);

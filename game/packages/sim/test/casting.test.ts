@@ -293,14 +293,14 @@ describe('Force casts', () => {
     expect(fill(4000, one, 280)).toBe(0); // one Cold can't outrun the decay of something this big: it takes more Cold or a second caster
   });
 
-  it('chill counts Cold\'s share of a mixed spell: more Cold chills more, and a freeze uses it up', () => {
+  it('chill counts Cold\'s share of a mixed spell: more Cold chills more, and a freeze uses up half', () => {
     const mix = (q: Element[]) => { const { w, d, dummy } = range(2); d.queue(...q).ring(1, 25); return w.bodies.chill[dummy]; };
     expect(mix(['arcane', 'cold', 'cold'])).toBeGreaterThan(mix(['arcane', 'arcane', 'cold']) * 1.5);
     const { w, d, dummy } = range(2);
     w.bodies.maxHp[dummy] = 30; w.bodies.wet[dummy] = 600;
     d.queue('cold').ring(1, 15);
     expect(w.bodies.frozen[dummy]).toBeGreaterThan(0);
-    expect(w.bodies.chill[dummy]).toBe(0);
+    expect(w.bodies.chill[dummy]).toBeCloseTo(STATUS.freezeKeeps); // it waits in the ice
   });
 
   it('a freeze lasts longer the colder the body was, and too little chill does not freeze', () => {
@@ -458,7 +458,8 @@ describe('Force casts', () => {
     const dummy = 4;
     const cold = water(0.6);
     expect(cold.frozen[dummy]).toBeGreaterThan(0);
-    expect(cold.chill[dummy]).toBe(0);
+    expect(cold.chill[dummy]).toBeGreaterThan(0.2);
+    expect(cold.chill[dummy]).toBeLessThanOrEqual(0.6 * STATUS.freezeKeeps);
     expect(cold.wet[dummy]).toBe(0);
     const cool = water(0.15);
     expect(cool.frozen[dummy]).toBe(0);

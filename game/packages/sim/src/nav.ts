@@ -16,8 +16,8 @@
 import { solidWall } from './compile';
 import { CELL, STRUCT, T } from './config';
 import { len } from './geom';
-import { terrainAlong, type Terrain } from './terrain';
-import { isField, segLen } from './walls';
+import { terrainAlong, terrainNear, type Terrain } from './terrain';
+import { isField, segLen, segT } from './walls';
 import { KIND, MAX_SEATS, MAX_WALLS, type Dims, type World } from './world';
 
 /** What stops an enemy's feet: rock and ice, and the players' barriers (force fields). Only enemies steer by this grid. */
@@ -336,6 +336,28 @@ export function atBarrier(w: World, i: number, seat: number): boolean {
   return false;
 }
 
+/** How near rock counts as touching it, u: collision (walls.ts) leaves a body exactly at its edge. */
+const TOUCH = 0.05;
+/**
+ * The unit direction (ux, uy) for body `i`, turned along any rock it touches and would press into: a wide body's line
+ * past a corner can cut through it, and it would lean on the wall. Into a wall head on, it stays as it is.
+ * (Players' barriers don't count: those it breaks.) why: code/2026-12-23-look-round-the-wall
+ */
+function slide(w: World, i: number, ux: number, uy: number): [number, number] {
+  const b = w.bodies, tr = w.terrain, wl = w.walls, x = b.x[i], y = b.y[i], reach = b.r[i] + STRUCT.wallThickness + TOUCH;
+  let vx = ux, vy = uy;
+  const off = (x1: number, y1: number, x2: number, y2: number): void => {
+    const t = segT(x, y, x1, y1, x2, y2), nx = x - (x1 + (x2 - x1) * t), ny = y - (y1 + (y2 - y1) * t), n = len(nx, ny);
+    if (n < 1e-6 || n > reach) return;
+    const into = (vx * nx + vy * ny) / n;
+    if (into < 0) { vx -= (into * nx) / n; vy -= (into * ny) / n; }
+  };
+  for (let q = 0, n = terrainNear(tr, x, y, reach); q < n; q++) { const k = tr.out[q]; off(tr.x1[k], tr.y1[k], tr.x2[k], tr.y2[k]); }
+  for (let k = 0; k < MAX_WALLS; k++) if (solidWall(wl.type[k])) off(wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
+  const v = len(vx, vy);
+  return v < 0.2 ? [ux, uy] : [vx / v, vy / v];
+}
+
 /**
  * Unit direction for enemy `i` to walk toward (tx, ty), chasing wizard `seat` (its field), and
  * whether it is detouring (detours are walked at 80%).
@@ -366,5 +388,7 @@ export function steer(w: World, i: number, tx: number, ty: number, seat: number)
   }
   if (aim < 0) aim = c;
   const ex = centreX(w, toGrid(aim)) - x, ey = centreY(w, toGrid(aim)) - y, el = len(ex, ey);
-  return el < 1e-6 ? [dx / d, dy / d, false] : [ex / el, ey / el, true];
+  if (el < 1e-6) return [dx / d, dy / d, false];
+  const along = slide(w, i, ex / el, ey / el);
+  return [along[0], along[1], true];
 }

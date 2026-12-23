@@ -26,6 +26,6 @@ topic: Enemies
 - Stand still among ten and you take more: 48 blows in 20 s, from 40. Keep walking and you take fewer: 33, from 41.
 - With room for six, standing still costs a little more again (53 blows) and walking less (24). A friend beside you gets the goblins you have no room for.
 - Brutes arrive sooner: behind ten goblins the first swing comes after 6 s, from 11 s.
-- Survive is harder alone: a scripted wizard clears 2.0 waves, from 2.6 ([the code record](../code/2026-12-23-fan-round-the-target.md)).
+- Survive is harder alone: a scripted wizard clears 1.7 waves, from 2.4, over 40 runs with crowding in ([the code record](../code/2026-12-23-fan-round-the-target.md)).
 
 **Rejected.** The other styles of the trial, for goblins: cutting you off (does less than the fan; it waits for a fast enemy), and uneven pace alone (barely shows).

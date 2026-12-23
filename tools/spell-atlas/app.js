@@ -220,7 +220,7 @@
     .concat([
       ['Sigil + Earth + Fire', 'Burning bulldoze', 'earth is the material, so fire coats the bulldoze: whoever you shove catches fire', ['sigil', 'earth', 'fire']],
       ['Shield', 'Ward', 'a general ward that softens all magic a little, and drains your Concentration for what it holds off', ['shield']],
-      ['Shield + Fire', 'Ward', 'a specific ward that resists fire, at a third of the Concentration. Each element is its own resistance', ['shield', 'fire']],
+      ['Shield + Fire', 'Ward', 'a specific ward that resists fire, for far less Concentration, and more with every rune. Each element is its own resistance', ['shield', 'fire']],
       ['Shield + Earth', 'Stone armour', 'stone around you that resists physical hits', ['shield', 'earth']],
       ['Shield + Earth + Fire', 'Stone armour coated in fire', 'resists physical hits and fire, and melee attackers catch fire', ['shield', 'earth', 'fire']],
       ['Life alone', 'Heal', 'no Shield or Sigil: the element simply hits you, as in Magicka', ['life']],

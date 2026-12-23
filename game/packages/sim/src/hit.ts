@@ -188,11 +188,12 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
       d = xw ? d * takenPlus(w, t, col, xw) : general ? plain * (1 - STRUCT.wardSoftens) : plain;
       absorbed += plain - d;
       if (xw) leaked += d;
+      if (id === EL.fire) fireD = xw ? plain : d; // a specific ward meets the burn as it burns (tickStatuses), not twice
     }
-    if (id === EL.fire) fireD = d;
     dmg += d;
   }
-  dmg *= o.scale; absorbed *= o.scale; leaked *= o.scale;
+  const wardScale = o.scale * (o.scald ? STATUS.steamDamage : 1); // a ward pays for the damage as it lands, steam's below
+  dmg *= o.scale; absorbed *= wardScale; leaked *= wardScale;
   if (absorbed > 0 && tSeat >= 0) {
     // a ward is a battery: what it absorbs drains its caster's Concentration (structures.ts breaks it at the floor); a general one
     // pays a point for each it stops, a specific one for each that gets through. A ward nobody holds (Charm's) wears out on its own cushion instead.
@@ -255,7 +256,13 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   }
   if (lightning) {
     const col = physical ? RES.physical : RES.lightning, lr = guard ? resist(w, tSeat, col) : 0;
-    if (b.wet[t]) dmg += DAMAGE.lightning * (o.arm ? weaponRunes(lightning, deep === EL.lightning) : lightning) * o.scale * (STATUS.wetShockMult - 1) * soakOf(w, t) * (guard ? taken(w, tSeat, col) : 1); // a damp body conducts a little, a soaked one doubles it
+    if (b.wet[t]) { // a damp body conducts a little, a soaked one doubles it; a ward meets this part too
+      const more = DAMAGE.lightning * (o.arm ? weaponRunes(lightning, deep === EL.lightning) : lightning) * o.scale * (STATUS.wetShockMult - 1) * soakOf(w, t);
+      const xl = ward === WARD.ward ? wardPoints(w, tSeat, EL.lightning) : 0, met = more * (guard ? taken(w, tSeat, col) : 1);
+      const got = xl ? more * takenPlus(w, t, col, xl) : general ? met * (1 - STRUCT.wardSoftens) : met;
+      if (ward === WARD.ward) drainShield(w, s.wardBy[tSeat], general ? CASTING.wardGeneral * (met - got) : CASTING.wardSpecific * (xl ? got : 0));
+      dmg += got;
+    }
     // Shock is a chance (STATUS.shockRate): more Lightning, a bigger hit and a smaller body all make a stun likelier.
     // x / (1 + x) rather than 1 - e^-x: the same shape with exact ops only (an exponential may round differently across engines).
     // A stunned body can't be shocked again until it recovers: the stun never renews, so the share of time stunned is

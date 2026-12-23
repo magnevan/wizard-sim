@@ -542,6 +542,7 @@ export function guardRetreat(w: World, i: number, face: number): void {
       w.events.push({ tick: w.clock[0], kind: 'blink', who: i, x, y, x2: nx, y2: ny });
       move(w, i, 'spark', nx, ny);
       b.x[i] = nx; b.y[i] = ny;
+      if (w.ice) w.ice.wetT[i] = 0;
       if (b.heldBy[i] >= 0) b.kx[i] += bx * 8; // a big pull breaks a grabber's hold
       return;
     }

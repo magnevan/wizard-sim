@@ -283,8 +283,8 @@ export const PF = { heal: 1, scald: 2, freeze: 4, arm: 8, pin: 16, coated: 32, a
 export const MOD_ID = { none: 0, push: 1, shatter: 2, chain: 3, burst: 4 } as const;
 export const ZONE = { none: 0, blast: 1, geyser: 2, spring: 3, steam: 4, spark: 5, rain: 6, frost: 7, caltrops: 8, hail: 9 } as const;
 
-/** The floor: one byte of surface per cell, plus ticks left. */
-export const SURF = { none: 0, water: 1, ice: 2, fire: 3 } as const;
+/** The floor: one byte of surface per cell, plus ticks left. `floe` and `hole` are the bay's alone (ice.ts): your own ice on open water, and open water in a frozen bay. */
+export const SURF = { none: 0, water: 1, ice: 2, fire: 3, floe: 4, hole: 5 } as const;
 export interface Surfaces {
   kind: Uint8Array;
   life: Int32Array;
@@ -539,6 +539,18 @@ export interface Flame extends Sinks {
   /** Per wall slot: the share of a pane broken by blows, and the born tick + 1 it was counted against. */
   cracks: Float64Array;
   crackBorn: Float64Array;
+}
+
+/** The harbor's ice in grey (ice.ts). */
+export interface Ice {
+  /** IS slots. */
+  state: Int32Array;
+  /** Per body: ticks in the water; and for a wizard there, where they come out. */
+  wetT: Int32Array; outX: Float64Array; outY: Float64Array;
+  /** Per seat: ticks before they can be frozen again. */
+  thaw: Int32Array;
+  /** Per body: the gust under way has gone over it. */
+  blown: Uint8Array;
 }
 
 /** The dry basin (basin.ts): BA and BP slots, and what each body is there (BTAG). */
@@ -803,6 +815,8 @@ export interface World {
   bout: Bout | null;
   /** Guarding a flame (flame.ts). Only a flame world has one. */
   flame: Flame | null;
+  /** The harbor's ice in grey (ice.ts): its own test room only. */
+  ice: Ice | null;
   /** The dry basin and its well (basin.ts): the opening's one world only. */
   basin: Basin | null;
   /** The guards' yard on fire (yard-fire.ts): the opening's one world only. */
@@ -974,8 +988,9 @@ export function runeRate(w: World, i: number, id: number, full: number): number 
   };
   let total = 0;
   for (let e = 1; e <= KEYED_EL; e++) total += need(e);
-  if (!total) return regenRate(w, i, id, full);
-  return id <= KEYED_EL ? (regenOf(w, i) * need(id)) / total : 0;
+  const fed = full & (1 << id) || runeMax(w, i, id) <= 0 ? 0 : w.mode.feeds?.(w, i, id) ?? 0;
+  if (!total) return regenRate(w, i, id, full) + fed;
+  return (id <= KEYED_EL ? (regenOf(w, i) * need(id)) / total : 0) + fed;
 }
 
 /**
@@ -1010,7 +1025,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, basin: null, yardFire: null, talk: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, ice: null, basin: null, yardFire: null, talk: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [],
   };

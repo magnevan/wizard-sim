@@ -341,7 +341,7 @@ export function dry(w: World, t: number, amount: number): void {
 /** A wet body cold enough freezes. */
 export function tryFreeze(w: World, t: number): void {
   const b = w.bodies;
-  if (b.wet[t] > 0 && !b.frozen[t] && b.chill[t] >= STATUS.freezeMin) freezeBody(w, t);
+  if (b.wet[t] > 0 && !b.frozen[t] && b.chill[t] >= STATUS.freezeMin && !w.mode.noFreeze?.(w, t)) freezeBody(w, t);
 }
 
 /** Frozen for longer the colder it was. The freeze uses up the chill and the wet, so another one starts from nothing. */

@@ -13,6 +13,7 @@ import { DT, KIND, MAX_MISSILES, MAX_SEATS, PF, alive, type World, hopSafe } fro
 import { flagsOf, hit, hitOpts, modId, type Payload, stored } from './payload';
 import { burstEvent, disc, jumpTarget, zap } from './effects';
 import { FLASH, kindle } from './blazes';
+import { castOnBay } from './ice';
 import { floorDisc } from './surfaces';
 import { coolSteam } from './zones';
 import { arcTurn } from './stream-lanes';
@@ -107,6 +108,7 @@ export function tickMissiles(w: World): void {
     if (dead) {
       m.alive[j] = 0;
       if (m.els[j * N_EL + EL.fire - 1] && !p.heal && !p.scald) kindle(w, m.x[j], m.y[j], 1, FLASH);
+      castOnBay(w, m.els, j, m.x[j], m.y[j], 0.8, (px, py) => len(px - m.x[j], py - m.y[j]) <= 0.8);
       // a carried rock splashes what it carries wherever it ends (Cold's frost puff, Arcane's burst and the rest)
       if (splashes(w, j)) splash(w, j, p);
       w.events.push({ tick: w.clock[0], kind: 'fizzle', who: m.owner[j], x: m.x[j], y: m.y[j], look: m.look[j] });

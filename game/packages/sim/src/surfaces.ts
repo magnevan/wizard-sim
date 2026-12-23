@@ -6,6 +6,7 @@ import { EL } from './elements';
 import { addChill, drench, ignite, tryFreeze } from './hit';
 import { ARCHETYPES } from './archetypes';
 import { warm } from './guards';
+import { touchBay } from './ice';
 import { boilPuddle } from './zones';
 import { possessed } from './possess';
 import { workAdd } from './work';
@@ -25,6 +26,7 @@ const surfLife = (k: number): number => T(k === SURF.water ? SURFACE.water : k =
  * `mult` stretches the floor's life (a Place patch with more of its lead element lasts longer). */
 export function touchFloor(w: World, cell: number, el: number, mult = 1, heat = 1): void {
   if (cell < 0 || w.terrain.water[cell]) return; // the river takes it
+  if (w.ice && touchBay(w, cell, el)) return;
   const s = w.surf, k = s.kind[cell];
   let next: number = k;
   if (el === EL.water) next = k === SURF.fire ? SURF.none : k === SURF.ice ? SURF.ice : SURF.water;

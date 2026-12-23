@@ -36,7 +36,7 @@ import { kerbRows, KERB_ROUND, KERB_W, type KerbSeg } from './kit-road';
 import { LAWN_VARY, STONE_MATS, STONE_PAINT, STONE_U, WORN, stoneDecl, stoneFrag, stoneKey } from './kit-stones';
 import { STONE_STYLES } from './stone-styles';
 import { ironLantern, sharedLightGeometry, wellCrystal, roadLamp } from './kit-lights';
-import { BANK_MAX, bankStones } from './kit-bank';
+import { BANK_MAX, bankSide, bankStones } from './kit-bank';
 import { millWheel, type WheelSpec } from './kit-wheel';
 import { buildGround, cliffScree, type Scree, cloudify, groundFields, footGrass, GROUND_U, GROUND_VER, marginGrass, setBasinJoints, setGroundArt, setLawnMean, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
 import { advanceWeather, WIND_TIME } from './weather';
@@ -1353,6 +1353,13 @@ const earthAt = (x: number, y: number, tall: number) => Math.min(tall * 0.7, (SI
  */
 export function sides(rings: number[][][], top: number, bottom: number, earth = false, rock: readonly RockView[] = [], bank = false): THREE.Mesh | null {
   if (top - bottom < 0.02) return null;
+  if (bank && earth) {
+    const b = bankSide(rings, top, bottom, (ax, ay, bx, by) => onArchFace(ax, ay, bx, by) || onSegs(BLIND_SEGS, ax, ay, bx, by)), g = new THREE.BufferGeometry(), none = new Float32Array(b.pos.length).fill(NO_ROCK);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3)); g.setAttribute('aSoil', new THREE.Float32BufferAttribute(b.soil, 1)); g.setIndex(b.index); g.computeVertexNormals();
+    for (const k of ['aRockA', 'aRockB']) g.setAttribute(k, new THREE.BufferAttribute(none, 3));
+    const m = new THREE.Mesh(g, SIDE_TEX() ?? SIDE); m.castShadow = false; m.receiveShadow = true;
+    return m;
+  }
   const pos: number[] = [], soil: number[] = [], rockA: number[] = [], rockB: number[] = [], tall = top - bottom;
   let along: RockView[] = [];   // the rock along the edge being laid
   // a span of side from (a) to (b), each with its top and foot height (three's y), its top aSoil s and its foot's 0
@@ -1371,7 +1378,6 @@ export function sides(rings: number[][][], top: number, bottom: number, earth = 
     if (ax === bx && ay === by) continue;
     along = rockAlong(rock, ax, ay, bx, by);
     if (!earth) { quad(ax, ay, top, bottom, bx, by, top, bottom, 0); continue; }
-    if (bank) { quad(ax, ay, top, bottom, bx, by, top, bottom, 1.1, 2); continue; }
     // the earth band, in two spans with a broken foot mid-edge, then the rock under it
     const mx = (ax + bx) / 2, my = (ay + by) / 2, ea = top - earthAt(ax, ay, tall), em = top - earthAt(mx, my, tall) * (0.6 + 0.6 * hash2(mx, my)), eb = top - earthAt(bx, by, tall);
     quad(ax, ay, top, ea, mx, my, top, em, 1.5);
@@ -1421,7 +1427,7 @@ const inRing = (x: number, y: number, ring: number[][]) => {
 const inFloor = (x: number, y: number, f: Floor) => f.polys.some(([o, ...hs]) => inRing(x, y, o) && !hs.some((h) => inRing(x, y, h)));
 let wheelMat: THREE.Material | null = null;
 /** A mill wheel's timber: the deck's planks by the timber's own texture coordinates (TEX.deck is laid by world position, and would swim over a turning wheel), wet and dark. */
-const WHEEL_WOOD = (): THREE.Material => (wheelMat ??= new THREE.MeshStandardMaterial({ map: RAW.deck ?? null, color: RAW.deck ? 0xb59a80 : 0x6a5038, vertexColors: true, roughness: 0.85 }));
+const WHEEL_WOOD = (): THREE.Material => (wheelMat ??= new THREE.MeshStandardMaterial({ map: RAW.deck ?? null, color: RAW.deck ? 0xa9a498 : 0x6a5038, vertexColors: true, roughness: 0.85 }));
 let pileMat: THREE.Material | null = null;
 /** The deck's paint, darker and wetter, for piles and the fascia. */
 const PILE = (): THREE.Material => {

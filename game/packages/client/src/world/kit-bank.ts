@@ -1,6 +1,6 @@
 /**
  * A low bank: a lawn standing less than a cliff's drop (compile.py CLIFF_MIN) over water. No cliff stands there, so the
- * lawn's side is earth down to the water (kit-render.ts sides()), and boulders lie along the waterline in loose groups,
+ * lawn's side is lumpy earth falling to the water (bankSide), and boulders lie along the waterline in loose groups,
  * the fallen stones of a cliff's foot (kit-scree.ts). Drawing only: they lie in the water, where nobody walks.
  * why: code/2026-12-23-low-banks
  */
@@ -13,7 +13,7 @@ export const BANK_MAX = 2;
  * group is; the stones' radius (u), least and most; how far out into the water (u); and how clear (u) of paving and
  * bridges they keep.
  */
-export const BANK = { every: 1.15, share: 0.72, r: [0.32, 0.95] as [number, number], out: [0.05, 0.75] as [number, number], clear: 2.4 };
+export const BANK = { every: 1.15, share: 0.72, r: [0.32, 0.95] as [number, number], out: [0.45, 1.25] as [number, number], clear: 1.5 };
 
 type Ring = number[][];
 export type BankFloor = { h: number; mat: string; polys: Ring[][] };
@@ -52,4 +52,52 @@ export function bankStones(floors: readonly BankFloor[], lawn: (mat: string) => 
     }
   }
   return out;
+}
+
+/** The bank's earth: how far out (u) its foot stands from the lawn's edge, how rough it is (u), and how finely it is cut (u along, rows down). */
+export const SLOPE = { out: 0.95, rough: 0.34, along: 0.8, rows: 4 };
+/** Smooth noise 0..1 over the plan and the height. */
+const lumps = (x: number, y: number, z: number): number => {
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), s = (t: number) => t * t * (3 - 2 * t), u = s(x - i), v = s(y - j), w = s(z - k);
+  const at = (a: number, b: number, c: number) => hash(i + a + (k + c) * 17.3, j + b), mix = (a: number, b: number, t: number) => a + (b - a) * t;
+  return mix(mix(mix(at(0, 0, 0), at(1, 0, 0), u), mix(at(0, 1, 0), at(1, 1, 0), u), v), mix(mix(at(0, 0, 1), at(1, 0, 1), u), mix(at(0, 1, 1), at(1, 1, 1), u), v), w);
+};
+/**
+ * A low bank's side: earth falling away from the lawn's edge to a foot out in the water, lumpy, its corners rounded by
+ * the slope. `rings`: a floor's outline and its holes; `top` and `bottom` in three's y. An edge `skip` answers for draws nothing.
+ */
+export function bankSide(rings: readonly Ring[], top: number, bottom: number, skip: (ax: number, ay: number, bx: number, by: number) => boolean): { pos: number[]; index: number[]; soil: number[] } {
+  const pos: number[] = [], index: number[] = [], soil: number[] = [], drop = top - bottom, R = SLOPE.rows;
+  const inside = (x: number, y: number) => rings.reduce((on, r) => on !== inRing(r, x, y), false);
+  for (const ring of rings) {
+    const n = ring.length, dir = ring.map(([ax, ay], i): [number, number] | null => {
+      const [bx, by] = ring[(i + 1) % n], l = Math.hypot(bx - ax, by - ay);
+      if (l < 1e-6) return null;
+      const nx = -(by - ay) / l, ny = (bx - ax) / l, s = inside((ax + bx) / 2 + nx * 0.02, (ay + by) / 2 + ny * 0.02) ? -1 : 1;
+      return [nx * s, ny * s];
+    });
+    // at a corner the slope faces between its two edges
+    const corner = (i: number): [number, number] => {
+      const a = dir[(i + n - 1) % n] ?? dir[i], b = dir[i] ?? a; if (!a || !b) return [0, 0];
+      const x = a[0] + b[0], y = a[1] + b[1], l = Math.hypot(x, y) || 1; return [x / l, y / l];
+    };
+    for (let i = 0; i < n; i++) {
+      const [ax, ay] = ring[i], [bx, by] = ring[(i + 1) % n], len = Math.hypot(bx - ax, by - ay);
+      if (len < 1e-6 || skip(ax, ay, bx, by)) continue;
+      const c0 = corner(i), c1 = corner((i + 1) % n), cuts = Math.max(1, Math.ceil(len / SLOPE.along)), base = pos.length / 3;
+      for (let k = 0; k <= cuts; k++) {
+        const t = k / cuts, px = ax + (bx - ax) * t, py = ay + (by - ay) * t, dx = c0[0] + (c1[0] - c0[0]) * t, dy = c0[1] + (c1[1] - c0[1]) * t;
+        for (let j = 0; j <= R; j++) {
+          const d = j / R, o = SLOPE.out * d ** 1.4 + (lumps(px * 0.9, py * 0.9, d * 3) - 0.35) * SLOPE.rough * Math.min(1, d * 2);
+          pos.push(px + dx * Math.max(0, o), top - drop * d, py + dy * Math.max(0, o)); soil.push(1.1 + 0.9 * d);
+        }
+      }
+      const out = dir[i]!, turn = (bx - ax) * out[1] - (by - ay) * out[0] > 0;   // so its faces look out over the water
+      for (let k = 0; k < cuts; k++) for (let j = 0; j < R; j++) {
+        const a = base + k * (R + 1) + j, b = a + R + 1;
+        if (turn) index.push(a, a + 1, b, b, a + 1, b + 1); else index.push(a, b, a + 1, b, b + 1, a + 1);
+      }
+    }
+  }
+  return { pos, index, soil };
 }

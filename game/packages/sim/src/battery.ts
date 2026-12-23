@@ -71,6 +71,8 @@ export interface BatterySite {
   readonly brink: readonly [number, number] | undefined;
   readonly loot: readonly Pt[];
   readonly west: Pt | undefined;
+  /** Where the log road crosses the dark shield line, for the raiders' way out; undefined without one. */
+  readonly logs: Pt | undefined;
   /** The south gate, where the party comes in and the sergeant after it (battery-guard.ts). */
   readonly south: Pt | undefined;
 }
@@ -93,7 +95,7 @@ export function siteOf(def: RoomDef): BatterySite {
     gaps: def.portals.length ? def.portals : markersTagged(def, 'gap').filter((m) => m.id.startsWith(prefix)).map((m) => [m.x, m.y] as const),
     wallY: line.length ? line[0].y : BATTERY.wallY,
     gate: line.length >= 2 ? [Math.min(line[0].x, line[1].x), Math.max(line[0].x, line[1].x)] : [-BATTERY.gate, BATTERY.gate],
-    end: point('glass-end'), brink: banks[0] && banks[1] ? [banks[0][0], banks[1][0]] : undefined, loot: markersTagged(def, 'loot-spot').map((m) => [m.x, m.y] as const), west: point(`${prefix}gate-west`), south: point(`${prefix}gate-south`),
+    end: point('glass-end'), brink: banks[0] && banks[1] ? [banks[0][0], banks[1][0]] : undefined, loot: markersTagged(def, 'loot-spot').map((m) => [m.x, m.y] as const), west: point(`${prefix}gate-west`), south: point(`${prefix}gate-south`), logs: point('log-cart'),
   };
   lastDef = def; lastSite = s;
   return s;

@@ -19,7 +19,7 @@ export type Uses = Readonly<Record<'survive' | 'waves' | 'pools' | 'firepool' | 
 export const NOT_IN_USE: Readonly<Record<keyof Uses, string>> = {
   survive: 'Only used in Survive', waves: 'Only used while waves are running', pools: 'This room gives runes out itself',
   firepool: 'This room gives runes out itself', ownstyle: 'In Survive another knob sets it', rally: 'Only used in Survive', sink: 'Only where friends heal you back up: the battery and the flame',
-  ownregen: 'This room has its own regen', campregen: 'Only in the infirmary\'s and battery\'s own rooms', hardy: 'Only in the infirmary\'s, battery\'s and flame\'s own rooms',
+  ownregen: 'This room has its own regen', campregen: 'Only in the infirmary\'s and battery\'s own rooms', hardy: 'Only in the infirmary\'s and battery\'s own rooms',
 };
 
 export const WEAPON_NAMES: Readonly<Record<string, string>> = {

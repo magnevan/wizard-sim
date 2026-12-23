@@ -1,12 +1,12 @@
 /**
  * The ward line's fight, drawn in grey (sim flame.ts): the well under the first pylon, the log cart that sinks and chars
  * as it burns, tongues of flame while it is alight (lower while it is stamped on), a bar over it for how much has burned,
- * and a volley: the stretch it will land on tinted from the shout, the ground each pane shelters marked safe, then its
- * arrows, which stop at the glass. The ditch gets a dark floor, so it reads as one. All of it is read from w.flame, so a
+ * and a volley: the stretch it will land on tinted from the shout (each archer's share of it), the ground each pane
+ * shelters marked safe, then its arrows, which stop at the glass, or burst on a pane right in front of the archers. The ditch gets a dark floor, so it reads as one. All of it is read from w.flame, so a
  * rollback needs nothing undone. The pylons and the ditch are the scene's.
  */
 import * as THREE from 'three';
-import { CART, FLAME, FLAME_PHASE, FS, FW, MAX_WALLS, T, WALL, shelter, stamping, warnTicks, type World } from '@wizard-sim/sim';
+import { CART, FLAME, FLAME_PHASE, FS, FW, MAX_WALLS, T, WALL, archerShare, arrowsOf, muzzled, shelter, stamping, warnTicks, type World } from '@wizard-sim/sim';
 
 const TRUNKS = 9, FLAMES = 14, BAR = 5;
 /** Arrows drawn in a rank, how fast they fall (u a tick), how far they come from the north for each u they fall, and ticks they stay in the ground. */
@@ -29,7 +29,7 @@ export class FlameView {
   private light = new THREE.PointLight(0xff7a20, 0, 16, 1.4);
   private well = new THREE.Group();
   private core = new THREE.MeshBasicMaterial({ color: 0x6ad8ff });
-  private zone: THREE.Mesh;
+  private zone: THREE.Mesh[] = [];
   private tint = new THREE.MeshBasicMaterial({ color: 0xff3a20, transparent: true, opacity: 0, depthWrite: false });
   private safe: THREE.InstancedMesh;
   private ditch: THREE.Mesh[] = [];
@@ -83,7 +83,8 @@ export class FlameView {
     this.well.add(this.feed, rim, base, glow);
 
     const [a, b] = FLAME.stretch;
-    this.zone = new THREE.Mesh(new THREE.PlaneGeometry(b - a, DEPTH).rotateX(-Math.PI / 2), this.tint);
+    const share = new THREE.PlaneGeometry((b - a) / FLAME.archers.length, DEPTH).rotateX(-Math.PI / 2);
+    this.zone = FLAME.archers.map(() => new THREE.Mesh(share, this.tint));
     this.arrows = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, 1.3, 0.09).translate(0, 0.65, 0), new THREE.MeshStandardMaterial({ color: 0x4a3826 }), PER_RANK * FLAME.ranks);
     this.arrows.frustumCulled = false;
     const shade = new THREE.MeshBasicMaterial({ color: 0xbff4ff, transparent: true, opacity: 0.55, depthWrite: false });
@@ -95,7 +96,7 @@ export class FlameView {
       m.userData.x = (x0 + x1) / 2;
       this.ditch.push(m);
     }
-    this.group.add(this.cart, this.well, this.zone, this.arrows, this.safe, ...this.ditch);
+    this.group.add(this.cart, this.well, ...this.zone, this.arrows, this.safe, ...this.ditch);
     parent.add(this.group);
   }
 
@@ -127,7 +128,7 @@ export class FlameView {
     this.volley(w, ground);
   }
 
-  /** The ground behind every piece of a pane out on the stretch, marked while a volley is on its way. */
+  /** The ground behind every piece of a pane out on the stretch (not one over at the archers), marked while a volley is on its way. */
   private markSafe(w: World, ground: (x: number, y: number) => THREE.Vector3, on: boolean): void {
     const wl = w.walls, m = new THREE.Matrix4(), q = new THREE.Quaternion(), size = new THREE.Vector3();
     this.safe.visible = on;
@@ -136,7 +137,7 @@ export class FlameView {
     for (let k = 0; k < MAX_WALLS; k++) {
       if (wl.owner[k] < 0 || (wl.type[k] !== WALL.barrier && wl.type[k] !== WALL.curtain)) continue;
       const x = (wl.x1[k] + wl.x2[k]) / 2, wide = Math.abs(wl.x2[k] - wl.x1[k]);
-      if (wide < 0.01 || x < FLAME.stretch[0] || x > FLAME.stretch[1]) continue;
+      if (wide < 0.01 || x < FLAME.stretch[0] || x > FLAME.stretch[1] || Math.max(wl.y1[k], wl.y2[k]) + FLAME.shade < FLAME.lineY) continue;
       const p = ground(x, (wl.y1[k] + wl.y2[k]) / 2 + FLAME.shade / 2);
       p.y += 0.09;
       this.safe.setMatrixAt(n++, m.compose(p, q, size.set(wide, 1, FLAME.shade)));
@@ -145,12 +146,27 @@ export class FlameView {
     this.safe.instanceMatrix.needsUpdate = true;
   }
 
+  /** Arrow n of archer `by`'s, loosed flat at the pane right in front of them; gone once it has struck. */
+  private close(w: World, by: number, n: number, since: number, ground: (x: number, y: number) => THREE.Vector3): THREE.Matrix4 {
+    const pane = muzzled(w, by), [x, y] = FLAME.archers[by];
+    if (pane < 0 || since > 0) return HIDE;
+    const at = (w.walls.y1[pane] + w.walls.y2[pane]) / 2 + since * FALL;
+    if (at < y) return HIDE;
+    const p = ground(x + (((n * 7) % 5) / 4 - 0.5) * 1.1, y);
+    p.y += 1 + ((n * 3) % 4) * 0.15; p.z += at - y;
+    return new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2), new THREE.Vector3(1, 1, 1));
+  }
+
   private volley(w: World, ground: (x: number, y: number) => THREE.Vector3): void {
     const v = w.flame!.state[FS.volley], [a, b] = FLAME.stretch, land = v - warnTicks(w), span = T(FLAME.rankSpan);
-    this.zone.position.copy(ground((a + b) / 2, DEPTH / 2)).y += 0.05;
     this.tint.opacity = !v || land > span ? 0 : land >= 0 ? 0.24 : 0.08 + 0.14 * Math.max(0, 1 + land / T(FLAME.warn));
-    this.zone.visible = this.tint.opacity > 0;
-    this.markSafe(w, ground, this.zone.visible);
+    const due = this.tint.opacity > 0;
+    this.zone.forEach((m, n) => {
+      const [x0, x1] = archerShare(n);
+      m.position.copy(ground((x0 + x1) / 2, DEPTH / 2)).y += 0.05;
+      m.visible = due && arrowsOf(w, n, FLAME.ranks - 1) === 'land';
+    });
+    this.markSafe(w, ground, due);
     this.arrows.visible = v > 0;
     if (!v) return;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.atan(LEAN)), one = new THREE.Vector3(1, 1, 1);
@@ -158,6 +174,8 @@ export class FlameView {
       const since = land - (span * r) / (FLAME.ranks - 1);
       for (let n = 0; n < PER_RANK; n++) {
         const k = r * PER_RANK + n, x = a + ((n + ((r * 7 + n * 3) % 5) / 5) / PER_RANK) * (b - a), y = 0.6 + ((n * 37 + r * 53) % 100) / 100 * (DEPTH - 1);
+        const by = Math.min(FLAME.archers.length - 1, Math.floor(((x - a) / (b - a)) * FLAME.archers.length)), how = arrowsOf(w, by, r);
+        if (how !== 'land') { this.arrows.setMatrixAt(k, how === 'burst' ? this.close(w, by, n, since, ground) : HIDE); continue; }
         const up = Math.max(0, -since * FALL);
         // the arrow comes down from the north on a slant: one bound for sheltered ground stops at the glass
         const pane = shelter(w, x, y);

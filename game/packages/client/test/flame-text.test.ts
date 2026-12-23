@@ -1,8 +1,9 @@
-// What the shield fight tells a player (flame-text.ts), and that its view holds still under a cast (view3d/flame-lead.ts).
+// What the shield fight tells a player (flame-text.ts), and that its view holds still under a cast (view3d/flame-lead.ts); and the stopped wall's tries (view3d/glass-try.ts).
 import { describe, expect, it } from 'vitest';
-import { ARCH, FLAME, FLAME_PHASE, FS, FTAG, FW, KIND, NO_INPUT, T, createWorld, flameSite, spawnEnemy, step, type World } from '@wizard-sim/sim';
+import { ARCH, CART, FLAME, FLAME_PHASE, FS, FTAG, FW, KIND, NO_INPUT, T, createWorld, flameSite, spawnEnemy, step, type World } from '@wizard-sim/sim';
 import { flamePrompt } from '../src/flame-text';
 import { FlameLead } from '../src/view3d/flame-lead';
+import { TRY, glassTry } from '../src/view3d/glass-try';
 import { VIEW_H } from '../src/view3d/camera3d';
 
 const idle = [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT];
@@ -44,6 +45,27 @@ describe('the lead to the cart', () => {
     expect(far.pull).toBe(1);
     stand(w, 12, 5);
     expect(run(l, w, 1.5).pull).toBeGreaterThan(1.2);
-    expect(run(l, w, 6).pull).toBe(1);
+    expect(run(l, w, 9).pull).toBe(1);
+  });
+});
+
+describe('the stopped wall', () => {
+  it('sends its light to the cart, again and again, until a wizard is there', () => {
+    const w = atCart(), st = w.flame!.state, x0 = flameSite(w.def)!.x, at = (s: number): number | undefined => { st[FS.stopped] = Math.round(s * 60); return glassTry(w)?.x; };
+    expect(at(1)).toBeUndefined();
+    st[FS.held] = 0;
+    expect(at(TRY.run / 2)! - x0).toBeCloseTo((CART[1] + FLAME.pylons[1]) / 2, 0);
+    for (const n of [0, 1, 5]) expect(at(n * TRY.every + TRY.run + TRY.stand / 2)! - x0).toBeCloseTo(CART[1]);
+    expect(glassTry(w)!.met).toBeGreaterThan(0);
+    expect(at(TRY.run + TRY.stand + TRY.back + 0.1)).toBeUndefined();
+    st[FS.glass] = T(1);
+    expect(at(1)).toBeUndefined();
+  });
+
+  it('keeps the cart in the picture until the soldier has called for it to burn', () => {
+    const w = atCart(), l = new FlameLead(); w.flame!.state[FS.held] = 0; stand(w, 13, 6.7);
+    let at = { x: 0, y: 0, pull: 1 };
+    for (let t = 0; t < (FLAME.seen + 3) * 30; t++) at = l.frame(w, w.bodies.x[0], w.bodies.y[0], 0, 0, 1 / 30, VIEW_H);
+    expect(at.pull).toBeGreaterThan(1.3);
   });
 });

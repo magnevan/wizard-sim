@@ -185,14 +185,20 @@ describe.each(WORLDS)('downed in the battery\'s fight, in %s', (room, checkpoint
     expect(w.battery!.falls[0]).toBe(0);
   });
 
-  it('a Life ward heals the sinking; nothing heals or picks whoever is out', () => {
+  it('going down ends a Life ward, so you fall no deeper for the health it added', () => {
+    const w = pair(), b = w.bodies, s = w.seats, max = b.maxHp[1];
+    s.ward[1] = WARD.ward; s.wardBy[1] = -1; s.wardEls[N_EL + EL.life - 1] = 2; // (nobody has Concentration to hold it with here)
+    run(w, 0.1);
+    expect(b.maxHp[1]).toBeGreaterThan(max);
+    fall(w, 1); step(w, busy()); step(w, busy());
+    expect([s.ward[1], b.maxHp[1]]).toEqual([WARD.none, max]);
+    expect(b.hp[1]).toBeCloseTo(-SINK.start * max, 0);
+  });
+
+  it('nothing heals or picks whoever is out', () => {
     const w = pair(), b = w.bodies, max = b.maxHp[1];
     fall(w, 1); step(w, busy()); step(w, busy());
-    w.seats.ward[1] = WARD.stone; w.seats.wardHp[1] = 50; w.seats.wardEls[N_EL + EL.life - 1] = 1;
-    const hp = b.hp[1]; run(w, 1);
-    expect(b.hp[1]).toBeGreaterThan(hp);
     expect(nearest(w, b.x[0], b.y[0], 20, [0], b.team[0])).toBe(1);
-    w.seats.ward[1] = WARD.none;
     run(w, 20); expect(w.battery!.out[1]).toBe(1);
     expect(nearest(w, b.x[0], b.y[0], 20, [0], b.team[0])).toBe(-1);
     heal(w, 1, 0.1 * max);

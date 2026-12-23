@@ -1,5 +1,5 @@
 """Fits the models of the lighthouse rock that fit.py's box can't (the causeway's broken ends and the lighthouse), and repaints
-three that fit.py has fitted (the pier feet and the well).
+the ones that need it of those that fit.py has fitted (the pier feet and the well).
 
   blender --background --python tools/kit/fit_lighthouse.py -- <in.glb> <out.glb> setpiece.causeway-end-quay
   blender --background --python tools/kit/fit_lighthouse.py -- <in.glb> <out.glb> setpiece.causeway-end-rock
@@ -8,10 +8,10 @@ three that fit.py has fitted (the pier feet and the well).
   blender --background --python tools/kit/fit_lighthouse.py -- <fitted well.glb> <out.glb> setpiece.lighthouse-well
 
 A broken end is squared to its kerbs, scaled so that the paving between them is as wide as the causeway (INNER), and cut
-flat at its back, where the causeway's own paving goes on. Its origin is the middle of the paved part with the paving
+flat at its back, where the causeway's own paving goes on (the quay side keeps a low lip there, as a threshold). Its origin is the middle of the paved part with the paving
 LIFT over the floor, so it stands on the causeway's floor and hides it, and its torn end reaches out past the footprint.
 The lighthouse's tower is set on the foot's rim, a ledge narrower. The pier feet are painted dark, wet and weedy up to a
-wavering line halfway from the sea to their tops, all three in the one picture they share. The well's blue disc is turned
+wavering line halfway from the sea to their tops, all three in the one picture they share, and the split one's hollow is filled to over the sea. The well's blue disc is turned
 to dark stone, its star kept: blue reads as water from the game's camera, and a well never holds water. Units are u, Blender axes, the front at -y.
 """
 import math, os, sys
@@ -138,6 +138,14 @@ def step(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 
 
+def fill_hollow(ob, middle=(0.2, 0.2), reach=0.8, floor=1.9):
+    """Lifts the split foot's hollow (whatever lies open to the sky round its middle) over the sea, so that it holds no pool."""
+    from mathutils.bvhtree import BVHTree
+    me = ob.data; tree = BVHTree.FromPolygons([v.co for v in me.vertices], [p.vertices[:] for p in me.polygons]); up = Vector((0, 0, 1))
+    low = [v for v in me.vertices if v.co.z < floor and math.dist(v.co[:2], middle) < reach and tree.ray_cast(v.co + up * 0.01, up)[0] is None]
+    for v in low: v.co.z = floor + 0.35 * (v.co.z - 1)
+
+
 def pier_feet():
     obs = []; px = None
     for f in src.split(','):
@@ -154,6 +162,7 @@ def pier_feet():
         px[used, :3] = (dark * (1 - weed[..., None]) + weed[..., None] * np.array(WEED) * (0.6 + 3.2 * lum))[used]
     for name, ob, im in obs:
         repaint(im, px)
+        if name == 'pier-stump-split': fill_hollow(ob)
         for o in list(bpy.data.objects): o.select_set(o == ob)
         bpy.ops.export_scene.gltf(filepath=os.path.join(dst, name + '.glb'), export_format='GLB', use_selection=True)
 

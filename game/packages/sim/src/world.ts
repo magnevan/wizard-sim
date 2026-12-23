@@ -185,6 +185,8 @@ export interface Seats {
   wardMax: Float64Array;
   /** Who keeps this seat's ward up (it drains their Shield pool; a ward cast on an ally is still yours), -1 none. */
   wardBy: Int16Array;
+  /** The health a ward's Life runes add, already counted in the body's maxHp (walls.ts settleWardLife). */
+  lifeHp: Float64Array;
   /** Sigil aura: what it carries (9 per seat) and ticks left. */
   auraEls: Uint8Array; aura: Int32Array;
   /** The seat whose Binding holds that aura: its caster's; -1 for the wearer's own. */
@@ -863,7 +865,7 @@ function seats(n: number): Seats {
     active: u8(n), runes: f64(n * N_EL), queue: u8(n * QUEUE_MAX), queueLen: u8(n), prevButtons: new Uint16Array(n),
     aimX: f64(n), aimY: f64(n), phase: u8(n), timer: i32(n), castId: u8(n), castQueue: u8(n * QUEUE_MAX), castLen: u8(n),
     areaHeld: i32(n), holdX: f64(n), holdY: f64(n), dragged: u8(n), weaponArm: u8(n), chanTicks: i32(n), chanTimer: i32(n), chanEndX: f64(n), chanEndY: f64(n), chargeT: i32(n), castCharge: f64(n), bufCharge: f64(n), bufCast: u8(n), bufTicks: i32(n), bufHand: u8(n), cancelAt: i32(n),
-    ward: u8(n), wardEls: u8(n * N_EL), wardHp: f64(n), wardMax: f64(n), wardBy: new Int16Array(n).fill(-1), auraEls: u8(n * N_EL), aura: i32(n), auraBy: new Int16Array(n).fill(-1), wand: u8(n),
+    ward: u8(n), wardEls: u8(n * N_EL), wardHp: f64(n), wardMax: f64(n), wardBy: new Int16Array(n).fill(-1), lifeHp: f64(n), auraEls: u8(n * N_EL), aura: i32(n), auraBy: new Int16Array(n).fill(-1), wand: u8(n),
     weapon: u8(n), weaponEls: u8(n * N_EL), weaponUses: i32(n), motes: u8(n), drySigil: i32(n), conc: f64(n), bindCool: i32(n * MAX_BIND), bindHeld: u8(n), useDebt: f64(n), owe: u8(n * QUEUE_MAX),
     guard: u8(n), guardHp: f64(n), guardT: i32(n), guardCharge: f64(n), handT: i32(n), blowT: i32(n), blowK: u8(n), blowQ: f64(n), bowShot: i32(n), wandBorn: i32(n),
     guardEls: u8(n * N_EL), guardCd: i32(n), retreatT: i32(n), dashT: i32(n), linkTo: new Int16Array(n).fill(-1), linkT: i32(n),
@@ -896,6 +898,9 @@ export const sinkOf = (w: World): Sinks | null => w.battery ?? w.flame;
 export const sinking = (w: World, i: number): boolean => w.bodies.downed[i] === 1 && sinkOf(w)?.out[i] === 0;
 /** May healing pick wizard i: up, or sinking? */
 export const mendable = (w: World, i: number): boolean => !w.bodies.downed[i] || sinking(w, i);
+
+/** Body i's max health without what a Life ward adds: what stuns, chill and "badly hurt" are measured against. */
+export const normalHp = (w: World, i: number): number => w.bodies.maxHp[i] - (i < MAX_SEATS ? w.seats.lifeHp[i] : 0);
 
 /** Survive's state for a new world (modes.ts). */
 export function newRun(): Run {
@@ -1077,6 +1082,7 @@ export function spawnBody(w: World, slot: number, kind: number, team: number, x:
   if (i < 0) return -1;
   b.kind[i] = kind; b.team[i] = team; b.x[i] = x; b.y[i] = y; b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0;
   b.r[i] = r; b.hp[i] = b.maxHp[i] = hp; b.face[i] = 0;
+  if (i < MAX_SEATS) w.seats.lifeHp[i] = 0; // (a ward still on them adds its share again at the next tick)
   b.wet[i] = b.burn[i] = b.frozen[i] = b.stun[i] = b.down[i] = b.blessT[i] = 0; b.bless.fill(0, i * 5, i * 5 + 5); b.chill[i] = 0; b.lastHit[i] = 0;
   b.arch[i] = 0; b.ai[i] = 0; b.aiT[i] = 0; b.target[i] = -1; b.seenT[i] = -1; b.holding[i] = -1; b.heldBy[i] = -1; b.grabHp[i] = 0; b.slamBy[i] = -1;
   b.dmgMult[i] = 1; b.speedMult[i] = 1; b.downed[i] = 0; b.root[i] = 0; b.grp[i] = -1;

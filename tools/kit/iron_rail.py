@@ -1,8 +1,10 @@
-"""Builds the causeway's iron railing: two posts with rails between, and the bent end that hangs out over the break.
+"""Builds the causeway's iron railing: a length of rails with one post, and the bent end that hangs out over the break.
 
   blender --background --python tools/kit/iron_rail.py -- <out-dir>      writes causeway-rail.glb and causeway-rail-bent.glb
 
-Both stand on a kerb's top, in u, the run along x. The bent one starts at its post (its origin) and reaches toward +x.
+Both stand on a kerb's top, in u, the run along x. A straight length has its post at its -x end and its rails end bare at
++x, where the next length's post, or the bent end's, takes them. The bent one starts at its post (its origin) and reaches
+toward +x.
 """
 import math, os, random, sys
 import bpy
@@ -31,7 +33,7 @@ def post(x):
 
 
 def straight():
-    for x in (-LEN / 2, LEN / 2): post(x)
+    post(-LEN / 2)
     for z in (LOW, HIGH): rod([(-LEN / 2, 0, z), (LEN / 2, 0, z)], 0.055)
     for k in range(1, 8): rod([(-LEN / 2 + k * LEN / 8, 0, 0.1), (-LEN / 2 + k * LEN / 8, 0, HIGH)], 0.035)
 
@@ -47,7 +49,6 @@ def bent():
         if k <= 3: rod([a, a.lerp(b, 0.5) + Vector((0.05, rnd.uniform(-0.1, 0.1), 0)), b], 0.035)
         else: rod([a, a + Vector((0.12, -0.05, -0.3)), a + Vector((0.05, rnd.uniform(-0.2, 0.1), -0.62))], 0.035)
     rod([lo[9], lo[9] + Vector((0.2, 0.1, -0.28)), lo[9] + Vector((0.1, 0.2, -0.55))], 0.035)
-    rod([(-0.02, 0, HIGH), (-0.45, 0.05, HIGH + 0.02), (-0.75, 0.2, HIGH - 0.12)], 0.055)      # a stub the other way
 
 
 for name, build in (('causeway-rail', straight), ('causeway-rail-bent', bent)):

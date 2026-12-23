@@ -4,7 +4,7 @@
 import { possessed } from './possess';
 import { BODY, STRUCT, T } from './config';
 import { len } from './geom';
-import { collideWalls } from './walls';
+import { collideWalls, endWardLife, settleWardLife } from './walls';
 import { ARCHETYPES } from './archetypes';
 import { phased } from './guards';
 import { cosTurns, sinTurns } from './trig';
@@ -124,10 +124,12 @@ export function tickHealth(w: World): void {
       if (b.hp[i] < 1) b.hp[i] = 1;
     } else if (b.kind[i] === KIND.wizard && b.hp[i] <= 0 && w.enc.state[0] && !b.downed[i] && !w.mode.sheltered?.(w, i)) {
       // In waves a downed wizard is out until the wave ends.
+      endWardLife(w, i); settleWardLife(w, i); // before the fall is measured, so getting up costs what it always does
       b.downed[i] = 1; b.hp[i] = 0; b.burn[i] = 0;
       if (b.heldBy[i] >= 0) b.heldBy[i] = -1;
       w.events.push({ tick: w.clock[0], kind: 'fizzle', who: i, x: b.x[i], y: b.y[i], ev: EV.downed, text: 'downed' });
     } else if (b.kind[i] === KIND.wizard && b.hp[i] <= 0 && (!w.enc.state[0] || w.mode.sheltered?.(w, i))) {
+      endWardLife(w, i); settleWardLife(w, i);
       b.hp[i] = b.maxHp[i];
       b.burn[i] = b.frozen[i] = b.stun[i] = 0; b.chill[i] = 0;
       w.events.push({ tick: w.clock[0], kind: 'fizzle', who: i, x: b.x[i], y: b.y[i], ev: EV.downed, text: 'downed' });

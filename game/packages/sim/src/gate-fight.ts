@@ -1,6 +1,6 @@
 /**
  * The fight at the main gate (docs/campaign/canon.md): the first real goblin you see, and who the sergeant is. You come
- * through the gate behind the young guard, and a goblin is beating at a guard who is down on one knee.
+ * through the gate behind the young guard, and a goblin stands over a guard it has knocked down and beats at him.
  *
  *   WAIT   it goes on for as long as nobody is near enough to see all of it.
  *   COME   somebody is: the sergeant runs up the yard's steps, from out of everybody's picture.
@@ -32,7 +32,7 @@ import { YARD_LESSON, lessonAwaits } from './yard-lesson';
 export const GATE_FIGHT = {
   /** The marker the places are measured from: the main gate's, on the road. */
   marker: 'court--gate-battery',
-  /** Where the goblin beats at him and he kneels (u from the marker), and which way each faces (turns; 0.25 is down the screen). */
+  /** Where the goblin beats at him and he sits on the ground (u from the marker), and which way each faces (turns; 0.25 is down the screen). */
   goblin: { x: 4.2, y: -1.7, face: 0.49 },
   guard: { x: 2.75, y: -1.65, face: 0 },
   /** His barrel, and which way he sits on it. */

@@ -2,9 +2,10 @@
 
   $BLENDER --background --python tools/sprites-3d/ward_moves.py [-- <preview.png>]
 
-He is down on his left knee, his left hand on the ground behind him, and keeps his right arm, the one towards the camera,
-up over his head against the goblin beating at him. A blow lands on the arm at HIT s of each LOOP (the goblin's `attack2` in time with it), drives
-it down onto his head and rocks him back; then the arm comes up again. It goes to output/young-soldier/more-ward.glb,
+He has been knocked down: he sits on the ground, thrown back on his left hand, his feet to the goblin that stands over him, and
+keeps his right arm, the one towards the camera, up over his face. On one knee he was as tall as the goblin, and a new player
+took the two for partners in a fight. A blow lands on the arm at HIT s of each LOOP (the goblin's `attack2` in time with it), drives
+it down onto his face and him further back; then the arm comes up again. It goes to output/young-soldier/more-ward.glb,
 which export.sh adds to the body's other clips. Metres and axes as in pair_moves.py: he faces -Y, his left at +X.
 """
 import os, sys
@@ -30,19 +31,16 @@ def struck(t):
 
 def pose(arm, u):
     b = arm.pose.bones
-    ground = b['RightFoot'].head.z
-    thigh, shin = (b['LeftLeg'].head - b['LeftUpLeg'].head).length, (b['LeftFoot'].head - b['LeftLeg'].head).length
-    shift(arm, (0, 0, thigh * 0.98 + 0.05 - 0.03 * u - b['LeftUpLeg'].head.z))
-    turn(arm, 'Hips', 'X', -6 - 5 * u); turn(arm, 'Hips', 'Z', 14)
-    turn(arm, 'Spine02', 'X', -4 + 12 * u); turn(arm, 'neck', 'X', 2 + 16 * u); turn(arm, 'Head', 'X', -10 + 14 * u); turn(arm, 'Head', 'Z', -10 * u)
-    hip = b['LeftUpLeg'].head.copy()
-    limb(arm, 'Left', (hip.x + 0.03, hip.y + shin * 0.98, 0.07), (0, -0.35, -1)); turn(arm, 'LeftFoot', 'X', 58)
-    front = b['RightUpLeg'].head.copy()
-    limb(arm, 'Right', (front.x - 0.07, front.y - thigh * 1.05, ground), (-0.25, -1, 0.6))
+    shift(arm, (0, 0, 0.09 - b['Hips'].head.z))
+    turn(arm, 'Hips', 'X', -46 - 8 * u); turn(arm, 'Hips', 'Z', 10)
+    turn(arm, 'Spine02', 'X', 8 - 10 * u); turn(arm, 'neck', 'X', 12 - 6 * u); turn(arm, 'Head', 'X', 14 - 16 * u); turn(arm, 'Head', 'Z', -14 * u)
+    for side, out, far in (('Right', -0.12, 0.42), ('Left', 0.15, 0.62 + 0.08 * u)):   # one knee drawn up, the other leg pushing him away
+        hip = b[side + 'UpLeg'].head.copy()
+        limb(arm, side, (hip.x + out, hip.y - far, 0.12), (0.5 * out, -0.3, 1)); turn(arm, side + 'Foot', 'X', 30)
     s, r = b['RightArm'].head.copy(), b['LeftArm'].head.copy()
-    # the forearm across over his brow, its outside to the blow
-    solve(arm, 'Right', frame((0.75, -0.35, 0.5 - 0.35 * u), (0.1, -0.7, -0.7)), s + Vector((0.12, -0.27 + 0.05 * u, 0.42 - 0.17 * u)), 1)
-    solve(arm, 'Left', frame((0.25, 0.35, -0.9), (0.2, -0.9, -0.3)), Vector((r.x + 0.17, r.y + 0.2, 0.05)), 1)
+    # the forearm across over his face, its outside to the blow
+    solve(arm, 'Right', frame((0.75, -0.25, 0.6 - 0.35 * u), (0.1, -0.7, -0.7)), s + Vector((0.1, -0.38 + 0.18 * u, 0.42 - 0.2 * u)), 1)
+    solve(arm, 'Left', frame((0.35, 0.45, -0.8), (0.2, -0.9, -0.3)), Vector((r.x + 0.2, r.y + 0.12, 0.09)), 1)
 
 
 def main():

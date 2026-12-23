@@ -28,6 +28,8 @@ export interface DevOption {
    */
   kind: 'flag' | 'choice' | 'number' | 'text';
   defaultOn?: boolean;
+  /** A number shown as a slider: least, most, step, and where it stands when the key is absent. */
+  slider?: readonly [number, number, number, number];
   /** Lazy, so the tables they come from needn't be loaded when this module is. */
   choices?: () => readonly string[];
   /** Takes effect without a reload (its owner listens with onOption). */
@@ -38,6 +40,9 @@ export interface DevOption {
 
 /** The Esc menu's sections, for ?menu=. */
 export const MENU_SECTIONS = ['Resume', 'Scenarios', 'Multiplayer', 'Controls', 'Settings'] as const;
+
+/** ?buffmute= when absent. */
+export const BUFF_MUTE = 0.85;
 
 export const OPTIONS = [
   // ---- Start: where and how a session begins ----
@@ -69,6 +74,7 @@ export const OPTIONS = [
   { key: 'archarge', group: 'View', label: 'Arcane charge fullness', kind: 'number', live: true, help: 'With the charge preview: how full the charge gets, 0 to 1 (default 1). A part-charged release is smaller and flashes less (a real hold uses the sim’s own).' },
   { key: 'chwall', group: 'View', label: 'Charged wall fill', kind: 'number', live: false, help: 'With ?shot=chwall: how full the rock walls\u2019 stored charge is, 0 to 1, for the look check.' },
   { key: 'spray', group: 'View', label: 'Fire spray flames', kind: 'choice', choices: () => ['flip', 'gas', 'mix'], live: true, help: 'The 3D Fire spray\'s flames: flip, the painted flame puffs (the default); gas, the burning gas of the rest of Fire (view3d/fx/fire-spray-gas.ts); or mix, the gas jet handing over to the puffs a third of the way out (on trial, 2026-11-27). F6 in the 3D game cycles them.' },
+  { key: 'buffmute', group: 'View', label: 'Several buffs: how much each fades', kind: 'number', slider: [0, 1.5, 0.05, BUFF_MUTE], live: true, help: 'Several Sigil buffs on one wizard: how much fainter each is drawn. 0 not at all, 1 they share the strength of one (view3d/fx/sigil-body.ts auraStrength).' },
   { key: 'fxoff', group: 'View', label: 'Effect parts off', kind: 'text', live: true, help: 'The 3D effects: comma list of named parts not to draw, e.g. floor.gas,wave.sparks; a name covers its parts (floor: the whole fire floor); lights drops the spell lights (view3d/fx-off.ts lists the names).' },
   { key: 'knobs', group: 'View', label: 'Effect knobs', kind: 'text', live: true, help: 'The 3D effects: knob values over the saved ones, a comma list of id:value, e.g. 3d.spray.water.sheet.foam:1.4 (view3d/fx/knobs3d.ts; window.__knobs.list() in cast3d.html names them).' },
   { key: 'cam', group: 'View', label: '3D view distance', kind: 'number', live: true, help: 'The 3D page (index.html): u of ground the view shows top to bottom (default 30).' },

@@ -90,9 +90,9 @@ describe('newcomers', () => {
   });
 
   test('pictures go over one a frame, each once', () => {
-    const { scene, pictures, frames } = rig(), a = mesh(), b = mesh(), t = [new Texture({}), new Texture({})];
+    const { scene, ready, pictures, frames } = rig(), a = mesh(), b = mesh(), t = [new Texture({}), new Texture({})];
     Object.assign(a.material as MeshStandardMaterial, { map: t[0], normalMap: t[1] }); (b.material as MeshStandardMaterial).map = t[0];
-    scene.add(a, b); frames();
+    ready.add(a.material as Material); ready.add(b.material as Material); scene.add(a, b); frames();
     expect(pictures).toHaveLength(1);
     frames(5);
     expect(new Set(pictures)).toEqual(new Set(t)); expect(pictures).toHaveLength(2);

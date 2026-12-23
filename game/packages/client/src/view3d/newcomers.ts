@@ -49,6 +49,8 @@ export class Newcomers {
   private jobs = new Map<THREE.Object3D, Job>();
   private masked: { mesh: THREE.Mesh; mask: number }[] = [];
   private looked = 0;
+  /** A picture has gone over this frame. */
+  private sending = false;
 
   /** `crowds`: groups whose children come and go one by one. `bodies` is the one whose children may be in the fight. */
   constructor(private crowds: ReadonlySet<THREE.Object3D>, private bodies: THREE.Object3D, private clock: () => number = () => performance.now()) {}
@@ -66,7 +68,7 @@ export class Newcomers {
 
   /** Each frame before it is drawn: look for who is new, and move the compiling on. */
   frame(scene: THREE.Scene, world: THREE.Object3D, now: number, host: NewcomerHost): void {
-    this.looked = 0;
+    this.looked = 0; this.sending = false;
     for (const c of scene.children) {
       if (c === world) continue;
       if (this.crowds.has(c)) for (const u of c.children) this.look(u, u, c.visible, now, c === this.bodies);
@@ -76,18 +78,18 @@ export class Newcomers {
     let busy = false;
     for (const job of this.jobs.values()) {
       if (!job.out) continue;
-      if (job.progs.every((p) => p.isReady()) || ++job.waited > PATIENCE) this.done(job); else busy = true;
+      const ready = job.progs.every((p) => p.isReady()) || ++job.waited > PATIENCE;
+      if (!ready) busy = true;
+      if (ready && this.pictured(job, host)) this.done(job);
     }
     // (most wear a program already made, which costs little: a crowd is through in a frame or two)
     for (const until = this.clock() + BUDGET_MS; this.clock() < until;) {
       const job = this.next(busy);
       if (!job) break;
-      const pic = job.pictures.pop();
-      if (pic) { if (this.sent.has(pic)) continue; this.sent.add(pic); host.upload(pic); break; }
       // (taken away, or dressed anew, before its turn came)
       if (this.seen.get(job.mesh) !== job.mesh.material || !inScene(job.mesh, scene)) { this.done(job); this.seen.delete(job.mesh); continue; }
       job.progs = host.compile(job.mesh); job.out = true;
-      if (job.progs.every((p) => p.isReady())) this.done(job); else busy = true;
+      if (!job.progs.every((p) => p.isReady())) busy = true; else if (this.pictured(job, host)) this.done(job);
     }
     for (const u of this.units) {
       const late = now - u.since;
@@ -135,6 +137,16 @@ export class Newcomers {
       }
     }
     for (const c of o.children) this.look(c, person, shown, now, body);
+  }
+
+  /** Whether all its pictures are on the graphics card; sends the next one if this frame has sent none. */
+  private pictured(job: Job, host: NewcomerHost): boolean {
+    for (let t; (t = job.pictures.at(-1)); job.pictures.pop()) {
+      if (this.sent.has(t)) continue;
+      if (this.sending) return false;
+      this.sending = true; this.sent.add(t); host.upload(t);
+    }
+    return true;
   }
 
   private done(job: Job): void { job.unit?.waits.delete(job.mesh); this.jobs.delete(job.mesh); }

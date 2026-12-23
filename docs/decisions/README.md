@@ -221,6 +221,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [Shots fly over low water](code/2026-12-23-shots-over-low-water.md)
 - 2026-12-23 · [The basin's water is a circle that grows, not wet floor](code/2026-12-23-the-pond-is-a-rule.md)
 - 2026-12-23 · [The burning yard is a mode of its own, and its straw is bodies](code/2026-12-23-the-yard-on-fire.md)
+- 2026-12-23 · [The walk to the cold store: a cap that counts statues, and wind as lost ground](code/2026-12-23-walk-into-the-wind.md)
 - 2026-12-22 · [The armillary's silence is read off the drum, and only sound and view change](code/2026-12-22-armillary-silence.md)
 - 2026-12-22 · [Which caption shows is sim state, read off the world](code/2026-12-22-captions-in-state.md)
 - 2026-12-22 · [Cheats travel in the player's input](code/2026-12-22-cheats-in-the-input.md)

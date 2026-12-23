@@ -4,7 +4,7 @@
  * what can be checked without ears; `npm run check:sound` renders the real thing offline in Chrome.
  */
 import { describe, expect, test } from 'vitest';
-import { ELEMENTS, ELEMENT_NAMES, ENEMY_KINDS, INTERACTIONS, SHAPE_NAMES, UI_SOUNDS, WEAPON_MOVES, clipsOf, composeCharge, composeArrow, composeAuraLoop, composeDeath, composeDismiss, composeDowned, composeBench, composeDry, composeElement, composeFlight, composeFootstep, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak, composeShape, composeSpell, composeStop, composeSpring, composeSteamCloud, composeStrike, composeSustain, composeTelegraph, composeUi, composeBurning, composeFloorFire, composeSparkField, composeBlink, composeBlocked, composeChargeFull, composeHeal, composeHorn, composeStinger, composeBindingBack, composeSigilBlocked, composeShieldBlocked, composeConcLow, composeDispel, composeCoatSpent, composeChargeBurst, composeBoil, runesOf, shapeOf, type ElementName, type Plan, type SpellSound } from '../src/audio/recipes';
+import { ELEMENTS, ELEMENT_NAMES, ENEMY_KINDS, INTERACTIONS, SHAPE_NAMES, UI_SOUNDS, WEAPON_MOVES, clipsOf, composeCharge, composeArrow, composeVineBreak, composeVineHit, composeAuraLoop, composeDeath, composeDismiss, composeDowned, composeBench, composeDry, composeElement, composeFlight, composeFootstep, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak, composeShape, composeSpell, composeStop, composeSpring, composeSteamCloud, composeStrike, composeSustain, composeTelegraph, composeUi, composeBurning, composeFloorFire, composeSparkField, composeBlink, composeBlocked, composeChargeFull, composeHeal, composeHorn, composeStinger, composeBindingBack, composeSigilBlocked, composeShieldBlocked, composeConcLow, composeDispel, composeCoatSpent, composeChargeBurst, composeBoil, runesOf, shapeOf, type ElementName, type Plan, type SpellSound } from '../src/audio/recipes';
 import { LIFE_STUDIES, lifeStudy } from '../src/audio/life-studies';
 import { BANK } from '../src/audio/bank.gen';
 import { BUILT_IN_KITS, FIRE_KIT, useKit, layersOf, type Kit } from '../src/audio/kits';
@@ -195,7 +195,7 @@ function everyPlan(): Plan[] {
     for (const k of INTERACTIONS) out.push(composeInteraction(k, r));
     for (const k of ENEMY_KINDS) out.push(composeTelegraph(k, r), composeStrike(k, r));
     for (const k of UI_SOUNDS) out.push(composeUi(k));
-    out.push(composeArrow(true, r), composeArrow(false), composeHit(null, 3, r), composeChargeFull('arcane'), composeChargeFull('earth'), composeChargeFull('life'), composeHeal(r), composeDowned(), composeBench(0), composeDry(), composeFootstep(r, true), composeBlink(), composeBlocked(r), composeRockBreak(r), composeRain(), composeSteamCloud(), composeSpring(), composeSparkField(), composeBurning(), composeFloorFire(), composeHorn(), composeBindingBack(), composeSigilBlocked(), composeShieldBlocked(), composeConcLow(), composeDispel(), composeCoatSpent(), composeChargeBurst(), composeBoil(), composeStinger('wave'), composeStinger('clear'), composeStinger('lose'));
+    out.push(composeVineHit(null, 8, true, r), composeVineHit('fire', 8, false, r), composeVineBreak(r), composeArrow(true, r), composeArrow(false), composeHit(null, 3, r), composeChargeFull('arcane'), composeChargeFull('earth'), composeChargeFull('life'), composeHeal(r), composeDowned(), composeBench(0), composeDry(), composeFootstep(r, true), composeBlink(), composeBlocked(r), composeRockBreak(r), composeRain(), composeSteamCloud(), composeSpring(), composeSparkField(), composeBurning(), composeFloorFire(), composeHorn(), composeBindingBack(), composeSigilBlocked(), composeShieldBlocked(), composeConcLow(), composeDispel(), composeCoatSpent(), composeChargeBurst(), composeBoil(), composeStinger('wave'), composeStinger('clear'), composeStinger('lose'));
   }
   return out;
 }
@@ -342,6 +342,24 @@ describe('recipes', () => {
     expect(arrows(wall)).toEqual(['arrow-wall-1']);
     expect(arrows(mirrored), 'one a Mirror turned still lands').toEqual(['arrow-wall-1']);
     for (const s of [body, wall]) expect([...s.plays, ...s.live.values()].flatMap(clipsOf).filter((c) => c.startsWith('y-plasma'))).toEqual([]);
+  });
+
+  test('a plant is chopped and breaks, with no punch and no growl', () => {
+    const w = createWorld(7, 1, { room: 'sanctum', dummies: false });
+    const names = (arch: number, look: number, ev?: number, kind: number = HIT_KIND.none) => {
+      const sink = new FakeSink(), dir = new SoundDirector(sink, seeded(5)), i = spawnEnemy(w, arch, 0, -3, {});
+      w.bodies.lastKind[i] = kind;
+      w.events = [ev ? { tick: w.clock[0], kind: 'fizzle', who: i, x: 0, y: -3, look: arch, ev } : { tick: w.clock[0], kind: 'hit', who: i, src: -1, x: 0, y: -3, amount: 8, look }];
+      dir.afterStep(w, () => true); dir.frame(w, ear, 1);
+      return sink.plays.flatMap(clipsOf);
+    };
+    for (const a of [ARCH.thorns, ARCH.vine, ARCH.bramble]) {
+      expect(names(a, 0).filter((c) => /^(chop|punch)/.test(c))).toEqual([expect.stringMatching(/^chop-/)]);
+      expect(names(a, EL.fire).filter((c) => /^(chop|punch)/.test(c)), 'a spray only burns it').toEqual([]);
+      expect(names(a, EL.cold, undefined, HIT_KIND.melee).filter((c) => /^(chop|punch)/.test(c)), 'an icy blade chops it').toEqual([expect.stringMatching(/^chop-/)]);
+      expect(names(a, 0, EV.death)).toEqual(['chop-1', 'arrow-wall-1']);
+    }
+    expect(names(ARCH.swarmer, 0, EV.death).some((c) => c.startsWith('growl'))).toBe(true);
   });
 
   test('the Lab turret demo plays the spawn once', () => {

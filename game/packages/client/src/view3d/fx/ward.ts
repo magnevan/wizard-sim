@@ -6,6 +6,7 @@ import type { StandinFrame } from './standins';
 import type { Batch, RGB } from './standins-batch';
 import { sceneX, sceneZ } from '../scene-map';
 import { surface } from './ward-glass';
+import { FirstUse } from './first-use';
 
 // Same order as the field's coats, followed by physical resistance.
 const dyes: RGB[] = [
@@ -46,9 +47,38 @@ type At = (i: number) => [number, number];
 export class WardFx {
   readonly group = new THREE.Group();
   private meshes: { mesh: THREE.Mesh; material: THREE.ShaderMaterial; source: THREE.Mesh }[] = [];
+  /**
+   * One of each look on a mesh that is never drawn, so its program is there before the first wearer and stays after the
+   * last. The loading screen compiles the mirror, each element follows in play, and a mix once it is worn.
+   * why: code/2026-12-23-shields-ready-soon-after-load
+   */
+  private looks = new Map<string, THREE.Mesh>();
+  /** Those meshes, in no scene (a frame shouldn't walk them), but for the mirror, which the warm-up has to find. */
+  private readonly kept = new THREE.Group();
+  private readonly shape = new THREE.BufferGeometry();
+  /** Compiles the elements without holding up a frame (Spells3D sets it going). */
+  readonly firstUse = new FirstUse();
   // Two independent histories per body. Keep the last state before the rollback window too.
   private log = new Map<number, Skin[]>();
   private ends: Break[] = [];
+
+  constructor() {
+    for (const name of ['position', 'normal']) this.shape.setAttribute(name, new THREE.BufferAttribute(new Float32Array(9), 3));
+    for (let id = 0; id < 8; id++) this.keep(id ? [id] : []);
+  }
+
+  private keep(ids: number[]): THREE.Mesh {
+    const key = ids.join('.');
+    let mesh = this.looks.get(key);
+    if (!mesh) {
+      // (skinned, as a wizard's body is: that is part of the program)
+      mesh = new THREE.SkinnedMesh(this.shape, surface(ids));
+      mesh.name = 'ward.kept'; mesh.visible = false;
+      this.looks.set(key, mesh);
+      if (ids.length) { this.kept.add(mesh); this.firstUse.later(mesh); } else this.group.add(mesh);
+    }
+    return mesh;
+  }
 
   afterStep(w: World): void {
     const b = w.bodies,
@@ -128,6 +158,8 @@ export class WardFx {
   }
   dispose(): void {
     for (const mesh of this.meshes) mesh.material.dispose();
+    for (const mesh of this.looks.values()) (mesh.material as THREE.Material).dispose();
+    this.shape.dispose();
   }
 
   private flash(
@@ -163,7 +195,10 @@ export class WardFx {
         [x, z] = at(i),
         h = bodyHeight(w, i);
       const coat = faint ? [a.dye, 0.65, 0, 0] : glassCoats(s.wardEls, i * N_EL);
-      const ids = coat.filter((id, j) => j % 2 === 0 && id > 0 && id < 8);
+      const worn = coat.filter((id, j) => j % 2 === 0 && id > 0 && id < 8);
+      // until its program is ready it wears its lead elements alone, or the bare mirror
+      let ids = worn;
+      while (ids.length && !this.firstUse.ready(this.keep(ids))) ids = ids.slice(0, -1);
       const name = 'ward.' + (ids.join('.') || (faint ? 'physical' : 'mirror'));
       const source = f.wardMesh?.(i);
       if (!source) continue;

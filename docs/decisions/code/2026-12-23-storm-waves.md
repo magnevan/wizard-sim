@@ -5,7 +5,7 @@ topic: Sim and determinism
 ---
 # The harbor's hitting wave is one rule in the sim, and the drawing reads it
 
-**Context.** Waves break over the quay's outer landing, and later over the rock's low saddle. They will soak whoever they reach, so what a player sees as water on the stone has to be what the rule calls water, on every screen and after a rollback. Magne wants to try how far in and how often while playing.
+**Context.** Waves break over the quay's outer landing, and over the low saddle of the lighthouse's rock (added with [the rock](../design/2026-12-23-the-lighthouse-rock.md)). They will soak whoever they reach, so what a player sees as water on the stone has to be what the rule calls water, on every screen and after a rollback. Magne wants to try how far in and how often while playing.
 
 **Decision.**
 - **Two numbers of state** (`IS.wave`, ticks since the last wave set out, and `IS.waves`, how many have). Where the crest is, which edge it has reached and how far its water has run in all follow from them and the tables in `sim/src/storm.ts`.

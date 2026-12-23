@@ -100,7 +100,7 @@ def bake(obs, mat):
     for i, end in ((img, '.png'), (glow, '-glow.png')): i.filepath_raw = LANTERN + end; i.file_format = 'PNG'; i.save()
     f = bpy.data.materials.new('lantern'); f.use_nodes = True; b = f.node_tree.nodes['Principled BSDF']
     t = f.node_tree.nodes.new('ShaderNodeTexImage'); t.image = img; f.node_tree.links.new(t.outputs[0], b.inputs['Base Color'])
-    g = f.node_tree.nodes.new('ShaderNodeTexImage'); g.image = glow; f.node_tree.links.new(g.outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 1
+    g = f.node_tree.nodes.new('ShaderNodeTexImage'); g.image = glow; f.node_tree.links.new(g.outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 2.6
     b.inputs['Metallic'].default_value = 0.35; b.inputs['Roughness'].default_value = 0.5
     for o in obs: o.data.uv_layers.remove(o.data.uv_layers['old']); o.data.materials.clear(); o.data.materials.append(f)
 

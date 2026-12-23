@@ -3,7 +3,7 @@
   $BLENDER --background --python tools/sprites-3d/garden_moves.py [-- <preview.png> [gardener|goblin]]
 
 `point`, on the `groundskeeper` body: the gardener has been knocked down and sits up on the ground, legs out in front, propped on the
-left hand behind, the right arm out after the goblins, shaking the finger once each LOOP s. Side-on to the game's camera, facing the way they went.
+right hand behind, the left arm out after the goblins, shaking the finger once each LOOP s. Side-on to the game's camera, facing the way they went.
 
 `lug`, on the `raider-goggles` body: a goblin runs under a lantern nearly its own size, hugged upright before its chest with both arms,
 its face turned to the game's camera beside it.
@@ -36,13 +36,14 @@ def point(arm, t):
     out = 0.75 + 0.25 * math.cos(t / LOOP * math.tau); shake = math.sin(t * 13) * ease((t - 0.1) * 6) * (1 - ease((t - 0.8) * 5))
     breath = 0.5 - 0.5 * math.cos(t / LOOP * math.tau)
     shift(arm, (0, 0, 0.1 - b['Hips'].head.z))
-    turn(arm, 'Hips', 'X', -34); turn(arm, 'Spine02', 'X', 4 + 5 * out); turn(arm, 'Spine02', 'Z', 26); turn(arm, 'neck', 'X', 4 + 2 * breath); turn(arm, 'Head', 'X', -12); turn(arm, 'Head', 'Z', -34)
+    turn(arm, 'Hips', 'X', -34); turn(arm, 'Spine02', 'X', 4 + 5 * out); turn(arm, 'Spine02', 'Z', -16); turn(arm, 'neck', 'X', 4 + 2 * breath); turn(arm, 'Head', 'X', -10); turn(arm, 'Head', 'Z', -4)
     hip = {s: b[s + 'UpLeg'].head.copy() for s in ('Left', 'Right')}
     limb(arm, 'Right', (hip['Right'].x - 0.1, hip['Right'].y - 0.44, 0.09), (-0.2, -0.3, 1)); turn(arm, 'RightFoot', 'X', -8)
     limb(arm, 'Left', (hip['Left'].x + 0.1, hip['Left'].y - 0.74, 0.1), (0.3, -0.2, 1)); turn(arm, 'LeftFoot', 'X', -52)
     s, l = b['RightArm'].head.copy(), b['LeftArm'].head.copy()
-    solve(arm, 'Right', frame((-0.35, -1, 0.75 + 0.35 * shake), (0, 0.1, 1)), s + Vector((-0.34, -0.8 * out, 0.5 + 0.25 * out + 0.12 * shake)), 1)
-    solve(arm, 'Left', frame((0.35, 0.5, -0.8), (0.2, -0.9, -0.3)), Vector((l.x + 0.16, l.y + 0.26, 0.08)), 1)
+    # the far arm points, along the trail and clear of the legs as the camera sees them; the near one props
+    solve(arm, 'Left', frame((0.6, -1, 0.5 + 0.35 * shake), (0, 0.1, 1)), l + Vector((0.5, -0.8 * out, 0.4 + 0.2 * out + 0.12 * shake)), 1)
+    solve(arm, 'Right', frame((-0.35, 0.5, -0.8), (-0.2, -0.9, -0.3)), Vector((s.x - 0.16, s.y + 0.26, 0.08)), 1)
 
 
 LUG, TRIP, DIVE = 2.7, 1.1, 2.4   # s: sim garden.ts GARDEN

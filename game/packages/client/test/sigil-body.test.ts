@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { expect, test, vi } from 'vitest';
-import { createWorld, EL } from '@wizard-sim/sim';
+import { createWorld, EL, MAX_SEATS, N_EL } from '@wizard-sim/sim';
 import { Standins } from '../src/view3d/fx/standins';
+import { auraStrength } from '../src/view3d/fx/sigil-body';
 
 function setup() {
   const w = createWorld(7, 1, { room: 'sanctum', dummies: false });
@@ -63,5 +64,23 @@ test('Haste echoes rewind with the trail and hide when Haste ends', () => {
   expect(echoes(45)).toEqual(first);
   w.seats.aura[0] = 0;
   expect(echoes(46)).toEqual([]);
+  fx.dispose();
+});
+
+test('a buff alone is drawn whole, a mix too, and several kinds on one wizard each fainter', () => {
+  const { w, fx } = setup();
+  /** The strength with these buffs on, each a list of elements (none for Haste). */
+  const drawn = (...buffs: number[][]): number => {
+    w.seats.aura.fill(0); w.seats.auraEls.fill(0);
+    buffs.forEach((els, p) => { w.seats.aura[p * MAX_SEATS] = 240; for (const e of els) w.seats.auraEls[p * MAX_SEATS * N_EL + e - 1] = 1; });
+    return auraStrength(w, 0);
+  };
+  for (const alone of [[EL.fire], [EL.fire, EL.life], [EL.arcane, EL.cold], []]) expect(drawn(alone)).toBe(1);
+  expect(drawn([EL.fire], [EL.fire])).toBe(1); // the same buff twice
+  expect(drawn([EL.fire, EL.water], [EL.life])).toBe(1); // Steam is a cloud of its own
+  const two = drawn([EL.fire], [EL.life]), three = drawn([EL.fire], [EL.life], [EL.arcane]), four = drawn([EL.fire], [EL.life], [EL.arcane], []);
+  expect([two, three, four].map((x) => Number(x.toFixed(2)))).toEqual([0.55, 0.39, 0.31]);
+  drawn([EL.fire], [EL.life]); w.seats.aura[MAX_SEATS] = 1;
+  expect(auraStrength(w, 0)).toBeGreaterThan(0.95); // one about to end lets the other back up
   fx.dispose();
 });

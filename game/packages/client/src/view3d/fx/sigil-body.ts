@@ -1,6 +1,7 @@
 import { HasteEchoes } from './haste-echo';
 import { BODY, DT, STRUCT, EL, MAX_SEATS, OPENING, auraHolder, auraRunes, aurasOn, hasted, isHaste, type World } from '@wizard-sim/sim';
 import { bodySigilKnobs as K } from './knobs3d';
+import { BUFF_MUTE, onOption, optNum } from '../../dev-options';
 import { hash, type V3 } from './math';
 import type { Family } from './standins-notes';
 import type { Pal, StandinFrame } from './standins';
@@ -92,30 +93,31 @@ export class BodySigils {
       b = w.bodies;
     for (let i = 0; i < MAX_SEATS; i++) {
       if (!s.active[i] || !b.kind[i] || flags.aura || !s.aura[i]) continue;
-      const [x, z] = at(i), power = K.uKAura.v, all = aurasOn(w, i);
+      const [x, z] = at(i), power = auraStrength(w, i), all = aurasOn(w, i);
       if (all.some((k) => isHaste(w, k))) this.haste(w, B, i, x, z, t, power, wardMesh);
       // Every aura's elements together, each drawn once and beating with the first aura that has it.
       // Fire and Water that made Steam in one cast are the Steam veil's cloud (zone-fog.ts); only what is left over burns or soaks.
       const elements = new Map<number, number>();
+      const mixed = new Map<number, number>(); // how many elements an aura draws: one cast's share its strength
       let open = 0;
       for (const k of all) {
         const runes = (e: number): number => auraRunes(w, k, e), steam = Math.min(runes(EL.fire), runes(EL.water));
-        for (const e of DRAWN) if (!elements.has(e) && runes(e) > (e === EL.fire || e === EL.water ? steam : 0)) elements.set(e, k);
+        for (const e of DRAWN) if (!elements.has(e) && runes(e) > (e === EL.fire || e === EL.water ? steam : 0)) { elements.set(e, k); mixed.set(k, (mixed.get(k) ?? 0) + 1); }
         if (!runes(EL.arcane)) continue;
         // It builds over its first moments and thins out over its last.
         const left = s.aura[k] * DT, on = Math.min(1, Math.max(0, STRUCT.auraTime - left) / OPEN_IN) ** 2 * Math.min(1, left * 2), by = auraHolder(w, k);
         open = Math.max(open, on);
-        if (by !== i && s.active[by]) link(B, at(by), [x, z], t, power * on, linkStrain(w, by, i), pal(EL.arcane));
+        if (by !== i && s.active[by]) link(B, at(by), [x, z], t, K.uKAura.v * on, linkStrain(w, by, i), pal(EL.arcane));
       }
       if (open) opening(B, x, z, t, power * open, pal(EL.arcane));
       const beat = (e: number): number => (s.aura[elements.get(e)!] % 30) / 30, reach = [...elements.keys()].find((e) => REACHES.includes(e));
       if (reach) {
         const r = STRUCT.auraRadius, color = pal(reach).mid;
-        const alpha = power * (0.27 + 0.09 * Math.cos(tau * beat(reach)));
+        const alpha = K.uKAura.v * (0.27 + 0.09 * Math.cos(tau * beat(reach)));
         B.ring(B.tintBuf, x, z, r - 0.25, r, color, 0, color, alpha * 0.55);
         B.circle(B.tintBuf, x, z, r, 0.042, color, alpha);
       }
-      for (const e of elements.keys()) aura(B, x, z, t, power / Math.sqrt(elements.size), pal(e), e, beat(e), b.vx[i], b.vy[i]);
+      for (const [e, k] of elements) aura(B, x, z, t, (e === EL.life ? Math.max(power, LIFE_LEAST * K.uKAura.v) : power) / Math.sqrt(mixed.get(k) ?? 1), pal(e), e, beat(e), b.vx[i], b.vy[i]);
     }
   }
 
@@ -137,8 +139,35 @@ export class BodySigils {
 
 /** The elements an aura draws round the body, in the order they lie; Arcane is the Opening's own look. */
 const DRAWN: readonly number[] = [EL.fire, EL.life, EL.cold, EL.ice, EL.water, EL.earth, EL.lightning];
+/** What tells one buff from another; Haste has none of them. */
+const KINDS: readonly number[] = [...DRAWN, EL.arcane], STEAM = (1 << EL.fire) | (1 << EL.water);
+/** Regeneration is drawn quietly even alone, so among others it fades no further than this. */
+const LIFE_LEAST = 0.8;
 /** Those that work on whoever is near, so their reach is drawn. */
 const REACHES: readonly number[] = [EL.fire, EL.cold, EL.ice, EL.water, EL.lightning];
+
+let mute = 0;
+const readMute = (): void => { mute = optNum('buffmute', BUFF_MUTE); };
+readMute(); onOption('buffmute', readMute);
+
+/**
+ * How strongly each buff on seat i is drawn: whole on its own, and fainter the more kinds are on together, so they all still show
+ * without burying the wizard. A kind is one cast's elements, so a mix is one and the same buff twice is one. One about to end lets
+ * the others back up as it goes. Plain Steam is no kind: its cloud (zone-fog.ts) hides you, and stays as thick.
+ * why: design/2026-12-23-several-buffs-each-fainter
+ */
+export function auraStrength(w: World, i: number): number {
+  const kinds = new Map<number, number>();
+  for (const k of aurasOn(w, i)) {
+    let kind = 0;
+    for (const e of KINDS) if (auraRunes(w, k, e)) kind |= 1 << e;
+    if (kind === STEAM && auraRunes(w, k, EL.fire) === auraRunes(w, k, EL.water)) continue;
+    kinds.set(kind, Math.max(kinds.get(kind) ?? 0, Math.min(1, w.seats.aura[k] * DT * 2)));
+  }
+  let n = 0;
+  for (const on of kinds.values()) n += on;
+  return K.uKAura.v / Math.max(1, n) ** mute;
+}
 
 /** How strained an Opening's link is, 0 to 1: slack while the two are near, taut and trembling over the last part of OPENING.range, where it snaps. */
 function linkStrain(w: World, by: number, on: number): number {

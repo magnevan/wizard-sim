@@ -33,7 +33,8 @@ import { beamsArriving } from './arcane';
 import type { SpellLights } from './lights';
 import type { CarriedLook } from './carried';
 import { FX_U } from './stage';
-import { bodySigilKnobs, knobUniforms } from './knobs3d';
+import { knobUniforms } from './knobs3d';
+import { auraStrength } from './sigil-body';
 import { DEPTH, HASH, NOISE } from './glsl';
 import { bodyHeight } from '../hud-marks';
 import { blinkArea, selfDraws } from './from-sim';
@@ -755,7 +756,7 @@ export class LightningFx {
       if (!s.active[i] || !w.bodies.kind[i] || !s.aura[i]) continue;
       const shock = aurasOn(w, i).find((k) => auraRunes(w, k, EL.lightning)); // a second one beats with it: the arcs that hit are drawn apart
       if (shock === undefined) continue;
-      const [x, z] = bodyAt(i), y = g(x, z);
+      const [x, z] = bodyAt(i), y = g(x, z), strength = auraStrength(w, i);
       const pulse = ((s.aura[shock] % 30 || 30) / 30) ** 5;
       for (let j = 0; j < 5; j++) {
         const phase = t + j * 0.4, seed = 89 * Math.floor(phase / 2) + 13 * j + i;
@@ -766,8 +767,8 @@ export class LightningFx {
         const r = 1.06 + 0.53 * hash(seed + 2), endAngle = a + hash(seed + 3) - 0.5;
         const ex = x + r * Math.cos(endAngle), ez = z + r * Math.sin(endAngle);
         const end: V3 = [ex, g(ex, ez) + 0.04, ez];
-        const k = bodySigilKnobs.uKAura.v * (0.74 + 0.23 * pulse) * fadeOf(age, 0.22, 0.065);
-        this.air(start, end, 1, seed, age * 2.5, false, 1, bodySigilKnobs.uKAura.v);
+        const k = strength * (0.74 + 0.23 * pulse) * fadeOf(age, 0.22, 0.065);
+        this.air(start, end, 1, seed, age * 2.5, false, 1, strength);
         if (k <= 0) continue;
         this.bolt(start, end, 1, seed, k, false, 0.59);
         B.dot(end, 0.046, k);

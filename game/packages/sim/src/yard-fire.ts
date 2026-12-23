@@ -37,7 +37,7 @@ import { KIND, MAX_BODIES, MAX_SEATS, type World, type YardFire } from './world'
 import { yardNear, yardSteps } from './yard-gate';
 
 /** The bales, u from the drum's middle: his own right of it, in the picture as you come up the steps, then two ways round to it: west (1, 2, 3, 6) and east (4, 5). */
-export const BALES: readonly (readonly [number, number])[] = [[8.3, -2.6], [-8.5, 6], [-10.8, -1.5], [-6, -8.8], [7.5, 8.2], [11, 3], [2.5, -9.5]];
+export const BALES: readonly (readonly [number, number])[] = [[8.4, -1.6], [-8.5, 6], [-10.8, -1.5], [-6, -8.8], [7.5, 8.2], [11, 3], [2.5, -9.5]];
 /** The bale a pack carries its fire to next. */
 const NEXT: readonly number[] = [-1, 2, 3, 6, 5, 0, 0];
 
@@ -53,13 +53,13 @@ export const YARD_FIRE = {
   /** s from the fight's start, and from a pack's coming to a bale, that one of it sets off with straw; how much sooner for each wizard past the first (a share). */
   carry: 9, sooner: 0.15,
   /** Cinders over the wall in each wave, and more for each wizard past the first; s after the last one (or the start) that a wave comes at the latest, and with how many left it comes at once, but never sooner than `gap` s (by how many wizards), nor while it would make more than `most` of them. */
-  waves: [4, 5, 5, 6], perWizard: 5, every: 14, few: 1, gap: [5.6, 5.4, 4.5, 4.5], most: 34,
+  waves: [4, 5, 5, 6], perWizard: 5, every: 14, few: 1, gap: [5.6, 5.4, 4.4, 4], most: 34,
   /** u from the middle that they come in, and s they are in the air (the view's). */
   rim: 12.8, leap: 0.6,
   /** His place, u from his bale's middle; his health's share of a body's; the share healed to that gets him up, and s that takes; how far a push moves him, u/s. */
   stands: [1.8, 0.7], hp: 0.6, mended: 0.4, rises: 0.9, nudge: 2,
-  /** s of quiet after the last fire before he sets off, and the way he points from the main gate (turns): on, away from the yard. */
-  breath: 2.5, wayOn: 0.25,
+  /** s of quiet after the last fire before he sets off, and the way he points from the main gate (turns): on, through it. */
+  breath: 2.5, wayOn: 0.5,
   /** s with everyone down before they are up again at the steps. */
   retry: 2.5,
 } as const;
@@ -263,10 +263,10 @@ function tickBram(w: World): void {
   st[YF.sat] = 0; st[YF.rising] = b.down[i] = T(YARD_FIRE.rises);
 }
 
-/** His way to the main gate once the fire is out, u from the drum: clear of the wreck, and down the steps. */
+/** His way to the main gate once the fire is out, u from the drum: clear of the wreck and the straw, and down the steps. */
 function wayOut(w: World): (readonly [number, number])[] {
   const [x, y] = drumAt(w), [sx, sy] = yardSteps(w), gate = w.def.markers.find((m) => m.id === 'court--gate-battery');
-  return [[x + 9.5, y - 1], [x + 7.5, y + 7.5], [sx, sy - 2], [sx, sy + 3], ...(gate ? [[gate.x + 3, gate.y - 2] as const] : [])];
+  return [[x + 8.6, y + 1.2], [x + 4.5, y + 6.5], [sx, sy - 2], [sx, sy + 3], ...(gate ? [[gate.x + 3.5, gate.y + 1.5] as const] : [])];
 }
 function bramPost(w: World, i: number): [number, number] | undefined {
   if (!isBram(w, i)) return undefined;

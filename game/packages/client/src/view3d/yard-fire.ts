@@ -26,8 +26,8 @@ const vec4s = (): THREE.Vector4[] => Array.from({ length: MAX }, () => new THREE
 
 /** s of the old soldier's `strike` clip, and s he takes to go down. */
 const STRIKE_S = 1.5, DOWN_S = 0.8;
-/** s into his `teach` clip that his arm is out, held there. */
-const POINTS = 1.6;
+/** s into his `strike` clip that his arm is straight out ahead at shoulder height: held, with nothing in his hand, he points. */
+const POINTS = 1;
 /** The old soldier's pose while he beats at the fire, sits hurt or gets up, and points on from the main gate; elsewhere he stands and walks as any body. */
 export function yardFireBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   if (!yardFireLaid(w) || fireBram(w) !== i) return null;
@@ -35,7 +35,7 @@ export function yardFireBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   const play = (move: string, t: number): BodyFx => ({ lift: 0, lean: 0, away: [1, 0], flash: 0, props: [], move, t });
   if (st[YF.rising] > 0) return play('standup', UP.sit + (UP.feet - UP.sit) * smooth(1 - (st[YF.rising] - alpha) / T(YARD_FIRE.rises)));
   if (st[YF.sat] > 0) { const d = smooth((st[YF.sat] + alpha) / 60 / DOWN_S); return play('standup', d < 1 ? UP.feet + (UP.sit - UP.feet) * d : sway(UP.sit, UP.sit + 0.25, 2.2, now)); }
-  if (st[YF.stood] > 0) return play('teach', Math.min((st[YF.stood] + alpha) / 60, POINTS));
+  if (st[YF.stood] > 0) return play('strike', POINTS);
   if (bramBeats(w) && Math.hypot(b.vx[i], b.vy[i]) < 0.1) return play('strike', now % STRIKE_S);
   return { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [] };
 }

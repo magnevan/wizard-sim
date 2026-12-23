@@ -28,8 +28,8 @@ export const WAVE_GO: readonly [number, number] = [0.78 / LONG, 0.62 / LONG];
 /** An edge the waves break over: a line of points along it, and the highest floor behind it that they run up to, in metres as in the map (RoomDef.height). */
 export interface StormEdge { readonly at: readonly (readonly [number, number])[]; readonly top: number }
 export const STORM_EDGES: Readonly<Record<string, StormEdge>> = {
-  /** The quay's outer landing, along the foot of its steps. The rest of the quay's outside faces away from the waves, or lies behind the ice. */
-  quay: { at: [[-15, 46.6], [-19.2, 48.2], [-20.6, 50.2], [-20.6, 58.6], [-19, 60.4]], top: -12 },
+  /** The quay's outer landing, a broken stone jetty: along its north side and the foot of the rubble at its end. The rest of the quay's outside faces away from the waves, or lies behind the ice. */
+  quay: { at: [[-9.6, 51.8], [-13.8, 51.4], [-15, 49.4], [-17, 49.2], [-19, 51.2], [-19, 59.6], [-17, 61.4]], top: -12 },
   /** The low wet saddle of the lighthouse's rock and its end of the causeway, along the side that faces the waves. They stop at its dry rise, which is higher. */
   saddle: { at: [[-65.4, 44.6], [-62, 45.6], [-60, 47.6], [-58, 47.6], [-56, 45.6], [-52, 45.6], [-46.6, 50.8], [-40, 51.6]], top: -12 },
 };
@@ -41,16 +41,22 @@ export const WAVE = {
   in: 1.2, stands: 0.15, out: 2.5,
   /** What a u sideways costs the water, beside a u the way it goes. */
   aside: 3,
+  /** What a u further on foot costs the water, in u of the wave's way, when it could come sooner over another bit of the edge. */
+  round: 2,
   /** The furthest in that a map of it is ever needed, u: STORM.reach at its highest. */
   most: 26,
 } as const;
 
-/** How far in from an edge a place lies for the water (u), and where along the waves' way the bit of edge is that it comes over. */
+/** How far in from an edge a place lies for the water (u), and how far along its way a wave is when its water sets out for there. */
 export interface Inland { in: number; edge: number }
 const along = (x: number, y: number): number => x * WAVE_GO[0] + y * WAVE_GO[1];
-/** The least of every bit of the edge: the way the wave goes counts whole, sideways WAVE.aside, and against it double. From the crystal. */
+/**
+ * The least of every bit of the edge: the way the wave goes counts whole, sideways WAVE.aside, and against it double. From the crystal.
+ * When the water sets out is the soonest of every bit too, later by WAVE.round for each u that it is further than the nearest: so it
+ * changes evenly over the floor where an edge bends, and the front has no jumps in it.
+ */
 function inland(e: StormEdge, x: number, y: number, out: Inland): boolean {
-  let best = out.in;
+  let best = out.in, soon = Infinity;
   for (let k = 1; k < e.at.length; k++) {
     const [ax, ay] = e.at[k - 1], [bx, by] = e.at[k];
     // on from an end of the segment to (x, y): u the wave's way, and u aside; both straight lines in t, so the least is at an end or where one of them is 0
@@ -59,11 +65,12 @@ function inland(e: StormEdge, x: number, y: number, out: Inland): boolean {
       const a = c === 2 ? go0 : side0, b = c === 2 ? go1 : side1, t = c < 2 ? c : a === b ? 0 : a / (a - b);
       if (t < 0 || t > 1) continue;
       const go = go0 + (go1 - go0) * t, cost = (go < 0 ? -2 * go : go) + WAVE.aside * Math.abs(side0 + (side1 - side0) * t);
-      if (cost < best) { best = cost; out.edge = along(ax + (bx - ax) * t, ay + (by - ay) * t); }
+      if (cost < best) best = cost;
+      soon = Math.min(soon, along(ax + (bx - ax) * t, ay + (by - ay) * t) + WAVE.round * cost);
     }
   }
   if (best >= out.in) return false;
-  out.in = best;
+  out.in = best; out.edge = soon - WAVE.round * best;
   return true;
 }
 

@@ -46,6 +46,8 @@ export const FLAME = {
   shade: 4, shadeEnd: 0.35, rankDrain: 3,
   /** u in front of an archer within which a pane stops what they loose; one volley from there breaks it. */
   muzzle: 4.5,
+  /** u from their place within which an archer still looses with the others. */
+  atPost: 2,
   /** s of burning the cart takes, and s of stamping that puts it out. */
   burn: 14, stampOut: 1.5,
   /** s after it is stamped out that it can't catch again. */
@@ -98,8 +100,10 @@ export const FS = {
   seen: 7,
   /** What of the volley under way burst on a pane right in front of its archer, a bit each: rank * archers + archer. */
   burst: 8,
+  /** Which of its arrows were loosed at all, the same way. */
+  flown: 9,
 } as const;
-const FS_LEN = 9;
+const FS_LEN = 10;
 /** w.flame.wedge: the cart. */
 export const FW = { burned: 0, lit: 1, stamp: 2, feedT: 3 } as const;
 /** w.flame.tag: what a body is here. */
@@ -332,10 +336,10 @@ export function shelter(w: World, x: number, y: number): number {
 /** Ticks from the shout to the first rank, of the volley under way. */
 export const warnTicks = (w: World): number => T(w.flame!.state[FS.volleys] <= 1 ? FLAME.firstWarn : FLAME.warn);
 
-/** Archer n, if they still stand: their body, or -1. */
+/** Archer n, if they still stand and are at their place (not off fighting a wizard who crossed): their body, or -1. */
 function archerBody(w: World, n: number): number {
   const b = w.bodies, f = w.flame!;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (f.tag[i] === FTAG.archer && b.kind[i] === KIND.enemy && f.spotX[i] === FLAME.archers[n][0]) return i;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (f.tag[i] === FTAG.archer && b.kind[i] === KIND.enemy && f.spotX[i] === FLAME.archers[n][0] && len(b.x[i] - f.spotX[i], b.y[i] - f.spotY[i]) <= FLAME.atPost) return i;
   return -1;
 }
 /** The part of the stretch archer n's arrows land on, x from and to: an even share each, west to east. */
@@ -359,8 +363,9 @@ export const archerOver = (x: number): number => FLAME.archers.findIndex((_, n) 
 /** What becomes of archer n's arrows in rank r of the volley under way: none are loosed, they burst on a pane right in front, or they land. */
 export function arrowsOf(w: World, n: number, r: number): 'none' | 'burst' | 'land' {
   const st = w.flame!.state, landed = st[FS.volley] - warnTicks(w) >= Math.round((T(FLAME.rankSpan) * r) / (FLAME.ranks - 1));
-  if (landed ? st[FS.burst] & (1 << (r * FLAME.archers.length + n)) : muzzled(w, n) >= 0) return archerBody(w, n) < 0 ? 'none' : 'burst';
-  return archerBody(w, n) < 0 ? 'none' : 'land';
+  const bit = 1 << (r * FLAME.archers.length + n);
+  if (landed) return !(st[FS.flown] & bit) ? 'none' : st[FS.burst] & bit ? 'burst' : 'land';
+  return archerBody(w, n) < 0 ? 'none' : muzzled(w, n) >= 0 ? 'burst' : 'land';
 }
 
 const ARROW = new Uint8Array(N_EL);
@@ -370,7 +375,12 @@ ARROW[EL.arcane - 1] = 1;
 function rank(w: World, r: number): void {
   const b = w.bodies, wl = w.walls, src = FLAME.archers.map((_, n) => archerBody(w, n)), at = FLAME.archers.map((_, n) => muzzled(w, n));
   const lands = (x: number): number => { const n = archerOver(x); return n >= 0 && at[n] < 0 ? src[n] : -1; };
-  at.forEach((k, n) => { if (k >= 0 && src[n] >= 0) w.flame!.state[FS.burst] |= 1 << (r * at.length + n); });
+  at.forEach((k, n) => {
+    if (src[n] < 0) return;
+    const bit = 1 << (r * at.length + n);
+    w.flame!.state[FS.flown] |= bit;
+    if (k >= 0) w.flame!.state[FS.burst] |= bit;
+  });
   setHitKind(HIT_KIND.other);
   for (let s = 0; s < MAX_SEATS; s++) {
     const by = lands(b.x[s]);
@@ -386,7 +396,8 @@ function rank(w: World, r: number): void {
   cast((k) => close(k) || lands((wl.x1[k] + wl.x2[k]) / 2) >= 0, (k) => drainShield(w, wl.owner[k], FLAME.rankDrain));
   // the arrows of a pane's nearest archers all strike it at full force
   for (let n = 0; n < at.length; n++) if (at[n] >= 0 && src[n] >= 0) damageWall(w, at[n], 0, 0, FLAME.archers[n][0], FLAME.archers[n][1]);
-  cast(close, (k) => crack(w, k, 1 / FLAME.ranks));
+  // the volley's last rank breaks it, also a pane that came up halfway through
+  cast(close, (k) => crack(w, k, r === FLAME.ranks - 1 ? 1 : 1 / FLAME.ranks));
 }
 
 /** The archers: a shout, a wait, the ranks, and the next shout, for as long as somebody is out in the open and nobody has been at the cart. */
@@ -400,7 +411,7 @@ function volleys(w: World): void {
     let out = false;
     for (let s = 0; s < MAX_SEATS; s++) if (inTheOpen(w, s)) out = true;
     if (!out) return;
-    st[FS.volleys]++; st[FS.burst] = 0;
+    st[FS.volleys]++; st[FS.burst] = st[FS.flown] = 0;
     note(w, 'Loose!', FLAME.archers[2][0], FLAME.archers[2][1]);
   }
   const t = ++st[FS.volley], at = t - warnTicks(w);

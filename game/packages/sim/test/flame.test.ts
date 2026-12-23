@@ -204,6 +204,26 @@ describe('the volleys', () => {
     expect(w.bodies.hp[0]).toBeLessThan(hp); // the next one lands
   });
 
+  it('a pane that comes up halfway through a volley breaks with it, so the next one lands whole', () => {
+    const w = atStretch(), [ax, ay] = FLAME.archers[3], late = (x: World) => x.flame!.state[FS.volley] === warnTicks(x) + 25;
+    put(w, 0, -8, 5);
+    until(w, 5, late, []);
+    const wl = w.walls;
+    wl.type[40] = WALL.barrier; wl.owner[40] = 0; wl.born[40] = w.clock[0]; wl.x1[40] = ax - 1; wl.x2[40] = ax + 1; wl.y1[40] = wl.y2[40] = ay + 2; wl.els[40 * N_EL + EL.shield - 1] = 1;
+    step(w, inputs({}));
+    expect(wl.type[40]).toBe(WALL.barrier);
+    until(w, 2, (x) => x.flame!.state[FS.volley] > warnTicks(x) + T(FLAME.rankSpan), []);
+    expect(wl.type[40]).toBe(WALL.none);
+  });
+
+  it('an archer off fighting a wizard who crossed looses no arrows with the others', () => {
+    const w = atStretch(2);
+    put(w, 0, FLAME.archers[3][0], 5); put(w, 1, 20, 8);
+    const i = bodies(w, FTAG.archer)[3], hp = w.bodies.hp[0];
+    until(w, 5, (x) => { put(x, i, FLAME.archers[3][0], -20); return x.flame!.state[FS.volley] > warnTicks(x) + T(FLAME.rankSpan); }, []);
+    expect(w.bodies.hp[0]).toBe(hp);
+  });
+
   it('a short pane in front of one archer stops only their share', () => {
     const lost = (x: number): number => {
       const w = atStretch(), [ax, ay] = FLAME.archers[3], hp = w.bodies.hp[0];

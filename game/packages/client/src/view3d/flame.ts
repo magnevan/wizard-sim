@@ -152,8 +152,8 @@ export class FlameView {
     if (pane < 0 || since > 0) return HIDE;
     const at = (w.walls.y1[pane] + w.walls.y2[pane]) / 2 + since * FALL;
     if (at < y) return HIDE;
-    const p = ground(x + (((n * 7) % 5) / 4 - 0.5) * 1.6, y);
-    p.y += 0.9 + ((n * 3) % 4) * 0.25; p.z += at - y;
+    const p = ground(x + (((n * 7) % 5) / 4 - 0.5) * 1.1, y);
+    p.y += 1 + ((n * 3) % 4) * 0.15; p.z += at - y;
     return new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2), new THREE.Vector3(1, 1, 1));
   }
 

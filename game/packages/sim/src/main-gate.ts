@@ -16,7 +16,7 @@ import type { Checkpoint, Mode } from './mode';
 import { markerOf, type RoomDef } from './room';
 import { cosTurns, sinTurns } from './trig';
 import { KIND, MAX_BODIES, MAX_SEATS, type MainGate, type World } from './world';
-import { yardFireCalled, yardSaved } from './yard-fire';
+import { fireBram, yardFireCalled, yardSaved } from './yard-fire';
 
 export const MAIN_GATE = {
   marker: 'court--gate-battery',
@@ -107,13 +107,13 @@ export function tickMainGate(w: World): void {
   }
 }
 
-/** Last in the tick: nobody walks through a leaf that is shut. */
+/** Last in the tick: nobody walks through a leaf that is shut, but for the one who has his shoulder to it. */
 export function holdGate(w: World): void {
   const p = mainPhase(w), g = w.mainGate!, b = w.bodies;
   if ((p !== MAIN_PHASE.shut && p !== MAIN_PHASE.push) || g.at[0] >= MAIN_GATE.passes) return;
   const m = markerOf(w.def, MAIN_GATE.marker)!, x = m.x + MAIN_GATE.x, y0 = m.y + MAIN_GATE.north, y1 = m.y + MAIN_GATE.south;
   for (let i = 0; i < MAX_BODIES; i++) {
-    if (b.kind[i] === KIND.none || b.y[i] < y0 - 1 || b.y[i] > y1 + 1) continue;
+    if (b.kind[i] === KIND.none || b.y[i] < y0 - 1 || b.y[i] > y1 + 1 || (p === MAIN_PHASE.push && i === fireBram(w))) continue;
     const off = b.x[i] - x, r = b.r[i] + 0.15;
     if (Math.abs(off) < r) b.x[i] = x + (off < 0 ? -r : r);
   }

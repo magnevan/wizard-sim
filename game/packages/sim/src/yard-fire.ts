@@ -67,7 +67,7 @@ export const YARD_FIRE = {
   stands: [1.8, 0.7], hp: 0.6, mended: 0.4, rises: 0.9, nudge: 2,
   /** s of quiet after the last fire before he speaks, s more he waits to be in everybody's picture, and s at most before he sets off; the way the main gate is from him (turns), and the way he points once it is open: on, through it. */
   breath: 2.5, seen: 3, sets: 9, wayOn: 0.5,
-  /** Where he stops short of the gate (u from its marker), s he stands there before he speaks and after it, s at most, and how far (u) he steps back from the leaf to point. */
+  /** Where he stops short of the gate (u from its marker), s he stands there before he speaks and after it, and s at most. */
   stops: [8.5, 0.5], sees: 1.1, after: 0.4, wonders: 6,
   /** s with everyone down before they are up again at the steps. */
   retry: 2.5,

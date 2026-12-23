@@ -26,10 +26,12 @@ float snowField(vec3 wp) {
   f *= smoothstep(snYard.z, snYard.z + 1.2, distance(wp.xz, snYard.xy)) * smoothstep(snEnds.z - 9.0, snEnds.z, wp.z);
   return f * snK.x * (1.0 - smoothstep(snK.y - 9.0, snK.y, distance(wp.xz, snK.zw)));
 }
+float snHere = -1.0;   // snowField at this pixel once snowCover has worked it out, so that the light needn't again
 // how much of a surface facing up (its normal's y) is snow
 float snowCover(vec3 wp, float up) {
   if (snK.x <= 0.0) return 0.0;
   float f = snowField(wp), out_ = 0.0;
+  snHere = f;
   // blown out along the road: a thin scatter, less the further it got
   vec2 o = wp.xz - snK.zw;
   if (snEnds.w > 0.0 && o.x > -1.0 && o.x < 18.0) out_ = snEnds.w * smoothstep(-1.0, 0.0, o.x) * (1.0 - smoothstep(2.0, 18.0, o.x)) * (1.0 - smoothstep(2.0, 5.0 + 0.15 * o.x, abs(o.y)));
@@ -55,14 +57,14 @@ const vec3 SNOW_WHITE = vec3(0.62, 0.77, 1.0);
 export const SNOW_ALBEDO = /* glsl */ `if (snK.x > 0.0) {
   vec3 snW = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz;
   float sn = snowCover(snW, inverseTransformDirection(normal, viewMatrix).y);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))) * vec3(0.92, 1.0, 1.12), 0.35 * snowField(snW));   // (what isn't covered is rimed: its colour paler)
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))) * vec3(0.92, 1.0, 1.12), 0.35 * snHere);   // (what isn't covered is rimed: its colour paler)
   diffuseColor.rgb = mix(diffuseColor.rgb, SNOW_WHITE, sn);
   #ifdef STANDARD
   roughnessFactor = mix(roughnessFactor, 0.95, sn); metalnessFactor *= 1.0 - sn;
   #endif
 }`;
 /** The light there: the sun dimmed and cooled behind the snow, the sky brighter. At a world point `clW`. */
-export const SNOW_LIGHT = /* glsl */ `if (snK.x > 0.0) { float snL = snowField(clW);
+export const SNOW_LIGHT = /* glsl */ `if (snK.x > 0.0) { float snL = snHere < 0.0 ? snowField(clW) : snHere;
   reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(0.13, 0.29, 0.72), snL); reflectedLight.directSpecular *= 1.0 - 0.7 * snL;
   reflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(0.85, 1.3, 2.3), snL); }`;
 

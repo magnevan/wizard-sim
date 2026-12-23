@@ -1,8 +1,8 @@
 // The main gate, the end of the burning yard and the harbor's people (main-gate.ts, yard-fire.ts, harbor-folk.ts).
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  BEAT, DOCK, HARBOR_FOLK, HARBOR_WAY, KIND, MAIN_PHASE, NO_INPUT, T, YF, YF_PHASE, bramAtGate, createWorld, fireBram, gateSnow, harborBody, harborFrost, hashWorld,
-  lineDone, loadRoom, mainGateAt, mainPhase, restore, snapshot, spokenIn, step, yardFirePhase, type PlayerInput, type World,
+  BEAT, DOCK, HARBOR_FOLK, HARBOR_WAY, KIND, MAIN_PHASE, NO_INPUT, T, YF, YF_PHASE, bramAtGate, createWorld, fireBram, gateSnow, gateWide, harborBody, harborFrost, hashWorld,
+  lineDone, loadRoom, mainGateAt, mainPhase, restore, shoulderAt, snapshot, spokenIn, step, yardFirePhase, type PlayerInput, type World,
 } from '../src';
 import { aimAt, inputs, put } from './flame-play';
 import { playYard, yard } from './yard-fire-play';
@@ -57,7 +57,7 @@ describe('the yard is saved', () => {
   it('Bram says so, stops as the cold reaches him, pushes the gate open with the snow starting as he does, and points on', () => {
     const w = at('gate'), order: string[] = [];
     const note = (what: string, is: boolean): void => { if (is && !order.includes(what)) order.push(what); };
-    let shut = Infinity;
+    let shut = Infinity, slip = 0;
     for (let t = 0; t < T(45) && !bramAtGate(w); t++) {
       const b = w.bodies, i = fireBram(w), [gx, gy] = mainGateAt(w.def);
       if (i >= 0) put(w, 0, Math.max(gx + 5, b.x[i] - 1), Math.min(gy + 2, b.y[i] + 4)); // with him all the way
@@ -65,9 +65,11 @@ describe('the yard is saved', () => {
       note('saved', spokenIn(w, 'yard')?.key === 'savedMe'); note('summer', spokenIn(w, 'yard')?.key === 'inSummer');
       if (!order.includes('push') && gateSnow(w) >= 0) shut = w.mainGate!.at[0];
       note('push', gateSnow(w) >= 0);
+      if (mainPhase(w) === MAIN_PHASE.push) { const [x, y] = shoulderAt(w); slip = Math.max(slip, Math.hypot(b.x[i] - x, b.y[i] - y)); }
     }
     expect(order).toEqual(['saved', 'summer', 'push']);
     expect(shut).toBeLessThan(0.01);
+    expect(slip).toBeLessThan(0.05);   // his shoulder stays on the leaf
     expect([mainPhase(w), w.mainGate!.at[0], w.mainGate!.at[1]]).toEqual([MAIN_PHASE.wide, 1, 1]);
   });
 
@@ -94,7 +96,6 @@ describe('the harbor\'s people', () => {
       if (porter >= 0 && sister >= 0) apart = Math.max(apart, Math.hypot(b.x[porter] - b.x[sister], b.y[porter] - b.y[sister]));
       if (spokenIn(w, 'harbor')?.key === 'seaFrozen') { spoke = true; const i = harborBody(w, DOCK); near = Math.min(near, Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0])); }
     }
-    console.log(`${n}: gate open ${open} s after the last fire, quay's foot ${(t / 60).toFixed(1)} s`);
     expect(leg.every((l) => l === ROAD.length)).toBe(true);
     expect([...seen].sort()).toEqual([0, 1, 2, 3, 4, 5]);
     expect(spoke).toBe(true);
@@ -103,6 +104,24 @@ describe('the harbor\'s people', () => {
     expect(apart).toBeLessThan(5);
     run(w, 30);
     expect(HARBOR_FOLK.map((_, k) => harborBody(w, k))).toEqual(HARBOR_FOLK.map(() => -1));
+  });
+
+  it('a friend far behind still meets them all, and hears of nobody vanishing on the road', () => {
+    const w = at('gate', 2), leg = [0, 0], b = w.bodies, near = HARBOR_FOLK.map(() => Infinity);
+    for (let t = 0; t < T(170) && leg[1] < ROAD.length; t++) {
+      const ins = walkOn(w, 2, leg);
+      if (b.x[0] > -50 && leg[0] > 1) ins[1] = NO_INPUT; // sets off once the first is 90 u ahead
+      step(w, ins);
+      HARBOR_FOLK.forEach((_, k) => { const i = harborBody(w, k); if (i >= 0) near[k] = Math.min(near[k], Math.hypot(b.x[i] - b.x[1], b.y[i] - b.y[1])); });
+    }
+    expect(Math.max(...near)).toBeLessThan(8);
+  });
+
+  it('a start past the gate finds it wide, with the snow lying', () => {
+    const w = at('gate');
+    gateWide(w); put(w, 0, 20, 19);
+    run(w, 5);
+    expect([mainPhase(w), w.mainGate!.at[0], gateSnow(w) > 10, harborBody(w, 0) >= 0]).toEqual([MAIN_PHASE.wide, 1, true, true]);
   });
 
   it('Life heals one, Fire thaws one, nothing kills one', () => {

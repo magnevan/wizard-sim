@@ -13,6 +13,6 @@ Nothing is swapped, rebuilt or baked, so there is no pause as it starts and a ch
 
 The timber quay is told by its height: the wind sweeps it, so the snow lies in streaks along the planks, thick by the wall and the stair and next to nothing along the outer edges. The planks' colour is what tells the quay from the ice beside it.
 
-**Cost.** Measured in the software renderer at 1080p, the same frame with the snow and without: 2.5% more at the gate, 2.5% on the stair and 4.3% on the quay's foot, where every pixel works the snow out. Before the gate opens it is one branch a pixel.
+**Cost.** Measured in the software renderer at 1080p, the same frame with the snow and without: 2.5% more at the gate, in the courtyard and on the stair, and 4.3% on the quay's foot, where every pixel works the snow out. Before the gate opens, and from 75 u east of it on, it is one branch a pixel.
 
 **Rejected.** White copies of the textures: twice the memory, and a freeze as they load. A snow layer of its own over the ground: it would miss walls, roofs and props, and shows through in bands at some camera heights.

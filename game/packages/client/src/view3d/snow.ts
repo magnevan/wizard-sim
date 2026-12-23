@@ -11,6 +11,7 @@ import { turnLeaf } from '../world/kit-fence';
 import { SNOW_GLSL, SNOW_U } from '../world/snow';
 import { NOISE_GLSL } from '../world/drift-shade';
 import { yOf } from '../world/kit-render';
+import { freeze } from './kit-batch';
 import { sceneX, sceneZ } from './scene-map';
 
 /** s for the cold to settle on what the open gate shows, how fast (u/s) it is seen to run on from there, and where that starts (u). */
@@ -21,6 +22,8 @@ const THICKEST = 215;
 const QUAY = [22.7, 12.7, -12] as const;
 /** z (sim) north of which the courtyard's lawn has less and less. */
 const NORTH = -12;
+/** How far (u) east of the gate the camera looks at when none of the snow is in its picture any more: no pixel works it out from there on. */
+const OUT = 75;
 /** Flakes, and the box (u) they fill round what the camera looks at. */
 const FLAKES = 2000, BOX = [64, 15, 44] as const;
 /** What the wind carries out through the gate: streaks and flakes; how far (u) it reaches. */
@@ -107,21 +110,23 @@ export class SnowView {
     const foot = w.def.markers?.find((m) => m.id === 'quay-stair-foot');
     SNOW_U.snQuay.value.set(foot ? sceneX(foot.x - QUAY[0]) : 0, foot ? sceneZ(foot.y + QUAY[1]) : 0, foot ? yOf(QUAY[2]) : -1000);
     SNOW_U.snEnds.value.set(x, x - THICKEST, sceneZ(NORTH), 0);
+    const still = tag(new THREE.Group(), 'props');   // (neither moves: their shaders place them)
     const mesh = (geo: THREE.BufferGeometry, vertexShader: string, uniforms: Record<string, THREE.IUniform>): THREE.Mesh => {
       const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { uTime: this.time, ...uniforms }, vertexShader, fragmentShader: SOFT, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
       m.frustumCulled = false; m.visible = false; m.renderOrder = 4; m.raycast = () => undefined;
-      parent.add(tag(m, 'props'));
+      still.add(tag(m, 'props'));
       return m;
     };
     this.flakes = mesh(quads(FLAKES, (k) => [pick(k, 1), pick(k, 2), pick(k, 3), pick(k, 4) ** 2]), FLAKE_VERT, { uAt: this.at, uBox: { value: new THREE.Vector3(...BOX) }, ...SNOW_U });
     this.wind = mesh(quads(STREAKS + CHAFF, (k) => [pick(k, 1), pick(k, 2), pick(k, 3), k < STREAKS ? 0 : 1]), WIND_VERT, { uGust: this.gust, uGate: { value: new THREE.Vector3(x, 0, z) } });
+    parent.add(still); still.updateWorldMatrix(true, true); freeze(still);
   }
 
   /** `t`: the world's time (s); `target`: what the camera looks at. */
   sync(w: World, t: number, target: THREE.Vector3): void {
     turnLeaf(0, w.mainGate!.at[0]); turnLeaf(1, w.mainGate!.at[1]);
     const s = gateSnow(w), k = SNOW_U.snK.value, far = Math.hypot(target.x - k.z, target.z - k.w);
-    k.x = s < 0 ? 0 : smooth((s + 0.15) / SETTLES);
+    k.x = s < 0 || target.x > k.z + OUT ? 0 : smooth((s + 0.15) / SETTLES);
     k.y = FROM + RUNS * Math.max(0, s);
     this.gust.value = gustAt(s);
     SNOW_U.snEnds.value.w = s < 0 ? 0 : smooth(s / 7);

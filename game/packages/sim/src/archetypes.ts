@@ -26,8 +26,12 @@ export interface Archetype {
   guard?: { half: number; turnRate: number };
   /** How fast it turns (turns/s), if not at once. */
   turn?: number;
-  /** Imp: fire does nothing and it can't burn; cold hurts more; getting wet hurts. */
-  fireMult?: number; coldMult?: number; burnImmune?: boolean; soakDamage?: number; hitBurn?: boolean;
+  /** Imp: fire does nothing and it can't burn; cold hurts more; getting wet hurts; its bite burns for so much more, over so many s. */
+  fireMult?: number; coldMult?: number; burnImmune?: boolean; soakDamage?: number; hitBurn?: readonly [damage: number, seconds: number];
+  /** Cinder: soaked this far (0..1, soakOf) it goes out and dies, whatever its health. */
+  putOut?: number;
+  /** Cinder: the newest flame within `sight` u draws it, at `rush` times its pace, and it sits in it; it still bites whoever comes within `snap` u. */
+  lured?: { sight: number; rush: number; snap: number };
   /** Never attacks or walks (straw targets, brambles, vine knots). */
   passive?: boolean;
   /** Clear of bodies (the drum's straw, the ward line's heap): blows and spells reach it, bodies pass it. */
@@ -54,7 +58,7 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'shieldbearer', name: 'Shieldbearer', question: 'Can you go around?', radius: 0.55, hp: 135, speed: 2.2, attack: ATTACK.melee, reach: 0.4, windup: 0.8, cooldown: 1.2, damage: 18, knockback: 8, guard: { half: 0.18, turnRate: 0.24 } },
   { id: 'caster', name: 'Archer', question: 'Can you reach past the front?', radius: 0.4, hp: 68, speed: 2.4, attack: ATTACK.bolt, reach: 11, windup: 1.0, cooldown: 2.4, damage: 20, knockback: 4, bolt: { speed: 12, keepAway: 8 } },
   { id: 'grabber', name: 'Grabber', question: 'Can you rescue?', radius: 0.45, hp: 90, speed: 2.8, attack: ATTACK.grab, reach: 5, windup: 0.8, cooldown: 3, damage: 13, knockback: 9, grab: { dashSpeed: 12, dashTime: 0.55, dragSpeed: 2.3, hold: 3.5, breakDamage: 25 } },
-  { id: 'imp', name: 'Fire imp', question: 'Do you read the battlefield?', radius: 0.36, hp: 60, speed: 3.0, attack: ATTACK.melee, reach: 0.3, windup: 0.6, cooldown: 1.0, damage: 9, knockback: 2, fireMult: 0, coldMult: 2.5, burnImmune: true, soakDamage: 14, hitBurn: true },
+  { id: 'imp', name: 'Fire imp', question: 'Do you read the battlefield?', radius: 0.36, hp: 60, speed: 3.0, attack: ATTACK.melee, reach: 0.3, windup: 0.6, cooldown: 1.0, damage: 9, knockback: 2, fireMult: 0, coldMult: 2.5, burnImmune: true, soakDamage: 14, hitBurn: [18, 3] },
   // A thornbush only fire clears (spawnable from the F3 Tools panel), and a goblin stuffed
   // with straw (the drill yard's targets and heavy sack). Their slots stay put: every later arch id is in the hashes.
   { id: 'bramble', name: 'Bramble', question: 'Can you burn it?', radius: 0.45, hp: 10, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, onlyFire: true },
@@ -81,8 +85,10 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'actor', name: 'Actor', question: 'What did that?', radius: 0.45, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, apart: true, sight: 0.01 },
   // The battery's dead crystal while it waits for Fire (battery-waves.ts): it stands in its well's stone, a little wider than it.
   { id: 'crystal', name: 'Crystal', question: 'Can you light it?', radius: 2.8, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, hung: true, inStone: true, onlyFire: true },
+  // A small burning creature: any flame draws it, Water puts it out. Six of them take over 15 s to kill a wizard who stands still.
+  { id: 'cinder', name: 'Cinder', question: 'What does it want?', radius: 0.5, hp: 18, speed: 4, attack: ATTACK.melee, reach: 0.1, windup: 0.5, cooldown: 2.6, damage: 2, knockback: 1, fireMult: 0, coldMult: 1.5, burnImmune: true, hitBurn: [1, 0.8], putOut: 1, lured: { sight: 16, rush: 1.5, snap: 1.3 } },
 ];
 
-export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18, crystal: 19 } as const;
+export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18, crystal: 19, cinder: 20 } as const;
 /** The practice drum's brass, its straw, the sergeant, the road's thorns and the battery's crystal (drum.ts, bout.ts, road.ts, battery-waves.ts): no part of any fight. */
 export const drillBody = (arch: number): boolean => arch === ARCH.drum || arch === ARCH.hung || arch === ARCH.sergeant || arch === ARCH.thorns || arch === ARCH.crystal;

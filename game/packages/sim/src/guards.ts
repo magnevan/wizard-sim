@@ -38,6 +38,7 @@ import { cellAt, floorDisc, touchFloor } from './surfaces';
 import { hit, hitOpts, type Payload } from './payload';
 import { spawnZone } from './zones';
 import { jumpTarget, zap } from './effects';
+import { kindle } from './blazes';
 import { inCone, len } from './geom';
 import { addChill, addKnock, applyHit, ignite } from './hit';
 import { cosTurns, sinTurns } from './trig';
@@ -521,6 +522,7 @@ export function guardRetreat(w: World, i: number, face: number): void {
     case GUARD.ember: {
       push((ARMS.flameStep * k));
       floorLine(w, x, y, x + bx * (ARMS.flameStep * k), y + by * (ARMS.flameStep * k), EL.fire, T(ARMS.flameLine));
+      kindle(w, x + bx * ARMS.flameStep * k / 2, y + by * ARMS.flameStep * k / 2, ARMS.flameStep * k / 2, ARMS.flameLine, { floor: true });
       move(w, i, 'flamestep', x + bx * (ARMS.flameStep * k), y + by * (ARMS.flameStep * k));
       return;
     }

@@ -5,7 +5,7 @@
  * `{damage.fire}` stands for that knob: the panel shows its value now (with its name in a formula) and opens it on a click. Pure, and
  * tested with every subject of the catalogue: test/tune-notes.test.ts fails on a knob that is gone.
  */
-import { findTunable } from '@wizard-sim/sim';
+import { ARCHETYPES, findTunable } from '@wizard-sim/sim';
 import { spellSubject, type Subject } from './reach';
 
 /** One line: what it is about, and how it is worked out. */
@@ -292,10 +292,11 @@ const GUARD_HOW: Readonly<Record<string, readonly HowLine[]>> = {
 function enemyHow(id: string): HowLine[] {
   const k = (key: string): string => `enemy.${id}.${key}`;
   if (!['damage', 'windup', 'cooldown'].every((x) => findTunable(k(x))) || !findTunable(k('damage'))!.def) return [];
+  const burns = ARCHETYPES.find((a) => a.id === id)?.hitBurn;
   const every = `every {${k('windup')}} + {${k('cooldown')}} s`;
   if (id === 'caster') return [['Attack', `An arrow for {${k('damage')}} × {damage.arcane} ÷ 14, every {${k('windup')}} + {${k('cooldown')}} + 0.4 s. Chill stretches the first two.`]];
   if (id === 'grabber') return [['Attack', `Grabs you, holds for {${k('grab.hold')}} s, then throws you for {${k('damage')}}.`]];
-  return [['Attack', `{${k('damage')}} damage${id === 'imp' ? ' and 18 burn' : ''}, ${every}. Chill stretches both.`]];
+  return [['Attack', `{${k('damage')}} damage${burns ? ` and ${burns[0]} burn` : ''}, ${every}. Chill stretches both.`]];
 }
 
 /** How it works, a line each; none where the knobs say it all. */

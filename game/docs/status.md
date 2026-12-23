@@ -40,6 +40,7 @@ Milestone 1 (deterministic core) is done, and the game has grown past it (online
   - auras: fire, frost, mist, regeneration, bulldoze, haste, glass cannon, spikes (Ice)
 - **Enemies:**
   - six archetypes with telegraphs: goblin, brute, shieldbearer, archer, grabber, fire imp
+  - the cinder (F3 Tools panel for now, no fight uses it yet): a small burning creature that runs to the newest flame, `blazes.ts`
   - steering around rock on flow fields
   - a wave director with portals, lulls and breathers (waves.ts; the Tune panel's waves)
   - downed wizards are out until the wave ends (in Survive, anyone can Rally them mid-wave)

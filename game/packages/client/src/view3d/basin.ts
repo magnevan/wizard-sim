@@ -118,7 +118,7 @@ export class BasinView {
     this.cart.rotation.y = -0.6;
     this.boat.rotation.y = 0.5;
     for (const x of [-0.6, 0.5]) { const m = smokeMesh(SMOKE, 1 / 0.6, 3 + x); m.position.set(x, 1, 0); this.smoke.add(m); }
-    this.group.add(this.smoke, this.cart, this.boat, this.lion, this.well.group, this.chain.group, this.keeper.group);
+    this.group.add(this.smoke, this.cart, this.boat, this.lion, this.well.group, this.chain.group);
     parent.add(this.group);
     fx.add(this.burn.mesh);
   }
@@ -134,6 +134,8 @@ export class BasinView {
     this.water(w, ground);
     if (!near) this.scorch?.sync(0);
     this.group.visible = near;
+    // out of the scene while nobody is near: a hidden group's matrices would still be updated every frame
+    if (near !== !!this.keeper.group.parent) { if (near) this.group.add(this.keeper.group); else this.keeper.group.removeFromParent(); }
     BARE_STEPS.value.set(o.well[0], o.well[1], STEPS);
     this.fire(w, t, ground, near, (x, y) => within(w, x, y, FIRE_NEAR));
     if (!near) return;

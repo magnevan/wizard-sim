@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Goblin movement trial</title>
-<meta name="claude:search" content="A playable top-down trial of how goblins come at a wizard in Wizard Sim: before, straight in, and now, spreading round you while a brute shoves through. Hold to walk, set off a fire ring, send in more goblins or a brute. Below, the two play the same scene side by side, with measured numbers.">
+<meta name="claude:search" content="A playable top-down trial of how goblins come at a wizard in Wizard Sim: at first straight in, then spreading round you, and now with those who don't fit prowling a few steps off. Hold to walk, set off a fire ring, send in more goblins or a brute. Below, two of them play the same scene side by side, with measured numbers.">
 <link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700;800&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f6f7ee,#141a10);--ink:light-dark(#1b2413,#eef2e2);--soft:light-dark(#4e5a42,#b3bfa2);--field:light-dark(#dde5c8,#202a18);--line:light-dark(#b9c6a0,#3b4a2e);--hot:#c8361d;--on:light-dark(#24401a,#cfe59f);--onink:light-dark(#fff,#16200e)}
@@ -17,20 +17,21 @@ canvas{display:block;width:100%;border-radius:8px;touch-action:none}#big{height:
 .six{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.six canvas{aspect-ratio:1.6}.six b{display:block;margin:6px 0 0;font-size:18px}.six small{font-size:15px;color:var(--soft);display:block;line-height:1.35}
 @media(max-width:640px){.six{gap:12px}.six canvas{aspect-ratio:.8}}
 .field{background:var(--field)}.bars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}@media(max-width:760px){.bars{grid-template-columns:1fr}}
-.bars h3{font-size:19px;margin:0 0 2px}.bars p{font-size:15px;color:var(--soft);line-height:1.35}.bar{display:grid;grid-template-columns:86px 1fr 62px;gap:8px;align-items:center;font-size:16px;margin:5px 0}.bar i{height:18px;background:var(--on);border-radius:3px;display:block}.bar.now{font-weight:700}.bar.now i{background:var(--hot)}
+.bars h3{font-size:19px;margin:0 0 2px}.bars p{font-size:15px;color:var(--soft);line-height:1.35}.bar{display:grid;grid-template-columns:128px 1fr 62px;gap:8px;align-items:center;font-size:16px;margin:5px 0}.bar i{height:18px;background:var(--on);border-radius:3px;display:block}.bar.now{font-weight:700}.bar.now i{background:var(--hot)}
 .gap{width:14px}#hits{margin-left:auto;font-weight:700}
 </style></head><body>
 <section><h1>How goblins come at you</h1>
-<p class="say"><span>The game's own rules, drawn from above. Press and hold to walk. You can't die. Switch between before and now to start that fight again.</span></p>
+<p class="say"><span>The game's own rules, drawn from above. Press and hold to walk. You can't die. Pick one to start that fight again.</span></p>
 <div class="row" id="styles"></div><canvas id="big"></canvas>
 <div class="row" style="margin-top:12px" id="opts"></div></section>
 <section class="field"><h2>The same fight, side by side</h2><div class="row" id="scenes"></div><div class="six" id="six"></div></section>
 <section><h2>What each one does to the fight</h2><p class="say"><span>Ten goblins, sent in from eight directions and played by a script.</span></p><div class="bars" id="bars"></div></section>
 <script type="module">
 import { ARCH, CAST, STYLES, WALK, KIND, NO_INPUT, quantize, make, group, fell, tick } from './lab.js';
-const NUM = {"before": {"blast": 95, "hits": 40, "never": 75, "brute": 11.2, "open": 152}, "now": {"blast": 59, "hits": 33, "never": 0, "brute": 6.2, "open": 85}};
-const NAME = { before: 'Before', now: 'Now' };
-const SAY = { before: 'Everyone walks straight at you, at one speed.', now: 'Each takes a place round you, and moves over when one falls or one more comes.' };
+const NUM = {"first": {"still": 40, "blast": 95, "walk": 40, "brute": 11.2, "open": 152}, "spread": {"still": 48, "blast": 59, "walk": 33, "brute": 6.2, "open": 85}, "now": {"still": 53, "blast": 47, "walk": 24, "brute": 6.5, "open": 93}};
+const NAME = { first: 'As it was', spread: 'Spread', now: 'Spread + crowding' };
+const SAY = { first: 'Everyone walks straight at you, at one speed.', spread: 'Everyone takes a place round you and goes in, however many there are.', now: 'Six go in. The rest prowl a few steps off until a place comes free, or go for a friend with room.' };
+const PAIR = ['spread', 'now'];
 const $ = (id) => document.getElementById(id);
 const picks = (box, list, now, on) => { const bs = list.map(([k, label]) => { const b = document.createElement('button'); b.textContent = label; b.setAttribute('aria-pressed', k === now); b.onclick = () => { bs.forEach((q) => q.setAttribute('aria-pressed', q === b)); on(k); }; box.append(b); return b; }); return bs; };
 const trailsOf = new WeakMap();
@@ -55,17 +56,17 @@ function draw(cv, l, unit, trails) {
     c.strokeStyle = '#4c3018'; c.lineWidth = 0.11; c.beginPath(); c.moveTo(0.1, 0.36); c.lineTo(wind ? 0.05 : 0.6, wind ? 0.85 : 0.42 + bob); c.stroke(); // club
     c.fillStyle = big ? '#8fa3a0' : '#a9c94a'; c.beginPath(); c.moveTo(0, -0.18); c.lineTo(-0.12, -0.62); c.lineTo(0.2, -0.2); c.moveTo(0, 0.18); c.lineTo(-0.12, 0.62); c.lineTo(0.2, 0.2); c.fill(); c.beginPath(); c.arc(0.08, 0, 0.26, 0, 7); c.fill();
     c.fillStyle = wind ? '#ff3b1d' : '#22300f'; c.beginPath(); c.arc(0.24, -0.1, 0.055, 0, 7); c.arc(0.24, 0.1, 0.055, 0, 7); c.fill(); }); }
-  blob(b.x[0], b.y[0], 0.55, b.face[0], 0, () => { c.fillStyle = '#7f1d2b'; c.beginPath(); c.ellipse(-0.05, 0, 0.42, 0.52, 0, 0, 7); c.fill(); c.fillStyle = '#b52a3c'; c.beginPath(); c.arc(0, 0, 0.44, 0, 7); c.fill(); c.fillStyle = '#d9485a'; c.beginPath(); c.moveTo(0.12, -0.24); c.lineTo(-0.62, 0.1); c.lineTo(0.12, 0.24); c.fill(); });
+  for (let p = 0; p < 4; p++) if (b.kind[p] === KIND.wizard) blob(b.x[p], b.y[p], 0.55, b.face[p], 0, () => { c.fillStyle = p ? '#1d3a7f' : '#7f1d2b'; c.beginPath(); c.ellipse(-0.05, 0, 0.42, 0.52, 0, 0, 7); c.fill(); c.fillStyle = p ? '#2a5ab5' : '#b52a3c'; c.beginPath(); c.arc(0, 0, 0.44, 0, 7); c.fill(); c.fillStyle = p ? '#4886d9' : '#d9485a'; c.beginPath(); c.moveTo(0.12, -0.24); c.lineTo(-0.62, 0.1); c.lineTo(0.12, 0.24); c.fill(); });
   for (const e of tr.boom) { const k = (l.t - e[3]) / 24; c.globalAlpha = 1 - k; c.strokeStyle = '#ffb02e'; c.lineWidth = 0.4 * s; c.beginPath(); c.arc(X(e[0]), Y(e[1]), e[2] * s * Math.min(1, 0.35 + k), 0, 7); c.stroke(); } c.globalAlpha = 1;
 }
 const brutes = (l) => { let n = 0; for (let i = 4; i < l.w.bodies.kind.length; i++) if (l.w.bodies.kind[i] === KIND.enemy && l.w.bodies.arch[i] === ARCH.brute) n++; return n; };
 const alive = (l) => { let n = 0; for (let i = 4; i < l.w.bodies.kind.length; i++) if (l.w.bodies.kind[i] === KIND.enemy) n++; return n; };
 const eye = (l) => { l.cx = l.w.bodies.x[0]; l.cy = l.w.bodies.y[0]; };
 // the big one
-let style = 'now', size = 8, trails = true, walls = false, me, wait = 0, waves = 0, cast = 0;
+let style = 'now', size = 12, trails = true, walls = false, me, wait = 0, waves = 0, cast = 0;
 const start = () => { me = make(style, walls); eye(me); group(me, size, 12, -0.5); waves = 1; wait = 0; };
 picks($('styles'), STYLES.map((s) => [s, NAME[s]]), style, (s) => { style = s; start(); });
-const o = $('opts'), lab = document.createElement('span'); lab.textContent = 'Goblins'; o.append(lab); picks(o, [[3, '3'], [8, '8'], [16, '16']], size, (n) => { size = n; start(); });
+const o = $('opts'), lab = document.createElement('span'); lab.textContent = 'Goblins'; o.append(lab); picks(o, [[3, '3'], [6, '6'], [12, '12'], [20, '20']], size, (n) => { size = n; start(); });
 const tb = document.createElement('button'); tb.textContent = 'Show paths'; tb.setAttribute('aria-pressed', true); tb.onclick = () => { trails = !trails; tb.setAttribute('aria-pressed', trails); }; o.append(tb);
 const wb = document.createElement('button'); wb.textContent = 'Walls'; wb.setAttribute('aria-pressed', false); wb.onclick = () => { walls = !walls; wb.setAttribute('aria-pressed', walls); start(); }; o.append(wb);
 const fb = document.createElement('button'); fb.textContent = 'Fire ring'; fb.onclick = () => { cast ||= 1; }; o.append(fb);
@@ -85,16 +86,17 @@ function mine() {
 const SCENES = {
   still: ['You stand still', () => [0, 0]],
   change: ['One falls, one comes', () => [0, 0], (l) => { if (l.t > 300 && l.t % 90 === 0) { fell(l); group(l, 1, 9, 0.4 * Math.sin(l.t)); } }],
+  friend: ['A friend beside you', () => [0, 0]],
   brute: ['A brute behind them', () => [0, 0]],
   fro: ['You walk to and fro', (t) => [Math.floor(t / 90) % 2 ? 0.7 : -0.7, 0]],
   ring: ['You run in a wide ring', (t) => [Math.cos(t / 60 * WALK / 7), Math.sin(t / 60 * WALK / 7)]],
 };
-let scene = 'still', labs = []; const cvs = STYLES.map((s) => { const f = document.createElement('div'); const c = document.createElement('canvas'), b = document.createElement('b'), t = document.createElement('small'); b.textContent = NAME[s]; t.textContent = SAY[s]; f.append(c, b, t); $('six').append(f); return c; });
-const again = () => { labs = STYLES.map((s) => { const l = make(s); eye(l); if (scene === 'ring') l.cy += 7; group(l, scene === 'brute' ? 10 : 8, 8, -0.6); if (scene === 'brute') group(l, 1, 11, -0.6, ARCH.brute); return l; }); };
+let scene = 'still', labs = []; const cvs = PAIR.map((s) => { const f = document.createElement('div'); const c = document.createElement('canvas'), b = document.createElement('b'), t = document.createElement('small'); b.textContent = NAME[s]; t.textContent = SAY[s]; f.append(c, b, t); $('six').append(f); return c; });
+const again = () => { labs = PAIR.map((s) => { const l = make(s, false, 1, scene === 'friend' ? 2 : 1); eye(l); if (scene === 'ring') l.cy += 7; group(l, 12, 8, scene === 'friend' ? 2.6 : -0.6); if (scene === 'brute') group(l, 1, 11, -0.6, ARCH.brute); return l; }); };
 picks($('scenes'), Object.entries(SCENES).map(([k, v]) => [k, v[0]]), scene, (k) => { scene = k; again(); });
-const six = () => { if (labs[0].t > (scene === 'change' ? 1500 : 840)) again(); for (const l of labs) { const [x, y] = SCENES[scene][1](l.t); tick(l, quantize({ ...NO_INPUT, moveX: x * 127, moveY: y * 127, aimX: 64 })); SCENES[scene][2]?.(l); if (scene !== 'ring') eye(l); follow(l); } };
+const six = () => { if (labs[0].t > (scene === 'change' ? 1500 : 840)) again(); for (const l of labs) { const [x, y] = SCENES[scene][1](l.t); tick(l, quantize({ ...NO_INPUT, moveX: x * 127, moveY: y * 127, aimX: 64 }), NO_INPUT); SCENES[scene][2]?.(l); if (scene !== 'ring') eye(l); if (scene === 'friend') l.cx += 3; follow(l); } };
 start(); again();
-const BARS = [['blast', 'Caught by one blast', 'Goblins within 2 u of the most crowded one, on average, while you walk to and fro.', '%'], ['never', 'Never get to you', 'Share still behind you after 20 seconds, while you run in a wide ring.', '%'], ['open', 'Widest open side', 'The largest gap round you while one falls and one comes every second and a half.', '°'], ['brute', 'A brute gets its first swing in', 'Seconds, sent in behind ten goblins while you stand still.', ' s'], ['hits', 'Blows you take in 20 seconds', 'While you walk to and fro and never fight back.', '']];
+const BARS = [['still', 'Blows taken standing still', 'In 20 seconds, never fighting back.', ''], ['walk', 'Blows taken while walking', 'The same, walking to and fro.', ''], ['blast', 'Caught by one blast', 'Goblins within 2 u of the most crowded one, on average, while you walk to and fro.', '%'], ['open', 'Widest open side', 'The largest gap round you while one falls and one comes every second and a half.', '°'], ['brute', 'A brute gets its first swing in', 'Seconds, sent in behind ten goblins while you stand still.', ' s']];
 $('bars').innerHTML = BARS.map(([k, h, p, u]) => { const top = Math.max(...STYLES.map((s) => NUM[s]?.[k] ?? 0)) || 1; return `<div><h3>${h}</h3><p>${p}</p>${STYLES.map((s) => `<div class="bar ${s}"><span>${NAME[s]}</span><i style="width:${(NUM[s]?.[k] ?? 0) / top * 100}%"></i><span>${NUM[s]?.[k] ?? ''}${u}</span></div>`).join('')}</div>`; }).join('');
 let last = 0, debt = 0, shown = false; new IntersectionObserver((e) => { shown = e[0].isIntersecting; }).observe($('six'));
 let bigOn = true; new IntersectionObserver((e) => { bigOn = e[0].isIntersecting; }).observe(big);

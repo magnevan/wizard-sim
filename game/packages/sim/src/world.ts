@@ -553,6 +553,8 @@ export interface Ice {
   blown: Uint8Array;
 }
 
+/** The dry basin (basin.ts): BA and BP slots, and what each body is there (BTAG). */
+export interface Basin { state: Int32Array; at: Float64Array; tag: Uint8Array }
 /** The guards' yard on fire (yard-fire.ts). */
 export interface YardFire {
   /** YF slots. */
@@ -815,6 +817,8 @@ export interface World {
   flame: Flame | null;
   /** The harbor's ice in grey (ice.ts): its own test room only. */
   ice: Ice | null;
+  /** The dry basin and its well (basin.ts): the opening's one world only. */
+  basin: Basin | null;
   /** The guards' yard on fire (yard-fire.ts): the opening's one world only. */
   yardFire: YardFire | null;
   /** Spoken lines (talk.ts): the opening's one world only. */
@@ -1021,7 +1025,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, ice: null, yardFire: null, talk: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, ice: null, basin: null, yardFire: null, talk: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [],
   };

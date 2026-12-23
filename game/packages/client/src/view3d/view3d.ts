@@ -30,6 +30,7 @@ import { VineKnots } from './vine-knots';
 import { RoadView } from './road';
 import { syncRoadOut } from './road-out';
 import { DrumView } from './drum';
+import { BasinView } from './basin';
 import { FlameView, flameBodyFx } from './flame';
 import { IceView, iceBodyFx } from './ice';
 import { YardFireView, yardFireBodyFx, yardLeap } from './yard-fire';
@@ -135,6 +136,8 @@ export class View3D implements GameView {
   private flame: FlameView | null = null;
   /** The grey ice room's bay, made with the room (view3d/ice.ts). */
   private ice: IceView | null = null;
+  /** The dry basin's well, cart and water (view3d/basin.ts), made with a world that has it. */
+  private basin: BasinView | null = null;
   private cinders: CindersView | null = null;
   private bout: BoutView | null = null;
   private gateShield: GateShield | null = null;
@@ -729,12 +732,13 @@ export class View3D implements GameView {
       if (this.flame && fight && this.flame.site !== fight) { this.flame.dispose(); this.flame = null; }
       if (fight) (this.flame ??= new FlameView(this.scene, this.spells.stage.scene, fight)).sync(w, now, ground); else this.flame?.hide();
       if (w.ice) (this.ice ??= new IceView(this.scene, w)).sync(w, alpha); else this.ice?.hide();
+      if (w.basin) (this.basin ??= new BasinView(this.scene, this.spells.stage.scene)).sync(w, now, ground); else this.basin?.hide();
       // the burning creatures, made with the room where they come so that their shaders are ready
       if (!this.cinders && (w.flame || anyCinder(w))) this.cinders = new CindersView(this.scene, this.spells.stage.scene);
       this.cinders?.sync(w, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, (i) => yardLeap(w, i, alpha));
       // the burning yard, made with the room for its shaders
       if (w.yardFire) (this.yardFire ??= new YardFireView(this.scene, this.spells.stage.scene)).load();
-      if (w.yardFire && yardFireLaid(w) && yardNear(w)) this.yardFire!.sync(w, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground); else this.yardFire?.hide();
+      if (w.yardFire && yardFireLaid(w) && yardNear(w)) this.yardFire!.sync(w, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.fists(i)); else this.yardFire?.hide();
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard
       if (w.drum) loadYard();
       loadGate(w);

@@ -28,8 +28,8 @@ import { stored, type Payload } from './payload';
 import { angleDiff, len } from './geom';
 import type { Post } from './mode';
 import { HIT_KIND, addKnock, applyHit, ignite, setHitKind, slabBlock, softenBlow } from './hit';
-import { fanEdge, fanFace, fanSpot, paceOf, planFan } from './fan';
-import { atBarrier, cutOff, enemyWall, steer } from './nav';
+import { crowdedOut, fanEdge, fanFace, fanSpot, paceOf, planFan, prowl, waiting } from './fan';
+import { atBarrier, clearWay, cutOff, enemyWall, steer } from './nav';
 import { guardMelee, unburnable } from './guards';
 import { keepOut } from './body-ticks';
 import { solidWall } from './compile';
@@ -85,7 +85,8 @@ function nearestPrey(w: World, i: number): number {
     const lost = hiddenFrom(w, i, s);
     if (lost && b.seenT[i] !== s) continue;
     const d = lost ? len(b.seenX[i] - b.x[i], b.seenY[i] - b.y[i]) : len(b.x[s] - b.x[i], b.y[s] - b.y[i]);
-    if (d < bd) { bd = d; best = s; }
+    const far = d + (b.kind[i] === KIND.enemy ? crowdedOut(w, i, s) : 0);
+    if (far < bd) { bd = far; best = s; }
   }
   return best;
 }
@@ -210,10 +211,16 @@ export function tickEnemies(w: World): void {
     }
     const [sx, sy, live] = spot!;
     const dx = sx - b.x[i], dy = sy - b.y[i], d = len(dx, dy), gap = d - b.r[i] - keepOut(w, t); // to the slabs, under stone armour
+    const walked = Math.abs(angleDiff(b.face[i], atan2Turns(dy, dx))) > 0.05; // it looked where it walked, not at its target
     turnToward(w, i, atan2Turns(dy, dx));
     const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]);
 
     if (b.ai[i] === AI.approach) {
+      if (live && waiting(i) && clearWay(w, b.x[i], b.y[i], sx, sy)) { // no room at its target; with a wall or a barrier between, they all come on
+        const wait = prowl(w, i, sx, sy, walked);
+        if (wait.spot) { b.face[i] = atan2Turns(wait.spot[1] - b.y[i], wait.spot[0] - b.x[i]); move(w, i, wait.spot, t, speed * 0.7); }
+        if (!wait.far) continue;
+      }
       const fan = live ? fanSpot(w, i, sx, sy, gap - a.reach) : null, look = fan && fanFace(w, i, fan, d);
       if (look !== null) b.face[i] = look;
       move(w, i, fan ?? approachSpot(w, i, t, sx, sy), live ? t : -1, speed); // blind, it walks straight at the spot: no path field to the wizard

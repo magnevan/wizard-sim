@@ -138,8 +138,8 @@ export class PinsPanel {
   /** Each frame while open: the flags follow the view, and a new room loads its pins. */
   frame(): void {
     if (!this.open) return;
-    if (this.holding) this.held ??= this.host.shot(); else this.held = null;
-    if (this.host.room().id !== this.loadedFor) void this.refresh();
+    if (this.host.room().id !== this.loadedFor) { this.held = null; void this.refresh(); }
+    else if (this.holding) this.held ??= this.host.shot(); else this.held = null;
     const [px, py] = this.host.party();
     for (const p of this.pins) {
       const el = this.flagEls.get(p.id), at = this.simOf(p);

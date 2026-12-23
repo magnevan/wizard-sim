@@ -28,7 +28,7 @@ Milestone 1 (deterministic core) is done, and the game has grown past it (online
   - rock and spike ice (hit points), barriers (force fields: they stop the other side and let your team through) and coated force fields (Shield + elements: each rune resists its element and bites whoever presses on it; Life heals)
   - Blink, and with elements a parting gift: their ring where you stood
   - the closed ring is Shift+LMB released on yourself, as are Sigil's orbitals and rune motes
-  - wards, the mirror ward, stone armour (its coat bites melee attackers), the Mending ward
+  - wards, the mirror ward, stone armour (its coat bites melee attackers), the Life ward
   - Model A energy drain
 - **Sigil** (each binds a Sigil rune):
   - turrets that pay each shot from your pool

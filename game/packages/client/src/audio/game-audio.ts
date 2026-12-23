@@ -15,6 +15,7 @@ import { SoundDirector, type SoundSink } from './director';
 import { LAB_ONLY, SYNTH_IDS } from './synth';
 import type { Plan } from './recipes';
 import type { EnvName, Place } from './variation';
+import { TIER, type Tier } from './mix';
 import { layerOf } from './ambience';
 import { opt } from '../dev-options';
 
@@ -112,8 +113,9 @@ export class GameAudio implements SoundSink {
     try { localStorage.setItem(KEY, JSON.stringify(this.volumes)); } catch { /* a sandboxed page: it lasts until a reload */ }
   }
 
-  play(plan: Plan, place: Place, gain: number): void { this.engine?.play(plan, place, gain); }
-  loop(key: string, plan: Plan, place: Place, gain: number): void { this.engine?.loop(key, plan, place, gain); }
+  play(plan: Plan, place: Place, gain: number, tier: Tier = TIER.you): void { this.engine?.play(plan, place, gain, 0, tier); }
+  loop(key: string, plan: Plan, place: Place, gain: number, tier: Tier = TIER.you): void { this.engine?.loop(key, plan, place, gain, tier); }
+  dip(): void { this.engine?.dip(); }
   place(key: string, place: Place, gain: number): void { this.engine?.place(key, place, gain); }
   stop(key: string): void { this.engine?.stop(key); }
   setEnv(env: EnvName): void { this.engine?.setEnv(env); }

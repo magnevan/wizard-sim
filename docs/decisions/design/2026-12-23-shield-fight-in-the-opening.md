@@ -12,7 +12,7 @@ topic: The opening and the battery
 - **The start.** Goblins haul on ropes tied to the dark pylon's arms. Drive them off, hold your hands on its well, and Shield flies to everyone. Only this pylon's own glass closes. The wall waits there for somebody to try their Shield, 10 s at most, and nothing can reach you.
 - **A ward on yourself catches part of an arrow** (it "glances off"), so one warded wizard who just walks arrives with about 20 of 100 health. Glass gets you there whole and no later. This is a rule of these arrows; wards are unchanged.
 - **Archers burned from behind the glass are replaced.** One wizard with one Fire used to clear all six in a minute and then stroll across. Go over the gully and those you kill stay dead.
-- **The view** leans to the cart and the archers, and pulls out for about two seconds as the cart stops the wall, so the goal and the party are in one picture. The game's camera otherwise keeps one scale.
+- **The view** leans to the cart and the archers, and pulls out as the cart stops the wall ([for 4.8 s](2026-12-23-the-wall-keeps-trying.md)), so the goal and the party are in one picture. The game's camera otherwise keeps one scale.
 - **Few hints.** The soldier beside you calls out what is happening. The hint about arrows goes away once your own glass has caught a volley, and the one about the fire shows once for 5 s.
 - **The look** follows the pictures approved on 2026-12-23: a log cart with its load spilling, two pale ruts for a road, plain wooden arrows, and the ground they fall on warmed red without an outline. The pylon's well is a small cousin of the pylons, with no water in it: [a ring of glass shields](2026-12-23-the-shield-wells-look.md). Goblins climb the burning logs to stamp the fire out.
 

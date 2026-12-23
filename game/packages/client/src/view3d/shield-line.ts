@@ -379,11 +379,13 @@ export function shieldLine(site: BatterySite, past: { at: readonly number[]; fro
     group,
     /** The orbs, beams and glow, for the effects' scene: there the colour grade leaves their white alone. */
     fires,
-    /** The glass stands east of sim x `from` (Infinity: nowhere); `t` is the sim's clock (s); `freed`: the pylon by sim x whose arms goblins haul down, and which of them (west, east) have been let go. */
+    /** The glass, or its light as the stopped wall tries for the cart (glass-try.ts), stands east of sim x `from` (Infinity: nowhere); `t` is the sim's clock (s); `freed`: the pylon by sim x whose arms goblins haul down, and which of them (west, east) have been let go. */
     update(from: number, t: number, freed?: { x: number; arms: readonly [boolean, boolean] }): void {
       const dt = t - last, jump = !(dt >= 0 && dt < 0.5);
       last = t;
       if (from !== front) for (const b of beds) {
+        // (a stretch the front hasn't moved over keeps its colours)
+        if (b.b < Math.min(from, front) || b.a > Math.max(from, front) + 1.6) continue;
         const x = b.mesh.geometry.attributes.position, c = b.mesh.geometry.attributes.color;
         for (let i = b.from; i < b.to; i++) {
           const past = x.getX(i) - dx - from, k = past <= 0 ? 0 : smooth(past / 1.6);

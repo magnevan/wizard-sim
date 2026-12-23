@@ -92,7 +92,7 @@ export const FLAME = {
   /** u from the burning cart within which he goes for nobody. */
   scorch: 1.2,
   /** u from the cart's middle, along the line, at which a wizard has it in their picture (the view pulls out for it there: flame-lead.ts), and s of that before he shouts about it. After `goesOn` s with nobody that near he walks on to the glass's end. */
-  sight: 42, seen: 0.7, goesOn: 4,
+  sight: 42, seen: 1.5, goesOn: 4,
   /** How far north of the line a goblin may be for the guard to go for it, u. */
   guardReach: 3,
   /** How near the line a wizard gets at the cart: it fills the causeway. */

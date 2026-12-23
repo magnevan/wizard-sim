@@ -30,7 +30,7 @@ import { ParticleBatch } from './particles';
 import { BurstList, RING, RingTracker, SlotPool, centerAt, type RingRec } from './ring-shape';
 import { sprayDrop } from '../../spray-drop';
 import { bodyHeight } from '../hud-marks';
-import { isLifeBeam, isLifeNova, isLifePalm, isLifeBurst, isLifeSelf, isLifeSpring, isLifeSeed, zoneKey, isLifeThrown, isLifeCharge } from './from-sim';
+import { isLifeBeam, isLifeNova, isLifePalm, isLifeStrike, isLifeBurst, isLifeSelf, isLifeSpring, isLifeSeed, zoneKey, isLifeThrown, isLifeCharge } from './from-sim';
 import { EXTRA_COL } from './life-kit';
 import { setExtras } from './life-kit';
 import { KB } from './life-kit';
@@ -330,7 +330,7 @@ Particle emitParticle(float slot, float back) {
   int i = int(mi);
   vec3 p = uMp[i].xyz, v = vec3(uMv[i].x, 0.0, uMv[i].y), side = vec3(-v.z, 0.0, v.x);
   // small shards still read as seeds of light; a charging seed (no heading) sheds its motes round itself
-  float r = max(uMp[i].w, 0.16), t = uTime - back;
+  float r = max(uMp[i].w, 0.42), t = uTime - back;
   if (dot(v, v) < 0.01) { float th = rnd(j + mi * 41.0, 11.0) * 6.2831853; v = -vec3(cos(th), 0.0, sin(th)); side = vec3(-v.z, 0.0, v.x); }
   Particle o = P0(); o.alive = true;
   if (j < 1.5) {
@@ -355,7 +355,7 @@ ${KB.glsl}
 ${MOTE}
 vec4 look(vec2 uv, vec4 col, vec4 data) {
   float r2 = dot(uv, uv), core = exp(-r2 * 10.0), halo = max(0.0, (exp(-r2 * 3.0) - 0.0498) / 0.9502);
-  if (col.x > 2.5) return vec4(vec3(0.3, 0.9, 0.12) * halo * 0.8 * uKGlow, halo * 0.3);   // the halo, covering a little so it greens the sand
+  if (col.x > 2.5) return vec4(vec3(0.3, 0.9, 0.12) * halo * 0.8 * uKGlow, halo * 0.55);   // the halo, covering a little so it greens the sand
   if (col.x > 1.5) return vec4(vec3(1.8, 1.7, 1.1) * core * uKGlow, core * 0.2);           // the core
   vec3 tone = data.w > 0.5 ? data.xyz : vec3(0.0);
   if (col.x > 0.5) {
@@ -558,6 +558,10 @@ export class LifeFx {
         // the palm: the sim's cone (effects.ts 'palm'), from the caster toward the event's mark, which is half its reach away
         const bx = w.bodies.x[e.who], by = w.bodies.y[e.who], face = Math.atan2(e.y - by, e.x - bx);
         this.bursts.push({ rec: { tick, who: e.who, x: bx, y: by, r: 2 * (e.amount ?? 1.5), seed: tick % 9973, path: [] }, face, half: (e.half ?? 0.08) * Math.PI * 2 * 1.25, runes: Array.from(specOf(w, e.who)?.counts ?? []) });
+      }
+      if (e.kind === 'zap' && e.x2 === e.x && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isLifeStrike(specOf(w, e.who)) && !this.bursts.some((b) => b.rec.tick === tick && b.rec.who === e.who)) {
+        // the healing bolt's foot: a small Healing ring where it lands (the bolt itself is lightning.ts's, in Life's arc look)
+        this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y2 ?? e.y, r: 1.5, seed: tick % 9973, path: [] }, face: 0, half: Math.PI, runes: Array.from(specOf(w, e.who)?.counts ?? []) });
       }
       if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isLifeSelf(specOf(w, e.who)) && !this.selfs.some((s) => s.tick === tick && s.who === e.who)) this.selfs.push({ tick, who: e.who });
       if (e.kind === 'heal' && e.look === EL.life && e.who >= 0) this.healedAt.set(e.who, tick);

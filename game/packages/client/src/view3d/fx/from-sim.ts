@@ -453,6 +453,9 @@ export const isLifeNova = (s: SpellSpec | null | undefined): boolean => !!s && s
 /** Life's burst (the Healing palm, with or without extras: shape 'palm', a narrow cone; the sim marks it with a burst event half its reach ahead, carrying that and its half-angle). */
 export const isLifePalm = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'palm' && lifeLed(s);
 
+/** Life placed as a bolt (Lightning lends it the strike). */
+export const isLifeStrike = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'strike' && lifeLed(s);
+
 /** A burst Life leads (the Healing tremor: Earth lends it the line; life.ts draws it as Healing rings sprouting along it). */
 export const isLifeBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && burstLead(e.els ?? 0) === EL.life;
 

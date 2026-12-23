@@ -71,6 +71,17 @@ describe('who pays', () => {
       expect([freeBindings(w, 0), freeBindings(w, 1)], q.join('+')).toEqual([mine - 1, theirs]);
     }
   });
+
+  it('and a double tap with the cursor on them takes it back', () => {
+    for (const q of [['sigil', 'fire'], ['shield', 'earth']] as Element[][]) {
+      const { w, h } = stage(2);
+      w.bodies.x[1] = 3; w.bodies.y[1] = 0;
+      h.at(3, 0).queue(...q).cast(BTN.self);
+      expect(w.seats.aura[1] + w.seats.ward[1]).toBeGreaterThan(0);
+      h.queue(q[0]).tick({}, 3).queue(q[0]).tick({}, 3);
+      expect([w.seats.aura[1], w.seats.ward[1]], q.join('+')).toEqual([0, 0]);
+    }
+  });
 });
 
 describe('reach', () => {

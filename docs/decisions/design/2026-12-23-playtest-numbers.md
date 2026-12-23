@@ -10,12 +10,12 @@ topic: Spell grammar and elements
 - **"Shield ward only blocks 25% [...] it should be much higher, like 75%."** Shield alone stops 75 % of a hit (`STRUCT.wardSoftens`), at 1 Concentration a point stopped.
 - **"Elemental defense is more efficient at stopping the element, by only letting a part of the damage go to drain the shield."** One rune of an element stops the same 75 % of it, more runes a little more (79, 81 %), for a third of the Concentration. It used to stop 40 % with one rune, which a 75 % general ward would have made pointless.
 - **"Haste 2x. Walk 5.5."** `BODY.walkSpeed`, `STRUCT.hasteMult`. The young guard you follow runs faster to match.
-- **"Uncap all target ranges."** Place, Blink, turrets and Hail land at the cursor. Held spells, bursts and rings keep their reach.
-- **"Flamethrower stacking runes minor effect."** Sprays grow with n^0.8 instead of the square root, and reach 1 u further a rune instead of 0.75.
+- **"Uncap all target ranges."** Place, Blink, turrets and Hail land at the cursor. Held spells, bursts and rings keep their reach. A gamepad's stick aims up to 14 u away instead of 9.
+- **"Flamethrower stacking runes minor effect."** Sprays grow with about n^0.8 instead of the square root (five runes hit 3.9 times as hard as one, was 2.2), and reach 1 u further a rune instead of 0.75.
 - **"No long heal wave possible."** The Life burst stretches with the aim as the other bursts do.
 - **"Heal ice uses old ice force."** Life + Ice held is the Shard stream, healing. The seeking shards are gone.
 - **"Lightning heal place should make heal lightning."** Life + Lightning placed heals where it lands and leaps on to hurt allies.
-- **"Buffing someone else binds their sigil."** An aura or stone armour on an ally holds the caster's Binding.
+- **"Buffing someone else binds their sigil."** An aura or stone armour on an ally holds the caster's Binding, and the caster can take it back: a double tap of Sigil or Shield with the cursor on the friend.
 - **"Heal turret doesn't heal yourself."** It does now, with every Life spell.
 - **"Motes should attack longer range."** Read as the orbs circling you (the motes don't attack): they strike within 3 u instead of 1.6.
 - **"If you change the mouse button before letting go, it should let you swap cast style."** Pressing the other button while a Shift cast is held takes over; the first one casts nothing.

@@ -307,13 +307,14 @@ export function weaponSwing(w: World, src: number, face: number): boolean {
  *   Press Sigil with no free Binding twice quickly over nothing: your oldest creation goes.
  */
 const HOVER = 1.0;
-const Q = { device: 1, onYou: 2 } as const;
+const Q = { device: 1, onYou: 2, friend: 3 } as const;
 
 function removeOne(w: World, seat: number, what: number, k: number): void {
   const s = w.seats, b = w.bodies;
   if (what === Q.device) w.devices.type[k] = DEVICE.none;
+  else if (what === Q.friend) s.aura[k] = 0;
   else { s.wand[seat] = 0; s.weapon[seat] = 0; s.aura[seat] = 0; s.motes[seat] = 0; }
-  const x = what === Q.device ? w.devices.x[k] : b.x[seat], y = what === Q.device ? w.devices.y[k] : b.y[seat];
+  const at = what === Q.friend ? k : seat, x = what === Q.device ? w.devices.x[k] : b.x[at], y = what === Q.device ? w.devices.y[k] : b.y[at];
   w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x, y, amount: 1, look: EL.sigil, ev: EV.dismiss, text: 'dismissed' });
 }
 
@@ -325,6 +326,12 @@ function hovered(w: World, seat: number, x: number, y: number): [number, number]
     if (!dv.type[k] || dv.owner[k] !== seat || dv.type[k] === DEVICE.orbital) continue;
     const d = dv.type[k] === DEVICE.lineglyph ? segDist(x, y, dv.x[k], dv.y[k], dv.x2[k], dv.y2[k])[0] : len(x - dv.x[k], y - dv.y[k]);
     if (d < bd) { bd = d; best = [Q.device, k]; }
+  }
+  // an aura you gave a friend holds your Binding, so it is yours to take back
+  for (let j = 0; j < MAX_SEATS; j++) {
+    if (j === seat || !s.active[j] || s.aura[j] <= 0 || auraHolder(w, j) !== seat) continue;
+    const d = len(x - b.x[j], y - b.y[j]);
+    if (d < bd) { bd = d; best = [Q.friend, j]; }
   }
   const onYou = s.wand[seat] || s.weapon[seat] || s.aura[seat] > 0 || s.motes[seat] || dv.type.some((t, k) => t === DEVICE.orbital && dv.owner[k] === seat);
   if (onYou && len(x - b.x[seat], y - b.y[seat]) < bd) best = [Q.onYou, seat];
@@ -342,7 +349,7 @@ export function dismissAt(w: World, seat: number, x: number, y: number): boolean
 
 /**
  * Shield-Shield cancel with the cursor at (x, y): your wall there comes down, the whole cast at once
- * (every segment raised on the same tick), or, with the cursor on you, your ward and conjured guard.
+ * (every segment raised on the same tick), or, with the cursor on you, your ward and conjured guard, or, on a friend, the ward you gave them.
  * Energy walls stop draining your Concentration; rock was paid once and gives nothing back. True if something went.
  */
 export function dismissShieldAt(w: World, seat: number, x: number, y: number): boolean {
@@ -356,6 +363,12 @@ export function dismissShieldAt(w: World, seat: number, x: number, y: number): b
   if ((s.ward[seat] || s.guard[seat]) && len(x - b.x[seat], y - b.y[seat]) < bd) {
     s.ward[seat] = WARD.none; s.guard[seat] = 0;
     w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: b.x[seat], y: b.y[seat], amount: 1, look: EL.shield, ev: EV.dismiss, text: 'dismissed' });
+    return true;
+  }
+  for (let j = 0; j < MAX_SEATS; j++) {
+    if (j === seat || !s.active[j] || !s.ward[j] || s.wardBy[j] !== seat || len(x - b.x[j], y - b.y[j]) >= bd) continue;
+    s.ward[j] = WARD.none;
+    w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: b.x[j], y: b.y[j], amount: 1, look: EL.shield, ev: EV.dismiss, text: 'dismissed' });
     return true;
   }
   if (best < 0) return false;

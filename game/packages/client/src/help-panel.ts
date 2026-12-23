@@ -316,7 +316,7 @@ export class HelpPanel {
   }
 
   /** The height of the chosen row's description under the preview, its numbers included when they're on. */
-  private sayH(): number { return (SAY_LINES + (this.stats ? NUM_LINES : 0)) * LINE + 4; }
+  private sayH(): number { return (SAY_LINES + (this.stats ? NUM_LINES : 0)) * LINE + (this.stats ? 7 : 4); }
 
   /** The panel's note on a cancel, for a few seconds after it. */
   private cancelNote(t: number): string {
@@ -413,7 +413,9 @@ export class HelpPanel {
       tx += X.text(c, s, tx, y + k * LINE, tg.el ? X.EL[tg.el][1] : COL.dim) + 4;
     }
     k += tagged;
+    if (nums.length + more.length) y += 3;
     for (const ln of nums) X.text(c, ln, x, y + k++ * LINE, COL.gold);
+    if (more.length) y += 2;
     for (const ln of more) X.text(c, ln, x, y + k++ * LINE, COL.scale);
   }
 

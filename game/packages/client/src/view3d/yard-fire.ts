@@ -1,7 +1,7 @@
 /**
  * The guards' yard on fire, drawn (sim yard-fire.ts): the straw bales, dry, burning, and black and wet once they are out, with
  * flames as high as what is left of their fire; the burning straw a cinder carries over its head to the next one; and the old
- * soldier, a body with a model of his own, who beats at his bale, sits when he can't go on, and gets up again. Read from
+ * soldier, a body with a model of his own, who beats at his bale with his coat (coat.ts), sits when he can't go on, and gets up again. Read from
  * w.yardFire, so a rollback needs nothing undone. The cinders are drawn by cinders.ts, which asks yardLeap for the way in.
  */
 import * as THREE from 'three';
@@ -11,6 +11,7 @@ import { kitModel } from '../world/kit-render';
 import { BodyBurn } from './fx/body-burn';
 import type { BodyFx } from './fx/infusion';
 import { MAX } from './fx/statuses';
+import { BEAT_S, Coat } from './coat';
 import { UP, smooth, sway } from './patients';
 
 /** The straw's size beside its kit model's, and how each stack is turned (radians): none quite square to the next. */
@@ -24,19 +25,26 @@ const SLUMPED = new THREE.Vector3(1.04, 0.7, 1.06);
 const DRY = new THREE.Color(1, 1, 1), BURNT = new THREE.Color(0.2, 0.17, 0.15);
 const vec4s = (): THREE.Vector4[] => Array.from({ length: MAX }, () => new THREE.Vector4());
 
-/** s of the old soldier's `strike` clip, and s he takes to go down. */
-const STRIKE_S = 1.5, DOWN_S = 0.8;
-/** s into his `strike` clip that his arm is straight out ahead at shoulder height: held, with nothing in his hand, he points. */
-const POINTS = 1;
+/** s of the old soldier's `point` clip, and s he takes to go down. */
+const POINT_S = 1.25, DOWN_S = 0.8;
+/** The straw his coat comes down on: its radius and top (u). */
+const STACK = [1, 1.2] as const;
+/** u from the middle of his straw that he can still beat at it: a cinder that shoves him doesn't stop him. */
+const REACH = 2.9;
+/** Is he beating at his bale, his coat in both hands? */
+const beating = (w: World, i: number): boolean => { const [x, y] = baleAt(w, 0); return bramBeats(w) && w.yardFire!.state[YF.rising] === 0 && Math.hypot(w.bodies.x[i] - x, w.bodies.y[i] - y) < REACH; };
 /** The old soldier's pose while he beats at the fire, sits hurt or gets up, and points on from the main gate; elsewhere he stands and walks as any body. */
 export function yardFireBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   if (!yardFireLaid(w) || fireBram(w) !== i) return null;
-  const st = w.yardFire!.state, now = (w.clock[0] + alpha) / 60, b = w.bodies;
+  const st = w.yardFire!.state, now = (w.clock[0] + alpha) / 60;
   const play = (move: string, t: number): BodyFx => ({ lift: 0, lean: 0, away: [1, 0], flash: 0, props: [], move, t });
   if (st[YF.rising] > 0) return play('standup', UP.sit + (UP.feet - UP.sit) * smooth(1 - (st[YF.rising] - alpha) / T(YARD_FIRE.rises)));
   if (st[YF.sat] > 0) { const d = smooth((st[YF.sat] + alpha) / 60 / DOWN_S); return play('standup', d < 1 ? UP.feet + (UP.sit - UP.feet) * d : sway(UP.sit, UP.sit + 0.25, 2.2, now)); }
-  if (st[YF.stood] > 0) return play('strike', POINTS);
-  if (bramBeats(w) && Math.hypot(b.vx[i], b.vy[i]) < 0.1) return play('strike', now % STRIKE_S);
+  if (st[YF.stood] > 0) return play('point', now % POINT_S);
+  if (beating(w, i)) {   // turned to the straw, however he was shoved
+    const [x, y] = baleAt(w, 0), b = w.bodies;
+    return { ...play('beat', now % BEAT_S), turn: Math.atan2(y - b.y[i], x - b.x[i]) - b.face[i] * Math.PI * 2 };
+  }
   return { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [] };
 }
 
@@ -56,6 +64,7 @@ export class YardFireView {
   /** The kit's own straw, once it has loaded. */
   private bales: THREE.InstancedMesh | null = null;
   private bundles: THREE.InstancedMesh;
+  private coat = new Coat();
   private glow: THREE.InstancedMesh;
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
@@ -70,6 +79,7 @@ export class YardFireView {
     this.glow = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.42 }), BALES.length);
     for (const o of [this.bundles, this.glow]) { o.frustumCulled = false; this.group.add(o); }
     this.bundles.castShadow = true;
+    this.group.add(this.coat.mesh);
     this.group.visible = false;
     parent.add(this.group);
     fx.add(this.burn.mesh);
@@ -90,9 +100,9 @@ export class YardFireView {
     this.group.add(this.bales);
   }
 
-  hide(): void { this.group.visible = false; this.burn.count = 0; }
+  hide(): void { this.group.visible = false; this.burn.count = 0; this.coat.hide(); }
 
-  sync(w: World, t: number, drawnAt: (i: number) => [number, number], ground: (x: number, y: number) => THREE.Vector3): void {
+  sync(w: World, t: number, drawnAt: (i: number) => [number, number], ground: (x: number, y: number) => THREE.Vector3, fistsOf: (i: number) => [THREE.Vector3, THREE.Vector3] | null): void {
     const { uP, uS, uS2, uClock } = this.gas, f = w.yardFire!, one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
     let n = 0;
     // (the effects are drawn in sim u; the world's scene is set off from it by `ground`)
@@ -110,6 +120,12 @@ export class YardFireView {
       this.glow.setMatrixAt(k, this.m.makeScale(wide, 1, wide).setPosition(at.x, at.y + 0.06, at.z));
       if (fire) for (const [dx, dy, dz, high, r] of TONGUES) tongue(x + c * dx + s * dz, at.y + dy, y - s * dx + c * dz, high * (0.35 + 0.65 * fire), r, Math.max(0.25, fire));
     }
+    const bram = fireBram(w), fists = bram >= 0 ? fistsOf(bram) : null;
+    if (fists) {
+      const [bx, by] = baleAt(w, 0), straw = ground(bx, by), at = ground(...drawnAt(bram)), blow = beating(w, bram), a = w.bodies.face[bram] * Math.PI * 2;
+      const ahead = blow ? straw.clone().sub(at).setY(0).normalize() : new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+      this.coat.sync(t, fists[0], fists[1], blow ? t % BEAT_S : null, ahead, at.y, { x: straw.x, z: straw.z, r: STACK[0], top: straw.y + STACK[1] * (f.out[0] ? SLUMPED.y : 1) });
+    } else this.coat.hide();
     let held = 0;
     for (let i = MAX_SEATS; i < MAX_BODIES && held < CARRIED; i++) {
       if (w.bodies.kind[i] !== KIND.enemy || bringsTo(w, i) < 0) continue;

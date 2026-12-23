@@ -359,7 +359,7 @@ function parryEffect(w: World, i: number, src: number, melee: boolean): void {
     case GUARD.spark: { // discharges a chain arc to the nearest enemies, stunning them
       const done: number[] = [i];
       for (let k = 0; k < ARMS.dischargeJumps; k++) {
-        const best = jumpTarget(w, b.x[i], b.y[i], ARMS.dischargeRange, done, b.team[i], false, -1);
+        const best = jumpTarget(w, b.x[i], b.y[i], ARMS.dischargeRange, done, b.team[i], undefined, -1);
         if (best < 0) break;
         zap(w, i, best, one(EL.lightning), ARMS.dischargePower);
         done.push(best);

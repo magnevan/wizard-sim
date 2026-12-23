@@ -555,22 +555,23 @@ const module = { exports: {} };
       out.id = 'shield/self'; out.form = 'shield'; out.formName = 'Ward';
       const lo = (e) => e === 'arcane' ? 'disruption' : ELEMENTS[e].name.toLowerCase();
       if (rest.includes('earth')) { // Earth is the material; the other elements coat the stone
-        const coats = rest.filter((e) => e !== 'earth');
+        const coats = rest.filter((e) => e !== 'earth'), bites = coats.filter((e) => e !== 'life'); // Life strengthens the wearer and never reaches the attacker
+        const life = coats.includes('life') ? ` It raises ${ally ? 'their' : 'your'} max health while it holds, by half for each Life. The new health starts empty, and any healing fills it. Each Life costs the caster Concentration as long as it holds. Going down ends it, and so does running out of Concentration, but the stone stays.` : '';
         out.title = (coats.length ? `Stone armour coated in ${list(coats.map(lo))}` : 'Stone armour') + (ally ? ' (tossed)' : '');
-        out.text = coats.length
-          ? `Stone armour around ${w}, coated in ${list(coats.map(lo))}. It resists physical hits and ${list(coats.map(lo))}, and anyone who hits ${w} in melee gets the coating. The other elements coat it instead of adding resistances of their own. It is the ward against blows, which other wards let through, and it holds a Binding.`
-          : `Stone armour around ${w} that resists physical hits, which other wards let through. It holds a Binding. Add elements to coat it.`;
+        out.text = bites.length
+          ? `Stone armour around ${w}, coated in ${list(coats.map(lo))}. It resists physical hits and ${list(bites.map(lo))}, and anyone who hits ${w} in melee gets the coating.${life} The other elements coat it instead of adding resistances of their own. It is the ward against blows, which other wards let through, and it holds a Binding.`
+          : `Stone armour around ${w} that resists physical hits, which other wards let through.${life} It holds a Binding.${life ? '' : ' Add elements to coat it.'}`;
         out.payload = rest.map((e) => e === 'earth'
           ? { el: e, n: count(queue, e), trait: 'Stone', text: 'Resists physical hits.' }
-          : e === 'life' ? { el: e, n: count(queue, e), trait: 'Mend', text: `The armour heals ${w} slowly while it holds, and never the attackers.` }
+          : e === 'life' ? { el: e, n: count(queue, e), trait: 'Vigour', text: `Raises ${ally ? 'their' : 'your'} max health by half for each Life. It starts empty until healed.` }
           : { el: e, n: count(queue, e), trait: 'Coat', text: `Resists ${lo(e)}, and melee attackers ${WARD_COAT[e]}.` });
         return;
       }
-      out.title = (rest.includes('life') ? 'Mending ward' : 'Ward') + (ally ? ' (tossed)' : '');
+      out.title = (rest.includes('life') ? 'Life ward' : 'Ward') + (ally ? ' (tossed)' : '');
       const res = rest.filter((e) => e !== 'life');
       // D: wards are general (Shield alone) or specific (with elements); none reflects; blows and arrows pass every ward.
-      out.text = rest.length ? `A specific ward, a shimmering skin around ${w}${res.length ? ` that resists ${list(res.map(lo))}` : ''}${rest.includes('life') ? `${res.length ? ', and' : ' that'} heals ${w} slowly while it holds` : ''}. Each element is its own resistance: one rune cuts the damage to a half, two to a quarter, three to a sixth, and what is left is split evenly between health and the caster\u2019s Concentration. If Concentration runs dry it breaks. Blows and arrows pass through.` : `A general ward, a shimmering skin around ${w} that turns away three quarters of all damage, magic, blows and arrows alike, except Arcane. Everything it holds off drains the caster\u2019s Concentration in full, so it costs the most. Nothing is turned back.`;
-      out.payload = rest.map((e) => e === 'life' ? { el: e, n: count(queue, e), trait: 'Mend', text: `Heals ${w} slowly while it holds.` } : { el: e, n: count(queue, e), trait: 'Resist', text: `Resist ${lo(e)}.` });
+      out.text = rest.length ? `A specific ward, a shimmering skin around ${w}${res.length ? ` that resists ${list(res.map(lo))}` : ''}${rest.includes('life') ? `${res.length ? ', and' : ' that'} raises ${ally ? 'their' : 'your'} max health while it holds, by half for each Life` : ''}.${rest.includes('life') ? ' The new health starts empty, and any healing fills it. Each Life costs the caster Concentration as long as it holds, and going down ends it.' : ''}${res.length ? ' Each element is its own resistance: one rune cuts the damage to a half, two to a quarter, three to a sixth, and what is left is split evenly between health and the caster\u2019s Concentration.' : ''} If Concentration runs dry it breaks. Blows and arrows pass through.` : `A general ward, a shimmering skin around ${w} that turns away three quarters of all damage, magic, blows and arrows alike, except Arcane. Everything it holds off drains the caster\u2019s Concentration in full, so it costs the most. Nothing is turned back.`;
+      out.payload = rest.map((e) => e === 'life' ? { el: e, n: count(queue, e), trait: 'Vigour', text: 'Half again the max health for each Life, empty until healed.' } : { el: e, n: count(queue, e), trait: 'Resist', text: `Resist ${lo(e)}.` });
       return;
     }
     if (queue.includes('sigil')) {

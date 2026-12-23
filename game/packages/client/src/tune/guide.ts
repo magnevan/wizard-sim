@@ -114,12 +114,12 @@ function shield(s: Spell): HowLine[] {
   const ring = s.cast === 'area', pieces = ring ? '{structures.ringSegs}' : '{structures.arcSegs}';
   if (s.cast === 'force') return [['Cost', '{casting.blinkCost} Concentration at any distance.']];
   if (s.cast === 'self') {
-    if (has('earth')) return [['HP', '{structures.wardHp}, + {structures.wardHpPerRune} per rune besides Shield, split over {structures.slabs} slabs.'], ['Block', 'Each hit wears one slab, which stops up to {structures.slabAllowance} × the HP it has left.'], ['Cost', 'A Binding, no Concentration.'], ['Weakness', 'Hits with Arcane in them pass through, archers\' arrows too.']];
-    const upkeep = '{structures.idleDrain} × {structures.wardDrainMult} Concentration a second';
+    const more: HowLine[] = has('life') ? [['Max health', '+ {structures.wardLife} of the normal max per Life rune. Starts empty, any healing fills it, going down ends it.']] : [];
+    if (has('earth')) return [...more, ['HP', '{structures.wardHp}, + {structures.wardHpPerRune} per rune besides Shield, split over {structures.slabs} slabs.'], ['Block', 'Each hit wears one slab, which stops up to {structures.slabAllowance} × the HP it has left.'], ['Cost', has('life') ? 'A Binding, and {structures.idleDrain} × {structures.wardDrainMult} Concentration a second per Life rune.' : 'A Binding, no Concentration.'], ['Weakness', 'Hits with Arcane in them pass through, archers\' arrows too.']];
+    const upkeep = `{structures.idleDrain} × {structures.wardDrainMult} Concentration a second${has('life') ? ' per Life rune' : ''}`;
     if (!els.length) return [['Block', '{structures.wardSoftens} of all damage and effects but Arcane.'], ['Cost', `${upkeep}, + {casting.wardGeneral} per point blocked. Cold and Water runes count as {casting.wardRune} damage.`]];
-    const mend: HowLine[] = has('life') ? [['Healing', '{structures.mendPerSec} HPS to the wearer, however many Life runes.']] : [];
-    if (els.every((e) => e === 'life')) return [...mend, ['Cost', `${upkeep}.`]];
-    return [...mend, ['Block', has('arcane') ? '{structures.wardSoftens} of disruption, not Arcane damage. Two runes let through half as much as one, three a third.' : '{structures.wardSoftens} of its own elements, damage and effects. Two runes let through half as much as one, three a third. Physical hits pass.'], ['Cost', `${upkeep}, + {casting.wardSpecific} per point of its elements that gets through. Cold and Water runes count as {casting.wardRune} damage.`]];
+    if (els.every((e) => e === 'life')) return [...more, ['Cost', `${upkeep}.`]];
+    return [...more, ['Block', has('arcane') ? '{structures.wardSoftens} of disruption, not Arcane damage. Two runes let through half as much as one, three a third.' : '{structures.wardSoftens} of its own elements, damage and effects. Two runes let through half as much as one, three a third. Physical hits pass.'], ['Cost', `${upkeep}, + {casting.wardSpecific} per point of its elements that gets through. Cold and Water runes count as {casting.wardRune} damage.`]];
   }
   if (has('earth')) {
     const out: HowLine[] = [['HP', '{structures.rockHp} per piece, + {structures.rockHpPerRune} per extra Earth. ' + `${pieces} pieces.`], ['Duration', '{structures.rockLife} s, + {structures.rockLifePerEarth} s per extra Earth.'], ['Cost', 'A Binding, no Concentration.']];

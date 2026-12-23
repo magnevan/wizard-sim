@@ -101,8 +101,8 @@ export const AMBUSH = {
 
 /**
  * w.ambush.state slots: AMBUSH_PHASE; the tick the soldier gave his thanks (0: he hasn't); the tick a wizard first healed
- * him, and the seat that last did, plus one; ticks since the goblins were down and he well (0: not yet); how many of ROAD's
- * points he has passed, and ticks on the way to the next.
+ * him, and the seat that last did, plus one; ticks since the goblins were down and he well (0: not yet); how many of the
+ * way's points (RAMP, then wayside.ts DOWN) he has passed, and ticks on the way to the next.
  */
 export const AS = { phase: 0, thanks: 1, healed: 2, by: 3, well: 4, leg: 5, legT: 6 } as const;
 export const AMBUSH_PHASE = { waiting: 0, fight: 1, over: 2 } as const;

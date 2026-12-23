@@ -8,7 +8,7 @@
  *     from its fists and hits whoever is in the circle as it reaches them.
  *   bolt (archer): keeps its distance or hides behind a brute or shieldbearer, aims (tracking, then
  *     locked: the dodge window), then looses an arrow.
- *   A cinder bites too, but the newest flame it can see draws it first (blazes.ts): it runs there and sits in it.
+ *   A torchbearer strikes too, but the newest flame it can see draws it first (blazes.ts): it runs there and stands round it.
  *   grab (grabber): dashes, holds a wizard and drags them toward the edge, then throws them.
  *     A hard shove on the held wizard, enough damage, a stun or a freeze breaks the hold.
  *
@@ -28,6 +28,7 @@ import { stored, type Payload } from './payload';
 import { angleDiff, len } from './geom';
 import type { Post } from './mode';
 import { HIT_KIND, addKnock, applyHit, chillSlowOf, ignite, setHitKind, slabBlock, softenBlow } from './hit';
+import { wardsOn } from './wards';
 import { crowdedOut, fanEdge, fanFace, fanSpot, paceOf, planFan, prowl, prowlFace, prowlPace, rushOf, waiting } from './fan';
 import { atBarrier, clearWay, cutOff, enemyWall, steer } from './nav';
 import { guardMelee, unburnable } from './guards';
@@ -124,10 +125,11 @@ function strike(w: World, src: number, t: number, dmg: number, knock: number, dx
     if (land <= 0) { w.events.push({ tick: w.clock[0], kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' }); return; }
     d *= land;
   }
-  if (t < MAX_SEATS && s.ward[t] === WARD.stone) {
-    d = slabBlock(w, t, d);
+  const stone = wardsOn(w, t, WARD.stone)[0] ?? -1;
+  if (stone >= 0) {
     // Melee attackers get the armour's coat (Shield + Earth + Fire burns them, and so on), but never its Life, which would heal them.
-    const coat = s.wardEls.slice(t * N_EL, t * N_EL + N_EL);
+    const coat = s.wardEls.slice(stone * N_EL, stone * N_EL + N_EL);
+    d = slabBlock(w, t, d);
     coat[EL.earth - 1] = coat[EL.life - 1] = 0;
     let any = false;
     for (let k = 0; k < N_EL; k++) if (coat[k]) any = true;
@@ -282,10 +284,26 @@ function standAt(w: World, i: number, a: (typeof ARCHETYPES)[number], [sx, sy, s
   move(w, i, [sx, sy], seat, a.speed * b.speedMult[i] * chillPace(b.chill[i]) * pace);
 }
 
-/** Where in the flame of slot k body i sits: each at its own place in it, so a pack fills it. */
-function seatIn(w: World, i: number, k: number): [number, number] {
-  const z = w.blazes, a = i * 0.618034, r = z.r[k] * (0.25 + 0.6 * ((i * 0.377) % 1));
-  return [z.x[k] + cosTurns(a) * r, z.y[k] + sinTurns(a) * r];
+/** u within which a body counts as at its flame's ring; u it keeps from the next one there, and the most of a turn it makes for at a time to get them. */
+const AT_RING = 0.6, ABREAST = 1, ROUND = 0.06;
+/** Where body i goes at the flame of slot k: straight to the ring round it, never across the fire, then along that away from whoever stands too close. Something in the way: it stays where it is. */
+function placeRound(w: World, i: number, k: number, ring: number): [number, number] {
+  const b = w.bodies, z = w.blazes, x = b.x[i], y = b.y[i], dx = x - z.x[k], dy = y - z.y[k], d = len(dx, dy), r = z.r[k] + ring;
+  const here = d > 1e-6 ? atan2Turns(dy, dx) : i * 0.618034;
+  let off = 0;
+  if (Math.abs(d - r) <= AT_RING) {
+    for (let j = MAX_SEATS; j < b.kind.length; j++) {
+      if (j === i || b.kind[j] !== KIND.enemy || !ARCHETYPES[b.arch[j]].lured) continue;
+      const apart = len(b.x[j] - x, b.y[j] - y);
+      if (apart >= ABREAST) continue;
+      const side = angleDiff(here, atan2Turns(b.y[j] - z.y[k], b.x[j] - z.x[k]));
+      off += (side > 0 || (side === 0 && i > j) ? 1 : -1) * (1 - apart / ABREAST);
+    }
+    if (Math.abs(off) < 0.1) return [x, y];
+    off = Math.max(-ROUND, Math.min(ROUND, off));
+  }
+  const tx = z.x[k] + cosTurns(here + off) * r, ty = z.y[k] + sinTurns(here + off) * r;
+  return off && !clearLine(w, x, y, tx, ty, b.team[i]) ? [x, y] : [tx, ty];
 }
 
 /** The newest flame body i can see, or -1: walls and shields hide one. (Only as far as its edge: a burning cart is itself in the way.) */
@@ -298,24 +316,27 @@ function flameFor(w: World, i: number, sight: number): number {
   });
 }
 
-/** The slot of the flame body i sits in, or -1: for the view. */
+/** The slot of the flame body i stands at, or -1. */
 export function baskingIn(w: World, i: number): number {
   const b = w.bodies, a = ARCHETYPES[b.arch[i]];
   if (b.kind[i] !== KIND.enemy || !a.lured || b.ai[i] !== AI.approach || b.target[i] >= 0) return -1;
   const k = flameFor(w, i, a.lured.sight);
-  return k >= 0 && len(w.blazes.x[k] - b.x[i], w.blazes.y[k] - b.y[i]) <= w.blazes.r[k] + 0.6 ? k : -1;
+  return k >= 0 && len(w.blazes.x[k] - b.x[i], w.blazes.y[k] - b.y[i]) <= w.blazes.r[k] + a.lured.ring + AT_RING ? k : -1;
 }
 
-/** The newest flame draws it: it runs there and sits in it. False: nothing burns that it can see, or it is there and somebody stands close enough to bite. */
+/** The newest flame draws it: it runs there and stands round it, facing it. False: nothing burns that it can see, or it is there and somebody stands close enough to bite. */
 function toBlaze(w: World, i: number, a: (typeof ARCHETYPES)[number]): boolean {
   const b = w.bodies, l = a.lured!, k = flameFor(w, i, l.sight);
   if (k < 0) return false;
-  if (len(w.blazes.x[k] - b.x[i], w.blazes.y[k] - b.y[i]) <= w.blazes.r[k] + l.snap) {
-    if (b.ai[i] !== AI.approach) return false; // a bite it has begun, or is getting over
+  const dx = w.blazes.x[k] - b.x[i], dy = w.blazes.y[k] - b.y[i];
+  if (len(dx, dy) <= w.blazes.r[k] + l.ring + l.snap) {
+    if (b.ai[i] !== AI.approach) return false; // a blow it has begun, or is getting over
     const t = nearestPrey(w, i);
     if (t >= 0 && len(b.x[t] - b.x[i], b.y[t] - b.y[i]) - b.r[t] - b.r[i] <= l.snap) return false;
   }
-  standAt(w, i, a, seatIn(w, i, k), l.rush);
+  const [x, y] = placeRound(w, i, k, l.ring);
+  standAt(w, i, a, [x, y], l.rush);
+  if (len(x - b.x[i], y - b.y[i]) <= 0.4) turnToward(w, i, atan2Turns(dy, dx));
   return true;
 }
 

@@ -4,8 +4,8 @@ import { aimAt } from './flame-play';
 
 export const atBasin = (players = 1, seed = 5): World => createWorld(seed, players, { room: 'opening', checkpoint: 'water' });
 export const phase = basinPhase;
-/** The living cinders' slots. */
-export const cinders = (w: World): number[] => [...w.bodies.kind.keys()].filter((i) => i >= MAX_SEATS && w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.cinder && w.bodies.hp[i] > 0);
+/** The living torchbearers' slots. */
+export const torchbearers = (w: World): number[] => [...w.bodies.kind.keys()].filter((i) => i >= MAX_SEATS && w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.torchbearer && w.bodies.hp[i] > 0);
 
 /** How a script clears the well: with its blade, or by burning the ground away from it. */
 export interface Plan { clear?: 'blade' | 'lure' }
@@ -24,7 +24,7 @@ export function botInput(w: World, i: number, h: Hand, o: Plan = {}): Partial<Pl
     const [ux, uy] = near ? [-oy * side, ox * side] : [dx, dy], l = Math.hypot(ux, uy) || 1;
     return { moveX: Math.round((ux / l) * 127), moveY: Math.round((uy / l) * 127) };
   };
-  const near = cinders(w).map((k) => [k, Math.hypot(b.x[k] - x, b.y[k] - y)] as const).sort((a, c) => a[1] - c[1])[0];
+  const near = torchbearers(w).map((k) => [k, Math.hypot(b.x[k] - x, b.y[k] - y)] as const).sort((a, c) => a[1] - c[1])[0];
   const rune = (el: number) => w.seats.runes[i * N_EL + el - 1];
   if (h.el !== undefined) {
     const t = h.t++, foe = near && h.el === EL.water ? aimAt(w, i, b.x[near[0]], b.y[near[0]]) : aimAt(w, i, ...(h.at ?? [x, y + 3]));

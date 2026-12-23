@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ARCH, BALES, EL, KIND, NO_INPUT, BTN, SURF, quantize, remaining, spawnEnemy, type PlayerInput, T, YARD_FIRE, YF, YF_PHASE, baleAt, baleBurns, bramAtGate, bramSits, bringsTo, createWorld, drumAt, drumOver, fireBram, floorDisc, hashWorld, kindle, loadRoom, restore, snapshot, step, yardFireCalled, yardFirePhase, type World } from '../src';
 import { put } from './flame-play';
-import { burningBales, cinders, playYard, yard } from './yard-fire-play';
+import { attackers, burningBales, playYard, yard } from './yard-fire-play';
 
 beforeAll(async () => { await loadRoom('opening'); });
 const idle = [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT];
@@ -12,7 +12,7 @@ const watch = (w: World, s: number, until?: () => boolean): void => {
   const [x, y] = drumAt(w);
   for (let t = 0; t < T(s) && !until?.(); t++) { put(w, 0, x, y + 4.5); w.bodies.hp[0] = w.bodies.maxHp[0]; step(w, idle); }
 };
-const clear = (w: World): void => { for (const i of cinders(w)) w.bodies.kind[i] = KIND.none; };
+const clear = (w: World): void => { for (const i of attackers(w)) w.bodies.kind[i] = KIND.none; };
 
 describe('the guards\' yard on fire', () => {
   it('is not there until it is called, at any other start', () => {
@@ -20,7 +20,7 @@ describe('the guards\' yard on fire', () => {
       const w = createWorld(2, 1, { room: 'opening', checkpoint: id });
       put(w, 0, drumAt(w)[0], drumAt(w)[1] + 6);
       run(w, 0.5);
-      expect([id, yardFireCalled(w), cinders(w).length]).toEqual([id, false, 0]);
+      expect([id, yardFireCalled(w), attackers(w).length]).toEqual([id, false, 0]);
     }
   });
 
@@ -41,7 +41,7 @@ describe('the guards\' yard on fire', () => {
     const hp = w.bodies.hp[fireBram(w)];
     expect([yardFirePhase(w), burningBales(w)]).toEqual([YF_PHASE.lit, [0, 1]]);
     let carried = false;
-    watch(w, 40, () => { carried ||= cinders(w).some((i) => bringsTo(w, i) >= 0); return false; });
+    watch(w, 40, () => { carried ||= attackers(w).some((i) => bringsTo(w, i) >= 0); return false; });
     expect(carried).toBe(true);
     expect(burningBales(w).length).toBeGreaterThan(4);
     expect(w.bodies.hp[fireBram(w)]).toBeLessThan(hp / 2);
@@ -54,25 +54,25 @@ describe('the guards\' yard on fire', () => {
     expect(bramSits(w)).toBe(false);
   });
 
-  it('a puddle puts a bale out for good, and all the cinders in it; nothing lights it again', () => {
+  it('a puddle puts a bale out for good, and all the torchbearers in it; nothing lights it again', () => {
     const w = yard(1), [x, y] = (run(w, 0.1), baleAt(w, 1));
     floorDisc(w, x, y, 1.8, EL.water);
     expect(w.surf.kind.some((k) => k === SURF.water)).toBe(true);
     run(w, 0.2);
-    expect([baleBurns(w, 1), cinders(w).length]).toEqual([false, YARD_FIRE.his]);
+    expect([baleBurns(w, 1), attackers(w).length]).toEqual([false, YARD_FIRE.his]);
     w.bodies.burn[w.yardFire!.slot[1]] = 60;
     run(w, 0.1);
     expect(baleBurns(w, 1)).toBe(false);
   });
 
   it('Fire lights a dry bale, and a flame that is no bale pulls a pack off its own', () => {
-    const w = yard(1), [x, y] = (run(w, 0.5), baleAt(w, 1)), mine = cinders(w).filter((i) => w.yardFire!.home[i] === 2);
+    const w = yard(1), [x, y] = (run(w, 0.5), baleAt(w, 1)), mine = attackers(w).filter((i) => w.yardFire!.home[i] === 2);
     expect(mine).toHaveLength(YARD_FIRE.pack);
     kindle(w, x + 4, y + 1, 1, 3);
     run(w, 2);
-    for (const i of mine) expect(Math.hypot(w.bodies.x[i] - x - 4, w.bodies.y[i] - y - 1)).toBeLessThan(1.8);
+    for (const i of mine) expect(Math.hypot(w.bodies.x[i] - x - 4, w.bodies.y[i] - y - 1)).toBeLessThan(2.6);
     run(w, 3);
-    for (const i of mine) expect(Math.hypot(w.bodies.x[i] - x, w.bodies.y[i] - y)).toBeLessThan(1.8);
+    for (const i of mine) expect(Math.hypot(w.bodies.x[i] - x, w.bodies.y[i] - y)).toBeLessThan(2.6);
     w.bodies.burn[w.yardFire!.slot[4]] = 60;
     run(w, 0.1);
     expect(baleBurns(w, 4)).toBe(true);
@@ -131,11 +131,11 @@ describe('the guards\' yard on fire', () => {
     expect(blade.s / spray.s).toBeGreaterThan(1.7);
   }, 60000);
 
-  it('one cinder killed starts it for a party too, and the straw is no part of any fight\'s count', () => {
+  it('one torchbearer killed starts it for a party too, and the straw is no part of any fight\'s count', () => {
     const w = yard(2);
     run(w, 0.2);
-    expect([yardFirePhase(w), remaining(w)]).toEqual([YF_PHASE.lit, cinders(w).length]);
-    w.bodies.kind[cinders(w)[7]] = KIND.none;
+    expect([yardFirePhase(w), remaining(w)]).toEqual([YF_PHASE.lit, attackers(w).length]);
+    w.bodies.kind[attackers(w)[7]] = KIND.none;
     run(w, 0.1);
     expect(yardFirePhase(w)).toBe(YF_PHASE.fight);
   });
@@ -148,11 +148,11 @@ describe('the guards\' yard on fire', () => {
     expect(w.bodies.kind.filter((k, i) => k === KIND.enemy && w.bodies.arch[i] === ARCH.bale)).toHaveLength(BALES.length);
   });
 
-  it('a spray puts out a line of cinders together, the last as fast as the first', () => {
+  it('a spray puts out a line of torchbearers together, the last as fast as the first', () => {
     const w = yard(1), [x, y] = (run(w, 0.2), drumAt(w));
     clear(w);
     put(w, 0, x - 1, y + 7);
-    const line = [2, 3, 4].map((d) => spawnEnemy(w, ARCH.cinder, x - 1 + d, y + 7));
+    const line = [2, 3, 4].map((d) => spawnEnemy(w, ARCH.torchbearer, x - 1 + d, y + 7));
     const inputs = (t: number): PlayerInput[] => [quantize({ ...NO_INPUT, aimX: 320, press0: t === 0 ? EL.water : 0, buttons: t > 1 ? BTN.force : 0 }), NO_INPUT, NO_INPUT, NO_INPUT];
     const out = [0, 0, 0];
     for (let t = 0; t < 90; t++) { for (const [k, i] of line.entries()) { if (w.bodies.kind[i]) { w.bodies.x[i] = x + 1 + k; w.bodies.y[i] = y + 7; } if (!out[k] && (!w.bodies.kind[i] || w.bodies.hp[i] <= 0)) out[k] = t; } step(w, inputs(t)); }

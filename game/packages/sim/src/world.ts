@@ -179,13 +179,13 @@ export interface Seats {
   /** A weapon blow's recovery: once this few ticks are left, a spell or a Retreat may cut it short (0: it can't). */
   cancelAt: Int32Array;
   // ---- Shield and Sigil on yourself ----
-  /** Ward: WARD kind, what it resists (9 counts per seat), how much it can still absorb. */
+  /** Wards, WARD_SLOTS a seat (wards.ts has the order): WARD kind, what it resists (9 counts each), how much it can still absorb. */
   ward: Uint8Array; wardEls: Uint8Array; wardHp: Float64Array;
   /** Stone armour's HP when cast: STRUCT.slabs slabs of a third of it each. */
   wardMax: Float64Array;
-  /** Who keeps this seat's ward up (it drains their Shield pool; a ward cast on an ally is still yours), -1 none. */
+  /** Who keeps that ward up (it drains their Concentration; a ward cast on an ally is still yours), -1 nobody. */
   wardBy: Int16Array;
-  /** The health a ward's Life runes add, already counted in the body's maxHp (walls.ts settleWardLife). */
+  /** The health Life runes in your wards add, already counted in the body's maxHp (walls.ts settleWardLife). */
   lifeHp: Float64Array;
   /** Sigil aura: what it carries (9 per seat) and ticks left. */
   auraEls: Uint8Array; aura: Int32Array;
@@ -242,6 +242,8 @@ export const GUARD = { none: 0, bulwark: 1, mirror: 2, buckler: 2, ember: 3, rim
 export const GUARD_NAME: readonly string[] = ['none', 'bulwark', 'mirror', 'ember', 'rime', 'spark', 'tide', 'prism', 'leaf', 'spike'];
 
 export const WARD = { none: 0, ward: 1, stone: 2 } as const;
+/** Wards a wizard can wear: one from each caster. */
+export const WARD_SLOTS = 4;
 
 /** What a missile is: `rock` is Earth's (charged), `healStone` bursts where it lands, `arrow` is an archer's, whoever a Mirror makes its owner. */
 export const MISSILE = { bolt: 0, rock: 1, shard: 2, healStone: 3, arrow: 4 } as const;
@@ -569,7 +571,7 @@ export interface YardFire {
   state: Int32Array;
   /** Per bale: its body, the tick it was lit plus one (0: not burning), whether it is out for good, the share of its fire beaten down and ticks before that comes back, and ticks since one last set off from it. */
   slot: Int16Array; lit: Int32Array; out: Uint8Array; beat: Float64Array; beatT: Int32Array; carryT: Int32Array;
-  /** Per body, for its cinders: the bale it keeps to and the one it takes burning straw to, plus one (0: none), and the tick it came, plus one. */
+  /** Per body, for its torchbearers: the bale it keeps to and the one it takes burning straw to, plus one (0: none), and the tick it came, plus one. */
   home: Uint8Array; bring: Uint8Array; came: Int32Array;
 }
 
@@ -865,7 +867,7 @@ function seats(n: number): Seats {
     active: u8(n), runes: f64(n * N_EL), queue: u8(n * QUEUE_MAX), queueLen: u8(n), prevButtons: new Uint16Array(n),
     aimX: f64(n), aimY: f64(n), phase: u8(n), timer: i32(n), castId: u8(n), castQueue: u8(n * QUEUE_MAX), castLen: u8(n),
     areaHeld: i32(n), holdX: f64(n), holdY: f64(n), dragged: u8(n), weaponArm: u8(n), chanTicks: i32(n), chanTimer: i32(n), chanEndX: f64(n), chanEndY: f64(n), chargeT: i32(n), castCharge: f64(n), bufCharge: f64(n), bufCast: u8(n), bufTicks: i32(n), bufHand: u8(n), cancelAt: i32(n),
-    ward: u8(n), wardEls: u8(n * N_EL), wardHp: f64(n), wardMax: f64(n), wardBy: new Int16Array(n).fill(-1), lifeHp: f64(n), auraEls: u8(n * N_EL), aura: i32(n), auraBy: new Int16Array(n).fill(-1), wand: u8(n),
+    ward: u8(n * WARD_SLOTS), wardEls: u8(n * WARD_SLOTS * N_EL), wardHp: f64(n * WARD_SLOTS), wardMax: f64(n * WARD_SLOTS), wardBy: new Int16Array(n * WARD_SLOTS).fill(-1), lifeHp: f64(n), auraEls: u8(n * N_EL), aura: i32(n), auraBy: new Int16Array(n).fill(-1), wand: u8(n),
     weapon: u8(n), weaponEls: u8(n * N_EL), weaponUses: i32(n), motes: u8(n), drySigil: i32(n), conc: f64(n), bindCool: i32(n * MAX_BIND), bindHeld: u8(n), useDebt: f64(n), owe: u8(n * QUEUE_MAX),
     guard: u8(n), guardHp: f64(n), guardT: i32(n), guardCharge: f64(n), handT: i32(n), blowT: i32(n), blowK: u8(n), blowQ: f64(n), bowShot: i32(n), wandBorn: i32(n),
     guardEls: u8(n * N_EL), guardCd: i32(n), retreatT: i32(n), dashT: i32(n), linkTo: new Int16Array(n).fill(-1), linkT: i32(n),

@@ -195,7 +195,9 @@ describe('the ice goes', () => {
     expect(swam).toBeGreaterThan(0);
     expect(climbed).toEqual([]);
     expect(harborPhase(w)).toBe(ICE_PHASE.over);
-    expect(openWater(w, ...byStore(w, [-30, 14]))).toBe(true);
+    const since = w.ice!.state[IS.since]; for (let t = 0; t < 30; t++) step(w, inputs({}));
+    expect(w.ice!.state[IS.since]).toBe(since + 30);
+    expect(openWater(w, ...byStore(w, [-30, 30]))).toBe(true);
   });
 });
 

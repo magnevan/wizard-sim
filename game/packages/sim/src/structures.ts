@@ -27,9 +27,10 @@ import { hit, hitOpts, payloadOf, spellPayload, stored } from './payload';
 import { len } from './geom';
 import { HIT_KIND, addChill, addKnock, addSoak, douse, ignite, setHitKind, tryFreeze } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { auraHolder, coatRunes, drainShield, endWardLife, heldBindings, energyLoad, segDist, settleWardLife, stoneCasts, wardHolder } from './walls';
+import { auraHolder, coatRunes, drainShield, heldBindings, energyLoad, segDist, settleWardLife, stoneCasts, wardHolder } from './walls';
 import { coatBite } from './wallblow';
 import { dropWard, holdsMagic, opened } from './held';
+import { endLife, endWard, wardFrom, wardPlace, wardsOn } from './wards';
 import { conjureGuard } from './guards';
 import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, TERRAIN, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, type World } from './world';
 
@@ -134,19 +135,18 @@ export function spawnFront(w: World, src: number, els: Uint8Array, face: number,
 }
 
 /**
- * A ward on `i`, kept up by `by` (yourself, or an ally the cursor was on). Each wizard wears one
- * ward (a new one replaces it); a caster may keep up as many as their Concentration can carry
- * (every ward drains it), so a support player can ward the whole team and themselves.
+ * A ward on `i`, kept up by `by` (yourself, or an ally the cursor was on). Each caster keeps one ward on
+ * a wizard (their new one replaces their old, never anybody else's: wards.ts); a caster may keep up as many as their
+ * Concentration can carry (every ward drains it), so a support player can ward the whole team and themselves.
  */
 function putWard(w: World, i: number, spec: SpellSpec, by = i): void {
   const s = w.seats, c = spec.counts;
   if (opened(w, i)) { w.events.push({ tick: w.clock[0], kind: 'fizzle', who: i, x: w.bodies.x[i], y: w.bodies.y[i], text: 'Opened' }); return; }
-  s.wardBy[i] = by;
-  const rest = restCounts(spec);
-  s.ward[i] = c[EL.earth - 1] ? WARD.stone : WARD.ward; // no elements: a general ward
-  s.wardEls.set(rest, i * N_EL);
-  s.wardHp[i] = STRUCT.wardHp + STRUCT.wardHpPerRune * (spec.power - 1);
-  s.wardMax[i] = s.wardHp[i];
+  const k = wardPlace(w, i, by);
+  s.wardBy[k] = by;
+  s.ward[k] = c[EL.earth - 1] ? WARD.stone : WARD.ward; // no elements: a general ward
+  s.wardEls.set(restCounts(spec), k * N_EL);
+  s.wardHp[k] = s.wardMax[k] = STRUCT.wardHp + STRUCT.wardHpPerRune * (spec.power - 1);
 }
 
 // ---- Sigil -------------------------------------------------------------------------------------
@@ -283,7 +283,7 @@ export function needsBinding(w: World, seat: number, spec: SpellSpec, on = seat)
     case 'motes': return s.motes[seat] <= 0;
     case 'weapon': return !s.weapon[seat] && !s.wand[seat];
     case 'ring': case 'arcwall': case 'drawnwall': return spec.wall === WALL.rock || spec.wall === WALL.ice; // a wall of stuff holds one while it stands
-    case 'ward': return !!spec.counts[EL.earth - 1] && !(s.ward[on] === WARD.stone && wardHolder(w, on) === seat); // stone armour
+    case 'ward': return !!spec.counts[EL.earth - 1] && s.ward[wardFrom(w, on, seat)] !== WARD.stone; // stone armour
     case 'guard': return !s.guard[seat]; // a new guard replaces the one held
     case 'aura': return !(s.aura[on] > 0 && auraHolder(w, on) === seat);
     default: return false;
@@ -346,9 +346,20 @@ export function dismissAt(w: World, seat: number, x: number, y: number): boolean
   return true;
 }
 
+/** Seat `seat` ends the ward `by` keeps on `on` (one of the two is `seat`: WARD_CLICK). True if there was one. */
+export function dismissWard(w: World, seat: number, on: number, by: number): boolean {
+  const b = w.bodies;
+  if (on < 0 || on >= MAX_SEATS || by < 0 || by >= MAX_SEATS || !w.seats.active[on]) return false;
+  const k = wardFrom(w, on, by);
+  if (k < 0) return false;
+  endWard(w, k);
+  w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: b.x[on], y: b.y[on], amount: 1, look: EL.shield, ev: EV.dismiss, text: 'dismissed' });
+  return true;
+}
+
 /**
  * Shield-Shield cancel with the cursor at (x, y): your wall there comes down, the whole cast at once
- * (every segment raised on the same tick), or, with the cursor on you, your ward and conjured guard, or, on a friend, the ward you gave them.
+ * (every segment raised on the same tick), or, with the cursor on you, your own ward (with none of your own, the ones friends gave you) and conjured guard, or, on a friend, the ward you gave them.
  * Energy walls stop draining your Concentration; rock was paid once and gives nothing back. True if something went.
  */
 export function dismissShieldAt(w: World, seat: number, x: number, y: number): boolean {
@@ -360,15 +371,14 @@ export function dismissShieldAt(w: World, seat: number, x: number, y: number): b
     if (d < bd) { bd = d; best = k; }
   }
   if ((s.ward[seat] || s.guard[seat]) && len(x - b.x[seat], y - b.y[seat]) < bd) {
-    s.ward[seat] = WARD.none; s.guard[seat] = 0;
+    const own = wardFrom(w, seat, seat);
+    if (own >= 0) endWard(w, own); else if (!s.guard[seat]) dropWard(w, seat);
+    s.guard[seat] = 0;
     w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: b.x[seat], y: b.y[seat], amount: 1, look: EL.shield, ev: EV.dismiss, text: 'dismissed' });
     return true;
   }
   for (let j = 0; j < MAX_SEATS; j++) {
-    if (j === seat || !s.active[j] || !s.ward[j] || s.wardBy[j] !== seat || len(x - b.x[j], y - b.y[j]) >= bd) continue;
-    s.ward[j] = WARD.none;
-    w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: b.x[j], y: b.y[j], amount: 1, look: EL.shield, ev: EV.dismiss, text: 'dismissed' });
-    return true;
+    if (j !== seat && len(x - b.x[j], y - b.y[j]) < bd && dismissWard(w, seat, j, seat)) return true;
   }
   if (best < 0) return false;
   const born = wl.born[best], look = wl.type[best] === WALL.rock ? EL.earth : wl.type[best] === WALL.ice ? EL.ice : EL.shield;
@@ -448,7 +458,11 @@ export function tickStructures(w: World): void {
           w.events.push({ tick: w.clock[0], kind: 'burst', who: i, x: (wl.x1[k] + wl.x2[k]) / 2, y: (wl.y1[k] + wl.y2[k]) / 2, amount: 0.8, look: EL.shield, ev: EV.wallBreak });
           wl.type[k] = WALL.none;
         }
-      } else for (let j = 0; j < s.ward.length; j++) if (s.wardBy[j] === i) { if (s.ward[j] === WARD.stone) endWardLife(w, j); else s.ward[j] = WARD.none; }
+      } else for (let j = 0; j < MAX_SEATS; j++) {
+        const k = wardFrom(w, j, i);
+        if (k < 0 || s.wardBy[k] !== i) continue;
+        if (s.ward[k] === WARD.stone) endLife(w, k); else endWard(w, k);
+      }
     }
   }
 
@@ -731,7 +745,7 @@ export function bindingSlots(w: World, seat: number): [number, number][] {
   if (s.motes[seat] > 0) out.push([BIND.motes, 0]);
   if (s.weapon[seat]) out.push([BIND.weapon, 0]);
   else if (s.wand[seat]) out.push([BIND.wand, 0]);
-  for (let j = 0; j < MAX_SEATS; j++) if (s.ward[j] === WARD.stone && wardHolder(w, j) === seat) out.push([BIND.stone, 0]);
+  for (let j = 0; j < MAX_SEATS; j++) for (const k of wardsOn(w, j, WARD.stone)) if (wardHolder(w, k) === seat) out.push([BIND.stone, 0]);
   if (s.guard[seat]) out.push([BIND.guard, 0]);
   for (let n = stoneCasts(w, seat); n > 0; n--) out.push([BIND.wall, 0]);
   const cool: number[] = [];

@@ -4,7 +4,8 @@
 import { possessed } from './possess';
 import { BODY, STRUCT, T } from './config';
 import { len } from './geom';
-import { collideWalls, endWardLife, settleWardLife } from './walls';
+import { collideWalls, settleWardLife } from './walls';
+import { endWardLife, wardsOn } from './wards';
 import { ARCHETYPES } from './archetypes';
 import { phased } from './guards';
 import { cosTurns, sinTurns } from './trig';
@@ -19,7 +20,7 @@ const hung = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy &
 /** How far enemies keep from body `i`'s centre: its radius, or out to the slabs while it wears stone armour. */
 export function keepOut(w: World, i: number): number {
   const r = w.bodies.r[i];
-  return i < MAX_SEATS && w.seats.ward[i] === WARD.stone ? Math.max(r, STRUCT.slabRing) : r;
+  return wardsOn(w, i, WARD.stone).length ? Math.max(r, STRUCT.slabRing) : r;
 }
 
 const spreadX = new Float64Array(MAX_BODIES), spreadY = new Float64Array(MAX_BODIES);

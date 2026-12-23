@@ -16,6 +16,7 @@ import { CapView } from './hud-cap';
 import { ensureHudStyle, el as mk, img } from './hud-style';
 import { KEY_ROWS, runeKeys } from './rune-keys';
 import { orderSlots } from './slot-order';
+import { WardChips } from './ward-chips';
 import type { HudCore, PaintInfo } from './hud-core';
 import { styleCap } from './hud-core';
 
@@ -124,6 +125,8 @@ export class PaintedHud {
   private hpNum = mk('div', 'num'); private concNum = mk('div', 'num'); private tag = mk('div', 'lab');
   private banner = mk('div', 'banner');
   private bannerTitle = mk('div', 'ttl'); private chan = mk('div', 'chan'); private chanFill = mk('s');
+  /** The wards you hold and wear, over the left panel. */
+  readonly wards = new WardChips();
   private slotsBox = mk('div', 'a');
   private slots: Slot[] = [];
   private chip = mk('div', 'chip'); private chipFill = mk('s'); private chipIcon = img('shield');
@@ -139,6 +142,8 @@ export class PaintedHud {
   private lastT = -1;
   /** Opens the rebind screen (set by the page that owns the menu). */
   onRebind: (() => void) | null = null;
+  /** The 3D view's canvas, which gets the pointer over the HUD unless a panel lies there. */
+  field: HTMLElement | null = null;
   /** True while another screen (the Esc menu, the report) is up: the keyboard's click is theirs then. */
   blocked: (() => boolean) | null = null;
   private readonly hint = mk('div', 'hint', 'Click to rearrange runes');
@@ -149,6 +154,8 @@ export class PaintedHud {
   private world: World | null = null;
   private seat = 0;
   private at = { x: 0, y: 0, t: 0 };
+  /** Where the wards' row starts (base px). */
+  private wardsY = LEFT.y - 48;
   private readonly lacks = new Set<Element>();
   private press: { x: number; y: number; ms: number } | null = null;
 
@@ -197,7 +204,8 @@ export class PaintedHud {
     place(this.chip, LEFT.x + 26, LEFT.y - 22); this.chip.style.display = 'none';
     this.chan.style.display = 'none';
     this.chip.append(this.chipIcon, mk('div', 'g', this.chipFill));
-    r.append(this.chip, this.tag);
+    place(this.wards.root, LEFT.x + 22, LEFT.y - 48);
+    r.append(this.chip, this.tag, this.wards.root);
     r.append(this.hint, this.toast);
     place(this.hint, MAIN.x + 150, MAIN.y - 24); place(this.toast, MAIN.x + 90, -34);
     host.append(r);
@@ -232,7 +240,18 @@ export class PaintedHud {
   /** Whether a click may rearrange runes now: calm, and your wizard standing still. */
   private quiet(): boolean { return this.lastT - this.at.t >= STILL && this.calm(); }
 
+  /** Left presses on a ward's chip, for the game's own mouse (KeyboardMouse.hud): the wizard doesn't walk there. */
+  readonly wardPress = { press: (e: PointerEvent): boolean => this.wards.press(this.overWard(e)), release: (e: PointerEvent): void => this.wards.release(this.overWard(e)) };
+
+  /** The ward chip under the pointer, or -1; also -1 where a panel lies over the view. */
+  private overWard(e: MouseEvent): number {
+    if (!this.shown || this.blocked?.() || e.target !== this.field) return -1;
+    const { x, y, w } = this.box, k = w / ROOT_W;
+    return this.wards.at((e.clientX - x) / k - LEFT.x - 22, (e.clientY - y) / k - this.wardsY);
+  }
+
   private hover(e: PointerEvent): void {
+    this.wards.hover(e.buttons === 0 ? this.overWard(e) : -1);
     const on = e.buttons === 0 && this.overKeys(e) && this.quiet();
     if (on !== this.hintOn) { this.hintOn = on; this.hint.classList.toggle('on', on); }
   }
@@ -358,13 +377,14 @@ export class PaintedHud {
       else cap.pool(Math.round(max), s.runes[i * N_EL + id - 1]);
     }
     this.slotsOf(w, i, bm);
+    this.wards.update(w, i);
     this.bannerOf(info, t);
     this.mode = info.mode;
     if (this.hintOn && !this.quiet()) { this.hintOn = false; this.hint.classList.remove('on'); }
     if (runes > 2 && !shieldStory(w) && !(w.def.id === 'opening' && leadPhase(w, WEST_LEAD) !== LEAD_PHASE.there)) this.tip(t);   // with one or two there is nothing to rearrange yet; the flame room keeps its screen to the fire, and the opening to its story until its end
     // the guard in your hands
     const g = info.guard, on = !!g;
-    if (on !== this.chipOn) { this.chipOn = on; this.chip.style.display = on ? '' : 'none'; }
+    if (on !== this.chipOn) { this.chipOn = on; this.chip.style.display = on ? '' : 'none'; this.wardsY = LEFT.y - (on ? 74 : 48); this.wards.root.style.top = `${this.wardsY}px`; } // (the guard's chip takes the place under them)
     if (g) {
       const q = Math.round(g.k * 100);
       if (q !== this.chipQ) { this.chipQ = q; this.chipFill.style.width = `${q}%`; this.chipFill.style.background = X.EL[g.el][2]; }

@@ -36,7 +36,7 @@ const KNOCKED = 0.5;
 const BLOW_MOVES = new Set(['strike', 'sweep', 'arrow', 'volley', 'hail', 'dash', 'javelin', 'lash', 'tideslash', 'firewave', 'fissure', 'bolt', 'chargedbolt']);
 
 /** A warband body that died this step: its fall plays where it died (bodies.ts), from its last rig state. No plan for one killed in a knockdown: it is falling already. */
-export interface Fallen { who: number; tick: number; x: number; y: number; face: number; s: RigState; plan: FallPlan | null }
+export interface Fallen { who: number; arch: number; tick: number; x: number; y: number; face: number; s: RigState; plan: FallPlan | null }
 /** How far a killing blow throws each kind of body against a goblin. */
 const LIGHT: Partial<Record<RigKind, number>> = { brute: 0.3, soldier: 0.7 };
 
@@ -45,7 +45,7 @@ const blankRig = (): RigState => ({
   kind: 'goblin', pal: 0, variant: 0, seed: 0, face: 0, spd: 0, ph: 0, idle: 0, vx: 0, vy: 0, prep: 0, cast: 0, sq: 0, dead: 0,
   fell: NaN, toUp: 0, fallFace: 0, revived: 0,
   burn: 0, burnF: 0, wet: 0, wetF: 0, frozen: 0, chill: 0, shock: 0, flash: 0, punch: -1, smash: -1, draw: 0, atk: -1, hold: 0, hitT: NaN, hurtT: NaN, swing: 0, faceT: 0, dist: 0, turnPh: 0, shot: 0, shotT: 0, blow: 0, charge: 0, tb: 0, tbSince: 0, tbTo: NaN, stage: 0, spinFace: NaN, spin: 0, combo: 0, aimed: 0, weapon: 0, guard: 0, infuse: 0, block: 0,
-  bare: 0,
+  bare: 0, size: 1,
 });
 
 /** The rig a body is drawn as (view.ts rigOf). */
@@ -80,6 +80,8 @@ export function modelOf(s: RigState): string | null {
   return s.variant === 1 ? 'raider-goggles' : 'raider-hooded';
 }
 
+/** The goblins with torches (torchbearers.ts): the model they borrow until they have one of their own, and how much smaller than a goblin they are. */
+export const TORCHBEARER = { model: 'raider-goggles', size: 0.8 } as const;
 /** The two of the fight at the main gate (sim gate-fight.ts): the goblin is one like any other. */
 const GATE_MODEL: Readonly<Record<GateWho, string>> = { goblin: 'raider-hooded', guard: 'young-soldier~gate' };
 /** The bucket people at the dry basin (sim basin.ts). */
@@ -329,13 +331,13 @@ export class BodyTrack {
   /** A warband body died: its last rig state is kept for sendFalls. */
   private fall(w: World, e: SimEvent, t: number): void {
     const i = e.who, a = w.bodies.arch[i];
-    // a cut vine or thorn knot draws back with its vines; the drum draws its own straw
-    if (!this.onFall || a === ARCH.vine || a === ARCH.thorns || a === ARCH.hung || a === ARCH.cinder || a === ARCH.bale) return;
+    // a cut vine or thorn knot draws back with its vines; the drum draws its own straw; a soaked torchbearer runs off (torchbearers.ts)
+    if (!this.onFall || a === ARCH.vine || a === ARCH.thorns || a === ARCH.hung || a === ARCH.bale || (a === ARCH.torchbearer && e.el === EL.water)) return;
     // the sim's clock for the real one too: the corpse keeps this pose's flicker phases (burn, shock), and a wall-clock
     // phase would make a frozen lab frame depend on when the step ran
     const s = this.rigState(w, i, t, t);
     if (s.kind === 'wizard') return;
-    this.fallen.push({ f: { who: i, tick: e.tick, x: w.bodies.x[i], y: w.bodies.y[i], face: s.faceT, s: { ...s }, plan: null }, e });
+    this.fallen.push({ f: { who: i, arch: a, tick: e.tick, x: w.bodies.x[i], y: w.bodies.y[i], face: s.faceT, s: { ...s }, plan: null }, e });
   }
 
   /** The step's dead go to onFall, their falls planned together so that a crowd doesn't fall as one (art/death-falls.ts). */
@@ -373,10 +375,10 @@ export class BodyTrack {
    */
   rigState(w: World, i: number, t: number, ct: number): RigState {
     const b = w.bodies, s = this.rig, kind = rigOf(w, i), arch = b.arch[i], seat = i < MAX_SEATS;
-    s.kind = kind; s.seed = i & 1; s.variant = 0; s.pal = 0;
+    s.kind = kind; s.seed = i & 1; s.variant = 0; s.pal = 0; s.size = arch === ARCH.torchbearer ? TORCHBEARER.size : 1;
     const who = patientOf(w, i);
     const here = who >= 0 ? who : comradeAt(w, i), lead = i === newsBody(w) ? LEAD_GUARD : leaderOf(w, i), held = gateWho(w, i), asleep = sleeperOf(w, i);
-    s.slug = fireBram(w) === i ? patientModel(OLD) : here >= 0 ? patientModel(here) : lead >= 0 ? leaderModel(w, lead) : held ? GATE_MODEL[held] : bucketHandOf(w, i) >= 0 ? BUCKET_MODEL[bucketHandOf(w, i)] : gardenBody(w) === i ? 'hooker' : asleep >= 0 ? CAMP[asleep].model : harborModel(w, harborPerson(w, i)) ?? wayfarerModel(wayfarerOf(w, i));
+    s.slug = arch === ARCH.torchbearer ? TORCHBEARER.model : fireBram(w) === i ? patientModel(OLD) : here >= 0 ? patientModel(here) : lead >= 0 ? leaderModel(w, lead) : held ? GATE_MODEL[held] : bucketHandOf(w, i) >= 0 ? BUCKET_MODEL[bucketHandOf(w, i)] : gardenBody(w) === i ? 'hooker' : asleep >= 0 ? CAMP[asleep].model : harborModel(w, harborPerson(w, i)) ?? wayfarerModel(wayfarerOf(w, i));
     s.hold = 0; s.hitT = NaN; s.swing = 0; s.shot = 0; s.shotT = 0; s.cast = 0; s.blow = 0; s.combo = 0;
     s.bare = kind === 'wizard' && seat && (w.seats.weapon[i] || w.seats.wand[i]) ? 1 : 0;
     s.weapon = kind === 'wizard' && seat ? w.seats.weapon[i] : 0;

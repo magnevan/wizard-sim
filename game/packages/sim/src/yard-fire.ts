@@ -1,13 +1,14 @@
 /**
  * The guards' yard on fire (docs/campaign/canon.md): the fight in which Water is the answer. The old soldier the drum hurt is
- * back at his post, beating at burning straw, and small burning creatures (cinders) carry the fire from bale to bale towards him.
+ * back at his post, beating at burning straw, and small goblins with torches (torchbearers) carry the fire from bale to bale towards him.
  *
  *   COLD   nothing of it is there. It has to be called (callYardFire): the dry basin does that as it begins to fill (basin.ts).
- *   LIT    called, and laid once a wizard comes near: bales burn, cinders sit in them, he beats at his. Nothing gets worse
- *          and nothing hurts him until a wizard has him in the picture, or puts out a bale or a cinder.
- *   FIGHT  from each burning bale a cinder sets off now and then with burning straw for the next one on the way to him (NEXT),
- *          and the rest of its pack goes with it. More come in over the wall, in YARD_FIRE.waves, with straw for another bale.
- *   OUT    no bale burns, no cinder is left and none is still to come. BEAT says how far he has got: he thanks whoever is
+ *   LIT    called, and laid once a wizard comes near: bales burn, torchbearers stand round them, he beats at his. Nothing gets worse
+ *          and nothing hurts him until a wizard has him in the picture, or puts out a bale or a torchbearer.
+ *   FIGHT  from each burning bale a torchbearer sets off now and then with burning straw for the next one on the way to him (NEXT),
+ *          and the rest of its pack goes with it. More come in over the wall, in YARD_FIRE.waves, with straw for another bale; with the last
+ *          comes an ordinary goblin, which Water soaks like anybody and doesn't beat.
+ *   OUT    no bale burns, no torchbearer is left and none is still to come. BEAT says how far he has got: he thanks whoever is
  *          there, walks towards the main gate, stops short of it as the cold reaches him, puts his shoulder to it
  *          (main-gate.ts), and points the way on through it.
  *
@@ -17,7 +18,7 @@
  * With nothing left he sits down and is left alone, and they go for the wizards; healed to YARD_FIRE.mended he gets up again.
  * All of it lives in w.yardFire and runs inside step(). why: code/2026-12-23-the-yard-on-fire
  */
-import { ARCH } from './archetypes';
+import { ARCH, ARCHETYPES } from './archetypes';
 import { basinFull } from './basin';
 import { kindle } from './blazes';
 import type { Blow } from './blows';
@@ -49,7 +50,7 @@ export const BALES: readonly (readonly [number, number])[] = [[8.4, -1.6], [-8.5
 const NEXT: readonly number[] = [-1, 2, 3, 6, 5, 0, 0];
 
 export const YARD_FIRE = {
-  /** Which bales burn at the start, by how many wizards; and the cinders in his, and in each of the others. */
+  /** Which bales burn at the start, by how many wizards; and the torchbearers round his, and round each of the others. */
   start: [[0, 1], [0, 1, 4], [0, 1, 4, 2], [0, 1, 4, 2, 6]], his: 2, pack: 3,
   /** Bales' radius and u their flame reaches. */
   bale: 1, flame: 1,
@@ -59,8 +60,8 @@ export const YARD_FIRE = {
   blow: 0.2, again: 2.5, regrow: 8,
   /** s from the fight's start, and from a pack's coming to a bale, that one of it sets off with straw; how much sooner for each wizard past the first (a share). */
   carry: 9, sooner: 0.15,
-  /** Cinders over the wall in each wave, and more for each wizard past the first; s after the last one (or the start) that a wave comes at the latest, and with how many left it comes at once, but never sooner than `gap` s (by how many wizards), nor while it would make more than `most` of them. */
-  waves: [4, 5, 5, 6], perWizard: 5, every: 14, few: 1, gap: [5.6, 5.4, 4.4, 4], most: 34,
+  /** Torchbearers over the wall in each wave, and more for each wizard past the first; s after the last one (or the start) that a wave comes at the latest, and with how many left it comes at once, but never sooner than `gap` s (by how many wizards), nor while it would make more than `most` of them. */
+  waves: [4, 5, 5, 5], perWizard: 5, every: 14, few: 1, gap: [4.6, 4.6, 4.2, 4], most: 34,
   /** u from the middle that they come in, and s they are in the air (the view's). */
   rim: 12.8, leap: 0.6,
   /** His place, u from his bale's middle; his health's share of a body's; the share healed to that gets him up, and s that takes; how far a push moves him, u/s. */
@@ -87,7 +88,7 @@ export const YF = {
   bram: 5, sat: 6, rising: 7, leg: 8,
   /** Ticks with everybody down. */
   down: 9,
-  /** How many cinders it was laid with, and ticks he has pointed on through the main gate. */
+  /** How many attackers it was laid with, and ticks he has pointed on through the main gate. */
   first: 10, stood: 11,
   /** How far he has got once the fire is out (BEAT), and ticks in that. */
   beat: 12, beatT: 13,
@@ -133,10 +134,11 @@ const isBram = (w: World, i: number): boolean => i >= MAX_SEATS && fireBram(w) =
 export const bramSits = (w: World): boolean => !!w.yardFire && (w.yardFire.state[YF.sat] > 0 || w.yardFire.state[YF.rising] > 0);
 /** Is he at his bale, beating at a fire that burns there? */
 export const bramBeats = (w: World): boolean => fireBram(w) >= 0 && !bramSits(w) && baleBurns(w, 0);
-/** The bale cinder i is taking burning straw to, or -1. */
-export const bringsTo = (w: World, i: number): number => (yardFireLaid(w) && w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.cinder ? w.yardFire!.bring[i] - 1 : -1);
+/** The bale torchbearer i is taking burning straw to, or -1. */
+export const bringsTo = (w: World, i: number): number => (yardFireLaid(w) && w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.torchbearer ? w.yardFire!.bring[i] - 1 : -1);
 
-const ours = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.cinder && w.yardFire!.came[i] > 0;
+/** Is body i one of the yard's attackers: a torchbearer, or the goblin that comes with the last of them? */
+const ours = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && w.yardFire!.came[i] > 0;
 const party = (w: World): number => { let n = 0; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) n++; return Math.max(1, n); };
 
 /** The yard burns from now on: he has left the infirmary for his post. */
@@ -149,8 +151,8 @@ export function callYardFire(w: World): void {
   w.inf.slot[OLD] = -1; w.inf.phase[OLD] = PT.away;
 }
 
-function cinder(w: World, x: number, y: number, home: number, bring = -1): void {
-  const i = spawnEnemy(w, ARCH.cinder, x, y);
+function attacker(w: World, x: number, y: number, home: number, bring = -1, arch: number = ARCH.torchbearer): void {
+  const i = spawnEnemy(w, arch, x, y);
   if (i < 0) return;
   const f = w.yardFire!;
   f.home[i] = home + 1; f.bring[i] = bring + 1; f.came[i] = w.clock[0] + 1;
@@ -170,9 +172,10 @@ function lay(w: World): void {
   for (const k of burning) {
     const [x, y] = baleAt(w, k), n = k === 0 ? YARD_FIRE.his : YARD_FIRE.pack;
     light(w, k);
-    for (let c = 0; c < n; c++) cinder(w, x - 0.7 + c * 0.7, y - 0.3, k);
+    const r = YARD_FIRE.flame + ARCHETYPES[ARCH.torchbearer].lured!.ring;
+    for (let c = 0; c < n; c++) { const a = 0.6 + c * 0.17; attacker(w, x + cosTurns(a) * r, y + sinTurns(a) * r, k); }
   }
-  f.state[YF.first] = cindersLeft(w);
+  f.state[YF.first] = attackersLeft(w);
   const [bx, by] = baleAt(w, 0), i = spawnAlly(w, ARCH.patient, bx + YARD_FIRE.stands[0], by + YARD_FIRE.stands[1], { face: 0.5 });
   if (i < 0) return;
   w.bodies.hp[i] = w.bodies.maxHp[i] * YARD_FIRE.hp;
@@ -255,11 +258,12 @@ function wave(w: World): void {
   st[YF.waves]++; st[YF.waveT] = 0;
   for (let c = 0; c < n; c++) {
     const a = mid + (c - (n - 1) / 2) * step; // (along the wall)
-    cinder(w, cx + cosTurns(a) * YARD_FIRE.rim, cy + sinTurns(a) * YARD_FIRE.rim, k, to !== undefined && c === 0 ? to : -1);
+    attacker(w, cx + cosTurns(a) * YARD_FIRE.rim, cy + sinTurns(a) * YARD_FIRE.rim, k, to !== undefined && c === 0 ? to : -1);
   }
+  if (st[YF.waves] === YARD_FIRE.waves.length) attacker(w, cx + cosTurns(mid) * (YARD_FIRE.rim - 1), cy + sinTurns(mid) * (YARD_FIRE.rim - 1), -1, -1, ARCH.swarmer);
 }
 
-const cindersLeft = (w: World): number => { let n = 0; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ours(w, i)) n++; return n; };
+const attackersLeft = (w: World): number => { let n = 0; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ours(w, i)) n++; return n; };
 
 /** Out of health he sits down where he is (Mode.spares keeps the last of it); healed, or once the fire is out, he gets up. */
 function tickBram(w: World): void {
@@ -359,7 +363,7 @@ function atLeaf(w: World): void {
 function noticed(w: World): boolean {
   const f = w.yardFire!, b = w.bodies, i = fireBram(w);
   for (let s = 0; s < MAX_SEATS; s++) if (i >= 0 && w.seats.active[s] && b.kind[s] === KIND.wizard && framed(w, s, [b.x[i], b.y[i]])) return true;
-  return f.out.some((o) => o) || cindersLeft(w) < f.state[YF.first];
+  return f.out.some((o) => o) || attackersLeft(w) < f.state[YF.first];
 }
 
 function again(w: World): void {
@@ -389,7 +393,7 @@ function tickYardFire(w: World): void {
   if (st[YF.phase] === YF_PHASE.lit) { if (noticed(w)) go(w, YF_PHASE.fight); return; }
   carry(w);
   st[YF.waveT]++;
-  const left = cindersLeft(w), more = st[YF.waves] < YARD_FIRE.waves.length;
+  const left = attackersLeft(w), more = st[YF.waves] < YARD_FIRE.waves.length;
   const size = more ? waveSize(w) : 0;
   if (more && left + size <= YARD_FIRE.most && (st[YF.waveT] >= T(YARD_FIRE.every) || (left <= YARD_FIRE.few && st[YF.waveT] >= T(YARD_FIRE.gap[party(w) - 1])))) wave(w);
   if (more || left || f.lit.some((l) => l)) return;

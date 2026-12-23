@@ -717,7 +717,7 @@ const OWN: Record<string, Omit<Row, 'reach'>> = {
   'caster.damage': { text: 'Arrow strength. Damage is this × Arcane damage ÷ 14.', works: 'damage.arcane enemy.caster.windup enemy.caster.cooldown' },
   'caster.reach': { text: 'Range (u) where it starts aiming. The battery and ward line set their own.', works: 'enemy.caster.bolt.keepAway enemy.caster.windup' },
   'grabber.damage': { text: 'Damage of the throw. Breaking free avoids it.', works: 'enemy.grabber.grab.hold enemy.grabber.grab.breakDamage' },
-  'cinder.damage': { text: 'Bite damage. The bite also adds a fixed 1 burn.', works: 'enemy.cinder.windup enemy.cinder.cooldown' },
+  'torchbearer.damage': { text: 'Damage of a blow with the torch. It also adds a fixed 1 burn.', works: 'enemy.torchbearer.windup enemy.torchbearer.cooldown' },
   'imp.damage': { text: 'Bite damage. The bite also adds a fixed 18 burn.', works: 'enemy.imp.windup enemy.imp.cooldown' },
 };
 for (const a of ARCHETYPES) for (const [k, row] of Object.entries(ENEMY)) {

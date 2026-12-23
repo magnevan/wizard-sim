@@ -22,10 +22,10 @@ import { ARMS, CASTING, CHARGE, OPENING, RHYTHM, SHAPES, STRUCT, T } from './con
 import { EL, KEYED_EL, N_EL, PARTS, elementName, poolCost } from './elements';
 import { channelTick, chargeShare, fireSpell, type FireExtra } from './effects';
 import { opened } from './held';
-import { STRUCTURE_SHAPES, castStructure, dismissAt, dismissShieldAt, hasteOf, fullMask, freeBindings, needsBinding, poolCap, recallOldest, spendMote, weaponSwing } from './structures';
+import { STRUCTURE_SHAPES, castStructure, dismissAt, dismissShieldAt, dismissWard, hasteOf, fullMask, freeBindings, needsBinding, poolCap, recallOldest, spendMote, weaponSwing } from './structures';
 import { len } from './geom';
 import { guardRelease, twoHanded } from './guards';
-import { AIM_UNIT, BTN, type PlayerInput } from './input';
+import { AIM_UNIT, BTN, WARD_CLICK, type PlayerInput } from './input';
 import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, special, specialTick, stagedCharge, strike, strikeRecovery, strikeStartup, sweepEnd, sweepSlice, sweepSpin } from './hands';
 import { atan2Turns } from './trig';
 import { chooseElement, echoChannel, echoLater } from './survive';
@@ -467,8 +467,12 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
 
   if (pressed & BTN.clear) refundQueue(w, i);
   // Survive's +1 to three: while choosing, the element keys pick elements instead of queueing runes.
-  if (!chooseElement(w, i, inp.press0)) pressElement(w, i, inp.press0);
-  if (!chooseElement(w, i, inp.press1)) pressElement(w, i, inp.press1);
+  if (inp.press0 === WARD_CLICK.held) dismissWard(w, i, inp.press1 - 1, i);
+  else if (inp.press0 === WARD_CLICK.worn) dismissWard(w, i, i, inp.press1 - 1);
+  else {
+    if (!chooseElement(w, i, inp.press0)) pressElement(w, i, inp.press0);
+    if (!chooseElement(w, i, inp.press1)) pressElement(w, i, inp.press1);
+  }
 
   // Shift+LMB is Place, on release: drag while holding for a drawn Place. There's no Area tap to wait out (the ring is the
   // burst aimed at yourself), so a tap places at once; released on yourself, Shield and Sigil raise their ring (onYou).

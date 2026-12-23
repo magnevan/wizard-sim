@@ -1,5 +1,5 @@
 import { HasteEchoes } from './haste-echo';
-import { BODY, DT, STRUCT, EL, N_EL, MAX_SEATS, hasted, opened, type World } from '@wizard-sim/sim';
+import { BODY, DT, STRUCT, EL, MAX_SEATS, OPENING, auraHolder, auraRunes, aurasOn, hasted, isHaste, type World } from '@wizard-sim/sim';
 import { bodySigilKnobs as K } from './knobs3d';
 import { hash, type V3 } from './math';
 import type { Family } from './standins-notes';
@@ -86,53 +86,86 @@ export class BodySigils {
     flags: Record<Family, boolean>,
     pal: (id: number) => Pal,
     wardMesh: StandinFrame['wardMesh'],
-    lead: (a: Uint8Array, i: number) => number,
   ): void {
     this.echoes.begin();
     const s = w.seats,
       b = w.bodies;
     for (let i = 0; i < MAX_SEATS; i++) {
       if (!s.active[i] || !b.kind[i] || flags.aura || !s.aura[i]) continue;
-      const [x, z] = at(i);
-      const id = lead(s.auraEls, i) || EL.sigil; // Haste carries no element: Sigil's own colour
-      const flicker = id === EL.arcane ? 0.68 + 0.32 * Math.sin(16 * t + 2 * Math.sin(29 * t)) : 1;
-      const power = K.uKAura.v * flicker;
-      if (hasted(w, i)) {
-        const tick = w.clock[0], trail = this.trails[i];
-        const motion = trail?.motion(tick) ?? 0;
-        const path = motion ? trail.path(tick) : undefined;
-        haste(B, x, z, path, t, power, motion);
-        if (!path) continue;
-        const source = wardMesh?.(i);
-        if (!source) continue;
-        // Leave a silhouette every ten ticks. Its age advances until it dissolves.
-        for (let age = tick % 10; age < tail; age += 10) {
-          const p = path[age], distance = Math.hypot(p.x, p.z);
-          const strength = motion * power * Math.min(1, distance / 0.82) * (1 - age / tail) ** 1.4;
-          this.echoes.draw(source, p.x, B.ground(x + p.x, z + p.z) - B.ground(x, z), p.z, strength);
-        }
-      } else {
-        // Fire and Water that made Steam are the Steam veil's cloud (zone-fog.ts); only what is left over burns or soaks
-        const runes = (e: number): number => s.auraEls[i * N_EL + e - 1], steam = Math.min(runes(EL.fire), runes(EL.water));
-        const elements: number[] = [EL.fire, EL.life, EL.cold, EL.ice, EL.water, EL.earth, EL.lightning]
-          .filter(e => runes(e) > (e === EL.fire || e === EL.water ? steam : 0));
-        if (opened(w, i)) {
-          // It builds over its first moments, so a ward peeling off is seen before it, and thins out over its last.
-          const age = Math.max(0, STRUCT.auraTime - s.aura[i] * DT), on = Math.min(1, age / OPEN_IN) ** 2 * Math.min(1, s.aura[i] * DT * 2);
-          opening(B, x, z, t, K.uKAura.v * on, pal(EL.arcane));
-        }
-        else if (!elements.length && !steam) elements.push(id);
-        const cycle = (s.aura[i] % 30) / 30;
-        const reach = elements.find(e => e === EL.fire || e === EL.cold || e === EL.ice || e === EL.water || e === EL.lightning);
-        if (reach) {
-          const r = STRUCT.auraRadius, color = pal(reach).mid;
-          const alpha = power * (0.27 + 0.09 * Math.cos(tau * cycle));
-          B.ring(B.tintBuf, x, z, r - 0.25, r, color, 0, color, alpha * 0.55);
-          B.circle(B.tintBuf, x, z, r, 0.042, color, alpha);
-        }
-        for (const e of elements) aura(B, x, z, t, power / Math.sqrt(elements.length), pal(e), e, cycle, b.vx[i], b.vy[i]);
+      const [x, z] = at(i), power = K.uKAura.v, all = aurasOn(w, i);
+      if (all.some((k) => isHaste(w, k))) this.haste(w, B, i, x, z, t, power, wardMesh);
+      // Every aura's elements together, each drawn once and beating with the first aura that has it.
+      // Fire and Water that made Steam in one cast are the Steam veil's cloud (zone-fog.ts); only what is left over burns or soaks.
+      const elements = new Map<number, number>();
+      let open = 0;
+      for (const k of all) {
+        const runes = (e: number): number => auraRunes(w, k, e), steam = Math.min(runes(EL.fire), runes(EL.water));
+        for (const e of DRAWN) if (!elements.has(e) && runes(e) > (e === EL.fire || e === EL.water ? steam : 0)) elements.set(e, k);
+        if (!runes(EL.arcane)) continue;
+        // It builds over its first moments and thins out over its last.
+        const left = s.aura[k] * DT, on = Math.min(1, Math.max(0, STRUCT.auraTime - left) / OPEN_IN) ** 2 * Math.min(1, left * 2), by = auraHolder(w, k);
+        open = Math.max(open, on);
+        if (by !== i && s.active[by]) link(B, at(by), [x, z], t, power * on * linkHold(w, by, i), pal(EL.arcane));
       }
+      if (open) opening(B, x, z, t, power * open, pal(EL.arcane));
+      const beat = (e: number): number => (s.aura[elements.get(e)!] % 30) / 30, reach = [...elements.keys()].find((e) => REACHES.includes(e));
+      if (reach) {
+        const r = STRUCT.auraRadius, color = pal(reach).mid;
+        const alpha = power * (0.27 + 0.09 * Math.cos(tau * beat(reach)));
+        B.ring(B.tintBuf, x, z, r - 0.25, r, color, 0, color, alpha * 0.55);
+        B.circle(B.tintBuf, x, z, r, 0.042, color, alpha);
+      }
+      for (const e of elements.keys()) aura(B, x, z, t, power / Math.sqrt(elements.size), pal(e), e, beat(e), b.vx[i], b.vy[i]);
     }
+  }
+
+  private haste(w: World, B: Batch, i: number, x: number, z: number, t: number, power: number, wardMesh: StandinFrame['wardMesh']): void {
+    const tick = w.clock[0], trail = this.trails[i];
+    const motion = trail?.motion(tick) ?? 0;
+    const path = motion ? trail.path(tick) : undefined;
+    haste(B, x, z, path, t, power, motion);
+    const source = path && wardMesh?.(i);
+    if (!path || !source) return;
+    // Leave a silhouette every ten ticks. Its age advances until it dissolves.
+    for (let age = tick % 10; age < tail; age += 10) {
+      const p = path[age], distance = Math.hypot(p.x, p.z);
+      const strength = motion * power * Math.min(1, distance / 0.82) * (1 - age / tail) ** 1.4;
+      this.echoes.draw(source, p.x, B.ground(x + p.x, z + p.z) - B.ground(x, z), p.z, strength);
+    }
+  }
+}
+
+/** The elements an aura draws round the body, in the order they lie; Arcane is the Opening's own look. */
+const DRAWN: readonly number[] = [EL.fire, EL.life, EL.cold, EL.ice, EL.water, EL.earth, EL.lightning];
+/** Those that work on whoever is near, so their reach is drawn. */
+const REACHES: readonly number[] = [EL.fire, EL.cold, EL.ice, EL.water, EL.lightning];
+
+/** How firmly an Opening's link holds: whole while the two are near, wavering over the last part of OPENING.range, where it snaps. */
+function linkHold(w: World, by: number, on: number): number {
+  const d = Math.hypot(w.bodies.x[by] - w.bodies.x[on], w.bodies.y[by] - w.bodies.y[on]) / OPENING.range;
+  return d < 0.75 ? 1 : Math.max(0.25, 1 - 2.4 * (d - 0.75)) * (0.7 + 0.3 * Math.sin(w.clock[0] * 0.55));
+}
+
+/**
+ * The link from whoever opened a friend to them: one faint violet thread between their chests, hanging a little, with a few
+ * motes drifting along it toward the friend. Quiet on purpose: it says whose risk it is without covering the fight.
+ */
+function link(B: Batch, from: [number, number], to: [number, number], t: number, k: number, pal: Pal): void {
+  const len = Math.hypot(to[0] - from[0], to[1] - from[1]);
+  if (len < 1.2) return;
+  const g0 = B.ground(...from) + CORE_H, g1 = B.ground(...to) + CORE_H, sag = Math.min(0.5, 0.05 * len);
+  const nx = -(to[1] - from[1]) / len, nz = (to[0] - from[0]) / len, n = Math.max(10, Math.ceil(len * 2));
+  const at = (u: number): V3 => {
+    const sway = 0.09 * Math.sin(Math.PI * u) * Math.sin(1.7 * t + 0.9 * u * len);
+    return [from[0] + (to[0] - from[0]) * u + nx * sway, g0 + (g1 - g0) * u - sag * 4 * u * (1 - u), from[1] + (to[1] - from[1]) * u + nz * sway];
+  };
+  const u0 = 0.4 / len, line = Array.from({ length: n + 1 }, (_, j) => at(u0 + (1 - 2 * u0) * j / n));
+  B.ribbon(B.veilBuf, line, 0.15, DEEP, 0.36 * k);
+  B.ribbon(B.veilBuf, line, 0.05, violet, 0.8 * k);
+  const motes = Math.max(2, Math.round(len / 3));
+  for (let i = 0; i < motes; i++) {
+    const f = (t * 1.6 / len + (i + 0.4 * hash(i + 3)) / motes) % 1;
+    B.blob(B.glowBuf, ...at(f), 0.09, pal.light, 0.75 * k * Math.min(1, f * 6, (1 - f) * 6));
   }
 }
 

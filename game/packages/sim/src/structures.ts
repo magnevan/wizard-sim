@@ -27,9 +27,10 @@ import { hit, hitOpts, payloadOf, spellPayload, stored } from './payload';
 import { len } from './geom';
 import { HIT_KIND, addChill, addKnock, addSoak, douse, ignite, setHitKind, tryFreeze } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { auraHolder, coatRunes, drainShield, heldBindings, energyLoad, segDist, settleWardLife, stoneCasts, wardHolder } from './walls';
+import { coatRunes, drainShield, heldBindings, energyLoad, segDist, settleWardLife, stoneCasts, wardHolder } from './walls';
 import { coatBite } from './wallblow';
-import { dropWard, holdsMagic, opened } from './held';
+import { dropWard, holdsMagic } from './held';
+import { auraHolder, aurasOn, endAuras, isHaste, packAuras, putAura, tickOpenings } from './auras';
 import { endLife, endWard, wardFrom, wardPlace, wardsOn } from './wards';
 import { conjureGuard } from './guards';
 import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, TERRAIN, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, type World } from './world';
@@ -141,7 +142,6 @@ export function spawnFront(w: World, src: number, els: Uint8Array, face: number,
  */
 function putWard(w: World, i: number, spec: SpellSpec, by = i): void {
   const s = w.seats, c = spec.counts;
-  if (opened(w, i)) { w.events.push({ tick: w.clock[0], kind: 'fizzle', who: i, x: w.bodies.x[i], y: w.bodies.y[i], text: 'Opened' }); return; }
   const k = wardPlace(w, i, by);
   s.wardBy[k] = by;
   s.ward[k] = c[EL.earth - 1] ? WARD.stone : WARD.ward; // no elements: a general ward
@@ -247,8 +247,7 @@ export function castStructure(w: World, src: number, spec: SpellSpec, face: numb
       break;
     }
     case 'aura':
-      s.auraEls.set(restCounts(spec), on * N_EL); s.aura[on] = T(STRUCT.auraTime); s.auraBy[on] = src;
-      if (opened(w, on)) dropWard(w, on); // Opening: no ward holds on the opened wizard (putWard refuses new ones)
+      putAura(w, on, src, restCounts(spec), T(STRUCT.auraTime));
       break;
     default: break;
   }
@@ -270,7 +269,7 @@ function trimOrbit(w: World, src: number, keep: number): void {
 }
 
 /**
- * Would casting `spec` hold a Binding that seat doesn't hold yet? A turret or glyph always; the rest (an aura, motes, a weapon or
+ * Would casting `spec` hold a Binding that seat doesn't hold yet? A turret, a glyph or an aura always; the rest (motes, a weapon or
  * wand, the orbital ring) replace or join what they already hold, so they hold one only when the seat has none of that kind.
  * `on` is who a Self cast lands on: what you put on an ally is still yours to hold.
  */
@@ -285,7 +284,7 @@ export function needsBinding(w: World, seat: number, spec: SpellSpec, on = seat)
     case 'ring': case 'arcwall': case 'drawnwall': return spec.wall === WALL.rock || spec.wall === WALL.ice; // a wall of stuff holds one while it stands
     case 'ward': return !!spec.counts[EL.earth - 1] && s.ward[wardFrom(w, on, seat)] !== WARD.stone; // stone armour
     case 'guard': return !s.guard[seat]; // a new guard replaces the one held
-    case 'aura': return !(s.aura[on] > 0 && auraHolder(w, on) === seat);
+    case 'aura': return true; // the same buff twice is two of them
     default: return false;
   }
 }
@@ -302,17 +301,25 @@ export function weaponSwing(w: World, src: number, face: number): boolean {
 /**
  * Dismissing creations. Your Bindings are how many creations you can keep; each one holds a Binding while it stands.
  *   Double-tap Sigil (Sigil cancels Sigil) while the cursor is on one of yours: that one goes, and
- *   its Binding comes back after the cooldown (tickBindings). On yourself: your wand or weapon, aura and motes go.
+ *   its Binding comes back after the cooldown (tickBindings). On yourself: your wand or weapon, auras and motes go, or with none of those the auras friends gave you. On a friend: the auras you gave them.
  *   Press Sigil with no free Binding twice quickly over nothing: your oldest creation goes.
  */
 const HOVER = 1.0;
 const Q = { device: 1, onYou: 2, friend: 3 } as const;
 
+/** Does seat have orbitals circling it? */
+const ringOf = (w: World, seat: number): boolean => w.devices.type.some((t, k) => t === DEVICE.orbital && w.devices.owner[k] === seat);
+
 function removeOne(w: World, seat: number, what: number, k: number): void {
   const s = w.seats, b = w.bodies;
   if (what === Q.device) w.devices.type[k] = DEVICE.none;
-  else if (what === Q.friend) s.aura[k] = 0;
-  else { s.wand[seat] = 0; s.weapon[seat] = 0; s.aura[seat] = 0; s.motes[seat] = 0; }
+  else if (what === Q.friend) endAuras(w, k, seat);
+  else {
+    const mine = s.wand[seat] || s.weapon[seat] || s.motes[seat] || ringOf(w, seat);
+    s.wand[seat] = 0; s.weapon[seat] = 0; s.motes[seat] = 0;
+    // your own first; with nothing of yours there, what friends put on you
+    if (!endAuras(w, seat, seat) && !mine) for (let by = 0; by < MAX_SEATS; by++) endAuras(w, seat, by);
+  }
   const at = what === Q.friend ? k : seat, x = what === Q.device ? w.devices.x[k] : b.x[at], y = what === Q.device ? w.devices.y[k] : b.y[at];
   w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x, y, amount: 1, look: EL.sigil, ev: EV.dismiss, text: 'dismissed' });
 }
@@ -328,11 +335,11 @@ function hovered(w: World, seat: number, x: number, y: number): [number, number]
   }
   // an aura you gave a friend holds your Binding, so it is yours to take back
   for (let j = 0; j < MAX_SEATS; j++) {
-    if (j === seat || !s.active[j] || s.aura[j] <= 0 || auraHolder(w, j) !== seat) continue;
+    if (j === seat || !s.active[j] || !aurasOn(w, j).some((k) => auraHolder(w, k) === seat)) continue;
     const d = len(x - b.x[j], y - b.y[j]);
     if (d < bd) { bd = d; best = [Q.friend, j]; }
   }
-  const onYou = s.wand[seat] || s.weapon[seat] || s.aura[seat] > 0 || s.motes[seat] || dv.type.some((t, k) => t === DEVICE.orbital && dv.owner[k] === seat);
+  const onYou = s.wand[seat] || s.weapon[seat] || s.aura[seat] > 0 || s.motes[seat] || ringOf(w, seat);
   if (onYou && len(x - b.x[seat], y - b.y[seat]) < bd) best = [Q.onYou, seat];
   return best;
 }
@@ -616,39 +623,48 @@ export function tickStructures(w: World): void {
   // Auras: every half second, those around you get the aura's elements.
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!s.active[i] || s.aura[i] <= 0) continue;
-    s.aura[i]--;
-    if (s.aura[i] % 30 !== 0) continue;
-    const els = s.auraEls;
-    const fire = els[i * N_EL + EL.fire - 1], water = els[i * N_EL + EL.water - 1];
-    const cold = els[i * N_EL + EL.cold - 1], ice = els[i * N_EL + EL.ice - 1];
-    const life = els[i * N_EL + EL.life - 1], earth = els[i * N_EL + EL.earth - 1];
-    const shock = els[i * N_EL + EL.lightning - 1];
-    const steam = Math.min(fire, water); // the Steam veil: Water and Fire together scald and hide, instead of soaking and burning (why: code/2026-12-21-water-states)
-    if (shock) shockAura(w, i, shock);
-    for (let t = 0; t < b.kind.length; t++) {
-      if (!alive(w, t)) continue;
-      const d = len(b.x[t] - b.x[i], b.y[t] - b.y[i]);
-      if (d > STRUCT.auraRadius + b.r[t]) continue;
-      const foe = b.team[t] !== b.team[i];
-      // the damaging auras reach friends too, closer in (STRUCT.auraFriendShare)
-      const harms = foe || (!b.downed[t] && d <= STRUCT.auraRadius * STRUCT.auraFriendShare + b.r[t]);
-      if (life && t === i) { // regeneration is the wearer's alone
-        const h = Math.min(STRUCT.regenAura * life, b.maxHp[t] - b.hp[t]); // each half second
-        if (h > 0) { b.hp[t] += h; w.events.push({ tick: w.clock[0], kind: 'heal', who: t, src: i, x: b.x[t], y: b.y[t], amount: h, look: EL.life }); }
-      }
-      if (t === i) continue;
-      if (steam && foe) hit(w, t, STEAM, hitOpts(STEAM, i, auraScale(EL.fire, steam), (b.x[t] - b.x[i]) / (d || 1), (b.y[t] - b.y[i]) / (d || 1)));
-      if (harms && fire > steam && (foe || !shapes(w, i))) ignite(w, t, auraScale(EL.fire, fire - steam) * DAMAGE.fire * (1 + STATUS.burnShareFire), i, T(1.5)); // each half second, a Fire hit all as burn
-      if (foe && cold) {
-        addChill(w, t, 2.5 * cold);
-        if (!water) tryFreeze(w, t); // Cold on the wet, as in hit.ts; a Mist + Frost aura can't do both
-      }
-      if (harms && ice) spikeStab(w, i, t, ice, water);
-      if (foe) {
-        if (water > steam) addSoak(w, t, STATUS.soakPerRune * 0.5 * (water - steam)); // the mist soaks by its Water, each half second
-        if (earth && d < b.r[t] + b.r[i] + 0.3) { const ux = (b.x[t] - b.x[i]) / (d || 1), uy = (b.y[t] - b.y[i]) / (d || 1); addKnock(w, t, ux, uy, 6 * earth); }
-      } else if (water > steam) douse(w, t); // the mist douses burning allies
+    tickOpenings(w, i);
+    let hastes = 0;
+    for (const at of aurasOn(w, i)) {
+      if (isHaste(w, at) && hastes++) continue; // a second Haste waits for the first to run out
+      if (--s.aura[at] % 30 === 0) pulseAura(w, i, at);
     }
+    packAuras(w, i);
+  }
+}
+
+/** The half-second beat of the aura at index `at`, worn by seat i: those around get its elements. Each aura beats for itself. */
+function pulseAura(w: World, i: number, at: number): void {
+  const b = w.bodies, els = w.seats.auraEls;
+  const fire = els[at * N_EL + EL.fire - 1], water = els[at * N_EL + EL.water - 1];
+  const cold = els[at * N_EL + EL.cold - 1], ice = els[at * N_EL + EL.ice - 1];
+  const life = els[at * N_EL + EL.life - 1], earth = els[at * N_EL + EL.earth - 1];
+  const shock = els[at * N_EL + EL.lightning - 1];
+  const steam = Math.min(fire, water); // the Steam veil: Water and Fire together scald and hide, instead of soaking and burning (why: code/2026-12-21-water-states)
+  if (shock) shockAura(w, i, shock);
+  for (let t = 0; t < b.kind.length; t++) {
+    if (!alive(w, t)) continue;
+    const d = len(b.x[t] - b.x[i], b.y[t] - b.y[i]);
+    if (d > STRUCT.auraRadius + b.r[t]) continue;
+    const foe = b.team[t] !== b.team[i];
+    // the damaging auras reach friends too, closer in (STRUCT.auraFriendShare)
+    const harms = foe || (!b.downed[t] && d <= STRUCT.auraRadius * STRUCT.auraFriendShare + b.r[t]);
+    if (life && t === i) { // regeneration is the wearer's alone
+      const h = Math.min(STRUCT.regenAura * life, b.maxHp[t] - b.hp[t]); // each half second
+      if (h > 0) { b.hp[t] += h; w.events.push({ tick: w.clock[0], kind: 'heal', who: t, src: i, x: b.x[t], y: b.y[t], amount: h, look: EL.life }); }
+    }
+    if (t === i) continue;
+    if (steam && foe) hit(w, t, STEAM, hitOpts(STEAM, i, auraScale(EL.fire, steam), (b.x[t] - b.x[i]) / (d || 1), (b.y[t] - b.y[i]) / (d || 1)));
+    if (harms && fire > steam && (foe || !shapes(w, i))) ignite(w, t, auraScale(EL.fire, fire - steam) * DAMAGE.fire * (1 + STATUS.burnShareFire), i, T(1.5)); // each half second, a Fire hit all as burn
+    if (foe && cold) {
+      addChill(w, t, 2.5 * cold);
+      if (!water) tryFreeze(w, t); // Cold on the wet, as in hit.ts; a Mist + Frost aura can't do both
+    }
+    if (harms && ice) spikeStab(w, i, t, ice, water);
+    if (foe) {
+      if (water > steam) addSoak(w, t, STATUS.soakPerRune * 0.5 * (water - steam)); // the mist soaks by its Water, each half second
+      if (earth && d < b.r[t] + b.r[i] + 0.3) { const ux = (b.x[t] - b.x[i]) / (d || 1), uy = (b.y[t] - b.y[i]) / (d || 1); addKnock(w, t, ux, uy, 6 * earth); }
+    } else if (water > steam) douse(w, t); // the mist douses burning allies
   }
 }
 
@@ -695,9 +711,7 @@ function runesIn(els: Uint8Array, k: number): number {
 
 /** Is seat `i` under Haste (Sigil alone on themselves: an aura with no elements)? */
 export function hasted(w: World, i: number): boolean {
-  if (i < 0 || i >= MAX_SEATS || w.seats.aura[i] <= 0) return false;
-  for (let e = 0; e < N_EL; e++) if (e !== EL.sigil - 1 && w.seats.auraEls[i * N_EL + e]) return false;
-  return true;
+  return aurasOn(w, i).some((k) => isHaste(w, k));
 }
 
 /**
@@ -741,7 +755,7 @@ export function bindingSlots(w: World, seat: number): [number, number][] {
     if (dv.type[k] === DEVICE.orbital) { if (!ring) out.push([BIND.orbital, 0]); ring = true; }
     else out.push([dv.type[k] === DEVICE.turret ? BIND.turret : BIND.glyph, 0]);
   }
-  for (let j = 0; j < MAX_SEATS; j++) if (s.aura[j] > 0 && auraHolder(w, j) === seat) out.push([BIND.aura, 0]);
+  for (let j = 0; j < MAX_SEATS; j++) for (const k of aurasOn(w, j)) if (auraHolder(w, k) === seat) out.push([BIND.aura, 0]);
   if (s.motes[seat] > 0) out.push([BIND.motes, 0]);
   if (s.weapon[seat]) out.push([BIND.weapon, 0]);
   else if (s.wand[seat]) out.push([BIND.wand, 0]);

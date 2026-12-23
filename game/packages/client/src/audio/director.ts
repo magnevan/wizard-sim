@@ -14,7 +14,7 @@
  * - State-change sounds (enemy attack beats, missiles landing, walls breaking) compare against what
  *   the last shown step saw, so a change made inside a replay is heard at the next shown step.
  */
-import {
+import { aurasOn, auraRunes,
   AI, ARCH, DEVICE, DRUM, DRUM_PHASE, DS, drumAt, drumLoose, EL, EV, HIT_KIND, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MAX_ZONES, MISSILE, N_EL, PHASE, QUEUE_MAX, STRUCT, T, TS, WALL, ZONE, chargeTicks, concMax, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
   silence, type SimEvent, type SpellSpec, type Terrain, type World,
   DISPELLED, flameOn,
@@ -543,8 +543,9 @@ export class SoundDirector {
     // an aura sounds for as long as it lasts, each element in it its own
     for (let i = 0; i < MAX_SEATS; i++) {
       if (!s.active[i] || s.aura[i] <= 0) continue;
+      const worn = aurasOn(w, i);
       for (let e = 0; e < N_EL; e++) {
-        if (!s.auraEls[i * N_EL + e]) continue;
+        if (!worn.some((k) => auraRunes(w, k, e + 1))) continue;
         const el = elOf(e + 1), plan = el ? composeAuraLoop(el, this.rand) : null;
         if (plan) add(`aura:${i}|${el}`, { plan: () => plan, x: b.x[i], y: b.y[i], gain: 1 });
       }

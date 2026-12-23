@@ -28,7 +28,8 @@ export { CASTS, chargeSec, chargeTicks, chargingSpec, concNeed, heldPlace, heldS
 export { STREAM_TIER_AT, arcPath, arcRadius, arcTurn, streamAimD, streamLane, streamLaneOf, streamLanes } from './stream-lanes';
 export { carriedRunes, splashRadius, splashRings, splashes } from './missiles';
 export { chargeReach, closePower, placeRadius, ringRadius } from './effects';
-export { opened, siphonTarget } from './held';
+export { auraHolder, auraRunes, aurasOn, isHaste, openReach, opened } from './auras';
+export { siphonTarget } from './held';
 export { wardsOn, wornGlass } from './wards';
 export { HIT_KIND, deepest, hitKindNow, setHitKind, soakOf, weaponRunes } from './hit';
 export { GUARD_EL, guardCoatLook, guardSize, twoHanded } from './guards';
@@ -37,7 +38,7 @@ export { chargeCap, chargeOf, clipRay } from './walls';
 export { step } from './step';
 export { baskingIn, looseArrow, lostInSteam } from './enemies';
 export { MAX_BLAZES, burning, douseBlazes, kindle, newestBlaze, type Blazes } from './blazes';
-export { steamAbout, steamVeil } from './veil';
+export { steamAbout, steamVeil, veilLeft } from './veil';
 export { TAP, blowSnap, bowDrawn, chargeStage, heavyCharge, strikeRecovery, strikeStartup, hopLanding, sweepFling, sweepSpan, sweepSpin, sweepTurn } from './hands';
 export * from './replay';
 export { scriptedInput, scriptedReplay } from './script';

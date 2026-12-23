@@ -114,6 +114,8 @@ const SHOTS: Record<string, Shot> = {
   // the practice ground (54 x 40 u; its dummies stand at 18,21 / 27,19 / 36,21): two wizards in the middle of the yard
   // two wards on one wizard, their own Fire ward and a friend's Cold ward (sim wards.ts)
   'two-wards': { room: 'practice', wiz: [[25.5, 24], [28.5, 24]], gob: [], face: 0.75, casts: [{ spell: 'shield+fire/self', at: [25.5, 24] }, { spell: 'shield+cold/self', at: [25.5, 24], lag: 60 }], ticks: 170 },
+  // a wizard opened by a friend, the link between them, with a third's Fire aura on the same wizard (sim auras.ts)
+  'friend-opened': { room: 'practice', wiz: [[25.5, 24], [32, 27], [21, 28]], gob: [], face: 0.75, casts: [{ spell: 'sigil+life/self', at: [25.5, 24] }, { spell: 'sigil+arcane/self', at: [25.5, 24], lag: 20 }, { spell: 'sigil+fire/self', at: [25.5, 24], lag: 40 }], ticks: 190 },
   practice: { room: 'practice', wiz: [[23, 23.5], [31, 23.5]], gob: [], face: 0.75 },
   // Fire spray from the yard at the middle dummy, 70 ticks in
   'practice-fire': { room: 'practice', wiz: [[27, 25.5], [33, 28]], gob: [], face: 0.75, spell: 'fire+fire+fire/force', at: [27, 19], ticks: 70 },

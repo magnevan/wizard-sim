@@ -21,7 +21,7 @@ import { compile, WALL, type SpellSpec } from './compile';
 import { ARMS, CASTING, CHARGE, OPENING, RHYTHM, SHAPES, STRUCT, T } from './config';
 import { EL, KEYED_EL, N_EL, PARTS, elementName, poolCost } from './elements';
 import { channelTick, chargeShare, fireSpell, type FireExtra } from './effects';
-import { opened } from './held';
+import { openReach, openers } from './auras';
 import { STRUCTURE_SHAPES, castStructure, dismissAt, dismissShieldAt, dismissWard, hasteOf, fullMask, freeBindings, needsBinding, poolCap, recallOldest, spendMote, weaponSwing } from './structures';
 import { len } from './geom';
 import { guardRelease, twoHanded } from './guards';
@@ -191,17 +191,19 @@ export function heldPlace(w: World, i: number): { spec: SpellSpec; short: boolea
 
 /**
  * Can seat i pay for `spec`'s style? A Shield cast needs Concentration above the reserve plus its lump (lumpOf), and a free Binding if it makes a wall of stuff,
- * stone armour or a guard; a Sigil cast that makes something new needs a free Binding. Anything else is paid in runes, already.
+ * stone armour or a guard; a Sigil cast that makes something new needs a free Binding, and Opening a friend needs them near. Anything else is paid in runes, already.
  */
 function stylePays(w: World, i: number, spec: SpellSpec): boolean {
   if (spec.form === EL.shield) {
     const on = spec.shape === 'ward' ? selfTarget(w, i) : i;
-    if (spec.shape === 'ward' && opened(w, on)) return false; // no ward holds on an opened wizard
     return w.seats.conc[i] > concNeed(spec) && (!needsBinding(w, i, spec, on) || freeBindings(w, i) >= 1);
   }
   // with every Binding used, a queued Sigil is only good for swapping the weapon you hold
   if (spec.form === EL.sigil && spec.shape !== 'weapon' && w.seats.weapon[i] && freeBindings(w, i) < 1) return false;
-  if (spec.form === EL.sigil) { const on = spec.shape === 'aura' ? selfTarget(w, i) : i; return !needsBinding(w, i, spec, on) || freeBindings(w, i) >= 1; }
+  if (spec.form === EL.sigil) {
+    if (spec.shape === 'aura' && spec.counts[EL.arcane - 1] && !openReach(w, i, selfTarget(w, i))) return false; // too far off to open
+    return !needsBinding(w, i, spec) || freeBindings(w, i) >= 1;
+  }
   return true;
 }
 
@@ -446,7 +448,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   if (s.hopCd[i] > 0) s.hopCd[i]--;
 
   // Regen: one shared budget R among the pools that aren't full (world.ts regenRate). Opening multiplies R.
-  const mult = opened(w, i) ? OPENING.regen : 1;
+  const mult = 1 + (OPENING.regen - 1) * openers(w, i).length;
   const full = fullMask(w, i);
   for (let e = 1; e <= N_EL; e++) {
     const k = rune(w, i, e);

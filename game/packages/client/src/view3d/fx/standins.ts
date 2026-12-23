@@ -185,7 +185,7 @@ export class Standins {
     this.wards.group.visible = !this.standin.shield;
     if (!this.standin.shield) this.wards.draw(w, f, at, B);
     this.onBodies(w, f, at);
-    this.bodySigils.draw(w, B, f.t, at, this.standin, palOf, f.wardMesh, leadOf);
+    this.bodySigils.draw(w, B, f.t, at, this.standin, palOf, f.wardMesh);
     if (!this.standin.shield) this.armour.draw(B, w, f.t, at);
     prof.end();
     prof.begin('telegraphs and previews');

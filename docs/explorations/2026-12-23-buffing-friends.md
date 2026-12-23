@@ -16,7 +16,7 @@ Every ward you hold is paid from your own Concentration, wherever it sits, and t
 
 ## Sigil's buffs
 
-Agreed with the user, not built yet:
+Agreed with the user and built: [several buffs](../decisions/design/2026-12-23-several-sigil-buffs.md), [Opening a friend](../decisions/design/2026-12-23-opening-a-friend.md).
 
 - **As many buffs on a wizard as their casters have Bindings for.** The user: "That's one mechanism through which you get stronger."
 - **The same buff twice:** one that costs runes grows stronger. Haste costs none, so it lasts longer and never runs faster. The user is open to a Concentration cost on Haste, "but binding a sigil is a pretty big cost already".

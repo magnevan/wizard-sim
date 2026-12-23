@@ -208,7 +208,7 @@ const AURAS: Readonly<Record<string, string>> = {
   lightning: `{damage.lightning} × {structures.shockAura} every 0.5 s, to one target. ${GROW}.`,
   earth: 'Shoves enemies you walk into.',
   life: 'Heals you {structures.regenAura} every 0.5 s per Life rune.',
-  arcane: 'Rune regen × {opening.regen}, but spells and arrows deal × {opening.taken} to you, and wards don\'t hold.',
+  arcane: 'Rune regen × {opening.regen}. {opening.share} of every hit, from before any ward, also lands on whoever cast it. It holds within {opening.range} u of them.',
 };
 function sigil(s: Spell): HowLine[] {
   const els = s.els.filter((x) => x !== 'sigil'), e = lead(s);

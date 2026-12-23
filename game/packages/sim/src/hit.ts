@@ -4,14 +4,15 @@
  * (pillar 3). A Life spell only heals, and its other elements only help.
  */
 import { possessed } from './possess';
-import { ARMS, CASTING, COMBAT, DAMAGE, DISRUPT, GEAR, OPENING, PERKS, STATUS, STRUCT, T } from './config';
+import { ARMS, CASTING, COMBAT, DAMAGE, DISRUPT, GEAR, PERKS, STATUS, STRUCT, T } from './config';
 import { EL, N_EL, elementName, formCurve, formOf } from './elements';
 import { ARCHETYPES } from './archetypes';
 import { angleDiff } from './geom';
 import { atan2Turns } from './trig';
 import { disruptShare } from './walls';
-import { disruptSeat, opened } from './held';
+import { disruptSeat } from './held';
 import { RES, anchored, bless, colOf, guardBeam, prismRaised, resist, taken, takenPlus, unburnable, wardPoints, warm } from './guards';
+import { openPrice } from './auras';
 import { answerTo, endWard, lets, payWards, wardsOn, type Bill, type Answer } from './wards';
 import { nextFloat } from './rng';
 import { EV, KIND, MAX_SEATS, PU, WARD, hopSafe, isApart, normalHp, shapes, sinkOf, sinking, stackOf, type World } from './world';
@@ -204,16 +205,16 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   const arcShare = dmg > 0 ? arcD / dmg : 0;
   const kept = dmg > 0 ? bare / dmg : 0; // the bare hit's size against what the wards let through
   dmg *= o.scale;
-  if (opened(w, tSeat)) dmg *= OPENING.taken; // Opening: the deep field leaves you open
   // Glass heart (survive): your spells and blows hit harder (your health is lower: survive.ts grant).
   const heart = stackOf(w, srcSeat, PU.glass);
   if (heart) dmg *= 1 + PERKS.glassDmg * heart;
   dmg *= steamed;
+  let whole = dmg * kept; // the hit as it was before any ward: an Opening's price is a share of it
   let phys = 0, through = 1; // through: the share of the hit that stone armour let past
   // Stone armour comes first: a slab meets the whole blow, a weapon's physical damage with it; stopped whole, nothing of it lands (no status, no push)
   const arcPart = dmg * arcShare; // Arcane's goes through the stone
   if (stone && !(arcane && dmg - arcPart <= 1e-9)) {
-    if (o.blow) o.blow.met = true;
+    if (o.blow) { o.blow.met = true; whole += o.blow.dmg; }
     const met = dmg * kept - arcPart + (o.blow?.dmg ?? 0), pass = slabBlock(w, tSeat, met);
     if (pass <= 0 && arcane) {
       if (o.blow) o.blow.stopped = true;
@@ -221,7 +222,9 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     } else if (pass <= 0) {
       if (o.blow) o.blow.stopped = true;
       if (w.clock[0] % 20 === 0 || ss >= 1) w.events.push({ tick, kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' });
-      return 0;
+      const own = o.noDamage ? 0 : openPrice(w, t, whole);
+      b.hp[t] -= own;
+      return own;
     }
     // what breaks through keeps its split: the physical share lands as it is, after the elements' multipliers below
     through = met > 0 ? pass / met : 1;
@@ -261,7 +264,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     }
   }
   // Ice breaks what is frozen, as Earth does below; the thawed body keeps the chill it had left
-  if (ice && o.spell && o.shatter !== false && b.frozen[t]) { dmg *= STATUS.shatterMult; b.frozen[t] = 0; w.events.push({ tick, kind: 'shatter', who: t, x: b.x[t], y: b.y[t] }); }
+  if (ice && o.spell && o.shatter !== false && b.frozen[t]) { dmg *= STATUS.shatterMult; whole *= STATUS.shatterMult; b.frozen[t] = 0; w.events.push({ tick, kind: 'shatter', who: t, x: b.x[t], y: b.y[t] }); }
   const noChill = guard > 0 && warm(w, tSeat);
   if ((cold || ice) && !noChill) {
     b.burn[t] = 0;
@@ -279,7 +282,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
       const a = answers[EL.lightning], met = more * (guard ? taken(w, tSeat, col) : 1);
       const got = a.points ? more * takenPlus(w, t, col, a.points) : met * lets(a);
       bills.push({ on: tSeat, a, held: met - got, got });
-      dmg += got;
+      dmg += got; whole += met;
     }
     // Shock is a chance (STATUS.shockRate): more Lightning, a bigger hit and a smaller body all make a stun likelier.
     // x / (1 + x) rather than 1 - e^-x: the same shape with exact ops only (an exponential may round differently across engines).
@@ -292,7 +295,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     }
   }
   if (earth) {
-    if (b.frozen[t]) { dmg *= STATUS.shatterMult; b.frozen[t] = 0; b.chill[t] = 0; w.events.push({ tick, kind: 'shatter', who: t, x: b.x[t], y: b.y[t] }); }
+    if (b.frozen[t]) { dmg *= STATUS.shatterMult; whole *= STATUS.shatterMult; b.frozen[t] = 0; b.chill[t] = 0; w.events.push({ tick, kind: 'shatter', who: t, x: b.x[t], y: b.y[t] }); }
     // Knockdown is a chance shaped like the shock's (STATUS.knockRate), but a hit whose weight is under knockMin never
     // floors: a leak through stone armour, a channel's tick. A floored body isn't rolled again until it is up, so nothing locks.
     // why: design/2026-12-22-knockdown-is-a-chance
@@ -309,7 +312,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   payWards(w, bills); // a ward is a battery: this drains its caster's Concentration (structures.ts breaks it at the floor)
   // Arcane's disruption: damage plus, never instead. A spell's is a number of its own (DISRUPT.perRune), resisted as its damage is
   if (arcane && tSeat >= 0 && dmg > 0) disruptSeat(w, tSeat, o.spell ? DISRUPT.perRune * (arcD / DAMAGE.arcane) * o.scale : dmg * disruptShare(els, at));
-  dmg += phys;
+  dmg += phys + (o.noDamage ? 0 : openPrice(w, t, whole));
   b.hp[t] -= dmg;
   if (dmg > 0) { b.lastHit[t] = tick; b.lastEl[t] = form || EL.earth; b.lastDX[t] = o.dirX; b.lastDY[t] = o.dirY; b.lastMix[t] = o.scald ? 1 : o.freeze ? 2 : 0; b.lastKind[t] = hitKind; }
   if (life) b.hp[t] = Math.min(b.maxHp[t], b.hp[t] + COMBAT.healPerLife * life * o.scale); // Life inside a Shield/Sigil spell

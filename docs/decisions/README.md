@@ -283,6 +283,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [A ravine's rock is built from the bank's line, out over the water](code/2026-12-23-ravine-banks.md)
 - 2026-12-23 · [A shield's and a ward's looks compile in the background, and simpler glass stands in until they are ready](code/2026-12-23-shields-ready-soon-after-load.md)
 - 2026-12-23 · [Survive's altars stay low, and their light isn't additive](code/2026-12-23-survive-altars-low.md)
+- 2026-12-23 · [The old soldier's coat is drawn along a line, not simulated](code/2026-12-23-the-coat-is-drawn.md)
 - 2026-12-22 · [Pink flowers mark what a blade can cut, and a knot loses a loop at every blow](code/2026-12-22-a-knot-answers-every-blow.md)
 - 2026-12-22 · [The battery's crystal is built in code and drawn from one state function](code/2026-12-22-battery-crystal.md)
 - 2026-12-22 · [Whoever walks along a ramp's wall is drawn beside it, and stands clear of it](code/2026-12-22-beside-a-ramp-is-not-on-it.md)

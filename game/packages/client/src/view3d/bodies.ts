@@ -240,6 +240,14 @@ export class Bodies3D {
     }
     return true;
   }
+  /** The middles of body i's left and right fists (scene u), as posed this frame, or null if it isn't drawn as a model. */
+  fists(i: number): [THREE.Vector3, THREE.Vector3] | null {
+    const sh = this.shown[i], hands = sh?.inst?.hands;
+    if (!hands || !sh.holder.visible) return null;
+    sh.inst!.root.updateWorldMatrix(true, true);
+    const [l, r] = hands.map((h) => { const end = h.children.find((o) => /Hand_End$/.test(o.name)); return h.getWorldPosition(new THREE.Vector3()).lerp((end ?? h).getWorldPosition(new THREE.Vector3()), 0.6); });
+    return [l, r];
+  }
   /** Where body i's holder stands (scene u), or null if it isn't drawn here. */
   stoodAt(i: number): THREE.Vector3 | null { return this.shown[i]?.holder.position ?? null; }
 

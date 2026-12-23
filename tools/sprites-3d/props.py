@@ -378,10 +378,10 @@ def soldier_bow():
 LANTERN = 1.75   # its length with its knob on
 
 def lantern_at():
-    # The battery tower's lantern hugged upright before a running goblin's chest (on Spine02: X up the spine, Y to its right, Z its
-    # forward), its top against the left shoulder: from the game's camera the goblin and its load are side by side. Its foot's middle at the origin of the model, which is 1 tall
-    up = Vector((0.95, -0.28, -0.12)).normalized(); right = Vector((0, 1, 0)); right = (right - up * right.dot(up)).normalized()
-    m = Matrix((right, up.cross(right), up)).transposed().to_4x4(); m.translation = Vector((0.32, -0.12, 0.5))
+    # The battery tower's lantern up on a running goblin's far shoulder, leaning back (on Spine02: X up the spine, Y to its
+    # right, Z its forward): the game's camera sees the whole goblin, and its load over it. Its foot's middle at the origin of the model, which is 1 tall
+    up = Vector((0.8, -0.16, -0.58)).normalized(); right = Vector((0, 1, 0)); right = (right - up * right.dot(up)).normalized()
+    m = Matrix((right, up.cross(right), up)).transposed().to_4x4(); m.translation = Vector((0.72, -0.52, 0.12))
     return m @ Matrix.Scale(LANTERN, 4) @ Matrix.Translation((0, 0, -0.42))
 
 

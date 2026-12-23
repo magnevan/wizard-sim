@@ -22,13 +22,12 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('H', 't-start', 'the start: the graduation court', 0, 'flags', 'parapet', True),
     ('Y', 't-yard', 'the drill yard', 0, 'plaza', 'parapet', True),
     ('p', 't-pit', "the yard's pit", -0.6, 'dirt', 'steps', True),
-    ('G', 't-cistern', "the cistern's rim", 0, 'weathered', 'parapet', True),
-    ('K', 't-basin', "the cistern's basin", -0.9, 'basin', 'steps', True),   # a dry basin (why: code/2026-12-17-dry-basin)
+    ('G', 't-cistern', "the stone rim round the academy's basin", 0, 'flags', 'parapet', True),
+    ('K', 't-basin', "the academy's basin, dry", -0.9, 'basin', 'steps', True),   # (why: code/2026-12-17-dry-basin)
+    ('i', 't-channel', "the dry channel from the chain house to the basin", -0.3, 'flags', 'open', True),
     ('0', 't-guards-verge', "the grass the gate guards' yard's wall stands on", 0, 'meadow', 'retain', True),
     ('1', 't-guards-yard', "the gate guards' yard: its floor of packed earth", -0.5, 'earth', 'open', True),
     ('2', 't-guards-steps', "the head of the steps down into the guards' yard, the road's own paving", 0, 'weathered', 'steps', True),
-    ('c', 't-campus-yard', "the yard between the academy's ranges on the cistern's rise", 0, 'flags', 'open', True),
-    ('a', 't-campus-apron', "the apron of setts before the academy's front range", 0, 'setts', 'open', True),
     ('B', 't-campus', 'the academy buildings (placeholders)', 8, 'roof', 'wall', False),
     ('k', 't-halls', "the north road's academy halls' ground (the building academy-hall-rich stands on it)", 0, 'meadow', 'open', False),
     ('F', 't-ward', 'the ward line and its field', 4, 'meadow', 'parapet', True),
@@ -43,8 +42,6 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('8', 't-gully-mouth', "the gully's mouth, where it opens in the ravine's west bank", -6, 'rock', 'open', False),
     ('7', 't-felled', 'felled timber across the strip', 4, 'meadow', 'open', False),
     ('t', 't-battery-wall', "the battery's wall", 9, 'roof', 'wall', False),
-    ('L', 't-wheel', "the wheel house's ledge in the gorge", -10, 'rock', 'open', True),
-    ('w', 't-wheel-house', 'the wheel house', -5, 'roof', 'wall', False),
     ('E', 't-shore', 'the low shore', -8.5, 'meadow', 'open', True),
     ('z', 't-grove', 'groves of birch and cherry along the coast road', 0, 'meadow', 'open', True),
     ('r', 't-shore-road', 'the shore roads', -8.5, 'coast', 'open', True),
@@ -68,7 +65,7 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('n', 't-m-infirmary', "the infirmary's well (a stand-in)", -7, 'brass', 'parapet', False),
     ('o', 't-m-battery', "the battery's well (a stand-in)", 7.5, 'brass', 'parapet', False),
     ('q', 't-m-pylons', 'the three dark pylons: the gap in the ward line', 10, 'brass', 'wall', False),
-    ('u', 't-m-boiler', "the wheel house's boiler", -8.5, 'brass', 'parapet', False),
+    ('u', 't-m-water', "the Water well (a stand-in)", 1.5, 'flags', 'parapet', False),   # (stone, not the machines' brass: between walls that reads as a vat of liquid, and a well holds none)
     ('v', 't-m-harbor', "the harbor's machines: the frost heart and the coil", -10.5, 'brass', 'parapet', False),
     ('y', 't-m-anchor', "the cliff road's buried anchor", -2.5, 'brass', 'parapet', False),
 ]
@@ -138,7 +135,6 @@ rect('N', -302, -72, -158, -50); rect('M', -302, -48, -158, -26); rect('J', -302
 rect('X', -284, 2, -158, 4); rect('J', -302, 0, -288, 12)
 # the river and its gorge
 line('V', RIVER, 9)
-rect('L', 198, -186, 214, -162); rect('L', 204, -162, 212, -130); rect('w', 198, -186, 204, -178)
 # the gorge bridge, at the ward field's height: paved between its rails from the battery's steps over the gorge and on to
 # the first yards of the field, so the stone ends out on the lawn, not at a line across the crossing (pin p17, #415)
 rect('e', 186, -196, 254, -188)
@@ -181,14 +177,20 @@ ROADS = [
     [(0, -150), (0, -90)],                                                                                    # the north road
     [cEdge, (160, -62), (225, -58), (260, -58), (260, -50)],                                                  # A: the main gate to the bridge
     [(390, -50), (390, -92), (326, -156), (298, -156)],                                                       # B: the plateau east of the gorge
-    [(57, -80), (74, -110), (118, -128), (170, -128), (208, -128)],                                           # D: the gorge path
-    [(165, -104), (146, -80), (131, -57), cEdge],                                                             # E: the cistern to the main gate, round the guards' yard
+    [(57, -80), (74, -110), (118, -128), (170, -128), (214, -128)],                                           # D: the gorge path, to the chain house's door
+    [(168, -90), (133, -55)],                                                                                 # E: from the basin straight (45 degrees) to walk A by the main gate
     [(-95, -47), west_end, (-152, -36)], [west_end, (-150, -58), (-156, -66)],                                # the harbor road, the west road
 ]
 # the infirmary road runs out of its place's east edge (x 364) at y 56: the shore road's stub starts at x 360 so its cap fills the full road width right at the place's seam, then
 # runs level a few cells, then climbs at exactly 45 degrees (a 20 u run for a 20 u rise) and straight north to the cliff foot
 SHORE_ROADS = [[(260, -48), (260, -20)], [(360, 56), (372, 56), (392, 36), (392, -48)]]
 for r in ROADS: line('R', r, 4, only='A')
+# the academy's basin and what fills it (design/2026-12-23-the-dry-basin): BASIN its middle and radius. Its paved walk is
+# broad on the west, where road D comes in and road E leaves, and gone on the east, where the lawn runs up to the stone
+# rim: the well stands there, between the basin and the gorge. North of the channel the road's paving runs down to the rim
+BASIN, BASIN_R, WATER_WELL, CHAIN_HOUSE = (184, -106), 17, (206, -118), (215, -122)
+paint('R', lambda p: math.hypot(p[0] - BASIN[0] + 2.5, p[1] - BASIN[1]) <= BASIN_R + 4.5 and (p[0] <= BASIN[0] + 4 or p[1] < BASIN[1] and p[0] + p[1] <= 80), only='A')
+paint('R', lambda p: p[0] >= 174 and -126 <= p[1] <= -108 and p[0] + p[1] <= 80, only='A')
 # the young guard's way from the north road to the main gate (#604): the road's own stone and width, swinging east off
 # the north road, so the main road visibly goes where he goes. The court's passage is left a narrower side way off it.
 # Painted over the court's stand-in too, as its own terrace so that the court can `keep` it and nothing else of the
@@ -213,6 +215,8 @@ from road_fillet import fillet, pave_slivers  # noqa: E402
 fillet(grid, 'R', 3, 'A')  # rounded junctions, no sliver islands between road legs
 for r in SHORE_ROADS: line('r', straight_legs(r), 4, only='E')
 trim_points('R', 'A')
+# road D ends at the chain house: its north edge turns in at 45 degrees to the house's north door, and the brink past it is lawn
+paint('A', lambda p: 208 <= p[0] <= 220 and -134 <= p[1] <= -124 and p[1] < p[0] - 340, only='R')
 trim_points('r', 'E')
 # one road from the infirmary camp's east edge to the battery: the shore road's stone and width, meeting the camp's own
 # paving straight across. The world scene keeps these corners over the infirmary's place (opening.world.json `keep`)
@@ -226,18 +230,21 @@ rect('R', 254, -62, 266, -54); rect('l', 268, -58, 306, -54); rect('l', 306, -58
 # up a ramp to the ledge, and back west up to the road's pad (r-battery-1 and -2)
 rect('R', 384, -62, 396, -54); rect('l', 346, -58, 382, -54); rect('l', 338, -58, 346, -48); rect('r', 348, -52, 396, -48)
 rect('r', 384, -48, 396, -10); rect('R', 290, -176, 306, -152)
-rect('R', 200, -128, 216, -122, only='AR'); rect('R', -160, -40, -144, -34, only='AR'); rect('R', -156, -72, -148, -60, only='AR')
+rect('R', -160, -40, -144, -34, only='AR'); rect('R', -156, -72, -148, -60, only='AR')
 
 # groves along the coast road (walks A and B): trees by the main gate road, and round the lawn run up to the battery,
 # where walk B's ambush comes out of them (the scatter g-coast)
 GROVES = (((140, -78), 10), ((196, -74), 7), ((300, -80), 8), ((350, -92), 10), ((394, -106), 8), ((336, -132), 9), ((374, -142), 7))
 for c, r in GROVES:
     disc('z', c, r, only='A')
-# the start, the yard, the cistern
+# the start, the yard, the basin
 rect('H', 10, -148, 58, -116); rect('H', 12, -110, 38, -86)
 disc('Y', YC, 28); disc('p', (YC[0], YC[1] + 2), 19)
-# the basin's radius leaves the rim 3 u or more between its steps and the academy's ranges (why: code/2026-12-17-stand-in-blocks-warn)
-disc('G', (165, -104), 36, only='ARG'); disc('K', (165, -104), 24, only='G')
+# the basin's stone rim 2 u broad all round it (the round object `basin-round` makes the basin a true circle), the channel a
+# corner wide from the chain house along the paving's edge and at 45 degrees up to the rim, and the well's foot
+disc('G', BASIN, BASIN_R + 2, only='AR'); disc('K', BASIN, BASIN_R - 0.3, only='G')
+line('i', [(212, -122), (202, -122)], 0.8, only='AR'); paint('i', lambda p: 196 <= p[0] <= 202 and p[1] >= -122 and 78 <= p[0] + p[1] <= 80, only='AR')   # (two corners to a row: one alone would break into dots)
+disc('u', WATER_WELL, 2.1, only='AR')
 # the gate guards' yard, beside the main gate (design/2026-12-22-guards-yard-by-the-main-gate): a round floor GY_R u
 # across its half, sunk 0.5 m, whose only way in is the steps down from the road on its south, outside the round. The
 # verge round it carries its wall (guards_yard() below); the round object makes both true circles
@@ -247,7 +254,6 @@ disc('0', GY, GY_R + 3.2, only='ARzC'); rect('0', GY[0] - GY_STEPS - 5, GY_HEAD 
 rect('R', GY[0] - 8, GY_HEAD + 1, GY[0] + 12, GY_HEAD + 5, only='A')
 disc('1', GY, GY_R + 0.5, only='0'); rect('1', GY[0] - GY_STEPS + 1, GY_HEAD - 7, GY[0] + GY_STEPS - 1, GY_HEAD - 1, only='0')
 rect('2', GY[0] - GY_STEPS + 1, GY_HEAD + 1, GY[0] + GY_STEPS - 1, GY_HEAD + 1, only='R')
-rect('R', 144, -80, 150, -72, only='z')      # the crumbs of grove between the cistern road and the cistern's own ring
 # the campus: placeholders for the academy's buildings, and the pylons
 # the north road's two halls, west of it either side of the road to the yard: real buildings from the kit (the objects
 # hall-1 and hall-2); the one south of the yard road is low, as the camera looks north over it onto the road
@@ -260,36 +266,27 @@ for x, y, w_, h_ in FRONTS: rect('B', x, y, x + w_, y + h_, only='A')
 # the ring round the drill yard stops at the yard's east edge (x -62, where its place is set over it): past it a sliver stood on the lane gate's road
 paint('B', lambda p: 24 <= math.hypot(p[0] - YC[0], p[1] - YC[1]) <= 38 and p[1] < YC[1] - 8 and p[0] < -61, only='AY')
 disc('B', (-272, -108), 12, only='A')
-# the academy's wing on the cistern's rise, east of the courtyard: real buildings (range-academy), each on flat ground of
-# its own ('k'); campus_buildings() below turns each rect into a building, its front to the nearest road and its
-# storeys climbing with distance from it (the camera looks north, so the one nearest the road is the lowest) (why: code/2026-12-17-stand-in-blocks-warn)
-CAMPUS = [(192, -94, 24, 8), (176, -78, 24, 8)]   # x, y, w, h (u): the range up the rise, the range by the road
-# between them a yard of the start court's flags, before the front one an apron of setts down to the road; lawn round
-# both. Painted first, the halls' ground over them, so each floor runs a little under the ranges' walls. The yard stops
-# on the cistern's rim, clear of the basin
-rect('c', 186, -88, 216, -76, only='AGz'); rect('a', 172, -70, 204, -65, only='AGz')
-for x, y, w_, h_ in CAMPUS: rect('k', x, y, x + w_, y + h_, only='AGzca')
 # the academy's other ranges, where the grey walk had blocks standing in for them (x, y, w, h in u, storeys, name[, front]): each a
 # range-academy on its own lawn, its front to the nearest road. Tall to the north, low to the south: a range north of
 # its road (front S) stands 3 storeys, as the camera looks north over the walkers at it; the one south of the drill
 # yard stands 2, as the yard's south rim is just north of it (why: code/2026-12-17-stand-in-blocks-warn)
 RANGES = [
-    (66, -146, 34, 12, 3, "east of the start court, north of the lawn to the cistern road"),
+    (66, -146, 34, 12, 3, "east of the start court, north of the lawn to the basin road"),
     (-120, -74, 22, 18, 2, "above the harbor stair, south of the drill yard"),
     (-198, -146, 30, 10, 3, "west of the drill yard, its north range"),
     (-198, -100, 30, 10, 3, "west of the drill yard, its south range"),
     (296, -104, 34, 12, 3, "in the meadow north of walk A, west of walk B's lawn run", 'S'),   # (its nearest road, the battery's, is north: it fronts walk A, which sees it)
 ]
 for x, y, w_, h_, *_ in RANGES: rect('k', x, y, x + w_, y + h_, only='A')
-# a one-cell strip of lawn left between two paved floors (here between the apron and the road) is paved over by rule
+# a one-cell strip of lawn left between two paved floors is paved over by rule
 # (why: code/2026-12-17-stand-in-blocks-warn)
-pave_slivers(grid, ('a', 'c', 'H', 'Y', 'G', 'R', 'r'), 'A')
+pave_slivers(grid, ('H', 'Y', 'G', 'R', 'r'), 'A')
 for i in range(9):
     if i >= 6: continue  # from the felled timber east the real ones stand (client view3d/shield-line.ts)
     px = 2 * round((-170 + 43 * i) / 2); rect('q' if i in (4, 5) else 'P', px - 2, -218, px, -216)
 
 # each stop's fight ground and machine (sheet: make.py's 'fight' rects and 'mach' marks; the courtyard's armillary and
-# the cistern's basin already stand). STOPS also places a marker per stop for the walk check and the map editor.
+# the basin already stand). STOPS also places a marker per stop for the walk check and the map editor.
 rect('g', 256, -250, 340, -218, only='T')
 rect('h', -288, 14, -204, 40, only='Q')
 rect('j', -250, -48, -200, -34, only='M')
@@ -299,7 +296,7 @@ STOPS = [   # id, name, machine glyph or None, machine's rect (x0, y0, x1, y1) o
     ('stop-1', "the infirmary: cut the vines off the well, Life", 'n', (258, 14, 262, 18)),
     ('stop-2', "the battery: drive the defence until its well runs dry, Fire", 'o', (294, -200, 300, -194)),
     ('stop-3', 'the ward line: burn the log cart out of the gap, Shield', None, (116, -212, 116, -212)),
-    ('stop-4', 'the waterworks: relight the boiler with Fire, Water; the cistern fills', 'u', (208, -180, 212, -176)),
+    ('stop-4', "the dry basin: clear the burning creatures off the Water well and mend it, Water; the basin fills", None, (204, -112, 204, -112)),
     ('stop-5a', 'the harbor: the frost heart, Cold', 'v', (-272, 14, -268, 18)),
     ('stop-5b', 'the harbor: the coil on the islet, Lightning', 'v', (-226, 102, -222, 106)),
     ('stop-6', 'the cliff road: wash the buried anchor clear, Earth', 'y', (-270, -60, -266, -56)),
@@ -327,7 +324,7 @@ RAMP = 0.2   # the roads' ramps: rise over run, 1 in 5
 def flight_e(fid, name, col, y0, y1): return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(col) - 0.5, cy(y0)], [cx(col) - 0.5, cy(y1)]]}
 def flight_w(fid, name, col, y0, y1): return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(col) - 0.5, cy(y0)], [cx(col) - 0.5, cy(y1)]]}
 
-def campus_buildings(rects, road='R', piece='range-academy', prefix='campus', names=None):
+def campus_buildings(rects, names, road='R', piece='range-academy', prefix='range'):
     """A building per rect (x, y, w, h in u[, storeys[, front]]): piece standing in its middle, its front to the side
     facing the nearest road cell unless the rect names one, its range as long as the rect along that front; storeys as
     the rect gives them, else 2 for the rect nearest a road and 3 behind it."""
@@ -345,9 +342,8 @@ def campus_buildings(rects, road='R', piece='range-academy', prefix='campus', na
     for k, ((d, (x, y, w_, h_, mx, my, front)), r) in enumerate(zip(found, rects), 1):
         length = (w_ if front in 'NS' else h_) / G * 1.2   # metres along the front (a range's length is in metres, building_range.py)
         storeys = r[4] if len(r) > 4 else 2 if d == near else 3
-        name = names[k - 1] if names else f"the academy's wing on the cistern's rise: {'its front range, by the road' if d == near else 'a range climbing the rise behind'}"
         out.append({'kind': 'building', 'id': f'{prefix}-{k}', 'building': piece, 'at': [cx(mx), cy(my)], 'front': front,
-                    'range': {'length': length, 'storeys': storeys}, 'name': name})
+                    'range': {'length': length, 'storeys': storeys}, 'name': names[k - 1]})
     return out
 
 
@@ -369,7 +365,7 @@ def guards_yard():
         {'kind': 'fence', 'id': 'guards-wall', 'name': "the low wall round the guards' yard, open at its steps", 'style': 'ringwall', 'h': 1.4,   # (from the sunk floor: 0.9 over the grass)
          'pts': [c(p) for p in wall], 'gates': [{'at': c(on(wall_r * math.cos(math.radians(gate)), 180)), 'w': 1.9, 'shut': True}]},
         {'kind': 'building', 'id': 'guards-house', 'building': 'guardhouse', 'at': c(house), 'front': 'E', 'name': "the gate guards' house, its door to their yard"},
-        {'kind': 'vignette', 'id': 'guards-banner', 'piece': 'dress.banner', 'at': c((gx + 11, GY_HEAD - 5)), 'front': 'S', 'scale': 1.4,
+        {'kind': 'vignette', 'id': 'guards-banner', 'piece': 'dress.banner', 'at': c((gx + 13, GY_HEAD - 5)), 'front': 'S', 'scale': 1.4,
          'parts': {'cloth': 'banner-cloth', 'emblem': 'star'}, 'name': "the guards' banner by their steps, seen from the main gate"},
         # the lawns between the great hall and the yard: closed to the north and at the main gate's wall, so every way to the
         # yard's steps but the gorge path's gate goes out of the main gate (why: code/2026-12-22-guards-yard-on-the-map)
@@ -436,8 +432,16 @@ objects = [
     *guards_yard(),
     *goblins_garden(),
     *log_ruts(),
-    *campus_buildings(CAMPUS),
-    *campus_buildings([r[:5] + r[6:] for r in RANGES], prefix='range', names=[f"an academy range {r[5]}" for r in RANGES]),
+    # (0.2 u wider than the cells' own edges: a circle just touching them leaves slivers the steps' check trips on)
+    {'kind': 'round', 'id': 'basin-round', 'name': "the basin, a true circle", 'centre': [cx(BASIN[0]), cy(BASIN[1])], 'r': (BASIN_R + 0.2) / G, 'terrace': 't-cistern'},
+    {'kind': 'round', 'id': 'water-well-round', 'name': "the Water well's foot, a true circle", 'centre': [cx(WATER_WELL[0]), cy(WATER_WELL[1])], 'r': 2.5 / G, 'terrace': 't-m-water'},
+    {'kind': 'marker', 'id': 'water-well', 'at': [cx(WATER_WELL[0]), cy(WATER_WELL[1])], 'tag': 'landmark', 'name': "the Water well: it turns the chain of buckets"},
+    {'kind': 'marker', 'id': 'bucket-chain', 'at': [cx(221.3), cy(CHAIN_HOUSE[1])], 'name': "where the chain of buckets hangs over the river"},
+    {'kind': 'marker', 'id': 'basin-spout', 'at': [cx(197.6), cy(-117.8)], 'name': "the spout: the channel's end on the basin's rim"},
+    {'kind': 'vignette', 'id': 'basin-spout-post', 'piece': 'dress.bollard', 'at': [cx(197.6), cy(-117.8)], 'front': 'S', 'scale': 1.3, 'name': 'a stand-in for the spout'},
+    {'kind': 'building', 'id': 'chain-house', 'building': 'chain-house', 'at': [cx(CHAIN_HOUSE[0]), cy(CHAIN_HOUSE[1])], 'front': 'S', 'name': "the chain house at the gorge's brink"},
+    {'kind': 'building', 'id': 'basin-shed', 'building': 'battery-store', 'at': [cx(180), cy(-74)], 'front': 'S', 'name': "a low shed between the basin and walk A"},
+    *campus_buildings([r[:5] + r[6:] for r in RANGES], names=[f"an academy range {r[5]}" for r in RANGES]),
     *[{'kind': 'building', 'id': f'hall-{i}', 'building': 'academy-hall-rich' if i == 1 else 'academy-lodge', 'at': [cx(x + w_ / 2), cy(y + h_ / 2)], 'front': 'E' if i == 1 else 'N',
        'name': f"an academy {'hall' if i == 1 else 'lodge'} on the north road ({'north' if i == 1 else 'south'} of the road to the yard), its front to the {'north road' if i == 1 else 'road to the yard'}"}
       for i, (x, y, w_, h_) in enumerate(HALLS, 1)],
@@ -463,7 +467,6 @@ objects = [
     {'kind': 'marker', 'id': 'glass-brink-w', 'at': [cx(211.6), cy(-220)], 'name': "the glass's first pylon on the ward's side of the ravine"},
     {'kind': 'vignette', 'id': 'brink-rock-e', 'piece': 'dress.outcrop', 'at': [cx(245.2), cy(-220)], 'front': 'S', 'name': 'an outcrop at the brink, between the last pylon and the drop'},
     {'kind': 'vignette', 'id': 'brink-rock-w', 'piece': 'dress.outcrop', 'at': [cx(214), cy(-220)], 'front': 'S', 'name': 'an outcrop at the brink, between the pylon and the drop'},
-    flight_n('f-gorge', 'down into the gorge to the wheel house', 204, 212, -128),
     flight_s('f-harbor-stair', 'the stair down to the quay', -156, -148, -34),
     flight_w('f-cliff-top', 'the cliff road: the top flight', -156, -70, -62),
     flight_s('f-cliff-mid', 'the cliff road: the west bend', -282, -274, -50),
@@ -494,11 +497,11 @@ objects = [
     {'kind': 'vignette', 'id': 'mossy-log', 'piece': 'dress.mossy-log', 'at': [cx(368), cy(-78)], 'front': 'S', 'name': "a fallen log beside walk B's lawn run"},
     {'kind': 'marker', 'id': 'armillary', 'at': [cx(0), cy(0)], 'tag': 'landmark', 'name': 'the armillary'},
     # the two walks the route review found empty (walk-2026-12-17, A-08 to A-09 and B-03 to B-05), dressed by recipe: a
-    # field wall along one side (the far side on walk A), lamps at walk A's junction with the cistern road, a bench where each path widens
+    # field wall along one side (the far side on walk A), lamps at walk A's junction with the basin's road, a bench where each path widens
     # (the planting is planting.py's s-gate-east and s-shore)
     # (on the far side: the walked line keeps to the road's south edge, and the junction's fillet widens the paving south)
-    {'kind': 'fence', 'id': 'wall-gate-east', 'name': "a field wall along walk A's north side, past the cistern road", 'style': 'field',
-     'pts': [[cx(147.2), cy(-66.4)], [cx(155.6), cy(-67.7)]]},   # (on the grass between the junction's paving and the cistern's ring)
+    {'kind': 'fence', 'id': 'wall-gate-east', 'name': "a field wall along walk A's north side, past the road from the basin", 'style': 'field',
+     'pts': [[cx(160.5), cy(-69.6)], [cx(171), cy(-68.6)]]},
     {'kind': 'fence', 'id': 'wall-shore', 'name': "a field wall along the shore walk's east side", 'style': 'field',
      'pts': [[cx(398.5), cy(14)], [cx(399), cy(-36)]]},
     # a carved door in the academy's wall where the ramps come down to the shore road (tools/kit/compile.py wall_portals; #256)
@@ -511,7 +514,7 @@ objects = [
     # corner is the junction's fillet, so the lamp stands on the south side, the bench west of it; the lamp on the
     # road's paving, inside compile's LAMP_VERGE)
     # (none west of the bench: it stood between the camera and the fight at the main gate, sim gate-fight.ts)
-    {'kind': 'vignette', 'id': 'lamp-junction-e', 'piece': 'dress.lamp', 'at': [cx(122), cy(-48.2)], 'front': 'N', 'name': "a lamp at walk A's junction with the cistern road, east"},
+    {'kind': 'vignette', 'id': 'lamp-junction-e', 'piece': 'dress.lamp', 'at': [cx(122), cy(-48.2)], 'front': 'N', 'name': "a lamp at walk A's junction with the basin's road, east"},
     {'kind': 'vignette', 'id': 'bench-junction', 'piece': 'dress.bench', 'at': [cx(117), cy(-46.1)], 'front': 'N', 'name': "a bench at walk A's junction, facing the road"},   # (on the paving's edge, as the lamps: on the verge it read as a seat dumped on the lawn, A-08)
     {'kind': 'vignette', 'id': 'bench-shore', 'piece': 'dress.bench', 'at': [cx(397.6), cy(-5)], 'front': 'W', 'name': "a bench where the shore walk widens, facing the road"},
 ]

@@ -195,7 +195,7 @@
         "standin surface cells": 10,
         "hedge verts": 10,
         "sigil.orbit": 10,
-        "ray tris fader": 152,
+        "ray tris fader": 443,
         "ray tris aim /tick": 2455,
         "aim bodies": 10,
         "veil slots": 247,
@@ -239,7 +239,7 @@
           "walked": 120,
           "updated": 30,
           "calls": 30,
-          "tris": 11760
+          "tris": 2260
         },
         "lamps": {
           "walked": 40,
@@ -404,8 +404,8 @@
         "buildings": {
           "walked": 140,
           "updated": 20,
-          "calls": 50,
-          "tris": 196510
+          "calls": 30,
+          "tris": 126250
         },
         "walls": {
           "walked": 2510,
@@ -1068,7 +1068,7 @@
           "walked": 440,
           "updated": 20,
           "calls": 100,
-          "tris": 175500
+          "tris": 107260
         },
         "walls": {
           "walked": 2990,
@@ -1157,7 +1157,7 @@
           "walked": 2800,
           "updated": 20,
           "calls": 90,
-          "tris": 112240
+          "tris": 137530
         },
         "buildings": {
           "walked": 430,
@@ -1168,7 +1168,7 @@
         "walls": {
           "walked": 2900,
           "updated": 20,
-          "calls": 120,
+          "calls": 60,
           "tris": 22780
         },
         "ground": {
@@ -1595,6 +1595,14 @@
         "crop/district tris: 19550 -> 19870 (gap 19864)",
         "crop/opening work.ray tris aim: 3680 -> 3750 (gap 3750)",
         "crop/opening work.ray tris aim /tick: 370 -> 380 (gap 375)"
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "why": "The gorge's ledge, its walls and the stair are gone (the dry basin): lawn stands there now, with three beds of meadow flowers and two of lavender within 30 u of the spot, and the fader's rays meet different stone",
+      "raised": [
+        "district/gorge work.ray tris fader: 152 -> 443 (count 402)",
+        "opening/gorge bridge byCategory.foliage.tris: 112240 -> 137530 (count 114608)"
       ]
     }
   ],

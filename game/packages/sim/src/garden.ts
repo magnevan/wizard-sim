@@ -37,14 +37,23 @@ export const GARDEN = {
   clear: 1.7, ahead: 4.5, side: 3.4, dodge: 9,
   /** u from it that what it left is drawn. */
   near: 45,
+  /** s it counts on once it is gone, while the bushes settle behind it. */
+  settle: 1,
 } as const;
 
 export const GARDEN_PHASE = { wait: 0, run: 1, over: 2 } as const;
-/** w.garden.state: its body slot + 1, the phase, the ticks in it, how far it is to the side of its line, and the same where the brass came off (thousandths of a u). */
+/** w.garden.state: its body slot + 1, the phase, the ticks in it (no further than GARDEN.settle once it is over), how far it is to the side of its line, and the same where the brass came off (thousandths of a u). */
 const GS = { body: 0, phase: 1, t: 2, side: 3, dropped: 4 } as const;
 
 export const newGarden = (): Garden => ({ state: new Int32Array(5) });
-export const hasGarden = (def: RoomDef): boolean => def.markers.some((m) => m.id === GARDEN.marker);
+/** Each room's hook, looked up once: it is asked for every tick. */
+const hooks = new WeakMap<RoomDef, RoomDef['markers'][number] | null>();
+function hookOf(def: RoomDef): RoomDef['markers'][number] | null {
+  let m = hooks.get(def);
+  if (m === undefined) hooks.set(def, m = def.markers.find((o) => o.id === GARDEN.marker) ?? null);
+  return m;
+}
+export const hasGarden = (def: RoomDef): boolean => !!hookOf(def);
 export const gardenPhase = (w: World): number => (w.garden ? w.garden.state[GS.phase] : GARDEN_PHASE.over);
 /** Ticks into its run, or -1. */
 export const gardenTicks = (w: World): number => (gardenPhase(w) === GARDEN_PHASE.run ? w.garden!.state[GS.t] : -1);
@@ -56,7 +65,7 @@ export function gardenBody(w: World): number {
 
 /** Where it is t s into its run, `side` u down the screen from its line (which runs east), and which way that part of the line goes (a unit). */
 export function gardenAt(def: RoomDef, t: number, side = 0): { x: number; y: number; dx: number; dy: number } {
-  const m = def.markers.find((o) => o.id === GARDEN.marker)!, line = GARDEN.line;
+  const m = hookOf(def)!, line = GARDEN.line;
   let k = 1;
   while (k < line.length - 1 && line[k][0] < t) k++;
   const [t0, x0, y0] = line[k - 1], [t1, x1, y1] = line[k], u = Math.min(1, Math.max(0, (t - t0) / (t1 - t0))), l = len(x1 - x0, y1 - y0), dx = (x1 - x0) / l, dy = (y1 - y0) / l;
@@ -71,17 +80,29 @@ export function gardenBrass(w: World): [number, number] | undefined {
 /** Is there anything of it to draw: is any wizard near, and has it set off? */
 export function gardenHere(w: World): boolean {
   if (!w.garden || gardenPhase(w) === GARDEN_PHASE.wait) return false;
-  const p = gardenAt(w.def, GARDEN.trip);
-  for (let s = 0; s < MAX_SEATS; s++) if (seated(w, s) && len(w.bodies.x[s] - p.x, w.bodies.y[s] - p.y) < GARDEN.near) return true;
-  return false;
+  return near(w, GARDEN.near);
 }
 /** Ticks since the brass came off, or long since. */
 export const gardenSince = (w: World): number => (gardenPhase(w) === GARDEN_PHASE.over ? Infinity : gardenTicks(w) - T(GARDEN.trip));
 
+/** Ticks since it threw itself at the bushes, or -1 before that and once they are still again. */
+export function gardenDived(w: World): number {
+  const t = w.garden ? w.garden.state[GS.t] : 0;
+  if (gardenPhase(w) === GARDEN_PHASE.over) return t < T(GARDEN.settle) ? T(GARDEN.for) - T(GARDEN.dive) + t : -1;
+  return Math.max(-1, gardenTicks(w) - T(GARDEN.dive));
+}
+
 const seated = (w: World, s: number): boolean => w.seats.active[s] !== 0 && w.bodies.kind[s] === KIND.wizard;
+/** Is any wizard within `far` u of where it stumbles? */
+function near(w: World, far: number): boolean {
+  const p = gardenAt(w.def, GARDEN.trip);
+  for (let s = 0; s < MAX_SEATS; s++) if (seated(w, s) && len(w.bodies.x[s] - p.x, w.bodies.y[s] - p.y) < far) return true;
+  return false;
+}
 
 /** Is it time: is somebody past the tower with its whole way in the picture, and any friend close behind them too? */
 function due(w: World): boolean {
+  if (!near(w, GARDEN.friend + GARDEN.near)) return false;
   const r = leadRoutes(w.def)[LEAD_GUARD];
   if (!r) return false;
   const m = gardenAt(w.def, GARDEN.line[1][0]), from = routeAt(r, m.x, m.y) + GARDEN.past[0], to = from + GARDEN.past[1] - GARDEN.past[0];
@@ -113,16 +134,16 @@ function dodge(w: World, t: number, side: number): number {
   return best;
 }
 
-/** Over from here on. */
-function finish(w: World): void {
+/** Over from here on: just now, or (`since` ticks) long since. */
+function finish(w: World, since = T(GARDEN.settle)): void {
   const st = w.garden!.state, i = gardenBody(w);
   if (i >= 0) w.bodies.kind[i] = KIND.none;
-  st[GS.body] = 0; st[GS.phase] = GARDEN_PHASE.over; st[GS.t] = 0;
+  st[GS.body] = 0; st[GS.phase] = GARDEN_PHASE.over; st[GS.t] = since;
 }
 
 export function tickGarden(w: World): void {
   const st = w.garden!.state, b = w.bodies;
-  if (st[GS.phase] === GARDEN_PHASE.over) return;
+  if (st[GS.phase] === GARDEN_PHASE.over) { if (st[GS.t] < T(GARDEN.settle)) st[GS.t]++; return; }
   if (st[GS.phase] === GARDEN_PHASE.wait) {
     if (gatePhase(w) >= GATE_PHASE.home) { finish(w); return; }
     if (!due(w)) return;
@@ -132,7 +153,8 @@ export function tickGarden(w: World): void {
     return;
   }
   const i = gardenBody(w);
-  if (i < 0 || ++st[GS.t] > T(GARDEN.for)) { finish(w); return; }
+  if (i < 0) { finish(w); return; }
+  if (++st[GS.t] > T(GARDEN.for)) { finish(w, 1); return; }
   const t = st[GS.t] / 60, side = st[GS.side] / 1000, step = GARDEN.dodge / 60, by = dodge(w, t, side) - side;
   const now = side + Math.max(-step, Math.min(step, by)), p = gardenAt(w.def, t, now);
   st[GS.side] = Math.round(now * 1000);

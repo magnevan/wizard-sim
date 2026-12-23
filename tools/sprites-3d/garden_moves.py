@@ -5,8 +5,8 @@
 `point`, on the `groundskeeper` body: the gardener has been knocked down and sits up on the ground, legs out in front, propped on the
 right hand behind, the left arm out after the goblins, shaking the finger once each LOOP s. Side-on to the game's camera, facing the way they went.
 
-`lug`, on the `raider-goggles` body: a goblin runs under a lantern nearly its own size, hugged upright before its chest with both arms,
-its face turned to the game's camera beside it.
+`lug`, on the `hooker` body: a goblin runs under a lantern nearly its own size, up on its far shoulder in both hands,
+its face turned to the game's camera.
 LUG s long, played once and never looped: view3d/garden.ts knows from sim garden.ts when each part comes. Its steps are short and quick; at
 TRIP it catches a foot and all but goes down under the load, gets it up again, and at DIVE throws itself forward into the bushes.
 The lantern is a prop (props.py `lantern`), and the hands are put where it hangs.
@@ -24,7 +24,7 @@ from pair_moves import OUT, frame, load, shift, turn
 from sergeant_moves import FPS, solve, write_clips
 
 LOOP = 2.4
-START = {'raider-goggles': 'sprint'}   # it has no idle
+START = {'hooker': 'knock'}   # it has no idle
 
 
 def ease(x): x = min(1, max(0, x)); return x * x * (3 - 2 * x)
@@ -75,12 +75,12 @@ def lug(arm, t):
         limb(arm, side, (hip.x + out * (0.05 + 0.08 * down), hip.y + reach, max(ground, ground + lift + 0.3 * dive)), (0.35 * out, -1, 0.15)); turn(arm, side + 'Foot', 'X', 25 * math.sin(p))
     at = load_at(arm)
     mid, up = at @ Vector((0, 0, 0.42)), at.to_3x3().col[2].normalized()
-    solve(arm, 'Left', frame(Vector((-0.2, -0.9, 0.3)), (0, 0.2, 1)), mid - up * 0.26 + Vector((0.1, -0.1, 0)), 1)    # one hand low round its far side
-    solve(arm, 'Right', frame(Vector((0.75, -0.4, 0.5)), (0, -1, 0.2)), mid + up * 0.02 + Vector((-0.13, -0.08, 0)), 1)   # the other higher, round the near one
+    solve(arm, 'Left', frame(Vector((-0.1, -0.4, 0.9)), (0, 1, 0.4)), mid - up * 0.3 + Vector((0.04, -0.17, 0)), 1)    # one hand under its foot, in front
+    solve(arm, 'Right', frame(Vector((0.75, -0.3, 0.6)), (0.3, 0.9, 0.2)), mid - up * 0.2 + Vector((-0.09, -0.17, 0)), 1)   # the other up across its chest to the near side
 
 
 def load_at(arm):
-    """Where the lantern is: before the chest as props.py `lantern_at` hangs it from the upper back."""
+    """Where the lantern is: on the shoulder, as props.py `lantern_at` hangs it from the upper back."""
     pb, bones = arm.pose.bones['Spine02'], arm.data.bones
     head, x = bones['Spine02'].head_local, (bones['Spine02'].head_local - bones['Spine02'].parent.head_local).normalized()
     fwd = Vector((0, -1, 0)); f = Matrix((x, (fwd - x * fwd.dot(x)).normalized().cross(x), (fwd - x * fwd.dot(x)).normalized())).transposed().to_4x4(); f.translation = head   # render.py's frame for a prop
@@ -126,7 +126,7 @@ def preview(path, slug, fn, times, size):
             for o in lantern: o.matrix_world = load_at(arm)
         for row, (az, el) in enumerate(((180, 46), (-90, 20))):
             a, e = math.radians(az), math.radians(el); d = Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e)))
-            cam.location = Vector((0, -0.1, size * 0.33)) + d * 10; cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler()
+            cam.location = Vector((0, arm.pose.bones['Hips'].head.y, size * 0.33)) + d * 10; cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler()
             sc.render.filepath = f'{path}.t.png'; bpy.ops.render.render(write_still=True)
             sheet.paste(Image.open(f'{path}.t.png').convert('RGB'), (300 * i, 300 * row))
     os.remove(f'{path}.t.png'); sheet.save(path)
@@ -137,6 +137,6 @@ if __name__ == '__main__':
     if '--' in sys.argv:
         path, who = sys.argv[sys.argv.index('--') + 1:][:2]
         if who == 'gardener': preview(path, 'groundskeeper', point, (0, 0.4, 1.2), 1.9)
-        else: preview(path, 'raider-goggles', lug, (0, 0.17, 0.6, 1.3, 1.5, 1.7, 2.1, 2.6), 1.55)
+        else: preview(path, 'hooker', lug, (0, 0.17, 0.6, 1.3, 1.5, 1.7, 2.1, 2.6), 1.9)
     else:
-        export('groundskeeper', 'point', point, LOOP); export('raider-goggles', 'lug', lug, LUG)
+        export('groundskeeper', 'point', point, LOOP); export('hooker', 'lug', lug, LUG)

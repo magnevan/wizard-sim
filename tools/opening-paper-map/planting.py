@@ -101,12 +101,12 @@ STRETCHES = [
              dict(kind='groves', side='far', line=[(-8, -154), (-52, -154)], ground=('F',), off=0.0, every=19.0, phase=2.0, size=2,
                   slide=4.0, back=4.0),
          ]),
-    # the two empty walks of the route review (walk-2026-12-17): walk A from the court's east gate past the cistern road's
+    # the two empty walks of the route review (walk-2026-12-17): walk A from the court's east gate past the basin road's
     # junction, and the shore walk down from the infirmary to the battery road's ramps. Groves on the far side (walk A: drifts on
     # the near side; the shore's east strip is too narrow for them, between the road and its wall); the field walls, lamps and benches are greybox.py's
     dict(id='s-gate-east', name="walk A east of the court: the gate to the gorge lawn", built=True, seed=21,
          line=[(109, -47), (160, -62)],
-         # the junction with the cistern road; its lamps and bench
+         # the junction with the basin road; its lamps and bench
          # and the guards' yard, its steps and its wall (greybox.py guards_yard())
          keep=[((109, -51), 8), ((117, -42), 7), ((116, -72), 18), ((116, -56), 9)],
          # the walked line, 3 u each side: from the court's east kerb straight on east, then along the paving's south edge (the route cuts the curve)

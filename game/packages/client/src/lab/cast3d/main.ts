@@ -13,7 +13,7 @@
  *   &aim=x,y                 where the wizard aims (sim u; the caster stands at -4, 0 and the goblins round 1.5, 0)
  *   &scene=crowd             crowd (the pixel VFX Lab's: a brute and ten goblins held round the target, the default),
  *                            sparse (the old four goblins), empty, ward (incoming bolts, &wallhp=0.04 to drain), attack (a warband winding up
- *                            its attacks at the caster: the telegraphs), melee (three in a weapon's reach ahead), ring (four all round the caster), partner (a second wizard 2 u ahead: the Link), range (four 8 to 10 u ahead: the bow)
+ *                            its attacks at the caster: the telegraphs), melee (three in a weapon's reach ahead), ring (four all round the caster), mob (a dozen round the caster, a scratch from dying), partner (a second wizard 2 u ahead: the Link), range (four 8 to 10 u ahead: the bow)
  *   &cool=0.5                one of the caster's Bindings cooling, back 0.5 s into the run (its spark)
  *   &bound=1                 every Binding cooling, so a Sigil is refused
  *   &conc=0                  the caster's Concentration pinned at that share of its headroom over the reserve (0 or less:
@@ -139,7 +139,7 @@ GROUPS.all = Object.values(GROUPS).flat();
 
 /** Where the caster stands, where it aims by default, and the goblins (sim u). The Sanctum is 24 × 16 u round the origin. */
 const AT: [number, number] = [-4, 0], TARGET: [number, number] = [1.5, 0];
-const SCENES: Record<string, { gob: [number, number, number][]; hold: boolean; ally?: [number, number] }> = {
+const SCENES: Record<string, { gob: [number, number, number][]; hold: boolean; hp?: number; ally?: [number, number] }> = {
   empty: { gob: [], hold: true },
   // a second wizard 2 u ahead (aim=-2,0): the healing hands' Link and Mend have someone to heal
   partner: { gob: [], hold: true, ally: [-2, 0] },
@@ -152,6 +152,8 @@ const SCENES: Record<string, { gob: [number, number, number][]; hold: boolean; a
   melee: { gob: [[-2.75, 0, ARCH.swarmer], [-2.95, 1.1, ARCH.swarmer], [-2.95, -1.1, ARCH.swarmer]], hold: true },
   // goblins all round the caster (the Sweep's clips: its blade reaches each in turn)
   ring: { gob: [[-2.7, 0, ARCH.swarmer], [-4, -1.3, ARCH.swarmer], [-5.3, 0, ARCH.swarmer], [-4, 1.3, ARCH.swarmer]], hold: true },
+  // a dozen of the band round the caster, each a scratch from dying: how a crowd falls when a nova takes it (?spell=arcane,arcane,arcane/area)
+  mob: { gob: [[-2.4, 0.2, ARCH.swarmer], [-2.6, 1.5, ARCH.swarmer], [-3.7, 2.1, ARCH.shieldbearer], [-5.1, 1.7, ARCH.swarmer], [-5.9, 0.4, ARCH.swarmer], [-5.6, -1.1, ARCH.caster], [-4.4, -1.9, ARCH.swarmer], [-3, -1.6, ARCH.grabber], [-1.3, -0.8, ARCH.swarmer], [-1.2, 1.1, ARCH.swarmer], [-4.6, 3.2, ARCH.swarmer], [-2.2, -2.6, ARCH.swarmer]], hold: true, hp: 0.02 },
   sparse: { gob: [[1.5, 0, ARCH.swarmer], [2.2, 1.6, ARCH.swarmer], [2.0, -1.7, ARCH.swarmer], [3.6, 0.6, ARCH.swarmer]], hold: true },
   // four goblins 8 to 10 u ahead of the caster: a bow's shots seen in flight (the weapon clips)
   range: { gob: [[4.2, 0, ARCH.swarmer], [4.8, 1.4, ARCH.swarmer], [4.8, -1.4, ARCH.swarmer], [6.2, 0.5, ARCH.swarmer]], hold: true },
@@ -293,7 +295,7 @@ function makeWorld(): World {
   const w = createWorld(7, sc.ally ? 2 : 1, { room: 'sanctum', dummies: false });
   w.bodies.x[0] = AT[0]; w.bodies.y[0] = AT[1]; w.bodies.face[0] = atan2Turns(TARGET[1] - AT[1], TARGET[0] - AT[0]);
   if (sc.ally) { w.bodies.x[1] = sc.ally[0]; w.bodies.y[1] = sc.ally[1]; w.bodies.face[1] = atan2Turns(AT[1] - sc.ally[1], AT[0] - sc.ally[0]); }
-  for (const [x, y, arch] of sc.gob) { const i = (arch === ARCH.soldier ? devSpawnAlly : devSpawnEnemy)(w, arch, x, y); if (i >= 0) w.bodies.face[i] = atan2Turns(AT[1] - y, AT[0] - x); }
+  for (const [x, y, arch] of sc.gob) { const i = (arch === ARCH.soldier ? devSpawnAlly : devSpawnEnemy)(w, arch, x, y); if (i >= 0) { w.bodies.face[i] = atan2Turns(AT[1] - y, AT[0] - x); w.bodies.hp[i] *= sc.hp ?? 1; } }
   const own = w.mode;
   w.mode = { ...own, runeMax: (_w, _i, id) => (id > KEYED_EL ? 0 : QUEUE_MAX) };
   if (SCENE === 'ward' && WALL_HP < 1) w.mode.regen = () => 0;

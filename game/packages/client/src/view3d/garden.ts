@@ -5,9 +5,10 @@
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { GARDEN, T, gardenAt, gardenBody, gardenBrass, gardenSince, gardenTicks, type World } from '@wizard-sim/sim';
+import { GARDEN, T, gardenAt, gardenBody, gardenBrass, gardenDived, gardenSince, gardenTicks, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import type { BodyFx } from './fx/infusion';
+import type { SpellLights } from './fx/lights';
 import lanternUrl from '../../../../content/assets/garden/lantern.glb?url';
 
 /** Its body as it runs; null for anybody else. */
@@ -15,6 +16,16 @@ export function gardenBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   if (gardenBody(w) !== i) return null;
   const n = gardenTicks(w);
   return { lift: 0, lean: 0, away: [1, 0], flash: 0, move: 'lug', t: (n + alpha) / 60, props: n < T(GARDEN.trip) ? ['lantern', 'lantern-cap'] : ['lantern'] };
+}
+
+/** The lantern's light on the goblin and the road round it: how high and how far to the camera's side of it (u), how strong and how far it reaches. */
+const GLOW = { up: 3.4, out: 1.6, color: 0xffd6a0, strength: 9, reach: 9 };
+/** One of the spell effects' pool of lights (fx/lights.ts), so nothing is compiled for it. `at` and `height` are in sim space. */
+export function gardenGlow(w: World, alpha: number, at: (i: number) => [number, number], lights: SpellLights, height: (x: number, y: number) => number): void {
+  const i = gardenBody(w);
+  if (i < 0) return;
+  const [x, y] = at(i), t = (gardenTicks(w) + alpha) / 60;
+  lights.add(x, height(x, y) + GLOW.up, y + GLOW.out, GLOW.color, GLOW.strength * ease(t / 0.15) * (1 - ease((t - GARDEN.dive) / (GARDEN.for - GARDEN.dive))), GLOW.reach);
 }
 
 /** s into its run that the guard starts to look, that he looks for, and that his head takes to go round and back; and as far as it goes (radians). */
@@ -89,8 +100,8 @@ export class GardenView {
       const over = LIES + (1 - ease(since / 1.1)) * -7;
       this.brass.quaternion.setFromAxisAngle(AXIS.set(dy, 0, -dx).normalize(), -over);
     }
-    const t = (gardenTicks(w) + alpha) / 60 - GARDEN.dive - 0.15;
-    if (gardenTicks(w) >= 0 && t > 0) this.throwLeaves(w, t, ground); else this.leaves.removeFromParent();
+    const t = (gardenDived(w) + alpha) / 60 - 0.15;
+    if (gardenDived(w) >= 0 && t > 0 && t < FLY) this.throwLeaves(w, t, ground); else this.leaves.removeFromParent();
   }
 
   private r = 0;

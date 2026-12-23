@@ -1,6 +1,6 @@
 // The goblin with the lantern (garden.ts): seen once whoever comes and however, caught by nobody, and its brass stays.
 import { describe, expect, it } from 'vitest';
-import { ARCH, BTN, GARDEN, GARDEN_PHASE, KIND, LEAD_GUARD, N_EL, NO_INPUT, T, alive, createWorld, gardenAt, gardenBody, gardenBrass, gardenPhase, gardenTicks, hashWorld, leadRoutes, restore, routeAt, routePoint, snapshot, step, type PlayerInput, type World } from '../src';
+import { ARCH, BTN, GARDEN, GARDEN_PHASE, KIND, LEAD_GUARD, N_EL, NO_INPUT, T, alive, createWorld, gardenAt, gardenBody, gardenBrass, gardenDived, gardenPhase, gardenTicks, hashWorld, leadRoutes, restore, routeAt, routePoint, snapshot, step, type PlayerInput, type World } from '../src';
 import { framed } from '../src/talk';
 import { applyHit } from '../src/hit';
 import { LESSON_PHASE, TS } from '../src/teaching';
@@ -40,6 +40,22 @@ describe('the goblin with the lantern', () => {
     expect(ran / 60).toBeLessThan(3);
     expect(nearest).toBeGreaterThan(2.2);
     expect(gardenPhase(w)).toBe(GARDEN_PHASE.over);
+  });
+
+  it('leaves the bushes shaking for a moment after it is gone, and only where it was seen to go', () => {
+    const w = world(0);
+    play(w, 5, () => NONE);
+    expect(gardenDived(w)).toBe(-1);
+    let last = -1, after = 0;
+    play(w, T(GARDEN.for + GARDEN.settle), () => NONE, () => {
+      const n = gardenDived(w);
+      if (n >= 0) { if (last >= 0) expect(n).toBe(last + 1); last = n; if (gardenBody(w) < 0) after++; }
+    });
+    expect(after).toBeGreaterThan(T(0.8));
+    expect(gardenDived(w)).toBe(-1);
+    const later = createWorld(7, 1, { room: 'opening' });
+    later.mode.checkpoints!.find((o) => o.id === 'yard')!.apply(later);
+    expect(gardenDived(later)).toBe(-1);
   });
 
   it('is there for whoever hangs back and whoever has run ahead', () => {

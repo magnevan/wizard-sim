@@ -4,10 +4,10 @@ P=tools/sprites-3d/props.py
 # slug: render options (props and grafted parts on bones, size, and a clip's body turn or bow release)
 declare -A OPTS=(
   [raider-hooded]="--add=tools/sprites-3d/raider_codex.py:blade"
-  [raider-goggles]="--prop=$P:knife@RightHand --prop=$P:lantern@Spine02 --prop=$P:lantern-cap@Spine02 --show=knife"   # (one makes off with the tower's lantern: view3d/garden.ts)
+  [raider-goggles]="--prop=$P:knife@RightHand"
   [archer]="--prop=$P:bow@LeftHand --release=archery_shot:39 --yaw=archery_shot:-90:14:30:48:58"   # the clip shoots out of its left side
   [shieldbearer]="--prop=$P:spear@RightHand --prop=$P:shield@LeftForeArm"
-  [hooker]="--prop=$P:hook@RightHand"
+  [hooker]="--prop=$P:hook@RightHand --prop=$P:lantern@Spine02 --prop=$P:lantern-cap@Spine02 --show=hook"   # (one makes off with the tower's lantern: view3d/garden.ts)
   [chieftain]="--prop=$P:maul@RightHand --canvas=96 --height=1.8"
   [wizard]="--prop=$P:staff~0.1@RightHand --firm=sword_slash --canvas=64 --height=1.28"   # 1.4x the code wizard (the user: 1.7 too big)
   [sergeant]="--prop=$P:sergeant-maul@RightHand --height=1.5"   # the guards' yard's drill sergeant (export.sh only)

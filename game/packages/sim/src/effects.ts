@@ -4,7 +4,7 @@
  */
 import { possessed, possession } from './possess';
 import type { SpellSpec } from './compile';
-import { CELL, CHARGE, COMBAT, SHAPES, STRUCT, T, sprayShape } from './config';
+import { CELL, CHARGE, COMBAT, SHAPES, STRUCT, SURFACE, T, sprayShape } from './config';
 import { EL, N_EL, formCurve, queueFromCounts } from './elements';
 import { inCone, inDrop, len, rayCircle } from './geom';
 import { HIT_KIND, applyHit, setHitKind, soakOf } from './hit';
@@ -17,6 +17,7 @@ import { grounded } from './guards';
 import { ARCHETYPES } from './archetypes';
 import { DT, KIND, MAX_SEATS, PF, SURF, ZONE, alive, mendable, lingerLife, lingerSize, type World } from './world';
 import { hit, hitEvent, hitOpts, type Payload, payloadOf } from './payload';
+import { FLASH, SPRAYED, kindle } from './blazes';
 import { cellAt, floorDisc, surfAt, touchFloor } from './surfaces';
 import { blowOf, weaponBlow } from './blows';
 import { spawnMissile, withCoat } from './missiles';
@@ -152,10 +153,14 @@ function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y:
     }
     if (carriesOnHit(spec)) carryOnHit(w, p, src, struck);
   }
+  if (flames(spec)) kindle(w, x + dx * reach * 0.6, y + dy * reach * 0.6, 1, FLASH);
   let mask = 0;
   for (let e = 1; e <= N_EL; e++) if (spec.counts[e - 1]) mask |= 1 << e;
   w.events.push({ tick: w.clock[0], kind: 'move', who: src, x, y, x2: x + dx * reach, y2: y + dy * reach, text: 'imbue', look: spec.look, amount: reach, half, els: mask });
 }
+
+/** Does this spell burn: Fire in it that neither heals nor turns to steam? */
+const flames = (spec: SpellSpec): boolean => spec.counts[EL.fire - 1] > 0 && !spec.heal && !spec.scald;
 
 /** Fires a one-shot spell. `face` is the aim in turns, (tx, ty) the clamped target point, `charge` 0..1. */
 export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, tx: number, ty: number, charge: number, ex: FireExtra = {}): void {
@@ -215,6 +220,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       const struck: number[] | undefined = carriesOnHit(spec) ? [] : undefined, scale = k * blast * close * sh * (spec.heal ? SHAPES.healRingPower : 1);
       disc(w, p, src, x, y, r, scale, spec.heal ? -1 : src, fixed && !possession(w).fullRing ? y : undefined, axis, struck); // the Healing ring heals you too; a wall fixture covers only the field
       if (struck) carryOnHit(w, p, src, struck);
+      if (flames(spec)) kindle(w, x, y, 1, FLASH);
       burstEvent(w, src, x, y, r, spec.look);
       break;
     }
@@ -261,6 +267,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
         }
       }
       else for (const el of [EL.water, EL.cold, EL.fire]) if (spec.counts[el - 1]) floorDisc(w, tx, ty, r, el, longer, spec.counts[EL.fire - 1], src); // a fire floor burns by its Fire
+      if (flames(spec)) kindle(w, tx, ty, r, SURFACE.fire * longer, { floor: true });
       // Rain: Water Place keeps falling for a while.
       if (spec.form === EL.water && !spec.scald && !spec.freeze) spawnZone(w, ZONE.rain, src, p, tx, ty, r, Math.round(T(SHAPES.rainLife + SHAPES.rainPerRune * (n - 1)) * lingerLife(w, src)), 0);
       disc(w, p, src, tx, ty, r, 0.5 * k, -1);
@@ -415,7 +422,7 @@ export function jumpTarget(w: World, x: number, y: number, r: number, skip: read
 }
 
 /** No rock or barrier on the straight line between two points, for something of `team`: its own side's force fields let it through. */
-function clearLine(w: World, ax: number, ay: number, bx: number, by: number, team: number): boolean {
+export function clearLine(w: World, ax: number, ay: number, bx: number, by: number, team: number): boolean {
   const d = len(bx - ax, by - ay);
   return d < 1e-6 || clipRay(w, ax, ay, (bx - ax) / d, (by - ay) / d, d, team)[1] < 0;
 }
@@ -520,6 +527,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     const [wallD, wk] = clipRay(w, x, y, dx, dy, reach, b.team[src]);
     if (wk >= 0) { reach = wallD; target = -1; batterWall(w, wk, wallDamage(w, wk, spec.counts, 0, rate), spec.counts[EL.fire - 1], x + dx * wallD, y + dy * wallD, disruptOf(spec.counts, 0, rate), src, magicOf(spec.counts, 0, rate)); }
     setEnd(x + dx * reach, y + dy * reach);
+    if (flames(spec)) kindle(w, x + dx * reach, y + dy * reach, 0.8, SPRAYED, { src });
     if (cools) coolSteamAlong(w, x, y, dx, dy, reach);
     const pc = spec.heal ? p : withCoat(w, p, fieldAlong(w, x, y, dx, dy, reach, b.team[src])[1]); // your coated field lends the beam its elements
     if (target >= 0) {
@@ -540,6 +548,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     const [wallD, wk] = clipRay(w, x, y, dx, dy, range, b.team[src]);
     if (wk >= 0 && !spec.heal) batterWall(w, wk, wallDamage(w, wk, spec.counts, 0, rate), spec.counts[EL.fire - 1], x + dx * wallD, y + dy * wallD, disruptOf(spec.counts, 0, rate), src, magicOf(spec.counts, 0, rate));
     setEnd(x + dx * wallD, y + dy * wallD);
+    if (flames(spec)) kindle(w, x + dx * wallD * 0.8, y + dy * wallD * 0.8, 1, SPRAYED, { src });
     if (cools) coolSteamAlong(w, x, y, dx, dy, wallD);
     const [fd, fk] = spec.heal ? [0, -1] : fieldAlong(w, x, y, dx, dy, wallD, b.team[src]), pc = withCoat(w, p, fk); // beyond your coated field, the spray carries its elements
     // Falloff (combat.sprayFalloff): the nearest body takes it all, each one behind takes a share less.

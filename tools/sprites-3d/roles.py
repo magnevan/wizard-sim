@@ -8,18 +8,22 @@ band's palette (baked sheets only).
 """
 import math
 
+# the smaller goblins' other falls (2026-12-23, output/<slug>/fall-deaths.glb), so a crowd killed at once doesn't fall as one:
+# off its feet and over backwards, down on its face, turning onto its side (which plays when: art/death-falls.ts)
+BAND = {'rise': 'fall_arise', 'fallover': 'shot_and_blown_back', 'fallface': 'shot_and_fall_forward', 'fallside': 'shot_and_slow_fall_backward'}
+
 ROLES = {
-    'raider-hooded': {'walk': 'walking', 'run': 'sprint', 'attack': ['left_slash', 'thrust_slash', 'right_hand_sword_slash'], 'death': 'knock_down', 'loops': {'rise': 'fall_arise'}},
-    'raider-goggles': {'walk': 'walking', 'run': 'sprint', 'attack': ['left_slash', 'thrust_slash', 'right_hand_sword_slash'], 'death': 'knock_down', 'loops': {'rise': 'fall_arise', 'lug': 'lug'}},
+    'raider-hooded': {'walk': 'walking', 'run': 'sprint', 'attack': ['left_slash', 'thrust_slash', 'right_hand_sword_slash'], 'death': 'knock_down', 'loops': BAND},
+    'raider-goggles': {'walk': 'walking', 'run': 'sprint', 'attack': ['left_slash', 'thrust_slash', 'right_hand_sword_slash'], 'death': 'knock_down', 'loops': BAND},
     # the archer's shot: the arrow leaves at clip frame 39 (render.py --release); the full draw held before it (34..38)
     # is left out, so the game's 1 s wind-up shows the draw rising into the shot
-    'archer': {'walk': 'walking', 'run': 'running', 'attack': ['archery_shot'], 'death': 'knock_down', 'loops': {'rise': 'fall_arise'},
+    'archer': {'walk': 'walking', 'run': 'running', 'attack': ['archery_shot'], 'death': 'knock_down', 'loops': BAND,
                'tune': {'archery_shot': {'hit': 39, 'cut': (34, 38)}}},
     # the shieldbearer's thrust: Meshy's Thrust Slash thrusts (frames 0..8), then turns away and lunges into an overhead
     # slash; only the thrust is kept (the user, 2026-11-17: "seems like two combined things"), easing back to the legs after
-    'shieldbearer': {'walk': 'walking', 'run': 'running', 'attack': ['thrust_slash', 'shield_push'], 'death': 'knock_down', 'loops': {'rise': 'fall_arise'},
+    'shieldbearer': {'walk': 'walking', 'run': 'running', 'attack': ['thrust_slash', 'shield_push'], 'death': 'knock_down', 'loops': BAND,
                      'tune': {'thrust_slash': {'hit': 8, 'end': 10}}},
-    'hooker': {'walk': 'walking', 'run': 'running', 'attack': ['crouch_pull_and_throw'], 'death': 'knock_down', 'loops': {'rise': 'fall_arise'}, 'grade': (0.84, 0.93, 0.9)},
+    'hooker': {'walk': 'walking', 'run': 'running', 'attack': ['crouch_pull_and_throw'], 'death': 'knock_down', 'loops': {**BAND, 'lug': 'lug'}, 'grade': (0.84, 0.93, 0.9)},
     'chieftain': {'walk': 'walking', 'run': 'running', 'attack': ['heavy_hammer_swing'], 'death': 'knock_down', 'loops': {'rise': 'fall_arise'}},
     # the wizard: the staff's shove and weapon Strike as its attack; spell moves as one-shots with a release frame
     # (`casts`, found like an attack's hit), gathering as a loop (`loops`, the whole clip)
@@ -44,7 +48,7 @@ ROLES = {
                          'rise': 'fall_arise'}},
     # the infirmary's people (2026-12-05): scenery, no attacks and no death; each clip a loop the scene picks by name
     'nurse': {'walk': 'walking', 'run': 'running', 'attack': [],
-              'loops': {'idle': 'idle', 'kneel': 'kneel_on_one_knee', 'fetch': 'crouch_pick_up', 'look': 'long_breathe', 'point': 'point'}},
+              'loops': {'idle': 'idle', 'kneel': 'kneel_on_one_knee', 'fetch': 'crouch_pick_up', 'look': 'long_breathe'}},
     # the guard is also the ally soldier (2026-12-18, output/guard/attack-clips.glb): the raiders' sword slash and the
     # thrust (cut to its thrust, as the shieldbearer's), a hit reaction (`hurt`, played on a full hit) and Knock Down
     'guard': {'walk': 'walking', 'run': 'running', 'attack': ['right_hand_sword_slash', 'thrust_slash'], 'death': 'knock_down',

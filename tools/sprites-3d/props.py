@@ -375,4 +375,27 @@ def soldier_bow():
     return one_mesh(parts + strap + [rod('soldier bow cord', ends[0], ends[1], 0.014, STRING(), verts=5)])
 
 
-PROPS = {'knife': knife, 'shortsword': shortsword, 'practice-sword': practice_sword, 'hilt': hilt, 'hilt-left': lambda: hilt(-1), 'list-board': list_board, 'bow': bow, 'spear': spear, 'shield': shield, 'soldier-shield': soldier_shield, 'soldier-bow': soldier_bow, 'hook': hook, 'maul': maul, 'sergeant-maul': sergeant_maul, 'staff': staff}
+LANTERN = 1.75   # its length with its knob on
+
+def lantern_at():
+    # The battery tower's lantern up on a running goblin's far shoulder, leaning back (on Spine02: X up the spine, Y to its
+    # right, Z its forward): the game's camera sees the whole goblin, and its load over it. Its foot's middle at the origin of the model, which is 1 tall
+    up = Vector((0.8, -0.16, -0.58)).normalized(); right = Vector((0, 1, 0)); right = (right - up * right.dot(up)).normalized()
+    m = Matrix((right, up.cross(right), up)).transposed().to_4x4(); m.translation = Vector((0.72, -0.52, 0.12))
+    return m @ Matrix.Scale(LANTERN, 4) @ Matrix.Translation((0, 0, -0.42))
+
+
+def lantern(part='lantern'):
+    # one of the two meshes tools/kit/tower_lantern.py cut from the tower: the lantern, or the knob (`cap`) that falls off it
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../game/content/assets/garden/lantern.glb'))
+    new = [o for o in bpy.data.objects if o not in before]
+    keep = next(o for o in new if o.name.split('.')[0] == part)
+    keep.parent = None
+    for o in new:
+        if o is not keep: bpy.data.objects.remove(o)
+    keep.matrix_world = lantern_at()
+    return [keep]
+
+
+PROPS = {'lantern': lantern, 'lantern-cap': lambda: lantern('cap'), 'knife': knife, 'shortsword': shortsword, 'practice-sword': practice_sword, 'hilt': hilt, 'hilt-left': lambda: hilt(-1), 'list-board': list_board, 'bow': bow, 'spear': spear, 'shield': shield, 'soldier-shield': soldier_shield, 'soldier-bow': soldier_bow, 'hook': hook, 'maul': maul, 'sergeant-maul': sergeant_maul, 'staff': staff}

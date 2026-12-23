@@ -23,7 +23,7 @@
       },
       "spare": [
         "range-2",
-        "guards-*",
+        "guards-*", "garden-*",
         "orderly",
         "lamp-guard-turn"
       ],
@@ -89,7 +89,7 @@
         "start-3"
       ],
       "spare": [
-        "start-rail",
+        "start-rail", "garden-*",
         "lamp-guard-turn"
       ]
     },

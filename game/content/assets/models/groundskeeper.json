@@ -23,6 +23,10 @@
   "look": {
    "source": "Long_Breathe_and_Look_Around",
    "duration": 11.2667
+  },
+  "point": {
+   "source": "point",
+   "duration": 2.4167
   }
  },
  "attacks": [],

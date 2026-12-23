@@ -8,6 +8,7 @@ import { flameOn, LEAD_GUARD, LEADERS, LEAD_PHASE, leadAlong, leadBody, leadFlin
 import { tag } from '../census';
 import { inHand } from './bout';
 import type { BodyFx } from './fx/infusion';
+import { gardenGlance } from './garden';
 
 /** s of standing before the guard waves (longer than he waits for somebody who is coming), s a wave takes and s between waves. */
 const WAVE_AFTER = 1.6, WAVE = 2.2, EVERY = 4;
@@ -28,6 +29,7 @@ export function guideBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   if (n < 0) return null;
   const now = (w.clock[0] + alpha) / 60;
   const pose: BodyFx = { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [] };
+  if (n === LEAD_GUARD) pose.glance = gardenGlance(w, i, alpha);
   if (n === WEST_LEAD) { const who = PATIENTS[leadWho(w)]; pose.props = who && inHand(who); }
   if (n !== LEAD_GUARD) return { ...pose, move: 'look', t: sway(NURSE, now), walk: 'whole' };
   if (leadFlinch(w, n) > 0) return { ...pose, move: 'scared', t: 0.5 + now % 1.5, walk: 'whole' };

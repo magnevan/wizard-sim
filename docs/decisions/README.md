@@ -310,6 +310,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [Low cliff faces are laid from a lighter copy of the rock](code/2026-12-23-light-rock-for-low-faces.md)
 - 2026-12-23 · [A low bank is sloping earth with boulders, not a small cliff](code/2026-12-23-low-banks.md)
 - 2026-12-23 · [The mill's wheel is made in code](code/2026-12-23-mill-wheel.md)
+- 2026-12-23 · [The leaf shade draws the same pattern on every graphics card, with soft edges](code/2026-12-23-one-leaf-pattern-everywhere.md)
 - 2026-12-23 · [A ravine's rock is built from the bank's line, out over the water](code/2026-12-23-ravine-banks.md)
 - 2026-12-23 · [A shield's and a ward's looks compile in the background, and simpler glass stands in until they are ready](code/2026-12-23-shields-ready-soon-after-load.md)
 - 2026-12-23 · [Snow lies in the shader every lit surface already shares](code/2026-12-23-snow-in-every-material.md)

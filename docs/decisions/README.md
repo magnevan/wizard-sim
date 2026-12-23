@@ -204,6 +204,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sim and determinism
 
+- 2026-12-23 · [A bay that freezes and melts is one flag and the floor's live cells](code/2026-12-23-bay-surface.md)
 - 2026-12-23 · [A burning body stores its burn rate, and its time left follows from it](code/2026-12-23-burn-keeps-its-rate.md)
 - 2026-12-23 · [Enemies keep apart at the width they are drawn, softly, beside their hit radius](code/2026-12-23-elbow-room.md)
 - 2026-12-23 · [The fan is worked out afresh each tick, from where the bodies stand](code/2026-12-23-fan-round-the-target.md)
@@ -216,6 +217,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [Shots fly over low water](code/2026-12-23-shots-over-low-water.md)
 - 2026-12-23 · [The basin's water is a circle that grows, not wet floor](code/2026-12-23-the-pond-is-a-rule.md)
 - 2026-12-23 · [The burning yard is a mode of its own, and its straw is bodies](code/2026-12-23-the-yard-on-fire.md)
+- 2026-12-23 · [The walk to the cold store: a cap that counts statues, and wind as lost ground](code/2026-12-23-walk-into-the-wind.md)
 - 2026-12-22 · [The armillary's silence is read off the drum, and only sound and view change](code/2026-12-22-armillary-silence.md)
 - 2026-12-22 · [Which caption shows is sim state, read off the world](code/2026-12-22-captions-in-state.md)
 - 2026-12-22 · [Cheats travel in the player's input](code/2026-12-22-cheats-in-the-input.md)

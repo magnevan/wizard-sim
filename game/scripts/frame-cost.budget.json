@@ -1622,18 +1622,26 @@
         "district/harbor stair byCategory.ground.tris: 1567820 -> 2143640 (count 1786366)",
         "district/harbor stair byCategory.props.tris: 20 -> 6570 (count 5472)"
       ]
+    },
+    {
+      "date": "2026-12-23",
+      "why": "the harbor's new ground: the gap is all in the ground category, 2.6k more triangles at the start court in the district room, 0.5k in the opening; nothing else grew",
+      "raised": [
+        "crop/district tris: 19870 -> 22480 (gap 22480)",
+        "crop/opening tris: 121530 -> 122050 (gap 122046)"
+      ]
     }
   ],
   "crop": {
     "district": {
       "walked": 1850,
-      "tris": 19870,
+      "tris": 22480,
       "work.ray tris aim": 4230,
       "work.ray tris aim /tick": 430
     },
     "opening": {
       "walked": 2480,
-      "tris": 121530,
+      "tris": 122050,
       "work.ray tris aim": 3750,
       "work.ray tris aim /tick": 380
     }

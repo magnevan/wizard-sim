@@ -26,11 +26,12 @@ import { FLAME_PHASE, FS, beforeFreePlay, flameWon, flameOn } from './flame';
 import { len } from './geom';
 import { BTN, type PlayerInput } from './input';
 import type { Mode } from './mode';
+import { OLD_STONE, onOldStone, tickOldStone } from './old-stone';
 import { markerOf, type RoomDef } from './room';
 import { ROUTE, grantRoute } from './route';
 import { spawnAlly, spawnEnemy } from './spawn';
 import { drench } from './hit';
-import { floorDisc, snuffFloor, surfAt } from './surfaces';
+import { cellAt, floorDisc, snuffFloor, surfAt, touchFloor } from './surfaces';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { callYardFire } from './yard-fire';
 import { EV, KIND, MAX_BODIES, MAX_SEATS, STATUS_BIT, SURF, type Basin, type World } from './world';
@@ -48,6 +49,16 @@ export const BASIN = {
   few: 2,
   /** u from the well that X reaches, u round it that has to be clear of torchbearers, and s of hands that steady it (each wizard's count). */
   reach: 4.2, clear: 4.6, hands: 2.5,
+  /** The keeper's ward stone: its middle, counted from the well (X reaches from anywhere on it), and s with the well clear and nobody at it before she calls. */
+  stone: [5, 5.1], calls: 6,
+  /**
+   * The fire round the well: how hot (Fire runes in it), u of bare ground round the stone, and how far out it burns at each
+   * sixteenth of a turn from east by south, u from the well. It is out past X's reach all round, thick by the cart, and
+   * thin or gone where people walk: to the north, where the road comes in, and in front of the stone. The well itself stands clear.
+   */
+  heat: 2, middle: 2.8, bare: 0.3, burns: [5.4, 5, 6.6, 6.2, 6.3, 6.6, 6, 5.3, 4.9, 5.1, 4.8, 5.1, 4.8, 5, 4.8, 5.2],
+  /** Straw alight on the stone's far side: where, counted from the well, and u across half of it. */
+  strays: [[8, 4.3, 1], [8.7, 5.9, 0.6], [2.2, 6.6, 0.8]],
   /** The ramp's foot, counted from the well, and how near it (or the well) a wizard wakes the place, u. */
   foot: [-35, -12], wake: 30,
   /** Small fires on the way there, counted from the well, laid again every so many s until the well is steady. */
@@ -93,6 +104,8 @@ export const BA = {
   cast: 8,
   /** Fires the runner has dropped, and which of them still burn, a bit each. */
   drops: 9, lit: 10,
+  /** Ticks the well has been clear with nobody's hands on it yet. */
+  idle: 11,
 } as const;
 /** Fires the runner can drop. */
 const DROPS = 24;
@@ -101,7 +114,7 @@ export const BP = { front: 0, drops: 1 } as const;
 /** w.basin.tag: what a torchbearer is here. */
 export const BTAG = { none: 0, pack: 1, last: 2, runner: 3 } as const;
 
-export const newBasin = (): Basin => ({ state: new Int32Array(11), at: new Float64Array(BP.drops + 2 * DROPS), tag: new Uint8Array(MAX_BODIES) });
+export const newBasin = (): Basin => ({ state: new Int32Array(12), at: new Float64Array(BP.drops + 2 * DROPS), tag: new Uint8Array(MAX_BODIES) });
 
 export interface BasinSite { readonly well: Pt; readonly spout: Pt; readonly mid: Pt; readonly lands: Pt }
 let siteDef: RoomDef | undefined, site: BasinSite | undefined;
@@ -145,11 +158,13 @@ export function basinWellClear(w: World): boolean {
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (isTorchbearer(w, i) && (len(b.x[i] - x, b.y[i] - y) < BASIN.clear || len(b.x[i] - cx, b.y[i] - cy) < round)) return false;
   return true;
 }
-/** Is wizard i near enough to the well for X? */
+/** Is wizard i near enough to the well for X, or on the keeper's stone? */
 export function atBasinWell(w: World, i: number): boolean {
-  const [x, y] = basinSite(w.def)!.well;
-  return len(w.bodies.x[i] - x, w.bodies.y[i] - y) <= BASIN.reach;
+  const [x, y] = basinSite(w.def)!.well, b = w.bodies;
+  return len(b.x[i] - x, b.y[i] - y) <= BASIN.reach || onOldStone(b.x[i], b.y[i], byWell(w, BASIN.stone));
 }
+/** Has the Shield well been mended, and the keeper's stone with it? */
+export const basinStoneLit = (w: World): boolean => flameOn(w) && w.flame!.state[FS.phase] !== FLAME_PHASE.well;
 /** The runner's body, or -1. */
 export function basinRunner(w: World): number {
   const i = (w.basin?.state[BA.runner] ?? 0) - 1;
@@ -207,18 +222,33 @@ function lay(w: World): void {
   go(w, BASIN_PHASE.well);
 }
 
+/** Does the ground at (x, y), counted from the well, burn while the well is dead? */
+function straw(x: number, y: number): boolean {
+  if (Math.abs(x - BASIN.stone[0]) < OLD_STONE.w / 2 + BASIN.bare && Math.abs(y - BASIN.stone[1]) < OLD_STONE.d / 2 + BASIN.bare) return false;
+  for (const [sx, sy, r] of BASIN.strays) if (len(x - sx, y - sy) < r) return true;
+  const l = len(x, y);
+  if (l < BASIN.middle) return false;
+  const n = BASIN.burns.length, a = (atan2Turns(y, x) + 1) * n, k = Math.floor(a);
+  return l < BASIN.burns[k % n] + (BASIN.burns[(k + 1) % n] - BASIN.burns[k % n]) * (a - k);
+}
+/** The straw off the handcart burns all round the well, and catches again where it has been put out. */
+function burnRound(w: World): void {
+  const [ox, oy] = basinSite(w.def)!.well, r = 10;
+  for (let y = -r; y <= r; y += CELL) for (let x = -r; x <= r; x += CELL) if (straw(x, y)) touchFloor(w, cellAt(w, ox + x, oy + y), EL.fire, 1, BASIN.heat);
+}
+
 /** Is it time: the shield fight's wall is shut, and a wizard is at its ramp's foot or by the well? */
 function wakes(w: World): boolean {
   if (!flameOn(w) || w.flame!.state[FS.phase] !== FLAME_PHASE.done) return false;
   return Math.min(nearestWizard(w, ...byWell(w, BASIN.foot)), nearestWizard(w, ...byWell(w, [0, 0]))) < BASIN.wake;
 }
 
-/** The well is steady: the fires by it go out, Water is the party's. */
+/** The well is steady: the fires by it go out, Water is the party's. Whoever is alight burns down, but never to the ground: they have done it. */
 function mend(w: World): void {
   const o = basinSite(w.def)!, [x, y] = o.well;
   douseBlazes(w, x, y, 14);
   snuffFloor(w, x, y, 14);
-  for (let s = 0; s < MAX_SEATS; s++) w.bodies.burn[s] = w.bodies.burnPool[s] = 0;
+  for (let s = 0; s < MAX_SEATS; s++) w.bodies.burnPool[s] = Math.min(w.bodies.burnPool[s], Math.max(0, w.bodies.hp[s] - 1));
   grantRoute(w, EL.water, ROUTE.water);
   w.events.push({ tick: w.clock[0], kind: 'burst', who: -1, x, y, amount: 1, look: EL.water, ev: EV.infuse, text: 'water' });
   go(w, BASIN_PHASE.calm);
@@ -329,6 +359,7 @@ function keepOff(w: World): void {
 
 export function tickBasin(w: World): void {
   const g = w.basin!, st = g.state, at = g.at, b = w.bodies;
+  tickOldStone(w, byWell(w, BASIN.stone), basinStoneLit(w));
   if (st[BA.phase] === BASIN_PHASE.dormant) { if (wakes(w)) lay(w); return; }
   const t = ++st[BA.t];
   walkFolk(w);
@@ -336,7 +367,9 @@ export function tickBasin(w: World): void {
   feed(w);
   switch (st[BA.phase]) {
     case BASIN_PHASE.well:
-      if (t % T(BASIN.relight) === 1) for (const f of BASIN.fires) floorDisc(w, ...byWell(w, f), 0.8, EL.fire);
+      if (t % T(BASIN.relight) === 1) { for (const f of BASIN.fires) floorDisc(w, ...byWell(w, f), 0.8, EL.fire); burnRound(w); }
+      if (!basinWellClear(w)) st[BA.idle] = 0;
+      else if (!st[BA.hands]) st[BA.idle]++;
       keepOff(w);
       keepLit(w);
       return;

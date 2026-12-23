@@ -1,8 +1,8 @@
 // The dry basin and its dead well (basin.ts), in the opening's own map.
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BA, BASIN, BASIN_PHASE, BP, BTAG, BTN, EL, KIND, NO_INPUT, T, basinRunner, basinSite, basinWellClear, bucketHand, byWell, createWorld, floorDisc, hashWorld, inPond, kindle, lineId,
-  restore, runeMax, snapshot, spawnEnemy, step, SURF, YF_PHASE, yardFireCalled, yardFirePhase, type World,
+  ARCH, BA, BASIN, BASIN_PHASE, BP, BTAG, BTN, EL, KIND, NO_INPUT, N_EL, T, WARD, basinRunner, basinSite, basinWellClear, bucketHand, byWell, createWorld, floorDisc, hashWorld, inPond, kindle, lineId,
+  restore, runeMax, snapshot, spawnEnemy, step, SURF, YF_PHASE, yardFireCalled, yardFirePhase, type LineKey, type PlayerInput, type World,
 } from '../src';
 import { surfAt } from '../src/surfaces';
 import { atBasin, torchbearers, phase, play } from './basin-play';
@@ -42,7 +42,7 @@ describe('the dry basin', () => {
     expect(play(w, T(120), (x) => { for (let i = 0; i < n; i++) fell ||= !!x.bodies.downed[i]; return phase(x) === BASIN_PHASE.done; }, { clear: how })).toBeGreaterThan(0);
     expect(fell).toBe(false);
     for (let i = 0; i < n; i++) expect(runeMax(w, i, EL.water)).toBe(1);
-    for (const key of ['wellDead', 'itsComing', 'gotAway'] as const) expect(w.talk!.told[lineId(key)]).toBeGreaterThan(0);
+    for (const key of ['offMyWell', 'itsComing', 'gotAway'] as const) expect(w.talk!.told[lineId(key)]).toBeGreaterThan(0);
   }, 60000);
 
   it('a newer flame draws the pack off the well; with that one out they come back', () => {
@@ -173,6 +173,83 @@ describe('the dry basin', () => {
     at(w, BASIN.way[BASIN.way.length - 1]);
     idle(w, 14);
     expect(surfAt(w, ...drop(0))).not.toBe(SURF.fire);
+  });
+
+  /** One wizard, or more, walk in to `to` and hold X there: the health the first has lost once it has all burnt down, and whether the well is steady. */
+  const mending = (to: readonly [number, number], from: readonly [number, number], ward?: number, n = 1): { lost: number; steady: boolean } => {
+    const w = atBasin(n), b = w.bodies;
+    step(w, inputs({}));
+    clear(w);
+    for (let i = 0; i < n; i++) {
+      put(w, i, ...byWell(w, [from[0] + i * 0.9, from[1]]));
+      if (ward) { w.seats.ward[i] = WARD.ward; w.seats.wardBy[i] = i; w.seats.wardEls[i * N_EL + ward - 1] = 1; }
+    }
+    const hp = b.hp[0];
+    let low = hp;
+    for (let t = 0; t < T(16); t++) {
+      const each: Record<number, Partial<PlayerInput>> = {};
+      for (let i = 0; i < n; i++) {
+        const [x, y] = byWell(w, [to[0] + i * 0.5, to[1]]), dx = x - b.x[i], dy = y - b.y[i], d = Math.hypot(dx, dy);
+        each[i] = phase(w) > BASIN_PHASE.well ? {} : d > 0.25 && !w.basin!.state[BA.hands] ? { moveX: Math.round((dx / d) * 127), moveY: Math.round((dy / d) * 127) } : { buttons: BTN.use };
+      }
+      step(w, inputs(each));
+      low = Math.min(low, b.hp[0]);
+    }
+    return { lost: hp - low, steady: phase(w) > BASIN_PHASE.well };
+  };
+
+  it('mending in the fire costs a good third of your health bare, a tenth in a Fire ward, and next to nothing from the stone', () => {
+    const south: [readonly [number, number], readonly [number, number]] = [[0, 3.8], [0, 8.5]], bare = mending(...south), ward = mending(...south, EL.fire), shield = mending(...south, EL.shield), stone = mending([5, 5.6], [5, 9]);
+    expect([bare.steady, ward.steady, shield.steady, stone.steady]).toEqual([true, true, true, true]);
+    expect(bare.lost).toBeGreaterThan(30);
+    expect(bare.lost).toBeLessThan(45);
+    expect(ward.lost).toBeLessThan(12);
+    expect(shield.lost).toBeGreaterThan(2 * ward.lost);
+    expect(stone.lost).toBeLessThan(5);
+    expect(mending(...south, undefined, 4).lost).toBeLessThan(bare.lost);
+  });
+
+  it('all round the well, wherever X reaches it burns, but not on the stone or in front of it', () => {
+    const w = atBasin();
+    idle(w, 0.1);
+    for (let a = 0; a < 32; a++) for (const r of [3.3, 3.8, BASIN.reach]) {
+      const p: [number, number] = [r * Math.cos((a * Math.PI) / 16), r * Math.sin((a * Math.PI) / 16)];
+      if (p[0] > 5 - 2.6 && p[1] > 5.1 - 2.2) continue; // (by the stone's corner)
+      expect(surfAt(w, ...byWell(w, p)), `${p}`).toBe(SURF.fire);
+    }
+    for (const p of [[5, 5.1], [3.4, 4], [6.6, 6.4], [5, 7.6], [4, 8.5], [-6, -6], [-7, -4]] as const) expect(surfAt(w, ...byWell(w, p)), `${p}`).toBe(0);
+  });
+
+  it('whoever has mended it with little health left burns down, but not to the ground', () => {
+    const w = atBasin();
+    step(w, inputs({}));
+    clear(w);
+    w.bodies.hp[0] = 20;
+    for (let t = 0; t < T(BASIN.hands) + 2; t++) { at(w, [0, 3.8]); step(w, inputs({ 0: { buttons: BTN.use } })); }
+    expect(phase(w)).toBe(BASIN_PHASE.calm);
+    expect(w.bodies.burnPool[0]).toBeGreaterThan(0);
+    idle(w, 6);
+    expect(w.bodies.downed[0]).toBe(0);
+    expect(w.bodies.hp[0]).toBeGreaterThan(0);
+  });
+
+  it('the keeper calls for the well once it has been clear a while and nobody has gone to it', () => {
+    const w = atBasin(), told = (key: LineKey) => w.talk!.told[lineId(key)] > 0;
+    step(w, inputs({}));
+    at(w, [0, 8]);
+    idle(w, BASIN.calls + 1);
+    expect([told('offMyWell'), told('nowTheWell')]).toEqual([true, false]);
+    clear(w);
+    idle(w, BASIN.calls - 0.5);
+    expect(told('nowTheWell')).toBe(false);
+    idle(w, 1);
+    expect(told('nowTheWell')).toBe(true);
+    const sure = atBasin();
+    step(sure, inputs({}));
+    clear(sure);
+    at(sure, [5, 5.6]);
+    for (let t = 0; t < T(8); t++) step(sure, inputs({ 0: { buttons: BTN.use } }));
+    expect(sure.talk!.told[lineId('nowTheWell')]).toBe(0);
   });
 
   it('a party that all goes down gets up to the same fight', () => {

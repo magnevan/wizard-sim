@@ -21,6 +21,8 @@ const dyes: RGB[] = [
   [0.61, 0.31, 0.12],
 ];
 const resistance = [8, 1, 2, 4, 6];
+/** s: long since raised, or struck. */
+const STANDING = 60;
 interface Contact { dx: number; dz: number }
 interface Skin extends Contact {
   tick: number;
@@ -43,6 +45,8 @@ interface Break extends Contact {
   simultaneous?: Contact[];
 }
 type At = (i: number) => [number, number];
+/** Somebody warded who is no body of the sim's (the Water well's keeper): their skinned mesh, where they stand (sim u), how tall they are, u, and the ward's runes by element. */
+export interface Warded { readonly mesh: THREE.Mesh; readonly x: number; readonly z: number; readonly h: number; readonly els: Uint8Array }
 
 export class WardFx {
   readonly group = new THREE.Group();
@@ -183,6 +187,32 @@ export class WardFx {
     B.blob(B.glowBuf, x, y, z, 0.42 * k, [3, 2.6, 2], k);
   }
 
+  /** The n-th shell, over `source`, in the surface of these elements. */
+  private skin(n: number, source: THREE.Mesh, ids: number[], name: string): { mesh: THREE.Mesh; material: THREE.ShaderMaterial; source: THREE.Mesh } {
+    let slot = this.meshes[n];
+    if (!slot || slot.source !== source) {
+      if (slot) {
+        this.group.remove(slot.mesh);
+        slot.material.dispose();
+      }
+      // A shallow clone shares the geometry, skeleton and bind transform.
+      // Keep its matrix in scene space for skinning, then shift into FX space in GLSL.
+      const material = surface(ids);
+      const mesh = source.clone(false);
+      mesh.material = material;
+      mesh.matrixAutoUpdate = false;
+      mesh.castShadow = mesh.receiveShadow = false;
+      mesh.name = name;
+      this.group.add(mesh);
+      slot = this.meshes[n] = { mesh, material, source };
+    } else if (slot.mesh.name !== name) {
+      slot.material.dispose();
+      slot.mesh.material = slot.material = surface(ids);
+      slot.mesh.name = name;
+    }
+    return slot;
+  }
+
   draw(w: World, f: StandinFrame, at: At, B: Batch): void {
     const s = w.seats,
       b = w.bodies;
@@ -202,27 +232,7 @@ export class WardFx {
       const name = 'ward.' + (ids.join('.') || (faint ? 'physical' : 'mirror'));
       const source = f.wardMesh?.(i);
       if (!source) continue;
-      let slot = this.meshes[used];
-      if (!slot || slot.source !== source) {
-        if (slot) {
-          this.group.remove(slot.mesh);
-          slot.material.dispose();
-        }
-        // A shallow clone shares the geometry, skeleton and bind transform.
-        // Keep its matrix in scene space for skinning, then shift into FX space in GLSL.
-        const material = surface(ids);
-        const mesh = source.clone(false);
-        mesh.material = material;
-        mesh.matrixAutoUpdate = false;
-        mesh.castShadow = mesh.receiveShadow = false;
-        mesh.name = name;
-        this.group.add(mesh);
-        slot = this.meshes[used] = { mesh, material, source };
-      } else if (slot.mesh.name !== name) {
-        slot.material.dispose();
-        slot.mesh.material = slot.material = surface(ids);
-        slot.mesh.name = name;
-      }
+      const slot = this.skin(used, source, ids, name);
       used++;
       const { mesh, material } = slot;
       mesh.visible = true;
@@ -268,6 +278,25 @@ export class WardFx {
           );
         }
       }
+    }
+    for (const o of f.warded ?? []) {
+      const coat = glassCoats(o.els, 0);
+      let ids = coat.filter((id, j) => j % 2 === 0 && id > 0 && id < 8);
+      while (ids.length && !this.firstUse.ready(this.keep(ids))) ids = ids.slice(0, -1);
+      const { mesh, material } = this.skin(used, o.mesh, ids, 'ward.' + (ids.join('.') || 'mirror')), U = material.uniforms, half = o.h / 2, y = B.ground(o.x, o.z) + half;
+      used++;
+      mesh.visible = true;
+      o.mesh.updateWorldMatrix(true, false);
+      mesh.matrix.copy(o.mesh.matrixWorld);
+      mesh.matrixWorldNeedsUpdate = true;
+      U.origin.value.set(sceneX(0), 0, sceneZ(0));
+      U.center.value.set(o.x, y, o.z, half);
+      spill(B, o.x, y, o.z, 0.66, o.h, STANDING, 1, coat);
+      U.uTime.value = f.t;
+      U.coat.value.fromArray(coat);
+      U.state.value.set(1, STANDING, 0, 0);
+      U.dye.value.fromArray(dyes[coat[0]]);
+      U.strike.value.set(1, -0.08, 0, STANDING);
     }
     for (; used < this.meshes.length; used++) this.meshes[used].mesh.visible = false;
     for (const e of this.ends) {

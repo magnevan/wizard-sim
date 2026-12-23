@@ -72,6 +72,8 @@ const SPEAKER_LIST = {
   newsGuard: { who: 'Young guard', place: 'battery', reach: 60, body: newsBody },
   // the nearer of the two bucket people at the dry basin (basin.ts)
   bucketHand: { who: 'Groundskeeper', place: 'basin', reach: 40, body: (w) => bucketHand(w, 0) },
+  // the well's keeper, safe on her ward stone (she is scenery: client view3d/keeper.ts)
+  wellKeeper: { who: 'Keeper', place: 'basin', reach: 45, stand: { from: marker('water-well'), at: [5, 4.3] } },
   westGuide: { who: 'Guard', name: (w) => PATIENTS[leadWho(w)]?.name, place: 'battery', reach: 45, body: (w) => leadBody(w, WEST_LEAD) },
   orderly: { who: 'Orderly', place: 'yard', reach: 40, spot: (w) => { if (!w.drum) return undefined; const { x, y } = orderlyPlace(w); return [x, y]; } },
   // the two who lead the way (guide.ts)

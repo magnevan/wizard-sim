@@ -4,14 +4,15 @@
  * to the chain of buckets and goes back to work on it. Read from w.basin; only where she has walked to is kept here.
  */
 import * as THREE from 'three';
-import { BASIN_PHASE, BTAG, KIND, MAX_SEATS, T, basinPhase, basinSite, basinTicks, type World } from '@wizard-sim/sim';
+import { BASIN, BASIN_PHASE, BTAG, EL, KIND, MAX_SEATS, N_EL, T, basinPhase, basinSite, basinTicks, saying, type World } from '@wizard-sim/sim';
 import { instance, litLook, model, pose, type Inst } from '../art/model-pose';
 import { BODY_SCALE } from './bodies';
 import { OldStone, SLAB } from './old-stone';
+import type { Warded } from './fx/ward';
 
 const SLUG = 'well-keeper';
 /** The ward stone's middle and where she stands on it, counted from the well, u. */
-const STONE = [5, 5.1] as const, STANDS = [5, 4.3] as const;
+const STONE = BASIN.stone, STANDS = [5, 4.3] as const;
 /** Her way to the chain once the fire is dead, counted from the well, the way she faces there (rad), and u/s she walks. */
 const WAY = [[7.6, 3], [9.3, 0.15]] as const, WORKS = -0.8, WALK = 1.9;
 /** s after the well is steady that she steps off, when the fire has died. */
@@ -19,6 +20,9 @@ const LEAVES = 2.6;
 /** s she shakes her wrench at you, and then points; the way her arm points from the way she faces, rad. */
 const SHAKES = 4.84, POINTS = 4.84, ARM = -0.75;
 const BLEND = 0.12;
+/** The stone's ward (sim old-stone.ts), and how tall she stands in it, u. */
+const WARDED = new Uint8Array(N_EL), TALL = 1.75;
+WARDED[EL.fire - 1] = 1;
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 
@@ -32,6 +36,8 @@ export class Keeper {
   private leg = 0;
   private at: [number, number] = [STANDS[0], STANDS[1]];
   private last = 0;
+  /** Herself in the stone's ward, while it is lit and she is on it. */
+  warded: readonly Warded[] = [];
 
   constructor() {
     this.holder.scale.setScalar(BODY_SCALE);
@@ -61,7 +67,7 @@ export class Keeper {
       if (you !== undefined) face = you;
       if (p === BASIN_PHASE.well) {
         const c = t % (SHAKES + POINTS);
-        move = 'shake';
+        move = foe === undefined && !saying(w, 'nowTheWell') ? 'say' : 'shake';
         if (foe !== undefined && c > SHAKES) { move = 'point'; face = foe - ARM; }
       } else if (p === BASIN_PHASE.calm) move = 'idle';
     } else if (this.leg < WAY.length) {
@@ -76,6 +82,8 @@ export class Keeper {
     this.holder.updateMatrixWorld(true);
     const c = m.meta.clips[move], dur = c?.duration ?? 1;
     if (move === 'walk') at = (t * WALK / ((c.stride ?? 1) * BODY_SCALE)) * dur;
+    const skin = this.inst.root.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh | undefined;
+    this.warded = skin && lit && !free ? [{ mesh: skin, x: o.well[0] + this.at[0], z: o.well[1] + this.at[1], h: TALL, els: WARDED }] : [];
     pose(this.inst, m, { move, t: at % dur, face: this.face, flash: false, hl: BLEND, now: t }, SLUG);
   }
 }

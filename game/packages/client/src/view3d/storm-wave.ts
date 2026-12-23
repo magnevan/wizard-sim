@@ -4,7 +4,7 @@
  *
  * All of it follows from the sim's rule (sim storm.ts): each point of the sheet knows how far the water comes to reach it
  * (inlandAt), and the shader runs waveRun with the same numbers, so the water you see covers all that underWave says is wet,
- * and up to 0.7 u more. Nothing is remembered from frame to frame. why: code/2026-12-23-storm-waves
+ * and up to 0.9 u more. Nothing is remembered from frame to frame. why: code/2026-12-23-storm-waves
  */
 import * as THREE from 'three';
 import { IS, STORM, STORM_EDGES, WAVE, WAVE_GO, byStore, inlandAt, waveCrest, waveEvery, waveHurry, waveReach, type World } from '@wizard-sim/sim';
@@ -37,30 +37,34 @@ vec3 unfilm(vec3 c) {
 vec3 painted(vec3 c) { return unfilm(pow(clamp(c, 0.0, 1.0), vec3(2.2))); }`;
 
 const SHEET_VERT = /* glsl */ `
-attribute vec2 aIn; varying vec2 vIn; varying vec2 vP;
+attribute vec3 aIn; varying vec3 vIn; varying vec2 vP;
 void main() { vIn = aIn; vP = position.xz; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
 const SHEET_FRAG = /* glsl */ `
-varying vec2 vIn, vP; uniform vec2 wGo; uniform sampler2D wFoam; uniform float wFoamLod;   // vIn: u the water comes to get here, and where along wGo it came over the edge
+varying vec3 vIn; varying vec2 vP; uniform vec2 wGo; uniform sampler2D wFoam; uniform float wFoamLod;   // vIn: u the water comes to get here, where along wGo it came over the edge, and how many times wRun.x it takes to run in there
 ${PAINT_GLSL}${UNFILM_GLSL}${WAVE_GLSL}
 void main() {
   float c = dot(vP, vec2(-wGo.y, wGo.x)), gone = wWave.x - vIn.y, back = max(0.0, ceil(-gone / wWave.y)), nth = wWave.z - back;
   if (nth < -0.5) discard;   // (that wave never was)
   float age = (gone + back * wWave.y) / wPace;                                  // s since the wave came over the edge here
-  // the sim's waveRun; its front is ragged by up to 0.7 u, always outward, so that nobody gets wet outside the drawn water
-  float a = min(1.0, age / wRun.x), ebb = clamp((age - wRun.x - wRun.y) / wRun.z, 0.0, 1.0), run = 1.0 - (1.0 - a) * (1.0 - a);
-  float ragged = smoothstep(0.2, 0.8, tn(vec2(c * 0.42, nth * 3.7))) * 0.40 + smoothstep(0.25, 0.75, tn(vP * 1.1 + nth * 1.7)) * 0.30;
-  float R = wWave.w + ragged * min(1.0, 0.4 * wWave.w), front = R * run * (1.0 - ebb * ebb), inside = front - vIn.x;
-  float on = smoothstep(0.0, 0.06, inside);
+  // the sim's waveRun; its edge is ragged by up to 0.9 u, always outward, so that nobody gets wet outside the drawn water
+  float a = min(1.0, age / (wRun.x * vIn.z)), ebb = clamp((age - wRun.x * vIn.z - wRun.y) / wRun.z, 0.0, 1.0), run = 1.0 - (1.0 - a) * (1.0 - a);
+  float R = wWave.w, front = R * run * (1.0 - ebb * ebb), inside = front - vIn.x;
+  // how far that is on the ground, to the nearest side of the water as well as to its front: over its slope there
+  vec2 px = dFdx(vP), py = dFdy(vP); float ix = dFdx(inside), iy = dFdy(inside), det = px.x * py.y - px.y * py.x;
+  float slope = length(vec2(ix * py.y - iy * px.y, iy * px.x - ix * py.x)) / max(abs(det), 1e-9);
+  float ragged = smoothstep(0.2, 0.8, tn(vP * 0.42 + nth * 3.7)) * 0.50 + smoothstep(0.25, 0.75, tn(vP * 1.1 + nth * 1.7)) * 0.40;
+  inside = inside / clamp(slope, 0.3, 4.0) + ragged * smoothstep(0.0, 1.0, front);
+  float on = smoothstep(0.0, 0.06, inside), thick = smoothstep(0.0, 0.7, inside);   // (it thins out to torn foam)
   vec2 q = vP - wGo * (front * 0.8);                                            // the foam rides with the water
   float s = dot(q, wGo), t = dot(q, vec2(-wGo.y, wGo.x)), lump = tn(vec2(t * 0.8, s * 1.1) + nth * 2.3);
   vec2 bub = textureLod(wFoam, (vec2(t * 0.80, s * 1.15) + 0.9 * (tn2(q * 0.35) - 0.5)) / 8.0, wFoamLod).rg;
   // how much foam: a thick torn front, 0.5 to 1 u deep, milky water behind it that thins as it drains, and the burst where it came over
-  float deep = mix(0.5, 1.0, lump), lead = (1.0 - smoothstep(0.35 * deep, deep, inside)) * mix(1.0, 0.62, ebb);
+  float deep = mix(0.5, 1.0, lump), lead = (1.0 - smoothstep(0.35 * deep, deep, inside)) * mix(1.0, 0.25, ebb);
   float trail = exp(-max(inside - deep, 0.0) / 1.7) * (0.35 + 0.45 * lump), burst = (1.0 - smoothstep(0.0, 0.7, age)) * (1.0 - smoothstep(0.4, 2.8, vIn.x + 1.6 * tn(vP * 1.4)));
-  float much = clamp(max(max(lead, burst), max(trail, 0.22 + 0.30 * lump) * (1.0 - 0.75 * ebb)), 0.0, 0.97), foam = smoothstep(0.93 - much, 1.13 - much, bub.x) * on;
+  float much = clamp(max(max(lead, burst), max(trail, 0.22 + 0.30 * lump) * (1.0 - 0.75 * ebb)), 0.0, 0.97) * mix(0.62, 1.0, thick), foam = smoothstep(0.93 - much, 1.13 - much, bub.x) * on;
   // where it has been, the stone stays dark and wet a while
   float dry = wWave.y / wPace, wet = smoothstep(0.0, 0.35, R * run - vIn.x) * (1.0 - smoothstep(min(3.4, dry - 1.0), dry, age));
-  float body = 1.0 - smoothstep(0.0, max(R, 0.01), vIn.x), milk = clamp(lead + trail, 0.0, 1.0), alpha = on * mix(mix(0.42, 0.80, body), 0.82, milk) * mix(1.0, 0.22, ebb);
+  float body = 1.0 - smoothstep(0.0, max(R, 0.01), vIn.x), milk = clamp(lead + trail, 0.0, 1.0), alpha = on * thick * mix(mix(0.42, 0.80, body), 0.82, milk) * mix(1.0, 0.22, ebb);
   vec3 col = mix(mix(vec3(0.20, 0.52, 0.74), vec3(0.04, 0.36, 0.60), body), vec3(0.52, 0.72, 0.90), 0.75 * milk);
   float dark = 0.40 * wet * (1.0 - alpha);
   col = mix(col, vec3(0.05, 0.05, 0.12), dark / max(dark + alpha, 0.001)); alpha += dark;
@@ -143,7 +147,7 @@ export class StormWave {
         // (steps are drawn a little smaller than the map has them)
         const g = ground(x, y);
         if (g.y < level + 0.1) continue;
-        ids[j * (nx + 1) + i] = pos.length / 3; pos.push(g.x, g.y + OVER, g.z); into.push(p.in, p.edge + this.shift);
+        ids[j * (nx + 1) + i] = pos.length / 3; pos.push(g.x, g.y + OVER, g.z); into.push(p.in, p.edge + this.shift, e.takes);
       }
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
         const a = ids[j * (nx + 1) + i], b = ids[(j + 1) * (nx + 1) + i], c = ids[j * (nx + 1) + i + 1], d = ids[(j + 1) * (nx + 1) + i + 1];
@@ -151,7 +155,7 @@ export class StormWave {
       }
     }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aIn', new THREE.Float32BufferAttribute(into, 2)); g.setIndex(index);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aIn', new THREE.Float32BufferAttribute(into, 3)); g.setIndex(index);
     const sheet = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'storm wash', uniforms, vertexShader: SHEET_VERT, fragmentShader: SHEET_FRAG, transparent: true, depthWrite: false }));
     sheet.renderOrder = 1;
     for (const e of Object.values(STORM_EDGES)) for (let k = 1; k < e.at.length; k++) {

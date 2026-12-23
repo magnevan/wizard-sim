@@ -1,12 +1,12 @@
 /**
- * The harbor's second trouble, drawn (sim harbor.ts): the lighthouse on its rock throwing lightning at the sea and at the low
- * end of its own rock, its crystal, and the ice over the cliff road's foot, which steams under Fire, drips once the store is
- * calm and sinks away when it melts. Bolts and ice are worked out from the sim's clock and state, so every screen
- * shows the same ones and a rollback needs nothing undone. Nobody is hurt by them yet. Nothing is in the scene while nobody is near.
- * why: design/2026-12-23-the-lighthouse-rock
+ * The harbor's second trouble, drawn (sim lighthouse.ts): the lighthouse on its rock throwing lightning, its crystal wild,
+ * going off, dark and mended, and the ice over the cliff road's foot (sim harbor.ts), which steams under Fire, drips once the
+ * store is calm and sinks away when it melts. When a bolt falls, where, and on whom is the sim's to say; only its shape is made
+ * up here, from the bolt's number, so every screen shows the same one and a rollback needs nothing undone. Nothing is in the
+ * scene while nobody is near. why: design/2026-12-23-the-lighthouse-rock, design/2026-12-23-wet-it-throws-you
  */
 import * as THREE from 'three';
-import { BAY, ICE_PHASE, IS, MAX_SEATS, T, byStore, harborPhase, markerOf, roadIced, type World } from '@wizard-sim/sim';
+import { BAY, ICE_PHASE, IS, LAMP, LAMP_PHASE, LS, MAX_SEATS, T, harborPhase, inLampReach, lampPhase, lampWild, markerOf, roadIced, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { kitModel, yOf, type Inst, type KitData } from '../world/kit-render';
 import { BoltBatch, channel, fadeOf, segsFor, strikeStrands } from './fx/lightning';
@@ -17,21 +17,16 @@ import { simX, simY } from './scene-map';
 const NEAR = 150;
 /** Its lantern's height over its foot, u, and how far out from its middle a bolt leaves it. */
 const LANTERN = 21.5, RIM = 3.1;
-/** s between bolts, and how long one is seen. */
-const EVERY = 1.7, FADE = 0.85;
-/** Where they come down, u from the store's crystal: in the sea between the quay and the rock, north and south of the gap's own line, and on the low wet end of the rock. Never on the ice, and never on the dry rise. */
-export const STRUCK: readonly (readonly [number, number])[] = [[-25, 38], [-50, 49], [-34, 42], [-28, 66], [-56, 50], [-44, 35], [-24, 43], [-60, 30], [-38, 63], [-47, 50], [-30, 36], [-86, 72]];
+/** s a bolt is seen. */
+const FADE = 0.85;
+/** The bolts of the great flash, as Water reaches the crystal: how many go out, how far, u, and s from the first to the last. Over the sea and the wet rock only: the dry rise is where none ever falls, and their glow turns to flat blue bands against its snow. */
+const ALL = 11, OUT = [15, 30] as const, SPREAD = 0.55;
 /** Puffs of steam at once over the ice, and drops that fall from it. */
 const PUFFS = 14, DROPS = 26;
 /** The crystal's glass and its glow, far bluer than they are to look: the golden light warms both to violet. */
-const GLASS = new THREE.Color(0x4a3cff), VIOLET = new THREE.Color(0x3d1cff);
+const GLASS = new THREE.Color(0x4a3cff), VIOLET = new THREE.Color(0x3d1cff), DEAD = new THREE.Color(0x15121f);
 
 const ease = (k: number): number => { const e = Math.max(0, Math.min(1, k)); return e * e * (3 - 2 * e); };
-
-/** The nth bolt: when it falls, s on the sim's clock, and where, as a number in STRUCK. */
-export function bolt(n: number): { at: number; spot: number } {
-  return { at: (n + 0.7 * hash(n * 1.7)) * EVERY, spot: Math.floor(hash(n * 3.1 + 0.4) * STRUCK.length) % STRUCK.length };
-}
 
 /** Camera-facing puffs or drops over a box, each on its own beat: a quad an instance, moved in the shader. */
 function motes(n: number, size: readonly [number, number, number], vertex: string, fragment: string): { mesh: THREE.Mesh; u: { uTime: THREE.IUniform<number>; uK: THREE.IUniform<number> } } {
@@ -58,6 +53,9 @@ export class HarborRockView {
     'gl_FragColor = vec4(.93, .96, 1., .85 * vA * smoothstep(1., .1, d));');
   private drops = motes(DROPS, [8.4, 3, 7], 'float t = fract(uTime * (.8 + .5 * aSeed.y) + aSeed.x); p = vec3((aSeed.y - .5) * uSize.x, max(.1, (.35 + .65 * aSeed.x) * uSize.y * (1. - t * t)), (.5 - .35 * aSeed.z * aSeed.z) * uSize.z); s = vec2(.16, .2 + .6 * t); vA = uK * min(1., t * 5.);',
     'gl_FragColor = vec4(.7, .88, 1., .85 * vA * smoothstep(1., .3, d));');
+  /** The spray of a wave from the rock's west side, over the crystal: a throw of drops that land on it, uTime 0 to 1 through it. */
+  private spray = motes(60, [12, 4.2, 3], 'float t = clamp(uTime * 1.5 - .5 * aSeed.x, 0., 1.); p = vec3(-uSize.x * (1. - t) + (aSeed.y - .5) * 2.6, uSize.y * 4. * t * (1. - t) * (.5 + .5 * aSeed.z) + (1. - t) * -2. + .3, (aSeed.z - .5) * uSize.z * (1.6 - t)); s = vec2(.16 + .3 * aSeed.z * aSeed.z); vA = uK * step(.001, t) * step(t, .999);',
+    'gl_FragColor = vec4(.8, .92, 1., .8 * vA * smoothstep(1., .3, d));');
   /** The map it was placed on, and where its lantern and its crystal are there: the effects' scene counts in sim u, so these do. */
   private placed: KitData | null = null;
   private lamp: V3 = [0, 0, 0]; private well: V3 = [0, 0, 0];
@@ -66,7 +64,8 @@ export class HarborRockView {
   /** `sky`: the effects' scene, which the bolts are drawn in. */
   constructor(private parent: THREE.Object3D, private sky: THREE.Object3D) {
     this.bolts.mesh.name = 'lighthouse.bolts';   // ?fxoff= (view3d/fx-off.ts)
-    this.group.add(this.steam.mesh, this.drops.mesh);
+    (this.bolts.mesh.material as THREE.ShaderMaterial).uniforms.uGlow.value.multiplyScalar(0.55);   // (a spell's glow is for sand; on snow it saturates)
+    this.group.add(this.steam.mesh, this.drops.mesh, this.spray.mesh);
   }
 
   /** The two pieces the map leaves to it, once their models are there. */
@@ -92,7 +91,7 @@ export class HarborRockView {
     });
     const c = this.crystal.position, i = this.ice.position;
     this.well = [simX(c.x), c.y + 1.4, simY(c.z)]; this.iceY = i.y;
-    this.steam.mesh.position.copy(i); this.drops.mesh.position.copy(i);
+    this.steam.mesh.position.copy(i); this.drops.mesh.position.copy(i); this.spray.mesh.position.copy(c);
     this.placed = data;
   }
 
@@ -103,10 +102,20 @@ export class HarborRockView {
     if (!near || !data) { this.hide(); return; }
     if (this.placed !== data) this.place(data);
     if (!this.group.parent) { this.parent.add(this.group); this.sky.add(this.bolts.mesh); }
-    const t = (w.clock[0] + alpha) / 60, p = harborPhase(w), wild = p !== ICE_PHASE.still, flash = this.strike(w, t, wild);
+    const t = (w.clock[0] + alpha) / 60, p = harborPhase(w), flash = this.strike(w, t, alpha);
     if (this.crystal) {
-      this.crystal.rotation.y = t * 0.5; this.crystal.scale.setScalar(0.72 * (1 + 0.05 * Math.sin(t * 9) + 0.16 * flash));
-      for (const m of this.glass) m.emissiveIntensity = wild ? 0.7 + 0.25 * Math.sin(t * 13) + 1.6 * flash : 0.15;
+      const st = w.lamp!.state, phase = p === ICE_PHASE.still ? LAMP_PHASE.mended : lampPhase(w), at = (st[LS.t] + alpha) / 60;
+      // how alive it is, 0 (dark) to 1, and how restless
+      const falter = st[LS.falter] ? 1 - st[LS.falter] / T(LAMP.falters) : 0, dip = falter > 0.55 ? 1 - ease((falter - 0.55) / 0.12) * (1 - ease((falter - 0.8) / 0.2)) : 1;
+      const live = phase === LAMP_PHASE.dark ? 0 : phase === LAMP_PHASE.flash ? 1 - ease((at / LAMP.flash - 0.45) / 0.45) : phase === LAMP_PHASE.mended ? (p === ICE_PHASE.still ? 1 : ease(at / 1.2)) : dip;
+      const wild = phase === LAMP_PHASE.wild ? 1 : 0, flare = st[LS.flare] ? Math.sin((Math.PI * (st[LS.flare] - alpha)) / T(LAMP.flares)) : 0;
+      this.crystal.rotation.y = wild ? t * 0.5 : phase === LAMP_PHASE.mended ? t * 0.12 : 0;
+      this.crystal.scale.setScalar(0.72 * (0.94 + 0.06 * live + 0.05 * wild * Math.sin(t * 9) + 0.16 * flash + 0.3 * flare));
+      for (const m of this.glass) {
+        m.color.copy(DEAD).lerp(GLASS, live);
+        m.emissiveIntensity = live * (wild ? 0.7 + 0.25 * Math.sin(t * 13) : 0.95 + 0.08 * Math.sin(t * 1.6)) + 1.6 * flash + 1.8 * flare;
+      }
+      this.spray.mesh.visible = falter > 0 && falter < 0.8; this.spray.u.uK.value = 1; this.spray.u.uTime.value = falter / 0.8;
     }
     if (!this.ice) return;
     const st = w.ice!.state, gone = ease((st[IS.road] ? st[IS.road] + alpha : 0) / T(BAY.melts)), calm = p >= ICE_PHASE.store;
@@ -117,43 +126,79 @@ export class HarborRockView {
     this.drops.mesh.visible = this.ice.visible && calm; this.drops.u.uK.value = 1 - gone; this.drops.u.uTime.value = t;
   }
 
-  /** The bolts in the air at t; how bright the newest is, 0..1. */
-  private strike(w: World, t: number, wild: boolean): number {
-    const B = this.bolts, [lx, ly, lz] = this.lamp;
+  /** One bolt from the lantern to `foot`, `k` of its brightness left; `n` gives it its shape, `big` its size. */
+  private bolt(foot: V3, k: number, n: number, big: number): void {
+    const B = this.bolts, [lx, ly, lz] = this.lamp, d = Math.hypot(foot[0] - lx, foot[2] - lz) || 1, top: V3 = [lx + ((foot[0] - lx) / d) * RIM, ly, lz + ((foot[2] - lz) / d) * RIM];
+    for (const s of strikeStrands(top, foot, 2, n * 1.37)) if (s.kind !== 'fork' || hash(n + s.half) > 0.3) B.line(s.pts, s.half * 1.25 * big, s.i * k);
+    // where it comes down it runs out over the water, or over the wet stone
+    for (let j = 0; j < 7; j++) {
+      const a = (j + hash(n * 2.9 + j)) * 0.9, r = (1.6 + 2.6 * hash(n * 4.1 + j)) * big, end: V3 = [foot[0] + Math.cos(a) * r, foot[1] + 0.08, foot[2] + Math.sin(a) * r];
+      B.line(channel([foot[0], foot[1] + 0.1, foot[2]], end, n + j * 3.3, segsFor(r, 4, 8), 0.2), 0.05, 0.9 * k);
+    }
+    B.dot([foot[0], foot[1] + 0.4, foot[2]], -4.2 * big, 1.5 * k);
+    B.dot(top, -3.4, 1.4 * k);
+  }
+
+  /** The bolts in the air now; how bright the newest is, 0..1. */
+  private strike(w: World, t: number, alpha: number): number {
+    const B = this.bolts, [lx, ly, lz] = this.lamp, st = w.lamp!.state, b = w.bodies, phase = lampPhase(w), still = harborPhase(w) === ICE_PHASE.still;
     let newest = 0;
     B.begin();
-    if (wild && this.placed) {
-      for (let n = Math.floor((t - FADE) / EVERY) - 1; n <= Math.floor(t / EVERY); n++) {
-        const { at, spot } = bolt(n), k = fadeOf(t - at, FADE);
-        if (k <= 0) continue;
-        newest = Math.max(newest, k);
-        const [sx, sy] = byStore(w, [STRUCK[spot][0] + 2.4 * (hash(n * 5.3) - 0.5), STRUCK[spot][1] + 2.4 * (hash(n * 7.9) - 0.5)]);
-        const foot: V3 = [sx, this.sea(spot), sy], d = Math.hypot(foot[0] - lx, foot[2] - lz) || 1;
-        const top: V3 = [lx + ((foot[0] - lx) / d) * RIM, ly, lz + ((foot[2] - lz) / d) * RIM];
-        for (const s of strikeStrands(top, foot, 2, n * 1.37)) if (s.kind !== 'fork' || hash(n + s.half) > 0.3) B.line(s.pts, s.half * 1.25, s.i * k);
-        // where it comes down it runs out over the water, or over the wet stone
-        for (let j = 0; j < 7; j++) {
-          const a = (j + hash(n * 2.9 + j)) * 0.9, r = 1.6 + 2.6 * hash(n * 4.1 + j), end: V3 = [foot[0] + Math.cos(a) * r, foot[1] + 0.08, foot[2] + Math.sin(a) * r];
-          B.line(channel([foot[0], foot[1] + 0.1, foot[2]], end, n + j * 3.3, segsFor(r, 4, 8), 0.2), 0.05, 0.9 * k);
-        }
-        B.dot([foot[0], foot[1] + 0.4, foot[2]], -4.2, 1.5 * k);
-        B.dot(top, -3.4, 1.4 * k);
+    if (this.placed) {
+      const [x, y] = w.lamp!.at, age = (st[LS.age] - 1 + alpha) / 60, n = st[LS.bolts];
+      if (st[LS.age] && age < FADE) {
+        newest = fadeOf(age, FADE);
+        // on somebody dry it is a thin one
+        if (newest > 0) this.bolt([x, this.floor(w, x, y), y], newest, n, !st[LS.struck] || st[LS.threw] ? 1 : 0.6);
       }
-      // what is loose in the lantern and in the arch between two bolts
-      B.dot([lx, ly, lz], -4.4, 0.5 + 0.12 * Math.sin(t * 11) + 0.7 * newest);
-      B.dot(this.well, -3.6, 0.55 + 0.1 * Math.sin(t * 9 + 1) + 0.6 * newest);
-      const beat = Math.floor(t * 5);
-      for (let j = 0; j < 3; j++) {
-        if (hash(beat * 1.9 + j) < 0.35) continue;
-        const a = hash(beat + j * 7.7) * 6.28, c = this.well, k = 1 - (t * 5 - beat);
-        B.line(channel(c, [c[0] + Math.cos(a) * 1.7, c[1] - 0.9 + 1.8 * hash(beat + j), c[2] + Math.sin(a) * 1.3], beat + j * 5.1, 6, 0.16), 0.035, 0.9 * k);
+      if (lampWild(w)) {
+        // whom the next one is for: sparks run over the ground to their feet, and the lantern draws breath
+        const i = st[LS.aim] - 1, near = i >= 0 && st[LS.next] <= T(LAMP.picks) ? 1 - (st[LS.next] - alpha) / T(LAMP.picks) : 0;
+        if (near > 0) {
+          const gx = b.x[i], gz = b.y[i], gy = this.floor(w, gx, gz), beat = Math.floor(t * 18);
+          for (let j = 0; j < 6; j++) {
+            const a = j * 1.047 + hash(beat + j * 1.3), r = 1.9 - 1.1 * near + 0.5 * hash(beat * 1.7 + j);
+            B.line(channel([gx + Math.cos(a) * r, gy + 0.06, gz + Math.sin(a) * r], [gx + Math.cos(a + 0.5) * 0.3, gy + 0.15 + 0.9 * near * hash(beat + j), gz + Math.sin(a + 0.5) * 0.3], beat + j * 4.7, 6, 0.22), 0.045, 0.5 + 0.8 * near);
+          }
+          B.dot([lx, ly, lz], -4.2, 1.1 * near);
+        }
+        // what is loose in the lantern and in the arch between two bolts
+        const flare = st[LS.flare] ? 1 : 0, calm = st[LS.falter] && st[LS.falter] < 0.45 * T(LAMP.falters) && st[LS.falter] > 0.2 * T(LAMP.falters) ? 0 : 1;
+        B.dot([lx, ly, lz], -4.4, 0.5 + 0.12 * Math.sin(t * 11) + 0.7 * newest);
+        B.dot(this.well, -3.6, calm * (0.55 + 0.1 * Math.sin(t * 9 + 1) + 0.6 * newest + 1.1 * flare));
+        this.loose(t, calm * (3 + 11 * flare), 1 + 1.5 * flare);
+      } else if (phase === LAMP_PHASE.flash) {
+        // everything in it at once
+        const at = (st[LS.t] + alpha) / 60;
+        for (let j = 0; j < ALL; j++) {
+          const k = fadeOf(at - (SPREAD * j) / ALL, FADE);
+          if (k <= 0) continue;
+          newest = Math.max(newest, k);
+          const a = Math.PI - 0.1 + ((j * 4) % ALL) * ((Math.PI + 0.45) / (ALL - 1)), r = OUT[0] + (OUT[1] - OUT[0]) * hash(j * 3.7), fx = lx + Math.cos(a) * r, fz = lz + Math.sin(a) * r;
+          this.bolt([fx, this.floor(w, fx, fz), fz], k, 900 + j, 1.15);
+        }
+        const k = 1 - ease(at / LAMP.flash);
+        B.dot([lx, ly, lz], -7, 1.8 * k); B.dot(this.well, -6, 1.8 * k);
+        this.loose(t, 10 * k, 2.1);
+      } else if (phase === LAMP_PHASE.mended || still) {
+        const k = still ? 1 : ease(st[LS.t] / T(1.2));
+        B.dot([lx, ly, lz], -4.8, (0.8 + 0.03 * Math.sin(t * 1.6)) * k); B.dot(this.well, -3.4, 0.5 * k);
       }
     }
     B.end();
     return newest;
   }
+  /** Short arcs that leap off the crystal, `n` at once, `far` times their usual reach. */
+  private loose(t: number, n: number, far: number): void {
+    const beat = Math.floor(t * 5), c = this.well, k = 1 - (t * 5 - beat);
+    for (let j = 0; j < n; j++) {
+      if (hash(beat * 1.9 + j) < 0.35) continue;
+      const a = hash(beat + j * 7.7) * 6.28;
+      this.bolts.line(channel(c, [c[0] + Math.cos(a) * 1.7 * far, c[1] - 0.9 + 1.8 * hash(beat + j) * far, c[2] + Math.sin(a) * 1.3 * far], beat + j * 5.1, 6, 0.16), 0.035 * far, 0.9 * k);
+    }
+  }
   /** The height a bolt comes down at: the sea's, or the wet rock's. */
-  private sea(spot: number): number { const [x, y] = STRUCK[spot]; return yOf(x < -43 && x > -66 && y > 40 && y < 56 ? -12 : -13) + 0.06; }
+  private floor(w: World, x: number, y: number): number { return yOf(inLampReach(w, x, y) ? -12 : -13) + 0.06; }
 
   hide(): void { this.group.removeFromParent(); this.bolts.mesh.removeFromParent(); }
 }

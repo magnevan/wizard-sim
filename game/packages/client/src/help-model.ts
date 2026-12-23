@@ -203,6 +203,9 @@ function payload(spec: SpellSpec, k: number, unit: string, out: Metric[], arm = 
   }
 }
 
+/** The chance, in %, that one hit of so many Lightning runes stuns a wizard-sized body (shockRef): x / (1 + x). */
+const stunChance = (runes: number): number => { const x = STATUS.shockRate * runes; return Math.round((100 * x) / (1 + x)); };
+
 /** The statuses one hit leaves, after its payload: Burn is a share of its Fire damage; Chill grows with each Cold rune; Stun and Knockdown are chances. */
 function statuses(spec: SpellSpec, out: Metric[]): void {
   if (spec.heal) return;
@@ -210,9 +213,7 @@ function statuses(spec: SpellSpec, out: Metric[]): void {
   if (fire && !spec.scald) out.push({ key: 'burn', label: 'BURN', v: fire.v * STATUS.burnShareFire, unit: fire.unit });
   const frost = STATUS.chillPerRune * (count(spec, 'cold') + STATUS.iceChill * count(spec, 'ice')); // by rune (hit.ts)
   if (frost) out.push({ key: 'chill', label: 'FROST', v: frost, unit: '', hidden: spec.channel });
-  // the chance one hit stuns a wizard-sized body (shockRef): x / (1 + x)
-  const x = STATUS.shockRate * count(spec, 'lightning');
-  if (x) out.push({ key: 'stun', label: 'STUN CHANCE', v: Math.round((100 * x) / (1 + x)), unit: '%', hidden: spec.channel });
+  if (count(spec, 'lightning')) out.push({ key: 'stun', label: 'STUN CHANCE', v: stunChance(count(spec, 'lightning')), unit: '%', hidden: spec.channel });
   // and the chance one Earth hit floors one
   const weight = knockWeight(spec);
   if (weight) out.push({ key: 'knock', label: 'KNOCKDOWN CHANCE', v: knockChance(weight), unit: '%', hidden: spec.channel });
@@ -308,8 +309,9 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
       if (inner.length) {
         const ic: Cast = sh === 'turret' ? 'force' : 'place', is = compile(inner, ic);
         const sub = spellNumbers(inner, ic, sh === 'turret' ? { ...is, charge: false } : is);
-        const k = sh !== 'turret' ? STRUCT.glyphPower : is.shape === 'missile' ? 0.5 : 1; // each time a glyph goes off; a tap: half a charged rock
-        for (const x of sub.metrics) if (x.key !== 'windup' && !(sh === 'turret' && x.key === 'reach')) m.push({ ...x, v: x.key.startsWith('dmg:') || x.key === 'heal' || x.key === 'burn' ? x.v * k : x.key === 'knock' ? knockChance(k * knockWeight(is)) : x.v });
+        const lies = is.shape === 'spring' || (is.shape === 'patch' && is.form === EL_ID('ice')); // a spring and caltrops keep their strength in a glyph, and only last shorter
+        const k = sh !== 'turret' ? (lies ? 1 : STRUCT.glyphPower) : is.shape === 'missile' ? 0.5 : 1; // each time a glyph goes off; a tap: half a charged rock
+        for (const x of sub.metrics) if (x.key !== 'windup' && !(sh === 'turret' && x.key === 'reach')) m.push({ ...x, v: x.key.startsWith('dmg:') || x.key === 'heal' || x.key === 'burn' || (sh !== 'turret' && x.key === 'chill') ? x.v * k : x.key === 'knock' ? knockChance(k * knockWeight(is)) : x.key === 'stun' && sh !== 'turret' ? stunChance(k * count(is, 'lightning')) : x.v });
         note = sub.note === 'CHARGED' ? '' : sub.note;
         if (sh !== 'turret') {
           m.push({ key: 'charges', label: 'GOES OFF', v: STRUCT.glyphCharges, unit: ' TIMES' });

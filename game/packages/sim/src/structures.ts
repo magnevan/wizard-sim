@@ -237,7 +237,6 @@ export function castStructure(w: World, src: number, spec: SpellSpec, face: numb
     case 'motes': s.motes[src] = STRUCT.motes; break;
     case 'glyph': case 'lineglyph': {
       const k = spec.shape === 'glyph' ? spawnDevice(w, src, DEVICE.glyph, spec, tx, ty) : spawnDevice(w, src, DEVICE.lineglyph, spec, hx, hy, tx, ty);
-      // one charge an element rune; the snare glyph (Sigil alone) has one
       if (k >= 0) { w.devices.timer[k] = T(STRUCT.glyphArm); w.devices.charges[k] = glyphFull(w, k); }
       break;
     }

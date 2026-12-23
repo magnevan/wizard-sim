@@ -249,7 +249,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
           spawnZone(w, ZONE.frost, src, only(EL.cold, nc), tx, ty, r, T(SHAPES.patchLife * (1 + SHAPES.lingerPerRune * (nc - 1)) * lasts), 0);
           for (let gy = -r; gy <= r; gy += CELL) for (let gx = -r; gx <= r; gx += CELL) {
             const c = gx * gx + gy * gy <= r * r ? cellAt(w, tx + gx, ty + gy) : -1;
-            if (c >= 0 && w.surf.kind[c] === SURF.water) touchFloor(w, c, EL.cold, 1 + SHAPES.lingerPerRune * (nc - 1));
+            if (c >= 0 && w.surf.kind[c] === SURF.water) touchFloor(w, c, EL.cold, (1 + SHAPES.lingerPerRune * (nc - 1)) * lasts);
           }
         }
         burstEvent(w, src, tx, ty, r, spec.look);

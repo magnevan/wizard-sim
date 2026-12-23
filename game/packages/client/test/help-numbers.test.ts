@@ -1,7 +1,7 @@
 // The F1 panel's damage and healing against what the sim's spells do: each spell is cast at somebody and the loss or gain compared.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
-import { BTN, KIND, NO_INPUT, N_EL, STATUS, T, createWorld, elementId, quantize, step, type PlayerInput, type World } from '@wizard-sim/sim';
+import { BTN, KIND, STRUCT, NO_INPUT, N_EL, STATUS, T, createWorld, elementId, quantize, step, type PlayerInput, type World } from '@wizard-sim/sim';
 import { spellNumbers } from '../src/help-model';
 
 const TARGET = 6;
@@ -56,6 +56,15 @@ describe('the numbers on the F1 panel are the sim\'s', () => {
     const s = 2, per = cast(q, BTN.force, T(s) + 40, friend, 40, 0) / s;
     expect(per / said(q, 'force')).toBeGreaterThan(0.89);
     expect(per / said(q, 'force')).toBeLessThan(1.1);
+  });
+  for (const q of [['earth'], ['lightning'], ['cold', 'earth']] as Element[][]) it(`a glyph, every time it goes off: ${q.join(' + ')}`, () => {
+    const g: Element[] = ['sigil', ...q];
+    expect(cast(g, BTN.area, 8, false, 0, 420) / (said(g, 'place') * STRUCT.glyphCharges)).toBeCloseTo(1, 1);
+  });
+  for (const q of [['life'], ['ice']] as Element[][]) it(`a glyph's ${q[0] === 'life' ? 'spring heals' : 'caltrops cut'} as much as the cast's, for glyphLasts as long`, () => {
+    const g: Element[] = ['sigil', ...q], lasts = (x: Element[]) => spellNumbers(x, 'place').metrics.find((m) => m.key === 'lasts')!.v;
+    expect(said(g, 'place')).toBeCloseTo(said(q, 'place'));
+    expect(lasts(g) / lasts(q)).toBeCloseTo(STRUCT.glyphLasts);
   });
   for (const [q, c, friend] of [
     [['fire'], 'conjure', false], [['fire', 'fire'], 'conjure', false], [['cold'], 'conjure', false], [['ice'], 'conjure', false], [['earth', 'earth'], 'conjure', false], [['lightning'], 'conjure', false], [['life'], 'conjure', true], [['life', 'life'], 'conjure', true],

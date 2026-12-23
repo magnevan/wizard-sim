@@ -1,7 +1,7 @@
 /**
  * The wards that concern you, as a row of chips on the HUD: first the ones you keep up (each costs you Concentration), on
- * yourself and on friends, then the ones friends keep up on you, with a dashed edge. A chip shows the ward's elements, in the
- * colour of the other wizard, who is also the hat in its corner. A click ends that ward.
+ * yourself and on friends, then the ones friends keep up on you, round and filled in the giver's colour. A chip shows the ward's elements; one you
+ * keep on a friend has their hat at its foot, one a friend gave you wears theirs. A click ends that ward.
  */
 import { EL, MAX_SEATS, N_EL, WARD, WARD_CLICK, elementName, wardsOn, type World } from '@wizard-sim/sim';
 import * as X from './art/px';
@@ -11,6 +11,8 @@ import { el as mk, img } from './hud-style';
 export interface WardChip { click: number; seat: number; stone: boolean; els: number[] }
 
 const SIZE = 44, GAP = 8, APART = 14;
+/** The widest the row grows (base px, up to the rune keyboard's frame): more chips than fit are drawn smaller. */
+const ROOM = 262;
 
 /** The wards seat i holds (its own first), then those it wears from friends. */
 export function wardChips(w: World, i: number): WardChip[] {
@@ -60,6 +62,8 @@ export class WardChips {
   /** The ward the button went down on. */
   private pressed: WardChip | null = null;
   private you = 0;
+  /** What the row is drawn at. */
+  private scale = 1;
 
   update(w: World, i: number): void {
     const list = wardChips(w, i), key = `${i}|${list.map((c) => `${c.click}:${c.seat}:${Number(c.stone)}:${c.els.join('+')}`).join('|')}`;
@@ -67,21 +71,27 @@ export class WardChips {
     this.key = key; this.you = i; this.over = -1; this.tip.classList.remove('on');
     let x = 0;
     this.chips = list.map((c, n) => {
-      if (n && c.click !== list[n - 1].click) x += APART;
+      if (c.click === WARD_CLICK.worn && list[n - 1]?.click !== c.click) x += APART;
       const e = mk('div', `wchip${c.click === WARD_CLICK.worn ? ' worn' : ''}${c.els.length > 1 ? ' two' : ''}`, mk('div', 'face'));
       for (const id of c.els.length ? c.els.slice(0, 2) : [EL.shield]) e.append(img(elementName(id)));
-      if (c.seat !== i) { e.style.setProperty('--team', team(c.seat).light); e.append(hat(c.seat)); }
+      if (c.seat !== i) { e.style.setProperty('--team', team(c.seat).light); e.style.setProperty('--fill', team(c.seat).dark); e.append(hat(c.seat)); }
       e.append(mk('div', 'x', '✕'));
       e.style.left = `${x}px`;
       const at = { c, x, e };
       x += SIZE + GAP;
       return at;
     });
+    this.scale = Math.min(1, ROOM / Math.max(1, x - GAP));
+    this.root.style.transform = this.scale < 1 ? `scale(${this.scale})` : '';
+    this.tip.style.transform = this.scale < 1 ? `scale(${1 / this.scale})` : ''; // its words stay readable
     this.root.replaceChildren(...this.chips.map((c) => c.e), this.tip);
   }
 
   /** The chip at (x, y) base px from the row's corner, or -1. */
-  at(x: number, y: number): number { return y < 0 || y > SIZE ? -1 : this.chips.findIndex((c) => x >= c.x && x <= c.x + SIZE); }
+  at(x: number, y: number): number {
+    const u = x / this.scale, v = (y - SIZE) / this.scale + SIZE; // (it shrinks toward its lower left corner)
+    return v < 0 || v > SIZE ? -1 : this.chips.findIndex((c) => u >= c.x && u <= c.x + SIZE);
+  }
 
   hover(n: number): void {
     if (n === this.over) return;
@@ -96,12 +106,11 @@ export class WardChips {
   /** The button went down over chip n (-1: none). True when the press is the row's. */
   press(n: number): boolean { this.pressed = n >= 0 && this.onDrop ? this.chips[n].c : null; return !!this.pressed; }
 
-  /** The button came up over chip n: the ward it went down on ends, if it is still the one there. True when the press was the row's. */
-  release(n: number): boolean {
+  /** The button came up over chip n: the ward it went down on ends, if it is still the one there. */
+  release(n: number): void {
     const p = this.pressed;
     this.pressed = null;
     const c = this.chips[n]?.c;
     if (p && c && c.click === p.click && c.seat === p.seat) this.onDrop?.(c.click, c.seat);
-    return !!p;
   }
 }

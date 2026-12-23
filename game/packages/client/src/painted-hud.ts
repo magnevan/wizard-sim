@@ -142,6 +142,8 @@ export class PaintedHud {
   private lastT = -1;
   /** Opens the rebind screen (set by the page that owns the menu). */
   onRebind: (() => void) | null = null;
+  /** The 3D view's canvas, which gets the pointer over the HUD unless a panel lies there. */
+  field: HTMLElement | null = null;
   /** True while another screen (the Esc menu, the report) is up: the keyboard's click is theirs then. */
   blocked: (() => boolean) | null = null;
   private readonly hint = mk('div', 'hint', 'Click to rearrange runes');
@@ -238,9 +240,12 @@ export class PaintedHud {
   /** Whether a click may rearrange runes now: calm, and your wizard standing still. */
   private quiet(): boolean { return this.lastT - this.at.t >= STILL && this.calm(); }
 
-  /** The ward chip under the pointer, or -1. */
+  /** Left presses on a ward's chip, for the game's own mouse (KeyboardMouse.hud): the wizard doesn't walk there. */
+  readonly wardPress = { press: (e: PointerEvent): boolean => this.wards.press(this.overWard(e)), release: (e: PointerEvent): void => this.wards.release(this.overWard(e)) };
+
+  /** The ward chip under the pointer, or -1; also -1 where a panel lies over the view. */
   private overWard(e: MouseEvent): number {
-    if (!this.shown || this.blocked?.()) return -1;
+    if (!this.shown || this.blocked?.() || e.target !== this.field) return -1;
     const { x, y, w } = this.box, k = w / ROOT_W;
     return this.wards.at((e.clientX - x) / k - LEFT.x - 22, (e.clientY - y) / k - this.wardsY);
   }
@@ -252,13 +257,10 @@ export class PaintedHud {
   }
 
   private down(e: PointerEvent): void {
-    // a press on a ward is the HUD's alone: the wizard doesn't walk there
-    if (e.button === 0 && e.buttons === 1 && this.wards.press(this.overWard(e))) { this.press = null; e.stopImmediatePropagation(); e.preventDefault(); return; }
     this.press = e.button === 0 && e.buttons === 1 && !e.shiftKey && this.overKeys(e) && this.quiet() ? { x: e.clientX, y: e.clientY, ms: e.timeStamp } : null;
   }
 
   private up(e: PointerEvent): void {
-    if (e.button === 0 && this.wards.release(this.overWard(e))) return;
     const p = this.press;
     this.press = null;
     if (!p || e.button !== 0 || e.timeStamp - p.ms > CLICK_MS || Math.hypot(e.clientX - p.x, e.clientY - p.y) > CLICK_PX || !this.overKeys(e) || !this.calm()) return;

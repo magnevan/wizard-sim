@@ -124,11 +124,11 @@ export function sendRaiders(w: World, there = false): void {
   }
 }
 
-/** The way out: the west gate, the gorge bridge, round the end of the glass and north. */
+/** The way out: the west gate, the gorge bridge, west along the dark line, and out over the gully by the log road. */
 function wayOut(def: RoomDef, k: number): [number, number] | undefined {
-  const gate = siteOf(def).west, end = endOf(def);
-  if (!gate || !end) return undefined;
-  return ([[gate[0] + 3, gate[1]], [end[0] + 20, gate[1]], [end[0] - 2, gate[1] - 1], [end[0] - 5, end[1] + 3], [end[0] - 6, end[1] - 36]] as [number, number][])[k];
+  const { west: gate, logs } = siteOf(def), end = endOf(def);
+  if (!gate || !end || !logs) return undefined;
+  return ([[gate[0] + 3, gate[1]], [end[0] + 20, gate[1]], [end[0] - 2, gate[1] - 1], [end[0] - 9, end[1] + 5], [logs[0], logs[1] + 5], [logs[0], logs[1] - 24]] as [number, number][])[k];
 }
 
 /** Which place (0 to 3) raider i holds: by its slot, so they don't run in one file. */

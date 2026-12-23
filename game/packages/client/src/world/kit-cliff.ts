@@ -196,7 +196,7 @@ export function cliffDepthMap(tri: ArrayLike<number>): Float32Array {
 }
 
 /** One copy of the run as a floor's side sees it: from a point (x, y on the plan, u; z in three's y) to the model's own x, y and z (u). */
-export type RockView = { h: number; copy: CliffCopy; at: (x: number, y: number, z: number) => [number, number, number] };
+export type RockView = { /** the top and foot (three's y) of the gully it lines (kit-render.ts GULLY) */ gully?: [number, number]; h: number; copy: CliffCopy; at: (x: number, y: number, z: number) => [number, number, number] };
 /** A face's copies as its floor's sides see them; `M` u per metre. Laid as kit-render.ts cliffFace draws them. */
 export function cliffViews(pts: number[][], h: number, low: number, inset: boolean, sink: number, M: number, stop?: [boolean, boolean]): RockView[] {
   const sh = cliffScale(h, low, sink), sd = CLIFF.depth / CLIFF.deep, y0 = (low - sink) * M, out = cliffOut(inset);

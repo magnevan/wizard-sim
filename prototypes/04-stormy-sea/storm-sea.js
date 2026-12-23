@@ -135,8 +135,8 @@ export const sheetFragment = /* glsl */ `
     float s=dot(vP,wGo), c=dot(vP,vec2(-wGo.y,wGo.x)), per=wPer;
     float gone=wCrest-vS-0.6, age=mod(gone,per)/wSpeed, nth=wCount+floor(gone/per);                          // s since the wave came over the edge here
     float lobes=0.72+0.50*vn(vec2(c*0.36,nth*3.7))+0.18*(tn(vec2(c*1.3,nth+5.0))-0.5)+0.45*(tn(vP*0.75+nth*1.7)-0.5);
-    float R=wReach*lobes, inT=1.05*sqrt(max(wReach/5.0,1.0)), outT=2.5;
-    float run=1.0-pow(1.0-clamp(age/inT,0.0,1.0),2.2), ebb=clamp((age-inT-0.15)/outT,0.0,1.0);
+    float R=wReach*lobes, inT=1.05*sqrt(max(wReach/5.0,1.0)), hurry=min(1.0,per/wSpeed/(inT+2.65)), wait=0.15*hurry, outT=2.5*hurry; inT*=hurry;   // waves that come quickly leave less time to drain
+    float run=1.0-pow(1.0-clamp(age/inT,0.0,1.0),2.2), ebb=clamp((age-inT-wait)/outT,0.0,1.0);
     float front=R*run*(1.0-ebb*ebb*1.02);
     float inside=front-vIn;                                               // u behind the sheet's edge
     float on=smoothstep(0.0,0.10,inside)*step(0.0001,age);

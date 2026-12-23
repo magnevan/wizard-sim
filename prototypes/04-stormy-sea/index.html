@@ -37,7 +37,7 @@ const press = (i, f) => { $(i).onclick = () => { f(); show(); }; };
 press('calm', () => { state.stormTo = state.stormTo ? 0 : 1; if (state.paused) state.storm = state.stormTo; }); press('slow', () => { state.slow = state.slow < 1 ? 1 : .3; }); press('pause', () => { state.paused = !state.paused; });
 let sharp = Math.min(devicePixelRatio || 1, 2);
 function fit() { const W = stage.clientWidth, H = stage.clientHeight, w = Math.min(W, H * 16 / 9); $('sea').style.width = w + 'px'; $('sea').style.height = H + 'px'; const h = Math.min(H, w / .62); $('sea').style.height = h + 'px'; size(w, h, sharp); }
-const start = (d) => { Object.assign(state, d || {}); state.storm = state.stormTo; if (matchMedia('(prefers-reduced-motion: reduce)').matches && !film) state.paused = true; show(); };
+const start = (d) => { const { wild, ...kept } = d || {}; Object.assign(state, kept); state.storm = state.stormTo; if (matchMedia('(prefers-reduced-motion: reduce)').matches && !film) state.paused = true; show(); };
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
 new ResizeObserver(() => { if (!film) { fit(); draw(); } }).observe(stage);
 ready.then(() => {

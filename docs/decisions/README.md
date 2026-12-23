@@ -43,6 +43,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-23 · [A mixed-in rune counts in full, a doubled rune counts 1.2](design/2026-12-23-a-doubled-rune-counts-more.md)
 - 2026-12-23 · [Burn comes from Fire's own damage, has no ceiling, and never cools when hit again](design/2026-12-23-burn-from-fire-alone.md)
+- 2026-12-23 · [Every glyph goes off three times, and runes make each blast stronger](design/2026-12-23-glyphs-go-off-three-times.md)
 - 2026-12-23 · [Playtest notes: stronger wards, faster walking, no range limits](design/2026-12-23-playtest-numbers.md)
 - 2026-12-22 · [Pointing at somebody aims at them](design/2026-12-22-aim-at-the-body-under-the-cursor.md) · *proposed*
 - 2026-12-22 · [Dispelling an ally, a boiling puddle and a full charge get their looks](design/2026-12-22-dispel-boil-full-looks.md)
@@ -110,6 +111,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [The shield fight stands just past the bridge, between a dry gully and a raised strip](design/2026-12-23-shield-fight-on-the-map.md)
 - 2026-12-23 · [The Water stop is the academy's basin, run dry, with its well beside it at the gorge's edge](design/2026-12-23-the-dry-basin.md)
 - 2026-12-23 · [The fight at the Water well: clear it any way you like, then Water does it best](design/2026-12-23-the-fight-at-the-water-well.md)
+- 2026-12-23 · [Once you have Water, the guards' yard is on fire, and Water is the best way to save it](design/2026-12-23-the-yard-on-fire.md)
 - 2026-12-23 · [The shield fight ends with something having got past the wall](design/2026-12-23-what-got-past-the-wall.md)
 - 2026-12-22 · [The battery's crystal comes apart, and can be put back together](design/2026-12-22-battery-crystal.md)
 - 2026-12-22 · [The battery's crystal bursts with the field clear, one Fire cast lights it, and somebody you know leads you west](design/2026-12-22-crystal-bursts.md)
@@ -208,6 +210,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [The sim remembers which casts each wizard has used](code/2026-12-23-prompts-gone-once-used.md)
 - 2026-12-23 · [Shots fly over low water](code/2026-12-23-shots-over-low-water.md)
 - 2026-12-23 · [The basin's water is a circle that grows, not wet floor](code/2026-12-23-the-pond-is-a-rule.md)
+- 2026-12-23 · [The burning yard is a mode of its own, and its straw is bodies](code/2026-12-23-the-yard-on-fire.md)
 - 2026-12-22 · [The armillary's silence is read off the drum, and only sound and view change](code/2026-12-22-armillary-silence.md)
 - 2026-12-22 · [Which caption shows is sim state, read off the world](code/2026-12-22-captions-in-state.md)
 - 2026-12-22 · [Cheats travel in the player's input](code/2026-12-22-cheats-in-the-input.md)

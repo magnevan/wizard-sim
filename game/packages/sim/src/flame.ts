@@ -831,15 +831,6 @@ function pushCart(w: World): void {
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (f.tag[i] === FTAG.pusher && b.kind[i] === KIND.enemy) { if (far > 0) f.spotY[i] = FLAME.lineY - far - 1.7; else flee(w, i); }
 }
 
-/** The fight already won, for a start past it: the wall stands shut, the guard holds it, and Shield is the party's. */
-export function flameAtEnd(w: World): void {
-  const st = w.flame!.state, o = at(w);
-  st[FS.on] = 1; st[FS.phase] = FLAME_PHASE.done; st[FS.shut] = T((FLAME.pylons[1] - shutAt(w)) / FLAME.shutPace) + T(30);
-  closeGlass(w, 1, shutAt(w), o.from);
-  guard(w, FLAME.after[0], FLAME.after[1]);
-  grantRoute(w, EL.shield, ROUTE.shield);
-}
-
 /** The room each tick, after the seats and before the enemies. */
 export function tickFlame(w: World): void {
   const st = w.flame!.state, o = at(w);
@@ -868,6 +859,18 @@ export function tickFlame(w: World): void {
   stampers(w);
   relieve(w);
   volleys(w);
+}
+
+/** The fight won and its wall shut from end to end, for a start past it. */
+export function flameWon(w: World): void {
+  const st = w.flame?.state;
+  if (!st) return;
+  st[FS.on] = 1;
+  grantRoute(w, EL.shield, ROUTE.shield);
+  burned(w);
+  st[FS.shut] = T((FLAME.pylons[1] - shutAt(w)) / FLAME.shutPace) + 1;
+  closeGlass(w, 1, glassEnd(w), at(w).from);
+  w.events.length = 0;
 }
 
 /** The route's checkpoints with one more: free play stays the last. */

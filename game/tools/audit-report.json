@@ -1,7 +1,7 @@
 {
   "when": "npm run audit",
   "pairs": 1400,
-  "inert": 162,
+  "inert": 176,
   "summary": [
     {
       "addition": "arcane on self",
@@ -104,10 +104,37 @@
         "life",
         "life+life",
         "life+cold",
+        "life+sigil",
         "life+fire",
         "life+earth",
+        "sigil+earth"
+      ]
+    },
+    {
+      "addition": "cold on place",
+      "count": 8,
+      "queues": [
+        "life",
+        "life+life",
+        "life+cold",
+        "life+lightning",
+        "life+sigil",
+        "life+earth",
         "arcane+sigil",
-        "sigil"
+        "sigil+earth"
+      ]
+    },
+    {
+      "addition": "water on place",
+      "count": 7,
+      "queues": [
+        "water+life",
+        "life",
+        "life+life",
+        "life+sigil",
+        "life+earth",
+        "arcane+sigil",
+        "sigil+earth"
       ]
     },
     {
@@ -174,6 +201,18 @@
       ]
     },
     {
+      "addition": "fire on place",
+      "count": 6,
+      "queues": [
+        "life",
+        "life+sigil",
+        "life+fire",
+        "life+earth",
+        "arcane+sigil",
+        "sigil+earth"
+      ]
+    },
+    {
       "addition": "water on area",
       "count": 5,
       "queues": [
@@ -196,17 +235,6 @@
       ]
     },
     {
-      "addition": "cold on place",
-      "count": 5,
-      "queues": [
-        "life",
-        "life+life",
-        "life+cold",
-        "life+lightning",
-        "life+earth"
-      ]
-    },
-    {
       "addition": "lightning on self",
       "count": 5,
       "queues": [
@@ -215,16 +243,6 @@
         "life+cold",
         "life+lightning",
         "life+fire"
-      ]
-    },
-    {
-      "addition": "water on place",
-      "count": 4,
-      "queues": [
-        "water+life",
-        "life",
-        "life+life",
-        "life+earth"
       ]
     },
     {
@@ -238,21 +256,21 @@
       ]
     },
     {
-      "addition": "fire on place",
-      "count": 3,
-      "queues": [
-        "life",
-        "life+fire",
-        "life+earth"
-      ]
-    },
-    {
       "addition": "water on force",
       "count": 3,
       "queues": [
         "life+shield",
         "life+earth",
         "sigil+earth"
+      ]
+    },
+    {
+      "addition": "lightning on place",
+      "count": 3,
+      "queues": [
+        "life+lightning",
+        "life+sigil",
+        "arcane+sigil"
       ]
     },
     {
@@ -274,6 +292,15 @@
       ]
     },
     {
+      "addition": "arcane on place",
+      "count": 3,
+      "queues": [
+        "shield+earth",
+        "arcane+sigil",
+        "sigil+earth"
+      ]
+    },
+    {
       "addition": "lightning on force",
       "count": 2,
       "queues": [
@@ -287,6 +314,14 @@
       "queues": [
         "life+shield",
         "sigil+earth"
+      ]
+    },
+    {
+      "addition": "life on place",
+      "count": 2,
+      "queues": [
+        "life+sigil",
+        "shield+earth"
       ]
     },
     {
@@ -320,13 +355,6 @@
       ]
     },
     {
-      "addition": "lightning on place",
-      "count": 1,
-      "queues": [
-        "life+lightning"
-      ]
-    },
-    {
       "addition": "life on weapon",
       "count": 1,
       "queues": [
@@ -348,21 +376,7 @@
       ]
     },
     {
-      "addition": "life on place",
-      "count": 1,
-      "queues": [
-        "shield+earth"
-      ]
-    },
-    {
       "addition": "arcane on area",
-      "count": 1,
-      "queues": [
-        "shield+earth"
-      ]
-    },
-    {
-      "addition": "arcane on place",
       "count": 1,
       "queues": [
         "shield+earth"

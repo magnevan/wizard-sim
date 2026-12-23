@@ -7,7 +7,7 @@
  *   CALM    the cart falls to ash, whatever cinders are left bolt under the stranded boat, and Water reaches everybody.
  *   LESSON  the chain turns and the channel runs. The first water creeps in from under the spout; two cinders come out from under the
  *           boat and shrink back from it. It waits until one has been put out by Water, or both are gone, or a while has passed.
- *   FILL    the basin fills, and takes whatever burns in it.
+ *   FILL    the basin fills, and takes whatever burns in it. From here on the guards' yard burns (yard-fire.ts).
  *   RUN     one that was hiding in the chain house shoots out past the well and off down the road south, dropping fires. It keeps in sight of
  *           whoever follows and can be caught. Each fire burns until the last wizard is past it.
  *   DONE    it is out, or over the guards' wall.
@@ -22,7 +22,7 @@ import { stride } from './battery-guard';
 import { douseBlazes, kindle, MAX_BLAZES } from './blazes';
 import { CELL, T } from './config';
 import { EL } from './elements';
-import { FLAME_PHASE, FS, beforeFreePlay, flameAtEnd, flameOn } from './flame';
+import { FLAME_PHASE, FS, beforeFreePlay, flameWon, flameOn } from './flame';
 import { len } from './geom';
 import { BTN, type PlayerInput } from './input';
 import type { Mode } from './mode';
@@ -32,6 +32,7 @@ import { spawnAlly, spawnEnemy } from './spawn';
 import { drench } from './hit';
 import { floorDisc, snuffFloor, surfAt } from './surfaces';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
+import { callYardFire } from './yard-fire';
 import { EV, KIND, MAX_BODIES, MAX_SEATS, STATUS_BIT, SURF, type Basin, type World } from './world';
 
 type Pt = readonly [number, number];
@@ -342,7 +343,7 @@ export function tickBasin(w: World): void {
       if (t > T(BASIN.channel)) at[BP.front] = Math.min(BASIN.holds, at[BP.front] + BASIN.creep / 60);
       let left = false;
       for (let i = MAX_SEATS; i < MAX_BODIES; i++) left ||= g.tag[i] === BTAG.last && isCinder(w, i);
-      if (at[BP.front] >= BASIN.holds && (st[BA.learned] || !left || t > T(BASIN.waits))) go(w, BASIN_PHASE.fill);
+      if (at[BP.front] >= BASIN.holds && (st[BA.learned] || !left || t > T(BASIN.waits))) { go(w, BASIN_PHASE.fill); callYardFire(w); }
       return;
     }
     case BASIN_PHASE.fill:
@@ -380,6 +381,13 @@ function learn(w: World): void {
   }
 }
 
+/** The stop long over, for a start past it: the basin is full. */
+export function basinFull(w: World): void {
+  if (!w.basin) return;
+  go(w, BASIN_PHASE.done);
+  w.basin.at[BP.front] = 3 * BASIN.pond;
+}
+
 /** The dry basin, over the opening's own rules. */
 export function withBasin(m: Mode): Mode {
   const mine = (w: World): boolean => basinPhase(w) !== BASIN_PHASE.dormant;
@@ -396,7 +404,7 @@ export function withBasin(m: Mode): Mode {
     checkpoints: beforeFreePlay(m.checkpoints ?? [], { id: 'water', name: 'The dry basin: the dead well below the wall', apply: (w) => {
       m.checkpoints?.find((c) => c.id === 'shield')?.apply(w);
       if (!w.flame || !w.basin) return;
-      flameAtEnd(w);
+      flameWon(w);
       const b = w.bodies, [x, y] = byWell(w, BASIN.foot);
       for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) { b.x[i] = x + (i & 1) * 2; b.y[i] = y - 3 - (i >> 1) * 2; }
     } }),

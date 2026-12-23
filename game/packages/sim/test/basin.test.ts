@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ARCH, BA, BASIN, BASIN_PHASE, BP, BTAG, BTN, EL, KIND, NO_INPUT, T, basinRunner, basinSite, basinWellClear, bucketHand, byWell, createWorld, floorDisc, hashWorld, inPond, kindle, lineId,
-  restore, runeMax, snapshot, spawnEnemy, step, SURF, type World,
+  restore, runeMax, snapshot, spawnEnemy, step, SURF, yardFireCalled, type World,
 } from '../src';
 import { surfAt } from '../src/surfaces';
 import { atBasin, cinders, phase, play } from './basin-play';
@@ -93,7 +93,9 @@ describe('the dry basin', () => {
     idle(w, 0.1);
     expect(w.basin!.state[BA.learned]).toBe(1);
     expect(phase(w)).toBe(BASIN_PHASE.fill);
+    expect(yardFireCalled(w)).toBe(true); // the way it leads to burns from now on
     const late = mended();
+    expect(yardFireCalled(late)).toBe(false);
     at(late, [-2, -8]);
     idle(late, BASIN.calm + BASIN.waits + 0.2);
     expect(phase(late)).toBe(BASIN_PHASE.fill);

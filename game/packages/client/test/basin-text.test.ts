@@ -1,4 +1,4 @@
-// What the dry basin tells a player (basin-text.ts): the two keys it can't show, and where the opening ends.
+// What the dry basin tells a player (basin-text.ts): the two keys it can't show.
 import { describe, expect, it } from 'vitest';
 import { BA, BASIN, BASIN_PHASE, KIND, NO_INPUT, T, basinSite, createWorld, step, type World } from '@wizard-sim/sim';
 import { basinPrompt } from '../src/basin-text';
@@ -30,15 +30,5 @@ describe('the dry basin\'s prompts', () => {
     st[BA.cast] = 1;
     expect(head(w)).toBeUndefined();
     expect(head(w, 1)).toBe('You\'ve learned to call water');
-  });
-
-  it('the opening ends here: once the last one is gone, by the basin and all the way to the guards\' yard', () => {
-    const w = open(), st = w.basin!.state;
-    st[BA.phase] = BASIN_PHASE.run; st[BA.cast] = 1; stand(w, -30, 32);
-    expect(head(w)).toBeUndefined();
-    st[BA.phase] = BASIN_PHASE.done;
-    for (const [x, y] of [[0, -4], [-30, 32], [-81, 65]]) { stand(w, x, y); expect(head(w)).toBe('The opening ends here for now'); }
-    stand(w, 40, 0);
-    expect(head(w)).toBeUndefined();
   });
 });

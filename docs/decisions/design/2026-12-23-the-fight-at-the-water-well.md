@@ -33,4 +33,4 @@ One wizard alone keeps 82 of 100 health. With four blades swinging at one heap a
 
 **Rejected.** The runner starting on the near side of the well: it was cut down as it passed, and there was no chase. A line that explains Water beats fire: the spray shows it.
 
-**State.** Built, with stand-ins for the well, the chain house, and the spout. The opening ends here for now. The guards' yard on fire comes next.
+**State.** Built, with stand-ins for the well, the chain house, and the spout. As the basin begins to fill, [the guards' yard is burning](2026-12-23-the-yard-on-fire.md), and the last creature leads there.

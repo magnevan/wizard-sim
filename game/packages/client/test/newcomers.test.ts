@@ -18,16 +18,17 @@ function rig(ms = 16) {
 const mesh = () => new Mesh(undefined, new MeshStandardMaterial());
 
 describe('newcomers', () => {
-  test('a new person is drawn only once all of them is ready, one program at a time, and out of the haze from the start', () => {
-    const { folk, ready, made, frames, drawn } = rig(), man = new Group(), body = mesh(), sword = mesh();
-    man.add(body, sword); folk.add(man); frames(3);
-    expect(made).toEqual([body]);
+  test('a new person is drawn only once all of them is ready, a few programs at a time, and out of the haze from the start', () => {
+    const { folk, ready, made, frames, drawn } = rig(), man = new Group(), parts = [mesh(), mesh(), mesh(), mesh(), mesh()], [body, ...rest] = parts;
+    man.add(...parts); folk.add(man); frames(3);
+    expect(made).toEqual(parts.slice(0, 3));
     expect((body.material as MeshStandardMaterial).fog).toBe(false);
     ready.add(body.material as Material); frames();
-    expect(made).toEqual([body, sword]);
-    expect([body, sword].map(drawn)).toEqual([false, false]);
-    ready.add(sword.material as Material); frames();
-    expect([body, sword].map(drawn)).toEqual([true, true]);
+    expect(made).toEqual(parts.slice(0, 4));
+    expect(parts.some(drawn)).toBe(false);
+    for (const m of rest) ready.add(m.material as Material);
+    frames(2);
+    expect(parts.every(drawn)).toBe(true);
     expect(body.layers.mask).toBe(1);
   });
 
@@ -73,19 +74,44 @@ describe('newcomers', () => {
     expect([light.layers.mask, light.visible, cart.visible]).toEqual([1, true, true]);
   });
 
-  test('a body in the fight is kept back under a second, scenery three, whatever the driver says', () => {
+  test('a body in the fight is kept back a second and a half at most, scenery longer, whatever the driver says', () => {
     const { scene, bodies, frames, drawn } = rig(), goblin = mesh(), cart = mesh();
-    bodies.add(goblin); scene.add(cart); frames(40);
+    bodies.add(goblin); scene.add(cart); frames(80);
     expect([goblin, cart].map(drawn)).toEqual([false, false]);
     frames(20);
     expect([goblin, cart].map(drawn)).toEqual([true, false]);
-    frames(140);
+    frames(600);
     expect(drawn(cart)).toBe(true);
+  });
+
+  test('one dressed anew while it waits is drawn once the new look is ready', () => {
+    const { scene, ready, frames, drawn } = rig(), cart = mesh(), look = new MeshStandardMaterial();
+    scene.add(cart); frames(2);
+    cart.material = look; ready.add(look); frames(3);
+    expect(drawn(cart)).toBe(true);
+  });
+
+  test('programs that never say they are ready give way to the next', () => {
+    const { scene, made, frames } = rig(), carts = [mesh(), mesh(), mesh(), mesh()];
+    scene.add(...carts); frames(300);
+    expect(made).toHaveLength(3);
+    frames(100);
+    expect(made).toEqual(carts);
+  });
+
+  test('says who was drawn before they were ready, but not who was hidden or gone by then', () => {
+    const { n, bodies, frames } = rig(200), [goblin, hid, gone] = [mesh(), mesh(), mesh()];
+    goblin.name = 'goblin'; bodies.add(goblin, hid, gone); frames();
+    expect(n.compiling).toBe(3);
+    hid.visible = false; bodies.remove(gone);
+    const said: string[] = [];
+    for (let i = 0; i < 12; i++) { frames(); said.push(...n.early); }
+    expect(said).toEqual([expect.stringMatching(/^goblin after \d+ ms$/)]);
   });
 
   test('a body waits no longer on a slow machine', () => {
     const { bodies, frames, drawn } = rig(200), goblin = mesh();
-    bodies.add(goblin); frames(6);
+    bodies.add(goblin); frames(9);
     expect(drawn(goblin)).toBe(true);
   });
 
@@ -99,10 +125,10 @@ describe('newcomers', () => {
   });
 
   test('the world is left alone, and one taken away before its turn is not compiled', () => {
-    const { scene, world, made, frames } = rig(), wall = mesh(), first = mesh(), gone = mesh();
-    world.add(wall); scene.add(first, gone); frames();
-    scene.remove(gone); frames(200);
-    expect(made).toEqual([first]);
+    const { scene, world, made, frames } = rig(), wall = mesh(), first = [mesh(), mesh(), mesh()], gone = mesh();
+    world.add(wall); scene.add(...first, gone); frames();
+    scene.remove(gone); frames(500);
+    expect(made).toEqual(first);
     expect((wall.material as MeshStandardMaterial).fog).toBe(true);
   });
 });

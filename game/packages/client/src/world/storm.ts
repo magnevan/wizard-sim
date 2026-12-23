@@ -1,22 +1,21 @@
 /**
- * Where the sea is stormy: one map shared by today's water (kit-water.ts), which gives way there, and the stormy sea drawn in
- * its place (view3d/storm-sea.ts, which paints the map and sets the storm). Both ask stormAt, so one always takes over
- * where the other ends.
+ * The harbor's own sea: one map shared by the kit's water (kit-water.ts), which isn't drawn there, and the sea drawn in its
+ * place (view3d/storm-sea.ts, which paints the map and sets the storm). The map's edges lie where nobody can see them.
  */
 import * as THREE from 'three';
 
 const none = new THREE.DataTexture(new Uint8Array(4), 1, 1);
 none.needsUpdate = true;
 
-/** stMap: r how stormy a place may get, g calmed while goblins swim to the landings, b calmed round ice a wizard laid. stBox its box (scene x0, z0, 1 / width, 1 / depth), stK: the storm, 0 to 1, and how much of g counts. */
-export const STORM_U = { stMap: { value: none as THREE.Texture }, stBox: { value: new THREE.Vector4(0, 0, 1, 1) }, stK: { value: new THREE.Vector2(0, 0) } };
-
-/** Today's water is gone, and the stormy sea is all there, from here on up. */
-export const STORM_FULL = 0.2;
-/** And here even a whole triangle of today's water (3 u a side) lies inside that. */
-export const STORM_GONE = 0.9;
+/**
+ * stMap: r how wild a place may get, g calmed while goblins swim to the landings, b calmed round ice a wizard laid, a under the bay's
+ * ice. stBox: its box (scene x0, z0, 1 / width, 1 / depth). stK: the storm, 0 to 1; how much of g counts; how much of a; and 1 once this sea is there to be drawn.
+ */
+export const STORM_U = { stMap: { value: none as THREE.Texture }, stBox: { value: new THREE.Vector4(0, 0, 1, 1) }, stK: { value: new THREE.Vector4(0, 0, 0, 0) } };
 
 export const STORM_GLSL = /* glsl */ `
-uniform sampler2D stMap; uniform vec4 stBox; uniform vec2 stK;
-/** How stormy the sea is at p (scene x, z), 0 to 1. */
-float stormAt(vec2 p) { if (stK.x <= 0.0) return 0.0; vec3 m = textureLod(stMap, (p - stBox.xy) * stBox.zw, 0.0).rgb; return stK.x * m.r * (1.0 - stK.y * m.g) * (1.0 - m.b); }`;
+uniform sampler2D stMap; uniform vec4 stBox, stK;
+/** Is p (scene x, z) in the harbor's own sea, at least by u inside its edge? */
+bool harborSea(vec2 p, float by) { vec2 q = (p - stBox.xy) * stBox.zw, e = by * stBox.zw; return stK.w > 0.5 && q.x > e.x && q.y > e.y && q.x < 1.0 - e.x && q.y < 1.0 - e.y; }
+/** At p: x how wild the sea is, 0 to 1, y how free of ice the water is to move at all. */
+vec2 seaAt(vec2 p) { vec4 m = textureLod(stMap, (p - stBox.xy) * stBox.zw, 0.0); return vec2(stK.x * m.r * (1.0 - stK.y * m.g), 1.0 - stK.z * m.a) * (1.0 - m.b); }`;

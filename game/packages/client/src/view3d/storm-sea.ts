@@ -1,10 +1,10 @@
 /**
- * The stormy sea, drawn: the harbor's open water south of the ice, in place of today's water (world/kit-water.ts), which it
- * fades into on every side. The waves are two looping films baked in a worker as the harbor is made (world/sea-bake.ts) and
+ * The harbor's sea, drawn: all of its water, stormy south of the ice and calm at it, in place of the kit's (world/kit-water.ts).
+ * It ends where nobody can see both. The waves are two looping films baked in a worker as the harbor is made (world/sea-bake.ts) and
  * played by the sim's clock, so every screen of a match shows the same ones. How hard it storms is the sim's (storm.ts).
  *
  * One sheet of triangles rides along under the view, so its cost follows what is on screen. Where it storms comes from the
- * bay's own cells: calm over and near the ice, where goblins swim to the landings, and round ice a wizard has laid.
+ * bay's own cells: small swells at the ice, growing with the way from it, and still water round ice a wizard has laid.
  * why: code/2026-12-23-storm-sea-baked
  */
 import * as THREE from 'three';
@@ -13,13 +13,17 @@ import { tag } from '../census';
 import { opt, optNum } from '../dev-options';
 import type { Shore } from '../world/kit-water';
 import { STORM_GO, bakeSea, type Film, type SeaBake } from '../world/sea-bake';
-import { STORM_FULL, STORM_GLSL, STORM_U } from '../world/storm';
+import { STORM_GLSL, STORM_U } from '../world/storm';
 import { sceneX, sceneZ } from './scene-map';
 
-/** Its reach from the store's crystal, u: x from and to, y from and to, and over how many u it fades there. The rest of the sea is as it was. */
-const REACH = [-150, 30, 0, 150] as const, FADE = 24;
-/** u from the ice at which it starts, and at which it is all there; the same from a landing goblins swim to, and from ice a wizard has laid. */
-const FROM_ICE = [3, 13] as const, FROM_LANDING = [6, 13] as const, FROM_FLOE = [3.5, 7] as const;
+/** Its reach from the store's crystal, u: x from and to, y from and to. It holds the whole bay, and as much open sea as any view from the harbor shows. */
+const REACH = [-180, 60, -21, 170] as const;
+/** u from the ice at which the storm is all there; from the landing out in the open that goblins swim to, u within which it dies down meanwhile; and the same round ice a wizard has laid. */
+const FROM_ICE = 15, FROM_LANDING = [6, 13] as const, FROM_FLOE = [3.5, 7] as const;
+/** The quay's south side from that landing on (x, y, x, y from the crystal) lies in the lee of no ice: the storm comes right up to it, over so many u round it. */
+const STONE = [-14, 58, 18, 62] as const, TO_STONE = [3, 14] as const;
+/** How high the waves stand in the storm, and in the calmest water, as a share of the baked ones. */
+const WILD = 1.18, CALM = 0.27;
 /** s in which the sea settles round new ice, or rises again. */
 const SETTLES = 0.7;
 /** The sheet: cells across and down, and the smallest cell, u. It takes cells twice as wide when the view is too wide for them. */
@@ -43,32 +47,33 @@ vec4 film(sampler2DArray t, vec2 uv, vec4 f) { float at = fract(wTime * f.z) * f
 const mat2 TURN = mat2(0.921, -0.390, 0.390, 0.921);     // the chop is turned, so that the two never repeat together
 vec2 uvA(vec2 p) { return p * wFilmA.x; }
 vec2 uvB(vec2 p) { return TURN * p * wFilmB.x; }
-/** How much of the storm's height there is where it storms st: none in the band where today's water still shows. */
-float tall(float st) { return 1.18 * wHigh * smoothstep(${STORM_FULL.toFixed(2)}, 1.0, st); }`;
+/** How much of the baked waves' height there is where the sea is so wild, and so free of ice (seaAt). */
+float tall(vec2 sea) { return max(${WILD.toFixed(2)} * wHigh * sea.x, ${CALM.toFixed(2)} * sea.y); }`;
 
 const VERT = /* glsl */ `
-varying vec2 vP; varying vec2 vH;     // the water's height here (u), and how much it storms
+varying vec2 vP; varying vec3 vH;     // the water's height here (u), and how wild and how free it is
 uniform vec4 wSheet;                  // the sheet's corner (scene x, z), its cell (u), the calm sea's height
 ${SEA}
 void main() {
-  vec2 p = wSheet.xy + position.xz * wSheet.z; float st = stormAt(p), d = shoreD(p);
-  vP = p; vH = vec2(0.0, st);
-  if (st < 0.004 || d < -2.5) { gl_Position = vec4(0.0); return; }   // (its triangles shrink to nothing)
+  vec2 p = wSheet.xy + position.xz * wSheet.z; vec2 sea = seaAt(p); float d = shoreD(p);
+  vP = p; vH = vec3(0.0, sea);
+  if (d < -2.5) { gl_Position = vec4(0.0); return; }   // (its triangles shrink to nothing)
   vec3 a = (film(wMoveA, uvA(p), wFilmA).xyz * 2.0 - 1.0) * wFilmA.w, b = (film(wMoveB, uvB(p), wFilmB).xyz * 2.0 - 1.0) * wFilmB.w;
   b.xz = b.xz * TURN;
-  vec3 m = (a + b) * tall(st);
+  vec3 m = (a + b) * tall(sea);
   m.xz *= smoothstep(0.0, 2.5, d);
   // lower at the shore, so it stays under a quay's floor
   m.y = min(m.y, mix(1.45, 1.0 + 2.4 * max(wHigh, 1.0), smoothstep(0.0, 1.6, d))) * smoothstep(-1.2, 0.5, d);
+  // and no deep trough there: it would bare the ground that a wall stands on
+  m.y = max(m.y, mix(-0.05, -3.0, smoothstep(0.2, 3.5, d)));
   vH.x = m.y;
-  // in the band it lies a little over today's water, which waves a little too
-  float over = mix(0.17, -0.28, smoothstep(${STORM_FULL.toFixed(2)}, 0.7, st));
-  gl_Position = projectionMatrix * viewMatrix * vec4(p.x + m.x, wSheet.w + m.y + over, p.y + m.z, 1.0);
+  // (the storm's middle level lies lower, so that its crests stay under a quay's floor; under the ice it lies just below that)
+  gl_Position = projectionMatrix * viewMatrix * vec4(p.x + m.x, wSheet.w + m.y - mix(0.04, 0.28, sea.x * smoothstep(0.0, 3.0, d)), p.y + m.z, 1.0);
 }`;
 
 const FRAG = /* glsl */ `
 uniform vec3 wSun; uniform sampler2D wFoam; uniform float wFoamLod, wExposure; uniform mat3 wUnfilmA, wUnfilmB;
-varying vec2 vP; varying vec2 vH;
+varying vec2 vP; varying vec3 vH;
 ${SEA}
 /** The bubbles, lying on the water and pulled long the way the crests lie; bent by a slow noise so the picture's repeat doesn't show. */
 vec2 bubbles(float s, float c) { return textureLod(wFoam, (vec2(c * 0.80, s * 1.15) + 1.1 * (tn2(vP * 0.22 + 4.0) - 0.5) + 0.25 * (tn2(vP * 1.1) - 0.5)) / 8.0, wFoamLod).rg; }
@@ -78,16 +83,16 @@ vec3 unfilm(vec3 c) {
   return max(wUnfilmB * ((-b + sqrt(max(b * b + 4.0 * k * e, 0.0))) / (2.0 * k)), 0.0) * 0.6 / wExposure;
 }
 void main() {
-  float d = shoreD(vP), s = dot(vP, wGo), c = dot(vP, vec2(-wGo.y, wGo.x)), st = vH.y, full = smoothstep(${STORM_FULL.toFixed(2)}, 1.0, st);
+  float d = shoreD(vP), s = dot(vP, wGo), c = dot(vP, vec2(-wGo.y, wGo.x)), full = vH.y;
   if (d < -0.24) discard;   // (as today's water: walls cover the rest)
   vec2 drift = wTime * vec2(0.10, 0.07);
   // the surface here: the big waves and the chop are one slope, one height and one foam from now on
-  vec4 a = film(wSkinA, uvA(vP), wFilmA), b = film(wSkinB, uvB(vP), wFilmB); float t = max(tall(st), 0.15);
+  vec4 a = film(wSkinA, uvA(vP), wFilmA), b = film(wSkinB, uvB(vP), wFilmB); float t = max(tall(vH.yz), 0.15);
   vec2 slope = (a.xy * 4.0 - 2.0 + (b.xy * 4.0 - 2.0) * TURN * 0.9) * t;
   vec3 n = normalize(vec3(-slope.x, mix(1.0, clamp(a.z * 2.0 - 0.5, 0.35, 1.5), full), -slope.y));
   float lit = dot(n, wSun), fall = -dot(slope, wGo), h = vH.x;             // fall: over 0 on the side that faces where it is going
   float fine = fb(vec2(c * 2.6, s * 0.9) - drift * 1.7), brush = fb(vec2(c * 1.1, s * 0.34) + drift);
-  float up = clamp(0.40 + h * 0.36 + 0.26 * (brush - 0.5), 0.0, 1.0), face = smoothstep(0.05, 0.85, fall + 0.25 * (fine - 0.5));
+  float up = clamp(mix(0.50, 0.40, full) + h * mix(0.8, 0.36, full) + mix(0.42, 0.26, full) * (brush - 0.5), 0.0, 1.0), face = smoothstep(0.05, 0.85, fall + 0.25 * (fine - 0.5));
   vec3 storm = mix(vec3(0.014, 0.150, 0.265), vec3(0.024, 0.340, 0.450), smoothstep(0.08, 0.50, up));
   storm = mix(storm, vec3(0.070, 0.580, 0.590), smoothstep(0.38, 0.85, up) * (0.30 + 0.70 * face));
   storm = mix(storm, vec3(0.27, 0.80, 0.42), smoothstep(0.58, 1.02, up + 0.24 * (fine - 0.5)) * face * 0.95);   // light through the thin top
@@ -95,14 +100,12 @@ void main() {
   storm *= shade;
   storm += vec3(0.16, 0.25, 0.30) * smoothstep(0.50, 1.05, n.y) * smoothstep(-0.05, 0.65, -fall) * 0.75;        // the sky on the backs
   storm += vec3(1.0, 0.80, 0.50) * smoothstep(0.955, 0.995, dot(n, normalize(wSun + vec3(0.0, 0.72, 0.69)))) * 0.14;   // the low sun, on what leans right
-  // toward the calm water it brightens to that water's green
-  vec3 sunny = mix(vec3(0.02, 0.42, 0.47), vec3(0.10, 0.72, 0.64), smoothstep(0.15, 0.9, up)) * shade;
-  vec3 col = mix(sunny, storm, smoothstep(0.25, 0.85, st));
+  vec3 col = storm;
   // (the foam's whites are bluer than they should look: the opening's golden grade turns plain white to cream)
   // foam, one amount for all of it: folded water and the chop's own. One pattern then tears it
   float old = tn(vec2(c * 0.13, s * 0.24) - drift * 0.3), foam = 0.0, fresh = 1.0; vec2 bub = vec2(0.5);
   float much = (max(a.w * 0.95, 0.46 * smoothstep(0.38, 0.80, old + 0.25 * a.w)) + b.w * 0.30 * smoothstep(0.05, 0.5, a.w + 0.35 * up)) * (0.62 + 0.62 * tn(vec2(c * 0.55, s * 0.8) + 31.0));
-  much = clamp(much * mix(0.78, 1.0, smoothstep(0.3, 0.9, much)) * smoothstep(0.12, 0.65, st), 0.0, 0.97);
+  much = clamp(much * mix(0.78, 1.0, smoothstep(0.3, 0.9, much)) * mix(0.42, 1.0, smoothstep(0.0, 0.85, full)), 0.0, 0.97);
   if (much > 0.03) {
     bub = bubbles(s, c);
     // how fresh it is: 1 where a crest is folding now, 0 for old drifts. Fresh foam is thick and lit, old foam a pale web
@@ -122,7 +125,7 @@ void main() {
   vec3 white = mix(vec3(0.46, 0.64, 0.95), vec3(0.86, 0.90, 1.0), clamp(0.30 + 0.75 * lit + 1.5 * (bub.y - 0.5) + 0.25 * (fine - 0.45), 0.0, 1.0));
   white = mix(mix(col, vec3(0.48, 0.70, 0.96), 0.72), white, 0.35 + 0.65 * fresh);                             // the water shows through old foam
   col = mix(col, white, foam);
-  gl_FragColor = vec4(unfilm(pow(clamp(col, 0.0, 1.0), vec3(2.2))), smoothstep(0.004, ${STORM_FULL.toFixed(2)}, st) * smoothstep(-0.24, -0.10, d));
+  gl_FragColor = vec4(unfilm(pow(clamp(col, 0.0, 1.0), vec3(2.2))), smoothstep(-0.24, -0.10, d));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -204,7 +207,7 @@ export class StormSea {
     this.ready = true;
   }
 
-  /** The map as it is with no ice laid: r away from the frozen bay and inside REACH, g near the landings goblins swim to. */
+  /** The map as it is with no ice laid: r away from the bay's ice, g near the landing in the open, a under that ice. */
   private chart(w: World): Uint8Array<ArrayBuffer> {
     const { nx, ny } = this, px = new Uint8Array(nx * ny * 4), { bay } = iceSite(w), { gw, gh, w: W, h: H } = w.dims, [ox, oy] = byStore(w, [0, 0]);
     // u to the nearest cell that freezes, by two sweeps over the texels
@@ -221,8 +224,10 @@ export class StormSea {
     for (let j = ny - 1; j >= 0; j--) for (let i = nx - 1; i >= 0; i--) { pass(i, j, 1, 0); pass(i, j, 1, 1); pass(i, j, 0, 1); pass(i, j, -1, 1); }
     const [cx0, cy0, , cy1] = BAY.land[1];   // the causeway's end, the landing out in the open water
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-      const x = this.x0 + i - ox, y = this.y0 + j - oy, k = (j * nx + i) * 4, edge = smooth(0, FADE, Math.min(x - REACH[0], REACH[1] - x, REACH[3] - y));
-      px[k] = Math.round(255 * edge * smooth(FROM_ICE[0], FROM_ICE[1], far[j * nx + i]));
+      const x = this.x0 + i - ox, y = this.y0 + j - oy, k = (j * nx + i) * 4, ice = far[j * nx + i];
+      const stone = 1 - smooth(TO_STONE[0], TO_STONE[1], Math.hypot(x - Math.max(STONE[0], Math.min(STONE[2], x)), y - Math.max(STONE[1], Math.min(STONE[3], y))));
+      px[k] = Math.round(255 * smooth(0, FROM_ICE, ice * (1 + 2 * stone)));
+      px[k + 3] = Math.round(255 * (1 - smooth(0, 1.5, ice)));
       px[k + 1] = Math.round(255 * (1 - smooth(FROM_LANDING[0], FROM_LANDING[1], Math.hypot(x - cx0, y - (cy0 + cy1) / 2))));
     }
     return px;
@@ -276,10 +281,11 @@ export class StormSea {
     const t = (w.clock[0] + alpha) / 60, asked = opt('storm'), p = harborPhase(w), since = (w.ice!.state[IS.since] + alpha) / 60;
     if (this.placed !== loadedAt) { this.place(kit, ground(...byStore(w, [-28, 30])).y); this.placed = loadedAt; }
     if (this.toUpload.length) renderer.initTexture(this.toUpload.pop()!);
-    const k = this.ready && !this.toUpload.length && this.u.wSdf.value ? (asked ? optNum('storm', 1) : harborStorm(w)) : 0;
-    // the landing out in open water is calm from the cracking ice until the last of them is out
-    STORM_U.stK.value.set(k, p === ICE_PHASE.crack ? smooth(0, 2, since) : p === ICE_PHASE.swim ? 1 : p >= ICE_PHASE.over ? 1 - smooth(0, 3, since) : 0);
-    this.mesh.visible = k > 0 && this.cover(cam);
+    const there = this.ready && !this.toUpload.length && !!this.u.wSdf.value, storm = asked ? optNum('storm', 1) : harborStorm(w);
+    // the landing out in open water is calm from the cracking ice until the last of them is out; the bay moves once its ice has gone
+    const swims = p === ICE_PHASE.crack ? smooth(0, 2, since) : p === ICE_PHASE.swim ? 1 : p === ICE_PHASE.over ? 1 - smooth(0, 3, since) : 0;
+    STORM_U.stK.value.set(storm, swims, p < ICE_PHASE.swim ? 1 : p === ICE_PHASE.swim ? 1 - smooth(0, 3, since) : 0, there ? 1 : 0);
+    this.mesh.visible = there && this.cover(cam);
     if (!this.mesh.visible) return;
     this.settle(w, Math.max(0, Math.min(0.1, t - this.last))); this.last = t;
     this.u.wTime.value = t; this.u.wExposure.value = renderer.toneMappingExposure;
@@ -289,7 +295,7 @@ export class StormSea {
   }
 
   private middle: [number, number, number] = [0, 0, 0];
-  /** Lay the sheet under what the camera sees of the sea; false where none of that is stormy. */
+  /** Lay the sheet under what the camera sees of the sea; false where it sees none. */
   private cover(cam: THREE.PerspectiveCamera): boolean {
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     // (the highest crest, seen at the foot of the picture, belongs to water below it)
@@ -310,5 +316,5 @@ export class StormSea {
     return true;
   }
 
-  hide(): void { this.mesh.visible = false; STORM_U.stK.value.set(0, 0); }
+  hide(): void { this.mesh.visible = false; STORM_U.stK.value.w = 0; }
 }

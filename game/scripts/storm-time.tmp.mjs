@@ -9,7 +9,7 @@ try {
   await p.goto(ROOT + '?shot=harbor-over&at=harbor&cam=30&local=0', { timeout: 120000 });
   await p.waitForFunction(() => window.wizardSim?.view?.ready && !window.wizardSim.view.busy && window.wizardSim.view.stormSea?.ready && !window.wizardSim.view.stormSea.toUpload.length, { timeout: 400000, polling: 500 });
   const out = await p.evaluate(async (n, rounds) => {
-    const { view, world: w, gpu } = window.wizardSim, draw = view.draw.bind(view), sea = view.stormSea, gl = view.renderer.getContext(), px = new Uint8Array(4), o = sea.x0 + 151, q = sea.y0 + 1; view.draw = () => {};
+    const { view, world: w, gpu } = window.wizardSim, draw = view.draw.bind(view), sea = view.stormSea, gl = view.renderer.getContext(), px = new Uint8Array(4), o = sea.x0 + 181, q = sea.y0 + 22; view.draw = () => {};
     const e = gl.getExtension('WEBGL_debug_renderer_info'), res = { card: e && gl.getParameter(e.UNMASKED_RENDERER_WEBGL), size: [view.canvas.width, view.canvas.height] };
     for (const [name, x, y, cam] of [['by the broken road, half sea', -24, 56, 30], ['the outer quay', 4, 57, 30], ['pulled out', -40, 54, 82]]) {
       const t = { storm: [], today: [] }; view.camera.viewH = cam;

@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, yardLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
+import { flameOn, flameSite, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, yardLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -49,6 +49,7 @@ import { Pick, uprightOf } from './body-pick';
 import { Camera3D } from './camera3d';
 import { Lookout } from './lookout';
 import { BatteryLead, leadTo } from './battery-lead';
+import { FlameLead } from './flame-lead';
 import { Fader } from './fade';
 import { KitScene, sceneOf } from './kit-scene';
 import { sceneX, sceneZ, setSceneOrigin } from './scene-map';
@@ -114,6 +115,7 @@ export class View3D implements GameView {
   private readonly lookout = new Lookout();
   /** The camera's lead north at the battery's turrets. */
   private readonly batteryLead = new BatteryLead();
+  private flameLead = new FlameLead();
   private readonly courtLook = new CourtLook();
   readonly sun: THREE.DirectionalLight;
   readonly fader: Fader = new Fader([]);
@@ -597,7 +599,10 @@ export class View3D implements GameView {
       const north = this.batteryLead.frame(w.def, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH, leadTo(w, !!w.battery?.drive.some((k, s) => k >= 0 && this.isLocal(s))), (x1 - x0) / 2), east = this.batteryLead.east;
       // and leant towards someone waiting for you to follow (guide.ts)
       const lean = w.guide ? (this.guide ??= new GuideView(this.scene)).towards(w, (x0 + x1) / 2, (y0 + y1) / 2, dt) : { x: 0, y: 0 };
-      this.camera.follow([{ x: look.x + lean.x + east, y: look.y - north + lean.y - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt) }], dt);
+      // and west to the shield fight's cart, north to its archers (flame-lead.ts)
+      const fight = this.flameLead.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, dt, this.camera.viewH);
+      this.camera.pull = Math.max(look.pull, fight.pull);
+      this.camera.follow([{ x: look.x + lean.x + east + fight.x, y: look.y - north + lean.y + fight.y - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt) }], dt);
     }
     prof.end();
     const ground = (x: number, y: number, out = new THREE.Vector3()) => {
@@ -703,7 +708,9 @@ export class View3D implements GameView {
       else this.patients?.hide();
       if (sinkOf(w)) (this.sunk ??= new SunkRings(this.scene)).sync(w, now, (i) => this.drawnAt(w, i, alpha), ground, this.kit.loadedAt); else this.sunk?.hide();
       if (w.run) (this.survive ??= new SurviveView(this.scene)).sync(w, now, ground); else this.survive?.hide();
-      if (w.flame) (this.flame ??= new FlameView(this.scene)).sync(w, now, ground); else this.flame?.sync(w, now, ground);
+      const fight = flameOn(w) ? flameSite(w.def) : undefined;
+      if (this.flame && fight && this.flame.site !== fight) { this.flame.dispose(); this.flame = null; }
+      if (fight) (this.flame ??= new FlameView(this.scene, fight)).sync(w, now, ground); else this.flame?.hide();
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard
       if (w.drum) loadYard();
       loadGate(w);

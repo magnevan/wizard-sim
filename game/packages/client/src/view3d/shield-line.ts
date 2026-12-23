@@ -26,10 +26,13 @@ const LIP = 1.6, PARAPET = 0.1;
 const PAST = 1.5;
 /** u: about how far apart the pylons stand, and the straps across the channel. */
 const APART = 9.75, STRAP = 3.25;
-/** u past the glass's end, where the last lit pylon stands, that the channel runs on, dark: to the next pylon. */
+/** u past the glass's end, where the last lit pylon stands, that the channel runs on, dark, in a room without the shield fight: to the next pylon. */
 const BEYOND = 12;
 /** Seconds a pylon takes to wake, and to fall asleep. */
 const WAKE = 0.75, SLEEP = 1;
+/** Seconds an arm let go by the goblins hauling on it takes to spring up and settle, and how far up that is. */
+const SPRING = 0.9, HALF_UP = 0.42;
+const sprung = (k: number): number => (k <= 0 ? 0 : HALF_UP * (1 - (1 - k) ** 2 * Math.cos(k * 14)));
 /** The channel's half widths (u): the light's bed, the bronze lip, the stone; and the tops of the stone and the lip. */
 const BED = 0.25, RIM = 0.34, EDGE = 0.72, STONE_H = 0.2, RIM_H = 0.23;
 
@@ -190,7 +193,7 @@ class Pen {
   }
 }
 
-interface Pylon { x: number; g: number; metal: T.Mesh; metalAt: number; light: T.Mesh; lightAt: number; glow: T.Mesh; glowAt: number; k: number; drawn: number }
+interface Pylon { x: number; g: number; metal: T.Mesh; metalAt: number; light: T.Mesh; lightAt: number; glow: T.Mesh; glowAt: number; k: number; drawn: number; /** How far its west and east arm have sprung up since they were let go. */ spring: [number, number] }
 
 /** Unit sphere's triangles, for the balls. */
 const BALL = new T.SphereGeometry(1, 14, 8).toNonIndexed().attributes.position as T.BufferAttribute;
@@ -210,10 +213,11 @@ function spine(k: number): { x: number; y: number; lean: number }[] {
   return out;
 }
 
-/** Writes pylon p as it is at wakefulness `arms` (which overshoots a little) and light `lit`. */
-function pose(p: Pylon, z: number, arms: number, lit: number): void {
-  const m = new Pen(p.metal, p.metalAt), line = spine(arms);
+/** Writes pylon p as it is at wakefulness `arms` (which overshoots a little) and light `lit`; `sprung`: how far its west and east arm stand up by themselves. */
+function pose(p: Pylon, z: number, arms: number, lit: number, sprung: readonly [number, number] = [0, 0]): void {
+  const m = new Pen(p.metal, p.metalAt);
   for (const side of [-1, 1]) {
+    const line = spine(Math.max(arms, sprung[side < 0 ? 0 : 1]));
     const at = (i: number, j: number) => {
       const { x, y, lean } = line[i], s = i / RINGS, [u, v] = SECTION[j % SECTION.length];
       const wide = (0.11 + 0.4 * s * (1 - s)) * Math.min(1, (1 - s) * 1.9 + 0.02), deep = wide * 0.8;
@@ -252,7 +256,8 @@ function pose(p: Pylon, z: number, arms: number, lit: number): void {
 }
 
 /** `scene` puts a sim point in the kit's scene; `heightAt` is the kit's ground under a sim point, NaN where there is none. */
-export function shieldLine(site: BatterySite, scene: (x: number, y: number) => T.Vector3, heightAt: HeightAt) {
+/** `past`: the pylons beyond the glass's end that stay dark till the shield fight mends them, west to east (flamePylons), and where their channel ends. */
+export function shieldLine(site: BatterySite, past: { at: readonly number[]; from: number } | undefined, scene: (x: number, y: number) => T.Vector3, heightAt: HeightAt) {
   const [left, right] = site.gate, y = site.wallY, end = site.end?.[0] ?? left;
   const o = scene(right, y), dx = o.x - right, z = o.z;
   // the effects' scene is in sim space, the kit's is moved
@@ -260,9 +265,9 @@ export function shieldLine(site: BatterySite, scene: (x: number, y: number) => T
   fires.name = 'shield-line.fires'; fires.position.set(-dx, 0, y - z);
   /** The channel's light: each vertex's sim x and full colour, dark west of the glass. */
   const beds: { a: number; b: number; mesh: T.Mesh; from: number; to: number; dark: Rgb; lit: Rgb }[] = [];
-  const spans = Math.round((right - left) / APART);
+  const spans = Math.round((right - left) / APART), west = past?.from ?? end - BEYOND, dark = past?.at ?? [end - BEYOND + 1];
   const brink = site.brink;
-  for (const whole of stretchesOf(end - BEYOND, right + 1, y, heightAt)) {
+  for (const whole of stretchesOf(west, right + 1, y, heightAt)) {
     // at a ravine the channel ends with the glass, just past the pylon on its brink
     const s = !brink ? whole : whole.b > brink[1] ? { ...whole, a: Math.max(whole.a, brink[1] - PAST) } : { ...whole, b: Math.min(whole.b, brink[0] + PAST) };
     const stone = new Build(), metal = new Build(true), bed = new Build(), light = new Build(), glow = new Build(), shade = new Build(), roots: number[] = [], fans: number[] = [], g = s.g;
@@ -271,7 +276,7 @@ export function shieldLine(site: BatterySite, scene: (x: number, y: number) => T
     const upto = (p: number, q: number) => { const n = Math.max(1, Math.round((q - p) / APART)); return Array.from({ length: n + 1 }, (_, i) => p + (q - p) * i / n); };
     // (at a ravine a pylon stands on each brink, and the glass ends at it: battery-glass.ts)
     const at = main ? [...(brink && brink[1] > s.a ? upto(brink[1], left).slice(0, -1) : []), ...Array.from({ length: spans + 1 }, (_, i) => left + (right - left) * i / spans)]
-      : s.a < end ? [s.a + 1, ...(brink && brink[0] < s.b ? upto(end, brink[0]) : [end])] : evenly(s);
+      : s.a < end ? [...dark.filter((x) => x > s.a && x < s.b), ...(brink && brink[0] < s.b ? upto(end, brink[0]) : s.b >= end ? [end] : [])] : evenly(s);
     const rand = (i: number) => { const v = Math.sin(i * 127.1 + s.a * 3.7) * 43758.5; return v - Math.floor(v); };
     const { a, b } = s;
     // the kerbs, stone by stone, over a dark joint
@@ -319,7 +324,7 @@ export function shieldLine(site: BatterySite, scene: (x: number, y: number) => T
     }
     const glowBed = glow.p.length / 3;
     // the pylons: a stone ring, a bronze collar, and room for what moves
-    const own: Omit<Pylon, 'metal' | 'light' | 'glow' | 'k' | 'drawn'>[] = [];
+    const own: Omit<Pylon, 'spring' | 'metal' | 'light' | 'glow' | 'k' | 'drawn'>[] = [];
     for (const px of at) {
       const X = px + dx;
       for (let k = 0; k < 24; k++) {
@@ -346,7 +351,7 @@ export function shieldLine(site: BatterySite, scene: (x: number, y: number) => T
     const ms = stone.mesh(STONE), mm = metal.mesh(METAL), mb = bed.mesh(LIGHT), ml = light.mesh(BURN), mg = glow.mesh(GLOW), md = shade.mesh(SHADE);
     // the stone lies too low to throw more than the shade painted at its foot
     mm.castShadow = ms.receiveShadow = mm.receiveShadow = true;
-    for (const q of own) pylons.push({ ...q, metal: mm, light: ml, glow: mg, k: 0, drawn: -1 });
+    for (const q of own) pylons.push({ ...q, metal: mm, light: ml, glow: mg, k: 0, drawn: -1, spring: [0, 0] });
     beds.push({ a, b, mesh: mb, from: 0, to: bed.p.length / 3, dark: ASLEEP, lit: LIT }, { a, b, mesh: mg, from: 0, to: glowBed, dark: [0, 0, 0], lit: col(0xffc870, 0.45) });
     // what moves stays inside these, so they are never measured again
     md.renderOrder = 2;
@@ -358,7 +363,7 @@ export function shieldLine(site: BatterySite, scene: (x: number, y: number) => T
     if (typeof document !== 'undefined' && roots.length) group.add(tuftCards(roots, fans));
   }
   // the map's own tufts would stand through the stone, and through the glass's foot at the gorge's lips
-  clearEdgeGrass(end - BEYOND + dx, right + 1 + dx, z, EDGE + 0.3);
+  clearEdgeGrass(west + dx, right + 1 + dx, z, EDGE + 0.3);
   group.updateMatrixWorld(true);
   freeze(group);
   fires.updateMatrixWorld(true);
@@ -369,8 +374,8 @@ export function shieldLine(site: BatterySite, scene: (x: number, y: number) => T
     group,
     /** The orbs, beams and glow, for the effects' scene: there the colour grade leaves their white alone. */
     fires,
-    /** The glass stands east of sim x `from` (Infinity: nowhere); `t` is the sim's clock (s). */
-    update(from: number, t: number): void {
+    /** The glass stands east of sim x `from` (Infinity: nowhere); `t` is the sim's clock (s); `freed`: the pylon by sim x whose arms goblins haul down, and which of them (west, east) have been let go. */
+    update(from: number, t: number, freed?: { x: number; arms: readonly [boolean, boolean] }): void {
       const dt = t - last, jump = !(dt >= 0 && dt < 0.5);
       last = t;
       if (from !== front) for (const b of beds) {
@@ -385,11 +390,13 @@ export function shieldLine(site: BatterySite, scene: (x: number, y: number) => T
       for (const p of pylons) {
         const on = p.x - dx >= from - 0.01;
         p.k = jump ? (on ? 1 : 0) : Math.max(0, Math.min(1, p.k + (on ? dt / WAKE : -dt / SLEEP)));
-        if (p.k === p.drawn) continue;
+        const own = freed && Math.abs(p.x - dx - freed.x) < 1 ? freed.arms : undefined, was = p.spring[0] + p.spring[1];
+        for (const e of [0, 1]) p.spring[e] = !own?.[e] ? 0 : jump ? 1 : Math.min(1, p.spring[e] + dt / SPRING);
+        if (p.k === p.drawn && was === p.spring[0] + p.spring[1]) continue;
         p.drawn = p.k;
         // rising they swing a little past closed and settle; falling they drop
         const k = p.k, arms = on ? 1 - (1 - k) ** 3 * Math.cos(k * 4.4) : k * k;
-        pose(p, z, arms, smooth((k - 0.25) / 0.6));
+        pose(p, z, arms, smooth((k - 0.25) / 0.6), [sprung(p.spring[0]), sprung(p.spring[1])]);
         touched.add(p.metal).add(p.light).add(p.glow);
       }
       for (const m of touched) { m.geometry.attributes.position.needsUpdate = true; m.geometry.attributes.normal.needsUpdate = true; }

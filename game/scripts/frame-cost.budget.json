@@ -619,7 +619,7 @@
           "walked": 710,
           "updated": 70,
           "calls": 70,
-          "tris": 163770
+          "tris": 231620
         },
         "lamps": {
           "walked": 260,
@@ -899,7 +899,7 @@
           "tris": 6140
         },
         "props": {
-          "walked": 600,
+          "walked": 730,
           "updated": 70,
           "calls": 120,
           "tris": 453510
@@ -1554,6 +1554,14 @@
         "district/cliff byCategory.ground.tris: 481000 -> 632530 (count 527101)",
         "district/infirmary bend byCategory.ground.tris: 445780 -> 546800 (count 455661)",
         "opening/battery byCategory.ground.tris: 899810 -> 1094630 (count 912189)"
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "why": "The shield fight (flame.ts): its dark pylons and channel stand along the ward line past the bridge, where the line ended before",
+      "raised": [
+        "opening/start court byCategory.props.tris: 163770 -> 231620 (count 193010)",
+        "opening/battery byCategory.props.walked: 600 -> 730 (count 601)"
       ]
     }
   ],

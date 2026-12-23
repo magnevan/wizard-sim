@@ -8,6 +8,7 @@ import { ARCH } from './archetypes';
 import { sergeantAtGate } from './battery-guard';
 import { BS } from './bout';
 import { drumLoose, drumStopped } from './drum';
+import { FTAG, flameOn } from './flame';
 import { len } from './geom';
 import { leadBody, leadWho, LEAD_GUARD, ORDERLY_LEAD, WEST_LEAD } from './guide';
 import { infirmaryWell } from './infirmary';
@@ -60,6 +61,8 @@ const SPEAKER_LIST = {
   // and once she has come to the battery
   gateSergeant: { who: 'Sergeant', place: 'battery', reach: 50, body: sergeantAtGate },
   // whoever leads the party west from there (guide.ts)
+  // the soldier who holds the ward line with you (flame.ts)
+  lineGuard: { who: 'Guard', place: 'battery', reach: 60, body: lineGuard },
   westGuide: { who: 'Guard', name: (w) => PATIENTS[leadWho(w)]?.name, place: 'battery', reach: 45, body: (w) => leadBody(w, WEST_LEAD) },
   orderly: { who: 'Orderly', place: 'yard', reach: 40, spot: (w) => { if (!w.drum) return undefined; const { x, y } = orderlyPlace(w); return [x, y]; } },
   // the two who lead the way (guide.ts)
@@ -84,6 +87,8 @@ const SPEAKER_LIST = {
   benchSoldier: { who: 'Soldier on the bench', place: 'road', reach: 30, body: (w) => w.inf?.waySlot[0] ?? -1, spot: (w) => wayside(w, 0) },
   pairSoldier: { who: 'Soldier on the road', place: 'road', reach: 30, body: (w) => w.inf?.waySlot[1] ?? -1, spot: (w) => wayside(w, 1) },
 } as const satisfies Record<string, Speaker>;
+/** The soldier at the shield fight. */
+function lineGuard(w: World): number { return flameOn(w) ? w.flame!.tag.findIndex((g, i) => g === FTAG.guard && w.bodies.kind[i] === KIND.ally) : -1; }
 /** The sergeant's body, once the yard has been laid. */
 function sergeant(w: World): number {
   const i = w.bout?.state[BS.her] ?? -1;

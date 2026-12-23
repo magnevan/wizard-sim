@@ -97,6 +97,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-23 · [You see the crystal fail your lotus, and see it burst; a circle in the scene asks for you, not a prompt on the stairs](design/2026-12-23-crystal-gives-out-in-view.md) · *proposed*
 - 2026-12-23 · [West of the battery the ground breaks off into a ravine, and no shield stands over it](design/2026-12-23-ravine.md)
+- 2026-12-23 · [The shield fight in the opening: Shield comes in the quiet, and glass is the easy way across](design/2026-12-23-shield-fight-in-the-opening.md)
 - 2026-12-23 · [The shield fight stands just past the bridge, between a dry gully and a raised strip](design/2026-12-23-shield-fight-on-the-map.md)
 - 2026-12-22 · [The battery's crystal comes apart, and can be put back together](design/2026-12-22-battery-crystal.md)
 - 2026-12-22 · [The battery's crystal bursts with the field clear, one Fire cast lights it, and somebody you know leads you west](design/2026-12-22-crystal-bursts.md)
@@ -186,6 +187,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sim and determinism
 
+- 2026-12-23 · [The shield fight runs from one file, in its grey room and in the opening](code/2026-12-23-flame-in-the-opening.md)
 - 2026-12-23 · [Your own force field never hides a target; a walled-off brute slams the wall](code/2026-12-23-own-fields-and-walled-brutes.md)
 - 2026-12-23 · [Shots fly over low water](code/2026-12-23-shots-over-low-water.md)
 - 2026-12-22 · [The armillary's silence is read off the drum, and only sound and view change](code/2026-12-22-armillary-silence.md)

@@ -17,7 +17,7 @@
 import {
   AI, ARCH, DEVICE, DRUM, DRUM_PHASE, DS, drumAt, drumLoose, EL, EV, HIT_KIND, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MAX_ZONES, MISSILE, N_EL, PHASE, QUEUE_MAX, STRUCT, SURF, T, TS, WALL, ZONE, chargeTicks, concMax, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
   silence, type SimEvent, type SpellSpec, type Terrain, type World,
-  DISPELLED,
+  DISPELLED, flameOn,
 } from '@wizard-sim/sim';
 import {
   composeAuraLoop, composeBlink, composeOrbStrike, composeBlocked, composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeFlight, composeFloorFire,
@@ -120,7 +120,7 @@ const bySword = (w: World, e: SimEvent): boolean => e.kind === 'hit' && SWORDS.h
 const byArrow = (w: World, e: SimEvent): boolean => {
   if (e.kind !== 'hit' || e.look !== EL.arcane) return false;
   const m = w.missiles, src = e.src ?? -1;
-  if (src < 0) return !!w.flame;
+  if (src < 0) return flameOn(w);
   for (let j = 0; j < MAX_MISSILES; j++) if (m.type[j] === MISSILE.arrow && !m.alive[j] && m.lastHit[j] === e.who && m.owner[j] === src
     && w.events.some((f) => f.kind === 'fizzle' && f.who === src && f.x === m.x[j] && f.y === m.y[j])) return true;
   return false;

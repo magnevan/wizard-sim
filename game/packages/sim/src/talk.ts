@@ -15,6 +15,7 @@ import { GLASS } from './battery-glass';
 import { T } from './config';
 import { DID, DRUM_PHASE, DS, drumAt, drumCounted, drumOver, drumStopped, practiceDrum } from './drum';
 import { sergeantAway } from './gate-fight';
+import { FLAME, FS, FW, flameFought, glassStopped, resting } from './flame';
 import { len } from './geom';
 import { IS, infirmaryWell, wellFree } from './infirmary';
 import { LINES, lineId, linePlace, type Line, type LineKey } from './lines';
@@ -366,12 +367,21 @@ function tellBattery(w: World): void {
   if (step === BSTEP.repair && d.wellT[2] >= T(GLASS.from)) say(w, 'goWest', 5, { first: true });
 }
 
+/** The soldier at the shield fight: as Shield has landed, as the wall stops at the cart, and as the first goblins get at its fire. */
+function tellShield(w: World): void {
+  if (!flameFought(w)) return;
+  const st = w.flame!.state;
+  if (resting(w) && st[FS.calm] >= T(FLAME.landed)) say(w, 'putItUp', 2, { first: true });
+  if (glassStopped(w) && !st[FS.held]) say(w, 'cantClose', 3, { first: true });
+  if (w.flame!.wedge[FW.stamp] > 0 && st[FS.held]) say(w, 'stamping', 1.5, { first: true });
+}
+
 /** A world whose places speak: the drill in the yard and the road to the infirmary. */
 export function withTalk(m: Mode): Mode {
   return {
     ...m,
     state: (w, opts) => { m.state?.(w, opts); w.talk = newTalk(); },
-    director: (w) => { m.director(w); tellYard(w); tellRoad(w); tellBattery(w); tickTalk(w); },
+    director: (w) => { m.director(w); tellYard(w); tellRoad(w); tellBattery(w); tellShield(w); tickTalk(w); },
     pools: (w) => [...(m.pools?.(w) ?? []), w.talk!],
   };
 }

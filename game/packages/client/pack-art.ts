@@ -166,18 +166,23 @@ async function cached(file: string): Promise<Packed> {
   return out;
 }
 
+/** What this build made of each art file, by path under content/: the packed file and any shared pictures it names (vite.config.ts gameFiles). */
+export const packedFiles = new Map<string, string[]>();
+
 /** The build step: an art file imported by URL is emitted packed. */
 export function packArt(): Plugin {
-  const emitted = new Set<string>();
+  const emitted = new Set<string>(), refs = new Map<string, { ref: string; files: Shared[] }>();
   return {
     name: 'pack-art', apply: 'build', enforce: 'pre',
-    buildStart() { emitted.clear(); },
+    buildStart() { emitted.clear(); refs.clear(); packedFiles.clear(); },
+    generateBundle() { for (const [p, { ref, files }] of refs) packedFiles.set(p, [this.getFileName(ref), ...files.map((f) => `assets/${f.name}`)]); },
     async load(id) {
       const m = /^(.*\/content\/.*(?:\.png|\.jpg|\.glb|-stones\.json))\?url$/.exec(id.replace(/\\/g, '/'));
       if (!m || process.env.PACK_ART === '0') return undefined;
       const { data, ext, files } = await cached(m[1]);
       for (const f of files) if (!emitted.has(f.name)) { emitted.add(f.name); this.emitFile({ type: 'asset', fileName: `assets/${f.name}`, source: f.data }); }
       const ref = this.emitFile({ type: 'asset', name: basename(m[1], extname(m[1])) + ext, source: data });
+      refs.set(m[1].split('/content/').pop()!, { ref, files });
       return { code: `export default import.meta.ROLLUP_FILE_URL_${ref};`, map: null };
     },
   };

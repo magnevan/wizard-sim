@@ -44,4 +44,10 @@ for (const [e, s] of Object.entries(byExt).sort((a, b) => b[1].sent - a[1].sent)
 const total = rows.reduce((n, r) => n + r.sent, 0);
 console.log(`${mb(total)} MB in all`);
 for (const r of rows.slice(0, top)) console.log(`${mb(r.sent)} ${mb(r.raw)}  ${r.file}`);
+// what the lobby fetches ahead for this room (dist/game-files.json), against what the game asked for
+if (room) {
+  const list = JSON.parse(readFileSync(join(CLIENT, 'dist/game-files.json'), 'utf8')), ahead = new Set([...list.all, ...(list.rooms[room] ?? [])].map((f) => f.replace(/^assets\//, '')));
+  const late = rows.filter((r) => !ahead.has(r.file)), sum = (l) => l.reduce((n, r) => n + r.sent, 0);
+  console.log(`the lobby fetches ${mb(sum(rows) - sum(late)).trim()} MB of it ahead; left for Start: ${late.length} files, ${mb(sum(late)).trim()} MB (${late.slice(0, 5).map((r) => r.file).join(', ')})`);
+}
 if (json) writeFileSync(json, JSON.stringify(rows, null, 1));

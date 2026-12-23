@@ -2,8 +2,8 @@
  * The orderly of the drum room (sim orderly.ts): the infirmary's nurse, standing where the sim has her, with
  *   - her light: a soft green circle on the ground as far as she heals, there only while somebody is hurt, fainter while it is dim
  *   - she ducks away as the drum breaks loose, and is up again to heal once it can hurt
- *   - her lamp, a small green lantern in her hand; the ground's circle goes as the drum splits, and she runs to the old soldier
- *     with it, kneels and sets it down (orderlyPlace); it flickers out as the lesson ends
+ *   - her lamp, a small green lantern in her hand; and she runs to the old soldier with it,
+ *     the ground's circle and glow going out as she sets off, kneels and sets it down (orderlyPlace); it flickers out as the lesson ends
  *   - a green line from her to a wizard she has just got up, and a ring where they stand
  * She is no body, so she is posed here (as townsfolk.ts poses the scenery people). All of it is read from w.drum.
  */
@@ -20,8 +20,8 @@ const FROM_Y = 2, TO_Y = 1.2;
 const FADE = 0.4, KNELT = 0.25, BREATH = 0.12, BREATHS = 1.6;
 /** u: her lamp hangs this far below her hand, and stands this far from her as she kneels, toward the old soldier. */
 const HANG = 0.6, SET_DOWN = 0.95;
-/** Her lamp's size, and u its light reaches on the ground. */
-const LAMP = 1.5, POOL = 2.2;
+/** Her lamp's size. */
+const LAMP = 1.5;
 /** u she shrinks back from the drum as it breaks loose, s that takes, and s into it running wild that she is up again. */
 const DUCK = { back: 1.3, by: 0.25, up: 0.6 };
 /** How fast she turns (per s). */
@@ -41,8 +41,6 @@ export class OrderlyView {
   private glow = new THREE.PointLight(LIGHT, 0, 9, 1.5);
   private lamp = tag(new THREE.Group(), 'bodies');
   private glass = new THREE.MeshBasicMaterial({ color: LIGHT });
-  /** The lamp's light on the ground by it. */
-  private pool = new THREE.Mesh(poolGeo(), new THREE.MeshBasicMaterial({ color: LIGHT, transparent: true, vertexColors: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   private hand: THREE.Object3D | null = null;
   private lines: { beam: THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>; ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> }[] = [];
 
@@ -65,7 +63,7 @@ export class OrderlyView {
     part(new THREE.CylinderGeometry(0.06, 0.18, 0.09, 10), 0.375, brass);
     part(new THREE.TorusGeometry(0.075, 0.014, 6, 14), 0.48, brass);
     this.lamp.scale.setScalar(LAMP);
-    this.group.add(this.disc, this.edge, this.glow, this.holder, this.lamp, this.pool);
+    this.group.add(this.disc, this.edge, this.glow, this.holder, this.lamp);
     for (let i = 0; i < MAX_SEATS; i++) {
       const beam = new THREE.Mesh(new THREE.BoxGeometry(1, 0.14, 0.14).translate(0.5, 0, 0), mat(1));
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.05, 40).rotateX(-Math.PI / 2), mat(1));
@@ -90,12 +88,12 @@ export class OrderlyView {
     const [ox, oy] = orderlyAt(w), [cx, cy] = drumAt(w), light = orderlyLight(w), lit = light > 0, k = 0.45 + 0.55 * light, t = now / 1000;
     this.group.position.copy(ground(ox, oy));
     const at = orderlyPlace(w), moved = at.gone > 0, phase = d.state[DS.phase], age = d.state[DS.t] / 60;
-    const by = Math.min(0.1, Math.max(0, t - this.last)), needed = lit && somebodyHurt(w, cx, cy);
+    const by = Math.min(0.1, Math.max(0, t - this.last)), needed = lit && !moved && somebodyHurt(w, cx, cy);
     this.shown = Math.max(0, Math.min(1, this.shown + (needed ? by : -by) / FADE));
     this.disc.visible = this.edge.visible = this.shown > 0;
     this.disc.material.opacity = this.shown * k * (0.18 + 0.03 * Math.sin(t * 2));
     this.edge.material.opacity = this.shown * 0.8 * k;
-    this.glow.intensity = 3 * light;
+    this.glow.intensity = moved ? 0 : 3 * light; // green on the ground always means it heals
 
     const b = w.bodies;
     // she watches the drum, and looks to the nearest wizard while she speaks
@@ -139,10 +137,6 @@ export class OrderlyView {
       this.lamp.position.y -= HANG;
     }
     this.lamp.visible = at.knelt > 0 || !!this.hand;
-    // on the ground under it once the healing circle is gone, which lights it before
-    this.pool.visible = at.gone > 0 && burn > 0;
-    this.pool.material.opacity = 0.75 * burn;
-    this.pool.position.set(this.lamp.position.x, this.holder.position.y + 0.07, this.lamp.position.z);
   }
 
   private pose(t: number, face: number, at: OrderlyPlace, ducks: boolean): void {
@@ -170,12 +164,5 @@ function somebodyHurt(w: World, cx: number, cy: number): boolean {
 }
 /** u from the drum a hurt wizard is still one of hers. */
 const HURT_NEAR = 16;
-
-/** A flat round of light, full in the middle and gone at its edge. */
-function poolGeo(): THREE.BufferGeometry {
-  const g = new THREE.CircleGeometry(POOL, 40).rotateX(-Math.PI / 2), n = g.getAttribute('position').count, c = new Float32Array(n * 3);
-  c.fill(0.6, 0, 3); // (its first point is the middle, the rest its edge)
-  return g.setAttribute('color', new THREE.BufferAttribute(c, 3));
-}
 
 const X = new THREE.Vector3(1, 0, 0), LIT = new THREE.Color(0x9dffbb);

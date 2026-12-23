@@ -876,7 +876,7 @@
     {"kind": "vignette", "id": "infirmary.camp-blankets-2", "name": "blankets", "piece": "dress.blankets", "at": [302, 161.2], "front": "S", "turn": -10},
     {"kind": "vignette", "id": "infirmary.camp-poles-1", "name": "tent poles", "piece": "dress.tent-poles", "at": [282.6, 152.4], "front": "S", "turn": 30},
     {"kind": "vignette", "id": "infirmary.camp-canvas-1", "name": "tent canvas", "piece": "dress.tent-canvas", "at": [289.2, 153], "front": "S", "turn": -10},
-    {"kind": "vignette", "id": "infirmary.camp-canvas-2", "name": "tent canvas", "piece": "dress.tent-canvas", "at": [279, 166.4], "front": "S", "turn": 12},
+    {"kind": "vignette", "id": "infirmary.camp-canvas-2", "name": "tent canvas", "piece": "dress.tent-canvas", "at": [269, 170], "front": "S", "turn": 12},
     {"kind": "vignette", "id": "infirmary.camp-stakes-1", "name": "tent stakes", "piece": "dress.tent-stakes", "at": [283.4, 153.8], "front": "S", "turn": 0},
     {"kind": "glyph", "id": "infirmary.glyph-greenhouse", "name": "the line to the greenhouse", "pts": [[282.6, 159.2], [276, 161.2], [265.6, 161.2], [265.6, 173.8]]},
     {"kind": "glyph", "id": "infirmary.glyph-fields", "name": "the line out to the fields", "pts": [[265.6, 161.2], [257, 161.2]]},

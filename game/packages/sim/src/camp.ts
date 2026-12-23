@@ -24,7 +24,7 @@ import { PATIENT, PT, goingNow, isPatient } from './patients';
 import { spawnAlly } from './spawn';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { workAdd } from './work';
-import { KIND, MAX_SEATS, ZONE, alive, runeMax, type World } from './world';
+import { CAST_ID, KIND, MAX_SEATS, QUEUE_MAX, ZONE, alive, runeMax, type World } from './world';
 
 /** The tents with a row of the hurt, in the order the way through the camp meets them, and the line that lights each. */
 export const ROWS = [
@@ -98,6 +98,9 @@ export const CP = { hurt: 0, round: 1, well: 2 } as const;
 /** What a wizard has done once, and so isn't shown again: w.inf.taught's bits. */
 export const TAUGHT = { beam: 1, spring: 2, ring: 4, self: 8 } as const;
 export type Taught = keyof typeof TAUGHT;
+/** w.inf.taught's bit for a wizard who has cast the palm at the crowd: the ring's prompt then shows where the cursor goes. */
+const RING_MISSED = 16;
+export const ringMissed = (w: World, s: number): boolean => !!w.inf && (w.inf.taught[s] & RING_MISSED) !== 0;
 
 /** The state the camp adds to w.inf: per sleeper their body or -1, CP, ticks in it, ticks they still count as being healed, health, and the seat that healed them last; the seat the crowd are round, or -1; per seat, TAUGHT's bits and the ticks since it last healed somebody. */
 export const newCamp = () => ({
@@ -254,7 +257,7 @@ export function lateCamp(w: World): void {
     if (i < 0 || !sleeperStays(w, i)) continue;
     b.x[i] = well.x + x; b.y[i] = well.y + y;
   }
-  const at = Array.from({ length: MAX_SEATS }, () => [0, 0]); // by seat: how many of the rows a spring of its heals or it has just mended, and how many of the crowd it has just mended
+  const at = new Int32Array(MAX_SEATS); // by seat: how many of the rows a spring of its heals or it has just mended
   for (let s = 0; s < MAX_SEATS; s++) {
     if (!w.seats.active[s]) { inf.taught[s] = inf.idleT[s] = 0; continue; } // whoever takes the seat next is new to it
     if (wellFree(w) && inf.idleT[s] < T(60)) inf.idleT[s]++;
@@ -263,17 +266,29 @@ export function lateCamp(w: World): void {
     if (e.kind !== 'heal' || e.src === undefined || e.src < 0 || e.src >= MAX_SEATS) continue;
     if (e.who === e.src) { inf.taught[e.src] |= TAUGHT.self; continue; }
     const k = inf.campSlot.indexOf(e.who);
-    if (k >= 0) { inf.campBy[k] = e.src; if (CAMP[k].row !== CROWD && springOf(w, e.src, e.who)) at[e.src][0]++; }
+    if (k >= 0) { inf.campBy[k] = e.src; if (CAMP[k].row !== CROWD && springOf(w, e.src, e.who)) at[e.src]++; }
     if (k >= 0 || inf.slot.includes(e.who) || inf.waySlot.includes(e.who)) inf.idleT[e.src] = 0;
   }
-  for (let k = 0; k < CAMP.length; k++) if (inf.campSlot[k] >= 0 && !hurt(w, k) && !inf.campT[k] && inf.campBy[k] >= 0) at[inf.campBy[k]][CAMP[k].row === CROWD ? 1 : 0]++;
+  for (let k = 0; k < CAMP.length; k++) if (inf.campSlot[k] >= 0 && CAMP[k].row !== CROWD && !hurt(w, k) && !inf.campT[k] && inf.campBy[k] >= 0) at[inf.campBy[k]]++;
   for (let s = 0; s < MAX_SEATS; s++) {
     if (!w.seats.active[s]) continue;
-    if (at[s][0] >= 2) inf.taught[s] |= TAUGHT.spring;
-    if (at[s][1] >= 2) inf.taught[s] |= TAUGHT.ring;
+    if (at[s] >= 2) inf.taught[s] |= TAUGHT.spring;
+  }
+  // the ring is taught by casting it, not by whom it mended; the palm near the crowd is a miss at it
+  for (const e of w.events) {
+    const s = e.who;
+    if (e.kind !== 'cast' || s < 0 || s >= MAX_SEATS || !castsLife(w, s)) continue;
+    if (w.seats.castId[s] === CAST_ID.area) inf.taught[s] |= TAUGHT.ring;
+    else if (w.seats.castId[s] === CAST_ID.conjure && inCrowd(w, CP.round) && toGroup(w, s, CROWD) < CAMP_IS.nearCrowd) inf.taught[s] |= RING_MISSED;
   }
   const bram = inf.phase[OLD] === PT.safe ? inf.by[OLD] : -1;
   if (bram >= 0 && w.seats.active[bram]) inf.taught[bram] |= TAUGHT.beam;
+}
+
+/** Is there Life in seat s's cast? */
+function castsLife(w: World, s: number): boolean {
+  for (let k = 0; k < w.seats.castLen[s]; k++) if (w.seats.castQueue[s * QUEUE_MAX + k] === EL.life) return true;
+  return false;
 }
 
 /** Has the road's turn come: half the camp well, a while gone by since the well came free, or a wizard on their way east (`along`: how far up the road each is, and how far off it)? */
@@ -313,7 +328,7 @@ export function castHint(w: World, s: number): Taught | undefined {
   const inf = w.inf;
   if (!inf || !wellFree(w) || !w.seats.active[s] || !alive(w, s) || !runeMax(w, s, EL.life)) return undefined;
   const has = (t: Taught): boolean => (inf.taught[s] & TAUGHT[t]) !== 0;
-  if (!has('ring') && left(w, CROWD) >= 2 && inCrowd(w, CP.round) && toGroup(w, s, CROWD) < CAMP_IS.nearCrowd) return 'ring';
+  if (!has('ring') && left(w, CROWD) >= 1 && inCrowd(w, CP.round) && toGroup(w, s, CROWD) < CAMP_IS.nearCrowd) return 'ring';
   const bram = toBram(w, s);
   if (bram < CAMP_IS.nearBram) return has('beam') || (inf.heldT[OLD] > 0 && inf.by[OLD] === s) ? undefined : 'beam'; // gone while their beam is on him, back if they let go too soon
   if (!has('spring')) for (let r = 0; r < ROWS.length; r++) if (left(w, r) >= 2 && rowLit(w, r) && !rowTended(w, r) && toGroup(w, s, r) < CAMP_IS.nearRow) return 'spring';

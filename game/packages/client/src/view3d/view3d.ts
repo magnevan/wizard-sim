@@ -34,6 +34,7 @@ import { BasinView } from './basin';
 import { FlameView, flameBodyFx } from './flame';
 import { IceView, iceBodyFx } from './ice';
 import { HarborView } from './harbor';
+import { StormSea } from './storm-sea';
 import { harborBodyFx, loadHarborFolk } from './harbor-folk';
 import { SnowView } from './snow';
 import { YardFireView, yardFireBodyFx, yardLeap } from './yard-fire';
@@ -148,6 +149,7 @@ export class View3D implements GameView {
   private bram: OldSoldierView | null = null;
   private yardFire: YardFireView | null = null;
   private harbor: HarborView | null = null;
+  private stormSea: StormSea | null = null;
   private snow: SnowView | null = null;
   private orderly: OrderlyView | null = null;
   private guide: GuideView | null = null;
@@ -738,6 +740,7 @@ export class View3D implements GameView {
       if (fight) (this.flame ??= new FlameView(this.scene, this.spells.stage.scene, fight)).sync(w, now, ground); else this.flame?.hide();
       if (w.ice && !isHarbor(w)) (this.ice ??= new IceView(this.scene, w)).sync(w, alpha); else this.ice?.hide();
       if (isHarbor(w)) (this.harbor ??= new HarborView(this.scene, w)).sync(w, alpha, ground, this.kit.root, this.kit.loadedAt); else this.harbor?.hide();
+      if (isHarbor(w)) (this.stormSea ??= new StormSea(this.scene, w)).sync(w, alpha, ground, this.kit.root, this.kit.loadedAt, this.renderer, this.camera.cam); else this.stormSea?.hide();
       if (w.basin && this.kit.name === sceneOf(w.def.id)) (this.basin ??= new BasinView(this.scene, this.spells.stage.scene)).sync(w, now, ground); else this.basin?.hide();
       // the burning creatures, made with the room where they come so that their shaders are ready
       if (!this.cinders && (w.flame || anyCinder(w))) this.cinders = new CindersView(this.scene, this.spells.stage.scene);

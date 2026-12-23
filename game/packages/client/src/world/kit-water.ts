@@ -22,6 +22,7 @@ import * as THREE from 'three';
 import { GROUND_U } from './kit-ground';
 import { MOOD_U } from './mood';
 import { cullOnceDrawn } from './seen-once';
+import { STORM_FULL, STORM_GLSL, STORM_U } from './storm';
 import LIB from './kit-water-lib.glsl?raw';
 
 export type Ring = number[][];
@@ -91,6 +92,9 @@ export function shoreAtRocks(f: { data: Uint8Array; W: number; H: number }, box:
     }
   }
 }
+
+/** A body of water's shore field as a texture, and its box: x0, y0, width, depth (u). */
+export interface Shore { sdf: THREE.Texture; box: [number, number, number, number] }
 
 /** Which way a body of water flows, and how fast (tiles of 8 u a second): a long narrow one (a stream) along its length, faster. */
 export function flowOf(outer: Ring): [number, number] {
@@ -241,6 +245,7 @@ export function waterMesh(rings: Ring[], y: number, size: [number, number], time
   // transparent only where it laps up a sandy shore (alpha 1 elsewhere); the polygon offset lets that lap win over the sand it lies on
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0, transparent: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
   mat.name = 'water';
+  mat.userData.shore = { sdf, box: [box.x0, box.y0, (f.W - 1) * 0.5, (f.H - 1) * 0.5] } satisfies Shore;   // for the stormy sea (view3d/storm-sea.ts)
   const tl = toward ? Math.hypot(toward[0], toward[1]) : 0;
   const [fx, fy] = toward && tl > 0 ? [(toward[0] / tl) * 0.06, (toward[1] / tl) * 0.06] : flowOf(rings[0]), speed = Math.hypot(fx, fy) * tile, stream = Math.hypot(fx, fy) > 0.03;
   const col = (c: number) => new THREE.Color(c);
@@ -249,7 +254,7 @@ export function waterMesh(rings: Ring[], y: number, size: [number, number], time
     Object.assign(sh.uniforms, {
       wSdf: { value: sdf }, wBox: { value: new THREE.Vector4(box.x0, box.y0, (f.W - 1) * 0.5, (f.H - 1) * 0.5) }, wTime: time,
       wDir: { value: new THREE.Vector2(fx, fy).normalize() }, wSpeed: { value: speed }, wStream: { value: stream ? 1 : 0 },
-      ...WATER_U, wLine: { value: col(WATER.lines) }, wFoamC: { value: col(WATER.foam) },
+      ...WATER_U, ...STORM_U, wLine: { value: col(WATER.lines) }, wFoamC: { value: col(WATER.foam) },
       wSand: { value: col(WATER.sand) }, wExt: { value: new THREE.Vector3(...L.extinction) },
       // the ground's dirt map (kit-ground.ts): its B is the distance to a sandy shore
       grOn: GROUND_U.grOn, grDirt: GROUND_U.grDirt, grO: GROUND_U.grO, grS: GROUND_U.grS,
@@ -266,6 +271,7 @@ varying vec3 vWPos;
 varying float vSd;
 ${LIB}
 ${NOISE}
+${STORM_GLSL}
 // the waves' frame: metres, drifting with a stream's flow; the wind along the flow, or off the sea
 vec2 wXm(vec2 xz, float t) { return xz * ${fl(1 / U_PER_M)} - (wStream > 0.5 ? wDir * wSpeed * ${fl(1 / U_PER_M)} * t : vec2(0.0)); }
 vec2 wWind() { return wStream > 0.5 ? wDir : vec2(0.82, 0.57); }`;
@@ -279,6 +285,7 @@ vec2 wWind() { return wStream > 0.5 ? wDir : vec2(0.82, 0.57); }`;
         vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vSd = sd0;`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${decl}`)
       .replace('#include <map_fragment>', `
+        if (stormAt(vWPos.xz) > ${STORM_FULL.toFixed(2)}) discard;   // the stormy sea is drawn here (view3d/storm-sea.ts)
         float t = wTime, d = vSd * ${MAX_D.toFixed(1)}, wt = t * ${fl(L.timeScale)};   // d: u to the shore (negative: past it)
         // everything that takes screen derivatives comes first, before any discard
         vec2 xm = wXm(vWPos.xz, wt);
@@ -382,7 +389,7 @@ vec2 wWind() { return wStream > 0.5 ? wDir : vec2(0.82, 0.57); }`;
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n        normal = normalize(mat3(viewMatrix) * wN);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n        totalEmissiveRadiance += wSheen * diffuseColor.a;');
   };
-  mat.customProgramCacheKey = () => 'water-toon-6';
+  mat.customProgramCacheKey = () => 'water-toon-7';
   const pos = geo.attributes.position, sw = (f.W - 1) * 0.5, sh = (f.H - 1) * 0.5;
   const tiles = waterTiles(geo, (k) => shoreAt(f, (pos.getX(k) + bw / 2) / sw, (pos.getZ(k) + bh / 2) / sh));
   const body = new THREE.Group();

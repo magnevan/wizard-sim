@@ -33,7 +33,8 @@ describe('the shield fight in the opening', () => {
     expect(glassEnd(w)).toBe(FLAME.shut);
     for (let i = 0; i < n; i++) expect(w.bodies.downed[i]).toBe(0);
     for (const i of tagged(w, FTAG.guard)) expect(w.bodies.y[i]).toBeGreaterThan(o.y);
-    for (const tag of [FTAG.archer, FTAG.stamper, FTAG.angry, FTAG.pusher, FTAG.late, FTAG.slipped]) expect(tagged(w, tag)).toEqual([]);
+    for (const tag of [FTAG.archer, FTAG.stamper, FTAG.angry, FTAG.pusher, FTAG.late]) expect(tagged(w, tag)).toEqual([]);
+    expect(tagged(w, FTAG.slipped).length).toBe(3); // on their way to the well
   }, 60000);
 
   it('a plain walk across goes down; a ward gets you there badly hurt; glass gets you there whole', () => {

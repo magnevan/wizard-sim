@@ -14,7 +14,7 @@ topic: Spell grammar and elements
 
 **Why.** The ward healed 2 health a second however many Life runes went in, which the user found "a little weird and overlaps with the sigil regen": Sigil + Life heals 4 a second for each rune. Their idea: "we could maybe change it to a buff that increases your max HP? That synergizes nicely with heals." Healing a friend at full health was wasted; now one player raises the bar and another fills it, and the regeneration aura becomes the ward's partner instead of its better copy. They set the size: "lets be more generous than 25%. 50% at least."
 
-**Trade-offs.** Casting it does little you feel at once: plain Shield is the panic button, this is the one you prepare. Four Life, filled, outlast a plain Shield in a burst (about 300 damage against 190), and filling them takes about ten Life runes of healing. If parties top up before every fight as a chore, the upkeep is the knob (`STRUCT.wardDrainMult` is shared with the other wards, so give Life its own).
+**Trade-offs.** Casting it does only a little at once: plain Shield is the panic button, this is the one you prepare. Four Life, filled, outlast a plain Shield in a burst (about 300 damage against 190), and filling them takes 300 of healing, of which the cast gives 40. Recasting heals again, but each Life rune gives less than in a plain heal and the cast costs a Shield rune too. If parties top up before every fight as a chore, the upkeep is the knob (`STRUCT.wardDrainMult` is shared with the other wards, so give Life its own).
 
 **Rejected.**
 - The extra comes filled: an instant heal that lasts, better than Life on yourself.

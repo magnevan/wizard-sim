@@ -152,7 +152,8 @@ function putWard(w: World, i: number, spec: SpellSpec, by = i): void {
   if (!life || b.downed[i] || b.hp[i] <= 0) return;
   settleWardLife(w, i);
   const h = Math.min(STRUCT.wardLifeHeal * life, b.maxHp[i] - b.hp[i]);
-  if (h > 0) { b.hp[i] += h; w.events.push({ tick: w.clock[0], kind: 'heal', who: i, src: by, x: b.x[i], y: b.y[i], amount: h, look: EL.life }); }
+  // (your own names no healer: the prompts that teach healing yourself wait for a real Life cast)
+  if (h > 0) { b.hp[i] += h; w.events.push({ tick: w.clock[0], kind: 'heal', who: i, src: by === i ? -1 : by, x: b.x[i], y: b.y[i], amount: h, look: EL.life }); }
 }
 
 // ---- Sigil -------------------------------------------------------------------------------------

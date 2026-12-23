@@ -211,7 +211,7 @@ export function tickEnemies(w: World): void {
     }
     const [sx, sy, live] = spot!;
     const dx = sx - b.x[i], dy = sy - b.y[i], d = len(dx, dy), gap = d - b.r[i] - keepOut(w, t); // to the slabs, under stone armour
-    const walked = Math.abs(angleDiff(b.face[i], atan2Turns(dy, dx))) > 0.05; // it looked where it walked, not at its target
+    const faced = b.face[i], walked = Math.abs(angleDiff(faced, atan2Turns(dy, dx))) > 0.05; // it looked where it walked, not at its target
     turnToward(w, i, atan2Turns(dy, dx));
     const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]);
 
@@ -223,7 +223,11 @@ export function tickEnemies(w: World): void {
       }
       const fan = live ? fanSpot(w, i, sx, sy, gap - a.reach) : null, look = fan && fanFace(w, i, fan, d);
       if (look !== null) b.face[i] = look;
-      move(w, i, fan ?? approachSpot(w, i, t, sx, sy), live ? t : -1, speed); // blind, it walks straight at the spot: no path field to the wizard
+      // (blind, it walks straight at the spot: no path field to the wizard)
+      if (move(w, i, fan ?? approachSpot(w, i, t, sx, sy), live ? t : -1, speed)) { // going round a wall it looks where it walks, not at its target through the rock
+        b.face[i] = faced;
+        turnToward(w, i, atan2Turns(b.vy[i], b.vx[i]), CORNER_TURN);
+      }
       const ranged = a.attack === ATTACK.bolt || a.attack === ATTACK.grab;
       // Walled off with no way round: a wall it's pressed against is what it attacks.
       const ready = ranged ? d <= (a.attack === ATTACK.bolt ? rules?.shotRange?.(w, i) ?? a.reach : a.reach) && b.aiT[i] > T(0.4) : gap <= a.reach || ((cutOff(w, i, t) || atBarrier(w, i, t)) && wallInReach(w, i, a.reach + 0.45) >= 0); // walled off, or its way is through a barrier
@@ -315,20 +319,24 @@ function toBlaze(w: World, i: number, a: (typeof ARCHETYPES)[number]): boolean {
   return true;
 }
 
-/** Shieldbearers turn slowly (flank them), and whoever has a `turn` at that rate; everything else faces its target at once. */
-export function turnToward(w: World, i: number, face: number): void {
-  const b = w.bodies, a = ARCHETYPES[b.arch[i]], rate = a.guard?.turnRate ?? a.turn;
+/** How fast a body turns along its path round a wall, turns a second: a corner takes a few steps, not one frame. */
+const CORNER_TURN = 1.8;
+/** Shieldbearers turn slowly (flank them), and whoever has a `turn` at that rate; everything else faces its target at once, or at `most` turns a second. */
+export function turnToward(w: World, i: number, face: number, most = 0): void {
+  const b = w.bodies, a = ARCHETYPES[b.arch[i]], rate = a.guard?.turnRate ?? a.turn ?? most;
   if (!rate) { b.face[i] = face; return; }
   const step = rate / 60, d = angleDiff(face, b.face[i]);
   b.face[i] += Math.max(-step, Math.min(step, d));
 }
 
-function move(w: World, i: number, [tx, ty]: [number, number], seat: number, speed: number): void {
+/** Walks body i towards a spot. True: a wall is in the way, and it is going round. */
+function move(w: World, i: number, [tx, ty]: [number, number], seat: number, speed: number): boolean {
   const b = w.bodies;
   const [ux, uy, detour] = steer(w, i, tx, ty, seat < MAX_SEATS ? seat : -1);
   const v = speed * (detour ? 0.8 : 1);
-  if (len(tx - b.x[i], ty - b.y[i]) < 0.3) return;
+  if (len(tx - b.x[i], ty - b.y[i]) < 0.3) return false;
   b.vx[i] = ux * v; b.vy[i] = uy * v;
+  return detour;
 }
 
 /** Where to walk. Archers hide behind the nearest brute or shieldbearer, else keep their distance. */

@@ -4,7 +4,7 @@
  * (scripts/arcane3d-clips.mjs's clips), and with ?clip=1 a shot's spell is filmed (window.__seek,
  * scripts/cold3d-clips.mjs).
  */
-import { YF, YF_PHASE, PU, PICK_LOG, AIM_UNIT, BSTEP, WELL, CART, FLAME, FLAME_PHASE, FS, FTAG, FW, WALL, flameSite, glassStopped, DRUM_PHASE, ARCH, BOUT_PHASE, BS, BTN, DA, DID, EL, KIND, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, DS, ORDERLY, T, YARD_LESSON, benchAt, breakLoose, LESSON, LESSON_PHASE, TS, lampSpent, lineBegun, orderlyAt, orderlyPlace, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, strawPos, CAMP, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, inFight, leadBody, leadRoutes, LEAD_GUARD, routeAt, routePoint, WEST_LEAD, LINES, lineId, linePlace, say, spokenIn, type LineKey, type PlayerInput, type World, PHASE_ENC, newBotMemory, botInput, devHeal, floorDisc, kindle } from '@wizard-sim/sim';
+import { YF, YF_PHASE, PU, PICK_LOG, AIM_UNIT, BSTEP, WELL, CART, FLAME, FLAME_PHASE, FS, FTAG, FW, WALL, flameSite, glassStopped, DRUM_PHASE, ARCH, BOUT_PHASE, BS, BTN, DA, DID, EL, KIND, MAX_WALLS, N_EL, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, DS, ORDERLY, T, YARD_LESSON, benchAt, breakLoose, LESSON, LESSON_PHASE, TS, lampSpent, lineBegun, orderlyAt, orderlyPlace, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, strawPos, CAMP, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, inFight, leadBody, leadRoutes, LEAD_GUARD, routeAt, routePoint, WEST_LEAD, LINES, lineId, linePlace, say, spokenIn, type LineKey, type PlayerInput, type World, PHASE_ENC, newBotMemory, botInput, devHeal, floorDisc, kindle } from '@wizard-sim/sim';
 import { demoInput, parseDemo } from './demo';
 import { optNum, optOn } from './dev-options';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
@@ -26,7 +26,7 @@ import type { View3D } from './view3d/view3d';
  * `run`: Survive as bots play it (nobody dies): `lull`, at a portal of the first wave; `fight`, `ticks` into the first wave; `altars`, at them, `ticks` into its pick.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
-export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; /** Nobody does anything: it runs on `ticks`, and __advance steps it. */ stand?: boolean; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; brutes?: [number, number][]; /** Cinders there, and a fire burning on the floor. */ cinders?: [number, number][]; blaze?: [number, number]; drill?: [number, number]; lesson?: LessonMoment; orderly?: 'lit' | 'dark'; court?: CourtMoment; lead?: 'guard' | 'nurse'; /** With `lead: 'guard'`, once he has come: every wizard walks after him along his route, this many ticks and on as it is stepped. */ follow?: number; then?: [number, number][]; say?: LineKey; ending?: boolean; repair?: boolean; shield?: boolean; yard?: boolean | 'enter' | 'won'; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'way' | 'down'; camp?: 'free' | 'beam' | 'aim' | 'spring' | 'crowd' | 'ringed' | 'far' | 'mended'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out'; run?: 'lull' | 'fight' | 'altars' | 'apart' | 'over' }
+export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; /** Nobody does anything: it runs on `ticks`, and __advance steps it. */ stand?: boolean; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; brutes?: [number, number][]; /** A raised rock wall, from there to there. */ wall?: [number, number, number, number]; /** Cinders there, and a fire burning on the floor. */ cinders?: [number, number][]; blaze?: [number, number]; drill?: [number, number]; lesson?: LessonMoment; orderly?: 'lit' | 'dark'; court?: CourtMoment; lead?: 'guard' | 'nurse'; /** With `lead: 'guard'`, once he has come: every wizard walks after him along his route, this many ticks and on as it is stepped. */ follow?: number; then?: [number, number][]; say?: LineKey; ending?: boolean; repair?: boolean; shield?: boolean; yard?: boolean | 'enter' | 'won'; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'way' | 'down'; camp?: 'free' | 'beam' | 'aim' | 'spring' | 'crowd' | 'ringed' | 'far' | 'mended'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out'; run?: 'lull' | 'fight' | 'altars' | 'apart' | 'over' }
 /**
  * The yard's lesson, in order: told to make a blade, told to hit a goblin, shown the Sweep, about to Sweep, that Sweep breaking
  * the drum loose, wild, cracked, stopped, her maul up, falling, the orderly by the old soldier, her lamp out, and all of it over.
@@ -81,6 +81,8 @@ const SHOTS: Record<string, Shot> = {
   // the same pack on its way in, and with a brute shoving through it (fan.ts, body-ticks.ts; --only pack-come,pack-brute)
   'pack-come': { wiz: [[145, 137], [175, 137]], gob: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((k): [number, number] => [141 + (k % 4) * 1.3, 126 + Math.floor(k / 4) * 1.3]), face: 0.75, stand: true, ticks: 130 },
   'pack-brute': { wiz: [[145, 137], [175, 137]], gob: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((k): [number, number] => [141 + (k % 4) * 1.3, 126 + Math.floor(k / 4) * 1.3]), brutes: [[143, 124.5]], face: 0.75, stand: true, ticks: 390 },
+  // a pack and a brute going round a raised wall (nav.ts, enemies.ts; --only pack-wall)
+  'pack-wall': { wiz: [[145, 137], [175, 137]], gob: [0, 1, 2, 3, 4, 5].map((k): [number, number] => [143.2 + (k % 3) * 1.5, 128.6 + Math.floor(k / 3) * 1.3]), brutes: [[148.4, 128.4]], wall: [141, 133, 149, 133], face: 0.75, stand: true, ticks: 50 },
   // two archers shooting at two wizards, the arrows on their way (--only archers-34,archers-14; archers-battery out on the battery's lawn)
   archers: { wiz: [[141.5, 137], [147, 137.5]], gob: [], archers: [[139, 128.5], [150, 128]], face: 0.75, ticks: 112 },
   'archers-battery': { room: 'opening', wiz: [[590, 66], [596, 66.5]], gob: [], archers: [[587, 57.5], [600, 57]], face: 0.75, ticks: 112 },
@@ -608,6 +610,13 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
   for (const [x, y] of shot.gob) { const i = devSpawnEnemy(world, ARCH.swarmer, simX(x), simY(y)); if (i >= 0) world.bodies.face[i] = ((shot.face ?? 0.75) + 0.5) % 1; }
   for (const [x, y] of shot.archers ?? []) devSpawnEnemy(world, ARCH.caster, simX(x), simY(y));
   for (const [x, y] of shot.brutes ?? []) devSpawnEnemy(world, ARCH.brute, simX(x), simY(y));
+  if (shot.wall) {
+    const wl = world.walls, [ax, ay, bx, by] = shot.wall, n = Math.ceil(Math.hypot(bx - ax, by - ay) / 1.2);
+    for (let k = 0; k < n; k++) { // in lengths like a cast wall's
+      wl.type[k] = WALL.rock; wl.owner[k] = 0; wl.hp[k] = wl.maxHp[k] = 200; wl.els[k * N_EL + EL.earth - 1] = 3; wl.born[k] = world.clock[0];
+      wl.x1[k] = simX(ax + ((bx - ax) * k) / n); wl.y1[k] = simY(ay + ((by - ay) * k) / n); wl.x2[k] = simX(ax + ((bx - ax) * (k + 1)) / n); wl.y2[k] = simY(ay + ((by - ay) * (k + 1)) / n);
+    }
+  }
   for (const [x, y] of shot.cinders ?? []) devSpawnEnemy(world, ARCH.cinder, simX(x), simY(y));
   if (shot.blaze) { const x = simX(shot.blaze[0]), y = simY(shot.blaze[1]); floorDisc(world, x, y, 1.7, EL.fire, 1, 1); kindle(world, x, y, 1.7, 12, { floor: true }); }
   view.beforeStep(world);

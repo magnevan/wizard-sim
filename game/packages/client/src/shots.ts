@@ -62,6 +62,11 @@ const SHOTS: Record<string, Shot> = {
   'survive-lull': { room: 'survive', wiz: [], gob: [], run: 'lull', ticks: 90 },
   'survive-fight': { room: 'survive', wiz: [], gob: [], run: 'fight', ticks: 600 },
   'survive-altars': { room: 'survive', wiz: [], gob: [], run: 'altars', ticks: 95 },
+  // and its places with nobody about: the bridge, the ford, the garden, the mill
+  'survive-bridge': { room: 'survive', wiz: [[80, 53], [83, 53]], gob: [], face: 0.25 },
+  'survive-ford': { room: 'survive', wiz: [[84, 80], [87, 80]], gob: [], face: 0.25 },
+  'survive-garden': { room: 'survive', wiz: [[27, 29], [31, 29]], gob: [], face: 0.25 },
+  'survive-mill': { room: 'survive', wiz: [[94, 46], [97, 46]], gob: [], face: 0.25 },
   // the plaza, south of the armillary's dais: two wizards facing an arc of six goblins
   plaza: { wiz: [[141.5, 135.5], [148.5, 135.5]], gob: [[133, 131], [136.5, 129.5], [140.5, 128.8], [149.5, 128.8], [153.5, 129.5], [157, 131]], face: 0.75 },
   // two archers shooting at two wizards, the arrows on their way (--only archers-34,archers-14; archers-battery out on the battery's lawn)

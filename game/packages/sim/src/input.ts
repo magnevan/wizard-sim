@@ -6,7 +6,7 @@
 export interface PlayerInput {
   /** Held buttons, a BTN bitmask. Casts fire on the press edge (see step.ts). */
   buttons: number;
-  /** Up to two element presses this tick, in order: element ids 1–9 (rules BASE order + 1), 0 = none. */
+  /** Up to two element presses this tick, in order: element ids 1–9 (rules BASE order + 1), 0 = none; or a WARD_CLICK. */
   press0: number;
   press1: number;
   /** Walk direction, -127..127 per axis (length is clamped to 127 in the sim). */
@@ -30,6 +30,11 @@ export const BTN = {
   /** This tick carries a cheat (cheats.ts): the high byte says which and for whom, the presses and the aim its details. */
   cheat: 1 << 7,
 } as const;
+/**
+ * A click on one of your wards on the HUD, in place of two runes: press0 is one of these and press1 the other wizard's seat + 1.
+ * `held`: the ward you keep up on them (or on yourself); `worn`: the one they keep up on you.
+ */
+export const WARD_CLICK = { held: 14, worn: 15 } as const;
 /** The buttons a player holds, without a cheat and its byte: what a guess at their next input may repeat. */
 export const HELD_BUTTONS = BTN.cheat - 1;
 

@@ -11,7 +11,7 @@ function rig() {
   const down = (buttons: number, shiftKey: boolean) => tgt.pointerdown({ buttons, shiftKey, clientX: 0, clientY: 0 });
   const move = (buttons: number, shiftKey: boolean) => win.pointermove({ buttons, shiftKey, clientX: 0, clientY: 0 });
   const up = (buttons: number) => win.pointerup({ buttons, shiftKey: false });
-  return { st, down, move, up };
+  return { km, st, down, move, up };
 }
 
 describe('mouse casts', () => {
@@ -24,6 +24,20 @@ describe('mouse casts', () => {
     expect(c.st().held & BTN.force).toBeTruthy();
     const d = rig(); d.down(1, false);
     expect(d.st().walking).toBe(true); expect(d.st().held & BTN.area).toBeFalsy();
+  });
+
+  it('a left press the HUD takes for itself neither walks nor places, and the other button still casts, whichever went down first', () => {
+    const seen: string[] = [], hud = { press: () => { seen.push('press'); return true; }, release: () => { seen.push('release'); } };
+    const a = rig(); a.km.hud = hud;
+    a.down(1, false); a.move(3, false);
+    expect(a.st().walking).toBe(false); expect(a.st().held).toBe(BTN.force);
+    a.move(2, false); a.up(0);
+    const b = rig(); b.km.hud = hud;
+    b.down(2, false); b.move(3, false);
+    expect(b.st().walking).toBe(false); expect(b.st().held).toBe(BTN.force);
+    b.move(2, false);
+    expect(b.st().held).toBe(BTN.force);
+    expect(seen).toEqual(['press', 'release', 'press', 'release']);
   });
 
   it('a Place drag stays a Place when Shift is let go, until the button is', () => {

@@ -212,6 +212,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Menus, UI and onboarding
 
+- 2026-12-23 · [The HUD shows your wards, and a click ends one](design/2026-12-23-wards-on-the-hud.md)
 - 2026-12-22 · [Friends meet in a lobby, pick a scenario and start together](design/2026-12-22-lobby.md)
 - 2026-12-20 · [The grey walk leaves the pickers, and the opening gets checkpoints; the infirmary scenario stays for now](design/2026-12-20-scenario-cleanup-opening-checkpoints.md)
 - 2026-12-13 · [The help panel comes back in 3D, with one live preview](design/2026-12-13-help-panel-3d.md)
@@ -327,6 +328,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [A ravine's rock is built from the bank's line, out over the water](code/2026-12-23-ravine-banks.md)
 - 2026-12-23 · [A shield's and a ward's looks compile in the background, and simpler glass stands in until they are ready](code/2026-12-23-shields-ready-soon-after-load.md)
 - 2026-12-23 · [Snow lies in the shader every lit surface already shares](code/2026-12-23-snow-in-every-material.md)
+- 2026-12-23 · [The harbor's sea is baked at load and drawn as one sheet under the view](code/2026-12-23-storm-sea-baked.md)
 - 2026-12-23 · [Survive's altars stay low, and their light isn't additive](code/2026-12-23-survive-altars-low.md)
 - 2026-12-23 · [The old soldier's coat is drawn along a line, not simulated](code/2026-12-23-the-coat-is-drawn.md)
 - 2026-12-22 · [Pink flowers mark what a blade can cut, and a knot loses a loop at every blow](code/2026-12-22-a-knot-answers-every-blow.md)

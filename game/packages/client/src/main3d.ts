@@ -47,6 +47,7 @@ import { prefetchScene, sceneOf } from './view3d/kit-scene';
 import { weatherControls } from './world/weather';
 import { texStats } from './world/tex-ktx2';
 import { prof } from './profiler';
+import { SpikeLog, watchSpikes, cause } from './spike-log';
 import { installRayCount } from './view3d/ray-count';
 import type { BenchFile, BenchOptions, BenchRecorder } from './bench';
 import { BUILD_COMMIT, SIM_BUILD } from './build-id';
@@ -166,6 +167,24 @@ async function boot(): Promise<void> {
     addEventListener('error', (e) => log.error(e.error ?? e.message));
     addEventListener('unhandledrejection', (e) => log.error(e.reason));
     document.addEventListener('visibilitychange', () => log.visible(document.visibilityState !== 'hidden'));
+  }
+  /** A spike this long (ms) goes in the match log too, for reports. */
+  const SPIKE_NOTE_MS = 100;
+  /** So many a visit, or a machine that stutters would push the log's other notes out. */
+  const SPIKE_NOTES = 80;
+  /** Every lag spike since boot, and why (spike-log.ts). */
+  const spikes = headless ? null : new SpikeLog({
+    held: () => ({ program: (view.renderer.info.programs ?? []).reduce((n, p) => Math.max(n, (p as unknown as { id: number }).id), -1), textures: view.renderer.info.memory.textures, geometries: view.renderer.info.memory.geometries }),
+    shaders: (after) => (view.renderer.info.programs ?? []).filter((p) => (p as unknown as { id: number }).id > after).map((p) => p.name || 'unnamed'),
+    spot: () => { const [x, y] = partyMid(); return { room: world.def.id, x, y }; },
+  });
+  if (spikes) {
+    // (the loop's own callback is the frame, not something else that ran)
+    watchSpikes(spikes, optOn('timerloop') ? /TimerHandler/ : /requestAnimationFrame/);
+    prof.light = true;
+    let noted = 0;
+    // (a moment later, when the browser has said what ran)
+    spikes.onSpike = (s) => { if (s.ms >= SPIKE_NOTE_MS && noted++ < SPIKE_NOTES) setTimeout(() => log?.note('lag spike', { ms: Math.round(s.ms), tick: s.tick, why: cause(s) }), 1500); };
   }
   const tune = new TuneSlot(world, () => (net?.state === 'playing' ? net.seat : 0), () => { if (tune.covering && menu?.open) menu.hide(); keyboard.release(); pads.resync(); }, optOn('tune'));
   const tools = new ToolsSlot(world, view.camera, view.canvas, optOn('tools'));
@@ -422,6 +441,7 @@ async function boot(): Promise<void> {
     prof.end();
     checkLeave();
     prof.count('sim steps', 1, true);
+    spikes?.step();
     workAdd('sim steps', 1);
   };
 
@@ -465,8 +485,9 @@ async function boot(): Promise<void> {
   const frame = () => {
     const now = performance.now();
     lastFrame = now;
-    if (benching) { last = now; nextFrame(); return; }
+    if (benching) { spikes?.skip(); last = now; nextFrame(); return; }
     prof.frameStart(now, world.clock[0]);
+    if (view.busy) spikes?.skip(); else spikes?.start(now, world.clock[0]);
     prof.begin('menu'); menu!.frame(now); prof.end();
     const busy = view.busy;
     loading?.frame(now, busy, () => scenario.name);
@@ -506,6 +527,7 @@ async function boot(): Promise<void> {
         if (mem) prof.count('heap MB', mem.usedJSHeapSize / 1048576);
       }
       prof.frameEnd();
+      if (spikes && prof.lastFrame) spikes.end(prof.lastFrame, prof.scopes);
       lastWork = workTake();
       if (!workHeld) workCount(prof.on);
       profile?.frame(now);
@@ -533,6 +555,7 @@ async function boot(): Promise<void> {
     ],
     flags: tune.flags() + tools.flags(),
     load: () => loadReport(aboutLoad()),
+    spikes: spikes ?? undefined, spikeText: () => spikes?.text(aboutLoad()) ?? '',
   });
   // headless shots run on timers (no animation frames in a hidden headless page)
   const schedule = headless || optOn('timerloop') ? (f: () => void) => setTimeout(f, 1000 / 60) : (f: () => void) => requestAnimationFrame(f);
@@ -589,7 +612,7 @@ async function boot(): Promise<void> {
     },
   };
   (window as unknown as { wizardSim: unknown }).wizardSim = {
-    world, loads: loadTiming.loads, log, get recorder() { return recorder; }, tune, tools, stats, view, menu, audio, get net() { return net; }, perf, switchScenario, startWave: (n: number) => devStartWave(world, n, 1),
+    world, loads: loadTiming.loads, log, spikes, get recorder() { return recorder; }, tune, tools, stats, view, menu, audio, get net() { return net; }, perf, switchScenario, startWave: (n: number) => devStartWave(world, n, 1),
     cheat: (c: Cheat) => applyCheat(world, c), // offline only: online a cheat goes through the Tools panel
     // scripts/frame-cost.mjs --cost measures as the F7 panel's Measure cost does
     costMeasure: { meanPm, onInRun, RUNS, RUN_FRAMES, SKIP },

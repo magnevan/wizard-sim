@@ -1,6 +1,6 @@
 """The fit step: make a generated model (Meshy) fit its kit piece exactly, so pieces made separately join.
 
-  blender --background --python tools/kit/fit.py -- <in.glb> <out.glb> <piece>
+  blender --background --python tools/kit/fit.py -- <in.glb> <out.glb> <piece> [flip] [tint=r,g,b]
 
 Meshy gets the look right and the sizes wrong. This turns the model so its length runs along x and its front faces
 the lower side, scales it to the piece's box (FIT below), cuts both ends flat at the join planes (filling the cut),
@@ -14,6 +14,7 @@ from mathutils import Vector, Matrix
 
 argv = sys.argv[sys.argv.index('--') + 1:]
 src, dst, piece = argv[0], argv[1], argv[2]
+TINT = next((tuple(map(float, a[5:].split(','))) for a in argv[3:] if a.startswith('tint=')), None)   # tint=r,g,b: its paint times this (stone the sea keeps wet; ice, which the golden hour turns to cream)
 FLIP = 'flip' in argv[3:]     # turn it round after the front is found: when the overhang rule guesses wrong (the niche, 2026-11-24)
 M = 1 / 0.6
 
@@ -131,6 +132,12 @@ if FIT.get('uniform'):
     bm.to_mesh(ob.data); bm.free(); ob.data.update()
     for m in ob.data.materials:
         if m: m.use_backface_culling = False
+if TINT:
+    import numpy as np
+    for im in {n.image for m in ob.data.materials if m for n in m.node_tree.nodes if n.type == 'TEX_IMAGE' and any(l.to_socket.name == 'Base Color' for l in n.outputs['Color'].links)}:
+        px = np.empty(len(im.pixels), 'f'); im.pixels.foreach_get(px)
+        px.reshape(-1, 4)[:, :3] *= TINT
+        im.pixels.foreach_set(px); im.update(); im.pack()
 lo, hi = bbox()
 print(f'fit {piece}: {sum(len(p.vertices) - 2 for p in ob.data.polygons)} tris, box x {lo.x:.3f}..{hi.x:.3f} front..back y {lo.y:.3f}..{hi.y:.3f} z {lo.z:.3f}..{hi.z:.3f}')
 bpy.ops.export_scene.gltf(filepath=dst, export_format='GLB', use_selection=False)

@@ -13,7 +13,7 @@ function fft(re, im, o, st, n, cos, sin) {
  * One patch of sea, `size` u wide, `frames` steps of a `loop` s film, waves from `short` to `long` u, tallest at `peak`,
  * travelling along `go`; `spread` 0 (every way) .. 8 (all one way). Heights are scaled so that their spread (rms) is `rms` u.
  * Returns bytes, four a texel: `move` is the shift x, height, shift z (over `moveBy`); `skin` is slope x, slope z
- * (over `slopeBy`), how far the surface is squeezed (0..1 is -0.5..1.5; under 0 it folds) and the foam.
+ * (-2..2), how far the surface is squeezed (0..1 is -0.5..1.5; under 0 it folds) and the foam.
  */
 export function bakeWaves({ n = 128, size, frames, loop, short, long, peak, go, spread, rms, chop, fold, fade, seed }) {
   let s = seed; const rnd = () => (s = (s * 48271) % 2147483647) / 2147483647, gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.28318 * rnd());
@@ -28,7 +28,7 @@ export function bakeWaves({ n = 128, size, frames, loop, short, long, peak, go, 
     aR[o] = g1 * a; aI[o] = g2 * a; sum += (g1 * g1 + g2 * g2) * a * a;
   }
   const scale = rms / Math.sqrt(sum / 2), cos = new Float32Array(n), sin = new Float32Array(n); for (let i = 0; i < n; i++) { cos[i] = Math.cos(2 * Math.PI * i / n); sin[i] = Math.sin(2 * Math.PI * i / n); }
-  const R = new Float32Array(N), I = new Float32Array(N), X = new Float32Array(N), Z = new Float32Array(N), bin = new Float32Array(N), foam = new Float32Array(N), moveBy = rms * 4.5, slopeBy = 2, cell = 2 * size / n;
+  const R = new Float32Array(N), I = new Float32Array(N), X = new Float32Array(N), Z = new Float32Array(N), bin = new Float32Array(N), foam = new Float32Array(N), moveBy = rms * 4.5, slopeBy = 2 /* the shader's a.xy*4-2 */, cell = 2 * size / n;
   const move = new Uint8Array(N * 4 * frames), skin = new Uint8Array(N * 4 * frames), byte = (v) => v < 0 ? 0 : v > 1 ? 255 : v * 255 + 0.5;
   const live = []; for (let o = 0; o < N; o++) if (aR[o] || aI[o]) live.push(o);
   // each wave is a·e^(i(k·x - wt)): the real part of the sum is the height, the imaginary part, taken along k, the shift that sharpens crests
@@ -48,5 +48,5 @@ export function bakeWaves({ n = 128, size, frames, loop, short, long, peak, go, 
   // foam is born where the surface folds and stays on that bit of water, fading, while the crest moves on. Twice round, so that the first frame has a past
   const keep = Math.exp(-loop / frames / fade);
   for (let f = 0; f < frames * 2; f++) { const at = f % frames * N * 4; for (let o = 0; o < N; o++) { const q = at + o * 4, born = Math.min(1, Math.max(0, (fold - (skin[q + 2] / 127.5 - 0.5)) / 0.35)); foam[o] = Math.max(foam[o] * keep, born); skin[q + 3] = foam[o] * 255; } }
-  return { move, skin, moveBy, slopeBy, n, frames, size, loop };
+  return { move, skin, moveBy, n, frames, size, loop };
 }

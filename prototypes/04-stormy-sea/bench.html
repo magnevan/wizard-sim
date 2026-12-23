@@ -4,7 +4,7 @@ const quick = location.search.includes('quick');
 S.ready.then(async () => {
   const g = S.gl.getContext(), px = new Uint8Array(4), dbg = g.getExtension('WEBGL_debug_renderer_info'), card = g.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : g.RENDERER);
   S.size(quick ? 1280 : 1920, quick ? 720 : 1080, 1); K.setWaterColours(K.MOODS.golden.water);
-  const time = { value: 0 }, now = K.waterMesh([[[-34, -32], [34, -32], [34, 28], [-34, 28]]], -1.62, [500, 500], time); S.scene.add(now);
+  const time = { value: 0 }, now = K.waterMesh([[[-34, -32], [34, -32], [34, 28], [-34, 28]]], -1.62, [500, 500], time); now.renderOrder = 1; S.scene.add(now);
   S.scene.add(new THREE.DirectionalLight(0xffc278, 3), new THREE.HemisphereLight(0xb8aec8, 0x6a5848, 1)); K.MOOD_U.mdSun.value.set(-.8, .55, .25, 4.5);
   const fx = S.scene.children.filter((o) => o.renderOrder === 2 || o.renderOrder === 4), modes = { 'place only': [0, 0, 0], today: [0, 1, 0], calm: [1, 0, 1, 0, 0], A: [1, 0, 1, 0, 1], '60% to C': [1, 0, 1, .6, 1], C: [1, 0, 1, 1, 1] }, out = {};
   // a batch of frames over one whole wave (6 s), then one pixel read back, so the time holds all the drawing, splash and sheet too

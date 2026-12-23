@@ -1,6 +1,7 @@
 // The stormy sea as GLSL, written so it can move into the game's kit-water.ts.
-// The open sea is baked ahead (waves.js). The shore comes from a distance field, as in kit-water.ts (wSdf). It never keeps its own clock for the wave that hits:
-// `wCrest` is that wave's place along `wGo` (u), passed in from outside. wTime only drifts foam and ripples.
+// The open sea is baked ahead (waves.js) and played by wTime, so screens that share a wTime show the same waves. The shore
+// comes from a distance field, as in kit-water.ts (wSdf). The wave that hits never follows a clock of its own: `wCrest` is
+// its place along `wGo` (u), passed in from outside.
 export const NOISE = /* glsl */ `
   uint sHash(uint v){ uint s=v*747796405u+2891336453u; uint w=((s>>((s>>28u)+4u))^s)*277803737u; return (w>>22u)^w; }
   float h12(vec2 p){ uvec2 q=uvec2(ivec2(floor(p))); return float(sHash(q.x+sHash(q.y))>>8u)/16777216.0; }
@@ -32,42 +33,43 @@ const SEA = /* glsl */ `
   vec4 film(sampler2DArray t, vec2 uv, vec4 f){ float at=fract(wTime*f.z)*f.y, i=floor(at); return mix(texture(t,vec3(uv,i)),texture(t,vec3(uv,mod(i+1.0,f.y))),at-i); }
   vec2 uvA(vec2 p){ return p*wFilmA.x; }
   vec2 uvB(vec2 p){ return mat2(0.921,-0.390,0.390,0.921)*p*wFilmB.x; }          // turned, so that the two never repeat together
-  // how tall the baked sea stands, quieter just ahead of the wave that hits so that the eye finds it
-  float tall(float st, float ahead, float g){ return mix(0.10,mix(0.80,1.18,wWild),st)*(1.0-0.55*g*smoothstep(0.5,3.0,ahead)*(1.0-smoothstep(0.2*wPer,0.36*wPer,ahead))); }
+  // the baked sea is lower, and has less foam, just ahead of the wave that hits, so that the eye finds it (hush, 0..1)
+  float tall(float st, float hush){ return mix(0.10,mix(0.80,1.18,wWild),st)*(1.0-0.55*hush); }
   // the wave that hits is one more swell: it stands up out of the sea near the landing, tallest in front of it, and sinks away to both sides
-  // x its height, y u ahead of its crest (under 0: behind), z how much of it there is here
-  vec3 hitter(vec2 p){
+  // x its height, y u ahead of its crest (under 0: behind), z how much of it there is here, w the hush ahead of it.
+  // All of it is gone before the line where one wave's stretch of sea meets the next one's
+  vec4 hitter(vec2 p){
     float s=dot(p,wGo), c=dot(p,vec2(-wGo.y,wGo.x))-wMid;
     float turn=ceil((s-wCrest-0.4*wPer)/wPer), nth=mod(wCount-turn,512.0);     // which of the waves this bit of sea belongs to: each keeps its own shape from start to end
-    float bend=3.4*(vn(vec2(c*0.085+nth*3.7,2.5))-0.5)+1.5*(vn(vec2(c*0.27+nth*5.1,7.5))-0.5)-0.012*c*c;
+    float bend=(0.3+0.7*smoothstep(1.0,9.0,abs(c)))*(3.4*(vn(vec2(c*0.085+nth*3.7,2.5))-0.5)+1.5*(vn(vec2(c*0.27+nth*5.1,7.5))-0.5))-0.012*c*c;
     float off=s-bend-wCrest-turn*wPer;
     float g=smoothstep(wLand-19.0,wLand-6.0,s)*(1.0-smoothstep(wLand+6.0,wLand+16.0,s))*(1.0-smoothstep(9.0,21.0,abs(c+2.0*vn(vec2(c*0.2,nth)))))*smoothstep(0.15,0.6,wStorm);
-    float x=clamp(off>0.0?off/3.4:-off/6.5,0.0,1.0), h=0.5+0.5*cos(3.14159*x);
-    return vec3(g*mix(1.75,2.25,wWild)*(0.72+0.5*vn(vec2(c*0.21+nth*7.3,4.5)))*(pow(h,1.55)-0.12),off,g); }
+    float end=min(10.5,0.4*wPer-2.6), x=clamp(off>0.0?off/3.4:-off/6.5,0.0,1.0), h=max(0.0,0.5+0.5*cos(3.14159*x)), gone=1.0-smoothstep(0.55*end,end,abs(off));
+    return vec4(g*mix(1.75,2.25,wWild)*(0.72+0.5*vn(vec2(c*0.21+nth*7.3,4.5)))*(pow(h,1.55)-0.12*gone),off,g,g*smoothstep(0.0,2.0,off)*gone); }
 `;
 export const waterVertex = /* glsl */ `
-  varying vec2 vP; varying vec4 vHit; varying vec3 vH;      // the wave that hits: slope along x and z, u ahead of it, how much; height, its part, the storm
+  varying vec2 vP; varying vec4 vHit; varying vec4 vH;      // the wave that hits: slope along x and z, u ahead of it, how much; height, its part, the storm, the hush
   ${NOISE}${SWELL}${SEA}
   void main(){
     vec2 p=(modelMatrix*vec4(position,1.0)).xz; vP=p; float st=stormAt(p), d=shoreD(p);
-    vec3 w=hitter(p); vHit=vec4((hitter(p+vec2(0.3,0)).x-w.x)/0.3,(hitter(p+vec2(0,0.3)).x-w.x)/0.3,w.y,w.z);
+    vec4 w=hitter(p); vHit=vec4((hitter(p+vec2(0.3,0)).x-w.x)/0.3,(hitter(p+vec2(0,0.3)).x-w.x)/0.3,w.y,w.z);
     vec3 a=(film(wMoveA,uvA(p),wFilmA).xyz*2.0-1.0)*wFilmA.w, b=(film(wMoveB,uvB(p),wFilmB).xyz*2.0-1.0)*wFilmB.w;
     b.xz=b.xz*mat2(0.921,-0.390,0.390,0.921);
-    vec3 m=(a+b)*tall(st,w.y,w.z); m.xz*=smoothstep(0.0,2.5,d); m.y+=w.x;
+    vec3 m=(a+b)*tall(st,w.w); m.xz*=smoothstep(0.0,2.5,d); m.y+=w.x;
     m.y=min(m.y,mix(1.45,3.4,smoothstep(0.0,1.6,d)))*smoothstep(-1.2,0.5,d); m.xz+=wGo*0.30*w.x*smoothstep(0.4,1.8,w.x)*smoothstep(0.0,2.0,d);
-    vH=vec3(m.y,w.x,st);
+    vH=vec4(m.y,w.x,st,w.w);
     gl_Position=projectionMatrix*viewMatrix*vec4(p.x+m.x,m.y-0.28*st+modelMatrix[3].y,p.y+m.z,1.0);
   }`;
 export const waterFragment = /* glsl */ `
   precision highp float;
   uniform vec3 wSun;
-  varying vec2 vP; varying vec4 vHit; varying vec3 vH;
+  varying vec2 vP; varying vec4 vHit, vH;
   ${NOISE}${SWELL}${SEA}
   void main(){
     float s=dot(vP,wGo), c=dot(vP,vec2(-wGo.y,wGo.x)), d=shoreD(vP), st=vH.z, k=smoothstep(0.0,1.0,st), hit=vHit.w, ahead=vHit.z;
     vec2 drift=wTime*vec2(0.10,0.07); vec3 col=vec3(0.0);
     // ---- the surface here: the baked sea, its chop and the wave that hits are one slope, one height and one foam from now on
-    vec4 a=film(wSkinA,uvA(vP),wFilmA), b=film(wSkinB,uvB(vP),wFilmB); float t=tall(st,ahead,hit);
+    vec4 a=film(wSkinA,uvA(vP),wFilmA), b=film(wSkinB,uvB(vP),wFilmB); float t=tall(st,vH.w);
     vec2 sb=(b.xy*4.0-2.0)*mat2(0.921,-0.390,0.390,0.921), slope=(a.xy*4.0-2.0+sb*0.9)*t+vHit.xy;
     float pinch=clamp(a.z*2.0-0.5,0.35,1.5); vec3 n=normalize(vec3(-slope.x,mix(1.0,pinch,k),-slope.y));
     float lit=dot(n,wSun), fall=-dot(slope,wGo), h=vH.x;                       // fall: over 0 on the side that faces where it is going
@@ -94,7 +96,7 @@ export const waterFragment = /* glsl */ `
       float near=st/max(wStorm,0.001);
       col=mix(col,mix(sunny,storm,smoothstep(0.42,0.85,near)),smoothstep(0.05,0.5,k));
       // ---- foam. One amount for all of it: folded water, the chop's own, and what the wave that hits leaves. One pattern then tears it
-      float quiet=1.0-0.8*hit*smoothstep(-0.2,1.2,ahead)*(1.0-smoothstep(0.2*wPer,0.36*wPer,ahead));
+      float quiet=1.0-0.8*vH.w;
       float old=tn(vec2(c*0.13,s*0.24)-drift*0.3);
       float much=(max(a.w*mix(0.55,0.95,wWild),mix(0.12,0.46,wWild)*smoothstep(0.38,0.80,old+0.25*a.w))+b.w*0.30*smoothstep(0.05,0.5,a.w+0.35*up))*quiet;   // old foam lies about in long drifts
       float ragged=tn(vec2(c*1.3,s*0.5)), top=hit*smoothstep(0.9,1.7,vH.y+0.5*ragged);

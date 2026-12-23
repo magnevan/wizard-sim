@@ -166,7 +166,7 @@ describe('Shield', () => {
   });
 
   it('any other drag is a straight line, however near you or far from you it starts, and lands where it was drawn', () => {
-    for (const [from, to] of [[[-2, -2], [5, -2]], [[5, 0], [8, 0]], [[14, 0], [22, 0]], [[-16, -12], [-6, -12]]]) {
+    for (const [from, to] of [[[-2, -2], [5, -2]], [[-1.2, -2.6], [-12, -12]], [[5, 0], [8, 0]], [[14, 0], [22, 0]], [[-16, -12], [-6, -12]]]) {
       const { w, d } = arena();
       d.aimAt(from[0], from[1]).queue('shield', 'earth').tick({ buttons: BTN.area }, 3);
       d.aimAt(to[0], to[1]).tick({ buttons: BTN.area }, 3);

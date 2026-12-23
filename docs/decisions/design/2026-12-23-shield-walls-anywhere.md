@@ -7,7 +7,7 @@ topic: Shield and walls
 
 **Decision.**
 - **Range.** A Shield wall (glass, rock or ice, clicked or drawn) has no reach limit: it lands where the cursor is. Glyphs, turrets and patches keep their 9 u, Blink its 30.
-- **Shape.** A click is the curved wall at the cursor. A drag is a straight one, wherever it starts. The exceptions are close in: pulling straight out from beside you (within 3 u) sizes the curve, and so does any pull that starts on yourself, where letting go makes the ring.
+- **Shape.** A click is the curved wall at the cursor. A drag is a straight one, wherever it starts. The exceptions are close in: pulling straight out from beside you (pressed within 3 u, and within about 12° of straight) sizes the curve, and so does any pull that starts on yourself, where letting go makes the ring.
 - **Preview.** The wall you are about to place shows as pale glass instead of Shield's gold, which vanished on warm ground.
 - **The shield fight** closes no cast any more. You can Blink over the arrows, or over the ditch to the archers, who then turn and fight you; with them dead the volleys stop. More than one shield can stand at a time.
 

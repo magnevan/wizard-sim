@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import {
-  BTN, DAMAGE, DISRUPT, EL, GEAR, KIND, NO_INPUT, N_EL, PHASE, SHAPES, STATUS, T, WARD, compile, createWorld, elementId, imbueReach, quantize, step, type PlayerInput, type World,
+  BTN, DAMAGE, DISRUPT, EL, GEAR, KIND, NO_INPUT, N_EL, PHASE, SHAPES, STATUS, STRUCT, T, WARD, compile, createWorld, elementId, imbueReach, quantize, step, type PlayerInput, type World,
 } from '../src';
 import { applyHit, type HitOpts } from '../src/hit';
 
@@ -66,6 +66,50 @@ describe('what each element does in each form', () => {
     expect(w.seats.castCharge[0]).toBeLessThan(0.1);
     expect(lost()).toBeCloseTo(DAMAGE.arcane * SHAPES.arcaneTap, 0);
     for (const els of [times(5, 'earth'), times(5, 'fire'), times(5, 'lightning')]) expect(imbueReach(compile(els, 'conjure'), 1)).toBe(SHAPES.imbueReachMax);
+  });
+});
+
+describe('what a spell leaves standing', () => {
+  /** All a cast's orbs, or an aura's whole time, take off one still body beside you, burn tail included. */
+  const made = (els: readonly Element[], button: number, secs: number): number => {
+    const { tick, queue, lost } = range([[1.8, 0]]);
+    queue(['sigil', ...els]);
+    tick({ buttons: button }, 1, [0, 0]);
+    let most = 0;
+    for (let k = 0; k < T(secs); k++) { tick({}, 1, [0, 0]); most = Math.max(most, lost()); }
+    return most;
+  };
+  const fire = DAMAGE.fire * (1 + STATUS.burnShareFire), four = 1 + 3 * 1.2;
+  // why: design/2026-12-23-orbs-and-auras-on-the-baseline
+  it.each([['water', DAMAGE.water], ['cold', DAMAGE.cold], ['lightning', DAMAGE.lightning], ['arcane', DAMAGE.arcane], ['earth', DAMAGE.earth], ['fire', fire]] as const)('one cast of %s orbs is a burst and a half', (e, dmg) => {
+    const full = STRUCT.orbPower * STRUCT.orbitPower * dmg;
+    expect(made([e], BTN.area, 8)).toBeCloseTo(full, 0);
+    expect(made(times(4, e), BTN.area, 8) / full).toBeCloseTo(four, 1);
+  });
+
+  it.each([['fire', ['fire'], fire * STRUCT.auraPower], ['ice', ['water', 'cold'], DAMAGE.ice * STRUCT.auraPower], ['lightning', ['lightning'], DAMAGE.lightning * STRUCT.shockAura],
+    ['steam', ['water', 'fire'], (DAMAGE.water + DAMAGE.fire * (1 + STATUS.burnShareFire * STATUS.scaldShare)) * STRUCT.auraPower]] as const)('a %s aura does its number twice a second, and an extra rune adds 1.2', (_, els, tickDmg) => {
+    const one = made(els, BTN.self, STRUCT.auraTime + 4), beats = one / tickDmg;
+    expect(beats).toBeGreaterThan(2 * STRUCT.auraTime - 2);
+    expect(beats).toBeLessThan(2 * STRUCT.auraTime + 1);
+    expect(made(times(2, ...els), BTN.self, STRUCT.auraTime + 4) / one).toBeCloseTo(2.2, 1);
+  });
+
+  it('an Ice orb and a Steam orb hit by the same rule', () => {
+    const k = STRUCT.orbPower * STRUCT.orbitPower;
+    expect(made(['water', 'cold'], BTN.area, 8)).toBeCloseTo(k * DAMAGE.ice, 0);
+    expect(made(['water', 'fire'], BTN.area, 8)).toBeCloseTo(k * (DAMAGE.water + DAMAGE.fire * (1 + STATUS.burnShareFire * STATUS.scaldShare)), 0);
+  });
+
+  it("an aura's stab doesn't break a friend's freeze", () => {
+    const { b, tick, queue, lost } = range([[1.8, 0]]);
+    queue(['sigil', 'water', 'cold']);
+    tick({ buttons: BTN.self }, 1, [0, 0]); tick({}, 25, [0, 0]);
+    b.frozen[4] = 200;
+    const before = lost();
+    tick({}, 60, [0, 0]);
+    expect(lost()).toBeGreaterThan(before);
+    expect(b.frozen[4]).toBeGreaterThan(0);
   });
 });
 
@@ -154,7 +198,7 @@ describe('a hit, element by element', () => {
     expect(v.bodies.burn[0]).toBe(0);
   });
 
-  it('what is not a cast spell keeps its own numbers', () => {
+  it('weapons and guards keep their own numbers', () => {
     for (const e of ['water', 'cold', 'lightning', 'arcane', 'fire', 'earth', 'ice'] as const) expect(applyHit(world(), 0, els({ [e]: 1 }), 0, opts({ spell: false }))).toBeCloseTo(GEAR[e], 5);
   });
 });

@@ -10,7 +10,7 @@
 import { rules, type Cast, type Element, type SpellDescriptor } from '@wizard-sim/rules';
 import {
   ARMS, CASTING, COMBAT, DAMAGE, GEAR, GUARD_NAME, QUEUE_MAX, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, SURFACE,
-  WALL, compile, chargeSec, closePower, orbBlast, elementName, formCurve, imbueReach, palmReach, sprayShape, twoHanded, type SpellSpec, blowKey, EL, deepest, weaponRunes,
+  WALL, compile, chargeSec, closePower, elementName, formCurve, imbueReach, palmReach, sprayShape, twoHanded, type SpellSpec, blowKey, EL, deepest, weaponRunes,
 } from '@wizard-sim/sim';
 import type { Demo } from './demo';
 
@@ -188,7 +188,7 @@ const count = (spec: SpellSpec, e: Element): number => spec.counts[EL_ID(e) - 1]
 
 /**
  * The payload's damage by element at scale k (hit.ts: the form element on its curve, the rest linear),
- * or its healing. `gear`: hit by GEAR's numbers, not a spell's (an orb, a weapon: `arm`).
+ * or its healing. `gear`: hit by GEAR's numbers, not a spell's (a weapon: `arm`).
  */
 function payload(spec: SpellSpec, k: number, unit: string, out: Metric[], gear = false, arm = false): void {
   if (spec.heal) { out.push({ key: 'heal', label: 'HEALS', v: COMBAT.healPerLife * count(spec, 'life') * k, unit }); return; }
@@ -324,7 +324,7 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
     }
     case 'orbitals': {
       const inner = rest(queue), orbs = Math.max(1, inner.length);
-      if (inner.length) { const shot = compile(inner, 'force'); payload({ ...shot, shape: 'orbitals' }, (STRUCT.orbitPower * orbBlast(shot) * (shot.scald ? STATUS.steamDamage : 1)) / spec.counts.reduce((t, c, k) => t + (k === EL.sigil - 1 ? 0 : c), 0), '', m, true); }
+      if (inner.length) { const shot = compile(inner, 'force'); payload({ ...shot, shape: 'orbitals' }, (STRUCT.orbitPower * (shot.heal ? 1 : STRUCT.orbPower)) / spec.counts.reduce((t, c, k) => t + (k === EL.sigil - 1 ? 0 : c), 0), '', m); }
       m.push({ key: 'orbs', label: 'ORBS', v: orbs, unit: '' });
       note = 'AN ORB';
       break;
@@ -339,7 +339,7 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
     case 'aura': {
       // every half second (structures.ts): Life regenerates the wearer, Cold chills, Earth shoves; Fire, Haste and Glass don't grow
       const life = count(spec, 'life'), cold = count(spec, 'cold'), earth = count(spec, 'earth'), ice = count(spec, 'ice');
-      if (ice) m.push({ key: 'spike', label: 'SPIKES', v: 2 * GEAR.ice * STRUCT.spikeAura * ice, unit: '/S' }); // the Spike aura stabs twice a second
+      if (ice) m.push({ key: 'spike', label: 'SPIKES', v: 2 * DAMAGE.ice * STRUCT.auraPower * formCurve(EL.ice, ice, COMBAT.formScaling), unit: '/S' }); // the Spike aura stabs twice a second
       if (life) m.push({ key: 'regen', label: 'REGEN', v: 2 * STRUCT.regenAura * life, unit: '/S' });
       if (cold) m.push({ key: 'chill', label: 'FROST', v: 5 * cold, unit: '/S' });
       if (earth) m.push({ key: 'shove', label: 'SHOVE', v: 6 * earth, unit: 'U/S' });

@@ -13,7 +13,7 @@ topic: The opening and the battery
 - **Those left outside run to your fire.** Once the cart burns, three more come and sit on its burning logs, looking out at you. That is the one hint of what draws them: nobody says it. They leave the fire alone, neither helping nor hurting it, stay on its wreck while the wall shuts, and then make off.
 - **The young guard brings the news.** Just after the wall stands shut they come running up the ramp, the one who fetched you to the gate: "Some got past you! They're inside, and there's no water!" It is the only new line, and it waits for whoever is far off.
 - **Small fires mark the way down,** two at the top of the ramp and two at its foot, with the way between them free. They burn only while a wizard is near, and none burn on the slope for now (issue #667).
-- **The words that the opening ends here** wait until the news is told. They go once the next stop is in.
+- **The opening no longer ends here:** the ramp leads down to [the Water well](2026-12-23-the-fight-at-the-water-well.md).
 
 **Measured** with scripted wizards, at the fire: one wizard 28 s (was 24), two 28 s (was 28), four 45 s (was 56).
 

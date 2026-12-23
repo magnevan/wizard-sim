@@ -874,7 +874,7 @@ export function flameWon(w: World): void {
 }
 
 /** The route's checkpoints with one more: free play stays the last. */
-const beforeFreePlay = (all: readonly Checkpoint[], one: Checkpoint): Checkpoint[] => [...all.filter((c) => c.id !== 'freeplay'), one, ...all.filter((c) => c.id === 'freeplay')];
+export const beforeFreePlay = (all: readonly Checkpoint[], one: Checkpoint): Checkpoint[] => [...all.filter((c) => c.id !== 'freeplay'), one, ...all.filter((c) => c.id === 'freeplay')];
 
 /** The fight at the opening's dark pylon, over that world's own rules. why: code/2026-12-23-flame-in-the-opening */
 export function withFlame(m: Mode): Mode {

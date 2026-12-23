@@ -30,6 +30,7 @@ import { VineKnots } from './vine-knots';
 import { RoadView } from './road';
 import { syncRoadOut } from './road-out';
 import { DrumView } from './drum';
+import { BasinView } from './basin';
 import { FlameView, flameBodyFx } from './flame';
 import { YardFireView, yardFireBodyFx, yardLeap } from './yard-fire';
 import { CindersView, anyCinder } from './cinders';
@@ -132,6 +133,8 @@ export class View3D implements GameView {
   private drum: DrumView | null = null;
   /** The ward line's heaps, made the first time a flame world is drawn (view3d/flame.ts). */
   private flame: FlameView | null = null;
+  /** The dry basin's well, cart and water (view3d/basin.ts), made with a world that has it. */
+  private basin: BasinView | null = null;
   private cinders: CindersView | null = null;
   private bout: BoutView | null = null;
   private gateShield: GateShield | null = null;
@@ -725,6 +728,7 @@ export class View3D implements GameView {
       const fight = flameOn(w) ? flameSite(w.def) : undefined;
       if (this.flame && fight && this.flame.site !== fight) { this.flame.dispose(); this.flame = null; }
       if (fight) (this.flame ??= new FlameView(this.scene, this.spells.stage.scene, fight)).sync(w, now, ground); else this.flame?.hide();
+      if (w.basin) (this.basin ??= new BasinView(this.scene, this.spells.stage.scene)).sync(w, now, ground); else this.basin?.hide();
       // the burning creatures, made with the room where they come so that their shaders are ready
       if (!this.cinders && (w.flame || anyCinder(w))) this.cinders = new CindersView(this.scene, this.spells.stage.scene);
       this.cinders?.sync(w, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, (i) => yardLeap(w, i, alpha));

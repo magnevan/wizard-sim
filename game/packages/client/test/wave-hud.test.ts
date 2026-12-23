@@ -51,6 +51,18 @@ describe('marks at the edge', () => {
     w.enc.total[0] = w.enc.left[0] = 3; w.enc.px[0] = 0; w.enc.py[0] = -80;
     expect(marks().map((q) => q.kind)).toEqual(['portal', 'wizard']);
   });
+  it('leaves a foe unmarked that stands in sight beside the panel at the bottom, and marks one behind it', () => {
+    fresh();
+    w.enc.state[0] = PHASE_ENC.wave; w.enc.total.fill(0); w.enc.left.fill(0);
+    for (const s of [0, 1]) { w.bodies.x[s] = 0; w.bodies.y[s] = 0; }
+    w.bodies.kind[10] = KIND.enemy; w.bodies.x[10] = 40; w.bodies.y[10] = 33;
+    const beside = (x: number, y: number) => y > 600 && y < 700 && (x < 300 || x > 700), foes = () => edgeMarks(w, { ...cam, beside }, 1, (i) => [w.bodies.x[i], w.bodies.y[i]]);
+    expect(foes()).toEqual([]);
+    w.bodies.x[10] = 0;
+    expect(foes()).toHaveLength(1);
+    w.bodies.x[10] = 40; w.bodies.y[10] = 45;
+    expect(foes()).toHaveLength(1);
+  });
   it('keeps clear of a panel at the top of the view', () => {
     fresh();
     w.enc.state[0] = PHASE_ENC.wave; w.enc.total.fill(0); w.enc.left.fill(0);

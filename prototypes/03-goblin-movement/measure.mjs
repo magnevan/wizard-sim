@@ -1,4 +1,4 @@
-// Plays the same scenes before and now and prints the numbers, a line each: node prototypes/03-goblin-movement/measure.mjs [still|fro|ring]
+// Plays the same scenes in all three styles and prints the numbers, a line each: node prototypes/03-goblin-movement/measure.mjs [still|fro|ring]
 import { STYLES, WALK, KIND, ARCH, make, group, fell, tick, quantize, NO_INPUT } from './dist/lab.js';
 const walk = (x, y) => quantize({ ...NO_INPUT, moveX: x * 127, moveY: y * 127, aimX: 64 });
 const scenes = {
@@ -59,4 +59,15 @@ for (const s of STYLES) {
     if (t > 300 && t % 10 === 0) { const as = []; for (let i = 4; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0]) < 3) as.push(Math.atan2(b.y[i] - b.y[0], b.x[i] - b.x[0])); as.sort((p, q) => p - q); gaps.push(as.length < 2 ? 360 : Math.max(...as.map((a, k) => (k ? a - as[k - 1] : a - as[as.length - 1] + 2 * Math.PI) * 180 / Math.PI))); }
   }
   console.log(JSON.stringify({ scene: 'one falls, one comes', style: s, 'open side deg': Math.round(mean(gaps)) }));
+}
+
+// twelve on two wizards 6 u apart, standing still: how many are in reach of each, and the blows they land
+for (const s of STYLES) {
+  const l = make(s, false, 1, 2), b = l.w.bodies; group(l, 12, 9, Math.PI);
+  let in0 = 0, in1 = 0, n = 0, blows = 0;
+  for (let t = 0; t < 1800; t++) {
+    tick(l, NO_INPUT, NO_INPUT); for (const e of l.w.events) if (e.kind === 'hit' && e.who < 2) blows++;
+    if (t > 600) { n++; for (let i = 4; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy) { if (Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0]) < 1.8) in0++; if (Math.hypot(b.x[i] - b.x[1], b.y[i] - b.y[1]) < 1.8) in1++; } }
+  }
+  console.log(JSON.stringify({ scene: 'twelve on two friends', style: s, 'close to one': +(in0 / n).toFixed(1), 'to the other': +(in1 / n).toFixed(1), blows }));
 }

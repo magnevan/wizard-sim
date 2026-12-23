@@ -11,8 +11,8 @@ topic: Spell grammar and elements
 - On yourself the same rule gives 125 of a 100 hit bare, as before, and 50 behind a plain Shield.
 - It counts every hit, melee too, which the old rule left out. A burn's ticks don't count.
 - You open a friend from within 20 u, about a screen. If the two of you part further than that, or you fall, it ends.
-- A faint violet thread runs between you while it lasts, and wavers as you near the limit.
-- Two who open the same friend each pay a quarter, and each add half the wearer's regen again.
+- A faint violet thread runs between you while it lasts, and pulls taut and trembles as you near the limit. Trying from too far off says so.
+- Each Opening on a wizard counts, two friends' or several of one caster's: each adds half the wearer's regen again, and each costs its caster another quarter.
 
 Magic held on an opened wizard is still 1.5 times as easy to disrupt.
 

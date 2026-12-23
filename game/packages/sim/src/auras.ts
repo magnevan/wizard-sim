@@ -1,6 +1,6 @@
 /**
  * The auras and Hastes a wizard wears, from itself and from friends: as many as their casters have Bindings for, all at work at
- * once. They are kept like the wards (wards.ts): up to AURA_SLOTS, oldest first, with no gaps; aura p of seat i is at index
+ * once. They are kept like the wards (wards.ts): in AURA_SLOTS slots, oldest first, with no gaps; aura p of seat i is at index
  * `i + p * MAX_SEATS` of Seats.aura, auraEls and auraBy.
  * why: design/2026-12-23-several-sigil-buffs
  */
@@ -43,12 +43,11 @@ export function packAuras(w: World, i: number): void {
   }
 }
 
-/** Puts an aura of `els` on seat i, held by `by`, for `ticks`. With no slot left the oldest makes room. */
+/** Puts an aura of `els` on seat i, held by `by`, for `ticks`. There is a slot for every Binding, so one is always free. */
 export function putAura(w: World, i: number, by: number, els: Uint8Array, ticks: number): void {
   const s = w.seats;
-  let n = aurasOn(w, i).length;
-  if (n >= AURA_SLOTS) { s.aura[i] = 0; packAuras(w, i); n = AURA_SLOTS - 1; }
-  const k = i + n * MAX_SEATS;
+  let k = i;
+  while (s.aura[k] > 0) k += MAX_SEATS;
   s.auraEls.set(els, k * N_EL); s.aura[k] = ticks; s.auraBy[k] = by;
 }
 
@@ -84,7 +83,8 @@ export function tickOpenings(w: World, i: number): void {
 
 /**
  * What a hit of `whole` on body t, before any ward, costs whoever opened it: OPENING.share of it for each Opening, past every ward and
- * resistance. A friend who opened t pays it here and now, wherever they stand; returns t's own part, for the Openings it holds itself.
+ * resistance. A friend who opened t pays it here and now; returns t's own part, for the Openings it holds itself. Nothing struck the
+ * friend, so it leaves their `lastHit` alone: their ward doesn't flare and a rally they give isn't shaken.
  */
 export function openPrice(w: World, t: number, whole: number): number {
   if (t >= MAX_SEATS || whole <= 0) return 0;
@@ -92,9 +92,9 @@ export function openPrice(w: World, t: number, whole: number): number {
   let own = 0;
   for (const by of openers(w, t)) {
     if (by === t) { own += d; continue; }
-    if (w.mode.unhurt?.(w, by)) continue;
-    b.hp[by] -= d; b.lastHit[by] = w.clock[0]; b.lastEl[by] = EL.arcane; b.lastMix[by] = 0;
-    w.events.push({ tick: w.clock[0], kind: 'hit', who: by, x: b.x[by], y: b.y[by], amount: d, look: EL.arcane });
+    if (b.downed[by] || w.mode.unhurt?.(w, by)) continue;
+    b.hp[by] -= d; b.lastEl[by] = EL.arcane; b.lastMix[by] = 0;
+    w.events.push({ tick: w.clock[0], kind: 'hit', who: by, x: b.x[by], y: b.y[by], amount: d, look: EL.arcane, ev: EV.openPrice });
   }
   return own;
 }

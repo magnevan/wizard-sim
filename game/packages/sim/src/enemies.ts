@@ -137,6 +137,7 @@ function strike(w: World, src: number, t: number, dmg: number, knock: number, dx
     let any = false;
     for (let k = 0; k < N_EL; k++) if (coat[k]) any = true;
     if (any) applyHit(w, src, coat, 0, { scale: 0.5, heal: false, scald: false, freeze: false, source: t, dirX: -dx, dirY: -dy, push: 0 });
+    if (d <= 0 && own) w.events.push({ tick: w.clock[0], kind: 'hit', who: t, src, x: b.x[t], y: b.y[t], amount: own, look: EL.arcane, ev: EV.openPrice });
     if (d <= 0) { w.events.push({ tick: w.clock[0], kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' }); return; }
   }
   const whole = d;

@@ -128,7 +128,7 @@ const bySword = (w: World, e: SimEvent): boolean => e.kind === 'hit' && SWORDS.h
  * missiles, it's a hit from nobody.
  */
 const byArrow = (w: World, e: SimEvent): boolean => {
-  if (e.kind !== 'hit' || e.look !== EL.arcane) return false;
+  if (e.kind !== 'hit' || e.look !== EL.arcane || e.ev) return false;
   const m = w.missiles, src = e.src ?? -1;
   if (src < 0) return flameOn(w);
   for (let j = 0; j < MAX_MISSILES; j++) if (m.type[j] === MISSILE.arrow && !m.alive[j] && m.lastHit[j] === e.who && m.owner[j] === src
@@ -145,6 +145,7 @@ const struckBy = (w: World, e: SimEvent): Struck => {
   const sword = bySword(w, e);
   if (e.kind === 'hit' && e.who >= 0 && w.bodies.kind[e.who] !== KIND.wizard && PLANTS.has(w.bodies.arch[e.who])) return sword || w.bodies.lastKind[e.who] === HIT_KIND.melee || !e.look || e.look === EL.sigil || e.look === EL.earth ? 'chop' : 'plant';
   if (sword) return 'sword';
+  if (e.ev === EV.openPrice) return 'held'; // felt through an Opening: nothing struck them
   if (byArrow(w, e)) return 'arrow';
   if (e.kind !== 'hit' || e.who < 0 || !e.look) return null;
   const how = w.bodies.lastKind[e.who];

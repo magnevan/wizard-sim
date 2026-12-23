@@ -105,7 +105,7 @@ export class BodySigils {
         // It builds over its first moments and thins out over its last.
         const left = s.aura[k] * DT, on = Math.min(1, Math.max(0, STRUCT.auraTime - left) / OPEN_IN) ** 2 * Math.min(1, left * 2), by = auraHolder(w, k);
         open = Math.max(open, on);
-        if (by !== i && s.active[by]) link(B, at(by), [x, z], t, power * on * linkHold(w, by, i), pal(EL.arcane));
+        if (by !== i && s.active[by]) link(B, at(by), [x, z], t, power * on, linkStrain(w, by, i), pal(EL.arcane));
       }
       if (open) opening(B, x, z, t, power * open, pal(EL.arcane));
       const beat = (e: number): number => (s.aura[elements.get(e)!] % 30) / 30, reach = [...elements.keys()].find((e) => REACHES.includes(e));
@@ -140,28 +140,28 @@ const DRAWN: readonly number[] = [EL.fire, EL.life, EL.cold, EL.ice, EL.water, E
 /** Those that work on whoever is near, so their reach is drawn. */
 const REACHES: readonly number[] = [EL.fire, EL.cold, EL.ice, EL.water, EL.lightning];
 
-/** How firmly an Opening's link holds: whole while the two are near, wavering over the last part of OPENING.range, where it snaps. */
-function linkHold(w: World, by: number, on: number): number {
+/** How strained an Opening's link is, 0 to 1: slack while the two are near, taut and trembling over the last part of OPENING.range, where it snaps. */
+function linkStrain(w: World, by: number, on: number): number {
   const d = Math.hypot(w.bodies.x[by] - w.bodies.x[on], w.bodies.y[by] - w.bodies.y[on]) / OPENING.range;
-  return d < 0.75 ? 1 : Math.max(0.25, 1 - 2.4 * (d - 0.75)) * (0.7 + 0.3 * Math.sin(w.clock[0] * 0.55));
+  return Math.min(1, Math.max(0, (d - 0.7) / 0.25));
 }
 
 /**
  * The link from whoever opened a friend to them: one faint violet thread between their chests, hanging a little, with a few
- * motes drifting along it toward the friend. Quiet on purpose: it says whose risk it is without covering the fight.
+ * motes drifting along it toward the friend. Strained, it pulls straight, trembles and brightens before it snaps. Quiet on purpose: it says whose risk it is without covering the fight.
  */
-function link(B: Batch, from: [number, number], to: [number, number], t: number, k: number, pal: Pal): void {
+function link(B: Batch, from: [number, number], to: [number, number], t: number, k: number, strain: number, pal: Pal): void {
   const len = Math.hypot(to[0] - from[0], to[1] - from[1]);
   if (len < 1.2) return;
-  const g0 = B.ground(...from) + CORE_H, g1 = B.ground(...to) + CORE_H, sag = Math.min(0.5, 0.05 * len);
+  const g0 = B.ground(...from) + CORE_H, g1 = B.ground(...to) + CORE_H, sag = Math.min(0.5, 0.05 * len) * (1 - strain);
   const nx = -(to[1] - from[1]) / len, nz = (to[0] - from[0]) / len, n = Math.max(10, Math.ceil(len * 2));
   const at = (u: number): V3 => {
-    const sway = 0.09 * Math.sin(Math.PI * u) * Math.sin(1.7 * t + 0.9 * u * len);
+    const sway = Math.sin(Math.PI * u) * (0.09 * (1 - strain) * Math.sin(1.7 * t + 0.9 * u * len) + 0.11 * strain * Math.sin(38 * t) * Math.sin(3 * Math.PI * u));
     return [from[0] + (to[0] - from[0]) * u + nx * sway, g0 + (g1 - g0) * u - sag * 4 * u * (1 - u), from[1] + (to[1] - from[1]) * u + nz * sway];
   };
   const u0 = 0.4 / len, line = Array.from({ length: n + 1 }, (_, j) => at(u0 + (1 - 2 * u0) * j / n));
-  B.ribbon(B.veilBuf, line, 0.15, DEEP, 0.36 * k);
-  B.ribbon(B.veilBuf, line, 0.05, violet, 0.8 * k);
+  B.ribbon(B.veilBuf, line, 0.2 + 0.08 * strain, DEEP, (0.5 + 0.25 * strain) * k);
+  B.ribbon(B.veilBuf, line, 0.06 + 0.04 * strain, violet, (0.85 + 0.15 * strain) * k);
   const motes = Math.max(2, Math.round(len / 3));
   for (let i = 0; i < motes; i++) {
     const f = (t * 1.6 / len + (i + 0.4 * hash(i + 3)) / motes) % 1;

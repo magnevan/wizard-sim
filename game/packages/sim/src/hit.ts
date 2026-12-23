@@ -224,6 +224,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
       if (w.clock[0] % 20 === 0 || ss >= 1) w.events.push({ tick, kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' });
       const own = o.noDamage ? 0 : openPrice(w, t, whole);
       b.hp[t] -= own;
+      if (own > 0) { b.lastHit[t] = tick; b.lastEl[t] = EL.arcane; b.lastMix[t] = 0; }
       return own;
     }
     // what breaks through keeps its split: the physical share lands as it is, after the elements' multipliers below
@@ -310,9 +311,10 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
 
   if (o.noDamage) dmg = 0;
   payWards(w, bills); // a ward is a battery: this drains its caster's Concentration (structures.ts breaks it at the floor)
+  const price = o.noDamage ? 0 : openPrice(w, t, whole); // asked first: the disruption may end the Opening
   // Arcane's disruption: damage plus, never instead. A spell's is a number of its own (DISRUPT.perRune), resisted as its damage is
   if (arcane && tSeat >= 0 && dmg > 0) disruptSeat(w, tSeat, o.spell ? DISRUPT.perRune * (arcD / DAMAGE.arcane) * o.scale : dmg * disruptShare(els, at));
-  dmg += phys + (o.noDamage ? 0 : openPrice(w, t, whole));
+  dmg += phys + price;
   b.hp[t] -= dmg;
   if (dmg > 0) { b.lastHit[t] = tick; b.lastEl[t] = form || EL.earth; b.lastDX[t] = o.dirX; b.lastDY[t] = o.dirY; b.lastMix[t] = o.scald ? 1 : o.freeze ? 2 : 0; b.lastKind[t] = hitKind; }
   if (life) b.hp[t] = Math.min(b.maxHp[t], b.hp[t] + COMBAT.healPerLife * life * o.scale); // Life inside a Shield/Sigil spell

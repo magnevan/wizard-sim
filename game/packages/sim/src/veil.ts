@@ -19,8 +19,12 @@ import { workAdd } from './work';
 export const steamVeil = (w: World, t: number): boolean => veilLeft(w, t) > 0;
 
 /** Ticks left of the longest Steam veil seat t wears; 0 for none. A veil is one cast: Mist and Fire from two are not steam. */
-export const veilLeft = (w: World, t: number): number =>
-  Math.max(0, ...aurasOn(w, t).filter((k) => auraRunes(w, k, EL.water) && auraRunes(w, k, EL.fire)).map((k) => w.seats.aura[k]));
+export function veilLeft(w: World, t: number): number {
+  let left = 0;
+  if (t < 0 || t >= MAX_SEATS || w.seats.aura[t] <= 0) return left; // asked for every enemy and wizard: most wear none
+  for (const k of aurasOn(w, t)) if (w.seats.aura[k] > left && auraRunes(w, k, EL.water) && auraRunes(w, k, EL.fire)) left = w.seats.aura[k];
+  return left;
+}
 
 /** Is wall k a Steam-coated field (a wizard's curtain of Water and Fire runes)? */
 const steamField = (w: World, k: number): boolean =>

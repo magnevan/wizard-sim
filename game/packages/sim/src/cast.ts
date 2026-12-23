@@ -201,11 +201,15 @@ function stylePays(w: World, i: number, spec: SpellSpec): boolean {
   // with every Binding used, a queued Sigil is only good for swapping the weapon you hold
   if (spec.form === EL.sigil && spec.shape !== 'weapon' && w.seats.weapon[i] && freeBindings(w, i) < 1) return false;
   if (spec.form === EL.sigil) {
-    if (spec.shape === 'aura' && spec.counts[EL.arcane - 1] && !openReach(w, i, selfTarget(w, i))) return false; // too far off to open
+    if (tooFarToOpen(w, i, spec)) return false;
     return !needsBinding(w, i, spec) || freeBindings(w, i) >= 1;
   }
   return true;
 }
+
+/** Is this an Opening for a friend who stands too far off? */
+const tooFarToOpen = (w: World, i: number, spec: SpellSpec): boolean =>
+  spec.form === EL.sigil && spec.shape === 'aura' && spec.counts[EL.arcane - 1] > 0 && !openReach(w, i, selfTarget(w, i));
 
 function startCast(w: World, i: number, castId: number): void {
   const s = w.seats;
@@ -591,7 +595,8 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       if (queued.counts[EL.sigil - 1] && queued.shape !== 'weapon' && sigilWeaponsOnly(w, i)) { w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: EL.sigil, text: 'locked' }); break; }
       if (!stylePays(w, i, queued)) { // dry: the queue stays, as with no spell. Short of Concentration, the event says how much it needed.
         const need = queued.form === EL.shield && s.conc[i] <= concNeed(queued) ? concNeed(queued) : undefined;
-        w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, amount: need }); break;
+        const far = tooFarToOpen(w, i, queued) ? { text: 'far' } : {};
+        w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, amount: need, ...far }); break;
       }
       startCast(w, i, c);
       // Instant spells (Blink) go off this very tick.

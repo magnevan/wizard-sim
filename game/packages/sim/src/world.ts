@@ -244,8 +244,8 @@ export const GUARD_NAME: readonly string[] = ['none', 'bulwark', 'mirror', 'embe
 export const WARD = { none: 0, ward: 1, stone: 2 } as const;
 /** Wards a wizard can wear: one from each caster. */
 export const WARD_SLOTS = 4;
-/** Auras a wizard can wear at once, from every caster together (auras.ts). */
-export const AURA_SLOTS = 8;
+/** Auras a wizard can wear at once: one for every Binding there can be (auras.ts). */
+export const AURA_SLOTS = MAX_SEATS * MAX_BIND;
 
 /** What a missile is: `rock` is Earth's (charged), `healStone` bursts where it lands, `arrow` is an archer's, whoever a Mirror makes its owner. */
 export const MISSILE = { bolt: 0, rock: 1, shard: 2, healStone: 3, arrow: 4 } as const;
@@ -362,6 +362,8 @@ export const EV = {
   wellLit: 46,
   /** A note for the view: a blow by `src` met body `who` and did it no harm (it rang off, or only nudged them). */
   knock: 47,
+  /** What a hit on somebody opened cost whoever opened them (hit, on the opener): nothing struck them (auras.ts openPrice). */
+  openPrice: 48,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */

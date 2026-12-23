@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
-import { BTN, EL, MAX_SEATS, N_EL, NO_INPUT, OPENING, STRUCT, T, WARD, auraHolder, aurasOn, bindingSlots, createWorld, elementId, freeBindings, hasteOf, hasted, opened, quantize, steamVeil, step, wardsOn, type PlayerInput, type World } from '../src';
+import { BTN, EL, MAX_BIND, MAX_SEATS, N_EL, NO_INPUT, OPENING, STRUCT, T, WARD, auraHolder, aurasOn, bindingSlots, createWorld, elementId, freeBindings, hasteOf, hasted, opened, quantize, steamVeil, step, wardsOn, type PlayerInput, type World } from '../src';
+import { putAura } from '../src/auras';
 import { applyHit, type HitOpts } from '../src/hit';
 import { disruptSeat } from '../src/held';
 import { heldBindings } from '../src/walls';
@@ -85,6 +86,12 @@ describe('several Sigil buffs on one wizard', () => {
     expect(holders(w, 1)).toEqual([]);
   });
 
+  it('every Binding four wizards could have fits on one of them', () => {
+    const w = world(), els1 = els('life');
+    for (let n = 0; n < MAX_SEATS * MAX_BIND; n++) putAura(w, 1, n % MAX_SEATS, els1, T(9));
+    expect(aurasOn(w, 1).length).toBe(MAX_SEATS * MAX_BIND);
+  });
+
   it('Arcane takes time from each', () => {
     const w = world();
     put(w, 1, 1, 100, 'life'); put(w, 1, 0, 600);
@@ -142,6 +149,19 @@ describe('Opening a friend', () => {
       step(w, []);
       expect([opened(w, 1), aurasOn(w, 1).length]).toEqual([false, 1]);
     }
+  });
+
+  it('a hit that strips the last of an Opening is still paid for, and an opener already down pays nothing', () => {
+    const w = world(), arcane = els('arcane', 'arcane');
+    put(w, 1, 0, 5, 'arcane');
+    applyHit(w, 1, arcane, 0, opts({ scale: 2 }));
+    expect(opened(w, 1)).toBe(false);
+    const hp = w.bodies.hp[0];
+    expect(hp).toBeLessThan(w.bodies.maxHp[0]);
+    put(w, 1, 0, T(9), 'arcane');
+    w.bodies.downed[0] = 1;
+    hurt(w);
+    expect(w.bodies.hp[0]).toBe(hp);
   });
 
   it('it can bring you down', () => {

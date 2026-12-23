@@ -19,6 +19,8 @@ describe('used casts', () => {
     const w = world();
     expect(w.seats.used[0]).toBe(0);
     cast(w, EL.fire, BTN.weapon, 6);
+    expect(w.seats.used[0]).toBe(0); // the burst is not the taught cast
+    cast(w, EL.fire, BTN.force, 6);
     expect(w.seats.used[0]).toBe(USED.handFire);
     w.bodies.hp[0] *= 0.5;
     cast(w, EL.life, BTN.self, 0);

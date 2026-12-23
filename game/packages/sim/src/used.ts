@@ -3,6 +3,7 @@
  * wizard has made it (client battery-text.ts, ambush-text.ts). Read from each tick's events.
  * why: code/2026-12-23-prompts-gone-once-used
  */
+import { specOf } from './cast';
 import { EL } from './elements';
 import { possessed } from './possess';
 import { CAST_ID, MAX_SEATS, QUEUE_MAX, type World } from './world';
@@ -33,9 +34,10 @@ export function noteUsed(w: World): void {
     if (e.kind !== 'cast') continue;
     const n = fires(w, i), c = s.castId[i];
     if (!n) continue;
-    if (!possessed(w, i)) { if (c === CAST_ID.conjure) s.used[i] |= USED.handFire; }
+    const spray = c === CAST_ID.force && specOf(w, i).shape === 'spray';
+    if (!possessed(w, i)) { if (spray) s.used[i] |= USED.handFire; }
     else if (c === CAST_ID.area) s.used[i] |= USED.ring;
     else if (c === CAST_ID.place) s.used[i] |= USED.place;
-    else if (c === CAST_ID.conjure) s.used[i] |= n >= 3 ? USED.spray | USED.brute : USED.spray;
+    else if (spray) s.used[i] |= n >= 3 ? USED.spray | USED.brute : USED.spray;
   }
 }

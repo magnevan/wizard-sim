@@ -22,7 +22,6 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('H', 't-start', 'the start: the graduation court', 0, 'flags', 'parapet', True),
     ('Y', 't-yard', 'the drill yard', 0, 'plaza', 'parapet', True),
     ('p', 't-pit', "the yard's pit", -0.6, 'dirt', 'steps', True),
-    ('G', 't-cistern', "the stone rim round the academy's basin", 0, 'flags', 'parapet', True),
     ('K', 't-basin', "the academy's basin, dry", -0.9, 'basin', 'steps', True),   # (why: code/2026-12-17-dry-basin)
     ('i', 't-channel', "the dry channel from the chain house to the basin", -0.3, 'flags', 'open', True),
     ('0', 't-guards-verge', "the grass the gate guards' yard's wall stands on", 0, 'meadow', 'retain', True),
@@ -65,7 +64,7 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('n', 't-m-infirmary', "the infirmary's well (a stand-in)", -7, 'brass', 'parapet', False),
     ('o', 't-m-battery', "the battery's well (a stand-in)", 7.5, 'brass', 'parapet', False),
     ('q', 't-m-pylons', 'the three dark pylons: the gap in the ward line', 10, 'brass', 'wall', False),
-    ('u', 't-m-water', "the Water well (a stand-in)", 1.5, 'flags', 'parapet', False),   # (stone, not the machines' brass: between walls that reads as a vat of liquid, and a well holds none)
+    ('u', 't-m-water', "the ground the Water well stands on, under its round steps", 0.14, 'flags', 'open', False),
     ('v', 't-m-harbor', "the harbor's machines: the frost heart and the coil", -10.5, 'brass', 'parapet', False),
     ('y', 't-m-anchor', "the cliff road's buried anchor", -2.5, 'brass', 'parapet', False),
 ]
@@ -189,6 +188,7 @@ for r in ROADS: line('R', r, 4, only='A')
 # broad on the west, where road D comes in and road E leaves, and gone on the east, where the lawn runs up to the stone
 # rim: the well stands there, between the basin and the gorge. North of the channel the road's paving runs down to the rim
 BASIN, BASIN_R, WATER_WELL, CHAIN_HOUSE = (184, -106), 17, (206, -118), (215, -122)
+BASIN_STEPS = (200.8, -108)   # the middle of the flight's curve, on the rim
 paint('R', lambda p: math.hypot(p[0] - BASIN[0] + 2.5, p[1] - BASIN[1]) <= BASIN_R + 4.5 and (p[0] <= BASIN[0] + 4 or p[1] < BASIN[1] and p[0] + p[1] <= 80), only='A')
 paint('R', lambda p: p[0] >= 174 and -126 <= p[1] <= -108 and p[0] + p[1] <= 80, only='A')
 # the young guard's way from the north road to the main gate (#604): the road's own stone and width, swinging east off
@@ -240,10 +240,11 @@ for c, r in GROVES:
 # the start, the yard, the basin
 rect('H', 10, -148, 58, -116); rect('H', 12, -110, 38, -86)
 disc('Y', YC, 28); disc('p', (YC[0], YC[1] + 2), 19)
-# the basin's stone rim 2 u broad all round it (the round object `basin-round` makes the basin a true circle), the channel a
+# the basin, its coping (kit-steps.ts BANK) straight against the lawn and the road (the round object `basin-round` makes it a
+# true circle), the one flight of steps on the side toward the well, the channel a
 # corner wide from the chain house along the paving's edge and at 45 degrees up to the rim, and the well's foot
-disc('G', BASIN, BASIN_R + 2, only='AR'); disc('K', BASIN, BASIN_R - 0.3, only='G')
-line('i', [(212, -122), (202, -122)], 0.8, only='AR'); paint('i', lambda p: 196 <= p[0] <= 202 and p[1] >= -122 and 78 <= p[0] + p[1] <= 80, only='AR')   # (two corners to a row: one alone would break into dots)
+disc('K', BASIN, BASIN_R - 0.3, only='AR')
+line('i', [(212, -122), (202, -122)], 0.8, only='AR'); paint('i', lambda p: p[0] <= 202 and p[1] >= -122 and 78 <= p[0] + p[1] <= 80 and math.hypot(p[0] - BASIN[0], p[1] - BASIN[1]) > BASIN_R + 1.6, only='AR')   # (two corners to a row: one alone would break into dots)
 disc('u', WATER_WELL, 2.1, only='AR')
 # the gate guards' yard, beside the main gate (design/2026-12-22-guards-yard-by-the-main-gate): a round floor GY_R u
 # across its half, sunk 0.5 m, whose only way in is the steps down from the road on its south, outside the round. The
@@ -433,12 +434,14 @@ objects = [
     *goblins_garden(),
     *log_ruts(),
     # (0.2 u wider than the cells' own edges: a circle just touching them leaves slivers the steps' check trips on)
-    {'kind': 'round', 'id': 'basin-round', 'name': "the basin, a true circle", 'centre': [cx(BASIN[0]), cy(BASIN[1])], 'r': (BASIN_R + 0.2) / G, 'terrace': 't-cistern'},
+    {'kind': 'round', 'id': 'basin-round', 'name': "the basin, a true circle", 'centre': [cx(BASIN[0]), cy(BASIN[1])], 'r': (BASIN_R + 0.2) / G},
+    # (3 u of steps bulging into the basin, their middle on its rim; and the low round steps the Water well stands on)
+    {'kind': 'round-steps', 'id': 'basin-flight', 'name': "the flight into the basin by the well", 'at': [cx(BASIN_STEPS[0]), cy(BASIN_STEPS[1])], 'r': 2.2, 'n': 3, 'low': -0.9, 'h': -0.22, 'tread': 0.36},
+    {'kind': 'round-steps', 'id': 'water-well-steps', 'name': "the Water well's steps", 'at': [cx(WATER_WELL[0]), cy(WATER_WELL[1])], 'r': 2.7, 'n': 4, 'low': 0, 'h': 0.6, 'tread': 0.2},
     {'kind': 'round', 'id': 'water-well-round', 'name': "the Water well's foot, a true circle", 'centre': [cx(WATER_WELL[0]), cy(WATER_WELL[1])], 'r': 2.5 / G, 'terrace': 't-m-water'},
     {'kind': 'marker', 'id': 'water-well', 'at': [cx(WATER_WELL[0]), cy(WATER_WELL[1])], 'tag': 'landmark', 'name': "the Water well: it turns the chain of buckets"},
     {'kind': 'marker', 'id': 'bucket-chain', 'at': [cx(221.3), cy(CHAIN_HOUSE[1])], 'name': "where the chain of buckets hangs over the river"},
     {'kind': 'marker', 'id': 'basin-spout', 'at': [cx(197.6), cy(-117.8)], 'name': "the spout: the channel's end on the basin's rim"},
-    {'kind': 'vignette', 'id': 'basin-spout-post', 'piece': 'dress.bollard', 'at': [cx(197.6), cy(-117.8)], 'front': 'S', 'scale': 1.3, 'name': 'a stand-in for the spout'},
     {'kind': 'building', 'id': 'chain-house', 'building': 'chain-house', 'at': [cx(CHAIN_HOUSE[0]), cy(CHAIN_HOUSE[1])], 'front': 'S', 'name': "the chain house at the gorge's brink"},
     {'kind': 'building', 'id': 'basin-shed', 'building': 'battery-store', 'at': [cx(180), cy(-74)], 'front': 'S', 'name': "a low shed between the basin and walk A"},
     *campus_buildings([r[:5] + r[6:] for r in RANGES], names=[f"an academy range {r[5]}" for r in RANGES]),

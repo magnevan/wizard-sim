@@ -111,6 +111,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [The shield fight after its first cold playtest: a warning volley, a soldier who sits down, an ending on purpose](design/2026-12-23-shield-fight-after-a-cold-playtest.md)
 - 2026-12-23 · [The shield fight in the opening: Shield comes in the quiet, and glass is the easy way across](design/2026-12-23-shield-fight-in-the-opening.md)
 - 2026-12-23 · [The shield fight stands just past the bridge, between a dry gully and a raised strip](design/2026-12-23-shield-fight-on-the-map.md)
+- 2026-12-23 · [The basin has one upright wall and one flight of steps, and its well is an open ring of glass vessels](design/2026-12-23-the-basins-look.md)
 - 2026-12-23 · [The Water stop is the academy's basin, run dry, with its well beside it at the gorge's edge](design/2026-12-23-the-dry-basin.md)
 - 2026-12-23 · [The fight at the Water well: clear it any way you like, then Water does it best](design/2026-12-23-the-fight-at-the-water-well.md)
 - 2026-12-23 · [Once you have Water, the guards' yard is on fire, and Water is the best way to save it](design/2026-12-23-the-yard-on-fire.md)
@@ -279,6 +280,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-23 · [A basin's wall is a run of steps with another profile, and round steps are a piece of their own](code/2026-12-23-a-basins-wall-is-steps.md)
 - 2026-12-23 · [The battery's gulps are one function of time and distance, read by the lines, the lotuses and the flames](code/2026-12-23-battery-gulps.md)
 - 2026-12-23 · [A crowd's falls are planned together, from the tick's deaths alone](code/2026-12-23-crowd-deaths.md)
 - 2026-12-23 · [A faint glow keeps the grade's lift under it](code/2026-12-23-faint-glow-keeps-the-lift.md)

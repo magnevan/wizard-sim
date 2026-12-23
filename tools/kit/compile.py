@@ -486,6 +486,20 @@ def wears(objs, G, nx, ny, err, label):
     return out
 
 
+def round_steps(objs, err, label, G):
+    """Steps all round a small round floor ({kind: round-steps, at: [x, y] corners, r: u to the floor's edge, n: how many, low and h: the
+    ground's and the floor's heights in m, tread?: m, default 0.3}): a well's foot, or a flight bulging out of a wall it stands
+    half inside. One steps.round each, drawn and stood on (kit-steps.ts roundSteps); the room ignores it, so what blocks there
+    is the ground's own. Check: round-steps (no steps, or none of their height)."""
+    out = []
+    for o in objs:
+        if int(o.get('n', 0)) < 1 or o.get('h', 0) <= o.get('low', 0) or o.get('r', 0) <= 0:
+            err('round-steps', f"{label(o)}: needs r over 0, n of 1 or more, and h above low", o.get('at'), [o['id']]); continue
+        out.append({'p': 'steps.round', 'x': round(o['at'][0] * G, 3), 'y': round(o['at'][1] * G, 3), 'h': o['h'], 'low': o['low'], 'rot': 0.0,
+                    'r': o['r'], 'n': int(o['n']), 'tread': o.get('tread', 0.3), 'src': o['id']})
+    return out
+
+
 def tramples(objs, floor_u, T, G, nx, ny, err, label):
     """What feet that ran through a flower bed left behind ({kind: trample, pts: [[x, y], ...] corners, w?: u wide, default 2,
     prints?: lines of muddy footprints, default 0, thick?: how much lies per u, default 10, soil?: on a bed's dark earth}): crushed flowers, clods and small bare
@@ -2378,6 +2392,7 @@ def compile_scene(sc):
     inst += pipes(kind('pipe'), floor_u, T, G, nx, ny, kind('setpiece') + kind('vignette'), err, label)
     inst += glyphs(kind('glyph'), floor_u, T, G, nx, ny, kind('setpiece') + kind('vignette'), err, label)
     inst += wears(kind('wear'), G, nx, ny, err, label)
+    inst += round_steps(kind('round-steps'), err, label, G)
     inst += tramples(kind('trample'), floor_u, T, G, nx, ny, err, label)
     inst += b_inst
     inst += fences(kind('fence'), floor_u, T, G, nx, ny, flights, kind('setpiece') + kind('vignette'), footprint, b_geo, err, label)

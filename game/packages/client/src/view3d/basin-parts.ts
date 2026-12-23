@@ -5,15 +5,15 @@
  * why: design/2026-12-23-the-basins-look
  */
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { modelLoader } from '../world/gltf';
 import { TP_TIME } from '../world/kit-render';
 
 const URLS = import.meta.glob<string>('../../../../content/assets/basin/*.glb', { eager: true, query: '?url', import: 'default' });
 /** Gives `use` the basin's own model of that name (Meshy; its base on 0, a lion's face to +z) once it has come. */
 export function basinModel(name: 'boat' | 'spout', use: (m: THREE.Object3D) => void): void {
   const url = Object.entries(URLS).find(([k]) => k.endsWith(`/${name}.glb`))![1];
-  const get = (): Promise<THREE.Object3D> => new GLTFLoader().loadAsync(url).then((g) => g.scene).catch((e) => { console.warn(`the basin's ${name} has no model yet`, e); return new Promise((r) => setTimeout(r, 5000)).then(get); });
+  const get = (): Promise<THREE.Object3D> => modelLoader().loadAsync(url).then((g) => g.scene).catch((e) => { console.warn(`the basin's ${name} has no model yet`, e); return new Promise((r) => setTimeout(r, 5000)).then(get); });
   void get().then((m) => { m.traverse((o) => { o.castShadow = o.receiveShadow = true; }); use(m); });
 }
 

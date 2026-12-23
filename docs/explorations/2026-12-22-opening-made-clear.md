@@ -37,7 +37,7 @@ First numbers, to be tried in grey: line 5 u wide, 11.5 u south of the drum; she
 - Somebody who hits a person gets a flinch and a scolding.
 
 ## New in the story
-Lighting a lamp at graduation, and it bursting. Postings as sealed letters that have to wait. The guard who fetches you. A tied-up goblin at the gate. The sergeant playing the goblin. The nurse's lamp going out as the reason you're asked to the Life well.
+Lighting a lamp at graduation, and it bursting. Postings as sealed letters that have to wait. The guard who fetches you. A goblin at the gate (planned tied up, built as [a five-second fight](../decisions/design/2026-12-22-fight-at-the-gate.md)). The sergeant playing the goblin. The nurse's lamp going out as the reason you're asked to the Life well.
 
 ## What stays
 The drum's fight, the armillary's second of silence after it, the road, the infirmary, and the horn promise. The first goblins you fight are still on the walk after the infirmary. Two readers missed them here, but hands need the moves first.
@@ -55,7 +55,7 @@ You look down from above, your wizard in the middle of the screen: a pointed red
 **0:23** Teacher: "Not your fault. That's the third thing this morning." A young guard arrives, out of breath: "Goblins got in! The sergeant needs hands at the main gate." Teacher: "Go. Your postings can wait." The other two graduates run out ahead of you and up to the wall.
 **0:32** Young guard: "This way!" He runs down the paved walk, stops at its end, turns and waves. The view leans a little that way. If you dawdle he comes back for you.
 **0:58** Running on: "You mend machines, don't you? You'll have plenty to do today." *(In the game he says this earlier, on the lawn, so the sergeant's line has room: [why](../decisions/code/2026-12-22-walk-to-the-yard.md).)*
-**1:00** The big main gate. *(Not built: a real goblin, tied up and furious, next to a guard with a bandaged head.)* Beside the gate a few wide steps go down to an earth floor. In its middle stands a gold brass drum with four long arms, straw goblins hanging from each in pairs. A broad woman with a huge padded hammer stands by the wall; an old soldier watches. Young guard: "That's the sergeant. She'll teach you to defend yourself."
+**1:00** The big main gate. By the steps a goblin has a hurt guard down on one knee and is beating at him. A broad woman with a huge padded hammer comes up out of the yard and flings it off with one swing of her hammer; it doesn't get up. Beside the gate a few wide steps go down to an earth floor. In its middle stands a gold brass drum with four long arms, straw goblins hanging from each in pairs. She goes back down to her place by the wall; an old soldier watches. Young guard: "That's the sergeant. She'll teach you to defend yourself."
 **1:10** She turns to you. "It's dangerous out there. You need to learn to fight. Make yourself a blade." The keys panel appears. [D: Sigil, then Shift + right mouse]. A blade of light springs out.
 **1:18** "Now hit a goblin." [Right mouse: Strike].
 **1:22** "When there's a lot of them round you, do this." She swings the hammer all the way round her. [Shift + left mouse: Sweep: both at once].

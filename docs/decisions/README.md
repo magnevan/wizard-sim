@@ -88,6 +88,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### The opening and the battery
 
 - 2026-12-22 · [Placeholder: downed in the battery's fight, you can get up again](design/2026-12-22-downed-in-the-battery.md) · *superseded by [Out of health you sink below zero, and healing brings you back](design/2026-12-22-healed-back-from-below-zero.md)*
+- 2026-12-22 · [At the main gate you see the sergeant fling a goblin off a hurt guard](design/2026-12-22-fight-at-the-gate.md)
 - 2026-12-22 · [The sergeant's lesson is four plain steps, and the first sword is made in the yard](design/2026-12-22-four-plain-steps.md)
 - 2026-12-22 · [The battery ends with its glass running back west, until it jams](design/2026-12-22-glass-runs-west.md)
 - 2026-12-22 · [The academy's horn is a bugle, two blasts](design/2026-12-22-horn-bugle.md)
@@ -179,7 +180,8 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [The grey flame room's volleys are counted, not flown](code/2026-12-22-flame-volleys.md)
 - 2026-12-22 · [The four steps run on the drum's phases, with her last step after it has split](code/2026-12-22-four-steps-in-the-yard.md)
 - 2026-12-22 · [The gate's people answer an archer, with no new state](code/2026-12-22-gate-answers-archers.md)
-- 2026-12-22 · [The goblin tied at the main gate is a body that is no part of any fight](code/2026-12-22-gate-goblin.md)
+- 2026-12-22 · [The fight at the main gate is staged in the sim, with bodies that are no part of any fight](code/2026-12-22-gate-fight.md)
+- 2026-12-22 · [The goblin tied at the main gate is a body that is no part of any fight](code/2026-12-22-gate-goblin.md) · *superseded by [The fight at the main gate is staged in the sim, with bodies that are no part of any fight](code/2026-12-22-gate-fight.md)*
 - 2026-12-22 · [The returning glass is one growing wall, placed by the repair's clock](code/2026-12-22-glass-returns.md)
 - 2026-12-22 · [The people who lead the way are ally bodies the sim walks along marked routes](code/2026-12-22-guide-in-the-sim.md)
 - 2026-12-22 · [Whoever leads commits to a run or a stand, and the people you pass answer you](code/2026-12-22-guides-commit-to-a-move.md)

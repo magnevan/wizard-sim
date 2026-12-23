@@ -14,6 +14,7 @@ import { BOUT_PHASE, BS, faceHer } from './bout';
 import { glassJamAt } from './battery-glass';
 import { T } from './config';
 import { DID, DRUM_PHASE, DS, drumAt, drumCounted, drumOver, drumStopped, practiceDrum } from './drum';
+import { sergeantAway } from './gate-fight';
 import { len } from './geom';
 import { IS, infirmaryWell, wellFree } from './infirmary';
 import { LINES, lineId, linePlace, type Line, type LineKey } from './lines';
@@ -196,7 +197,7 @@ export function inPicture(w: World, by: SpeakerKey): boolean {
   return true;
 }
 /** Is a point on wizard i's screen and clear of the panel? */
-function framed(w: World, i: number, at: readonly [number, number]): boolean {
+export function framed(w: World, i: number, at: readonly [number, number]): boolean {
   const dx = at[0] - w.bodies.x[i], dy = at[1] - w.bodies.y[i];
   return Math.abs(dx) <= TALK.picture.side && dy <= TALK.picture.south && dy >= -TALK.picture.north;
 }
@@ -280,9 +281,9 @@ function tellYard(w: World): void {
     if (phase === DRUM_PHASE.wild && (now(0) || outsideRing(w))) say(w, 'hitMiddle', 4, { again: TALK.again });
     return;
   }
-  if (!drumCounted(w).length) return;
+  if (!drumCounted(w).length || sergeantAway(w)) return; // (she is at the gate, or on her way back from it)
   if (!w.talk!.told[lineId('dangerous')]) {
-    for (const key of ['theSergeant', 'helpHere'] as const) if (waiting(w, key)) unsay(w, key); // she has seen them: too late to tell of her, or call her
+    if (waiting(w, 'theSergeant')) unsay(w, 'theSergeant'); // too late to tell of her
     say(w, 'dangerous', TALK.hold);
     return;
   }

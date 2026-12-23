@@ -25,5 +25,5 @@ Agreed with the user, not built yet:
 
 ## On screen
 
-- The wards you hold, each with who wears it; a click cancels one (the user's ask).
+- The wards you hold, each with who wears it; a click cancels one (the user's ask, built: [wards on the HUD](../decisions/design/2026-12-23-wards-on-the-hud.md)).
 - Several buffs on one wizard need a look of their own. Pictures first, then the user picks.

@@ -346,6 +346,17 @@ export function dismissAt(w: World, seat: number, x: number, y: number): boolean
   return true;
 }
 
+/** Seat `seat` ends the ward `by` keeps on `on` (one of the two is `seat`: WARD_CLICK). True if there was one. */
+export function dismissWard(w: World, seat: number, on: number, by: number): boolean {
+  const b = w.bodies;
+  if (on < 0 || on >= MAX_SEATS || by < 0 || by >= MAX_SEATS || !w.seats.active[on]) return false;
+  const k = wardFrom(w, on, by);
+  if (k < 0) return false;
+  endWard(w, k);
+  w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: b.x[on], y: b.y[on], amount: 1, look: EL.shield, ev: EV.dismiss, text: 'dismissed' });
+  return true;
+}
+
 /**
  * Shield-Shield cancel with the cursor at (x, y): your wall there comes down, the whole cast at once
  * (every segment raised on the same tick), or, with the cursor on you, your own ward (with none of your own, the ones friends gave you) and conjured guard, or, on a friend, the ward you gave them.
@@ -367,11 +378,7 @@ export function dismissShieldAt(w: World, seat: number, x: number, y: number): b
     return true;
   }
   for (let j = 0; j < MAX_SEATS; j++) {
-    const k = j === seat || !s.active[j] ? -1 : wardFrom(w, j, seat);
-    if (k < 0 || len(x - b.x[j], y - b.y[j]) >= bd) continue;
-    endWard(w, k);
-    w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: b.x[j], y: b.y[j], amount: 1, look: EL.shield, ev: EV.dismiss, text: 'dismissed' });
-    return true;
+    if (j !== seat && len(x - b.x[j], y - b.y[j]) < bd && dismissWard(w, seat, j, seat)) return true;
   }
   if (best < 0) return false;
   const born = wl.born[best], look = wl.type[best] === WALL.rock ? EL.earth : wl.type[best] === WALL.ice ? EL.ice : EL.shield;

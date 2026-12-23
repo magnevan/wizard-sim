@@ -30,13 +30,22 @@ const PART_TURNS = 0.382;
 const room = (w: World, i: number): number => (w.bodies.kind[i] === KIND.enemy && w.bodies.hp[i] > 0 ? ARCHETYPES[w.bodies.arch[i]].space ?? 0 : 0);
 
 /** Does another enemy stand at enemy i's elbow: it has no more room to give, so what it is nearly at is as near as it gets? */
-export function crowded(w: World, i: number): boolean {
+function crowded(w: World, i: number): boolean {
   const b = w.bodies, ri = room(w, i);
   if (ri) for (let j = MAX_SEATS; j < b.kind.length; j++) {
     const rj = j === i ? 0 : room(w, j);
     if (rj && len(b.x[j] - b.x[i], b.y[j] - b.y[i]) < ri + rj + 0.1) return true;
   }
   return false;
+}
+
+/**
+ * Enemy i's spot (x, y), or where it stands once it is `within` of it and has others at its elbow: they would only push it
+ * off again, and it would never settle to batter. why: code/2026-12-23-elbow-room
+ */
+export function nearEnough(w: World, i: number, within: number, x: number, y: number): [number, number] {
+  const bx = w.bodies.x[i], by = w.bodies.y[i];
+  return len(x - bx, y - by) <= within && crowded(w, i) ? [bx, by] : [x, y];
 }
 
 /**

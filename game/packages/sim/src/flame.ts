@@ -25,6 +25,7 @@ import { glassBack, glassRunning } from './battery-glass';
 import { glassAtEnd } from './battery-waves';
 import { hitEvent } from './payload';
 import { EL, N_EL } from './elements';
+import { nearEnough } from './body-ticks';
 import { len } from './geom';
 import { HIT_KIND, applyHit, setHitKind } from './hit';
 import type { PlayerInput } from './input';
@@ -372,7 +373,8 @@ export function stamperSpot(w: World, i: number): [number, number] | undefined {
   const f = w.flame!, b = w.bodies;
   if (f.tag[i] === FTAG.roped) return spot(w, i);
   if (f.tag[i] !== FTAG.stamper) return undefined;
-  return paneInWay(w, i) >= 0 ? [b.x[i], b.y[i]] : spot(w, i);
+  // two may share a spot: within stamping reach (FLAME.onHeap) the second stamps beside the first
+  return paneInWay(w, i) >= 0 ? [b.x[i], b.y[i]] : nearEnough(w, i, FLAME.onHeap - 0.1, ...spot(w, i));
 }
 
 /** Has wizard i crossed to the archers' side (a Blink over the ditch does it)? */

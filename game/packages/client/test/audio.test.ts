@@ -354,6 +354,28 @@ describe('recipes', () => {
     }
   });
 
+  test('a Blink is its own sound, and the fire it leaves goes off where you stood', () => {
+    expect([...soundsOf('shield/force@3,0').values()].flat().map((p) => p.name)).toEqual(['blink']);
+    const w = createWorld(7, 1, { room: 'sanctum', dummies: false }), at: [string, number][] = [], d = new SoundDirector(Object.assign(new FakeSink(), { play: (p: Plan, place: { pan: number }) => at.push([p.name, place.pan]) }), seeded(5)), demo = parseDemo('shield,fire/force@9,0')!;
+    devRefillRunes(w, 0); w.bodies.x[0] = 0; w.bodies.y[0] = 0;
+    for (let t = 0; t < 60; t++) { step(w, [demoInput(w, t, 0, demo)]); d.afterStep(w, () => true); d.frame(w, ear, t / 60); }
+    expect(w.bodies.x[0]).toBeGreaterThan(4);
+    const fire = at.filter(([n]) => n === 'impact:fire');
+    expect(fire).toHaveLength(1);
+    expect(Math.abs(fire[0][1])).toBeLessThan(0.05);
+  });
+
+  test('an Arcane cast on yourself is what it strips off, if anything', () => {
+    const w = createWorld(7, 1), s = new FakeSink(), d = new SoundDirector(s, seeded(3)), at = { tick: 1, who: 0, x: 0, y: 0 };
+    w.seats.castId[0] = 4; w.seats.castQueue[0] = EL.arcane; w.seats.castLen[0] = 1;
+    w.events = [{ ...at, kind: 'note', src: 0, ev: EV.dispel, amount: 1 }, { ...at, kind: 'cast', look: EL.arcane }];
+    d.afterStep(w, () => true); d.frame(w, ear, 1);
+    expect(s.plays.map((p) => p.name)).toEqual(['cast:dispel']);
+    w.seats.castId[0] = 2; // the same runes as a blast that strips somebody: both are heard
+    d.afterStep(w, () => true); d.frame(w, ear, 2);
+    expect(s.plays.slice(1).map((p) => p.name).sort()).toEqual(['cast:dispel', 'kit:nova']);
+  });
+
   test('a held spell touches without a punch, and a zap lands once; a boulder still thuds', () => {
     for (const el of ['arcane', 'water', 'cold', 'fire', 'lightning']) {
       const plans = [...soundsOf(`${el}/force@3,0`, 100, true).values()].flat().filter((p) => p.name !== 'hit:plain'); // (the brute's own blow at you)

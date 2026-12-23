@@ -154,7 +154,8 @@ const heardIn = (w: World, e: SimEvent): boolean => {
   const by = (f: (o: SimEvent) => boolean): boolean => w.events.some((o) => o.who === e.who && f(o));
   if (e.kind === 'cancel') return by((o) => o.kind === 'burst' && o.ev === EV.dismiss);
   const own = e.kind === 'burst' ? !e.ev : e.kind === 'move' ? e.text === 'imbue' : e.kind === 'hit' && e.src === -1 && !e.look && !e.ev;
-  return own && by((o) => o.kind === 'cast');
+  // (a burst of another look is something else going off just then: a Blink's parting gift, stone armour breaking)
+  return own && by((o) => o.kind === 'cast' && (e.kind !== 'burst' || o.look === e.look));
 };
 
 /** The sim's move names, as the moves the ear knows. */
@@ -302,12 +303,8 @@ export class SoundDirector {
         if (e.who < 0) { this.onBanner(e.ev ?? EV.none); return; }
         if (spell) {
           this.lastCastTick[e.who] = e.tick;
-          // a Blink sounds itself (the 'blink' event); what else is in it goes off as those elements' Area spell
-          if (spell.form === 'blink') {
-            const { shield: _, ...els } = spell.els;
-            if (Object.keys(els).length) this.ask('cast', x, y, () => composeSpell({ els, shape: 'nova' }, r));
-            return;
-          }
+          // a Blink sounds itself (the 'blink' event), and so does the burst it leaves behind; what an Arcane cast on yourself strips off is its sound
+          if (spell.form === 'blink' || spell.shape === 'self' && w.events.some((o) => o.ev === EV.dispel && o.src === e.who && o.amount !== DISPELLED.nothing)) return;
           // what's placed sounds from where it lands, not from the hand
           const out = spell.shape === 'place';
           this.ask('cast', out ? x + w.seats.aimX[e.who] : x, out ? y + w.seats.aimY[e.who] : y, () => composeSpell(spell, r));

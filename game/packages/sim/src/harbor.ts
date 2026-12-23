@@ -35,6 +35,7 @@ import { markerOf, type RoomDef } from './room';
 import { ROUTE, grantRoute } from './route';
 import { allDown, forgetFalls, tickSink } from './sink';
 import { spawnEnemy } from './spawn';
+import { tickStorm } from './storm';
 import { DT, EV, KIND, MAX_BODIES, MAX_SEATS, alive, type World } from './world';
 import { YF_PHASE, yardFirePhase } from './yard-fire';
 
@@ -358,7 +359,7 @@ export function withHarbor(m: Mode): Mode {
       w.ice.state[IS.phase] = ICE_PHASE.still; w.ice.state[IS.open] = 1;
     },
     press: (w, inputs) => { m.press?.(w, inputs); if (isHarbor(w)) press(w, inputs); },
-    director: (w) => { m.director(w); if (isHarbor(w)) tickHarbor(w); },
+    director: (w) => { m.director(w); if (isHarbor(w)) { tickHarbor(w); if (someone(w)) tickStorm(w); } },
     late: (w) => {
       m.late?.(w);
       if (!isHarbor(w)) return;

@@ -93,6 +93,8 @@ export interface LivePose {
   stoop?: number;
   /** The arms held out ahead over whatever the clip does with them: how much of the way the left and the right go (0..1), and how high they point (radians, 0 level, a quarter turn straight up). */
   reach?: readonly [left: number, right: number, up: number];
+  /** Ears with bones of their own (tools/sprites-3d/ears.py): how far they hang, and how far they are swept back (radians). */
+  ears?: readonly [hang: number, back: number];
   /** The guard slung behind the shoulder (0..1): a two-handed weapon (the bow, the maul) leaves it on the back. By default 1 while the bow shoots. */
   sling?: number;
   /** The props to show by name (ModelMeta.props); the rest are hidden. By default the model's `show`, else all. */
@@ -683,6 +685,16 @@ function reach(inst: Inst, left: number, right: number, up: number): void {
     }
   }
 }
+/** Turns the ears down and back (LivePose.ears). */
+function ears(inst: Inst, hang: number, back: number): void {
+  inst.body.updateWorldMatrix(true, true);
+  const ahead = new THREE.Vector3(0, 0, 1).transformDirection(inst.body.matrixWorld), above = new THREE.Vector3(0, 1, 0).transformDirection(inst.body.matrixWorld);
+  for (const [name, side] of [['LeftEar', 1], ['RightEar', -1]] as const) {   // (the left one points along +x)
+    const bone = inst.root.getObjectByName(name);
+    if (!bone?.parent) return;
+    turnBone(bone, new THREE.Quaternion().setFromAxisAngle(ahead, -side * hang).premultiply(bq2.setFromAxisAngle(above, side * back)));
+  }
+}
 const STOOP = [['Spine02', 0.4], ['Spine01', 0.35], ['Spine', 0.25], ['Head', -0.85]] as const;
 /** Turns the chest, neck and head about the vertical, each its share of `by`. */
 function glance(inst: Inst, by: number): void {
@@ -750,6 +762,7 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   if (p.glance) glance(inst, p.glance);
   if (p.stoop) stoop(inst, p.stoop);
   if (p.reach) reach(inst, ...p.reach);
+  if (p.ears) ears(inst, ...p.ears);
   const looping = !!m.meta.clips[clipName]?.stride;   // walk and run wrap round: their time going back is no cut
   blendPose(inst, key, p, 0, looping);
   place(inst, m, p);

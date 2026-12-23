@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { BTN, CAMP, CAMP_IS, CAMP_SIZE, CP, CROWD, EL, KIND, MAX_SEATS, NO_INPUT, N_EL, OLD, PATIENT, PATIENTS, PT, ROWS, T, TAUGHT, campCall, campWell, castHint, createWorld, hashWorld, infirmaryWell, quantize, restore, rowLit, sleeperOf, snapshot, springFinds, step, type World } from '../src';
 import { IS } from '../src/infirmary';
+import { lateCamp } from '../src/camp';
 
 const NONE = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
 const run = (w: World, ticks: number) => { for (let i = 0; i < ticks; i++) step(w, NONE); };
@@ -122,6 +123,17 @@ describe('one Life finishes one job', () => {
 });
 
 describe('the crowd', () => {
+  it('still come when one of them was mended where they sat, who gets up on their own', () => {
+    const w = freed(), ks = group(CROWD), one = w.inf!.campSlot[ks[0]];
+    w.bodies.hp[one] = w.bodies.maxHp[one];
+    run(w, 2);
+    expect(phases(w, CROWD)).toEqual([CP.well, CP.hurt, CP.hurt]);
+    expect(w.inf!.campT[ks[0]]).toBeLessThan(0);
+    mendAll(w, 0);
+    run(w, T(1));
+    expect(phases(w, CROWD)).toEqual([CP.well, CP.round, CP.round]);
+  });
+
   it('never hold up the wizard they stand round, even one who cannot move aside', () => {
     const w = freed(), i = w.inf!.campSlot[group(CROWD)[0]], b = w.bodies, well = infirmaryWell(w.def)!;
     w.inf!.campPhase[group(CROWD)[0]] = CP.well;
@@ -154,6 +166,15 @@ describe('what a wizard is shown', () => {
     put(w, 0, -26, 10); put(w, 1, -26, 11);
     run(w, 1);
     expect([castHint(w, 0), castHint(w, 1)]).toEqual([undefined, 'spring']);   // the second row: one has done it, the other has not
+  });
+
+  it('until a cast has done the job: a ring that clips two cots teaches no spring', () => {
+    const w = freed(), I = w.inf!;
+    for (const k of group(0).slice(0, 2)) w.events.push({ tick: 0, kind: 'heal', who: I.campSlot[k], src: 0, x: 0, y: 0, amount: 25 });
+    lateCamp(w);
+    expect(I.taught[0]).toBe(0);
+    mendAll(w, 0); run(w, 1);
+    expect(I.taught[0]).toBe(TAUGHT.spring);
   });
 
   it('never yourself while there is somebody at the well to spend the one Life on', () => {
@@ -233,5 +254,27 @@ describe('the road\'s turn, and whoever is left', () => {
     run(w, T(4));
     expect(Array.from(w.inf!.campSlot).every((i) => i >= 0)).toBe(true);
     expect(PATIENT.setOut).toBeGreaterThan(CAMP_IS.crowdLatest);
+  });
+
+  it('is mended though they were sinking, once nobody is near', () => {
+    const w = freed(), k = PATIENTS.findIndex((p) => p.sinking);
+    w.inf!.state[IS.free] = T(PATIENT.setOut);
+    for (let t = 0; t < T(60) && w.inf!.phase[k] !== PT.down; t++) run(w, 1);
+    expect(w.inf!.phase[k]).toBe(PT.down);
+    const i = w.inf!.slot[k];
+    w.inf!.state[IS.road] = 1;
+    put(w, 0, w.bodies.x[i] - infirmaryWell(w.def)!.x + 4, w.bodies.y[i] - infirmaryWell(w.def)!.y);
+    let hp = w.bodies.hp[i]; run(w, 30);
+    expect(w.bodies.hp[i]).toBeCloseTo(hp);          // a wizard is there to do it
+    put(w, 0, -30, 0); hp = w.inf!.health[k]; run(w, 30);
+    expect(w.inf!.health[k]).toBeGreaterThan(hp);
+  });
+
+  it('is found well by a save picked up past them', () => {
+    const w = createWorld(7, 1, { room: 'opening', checkpoint: 'infirmary' }), k = PATIENTS.findIndex((p) => p.sinking);
+    w.party!.saved[k] = 1;
+    const at = infirmaryWell(w.def)!; w.bodies.x[0] = at.x; w.bodies.y[0] = at.y + 8;
+    run(w, 3);
+    expect(CAMP.every((_, c) => w.inf!.campPhase[c] === CP.well)).toBe(true);
   });
 });

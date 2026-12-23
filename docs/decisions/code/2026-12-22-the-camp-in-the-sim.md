@@ -13,7 +13,8 @@ topic: Sim and determinism
 - **A lit tent's row is one target for a spring**, by a mode hook, `Mode.zoneReaches`: asked only for a body outside the zone's circle, so no other room pays for it and springs elsewhere are unchanged. `springFinds` answers the same question for the wizard about to place one.
 - **The crowd use the wizard's path field.** `EnemyRules.allyPost` may give a seat with the spot (`Post`); then `steer` leads round what is in the way. Walking straight, one of them stood for good behind a crate of bandages. While somebody from the road sinks they stay where they are, or they would stand in the beam's way.
 - **The crowd never hold a wizard up** (`Mode.givesWay`): one who walks into them shoves them aside, and passes through where they can't move. With one of them wedged between a crate and a tent pole, a bot stood behind them for 14 s while a soldier sank.
-- **What a wizard has been shown** is a bit for each cast and seat (`w.inf.taught`), set by what they healed, not by which prompt they saw.
+- **What a wizard has been shown** is a bit for each cast and seat (`w.inf.taught`), set by what they healed, not by which prompt they saw: a spring that reaches two of a row, or two of a group mended at once. A ring that clips two cots teaches nothing.
+- **A save doesn't keep the camp.** Picked up past it (somebody from the road is in `w.party.saved`), everybody in it is well; otherwise the camp starts over.
 
 **Measured** in `#opening` with bots that walk straight to the next group and react after 0.5, 1 and 2.5 s, from the well free to the whole camp well:
 

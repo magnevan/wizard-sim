@@ -17,7 +17,7 @@
  */
 import { ARCH, ARCHETYPES } from './archetypes';
 import type { Blow } from './blows';
-import { CAMP_IS, campDone, sleeperOf, tickCamp } from './camp';
+import { CAMP_IS, campDone, campSaved, sleeperOf, tickCamp } from './camp';
 import { T } from './config';
 import { len } from './geom';
 import { IS, infirmaryWell, wellFree } from './infirmary';
@@ -262,12 +262,12 @@ export function latePatients(w: World): void {
   }
 }
 
-/** The well's light on whoever is left hurt, once the road up is open: slow, and whether or not a wizard is there to see it. */
+/** The well's light on whoever is left hurt, once the road up is open (one who is sinking, once no wizard is near): slow, and whether or not a wizard is there to see it. */
 function wellMends(w: World): void {
   const inf = w.inf!, full = ARCHETYPES[ARCH.patient].hp, by = full / T(CAMP_IS.wellMends);
   if (!inf.state[IS.road]) return;
   for (let k = 0; k < PATIENTS.length; k++) {
-    if ((inf.phase[k] !== PT.down || isSinking(w, k)) && inf.phase[k] !== PT.cot) continue;
+    if ((inf.phase[k] !== PT.down || goingNow(w, k)) && inf.phase[k] !== PT.cot) continue;
     inf.health[k] = Math.min(full, inf.health[k] + by);
     if (inf.slot[k] >= 0) w.bodies.hp[inf.slot[k]] = Math.min(full, w.bodies.hp[inf.slot[k]] + by);
   }
@@ -288,6 +288,7 @@ export function tickPatients(w: World): void {
   const first = !inf.care[CARE.begun];
   if (first) { // a save picked up here: whoever was mended already stands by the well
     inf.care[CARE.begun] = 1;
+    if (w.party?.saved.some((s, k) => s && k !== OLD)) campSaved(w); // they came once the camp's turn was over
     if (w.party) for (let k = 0; k < PATIENTS.length; k++) if (w.party.saved[k]) { setPhase(w, k, PT.safe); inf.health[k] = ARCHETYPES[ARCH.patient].hp; }
   }
   if (inf.phase[OLD] === PT.away && carriedDown(w, first)) setPhase(w, OLD, PT.down);

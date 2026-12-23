@@ -11,7 +11,7 @@ import { AIMED, FLOOR_S, GROAN_S, LIMP_S, UP, aimedAt, mix, smooth, sway } from 
 import { COT_HIPS, COT_TILT, COT_TOP } from './townsfolk';
 
 /** s to sit up mended, to get from the cot to the ground at its foot, and for the walkers to get up or sit down. */
-const SIT_UP = 1.2, OFF_COT = 2, UP_S = 1.5;
+const SIT_UP = 1.2, OFF_COT = 2, UP_S = CAMP_IS.getUp;
 /** Length (s) of the `sleep` clip. */
 const SLEEP_S = 1.7;
 
@@ -28,6 +28,7 @@ export function campBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
       if (t < UP_S) return play('standup', mix(UP.sit, UP.feet, smooth(t / UP_S)));
       return Math.hypot(w.bodies.vx[i], w.bodies.vy[i]) > 0.3 ? play('limp', now % LIMP_S.limp, 'legs') : play('standup', sway(UP.feet - 0.35, UP.still, 1.6, now));
     }
+    if (t < 0) return play('standup', mix(UP.feet, UP.sit, smooth(-t / UP_S)));
     const sat = smooth((t - CAMP_IS.thanks) / UP_S);
     if (k % 2 && sat > 0) return sat < 1 ? play('standup', mix(UP.feet, UP.sit, sat)) : play('floor', now % FLOOR_S);
     return play('standup', sway(UP.still, UP.end, 2.2, now), 'whole');

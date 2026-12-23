@@ -62,6 +62,8 @@ export const CAMP_IS = {
   crowdLatest: 24,
   /** u from the wizard they stand round, and further from the well than this they don't follow. */
   round: 1.7, follow: 38,
+  /** s one of the crowd takes to get to their feet: mended where they sat, campT counts up to 0 over it. */
+  getUp: 1.5,
   /** s they look at whoever mended them. */
   thanks: 5,
   /** s a wizard has healed nobody before they are pointed to somebody, and u from a group that counts as being at it. */
@@ -110,6 +112,8 @@ export const sleeperOf = (w: World, i: number): number => (w.inf && w.bodies.kin
 const hurt = (w: World, k: number): boolean => w.inf!.campPhase[k] !== CP.well;
 /** How many of group r are still hurt. */
 const left = (w: World, r: number): number => IN_ROW[r].reduce((n, k) => n + (hurt(w, k) ? 1 : 0), 0);
+/** Is any of the crowd in phase ph (CP)? */
+const inCrowd = (w: World, ph: number): boolean => IN_ROW[CROWD].some((k) => w.inf!.campPhase[k] === ph);
 /** How many of the camp are well, Bram too, and how many there are. */
 export const campWell = (w: World): number => CAMP.reduce((n, _, k) => n + (hurt(w, k) ? 0 : 1), w.inf!.phase[OLD] === PT.safe ? 1 : 0);
 export const CAMP_SIZE = CAMP.length + 1;
@@ -138,12 +142,15 @@ export function springReaches(w: World, z: number, i: number): boolean {
   const k = sleeperOf(w, i);
   return k >= 0 && reaches(w, k, w.zones.x[z], w.zones.y[z], w.zones.r[z]);
 }
-/** The hurt bodies a spring of radius r put at (x, y) would heal, for the wizard about to place it. */
+/** Whoever hurt a spring of radius r put at (x, y) would heal, wizards too, for the one about to place it. */
 export function springFinds(w: World, x: number, y: number, r: number): number[] {
   const out: number[] = [], b = w.bodies;
   if (!w.inf) return out;
   for (let k = 0; k < CAMP.length; k++) if (w.inf.campSlot[k] >= 0 && hurt(w, k) && reaches(w, k, x, y, r)) out.push(w.inf.campSlot[k]);
-  for (const i of w.inf.slot) if (i >= 0 && isPatient(w, i) && b.hp[i] < b.maxHp[i] && len(b.x[i] - x, b.y[i] - y) <= r + b.r[i]) out.push(i);
+  const inside = (i: number): boolean => b.hp[i] < b.maxHp[i] && len(b.x[i] - x, b.y[i] - y) <= r + b.r[i];
+  for (const i of w.inf.slot) if (i >= 0 && isPatient(w, i) && inside(i)) out.push(i);
+  for (const i of w.inf.waySlot) if (i >= 0 && inside(i)) out.push(i);
+  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && alive(w, s) && inside(s)) out.push(s);
   return out;
 }
 
@@ -178,14 +185,14 @@ export function tickCamp(w: World, here: boolean): void {
   const inf = w.inf!, b = w.bodies, well = infirmaryWell(w.def)!, full = ARCHETYPES[ARCH.patient].hp;
   workAdd('camp', CAMP.length);
   const free = wellFree(w), slow = inf.state[IS.road] ? full / T(CAMP_IS.wellMends) : 0;
-  if (free && !inf.campPhase[IN_ROW[CROWD][0]]) {
+  if (free && inCrowd(w, CP.hurt)) {
     const begun = ROWS.findIndex((_, r) => left(w, r) * 2 <= IN_ROW[r].length || IN_ROW[r].filter((k) => inf.campHeldT[k] > 0).length >= 2);
     if (begun >= 0 || inf.state[IS.free] >= T(CAMP_IS.crowdLatest)) {
       if (begun >= 0) inf.crowdOf[0] = inf.campBy[IN_ROW[begun].find((k) => inf.campBy[k] >= 0) ?? 0];
       for (const k of IN_ROW[CROWD]) if (hurt(w, k)) { inf.campPhase[k] = CP.round; inf.campT[k] = 0; }
     }
   }
-  if (here && free) inf.crowdOf[0] = inf.campPhase[IN_ROW[CROWD][0]] ? crowdSeat(w, well.x, well.y) : inf.crowdOf[0];
+  if (here && free) { if (inCrowd(w, CP.round)) inf.crowdOf[0] = crowdSeat(w, well.x, well.y); }
   for (let k = 0; k < CAMP.length; k++) {
     const p = CAMP[k];
     let i = inf.campSlot[k];
@@ -205,7 +212,10 @@ export function tickCamp(w: World, here: boolean): void {
     if (kn > PATIENT.nudge) { b.kx[i] *= PATIENT.nudge / kn; b.ky[i] *= PATIENT.nudge / kn; }
     const by = inf.campBy[k];
     if (b.hp[i] > inf.campHealth[k] + 1e-9) inf.campHeldT[k] = T(PATIENT.held + 0.3); else if (inf.campHeldT[k] > 0) inf.campHeldT[k]--;
-    if (hurt(w, k) && b.hp[i] >= PATIENT.safe * b.maxHp[i]) { inf.campPhase[k] = CP.well; inf.campT[k] = 0; b.hp[i] = b.maxHp[i]; }
+    if (hurt(w, k) && b.hp[i] >= PATIENT.safe * b.maxHp[i]) {
+      inf.campT[k] = p.row === CROWD && inf.campPhase[k] === CP.hurt ? -T(CAMP_IS.getUp) : 0;
+      inf.campPhase[k] = CP.well; b.hp[i] = b.maxHp[i];
+    }
     inf.campHealth[k] = b.hp[i];
     b.r[i] = p.bed && hurt(w, k) ? CAMP_IS.bodyR : ARCHETYPES[ARCH.patient].radius;
     b.speedMult[i] = hurt(w, k) ? 1 : 0.5;
@@ -219,6 +229,19 @@ export function tickCamp(w: World, here: boolean): void {
   }
 }
 
+/** Does a healing spring of seat s reach body i? */
+function springOf(w: World, s: number, i: number): boolean {
+  const z = w.zones;
+  for (let q = 0; q < z.type.length; q++) if (z.owner[q] === s && springReaches(w, q, i)) return true;
+  return false;
+}
+
+/** The camp as a save picked up past it finds it: everybody well. */
+export function campSaved(w: World): void {
+  const inf = w.inf!;
+  inf.campPhase.fill(CP.well); inf.campT.fill(T(60)); inf.campHealth.fill(ARCHETYPES[ARCH.patient].hp);
+}
+
 /** Last in the step: who healed whom, what each wizard has now done once, and each sleeper held to their place whatever shoved them (or the cot they overlap). */
 export function lateCamp(w: World): void {
   const inf = w.inf!, b = w.bodies, well = infirmaryWell(w.def);
@@ -228,7 +251,7 @@ export function lateCamp(w: World): void {
     if (i < 0 || !sleeperStays(w, i)) continue;
     b.x[i] = well.x + x; b.y[i] = well.y + y;
   }
-  const at = Array.from({ length: MAX_SEATS }, () => [0, 0]); // by seat: how many of the rows, and of the crowd, it heals at once
+  const at = Array.from({ length: MAX_SEATS }, () => [0, 0]); // by seat: how many of the rows a spring of its heals or it has just mended, and how many of the crowd it has just mended
   for (let s = 0; s < MAX_SEATS; s++) {
     if (!w.seats.active[s]) { inf.taught[s] = inf.idleT[s] = 0; continue; } // whoever takes the seat next is new to it
     if (wellFree(w) && inf.idleT[s] < T(60)) inf.idleT[s]++;
@@ -237,10 +260,12 @@ export function lateCamp(w: World): void {
     if (e.kind !== 'heal' || e.src === undefined || e.src < 0 || e.src >= MAX_SEATS) continue;
     if (e.who === e.src) { inf.taught[e.src] |= TAUGHT.self; continue; }
     const k = inf.campSlot.indexOf(e.who);
-    if (k >= 0) { inf.campBy[k] = e.src; at[e.src][CAMP[k].row === CROWD ? 1 : 0]++; }
+    if (k >= 0) { inf.campBy[k] = e.src; if (CAMP[k].row !== CROWD && springOf(w, e.src, e.who)) at[e.src][0]++; }
     if (k >= 0 || inf.slot.includes(e.who) || inf.waySlot.includes(e.who)) inf.idleT[e.src] = 0;
   }
+  for (let k = 0; k < CAMP.length; k++) if (inf.campSlot[k] >= 0 && !hurt(w, k) && !inf.campT[k] && inf.campBy[k] >= 0) at[inf.campBy[k]][CAMP[k].row === CROWD ? 1 : 0]++;
   for (let s = 0; s < MAX_SEATS; s++) {
+    if (!w.seats.active[s]) continue;
     if (at[s][0] >= 2) inf.taught[s] |= TAUGHT.spring;
     if (at[s][1] >= 2) inf.taught[s] |= TAUGHT.ring;
   }
@@ -285,7 +310,7 @@ export function castHint(w: World, s: number): Taught | undefined {
   const inf = w.inf;
   if (!inf || !wellFree(w) || !w.seats.active[s] || !alive(w, s) || !runeMax(w, s, EL.life)) return undefined;
   const has = (t: Taught): boolean => (inf.taught[s] & TAUGHT[t]) !== 0;
-  if (!has('ring') && left(w, CROWD) >= 2 && inf.campPhase[IN_ROW[CROWD][0]] !== CP.hurt && toGroup(w, s, CROWD) < CAMP_IS.nearCrowd) return 'ring';
+  if (!has('ring') && left(w, CROWD) >= 2 && inCrowd(w, CP.round) && toGroup(w, s, CROWD) < CAMP_IS.nearCrowd) return 'ring';
   const bram = toBram(w, s);
   if (bram < CAMP_IS.nearBram) return has('beam') ? undefined : 'beam';
   if (!has('spring')) for (let r = 0; r < ROWS.length; r++) if (left(w, r) >= 2 && rowLit(w, r) && !rowTended(w, r) && toGroup(w, s, r) < CAMP_IS.nearRow) return 'spring';

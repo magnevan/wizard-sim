@@ -11,6 +11,7 @@ sampled at 24 fps), the body's --yaw turn and the bow's --release. The client (a
 import json, math, os, re
 import bpy
 from mathutils import Vector
+import ears
 import looks
 import strides
 from looks import LOOKS
@@ -48,6 +49,23 @@ def pad_islands(img, n):
         on |= grow
     img.pixels.foreach_set(px.ravel())
     img.update()
+
+
+def tint_skin(img, turn, sat, val):
+    """A goblin whose skin came out off the band's: the yellow-green of its texture turned `turn` degrees of hue toward green, and its strength and lightness times `sat` and `val`."""
+    import numpy as np
+    w, h = img.size
+    px = np.empty(w * h * 4, dtype=np.float32); img.pixels.foreach_get(px)
+    px = px.reshape(-1, 4); c = px[:, :3]
+    hi, lo = c.max(1), c.min(1); d = np.maximum(hi - lo, 1e-6)
+    r, g, b = c.T
+    hue = np.where(hi == r, ((g - b) / d) % 6, np.where(hi == g, (b - r) / d + 2, (r - g) / d + 4)) * 60
+    s = d / np.maximum(hi, 1e-6)
+    k = np.clip((hue - 38) / 10, 0, 1) * np.clip((85 - hue) / 10, 0, 1) * np.clip((s - 0.25) / 0.15, 0, 1)   # his skin: not the copper, the nose, the lenses or the leather
+    hue, s, v = hue + turn * k, np.clip(s * (1 + (sat - 1) * k), 0, 1), np.clip(hi * (1 + (val - 1) * k), 0, 1)
+    f = (np.array([5, 3, 1])[None] + hue[:, None] / 60) % 6
+    px[:, :3] = v[:, None] * (1 - s[:, None] * np.clip(np.minimum(f, 4 - f), 0, 1))
+    img.pixels.foreach_set(px.ravel()); img.update()
 
 
 def run(g):
@@ -182,6 +200,7 @@ def run(g):
         bm = bmesh.new(); bm.from_mesh(m.data)
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
         bm.to_mesh(m.data); bm.free()
+    if 'ears' in role: ears.add(meshes, arm, *role['ears'])
     # thinned for 32 px: the shape survives at a fraction of Meshy's triangles, and skinning keeps its vertex groups
     total = sum(sum(len(p.vertices) - 2 for p in m.data.polygons) for m in meshes)
     ratio = min(1.0, tris_goal / max(1, total))
@@ -193,6 +212,7 @@ def run(g):
             bpy.ops.object.modifier_apply(modifier='thin')
     after = sum(sum(len(p.vertices) - 2 for p in m.data.polygons) for m in meshes)
     for img in bpy.data.images:
+        if 'skin' in role and img.type == 'IMAGE' and img.size[0] > 0 and img.colorspace_settings.name == 'sRGB': tint_skin(img, *role['skin'])
         if pad and img.type == 'IMAGE' and img.size[0] > 0: pad_islands(img, pad)
         if img.size[0] > tex or img.size[1] > tex: img.scale(tex, tex)
 

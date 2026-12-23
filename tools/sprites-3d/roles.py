@@ -15,6 +15,8 @@ BAND = {'rise': 'fall_arise', 'fallover': 'shot_and_blown_back', 'fallface': 'sh
 ROLES = {
     'raider-hooded': {'walk': 'walking', 'run': 'sprint', 'attack': ['left_slash', 'thrust_slash', 'right_hand_sword_slash'], 'death': 'knock_down', 'loops': BAND},
     'raider-goggles': {'walk': 'walking', 'run': 'sprint', 'attack': ['left_slash', 'thrust_slash', 'right_hand_sword_slash'], 'death': 'knock_down', 'loops': BAND},
+    # the goblin with a torch (2026-12-23): the band's moves, and bones for his ears (ears.py). His straw and his torch are the game's own (torch_gear.py)
+    'torchbearer': {'walk': 'walking', 'run': 'sprint', 'attack': ['left_slash', 'thrust_slash', 'right_hand_sword_slash'], 'death': 'knock_down', 'loops': {**BAND, 'rise': 'arise'}, 'ears': (0.42, 0.62), 'skin': (6, 1.35, 1.25)},
     # the archer's shot: the arrow leaves at clip frame 39 (render.py --release); the full draw held before it (34..38)
     # is left out, so the game's 1 s wind-up shows the draw rising into the shot
     'archer': {'walk': 'walking', 'run': 'running', 'attack': ['archery_shot'], 'death': 'knock_down', 'loops': BAND,

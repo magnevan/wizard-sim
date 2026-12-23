@@ -31,6 +31,6 @@ supersedes: [design/2026-12-23-fire-draws-the-cinders]
 
 **Rejected.** Wet goblins that fight on without a torch: Water has to win this fight. Sticks lit at any fire later: a torch that comes back makes Water feel like nothing.
 
-**State.** The look is a stand-in: the game's own goblin, made smaller, with straw and a torch. Its own model follows.
+**Look.** Its own model, from the approved close-up: bald, sooty and olive, in goggles and a leather apron, a fist round the torch. From the game camera it is a hump of straw wider than its shoulders with the head pushed out in front and the ears to both sides. The ears are swept back as it runs. Soaked, they hang, the straw goes brown and the stick is dead.
 
 **Record.** Issue #714. Code: [the beaten ones run off in the view only](../code/2026-12-23-beaten-goblins-run-off-in-the-view.md).

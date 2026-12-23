@@ -18,3 +18,6 @@ export function glassTry(w: World): { x: number; met: number } | undefined {
   const k = met < 0 ? s / TRY.run : gone < 0 ? 1 : 1 - gone / TRY.back;
   return { x: flameSite(w.def)!.x + FLAME.pylons[1] + (CART[1] - FLAME.pylons[1]) * k, met };
 }
+
+/** u/s the light falls back. */
+export const FALL = (FLAME.pylons[1] - CART[1]) / TRY.back;

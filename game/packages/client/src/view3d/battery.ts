@@ -1,5 +1,5 @@
 /** Wall-mounted defences and opening lotuses share possession circles and well feeds. */
-import { glassTry } from './glass-try';
+import { FALL, glassTry } from './glass-try';
 import { shieldLine } from './shield-line';
 import { Lotus } from './lotus';
 import * as THREE from 'three';
@@ -56,6 +56,9 @@ export class BatteryView {
   readonly group = new THREE.Group();
   private site: BatterySite | null = null;
   private line?: ReturnType<typeof shieldLine>;
+  /** Where the ward line's light ends, sim x, and the sim's clock when that was read, s. */
+  private tried = Infinity;
+  private seen = 0;
   /** The kit's loadedAt when this was built. */
   private builtOn = NaN;
   private heads: THREE.Object3D[] = [];
@@ -131,14 +134,18 @@ export class BatteryView {
     // a room entered before its art loaded is built with stand-ins, and again once the models arrive
     // (and one entered from another scene's room, while that scene still stands, again on its own)
     if (siteOf(w.def) !== this.site || kit.loadedAt !== this.builtOn || (!this.site.lotus && madeModels() !== this.made)) this.build(w, ground, kit);
-    if (this.world !== w) { this.world = w; this.fed = false; this.moving = false; }
+    if (this.world !== w) { this.world = w; this.tried = Infinity; this.fed = false; this.moving = false; }
     this.show(true);
     // the shield's channel and pylons wake with the glass: the battery's own till the breach, then all of them as it comes back past each
     const back = glassFront(w), whole = w.battery.wellT[2] === 0 && w.walls.type[0] === WALL.barrier && w.walls.owner[0] === TERRAIN;
     // (past the battery's own, the dark pylon's part of the line: flame.ts)
     const ward = flameOn(w) && w.flame!.state[FS.phase] !== FLAME_PHASE.well ? flameSite(w.def)!.x + glassEnd(w) : undefined;
     const roped = flameOn(w) && w.flame!.state[FS.phase] === FLAME_PHASE.well ? armsRoped(w) : undefined, at = roped && flameSite(w.def)!;
-    this.line?.update((ward !== undefined ? glassTry(w)?.x : undefined) ?? ward ?? back ?? (whole ? this.site!.gate[0] : Infinity), w.clock[0] / 60, roped && at ? { x: at.x + at.pylon, arms: [!roped[0], !roped[1]] } : undefined);
+    // (a wizard reaching the cart ends a try halfway: its light falls back too)
+    const now = w.clock[0] / 60, met = ward !== undefined ? glassTry(w)?.x : undefined;
+    this.tried = ward === undefined ? Infinity : met ?? Math.min(ward, this.tried + FALL * Math.max(0, now - this.seen));
+    this.seen = now;
+    this.line?.update((ward !== undefined ? this.tried : undefined) ?? back ?? (whole ? this.site!.gate[0] : Infinity), w.clock[0] / 60, roped && at ? { x: at.x + at.pylon, arms: [!roped[0], !roped[1]] } : undefined);
     const b = w.battery, crystal = crystalState(w), gone = crystal.is === 'failing' ? drained(w) : 0, step = w.enc.state[1], on = w.enc.state[0] !== 0;
     const live = !wellDry(w) || b.wellT[2] >= Math.round(WELL.relit * 60);
     // each head points where its driver aims, else straight out

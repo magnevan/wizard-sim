@@ -17,7 +17,8 @@ import type { BodyFx } from './fx/infusion';
 import { stoneMaterial } from './fx/rock-mesh';
 import { MAX } from './fx/statuses';
 import { glassTry } from './glass-try';
-import { haloTex, vesselAt, wellMeshes, WELL_AT } from './shield-line';
+import { canvasTex } from '../world/kit-lights';
+import { vesselAt, wellMeshes, WELL_AT } from './shield-line';
 
 const BAR = 5;
 /** Arrows drawn in a rank, how fast they fall (u a tick), how far they come from the north for each u they fall and at most from either side, and ticks they stay in the ground. */
@@ -116,7 +117,20 @@ function beside(w: World, i: number, x: number, y: number, now: number): BodyFx 
 }
 
 /** u the wall's light jolts the cart as it breaks against it, and how wide its flash is. */
-const JOLT = 0.22, FLASH = 3.8;
+const JOLT = 0.22, FLASH = 6.5;
+/** The burst's picture: a hot core, a soft halo and uneven rays. */
+const burstTex = canvasTex(128, 128, (x) => {
+  const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [at, a] of [[0, 1], [0.14, 0.95], [0.26, 0.42], [0.45, 0.13], [0.6, 0.05], [0.75, 0.015], [0.88, 0.003], [1, 0]]) g.addColorStop(at, `rgba(255,255,255,${a})`);
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  for (let n = 0; n < 11; n++) {
+    const a = n * 0.571 + 0.2 * Math.sin(n * 5), long = 38 + 24 * Math.abs(Math.sin(n * 2.3)), wide = 3.6;
+    const ray = x.createRadialGradient(64, 64, 6, 64, 64, long);
+    ray.addColorStop(0, 'rgba(255,255,255,0.9)'); ray.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = ray; x.beginPath();
+    x.moveTo(64 - Math.sin(a) * wide, 64 + Math.cos(a) * wide); x.lineTo(64 + Math.cos(a) * long, 64 + Math.sin(a) * long); x.lineTo(64 + Math.sin(a) * wide, 64 - Math.cos(a) * wide); x.fill();
+  }
+});
 
 export class FlameView {
   private group = new THREE.Group();
@@ -128,7 +142,7 @@ export class FlameView {
   private wood = new THREE.MeshStandardMaterial({ color: WOOD, roughness: 0.95, emissive: 0xff5a10, emissiveIntensity: 0 });
   private fill: THREE.Mesh;
   /** Where the wall's light breaks against the cart (glass-try.ts). */
-  private flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: new THREE.Color(0xffd998).multiplyScalar(1.5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false }));
+  private flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: burstTex, color: new THREE.Color(0xffd58a).multiplyScalar(2.4), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false }));
   private light = new THREE.PointLight(0xff7a20, 0, 16, 1.4);
   private well = new THREE.Group();
   private core = new THREE.MeshBasicMaterial({ color: LAMP });
@@ -235,7 +249,7 @@ export class FlameView {
     const met = glassTry(w)?.met ?? -1, blow = met < 0 ? 0 : Math.exp(-met * 3.2);
     this.cart.position.x -= JOLT * blow * Math.cos(met * 34);
     this.flash.visible = blow > 0.03;
-    this.flash.position.set(o.x + CART[1] + 0.3, this.cart.position.y + 1.1, o.y + FLAME.lineY + 0.4);
+    this.flash.position.set(o.x + CART[1] + 0.3, this.cart.position.y + 1.4, o.y + FLAME.lineY + 0.4);
     this.flash.scale.setScalar(FLASH * (0.6 + 0.4 * blow));
     this.flash.material.opacity = blow;
     // burned through, it falls in over the causeway: the glass shuts clear of what is left

@@ -1,7 +1,8 @@
 /**
- * The dry basin, drawn (sim basin.ts): the handcart burning against the well and its ash, the well's vessels lighting under
- * hands, the boat stranded in the mud, water running down the channel and out of the spout, and the basin filling. The boat and
- * the cart are plain stand-ins. All of it is read from w.basin, so a rollback needs nothing undone.
+ * The dry basin, drawn (sim basin.ts): the handcart burning by the well and its black frame after, the well's vessels
+ * lighting under hands, the boat stranded in the mud, water coming up the chain of buckets, down the channel and out of the
+ * lion's mouth, and the basin filling. All of it is read from w.basin, so a rollback needs nothing undone. The machinery is
+ * in basin-parts.ts.
  *
  * The channel's water and the basin's are the kit's own (kit-water.ts), cut off past where they have come (creeping), so each
  * runs out from its source with an uneven, foaming edge; the basin's also rises.
@@ -10,109 +11,92 @@
 import * as THREE from 'three';
 import { BA, BASIN, BASIN_PHASE, BP, KIND, MAX_SEATS, SURF, T, basinLevel, basinPhase, basinSite, basinTicks, byWell, surfAt, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
-import { TP_TIME } from '../world/kit-render';
+import { TP_TIME, kitMat, kitModel } from '../world/kit-render';
+import { clearEdgeGrass, tuftCards } from '../world/kit-ground';
+import { smokeMesh } from '../world/kit-smoke';
 import { waterMesh } from '../world/kit-water';
 import { model } from '../art/model-pose';
 import { BUCKET_MODEL } from './bodies-track';
 import { BodyBurn } from './fx/body-burn';
+import type { SpellLights } from './fx/lights';
 import { TRAIL } from './flame';
 import { MAX } from './fx/statuses';
-import { WELL_AT, vesselAt, wellMeshes } from './shield-line';
+import { BucketChain, NOISE, RING, WATER_VERTEX, basinModel, running, waterWell } from './basin-parts';
 
 /** u the water stands over the basin's floor once it is full (up to the dark line on its steps: kit-render.ts WATERLINE), and as the first of it creeps in. */
 const FULL = 1.05, FIRST = 0.16;
-/** u the sheet's outline is from the basin's middle: under the steps, which cover its edge. */
-const SHEET = 16.9;
-/** The well's lamp and vessels, and how many vessels stand round it; how high its stone foot stands, u. */
-const LIGHT = 0x0f6cff, DEAD = 0x6d7075, VESSELS = 8;
-/** Its light on the stone round it: u out over the floor of its ring, and u up the wall. */
-const GLOW = 2.2, GLOW_UP = 1;
-/** The cart's fire: u along it, u up, u tall, u in radius. */
-const FIRES = [[0.6, 0.6, 1, 0.6], [-0.6, 0.6, 0.8, 0.55], [0, 0.9, 1.3, 0.55]] as const;
+/** u the sheet's outline is from the basin's middle: in behind the wall's face, under its coping. */
+const SHEET = 17.7;
+/** The well's light on the stone round it: its colour, u out over the ring and its steps, u up the inside of the vessels, and u out over the grass: faint there, and soon gone, or it would read as a pond round the well. */
+const LIGHT = 0x2a92ff, GLOW = 4.2, GLOW_UP = 1, GLOW_OUT = 5.7;
+/** The light the mended well throws on the steps and the grass: from the ring's middle and from in front of it (u out from the well, u up, how strong, how far it reaches). */
+const THROWS = [[0, 0, 2.6, 44, 6], [1.4, 2.8, 2.4, 12, 4]] as const;
+/** Clumps of sedge in the mud, u from the basin's middle, and the share of its water that hides them. */
+const SEDGE = [[-9.5, -8], [-4.5, -10.5], [4, -11.5], [-12.5, 1.5], [-6, 6.5], [1.5, 9.5], [9, 5.5], [-1, -4], [12, -3.5]] as const, DROWNED = 0.75;
+/** The chain of buckets, u from the well (greybox.py `bucket-chain`), and u back from it to the solid ground it stands level with. */
+const CHAIN_AT = [15.8, -4] as const, ARM_FOOT = 5;
+/** The lion's head at the end of the channel: its size to the model's, u it stands back from the spout's place, how far under the coping its slab is sunk, and what brings its pale marble to the coping's stone. */
+const LION = { scale: 1.15, back: 0.25, sunk: 0.12, stone: 0xd2ad78 } as const;
+/** The handcart: its size to the kit's. */
+const CART = 0.72;
+/** The smoke off what is left of it (m, s): two thin threads. */
+const SMOKE = { z: 0, r: 0.12, puffs: 7, life: 5, rise: 1.9, drift: 0.7, grow: 0.75, lit: '#c9c4bd', shade: '#77747a' } as const;
+/** The cart's fire: u along it, u up, u tall, u in radius. Low, and BEHIND u to the far side of it, so the cinders in it stand dark before it. */
+const FIRES = [[0.8, 0.7, 0.75, 0.45], [-0.8, 0.7, 0.65, 0.45], [0, 0.85, 0.9, 0.5]] as const, BEHIND = 0.4;
 /** The channel from the chain house to the spout, counted from the well. */
 const CHANNEL = [[8, -4], [-4, -4], [-8, 0]] as const;
 /** How wide its water is to each side (past its banks, which cover the rest), how deep, and how long the way is, u. */
 const BED = 2.6, DEEP = 0.2, LONG = 17;
 /** The stream out of the spout: u up it starts, u/s out and u/s² down (as steep as reads well), u thick. It clears the steps. */
-const POUR = { up: 0.75, out: 5.2, fall: 6, r: 0.25 };
+const POUR = { up: 0.72, ahead: 0.45, out: 5.2, fall: 6, r: 0.25 };
 /** s the cart takes to burn down once the well is steady. */
 const DIES = 2.2;
 /** u from the basin's middle to the nearest wizard within which it is drawn, and from one of the small fires, which lead a good way off. */
-const NEAR = 70, FIRE_NEAR = 45;
+const NEAR = 70, FIRE_NEAR = 45, GLOW_NEAR = 45;
 
 const vec4s = (): THREE.Vector4[] => Array.from({ length: MAX }, () => new THREE.Vector4());
 const ease = (k: number): number => { const e = Math.max(0, Math.min(1, k)); return e * e * (3 - 2 * e); };
 type Ground = (x: number, y: number) => THREE.Vector3;
 
-function box(m: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number, turn = 0): THREE.Mesh {
-  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-  b.position.set(x, y, z); b.rotation.z = turn;
-  b.castShadow = b.receiveShadow = true;
-  return b;
-}
+/** How high the boat's rim is over its keel; which way it lies in the mud (open to the camera) and how deep it floats, u. */
+const BOAT_RIM = 0.95;
+const LIES = 0.3, DRAFT = 0.42;
 
-/** A two-wheeled handcart with buckets, its shafts along +x, standing on 0. */
-function handcart(wood: THREE.Material): THREE.Group {
-  const g = new THREE.Group(), wheel = new THREE.TorusGeometry(0.42, 0.07, 6, 14), pail = new THREE.CylinderGeometry(0.24, 0.18, 0.4, 10);
-  g.add(box(wood, 1.8, 0.1, 1.1, 0, 0.6, 0), box(wood, 1.8, 0.35, 0.08, 0, 0.8, 0.52), box(wood, 1.8, 0.35, 0.08, 0, 0.8, -0.52));
-  for (const s of [-1, 1]) {
-    const w = new THREE.Mesh(wheel, wood); w.position.set(-0.2, 0.44, s * 0.66); w.castShadow = true;
-    w.add(box(wood, 0.8, 0.07, 0.05, 0, 0, 0, 0.5), box(wood, 0.8, 0.07, 0.05, 0, 0, 0, 0.5 + Math.PI / 2));
-    g.add(w, box(wood, 1.3, 0.08, 0.08, 1.4, 0.45, s * 0.4, -0.25));
-  }
-  for (const [x, z] of [[-0.5, 0.2], [0.1, -0.2], [0.5, 0.25]]) { const p = new THREE.Mesh(pail, wood); p.position.set(x, 0.85, z); p.castShadow = true; g.add(p); }
-  return g;
+/** Whether any wizard is within `d` u of (x, y). */
+function within(w: World, x: number, y: number, d: number): boolean {
+  const b = w.bodies;
+  for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && Math.hypot(b.x[s] - x, b.y[s] - y) < d) return true;
+  return false;
 }
-
-/** A small rowing boat lying over on its side in the mud, its bow along +x. */
-function boat(): THREE.Group {
-  const wood = new THREE.MeshStandardMaterial({ color: 0xa88458, roughness: 0.95, side: THREE.DoubleSide });
-  // half an egg, hollow, pinched at both ends
-  const hull = new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
-  const shell = new THREE.Mesh(hull.scale(2.4, 0.95, 1), wood), rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.06, 6, 28).rotateX(Math.PI / 2).scale(2.4, 1, 1), wood);
-  shell.castShadow = shell.receiveShadow = rim.castShadow = true;
-  const g = new THREE.Group();
-  g.add(shell, rim, box(wood, 0.35, 0.07, 1.74, 0.5, -0.1, 0), box(wood, 0.35, 0.07, 1.6, -0.9, -0.1, 0));
-  // its floor boards, over the water it floats in, and its keel along the hull's curve
-  const floor = new THREE.Mesh(new THREE.CylinderGeometry(0.93, 0.9, 0.05, 28).scale(2.4, 1, 1), new THREE.MeshStandardMaterial({ color: 0x7d5f3c, roughness: 0.95 })); floor.position.y = -0.27; floor.receiveShadow = true;
-  const keel = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 6, 24, Math.PI).rotateZ(Math.PI).scale(2.42, 0.98, 1), wood);
-  g.add(floor, keel);
-  const out = new THREE.Group();
-  out.add(g);
-  return out;
-}
-/** Which way the boat lies in the mud (its bottom to the camera) and how deep it floats, u. */
-const LIES = -1.1, DRAFT = 0.42;
 
 export class BasinView {
   private group = tag(new THREE.Group(), 'bodies');
-  private wood = new THREE.MeshStandardMaterial({ color: 0x8a6440, roughness: 0.95, emissive: 0xff5a10, emissiveIntensity: 0 });
-  private cart = handcart(this.wood);
-  private boat = boat();
-  private well = new THREE.Group();
-  private core = glass();
-  private vessels: THREE.MeshStandardMaterial[] = [];
+  private cart = new THREE.Group();
+  private smoke = new THREE.Group();
+  private wood: THREE.MeshStandardMaterial[] = [];
+  private boat = new THREE.Group();
+  private lion = new THREE.Group();
+  private well = waterWell();
+  private chain = new BucketChain();
   private glow = glowing();
   private pour: Pour | null = null;
   private gas = { uP: { value: vec4s() }, uS: { value: vec4s() }, uS2: { value: vec4s() }, uClock: { value: 0 } };
   private burn = new BodyBurn(MAX, this.gas);
+  private sedge: THREE.Group | null = null;
   private sheet: Creep | null = null;
   private run: Creep | null = null;
 
   constructor(parent: THREE.Object3D, fx: THREE.Object3D) {
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(WELL_AT.lampR, 16, 12), this.core), bead = new THREE.SphereGeometry(WELL_AT.lightR, 10, 8);
-    lamp.position.y = WELL_AT.lamp;
-    this.well.add(...wellMeshes(VESSELS, 1.9), lamp, this.glow);
-    for (let n = 0; n < VESSELS; n++) {
-      const m = new THREE.Mesh(bead, glass()), [x, z] = vesselAt(n, VESSELS);
-      m.position.set(x, WELL_AT.light, z);
-      this.vessels.push(m.material);
-      this.well.add(m);
-    }
-    this.well.rotation.y = Math.PI / 2;   // its own channel to the north, where the chain house's runs
+    this.well.group.add(this.glow);
+    const hull = new THREE.Group();
+    basinModel('boat', (m) => { m.position.y = -BOAT_RIM; hull.add(m); });
+    hull.add(boards());
+    this.boat.add(hull);
+    basinModel('spout', (m) => { m.scale.setScalar(LION.scale); m.position.set(0, -LION.sunk, -LION.back); m.traverse((q) => { const mat = (q as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; mat?.color.setHex(LION.stone); }); this.lion.add(m); });
     this.cart.rotation.y = -0.6;
     this.boat.rotation.y = 0.5;
-    this.group.add(this.cart, this.boat, this.well);
+    for (const x of [-0.6, 0.5]) { const m = smokeMesh(SMOKE, 1 / 0.6, 3 + x); m.position.set(x, 1, 0); this.smoke.add(m); }
+    this.group.add(this.smoke, this.cart, this.boat, this.lion, this.well.group, this.chain.group);
     parent.add(this.group);
     fx.add(this.burn.mesh);
   }
@@ -120,12 +104,11 @@ export class BasinView {
   hide(): void { this.group.visible = false; this.burn.count = 0; }
 
   sync(w: World, now: number, ground: Ground): void {
-    const o = basinSite(w.def)!, b = w.bodies, t = now / 1000, st = w.basin!.state, p = basinPhase(w);
-    const within = (x: number, y: number, d: number): boolean => { for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && Math.hypot(b.x[s] - x, b.y[s] - y) < d) return true; return false; };
-    const near = within(o.mid[0], o.mid[1], NEAR);
+    const o = basinSite(w.def)!, t = now / 1000, st = w.basin!.state, p = basinPhase(w);
+    const near = within(w, o.mid[0], o.mid[1], NEAR);
     this.water(w, ground);
     this.group.visible = near;
-    this.fire(w, t, ground, near, (x, y) => within(x, y, FIRE_NEAR));
+    this.fire(w, t, ground, near, (x, y) => within(w, x, y, FIRE_NEAR));
     if (!near) return;
     for (const slug of BUCKET_MODEL) model(slug);   // (asked for before they are in the picture)
     // the water rights the boat and lifts it
@@ -133,11 +116,19 @@ export class BasinView {
     this.boat.position.copy(ground(...byWell(w, BASIN.boat)));
     hull.rotation.x = LIES * (1 - floats) + 0.04 * floats * Math.sin(t * 1.1);
     hull.position.y = 0.62 + (FULL + 0.95 - DRAFT - 0.62) * floats + 0.03 * floats * Math.sin(t * 1.5);
-    this.well.position.copy(ground(...o.well));
+    this.well.group.position.copy(ground(...o.well)).y -= RING.floor;   // (what stands there is the top of its steps)
     const steady = p > BASIN_PHASE.well, hands = Math.min(1, st[BA.hands] / T(BASIN.hands));
-    const lit = (m: THREE.MeshStandardMaterial, k: number) => { m.emissiveIntensity = 1.1 * k; m.color.setHex(DEAD).multiplyScalar(1 - 0.9 * k); };
-    lit(this.core, steady ? 1 : 0);
-    this.vessels.forEach((m, n) => lit(m, steady ? 1 : Math.max(0, Math.min(1, hands * VESSELS - n))));
+    this.well.sync(steady ? RING.vessels : hands * RING.vessels, steady);
+    this.chain.group.position.copy(ground(o.well[0] + CHAIN_AT[0] - ARM_FOOT, o.well[1] + CHAIN_AT[1])).x += ARM_FOOT;
+    this.chain.sync(p >= BASIN_PHASE.lesson, t);
+    this.lion.position.copy(ground(...o.spout));
+    this.lion.rotation.y = Math.atan2(o.mid[0] - o.spout[0], o.mid[1] - o.spout[1]);
+    if (!this.sedge) {
+      this.sedge = sedge(this.group, ground, o.mid);
+      const { x, z } = this.lion.position;
+      clearEdgeGrass(x - 0.6, x + 3, z - 1.2, 2);   // (under the slab behind the lion)
+    }
+    this.sedge.visible = basinLevel(w) < DROWNED;
     const k = steady ? 1 : 0.5 * hands;
     this.glow.visible = k > 0;
     for (const m of this.glow.children) ((m as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.uK.value = k * (0.92 + 0.08 * Math.sin(t * 1.7));
@@ -148,9 +139,11 @@ export class BasinView {
     const [cx, cy] = byWell(w, BASIN.cart), p = basinPhase(w), at = ground(cx, cy);
     const left = p <= BASIN_PHASE.well ? 1 : p === BASIN_PHASE.calm ? 1 - ease(basinTicks(w) / T(DIES)) : 0;
     this.cart.position.copy(at);
+    if (!this.wood.length && (this.wood = cart(this.cart)).length) this.lion.add(...plinth());   // (once the kit's art is there)
+    this.smoke.position.copy(at);
+    this.smoke.visible = left < 0.5;
     this.cart.scale.y = 0.62 + 0.38 * left;   // (burnt through, it sags and stays there)
-    this.wood.color.setRGB(0.05 + 0.1 * left, 0.045 + 0.05 * left, 0.04 + 0.02 * left);
-    this.wood.emissiveIntensity = 0.12 * left;
+    for (const m of this.wood) { m.color.setScalar(0.035 + 0.365 * left); m.emissiveIntensity = 0.1 * left; }
     const { uP, uS, uS2, uClock } = this.gas, st = w.basin!.state;
     uClock.value = t;
     let count = 0;
@@ -170,7 +163,7 @@ export class BasinView {
     for (let n = 0; n < st[BA.drops]; n++) if (st[BA.lit] & (1 << n)) small(w.basin!.at[BP.drops + 2 * n], w.basin!.at[BP.drops + 2 * n + 1], n + 5);
     if (near && left > 0.02) FIRES.forEach(([x, y, h, r], k) => {
       const n = count++;
-      uP.value[n].set(cx + x, at.y + y * this.cart.scale.y, cy, h * (0.3 + 0.7 * left));
+      uP.value[n].set(cx + x, at.y + y * this.cart.scale.y, cy - BEHIND, h * (0.3 + 0.7 * left));
       uS.value[n].set(Math.max(0.1, left), 0, 0, 0);
       uS2.value[n].set(0, r, k * 2.7 + 11, 0);
     });
@@ -198,20 +191,65 @@ export class BasinView {
   }
 }
 
-/** A vessel's glass: dull with no light in it, or glowing. */
-const glass = (): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ color: DEAD, roughness: 0.35, emissive: LIGHT, emissiveIntensity: 0 });
+/** The well's light on what stands round it, from the spell effects' pool (fx/lights.ts), so nothing is compiled for it. */
+export function basinGlow(w: World, lights: SpellLights, height: (x: number, y: number) => number): void {
+  const o = w.basin && basinSite(w.def), p = basinPhase(w);
+  if (!o || p < BASIN_PHASE.well || !within(w, o.well[0], o.well[1], GLOW_NEAR)) return;   // (the pool is small: only while somebody could see it)
+  const k = p > BASIN_PHASE.well ? 1 : 0.4 * Math.min(1, w.basin!.state[BA.hands] / T(BASIN.hands)), up = height(...o.well);
+  for (const [x, y, z, strength, reach] of THROWS) lights.add(o.well[0] + x, up + z, o.well[1] + y, LIGHT, k * strength, reach);
+}
 
-/** The steady well's light on the stone about it: a soft disc over its floor and a band up the inside of the wall. */
+/** The sedge in the dry mud: at each place a few long tufts close together. */
+function sedge(group: THREE.Group, ground: Ground, mid: readonly [number, number]): THREE.Group {
+  const roots: number[] = [], fans: number[] = [];
+  SEDGE.forEach(([x, y], n) => {
+    for (let k = 0; k < 6; k++) {
+      const a = n * 1.3 + k * 2.4, r = 0.12 + 0.07 * k, p = ground(mid[0] + x + Math.cos(a) * r, mid[1] + y + Math.sin(a) * r * 0.7), s = 0.85 + 0.12 * ((n * 3 + k * 5) % 4);
+      roots.push(p.x, p.y, p.z);
+      fans.push(s, s * 1.05, (k % 2 ? 1 : -1) * (8 + ((n + k) % 4)));
+    }
+  });
+  const g = tuftCards(roots, fans);
+  group.add(g);
+  return g;
+}
+
+/** The boat's floor boards, clear of the water it floats in. */
+function boards(): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2).scale(2.1, 1, 0.78), new THREE.MeshStandardMaterial({ color: 0x5a4630, roughness: 0.95 }));
+  m.position.y = DRAFT + 0.14 - BOAT_RIM; m.receiveShadow = true;
+  return m;
+}
+/** The block the lion's head is set in, with its coping, on a slab over the channel's end (w, h, d, u up, u behind the head, u across). It is narrower than the head's own slab, so their sides never lie in one plane. */
+const BLOCK = [[1.8, 1.95, 1.2, 0.8, 0.36, 0], [2.36, 0.24, 1.4, 1.85, 0.4, 0], [3.9, 0.9, 2.4, -0.2, 1, -0.4]] as const;
+function plinth(): THREE.Mesh[] {
+  const stone = kitMat('smooth-stone') ?? new THREE.MeshStandardMaterial({ color: 0xc9ab7c, roughness: 0.92 }), back = -LION.back - 0.6 * LION.scale;
+  return BLOCK.map(([w, h, d, y, z, x]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), stone); m.position.set(x, y, back - z); m.castShadow = m.receiveShadow = true; return m; });
+}
+
+/** The kit's handcart into `g`, in wood of its own that can burn black; none until the kit's models are there. */
+function cart(g: THREE.Group): THREE.MeshStandardMaterial[] {
+  const made = kitModel('cart'), out: THREE.MeshStandardMaterial[] = [];
+  if (!made) return out;
+  made.scale.multiplyScalar(CART);
+  made.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { const own = (m.material as THREE.MeshStandardMaterial).clone(); own.emissive.setHex(0xff5a10); m.material = own; m.castShadow = true; out.push(own); } });
+  g.add(made);
+  return out;
+}
+
+/** The well's light on the stone about it: a soft disc over the steps and a band up the inside of the ring. */
 function glowing(): THREE.Group {
   const mat = (fade: string) => new THREE.ShaderMaterial({
-    uniforms: { uK: { value: 0 }, uC: { value: new THREE.Color(LIGHT) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { uK: { value: 0 }, uC: { value: new THREE.Color(LIGHT) } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform float uK; uniform vec3 uC; varying vec2 vUv; void main() { float a = ${fade}; gl_FragColor = vec4(uC * a * a * uK, 1.0); }`,
+    fragmentShader: `uniform float uK; uniform vec3 uC; varying vec2 vUv; void main() { float a = ${fade}; gl_FragColor = vec4(uC, a * uK); }`,
   });
   const g = new THREE.Group(), floor = new THREE.Mesh(new THREE.CircleGeometry(GLOW, 32).rotateX(-Math.PI / 2), mat('0.62 * smoothstep(0.5, 0.0, length(vUv - 0.5))'));
-  const wall = new THREE.Mesh(new THREE.CylinderGeometry(GLOW * 0.86, GLOW * 0.86, GLOW_UP, 32, 1, true), mat('0.5 * (1.0 - vUv.y)'));
-  floor.position.y = 0.34; wall.position.y = 0.34 + GLOW_UP / 2;
-  g.add(floor, wall);
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(RING.out - RING.r, RING.out - RING.r, GLOW_UP, 32, 1, true), mat('0.5 * (1.0 - vUv.y)'));
+  const grass = new THREE.Mesh(new THREE.CircleGeometry(GLOW_OUT, 40).rotateX(-Math.PI / 2), mat('0.16 * smoothstep(0.5, 0.32, length(vUv - 0.5))'));
+  grass.position.y = 0.12;
+  floor.position.y = RING.floor + 0.03; wall.position.y = RING.floor + GLOW_UP / 2;
+  g.add(floor, wall, grass);
   return g;
 }
 
@@ -225,22 +263,12 @@ class Pour {
 
   constructor(private from: THREE.Vector3, mid: THREE.Vector3) {
     this.out = new THREE.Vector2(mid.x - from.x, mid.z - from.z).normalize();
+    this.from = from = new THREE.Vector3(from.x + this.out.x * POUR.ahead, from.y, from.z + this.out.y * POUR.ahead);
     this.top = from.y + POUR.up;
     const arc = Array.from({ length: 14 }, (_, k) => { const t = (k / 13) * 0.9; return new THREE.Vector3(from.x + this.out.x * POUR.out * t, this.top - 0.5 * POUR.fall * t * t, from.z + this.out.y * POUR.out * t); });
-    const uniforms = { uT: TP_TIME, uLow: this.low };
-    const vertexShader = 'varying vec2 vUv; varying vec3 vW; varying vec3 vN; void main() { vUv = uv; vN = normalize(normalMatrix * normal); vec4 p = modelMatrix * vec4(position, 1.0); vW = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }';
-    const noise = 'float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); } float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }';
-    const stream = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arc), 26, POUR.r, 10), new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader: `
-      uniform float uT, uLow; varying vec2 vUv; varying vec3 vW, vN; ${noise}
-      void main() {
-        if (vW.y < uLow) discard;
-        float s = n2(vec2(vUv.y * 9.0, vUv.x * 5.0 - uT * 3.4)) * 0.65 + n2(vec2(vUv.y * 17.0, vUv.x * 11.0 - uT * 5.0)) * 0.35;
-        float white = smoothstep(0.42, 0.72, s + 0.35 * smoothstep(0.45, 0.0, vW.y - uLow));
-        vec3 c = mix(vec3(0.02, 0.42, 0.5), vec3(0.12, 0.66, 0.68), 0.5 + 0.5 * vN.y);
-        gl_FragColor = vec4(mix(c, vec3(0.86, 0.95, 0.93), white), 1.0);
-      }` }));
-    this.foam = new THREE.Mesh(new THREE.CircleGeometry(1.6, 32).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms, vertexShader, transparent: true, depthWrite: false, fragmentShader: `
-      uniform float uT; varying vec2 vUv; varying vec3 vW, vN; ${noise}
+    const stream = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arc), 26, POUR.r, 10), running(this.low));
+    this.foam = new THREE.Mesh(new THREE.CircleGeometry(1.6, 32).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { uT: TP_TIME }, vertexShader: WATER_VERTEX, transparent: true, depthWrite: false, fragmentShader: `
+      uniform float uT; varying vec2 vUv; varying vec3 vW, vN; ${NOISE}
       void main() {
         vec2 q = vUv - 0.5; float d = length(q) * 2.0, a = atan(q.y, q.x);
         float s = mod(uT, 200.0); vec2 w = q / max(d, 0.08);   // (noise drifting outward, with no seam round the back)

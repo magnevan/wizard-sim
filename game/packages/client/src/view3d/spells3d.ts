@@ -23,6 +23,7 @@ import { FireSpray } from './fx/fire';
 import { FireFloor } from './fx/fire-floor';
 import { floorWindow, SurfGrid, sprays, type SprayKind, ICE_VOLLEY, rockKey, ROCK_STEAM } from './fx/from-sim';
 import type { Offsets } from './corrections';
+import { basinGlow } from './basin';
 import { gardenGlow } from './garden';
 import { SpellLights } from './fx/lights';
 import { Infusion } from './fx/infusion';
@@ -484,6 +485,7 @@ export class Spells3D {
     prof.begin('stand-ins'); this.standins.draw(w, { t, alpha, view, ice: this.grid?.ice, localSeat: o.localSeat ?? -1, cam: this.fxCam, lights: this.lights, wardMesh: o.wardMesh, staffTip: o.staffTip, castAt: o.castAt, bodyAt: o.bodyAt }); prof.end();
     this.cues.update(w, t, this.fxCam, bodyAt, this.lights, o.castAt);
     gardenGlow(w, alpha, bodyAt, this.lights, (x, y) => this.simHeight(x, y));
+    basinGlow(w, this.lights, (x, y) => this.simHeight(x, y));
     if (fxOff('lights')) this.lights.begin();
     this.lights.end();
     applyFxOff([this.stage.scene, this.stage.distort, this.lightRoot]);

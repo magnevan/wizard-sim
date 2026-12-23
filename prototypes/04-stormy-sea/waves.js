@@ -50,3 +50,30 @@ export function bakeWaves({ n = 128, size, frames, loop, short, long, peak, go, 
   for (let f = 0; f < frames * 2; f++) { const at = f % frames * N * 4; for (let o = 0; o < N; o++) { const q = at + o * 4, born = Math.min(1, Math.max(0, (fold - (skin[q + 2] / 127.5 - 0.5)) / 0.35)); foam[o] = Math.max(foam[o] * keep, born); skin[q + 3] = foam[o] * 255; } }
   return { move, skin, moveBy, n, frames, size, loop };
 }
+/**
+ * What foam is made of, as one repeating picture (n x n, two bytes used of four). r says how long each spot stays foam as
+ * the foam thins: round holes open first and grow until only the threads between them are left. It is evened out, so that
+ * foam of amount 0.3 covers three tenths of the water. g is the light on the bubbles, for foam that is still thick.
+ */
+export function bakeFoam(n = 512, seed = 21) {
+  let s = seed; const rnd = () => (s = (s * 48271) % 2147483647) / 2147483647, N = n * n, v = new Float32Array(N), bump = new Float32Array(N), TAU = 2 * Math.PI;
+  // bubbles of three sizes; within a size each has its own width
+  const sizes = [[13, 0.44], [30, 0.33], [71, 0.23]].map(([c, w]) => ({ c, w, x: Float32Array.from({ length: c * c }, rnd), y: Float32Array.from({ length: c * c }, rnd), r: Float32Array.from({ length: c * c }, () => 0.62 + 0.75 * rnd()) }));
+  const ph = Array.from({ length: 8 }, () => rnd() * TAU);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const a = i / n * TAU, b = j / n * TAU, o = j * n + i;                          // bent, so that no row of cells shows
+    const u = i / n + 0.018 * Math.sin(2 * b + ph[0]) + 0.012 * Math.sin(5 * b + 2 * a + ph[1]) + 0.006 * Math.sin(11 * a - 7 * b + ph[2]), w = j / n + 0.018 * Math.sin(3 * a + ph[3]) + 0.012 * Math.sin(4 * a - 3 * b + ph[4]) + 0.006 * Math.sin(9 * b + 8 * a + ph[5]);
+    let sum = 0;
+    for (const { c, w: weight, x, y, r } of sizes) {
+      const X = u * c, Y = w * c, I = Math.floor(X), J = Math.floor(Y); let near = 9;
+      for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const k = ((J + q) % c + c) % c * c + ((I + p) % c + c) % c, dx = I + p + x[k] - X, dy = J + q + y[k] - Y, d = (dx * dx + dy * dy) / (r[k] * r[k]); if (d < near) near = d; }
+      const d = Math.min(1.2, Math.sqrt(near)); sum += weight * d; if (c > 13) bump[o] += (c > 30 ? 0.5 : 1) * Math.sqrt(Math.max(0, 1 - d * d)) / 1.45;      // each bubble a dome
+    }
+    v[o] = sum;
+  }
+  const out = new Uint8Array(N * 4), below = new Float32Array(4097), bin = (x) => Math.min(4095, x / 1.2 * 4096 | 0);     // the share of spots that open before this one
+  for (const x of v) below[bin(x) + 1]++; for (let k = 1; k <= 4096; k++) below[k] += below[k - 1];
+  for (let o = 0; o < N; o++) out[o * 4] = (below[bin(v[o])] + below[bin(v[o]) + 1]) / 2 / N * 255;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const o = j * n + i, l = bump[j * n + (i + n - 1) % n] - bump[j * n + (i + 1) % n], u = bump[(j + n - 1) % n * n + i] - bump[(j + 1) % n * n + i]; out[o * 4 + 1] = Math.max(0, Math.min(255, 128 + 640 * (l * 0.9 - u * 0.5))); }
+  return out;
+}

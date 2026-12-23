@@ -19,7 +19,7 @@ import { trampleMesh, type TrampleRun } from './kit-trample';
 import { pipeMesh, type PipeMats, type PipeRun } from './kit-pipe';
 import { fenceMesh, type FenceArt, type FenceRun } from './kit-fence';
 import { MASON, masonMats, masonryRuns, type ClimbSpot, type Run, type RunDress, type WallEnd, type WallSeg } from './kit-masonry';
-import { byFacing, COURSE, flightUpper, PAVE_TINT, STEP, stairProfile, stepPlan, stepRuns } from './kit-steps';
+import { byFacing, COURSE, flightUpper, PAVE_TINT, roundSteps, type RoundSteps, STEP, stepPlan, stepRuns } from './kit-steps';
 import { rampAt, rampHugs, rampOpen, type Hug } from './kit-ramp';
 import { geometry } from './building/mesh';
 import { trimStone as bTrimStone, wallStone as bWallStone } from './building/surface';
@@ -1062,6 +1062,7 @@ function piece(it: Inst): THREE.Group | null {
   }
   if (isDecal(it.p)) return null;   // a decal draws as a picture on the ground (setDecal), not as a piece
   if (it.p === 'ground.trample') return new THREE.Group().add(trampleMesh(it as Inst & TrampleRun, yOf));   // crushed flowers and prints (kit-trample.ts)
+  if (cls === 'steps') return null;   // drawn with the steps runs (kit-steps.ts roundSteps)
   if (cls === 'ground') return null;   // painted into the ground (kit-ground.ts): worn paths
   if (KIT_PIECES[it.p]?.class === 'inlay') return inlay(it);
   if (cls === 'fall') return it.pts && it.low != null ? fallMesh(it.pts, yOf(it.h), yOf(it.low), TP_TIME) : null;   // water pouring into lower water (kit-fall.ts)
@@ -2936,10 +2937,9 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   const plan = stepPlan(data.instances.filter(isStepRun) as WallSeg[], data.floors);
   // (steps down into a dry basin are dark and wet up to its waterline: basinSteps)
   const basinLows = new Set(data.floors.filter((f) => f.mat === 'basin').map((f) => f.h));
-  const steps = stepRuns(plan, yOf, (upper, riser, r) => {
-    const basin = basinLows.has(r.low) ? { low: yOf(r.low), rise: yOf(stairProfile(r.h - r.low).rise) - yOf(0) } : undefined;
-    return plainStone(riser ? 'riser' : 'tread', upper ? PAVE_TINT[upper] : undefined, basin);
-  });
+  const wetFrom = (low: number) => (basinLows.has(low) ? { low: yOf(low), rise: yOf(STEP.rise) - yOf(0) } : undefined);
+  const steps = stepRuns(plan, yOf, (upper, riser, r) => plainStone(riser ? 'riser' : 'tread', upper ? PAVE_TINT[upper] : undefined, wetFrom(r.low)));
+  for (const it of data.instances) if (it.p === 'steps.round') steps.add(...roundSteps(it as Inst & RoundSteps, yOf, (riser) => plainStone(riser ? 'riser' : 'tread', undefined, wetFrom((it as Inst & RoundSteps).low))));
   setStepFeet(steps.userData.feet);   // grass lapping their foot where it meets a lawn (marginGrass, below)
   yield { text: 'kerbs and paths' };
   if (steps.children.length) root.add(...steps.children);

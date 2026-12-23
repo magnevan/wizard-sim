@@ -115,6 +115,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### The opening and the battery
 
+- 2026-12-23 · [The battery's enemies run the stretch nobody sees, so the breaks between waves are half as long](design/2026-12-23-battery-breaks-shorter.md)
 - 2026-12-23 · [You see the crystal fail your lotus, and see it burst; a circle in the scene asks for you, not a prompt on the stairs](design/2026-12-23-crystal-gives-out-in-view.md) · *proposed*
 - 2026-12-23 · [On the way to the main gate you see where the goblins came in, and one running off with a lantern](design/2026-12-23-goblins-in-the-garden.md)
 - 2026-12-23 · [West of the battery the ground breaks off into a ravine, and no shield stands over it](design/2026-12-23-ravine.md)
@@ -163,6 +164,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### World, map and story
 
+- 2026-12-23 · [A healed soldier is startled, thanks you, and runs off to the camp](design/2026-12-23-the-healed-run-off.md)
 - 2026-12-22 · [The drill yard is the gate guards' own, beside the main gate](design/2026-12-22-guards-yard-by-the-main-gate.md)
 - 2026-12-21 · [Plants read as distinct kinds: single-kind clumps, a leafy base, branching trees](design/2026-12-21-plants-distinct-kinds.md)
 - 2026-12-19 · [Railings: solid parapets on terrace edges, balustrades on stairs and ramps](design/2026-12-19-railings.md)
@@ -314,6 +316,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [The lighthouse rock's models: whole ends for the broken causeway, and paint changed after Meshy](code/2026-12-23-lighthouse-models.md)
 - 2026-12-23 · [A low bank is sloping earth with boulders, not a small cliff](code/2026-12-23-low-banks.md)
 - 2026-12-23 · [The mill's wheel is made in code](code/2026-12-23-mill-wheel.md)
+- 2026-12-23 · [Whoever joins the scene in play waits, undrawn, until its shaders are ready](code/2026-12-23-newcomers-wait-for-shaders.md)
 - 2026-12-23 · [The leaf shade draws the same pattern on every graphics card, with soft edges](code/2026-12-23-one-leaf-pattern-everywhere.md)
 - 2026-12-23 · [A ravine's rock is built from the bank's line, out over the water](code/2026-12-23-ravine-banks.md)
 - 2026-12-23 · [A shield's and a ward's looks compile in the background, and simpler glass stands in until they are ready](code/2026-12-23-shields-ready-soon-after-load.md)
@@ -548,6 +551,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Tools, checks and tests
 
+- 2026-12-23 · [The game keeps a log of its lag spikes from boot](code/2026-12-23-spike-log.md)
 - 2026-12-22 · [An agent's playtest owns the page's clock](code/2026-12-22-playtest-clock.md)
 - 2026-12-22 · [A pull request's pictures live in a commit on its own branch that the next commit undoes](code/2026-12-22-pr-pictures-on-the-branch.md)
 - 2026-12-22 · [The Tune panel's reach is written by hand and checked by a probe](code/2026-12-22-tune-panel-reach.md)

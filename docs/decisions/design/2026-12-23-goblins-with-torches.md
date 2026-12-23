@@ -8,7 +8,7 @@ supersedes: [design/2026-12-23-fire-draws-the-cinders]
 
 **Decision.** Everything the cinders did is now done by goblins: smaller than the others, stooped under a hump of straw, a burning torch held high. Its flame is what you look for.
 
-- **They take their fire from the cart you burn.** Nobody sits on it any more. As it is about to give way three run up from the goblins' side, reach into it as it falls, and run past the wizards with burning sticks, at a pace the eye can follow. Your own Fire on the cart does them no harm while they wait there: three always get in. The young guard says: "Some got past you! They've got torches, and there's no water!"
+- **They take their fire from the cart you burn.** Nobody sits on it any more. As it is about to give way three run up from the goblins' side and round its two ends, where grass is behind them. As it falls each holds a stick to the fire until it catches, one after the other, and runs past the wizards with it, at a pace the eye can follow. Your own Fire on the cart does them no harm while they wait there: three always get in. The young guard says: "Some got past you! They've got torches, and there's no water!"
 - **They stand round a fire, never in it,** and still run to the newest one. Burning ground doesn't hurt them. A wizard's own Fire does, which it didn't before.
 - **Three blows beat one, as before.** They carry burning straw over their heads from bale to bale.
 - **Water puts the torch out, and then it is beaten:** bowled over, up again with a smoking stick and wet brown straw, and off over the nearest wall. From the moment the torch is out it hurts nobody, counts for nothing and never lights it again.

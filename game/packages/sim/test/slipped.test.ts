@@ -15,7 +15,7 @@ function giving(x: number, y: number, players = 1): World {
   w.flame!.wedge[FW.lit] = 1; w.flame!.state[FS.held] = 1; w.flame!.state[FS.wave] = -T(60);
   for (let s = 0; s < players; s++) put(w, s, o.x + x + 2 * s, o.y + y);
   w.flame!.wedge[FW.burned] = SLIPPED.come;
-  wait(w, 2.3);
+  wait(w, 2.45);
   for (let s = 0; s < players; s++) put(w, s, o.x + x + 2 * s, o.y + y);
   w.flame!.wedge[FW.burned] = 0.9999;
   return w;
@@ -26,7 +26,7 @@ describe('what gets past the wall', () => {
   it.each([[-28, 4], [-28, 2.6], [-34, 5]])('three leave the burning cart as it gives way, past a wizard at %d, %d, ahead of the wall', (x, y) => {
     const w = giving(x, y), o = site(w);
     expect(tagged(w, FTAG.slipped)).toEqual([]); // nobody has run in before
-    expect(tagged(w, FTAG.late).filter((i) => Math.abs(w.bodies.y[i] - o.y) < 2.6).length).toBe(SLIPPED.seats.length);
+    expect(tagged(w, FTAG.late).filter((i) => Math.hypot(w.bodies.x[i] - o.x - w.flame!.spotX[i], w.bodies.y[i] - o.y - w.flame!.spotY[i]) < SLIPPED.reach).length).toBe(SLIPPED.seats.length);
     step(w, inputs({}));
     expect(phase(w)).toBe(FLAME_PHASE.done);
     while (glassEnd(w) > -26) step(w, inputs({}));

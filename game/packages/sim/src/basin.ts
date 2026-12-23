@@ -391,7 +391,7 @@ function basinRest(w: World, i: number): [number, number] | undefined {
   if (g.tag[i] !== BTAG.last || p !== BASIN_PHASE.lesson || b.lastHit[i] > 0) return undefined;
   let n = 0;
   for (let j = MAX_SEATS; j < i; j++) if (g.tag[j] === BTAG.last) n++;
-  if (g.state[BA.t] < T(BASIN.peeks)) return byWell(w, [BASIN.boat[0] + (n ? 0.7 : -0.7), BASIN.boat[1]]);
+  if (g.state[BA.t] < T(BASIN.peeks)) return byWell(w, [BASIN.boat[0] + (n ? 1.1 : -1.1), BASIN.boat[1]]);
   if (nearestWizard(w, b.x[i], b.y[i]) < BASIN.nerve) return undefined;
   return byWell(w, BASIN.last[n % BASIN.last.length]);
 }

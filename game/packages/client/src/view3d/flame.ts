@@ -40,7 +40,7 @@ const ON_LOGS = 2.1, CLIMB = 1.6, HOP = 0.55, HOPS = 2.2;
 /** u the wreck falls away from the line, over which last share of the burning. */
 const FALLS = 3.1, COLLAPSE = 0.15;
 /** s the wreck's flames take to go out, once it has given way: there is still fire in it for those who come for some (sim slipped.ts). */
-const DIES = 1.5;
+const DIES = 2.1;
 /** u south of the line somebody beside the cart is drawn, at least. */
 const BESIDE = 1.9;
 /** The guard sitting hurt, his sword out of his hand, held in his clip of getting up: s into it that he sits and that he is on one knee (live-pose.ts RISE takes over there), s it takes him to go down, and how far (clip s) and how often a second he breathes. */

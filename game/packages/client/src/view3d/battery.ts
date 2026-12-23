@@ -158,8 +158,9 @@ export class BatteryView {
       // a lotus's asks for you: it beats in the colour of its fire till somebody takes it
       const asks = live && !taken && on && step <= BSTEP.free, beat = circleBeat(w.clock[0] / 60);
       this.circles[k].material.opacity = !live || shutDown(w) ? 0.08 : asks ? 0.55 + 0.45 * beat : 0.25;
-      call.glow.visible = call.wave.visible = asks;
-      if (!asks) continue;
+      // (in the scene only while it asks, so a battery nobody is at costs the frame nothing)
+      if (!asks) { call.glow.removeFromParent(); call.wave.removeFromParent(); continue; }
+      if (!call.glow.parent) this.group.add(call.glow, call.wave);
       call.glow.material.opacity = (near ? 0.62 : 0.5) - 0.2 * beat;
       const u = (w.clock[0] / 60 / 1.3) % 1;
       call.wave.scale.setScalar(1 + WAVE * u); call.wave.material.opacity = 0.75 * (1 - u) ** 1.5;
@@ -233,7 +234,7 @@ export class BatteryView {
       const lit = (color: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false });
       const glow = new THREE.Mesh(new THREE.CircleGeometry(1.42, 40), lit(0x4a0c04)), wave = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.32, 48), lit(CALL));
       ring.renderOrder = wave.renderOrder = 2;   // over the lines' own glow (world/kit-glyph.ts), which would wash it out
-      for (const m of [glow, wave]) { m.rotation.x = -Math.PI / 2; m.position.copy(ring.position); m.position.y -= m === glow ? 0.01 : 0; this.group.add(m); }
+      for (const m of [glow, wave]) { m.rotation.x = -Math.PI / 2; m.position.copy(ring.position); m.position.y -= m === glow ? 0.01 : 0; }
       this.calls.push({ glow, wave });
     }
     const stake = new THREE.CylinderGeometry(0.09, 0.12, 1.3, 6);

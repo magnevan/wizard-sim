@@ -15,7 +15,7 @@
  *   the last shown step saw, so a change made inside a replay is heard at the next shown step.
  */
 import {
-  AI, ARCH, DEVICE, DRUM, DRUM_PHASE, DS, drumAt, drumLoose, EL, EV, HIT_KIND, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MAX_ZONES, MISSILE, N_EL, PHASE, QUEUE_MAX, STRUCT, SURF, T, TS, WALL, ZONE, chargeTicks, concMax, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
+  AI, ARCH, DEVICE, DRUM, DRUM_PHASE, DS, drumAt, drumLoose, EL, EV, HIT_KIND, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MAX_ZONES, MISSILE, N_EL, PHASE, QUEUE_MAX, STRUCT, T, TS, WALL, ZONE, chargeTicks, concMax, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
   silence, type SimEvent, type SpellSpec, type Terrain, type World,
   DISPELLED, flameOn,
 } from '@wizard-sim/sim';
@@ -30,7 +30,7 @@ import { INF } from '../infusion-beats';
 import { ambienceAt, offKey } from './ambience';
 import { ambienceMood, ambienceSet } from './ambience-trial';
 import { LoopTable, Limiter, crosses, envOfRoom, jitter, placeOf, type EnvName, type GroupRule, type Listener, type Place, type Rand } from './variation';
-import { flames } from '../view3d/burning';
+import { FireEar } from './fires';
 
 /** How many of the room's own rock walls lie on the line from the ears to a source (a low bank muffles nothing). */
 function terrainBetween(t: Terrain, ax: number, ay: number, bx: number, by: number): number {
@@ -65,6 +65,8 @@ const RULES: Readonly<Record<string, GroupRule & { len: number; prio: number }>>
   move: { gap: 0.03, max: 4, len: 0.3, prio: 7 },
   death: { gap: 0.05, max: 5, len: 0.8, prio: 7 },
   burst: { gap: 0.04, max: 5, len: 0.6, prio: 6 },
+  // several things taken back at once are one sound
+  dismiss: { gap: 0.15, max: 2, len: 0.3, prio: 4 },
   interaction: { gap: 0.08, max: 3, len: 0.6, prio: 6 },
   impact: { gap: 0.04, max: 5, len: 0.4, prio: 5 },
   attack: { gap: 0.06, max: 5, len: 0.4, prio: 5 },
@@ -130,12 +132,30 @@ const byArrow = (w: World, e: SimEvent): boolean => {
 /** Thorny growth, cut rather than killed: the road's thorns, a well's vine knots, a bramble. why: design/2026-12-23-vines-sound-like-vines */
 const PLANTS: ReadonlySet<number> = new Set([ARCH.thorns, ARCH.vine, ARCH.bramble]);
 
-/** What a hit was struck with, or what it struck, where that has a sound of its own: a plant chopped by a blow or only touched by a spell. Asked in the step it happened. */
-type Struck = 'sword' | 'arrow' | 'chop' | 'plant' | null;
+/** What a hit was struck with, or what it struck, where that has a sound of its own: a plant chopped by a blow or only touched by a spell; `held`, a beam's or spray's steady touch, is no blow; `zapped`, the zap is its sound. Asked in the step it happened. */
+type Struck = 'sword' | 'arrow' | 'chop' | 'plant' | 'held' | 'zapped' | null;
 const struckBy = (w: World, e: SimEvent): Struck => {
   const sword = bySword(w, e);
   if (e.kind === 'hit' && e.who >= 0 && w.bodies.kind[e.who] !== KIND.wizard && PLANTS.has(w.bodies.arch[e.who])) return sword || w.bodies.lastKind[e.who] === HIT_KIND.melee || !e.look || e.look === EL.sigil || e.look === EL.earth ? 'chop' : 'plant';
-  return sword ? 'sword' : byArrow(w, e) ? 'arrow' : null;
+  if (sword) return 'sword';
+  if (byArrow(w, e)) return 'arrow';
+  if (e.kind !== 'hit' || e.who < 0 || !e.look) return null;
+  const how = w.bodies.lastKind[e.who];
+  return how === HIT_KIND.arc && w.events.some((z) => z.kind === 'zap' && z.ev !== EV.orbital) ? 'zapped' : how === HIT_KIND.channel || how === HIT_KIND.arc ? 'held' : null;
+};
+
+/**
+ * Is this event already in another sound of its step? A cast is the whole sound of its own burst (a nova's), its imbued burst's
+ * swing, and what it does to you when you cast it on yourself; a dismissal is that of the two runes cancelling. The sim may
+ * report either first, so it's looked for among the step's events. why: design/2026-12-23-playtest-sounds
+ */
+const heardIn = (w: World, e: SimEvent): boolean => {
+  if (e.who < 0 || e.who >= MAX_SEATS) return false;
+  const by = (f: (o: SimEvent) => boolean): boolean => w.events.some((o) => o.who === e.who && f(o));
+  if (e.kind === 'cancel') return by((o) => o.kind === 'burst' && o.ev === EV.dismiss);
+  const own = e.kind === 'burst' ? !e.ev : e.kind === 'move' ? e.text === 'imbue' : e.kind === 'hit' && e.src === -1 && !e.look && !e.ev;
+  // (a burst of another look is something else going off just then: a Blink's parting gift, stone armour breaking)
+  return own && by((o) => o.kind === 'cast' && (e.kind !== 'burst' || o.look === e.look));
 };
 
 /** The sim's move names, as the moves the ear knows. */
@@ -178,7 +198,7 @@ export class SoundDirector {
   private walked: Float64Array | null = null;
   private lastX: Float64Array | null = null; private lastY: Float64Array | null = null;
   private lastCastTick = new Int32Array(MAX_SEATS).fill(-999);
-  private floorFire = { n: 0, x: 0, y: 0, at: -1 };
+  private fires = new FireEar();
   private held: (Held | null)[] = new Array(MAX_SEATS).fill(null);
   private frames = 0;
   /** Sustained sounds with an ending of their own, and where they last were. */
@@ -220,7 +240,7 @@ export class SoundDirector {
     for (const id of this.loops.clear()) this.sink.stop(id);
     this.pending = []; this.late = []; this.heard = []; this.heardAt = 0; this.tails.clear();
     this.prevAi = this.prevWall = this.walked = this.lastX = this.lastY = null;
-    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.floorFire.at = -1;
+    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset();
     this.limiter.reset();
   }
 
@@ -230,7 +250,7 @@ export class SoundDirector {
     if (tick < this.lastTick) this.reset();
     this.lastTick = tick;
     if (!this.ok()) return;
-    for (const e of w.events) { this.seen(e); this.onEvent(w, e, isLocal, e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS ? spellSoundOf(specOf(w, e.who)) : null, struckBy(w, e)); }
+    for (const e of w.events) { this.seen(e); if (!heardIn(w, e)) this.onEvent(w, e, isLocal, e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS ? spellSoundOf(specOf(w, e.who)) : null, struckBy(w, e)); }
     this.watchMissiles(w);
     this.watchEnemies(w);
     this.watchWalls(w);
@@ -243,6 +263,7 @@ export class SoundDirector {
     for (const e of w.events) {
       if (e.who === localSeat || e.kind === 'queue' || e.kind === 'dry' || e.kind === 'cancel' || this.wasHeard(e)) continue;
       this.seen(e);
+      if (heardIn(w, e)) continue;
       this.late.push({ e, spell: e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS ? spellSoundOf(specOf(w, e.who)) : null, struck: struckBy(w, e) });
     }
   }
@@ -282,6 +303,8 @@ export class SoundDirector {
         if (e.who < 0) { this.onBanner(e.ev ?? EV.none); return; }
         if (spell) {
           this.lastCastTick[e.who] = e.tick;
+          // a Blink sounds itself (the 'blink' event), and so does the burst it leaves behind; what an Arcane cast on yourself strips off is its sound
+          if (spell.form === 'blink' || spell.shape === 'self' && w.events.some((o) => o.ev === EV.dispel && o.src === e.who && o.amount !== DISPELLED.nothing)) return;
           // what's placed sounds from where it lands, not from the hand
           const out = spell.shape === 'place';
           this.ask('cast', out ? x + w.seats.aimX[e.who] : x, out ? y + w.seats.aimY[e.who] : y, () => composeSpell(spell, r));
@@ -292,9 +315,9 @@ export class SoundDirector {
         if (e.ev === EV.parry) { this.ask('move', x, y, () => composeMove('parry', null, r)); return; }
         if (e.ev === EV.grabbed) { this.ask('attack', x, y, () => composeHit(null, 20, r)); return; }
         // a burn's tick is silent: the burning loop already says so
-        if (e.dot) return;
+        if (e.dot || struck === 'zapped') return;
         const amount = e.amount ?? 0;
-        if (amount > 0) this.ask(`hit`, x, y, () => (struck === 'arrow' ? composeArrow(true, r) : struck === 'chop' || struck === 'plant' ? composeVineHit(el, amount, struck === 'chop', r) : composeHit(el, amount, r, this.punches, struck === 'sword')));
+        if (amount > 0) this.ask(`hit`, x, y, () => (struck === 'arrow' ? composeArrow(true, r) : struck === 'chop' || struck === 'plant' ? composeVineHit(el, amount, struck === 'chop', r) : composeHit(el, amount, r, this.punches && struck !== 'held', struck === 'sword')));
         return;
       }
       case 'heal': this.ask('heal', x, y, () => composeHeal(r)); return;
@@ -313,10 +336,9 @@ export class SoundDirector {
           this.ask('stinger', x, y, () => composeInfusion(k * INF.stagger), 1, true);
           return;
         }
-        // a nova's own burst: the cast this same tick already is that sound
+        // a burst a tick or two after its cast: the cast already is that sound (heardIn has the ones in the same step)
         if (e.who >= 0 && e.who < MAX_SEATS && e.tick - this.lastCastTick[e.who] <= 2) return;
-        const gone = e.ev === EV.dismiss && el ? composeDismiss(el, r) : null;
-        if (gone) { this.ask('burst', x, y, () => gone); return; }
+        if (e.ev === EV.dismiss) { this.ask('dismiss', x, y, () => composeDismiss(el ?? 'arcane', r)); return; }
         const size = Math.max(0.4, (e.amount ?? 1) / 2);
         this.ask('burst', x, y, () => composeImpact(el ?? 'arcane', size * 1.4, r, !!el));
         return;
@@ -338,7 +360,9 @@ export class SoundDirector {
       case 'fizzle':
         if (e.ev === EV.death) {
           if (PLANTS.has(e.look ?? 0)) { this.ask('death', x, y, () => composeVineBreak(r)); return; }
-          const kind = e.look === ARCH.brute ? 'big' : 'small', killer = elOf(e.el);
+          // a plain blow, the blade's or a guard's, brings no element to the death: what it struck with is the hit's to say
+          const plain = e.shape === HIT_KIND.melee && (e.el === EL.sigil || e.el === EL.earth);
+          const kind = e.look === ARCH.brute ? 'big' : 'small', killer = plain ? null : elOf(e.el);
           this.ask('death', x, y, () => composeDeath(kind, killer, r));
         } else if (e.ev === EV.downed) this.ask('death', x, y, composeDowned);
         else if (e.ev === EV.blocked) this.ask('impact', x, y, () => composeBlocked(r));
@@ -526,14 +550,6 @@ export class SoundDirector {
       const el = elOf(m.look[j]);
       if (el) { flying++; add(`flight:${j}|${el}`, { plan: () => composeFlight(el), x: m.x[j], y: m.y[j], gain: 1 }); }
     }
-    // burning bodies share one crackle, at the nearest of them
-    let burnX = 0, burnY = 0, burnD = Infinity, burns = 0;
-    for (let i = 0; i < b.kind.length; i++) {
-      if (!b.kind[i] || !flames(w, i)) continue;
-      const d = Math.hypot(b.x[i] - l.cx, b.y[i] - l.cy);
-      burns++;
-      if (d < burnD) { burnD = d; burnX = b.x[i]; burnY = b.y[i]; }
-    }
     // the battery's well overloading: a drone that climbs as it nears bursting, centred on you wherever you are
     const o = overload(w);
     if (o > 0.05) { const stage = Math.min(3, Math.floor(o * 4)); add(`well:overload|${stage}`, { plan: () => composeWellOverload(stage), x: l.cx, y: l.cy, gain: 0.5 + 0.5 * o }); }
@@ -542,16 +558,9 @@ export class SoundDirector {
     if (bench) { const u = w.teach!.state[TS.t] / T(LESSON.burst), stage = Math.floor(u * 4); add(`well:overload|${stage}`, { plan: () => composeWellOverload(stage), x: bench.x, y: bench.y, gain: 0.5 + 0.5 * u }); }
     // the yard's drum breaking loose and running wild: the same drone, climbing with it and with each crack
     if (drumLoose(w)) { const st = w.drum!.state, u = st[DS.phase] === DRUM_PHASE.breaking ? 0.7 * st[DS.t] / T(DRUM.breaking) : 0.7 + 0.3 * st[DS.cracks] / Math.max(1, st[DS.need]), stage = Math.min(3, Math.floor(u * 4)), [x, y] = drumAt(w); add(`well:overload|${stage}`, { plan: () => composeWellOverload(stage), x, y, gain: 0.5 + 0.5 * u }); }
-    if (burns) add('burn|fire', { plan: composeBurning, x: burnX, y: burnY, gain: Math.min(1, 0.6 + burns * 0.08) });
-    // burning floor: scanned a few times a second, it can't change faster than that matters
-    const ff = this.floorFire;
-    if (this.frames - ff.at >= 15 || ff.at < 0) {
-      ff.at = this.frames; ff.n = 0; ff.x = 0; ff.y = 0;
-      const { gw, gh, w: ww, h: wh } = w.dims, kinds = w.surf.kind;
-      for (let c = 0; c < kinds.length; c++) if (kinds[c] === SURF.fire) { ff.n++; ff.x += ((c % gw) + 0.5) / gw * ww - ww / 2; ff.y += (Math.floor(c / gw) + 0.5) / gh * wh - wh / 2; }
-      if (ff.n) { ff.x /= ff.n; ff.y /= ff.n; }
-    }
-    if (ff.n) add('floorfire|fire', { plan: composeFloorFire, x: ff.x, y: ff.y, gain: Math.min(1, 0.4 + ff.n / 80) });
+    const fire = this.fires.hear(w, l, this.frameNow);
+    if (fire.bodies) add('burn|fire', { plan: composeBurning, ...fire.bodies });
+    if (fire.ground) add('floorfire|fire', { plan: composeFloorFire, ...fire.ground });
     out.sort((p, q) => p[0] - q[0]);
     const map = new Map<string, Want>();
     for (const [, id, want] of out.slice(0, MAX_LOOPS)) map.set(id, want);

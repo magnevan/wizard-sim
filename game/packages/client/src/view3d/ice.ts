@@ -5,7 +5,7 @@
  * Each frame touches only the cells that are lit or were a frame ago, never the bay's.
  */
 import * as THREE from 'three';
-import { ICE, ICE_PHASE, IS, KIND, LAND, MAX_SEATS, SURF, T, afloat, gustFront, gustTell, workAdd, type World } from '@wizard-sim/sim';
+import { ICE, ICE_PHASE, IS, KIND, LAND, MAX_SEATS, SURF, T, afloat, dunkLeft, gustFront, gustTell, workAdd, type World } from '@wizard-sim/sim';
 import type { BodyFx } from './fx/infusion';
 import { sceneX, sceneZ } from './scene-map';
 
@@ -16,9 +16,8 @@ const OVER = 0.05, LIP_H = 0.16, LIP_W = 0.4;
 /** The breath's height, u. */
 const WALL_H = 3.4;
 
-const HEAD = /* glsl */`
-uniform sampler2D uCells; uniform vec4 uRoom; uniform float uOpen, uCrack, uTime; uniform vec4 uLand[${LAND.length}];
-varying vec2 vSim;
+/** Noise, and the lines of a broken sheet. */
+export const CRACKS = /* glsl */`
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 vec2 h22(vec2 p) { return vec2(h21(p), h21(p + 17.3)); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), f.x), f.y); }
@@ -28,7 +27,11 @@ float cracks(vec2 p) {
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)), r = g + .15 + .7 * h22(n + g) - f; float d = dot(r, r); if (d < a) { b = a; a = d; } else if (d < b) b = d; }
   return sqrt(b) - sqrt(a);
 }
-float landSd(vec2 p) { float d = 1e3; for (int i = 0; i < ${LAND.length}; i++) { vec2 c = (uLand[i].xy + uLand[i].zw) * .5, q = abs(p - c) - (uLand[i].zw - uLand[i].xy) * .5; d = min(d, length(max(q, 0.)) + min(max(q.x, q.y), 0.)); } return d; }
+`;
+const HEAD = /* glsl */`
+uniform sampler2D uCells; uniform vec4 uRoom; uniform float uOpen, uCrack, uTime; uniform vec4 uLand[${LAND.length}];
+varying vec2 vSim;
+${CRACKS}float landSd(vec2 p) { float d = 1e3; for (int i = 0; i < ${LAND.length}; i++) { vec2 c = (uLand[i].xy + uLand[i].zw) * .5, q = abs(p - c) - (uLand[i].zw - uLand[i].xy) * .5; d = min(d, length(max(q, 0.)) + min(max(q.x, q.y), 0.)); } return d; }
 vec2 cellsAt(vec2 p) { return texture2D(uCells, (p - uRoom.xy) / uRoom.zw).rg; }
 /** The bay's colour at p. */
 vec3 bayColour(vec2 p, out float rough) {
@@ -60,7 +63,7 @@ vec3 bayColour(vec2 p, out float rough) {
   return mix(water, iceCol, ice);
 }`;
 
-const WALL_FRAG = /* glsl */`
+export const WALL_FRAG = /* glsl */`
 varying vec2 vUv; varying vec3 vP; uniform float uK, uTime;
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), f.x), f.y); }
@@ -71,7 +74,7 @@ void main() {
 }`;
 
 /** The mist on the ground: a ragged front with streaks blown back from it, gone 14 u behind. */
-const TRAIL_FRAG = /* glsl */`
+export const TRAIL_FRAG = /* glsl */`
 varying vec2 vR; uniform float uK, uTime, uR;
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), f.x), f.y); }
@@ -84,7 +87,7 @@ void main() {
 }`;
 
 /** The wind down the quay: thin streaks that run with it, fading at the quay's edges. */
-const WIND_FRAG = /* glsl */`
+export const WIND_FRAG = /* glsl */`
 varying vec2 vUv; varying vec3 vP; uniform float uK, uTime;
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), f.x), f.y); }
@@ -101,7 +104,7 @@ const stone = (c: number): THREE.MeshStandardMaterial => new THREE.MeshStandardM
 /** A body in the water is drawn sunk in it: only drawn, the sim has it on the floor. */
 export function iceBodyFx(w: World, i: number, now: number): BodyFx | null {
   if (!w.ice || !w.ice.wetT[i] || w.bodies.frozen[i] || w.bodies.kind[i] === KIND.none || !(i < MAX_SEATS || afloat(w, i))) return null;
-  const n = w.ice.wetT[i], left = i < MAX_SEATS ? T(ICE.dunk) - n : 99, k = Math.max(0, Math.min(1, n / 8, left / 10));
+  const n = w.ice.wetT[i], left = i < MAX_SEATS ? dunkLeft(w, i) : 99, k = Math.max(0, Math.min(1, n / 8, left / 10));
   return { lift: -k * ((i < MAX_SEATS ? SINK_WIZ : SINK_FOE) + BOB * Math.sin((now / 1000) * Math.PI * 2 * BOBS + i)), lean: 0, away: [1, 0], flash: 0 };
 }
 

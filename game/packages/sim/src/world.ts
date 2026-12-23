@@ -547,12 +547,14 @@ export interface Flame extends Sinks {
 export interface Ice {
   /** IS slots. */
   state: Int32Array;
-  /** Per body: ticks in the water; and for a wizard there, where they come out. */
-  wetT: Int32Array; outX: Float64Array; outY: Float64Array;
+  /** Per body: ticks in the water; and for a wizard there, how many it will be, and where they come out. */
+  wetT: Int32Array; outT: Int32Array; outX: Float64Array; outY: Float64Array;
   /** Per seat: ticks before they can be frozen again. */
   thaw: Int32Array;
   /** Per body: the gust under way has gone over it. */
   blown: Uint8Array;
+  /** Per body: one of the harbor's goblins (harbor.ts): 1 stands at its place still, 2 one of the crowd the ice goes under, 3 any other. */
+  ours: Uint8Array;
 }
 
 /** The dry basin (basin.ts): BA and BP slots, and what each body is there (BTAG). */

@@ -120,6 +120,9 @@ function setOff(w: World, group: number, front: number): void {
 }
 const leave = (w: World, k: number): void => { const h = w.harbor!; if (h.slot[k] >= 0) w.bodies.kind[h.slot[k]] = KIND.none; h.slot[k] = -1; h.phase[k] = HP.gone; };
 
+/** They have all run past, for a start at the quay. */
+export function harborFolkGone(w: World): void { if (w.harbor) for (let k = 0; k < N; k++) leave(w, k); }
+
 /** Wizard nearest body i, and how far. */
 function nearestWizard(w: World, i: number): [number, number] {
   let d = Infinity, who = -1;

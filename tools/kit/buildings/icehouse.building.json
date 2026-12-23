@@ -2,7 +2,7 @@
  "schema": 1,
  "name": "icehouse",
  "cell": 0.6,
- "notes": "A plain stand-in for the harbor's icehouse (tools/opening-paper-map/greybox.py harbor()), 14 u square, set back into the cliff. Its front wall and the front half of its roof are gone, so the camera sees everybody inside: a roof further south than plan y 6, or a front wall over 1.4 m, would hide them. The doorway is 6 u wide. Its real look comes later. The six-sided spike in its middle stands in for the crystal.",
+ "notes": "A plain stand-in for the harbor's icehouse (tools/opening-paper-map/greybox.py harbor()), 14 u square, set back into the cliff. Its front wall and the front half of its roof are gone, so the camera sees everybody inside: a roof further south than plan y 6, or a front wall over 1.4 m, would hide them. The doorway is 6 u wide. Its real look comes later. The crystal on the foot in its middle is drawn by the game (client view3d/harbor.ts).",
  "volumes": [
   {
    "id": "back",
@@ -270,51 +270,6 @@
     "eave": 0.2,
     "verge": 0.2,
     "thick": 0.2
-   },
-   "courses": [],
-   "piers": [],
-   "openings": [],
-   "features": []
-  },
-  {
-   "id": "crystal",
-   "name": "the Cold crystal",
-   "poly": [
-    [
-     8.15,
-     6.0
-    ],
-    [
-     7.575,
-     6.996
-    ],
-    [
-     6.425,
-     6.996
-    ],
-    [
-     5.85,
-     6.0
-    ],
-    [
-     6.425,
-     5.004
-    ],
-    [
-     7.575,
-     5.004
-    ]
-   ],
-   "base": 0,
-   "top": 1.9,
-   "roof": {
-    "kind": "hip",
-    "pitch": 66,
-    "axis": "x",
-    "edge": 0,
-    "eave": 0,
-    "verge": 0.2,
-    "thick": 0.05
    },
    "courses": [],
    "piers": [],

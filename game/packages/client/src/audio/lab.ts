@@ -223,7 +223,7 @@ export const CSS = `
 type Extra = 'runes' | 'other';
 const EXTRAS: readonly [Extra, string][] = [['runes', 'Rune sounds'], ['other', 'Steps and the rest']];
 // heal (a heal's ticks), zone (a spring or fog lying on the floor) and move (the Blink) are part of the spells that make them
-const SPELL_GROUPS = new Set(['cast', 'chan', 'charge', 'flight', 'aura', 'orbit', 'hit', 'zap', 'orbstrike', 'impact', 'burst', 'floorfire', 'burn', 'heal', 'zone', 'move']);
+const SPELL_GROUPS = new Set(['cast', 'chan', 'charge', 'flight', 'aura', 'orbit', 'hit', 'zap', 'orbstrike', 'impact', 'burst', 'dismiss', 'floorfire', 'burn', 'heal', 'zone', 'move']);
 const extraOf = (group: string): Extra | null => (group === 'ui' ? 'runes' : SPELL_GROUPS.has(group) ? null : 'other');
 /** The Now playing line's names. */
 const SAYS: readonly [RegExp, string][] = [

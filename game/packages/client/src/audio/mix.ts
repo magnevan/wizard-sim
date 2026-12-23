@@ -22,6 +22,16 @@ export const MIX = {
   reach: 3.5,
 } as const;
 
+/**
+ * Out of room: which of these sounds goes? The least important, then the quietest, then the oldest; held ones stay. `refuse` when
+ * even that one matters more than the newcomer.
+ */
+export function toDrop<V extends { tier: Tier; gain: number; loop: boolean }>(voices: Iterable<V>, newcomer: Tier): V | 'refuse' | null {
+  let worst: V | null = null;
+  for (const v of voices) if (!v.loop && (!worst || v.tier < worst.tier || (v.tier === worst.tier && v.gain < worst.gain))) worst = v;
+  return worst && worst.tier > newcomer ? 'refuse' : worst;
+}
+
 /** How busy the last half second was, and what that does to a sound of each tier. */
 export class Crowd {
   private at: number[] = [];

@@ -187,6 +187,8 @@ export class SoundDirector {
   private loops = new LoopTable<Want>();
   private pending: Req[] = [];
   private crowd = new Crowd();
+  /** Whose the event being told is: something you do, or that happens to you, is yours unless its sound says otherwise. */
+  private about: Tier = TIER.near;
   /** Which seats are played on this screen, as of the last step. */
   private mine = new Uint8Array(MAX_SEATS);
   /** Recently heard events, for telling a replayed event from a late one: a ring of tick, kind, who. */
@@ -291,7 +293,7 @@ export class SoundDirector {
   /** The infusion's sound without its sim event: the 3D page's demo (?infusion=, view3d/fx/infusion.ts). */
   infuse(delay = 0): void { this.ask('stinger', 0, 0, () => composeInfusion(delay), 1, true); }
 
-  private ask(group: string, x: number, y: number, make: () => Plan, gain = 1, centred = false, sub = '', tier: Tier = centred ? TIER.you : TIER.near): void {
+  private ask(group: string, x: number, y: number, make: () => Plan, gain = 1, centred = false, sub = '', tier: Tier = centred ? TIER.you : this.about): void {
     if (this.hear && !this.hear(group === 'warning' ? 'attack' : group)) return;
     // what's yours has its own room: a crowd of the same kind can't use it up
     this.pending.push({ group, key: group + sub + (tier === TIER.you ? ':you' : ''), x, y, make, gain, centred, tier });
@@ -308,6 +310,12 @@ export class SoundDirector {
   }
 
   private onEvent(w: World, e: SimEvent, isLocal: (seat: number) => boolean, spell: SpellSound | null, struck: Struck): void {
+    this.about = this.isMine(e.who) ? TIER.you : TIER.near;
+    this.tell(w, e, isLocal, spell, struck);
+    this.about = TIER.near;
+  }
+
+  private tell(w: World, e: SimEvent, isLocal: (seat: number) => boolean, spell: SpellSound | null, struck: Struck): void {
     const r = this.rand, el = elOf(e.look), x = e.x, y = e.y;
     switch (e.kind) {
       case 'queue':
@@ -329,7 +337,7 @@ export class SoundDirector {
           if (spell.form === 'blink' || spell.shape === 'self' && w.events.some((o) => o.ev === EV.dispel && o.src === e.who && o.amount !== DISPELLED.nothing)) return;
           // what's placed sounds from where it lands, not from the hand
           const out = spell.shape === 'place';
-          this.ask('cast', out ? x + w.seats.aimX[e.who] : x, out ? y + w.seats.aimY[e.who] : y, () => composeSpell(spell, r), 1, false, '', this.isMine(e.who) ? TIER.you : TIER.near);
+          this.ask('cast', out ? x + w.seats.aimX[e.who] : x, out ? y + w.seats.aimY[e.who] : y, () => composeSpell(spell, r));
         }
         return;
       case 'hit': {
@@ -341,7 +349,7 @@ export class SoundDirector {
         const amount = e.amount ?? 0;
         if (amount > 0) this.ask(`hit`, x, y, () => (struck === 'arrow' ? composeArrow(true, r) : struck === 'chop' || struck === 'plant' ? composeVineHit(el, amount, struck === 'chop', r) : composeHit(el, amount, r, this.punches && struck !== 'held', struck === 'sword')), 1, false, '',
           // what hurts you, then what you or an enemy near you did; one friend's blows on something else can go under
-          this.isMine(e.who) ? TIER.you : (e.src ?? -1) >= 0 && e.src! < MAX_SEATS && !this.isMine(e.src) ? TIER.back : TIER.near);
+          this.about === TIER.near && (e.src ?? -1) >= 0 && e.src! < MAX_SEATS && !this.isMine(e.src) ? TIER.back : this.about);
         return;
       }
       case 'heal': this.ask('heal', x, y, () => composeHeal(r)); return;
@@ -514,7 +522,7 @@ export class SoundDirector {
   /** What the state says should be sounding, nearest first. */
   private wanted(w: World, l: Listener): Map<string, Want> {
     const out: [number, string, Want][] = [];
-    const add = (id: string, want: Want) => { if (!this.hear || this.hear(id.split(/[:|]/)[0])) out.push([this.loopTier(id) === TIER.you ? -1 : Math.hypot(want.x - l.cx, want.y - l.cy) * (this.loops.has(id) ? LOOP_STAY : 1), id, want]); };
+    const add = (id: string, want: Want) => { if (!this.hear || this.hear(id.split(/[:|]/)[0])) out.push([this.loopTier(id) === TIER.you ? -1 : Math.min(Math.hypot(want.x - l.cx, want.y - l.cy), Math.hypot(want.x - l.earX, want.y - l.earY)) * (this.loops.has(id) ? LOOP_STAY : 1), id, want]); };
     const s = w.seats, b = w.bodies, z = w.zones, m = w.missiles;
     for (let i = 0; i < MAX_SEATS; i++) {
       if (!s.active[i]) continue;

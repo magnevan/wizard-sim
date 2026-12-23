@@ -13,7 +13,7 @@
 import type { Layer, Plan } from './recipes';
 import { SYNTH_LOOPS, SYNTH_RATE, renderSynth } from './synth';
 import { CENTRE, ENVS, OPEN_HZ, clamp, impulse, type EnvName, type Place } from './variation';
-import { MIX, TIER, type Tier } from './mix';
+import { MIX, TIER, toDrop, type Tier } from './mix';
 
 /** Seconds a sustained sound takes to fade when it's stopped or a prediction is corrected: long enough never to click. */
 export const FADE_S = 0.09;
@@ -63,6 +63,8 @@ export class AudioEngine {
   private effects: GainNode;
   /** Every effect that isn't the player's own goes through here, to dip under a warning at them. */
   private rest: GainNode;
+  /** The same for what they send to the reverb. */
+  private restSend: GainNode;
   private music: GainNode;
   private volumes: Volumes = { master: 1, effects: 1, music: 1, ambience: 1 };
   private sendBus: GainNode;
@@ -93,6 +95,7 @@ export class AudioEngine {
     this.music = ctx.createGain(); this.music.connect(this.master); // nothing plays through it yet
     this.ambient = ctx.createGain(); this.ambient.connect(this.master);
     this.sendBus = ctx.createGain();
+    this.restSend = ctx.createGain(); this.restSend.connect(this.sendBus);
     this.reverb = ctx.createConvolver();
     this.sendBus.connect(this.reverb).connect(this.effects);
     this.setEnv(this.env);
@@ -227,7 +230,7 @@ export class AudioEngine {
     const pan = c.createStereoPanner ? c.createStereoPanner() : null;
     if (pan) { pan.pan.value = place.pan; lp.connect(pan).connect(out); } else lp.connect(out);
     out.connect(tier === TIER.you ? this.effects : this.rest);
-    out.connect(send).connect(this.sendBus);
+    out.connect(send).connect(tier === TIER.you ? this.sendBus : this.restSend);
     return { out, pan, lp, send, sources: [], ends: 0, gain: gain * place.gain, loop, wet, tier };
   }
 
@@ -276,21 +279,22 @@ export class AudioEngine {
    */
   private makeRoom(tier: Tier): boolean {
     if (this.voices.size < MAX_VOICES) return true;
-    let worst: Voice | null = null;
-    for (const v of this.voices) if (!v.loop && (!worst || v.tier < worst.tier || (v.tier === worst.tier && v.gain < worst.gain))) worst = v;
+    const worst = toDrop(this.voices, tier);
+    if (worst === 'refuse') return false;
     if (!worst) return true;
     this.stats.stolen++;
-    if (worst.tier > tier) return false;
     this.fadeOut(worst, 0.03);
     return true;
   }
 
   /** Everything but the player's own drops for a moment, and comes back. Again before it's over: it stays down longer. */
   dip(): void {
-    const g = this.rest.gain, t = this.ctx.currentTime;
-    ramp(g, this.ctx, MIX.dip, MIX.dipIn);
-    g.setValueAtTime(MIX.dip, t + MIX.dipIn + MIX.dipHold);
-    g.linearRampToValueAtTime(1, t + MIX.dipIn + MIX.dipHold + MIX.dipOut);
+    const t = this.ctx.currentTime;
+    for (const g of [this.rest.gain, this.restSend.gain]) {
+      ramp(g, this.ctx, MIX.dip, MIX.dipIn);
+      g.setValueAtTime(MIX.dip, t + MIX.dipIn + MIX.dipHold);
+      g.linearRampToValueAtTime(1, t + MIX.dipIn + MIX.dipHold + MIX.dipOut);
+    }
   }
 
   private fadeOut(v: Voice, secs: number): void {

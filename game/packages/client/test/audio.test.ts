@@ -9,7 +9,7 @@ import { LIFE_STUDIES, lifeStudy } from '../src/audio/life-studies';
 import { BANK } from '../src/audio/bank.gen';
 import { BUILT_IN_KITS, FIRE_KIT, useKit, layersOf, type Kit } from '../src/audio/kits';
 import { LAB_ONLY, SYNTH_IDS, SYNTH_LOOPS, renderSynth } from '../src/audio/synth';
-import { Crowd, MIX, TIER, type Tier } from '../src/audio/mix';
+import { Crowd, MIX, TIER, toDrop, type Tier } from '../src/audio/mix';
 import { ENVS, LOOP_GRACE, Limiter, LoopTable, OPEN_HZ, envOfRoom, impulse, jitter, occlusion, pick, placeOf, runeMod, seeded, wallsBetween, type EnvName, type Listener, type WallSet } from '../src/audio/variation';
 import { SoundDirector, type SoundSink } from '../src/audio/director';
 import { FireEar } from '../src/audio/fires';
@@ -840,7 +840,7 @@ describe('the director', () => {
 
 describe('danger to you is heard first', () => {
   const at = (w: World): Listener => ({ cx: w.bodies.x[0], cy: w.bodies.y[0], halfW: 20, earX: w.bodies.x[0], earY: w.bodies.y[0] });
-  /** Two wizards far apart, and `n` imps between them that all wind up in the same step, imp k at target(k). */
+  /** Two wizards, and `n` imps out of your reach that all wind up in the same step, imp k at target(k). */
   const windups = (n: number, target: (k: number) => number) => {
     const w = createWorld(7, 2, { room: 'survive', dummies: false }), s = new FakeSink(), d = new SoundDirector(s, seeded(3)), b = w.bodies;
     const ids = Array.from({ length: n }, (_, k) => spawnEnemy(w, ARCH.imp, b.x[0] + 8, b.y[0] + k * 0.1));
@@ -861,6 +861,38 @@ describe('danger to you is heard first', () => {
     const s = windups(6, () => 1);
     expect(s.heard.some((h) => h.tier === TIER.you)).toBe(false);
     expect(s.dips).toBe(0);
+  });
+
+  test('what you do and what happens to you is yours, though a friend\'s is not', () => {
+    const w = createWorld(7, 2, { room: 'survive', dummies: false }), s = new FakeSink(), d = new SoundDirector(s, seeded(3));
+    const down = (who: number): SimEvent => ({ tick: w.clock[0], kind: 'fizzle', ev: EV.downed, who, x: w.bodies.x[who], y: w.bodies.y[who] } as SimEvent);
+    w.events = [down(1), down(0)];
+    d.afterStep(w, (seat) => seat === 0); d.frame(w, at(w), 1);
+    expect(s.heard.map((h) => h.tier).sort()).toEqual([TIER.near, TIER.you]);
+  });
+
+  test('a busy moment reaches the sounds that start in it', () => {
+    const w = createWorld(7, 2, { room: 'survive', dummies: false }), b = w.bodies;
+    const step = (before: number) => {
+      const s = new FakeSink(), d = new SoundDirector(s, () => 0.5);
+      d.afterStep(w, (seat) => seat === 0);
+      for (let k = 0; k < before; k++) (d as unknown as { crowd: Crowd }).crowd.add(0.99);
+      w.events = [{ tick: w.clock[0], kind: 'fizzle', ev: EV.downed, who: 1, x: b.x[0], y: b.y[0] } as SimEvent];
+      d.afterStep(w, (seat) => seat === 0); d.frame(w, at(w), 1);
+      w.events = [];
+      return s.heard[0].gain;
+    };
+    w.events = [];
+    expect(step(20) / step(0)).toBeCloseTo(MIX.floor[TIER.near]);
+  });
+
+  test('out of room, the least important goes first and never for something less important', () => {
+    const v = (tier: Tier, gain: number, loop = false) => ({ tier, gain, loop });
+    const mine = v(TIER.you, 0.1), loud = v(TIER.back, 0.9), quiet = v(TIER.back, 0.5), held = v(TIER.back, 0.01, true);
+    expect(toDrop([mine, loud, quiet, held], TIER.back)).toBe(quiet);
+    expect(toDrop([mine, held], TIER.near)).toBe('refuse');
+    expect(toDrop([mine], TIER.you)).toBe(mine);
+    expect(toDrop([held], TIER.you)).toBe(null);
   });
 
   test('turns down the crowd, never what is yours', () => {

@@ -64,9 +64,11 @@ const lumps = (x: number, y: number, z: number): number => {
 };
 /**
  * A low bank's side: earth falling away from the lawn's edge to a foot out in the water, lumpy, its corners rounded by
- * the slope. `rings`: a floor's outline and its holes; `top` and `bottom` in three's y. An edge `skip` answers for draws nothing.
+ * the slope. `rings`: a floor's outline and its holes; `top` and `bottom` in three's y. An edge `skip` answers for draws nothing; one that `walled`
+ * answers for has a wall, a kerb or steps of its own in front of it, so its side stays upright behind them.
  */
-export function bankSide(rings: readonly Ring[], top: number, bottom: number, skip: (ax: number, ay: number, bx: number, by: number) => boolean): { pos: number[]; index: number[]; soil: number[] } {
+type Along = (ax: number, ay: number, bx: number, by: number) => boolean;
+export function bankSide(rings: readonly Ring[], top: number, bottom: number, skip: Along, walled: Along): { pos: number[]; index: number[]; soil: number[] } {
   const pos: number[] = [], index: number[] = [], soil: number[] = [], drop = top - bottom, R = SLOPE.rows;
   const inside = (x: number, y: number) => rings.reduce((on, r) => on !== inRing(r, x, y), false);
   for (const ring of rings) {
@@ -81,14 +83,18 @@ export function bankSide(rings: readonly Ring[], top: number, bottom: number, sk
       const a = dir[(i + n - 1) % n] ?? dir[i], b = dir[i] ?? a; if (!a || !b) return [0, 0];
       const x = a[0] + b[0], y = a[1] + b[1], l = Math.hypot(x, y) || 1; return [x / l, y / l];
     };
+    // how far the slope may lean out at each corner: not at all beside a wall
+    const stiff = ring.map(([ax, ay], i) => walled(ax, ay, ...(ring[(i + 1) % n] as [number, number]))), lean = ring.map((_, i) => (stiff[i] || stiff[(i + n - 1) % n] ? 0 : 1));
     for (let i = 0; i < n; i++) {
       const [ax, ay] = ring[i], [bx, by] = ring[(i + 1) % n], len = Math.hypot(bx - ax, by - ay);
       if (len < 1e-6 || skip(ax, ay, bx, by)) continue;
       const c0 = corner(i), c1 = corner((i + 1) % n), cuts = Math.max(1, Math.ceil(len / SLOPE.along)), base = pos.length / 3;
       for (let k = 0; k <= cuts; k++) {
         const t = k / cuts, px = ax + (bx - ax) * t, py = ay + (by - ay) * t, dx = c0[0] + (c1[0] - c0[0]) * t, dy = c0[1] + (c1[1] - c0[1]) * t;
+        // (an edge with a wall at one end eases out of it; one between two walls, still open itself, leans in its middle)
+        const free = stiff[i] ? 0 : Math.max(lean[i] * (1 - t) + lean[(i + 1) % n] * t, Math.sin(Math.PI * t) * 0.6);
         for (let j = 0; j <= R; j++) {
-          const d = j / R, o = SLOPE.out * d ** 1.4 + (lumps(px * 0.9, py * 0.9, d * 3) - 0.35) * SLOPE.rough * Math.min(1, d * 2);
+          const d = j / R, o = free * (SLOPE.out * d ** 1.4 + (lumps(px * 0.9, py * 0.9, d * 3) - 0.35) * SLOPE.rough * Math.min(1, d * 2));
           pos.push(px + dx * Math.max(0, o), top - drop * d, py + dy * Math.max(0, o)); soil.push(1.1 + 0.9 * d);
         }
       }

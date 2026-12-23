@@ -1351,10 +1351,10 @@ const earthAt = (x: number, y: number, tall: number) => Math.min(tall * 0.7, (SI
  * rock run along this floor's cliffs, which shade the side where they come close (rockContact). `bank`: a low bank
  * (kit-bank.ts), earth all the way down.
  */
-export function sides(rings: number[][][], top: number, bottom: number, earth = false, rock: readonly RockView[] = [], bank = false): THREE.Mesh | null {
+export function sides(rings: number[][][], top: number, bottom: number, earth = false, rock: readonly RockView[] = [], bank: number[][] | null = null): THREE.Mesh | null {
   if (top - bottom < 0.02) return null;
   if (bank && earth) {
-    const b = bankSide(rings, top, bottom, (ax, ay, bx, by) => onArchFace(ax, ay, bx, by) || onSegs(BLIND_SEGS, ax, ay, bx, by)), g = new THREE.BufferGeometry(), none = new Float32Array(b.pos.length).fill(NO_ROCK);
+    const b = bankSide(rings, top, bottom, (ax, ay, bx, by) => onArchFace(ax, ay, bx, by) || onSegs(BLIND_SEGS, ax, ay, bx, by), (ax, ay, bx, by) => onSegs(bank, ax, ay, bx, by)), g = new THREE.BufferGeometry(), none = new Float32Array(b.pos.length).fill(NO_ROCK);
     g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3)); g.setAttribute('aSoil', new THREE.Float32BufferAttribute(b.soil, 1)); g.setIndex(b.index); g.computeVertexNormals();
     for (const k of ['aRockA', 'aRockB']) g.setAttribute(k, new THREE.BufferAttribute(none, 3));
     const m = new THREE.Mesh(g, SIDE_TEX() ?? SIDE); m.castShadow = false; m.receiveShadow = true;
@@ -2714,9 +2714,11 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   // per piece, each a fade occluder with its own tight box (one map-wide box would put every side in every fade ray)
   makeRockMap();
   const views = data.instances.flatMap((it) => (it.p === 'cliff.face' && it.pts && it.low != null ? cliffViews(it.pts, it.h, it.low, !!it.inset, DRY_CLIFFS.has(it) ? CLIFF_FOOT.sink : CLIFF.sink, M, CLIFF_STOPS.get(it)) : []));
+  // (the edges that have a piece: a low bank's earth stays upright behind it, kit-bank.ts)
+  const edged = data.instances.flatMap((it) => (/^(edge|sweep)\./.test(it.p) && it.x2 != null ? [[it.x, it.y, it.x2, it.y2!]] : []));
   for (const f of data.floors) if (f.mat !== 'water' && f.polys.length) {
     const rock = views.filter((v) => Math.abs(v.h - f.h) < 1e-3);
-    if (!(f.mat === 'deck' && waters.length)) for (const p of f.polys) { const sd = sides(p, yOf(f.h), bottom, VARY.has(f.mat), rock, f.h - lowest < BANK_MAX); if (sd) root.add(tag(sd, 'ground')); }
+    if (!(f.mat === 'deck' && waters.length)) for (const p of f.polys) { const sd = sides(p, yOf(f.h), bottom, VARY.has(f.mat), rock, waters.some((w) => f.h > w.h && f.h - w.h < BANK_MAX) ? edged : null); if (sd) root.add(tag(sd, 'ground')); }
     floorMesh(f, f.polys.map(shapeOf), f.polys.flatMap((_, pi) => lip.geos.get(`${data.floors.indexOf(f)}:${pi}`) ?? []));
   }
   if (floorsUp) {

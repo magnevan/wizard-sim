@@ -406,7 +406,7 @@ export class NetPlay {
   /** Out of a match (alone, or hosting a lobby that hasn't started): the room this page announces and will start. */
   setRoom(room: string, checkpoint?: string, party?: PartyState): void {
     if (this.state === 'playing') return;
-    this.room = room; this.checkpoint = checkpoint; this.party = party;
+    this.room = room; this.checkpoint = checkpoint; this.party = party; this.reached = null;
     this.render();
   }
 
@@ -522,6 +522,9 @@ export class NetPlay {
   /** Is the sender playing with us, and speaking since it last came in? */
   private withUs(m: Sender): boolean { return !this.session!.isOut(m.f) && this.sinceOf(m.f) === m.e; }
 
+  /** Following the match to a room whose layout is on its way: the session is still the last match's, and has no say in the new one. */
+  private get fetching(): boolean { return this.beginning !== '' && this.beginning === this.match; }
+
   private begin(m: StartMsg): void {
     const seq = ++this.beginSeq; // a later begin, or leaving, cancels one still waiting for its layout
     // the room's layout is its own chunk: a first visit waits for it, then the match starts as usual
@@ -588,6 +591,7 @@ export class NetPlay {
 
   /** Stop listening to a quiet seat and report what we hold of it. */
   private lose(p: number): void {
+    if (this.fetching) return;
     const s = this.session!;
     if (!this.reports.has(p)) this.reports.set(p, { first: this.now, by: new Map() });
     s.mute(p);
@@ -606,7 +610,7 @@ export class NetPlay {
     if (m.m !== this.match && !(m.t === 'welcome' && this.rejoin?.match === m.m)) return;
     const s = this.session;
     if (m.t === 'welcome') { if (m.to === this.bus.self && this.rejoin) await this.welcomed(m); return; }
-    if (!s || this.state !== 'playing') return;
+    if (!s || this.state !== 'playing' || this.fetching) return;
     // Seats beyond this match's, and inputs that don't decode, are a stranger's (peer-msg.ts checked only the shape).
     if (('f' in m && m.f >= this.players) || ('seat' in m && m.seat >= this.players)) return;
     if ((m.t === 'lost' || m.t === 'drop') && !inputsFit(fromB64(m.tail), this.players)) return;
@@ -824,7 +828,7 @@ export class NetPlay {
   pump(now: number, send = true): void {
     this.now = now;
     const s = this.session;
-    if (!s) return;
+    if (!s || this.fetching) return;
     for (let p = 0; p < this.players; p++) this.heard[p] ??= now;
     if (this.heldNow) this.heldMs += Math.min(100, now - (this.lastPump || now));
     if (this.lastPump && now - this.lastPump > STALL_MS) for (let p = 0; p < this.players; p++) this.heard[p] = Math.max(this.heard[p], now);

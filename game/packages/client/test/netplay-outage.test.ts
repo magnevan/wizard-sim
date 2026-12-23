@@ -102,7 +102,7 @@ async function party(n: number, seed: number, shuffled = false) {
     worlds.forEach((w, i) => expect(w.clock[0] - at[i]).toBeGreaterThan(40));
     expect(new Set(pages.map((p) => p.seat)).size).toBe(n);
   };
-  return { play, sever, heal, together, rnd };
+  return { pages, play, sever, heal, together, rnd };
 }
 
 const HALVES: Link[] = [[0, 2], [0, 3], [1, 2], [1, 3]];
@@ -143,3 +143,25 @@ it.each([7, 11, 17, 44, 116, 125, 308, 319])('random links go twice (seed %i)', 
   await m.play(20000);
   await m.together();
 }, 60_000);
+
+it('a page slow to fetch the next room is waited for, and nobody is dropped', async () => {
+  const m = await party(2, 1);
+  for (const p of m.pages) p.holdStarts = true;
+  await m.play(1500);
+  // the layout's fetch, as begin() has it, but 4 s long
+  const b = m.pages[1] as unknown as { begin(s: { match: string }): void; beginNow(s: object): void; beginning: string };
+  b.begin = (s) => {
+    if (b.beginning === s.match) return;
+    b.beginning = s.match;
+    setTimeout(() => { b.beginning = ''; b.beginNow(s); }, 4000);
+  };
+  m.pages[0].switchRoom('court');
+  const match = m.pages[0].match;
+  m.pages[0].ready();
+  await m.play(4500);
+  m.pages[1].ready();
+  await m.play(1500);
+  expect(m.pages.map((p) => [p.state, p.match, p.waiting])).toEqual([['playing', match, false], ['playing', match, false]]);
+  expect(m.pages.map((p) => p.lobbyView().seats.map((x) => x.status))).toEqual([['you', 'here'], ['here', 'you']]);
+  expect(m.pages[1].session!.tick).toBeGreaterThan(40);
+}, 30_000);

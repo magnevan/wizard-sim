@@ -21,7 +21,7 @@ What an outage delays must not undo this:
 - A drop or resume from before what a page can still replay makes that page step down and come in anew.
 - A match that stands still for 7 s makes everyone but its coordinator come in anew. The lowest seat is always its own coordinator, so somebody always stays.
 
-Two older faults showed up on the way and are fixed: the inputs shared about a lost seat could be one tick too few for a page further behind (`TAIL`), and dropping a seat before its return tick forgot the gap it had been away for (`rollback.ts` `dropSeat`). Both froze the match for good.
+Three older faults showed up on the way and are fixed: a returning page counted itself away from the handover's tick though it had played on a little, a desync with a third player lagging (`startMidway`); the inputs shared about a lost seat could be one tick too few for a page further behind (`TAIL`), and dropping a seat before its return tick forgot the gap it had been away for (`rollback.ts` `dropSeat`). The last two froze the match for good.
 
 **Why.** Every page can judge alone from what it hears, and the rules are ordered so that both sides don't step down over the same split.
 
@@ -31,4 +31,4 @@ Two older faults showed up on the way and are fixed: the inputs shared about a l
 - Preferring the world further ahead: ticks in delayed messages are old, and with three lone pages the order can go round in a circle, so all three stepped down.
 - Always keeping the host's world: a host cut off for a minute would take that minute from everyone else.
 
-**Consequences.** The side that steps down loses what it did during the gap. A connection that closes for good (WebRTC gives up after a longer silence) isn't healed: each page plays on alone until someone reloads the invite link. With some links between three or four players dead and others alive, repeatedly, a brief desync flag is still possible (1 of 80 simulated runs). `npm run check:lobby` cuts the link for 4 s between real pages; `packages/client/test/netplay-outage.test.ts` simulates outages among two to four.
+**Consequences.** The side that steps down loses what it did during the gap. A connection that closes for good (WebRTC gives up after a longer silence) isn't healed: each page plays on alone until someone reloads the invite link. With some links between three or four players dead and others alive, repeatedly, a brief desync flag is still possible (1 of 90 simulated runs of the hardest kind). `npm run check:lobby` cuts the link for 4 s between real pages; `packages/client/test/netplay-outage.test.ts` simulates outages among two to four.

@@ -246,7 +246,8 @@ export class RollbackSession extends LockstepSession {
     rows.forEach((row, k) => row.forEach((x, p) => { if (x) this.slot(first + k)[p] = x; }));
     const me = this.me();
     this.gone = h.gone.map((g) => g && { ...g });
-    this.gone[me] = { from: Math.min(this.gone[me]?.from ?? h.tick, h.tick), until: at };
+    // (from when it really left: inputs it played after the handover's tick are the others' too)
+    this.gone[me] = { from: this.gone[me]?.from ?? h.tick, until: at };
     this.muted = this.seats.map(() => false);
     this.confirmed = h.tick;
     this.scheduled = at;

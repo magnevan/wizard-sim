@@ -1304,7 +1304,7 @@ let screeMat: THREE.MeshStandardMaterial | null = null;
 /** The fallen stones' rock: the cliff tile at this many u a repeat (a stone shows a stone's worth of it, not a flat wash of a 12 u tile), lifted as the sides. */
 /** u: the fallen stones are drawn in tiles this size, each its own mesh (culled out of view). */
 const SCREE_TILE = 48;
-export const SCREE_ROCK = { tile: 4, lift: 1.12, warm: [1.08, 1.03, 0.94], moss: [0.26, 0.4, 0.12], mossK: 0.9, /** multiplied in at the foot of a ravine (aSoil -1) */ deep: [1, 1, 1] };
+export const SCREE_ROCK = { tile: 4, lift: 1.12, warm: [1.08, 1.03, 0.94], moss: [0.26, 0.4, 0.12], mossK: 0.9, /** multiplied in at the foot of a ravine (aSoil -1) */ deep: [1, 1, 1], /** how far its colour goes to grey, 0 to 1 */ grey: 0 };
 /**
  * The fallen stones' material (kit-scree.ts): the cliff's painted tile and its bump (as a side), at a stone's scale,
  * lit about as the rock run's ledges (a little warmer on top, CLIFF_LEDGE's cool undercuts) so a stone reads as a piece
@@ -1317,8 +1317,10 @@ let ravineMat: THREE.MeshStandardMaterial | null = null;
 /** A ravine's leaning rock (kit-ravine.ts): the same broken rock at a cliff's scale, mossy only in patches of its ledges. */
 export const RAVINE_ROCK = { ...SCREE_ROCK, tile: 15, lift: 1.3, warm: [1.32, 1.2, 1.0], mossK: 0.22, deep: [0.66, 0.74, 0.96] };
 /** Its boulders, wet and bare: greyer than the banks, hardly any moss. */
-const RIVER_ROCK = { ...SCREE_ROCK, tile: 5, lift: 1.1, warm: [1.0, 1.02, 1.04], mossK: 0.2 };
-let riverMat: THREE.MeshStandardMaterial | null = null;
+const RIVER_ROCK = { ...SCREE_ROCK, tile: 5, lift: 1.1, warm: [1.0, 1.02, 1.04], mossK: 0.2, grey: 0.35 };
+/** Rock standing out of a lawn (outcrop): weathered grey, moss in its tops. */
+const LAWN_ROCK = { ...SCREE_ROCK, tile: 6, lift: 1.25, warm: [1.12, 1.08, 1.0], mossK: 0.55, grey: 0.6 };
+let riverMat: THREE.MeshStandardMaterial | null = null, lawnRockMat: THREE.MeshStandardMaterial | null = null;
 const RAVINE_MAT = () => (ravineMat ??= brokenRock(RAVINE_ROCK)), RIVER_MAT = () => (riverMat ??= brokenRock(RIVER_ROCK));
 function brokenRock(K: typeof SCREE_ROCK): THREE.MeshStandardMaterial | null {
   const cliff = RAW['cliff-rock'] ?? RAW.rock;
@@ -1331,6 +1333,7 @@ function brokenRock(K: typeof SCREE_ROCK): THREE.MeshStandardMaterial | null {
     prev.call(m, sh, r);
     sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
   { vec3 clN = normalize(vTpNrm);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.35, 0.5, 0.15))) * vec3(1.04, 1.0, 0.92), ${K.grey.toFixed(2)});
   diffuseColor.rgb *= mix(vec3(1.0), ${v(K.warm)}, smoothstep(${L.top[0].toFixed(2)}, ${L.top[1].toFixed(2)}, clN.y)) * mix(vec3(1.0), ${v(L.under)}, smoothstep(0.2, 0.6, -clN.y)) * mix(vec3(1.0), ${v(K.deep)}, smoothstep(0.0, 1.0, -vTpSoil));
   float scMn = 0.5 + 0.25 * sin(vTpPos.x * 2.7 + 1.7 * sin(vTpPos.z * 3.1)) + 0.25 * sin(vTpPos.z * 2.3 + 1.3 * sin(vTpPos.x * 1.9));
   float scMoss = smoothstep(0.0, 0.45, clN.y) * smoothstep(0.3, 0.55, scMn);
@@ -1506,14 +1509,17 @@ function tip(o: THREE.Object3D, deg: number): void {
 }
 /** Rock standing out of a lawn, w by d u and H tall about its middle: one big stone and a few against it, shaped by where it stands. */
 function outcrop(it: Inst, w: number, d: number, H: number): THREE.Mesh | null {
-  const mat = SCREE_MAT();
+  const mat = (lawnRockMat ??= brokenRock(LAWN_ROCK));
   if (!mat) return null;
   const h = (k: number) => hash2(it.x + k * 3.7, it.y - k * 1.9), low = H < 0.6, n = low ? 2 : 3 + Math.floor(h(1) * 2), stones: Scree[] = [];
   for (let i = 0; i < n; i++) {
-    const a = h(2) * 6.28 + i * 2.2 + h(10 + i), far = i ? 0.42 + 0.2 * h(20 + i) : 0.06, r = (i ? 0.2 + 0.14 * h(30 + i) : 0.46) * Math.min(w, d) * (low ? 1.05 : 1);
-    stones.push({ x: Math.cos(a) * w * far, y: Math.sin(a) * d * far, h: low ? -r * 0.32 / M : 0, r, seed: Math.floor(h(40 + i) * 997) });
+    // the big one a little off the middle, the rest along the long way on either side of it
+    const side = i ? (i % 2 ? 1 : -1) * (0.3 + 0.12 * h(20 + i)) : (h(2) - 0.5) * 0.14, r = (i ? 0.24 + 0.16 * h(30 + i) : 0.52) * d;
+    stones.push({ x: side * w, y: (h(10 + i) - 0.5) * d * (i ? 0.6 : 0.1), h: 0, r, seed: Math.floor(h(40 + i) * 997) });
   }
-  const m = new THREE.Mesh(screeGeometry(stones, yOf), mat);
+  const g = screeGeometry(stones, yOf), top = stones[0].r;
+  g.scale(1.15, (H / top) * (low ? 1.1 : 1), 1); g.computeVertexNormals(); g.computeBoundingSphere();
+  const m = new THREE.Mesh(g, mat);
   m.name = 'outcrop'; m.castShadow = m.receiveShadow = true;
   return m;
 }

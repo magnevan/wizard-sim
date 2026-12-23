@@ -360,9 +360,9 @@ objects = [
     {'kind': 'marker', 'id': 'glass-end', 'at': [cx(193.3), cy(-220)], 'name': "where the battery's glass stops: the last lit pylon"},
     # the brink on each side of the water: the glass's last pylon before it and its first after (battery-glass.ts: nothing
     # stands between them), each with an outcrop out to the very edge, so nobody walks round behind
-    {'kind': 'marker', 'id': 'glass-brink-e', 'at': [cx(247), cy(-220)], 'name': "the glass's last pylon on the battery's side of the ravine"},
+    {'kind': 'marker', 'id': 'glass-brink-e', 'at': [cx(248), cy(-220)], 'name': "the glass's last pylon on the battery's side of the ravine"},
     {'kind': 'marker', 'id': 'glass-brink-w', 'at': [cx(211.6), cy(-220)], 'name': "the glass's first pylon on the ward's side of the ravine"},
-    {'kind': 'vignette', 'id': 'brink-rock-e', 'piece': 'dress.outcrop', 'at': [cx(244.4), cy(-220)], 'front': 'S', 'name': 'an outcrop at the brink, between the last pylon and the drop'},
+    {'kind': 'vignette', 'id': 'brink-rock-e', 'piece': 'dress.outcrop', 'at': [cx(245.2), cy(-220)], 'front': 'S', 'name': 'an outcrop at the brink, between the last pylon and the drop'},
     {'kind': 'vignette', 'id': 'brink-rock-w', 'piece': 'dress.outcrop', 'at': [cx(214), cy(-220)], 'front': 'S', 'name': 'an outcrop at the brink, between the pylon and the drop'},
     flight_n('f-gorge', 'down into the gorge to the wheel house', 204, 212, -128),
     flight_s('f-harbor-stair', 'the stair down to the quay', -156, -148, -34),
@@ -446,7 +446,7 @@ for k, (dx, dy) in enumerate(((0, 0), (2, 0), (-1, 1.6), (3, 1.6))):
     objects.append({'kind': 'marker', 'id': f'start-{k}', 'at': [cx(32 + dx), cy(-132 + dy)], 'name': f"seat {k}'s start, in the teaching court"})
 
 # the lawns by the ravine: rock through the turf, singly and uneven, most of it low, none in the way of the road
-for k, (x, y, big, turn) in enumerate(((250.5, -207.5, 1, 20), (247.2, -231.5, 1, -35), (253, -241, 0, 60), (245.5, -212.5, 0, 10), (252.2, -214, 0, -20), (246, -201.5, 0, 75),
+for k, (x, y, big, turn) in enumerate(((250.5, -207.5, 1, 20), (247.2, -231.5, 1, -35), (253, -241, 0, 60), (247.5, -212.8, 0, 10), (252.2, -214, 0, -20), (246, -201.5, 0, 75),
                                        (209, -206.5, 1, 40), (205.5, -230, 1, -15), (211.5, -238.5, 0, 25), (212.5, -211.8, 0, -50), (201, -214.5, 0, 15), (207, -200.8, 0, 80))):
     objects.append({'kind': 'vignette', 'id': f'brink-stone-{k}', 'piece': 'dress.outcrop' if big else 'dress.lawn-stone', 'at': [cx(x), cy(y)], 'front': 'S', 'turn': turn,
                     'name': 'an outcrop in the lawn by the ravine' if big else 'a low stone in the lawn by the ravine'})

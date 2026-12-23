@@ -176,6 +176,8 @@ export function ravine(banks: readonly Bank[], stone: readonly number[][] = []):
       if (r(4) < 0.6) out.roots.push({ x: s.p[0] + s.out[0] * (outAt(s, top) + 0.5), y: s.p[1] + s.out[1] * (outAt(s, top) + 0.5), h: b.h - drop * top - 0.25, out: s.out, big: r(5) < 0.3 });
     });
     row(R.shelf.every, 2, (d, n, r) => { block(d, mix(R.shelf.wide, r(1)), mix(R.shelf.top, r(2)), 1.08, mix([1.2, 4], r(3)) * (drop / 17), n); });
+    // (against a bridge the bank is cut short: a rib of its own there, so no bare face is left beside the stone)
+    for (const [n, f] of fences.entries()) block(f.d ? L - 1.2 : 1.2, 4.4, 0.02, 1.08, 1.8, 900 + n, -0.2);
     // the rim's own stones, standing a hand above or below the turf, so its edge is broken rock
     row(R.rim.every, 3, (d, n, r) => {
       if (at(d).free < 0.25) return;

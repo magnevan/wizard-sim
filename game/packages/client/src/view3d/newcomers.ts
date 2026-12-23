@@ -2,7 +2,7 @@
  * Whoever and whatever joins the scene in play (a soldier as you near him, the drum, a cart) wears materials the loading
  * screen never saw. Drawn at once, each would stop the game while its shader compiles, up to a second and a half at the
  * guards' yard. So each is looked over the frame it joins: kept out of the haze as everything outside the world is, its
- * pictures sent to the graphics card one a frame, and its programs handed to the driver one at a time, those on screen
+ * pictures sent to the graphics card one a frame, and its programs handed to the driver a few at a time, those on screen
  * first and the parts still hidden after them. Until its programs are ready it isn't drawn: a person of a crowd as a
  * whole, anything else mesh by mesh, so a warning on the ground never waits for the cart beside it. Bodies, which may be
  * in the fight, and plain unlit shapes, which are mostly warnings and cheap to compile, wait behind nobody.
@@ -13,9 +13,11 @@ import { workAdd } from '@wizard-sim/sim';
 import { unhaze } from '../world/mood';
 
 /** The longest a body is kept back, and anything else (ms; and for that this many frames, or a machine that stalls once would give up). */
-const BODY_WAIT_MS = 800, WAIT_MS = 3000, WAIT_FRAMES = 24;
-/** The most frames to wait for one mesh's programs before the next is handed over. */
-const PATIENCE = 120;
+const BODY_WAIT_MS = 1500, WAIT_MS = 10000, WAIT_FRAMES = 24;
+/** Scenery's meshes the driver has at once: it compiles side by side, but takes them in one by one while the frame waits. */
+const AT_ONCE = 3;
+/** The longest to wait for one mesh's programs once handed over (ms): some never say they are ready. */
+const PATIENCE_MS = 6000;
 /** ms a frame may spend handing over. */
 const BUDGET_MS = 3;
 
@@ -29,7 +31,7 @@ export interface NewcomerHost {
 
 /** What is kept back as one: a new child of a crowd, or one new mesh. */
 interface Unit { since: number; frames: number; body: boolean; meshes: THREE.Mesh[]; waits: Set<THREE.Mesh> }
-interface Job { mesh: THREE.Mesh; unit: Unit | null; urgent: boolean; progs: readonly Prog[]; pictures: THREE.Texture[]; waited: number; out: boolean }
+interface Job { mesh: THREE.Mesh; unit: Unit | null; urgent: boolean; progs: readonly Prog[]; pictures: THREE.Texture[]; at: number; out: boolean }
 
 const isDrawn = (o: THREE.Object3D): o is THREE.Mesh => !!(o as THREE.Mesh).material;
 const materials = (m: THREE.Mesh): THREE.Material[] => (Array.isArray(m.material) ? m.material : [m.material]);
@@ -79,21 +81,21 @@ export class Newcomers {
       else this.look(c, null, true, now, false);
     }
     workAdd('newcomers looked over', this.looked);
-    let busy = false;
+    let out = 0;
     for (const job of this.jobs.values()) {
       if (!job.out) continue;
-      const ready = job.progs.every((p) => p.isReady()) || ++job.waited > PATIENCE;
-      if (!ready) busy = true;
+      const ready = job.progs.every((p) => p.isReady()) || now - job.at > PATIENCE_MS;
+      if (!ready) out++;
       if (ready && this.pictured(job, host)) this.done(job);
     }
     // (most wear a program already made, which costs little: a crowd is through in a frame or two)
     for (const until = this.clock() + BUDGET_MS; this.clock() < until;) {
-      const job = this.next(busy);
+      const job = this.next(out);
       if (!job) break;
       // (taken away, or dressed anew, before its turn came)
       if (this.seen.get(job.mesh) !== job.mesh.material || !inScene(job.mesh, scene)) { this.done(job); this.seen.delete(job.mesh); continue; }
-      job.progs = host.compile(job.mesh); job.out = true;
-      if (!job.progs.every((p) => p.isReady())) busy = true; else if (this.pictured(job, host)) this.done(job);
+      job.progs = host.compile(job.mesh); job.out = true; job.at = now;
+      if (!job.progs.every((p) => p.isReady())) out++; else if (this.pictured(job, host)) this.done(job);
     }
     for (const u of this.units) {
       const late = now - u.since;
@@ -108,15 +110,15 @@ export class Newcomers {
   begin(): void { for (const u of this.units) for (const mesh of u.meshes) { this.masked.push({ mesh, mask: mesh.layers.mask }); mesh.layers.mask = 0; } }
   end(): void { for (const { mesh, mask } of this.masked.reverse()) mesh.layers.mask = mask; this.masked.length = 0; }
 
-  /** Whose turn it is: the urgent wait for nobody, the rest for the driver to be free, and what is hidden for all of those. */
-  private next(busy: boolean): Job | null {
+  /** Whose turn it is: the urgent wait for nobody, the rest for the driver to have room, and what is hidden for it to be free of all of those. */
+  private next(out: number): Job | null {
     let shown: Job | null = null, hidden: Job | null = null;
     for (const j of this.jobs.values()) {
       if (j.out) continue;
       if (j.unit && j.urgent) return j;
       if (j.unit) shown ??= j; else hidden ??= j;
     }
-    return busy ? null : shown ?? hidden;
+    return shown ? (out < AT_ONCE ? shown : null) : out ? null : hidden;
   }
 
   /** `person`: the child of a crowd `o` is part of. */
@@ -127,7 +129,7 @@ export class Newcomers {
       if (this.seen.get(o) !== o.material) {
         this.seen.set(o, o.material);
         for (const m of materials(o)) unhaze(m);
-        this.jobs.set(o, { mesh: o, unit: null, urgent: body || materials(o).every((m) => (m as THREE.MeshBasicMaterial).isMeshBasicMaterial), progs: [], pictures: picturesOf(o).filter((t) => !this.sent.has(t)), waited: 0, out: false });
+        this.jobs.set(o, { mesh: o, unit: null, urgent: body || materials(o).every((m) => (m as THREE.MeshBasicMaterial).isMeshBasicMaterial), progs: [], pictures: picturesOf(o).filter((t) => !this.sent.has(t)), at: 0, out: false });
       }
       const job = shown ? this.jobs.get(o) : undefined;
       if (job && !job.unit) {

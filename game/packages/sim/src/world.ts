@@ -551,6 +551,8 @@ export interface Ice {
   thaw: Int32Array;
   /** Per body: the gust under way has gone over it. */
   blown: Uint8Array;
+  /** Per body: one of the harbor's goblins (harbor.ts): 1 stands at its place still, 2 one of the crowd the ice goes under, 3 any other. */
+  ours: Uint8Array;
 }
 
 /** The dry basin (basin.ts): BA and BP slots, and what each body is there (BTAG). */

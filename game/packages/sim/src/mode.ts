@@ -6,7 +6,9 @@
  * by the room, like `def`, and never in buffers()).
  */
 import type { Blow } from './blows';
+import type { IceSite } from './ice';
 import type { PlayerInput } from './input';
+import type { RoomDef } from './room';
 import type { CheatState, PartyState, Room, World } from './world';
 
 export type ModeId = 'sandbox' | 'survive' | 'battery' | 'yard' | 'court' | 'infirmary' | 'drum' | 'flame' | 'ice' | 'opening';
@@ -148,6 +150,8 @@ export interface Mode {
   noFreeze?(w: World, i: number): boolean;
   /** A wizard's hp as it joins, or undefined for the config's (a campaign area's are hardier: CAMPAIGN.hardy). */
   wizardHp?(w: World, i: number): number | undefined;
+  /** Where this room's bay is, for a mode with ice (ice.ts). Undefined: the grey room's. */
+  iceSite?(def: RoomDef): IceSite;
   /** The mode's own state pools, appended to buffers() in this order. */
   pools?(w: World): readonly object[];
   /** A body slot was (re)used: clear the mode's per-body columns. */

@@ -2421,8 +2421,9 @@ def compile_scene(sc):
     out_floors = []
     # water at one height is one body however many terraces make it (a place's sea composed into the district's), so
     # no shore foam runs along the seam between them: each body's ground goes to the first such terrace
-    # (keyed on everything that tells such terraces apart besides their name: height, walk and edge)
-    wkey = lambda ch: (T[ch]['h'], T[ch].get('walk', True), T[ch].get('edge'))
+    # (keyed on what tells such terraces apart in the picture: height and edge. A bay that is walked is still one body with
+    # the sea; room.py tells their cells apart by the corners)
+    wkey = lambda ch: (T[ch]['h'], T[ch].get('edge'))
     first_water = {}
     for ch in floors:
         if T[ch]['mat'] == 'water' and floors[ch]: first_water.setdefault(wkey(ch), ch)

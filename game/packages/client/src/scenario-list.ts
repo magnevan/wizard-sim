@@ -46,7 +46,7 @@ export const CHECKPOINT_NAMES: Readonly<Record<string, readonly { id: string; na
     { id: 'infirmary-free', name: 'The infirmary: the well cut free' }, { id: 'infirmary-lit', name: 'The infirmary: every line relit' },
     { id: 'ambush', name: 'The lawn below the battery: the ambush' },
     { id: 'battery', name: 'The battery: arriving at its south gate' },
-    { id: 'battery-well-failing', name: 'The battery: the crystal failing' }, { id: 'battery-burst', name: 'The battery: the crystal bursting' }, { id: 'battery-repair', name: 'The battery: the repair' }, { id: 'shield', name: 'The shield fight: the dark pylon past the bridge' }, { id: 'water', name: 'The dry basin: the dead well below the wall' }, { id: 'yard-fire', name: 'The guards\' yard on fire' },
+    { id: 'battery-well-failing', name: 'The battery: the crystal failing' }, { id: 'battery-burst', name: 'The battery: the crystal bursting' }, { id: 'battery-repair', name: 'The battery: the repair' }, { id: 'shield', name: 'The shield fight: the dark pylon past the bridge' }, { id: 'water', name: 'The dry basin: the dead well below the wall' }, { id: 'yard-fire', name: 'The guards\' yard on fire' }, { id: 'harbor', name: 'The harbor: the frozen bay' },
     { id: 'freeplay', name: 'Free play: everything unlocked' },
   ],
 };

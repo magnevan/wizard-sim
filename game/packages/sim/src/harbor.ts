@@ -1,0 +1,322 @@
+/**
+ * The opening's harbor: the stop where Cold is learned (docs/campaign/canon.md). The bay is the academy's wall on that side.
+ * Its cold store has run wild and frozen it, so goblins walk in over the ice.
+ *
+ *   STILL  the store is well and the bay is open water, until the guards' yard has been put out (yard-fire.ts).
+ *   QUAY   the bay is frozen. Goblins stand along the way up the quay and more keep walking in over the ice, a few out at
+ *          once, for as long as the store is wild: this fight isn't won by killing. The store breathes out every few seconds
+ *          (ice.ts tickGust), so Water freezes them, and the wind holds a wizard to half their pace. Fire calms the crystal,
+ *          or hauling its shutters to by hand.
+ *   STORE  calm: no more gusts, no more goblins, and Cold comes to everybody. A crowd is on its way over the ice, too far out to fight.
+ *   CRACK  somebody has cast Cold, or a while went by: the ice cracks, and goes with the crowd on it.
+ *   SWIM   they swim for the quay and climb out at the three places there are, soaked: Cold stops them.
+ *   OVER   nobody is left. The bay is open water.
+ *
+ * The bay itself, who falls in and the gusts are ice.ts, shared with the grey room this was tried in (`#ice`). Every place
+ * here is counted from the store's crystal (the marker cold-well). why: code/2026-12-23-the-bay-on-the-map
+ */
+import { ARCH } from './archetypes';
+import { BODY, CELL, T } from './config';
+import { EL } from './elements';
+import { beforeFreePlay } from './flame';
+import { len } from './geom';
+import { drench } from './hit';
+import { ICE, ICE_PHASE, IS, breakUp, calmDown, iceSpawn, inBox, justThawed, keepStatues, lateIce, newIce, tickGust, type Box, type IceSite } from './ice';
+import { BTN, type PlayerInput } from './input';
+import type { Mode } from './mode';
+import { getUp } from './rally';
+import { markerOf, type RoomDef } from './room';
+import { ROUTE, grantRoute } from './route';
+import { allDown, forgetFalls, tickSink } from './sink';
+import { spawnEnemy } from './spawn';
+import { DT, EV, KIND, MAX_BODIES, MAX_SEATS, alive, type World } from './world';
+import { YF_PHASE, yardFirePhase, yardFireWon } from './yard-fire';
+
+type At = readonly [number, number];
+
+export const HARBOR = {
+  /** The quay, the causeway up to its gap, and the islet, as land to be put out on. */
+  land: [[-9, 8, 18, 59], [-14, 51, -8, 57], [-71, 46, -45, 72]] as readonly Box[],
+  /** What all of this reaches; how far a gust runs; and the stair with the ground beside its top, out of the wind. */
+  near: [-150, -4, 24, 112] as Box, runs: 75, lee: [9.6, -4, 24, 45] as Box,
+  /** The store's door, and the stair's foot. */
+  door: [0, 10] as At, foot: [14, 48] as At,
+  /** Where the ice ends in the south, from west to east (thinFrom): past the quay's end it bears nobody. */
+  thin: [[-150, 92], [-95, 90], [-60, 88], [-38, 78], [-20, 68], [-8, 62.5], [30, 60]] as readonly At[],
+  /** u round the crystal's middle that Fire has to touch, that X reaches to haul its shutters to, and that a wizard whose Fire counts may stand from it. */
+  gem: 2.2, haul: 4.5, by: 10.5,
+  /** One-rune Cold hits a gust is worth to a goblin. */
+  chill: 0.75,
+  /** Where the first goblins stand, in the order they are laid: ICE.walkers says how many. The first `slushed` waded in and are still soaked, for the first gust to freeze. */
+  spots: [[6, 36], [0, 34], [8, 28], [-2, 26], [4, 22], [-4, 18], [3, 16], [0, 13], [-7, 21], [7, 18], [0, 20], [-2, 15], [6, 13], [-7, 15], [8, 22], [-4, 23], [2, 25]] as readonly At[],
+  slushed: 2,
+  /** u from a wizard to the crystal within which they are laid, and from one on the quay to a goblin at which the store begins to blow; and how near one comes to a goblin before it leaves its place. */
+  lays: 60, wakes: 13, rouses: 9,
+  /** s from their waking to the first gust. */
+  firstGust: 2.5,
+  /** The next ones: u west of whoever is furthest up the quay, at least so far from the crystal, and between which y. */
+  comes: 28, out: -30, comesY: [13, 44],
+  /** s of quiet after the store is calm before Cold comes, and before the crowd sets out. */
+  cold: 1.5, crowd: 2,
+  /** The crowd's rows: the first one's x as the ice goes, where they set out from, and their middle's y. How near a wizard may come before they go for them. */
+  rowX: -18, rowFrom: 16, rowY: 23, nerve: 6,
+  /** s the ice cracks at most, waiting for the crowd to be out on it and for somebody to have come out of the store. */
+  cracks: 9,
+  /** s with everyone down before they are up again. */
+  retry: 2.5,
+} as const;
+
+/** The ice's south edge at x, both from the crystal: HARBOR.thin, with teeth in it. */
+export function thinFrom(x: number): number {
+  const at = HARBOR.thin, tooth = (n: number): number => Math.abs(x / n - Math.floor(x / n) - 0.5) * 2;
+  let k = 1;
+  while (k < at.length - 1 && at[k][0] < x) k++;
+  const [ax, ay] = at[k - 1], [bx, by] = at[k];
+  return ay + ((by - ay) * (x - ax)) / (bx - ax) - 2.2 * tooth(7) - 1.1 * tooth(2.6);
+}
+
+/** Has this room the harbor: its crystal, and its bay on the lowest ground there is? */
+export const hasHarbor = (def: RoomDef): boolean => !!(markerOf(def, 'cold-well') && def.height && def.regions.some((r) => r.id === 'bay'));
+
+function siteOf(def: RoomDef): IceSite {
+  const { x, y } = markerOf(def, 'cold-well')!, g = def.regions.find((r) => r.id === 'bay')!, { rows, metres } = def.height!;
+  const gw = Math.round(def.w / CELL), bay = new Uint8Array(gw * Math.round(def.h / CELL)), low = String(metres.indexOf(Math.min(...metres)));
+  const box = ([x0, y0, x1, y1]: Box): Box => [x + x0, y + y0, x + x1, y + y1], cell = (v: number, size: number): number => Math.round((v + size / 2) / CELL);
+  for (let cy = cell(g.y, def.h); cy < cell(g.y + g.h, def.h); cy++) for (let cx = cell(g.x, def.w); cx < cell(g.x + g.w, def.w); cx++) {
+    if (def.terrain[cy]?.[cx] !== '.' || rows[cy][cx] !== low) continue;
+    const px = (cx + 0.5) * CELL - def.w / 2 - x, py = (cy + 0.5) * CELL - def.h / 2 - y;
+    bay[cy * gw + cx] = py > thinFrom(px) ? 2 : 1;
+  }
+  return { land: HARBOR.land.map(box), near: box(HARBOR.near), lee: box(HARBOR.lee), breath: [x, y + 2], runs: HARBOR.runs, chill: HARBOR.chill, crystal: [x, y], gem: HARBOR.gem, by: HARBOR.by, bay };
+}
+
+/** Is this world's ice the harbor's, not the grey room's? */
+export const isHarbor = (w: World): boolean => !!w.ice && !!w.yardFire;
+
+/** A place counted from the crystal, in the world. */
+export function byStore(w: World, [x, y]: At): [number, number] { const m = markerOf(w.def, 'cold-well')!; return [m.x + x, m.y + y]; }
+export const harborPhase = (w: World): number => (isHarbor(w) ? w.ice!.state[IS.phase] : ICE_PHASE.still);
+
+const isWizard = (w: World, s: number): boolean => w.seats.active[s] === 1 && w.bodies.kind[s] === KIND.wizard;
+const party = (w: World): number => { let n = 0; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) n++; return Math.max(1, n); };
+/** Is a wizard anywhere at the harbor? */
+function someone(w: World): boolean {
+  const [ox, oy] = byStore(w, [0, 0]);
+  for (let s = 0; s < MAX_SEATS; s++) if (isWizard(w, s) && inBox(HARBOR.near, w.bodies.x[s] - ox, w.bodies.y[s] - oy)) return true;
+  return false;
+}
+/** Is it being fought: the downed and starting over are its business then, not the battery's? */
+export const harborFought = (w: World): boolean => isHarbor(w) && w.ice!.state[IS.woke] > 0 && harborPhase(w) < ICE_PHASE.over && someone(w);
+
+const ours = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && w.ice!.ours[i] > 0 && w.bodies.hp[i] > 0;
+const left = (w: World): number => { let n = 0; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ours(w, i)) n++; return n; };
+/** u from (x, y) to the nearest wizard, the downed ones too unless `up`. */
+function nearest(w: World, x: number, y: number, up = false): number {
+  let d = Infinity;
+  for (let s = 0; s < MAX_SEATS; s++) if (isWizard(w, s) && !(up && w.bodies.downed[s])) d = Math.min(d, len(w.bodies.x[s] - x, w.bodies.y[s] - y));
+  return d;
+}
+function goblin(w: World, at: At, tag: number): number {
+  const i = spawnEnemy(w, ARCH.swarmer, ...byStore(w, at));
+  if (i >= 0) w.ice!.ours[i] = tag;
+  return i;
+}
+const most = (w: World): number => ICE.walkers[0] + ICE.walkers[1] * (party(w) - 1);
+
+/** The first goblins at their places, fewer by whoever is still there. */
+function lay(w: World): void {
+  const st = w.ice!.state;
+  st[IS.laid] = 1; st[IS.woke] = 0; st[IS.came] = 0; st[IS.since] = 0;
+  for (let n = left(w), k = 0; n < most(w); n++, k++) if (goblin(w, HARBOR.spots[k], 1) >= 0) st[IS.came]++;
+}
+
+/** They stand till somebody has come down to them, or touched one. */
+function wake(w: World): void {
+  const st = w.ice!.state, b = w.bodies, [, y0] = byStore(w, [0, HARBOR.land[0][1]]), [x1] = byStore(w, [HARBOR.lee[0], 0]);
+  let first = 0, seen = false;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
+    if (!ours(w, i) || b.frozen[i]) continue;
+    if (first++ < HARBOR.slushed) drench(w, i);
+    if (b.lastHit[i] > 0) seen = true;
+    for (let s = 0; s < MAX_SEATS; s++) if (isWizard(w, s) && (b.x[s] < x1 || b.y[s] > byStore(w, [0, HARBOR.lee[3]])[1]) && b.y[s] > y0 && len(b.x[s] - b.x[i], b.y[s] - b.y[i]) < HARBOR.wakes) seen = true;
+  }
+  if (!seen && !st[IS.heat] && !st[IS.haul]) return;
+  st[IS.woke] = 1; st[IS.since] = 0; st[IS.gust] = T(HARBOR.firstGust);
+}
+
+/** One leaves its place for a wizard who comes near it, or who hurt it. */
+function rouse(w: World): void {
+  const b = w.bodies, ice = w.ice!;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ice.ours[i] === 1 && ours(w, i) && (b.lastHit[i] > 0 || nearest(w, b.x[i], b.y[i], true) < HARBOR.rouses)) ice.ours[i] = 3;
+}
+
+/** More walk in over the ice, from out of sight and a little ahead of whoever is furthest up the quay. */
+function walkIn(w: World): void {
+  const st = w.ice!.state, b = w.bodies, [ox, oy] = byStore(w, [0, 0]);
+  if (++st[IS.since] < T(ICE.every) || left(w) >= most(w)) return;
+  let lead = -1;
+  for (let s = 0; s < MAX_SEATS; s++) if (isWizard(w, s) && (lead < 0 || b.y[s] < b.y[lead])) lead = s;
+  st[IS.since] = 0;
+  if (lead < 0) return;
+  const y = Math.max(HARBOR.comesY[0], Math.min(HARBOR.comesY[1], b.y[lead] - oy - 3)) + (st[IS.came] % 4) * 2;
+  if (goblin(w, [Math.min(HARBOR.out, b.x[lead] - ox - HARBOR.comes), y], 3) >= 0) st[IS.came]++;
+}
+
+const abreast = (w: World): number => ICE.row[0] + ICE.row[1] * (party(w) - 1);
+/** Where the crowd's nth goblin stands as the ice goes. */
+const rowSpot = (w: World, n: number): At => { const a = abreast(w), r = Math.floor(n / a); return [HARBOR.rowX - r * ICE.rowGap, HARBOR.rowY + ((n % a) - (a - 1) / 2) * ICE.abreast]; };
+/** The crowd sets out: three rows, fewer by whoever is left of those before, but always one. */
+function setOut(w: World): void {
+  const a = abreast(w), count = Math.max(a, a * ICE.rows - left(w));
+  for (let n = 0; n < count; n++) { const [x, y] = rowSpot(w, n); goblin(w, [x - HARBOR.rowFrom, y], 2); }
+}
+/** Which of the crowd body i is, counted among those still there. */
+function nth(w: World, i: number): number { let n = 0; for (let j = MAX_SEATS; j < i; j++) if (ours(w, j) && w.ice!.ours[j] === 2) n++; return n; }
+/** Is the crowd where the ice will go under them, and somebody out of the store to see it? */
+function set(w: World): boolean {
+  const b = w.bodies, [, y] = byStore(w, [0, HARBOR.door[1] + 2]);
+  let out = false;
+  for (let s = 0; s < MAX_SEATS; s++) if (isWizard(w, s) && b.y[s] > y) out = true;
+  if (!out) return false;
+  for (let i = MAX_SEATS, n = 0; i < MAX_BODIES; i++) {
+    if (!ours(w, i) || w.ice!.ours[i] !== 2) continue;
+    const [x, sy] = byStore(w, rowSpot(w, n++));
+    if (!b.frozen[i] && waits(w, i) && len(b.x[i] - x, b.y[i] - sy) > 1.5) return false;
+  }
+  return true;
+}
+
+/** Everybody back on their feet at `at`, two by two. */
+function putParty(w: World, at: At): void {
+  const b = w.bodies, [x, y] = byStore(w, at);
+  for (let s = 0; s < MAX_SEATS; s++) {
+    if (!isWizard(w, s)) continue;
+    b.x[s] = x - 0.7 + (s & 1) * 1.4; b.y[s] = y + (s >> 1) * 1.4; b.vx[s] = b.vy[s] = b.kx[s] = b.ky[s] = 0;
+    getUp(w, s, 1);
+    b.wet[s] = b.soak[s] = b.chill[s] = b.frozen[s] = 0; w.ice!.wetT[s] = 0;
+  }
+  forgetFalls(w);
+}
+/** Everybody was down: again from the stair's foot with the goblins at their places (the statues and what the crystal has had stay), or, later on, from whichever end of the quay is further from the goblins. */
+function again(w: World): void {
+  const b = w.bodies;
+  if (harborPhase(w) !== ICE_PHASE.quay) {
+    const far = (at: At): number => { const [x, y] = byStore(w, at); let d = Infinity; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ours(w, i)) d = Math.min(d, len(b.x[i] - x, b.y[i] - y)); return d; };
+    putParty(w, far(HARBOR.door) > far(HARBOR.foot) ? HARBOR.door : HARBOR.foot);
+    return;
+  }
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ours(w, i) && !b.frozen[i]) b.kind[i] = KIND.none;
+  putParty(w, HARBOR.foot);
+  lay(w);
+}
+
+function go(w: World, phase: number): void { w.ice!.state[IS.phase] = phase; w.ice!.state[IS.since] = 0; }
+
+/** The store runs wild, and the bay freezes. */
+export function callHarbor(w: World): void {
+  if (!isHarbor(w) || harborPhase(w) !== ICE_PHASE.still) return;
+  w.ice!.state[IS.open] = 0;
+  go(w, ICE_PHASE.quay);
+}
+
+/** Cold comes to everybody. */
+function takeCold(w: World): void {
+  const [x, y] = byStore(w, [0, 0]);
+  grantRoute(w, EL.cold, ROUTE.cold);
+  w.events.push({ tick: w.clock[0], kind: 'burst', who: -1, x, y, amount: 1, look: EL.cold, ev: EV.infuse, text: 'cold' });
+}
+
+function tickHarbor(w: World): void {
+  const st = w.ice!.state;
+  if (st[IS.phase] === ICE_PHASE.still) { if (yardFirePhase(w) === YF_PHASE.out) callHarbor(w); return; }
+  if (st[IS.phase] === ICE_PHASE.over || !someone(w)) return; // (left alone it waits as it is)
+  if (!st[IS.laid]) { if (nearest(w, ...byStore(w, [0, 0])) > HARBOR.lays) return; lay(w); }
+  if (st[IS.phase] <= ICE_PHASE.crack) keepStatues(w);
+  if (!st[IS.woke]) { wake(w); return; }
+  st[IS.woke]++;
+  tickGust(w);
+  tickSink(w);
+  st[IS.down] = allDown(w) ? st[IS.down] + 1 : 0;
+  if (st[IS.down] >= T(HARBOR.retry)) { st[IS.down] = 0; again(w); return; }
+  switch (st[IS.phase]) {
+    case ICE_PHASE.quay: rouse(w); walkIn(w); if (calmDown(w)) { raise(w); for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.ice!.ours[i] === 1) w.ice!.ours[i] = 3; } break;
+    case ICE_PHASE.store: {
+      const t = ++st[IS.since];
+      if (t === T(HARBOR.cold)) takeCold(w);
+      if (t === T(HARBOR.crowd)) setOut(w);
+      if (t > T(HARBOR.crowd) && (st[IS.cast] || t >= T(ICE.waits))) go(w, ICE_PHASE.crack);
+      break;
+    }
+    case ICE_PHASE.crack: {
+      const t = ++st[IS.since];
+      if (t >= T(ICE.cracks) && (t >= T(HARBOR.cracks) || set(w))) { breakUp(w); go(w, ICE_PHASE.swim); }
+      break;
+    }
+    default: if (!left(w)) { raise(w); go(w, ICE_PHASE.over); }
+  }
+}
+/** A fight won gets the downed up. */
+function raise(w: World): void {
+  for (let s = 0; s < MAX_SEATS; s++) if (isWizard(w, s) && w.bodies.downed[s]) getUp(w, s, 0.5);
+  forgetFalls(w);
+}
+
+/** The wind out of the store holds a wizard who walks up the quay to half a wizard's pace: chill can slow them no further by much. */
+function blow(w: World): void {
+  const b = w.bodies, [ox, oy] = byStore(w, [0, 0]), most = BODY.walkSpeed * ICE.wind;
+  if (harborPhase(w) !== ICE_PHASE.quay || !w.ice!.state[IS.woke]) return;
+  for (let i = 0; i < MAX_SEATS; i++) {
+    const x = b.x[i] - ox, y = b.y[i] - oy;
+    if (alive(w, i) && -b.vy[i] > most && inBox(HARBOR.land[0], x, y) && !inBox(HARBOR.lee, x, y)) b.y[i] += (-b.vy[i] - most) * DT;
+  }
+}
+
+/** Does one of the crowd still keep to its place out on the ice? */
+const waits = (w: World, i: number): boolean => w.ice!.ours[i] === 2 && harborPhase(w) <= ICE_PHASE.crack && !(w.bodies.lastHit[i] > 0) && nearest(w, w.bodies.x[i], w.bodies.y[i], true) > HARBOR.nerve;
+function rest(w: World, i: number): [number, number] | undefined {
+  if (!ours(w, i)) return undefined;
+  if (w.ice!.ours[i] === 1 || !someone(w)) return [w.bodies.x[i], w.bodies.y[i]];
+  return waits(w, i) ? byStore(w, rowSpot(w, nth(w, i))) : undefined;
+}
+
+const canHaul = (w: World, i: number): boolean => alive(w, i) && !w.bodies.downed[i] && !w.bodies.frozen[i] && !w.bodies.stun[i] && !w.bodies.down[i];
+/** Is wizard i near enough to the crystal to haul its shutters to? */
+export const atShutters = (w: World, i: number): boolean => { const [x, y] = byStore(w, [0, 0]); return len(w.bodies.x[i] - x, w.bodies.y[i] - y) <= HARBOR.haul; };
+function press(w: World, inputs: readonly PlayerInput[]): void {
+  if (harborPhase(w) !== ICE_PHASE.quay) return;
+  for (let i = 0; i < MAX_SEATS; i++) if (inputs[i] && isWizard(w, i) && inputs[i].buttons & BTN.use && atShutters(w, i) && canHaul(w, i)) w.ice!.state[IS.haul]++;
+}
+
+/** A world with the harbor among its places, over that world's own rules. */
+export function withHarbor(m: Mode): Mode {
+  return {
+    ...m,
+    iceSite: siteOf,
+    state: (w, opts) => {
+      m.state?.(w, opts);
+      if (!w.yardFire || !hasHarbor(w.def)) return;
+      w.ice = newIce();
+      w.ice.state[IS.phase] = ICE_PHASE.still; w.ice.state[IS.open] = 1;
+    },
+    press: (w, inputs) => { m.press?.(w, inputs); if (isHarbor(w)) press(w, inputs); },
+    director: (w) => { m.director(w); if (isHarbor(w)) tickHarbor(w); },
+    late: (w) => {
+      m.late?.(w);
+      if (!isHarbor(w) || !someone(w)) return;
+      blow(w);
+      lateIce(w);
+      if (harborPhase(w) === ICE_PHASE.store && w.events.some((e) => e.kind === 'cast' && e.look === EL.cold && e.who >= 0 && e.who < MAX_SEATS)) w.ice!.state[IS.cast] = 1;
+    },
+    noFreeze: (w, i) => (isHarbor(w) && justThawed(w, i)) || (m.noFreeze?.(w, i) ?? false),
+    enemies: { ...m.enemies, restAt: (w, i) => (isHarbor(w) ? rest(w, i) : undefined) ?? m.enemies?.restAt?.(w, i) },
+    pools: (w) => [...(m.pools?.(w) ?? []), ...(isHarbor(w) ? [w.ice!] : [])],
+    onSpawn: (w, i) => { m.onSpawn?.(w, i); if (isHarbor(w)) iceSpawn(w, i); },
+    checkpoints: beforeFreePlay(m.checkpoints ?? [], { id: 'harbor', name: 'The harbor: the frozen bay', apply: (w) => {
+      m.checkpoints?.find((c) => c.id === 'yard-fire')?.apply(w);
+      if (!isHarbor(w)) return;
+      yardFireWon(w);
+      callHarbor(w);
+      putParty(w, HARBOR.foot);
+    } }),
+  };
+}

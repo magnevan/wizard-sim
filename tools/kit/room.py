@@ -21,7 +21,8 @@ A scene corner (cx, cy) is scene point (cx * G, cy * G).
 **What the room says.** Cells are the sim's CELL (0.5 u), taken at their centres:
 - each cell's surface is the terrace whose compiled floor covers it (the highest where two do), or a flight;
 - walkable: a terrace without walk: false (and not a building's 'wall' level), or a flight. The rest is '#' rock,
-  or '~' for a water terrace with "shots": "over";
+  or '~' for a water terrace with "shots": "over" (one that is walked keeps its floor, and its banks are low cliffs shots fly over);
+- a terrace's "region" names it for the sim: the box round its cells;
 - an edge between two walkable cells stops everyone unless the scene walks over it: a kerb (0.3 m or less), steps, a
   seam between two levels at one height, or a flight's head and foot. A flight's sides are walls (its cheek walls).
   Everything else (wall, parapet, retaining wall, a bare drop) is a cliff: during the port every height edge is a wall
@@ -312,6 +313,19 @@ def export(name, r=None):
     if holes: problems.append(f'{holes} cell(s) no floor covers')
     surf[surf < 0] = by_glyph[min(by_glyph, key=lambda g: (terr[by_glyph[g]]['h'], g))]
     h_t = np.array([t['h'] for t in terr])
+    # compile.py draws water at one height as one body, the first such terrace's: each cell goes back to the terrace of its nearest corner of that water
+    grid = np.array([[by_glyph[ch] for ch in row] for row in sc['corners']])
+    alike = lambda k: [j for j, t in enumerate(terr) if t.get('mat') == 'water' and (t['h'], t.get('edge')) == (terr[k]['h'], terr[k].get('edge'))]
+    for k in range(len(terr)):
+        if terr[k].get('mat') != 'water' or len(alike(k)) < 2: continue
+        cells = np.argwhere(surf == k)
+        near = np.full(len(cells), np.inf); own = np.full(len(cells), k)
+        cx, cy = (cells[:, 1] + 0.5) * CELL / G, (cells[:, 0] + 0.5) * CELL / G
+        for i, j in ((0, 0), (1, 0), (0, 1), (1, 1)):
+            x, y = np.minimum(np.floor(cx).astype(int) + i, grid.shape[1] - 1), np.minimum(np.floor(cy).astype(int) + j, grid.shape[0] - 1)
+            d = np.where(np.isin(grid[y, x], alike(k)), (cx - x) ** 2 + (cy - y) ** 2, np.inf); m = d < near
+            near[m] = d[m]; own[m] = grid[y, x][m]
+        surf[cells[:, 0], cells[:, 1]] = own
 
     # ---- flights: their footprint's cells, the stair between the head (top) and the foot ----
     flights = sorted((i for i in r['instances'] if i['p'] == 'connector.flight'), key=lambda i: i['src'])
@@ -345,6 +359,11 @@ def export(name, r=None):
         k = treat(up, lo)
         return k, bool(k in PASSABLE and walk[a] and walk[b])
 
+    def low_cliff(a, b, kind):
+        """Is the blocked edge between walked cells a and b a low bank of water that asks for shots over it (a bay that freezes)?"""
+        lo = b if cell_h[a] > cell_h[b] else a; t = terr[surf[lo]]
+        return kind == 'drop' and fl[a] < 0 and fl[b] < 0 and t.get('mat') == 'water' and t.get('shots') == 'over' and abs(cell_h[a] - cell_h[b]) < LOW_WATER_M
+
     stair = is_fl.copy()
     h_edges, v_edges, h_cliff, v_cliff = {}, {}, {}, {}
     steps_at = []
@@ -363,7 +382,7 @@ def export(name, r=None):
                 # horizontal edges lie on row line y + 1, running along x; vertical ones on column line x + 1, along y
                 if dy: store[(y + 1, x)] = key
                 else: store[(x + 1, y)] = key
-                if not ok and walk[y, x] and walk[y2, x2]: (cliff.__setitem__((y + 1, x) if dy else (x + 1, y), (float(cell_h[y, x]), float(cell_h[y2, x2]))))
+                if not ok and walk[y, x] and walk[y2, x2]: cliff[(y + 1, x) if dy else (x + 1, y)] = (float(cell_h[y, x]), float(cell_h[y2, x2]), low_cliff((y, x), (y2, x2), kind))
                 if kind == 'steps' and not is_fl[y, x] and not is_fl[y2, x2]:
                     lower, d = ((y2, x2), (dx, dy)) if cell_h[y, x] > cell_h[y2, x2] else ((y, x), (-dx, -dy))
                     steps_at.append((lower, d, abs(float(cell_h[y, x] - cell_h[y2, x2]))))
@@ -406,12 +425,17 @@ def export(name, r=None):
 
     # ---- cliffs: blocked edges between walkable cells, merged by the tiers either side ([upper, lower]) ----
     def tier_pair(h):
-        tt = [tier_of_h.get(v, min(range(len(used)), key=lambda k: abs(used[k] - v))) for v in h]
-        return tuple(sorted(tt, key=lambda k: -used[k]))
+        tt = [tier_of_h.get(v, min(range(len(used)), key=lambda k: abs(used[k] - v))) for v in h[:2]]
+        return (*sorted(tt, key=lambda k: -used[k]), h[2])
     hc = {k: tier_pair(v) for k, v in h_cliff.items()}; vc = {k: tier_pair(v) for k, v in v_cliff.items()}
     cliff_h = merge_runs(hc, gh + 1, gw, lambda y, a, b, k: ([X(a), Y(y), X(b), Y(y)], list(k)))
     cliff_v = merge_runs(vc, gw + 1, gh, lambda x, a, b, k: ([X(x), Y(a), X(x), Y(b)], list(k)))
-    cliffs = cliff_h + cliff_v
+    cliffs = [(s, k[:2]) for s, k in cliff_h + cliff_v]
+    low_rock += [len(rock) + i for i, (s, k) in enumerate(cliff_h + cliff_v) if k[2]]   # (shots fly over these too)
+    regions = []
+    for name_ in sorted({t['region'] for t in terr if t.get('region')}):
+        cy_, cx_ = np.nonzero(np.isin(surf, [k for k, t in enumerate(terr) if t.get('region') == name_]))
+        if len(cx_): regions.append(dict(id=name_, x=X(int(cx_.min())), y=Y(int(cy_.min())), w=snap((int(cx_.max() - cx_.min()) + 1) * CELL), h=snap((int(cy_.max() - cy_.min()) + 1) * CELL)))
 
     # ---- footprints: set pieces, vignettes and dressing ----
     foot = []
@@ -468,7 +492,7 @@ def export(name, r=None):
 
     dummies, portals, altars = ([lists[k][n] for n in sorted(lists[k])] for k in ('dummy', 'portal', 'altar'))
     room = dict(id=name, w=snap(W), h=snap(H), terrain=terrain, rock=rock + [c[0] for c in cliffs], starts=[s for s in starts if s],
-                dummies=dummies, portals=portals, altars=altars, props=[], propRock=prop_rock, markers=markers, regions=[],
+                dummies=dummies, portals=portals, altars=altars, props=[], propRock=prop_rock, markers=markers, regions=regions,
                 **(dict(low=low_rock) if low_rock else {}),
                 height=dict(metres=[snap(h) if abs(h * 100 - round(h * 100)) < 1e-6 else h for h in used], rows=rows, cliffs=[c[1] for c in cliffs]))
 

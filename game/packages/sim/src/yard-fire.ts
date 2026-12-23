@@ -344,6 +344,15 @@ function struckBale(w: World, t: number, o: Blow): 'skip' | 'took' | undefined {
   return o.p?.counts[o.p.at + EL.water - 1] ? undefined : 'took';
 }
 
+/** The fire long out, for a start past it: wet bales, and he has gone on through the gate. */
+export function yardFireWon(w: World): void {
+  const f = w.yardFire;
+  if (!f) return;
+  callYardFire(w);
+  f.state[YF.phase] = YF_PHASE.out; f.state[YF.laid] = 1;
+  f.out.fill(1);
+}
+
 /** A world with the burning yard among its places, over that world's own rules. */
 export function withYardFire(m: Mode): Mode {
   const all = m.checkpoints ?? [], shield = all.find((c) => c.id === 'shield');

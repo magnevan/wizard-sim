@@ -334,12 +334,11 @@ function rank(w: World): void {
     hitEvent(w, s, applyHit(w, s, ARROW, 0, { scale: FLAME.arrow / DAMAGE.arcane, heal: false, scald: false, freeze: false, source: src, dirX: 0, dirY: 1, push: 0 }), EL.arcane);
   }
   // once a pane, however wide it is drawn: its own upkeep already grows with its width. why: design/2026-12-23-shield-walls-anywhere
+  const struck = (k: number): boolean => { const mid = (wl.x1[k] + wl.x2[k]) / 2; return myPane(w, k) && mid > FLAME.stretch[0] && mid < FLAME.stretch[1]; };
   for (let k = 0; k < MAX_WALLS; k++) {
-    if (!myPane(w, k)) continue;
-    const mid = (wl.x1[k] + wl.x2[k]) / 2;
-    if (mid < FLAME.stretch[0] || mid > FLAME.stretch[1]) continue;
+    if (!struck(k)) continue;
     let first = true;
-    for (let j = 0; j < k && first; j++) if (myPane(w, j) && wl.owner[j] === wl.owner[k] && wl.born[j] === wl.born[k]) first = false;
+    for (let j = 0; j < k && first; j++) if (struck(j) && wl.owner[j] === wl.owner[k] && wl.born[j] === wl.born[k]) first = false;
     if (first) drainShield(w, wl.owner[k], FLAME.rankDrain);
   }
 }

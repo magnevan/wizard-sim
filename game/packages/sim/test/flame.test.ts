@@ -68,6 +68,20 @@ describe('the volleys', () => {
     expect(w.flame!.state[FS.volleys]).toBeGreaterThan(1);
   });
 
+  it('a volley costs a pane the same whichever end it is drawn from, also one that starts outside the stretch', () => {
+    const cost = (x1: number, x2: number): number => {
+      const w = atStretch();
+      put(w, 0, 0, 5);
+      drag(w, x1, 2, x2, 2);
+      until(w, 8, (x) => x.flame!.state[FS.volley] === warnTicks(x) - 1, []);
+      w.seats.conc[0] = 90;
+      step(w, inputs({}));
+      return 90 - w.seats.conc[0];
+    };
+    expect(cost(8, -4)).toBeCloseTo(cost(-4, 8), 3);
+    expect(cost(8, -4)).toBeGreaterThan(FLAME.rankDrain - 0.5);
+  });
+
   it('Blink over the ditch: the volleys miss you there, the archers turn on you, and with them dead no more come', () => {
     const w = atStretch();
     put(w, 0, 0, 3);

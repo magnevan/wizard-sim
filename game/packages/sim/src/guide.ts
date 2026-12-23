@@ -38,6 +38,8 @@ import { AI, KIND, MAX_SEATS, type Guide, type World } from './world';
 import { lessonAwaits } from './yard-lesson';
 
 export const LEAD = {
+  /** u off the way west beyond which a wizard is somewhere else (joined late, far down the road): the one who leads waits for nobody there. */
+  west: 60,
   /** u along the route past the hindmost wizard that they stop, and how many of those the wizard has closed before they run on: far apart, or they stop and start at your every step. */
   ahead: 10, closed: 5.5,
   /** s they stand at least, before they run on. */
@@ -167,11 +169,12 @@ export function leaderStruck(w: World, src: number, t: number, o: Blow): 'nudge'
 /** Is seat i a wizard in the world? */
 const here = (w: World, i: number): boolean => w.seats.active[i] !== 0 && w.bodies.kind[i] === KIND.wizard;
 /** How far along r the hindmost wizard who is playing is; with all of them away, the hindmost of all. -1: nobody. */
-function hindmost(w: World, r: LeadRoute): { s: number; seat: number } {
+function hindmost(w: World, r: LeadRoute, n: number): { s: number; seat: number } {
   let s = Infinity, seat = -1, any = Infinity, anySeat = -1;
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!here(w, i)) continue;
     const at = routeAt(r, w.bodies.x[i], w.bodies.y[i]);
+    if (n === WEST_LEAD) { const [x, y] = routePoint(r, at); if (len(w.bodies.x[i] - x, w.bodies.y[i] - y) > LEAD.west) continue; }
     if (at < any) { any = at; anySeat = i; }
     if (w.guide!.idle[i] < T(LEAD.away) && at < s) { s = at; seat = i; }
   }
@@ -248,8 +251,8 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
     const [x, y] = at ? [at.x, at.y] : routePoint(r, from);
     // (and whoever leads west is one of those who hold the battery's gate)
     const theirs = n === WEST_LEAD ? letGo(w) : undefined;
-    if (theirs) { recruit(w, theirs.body); st[o + LS.who] = theirs.who + 1; }
-    const i = theirs?.body ?? spawnAlly(w, ARCH.guide, x, y, {});
+    if (theirs) { if (theirs.body >= 0) recruit(w, theirs.body); st[o + LS.who] = theirs.who + 1; }
+    const i = theirs && theirs.body >= 0 ? theirs.body : spawnAlly(w, ARCH.guide, x, y, {});
     if (i < 0) return; // no room: tried again next tick
     st[o + LS.body] = i + 1;
     st[o + LS.still] = 0;
@@ -261,7 +264,7 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
   if (i < 0) return;
   b.hp[i] = b.maxHp[i];
   if (st[o + LS.flinch] > 0) st[o + LS.flinch]--;
-  const total = r.s[r.s.length - 1], hind = hindmost(w, r);
+  const total = r.s[r.s.length - 1], hind = hindmost(w, r, n);
   let s = pos[p + LP.s];
   // where they are now: the nearest of the route round where they were
   s = routeAt(r, b.x[i], b.y[i], Math.max(0, s - 3), s + 3);

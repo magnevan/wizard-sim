@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARCH, BATTERY, BODY, BSTEP, BTN, CAMPAIGN, EL, EV, KIND, MAX_SEATS, NO_INPUT, T, WALL, WELL, createWorld, crystalState, infused, pedestalNear, regenOf, runeMax, step, wellDry } from '../src';
+import { ARCH, BATTERY, BODY, BSTEP, BTN, CAMPAIGN, EL, EV, KIND, MAX_SEATS, NO_INPUT, T, WALL, WELL, createWorld, crystalState, drained, infused, pedestalNear, regenOf, runeMax, step, wellDry } from '../src';
 import { N_EL } from '../src/elements';
 import { BWAVES } from '../src/battery-waves';
 import { driveSpray, siteOf } from '../src/battery';
@@ -111,8 +111,8 @@ describe('the crystal giving out (beats 5 to 7)', () => {
     const w = failing(), steps: number[] = [], seen = new Set<string>(), was: number[] = [];
     const refill = (): number => { const flow = w.battery!.flow[0]; w.seats.runes[EL.fire - 1] = 0; const a = fire(w); step(w, NO_INPUTS); return flow && fire(w) - a; };
     through(w, () => w.enc.state[1] === BSTEP.breath, () => {
-      const c = crystalState(w), k = Math.round(c.k * 100) / 100;
-      seen.add(c.is);
+      const k = Math.round(drained(w) * 100) / 100;
+      seen.add(crystalState(w).is);
       if (w.enc.state[1] === BSTEP.free && k !== steps.at(-1) && [0, 0.33, 0.67].includes(k)) { steps.push(k); was.push(refill()); }
       if (enemies(w).length) expect(w.battery!.flow[0]).toBeGreaterThan(1 - 3 * WELL.step - 1e-9);
     });
@@ -120,7 +120,7 @@ describe('the crystal giving out (beats 5 to 7)', () => {
     expect(was[0]).toBeGreaterThan(was[1]); expect(was[1]).toBeGreaterThan(was[2]); expect(was[2]).toBeGreaterThan(0);
     idle(w, WELL.breath - 0.1);
     expect(crystalState(w)).toEqual({ is: 'failing', k: 1 });
-    expect([...seen]).toEqual(['healthy', 'failing']);
+    expect([...seen]).toEqual(['failing']);
   });
 
   it('bursts a breath after the last goblin falls: you are put down north of it, facing it, nothing left to take, the gate\'s fire gutters', () => {
@@ -189,6 +189,32 @@ describe('the crystal giving out (beats 5 to 7)', () => {
     step(w, [{ ...NO_INPUT, buttons: BTN.use }, NO_INPUT, NO_INPUT, NO_INPUT]); step(w, NO_INPUTS);
     expect(w.battery!.drive[0]).toBe(-1);
     expect(fire(w)).toBe(WELL.own);
+  });
+});
+
+describe("the crystal's state", () => {
+  it('fails worse as the flow falls, bursts for WELL.burst, lies dead, and is relit by the mending', () => {
+    const w = createWorld(1, 1, { room: 'battery' }), d = w.battery!;
+    const arrive = crystalState(w);
+    expect(arrive.is).toBe('failing'); expect(arrive.k).toBeGreaterThan(0.2);
+    d.flow[0] = 0.5;
+    expect(crystalState(w).k).toBeGreaterThan(arrive.k);
+    d.flow[0] = 0;
+    expect(crystalState(w)).toEqual({ is: 'failing', k: 1 });
+    d.wellT[1] = 1;
+    expect(crystalState(w).is).toBe('burst'); expect(crystalState(w).k).toBeLessThan(0.05);
+    d.wellT[1] = T(WELL.burst);
+    expect(crystalState(w)).toEqual({ is: 'burst', k: 1 });
+    d.wellT[1]++;
+    expect(crystalState(w)).toEqual({ is: 'dead', k: 0 });
+    d.wellT[2] = 1;
+    expect(crystalState(w).is).toBe('relit'); expect(crystalState(w).k).toBeLessThan(0.05);
+    d.wellT[2] = T(WELL.relit) + 100;
+    expect(crystalState(w)).toEqual({ is: 'relit', k: 1 });
+  });
+
+  it('is healthy where no battery is in play', () => {
+    expect(crystalState(createWorld(1, 1, { room: 'court' }))).toEqual({ is: 'healthy', k: 0 });
   });
 });
 

@@ -1,5 +1,7 @@
 /** The battery's end as a whole: its Fire for whoever is there, wherever they stand; who says what; and somebody saved leading the party west to the dark pylon. */
 import { describe, expect, it } from 'vitest';
+import { applyHit } from '../src/hit';
+import { floorDisc } from '../src/surfaces';
 import {
   BSTEP, BTN, EL, EV, KIND, LEAD_PHASE, NO_INPUT, PATIENTS, T, WELL, WEST_LEAD, captionNow, createWorld, crystalState, hashWorld, inFight, infused, leadBody, leadPhase, leadRoutes, leadWho, lineWho,
   markerOf, restore, routePoint, runeMax, siteOf, snapshot, step, wellDry, type PlayerInput, type World,
@@ -55,6 +57,61 @@ describe('the burst', () => {
     step(w, NONE.map((o, s) => (s === 1 ? { ...o, buttons: BTN.join } : o)));
     until(w, () => infused(w), 2);
     expect(runeMax(w, 1, EL.fire)).toBe(WELL.own);
+  });
+});
+
+describe('what must not stop it', () => {
+  it('bursts though the last goblin falls with nobody at a lotus', () => {
+    const w = world(1, 'well-failing'), { circles } = siteOf(w.def), b = w.bodies;
+    [b.x[0], b.y[0]] = circles[1];
+    step(w, NONE); step(w, [{ ...NO_INPUT, buttons: BTN.use }, NO_INPUT, NO_INPUT, NO_INPUT]);
+    until(w, () => w.enc.state[3] === 2, 30, () => { if (w.clock[0] % 60 === 0) for (let i = 4; i < b.kind.length; i++) if (inFight(w, i)) b.kind[i] = KIND.none; return NONE; });
+    for (let t = 0; t < T(6); t++) step(w, NONE); // the last group is out
+    step(w, [{ ...NO_INPUT, buttons: BTN.use }, NO_INPUT, NO_INPUT, NO_INPUT]);
+    expect(w.battery!.drive[0]).toBe(-1);
+    for (let i = 4; i < b.kind.length; i++) if (inFight(w, i)) b.kind[i] = KIND.none;
+    until(w, () => wellDry(w), 4);
+  });
+
+  it('lets healing through while nothing can hurt you', () => {
+    const w = world(1, 'burst');
+    until(w, () => wellDry(w), 3);
+    w.bodies.hp[0] = 50;
+    applyHit(w, 0, Uint8Array.from([0, 0, 0, 0, 0, 0, 0, 0, 0].map((_, k) => (k === EL.fire - 1 ? 1 : 0))), 0, { scale: 1, source: -1, dirX: 0, dirY: 0, push: 0 } as never);
+    expect(w.bodies.hp[0]).toBe(50);
+    applyHit(w, 0, Uint8Array.from([0, 0, 0, 0, 0, 0, 0, 0, 0].map((_, k) => (k === EL.life - 1 ? 1 : 0))), 0, { scale: 1, source: 0, dirX: 0, dirY: 0, push: 0, heal: true } as never);
+    expect(w.bodies.hp[0]).toBeGreaterThan(50);
+  });
+
+  it('is not lit by what the fight left burning, but by the next Fire', () => {
+    const w = world(1, 'repair'), [wx, wy] = siteOf(w.def).well!;
+    w.bodies.x[0] = wx; w.bodies.y[0] = wy - 8;
+    until(w, () => { if (w.battery!.mend[2]) return true; floorDisc(w, wx, wy, 1.5, EL.fire, 4); return false; }, WELL.wait + 1);
+    for (let t = 0; t < T(2); t++) step(w, NONE);
+    expect(crystalState(w).is).toBe('dead');
+    floorDisc(w, wx, wy, 1.5, EL.fire);
+    until(w, () => crystalState(w).is === 'relit', 1);
+  });
+
+  it('leads those who are there to the end while a friend is still far down the road', () => {
+    const w = world(2, 'repair'), b = w.bodies, [wx, wy] = siteOf(w.def).well!;
+    b.x[0] = wx; b.y[0] = wy - 6; b.x[1] = wx; b.y[1] = wy + 150;
+    until(w, () => w.battery!.mend[2] > 0, WELL.wait + 1);
+    b.burn[w.battery!.mend[2] - 1] = 60;
+    until(w, () => leadPhase(w, WEST_LEAD) === LEAD_PHASE.there, 60, () => {
+      const g = leadBody(w, WEST_LEAD), dx = g < 0 ? 0 : b.x[g] - b.x[0], dy = g < 0 ? 0 : b.y[g] - b.y[0], d = Math.hypot(dx, dy) || 1, go = d > 2.5 ? 127 : 0;
+      const back = w.clock[0] % 120 < 60 ? 60 : -60;
+      return [{ ...NO_INPUT, moveX: Math.round(dx / d * go), moveY: Math.round(dy / d * go) }, { ...NO_INPUT, moveX: back }, NO_INPUT, NO_INPUT];
+    });
+  });
+
+  it('has whoever was saved lead though everybody had run off too far for them to be at the gate', () => {
+    const w = world(1, 'repair', [sinking[0]]), [wx, wy] = siteOf(w.def).well!, k = PATIENTS.findIndex((p) => p.id === sinking[0]);
+    until(w, () => w.battery!.mend[2] > 0, WELL.wait + 1);
+    w.bodies.burn[w.battery!.mend[2] - 1] = 60;
+    w.bodies.x[0] = wx - 110; w.bodies.y[0] = wy + 5;
+    until(w, () => leadBody(w, WEST_LEAD) >= 0, 20);
+    expect(leadWho(w)).toBe(k);
   });
 });
 

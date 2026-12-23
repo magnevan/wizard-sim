@@ -2,10 +2,10 @@
 import { shieldLine } from './shield-line';
 import { Lotus } from './lotus';
 import * as THREE from 'three';
-import { TERRAIN, WALL, BSTEP, MAX_SEATS, WELL, crystalState, glassFront, pedestalNear, possessed, siteOf, wellDry, type BatterySite, type World } from '@wizard-sim/sim';
+import { TERRAIN, WALL, BSTEP, MAX_SEATS, WELL, crystalState, drained, glassFront, pedestalNear, possessed, siteOf, wellDry, type BatterySite, type World } from '@wizard-sim/sim';
 import { drainGlyph, glyphIds, runGlyph, setGlyphState } from '../world/kit-glyph';
 import { hasKitModel, kitModel, M } from '../world/kit-render';
-import { setWellLight } from '../world/kit-lights';
+import { stutter, type BatteryWell } from '../world/battery-well';
 
 /** u: where a head sits without the tower's model (kit.json setpiece.defence-tower's height, 8 m); with it, on its top. */
 const TOWER_H = 8 * M;
@@ -19,7 +19,7 @@ const WOOD = new THREE.MeshStandardMaterial({ color: 0x6b4f33, roughness: 0.9 })
 
 type Ground = (x: number, y: number, out?: THREE.Vector3) => THREE.Vector3;
 /** The kit scene that stands (kit-scene.ts): when it loaded, and its ground at a scene point, NaN where there is none. */
-type KitGround = { loadedAt: number; heightAt(x: number, z: number): number };
+type KitGround = { loadedAt: number; heightAt(x: number, z: number): number; wells: readonly BatteryWell[] };
 
 /** The battery's made models that have loaded, as bits: the tower, the flame head, the barricade. */
 const madeModels = (): number =>
@@ -29,8 +29,10 @@ const madeModels = (): number =>
 const RUN_FROM = 1, RUN = 3.2, RUN_FAR = 36;
 /** What a feed line and a lotus still have of their light as the crystal gives out: a third of the way less with each group beaten. */
 const FAILING = 0.7;
-/** s the lines take to dim a step; and, as the crystal bursts, for the last light to leave them for the lotuses. */
-const DIM = 0.6, LEAVE = 0.5;
+/** s of the last light swelling in the lines as the crystal bursts, and s it takes to leave them for the lotuses. */
+const SWELL = 0.12, LEAVE = 0.5;
+/** The lines' brightness while the crystal is whole again (kit-glyph.ts: 1 is lit). */
+const BRIM = 1.4;
 
 export class BatteryView {
   readonly group = new THREE.Group();
@@ -42,9 +44,10 @@ export class BatteryView {
   private circles: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
   private stakes = new THREE.Group();
   private feeds: string[] = [];
-  private feedLevel = -1;
-  /** The last light is leaving the lines (LEAVE). */
-  private drained = false;
+  /** The feed lines have been set once, so from now on they ease. */
+  private fed = false;
+  /** Their light is on its way out along them, or back. */
+  private moving = false;
   private world: World | null = null;
   /** Which of the battery's made models were loaded when it was built (madeModels()): built again once more load. */
   private made = -1;
@@ -74,25 +77,25 @@ export class BatteryView {
   /** Bring the battery's stand-ins up to the world (built once per room that has one). */
   sync(w: World, ground: Ground, kit: KitGround): void {
     if (!w.battery || !siteOf(w.def).towers.length || !siteOf(w.def).well) {
-      if (this.world) setWellLight(1);   // a well seen with no battery in play stands lit
+      if (this.world) for (const well of kit.wells) well.pose({ is: 'healthy', k: 0 }, 0);   // a well seen with no battery in play stands whole
       this.show(false); this.world = null; return;
     }
     // a room entered before its art loaded is built with stand-ins, and again once the models arrive
     // (and one entered from another scene's room, while that scene still stands, again on its own)
     if (siteOf(w.def) !== this.site || kit.loadedAt !== this.builtOn || (!this.site.lotus && madeModels() !== this.made)) this.build(w, ground, kit);
-    if (this.world !== w) { this.world = w; this.feedLevel = -1; }
+    if (this.world !== w) { this.world = w; this.fed = false; this.moving = false; }
     this.show(true);
     // the shield's channel and pylons wake with the glass: the battery's own till the breach, then all of them as it comes back past each
     const back = glassFront(w), whole = w.battery.wellT[2] === 0 && w.walls.type[0] === WALL.barrier && w.walls.owner[0] === TERRAIN;
     this.line?.update(back ?? (whole ? this.site!.gate[0] : Infinity), w.clock[0] / 60);
-    const b = w.battery, crystal = crystalState(w), failing = crystal.is === 'failing' ? crystal.k : 0, step = w.enc.state[1], on = w.enc.state[0] !== 0;
+    const b = w.battery, crystal = crystalState(w), gone = crystal.is === 'failing' ? drained(w) : 0, step = w.enc.state[1], on = w.enc.state[0] !== 0;
     const live = !wellDry(w) || b.wellT[2] >= Math.round(WELL.relit * 60);
     // each head points where its driver aims, else straight out
     for (let k = 0; k < this.heads.length; k++) {
       const s = b.drive.indexOf(k);
       const head = this.heads[k];
       if (head instanceof Lotus) {
-        head.pose(w, s, live, b.wellT[2] > 0, failing);
+        head.pose(w, s, live, b.wellT[2] > 0, gone);
         continue;
       }
       const f = s >= 0 && possessed(w, s) ? w.mode.possession!.face(w, s) : OUT;
@@ -107,19 +110,20 @@ export class BatteryView {
     }
     // the stakes break as the lesson moves on from your arrival
     this.stakes.visible = !on || step === BSTEP.arrive;
-    // the feed lines dim with the crystal and go dark as it bursts; lit again, its light runs out along them to the lotuses
-    const relit = b.wellT[2] / 60, leaving = !relit && b.wellT[1] > 0 && b.wellT[1] / 60 < LEAVE, level = crystal.is === 'relit' ? Math.min(1, Math.max(0.05, relit / WELL.relit)) : wellDry(w) ? 0 : 1 - FAILING * failing;
-    if (relit > 0 && relit < WELL.relit) for (const id of this.feeds) runGlyph(id, Math.max(0, relit - RUN_FROM) / RUN * RUN_FAR);
-    if (leaving) for (const id of this.feeds) drainGlyph(id, b.wellT[1] / 60 / LEAVE * RUN_FAR);
-    if (!leaving && this.drained) for (const id of this.feeds) setGlyphState(id, level, 0);
-    this.drained = leaving;
-    if (Math.abs(level - this.feedLevel) > 0.02 || (level === 1 && this.feedLevel < 1)) {
-      const fresh = this.feedLevel < 0;
-      this.feedLevel = level;
-      if (!leaving && (!relit || relit >= WELL.relit)) for (const id of this.feeds) setGlyphState(id, level, fresh || relit ? 0 : DIM);
-      // and the well's crystal (world/kit-lights.ts): lit while it flows, dark once it's dry
-      setWellLight(level);
+    const t = w.clock[0] / 60;
+    for (const well of kit.wells) well.pose(crystal, t);
+    // The feed lines dim with what the crystal has left, and cut in and out with it, one of them always out. As it bursts
+    // the last light swells and runs out along them to the lotuses; lit again, its light runs out along them once more.
+    const dry = b.wellT[1] / 60, relit = b.wellT[2] / 60, fails = crystal.is === 'failing' ? crystal.k : 0;
+    if (relit > 0 && relit < WELL.relit) { this.moving = true; for (const id of this.feeds) runGlyph(id, Math.max(0, relit - RUN_FROM) / RUN * RUN_FAR); }
+    else if (!relit && dry > SWELL && dry < SWELL + LEAVE) { this.moving = true; for (const id of this.feeds) drainGlyph(id, (dry - SWELL) / LEAVE * RUN_FAR); }
+    else {
+      const swells = !relit && dry > 0 && dry <= SWELL, level = relit || swells ? BRIM : dry ? 0 : 1 - FAILING * gone;
+      const dark = fails ? Math.floor(t / 1.5) % this.feeds.length : -1, fade = !this.fed || this.moving ? 0 : fails ? 0.12 : swells ? 0.08 : 0.6;
+      this.moving = false;
+      this.feeds.forEach((id, k) => setGlyphState(id, k === dark ? 0 : level * stutter(20 + k, t, fails), fade));
     }
+    this.fed = true;
   }
 
   private show(on: boolean): void { this.group.visible = on; if (this.line) this.line.fires.visible = on; }
@@ -128,7 +132,7 @@ export class BatteryView {
     this.group.clear();
     this.heads = []; this.circles = []; this.stakes = new THREE.Group();
     const site = siteOf(w.def);
-    this.site = site; this.made = madeModels(); this.builtOn = kit.loadedAt; this.feedLevel = -1;
+    this.site = site; this.made = madeModels(); this.builtOn = kit.loadedAt; this.fed = false;
     this.line?.dispose();
     this.line = site.lotus ? shieldLine(site, ground, (x, y) => { const p = ground(x, y); return kit.heightAt(p.x, p.z); }) : undefined;
     if (this.line) { this.group.add(this.line.group); this.effects.add(this.line.fires); }

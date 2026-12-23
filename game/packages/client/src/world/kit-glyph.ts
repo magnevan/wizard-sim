@@ -38,13 +38,13 @@ export const glyphIds = (): string[] => [...IDS.keys()];
 /** A built run's points, or undefined. */
 export const glyphPoints = (id: string): [number, number][] | undefined => PTS.get(id);
 /**
- * Set a run's brightness by its scene id: a state (lit, dim, dark) or a level from 0 (bare carving) to 1 (lit), eased
+ * Set a run's brightness by its scene id: a state (lit, dim, dark) or a level from 0 (bare carving) to 1 (lit) and up to 1.5 (brimming), eased
  * there over `fade` seconds (0: at once). Returns false if no such run is built. For the game to relight lines one by one.
  */
 export function setGlyphState(id: string, state: GlyphState | number, fade = GLYPH.fade): boolean {
   const i = IDS.get(id);
   if (i === undefined) return false;
-  TARGET[i] = typeof state === 'number' ? Math.max(0, Math.min(1, state)) : GLYPH_LEVEL[state];
+  TARGET[i] = typeof state === 'number' ? Math.max(0, Math.min(1.5, state)) : GLYPH_LEVEL[state];
   FADE[i] = fade;
   if (fade <= 0) LEVEL[i] = TARGET[i];
   return true;
@@ -112,7 +112,7 @@ const FRAG = /* glsl */ `
   void main() {
     #include <logdepthbuf_fragment>
     float s = vG.x, hw = vG.w, run = vG.z, B = vB, front = 0.0;
-    if (vB > 1.5) { float past = vB - 2.0 - s; B = smoothstep(0.0, 1.2, past); front = B * smoothstep(4.0, 0.6, past); }   // (runGlyph)
+    if (vB > 1.5) { float past = vB - 2.0 - s; B = 1.4 * smoothstep(0.0, 1.2, past); front = min(B, 1.0) * smoothstep(4.0, 0.6, past); }   // (runGlyph)
     if (vB < -0.5) { float past = s + 1.0 + vB; front = smoothstep(7.0, 1.2, past); B = smoothstep(0.0, 1.2, past) * mix(0.3, 1.0, front); front *= B; }   // (drainGlyph)
     // the swell running out from the start: slow, long, a broad bright crest
     float swell = pow(0.5 + 0.5 * sin(6.2832 * (s / 16.0 - uTime * 0.2)), 5.0);

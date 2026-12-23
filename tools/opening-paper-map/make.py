@@ -190,7 +190,7 @@ def world(uid, view):
     for vx, vy in [v for v, _ in ZONES]:      # one screen: 15 u to each side, 13.6 up, 7.6 down
         A(f'<rect x="{vx - 15}" y="{vy - 13.6}" width="30" height="21.2" class="frame"/><circle cx="{vx}" cy="{vy}" r="1.6" class="eye"/>')
     # seams: where one map hands over to the next
-    SEAMS = [(-95, -47), yard_gate, (10, -98), cEdge, cNedge, gorge_gate, iN, iE, back_gate, (BX + 42, BY + 72), (BX, -196), stair_top, slide, road_top]
+    SEAMS = [(-95, -47), yard_gate, (10, -98), cEdge, cNedge, gorge_gate, iN, iE, back_gate, (BX + 42, BY + 72), (BX, -196), (-148, -4), (-171, -1), road_top]
     # heights, in metres against the courtyard's gates (proposals for the grey walk to test)
     HEIGHTS = [('0 m', -14, -92), ('0 m', 22, -126), ('+4 m', -150, -172), ('+6 m', BX + 14, BY + 62), ('−10 m', 252, -132), ('0 m', 165, -146),
                ('−8.5 m', IX + 40, IY + 8), ('−12 m', -157, 46), ('0 m', -150, -66)]
@@ -272,7 +272,7 @@ def world(uid, view):
     lab('the causeway,|a gap of 16 u in it', -186, 56, 'middle'); lab('the lamp tower|on its islet', -216, 44, 'middle')
     # the cliff road
     dn('The cliff road', -214, -84, 'not built · 12 m up from the quay')
-    lab('the rockslide: shut|until you own Earth', -192, -12, 'end'); lab('the slide: blast it|off the road', -214, -47); lab('the dark anchor: wash|it clear with Water', -268, -58)
+    lab('the rockslide:|shut for now', -192, -12, 'end'); lab('the slide: blast it|off the road', -214, -47); lab('the dark anchor: wash|it clear with Water', -268, -58)
     lab('archers on the tier above', -218, -70, 'middle'); lab('anchor stones|at each bend', -176, -31)
     lab('a real climb on the cliff face the camera sees best.|You come home by the west gate, not the sea landing', -300, -96, 'start', True)
     return '\n'.join(o)

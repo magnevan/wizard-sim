@@ -11,7 +11,7 @@ topic: The opening and the battery
 
 - The sea was the academy's wall on this side. The icehouse keeps the academy's food cold with a Cold well. It runs wild and freezes the bay, and goblins walk in over the ice.
 - The quay runs north to south along the courtyard's west wall, 12 m below it. The bay lies west of it, beside the wizards on the screen and never below them.
-- One stair comes down beside the wall from the west gate's road. Its foot is halfway between the two places you go: the icehouse at the quay's north end, and the causeway at its south end.
+- One stair comes down beside the wall from the west gate's road. Its foot is between the two places you go, nearer the second: the icehouse at the quay's north end, and the causeway at its south end.
 - The icehouse stands half in the cliff. Four wizards fit inside round its crystal, and nothing between them and the camera is tall enough to hide them.
 - The causeway to the lamp tower's islet has a gap of 16 u in it.
 - The cliff road starts at the quay's north end. It loses its lowest straight, and a rockslide shuts its foot for now, wide enough that ice on the bay won't lead round it.

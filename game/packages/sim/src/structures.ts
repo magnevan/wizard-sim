@@ -19,8 +19,8 @@
  *   Self   an aura around you (fire burns, cold chills, life regenerates, lightning arcs...). Alone: Haste.
  */
 import { compile, WALL, solidWall, type SpellSpec } from './compile';
-import { CASTING, GEAR, DISRUPT, PERKS, RHYTHM, SHAPES, STATUS, STRUCT, T } from './config';
-import { EL, KEYED_EL, N_EL, formOf, poolCost, queueFromCounts, slotHolds } from './elements';
+import { CASTING, COMBAT, DAMAGE, GEAR, DISRUPT, PERKS, RHYTHM, SHAPES, STATUS, STRUCT, T } from './config';
+import { EL, KEYED_EL, N_EL, formCurve, formOf, poolCost, queueFromCounts, slotHolds } from './elements';
 import { burstEvent, channelTick, fireSpell, jumpTarget, nearest } from './effects';
 import { heldBlow } from './blows';
 import { hit, hitOpts, payloadOf, spellPayload, stored } from './payload';
@@ -43,10 +43,10 @@ function restCounts(spec: SpellSpec): Uint8Array {
 // ---- Shield ------------------------------------------------------------------------------------
 
 /** One Ice rune, as a hit: the Spike aura's stab. */
-const SPIKE = payloadOf(compile(['ice'], 'place'));
-const SHOCK = payloadOf(compile(['lightning'], 'force'));
+const SPIKE = spellPayload(compile(['ice'], 'place'));
+const SHOCK = spellPayload(compile(['lightning'], 'force'));
 /** One Steam rune (a Water and a Fire), as a hit: the Steam veil's scald. */
-const STEAM = payloadOf(compile(['water', 'fire'], 'place'));
+const STEAM = spellPayload(compile(['water', 'fire'], 'place'));
 /** One Arcane rune, as a hit: a charged wall's burst is its stored magic as that rune's damage times a scale. */
 const ARCANE = payloadOf(compile(['arcane'], 'place'));
 const ARCANE_RUNE = new Uint8Array(N_EL).fill(0, 0, N_EL);
@@ -461,7 +461,7 @@ export function tickStructures(w: World): void {
   // Curtains pulse their elements on whoever stands in them (a Life curtain is a healing zone);
   // coated rock pulses its coat on whoever touches it (a Life wall heals those sheltering against
   // it, and the enemies bashing it too; a Fire wall burns them). The Earth is the wall itself.
-  // An ice wall is all spikes: whoever presses against it is stabbed by its Ice (and the rest), harder (spikeScale).
+  // An ice wall is all spikes: whoever presses against it is stabbed by its Ice (and the rest).
   for (let k = 0; k < MAX_WALLS; k++) {
     const ty = wl.type[k];
     if ((ty !== WALL.curtain && !solidWall(ty)) || (tick - wl.born[k]) % 30 !== 0) continue;
@@ -477,7 +477,7 @@ export function tickStructures(w: World): void {
     const harm = els.slice(); harm[EL.life - 1] = 0; harm[EL.arcane - 1] = 0; // Arcane in a coat resists disruption and doesn't bite
     const harmful = harm.some((n) => n > 0);
     // A body touching several segments of the same wall is pulsed once.
-    const scale = ty === WALL.ice ? STRUCT.spikeScale : 0.4;
+    const scale = STRUCT.touchPower;
     const touches = (i: number, j: number) => segDist(b.x[i], b.y[i], wl.x1[j], wl.y1[j], wl.x2[j], wl.y2[j])[0] <= b.r[i] + 0.35;
     for (let i = 0; i < b.kind.length; i++) {
       if (wl.type[k] !== ty) break; // the coat ran out on this segment
@@ -491,7 +491,7 @@ export function tickStructures(w: World): void {
         else if (harmful) coatBite(w, k, i); // each bite spends some of the coat
         continue;
       }
-      hit(w, i, stored(els, 0, heal ? PF.heal : 0, 0, heal ? EL.life : 0), hitOpts(payloadOf(compile(queueFromCounts(els), 'place')), wl.owner[k], scale));
+      hit(w, i, stored(els, 0, heal ? PF.heal : 0, 0, heal ? EL.life : 0), { ...hitOpts(spellPayload(compile(queueFromCounts(els), 'place')), wl.owner[k], scale), shatter: false });
     }
   }
 
@@ -588,11 +588,11 @@ export function tickStructures(w: World): void {
         const target = dv.heal[k] ? nearest(w, ox, oy, STRUCT.orbitStrike, [owner], b.team[owner]) : nearestFoe(w, ox, oy, STRUCT.orbitStrike, owner);
         if (target < 0) continue;
         const spec = deviceSpell(w, k, 'force');
-        const p = payloadOf(spec);
+        const p = spellPayload(spec);
         const dx = b.x[target] - ox, dy = b.y[target] - oy, d = len(dx, dy) || 1;
-        // all the orbs one cast made strike orbitPower x its spell between them, a spray element's with its one-shot blast
+        // all the orbs one cast made strike orbitPower times between them, each at an orb's number
         let made = 0; for (let e = 0; e < N_EL; e++) if (e !== EL.sigil - 1) made += dv.els[k * N_EL + e];
-        hit(w, target, p, hitOpts(p, owner, (STRUCT.orbitPower * orbBlast(spec)) / Math.max(1, made), dx / d, dy / d));
+        hit(w, target, p, hitOpts(p, owner, (STRUCT.orbitPower * (spec.heal ? 1 : STRUCT.orbPower)) / Math.max(1, made), dx / d, dy / d));
         // text: tells the sound an orb's strike from a turret's arc (events aren't in the state hash)
         w.events.push({ tick, kind: 'zap', who: owner, x: ox, y: oy, x2: b.x[target], y2: b.y[target], look: dv.look[k], ev: EV.orbital, text: 'orbital' });
         dv.charges[k]--;
@@ -626,8 +626,8 @@ export function tickStructures(w: World): void {
         if (h > 0) { b.hp[t] += h; w.events.push({ tick: w.clock[0], kind: 'heal', who: t, src: i, x: b.x[t], y: b.y[t], amount: h, look: EL.life }); }
       }
       if (t === i) continue;
-      if (steam && foe) hit(w, t, STEAM, hitOpts(STEAM, i, STRUCT.steamAura * steam, (b.x[t] - b.x[i]) / (d || 1), (b.y[t] - b.y[i]) / (d || 1)));
-      if (harms && fire > steam && (foe || !shapes(w, i))) ignite(w, t, STATUS.burnAura * (fire - steam), i, T(1.5)); // each half second: burning at 6 a second a Fire rune while you stay close
+      if (steam && foe) hit(w, t, STEAM, hitOpts(STEAM, i, auraScale(EL.fire, steam), (b.x[t] - b.x[i]) / (d || 1), (b.y[t] - b.y[i]) / (d || 1)));
+      if (harms && fire > steam && (foe || !shapes(w, i))) ignite(w, t, auraScale(EL.fire, fire - steam) * DAMAGE.fire * (1 + STATUS.burnShareFire), i, T(1.5)); // each half second, a Fire hit all as burn
       if (foe && cold) {
         addChill(w, t, 2.5 * cold);
         if (!water) tryFreeze(w, t); // Cold on the wet, as in hit.ts; a Mist + Frost aura can't do both
@@ -641,6 +641,9 @@ export function tickStructures(w: World): void {
   }
 }
 
+/** An aura's half-second hit with `n` runes of element `id`: auraPower, each extra rune worth what it is in any spell. */
+const auraScale = (id: number, n: number): number => STRUCT.auraPower * formCurve(id, n, COMBAT.formScaling);
+
 /**
  * The Spike aura's stab on body `t`: an Ice hit (its damage, a little chill, and a freeze if they were already wet). With a
  * Mist aura too, the wet it leaves is hidden from the stab: one aura can't do both.
@@ -648,7 +651,7 @@ export function tickStructures(w: World): void {
 function spikeStab(w: World, i: number, t: number, ice: number, water: number): void {
   const b = w.bodies, wet = b.wet[t], soak = b.soak[t];
   if (water) b.wet[t] = 0;
-  hit(w, t, SPIKE, hitOpts(SPIKE, i, STRUCT.spikeAura * ice));
+  hit(w, t, SPIKE, { ...hitOpts(SPIKE, i, auraScale(EL.ice, ice)), shatter: false });
   if (water && b.wet[t] === 0) { b.wet[t] = wet; b.soak[t] = soak; }
 }
 
@@ -657,6 +660,7 @@ function spikeStab(w: World, i: number, t: number, ice: number, water: number): 
  * friendly radius (STRUCT.auraFriendShare), each the wettest first, then the nearest.
  */
 function shockAura(w: World, i: number, n: number): void {
+  const scale = STRUCT.shockAura * formCurve(EL.lightning, n, COMBAT.formScaling);
   const b = w.bodies;
   for (const friend of [false, true]) {
     const reach = friend ? STRUCT.auraRadius * STRUCT.auraFriendShare : STRUCT.auraRadius;
@@ -664,7 +668,7 @@ function shockAura(w: World, i: number, n: number): void {
     if (best < 0) continue;
     const dx = b.x[best] - b.x[i], dy = b.y[best] - b.y[i], d = len(dx, dy);
     w.events.push({ tick: w.clock[0], kind: 'zap', who: i, x: b.x[i], y: b.y[i], x2: b.x[best], y2: b.y[best], look: EL.lightning, text: 'aura' });
-    hit(w, best, SHOCK, d > 1e-6 ? hitOpts(SHOCK, i, STRUCT.shockAura * n, dx / d, dy / d) : hitOpts(SHOCK, i, STRUCT.shockAura * n));
+    hit(w, best, SHOCK, d > 1e-6 ? hitOpts(SHOCK, i, scale, dx / d, dy / d) : hitOpts(SHOCK, i, scale));
   }
 }
 
@@ -780,14 +784,6 @@ export function fullMask(w: World, seat: number): number {
   let m = 0;
   for (let e = 1; e <= N_EL; e++) if (w.seats.runes[seat * N_EL + e - 1] >= poolCap(w, seat, e)) m |= 1 << e;
   return m;
-}
-
-/** What an orb's one hit is multiplied by, by its lead element (STRUCT.orbFire...). */
-export function orbBlast(spec: SpellSpec): number {
-  if (spec.form === EL.arcane && !spec.heal) return STRUCT.orbArcane;
-  if (spec.form === EL.ice) return STRUCT.orbIce;
-  if (spec.form === EL.fire || (spec.scald && spec.form === EL.water)) return STRUCT.orbFire;
-  return spec.form === EL.cold && !spec.freeze ? STRUCT.orbCold : 1;
 }
 
 function nearestFoe(w: World, x: number, y: number, r: number, owner: number): number {

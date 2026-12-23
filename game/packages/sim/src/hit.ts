@@ -23,7 +23,7 @@ export interface HitOpts {
   freeze: boolean;
   /** From a conjured weapon: damage by weaponRunes instead of the forms' curves. */
   arm?: boolean;
-  /** From a cast spell: DAMAGE per rune, and `scale` carries its form's number. Anything else hits by GEAR. */
+  /** From a spell, or an orb, aura or wall one made: DAMAGE per rune, and `scale` carries its form's number. Anything else hits by GEAR. */
   spell?: boolean;
   /** Body index of the caster, or -1. */
   source: number;
@@ -39,6 +39,8 @@ export interface HitOpts {
   frontal?: boolean;
   /** False: Earth in it doesn't knock the body down (Bruise, Earth on yourself). */
   down?: boolean;
+  /** false: Ice in it doesn't shatter the frozen (an aura's or a wall's steady stab would undo a friend's freeze). */
+  shatter?: boolean;
   /**
    * A weapon blow's physical damage (blows.ts). Stone armour's slab meets it together with the elements' damage, so one
    * blow wears one slab, and then sets `met`: the physical damage is in what this hit deals (its share of what breaks
@@ -259,7 +261,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     }
   }
   // Ice breaks what is frozen, as Earth does below; the thawed body keeps the chill it had left
-  if (ice && o.spell && b.frozen[t]) { dmg *= STATUS.shatterMult; b.frozen[t] = 0; w.events.push({ tick, kind: 'shatter', who: t, x: b.x[t], y: b.y[t] }); }
+  if (ice && o.spell && o.shatter !== false && b.frozen[t]) { dmg *= STATUS.shatterMult; b.frozen[t] = 0; w.events.push({ tick, kind: 'shatter', who: t, x: b.x[t], y: b.y[t] }); }
   const noChill = guard > 0 && warm(w, tSeat);
   if ((cold || ice) && !noChill) {
     b.burn[t] = 0;

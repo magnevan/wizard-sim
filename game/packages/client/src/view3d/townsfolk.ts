@@ -64,6 +64,8 @@ const FOLK: Record<string, Person[]> = {
 };
 // the one world has the infirmary's scene set into it, its pieces named `infirmary.<src>` (tools/kit/compose.py)
 FOLK.opening = FOLK.infirmary.map((p) => ({ ...p, at: `infirmary.${p.at}` }));
+// the gardener on the walk to the main gate, knocked down by the goblins, pointing the way they ran
+FOLK.opening.push({ slug: 'groundskeeper', at: 'garden-barrow', move: 'point', along: 0.6, side: -4.6, turn: -Math.PI / 2, props: [] });
 // two of the guards' yard's soldiers, by the wall across from the orderly, well off the drum's ring and north of the
 // sergeant's place: the young one at his sword cut by the weapon rack (as near the wall as his swing clears it), the one
 // with his arm in a sling watching from the bench. As the drum breaks loose they leap up and away from it.

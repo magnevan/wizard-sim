@@ -420,11 +420,22 @@ export const stamping = (w: World, i: number): boolean => {
     && len(X(w, b.x[i]) - f.spotX[i], Y(w, b.y[i]) - f.spotY[i]) <= FLAME.onHeap && paneInWay(w, i) < 0;
 };
 
-/** Sends a stamper over the causeway: mostly to the part of the cart one pane covers, the fourth to the guard's end. */
+/** Where stampers stand along the cart, from its middle, u: the first four's, then between and beyond them when a big party has more coming. */
+const STAMP_AT = [-0.9, 1, -2.2, 2.9, 0.05, 1.95, -3.3];
+
+/**
+ * Sends a stamper over the causeway: mostly to the part of the cart one pane covers, the fourth to the guard's end. Each
+ * gets a spot nobody has, while there is one: two on one spot push each other off it. why: code/2026-12-23-elbow-room
+ */
 function send(w: World): void {
+  const f = w.flame!, had = (at: number): boolean => {
+    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if ((f.tag[i] === FTAG.stamper || f.tag[i] === FTAG.angry) && w.bodies.kind[i] === KIND.enemy && Math.abs(f.spotX[i] - CART_MID - at) < 0.1) return true;
+    return false;
+  };
   let sent = 0;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.flame!.tag[i] === FTAG.stamper && w.bodies.kind[i] === KIND.enemy) sent++;
-  const end = [-0.9, 1, -2.2, 2.9][sent & 3];
+  let end = STAMP_AT[sent & 3];
+  if (had(end)) end = STAMP_AT.find((at) => !had(at)) ?? end;
   body(w, enemyAt(w, ARCH.swarmer, CART_MID + end * 1.2, FLAME.lineY - FLAME.from, { face: 0.25 }), FTAG.stamper, CART_MID + end, FLAME.lineY - 0.3);
 }
 

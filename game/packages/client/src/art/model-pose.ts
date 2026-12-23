@@ -87,6 +87,8 @@ export interface LivePose {
    * that strikes off its own facing, as the jab's thrust drives 49° to the left, is turned so the strike runs along it.
    */
   turn?: number;
+  /** Looking this far (radians, + to its right) to a side of where it is going, whatever it does: the head goes most of it and the chest comes round after. */
+  glance?: number;
   /** The guard slung behind the shoulder (0..1): a two-handed weapon (the bow, the maul) leaves it on the back. By default 1 while the bow shoots. */
   sling?: number;
   /** The props to show by name (ModelMeta.props); the rest are hidden. By default the model's `show`, else all. */
@@ -542,7 +544,7 @@ export function instance(slug: string, m: Model, look: Look): Inst {
   // the guard arm's standing pose: the walk's first frame (what a body standing still holds), read once
   const pin: Inst['pin'] = { bones: ['LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand'].map((n) => body.getObjectByName(n)).filter((o): o is THREE.Object3D => !!o), stand: [] };
   const walkAction = actions.get('walk');
-  if (walkAction && m.meta.props?.some((pr) => !/Hand$/.test(pr.bone))) {
+  if (walkAction && m.meta.props?.some((pr) => /^Left/.test(pr.bone) && !/Hand$/.test(pr.bone))) {
     walkAction.reset().play(); walkAction.time = 0; mixer.update(0);
     pin.stand = pin.bones.map((b) => b.quaternion.clone());
     walkAction.stop();
@@ -644,6 +646,18 @@ function rodBetween(mesh: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3): void 
   mesh.updateMatrixWorld(true);
 }
 
+const GLANCE = [['Spine02', 0.3], ['neck', 0.3], ['Head', 0.4]] as const;
+/** Turns the chest, neck and head about the vertical, each its share of `by`. */
+function glance(inst: Inst, by: number): void {
+  for (const [name, share] of GLANCE) {
+    const bone = inst.root.getObjectByName(name);
+    if (!bone?.parent) continue;
+    bone.parent.updateWorldMatrix(true, false);
+    v1.set(0, 1, 0).applyQuaternion(bone.parent.getWorldQuaternion(bq).invert());
+    bone.quaternion.premultiply(bq2.setFromAxisAngle(v1, -by * share));
+  }
+}
+
 /** Poses an instance: the clip at its time, the clip's body turn, the hips held over the feet as the bake does. */
 export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   const clipName = m.clips.has(p.move) ? p.move : 'walk';
@@ -696,6 +710,7 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
     bq2.setFromAxisAngle(v1, (-p.turn * Math.PI) / 180);
     inst.hips.quaternion.premultiply(bq2); inst.hips.position.applyQuaternion(bq2);
   }
+  if (p.glance) glance(inst, p.glance);
   const looping = !!m.meta.clips[clipName]?.stride;   // walk and run wrap round: their time going back is no cut
   blendPose(inst, key, p, 0, looping);
   place(inst, m, p);
@@ -926,7 +941,7 @@ const PIN = 0.85;
  * so a cast is one-handed and a run still pumps one arm. Blocking, death and the guard's own clips leave the arm alone (k 0).
  */
 function pinGuardArm(inst: Inst, k: number): void {
-  if (k <= 0 || !inst.pin.stand.length || !inst.carriers.some((c) => !c.held && c.node.visible)) return;
+  if (k <= 0 || !inst.pin.stand.length || !inst.carriers.some((c) => !c.held && c.left && c.node.visible)) return;
   inst.pin.bones.forEach((b, j) => b.quaternion.slerp(inst.pin.stand[j], PIN * k));
 }
 

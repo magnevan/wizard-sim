@@ -1,7 +1,7 @@
 """Walls and fences drawn as runs (a scene's `fence` objects), laid out by rule so they follow any layout.
 
 A run is a path of corners on the map: {kind: fence, id, name?, style, pts: [[x, y], ...], gates?: [{at: [x, y], w?, kind?,
-shut?, swing?}], h?}. The compiler (compile.py calls fences()) turns each into one `fence.run` instance; the renderer
+shut?, swing?}], bent?: [[x, y], ...], h?}. The compiler (compile.py calls fences()) turns each into one `fence.run` instance; the renderer
 (game/packages/client/src/world/kit-fence.ts) draws its parts to size from repeated pieces made in code (posts, piers,
 panels, coping, caps, gate leaves), and room.py turns its solid stretches into walls. Nothing here is a model: a run
 changes with the layout, so its parts are fitted to it, the way a pipe is.
@@ -18,13 +18,16 @@ The layout, along the run (all in u, heights in metres):
 - gates: [x0, y0, x1, y1, ground, kind, shut] and, when the gate gives `swing` (degrees, the way kit-fence.ts SWING
   turns), that swing: an opening with its leaves (open unless shut). A gate with a swing has its open leaves stand
   solid (room.py fence_walls): a road's gate swung back along the road's edges (style gateway, leaves `grand`).
+- bent (style railing): the spans, by index, whose iron somebody has climbed over and bent down to the run's left, each
+  the one nearest a point of the object's `bent`. The low wall under them stands, so nobody walks through; a pier
+  between two of them has lost its cap (kit-fence.ts bentIron).
 
 Ground is the topmost terrace under a point, or a flight's slope over it (a stair counts as a slope, so a fence beside
 one racks or steps with it rather than stepping on every tread).
 
 Checks: fence-style (no such style), fence-point (fewer than two points, off the map, over no floor), fence-gate (a gate
 off its run, narrower than its style allows, wider than its straight stretch holds, overlapping another, or left out
-because it would fall on a station; a gate is always either kept or reported, never walled in silence), fence-building (a run through a building, away from an
+because it would fall on a station; a gate is always either kept or reported, never walled in silence), fence-bent (a bend off its run, or on a run that isn't a railing), fence-building (a run through a building, away from an
 end that stops at it) and the warning fence-setpiece (through a set piece).
 """
 import math
@@ -257,6 +260,12 @@ def fences(objs, floor_u, T, G, nx, ny, flights, placed, footprint, b_geo, err, 
             else:
                 spans.append([round(a.x, 4), round(a.y, 4), round(g0, 3), round(b.x, 4), round(b.y, 4), round(g1, 3)])
 
+        bent = set()
+        for q in o.get('bent') or []:
+            d, k = min((LineString([(a[0], a[1]), (a[3], a[4])]).distance(Point(q[0] * G, q[1] * G)), k) for k, a in enumerate(spans)) if spans else (9, 0)
+            if o.get('style') != 'railing' or d > 1.5: err('fence-bent', f"{label(o)}: no railing to bend at ({q[0]},{q[1]})", tuple(q[:2]), [o['id']]); continue
+            bent.add(k)
+
         # checks: through a building or set piece, away from the ends that stop at one
         flagged = set()
         for what, sid, poly in solids:
@@ -275,5 +284,5 @@ def fences(objs, floor_u, T, G, nx, ny, flights, placed, footprint, b_geo, err, 
         out.append(dict(p='fence.run', x=round(P[0][0], 4), y=round(P[0][1], 4), h=min(min(p_[2], p_[3]) for p_ in posts), rot=0,
                         src=o['id'], name=label(o), style=o.get('style', 'field'), hm=hm, thick=st['thick'],
                         pts=[[round(x, 4), round(y, 4)] for x, y in P], closed=1 if r['closed'] else 0,
-                        ends=r['ends'], posts=posts, spans=spans, gates=gate_out))
+                        ends=r['ends'], posts=posts, spans=spans, gates=gate_out, **({'bent': sorted(bent)} if bent else {})))
     return out

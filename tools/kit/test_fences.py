@@ -13,6 +13,13 @@ import compile as C  # noqa: E402
 BASE = json.load(open(os.path.join(HERE, 'scenes', 'patch-fences.scene.json'), encoding='utf-8'))
 
 
+def scene(*objects):
+    """Compile the patch's ground with only these objects."""
+    sc = copy.deepcopy(BASE)
+    sc['objects'] = [o for o in sc['objects'] if o['kind'] == 'marker'] + [dict(id=f'o{i}', **o) for i, o in enumerate(objects)]
+    return C.compile_scene(sc)
+
+
 def run(*fences):
     """Compile the patch's ground with only these fences: (each run's gates, the fence findings)."""
     sc = copy.deepcopy(BASE)
@@ -47,6 +54,34 @@ class Gates(unittest.TestCase):
         laid, found = run(dict(style='garden', pts=[[2, 3], [4, 3]], gates=[dict(at=[3, 3])]))
         self.assertEqual(laid[0], [])
         self.assertEqual([f['code'] for f in found], ['fence-gate'])
+
+
+class Bent(unittest.TestCase):
+    PTS = [[4, 10], [24, 10]]
+
+    def test_the_span_nearest_each_point_is_bent(self):
+        r = scene(dict(kind='fence', style='railing', pts=self.PTS, bent=[[8, 10], [8.1, 10.2], [20, 10]]))
+        run = next(i for i in r['instances'] if i['p'] == 'fence.run')
+        self.assertEqual(len(run['bent']), 2)   # two points on one span bend it once
+        self.assertTrue(all(0 <= k < len(run['spans']) for k in run['bent']))
+        self.assertFalse([f for f in r['findings'] if f['code'] == 'fence-bent'])
+
+    def test_a_bend_with_no_railing_there_is_reported(self):
+        for style, at in (('railing', [8, 14]), ('garden', [8, 10])):
+            r = scene(dict(kind='fence', style=style, pts=self.PTS, bent=[at]))
+            self.assertEqual(len([f for f in r['findings'] if f['code'] == 'fence-bent']), 1, (style, at))
+            self.assertFalse([i for i in r['instances'] if i.get('bent')])
+
+
+class Trample(unittest.TestCase):
+    def test_a_trample_is_one_run_on_the_floor_and_blocks_nothing(self):
+        r = scene(dict(kind='trample', pts=[[8, 10], [12, 11]], prints=3, soil=True))
+        t = [i for i in r['instances'] if i['p'] == 'ground.trample']
+        self.assertEqual([(len(i['pts']), i['prints'], i['soil']) for i in t], [(2, 3, True)])
+
+    def test_one_off_every_floor_is_reported(self):
+        for pts in ([[8, 10]], [[8, 10], [-40, 10]]):
+            self.assertEqual(len([f for f in scene(dict(kind='trample', pts=pts))['findings'] if f['code'] == 'trample-point']), 1, pts)
 
 
 if __name__ == '__main__':

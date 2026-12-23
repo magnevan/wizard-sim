@@ -27,8 +27,8 @@ def frame(x, y):
     return Matrix((x, y, x.cross(y))).transposed()
 
 
-def load(slug):
-    """The body's rig and mesh, in metres, standing in its Idle's first frame."""
+def load(slug, start='idle'):
+    """The body's rig and mesh, in metres, standing in the first frame of its Idle (or of the clip whose name has `start` in it)."""
     old = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=os.path.join(OUT, slug, 'clips.glb'))
     new = [o for o in bpy.data.objects if o not in old]
@@ -43,7 +43,7 @@ def load(slug):
     ad = arm.animation_data
     for t in list(ad.nla_tracks): ad.nla_tracks.remove(t)
     for pb in arm.pose.bones: pb.rotation_mode = 'QUATERNION'
-    act = next(a for a in bpy.data.actions if a.name.lower().startswith('idle'))
+    act = next(a for a in bpy.data.actions if start in a.name.lower())
     ad.action = act
     if len(act.slots): ad.action_slot = act.slots[0]
     bpy.context.scene.frame_set(0); bpy.context.view_layer.update()

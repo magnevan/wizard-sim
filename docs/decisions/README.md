@@ -307,6 +307,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-23 · [A basin's wall is a run of steps with another profile, and round steps are a piece of their own](code/2026-12-23-a-basins-wall-is-steps.md)
 - 2026-12-23 · [The battery's gulps are one function of time and distance, read by the lines, the lotuses and the flames](code/2026-12-23-battery-gulps.md)
+- 2026-12-23 · [The battery's tower is built in code, in the walls' own stone](code/2026-12-23-battery-tower-in-code.md)
 - 2026-12-23 · [A crowd's falls are planned together, from the tick's deaths alone](code/2026-12-23-crowd-deaths.md)
 - 2026-12-23 · [A faint glow keeps the grade's lift under it](code/2026-12-23-faint-glow-keeps-the-lift.md)
 - 2026-12-23 · [Floor fire is drawn in patches, each on its own ground](code/2026-12-23-fire-floor-patches.md)
@@ -316,6 +317,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [A low bank is sloping earth with boulders, not a small cliff](code/2026-12-23-low-banks.md)
 - 2026-12-23 · [The mill's wheel is made in code](code/2026-12-23-mill-wheel.md)
 - 2026-12-23 · [Whoever joins the scene in play waits, undrawn, until its shaders are ready](code/2026-12-23-newcomers-wait-for-shaders.md)
+- 2026-12-23 · [No piece of rail is left standing at the turn between two ramps](code/2026-12-23-no-rail-left-at-a-ramps-turn.md)
 - 2026-12-23 · [The leaf shade draws the same pattern on every graphics card, with soft edges](code/2026-12-23-one-leaf-pattern-everywhere.md)
 - 2026-12-23 · [A ravine's rock is built from the bank's line, out over the water](code/2026-12-23-ravine-banks.md)
 - 2026-12-23 · [A shield's and a ward's looks compile in the background, and simpler glass stands in until they are ready](code/2026-12-23-shields-ready-soon-after-load.md)

@@ -61,6 +61,7 @@ const SANDBOX: Mode = {
 const SURVIVE: Mode = {
   id: 'survive',
   shaping: true,
+  navRoom: true,
   state: (w) => { w.run = newRun(); },
   setup: (w) => lull(w),
   press: (w, inputs) => { survivePress(w, inputs); },
@@ -389,7 +390,7 @@ function withAmbush(m: Mode): Mode {
 export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: withTalk(DRUM_MODE), flame: FLAME_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withTalk(withCaptive(withGuide(withTeach(withDrill(withAmbush(withRoad(withInfirmary(OPENING_MODE)))))))) };
 
 const ROOM_MODE: Readonly<Record<Room, ModeId>> = {
-  sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', drum: 'drum', flame: 'flame', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'opening',
+  sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', drum: 'drum', flame: 'flame', crossing: 'survive', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'opening',
 };
 
 export const modeOf = (room: Room): Mode => MODES[ROOM_MODE[room]];

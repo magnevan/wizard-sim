@@ -4,7 +4,7 @@
  * (scripts/arcane3d-clips.mjs's clips), and with ?clip=1 a shot's spell is filmed (window.__seek,
  * scripts/cold3d-clips.mjs).
  */
-import { AIM_UNIT, BSTEP, WELL, DRUM_PHASE, ARCH, ARCHETYPES, BOUT_PHASE, BS, BTN, DA, DID, EL, KIND, MAX_BODIES, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, DS, ORDERLY, T, YARD_LESSON, benchAt, breakLoose, LESSON, LESSON_PHASE, TS, lampSpent, lineBegun, orderlyAt, orderlyPlace, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, strawPos, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, LINES, lineId, linePlace, say, spokenIn, type LineKey, type PlayerInput, type World } from '@wizard-sim/sim';
+import { AIM_UNIT, BSTEP, WELL, DRUM_PHASE, ARCH, ARCHETYPES, BOUT_PHASE, BS, BTN, DA, DID, EL, KIND, MAX_BODIES, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, DS, ORDERLY, T, YARD_LESSON, benchAt, breakLoose, LESSON, LESSON_PHASE, TS, lampSpent, lineBegun, orderlyAt, orderlyPlace, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, strawPos, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, LINES, lineId, linePlace, say, spokenIn, type LineKey, type PlayerInput, type World, PHASE_ENC, newBotMemory, botInput, devHeal } from '@wizard-sim/sim';
 import { demoInput, parseDemo } from './demo';
 import { optNum, optOn } from './dev-options';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
@@ -21,9 +21,10 @@ import type { View3D } from './view3d/view3d';
  * `repair`: X pressed at the battery's well (with &at=battery-repair), then `ticks` of nobody moving.
  * `well`: at the choked well, the knot nearest seat 0 cut and nobody cutting on until the arrow shows.
  * `down`: on foot in the battery's fight, a wizard below zero (sim sink.ts): you, alone with it or healed; your friend, as you heal them; you, out.
+ * `run`: Survive as bots play it (nobody dies): `lull`, at a portal of the first wave; `fight`, `ticks` into the first wave; `altars`, at them, `ticks` into its pick.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
-export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; /** Nobody does anything: it runs on `ticks`, and __advance steps it. */ stand?: boolean; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; drill?: [number, number]; lesson?: LessonMoment; orderly?: 'lit' | 'dark'; court?: CourtMoment; lead?: 'guard' | 'nurse'; then?: [number, number][]; say?: LineKey; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out' }
+export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; /** Nobody does anything: it runs on `ticks`, and __advance steps it. */ stand?: boolean; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; drill?: [number, number]; lesson?: LessonMoment; orderly?: 'lit' | 'dark'; court?: CourtMoment; lead?: 'guard' | 'nurse'; then?: [number, number][]; say?: LineKey; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out'; run?: 'lull' | 'fight' | 'altars' }
 /**
  * The yard's lesson, in order: told to make a blade, told to hit a goblin, shown the Sweep, about to Sweep, that Sweep breaking
  * the drum loose, wild, cracked, stopped, her maul up, falling, the orderly by the old soldier, her lamp out, and all of it over.
@@ -57,6 +58,10 @@ const SHOTS: Record<string, Shot> = {
   // with the drum loose
   'orderly-lit': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], orderly: 'lit' },
   'orderly-dark': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], orderly: 'dark' },
+  // Survive's river crossing: the first portals, the first wave, and the altars after it
+  'survive-lull': { room: 'survive', wiz: [], gob: [], run: 'lull', ticks: 90 },
+  'survive-fight': { room: 'survive', wiz: [], gob: [], run: 'fight', ticks: 600 },
+  'survive-altars': { room: 'survive', wiz: [], gob: [], run: 'altars', ticks: 95 },
   // the plaza, south of the armillary's dais: two wizards facing an arc of six goblins
   plaza: { wiz: [[141.5, 135.5], [148.5, 135.5]], gob: [[133, 131], [136.5, 129.5], [140.5, 128.8], [149.5, 128.8], [153.5, 129.5], [157, 131]], face: 0.75 },
   // two archers shooting at two wizards, the arrows on their way (--only archers-34,archers-14; archers-battery out on the battery's lawn)
@@ -334,6 +339,24 @@ function stageHurt(world: World, view: View3D, moment: NonNullable<Shot['hurt']>
   if (moment === 'cot') { until(() => inf.phase[SHIELD] === PT.cot); run(30); }
 }
 
+/** Survive played by bots that can't die, to a moment of its first wave. */
+function stageRun(world: World, view: View3D, to: NonNullable<Shot['run']>, ticks: number): void {
+  const phase = { lull: PHASE_ENC.lull, fight: PHASE_ENC.wave, altars: PHASE_ENC.pick }[to];
+  const seats = Array.from({ length: MAX_SEATS }, (_, s) => s), mem = seats.map(() => newBotMemory());
+  const tick = (drawn: boolean) => {
+    const inputs = seats.map((s) => { if (world.bodies.kind[s] !== KIND.wizard) return NO_INPUT; devHeal(world, s); return botInput(world, s, mem[s]); });
+    if (drawn) view.beforeStep(world);
+    step(world, inputs);
+    if (drawn) view.afterStep(world);
+  };
+  for (let k = 0; (world.enc.state[0] !== phase || !world.enc.total.some((n) => n > 0)) && k < T(180); k++) tick(false);
+  // (put before what there is to see: the pick's altars, the first portal)
+  const r = world.run!, e = world.enc, p = e.total.findIndex((n) => n > 0);
+  const [x, y] = to === 'altars' ? [r.ax[1], r.ay[1] + 3.5] : [e.px[p], e.py[p] + 4];
+  if (to !== 'fight') seats.forEach((s) => { if (world.bodies.kind[s] === KIND.wizard) { world.bodies.x[s] = x + s * 2 - 1; world.bodies.y[s] = y; } });
+  for (let k = 0; k < ticks; k++) tick(k > ticks - T(1.5));
+}
+
 /** The choked well with one knot cut and the cutting stopped, for the arrow's still. */
 function stageWell(world: World, view: View3D): void {
   const run = (n: number) => { for (let k = 0; k < n; k++) { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); } };
@@ -444,6 +467,7 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
   if (shot.orderly) stageOrderly(world, view, shot.orderly);
   if (shot.court) stageCourt(world, view, shot.court);
   if (shot.lead) stageLead(world, view, shot.lead, optNum('shotTicks', shot.ticks ?? 0));
+  if (shot.run) stageRun(world, view, shot.run, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.hurt) stageHurt(world, view, shot.hurt);
   if (shot.well) stageWell(world, view);
   if (shot.down) shotStep = stageDown(world, view, shot.down);

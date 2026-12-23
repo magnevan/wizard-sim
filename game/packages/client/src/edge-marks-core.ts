@@ -8,11 +8,11 @@
  * This half only works out the pixels and hands them, a colour at a time, to a sink: the 3D view's HUD
  * (view3d/hud3d.ts) draws them on a 2D canvas.
  */
-import { ARCH, KIND, MAX_PORTALS, MAX_SEATS, PHASE_ENC, YTAG, drillBody, type World } from '@wizard-sim/sim';
+import { ARCH, KIND, MAX_PORTALS, N_ALTARS, MAX_SEATS, PHASE_ENC, YTAG, drillBody, type World } from '@wizard-sim/sim';
 import { TEAMS } from './art/px';
 
 const hex = (css: string): number => parseInt(css.slice(1), 16);
-const ENEMY = 0xff5a46, ENEMY_HOT = 0xffc0a0, PORTAL = 0xc77dff, PORTAL_HOT = 0xf0d8ff, EDGE = 0x120e1a;
+const ENEMY = 0xff5a46, ENEMY_HOT = 0xffc0a0, PORTAL = 0xc77dff, PORTAL_HOT = 0xf0d8ff, ALTAR = 0xffd860, ALTAR_HOT = 0xfff6d0, EDGE = 0x120e1a;
 /** Inset from the edge of the play area, HUD px. */
 const INSET = 6;
 /** Marks closer than this along the edge merge, HUD px. */
@@ -93,6 +93,17 @@ export class EdgeMarksCore {
       if (!m) continue;
       this.portal(m[0], m[1], m[2], m[3], hot ? PORTAL_HOT : PORTAL);
     }
+    this.altars(w, place, hot);
+  }
+
+  /** Survive's pick: one gold mark toward the altars while they are off screen, as they rise somewhere else each time. */
+  private altars(w: World, place: (x: number, y: number) => [number, number, number, number] | null, hot: boolean): void {
+    const r = w.run;
+    if (!r || w.enc.state[0] !== PHASE_ENC.pick) return;
+    let x = 0, y = 0;
+    for (let a = 0; a < N_ALTARS; a++) { x += r.ax[a] / N_ALTARS; y += r.ay[a] / N_ALTARS; }
+    const m = place(x, y);
+    if (m) this.portal(m[0], m[1], m[2], m[3], hot ? ALTAR_HOT : ALTAR);
   }
 
   /** A pixel arrow pointing (ux, uy), tip ahead of (x, y), with a rim (dark, unless given). */

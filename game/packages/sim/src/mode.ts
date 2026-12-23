@@ -104,6 +104,8 @@ export interface Mode {
   spares?(w: World, i: number): boolean;
   /** Nobody walking into body i moves it, though blows do (a patient sitting on the ground). */
   planted?(w: World, i: number): boolean;
+  /** Enemies find their way over the whole room, not just the window round each wizard (config NAV): they come from its edges. */
+  readonly navRoom?: boolean;
   /** The mode's rules for enemies. */
   readonly enemies?: EnemyRules;
   /** A campaign area: its world has a party (world.ts Party), carried in from the last area and out to the next. */

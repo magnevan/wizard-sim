@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { rules, type Element } from '@wizard-sim/rules';
 import {
-  BTN, CHARGE, DAMAGE, DISPEL, DISPELLED, EL, EV, KEYED_EL, KIND, N_EL, NO_INPUT, OPENING, PHASE, RHYTHM, RUNES, SHAPES, STATUS, SURF, T, WARD, ZONE, compile, createWorld, elementId, fullMask, quantize, regenRate, step, streamLane, streamLaneOf,
+  BTN, CHARGE, COMBAT, DAMAGE, DISPEL, DISPELLED, EL, EV, KEYED_EL, KIND, N_EL, NO_INPUT, OPENING, PHASE, RHYTHM, RUNES, SHAPES, STATUS, SURF, T, WARD, ZONE, compile, createWorld, elementId, fullMask, quantize, regenRate, step, streamLane, streamLaneOf,
   type PlayerInput, type World,
 } from '../src';
 import { cellAt } from '../src/surfaces';
-import { applyHit } from '../src/hit';
+import { applyHit, ignite } from '../src/hit';
 import { RES, taken } from '../src/guards';
 
 // A tiny driver: seat 0 acts, everyone else idles. Aim is a world point, kept between steps.
@@ -314,7 +314,7 @@ describe('Force casts', () => {
     expect(freeze(0.9)).toBeGreaterThan(freeze(0.35));
   });
 
-  it('burn is a pool: lit by any touch, grown by Fire\'s own damage and a little of the rest', () => {
+  it('burn is a pool, filled by Fire\'s own damage and nothing of the rest, with no ceiling', () => {
     const pool = (q: Element[]) => {
       const { w, d, dummy } = range(2);
       d.queue(...q).ring(1, 0);
@@ -322,14 +322,51 @@ describe('Force casts', () => {
       for (let k = 0; k < 40; k++) { d.tick({}, 1); peak = Math.max(peak, w.bodies.burnPool[dummy]); }
       return peak;
     };
-    expect(pool(['fire'])).toBeCloseTo(STATUS.burnBase + DAMAGE.fire * SHAPES.fireBlast * STATUS.burnShareFire, 0);
+    expect(pool(['fire'])).toBeCloseTo(DAMAGE.fire * SHAPES.fireBlast * STATUS.burnShareFire, 0);
     expect(pool(['fire', 'fire', 'fire'])).toBeGreaterThan(pool(['fire']) * 1.5);
-    expect(pool(['arcane', 'arcane', 'fire'])).toBeLessThan(pool(['fire', 'fire', 'fire']));
+    // one Fire burns the same whatever it rides in on
+    expect(pool(['earth', 'earth', 'fire'])).toBeCloseTo(pool(['earth', 'fire']), 5);
+    expect(pool(['fire', 'fire', 'fire', 'fire', 'fire'])).toBeGreaterThan(100);
     const { w, d, dummy } = range(2);
     const hp = w.bodies.hp[dummy];
     d.queue('fire').ring(1, 300);
     expect(hp - w.bodies.hp[dummy]).toBeCloseTo(DAMAGE.fire * SHAPES.fireBlast + pool(['fire']), 0); // the hit, then all of the pool
     expect(w.bodies.burn[dummy]).toBe(0);
+  });
+
+  it('a new hit never lowers how hot a body burns: a weak one makes it burn longer, and none of the damage is lost', () => {
+    const { w, d, dummy } = range(2), b = w.bodies;
+    ignite(w, dummy, 80, 0);
+    const hot = b.burnRate[dummy], hp = b.hp[dummy];
+    expect(hot * T(STATUS.burn)).toBeCloseTo(80, 5);
+    d.tick({}, 60);
+    const left = b.burn[dummy];
+    ignite(w, dummy, 1, 0);
+    expect(b.burnRate[dummy]).toBe(hot);
+    expect(b.burn[dummy]).toBe(left + 3); // 1 more damage at 20 a second
+    ignite(w, dummy, 60, 0);
+    expect(b.burnRate[dummy]).toBeGreaterThan(hot); // a strong one burns hotter
+    d.tick({}, T(STATUS.burn) + 1);
+    expect(hp - b.hp[dummy]).toBeCloseTo(141, 4);
+    expect(b.burn[dummy]).toBe(0);
+    // many small hits on a burning body: the pops still say what burned, once each half second
+    ignite(w, dummy, 80, 0);
+    let said = 0;
+    const from = b.hp[dummy];
+    for (let t = 0; t < 120; t++) { ignite(w, dummy, 0.05, 0); d.tick({}, 1); for (const e of w.events) if (e.kind === 'hit' && e.dot && e.who === dummy) said += e.amount ?? 0; }
+    expect(said).toBeCloseTo(from - b.hp[dummy], 4);
+  });
+
+  it('a doused body lit again burns from nothing, and a short burn on a burning body only adds to it', () => {
+    const { w, d, dummy } = range(2), b = w.bodies;
+    ignite(w, dummy, 200, 0); d.tick({}, 10);
+    b.burn[dummy] = 0; // a douse
+    ignite(w, dummy, 8, 0);
+    expect(b.burnPool[dummy]).toBe(8);
+    expect(b.burnRate[dummy]).toBeCloseTo(8 / T(STATUS.burn), 10);
+    ignite(w, dummy, 18, 0, T(3)); // an imp's bite, 3 s, while 4 s are left
+    expect(b.burn[dummy]).toBe(T(STATUS.burn));
+    expect(b.burnRate[dummy]).toBeCloseTo(26 / T(STATUS.burn), 10);
   });
 
   it('shock is a chance: a Lightning channel stuns now and then but never locks, and a big body less often', () => {
@@ -741,7 +778,7 @@ describe('Area and Place', () => {
     expect(first(['fire'], BTN.area)).toBeGreaterThan(DAMAGE.fire * SHAPES.fireBlast * 0.9);
     expect(first(['fire', 'fire', 'fire'], BTN.area)).toBeGreaterThan(first(['fire'], BTN.area) * 1.8);
     expect(first(['cold'], BTN.area)).toBeCloseTo(DAMAGE.cold * SHAPES.coldBlast, 3);
-    expect(first(['cold', 'cold', 'cold'], BTN.area)).toBeCloseTo(DAMAGE.cold * SHAPES.coldBlast * 2.4, 3);
+    expect(first(['cold', 'cold', 'cold'], BTN.area)).toBeCloseTo(DAMAGE.cold * SHAPES.coldBlast * (1 + 2 * COMBAT.formScaling), 3);
     expect(first(['cold', 'cold', 'cold'], BTN.area)).toBeLessThan(first(['fire', 'fire', 'fire'], BTN.area));
     expect(first(['arcane'], BTN.weapon)).toBeCloseTo(first(['arcane'], BTN.area) * SHAPES.imbuePower, 3);
   });

@@ -41,6 +41,8 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Spell grammar and elements
 
+- 2026-12-23 · [A mixed-in rune counts in full, a doubled rune counts 1.2](design/2026-12-23-a-doubled-rune-counts-more.md)
+- 2026-12-23 · [Burn comes from Fire's own damage, has no ceiling, and never cools when hit again](design/2026-12-23-burn-from-fire-alone.md)
 - 2026-12-23 · [Playtest notes: stronger wards, faster walking, no range limits](design/2026-12-23-playtest-numbers.md)
 - 2026-12-22 · [Pointing at somebody aims at them](design/2026-12-22-aim-at-the-body-under-the-cursor.md) · *proposed*
 - 2026-12-22 · [Dispelling an ally, a boiling puddle and a full charge get their looks](design/2026-12-22-dispel-boil-full-looks.md)
@@ -195,6 +197,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sim and determinism
 
+- 2026-12-23 · [A burning body stores its burn rate, and its time left follows from it](code/2026-12-23-burn-keeps-its-rate.md)
 - 2026-12-23 · [Enemies keep apart at the width they are drawn, softly, beside their hit radius](code/2026-12-23-elbow-room.md)
 - 2026-12-23 · [Flames are remembered in a short list, so whoever fire draws needs no search](code/2026-12-23-fire-draws-the-cinders.md)
 - 2026-12-23 · [The shield fight runs from one file, in its grey room and in the opening](code/2026-12-23-flame-in-the-opening.md)

@@ -76,22 +76,21 @@ add('charge', {
 
 // ---- Damage & healing ----
 add('damage', {
-  water: { text: "Base damage per Water rune. Doesn't affect soaking.", reach: '+water guard:tide', works: 'combat.sprayExp combat.channelRate status.steamDamage arms.blowPayload' },
-  cold: { text: "Base damage per Cold rune. Doesn't affect chill.", reach: '+cold guard:rime', works: 'combat.sprayExp combat.channelRate shapes.coldBlast arms.blowPayload' },
+  water: { text: "Base damage per Water rune. Doesn't affect soaking.", reach: '+water guard:tide', works: 'combat.channelRate status.steamDamage arms.blowPayload' },
+  cold: { text: "Base damage per Cold rune. Doesn't affect chill.", reach: '+cold guard:rime', works: 'combat.channelRate shapes.coldBlast arms.blowPayload' },
   lightning: { text: "Base damage per Lightning rune. Doesn't affect stun chance.", reach: '+lightning guard:spark', works: 'shapes.arcPower shapes.arcInterval combat.formScaling status.wetShockMult arms.blowPayload' },
   arcane: { text: 'Base damage per Arcane rune. Also scales disruption and archer arrows.', reach: '+arcane enemy:caster', works: 'combat.formScaling combat.channelRate shapes.arcaneBlast disrupt.shield enemy.caster.damage' },
-  fire: { text: "Base damage per Fire rune. Burn from hits scales with it; fire floors and the Fire aura don't.", reach: '+fire guard:ember', works: 'status.burnShareFire combat.sprayExp combat.channelRate shapes.fireBlast status.burnCap' },
+  fire: { text: "Base damage per Fire rune. Burn from hits scales with it; fire floors and the Fire aura don't.", reach: '+fire guard:ember', works: 'status.burnShareFire combat.channelRate shapes.fireBlast' },
   earth: { text: "Base damage per Earth rune. Doesn't affect knockdown chance.", reach: '+earth', works: 'combat.rockExp combat.formScaling shapes.closePower shapes.geyserPower arms.blowPayload' },
   ice: { text: 'Base damage per Ice rune. High because an Ice is two runes.', reach: '+ice guard:spike', works: 'shapes.streamPower combat.formScaling combat.channelRate shapes.iceBlast arms.blowPayload' },
 });
 
 add('combat', {
   healPerLife: { text: 'Base healing per Life rune. Regeneration, Mend and the Healing link have their own.', reach: '+life', works: 'combat.channelRate shapes.lifeBeamPower shapes.healRingPower shapes.palmPower shapes.chainHealPower' },
-  channelRate: { text: 'DPS and HPS multiplier for beams, sprays and the Shard stream. Hit frequency stays the same; statuses build faster too. Not the Lightning arc.', reach: 'fire/force steam/force water/force cold/force arcane/force ice/force life/force', works: 'damage.fire combat.sprayFalloff combat.sprayExp rhythm.upkeep status.chillPerRune' },
+  channelRate: { text: 'DPS and HPS multiplier for beams, sprays and the Shard stream. Hit frequency stays the same; statuses build faster too. Not the Lightning arc.', reach: 'fire/force steam/force water/force cold/force arcane/force ice/force life/force', works: 'damage.fire combat.sprayFalloff rhythm.upkeep status.chillPerRune' },
   channelStatus: { text: 'Push strength of held Water. Only the push, despite the name.', reach: 'water/force life/force+water arcane/force+water', works: 'shapes.push' },
-  sprayFalloff: { text: "Share of a spray's damage, healing and status taken by everyone behind the nearest target. 1 = no falloff.", reach: 'fire/force water/force cold/force steam/force life/force+water life/force+cold life/force+fire', works: 'combat.channelRate damage.fire combat.sprayExp combat.healPerLife status.chillPerRune' },
-  formScaling: { text: 'Damage each extra rune adds, as a share of the first. Sprays and Rock have their own exponents.', reach: 'lightning/* arcane/* ice/* life/force+ice earth/area earth/place earth/conjure fire/area cold/area steam/area fire/conjure cold/conjure steam/conjure sigil/area+fire sigil/area+cold sigil/area+ice sigil/area+steam sigil/area+lightning sigil/area+arcane sigil/area+earth shield/place+ice shield/area+ice shield/place+lightning shield/area+lightning shield/place+arcane shield/area+arcane elements/self+lightning elements/self+ice elements/self+earth earth/force+water earth/force+fire earth/force+cold earth/force+lightning earth/force+arcane earth/force+steam', works: 'damage.lightning damage.arcane damage.ice combat.sprayExp combat.rockExp' },
-  sprayExp: { text: 'Exponent on rune count for Fire, Cold and Water damage. 0.5 = 4 runes hit twice as hard as 1; 1 = 4 times.', reach: '*/*+fire */*+water */*+cold', works: 'damage.fire damage.cold damage.water combat.channelRate combat.formScaling' },
+  sprayFalloff: { text: "Share of a spray's damage, healing and status taken by everyone behind the nearest target. 1 = no falloff.", reach: 'fire/force water/force cold/force steam/force life/force+water life/force+cold life/force+fire', works: 'combat.channelRate damage.fire combat.healPerLife status.chillPerRune' },
+  formScaling: { text: "Damage each extra rune of the lead element adds, × the first rune's. A mixed-in rune adds 1. A Rock's direct hit has its own exponent.", reach: 'lightning/* arcane/* ice/* */*+fire */*+water */*+cold */*+steam life/force+ice earth/area earth/place earth/conjure sigil/area+fire sigil/area+cold sigil/area+ice sigil/area+steam sigil/area+lightning sigil/area+arcane sigil/area+earth shield/place+ice shield/area+ice shield/place+lightning shield/area+lightning shield/place+arcane shield/area+arcane elements/self+lightning elements/self+ice elements/self+earth earth/force+water earth/force+fire earth/force+cold earth/force+lightning earth/force+arcane earth/force+steam', works: 'damage.lightning damage.arcane damage.ice combat.rockExp' },
   rockExp: { text: "Exponent on Earth runes for a Rock's direct hit. Above 1, stacking pays off.", reach: 'earth/force', works: 'damage.earth combat.formScaling charge.fullSec' },
 });
 
@@ -101,15 +100,12 @@ add('status', {
   soakPerRune: { text: 'Soak per Water rune, per hit or per second of spray.', reach: '+water guard:tide', works: 'status.soakPool combat.channelRate combat.sprayFalloff status.soakDecay' },
   soakDecay: { text: 'Share of a full soak that dries off each second.', reach: '+water guard:tide', works: 'status.soakPool status.soakPerRune status.wetShockMult' },
   dryPerRune: { text: 'Soak removed per Fire rune, per hit or per second. Wet targets must dry before they burn.', reach: '+fire', works: 'status.soakPool combat.channelRate' },
-  burn: { text: 'Burn duration (s), refreshed by every Fire hit. Longer = same total, lower DPS.', reach: '+fire guard:ember', works: 'status.burnCap status.burnShareFire status.burnBase damage.fire' },
-  burnBase: { text: 'Flat burn added when a hit first sets a target alight.', reach: '+fire', works: 'status.burnShareFire status.burnCap status.steamBurn' },
-  burnShareFire: { text: 'Burn added by a hit, × its Fire damage. On top of the hit itself.', reach: '+fire', works: 'damage.fire status.burnCap status.burn combat.channelRate status.steamBurn' },
-  burnShareRest: { text: 'Burn added by the other elements in a hit with Fire, × their damage.', reach: '+fire', works: 'status.burnShareFire status.burnCap status.steamBurn' },
-  burnCap: { text: 'Max burn damage a target can have stored. Max burn DPS is this ÷ Burn.', reach: '+fire guard:ember enemy:imp', works: 'status.burn status.burnShareFire damage.fire status.burnAura status.burnFloorRate' },
-  burnFloorTouch: { text: 'Burn from stepping into a fire floor, per Fire rune. Ignores Fire damage.', reach: 'fire/place guard:ember', works: 'status.burnFloorRate status.burnCap status.burn' },
-  burnFloorRate: { text: 'Burn added per second in a fire floor, per Fire rune. Ignores Fire damage.', reach: 'fire/place guard:ember', works: 'status.burnFloorTouch status.burnCap status.burn surface.fire' },
-  burnAura: { text: 'Burn the Fire aura adds every 0.5 s, per Fire rune. Ignores Fire damage.', reach: 'sigil/self+fire', works: 'status.burnCap structures.auraRadius structures.auraFriendShare structures.auraTime' },
-  burnContact: { text: 'Burn on whoever melees an Ember targe carrier. Ignores Fire damage.', reach: 'guard:ember', works: 'status.burnCap status.burn' },
+  burn: { text: 'Seconds a hit\'s burn takes. Longer = same total, lower DPS. A burn never slows down: a weaker hit makes it last longer.', reach: '+fire guard:ember', works: 'status.burnShareFire damage.fire' },
+  burnShareFire: { text: 'Burn added by a hit, × its Fire damage. On top of the hit itself.', reach: '+fire', works: 'damage.fire status.burn combat.channelRate status.steamBurn' },
+  burnFloorTouch: { text: 'Burn from stepping into a fire floor, per Fire rune. Ignores Fire damage.', reach: 'fire/place guard:ember', works: 'status.burnFloorRate status.burn' },
+  burnFloorRate: { text: 'Burn added per second in a fire floor, per Fire rune. Ignores Fire damage.', reach: 'fire/place guard:ember', works: 'status.burnFloorTouch status.burn surface.fire' },
+  burnAura: { text: 'Burn the Fire aura adds every 0.5 s, per Fire rune. Ignores Fire damage.', reach: 'sigil/self+fire', works: 'structures.auraRadius structures.auraFriendShare structures.auraTime' },
+  burnContact: { text: 'Burn on whoever melees an Ember targe carrier. Ignores Fire damage.', reach: 'guard:ember', works: 'status.burn' },
   chillPool: { text: 'Chill needed to fill a target, × √max HP. Higher = harder to slow and freeze.', reach: '+cold +ice guard:spike guard:rime', works: 'status.chillPerRune status.chillDecay status.freezeMin' },
   chillPerRune: { text: 'Chill per Cold rune, per hit or per second of spray.', reach: '+cold +ice guard:spike', works: 'status.chillPool status.chillDecay combat.channelRate combat.sprayFalloff shapes.ringChill' },
   chillDecay: { text: 'Share of a full chill that thaws each second. Too high and weak Cold never fills tough enemies.', reach: '+cold +ice guard:spike guard:rime', works: 'status.chillPool status.chillPerRune surface.iceChill' },
@@ -126,7 +122,7 @@ add('status', {
   wetShockMult: { text: 'Lightning damage multiplier on fully soaked targets; half soaked gets half the bonus.', reach: '+lightning guard:spark', works: 'damage.lightning status.soakPerRune status.soakPool' },
   shatterMult: { text: "Damage multiplier for Earth hits and the frost spear's dash on frozen targets. Ends the freeze.", reach: '+earth weapon:cold', works: 'damage.earth status.freeze arms.dashMult' },
   steamDamage: { text: "Steam's damage multiplier. Burn has Steam burn.", reach: '+steam', works: 'damage.fire damage.water status.steamBurn' },
-  steamBurn: { text: "Steam's burn multiplier. Ignores Steam damage.", reach: '+steam', works: 'status.burnShareFire status.burnBase status.steamDamage damage.fire' },
+  steamBurn: { text: "Steam's burn multiplier. Ignores Steam damage.", reach: '+steam', works: 'status.burnShareFire status.steamDamage damage.fire' },
   veilForget: { text: 'How close (u) an enemy gets to where it last saw you in steam before giving up. Higher = gives up sooner.', reach: 'steam/place sigil/self+steam' },
 });
 
@@ -676,8 +672,8 @@ const OWN: Record<string, Omit<Row, 'reach'>> = {
   'caster.damage': { text: 'Arrow strength. Damage is this × Arcane damage ÷ 14.', works: 'damage.arcane enemy.caster.windup enemy.caster.cooldown' },
   'caster.reach': { text: 'Range (u) where it starts aiming. The battery and ward line set their own.', works: 'enemy.caster.bolt.keepAway enemy.caster.windup' },
   'grabber.damage': { text: 'Damage of the throw. Breaking free avoids it.', works: 'enemy.grabber.grab.hold enemy.grabber.grab.breakDamage' },
-  'cinder.damage': { text: 'Bite damage. The bite also adds a fixed 1 burn.', works: 'enemy.cinder.windup enemy.cinder.cooldown status.burnCap' },
-  'imp.damage': { text: 'Bite damage. The bite also adds a fixed 18 burn.', works: 'enemy.imp.windup enemy.imp.cooldown status.burnCap' },
+  'cinder.damage': { text: 'Bite damage. The bite also adds a fixed 1 burn.', works: 'enemy.cinder.windup enemy.cinder.cooldown' },
+  'imp.damage': { text: 'Bite damage. The bite also adds a fixed 18 burn.', works: 'enemy.imp.windup enemy.imp.cooldown' },
 };
 for (const a of ARCHETYPES) for (const [k, row] of Object.entries(ENEMY)) {
   const own = OWN[`${a.id}.${k}`] ?? row, id = `enemy.${a.id}`;

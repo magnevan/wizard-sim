@@ -1,6 +1,7 @@
 /**
  * Weapon blows: a weapon's or the bare staff's melee cone, swung by a wizard or held by a structure.
  */
+import { openPrice } from './auras';
 import { ARMS, DISRUPT, PERKS, SHAPES, STRUCT } from './config';
 import { EL, blowKey } from './elements';
 import { angleDiff, inCone, len } from './geom';
@@ -77,16 +78,17 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
     // spell shaping spares allies here as it does in hit()
     const spared = src < MAX_SEATS && shapes(w, src) && b.team[i] === b.team[src];
     const arcane = o.p && strikes && i < MAX_SEATS && !spared ? disruptShare(o.p.counts, o.p.at) : 0;
+    const own = strikes && !blow.met ? openPrice(w, i, physical(i)) : 0; // asked first: the disruption may end the Opening
     if (arcane > 0) disruptSeat(w, i, blow.dmg * arcane * DISRUPT.blow);
     let past = blow.past ?? 1; // the share a general ward lets through, of the shove too
     if (strikes && !blow.met) {
       const whole = slabBlock(w, i, physical(i)), d = softenBlow(w, i, whole); // after the elements
       if (whole > 0) past = d / whole;
       if (d <= 0 && blow.dmg > 0) blow.stopped = true; // only a slab returns 0 for a real blow
-      b.hp[i] -= d;
+      b.hp[i] -= d + own;
       if (dealt <= 0) { b.lastEl[i] = o.look || EL.earth; b.lastMix[i] = 0; }
       b.lastHit[i] = tick; b.lastDX[i] = ux; b.lastDY[i] = uy; b.lastKind[i] = HIT_KIND.melee;
-      dealt += d;
+      dealt += d + own;
     }
     if (!heal && !blow.stopped) addKnock(w, i, ux, uy, o.knock * past);
     hitEvent(w, i, dealt, o.look, src);

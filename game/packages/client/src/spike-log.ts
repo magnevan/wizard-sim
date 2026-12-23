@@ -19,7 +19,7 @@ const FRESH_MS = 1000;
 const PART_MS = 4;
 
 /** What the page holds on the graphics card, once a frame (three's renderer.info); `program` is the newest shader program's number: a count would miss one made as another goes. */
-export interface Held { program: number; textures: number; geometries: number }
+export interface Held { program: number; textures: number; geometries: number; compiling?: number; early?: readonly string[] }
 
 export interface Spike {
   /** ms the player waited from this frame's start to the next one's, and what a frame took round then. */
@@ -39,6 +39,9 @@ export interface Spike {
   shaders: string[];
   textures: number;
   geometries: number;
+  /** New meshes whose shaders the driver was still at, and those shown before theirs were ready (newcomers.ts). */
+  compiling: number;
+  early: string[];
   steps: number;
   /** Files that had just arrived. */
   files: string[];
@@ -108,6 +111,7 @@ export class SpikeLog {
         parts: this.scopes.map((p) => ({ path: p.path, ms: self[p.id] - (mean[p.id] || 0) })).filter((p) => p.ms >= PART_MS).sort((a, b) => b.ms - a.ms).slice(0, 4),
         shaders: this.now.program > this.was.program ? this.host.shaders(this.was.program) : [],
         textures: Math.max(0, this.now.textures - this.was.textures), geometries: Math.max(0, this.now.geometries - this.was.geometries),
+        compiling: this.now.compiling ?? 0, early: [...(this.now.early ?? [])],
         files: this.files.filter((f) => f.at > this.began - FRESH_MS && f.at < t).map((f) => f.name),
         scripts: [],
       };
@@ -141,6 +145,7 @@ export class SpikeLog {
 /** The likely cause, in a few words. */
 export function cause(s: Spike): string {
   if (s.shaders.length) return `${s.shaders.length} shader${s.shaders.length > 1 ? 's' : ''} compiled`;
+  if (s.early.length) return 'shown before its shaders were ready';
   const extra = s.ms - s.usual, top = s.parts[0], gap = s.ms - s.work;
   if (gap > extra / 2) {
     const ran = s.scripts.length ? 'a script between frames' : 'the graphics card or the browser, not the game\'s own work';
@@ -160,6 +165,7 @@ function detail(s: Spike): string {
     ...s.parts.map((p) => `${p.path} +${p.ms.toFixed(0)}`),
     ...(s.textures ? [`${s.textures} new textures`] : []), ...(s.geometries ? [`${s.geometries} new shapes`] : []),
     ...(s.shaders.length ? [`shaders: ${list(s.shaders)}`] : []),
+    ...(s.compiling ? [`${s.compiling} still compiling`] : []), ...(s.early.length ? [`not ready: ${list(s.early)}`] : []),
     ...(s.files.length ? [`just arrived: ${list(s.files)}`] : []),
     ...(s.scripts.length ? [`ran: ${list(s.scripts)}`] : []),
   ].join('; ');

@@ -191,7 +191,7 @@ const module = { exports: {} };
     // D (the spell pass): Haste moves to pure Sigil on yourself; Sigil + Lightning is a Lightning aura.
     lightning: ['Lightning aura', 'about every half second an arc jumps from {w} to the wettest enemy close by, or the nearest, and another to a friend right beside {w}'],
     // D: opening yourself replaces the glass cannon (the user, 2026-11-28).
-    arcane: ['Opening', '{w} open to the deep field, and {s} field runes regenerate faster, but {w} take more damage, the magic held on {w} is easier to disrupt, and no ward holds on {w} while it lasts'],
+    arcane: ['Opening', '{w} open to the deep field, and {s} field runes regenerate faster. Each hit on {w} also costs the caster a quarter of it, and no ward stops that part. The magic held on {w} is easier to disrupt'],
     steam: ['Steam veil', 'a scalding steam around {w} scalds enemies close by and hides {w} from enemies that aim'],
     ice: ['Spike aura', 'ice spikes jut around {w} and stab enemies close by, and friends right beside {w}. They chill a little and freeze anyone already wet, though not anyone wet from {s} own Mist aura'],
   };
@@ -207,7 +207,7 @@ const module = { exports: {} };
   // With Earth, a ward element coats the stone armour: melee attackers get it.
   const WARD_COAT = { fire: 'catch fire', cold: 'are chilled', water: 'are soaked', arcane: 'take a burst', life: 'are healed', ice: 'are stabbed by ice spikes', steam: 'are scalded', lightning: 'are shocked' };
   // D (the spell pass): the Double is cut; pure Sigil on yourself (or the ally under the cursor) is Haste.
-  const HASTE = ['Haste', '{w} walk and cast twice as fast while it lasts. It holds one of your Bindings.'];
+  const HASTE = ['Haste', '{w} walk and cast twice as fast while it lasts. It holds one of your Bindings. Cast it again to add time.'];
   const SELF_HIT = { // no Shield or Sigil: Magicka's self casts
     water: ['Douse', 'puts out flames and leaves {w} wet'],
     life: ['Heal', 'heals {w} at once'],
@@ -594,11 +594,12 @@ const module = { exports: {} };
       } else {
         out.payload = rest.map((e) => ({ el: e, n: count(queue, e), trait: AURA[e][0], text: `${cap(who(AURA[e][1], ally))}.` }));
         out.mix = mixes.map((m) => ({ els: m.els, trait: m.aura[0], text: `${cap(who(m.aura[1], ally))}.` }));
+        if (ally && rest.includes('arcane')) out.payload.find((p) => p.el === 'arcane').text += ' It ends if the two of you are more than about a screen apart.';
         out.title = rest.map((e) => AURA[e][0]).join(' + ');
         out.text = rest.length > 1 ? `Each element adds its own aura around ${w}, and each is weaker for the split.` : `${AURA[rest[0]][0]} on ${w}.`;
       }
       if (ally) out.title += ' (on ally)';
-      out.text += ' Auras work on whoever is close by and don\'t strengthen spells. The ones that hurt reach friends too, but only those right beside you.';
+      out.text += ' Auras work on whoever is close by and don\'t strengthen spells. Several work side by side, each holding a Binding, and the same one twice is stronger. The ones that hurt reach friends too, but only those right beside you.';
       return;
     }
     out.id = 'elements/self'; out.form = null; out.formName = 'On yourself';

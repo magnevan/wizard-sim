@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { rules, type Element } from '@wizard-sim/rules';
 import {
-  BTN, CHARGE, COMBAT, DAMAGE, DISPEL, DISPELLED, EL, EV, KEYED_EL, KIND, N_EL, NO_INPUT, OPENING, PHASE, RHYTHM, RUNES, SHAPES, STATUS, SURF, T, WARD, ZONE, compile, createWorld, elementId, fullMask, quantize, regenRate, step, streamLane, streamLaneOf,
+  BTN, CHARGE, COMBAT, DAMAGE, DISPEL, DISPELLED, EL, EV, KEYED_EL, KIND, N_EL, NO_INPUT, OPENING, PHASE, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, SURF, T, WARD, ZONE, compile, createWorld, elementId, fullMask, quantize, regenRate, step, streamLane, streamLaneOf,
   type PlayerInput, type World,
 } from '../src';
 import { cellAt } from '../src/surfaces';
@@ -211,28 +211,25 @@ describe('runes and the queue', () => {
     expect(w.seats.ward[0]).toBe(WARD.none);
   });
 
-  it('Opening: regen x1.5, damage x1.25, disruption x1.5, no ward holds and existing wards drop', () => {
+  it('Opening: regen x1.5, and a hit costs a quarter more past any ward; wards hold', () => {
     const { w, d } = range();
     w.seats.ward[0] = WARD.ward; w.seats.wardBy[0] = 0; w.seats.wardHp[0] = 60;
     d.queue('sigil', 'arcane').cast(BTN.self, 1, 20);
     expect(w.seats.aura[0]).toBeGreaterThan(0);
-    expect(w.seats.ward[0]).toBe(WARD.none);
-    // a new ward fails
-    d.queue('shield').cast(BTN.self, 1, 20);
-    expect(w.seats.ward[0]).toBe(WARD.none);
+    expect(w.seats.ward[0]).toBe(WARD.ward);
     // regen
     w.seats.runes[elementId('fire') - 1] = 0;
     const rate = regenRate(w, 0, elementId('fire'), fullMask(w, 0));
     d.tick({}, 30);
     expect(rune(w, 'fire')).toBeCloseTo((rate * OPENING.regen) / 2, 4);
-    // damage taken
+    // damage
     const rock = new Uint8Array(N_EL); rock[EL.earth - 1] = 1;
-    w.bodies.hp[0] = 100;
-    applyHit(w, 0, rock, 0, { scale: 1, heal: false, scald: false, freeze: false, source: -1, dirX: 0, dirY: 0, push: 0 });
-    const opened = 100 - w.bodies.hp[0];
-    w.seats.aura[0] = 0; w.bodies.hp[0] = 100;
-    applyHit(w, 0, rock, 0, { scale: 1, heal: false, scald: false, freeze: false, source: -1, dirX: 0, dirY: 0, push: 0 });
-    expect(opened / (100 - w.bodies.hp[0])).toBeCloseTo(OPENING.taken, 5);
+    const hurt = (): number => { w.bodies.hp[0] = 100; applyHit(w, 0, rock, 0, { scale: 1, heal: false, scald: false, freeze: false, source: -1, dirX: 0, dirY: 0, push: 0 }); return 100 - w.bodies.hp[0]; };
+    const warded = hurt(); w.seats.ward[0] = WARD.none;
+    const open = hurt(); w.seats.aura[0] = 0;
+    const plain = hurt();
+    expect(open / plain).toBeCloseTo(1 + OPENING.share, 5);
+    expect(warded / plain).toBeCloseTo(1 - STRUCT.wardSoftens + OPENING.share, 5);
   });
 
   it('regen is one shared budget R: equal shares for the pools that are not full, two for an empty one', () => {

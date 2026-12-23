@@ -354,7 +354,8 @@ add('dispel', {
 
 add('opening', {
   regen: { text: 'Rune regen multiplier while opened.', reach: 'sigil/self+arcane', works: 'runes.regen perks.wellspring structures.auraTime' },
-  taken: { text: 'Damage taken multiplier while opened, from spells and arrows. Not melee or burn.', reach: 'sigil/self+arcane', works: 'opening.regen damage.arcane' },
+  share: { text: 'Share of each hit on an opened wizard that also lands on whoever opened them, past every ward. Not burn.', reach: 'sigil/self+arcane', works: 'opening.regen structures.wardSoftens' },
+  range: { text: 'How far from a friend you can open them (u). Further apart than this, it ends.', reach: 'sigil/self+arcane', works: 'opening.share' },
   disrupt: { text: "Disruption multiplier on an opened wizard's magic.", reach: 'sigil/self+arcane', works: 'disrupt.shield disrupt.auraSecPerD disrupt.perUse disrupt.imbueCut dispel.perRune' },
 });
 

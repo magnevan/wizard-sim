@@ -14,7 +14,7 @@
  * - State-change sounds (enemy attack beats, missiles landing, walls breaking) compare against what
  *   the last shown step saw, so a change made inside a replay is heard at the next shown step.
  */
-import {
+import { aurasOn, auraRunes,
   AI, ARCH, DEVICE, DRUM, DRUM_PHASE, DS, drumAt, drumLoose, EL, EV, HIT_KIND, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MAX_ZONES, MISSILE, N_EL, PHASE, QUEUE_MAX, STRUCT, T, TS, WALL, ZONE, chargeTicks, concMax, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
   silence, type SimEvent, type SpellSpec, type Terrain, type World,
   DISPELLED, flameOn,
@@ -128,7 +128,7 @@ const bySword = (w: World, e: SimEvent): boolean => e.kind === 'hit' && SWORDS.h
  * missiles, it's a hit from nobody.
  */
 const byArrow = (w: World, e: SimEvent): boolean => {
-  if (e.kind !== 'hit' || e.look !== EL.arcane) return false;
+  if (e.kind !== 'hit' || e.look !== EL.arcane || e.ev) return false;
   const m = w.missiles, src = e.src ?? -1;
   if (src < 0) return flameOn(w);
   for (let j = 0; j < MAX_MISSILES; j++) if (m.type[j] === MISSILE.arrow && !m.alive[j] && m.lastHit[j] === e.who && m.owner[j] === src
@@ -145,6 +145,7 @@ const struckBy = (w: World, e: SimEvent): Struck => {
   const sword = bySword(w, e);
   if (e.kind === 'hit' && e.who >= 0 && w.bodies.kind[e.who] !== KIND.wizard && PLANTS.has(w.bodies.arch[e.who])) return sword || w.bodies.lastKind[e.who] === HIT_KIND.melee || !e.look || e.look === EL.sigil || e.look === EL.earth ? 'chop' : 'plant';
   if (sword) return 'sword';
+  if (e.ev === EV.openPrice) return 'held'; // felt through an Opening: nothing struck them
   if (byArrow(w, e)) return 'arrow';
   if (e.kind !== 'hit' || e.who < 0 || !e.look) return null;
   const how = w.bodies.lastKind[e.who];
@@ -543,8 +544,9 @@ export class SoundDirector {
     // an aura sounds for as long as it lasts, each element in it its own
     for (let i = 0; i < MAX_SEATS; i++) {
       if (!s.active[i] || s.aura[i] <= 0) continue;
+      const worn = aurasOn(w, i);
       for (let e = 0; e < N_EL; e++) {
-        if (!s.auraEls[i * N_EL + e]) continue;
+        if (!worn.some((k) => auraRunes(w, k, e + 1))) continue;
         const el = elOf(e + 1), plan = el ? composeAuraLoop(el, this.rand) : null;
         if (plan) add(`aura:${i}|${el}`, { plan: () => plan, x: b.x[i], y: b.y[i], gain: 1 });
       }

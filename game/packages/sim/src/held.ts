@@ -10,7 +10,7 @@
 import { DISPEL, DISRUPT, OPENING, SIPHON, STRUCT, T } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
 import { len } from './geom';
-import { auraHolder } from './walls';
+import { auraHolder, aurasOn, opened, packAuras } from './auras';
 import { disruptWards, dropWards, endWard, wardsOn } from './wards';
 import { DEVICE, DISPELLED, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, WARD, loseWeapon, runeMax, type World } from './world';
 import { WALL } from './compile';
@@ -32,7 +32,7 @@ export function heldMagic(w: World, seat: number): [number, number][] {
     out.push([dv.type[k] === DEVICE.turret ? HELD.turret : dv.type[k] === DEVICE.orbital ? HELD.orbital : HELD.glyph, k]);
   }
   if (s.weapon[seat] && s.weaponUses[seat] > 0) out.push([HELD.weapon, 0]);
-  for (let j = 0; j < MAX_SEATS; j++) if (s.aura[j] > 0 && auraHolder(w, j) === seat) out.push([HELD.aura, j]);
+  for (let j = 0; j < MAX_SEATS; j++) for (const k of aurasOn(w, j)) if (auraHolder(w, k) === seat) out.push([HELD.aura, j]);
   if (s.motes[seat] > 0) out.push([HELD.motes, 0]);
   if (w.bodies.blessT[seat] > 0) out.push([HELD.imbue, 0]);
   return out;
@@ -80,9 +80,6 @@ export function siphon(w: World, i: number, t: number): void {
   for (const e of open) s.runes[i * N_EL + e - 1] = Math.min(runeMax(w, i, e), s.runes[i * N_EL + e - 1] + gain / open.length);
 }
 
-/** Is seat i opened (Sigil + Arcane aura on it)? Its regen, damage taken and disruption change, and no ward holds (OPENING). */
-export const opened = (w: World, i: number): boolean => i >= 0 && i < MAX_SEATS && w.seats.aura[i] > 0 && w.seats.auraEls[i * N_EL + EL.arcane - 1] > 0;
-
 /** Drops every ward seat t wears (glass, or stone armour). */
 export const dropWard = (w: World, t: number): void => dropWards(w, t);
 
@@ -117,7 +114,7 @@ function heldLead(w: World, t: number, fall: number[]): number {
 
 /**
  * Seat t has been hit with disruption `d` (the hit's Arcane amount; x OPENING.disrupt when t is opened): the ward it wears drains its holder's Concentration an
- * extra DISRUPT.shield a point (less an Arcane coat's share), an aura or Haste loses time, a conjured weapon loses uses, and an
+ * extra DISRUPT.shield a point (less an Arcane coat's share), each aura and Haste loses time, a conjured weapon loses uses, and an
  * imbue weakens. Stone armour and the rest of the matter are untouched. Returns the D that met something to strip (0 for a body
  * holding nothing of the kind), which Siphon turns into regen. `spent`: the part of it that already took wards (a dispel's), which the rest don't pay again.
  */
@@ -128,11 +125,12 @@ export function disruptSeat(w: World, t: number, d: number, spent = 0): number {
   // what there was to strip, in points of D, so Siphon never gains more than it took (a ward drains its holder, so it takes all of d)
   const glass = wardsOn(w, t, WARD.ward).length > 0;
   const room = glass ? d
-    : (s.aura[t] > 0 ? s.aura[t] / T(DISRUPT.auraSecPerD) : 0)
+    : aurasOn(w, t).reduce((n, k) => n + s.aura[k] / T(DISRUPT.auraSecPerD), 0)
       + (s.weapon[t] && s.weaponUses[t] > 0 ? (s.weaponUses[t] - s.useDebt[t]) * DISRUPT.perUse : 0)
       + (b.blessT[t] > 0 ? 1 / DISRUPT.imbueCut : 0);
   if (glass) disruptWards(w, t, Math.max(0, d - spent));
-  if (s.aura[t] > 0) s.aura[t] = Math.max(0, s.aura[t] - Math.round(T(DISRUPT.auraSecPerD) * d));
+  for (const k of aurasOn(w, t)) s.aura[k] = Math.max(0, s.aura[k] - Math.round(T(DISRUPT.auraSecPerD) * d));
+  packAuras(w, t);
   if (s.weapon[t] && s.weaponUses[t] > 0) {
     // carried between hits, so a beam's trickle costs uses too
     s.useDebt[t] += d / DISRUPT.perUse;

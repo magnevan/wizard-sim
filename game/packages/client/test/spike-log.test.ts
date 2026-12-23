@@ -38,6 +38,14 @@ describe('the spike log', () => {
     expect(cause(log.spikes[0])).toBe('2 shaders compiled');
   });
 
+  it('names what was drawn before its shaders were ready', () => {
+    const { log, held, frame } = rig();
+    Object.assign(held, { compiling: 2, early: ['barrel after 3028 ms'] });
+    frame(700, 690, 2); held.early = []; frame(16);
+    expect(cause(log.spikes[0])).toBe('shown before its shaders were ready');
+    expect(log.text()).toContain('2 still compiling; not ready: barrel after 3028 ms');
+  });
+
   it('tells a wait between frames from the game\'s own work, with the files and scripts of that moment', () => {
     const { log, frame, now } = rig();
     log.file('https://x/assets/sergeant-BfT3_x9a.glb?v=1', now() - 200);

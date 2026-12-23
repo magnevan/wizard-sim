@@ -5,7 +5,7 @@
  * why: code/2026-12-22-lobby-stage
  */
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { modelLoader } from './world/gltf';
 import idlesUrl from '../../../content/assets/lobby/idles.glb?url';
 import { forgetFailed, instance, litLook, modelReady, pose, type Inst, type Model } from './art/model-pose';
 import { TEAMS } from './art/px';
@@ -109,7 +109,7 @@ export async function lobbyScene(canvas: HTMLCanvasElement, still: boolean): Pro
   const stop = (): void => { stage.dispose(); renderer.dispose(); renderer.forceContextLoss(); };
   let model: Model;
   try {
-    const [m, idles] = await Promise.all([modelReady('wizard'), new GLTFLoader().loadAsync(idlesUrl)]);
+    const [m, idles] = await Promise.all([modelReady('wizard'), modelLoader().loadAsync(idlesUrl)]);
     if (!m) { forgetFailed('wizard'); stop(); return null; }   // (the game asks for it again)
     const clips = new Map([['walk', m.clips.get('walk')!]]);   // (a pose's guard arm is read off the walk)
     for (const raw of idles.animations) { const c = eased(raw, KEEP[raw.name] ?? 1); clips.set(c.name, c); clips.set(`${c.name}~`, mirrored(c)); }

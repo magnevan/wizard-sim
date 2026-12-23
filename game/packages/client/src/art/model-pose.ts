@@ -9,7 +9,7 @@
  * to instance().
  */
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { modelLoader } from '../world/gltf';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { installArms } from './wizard-arms';
 import armsUrl from '../../../../content/assets/wizard-arms.glb?url';
@@ -390,7 +390,7 @@ function addClip(clips: Map<string, THREE.AnimationClip>, a: THREE.AnimationClip
   clips.set(a.name + ':lower', new THREE.AnimationClip(a.name + ':lower', a.duration, a.tracks.filter((t) => LOWER.test(t.name))));
 }
 const models = new Map<string, Model | 'loading' | 'failed'>();
-const loader = new GLTFLoader();
+const loader = modelLoader();
 const loads = new Map<string, Promise<void>>();
 
 /** A model if it has loaded; otherwise null, and its load is started (or it failed or has no files). */

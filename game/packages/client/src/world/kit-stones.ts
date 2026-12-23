@@ -12,6 +12,7 @@
  * along the stone, mortar in the joints, and a bevel, here lit by the scene's own light through the normal.
  * Weathered materials (WEATHERED) add a third, small texture: how worn the ground is round each cell.
  */
+import { unpackStones, type Packed } from './stones-pack';
 import * as THREE from 'three';
 import { GROUND_GLSL, setJointWeeds } from './kit-ground';
 import { STONE_STYLES } from './stone-styles';
@@ -144,7 +145,8 @@ export async function loadStones(scene: string, server = false): Promise<boolean
   const res = url ? await fetch(url).catch(() => null) : null;
   setJointWeeds([]);
   if (!res?.ok) { STONE_U.stOn.value = 0; return false; }
-  const L = await res.json() as Layout;
+  const got = await res.json() as Layout | (Omit<Layout, 'stones'> & { packed: Packed });
+  const L: Layout = 'packed' in got ? { ...got, stones: unpackStones(got.packed) as Stone[] } : got;   // (packed in a build: pack-art.ts)
   const st = L.stones.filter((s) => STONE_MATS.includes(s.m) && s.q.length >= 3 && s.q.length <= MAXV);
   // the table
   const rows = Math.ceil(st.length / ROW), tab = new Float32Array(ROW * PER * rows * 4);

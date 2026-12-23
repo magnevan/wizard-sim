@@ -1,0 +1,54 @@
+// The F1 panel's damage and healing against what the sim's spells do: each spell is cast at somebody and the loss or gain compared.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Element } from '@wizard-sim/rules';
+import { BTN, KIND, NO_INPUT, N_EL, STATUS, T, createWorld, elementId, quantize, step, type PlayerInput, type World } from '@wizard-sim/sim';
+import { spellNumbers } from '../src/help-model';
+
+const TARGET = 6;
+/** Seat 0 at the middle, and somebody 2 u east who can neither die nor be moved: a hurt friend, or a foe. */
+function stage(friend: boolean): World {
+  const w = createWorld(1, 1, { dummies: false }), b = w.bodies;
+  b.x[0] = b.y[0] = 0;
+  b.kind[TARGET] = KIND.dummy; b.team[TARGET] = friend ? b.team[0] : 2; b.r[TARGET] = 1; b.maxHp[TARGET] = 1e5; b.hp[TARGET] = 5e4;
+  return w;
+}
+/** What the target gained or lost, fire left burning aside, while seat 0 cast `q` with `buttons` held for `hold` ticks, from tick `from` of the hold to `after` past it. */
+function cast(q: Element[], buttons: number, hold: number, friend: boolean, from = 0, after = 90): number {
+  const w = stage(friend), b = w.bodies;
+  let sum = 0;
+  const tick = (over: Partial<PlayerInput>) => {
+    b.hp[TARGET] = 5e4; b.x[TARGET] = 2; b.y[TARGET] = 0; b.kx[TARGET] = b.ky[TARGET] = b.burn[TARGET] = b.burnPool[TARGET] = b.wet[TARGET] = b.chill[TARGET] = b.frozen[TARGET] = 0;
+    for (let e = 0; e < N_EL; e++) w.seats.runes[e] = 5;
+    step(w, [quantize({ ...NO_INPUT, aimX: 2 * 32, ...over }), NO_INPUT, NO_INPUT, NO_INPUT]);
+    const d = Math.abs(b.hp[TARGET] - 5e4);
+    if (d < 1e4) sum += d; // more is a dummy, unhurt for a while, standing itself up whole again
+  };
+  for (const e of q.flatMap((x): Element[] => (x === 'ice' ? ['water', 'cold'] : [x]))) tick({ press0: elementId(e) });
+  sum = 0;
+  for (let t = 0; t < hold; t++) { if (t === from) sum = 0; tick({ buttons }); }
+  for (let t = 0; t < after; t++) tick({});
+  return sum;
+}
+const said = (q: Element[], c: Parameters<typeof spellNumbers>[1]): number => spellNumbers(q, c).metrics.filter((m) => m.key.startsWith('dmg:') || m.key === 'heal').reduce((s, m) => s + m.v, 0);
+
+/** Burning damage is told apart from the hit on the panel (BURN FROM), so nothing burns here. */
+const burn = { base: STATUS.burnBase, fire: STATUS.burnShareFire, rest: STATUS.burnShareRest };
+beforeAll(() => { Object.assign(STATUS, { burnBase: 0, burnShareFire: 0, burnShareRest: 0 }); });
+afterAll(() => { Object.assign(STATUS, { burnBase: burn.base, burnShareFire: burn.fire, burnShareRest: burn.rest }); });
+
+describe('the numbers on the F1 panel are the sim\'s', () => {
+  for (const [q, friend] of [
+    [['fire'], false], [['fire', 'fire', 'fire'], false], [['cold', 'cold'], false], [['ice'], false], [['ice', 'ice'], false], [['arcane', 'arcane'], false], [['lightning'], false], [['lightning', 'lightning'], false],
+    [['life'], true], [['life', 'life'], true], [['life', 'ice'], true], [['life', 'ice', 'ice'], true], [['life', 'lightning'], true],
+  ] as [Element[], boolean][]) it(`held: ${q.join(' + ')}`, () => {
+    const s = 2, per = cast(q, BTN.force, T(s) + 40, friend, 40, 0) / s;
+    expect(per / said(q, 'force')).toBeGreaterThan(0.89);
+    expect(per / said(q, 'force')).toBeLessThan(1.1);
+  });
+  for (const [q, c, friend] of [
+    [['fire'], 'conjure', false], [['fire', 'fire'], 'conjure', false], [['cold'], 'conjure', false], [['ice'], 'conjure', false], [['earth', 'earth'], 'conjure', false], [['lightning'], 'conjure', false], [['life'], 'conjure', true], [['life', 'life'], 'conjure', true],
+    [['lightning'], 'place', false], [['earth'], 'place', false], [['arcane'], 'place', false], [['life', 'lightning'], 'place', true], [['life', 'lightning', 'life'], 'place', true],
+  ] as [Element[], 'conjure' | 'place', boolean][]) it(`once: ${q.join(' + ')} ${c === 'place' ? 'placed' : 'burst'}`, () => {
+    expect(cast(q, c === 'place' ? BTN.area : BTN.weapon, 8, friend, 0, 150) / said(q, c)).toBeCloseTo(1, 1);
+  });
+});

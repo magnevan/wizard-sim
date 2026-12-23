@@ -452,8 +452,11 @@ const lifeLed = (s: SpellSpec | null | undefined): boolean => !!s && !!s.heal &&
 /** Life's ring (the Healing ring), with or without extras. */
 export const isLifeNova = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'nova' && lifeLed(s);
 
-/** Life's burst (the Healing palm, with or without extras: shape 'palm', a narrow cone 3 u long; the sim marks it with a burst event 1.5 u ahead). */
+/** Life's burst (the Healing palm, with or without extras: shape 'palm', a narrow cone; the sim marks it with a burst event half its reach ahead, carrying that and its half-angle). */
 export const isLifePalm = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'palm' && lifeLed(s);
+
+/** Life placed as a bolt (Lightning lends it the strike). */
+export const isLifeStrike = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'strike' && lifeLed(s);
 
 /** A burst Life leads (the Healing tremor: Earth lends it the line; life.ts draws it as Healing rings sprouting along it). */
 export const isLifeBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && burstLead(e.els ?? 0) === EL.life;
@@ -481,11 +484,11 @@ export const zoneKey = (w: World, k: number): string => `${k}:${w.zones.x[k]}:${
 /** Life-led sprays (the stand-ins step aside for them). */
 export const isLifeSpray = (s: SpellSpec | null | undefined): boolean => !!s && s.shape === 'spray' && !!s.heal && s.form === EL.life;
 
-/** A missile carrying Life's heal (PF.heal: the healing missile, the healing shards). */
+/** A missile carrying Life's heal (PF.heal: the healing missile, the healing stream's shards). */
 export const isLifeSeed = (w: World, j: number): boolean => inFlight(w, j) && (w.missiles.flags[j] & 1) !== 0 && w.missiles.els[j * N_EL + EL.life - 1] > 0;
 
-/** A Life heal Earth or Ice throws (its burst on landing is the Healing ring's, drawn here). */
-export const isLifeThrown = (s: SpellSpec | null | undefined): boolean => !!s && !!s.heal && s.form === EL.life && (s.shape === 'missile' || s.shape === 'shards');
+/** A Life heal Earth throws (its burst on landing is the Healing ring's, drawn here). */
+export const isLifeThrown = (s: SpellSpec | null | undefined): boolean => !!s && !!s.heal && s.form === EL.life && s.shape === 'missile';
 
 /** A healing missile being wound up (Earth lends Life its charged throw). */
 export const isLifeCharge = (s: SpellSpec | null | undefined): boolean => !!s && !!s.heal && s.form === EL.life && s.shape === 'missile';

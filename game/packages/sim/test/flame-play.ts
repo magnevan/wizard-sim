@@ -38,7 +38,7 @@ const CASTS: Record<Cast, [number, number, number]> = {
   light: [EL.fire, BTN.force, 50], nova: [EL.fire, BTN.weapon, 14], pane: [EL.shield, BTN.area, 8], fence: [EL.shield, BTN.area, 14], heal: [EL.life, BTN.self, 14],
 };
 /** Seat i has a pane standing at the cart (one left on the open stretch is no help there). */
-const paneUp = (w: World, i: number): boolean => w.walls.owner.some((o, k) => o === i && w.walls.type[k] === WALL.barrier && w.walls.x1[k] < CART[1] + 1);
+const paneUp = (w: World, i: number): boolean => w.walls.owner.some((o, k) => o === i && w.walls.type[k] === WALL.barrier && w.walls.x1[k] < CART[1]);
 
 /** One tick of a plain player, through the whole room. */
 export function botInput(w: World, i: number, h: Hands, o: Plan = {}): Partial<PlayerInput> {

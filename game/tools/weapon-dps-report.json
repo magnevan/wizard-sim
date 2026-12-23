@@ -203,11 +203,11 @@
   },
   {
    "row": "Fire spray x2",
-   "dps10": 14.9,
-   "dps30": 16.9,
+   "dps10": 18.6,
+   "dps30": 21.1,
    "runes30": 22,
-   "perRune30": 23.1,
-   "dmg30": 507
+   "perRune30": 28.7,
+   "dmg30": 632
   },
   {
    "row": "Earth rock",

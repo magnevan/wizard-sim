@@ -271,7 +271,7 @@ describe('Shield', () => {
     const { w, d } = arena(2);
     d.aimAt(4, 0).queue('shield', 'earth').cast(BTN.area, 20, 20);
     // Walk the ally straight at the wall from outside.
-    w.bodies.x[1] = 4; w.bodies.y[1] = 0;
+    w.bodies.x[1] = 6; w.bodies.y[1] = 0;
     const b = new Driver(w, 1).aimAt(-5, 0);
     b.tick({ moveX: -127 }, 90);
     expect(w.bodies.x[1]).toBeGreaterThan(ARC);
@@ -584,7 +584,7 @@ describe('Sigil', () => {
     expect(orbs).toBe(STRUCT.orbitMax);
   });
 
-  it('a turret is held to aim, and stands at the cursor from when you let go, at most Place range away', () => {
+  it('a turret is held to aim, and stands at the cursor from when you let go, however far that is', () => {
     const { w, d } = arena();
     d.aimAt(6, 1).queue('sigil', 'fire').tick({ buttons: BTN.force }, 30);
     expect(devices(w, DEVICE.turret)).toBe(0);
@@ -595,7 +595,7 @@ describe('Sigil', () => {
     const far = arena();
     far.d.aimAt(30, 0).queue('sigil', 'fire').cast(BTN.force, 1, 20);
     const j = Array.from(far.w.devices.type).indexOf(DEVICE.turret);
-    expect(far.w.devices.x[j] - far.w.bodies.x[0]).toBeCloseTo(9);
+    expect(far.w.devices.x[j] - far.w.bodies.x[0]).toBeCloseTo(30, 0);
   });
 
   it('a fire turret shoots the nearest enemy, drawing fire runes from you, and holds a Binding', () => {
@@ -702,7 +702,7 @@ describe('Sigil', () => {
   });
 
   it('one orb circles a while before reaching a dummy straight north or south of you (the Sound Lab Orbitals row)', () => {
-    for (const dy of [-3.2, 3.2]) {
+    for (const dy of [-4.6, 4.6]) {
       const { w, d, dummy } = arena();
       dummy(0, dy);
       d.queue('sigil', 'fire').onMe(BTN.area, 2, 0);

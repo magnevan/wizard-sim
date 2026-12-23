@@ -24,7 +24,7 @@
  */
 import * as THREE from 'three';
 import { FAN_K } from './glsl';
-import { DISPELLED, EL, EV, MAX_SEATS, N_EL, SHAPES, chargeTicks, chargingSpec, imbueReach, imbueStretch, specOf, type World } from '@wizard-sim/sim';
+import { DISPELLED, EL, EV, MAX_SEATS, N_EL, SHAPES, chargeTicks, chargingSpec, compile, imbueReach, imbueStretch, queueOf, ringRadius, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal } from './decal';
 import { GeyserWatch } from './geyser';
 import { caltropPops } from './caltrops-extra';
@@ -889,7 +889,7 @@ export class ArcaneNovas {
       const sp = chargingSpec(w, i);
       if (!sp || sp.form !== EL.arcane) continue;
       const aim = Math.hypot(w.seats.aimX[i], w.seats.aimY[i]), onMe = aim <= SHAPES.selfAim, face = Math.atan2(w.seats.aimY[i], w.seats.aimX[i]);
-      const r = onMe ? SHAPES.novaRadius + SHAPES.novaPerRune * (sp.power - 1) : imbueReach(sp, imbueStretch(aim));
+      const r = onMe ? ringRadius(w, i, compile(queueOf(w, i), 'area')) : imbueReach(sp, imbueStretch(aim));
       this.charging.push({ who: i, ticks: w.seats.chargeT[i], full: chargeTicks(sp), x: w.bodies.x[i], y: w.bodies.y[i], r, face, ring: onMe });
     }
     for (const e of w.events) {

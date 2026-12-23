@@ -8,7 +8,7 @@
  * the beam's line arrives, as on the body.
  * why: code/2026-12-14-beam-status-wait
  */
-import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, PERKS, PT, SINK, STATUS, T, drumStopped, lostInSteam, patientOf, rallyOf, sinkOf, sleeperOf, steamAbout, wayfarerOf, wellFree, workAdd, type World } from '@wizard-sim/sim';
+import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, PERKS, PT, SINK, STATUS, normalHp, T, drumStopped, lostInSteam, patientOf, rallyOf, sinkOf, sleeperOf, steamAbout, wayfarerOf, wellFree, workAdd, type World } from '@wizard-sim/sim';
 import { DEBT, MENDED, healedNow } from './sunk-ring';
 import { optOn } from '../dev-options';
 import * as X from '../art/px';
@@ -97,11 +97,12 @@ export class HudMarks {
       const chill = b.chill[i], burning = b.burn[i] > 0 ? b.burnPool[i] : 0;
       const [sx, sy] = v.at(i), p = v.toHud(sx, sy, bodyHeight(w, i));
       if (Number.isNaN(p.x)) continue;
-      const f = Math.max(0, b.hp[i] / b.maxHp[i]), wd = b.arch[i] === ARCH.brute && b.kind[i] === KIND.enemy ? 18 : 12, cold = chill > 0.02;
+      const own = normalHp(w, i), sound = b.hp[i] / own; // (a Life ward's extra makes the bar longer, and its colour still tells how hurt they are)
+      const f = Math.max(0, b.hp[i] / b.maxHp[i]), wd = b.arch[i] === ARCH.brute && b.kind[i] === KIND.enemy ? 18 : Math.round((12 * b.maxHp[i]) / own), cold = chill > 0.02;
       const x = Math.round(p.x - wd / 2), y = Math.round(p.y) - 7;
       X.rect(c, x - 1, y - 1, wd + 2, cold ? 5 : 4, '#120e1a'); X.rect(c, x, y, wd, 2, '#3a1420');
       const fill = Math.max(1, Math.round(wd * f));
-      X.rect(c, x, y, fill, 2, b.team[i] === 1 ? (f > 0.5 ? '#5fe07a' : f > 0.25 ? '#e6c84a' : '#e05a5a') : '#e05a5a');
+      X.rect(c, x, y, fill, 2, b.team[i] === 1 ? (sound > 0.5 ? '#5fe07a' : sound > 0.25 ? '#e6c84a' : '#e05a5a') : '#e05a5a');
       // the health this burn will still take, if nothing puts it out
       if (burning > 0) { const left = Math.round(wd * Math.max(0, b.hp[i] - burning) / b.maxHp[i]); if (left < fill) X.rect(c, x + left, y, fill - left, 2, '#ff9a2a'); }
       // the frost pool, a 1 px strip that brightens once there's enough for Water to freeze

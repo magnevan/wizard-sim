@@ -13,7 +13,7 @@ import { disruptShare, drainShield } from './walls';
 import { disruptSeat, opened } from './held';
 import { RES, anchored, bless, colOf, guardBeam, prismRaised, resist, taken, takenPlus, unburnable, wardGeneral, wardPoints, warm } from './guards';
 import { nextFloat } from './rng';
-import { EV, KIND, MAX_SEATS, PU, WARD, hopSafe, isApart, shapes, sinkOf, sinking, stackOf, type World } from './world';
+import { EV, KIND, MAX_SEATS, PU, WARD, hopSafe, isApart, normalHp, shapes, sinkOf, sinking, stackOf, type World } from './world';
 
 export interface HitOpts {
   /** Multiplier on everything (channels pass DT x rate, charge and spread pass their share). */
@@ -287,7 +287,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     // a / (1 + a) with a linear in Lightning, like resistance: each rune stretches the time a body
     // needs to act by the same amount, and nothing locks.
     if (lr < ARMS.resStatus && !b.stun[t]) {
-      const x = STATUS.shockRate * lightning * o.scale * Math.sqrt(STATUS.shockRef / Math.max(1, b.maxHp[t])) * (guard ? taken(w, tSeat, col) : 1) * past(EL.lightning);
+      const x = STATUS.shockRate * lightning * o.scale * Math.sqrt(STATUS.shockRef / Math.max(1, normalHp(w, t))) * (guard ? taken(w, tSeat, col) : 1) * past(EL.lightning);
       if (nextFloat(w.rng) < x / (1 + x)) b.stun[t] = Math.max(b.stun[t], T(STATUS.stunTime));
     }
   }
@@ -298,7 +298,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     // why: design/2026-12-22-knockdown-is-a-chance
     const weight = earth * o.scale * through * (guard ? taken(w, tSeat, RES.physical) : 1) * past(EL.earth);
     if (o.down !== false && !b.down[t] && weight >= (o.spell ? STATUS.knockMin : STATUS.gearKnockMin)) {
-      const x = (o.spell ? STATUS.knockRate : STATUS.gearKnockRate) * weight * Math.sqrt(STATUS.knockRef / Math.max(1, b.maxHp[t]));
+      const x = (o.spell ? STATUS.knockRate : STATUS.gearKnockRate) * weight * Math.sqrt(STATUS.knockRef / Math.max(1, normalHp(w, t)));
       if (nextFloat(w.rng) < x / (1 + x)) b.down[t] = T(STATUS.knockdown + STATUS.knockPerRune * (earth - 1));
     }
     addKnock(w, t, o.dirX, o.dirY, 3 * earth * ss * past(EL.earth));
@@ -334,7 +334,7 @@ export function ignite(w: World, t: number, amount: number, src: number, ticks =
 export function douse(w: World, t: number): void { if (!w.bodies.scald[t]) w.bodies.burn[t] = 0; }
 
 /** How much frost damage fills a body's chill. */
-const frostPool = (w: World, t: number): number => STATUS.chillPool * Math.sqrt(Math.max(1, w.bodies.maxHp[t]));
+const frostPool = (w: World, t: number): number => STATUS.chillPool * Math.sqrt(Math.max(1, normalHp(w, t)));
 
 /** Fills a body's frost pool with `amount` frost damage. The pool grows with the square root of max HP: see STATUS.chillPool. */
 export function addChill(w: World, t: number, amount: number): void {
@@ -354,7 +354,7 @@ export function addSoak(w: World, t: number, amount: number): void {
   const b = w.bodies;
   if (amount <= 0) return;
   if (!b.wet[t]) b.soak[t] = 0;
-  b.soak[t] = Math.min(1, b.soak[t] + amount / (STATUS.soakPool * Math.sqrt(Math.max(1, b.maxHp[t]))));
+  b.soak[t] = Math.min(1, b.soak[t] + amount / (STATUS.soakPool * Math.sqrt(Math.max(1, normalHp(w, t)))));
   b.wet[t] = 1;
 }
 
@@ -367,7 +367,7 @@ export const soakOf = (w: World, t: number): number => (w.bodies.wet[t] ? (w.bod
 /** Dries `amount` water off a body (Fire's runes); dry through, it's no longer wet. */
 export function dry(w: World, t: number, amount: number): void {
   const b = w.bodies;
-  b.soak[t] -= amount / (STATUS.soakPool * Math.sqrt(Math.max(1, b.maxHp[t])));
+  b.soak[t] -= amount / (STATUS.soakPool * Math.sqrt(Math.max(1, normalHp(w, t))));
   if (b.soak[t] <= 0) { b.soak[t] = 0; b.wet[t] = 0; }
 }
 

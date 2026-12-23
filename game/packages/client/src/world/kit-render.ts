@@ -358,7 +358,8 @@ async function loadModels(): Promise<void> {
   for (const n of TRIM_STONE) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = inTrimStone(m.material as THREE.MeshStandardMaterial); });
   // the cliff run's ledges: warm lit tops, cool undercuts (CLIFF_LEDGE)
   if (RELIEF_ON) out['cliff-run']?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = cliffLedges((m.material as THREE.MeshStandardMaterial).clone()); });
-  if (out['cliff-run']) ART['cliff-run-light'] = await lightRun(out['cliff-run']);
+  // (without it every face is laid from the full rock: slower to draw, but the room still loads)
+  if (out['cliff-run']) await lightRun(out['cliff-run']).then((run) => { ART['cliff-run-light'] = run; }, (err) => console.warn('no lighter cliff rock', err));
 }
 
 // ---- tiling textures (content/generated/textures/<name>.png, seamless): floors by their mat, and the plain stone of

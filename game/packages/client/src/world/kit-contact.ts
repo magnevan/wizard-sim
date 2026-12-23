@@ -301,10 +301,12 @@ export function contactFilm(feet: Foot[]): { mesh: THREE.Mesh | null; tufts: Foo
   return { mesh, tufts };
 }
 
+/** m: how clear of a door the grass at a building's foot stays. */
+const DOOR_CLEAR = 0.3;
 /**
  * The lawn's lap along a building's walls (kit-ground.ts marginGrass), from the plan pieces its contact shade rings
  * (building/contact.ts groundSolids, on the shade mesh as userData.solids): a tuft every FILM.tuftStep along each
- * piece's outline, but none whose root would stand inside another piece of the same building.
+ * piece's outline, but none whose root would stand inside another piece of the same building or before a door (userData.doors).
  */
 export function buildingTufts(g: THREE.Object3D, h: number): FootTuft[] {
   let shade: THREE.Object3D | undefined;
@@ -312,7 +314,12 @@ export function buildingTufts(g: THREE.Object3D, h: number): FootTuft[] {
   if (!shade?.parent) return [];
   g.updateMatrixWorld(true);
   const to = shade.parent.matrixWorld, v = new THREE.Vector3();
-  const polys = (shade.userData.solids as Pt[][]).map((pl) => pl.map(([x, y]): Pt => { v.set(x * M, 0, y * M).applyMatrix4(to); return [v.x / M, v.z / M]; }));
+  const place = ([x, y]: Pt): Pt => { v.set(x * M, 0, y * M).applyMatrix4(to); return [v.x / M, v.z / M]; };
+  const polys = (shade.userData.solids as Pt[][]).map((pl) => pl.map(place)), doors = ((shade.userData.doors ?? []) as [Pt, Pt][]).map(([a, b]) => [place(a), place(b)]);
+  const atDoor = (x: number, y: number) => doors.some(([a, b]) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t) < DOOR_CLEAR;
+  });
   const inside = (p: Pt) => polys.some((pl) => {
     let on = false;
     for (let i = 0, j = pl.length - 1; i < pl.length; j = i++) if ((pl[i][1] > p[1]) !== (pl[j][1] > p[1]) && p[0] < ((pl[j][0] - pl[i][0]) * (p[1] - pl[i][1])) / (pl[j][1] - pl[i][1]) + pl[i][0]) on = !on;
@@ -325,7 +332,7 @@ export function buildingTufts(g: THREE.Object3D, h: number): FootTuft[] {
     // (mitres turn right of the way the outline runs: outward when it runs with positive area)
     const m = mitres(pl, true).map(([x, y]): Pt => { const l = Math.hypot(x, y) || 1; return area > 0 ? [x / l, y / l] : [-x / l, -y / l]; });
     const line = pl.map((p, i) => ({ p, out: m[i] }));
-    for (const t of footTufts(line, true, h, FILM.tuftStep, FILM.tuft)) if (!inside([t.x / M + t.nx * 0.12, t.y / M + t.ny * 0.12])) out.push(t);
+    for (const t of footTufts(line, true, h, FILM.tuftStep, FILM.tuft)) if (!atDoor(t.x / M, t.y / M) && !inside([t.x / M + t.nx * 0.12, t.y / M + t.ny * 0.12])) out.push(t);
   }
   return out;
 }

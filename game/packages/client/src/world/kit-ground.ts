@@ -909,12 +909,13 @@ vec3 groundSand(sampler2D t, float tile, vec2 p) {
   c = mix(c, vec3(0.6, 0.55, 0.5) * (0.8 + 0.4 * lwH(floor(p / 0.42) + 5.0)) * st.z, st.y);
   return c;
 }
-// A dry basin (floor mat "basin": a cistern's floor, drawn from the paving's tile c, so its joints stay sharp), in the
+// A dry basin (floor mat "basin": drawn from the paving's tile c, so its joints stay sharp), in the
 // academy's stone family: the tile toned toward the roads' and walls' buff, each flag its own tone, now and then one
 // cracked or sunken. The water that stood in it left its marks, broad enough to carry at the game's camera: a wide
 // stain darkening and cooling toward the drain (its deepest point, grDrain), blotched and streaked inward; soft tide
 // bands 0.3 to 0.6 u wide at a few depths from the rim, broken, each with a pale crust above it; a damp, mossy band
-// along the rim's foot, wider on the shaded south side; silt drifted against the step feet, filling the joints; and
+// along the rim's foot, wider on the shaded south side; over most of it the mud the water left, rippled where it is
+// wet, cracked into plates where it has dried, the stone showing only in patches, so it reads as emptied, not laid; and
 // the drain itself, an iron grate in a dressed stone collar. The dirt map's A is the distance from the rim / 32; tile:
 // the tile's size (u), whose 7 courses each flag is found in. (why: code/2026-12-17-dry-basin)
 vec3 groundBasin(vec3 c, sampler2D t, float tile, vec2 p) {
@@ -975,15 +976,34 @@ vec3 groundBasin(vec3 c, sampler2D t, float tile, vec2 p) {
   vec3 moss = vec3(0.1, 0.13, 0.035) * (0.8 + 0.5 * lwN(p * 3.1));
   c = mix(c, moss, joint * mz * 0.9);
   c = mix(c, mix(c, moss, 0.55), mz * (0.25 + 0.3 * damp) * smoothstep(0.45, 0.7, lwN(p * 1.3 + 17.0)));   // a thin film over the stones
-  // silt against the step feet, wandering out 0.3 to 1.5 u, filling the joints a little further
-  float silt = 1.0 - smoothstep(0.25, 1.0, d - 0.55 + sw);
-  vec3 sc = vec3(0.5, 0.41, 0.28) * (0.9 + 0.18 * lwN(p * 1.7 + 9.0));
-  c = mix(c, sc, silt * 0.85);
-  c = mix(c, sc * 0.92, joint * (1.0 - smoothstep(0.8, 2.6, d + sw)) * 0.7);
+  // the mud the water left: over most of the floor, the paving showing only in patches, worn thin at their edges so
+  // the joints and flags come through first. Dry and brown by the rim, wet and near black about the drain
+  float lie = lwN(p * 0.13 + 27.0) * 0.6 + lwN(p * 0.37 + 5.0) * 0.28 + lwN(p * 1.6 + 15.0) * 0.12;   // where it lies thick
+  float bare = smoothstep(0.65, 0.75, lie - 0.12 * joint) * smoothstep(1.2, 3.0, d) * smoothstep(2.0, 4.5, D);
+  float ooze = clamp(0.25 * f + 0.6 * wet + 1.1 * (lwN(p * 0.17 + 51.0) - 0.42) + 0.35 * damp, 0.0, 1.0), sodden = smoothstep(0.1, 0.6, ooze);
+  vec3 mud = mix(vec3(0.098, 0.07, 0.062), vec3(0.036, 0.029, 0.03), sodden);
+  mud *= 0.72 + 0.32 * lwN(p * 0.9 + 3.0) + 0.24 * lwN(p * 3.7) + 0.12 * lwN(p * 11.0);
+  // the ripples it settled in: contours of a slow noise, so they curl and close like a drying pool's, in patches
+  vec2 rq = p * 0.12 + 0.35 * vec2(lwN(p * 0.27 + 8.0), lwN(p * 0.27 + 44.0));
+  float rs = abs(fract(d * 0.22 + 7.0 * lwN(rq + 33.0) + 0.25 * lwN(p * 1.1)) - 0.5) * 2.0;
+  mud *= 1.0 + (0.42 * smoothstep(0.6, 0.95, rs) - 0.36 * (1.0 - smoothstep(0.08, 0.4, rs))) * smoothstep(0.35, 0.6, lwN(p * 0.19 + 71.0));
+  // where it has dried it is cracked into plates (the gap between the two nearest of points strewn a unit apart)
+  float dried = (1.0 - smoothstep(0.0, 0.25, ooze)) * smoothstep(0.4, 0.55, lwN(p * 0.23 + 91.0));
+  if (dried > 0.01) {
+    vec2 q = p * 0.95 + 0.3 * vec2(lwN(p * 1.7), lwN(p * 1.7 + 19.0)), qi = floor(q); float n1 = 9.0, n2 = 9.0, id = 0.0;
+    for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
+      vec2 k = qi + vec2(a, b); float e = length(k + 0.15 + 0.7 * vec2(lwH(k + 5.0), lwH(k + 9.0)) - q);
+      if (e < n1) { n2 = n1; n1 = e; id = lwH(k + 13.0); } else if (e < n2) n2 = e;
+    }
+    float gap = 1.0 - smoothstep(0.03, 0.1, n2 - n1);
+    mud *= mix(1.0, (0.95 + 0.3 * id) * (1.0 - 0.6 * gap), dried);
+  }
+  c = mix(mix(c * vec3(0.36, 0.37, 0.42), mud, 0.3), mud, 1.0 - bare);   // (what shows is stained too, never the plaza's clean stone)
+  c *= 1.0 - 0.22 * (1.0 - smoothstep(0.0, 0.9, d));     // the shade where it meets the steps
   // the drain: a dressed stone collar, an iron grate with its slots dark between the bars
   if (dr.w > 0.0 && D < 1.25) {
     float collar = smoothstep(0.6, 0.64, D) * (1.0 - smoothstep(1.0, 1.05, D));
-    c = mix(c, vec3(0.42, 0.33, 0.22) * (0.92 + 0.12 * lwN(p * 5.0)) * (1.0 - 0.3 * stain), collar);
+    c = mix(c, vec3(0.16, 0.13, 0.105) * (0.75 + 0.5 * lwN(p * 2.1)) * (0.92 + 0.12 * lwN(p * 5.0)) * (1.0 - 0.3 * stain), collar);
     c *= 1.0 - 0.45 * (smoothstep(0.97, 1.01, D) * (1.0 - smoothstep(1.03, 1.08, D)) + smoothstep(0.6, 0.62, D) * (1.0 - smoothstep(0.62, 0.65, D)));
     if (D < 0.62) {
       float u = abs(fract(to.x / 0.2) - 0.5);

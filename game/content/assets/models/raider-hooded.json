@@ -5,12 +5,12 @@
   "walk": {
    "source": "Armature|walking_man|baselayer",
    "duration": 1.0333,
-   "stride": 1.1214
+   "stride": 1.1776
   },
   "run": {
    "source": "Lean_Forward_Sprint_inplace",
    "duration": 0.5667,
-   "stride": 1.2233
+   "stride": 2.1077
   },
   "attack0": {
    "source": "Left_Slash",

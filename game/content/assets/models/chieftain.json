@@ -5,12 +5,12 @@
   "walk": {
    "source": "Armature|walking_man|baselayer",
    "duration": 1.0333,
-   "stride": 2.5529
+   "stride": 2.6835
   },
   "run": {
    "source": "Armature|running|baselayer",
    "duration": 0.6333,
-   "stride": 3.1162
+   "stride": 5.7378
   },
   "attack0": {
    "source": "Heavy_Hammer_Swing",

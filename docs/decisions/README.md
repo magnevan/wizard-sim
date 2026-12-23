@@ -126,6 +126,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [The fights on the frozen bay](design/2026-12-23-the-frozen-bay.md)
 - 2026-12-23 · [Bram opens the main gate, and it is winter inside](design/2026-12-23-the-gate-onto-the-snow.md)
 - 2026-12-23 · [The harbor lies along the courtyard's west wall, with the bay beside you](design/2026-12-23-the-harbor-under-the-west-wall.md)
+- 2026-12-23 · [The stopped wall keeps trying to reach the cart, so you see what blocks it](design/2026-12-23-the-wall-keeps-trying.md)
 - 2026-12-23 · [Once you have Water, the guards' yard is on fire, and Water is the best way to save it](design/2026-12-23-the-yard-on-fire.md)
 - 2026-12-23 · [The shield fight ends with something having got past the wall](design/2026-12-23-what-got-past-the-wall.md)
 - 2026-12-22 · [The battery's crystal comes apart, and can be put back together](design/2026-12-22-battery-crystal.md)
@@ -173,6 +174,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Visuals and deaths
 
+- 2026-12-23 · [The Regeneration aura is quiet](design/2026-12-23-quiet-regeneration-aura.md)
 - 2026-12-22 · [Archers shoot arrows: wood, iron and pale vanes, twice as fast](design/2026-12-22-archers-shoot-arrows.md)
 - 2026-12-22 · [The start court's teacher and graduates wear cream and navy](design/2026-12-22-court-people-cream-navy.md)
 - 2026-12-22 · [The wall at the ramps' foot gets a sun door, and a band of carved spells above the ramp](design/2026-12-22-ramp-foot-wall.md)
@@ -224,6 +226,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [Flames are remembered in a short list, so whoever fire draws needs no search](code/2026-12-23-fire-draws-the-cinders.md)
 - 2026-12-23 · [The shield fight runs from one file, in its grey room and in the opening](code/2026-12-23-flame-in-the-opening.md)
 - 2026-12-23 · [The goblin with the lantern runs by the clock, along a line, round whoever stands in it](code/2026-12-23-goblins-in-the-garden.md)
+- 2026-12-23 · [Whoever leads keeps your pace, and running legs cover the ground they show](code/2026-12-23-guides-keep-your-pace.md)
 - 2026-12-23 · [Going round a wall, an enemy looks where it walks](code/2026-12-23-look-round-the-wall.md)
 - 2026-12-23 · [Your own force field never hides a target; a walled-off brute slams the wall](code/2026-12-23-own-fields-and-walled-brutes.md)
 - 2026-12-23 · [The sim remembers which casts each wizard has used](code/2026-12-23-prompts-gone-once-used.md)
@@ -310,6 +313,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [A low bank is sloping earth with boulders, not a small cliff](code/2026-12-23-low-banks.md)
 - 2026-12-23 · [The mill's wheel is made in code](code/2026-12-23-mill-wheel.md)
 - 2026-12-23 · [No piece of rail is left standing at the turn between two ramps](code/2026-12-23-no-rail-left-at-a-ramps-turn.md)
+- 2026-12-23 · [The leaf shade draws the same pattern on every graphics card, with soft edges](code/2026-12-23-one-leaf-pattern-everywhere.md)
 - 2026-12-23 · [A ravine's rock is built from the bank's line, out over the water](code/2026-12-23-ravine-banks.md)
 - 2026-12-23 · [A shield's and a ward's looks compile in the background, and simpler glass stands in until they are ready](code/2026-12-23-shields-ready-soon-after-load.md)
 - 2026-12-23 · [Snow lies in the shader every lit surface already shares](code/2026-12-23-snow-in-every-material.md)

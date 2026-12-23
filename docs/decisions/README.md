@@ -426,6 +426,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Content pipeline
 
+- 2026-12-23 · [The young guard's way is paved, as its own unlit terrace](code/2026-12-23-guard-way-paved.md)
 - 2026-12-22 · [The way out of the graduation court is drawn in its paving, and its lawns are railed behind](code/2026-12-22-graduation-court-ground.md)
 - 2026-12-22 · [The guards' yard on the map: a wall that holds its own bank, a closed lawn](code/2026-12-22-guards-yard-on-the-map.md)
 - 2026-12-22 · [The road's straw and thorns are the sim's own bodies, laid from the room's markers](code/2026-12-22-road-dressing.md)

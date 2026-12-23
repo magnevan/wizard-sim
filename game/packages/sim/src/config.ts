@@ -181,10 +181,13 @@ export const COMBAT = {
   channelStatus: 3,
   /** Sprays: share of the damage each body behind the nearest one takes (1 = everyone takes it all). */
   sprayFalloff: 0.6,
-  /** Forms without their own curve (lightning, arcane, shield, sigil): each extra rune adds this share of the first rune's damage. Beams too: a channel's runes are paid for every second (rhythm.upkeep), so they buy power, not time. */
-  formScaling: 0.7,
-  /** Sprays grow with n^sprayExp (0.5 = square root, as Magicka's; 0.8 makes five runes hit about as hard as five of a beam's); rocks with n^rockExp (above 1: going all-in pays). */
-  sprayExp: 0.8,
+  /**
+   * Each extra rune of a spell's lead element adds this many times the first rune's damage. A mixed-in rune adds a whole one,
+   * so above 1 doubling up pays a little more. A channel's too: its runes are paid for every second (rhythm.upkeep), so they buy power, not time.
+   * why: design/2026-12-23-a-doubled-rune-counts-more
+   */
+  formScaling: 1.2,
+  /** A Rock's direct hit grows with n^rockExp instead: the hard-to-land single missile, where going all-in pays most. */
   rockExp: 1.3, // with DAMAGE.earth: a 1-rune rock is worth casting
 };
 
@@ -213,11 +216,11 @@ export const STATUS = {
    */
   soakPool: 2.5, soakPerRune: 12, soakDecay: 0.04, dryPerRune: 12,
   /**
-   * Burning is a pool of damage on the body, spent evenly over `burn` seconds (refreshed by each new hit), up to burnCap.
-   * It grows with the Fire in what lit it (more Fire burns hotter): a small base to light, most of a hit's Fire damage,
-   * a little of the rest.
+   * Burning is a pool of damage on the body. A hit adds burnShareFire x its Fire damage (nothing of the other elements'), and the
+   * pool burns at the rate that spends it in `burn` seconds. A new hit can raise that rate, never lower it: what is too little
+   * to burn hotter burns longer. It has no ceiling. why: design/2026-12-23-burn-from-fire-alone
    */
-  burn: 4, burnBase: 4, burnShareFire: 1.5, burnShareRest: 0.15, burnCap: 80,
+  burn: 4, burnShareFire: 1.5,
   /**
    * Burn-only sources, per Fire rune in them. A fire floor lights you for burnFloorTouch on contact, then adds burnFloorRate
    * a second while you stand in it (a brush is forgivable, standing in fire isn't). A fire aura adds
@@ -293,7 +296,7 @@ export const SHAPES = {
   shardRange: 7.2,
   /** Earth + Water + Cold's three ice shards fly this fast, u/s: faster than other missiles, for their shape. */
   iceShardSpeed: 32,
-  /** Each ice shard's share of the rock: three of them hit 1.7 rocks, the +70 % a third rune pays elsewhere. */
+  /** Each ice shard's share of the rock: three of them hit 1.7 rocks. */
   iceShardShare: 0.57,
   /** Ticks between the ice shards leaving, and how far apart they fan, turns. */
   iceShardGap: 4, iceShardFan: 0.006,

@@ -31,10 +31,10 @@ function cast(q: Element[], buttons: number, hold: number, friend: boolean, from
 }
 const said = (q: Element[], c: Parameters<typeof spellNumbers>[1]): number => spellNumbers(q, c).metrics.filter((m) => m.key.startsWith('dmg:') || m.key === 'heal').reduce((s, m) => s + m.v, 0);
 
-/** Burning damage is told apart from the hit on the panel (BURN FROM), so nothing burns here. */
-const burn = { base: STATUS.burnBase, fire: STATUS.burnShareFire, rest: STATUS.burnShareRest };
-beforeAll(() => { Object.assign(STATUS, { burnBase: 0, burnShareFire: 0, burnShareRest: 0 }); });
-afterAll(() => { Object.assign(STATUS, { burnBase: burn.base, burnShareFire: burn.fire, burnShareRest: burn.rest }); });
+/** Burning damage is told apart from the hit on the panel (BURN), so nothing burns here. */
+const burn = STATUS.burnShareFire;
+beforeAll(() => { STATUS.burnShareFire = 0; });
+afterAll(() => { STATUS.burnShareFire = burn; });
 
 describe('the numbers on the F1 panel are the sim\'s', () => {
   for (const [q, friend] of [

@@ -19,7 +19,7 @@ const base = (e: string): string => (e === 'steam' ? '({damage.water} + {damage.
 
 /** The status an element brings. */
 const STATUS: Readonly<Record<string, HowLine>> = {
-  fire: ['Burn', 'Each hit adds {status.burnShareFire} × its damage, and lighting it adds {status.burnBase}. Up to {status.burnCap}, dealt over {status.burn} s.'],
+  fire: ['Burn', 'Each hit adds {status.burnShareFire} × its damage, dealt over {status.burn} s. A weaker hit makes it last longer, never burn slower.'],
   steam: ['Burn', 'Like Fire\'s, × {status.steamBurn}.'],
   water: ['Soak', '{status.soakPerRune} per Water rune × the spell\'s power, whatever the Water damage. Soaked targets can freeze and take more Lightning damage.'],
   cold: ['Chill', '{status.chillPerRune} per Cold rune × the spell\'s power, whatever the Cold damage. Slows, and freezes wet targets.'],
@@ -39,7 +39,7 @@ const HELD: HowLine = ['Cost', 'Free for {rhythm.naturalChannel} s, then {rhythm
 const held = (s: Spell): HowLine => ((s.els as readonly string[]).some((e) => e === 'ice' || e === 'steam') ? [HELD[0], `${HELD[1].slice(0, -1)}; Ice and Steam count twice.`] : HELD);
 const CHARGED: HowLine = ['Charge', '{charge.fullSec} s × √runes. A tap hits at half and spends {charge.minShare} of the runes.'];
 
-const grows = (e: string): string => (e === 'water' ? 'Grows with runes ^ {combat.sprayExp}' : e === 'ice' || e === 'steam' ? 'Each extra rune adds at least {combat.formScaling} of that' : GROW);
+const grows = (e: string): string => (e === 'steam' ? 'Each extra rune adds about {combat.formScaling} of one' : GROW);
 /** An element's one hit all round, or in a burst. */
 const blastHit = (e: string, more = ''): HowLine => ['Damage', `${base(e)}${BLAST[e] ?? ''}${e === 'earth' || e === 'arcane' ? CLOSE : ''}${more}. ${grows(e)}.`];
 
@@ -67,7 +67,7 @@ function force(s: Spell): HowLine[] {
     return [...out, held(s), ...status(e)];
   }
   return [
-    ['DPS', `${base(e)} × {combat.channelRate}${e === 'steam' ? '' : ' × runes ^ {combat.sprayExp}'}. Everyone behind the nearest target takes {combat.sprayFalloff} of it.`],
+    ['DPS', `${base(e)} × {combat.channelRate}. ${grows(e)}. Everyone behind the nearest target takes {combat.sprayFalloff} of it.`],
     held(s), ...status(e),
   ];
 }
@@ -85,9 +85,9 @@ function area(s: Spell): HowLine[] {
 function place(s: Spell): HowLine[] {
   const e = s.form;
   switch (e) {
-    case 'fire': return [['Damage', 'Half of {damage.fire} × runes ^ {combat.sprayExp} as it lands.'], ['Fire floor', 'Per Fire rune: {status.burnFloorTouch} burn on entering, then {status.burnFloorRate} a second. Fire damage doesn\'t change it.'], ['Duration', '{surface.fire} s, + {shapes.lingerPerRune} of that per extra Fire.']];
-    case 'water': return [['Damage', 'Half of {damage.water} × runes ^ {combat.sprayExp} as it lands, none after.'], ['Rain', 'Soaks fully for {shapes.rainLife} s, then leaves a puddle for {surface.water} s.']];
-    case 'cold': case 'steam': return [['Damage', `Half of ${base(e)}${e === 'cold' ? ' × runes ^ {combat.sprayExp}' : ''} as it lands, then a quarter of it every 0.5 s.`], ['Duration', '{shapes.patchLife} s, + {shapes.lingerPerRune} of that per extra rune.'], ...status(e)];
+    case 'fire': return [['Damage', 'Half of {damage.fire} as it lands. ' + GROW + '.'], ['Fire floor', 'Per Fire rune: {status.burnFloorTouch} burn on entering, then {status.burnFloorRate} a second. Fire damage doesn\'t change it.'], ['Duration', '{surface.fire} s, + {shapes.lingerPerRune} of that per extra Fire.']];
+    case 'water': return [['Damage', 'Half of {damage.water} as it lands, none after. ' + GROW + '.'], ['Rain', 'Soaks fully for {shapes.rainLife} s, then leaves a puddle for {surface.water} s.']];
+    case 'cold': case 'steam': return [['Damage', `Half of ${base(e)} as it lands, then a quarter of it every 0.5 s. ${grows(e)}.`], ['Duration', '{shapes.patchLife} s, + {shapes.lingerPerRune} of that per extra rune.'], ...status(e)];
     case 'ice': return [['Damage', '{damage.ice} × {shapes.caltropPerU} per unit walked in it. ' + GROW + '.'], ['Duration', '{shapes.caltropLife} s, + {shapes.lingerPerRune} of that per extra Ice.'], ...status(e)];
     case 'lightning': return [['Damage', `{damage.lightning} × {shapes.strikePower}. ${GROW}.`], ...status(e)];
     case 'arcane': return [['Damage', `{damage.arcane} × {shapes.arcaneBlast}, after {shapes.delayedBlast} s. ${GROW}.`], ...status(e)];
@@ -153,7 +153,7 @@ function powerOf(e: string, cast: Spell['cast'], els: readonly string[]): readon
 }
 /** What each element brings besides damage when another leads. */
 const BRINGS: Readonly<Record<string, string>> = {
-  fire: 'Burns for {status.burnShareFire} × that, + {status.burnShareRest} × the rest of the hit.',
+  fire: 'Burns for {status.burnShareFire} × that.',
   water: 'Soaks and shoves.',
   cold: 'Chills, and freezes wet targets.',
   ice: 'Chills a little.',
@@ -183,7 +183,7 @@ function mixed(e: string, cast: Spell['cast'], all: readonly string[], tail = ''
   const [own, per] = powerOf(e, cast, all), pow = (power ?? own) + tail;
   for (const x of rest) {
     // Steam holds a Fire and a Water itself: more of either grows on that element's curve
-    if (e === 'steam') { out.push([`+ ${NAME[x]}`, `Counts together with the ${NAME[x]} in Steam: ${cast === 'area' || cast === 'conjure' ? 'each rune adds about {combat.formScaling} of one' : 'runes ^ {combat.sprayExp}'}.`]); continue; }
+    if (e === 'steam') { out.push([`+ ${NAME[x]}`, `Counts together with the ${NAME[x]} in Steam: each rune adds about {combat.formScaling} of one.`]); continue; }
     let does = BRINGS[x] ?? '';
     // Water shoves only as the leading shape element (the rules' leadShape), and frozen into Ice it doesn't soak
     if (x === 'water') {
@@ -315,11 +315,11 @@ export const GROUP_HOW: Readonly<Record<string, readonly HowLine[]>> = {
   'Cast rhythm': [['Cast time', '{rhythm.windup} + {rhythm.windupPerRune} per rune, then {rhythm.recovery} s before the next.'], ['Held spells', 'Free for {rhythm.naturalChannel} s, then {rhythm.upkeep} runes a second per rune; Ice and Steam count twice.'], ['Charged casts', '{charge.fullSec} s × √runes to fill.']],
   'Damage & healing': [
     ['Full hit', 'What a spell\'s runes deal at base strength. Every spell multiplies it by its own power; held spells deal it per second.'],
-    ['Extra runes', 'Fire and Cold sprays and all Water: runes ^ {combat.sprayExp}. Rock: runes ^ {combat.rockExp}. The rest: + {combat.formScaling} each.'],
+    ['Extra runes', 'More of the lead element: + {combat.formScaling} each. A mixed-in element: a whole rune each. A Rock\'s direct hit: runes ^ {combat.rockExp}.'],
     ['Held spells', '× {combat.channelRate}. The Lightning arc has its own power and interval.'],
   ],
   Statuses: [
-    ['Burn', 'A hit adds {status.burnShareFire} × its Fire damage, up to {status.burnCap}, dealt over {status.burn} s.'],
+    ['Burn', 'A hit adds {status.burnShareFire} × its Fire damage, dealt over {status.burn} s. A weaker hit makes it last longer, never burn slower.'],
     ['Soak and chill', 'Fill by rune, not by damage. Targets with more HP need more.'],
     ['Freeze', 'A wet target freezes from {status.freezeMin} chill, for {status.freezeShort} to {status.freeze} s.'],
     ['Stun and knockdown', 'A chance per hit. More runes, stronger hits and smaller targets raise it.'],

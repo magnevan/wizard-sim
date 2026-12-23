@@ -110,14 +110,16 @@ export class SnowView {
     const foot = w.def.markers?.find((m) => m.id === 'quay-stair-foot');
     SNOW_U.snQuay.value.set(foot ? sceneX(foot.x - QUAY[0]) : 0, foot ? sceneZ(foot.y + QUAY[1]) : 0, foot ? yOf(QUAY[2]) : -1000);
     SNOW_U.snEnds.value.set(x, x - THICKEST, sceneZ(NORTH), 0);
+    const still = tag(new THREE.Group(), 'props');   // (neither moves: their shaders place them)
     const mesh = (geo: THREE.BufferGeometry, vertexShader: string, uniforms: Record<string, THREE.IUniform>): THREE.Mesh => {
       const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { uTime: this.time, ...uniforms }, vertexShader, fragmentShader: SOFT, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
       m.frustumCulled = false; m.visible = false; m.renderOrder = 4; m.raycast = () => undefined;
-      parent.add(tag(m, 'props')); m.updateWorldMatrix(true, false); freeze(m);
+      still.add(tag(m, 'props'));
       return m;
     };
     this.flakes = mesh(quads(FLAKES, (k) => [pick(k, 1), pick(k, 2), pick(k, 3), pick(k, 4) ** 2]), FLAKE_VERT, { uAt: this.at, uBox: { value: new THREE.Vector3(...BOX) }, ...SNOW_U });
     this.wind = mesh(quads(STREAKS + CHAFF, (k) => [pick(k, 1), pick(k, 2), pick(k, 3), k < STREAKS ? 0 : 1]), WIND_VERT, { uGust: this.gust, uGate: { value: new THREE.Vector3(x, 0, z) } });
+    parent.add(still); still.updateWorldMatrix(true, true); freeze(still);
   }
 
   /** `t`: the world's time (s); `target`: what the camera looks at. */

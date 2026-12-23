@@ -24,8 +24,8 @@ const SOUTH = 4, NORTH = 14, SIDE = 6;
 /** u: turned to the crystal, the view aims this far north of it, for a party up to FAR north of that (less and less over the last FADE) and ASIDE to either side, and moves at most ROOM less the party's own reach, or whoever is furthest north would leave the picture. */
 const BEFORE_CRYSTAL = 6, FAR = 24, FADE = 8, ASIDE = 32, ROOM = 11;
 
-/** The burst: u at the default view height. The view aims BURST_NORTH north of the crystal for anyone within SEEN of it, and moves at most ROOM south, SOUTH_ROOM north or BURST_SIDE sideways, less the party's reach; but always so far that the crystal is on screen, this far inside its edges. */
-const BURST_NORTH = 5, SEEN = 45, BURST_SIDE = 16, IN = { side: 16, south: 8, north: 9 };
+/** The burst: u at the default view height. The view aims BURST_NORTH north of the crystal for anyone near enough that both fit (SEEN to either side, SEEN_SOUTH south of it), and moves at most ROOM south, SOUTH_ROOM north or BURST_SIDE sideways, less the party's reach; but always so far that the crystal is on screen, this far inside its edges. */
+const BURST_NORTH = 5, SEEN = 38, SEEN_SOUTH = 22, BURST_SIDE = 16, IN = { side: 16, south: 8, north: 9 };
 /** u in a frame: the party's middle moving more than this was set down elsewhere (the lotus letting go), so the view stays where it was and eases from there. */
 const JUMP = 1.5;
 
@@ -71,7 +71,7 @@ export class BatteryLead {
     } else if (well && to === 'crystal' && Math.abs(cx - well[0]) < ASIDE) {
       const south = well[1] - BEFORE_CRYSTAL * scale - cy;
       if (south > 0) north = -Math.min(south, Math.max(0, ROOM * scale - half)) * clamp((FAR - south) / FADE, 0, 1);
-    } else if (well && to === 'burst' && Math.hypot(cx - well[0], cy - well[1]) < SEEN) {
+    } else if (well && to === 'burst' && Math.abs(cx - well[0]) < SEEN && Math.abs(cy - well[1]) < SEEN && cy - well[1] < SEEN_SOUTH * scale) {
       const aside = Math.max(0, BURST_SIDE * scale - side);
       const y = cy + clamp(well[1] - BURST_NORTH * scale - cy, -Math.max(0, SOUTH_ROOM * scale - half), Math.max(0, ROOM * scale - half));
       north = cy - clamp(y, well[1] - IN.south * scale, well[1] + IN.north * scale);

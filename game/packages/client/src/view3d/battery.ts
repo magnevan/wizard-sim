@@ -35,7 +35,7 @@ const FAILING = 0.7;
 /** s of the last light swelling in the lines as the crystal bursts, and s it takes to leave them for the lotuses. */
 const SWELL = 0.12, LEAVE = 0.5;
 /** u along the lines from their start by the crystal to a lotus: up to where they part, and on from there to its circle and into it. */
-const STEM = 1.8, BRANCH = 6.5;
+const STEM = 3.6, BRANCH = 6.5;
 /** s the crystal's gulps go east later than west: with the way out to the far lotuses, no four falter at once, and somebody is always firing. */
 export const EAST_LATE = 0.31;
 /** What reaches lotus k of a site at `t` (s) as the crystal falters, 0..1. */
@@ -157,7 +157,7 @@ export class BatteryView {
       if (!call) { this.circles[k].material.opacity = !live ? 0.08 : taken ? 0.25 : near ? 0.95 : 0.55; continue; }
       // a lotus's asks for you: it beats in the colour of its fire till somebody takes it
       const asks = live && !taken && on && step <= BSTEP.free, beat = circleBeat(w.clock[0] / 60);
-      this.circles[k].material.opacity = !live || shutDown(w) ? 0.08 : asks ? 0.55 + 0.45 * beat : 0.25;
+      this.circles[k].material.opacity = !live || shutDown(w) ? 0.08 : asks ? 0.55 + 0.45 * beat : taken ? 0.25 : near ? 0.95 : 0.55;
       // (in the scene only while it asks, so a battery nobody is at costs the frame nothing)
       if (!asks) { call.glow.removeFromParent(); call.wave.removeFromParent(); continue; }
       if (!call.glow.parent) this.group.add(call.glow, call.wave);

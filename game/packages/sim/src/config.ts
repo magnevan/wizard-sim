@@ -8,8 +8,8 @@ export const T = (seconds: number): number => Math.round(seconds * 60);
 
 /**
  * The battery's crystal giving out (sim/src/battery-waves.ts), in s unless said. After the lesson its flow (a defence's
- * share of R) falls by `step` with each group beaten, easing over `ease`. The field is clear for a `breath`, then it
- * bursts, for `burst`; the gate's fire is out after `gutter`. `surge` after the burst its Fire sets out for every wizard,
+ * share of R) falls by `step` with each group beaten, easing over `ease`. The field is clear for a `breath`, `shut` into
+ * which the defences have shut and let go, then it bursts, for `burst`; the gate's fire is out after `gutter`. `surge` after the burst its Fire sets out for every wizard,
  * each `stagger` after the one before, and lands `land` later (the picture's beats: client infusion-beats.ts): a pool of
  * your own, `own` runes deep. `through`: before a fight on foot starts over. The dead crystal takes Fire once the sergeant
  * has begun to ask for it, or after `wait`; within `see` u of it the prompt shows, and an arrow from further. `relit`

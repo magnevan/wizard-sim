@@ -174,6 +174,19 @@ describe('lighting it, and the way west', () => {
     expect(b.x[g]).toBeLessThan(x - 2);
   });
 
+  it('comes back for somebody who never had them in view', () => {
+    const w = world(1, 'repair'), b = w.bodies, { well, circles } = siteOf(w.def), [wx, wy] = well!;
+    b.x[0] = wx; b.y[0] = wy - 6;
+    until(w, () => w.battery!.mend[2] > 0, WELL.wait + 1);
+    b.burn[w.battery!.mend[2] - 1] = 60;
+    until(w, () => captionNow(w, [0])?.key === 'goWest', 20);
+    for (const [x, y] of [circles[3], [wx, wy + 20]]) {
+      const v = createWorld(5, 1, { room: 'opening', checkpoint: 'battery-repair' }); restore(v, snapshot(w));
+      v.bodies.x[0] = x; v.bodies.y[0] = y;
+      until(v, () => { const g = leadBody(v, WEST_LEAD); return g >= 0 && v.bodies.x[g] > wx - 6; }, 40);
+    }
+  });
+
   it('waits for the hindmost of four, and calls when nobody comes', () => {
     const w = world(2, 'repair'), b = w.bodies, [wx, wy] = siteOf(w.def).well!;
     b.x[0] = b.x[1] = wx; b.y[0] = b.y[1] = wy - 6;

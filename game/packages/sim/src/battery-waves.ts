@@ -435,7 +435,7 @@ function tickDowned(w: World): void {
     for (let i = 0; i < MAX_SEATS; i++) if (d.lain[i] >= T(BWAVES.restUp)) getUp(w, i, BWAVES.wonHp);
     if (!w.bodies.downed.some((x) => x)) forgetFalls(w);
   }
-  out[0] = allDown(w) ? out[0] + 1 : 0;
+  out[0] = allDown(w) && w.enc.state[1] !== BSTEP.breath ? out[0] + 1 : 0;   // (the burst gets them up)
   if (out[0] < T(BWAVES.restartAfter)) return;
   out[0] = 0;
   restart(w);

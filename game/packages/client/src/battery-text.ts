@@ -68,20 +68,20 @@ export function atTheEnd(w: World, i: number): boolean {
 
 /** u from a wizard within which a free lotus's circle is near enough to ask them onto it, once it is on their screen; and from the crystal within which they are shown the way to one. */
 const CIRCLE_NEAR = 12, CIRCLE_WAY = 45;
-/** A wizard on foot who could take a lotus: the free circle nearest them, how far it is, and whether it is in front of them. */
+/** A wizard on foot who could take a lotus: the free circle nearest them, and whether any free one is near and on their screen. */
 export function circleFor(w: World, i: number, last = -1): { k: number; at: readonly [number, number]; near: boolean } | undefined {
   const site = siteOf(w.def), b = w.bodies, d = w.battery;
   if (!d || !site.lotus || !site.well || !w.enc.state[0] || w.enc.state[1] > BSTEP.free || possessed(w, i) || !alive(w, i) || b.downed[i]) return undefined;
   if (Math.hypot(site.well[0] - b.x[i], site.well[1] - b.y[i]) > CIRCLE_WAY) return undefined;
-  let k = -1, far = Infinity;
+  let k = -1, far = Infinity, near = false;
   site.circles.forEach(([x, y], c) => {
     // (the one they were shown a moment ago keeps its place against one no nearer, or the way would flick between two)
     const u = Math.hypot(x - b.x[i], y - b.y[i]) - (c === last ? 3 : 0);
-    if (!d.drive.includes(c) && u < far) { far = u; k = c; }
+    if (d.drive.includes(c)) return;
+    if (u < far) { far = u; k = c; }
+    near ||= Math.hypot(x - b.x[i], y - b.y[i]) < CIRCLE_NEAR && framed(w, i, [x, y]);
   });
-  if (k < 0) return undefined;
-  const at = site.circles[k];
-  return { k, at, near: Math.hypot(at[0] - b.x[i], at[1] - b.y[i]) < CIRCLE_NEAR && framed(w, i, at) };
+  return k < 0 ? undefined : { k, at: site.circles[k], near };
 }
 
 /** What the lesson asks of seat i at this step. */

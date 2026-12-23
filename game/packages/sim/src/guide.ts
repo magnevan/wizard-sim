@@ -295,7 +295,7 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
     phase = LEAD_PHASE.lead; pos[p + LP.mark] = Math.max(0, hind.s); st[o + LS.still] = 0;
     pos[p + LP.past] = LEAD.ready + LEAD.off; st[o + LS.going] = 1;
   }
-  if (n === WEST_LEAD && phase === LEAD_PHASE.lead && s < LEAD.wall && seen(w, i)) say1(w, n, SAID.wall, 'alongWall', 3);
+  if (n === WEST_LEAD && (phase === LEAD_PHASE.lead || phase === LEAD_PHASE.back) && s < LEAD.wall && seen(w, i)) say1(w, n, SAID.wall, 'alongWall', 3);
   // his news once he is up the walk, after the teacher has spoken
   // (after the teacher's word on the lamps, which is asked for as the beat dies; 'This way' waits for her to send you)
   if (n === LEAD_GUARD && w.teach?.state[TS.phase] === LESSON_PHASE.dead && (s < LEAD.news || phase !== LEAD_PHASE.coming)) say1(w, n, SAID.came, 'gotIn', 12);
@@ -305,8 +305,11 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
   let goal = s;
   if (phase === LEAD_PHASE.coming) {
     goal = n === WEST_LEAD ? LEAD.ready : 0; go();
-    // (nobody sees them there: they call)
-    if (n === WEST_LEAD && s > LEAD.ready - 1 && !saying(w, 'goWest') && ++st[o + LS.still] > T(LEAD.dawdle)) { st[o + LS.still] = 0; say(w, 'comeOnWest', 3, { again: LEAD.dawdle }); }
+    // (nobody sees them there: they call, and come back for whoever is furthest behind)
+    if (n === WEST_LEAD && s > LEAD.ready - 1 && !saying(w, 'goWest') && ++st[o + LS.still] > T(LEAD.dawdle)) {
+      st[o + LS.still] = 0; say(w, 'comeOnWest', 3, { again: LEAD.dawdle });
+      if (hind.seat >= 0) { phase = LEAD_PHASE.back; pos[p + LP.mark] = Math.max(0, hind.s); }
+    }
   }
   else if (phase === LEAD_PHASE.lead || phase === LEAD_PHASE.back) {
     // the thorns that held them up are cut: on through, wherever the wizards stand

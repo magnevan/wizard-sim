@@ -4,7 +4,7 @@
  * (scripts/arcane3d-clips.mjs's clips), and with ?clip=1 a shot's spell is filmed (window.__seek,
  * scripts/cold3d-clips.mjs).
  */
-import { YF, YF_PHASE, PU, PICK_LOG, AIM_UNIT, BSTEP, WELL, CART, FLAME, FLAME_PHASE, FS, FTAG, FW, WALL, flameSite, glassStopped, DRUM_PHASE, ARCH, BOUT_PHASE, BS, BTN, DA, DID, EL, KIND, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, DS, ORDERLY, T, YARD_LESSON, benchAt, breakLoose, LESSON, LESSON_PHASE, TS, lampSpent, lineBegun, orderlyAt, orderlyPlace, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, strawPos, CAMP, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, inFight, leadBody, leadRoutes, LEAD_GUARD, routeAt, routePoint, WEST_LEAD, LINES, lineId, linePlace, say, spokenIn, type LineKey, type PlayerInput, type World, PHASE_ENC, newBotMemory, botInput, devHeal, floorDisc, kindle } from '@wizard-sim/sim';
+import { ICE_PHASE, IS, grantRoute, openWater, YF, YF_PHASE, PU, PICK_LOG, AIM_UNIT, BSTEP, WELL, CART, FLAME, FLAME_PHASE, FS, FTAG, FW, WALL, flameSite, glassStopped, DRUM_PHASE, ARCH, BOUT_PHASE, BS, BTN, DA, DID, EL, KIND, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, DS, ORDERLY, T, YARD_LESSON, benchAt, breakLoose, LESSON, LESSON_PHASE, TS, lampSpent, lineBegun, orderlyAt, orderlyPlace, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, strawPos, CAMP, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, inFight, leadBody, leadRoutes, LEAD_GUARD, routeAt, routePoint, WEST_LEAD, LINES, lineId, linePlace, say, spokenIn, type LineKey, type PlayerInput, type World, PHASE_ENC, newBotMemory, botInput, devHeal, floorDisc, kindle } from '@wizard-sim/sim';
 import { demoInput, parseDemo } from './demo';
 import { optNum, optOn } from './dev-options';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
@@ -26,7 +26,7 @@ import type { View3D } from './view3d/view3d';
  * `run`: Survive as bots play it (nobody dies): `lull`, at a portal of the first wave; `fight`, `ticks` into the first wave; `altars`, at them, `ticks` into its pick.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
-export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; /** Nobody does anything: it runs on `ticks`, and __advance steps it. */ stand?: boolean; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; /** Cinders there, and a fire burning on the floor. */ cinders?: [number, number][]; blaze?: [number, number]; drill?: [number, number]; lesson?: LessonMoment; orderly?: 'lit' | 'dark'; court?: CourtMoment; lead?: 'guard' | 'nurse'; /** With `lead: 'guard'`, once he has come: every wizard walks after him along his route, this many ticks and on as it is stepped. */ follow?: number; then?: [number, number][]; say?: LineKey; ending?: boolean; repair?: boolean; shield?: boolean; yard?: boolean | 'enter' | 'won'; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'way' | 'down'; camp?: 'free' | 'beam' | 'aim' | 'spring' | 'crowd' | 'ringed' | 'far' | 'mended'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out'; run?: 'lull' | 'fight' | 'altars' | 'apart' | 'over' }
+export interface Shot { /** The grey ice room's stretch to play. */ ice?: 'quay' | 'swim' | 'cross'; room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; /** Nobody does anything: it runs on `ticks`, and __advance steps it. */ stand?: boolean; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; /** Cinders there, and a fire burning on the floor. */ cinders?: [number, number][]; blaze?: [number, number]; drill?: [number, number]; lesson?: LessonMoment; orderly?: 'lit' | 'dark'; court?: CourtMoment; lead?: 'guard' | 'nurse'; /** With `lead: 'guard'`, once he has come: every wizard walks after him along his route, this many ticks and on as it is stepped. */ follow?: number; then?: [number, number][]; say?: LineKey; ending?: boolean; repair?: boolean; shield?: boolean; yard?: boolean | 'enter' | 'won'; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'way' | 'down'; camp?: 'free' | 'beam' | 'aim' | 'spring' | 'crowd' | 'ringed' | 'far' | 'mended'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out'; run?: 'lull' | 'fight' | 'altars' | 'apart' | 'over' }
 /**
  * The yard's lesson, in order: told to make a blade, told to hit a goblin, shown the Sweep, about to Sweep, that Sweep breaking
  * the drum loose, wild, cracked, stopped, her maul up, falling, the orderly by the old soldier, her lamp out, and all of it over.
@@ -189,6 +189,10 @@ const SHOTS: Record<string, Shot> = {
   'yard-won': { room: 'opening', wiz: [[0, 0], [0, 0]], gob: [], face: 0.75, yard: 'won', ticks: 0 },
   // the shield fight past the bridge (sim flame.ts; &at=shield), moment by moment: &shotTicks= or window.__advance
   'opening-shield': { room: 'opening', wiz: [[0, 0], [0, 0]], gob: [], face: 0.5, shield: true, ticks: 0 },
+  // the grey ice room (sim ice.ts), played by stageIce; &shotTicks= or window.__advance
+  'ice-quay': { room: 'ice', wiz: [], gob: [], ice: 'quay', ticks: 300 },
+  'ice-swim': { room: 'ice', wiz: [], gob: [], ice: 'swim', ticks: 300 },
+  'ice-cross': { room: 'ice', wiz: [], gob: [], ice: 'cross', ticks: 150 },
   // the battery's end, moment by moment: &shotTicks= or window.__advance to where you want it
   'battery-end': { room: 'opening', wiz: [[600, 91], [582, 91], [614, 91], [632, 91]], gob: [], face: 0.75, ending: true, ticks: 0 },
   'battery-end-one': { room: 'opening', wiz: [[600, 91]], gob: [], face: 0.75, ending: true, ticks: 0 },
@@ -574,6 +578,42 @@ function stageShield(world: World, view: View3D, ticks: number): () => void {
   return next;
 }
 
+/**
+ * The grey ice room, played: at the quay seat 0 throws Water at chilled goblins; once the ice has broken it stops the
+ * swimmers with Cold; at the gap it lays its way over with everybody behind. The others stand by or follow. Returns its next tick.
+ */
+function stageIce(world: World, view: View3D, what: NonNullable<Shot['ice']>, ticks: number): () => void {
+  const b = world.bodies, st = world.ice!.state, el = what === 'quay' ? EL.water : EL.cold;
+  if (what !== 'quay') world.mode.checkpoints!.find((c) => c.id === (what === 'swim' ? 'cold' : 'gap'))!.apply(world);
+  if (what === 'swim') { grantRoute(world, EL.cold, 1); st[IS.gust] = T(9999); st[IS.phase] = ICE_PHASE.crack; st[IS.since] = 0; }
+  for (let i = 0; i < MAX_SEATS; i++) { b.x[i] = what === 'cross' ? 2 + i * 2.2 : 15.5 + (i >> 1) * 2; b.y[i] = what === 'cross' ? 0 : (what === 'swim' ? 7 : -1) + (i & 1) * 3; b.face[i] = 0.5; }
+  let k = 0, at = -1, tx = 0, ty = 0;
+  const next = () => {
+    if (at < 0 && world.seats.runes[el - 1] >= 1) {
+      let best = 11;
+      if (what !== 'cross') for (let i = MAX_SEATS; i < b.kind.length; i++) {
+        const d = Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0]);
+        if (b.kind[i] === KIND.enemy && !b.frozen[i] && d < best && (what === 'swim' || b.chill[i] > 0.3)) { best = d; tx = b.x[i] - 0.4; ty = b.y[i]; at = 0; }
+      } else {
+        let edge = 0; while (edge < 9 && !openWater(world, b.x[0] - edge, 0)) edge += 0.25;
+        if (edge < 3) { tx = b.x[0] - edge - 1.7; ty = 0; at = 0; }
+      }
+    }
+    if (at > 40) at = -1;
+    const c = at < 0 ? -1 : at++;
+    const inputs = Array.from({ length: MAX_SEATS }, (_, i) => {
+      b.hp[i] = Math.max(b.hp[i], 60);
+      const go = what === 'cross' && (i ? b.x[i] - b.x[0] > i * 2.2 : !openWater(world, b.x[0] - 1.2, 0)) ? -127 : 0;
+      const [ax, ay] = i || c < 0 ? [-5, 0] : [tx - b.x[0], ty - b.y[0]];
+      return quantize({ ...NO_INPUT, moveX: go, aimX: ax / AIM_UNIT, aimY: ay / AIM_UNIT, press0: !i && c === 0 ? el : 0, buttons: !i && c > 1 && c < 8 ? BTN.area : 0 });
+    });
+    view.beforeStep(world); step(world, inputs); view.afterStep(world);
+    k++;
+  };
+  while (k < ticks) next();
+  return next;
+}
+
 /** On foot with goblins about, seat 1's Life beam on seat 0 or the other way about. */
 function stageDown(world: World, view: View3D, moment: NonNullable<Shot['down']>): () => void {
   const b = world.bodies, st = world.enc.state, at = [b.x[0], b.y[0], b.x[1], b.y[1]];
@@ -646,6 +686,7 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
     const inputs = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
     for (let k = 0, n = optNum('shotTicks', optNum('ticks', shot.ticks ?? 0)); k < n; k++) { view.beforeStep(world); step(world, inputs); view.afterStep(world); }
   }
+  if (shot.ice) shotStep = stageIce(world, view, shot.ice, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.shield) shotStep = stageShield(world, view, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.yard) shotStep = stageYardFire(world, view, shot.yard, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.ending) shotStep = stageEnding(world, view, optNum('shotTicks', shot.ticks ?? 0));

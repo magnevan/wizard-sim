@@ -25,6 +25,7 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: 'survive', name: 'Survive', blurb: 'Endless waves in an empty well town split by a river: hold where the altars rise, take a power-up between waves, and see how far you get.', room: 'crossing', kind: 'sandbox' },
   { id: 'drum', name: 'The practice drum', blurb: 'The opening\'s yard: straw goblins on a brass drum to learn on, the drum to stop once it breaks loose, and the sergeant\'s maul to hop.', card: 'Hit the straw, stop the drum when it breaks loose, then hop the sergeant\'s blow.', room: 'drum', kind: 'sandbox' },
   { id: 'flame', name: 'Guard the flame', blurb: 'The ward line in grey: steady the pylon\'s well for Shield, cross under volleys behind your own glass, then guard the burning cart.', room: 'flame', kind: 'sandbox' },
+  { id: 'ice', name: 'Your own ice', blurb: 'The harbor in grey: hold the quay while goblins walk in over the frozen bay, take Cold, then lay your own ice over open water to the islet.', room: 'ice', kind: 'sandbox' },
   { id: 'buildings', name: 'The buildings yard', blurb: 'A building made in the map editor, standing in the game: walk round it and up its porch steps.', room: 'buildings', kind: 'sandbox' },
   { id: 'court', name: 'The old courtyard', blurb: 'The academy\'s central court and its great armillary: the hub every road leaves from.', room: 'court', kind: 'sandbox', hidden: true },
   { id: 'infirmary', name: 'The opening: the infirmary', blurb: 'Outside the main gate on the battery road: the wounded under tents round a failing well (grey-box).', room: 'infirmary', kind: 'sandbox', hidden: true },
@@ -39,6 +40,7 @@ export const OFFERED: readonly Scenario[] = SCENARIOS.filter((s) => !s.hidden);
  * first, as ?at= ids. test/menu.test.ts holds these to the sim's own (scenarios.ts checkpointsOf).
  */
 export const CHECKPOINT_NAMES: Readonly<Record<string, readonly { id: string; name: string }[]>> = {
+  ice: [{ id: 'cold', name: 'Take Cold' }, { id: 'gap', name: 'The gap in the causeway' }],
   opening: [
     { id: 'court', name: 'The courtyard' }, { id: 'yard', name: 'The drill yard' }, { id: 'infirmary', name: 'The infirmary' },
     { id: 'infirmary-free', name: 'The infirmary: the well cut free' }, { id: 'infirmary-lit', name: 'The infirmary: every line relit' },

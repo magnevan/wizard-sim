@@ -31,6 +31,7 @@ import { RoadView } from './road';
 import { syncRoadOut } from './road-out';
 import { DrumView } from './drum';
 import { FlameView, flameBodyFx } from './flame';
+import { IceView, iceBodyFx } from './ice';
 import { YardFireView, yardFireBodyFx, yardLeap } from './yard-fire';
 import { CindersView, anyCinder } from './cinders';
 import { BoutView, GateShield, boutBodyFx, gateBodyFx, loadGate } from './bout';
@@ -132,6 +133,8 @@ export class View3D implements GameView {
   private drum: DrumView | null = null;
   /** The ward line's heaps, made the first time a flame world is drawn (view3d/flame.ts). */
   private flame: FlameView | null = null;
+  /** The grey ice room's bay, made with the room (view3d/ice.ts). */
+  private ice: IceView | null = null;
   private cinders: CindersView | null = null;
   private bout: BoutView | null = null;
   private gateShield: GateShield | null = null;
@@ -621,7 +624,7 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? flameBodyFx(w, i, x, y, now) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     this.bodies.standAt = (i) => this.batteryView.standAt(w, i);
     this.hud.rune = this.localSeat >= 0 ? this.spells.infusion.rune(this.localSeat, infT, (i) => this.drawnAt(w, i, alpha)) : null;
     // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)
@@ -725,6 +728,7 @@ export class View3D implements GameView {
       const fight = flameOn(w) ? flameSite(w.def) : undefined;
       if (this.flame && fight && this.flame.site !== fight) { this.flame.dispose(); this.flame = null; }
       if (fight) (this.flame ??= new FlameView(this.scene, this.spells.stage.scene, fight)).sync(w, now, ground); else this.flame?.hide();
+      if (w.ice) (this.ice ??= new IceView(this.scene, w)).sync(w, alpha); else this.ice?.hide();
       // the burning creatures, made with the room where they come so that their shaders are ready
       if (!this.cinders && (w.flame || anyCinder(w))) this.cinders = new CindersView(this.scene, this.spells.stage.scene);
       this.cinders?.sync(w, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, (i) => yardLeap(w, i, alpha));

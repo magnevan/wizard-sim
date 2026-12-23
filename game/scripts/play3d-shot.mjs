@@ -70,6 +70,10 @@ const SHOTS = [
   { name: 'buildings-26', q: 'shot=buildings&cam=26' },
   { name: 'buildings-34', q: 'shot=buildings&cam=34' },
   { name: 'buildings-8', q: 'shot=buildings&cam=8' },
+  // the grey ice room (--only ice-quay,ice-swim,ice-cross)
+  { name: 'ice-quay', q: 'shot=ice-quay&local=0' },
+  { name: 'ice-swim', q: 'shot=ice-swim&local=0' },
+  { name: 'ice-cross', q: 'shot=ice-cross&local=0' },
   // the opening's grey walk (--only district-start,district-court,district-gorge,district-cliff): the whole district as one grey room
   { name: 'district-start', q: 'shot=district&cam=34' },
   { name: 'district-court', q: 'shot=district-court&cam=34' },

@@ -10,6 +10,7 @@ import { ambushPrompt } from './ambush-text';
 import { drumPrompt } from './drum-text';
 import { teachPrompt } from './teach-text';
 import { flamePrompt } from './flame-text';
+import { icePrompt } from './ice-text';
 import { yardFirePrompt } from './yard-fire-text';
 
 /** What the HUD lends a mode for its banner (hud-core.ts). */
@@ -35,6 +36,7 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
   yard: { banner: (k, w, t) => k.prompt(yardPrompt(w, k.seat()), t) },
   drum: { banner: (k, w, t) => k.prompt(drumPrompt(w, k.seat()), t) },
   flame: { banner: (k, w, t) => k.prompt(flamePrompt(w, k.seat()), t) },
+  ice: { banner: (k, w, t) => k.prompt(icePrompt(w, k.seat()), t) },
   // the one world: the shield fight's prompt once it is on, the drill's prompt on the yard's floor, the infirmary's near its well, the ambush's on its lawn, else the battery's lesson once it has begun
   opening: {
     banner: (k, w, t) => {

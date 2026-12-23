@@ -1,5 +1,5 @@
 // The stormy sea as GLSL, written so it can move into the game's kit-water.ts.
-// The open sea is baked ahead (waves.js) and played by wTime, so screens that share a wTime show the same waves. The shore
+// The open sea is baked ahead (waves.js) and played by wTime, so screens that share a wTime show the same waves (in the game: from its tick). The shore
 // comes from a distance field, as in kit-water.ts (wSdf). The wave that hits never follows a clock of its own: `wCrest` is
 // its place along `wGo` (u), passed in from outside.
 export const NOISE = /* glsl */ `
@@ -82,7 +82,7 @@ export const waterFragment = /* glsl */ `
       float gl=smoothstep(0.80,0.90,tn(vP*0.42+drift*2.0)); if(gl>0.0) gl*=smoothstep(0.76,0.90,tn(vec2(c*1.5,s*5.0)+wTime*vec2(0.4,0.9)));
       col=calm+vec3(1.0,0.78,0.42)*gl*0.8;
     }
-    float foam=0.0;
+    float foam=0.0, fresh=1.0;
     // ---- the storm
     if(k>0.05){
       float up=clamp(0.40+h*0.36+0.26*(brush-0.5),0.0,1.0), face=smoothstep(0.05,0.85,fall+0.25*(fine-0.5));
@@ -107,7 +107,9 @@ export const waterFragment = /* glsl */ `
         vec2 q=vec2(c*0.80,s*1.0)+0.9*tn2(vP*0.45+4.0)+0.28*tn2(vP*2.3);
         float r=1.0-abs(2.0*tn(q*0.9)-1.0), r2=1.0-abs(2.0*tn(q*2.1+5.0)-1.0), r3=1.0-abs(2.0*tn(q*vec2(5.0,3.4)+9.0)-1.0);
         float web=0.50*max(r,r2*0.95)+0.24*r3+0.26*fine+0.10*b.w, cut=mix(0.98,0.30,much);
-        foam=smoothstep(cut,cut+mix(0.05,0.14,much),web)*smoothstep(0.03,0.22,much)*(0.80+0.20*smoothstep(0.3,0.8,web));
+        // how fresh it is: 1 where a crest is folding now, 0 for old drifts. Old foam is a pale veil with soft edges; the wave that hits keeps the whitest
+        fresh=clamp(max(smoothstep(0.30,0.85,a.w)*0.85,top*1.1),0.0,1.0);
+        foam=smoothstep(cut-0.10*(1.0-fresh),cut+mix(0.24,0.10,fresh),web)*smoothstep(0.03,0.30,much)*mix(0.50,1.0,fresh);
       }
       foam*=smoothstep(0.05,0.55,k);
     }
@@ -115,10 +117,11 @@ export const waterFragment = /* glsl */ `
     if(d<2.6){
       float slap=exp(-max(0.0,fract((wCrest-s)/wPer)*wPer)/5.0)*wStorm;
       float rim=smoothstep(0.0,0.10,(mix(0.16,0.30,k)+1.1*slap)*(0.10+1.5*tn(vP*1.7+drift*5.0)*tn(vP*0.7-drift*3.0+4.0)*1.6)-d);
-      rim*=mix(1.0,smoothstep(0.25,0.50,fb(vP*vec2(2.6,3.4)-drift*3.0)+0.35*(1.0-smoothstep(0.0,0.5,d))),k); foam=max(foam,rim*mix(0.75,0.95,k));
+      rim*=mix(1.0,smoothstep(0.25,0.50,fb(vP*vec2(2.6,3.4)-drift*3.0)+0.35*(1.0-smoothstep(0.0,0.5,d))),k); rim*=mix(0.75,0.95,k); fresh=max(fresh,rim); foam=max(foam,rim);
       float ringy=smoothstep(0.90,0.97,0.5+0.5*sin(d*5.0+wTime*1.3+3.0*tn(vP)))*(1.0-smoothstep(0.3,1.1,d))*(1.0-k); foam=max(foam,ringy*0.5);
     }
     vec3 white=mix(vec3(0.62,0.80,0.83),vec3(1.0,0.975,0.90),clamp(0.25+0.85*lit+0.45*(fine-0.45),0.0,1.0));
+    white=mix(mix(col,vec3(0.62,0.86,0.86),0.75),white,0.35+0.65*fresh);                    // the water shows through old foam
     gl_FragColor=vec4(mix(col,white,foam),1.0);
   }`;
 // The thin sheet that runs over the floor and drains back. aIn: how far the water has come from the edge to get here (u), and where that bit of edge is along wGo.

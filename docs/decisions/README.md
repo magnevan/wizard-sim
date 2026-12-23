@@ -224,6 +224,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [Flames are remembered in a short list, so whoever fire draws needs no search](code/2026-12-23-fire-draws-the-cinders.md)
 - 2026-12-23 · [The shield fight runs from one file, in its grey room and in the opening](code/2026-12-23-flame-in-the-opening.md)
 - 2026-12-23 · [The goblin with the lantern runs by the clock, along a line, round whoever stands in it](code/2026-12-23-goblins-in-the-garden.md)
+- 2026-12-23 · [Whoever leads keeps your pace, and running legs cover the ground they show](code/2026-12-23-guides-keep-your-pace.md)
 - 2026-12-23 · [Going round a wall, an enemy looks where it walks](code/2026-12-23-look-round-the-wall.md)
 - 2026-12-23 · [Your own force field never hides a target; a walled-off brute slams the wall](code/2026-12-23-own-fields-and-walled-brutes.md)
 - 2026-12-23 · [The sim remembers which casts each wizard has used](code/2026-12-23-prompts-gone-once-used.md)

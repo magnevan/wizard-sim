@@ -9,9 +9,9 @@ topic: The opening and the battery
 
 **Decision.** The user approved the plan with its pictures on 2026-12-23.
 
-- **You see them get in.** As the log cart starts to roll, three cinders run through the gap ahead of it, over the strip and away down the ramp. They touch nobody. It is over before the fight for the cart begins.
-- **Those left outside run to your fire.** Once the cart burns, three more come and sit on its burning logs, looking out at you. That is the one hint of what draws them: nobody says it. They leave the fire alone, neither helping nor hurting it, and make off when the cart has burned through.
-- **The young guard brings the news.** Just after the wall stands shut they come running up the ramp, the one who fetched you to the gate: "It got past you! There's no water!" It is the only new line.
+- **You see them get in.** As the wall sets off, three cinders run through the gap, over the strip and away down the ramp, ahead of the log cart. For those two seconds nothing else happens: the archers and their prompt wait until the last is over the line, and the view pulls out to show it. They touch nobody. They die like any other cinder, and the news and the fires come all the same, because others were through before you came.
+- **Those left outside run to your fire.** Once the cart burns, three more come and sit on its burning logs, looking out at you. That is the one hint of what draws them: nobody says it. They leave the fire alone, neither helping nor hurting it, stay on its wreck while the wall shuts, and then make off.
+- **The young guard brings the news.** Just after the wall stands shut they come running up the ramp, the one who fetched you to the gate: "Some got past you! They're inside, and there's no water!" It is the only new line, and it waits for whoever is far off.
 - **Small fires mark the way down,** two at the top of the ramp and two at its foot, with the way between them free. They burn only while a wizard is near, and none burn on the slope for now (issue #667).
 - **The words that the opening ends here** wait until the news is told. They go once the next stop is in.
 

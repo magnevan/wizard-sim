@@ -11,6 +11,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CART, FLAME, FLAME_PHASE, cartComing, flameOn, guardSits, hauling, KIND, type FlameSite, flameSite, FTAG, FS, FW, MAX_WALLS, T, WALL, archerShare, arrowsOf, muzzled, shelter, stamping, warnTicks, type World } from '@wizard-sim/sim';
 import { arrowGeometry } from './fx/arrows';
 import { BodyBurn } from './fx/body-burn';
+import { model } from '../art/model-pose';
+import { FLAME_MODELS } from './bodies-track';
 import type { BodyFx } from './fx/infusion';
 import { stoneMaterial } from './fx/rock-mesh';
 import { MAX } from './fx/statuses';
@@ -81,13 +83,14 @@ export function flameBodyFx(w: World, i: number, x: number, y: number, now: numb
 }
 /** How high the cart's logs are, sinking as they burn. */
 const logs = (w: World): number => ON_LOGS * (1 - 0.6 * w.flame!.wedge[FW.burned]) * standing(w);
-/** Where the small ones sit on them: how high, in shares of that, and how far south of the line, u, so the flames don't hide them. */
-const PERCH = { up: 1.15, south: 0.7 };
+/** Where the small ones sit on them: how high, in shares of that, and how far south of the line, u, so the flames don't hide them; and on the wreck: how high, u, and how much less far than it they fall back with it. */
+const PERCH = { up: 1.15, south: 0.7, wreck: 1.2, edge: 0.3 };
 /** The small burning creatures that ran to the cart sit up on its burning logs: how high, and how far south of where the sim has them. */
 export function onCart(w: World, i: number, y: number): [number, number] {
   if (w.flame?.tag[i] !== FTAG.late || !flameOn(w)) return [0, 0];
   const north = flameSite(w.def)!.y + FLAME.lineY - y, k = Math.max(0, Math.min(1, 1 - (Math.abs(north) - 1.6) / CLIMB));
-  return [k * logs(w) * PERCH.up, k * standing(w) * (north + PERCH.south)];
+  const up = standing(w), fallen = PERCH.wreck * (1 - up);
+  return [k * (logs(w) * PERCH.up + fallen), k * (north + PERCH.south - (FALLS - PERCH.edge) * (1 - up))];
 }
 /** Where a body at the cart is drawn. */
 function beside(w: World, i: number, x: number, y: number, now: number): BodyFx | null {
@@ -132,6 +135,7 @@ export class FlameView {
   private ropes: THREE.Mesh[] = [];
 
   constructor(parent: THREE.Object3D, fx: THREE.Object3D, readonly site: FlameSite) {
+    for (const slug of FLAME_MODELS) model(slug); // on their way before anybody can mend the well
     const w = CART[1] - CART[0];
     loadCart((m) => {
       const cart = new THREE.Mesh(m.geometry, this.wood);

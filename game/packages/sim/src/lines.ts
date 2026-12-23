@@ -69,7 +69,7 @@ const LIST = [
   { key: 'stamping', by: 'lineGuard', text: "They're stamping it out!", seconds: 2.5 },
   { key: 'needLife', by: 'lineGuard', text: "I'm hurt! Help me up!", seconds: 3 },
   { key: 'itHolds', by: 'lineGuard', text: "It's shut. It'll hold!", seconds: 3 },
-  { key: 'noWater', by: 'newsGuard', text: "It got past you! There's no water!", seconds: 3.5 },
+  { key: 'noWater', by: 'newsGuard', text: "Some got past you! They're inside, and there's no water!", seconds: 4.5 },
   { key: 'gotIn', by: 'youngGuard', text: 'Goblins got in! The sergeant needs hands at the main gate.', seconds: 3.5 },
   { key: 'thisWay', by: 'youngGuardOnWay', text: 'This way!', seconds: 2 },
   { key: 'mends', by: 'youngGuardOnWay', text: "You mend machines, don't you? You'll have plenty to do today.", seconds: 4 },

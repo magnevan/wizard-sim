@@ -35,7 +35,7 @@ import { markerOf, type RoomDef } from './room';
 import { allDown, forgetFalls, risesAlone, tickSink } from './sink';
 import { ROUTE, grantRoute } from './route';
 import { spawnAlly, spawnEnemy } from './spawn';
-import { SLIPPED, isCinder, newsBody, newsPost, slipIn, tickSlipped } from './slipped';
+import { SLIPPED, crossing, isCinder, newsBody, newsPost, slipIn, tickSlipped } from './slipped';
 import { damageWall, drainShield, isField, rayHitsSeg, segLen } from './walls';
 import { atan2Turns } from './trig';
 import { AI, EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, PHASE, SURF, TERRAIN, WARD, concMax, newSinks, runeMax, sinkOf, type Flame, type World } from './world';
@@ -619,6 +619,7 @@ function nearing(w: World, i: number): boolean {
 /** The archers: a shout, a wait, the ranks, and the next shout, for as long as somebody is out in the open and nobody has been at the cart. */
 function volleys(w: World): void {
   const st = w.flame!.state;
+  if (!st[FS.volley] && crossing(w)) return; // (for that moment those running in are all there is)
   if (st[FS.warning]) st[FS.warning]++;
   else for (let s = 0; s < MAX_SEATS; s++) if (!st[FS.warning] && !st[FS.held] && nearing(w, s)) { st[FS.warning] = 1; note(w, 'Loose!', FLAME.archers[5][0], FLAME.archers[5][1]); }
   if (!shooting(w)) return;
@@ -810,8 +811,8 @@ function flee(w: World, i: number): void {
 /** The cart's run onto the road: two goblins push it from behind, then make off. */
 function pushCart(w: World): void {
   const f = w.flame!, b = w.bodies, far = cartComing(w);
+  if (!resting(w) && glassEnd(w) < at(w).pylon) slipIn(w); // as the wall sets off
   if (far === undefined) return;
-  slipIn(w);
   if (far > 0 && !f.state[FS.pushed]) {
     f.state[FS.pushed] = 1;
     for (const x of [-1.6, 1.6]) { const i = enemyAt(w, ARCH.swarmer, CART_MID + x, FLAME.lineY - far - 1.7, { face: 0.25 }); body(w, i, FTAG.pusher, CART_MID + x, -far - 1.7); if (i >= 0) b.speedMult[i] = FLAME.push; }

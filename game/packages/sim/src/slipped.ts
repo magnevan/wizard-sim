@@ -9,7 +9,7 @@ import { douseBlazes, kindle } from './blazes';
 import { T } from './config';
 import { EL } from './elements';
 import { turnToward } from './enemies';
-import { CART, FLAME, FS, FTAG, FW, flameSite, wallShut } from './flame';
+import { FLAME_PHASE, CART, FLAME, FS, FTAG, FW, flameSite, wallShut } from './flame';
 import { len } from './geom';
 import { spawnAlly, spawnEnemy } from './spawn';
 import { floorDisc } from './surfaces';
@@ -17,18 +17,18 @@ import { atan2Turns } from './trig';
 import { KIND, MAX_BODIES, MAX_SEATS, type World } from './world';
 
 export const SLIPPED = {
-  /** How many get through, how many times their walk they run, from how far north, u between them, and where on the ramp they are gone, u south. */
-  through: 3, pace: 2.2, from: 13, apart: 1.5, gone: 72,
+  /** How many get through, how many times their walk they run, from how far north, u between them, where on the ramp they are gone, u south, and s that anything waits for them to be over the line. */
+  through: 3, pace: 2.2, from: 13, apart: 1.5, gone: 72, across: 3,
   /** The middle of the ramp, x, and where it begins. */
   ramp: -32, rampTop: 13,
   /** The small fires by the ramp: two at its top and two at its foot; how big; s between feeding them; their life, in shares of a floor fire's; how near a wizard has to be for them to burn at all; and how far down the slope the ones at the foot take over. */
-  fires: [[-34.5, 20], [-29, 26.5], [-34.5, 74], [-29, 78]], fire: 1, feed: 1, burns: 0.2, near: 45, foot: 45,
+  fires: [[-34.5, 20], [-29, 26.5], [-35, 73], [-29, 76]], fire: 1.3, feed: 1, burns: 0.2, near: 45, foot: 45,
   /** Where the late ones sit, u from the cart's middle and north of the line, how far off they come from, and s after the wall begins to shut that they stay, and s they have to be off. */
   seats: [[-3, -0.8], [3.4, -0.8], [0.4, -1.3]], late: 12, stay: 7, off: 4,
   /** The flame the cart is to them, u. */
   cart: 4,
-  /** s after the wall stands shut that the young guard sets off, from how far down the ramp, how near he comes to a wizard, from how near he speaks, and s after which he does wherever he is. */
-  news: 0.5, rises: 34, meets: 3, speaks: 10, latest: 12,
+  /** s after the wall stands shut that the young guard sets off, from how far down the ramp, how near he comes to a wizard, from how near he speaks, s after which he calls out instead, and from how far. */
+  news: 0.5, rises: 34, meets: 3, speaks: 10, latest: 12, calls: 55,
 } as const;
 
 const mid = (): number => (CART[0] + CART[1]) / 2;
@@ -53,7 +53,15 @@ function send(w: World, tag: number, x: number, y: number, sx: number, sy: numbe
   f.tag[i] = tag; f.spotX[i] = sx; f.spotY[i] = sy; w.bodies.speedMult[i] = SLIPPED.pace;
 }
 
-/** The cart comes: they run in ahead of it. */
+/** Are they on their way in, not yet over the line? The archers and their prompt wait for it. */
+export function crossing(w: World): boolean {
+  const f = w.flame!, o = flameSite(w.def)!, t = f.state[FS.slips];
+  if (!t || t > T(SLIPPED.across)) return false;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (tagged(w, FTAG.slipped, i) && w.bodies.y[i] < o.y + FLAME.lineY + 1) return true;
+  return false;
+}
+
+/** The wall sets off for the gap: they run in ahead of it and the cart. */
 export function slipIn(w: World): void {
   const st = w.flame!.state;
   if (st[FS.slips]) return;
@@ -64,7 +72,9 @@ export function slipIn(w: World): void {
 /** The cart burns: it draws those left outside. */
 function drawLate(w: World): void {
   const f = w.flame!, st = f.state, o = flameSite(w.def)!;
-  if (!f.wedge[FW.lit]) { if (st[FS.phase] === 1) douseBlazes(w, o.x + mid(), o.y + FLAME.lineY, 1); return; }
+  // (its wreck glows on under them until they go)
+  const glows = st[FS.phase] === FLAME_PHASE.done && st[FS.shut] < T(SLIPPED.stay);
+  if (!f.wedge[FW.lit] && !glows) { if (st[FS.phase] === 1) douseBlazes(w, o.x + mid(), o.y + FLAME.lineY, 1); return; }
   if (w.clock[0] % T(1) === 0) kindle(w, o.x + mid(), o.y + FLAME.lineY, SLIPPED.cart, 1.5, { src: f.tag.indexOf(FTAG.heap) });
   if (st[FS.drawn]) return;
   st[FS.drawn] = 1;
@@ -104,10 +114,10 @@ export function tickSlipped(w: World): void {
 
 /** The young guard who brings the news, or -1. */
 export const newsBody = (w: World): number => (w.flame ? w.flame.tag.findIndex((_, i) => tagged(w, FTAG.news, i)) : -1);
-/** Is he near enough to somebody to say it, or has he been long enough on his way (talk.ts)? */
+/** Is he near enough to somebody to say it, or has he been long enough on his way to call out to them (talk.ts)? */
 export function bearsNews(w: World): boolean {
   const i = newsBody(w), s = i < 0 ? -1 : nearestWizard(w, w.bodies.x[i], w.bodies.y[i]), b = w.bodies;
-  return i >= 0 && (w.flame!.state[FS.news] > T(SLIPPED.latest) || (s >= 0 && len(b.x[s] - b.x[i], b.y[s] - b.y[i]) < SLIPPED.speaks));
+  return s >= 0 && len(b.x[s] - b.x[i], b.y[s] - b.y[i]) < (w.flame!.state[FS.news] > T(SLIPPED.latest) ? SLIPPED.calls : SLIPPED.speaks);
 }
 
 function bringNews(w: World): void {

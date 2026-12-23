@@ -85,6 +85,8 @@ const looked = (model: string, id: string): string => liveMeta(model)?.looks?.[i
 /** Patient k's model. */
 /** What the people who lead the way are drawn with, in the sim's order (guide.ts LEADERS). */
 const LEADER_MODEL = ['young-soldier~guard', 'nurse', 'guard'];
+/** Who the shield fight brings (sim flame.ts, slipped.ts): the archers, the goblins at the cart, and the young guard with the news. */
+export const FLAME_MODELS = ['archer', 'raider-hooded', 'raider-goggles', LEADER_MODEL[0]];
 /** Leader n's model: who leads west is one of the patients, or the guard. */
 const leaderModel = (w: World, n: number): string => (n === WEST_LEAD && leadWho(w) >= 0 ? patientModel(leadWho(w)) : LEADER_MODEL[n]);
 export const patientModel = (k: number): string => looked(PATIENTS[k].model, PATIENTS[k].id);

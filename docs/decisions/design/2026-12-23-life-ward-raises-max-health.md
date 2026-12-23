@@ -7,7 +7,7 @@ topic: Spell grammar and elements
 
 **Decision.** Each Life rune in a ward adds half of the wearer's normal max health while the ward stands (`STRUCT.wardLife`): one makes 150 %, four 300 %. It replaces the slow healing the ward gave.
 
-- **The extra starts empty.** Any healing fills it: a friend's beam or spring, or your own Sigil + Life. It shows as its own strip under your health bar, and as a longer bar over a friend.
+- **The extra starts empty.** Any healing fills it: a friend's beam or spring, or your own Sigil + Life. It shows as [its own bar on top of the health bar](2026-12-23-ward-arc-over-the-head.md), yours and a friend's.
 - **It costs for as long as it stands.** The caster pays a ward's upkeep for each Life rune (1.5 Concentration a second), not for each hit.
 - **It is a ward like the others.** You wear one, so it takes the place of a plain Shield. Mixing is how you stack: Shield + Fire + Life resists Fire and adds health, and Life in stone armour adds the same.
 - **Going down ends it**, before the fall is measured, so getting you up takes the healing it always took. When it ends while you stand, only health above your normal max is lost.

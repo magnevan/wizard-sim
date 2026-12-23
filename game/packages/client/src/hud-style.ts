@@ -32,8 +32,8 @@ const CSS = `
 .ph .bar.debt .fill { filter: hue-rotate(-38deg) saturate(.8) brightness(.8); }
 .ph .bar.debt.out .fill { filter: grayscale(1) brightness(.85); }
 .ph .bar .tick { position: absolute; top: 3px; width: 2px; height: 20px; background: #fff3c4; opacity: .85; box-shadow: 0 0 3px #000; }
-.ph .more { position: absolute; height: 9px; box-sizing: border-box; border: 1px solid #c98b3c; border-radius: 2px; background: #1c0f12; display: none; overflow: hidden; }
-.ph .more s { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; transform-origin: 0 50%; background: linear-gradient(#a8f08a, #3f9a3c); }
+.ph .more { position: absolute; height: 14px; box-sizing: border-box; border: 2px solid #f0c65a; border-radius: 4px; background: #23401f; box-shadow: 0 0 5px #0009; display: none; overflow: hidden; }
+.ph .more s { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; transform-origin: 0 50%; background: linear-gradient(#ecffd2, #8fe06a); }
 .ph .bar .want { position: absolute; top: 4px; height: 18px; background: #ff3040; opacity: 0; pointer-events: none; }
 .ph .bar .want.on { animation: ph-want .5s ease-out; }
 @keyframes ph-want { 0%, 55% { opacity: .85; } }

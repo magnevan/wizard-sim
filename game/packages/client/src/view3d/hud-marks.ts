@@ -47,6 +47,7 @@ const barred = (w: World, i: number): boolean => {
   if (who >= 0 && w.inf!.phase[who] !== PT.down) return false; // the hurt at the well show theirs only while they can be healed
   if (sleeperOf(w, i) >= 0 && !wellFree(w)) return false; // nor before anyone has Life to heal them with
   if (w.bodies.arch[i] === ARCH.drum && drumStopped(w)) return false; // a wreck has no health to show
+  if (i < MAX_SEATS && w.seats.lifeHp[i] > 0) return true; // a Life ward's extra shows for as long as it is worn
   return b.hp[i] < b.maxHp[i] || b.chill[i] > 0.02 || (b.burn[i] > 0 && b.burnPool[i] > 0);
 };
 
@@ -98,17 +99,20 @@ export class HudMarks {
       const chill = b.chill[i], burning = b.burn[i] > 0 ? b.burnPool[i] : 0;
       const [sx, sy] = v.at(i), p = v.toHud(sx, sy, bodyHeight(w, i) * growthOf(w, i));
       if (Number.isNaN(p.x)) continue;
-      const own = normalHp(w, i), sound = b.hp[i] / own; // (a Life ward's extra makes the bar longer, and its colour still tells how hurt they are)
-      const f = Math.max(0, b.hp[i] / b.maxHp[i]), wd = b.arch[i] === ARCH.brute && b.kind[i] === KIND.enemy ? 18 : Math.round((12 * b.maxHp[i]) / own), cold = chill > 0.02;
+      const own = normalHp(w, i), more = b.maxHp[i] - own, has = Math.max(0, Math.min(own, b.hp[i])), sound = has / own;
+      const wd = b.arch[i] === ARCH.brute && b.kind[i] === KIND.enemy ? 18 : 12, cold = chill > 0.02;
       const x = Math.round(p.x - wd / 2), y = Math.round(p.y) - 7 - (arcOf(w, i).length ? 5 : 0);
       X.rect(c, x - 1, y - 1, wd + 2, cold ? 5 : 4, '#120e1a'); X.rect(c, x, y, wd, 2, '#3a1420');
-      const fill = Math.max(1, Math.round(wd * f));
+      const fill = Math.max(1, Math.round(wd * sound));
       X.rect(c, x, y, fill, 2, b.team[i] === 1 ? (sound > 0.5 ? '#5fe07a' : sound > 0.25 ? '#e6c84a' : '#e05a5a') : '#e05a5a');
-      // a Life ward's extra is a segment of its own past their normal health: a notch, and a paler green while it holds any
-      const mark = Math.round((wd * own) / b.maxHp[i]);
-      if (mark < wd) { if (fill > mark) X.rect(c, x + mark, y, fill - mark, 2, '#c6f7a8'); X.rect(c, x + mark, y - 1, 1, 3, '#120e1a'); }
+      // a Life ward's extra is a bar of its own on top, framed in gold so it shows while it is still empty
+      if (more > 0) {
+        X.rect(c, x - 1, y - 5, wd + 2, 4, '#f0c65a'); X.rect(c, x, y - 4, wd, 2, '#23401f');
+        const f = Math.round(wd * Math.max(0, Math.min(1, (b.hp[i] - own) / more)));
+        if (f > 0) X.rect(c, x, y - 4, f, 2, '#d8ffb0');
+      }
       // the health this burn will still take, if nothing puts it out
-      if (burning > 0) { const left = Math.round(wd * Math.max(0, b.hp[i] - burning) / b.maxHp[i]); if (left < fill) X.rect(c, x + left, y, fill - left, 2, '#ff9a2a'); }
+      if (burning > 0) { const left = Math.round(wd * Math.max(0, Math.min(1, (b.hp[i] - burning) / own))); if (left < fill) X.rect(c, x + left, y, fill - left, 2, '#ff9a2a'); }
       // the frost pool, a 1 px strip that brightens once there's enough for Water to freeze
       if (cold) { X.rect(c, x, y + 2, wd, 1, '#1c2c44'); X.rect(c, x, y + 2, Math.max(1, Math.round(wd * chill)), 1, chill >= STATUS.freezeMin ? X.FROST[1] : X.FROST[3]); }
     }

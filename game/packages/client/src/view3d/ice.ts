@@ -12,7 +12,7 @@ import { sceneX, sceneZ } from './scene-map';
 /** How far a goblin and a wizard sink, u, how much they bob and how often a second. */
 const SINK_FOE = 0.62, SINK_WIZ = 0.95, BOB = 0.07, BOBS = 1.1;
 /** Up the screen the sheet lies over the floor, u, and the lip's height and width. */
-const OVER = 0.03, LIP_H = 0.16, LIP_W = 0.4;
+const OVER = 0.05, LIP_H = 0.16, LIP_W = 0.4;
 /** The breath's height, u. */
 const WALL_H = 3.4;
 
@@ -116,6 +116,7 @@ export class IceView {
   private breath = { uK: { value: 0 }, uTime: { value: 0 }, uR: { value: 0 } };
   private windU = { uK: { value: 0 }, uTime: { value: 0 } };
   private wind: THREE.Mesh;
+  private gem: THREE.Mesh;
   private shutters: THREE.Mesh[] = [];
   private wall: THREE.Mesh;
   private trail: THREE.Mesh;
@@ -132,7 +133,8 @@ export class IceView {
     const north = -d.h / 2 - 20, south = d.h / 2 + 20;
     // one sheet carried on past the room, so its edge never shows; the land is cut out of it in the shader
     this.u.uLand.value[0].set(LAND[0][0], -999, 999, 999);
-    const g = new THREE.PlaneGeometry(d.w + 60, south - north).rotateX(-Math.PI / 2).translate(sceneX(0), OVER, sceneZ(0));
+    // in 4 u squares: over one great quad, depth and place drift enough to let the floor through
+    const g = new THREE.PlaneGeometry(d.w + 60, south - north, Math.round((d.w + 60) / 4), Math.round((south - north) / 4)).rotateX(-Math.PI / 2).translate(sceneX(0), OVER, sceneZ(0));
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.6 });
     const shift = `vec2(${(-sceneX(0)).toFixed(3)}, ${(-sceneZ(0)).toFixed(3)})`;
     mat.onBeforeCompile = (s) => {
@@ -165,7 +167,8 @@ export class IceView {
     const [bx, by] = ICE.breath, block = stone(0x8d9096), dark = new THREE.MeshBasicMaterial({ color: 0x0b2530 });
     const box = (x: number, y: number, z: number, sx: number, sy: number, sz: number, m: THREE.Material): void => { const b = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz).translate(sceneX(x), z + sy / 2, sceneZ(y)), m); b.castShadow = b.receiveShadow = true; this.group.add(b); };
     box(bx - 3.6, by + 1, 0, 3.6, 4.6, 5, block); box(bx + 3.6, by + 1, 0, 3.6, 4.6, 5, block); box(bx, by + 1, 3.5, 3.7, 1.1, 5, block); box(bx, by + 0.2, 0, 3.6, 3.5, 2, dark);
-    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.75).scale(1, 1.7, 1).translate(sceneX(bx), 1.7, sceneZ(by + 2.2)), this.crystal);
+    const gem = this.gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.75).scale(1, 1.7, 1), this.crystal);
+    gem.position.set(sceneX(ICE.crystal[0]), 1.5, sceneZ(ICE.crystal[1] - 0.6));
     this.light.position.set(sceneX(bx), 2, sceneZ(by + 4));
     this.group.add(gem, this.light);
     // its shutters, drawn back beside the doorway until somebody hauls them to
@@ -209,10 +212,11 @@ export class IceView {
     this.u.uCrack.value = st[IS.phase] === ICE_PHASE.crack ? Math.min(1, st[IS.since] / T(ICE.cracks)) : 0;
     const front = gustFront(w), tell = gustTell(w), run = front ? front[1] : 0;
     const quiet = st[IS.phase] > ICE_PHASE.store || st[IS.gust] > T(ICE.gustEvery);
-    // three casts of Fire take the glare out of the crystal, one by one
+    // three casts of Fire shrink the crystal and take its glare, one by one
     const wild = st[IS.phase] === ICE_PHASE.quay, warm = wild ? st[IS.heat] / ICE.casts : 1, shut = st[IS.haul] / T(ICE.haul);
     this.wind.visible = wild; this.windU.uK.value = 0.55 - 0.25 * warm;
     for (const m of this.shutters) m.position.x = m.userData.x + m.userData.side * (2.8 - 1.9 * Math.min(1, shut));
+    this.gem.scale.setScalar(1 - 0.5 * warm);
     this.crystal.emissive.setHex(0x3f9fc4).lerp(EMBER, wild ? warm * 0.8 : 0);
     this.light.intensity = quiet ? 6 : 12 + 70 * tell;
     this.crystal.emissiveIntensity = quiet ? 0.5 : 0.8 + 2 * tell;

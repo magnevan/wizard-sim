@@ -118,7 +118,7 @@ export function fight(w: World, players: number, how: Fight, done: (w: World) =>
 }
 
 export type Walk = 'freeze' | 'blade' | 'fire' | 'run';
-const DOOR: readonly [number, number] = [20, -20.9];
+const DOOR: readonly [number, number] = [20, -20.4];
 /** One tick of a wizard on the way up the quay to calm the store: they freeze what is in their way, fight all of it, or just run. */
 export function walkInput(w: World, i: number, h: Hands, how: Walk): Partial<PlayerInput> {
   const b = w.bodies, st = w.ice!.state, up = foe(w, i, (t) => !b.frozen[t]), at = [DOOR[0] + (i - 1) * 1.1, DOOR[1]] as const;

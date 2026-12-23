@@ -7,7 +7,7 @@ topic: Sim and determinism
 
 **Context.** The harbor's first fight should be about getting to a door, not about killing. Freezing goblins with Water has to be worth it although a frozen body takes no extra damage.
 
-**Decision.** In `#ice`, goblins walk in for as long as the store is wild, up to a cap that counts everyone standing, statues too, and a statue's freeze can't run out while the store is wild (`walkIn`). The wind takes half of a wizard's ground on the way up the quay, after they have moved (`blow`, in the mode's `late` hook). Fire counts on the crystal through the same function that melts the bay, whatever the cast's shape, with a rest between counts and only from near by.
+**Decision.** In `#ice`, goblins walk in for as long as the store is wild, up to a cap that counts everyone standing, statues too, and a statue's freeze can't run out before the ice breaks (`walkIn`, `keepStatues`). The wind takes half of a wizard's ground on the way up the quay, after they have moved (`blow`, in the mode's `late` hook). Fire counts on the crystal through the same function that melts the bay, whatever the cast's shape (a cast on yourself reaches nothing), with a rest between counts and only from near by.
 
 **Why.** With the cap counting statues, one good splash empties the way for the rest of the walk, which is the whole lesson. Taking the ground back after the step leaves walking speed and its prediction alone. The rest between counts makes a held spray and three placed fires take equally long.
 

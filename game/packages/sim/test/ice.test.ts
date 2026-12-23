@@ -137,9 +137,27 @@ describe('the walk to the store', () => {
     };
     const fire = (t: number): Partial<PlayerInput> => (t % 100 === 0 ? { press0: EL.fire } : t % 100 > 1 && t % 100 < 9 ? { buttons: BTN.area } : {});
     const fires = calm(ICE.store[1], fire, T(25)), hauls = calm(ICE.store[1], () => ({ buttons: BTN.use }), T(25));
+    for (const button of [BTN.force, BTN.weapon]) expect(calm(ICE.store[1], (t) => ({ ...fire(t), ...(t % 100 > 1 && t % 100 < 60 ? { buttons: button } : {}) }), T(25))).toBeGreaterThan(0);
     expect(fires).toBeGreaterThan((ICE.casts - 1) * ICE.between);
     expect(hauls).toBeCloseTo(ICE.haul, 0);
     expect(calm(ICE.store[1] + 8, fire, T(20))).toBe(-1);
+  });
+
+  it('keeps its statues through the quiet after it, and thaws them soaked as the ice breaks', () => {
+    const w = iceRoom(), b = w.bodies, st = w.ice!.state;
+    step(w, inputs({}));
+    for (const i of out(w)) b.frozen[i] = 5;
+    st[IS.haul] = T(ICE.haul);
+    idle(w, T(6));
+    expect(st[IS.phase]).toBe(ICE_PHASE.store);
+    expect(out(w)).toHaveLength(ICE.walkers[0]);
+    expect(out(w).every((i) => b.frozen[i])).toBe(true);
+    st[IS.phase] = ICE_PHASE.crack; st[IS.since] = 0;
+    idle(w, T(ICE.cracks) + 1);
+    // the rows make up the number
+    expect(out(w)).toHaveLength(Math.max(ICE.walkers[0] + ICE.row[0], ICE.rows * ICE.row[0]));
+    expect(out(w).some((i) => b.frozen[i])).toBe(false);
+    expect(out(w).filter((i) => b.wet[i]).length).toBeGreaterThanOrEqual(ICE.walkers[0]);
   });
 
   it('is won by freezing them on the way, for less health than a dash costs', () => {

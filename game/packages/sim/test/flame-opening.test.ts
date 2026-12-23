@@ -29,11 +29,11 @@ describe('the shield fight in the opening', () => {
   it.each([1, 2, 4])('a scripted party of %i clears it: the wall shuts, with the guard inside and no goblin left', (n) => {
     const w = open(n), o = site(w);
     expect(play(w, T(150), hands(n), (x) => flameOn(x) && phase(x) === FLAME_PHASE.done)).toBeGreaterThan(0);
-    for (let t = 0; t < T(12); t++) step(w, inputs({}));
+    for (let t = 0; t < T(13); t++) step(w, inputs({}));
     expect(glassEnd(w)).toBe(FLAME.shut);
     for (let i = 0; i < n; i++) expect(w.bodies.downed[i]).toBe(0);
     for (const i of tagged(w, FTAG.guard)) expect(w.bodies.y[i]).toBeGreaterThan(o.y);
-    for (const tag of [FTAG.archer, FTAG.stamper, FTAG.angry, FTAG.pusher]) expect(tagged(w, tag)).toEqual([]);
+    for (const tag of [FTAG.archer, FTAG.stamper, FTAG.angry, FTAG.pusher, FTAG.late, FTAG.slipped]) expect(tagged(w, tag)).toEqual([]);
   }, 60000);
 
   it('a plain walk across goes down; a ward gets you there badly hurt; glass gets you there whole', () => {

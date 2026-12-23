@@ -4,6 +4,8 @@ pillars: [2, 4]
 related: [../explorations/2026-11-07-rune-scaling.md, ../explorations/2026-11-05-weapon-dps.md]
 ---
 
+> The base, the share of the other elements and the cap are gone since 2026-12-23: [burn comes from Fire alone](../decisions/design/2026-12-23-burn-from-fire-alone.md).
+
 # Burn that follows the damage
 
 The user's idea (2026-11-09): burning shouldn't be one fixed status. Some share of the damage a fire hit inflicts could burn on over the next few seconds.

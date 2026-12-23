@@ -16,6 +16,7 @@ import { GLASS } from './battery-glass';
 import { T } from './config';
 import { DID, DRUM_PHASE, DS, drumAt, drumCounted, drumOver, drumStopped, practiceDrum } from './drum';
 import { sergeantAway } from './gate-fight';
+import { bearsNews } from './slipped';
 import { FLAME, FLAME_PHASE, FS, FW, flameFought, flameOn, resting, wallShut } from './flame';
 import { len } from './geom';
 import { IS, infirmaryWell, wellFree } from './infirmary';
@@ -120,6 +121,9 @@ export function lineDone(w: World, key: LineKey): boolean {
   const tk = w.talk, id = lineId(key);
   return !!tk && !!tk.told[id] && !waiting(w, key) && tk.state[PLACE_OF[id] * SLOTS + TS.line] !== id + 1;
 }
+
+/** The young guard has said what got past the wall. */
+export const newsTold = (w: World): boolean => lineDone(w, 'noWater');
 
 /** Has line `key` been over for `s` seconds (less, if it had to wait its turn)? */
 export const lineOver = (w: World, key: LineKey, s: number): boolean => lineDone(w, key) && w.clock[0] - w.talk!.told[lineId(key)] > T(LINES[lineId(key)].seconds + s);
@@ -376,6 +380,7 @@ function tellShield(w: World): void {
   if (flameOn(w) && w.flame!.state[FS.phase] === FLAME_PHASE.done) {
     unsay(w, 'stamping');
     if (wallShut(w) >= 0) say(w, 'itHolds', 6, { first: true });
+    if (bearsNews(w)) say(w, 'noWater', 12, { first: true });
   }
   if (!flameFought(w)) return;
   const st = w.flame!.state;

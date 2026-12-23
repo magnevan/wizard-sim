@@ -4,7 +4,7 @@
  *
  * 1. Ladders: every damaging or healing form (Fire, Cold, Water, Lightning, Arcane, Earth, Life) cast
  *    Force, Area and Place with 1 to 5 runes of itself, at one sturdy dummy and at a pack of 5. Force
- *    channels are held for their natural duration (a beam's grows with its runes), rocks fully charged.
+ *    channels are held as long as they are free, whatever their runes, rocks fully charged.
  *    Recorded: damage (or healing), runes spent, seconds from the first rune press to the end of the
  *    recovery, and from them damage per rune and per second, and the marginal gain of the last rune.
  * 2. Second rune: for each form and cast, the one-rune spell against every two-rune spell that keeps
@@ -59,7 +59,7 @@ function run(queue: Element[], cast: Cast, pack: number): Run {
   const start = w.clock[0];
   for (const e of queue) { top(); go(aim({ press0: elementId(e) })); }
   const btn = cast === 'force' ? BTN.force : cast === 'area' ? ringBtn(queue) : BTN.area;
-  const hold = cast === 'place' ? 30 : spec.channel ? Math.round(RHYTHM.naturalChannel * 60 * (spec.shape === 'beam' ? spec.formN : 1)) + 12 : spec.charge ? 70 : 2;
+  const hold = cast === 'place' ? 30 : spec.channel ? Math.round(RHYTHM.naturalChannel * 60) + 12 : spec.charge ? 70 : 2;
   for (let t = 0; t < hold; t++) go(aim({ buttons: btn }));
   let busyEnd = w.clock[0];
   for (let t = 0; t < 900; t++) { go(aim()); if (w.seats.phase[0] !== 0 && busyEnd < w.clock[0]) busyEnd = w.clock[0]; }

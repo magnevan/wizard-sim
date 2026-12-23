@@ -20,9 +20,10 @@ topic: Enemies
 
 **Trade-offs.**
 
-- One blast catches fewer: 57% of ten goblins stand within 2 u of the most crowded one, from 95%.
+- One blast catches fewer: 59% of ten goblins stand within 2 u of the most crowded one, from 95%.
 - Running in circles no longer shakes them off: all ten reach a wizard on a wide ring within 20 s, where 75% never did.
+- Stand still among ten and you take more: 48 blows in 20 s, from 40. Keep walking and you take fewer: 33, from 41.
 - Brutes arrive sooner: behind ten goblins the first swing comes after 6 s, from 11 s.
-- Survive is harder alone: a scripted wizard clears 1.9 waves, from 2.6 ([the code record](../code/2026-12-23-fan-round-the-target.md)).
+- Survive is harder alone: a scripted wizard clears 2.0 waves, from 2.6 ([the code record](../code/2026-12-23-fan-round-the-target.md)).
 
 **Rejected.** The other styles of the trial, for goblins: cutting you off (does less than the fan; it waits for a fast enemy), and uneven pace alone (barely shows).

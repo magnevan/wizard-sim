@@ -16,7 +16,8 @@ import { FLAME_MODELS } from './bodies-track';
 import type { BodyFx } from './fx/infusion';
 import { stoneMaterial } from './fx/rock-mesh';
 import { MAX } from './fx/statuses';
-import { vesselAt, wellMeshes, WELL_AT } from './shield-line';
+import { glassTry } from './glass-try';
+import { haloTex, vesselAt, wellMeshes, WELL_AT } from './shield-line';
 
 const BAR = 5;
 /** Arrows drawn in a rank, how fast they fall (u a tick), how far they come from the north for each u they fall and at most from either side, and ticks they stay in the ground. */
@@ -114,6 +115,9 @@ function beside(w: World, i: number, x: number, y: number, now: number): BodyFx 
   return { lift: up * logs(w) + (stamping(w, i) ? HOP * Math.abs(Math.sin((now / 1000 + i * 0.17) * Math.PI * HOPS)) : 0), lean: 0, away: [1, 0], flash: 0 };
 }
 
+/** u the wall's light jolts the cart as it breaks against it, and how wide its flash is. */
+const JOLT = 0.22, FLASH = 3.8;
+
 export class FlameView {
   private group = new THREE.Group();
   private cart = new THREE.Group();
@@ -123,6 +127,8 @@ export class FlameView {
   private burn: BodyBurn;
   private wood = new THREE.MeshStandardMaterial({ color: WOOD, roughness: 0.95, emissive: 0xff5a10, emissiveIntensity: 0 });
   private fill: THREE.Mesh;
+  /** Where the wall's light breaks against the cart (glass-try.ts). */
+  private flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: new THREE.Color(0xffd998).multiplyScalar(1.5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false }));
   private light = new THREE.PointLight(0xff7a20, 0, 16, 1.4);
   private well = new THREE.Group();
   private core = new THREE.MeshBasicMaterial({ color: LAMP });
@@ -206,17 +212,18 @@ export class FlameView {
     }
     this.group.add(this.cart, this.well, ...this.zone, this.warned, this.arrows, this.safe, ...this.ditch, ...this.ropes);
     parent.add(this.group);
-    fx.add(this.burn.mesh);
+    fx.add(this.burn.mesh, this.flash);
   }
 
-  hide(): void { this.group.visible = false; this.burn.count = 0; }
+  hide(): void { this.group.visible = this.flash.visible = false; this.burn.count = 0; }
 
-  dispose(): void { this.group.removeFromParent(); this.burn.mesh.removeFromParent(); this.burn.dispose(); this.group.traverse((m) => { if (m instanceof THREE.Mesh) m.geometry.dispose(); }); for (const m of [...this.tints, this.warned.material as THREE.MeshBasicMaterial, this.safe.material as THREE.MeshBasicMaterial]) { m.alphaMap?.dispose(); m.dispose(); } }
+  dispose(): void { this.group.removeFromParent(); this.burn.mesh.removeFromParent(); this.burn.dispose(); this.flash.removeFromParent(); this.flash.material.dispose(); this.group.traverse((m) => { if (m instanceof THREE.Mesh) m.geometry.dispose(); }); for (const m of [...this.tints, this.warned.material as THREE.MeshBasicMaterial, this.safe.material as THREE.MeshBasicMaterial]) { m.alphaMap?.dispose(); m.dispose(); } }
 
   sync(w: World, now: number, world: (x: number, y: number) => THREE.Vector3): void {
     const f = w.flame, t = now / 1000, o = this.site;
     this.group.visible = flameOn(w);
     this.burn.count = 0;
+    this.flash.visible = false;
     if (!f || !flameOn(w)) return;
     // every place here is counted from the fight's origin, as in FLAME
     const ground = (x: number, y: number): THREE.Vector3 => world(o.x + x, o.y + y);
@@ -224,6 +231,13 @@ export class FlameView {
     const burned = f.wedge[FW.burned], lit = !!f.wedge[FW.lit];
     this.cart.visible = coming !== undefined;
     this.cart.position.copy(ground((CART[0] + CART[1]) / 2, FLAME.lineY - (coming ?? 0)));
+    // the wall's light breaks against it, and it shudders
+    const met = glassTry(w)?.met ?? -1, blow = met < 0 ? 0 : Math.exp(-met * 3.2);
+    this.cart.position.x -= JOLT * blow * Math.cos(met * 34);
+    this.flash.visible = blow > 0.03;
+    this.flash.position.set(o.x + CART[1] + 0.3, this.cart.position.y + 1.1, o.y + FLAME.lineY + 0.4);
+    this.flash.scale.setScalar(FLASH * (0.6 + 0.4 * blow));
+    this.flash.material.opacity = blow;
     // burned through, it falls in over the causeway: the glass shuts clear of what is left
     this.trunks.position.z = -FALLS * (1 - standing(w));
     let stamped = false;

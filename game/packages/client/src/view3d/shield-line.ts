@@ -75,7 +75,7 @@ const metalTex = canvasTex(256, 512, (x) => {
   blotch(x, r, 512, 128, 128, 50, 10, '12,30,28', 0.8);
 });
 /** A halo that thins away to nothing, with no edge to it. */
-const haloTex = canvasTex(64, 64, (x) => {
+export const haloTex = canvasTex(64, 64, (x) => {
   const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
   for (let i = 0; i <= 10; i++) g.addColorStop(i / 10, `rgba(255,255,255,${(Math.exp(-((i / 10) ** 2) * 5) - Math.exp(-5)) / (1 - Math.exp(-5))})`);
   x.fillStyle = g; x.fillRect(0, 0, 64, 64);

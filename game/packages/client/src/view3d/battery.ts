@@ -1,4 +1,5 @@
 /** Wall-mounted defences and opening lotuses share possession circles and well feeds. */
+import { glassTry } from './glass-try';
 import { shieldLine } from './shield-line';
 import { Lotus } from './lotus';
 import * as THREE from 'three';
@@ -137,7 +138,7 @@ export class BatteryView {
     // (past the battery's own, the dark pylon's part of the line: flame.ts)
     const ward = flameOn(w) && w.flame!.state[FS.phase] !== FLAME_PHASE.well ? flameSite(w.def)!.x + glassEnd(w) : undefined;
     const roped = flameOn(w) && w.flame!.state[FS.phase] === FLAME_PHASE.well ? armsRoped(w) : undefined, at = roped && flameSite(w.def)!;
-    this.line?.update(ward ?? back ?? (whole ? this.site!.gate[0] : Infinity), w.clock[0] / 60, roped && at ? { x: at.x + at.pylon, arms: [!roped[0], !roped[1]] } : undefined);
+    this.line?.update((ward !== undefined ? glassTry(w)?.x : undefined) ?? ward ?? back ?? (whole ? this.site!.gate[0] : Infinity), w.clock[0] / 60, roped && at ? { x: at.x + at.pylon, arms: [!roped[0], !roped[1]] } : undefined);
     const b = w.battery, crystal = crystalState(w), gone = crystal.is === 'failing' ? drained(w) : 0, step = w.enc.state[1], on = w.enc.state[0] !== 0;
     const live = !wellDry(w) || b.wellT[2] >= Math.round(WELL.relit * 60);
     // each head points where its driver aims, else straight out

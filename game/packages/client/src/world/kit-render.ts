@@ -1427,7 +1427,7 @@ const inRing = (x: number, y: number, ring: number[][]) => {
 const inFloor = (x: number, y: number, f: Floor) => f.polys.some(([o, ...hs]) => inRing(x, y, o) && !hs.some((h) => inRing(x, y, h)));
 let wheelMat: THREE.Material | null = null;
 /** A mill wheel's timber: the deck's planks by the timber's own texture coordinates (TEX.deck is laid by world position, and would swim over a turning wheel), wet and dark. */
-const WHEEL_WOOD = (): THREE.Material => (wheelMat ??= new THREE.MeshStandardMaterial({ map: RAW.deck ?? null, color: RAW.deck ? 0xa9a498 : 0x6a5038, vertexColors: true, roughness: 0.85 }));
+const WHEEL_WOOD = (): THREE.Material => (wheelMat ??= new THREE.MeshStandardMaterial({ map: RAW.deck ?? null, color: RAW.deck ? 0xb8d4e0 : 0x6a5038, vertexColors: true, roughness: 0.85 }));
 let pileMat: THREE.Material | null = null;
 /** The deck's paint, darker and wetter, for piles and the fascia. */
 const PILE = (): THREE.Material => {

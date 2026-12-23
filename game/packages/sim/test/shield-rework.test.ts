@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ARCH, CASTING, DAMAGE, EL, EV, KIND, N_EL, STRUCT, T, WALL, WARD, createWorld, spawnBody, step, NO_INPUT, type World } from '../src';
+import { ARCH, CASTING, COMBAT, DAMAGE, EL, EV, KIND, N_EL, STATUS, STRUCT, T, WALL, WARD, createWorld, spawnBody, step, NO_INPUT, type World } from '../src';
 import { weaponBlow } from '../src/blows';
-import { applyHit } from '../src/hit';
+import { applyHit, tickStatuses } from '../src/hit';
 import { batterWall, coatBite } from '../src/wallblow';
 import { chargeOf, damageWall, magicOf } from '../src/walls';
 
@@ -37,11 +37,48 @@ describe('wards: general and specific', () => {
     applyHit(w, 1, els({ fire: 1 }), 0, opts(0));
     const took = hp - w.bodies.hp[1];
     expect(took).toBeCloseTo(DAMAGE.fire * (1 - STRUCT.wardSoftens), 4);
-    expect(CASTING.wardSpecific).toBeLessThan(0.5);
-    expect(c - s.conc[0]).toBeCloseTo(CASTING.wardSpecific * (DAMAGE.fire - took), 4);
+    expect(c - s.conc[0]).toBeCloseTo(CASTING.wardSpecific * took, 4);
     const hp2 = w.bodies.hp[1];
     applyHit(w, 1, els({ cold: 1 }), 0, opts(0));
     expect(hp2 - w.bodies.hp[1]).toBeCloseTo(DAMAGE.cold, 4);
+  });
+
+  it('every rune of an element a ward has makes both your health and Concentration last as much longer as the first', () => {
+    const lost = (n: number): number[] => {
+      const w = world(), s = w.seats;
+      s.ward[1] = WARD.ward; s.wardBy[1] = 0; s.wardHp[1] = 60; s.wardEls[1 * N_EL + EL.fire - 1] = n;
+      const c = s.conc[0], hp = w.bodies.hp[1];
+      applyHit(w, 1, els({ fire: 1 }), 0, opts(0));
+      return [hp - w.bodies.hp[1], c - s.conc[0]];
+    };
+    for (const n of [1, 2, 3, 4]) for (const x of lost(n)) expect(x).toBeCloseTo(DAMAGE.fire / (4 * n), 4);
+  });
+
+  it('a ward meets the burn, steam and the extra a soaked body takes from Lightning like any hit, splitting them evenly', () => {
+    const lost = (ward: Record<string, number>, hit: Record<string, number>, o: { soaked?: boolean; scald?: boolean; burn?: boolean } = {}): number[] => {
+      const w = world(), s = w.seats, b = w.bodies;
+      b.hp[1] = b.maxHp[1] = 1000;
+      s.ward[1] = WARD.ward; s.wardBy[1] = 0; s.wardHp[1] = 60; s.wardEls.set(els(ward), N_EL);
+      if (o.soaked) { b.wet[1] = 60; b.soak[1] = 1; }
+      const c = s.conc[0], hp = b.hp[1];
+      applyHit(w, 1, els(hit), 0, opts(0, { scald: !!o.scald }));
+      if (!o.burn) return [hp - b.hp[1], c - s.conc[0]];
+      const at = b.hp[1], conc = s.conc[0];
+      let n = 0;
+      while (b.burn[1] > 0 && n++ < 600) tickStatuses(w);
+      return [at - b.hp[1], conc - s.conc[0]];
+    };
+    for (const n of [1, 2]) {
+      for (const x of lost({ fire: n }, { fire: 2 }, { burn: true })) expect(x).toBeCloseTo(DAMAGE.fire * (1 + COMBAT.formScaling) * STATUS.burnShareFire / (4 * n), 2);
+      const [dry] = lost({ lightning: n }, { lightning: 1 }), wet = lost({ lightning: n }, { lightning: 1 }, { soaked: true });
+      expect(wet[0]).toBeGreaterThan(dry * 1.5);
+      expect(wet[0]).toBeLessThan(dry * 2.01);
+      expect(wet[1]).toBeCloseTo(wet[0], 4);
+    }
+    const steam = lost({ fire: 1, water: 1 }, { fire: 1, water: 1 }, { scald: true });
+    expect(steam[1]).toBeCloseTo(steam[0], 4);
+    // only the warded part of a mix is paid for
+    expect(lost({ fire: 2 }, { fire: 1, earth: 1 })[1]).toBeCloseTo(DAMAGE.fire / 8, 4);
   });
 
   it('a general ward softens a physical blow by its share and pays for it; a specific ward lets it through', () => {

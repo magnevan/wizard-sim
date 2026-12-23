@@ -1,10 +1,10 @@
 # How goblins walk at you
 
-The user, 2026-12-23: "the straight line path finding can look a bit too artificial". They remember Magicka's goblins skulking before they go for you, and suggested arcs and flanking, more so in a crowd, and heading for where you're going. Research plus a trial you can play; nothing here is in the game. **Waiting for the user's pick.**
+The user, 2026-12-23: "the straight line path finding can look a bit too artificial". They remember Magicka's goblins skulking before they go for you, and suggested arcs and flanking, more so in a crowd, and heading for where you're going. Research plus a trial. **The user picked "Spread, then a few skulkers"** the same day: spreading is in the game, crowding and skulkers come next ([decision](../decisions/design/2026-12-23-goblins-fan-out.md)).
 
 Builds on [the two tiers](2026-12-18-enemy-director.md) (this is the lower tier, each enemy's own sense, whose rule is "stays as it is until play shows a need"; this playtest note is the need) and [enemies-and-ai](2026-11-14-enemies-and-ai.md) (attack tokens and surround slots, never decided).
 
-Play it: [Goblin movement trial](https://claude.ai/artifact/A5zzAyEJZVJ7iJvu89S7e9). Source and how to run: [prototypes/03-goblin-movement](../../prototypes/03-goblin-movement/README.md).
+Play it: [Goblin movement trial](https://claude.ai/artifact/A5zzAyEJZVJ7iJvu89S7e9), which now shows the game before and after. The six styles below, skulking included, are in its first version (`gait.ts` at commit `cb8f1d7`). Source and how to run: [prototypes/03-goblin-movement](../../prototypes/03-goblin-movement/README.md).
 
 ## Why it looks artificial today
 

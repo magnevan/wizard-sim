@@ -215,8 +215,8 @@ export function tickNav(w: World): void {
   }
 }
 
-/** Is the straight line from a to b free of rock? */
-function clearLine(w: World, ax: number, ay: number, bx: number, by: number): boolean {
+/** Is the straight line from a to b free of rock, for a body walking it? */
+export function clearWay(w: World, ax: number, ay: number, bx: number, by: number): boolean {
   const wl = w.walls, tr = w.terrain, d = len(bx - ax, by - ay);
   if (d < 1e-6) return true;
   const steps = Math.ceil(d / 0.4), lim = STRUCT.wallThickness + 0.3;
@@ -268,7 +268,7 @@ function stepsTo(w: World, goal: number): Int32Array {
 /** Where body `i` walks next to reach (x, y) round the room's rock: the spot itself once nothing stands between. For bots. */
 export function wayTo(w: World, i: number, x: number, y: number): [number, number] {
   const b = w.bodies, gw = w.dims.gw;
-  if (clearLine(w, b.x[i], b.y[i], x, y)) return [x, y];
+  if (clearWay(w, b.x[i], b.y[i], x, y)) return [x, y];
   const steps = stepsTo(w, gridY(w, y) * gw + gridX(w, x));
   let c = gridY(w, b.y[i]) * gw + gridX(w, b.x[i]);
   for (let n = 0; n < 3; n++) { // a few cells ahead, so it doesn't waver between two
@@ -344,7 +344,7 @@ export function steer(w: World, i: number, tx: number, ty: number, seat: number)
   const b = w.bodies, x = b.x[i], y = b.y[i];
   const dx = tx - x, dy = ty - y, d = len(dx, dy);
   if (d < 1e-6) return [0, 0, false];
-  if (seat < 0 || clearLine(w, x, y, tx, ty) || route(w, i, seat) !== ROUTE.way) return [dx / d, dy / d, false];
+  if (seat < 0 || clearWay(w, x, y, tx, ty) || route(w, i, seat) !== ROUTE.way) return [dx / d, dy / d, false];
   const GW = w.nav.win[0], GH = w.nav.win[1], f = w.nav.field, base = seat * GW * GH;
   const ox = w.nav.origin[seat * 2], oy = w.nav.origin[seat * 2 + 1], gw = w.dims.gw;
   const toGrid = (c: number) => (oy + Math.floor(c / GW)) * gw + ox + (c % GW);
@@ -362,7 +362,7 @@ export function steer(w: World, i: number, tx: number, ty: number, seat: number)
     }
     if (best === c) break;
     c = best;
-    if (aim < 0 || clearLine(w, x, y, centreX(w, toGrid(c)), centreY(w, toGrid(c)))) aim = c;
+    if (aim < 0 || clearWay(w, x, y, centreX(w, toGrid(c)), centreY(w, toGrid(c)))) aim = c;
   }
   if (aim < 0) aim = c;
   const ex = centreX(w, toGrid(aim)) - x, ey = centreY(w, toGrid(aim)) - y, el = len(ex, ey);

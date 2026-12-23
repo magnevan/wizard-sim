@@ -60,7 +60,9 @@ export function botInput(w: World, i: number, h: Hands, o: Plan = {}): Partial<P
   const start = (c: Cast): Partial<PlayerInput> => { h.cast = c; h.t = 0; return {}; };
   const covered = shelter(w, b.x[i], b.y[i]) >= 0, open = glassStopped(w) && inTheOpen(w, i) && !st[FS.held];
   if (b.hp[i] < b.maxHp[i] * 0.5 && rune(EL.life) >= 1 && (!open || covered)) return start('heal');
-  if (near && near[2] < 2.6 && rune(EL.fire) >= 1 && at === FLAME_PHASE.cart) return start('nova');
+  // its ring burns friends too: not beside one who is low (without this, parties of four burned each other down and one had to win it alone)
+  const lowFriend = [0, 1, 2, 3].some((j) => j !== i && b.kind[j] === KIND.wizard && !b.downed[j] && b.hp[j] < 45 && Math.hypot(b.x[j] - b.x[i], b.y[j] - b.y[i]) < 4);
+  if (near && !lowFriend && near[2] < 2.6 && rune(EL.fire) >= 1 && at === FLAME_PHASE.cart) return start('nova');
   if (at === FLAME_PHASE.well) {
     if (!wellClear(w)) return near ? { ...go(X(near[0]), Y(near[1]), 1.2), ...aimAt(w, i, near[0], near[1]), ...(near[2] < 1.9 && w.clock[0] % 30 < 6 ? { buttons: BTN.force } : {}) } : go(site.well[0], site.well[1]);
     const d = Math.hypot(bx - site.well[0], by - site.well[1]);

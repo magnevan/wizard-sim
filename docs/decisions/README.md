@@ -45,6 +45,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [Burn comes from Fire's own damage, has no ceiling, and never cools when hit again](design/2026-12-23-burn-from-fire-alone.md)
 - 2026-12-23 · [Every glyph goes off three times, and runes make each blast stronger](design/2026-12-23-glyphs-go-off-three-times.md)
 - 2026-12-23 · [Playtest notes: stronger wards, faster walking, no range limits](design/2026-12-23-playtest-numbers.md)
+- 2026-12-23 · [Every rune of a ward adds as much as the first](design/2026-12-23-wards-count-every-rune.md)
 - 2026-12-22 · [Pointing at somebody aims at them](design/2026-12-22-aim-at-the-body-under-the-cursor.md) · *proposed*
 - 2026-12-22 · [Dispelling an ally, a boiling puddle and a full charge get their looks](design/2026-12-22-dispel-boil-full-looks.md)
 - 2026-12-22 · [An Ice ring grows by 70 % a rune, once](design/2026-12-22-ice-ring-grows-once.md)
@@ -95,6 +96,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Enemies
 
 - 2026-12-23 · [The cinders: small burning creatures that run to the newest flame](design/2026-12-23-fire-draws-the-cinders.md)
+- 2026-12-23 · [Goblins fan out round you, then a few hang back; brutes shove through](design/2026-12-23-goblins-fan-out.md)
 
 ### Rooms, Survive, death
 
@@ -203,6 +205,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-23 · [A burning body stores its burn rate, and its time left follows from it](code/2026-12-23-burn-keeps-its-rate.md)
 - 2026-12-23 · [Enemies keep apart at the width they are drawn, softly, beside their hit radius](code/2026-12-23-elbow-room.md)
+- 2026-12-23 · [The fan is worked out afresh each tick, from where the bodies stand](code/2026-12-23-fan-round-the-target.md)
 - 2026-12-23 · [Flames are remembered in a short list, so whoever fire draws needs no search](code/2026-12-23-fire-draws-the-cinders.md)
 - 2026-12-23 · [The shield fight runs from one file, in its grey room and in the opening](code/2026-12-23-flame-in-the-opening.md)
 - 2026-12-23 · [The goblin with the lantern runs by the clock, along a line, round whoever stands in it](code/2026-12-23-goblins-in-the-garden.md)

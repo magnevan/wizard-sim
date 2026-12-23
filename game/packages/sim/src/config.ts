@@ -97,8 +97,8 @@ export const CASTING = {
   blinkCost: 25,
   /** A general ward (Shield alone on yourself) drains 1 Concentration a point of damage it turns away: Concentration is about a player's HP, so it trades 1 for 1. */
   wardGeneral: 1,
-  /** A specific ward (Shield + elements) drains a third of that a point it absorbs: it only covers what its elements resist. */
-  wardSpecific: 0.33,
+  /** A specific ward (Shield + elements) drains this much for each point of its own elements that gets through it: at 1, what is left of a hit is split evenly between Concentration and health. why: design/2026-12-23-wards-count-every-rune */
+  wardSpecific: 1,
   /** Raising a barrier or force field costs this lump at the cast (the cast needs Concentration above reserve + lump): walls are not free to spam. */
   barrierLump: 15,
   /** A barrier then drains a quarter of that a point of a blow it takes, on top of the idle drain. */
@@ -418,6 +418,15 @@ export const BODY = {
 };
 
 /**
+ * How a pack of goblins comes at you (fan.ts): the angle each wants to its neighbours, seen from you (degrees; 0 turns the
+ * fan off), how near they start to open out (u), the most their path bends (degrees) and how eagerly it does for each
+ * degree still to go, over how many u of the last approach it straightens out, how far ahead they look for a clear way (u),
+ * how near they turn their eyes on you (u), how much their paces differ (a share either way) and how far they weave (degrees).
+ * Between two blows they edge round to their place when it is more than `settle` degrees off, at `edge` of their walk.
+ */
+export const FAN = { gap: 40, from: 14, turn: 65, eager: 1.3, straight: 2, look: 2.5, eyes: 2.5, uneven: 0.12, weave: 11, settle: 25, edge: 0.45 };
+
+/**
  * Going down where friends heal you back up (sink.ts). Healths are shares of max health: you fall to -start, sink to
  * -floor, and stand up once healed to zero. why: design/2026-12-22-healed-back-from-below-zero
  */
@@ -508,13 +517,14 @@ export const STRUCT = {
   idleDrain: 0.75, wardDrainMult: 2, reserve: 12.5,
   /**
    * Wards (a ward is a battery that can wear out if overloaded). An
-   * elemental ward stops wardSoftens of an element with its first rune of it and gives wardPerRune resistance points for each one after, on the guards' and the imbue's hyperbolic
-   * scale and added to them (1 / 2 / 3 runes: 75 / 79 / 81 % less), and never decays. It has no HP of its own: what it
-   * absorbs drains its caster's Concentration, CASTING.wardSpecific a point, on top of the idle drain, and at the reserve floor it
+   * elemental ward stops wardSoftens of an element with its first rune of it, and n runes let through an n-th of what one does
+   * (1 / 2 / 3 / 4 runes: a quarter, an eighth, a twelfth, a sixteenth), as resistance points added to the guards' and the imbue's
+   * (walls.ts wardResist). It never decays. It has no HP of its own: a hit on it drains its caster's Concentration,
+   * CASTING.wardSpecific for each point that gets through, on top of the idle drain, and at the reserve floor it
    * breaks. Stone armour (with Earth) is stuff, paid once: what it absorbs comes off its own wardHp.
    */
   wardHp: 60, wardHpPerRune: 20, wardPerRune: 0.67, mendPerSec: 2,
-  /** A general ward (Shield alone) takes this share off every element's damage and every blow; a specific ward stops as much of its own elements with its first rune, for a third of the Concentration (CASTING.wardSpecific). why: design/2026-12-23-playtest-numbers */
+  /** A general ward (Shield alone) takes this share off every element's damage and every blow; a specific ward stops as much of its own elements with its first rune, and pays less for it. why: design/2026-12-23-playtest-numbers */
   wardSoftens: 0.75,
   /** Coat budget a coated force field starts each segment with, a rune of coat; each bite on an enemy spends coatBite of it: ten bites (five seconds of one enemy pressing on it) a rune, then it is a plain barrier. why: code/2026-12-21-shield-rework */
   coatPerRune: 30, coatBite: 3,

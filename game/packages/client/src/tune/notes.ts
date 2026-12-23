@@ -237,7 +237,7 @@ add('casting', {
   concPerRune: { text: 'Survive: Concentration per Shield step, at the start and from power-ups.', reach: 'in:survive shield/*', works: 'runes.surviveStart' },
   blinkCost: { text: 'Concentration per Blink.', reach: 'shield/force', works: 'casting.concMax casting.concRegen' },
   wardGeneral: { text: 'Concentration a plain ward (Shield alone) loses per point of damage it blocks.', reach: 'shield/self', works: 'structures.wardSoftens casting.concMax casting.concRegen' },
-  wardSpecific: { text: 'Concentration an elemental ward loses per point of damage it blocks.', reach: 'shield/self', works: 'structures.wardPerRune casting.concMax casting.concRegen' },
+  wardSpecific: { text: 'Concentration an elemental ward loses per point of its elements that gets through: at 1, half of what is left goes to Concentration, half to health.', reach: 'shield/self', works: 'structures.wardSoftens casting.concMax casting.concRegen' },
   barrierLump: { text: 'Concentration to raise a barrier.', reach: 'shield/place shield/area', works: 'structures.reserve structures.idleDrain casting.concMax' },
   barrierBlow: { text: 'Concentration a barrier loses per point of damage taken. Arcane drains more (Disruption shield).', reach: 'shield/place shield/area', works: 'disrupt.shield structures.idleDrain casting.concMax' },
   bindings: { text: 'Bindings per wizard. The opening sets its own.', reach: 'in:ownstyle sigil/* shield/self+earth shield/place+earth shield/area+earth shield/place+ice shield/area+ice weapon guard', works: 'casting.bindCooldown' },
@@ -278,9 +278,9 @@ add('structures', {
   reserve: { text: 'Concentration level where your oldest barrier breaks, then your wards. Also the minimum to raise one.', reach: 'shield/place shield/area shield/self', works: 'casting.barrierLump structures.idleDrain casting.concMax casting.concRegen' },
   wardHp: { text: 'Base HP of stone armour. Also the Dispel strength needed to strip any ward.', reach: 'shield/self+earth elements/self+arcane', works: 'structures.wardHpPerRune structures.slabs structures.slabAllowance dispel.perRune' },
   wardHpPerRune: { text: 'Extra stone armour HP per rune besides Shield, the first Earth included.', reach: 'shield/self+earth', works: 'structures.wardHp structures.slabs' },
-  wardPerRune: { text: 'Resistance per rune in coated barriers, and per rune after the first in elemental wards (the first blocks as much as Ward softens).', reach: 'shield/self shield/place+fire shield/area+fire shield/place+water shield/area+water shield/place+cold shield/area+cold shield/place+lightning shield/area+lightning shield/place+arcane shield/area+arcane shield/place+life shield/area+life shield/place+steam shield/area+steam', works: 'casting.wardSpecific casting.barrierBlow' },
+  wardPerRune: { text: 'Resistance per rune in coated barriers.', reach: 'shield/place+fire shield/area+fire shield/place+water shield/area+water shield/place+cold shield/area+cold shield/place+lightning shield/area+lightning shield/place+arcane shield/area+arcane shield/place+life shield/area+life shield/place+steam shield/area+steam', works: 'casting.barrierBlow' },
   mendPerSec: { text: 'HPS from a ward with Life in it, however many Life runes.', reach: 'shield/self+life', works: 'structures.wardDrainMult casting.concRegen' },
-  wardSoftens: { text: 'Share of damage a plain ward (Shield alone) blocks, from magic and blows, and an elemental ward of its own element with one rune. Not Arcane.', reach: 'shield/self', works: 'casting.wardGeneral structures.wardDrainMult' },
+  wardSoftens: { text: 'Share of damage a plain ward (Shield alone) blocks, from magic and blows, and an elemental ward of its own element with one rune; more runes let through that much less again. Not Arcane.', reach: 'shield/self', works: 'casting.wardGeneral structures.wardDrainMult' },
   coatPerRune: { text: 'Coat per rune on each barrier piece. Bites use it up; at zero it is a plain barrier.', reach: 'shield/place+fire shield/area+fire shield/place+water shield/area+water shield/place+cold shield/area+cold shield/place+lightning shield/area+lightning shield/place+steam shield/area+steam', works: 'structures.coatBite structures.arcSegs structures.ringSegs' },
   coatBite: { text: 'Coat used per bite. Higher = fewer bites.', reach: 'shield/place+fire shield/area+fire shield/place+water shield/area+water shield/place+cold shield/area+cold shield/place+lightning shield/area+lightning shield/place+steam shield/area+steam', works: 'structures.coatPerRune structures.fieldBite' },
   chargePerArcane: { text: 'Magic damage each piece of a charged stone wall can store, per Arcane rune. That is what it bursts for.', reach: 'shield/place+earth+arcane shield/area+earth+arcane', works: 'structures.chargeRadius damage.arcane' },
@@ -580,6 +580,21 @@ add('body', {
   spread: { text: 'How hard enemies push apart when their models overlap: the share of the overlap closed each tick. 0 = off, they pack as tight as their hitboxes.', reach: 'enemy', works: 'body.spreadSpeed body.spreadPlanted' },
   spreadSpeed: { text: 'Fastest enemies push each other apart (u/s). Below their walk speed, a crowd packs tight again.', reach: 'enemy', works: 'body.spread body.spreadPlanted' },
   spreadPlanted: { text: 'Share of that speed for an enemy winding up a blow. Higher keeps a crowd looser, but attackers slide.', reach: 'enemy', works: 'body.spread body.spreadSpeed' },
+});
+
+// ---- How goblins come at you ----
+add('fan', {
+  gap: { text: 'Angle goblins keep between each other round you (degrees). More goblins than fit share the circle. 0 = no fan: they come straight in, but for their own pace and weave.', reach: 'enemy:swarmer', works: 'fan.turn fan.eager fan.from' },
+  from: { text: 'How near (u) goblins start to fan out.', reach: 'enemy:swarmer', works: 'fan.gap' },
+  turn: { text: 'Sharpest bend in their path (degrees off straight at you). Higher = wider arcs and later arrival.', reach: 'enemy:swarmer', works: 'fan.gap fan.eager' },
+  eager: { text: 'Bend per degree still to go to their place. Higher = they swing wide sooner.', reach: 'enemy:swarmer', works: 'fan.gap fan.turn' },
+  straight: { text: 'Over how much of the last approach (u) the bend and weave straighten out.', reach: 'enemy:swarmer', works: 'fan.turn fan.weave' },
+  look: { text: 'How far ahead (u) the way must be clear to bend. With no clear way they walk round walls as usual.', reach: 'enemy:swarmer', works: 'fan.turn' },
+  eyes: { text: 'Within this (u) they face you. Further out they face where they walk.', reach: 'enemy:swarmer' },
+  uneven: { text: 'How much their walk speeds differ (0.12 = up to 12% faster or slower).', reach: 'enemy:swarmer', works: 'enemy.swarmer.speed' },
+  weave: { text: 'How far they sway off their path (degrees).', reach: 'enemy:swarmer', works: 'fan.straight' },
+  settle: { text: 'Between blows, they edge round to their place once it is more than this many degrees off (under about 22 changes nothing: too short a step).', reach: 'enemy:swarmer', works: 'fan.edge' },
+  edge: { text: 'Share of their walk speed for that edging round.', reach: 'enemy:swarmer', works: 'fan.settle' },
 });
 
 // ---- Going down ----

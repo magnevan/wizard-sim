@@ -14,6 +14,8 @@ topic: 3D view
 - **Lines.** "That's the sergeant. She'll teach you to defend yourself." comes once the hindmost wizard is within `LEAD.sees` of her while she and the old soldier show the exercise, and always before he calls to her. It waits in the yard's queue, so it can't overlap hers (a "Gate's gone, Bram." that falls due while he speaks is dropped; the show brings the next). If somebody steps in front of her line first, his lines still waiting are dropped: she has seen them.
 - "You mend machines, don't you?" moved from the main gate to the lawn (`LEAD.chat`), a stretch that had no words. At the gate it was still up as the sergeant came into view.
 
+- **Since the [four steps](2026-12-22-four-steps-in-the-yard.md)** there is no show or line to wait for: he says who she is once the hindmost wizard is within `LEAD.sees` of her.
+
 **Rejected.**
 - "She's being the goblin", the script's first wording: nothing before it says that it is an exercise. Magne (2026-12-22) gave the line it has now, about what she does for you and not about goblins.
 - A path drawn by hand as its own `wear` object: it would stay behind when the route moves.

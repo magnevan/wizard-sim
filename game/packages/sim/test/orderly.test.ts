@@ -1,8 +1,8 @@
 // The drum room's orderly (orderly.ts), played with real inputs: her lamp heals, dims with the break, is
-// spent once the drum stops, and the fainted get up either way.
+// spent once the lesson is over, and the fainted get up either way.
 import { describe, expect, it } from 'vitest';
 import {
-  DA, DRUM, DRUM_PHASE, DS, KIND, MAX_SEATS, ORDERLY, T, alive, drumAt, orderlyAt, orderlyLight, safeRadius, step, strawPos,
+  DA, DRUM, DRUM_PHASE, DS, KIND, MAX_SEATS, ORDERLY, T, YARD_LESSON, alive, drumAt, orderlyAt, orderlyLight, orderlyPlace, safeRadius, step, strawPos,
   type World,
 } from '../src';
 import { drum, goWild, inputs, phase, put, run, stand } from './drum-play';
@@ -44,7 +44,7 @@ describe('the orderly', () => {
     expect(hp(w, 1)).toBeLessThan(0.01);
   });
 
-  it('heals slower while the drum is loose, not at all once it has stopped, and again when it is calm', () => {
+  it('heals slower while the drum is loose, not at all once she has run to the old soldier, and again when it is calm', () => {
     const w = drum();
     goWild(w);
     beside(w, 0);
@@ -53,11 +53,14 @@ describe('the orderly', () => {
     run(w, 120);
     expect(hp(w, 0)).toBeCloseTo(0.2 + 120 / T(ORDERLY.dimFill), 2);
     run(w, T(DRUM.stopAt) - w.drum!.state[DS.fight] + 2);
-    expect(phase(w)).toBe(DRUM_PHASE.done);
-    expect(orderlyLight(w)).toBe(0);
+    expect(phase(w)).toBe(DRUM_PHASE.split);
+    run(w, T(ORDERLY.setOff) + 2);
+    expect(orderlyPlace(w).gone).toBeGreaterThan(0);
     w.bodies.hp[0] = 0.4 * max;
     run(w, 60);
     expect(hp(w, 0)).toBeCloseTo(0.4, 6);
+    run(w, T(YARD_LESSON.longest));
+    expect([phase(w), orderlyLight(w)]).toEqual([DRUM_PHASE.done, 0]);
     run(w, T(DRUM.replay));
     expect(orderlyLight(w)).toBe(1);
     expect(hp(w, 0)).toBeGreaterThan(0.4);

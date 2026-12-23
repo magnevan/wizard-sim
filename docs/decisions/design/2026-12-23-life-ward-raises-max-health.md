@@ -22,6 +22,6 @@ topic: Spell grammar and elements
 - A ward that breaks instead of you going down: an on/off effect, and it undercuts reviving.
 - Stronger regeneration: the same job as Sigil + Life.
 
-**What follows.** A Life ward no longer heals a friend who is down ([healed back from below zero](2026-12-22-healed-back-from-below-zero.md) lists the ward among the heals that do). Cast on one, it waits and counts once they stand. Stuns, chill and soak still go by the normal max, so the extra health doesn't make you harder to stun.
+**What follows.** A Life ward no longer heals a friend who is down ([healed back from below zero](2026-12-22-healed-back-from-below-zero.md) lists the ward among the heals that do). Cast on one, it waits and counts once they stand. Life in stone armour no longer heals whoever hits the armour, which it did by accident. Stuns, chill and soak still go by the normal max, so the extra health doesn't make you harder to stun.
 
 **Record.** Thread "Decide what ward plus Life does", 2026-12-23. The old rule: [the overnight drafts](../../explorations/2026-11-04-overnight-drafts.md).

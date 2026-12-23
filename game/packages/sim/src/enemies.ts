@@ -126,9 +126,9 @@ function strike(w: World, src: number, t: number, dmg: number, knock: number, dx
   }
   if (t < MAX_SEATS && s.ward[t] === WARD.stone) {
     d = slabBlock(w, t, d);
-    // Melee attackers get the armour's coat (Shield + Earth + Fire burns them, and so on).
+    // Melee attackers get the armour's coat (Shield + Earth + Fire burns them, and so on), but never its Life, which would heal them.
     const coat = s.wardEls.slice(t * N_EL, t * N_EL + N_EL);
-    coat[EL.earth - 1] = 0;
+    coat[EL.earth - 1] = coat[EL.life - 1] = 0;
     let any = false;
     for (let k = 0; k < N_EL; k++) if (coat[k]) any = true;
     if (any) applyHit(w, src, coat, 0, { scale: 0.5, heal: false, scald: false, freeze: false, source: t, dirX: -dx, dirY: -dy, push: 0 });

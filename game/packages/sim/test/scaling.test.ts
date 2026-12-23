@@ -1,7 +1,7 @@
 // What extra runes do, after the rune-scaling audit (docs/explorations/2026-11-07-rune-scaling.md).
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
-import { BTN, COMBAT, KIND, NO_INPUT, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, compile, createWorld, elementId, normalHp, quantize, step, type PlayerInput, type World } from '../src';
+import { ARCH, BTN, COMBAT, KIND, NO_INPUT, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, compile, createWorld, elementId, normalHp, quantize, spawnEnemy, step, type PlayerInput, type World } from '../src';
 import { energyLoad } from '../src/walls';
 
 /** Seat 0 at the origin aiming along +x; seat 1 (another wizard, idle) at (dx, 0); a dummy behind it when asked. */
@@ -128,6 +128,16 @@ describe('rune scaling', () => {
       expect(upkeep(['shield', 'life', 'life', 'life', 'life'])).toBeCloseTo(4 * one);
       expect(upkeep(['shield', 'earth'])).toBe(0);
       expect(upkeep(['shield', 'earth', 'life'])).toBeCloseTo(one);
+    });
+
+    it('in stone armour never heals whoever hits it', () => {
+      const { w, go, b } = warded(['shield', 'earth', 'life']);
+      const g = spawnEnemy(w, ARCH.swarmer, b.x[1] + 1.6, b.y[1]);
+      b.hp[g] = 5;
+      const slabs = w.seats.wardHp[1];
+      for (let k = 0; k < 600 && w.seats.wardHp[1] === slabs; k++) go();
+      expect(w.seats.wardHp[1]).toBeLessThan(slabs); // it did hit
+      expect(b.hp[g]).toBe(5);
     });
 
     it('out of Concentration, a Life ward breaks and stone armour only loses its Life', () => {

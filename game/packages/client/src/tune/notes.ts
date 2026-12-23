@@ -654,6 +654,11 @@ add('surface', {
 });
 
 // ---- Enemy nav ----
+add('storm', {
+  every: { text: 'Seconds between the waves that hit the landing. Under 4 the water also runs in and drains faster, and 2 is the least.', reach: 'in:storm', works: 'storm.reach' },
+  reach: { text: 'How far (u) a wave runs in over the floor.', reach: 'in:storm', works: 'storm.every' },
+  high: { text: 'Wave height multiplier, for the open sea and the waves that hit. Looks only: how far they reach stays the same.', reach: 'in:storm', works: 'storm.reach' },
+});
 add('nav', {
   windowW: { text: 'Width (u) of the pathfinding area round each wizard. Outside it, enemies walk straight at you. Costs CPU.', reach: 'enemy', works: 'nav.windowH', when: 'room' },
   windowH: { text: 'Height (u) of the pathfinding area round each wizard. Costs CPU.', reach: 'enemy', works: 'nav.windowW', when: 'room' },

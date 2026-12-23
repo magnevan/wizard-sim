@@ -14,12 +14,12 @@ export type Subject =
   | { kind: 'enemy'; name: string; id: string };
 
 /** What is switched on in the running world: an `in:x` knob is only read while `x` is. */
-export type Uses = Readonly<Record<'survive' | 'waves' | 'pools' | 'firepool' | 'ownstyle' | 'rally' | 'sink' | 'ownregen' | 'campregen' | 'hardy', boolean>>;
+export type Uses = Readonly<Record<'survive' | 'waves' | 'pools' | 'firepool' | 'ownstyle' | 'rally' | 'sink' | 'ownregen' | 'campregen' | 'hardy' | 'storm', boolean>>;
 /** What the panel says of a knob whose `in:` is off. */
 export const NOT_IN_USE: Readonly<Record<keyof Uses, string>> = {
   survive: 'Only used in Survive', waves: 'Only used while waves are running', pools: 'This room gives runes out itself',
   firepool: 'This room gives runes out itself', ownstyle: 'In Survive another knob sets it', rally: 'Only used in Survive', sink: 'Only where friends heal you back up: the battery and the flame',
-  ownregen: 'This room has its own regen', campregen: 'Only in the infirmary\'s and battery\'s own rooms', hardy: 'Only in the infirmary\'s and battery\'s own rooms',
+  ownregen: 'This room has its own regen', campregen: 'Only in the infirmary\'s and battery\'s own rooms', hardy: 'Only in the infirmary\'s and battery\'s own rooms', storm: 'Only at the harbor',
 };
 
 export const WEAPON_NAMES: Readonly<Record<string, string>> = {

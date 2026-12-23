@@ -471,6 +471,9 @@ export const SINK = {
   awayAfter: 10,
 };
 
+/** The storm's waves that hit in the opening's harbor (storm.ts): s from one to the next, u they run in over the floor, and how tall the sea stands, × as drawn (nothing in the rules reads that one). */
+export const STORM = { every: 6, reach: 6.5, high: 1 };
+
 /** Survive's power-ups that carry numbers of their own, and Rally, which every wizard has there (survive.ts). */
 export const PERKS = {
   /** Rally: seconds standing by a downed ally to bring them back. Casting, a weapon move, blocking or being held starts it over; a hit drains some. */

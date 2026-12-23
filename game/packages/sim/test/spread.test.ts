@@ -1,7 +1,7 @@
 /** Enemies stand clear of each other at the width they are drawn (body-ticks.ts spread), not only at their hit radius. */
 import { describe, expect, it } from 'vitest';
-import { flame } from './flame-play';
-import { AI, ARCH, ARCHETYPES, CART, FLAME, FTAG, MAX_SEATS, NO_INPUT, createWorld, devSpawnEnemy, step, type World } from '../src';
+import { flame, phase, play } from './flame-play';
+import { ARCH, ARCHETYPES, FLAME_PHASE, FTAG, KIND, MAX_SEATS, NO_INPUT, createWorld, devSpawnEnemy, step, type World } from '../src';
 
 const idle = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
 const wide = ARCHETYPES[ARCH.swarmer].space! * 2;
@@ -39,11 +39,16 @@ describe('enemies keep elbow room', () => {
     expect(gap(w, i, j)).toBeCloseTo(0.7, 6);
   });
 
-  it('two sent to one spot on the burning cart both stamp it', () => {
-    const w = flame(1), b = w.bodies, f = w.flame!, x = (CART[0] + CART[1]) / 2 + 2.9, y = FLAME.lineY - 0.3;
-    const ids = [-0.3, 0.3].map((dx) => { const i = devSpawnEnemy(w, ARCH.swarmer, x + dx, y - 3); f.tag[i] = FTAG.stamper; f.spotX[i] = x; f.spotY[i] = y; return i; });
-    const blows = [0, 0];
-    for (let t = 0; t < 900; t++) { step(w, idle); if (t > 300) ids.forEach((i, k) => { if (b.ai[i] === AI.cooldown && b.aiT[i] === 0) blows[k]++; }); }
-    expect(Math.min(...blows)).toBeGreaterThan(3);
+  it('goblins sent to the burning cart each have their own spot on it', () => {
+    const w = flame(4), f = w.flame!, hands = Array.from({ length: 4 }, () => ({ t: 0 })), shared: number[] = [];
+    let most = 0;
+    play(w, 60 * 100, hands, (x) => {
+      const on = [...x.bodies.kind.keys()].filter((i) => x.bodies.kind[i] === KIND.enemy && (f.tag[i] === FTAG.stamper || f.tag[i] === FTAG.angry));
+      most = Math.max(most, on.length);
+      if (new Set(on.map((i) => f.spotX[i])).size < Math.min(7, on.length)) shared.push(x.clock[0]);
+      return phase(x) === FLAME_PHASE.done;
+    });
+    expect(most).toBeGreaterThan(1);
+    expect(shared).toEqual([]);
   });
 });

@@ -27,8 +27,15 @@ export function imbueReach(spec: SpellSpec, stretch = 0): number {
 /** The burst cone's half-angle (turns) at a stretch: aimed further out, it narrows. */
 export const imbueHalf = (stretch = 0): number => SHAPES.imbueHalf * (1 - (1 - SHAPES.imbueFarHalf) * stretch);
 
+/** How far the Healing burst (shape 'palm') reaches, u: SHAPES.palmRange, stretched by the aim and a rune longer each like the other bursts. */
+export const palmReach = (spec: SpellSpec, stretch = 0): number =>
+  (SHAPES.palmRange + SHAPES.imbuePerRune * Math.max(0, spec.power - 1)) * (1 + (SHAPES.imbueFarReach - 1) * stretch);
+
+/** The Healing burst's half-angle (turns): narrow up close, and never wider than a stretched burst's. */
+export const palmHalf = (stretch = 0): number => Math.min(SHAPES.palmHalf, imbueHalf(stretch));
+
 export type Shape =
-  | 'beam' | 'spray' | 'arc' | 'missile' | 'shards' | 'stream' // Force
+  | 'beam' | 'spray' | 'arc' | 'missile' | 'stream' // Force
   | 'nova' | 'quake' | 'discharge'                        // Area
   | 'patch' | 'blast' | 'geyser' | 'strike' | 'spring'    // Place
   | 'swing' | 'palm' | 'imbue'                            // Weapon (swing: the bare staff; imbue: the imbued burst)
@@ -114,11 +121,11 @@ export function compile(queue: readonly Element[], cast: Cast, opts: { drag?: bo
       const L = lendOf(counts);
       if (L) spec.sizeN = counts[EL[L] - 1];
       if (cast === 'force') {
-        spec.shape = L === 'lightning' ? 'arc' : L === 'ice' ? 'shards' : L === 'water' || L === 'fire' || L === 'cold' ? 'spray' : L === 'earth' ? 'missile' : 'beam';
-        spec.channel = spec.shape === 'beam' || spec.shape === 'spray' || spec.shape === 'arc';
+        spec.shape = L === 'lightning' ? 'arc' : L === 'ice' ? 'stream' : L === 'water' || L === 'fire' || L === 'cold' ? 'spray' : L === 'earth' ? 'missile' : 'beam';
+        spec.channel = spec.shape !== 'missile';
         spec.charge = L === 'earth';
         spec.mod = L === 'water' ? 'push' : null;
-      } else spec.shape = cast === 'area' ? 'nova' : cast === 'place' ? 'spring' : L === 'earth' ? 'imbue' : 'palm'; // Earth lends the burst its line: a healing tremor
+      } else spec.shape = cast === 'area' ? 'nova' : cast === 'place' ? (L === 'lightning' ? 'strike' : 'spring') : L === 'earth' ? 'imbue' : 'palm'; // Earth lends the burst its line: a healing tremor
       return spec;
     }
     case 'earth':
@@ -134,8 +141,7 @@ export function compile(queue: readonly Element[], cast: Cast, opts: { drag?: bo
       spec.channel = cast === 'force';
       return spec;
     case 'ice':
-      // The Shard stream (a channel, #9: a one-shot volley mostly misses), the Ice ring,
-      // Caltrops, the Ice burst. Life + Ice keeps the volley: the Healing shards.
+      // The Shard stream (a channel, #9: a one-shot volley mostly misses), the Ice ring, Caltrops, the Ice burst.
       spec.shape = cast === 'force' ? 'stream' : cast === 'area' ? 'nova' : cast === 'place' ? 'patch' : 'imbue';
       spec.channel = cast === 'force';
       return spec;

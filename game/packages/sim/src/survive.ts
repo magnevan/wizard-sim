@@ -251,14 +251,14 @@ function tickEchoes(w: World): void {
     const els: Element[] = [];
     for (let n = 0; n < r.echoLen[k]; n++) els.push(elementName(r.echoQ[k * QUEUE_MAX + n]));
     const spec = compile(els, CASTS[r.echoCast[k]], { drag: r.echoDrag[k] === 1 });
-    const ax = s.aimX[i], ay = s.aimY[i], d = len(ax, ay), c = d > SHAPES.placeRange ? SHAPES.placeRange / d : 1;
+    const ax = s.aimX[i], ay = s.aimY[i];
     const face = ax || ay ? atan2Turns(ay, ax) : b.face[i];
     w.events.push({ tick, kind: 'burst', who: i, x: b.x[i], y: b.y[i], amount: 0.5, look: EL.sigil });
     if (spec.shape === 'arc') chain(w, i, spec, face, 0.5);
     else {
       // an echoed Arcane nova or burst repeats at the share its cast charged (the Rock reads the charge itself)
       const arcaneCharge = !spec.charge && spec.form === EL.arcane && !spec.heal && (spec.shape === 'imbue' || spec.shape === 'nova');
-      fireSpell(w, i, spec, face, b.x[i] + ax * c, b.y[i] + ay * c, r.echoCharge[k], arcaneCharge ? { share: chargeShare(r.echoCharge[k]) } : undefined);
+      fireSpell(w, i, spec, face, b.x[i] + ax, b.y[i] + ay, r.echoCharge[k], arcaneCharge ? { share: chargeShare(r.echoCharge[k]) } : undefined);
     }
   }
 }

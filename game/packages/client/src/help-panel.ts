@@ -5,8 +5,9 @@
  * hands' moves for the weapon and guard you hold. Numbers (cost, damage, reach, duration, hold) are behind a switch,
  * off by default (Shift+F1).
  *
- * At the top, one live preview (help-preview3d.ts) casts the chosen row at a dummy: the row under the mouse, else the
- * one you're casting, else the last one clicked (the first row to start with). D-pad left and right pick it on a pad.
+ * At the top, one live preview (help-preview3d.ts) casts the chosen row at a dummy, with the row's whole description (and
+ * numbers) under it: the row under the mouse, else the one you're casting, else the last one clicked (the first to start
+ * with). D-pad left and right pick it on a pad. The rows below have as much of theirs as fits.
  *
  * New-player touches: every element key with its letter, an "opposites cancel" note when a cancel happens (in the
  * panel, and as a toast over the rune bar the first few times), and a "F1: what will my runes do?" hint the first
@@ -34,10 +35,12 @@ const clean = X.fontText;
 
 /** Panel width in its art px. */
 const PW = 184;
-/** The header's height, the preview's, the footer's (art px). */
-const HEAD = 40, PREV_H = 84, FOOT = 13;
-/** The smallest a row gets before the panel stops shrinking (art px). */
-const ROW_MIN = 26;
+/** The header's height, the preview's at most and at least, the footer's (art px). */
+const HEAD = 40, PREV_H = 84, PREV_MIN = 54, FOOT = 13;
+/** The smallest a row gets before the panel stops shrinking, and what it is given before the preview grows (art px): the name and a line, and two lines more. */
+const ROW_MIN = 20, ROW_ROOM = 32;
+/** A line of text, and the lines under the preview for the chosen row's description, and for its numbers. */
+const LINE = 6, SAY_LINES = 7, NUM_LINES = 4;
 /** Below the top bar's buttons (CSS px). */
 const TOP = 34;
 const COL = { edge: '#0a0810', fill: '#141220', rowA: '#1a1726', rowOn: '#262038', hi: '#3a3450', text: '#cfc9e6', dim: '#8a8498', faint: '#4a4560', gold: '#ffd860', scale: '#8fd0f0', warn: '#ff9a50', white: '#e8e4f0' };
@@ -300,7 +303,9 @@ export class HelpPanel {
     let bottom = sh - 4;
     const bar = this.view.hud.core.barRect(), barX1 = (bar.x + bar.w) * base, barY0 = bar.y * base;
     if (sw - (PW * ps + 4) < barX1 + 2) bottom = Math.min(bottom, barY0 - 4);
-    const ph = Math.max(HEAD + PREV_H + 4 + FOOT + 5 * ROW_MIN, Math.floor((bottom - TOP) / ps));
+    const say = this.sayH(), ph = Math.max(HEAD + PREV_MIN + say + 4 + FOOT + 5 * ROW_MIN, Math.floor((bottom - TOP) / ps));
+    // the chosen row's words always fit; what is left goes to the preview once every row has its name and a line
+    this.prevBox.h = Math.max(PREV_MIN, Math.min(PREV_H, ph - HEAD - say - 4 - FOOT - 5 * ROW_ROOM));
     if (ps !== this.ps || ph !== this.ph) {
       this.ps = ps; this.ph = ph;
       this.cv.c.height = ph; this.cv.x.imageSmoothingEnabled = false; this.cv.x._fs = null;
@@ -309,6 +314,9 @@ export class HelpPanel {
     const st = this.cv.c.style;
     st.width = `${PW * ps}px`; st.height = `${ph * ps}px`; st.top = `${TOP}px`;
   }
+
+  /** The height of the chosen row's description under the preview, its numbers included when they're on. */
+  private sayH(): number { return (SAY_LINES + (this.stats ? NUM_LINES : 0)) * LINE + 4; }
 
   /** The panel's note on a cancel, for a few seconds after it. */
   private cancelNote(t: number): string {
@@ -359,8 +367,10 @@ export class HelpPanel {
       X.text(c, s, pb.x + 3, pb.y + 2, ramp ? ramp[1] : COL.white);
     }
 
+    if (sel) this.drawSay(c, sel, pb.y + pb.h + 3);
+
     // the rows
-    const top = HEAD + PREV_H + 4, rowH = Math.floor((H - top - FOOT) / m.rows.length);
+    const top = HEAD + pb.h + 4 + this.sayH(), rowH = Math.floor((H - top - FOOT) / m.rows.length);
     this.rowRects = [];
     m.rows.forEach((r, k) => this.drawRow(c, r, 3, top + k * rowH, PW - 6, rowH - 2, k === active, k === row));
 
@@ -382,26 +392,29 @@ export class HelpPanel {
     // the key glyph, then the name
     const gx = this.glyph(c, r.keys, x + 3, y + 2);
     X.text(c, clean(r.title).slice(0, Math.floor((w - gx + x - 4) / 4)), gx + 3, y + 4, ramp ? ramp[1] : COL.white);
-    const cols = Math.floor((w - 6) / 4), tx = x + 3;
-    // the numbers, and what one more rune would change, at the bottom; the description and the tags above them
-    const stats = this.stats ? clip(wrap(r.stats.join(' - '), cols), 2, cols) : [];
-    const room = Math.floor((h - 13 - stats.length * 6 - 6) / 6);
-    const more = this.stats && r.scale && room > 0 ? clip(wrap(r.scale, cols), 1, cols) : [];
-    const foot = [...stats, ...more];
-    const maxLines = Math.max(1, Math.floor((h - 13 - foot.length * 6) / 6));
-    const tags = r.tags;
-    const lines = clip(wrap(clean(r.text), cols), tags.length ? Math.max(1, maxLines - 1) : maxLines, cols);
-    lines.forEach((ln, k) => X.text(c, ln, tx, y + 13 + k * 6, r.idle ? COL.dim : COL.text));
-    if (tags.length && lines.length < maxLines) {
-      let ttx = tx;
-      const ty = y + 13 + lines.length * 6;
-      for (const tg of tags) {
-        const s = '+' + clean(tg.text);
-        if (ttx + s.length * 4 > x + w) break;
-        ttx += X.text(c, s, ttx, ty, tg.el ? X.EL[tg.el][1] : COL.dim) + 4;
-      }
+    // as much of the description as fits, and a line of the numbers if there is room for two lines
+    const cols = Math.floor((w - 6) / 4), max = Math.max(1, Math.floor((h - 13) / LINE)), nums = this.stats && max > 1 ? clip(wrap(r.stats.join(' - '), cols), 1, cols) : [];
+    const lines = clip(wrap(clean(r.text), cols), max - nums.length, cols);
+    lines.forEach((ln, k) => X.text(c, ln, x + 3, y + 13 + k * LINE, r.idle ? COL.dim : COL.text));
+    nums.forEach((ln) => X.text(c, ln, x + 3, y + 13 + lines.length * LINE, COL.gold));
+  }
+
+  /** The chosen row's whole description and the traits its other elements add, then (with numbers on) its numbers and what one more rune would change. */
+  private drawSay(c: X.Ctx, r: HelpRow, y: number): void {
+    const cols = Math.floor((PW - 10) / 4), x = 5;
+    const more = this.stats && r.scale ? clip(wrap(r.scale, cols), 2, cols) : [], nums = this.stats ? clip(wrap(r.stats.join(' - '), cols), NUM_LINES + 1 - more.length, cols) : [];
+    const max = SAY_LINES + (this.stats ? NUM_LINES : 0) - nums.length - more.length, tagged = r.tags.length ? 1 : 0;
+    let k = 0;
+    for (const ln of clip(wrap(clean(r.text), cols), max - tagged, cols)) X.text(c, ln, x, y + k++ * LINE, r.idle ? COL.dim : COL.text);
+    let tx = x;
+    for (const tg of r.tags) {
+      const s = '+' + clean(tg.text);
+      if (tx + s.length * 4 > PW - 4) break;
+      tx += X.text(c, s, tx, y + k * LINE, tg.el ? X.EL[tg.el][1] : COL.dim) + 4;
     }
-    foot.forEach((ln, k) => X.text(c, ln, tx, y + h - foot.length * 6 + k * 6, k >= stats.length ? COL.scale : COL.gold));
+    k += tagged;
+    for (const ln of nums) X.text(c, ln, x, y + k++ * LINE, COL.gold);
+    for (const ln of more) X.text(c, ln, x, y + k++ * LINE, COL.scale);
   }
 
   /** A key cap with a label. */

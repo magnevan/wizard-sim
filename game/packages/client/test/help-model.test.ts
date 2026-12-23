@@ -32,7 +32,7 @@ describe('help panel model: queue -> rows', () => {
       expect(r.look).toBe('fire');
     }
     // Fire on yourself: what it does to you, not the generic paragraph
-    expect(m.rows[3].text).toMatch(/^Burn: sets you alight/);
+    expect(m.rows[3].text).toMatch(/^Sets you alight/);
     // the imbued burst gets its short line
     expect(m.rows[4].text).toMatch(/^Your staff blasts every queued element/);
   });
@@ -69,17 +69,17 @@ describe('help panel model: queue -> rows', () => {
     expect(rock).toMatch(/EARTH 28 CHARGED/);
     expect(rock).toMatch(/HOLD: CHARGE/);
     const heal = helpModel(['life'], bare).rows[1].stats.join(' ');
-    expect(heal).toMatch(/HEALS 14/);
+    expect(heal).toMatch(/HEALS 25.2/);
   });
 
   it('the arc counts its zaps: 0.5 a rune every 0.2 s, and the beam its reach', () => {
-    expect(helpModel(['lightning'], bare).rows[0].stats.join(' ')).toMatch(/LIGHTNING 25\/S/);
+    expect(helpModel(['lightning'], bare).rows[0].stats.join(' ')).toMatch(/LIGHTNING 17.5\/S/);
     expect(helpModel(['arcane', 'arcane'], bare).rows[0].stats.join(' ')).toMatch(/RANGE 30U/);
   });
 
   it('+1 rune: what one more rune of the lead element changes', () => {
     const scale = (q: Element[], k: number) => helpModel(q, bare).rows[k].scale;
-    expect(scale(['fire'], 0)).toBe('+1 FIRE: DMG ×1.41, RANGE +0.8U, WIDTH +24%, WIND-UP +0.03S');
+    expect(scale(['fire'], 0)).toBe('+1 FIRE: DMG ×1.77, RANGE +1U, WIDTH +28%, WIND-UP +0.03S');
     expect(scale(['arcane'], 1)).toBe('+1 ARCANE: DMG ×1.7, RADIUS +0.6U, WIND-UP +0.03S');
     expect(scale(['arcane'], 0)).toBe('+1 ARCANE: DMG ×1.7, WIND-UP +0.03S'); // a beam's runes buy power; upkeep pays for time
     expect(scale(['life'], 0)).toBe('+1 LIFE: HEAL ×2, WIND-UP +0.03S');

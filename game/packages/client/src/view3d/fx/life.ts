@@ -555,9 +555,9 @@ export class LifeFx {
         this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: Math.max(1, e.amount ?? 1.5), seed: tick % 9973, path: [] }, face: 0, half: Math.PI, runes: Array.from(specOf(w, e.who)?.counts ?? []) });
       }
       if (e.kind === 'burst' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isLifePalm(specOf(w, e.who)) && !this.bursts.some((b) => b.rec.tick === tick && b.rec.who === e.who)) {
-        // the palm: the sim's cone (effects.ts 'palm': half a turn of 0.08, 3 u), from the caster toward the event's mark
+        // the palm: the sim's cone (effects.ts 'palm'), from the caster toward the event's mark, which is half its reach away
         const bx = w.bodies.x[e.who], by = w.bodies.y[e.who], face = Math.atan2(e.y - by, e.x - bx);
-        this.bursts.push({ rec: { tick, who: e.who, x: bx, y: by, r: 3, seed: tick % 9973, path: [] }, face, half: 0.08 * Math.PI * 2 * 1.25, runes: Array.from(specOf(w, e.who)?.counts ?? []) });
+        this.bursts.push({ rec: { tick, who: e.who, x: bx, y: by, r: 2 * (e.amount ?? 1.5), seed: tick % 9973, path: [] }, face, half: (e.half ?? 0.08) * Math.PI * 2 * 1.25, runes: Array.from(specOf(w, e.who)?.counts ?? []) });
       }
       if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isLifeSelf(specOf(w, e.who)) && !this.selfs.some((s) => s.tick === tick && s.who === e.who)) this.selfs.push({ tick, who: e.who });
       if (e.kind === 'heal' && e.look === EL.life && e.who >= 0) this.healedAt.set(e.who, tick);

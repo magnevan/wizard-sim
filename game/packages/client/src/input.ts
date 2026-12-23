@@ -4,7 +4,8 @@
  *
  * Bindings follow the skeleton and the Atlas: hold LMB to walk toward the cursor; RMB Force (hold to
  * channel or charge); Shift+LMB Place (drag to draw); Space Self; Shift+RMB Weapon (the burst on release, the ring aimed
- * at yourself); X Use. A Place drag stays a Place until its button is released, whatever Shift does meanwhile;
+ * at yourself); X Use. A Place drag stays a Place until its button is released, whatever Shift does meanwhile, and pressing the
+ * other button before letting go changes a Place to a Weapon cast or back;
  * element keys from rune-keys.ts (Q W E R / A S D F G by default, swappable in the menu); Esc clears the queue. With an empty queue Esc
  * opens the menu instead: menu.ts catches that press before it gets here (menu-nav.ts escAction).
  *
@@ -23,6 +24,8 @@ export class KeyboardMouse {
   private walking = false;
   /** Mouse buttons down that started on the game (PointerEvent.buttons bits: 1 LMB, 2 RMB). */
   private mouse = 0;
+  /** Runes were queued as of the last sample. */
+  private queued = false;
   private sx = 0;
   private sy = 0;
   /** Use was tapped since the last tick: a tap between two ticks still counts. */
@@ -60,14 +63,24 @@ export class KeyboardMouse {
   private sync(e: PointerEvent): void {
     const now = e.buttons & 3, down = now & ~this.mouse, up = this.mouse & ~now;
     this.mouse = now;
-    if (down & 1) { if (e.shiftKey) { this.held |= BTN.area; this.placeFrom = null; } else this.walking = true; }
-    if (down & 2) this.held |= e.shiftKey ? BTN.weapon : BTN.force;
+    // With runes queued and one of Shift's two casts still held, pressing the other button changes to its cast. The first
+    // one's button then does nothing when it goes up.
+    if (down & 1) {
+      const swap = this.queued && (this.held & BTN.weapon) !== 0;
+      if (e.shiftKey) { if (swap) this.held &= ~BTN.weapon; this.held |= BTN.area; this.placeFrom = null; } else this.walking = true;
+    }
+    if (down & 2) {
+      const swap = this.queued && (this.held & BTN.area) !== 0;
+      if (swap) this.held &= ~BTN.area;
+      this.held |= e.shiftKey || swap ? BTN.weapon : BTN.force;
+    }
     if (up & 1) { this.walking = false; this.held &= ~BTN.area; }
     if (up & 2) this.held &= ~(BTN.force | BTN.weapon);
   }
 
   /** The input for the next tick for the wizard in `seat`. */
   sample(w: World, seat: number): PlayerInput {
+    this.queued = w.seats.queueLen[seat] > 0;
     // the cursor is read at the height the wizard stands on, so aim and walking go where it points on the screen
     const p = this.camera.screenToWorld(this.sx, this.sy, liftAtWorld(w.def, w.bodies.x[seat], w.bodies.y[seat]));
     const dx = p.x - w.bodies.x[seat], dy = p.y - w.bodies.y[seat];

@@ -59,7 +59,7 @@ describe('the lesson, played', () => {
   });
 
   it('is set off by the last wizard’s Sweep, or the first after sweptFor s', () => {
-    const { w, bots } = lesson(['knows', 'reads']);
+    const { w, bots } = lesson(['knows', 'reads'], 1.5);
     expect(play(w, bots, (x) => !!(x.drum!.did[0] & DID.fold), 20)).toBe(true);
     expect(phase(w)).toBe(DRUM_PHASE.calm);
     expect(play(w, bots, (x) => phase(x) === DRUM_PHASE.breaking, 25)).toBe(true);

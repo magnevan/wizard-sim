@@ -27,7 +27,7 @@ import { hit, hitOpts, payloadOf, stored } from './payload';
 import { len } from './geom';
 import { HIT_KIND, addChill, addKnock, addSoak, ignite, setHitKind, tryFreeze } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { coatRunes, drainShield, heldBindings, energyLoad, segDist, stoneCasts } from './walls';
+import { auraHolder, coatRunes, drainShield, heldBindings, energyLoad, segDist, stoneCasts, wardHolder } from './walls';
 import { coatBite } from './wallblow';
 import { dropWard, holdsMagic, opened } from './held';
 import { conjureGuard } from './guards';
@@ -248,7 +248,7 @@ export function castStructure(w: World, src: number, spec: SpellSpec, face: numb
       break;
     }
     case 'aura':
-      s.auraEls.set(restCounts(spec), on * N_EL); s.aura[on] = T(STRUCT.auraTime);
+      s.auraEls.set(restCounts(spec), on * N_EL); s.aura[on] = T(STRUCT.auraTime); s.auraBy[on] = src;
       if (opened(w, on)) dropWard(w, on); // Opening: no ward holds on the opened wizard (putWard refuses new ones)
       break;
     default: break;
@@ -273,8 +273,9 @@ function trimOrbit(w: World, src: number, keep: number): void {
 /**
  * Would casting `spec` hold a Binding that seat doesn't hold yet? A turret or glyph always; the rest (an aura, motes, a weapon or
  * wand, the orbital ring) replace or join what they already hold, so they hold one only when the seat has none of that kind.
+ * `on` is who a Self cast lands on: what you put on an ally is still yours to hold.
  */
-export function needsBinding(w: World, seat: number, spec: SpellSpec): boolean {
+export function needsBinding(w: World, seat: number, spec: SpellSpec, on = seat): boolean {
   const s = w.seats, dv = w.devices;
   switch (spec.shape) {
     case 'turret': return !(w.run && stackOf(w, seat, PU.clockwork) > 0);
@@ -283,9 +284,9 @@ export function needsBinding(w: World, seat: number, spec: SpellSpec): boolean {
     case 'motes': return s.motes[seat] <= 0;
     case 'weapon': return !s.weapon[seat] && !s.wand[seat];
     case 'ring': case 'arcwall': case 'drawnwall': return spec.wall === WALL.rock || spec.wall === WALL.ice; // a wall of stuff holds one while it stands
-    case 'ward': return !!spec.counts[EL.earth - 1] && s.ward[seat] !== WARD.stone; // stone armour; pass the wearer's seat
+    case 'ward': return !!spec.counts[EL.earth - 1] && !(s.ward[on] === WARD.stone && wardHolder(w, on) === seat); // stone armour
     case 'guard': return !s.guard[seat]; // a new guard replaces the one held
-    case 'aura': return s.aura[seat] <= 0; // pass the seat that will hold it: an aura cast on an ally is the ally's (cast.ts stylePays)
+    case 'aura': return !(s.aura[on] > 0 && auraHolder(w, on) === seat);
     default: return false;
   }
 }
@@ -520,14 +521,14 @@ export function tickStructures(w: World): void {
     if (!type) continue;
     const owner = dv.owner[k];
     if (type === DEVICE.turret) {
-      const target = dv.heal[k] ? nearest(w, dv.x[k], dv.y[k], STRUCT.turretRange, [owner], b.team[owner]) : nearestFoe(w, dv.x[k], dv.y[k], STRUCT.turretRange, owner);
+      const target = dv.heal[k] ? nearest(w, dv.x[k], dv.y[k], STRUCT.turretRange, [], b.team[owner]) : nearestFoe(w, dv.x[k], dv.y[k], STRUCT.turretRange, owner);
       // Channelling its spell (a spray, beam or arc, as you would): it follows the nearest target
       // for the channel's natural length, then rests as long as a shot would.
       if (dv.chan[k] > 0) {
         const spec = deviceSpell(w, k, 'force'), run = T(RHYTHM.naturalChannel) - dv.chan[k];
         if (target >= 0) dv.phase[k] = atan2Of(b.x[target] - dv.x[k], b.y[target] - dv.y[k]);
         if (spec.shape === 'arc') { if (run % T(SHAPES.arcInterval) === 0 && target >= 0) fireArc(w, owner, spec, dv.x[k], dv.y[k], target); }
-        else channelTick(w, owner, spec, dv.phase[k], { x: dv.x[k], y: dv.y[k], t: run, end: (ex, ey) => { dv.x2[k] = ex; dv.y2[k] = ey; } });
+        else channelTick(w, owner, spec, dv.phase[k], { x: dv.x[k], y: dv.y[k], t: run, aimD: target >= 0 ? len(b.x[target] - dv.x[k], b.y[target] - dv.y[k]) : STRUCT.turretRange, end: (ex, ey) => { dv.x2[k] = ex; dv.y2[k] = ey; } });
         if (--dv.chan[k] === 0) dv.timer[k] = T(turretGap(w, k));
         continue;
       }
@@ -711,11 +712,11 @@ export function bindingSlots(w: World, seat: number): [number, number][] {
     if (dv.type[k] === DEVICE.orbital) { if (!ring) out.push([BIND.orbital, 0]); ring = true; }
     else out.push([dv.type[k] === DEVICE.turret ? BIND.turret : BIND.glyph, 0]);
   }
-  if (s.aura[seat] > 0) out.push([BIND.aura, 0]);
+  for (let j = 0; j < MAX_SEATS; j++) if (s.aura[j] > 0 && auraHolder(w, j) === seat) out.push([BIND.aura, 0]);
   if (s.motes[seat] > 0) out.push([BIND.motes, 0]);
   if (s.weapon[seat]) out.push([BIND.weapon, 0]);
   else if (s.wand[seat]) out.push([BIND.wand, 0]);
-  if (s.ward[seat] === WARD.stone) out.push([BIND.stone, 0]);
+  for (let j = 0; j < MAX_SEATS; j++) if (s.ward[j] === WARD.stone && wardHolder(w, j) === seat) out.push([BIND.stone, 0]);
   if (s.guard[seat]) out.push([BIND.guard, 0]);
   for (let n = stoneCasts(w, seat); n > 0; n--) out.push([BIND.wall, 0]);
   const cool: number[] = [];

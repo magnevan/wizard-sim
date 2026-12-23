@@ -131,9 +131,12 @@ export function disruptShare(els: Uint8Array, at: number): number {
   return all > 0 ? arcane / all : 0;
 }
 
-/** Disruption's share that gets through seat t's ward: 1 / (1 + points of an Arcane coat), 1 / 0.6 / 0.43 / 0.33 for none, 1, 2, 3 runes of it. */
+/** The resistance points a ward's `n` runes of an element give: the first turns away as much of it as a general ward does of everything (and pays far less for it), and each one after adds wardPerRune. */
+export const wardResist = (n: number): number => (n ? STRUCT.wardSoftens / (1 - STRUCT.wardSoftens) + (n - 1) * STRUCT.wardPerRune : 0);
+
+/** Disruption's share that gets through seat t's ward: 1 / (1 + wardResist of its Arcane runes). */
 export function wardCoat(w: World, t: number): number {
-  return 1 / (1 + w.seats.wardEls[t * N_EL + EL.arcane - 1] * STRUCT.wardPerRune);
+  return 1 / (1 + wardResist(w.seats.wardEls[t * N_EL + EL.arcane - 1]));
 }
 
 /** Damage a shot or beam does to a wall: the plain element damage of its payload. */
@@ -310,6 +313,11 @@ export function stoneCasts(w: World, seat: number): number {
 /** Scratch for stoneCasts: the birth ticks of the casts counted so far (more than this many can't be held: Bindings cap them). */
 const castBorn = new Float64Array(16);
 
+/** Whose Binding holds the aura seat j wears: its caster's, or j's own when nobody cast it. why: design/2026-12-23-playtest-numbers */
+export const auraHolder = (w: World, j: number): number => (w.seats.auraBy[j] >= 0 ? w.seats.auraBy[j] : j);
+/** Whose Binding holds the stone armour seat j wears, likewise. */
+export const wardHolder = (w: World, j: number): number => (w.seats.wardBy[j] >= 0 ? w.seats.wardBy[j] : j);
+
 /** How many Bindings a seat holds right now: devices, auras, motes, conjured weapons, rock and ice walls, stone armour and guards (Clockwork's turrets hold none). */
 export function heldBindings(w: World, seat: number): number {
   const dv = w.devices, s = w.seats;
@@ -317,10 +325,13 @@ export function heldBindings(w: World, seat: number): number {
   let orbit = 0;
   for (let k = 0; k < MAX_DEVICES; k++) if (dv.type[k] && dv.owner[k] === seat && !freeDevice(w, k)) { if (dv.type[k] === DEVICE.orbital) orbit = 1; else n++; } // Clockwork's turrets are free
   n += orbit; // your whole ring of orbitals is one device: it binds one rune
-  if (s.aura[seat] > 0) n++;
   if (s.motes[seat] > 0) n++;
   if (s.weapon[seat] || s.wand[seat]) n++;
-  if (s.ward[seat] === WARD.stone) n++; // stone armour is held by whoever wears it, as an aura is
+  // an aura and stone armour are held by whoever cast them, on themselves or on an ally
+  for (let j = 0; j < MAX_SEATS; j++) {
+    if (s.aura[j] > 0 && auraHolder(w, j) === seat) n++;
+    if (s.ward[j] === WARD.stone && wardHolder(w, j) === seat) n++;
+  }
   if (s.guard[seat]) n++;
   n += stoneCasts(w, seat);
   return n;

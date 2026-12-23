@@ -1,0 +1,96 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { existsSync } from 'node:fs';
+import { KIND, PHASE_ENC, PU, createWorld, loadRoom, type World } from '@wizard-sim/sim';
+import { PERKS, perkOf } from '../src/art/perks';
+import { edgeMarks } from '../src/edge-marks-core';
+import { waveLines } from '../src/wave-text';
+
+let w: World;
+beforeAll(async () => { await loadRoom('crossing'); });
+const fresh = () => { w = createWorld(3, 2, { room: 'crossing' }); return w; };
+
+describe("the waves' banner", () => {
+  it('counts down with what is coming, then the foes left', () => {
+    fresh();
+    w.enc.state[0] = PHASE_ENC.lull; w.enc.state[1] = 2; w.enc.state[2] = 541;
+    expect(waveLines(w, 0)).toMatchObject({ line: 'Wave 2 in 10 s', hot: false });
+    w.enc.state[2] = 100;
+    expect(waveLines(w, 0)!.hot).toBe(true);
+    w.enc.state[0] = PHASE_ENC.wave; w.enc.left.fill(0); w.enc.left[1] = 4;
+    expect(waveLines(w, 0)).toMatchObject({ line: 'Wave 2', sub: '4 left' });
+  });
+  it("gives an altar's rule when you are by it, and leaves the run's end to its card", () => {
+    fresh();
+    w.enc.state[0] = PHASE_ENC.pick; w.run!.offer[0] = PU.pyre; w.run!.ax[0] = w.bodies.x[0]; w.run!.ay[0] = w.bodies.y[0];
+    expect(waveLines(w, 0)!.sub).toBe(PERKS[PU.pyre].rule);
+    w.run!.ax[0] += 30;
+    expect(waveLines(w, 0)!.sub).toMatch(/No rush/);
+    w.enc.state[0] = PHASE_ENC.over;
+    expect(waveLines(w, 0)).toBeNull();
+    w.enc.state[0] = PHASE_ENC.off;
+    expect(waveLines(w, 0)).toBeNull();
+  });
+  it('has a painted picture for every power-up', () => {
+    for (const pu of Object.values(PU)) for (const el of [0, 1, 5]) expect(existsSync(new URL(`../public/hud/${perkOf(pu, el).picture}.webp`, import.meta.url)), `${pu}/${el}`).toBe(true);
+  });
+});
+
+describe('marks at the edge', () => {
+  // a view of 1000 x 600 px, 10 px to the u, middle on the sim's origin
+  const cam = { playRect: () => ({ x0: 0, y0: 0, x1: 1000, y1: 600 }), viewToScreen: (x: number, y: number) => ({ x: 500 + x * 10, y: 300 + y * 10 }) };
+  const marks = () => edgeMarks(w, cam, 1, (i) => [w.bodies.x[i], w.bodies.y[i]]);
+  it('points at what is off screen, inside the edge, and at nothing in view', () => {
+    fresh();
+    w.enc.state[0] = PHASE_ENC.lull; w.enc.total.fill(0); w.enc.left.fill(0);
+    for (const s of [0, 1]) { w.bodies.x[s] = 0; w.bodies.y[s] = 0; }
+    expect(marks()).toEqual([]);
+    w.bodies.x[1] = 100;
+    const [m] = marks();
+    expect(m).toMatchObject({ kind: 'wizard', seat: 1, ux: 1 });
+    expect(m.x).toBeGreaterThan(900); expect(m.x).toBeLessThan(1000);
+    w.enc.total[0] = w.enc.left[0] = 3; w.enc.px[0] = 0; w.enc.py[0] = -80;
+    expect(marks().map((q) => q.kind)).toEqual(['portal', 'wizard']);
+  });
+  it('keeps clear of a panel at the top of the view', () => {
+    fresh();
+    w.enc.state[0] = PHASE_ENC.wave; w.enc.total.fill(0); w.enc.left.fill(0);
+    w.bodies.x[0] = w.bodies.y[0] = 0; w.bodies.x[1] = 0; w.bodies.y[1] = -90;
+    const banner = { x0: 400, y0: 10, x1: 600, y1: 90 };
+    expect(marks()[0].y).toBeLessThan(90);
+    expect(edgeMarks(w, cam, 1, (i) => [w.bodies.x[i], w.bodies.y[i]], [banner])[0].y).toBeGreaterThan(105);
+  });
+  it('merges foes that stand together into one mark', () => {
+    fresh();
+    w.enc.state[0] = PHASE_ENC.wave; w.enc.total.fill(0); w.enc.left.fill(0);
+    for (const s of [0, 1]) { w.bodies.x[s] = 0; w.bodies.y[s] = 0; }
+    for (let i = 10; i < 16; i++) { w.bodies.kind[i] = KIND.enemy; w.bodies.x[i] = -90; w.bodies.y[i] = (i - 12) * 0.2; }
+    const foes = marks().filter((q) => q.kind === 'foe');
+    expect(foes).toHaveLength(1); expect(foes[0].n).toBe(6);
+  });
+  it("keeps a foes' mark clear of the friend they chase", () => {
+    fresh();
+    w.enc.state[0] = PHASE_ENC.wave; w.enc.total.fill(0); w.enc.left.fill(0);
+    w.bodies.x[0] = w.bodies.y[0] = 0; w.bodies.x[1] = 90; w.bodies.y[1] = 0;
+    w.bodies.kind[10] = KIND.enemy; w.bodies.x[10] = 88; w.bodies.y[10] = 0;
+    const [foe, friend] = marks();
+    expect([foe.kind, friend.kind]).toEqual(['foe', 'wizard']);
+    expect(Math.hypot(foe.x - friend.x, foe.y - friend.y)).toBeGreaterThan(40);
+    expect(foe.x).toBe(friend.x); expect(friend.y).toBeCloseTo(300);
+  });
+  it('keeps every two apart, friends together and under a panel too', () => {
+    fresh();
+    w.enc.state[0] = PHASE_ENC.wave; w.enc.total.fill(0); w.enc.left.fill(0);
+    w.bodies.x[0] = -90; w.bodies.y[0] = -44; w.bodies.x[1] = -90; w.bodies.y[1] = -45;
+    for (let i = 10; i < 16; i++) { w.bodies.kind[i] = KIND.enemy; w.bodies.x[i] = -90; w.bodies.y[i] = -60 + (i - 10) * 9; }
+    const list = { x0: 10, y0: 10, x1: 250, y1: 100 }, tip = { x0: 300, y0: 520, x1: 700, y1: 560 };
+    const all = edgeMarks(w, cam, 1, (i) => [w.bodies.x[i], w.bodies.y[i]], [list, tip]);
+    expect(all.filter((m) => m.kind === 'wizard')).toHaveLength(2);
+    all.forEach((m, i) => {
+      expect(m.x < 250 && m.y < 130, `${m.x},${m.y} is under the list`).toBe(false);
+      for (const o of all.slice(i + 1)) expect(Math.hypot(m.x - o.x, m.y - o.y)).toBeGreaterThanOrEqual(46);
+    });
+    w.bodies.x[0] = 0; w.bodies.y[0] = 0; w.bodies.x[1] = 0; w.bodies.y[1] = 90;
+    const down = edgeMarks(w, cam, 1, (i) => [w.bodies.x[i], w.bodies.y[i]], [list, tip]).find((m) => m.kind === 'wizard')!;
+    expect(down.y).toBeLessThan(490);
+  });
+});

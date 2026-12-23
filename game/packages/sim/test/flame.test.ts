@@ -306,7 +306,7 @@ describe('the cart', () => {
     w.seats.conc[0] = 100;
     let held = false, broke = false;
     for (let t = 0; t < T(60) && !broke; t++) {
-      w.flame!.wedge[FW.burned] = 0.2; // the cart lasts as long as it takes
+      w.flame!.wedge[FW.burned] = 0.2; w.flame!.wedge[FW.lit] = 1; // the fire lasts as long as it takes
       step(w, inputs({}));
       held ||= bodies(w, FTAG.stamper).some((i) => paneInWay(w, i) >= 0 && !stamping(w, i));
       broke = w.events.some((e) => 'ev' in e && e.ev === EV.wallBreak);

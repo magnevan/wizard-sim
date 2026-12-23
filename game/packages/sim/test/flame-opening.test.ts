@@ -1,6 +1,6 @@
 // The shield fight at the opening's dark pylon (flame.ts withFlame): the same fight as the grey room's (flame.test.ts), where the map has it.
 import { describe, expect, it } from 'vitest';
-import { BTN, EL, FLAME, FLAME_PHASE, FS, FTAG, KIND, MAX_SEATS, T, armsRoped, createWorld, flameFought, flameOn, flameSite, glassEnd, glassStopped, hashWorld, restore, snapshot, step, type World } from '../src';
+import { BTN, EL, FLAME, FLAME_PHASE, FS, FTAG, FW, KIND, MAX_SEATS, T, armsRoped, createWorld, flameFought, flameOn, flameSite, glassEnd, glassStopped, guardSits, hashWorld, lineId, restore, snapshot, step, type World } from '../src';
 import { inputs, phase, play, put, type Plan } from './flame-play';
 
 const open = (players: number): World => createWorld(3, players, { room: 'opening', checkpoint: 'shield' });
@@ -89,6 +89,63 @@ describe('the shield fight in the opening', () => {
     const go = (x: number, y: number): void => { for (let t = 0; t < T(8); t++) { const dx = o.x + x - b.x[0], dy = o.y + y - b.y[0], d = Math.hypot(dx, dy); if (d < 0.5) return; step(w, inputs({ 0: { moveX: Math.round((dx / d) * 127), moveY: Math.round((dy / d) * 127) } })); } };
     go(-28, -12); go(-28, 6);
     expect(b.y[0]).toBeGreaterThan(o.y + 4);
+  }, 60000);
+
+  it('the first volley is a warning: it lands in front of the glass\'s end as somebody comes, and hurts nobody', () => {
+    const w = open(1), o = site(w), st = w.flame!.state;
+    play(w, T(60), hands(1), (x) => glassStopped(x));
+    expect(st[FS.warning]).toBeGreaterThan(0);
+    st[FS.warning] = 0; w.bodies.hp[0] = w.bodies.maxHp[0];
+    put(w, 0, o.x + 14, o.y + 5);
+    for (let t = 0; t < T(4); t++) step(w, inputs({}));
+    expect(st[FS.warning]).toBeGreaterThan(T(FLAME.firstWarn));
+    expect([st[FS.volleys], w.bodies.hp[0]]).toEqual([0, w.bodies.maxHp[0]]);
+    // out in the open before it is down, the next waits for it
+    st[FS.warning] = 1;
+    put(w, 0, o.x - 5, o.y + 5);
+    for (let t = 0; t < T(FLAME.firstWarn) - 2; t++) step(w, inputs({}));
+    expect(st[FS.volleys]).toBe(0);
+    for (let t = 0; t < 5; t++) step(w, inputs({}));
+    expect(st[FS.volleys]).toBe(1);
+  }, 60000);
+
+  it('the guard out of health sits down, is left alone, and gets up once healed', () => {
+    const w = open(1), o = site(w), b = w.bodies, st = w.flame!.state;
+    play(w, T(60), hands(1), (x) => flameOn(x) && phase(x) === FLAME_PHASE.cart);
+    const [i] = tagged(w, FTAG.guard);
+    put(w, 0, o.x + o.pylon, o.y + 5); put(w, i, o.x + o.pylon + 2, o.y + 5);
+    b.hp[i] = -5;
+    for (let t = 0; t < T(2); t++) step(w, inputs({}));
+    expect([b.kind[i], b.hp[i], guardSits(w, i)]).toEqual([KIND.ally, 1, true]);
+    const at = b.x[i];
+    // fire on him changes nothing; Life does
+    const cast = (el: number, s: number): void => { for (let t = 0; t < T(s); t++) step(w, inputs({ 0: { ...(t === 0 ? { press0: el } : {}), ...(t > 1 && t < T(s) - 30 ? { buttons: BTN.force } : {}), aimX: 64 } })); };
+    cast(EL.fire, 2);
+    for (let t = 0; t < T(1); t++) step(w, inputs({ 0: { aimX: 64, ...(t % 30 < 6 ? { buttons: BTN.force } : {}) } }));
+    expect([b.hp[i], b.x[i]]).toEqual([1, at]);
+    expect(w.talk!.told[lineId('needLife')]).toBeGreaterThan(0);
+    cast(EL.life, 4);
+    for (let t = 0; t < T(1); t++) step(w, inputs({}));
+    expect(b.hp[i]).toBeGreaterThanOrEqual(b.maxHp[i] * FLAME.mended);
+    expect([guardSits(w, i), b.down[i], st[FS.sat]]).toEqual([false, 0, 0]);
+  }, 60000);
+
+  it('he calls for the cart to burn only once somebody has it in view, and says so when the wall holds', () => {
+    const w = open(1), o = site(w), told = (key: 'cantClose' | 'itHolds'): boolean => w.talk!.told[lineId(key)] > 0;
+    play(w, T(60), hands(1), (x) => flameOn(x) && phase(x) === FLAME_PHASE.cart);
+    put(w, 0, o.x + o.pylon + 2, o.y + 5);
+    for (let t = 0; t < T(30); t++) step(w, inputs({}));
+    expect([glassStopped(w), told('cantClose')]).toEqual([true, false]);
+    // with nobody coming he has gone ahead to the glass's end
+    expect(w.bodies.x[tagged(w, FTAG.guard)[0]] - o.x).toBeLessThan(16);
+    put(w, 0, o.x + 12, o.y + 5);
+    for (let t = 0; t < T(1); t++) step(w, inputs({}));
+    expect(told('cantClose')).toBe(true);
+    w.flame!.state[FS.held] = 1; w.flame!.wedge[FW.lit] = 1; w.flame!.wedge[FW.burned] = 0.9999;
+    for (let t = 0; t < T(3); t++) step(w, inputs({}));
+    expect([phase(w), told('itHolds')]).toEqual([FLAME_PHASE.done, false]);
+    for (let t = 0; t < T(5); t++) step(w, inputs({}));
+    expect([glassEnd(w), told('itHolds')]).toEqual([FLAME.shut, true]);
   }, 60000);
 
   it('with everybody back over the bridge the fight leaves the fallen to the battery', () => {

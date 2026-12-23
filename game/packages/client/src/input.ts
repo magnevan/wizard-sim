@@ -27,6 +27,8 @@ export class KeyboardMouse {
   private mouse = 0;
   /** Runes were queued as of the last sample. */
   private queued = false;
+  /** Clicks on the HUD's wards not sent yet: [WARD_CLICK kind, the other wizard's seat]. */
+  private wardClicks: [number, number][] = [];
   private sx = 0;
   private sy = 0;
   /** Use was tapped since the last tick: a tap between two ticks still counts. */
@@ -58,7 +60,10 @@ export class KeyboardMouse {
   }
 
   /** Let go of everything (the menu opened over the game): no button stays held, no walk, no queued press. */
-  release(): void { this.walking = false; this.held = 0; this.mouse = 0; this.presses.length = 0; this.tapClear = false; this.tapUse = false; }
+  release(): void { this.walking = false; this.held = 0; this.mouse = 0; this.presses.length = 0; this.wardClicks.length = 0; this.tapClear = false; this.tapUse = false; }
+
+  /** A ward on the HUD was clicked: it goes out with the next tick, ahead of any runes pressed. */
+  dropWard(kind: number, seat: number): void { this.wardClicks.push([kind, seat]); }
 
   /** Mouse buttons that went down or up since the last event. */
   private sync(e: PointerEvent): void {
@@ -88,10 +93,11 @@ export class KeyboardMouse {
     const dx = p.x - w.bodies.x[seat], dy = p.y - w.bodies.y[seat];
     const len = Math.hypot(dx, dy);
     const walk = this.walking && len > 0.3, aim = this.aimPoint(w, seat, p);
+    const click = this.wardClicks.shift();
     const input = quantize({
       buttons: this.held | (this.tapClear ? BTN.clear : 0) | (this.tapUse ? BTN.use : 0),
-      press0: this.presses.shift() ?? 0,
-      press1: this.presses.shift() ?? 0,
+      press0: click ? click[0] : this.presses.shift() ?? 0,
+      press1: click ? click[1] + 1 : this.presses.shift() ?? 0,
       moveX: walk ? (dx / len) * 127 : 0,
       moveY: walk ? (dy / len) * 127 : 0,
       aimX: (aim.x - w.bodies.x[seat]) / AIM_UNIT,

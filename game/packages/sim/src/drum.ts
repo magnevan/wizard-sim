@@ -184,6 +184,9 @@ export function layDrum(w: World): void {
 export function hang(w: World): void {
   const d = w.drum!, b = w.bodies, done = drumStopped(w);
   for (let k = 0; k < N_STRAW; k++) {
+    // Clear enemies can take a straw away, and a spawned body then reuses its slot: that one isn't the arm's
+    const at = d.slot[k];
+    if (at >= 0 && (b.kind[at] !== KIND.enemy || b.arch[at] !== ARCH.hung)) d.slot[k] = -1;
     const up = !done && !d.downT[k] && !d.foldT[k >> 1] && d.state[DS.flung] !== k + 1;
     if (!up) { if (d.slot[k] >= 0) { b.kind[d.slot[k]] = KIND.none; d.slot[k] = -1; } continue; }
     const [x, y] = strawPos(w, k, d.arm[DA.angle]);

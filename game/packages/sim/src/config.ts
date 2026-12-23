@@ -8,14 +8,14 @@ export const T = (seconds: number): number => Math.round(seconds * 60);
 
 /**
  * The battery's crystal giving out (sim/src/battery-waves.ts), in s unless said. After the lesson its flow (a defence's
- * share of R) falls by `step` with each group beaten, easing over `ease`. The field is clear for a `breath`, then it
- * bursts, for `burst`; the gate's fire is out after `gutter`. `surge` after the burst its Fire sets out for every wizard,
+ * share of R) falls by `step` with each group beaten, easing over `ease`. The field is clear for a `breath`, `shut` into
+ * which the defences have shut and let go, then it bursts, for `burst`; the gate's fire is out after `gutter`. `surge` after the burst its Fire sets out for every wizard,
  * each `stagger` after the one before, and lands `land` later (the picture's beats: client infusion-beats.ts): a pool of
  * your own, `own` runes deep. `through`: before a fight on foot starts over. The dead crystal takes Fire once the sergeant
  * has begun to ask for it, or after `wait`; within `see` u of it the prompt shows, and an arrow from further. `relit`
  * after the touch its flow is full again and the defences can be possessed.
  */
-export const WELL = { step: 0.25, ease: 1, breath: 1.2, burst: 1.4, gutter: 1.4, surge: 1.4, land: 3.3, stagger: 0.3, own: 1, through: 2, wait: 6, see: 14, relit: 4.6 } as const;
+export const WELL = { step: 0.25, ease: 1, breath: 2.8, shut: 0.6, burst: 1.4, gutter: 1.4, surge: 1.4, land: 3.3, stagger: 0.3, own: 1, through: 2, wait: 6, see: 14, relit: 4.6 } as const;
 
 /**
  * The campaign's early going. `regen`: your own pools' R in a campaign area, far under the arenas' (at their rate a

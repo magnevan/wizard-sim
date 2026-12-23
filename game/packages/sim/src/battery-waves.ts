@@ -16,9 +16,9 @@
  *   BRUTE   one heavy one at the wall. Keep the flame on it.
  *   FREE    three mixed groups, one after another. Each one beaten takes a step off the crystal's flow, so the defences'
  *           pools refill slower, and the crystal, the lotuses and their lines show it (crystalState).
- *   BREATH  the field is clear, for one breath.
- *   HANDS   the crystal bursts: everyone at a defence is put down beside it, whoever is down gets up, and its Fire flies
- *           to each wizard. Nothing hurts anybody till the last has landed (landing). The goblins leave the trees at the
+ *   BREATH  the field is clear. The defences shut (WELL.shut), whoever is in one is put down by the crystal, and it strains
+ *           where everybody sees it (straining).
+ *   HANDS   the crystal bursts: whoever is down gets up, and its Fire flies to each wizard. Nothing hurts anybody till the last has landed (landing). The goblins leave the trees at the
  *           burst, at a run, and reach you soon after: your own fire now.
  *   AFTER   the last of them is down, and the crystal waits for Fire: any one touch of it, once the sergeant has begun to
  *           ask (askLight). No Use button.
@@ -37,7 +37,7 @@ import { ARCH, ARCHETYPES } from './archetypes';
 import { T, WELL } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
 import { len } from './geom';
-import { BATTERY, siteOf, stepAway } from './battery';
+import { BATTERY, clearHands, siteOf, stepAway } from './battery';
 import { glassBack, sendRaiders, tickGlass, tickRaiders } from './battery-glass';
 import { guardAgain, guardThere, tickGuard } from './battery-guard';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
@@ -92,7 +92,7 @@ export const BWAVES = {
   /** How many times their own pace the enemies on foot come at, till they are this near a wizard (u). */
   rush: 1.5, rushTo: 15,
   /** u round the crystal at which it puts down whoever was at a defence, the turns between two of them, and the turns the two sides keep from due north, where the crystal's frame would hide them. */
-  arc: 5.5, arcGap: 0.08, arcOff: 0.06,
+  arc: 5.5, arcGap: 0.06, arcOff: 0.09,
   /** Archers here keep this far off their defence's muzzle: past the flamethrower, inside Place's 18. */
   archerStandoff: 13,
   /** How far out from the wall's line enemies stand to batter it, and north of the stakes they hack at. */
@@ -221,7 +221,19 @@ export const crystalHolds = (w: World, i: number): boolean => i < MAX_SEATS && w
 export const drained = (w: World): number => (w.battery ? Math.min(1, (1 - w.battery.flow[0]) / (WELL.step * FREE.length)) : 0);
 
 /** What the battery's crystal is doing, for the picture: `k` runs 0 to 1 through a state, and is 0 where nothing runs. */
-export interface CrystalState { is: 'healthy' | 'failing' | 'burst' | 'dead' | 'relit'; k: number }
+export interface CrystalState { is: 'healthy' | 'failing' | 'burst' | 'dead' | 'relit'; k: number; /** While it fails its last: how far it is through straining, 0 to 1 at the burst. */ strain?: number }
+/** The last group of FREE is out, and until the defences shut: each of them falters with what reaches it from the crystal. */
+export const faltering = (w: World): boolean => !!w.battery && !wellDry(w) && w.enc.state[0] !== 0 && w.enc.state[1] === BSTEP.free && w.enc.state[3] === FREE.length - 1;
+/** The defences are shut, or shutting, before the burst. */
+export const shutDown = (w: World): boolean => !!w.battery && !wellDry(w) && w.enc.state[1] === BSTEP.breath;
+/** How far the crystal is through its last straining, 0 to 1 at the burst. */
+export function straining(w: World): number {
+  const left = w.enc.state[2], all = T(WELL.breath - WELL.shut);
+  return shutDown(w) && left > 0 ? Math.max(0, 1 - left / all) : 0;
+}
+/** The crystal has the stage: from the last goblin's fall until the burst has played. Nothing on the screen may cover it. */
+export const crystalGivesOut = (w: World): boolean => shutDown(w) || (!!w.battery && w.battery.wellT[1] > 0 && w.battery.wellT[1] <= T(WELL.burst) && !w.battery.wellT[2]);
+
 /** How badly it is failing as you arrive, before it has given up anything: the lotuses already stutter with it. */
 const FAILING_FROM = 0.33;
 /** The crystal's state, from the world's state alone. A well with no battery in play is healthy. */
@@ -230,13 +242,13 @@ export function crystalState(w: World): CrystalState {
   if (!d || !siteOf(w.def).well) return { is: 'healthy', k: 0 };
   if (d.wellT[2] > 0) return { is: 'relit', k: Math.min(1, d.wellT[2] / T(WELL.relit)) };
   if (d.wellT[1] > 0) return d.wellT[1] <= T(WELL.burst) ? { is: 'burst', k: d.wellT[1] / T(WELL.burst) } : { is: 'dead', k: 0 };
-  return { is: 'failing', k: FAILING_FROM + (1 - FAILING_FROM) * drained(w) };
+  const strain = straining(w), k = FAILING_FROM + (1 - FAILING_FROM) * drained(w);
+  return strain ? { is: 'failing', k, strain } : { is: 'failing', k };
 }
 
-/** The crystal gives out with the field clear: whoever was at a defence is put down in an arc north of it, from west to east as they stood, facing it. */
-function burst(w: World): void {
-  const d = w.battery!, b = w.bodies, tick = w.clock[0], { well, towers } = siteOf(w.def), at: number[] = [];
-  d.wellT[1] = 1; d.flow[0] = 0; d.lane.fill(-1);
+/** The defences let go: whoever was at one is put down in an arc north of the crystal, from west to east as they stood, facing it. */
+function letOut(w: World): void {
+  const d = w.battery!, b = w.bodies, { well, towers } = siteOf(w.def), at: number[] = [];
   for (let i = 0; i < MAX_SEATS; i++) if (d.drive[i] >= 0) at.push(i);
   at.sort((p, q) => towers[d.drive[p]][0] - towers[d.drive[q]][0]);
   at.forEach((i, k) => {
@@ -247,6 +259,21 @@ function burst(w: World): void {
     stepAway(w, i);
     if (well) b.face[i] = atan2Turns(well[1] - b.y[i], well[0] - b.x[i]);
   });
+}
+
+/** The field is clear: the defences shut on whatever was being cast, and then let go. */
+function tickBreath(w: World): void {
+  drain(w);
+  const left = w.enc.state[2];
+  if (left === 0) for (let i = 0; i < MAX_SEATS; i++) if (w.battery!.drive[i] >= 0) clearHands(w, i);
+  if (left > 0 && left <= T(WELL.breath - WELL.shut)) letOut(w);
+}
+
+/** The crystal gives out. */
+function burst(w: World): void {
+  const d = w.battery!, tick = w.clock[0], { well } = siteOf(w.def);
+  d.wellT[1] = 1; d.flow[0] = 0; d.lane.fill(-1);
+  letOut(w);
   raiseDowned(w);
   if (well) w.events.push({ tick, kind: 'burst', who: -1, x: well[0], y: well[1], amount: 1, look: EL.fire, ev: EV.wellDry, text: 'dry' });
   sendRaiders(w);
@@ -408,7 +435,7 @@ function tickDowned(w: World): void {
     for (let i = 0; i < MAX_SEATS; i++) if (d.lain[i] >= T(BWAVES.restUp)) getUp(w, i, BWAVES.wonHp);
     if (!w.bodies.downed.some((x) => x)) forgetFalls(w);
   }
-  out[0] = allDown(w) ? out[0] + 1 : 0;
+  out[0] = allDown(w) && w.enc.state[1] !== BSTEP.breath ? out[0] + 1 : 0;   // (the burst gets them up)
   if (out[0] < T(BWAVES.restartAfter)) return;
   out[0] = 0;
   restart(w);
@@ -433,7 +460,7 @@ export const LESSON: Script = {
     { id: 'place', enter: raiseDowned, groups: [GROUPS[BSTEP.place]], hold: nobodyAtADefence },
     { id: 'brute', enter: raiseDowned, groups: [GROUPS[BSTEP.brute]], hold: nobodyAtADefence },
     { id: 'free', enter: raiseDowned, tick: drain, groups: FREE, cycle: 'list', hold: restOfFree, overlap: BWAVES.overlap, pause: BWAVES.freePause },
-    { id: 'breath', wait: () => WELL.breath, tick: drain },
+    { id: 'breath', wait: () => WELL.breath, tick: tickBreath },
     { id: 'hands', enter: burst, groups: HANDS, cycle: 'list', overlap: BWAVES.last, pause: BWAVES.freePause },
     { id: 'after', enter: raiseDowned, end: true },
     { id: 'repair', end: true },

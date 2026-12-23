@@ -63,6 +63,8 @@ export interface SprayIn {
   hits: Float32Array;
   /** Fire's share of the Fire and Water runes (0..1): the Scalding spray's mix, hotter toward 1; 1 for Fire, 0 otherwise. */
   heat: number;
+  /** How well it is fed, 0..1 (none: fully): a faltering lotus's flame thins and draws in with it (view3d/battery.ts). It is only the look. */
+  fed?: number;
 }
 
 /** Slots in SprayIn.hits: bodies share all but the last by index, the last is the wall. */

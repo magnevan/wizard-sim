@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { WELL, type CrystalState } from '@wizard-sim/sim';
-import { BatteryWell, diamond, shards, stutter } from '../src/world/battery-well';
+import { BatteryWell, diamond, shards, gasps, heave, stutter, supply } from '../src/world/battery-well';
 
 type Faces = ReturnType<typeof shards>[number];
 const volume = (s: Faces): number => {
@@ -82,6 +82,26 @@ describe("the battery's crystal (world/battery-well.ts)", () => {
     const a = new BatteryWell(), b = new BatteryWell();
     a.pose({ is: 'relit', k: 1 }, 7); b.pose({ is: 'healthy', k: 0 }, 7);
     pieces(a).forEach((p, k) => { expect(p.position.distanceTo(pieces(b)[k].position)).toBeLessThan(1e-3); expect(p.quaternion.angleTo(pieces(b)[k].quaternion)).toBeLessThan(1e-3); });
+  });
+
+  it('sends its last along the lines in gulps: what reaches a lotus is what the line shows there, later the further off', () => {
+    const wrong: string[] = []; let low = 0, n = 0;
+    for (let t = 3; t < 40; t += 0.05, n++) {
+      const here = supply(t, 9), dark = gasps(t).some(([mid, half]) => Math.abs(mid - 9) < half * 0.5), clear = gasps(t).every(([mid, half]) => Math.abs(mid - 9) > half * 1.3);
+      if (here < 0.5) low++;
+      if ((dark && here > 0.05) || (clear && here < 0.99)) wrong.push(t.toFixed(2));
+      if (Math.abs(supply(t + 1, 18) - here) > 1e-6) wrong.push(`late ${t.toFixed(2)}`);
+    }
+    expect(wrong).toEqual([]);
+    expect(low / n).toBeGreaterThan(0.25); expect(low / n).toBeLessThan(0.6);   // it falters: mostly lit, and dark often
+  });
+
+  it('strains in heaves, each harder than the last, and is at its fullest as it bursts', () => {
+    const peaks: number[] = [];
+    for (let q = 0.01; q < 0.99; q += 0.01) if (heave(q) > heave(q - 0.01) && heave(q) >= heave(q + 0.01)) peaks.push(heave(q));
+    expect(peaks.length).toBeGreaterThanOrEqual(2);
+    expect(peaks).toEqual([...peaks].sort((a, b) => a - b));
+    expect(heave(0)).toBe(0); expect(heave(1)).toBeCloseTo(1);
   });
 
   it('stutters only while it fails, and more the worse it is', () => {

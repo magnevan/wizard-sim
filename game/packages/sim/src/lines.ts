@@ -59,7 +59,8 @@ const LIST = [
   // the battery's end
   { key: 'keepAt', by: 'gateSergeant', text: "Keep at them! I've got the gate!", seconds: 3 },
   { key: 'getItLit', by: 'gateSergeant', text: 'That crystal runs the battery and the wall. Get it lit.', seconds: 4 },
-  { key: 'goWest', by: 'gateSergeant', text: "It'll close from here to the bridge. Past that there's another well, and it's gone dark. Go, before they find the hole!", seconds: 7 },
+  { key: 'goWest', by: 'gateSergeant', text: "It'll close from here to the bridge. Past that it's gone dark.", seconds: 4.5 },
+  { key: 'alongWall', by: 'westGuide', text: 'This way, along the wall!', seconds: 2.5 },
   { key: 'comeOnWest', by: 'westGuide', text: 'Come on! This way!', seconds: 2.5 },
   { key: 'itsDead', by: 'westGuide', text: "That's the one. It's dead.", seconds: 3 },
   { key: 'gotIn', by: 'youngGuard', text: 'Goblins got in! The sergeant needs hands at the main gate.', seconds: 3.5 },

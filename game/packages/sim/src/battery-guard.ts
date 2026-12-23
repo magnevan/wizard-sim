@@ -32,7 +32,7 @@ import { steer } from './nav';
 import { savedPatients } from './patients';
 import { PATIENTS, type Patient } from './patients-roster';
 import { spawnAlly } from './spawn';
-import { lineDone } from './talk';
+import { lineDone, saying, speakingFor } from './talk';
 import { atan2Turns } from './trig';
 import { AI, KIND, MAX_SEATS, alive, type World } from './world';
 import { yardNear } from './yard-gate';
@@ -289,6 +289,8 @@ function nearestTo(w: World, i: number, ok: (k: number) => boolean): number {
 
 /** On their post with nothing to fight they look to the well (she, by it, from its east side), and west along the glass once it runs. */
 function lookOut(w: World, i: number): void { w.bodies.face[i] = glassFront(w) === undefined && !(w.battery!.post[i] === POST.her && hasWord(w)) ? 0.75 : 0.5; }
+/** Ticks the sergeant has been pointing west with the maul, as she says where the wall is still open; -1 when she isn't. */
+export const pointsWest = (w: World): number => (saying(w, 'goWest') && w.battery!.guard[GS.phase] === GP.post ? speakingFor(w, 'gateSergeant') : -1);
 
 /** The gate's people each tick, ahead of the enemies' own. `fighting`: the fight on foot is on; `over`: it is won; `come`: its second group is out. */
 export function tickGuard(w: World, fighting: boolean, over: boolean, come: boolean): void {

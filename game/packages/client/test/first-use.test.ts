@@ -32,6 +32,5 @@ describe('first use', () => {
   test('a lab or a still never waits', () => {
     const { u, ms } = three();
     expect(ms.map((m) => u.ready(m))).toEqual([true, true, true]);
-    expect(ms.every((m) => !m.visible && m.userData.later)).toBe(true);
   });
 });

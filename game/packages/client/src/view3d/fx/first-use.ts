@@ -19,8 +19,8 @@ export class FirstUse {
   private waited = 0;
   private done = new WeakSet<THREE.Mesh>();
 
-  /** Make `mesh`'s program when there is time. It is never drawn itself, and the stage's warm-up passes it over. */
-  later(mesh: THREE.Mesh): void { mesh.visible = false; mesh.userData.later = true; this.queue.push(mesh); }
+  /** Make `mesh`'s program when there is time. It is never drawn itself, and belongs in no scene, where the stage's warm-up would compile it. */
+  later(mesh: THREE.Mesh): void { this.queue.push(mesh); }
 
   /** Whether what `mesh` (given to later()) wears can be drawn without a wait; if not, its program is made next. */
   ready(mesh: THREE.Mesh): boolean {

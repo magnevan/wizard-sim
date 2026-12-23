@@ -52,7 +52,9 @@ export class WardFx {
    * last. The loading screen compiles the mirror, each element follows in play, and a mix once it is worn.
    * why: code/2026-12-23-shields-ready-soon-after-load
    */
-  private kept = new Map<string, THREE.Mesh>();
+  private looks = new Map<string, THREE.Mesh>();
+  /** Those meshes, in no scene (a frame shouldn't walk them), but for the mirror, which the warm-up has to find. */
+  private readonly kept = new THREE.Group();
   private readonly shape = new THREE.BufferGeometry();
   /** Compiles the elements without holding up a frame (Spells3D sets it going). */
   readonly firstUse = new FirstUse();
@@ -67,13 +69,13 @@ export class WardFx {
 
   private keep(ids: number[]): THREE.Mesh {
     const key = ids.join('.');
-    let mesh = this.kept.get(key);
+    let mesh = this.looks.get(key);
     if (!mesh) {
       // (skinned, as a wizard's body is: that is part of the program)
       mesh = new THREE.SkinnedMesh(this.shape, surface(ids));
       mesh.name = 'ward.kept'; mesh.visible = false;
-      this.kept.set(key, mesh); this.group.add(mesh);
-      if (ids.length) this.firstUse.later(mesh);
+      this.looks.set(key, mesh);
+      if (ids.length) { this.kept.add(mesh); this.firstUse.later(mesh); } else this.group.add(mesh);
     }
     return mesh;
   }
@@ -156,7 +158,7 @@ export class WardFx {
   }
   dispose(): void {
     for (const mesh of this.meshes) mesh.material.dispose();
-    for (const mesh of this.kept.values()) (mesh.material as THREE.Material).dispose();
+    for (const mesh of this.looks.values()) (mesh.material as THREE.Material).dispose();
     this.shape.dispose();
   }
 

@@ -33,7 +33,7 @@ try {
     // who wears a program: the first object drawn with it, named with its parents'
     const wearer = (q) => {
       let who = '';
-      for (const sc of [g.view.scene, g.view.spells.stage.scene]) sc.traverse((o) => {
+      for (const sc of [g.view.scene, g.view.spells.stage.scene, g.view.spells.fields.kept, g.view.spells.standins.wards.kept]) sc.traverse((o) => {
         if (who) return;
         for (const [m, as] of [...[].concat(o.material ?? []).map((m) => [m, '']), [o.customDepthMaterial, ' (shadow)']]) {
           if (!m || r.properties.get(m).currentProgram !== q) continue;

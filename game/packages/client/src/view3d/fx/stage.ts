@@ -337,10 +337,10 @@ export class FxStage {
 
   /**
    * Start compiling what `objects` wear (with `alone`, not their children) as drawn into a target in `scene`, whose
-   * lights and haze count, passing over what is to be compiled in play (first-use.ts). three compiles a scene; this stands in for one with only these in it.
+   * lights and haze count. three compiles a scene; this stands in for one with only these in it.
    */
   private compileInto(renderer: THREE.WebGLRenderer, camera: THREE.Camera, scene: THREE.Scene, objects: readonly THREE.Object3D[], names?: Map<unknown, string>, alone = false): void {
-    const some = { traverse: (f: (o: THREE.Object3D) => void) => { for (const o of objects) if (alone) f(o); else o.traverse((c) => { if (!c.userData.later) f(c); }); }, traverseVisible: () => {} } as unknown as THREE.Object3D;
+    const some = { traverse: (f: (o: THREE.Object3D) => void) => { for (const o of objects) if (alone) f(o); else o.traverse(f); }, traverseVisible: () => {} } as unknown as THREE.Object3D;
     const keep = renderer.getRenderTarget();
     renderer.setRenderTarget(this.anyTarget);   // (a program for a target differs from one for the canvas)
     try {

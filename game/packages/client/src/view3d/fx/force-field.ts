@@ -648,6 +648,7 @@ export class ForceFields {
    * why: code/2026-12-23-shields-ready-soon-after-load
    */
   private paneMats = new Map<string, THREE.Mesh>();
+  /** Those meshes, in no scene: a frame shouldn't walk them. */
   private readonly kept = new THREE.Group();
   /** Compiles the coats without holding up a frame (Spells3D sets it going). */
   readonly firstUse = new FirstUse();
@@ -661,7 +662,7 @@ export class ForceFields {
     let m = this.paneMats.get(key);
     if (!m) {
       m = new THREE.Mesh(this.pane.geometry, premulMaterial(new THREE.ShaderMaterial({ uniforms: this.U as Record<string, THREE.IUniform>, vertexShader: PANE_VERT, fragmentShader: paneFrag(this.looks, on), side: THREE.DoubleSide })));
-      m.visible = false; this.kept.add(m); this.paneMats.set(key, m);
+      this.kept.add(m); this.paneMats.set(key, m);
       if (on.length) this.firstUse.later(m);
     }
     return m;
@@ -687,7 +688,7 @@ export class ForceFields {
       [this.shards, mk(SHARD_VERT, SHARD_FRAG, {}), 'field.shards', 4],
     ];
     for (const l of this.looks) this.paneMat([l.id]);
-    this.kept.name = 'field.pane.kept'; this.group.add(this.kept);
+    this.kept.name = 'field.pane.kept';
     for (const [d, m, name, order] of meshes) {
       d.set('position', [], 3); d.draw(0);   // (three's program depends on whether there are positions)
       const mesh = new THREE.Mesh(d.geometry, m);

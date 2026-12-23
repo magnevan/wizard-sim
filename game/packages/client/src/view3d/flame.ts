@@ -39,8 +39,8 @@ const ON_LOGS = 2.1, CLIMB = 1.6, HOP = 0.55, HOPS = 2.2;
 const FALLS = 3.1, COLLAPSE = 0.15;
 /** u south of the line somebody beside the cart is drawn, at least. */
 const BESIDE = 1.9;
-/** The guard sitting hurt, held in his clip of getting up: s into it that he sits and that he is on one knee (live-pose.ts RISE takes over there), s it takes him to go down, and how far (clip s) and how often a second he breathes. */
-const SIT = { at: 0.5, knee: 0.8, down: 0.9, sway: 0.02, breaths: 0.35 };
+/** The guard sitting hurt, his sword out of his hand, held in his clip of getting up: s into it that he sits and that he is on one knee (live-pose.ts RISE takes over there), s it takes him to go down, and how far (clip s) and how often a second he breathes. */
+const SIT = { at: 0.29, knee: 0.8, down: 0.9, sway: 0.02, breaths: 0.35 };
 /** Arrows in the warning volley. */
 const WARNING = 26;
 const vec4s = (): THREE.Vector4[] => Array.from({ length: MAX }, () => new THREE.Vector4());
@@ -75,7 +75,7 @@ export function flameBodyFx(w: World, i: number, x: number, y: number, now: numb
   const drawn = beside(w, i, x, y, now);
   if (guardSits(w, i) && (f.state[FS.rising] > 0 || f.state[FS.sat] > T(SIT.down))) {
     const up = f.state[FS.rising] > 0 ? 1 - f.state[FS.rising] / T(FLAME.rises) : 0;
-    return { lift: 0, lean: 0, away: [1, 0], flash: 0, ...drawn, move: 'rise', t: SIT.at + (SIT.knee - SIT.at) * up + (1 - up) * SIT.sway * Math.sin((now / 1000) * Math.PI * 2 * SIT.breaths) };
+    return { lift: 0, lean: 0, away: [1, 0], flash: 0, ...drawn, props: [], move: 'rise', t: SIT.at + (SIT.knee - SIT.at) * up + (1 - up) * SIT.sway * Math.sin((now / 1000) * Math.PI * 2 * SIT.breaths) };
   }
   return drawn;
 }

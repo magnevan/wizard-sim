@@ -371,7 +371,7 @@ function tellBattery(w: World): void {
   if (step === BSTEP.repair && d.wellT[2] >= T(GLASS.from)) say(w, 'goWest', 5, { first: true });
 }
 
-/** The soldier at the shield fight: as Shield has landed, once somebody has the cart in view that stops the wall, as the first goblins get at its fire, and as the wall stands shut. */
+/** The soldier at the shield fight: as Shield has landed, once somebody has the cart in view that stops the wall, while he sits hurt, as the first goblins get at its fire, and as the wall stands shut. */
 function tellShield(w: World): void {
   if (flameOn(w) && w.flame!.state[FS.phase] === FLAME_PHASE.done) {
     unsay(w, 'stamping');
@@ -381,6 +381,8 @@ function tellShield(w: World): void {
   const st = w.flame!.state;
   if (resting(w) && st[FS.calm] >= T(FLAME.landed)) say(w, 'putItUp', 2, { first: true });
   if (st[FS.sight] >= T(FLAME.seen) && !st[FS.held]) say(w, 'cantClose', 3, { first: true });
+  if (st[FS.sat] > T(FLAME.asks)) say(w, 'needLife', 2, { again: FLAME.asksAgain });
+  else unsay(w, 'needLife');
   if (w.flame!.wedge[FW.stamp] > 0 && st[FS.held]) say(w, 'stamping', 1.5, { first: true });
 }
 

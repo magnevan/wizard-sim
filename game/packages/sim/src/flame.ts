@@ -86,8 +86,8 @@ export const FLAME = {
   archers: [[-20.2, -11.4], [-18.3, -12.9], [-12.6, -12.4], [-11, -11.2], [-9.1, -12.8], [-1.6, -11.9]],
   /** The one guard: where he starts, where he holds the cart's east end (clear of its fire), where he waits once the wall is shut (in the opening), and u behind the wizard ahead he keeps. */
   guard: [25, 7], guardPost: [-20.5, 2.6], after: [-19, 4], behind: 1.4,
-  /** With nothing left he sits down, out of the fight, until healed to this share of his health; s he takes to get up. */
-  mended: 0.4, rises: 0.6,
+  /** With nothing left he sits down, out of the fight, until healed to this share of his health; s he takes to get up; and s until he asks for it, and asks again. */
+  mended: 0.4, rises: 0.6, asks: 1.2, asksAgain: 12,
   /** u from the burning cart within which he goes for nobody. */
   scorch: 1.2,
   /** u from the cart's middle, along the line, at which a wizard has it in their picture (the view pulls out for it there: flame-lead.ts), and s of that before he shouts about it. After `goesOn` s with nobody that near he walks on to the glass's end. */
@@ -817,7 +817,7 @@ export function tickFlame(w: World): void {
   if (!st[FS.on]) { if (wakes(w)) layFlame(w); return; }
   if (o.grey) placeJoiners(w);
   tickGuard(w);
-  if (st[FS.phase] === FLAME_PHASE.done) { if (!o.grey) scatter(w); return; }
+  if (st[FS.phase] === FLAME_PHASE.done) { if (o.grey) st[FS.shut]++; else scatter(w); return; }
   keepIn(w);
   tickSink(w);
   noRiseInTheOpen(w);

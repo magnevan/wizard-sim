@@ -58,7 +58,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
     if (!inWay(w, i) || i === src) continue;
     const reach = o.reach + (w.mode.slack?.(w, i, o) ?? 0);
     if (i !== passed && !(o.arc ? inArc(x, y, face, o.arc, reach, b.x[i], b.y[i], b.r[i]) : inCone(x, y, face, o.half, reach, b.x[i], b.y[i], b.r[i]))) continue;
-    if (hopSafe(w, i)) continue;
+    if (hopSafe(w, i) || (!heal && w.mode.unhurt?.(w, i))) continue;
     // a full-circle sweep pushes outward from you, not along your facing
     const ox = b.x[i] - x, oy = b.y[i] - y, ol = len(ox, oy) || 1, ux = full ? ox / ol : dx, uy = full ? oy / ol : dy;
     // the mode's say in what a blow meets (the drum's brass and straw, a friend who is only nudged)

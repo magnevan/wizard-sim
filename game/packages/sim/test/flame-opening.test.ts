@@ -121,7 +121,9 @@ describe('the shield fight in the opening', () => {
     // fire on him changes nothing; Life does
     const cast = (el: number, s: number): void => { for (let t = 0; t < T(s); t++) step(w, inputs({ 0: { ...(t === 0 ? { press0: el } : {}), ...(t > 1 && t < T(s) - 30 ? { buttons: BTN.force } : {}), aimX: 64 } })); };
     cast(EL.fire, 2);
+    for (let t = 0; t < T(1); t++) step(w, inputs({ 0: { aimX: 64, ...(t % 30 < 6 ? { buttons: BTN.force } : {}) } }));
     expect([b.hp[i], b.x[i]]).toEqual([1, at]);
+    expect(w.talk!.told[lineId('needLife')]).toBeGreaterThan(0);
     cast(EL.life, 4);
     for (let t = 0; t < T(1); t++) step(w, inputs({}));
     expect(b.hp[i]).toBeGreaterThanOrEqual(b.maxHp[i] * FLAME.mended);

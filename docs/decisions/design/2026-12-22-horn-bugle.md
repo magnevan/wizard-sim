@@ -14,3 +14,5 @@ topic: The opening and the battery
 **Rejected.** A hunting horn, a low war horn (still sounded synthetic) and a trumpet, from the same round.
 
 **Record.** Magne, 2026-12-22, after playing the four takes: "Bugle seems ok". The sound is Astra's, synthesised ([script](../../../game/scripts/make-horn.py)). Dropping the caption and the timing are the builder's, open to change.
+
+**Later.** It no longer sounds at the battery ([the crystal bursts](2026-12-22-crystal-bursts.md)); it is heard at the yard.

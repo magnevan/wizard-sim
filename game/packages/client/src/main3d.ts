@@ -553,7 +553,7 @@ async function boot(): Promise<void> {
 
   if (shotStep) {
     const next = shotStep;
-    (window as unknown as { __advance: (n: number) => void }).__advance = (n: number) => { for (let i = 0; i < n; i++) next(); view.draw(world, 0, performance.now()); };
+    (window as unknown as { __advance: (n: number, still?: boolean) => void }).__advance = (n: number, still = false) => { for (let i = 0; i < n; i++) next(); if (!still) view.draw(world, 0, performance.now()); };
   }
   (window as unknown as { __perf: unknown }).__perf = {
     get frame() { return perf.frame; }, get render() { return perf.render; },

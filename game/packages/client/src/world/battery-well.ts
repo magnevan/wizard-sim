@@ -434,8 +434,8 @@ export class BatteryWell {
     this.pose({ is: 'healthy', k: 0 }, 0);
   }
 
-  /** Draw it in state `s` at `t` (s). `call`: a beat of its light, 0..1, to show what to walk to. */
-  pose(s: CrystalState, t: number, call = 0): void {
+  /** Draw it in state `s` at `t` (s). */
+  pose(s: CrystalState, t: number): void {
     // out: seconds since it gave out (long ago once dead); back: how far it is mended
     const S = shapes(), dead = s.is !== 'healthy' && s.is !== 'failing', out = s.is === 'burst' ? s.k * WELL.burst : 1e3, back = s.is === 'relit' ? clamp01(s.k) : dead ? 0 : 1;
     const flare = dead && back === 0 ? FLARE * smooth(0, OUT.peak, out) * (1 - smooth(OUT.peak, OUT.dark, out)) : 0;
@@ -474,10 +474,10 @@ export class BatteryWell {
     U.wHeat.value.set(heats[0], heats[1], heats[2], heats[3]);
     const mean = (heats[0] + heats[1] + heats[2] + heats[3]) / 4, rising = back > 0 && back < 1 && dead;
     U.wGap.value = rising ? 0.9 : dead ? 0.5 * (1 - smooth(OUT.peak, OUT.dark, out)) + 1.6 * spark : 0.16 * smooth(0, 0.2, f);
-    U.wFlare.value = Math.min(0.9, flare * 1.3 + swell * 0.35 + call * 0.25);
+    U.wFlare.value = Math.min(0.9, flare * 1.3 + swell * 0.35);
     // each shard keeps an ember till the crystal is whole: slow, never quite out, so it asks to be lit
     const ember = dead ? smooth(OUT.dark, OUT.leant, out) * (1 - smooth(0.5, WHOLE, back)) : 0;
-    U.wEmber.value = ember * (0.8 + 0.3 * Math.sin(t * 2.1)) + call * 0.8;
+    U.wEmber.value = ember * (0.8 + 0.3 * Math.sin(t * 2.1));
     const pour = dead ? smooth(0.12, 0.5, back) : breath * lerp(1, 0.3 * (stutter(6, t, f) - 0.1), smooth(0, 0.2, f));
     U.wDisc.value = pour + flare * 0.8 + 0.4 * swell;
     // the light from its point down to the disc
@@ -486,7 +486,7 @@ export class BatteryWell {
     this.beam.scale.set(0.95, tall, 0.95); this.beam.position.y = tall / 2;
     glowing(this.beam).color.setHex(0xffb440).multiplyScalar(1.5 * pour);
     this.halo.position.y = this.pieces[0].position.y + 0.9;
-    HALO.opacity = 0.14 * mean + 0.75 * flare + 0.3 * swell + 0.6 * spark + 0.3 * call; this.halo.visible = HALO.opacity > 0.01; HALO.depthTest = spark > 0;   // (the last light shows only between the shards)
+    HALO.opacity = 0.14 * mean + 0.75 * flare + 0.3 * swell + 0.6 * spark; this.halo.visible = HALO.opacity > 0.01; HALO.depthTest = spark > 0;   // (the last light shows only between the shards)
     this.halo.scale.setScalar(6.5 + 3 * flare - 3.4 * spark);
     // one thin ring of light runs out over the paving as it gives out
     const run = dead && back === 0 ? clamp01((out - 0.08) / 0.55) : 0;

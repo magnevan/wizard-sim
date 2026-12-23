@@ -1,6 +1,6 @@
 // The encounter runner with nothing of its own: markers, a region, a list of groups, as a campaign room would use it.
 import { describe, expect, it } from 'vitest';
-import { ARCH, EL, KIND, MAX_SEATS, createWorld, createWorldWith, hashWorld, partyOf, runeMax, spawnEnemy, type Mode, type RoomDef, type World } from '../src';
+import { ARCH, EL, KIND, MAX_SEATS, WELL, createWorld, createWorldWith, hashWorld, partyOf, runeMax, spawnEnemy, type Mode, type RoomDef, type World } from '../src';
 import { openAtMarkers, partyIn, remaining, runScript, type Script } from '../src/encounter';
 import { BSTEP, LESSON } from '../src/battery-waves';
 
@@ -40,9 +40,9 @@ describe('the battery lesson as a script', () => {
 describe('checkpoints', () => {
   it('the battery starts where a checkpoint says, the same world on every peer, and says which it has passed', () => {
     const plain = createWorld(1, 2, { room: 'battery' }), late = createWorld(1, 2, { room: 'battery', checkpoint: 'well-failing' });
-    expect(late.mode.checkpoints!.map((c) => c.id)).toEqual(['start', 'well-failing', 'repair']);
+    expect(late.mode.checkpoints!.map((c) => c.id)).toEqual(['start', 'well-failing', 'burst', 'repair']);
     expect(late.enc.state[1]).toBe(BSTEP.free);
-    expect(late.battery!.flow[0]).toBe(0.15);
+    expect(late.battery!.flow[0]).toBe(1 - WELL.step);
     expect(hashWorld(late)).toBe(hashWorld(createWorld(1, 2, { room: 'battery', checkpoint: 'well-failing' })));
     expect(hashWorld(late)).not.toBe(hashWorld(plain));
     expect(late.mode.reached!(late)).toBe('well-failing');

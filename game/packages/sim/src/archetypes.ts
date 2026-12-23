@@ -32,6 +32,8 @@ export interface Archetype {
   passive?: boolean;
   /** Clear of bodies (the drum's straw, the ward line's heap): blows and spells reach it, bodies pass it. */
   hung?: boolean;
+  /** Stands in the place's own stone, which leaves it where it is: what reaches its edge reaches it (effects.ts clearTo). */
+  inStone?: boolean;
   /** Nothing moves it: not blows, not other bodies (brambles, like the Sanctum's dummies). */
   rooted?: boolean;
   /** No part of any fight: nothing hurts, moves, heals or marks it, and no enemy looks for it (the goblin tied at the gate). */
@@ -77,8 +79,10 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'guide', name: 'Guide', question: 'This way?', radius: 0.45, hp: 120, speed: 5.6, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, sight: 0.01, turn: 2 },
   // The goblin and the guard of the fight at the main gate (gate-fight.ts): there to be seen.
   { id: 'actor', name: 'Actor', question: 'What did that?', radius: 0.45, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, apart: true, sight: 0.01 },
+  // The battery's dead crystal while it waits for Fire (battery-waves.ts): it stands in its well's stone, a little wider than it.
+  { id: 'crystal', name: 'Crystal', question: 'Can you light it?', radius: 2.8, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, hung: true, inStone: true, onlyFire: true },
 ];
 
-export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18 } as const;
-/** The practice drum's brass, its straw, the sergeant and the road's thorns (drum.ts, bout.ts, road.ts): no part of any fight. */
-export const drillBody = (arch: number): boolean => arch === ARCH.drum || arch === ARCH.hung || arch === ARCH.sergeant || arch === ARCH.thorns;
+export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18, crystal: 19 } as const;
+/** The practice drum's brass, its straw, the sergeant, the road's thorns and the battery's crystal (drum.ts, bout.ts, road.ts, battery-waves.ts): no part of any fight. */
+export const drillBody = (arch: number): boolean => arch === ARCH.drum || arch === ARCH.hung || arch === ARCH.sergeant || arch === ARCH.thorns || arch === ARCH.crystal;

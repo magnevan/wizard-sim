@@ -1,7 +1,8 @@
 ---
-status: accepted
+status: superseded
 date: 2026-12-22
 topic: The opening and the battery
+superseded-by: design/2026-12-22-crystal-bursts
 ---
 # The battery ends with its glass running back west, until it jams
 

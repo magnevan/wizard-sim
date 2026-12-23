@@ -297,6 +297,16 @@ export function composeHit(el: ElementName | null, amount: number, rand: Rand = 
 export const composeArrow = (body: boolean, rand: Rand = Math.random): Plan =>
   body ? one('hit:arrow', pick(['arrow-body-1', 'arrow-body-2'], rand), 0.6) : one('impact:arrow', 'arrow-wall-1', 0.4);
 
+/** A plant struck: a chop into a woody stem from a blow, and the element's own landing if it has one. why: design/2026-12-23-vines-sound-like-vines */
+export function composeVineHit(el: ElementName | null, amount: number, chopped: boolean, rand: Rand = Math.random): Plan {
+  const layers: Layer[] = chopped ? one('', 'chop-1', 0.5, 0.9 + 0.2 * rand()).layers : [];
+  if (el && el !== 'sigil') layers.push(...composeHit(el, amount, rand, false).layers);
+  return { name: 'hit:vine', layers, wet: 0 };
+}
+
+/** A plant giving way: one lower chop through the stem, and a wooden clack and rattle as it falls. */
+export const composeVineBreak = (rand: Rand = Math.random): Plan => many('death:vine', 0, ['chop-1', 0.6, 0.72 + 0.1 * rand()], ['arrow-wall-1', 0.45, 0.8 + 0.1 * rand(), 0.06]);
+
 /** A heal's tick on a body: Life's kit, where it has one. */
 export function composeHeal(rand: Rand = Math.random): Plan {
   const k = kitOf('life')?.tick;

@@ -496,6 +496,10 @@ export class Spells3D {
   /** The world and the effects, tone-mapped to the screen (or into `box` of it: FxStage.render). */
   render(renderer: THREE.WebGLRenderer, world: THREE.Scene, cam: THREE.PerspectiveCamera, box?: { x: number; y: number; w: number; h: number }): void {
     if (this.rehearsal) { this.renderRehearsal(renderer, world, cam); return; }
+    for (const u of [this.fields.firstUse, this.standins.wards.firstUse]) {
+      u.hold = this.stage.hold;
+      if (u.hold && !this.stage.holding) u.step((m) => this.stage.compileSoon(renderer, this.fxCam, m), (m) => (renderer.properties.get(m) as { currentProgram?: { isReady(): boolean } }).currentProgram);
+    }
     // a rock's impact jolts the view for a moment (fx/earth-impact.ts shake), then the camera is put back
     let jolt = this.standins.standin.earth ? null : this.earth.shake(this.shakeAt);
     // the infusion's release jolts the receiver's view a little (fx/infusion.ts)

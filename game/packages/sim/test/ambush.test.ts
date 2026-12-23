@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AMBUSH, AMBUSH_PHASE, AS, ATAG, BTN, DIRECTOR, EL, KIND, MAX_SEATS, NO_INPUT, ORDER, ROOMS, ROUTE, T, ambushAt, ambushSoldier, ambushThanks, createWorld,
+  AMBUSH, AMBUSH_PHASE, AS, LINES, infirmaryWell, soldierOff, ATAG, BTN, DIRECTOR, EL, KIND, MAX_SEATS, NO_INPUT, ORDER, ROOMS, ROUTE, T, ambushAt, ambushSoldier, ambushThanks, createWorld,
   groupSize, runeMax, step, type PlayerInput, type World,
 } from '../src';
+import { lateAmbush } from '../src/ambush';
 import { remaining } from '../src/encounter';
 
 const NONE: PlayerInput[] = [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT];
@@ -81,6 +82,50 @@ describe('walk B\'s ambush, in the one world', () => {
     idle(w, 6);
     expect(ambushThanks(w, 5)).toBe(false);
     expect(goblins(w)).toHaveLength(0);
+  });
+
+  /** The goblins gone, with the soldier at `hp` of his full health, and wizard 0 having healed him or not. */
+  function saved(hp: number, heal: boolean): World {
+    const w = lawn(1, 6, 5);
+    idle(w, 0.5);
+    const i = ambushSoldier(w), b = w.bodies;
+    if (heal) { w.events.length = 0; w.events.push({ tick: w.clock[0], kind: 'heal', who: i, src: 0, x: b.x[i], y: b.y[i], amount: 5 }); lateAmbush(w); }
+    for (const g of goblins(w)) b.kind[g] = KIND.none;
+    b.hp[i] = b.maxHp[i] * hp;
+    return w;
+  }
+  const said = (w: World, key: string): boolean => w.talk!.told[LINES.findIndex((l) => l.key === key)] > 0;
+
+  it('healed, he says so once, turns to his healer, says where to, and runs down to the infirmary\'s camp', () => {
+    const w = saved(1, true), b = w.bodies, i = ambushSoldier(w), at = infirmaryWell(w.def)!;
+    idle(w, 1);
+    expect(said(w, 'startled')).toBe(true);
+    expect(Math.cos(b.face[i] * Math.PI * 2 - Math.atan2(b.y[0] - b.y[i], b.x[0] - b.x[i]))).toBeGreaterThan(0.95);
+    idle(w, AMBUSH.off - 1.2);
+    expect([said(w, 'thanks'), said(w, 'toCamp'), soldierOff(w)]).toEqual([true, true, false]);
+    // a wizard who runs after him sees him all the way
+    let t = 0;
+    for (; t < T(80) && Math.hypot(b.x[i] - at.x - 22, b.y[i] - at.y - 26) > 3; t++) {
+      step(w, NONE);
+      expect(ambushSoldier(w)).toBe(i);
+      b.x[0] = b.x[i] + 5; b.y[0] = b.y[i];
+    }
+    expect(t).toBeLessThan(T(80));
+    b.x[0] = at.x - 60;
+    step(w, NONE); step(w, NONE);
+    expect(ambushSoldier(w)).toBe(-1);
+  });
+
+  it('still hurt, he waits to be healed before he goes; whole without help, he goes too', () => {
+    const w = saved(0.4, false), i = ambushSoldier(w);
+    idle(w, 10);
+    expect([ambushSoldier(w), said(w, 'thanks'), said(w, 'toCamp'), soldierOff(w)]).toEqual([i, true, false, false]);
+    w.bodies.hp[i] = w.bodies.maxHp[i];
+    idle(w, AMBUSH.off + 0.1);
+    expect([said(w, 'startled'), said(w, 'toCamp'), soldierOff(w)]).toEqual([false, true, true]);
+    const u = saved(1, false);
+    idle(u, AMBUSH.off + 0.1);
+    expect(soldierOff(u)).toBe(true);
   });
 
   it('lets the soldier fall if nobody helps, and the rest come for the party', () => {

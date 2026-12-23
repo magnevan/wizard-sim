@@ -2,7 +2,7 @@
  * The hurt on the road up (sim wayside.ts), posed from w.inf alone. One sits along the ledge's bench, bent over his
  * bandaged leg (tools/sprites-3d/bench_moves.py), and stands up from it once mended; at the ramp's foot she holds him up, his arm over her shoulders and one
  * foot off the ground (tools/sprites-3d/pair_moves.py), till both are
- * well. Then their own walk takes them down the road.
+ * well. Whoever couldn't walk tries the leg with two hops, and then their own run takes them down the road.
  */
 import { WAYSIDE, setOff, wayfarerOf, wellSince, type World } from '@wizard-sim/sim';
 import type { BodyFx } from './fx/infusion';
@@ -15,6 +15,13 @@ const SEAT_UP = 0.1, RISE_S = 1.6, FORWARD = 0.8, LEG_S = 3, PAIR_S = 3;
 const smooth = (u: number): number => { const c = Math.min(1, Math.max(0, u)); return c * c * (3 - 2 * c); };
 /** Back and forth between a and b, once every `s` seconds. */
 const sway = (a: number, b: number, s: number, t: number): number => a + (b - a) * (0.5 - 0.5 * Math.cos((t / s) * Math.PI * 2));
+
+/** s one hop takes, and how high it goes (u). */
+const HOP_S = 0.38, HOP = 0.32;
+/** u off the ground, `t` s into `n` hops one after another. */
+export const hops = (t: number, n: number): number => (t > 0 && t < HOP_S * n ? HOP * Math.abs(Math.sin((t / HOP_S) * Math.PI)) : 0);
+/** s after they are well that the one who couldn't walk tries the leg. */
+const TRIES_AT = 1.8;
 
 /** How far wayfarer k has got up, 0 to 1. */
 const risen = (w: World, k: number, alpha: number): number => { const t = wellSince(w, k); return t ? smooth((t + alpha) / 60 / RISE_S) : 0; };
@@ -32,7 +39,8 @@ export function wayfarerBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   const k = wayfarerOf(w, i);
   if (k < 0) return null;
   const p = WAYSIDE[k], up = risen(w, k, alpha), now = (w.clock[0] + alpha) / 60 + k * 1.3;
-  const pose: BodyFx = { lift: 0, lean: 0, away: [1, 0], flash: 0, move: 'standup', t: sway(UP.still, UP.end, 2.2, now), walk: setOff(w, k) ? 'whole' : undefined, props: [] };
+  const tries = p.holds !== 'holds' && wellSince(w, k) ? hops((wellSince(w, k) + alpha) / 60 - TRIES_AT, 2) : 0;
+  const pose: BodyFx = { lift: tries, lean: 0, away: [1, 0], flash: 0, move: 'standup', t: sway(UP.still, UP.end, 2.2, now), walk: setOff(w, k) ? 'whole' : undefined, props: [] };
   // (one clock for both, as each has hold of the other)
   if (p.holds) return up > 0 ? pose : { ...pose, move: p.holds, t: ((w.clock[0] + alpha) / 60) % PAIR_S };
   const off = wayfarerSeat(w, i, alpha);

@@ -5,7 +5,7 @@
  * card is plain DOM text beside the cursor. A start, to grow as the game does.
  */
 import { rules, type Element } from '@wizard-sim/rules';
-import { gateWho, ARCHETYPES, CELL, DEVICE, GUARD, GUARD_EL, GUARD_NAME, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, N_EL, SURF, TERRAIN, WALL, WARD, terrainNear, elementName, isPropWall, type World } from '@wizard-sim/sim';
+import { gardenBody, gateWho, ARCHETYPES, CELL, DEVICE, GUARD, GUARD_EL, GUARD_NAME, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, N_EL, SURF, TERRAIN, WALL, WARD, terrainNear, elementName, isPropWall, type World } from '@wizard-sim/sim';
 import type { ViewCamera } from './game-view';
 
 const HOVER = 0.9;
@@ -103,6 +103,7 @@ export class Inspect {
     const w = this.world, b = w.bodies, s = w.seats;
     const k = b.kind[i], acts = gateWho(w, i);
     if (acts) return [acts === 'goblin' ? 'A goblin that got in' : 'A hurt guard'];
+    if (gardenBody(w) === i) return ['A goblin that got in'];
     const a = ARCHETYPES[b.arch[i]];
     const name = k === KIND.wizard ? `Player ${i + 1}` : k === KIND.dummy ? 'Training dummy' : k === KIND.ally ? `${a?.name || 'Ally'} (on your side)` : a?.name || 'Enemy';
     const out = [name, `Health ${Math.ceil(b.hp[i])} / ${Math.round(b.maxHp[i])}`];

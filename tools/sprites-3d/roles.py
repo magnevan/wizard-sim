@@ -23,7 +23,7 @@ ROLES = {
     # slash; only the thrust is kept (the user, 2026-11-17: "seems like two combined things"), easing back to the legs after
     'shieldbearer': {'walk': 'walking', 'run': 'running', 'attack': ['thrust_slash', 'shield_push'], 'death': 'knock_down', 'loops': BAND,
                      'tune': {'thrust_slash': {'hit': 8, 'end': 10}}},
-    'hooker': {'walk': 'walking', 'run': 'running', 'attack': ['crouch_pull_and_throw'], 'death': 'knock_down', 'loops': BAND, 'grade': (0.84, 0.93, 0.9)},
+    'hooker': {'walk': 'walking', 'run': 'running', 'attack': ['crouch_pull_and_throw'], 'death': 'knock_down', 'loops': {**BAND, 'lug': 'lug'}, 'grade': (0.84, 0.93, 0.9)},
     'chieftain': {'walk': 'walking', 'run': 'running', 'attack': ['heavy_hammer_swing'], 'death': 'knock_down', 'loops': {'rise': 'fall_arise'}},
     # the wizard: the staff's shove and weapon Strike as its attack; spell moves as one-shots with a release frame
     # (`casts`, found like an attack's hit), gathering as a loop (`loops`, the whole clip)
@@ -66,7 +66,7 @@ ROLES = {
         # the start court's teacher and two graduates (view3d/teaching.ts)
         'master': ('read', 'say'), 'graduate-1': ('watch', 'after', 'cheer'), 'graduate-2': ('watch', 'after', 'cheer')}.items()},
     'groundskeeper': {'walk': 'walking', 'run': 'running', 'attack': [],
-                      'loops': {'idle': 'idle', 'weed': 'pull_radish', 'look': 'long_breathe'}},
+                      'loops': {'idle': 'idle', 'weed': 'pull_radish', 'look': 'long_breathe', 'point': 'point'}},
     # the wounded: Toss_and_Turn lies the other way round from the other bed clips (head to the feet's end; README)
     **{w: {'walk': 'walking', 'run': 'running', 'attack': [],
            'loops': {'sleep': 'sleep_normally', 'groan': 'groan_holding', 'toss': 'toss_and_turn', 'sitlie': 'sit_lie_bed',

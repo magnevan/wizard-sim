@@ -3,7 +3,7 @@
  * clear the field. They change world state from outside step(), so a run that used them no
  * longer replays from its inputs alone (the panel marks such runs).
  */
-import { STRUCT, T } from './config';
+import { BODY, STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
 import { forgetBody } from './infirmary';
@@ -11,7 +11,7 @@ import { atan2Turns, cosTurns, sinTurns } from './trig';
 import type { Mode } from './mode';
 import { openPortals } from './waves';
 import { openGates, restartRun } from './survive';
-import { AI, GUARD_NAME, KIND, MAX_PORTALS, MAX_SEATS, PHASE_ENC, fillSeat, type World } from './world';
+import { AI, GUARD_NAME, KIND, MAX_PORTALS, MAX_SEATS, PHASE_ENC, TEAM, fillSeat, spawnBody, type World } from './world';
 import { spawnAlly, spawnEnemy } from './spawn';
 import { GUARD_EL, conjureGuard } from './guards';
 import { tickRules } from './director';
@@ -26,6 +26,11 @@ export function devSpawnAlly(w: World, arch: number, x: number, y: number): numb
   return spawnAlly(w, arch, x, y);
 }
 
+/** A training dummy at (x, y), like the practice ground's: it never dies (body-ticks.ts tickHealth). */
+export function devSpawnDummy(w: World, x: number, y: number): number {
+  return spawnBody(w, -1, KIND.dummy, TEAM.enemies, x, y, BODY.dummyHp, BODY.dummyRadius);
+}
+
 export function devRefillRunes(w: World, seat: number): void {
   fillSeat(w, seat);
 }
@@ -37,7 +42,9 @@ export function devHeal(w: World, seat: number): void {
 
 export function devClearEnemies(w: World): void {
   const b = w.bodies;
-  for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy || b.kind[i] === KIND.ally) { b.kind[i] = KIND.none; if (w.inf) forgetBody(w, i); }
+  // a room's own dummies are the first bodies its setup spawns (modes.ts): those stay, spawned ones go
+  const spawned = MAX_SEATS + w.def.dummies.length;
+  for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy || b.kind[i] === KIND.ally || (b.kind[i] === KIND.dummy && i >= spawned)) { b.kind[i] = KIND.none; if (w.inf) forgetBody(w, i); }
   for (let p = 0; p < MAX_PORTALS; p++) w.enc.left[p] = 0;
 }
 

@@ -5,7 +5,7 @@
  * mode, runes given or taken: world.ts Cheats) are world state. why: code/2026-12-22-cheats-in-the-input
  */
 import { ARCH, ARCHETYPES } from './archetypes';
-import { devClearEnemies, devHeal, devRefillRunes, devRestartRun, devSkipLull, devSpawnAlly, devSpawnEnemy, devStartWave, devStopWaves } from './dev';
+import { devClearEnemies, devHeal, devRefillRunes, devRestartRun, devSkipLull, devSpawnAlly, devSpawnDummy, devSpawnEnemy, devStartWave, devStopWaves } from './dev';
 import { EL, KEYED_EL, N_EL } from './elements';
 import { AIM_UNIT, BTN, HELD_BUTTONS, quantize, type PlayerInput } from './input';
 import { grant } from './survive';
@@ -14,7 +14,7 @@ import { CHEAT, KIND, MAX_SEATS, N_PU, PU, TEAM, concMax, runeCap, runesOf, rune
 /** What a cheat can do. Their order is their number on the wire. */
 export const CHEATS = [
   'spawn', 'ally', 'clear', 'refill', 'heal', 'infinite', 'finite', 'god', 'mortal', 'fullSigil', 'usualSigil',
-  'give', 'take', 'allRunes', 'noRunes', 'usualRunes', 'wave', 'skipLull', 'stopWaves', 'newRun', 'powerUp',
+  'give', 'take', 'allRunes', 'noRunes', 'usualRunes', 'wave', 'skipLull', 'stopWaves', 'newRun', 'powerUp', 'dummy',
 ] as const;
 export interface Cheat {
   do: (typeof CHEATS)[number];
@@ -22,7 +22,7 @@ export interface Cheat {
   who?: number;
   /** give, take: the element; spawn: the enemy (ARCH); wave: its number; powerUp: PU. 0 to 255. */
   arg?: number;
-  /** spawn, ally: where (world u). */
+  /** spawn, ally, dummy: where (world u). */
   x?: number;
   y?: number;
 }
@@ -103,6 +103,7 @@ export function applyCheat(w: World, c: Cheat): void {
   switch (c.do) {
     case 'spawn': if (arg > 0 && arg < ARCHETYPES.length) devSpawnEnemy(w, arg, x, y); break;
     case 'ally': devSpawnAlly(w, ARCH.soldier, x, y); break;
+    case 'dummy': devSpawnDummy(w, x, y); break;
     case 'clear': devClearEnemies(w); break;
     case 'refill': here((s) => devRefillRunes(w, s)); break;
     case 'heal': here((s) => heal(w, s)); break;

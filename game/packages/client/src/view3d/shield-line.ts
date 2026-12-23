@@ -22,6 +22,8 @@ type HeightAt = (x: number, y: number) => number;
 const GORGE = -4, STOREY = 1.5;
 /** u the channel keeps from a gorge's lip, and from the edge of a wall it stands on top of (it ends inside the parapet). */
 const LIP = 1.6, PARAPET = 0.1;
+/** u the channel runs on past the pylon on a ravine's brink, under the pylon's own foot. */
+const PAST = 1.5;
 /** u: about how far apart the pylons stand, and the straps across the channel. */
 const APART = 9.75, STRAP = 3.25;
 /** u past the glass's end, where the last lit pylon stands, that the channel runs on, dark: to the next pylon. */
@@ -259,9 +261,12 @@ export function shieldLine(site: BatterySite, scene: (x: number, y: number) => T
   /** The channel's light: each vertex's sim x and full colour, dark west of the glass. */
   const beds: { a: number; b: number; mesh: T.Mesh; from: number; to: number; dark: Rgb; lit: Rgb }[] = [];
   const spans = Math.round((right - left) / APART);
-  for (const s of stretchesOf(end - BEYOND, right + 1, y, heightAt)) {
+  const brink = site.brink;
+  for (const whole of stretchesOf(end - BEYOND, right + 1, y, heightAt)) {
+    // at a ravine the channel ends with the glass, just past the pylon on its brink
+    const s = !brink ? whole : whole.b > brink[1] ? { ...whole, a: Math.max(whole.a, brink[1] - PAST) } : { ...whole, b: Math.min(whole.b, brink[0] + PAST) };
     const stone = new Build(), metal = new Build(true), bed = new Build(), light = new Build(), glow = new Build(), shade = new Build(), roots: number[] = [], fans: number[] = [], g = s.g;
-    const main = s.b > right, brink = site.brink;
+    const main = s.b > right;
     // evenly from p to q, both ends included
     const upto = (p: number, q: number) => { const n = Math.max(1, Math.round((q - p) / APART)); return Array.from({ length: n + 1 }, (_, i) => p + (q - p) * i / n); };
     // (at a ravine a pylon stands on each brink, and the glass ends at it: battery-glass.ts)

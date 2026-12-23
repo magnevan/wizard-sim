@@ -2702,11 +2702,13 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   }
   // a ravine's banks, all of them at once (each leaves the river room against the others), in tiles like the scree
   const banks = data.instances.filter((it) => it.p === 'cliff.face' && it.ravine && it.pts && it.low != null) as (Inst & Bank)[];
+  if (banks.length) yield { text: 'cliffs' };
   const gorge = banks.length && RAVINE_MAT() ? ravine(banks, data.instances.filter((it) => isMasonry(it) || /^(edge|sweep)\./.test(it.p) && it.x2 != null).map((it) => [it.x, it.y, it.x2!, it.y2!])) : null;
   if (gorge) {
     const rock = (g: THREE.BufferGeometry, m: THREE.Material, name: string) => { const o = new THREE.Mesh(g, m); o.name = name; o.castShadow = o.receiveShadow = true; o.raycast = () => undefined; root.add(tag(o, 'ground')); };
     for (const g of ravineTiles(gorge.rock, SCREE_TILE, [yOf(Math.max(...banks.map((b) => b.h))), yOf(Math.min(...banks.map((b) => b.low)))], gorge.shade)) rock(g, RAVINE_MAT()!, 'ravine-rock');
     for (const g of ravineTiles([screeGeometry(gorge.boulders, yOf).getAttribute('position').array as Float32Array], SCREE_TILE)) rock(g, RIVER_MAT()!, 'ravine-boulders');
+    yield { text: 'cliffs' };
   }
   for (const it of data.instances) if (it.p.startsWith('joint.')) JOINTS.set(jkey(it.x, it.y), it);
   const bottom = yOf(Math.min(0, ...data.floors.map((f) => f.h)) - 0.4);

@@ -39,6 +39,8 @@ export const FIELD_H = 4.9;
 const CREST_DROP = 0.45;
 const SEC = 1 / 60;
 const MAX_HITS = 16, MAX_SCARS = 24;
+/** Is the running glass's front between a ravine's two brinks, where no glass stands (sim battery-glass.ts)? */
+const overRavine = (w: World, x: number): boolean => { const b = siteOf(w.def).brink; return !!b && x > b[0] && x < b[1]; };
 /** The place's long glass (sim battery-glass.ts): culled in stretches this long (u), climbing over this much behind its running front (u), and its light: cooler than the sun, so it reads as the glass's. */
 const CHUNK = 6, FRONT = 2.6, GLASS_LIGHT = 0x8fdcff;
 /** u: ground lower than this is a gorge the glass spans. */
@@ -996,7 +998,7 @@ export class ForceFields {
         SB.push(1, 0, 0, 0, 1, 0, 0, 0, 1); SA.push(a, a, a);
       }
     }
-    if (front !== undefined) this.crackle(segs.find((s) => s.owner < 0), front, t, heightAt, SH, SB, SA);
+    if (front !== undefined && !overRavine(w, front)) this.crackle(segs.find((s) => s.owner < 0), front, t, heightAt, SH, SB, SA);
     // the hits drawn now: the newest on walls still standing (or ending)
     const shown = this.hits.filter((h) => groups.has(groupKey(h.owner, h.born)) && t - h.tick * SEC >= 0).sort((a, b) => b.last - a.last);
     let nh = 0;
@@ -1077,7 +1079,7 @@ export class ForceFields {
    */
   private frontLight(w: World, heightAt: HeightAt, lights: SpellLights): void {
     const x = glassFront(w);
-    if (x === undefined || !glassRunning(w)) return;
+    if (x === undefined || !glassRunning(w) || overRavine(w, x)) return;
     const y = siteOf(w.def).wallY, h = heightAt(x + 1, y + 6), flick = 0.88 + 0.12 * Math.sin(w.clock[0] * 0.9) * Math.cos(w.clock[0] * 0.37);
     lights.add(x + 0.6, h + 1.6, y + 0.8, GLASS_LIGHT, 90 * flick, 12);
     lights.add(x + 1.5, h + 7, y + 19, GLASS_LIGHT, 900 * flick, 22);

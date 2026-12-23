@@ -16,6 +16,8 @@ import { FLAME_MODELS } from './bodies-track';
 import type { BodyFx } from './fx/infusion';
 import { stoneMaterial } from './fx/rock-mesh';
 import { MAX } from './fx/statuses';
+import { glassTry } from './glass-try';
+import { canvasTex } from '../world/kit-lights';
 import { vesselAt, wellMeshes, WELL_AT } from './shield-line';
 
 const BAR = 5;
@@ -40,7 +42,7 @@ const ON_LOGS = 2.1, CLIMB = 1.6, HOP = 0.55, HOPS = 2.2;
 /** u the wreck falls away from the line, over which last share of the burning. */
 const FALLS = 3.1, COLLAPSE = 0.15;
 /** s the wreck's flames take to go out, once it has given way: there is still fire in it for those who come for some (sim slipped.ts). */
-const DIES = 1.5;
+const DIES = 2.1;
 /** u south of the line somebody beside the cart is drawn, at least. */
 const BESIDE = 1.9;
 /** The guard sitting hurt, his sword out of his hand, held in his clip of getting up: s into it that he sits and that he is on one knee (live-pose.ts RISE takes over there), s it takes him to go down, and how far (clip s) and how often a second he breathes. */
@@ -103,6 +105,22 @@ function beside(w: World, i: number, x: number, y: number, now: number): BodyFx 
   return { lift: up * logs(w) + (stamping(w, i) ? HOP * Math.abs(Math.sin((now / 1000 + i * 0.17) * Math.PI * HOPS)) : 0), lean: 0, away: [1, 0], flash: 0 };
 }
 
+/** u the wall's light jolts the cart as it breaks against it, and how wide its flash is. */
+const JOLT = 0.22, FLASH = 6.5;
+/** The burst's picture: a hot core, a soft halo and uneven rays. */
+const burstTex = canvasTex(128, 128, (x) => {
+  const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [at, a] of [[0, 1], [0.14, 0.95], [0.26, 0.42], [0.45, 0.13], [0.6, 0.05], [0.75, 0.015], [0.88, 0.003], [1, 0]]) g.addColorStop(at, `rgba(255,255,255,${a})`);
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  for (let n = 0; n < 11; n++) {
+    const a = n * 0.571 + 0.2 * Math.sin(n * 5), long = 38 + 24 * Math.abs(Math.sin(n * 2.3)), wide = 3.6;
+    const ray = x.createRadialGradient(64, 64, 6, 64, 64, long);
+    ray.addColorStop(0, 'rgba(255,255,255,0.9)'); ray.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = ray; x.beginPath();
+    x.moveTo(64 - Math.sin(a) * wide, 64 + Math.cos(a) * wide); x.lineTo(64 + Math.cos(a) * long, 64 + Math.sin(a) * long); x.lineTo(64 + Math.sin(a) * wide, 64 - Math.cos(a) * wide); x.fill();
+  }
+});
+
 export class FlameView {
   private group = new THREE.Group();
   private cart = new THREE.Group();
@@ -112,6 +130,8 @@ export class FlameView {
   private burn: BodyBurn;
   private wood = new THREE.MeshStandardMaterial({ color: WOOD, roughness: 0.95, emissive: 0xff5a10, emissiveIntensity: 0 });
   private fill: THREE.Mesh;
+  /** Where the wall's light breaks against the cart (glass-try.ts). */
+  private flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: burstTex, color: new THREE.Color(0xffd58a).multiplyScalar(2.4), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false }));
   private light = new THREE.PointLight(0xff7a20, 0, 16, 1.4);
   private well = new THREE.Group();
   private core = new THREE.MeshBasicMaterial({ color: LAMP });
@@ -195,17 +215,18 @@ export class FlameView {
     }
     this.group.add(this.cart, this.well, ...this.zone, this.warned, this.arrows, this.safe, ...this.ditch, ...this.ropes);
     parent.add(this.group);
-    fx.add(this.burn.mesh);
+    fx.add(this.burn.mesh, this.flash);
   }
 
-  hide(): void { this.group.visible = false; this.burn.count = 0; }
+  hide(): void { this.group.visible = this.flash.visible = false; this.burn.count = 0; }
 
-  dispose(): void { this.group.removeFromParent(); this.burn.mesh.removeFromParent(); this.burn.dispose(); this.group.traverse((m) => { if (m instanceof THREE.Mesh) m.geometry.dispose(); }); for (const m of [...this.tints, this.warned.material as THREE.MeshBasicMaterial, this.safe.material as THREE.MeshBasicMaterial]) { m.alphaMap?.dispose(); m.dispose(); } }
+  dispose(): void { this.group.removeFromParent(); this.burn.mesh.removeFromParent(); this.burn.dispose(); this.flash.removeFromParent(); this.flash.material.dispose(); this.group.traverse((m) => { if (m instanceof THREE.Mesh) m.geometry.dispose(); }); for (const m of [...this.tints, this.warned.material as THREE.MeshBasicMaterial, this.safe.material as THREE.MeshBasicMaterial]) { m.alphaMap?.dispose(); m.dispose(); } }
 
   sync(w: World, now: number, world: (x: number, y: number) => THREE.Vector3): void {
     const f = w.flame, t = now / 1000, o = this.site;
     this.group.visible = flameOn(w);
     this.burn.count = 0;
+    this.flash.visible = false;
     if (!f || !flameOn(w)) return;
     // every place here is counted from the fight's origin, as in FLAME
     const ground = (x: number, y: number): THREE.Vector3 => world(o.x + x, o.y + y);
@@ -213,6 +234,13 @@ export class FlameView {
     const burned = f.wedge[FW.burned], left = f.state[FS.phase] === FLAME_PHASE.done ? Math.max(0, 1 - f.state[FS.shut] / T(DIES)) : 0, lit = !!f.wedge[FW.lit] || left > 0;
     this.cart.visible = coming !== undefined;
     this.cart.position.copy(ground((CART[0] + CART[1]) / 2, FLAME.lineY - (coming ?? 0)));
+    // the wall's light breaks against it, and it shudders
+    const met = glassTry(w)?.met ?? -1, blow = met < 0 ? 0 : Math.exp(-met * 3.2);
+    this.cart.position.x -= JOLT * blow * Math.cos(met * 34);
+    this.flash.visible = blow > 0.03;
+    this.flash.position.set(o.x + CART[1] + 0.3, this.cart.position.y + 1.4, o.y + FLAME.lineY + 0.4);
+    this.flash.scale.setScalar(FLASH * (0.6 + 0.4 * blow));
+    this.flash.material.opacity = blow;
     // burned through, it falls in over the causeway: the glass shuts clear of what is left
     this.trunks.position.z = -FALLS * (1 - standing(w));
     let stamped = false;

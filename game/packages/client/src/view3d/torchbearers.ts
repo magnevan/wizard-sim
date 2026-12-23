@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { AI, ARCH, BASIN, BASIN_PHASE, BA, BTAG, EL, EV, FTAG, KIND, MAX_BODIES, MAX_SEATS, T, basinPhase, bringsTo, byWell, clipRay, type World } from '@wizard-sim/sim';
+import { AI, ARCH, BASIN, BASIN_PHASE, BA, BTAG, EL, EV, FTAG, KIND, MAX_BODIES, MAX_SEATS, T, SLIPPED, basinPhase, bringsTo, byWell, catchesIn, clipRay, type World } from '@wizard-sim/sim';
 import { model, type Inst, type LivePose } from '../art/model-pose';
 import { pathTime } from '../art/live-pose';
 import { tag } from '../census';
@@ -29,7 +29,7 @@ const STEAM = 1.5;
 const TAU = Math.PI * 2;
 
 /** How far it stoops (radians) and how high its torch arm points; the same with straw held over its head, reaching into the cart's fire, and under the boat it lifts. */
-const HOLDS = { stoop: 0.5, torch: 1.2, carry: 1.35, snatch: [0.75, -0.35], lift: [0.6, 0.35] } as const;
+const HOLDS = { stoop: 0.5, torch: 1.2, carry: 1.35, snatch: [0.6, 0.05], lift: [0.6, 0.35] } as const;
 /** Under the boat before they lift it: u from the boat's middle, and u they keep down for the hull to cover them; how big their flames are under it. */
 const HIDES = { near: 1.6, down: 1, flame: 0.45 } as const;
 /** One beaten by Water, s: down, up on its feet by, and the run eased into over; u it is bowled over; u/s it runs; the clip of its fall by the time; s it takes to vanish at the end. */
@@ -41,8 +41,8 @@ const STRIDE = 1.1;
 
 const still = (w: World, i: number): boolean => w.bodies.frozen[i] > 0 || w.bodies.down[i] > 0;
 const isBearer = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.torchbearer;
-/** Has it come to the log cart for fire, and not got its stick yet (sim slipped.ts)? */
-const emptyHanded = (w: World, i: number): boolean => w.flame?.tag[i] === FTAG.late;
+/** Has it come to the log cart to light its stick there (sim slipped.ts)? */
+const atCart = (w: World, i: number): boolean => w.flame?.tag[i] === FTAG.late;
 /** Is it one of the two under the boat as the water comes, lifting it to look out (sim basin.ts)? */
 const peeks = (w: World, i: number): boolean => !!w.basin && w.basin.tag[i] === BTAG.last && basinPhase(w) === BASIN_PHASE.lesson && w.basin.state[BA.t] < T(BASIN.peeks);
 /** How far down it keeps, u: under the stranded boat, until that is lifted. */
@@ -53,7 +53,9 @@ function hides(w: World, i: number): number {
   return HIDES.down * Math.max(0, Math.min(1, 2 * (1 - d / HIDES.near)));
 }
 /** Can a torch be seen in its hand, and does it burn? */
-const bare = (w: World, i: number): boolean => emptyHanded(w, i) || bringsTo(w, i) >= 0;
+const bare = (w: World, i: number): boolean => bringsTo(w, i) >= 0;
+/** How far its stick has caught, 0 to 1. */
+const caught = (w: World, i: number): number => (atCart(w, i) ? Math.max(0, 1 - Math.max(0, catchesIn(w, i)) / SLIPPED.flares) : 1);
 
 /** How it holds itself over what every goblin does: stooped, its torch up; its arm is its own while it strikes. */
 export function torchbearerBodyFx(w: World, i: number, alpha: number): BodyFx | null {
@@ -64,7 +66,7 @@ export function torchbearerBodyFx(w: World, i: number, alpha: number): BodyFx | 
   const free = ai === AI.windup ? 1 - Math.min(1, t / 0.15) : ai === AI.cooldown ? Math.max(0, Math.min(1, (t - 0.35) / 0.3)) : 1;
   if (peeks(w, i)) return { ...fx, stoop: HOLDS.lift[0], reach: [1, 1, HOLDS.lift[1]] };
   if (bringsTo(w, i) >= 0) return { ...fx, stoop: 0.2, reach: [1, 1, HOLDS.carry] };
-  if (emptyHanded(w, i)) return Math.hypot(b.vx[i], b.vy[i]) < 1 ? { ...fx, stoop: HOLDS.snatch[0], reach: [1, 1, HOLDS.snatch[1]] } : { ...fx, stoop: HOLDS.stoop };
+  if (atCart(w, i)) return Math.hypot(b.vx[i], b.vy[i]) < 1 ? { ...fx, stoop: HOLDS.snatch[0], reach: [0, 1, HOLDS.snatch[1]] } : { ...fx, stoop: HOLDS.stoop, reach: [0, 1, HOLDS.torch] };
   return { ...fx, stoop: HOLDS.stoop, reach: [0, free, HOLDS.torch + 0.08 * Math.sin(w.clock[0] / 9 + i * 2)] };
 }
 
@@ -91,6 +93,8 @@ function strawHump(): THREE.BufferGeometry {
   for (const x of [-0.14, 0.12]) parts.push(painted(new THREE.TorusGeometry(0.44, 0.032, 5, 22).rotateY(Math.PI / 2).translate(x, 0, 0), 0x6b3f1d));
   return mergeGeometries(parts);
 }
+/** How big the bundle is drawn, how far up from the hips to the neck, and u behind them: low enough for the ears and the head to stand clear of it. */
+const BUNDLE = { size: 0.68, up: 0.45, back: 0.34 } as const;
 /** A stick with its head wrapped in rag, gripped at 0, up along +y: TIP u to where its flame stands. */
 const TIP = 0.8;
 function torchStick(): THREE.BufferGeometry {
@@ -227,8 +231,8 @@ export class TorchbearersView {
     for (const p of this.puff) p.w = 99;
     for (const d of bodies.drawn(w, ARCH.torchbearer)) {
       if (n >= MAX) break;
-      const alive = d.dead < 0, low = alive && peeks(w, d.who), lit = alive ? (b.frozen[d.who] ? 0 : Math.max(0.15, 1 - 0.95 * d.wet)) * (low ? HIDES.flame * lifted(w)[0] : 1) : Math.max(0, 1 - d.dead / 0.4), empty = alive && bare(w, d.who);
-      const tip = this.gear(d.inst, d.wet, !empty, d.dead < 0 ? 0 : Math.min(1, d.dead / 0.4), d.dead, 1, low ? 0.1 : 0.9);
+      const alive = d.dead < 0, low = alive && peeks(w, d.who), lit = alive ? (b.frozen[d.who] ? 0 : Math.max(0.15, 1 - 0.95 * d.wet)) * (low ? HIDES.flame * lifted(w)[0] : 1) * caught(w, d.who) : Math.max(0, 1 - d.dead / 0.4), empty = alive && bare(w, d.who);
+      const tip = this.gear(d.inst, d.wet, !empty, d.dead < 0 ? 0 : Math.min(1, d.dead / 0.4), d.dead, 1, low ? 0.1 : alive && atCart(w, d.who) ? 0 : 0.9);
       if (!tip) continue;
       const speed = alive && !still(w, d.who) ? Math.hypot(b.vx[d.who], b.vy[d.who]) : 0;
       this.at[n].set(simX(tip.x), tip.y, simY(tip.z), empty ? 0 : lit);
@@ -268,8 +272,8 @@ export class TorchbearersView {
     // the back's own frame, whatever way it lies: up it, to its right, and out ahead
     const up = neck.clone().sub(hips).normalize(), side = right.clone().sub(left), ahead = up.clone().cross(side).normalize();
     side.crossVectors(ahead, up);
-    const sag = 1 - 0.28 * wet, at = hips.lerp(neck, 0.72).addScaledVector(ahead, -0.44).addScaledVector(up, 0.02 - 0.12 * wet);
-    this.straw.setMatrixAt(this.bundles, M.compose(at, Q.setFromRotationMatrix(BASIS.makeBasis(ahead, up, side)), S.set(size, size * sag, size)));
+    const bulk = BUNDLE.size * size, sag = 1 - 0.28 * wet, at = hips.lerp(neck, BUNDLE.up).addScaledVector(ahead, -BUNDLE.back).addScaledVector(up, 0.02 - 0.12 * wet);
+    this.straw.setMatrixAt(this.bundles, M.compose(at, Q.setFromRotationMatrix(BASIS.makeBasis(ahead, up, side)), S.set(bulk, bulk * sag, bulk)));
     this.straw.setColorAt(this.bundles++, TINT.copy(DRY).lerp(SODDEN, Math.min(1, wet * 1.1)));
     // the torch follows the forearm, and is kept rather upright while it is held
     const along = hand.clone().sub(elbow).normalize();

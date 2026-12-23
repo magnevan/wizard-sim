@@ -139,6 +139,7 @@ export class BodySigils {
 function aura(B: Batch, x: number, z: number, t: number, power: number, pal: Pal, id: number, cycle: number, vx: number, vz: number) {
   const g = B.ground(x, z);
   const k = power * (0.94 + 0.06 * Math.cos(tau * cycle));
+  if (id === EL.life) return regeneration(B, x, g, z, t, k, pal);
   B.ring(B.tintBuf, x, z, 0, 1.48, pal.deep, 0.78 * k, pal.mid, 0);
   B.blob(B.glowBuf, x, g + 0.4, z, 1.38, pal.mid, 0.42 * k);
 
@@ -146,34 +147,38 @@ function aura(B: Batch, x: number, z: number, t: number, power: number, pal: Pal
   if (id === EL.lightning) return; // Lightning draws the body arcs with the enemy bolts.
   if (id === EL.cold || id === EL.ice || id === EL.water) return vapour(B, x, g, z, t, k, pal, id !== EL.water);
 
-  if (id === EL.fire) return flames(B, x, g, z, t, k);
-  const hot: RGB = pal.light;
-  for (let i = 0; i < 19; i++) {
-    // Each emission grows from the hem, then its foot catches up to its tip.
-    const phase = t * 0.77 * (0.72 + 0.56 * hash(i + 19)) + hash(i + 71);
+  if (id === EL.fire) flames(B, x, g, z, t, k);
+}
+
+/**
+ * Regeneration (Sigil + Life on a wizard) stays on for a long time, so it is quiet: a faint green on the floor, a few
+ * soft wisps off the hem, and small pluses rising slowly beside the body, a few in sight at any moment.
+ * why: design/2026-12-23-quiet-regeneration-aura
+ */
+function regeneration(B: Batch, x: number, g: number, z: number, t: number, k: number, pal: Pal) {
+  B.ring(B.tintBuf, x, z, 0, 1.25, pal.deep, 0.5 * k, pal.mid, 0);
+  B.blob(B.glowBuf, x, g + 0.3, z, 1.05, pal.mid, 0.13 * k);
+  for (let i = 0; i < 5; i++) {
+    const phase = t * (0.3 + 0.14 * hash(i + 19)) + hash(i + 71);
     const f = phase % 1, seed = i + 97 * Math.floor(phase);
-    const a = tau * (i + hash(seed)) / 19;
-    const height = (0.94 + hash(seed + 47) * 1.58) * (1 - 0.54 * Math.max(0, Math.sin(a)));
-    const foot = f ** 3, tip = 1.25 * (1 - (1 - f) ** 3) + 0.25 * f;
-    const path = (v: number) => {
-      const wave = Math.sin(7 * v - 7.3 * t + seed + 0.65 * Math.sin(11 * t + i));
-      const radius = 0.38 + 0.42 * Math.sin(v * 2.5) + v * (0.21 + 0.17 * wave);
-      return polar(x, g + 0.06 + v * height, z, radius, a + 0.36 * v + 0.23 * wave);
-    };
-    const fold = Array.from({ length: 14 }, (_, j) => path(foot + (tip - foot) * j / 13));
-    const width = Math.sin(Math.PI * f) ** 0.6;
-    const strength = k * Math.min(1, f * 6, (1 - f) * 6);
-    B.ribbon(B.veilBuf, fold, 1.05 * width, pal.deep, 0.71 * strength, pal.mid, 0, 0.01);
-    B.ribbon(B.veilBuf, fold, 0.64 * width, pal.mid, 0.86 * strength, pal.mid, 0, 0.02);
-    B.ribbon(B.veilBuf, fold, 0.15 * width, hot, strength, pal.mid, 0.32 * strength, 0.002);
-    const p = path(tip);
-    const glint = k * Math.sin(Math.PI * f);
-    if (id === EL.life) {
-      B.blob(B.glowBuf, ...p, 0.16, pal.mid, 0.8 * glint);
-      for (const [dx, dy] of [[0.15, 0], [0, 0.15]]) {
-        const arm = (s: number): V3 => [p[0] + s * dx, p[1] + s * dy, p[2] - s * dy * 0.7];
-        B.ribbon(B.veilBuf, [arm(-1), arm(1)], 0.101, hot, glint);
-      }
+    const a = tau * (i + 0.6 * hash(seed)) / 5;
+    // Thin at both ends, so a wisp never shows a cut.
+    const wisp = Array.from({ length: 13 }, (_, j) => polar(x, g + 0.08 + 0.9 * f + 0.075 * j, z, 0.76 + 0.1 * Math.sin(0.3 * j + seed), a + 0.05 * j));
+    const strength = 0.55 * k * Math.sin(Math.PI * f);
+    B.ribbon(B.veilBuf, wisp.slice(0, 7), 0.05, pal.mid, 0, pal.mid, strength, 0.42);
+    B.ribbon(B.veilBuf, wisp.slice(6), 0.42, pal.mid, strength, pal.mid, 0, 0.05);
+  }
+  const R = B.right, U = B.up;
+  for (let i = 0; i < 4; i++) {
+    const phase = 0.36 * t + i / 4, f = phase % 1, turn = Math.floor(phase);
+    // Alternate sides of the body as the camera sees it, where the robe can't cover them.
+    const side = (i % 2 ? 1 : -1) * (0.78 + 0.2 * hash(i + 31 * turn)), h = 0.35 + 1.75 * f;
+    const p: V3 = [x + R.x * side, g + h, z + R.z * side + 0.25];
+    const strength = k * Math.min(1, f * 5, (1 - f) * 4), arm = 0.15;
+    B.blob(B.glowBuf, ...p, 0.2, pal.mid, 0.4 * strength);
+    for (const D of [R, U]) {
+      const end = (n: number): V3 => [p[0] + n * arm * D.x, p[1] + n * arm * D.y, p[2] + n * arm * D.z];
+      B.ribbon(B.veilBuf, [end(-1), end(1)], 0.1, pal.light, 0.9 * strength);
     }
   }
 }

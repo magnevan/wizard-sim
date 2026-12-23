@@ -4,9 +4,17 @@
  * two share one picture as the laid stones' shader has no texture unit left. why: code/2026-12-19-bake-drift-shade
  */
 
-/** GLSL: the value noise (clH, clN) the clouds, leaf clusters and drift shade are made of. */
+/**
+ * GLSL: the value noise (clH, clN) the clouds, leaf clusters and drift shade are made of. The hash is whole-number
+ * arithmetic on q in tenths, so every graphics card draws the same pattern: sin() of a large number differs from card
+ * to card. why: code/2026-12-23-one-leaf-pattern-everywhere
+ */
 export const NOISE_GLSL = `
-float clH(vec2 q) { return fract(sin(dot(q, vec2(41.3, 289.1))) * 15731.7431); }
+float clH(vec2 q) {
+  uvec2 v = uvec2(ivec2(floor(q * 10.0 + 0.5))) * uvec2(1597334677u, 3812015801u);
+  uint h = (v.x ^ v.y) * 1597334677u; h = (h ^ (h >> 16)) * 2246822519u;
+  return float((h ^ (h >> 13)) >> 8) / 16777216.0;
+}
 float clN(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(clH(i), clH(i + vec2(1.0, 0.0)), f.x), mix(clH(i + vec2(0.0, 1.0)), clH(i + vec2(1.0, 1.0)), f.x), f.y); }
 `;

@@ -1,6 +1,6 @@
 /**
  * What gets in at the shield fight (flame.ts), in the opening: three small goblins. As the burning log cart is about to give way they
- * run up to it from the goblins' side; as it does they snatch burning sticks out of it, run past the wizards through the gap the
+ * run up to it from the goblins' side, round its two ends; as it does they hold sticks into the fire, one after the other, and run past the wizards through the gap the
  * wall is closing, and away down the ramp and round onto the road to the dry basin, leaving small fires that mark the way. Down there they wait for somebody to see them, and run
  * on. Meanwhile the young guard comes up the ramp to say what got past.
  * why: design/2026-12-23-goblins-with-torches
@@ -21,10 +21,10 @@ type Pt = readonly [number, number];
 export const SLIPPED = {
   /** The middle of the ramp, x, and where it begins. */
   ramp: -32, rampTop: 13,
-  /** How much of the cart has burned (a share) when they come, where they stop at it (u from its middle, and from the line), how far north they come from, and u/s they come at. */
-  come: 0.83, seats: [[-2.6, -1.9], [2.6, -1.9], [0, -2.1]], from: 12, pace: 6.2,
-  /** s from the cart giving way that they take to pull a stick out of it, u/s they run past at, and how near the line they have to be to reach one, u. */
-  snatch: 0.55, cross: 6.2, reach: 2.6,
+  /** How much of the cart has burned (a share) when they come, where they stand at its ends (u from its middle, and from the line), where the last steps up to once the one before it has gone, x they come from and how far north, u each is behind the one before, and u/s they come at. */
+  come: 0.82, seats: [[4.2, -1.3], [-4.3, -1.2], [-5.6, -0.8]], next: [-4.35, -1.2], side: 3.5, from: 12, behind: 1.2, pace: 6.2,
+  /** s from the cart giving way that each one's stick has caught, u/s they run past at, how near its place it has to be for that, u, and s the stick takes to flare up. */
+  catches: [0.35, 0.95, 1.5], cross: 6.2, reach: 0.8, flares: 0.25,
   /** s after the wall sets off again by which one that isn't over the line is left outside, and makes off. */
   barred: 3,
   /** Their way from the cart: down the ramp, over the corner of the lawn and along the road, to the burning handcart at the water well (basin.ts), where they are lost among the others. */
@@ -57,22 +57,36 @@ const tagged = (w: World, tag: number, i: number): boolean => w.flame!.tag[i] ==
 /** Does body i belong to those that got in, or that have come to the cart for fire? The fight's own rules leave it alone. */
 export const isTorchbearer = (w: World, i: number): boolean => tagged(w, FTAG.slipped, i) || tagged(w, FTAG.late, i);
 
-function send(w: World, x: number, y: number, sx: number, sy: number): void {
-  const o = flameSite(w.def)!, f = w.flame!, i = spawnEnemy(w, ARCH.torchbearer, o.x + x, o.y + y, { face: 0.25 });
+function send(w: World, k: number): void {
+  const o = flameSite(w.def)!, f = w.flame!, [sx, sy] = SLIPPED.seats[k], x = mid() + Math.sign(sx) * SLIPPED.side;
+  const i = spawnEnemy(w, ARCH.torchbearer, o.x + x, o.y + FLAME.lineY - SLIPPED.from - k * SLIPPED.behind, { face: 0.25 });
   if (i < 0) return;
-  f.tag[i] = FTAG.late; f.spotX[i] = sx; f.spotY[i] = sy; w.bodies.speedMult[i] = SLIPPED.pace / ARCHETYPES[ARCH.torchbearer].speed;
+  f.tag[i] = FTAG.late; f.spotX[i] = mid() + sx; f.spotY[i] = FLAME.lineY + sy; w.bodies.speedMult[i] = SLIPPED.pace / ARCHETYPES[ARCH.torchbearer].speed;
 }
 
 /** Is body i waiting at the cart for its fire? A party's own Fire on the cart reaches it there, and does it no harm (Mode.spares): three get in, whoever burns the cart. */
 export const waitsForFire = (w: World, i: number): boolean => tagged(w, FTAG.late, i);
 
+/** Which of the three body i is, by its place at the cart. */
+const which = (w: World, i: number): number => { const k = SLIPPED.seats.findIndex(([x]) => w.flame!.spotX[i] === mid() + x); return k < 0 ? SLIPPED.seats.length - 1 : k; };
+/** s until the stick of body i, which waits at the cart, has caught: Infinity while the cart stands or it isn't at its place. */
+export function catchesIn(w: World, i: number): number {
+  const f = w.flame!, o = flameSite(w.def)!, b = w.bodies;
+  if (f.state[FS.phase] !== FLAME_PHASE.done || len(b.x[i] - o.x - f.spotX[i], b.y[i] - o.y - f.spotY[i]) > SLIPPED.reach) return Infinity;
+  return SLIPPED.catches[which(w, i)] - f.state[FS.shut] / 60;
+}
+/** One at its place faces the fire. */
+function atFire(w: World, i: number): void {
+  const f = w.flame!, b = w.bodies, o = flameSite(w.def)!, x = b.x[i] - o.x, y = b.y[i] - o.y;
+  if (len(x - f.spotX[i], y - f.spotY[i]) < SLIPPED.reach) b.face[i] = atan2Turns(FLAME.lineY - 1 - y, mid() + (x - mid()) / 2 - x);
+}
 /** The cart is nearly through: they come for its fire. */
 function come(w: World): void {
   const f = w.flame!, b = w.bodies;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (waitsForFire(w, i)) { b.hp[i] = b.maxHp[i]; b.burn[i] = b.burnPool[i] = 0; }
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (waitsForFire(w, i)) { b.hp[i] = b.maxHp[i]; b.burn[i] = b.burnPool[i] = 0; atFire(w, i); }
   if (f.state[FS.drawn] || !f.wedge[FW.lit] || f.wedge[FW.burned] < SLIPPED.come) return;
   f.state[FS.drawn] = 1;
-  for (const [x, y] of SLIPPED.seats) send(w, mid() + x, FLAME.lineY - SLIPPED.from, mid() + x, FLAME.lineY + y);
+  SLIPPED.seats.forEach((_, k) => send(w, k));
 }
 
 /** How far along their way a place is, u: at its nearest point (counted from the site, as the way is). */
@@ -117,7 +131,10 @@ function runOn(w: World): number {
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (tagged(w, FTAG.late, i)) {
       n++;
-      if (st[FS.shut] < T(SLIPPED.snatch) || b.y[i] - o.y < FLAME.lineY - SLIPPED.reach) continue;
+      const k = which(w, i);
+      if (k === SLIPPED.seats.length - 1 && st[FS.shut] > T(SLIPPED.catches[k - 1])) { f.spotX[i] = mid() + SLIPPED.next[0]; f.spotY[i] = FLAME.lineY + SLIPPED.next[1]; }
+      atFire(w, i);
+      if (catchesIn(w, i) > 0) continue;
       f.tag[i] = FTAG.slipped; // it has its stick
       n--;
     }

@@ -1089,6 +1089,9 @@ def glyphs(objs, floor_u, T, G, nx, ny, placed, err, label):
 def compile_scene(sc):
     G = sc['G']; rows = sc['corners']
     T = {t['glyph']: t for t in sc['terraces']}
+    # an `unlit` paving lights itself by hand: no dressing rule stands a lamp within 10 u of it
+    unlit = [(i, j) for j, row in enumerate(rows) for i, g in enumerate(row) if T.get(g, {}).get('unlit')]
+    lit = lambda px, py: all(math.hypot(px - i, py - j) > 10 / G for i, j in unlit)
     gid = {t['glyph']: t['id'] for t in sc['terraces']}
     glyph_of = {t['id']: t['glyph'] for t in sc['terraces']}
     objs = sc.get('objects', [])
@@ -1321,7 +1324,7 @@ def compile_scene(sc):
         if up.get('edge') == 'steps' and drop > 1.0: return 'parapet'
         if up.get('edge') == 'wall': return 'wall'
         if drop < 0.01: return 'open'      # two levels at one height (woods beside a lawn): a seam, no edge piece
-        if drop <= 0.3: return 'kerb'
+        if drop <= 0.3: return 'open' if up.get('flush') else 'kerb'   # (`flush`: a side road's mouth onto a road, no kerb across it)
         if up.get('edge') == 'open': return 'open'
         if drop > 1.0 and up.get('edge') != 'parapet':
             err('unguarded', f"{up.get('name', s[2])}: a {drop:.1f} m drop at ({s[0][0]:.1f},{s[0][1]:.1f}) with edge {up.get('edge')!r}: guard it (parapet) or mark it 'open'",
@@ -1820,6 +1823,7 @@ def compile_scene(sc):
             foot = Point(px, py).buffer(fw, 12)
             ground = [u for c_, u in floor_u.items() if abs(T[c_]['h'] - h) < 1e-6 and T[c_].get('walk', True)]
             if not (bool(ground) and unary_union(ground).buffer(1e-6).contains(foot) and not any(s.intersects(foot) for s in solid)): return False
+            if pc_ not in HUNG and in_a_building(dict(p=pc_, x=px * G, y=py * G, rot=rot), inside): return False   # (the check below's own test)
             if pc_ not in STANDS:   # (a dress piece never closes a way: why: code/2026-12-17-pieces-in-the-way)
                 sf = standing_foot(dict(p=pc_, x=px * G, y=py * G, rot=rot))
                 if sf is not None and narrows(sf, h, walk_u): return False
@@ -2107,7 +2111,7 @@ def compile_scene(sc):
                     t = acc
                     while t < L:
                         px, py = ax + (bx - ax) * t / L + nx_ * inset, ay + (by - ay) * t / L + ny_ * inset
-                        if ok_at(px, py): put(rule['put'], px, py, T[s[2]]['h'], math.atan2(-ny_, -nx_), on_floor=True, post=True)
+                        if ok_at(px, py) and lit(px, py): put(rule['put'], px, py, T[s[2]]['h'], math.atan2(-ny_, -nx_), on_floor=True, post=True)
                         t += step
                     acc = t - L
             elif rule.get('along') == 'view':    # benches behind a parapet over a drop, facing out over it
@@ -2174,7 +2178,7 @@ def compile_scene(sc):
                             near = any(not b.get('up') and 'x2' not in b and abs(b.get('h', 0) - h) < 0.3 and str(b['p']).startswith(('dress.', 'vignette.'))
                                        and math.hypot(b['x'] - px * G, b['y'] - py * G) < (KIT['pieces'].get(b['p'], {}).get('footprint', [1, 1])[0] + KIT['pieces'][rule['lamp'][0]]['footprint'][0]) / 2
                                        for b in inst)
-                            if paved and not near and ok_at(px, py): put(rule['lamp'], px, py, h, math.atan2(dy_, dx_), on_floor=True, post=True)
+                            if paved and not near and ok_at(px, py) and lit(px, py): put(rule['lamp'], px, py, h, math.atan2(dy_, dx_), on_floor=True, post=True)
                         if len(inst) - n0 < 2: del inst[n0:]
             elif rule.get('at') == 'square-corner':    # an open square's corners: a shade tree in a tub, a bench, lavender
                 # {at: square-corner, mats: [floor mats], edges: [edge kinds], min_side (cells), angle: [min, max] (deg, the

@@ -122,7 +122,7 @@ STRETCHES = [
          rules=[dict(kind='groves', side='far', off=3.0, every=11.0, phase=2.0, slide=5.0, back=5.0)]),
     dict(id='s-guardhouse', name='behind the guardhouse', built=True, seed=24, sheet='court',
          line=[(89, -58), (89, -80)],
-         keep=[((72, -73), 7), ((76, -66), 7), ((76, -58), 7)],   # the young guard's way (greybox.py GUARD_WAY)
+         keep=[((72, -73), 7), ((76, -66), 7), ((76, -58), 7), ((81, -57), 7), ((87, -51), 7), ((77, -53), 8), ((93, -52), 8), ((64, -54), 3)],   # the young guard's way (greybox.py GUARD_WAY)
          rules=[dict(kind='groves', side='west', ground=('Z', 'V'), off=4.0, every=9.0, phase=3.0, size=2, slide=5.0, back=5.0)]),
     dict(id='s-shore', name='the shore walk from the infirmary to the battery road', built=True, seed=22,
          line=[(363, 55), (388, 22), (390, -48)],
@@ -164,7 +164,7 @@ STRETCHES = [
          keep=[((-46, -47), 6), ((1, -61), 6), ((94, -47), 6), ((1, -38), 5), ((9, -19), 3), ((49, -44), 10),
                ((116, -72), 17), ((108, -58), 5),   # (the guards' yard's wall and its banner)
                # the young guard's way to the main gate (greybox.py GUARD_WAY), which this place's scene doesn't have
-               *(((x, -76), 7) for x in range(2, 72, 8)), ((72, -73), 7), ((76, -66), 7), ((76, -58), 7)],
+               *(((x, -76), 7) for x in range(2, 72, 8)), ((72, -73), 7), ((76, -66), 7), ((76, -58), 7), ((81, -57), 7), ((87, -51), 7), ((77, -53), 8), ((93, -52), 8), ((64, -54), 3)],
          rules=[
              # clusters where the lawn meets the court's roads and paving, as on the yard's rim; drifts on the open lawn
              dict(kind='rims', ground=('V',), area=(-94, -80, 110, -30), edge=('T', 'X', 'W', 'Y'), every=9.0, size=(2, 3),

@@ -11,6 +11,7 @@ topic: Content pipeline
 - `greybox.py` paves his way with the road's stone and width (`GUARD_WAY`), swinging east off the north road, south of the graduation court's railing. One road lamp stands at the turn. The stretch on into the arch is narrower.
 - It is its own terrace, `t-guard-way`, because the court's place covers most of it and must `keep` it. Keeping `t-road` would also have kept every district road inside the court's large rectangle, over the court's own.
 - The terrace is `unlit`: `compile.py` stands no dressing lamp within 10 u of it. Without that the court's dressing lit the new kerbs, including a lamp at the arch mouth, which pointed the wrong way.
+- It is `flush`: no kerb runs across its mouth onto the court's road, which lies 0.15 m lower.
 - The court's planting keeps off the way by `keep` circles in `planting.py`, since the place's own scene doesn't have it.
 - The earth path and `compose.py`'s `lead-paths` are gone.
 

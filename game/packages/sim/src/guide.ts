@@ -56,7 +56,7 @@ export const LEAD = {
   from: 41,
   /** u along the route from its start where he calls out his news, on his way up to the star's south edge (the start). */
   news: 4,
-  /** u along the route the hindmost is when he talks about the machines: off the paving, with the long lawn still to cross. */
+  /** u along the route the hindmost is when he talks about the machines: as he turns off for the main gate, with the long way still to go. */
   chat: 67, /** And u short of the route's end past which he saves his breath for who she is. */ quietEnd: 35,
   /** u from the sergeant that the hindmost wizard has her well in view. */
   sees: 22,

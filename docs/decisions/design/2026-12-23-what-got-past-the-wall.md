@@ -9,14 +9,15 @@ topic: The opening and the battery
 
 **Decision.** The user approved the plan with its pictures on 2026-12-23.
 
-- **You see them get in.** As the wall sets off, three cinders run through the gap, over the strip and away down the ramp, ahead of the log cart. For those two seconds nothing else happens: the archers and their prompt wait until the last is over the line, and the view pulls out to show it. They touch nobody. They die like any other cinder, and the news and the fires come all the same, because others were through before you came.
-- **Those left outside run to your fire.** Once the cart burns, three more come and sit on its burning logs, looking out at you. That is the one hint of what draws them: nobody says it. They leave the fire alone, neither helping nor hurting it, stay on its wreck while the wall shuts, and then make off.
+- **They sit in your fire, and then they are past you.** Once the cart burns, three cinders run up and sit on its burning logs, looking out at you. That is the one hint of what draws them: nobody says it. They leave the fire alone, neither helping nor hurting it. When the cart gives way and the wall sets off across the last gap, they leap off, dash past the wizards through it and away down the ramp. They touch nobody.
 - **The young guard brings the news.** Just after the wall stands shut they come running up the ramp, the one who fetched you to the gate: "Some got past you! They're inside, and there's no water!" It is the only new line, and it waits for whoever is far off.
-- **Small fires mark the way down,** two at the top of the ramp and two at its foot, with the way between them free. They burn only while a wizard is near, and none burn on the slope for now (issue #667).
+- **They are the signpost to the well.** They drop small fires over the strip, down the ramp's east side, round the bend and along the road. At the bend they wait until a wizard can see them, then keep just ahead of whoever follows, and are lost among the others in the handcart at the well. A fire burns until the last of the party is past it. They die like any other cinder: the fires already dropped stay, and one burns at the bend whatever happens, in the picture from the ramp's foot on the basin's side. No prompt says so, and no red dart at the edge of the view points at them.
 - **The opening no longer ends here:** the ramp leads down to [the Water well](2026-12-23-the-fight-at-the-water-well.md).
 
 **Measured** with scripted wizards, at the fire: one wizard 28 s (was 24), two 28 s (was 28), four 45 s (was 56).
 
-**Trade-off.** A player looking the other way misses the three. The guard's words and the fires by the ramp still say it.
+**Changed the same day, after a cold playtest** (issues #682 and #683). At first three ran in as the wall set off, about 60 u west of the pylon where everybody still stood, so a fresh player never saw them, and others sat on the cart until the wall was shut. The same player turned the wrong way at the ramp's foot and needed 81 s from the news to the basin. A scripted wizard who only walks from fire to fire now needs 20 s.
+
+**Trade-off.** Whoever kills all three on the cart sees nobody get past. The guard's words and the fire at the bend still say it.
 
 **Rejected.** Making them a second thing to fight at the cart: the fire there already has goblins to keep off it. A soldier who points them out as they run: the fight has enough words at that moment.

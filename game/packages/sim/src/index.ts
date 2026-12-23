@@ -68,7 +68,7 @@ export * from './drum';
 export * from './flame';
 export * from './ice';
 export * from './yard-fire';
-export { SLIPPED, crossing, isCinder, newsBody } from './slipped';
+export { SLIPPED, alongWay, isCinder, newsBody } from './slipped';
 export * from './basin';
 export { surfAt } from './surfaces';
 export * from './orderly';

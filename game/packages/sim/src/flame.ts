@@ -35,7 +35,7 @@ import { markerOf, type RoomDef } from './room';
 import { allDown, forgetFalls, risesAlone, tickSink } from './sink';
 import { ROUTE, grantRoute } from './route';
 import { spawnAlly, spawnEnemy } from './spawn';
-import { SLIPPED, crossing, isCinder, newsBody, newsPost, slipIn, tickSlipped } from './slipped';
+import { isCinder, newsBody, newsPost, tickSlipped } from './slipped';
 import { damageWall, drainShield, isField, rayHitsSeg, segLen } from './walls';
 import { atan2Turns } from './trig';
 import { AI, EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, PHASE, SURF, TERRAIN, WARD, concMax, newSinks, runeMax, sinkOf, type Flame, type World } from './world';
@@ -192,10 +192,10 @@ export const FS = {
   sat: 22, rising: 23,
   /** Ticks since the wall stopped at the cart, and of them those with a wizard near who isn't casting: the cart is in their picture. */
   stopped: 24, sight: 25,
-  /** What gets in (slipped.ts): ticks since the first dashed through, 1 once the late ones have been drawn to the cart, and ticks since the young guard set off with the news. */
-  slips: 26, drawn: 27, news: 28,
+  /** What gets in (slipped.ts): the fires they have dropped and those everybody is past, a bit each, 1 once they have been drawn to the cart, and ticks since the young guard set off with the news. */
+  dropped: 26, passed: 29, drawn: 27, news: 28,
 } as const;
-const FS_LEN = 29;
+const FS_LEN = 30;
 /** w.flame.wedge: the cart. */
 export const FW = { burned: 0, lit: 1, stamp: 2, feedT: 3 } as const;
 /** w.flame.tag: what a body is here. */
@@ -630,7 +630,6 @@ function nearing(w: World, i: number): boolean {
 /** The archers: a shout, a wait, the ranks, and the next shout, for as long as somebody is out in the open and nobody has been at the cart. */
 function volleys(w: World): void {
   const st = w.flame!.state;
-  if (!st[FS.volley] && crossing(w)) return; // (for that moment those running in are all there is)
   if (st[FS.warning]) st[FS.warning]++;
   else for (let s = 0; s < MAX_SEATS; s++) if (!st[FS.warning] && !st[FS.held] && nearing(w, s)) { st[FS.warning] = 1; note(w, 'Loose!', FLAME.archers[5][0], FLAME.archers[5][1]); }
   if (!shooting(w)) return;
@@ -718,7 +717,7 @@ function restart(w: World): void {
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (f.tag[i] === FTAG.heap) b.burn[i] = b.burnPool[i] = b.lastHit[i] = 0;
   f.wedge[FW.lit] = 0;
   st[FS.wave] = -T(FLAME.first); st[FS.out] = st[FS.volley] = st[FS.volleys] = st[FS.held] = st[FS.empty] = st[FS.crossed] = st[FS.came] = st[FS.hands] = st[FS.drawn] = 0;
-  if (!glassStopped(w)) st[FS.pushed] = st[FS.slips] = 0;
+  if (!glassStopped(w)) st[FS.pushed] = 0;
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!s.active[i]) continue;
     const [x, y] = well && o.grey ? w.starts[i] : well ? [o.x + o.well[0] + 14 + (i & 1) * 2, o.y + 9 + (i >> 1) * 2] : [o.x + FLAME.retry[i][0], o.y + FLAME.retry[i][1]];
@@ -806,10 +805,7 @@ function scatter(w: World): void {
   f.state[FS.shut]++; // (it counts on: wallShut)
   if (running) closeGlass(w, 1, glassEnd(w), at(w).from);
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
-    if (b.kind[i] !== KIND.enemy || f.tag[i] === FTAG.none || f.tag[i] === FTAG.slipped) continue;
-    if (f.tag[i] === FTAG.late) { if (f.state[FS.shut] < T(SLIPPED.stay)) continue; f.spotX[i] = CART_MID; }
-    // (one whose way a pane bars goes out there)
-    if (b.arch[i] === ARCH.cinder && f.state[FS.shut] > T(SLIPPED.stay + SLIPPED.off)) b.hp[i] = 0;
+    if (b.kind[i] !== KIND.enemy || f.tag[i] === FTAG.none || isCinder(w, i)) continue;
     flee(w, i);
   }
 }
@@ -822,7 +818,6 @@ function flee(w: World, i: number): void {
 /** The cart's run onto the road: two goblins push it from behind, then make off. */
 function pushCart(w: World): void {
   const f = w.flame!, b = w.bodies, far = cartComing(w);
-  if (!resting(w) && glassEnd(w) < at(w).pylon) slipIn(w); // as the wall sets off
   if (far === undefined) return;
   if (far > 0 && !f.state[FS.pushed]) {
     f.state[FS.pushed] = 1;
@@ -869,6 +864,7 @@ export function flameWon(w: World): void {
   grantRoute(w, EL.shield, ROUTE.shield);
   burned(w);
   st[FS.shut] = T((FLAME.pylons[1] - shutAt(w)) / FLAME.shutPace) + 1;
+  st[FS.news] = 1; st[FS.passed] = -1; // (the news told, and its trail followed: slipped.ts)
   closeGlass(w, 1, glassEnd(w), at(w).from);
   w.events.length = 0;
 }

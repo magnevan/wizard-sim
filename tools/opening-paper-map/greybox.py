@@ -517,6 +517,11 @@ for k, (x, y, size, turn) in enumerate(LIP):
     objects.append({'kind': 'vignette', 'id': f'gully-lip-{k}', 'piece': 'dress.outcrop' if k % 3 == 0 else 'dress.lawn-stone', 'at': [cx(x), cy(y)], 'front': 'S', 'turn': round(turn), 'scale': round(size, 2),
                     'name': "broken rock on the gully's near lip"})
 
+# and on the far rim, fewer, so its turf doesn't end in one ruled line
+for k, x in enumerate((67.5, 74, 82, 93, 99, 121.5, 128, 139, 149, 157, 169, 177, 188)):
+    y = next((-228 - 0.1 * q for q in range(80) if all(grid[round(cy(-228 - 0.1 * q + dy))][round(cx(x + dx))] == '4' for dx in (-2.4, 0, 2.4) for dy in (-1.6, 1.6))), None)
+    if y is not None: objects.append({'kind': 'vignette', 'id': f'gully-rim-{k}', 'piece': 'dress.lawn-stone', 'at': [cx(x), cy(y)], 'front': 'S', 'turn': round(18 * math.sin(x * 31)), 'scale': round(0.65 + 0.3 * abs(math.sin(x * 1.1)), 2), 'name': "broken rock on the gully's far rim"})
+
 # the lawns by the ravine: rock through the turf, singly and uneven, most of it low, none in the way of the road
 for k, (x, y, big, turn) in enumerate(((250.5, -207.5, 1, 20), (247.2, -231.5, 1, -35), (253, -241, 0, 60), (247.5, -212.8, 0, 10), (252.2, -214, 0, -20), (246, -201.5, 0, 75),
                                        (209, -206.5, 1, 40), (212.5, -211.8, 0, -50), (201, -214.5, 0, 15), (207, -200.8, 0, 80))):

@@ -260,7 +260,7 @@ def world(uid, view):
     lab('gate: a wall of fire', BX + 42, BY + 31, 'middle'); lab('the well', BX + 48, BY + 56); lab('you arrive here', BX + 42, BY + 78, 'middle')
     lab('the gorge bridge:|camera zone 3×, down|on the wheel house.|South and down: to test', 204, -252, 'start', True)
     dn('The ward line', -110, -262, 'not built · 390 × 115 u')
-    lab('nine pylons, 43 u apart, from the west|woods to the falls; panels between the lit ones', -168, -224); lab('the gap: three dark pylons.|Feed Life and Fire into|their sockets', 45, -206, 'middle')
+    lab('nine pylons, 43 u apart, from the west|woods to the falls; panels between the lit ones', -168, -224); lab('the log cart in the gap:|burn it, and the wall shuts', 45, -206, 'middle')
     lab('thornspitters lob|over the line', 112, -240); lab('the guards’ line', 60, -180); lab('the field, 65 u deep:|a bigger fight than the battery,|with allies', -110, -180, 'middle')
     lab('panels flicker:|lanes open and close', -62, -206, 'middle'); lab('the academy’s back wall', -150, -154, 'middle'); lab('back gate and the bell', 30, -162)
     lab('camera zone at the back gate, 3×:|the pylons are in it now', -47, -168, 'end')
@@ -302,7 +302,7 @@ CLOSE = [   # id, title, crop, what must fit, size note, how sure
      'Built: 176 × 102 u. The road down is 176 u, about six screens.',
      'As built and as on the last drawing. The camera zone at the last bend is a proposal to test.'),
     ('ward', 'The ward line', (-200, -272, 412, 136),
-     'A line of pylons along the whole back of the academy, a gap of three dark ones, guards holding beside you, thornspitters past the line, and room for the biggest fight so far.',
+     'A line of pylons along the whole back of the academy, a gap plugged by the goblins\' log cart, archers past a dry gully, and one road through.',
      '390 × 115 u. The field is 65 u deep, down from 110, so the pylons show from the back gate.',
      'The parts come from its design. The spacing, the depth, and the line running on to the falls and the battery are mine.'),
     ('gorge', 'The gorge: the battery, the bridge and the waterworks', (112, -268, 330, 232),

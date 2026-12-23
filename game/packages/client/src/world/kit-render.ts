@@ -41,7 +41,7 @@ import { ironLantern, sharedLightGeometry, roadLamp } from './kit-lights';
 import { BatteryWell, sharedWellGeometry } from './battery-well';
 import { BANK_MAX, bankFringe, bankSide, bankStones } from './kit-bank';
 import { millWheel, type WheelSpec } from './kit-wheel';
-import { buildGround, cliffScree, type Scree, cloudify, groundFields, footGrass, GROUND_U, GROUND_VER, marginGrass, setBasinJoints, setGroundArt, setLawnMean, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
+import { buildGround, cliffScree, cloudedAs, type Scree, cloudify, groundFields, footGrass, GROUND_U, GROUND_VER, marginGrass, setBasinJoints, setGroundArt, setLawnMean, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
 import { advanceWeather, WIND_TIME } from './weather';
 import { BAKED_ONLY, CACHE_GLSL, CACHE_U, splitBaked } from './ground-cache';
 import { tag } from '../census';
@@ -301,6 +301,7 @@ function inGully(m: THREE.MeshStandardMaterial, y1: number, y0: number): THREE.M
   const k = `${m.uuid},${y1},${y0}`, had = gullyMats.get(k);
   if (had) return had;
   const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey;
+  cloudedAs(m, c);   // (in a second room the original already has the clouds)
   gullyMats.set(k, gullyShade(c, y1, y0));
   return c;
 }
@@ -1426,14 +1427,15 @@ export function sides(rings: number[][][], top: number, bottom: number, earth = 
     if (ax === bx && ay === by) continue;
     if (bank && bankFoot(ax, ay, bx, by) != null) continue;   // (its own earth, below)
     along = rockAlong(rock, ax, ay, bx, by);
+    const gully = along.find((v) => v.gully)?.gully, dusk = gully ? gully[0] + (gully[1] - gully[0]) * GULLY.to : 0;   // (a gully's side is dark by GULLY.to of its drop: aSoil -1, rockContact)
+    if (!earth && gully && dusk < top) { quad(ax, ay, top, dusk, bx, by, top, dusk, 0, -1); quad(ax, ay, dusk, bottom, bx, by, dusk, bottom, -1, -1); continue; }
     if (!earth) { quad(ax, ay, top, bottom, bx, by, top, bottom, 0); continue; }
     // the earth band, in two spans with a broken foot mid-edge, then the rock under it
     const mx = (ax + bx) / 2, my = (ay + by) / 2, ea = top - earthAt(ax, ay, tall), em = top - earthAt(mx, my, tall) * (0.6 + 0.6 * hash2(mx, my)), eb = top - earthAt(bx, by, tall);
     quad(ax, ay, top, ea, mx, my, top, em, 1.5);
     quad(mx, my, top, em, bx, by, top, eb, 1.5);
-    const gully = along.find((v) => v.gully)?.gully;
-    if (gully) {   // (dark by GULLY.to of the drop: aSoil -1, rockContact)
-      const dark = Math.min(gully[0] + (gully[1] - gully[0]) * GULLY.to, Math.min(ea, em, eb) - 0.1);
+    if (gully) {
+      const dark = Math.min(dusk, Math.min(ea, em, eb) - 0.1);
       quad(ax, ay, ea, dark, mx, my, em, dark, 0, -1); quad(mx, my, em, dark, bx, by, eb, dark, 0, -1);
       quad(ax, ay, dark, bottom, bx, by, dark, bottom, -1, -1);
       continue;

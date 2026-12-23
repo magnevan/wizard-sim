@@ -29,7 +29,7 @@ import { jumpTarget, zap } from './effects';
 import { spawnMissile } from './missiles';
 import { spawnZone } from './zones';
 import { inCone, len } from './geom';
-import { addKnock, soakOf } from './hit';
+import { addKnock, douse, soakOf } from './hit';
 import { grounded, guardRetreat } from './guards';
 import { fullMask, spawnFront } from './structures';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
@@ -292,11 +292,11 @@ export function specialTick(w: World, i: number): void {
   let runes = 0;
   for (let e = 0; e < N_EL; e++) runes += els[e];
   const heal = (ARMS.auraHeal / 60) * (1 + ARMS.specialRune * Math.max(0, runes - 1));
-  const douse = els[EL.water - 1] > 0 || els[EL.cold - 1] > 0 || els[EL.ice - 1] > 0, warmth = els[EL.fire - 1] > 0;
+  const cools = els[EL.cold - 1] > 0 || els[EL.ice - 1] > 0, wets = els[EL.water - 1] > 0, warmth = els[EL.fire - 1] > 0;
   for (let j = 0; j < MAX_SEATS; j++) {
     if (j === i || !s.active[j] || b.kind[j] !== KIND.wizard || !mendable(w, j) || b.team[j] !== b.team[i]) continue;
     if (len(b.x[j] - b.x[i], b.y[j] - b.y[i]) > ARMS.auraRange) continue;
-    if (douse) b.burn[j] = 0;
+    if (cools) b.burn[j] = 0; else if (wets) douse(w, j);
     if (warmth) { b.wet[j] = 0; b.chill[j] = 0; b.frozen[j] = 0; }
     b.hp[j] = Math.min(b.maxHp[j], b.hp[j] + heal);
     if (t % 30 === 0) w.events.push({ tick: w.clock[0], kind: 'heal', who: j, src: i, x: b.x[j], y: b.y[j], amount: ARMS.auraHeal / 2, look: EL.life });

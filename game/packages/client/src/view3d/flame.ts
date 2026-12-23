@@ -8,7 +8,7 @@
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { CART, FLAME, FLAME_PHASE, cartComing, flameOn, guardSits, hauling, KIND, type FlameSite, flameSite, FTAG, FS, FW, MAX_WALLS, T, WALL, archerShare, arrowsOf, muzzled, shelter, stamping, warnTicks, type World } from '@wizard-sim/sim';
+import { CART, FLAME, FLAME_PHASE, cartComing, flameOn, guardSits, hauling, KIND, type FlameSite, flameSite, FTAG, FS, FW, MAX_WALLS, T, WALL, archerShare, arrowsOf, muzzled, shelter, stamping, trailFires, warnTicks, type World } from '@wizard-sim/sim';
 import { arrowGeometry } from './fx/arrows';
 import { BodyBurn } from './fx/body-burn';
 import { model } from '../art/model-pose';
@@ -85,12 +85,18 @@ export function flameBodyFx(w: World, i: number, x: number, y: number, now: numb
 const logs = (w: World): number => ON_LOGS * (1 - 0.6 * w.flame!.wedge[FW.burned]) * standing(w);
 /** Where the small ones sit on them: how high, in shares of that, and how far south of the line, u, so the flames don't hide them; and on the wreck: how high, u, and how much less far than it they fall back with it. */
 const PERCH = { up: 1.15, south: 0.7, wreck: 1.2, edge: 0.3 };
-/** The small burning creatures that ran to the cart sit up on its burning logs: how high, and how far south of where the sim has them. */
+/** The leap off it as it gives way: how high, u, and from where to where, u south of the line. */
+const LEAP = { up: 1.5, from: -0.8, to: 4.5 };
+/** The flames standing on each small fire that a cinder has dropped (here and in basin.ts), as on the yard's burning straw: u along, u toward the camera, how tall and how big round. */
+export const TRAIL = [[-0.36, 0.1, 1.15, 0.42], [0.34, 0.2, 1.05, 0.4], [0.02, -0.2, 1.45, 0.46]] as const;
+/** The small burning creatures that ran to the cart sit up on its burning logs, and leap off them at the end: how high, and how far south of where the sim has them. */
 export function onCart(w: World, i: number, y: number): [number, number] {
-  if (w.flame?.tag[i] !== FTAG.late || !flameOn(w)) return [0, 0];
+  const leaps = w.flame?.tag[i] === FTAG.slipped;
+  if ((w.flame?.tag[i] !== FTAG.late && !leaps) || !flameOn(w)) return [0, 0];
   const north = flameSite(w.def)!.y + FLAME.lineY - y, k = Math.max(0, Math.min(1, 1 - (Math.abs(north) - 1.6) / CLIMB));
   const up = standing(w), fallen = PERCH.wreck * (1 - up);
-  return [k * (logs(w) * PERCH.up + fallen), k * (north + PERCH.south - (FALLS - PERCH.edge) * (1 - up))];
+  const over = leaps ? Math.max(0, Math.min(1, (-north - LEAP.from) / (LEAP.to - LEAP.from))) : 0;
+  return [k * (logs(w) * PERCH.up + fallen) + LEAP.up * Math.sin(Math.PI * over), k * (north + PERCH.south - (FALLS - PERCH.edge) * (1 - up))];
 }
 /** Where a body at the cart is drawn. */
 function beside(w: World, i: number, x: number, y: number, now: number): BodyFx | null {
@@ -238,6 +244,7 @@ export class FlameView {
       });
       this.burn.count = FIRES.length;
     }
+    else this.trail(w, t, world);
     this.light.position.z = this.trunks.position.z;
     this.light.intensity = lit ? (stamped ? 5 : 16 + 3 * Math.sin(t * 13)) : 0;
     this.bar.visible = burned > 0 && burned < 1;
@@ -252,6 +259,22 @@ export class FlameView {
     this.haul(w, t, ground);
     this.feed.visible = steady;
     this.volley(w, ground);
+  }
+
+  /** The flames on the small fires that lead down from here (sim slipped.ts). */
+  private trail(w: World, t: number, world: (x: number, y: number) => THREE.Vector3): void {
+    const { uP, uS, uS2, uClock } = this.gas;
+    let n = 0;
+    uClock.value = t;
+    for (const [x, y] of trailFires(w)) {
+      const up = world(x, y).y;
+      for (const [dx, dy, h, r] of TRAIL) {
+        if (n === MAX) break;
+        uP.value[n].set(x + dx, up + 0.15, y + dy, h); uS.value[n].set(1, 0, 0, 0); uS2.value[n].set(0, r, x * 1.3 + n * 2.7, 0);
+        n++;
+      }
+    }
+    this.burn.count = n;
   }
 
   /** The ropes from the pylon's lying arms to the goblins hauling on them, jerking as they pull. */

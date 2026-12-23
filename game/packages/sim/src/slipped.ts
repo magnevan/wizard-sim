@@ -1,10 +1,11 @@
 /**
- * What gets in at the shield fight (flame.ts), in the opening: three cinders dash through the gap ahead of the cart and
- * away down the ramp, leaving small fires that mark the way. Those too late for it sit down in the cart as it burns, and
- * are still there when the wall shuts. Then the young guard comes up the ramp to say what got past.
+ * What gets in at the shield fight (flame.ts), in the opening: three cinders that sit in the log cart as it burns. When it
+ * gives way they leap off, dash past the wizards through the gap the wall is closing, and away down the ramp and round onto
+ * the road to the dry basin, leaving small fires that mark the way. Down there they wait for somebody to see them, and run
+ * on. Meanwhile the young guard comes up the ramp to say what got past.
  * why: design/2026-12-23-what-got-past-the-wall
  */
-import { ARCH } from './archetypes';
+import { ARCH, ARCHETYPES } from './archetypes';
 import { douseBlazes, kindle } from './blazes';
 import { T } from './config';
 import { EL } from './elements';
@@ -12,21 +13,29 @@ import { turnToward } from './enemies';
 import { FLAME_PHASE, CART, FLAME, FS, FTAG, FW, flameSite, wallShut } from './flame';
 import { len } from './geom';
 import { spawnAlly, spawnEnemy } from './spawn';
-import { floorDisc } from './surfaces';
+import { floorDisc, surfAt } from './surfaces';
 import { atan2Turns } from './trig';
-import { KIND, MAX_BODIES, MAX_SEATS, type World } from './world';
+import { KIND, MAX_BODIES, MAX_SEATS, SURF, type World } from './world';
+
+type Pt = readonly [number, number];
 
 export const SLIPPED = {
-  /** How many get through, how many times their walk they run, from how far north, u between them, where on the ramp they are gone, u south, and s that anything waits for them to be over the line. */
-  through: 3, pace: 2.2, from: 13, apart: 1.5, gone: 72, across: 3,
   /** The middle of the ramp, x, and where it begins. */
   ramp: -32, rampTop: 13,
-  /** The small fires by the ramp: two at its top and two at its foot; how big; s between feeding them; their life, in shares of a floor fire's; how near a wizard has to be for them to burn at all; and how far down the slope the ones at the foot take over. */
-  fires: [[-34.5, 20], [-29, 26.5], [-35, 73], [-29, 76]], fire: 1.3, feed: 1, burns: 0.2, near: 45, foot: 45,
-  /** Where the late ones sit, u from the cart's middle and north of the line, how far off they come from, and s after the wall begins to shut that they stay, and s they have to be off. */
-  seats: [[-3, -0.8], [3.4, -0.8], [0.4, -1.3]], late: 12, stay: 7, off: 4,
-  /** The flame the cart is to them, u. */
-  cart: 4,
+  /** Where they sit, u from the cart's middle and north of the line, how far off they come from, how many times their walk they come at, and the flame the cart is to them, u. */
+  seats: [[-3, -0.8], [3.4, -0.8], [0.4, -1.3]], late: 12, pace: 2.2, cart: 4,
+  /** s after the wall sets off again by which one that isn't over the line goes out. */
+  barred: 3,
+  /** Their way from the cart: down the ramp, over the corner of the lawn and along the road, to the burning handcart at the water well (basin.ts), where they are lost among the others. */
+  way: [[-28, 0], [-31, 9], [-32, 16], [-32, 70], [-24, 76], [-14, 85], [-4, 91], [34, 91], [54, 94.5], [62.5, 104.5]] as readonly Pt[],
+  /** u between them abreast, and how far ahead on the way they look. */
+  apart: 1.1, ahead: 2.5,
+  /** The small fires they drop, as they pass, and how big each is (the ramp is narrow: along its east side); s between feeding them; their life, in shares of a floor fire's; how near a wizard has to be for them to burn; and u on from one that everybody has to be for it to be let go. */
+  fires: [[-34.4, 11, 1.3], [-29.4, 19, 1.3], [-34.4, 26.5, 1.3], [-30.9, 34, 0.8], [-30.9, 43, 0.8], [-30.9, 53, 0.8], [-30.9, 63, 0.8], [-24.5, 78, 1.3], [-12.5, 84.5, 1.3], [-1, 93, 1.3], [13, 89, 1.3], [25, 92.5, 1.3]] as readonly (readonly [number, number, number])[], feed: 1, burns: 0.5, near: 45, past: 4,
+  /** The fire at the bend, which burns even if none of them comes that far, or not within `held` s, and how far, u past it and from the way's end, they dash whoever is near. */
+  bend: 7, held: 14, until: 2, home: 42,
+  /** u/s they dash at; u off a wizard (a u down the picture counts for `tall`, as less of it shows) under which they bolt, and over which they dawdle, and stop to be seen; and u/s at each. */
+  dash: 8.8, close: 7, far: 13, lost: 19, tall: 1.6, bolt: 6.6, run: 5.4, dawdle: 2.6,
   /** s after the wall stands shut that the young guard sets off, from how far down the ramp, how near he comes to a wizard, from how near he speaks, s after which he calls out instead, and from how far. */
   news: 0.5, rises: 34, meets: 3, speaks: 10, latest: 12, calls: 55,
 } as const;
@@ -47,67 +56,101 @@ const tagged = (w: World, tag: number, i: number): boolean => w.flame!.tag[i] ==
 /** Does body i belong to those that got in, or that sit in the cart? The fight's own rules leave it alone. */
 export const isCinder = (w: World, i: number): boolean => tagged(w, FTAG.slipped, i) || tagged(w, FTAG.late, i);
 
-function send(w: World, tag: number, x: number, y: number, sx: number, sy: number): void {
+function send(w: World, x: number, y: number, sx: number, sy: number): void {
   const o = flameSite(w.def)!, f = w.flame!, i = spawnEnemy(w, ARCH.cinder, o.x + x, o.y + y, { face: 0.25 });
   if (i < 0) return;
-  f.tag[i] = tag; f.spotX[i] = sx; f.spotY[i] = sy; w.bodies.speedMult[i] = SLIPPED.pace;
+  f.tag[i] = FTAG.late; f.spotX[i] = sx; f.spotY[i] = sy; w.bodies.speedMult[i] = SLIPPED.pace;
 }
 
-/** Are they on their way in, not yet over the line? The archers and their prompt wait for it. */
-export function crossing(w: World): boolean {
-  const f = w.flame!, o = flameSite(w.def)!, t = f.state[FS.slips];
-  if (!t || t > T(SLIPPED.across)) return false;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (tagged(w, FTAG.slipped, i) && w.bodies.y[i] < o.y + FLAME.lineY + 1) return true;
-  return false;
-}
-
-/** The wall sets off for the gap: they run in ahead of it and the cart. */
-export function slipIn(w: World): void {
-  const st = w.flame!.state;
-  if (st[FS.slips]) return;
-  st[FS.slips] = 1;
-  for (let k = 0; k < SLIPPED.through; k++) { const x = mid() + (k - 1) * 1.2; send(w, FTAG.slipped, x, FLAME.lineY - SLIPPED.from - k * SLIPPED.apart, x, FLAME.lineY + 5); }
-}
-
-/** The cart burns: it draws those left outside. */
-function drawLate(w: World): void {
+/** The cart burns: it draws them. */
+function draw(w: World): void {
   const f = w.flame!, st = f.state, o = flameSite(w.def)!;
-  // (its wreck glows on under them until they go)
-  const glows = st[FS.phase] === FLAME_PHASE.done && st[FS.shut] < T(SLIPPED.stay);
-  if (!f.wedge[FW.lit] && !glows) { if (st[FS.phase] === 1) douseBlazes(w, o.x + mid(), o.y + FLAME.lineY, 1); return; }
+  if (!f.wedge[FW.lit]) { douseBlazes(w, o.x + mid(), o.y + FLAME.lineY, 1); return; }
   if (w.clock[0] % T(1) === 0) kindle(w, o.x + mid(), o.y + FLAME.lineY, SLIPPED.cart, 1.5, { src: f.tag.indexOf(FTAG.heap) });
   if (st[FS.drawn]) return;
   st[FS.drawn] = 1;
-  for (const [x, y] of SLIPPED.seats) send(w, FTAG.late, mid() + x, FLAME.lineY - SLIPPED.late, mid() + x, FLAME.lineY + y);
+  for (const [x, y] of SLIPPED.seats) send(w, mid() + x, FLAME.lineY - SLIPPED.late, mid() + x, FLAME.lineY + y);
 }
 
-/**
- * The fires by the ramp, at its top or, once somebody is well down it, at its foot. Never both, and none on the slope:
- * floor fire is drawn at one height. hack: issue #667
- */
-function feedFires(w: World): void {
-  const b = w.bodies, o = flameSite(w.def)!, foot = FLAME.lineY + SLIPPED.foot;
-  let low = -Infinity;
-  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.kind[s] === KIND.wizard && Math.abs(b.x[s] - o.x - SLIPPED.ramp) < SLIPPED.near) low = Math.max(low, b.y[s] - o.y);
-  if (low === -Infinity || low > foot + SLIPPED.near) return;
-  // (each from about when they pass it)
-  for (const [x, y] of SLIPPED.fires) if ((y > foot) === (low > foot) && w.flame!.state[FS.slips] > T(2 + y / 8)) floorDisc(w, o.x + x, o.y + y, SLIPPED.fire, EL.fire, SLIPPED.burns);
-}
-
-/** Each tick from the moment they are in. */
-export function tickSlipped(w: World): void {
-  const f = w.flame!, st = f.state, b = w.bodies, o = flameSite(w.def)!;
-  if (!st[FS.slips]) return;
-  st[FS.slips]++;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
-    if (!tagged(w, FTAG.slipped, i)) continue;
-    const y = b.y[i] - o.y;
-    // through the gap, across to the ramp, and down it
-    if (y > FLAME.lineY + 3) f.spotX[i] = SLIPPED.ramp + (f.spotX[i] - SLIPPED.ramp) * 0.97;
-    if (y > FLAME.lineY + 3) f.spotY[i] = y < SLIPPED.rampTop ? SLIPPED.rampTop + 1 : SLIPPED.gone + 5;
-    if (y > SLIPPED.gone) { b.kind[i] = KIND.none; f.tag[i] = FTAG.none; }
+/** How far along their way a place is, u: at its nearest point (counted from the site, as the way is). */
+export function alongWay(x: number, y: number): number {
+  let best = Infinity, at = 0, sum = 0;
+  for (let k = 1; k < SLIPPED.way.length; k++) {
+    const [ax, ay] = SLIPPED.way[k - 1], [bx, by] = SLIPPED.way[k], l = len(bx - ax, by - ay);
+    const f = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / (l * l))), d = len(x - ax - f * (bx - ax), y - ay - f * (by - ay));
+    if (d < best) { best = d; at = sum + f * l; }
+    sum += l;
   }
-  drawLate(w);
+  return at;
+}
+/** The place `u` along it, `side` u to its right. */
+function placeOnWay(u: number, side: number): [number, number] {
+  for (let k = 1; ; k++) {
+    const [ax, ay] = SLIPPED.way[k - 1], [bx, by] = SLIPPED.way[k], l = len(bx - ax, by - ay);
+    if (u > l && k < SLIPPED.way.length - 1) { u -= l; continue; }
+    const f = Math.min(1, u / l), dx = (bx - ax) / l, dy = (by - ay) / l;
+    return [ax + (bx - ax) * f - dy * side, ay + (by - ay) * f + dx * side];
+  }
+}
+
+/** How fast the one at (x, y), `u` along the way, runs: ahead of whoever is behind it, and not at all while nobody can see it. */
+function pace(w: World, x: number, y: number, u: number): number {
+  const b = w.bodies, o = flameSite(w.def)!, [ex, ey] = SLIPPED.fires[SLIPPED.bend], [hx, hy] = SLIPPED.way[SLIPPED.way.length - 1];
+  if (u < alongWay(ex, ey) + SLIPPED.until || u > alongWay(hx, hy) - SLIPPED.home) return SLIPPED.dash;
+  let d = Infinity;
+  for (let s = 0; s < MAX_SEATS; s++) {
+    if (!w.seats.active[s] || b.kind[s] !== KIND.wizard) continue;
+    const wx = b.x[s] - o.x, wy = b.y[s] - o.y;
+    if (alongWay(wx, wy) > u + 1) continue; // (it waits for whoever is behind it, not for those who have gone ahead)
+    d = Math.min(d, len(wx - x, (wy - y) * SLIPPED.tall));
+  }
+  return d < SLIPPED.close || d === Infinity ? SLIPPED.bolt : d < SLIPPED.far ? SLIPPED.run : d < SLIPPED.lost ? SLIPPED.dawdle : 0;
+}
+
+/** Those on their way: each drops the fires it passes. Returns how many there are. */
+function runOn(w: World): number {
+  const f = w.flame!, st = f.state, b = w.bodies, o = flameSite(w.def)!, end = SLIPPED.way[SLIPPED.way.length - 1];
+  let n = 0;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
+    if (tagged(w, FTAG.late, i)) f.tag[i] = FTAG.slipped; // off the cart
+    if (!tagged(w, FTAG.slipped, i)) continue;
+    const x = b.x[i] - o.x, y = b.y[i] - o.y;
+    if (y < FLAME.lineY && st[FS.shut] > T(SLIPPED.barred)) { b.hp[i] = 0; continue; }
+    if (len(x - end[0], y - end[1]) < 1.5) { b.kind[i] = KIND.none; f.tag[i] = FTAG.none; continue; }
+    // straight over the line first, wherever on the cart it sat
+    const u = y < FLAME.lineY + 1 ? 0 : alongWay(x, y);
+    [f.spotX[i], f.spotY[i]] = u ? placeOnWay(u + SLIPPED.ahead, (n - 1) * SLIPPED.apart) : [x + (mid() - x) * 0.3, FLAME.lineY + 4];
+    b.speedMult[i] = (u ? pace(w, x, y, u) : SLIPPED.dash) / ARCHETYPES[ARCH.cinder].speed;
+    SLIPPED.fires.forEach(([fx, fy], k) => { if (u > alongWay(fx, fy)) st[FS.dropped] |= 1 << k; });
+    n++;
+  }
+  return n;
+}
+
+/** Where the fires on their trail burn now, in the world. */
+export function trailFires(w: World): [number, number][] {
+  const st = w.flame!.state, o = flameSite(w.def)!;
+  return SLIPPED.fires.map(([x, y]): [number, number] => [o.x + x, o.y + y]).filter(([x, y], k) => (st[FS.dropped] & (1 << k)) !== 0 && surfAt(w, x, y) === SURF.fire);
+}
+
+/** The fires they dropped burn until the last of the party is past them. */
+function feedFires(w: World): void {
+  const b = w.bodies, st = w.flame!.state, o = flameSite(w.def)!;
+  let last = Infinity;
+  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.kind[s] === KIND.wizard) last = Math.min(last, alongWay(b.x[s] - o.x, b.y[s] - o.y));
+  SLIPPED.fires.forEach(([x, y, r], k) => {
+    if (!(st[FS.dropped] & ~st[FS.passed] & (1 << k))) return;
+    if (last > alongWay(x, y) + SLIPPED.past) { st[FS.passed] |= 1 << k; return; }
+    const s = nearestWizard(w, o.x + x, o.y + y);
+    if (s >= 0 && len(b.x[s] - o.x - x, b.y[s] - o.y - y) < SLIPPED.near) floorDisc(w, o.x + x, o.y + y, r, EL.fire, SLIPPED.burns);
+  });
+}
+
+/** Each tick from the moment the wall sets off for the cart. */
+export function tickSlipped(w: World): void {
+  const st = w.flame!.state;
+  if (st[FS.phase] !== FLAME_PHASE.done) { draw(w); return; }
+  if (!runOn(w) || st[FS.shut] > T(SLIPPED.held)) st[FS.dropped] |= 1 << SLIPPED.bend;
   if (w.clock[0] % T(SLIPPED.feed) === 0) feedFires(w);
   bringNews(w);
 }

@@ -4,6 +4,7 @@
  *
  * - Burning: the burning gas of the Fire wave and patch clinging to the body (fx/body-burn.ts), and embers peeling off and rising; an
  *   orange light on the body.
+ *   A scald has no flames: its body steams (fx/steam.ts).
  * - Chilled: white glints twinkling on the body (more as the chill builds) and cold breath sinking off the head.
  * - Frozen: slower, bigger glints on the ice; a pale light.
  * - Stunned: short sparks re-rolled 20 times a second, skipping every third frame.
@@ -19,6 +20,7 @@ import { ParticleBatch } from './particles';
 import { BodyBurn } from './body-burn';
 import { BodyFrost } from './body-frost';
 import { type SpellLights } from './lights';
+import { flames } from '../burning';
 import { bodyHeight } from '../hud-marks';
 
 /** Bodies with a status drawn at once (the rest wait; a screen rarely has more). The log cart's fire is made for as many (view3d/flame.ts), so the two share a program. */
@@ -217,7 +219,7 @@ export class BodyStatuses {
     let n = 0;
     for (let i = 0; i < b.kind.length && n < MAX; i++) {
       if (!b.kind[i] || b.hp[i] <= 0) continue;
-      const frozen = b.frozen[i] > 0 ? 1 : 0, burn = b.burn[i] > 0 ? (b.burnPool[i] < 10 ? 0.5 : 1) : 0;
+      const frozen = b.frozen[i] > 0 ? 1 : 0, burn = flames(w, i);
       // any chill shows (a three-rune ring leaves a light one): glints and breath by its square root, at least 0.45
       const chill = b.chill[i] > 0.04 ? Math.max(0.45, Math.sqrt(Math.min(1, b.chill[i]))) : 0, stun = b.stun[i] > 0 ? 1 : 0, wet = b.wet[i] > 0 && !frozen ? Math.max(0.35, b.soak[i] > 0 ? b.soak[i] : 1) : 0;
       const fl0 = flare(i);

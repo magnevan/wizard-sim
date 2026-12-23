@@ -19,7 +19,7 @@ import { CELL, STATUS, T } from './config';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
 import { warm } from './guards';
-import { addChill, drench, tryFreeze } from './hit';
+import { addChill, douse, drench, tryFreeze } from './hit';
 import { BTN, type PlayerInput } from './input';
 import type { Mode } from './mode';
 import type { RoomDef } from './room';
@@ -308,7 +308,7 @@ function tickWater(w: World): void {
       b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0;
       if (left <= 0) { b.x[i] = ice.outX[i]; b.y[i] = ice.outY[i]; ice.wetT[i] = 0; continue; }
       b.x[i] += (ice.outX[i] - b.x[i]) / left; b.y[i] += (ice.outY[i] - b.y[i]) / left;
-      drench(w, i); b.burn[i] = 0;
+      drench(w, i); douse(w, i);
       continue;
     }
     if (!afloat(w, i)) { ice.wetT[i] = 0; continue; }
@@ -321,7 +321,7 @@ function tickWater(w: World): void {
       }
     }
     ice.wetT[i]++;
-    drench(w, i); b.burn[i] = 0;
+    drench(w, i); douse(w, i);
     if (i >= MAX_SEATS) {
       const v = len(b.vx[i], b.vy[i]), back = v > ICE.swim ? (1 - ICE.swim / v) * DT : 0;
       b.x[i] -= b.vx[i] * back; b.y[i] -= b.vy[i] * back;

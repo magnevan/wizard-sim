@@ -15,6 +15,8 @@ export interface Payload {
   heal: boolean; scald: boolean; freeze: boolean;
   /** From a conjured weapon: its damage grows with depth, not width (hit.ts weaponRunes). */
   arm?: boolean;
+  /** From a cast spell: it hits by DAMAGE and its form's number; anything else by GEAR. */
+  spell?: boolean;
   mod: Mod;
   look: number;
   formN: number;
@@ -24,11 +26,14 @@ const MODS: Mod[] = [null, 'push', 'shatter', 'chain', 'burst'];
 
 export const modId = (m: Mod): number => (m ? MOD_ID[m] : 0);
 
-export const flagsOf = (p: Payload): number => (p.heal ? PF.heal : 0) | (p.scald ? PF.scald : 0) | (p.freeze ? PF.freeze : 0) | (p.arm ? PF.arm : 0);
+export const flagsOf = (p: Payload): number => (p.heal ? PF.heal : 0) | (p.scald ? PF.scald : 0) | (p.freeze ? PF.freeze : 0) | (p.arm ? PF.arm : 0) | (p.spell ? PF.spell : 0);
 
 export function payloadOf(spec: SpellSpec): Payload {
   return { counts: spec.counts, at: 0, heal: spec.heal, scald: spec.scald, freeze: spec.freeze, mod: spec.mod, look: spec.look, formN: spec.formN };
 }
+
+/** What a cast spell carries (Payload.spell). */
+export const spellPayload = (spec: SpellSpec): Payload => ({ ...payloadOf(spec), spell: true });
 
 /** A conjured weapon's payload, from its runes: every hit the weapon makes carries it. */
 export function weaponPayload(els: Uint8Array, seat: number): Payload {
@@ -36,11 +41,11 @@ export function weaponPayload(els: Uint8Array, seat: number): Payload {
 }
 
 export function stored(els: Uint8Array, at: number, flags: number, mod: number, look: number): Payload {
-  return { counts: els, at, heal: !!(flags & PF.heal), scald: !!(flags & PF.scald), freeze: !!(flags & PF.freeze), arm: !!(flags & PF.arm), mod: MODS[mod], look, formN: 1 };
+  return { counts: els, at, heal: !!(flags & PF.heal), scald: !!(flags & PF.scald), freeze: !!(flags & PF.freeze), arm: !!(flags & PF.arm), spell: !!(flags & PF.spell), mod: MODS[mod], look, formN: 1 };
 }
 
 export function hitOpts(p: Payload, source: number, scale: number, dirX = 0, dirY = 0, statusScale = 1, frontal = false): HitOpts {
-  return { scale, heal: p.heal, scald: p.scald, freeze: p.freeze, arm: p.arm, source, dirX, dirY, push: p.mod === 'push' ? SHAPES.push : 0, statusScale, frontal };
+  return { scale, heal: p.heal, scald: p.scald, freeze: p.freeze, arm: p.arm, spell: p.spell, source, dirX, dirY, push: p.mod === 'push' ? SHAPES.push : 0, statusScale, frontal };
 }
 
 export function hitEvent(w: World, i: number, dealt: number, look: number, src = -1): void {

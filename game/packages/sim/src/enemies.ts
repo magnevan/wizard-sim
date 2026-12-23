@@ -28,7 +28,7 @@ import { stored, type Payload } from './payload';
 import { angleDiff, len } from './geom';
 import type { Post } from './mode';
 import { HIT_KIND, addKnock, applyHit, chillSlowOf, ignite, setHitKind, slabBlock, softenBlow } from './hit';
-import { crowdedOut, fanEdge, fanFace, fanSpot, paceOf, planFan, prowl, waiting } from './fan';
+import { crowdedOut, fanEdge, fanFace, fanSpot, paceOf, planFan, prowl, prowlFace, prowlPace, rushOf, waiting } from './fan';
 import { atBarrier, clearWay, cutOff, enemyWall, steer } from './nav';
 import { guardMelee, unburnable } from './guards';
 import { keepOut } from './body-ticks';
@@ -220,13 +220,13 @@ export function tickEnemies(w: World): void {
     if (b.ai[i] === AI.approach) {
       if (live && waiting(i) && clearWay(w, b.x[i], b.y[i], sx, sy)) { // no room at its target; with a wall or a barrier between, they all come on
         const wait = prowl(w, i, sx, sy, walked);
-        if (wait.spot) { lookFrom(w, i, faced, atan2Turns(wait.spot[1] - b.y[i], wait.spot[0] - b.x[i])); move(w, i, wait.spot, t, speed * 0.7); }
+        if (wait.spot) { lookFrom(w, i, faced, prowlFace(w, i, wait.spot, sx, sy)); move(w, i, wait.spot, t, speed * prowlPace(i, d)); }
         if (!wait.far) continue;
       }
       const fan = live ? fanSpot(w, i, sx, sy, gap - a.reach) : null, look = fan && fanFace(w, i, fan, d);
       if (look !== null) lookFrom(w, i, faced, look);
       // (blind, it walks straight at the spot: no path field to the wizard)
-      const round = move(w, i, fan ?? approachSpot(w, i, t, sx, sy), live ? t : -1, speed);
+      const round = move(w, i, fan ?? approachSpot(w, i, t, sx, sy), live ? t : -1, speed * rushOf(i));
       if (round && !a.guard) lookFrom(w, i, faced, atan2Turns(b.vy[i], b.vx[i])); // going round a wall it looks where it walks, not at its target through the rock (but a shield stays towards you)
       const ranged = a.attack === ATTACK.bolt || a.attack === ATTACK.grab;
       // Walled off with no way round: a wall it's pressed against is what it attacks.

@@ -340,8 +340,8 @@
       },
     },
     earth: {
-      // D: every charged cast spends only the share you charged and refunds the rest; more runes, a longer full charge (0.4 × √n s).
-      force: () => ['Rock', `Hold to charge and let go to throw. ${CHARGE} A full charge pierces and carries the first body.`],
+      // D: every charged cast spends only the share you charged and refunds the rest; more runes, a longer full charge (0.4 × √n s; Arcane 0.6).
+      force: () => ['Rock', `Hold to charge and let go to throw. ${CHARGE} A full charge also splashes whoever stands near where it lands.`],
       area: () => ['Earthquake', 'A shockwave ring that knocks everything around you down.'],
       place: () => ['Geyser', 'The ground at the cursor rumbles, then erupts.'],
       conjure: swing('earth'),
@@ -400,7 +400,7 @@
     // Ice: a missile form, fast and spiky. A freezing spray was too strong, so Ice throws shards, not a cone.
     ice: {
       // the Shard stream (rules C, 2026-11-22, merged into D 2026-11-30); D keeps its own piercing shards (Ice is matter)
-      force: () => ['Shard stream', 'Hold Force to pour out a stream of jagged ice shards. Each bows out to one side and curves down onto the cursor, faster than any other missile. Every extra Ice fires them faster and in more lanes, two, four, six, then eight and ten. A shard stops at the first body, wall or shield it meets, so sweep the stream across a crowd. Each chills a little, enough of them freeze a wet target, and a frozen target shatters from a heavy hit.'],   // regular shards stop; empowered ones (the bow's full draw) pierce (the user, 2026-11-30)
+      force: () => ['Shard stream', 'Hold Force to pour out a stream of jagged ice shards. Each bows out to one side and curves down onto the cursor, faster than any other missile. Every extra Ice fires them faster and in more lanes, two, four, six, then eight and ten. A shard goes through the first body it meets into one more, weaker, and a wall or shield stops it, so sweep the stream across a crowd. Each chills a little, enough of them freeze a wet target, and a frozen target shatters from a heavy hit.'],   // regular shards stop; empowered ones (the bow's full draw) pierce (the user, 2026-11-30)
       area: () => ['Ice ring', 'A ring of ice spikes bursts from you. It hurts, chills a little, and freezes whoever was already wet.'],
       place: () => ['Caltrops', 'Ice spikes cover the ground at the cursor for about 10 seconds. They hurt nobody where they land, but whoever walks through them is stabbed with every step, so the further they walk the more it hurts, and standing still is safe. The spikes chill a little.'],
       conjure: swing('ice'),

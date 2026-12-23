@@ -12,7 +12,7 @@ import {
 import { anchored, damageGuard, guardBeam, resist, RES, taken, walkMult } from '../src/guards';
 import { N_EL } from '../src/elements';
 import { cellAt } from '../src/surfaces';
-import { DAMAGE } from '../src/config';
+import { GEAR } from '../src/config';
 import { compile } from '../src/compile';
 import { flagsOf, hit, hitOpts, stored, weaponPayload } from '../src/payload';
 import { PF } from '../src/world';
@@ -853,12 +853,12 @@ describe('a weapon grows with depth, not width (ARMS.deepRune, wideShare)', () =
     return 1e6 - b.hp[t];
   };
   it('each further rune of the deepest element adds deepRune of a rune', () => {
-    expect(dealt('fire', 'fire', 'fire')).toBeCloseTo(DAMAGE.fire * (1 + 2 * ARMS.deepRune));
-    expect(dealt('earth', 'earth')).toBeCloseTo(DAMAGE.earth * (1 + ARMS.deepRune));
+    expect(dealt('fire', 'fire', 'fire')).toBeCloseTo(GEAR.fire * (1 + 2 * ARMS.deepRune));
+    expect(dealt('earth', 'earth')).toBeCloseTo(GEAR.earth * (1 + ARMS.deepRune));
   });
   it('every other element adds only wideShare, and keeps its status', () => {
-    expect(dealt('fire', 'fire', 'lightning')).toBeCloseTo(DAMAGE.fire * (1 + ARMS.deepRune) + DAMAGE.lightning * ARMS.wideShare);
-    expect(dealt('fire', 'arcane')).toBeCloseTo(DAMAGE.arcane + DAMAGE.fire * ARMS.wideShare); // a tie: the form counts in full
+    expect(dealt('fire', 'fire', 'lightning')).toBeCloseTo(GEAR.fire * (1 + ARMS.deepRune) + GEAR.lightning * ARMS.wideShare);
+    expect(dealt('fire', 'arcane')).toBeCloseTo(GEAR.arcane + GEAR.fire * ARMS.wideShare); // a tie: the form counts in full
   });
   it("Lightning's bonus on a soaked body follows the same rule", () => {
     const bonus = (...q: Element[]) => dealtTo(true, q) - dealtTo(false, q);

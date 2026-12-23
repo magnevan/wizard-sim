@@ -19,13 +19,13 @@
  *   Self   an aura around you (fire burns, cold chills, life regenerates, lightning arcs...). Alone: Haste.
  */
 import { compile, WALL, solidWall, type SpellSpec } from './compile';
-import { CASTING, DAMAGE, DISRUPT, PERKS, RHYTHM, SHAPES, STATUS, STRUCT, T } from './config';
+import { CASTING, GEAR, DISRUPT, PERKS, RHYTHM, SHAPES, STATUS, STRUCT, T } from './config';
 import { EL, KEYED_EL, N_EL, formOf, poolCost, queueFromCounts, slotHolds } from './elements';
-import { burstEvent, channelTick, fireSpell, jumpTarget, nearest, oneShotBlast } from './effects';
+import { burstEvent, channelTick, fireSpell, jumpTarget, nearest } from './effects';
 import { heldBlow } from './blows';
-import { hit, hitOpts, payloadOf, stored } from './payload';
+import { hit, hitOpts, payloadOf, spellPayload, stored } from './payload';
 import { len } from './geom';
-import { HIT_KIND, addChill, addKnock, addSoak, ignite, setHitKind, tryFreeze } from './hit';
+import { HIT_KIND, addChill, addKnock, addSoak, douse, ignite, setHitKind, tryFreeze } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { auraHolder, coatRunes, drainShield, heldBindings, energyLoad, segDist, stoneCasts, wardHolder } from './walls';
 import { coatBite } from './wallblow';
@@ -66,7 +66,7 @@ function chargeBurst(w: World, k: number): void {
     if (!alive(w, i)) continue;
     const d = segDist(b.x[i], b.y[i], wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])[0];
     if (d > r + b.r[i]) continue;
-    hit(w, i, stored(ARCANE_RUNE, 0, 0, 0, 0), hitOpts(ARCANE, wl.owner[k], (charge * (1 - 0.5 * Math.min(1, d / r))) / DAMAGE.arcane));
+    hit(w, i, stored(ARCANE_RUNE, 0, 0, 0, 0), hitOpts(ARCANE, wl.owner[k], (charge * (1 - 0.5 * Math.min(1, d / r))) / GEAR.arcane));
   }
   setHitKind(HIT_KIND.other);
 }
@@ -592,7 +592,7 @@ export function tickStructures(w: World): void {
         const dx = b.x[target] - ox, dy = b.y[target] - oy, d = len(dx, dy) || 1;
         // all the orbs one cast made strike orbitPower x its spell between them, a spray element's with its one-shot blast
         let made = 0; for (let e = 0; e < N_EL; e++) if (e !== EL.sigil - 1) made += dv.els[k * N_EL + e];
-        hit(w, target, p, hitOpts(p, owner, (STRUCT.orbitPower * oneShotBlast(spec)) / Math.max(1, made), dx / d, dy / d));
+        hit(w, target, p, hitOpts(p, owner, (STRUCT.orbitPower * orbBlast(spec)) / Math.max(1, made), dx / d, dy / d));
         // text: tells the sound an orb's strike from a turret's arc (events aren't in the state hash)
         w.events.push({ tick, kind: 'zap', who: owner, x: ox, y: oy, x2: b.x[target], y2: b.y[target], look: dv.look[k], ev: EV.orbital, text: 'orbital' });
         dv.charges[k]--;
@@ -636,7 +636,7 @@ export function tickStructures(w: World): void {
       if (foe) {
         if (water > steam) addSoak(w, t, STATUS.soakPerRune * 0.5 * (water - steam)); // the mist soaks by its Water, each half second
         if (earth && d < b.r[t] + b.r[i] + 0.3) { const ux = (b.x[t] - b.x[i]) / (d || 1), uy = (b.y[t] - b.y[i]) / (d || 1); addKnock(w, t, ux, uy, 6 * earth); }
-      } else if (water > steam) b.burn[t] = 0; // the mist douses burning allies
+      } else if (water > steam) douse(w, t); // the mist douses burning allies
     }
   }
 }
@@ -782,6 +782,14 @@ export function fullMask(w: World, seat: number): number {
   return m;
 }
 
+/** What an orb's one hit is multiplied by, by its lead element (STRUCT.orbFire...). */
+export function orbBlast(spec: SpellSpec): number {
+  if (spec.form === EL.arcane && !spec.heal) return STRUCT.orbArcane;
+  if (spec.form === EL.ice) return STRUCT.orbIce;
+  if (spec.form === EL.fire || (spec.scald && spec.form === EL.water)) return STRUCT.orbFire;
+  return spec.form === EL.cold && !spec.freeze ? STRUCT.orbCold : 1;
+}
+
 function nearestFoe(w: World, x: number, y: number, r: number, owner: number): number {
   const b = w.bodies;
   let best = -1, bd = r;
@@ -797,7 +805,7 @@ const atan2Of = (dx: number, dy: number): number => atan2Turns(dy, dx);
 
 /** A turret's lightning: one arc from the device to its target, carrying the payload. */
 function fireArc(w: World, owner: number, spec: SpellSpec, ox: number, oy: number, target: number): void {
-  const b = w.bodies, p = payloadOf(spec);
+  const b = w.bodies, p = spellPayload(spec);
   const dx = b.x[target] - ox, dy = b.y[target] - oy, d = len(dx, dy) || 1;
   w.events.push({ tick: w.clock[0], kind: 'zap', who: owner, x: ox, y: oy, x2: b.x[target], y2: b.y[target], look: spec.look });
   hit(w, target, p, hitOpts(p, owner, spec.heal ? SHAPES.chainHealPower : SHAPES.arcPower, dx / d, dy / d)); // your own arc's power

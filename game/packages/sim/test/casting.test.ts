@@ -140,7 +140,7 @@ describe('runes and the queue', () => {
       d.ring(hold, 40);
       return { hp: 400 - w.bodies.hp[dummy], charge: w.seats.castCharge[0], runes: rune(w, 'arcane') };
     };
-    const tap = run(2), full = run(T(CHARGE.fullSec * Math.sqrt(2)) + 4);
+    const tap = run(2), full = run(T(CHARGE.arcaneSec * Math.sqrt(2)) + 4);
     expect(tap.charge).toBeLessThan(0.1);
     expect(full.charge).toBeCloseTo(1, 5);
     expect(full.hp).toBeGreaterThan(tap.hp * 1.5);
@@ -161,7 +161,7 @@ describe('runes and the queue', () => {
       const { w, d } = range();
       d.queue(...els);
       const seen: { el?: number; amount?: number }[] = [];
-      for (let k = 0; k < T(CHARGE.fullSec * Math.sqrt(els.length)) + short; k++) {
+      for (let k = 0; k < T((btn === BTN.weapon ? CHARGE.arcaneSec : CHARGE.fullSec) * Math.sqrt(els.length)) + short; k++) {
         d.tick({ buttons: btn });
         for (const e of w.events) if (e.kind === 'note' && e.ev === EV.chargeFull) seen.push({ el: e.el, amount: e.amount });
       }
@@ -322,7 +322,7 @@ describe('Force casts', () => {
       for (let k = 0; k < 40; k++) { d.tick({}, 1); peak = Math.max(peak, w.bodies.burnPool[dummy]); }
       return peak;
     };
-    expect(pool(['fire'])).toBeCloseTo(DAMAGE.fire * SHAPES.fireBlast * STATUS.burnShareFire, 0);
+    expect(pool(['fire'])).toBeCloseTo(DAMAGE.fire * SHAPES.ringPower * STATUS.burnShareFire, 0);
     expect(pool(['fire', 'fire', 'fire'])).toBeGreaterThan(pool(['fire']) * 1.5);
     // one Fire burns the same whatever it rides in on
     expect(pool(['earth', 'earth', 'fire'])).toBeCloseTo(pool(['earth', 'fire']), 5);
@@ -330,7 +330,7 @@ describe('Force casts', () => {
     const { w, d, dummy } = range(2);
     const hp = w.bodies.hp[dummy];
     d.queue('fire').ring(1, 300);
-    expect(hp - w.bodies.hp[dummy]).toBeCloseTo(DAMAGE.fire * SHAPES.fireBlast + pool(['fire']), 0); // the hit, then all of the pool
+    expect(hp - w.bodies.hp[dummy]).toBeCloseTo(DAMAGE.fire * SHAPES.ringPower + pool(['fire']), 0); // the hit, then all of the pool
     expect(w.bodies.burn[dummy]).toBe(0);
   });
 
@@ -776,12 +776,12 @@ describe('Area and Place', () => {
       if (btn === BTN.area) d.queue(...q).ring(1, 20); else d.queue(...q).cast(btn, 1, 20); // before much of the burn has ticked (Area: the ring, aimed at yourself)
       return hp - w.bodies.hp[dummy];
     };
-    expect(first(['fire'], BTN.area)).toBeGreaterThan(DAMAGE.fire * SHAPES.fireBlast * 0.9);
+    expect(first(['fire'], BTN.area)).toBeGreaterThan(DAMAGE.fire * SHAPES.ringPower * 0.9);
     expect(first(['fire', 'fire', 'fire'], BTN.area)).toBeGreaterThan(first(['fire'], BTN.area) * 1.8);
-    expect(first(['cold'], BTN.area)).toBeCloseTo(DAMAGE.cold * SHAPES.coldBlast, 3);
-    expect(first(['cold', 'cold', 'cold'], BTN.area)).toBeCloseTo(DAMAGE.cold * SHAPES.coldBlast * (1 + 2 * COMBAT.formScaling), 3);
+    expect(first(['cold'], BTN.area)).toBeCloseTo(DAMAGE.cold * SHAPES.ringPower, 3);
+    expect(first(['cold', 'cold', 'cold'], BTN.area)).toBeCloseTo(DAMAGE.cold * SHAPES.ringPower * (1 + 2 * COMBAT.formScaling), 3);
     expect(first(['cold', 'cold', 'cold'], BTN.area)).toBeLessThan(first(['fire', 'fire', 'fire'], BTN.area));
-    expect(first(['arcane'], BTN.weapon)).toBeCloseTo(first(['arcane'], BTN.area) * SHAPES.imbuePower, 3);
+    expect(first(['arcane'], BTN.weapon)).toBeCloseTo(first(['arcane'], BTN.area) * SHAPES.arcaneBurst, 3);
   });
 
   it('a flood leaves water on the floor, and a lightning strike on it surges', () => {

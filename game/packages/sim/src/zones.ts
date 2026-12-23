@@ -5,9 +5,9 @@ import { ARMS, SHAPES, SURFACE, T } from './config';
 import { compile } from './compile';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
-import { drench, tryFreeze } from './hit';
+import { douse, drench, tryFreeze } from './hit';
 import { EV, MAX_ZONES, ZONE, alive, type World } from './world';
-import { flagsOf, hit, hitOpts, modId, payloadOf, type Payload, stored } from './payload';
+import { flagsOf, hit, hitOpts, modId, type Payload, spellPayload, stored } from './payload';
 import { burstEvent, disc } from './effects';
 import { FLASH, kindle } from './blazes';
 import { floorDisc } from './surfaces';
@@ -35,7 +35,7 @@ export function boilPuddle(w: World, src: number, x: number, y: number, r: numbe
   for (let k = 0; k < MAX_ZONES; k++) {
     if (z.type[k] === ZONE.steam && len(z.x[k] - x, z.y[k] - y) <= SURFACE.steamRadius * 0.5) { z.life[k] = Math.max(z.life[k], life); return; }
   }
-  if (spawnZone(w, ZONE.steam, src, payloadOf(compile(['water', 'fire'], 'place')), x, y, r, life, 0) >= 0) {
+  if (spawnZone(w, ZONE.steam, src, spellPayload(compile(['water', 'fire'], 'place')), x, y, r, life, 0) >= 0) {
     w.events.push({ tick: w.clock[0], kind: 'burst', ev: EV.boil, who: src, x, y, amount: r, look: EL.water, x2: wet.x, y2: wet.y, r2: wet.r });
   }
 }
@@ -69,7 +69,7 @@ export function tickZones(w: World): void {
     const p = stored(z.els, k, z.flags[k], z.mod[k], z.look[k]);
     if (z.type[k] === ZONE.blast || z.type[k] === ZONE.geyser) {
       if (--z.timer[k] <= 0) {
-        disc(w, p, z.owner[k], z.x[k], z.y[k], z.r[k], z.scale[k] * (z.type[k] === ZONE.geyser ? SHAPES.geyserPower : 1), -1);
+        disc(w, p, z.owner[k], z.x[k], z.y[k], z.r[k], z.scale[k], -1);
         if (z.els[k * N_EL + EL.fire - 1] && !p.heal && !p.scald) kindle(w, z.x[k], z.y[k], 1, FLASH);
         burstEvent(w, z.owner[k], z.x[k], z.y[k], z.r[k], p.look);
         z.type[k] = ZONE.none;
@@ -89,7 +89,7 @@ export function tickZones(w: World): void {
       // Water's own hit land once, when it falls), finishes a freeze on the chilled, and keeps the puddle topped up.
       for (let i = 0; i < b.kind.length; i++) {
         if (!alive(w, i) || len(b.x[i] - z.x[k], b.y[i] - z.y[k]) > z.r[k] + b.r[i]) continue;
-        b.burn[i] = 0; drench(w, i); tryFreeze(w, i);
+        douse(w, i); drench(w, i); tryFreeze(w, i);
       }
       if (z.life[k] % 30 === 0) floorDisc(w, z.x[k], z.y[k], z.r[k], EL.water);
       if (--z.life[k] <= 0) z.type[k] = ZONE.none;

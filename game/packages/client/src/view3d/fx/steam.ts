@@ -9,9 +9,9 @@
  * - **The Steam burst** (Shift+RMB; burst sheet 6, the wall of vapour): the same cut to the aimed fan (the ring and the
  *   burst share largely one animation; why: code/2026-11-30-steam-casts).
  * - **Scald** (Fire + Water on yourself, which burns you): a burst of scalding steam out of your robes, climbing past the
- *   hat and thinning to wisps (cloud sheet 4 and 5); the burning that follows is body-burn.ts's.
- * - **Scalded bodies** (cloud sheet 6): thin curls of steam rising off anyone the steam last hit (the sim's lastMix 1,
- *   set by a scald hit), fading over SCALD_SHOW s after it; the flames are Burning's own.
+ *   hat and thinning to wisps (cloud sheet 4 and 5); the scald that follows steams off you as off anyone.
+ * - **Scalded bodies** (cloud sheet 6): curls of steam rising off anyone still taking a scald (the sim's `scald`), fewer as
+ *   it runs out. No flames: that is how you tell it from a burn.
  *
  * Steam's card (docs/systems/spell-look.md): warm white lit, grey in its rolls, never blue; it rises where Cold's mist
  * sinks; it leaves damp, darkened stone. Sizes are the sim's (the ring's radius from its burst event, the burst's fan
@@ -26,6 +26,7 @@ import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import type { SpellLights } from './lights';
 import { ParticleBatch } from './particles';
 import { BurstList, RING, RingTracker, SlotPool, centerAt, heldTicks, stonePops, type RingRec } from './ring-shape';
+import { bodyHeight } from '../hud-marks';
 import { STONE_STEAM, stoneExtra, GEYSER_STEAM, isSteamNova, isSteamBurst, isScaldSelf } from './from-sim';
 
 /** Timing (s): the front thrown out under drag, each puff's life, the damp floor drying. */
@@ -97,8 +98,8 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   return vec4(c * a, a);
 }`;
 
-/** Bodies steaming at once, curls each, and how long (s) a body steams after the steam last hit it. */
-const MAX_SCALD = 12, CURLS = 10, SCALD_SHOW = 2.5;
+/** Bodies steaming at once, curls each, and how long a scald is left (s) when they start to thin out. */
+const MAX_SCALD = 24, CURLS = 14, SCALD_FADE = 2;
 /** Curls rising off a scalded body, round and round on their own clocks, fewer and fainter as it cools. */
 const CURL_MOTION = /* glsl */ `
 uniform vec4 uB[${MAX_SCALD}];   // x, floor y, z, how much (0..1)
@@ -112,14 +113,14 @@ Particle emitParticle(float k, float back) {
   float m = mod(k, ${CURLS}.0);
   if (B.w <= 0.0 || m >= ${CURLS}.0 * B.w + 1.0) return o;
   float per = 1.0 + 0.4 * rnd(k, 1.0), a = fract((uClock - back) / per + rnd(k, 2.0));
-  float ang = rnd(k, 3.0) * 6.2832, rr = uBH[j].y * (0.4 + 0.4 * rnd(k, 4.0));
-  float h = uBH[j].x * (0.35 + 0.55 * rnd(k, 5.0)) + 1.1 * a;
+  float ang = rnd(k, 3.0) * 6.2832, rr = uBH[j].y * (0.7 + 0.5 * rnd(k, 4.0));
+  float h = uBH[j].x * (0.3 + 0.65 * rnd(k, 5.0)) + 1.3 * a;
   float curl = sin(a * 5.0 + rnd(k, 6.0) * 6.2832) * 0.12 * a;
   o.alive = true;
   o.pos = B.xyz + vec3(cos(ang) * (rr + curl), h, sin(ang) * (rr + curl));
-  o.size = 0.14 + 0.3 * a;
+  o.size = 0.2 + 0.42 * a;
   o.rot = rnd(k, 7.0) * 6.2832 + a;
-  o.col = vec4(0.3 + 0.6 * a, 0.0, 0.0, B.w * smoothstep(0.0, 0.15, a) * (1.0 - smoothstep(0.5, 1.0, a)));
+  o.col = vec4(0.12 + 0.6 * a, 1.0, 0.0, 1.5 * B.w * smoothstep(0.0, 0.15, a) * (1.0 - smoothstep(0.5, 1.0, a)));
   o.data = vec4(rnd(k, 8.0), rnd(k, 9.0), 0.0, 0.0);
   return o;
 }`;
@@ -250,17 +251,15 @@ export class SteamFx {
     if (lights && glow > 0.05) lights.add(cx, g + 0.8, cy, 0xffd8b8, 0.5 * glow, R + 1);
   }
 
-  /** Curls off every body the steam hit in the last SCALD_SHOW s (lastMix 1 is a scald hit; lastHit its tick). */
+  /** Curls off every body with a scald on it. */
   private drawCurls(w: World, t: number, bodyAt: (i: number) => [number, number]): void {
-    const b = w.bodies, now = w.clock[0];
+    const b = w.bodies;
     let n = 0;
     for (let i = 0; i < b.kind.length && n < MAX_SCALD; i++) {
-      if (!b.kind[i] || b.hp[i] <= 0 || b.lastMix[i] !== 1) continue;
-      const since = (now - b.lastHit[i]) / 60;
-      if (since < 0 || since > SCALD_SHOW) continue;
+      if (!b.kind[i] || b.hp[i] <= 0 || !b.scald[i] || !b.burn[i]) continue;
       const [x, y] = bodyAt(i), r = Math.max(0.3, b.r[i]);
-      this.CU.uB.value[n].set(x, this.heightAt(x, y), y, 1 - since / SCALD_SHOW);
-      this.CU.uBH.value[n].set(r * 3.2, r);
+      this.CU.uB.value[n].set(x, this.heightAt(x, y), y, Math.min(1, 0.3 + 0.7 * b.burn[i] / 60 / SCALD_FADE));
+      this.CU.uBH.value[n].set(bodyHeight(w, i), r);
       n++;
     }
     for (let k = n; k < MAX_SCALD; k++) this.CU.uB.value[k].w = 0;

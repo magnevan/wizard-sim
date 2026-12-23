@@ -5,7 +5,9 @@ import { inputs, put } from './ice-play';
 import { harbor } from './harbor-play';
 
 const run = (w: World, ticks: number): void => { for (let t = 0; t < ticks; t++) step(w, inputs({})); };
-const stormy = (): World => { const w = harbor(1); put(w, 0, ...byStore(w, [4, 40])); step(w, inputs({})); return w; };
+/** Once the first wave, which meets the lighthouse's rock first, has crossed to just before the quay. */
+const stormy = (): World => { const w = harbor(1); put(w, 0, ...byStore(w, [4, 40])); do step(w, inputs({})); while (waveCrest(w) + w.ice!.state[IS.waves] * apart() < quayAt - WAVE.pace); return w; };
+const quayAt = Math.min(...STORM_EDGES.quay.at.map(([x, y]) => x * WAVE_GO[0] + y * WAVE_GO[1])), apart = (): number => (WAVE.pace * waveEvery()) / T(1);
 /** On the outer landing, a few u in from its west side. */
 const spot = (w: World): [number, number] => byStore(w, [-17, 55]);
 /** The ticks, of the next `n`, in which (x, y) is under water. */
@@ -37,6 +39,14 @@ describe('the waves that hit', () => {
     const north = inlandAt(w, ...byStore(w, [-18.5, 50.5]))!.edge, south = inlandAt(w, ...byStore(w, [-18.5, 57.5]))!.edge;
     expect(south).toBeGreaterThan(north + 2);
     expect(first(-18.5, 57.5) - first(-18.5, 50.5)).toBeGreaterThan(((south - north) / WAVE.pace) * T(1) * 0.7);
+  });
+
+  it('break over the low end of the lighthouse\'s rock first, and stop below its dry rise', () => {
+    const w = stormy(), wet = (x: number, y: number): boolean => wetTicks(restoreInto(w), ...byStore(w, [x, y]), T(6)).length > 0;
+    expect(STORM_EDGES.saddle.at.every(([x, y]) => x * WAVE_GO[0] + y * WAVE_GO[1] < quayAt)).toBe(true);
+    expect(wet(-57, 50)).toBe(true); expect(wet(-45, 52)).toBe(true);
+    // (the old road's lower half, and the rise)
+    expect(wet(-50, 58)).toBe(false); expect(wet(-76, 46)).toBe(false); expect(inlandAt(w, ...byStore(w, [-76, 46]), STORM_EDGES.saddle)).toBeNull();
   });
 
   it('take no way in over water, or to floor above the edge\'s own', () => {

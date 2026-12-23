@@ -30,6 +30,8 @@ export interface StormEdge { readonly at: readonly (readonly [number, number])[]
 export const STORM_EDGES: Readonly<Record<string, StormEdge>> = {
   /** The quay's outer landing, along the foot of its steps. The rest of the quay's outside faces away from the waves, or lies behind the ice. */
   quay: { at: [[-15, 46.6], [-19.2, 48.2], [-20.6, 50.2], [-20.6, 58.6], [-19, 60.4]], top: -12 },
+  /** The low wet saddle of the lighthouse's rock and its end of the causeway, along the side that faces the waves. They stop at its dry rise, which is higher. */
+  saddle: { at: [[-65.4, 44.6], [-62, 45.6], [-60, 47.6], [-58, 47.6], [-56, 45.6], [-52, 45.6], [-46.6, 50.8], [-40, 51.6]], top: -12 },
 };
 
 export const WAVE = {

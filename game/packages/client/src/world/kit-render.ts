@@ -35,6 +35,7 @@ import { cliffLips, lipPlan } from './kit-lip';
 import { hangLevels, hangPlan, rasterMax, rootPlan, rootZs } from './vine-hang';
 import { cageOvergrowth, clearOvergrowth, coreGlow, overgrowthSlot, pathOvergrowth, stepOvergrowth, type OvergrowthSpec } from './overgrowth';
 import { smokeMesh, type SmokeSpec } from './kit-smoke';
+import { rockSteps } from './kit-rock-steps';
 import { kerbRows, KERB_ROUND, KERB_W, type KerbSeg } from './kit-road';
 import { LAWN_VARY, STONE_MATS, STONE_PAINT, STONE_U, WORN, stoneDecl, stoneFrag, stoneKey } from './kit-stones';
 import { STONE_STYLES } from './stone-styles';
@@ -58,6 +59,7 @@ export type Inst = { p: string; /** degrees tipped toward its front (dress piece
   /** a cliff.face over a narrow gully: dark toward its foot (GULLY) */ gully?: number;
   /** per instance (scatters, dressing): size, a colour multiplied in, metres above h, and the parts chosen per slot */
   scale?: number; tint?: string; up?: number; parts?: Record<string, string>;
+  /** drawn by the game itself, which moves it (harbor-rock.ts) */ live?: boolean;
   /** a worn path's width (u); or its width at each point (ws), and whether each end opens into a trampled apron */
   w?: number; ws?: number[]; apron?: [boolean, boolean] };
 export type Floor = { t: string; id?: string; h: number; mat: string; polys: number[][][][] };
@@ -427,6 +429,8 @@ async function loadTextures() {
   for (const [m, S] of Object.entries(STONE_STYLES)) if (!TEX[m] && RAW[S.ground]) TEX[m] = triplanar(RAW[S.ground], TILE[S.ground] ?? 3, undefined, true, 0, STONE_MATS.indexOf(m));
   // a fight ground: the sand's tile, its own recipe (kit-ground.ts groundArena; why: code/2026-12-17-fight-grounds)
   if (RAW.sand && !TEX.arena) TEX.arena = triplanar(RAW.sand, TILE.sand ?? 4, undefined, true, 0, -1, false, 'arena');
+  // the lighthouse's rock: the rock's tile, dark where the waves run over it, pale where they don't reach (stand-ins for its real look)
+  if (RAW.rock) for (const [m, c] of [['skerry', 0x8496a8], ['skerry-dry', 0xd9e6e0]] as const) if (!TEX[m]) { TEX[m] = triplanar(RAW.rock, TILE.rock ?? 6, undefined, true); TEX[m].color.setHex(c); }
   // a dry basin: the paving's tile, stained toward its drain (kit-ground.ts groundBasin; why: code/2026-12-17-dry-basin)
   if (RAW.paving && !TEX.basin) TEX.basin = triplanar(RAW.paving, TILE.paving ?? 4, undefined, true, 0, -1, false, 'basin');
   if (TEX.basin) setBasinJoints(TEX_STATS.paving.joints);
@@ -1159,6 +1163,11 @@ function piece(it: Inst): THREE.Group | null {
       rampSides(g, it, W, L);
       return g;
     }
+    if (it.style === 'rock') {
+      const cut = rockSteps(W, L, yOf(it.h), yOf(it.low!));
+      for (const [geo, mat] of [[cut.wet, floorMat('skerry')], [cut.dry, floorMat('skerry-dry')]] as const) { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; g.add(m); }
+      return g;
+    }
     // the head sill: the terrace's edge stone across the flight (a row of made treads level with the terrace, if made)
     // treads: made tread modules, unless there is a tread texture: then plain steps wearing it, one texture across all
     const madeTreads = !!ART.tread && !TEX.tread, treadMat = TEX.tread ?? MAT.stone;
@@ -1594,7 +1603,9 @@ function quay(f: Floor, waters: Floor[], bottom: number): THREE.Group | null {
     c.position.set(x, (y1 + bottom) / 2, y); c.castShadow = c.receiveShadow = true; g.add(c);
   };
   for (const [x, y] of posts) pile(x, y, top - 0.01);
-  for (const [x, y] of corners.values()) {
+  // (a corner cut across is two: one post for both)
+  const lone = [...corners.values()].filter(([x, y], i, all) => !all.slice(0, i).some(([a, b]) => Math.hypot(a - x, b - y) < 1.7));
+  for (const [x, y] of lone) {
     const y1 = top + yOf(QUAY.post); pile(x, y, y1);
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.15, r * 1.15, yOf(0.08), 10), MAT.metal); cap.position.set(x, y1 + yOf(0.04), y); g.add(cap);
   }
@@ -2932,7 +2943,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
       },
     };
   };
-  for (const f of data.floors) if (f.mat !== 'water' && f.polys.length) {
+  for (const f of data.floors) if (f.mat !== 'water' && f.mat !== 'hidden' && f.polys.length) {
     const rock = views.filter((v) => Math.abs(v.h - f.h) < 1e-3), bank = bankOf(f);
     if (!(f.mat === 'deck' && waters.length)) for (const p of f.polys) { const sd = sides(p, yOf(f.h), bottom, VARY.has(f.mat), rock, bank); if (sd) root.add(tag(sd, 'ground')); }
     floorMesh(f, f.polys.map(shapeOf), f.polys.flatMap((_, pi) => lip.geos.get(`${data.floors.indexOf(f)}:${pi}`) ?? []));
@@ -3009,6 +3020,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   for (let i = 0; i < data.instances.length; i++) {
     const it = data.instances[i];
     yield { done: i, total: data.instances.length, unit: 'pieces', text: it.p };   // (a piece can be a whole grown bed or a building: the build's longest stretch, so a slice may end after any)
+    if (it.live) continue;   // (the game draws it: view3d/harbor-rock.ts)
     const g = piece(it);
     if (!g) continue;
     if (it.scale && it.scale !== 1) g.scale.multiplyScalar(it.scale);

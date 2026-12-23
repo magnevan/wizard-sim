@@ -41,7 +41,8 @@ float snowCover(vec3 wp, float up) {
   // the wind keeps the big open ground from lying even
   float lies = f * mix(0.56, 1.0, thick) * (1.0 - 0.3 * thick * smoothstep(0.35, 0.75, clN(wp.xz * 0.07 + 3.0)));
   // and sweeps the quay: streaks along its planks, thick by the wall and the stair, next to nothing along its edges, so its timber tells it from the ice
-  if (wp.y < snQuay.z + 0.4) {
+  // (out in the sea west of it, the waves keep it off the lighthouse's rock a little higher up: its lowest steps are bare)
+  if (wp.y < snQuay.z + (wp.x < snQuay.x - 20.0 ? 1.5 + 0.9 * clN(wp.xz * 0.9) : 0.4)) {
     float in_ = min((wp.x - snQuay.x) / 26.0, (snQuay.y - wp.z) / 13.0);
     lies = f * mix(0.14, 0.72, smoothstep(0.0, 1.0, in_));
     n = clN(wp.xz * vec2(0.09, 0.75) + 7.0) * 0.5 + clN(wp.xz * vec2(0.3, 2.6)) * 0.35 + clN(wp.xz * vec2(1.4, 5.0) + 5.0) * 0.15;

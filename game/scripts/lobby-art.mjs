@@ -12,7 +12,7 @@ const OUT = join(dirname(fileURLToPath(import.meta.url)), '../content/assets/lob
 const PICS = {
   court: { q: 'shot=opening-graduates' },
   opening: { q: 'shot=opening-court&cam=26', part: [0.5, 0.5, 0.6] },
-  drum: { q: 'shot=line-show&cam=40', part: [0.51, 0.26, 0.5] },
+  drum: { q: 'shot=drum-raise&cam=40', part: [0.51, 0.26, 0.5] },
   practice: { q: 'shot=practice-fire&cam=24', part: [0.5, 0.32, 0.5] },
 };
 const names = process.argv[2]?.split(',') ?? Object.keys(PICS);

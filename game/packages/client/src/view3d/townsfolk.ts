@@ -26,10 +26,11 @@ import { standAt, type Beat, type RoomDef, type SpeakerKey } from '@wizard-sim/s
  * `who` is their name among the speakers: they stand where the sim says, and `at` gives only the way they face and the
  * height; `says` is their clip while they speak.
  * `tent` is the healing tent they lie in: they sit up once it has its light.
+ * `leap` gets them there in one startled jump.
  * `loose` and `over` are what changes while the yard's drum is loose and after it: they step or walk there.
  */
-interface Person { slug: string; at: string; move: string; who?: SpeakerKey; says?: string; tent?: 'n1'; along?: number; side?: number; up?: number; turn?: number; hold?: number; sway?: readonly [number, number]; from?: number; rest?: number; props?: string[]; loose?: Change; over?: Change }
-type Change = Partial<Pick<Person, 'at' | 'move' | 'along' | 'side' | 'up' | 'turn' | 'hold' | 'rest' | 'props'>>;
+interface Person { slug: string; at: string; move: string; who?: SpeakerKey; says?: string; tent?: 'n1'; along?: number; side?: number; up?: number; turn?: number; hold?: number; sway?: readonly [number, number]; from?: number; rest?: number; props?: string[]; leap?: boolean; loose?: Change; over?: Change }
+type Change = Partial<Pick<Person, 'at' | 'move' | 'along' | 'side' | 'up' | 'turn' | 'hold' | 'rest' | 'props' | 'leap'>>;
 
 /**
  * Lying on a cot (meshy/kit/cot.glb: the blanket's top 1.2 u up, the pillow's 1.5 u, its head end toward the piece's
@@ -82,12 +83,13 @@ const FOLK: Record<string, Person[]> = {
 FOLK.opening = FOLK.infirmary.map((p) => ({ ...p, at: `infirmary.${p.at}` }));
 // two of the guards' yard's soldiers, by the wall across from the orderly, well off the drum's ring and north of the
 // sergeant's place: the young one at his sword cut by the weapon rack (as near the wall as his swing clears it), the one
-// with his arm in a sling watching from the bench. The old one is in her exercise with her (line-bout.ts)
+// with his arm in a sling watching from the bench. As the drum breaks loose they leap up and away from it.
+// The old one is thrown down by it (old-soldier.ts)
 FOLK.opening.push(
   { slug: 'sling-soldier', at: 'guards-bench-3', who: 'slingSoldier', move: 'sit', up: 0.1,
-    loose: { move: 'tense', up: 0 }, over: { move: 'tense', up: 0, turn: -0.7 } },
-  { slug: 'young-soldier', at: 'guards-rack-1', move: 'practise', along: 2, side: 0, turn: 0.9, rest: 1.3,
-    loose: { move: 'scared', along: 1.1, side: -0.6, turn: 0.3, rest: 0 },
+    loose: { move: 'tense', up: 0, leap: true }, over: { move: 'tense', up: 0, turn: -0.7 } },
+  { slug: 'young-soldier', at: 'guards-rack-1', move: 'practise', along: 2.6, side: 0, turn: 0.9, rest: 1.3,
+    loose: { move: 'scared', leap: true, along: 1, side: -0.6, turn: 0.3, rest: 0 },
     over: { at: 'guards-bench-3', move: 'rest', along: 0.4, side: 0.55, up: 0.1, turn: 0, rest: 0, props: [] } },
 );
 
@@ -96,6 +98,8 @@ const REACH = 2;
 
 /** How fast a soldier walks to where the next beat has them (u/s): a brisk walk for their clip. */
 const WALK = 1.9;
+/** How fast a startled jump carries them (u/s), and how high (u). */
+const LEAP = 5.5, LEAP_UP = 0.8;
 /** When it is nearer than this (u) they step there without turning, as the young one backs to the wall. */
 const SIDESTEP = 2;
 /** A long walk to a seat ends this far (u) in front of it, and a step back from there sits them down. */
@@ -109,7 +113,7 @@ const SAT_UP = 3.2;
 interface Spot { p: Person; x: number; y: number; z: number; face: number }
 type Spots = Record<Beat, Spot>;
 /** `to` is the spot they are at or on the way to; for that way, `step` keeps them facing as they will stand, `back` walks it backwards and `seat` is how far in front of the spot they turn first. */
-interface Shown { spots: Spots; inst: Inst; holder: THREE.Group; key: string | undefined; face: number; to: Spot; gone: number; step: boolean; back: boolean; seat: number; props?: string[] }
+interface Shown { spots: Spots; inst: Inst; holder: THREE.Group; key: string | undefined; face: number; to: Spot; gone: number; way: number; step: boolean; back: boolean; seat: number; props?: string[] }
 
 export class Townsfolk {
   readonly group = new THREE.Group();
@@ -165,7 +169,7 @@ export class Townsfolk {
       const holder = new THREE.Group();
       holder.scale.setScalar(BODY_SCALE);
       holder.add(inst.root);
-      this.shown.push({ spots, inst, holder, key: spots.loose !== spots.calm ? `folk ${p.slug}` : p.tent || p.who ? `folk ${p.at}` : undefined, face: 0, to: spots[beat], gone: 0, step: false, back: false, seat: 0 });
+      this.shown.push({ spots, inst, holder, key: spots.loose !== spots.calm ? `folk ${p.slug}` : p.tent || p.who ? `folk ${p.at}` : undefined, face: 0, to: spots[beat], gone: 0, way: 0, step: false, back: false, seat: 0 });
       this.waiting.splice(k, 1);
     }
     for (const s of this.shown) {
@@ -175,7 +179,7 @@ export class Townsfolk {
       const m = model(p.slug)!, fx = Math.cos(to.face), fz = Math.sin(to.face);
       let dx = to.x - at.x, dz = to.z - at.z, left = Math.hypot(dx, dz);
       if (s.to !== to) {
-        s.to = to; s.gone = 0; s.step = left < SIDESTEP;
+        s.to = to; s.gone = 0; s.way = left; s.step = left < SIDESTEP;
         s.back = s.step && dx * fx + dz * fz < 0;
         s.seat = !s.step && p.up ? SEAT_FRONT : 0;
       }
@@ -186,13 +190,14 @@ export class Townsfolk {
       const up = tentLit && !!p.tent, eyes = p.who && looks?.(p.who);
       let move = up ? 'standup' : (eyes?.speaks && p.says) || p.move, t: number, face = to.face;
       if (left > 0.02) {   // on the way there, with what they held
-        const go = Math.min(left, WALK * dt), c = m.meta.clips.walk;
+        const go = Math.min(left, (p.leap ? LEAP : WALK) * dt), c = m.meta.clips.walk;
         at.x += (dx / left) * go; at.z += (dz / left) * go;
         if (!s.seat) at.y += (to.y - at.y) * (go / left);
         s.gone += go;
         if (!s.step) face = Math.atan2(dz, dx);
         move = 'walk'; t = (s.gone / ((c.stride ?? 1) * BODY_SCALE) % 1) * c.duration;
         if (s.back) t = c.duration - t;
+        if (p.leap) { at.y = to.y + LEAP_UP * Math.sin(Math.PI * Math.min(1, s.gone / s.way)); move = p.move; t = 0; }
       } else {
         at.set(to.x, to.y, to.z); s.props = p.props;
         const dur = m.meta.clips[move]?.duration ?? 1;

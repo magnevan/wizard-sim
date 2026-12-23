@@ -46,6 +46,8 @@ export const BAY = {
   land: [[-9, 8, 18, 59], [-15, 52, -8, 58]] as readonly Box[],
   /** The lighthouse's rock, all of it, and its dry top. Before Cold nobody can walk off it: the water puts whoever got there out at the quay. */
   rock: [-88, 38, -36, 70] as Box, top: [-88, 38, -66, 64] as Box,
+  /** The part of it that the water puts a wizard out on, once they may be there: the old road over its low end. */
+  ashore: [-62, 52, -42, 58] as Box,
   /** s your own ice lasts with nobody by it: long enough for a friend 12 u behind. */
   lasts: 10,
   /** The ice over the cliff road's foot: what it fills, s after a touch of Fire that it still steams, and s it takes to go. */
@@ -106,6 +108,7 @@ function siteOf(def: RoomDef): IceSite {
   }
   return { land: BAY.land.map(box), near: box(BAY.near), lee: box(BAY.lee), breath: [x, y + 2], runs: BAY.runs, chill: BAY.chill, crystal: [x, y], gem: BAY.gem, by: BAY.by, lasts: BAY.lasts, bay,
     steams: (w, px, py) => { if (inBox(BAY.road, px - x, py - y) && roadIced(w)) w.ice!.state[IS.steam] = T(BAY.steams); },
+    beyond: (w) => (harborPhase(w) <= ICE_PHASE.quay ? undefined : box(BAY.ashore)),
     cutOff: (w, px, py) => harborPhase(w) <= ICE_PHASE.quay && inBox(BAY.rock, px - x, py - y) };
 }
 
@@ -150,7 +153,7 @@ function lay(w: World): void {
 }
 
 /** Is the cliff road's foot under the ice? */
-export const roadIced = (w: World): boolean => isHarbor(w) && harborPhase(w) !== ICE_PHASE.still && w.ice!.state[IS.road] < T(BAY.melts);
+export const roadIced = (w: World): boolean => isHarbor(w) && w.ice!.state[IS.road] < T(BAY.melts);
 /** The ice on the road goes: for whatever is won last at the harbor to call. */
 export function meltRoad(w: World): void { if (isHarbor(w) && !w.ice!.state[IS.road]) w.ice!.state[IS.road] = 1; }
 /** Nobody walks through it: whoever is in it is put out on the nearer side of it, the quay's or the road's. */
@@ -364,9 +367,9 @@ export function withHarbor(m: Mode): Mode {
       m.late?.(w);
       if (!isHarbor(w)) return;
       thawing(w);
+      holdRoad(w); // (from above as well, where nobody is at the harbor yet)
       if (!someone(w)) return;
       blow(w);
-      holdRoad(w);
       lateIce(w);
       if ((harborPhase(w) === ICE_PHASE.store || harborPhase(w) === ICE_PHASE.crack) && w.events.some((e) => e.kind === 'cast' && e.look === EL.cold && e.who >= 0 && e.who < MAX_SEATS)) w.ice!.state[IS.cast] = 1;
     },

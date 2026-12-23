@@ -129,6 +129,8 @@ export interface IceSite {
   readonly steams?: (w: World, x: number, y: number) => void;
   /** Land with no way off it on foot yet: whoever went into the water from there comes out elsewhere. */
   readonly cutOff?: (w: World, x: number, y: number) => boolean;
+  /** Land over the water that it puts a wizard out on as well, once they may be there. */
+  readonly beyond?: (w: World) => Box | undefined;
   /** Per floor cell: 0 no bay, 1 bay, 2 bay the ice never reaches (open water even while the rest is frozen). */
   readonly bay: Uint8Array;
 }
@@ -220,7 +222,10 @@ function wayOut(w: World, i: number): [number, number] {
 export function nearestEdge(w: World, x: number, y: number): [number, number] {
   let best = Infinity, bx = x, by = y;
   const offer = (px: number, py: number): void => { const d = len(px - x, py - y); if (d < best - 1e-9) { best = d; bx = px; by = py; } };
-  for (const [x0, y0, x1, y1] of iceSite(w).land) offer(Math.max(x0 + 0.5, Math.min(x1 - 0.5, x)), Math.max(y0 + 0.5, Math.min(y1 - 0.5, y)));
+  const ashore = ([x0, y0, x1, y1]: Box): void => offer(Math.max(x0 + 0.5, Math.min(x1 - 0.5, x)), Math.max(y0 + 0.5, Math.min(y1 - 0.5, y)));
+  for (const b of iceSite(w).land) ashore(b);
+  const far = iceSite(w).beyond?.(w);
+  if (far) ashore(far);
   if (w.ice!.state[IS.open] || iceSite(w).bay[cellAt(w, x, y)] === 2) {
     // (the list's order isn't state: cells equally near go by their number)
     let c0 = -1;

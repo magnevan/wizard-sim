@@ -48,8 +48,8 @@ describe('the bay on the map', () => {
 
   it('puts whoever falls in anywhere back on ground they can stand and walk on', () => {
     const w = quiet(0, 40), stuck: string[] = [];
-    w.ice!.state[IS.open] = 1; w.ice!.state[IS.phase] = ICE_PHASE.over;
-    for (let x = -75; x < 18; x += 6) for (let y = 14; y < 100; y += 6) {
+    for (const phase of [ICE_PHASE.quay, ICE_PHASE.over]) for (let x = -75; x < 18; x += 8) for (let y = 14; y < 100; y += 8) {
+      w.ice!.state[IS.open] = 1; w.ice!.state[IS.phase] = phase; w.ice!.state[IS.gust] = T(99); clear(w);   // (only the water is tried here, not the fight)
       const p = byStore(w, [x, y]);
       if (!openWater(w, ...p)) continue;
       put(w, 0, ...p); w.bodies.hp[0] = 100; w.ice!.wetT[0] = 0; w.ice!.dryX[0] = Infinity;
@@ -58,8 +58,8 @@ describe('the bay on the map', () => {
       if (openWater(w, ...end)) stuck.push(`${x},${y} -> water`);
       for (let t = 0; t < T(5) && (t < 2 || w.ice!.wetT[0]); t++) step(w, inputs({}));
       if (afloat(w, 0) || Math.hypot(w.bodies.x[0] - end[0], w.bodies.y[0] - end[1]) > 0.8) stuck.push(`${x},${y} -> ${from(w, 0)}`);
-      // (never the lighthouse's rock)
-      if (from(w, 0)[0] < -18) stuck.push(`${x},${y} -> the rock`);
+      // (never the lighthouse's rock while the store is wild)
+      if (phase === ICE_PHASE.quay && from(w, 0)[0] < -18) stuck.push(`${x},${y} -> the rock`);
     }
     expect(stuck).toEqual([]);
   });
@@ -286,6 +286,22 @@ describe('the way to the lighthouse', () => {
     expect(st[IS.woke]).toBeGreaterThan(0);
     at(w, 0, 14, 10); idle(w, 0.2); at(w, 1, 14, 40); idle(w, 0.2);
     expect(st[IS.look]).toBe(T(BAY.look));
+  });
+
+  it('the cliff road\'s ice holds a lone wizard who comes down the road, whatever the harbor is up to', () => {
+    const [x0, y0, x1] = BAY.road, x = (x0 + x1) / 2;
+    for (const phase of [ICE_PHASE.still, ICE_PHASE.quay, ICE_PHASE.over]) {
+      const w = gap(); w.ice!.state[IS.phase] = phase;
+      at(w, 0, x, y0 - 4);
+      for (let t = 0; t < T(3); t++) step(w, inputs({ 0: { moveY: 127 } }));
+      expect(from(w, 0)[1], `phase ${phase}`).toBeLessThanOrEqual(y0);
+    }
+  });
+
+  it('puts whoever loses their ice beside the rock out on the rock, once the store is calm', () => {
+    const end = (phase: number): number => { const w = gap(); w.ice!.state[IS.phase] = phase; w.ice!.state[IS.heat] = 0; w.ice!.state[IS.gust] = T(99); at(w, 0, GAP_X[1] + 2, 55); w.ice!.dryX[0] = Infinity; idle(w, 3); expect(afloat(w, 0)).toBe(false); return from(w, 0)[0]; };
+    expect(end(ICE_PHASE.over)).toBeLessThan(GAP_X[1]);
+    expect(end(ICE_PHASE.quay)).toBeGreaterThan(GAP_X[0]);
   });
 
   it('the cliff road\'s ice holds whoever walks into it, steams under Fire, and is gone after meltRoad', () => {

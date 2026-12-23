@@ -24,19 +24,24 @@ export const lookedOut = (k: number | undefined): number => (k === undefined ? 0
 
 export class HarborLook {
   private west = 0;
+  /** How much of the look round this screen takes part in, 0..1: eased, so that nobody's view jumps who walks into its reach, or out of it, while it lasts. */
+  private joins = 0;
   private begun = false;
 
   /** How far (sim u) to aim from the followed wizards' middle (cx, cy), who reach halfX either way of it, and how far to pull out; dt in real seconds, viewH the ground the camera shows top to bottom; `still`: one of them is casting. */
   frame(w: World, cx: number, cy: number, halfX: number, dt: number, viewH: number, still = false): { x: number; y: number; pull: number } {
     const here = isHarbor(w), [ox, oy] = here ? byStore(w, [0, 0]) : [0, 0], x = cx - ox, y = cy - oy;
-    const out = here && Math.hypot(x - BAY.foot[0], y - BAY.foot[1]) < NEAR ? lookedOut(lookRound(w)) : 0;
+    const near = here && Math.hypot(x - BAY.foot[0], y - BAY.foot[1]) < NEAR ? 1 : 0;
     let to = 0;
     if (here && harborPhase(w) >= ICE_PHASE.store && w.party!.pools[EL.cold - 1] > 0 && inBox(END, x, y)) {
       const scale = viewH / VIEW_H;
       to = Math.max(0, Math.min(WEST * scale, x - MIDDLE, SIDE_ROOM * scale - halfX));
     }
-    if (!this.begun) { this.begun = true; this.west = to; }   // (whoever starts there finds it so)
-    if (!still) this.west += (to - this.west) * (1 - Math.exp(-Math.min(0.1, Math.max(0, dt)) * EASE));
+    if (!this.begun) { this.begun = true; this.west = to; this.joins = near; }   // (whoever starts there finds it so)
+    const k = 1 - Math.exp(-Math.min(0.1, Math.max(0, dt)) * EASE);
+    if (!still) this.west += (to - this.west) * k;
+    this.joins += (near - this.joins) * k;
+    const out = here ? this.joins * lookedOut(lookRound(w)) : 0;
     if (!to && this.west < 1e-3) this.west = 0;
     return { x: (AIM[0] - x) * out - this.west * (1 - out), y: (AIM[1] - y) * out, pull: 1 + (SHOWS / VIEW_H - 1) * out };
   }

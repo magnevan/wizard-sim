@@ -241,6 +241,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [Who goes in is the nearest six, asked again each tick](code/2026-12-23-room-for-six.md)
 - 2026-12-23 · [Shots fly over low water](code/2026-12-23-shots-over-low-water.md)
 - 2026-12-23 · [Whose turn it is to skulk follows from the clock](code/2026-12-23-skulking-by-the-clock.md)
+- 2026-12-23 · [The harbor's hitting wave is one rule in the sim, and the drawing reads it](code/2026-12-23-storm-waves.md)
 - 2026-12-23 · [The harbor's bay is a region of the map, and shares the grey room's ice](code/2026-12-23-the-bay-on-the-map.md)
 - 2026-12-23 · [The main gate shuts by holding bodies on a line, not by changing the room's walls](code/2026-12-23-the-gate-shuts.md)
 - 2026-12-23 · [The basin's water is a circle that grows, not wet floor](code/2026-12-23-the-pond-is-a-rule.md)

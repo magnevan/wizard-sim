@@ -402,7 +402,7 @@ const VARY = new Set(['meadow']);
  * Floors shaded as natural bare ground (kit-ground.ts): sand with its waterline and cliff foot, and `earth` (the painted
  * trodden-earth tile) with relief. Not `dirt`: the courtyard's gorge path keeps its look. `arena` (a fight ground) is
  * drawn from the sand's tile by its own recipe (kit-ground.ts groundArena), set up once the sand is loaded; `basin` (a dry
- * cistern floor) from the paving's tile with its stains, moss and silt (groundBasin).
+ * basin's floor) from the paving's tile with its stains, moss and mud (groundBasin).
  */
 const NATURAL: Record<string, 'sand' | 'earth' | 'arena' | 'basin'> = { sand: 'sand', earth: 'earth' };
 const JOINT = mat(0x6a584a);   // a kerb piece under its blocks (a click target only)
@@ -2904,7 +2904,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   const solids: THREE.Object3D[] = [masonry], standing: [Inst, THREE.Object3D][] = [], buildings: [Inst, THREE.Object3D][] = [];   // what a vine hangs over and must clear (hangVines)
   // the steps edges' runs, each swept as one flight round its bends (kit-steps.ts)
   const plan = stepPlan(data.instances.filter(isStepRun) as WallSeg[], data.floors);
-  // (steps down into a dry basin keep its silt and damp on their bottom treads: basinSteps)
+  // (steps down into a dry basin are dark and wet up to its waterline: basinSteps)
   const basinLows = new Set(data.floors.filter((f) => f.mat === 'basin').map((f) => f.h));
   const steps = stepRuns(plan, yOf, (upper, riser, r) => {
     const basin = basinLows.has(r.low) ? { low: yOf(r.low), rise: yOf(stairProfile(r.h - r.low).rise) - yOf(0) } : undefined;
@@ -3009,11 +3009,6 @@ export function standsOnFloor(it: Inst): boolean {
 let PLAIN: Record<string, THREE.Material> | undefined;
 /** How much darker a riser's stone is than its tread's (the steps runs: kit-steps.ts stepRuns; the flights: inBuildingStone). */
 const RISER_SHADE = 0.72;
-/**
- * The walls' stones (kit-masonry.ts masonMats) for shapes that aren't a run: blocks, joints and tone, without the foot,
- * moss and streaks a run measures from its own ground (these shapes' origin is the scene's). (A mirrored shape needs
- * nothing more: three turns its winding, and so does view3d/kit-batch.ts when it merges one.)
- */
 /** How high the water stood on a dry basin's steps, in their rises from its floor: between two treads, so the line falls on a riser. */
 const WATERLINE = 4.5;
 /**
@@ -3047,6 +3042,11 @@ function basinSteps(m: THREE.Material, riser: boolean, low: number, rise: number
 }
 /** The 'dressed' stone's face: plain, without the painted relief (its normal map's tooling marks, shifted per stone, read as hatching or wood grain at a slant), each stone its own shade and the joints' rounded shoulders its only relief. */
 const DRESSED = { relief: 0, bump: 0, mottle: 0.5 };
+/**
+ * The walls' stones (kit-masonry.ts masonMats) for shapes that aren't a run: blocks, joints and tone, without the foot,
+ * moss and streaks a run measures from its own ground (these shapes' origin is the scene's). (A mirrored shape needs
+ * nothing more: three turns its winding, and so does view3d/kit-batch.ts when it merges one.)
+ */
 function plainStone(kind: 'wall' | 'trim' | 'dressed' | 'tread' | 'riser', tint?: number, basin?: { low: number; rise: number }): THREE.Material {
   PLAIN ??= {};
   const k = (tint == null ? kind : `${kind}:${tint}`) + (basin ? `:basin${basin.low}:${basin.rise}` : '');

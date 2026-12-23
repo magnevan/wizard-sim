@@ -10,7 +10,7 @@ topic: The opening and the battery
 **Decision.** The user agreed to the plan from a map and three painted game frames ("sounds good!", 2026-12-23).
 
 - The river runs 11 m down in the gorge. The academy lifts it: a chain of buckets climbs the gorge's edge to a chain house, tips into a stone channel, and the channel fills the basin everybody draws from. A Water well turns the chain. The well has gone dark, so the chain hangs still and the basin is dry. (The well still [holds no water](../../campaign/canon.md).)
-- The three parts stand within 10 u of each other, so the well, the channel and the basin's edge fit in one frame.
+- The well stands between the other two, within 10 u of each, so the well, the channel and the basin's edge fit in one frame.
 - The basin is 34 u across and a wizard's waist deep, and you can climb out anywhere on its rim. You can cross it or walk round it.
 - One road runs from the shield fight's ramp to the basin and on to the main gate. Nothing on it dead-ends.
 - The wheel house, its ledge and the stair down the gorge are gone, and so are the two academy ranges south-east of the basin, whose roofs covered a third of the view at the well. A low shed stands on the grass instead.

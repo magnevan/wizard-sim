@@ -909,7 +909,7 @@ vec3 groundSand(sampler2D t, float tile, vec2 p) {
   c = mix(c, vec3(0.6, 0.55, 0.5) * (0.8 + 0.4 * lwH(floor(p / 0.42) + 5.0)) * st.z, st.y);
   return c;
 }
-// A dry basin (floor mat "basin": a cistern's floor, drawn from the paving's tile c, so its joints stay sharp), in the
+// A dry basin (floor mat "basin": drawn from the paving's tile c, so its joints stay sharp), in the
 // academy's stone family: the tile toned toward the roads' and walls' buff, each flag its own tone, now and then one
 // cracked or sunken. The water that stood in it left its marks, broad enough to carry at the game's camera: a wide
 // stain darkening and cooling toward the drain (its deepest point, grDrain), blotched and streaked inward; soft tide

@@ -221,7 +221,7 @@ def world(uid, view):
     ov('The infirmary', IX + 88, IY + 116, 'built'); stop(1, IX + 12, IY + 12)
     ov('The battery', 388, -224, 'grey-box'); stop(2, BX + 72, BY + 63)
     ov('The ward line', -110, -266, 'not built · 390 × 115 u'); stop(3, -180, -244)
-    ov('The waterworks', 292, -112, 'not built'); stop(4, 236, -150)
+    ov('The waterworks', 292, -112, 'ground only'); stop(4, 236, -150)
     ov('The harbor', -150, 124, 'not built · 205 × 150 u'); stop(5, -292, 60)
     ov('The cliff road', -214, -86, 'not built · three tiers'); stop(6, -300, -64)
     for wid, _, _, (lx, ly) in WALKS:
@@ -264,7 +264,7 @@ def world(uid, view):
     lab('camera zone at the back gate, 3×:|the pylons are in it now', -47, -168, 'end')
     lab('you walk in along the lit line|from the battery: new ground,|stragglers to try Fire on', 122, -176, 'middle')
     # the waterworks
-    dn('The waterworks', 292, -100, 'not built · 130 × 165 u')
+    dn('The waterworks', 292, -100, 'ground only · 60 × 45 u')
     lab('the falls|and the pool', 199, -206, 'end'); lab('the chain of buckets:|it lifts the river to the basin,|turned by the Water well', 226, -134)
     lab('the academy’s basin, dry:|34 u across. Clear its well,|mend it, and it fills', 158, -112, 'end')
     lab('burning creatures|on the well', basin[0], basin[1] + 8, 'middle')

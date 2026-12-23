@@ -1936,7 +1936,7 @@
     },
     {
      "spell": "Flamethrower",
-     "burst": 41.2,
+     "burst": 31.8,
      "sustained": null
     },
     {
@@ -1946,12 +1946,12 @@
     },
     {
      "spell": "Arcane beam",
-     "burst": 39.6,
+     "burst": 30.6,
      "sustained": null
     },
     {
      "spell": "Fire beam",
-     "burst": 32.9,
+     "burst": 35.7,
      "sustained": null
     },
     {
@@ -1961,7 +1961,7 @@
     },
     {
      "spell": "Lightning arc",
-     "burst": 41.2,
+     "burst": 31.8,
      "sustained": null
     },
     {
@@ -1971,7 +1971,7 @@
     },
     {
      "spell": "Frost spray",
-     "burst": 133,
+     "burst": 104.5,
      "sustained": null
     },
     {
@@ -1991,7 +1991,7 @@
     },
     {
      "spell": "Fireball",
-     "burst": 27.4,
+     "burst": 31.8,
      "sustained": null
     },
     {
@@ -2166,162 +2166,163 @@
  "waves": [
   {
    "name": "current",
-   "cleared": 4.5,
-   "clearedMin": 3,
+   "cleared": 5,
+   "clearedMin": 5,
    "clearedMax": 5,
-   "downs": 7.8,
-   "wipes": 3.3,
-   "kills": 36.3,
-   "damageTaken": 1631.3,
+   "downs": 8.3,
+   "wipes": 3.5,
+   "kills": 36.5,
+   "damageTaken": 1767,
    "clearSeconds": [
-    10.4,
-    35.6,
-    6.8,
-    68.4,
-    25.3
+    13.5,
+    10.8,
+    6.9,
+    36.4,
+    20.3
    ]
   },
   {
    "name": "slower regen (R 0.7)",
-   "cleared": 5.3,
+   "cleared": 5,
    "clearedMin": 5,
-   "clearedMax": 6,
-   "downs": 8,
-   "wipes": 3.3,
-   "kills": 36.5,
-   "damageTaken": 1600.8,
+   "clearedMax": 5,
+   "downs": 10,
+   "wipes": 3.8,
+   "kills": 35.5,
+   "damageTaken": 1716.8,
    "clearSeconds": [
-    10.4,
-    12.7,
-    8.4,
-    47.3,
-    24.8
+    13.5,
+    11.1,
+    6.6,
+    44.6,
+    26.9
    ]
   },
   {
    "name": "faster regen (R 1.4)",
-   "cleared": 5.3,
+   "cleared": 5,
    "clearedMin": 3,
-   "clearedMax": 8,
-   "downs": 5.8,
-   "wipes": 2.3,
-   "kills": 43.3,
-   "damageTaken": 1885.3,
+   "clearedMax": 7,
+   "downs": 6.5,
+   "wipes": 2.8,
+   "kills": 43.5,
+   "damageTaken": 1622,
    "clearSeconds": [
-    10.4,
-    35,
-    9.9,
-    20.4,
-    20.2,
-    32.5,
-    35.7,
-    24.6
+    13.5,
+    10.8,
+    6,
+    14.2,
+    12,
+    27.9,
+    35.9
    ]
   },
   {
    "name": "enemies hit 1.5x harder",
    "cleared": 3.5,
-   "clearedMin": 2,
-   "clearedMax": 5,
-   "downs": 10.3,
-   "wipes": 4.8,
-   "kills": 29,
-   "damageTaken": 2815,
+   "clearedMin": 3,
+   "clearedMax": 4,
+   "downs": 12.5,
+   "wipes": 5.8,
+   "kills": 38.3,
+   "damageTaken": 1588.3,
    "clearSeconds": [
-    10.4,
-    13.6,
-    6.7,
-    36.1
+    13.5,
+    11.2,
+    6.8,
+    58.1
    ]
   },
   {
    "name": "enemies 1.5x tougher",
-   "cleared": 3.8,
+   "cleared": 3.3,
    "clearedMin": 3,
-   "clearedMax": 5,
-   "downs": 8.3,
-   "wipes": 3.5,
-   "kills": 33,
-   "damageTaken": 1536,
+   "clearedMax": 4,
+   "downs": 8.5,
+   "wipes": 3.8,
+   "kills": 31.5,
+   "damageTaken": 1774,
    "clearSeconds": [
-    11.2,
-    33.6,
-    13.9
+    38.8,
+    42.5,
+    35,
+    65
    ]
   },
   {
    "name": "heavier casts (windup x2)",
    "cleared": 4.3,
    "clearedMin": 3,
-   "clearedMax": 5,
-   "downs": 9.8,
-   "wipes": 4.3,
-   "kills": 33.8,
-   "damageTaken": 1670,
+   "clearedMax": 6,
+   "downs": 7,
+   "wipes": 3,
+   "kills": 35,
+   "damageTaken": 1542.3,
    "clearSeconds": [
-    10.8,
-    14.3,
-    10.3,
-    46.1,
-    12.2
+    11,
+    23.2,
+    8.7,
+    33.4,
+    15.9,
+    46
    ]
   }
  ],
  "survive": [
   {
    "seed": 1,
-   "cleared": 4,
-   "fell": false,
-   "clearSeconds": "15.9 20.6 25.7 43.7",
-   "minHp": 1
+   "cleared": 2,
+   "fell": true,
+   "clearSeconds": "16 19",
+   "minHp": 0
   },
   {
    "seed": 2,
-   "cleared": 3,
+   "cleared": 1,
    "fell": true,
-   "clearSeconds": "15.2 21.7 24.4",
+   "clearSeconds": "16",
    "minHp": 0
   },
   {
    "seed": 3,
-   "cleared": 2,
+   "cleared": 1,
    "fell": true,
-   "clearSeconds": "15.3 18.7",
+   "clearSeconds": "15.2",
    "minHp": 0
   },
   {
    "seed": 4,
-   "cleared": 2,
-   "fell": true,
-   "clearSeconds": "15.6 18.9",
-   "minHp": 0
+   "cleared": 4,
+   "fell": false,
+   "clearSeconds": "17.9 15.2 27.7 26.1",
+   "minHp": 31
   },
   {
    "seed": 5,
-   "cleared": 4,
-   "fell": false,
-   "clearSeconds": "15.6 29.4 38.8 68.2",
+   "cleared": 3,
+   "fell": true,
+   "clearSeconds": "16 19.2 27.4",
    "minHp": 0
   },
   {
    "seed": 6,
-   "cleared": 1,
+   "cleared": 2,
    "fell": true,
-   "clearSeconds": "15.1",
+   "clearSeconds": "16.4 24",
    "minHp": 0
   },
   {
    "seed": 7,
-   "cleared": 3,
+   "cleared": 2,
    "fell": true,
-   "clearSeconds": "15.1 32.5 27.9",
+   "clearSeconds": "15.6 18.1",
    "minHp": 0
   },
   {
    "seed": 8,
-   "cleared": 2,
+   "cleared": 1,
    "fell": true,
-   "clearSeconds": "15.1 22",
+   "clearSeconds": "42.1",
    "minHp": 0
   }
  ]

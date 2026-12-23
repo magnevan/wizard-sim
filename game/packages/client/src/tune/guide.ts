@@ -118,7 +118,7 @@ function shield(s: Spell): HowLine[] {
     if (!els.length) return [['Block', '{structures.wardSoftens} of all damage but Arcane.'], ['Cost', `${upkeep}, + {casting.wardGeneral} per point blocked.`]];
     const mend: HowLine[] = has('life') ? [['Healing', '{structures.mendPerSec} HPS to the wearer, however many Life runes.']] : [];
     if (els.every((e) => e === 'life')) return [...mend, ['Cost', `${upkeep}.`]];
-    return [...mend, ['Block', has('arcane') ? '{structures.wardSoftens} of disruption, not Arcane damage, + {structures.wardPerRune} resistance per extra rune.' : '{structures.wardSoftens} of its own elements, + {structures.wardPerRune} resistance per extra rune. Physical hits pass.'], ['Cost', `${upkeep}, + {casting.wardSpecific} per point blocked.`]];
+    return [...mend, ['Block', has('arcane') ? '{structures.wardSoftens} of disruption, not Arcane damage. Two runes let through half as much as one, three a third.' : '{structures.wardSoftens} of its own elements. Two runes let through half as much as one, three a third. Physical hits pass.'], ['Cost', `${upkeep}, + {casting.wardSpecific} per point of its elements that gets through.`]];
   }
   if (has('earth')) {
     const out: HowLine[] = [['HP', '{structures.rockHp} per piece, + {structures.rockHpPerRune} per extra Earth. ' + `${pieces} pieces.`], ['Duration', '{structures.rockLife} s, + {structures.rockLifePerEarth} s per extra Earth.'], ['Cost', 'A Binding, no Concentration.']];

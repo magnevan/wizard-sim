@@ -37,6 +37,12 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('3', 't-brink-e', "the battery's lawn out to the ravine", 6, 'meadow', 'open', True),
     ('4', 't-brink-w', "the ward field out to the ravine", 4, 'meadow', 'open', True),
     ('5', 't-brink-road', "the road from the battery to the head of the bridge steps", 6, 'weathered', 'parapet', True),
+    # the shield fight's place, between the ravine and the log road (design/2026-12-23-shield-fight-on-the-map)
+    ('6', 't-gully', "the dry gully along the ward line's outer side", -1, 'rock', 'open', False),
+    ('8', 't-gully-mouth', "the gully's mouth, where it opens in the ravine's west bank", -6, 'rock', 'open', False),
+    ('7', 't-felled', 'felled timber across the strip', 4, 'meadow', 'open', False),
+    ('9', 't-log-road', 'the log road, over the gully at its narrowest', 4, 'dirt', 'open', True),
+    ('s', 't-log-road-low', "the log road from the ramp's foot to the gorge road", 0, 'dirt', 'open', True),
     ('t', 't-battery-wall', "the battery's wall", 9, 'roof', 'wall', False),
     ('L', 't-wheel', "the wheel house's ledge in the gorge", -10, 'rock', 'open', True),
     ('w', 't-wheel-house', 'the wheel house', -5, 'roof', 'wall', False),
@@ -56,7 +62,6 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     # round it, and its machine (a brass block with a parapet edge, as
     # a wall edge dresses it as a building with windows), from the sheet's
     # fight rectangles and machine marks (make.py), so a walker can tell where each stop's beat happens
-    ('f', 't-fight-ward', "the ward line's fight ground", 4, 'arena', 'parapet', True),
     ('g', 't-fight-battery', "the battery's fight ground, north of its wall", 6, 'arena', 'parapet', True),
     ('h', 't-fight-harbor', "the harbor's fight ground on the quay", -12, 'arena', 'open', True),
     ('j', 't-fight-cliff', "the cliff road's fight ground on the middle tier", -8, 'arena', 'parapet', True),
@@ -124,6 +129,11 @@ paint('E', lambda p: p[1] >= -48 and p[0] > river_x(p[1]), only='A')
 rect('W', -310, -300, 436, -260, only='A'); poly('W', EAST_WOODS, only='A')
 # the ward line's field, +4 m, from the academy's back wall out past the pylons
 rect('F', -196, -258, 196, -152)
+# from the felled timber east it is a raised strip, STRIP_S its south edge: all of it lies under the archers' arrows, and
+# the only ways off it are the bridge and the log road's ramp
+STRIP_S, TIMBER_X, LOG_X, LOG_LOW = -188, (56, 62), 112, 108
+rect('A', 50, STRIP_S + G, 196, -152)
+rect('4', 50, -258, 196, STRIP_S, only='F')      # an open lawn with rock edges, as out to the ravine
 # the cliff road: three broad tiers stepping down the cliff behind the harbor
 rect('N', -302, -72, -158, -50); rect('M', -302, -48, -158, -26); rect('J', -302, -24, -158, 0)
 rect('X', -284, 2, -158, 4); rect('J', -302, 0, -288, 12)
@@ -148,6 +158,14 @@ poly('4', [(210, -259), (215, -259), (217, -252), (221, -245), (221, -236), (218
 poly('V', [(232, -259), (237, -251), (240, -241), (243, -230), (243, -216), (239, -208), (240, -202), (243, -197), (232, -197)], only='A')
 poly('V', [(230, -187), (243, -187), (242, -181), (237, -174), (232, -168), (228, -168)], only='A')   # past the bridge too, so its steps climb over the drop
 rect('3', 232, -259, 256, -178, only='A')
+# the gully: a side arm of the ravine, wandering west along the ward line's outer side, broken by the log road's neck
+def wander(x): return G * round((1.1 * math.sin(x * 0.11) + 0.7 * math.sin(x * 0.31 + 1)) / G)
+def gully(g, x0, x1, more=0): paint(g, lambda p: x0 <= p[0] <= x1 and -230 + min(0, wander(p[0])) - more <= p[1] <= -224 + max(-G, min(0, wander(p[0] + 9))), only='F4')
+gully('6', TIMBER_X[1] - 2, LOG_X - 6); gully('6', LOG_X + 6, 200); gully('8', 202, 212, more=2); gully('V', 214, 224, more=4)
+# a belt of trees closes the view behind it, with the archers' shelf cut into it, and the strip ends in felled timber
+rect('W', 50, -258, 216, -236, only='F4'); rect('4', LOG_X + 4, -240, 148, -234, only='W')
+rect('W', 50, -236, TIMBER_X[1], -232, only='F4'); rect('W', 50, -232, TIMBER_X[0] + G, -224, only='F4')
+rect('7', TIMBER_X[0], -222, TIMBER_X[1], STRIP_S, only='F4')
 rect('5', 242, -196, 256, -188)
 # the harbor
 rect('Q', -288, 6, -142, 40); rect('Q', -156, -32, -148, 6); rect('Q', -202, 40, -196, 66); rect('Q', -178, 40, -172, 66)
@@ -169,6 +187,9 @@ ROADS = [
 # runs level a few cells, then climbs at exactly 45 degrees (a 20 u run for a 20 u rise) and straight north to the cliff foot
 SHORE_ROADS = [[(260, -48), (260, -20)], [(360, 56), (372, 56), (392, 36), (392, -48)]]
 for r in ROADS: line('R', r, 4, only='A')
+# the log road: out of the trees, over the gully's neck, a step aside to its ramp and on to the gorge road
+line('9', [(LOG_X, -258), (LOG_X, -212), (LOG_LOW, -208), (LOG_LOW, STRIP_S)], 2, only='F4W')
+line('s', [(LOG_LOW, STRIP_S + G), (LOG_LOW, -126)], 2, only='A')
 
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
@@ -251,12 +272,11 @@ for x, y, w_, h_, *_ in RANGES: rect('k', x, y, x + w_, y + h_, only='A')
 # (why: code/2026-12-17-stand-in-blocks-warn)
 pave_slivers(grid, ('a', 'c', 'H', 'Y', 'G', 'R', 'r'), 'A')
 for i in range(9):
-    if i == 8: continue  # by the last pylon the battery's glass reaches: the real ones stand there (client view3d/shield-line.ts)
-    px = 2 * round((-170 + 43 * i) / 2); rect('q' if i in (4, 5, 6) else 'P', px - 2, -218, px, -216)
+    if i >= 6: continue  # from the felled timber east the real ones stand (client view3d/shield-line.ts)
+    px = 2 * round((-170 + 43 * i) / 2); rect('q' if i in (4, 5) else 'P', px - 2, -218, px, -216)
 
 # each stop's fight ground and machine (sheet: make.py's 'fight' rects and 'mach' marks; the courtyard's armillary and
 # the cistern's basin already stand). STOPS also places a marker per stop for the walk check and the map editor.
-rect('f', -24, -246, 114, -160, only='F')
 rect('g', 256, -250, 340, -218, only='T')
 rect('h', -288, 14, -204, 40, only='Q')
 rect('j', -250, -48, -200, -34, only='M')
@@ -265,7 +285,7 @@ STOPS = [   # id, name, machine glyph or None, machine's rect (x0, y0, x1, y1) o
     ('stop-0', 'the drill yard: the hands test', None, (-96, -112, -96, -112)),
     ('stop-1', "the infirmary: cut the vines off the well, Life", 'n', (258, 14, 262, 18)),
     ('stop-2', "the battery: drive the defence until its well runs dry, Fire", 'o', (294, -200, 300, -194)),
-    ('stop-3', 'the ward line: burn the three dark pylons clear, Shield', None, (44, -210, 44, -210)),
+    ('stop-3', 'the ward line: burn the log cart out of the gap, Shield', None, (116, -212, 116, -212)),
     ('stop-4', 'the waterworks: relight the boiler with Fire, Water; the cistern fills', 'u', (208, -180, 212, -176)),
     ('stop-5a', 'the harbor: the frost heart, Cold', 'v', (-272, 14, -268, 18)),
     ('stop-5b', 'the harbor: the coil on the islet, Lightning', 'v', (-226, 102, -222, 106)),
@@ -376,6 +396,12 @@ objects = [
     dict(flight_w('r-infirmary-2', 'the road down to the infirmary: the lower ramp', 306, -52, -48), style='ramp', gradient=RAMP),
     dict(flight_w('r-battery-1', 'the road up from the shore: the upper ramp', 384, -58, -54), style='ramp', gradient=RAMP),
     dict(flight_e('r-battery-2', 'the road up from the shore: the lower ramp', 348, -52, -48), style='ramp', gradient=RAMP),
+    dict(flight_s('r-log', 'the log road down from the ward line', LOG_LOW - 2, LOG_LOW + 2, STRIP_S), style='ramp', gradient=RAMP),
+    {'kind': 'marker', 'id': 'dark-pylon', 'at': [cx(182.3), cy(-220)], 'name': 'the dark pylon: the next one past the last lit, its well on the strip south of it'},
+    {'kind': 'marker', 'id': 'glass-halt', 'at': [cx(146), cy(-220)], 'name': 'where the ward line stops short of the log cart'},
+    {'kind': 'marker', 'id': 'log-cart', 'at': [cx(LOG_X), cy(-220)], 'name': "the log cart's middle, on the log road in the ward line's gap"},
+    *[{'kind': 'vignette', 'id': f'felled-{k}', 'piece': 'dress.mossy-log', 'at': [cx(x), cy(y)], 'front': 'E', 'turn': t, 'scale': 2.2, 'name': 'a felled trunk across the strip'}
+      for k, (x, y, t) in enumerate(((58, -214, 8), (60, -209, -12), (58, -204, 5), (60, -199, 14), (58, -194, -6)))],
     {'kind': 'marker', 'id': 'ambush-b', 'at': [cx(373), cy(-94)], 'name': "walk B's ambush (planned, not built): a few enemies on the lawn run up to the battery (pin p17)"},
     # the last pylon the battery's returning glass reaches (game sim battery-glass.ts), over the gorge; the next one west is dark
     {'kind': 'marker', 'id': 'glass-end', 'at': [cx(193.3), cy(-220)], 'name': "where the battery's glass stops: the last lit pylon"},
@@ -483,9 +509,22 @@ for sid, name, g, (x0, y0, x1, y1) in STOPS:   # a stop's marker stands just sou
 for k, (dx, dy) in enumerate(((0, 0), (2, 0), (-1, 1.6), (3, 1.6))):
     objects.append({'kind': 'marker', 'id': f'start-{k}', 'at': [cx(32 + dx), cy(-132 + dy)], 'name': f"seat {k}'s start, in the teaching court"})
 
+# the gully's near lip: broken rock standing up through the turf's edge, in uneven clumps with gaps, so there is a brink to look over
+LIP = [(x, y, size, turn) for k, x in enumerate((66, 69.4, 76, 85, 88, 95, 101, 122, 125.2, 133, 141, 144, 152, 161, 164, 172, 180, 183, 192, 198))
+       for size, turn in [((0.55 if k % 3 == 0 else 0.7) + 0.25 * abs(math.sin(x * 0.9)), 14 * math.sin(x * 47) + (180 if k % 2 else 0))]
+       for y in [next((-226 + 0.1 * q for q in range(60) if all(grid[round(cy(-226 + 0.1 * q + dy))][round(cx(x + dx))] == '4' for dx in (-2.2, 0, 2.2) for dy in (-1.3, 1.3))), -221.5)]]
+for k, (x, y, size, turn) in enumerate(LIP):
+    objects.append({'kind': 'vignette', 'id': f'gully-lip-{k}', 'piece': 'dress.outcrop' if k % 3 == 0 else 'dress.lawn-stone', 'at': [cx(x), cy(y)], 'front': 'S', 'turn': round(turn), 'scale': round(size, 2),
+                    'name': "broken rock on the gully's near lip"})
+
+# and on the far rim, fewer, so its turf doesn't end in one ruled line
+for k, x in enumerate((67.5, 74, 82, 93, 99, 121.5, 128, 139, 149, 157, 169, 177, 188)):
+    y = next((-228 - 0.1 * q for q in range(80) if all(grid[round(cy(-228 - 0.1 * q + dy))][round(cx(x + dx))] == '4' for dx in (-2.4, 0, 2.4) for dy in (-1.6, 1.6))), None)
+    if y is not None: objects.append({'kind': 'vignette', 'id': f'gully-rim-{k}', 'piece': 'dress.lawn-stone', 'at': [cx(x), cy(y)], 'front': 'S', 'turn': round(18 * math.sin(x * 31)), 'scale': round(0.65 + 0.3 * abs(math.sin(x * 1.1)), 2), 'name': "broken rock on the gully's far rim"})
+
 # the lawns by the ravine: rock through the turf, singly and uneven, most of it low, none in the way of the road
 for k, (x, y, big, turn) in enumerate(((250.5, -207.5, 1, 20), (247.2, -231.5, 1, -35), (253, -241, 0, 60), (247.5, -212.8, 0, 10), (252.2, -214, 0, -20), (246, -201.5, 0, 75),
-                                       (209, -206.5, 1, 40), (205.5, -230, 1, -15), (211.5, -238.5, 0, 25), (212.5, -211.8, 0, -50), (201, -214.5, 0, 15), (207, -200.8, 0, 80))):
+                                       (209, -206.5, 1, 40), (212.5, -211.8, 0, -50), (201, -214.5, 0, 15), (207, -200.8, 0, 80))):
     objects.append({'kind': 'vignette', 'id': f'brink-stone-{k}', 'piece': 'dress.outcrop' if big else 'dress.lawn-stone', 'at': [cx(x), cy(y)], 'front': 'S', 'turn': turn,
                     'name': 'an outcrop in the lawn by the ravine' if big else 'a low stone in the lawn by the ravine'})
 
@@ -497,7 +536,7 @@ objects += planting.plant(grid, OX, OY, G, cx, cy, objects, {t[0]: (t[3], t[5]) 
 used = {g for row in grid for g in row}
 scene = {'schema': 1, 'name': 'district', 'G': G,
          'notes': "The opening's grey walk: the whole district on one sheet, generated by tools/opening-paper-map/greybox.py from docs/campaign/01-opening/district.md. Don't edit by hand: change the generator.",
-         'terraces': [dict({'id': i, 'glyph': g, 'name': n, 'h': h, 'mat': m, 'edge': e}, **({} if wk else {'walk': False}), **({'tread': GY_TREAD} if i == 't-guards-steps' else {}), **({'over': True} if i == 't-shore-road' else {}), **({'banks': 'ravine'} if i == 't-river' else {})) for g, i, n, h, m, e, wk in TERRACES if g in used],
+         'terraces': [dict({'id': i, 'glyph': g, 'name': n, 'h': h, 'mat': m, 'edge': e}, **({} if wk else {'walk': False}), **({'tread': GY_TREAD} if i == 't-guards-steps' else {}), **({'over': True} if i == 't-shore-road' else {}), **({'banks': 'ravine'} if i == 't-river' else {'banks': 'gully'} if i == 't-gully' else {})) for g, i, n, h, m, e, wk in TERRACES if g in used],
          'corners': [''.join(r) for r in grid], 'objects': objects}
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit', 'scenes', 'district.scene.json')
 # the scene files' one layout (tools/kit/scene.py dump, the same as the map editor's), so the editor's test holds

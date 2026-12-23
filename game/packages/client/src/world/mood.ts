@@ -211,6 +211,12 @@ vec3 lampLight(vec3 wp, vec3 nW) {
 `;
 
 const patched = new Set<THREE.Material>();
+/** `to` was copied from `from`, shader change and all: if that already takes the local light, so does the copy. */
+export function moodLitAs(from: THREE.Material, to: THREE.Material): void {
+  if (!patched.has(from)) return;
+  patched.add(to);
+  to.addEventListener('dispose', () => patched.delete(to));
+}
 /**
  * Let a lit material take the mood's local light (the baked lamps), after any shader change it already makes. `own`:
  * the material lights itself in its vertex stage (the foliage cards), so only the declarations go in, there, and it

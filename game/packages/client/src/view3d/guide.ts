@@ -41,6 +41,9 @@ function chevron(): THREE.BufferGeometry {
   return new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2);
 }
 
+/** u: this far from the way west, somebody has gone on past its end. */
+const OFF = 25;
+
 export class GuideView {
   private group = new THREE.Group();
   private arrows: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[][] = [];
@@ -71,6 +74,8 @@ export class GuideView {
         if (!r || !w.seats.active[s] || w.bodies.kind[s] !== KIND.wizard || !local(s) || (phase !== LEAD_PHASE.lead && phase !== LEAD_PHASE.back)) continue;
         [x, y] = at(s);
         const mine = routeAt(r, x, y);
+        // well past where the way west ends there is nothing to be sent back to
+        if (n === WEST_LEAD) { const [px, py] = routePoint(r, mine); if (Math.hypot(x - px, y - py) > OFF) continue; }
         if (mine > leadAlong(w, n) + AHEAD && mine < r.s[r.s.length - 1] - 2) to = routePoint(r, mine + POINT);
       }
       this.arrows[s].forEach((m, k) => {

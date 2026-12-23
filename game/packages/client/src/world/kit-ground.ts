@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { CARD_LIGHT_PARS, CARD_LIGHT_SHADE, inVertex, lightCards } from './card-light';
 import { FOLIAGE_TIME, PALETTES } from './foliage';
 import { CLOUD_TIME, WEATHER, WIND_TIME } from './weather';
-import { MOOD_U, moodLit } from './mood';
+import { MOOD_U, moodLit, moodLitAs } from './mood';
 import { DRIFT_GLSL, DRIFT_MARGIN, NOISE_GLSL } from './drift-shade';
 import { CACHE_GLSL, CACHE_U } from './ground-cache';
 import { CLIFF_FOOT, cliffFootSpots, cliffFront, cliffStretches } from './kit-cliff';
@@ -1827,6 +1827,11 @@ const CLOUD_LIGHT = `{ // a cloud takes most of the sun and some of the sky, and
   #endif
 }`;
 const cloudy = new WeakSet<THREE.Material>();
+/** `to` was copied from `from`, shader change and all: whatever cloudify already gave that one isn't put in twice (a shader with both doesn't compile). */
+export function cloudedAs(from: THREE.Material, to: THREE.Material): void {
+  if (cloudy.has(from)) cloudy.add(to);
+  moodLitAs(from, to);
+}
 /** Let every lit material under root take the clouds' shadow on its sunlight (after any shader change it already makes). */
 export function cloudify(root: THREE.Object3D) {
   root.traverse((o) => {

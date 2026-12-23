@@ -25,13 +25,14 @@ YC, YK = (-96, -112), 0.72                # the drill yard's centre and its scal
 hall, yard_ring, yard_gate, lane, west_end = (34, -132), (-107, -108), (-62, -116), (0, -116), (-128, -47)
 cW, cMid, cE1, cE, cEdge = (-47, -47), (0, -30), (40, -47), (93, -47), (109, -47)
 cN0, cN, cNedge, plaza, landing = (0, -42), (0, -61), (0, -80), (0, 12), (0, 56)
-gorge_gate, back_gate, ward_mid = (57, -80), (0, -150), (45, -196)
+gorge_gate, back_gate, ward_mid = (57, -80), (0, -150), (116, -212)
 iN, well, iE = (IX + 70, IY), (IX + 70, IY + 36), (IX + 173, IY + 75)
 bat_start, wheel, cistern = (BX + 42, BY + 64), (213, -169), (165, -104)
 stair_top, quay_e = (-152, -36), (-162, 22)    # the harbor stair and quay, 30 u west of the first draft (court massing)
 roadA = [cEdge, (160, -62), (225, -58), (IX + 70, -38), iN]
 roadB = [iE, (388, 22), (394, -50), (362, -120), (318, -160), (BX + 42, BY + 72), bat_start]
-along_line = [bat_start, (262, -194), (242, -192), (201, -192), (176, -196), (110, -196), ward_mid]
+along_line = [bat_start, (262, -194), (242, -192), (201, -192), (182, -212), ward_mid]
+log_road = [ward_mid, (108, -204), (108, -188), (108, -155), (110, -130), (118, -133), (170, -146), (200, -156), wheel]
 gorge_path = [cE1, (56, -62), gorge_gate, (74, -110), (118, -133), (170, -146), (200, -156), wheel]
 aqueduct_walk = [wheel, (202, -152), (184, -136), cistern]
 to_gate = [cistern, (140, -78), (124, -58), cEdge]
@@ -45,7 +46,7 @@ WALKS = [   # id, name, [(points, walked before?)], label spot
     ('A', "The guards' yard to the infirmary", [([gy, gy_door, gy_turn, cEdge], 1), (roadA + [well], 0)], (276, -50)),
     ('B', 'The infirmary to the battery', [([well, iE], 0), (roadB, 0)], (406, -14)),
     ('C', 'The battery to the ward line', [(along_line, 0)], (150, -186)),
-    ('D', 'The ward line to the waterworks', [([ward_mid, back_gate, lane], 0), ([lane, cNedge, cN, cN0], 1), ([cN0, cE1], 0), (gorge_path, 0)], (138, -150)),
+    ('D', 'The ward line to the waterworks', [(log_road, 0)], (138, -150)),
     ('E', 'The waterworks to the harbor', [(aqueduct_walk, 0), (to_gate, 0), ([cEdge, cE, cE1], 1), ([cE1, cMid, cW, west_end], 0), (stairs, 0)], (124, -80)),
     ('F', 'The harbor home by the cliff road', [([quay_e, (-200, 26), quay_w], 0), (climb, 0), ([west_end, (-95, -47), cW], 1), ([cW, (-24, -22), plaza], 0)], (-228, -8)),
 ]
@@ -259,7 +260,7 @@ def world(uid, view):
     lab('gate: a wall of fire', BX + 42, BY + 31, 'middle'); lab('the well', BX + 48, BY + 56); lab('you arrive here', BX + 42, BY + 78, 'middle')
     lab('the gorge bridge:|camera zone 3×, down|on the wheel house.|South and down: to test', 204, -252, 'start', True)
     dn('The ward line', -110, -262, 'not built · 390 × 115 u')
-    lab('nine pylons, 43 u apart, from the west|woods to the falls; panels between the lit ones', -168, -224); lab('the gap: three dark pylons.|Feed Life and Fire into|their sockets', 45, -206, 'middle')
+    lab('nine pylons, 43 u apart, from the west|woods to the falls; panels between the lit ones', -168, -224); lab('the log cart in the gap:|burn it, and the wall shuts', 45, -206, 'middle')
     lab('thornspitters lob|over the line', 112, -240); lab('the guards’ line', 60, -180); lab('the field, 65 u deep:|a bigger fight than the battery,|with allies', -110, -180, 'middle')
     lab('panels flicker:|lanes open and close', -62, -206, 'middle'); lab('the academy’s back wall', -150, -154, 'middle'); lab('back gate and the bell', 30, -162)
     lab('camera zone at the back gate, 3×:|the pylons are in it now', -47, -168, 'end')
@@ -301,7 +302,7 @@ CLOSE = [   # id, title, crop, what must fit, size note, how sure
      'Built: 176 × 102 u. The road down is 176 u, about six screens.',
      'As built and as on the last drawing. The camera zone at the last bend is a proposal to test.'),
     ('ward', 'The ward line', (-200, -272, 412, 136),
-     'A line of pylons along the whole back of the academy, a gap of three dark ones, guards holding beside you, thornspitters past the line, and room for the biggest fight so far.',
+     'A line of pylons along the whole back of the academy, a gap plugged by the goblins\' log cart, archers past a dry gully, and one road through.',
      '390 × 115 u. The field is 65 u deep, down from 110, so the pylons show from the back gate.',
      'The parts come from its design. The spacing, the depth, and the line running on to the falls and the battery are mine.'),
     ('gorge', 'The gorge: the battery, the bridge and the waterworks', (112, -268, 330, 232),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import {
-  STATUS, STRUCT, EL, N_EL,
+  CASTING, STATUS, STRUCT, EL, N_EL,
   AI, ARCH, ARCHETYPES, BTN, KIND, WARD, NO_INPUT, PHASE_ENC, TEAM, WALL, createWorld, devWavesFromStart, elementId, hashWorld, quantize, spawnBody, step,
   type PlayerInput, type World,
 } from '../src';
@@ -43,6 +43,21 @@ function pit(arch: number, x: number, y = 0) {
 }
 
 describe('enemies', () => {
+  it('a brute held in a force field batters one piece of it, and never the wizard far beyond', () => {
+    const { w, d, e } = pit(ARCH.brute, 40);
+    d.queue('shield').onMe(BTN.area, 4, 20);
+    w.bodies.x[e] = 1.5; w.bodies.y[e] = 0; w.bodies.x[0] = 9;
+    let most = 0, blows = 0;
+    for (let t = 0; t < 400; t++) {
+      const c = w.seats.conc[0];
+      d.tick(); w.bodies.x[0] = 9; w.bodies.y[0] = 0;
+      if (c - w.seats.conc[0] > 1) { blows++; most = Math.max(most, c - w.seats.conc[0]); }
+    }
+    expect(blows).toBeGreaterThan(0);
+    expect(most).toBeLessThan(ARCHETYPES[ARCH.brute].damage * CASTING.barrierBlow + 1); // one segment's worth a slam
+    expect(w.bodies.hp[0]).toBe(100);
+  });
+
   it('a brute walled in with stone slams the wall, not a wizard far beyond it', () => {
     const { w, d, e } = pit(ARCH.brute, 40);
     d.queue('shield', 'earth').onMe(BTN.area, 4, 20);

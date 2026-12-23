@@ -46,6 +46,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [Burn comes from Fire's own damage, has no ceiling, and never cools when hit again](design/2026-12-23-burn-from-fire-alone.md)
 - 2026-12-23 · [Chill slows by half from one rune and by 80 % at most](design/2026-12-23-chill-is-worth-the-damage.md)
 - 2026-12-23 · [A rune has a baseline, the form multiplies it](design/2026-12-23-element-times-form.md)
+- 2026-12-23 · [A shape you hold on the floor follows the floor](design/2026-12-23-floor-shapes-follow-the-floor.md)
 - 2026-12-23 · [Every glyph goes off three times, and runes make each blast stronger](design/2026-12-23-glyphs-go-off-three-times.md)
 - 2026-12-23 · [Fire patches, fogs and springs get stronger and wider with runes, not longer](design/2026-12-23-ground-spells-last-the-same.md)
 - 2026-12-23 · [Extra Earth keeps you down longer](design/2026-12-23-more-earth-longer-knockdown.md)

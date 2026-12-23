@@ -4,6 +4,7 @@
  * they stand from here (client view3d/townsfolk.ts, teaching.ts, patients.ts), so a line comes from the one who says it.
  * why: code/2026-12-22-lines-come-from-speakers
  */
+import { ambushSoldier } from './ambush';
 import { ARCH } from './archetypes';
 import { sergeantAtGate } from './battery-guard';
 import { BS } from './bout';
@@ -86,6 +87,7 @@ const SPEAKER_LIST = {
   comingNurse: { who: 'Nurse', place: 'infirmary', reach: 50, spot: comingNurse },
   benchSoldier: { who: 'Soldier on the bench', place: 'road', reach: 30, body: (w) => w.inf?.waySlot[0] ?? -1, spot: (w) => wayside(w, 0) },
   pairSoldier: { who: 'Soldier on the road', place: 'road', reach: 30, body: (w) => w.inf?.waySlot[1] ?? -1, spot: (w) => wayside(w, 1) },
+  ambushSoldier: { who: 'Soldier', place: 'road', reach: 40, body: ambushSoldier },
 } as const satisfies Record<string, Speaker>;
 /** The soldier at the shield fight. */
 function lineGuard(w: World): number { return flameOn(w) ? w.flame!.tag.findIndex((g, i) => g === FTAG.guard && w.bodies.kind[i] === KIND.ally) : -1; }

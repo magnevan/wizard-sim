@@ -77,6 +77,8 @@ const LIST = [
   { key: 'comeAlong', by: 'leadOrderly', text: "Please. They can't wait.", seconds: 2.5 },
   { key: 'cutThrough', by: 'leadOrderly', text: "I can't get through that. Cut it!", seconds: 3 },
   { key: 'hereWeAre', by: 'leadOrderlyThere', text: 'Here. Come and see the well.', seconds: 3 },
+  // the soldier on the lawn, once the goblins round him are down (ambush.ts)
+  { key: 'thanks', by: 'ambushSoldier', text: 'Thank you!', seconds: 3 },
 ] as const satisfies readonly Line[];
 
 export type LineKey = (typeof LIST)[number]['key'];

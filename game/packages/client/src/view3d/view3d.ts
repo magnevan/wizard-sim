@@ -23,6 +23,7 @@ import { bakeContact, bakeLamps, primeBakes, useContact, type Crown } from '../w
 import { syncInfirmary, wellArrow } from './infirmary';
 import { Cuttings } from './cuttings';
 import { GroundArrow } from './ground-arrow';
+import { HopMark } from './hop-mark';
 import { SunkRings } from './sunk-ring';
 import { SurviveView } from './survive';
 import { VineKnots } from './vine-knots';
@@ -173,6 +174,7 @@ export class View3D implements GameView {
   private prevY = new Float64Array(MAX_BODIES);
   private prevKind = new Uint8Array(MAX_BODIES);
   private wellArrow: GroundArrow | null = null;
+  private hopMark: HopMark | null = null;
   /** The vine knots there are to cut, and what flies off them (vine-knots.ts, cuttings.ts). */
   private knots: VineKnots | null = null;
   private cuttings: Cuttings | null = null;
@@ -690,6 +692,8 @@ export class View3D implements GameView {
       syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
       if (w.inf) (this.wellArrow ??= new GroundArrow(this.scene)).sync(now, (s) => (this.isLocal(s) ? wellArrow(w, s) : undefined), (s) => this.drawnAt(w, s, alpha), ground, !wellFree(w));
       else this.wellArrow?.hide();
+      if (w.bout) (this.hopMark ??= new HopMark(this.scene)).sync(w, now, (s) => this.isLocal(s), ground);
+      else this.hopMark?.hide();
       if (w.road) (this.road ??= new RoadView((this.cuttings ??= new Cuttings(this.scene)))).sync(w, this.kit.root, ground);   // the thorns on the way there (view3d/road.ts)
       else this.road?.hide();
       if (w.inf) (this.knots ??= new VineKnots((this.cuttings ??= new Cuttings(this.scene)))).sync(w, this.kit.root, ground);

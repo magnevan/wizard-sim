@@ -1,7 +1,7 @@
 // The infirmary's camp (camp.ts): one Life's cast for each group, what a wizard is shown and when, and nobody lost.
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { BTN, CAMP, CAMP_IS, CAMP_SIZE, CP, CROWD, EL, KIND, MAX_SEATS, NO_INPUT, N_EL, OLD, PATIENT, PATIENTS, PT, ROWS, T, TAUGHT, campCall, campWell, castHint, createWorld, hashWorld, infirmaryWell, quantize, restore, rowLit, sleeperOf, snapshot, springFinds, step, type World } from '../src';
+import { BTN, CAMP, CAMP_IS, CAMP_SIZE, CP, CROWD, EL, KIND, MAX_SEATS, NO_INPUT, N_EL, OLD, PATIENT, PATIENTS, PT, ROWS, T, TAUGHT, campCall, campWell, castHint, createWorld, hashWorld, infirmaryWell, quantize, restore, ringMissed, rowLit, sleeperOf, snapshot, springFinds, step, type World } from '../src';
 import { IS } from '../src/infirmary';
 import { lateCamp } from '../src/camp';
 
@@ -102,6 +102,21 @@ describe('one Life finishes one job', () => {
     expect(phases(w, CROWD)).toEqual(group(CROWD).map(() => CP.well));
     expect(w.bodies.hp[0]).toBeGreaterThan(own);
     expect(w.inf!.taught[0] & TAUGHT.ring).toBeTruthy();
+  });
+
+  it('the palm at one of them is not the ring: the prompt stays and shows where the cursor goes, till the ring is cast', () => {
+    const w = freed();
+    mendBram(w); mendAll(w, 0);
+    put(w, 0, -15, 6);
+    run(w, T(6));
+    const one = w.inf!.campSlot[group(CROWD)[0]];
+    cast(w, 0, BTN.weapon, spot(w, one), 0.5);
+    expect(ringMissed(w, 0)).toBe(true);
+    expect(w.inf!.taught[0] & TAUGHT.ring).toBeFalsy();
+    expect(castHint(w, 0)).toBe('ring');
+    cast(w, 0, BTN.weapon, undefined, 0.5);
+    expect(w.inf!.taught[0] & TAUGHT.ring).toBeTruthy();
+    expect(castHint(w, 0)).not.toBe('ring');
   });
 
   it('the walking hurt go round what is in their way', () => {

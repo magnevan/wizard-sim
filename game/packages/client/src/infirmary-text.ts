@@ -3,7 +3,7 @@
  * of the cast that the people in front of you need (sim camp.ts). The words are placeholders: the real lines come from the script stage, after the blockout
  * (docs/campaign/README.md, stage 5).
  */
-import { KIND, MAX_BODIES, MAX_SEATS, wellFree, wellHeld, wellKnot, type World, LINES, ROAD_GUARD_NEAR, standAt, lineId, WAYSIDE, castHint, type Taught } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, wellFree, wellHeld, wellKnot, type World, LINES, ROAD_GUARD_NEAR, standAt, lineId, WAYSIDE, castHint, ringMissed, type Taught } from '@wizard-sim/sim';
 import { HEAL } from './battery-text';
 import type { Token } from './key-caps';
 
@@ -19,6 +19,8 @@ export const CAST: Readonly<Record<Taught, InfPrompt>> = {
   ring: { keys: [{ key: 'life' }, 'then', { key: 'shift' }, 'plus', { key: 'rmb' }] },
   self: HEAL,
 };
+/** The ring again, after the palm went out instead: the cursor goes on yourself. */
+export const RING_ON_YOU: InfPrompt = { keys: [{ key: 'life' }, 'then', { key: 'you' }, 'plus', { key: 'shift' }, 'plus', { key: 'rmb' }] };
 /** By the hurt on the road up (sim wayside.ts), to a wizard who hasn't healed anybody yet. */
 export const HEAL_WAY: InfPrompt = { head: 'Life: heal the hurt soldier', keys: [{ key: 'life' }, 'then', { key: 'rmb', hold: true }] };
 /** The guard's two lines (sim lines.ts), as a prompt in a world with no captions: the infirmary on its own. */
@@ -33,7 +35,7 @@ const WAY_NEAR = 9;
 export function infirmaryPrompt(w: World, i: number): InfPrompt | undefined {
   if (!w.inf || i < 0 || i >= MAX_SEATS) return undefined;
   const b = w.bodies, cast = castHint(w, i);
-  if (cast) return CAST[cast];
+  if (cast) return cast === 'ring' && ringMissed(w, i) ? RING_ON_YOU : CAST[cast];
   for (let k = MAX_SEATS; k < MAX_BODIES; k++) {
     if (b.kind[k] !== KIND.enemy || !w.inf.tag[k]) continue;
     if (Math.hypot(b.x[k] - b.x[i], b.y[k] - b.y[i]) < NEAR) return wellHeld(w) && wellKnot(w, k) ? HELD : CUT;

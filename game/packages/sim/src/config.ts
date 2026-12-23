@@ -559,6 +559,9 @@ export const STRUCT = {
   reach: { earth: 1.6, arcane: 3.2, life: 1.2, lightning: 3.4, water: 2.2, fire: 1.8, cold: 2.8, blade: 1.8 } as Partial<Record<Element | 'blade', number>>,
 };
 
+/** The share of a knock's speed a body keeps each tick (ice aside). */
+export const KNOCK_DECAY = 0.86;
+
 /**
  * Weapons and guards (docs/explorations/2026-11-05-guards.md): the weapon-specific Heavies and
  * Specials, the Arcane wand, and the guards' Defend, Retreat and passives. Distances in world units.

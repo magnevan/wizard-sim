@@ -218,6 +218,8 @@ export interface Seats {
   dashT: Int32Array;
   /** The guardless hop (hands.ts): ticks it still ignores walking, and ticks until a hop protects again (hopSafe). */
   hopT: Int32Array; hopCd: Int32Array;
+  /** The casts this wizard has used, as used.ts's USED bits. */
+  used: Uint8Array;
   /** The Healing link: the ally it holds (-1 none) and ticks it has held (it costs a use a second). */
   linkTo: Int16Array; linkT: Int32Array;
   /** Ticks a held weapon Special has channelled (the wand's Siphon, the hands' Mend); 0 when not. */
@@ -815,7 +817,7 @@ function seats(n: number): Seats {
     weapon: u8(n), weaponEls: u8(n * N_EL), weaponUses: i32(n), motes: u8(n), drySigil: i32(n), conc: f64(n), bindCool: i32(n * MAX_BIND), bindHeld: u8(n), useDebt: f64(n), owe: u8(n * QUEUE_MAX),
     guard: u8(n), guardHp: f64(n), guardT: i32(n), guardCharge: f64(n), handT: i32(n), blowT: i32(n), blowK: u8(n), blowQ: f64(n), bowShot: i32(n), wandBorn: i32(n),
     guardEls: u8(n * N_EL), guardCd: i32(n), retreatT: i32(n), dashT: i32(n), linkTo: new Int16Array(n).fill(-1), linkT: i32(n),
-    specT: i32(n), hopT: i32(n), hopCd: i32(n),
+    specT: i32(n), hopT: i32(n), hopCd: i32(n), used: u8(n),
   };
 }
 function missiles(n: number): Missiles {
@@ -1005,6 +1007,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
 export function joinSeat(w: World, i: number): void {
   if (w.seats.active[i]) return;
   w.seats.active[i] = 1;
+  w.seats.used[i] = 0; // whoever takes the seat is new to every cast
   spawnBody(w, i, KIND.wizard, TEAM.players, w.starts[i][0], w.starts[i][1], w.mode.wizardHp?.(w, i) ?? BODY.wizardHp, BODY.wizardRadius);
   fillSeat(w, i);
 }

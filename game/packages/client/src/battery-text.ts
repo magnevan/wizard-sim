@@ -4,7 +4,7 @@
  * hard to read as you enter a battle. The infusion's and the crystal's lines are approved wording, not placeholders.
  * why: design/2026-11-12-key-prompts-as-pictures
  */
-import { BSTEP, KIND, MAX_SEATS, WELL, alive, allDown, framed, infused, possessed, risesAlone, sinking, siteOf, wellAway, type World } from '@wizard-sim/sim';
+import { BSTEP, KIND, MAX_SEATS, USED, WELL, alive, allDown, framed, infused, possessed, risesAlone, sinking, siteOf, wellAway, type World } from '@wizard-sim/sim';
 import type { Token } from './key-caps';
 
 export interface BatteryPrompt { keys: Token[]; head?: string }
@@ -24,6 +24,9 @@ export const DRIVING: Partial<Record<number, BatteryPrompt>> = {
   [BSTEP.place]: { head: 'Drop fire on the archers', keys: [F, 'then', { key: 'shift' }, 'plus', { key: 'lmb' }] },
   [BSTEP.brute]: { head: 'More runes, more fire', keys: [F, F, F, 'then', { key: 'rmb', hold: true }] },
 };
+
+/** Which cast (sim used.ts) each step's driving prompt teaches: once a wizard has made it, that prompt is gone for them. */
+const TAUGHT_BY: Partial<Record<number, number>> = { [BSTEP.ring]: USED.ring, [BSTEP.spray]: USED.spray, [BSTEP.place]: USED.place, [BSTEP.brute]: USED.brute };
 
 /** Hurt, and not driving a defence: Life on yourself, the Life you brought from the infirmary. */
 export const HEAL: BatteryPrompt = { head: 'Hurt? Heal yourself', keys: [{ key: 'life' }, 'then', { key: 'space' }] };
@@ -84,7 +87,10 @@ export function lessonPrompt(w: World, i: number, driving: boolean, lotus: boole
   if (step === BSTEP.repair) return undefined;
   if (step === BSTEP.after && wellAway(w, i) >= WELL.see) return undefined; // it takes no Fire yet, or an arrow stands for the words (view3d/hud3d.ts)
   if (step === BSTEP.hands && !infused(w)) return undefined;
+  // (the crystal's is a goal, not a lesson: it stays till the crystal is lit)
+  if (step === BSTEP.hands && w.seats.used[i] & USED.handFire) return undefined;
   if (step >= BSTEP.hands) return OWN_FIRE[step];
+  if (driving && w.seats.used[i] & (TAUGHT_BY[step] ?? 0)) return undefined;
   if (driving) return lotus && step === BSTEP.ring ? LOTUS_RING : DRIVING[step];
   // (at a lotus the words wait for its circle; till then arrows on the ground lead there: view3d/battery.ts)
   if (step <= BSTEP.free) return !lotus ? STEP_UP : circleFor(w, i)?.near ? LOTUS_STEP_UP : undefined;

@@ -696,6 +696,13 @@ export class TunePanel extends DebugPanel {
         if (v && ![...sel.options].some((x) => x.value === v)) sel.appendChild(new Option(v, v));
         sel.value = v;
       };
+    } else if (o.slider) {
+      const [min, max, step, dflt] = o.slider, inp = h('input'), out = h('output'), box = h('span');
+      inp.type = 'range'; inp.min = String(min); inp.max = String(max); inp.step = String(step); inp.setAttribute('aria-label', o.label);
+      inp.addEventListener('input', () => setOpt(key, Number(inp.value) === dflt ? null : inp.value));
+      box.append(inp, ' ', out);
+      control = box;
+      render = () => { out.textContent = opt(key) ?? String(dflt); if (document.activeElement !== inp) inp.value = out.textContent; };
     } else {
       const inp = h('input', 'tune-num tune-opt-text'); inp.type = 'text';
       inp.addEventListener('change', () => setOpt(key, inp.value.trim() || null));

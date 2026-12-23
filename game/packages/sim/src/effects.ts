@@ -108,6 +108,8 @@ export interface FireExtra {
   ox?: number; oy?: number;
   /** Power multiplier (a glyph's glyphPower, the Echo's share). */
   scale?: number;
+  /** How long what it leaves behind lasts, times the cast's own (a glyph's glyphLasts). */
+  lasts?: number;
   /** A charged Arcane nova or burst: the share of its runes it was charged with (CHARGE), which scales its strength and size. */
   share?: number;
   /** A Self cast's target seat (an Arcane dispel on an ally); you, when absent. */
@@ -228,7 +230,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
     case 'patch': {
       // each extra rune of the lead: +0.4 u, and what lingers lasts SHAPES.lingerPerRune longer (steam, the floors it leaves)
       // Lingering (Survive) makes the whole patch wider and what it leaves last longer
-      const r = placeRadius(w, src, spec), longer = (1 + SHAPES.lingerPerRune * (n - 1)) * lingerLife(w, src);
+      const r = placeRadius(w, src, spec), lasts = lingerLife(w, src) * (ex.lasts ?? 1), longer = (1 + SHAPES.lingerPerRune * (n - 1)) * lasts;
       // Cold without Water is a freezing fog, not ice: it chills
       // whoever stands in it and leaves the floor alone. Water + Cold is still the ice sheet.
       const fog = !spec.scald && !spec.freeze && spec.counts[EL.cold - 1] > 0;
@@ -242,12 +244,12 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
           return { counts: c, at: 0, heal: false, scald: false, freeze: false, mod: spec.mod, look: el, formN: n };
         };
         const nw = spec.counts[EL.water - 1], nc = spec.counts[EL.cold - 1];
-        if (nw) spawnZone(w, ZONE.rain, src, only(EL.water, nw), tx, ty, r, Math.round(T(SHAPES.rainLife + SHAPES.rainPerRune * (nw - 1)) * lingerLife(w, src)), 0);
+        if (nw) spawnZone(w, ZONE.rain, src, only(EL.water, nw), tx, ty, r, Math.round(T(SHAPES.rainLife + SHAPES.rainPerRune * (nw - 1)) * lasts), 0);
         if (nc) {
-          spawnZone(w, ZONE.frost, src, only(EL.cold, nc), tx, ty, r, T(SHAPES.patchLife * (1 + SHAPES.lingerPerRune * (nc - 1)) * lingerLife(w, src)), 0);
+          spawnZone(w, ZONE.frost, src, only(EL.cold, nc), tx, ty, r, T(SHAPES.patchLife * (1 + SHAPES.lingerPerRune * (nc - 1)) * lasts), 0);
           for (let gy = -r; gy <= r; gy += CELL) for (let gx = -r; gx <= r; gx += CELL) {
             const c = gx * gx + gy * gy <= r * r ? cellAt(w, tx + gx, ty + gy) : -1;
-            if (c >= 0 && w.surf.kind[c] === SURF.water) touchFloor(w, c, EL.cold, 1 + SHAPES.lingerPerRune * (nc - 1));
+            if (c >= 0 && w.surf.kind[c] === SURF.water) touchFloor(w, c, EL.cold, (1 + SHAPES.lingerPerRune * (nc - 1)) * lasts);
           }
         }
         burstEvent(w, src, tx, ty, r, spec.look);
@@ -265,14 +267,14 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       else for (const el of [EL.water, EL.cold, EL.fire]) if (spec.counts[el - 1]) floorDisc(w, tx, ty, r, el, longer, spec.counts[EL.fire - 1], src); // a fire floor burns by its Fire
       if (flames(spec)) kindle(w, tx, ty, r, SURFACE.fire * longer, { floor: true });
       // Rain: Water Place keeps falling for a while.
-      if (spec.form === EL.water && !spec.scald && !spec.freeze) spawnZone(w, ZONE.rain, src, p, tx, ty, r, Math.round(T(SHAPES.rainLife + SHAPES.rainPerRune * (n - 1)) * lingerLife(w, src)), 0);
+      if (spec.form === EL.water && !spec.scald && !spec.freeze) spawnZone(w, ZONE.rain, src, p, tx, ty, r, Math.round(T(SHAPES.rainLife + SHAPES.rainPerRune * (n - 1)) * lasts), 0);
       disc(w, p, src, tx, ty, r, 0.5 * k, -1);
       burstEvent(w, src, tx, ty, r, spec.look);
       break;
     }
     case 'blast': { const z = spawnZone(w, ZONE.blast, src, p, tx, ty, placeRadius(w, src, spec), T(SHAPES.delayedBlast), T(SHAPES.delayedBlast)); if (z >= 0) w.zones.scale[z] = k * blast; break; } // the delayed blast keeps its cast's scale (a glyph's power, the one-shot blast)
     case 'geyser': { const z = spawnZone(w, ZONE.geyser, src, p, tx, ty, placeRadius(w, src, spec), T(SHAPES.delayedBlast), T(SHAPES.delayedBlast)); if (z >= 0) w.zones.scale[z] = k * blast; break; }
-    case 'spring': spawnZone(w, ZONE.spring, src, p, tx, ty, placeRadius(w, src, spec), Math.round(T(6 + 2 * n) * lingerLife(w, src)), 0); break;
+    case 'spring': spawnZone(w, ZONE.spring, src, p, tx, ty, placeRadius(w, src, spec), Math.round(T(6 + 2 * n) * lingerLife(w, src) * (ex.lasts ?? 1)), 0); break;
     case 'strike':
       w.events.push({ tick: w.clock[0], kind: 'zap', who: src, x: tx, y: ty - 6, x2: tx, y2: ty, look: spec.look });
       if (spec.heal) { healStrike(w, src, spec, p, tx, ty, k); break; }
@@ -558,7 +560,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     }
     if (COMBAT.sprayFalloff < 1) inside.sort((a, c) => len(b.x[a] - x, b.y[a] - y) - len(b.x[c] - x, b.y[c] - y) || a - c);
     inside.forEach((i, k) => {
-      const share = k === 0 ? 1 : COMBAT.sprayFalloff;
+      const share = k === 0 || (spec.counts[EL.water - 1] > 0 && !spec.counts[EL.fire - 1] && b.kind[i] === KIND.enemy && ARCHETYPES[b.arch[i]].soaksThrough) ? 1 : COMBAT.sprayFalloff;
       const q = fk >= 0 && len(b.x[i] - x, b.y[i] - y) > fd ? pc : p;
       const dealt = hit(w, i, q, hitOpts(q, src, rate * share, dx, dy, COMBAT.channelStatus * DT, true), false);
       if (t % 12 === 0) hitEvent(w, i, dealt * 12, spec.look, src);

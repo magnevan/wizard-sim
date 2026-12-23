@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { socketHeight, turretDry, turretZap } from './turret';
-import { DEVICE, EL, EV, MAX_DEVICES, N_EL, STRUCT, T, glyphRadiusOf, workAdd, type World } from '@wizard-sim/sim';
+import { DEVICE, EL, EV, MAX_DEVICES, N_EL, STRUCT, T, glyphFull, glyphRadiusOf, workAdd, type World } from '@wizard-sim/sim';
 import { sigilKnobs as K } from './knobs3d';
 import { hash, type V3 } from './math';
 import type { Batch, RGB } from './standins-batch';
@@ -316,9 +316,9 @@ function glyphRunes(w: World, k: number): number {
   return count;
 }
 
-export function glyphProgress(w: World, k: number, runes = glyphRunes(w, k)): number {
+export function glyphProgress(w: World, k: number): number {
   const v = w.devices;
-  const duration = v.charges[k] < runes ? STRUCT.glyphRearm : STRUCT.glyphArm;
+  const duration = v.charges[k] < glyphFull(w, k) ? STRUCT.glyphRearm : STRUCT.glyphArm;
   return sat(1 - v.timer[k] / T(duration));
 }
 
@@ -326,7 +326,8 @@ interface Device {
   carving?: ReturnType<typeof carve>;
   charges: number;
   elements: { id: number; pal: Pal }[];
-  runes: number;
+  /** Element runes in it, and how many times it goes off when new. */
+  runes: number; full: number;
   snared?: number;
   powerHistory?: Uint8Array;
   shots?: number[];
@@ -412,7 +413,7 @@ export class Sigil {
         charges: v.charges[k],
         slot: k,
         type,
-        runes: glyphRunes(w, k),
+        runes: glyphRunes(w, k), full: glyphFull(w, k),
         born: v.born[k],
         x: v.x[k],
         y: v.y[k],
@@ -467,8 +468,8 @@ export class Sigil {
         line = d.type === DEVICE.lineglyph;
       const live = d.end === Infinity;
       const radius = turret ? 0.94 : live ? glyphRadiusOf(w, w.devices.owner[d.slot]) : d.radius;
-      const draw = turret ? sat(age / 0.23) : live ? glyphProgress(w, d.slot, d.runes) : sat(age / STRUCT.glyphArm);
-      const rearming = live && !turret && w.devices.charges[d.slot] < d.runes && draw < 1;
+      const draw = turret ? sat(age / 0.23) : live ? glyphProgress(w, d.slot) : sat(age / STRUCT.glyphArm);
+      const rearming = live && !turret && w.devices.charges[d.slot] < d.full && draw < 1;
       const since = rearming ? draw * STRUCT.glyphRearm : d.triggered ? spent : Infinity;
       const spring = since < 0.31 ? Math.sin((Math.PI * since) / 0.31) : 0;
       const fade = 1 - ease((spent - (turret ? 0.21 : 0.08)) / 0.24);
@@ -483,7 +484,7 @@ export class Sigil {
         u.age.value = age + spent;
         u.alpha.value = fade * ease(age / .18);
         const charges = d.charges + (rearming ? 1 - ease((since - .045) / .32) : 0);
-        u.charge.value = d.runes <= 1 ? 1 : .78 + .22 * sat((charges - 1) / (d.runes - 1));
+        u.charge.value = d.full <= 1 ? 1 : .78 + .22 * sat((charges - 1) / (d.full - 1));
         u.power.value = K.uKBrightness.v * (.48 + .52 * ease(age / STRUCT.glyphArm));
         u.flare.value = spring;
         riseFromCuts(B, d, d.carving.roots, age + spent, u.alpha.value * u.power.value * u.charge.value);

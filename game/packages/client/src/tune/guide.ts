@@ -227,8 +227,8 @@ function sigil(s: Spell): HowLine[] {
     ['Shots', e === 'earth' || (e === 'life' && els.includes('earth')) ? 'Uncharged, as a tap.' : 'Holds the spell for {rhythm.naturalChannel} s, then rests. Its DPS below is while it fires.'],
   ];
   // what lingers keeps its own strength
-  const power = e === 'ice' || e === 'life' ? '' : ` Its hit as it goes off is × {structures.glyphPower}${e === 'lightning' || e === 'arcane' || e === 'earth' ? '' : '; what it leaves behind is not'}.`;
-  return [['Glyph', `Casts the spell below once per element rune, {structures.glyphRearm} s apart.${power}`], ...(els.includes('arcane') ? [['Trigger', 'Only targets holding magic set it off.'] as const] : [])];
+  const power = `${e === 'ice' || (e === 'life' && !els.includes('lightning')) ? '' : ' Each hits at × {structures.glyphPower}.'}${e === 'lightning' || e === 'arcane' || e === 'earth' ? '' : ' What it leaves behind lasts × {structures.glyphLasts}.'}`;
+  return [['Glyph', `Casts the spell below {structures.glyphCharges} times, {structures.glyphRearm} s apart at the least, whatever its runes.${power}`], ...(els.includes('arcane') ? [['Trigger', 'Only targets holding magic set it off.'] as const] : [])];
 }
 
 const hurts = (els: readonly string[]): HowLine[] => (els.length ? [['Damage', `Hits you for 60% of ${els.map((e) => base(e).replace(/^\{/, '{!')).join(' + ')}.`]] : []);

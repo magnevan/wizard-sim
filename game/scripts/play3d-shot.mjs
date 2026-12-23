@@ -174,6 +174,8 @@ const SHOTS = [
   // the yard's soldiers and its straw bales (--only yard-soldiers,yard-bales)
   { name: 'yard-soldiers', q: 'shot=opening-soldiers&cam=16' },
   { name: 'yard-bales', q: 'shot=opening-bales&cam=14' },
+  // the guards' yard on fire (--only yard-fire-0,yard-fire-10,yard-fire-20,yard-fire-34, in s; -close zoomed in; sim yard-fire.ts)
+  ...[0, 10, 20, 34].flatMap((s) => [{ name: `yard-fire-${s}`, q: `shot=yard-fire&at=yard-fire&cam=30&shotTicks=${s * 60 + 20}` }, { name: `yard-fire-${s}-close`, q: `shot=yard-fire&at=yard-fire&cam=14&shotTicks=${s * 60 + 20}` }]),
   // following the young guard and the orderly (--only lead-road,lead-yard,lead-ahead,lead-nurse; -close zoomed in)
   { name: 'lead-court', q: 'shot=lead-court&cam=30' },
   { name: 'lead-road', q: 'shot=lead-road&cam=30' },

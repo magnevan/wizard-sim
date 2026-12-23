@@ -27,6 +27,7 @@ import { spawnAlly } from './spawn';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { workAdd } from './work';
 import { KIND, MAX_SEATS, type World } from './world';
+import { yardFireCalled } from './yard-fire';
 import { wellHeld } from './yard-gate';
 
 export const PATIENT = {
@@ -211,7 +212,7 @@ function onScreen(w: World, x: number, y: number): boolean {
  * The well coming free brings him whoever is looking: he is the first to heal. why: code/2026-12-22-four-steps-in-the-yard
  */
 function carriedDown(w: World, first: boolean): boolean {
-  if (wellHeld(w)) return false;
+  if (wellHeld(w) || yardFireCalled(w)) return false; // (or back at his post)
   if (wellFree(w)) return true;
   const well = infirmaryWell(w.def)!, [x, y] = PATIENTS[OLD].spot;
   return !(yardLaid(w) && onScreen(w, w.bout!.at[0], w.bout!.at[1])) && (first || !onScreen(w, well.x + x, well.y + y));
@@ -289,7 +290,7 @@ export function tickPatients(w: World): void {
   if (first) { // a save picked up here: whoever was mended already stands by the well
     inf.care[CARE.begun] = 1;
     if (w.party?.saved.some((s, k) => s && k !== OLD)) campSaved(w); // they came once the camp's turn was over
-    if (w.party) for (let k = 0; k < PATIENTS.length; k++) if (w.party.saved[k]) { setPhase(w, k, PT.safe); inf.health[k] = ARCHETYPES[ARCH.patient].hp; }
+    if (w.party) for (let k = 0; k < PATIENTS.length; k++) if (w.party.saved[k] && !(k === OLD && yardFireCalled(w))) { setPhase(w, k, PT.safe); inf.health[k] = ARCHETYPES[ARCH.patient].hp; }
   }
   if (inf.phase[OLD] === PT.away && carriedDown(w, first)) setPhase(w, OLD, PT.down);
   if (inf.care[CARE.came]) inf.care[CARE.since] = Math.min(inf.care[CARE.since] + 1, T(120));

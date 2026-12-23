@@ -1,0 +1,127 @@
+/**
+ * The guards' yard on fire, drawn (sim yard-fire.ts): the straw bales, dry, burning, and black and wet once they are out, with
+ * flames as high as what is left of their fire; the burning straw a cinder carries over its head to the next one; and the old
+ * soldier, a body with a model of his own, who beats at his bale, sits when he can't go on, and gets up again. Read from
+ * w.yardFire, so a rollback needs nothing undone. The cinders are drawn by cinders.ts, which asks yardLeap for the way in.
+ */
+import * as THREE from 'three';
+import { BALES, KIND, MAX_BODIES, MAX_SEATS, YARD_FIRE, YF, baleAt, baleFire, bramBeats, bringsTo, drumAt, fireBram, yardFireLaid, T, type World } from '@wizard-sim/sim';
+import { tag } from '../census';
+import { kitModel } from '../world/kit-render';
+import { BodyBurn } from './fx/body-burn';
+import type { BodyFx } from './fx/infusion';
+import { MAX } from './fx/statuses';
+import { UP, smooth, sway } from './patients';
+
+/** The straw's size beside its kit model's, and how each stack is turned (radians): none quite square to the next. */
+const SIZE = 0.82, TURNED = [0.12, -0.3, 0.5, -0.15, 0.35, -0.5, 0.2];
+/** Its tongues of flame: u along, u up, u toward the camera, height, radius. */
+const TONGUES = [[-0.6, 0.85, -0.1, 1.5, 0.5], [0.55, 0.8, -0.15, 1.6, 0.5], [0, 1.25, -0.1, 1.9, 0.55]] as const;
+/** Bundles carried at once, and how high over the ground one is held. */
+const CARRIED = 8, HELD = 1.35;
+/** Burnt out, it has sunk. */
+const SLUMPED = new THREE.Vector3(1.04, 0.7, 1.06);
+const DRY = new THREE.Color(1, 1, 1), BURNT = new THREE.Color(0.2, 0.17, 0.15);
+const vec4s = (): THREE.Vector4[] => Array.from({ length: MAX }, () => new THREE.Vector4());
+
+/** s of the old soldier's `strike` clip, and s he takes to go down. */
+const STRIKE_S = 1.5, DOWN_S = 0.8;
+/** s into his `strike` clip that his arm is straight out ahead at shoulder height: held, with nothing in his hand, he points. */
+const POINTS = 1;
+/** The old soldier's pose while he beats at the fire, sits hurt or gets up, and points on from the main gate; elsewhere he stands and walks as any body. */
+export function yardFireBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
+  if (!yardFireLaid(w) || fireBram(w) !== i) return null;
+  const st = w.yardFire!.state, now = (w.clock[0] + alpha) / 60, b = w.bodies;
+  const play = (move: string, t: number): BodyFx => ({ lift: 0, lean: 0, away: [1, 0], flash: 0, props: [], move, t });
+  if (st[YF.rising] > 0) return play('standup', UP.sit + (UP.feet - UP.sit) * smooth(1 - (st[YF.rising] - alpha) / T(YARD_FIRE.rises)));
+  if (st[YF.sat] > 0) { const d = smooth((st[YF.sat] + alpha) / 60 / DOWN_S); return play('standup', d < 1 ? UP.feet + (UP.sit - UP.feet) * d : sway(UP.sit, UP.sit + 0.25, 2.2, now)); }
+  if (st[YF.stood] > 0) return play('strike', POINTS);
+  if (bramBeats(w) && Math.hypot(b.vx[i], b.vy[i]) < 0.1) return play('strike', now % STRIKE_S);
+  return { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [] };
+}
+
+/** How far cinder i has still to come over the wall: sim u further out, and u up; null once it has landed. */
+export function yardLeap(w: World, i: number, alpha: number): { x: number; y: number; up: number } | null {
+  const f = w.yardFire, came = f && yardFireLaid(w) ? f.came[i] : 0;
+  if (!came) return null;
+  const u = (w.clock[0] + alpha - came + 1) / T(YARD_FIRE.leap), [cx, cy] = drumAt(w), x = w.bodies.x[i] - cx, y = w.bodies.y[i] - cy, d = Math.hypot(x, y);
+  if (u >= 1 || u < 0 || d < YARD_FIRE.rim - 3) return null;
+  return { x: (x / d) * 2.6 * (1 - u), y: (y / d) * 2.6 * (1 - u), up: 2.4 * (1 - u * u) };
+}
+
+export class YardFireView {
+  private group = tag(new THREE.Group(), 'props');
+  private gas = { uP: { value: vec4s() }, uS: { value: vec4s() }, uS2: { value: vec4s() }, uClock: { value: 0 } };
+  private burn = new BodyBurn(MAX, this.gas);
+  /** The kit's own straw, once it has loaded. */
+  private bales: THREE.InstancedMesh | null = null;
+  private bundles: THREE.InstancedMesh;
+  private glow: THREE.InstancedMesh;
+  private m = new THREE.Matrix4();
+  private q = new THREE.Quaternion();
+  private col = new THREE.Color();
+
+  constructor(parent: THREE.Object3D, fx: THREE.Object3D) {
+    this.bundles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.2, 1.1, 8).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd9a93e, roughness: 1 }), CARRIED);
+    // the fire's light on the ground round it: no lamp, which would build every shader again
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d')!, r = g.createRadialGradient(32, 32, 4, 32, 32, 32);
+    r.addColorStop(0, 'rgba(255,150,50,1)'); r.addColorStop(1, 'rgba(255,90,20,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+    this.glow = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.42 }), BALES.length);
+    for (const o of [this.bundles, this.glow]) { o.frustumCulled = false; this.group.add(o); }
+    this.bundles.castShadow = true;
+    this.group.visible = false;
+    parent.add(this.group);
+    fx.add(this.burn.mesh);
+  }
+
+  /** Its straw, as soon as the kit's models are there: before anybody comes near, so that its shader is ready. */
+  load(): void {
+    if (this.bales) return;
+    let found: THREE.Mesh | null = null;
+    const kit = kitModel('straw-bales');
+    kit?.updateMatrixWorld(true);
+    kit?.traverse((o) => { if ((o as THREE.Mesh).isMesh) found ??= o as THREE.Mesh; });
+    if (!found) return;
+    const m = found as THREE.Mesh;
+    this.bales = new THREE.InstancedMesh(m.geometry.clone().applyMatrix4(m.matrixWorld).scale(SIZE, SIZE, SIZE), m.material, BALES.length);
+    this.bales.frustumCulled = false; this.bales.castShadow = this.bales.receiveShadow = true;
+    for (let k = 0; k < BALES.length; k++) this.bales.setColorAt(k, DRY);
+    this.group.add(this.bales);
+  }
+
+  hide(): void { this.group.visible = false; this.burn.count = 0; }
+
+  sync(w: World, t: number, drawnAt: (i: number) => [number, number], ground: (x: number, y: number) => THREE.Vector3): void {
+    const { uP, uS, uS2, uClock } = this.gas, f = w.yardFire!, one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
+    let n = 0;
+    // (the effects are drawn in sim u; the world's scene is set off from it by `ground`)
+    const tongue = (x: number, y: number, z: number, high: number, r: number, k: number): void => {
+      uP.value[n].set(x, y, z, high); uS.value[n].set(k, 0, 0, 0); uS2.value[n].set(0, r, n * 2.7, 0); n++;
+    };
+    this.group.visible = true;
+    uClock.value = t;
+    for (let k = 0; k < BALES.length; k++) {
+      const [x, y] = baleAt(w, k), at = ground(x, y), fire = baleFire(w, k), a = TURNED[k], c = Math.cos(a), s = Math.sin(a), out = f.out[k] === 1;
+      this.q.setFromAxisAngle(up, a);
+      this.bales?.setMatrixAt(k, this.m.compose(at, this.q, out ? SLUMPED : one));
+      this.bales?.setColorAt(k, out ? BURNT : this.col.copy(DRY).lerp(BURNT, fire ? 0.35 : 0));
+      const wide = fire ? (6.5 + 0.3 * Math.sin(t * 11 + k)) * (0.6 + 0.4 * fire) : 0;
+      this.glow.setMatrixAt(k, this.m.makeScale(wide, 1, wide).setPosition(at.x, at.y + 0.06, at.z));
+      if (fire) for (const [dx, dy, dz, high, r] of TONGUES) tongue(x + c * dx + s * dz, at.y + dy, y - s * dx + c * dz, high * (0.35 + 0.65 * fire), r, Math.max(0.25, fire));
+    }
+    let held = 0;
+    for (let i = MAX_SEATS; i < MAX_BODIES && held < CARRIED; i++) {
+      if (w.bodies.kind[i] !== KIND.enemy || bringsTo(w, i) < 0) continue;
+      const [x, y] = drawnAt(i), at = ground(x, y);
+      at.y += HELD + 0.06 * Math.sin(t * 14 + i);
+      this.q.setFromAxisAngle(up, Math.PI / 2 - w.bodies.face[i] * Math.PI * 2);
+      this.bundles.setMatrixAt(held++, this.m.compose(at, this.q, one));
+      tongue(x, at.y, y, 1.1, 0.42, 1);
+    }
+    this.bundles.count = held;
+    this.burn.count = n;
+    this.bundles.instanceMatrix.needsUpdate = this.glow.instanceMatrix.needsUpdate = true;
+    if (this.bales) this.bales.instanceMatrix.needsUpdate = this.bales.instanceColor!.needsUpdate = true;
+  }
+}

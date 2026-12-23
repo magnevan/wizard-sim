@@ -279,8 +279,9 @@ function seatIn(w: World, i: number, k: number): [number, number] {
 
 /** The newest flame body i can see, or -1: walls and shields hide one. (Only as far as its edge: a burning cart is itself in the way.) */
 function flameFor(w: World, i: number, sight: number): number {
-  const b = w.bodies, z = w.blazes, x = b.x[i], y = b.y[i];
+  const b = w.bodies, z = w.blazes, x = b.x[i], y = b.y[i], draws = w.mode.enemies?.draws;
   return newestBlaze(w, x, y, sight, (k) => {
+    if (draws && !draws(w, i, k)) return false;
     const dx = z.x[k] - x, dy = z.y[k] - y, d = len(dx, dy), s = d > z.r[k] ? (d - z.r[k]) / d : 0;
     return clearLine(w, x, y, x + dx * s, y + dy * s, b.team[i]);
   });

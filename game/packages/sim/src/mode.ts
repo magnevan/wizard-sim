@@ -84,6 +84,8 @@ export interface EnemyRules {
   allyMinds?(w: World, i: number, t: number): boolean;
   /** Who enemy i goes for, before the nearest wizard or ally (-1: nobody in particular). */
   target?(w: World, i: number): number;
+  /** Does the flame in slot k of w.blazes draw lured enemy i (a cinder)? Without the hook, any does. */
+  draws?(w: World, i: number, k: number): boolean;
   /** Where an archer stands against target t. */
   standoff?(w: World, i: number, t: number): [number, number] | undefined;
   /** How near an archer comes before it shoots. */

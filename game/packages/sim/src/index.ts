@@ -31,7 +31,7 @@ export { chargeReach, oneShotBlast, placeRadius, ringRadius } from './effects';
 export { opened, siphonTarget } from './held';
 export { HIT_KIND, deepest, hitKindNow, setHitKind, soakOf, weaponRunes } from './hit';
 export { GUARD_EL, guardCoatLook, guardSize, twoHanded } from './guards';
-export { BIND, arcShape, bindingSlots, freeBindings, fullMask, poolCap, glyphRadiusOf, hasted, hasteOf, orbitAngle } from './structures';
+export { BIND, arcShape, bindingSlots, freeBindings, fullMask, poolCap, glyphFull, glyphRadiusOf, hasted, hasteOf, orbitAngle } from './structures';
 export { chargeCap, chargeOf, clipRay } from './walls';
 export { step } from './step';
 export { baskingIn, looseArrow, lostInSteam } from './enemies';
@@ -66,6 +66,7 @@ export { AMBUSH, AMBUSH_PHASE, AS, ATAG, ambushAt, ambushSoldier, ambushThanks, 
 export { DRILL, DRILL_RULES, stageDrill } from './director-drill';
 export * from './drum';
 export * from './flame';
+export * from './yard-fire';
 export { SLIPPED, crossing, isCinder, newsBody } from './slipped';
 export * from './orderly';
 export { GARDEN, GARDEN_PHASE, gardenAt, gardenBody, gardenBrass, gardenDived, gardenHere, gardenPhase, gardenSince, gardenTicks } from './garden';

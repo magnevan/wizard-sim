@@ -22,9 +22,9 @@ export const WELL = { step: 0.25, ease: 1, breath: 2.8, shut: 0.6, burst: 1.4, g
  * single element is spammy). `hardy`: wizards there have this many times BODY.wizardHp, unshown (the bar is a share), so
  * the first fights from your own hands, with no healing yet, aren't brutal. `sigil`: the Bindings you start the route
  * with (the rest of the game has CASTING.bindings). `life`: the Life you bring from the infirmary (stop 1), a pool of
- * your own from then on.
+ * your own from then on. `water`: the same of the Water the dry basin's well gives.
  */
-export const CAMPAIGN = { regen: 0.25, hardy: 2, sigil: 1, life: 1 } as const;
+export const CAMPAIGN = { regen: 0.25, hardy: 2, sigil: 1, life: 1, water: 1 } as const;
 
 /**
  * Rune pools, about 4 per element. Regen is one shared budget: `regen` runes a second in total, shared equally among
@@ -546,14 +546,14 @@ export const STRUCT = {
   /** Your turrets together spend at most this share of your total regen R from their main element: shots slow down to fit (and with more turrets). */
   turretShare: 0.13,
   glyphArm: 0.8, glyphRadius: 1.2,
-  /** A glyph has one charge per element rune in it (at least one); after each goes off it re-arms in glyphRearm s. The snare glyph (Sigil alone) holds whoever steps on it for snareTime s. */
-  glyphRearm: 1.5, snareTime: 1.5,
-  /** A glyph goes off as its Place spell at this power: the trap earns a little for its delay and the Binding it holds until then. */
-  glyphPower: 1.25,
+  /** A glyph goes off glyphCharges times, whatever its runes; after each it re-arms in glyphRearm s. The snare glyph (Sigil alone) goes off once, and holds whoever steps on it for snareTime s. why: design/2026-12-23-glyphs-go-off-three-times */
+  glyphCharges: 3, glyphRearm: 1.5, snareTime: 1.5,
+  /** Each time a glyph goes off, it is its Place spell at this power, and what it leaves behind (fire, fog, rain, a spring) lasts glyphLasts of the cast's: all three together beat the cast by half, for the wait and the Binding. */
+  glyphPower: 0.5, glyphLasts: 0.5,
   /** Orbitals: ring radius, turns a second, and how far from an orb (to the enemy's edge) it strikes: 3 u, so a foe is struck about 4 u from you, not when it walks into the orb. why: design/2026-12-23-playtest-numbers */
   orbitRadius: 1.3, orbitSpeed: 0.38, orbitStrike: 3,
-  /** All the orbs one orbital cast makes strike this many times its spell between them (Discharge's 1.6); your ring holds at most orbitMax orbs, and holds one Binding. */
-  orbitPower: 1.6, orbitMax: 4, // what one full cast (Sigil + 4) makes: feeding the ring refills it, it never banks more than a cast could
+  /** All the orbs one orbital cast makes strike this many times its spell between them, as a glyph's three do (glyphCharges x glyphPower); your ring holds at most orbitMax orbs, and holds one Binding. */
+  orbitPower: 1.5, orbitMax: 4, // what one full cast (Sigil + 4) makes: feeding the ring refills it, it never banks more than a cast could
   auraTime: 12, auraRadius: 2.5,
   /** The Steam veil (Sigil + Water + Fire on yourself): each half second a scalding hit on enemies in auraRadius, at this scale per Steam rune: as hard as Fire's aura burn (burnAura 3 over 1.5 s), but the Water's soak is gone. */
   steamAura: 0.25,

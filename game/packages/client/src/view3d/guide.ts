@@ -4,7 +4,7 @@
  * ahead of the guard, and the view's small lean towards them while they wait for you.
  */
 import * as THREE from 'three';
-import { flameOn, LEAD_GUARD, LEADERS, LEAD_PHASE, leadAlong, leadBody, leadFlinch, leadPhase, leadRoutes, leadWaiting, leaderOf, routeAt, routePoint, MAX_SEATS, KIND, PATIENTS, WEST_LEAD, leadWho, type World } from '@wizard-sim/sim';
+import { flameOn, newsBody, LEAD_GUARD, LEADERS, LEAD_PHASE, leadAlong, leadBody, leadFlinch, leadPhase, leadRoutes, leadWaiting, leaderOf, routeAt, routePoint, MAX_SEATS, KIND, PATIENTS, WEST_LEAD, leadWho, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { inHand } from './bout';
 import type { BodyFx } from './fx/infusion';
@@ -25,6 +25,7 @@ const LEAN = 3, LEAN_SHARE = 0.35, LEAN_REACH = 22;
 
 /** A leader's pose as they stand (walking and running are the body's own); null for anybody else. */
 export function guideBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
+  if (i === newsBody(w)) return { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [], move: 'idle', t: sway(STAND, (w.clock[0] + alpha) / 60), walk: 'whole' };
   const n = leaderOf(w, i);
   if (n < 0) return null;
   const now = (w.clock[0] + alpha) / 60;

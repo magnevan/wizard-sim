@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { AI, ARCH, ARCHETYPES, EL, EV, KIND, MAX_BODIES, MAX_SEATS, STATUS_BIT, baskingIn, soakOf, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
+import { onCart } from './flame';
 import { ParticleBatch } from './fx/particles';
 import { TickList } from './fx/tick-list';
 
@@ -184,7 +185,8 @@ export class CindersView {
       this.sat[i] = by < 0 ? Number(sits) : Math.max(0, Math.min(1, this.sat[i] + (sits ? by : -by * 2) / 0.35));
       this.stride[i] = by < 0 ? seed % 1 : (this.stride[i] + (speed * by) / STRIDE) % 1;
       const pose = cinderPose(Math.min(1, speed / 3), this.stride[i], this.sat[i], ai === AI.windup ? Math.min(1, age / a.windup) : 0, ai === AI.cooldown ? Math.max(0, 1 - age / 0.3) : 0, still ? seed : t, seed);
-      const soaked = soakOf(w, i), struck = b.lastHit[i] > 0 && t - b.lastHit[i] / 60 < 0.09, [x, y] = drawnAt(i), foot = ground(x, y);
+      const soaked = soakOf(w, i), struck = b.lastHit[i] > 0 && t - b.lastHit[i] / 60 < 0.09, [x, at] = drawnAt(i), [up, south] = onCart(w, i, at), y = at + south, foot = ground(x, y);
+      foot.y += up;
       this.body(foot, this.yaw[i], pose, b.down[i] > 0, struck ? STRUCK : b.frozen[i] || b.chill[i] > 0.4 ? COLD : soaked > 0.25 ? DOUSED : COAL);
       const c = Math.cos(this.yaw[i]), s = Math.sin(this.yaw[i]);
       this.at[n].set(x - c * 0.13, foot.y + (pose.hip + 0.32) * SIZE, y - s * 0.13, b.frozen[i] ? 0 : Math.max(0.12, 1 - 0.95 * soaked));

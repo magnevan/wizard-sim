@@ -66,6 +66,7 @@ export { AMBUSH, AMBUSH_PHASE, AS, ATAG, ambushAt, ambushSoldier, ambushThanks, 
 export { DRILL, DRILL_RULES, stageDrill } from './director-drill';
 export * from './drum';
 export * from './flame';
+export { SLIPPED, crossing, isCinder, newsBody } from './slipped';
 export * from './orderly';
 export { GARDEN, GARDEN_PHASE, gardenAt, gardenBody, gardenBrass, gardenDived, gardenHere, gardenPhase, gardenSince, gardenTicks } from './garden';
 export { GATE_FIGHT, GATE_PHASE, barrelSpot, gateBeat, gateBody, gatePhase, gateSince, gateSpot, gateSwing, gateTicks, gateWho, sergeantAway, type GateWho } from './gate-fight';

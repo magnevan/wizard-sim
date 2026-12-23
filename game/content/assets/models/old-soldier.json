@@ -63,6 +63,10 @@
   "point": {
    "source": "point",
    "duration": 1.25
+  },
+  "push": {
+   "source": "push",
+   "duration": 1.0
   }
  },
  "attacks": [],

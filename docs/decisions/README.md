@@ -122,6 +122,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [The basin has one upright wall and one flight of steps, and its well is an open ring of glass vessels](design/2026-12-23-the-basins-look.md)
 - 2026-12-23 · [The Water stop is the academy's basin, run dry, with its well beside it at the gorge's edge](design/2026-12-23-the-dry-basin.md)
 - 2026-12-23 · [The fight at the Water well: clear it any way you like, then Water does it best](design/2026-12-23-the-fight-at-the-water-well.md)
+- 2026-12-23 · [Bram opens the main gate, and it is winter inside](design/2026-12-23-the-gate-onto-the-snow.md)
 - 2026-12-23 · [The harbor lies along the courtyard's west wall, with the bay beside you](design/2026-12-23-the-harbor-under-the-west-wall.md)
 - 2026-12-23 · [Once you have Water, the guards' yard is on fire, and Water is the best way to save it](design/2026-12-23-the-yard-on-fire.md)
 - 2026-12-23 · [The shield fight ends with something having got past the wall](design/2026-12-23-what-got-past-the-wall.md)
@@ -226,6 +227,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [Who goes in is the nearest six, asked again each tick](code/2026-12-23-room-for-six.md)
 - 2026-12-23 · [Shots fly over low water](code/2026-12-23-shots-over-low-water.md)
 - 2026-12-23 · [Whose turn it is to skulk follows from the clock](code/2026-12-23-skulking-by-the-clock.md)
+- 2026-12-23 · [The main gate shuts by holding bodies on a line, not by changing the room's walls](code/2026-12-23-the-gate-shuts.md)
 - 2026-12-23 · [The basin's water is a circle that grows, not wet floor](code/2026-12-23-the-pond-is-a-rule.md)
 - 2026-12-23 · [The burning yard is a mode of its own, and its straw is bodies](code/2026-12-23-the-yard-on-fire.md)
 - 2026-12-23 · [The walk to the cold store: a cap that counts statues, and wind as lost ground](code/2026-12-23-walk-into-the-wind.md)
@@ -304,6 +306,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [The mill's wheel is made in code](code/2026-12-23-mill-wheel.md)
 - 2026-12-23 · [A ravine's rock is built from the bank's line, out over the water](code/2026-12-23-ravine-banks.md)
 - 2026-12-23 · [A shield's and a ward's looks compile in the background, and simpler glass stands in until they are ready](code/2026-12-23-shields-ready-soon-after-load.md)
+- 2026-12-23 · [Snow lies in the shader every lit surface already shares](code/2026-12-23-snow-in-every-material.md)
 - 2026-12-23 · [Survive's altars stay low, and their light isn't additive](code/2026-12-23-survive-altars-low.md)
 - 2026-12-23 · [The old soldier's coat is drawn along a line, not simulated](code/2026-12-23-the-coat-is-drawn.md)
 - 2026-12-22 · [Pink flowers mark what a blade can cut, and a knot loses a loop at every blow](code/2026-12-22-a-knot-answers-every-blow.md)
@@ -552,6 +555,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Build and deploy
 
+- 2026-12-23 · [The lobby downloads the game while people gather](code/2026-12-23-lobby-downloads-ahead.md)
 - 2026-12-23 · [The build packs the art; the sources stay as they are](code/2026-12-23-smaller-download.md)
 - 2026-12-21 · [The source meshes are taken out of the git history](code/2026-12-21-source-meshes-out-of-history.md)
 - 2026-12-10 · [The dev panels, the report box, Inspect, the bench and the shot scenes load on first use, behind stand-ins](code/2026-12-10-lazy-dev-panels.md)

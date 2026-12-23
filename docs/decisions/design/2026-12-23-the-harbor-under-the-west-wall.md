@@ -18,7 +18,7 @@ topic: The opening and the battery
 
 **Why.** Everything that matters is beside you or up the screen. The two halves of the stop, Cold in the icehouse and Lightning at the lamp tower, share one quay.
 
-**State.** The ground is built in plain shapes. The bay is its own terrace in the scene (`t-bay`), water that nobody walks on until the ice is built. The main gate, the snow, the frozen bay, the gusts and the fights come next. Ice that you lay yourself is not decided: it waits for its own test.
+**State.** The ground is built in plain shapes. The bay is its own terrace in the scene (`t-bay`), water that nobody walks on until the ice is built. [The main gate and the snow on the way there](2026-12-23-the-gate-onto-the-snow.md) are built. The frozen bay, the gusts and the fights come next. Ice that you lay yourself is not decided: it waits for its own test.
 
 **Rejected.** Goblins walking round the end of the wall (on the map they could walk to the west gate without any sea). A view over the bay from the stair's top (the camera can't show it from there). The two machines at opposite ends of a long quay.
 

@@ -7,7 +7,9 @@
  *          and nothing hurts him until a wizard has him in the picture, or puts out a bale or a cinder.
  *   FIGHT  from each burning bale a cinder sets off now and then with burning straw for the next one on the way to him (NEXT),
  *          and the rest of its pack goes with it. More come in over the wall, in YARD_FIRE.waves, with straw for another bale.
- *   OUT    no bale burns, no cinder is left and none is still to come. After a breath he walks to the main gate.
+ *   OUT    no bale burns, no cinder is left and none is still to come. BEAT says how far he has got: he thanks whoever is
+ *          there, walks towards the main gate, stops short of it as the cold reaches him, puts his shoulder to it
+ *          (main-gate.ts), and points the way on through it.
  *
  * A bale is a body nothing hurts: enough Water soaks it out, some blows beat it out, and once out it never burns again. Fire
  * lights a dry one. A pack is drawn by its own bale only, and by any newer flame that is no bale (EnemyRules.draws), so a
@@ -22,17 +24,21 @@ import type { Blow } from './blows';
 import { T } from './config';
 import { drumAt } from './drum';
 import { EL } from './elements';
+import { turnToward } from './enemies';
 import { flameWon } from './flame';
-import { len } from './geom';
+import { angleDiff, len } from './geom';
 import { PT } from './patients';
 import { OLD } from './patients-roster';
 import type { Checkpoint, Mode } from './mode';
+import { lineId } from './lines';
+import { MAIN_PHASE, mainPhase, pushGate, shoulderAt } from './main-gate';
 import { getUp } from './rally';
 import { ROUTE, grantRoute } from './route';
 import { allDown, forgetFalls, tickSink } from './sink';
 import { soakOf } from './hit';
 import { spawnAlly, spawnEnemy } from './spawn';
-import { framed } from './talk';
+import { nearestSeat } from './speakers';
+import { framed, inPicture, lineDone, lineOver, say } from './talk';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { KIND, MAX_BODIES, MAX_SEATS, type World, type YardFire } from './world';
 import { yardNear, yardSteps } from './yard-gate';
@@ -59,8 +65,10 @@ export const YARD_FIRE = {
   rim: 12.8, leap: 0.6,
   /** His place, u from his bale's middle; his health's share of a body's; the share healed to that gets him up, and s that takes; how far a push moves him, u/s. */
   stands: [1.8, 0.7], hp: 0.6, mended: 0.4, rises: 0.9, nudge: 2,
-  /** s of quiet after the last fire before he sets off, and the way he points from the main gate (turns): on, through it. */
-  breath: 2.5, wayOn: 0.5,
+  /** s of quiet after the last fire before he speaks, s more he waits to be in everybody's picture, and s at most before he sets off; the way the main gate is from him (turns), and the way he points once it is open: on, through it. */
+  breath: 2.5, seen: 3, sets: 9, wayOn: 0.5,
+  /** Where he stops short of the gate (u from its marker), s he stands there before he speaks and after it, and s at most. */
+  stops: [8.5, 0.5], sees: 1.1, after: 0.4, wonders: 6,
   /** s with everyone down before they are up again at the steps. */
   retry: 2.5,
 } as const;
@@ -79,10 +87,13 @@ export const YF = {
   bram: 5, sat: 6, rising: 7, leg: 8,
   /** Ticks with everybody down. */
   down: 9,
-  /** How many cinders it was laid with, and ticks he has stood at the main gate. */
+  /** How many cinders it was laid with, and ticks he has pointed on through the main gate. */
   first: 10, stood: 11,
+  /** How far he has got once the fire is out (BEAT), and ticks in that. */
+  beat: 12, beatT: 13,
 } as const;
-const YF_LEN = 12;
+const YF_LEN = 14;
+export const BEAT = { breath: 0, thanks: 1, walk: 2, wonder: 3, on: 4, push: 5, point: 6 } as const;
 
 export const newYardFire = (): YardFire => ({
   state: new Int32Array(YF_LEN), slot: new Int16Array(BALES.length).fill(-1), lit: new Int32Array(BALES.length), out: new Uint8Array(BALES.length),
@@ -264,21 +275,85 @@ function tickBram(w: World): void {
   st[YF.sat] = 0; st[YF.rising] = b.down[i] = T(YARD_FIRE.rises);
 }
 
-/** His way to the main gate once the fire is out, u from the drum: clear of the wreck and the straw, and down the steps. */
+/** His way towards the main gate once the fire is out: clear of the wreck and the straw, down the steps, and to where he stops. */
 function wayOut(w: World): (readonly [number, number])[] {
   const [x, y] = drumAt(w), [sx, sy] = yardSteps(w), gate = w.def.markers.find((m) => m.id === 'court--gate-battery');
-  return [[x + 8.6, y + 1.2], [x + 4.5, y + 6.5], [sx, sy - 2], [sx, sy + 3], ...(gate ? [[gate.x + 3.5, gate.y + 1.5] as const] : [])];
+  return [[x + 8.6, y + 1.2], [x + 4.5, y + 6.5], [sx, sy - 2], [sx, sy + 3], ...(gate ? [[gate.x + YARD_FIRE.stops[0], gate.y + YARD_FIRE.stops[1]] as const] : [])];
 }
 function bramPost(w: World, i: number): [number, number] | undefined {
   if (!isBram(w, i)) return undefined;
   const st = w.yardFire!.state, [bx, by] = baleAt(w, 0), way = wayOut(w);
-  if (st[YF.phase] !== YF_PHASE.out || st[YF.t] < T(YARD_FIRE.breath)) return [bx + YARD_FIRE.stands[0], by + YARD_FIRE.stands[1]];
+  if (st[YF.beat] >= BEAT.on && w.mainGate) return shoulderAt(w);
+  if (st[YF.beat] < BEAT.walk) return [bx + YARD_FIRE.stands[0], by + YARD_FIRE.stands[1]];
   const at = way[Math.min(st[YF.leg], way.length - 1)];
   if (st[YF.leg] < way.length - 1 && len(w.bodies.x[i] - at[0], w.bodies.y[i] - at[1]) < 0.8) st[YF.leg]++;
   return [at[0], at[1]];
 }
-/** Has he reached the main gate? */
-export const bramAtGate = (w: World): boolean => { const i = fireBram(w), to = wayOut(w).at(-1)!; return i >= 0 && yardFirePhase(w) === YF_PHASE.out && len(w.bodies.x[i] - to[0], w.bodies.y[i] - to[1]) < 1; };
+/** The last fire is out already, for a start at that moment. */
+export function yardSaved(w: World): void {
+  const f = w.yardFire;
+  if (!f) return;
+  if (!f.state[YF.laid]) lay(w);
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ours(w, i)) w.bodies.kind[i] = KIND.none;
+  w.blazes.until.fill(0); f.lit.fill(0); f.out.fill(1); f.home.fill(0);
+  f.state[YF.waves] = YARD_FIRE.waves.length;
+  go(w, YF_PHASE.out);
+}
+
+const bramNear = (w: World, i: number, at: readonly [number, number], r: number): boolean => len(w.bodies.x[i] - at[0], w.bodies.y[i] - at[1]) < r;
+/** How far he has got once the fire is out (BEAT), and s in that. */
+export const bramBeat = (w: World): readonly [number, number] => [w.yardFire!.state[YF.beat], w.yardFire!.state[YF.beatT] / T(1)];
+/** Does he stand at the open gate and point on? */
+export const bramAtGate = (w: World): boolean => fireBram(w) >= 0 && yardFirePhase(w) === YF_PHASE.out && w.yardFire!.state[YF.beat] === BEAT.point;
+/** Has anybody (x, y) in the picture? */
+function anySees(w: World, at: readonly [number, number]): boolean {
+  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && w.bodies.kind[s] === KIND.wizard && framed(w, s, at)) return true;
+  return false;
+}
+
+/** The fire is out: what he does, one thing after another. He waits for somebody to have him in the picture before he speaks at the gate, and before he pushes. */
+function tickEnding(w: World): void {
+  const st = w.yardFire!.state, b = w.bodies, i = fireBram(w);
+  if (i < 0 || bramSits(w)) return;
+  const t = ++st[YF.beatT], next = (beat: number): void => { st[YF.beat] = beat; st[YF.beatT] = 0; }, seen = anySees(w, [b.x[i], b.y[i]]);
+  const toGate = (): void => turnToward(w, i, YARD_FIRE.wayOn);
+  switch (st[YF.beat]) {
+    case BEAT.breath:
+      if (t >= T(YARD_FIRE.breath) && (inPicture(w, 'fireBram') || t >= T(YARD_FIRE.breath + YARD_FIRE.seen))) { say(w, 'savedMe', 3, { first: true }); next(BEAT.thanks); }
+      return;
+    case BEAT.thanks: {
+      const s = nearestSeat(w, b.x[i], b.y[i]);
+      if (s >= 0) turnToward(w, i, atan2Turns(b.y[s] - b.y[i], b.x[s] - b.x[i]));
+      if (lineDone(w, 'savedMe') || t >= T(YARD_FIRE.sets)) next(BEAT.walk);
+      return;
+    }
+    case BEAT.walk:
+      if (st[YF.leg] === wayOut(w).length - 1 && bramNear(w, i, wayOut(w).at(-1)!, 0.8)) next(BEAT.wonder);
+      return;
+    case BEAT.wonder:
+      toGate();
+      if (!w.talk!.told[lineId('inSummer')]) { if (!seen) st[YF.beatT] = 0; else if (t >= T(YARD_FIRE.sees)) say(w, 'inSummer', 3, { first: true }); }
+      else if (lineOver(w, 'inSummer', YARD_FIRE.after) || t >= T(YARD_FIRE.wonders)) next(BEAT.on);
+      return;
+    case BEAT.on:
+      if (!w.mainGate || !bramNear(w, i, shoulderAt(w), 0.6)) return;
+      toGate();
+      if (seen && Math.abs(angleDiff(b.face[i], YARD_FIRE.wayOn)) < 0.03) { pushGate(w); next(BEAT.push); }
+      return;
+    case BEAT.push:
+      if (mainPhase(w) === MAIN_PHASE.wide) next(BEAT.point);
+      return;
+    default: st[YF.stood]++;
+  }
+}
+/** Last in the tick: he goes with the leaf he pushes, and then points on. */
+function atLeaf(w: World): void {
+  const i = fireBram(w), beat = w.yardFire!.state[YF.beat], b = w.bodies;
+  if (i < 0 || yardFirePhase(w) !== YF_PHASE.out || beat < BEAT.push) return;
+  const [x, y] = shoulderAt(w);
+  b.x[i] = x; b.y[i] = y; b.vx[i] = b.vy[i] = 0;
+  b.face[i] = YARD_FIRE.wayOn + (beat === BEAT.push ? w.mainGate!.at[0] * 0.25 : 0);   // (square to the leaf)
+}
 
 /** Has a wizard seen him, or begun on the fire? */
 function noticed(w: World): boolean {
@@ -307,7 +382,7 @@ function tickYardFire(w: World): void {
   st[YF.t]++;
   tickBram(w);
   burnBales(w);
-  if (st[YF.phase] === YF_PHASE.out) { if (bramAtGate(w)) st[YF.stood]++; return; }
+  if (st[YF.phase] === YF_PHASE.out) { tickEnding(w); return; }
   tickSink(w);
   st[YF.down] = allDown(w) ? st[YF.down] + 1 : 0;
   if (st[YF.down] >= T(YARD_FIRE.retry)) { st[YF.down] = 0; again(w); }
@@ -362,7 +437,7 @@ export function withYardFire(m: Mode): Mode {
     ...m,
     state: (w, opts) => { m.state?.(w, opts); if (w.drum && w.battery) w.yardFire = newYardFire(); },
     director: (w) => { m.director(w); if (w.yardFire) tickYardFire(w); },
-    late: (w) => { m.late?.(w); if (!mine(w) || !yardNear(w)) return; keepOff(w); if (bramAtGate(w)) w.bodies.face[fireBram(w)] = YARD_FIRE.wayOn; },
+    late: (w) => { m.late?.(w); if (!mine(w) || !yardNear(w)) return; keepOff(w); atLeaf(w); },
     struck: (w, src, t, o) => (mine(w) && baleOf(w, t) >= 0 ? struckBale(w, t, o) : m.struck?.(w, src, t, o)),
     spares: (w, i) => (mine(w) && isBram(w, i)) || (m.spares?.(w, i) ?? false),
     unhurt: (w, i) => (mine(w) && isBram(w, i) && (bramSits(w) || yardFirePhase(w) !== YF_PHASE.fight)) || (m.unhurt?.(w, i) ?? false),

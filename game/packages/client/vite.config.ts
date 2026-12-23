@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import { parseKnobValues } from './src/art/fx-knobs-check';
 import { mapEditor } from './map-editor/plugin';
-import { packArt } from './pack-art';
+import { packArt, packedFiles } from './pack-art';
 import { kitArtFor, kitArtPaths } from './src/view3d/kit-art-for';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -188,6 +188,57 @@ function buildInfo(): Plugin {
   };
 }
 
+/** Every room the game has a scene for: the scene's data file, and the paths under content/generated/ its art comes from. */
+function sceneArt(): Map<string, { scene: string; art: string[] }> {
+  const gen = join(here, '../../content/generated'), pieces = JSON.parse(readFileSync(join(here, '../../../tools/kit/kit.json'), 'utf8')).pieces;
+  const out = new Map<string, { scene: string; art: string[] }>();
+  // the scenes the game imports (kit-scene.ts SCENES)
+  for (const [, room, scene] of readFileSync(join(here, 'src/view3d/kit-scene.ts'), 'utf8').matchAll(/(\w+): \(\) => import\('\.\.\/world\/kit-([\w-]+)\.json'\)/g)) {
+    const data = JSON.parse(readFileSync(join(here, `src/world/kit-${scene}.json`), 'utf8'));
+    out.set(room, { scene, art: [...new Set(kitArtPaths(kitArtFor(data, pieces, (f) => existsSync(join(gen, f)))))] });
+  }
+  if (!out.size) throw new Error('sceneArt: no scene imports found in view3d/kit-scene.ts');
+  return out;
+}
+
+/**
+ * dist/game-files.json: what the game fetches to start in each room, for the lobby to download while people gather
+ * (lobby-ahead.ts). `all`: the game's code and the art every room loads; `rooms`: each room's own.
+ * why: code/2026-12-23-lobby-downloads-ahead
+ */
+function gameFiles(): Plugin {
+  return {
+    name: 'game-files', apply: 'build', enforce: 'post',
+    generateBundle(_, bundle) {
+      const chunks = Object.values(bundle).flatMap((f) => (f.type === 'chunk' ? [f] : [])), assets = Object.values(bundle).flatMap((f) => (f.type === 'asset' ? [f] : []));
+      /** A module's chunk and all it imports on the way in. */
+      const code = (end: string): string[] => {
+        const seen = new Set<string>(), add = (name: string): void => { const c = bundle[name]; if (seen.has(name) || c?.type !== 'chunk') return; seen.add(name); c.imports.forEach(add); };
+        const from = chunks.find((c) => c.moduleIds.some((m) => m.replace(/\\/g, '/').endsWith(end)));
+        if (!from) this.error(`game-files: no code found for ${end} (vite.config.ts gameFiles)`);
+        add(from.fileName);
+        return [...seen];
+      };
+      /** What a file under content/ was built into: a packed one (pack-art.ts), else vite's own. */
+      const built = new Map<string, string[]>(packedFiles);
+      for (const a of assets) for (const o of a.originalFileNames) { const p = o.replace(/\\/g, '/').split('/content/').pop()!; if (!built.has(p)) built.set(p, [a.fileName]); }
+      const art = (keep: (path: string) => boolean): string[] => [...built].filter(([p]) => keep(p)).flatMap(([, f]) => f);
+      const all = new Set([
+        ...['src/main3d.ts', 'src/loading-screen.ts', 'src/world/building/trim.ts', 'src/world/building/range.ts', 'mouldings.json', 'meshopt_simplifier.js'].flatMap(code),
+        'basis/basis_transcoder.js', 'basis/basis_transcoder.wasm',
+        // effects, buildings' surfaces (world/building/surface.ts), laid stones and foliage, everybody's models
+        ...art((p) => /^generated\/(fx|textures\/(relief|decor))\//.test(p) || /^generated\/textures\/((ashlar|limestone|sandstone|sandstone-plain|slate|deck|foliage-\w+)|src\/stones-\w+)\.png$/.test(p) || /^assets\/(models\/[^~]*|wizard-arms\.glb|garden\/lantern\.glb|yard\/drill\.glb)$/.test(p)),
+      ]);
+      const rooms = Object.fromEntries([...sceneArt()].map(([room, { scene, art: paths }]) => {
+        // (a texture with a .ktx2 twin is only its fallback: world/tex-ktx2.ts)
+        const own = new Set(paths.filter((p) => !(p.endsWith('.png') && paths.includes(p.replace(/png$/, 'ktx2')))).map((p) => `generated/${p}`));
+        return [room, [...new Set([...code(`src/world/kit-${scene}.json`), ...code(`rooms/${room}.gen.ts`), ...art((p) => own.has(p) || p === `generated/layouts/${room}-stones.json`)])].filter((f) => !all.has(f))];
+      }));
+      this.emitFile({ type: 'asset', fileName: 'game-files.json', source: JSON.stringify({ all: [...all], rooms }) });
+    },
+  };
+}
+
 /**
  * The 3D game's kit art in the build: world/kit-render.ts globs every original model and texture (the map editor wants
  * them all), and a glob's files land in dist/ whether or not they're ever loaded (over 170 MB, with the textures'
@@ -199,20 +250,7 @@ function buildInfo(): Plugin {
 function kitGameArt(): Plugin {
   const RENDER_GLOB = /import\.meta\.glob<string>\('\.\.\/\.\.\/\.\.\/\.\.\/content\/generated\/(?:textures|meshy\/kit)\/[^']*',\s*\{[^}]*query: '\?url'[^}]*\}\)/g;
   const ASSET_GLOB = /'\.\.\/\.\.\/\.\.\/\.\.\/content\/generated\/(meshy\/kit|textures)\/[^']*'/g;
-  const gen = join(here, '../../content/generated');
-  /** The paths under content/generated/ that the shipped scenes' art comes from. */
-  const used = (): string[] => {
-    const pieces = JSON.parse(readFileSync(join(here, '../../../tools/kit/kit.json'), 'utf8')).pieces;
-    const out = new Set<string>();
-    // the scenes the game imports (kit-scene.ts SCENES)
-    const scenes = [...readFileSync(join(here, 'src/view3d/kit-scene.ts'), 'utf8').matchAll(/import\('\.\.\/world\/kit-([\w-]+)\.json'\)/g)].map((m) => m[1]);
-    if (!scenes.length) throw new Error('kitGameArt: no scene imports found in view3d/kit-scene.ts');
-    for (const scene of scenes) {
-      const data = JSON.parse(readFileSync(join(here, `src/world/kit-${scene}.json`), 'utf8'));
-      for (const p of kitArtPaths(kitArtFor(data, pieces, (f) => existsSync(join(gen, f))))) out.add(p);
-    }
-    return [...out].sort();
-  };
+  const used = (): string[] => [...new Set([...sceneArt().values()].flatMap((r) => r.art))].sort();
   return {
     name: 'kit-game-art', apply: 'build', enforce: 'pre',
     transform(code, id) {
@@ -238,7 +276,7 @@ function kitGameArt(): Plugin {
 // base './' so the built dist/ works from any path (the artifact, itch.io, a file server).
 export default defineConfig({
   base: './',
-  plugins: [soundLab(), fxKnobs(), fxNote(), labRoot(), mapEditor(join(here, '../../..')), buildInfo(), kitGameArt(), packArt(), basisTranscoder()],
+  plugins: [soundLab(), fxKnobs(), fxNote(), labRoot(), mapEditor(join(here, '../../..')), buildInfo(), kitGameArt(), packArt(), basisTranscoder(), gameFiles()],
   define: { __SIM_BUILD__: JSON.stringify(simBuild()), __BUILD_COMMIT__: JSON.stringify(gitCommit()) },
   // (the compressed textures, world/tex-ktx2.ts, are files like the PNGs)
   assetsInclude: ['**/*.ktx2'],

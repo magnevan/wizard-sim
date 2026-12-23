@@ -258,6 +258,7 @@ export function fenceMesh(run: FenceRun, art: FenceArt): THREE.Group {
     const x0 = +gt[0], y0 = +gt[1], x1 = +gt[2], y1 = +gt[3], L = Math.hypot(x1 - x0, y1 - y0);
     if (L < 1e-4) continue;
     const f: Frame = { ox: x0, oz: y0, dx: (x1 - x0) / L, dz: (y1 - y0) / L };
+    if (run.src === GATE_THAT_TURNS) { g.add(...turningLeaves(f, L, +gt[4], run.hm, +(gt[7] ?? 75), rnd, art)); continue; }
     style.gate(parts, f, L, +gt[4], String(gt[5]), !!gt[6], run, rnd, gt[7] === undefined ? undefined : +gt[7]);
   }
   const mats = fenceMats(art);
@@ -603,6 +604,35 @@ function grandLeaf(P: Parts, lf: Frame, w: number, g: number, h: number, rnd: ()
   const ym = Y(g + b1) + (Y(top(sc)) - Y(g + b1)) * 0.45, rm = Math.min(Bu * 0.16, (Y(top(sc)) - Y(g + b1)) * 0.3);
   if (rm > 0.05 * M) ring(P.iron, lf, sc, ym, rm, hw * 1.6, t, gold, Math.PI * 0.35, Math.PI * 1.65, 10);
 }
+/** The run whose grand leaves turn (the academy's main gate). */
+const GATE_THAT_TURNS = 'court.gate-main-leaves';
+/** Its two leaves as last built, the run's start first: each hung at its hinge, `shut` its turn (rad) when shut and `swing` how much further it turns to stand open. */
+export const TURNING_LEAVES: { leaf: THREE.Group; shut: number; swing: number }[] = [];
+/** Turn leaf k to `open` (0 shut, 1 all the way). */
+export function turnLeaf(k: number, open: number): void {
+  const l = TURNING_LEAVES[k];
+  if (!l || l.leaf.rotation.y === l.shut + l.swing * open) return;
+  l.leaf.rotation.y = l.shut + l.swing * open;
+  l.leaf.updateMatrix(); l.leaf.updateMatrixWorld(true);   // (the kit is frozen once batched)
+}
+/** The grand gate as two groups that turn, standing open. Named `spin…`, so that they are left out of the batches. */
+function turningLeaves(f: Frame, L: number, g: number, h: number, swing: number, rnd: () => number, art: FenceArt): THREE.Group[] {
+  const e = at(f, L, 0, 0), a = THREE.MathUtils.degToRad(swing), mats = fenceMats(art);
+  TURNING_LEAVES.length = 0;
+  return [[f.ox, f.oz, f.dx, f.dz, 1], [e.x, e.z, -f.dx, -f.dz, -1]].map(([x, z, dx, dz, side]) => {
+    const P: Parts = { stone: new Mesher(2.2), wall: new Mesher(4), dressed: new Mesher(4), wood: new Mesher(5, true), iron: new Mesher(4) };
+    grandLeaf(P, { ox: 0, oz: 0, dx: 1, dz: 0 }, L / 2 - 0.05, g, h, rnd);
+    const leaf = new THREE.Group(), iron = P.iron.build(mats.iron, () => Y(g));
+    leaf.name = 'spin-leaf';
+    if (iron) { iron.name = 'fence-iron'; leaf.add(iron); }
+    leaf.position.set(x, 0, z);
+    const l = { leaf, shut: -Math.atan2(dz, dx), swing: -side * a };
+    leaf.rotation.y = l.shut + l.swing;
+    TURNING_LEAVES.push(l);
+    return leaf;
+  });
+}
+
 /**
  * A grand gate: two leaves, each half the opening, hinged at its edges and swung `swing` degrees (as SWING turns: the
  * leaf at the far edge turns the other way, so both stand on the same side), or shut across it.

@@ -176,8 +176,8 @@ describe('who says them, and to whom', () => {
   it('has a place in the opening for everyone who has a line, and each line is somebody\'s or somewhere\'s', () => {
     const w = opening();
     run(w, 1);
-    // those who aren't in the world yet: the nurse who comes, Bram at the well, the sergeant at the battery, the soldier at the shield fight and the guard with the news after it, the bucket people at the dry basin, and those who lead the way
-    const later = ['ambushSoldier', 'comingNurse', 'bram', 'wellSoldier', 'gateSergeant', 'lineGuard', 'newsGuard', 'youngGuard', 'youngGuardOnWay', 'youngGuardAtYard', 'leadOrderly', 'leadOrderlyThere', 'westGuide', 'bucketHand'];
+    // those who aren't in the world yet: the nurse who comes, Bram at the well, the sergeant at the battery, the soldier at the shield fight and the guard with the news after it, the bucket people at the dry basin, Bram at the burning yard, the harbor's dock worker, and those who lead the way
+    const later = ['ambushSoldier', 'comingNurse', 'bram', 'wellSoldier', 'gateSergeant', 'lineGuard', 'newsGuard', 'youngGuard', 'youngGuardOnWay', 'youngGuardAtYard', 'leadOrderly', 'leadOrderlyThere', 'westGuide', 'bucketHand', 'fireBram', 'dockWorker'];
     const lost = Object.keys(SPEAKERS).filter((k) => !later.includes(k) && !speakerAt(w, k as keyof typeof SPEAKERS));
     expect(lost).toEqual([]);
     expect(LINES.filter((l) => !l.by && !(l.who && l.place)).map((l) => l.key)).toEqual([]);

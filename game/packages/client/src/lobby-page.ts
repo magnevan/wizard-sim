@@ -5,6 +5,7 @@
  * (the connections stay up) and the match begins once all of them have (NetPlay.enterFrom, wait-panel.ts).
  * why: code/2026-12-22-lobby-before-the-game
  */
+import { Ahead } from './lobby-ahead';
 import { SIM_BUILD } from './build-id';
 import { CHECKPOINT_NAMES, OFFERED, SCENARIOS } from './scenario-list';
 import { broadcastBus } from './net/bus';
@@ -76,11 +77,14 @@ const code = asked === 'new' ? '' : cleanCode(asked);
 const bus = /[?&]net=bc(&|$)/.test(location.search) ? broadcastBus() : webrtcBus();
 const room = new Room(bus, loadName(), SIM_BUILD, { scenario: 'opening' });
 let launched = false;
+/** The game's files, fetched while people gather (lobby-ahead.ts). */
+const ahead = new Ahead();
 
 /** Load the game under the lobby's connections, in the scenario everyone is going to. */
 function launch(scenario: string): void {
   if (launched) return;
   launched = true;
+  ahead.stop();
   party.room = room;
   try { history.replaceState(null, '', `${location.pathname}${location.search}#${scenario}`); } catch { /* sandboxed */ }
   party3d?.dispose(); page.remove(); css.remove(); removeEventListener('resize', place);
@@ -148,7 +152,7 @@ if (!/[?&]norender=1(&|$)/.test(location.search)) {
     party3d = s;
     s?.show(room.status === 'in' ? room.members.length : 0);
     if (s) canvas.classList.add('up');
-  }).catch((e) => console.warn('lobby: no wizards', e));
+  }).catch((e) => console.warn('lobby: no wizards', e)).finally(() => { ahead.begin(); });   // (the lobby's own files first)
 }
 
 /** The Copy button says so for a moment: a redraw mustn't take that away. */
@@ -271,6 +275,7 @@ room.onChange(() => {
     try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&]join=)[^&]*/, `$1${room.code}`)); } catch { /* sandboxed */ }
   }
   if (room.go) launch(room.pick.scenario); else draw();
+  if (room.status === 'in') ahead.want(SCENARIOS.find((s) => s.id === room.pick.scenario)?.room);
 });
 // A match already under way: come in when it names us (the host moved everyone), or when it has an empty seat.
 const offMatch = bus.on('lobby', (raw, from) => {

@@ -51,6 +51,10 @@
   "ward": {
    "source": "ward",
    "duration": 1.25
+  },
+  "draped": {
+   "source": "draped",
+   "duration": 1.0
   }
  },
  "attacks": [],
@@ -96,6 +100,38 @@
    "build": [
     1.1,
     1.1
+   ]
+  },
+  "dock-boy": {
+   "shapes": [
+    "crop"
+   ],
+   "build": [
+    0.88,
+    0.88
+   ]
+  },
+  "dock-boy-rime": {
+   "shapes": [
+    "crop"
+   ],
+   "build": [
+    0.88,
+    0.88
+   ]
+  },
+  "dock-worker": {
+   "shapes": [],
+   "build": [
+    1.04,
+    1.03
+   ]
+  },
+  "dock-worker-rime": {
+   "shapes": [],
+   "build": [
+    1.04,
+    1.03
    ]
   },
   "bette": {

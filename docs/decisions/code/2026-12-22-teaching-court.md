@@ -15,6 +15,8 @@ topic: Sim and determinism
 
 **Consequences.** The cover's height is measured from the kit lamp; a new lamp model needs it re-measured (`view3d/teaching.ts`). The people block nothing and are not in the sim. They had stand-in models at first, a nurse and two groundskeepers; their own came the same day ([look](../design/2026-12-22-court-people-cream-navy.md)).
 
+**No blade since the evening of 2026-12-22** ([why](../design/2026-12-22-four-plain-steps.md)): a wizard's lantern lights as they come within `LESSON.light` u of it, so there is no spark, no prompt for runes and no keys panel in the court. The first graduate walks up to hers the same way. What follows on blades and sparks is how it was before.
+
 **Rebuilt the same day** as [your graduation](../design/2026-12-22-the-opening-made-clear.md): the bench machine is gone and each lit lantern is drawn over the unlit model (its panes, a glow, the spark that flies to it). A few choices in it:
 - The view gets every time from two clocks in `w.teach`: one from when a wizard is first in the court, one for the phase, which now runs on for `LESSON.over` s after the court's lamps are out so the graduates' run is the same for a late joiner. `lit` holds when each seat's blade was lit.
 - The keys panel is hidden by asking the sim (`unasked`), not by a client timer: it comes back at once for a player who queues a rune on their own.

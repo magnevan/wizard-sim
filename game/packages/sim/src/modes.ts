@@ -20,8 +20,8 @@ import { raidLoot, raidRun } from './battery-glass';
 import { ARCH, ARCHETYPES, ATTACK } from './archetypes';
 import { courtLeaveTo } from './court';
 import { boutPresence, boutPress, newBout } from './bout';
-import { layLine, lineStruck, tickLine } from './line-bout';
-import { hasRoad, lateRoad, newRoad, roadStruck, tickRoad } from './road';
+import { layLesson, sergeantStruck, tickLesson } from './yard-lesson';
+import { hasRoad, lateRoad, newRoad, tickRoad } from './road';
 import { withTalk } from './talk';
 import { withCaptive } from './captive';
 import { withGuide } from './guide';
@@ -61,6 +61,7 @@ const SANDBOX: Mode = {
 const SURVIVE: Mode = {
   id: 'survive',
   shaping: true,
+  navRoom: true,
   state: (w) => { w.run = newRun(); },
   setup: (w) => lull(w),
   press: (w, inputs) => { survivePress(w, inputs); },
@@ -154,20 +155,20 @@ const YARD_MODE: Mode = {
 };
 
 /**
- * The practice drum (drum.ts) and the sergeant playing the goblin (line-bout.ts): the opening's rules (Sigil's weapon
- * casts only) on the practice ground, played through the show, her walks for the line, wild and stopped, then over again.
- * The opening has the same in its guards' yard (withDrill). why: code/2026-12-22-line-bout
+ * The practice drum (drum.ts) and the sergeant's lesson at it (yard-lesson.ts): the opening's rules (Sigil's weapon
+ * casts only) on the practice ground, played through once and then over again. The opening has the same in its guards'
+ * yard (withDrill). why: code/2026-12-22-four-steps-in-the-yard
  */
 const DRUM_MODE: Mode = {
   id: 'drum',
   campaign: true,
   state: (w) => { w.drum = newDrum(); w.bout = newBout(); unlock(w, EL.sigil, ROUTE.sigil); },
-  setup: (w) => { layDrum(w); layLine(w); },
+  setup: (w) => { layDrum(w); layLesson(w); },
   press: boutPress,
-  director: (w) => { boutPresence(w); tickLine(w); tickDrum(w); tickOrderly(w); },
+  director: (w) => { boutPresence(w); tickLesson(w); tickDrum(w); tickOrderly(w); },
   late: (w) => lateOrderly(w),
   slack: drumSlack,
-  struck: (w, src, t, o) => lineStruck(w, src, t, o) ?? drumStruck(w, src, t, o),
+  struck: (w, src, t, o) => sergeantStruck(w, src, t) ?? drumStruck(w, src, t, o),
   pools: (w) => [w.drum!, w.bout!],
 };
 
@@ -370,7 +371,6 @@ function withRoad(m: Mode): Mode {
     state: (w, opts) => { m.state?.(w, opts); if (hasRoad(w.def)) w.road = newRoad(); },
     director: (w) => { if (w.road) tickRoad(w); m.director(w); },
     late: (w) => { m.late?.(w); if (w.road) lateRoad(w); },
-    struck: (w, src, t, o) => roadStruck(w, src, t, o) ?? m.struck?.(w, src, t, o),
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.road ? [w.road] : [])],
   };
 }
@@ -392,7 +392,7 @@ function withAmbush(m: Mode): Mode {
 export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: withTalk(DRUM_MODE), flame: FLAME_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withTalk(withCaptive(withGuide(withTeach(withDrill(withAmbush(withRoad(withInfirmary(OPENING_MODE)))))))) };
 
 const ROOM_MODE: Readonly<Record<Room, ModeId>> = {
-  sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', drum: 'drum', flame: 'flame', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'opening',
+  sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', drum: 'drum', flame: 'flame', crossing: 'survive', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'opening',
 };
 
 export const modeOf = (room: Room): Mode => MODES[ROOM_MODE[room]];

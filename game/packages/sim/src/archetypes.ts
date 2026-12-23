@@ -68,11 +68,10 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'drum', name: 'Practice drum', question: 'Can you crack it?', radius: 1, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true },
   { id: 'hung', name: 'Hung straw', question: 'Both at once?', radius: 0.3, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, hung: true },
   // The sergeant (bout.ts in the yard and battery-guard.ts at the battery move and swing her themselves).
-  { id: 'sergeant', name: 'Sergeant', question: 'Can you hop, then hit hard?', radius: 0.7, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, sight: 0.01 },
+  { id: 'sergeant', name: 'Sergeant', question: 'Can you hop it?', radius: 0.7, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, sight: 0.01 },
   // The log cart on the ward line (flame.ts): only Fire touches it, and goblins stand in it to stamp it out.
   { id: 'heap', name: 'Heap', question: 'Can you keep it burning?', radius: 1, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, hung: true, onlyFire: true },
-  // The road to the infirmary (road.ts): straw goblins spilled off a cart, and knots of the thorn vines across the road.
-  { id: 'loose', name: 'Fallen straw', question: 'Does it cut?', radius: 0.3, hp: 4, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true },
+  // The road to the infirmary (road.ts): knots of the thorn vines across the road.
   { id: 'thorns', name: 'Road thorns', question: 'Can you sweep it?', radius: 0.35, hp: 4, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true },
   // The hurt at the infirmary's well (patients.ts): a soldier who can't fight. He walks where he is told and sees no enemy.
   { id: 'patient', name: 'Hurt soldier', question: 'Whom first?', radius: 0.45, hp: 120, speed: 3.6, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, sight: 0.01 },
@@ -84,6 +83,6 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'crystal', name: 'Crystal', question: 'Can you light it?', radius: 2.8, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, hung: true, inStone: true, onlyFire: true },
 ];
 
-export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, loose: 15, thorns: 16, patient: 17, guide: 18, captive: 19, crystal: 20 } as const;
-/** The practice drum's brass, its straw and the sergeant (drum.ts, bout.ts), what lies on the road, and the battery's crystal: no part of any fight. */
-export const drillBody = (arch: number): boolean => arch === ARCH.drum || arch === ARCH.hung || arch === ARCH.sergeant || arch === ARCH.loose || arch === ARCH.thorns || arch === ARCH.crystal;
+export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, captive: 18, crystal: 19 } as const;
+/** The practice drum's brass, its straw, the sergeant, the road's thorns and the battery's crystal (drum.ts, bout.ts, road.ts, battery-waves.ts): no part of any fight. */
+export const drillBody = (arch: number): boolean => arch === ARCH.drum || arch === ARCH.hung || arch === ARCH.sergeant || arch === ARCH.thorns || arch === ARCH.crystal;

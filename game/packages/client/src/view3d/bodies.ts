@@ -124,8 +124,8 @@ export class Bodies3D {
     fxTime.value = liveNow();
     for (let i = 0; i < MAX_BODIES; i++) {
       // the infirmary's vine knots have no body: the vines over the well and its lines are what you see (and cut).
-      // The practice drum and its straw are drawn by view3d/drum.ts, a heap by view3d/flame.ts, the battery's crystal by its well, the road's straw and thorns by view3d/road.ts.
-      if (!b.kind[i] || (b.kind[i] === KIND.enemy && (b.arch[i] === ARCH.vine || b.arch[i] === ARCH.drum || b.arch[i] === ARCH.hung || b.arch[i] === ARCH.heap || b.arch[i] === ARCH.crystal || b.arch[i] === ARCH.loose || b.arch[i] === ARCH.thorns))) { this.release(i); continue; }
+      // The practice drum and its straw are drawn by view3d/drum.ts, a heap by view3d/flame.ts, the battery's crystal by its well, the road's thorns by view3d/road.ts.
+      if (!b.kind[i] || (b.kind[i] === KIND.enemy && (b.arch[i] === ARCH.vine || b.arch[i] === ARCH.drum || b.arch[i] === ARCH.hung || b.arch[i] === ARCH.heap || b.arch[i] === ARCH.crystal || b.arch[i] === ARCH.thorns))) { this.release(i); continue; }
       const s = this.track.rigState(real, i, t, ct);
       const slug = modelOf(s), m = slug ? model(slug) : null;
       const sh = this.take(i, m ? slug : null, s.kind, b.r[i]);
@@ -153,7 +153,7 @@ export class Bodies3D {
         let p = livePose(slug, s, i);
         if (fx?.move && m.clips.has(fx.move) && !(fx.walk === 'whole' && s.spd > 0)) {
           const under = fx.walk === 'legs' && s.spd > 0 ? { legs: p.move, tl: p.t } : {};
-          p = { move: fx.move, t: fx.t ?? 0, face: p.face, flash: p.flash, seat: p.seat, hl: p.hl ?? 0.12, ...under };
+          p = { move: fx.move, t: fx.t ?? 0, face: p.face + (fx.turn ?? 0), flash: p.flash, seat: p.seat, hl: p.hl ?? 0.12, ...under };
         } else if (fx?.move) p.hl ??= 0.12;   // out of the clip as softly as into it
         if (fx?.props) p.props = fx.props;
         if (s.frozen > 0 || stopped) { const held = this.frozenPose.get(i); if (held) p = { ...held, flash: p.flash }; else this.frozenPose.set(i, p); }

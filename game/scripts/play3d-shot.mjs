@@ -41,6 +41,10 @@ const SHOTS = [
   { name: 'ally-12', q: 'shot=ally&cam=12&local=0' },
   // the director's drill (sim director-drill.ts) with each goblin's group and order over it (--only director-26)
   { name: 'director-26', q: 'shot=director&cam=26&local=0&orders=1' },
+  // Survive's river crossing (--only survive-lull,survive-fight,survive-altars)
+  { name: 'survive-lull', q: 'shot=survive-lull&local=0' },
+  { name: 'survive-fight', q: 'shot=survive-fight&local=0' },
+  { name: 'survive-altars', q: 'shot=survive-altars&local=0' },
   // the practice ground (out-dir shots/port-3d/practice, --only practice-26,practice-34,practice-fire)
   { name: 'practice-26', q: 'shot=practice&cam=26' },
   { name: 'practice-34', q: 'shot=practice&cam=34' },
@@ -137,18 +141,11 @@ const SHOTS = [
   { name: 'chwall-0-12', q: 'shot=chwall&cam=12&local=0&chwall=0' },
   { name: 'chwall-50-12', q: 'shot=chwall&cam=12&local=0&chwall=0.5' },
   { name: 'chwall-100-12', q: 'shot=chwall&cam=12&local=0&chwall=1' },
-  // the sergeant playing the goblin at the practice room's line (--only line-show,line-beaten,line-wait,line-raise,line-open,line-thrown,line-tap,line-sit)
-  { name: 'line-show', q: 'shot=line-show&cam=30' },
-  { name: 'line-beaten', q: 'shot=line-beaten&cam=30' },
-  { name: 'line-wait', q: 'shot=line-wait&cam=30' },
-  { name: 'line-raise', q: 'shot=line-raise&cam=30' },
-  { name: 'line-open', q: 'shot=line-open&cam=30' },
-  { name: 'line-thrown', q: 'shot=line-thrown&cam=30' },
-  { name: 'line-tap', q: 'shot=line-tap&cam=30' },
-  { name: 'line-sit', q: 'shot=line-sit&cam=30' },
-  // the same in the opening's guards' yard (--only yard-show,yard-beaten,yard-wait,yard-raise,yard-fall,yard-open,yard-thrown,yard-tap,yard-sit; -close zoomed in)
-  ...['show', 'beaten', 'wait', 'raise', 'fall', 'open', 'thrown', 'tap', 'sit'].flatMap((m) => [{ name: `yard-${m}`, q: `shot=yard-${m}&cam=30` }, { name: `yard-${m}-close`, q: `shot=yard-${m}&cam=14` }]),
-  // the drum room's orderly: lit beside a wizard, and dark in the break with the safe circle (--only orderly-lit,orderly-dark)
+  // the sergeant's lesson in the opening's guards' yard, step by step (--only yard-blade,yard-strike,yard-show,yard-sweep,yard-breaks,yard-wild,
+  // yard-crack,yard-stopped,yard-raise,yard-fall,yard-kneel,yard-out,yard-over; -close zoomed in), and in the practice room
+  ...['blade', 'strike', 'show', 'sweep', 'breaks', 'wild', 'crack', 'stopped', 'raise', 'fall', 'kneel', 'out', 'over'].flatMap((m) => [{ name: `yard-${m}`, q: `shot=yard-${m}&cam=30` }, { name: `yard-${m}-close`, q: `shot=yard-${m}&cam=14` }]),
+  ...['blade', 'wild', 'raise'].map((m) => ({ name: `drum-${m}`, q: `shot=drum-${m}&cam=30` })),
+  // the drum room's orderly: lit beside a wizard, and dark in the break (--only orderly-lit,orderly-dark)
   { name: 'orderly-lit', q: 'shot=orderly-lit&cam=26' },
   { name: 'orderly-dark', q: 'shot=orderly-dark&cam=26' },
   { name: 'orderly-lit-close', q: 'shot=orderly-lit&cam=14' },
@@ -157,36 +154,25 @@ const SHOTS = [
   { name: 'court-people', q: 'shot=opening-court' },
   { name: 'court-teacher', q: 'shot=opening-teacher&cam=14' },
   { name: 'court-graduates', q: 'shot=opening-graduates&cam=14' },
-  // graduation, moment by moment (--only grad-first,grad-call,grad-spark,grad-lit,grad-surge,grad-burst,grad-birds,grad-run)
-  ...['first', 'call', 'spark', 'lit', 'surge', 'burst', 'birds', 'run'].map((m) => ({ name: `grad-${m}`, q: `shot=graduation-${m}` })),
-  // the drill in the guards' yard, by the main gate (--only yard-loose,yard-loose-close,yard-soldiers,yard-soldiers-loose,yard-soldiers-over,yard-soldier-hurt,yard-soldier-hurt-close,yard-bales)
-  { name: 'yard-loose', q: 'shot=opening-loose&cam=30' },
+  // graduation, moment by moment (--only grad-first,grad-call,grad-lit,grad-surge,grad-burst,grad-birds,grad-run)
+  ...['first', 'call', 'lit', 'surge', 'burst', 'birds', 'run'].map((m) => ({ name: `grad-${m}`, q: `shot=graduation-${m}` })),
+  // the yard's soldiers and its straw bales (--only yard-soldiers,yard-bales)
   { name: 'yard-soldiers', q: 'shot=opening-soldiers&cam=16' },
-  { name: 'yard-soldiers-loose', q: 'shot=opening-soldiers-loose&cam=16' },
-  { name: 'yard-soldier-hurt', q: 'shot=opening-soldier-hurt&cam=30' },
-  { name: 'yard-soldier-hurt-close', q: 'shot=opening-soldier-hurt&cam=14' },
-  // the orderly runs to him, kneels, and her lamp goes out
-  ...['run', 'kneel', 'out'].flatMap((m) => [{ name: `yard-orderly-${m}`, q: `shot=opening-orderly-${m}&cam=30` }, { name: `yard-orderly-${m}-close`, q: `shot=opening-orderly-${m}&cam=14` }]),
-  { name: 'yard-soldiers-over', q: 'shot=opening-soldiers-over&cam=16' },
   { name: 'yard-bales', q: 'shot=opening-bales&cam=14' },
-  { name: 'yard-loose-close', q: 'shot=opening-loose&cam=14' },
-  // following the young guard and the orderly (--only lead-road,lead-straw,lead-yard,lead-ahead,lead-nurse; -close zoomed in)
+  // following the young guard and the orderly (--only lead-road,lead-yard,lead-ahead,lead-nurse; -close zoomed in)
   { name: 'lead-court', q: 'shot=lead-court&cam=30' },
   { name: 'lead-road', q: 'shot=lead-road&cam=30' },
-  { name: 'lead-straw', q: 'shot=lead-straw&cam=30' },
-  { name: 'lead-pair', q: 'shot=lead-pair&cam=20' },
   { name: 'lead-say', q: 'shot=lead-say&cam=30' },
   { name: 'lead-say-off', q: 'shot=lead-say-off&cam=30' },
   { name: 'lead-yard', q: 'shot=lead-yard&cam=30' },
   { name: 'lead-ahead', q: 'shot=lead-ahead&cam=30' },
   { name: 'lead-nurse', q: 'shot=lead-nurse&cam=30' },
   { name: 'lead-road-close', q: 'shot=lead-road&cam=13' },
-  { name: 'lead-straw-close', q: 'shot=lead-straw&cam=14' },
   // below zero in the battery's fight (--only down-sinking,down-healing,down-friend,down-out; -close zoomed in)
   ...['sinking', 'healing', 'friend', 'out'].flatMap((m) => [{ name: `down-${m}`, q: `shot=down-${m}&at=battery-well-failing&local=0` }, { name: `down-${m}-close`, q: `shot=down-${m}&at=battery-well-failing&local=0&cam=12` }]),
-  // somebody speaking (--only say-sergeant,say-soldier,say-soldier-off,say-guard-off,say-nurse,say-nurse-off,say-teacher,say-teacher-off, and
+  // somebody speaking (--only say-sergeant,say-guard-off,say-nurse,say-nurse-off,say-teacher,say-teacher-off, and
   // say-sergeant-720,say-nurse-off-720 on a small screen): client captions.ts
-  ...['say-sergeant', 'say-soldier', 'say-soldier-off', 'say-guard-off', 'say-nurse-off', 'say-teacher-off'].map((name) => ({ name, q: `shot=${name}` })),
+  ...['say-sergeant', 'say-guard-off', 'say-nurse-off', 'say-teacher-off'].map((name) => ({ name, q: `shot=${name}` })),
   { name: 'say-nurse', q: 'shot=say-nurse&at=infirmary-free' },
   { name: 'say-teacher', q: 'shot=opening-court' },
   { name: 'say-sergeant-720', q: 'shot=say-sergeant', size: [1280, 720] },

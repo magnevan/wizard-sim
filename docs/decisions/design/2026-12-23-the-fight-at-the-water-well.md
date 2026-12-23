@@ -23,11 +23,11 @@ topic: The opening and the battery
 
 | Wizards | Blade alone | Lure |
 |---|---|---|
-| 1 | 16.3 s (61 s) | 0.9 s (46 s) |
-| 2 | 9.5 s (52 s) | 1.2 s (44 s) |
-| 4 | 5.5 s (48 s) | 1.0 s (44 s) |
+| 1 | 15.8 s (60 s) | 1.0 s (46 s) |
+| 2 | 11.0 s (54 s) | 1.1 s (44 s) |
+| 4 | 7.5 s (50 s) | 1.5 s (44 s) |
 
-One wizard alone keeps 82 of 100 health. With four blades swinging at one heap a script can be knocked down, by its friends' blades and not by the cinders.
+One wizard alone keeps 62 of 100 health. With four blades swinging at one heap a script can be knocked down, by its friends' blades and not by the cinders.
 
 **Trade-off.** Someone who only swings the blade can finish the stop without ever casting Water at a creature. That is accepted: the wait gives them the chance and the time, and the burning yard comes next.
 

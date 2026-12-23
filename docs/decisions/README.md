@@ -420,6 +420,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [The way out of the graduation court is drawn in its paving, and its lawns are railed behind](code/2026-12-22-graduation-court-ground.md)
 - 2026-12-22 · [The guards' yard on the map: a wall that holds its own bank, a closed lawn](code/2026-12-22-guards-yard-on-the-map.md)
 - 2026-12-22 · [The road's straw and thorns are the sim's own bodies, laid from the room's markers](code/2026-12-22-road-dressing.md)
+- 2026-12-22 · [The road lamps up to the battery are laid from the road](code/2026-12-22-road-lamps-follow-the-road.md)
 - 2026-12-22 · [Road glyphs are laid as paving stones, from shapes in code](code/2026-12-22-roundels.md)
 - 2026-12-22 · [A scatter never stands a tree where it hides a road](code/2026-12-22-scatter-clear-of-roads.md)
 - 2026-12-22 · [The shut yard's wall, lawn and edges are made by one function over the traced scene](code/2026-12-22-shut-yard-wall-rule.md)

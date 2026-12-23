@@ -1469,6 +1469,13 @@
         "opening/drill yard byCategory.walls.tris: 49550 -> 69440 (count 57860)",
         "opening/gorge bridge work.aim bodies: new, 10 (count 0)"
       ]
+    },
+    {
+      "date": "2026-12-23",
+      "why": "Street lamps along the road from the infirmary to the battery at an even rhythm (#580): the lamps are not batched, so those outside the view add to the walk that grows with the map (lamps 60 of the gap)",
+      "raised": [
+        "crop/opening walked: 2470 -> 2480 (gap 2480)"
+      ]
     }
   ],
   "crop": {
@@ -1479,7 +1486,7 @@
       "work.ray tris aim /tick": 430
     },
     "opening": {
-      "walked": 2470,
+      "walked": 2480,
       "tris": 119900,
       "work.ray tris aim": 3440,
       "work.ray tris aim /tick": 350

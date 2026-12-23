@@ -1,0 +1,35 @@
+---
+status: accepted
+date: 2026-12-23
+topic: The opening and the battery
+---
+# The fights on the frozen bay
+
+**Context.** The user agreed to the harbor's story, map and pictures ("Yes, build toward these", 2026-12-23; [the place](2026-12-23-the-harbor-under-the-west-wall.md)). The [walk to the store](../../explorations/2026-12-23-your-own-ice.md#the-walk-to-the-store) had been tried in grey: the wind slows you, calming takes a while, and the goblins stand along the way. This is how it plays in the opening. The choices below are the builder's; the user can turn any of them round after playing.
+
+**Decision.**
+- **Up the quay.** Eight goblins for one wizard and three more for each friend stand along the way, two of them soaked. About 2.5 s after they see you the store breathes out, and those two freeze in front of you. More walk in over the ice for as long as the store is wild, never more out at once than at the start, and statues count.
+- **Each leaves its place when you come within 9 u.** When all of them came at once, they bunched up at the stair's foot, one gust chilled the lot and running past was free.
+- **A gust chills goblins by three quarters of a Cold rune**: enough that Water freezes them, too little to keep them off a runner. Wizards get the same chill, but wind and chill together never hold one much under half their pace.
+- **A gust is seen a second ahead:** the streaks of wind stop and run back towards the store.
+- **Fire calms the crystal** in three casts, no closer than 4 s apart. Each makes it glow hot and shake, then it settles smaller and dimmer. While it's hot the next doesn't count. Fire counts from the doorway too. Hauling the shutters (X) is the slower way.
+- **Then it's quiet.** Everybody gets Cold. A crowd of about a dozen stops far out on the ice.
+- **At the first Cold cast, or after 20 s, the ice cracks** and breaks up under them once somebody is outside to see it. The statues thaw. They swim for the three landings and climb out soaked, which is what Cold is for.
+- **If everyone goes down** you are up again at the stair's foot after 2.5 s. Statues and what the crystal has had stay.
+
+**Measured** with test wizards, three runs each, friends about 3.4 u apart. Health lost by each wizard on the way to a calm store:
+
+| Wizards | Freeze them with Water, walk on | Just run | Out at once at most |
+|---|---|---|---|
+| 1 | 10 | 45 | 8 |
+| 2 | 12 | 30 | 11 |
+| 3 | 9 | 30 | 14 |
+| 4 | 11 | 34 | 17 |
+
+Every run took 24 to 26 s and nobody went down. A wizard froze about once on the way. Friends who walk shoulder to shoulder soak each other with their own Water, and with three or four of them freezing then costs about 60 % of running.
+
+The fight after the ice breaks, health lost by the whole party: Cold rings 27, 67, 118 and 175 for one to four wizards, in 21 to 25 s; Fire 67, 77, 321 and 494; the plain blade 500 to 600, in 30 to 52 s.
+
+**Trade-offs.** The last fight is shorter than the 40 s it was drawn for. Test wizards aim well and never hesitate, so it stays until people have played it.
+
+**Still open.** There is no sound yet for the gust, the crack, the crystal or the shutters. Ice, crystal and shutters are plain stand-ins. The opening ends on the causeway for now.

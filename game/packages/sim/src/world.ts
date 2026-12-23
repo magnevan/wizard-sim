@@ -547,8 +547,8 @@ export interface Flame extends Sinks {
 export interface Ice {
   /** IS slots. */
   state: Int32Array;
-  /** Per body: ticks in the water; and for a wizard there, where they come out. */
-  wetT: Int32Array; outX: Float64Array; outY: Float64Array;
+  /** Per body: ticks in the water; and for a wizard there, how many it will be, and where they come out. */
+  wetT: Int32Array; outT: Int32Array; outX: Float64Array; outY: Float64Array;
   /** Per seat: ticks before they can be frozen again. */
   thaw: Int32Array;
   /** Per body: the gust under way has gone over it. */

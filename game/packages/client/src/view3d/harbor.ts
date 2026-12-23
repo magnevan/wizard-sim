@@ -116,7 +116,7 @@ export class HarborView {
       this.doors.push(d); this.group.add(d);
     }
     const [qx0, qy0, , qy1] = HARBOR.land[0], qx1 = HARBOR.lee[0];
-    this.wind = new THREE.Mesh(new THREE.PlaneGeometry(qx1 - qx0, qy1 - qy0).rotateX(-Math.PI / 2).translate(sceneX(ox + (qx0 + qx1) / 2), 0, sceneZ(oy + (qy0 + qy1) / 2)), new THREE.ShaderMaterial({ uniforms: this.windU, transparent: true, depthWrite: false, fragmentShader: WIND_FRAG, vertexShader: PASS }));
+    this.wind = new THREE.Mesh(new THREE.PlaneGeometry(qx1 - qx0, qy1 - qy0).rotateX(-Math.PI / 2).translate(sceneX(ox + (qx0 + qx1) / 2), 0, sceneZ(oy + (qy0 + qy1) / 2)), new THREE.ShaderMaterial({ uniforms: this.windU, transparent: true, depthWrite: false, fragmentShader: WIND_FRAG.replace('smoothstep(0., .08, vUv.x)', 'smoothstep(1., .93, vUv.y) * smoothstep(0., .08, vUv.x)'), vertexShader: PASS }));
     this.wind.renderOrder = 4;
     this.wall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, WALL_H, 96, 1, true).translate(0, WALL_H / 2, 0), new THREE.ShaderMaterial({ uniforms: this.breath, transparent: true, depthWrite: false, side: THREE.DoubleSide, fragmentShader: WALL_FRAG, vertexShader: PASS }));
     this.trail = new THREE.Mesh(new THREE.CircleGeometry(1, 96).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({

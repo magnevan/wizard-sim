@@ -100,7 +100,7 @@ export const IS = {
 } as const;
 
 export const newIce = (): Ice => ({
-  state: new Int32Array(14), wetT: new Int32Array(MAX_BODIES), outX: new Float64Array(MAX_BODIES), outY: new Float64Array(MAX_BODIES), thaw: new Int32Array(MAX_SEATS), blown: new Uint8Array(MAX_BODIES), ours: new Uint8Array(MAX_BODIES),
+  state: new Int32Array(14), wetT: new Int32Array(MAX_BODIES), outT: new Int32Array(MAX_BODIES), outX: new Float64Array(MAX_BODIES), outY: new Float64Array(MAX_BODIES), thaw: new Int32Array(MAX_SEATS), blown: new Uint8Array(MAX_BODIES), ours: new Uint8Array(MAX_BODIES),
 });
 
 export type Box = readonly [number, number, number, number];
@@ -337,7 +337,7 @@ function keepIce(w: World): void {
 }
 
 /** Ticks before the water puts wizard i out. */
-export const dunkLeft = (w: World, i: number): number => Math.max(T(ICE.dunk) - w.ice!.wetT[i], len(w.ice!.outX[i] - w.bodies.x[i], w.ice!.outY[i] - w.bodies.y[i]) / (ICE.carry * DT) - 1);
+export const dunkLeft = (w: World, i: number): number => w.ice!.outT[i] - w.ice!.wetT[i];
 
 /** Who is in the water: a goblin swims on, slowly; a wizard is back at the nearest edge within ICE.dunk s. */
 function tickWater(w: World): void {
@@ -363,6 +363,7 @@ function tickWater(w: World): void {
       note(w, b.x[i], b.y[i], 1.2);
       if (i < MAX_SEATS) {
         [ice.outX[i], ice.outY[i]] = nearestEdge(w, b.x[i], b.y[i]);
+        ice.outT[i] = Math.max(T(ICE.dunk), Math.ceil(len(ice.outX[i] - b.x[i], ice.outY[i] - b.y[i]) / (ICE.carry * DT)));
         // funny, not a punishment: it never puts anybody down
         b.hp[i] = Math.max(Math.min(1, b.hp[i]), b.hp[i] - ICE.hurt);
       }

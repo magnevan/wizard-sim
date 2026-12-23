@@ -1,0 +1,163 @@
+// The opening's harbor (harbor.ts): the bay on the map, the walk into the wind, calming the crystal, and the ice going, with real inputs.
+import { describe, expect, it } from 'vitest';
+import { ARCH, BTN, EL, HARBOR, ICE, ICE_PHASE, IS, KIND, MAX_SEATS, SURF, T, afloat, alive, byStore, createWorld, harborFought, harborPhase, hashWorld, inBox, isHarbor, nearestEdge, openWater, restore, snapshot, spawnEnemy, step, yardFireWon, type World } from '../src';
+import { aimAt, inputs, put, rune } from './ice-play';
+import { calmed, from, harbor, holdQuay, walkUp } from './harbor-play';
+
+const idle = (w: World, s: number): void => { for (let t = 0; t < T(s); t++) step(w, inputs({})); };
+const at = (w: World, i: number, x: number, y: number): void => put(w, i, ...byStore(w, [x, y]));
+const goblins = (w: World): number[] => { const out: number[] = []; for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.ice!.ours[i] && w.bodies.kind[i] === KIND.enemy && w.bodies.hp[i] > 0) out.push(i); return out; };
+const clear = (w: World): void => { for (const i of goblins(w)) w.bodies.kind[i] = KIND.none; };
+/** Awake with nobody to fight, seat 0 at (x, y). */
+const quiet = (x: number, y: number, n = 1): World => { const w = harbor(n); step(w, inputs({})); clear(w); w.ice!.state[IS.woke] = 1; w.ice!.state[IS.gust] = T(99); at(w, 0, x, y); return w; };
+
+describe('the bay on the map', () => {
+  it('is open water until the guards\' yard is out, then frozen, and thin past the quay\'s end', () => {
+    const w = createWorld(5, 1, { room: 'opening', checkpoint: 'yard-fire' });
+    expect(isHarbor(w)).toBe(true);
+    step(w, inputs({}));
+    expect(harborPhase(w)).toBe(ICE_PHASE.still);
+    expect(openWater(w, ...byStore(w, [-30, 30]))).toBe(true);
+    yardFireWon(w); at(w, 0, 0, 40);
+    step(w, inputs({}));
+    expect(harborPhase(w)).toBe(ICE_PHASE.quay);
+    expect(openWater(w, ...byStore(w, [-30, 30]))).toBe(false);
+    expect(openWater(w, ...byStore(w, [0, 75]))).toBe(true);
+  });
+
+  it('puts whoever falls in anywhere back on ground they can stand and walk on', () => {
+    const w = quiet(0, 40), stuck: string[] = [];
+    w.ice!.state[IS.open] = 1; w.ice!.state[IS.phase] = ICE_PHASE.over;
+    for (let x = -75; x < 18; x += 6) for (let y = 14; y < 100; y += 6) {
+      const p = byStore(w, [x, y]);
+      if (!openWater(w, ...p)) continue;
+      put(w, 0, ...p); w.bodies.hp[0] = 100; w.ice!.wetT[0] = 0;
+      if (!afloat(w, 0)) continue;
+      const end = nearestEdge(w, ...p);
+      if (openWater(w, ...end)) stuck.push(`${x},${y} -> water`);
+      for (let t = 0; t < T(5) && (t < 2 || w.ice!.wetT[0]); t++) step(w, inputs({}));
+      if (afloat(w, 0) || Math.hypot(w.bodies.x[0] - end[0], w.bodies.y[0] - end[1]) > 0.8) stuck.push(`${x},${y} -> ${from(w, 0)}`);
+    }
+    expect(stuck).toEqual([]);
+  });
+});
+
+describe('the walk into the wind', () => {
+  it('begins with two statues in front of you, and they stay', () => {
+    const w = harbor(1), froze: number[] = [];
+    walkUp(w, 1, 'run', 6, () => { for (const e of w.events) if (e.kind === 'freeze') froze.push(e.who); });
+    expect(froze).toHaveLength(2);
+    idle(w, 12);
+    for (const i of froze) expect(w.bodies.frozen[i]).toBeGreaterThan(0);
+  });
+
+  it.each([1, 2, 3, 4])('costs %i at most half as much by freezing them as by running', (n) => {
+    const freeze = walkUp(harbor(n), n, 'freeze', 60), run = walkUp(harbor(n), n, 'run', 60);
+    expect(freeze.seconds).toBeGreaterThan(0); expect(run.seconds).toBeGreaterThan(0);
+    expect(freeze.hurt).toBeLessThanOrEqual(run.hurt / 2);
+    expect(Math.max(freeze.most, run.most)).toBeLessThanOrEqual(ICE.walkers[0] + ICE.walkers[1] * (n - 1));
+  });
+
+  it('never holds a wizard much under half their pace, wind and chill together', () => {
+    const w = quiet(0, 45), y0 = w.bodies.y[0];
+    w.ice!.state[IS.gust] = 1;
+    for (let t = 0; t < T(6); t++) step(w, inputs({ 0: { moveY: -127 } }));
+    expect((y0 - w.bodies.y[0]) / 6 / 5.5).toBeGreaterThan(0.44);
+    expect((y0 - w.bodies.y[0]) / 6 / 5.5).toBeLessThan(0.52);
+  });
+
+  it('a gust closes a hole Fire melted in the ice', () => {
+    const w = quiet(-9, 24), hole = byStore(w, [-13, 28]);
+    for (let t = 0; t < 40; t++) step(w, inputs({ 0: { ...aimAt(w, 0, ...hole), ...(t === 0 ? { press0: EL.fire } : t > 1 && t < 12 ? { buttons: BTN.area } : {}) } }));
+    expect(openWater(w, ...hole)).toBe(true);
+    // (once the flames on it are out)
+    idle(w, 7); w.surf.kind.forEach((k, c) => { if (k === SURF.hole) w.surf.life[c] = T(20); });
+    w.ice!.state[IS.gust] = 1; idle(w, 1.5);
+    expect(openWater(w, ...hole)).toBe(false);
+  });
+
+  it('everybody down starts it again at the stair\'s foot, and keeps the statues and what the crystal has had', () => {
+    const w = harbor(2);
+    walkUp(w, 2, 'freeze', 10);
+    const still = goblins(w).filter((i) => w.bodies.frozen[i]).length;
+    w.ice!.state[IS.heat] = 1;
+    expect(harborFought(w)).toBe(true);
+    for (let k = 0; k < T(30) && w.ice!.state[IS.woke]; k++) { for (const s of [0, 1]) if (!w.bodies.downed[s]) w.bodies.hp[s] = 0; step(w, inputs({})); }
+    expect([0, 1].map((s) => w.bodies.downed[s])).toEqual([0, 0]);
+    expect(from(w, 0)[1]).toBeGreaterThan(45);
+    expect(goblins(w).filter((i) => w.bodies.frozen[i]).length).toBeGreaterThanOrEqual(still);
+    expect(goblins(w)).toHaveLength(ICE.walkers[0] + ICE.walkers[1]);
+    expect(w.ice!.state[IS.heat]).toBe(1);
+  });
+});
+
+describe('the crystal', () => {
+  it('counts a cast of Fire once in ICE.between s, and is calm after three', () => {
+    const w = quiet(0, 5), took: number[] = [];
+    for (let t = 0; t < T(30) && harborPhase(w) === ICE_PHASE.quay; t++) {
+      const was = w.ice!.state[IS.heat], k = t % 50;
+      w.seats.runes[EL.fire - 1] = Math.max(1, rune(w, 0, EL.fire));
+      step(w, inputs({ 0: { ...aimAt(w, 0, ...byStore(w, [0, 1])), ...(k === 0 ? { press0: EL.fire } : k > 1 && k < 9 ? { buttons: BTN.area } : {}) } }));
+      if (w.ice!.state[IS.heat] > was) took.push(t);
+    }
+    expect(took).toHaveLength(ICE.casts);
+    expect(took[1] - took[0]).toBeGreaterThanOrEqual(T(ICE.between));
+    expect(took[2] - took[1]).toBeGreaterThanOrEqual(T(ICE.between));
+  });
+
+  it('can be shut in by hand, slower', () => {
+    const w = quiet(0, 4);
+    let t = 0;
+    while (harborPhase(w) === ICE_PHASE.quay && t++ < T(20)) step(w, inputs({ 0: { buttons: BTN.use } }));
+    expect(t / 60).toBeCloseTo(ICE.haul, 0);
+  });
+});
+
+describe('the ice goes', () => {
+  it('Cold comes to everybody, and nothing cracks before somebody casts it or ICE.waits s go by', () => {
+    const w = calmed(2);
+    idle(w, HARBOR.cold + 0.2);
+    expect([rune(w, 0, EL.cold), rune(w, 1, EL.cold)]).toEqual([1, 1]);
+    idle(w, ICE.waits - 4);
+    expect(harborPhase(w)).toBe(ICE_PHASE.store);
+    idle(w, 4);
+    expect(harborPhase(w)).toBe(ICE_PHASE.crack);
+  });
+
+  it.each([1, 4])('with %i: the crowd goes in, swims, climbs out by the landings, and then it is over', (n) => {
+    const w = calmed(n), dry = new Set<number>(), climbed: string[] = [];
+    let swam = 0;
+    const r = holdQuay(w, n, 'coldring', 90, () => {
+      if (harborPhase(w) !== ICE_PHASE.swim) return;
+      for (const i of goblins(w)) if (w.ice!.wetT[i]) { swam++; dry.delete(i); } else if (!dry.has(i) && !openWater(w, w.bodies.x[i], w.bodies.y[i])) {
+        dry.add(i);
+        const [x, y] = from(w, i);
+        if (inBox([-9, 8, 18, 59], x, y)) climbed.push(`${x.toFixed(1)},${y.toFixed(1)}`); // straight up the quay's face
+      }
+    });
+    expect(r.seconds).toBeGreaterThan(12);
+    expect(swam).toBeGreaterThan(0);
+    expect(climbed).toEqual([]);
+    expect(harborPhase(w)).toBe(ICE_PHASE.over);
+    expect(openWater(w, ...byStore(w, [-30, 30]))).toBe(true);
+  });
+});
+
+it('a snapshot half-way plays on the same', () => {
+  const w = harbor(2);
+  walkUp(w, 2, 'freeze', 8);
+  const s = snapshot(w);
+  walkUp(w, 2, 'freeze', 4);
+  const h = hashWorld(w);
+  restore(w, s);
+  walkUp(w, 2, 'freeze', 4);
+  expect(hashWorld(w)).toBe(h);
+});
+
+it('an enemy that is not the harbor\'s own neither counts towards the cap nor is held', () => {
+  const w = quiet(0, 40), i = spawnEnemy(w, ARCH.swarmer, ...byStore(w, [0, 30]));
+  expect(w.ice!.ours[i]).toBe(0);
+  idle(w, ICE.every * 2.2);
+  expect(goblins(w).length).toBeGreaterThan(0);
+  expect(alive(w, i)).toBe(true);
+});

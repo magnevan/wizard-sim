@@ -252,7 +252,7 @@ function tickHarbor(w: World): void {
       if (t >= T(ICE.cracks) && (t >= T(HARBOR.cracks) || set(w))) { breakUp(w); go(w, ICE_PHASE.swim); }
       break;
     }
-    default: if (!left(w)) { raise(w); go(w, ICE_PHASE.over); }
+    default: st[IS.since]++; if (!left(w)) { raise(w); go(w, ICE_PHASE.over); }
   }
 }
 /** A fight won gets the downed up. */

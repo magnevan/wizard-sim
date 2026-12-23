@@ -56,8 +56,8 @@ function batteryDriver() {
 
 /**
  * The battery's whole lesson, fast: seat 0 takes a defence, the field is cleared every 90 ticks (so each step's group
- * comes and goes), the well fails and runs dry, the infusion and the HANDS groups come, and at the end seat 0 presses
- * Use at the well. It reaches every step, the repair included.
+ * comes and goes), the crystal fails and bursts, its Fire and the HANDS groups come, and at the end seat 0 casts Fire
+ * at the crystal. It reaches every step, the repair included.
  */
 function batteryLesson() {
   return (w: World, t: number): PlayerInput[] => {
@@ -68,10 +68,10 @@ function batteryLesson() {
       ins[0] = { ...NO_INPUT, buttons: BTN.use };
     }
     if (t % 90 === 0) for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy) b.kind[i] = KIND.none;
-    if (w.enc.state[1] === BSTEP.after && t % 20 === 0) { // after the fight: at the well, Use
+    if (w.enc.state[1] === BSTEP.after && w.battery!.mend[2]) { // after the fight: by the crystal, Fire
       const well = w.def.props.find((p) => p.asset === 'battery-well')!;
-      b.x[0] = well.x + 1; b.y[0] = well.y + 1;
-      ins[0] = { ...NO_INPUT, buttons: BTN.use };
+      b.x[0] = well.x; b.y[0] = well.y + 5;
+      ins[0] = { ...NO_INPUT, aimY: -160, press0: t % 60 === 0 ? EL.fire : 0, buttons: t % 60 > 3 && t % 60 < 45 ? BTN.force : 0 };
     }
     return ins;
   };

@@ -6,7 +6,7 @@
  *
  * The notes below that cite view.ts (the retired pixel view's body tracking) say where a number came from. No canvas.
  */
-import { PATIENTS, WAYSIDE, patientOf, comradeAt, wayfarerOf, leaderOf, captiveOf, type CaptiveWho,
+import { PATIENTS, WAYSIDE, WEST_LEAD, leadWho, patientOf, comradeAt, wayfarerOf, leaderOf, captiveOf, type CaptiveWho,
   AI, ARCH, ARMS, BLOW_SWEEP, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, heavyCharge, strikeStartup, sweepSpin,
   type World, blowKey,
 } from '@wizard-sim/sim';
@@ -81,7 +81,9 @@ const CAPTIVE_MODEL: Readonly<Record<CaptiveWho, string>> = { goblin: 'captive',
 const looked = (model: string, id: string): string => liveMeta(model)?.looks?.[id] ? `${model}~${id}` : model;
 /** Patient k's model. */
 /** What the people who lead the way are drawn with, in the sim's order (guide.ts LEADERS). */
-const LEADER_MODEL = ['young-soldier~guard', 'nurse'];
+const LEADER_MODEL = ['young-soldier~guard', 'nurse', 'guard'];
+/** Leader n's model: who leads west is one of the patients, or the guard. */
+const leaderModel = (w: World, n: number): string => (n === WEST_LEAD && leadWho(w) >= 0 ? patientModel(leadWho(w)) : LEADER_MODEL[n]);
 export const patientModel = (k: number): string => looked(PATIENTS[k].model, PATIENTS[k].id);
 /** Wayfarer k's model; none for k < 0. */
 export const wayfarerModel = (k: number): string | undefined => k < 0 ? undefined : looked(WAYSIDE[k].model, WAYSIDE[k].id);
@@ -330,7 +332,7 @@ export class BodyTrack {
     s.kind = kind; s.seed = i & 1; s.variant = 0; s.pal = 0;
     const who = patientOf(w, i);
     const here = who >= 0 ? who : comradeAt(w, i), lead = leaderOf(w, i), held = captiveOf(w, i);
-    s.slug = here >= 0 ? patientModel(here) : lead >= 0 ? LEADER_MODEL[lead] : held ? CAPTIVE_MODEL[held] : wayfarerModel(wayfarerOf(w, i));
+    s.slug = here >= 0 ? patientModel(here) : lead >= 0 ? leaderModel(w, lead) : held ? CAPTIVE_MODEL[held] : wayfarerModel(wayfarerOf(w, i));
     s.hold = 0; s.hitT = NaN; s.swing = 0; s.shot = 0; s.shotT = 0; s.cast = 0; s.blow = 0; s.combo = 0;
     s.bare = kind === 'wizard' && seat && (w.seats.weapon[i] || w.seats.wand[i]) ? 1 : 0;
     s.weapon = kind === 'wizard' && seat ? w.seats.weapon[i] : 0;

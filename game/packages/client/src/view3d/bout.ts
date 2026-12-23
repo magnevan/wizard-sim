@@ -40,11 +40,13 @@ export function loadGate(w: World): void {
   for (const slug of ['sergeant', 'guard', ...comrades(w).map((p) => p.model)]) model(slug);
 }
 
+/** What somebody saved at the infirmary has in hand here, as the model's props. */
+export const inHand = (p: { carries?: string }): string[] => (p.carries ? [SWORD, p.carries] : [SWORD]);
 /** The south gate's people at the battery (sim battery-guard.ts): her swing, and what the ones you saved have in hand; null for anybody else. */
 export function gateBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   if (!w.battery) return null;
   const friend = comradeOf(w, i);
-  if (friend) return { lift: 0, lean: 0, away: [1, 0], flash: 0, props: friend.carries ? [SWORD, friend.carries] : [SWORD] };
+  if (friend) return { lift: 0, lean: 0, away: [1, 0], flash: 0, props: inHand(friend) };
   if (sergeantAtGate(w) !== i) return null;
   const g = w.battery.guard, t = (g[GS.t] + alpha) / 60;
   if (w.bodies.down[i] > 0) return play('kneel', Math.min(KNEEL.end, T(GATE_HOLD.out) / 60 - (w.bodies.down[i] - alpha) / 60));

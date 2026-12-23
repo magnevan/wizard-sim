@@ -297,8 +297,8 @@ export class SoundDirector {
         if (e.ev === EV.coatSpent) { this.ask('burst', x, y, composeCoatSpent, 1, false, 'coat'); return; }
         if (e.ev === EV.chargeBurst) { this.ask('burst', x, y, composeChargeBurst, 1, false, 'charge'); return; }
         if (e.ev === EV.boil) { this.ask('burst', x, y, composeBoil, 1, false, 'boil'); return; }
-        // the party gaining an element at the infirmary's well: the infusion's beats, in time with the local wizard's (view3d/fx/infusion.ts)
-        if (e.ev === EV.infuse && w.inf && e.who < 0) { // the well's burst; a wizard's own (the battery's, the yard's) has a `who`
+        // the party gaining an element at a well or the battery's crystal: the infusion's beats, in time with the local wizard's (view3d/fx/infusion.ts)
+        if (e.ev === EV.infuse && e.who < 0) { // (a wizard's own, the yard's, has a `who`)
           const seats: number[] = [];
           for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && w.bodies.kind[s] === KIND.wizard) seats.push(s);
           const k = Math.max(0, seats.findIndex(isLocal));
@@ -354,7 +354,7 @@ export class SoundDirector {
         // graduation's lanterns (sim teaching.ts); the first graduate's is who -1
         if (e.ev === EV.benchChime) this.ask('stinger', x, y, () => composeBench(e.who + 1), 1, true, 'bench');
         else if (e.ev === EV.benchBurst) this.ask('stinger', x, y, composeWellBurst, 0.7, true);
-        // silent here: the well's coughs and the returning glass's panes and jam (EV.wellCough, glassPane, glassJam); see design/2026-12-22-glass-runs-west
+        // silent here: the crystal lit, and the returning glass's panes and end (EV.wellLit, glassPane, glassEnd); see design/2026-12-22-glass-runs-west
         return;
       case 'todo': return;
     }

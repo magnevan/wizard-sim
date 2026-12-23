@@ -100,25 +100,7 @@ describe('spoken lines', () => {
     w.drum!.state[DS.phase] = DRUM_PHASE.done; w.drum!.state[DS.t] = 0;
     const seen = new Set<string>();
     for (let k = 0; k < T(30); k++) { run(w, 1); for (const l of [captionNow(w), soundNow(w)]) if (l) seen.add(l.key); }
-    expect([...seen]).toEqual(expect.arrayContaining(['choked', 'mend', 'mostly', 'hornTwice', 'thatsUs', 'horn']));
-  });
-
-  it('says nothing of the horn to whoever comes in by the main gate, on the way to the yard', () => {
-    const w = createWorld(7, 1, { room: 'opening' }), m = markerOf(w.def, 'court--gate-battery')!;
-    put(w, 0, m.x, m.y + 3);
-    run(w, 3);
-    put(w, 0, ...yardSteps(w));
-    run(w, 3);
-    expect(w.talk!.told[lineId('horn')]).toBe(0);
-  });
-
-  it('has the sergeant call after whoever goes on down the road, drill or no drill', () => {
-    for (const [checkpoint, at] of [['court', 'road-thorns-0-2'], ['infirmary', 'court--gate-battery']] as const) { // the drill not begun, and over
-      const w = createWorld(7, 1, { room: 'opening', checkpoint }), m = markerOf(w.def, at)!;
-      w.bodies.x[0] = m.x; w.bodies.y[0] = m.y + 3;
-      run(w, 3);
-      expect(captionNow(w)?.key).toBe('horn');
-    }
+    expect([...seen]).toEqual(expect.arrayContaining(['choked', 'mend', 'mostly', 'hornTwice', 'thatsUs']));
   });
 });
 
@@ -155,12 +137,12 @@ describe('who says them, and to whom', () => {
   it('is heard within reach of whoever says it, and a far-off sound by all', () => {
     const w = opening(), [x, y] = speakerAt(w, 'teacher')!, r = SPEAKERS.teacher.reach;
     put(w, 0, x + r - 1, y); put(w, 1, x + r + 1, y);
-    expect([hears(w, 0, 'postings'), hears(w, 1, 'postings'), hears(w, 0, 'crunch'), hears(w, 1, 'crunch')]).toEqual([true, false, true, true]);
-    say(w, 'postings', 3); say(w, 'crunch', 3);
+    expect([hears(w, 0, 'postings'), hears(w, 1, 'postings'), hears(w, 0, 'hornTwice'), hears(w, 1, 'hornTwice')]).toEqual([true, false, true, true]);
+    say(w, 'postings', 3); say(w, 'hornTwice', 3);
     run(w, 3);
     // begun, it is followed further than that, and then lost
     put(w, 1, x + r * 1.5 + 1, y);
-    expect([shown(w, [0])?.key, shown(w, [1])?.key, soundNow(w)?.key]).toEqual(['postings', undefined, 'crunch']);
+    expect([shown(w, [0])?.key, shown(w, [1])?.key, soundNow(w)?.key]).toEqual(['postings', undefined, 'hornTwice']);
     put(w, 1, x + r * 1.5 - 1, y);
     expect(shown(w, [1])?.key).toBe('postings');
   });
@@ -203,8 +185,8 @@ describe('who says them, and to whom', () => {
   it('has a place in the opening for everyone who has a line, and each line is somebody\'s or somewhere\'s', () => {
     const w = opening();
     run(w, 1);
-    // those who aren't in the world yet: the nurse who comes, the sergeant at the battery, and the two who lead the way
-    const later = ['comingNurse', 'wellSoldier', 'gateSergeant', 'youngGuard', 'youngGuardOnWay', 'youngGuardAtYard', 'leadOrderly', 'leadOrderlyThere'];
+    // those who aren't in the world yet: the nurse who comes, the sergeant at the battery, and those who lead the way
+    const later = ['comingNurse', 'wellSoldier', 'gateSergeant', 'youngGuard', 'youngGuardOnWay', 'youngGuardAtYard', 'leadOrderly', 'leadOrderlyThere', 'westGuide'];
     const lost = Object.keys(SPEAKERS).filter((k) => !later.includes(k) && !speakerAt(w, k as keyof typeof SPEAKERS));
     expect(lost).toEqual([]);
     expect(LINES.filter((l) => !l.by && !(l.who && l.place)).map((l) => l.key)).toEqual([]);
@@ -217,9 +199,9 @@ describe('who says them, and to whom', () => {
     const her = sergeantAtGate(w), [x, y] = speakerAt(w, 'gateSergeant')!;
     expect([x, y]).toEqual([w.bodies.x[her], w.bodies.y[her]]);
     put(w, 0, x, y - 20);
-    say(w, 'thatWasTwo', 3, { first: true });
+    say(w, 'keepAt', 3, { first: true });
     run(w, 3);
-    expect(shown(w, [0])?.key).toBe('thatWasTwo');
+    expect(shown(w, [0])?.key).toBe('keepAt');
   });
 });
 

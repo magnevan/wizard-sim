@@ -225,7 +225,7 @@ export class Lotus extends T.Group {
     this.head.add(rigid, this.glow);
   }
 
-  /** `gutter`: how much of the well's flow is gone, 0..1: a lotus someone drives stutters and smokes with it too. */
+  /** `gutter`: how far the crystal has failed, 0..1: a lotus someone drives dims and stutters with it, and smokes. */
   pose(w: World, seat: number, live: boolean, repaired: boolean, gutter = 0) {
     const s = w.seats, tick = w.clock[0], t = tick / 60 + this.position.x;
     const active = seat >= 0, failing = !active && live && !repaired;
@@ -234,7 +234,7 @@ export class Lotus extends T.Group {
     if (tick < this.last || !active) this.flash = -100;
     if (nova) this.flash = tick;
     // starved, a lotus falls half open and smokes, as it stood before anyone took it
-    const choke = active && live ? Math.min(1, Math.max(0, (gutter - 0.3) / 0.5)) : 0, sags = failing || (choke > 0.2 && !cast);
+    const choke = active && live ? gutter * 0.95 : 0, sags = failing || (choke > 0.5 && !cast);
     const target = sags ? 0.48 : tick - this.flash < 21 ? 1 : 0;
     const dt = this.last < 0 || tick < this.last ? 1 : (tick - this.last) / 60;
     this.last = tick;

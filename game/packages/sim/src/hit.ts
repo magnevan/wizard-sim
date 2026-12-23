@@ -112,7 +112,7 @@ export function softenBlow(w: World, seat: number, d: number): number {
  */
 export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: HitOpts): number {
   const b = w.bodies;
-  if (b.kind[t] === KIND.none || possessed(w, t) || hopSafe(w, t)) return 0;
+  if (b.kind[t] === KIND.none || possessed(w, t) || hopSafe(w, t) || w.mode.unhurt?.(w, t)) return 0;
   if (b.downed[t] && sinkOf(w) && !(o.heal && sinking(w, t))) return 0; // below zero nothing makes it worse but time, and once out nothing helps
   if (isApart(w, t)) return 0;
   const ss = o.statusScale ?? 1;
@@ -341,7 +341,7 @@ export function freezeBody(w: World, t: number): void {
 }
 
 export function addKnock(w: World, t: number, dx: number, dy: number, speed: number): void {
-  if (!speed || isApart(w, t) || w.bodies.frozen[t] || anchored(w, t) || hopSafe(w, t)) return; // Anchored (the Bulwark): no knockback
+  if (!speed || isApart(w, t) || w.bodies.frozen[t] || anchored(w, t) || hopSafe(w, t) || w.mode.unhurt?.(w, t)) return; // Anchored (the Bulwark): no knockback
   w.bodies.kx[t] += dx * speed;
   w.bodies.ky[t] += dy * speed;
 }

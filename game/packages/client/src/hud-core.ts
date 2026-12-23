@@ -8,9 +8,9 @@
  * renderer. The 3D view's HUD (view3d/hud3d.ts) blits them onto its 2D overlay.
  */
 import type { Element } from '@wizard-sim/rules';
-import { BSTEP, bindMax, concMax, glassJamAt, siteOf, RUNES, infused, ARCHETYPES, ARMS, GUARD_NAME, KIND, guardSize, MAX_PORTALS, MAX_SEATS, N_ALTARS, N_EL, PERKS, PHASE, PHASE_ENC, WELL, wellAway, PICK_LOG, QUEUE_MAX, RHYTHM, SURVIVE_TIMES, T, elementId, elementName, fullMask, possessed, runeRate, runeMax, specOf, type World, unasked } from '@wizard-sim/sim';
+import { BSTEP, bindMax, concMax, siteOf, RUNES, infused, ARCHETYPES, ARMS, GUARD_NAME, KIND, guardSize, MAX_PORTALS, MAX_SEATS, N_ALTARS, N_EL, PERKS, PHASE, PHASE_ENC, PICK_LOG, QUEUE_MAX, RHYTHM, SURVIVE_TIMES, T, elementId, elementName, fullMask, possessed, runeRate, runeMax, specOf, type World, unasked } from '@wizard-sim/sim';
 import { badge, perkOf } from './art/perks';
-import { APPROACH, HEAL, downPrompt, HURT, lessonPrompt } from './battery-text';
+import { HEAL, downPrompt, HURT, lessonPrompt } from './battery-text';
 import { drawKeys, rowWidth } from './key-caps';
 import type { YardPrompt } from './yard-text';
 import * as X from './art/px';
@@ -183,8 +183,7 @@ export class HudCore {
 
   /**
    * The battery's lesson (battery-text.ts): what to do now and the keys for it, in place of any wave count or timer.
-   * Away from the defences it asks you to step up to one; driving, it teaches the step's cast; after the lesson it
-   * shows nothing.
+   * Away from the defences it asks you to step up to one; driving, it teaches the step's cast.
    */
   private drawLesson(w: World, t: number): void {
     const step = w.enc.state[1], driving = possessed(w, this.seat);
@@ -193,12 +192,7 @@ export class HudCore {
     const healing = !driving && low && runeMax(w, this.seat, elementId('life')) > 0 ? HEAL : undefined;
     const lotus = siteOf(w.def).lotus;
     const down = driving ? undefined : downPrompt(w, this.seat, step >= BSTEP.after);
-    // the lesson's own words end with the repair: after it, only a while after the glass has jammed
-    const since = lotus && step === BSTEP.repair ? w.battery!.wellT[2] - glassJamAt(w.def) : 0, over = since < 0 || since > T(8);
-    // the crystal waits to be mended: its key shows only where it works, and from far off an arrow stands for the words (view3d/hud3d.ts)
-    const away = step === BSTEP.after ? wellAway(w, this.seat) : 0;
-    const lesson = away >= WELL.repairSee ? undefined : away >= WELL.repairReach ? APPROACH : lessonPrompt(step, driving, lotus);
-    const p = down ?? (over ? undefined : healing ?? lesson);
+    const p = down ?? healing ?? lessonPrompt(w, this.seat, driving, lotus);
     this.drawPrompt(w.enc.state[0] !== 0 ? p : undefined, t);
   }
 

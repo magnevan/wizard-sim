@@ -1504,6 +1504,19 @@ function tip(o: THREE.Object3D, deg: number): void {
   o.rotation.x = THREE.MathUtils.degToRad(deg);
   o.position.y -= new THREE.Box3().setFromObject(o, true).min.y;   // (the group isn't placed in the world yet: its own frame)
 }
+/** Rock standing out of a lawn, w by d u and H tall about its middle: one big stone and a few against it, shaped by where it stands. */
+function outcrop(it: Inst, w: number, d: number, H: number): THREE.Mesh | null {
+  const mat = SCREE_MAT();
+  if (!mat) return null;
+  const h = (k: number) => hash2(it.x + k * 3.7, it.y - k * 1.9), low = H < 0.6, n = low ? 2 : 3 + Math.floor(h(1) * 2), stones: Scree[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = h(2) * 6.28 + i * 2.2 + h(10 + i), far = i ? 0.42 + 0.2 * h(20 + i) : 0.06, r = (i ? 0.2 + 0.14 * h(30 + i) : 0.46) * Math.min(w, d) * (low ? 1.05 : 1);
+    stones.push({ x: Math.cos(a) * w * far, y: Math.sin(a) * d * far, h: low ? -r * 0.32 / M : 0, r, seed: Math.floor(h(40 + i) * 997) });
+  }
+  const m = new THREE.Mesh(screeGeometry(stones, yOf), mat);
+  m.name = 'outcrop'; m.castShadow = m.receiveShadow = true;
+  return m;
+}
 /**
  * A dress piece: its made model (<name>.glb) if there is one; else, for a piece of parts, each slot's part (<part>.glb)
  * stacked on the one before; a banner wears its emblem's texture on its cloth; anything not made yet, a stand-in.
@@ -1513,6 +1526,7 @@ function dressPiece(it: Inst, kind: string): THREE.Group {
   g.position.set(it.x, yOf(it.h + (it.up ?? 0)), it.y); g.rotation.y = Math.atan2(Math.cos(it.rot), Math.sin(it.rot));
   const [w, d] = k.footprint ?? [0.8, 0.8], H = yOf(k.height ?? 1);
   if (art(g, kind, 0, 0)) { if (it.roll) tip(g.children[0], it.roll); return g; }
+  if (kind === 'outcrop' || kind === 'lawn-stone') { const o = outcrop(it, w, d, H); if (o) g.add(o); return g; }
   const parts = it.parts ?? {}, stack = k.stack ?? Object.keys(parts);
   if (kind === 'banner') {
     const map = bannerMap(String(parts.emblem ?? ''));

@@ -65,8 +65,10 @@ export interface BatterySite {
   readonly wallY: number;
   /** Extent of the shield or gate fire along x. */
   readonly gate: readonly [number, number];
-  /** The battery's end, in the opening only (battery-glass.ts): where the glass jams, the stores raiders loot, and the west gate they leave by. */
-  readonly jam: Pt | undefined;
+  /** The battery's end, in the opening only (battery-glass.ts): the last pylon the glass reaches, the stores raiders loot, and the west gate they leave by. */
+  readonly end: Pt | undefined;
+  /** The ravine the line crosses, if any: x of the pylon on its west brink and its east one. No glass stands between them. */
+  readonly brink: readonly [number, number] | undefined;
   readonly loot: readonly Pt[];
   readonly west: Pt | undefined;
   /** The south gate, where the party comes in and the sergeant after it (battery-guard.ts). */
@@ -84,13 +86,14 @@ export function siteOf(def: RoomDef): BatterySite {
   const prefix = cut >= 0 ? towerMarks[0].id.slice(0, cut + 2) : '';
   const shield = markersTagged(def, 'shield-line');
   const point = (id: string): Pt | undefined => { const m = markerOf(def, id); return m && [m.x, m.y]; };
+  const banks = [point('glass-brink-w'), point('glass-brink-e')];
   const line = shield.length ? shield : markersTagged(def, 'gate-fire');
   s = {
     lotus: shield.length === 2, towers: parts('tower'), circles: parts('circle'), stakes: parts('stakes'), well: parts('well')[0],
     gaps: def.portals.length ? def.portals : markersTagged(def, 'gap').filter((m) => m.id.startsWith(prefix)).map((m) => [m.x, m.y] as const),
     wallY: line.length ? line[0].y : BATTERY.wallY,
     gate: line.length >= 2 ? [Math.min(line[0].x, line[1].x), Math.max(line[0].x, line[1].x)] : [-BATTERY.gate, BATTERY.gate],
-    jam: point('glass-jam'), loot: markersTagged(def, 'loot-spot').map((m) => [m.x, m.y] as const), west: point(`${prefix}gate-west`), south: point(`${prefix}gate-south`),
+    end: point('glass-end'), brink: banks[0] && banks[1] ? [banks[0][0], banks[1][0]] : undefined, loot: markersTagged(def, 'loot-spot').map((m) => [m.x, m.y] as const), west: point(`${prefix}gate-west`), south: point(`${prefix}gate-south`),
   };
   lastDef = def; lastSite = s;
   return s;

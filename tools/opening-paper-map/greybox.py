@@ -230,6 +230,7 @@ for x, y, w_, h_, *_ in RANGES: rect('k', x, y, x + w_, y + h_, only='A')
 # (why: code/2026-12-17-stand-in-blocks-warn)
 pave_slivers(grid, ('a', 'c', 'H', 'Y', 'G', 'R', 'r'), 'A')
 for i in range(9):
+    if i == 8: continue  # by the last pylon the battery's glass reaches: the real ones stand there (client view3d/shield-line.ts)
     px = 2 * round((-170 + 43 * i) / 2); rect('q' if i in (4, 5, 6) else 'P', px - 2, -218, px, -216)
 
 # each stop's fight ground and machine (sheet: make.py's 'fight' rects and 'mach' marks; the courtyard's armillary and
@@ -355,9 +356,14 @@ objects = [
     dict(flight_w('r-battery-1', 'the road up from the shore: the upper ramp', 384, -58, -54), style='ramp', gradient=RAMP),
     dict(flight_e('r-battery-2', 'the road up from the shore: the lower ramp', 348, -52, -48), style='ramp', gradient=RAMP),
     {'kind': 'marker', 'id': 'ambush-b', 'at': [cx(373), cy(-94)], 'name': "walk B's ambush (planned, not built): a few enemies on the lawn run up to the battery (pin p17)"},
-    # where the battery's returning glass jams (game sim battery-glass.ts): the ward line's east end, over the gorge, on felled trunks
-    {'kind': 'marker', 'id': 'glass-jam', 'at': [cx(190.3), cy(-220)], 'name': "where the battery's glass stops: the goblins' trunks lie across its line"},
-    # a pile somebody made: two trunks side by side across the line, a third thrown over them, and the battery's own stakes jammed between
+    # the last pylon the battery's returning glass reaches (game sim battery-glass.ts), over the gorge; the next one west is dark
+    {'kind': 'marker', 'id': 'glass-end', 'at': [cx(193.3), cy(-220)], 'name': "where the battery's glass stops: the last lit pylon"},
+    # the brink on each side of the water: the glass's last pylon before it and its first after (battery-glass.ts: nothing
+    # stands between them), each with an outcrop out to the very edge, so nobody walks round behind
+    {'kind': 'marker', 'id': 'glass-brink-e', 'at': [cx(247), cy(-220)], 'name': "the glass's last pylon on the battery's side of the ravine"},
+    {'kind': 'marker', 'id': 'glass-brink-w', 'at': [cx(211.6), cy(-220)], 'name': "the glass's first pylon on the ward's side of the ravine"},
+    {'kind': 'vignette', 'id': 'brink-rock-e', 'piece': 'dress.outcrop', 'at': [cx(244.4), cy(-220)], 'front': 'S', 'name': 'an outcrop at the brink, between the last pylon and the drop'},
+    {'kind': 'vignette', 'id': 'brink-rock-w', 'piece': 'dress.outcrop', 'at': [cx(214), cy(-220)], 'front': 'S', 'name': 'an outcrop at the brink, between the pylon and the drop'},
     flight_n('f-gorge', 'down into the gorge to the wheel house', 204, 212, -128),
     flight_s('f-harbor-stair', 'the stair down to the quay', -156, -148, -34),
     flight_w('f-cliff-top', 'the cliff road: the top flight', -156, -70, -62),
@@ -438,6 +444,12 @@ for sid, name, g, (x0, y0, x1, y1) in STOPS:   # a stop's marker stands just sou
     objects.append({'kind': 'marker', 'id': sid, 'at': [cx((x0 + x1) / 2), cy(y1 + (3 if g else 0))], 'name': name})
 for k, (dx, dy) in enumerate(((0, 0), (2, 0), (-1, 1.6), (3, 1.6))):
     objects.append({'kind': 'marker', 'id': f'start-{k}', 'at': [cx(32 + dx), cy(-132 + dy)], 'name': f"seat {k}'s start, in the teaching court"})
+
+# the lawns by the ravine: rock through the turf, singly and uneven, most of it low, none in the way of the road
+for k, (x, y, big, turn) in enumerate(((250.5, -207.5, 1, 20), (247.2, -231.5, 1, -35), (253, -241, 0, 60), (245.5, -212.5, 0, 10), (252.2, -214, 0, -20), (246, -201.5, 0, 75),
+                                       (209, -206.5, 1, 40), (205.5, -230, 1, -15), (211.5, -238.5, 0, 25), (212.5, -211.8, 0, -50), (201, -214.5, 0, 15), (207, -200.8, 0, 80))):
+    objects.append({'kind': 'vignette', 'id': f'brink-stone-{k}', 'piece': 'dress.outcrop' if big else 'dress.lawn-stone', 'at': [cx(x), cy(y)], 'front': 'S', 'turn': turn,
+                    'name': 'an outcrop in the lawn by the ravine' if big else 'a low stone in the lawn by the ravine'})
 
 # plants and trees along the walks, by recipe, on the settled ground (planting.py)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

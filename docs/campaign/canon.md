@@ -11,7 +11,7 @@ Only the user approves story facts. Edit the approved facts here and record revi
 
 The academy's failing shield has already let attackers through, wounding the guards in the infirmary. It breaks while the wizards take manual control of the [fire lotuses](../decisions/design/2026-12-19-lotus.md). The shield encounter follows.
 
-When the wizards steady the battery's well, the shield comes back and runs west until it jams on tree trunks the goblins shoved across its line. That is why they go west. ([Record](../decisions/design/2026-12-22-mend-hold-advance.md).)
+The battery's crystal runs the lotuses and the wall. It bursts, and its Fire goes to the wizards. They light it again with that Fire, and the shield comes back from there to just past the bridge. The next stretch belongs to another well, which has gone dark. That is why they go west. ([Record](../decisions/design/2026-12-22-crystal-bursts.md).)
 
 At the ward line each stretch of wall has its own small well under a pylon. Goblins pull that pylon out of true, and once you mend it they jam the wall with a log cart. The guards keep a strip of grass cleared along the wall, with a log road out through it. Small burning creatures get in through the gap, and Fire doesn't hurt them. The academy's water has stopped. The emergency is not even half over when the wall shuts. ([Record](../decisions/design/2026-12-22-shield-fight.md).)
 

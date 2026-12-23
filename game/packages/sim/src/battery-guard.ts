@@ -1,8 +1,8 @@
 /**
- * The sergeant comes to the battery. The horn sounds twice as the well runs dry; when the first goblins of the fight on
- * foot are nearly on the party she runs in by the south gate, goes to the goblin nearest a wizard, puts it on its back
- * with the yard's round swing, and goes back to the gate. From there she, one guard and whoever the party saved at the
- * infirmary (patients.ts savedPatients) hold it.
+ * The sergeant comes to the battery. As the second group of the fight on foot leaves the trees she runs in by the south
+ * gate, goes to the goblin nearest a wizard, puts it on its back with the yard's round swing, and goes back to the gate.
+ * From there she, one guard and whoever the party saved at the infirmary (patients.ts savedPatients) hold it. Once the
+ * crystal is lit again one of them leaves to lead the party west (guide.ts, letGo).
  *
  *   COME    along the road and through the gate, once; on a return or a later start they are at their posts already.
  *   CHARGE  hers alone, once for each start of the fight on foot. RAISE, SWING, LEAN: the yard's swing, slow as ever.
@@ -35,10 +35,10 @@ import { AI, KIND, MAX_SEATS, alive, type World } from './world';
 import { yardNear } from './yard-gate';
 
 export const GATE_HOLD = {
-  /** u from a wizard the first goblin is when they set out from the road, and s into the fight on foot they do so anyway. */
-  near: 16, latest: 12,
   /** u south of the gate they come from; and from further down the road while a wizard would see them there. */
   road: 19, further: 34, seen: 22,
+  /** u south of the gate from which she calls to the party. */
+  hail: 6,
   /** u/s she runs in and charges, and follows with the maul up; how many times a soldier's pace the others run in. */
   run: 7, follow: 4, haste: 1.9,
   /** She charges a goblin this near a wizard and this near the gate (u), for this long at most (s). */
@@ -59,11 +59,11 @@ export const GATE_HOLD = {
 
 /** battery.post: nobody of ours; her; the guard; from SAVED on, the patient PATIENTS[post - SAVED]. */
 export const POST = { none: 0, her: 1, guard: 2, saved: 3 } as const;
-/** battery.guard slots: what she is doing (GP), ticks at it, the goblin she is after or -1, and whether they have come, and whether she has charged (1). */
-export const GS = { phase: 0, t: 1, prey: 2, came: 3, charged: 4 } as const;
+/** battery.guard slots: what she is doing (GP), ticks at it, the goblin she is after or -1, whether they have come, whether she has charged (1), and the post (POST) of whoever has left to lead the party. */
+export const GS = { phase: 0, t: 1, prey: 2, came: 3, charged: 4, left: 5 } as const;
 export const GP = { post: 0, charge: 1, raise: 2, swing: 3, lean: 4 } as const;
 
-export const newGuard = () => new Int32Array([GP.post, 0, -1, 0, 0]);
+export const newGuard = () => new Int32Array([GP.post, 0, -1, 0, 0, POST.none]);
 
 /** Where they stand, u from the gate's middle: she in the middle, the guard, then whoever was saved. */
 const SPOTS: readonly (readonly [number, number])[] = [[0, -3.8], [3.4, -3.6], [-3.4, -3.6], [6.6, -3.4], [-6.6, -3.4]];
@@ -149,11 +149,30 @@ function send(w: World, there: boolean): void {
   if (wizardBy(w, gx, y0)[0] < GATE_HOLD.seen) y0 = gy + GATE_HOLD.further;
   const posts = [POST.her, POST.guard, ...comrades(w).map((p) => POST.saved + PATIENTS.indexOf(p))];
   posts.forEach((post, k) => {
+    if (post === d.guard[GS.left]) return;
     const x = there ? gx + SPOTS[k][0] : gx + (k % 2 ? 1 : -1) * (k ? 1 : 0), y = there ? gy + SPOTS[k][1] : y0 + k * 1.3;
     const i = spawnAlly(w, post === POST.her ? ARCH.sergeant : ARCH.soldier, x, y, { face: 0.75, speed: there ? 1 : GATE_HOLD.haste });
     if (i >= 0) d.post[i] = post;
   });
   d.guard[GS.came] = 1; d.guard[GS.phase] = GP.post; d.guard[GS.t] = 0; d.guard[GS.prey] = -1;
+}
+
+/**
+ * One of them leaves the gate to lead the party: the first saved at the infirmary, else the guard. Their body, and the
+ * patient they are (an index into PATIENTS; -1: the guard); undefined with none of them here.
+ */
+export function letGo(w: World): { body: number; who: number } | undefined {
+  const d = w.battery;
+  if (!d) return undefined;
+  let body = -1;
+  const rank = (post: number): number => (post >= POST.saved ? post : POST.saved + PATIENTS.length);
+  for (let i = MAX_SEATS; i < d.post.length; i++) {
+    if (atGate(w, i) && d.post[i] !== POST.her && (body < 0 || rank(d.post[i]) < rank(d.post[body]))) body = i;
+  }
+  if (body < 0) return undefined;
+  const post = d.post[body];
+  d.guard[GS.left] = post; d.post[body] = POST.none;
+  return { body, who: post - POST.saved < 0 ? -1 : post - POST.saved };
 }
 
 /** Out of the world while nobody is near; the next time one is, they are at their posts. */
@@ -257,16 +276,15 @@ function nearestTo(w: World, i: number, ok: (k: number) => boolean): number {
 /** On their post with nothing to fight they look to the well, and west along the glass once it runs. */
 function lookOut(w: World, i: number): void { w.bodies.face[i] = glassFront(w) === undefined ? 0.75 : 0.5; }
 
-/** The gate's people each tick, ahead of the enemies' own. `fighting`: the fight on foot is on, `t` ticks in; `over`: it is won. */
-export function tickGuard(w: World, fighting: boolean, over: boolean): void {
+/** The gate's people each tick, ahead of the enemies' own. `fighting`: the fight on foot is on; `over`: it is won; `come`: its second group is out. */
+export function tickGuard(w: World, fighting: boolean, over: boolean, come: boolean): void {
   const d = w.battery!, g = d.guard, south = siteOf(w.def).south;
   if (!siteOf(w.def).lotus || !south || !(fighting || over)) return;
   const b = w.bodies, near = wizardBy(w, south[0], south[1])[0] < GATE_HOLD.leave, here = sergeantAtGate(w);
   if (g[GS.came]) leaveYard(w);
   if (here < 0) {
     if (g[GS.came]) { if (near) send(w, true); return; }
-    g[GS.t]++;
-    if (over || g[GS.t] > T(GATE_HOLD.latest) || threat(w, () => true)[1] < GATE_HOLD.near) send(w, false);
+    if (over || come) send(w, false);
     return;
   }
   if (!near && wizardBy(w, south[0], south[1])[1] >= 0) { dismiss(w); return; }
@@ -287,13 +305,10 @@ export function tickGuard(w: World, fighting: boolean, over: boolean): void {
 export function guardAgain(w: World): void { w.battery!.guard[GS.charged] = 0; }
 /** A start past the fight: they stand at the gate already. */
 export function guardThere(w: World): void { if (siteOf(w.def).lotus) w.battery!.guard[GS.came] = w.battery!.guard[GS.charged] = 1; }
-/** Is she on her way to the well for the party, or is the fight won (`won`) without that and she at her post? Then she says her line. */
-export function sergeantSpeaks(w: World, won: boolean): boolean {
+/** Is she in the gate, or past it on her way to the party's goblins? Then she calls to them. */
+export function sergeantArrives(w: World): boolean {
   const i = sergeantAtGate(w), g = w.battery?.guard;
-  if (i < 0 || !g || w.battery!.wellT[2] > 0) return false;
-  if (g[GS.charged]) return g[GS.phase] !== GP.post;
-  const [x, y] = guardPost(w, i)!;
-  return won && len(w.bodies.x[i] - x, w.bodies.y[i] - y) < 1;
+  return i >= 0 && !!g && (g[GS.phase] !== GP.post || w.bodies.y[i] < siteOf(w.def).south![1] + GATE_HOLD.hail);
 }
 /** Has she come to the battery? Then she is in the yard no more. */
 export const sergeantCame = (w: World): boolean => !!w.battery && w.battery.guard[GS.came] === 1;

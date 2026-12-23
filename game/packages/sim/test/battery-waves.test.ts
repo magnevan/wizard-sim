@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { ARCH, BATTERY, BODY, BSTEP, BTN, CAMPAIGN, EL, EV, KIND, MAX_SEATS, NO_INPUT, WALL, WELL, createWorld, infused, pedestalNear, regenOf, runeMax, step, wellDry } from '../src';
+import { ARCH, BATTERY, BODY, BSTEP, BTN, CAMPAIGN, EL, EV, KIND, MAX_SEATS, NO_INPUT, T, WALL, WELL, createWorld, crystalState, infused, pedestalNear, regenOf, runeMax, step, wellDry } from '../src';
+import { N_EL } from '../src/elements';
 import { BWAVES } from '../src/battery-waves';
-import { driveSpray } from '../src/battery';
+import { driveSpray, siteOf } from '../src/battery';
 
 const NO_INPUTS = [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT];
 type W = ReturnType<typeof createWorld>;
@@ -68,10 +69,6 @@ describe('the battery\'s lesson', () => {
     }
     clear(w);
     idle(w, BWAVES.pause + 1);
-    expect(w.enc.state[1]).toBe(BSTEP.breath);
-    idle(w, 3);
-    expect(enemies(w)).toHaveLength(0); // a breath before the well fails
-    idle(w, BWAVES.breath);
     expect(w.enc.state[1]).toBe(BSTEP.free);
   });
 
@@ -92,99 +89,104 @@ describe('the battery\'s lesson', () => {
   });
 });
 
-describe('the well failing (beats 5 to 7)', () => {
-  /** Seat 0 at defence 1, with the lesson done and the free fights begun. */
+describe('the crystal giving out (beats 5 to 7)', () => {
+  /** Seat 0 at defence 1, with the lesson done and the first of the last three groups next. */
   function failing(): W {
     const w = createWorld(1, 1, { room: 'battery' });
     idle(w, 1);
     take(w);
     clear(w);
-    w.enc.state[1] = BSTEP.free; w.enc.state[2] = 0;
+    w.enc.state[1] = BSTEP.brute; w.enc.state[2] = 0;
     return w;
   }
   const fire = (w: W) => w.seats.runes[EL.fire - 1];
   const gateFire = (w: W) => w.walls.type[0] === WALL.curtain;
+  /** Clears the field as each group comes, till `done`. */
+  function through(w: W, done: () => boolean, each: () => void = () => {}): void {
+    for (let t = 0; t < T(60) && !done(); t++) { if (t % 60 === 0) clear(w); step(w, NO_INPUTS); each(); }
+    expect(done()).toBe(true);
+  }
 
-  it('drains the well while the free fights go on, and the defence\'s pool refills slower and slower', () => {
-    const w = failing();
-    const refill = (): number => { w.seats.runes[EL.fire - 1] = 0; const a = fire(w); idle(w, 1); return fire(w) - a; };
-    const early = refill();
-    idle(w, WELL.fail / 2);
-    const late = refill();
-    expect(w.battery!.flow[0]).toBeLessThan(0.55);
-    expect(w.battery!.flow[0]).toBeGreaterThan(0.4);
-    expect(late).toBeLessThan(early * 0.6);
-    expect(wellDry(w)).toBe(false);
+  it('loses a step with each of three groups beaten, and never so much that its fire is gone while goblins stand', () => {
+    const w = failing(), steps: number[] = [], seen = new Set<string>(), was: number[] = [];
+    const refill = (): number => { const flow = w.battery!.flow[0]; w.seats.runes[EL.fire - 1] = 0; const a = fire(w); step(w, NO_INPUTS); return flow && fire(w) - a; };
+    through(w, () => w.enc.state[1] === BSTEP.breath, () => {
+      const c = crystalState(w), k = Math.round(c.k * 100) / 100;
+      seen.add(c.is);
+      if (w.enc.state[1] === BSTEP.free && k !== steps.at(-1) && [0, 0.33, 0.67].includes(k)) { steps.push(k); was.push(refill()); }
+      if (enemies(w).length) expect(w.battery!.flow[0]).toBeGreaterThan(1 - 3 * WELL.step - 1e-9);
+    });
+    expect(steps).toEqual([0, 0.33, 0.67]);
+    expect(was[0]).toBeGreaterThan(was[1]); expect(was[1]).toBeGreaterThan(was[2]); expect(was[2]).toBeGreaterThan(0);
+    idle(w, WELL.breath - 0.1);
+    expect(crystalState(w)).toEqual({ is: 'failing', k: 1 });
+    expect([...seen]).toEqual(['healthy', 'failing']);
   });
 
-  it('runs dry once the flow is out and the pool is spent: you\'re put back, no stepping up again, the gate\'s fire gutters out', () => {
-    const w = failing(), home = [w.battery!.homeX[0], w.battery!.homeY[0]];
+  it('bursts a breath after the last goblin falls: you are put down north of it, facing it, nothing left to take, the gate\'s fire gutters', () => {
+    const w = failing();
+    through(w, () => w.enc.state[1] === BSTEP.breath);
+    const from = w.clock[0], [wx, wy] = siteOf(w.def).well!;
+    expect(enemies(w)).toHaveLength(0);
     expect(gateFire(w)).toBe(true);
-    w.battery!.flow[0] = 1e-9; // the next tick's drain takes the last of it
-    w.seats.runes[EL.fire - 1] = 0.5;
-    idle(w, 0.1);
-    expect(wellDry(w)).toBe(true);
-    expect(w.enc.state[1]).toBe(BSTEP.dry);
+    for (let t = 0; t < T(3) && !wellDry(w); t++) step(w, NO_INPUTS);
+    expect((w.clock[0] - from) / 60).toBeCloseTo(WELL.breath, 1);
+    expect(crystalState(w).is).toBe('burst');
     expect(w.battery!.drive[0]).toBe(-1);
-    expect([w.bodies.x[0], w.bodies.y[0]]).toEqual(home);
-    expect(runeMax(w, 0, EL.fire)).toBe(0); // dark, until the infusion
+    expect(Math.hypot(w.bodies.x[0] - wx, w.bodies.y[0] - wy)).toBeCloseTo(BWAVES.arc, 1);
+    expect(w.bodies.y[0]).toBeLessThan(wy - 4);
+    expect(w.bodies.face[0]).toBeCloseTo(0.25, 2);
     expect(pedestalNear(w, 0)).toBe(-1);
-    expect(gateFire(w)).toBe(true); // guttering, for the view
+    expect(runeMax(w, 0, EL.fire)).toBe(0); // dark, until its Fire lands
     idle(w, WELL.gutter);
     expect(gateFire(w)).toBe(false);
+    expect(crystalState(w)).toEqual({ is: 'dead', k: 0 });
   });
 
-  it('doesn\'t stall on a rune held back: dry WELL.grace after the flow is out', () => {
-    const w = failing();
-    w.battery!.flow[0] = 1e-9;
-    w.seats.runes[EL.fire - 1] = 3;
-    idle(w, WELL.grace - 0.5);
-    expect(wellDry(w)).toBe(false);
+  it('its Fire lands on each in turn, and nothing hurts anybody till the last has it; then they reach you', () => {
+    const w = createWorld(1, 3, { room: 'battery', checkpoint: 'burst' }), b = w.bodies, hp = b.hp.slice(0, 3);
+    for (let t = 0; t < T(3) && !wellDry(w); t++) step(w, NO_INPUTS);
+    let sent = 0, reached = 0;
+    const from = w.clock[0], foes = () => enemies(w).filter((i) => b.kind[i] === KIND.enemy);
+    b.burn[1] = 300;
+    while (!infused(w) && w.clock[0] - from < T(12)) {
+      step(w, NO_INPUTS);
+      sent += w.events.filter((e) => e.ev === EV.infuse).length;
+      for (const i of foes()) if (w.clock[0] - from > T(3)) { b.x[i] = b.x[0] + 1; b.y[i] = b.y[0]; } // on you already
+    }
+    expect(sent).toBe(1);
+    expect((w.clock[0] - from) / 60).toBeCloseTo(WELL.surge + WELL.land + 2 * WELL.stagger, 1);
+    expect([...b.hp.slice(0, 3)]).toEqual([...hp]);
+    for (let s = 0; s < 3; s++) { expect(runeMax(w, s, EL.fire)).toBe(WELL.own); expect(w.seats.runes[s * N_EL + EL.fire - 1]).toBe(WELL.own); }
+    for (let t = 0; t < T(4) && !reached; t++) { step(w, NO_INPUTS); if (b.hp[0] < hp[0]) reached = t; }
+    expect(reached).toBeGreaterThan(0);
+  });
+
+  it('on foot they come for you, from the burst on; won, the crystal waits for Fire, and any touch of it lights it', () => {
+    const w = createWorld(1, 1, { room: 'battery', checkpoint: 'burst' });
+    for (let t = 0; t < T(3) && !wellDry(w); t++) step(w, NO_INPUTS);
     idle(w, 1);
-    expect(wellDry(w)).toBe(true);
-  });
-
-  it('then the infusion: a Fire pool of your own, one rune, and they come through the gate for you', () => {
-    const w = failing();
-    w.battery!.flow[0] = 1e-9; w.seats.runes[EL.fire - 1] = 0;
+    expect(enemies(w).length).toBeGreaterThan(0);
+    for (const i of enemies(w)) expect(w.battery!.lane[i]).toBe(-1); // nobody's lane: they hunt wizards
+    through(w, () => w.enc.state[1] === BSTEP.after && infused(w));
     idle(w, 0.1);
-    clear(w);
-    idle(w, WELL.surge + 0.1);
-    expect(infused(w)).toBe(true);
-    expect(w.enc.state[1]).toBe(BSTEP.hands);
-    expect(runeMax(w, 0, EL.fire)).toBe(WELL.own);
-    expect(fire(w)).toBe(WELL.own);
-    idle(w, WELL.through + 3);
-    const es = enemies(w);
-    expect(es.length).toBeGreaterThan(0);
-    for (const i of es) expect(w.battery!.lane[i]).toBe(-1); // nobody's lane: they hunt wizards
-    // the groups in turn, then it's over
-    for (let g = 0; g < 2; g++) { clear(w); idle(w, BWAVES.pause + 4); }
-    clear(w);
-    idle(w, BWAVES.pause + 1);
+    const [wx, wy] = siteOf(w.def).well!, b = w.bodies;
+    b.x[0] = wx + 5; b.y[0] = wy;
+    const cast = (id: number, s = 1) => { for (let t = 0; t < T(s); t++) step(w, [{ ...NO_INPUT, aimX: -160, press0: t === 0 ? id : 0, buttons: t > 3 && t < 50 ? BTN.force : 0 }, NO_INPUT, NO_INPUT, NO_INPUT]); };
+    step(w, [{ ...NO_INPUT, buttons: BTN.use }, NO_INPUT, NO_INPUT, NO_INPUT]);
+    cast(EL.life);
     expect(w.enc.state[1]).toBe(BSTEP.after);
-
-    // the repair: X out of the well's reach does nothing; at it, it begins
-    const well = w.def.props.find((p) => p.asset === 'battery-well')!, x = [{ ...NO_INPUT, buttons: BTN.use }, NO_INPUT, NO_INPUT, NO_INPUT];
-    const calls = () => w.events.filter((e) => e.ev === EV.wellCall).length;
-    w.bodies.x[0] = well.x + WELL.repairReach + 2; w.bodies.y[0] = well.y;
-    step(w, x); expect(calls()).toBe(1); // short of reach: the crystal answers
-    step(w, NO_INPUTS);
-    expect(w.enc.state[1]).toBe(BSTEP.after);
-    w.bodies.x[0] = well.x + WELL.repairSee + 2;
-    step(w, x); expect(calls()).toBe(0);
-    step(w, NO_INPUTS);
-    w.bodies.x[0] = well.x + WELL.repairReach - 0.6; w.bodies.y[0] = well.y;
-    step(w, x); step(w, NO_INPUTS);
+    cast(EL.fire);
     expect(w.enc.state[1]).toBe(BSTEP.repair);
-    // the defences stay dead till it has relit them; then one can be possessed again, and stepping away leaves your own rune
+    expect(crystalState(w).is).toBe('relit');
+    expect(enemies(w)).toHaveLength(0); // what took the Fire has gone
+    // the defences stay dead till its light has reached them; then one can be possessed again, and stepping away leaves your own rune
     expect(w.battery!.flow[0]).toBe(0);
     idle(w, WELL.relit);
     expect(w.battery!.flow[0]).toBe(1);
-    expect(enemies(w)).toHaveLength(0);
     take(w);
     expect(w.battery!.drive[0]).toBe(1);
-    step(w, x); step(w, NO_INPUTS);
+    step(w, [{ ...NO_INPUT, buttons: BTN.use }, NO_INPUT, NO_INPUT, NO_INPUT]); step(w, NO_INPUTS);
     expect(w.battery!.drive[0]).toBe(-1);
     expect(fire(w)).toBe(WELL.own);
   });

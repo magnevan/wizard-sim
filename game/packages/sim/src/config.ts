@@ -7,16 +7,15 @@ import type { Element } from '@wizard-sim/rules';
 export const T = (seconds: number): number => Math.round(seconds * 60);
 
 /**
- * The battery's well failing (docs/campaign/01-opening, beats 5 to 7; sim/src/battery-waves.ts). After the lesson its flow
- * falls from full to nothing over `fail` seconds, and a defence's pool refills at that share of R, in plain sight on
- * the bar. Once it's out, the well runs dry when nobody at a defence has a whole rune left, or `grace` seconds on. Then
- * the defences go dark, the gate's fire gutters out over `gutter` seconds, and `surge` seconds later (once the well has
- * died, art/power-down.ts, and a quiet beat) you feel the infusion: a Fire pool of your own, `own` runes deep. `through`
- * seconds after that, they come through the gate. Once they're all down, X within `repairReach` of the well's middle
- * mends its crystal (from within `repairSee` the prompt shows, and a press short of `repairReach` pulses the crystal; the repair: the client fades to black and back and the well rises, art/power-down.ts); `relit`
- * seconds after the press its flow is full again and the defences can be possessed again.
+ * The battery's crystal giving out (sim/src/battery-waves.ts), in s unless said. After the lesson its flow (a defence's
+ * share of R) falls by `step` with each group beaten, easing over `ease`. The field is clear for a `breath`, then it
+ * bursts, for `burst`; the gate's fire is out after `gutter`. `surge` after the burst its Fire sets out for every wizard,
+ * each `stagger` after the one before, and lands `land` later (the picture's beats: client infusion-beats.ts): a pool of
+ * your own, `own` runes deep. `through`: before a fight on foot starts over. The dead crystal takes Fire once the sergeant
+ * has begun to ask for it, or after `wait`; within `see` u of it the prompt shows, and an arrow from further. `relit`
+ * after the touch its flow is full again and the defences can be possessed.
  */
-export const WELL = { fail: 75, grace: 6, gutter: 1.4, surge: 3.6, own: 1, through: 2, repairReach: 6, repairSee: 12, relit: 4.6 } as const;
+export const WELL = { step: 0.25, ease: 1, breath: 1.2, burst: 1.4, gutter: 1.4, surge: 1.4, land: 3.3, stagger: 0.3, own: 1, through: 2, wait: 6, see: 14, relit: 4.6 } as const;
 
 /**
  * The campaign's early going. `regen`: your own pools' R in a campaign area, far under the arenas' (at their rate a

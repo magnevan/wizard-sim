@@ -184,7 +184,7 @@ function burnBales(w: World): void {
     if (!isBale(w, f.slot[k])) f.slot[k] = spawnEnemy(w, ARCH.bale, ...baleAt(w, k)); // (the Tools panel clears them; or there was no room)
     const i = f.slot[k];
     if (i < 0) continue;
-    if (b.burn[i] > 0) light(w, k);
+    if (b.burn[i] > 0 && !b.scald[i]) light(w, k);
     b.hp[i] = b.maxHp[i]; b.burn[i] = b.burnPool[i] = b.frozen[i] = b.stun[i] = b.chill[i] = 0;
     if (soakOf(w, i) >= YARD_FIRE.soaked && !f.lit[k]) f.out[k] = 1; // wet straw won't catch
     if (!f.lit[k]) continue;

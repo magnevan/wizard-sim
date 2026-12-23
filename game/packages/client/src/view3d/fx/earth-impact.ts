@@ -7,7 +7,8 @@
  *    move and many small ones flung out and up, carried on the way the rock flew, falling, landing and sinking away.
  *    They are the rock's colour, never the floor's: chunks of floor standing up would read as the Earthquake.
  * 2. **Dust** (eroded meshes, dust-mesh.ts: no sprites): a low ring of ochre dust rolling outward and thinning away,
- *    a dark lump thrown up and forward at the centre, and from four runes a fast thin shock ring running out ahead.
+ *    a dark lump thrown up and forward at the centre, and from four runes a fast thin shock ring running out ahead. A fully
+ *    charged rock always has one, thicker and even all round, running out to where its splash reaches.
  * 3. **Cracks**: a star of dark cracks on the floor (painted, earth-cracks.png), running out in a blink, left a couple of
  *    seconds and fading; at five runes a dark crater in the middle.
  * 4. **A shake**: `shake(t)`, a short jolt of the view, bigger with more runes (the host moves its camera by it).
@@ -24,6 +25,8 @@ import { rockGeometry, stoneMaterial } from './rock-mesh';
 /** One impact: when (s, the effect clock), where (sim x, z; the rock's height y), which way it flew, its size. */
 export interface Impact {
   t: number; x: number; z: number; y: number; ux: number; uz: number; n: number; r: number; seed: number; key: string;
+  /** How far the sim's splash reaches, u (0 or none: it hit only what it struck). */
+  splash?: number;
 }
 
 /** How long an impact draws (s): the cracks are last to go. */
@@ -73,6 +76,9 @@ void shape(vec2 q, out vec3 wp, out vec3 nrm, out float age) {
   wp = c + vec3(nrm.x, nrm.y * 0.85, nrm.z) * rad;
   age = clamp(uT / uLife, 0.0, 1.0);
 }`;
+
+/** How far RING reaches with no direction, of its uR (its `f` at 0). */
+const EVEN = 0.63;
 
 /** One impact's dust meshes. */
 interface DustSet { ring: DustMesh; shock: DustMesh; blob: DustMesh }
@@ -205,9 +211,16 @@ export class EarthImpacts {
       for (const [k, v] of Object.entries(o)) u[k].value = v;
     };
     // the aftermath (docs/explorations/2026-11-26-spell-effects-lessons.md: what's left lingers): the dust hangs and settles slowly, the gravel stays
-    set(D.ring, true, 2.3 + 0.1 * i.n, { uTube: 0.22 + 0.04 * i.n, uRate: 5.5, uR0: 0.2 }, g, R * 0.15);
-    set(D.shock, i.n >= 4, 0.5, { uTube: 0.1, uRate: 7, uR0: 0.4 }, g);
-    D.shock.u.uR.value = R * 2;
+    set(D.ring, true, 2.3 + 0.1 * i.n, { uTube: 0.22 + 0.04 * i.n, uRate: 5.5, uR0: 0.2 }, g, i.splash ? 0 : R * 0.15);
+    if (i.splash) D.ring.u.uR.value = i.splash / 1.3;   // thrown forward, but no further than about where the splash hurts
+    if (i.splash) {
+      set(D.shock, true, 1.1, { uTube: 0.4 + 0.05 * i.n, uRate: 9, uR0: 0.25 }, g);
+      (D.shock.u.uDir.value as THREE.Vector2).set(0, 0);   // even all round: the shape reaches EVEN of uR with no direction
+      D.shock.u.uR.value = i.splash / EVEN;
+    } else {
+      set(D.shock, i.n >= 4, 0.5, { uTube: 0.1, uRate: 7, uR0: 0.4 }, g);
+      D.shock.u.uR.value = R * 2;
+    }
     set(D.blob, true, 1.7, { uB: i.r * 0.7 + 0.18 }, (i.y + g) * 0.5, R * 0.3);
   }
 

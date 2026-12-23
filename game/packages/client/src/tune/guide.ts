@@ -15,33 +15,43 @@ type Spell = Extract<Subject, { kind: 'spell' }>;
 const GROW = 'Each extra rune adds {combat.formScaling} of that';
 
 /** What a full hit with one rune of `e` deals. */
-const base = (e: string): string => (e === 'steam' ? '({damage.water} + {damage.fire}) × {status.steamDamage}' : `{damage.${e}}`);
+const base = (e: string): string => (e === 'steam' ? '({damage.water} + {damage.fire})' : `{damage.${e}}`);
+/** The same for what isn't a cast spell (an orb, a weapon, an aura, a spell turned on yourself). */
+const gear = (e: string): string => (e === 'steam' ? '({gear.water} + {gear.fire}) × {status.steamDamage}' : `{gear.${e}}`);
 
 /** The status an element brings. */
 const STATUS: Readonly<Record<string, HowLine>> = {
   fire: ['Burn', 'Each hit adds {status.burnShareFire} × its damage, dealt over {status.burn} s. A weaker hit makes it last longer, never burn slower.'],
-  steam: ['Burn', 'Like Fire\'s, × {status.steamBurn}.'],
+  steam: ['Scald', 'Like Fire\'s burn, × {status.scaldShare}, but Water doesn\'t put it out. Cold does.'],
   water: ['Soak', '{status.soakPerRune} per Water rune × the spell\'s power, whatever the Water damage. Soaked targets can freeze and take more Lightning damage.'],
   cold: ['Chill', '{status.chillPerRune} per Cold rune × the spell\'s power, whatever the Cold damage. Slows, and freezes wet targets.'],
   ice: ['Chill', '{status.chillPerRune} × {status.iceChill} per Ice rune × the spell\'s power, whatever the Ice damage.'],
   lightning: ['Stun', 'Each hit rolls a chance set by {!status.shockRate}. Soaked targets take up to × {status.wetShockMult} damage.'],
-  arcane: ['Disruption', 'Its damage also drains shields and wears down weapons, auras and devices.'],
+  arcane: ['Disruption', '{disrupt.perRune} per Arcane rune × the spell\'s power, whatever else is in it: drains shields and wears down weapons, auras and devices.'],
   earth: ['Knockdown', 'Each hit rolls a chance set by {!status.knockRate}.'],
 };
 const status = (e: string): HowLine[] => (STATUS[e] ? [STATUS[e]] : []);
+/** What differs when the element comes from an orb rather than a spell. */
+const GEAR_STATUS: Readonly<Record<string, HowLine>> = {
+  steam: ['Scald', 'Like Fire\'s burn, × {status.steamBurn}, but Water doesn\'t put it out. Cold does.'],
+  arcane: ['Disruption', 'Its damage also drains shields and wears down weapons, auras and devices.'],
+  earth: ['Knockdown', 'Each hit rolls a chance set by {!status.gearKnockRate}.'],
+};
+const gearStatus = (e: string): HowLine[] => (GEAR_STATUS[e] ? [GEAR_STATUS[e]] : status(e));
 
-/** The one-hit multiplier of an element's rings, bursts and orbitals. */
-const BLAST: Readonly<Record<string, string>> = { fire: ' × {shapes.fireBlast}', steam: ' × {shapes.fireBlast}', cold: ' × {shapes.coldBlast}', ice: ' × {shapes.iceBlast}', arcane: ' × {shapes.arcaneBlast}' };
-/** Rings and bursts of these elements hit harder than the placed cast. */
-const CLOSE = ' × {shapes.closePower}';
+/** What multiplies an orb's hit, by the element that leads it. */
+const ORB: Readonly<Record<string, string>> = { fire: ' × {structures.orbFire}', steam: ' × {structures.orbFire}', cold: ' × {structures.orbCold}', ice: ' × {structures.orbIce}', arcane: ' × {structures.orbArcane}' };
+/** A ring's or a burst's number; a charged Arcane one's is its own. */
+const close = (e: string, burst: boolean): string => (e === 'arcane' ? ` × {shapes.arcaneFull}${burst ? ' × {shapes.arcaneBurst}' : ''}` : burst ? ' × {shapes.burstPower}' : ' × {shapes.ringPower}');
 const HELD: HowLine = ['Cost', 'Free for {rhythm.naturalChannel} s, then {rhythm.upkeep} runes a second per rune.'];
 /** Ice and Steam are two runes each. */
 const held = (s: Spell): HowLine => ((s.els as readonly string[]).some((e) => e === 'ice' || e === 'steam') ? [HELD[0], `${HELD[1].slice(0, -1)}; Ice and Steam count twice.`] : HELD);
-const CHARGED: HowLine = ['Charge', '{charge.fullSec} s × √runes. A tap hits at half and spends {charge.minShare} of the runes.'];
+const CHARGED: HowLine = ['Charge', '{charge.fullSec} s × √runes. A tap hits at × {shapes.rockTap} and spends {charge.minShare} of the runes.'];
+const ARCANE_CHARGED: HowLine = ['Charge', '{charge.arcaneSec} s × √runes. A tap hits at × {shapes.arcaneTap} instead of × {shapes.arcaneFull}, and spends {charge.minShare} of the runes.'];
 
 const grows = (e: string): string => (e === 'steam' ? 'Each extra Steam adds a little more than the first' : GROW);
 /** An element's one hit all round, or in a burst. */
-const blastHit = (e: string, more = ''): HowLine => ['Damage', `${base(e)}${BLAST[e] ?? ''}${e === 'earth' || e === 'arcane' ? CLOSE : ''}${more}. ${grows(e)}.`];
+const closeHit = (e: string, burst = false): HowLine => ['Damage', `${base(e)}${close(e, burst)}. ${grows(e)}.`];
 
 function force(s: Spell): HowLine[] {
   const e = s.form, has = (x: string): boolean => (s.els as readonly string[]).includes(x);
@@ -55,19 +65,19 @@ function force(s: Spell): HowLine[] {
   if (e === 'earth') {
     if (has('ice')) return [['Damage', '3 shards, each the whole rock\'s hit × {shapes.iceShardShare}.'], CHARGED, ...status('earth')];
     const lone = s.els.length === 1;
-    const rock: HowLine[] = [['Damage', `{damage.earth} × Earth runes ^ {combat.rockExp} at full charge${lone ? '' : ', plus the other runes\' own'}.${has('steam') ? ' All of it × {status.steamDamage}.' : ''}`], CHARGED];
-    if (!lone) rock.push(['Splash', 'Full hit in the centre, but extra Earth only adds {combat.formScaling} each; {shapes.splashPower} of the other runes\' part in the second ring, only status in the outer ring.']);
+    const rock: HowLine[] = [['Damage', `{damage.earth} × {shapes.rockFull} at full charge. ${GROW}.`], CHARGED];
+    rock.push(['Splash', lone ? 'Fully charged, {shapes.splashPower} of the hit to everyone close by. Only the target can be knocked down.' : '{shapes.splashPower} of the hit in the centre, of the other runes\' part in the second ring, only status in the outer ring. Only the target can be knocked down.']);
     return [...rock, ...status('earth')];
   }
   if (e === 'lightning') return [['Damage', 'Per zap: {damage.lightning} × {shapes.arcPower}, every {shapes.arcInterval} s. Jumps deal 80%. ' + GROW + '.'], held(s), ...status(e)];
-  if (e === 'ice') return [['DPS', '{damage.ice} × {shapes.streamPower} × {combat.channelRate}, split over {shapes.streamRate} shards a second. ' + GROW + '.'], held(s), ...status(e)];
+  if (e === 'ice') return [['DPS', '{damage.ice} × {shapes.streamPower} × {combat.channelRate}, split over {shapes.streamRate} shards a second. ' + GROW + '.'], ['Pierce', 'A shard goes through its target to one more, for {shapes.icePierce} of the hit.'], held(s), ...status(e)];
   if (e === 'arcane') {
-    const out: HowLine[] = [['DPS', '{damage.arcane} × {combat.channelRate}. ' + GROW + '.']];
+    const out: HowLine[] = [['DPS', '{damage.arcane} × {shapes.beamPower} × {combat.channelRate}. ' + GROW + '.']];
     if (has('lightning')) out.push(['Jump', 'Every {shapes.beamModEvery} s to a second target, for {shapes.beamModPower} of a full hit.']);
     return [...out, held(s), ...status(e)];
   }
   return [
-    ['DPS', `${base(e)} × {combat.channelRate}. ${grows(e)}. Everyone behind the nearest target takes {combat.sprayFalloff} of it.`],
+    ['DPS', `${base(e)} × {shapes.sprayPower} × {combat.channelRate}. ${grows(e)}. Everyone behind the nearest target takes {combat.sprayFalloff} of it.`],
     held(s), ...status(e),
   ];
 }
@@ -75,24 +85,24 @@ function force(s: Spell): HowLine[] {
 function area(s: Spell): HowLine[] {
   const e = s.form;
   if (e === 'life') return [['Healing', '{combat.healPerLife} per Life rune × {shapes.healRingPower}, once, you included.']];
-  if (e === 'lightning') return [['Damage', `{damage.lightning} × {shapes.dischargePower} to each enemy near you. ${GROW}.`], ...status(e)];
-  const out: HowLine[] = [blastHit(e)];
-  if (e === 'water') out.push(['Knockback', '{shapes.push} × {shapes.ringPush} per Water rune.']);
-  if (e === 'arcane') out.push(['Charge', '{charge.fullSec} s × √runes. A tap hits at {charge.minShare} strength.']);
-  return [...out, ...(e === 'cold' ? [['Chill', '{status.chillPerRune} × {shapes.ringChill} per Cold rune, whatever the Cold damage.'] as const] : status(e))];
+  if (e === 'lightning') return [['Damage', `{damage.lightning} × {shapes.ringPower} to each enemy near you. ${GROW}.`], ...status(e)];
+  const out: HowLine[] = [closeHit(e)];
+  if (e === 'water') out.push(['Knockback', '{shapes.push} × {shapes.ringPower} per Water rune.']);
+  if (e === 'arcane') out.push(ARCANE_CHARGED);
+  return [...out, ...status(e)];
 }
 
 function place(s: Spell): HowLine[] {
   const e = s.form;
   switch (e) {
-    case 'fire': return [['Damage', 'Half of {damage.fire} as it lands. ' + GROW + '.'], ['Fire floor', 'Per Fire rune: {status.burnFloorTouch} burn on entering, then {status.burnFloorRate} a second. Fire damage doesn\'t change it.'], ['Duration', '{surface.fire} s.']];
+    case 'fire': return [['Damage', 'Half of {damage.fire} as it lands. ' + GROW + '.'], ['Fire floor', 'Per Fire rune: {status.burnFloorTouch} burn on entering, then {status.burnFloorRate} a second; each extra rune adds {combat.formScaling} of that. Fire damage doesn\'t change it.'], ['Duration', '{surface.fire} s.']];
     case 'water': return [['Damage', 'Half of {damage.water} as it lands, none after. ' + GROW + '.'], ['Rain', 'Soaks fully for {shapes.rainLife} s, then leaves a puddle for {surface.water} s.']];
     case 'cold': return [['Damage', `Half of ${base(e)} as it lands, then a quarter of it every 0.5 s. ${grows(e)}.`], ['Duration', '{shapes.patchLife} s.'], ...status(e)];
     case 'steam': return [['Damage', 'None. The cloud only hides.'], ['Duration', '{shapes.patchLife} s, + {shapes.lingerPerRune} of that per extra rune.']];
     case 'ice': return [['Damage', '{damage.ice} × {shapes.caltropPerU} per unit walked in it. ' + GROW + '.'], ['Duration', '{shapes.caltropLife} s, + {shapes.lingerPerRune} of that per extra Ice.'], ...status(e)];
     case 'lightning': return [['Damage', `{damage.lightning} × {shapes.strikePower}. ${GROW}.`], ...status(e)];
-    case 'arcane': return [['Damage', `{damage.arcane} × {shapes.arcaneBlast}, after {shapes.delayedBlast} s. ${GROW}.`], ...status(e)];
-    case 'earth': return [['Damage', `{damage.earth} × {shapes.geyserPower}, after {shapes.delayedBlast} s. ${GROW}.`], ...status(e)];
+    case 'arcane': return [['Damage', `{damage.arcane} × {shapes.blastPower}, after {shapes.delayedBlast} s. ${GROW}.`], ...status(e)];
+    case 'earth': return [['Damage', `{damage.earth} × {shapes.blastPower}, after {shapes.delayedBlast} s. ${GROW}.`], ...status(e)];
     case 'life': return (s.els as readonly string[]).includes('lightning') && !(s.els as readonly string[]).includes('earth') && !(s.els as readonly string[]).includes('ice') ? [['Healing', '{combat.healPerLife} per Life rune × {shapes.healStrikePower}, once, you included. It then leaps to {shapes.arcJumps} hurt allies, + 1 per Lightning, within {shapes.arcJump} u each, for 80%.']] : [['Healing', '35% of {combat.healPerLife} per Life rune every 0.5 s for {shapes.springLife} s, to whoever stands in it.']];
     default: return [];
   }
@@ -100,11 +110,11 @@ function place(s: Spell): HowLine[] {
 
 function burst(s: Spell): HowLine[] {
   const e = s.form;
-  const stretch: HowLine = ['Shape', `Aimed further out its range grows up to × {shapes.imbueFarReach}${e === 'earth' || (e === 'life' && (s.els as readonly string[]).includes('earth')) ? '' : ', and it gets narrower'}.`];
-  if (e === 'life') return (s.els as readonly string[]).includes('earth') ? [['Healing', '{combat.healPerLife} per Life rune × {shapes.imbuePower} to everyone along the line.'], stretch] : [['Healing', '{combat.healPerLife} per Life rune × {shapes.palmPower}, once.'], stretch];
-  if (e === 'lightning') return [['Damage', `{damage.lightning} × {shapes.forkPower} to the nearest {shapes.forkTargets} targets; each bolt jumps once for {damage.lightning} × {shapes.forkJump}. ${GROW}.`], stretch, ...status(e)];
-  const out: HowLine[] = [blastHit(e, ' × {shapes.imbuePower}')];
-  if (e === 'arcane') out.push(['Charge', '{charge.fullSec} s × √runes. A tap hits at {charge.minShare} strength.']);
+  const stretch: HowLine = ['Shape', `Aimed further out its range grows up to × {shapes.imbueFarReach}${e === 'life' ? '' : ', at most {shapes.imbueReachMax} u'}${e === 'earth' || (e === 'life' && (s.els as readonly string[]).includes('earth')) ? '' : ', and it gets narrower'}.`];
+  if (e === 'life') return (s.els as readonly string[]).includes('earth') ? [['Healing', '{combat.healPerLife} per Life rune to everyone along the line.'], stretch] : [['Healing', '{combat.healPerLife} per Life rune × {shapes.palmPower}, once.'], stretch];
+  if (e === 'lightning') return [['Damage', `{damage.lightning} × {shapes.burstPower} to the nearest {shapes.forkTargets} targets; each bolt jumps once for {damage.lightning} × {shapes.forkJump}. ${GROW}.`], stretch, ...status(e)];
+  const out: HowLine[] = [closeHit(e, true)];
+  if (e === 'arcane') out.push(ARCANE_CHARGED);
   return [...out, stretch, ...status(e)];
 }
 
@@ -127,7 +137,7 @@ function shield(s: Spell): HowLine[] {
     if (has('life')) out.push(['Hedge', 'Regrows {structures.hedgeRegen} HP a second per Life rune. Fire hits deal × {structures.hedgeBurn}.']);
     return out;
   }
-  if (has('ice')) return [['HP', '{structures.iceHp} per piece, + {structures.iceHpPerRune} per extra Ice. ' + `${pieces} pieces. Fire hits deal × {structures.iceMelt}.`], ['Damage', '{damage.ice} × {structures.spikeScale} every 0.5 s to whoever presses on it. ' + GROW + '.'], ['Duration', '{structures.iceLife} s, + {structures.iceLifePerRune} s per extra Ice.'], ['Cost', 'A Binding, no Concentration.']];
+  if (has('ice')) return [['HP', '{structures.iceHp} per piece, + {structures.iceHpPerRune} per extra Ice. ' + `${pieces} pieces. Fire hits deal × {structures.iceMelt}.`], ['Damage', '{gear.ice} × {structures.spikeScale} every 0.5 s to whoever presses on it. ' + GROW + '.'], ['Duration', '{structures.iceLife} s, + {structures.iceLifePerRune} s per extra Ice.'], ['Cost', 'A Binding, no Concentration.']];
   const out: HowLine[] = [['Cost', `{casting.barrierLump} Concentration to raise, then {structures.idleDrain} a second for each of its ${pieces} pieces.`], ['Damage taken', `No HP of its own: ${DRAIN}.`]];
   if (has('life')) out.push(['Healing', 'Heals allies who touch it every 0.5 s.']);
   if (has('arcane')) out.push(['Coat', 'Its Arcane resists disruption and doesn\'t bite.']);
@@ -144,13 +154,12 @@ function lead(s: Spell): string | undefined {
 const NAME: Readonly<Record<string, string>> = { fire: 'Fire', water: 'Water', cold: 'Cold', ice: 'Ice', steam: 'Steam', lightning: 'Lightning', arcane: 'Arcane', earth: 'Earth', life: 'Life' };
 /** What multiplies every element's damage in a spell led by `e`, and what one such hit is. */
 function powerOf(e: string, cast: Spell['cast'], els: readonly string[]): readonly [power: string, per: string] {
-  const close = e === 'earth' || e === 'arcane' ? CLOSE : '';
-  if (cast === 'area') return [e === 'lightning' ? ' × {shapes.dischargePower}' : `${BLAST[e] ?? ''}${close}`, ''];
-  if (cast === 'conjure') return [e === 'lightning' ? ' × {shapes.forkPower}' : `${BLAST[e] ?? ''}${close} × {shapes.imbuePower}`, ''];
-  if (cast === 'place') return e === 'ice' ? [' × {shapes.caltropPerU}', ' per unit walked'] : [e === 'earth' ? ' × {shapes.geyserPower}' : e === 'lightning' ? ' × {shapes.strikePower}' : e === 'arcane' ? BLAST[e] : ' × 0.5', ''];
-  if (e === 'earth') return els.includes('ice') ? [' × {shapes.iceShardShare}', ' per shard'] : ['', ''];
+  if (cast === 'area') return [close(e, false), ''];
+  if (cast === 'conjure') return [close(e, true), ''];
+  if (cast === 'place') return e === 'ice' ? [' × {shapes.caltropPerU}', ' per unit walked'] : [e === 'earth' || e === 'arcane' ? ' × {shapes.blastPower}' : e === 'lightning' ? ' × {shapes.strikePower}' : ' × 0.5', ''];
+  if (e === 'earth') return [` × {shapes.rockFull}${els.includes('ice') ? ' × {shapes.iceShardShare}' : ''}`, els.includes('ice') ? ' per shard' : ''];
   if (e === 'lightning') return [' × {shapes.arcPower}', ' per zap'];
-  return [`${e === 'ice' ? ' × {shapes.streamPower}' : ''} × {combat.channelRate}`, ' a second'];
+  return [` × {shapes.${e === 'ice' ? 'streamPower' : e === 'arcane' ? 'beamPower' : 'sprayPower'}} × {combat.channelRate}`, ' a second'];
 }
 /** What each element brings besides damage when another leads. */
 const BRINGS: Readonly<Record<string, string>> = {
@@ -158,7 +167,7 @@ const BRINGS: Readonly<Record<string, string>> = {
   water: 'Soaks and shoves.',
   cold: 'Chills, and freezes wet targets.',
   ice: 'Chills a little.',
-  steam: 'Burns, but the whole hit deals × {status.steamDamage}.',
+  steam: 'Scalds.',
   lightning: 'Can stun, and hits soaked targets harder.',
   arcane: 'Disrupts magic.',
 };
@@ -173,7 +182,7 @@ const LENDS: Readonly<Record<string, readonly [does: string, resists: string]>> 
   earth: ['', 'physical hits'],
 };
 /** A mixed spell's other elements, a line each. `tail`: what else multiplies the hit (a device's or a Blink's own power). */
-function mixed(e: string, cast: Spell['cast'], all: readonly string[], tail = '', power?: string): HowLine[] {
+function mixed(e: string, cast: Spell['cast'], all: readonly string[], tail = '', power?: string, of = base): HowLine[] {
   const rest = all.filter((x) => x !== e);
   if (!rest.length) return [];
   const out: HowLine[] = [['Lead', `${NAME[e]} sets the shape${e === 'life' ? ', and nothing here deals damage' : ''}. Life leads over Earth, then Ice, Arcane, Lightning, Steam.`]];
@@ -195,7 +204,7 @@ function mixed(e: string, cast: Spell['cast'], all: readonly string[], tail = ''
     if (e === 'ice' && x === 'cold' && cast === 'place') does = 'Also lays a freezing fog: a quarter of {damage.cold} every 0.5 s for {shapes.patchLife} s.';
     if (e === 'ice' && cast === 'force' && x === 'arcane') does += ' Each shard bursts for 40% within {shapes.burstRadius} u.';
     if (e === 'ice' && cast === 'force' && x === 'lightning') does += rest.includes('arcane') ? ' Shards jump instead of bursting only with more Lightning than Arcane.' : ' Each shard jumps to a second target for 40%.';
-    const b = base(x === 'steam' ? 'steam' : x).replace(' × {status.steamDamage}', '');
+    const b = of(x).replace(' × {status.steamDamage}', '');
     out.push([`+ ${NAME[x]}`, `${pow ? b : b.replace('{', '{!')}${pow} ${per} for each ${NAME[x]} rune. ${does}`]);
   }
   return out;
@@ -205,9 +214,9 @@ const AURAS: Readonly<Record<string, string>> = {
   fire: '{status.burnAura} burn every 0.5 s per Fire rune. Fire damage doesn\'t change it.',
   water: 'Soaks enemies by {status.soakPerRune} a second per Water rune, and puts out burning allies.',
   cold: 'Chills enemies at a fixed rate per Cold rune. Chill per rune doesn\'t change it.',
-  ice: '{damage.ice} × {structures.spikeAura} every 0.5 s per Ice rune.',
-  steam: '({damage.water} + {damage.fire}) × {status.steamDamage} × {structures.steamAura} every 0.5 s per Steam rune. Hides you.',
-  lightning: '{damage.lightning} × {structures.shockAura} every 0.5 s per Lightning rune, to one target.',
+  ice: '{gear.ice} × {structures.spikeAura} every 0.5 s per Ice rune.',
+  steam: '({gear.water} + {gear.fire}) × {status.steamDamage} × {structures.steamAura} every 0.5 s per Steam rune. Hides you.',
+  lightning: '{gear.lightning} × {structures.shockAura} every 0.5 s per Lightning rune, to one target.',
   earth: 'Shoves enemies you walk into.',
   life: 'Heals you {structures.regenAura} every 0.5 s per Life rune.',
   arcane: 'Rune regen × {opening.regen}, but spells and arrows deal × {opening.taken} to you, and wards don\'t hold.',
@@ -219,8 +228,8 @@ function sigil(s: Spell): HowLine[] {
     if (!e) return [['Effect', '{structures.motes} motes. Each spell you cast uses one and refunds {structures.moteRefund} of a rune.']];
     const split = `split over ${els.includes('steam') || els.includes('ice') ? 'the orbitals' : 'one orbital per element rune'}. Each hits once`;
     if (e === 'life') return [['Healing', `{combat.healPerLife} per Life rune × {structures.orbitPower}, ${split}.`]];
-    const orb = BLAST[e] ?? '';
-    return [['Damage', `${base(e)}${orb} × {structures.orbitPower}, ${split}. ${grows(e)}.`], ...status(e), ...mixed(e, 'area', els, ' × {structures.orbitPower}', orb)];
+    const orb = ORB[e] ?? '';
+    return [['Damage', `${gear(e)}${orb} × {structures.orbitPower}, ${split}. ${grows(e)}.`], ...gearStatus(e), ...mixed(e, 'area', els, ' × {structures.orbitPower}', orb, gear)];
   }
   if (!e) return [['Effect', 'Snares whoever steps on it for {structures.snareTime} s.']];
   if (s.cast === 'force') return [
@@ -232,7 +241,7 @@ function sigil(s: Spell): HowLine[] {
   return [['Glyph', `Casts the spell below {structures.glyphCharges} times, {structures.glyphRearm} s apart at the least, whatever its runes.${power}`], ...(els.includes('arcane') ? [['Trigger', 'Only targets holding magic set it off.'] as const] : [])];
 }
 
-const hurts = (els: readonly string[]): HowLine[] => (els.length ? [['Damage', `Hits you for 60% of ${els.map((e) => base(e).replace(/^\{/, '{!')).join(' + ')}.`]] : []);
+const hurts = (els: readonly string[]): HowLine[] => (els.length ? [['Damage', `Hits you for 60% of ${els.map((e) => gear(e).replace(/^\{/, '{!')).join(' + ')}.`]] : []);
 function self(s: Spell): HowLine[] {
   const els = s.els as readonly string[];
   if (els.includes('life')) return [['Healing', '{combat.healPerLife} per Life rune × 1.5.'], ...(els.length > 1 ? [['Resistance', '{arms.blessRate} × 1.5 per rune of each other element, fading.'] as const] : [])];
@@ -245,7 +254,7 @@ const CASTS: Readonly<Record<string, (s: Spell) => HowLine[]>> = { 'sigil/force'
 function under(s: Spell): HowLine[] {
   const of = CASTS[`${s.form}/${s.cast}`], els = s.els.filter((e) => e !== 'shield' && e !== 'sigil');
   if (!of || !els.length) return [];
-  const lines = of({ ...s, form: lead(s)!, els }).filter(([l]) => l !== 'Cost' && l !== 'Charge').map(([l, t]): HowLine => [l, s.form === 'sigil' && s.cast === 'force' ? t.replace(/ Jumps (deal|heal) 80%\./, ' Turrets never jump.') : t.replace('{shapes.ringChill}', '{shapes.ringChill} × {structures.partingPower}')]);
+  const lines = of({ ...s, form: lead(s)!, els }).filter(([l]) => l !== 'Cost' && l !== 'Charge').map(([l, t]): HowLine => [l, s.form === 'sigil' && s.cast === 'force' ? t.replace(/ Jumps (deal|heal) 80%\./, ' Turrets never jump.') : t]);
   if (s.form !== 'shield') return [...lines, ...mixed(lead(s)!, s.cast, els)];
   // the ring's sum ends at its first stop, comma or "to each"
   return [...lines.map(([l, t]): HowLine => (l === 'Damage' || l === 'Healing' ? [`Ring ${l.toLowerCase()}`, t.replace(/(?=[.,] | to each )/, ' × {structures.partingPower}')] : [l, t])), ...mixed(lead(s)!, 'area', els, ' × {structures.partingPower}')];
@@ -260,21 +269,21 @@ function spellHow(s: Spell): HowLine[] {
 
 // ---- weapons, guards, enemies ----
 
-const blow = (id: string): HowLine => ['Strike', `{arms.blowDmg.${id}} + {damage.${id}} × {arms.blowPayload}, every {arms.strikeRecovery.${id}} s.`];
+const blow = (id: string): HowLine => ['Strike', `{arms.blowDmg.${id}} + {gear.${id}} × {arms.blowPayload}, every {arms.strikeRecovery.${id}} s.`];
 const SWEEP: HowLine = ['Sweep', 'All round you, × {arms.sweepScale} of a Strike.'];
 const RUNES: HowLine = ['More runes', 'Each extra rune of the main element counts as {arms.deepRune} in damage, other elements\' as {arms.wideShare}.'];
-const wave = (id: string): HowLine => ['Heavy', `A rolling wave: {damage.${id}} × {arms.waveScale} at full charge, 60% uncharged.`];
+const wave = (id: string): HowLine => ['Heavy', `A rolling wave: {gear.${id}} × {arms.waveScale} at full charge, 60% uncharged.`];
 const WEAPON_HOW: Readonly<Record<string, readonly HowLine[]>> = {
   staff: [['Strike', '{arms.blowDmg.staff}, every {arms.strikeRecovery.staff} s.'], ['Heavy', '× {arms.heavyScale} of a Strike at full charge, 60% uncharged.'], SWEEP],
   blade: [['Strike', '{arms.blowDmg.blade}, every {arms.strikeRecovery.blade} s.'], ['Heavy', '× {arms.bladeHeavy} of a Strike at full charge, 60% uncharged.'], SWEEP],
   water: [blow('water'), wave('water'), SWEEP, RUNES],
   fire: [blow('fire'), wave('fire'), SWEEP, RUNES],
   earth: [blow('earth'), wave('earth'), SWEEP, RUNES],
-  lightning: [blow('lightning'), ['Heavy', '80% of {damage.lightning} × {arms.heavyScale} at full charge, then {arms.lashJumps} jumps at 75%.'], SWEEP, RUNES],
-  cold: [blow('cold'), ['Heavy', 'A dash: {damage.cold} × {arms.heavyScale} at full charge.'], ['Special', 'A javelin that deals {!damage.cold}, pins for {arms.pin} s and leaves ice.'], RUNES],
+  lightning: [blow('lightning'), ['Heavy', '80% of {gear.lightning} × {arms.heavyScale} at full charge, then {arms.lashJumps} jumps at 75%.'], SWEEP, RUNES],
+  cold: [blow('cold'), ['Heavy', 'A dash: {gear.cold} × {arms.heavyScale} at full charge.'], ['Special', 'A javelin that deals {!gear.cold}, pins for {arms.pin} s and leaves ice.'], RUNES],
   life: [['Strike', 'Heals {combat.healPerLife} × {arms.blowPayload}, every {arms.strikeRecovery.life} s.'], ['Heavy', 'Healing link: {arms.linkHeal} HPS to one ally.'], ['Special', 'Mend: {arms.auraHeal} HPS to each ally near you.']],
-  arcane: [['Strike', 'A bolt: {damage.arcane} × {arms.boltScale}, every {arms.strikeRecovery.arcane} s.'], ['Heavy', '{damage.arcane} × {arms.chargedBolt} at full charge. Pierces.'], ['Special', 'Siphon: strips {siphon.perSec} magic a second and gives you runes.'], RUNES],
-  ice: [['Strike', 'An icicle: {damage.ice} × {arms.arrowScale}, every {arms.strikeRecovery.ice} s.'], ['Heavy', '{damage.ice} × {arms.lanceScale} at full draw. Pierces.'], ['Special', 'Hail: {damage.ice} × {arms.hailScale} in all, over {arms.hailFall} s.'], RUNES],
+  arcane: [['Strike', 'A bolt: {gear.arcane} × {arms.boltScale}, every {arms.strikeRecovery.arcane} s.'], ['Heavy', '{gear.arcane} × {arms.chargedBolt} at full charge. Pierces.'], ['Special', 'Siphon: strips {siphon.perSec} magic a second and gives you runes.'], RUNES],
+  ice: [['Strike', 'An icicle: {gear.ice} × {arms.arrowScale}, every {arms.strikeRecovery.ice} s.'], ['Heavy', '{gear.ice} × {arms.lanceScale} at full draw. Pierces.'], ['Special', 'Hail: {gear.ice} × {arms.hailScale} in all, over {arms.hailFall} s.'], RUNES],
 };
 
 const MORE: HowLine = ['More runes', 'Each adds {arms.runeSize} of its HP and Retreat distance.'];
@@ -283,11 +292,11 @@ const GUARD_HOW: Readonly<Record<string, readonly HowLine[]>> = {
   bulwark: [['Block', '{arms.hp.bulwark} HP, melee included.'], ['Parry', 'Within {arms.parry} s: stops the hit and floors attackers within {arms.bashRange} u.'], ['Retreat', '{arms.shoveStep} u, stunning enemies for {arms.shoveStun} s.'], MORE],
   ember: [['Block', '{arms.hp.ember} HP, shots only.'], ['Passive', 'Melee attackers take {status.burnContact} burn.'], ['Parry', 'Within {arms.parry} s: stops the hit, with flames that hit like one Fire rune.'], ['Retreat', '{arms.flameStep} u, leaving fire for {arms.flameLine} s.'], MORE],
   rime: [['Block', '{arms.hp.rime} HP, shots only. Chills melee attackers by {arms.rimeChill}.'], ['Parry', 'Within {arms.parry} s: stops the hit and freezes a melee attacker for {arms.rimeFreeze} s.'], ['Retreat', 'An ice slide of {arms.iceSlide} u.'], MORE],
-  spark: [['Block', '{arms.hp.spark} HP, shots only, worn × {arms.sparkBlock} as fast.'], ['Parry', 'Within {arms.parry} s: stops the hit and zaps {arms.dischargeJumps} enemies for {damage.lightning} × {arms.dischargePower}.'], ['Retreat', 'A {arms.blink} u blink, leaving a spark for {arms.spark} s.'], MORE],
+  spark: [['Block', '{arms.hp.spark} HP, shots only, worn × {arms.sparkBlock} as fast.'], ['Parry', 'Within {arms.parry} s: stops the hit and zaps {arms.dischargeJumps} enemies for {gear.lightning} × {arms.dischargePower}.'], ['Retreat', 'A {arms.blink} u blink, leaving a spark for {arms.spark} s.'], MORE],
   tide: [['Block', '{arms.hp.tide} HP, shots only. Shoves melee attackers.'], ['Parry', 'Within {arms.parry} s: stops the hit, with a wave that shoves everyone in front.'], ['Retreat', '{arms.surge} u, with a wave.'], MORE],
   prism: [['Block', '{arms.hp.prism} HP: shots, beams and sprays, and {arms.prismBlock} of Arcane from any side.'], ['Parry', 'Within {arms.parry} s: sends shots, beams and sprays back, and stops melee.'], ['Lance', 'Lowering it with {arms.lanceMin} or more stored deals {arms.lanceBase} + what is stored, up to {arms.chargeMax}. Melee hits on it add to the store.'], ['Retreat', '{arms.phase} u, passing through bodies.'], MORE],
   leaf: [['Block', '{arms.hp.leaf} HP, shots only. Heals nearby allies {arms.leafBlockHeal} HPS.'], ['Passive', 'Heals you {arms.regrowth} HPS.'], ['Parry', 'Within {arms.parry} s: stops the hit and heals {arms.leafParryHeal}.'], ['Retreat', '{arms.seedStep} u, healing {arms.seedHeal} where you land.'], MORE],
-  spike: [['Block', '{arms.hp.spike} HP, melee included.'], ['Passive', 'Melee attackers take {damage.ice} × {arms.spikeTouch}, + {damage.ice} × {arms.spikeStab} when blocked.'], ['Parry', 'Within {arms.parry} s: stops the hit, with a burst of {damage.ice} × {arms.spikeBurstScale}, and caltrops.'], ['Retreat', '{arms.spikeStep} u, leaving caltrops.'], MORE],
+  spike: [['Block', '{arms.hp.spike} HP, melee included.'], ['Passive', 'Melee attackers take {gear.ice} × {arms.spikeTouch}, + {gear.ice} × {arms.spikeStab} when blocked.'], ['Parry', 'Within {arms.parry} s: stops the hit, with a burst of {gear.ice} × {arms.spikeBurstScale}, and caltrops.'], ['Retreat', '{arms.spikeStep} u, leaving caltrops.'], MORE],
 };
 
 function enemyHow(id: string): HowLine[] {
@@ -295,7 +304,7 @@ function enemyHow(id: string): HowLine[] {
   if (!['damage', 'windup', 'cooldown'].every((x) => findTunable(k(x))) || !findTunable(k('damage'))!.def) return [];
   const burns = ARCHETYPES.find((a) => a.id === id)?.hitBurn;
   const every = `every {${k('windup')}} + {${k('cooldown')}} s`;
-  if (id === 'caster') return [['Attack', `An arrow for {${k('damage')}} × {damage.arcane} ÷ 14, every {${k('windup')}} + {${k('cooldown')}} + 0.4 s. Chill stretches the first two.`]];
+  if (id === 'caster') return [['Attack', `An arrow for {${k('damage')}} × {gear.arcane} ÷ 14, every {${k('windup')}} + {${k('cooldown')}} + 0.4 s. Chill stretches the first two.`]];
   if (id === 'grabber') return [['Attack', `Grabs you, holds for {${k('grab.hold')}} s, then throws you for {${k('damage')}}.`]];
   return [['Attack', `{${k('damage')}} damage${burns ? ` and ${burns[0]} burn` : ''}, ${every}. Chill stretches both.`]];
 }
@@ -313,10 +322,10 @@ export function howOf(s: Subject): readonly HowLine[] {
 /** The same for a page of knobs (a tuning group). */
 export const GROUP_HOW: Readonly<Record<string, readonly HowLine[]>> = {
   Runes: [['Regen', '{runes.regen} runes a second in total, split between the pools that aren\'t full. An empty pool takes {runes.emptyShare} shares.']],
-  'Cast rhythm': [['Cast time', '{rhythm.windup} + {rhythm.windupPerRune} per rune, then {rhythm.recovery} s before the next.'], ['Held spells', 'Free for {rhythm.naturalChannel} s, then {rhythm.upkeep} runes a second per rune; Ice and Steam count twice.'], ['Charged casts', '{charge.fullSec} s × √runes to fill.']],
+  'Cast rhythm': [['Cast time', '{rhythm.windup} + {rhythm.windupPerRune} per rune, then {rhythm.recovery} s before the next.'], ['Held spells', 'Free for {rhythm.naturalChannel} s, then {rhythm.upkeep} runes a second per rune; Ice and Steam count twice.'], ['Charged casts', '{charge.fullSec} s × √runes to fill a rock, {charge.arcaneSec} s for an Arcane ring or burst.']],
   'Damage & healing': [
     ['Full hit', 'What a spell\'s runes deal at base strength. Every spell multiplies it by its own power; held spells deal it per second.'],
-    ['Extra runes', 'More of the lead element: + {combat.formScaling} each. A mixed-in element: a whole rune each. A Rock\'s direct hit: runes ^ {combat.rockExp}.'],
+    ['Extra runes', 'More of the lead element: + {combat.formScaling} each. A mixed-in element: a whole rune each.'],
     ['Held spells', '× {combat.channelRate}. The Lightning arc has its own power and interval.'],
   ],
   Statuses: [

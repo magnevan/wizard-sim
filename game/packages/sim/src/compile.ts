@@ -20,8 +20,8 @@ export const imbueStretch = (aim: number): number =>
 /** How far the imbued burst reaches, u: an Earth line is long, a Lightning-led one forks further than the cone; `stretch` (imbueStretch) lengthens it. */
 export function imbueReach(spec: SpellSpec, stretch = 0): number {
   const extra = Math.max(0, spec.power - 1), far = 1 + (SHAPES.imbueFarReach - 1) * stretch;
-  if (imbueLine(spec)) return (SHAPES.imbueLineRange + SHAPES.imbueLinePerRune * extra) * far;
-  return ((spec.form === EL.lightning ? SHAPES.forkRange : SHAPES.imbueRange) + SHAPES.imbuePerRune * extra) * far;
+  const reach = (imbueLine(spec) ? SHAPES.imbueLineRange + SHAPES.imbueLinePerRune * extra : (spec.form === EL.lightning ? SHAPES.forkRange : SHAPES.imbueRange) + SHAPES.imbuePerRune * extra) * far;
+  return spec.heal ? reach : Math.min(SHAPES.imbueReachMax, reach);
 }
 
 /** The burst cone's half-angle (turns) at a stretch: aimed further out, it narrows. */

@@ -44,7 +44,7 @@ import { addChill, addKnock, applyHit, ignite } from './hit';
 import { cosTurns, sinTurns } from './trig';
 import { siphonTarget } from './held';
 import { isRockHit, payloadDamage, wallAt, wardResist } from './walls';
-import { EV, GUARD, GUARD_NAME, KIND, MAX_SEATS, ZONE, alive, hopSafe, inWay, mendable, type World } from './world';
+import { EV, GUARD, GUARD_NAME, KIND, MAX_SEATS, PF, ZONE, alive, hopSafe, inWay, mendable, type World } from './world';
 
 /** Resistance columns. */
 export const RES = { physical: 0, fire: 1, cold: 2, lightning: 3, arcane: 4 } as const;
@@ -417,7 +417,7 @@ export function guardMissile(w: World, i: number, j: number, ux: number, uy: num
     move(w, i, 'glance');
     return 2;
   }
-  let dmg = payloadDamage(m.els, j, m.scale[j]);
+  let dmg = payloadDamage(m.els, j, m.scale[j], !!(m.flags[j] & PF.spell));
   if (g === GUARD.ember && m.els[j * N_EL + EL.water - 1]) dmg = Math.max(dmg, ARMS.emberDouseMin) * ARMS.emberWater; // Water douses it
   damageGuard(w, i, dmg);
   move(w, i, 'block');
@@ -462,7 +462,7 @@ function passiveBite(w: World, t: number, src: number, foe: boolean, dx: number,
  * to a Clear seat (the Prism's passive, or mixed in); the Prism stops it from the front while
  * blocking, and a parry turns it on its caster.
  */
-export function guardBeam(w: World, t: number, src: number, els: Uint8Array, at: number, scale: number, dx: number, dy: number): number {
+export function guardBeam(w: World, t: number, src: number, els: Uint8Array, at: number, scale: number, dx: number, dy: number, spell = false): number {
   const b = w.bodies;
   if (src >= 0 && src !== t && clear(w, t) && b.team[src] === b.team[t]) return 0;
   if (guardOf(w, t) !== GUARD.prism || !blocking(w, t) || !fromFront(w, t, dx, dy)) return 1;
@@ -470,10 +470,10 @@ export function guardBeam(w: World, t: number, src: number, els: Uint8Array, at:
     // The returned beam carries the coat, mixed as in the queue: opposites cancel rune for rune, so a
     // Cold Prism sends a Fire beam back weaker, and swallows it whole when the coat matches its runes.
     const r = mixCoat(w, t, els, at);
-    if (r) applyHit(w, src, r, 0, { scale, heal: false, scald: false, freeze: false, source: t, dirX: -dx, dirY: -dy, push: 0 });
+    if (r) applyHit(w, src, r, 0, { scale, spell, heal: false, scald: false, freeze: false, source: t, dirX: -dx, dirY: -dy, push: 0 });
     if (w.clock[0] % 6 === 0) move(w, t, 'parry');
   } else {
-    damageGuard(w, t, payloadDamage(els, at, scale));
+    damageGuard(w, t, payloadDamage(els, at, scale, spell));
     if (w.clock[0] % 12 === 0) move(w, t, 'block');
   }
   return 0;

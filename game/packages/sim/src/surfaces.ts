@@ -1,9 +1,9 @@
 /**
  * The floor's surfaces (water, ice, fire): the grid cell under a point, laying a surface, and their per-tick update.
  */
-import { CELL, STATUS, SURFACE, T } from './config';
-import { EL } from './elements';
-import { addChill, drench, ignite, tryFreeze } from './hit';
+import { CELL, COMBAT, STATUS, SURFACE, T } from './config';
+import { EL, formCurve } from './elements';
+import { addChill, douse, drench, ignite, tryFreeze } from './hit';
 import { ARCHETYPES } from './archetypes';
 import { warm } from './guards';
 import { touchBay } from './ice';
@@ -77,12 +77,12 @@ export function tickSurfaces(w: World): void {
   for (let i = 0; i < b.kind.length; i++) {
     if (!alive(w, i) || possessed(w, i)) continue;
     const k = surfAt(w, b.x[i], b.y[i]);
-    if (k === SURF.water) { drench(w, i); b.burn[i] = 0; } // standing in water soaks you through
+    if (k === SURF.water) { drench(w, i); douse(w, i); } // standing in water soaks you through
     // ice bites at the feet: it chills, and a wet body standing on it freezes
     if (k === SURF.ice && !(i < MAX_SEATS && warm(w, i))) { b.burn[i] = 0; addChill(w, i, SURFACE.iceChill / 60); if (b.wet[i]) tryFreeze(w, i); }
     // a fire floor: a touch lights you, and standing in it keeps feeding the burn, both by the Fire that made it
     if (k === SURF.fire && !(b.kind[i] === KIND.enemy && ARCHETYPES[b.arch[i]].burnImmune)) {
-      const heat = Math.max(1, w.surf.heat[cellAt(w, b.x[i], b.y[i])]);
+      const heat = formCurve(EL.fire, Math.max(1, w.surf.heat[cellAt(w, b.x[i], b.y[i])]), COMBAT.formScaling);
       ignite(w, i, heat * (b.burn[i] ? STATUS.burnFloorRate / 60 : STATUS.burnFloorTouch), b.burn[i] ? b.burnSrc[i] : -1);
     }
   }

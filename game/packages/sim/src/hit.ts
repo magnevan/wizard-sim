@@ -402,7 +402,7 @@ export function tickStatuses(w: World): void {
   for (let i = 0; i < b.kind.length; i++) {
     if (b.kind[i] === KIND.none) continue;
     const out = b.kind[i] === KIND.enemy ? ARCHETYPES[b.arch[i]].putOut : undefined;
-    if (out !== undefined && b.hp[i] > 0 && soakOf(w, i) >= out) { // a cinder soaked through goes out
+    if (out !== undefined && b.hp[i] > 0 && soakOf(w, i) >= out) { // a torch soaked through is out, and whoever held it beaten
       b.hp[i] = 0; b.lastEl[i] = EL.water; b.lastMix[i] = 0;
       w.events.push({ tick: w.clock[0], kind: 'hit', who: i, x: b.x[i], y: b.y[i], amount: 0, ev: EV.doused, text: 'Out' });
     }

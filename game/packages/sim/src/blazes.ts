@@ -1,5 +1,5 @@
 /**
- * The newest flames in the world, for whoever fire draws (the cinders, enemies.ts): a floor that burns, a burst, a spray's or a
+ * The newest flames in the world, for whoever fire draws (the torchbearers, enemies.ts): a floor that burns, a burst, a spray's or a
  * beam's far end, and whatever a mode lights (a cart, a bale of straw: kindle it, and douseBlazes when it is out). Kept as a short
  * list, so looking for one costs the same on any map. why: code/2026-12-23-fire-draws-the-cinders
  */

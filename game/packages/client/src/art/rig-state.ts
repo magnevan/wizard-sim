@@ -94,4 +94,6 @@ export interface RigState {
   block: number;
   /** The weapon has left its hands (a dropped bow or shield), so it isn't drawn. On a wizard: a conjured weapon replaces the staff. */
   bare: number;
+  /** Drawn this many times the size of the others of its model. */
+  size: number;
 }

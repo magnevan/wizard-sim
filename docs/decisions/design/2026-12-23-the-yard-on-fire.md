@@ -5,6 +5,8 @@ topic: The opening and the battery
 ---
 # Once you have Water, the guards' yard is on fire, and Water is the best way to save it
 
+**Changed 2026-12-23:** the small burning creatures (cinders) are now [goblins with torches](2026-12-23-goblins-with-torches.md), with new times there. The rest holds.
+
 **Context.** The Water stop ends with the basin filling again. The next place on the road is the guards' yard you learned to fight in, and the opening is still an emergency. It needs a fight that Water wins.
 
 **Decision.** The user agreed to the plan from its pictures and a description ("sounds good!", 2026-12-23), and set the balance the same day: "After we get water, that will be the best way of defeating the enemies for this fight."

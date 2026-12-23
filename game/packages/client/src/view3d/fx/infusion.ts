@@ -317,6 +317,9 @@ export interface BodyFx {
   turn?: number;
   /** Looking this far (radians, + to its right) off the way the body faces, over whatever it does. */
   glance?: number;
+  /** Bent forward, and the arms held out ahead, over whatever it does (art/model-pose.ts LivePose). */
+  stoop?: number;
+  reach?: readonly [number, number, number];
   /** What walking does to that clip: `legs` walks under it, `whole` replaces it. Unset, it plays as it is. */
   walk?: 'legs' | 'whole';
   /** The model's props to show, by name; unset, the model's own choice. */

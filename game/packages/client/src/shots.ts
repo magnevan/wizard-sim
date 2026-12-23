@@ -27,7 +27,7 @@ import type { View3D } from './view3d/view3d';
  * `run`: Survive as bots play it (nobody dies): `lull`, at a portal of the first wave; `fight`, `ticks` into the first wave; `altars`, at them, `ticks` into its pick.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
-export interface Shot { /** The opening's harbor, from one of its moments. */ harbor?: 'up' | 'calm' | 'crack' | 'over'; /** The grey ice room's stretch to play. */ ice?: 'quay' | 'store' | 'swim' | 'cross'; room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; /** Nobody does anything: it runs on `ticks`, and __advance steps it. */ stand?: boolean; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; brutes?: [number, number][]; /** A raised rock wall, from there to there. */ wall?: [number, number, number, number]; /** Cinders there, and a fire burning on the floor. */ cinders?: [number, number][]; blaze?: [number, number]; drill?: [number, number]; lesson?: LessonMoment; orderly?: 'lit' | 'dark'; court?: CourtMoment; lead?: 'guard' | 'nurse'; /** With `lead: 'guard'`, once he has come: every wizard walks after him along his route, this many ticks and on as it is stepped. */ follow?: number; then?: [number, number][]; say?: LineKey; ending?: boolean; repair?: boolean; shield?: boolean; basin?: boolean; yard?: boolean | 'enter' | 'won'; /** The yard is saved, the old soldier opens the main gate, and the wizards walk on through it to the quay. */ road?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'way' | 'down'; camp?: 'free' | 'beam' | 'aim' | 'spring' | 'crowd' | 'ringed' | 'far' | 'mended'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out'; run?: 'lull' | 'fight' | 'altars' | 'apart' | 'over' }
+export interface Shot { /** The opening's harbor, from one of its moments. */ harbor?: 'up' | 'calm' | 'crack' | 'over'; /** The grey ice room's stretch to play. */ ice?: 'quay' | 'store' | 'swim' | 'cross'; room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; /** Nobody does anything: it runs on `ticks`, and __advance steps it. */ stand?: boolean; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; brutes?: [number, number][]; /** A raised rock wall, from there to there. */ wall?: [number, number, number, number]; /** Goblins with torches there, and a fire burning on the floor. */ torchbearers?: [number, number][]; blaze?: [number, number]; drill?: [number, number]; lesson?: LessonMoment; orderly?: 'lit' | 'dark'; court?: CourtMoment; lead?: 'guard' | 'nurse'; /** With `lead: 'guard'`, once he has come: every wizard walks after him along his route, this many ticks and on as it is stepped. */ follow?: number; then?: [number, number][]; say?: LineKey; ending?: boolean; repair?: boolean; shield?: boolean; basin?: boolean; yard?: boolean | 'enter' | 'won'; /** The yard is saved, the old soldier opens the main gate, and the wizards walk on through it to the quay. */ road?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'way' | 'down'; camp?: 'free' | 'beam' | 'aim' | 'spring' | 'crowd' | 'ringed' | 'far' | 'mended'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out'; run?: 'lull' | 'fight' | 'altars' | 'apart' | 'over' }
 /**
  * The yard's lesson, in order: told to make a blade, told to hit a goblin, shown the Sweep, about to Sweep, that Sweep breaking
  * the drum loose, wild, cracked, stopped, her maul up, falling, the orderly by the old soldier, her lamp out, and all of it over.
@@ -185,10 +185,10 @@ const SHOTS: Record<string, Shot> = {
   'down-healing': { room: 'opening', wiz: [[603, 113], [609, 114.5]], gob: [], down: 'healing' },
   'down-friend': { room: 'opening', wiz: [[609, 114.5], [603, 113]], gob: [], down: 'friend' },
   'down-out': { room: 'opening', wiz: [[603, 113], [609, 114.5]], gob: [], down: 'out' },
-  // the cinders (view3d/cinders.ts): coming for you, sitting in a fire, one put out by Water; &shotTicks= or window.__advance
-  'cinder-run': { room: 'opening', wiz: [[226, 182], [229, 184]], gob: [], cinders: [[218, 177], [220, 181], [216, 182], [221, 176], [233, 176], [234, 180]], face: 0.5, ticks: 45 },
-  'cinder-fire': { room: 'opening', wiz: [[226, 183], [229, 185]], gob: [], cinders: [[215, 178], [219, 175], [214, 182], [222, 176], [225, 175], [217, 184]], blaze: [221, 180], face: 0.55, ticks: 200 },
-  'cinder-out': { room: 'opening', wiz: [[226, 182], [229, 185]], gob: [], cinders: [[220.5, 182], [218, 178], [221, 187]], casts: [{ spell: 'water/force', at: [220.5, 182] }], face: 0.5, ticks: 0 },
+  // the torchbearers (view3d/torchbearers.ts): coming for you, round a fire, one put out by Water; &shotTicks= or window.__advance
+  'torchbearer-run': { room: 'opening', wiz: [[226, 182], [229, 184]], gob: [], torchbearers: [[218, 177], [220, 181], [216, 182], [221, 176], [233, 176], [234, 180]], face: 0.5, ticks: 45 },
+  'torchbearer-fire': { room: 'opening', wiz: [[226, 183], [229, 185]], gob: [], torchbearers: [[215, 178], [219, 175], [214, 182], [222, 176], [225, 175], [217, 184]], blaze: [221, 180], face: 0.55, ticks: 200 },
+  'torchbearer-out': { room: 'opening', wiz: [[226, 182], [229, 185]], gob: [], torchbearers: [[220.5, 182], [218, 178], [221, 187]], casts: [{ spell: 'water/force', at: [220.5, 182] }], face: 0.5, ticks: 0 },
   'opening-battery-wall': { room: 'opening', wiz: [[590, 100], [594, 101]], gob: [[582, 73], [584, 72.5], [626, 71], [628, 71.5], [603, 66]], face: 0.75 },
   // the glass coming back along the battery (sim battery-glass.ts; &at=battery-repair): from between the lotuses, 9.5 s in
   'opening-glass': { room: 'opening', wiz: [[600, 95], [603, 96]], gob: [], face: 0.75, repair: true, ticks: 570 },
@@ -543,7 +543,7 @@ function stageEnding(world: World, view: View3D, ticks: number): () => void {
   return next;
 }
 
-/** The burning yard from beside the drum: seat 0 sprays Water at the nearest cinder every few seconds, seat 1 lays some on the ground at the nearest bale 7 s in, and nothing hurts either. Returns its next tick. */
+/** The burning yard from beside the drum: seat 0 sprays Water at the nearest torchbearer every few seconds, seat 1 lays some on the ground at the nearest bale 7 s in, and nothing hurts either. Returns its next tick. */
 function stageYardFire(world: World, view: View3D, at: boolean | 'enter' | 'won', ticks: number): () => void {
   const b = world.bodies, [cx, cy] = drumAt(world);
   if (at === true) for (let i = 0; i < MAX_SEATS; i++) { b.x[i] = cx + 2.5 + i * 2.7; b.y[i] = cy + 3.2 + i * 3.2; }
@@ -551,10 +551,10 @@ function stageYardFire(world: World, view: View3D, at: boolean | 'enter' | 'won'
   else if (at === 'won') for (let i = 0; i < MAX_SEATS; i++) { b.x[i] = cx - 8 + i * 1.5; b.y[i] = cy + 21; }
   let k = 0;
   const next = () => {
-    const lays = k - 420, c = k++ % 200, near = [...b.kind.keys()].filter((i) => b.kind[i] === KIND.enemy && b.arch[i] === ARCH.cinder).sort((p, q) => Math.hypot(b.x[p] - b.x[0], b.y[p] - b.y[0]) - Math.hypot(b.x[q] - b.x[0], b.y[q] - b.y[0]))[0];
+    const lays = k - 420, c = k++ % 200, near = [...b.kind.keys()].filter((i) => b.kind[i] === KIND.enemy && b.arch[i] === ARCH.torchbearer).sort((p, q) => Math.hypot(b.x[p] - b.x[0], b.y[p] - b.y[0]) - Math.hypot(b.x[q] - b.x[0], b.y[q] - b.y[0]))[0];
     for (let i = 0; i < MAX_SEATS; i++) b.hp[i] = b.maxHp[i];
     const aim = near === undefined ? {} : { aimX: (b.x[near] - b.x[0]) / AIM_UNIT, aimY: (b.y[near] - b.y[0]) / AIM_UNIT };
-    if (at === 'won' && k > 2 && world.yardFire!.state[YF.phase] < YF_PHASE.out) { world.yardFire!.state[YF.phase] = YF_PHASE.out; world.yardFire!.state[YF.t] = 0; world.yardFire!.lit.fill(0); world.yardFire!.out.fill(1); for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.arch[i] === ARCH.cinder) b.kind[i] = KIND.none; }
+    if (at === 'won' && k > 2 && world.yardFire!.state[YF.phase] < YF_PHASE.out) { world.yardFire!.state[YF.phase] = YF_PHASE.out; world.yardFire!.state[YF.t] = 0; world.yardFire!.lit.fill(0); world.yardFire!.out.fill(1); for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.arch[i] === ARCH.torchbearer) b.kind[i] = KIND.none; }
     const inputs = Array.from({ length: MAX_SEATS }, (_, i): PlayerInput => (at !== true ? NO_INPUT : i === 1 ? quantize({ ...NO_INPUT, aimX: 2 / AIM_UNIT, press0: lays === 0 ? EL.water : 0, buttons: lays > 1 && lays < 14 ? BTN.area : 0 }) : i ? NO_INPUT : quantize({ ...NO_INPUT, ...aim, press0: c === 120 ? EL.water : 0, buttons: c > 122 && c < 185 ? BTN.force : 0 })));
     view.beforeStep(world); step(world, inputs); view.afterStep(world);
   };
@@ -617,7 +617,7 @@ function stageShield(world: World, view: View3D, ticks: number): () => void {
 
 /**
  * The dry basin, played: seats 0 and 1 come up to the burning cart, its pack falls, seat 0 steadies the well, and both go
- * down to the boat, where seat 0 sprays Water at the nearest cinder; then they run after the last one. Returns its next tick.
+ * down to the boat, where seat 0 sprays Water at the nearest torchbearer; then they run after the last one. Returns its next tick.
  */
 function stageBasin(world: World, view: View3D, ticks: number): () => void {
   const b = world.bodies, st = world.basin!.state;
@@ -632,7 +632,7 @@ function stageBasin(world: World, view: View3D, ticks: number): () => void {
       const [tx, ty] = run >= 0 && p === BASIN_PHASE.run ? [b.x[run], b.y[run]] : byWell(world, p <= BASIN_PHASE.well ? (k > T(6) ? [-2.6 - i * 5, -2.8 + i] : [-6.5 - i * 3, 0.5 - i]) : [-10.5 - i * 1.5, 5 + i * 2.5]);
       const dx = tx - b.x[i], dy = ty - b.y[i], r = Math.hypot(dx, dy) || 1, go = r > (run >= 0 ? 4 : 0.4) ? 127 : 0;
       let foe = -1;
-      for (let j = MAX_SEATS; j < b.kind.length; j++) if (b.kind[j] === KIND.enemy && b.arch[j] === ARCH.cinder && b.hp[j] > 0 && (foe < 0 || Math.hypot(b.x[j] - b.x[i], b.y[j] - b.y[i]) < Math.hypot(b.x[foe] - b.x[i], b.y[foe] - b.y[i]))) foe = j;
+      for (let j = MAX_SEATS; j < b.kind.length; j++) if (b.kind[j] === KIND.enemy && b.arch[j] === ARCH.torchbearer && b.hp[j] > 0 && (foe < 0 || Math.hypot(b.x[j] - b.x[i], b.y[j] - b.y[i]) < Math.hypot(b.x[foe] - b.x[i], b.y[foe] - b.y[i]))) foe = j;
       const [ax, ay] = foe >= 0 ? [b.x[foe], b.y[foe]] : byWell(world, BASIN.cart);
       if (i === 0 && cast < 0 && foe >= 0 && ((p === BASIN_PHASE.lesson && st[BA.t] > T(7)) || (p === BASIN_PHASE.run && st[BA.t] > T(8))) && Math.hypot(ax - b.x[0], ay - b.y[0]) < 6.5) cast = 0;
       const c = i === 0 && cast >= 0 ? cast++ : -1;
@@ -768,10 +768,10 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
       wl.x1[k] = simX(ax + ((bx - ax) * k) / n); wl.y1[k] = simY(ay + ((by - ay) * k) / n); wl.x2[k] = simX(ax + ((bx - ax) * (k + 1)) / n); wl.y2[k] = simY(ay + ((by - ay) * (k + 1)) / n);
     }
   }
-  for (const [x, y] of shot.cinders ?? []) devSpawnEnemy(world, ARCH.cinder, simX(x), simY(y));
+  for (const [x, y] of shot.torchbearers ?? []) devSpawnEnemy(world, ARCH.torchbearer, simX(x), simY(y));
   if (shot.blaze) { const x = simX(shot.blaze[0]), y = simY(shot.blaze[1]); floorDisc(world, x, y, 1.7, EL.fire, 1, 1); kindle(world, x, y, 1.7, 12, { floor: true }); }
   view.beforeStep(world);
-  if (shot.archers || shot.cinders) {
+  if (shot.archers || shot.torchbearers) {
     shotStep = () => { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); };
     for (let k = 0, n = optNum('shotTicks', shot.ticks ?? 0); k < n; k++) shotStep();
   }

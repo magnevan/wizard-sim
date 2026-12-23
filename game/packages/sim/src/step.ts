@@ -6,9 +6,10 @@
  * director (its encounter) -> nav -> enemies -> movement -> missiles -> zones -> structures -> surfaces ->
  * guards -> statuses -> collisions -> health -> deaths -> Doubles -> the mode's late checks (mode.ts) -> cheats that stay on.
  */
+import { noteUsed } from './used';
 import { canAct, tickSeat } from './cast';
 import { holdCheats, takeCheats } from './cheats';
-import { BODY, SINK, STATUS } from './config';
+import { BODY, SINK, STATUS, KNOCK_DECAY } from './config';
 import { TAP } from './hands';
 import { collide, fixedBody, tickHealth } from './body-ticks';
 import { onIce, tickSurfaces } from './surfaces';
@@ -69,7 +70,7 @@ export function step(w: World, given: readonly PlayerInput[]): void {
     const rooted = fixedBody(w, i); // dummies, brambles and vine knots
     const pinned = b.root[i] > 0; // pinned by the spear's javelin: no walking, but blows still move it
     if (!rooted) { b.x[i] += ((pinned ? 0 : b.vx[i]) + b.kx[i]) * DT; b.y[i] += ((pinned ? 0 : b.vy[i]) + b.ky[i]) * DT; }
-    const decay = onIce(w, i) && sureFooted(w, i) ? 0.985 : 0.86; // only the Rime kite skates on ice (its Ice slide)
+    const decay = onIce(w, i) && sureFooted(w, i) ? 0.985 : KNOCK_DECAY; // only the Rime kite skates on ice (its Ice slide)
     b.kx[i] *= decay; b.ky[i] *= decay;
     if (Math.abs(b.kx[i]) < 1e-3) b.kx[i] = 0;
     if (Math.abs(b.ky[i]) < 1e-3) b.ky[i] = 0;
@@ -85,6 +86,7 @@ export function step(w: World, given: readonly PlayerInput[]): void {
   tickHealth(w);
   tickDeaths(w);
   mode.late?.(w); // last, so a mode's checks see every event of the tick
+  noteUsed(w);
   holdCheats(w);
   w.clock[0]++;
 }

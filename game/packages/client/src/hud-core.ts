@@ -7,7 +7,7 @@
  * renderer. The 3D view's HUD (view3d/hud3d.ts) blits them onto its 2D overlay.
  */
 import type { Element } from '@wizard-sim/rules';
-import { BSTEP, bindMax, concMax, siteOf, RUNES, infused, crystalGivesOut, shutDown, ARMS, GUARD_NAME, guardSize, N_EL, PHASE, QUEUE_MAX, RHYTHM, T, elementId, fullMask, possessed, runeRate, runeMax, specOf, type World, unasked } from '@wizard-sim/sim';
+import { BSTEP, bindMax, concMax, siteOf, RUNES, infused, crystalGivesOut, shutDown, ARMS, GUARD_NAME, guardSize, N_EL, PHASE, QUEUE_MAX, RHYTHM, T, elementId, fullMask, possessed, USED, runeRate, runeMax, specOf, type World, unasked } from '@wizard-sim/sim';
 import { HEAL, downPrompt, HURT, lessonPrompt } from './battery-text';
 import { drawKeys, rowWidth } from './key-caps';
 import type { YardPrompt } from './yard-text';
@@ -102,7 +102,7 @@ export class HudCore {
     const step = w.enc.state[1], driving = possessed(w, this.seat);
     // hurt on your own feet: heal yourself first (the Life you brought from the infirmary)
     const b = w.bodies, low = b.hp[this.seat] < HURT * b.maxHp[this.seat];
-    const healing = !driving && low && runeMax(w, this.seat, elementId('life')) > 0 ? HEAL : undefined;
+    const healing = !driving && low && !(w.seats.used[this.seat] & USED.healSelf) && runeMax(w, this.seat, elementId('life')) > 0 ? HEAL : undefined;
     const lotus = siteOf(w.def).lotus;
     const down = driving ? undefined : downPrompt(w, this.seat, step >= BSTEP.after);
     const p = down ?? healing ?? lessonPrompt(w, this.seat, driving, lotus);

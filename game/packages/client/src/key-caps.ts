@@ -9,11 +9,11 @@ import * as X from './art/px';
 import type { Ctx } from './art/px';
 import { runeKeys } from './rune-keys';
 
-export type Key = 'fire' | 'life' | 'shield' | 'sigil' | 'shift' | 'space' | 'rmb' | 'lmb' | 'x' | 'circle';
+export type Key = 'fire' | 'life' | 'shield' | 'sigil' | 'shift' | 'space' | 'rmb' | 'lmb' | 'x' | 'circle' | 'you';
 export type Token = { key: Key; hold?: boolean } | 'then' | 'plus';
 
 const CAP_H = 16, GAP = 3;
-const CAP_W: Record<Key, number> = { fire: 17, life: 17, shield: 17, sigil: 17, shift: 33, space: 34, rmb: 14, lmb: 14, x: 15, circle: 22 };
+const CAP_W: Record<Key, number> = { fire: 17, life: 17, shield: 17, sigil: 17, shift: 33, space: 34, rmb: 14, lmb: 14, x: 15, circle: 22, you: 17 };
 const SEP_W = 9;
 /** Seconds each press is shown for: a tap, and a hold. And a rest before it starts over. */
 const TAP = 0.42, HOLD = 1.1, REST = 0.7;
@@ -46,9 +46,8 @@ function pressAt(row: readonly Token[], t: number): { group: number; k: number }
   return { group: -1, k: 0 };
 }
 
-/** Draws a row of tokens with its left edge at x, its caps' tops at y. `press`: all up and dimmed (soon), or its first press down and lit (now), rather than playing in order. Returns its width. */
+/** Draws a row of tokens with its left edge at x, its caps' tops at y. `press`: all up and still (soon), or its first press down and lit (now), rather than playing in order. Returns its width. */
 export function drawKeys(c: Ctx, row: readonly Token[], x: number, y: number, t: number, press?: 'soon' | 'now'): number {
-  if (press === 'soon') c.globalAlpha = 0.6;
   const at = press ? { group: press === 'now' ? 0 : -1, k: 0 } : pressAt(row, t), gs = groupsOf(row);
   let n = 0, px = x;
   for (const tok of row) {
@@ -58,7 +57,6 @@ export function drawKeys(c: Ctx, row: readonly Token[], x: number, y: number, t:
     cap(c, tok, px, y, down, down && tok.hold ? at.k : down ? 1 : 0, t);
     px += CAP_W[tok.key] + GAP;
   }
-  if (press === 'soon') c.globalAlpha = 1;
   return px - x - GAP;
 }
 
@@ -71,6 +69,7 @@ function cap(c: Ctx, tok: { key: Key; hold?: boolean }, x: number, y: number, do
   const w = CAP_W[tok.key], dy = down ? 1 : 0;
   if (tok.key === 'rmb' || tok.key === 'lmb') { mouse(c, x, y, down, fill, !!tok.hold, tok.key === 'lmb'); return; }
   if (tok.key === 'circle') { circle(c, x, y, t); return; }
+  if (tok.key === 'you') { onYou(c, x, y, down); return; }
   // the cap: an outline, its side showing under it (less when pressed), a bevelled face
   X.rect(c, x, y + dy, w, CAP_H - dy, OUT);
   X.rect(c, x + 1, y + CAP_H - 3, w - 2, 2, SIDE);
@@ -117,6 +116,21 @@ function circle(c: Ctx, x: number, y: number, t: number): void {
   const cx = x + 11, cy = y + 9, k = circleBeat(t), hot = k > 0.6 ? '#ffb060' : k > 0.25 ? '#ff7a2a' : '#e8481a', seed = '#ffe6b0';
   X.ring(c, cx, cy, 10, 5.5, hot); X.ring(c, cx, cy, 9, 4.8, '#ff5a1e'); X.ring(c, cx, cy, 8, 4.1, '#7a2410');
   X.rect(c, cx, cy - 1, 1, 4, seed); X.rect(c, cx - 4, cy - 2, 3, 1, seed); X.rect(c, cx - 3, cy - 1, 3, 1, seed); X.rect(c, cx + 2, cy - 2, 3, 1, seed); X.rect(c, cx + 1, cy - 1, 3, 1, seed);
+}
+
+/** Your own wizard, seen small, with the mouse's cursor on them: where to point. */
+function onYou(c: Ctx, x: number, y: number, down: boolean): void {
+  const robe = down ? '#ff6a50' : '#d8483a', gold = '#ffd860', skin = '#f0c8a0';
+  // a pointed hat with its tip flopped over, a gold band and a wide brim
+  X.rect(c, x + 3, y, 3, 1, robe); X.rect(c, x + 5, y + 1, 3, 2, robe); X.rect(c, x + 4, y + 3, 5, 1, robe);
+  X.rect(c, x + 4, y + 4, 5, 1, gold); X.rect(c, x, y + 5, 13, 2, robe);
+  // the face under it, and the robe flaring out
+  X.rect(c, x + 3, y + 7, 7, 3, skin); X.px(c, x + 5, y + 8, OUT); X.px(c, x + 7, y + 8, OUT);
+  X.rect(c, x + 3, y + 10, 7, 2, robe); X.rect(c, x + 2, y + 12, 9, 2, robe); X.rect(c, x + 1, y + 14, 11, 2, robe);
+  // the cursor, over their middle
+  for (let k = 0; k < 8; k++) X.rect(c, x + 8, y + 7 + k, k < 6 ? k + 2 : 5, 1, OUT);
+  for (let k = 0; k < 5; k++) X.rect(c, x + 9, y + 9 + k, k + 1, 1, '#ffffff');
+  X.rect(c, x + 11, y + 14, 3, 3, OUT); X.rect(c, x + 12, y + 14, 1, 2, '#ffffff');
 }
 
 function holdBar(c: Ctx, x: number, y: number, w: number, k: number): void {

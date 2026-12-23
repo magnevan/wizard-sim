@@ -69,6 +69,8 @@ const SHOTS: Record<string, Shot> = {
   // and its places with nobody about: the bridge, the ford, the garden, the mill
   'survive-bridge': { room: 'survive', wiz: [[80, 53], [83, 53]], gob: [], face: 0.25 },
   'survive-ford': { room: 'survive', wiz: [[84, 80], [87, 80]], gob: [], face: 0.25 },
+  // a beam from bank to bank
+  'survive-river': { room: 'survive', wiz: [[76, 45], [73, 41]], gob: [[90, 44.5]], face: 0, spell: 'arcane+arcane+arcane/force', at: [90, 44.5], ticks: 60, hold: true },
   'survive-garden': { room: 'survive', wiz: [[27, 29], [31, 29]], gob: [], face: 0.25 },
   'survive-mill': { room: 'survive', wiz: [[94, 46], [97, 46]], gob: [], face: 0.25 },
   // the plaza, south of the armillary's dais: two wizards facing an arc of six goblins

@@ -20,7 +20,8 @@ A scene corner (cx, cy) is scene point (cx * G, cy * G).
 
 **What the room says.** Cells are the sim's CELL (0.5 u), taken at their centres:
 - each cell's surface is the terrace whose compiled floor covers it (the highest where two do), or a flight;
-- walkable: a terrace without walk: false (and not a building's 'wall' level), or a flight. The rest is '#' rock;
+- walkable: a terrace without walk: false (and not a building's 'wall' level), or a flight. The rest is '#' rock,
+  or '~' for a water terrace with "shots": "over";
 - an edge between two walkable cells stops everyone unless the scene walks over it: a kerb (0.3 m or less), steps, a
   seam between two levels at one height, or a flight's head and foot. A flight's sides are walls (its cheek walls).
   Everything else (wall, parapet, retaining wall, a bare drop) is a cliff: during the port every height edge is a wall
@@ -69,6 +70,7 @@ SEAM = 1e-6              # u: a cell centre this close to a floor's edge is on t
 FILL_STEP = 1.3          # u: rows across a deep footprint, so nothing can land in its hollow (content's footprintWalls)
 ROUND_SIDES = 12         # a round footprint's outline
 MIN_BLOCK_M = 0.3        # m: a piece lower than this is stepped over (a rope coil)
+LOW_WATER_M = 2.0        # m: shots fly over a bank up to this high over low water (as kit-bank.ts BANK_MAX)
 PARAPET_M = 1.0          # m: a parapet's rail over its terrace (the joint.pier cap sits at 1.3)
 KERB_M, STEPS_M = 0.3, 1.0   # m: compile.py's kerb and steps limits
 RISE, GOING = kit.RISE, kit.GOING
@@ -378,17 +380,29 @@ def export(name, r=None):
     tier_of_h = {h: k for k, h in enumerate(used)}
     if len(used) > len(TIER_CHARS): problems.append(f'{len(used)} heights; a room holds {len(TIER_CHARS)}')
     tier = np.vectorize(lambda t: tier_of_h[float(h_t[t])])(surf)
+    # low water: a water terrace that asks for it ("shots": "over"); its banks stop feet and not shots
+    low_t = np.array([t.get('mat') == 'water' and t.get('shots') == 'over' for t in terr])
+    low = low_t[surf] & ~walk
     rows = [''.join('/' if stair[y, x] else TIER_CHARS[tier[y, x]] for x in range(gw)) for y in range(gh)]
-    terrain = [''.join('.' if walk[y, x] else '#' for x in range(gw)) for y in range(gh)]
+    terrain = [''.join('.' if walk[y, x] else '~' if low[y, x] else '#' for x in range(gw)) for y in range(gh)]
 
     X = lambda cx: snap(cx * CELL - ox)
     Y = lambda cy: snap(cy * CELL - oy)
     # ---- rock: the outline of every blocked cell (none along the room's edge), as content's traceRock ----
+    # (2: a low bank, which shots fly over; not under a parapet, whose rail is cover. The far side of low water, where it
+    # meets other blocked ground, is walled too, or a shot over it would fly on through.)
     blk = ~walk
-    hr = {(y, x): 1 for y in range(1, gh) for x in range(gw) if blk[y - 1, x] != blk[y, x]}
-    vr = {(x, y): 1 for x in range(1, gw) for y in range(gh) if blk[y, x - 1] != blk[y, x]}
-    rock = merge_runs(hr, gh + 1, gw, lambda y, a, b, k: [X(a), Y(y), X(b), Y(y)]) + \
-        merge_runs(vr, gw + 1, gh, lambda x, a, b, k: [X(x), Y(a), X(x), Y(b)])
+    def wall_of(a, b):
+        if low[a] or low[b]:
+            if blk[a] and blk[b]: return 1 if low[a] != low[b] else None
+            up, lo = (a, b) if low[b] else (b, a)
+            return 1 if cell_h[up] - cell_h[lo] >= LOW_WATER_M or treat(terr[surf[up]], terr[surf[lo]]) in ('parapet', 'wall') else 2
+        return 1 if blk[a] != blk[b] else None
+    hr = {(y, x): k for y in range(1, gh) for x in range(gw) if (k := wall_of((y - 1, x), (y, x)))}
+    vr = {(x, y): k for x in range(1, gw) for y in range(gh) if (k := wall_of((y, x - 1), (y, x)))}
+    runs = merge_runs(hr, gh + 1, gw, lambda y, a, b, k: ([X(a), Y(y), X(b), Y(y)], k)) + \
+        merge_runs(vr, gw + 1, gh, lambda x, a, b, k: ([X(x), Y(a), X(x), Y(b)], k))
+    rock, low_rock = [s for s, k in runs], [i for i, (s, k) in enumerate(runs) if k == 2]
 
     # ---- cliffs: blocked edges between walkable cells, merged by the tiers either side ([upper, lower]) ----
     def tier_pair(h):
@@ -406,7 +420,7 @@ def export(name, r=None):
         if pc.get('class') not in BLOCKING_CLASSES or 'footprint' not in pc: continue
         if it.get('up', 0) > 0 or pc.get('height', 99) < MIN_BLOCK_M or pc.get('walked'): continue
         cx_, cy_ = int(it['x'] // CELL), int(it['y'] // CELL)
-        if not (0 <= cx_ < gw and 0 <= cy_ < gh) or not walk[cy_, cx_]: continue    # in the woods or the sea: nobody comes near
+        if not (0 <= cx_ < gw and 0 <= cy_ < gh) or not (walk[cy_, cx_] or low[cy_, cx_]): continue    # in the woods or the sea: nobody comes near
         foot.append(it)
     foot.sort(key=lambda it: (snap(it['y']), snap(it['x']), it['p']))
     prop_rock = []
@@ -455,6 +469,7 @@ def export(name, r=None):
     dummies, portals, altars = ([lists[k][n] for n in sorted(lists[k])] for k in ('dummy', 'portal', 'altar'))
     room = dict(id=name, w=snap(W), h=snap(H), terrain=terrain, rock=rock + [c[0] for c in cliffs], starts=[s for s in starts if s],
                 dummies=dummies, portals=portals, altars=altars, props=[], propRock=prop_rock, markers=markers, regions=[],
+                **(dict(low=low_rock) if low_rock else {}),
                 height=dict(metres=[snap(h) if abs(h * 100 - round(h * 100)) < 1e-6 else h for h in used], rows=rows, cliffs=[c[1] for c in cliffs]))
 
     # ---- the height-ready data (height3d): surfaces per cell, and every height edge ----

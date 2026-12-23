@@ -320,7 +320,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
 function freeSpot(w: World, self: number, x: number, y: number): boolean {
   const b = w.bodies;
   if (w.def.terrain[Math.floor((y + w.def.h / 2) / CELL)]?.[Math.floor((x + w.def.w / 2) / CELL)] !== '.') return false;
-  if (isRockHit(w, wallAt(w, x, y, b.r[self]))) return false;
+  if (isRockHit(w, wallAt(w, x, y, b.r[self], -1, true))) return false;
   for (let i = 0; i < b.kind.length; i++) {
     if (i === self || !alive(w, i)) continue;
     if (len(b.x[i] - x, b.y[i] - y) < b.r[i] + b.r[self]) return false;
@@ -358,14 +358,14 @@ export function zap(w: World, from: number, to: number, p: Payload, scale: numbe
 }
 
 /** Nearest body to (x, y) within r that isn't in `skip`; with `team`, only hurt bodies of that team. */
-export function nearest(w: World, x: number, y: number, r: number, skip: readonly number[], team: number, sight = false): number {
+export function nearest(w: World, x: number, y: number, r: number, skip: readonly number[], team: number): number {
   const b = w.bodies;
   let best = -1, bd = r;
   for (let i = 0; i < b.kind.length; i++) {
     if (!alive(w, i) || skip.includes(i)) continue;
     if (team && (b.team[i] !== team || b.hp[i] >= b.maxHp[i] || !mendable(w, i))) continue;
     const d = len(b.x[i] - x, b.y[i] - y) - b.r[i];
-    if (d < bd && (!sight || clearTo(w, x, y, i))) { bd = d; best = i; }
+    if (d < bd) { bd = d; best = i; }
   }
   return best;
 }
@@ -373,10 +373,10 @@ export function nearest(w: World, x: number, y: number, r: number, skip: readonl
 /**
  * The body a Lightning jump goes to: the wettest within `r` of (x, y) (edge to edge), then the nearest. Skips `skip` and
  * grounded bodies; with `team`, `side` 0 takes only hurt bodies of that team (Chain heal), 1 its living, standing
- * friends and -1 its foes; with `sight`, needs a clear line. One picker for every jump: chain, fork, beam, lash, aura.
+ * friends and -1 its foes; with `sight` (the caster's team), needs a line clear for that team. One picker for every jump: chain, fork, beam, lash, aura.
  * why: code/2026-12-21-lightning-d
  */
-export function jumpTarget(w: World, x: number, y: number, r: number, skip: readonly number[], team: number, sight = false, side = 0): number {
+export function jumpTarget(w: World, x: number, y: number, r: number, skip: readonly number[], team: number, sight?: number, side = 0): number {
   const b = w.bodies;
   let best = -1, bw = -1, bd = r;
   for (let i = 0; i < b.kind.length; i++) {
@@ -387,23 +387,23 @@ export function jumpTarget(w: World, x: number, y: number, r: number, skip: read
     const d = len(b.x[i] - x, b.y[i] - y) - b.r[i];
     if (d >= r) continue;
     const wet = team && side === 0 ? 0 : soakOf(w, i) >= SHAPES.arcWetPick ? 1 : 0; // Chain heal goes by distance alone
-    if ((wet > bw || (wet === bw && d < bd)) && (!sight || clearTo(w, x, y, i))) { best = i; bw = wet; bd = d; }
+    if ((wet > bw || (wet === bw && d < bd)) && (sight === undefined || clearTo(w, x, y, i, sight))) { best = i; bw = wet; bd = d; }
   }
   return best;
 }
 
-/** No rock or barrier on the straight line between two points. */
-function clearLine(w: World, ax: number, ay: number, bx: number, by: number): boolean {
+/** No rock or barrier on the straight line between two points, for something of `team`: its own side's force fields let it through. */
+function clearLine(w: World, ax: number, ay: number, bx: number, by: number, team: number): boolean {
   const d = len(bx - ax, by - ay);
-  return d < 1e-6 || clipRay(w, ax, ay, (bx - ax) / d, (by - ay) / d, d)[1] < 0;
+  return d < 1e-6 || clipRay(w, ax, ay, (bx - ax) / d, (by - ay) / d, d, team)[1] < 0;
 }
 
 /** The same as far as body i; as far as the edge of one that stands in stone. */
-function clearTo(w: World, x: number, y: number, i: number): boolean {
+function clearTo(w: World, x: number, y: number, i: number, team: number): boolean {
   const b = w.bodies, bx = b.x[i], by = b.y[i];
-  if (b.kind[i] !== KIND.enemy || !ARCHETYPES[b.arch[i]].inStone) return clearLine(w, x, y, bx, by);
+  if (b.kind[i] !== KIND.enemy || !ARCHETYPES[b.arch[i]].inStone) return clearLine(w, x, y, bx, by, team);
   const d = len(bx - x, by - y), k = d > b.r[i] ? (d - b.r[i]) / d : 0;
-  return clearLine(w, x, y, x + (bx - x) * k, y + (by - y) * k);
+  return clearLine(w, x, y, x + (bx - x) * k, y + (by - y) * k, team);
 }
 
 /** A chain: the first target in front of the caster, then jumps (more with more lightning, further through wet). */
@@ -416,7 +416,7 @@ export function chain(w: World, src: number, spec: SpellSpec, face: number, scal
     if (team && (b.team[i] !== team || b.hp[i] >= b.maxHp[i] || !mendable(w, i))) continue;
     if (!inCone(x, y, face, team ? 0.25 : 0.12, SHAPES.arcRange, b.x[i], b.y[i], b.r[i])) continue;
     const d = len(b.x[i] - x, b.y[i] - y);
-    if (d < bd && clearTo(w, x, y, i)) { bd = d; first = i; }
+    if (d < bd && clearTo(w, x, y, i, b.team[src])) { bd = d; first = i; }
   }
   if (first < 0) { // a short crackle into the air, or against the wall in the way
     const air = clipRay(w, x, y, cosTurns(face), sinTurns(face), 2.5, b.team[src])[0];
@@ -429,7 +429,7 @@ export function chain(w: World, src: number, spec: SpellSpec, face: number, scal
   zap(w, src, first, p, scale);
   let cur = first;
   for (let j = 0; j < jumps; j++) {
-    const next = jumpTarget(w, b.x[cur], b.y[cur], SHAPES.arcJump * (1 + 0.5 * soakOf(w, cur)), visited, team, true); // further through the soaked
+    const next = jumpTarget(w, b.x[cur], b.y[cur], SHAPES.arcJump * (1 + 0.5 * soakOf(w, cur)), visited, team, b.team[src]); // further through the soaked
     if (next < 0) break;
     zap(w, cur, next, p, scale * 0.8);
     visited.push(next);
@@ -452,14 +452,14 @@ function fork(w: World, src: number, spec: SpellSpec, face: number, reach: numbe
     for (let i = 0; i < b.kind.length; i++) {
       if (!alive(w, i) || hitList.includes(i) || !inCone(x, y, face, half, reach, b.x[i], b.y[i], b.r[i])) continue;
       const d = len(b.x[i] - x, b.y[i] - y);
-      if (d < bd && clearTo(w, x, y, i)) { bd = d; best = i; }
+      if (d < bd && clearTo(w, x, y, i, b.team[src])) { bd = d; best = i; }
     }
     if (best < 0) break;
     hitList.push(best); firsts.push(best);
   }
   for (const t of firsts) zap(w, src, t, p, k * SHAPES.forkPower);
   for (const t of firsts) {
-    const next = jumpTarget(w, b.x[t], b.y[t], SHAPES.arcJump * (1 + 0.5 * soakOf(w, t)), hitList, 0, true);
+    const next = jumpTarget(w, b.x[t], b.y[t], SHAPES.arcJump * (1 + 0.5 * soakOf(w, t)), hitList, 0, b.team[src]);
     if (next < 0) continue;
     zap(w, t, next, p, k * SHAPES.forkJump);
     hitList.push(next);
@@ -505,7 +505,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
       // why: design/2026-12-10-beam-lightning-chains
       if (t % Math.max(1, T(SHAPES.beamModEvery)) === 0) {
         if (spec.mod === 'burst') disc(w, p, src, b.x[target], b.y[target], SHAPES.burstRadius, SHAPES.beamModPower, src);
-        else if (spec.mod === 'chain') { const n2 = jumpTarget(w, b.x[target], b.y[target], SHAPES.arcJump, [target, src], 0, true); if (n2 >= 0) zap(w, target, n2, p, SHAPES.beamModPower, src); }
+        else if (spec.mod === 'chain') { const n2 = jumpTarget(w, b.x[target], b.y[target], SHAPES.arcJump, [target, src], 0, b.team[src]); if (n2 >= 0) zap(w, target, n2, p, SHAPES.beamModPower, src); }
       }
     }
     return;
@@ -525,7 +525,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     for (let i = 0; i < b.kind.length; i++) {
       if (!alive(w, i) || i === src) continue;
       const near = splash > 0 && len(b.x[i] - lx, b.y[i] - ly) <= splash + b.r[i];
-      if ((near || inDrop(x, y, dx, dy, range, rb, b.x[i], b.y[i], b.r[i])) && clearTo(w, x, y, i)) inside.push(i);
+      if ((near || inDrop(x, y, dx, dy, range, rb, b.x[i], b.y[i], b.r[i])) && clearTo(w, x, y, i, b.team[src])) inside.push(i);
     }
     if (COMBAT.sprayFalloff < 1) inside.sort((a, c) => len(b.x[a] - x, b.y[a] - y) - len(b.x[c] - x, b.y[c] - y) || a - c);
     inside.forEach((i, k) => {

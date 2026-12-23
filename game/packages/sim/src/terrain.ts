@@ -21,6 +21,10 @@ export interface Terrain {
   /** Segments: the room's rock, then its blocking props' (isPropWall tells them apart). */
   readonly n: number;
   readonly x1: Float64Array; readonly y1: Float64Array; readonly x2: Float64Array; readonly y2: Float64Array;
+  /** 1: a low bank (room.ts low), which stops bodies and not shots. */
+  readonly low: Uint8Array;
+  /** Per floor cell (world.ts cellAt), 1 where there is low water; empty when the room has none. The sim's own: the 3D view's turned copy (iso-world.ts) doesn't turn the cells. */
+  readonly water: Uint8Array;
   /** The grid's corner and size in cells. It covers every segment; queries clamp to it. */
   readonly x0: number; readonly y0: number; readonly gw: number; readonly gh: number;
   /** Per cell, a run of `items` (segments overlapping the cell, ascending): start[c] up to start[c + 1]. */
@@ -34,7 +38,7 @@ export interface Terrain {
 
 const cellOf = (v: number, origin: number, size: number): number => Math.max(0, Math.min(size - 1, Math.floor((v - origin) / CELL)));
 
-export function createTerrain(def: Pick<RoomDef, 'rock' | 'propRock'>): Terrain {
+export function createTerrain(def: Pick<RoomDef, 'rock' | 'propRock'> & Partial<Pick<RoomDef, 'low' | 'terrain'>>): Terrain {
   const n = def.rock.length + def.propRock.length;
   const x1 = new Float64Array(n), y1 = new Float64Array(n), x2 = new Float64Array(n), y2 = new Float64Array(n);
   let lox = Infinity, loy = Infinity, hix = -Infinity, hiy = -Infinity;
@@ -44,6 +48,9 @@ export function createTerrain(def: Pick<RoomDef, 'rock' | 'propRock'>): Terrain 
     lox = Math.min(lox, s[0], s[2]); hix = Math.max(hix, s[0], s[2]);
     loy = Math.min(loy, s[1], s[3]); hiy = Math.max(hiy, s[1], s[3]);
   }
+  const low = new Uint8Array(n);
+  for (const k of def.low ?? []) low[k] = 1;
+  const water = def.low?.length ? Uint8Array.from((def.terrain ?? []).join(''), (ch) => (ch === '~' ? 1 : 0)) : new Uint8Array(0);
   const x0 = n ? lox : 0, y0 = n ? loy : 0;
   const gw = n ? Math.floor((hix - lox) / CELL) + 1 : 1, gh = n ? Math.floor((hiy - loy) / CELL) + 1 : 1;
   const start = new Int32Array(gw * gh + 1);
@@ -59,7 +66,7 @@ export function createTerrain(def: Pick<RoomDef, 'rock' | 'propRock'>): Terrain 
   for (let c = 0; c < gw * gh; c++) start[c + 1] += start[c];
   const items = new Int32Array(start[gw * gh]), used = new Int32Array(gw * gh);
   each((c, k) => { items[start[c] + used[c]++] = k; });
-  return { n, x1, y1, x2, y2, x0, y0, gw, gh, start, items, out: new Int32Array(n), stamp: new Uint32Array(n), mark: 0 };
+  return { n, x1, y1, x2, y2, low, water, x0, y0, gw, gh, start, items, out: new Int32Array(n), stamp: new Uint32Array(n), mark: 0 };
 }
 
 /** A new query's mark, starting the stamps over if the counter has run out. */

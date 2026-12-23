@@ -20,7 +20,7 @@ Output (x, y and lengths in u, heights in metres): {G, size, floors, instances, 
   midpoint, in corners) and o (the id of an edge override on it, if any).
 The greybox page (game/.../lab/kit3d.ts) and the map editor (game/.../editor/) draw it. Scene format: tools/kit/README.md.
 """
-import itertools, json, math, os, random, re, runpy, sys
+import collections, itertools, json, math, os, random, re, runpy, sys
 from shapely.geometry import Polygon, Point, LineString, box
 from shapely.ops import unary_union
 
@@ -1289,60 +1289,83 @@ def compile_scene(sc):
         k4 = lambda p: (round(p[0], 4), round(p[1], 4))
         groups = {}
         for s in cand: groups.setdefault((s[2], s[3]), []).append(s)
+        runs = []
         for (tg, lower), ss in groups.items():
             start = {k4(s[0]): s for s in ss}; ends = {k4(s[1]) for s in ss}
             used = set()
-            heads = [s for s in ss if k4(s[0]) not in ends] or ss[:1]
-            for h0 in heads:
+            for h0 in [s for s in ss if k4(s[0]) not in ends] or ss[:1]:
                 if id(h0) in used: continue
                 chain, s = [], h0
                 while s is not None and id(s) not in used:
                     used.add(id(s)); chain.append(s); s = start.get(k4(s[1]))
-                pts = [chain[0][0]] + [c[1] for c in chain]
-                if len(chain) < 3: continue      # a single step is fine as straight pieces
-                for c in chain: segs.remove(c)
-                # the arc through the run's angles, unwrapped along the chain
-                angs = [math.atan2(p[1] - cy, p[0] - cx) for p in pts]
-                for i in range(1, len(angs)):
-                    while angs[i] - angs[i - 1] > math.pi: angs[i] -= 2 * math.pi
-                    while angs[i] - angs[i - 1] < -math.pi: angs[i] += 2 * math.pi
-                a0, a1 = angs[0], angs[-1]
-                if is_line:     # straight from the run's first point to its last
-                    (sx, sy), (ex, ey) = pts[0], pts[-1]
-                    mk = lambda k: [pts[0]] + [(sx + (ex - sx) * t / k, sy + (ey - sy) * t / k) for t in range(1, k)] + [pts[-1]]
-                    span = math.hypot(ex - sx, ey - sy)
+                if len(chain) >= 3: runs.append((tg, lower, chain))      # a single step is fine as straight pieces
+        # an end where only this circle's own edges meet goes on the circle too: a full circle's first point straight out, and
+        # two grounds joining on the rim along their seam (a level edge, whose end moves with it). An end that any other
+        # edge shares stays on the lattice, and so does a run too short to bend
+        rim = {}
+        if not is_line:
+            at = lambda ss_: collections.Counter(k4(e) for s in ss_ for e in s[:2])
+            own, every = at(s for _, _, chain in runs for s in chain), at(segs + sweeps)
+            bent = {id(s) for _, _, chain in runs for s in chain}
+            for p in sorted({k4(e) for _, _, chain in runs for e in (chain[0][0], chain[-1][1])}):
+                seams = [s for s in segs if p in (k4(s[0]), k4(s[1])) and abs(T[s[2]]['h'] - s[3]) < 1e-6 and id(s) not in bent] if every[p] == 3 else []
+                if own[p] != 2 or every[p] != 2 + len(seams): continue
+                d = math.hypot(p[0] - cx, p[1] - cy)
+                if not seams: rim[p] = (cx + (p[0] - cx) * r / d, cy + (p[1] - cy) * r / d); continue
+                s = seams[0]; end = 0 if k4(s[0]) == p else 1; q = s[1 - end]
+                L = math.hypot(p[0] - q[0], p[1] - q[1]); ux, uy = (p[0] - q[0]) / L, (p[1] - q[1]) / L
+                b = ux * (p[0] - cx) + uy * (p[1] - cy); disc = b * b - d * d + r * r      # where the seam's line crosses the circle
+                if disc < 0: continue
+                t = min((-b - math.sqrt(disc), -b + math.sqrt(disc)), key=abs)
+                if abs(t) > tol or L + t < 0.1: continue
+                was = tuple(v for e in s[:2] for v in k4(e)); s[end] = rim[p] = (p[0] + ux * t, p[1] + uy * t)
+                if was in low_of: low_of[tuple(v for e in s[:2] for v in k4(e))] = low_of[was]
+        on_rim = lambda p: rim.get(k4(p), p)
+        for tg, lower, chain in runs:
+            pts = [chain[0][0]] + [c[1] for c in chain]
+            for c in chain: segs.remove(c)
+            # the arc through the run's angles, unwrapped along the chain
+            angs = [math.atan2(p[1] - cy, p[0] - cx) for p in [on_rim(pts[0])] + pts[1:-1] + [on_rim(pts[-1])]]
+            for i in range(1, len(angs)):
+                while angs[i] - angs[i - 1] > math.pi: angs[i] -= 2 * math.pi
+                while angs[i] - angs[i - 1] < -math.pi: angs[i] += 2 * math.pi
+            a0, a1 = angs[0], angs[-1]
+            if is_line:     # straight from the run's first point to its last
+                (sx, sy), (ex, ey) = pts[0], pts[-1]
+                mk = lambda k: [pts[0]] + [(sx + (ex - sx) * t / k, sy + (ey - sy) * t / k) for t in range(1, k)] + [pts[-1]]
+                span = math.hypot(ex - sx, ey - sy)
+            else:
+                mk = lambda k: [on_rim(pts[0])] + [(cx + r * math.cos(a0 + (a1 - a0) * t / k), cy + r * math.sin(a0 + (a1 - a0) * t / k)) for t in range(1, k)] + [on_rim(pts[-1])]
+                span = abs(a1 - a0) * r
+            fits = lambda arc: all(1.4 <= math.hypot(b[0] - a[0], b[1] - a[1]) * G <= 2.6 for a, b in zip(arc, arc[1:]))
+            k0 = max(1, round(span * G / 2.0))                       # sections of about 2 u; sweeps fit 1.4 to 2.6
+            arc = next((mk(k) for k in sorted(range(max(1, k0 - 3), k0 + 4), key=lambda k: abs(k - k0)) if fits(mk(k))), mk(k0))
+            # the ground between the stepped edge and the arc: on the higher side of the arc it's the upper terrace's
+            z = make_valid(Polygon(pts + arc[::-1]))
+            mid = len(arc) // 2; p, q = arc[mid - 1], arc[mid]
+            ux, uy = q[0] - p[0], q[1] - p[1]
+            up_inside = True if is_line else (ux * (cy - p[1]) - uy * (cx - p[0])) < 0      # the higher (left) side faces the centre
+            lowg = [g for g in T if g != tg and abs(T[g]['h'] - lower) < 1e-6]      # (never the run's own terrace: at a seam both sides are at one height)
+            for piece in getattr(z, 'geoms', [z]):
+                if piece.geom_type != 'Polygon' or piece.area < 1e-9: continue
+                rp = piece.representative_point()
+                if is_line:     # on the line's higher (left) side: the compiler's edges keep the upper side at cross <= 0
+                    inside = ((pts[-1][0] - pts[0][0]) * (rp.y - pts[0][1]) - (pts[-1][1] - pts[0][1]) * (rp.x - pts[0][0])) < 0
                 else:
-                    mk = lambda k: [pts[0]] + [(cx + r * math.cos(a0 + (a1 - a0) * t / k), cy + r * math.sin(a0 + (a1 - a0) * t / k)) for t in range(1, k)] + [pts[-1]]
-                    span = abs(a1 - a0) * r
-                fits = lambda arc: all(1.4 <= math.hypot(b[0] - a[0], b[1] - a[1]) * G <= 2.6 for a, b in zip(arc, arc[1:]))
-                k0 = max(1, round(span * G / 2.0))                       # sections of about 2 u; sweeps fit 1.4 to 2.6
-                arc = next((mk(k) for k in sorted(range(max(1, k0 - 3), k0 + 4), key=lambda k: abs(k - k0)) if fits(mk(k))), mk(k0))
-                # the ground between the stepped edge and the arc: on the higher side of the arc it's the upper terrace's
-                z = make_valid(Polygon(pts + arc[::-1]))
-                mid = len(arc) // 2; p, q = arc[mid - 1], arc[mid]
-                ux, uy = q[0] - p[0], q[1] - p[1]
-                up_inside = True if is_line else (ux * (cy - p[1]) - uy * (cx - p[0])) < 0      # the higher (left) side faces the centre
-                lowg = [g for g in T if g != tg and abs(T[g]['h'] - lower) < 1e-6]      # (never the run's own terrace: at a seam both sides are at one height)
-                for piece in getattr(z, 'geoms', [z]):
-                    if piece.geom_type != 'Polygon' or piece.area < 1e-9: continue
-                    rp = piece.representative_point()
-                    if is_line:     # on the line's higher (left) side: the compiler's edges keep the upper side at cross <= 0
-                        inside = ((pts[-1][0] - pts[0][0]) * (rp.y - pts[0][1]) - (pts[-1][1] - pts[0][1]) * (rp.x - pts[0][0])) < 0
-                    else:
-                        inside = Point(cx, cy).distance(rp) < r
-                    pb = piece.buffer(0.05)
-                    near_i = [i for i in tree.query(pb) if cells[i][1].intersects(pb)]
-                    if inside == up_inside: to = tg
-                    else:
-                        share = {g: sum(cells[i][1].intersection(pb).area for i in near_i if cells[i][0] == g) for g in lowg}
-                        to = max(share, key=share.get) if share else None
-                    for i in near_i:
-                        if cells[i][1].intersects(piece): cells[i][1] = cells[i][1].difference(piece)
-                    if to: cells.append([to, piece])     # not in the index: a later piece of the same arc never overlaps it
-                lg = max(lowg, key=lambda g: sum(1 for c in chain if low_of.get((round(c[0][0], 4), round(c[0][1], 4), round(c[1][0], 4), round(c[1][1], 4))) == g)) if lowg else None
-                for a, b in zip(arc, arc[1:]):
-                    if lg: low_of[(round(a[0], 4), round(a[1], 4), round(b[0], 4), round(b[1], 4))] = lg
-                    sweeps.append([a, b, tg, lower, ('sweep', rd['id'])])
+                    inside = Point(cx, cy).distance(rp) < r
+                pb = piece.buffer(0.05)
+                near_i = [i for i in tree.query(pb) if cells[i][1].intersects(pb)]
+                if inside == up_inside: to = tg
+                else:
+                    share = {g: sum(cells[i][1].intersection(pb).area for i in near_i if cells[i][0] == g) for g in lowg}
+                    to = max(share, key=share.get) if share else None
+                for i in near_i:
+                    if cells[i][1].intersects(piece): cells[i][1] = cells[i][1].difference(piece)
+                if to: cells.append([to, piece])     # not in the index: a later piece of the same arc never overlaps it
+            lg = max(lowg, key=lambda g: sum(1 for c in chain if low_of.get((round(c[0][0], 4), round(c[0][1], 4), round(c[1][0], 4), round(c[1][1], 4))) == g)) if lowg else None
+            for a, b in zip(arc, arc[1:]):
+                if lg: low_of[(round(a[0], 4), round(a[1], 4), round(b[0], 4), round(b[1], 4))] = lg
+                sweeps.append([a, b, tg, lower, ('sweep', rd['id'])])
 
     if rounds:
         floors = {g: [] for g in floors}

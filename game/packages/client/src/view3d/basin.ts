@@ -26,10 +26,10 @@ import { BucketChain, NOISE, RING, WATER_VERTEX, basinModel, running, waterWell 
 const FULL = 1.05, FIRST = 0.16;
 /** u the sheet's outline is from the basin's middle: up to the wall. */
 const SHEET = 17.2;
-/** The well's light on the stone round it: its colour, u out over the floor of its ring, u up the inside of the vessels, and u out over the grass. */
-const LIGHT = 0x2a92ff, GLOW = 4.2, GLOW_UP = 1, GLOW_OUT = 7.5;
+/** The well's light on the stone round it: its colour, u out over the floor of its ring, u up the inside of the vessels, and u out over the grass: faint there, and soon gone, or it would read as a pond round the well. */
+const LIGHT = 0x2a92ff, GLOW = 4.2, GLOW_UP = 1, GLOW_OUT = 5.7;
 /** The light the mended well throws on the steps and the grass: from the ring's middle and from in front of it (u out from the well, u up, how strong, how far it reaches). */
-const THROWS = [[0, 0, 3, 50, 12], [2.6, 4, 2.6, 26, 7]] as const;
+const THROWS = [[0, 0, 2.6, 44, 6], [1.4, 2.8, 2.4, 12, 4]] as const;
 /** Clumps of sedge in the mud, u from the basin's middle, and the share of its water that hides them. */
 const SEDGE = [[-9.5, -8], [-4.5, -10.5], [4, -11.5], [-12.5, 1.5], [-6, 6.5], [1.5, 9.5], [9, 5.5], [-1, -4], [12, -3.5]] as const, DROWNED = 0.75;
 /** The chain of buckets, u from the well (greybox.py `bucket-chain`), and u back from it to the solid ground it stands level with. */
@@ -232,7 +232,7 @@ function glowing(): THREE.Group {
   });
   const g = new THREE.Group(), floor = new THREE.Mesh(new THREE.CircleGeometry(GLOW, 32).rotateX(-Math.PI / 2), mat('0.62 * smoothstep(0.5, 0.0, length(vUv - 0.5))'));
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(RING.out - RING.r, RING.out - RING.r, GLOW_UP, 32, 1, true), mat('0.5 * (1.0 - vUv.y)'));
-  const grass = new THREE.Mesh(new THREE.CircleGeometry(GLOW_OUT, 40).rotateX(-Math.PI / 2), mat('0.6 * smoothstep(0.5, 0.2, length(vUv - 0.5))'));
+  const grass = new THREE.Mesh(new THREE.CircleGeometry(GLOW_OUT, 40).rotateX(-Math.PI / 2), mat('0.16 * smoothstep(0.5, 0.32, length(vUv - 0.5))'));
   grass.position.y = 0.12;
   floor.position.y = RING.floor + 0.03; wall.position.y = RING.floor + GLOW_UP / 2;
   g.add(floor, wall, grass);

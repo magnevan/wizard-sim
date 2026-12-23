@@ -143,6 +143,26 @@ describe('a ward against effects', () => {
     expect(drain('water')).toBeCloseTo(drain('lightning'), 6);
   });
 
+  it('a one-Cold ward pays for a quarter of a full rune, and a plain Shield makes knockdown rarer', () => {
+    const w = createWorld(1, 1, { dummies: false }), s = w.seats, cold = new Uint8Array(N_EL); cold[EL.cold - 1] = 1;
+    s.ward[0] = WARD.ward; s.wardBy[0] = 0; s.wardEls[EL.shield - 1] = 1; s.wardEls[EL.cold - 1] = 1;
+    const before = s.conc[0];
+    applyHit(w, 0, cold, 0, { scale: 1, heal: false, scald: false, freeze: false, source: -1, dirX: 1, dirY: 0, push: 0 });
+    expect(before - s.conc[0]).toBeCloseTo(2.5, 1);
+    const floors = (warded: boolean) => {
+      const v = createWorld(1, 1, { dummies: false }), c = new Uint8Array(N_EL); c[EL.earth - 1] = 1;
+      let n = 0;
+      for (let k = 0; k < 2000; k++) {
+        v.seats.ward[0] = warded ? WARD.ward : WARD.none; v.seats.wardBy[0] = -1; v.seats.wardHp[0] = 60; v.seats.wardEls[EL.shield - 1] = 1;
+        v.bodies.hp[0] = 100; v.bodies.down[0] = 0;
+        applyHit(v, 0, c, 0, { scale: 1, heal: false, scald: false, freeze: false, source: -1, dirX: 1, dirY: 0, push: 0 });
+        if (v.bodies.down[0]) n++;
+      }
+      return n / 2000;
+    };
+    expect(floors(true)).toBeLessThan(floors(false) - 0.2);
+  });
+
   it('a ward of another element lets the whole effect through', () => {
     expect(hitOnce(['shield', 'fire'], 'cold').chill[0]).toBeCloseTo(hitOnce([], 'cold').chill[0], 6);
   });

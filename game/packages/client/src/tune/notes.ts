@@ -201,7 +201,7 @@ add('shapes', {
   patchRadius: { text: 'Radius (u) of floors, rain, fog, steam and caltrops with one rune. Each extra adds 0.4.', reach: 'fire/place water/place cold/place ice/place steam/place', works: 'perks.lingerSize shapes.lingerPerRune' },
   springLife: { text: 'Healing spring duration (s), whatever its runes.', reach: 'life/place', works: 'perks.lingerLife combat.healPerLife' },
   patchLife: { text: 'Fog and steam cloud duration (s). Steam gains some per extra rune.', reach: 'cold/place steam/place ice/place+cold', works: 'shapes.lingerPerRune perks.lingerLife' },
-  lingerPerRune: { text: 'Extra duration per extra rune for steam, caltrops and puddles (0.2 = +20%). Not fire, fog, rain or springs.', reach: 'water/place ice/place steam/place', works: 'surface.fire shapes.patchLife shapes.caltropLife surface.water surface.ice' },
+  lingerPerRune: { text: 'Extra duration per extra rune for steam, caltrops and puddles (0.2 = +20%). Not fire, fog, rain or springs.', reach: 'water/place ice/place steam/place', works: 'shapes.patchLife shapes.caltropLife surface.water' },
   rainLife: { text: 'Rain duration (s) with one Water.', reach: 'water/place ice/place+water', works: 'shapes.rainPerRune surface.water perks.lingerLife' },
   rainPerRune: { text: 'Extra rain duration (s) per extra Water.', reach: 'water/place ice/place+water', works: 'shapes.rainLife' },
   delayedBlast: { text: 'Delay (s) before a Geyser or Arcane blast goes off.', reach: 'earth/place arcane/place', works: 'shapes.geyserPower shapes.arcaneBlast' },
@@ -625,8 +625,8 @@ add('sink', {
 // ---- Surfaces ----
 add('surface', {
   water: { text: 'Puddle duration (s) after the rain ends.', reach: 'water/place guard:tide', works: 'shapes.rainLife shapes.rainPerRune' },
-  ice: { text: 'Ice floor duration (s).', reach: 'cold/place ice/place weapon:cold guard:rime', works: 'shapes.lingerPerRune surface.iceChill perks.lingerLife' },
-  fire: { text: 'Fire floor duration (s).', reach: 'fire/place', works: 'shapes.lingerPerRune status.burnFloorRate perks.lingerLife' },
+  ice: { text: 'Ice floor duration (s).', reach: 'cold/place ice/place weapon:cold guard:rime', works: 'surface.iceChill perks.lingerLife' },
+  fire: { text: 'Fire floor duration (s).', reach: 'fire/place', works: 'status.burnFloorRate perks.lingerLife' },
   iceChill: { text: 'Chill a second from standing on ice floors.', reach: 'cold/place ice/place weapon:cold guard:rime', works: 'status.chillPool status.chillDecay surface.ice' },
   steamRadius: { text: 'Max radius (u) of the steam from fire on a puddle.', reach: 'fire/place water/place', works: 'surface.steamLife shapes.patchRadius' },
   steamLife: { text: 'Duration (s) of the steam from fire on a puddle.', reach: 'fire/place water/place', works: 'surface.steamRadius' },

@@ -78,15 +78,17 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
     const spared = src < MAX_SEATS && shapes(w, src) && b.team[i] === b.team[src];
     const arcane = o.p && strikes && i < MAX_SEATS && !spared ? disruptShare(o.p.counts, o.p.at) : 0;
     if (arcane > 0) disruptSeat(w, i, blow.dmg * arcane * DISRUPT.blow);
+    let past = 1; // the share a general ward lets through, of the shove too
     if (strikes && !blow.met) {
-      const d = softenBlow(w, i, slabBlock(w, i, physical(i))); // after the elements
+      const whole = slabBlock(w, i, physical(i)), d = softenBlow(w, i, whole); // after the elements
+      if (whole > 0) past = d / whole;
       if (d <= 0 && blow.dmg > 0) blow.stopped = true; // only a slab returns 0 for a real blow
       b.hp[i] -= d;
       if (dealt <= 0) { b.lastEl[i] = o.look || EL.earth; b.lastMix[i] = 0; }
       b.lastHit[i] = tick; b.lastDX[i] = ux; b.lastDY[i] = uy; b.lastKind[i] = HIT_KIND.melee;
       dealt += d;
     }
-    if (!heal && !blow.stopped) addKnock(w, i, ux, uy, o.knock);
+    if (!heal && !blow.stopped) addKnock(w, i, ux, uy, o.knock * past);
     hitEvent(w, i, dealt, o.look, src);
   }
   if (!o.arc || o.arc[0] === 0) w.events.push({ tick, kind: 'move', who: src, x, y, x2: x + dx * o.reach, y2: y + dy * o.reach, text: o.move, look: o.look, amount: o.reach, ...(o.arc ? (nobodyNear(w, src, x, y, o.reach) ? { met: 0 } : {}) : { met }) });

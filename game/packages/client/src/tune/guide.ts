@@ -116,10 +116,10 @@ function shield(s: Spell): HowLine[] {
   if (s.cast === 'self') {
     if (has('earth')) return [['HP', '{structures.wardHp}, + {structures.wardHpPerRune} per rune besides Shield, split over {structures.slabs} slabs.'], ['Block', 'Each hit wears one slab, which stops up to {structures.slabAllowance} × the HP it has left.'], ['Cost', 'A Binding, no Concentration.'], ['Weakness', 'Hits with Arcane in them pass through, archers\' arrows too.']];
     const upkeep = '{structures.idleDrain} × {structures.wardDrainMult} Concentration a second';
-    if (!els.length) return [['Block', '{structures.wardSoftens} of all damage but Arcane.'], ['Cost', `${upkeep}, + {casting.wardGeneral} per point blocked.`]];
+    if (!els.length) return [['Block', '{structures.wardSoftens} of all damage and effects but Arcane.'], ['Cost', `${upkeep}, + {casting.wardGeneral} per point blocked. Cold and Water runes count as {casting.wardRune} damage.`]];
     const mend: HowLine[] = has('life') ? [['Healing', '{structures.mendPerSec} HPS to the wearer, however many Life runes.']] : [];
     if (els.every((e) => e === 'life')) return [...mend, ['Cost', `${upkeep}.`]];
-    return [...mend, ['Block', has('arcane') ? '{structures.wardSoftens} of disruption, not Arcane damage. Two runes let through half as much as one, three a third.' : '{structures.wardSoftens} of its own elements. Two runes let through half as much as one, three a third. Physical hits pass.'], ['Cost', `${upkeep}, + {casting.wardSpecific} per point of its elements that gets through.`]];
+    return [...mend, ['Block', has('arcane') ? '{structures.wardSoftens} of disruption, not Arcane damage. Two runes let through half as much as one, three a third.' : '{structures.wardSoftens} of its own elements, damage and effects. Two runes let through half as much as one, three a third. Physical hits pass.'], ['Cost', `${upkeep}, + {casting.wardSpecific} per point of its elements that gets through. Cold and Water runes count as {casting.wardRune} damage.`]];
   }
   if (has('earth')) {
     const out: HowLine[] = [['HP', '{structures.rockHp} per piece, + {structures.rockHpPerRune} per extra Earth. ' + `${pieces} pieces.`], ['Duration', '{structures.rockLife} s, + {structures.rockLifePerEarth} s per extra Earth.'], ['Cost', 'A Binding, no Concentration.']];

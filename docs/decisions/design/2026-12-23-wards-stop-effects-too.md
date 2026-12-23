@@ -13,4 +13,4 @@ topic: Spell grammar and elements
 
 **Rejected.** A matching ward that makes you immune: effects are amounts, not switches. Leaving it: you'd have to know which effect each ward happened to cover.
 
-**Record.** Thread "Decide how spells scale with runes", 2026-12-23. Floors (a puddle, ice underfoot, fire) aren't hits, so a ward doesn't change what they do to you, except that a Fire ward resists the burn.
+**Record.** Thread "Decide how spells scale with runes", 2026-12-23. The first chill slows most, so a quarter of the chill is more than a quarter of the slow: one Cold rune slows a bare wizard by 52 %, and by 31 % behind a plain Shield. A blow's shove and burn are cut by a plain Shield as its damage is. Floors and rain aren't hits, so a ward doesn't change what they do to you, except that a Fire ward resists the burn.

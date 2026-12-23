@@ -134,13 +134,15 @@ function strike(w: World, src: number, t: number, dmg: number, knock: number, dx
     if (any) applyHit(w, src, coat, 0, { scale: 0.5, heal: false, scald: false, freeze: false, source: t, dirX: -dx, dirY: -dy, push: 0 });
     if (d <= 0) { w.events.push({ tick: w.clock[0], kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' }); return; }
   }
-  d = softenBlow(w, t, d); // a general ward softens the blow
+  const whole = d;
+  d = softenBlow(w, t, d); // a general ward softens the blow, and its shove and burn with it
+  const past = whole > 0 ? d / whole : 1;
   b.hp[t] -= d;
   b.lastHit[t] = w.clock[0];
   // an ally's blow is what an enemy dies of: plain, physical, along the blow (the view picks the death from these)
   if (b.kind[src] === KIND.ally) { b.lastEl[t] = EL.earth; b.lastMix[t] = 0; b.lastKind[t] = HIT_KIND.melee; b.lastDX[t] = dx; b.lastDY[t] = dy; }
-  addKnock(w, t, dx, dy, knock);
-  if (burn && !(t < MAX_SEATS && unburnable(w, t))) ignite(w, t, burn[0], src, T(burn[1]));
+  addKnock(w, t, dx, dy, knock * past);
+  if (burn && !(t < MAX_SEATS && unburnable(w, t))) ignite(w, t, burn[0] * past, src, T(burn[1]));
   w.events.push({ tick: w.clock[0], kind: 'hit', who: t, x: b.x[t], y: b.y[t], amount: d, look: 0 });
 }
 

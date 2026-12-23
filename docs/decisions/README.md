@@ -46,6 +46,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [Chill slows by half from one rune and by 80 % at most](design/2026-12-23-chill-is-worth-the-damage.md)
 - 2026-12-23 · [Every glyph goes off three times, and runes make each blast stronger](design/2026-12-23-glyphs-go-off-three-times.md)
 - 2026-12-23 · [Fire patches, fogs and springs get stronger and wider with runes, not longer](design/2026-12-23-ground-spells-last-the-same.md)
+- 2026-12-23 · [Extra Earth keeps you down longer](design/2026-12-23-more-earth-longer-knockdown.md)
 - 2026-12-23 · [Playtest notes: stronger wards, faster walking, no range limits](design/2026-12-23-playtest-numbers.md)
 - 2026-12-23 · [A steam cloud hurts nobody](design/2026-12-23-steam-cloud-harmless.md)
 - 2026-12-23 · [Every rune of a ward adds as much as the first](design/2026-12-23-wards-count-every-rune.md)

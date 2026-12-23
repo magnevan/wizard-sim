@@ -879,7 +879,6 @@ export const TERRAIN = -2;
 export const SURVIVE_ROCK: readonly Seg[] = ROOMS.survive.rock;
 /** Where survive's portals open: at the back of each gate funnel. */
 export const SURVIVE_GATES: readonly (readonly [number, number])[] = ROOMS.survive.portals;
-export const ALTAR_SPOTS: readonly (readonly [number, number])[] = ROOMS.survive.altars;
 
 /** Element `id` at its usual full size: runes, or for Shield old rune units (concMax converts), or for Sigil Bindings. */
 const fullRunes = (id: number): number =>
@@ -956,7 +955,7 @@ export function runeRate(w: World, i: number, id: number, full: number): number 
  */
 export function createWorldWith(mode: Mode, seed: number, players: number, opts: WorldOpts = {}): World {
   const room = opts.room ?? 'sanctum', def = ROOMS[room], dims = ROOM_DIMS[room], cells = dims.gw * dims.gh;
-  const win = navWindow(dims), winCells = win[0] * win[1];
+  const [ww, wh, snap] = navWindow(dims), win = mode.navRoom ? [dims.gw, dims.gh, snap] : [ww, wh, snap], winCells = win[0] * win[1];
   const w: World = {
     dims, def, terrain: createTerrain(def), mode, starts: def.starts,
     clock: new Uint32Array([0, seed >>> 0]), rng: createRng(seed),

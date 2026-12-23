@@ -242,6 +242,47 @@ function clearLine(w: World, ax: number, ay: number, bx: number, by: number): bo
   return true;
 }
 
+// Steps to a spot from everywhere in a room, round its own rock: kept like the rock marks above (they follow from the
+// terrain and the spot alone), for the few spots a bot is sent to.
+const WAYS_KEPT = 12;
+const ways: { terrain: Terrain; dims: Dims; goal: number; steps: Int32Array }[] = [];
+function stepsTo(w: World, goal: number): Int32Array {
+  const d = w.dims, seen = ways.find((q) => q.terrain === w.terrain && q.dims === d && q.goal === goal);
+  if (seen) return seen.steps;
+  const rock = terrainRock(w), steps = new Int32Array(d.gw * d.gh).fill(INF), todo = new Int32Array(d.gw * d.gh);
+  let end = 1;
+  steps[goal] = 0; todo[0] = goal;
+  for (let at = 0; at < end; at++) {
+    const c = todo[at], cx = c % d.gw, cy = (c - cx) / d.gw;
+    for (let q = 0; q < 4; q++) {
+      const nx = cx + NBX[q], ny = cy + NBY[q], n = ny * d.gw + nx;
+      if (nx < 0 || ny < 0 || nx >= d.gw || ny >= d.gh || rock[n] === ROCK || steps[n] < INF) continue;
+      steps[n] = steps[c] + 1; todo[end++] = n;
+    }
+  }
+  if (ways.length >= WAYS_KEPT) ways.shift();
+  ways.push({ terrain: w.terrain, dims: d, goal, steps });
+  return steps;
+}
+
+/** Where body `i` walks next to reach (x, y) round the room's rock: the spot itself once nothing stands between. For bots. */
+export function wayTo(w: World, i: number, x: number, y: number): [number, number] {
+  const b = w.bodies, gw = w.dims.gw;
+  if (clearLine(w, b.x[i], b.y[i], x, y)) return [x, y];
+  const steps = stepsTo(w, gridY(w, y) * gw + gridX(w, x));
+  let c = gridY(w, b.y[i]) * gw + gridX(w, b.x[i]);
+  for (let n = 0; n < 3; n++) { // a few cells ahead, so it doesn't waver between two
+    const cx = c % gw, cy = (c - cx) / gw;
+    let best = c;
+    for (let q = 0; q < 8; q++) {
+      const nx = cx + NBX[q], ny = cy + NBY[q], k = ny * gw + nx;
+      if (nx >= 0 && ny >= 0 && nx < gw && ny < w.dims.gh && steps[k] < steps[best]) best = k;
+    }
+    c = best;
+  }
+  return [centreX(w, c), centreY(w, c)];
+}
+
 /** Enemy `i`'s cell in seat `seat`'s window, or -1 when it stands outside the window. */
 function winCell(w: World, i: number, seat: number): number {
   const n = w.nav, lx = gridX(w, w.bodies.x[i]) - n.origin[seat * 2], ly = gridY(w, w.bodies.y[i]) - n.origin[seat * 2 + 1];

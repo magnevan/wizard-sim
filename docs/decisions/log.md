@@ -1711,6 +1711,7 @@ After playing the dead zone, the user: switching modes mid-gesture broke what th
 - **Pressed within `structures.arcZone` (3 u) of you, it's the arc to the end** (the ring if you bring it onto yourself). It never becomes a line.
 - **Pressed further out, the first move of `RHYTHM.dragMin` (1 u) decides.** If you, the press point and the cursor lie roughly on one line (within `structures.arcRadial`, the sine of the angle: 0.5 is 30°), you're sizing an arc: it follows the cursor and becomes the ring on you. Any other move is a line from the press point, and it stays a line however near you it comes. Bringing the cursor back to the press point makes it undecided again.
 - **Stored in `seats.dragged`** (0 undecided, 1 line, 2 arc for the rest of the gesture), so no new state and no hash change in rooms without the gesture.
+*(Superseded 2026-12-23: any drag is a line except a pull straight out from beside you; see [Shield walls anywhere](design/2026-12-23-shield-walls-anywhere.md).)*
 - **Rejected:** deciding continuously (an arc sized outward, then swung sideways, would turn into a line from the press point), and a line turning into the ring on you (the doorway case again). Sigil keeps its line-to-motes switch on you (#15).
 
 ## 2026-11-22: A weapon's extras change its material (explorations/2026-11-21-elemental-weapons.md)

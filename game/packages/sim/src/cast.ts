@@ -254,6 +254,9 @@ const aimFace = (w: World, i: number) => (possessed(w, i) ? possession(w).face(w
 /** Would Force plant a turret? It's placed: held to aim, it goes at the cursor on release. */
 const forcePlaces = (w: World, i: number) => { if (w.seats.queueLen[i] === 0) return false; const sh = compile(queueOf(w, i), 'force').shape; return sh === 'turret'; };
 
+/** How far off a spell can be placed: a Shield wall anywhere you can point, Blink its own range, the rest placeRange. why: design/2026-12-23-shield-walls-anywhere */
+export const placeReach = (spec: SpellSpec): number => (spec.shape === 'blink' ? STRUCT.blinkRange : spec.shape === 'arcwall' || spec.shape === 'drawnwall' ? Infinity : SHAPES.placeRange);
+
 /** The target point for Place (and Blink): the aim point, at most `range` away. */
 function target(w: World, i: number, range = SHAPES.placeRange): [number, number] {
   if (possessed(w, i)) return possession(w).target(w, i);
@@ -314,21 +317,22 @@ const placeOnYou = (w: World, i: number): boolean => aimOnYou(w, i) && madeOnYou
 const shieldPlace = (w: World, i: number): boolean => !possessed(w, i) && w.seats.queueLen[i] > 0 && compile(queueOf(w, i), 'place').form === EL.shield;
 
 /**
- * Is the move from the press to the cursor roughly straight toward or away from you (you, the press and the cursor in
- * a line, within STRUCT.arcRadial)? Then the player is sizing an arc, not drawing a line.
+ * Was it pressed on you, or beside you (within STRUCT.arcZone) and moved roughly straight toward or away from you (within
+ * STRUCT.arcRadial)? Then the player is sizing an arc, not drawing a line.
  */
-function radial(w: World, i: number): boolean {
+function sizesArc(w: World, i: number): boolean {
   const s = w.seats, b = w.bodies;
   const ux = s.holdX[i] - b.x[i], uy = s.holdY[i] - b.y[i], vx = b.x[i] + s.aimX[i] - s.holdX[i], vy = b.y[i] + s.aimY[i] - s.holdY[i];
   const lu = len(ux, uy), lv = len(vx, vy);
-  return lu < 1e-6 || lv < 1e-6 || Math.abs(ux * vy - uy * vx) / (lu * lv) <= STRUCT.arcRadial;
+  if (lu > STRUCT.arcZone) return false;
+  return lu <= SHAPES.selfAim || lv < 1e-6 || Math.abs(ux * vy - uy * vx) / (lu * lv) <= STRUCT.arcRadial;
 }
 
 /** Arcane alone on yourself: the dispel, which may land on the ally under the cursor. */
 const dispelOnly = (spec: SpellSpec): boolean => spec.shape === 'self' && spec.counts[EL.arcane - 1] > 0 && spec.counts.every((c, k) => c === 0 || k === EL.arcane - 1);
 
 function release(w: World, i: number, spec: SpellSpec, charge: number): void {
-  const [tx, ty] = target(w, i, spec.shape === 'blink' ? STRUCT.blinkRange : SHAPES.placeRange);
+  const [tx, ty] = target(w, i, placeReach(spec));
   // Self on an ally gives them your Shield ward or Sigil aura (Haste included). Plain elements stay on you.
   const on = spec.shape === 'ward' || spec.shape === 'aura' || dispelOnly(spec) ? selfTarget(w, i) : i;
   if (STRUCTURE_SHAPES.includes(spec.shape)) { castStructure(w, i, spec, aimFace(w, i), tx, ty, w.seats.holdX[i], w.seats.holdY[i], on); return; }
@@ -451,21 +455,20 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
 
   // Shift+LMB is Place, on release: drag while holding for a drawn Place. There's no Area tap to wait out (the ring is the
   // burst aimed at yourself), so a tap places at once; released on yourself, Shield and Sigil raise their ring (onYou).
-  // A Shield Place reads the player's intent once: pressed within STRUCT.arcZone of you it's the
-  // arc (or, on you, the ring) to the end; pressed further out, its first move of dragMin decides: straight toward or away
-  // from you (radial) is the arc, any other way a line, which stays a line even near you (a doorway shut from beside it).
-  // Back at the press point a line is undecided again. A Sigil Place moves between its line and its motes or orbitals on
+  // A Shield Place is the curved arc until its first move of dragMin, which makes it a straight line; that stays a line even
+  // near you (a doorway shut from beside it), and back at the press point it is undecided again. Only pulling straight out
+  // from beside you (sizesArc) goes on as the arc, or on you the ring. A Sigil Place moves between its line and its motes or orbitals on
   // you (placeOnYou).
   if (pressed & BTN.area) {
     s.areaHeld[i] = 0; s.holdX[i] = b.x[i] + s.aimX[i]; s.holdY[i] = b.y[i] + s.aimY[i];
-    s.dragged[i] = shieldPlace(w, i) && len(s.aimX[i], s.aimY[i]) <= STRUCT.arcZone ? DRAG.arc : DRAG.none;
+    s.dragged[i] = DRAG.none;
   }
   let areaCast = 0;
   if (held & BTN.area) {
     s.areaHeld[i]++;
     const moved = len(b.x[i] + s.aimX[i] - s.holdX[i], b.y[i] + s.aimY[i] - s.holdY[i]) > RHYTHM.dragMin;
     if (shieldPlace(w, i)) {
-      if (s.dragged[i] === DRAG.none && moved) s.dragged[i] = radial(w, i) ? DRAG.arc : DRAG.line;
+      if (s.dragged[i] === DRAG.none && moved) s.dragged[i] = sizesArc(w, i) ? DRAG.arc : DRAG.line;
       else if (s.dragged[i] === DRAG.line && !moved) s.dragged[i] = DRAG.none;
     } else if (placeOnYou(w, i)) { s.dragged[i] = DRAG.none; s.holdX[i] = b.x[i] + s.aimX[i]; s.holdY[i] = b.y[i] + s.aimY[i]; }
     else s.dragged[i] = moved ? DRAG.line : DRAG.none; // back at the start: no line after all, the plain glyph
@@ -562,7 +565,6 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       s.bufCast[i] = 0; s.bufTicks[i] = 0;
       // weapons only: any other cast with Sigil in it stays closed, and the queue stays
       if (queued.counts[EL.sigil - 1] && queued.shape !== 'weapon' && sigilWeaponsOnly(w, i)) { w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: EL.sigil, text: 'locked' }); break; }
-      if (w.mode.panesOnly && queued.counts[EL.shield - 1] && queued.shape !== 'arcwall' && queued.shape !== 'drawnwall') { w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: EL.shield, text: 'locked' }); break; }
       if (!stylePays(w, i, queued)) { w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form }); break; } // dry: the queue stays, as with no spell
       startCast(w, i, c);
       // Instant spells (Blink) go off this very tick.

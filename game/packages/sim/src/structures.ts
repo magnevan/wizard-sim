@@ -107,7 +107,7 @@ function arcWall(w: World, src: number, spec: SpellSpec, cx: number, cy: number,
 
 /** The quick arc for a cursor `dist` from you: its radius and half-angle (turns), STRUCT.arcLen long. */
 export function arcShape(dist: number): { r: number; half: number } {
-  const r = Math.max(STRUCT.arcMin, Math.min(SHAPES.placeRange, dist));
+  const r = Math.max(STRUCT.arcMin, dist);
   return { r, half: Math.min(0.5, STRUCT.arcLen / (2 * 6.283185307179586 * r)) }; // length = 2 · half · τ · r
 }
 

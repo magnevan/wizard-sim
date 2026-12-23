@@ -47,10 +47,33 @@ Each script knows one trick and repeats it, and heals itself with Life when it i
 3. **Water at the quay is a picture more than a tool.** One splash before a breath turns a crowd to statues, and it froze 61 to 83 goblins a fight. It also froze the wizards 12 to 31 times, and the fight took 9 to 22 s longer, because a frozen goblin takes no more damage than any other. As the lesson before Cold it needs a reason to want them still: something to reach or to carry while they stand there, or fewer goblins and a clearer look at the first one freezing.
 4. **The refill for Cold belongs to the place, not to the game.** It does little for the second fight, where every goblin is wet and one cast stops several.
 
-The opening's lead took the third point into the plan the same day: the first fight won't be won by killing. Goblins keep walking in until the store is calmed, and a frozen one is one fewer in your way. That is the next grey test.
+## The walk to the store
+
+The opening's lead changed the plan on the third point the same day: the first fight isn't won by killing. Goblins keep walking in over the ice until the store's crystal is calm, and the way there is 35 u up the quay. The room plays this way now; the quay table above is from before.
+
+From the quay's foot to a calm crystal, everybody playing the same way (seconds, health lost by each wizard, goblins that came):
+
+| Wizards | Freeze them with Water, walk on | Just run | Fire on all of them | Blade on all of them |
+|---|---|---|---|---|
+| 1 | 24 s, 15, 8 | 24 s, 68, 8 | not done in 90 s | not done in 90 s |
+| 2 | 23 s, 20, 11 | 24 s, 59, 11 | 41 s, 184, 21 | not done in 90 s |
+| 4 | 25 s, 35, 17 | 23 s, 47, 17 | 42 s, 240, 27 | 42 s, 175, 27 |
+
+- **Freezing is the best way through**, as quick as running for a quarter to three quarters of the health. One splash before a breath stops the whole crowd behind you, and it stays stopped.
+- **Running works and hurts.** One wizard gets there with a third of their health left.
+- **Killing is clearly slow**, because more come.
+- **Each wizard froze once at most.**
+
+Three things had to change to make it so. They would be needed in the harbor too:
+1. **The wind has to slow you.** A wizard walks 5.5 u/s and a goblin 3.2, so without it you're at the door in 6 s and nothing has reached you: running cost no health at all. At half pace the walk takes about 14 s.
+2. **Calming has to take a while**, about 8 s from the first cast to the third. That is when the crowd catches up, and when freezing it pays.
+3. **The first goblins stand along the way**, not out on the ice.
+
+A frozen goblin stays frozen until the store is calm. With the ordinary 4 s freeze the numbers for one wizard come out nearly the same, but each goblin freezes three or four times over; staying is there so that you can see what you've done.
 
 ## Still open
 
 - Whether any of it is fun. A person has to walk it.
 - Placing a circle at your feet chills and scratches you: a crossing costs about 10 health. That can stay as a price for haste or go.
+- With four wizards the gap between freezing and running is small: the crowd is shared, so each loses less by running.
 - The breath crosses white ice as a cold blue band. It is easy to see on stone and fainter on the ice.

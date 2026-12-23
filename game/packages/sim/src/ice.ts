@@ -41,11 +41,17 @@ export const ICE = {
   /** One-rune Cold hits a gust is worth. It does no damage. */
   gustChill: 2,
   /** s after thawing that a wizard can't be frozen again. */
-  thawed: 3,
-  /** The three groups over the ice: how many for one wizard, more a wizard past the first, and where. The first two of all have waded through slush. */
-  groups: [[4, 1, -5, 0], [5, 2, -8, -9], [6, 2, -8, 9]], waded: 2,
-  /** s after which the next group comes even if the last still stands. */
-  groupEvery: 14,
+  thawed: 20,
+  /** Goblins walk in over the ice until the store is calm: how many may be out at once for one wizard, more a wizard past the first, and s between two of them. A frozen one counts. */
+  walkers: [8, 3], every: 4,
+  /** Where the first of them are as you come: x, and u of quay they are spread over, up from the first. And u off to the side the next ones come from. */
+  waiting: [14, 4, 20], off: 24,
+  /** s a frozen goblin has left at least while the store is wild, so it never thaws. */
+  stays: 1,
+  /** The share of their pace a wizard keeps on the quay walking up into the wind, while the store is wild. */
+  wind: 0.5,
+  /** The crystal in the store. Fire calms it: so many casts that reach it, s apart at least, with a wizard this near. Or s of hauling its shutters to by hand, everybody's together. */
+  crystal: [20, -23.7], casts: 3, between: 4, by: 6, haul: 12,
   /** s before the ice breaks by itself once somebody has Cold, and s it cracks before it goes. */
   waits: 20, cracks: 2,
   /** The goblins it goes under: rows, how many in one for one wizard and more a wizard past the first, the first row's x, u between rows and between goblins. */
@@ -77,16 +83,18 @@ export const IS = {
   phase: 0,
   /** Ticks to the next gust, and since the last began plus one (0: none yet). */
   gust: 1, front: 2,
-  /** Groups that have come, and ticks since the last did. */
-  group: 3, since: 4,
+  /** Goblins that have walked in, and ticks since the last did (or since the phase began). */
+  came: 3, since: 4,
   /** 1 once the bay is open water. */
   open: 5,
   /** 1 once somebody has crossed. */
   crossed: 6,
+  /** Fire casts the crystal has had, ticks before the next can count, and ticks of hauling. */
+  heat: 7, warmT: 8, haul: 9,
 } as const;
 
 export const newIce = (): Ice => ({
-  state: new Int32Array(7), wetT: new Int32Array(MAX_BODIES), outX: new Float64Array(MAX_BODIES), outY: new Float64Array(MAX_BODIES), thaw: new Int32Array(MAX_SEATS), blown: new Uint8Array(MAX_BODIES),
+  state: new Int32Array(10), wetT: new Int32Array(MAX_BODIES), outX: new Float64Array(MAX_BODIES), outY: new Float64Array(MAX_BODIES), thaw: new Int32Array(MAX_SEATS), blown: new Uint8Array(MAX_BODIES),
 });
 
 export const onLand = (x: number, y: number): boolean => LAND.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
@@ -122,6 +130,7 @@ export function afloat(w: World, i: number): boolean {
  * False where the cell is no bay (surfaces.ts touchFloor carries on).
  */
 export function touchBay(w: World, c: number, el: number): boolean {
+  if (el === EL.fire && c === cellAt(w, ICE.crystal[0], ICE.crystal[1])) warmCrystal(w);
   if (!bay(w)[c]) return false;
   const s = w.surf, open = w.ice!.state[IS.open];
   const next = el === EL.cold ? (open ? SURF.floe : SURF.none) : el === EL.fire ? (open ? SURF.none : SURF.hole) : s.kind[c];
@@ -137,6 +146,7 @@ export function castOnBay(w: World, counts: Uint8Array, at: number, x: number, y
   const has = (e: number): boolean => counts[at * N_EL + e - 1] > 0, el = has(EL.fire) ? (has(EL.water) ? 0 : EL.fire) : has(EL.cold) || has(EL.ice) ? EL.cold : 0;
   // healing fire warms your friends, not the ice they stand on
   if (!el || (el === EL.fire && has(EL.life))) return;
+  if (el === EL.fire && inside(ICE.crystal[0], ICE.crystal[1])) warmCrystal(w);
   workAdd('bay cast cells', Math.ceil((2 * r) / CELL) * Math.ceil((2 * r) / CELL));
   for (let gy = -r; gy <= r; gy += CELL) for (let gx = -r; gx <= r; gx += CELL) {
     const c = cellAt(w, x + gx, y + gy);
@@ -215,17 +225,35 @@ function tickGust(w: World): void {
   }
 }
 
-function groups(w: World): void {
-  const st = w.ice!.state, n = st[IS.group];
-  st[IS.since]++;
-  if (n === ICE.groups.length) { if (!foes(w)) st[IS.phase] = ICE_PHASE.store; return; }
-  if (n && st[IS.since] < T(ICE.groupEvery) && foes(w) > 1) return;
-  const [size, more, x, y] = ICE.groups[n], count = size + more * (seats(w) - 1);
-  for (let k = 0; k < count; k++) {
-    const i = spawnEnemy(w, ARCH.swarmer, x - (k % 3) * 1.4, y + (Math.floor(k / 3) - 1) * 1.5 + (k % 2) * 0.6);
-    if (i >= 0 && !n && k < ICE.waded) drench(w, i);
+/**
+ * Goblins walk in over the ice, a few out at once, for as long as the store is wild; what freezes out there stays frozen as long.
+ * why: code/2026-12-23-walk-into-the-wind
+ */
+function walkIn(w: World): void {
+  const st = w.ice!.state, b = w.bodies, most = ICE.walkers[0] + ICE.walkers[1] * (seats(w) - 1), [x0, y0, span] = ICE.waiting;
+  let front = 0, lead = -1;
+  for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i] && b.kind[i] === KIND.wizard && (lead < 0 || b.y[i] < b.y[lead])) lead = i;
+  if (lead >= 0) front = b.y[lead];
+  if (!st[IS.came]) for (; st[IS.came] < most; st[IS.came]++) spawnEnemy(w, ARCH.swarmer, x0 - (st[IS.came] % 3) * 2, y0 - (st[IS.came] * span) / most);
+  else if (++st[IS.since] >= T(ICE.every) && foes(w) < most) {
+    // from out of sight, a little ahead of whoever is furthest on
+    if (spawnEnemy(w, ARCH.swarmer, ICE.store[0] - ICE.off, Math.max(-w.dims.h / 2 + 1, front - 3 - (st[IS.came] % 4) * 2)) >= 0) st[IS.came]++;
+    st[IS.since] = 0;
   }
-  st[IS.group]++; st[IS.since] = 0;
+  if (st[IS.warmT]) st[IS.warmT]--;
+  for (let i = MAX_SEATS; i < b.kind.length; i++) if (alive(w, i) && b.frozen[i]) b.frozen[i] = Math.max(b.frozen[i], T(ICE.stays));
+  if (st[IS.heat] >= ICE.casts || st[IS.haul] >= T(ICE.haul)) { st[IS.phase] = ICE_PHASE.store; st[IS.gust] = T(9999); st[IS.since] = 0; }
+}
+
+/** Fire has reached the crystal. */
+function warmCrystal(w: World): void {
+  const st = w.ice!.state, b = w.bodies, [x, y] = ICE.crystal;
+  if (st[IS.phase] !== ICE_PHASE.quay || st[IS.warmT]) return;
+  for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i] && !b.downed[i] && len(b.x[i] - x, b.y[i] - y) <= ICE.by) {
+    st[IS.heat]++; st[IS.warmT] = T(ICE.between);
+    note(w, x, y, 1);
+    return;
+  }
 }
 
 /** The goblins the ice goes under, out on it in rows. */
@@ -293,10 +321,18 @@ function tickWater(w: World): void {
   }
 }
 
+/** The wind down the quay holds back a wizard who walks up it; goblins, low and used to it, it doesn't. */
+function blow(w: World): void {
+  const b = w.bodies;
+  if (w.ice!.state[IS.phase] !== ICE_PHASE.quay) return;
+  for (let i = 0; i < MAX_SEATS; i++) if (alive(w, i) && b.vy[i] < 0 && b.x[i] > LAND[0][0]) b.y[i] -= b.vy[i] * (1 - ICE.wind) * DT;
+}
+
 /** Last in a step: the water and the ice take everyone where they ended up. */
 export function lateIce(w: World): void {
   const b = w.bodies, ice = w.ice!;
   for (let i = 0; i < MAX_SEATS; i++) ice.thaw[i] = b.frozen[i] ? T(ICE.thawed) : Math.max(0, ice.thaw[i] - 1);
+  blow(w);
   keepIce(w);
   tickWater(w);
 }
@@ -308,7 +344,7 @@ export function tickIce(w: World): void {
   const st = w.ice!.state;
   tickGust(w);
   switch (st[IS.phase]) {
-    case ICE_PHASE.quay: groups(w); break;
+    case ICE_PHASE.quay: walkIn(w); break;
     case ICE_PHASE.crack:
       if (++st[IS.since] === 1) setOut(w);
       if (st[IS.since] >= T(ICE.cracks)) { breakUp(w); st[IS.phase] = ICE_PHASE.swim; st[IS.since] = 0; }
@@ -328,13 +364,16 @@ export function tickIce(w: World): void {
 function takeCold(w: World): void {
   const st = w.ice!.state;
   grantRoute(w, EL.cold, 1);
-  st[IS.gust] = T(9999); st[IS.since] = 0;
+  st[IS.since] = 0;
   w.events.push({ tick: w.clock[0], kind: 'fizzle', who: -1, x: ICE.store[0], y: ICE.store[1], ev: EV.wiped, text: 'Cold' });
 }
+
+const canHaul = (w: World, i: number): boolean => !w.bodies.downed[i] && !w.bodies.frozen[i] && !w.bodies.stun[i] && !w.bodies.down[i];
 
 export function icePress(w: World, inputs: readonly PlayerInput[]): void {
   const st = w.ice!.state, s = w.seats;
   for (let i = 0; i < MAX_SEATS; i++) {
+    if (inputs[i] && s.active[i] && inputs[i].buttons & BTN.use && st[IS.phase] === ICE_PHASE.quay && atStore(w, i) && canHaul(w, i)) st[IS.haul]++;
     if (!inputs[i] || !s.active[i] || !(inputs[i].buttons & BTN.use) || s.prevButtons[i] & BTN.use) continue;
     if (st[IS.phase] === ICE_PHASE.store && !w.party!.pools[EL.cold - 1] && atStore(w, i)) { takeCold(w); return; }
     if (st[IS.phase] === ICE_PHASE.over && st[IS.crossed] && onIslet(w, i)) { restart(w); return; }
@@ -370,7 +409,7 @@ function restart(w: World): void {
 /** Starts part-way: at the store with the first fight won, or by the gap with the bay open. */
 function skipTo(w: World, over: boolean): void {
   const st = w.ice!.state, b = w.bodies;
-  st[IS.group] = ICE.groups.length; st[IS.phase] = ICE_PHASE.store;
+  st[IS.phase] = ICE_PHASE.store; st[IS.gust] = T(9999);
   if (over) { takeCold(w); breakUp(w); st[IS.phase] = ICE_PHASE.over; }
   for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) { b.x[i] = (over ? 10 : ICE.store[0] + 4) + (i >> 1) * 1.4; b.y[i] = (over ? -0.7 : ICE.store[1] + 5) + (i & 1) * 1.4; }
 }

@@ -1,5 +1,5 @@
 // Scripted play of the grey ice room (ice.ts) for its tests: real inputs, and how a party crosses the gap or fights at the quay.
-import { AIM_UNIT, BTN, EL, GAP, ICE_PHASE, IS, KIND, MAX_SEATS, N_EL, NO_INPUT, PHASE, createWorld, onIslet, openWater, quantize, step, type PlayerInput, type World } from '../src';
+import { AIM_UNIT, BTN, EL, GAP, ICE, ICE_PHASE, IS, KIND, MAX_SEATS, N_EL, NO_INPUT, PHASE, createWorld, onIslet, openWater, quantize, step, type PlayerInput, type World } from '../src';
 
 export const iceRoom = (players = 1, checkpoint?: string, seed = 7): World => createWorld(seed, players, { room: 'ice', checkpoint });
 export const icePhase = (w: World): number => w.ice!.state[IS.phase];
@@ -74,7 +74,7 @@ export function cross(players: number, way: Way, behind: readonly number[] = [],
   return out;
 }
 
-export type Fight = 'blade' | 'water' | 'fire' | 'cold' | 'coldring';
+export type Fight = 'blade' | 'fire' | 'cold' | 'coldring';
 /** The nearest goblin to seat i: [slot, distance]. */
 export function foe(w: World, i: number, want: (t: number) => boolean = () => true): [number, number] | undefined {
   const b = w.bodies;
@@ -89,8 +89,8 @@ export function foe(w: World, i: number, want: (t: number) => boolean = () => tr
 /** One tick of a wizard who holds the quay with the blade, and one element beside it. */
 export function fightInput(w: World, i: number, h: Hands, how: Fight): Partial<PlayerInput> {
   const b = w.bodies, near = foe(w, i), home = [17, (i - 1.5) * 3 + 1.5 + (icePhase(w) >= ICE_PHASE.crack ? 7 : 0)];
-  const el = how === 'water' ? EL.water : how === 'fire' ? EL.fire : how === 'blade' ? 0 : EL.cold;
-  const mark = near && (el ? foe(w, i, (t) => !b.frozen[t] && (how !== 'water' || b.chill[t] >= 0.3)) : undefined);
+  const el = how === 'fire' ? EL.fire : how === 'blade' ? 0 : EL.cold;
+  const mark = near && (el ? foe(w, i, (t) => !b.frozen[t]) : undefined);
   const aim = h.t >= 0 && h.button === BTN.weapon ? aimAt(w, i, b.x[i], b.y[i]) : mark && h.t >= 0 ? aimAt(w, i, b.x[mark[0]], b.y[mark[0]]) : near ? aimAt(w, i, b.x[near[0]], b.y[near[0]]) : {};
   const c = casting(h);
   if (c) return { ...aim, ...c };
@@ -114,5 +114,39 @@ export function fight(w: World, players: number, how: Fight, done: (w: World) =>
     for (const e of w.events) { if (e.kind === 'fizzle' && e.text === 'downed') out.downs++; if (e.kind === 'freeze') { if (e.who >= MAX_SEATS) out.froze++; else out.selfFroze++; } }
     if (done(w)) { out.seconds = t / 60; break; }
   }
+  return out;
+}
+
+export type Walk = 'freeze' | 'blade' | 'fire' | 'run';
+const DOOR: readonly [number, number] = [20, -20.9];
+/** One tick of a wizard on the way up the quay to calm the store: they freeze what is in their way, fight all of it, or just run. */
+export function walkInput(w: World, i: number, h: Hands, how: Walk): Partial<PlayerInput> {
+  const b = w.bodies, st = w.ice!.state, up = foe(w, i, (t) => !b.frozen[t]), at = [DOOR[0] + (i - 1) * 1.1, DOOR[1]] as const;
+  const there = Math.hypot(b.x[i] - at[0], b.y[i] - at[1]) < 0.8, el = h.t >= 0 || w.seats.phase[i] !== PHASE.idle ? h.el : 0;
+  // (a cast lands where one aims as it goes off, a while after the keys)
+  const aim = el === EL.fire && there ? aimAt(w, i, ...ICE.crystal) : el === EL.life ? {} : up ? aimAt(w, i, b.x[up[0]], b.y[up[0]]) : {};
+  const go = there ? {} : goTo(w, i, at[0], at[1], 0.4), fights = (how === 'blade' || how === 'fire') && up && up[1] < 8;
+  const c = casting(h);
+  if (c) return { ...(fights ? {} : go), ...aim, ...c };
+  if (b.hp[i] < 45 && rune(w, i, EL.life) >= 1) { begin(h, EL.life, BTN.self, 8); return go; }
+  // Water just before a gust, or on whoever one has just chilled; never at your own feet
+  if (how === 'freeze' && up && up[1] < 9 && up[1] > 2.4 && rune(w, i, EL.water) >= 1 && (b.chill[up[0]] >= 0.3 || st[IS.gust] < 90) && !b.wet[up[0]]) { begin(h, EL.water, BTN.area, 6); return go; }
+  if (how === 'fire' && up && up[1] < 8 && up[1] > 1.5 && rune(w, i, EL.fire) >= 1) { begin(h, EL.fire, BTN.area, 6); return go; }
+  if (there && !fights && !st[IS.warmT] && rune(w, i, EL.fire) >= 1) { begin(h, EL.fire, BTN.area, 6); return {}; }
+  const strike = up && how !== 'run' && up[1] < 1.9 && w.clock[0] % 24 < 5 ? { buttons: BTN.force } : {};
+  if (fights) return { ...goTo(w, i, b.x[up[0]], b.y[up[0]], 1.3), ...aim, ...strike };
+  return { ...go, ...aim, ...strike };
+}
+/** From the quay's foot to a calm crystal, everybody the same way: s it took (-1: not done), damage and times down between them, goblins and wizards frozen, goblins killed, and s until the first was at the door. */
+export function walk(w: World, players: number, how: Walk, limit = 120): { seconds: number; hurt: number; downs: number; froze: number; selfFroze: number; came: number; door: number } {
+  const hs = Array.from({ length: players }, hands), out = { seconds: -1, hurt: 0, downs: 0, froze: 0, selfFroze: 0, came: 0, door: -1 }, b = w.bodies;
+  for (let t = 0; t < limit * 60; t++) {
+    const hp = hs.map((_, i) => b.hp[i]);
+    step(w, inputs(Object.fromEntries(hs.map((h, i) => [i, walkInput(w, i, h, how)]))));
+    hs.forEach((_, i) => { out.hurt += Math.max(0, hp[i] - b.hp[i]); if (out.door < 0 && Math.hypot(b.x[i] - DOOR[0], b.y[i] - DOOR[1]) < 3) out.door = t / 60; });
+    for (const e of w.events) { if (e.kind === 'fizzle' && e.text === 'downed') out.downs++; if (e.kind === 'freeze') { if (e.who >= MAX_SEATS) out.froze++; else out.selfFroze++; } }
+    if (icePhase(w) !== ICE_PHASE.quay) { out.seconds = t / 60; break; }
+  }
+  out.came = w.ice!.state[IS.came];
   return out;
 }

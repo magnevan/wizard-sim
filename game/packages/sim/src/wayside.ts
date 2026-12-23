@@ -2,8 +2,8 @@
  * The hurt on the road up from the infirmary (docs/explorations/2026-12-22-flow-after-the-yard.md, "The road up"): they
  * couldn't reach the camp. One sits on the bench of the ledge half way up the cliff, at the foot of the ramp one holds
  * the other up. None is sinking. Each calls out once as they come into view (talk.ts callFor); you heal them as you pass, or you pass. Mended, they stand on their own
- * feet, look at whoever healed them, thank them in one line (talk.ts), and walk on down to the camp. The two hold on to
- * each other till both are well, and go together. Once nobody can see them, whoever is well is gone for good.
+ * feet, look at whoever healed them, thank them (talk.ts), and set off down to the camp. The two hold on to
+ * each other till both are well, and go together, at a run: there is work for them at the camp. Once nobody can see them, whoever is well is gone for good.
  *
  * They wait only in the one world, once the well is free: before that nobody has anything to give them. Their bodies are
  * there while a wizard is near; how they are stays in w.inf. Blades only nudge them, as they do the hurt at the well
@@ -46,7 +46,7 @@ export const WAYSIDE: readonly Wayfarer[] = [
 ];
 
 /** The way down to the camp, u from the well: off the ledge, down the ramp, along the shore, and in by the east road. */
-const DOWN: readonly (readonly [number, number])[] = [
+export const DOWN: readonly (readonly [number, number])[] = [
   [87, -66], [118, -66], [124, -64], [126, -55], [125, -43], [117, -35], [109, -27], [103, -19], [103, 5], [103, 29], [101, 37], [92, 35], [48, 35], [30, 34], [22, 26],
 ];
 
@@ -56,9 +56,9 @@ export const WAY = {
   /** u from a wizard at which their body comes into the world, off the screen, and at which it leaves it. */
   near: 45, leave: 55,
   /** s they look at whoever healed them, before they set off. */
-  thanks: 5,
-  /** The share of their pace they walk down at, how near a point of the way counts as there (u), and s before they make for the next all the same. */
-  walk: 0.6, there: 1.5, patience: 30,
+  thanks: 4.2,
+  /** The share of their pace they run down at, how near a point of the way counts as there (u), and s before they make for the next all the same. */
+  run: 1.7, there: 1.5, patience: 30,
   /** The most a hit pushes one (u/s). */
   nudge: 3,
   /** How far (u) one can be pushed from their place, hurt and mended. */
@@ -100,7 +100,7 @@ export function wayfarerPost(w: World, i: number): [number, number] | undefined 
   return [well.x + x, well.y + y];
 }
 /** Can a wizard have (x, y) on their screen? */
-function onScreen(w: World, x: number, y: number): boolean {
+export function onScreen(w: World, x: number, y: number): boolean {
   for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && Math.abs(w.bodies.x[s] - x) < PATIENT.offX && Math.abs(w.bodies.y[s] - y) < PATIENT.offY) return true;
   return false;
 }
@@ -146,7 +146,7 @@ export function tickWayside(w: World): void {
     inf.wayHealth[k] = b.hp[i];
     b.r[i] = p.seat && !inf.wayT[k] ? WAY.seatR : ARCHETYPES[ARCH.patient].radius;
     if (setOff(w, k)) {
-      b.speedMult[i] = WAY.walk;
+      b.speedMult[i] = WAY.run;
       const [nx, ny] = wayfarerNext(w, k);
       if (len(b.x[i] - well.x - nx, b.y[i] - well.y - ny) < WAY.there || ++inf.wayLegT[k] > T(WAY.patience)) {
         inf.wayLegT[k] = 0;
@@ -178,5 +178,9 @@ export function lateWayside(w: World): void {
   }
 }
 
+/** s after they are well that they say where they are off to. */
+const OFF_AT = 2.9;
+/** Is wayfarer k about to set off? Their word on where to is due. */
+export const settingOff = (w: World, k: number): boolean => { const t = w.inf ? wellSince(w, k) : 0; return t >= T(OFF_AT) && t < T(OFF_AT + 1); };
 /** Was wayfarer k, and whoever they stay with, all well within the last second? Their line is due. */
 export const justWell = (w: World, k: number): boolean => { const t = w.inf ? wellSince(w, k) : 0; return t > 0 && t < T(1); };

@@ -41,7 +41,7 @@ import {
 import { campPost, sleeperOf, sleeperStays, crowdGives, springReaches } from './camp';
 import { isPatient, patientDown, patientPost, patientStruck, tickPatients } from './patients';
 import { tickWayside, wayfarerOf, wayfarerPost, wayfarerStays, wayfarerStruck } from './wayside';
-import { ambushAt, hasAmbush, inAmbush, newAmbush, tickAmbush } from './ambush';
+import { ambushAt, hasAmbush, inAmbush, lateAmbush, newAmbush, soldierPasses, soldierPost, tickAmbush } from './ambush';
 import { withHarbor } from './harbor';
 import { ICE_MODE } from './ice';
 import { ROUTE, grantEverything, grantRoute } from './route';
@@ -395,6 +395,9 @@ function withAmbush(m: Mode): Mode {
     ...m,
     state: (w, opts) => { m.state?.(w, opts); if (hasAmbush(w.def)) w.ambush = newAmbush(); },
     director: (w) => { if (w.ambush) tickAmbush(w); m.director(w); },
+    late: (w) => { m.late?.(w); if (w.ambush) lateAmbush(w); },
+    enemies: { ...m.enemies, allyPost: (w, i) => (w.ambush ? soldierPost(w, i) : undefined) ?? m.enemies?.allyPost?.(w, i) },
+    passes: (w, i) => (!!w.ambush && soldierPasses(w, i)) || (m.passes?.(w, i) ?? false),
     sheltered: (w, i) => (m.sheltered?.(w, i) ?? false) || inAmbush(w, i),
     onSpawn: (w, i) => { m.onSpawn?.(w, i); if (w.ambush) w.ambush.tag[i] = 0; },
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.ambush ? [w.ambush] : [])],

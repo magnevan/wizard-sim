@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BATTERY, BODY, TEAM, BSTEP, BTN, CAMPAIGN, CASTING, EL, KIND, MAX_SEATS, NO_INPUT, ROOMS, ROUTE, RUNES, T, WALL, WELL, bindMax, createTerrain, createWorld, markerOf, runeMax, specOf, step, terrainNear,
+  ARCH, BATTERY, BODY, TEAM, BSTEP, BTN, CAMPAIGN, CASTING, EL, KIND, MAX_SEATS, NO_INPUT, ROOMS, ROUTE, RUNES, T, WALL, WELL, bindMax, createTerrain, createWorld, markerOf, runeMax, specOf, step, terrainNear,
   wellDry, yardSteps, type RoomDef,
 } from '../src';
 import { siteOf } from '../src/battery';
@@ -232,6 +232,24 @@ describe('the battery in the one world, and its fight', () => {
       expect(w.enc.state[1]).toBe(s);
       for (const i of enemies(w)) expect(Math.abs(w.bodies.x[i] - site.towers[1][0])).toBeLessThan(14);
     }
+  });
+
+  it('has each group in the flame\'s reach within 7.5 s of the last one falling, at its own pace by the time it is on screen', () => {
+    const w = createWorld(1, 1, { room: 'opening', checkpoint: 'battery' }), b = w.bodies, waits: number[] = [], fast: number[] = [];
+    idle(w, 1);
+    take(w);
+    for (let group = 0; group < 6; group++) { // spray, Place, brute, and the three after
+      clear(w);
+      let t = 0;
+      for (const near = () => enemies(w).some((i) => Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0]) < (b.arch[i] === ARCH.caster ? BATTERY.placeRange : BATTERY.sprayMax)); t < T(20) && !near(); t++) {
+        step(w, NO_INPUTS);
+        for (const i of enemies(w)) if (b.y[0] - b.y[i] < 19 && b.speedMult[i] > 1) fast.push(i);
+      }
+      idle(w, 3); // all of them out
+      waits.push(t / 60);
+    }
+    expect(Math.max(...waits)).toBeLessThan(7.5);
+    expect(fast).toEqual([]);
   });
 
   it('sends every group of the lesson and the last fights out of the treeline gaps, north and off screen', () => {

@@ -48,7 +48,7 @@
           "tris": 3920
         },
         "props": {
-          "walked": 40,
+          "walked": 70,
           "updated": 30,
           "calls": 20,
           "tris": 20
@@ -142,7 +142,7 @@
           "tris": 3920
         },
         "props": {
-          "walked": 40,
+          "walked": 70,
           "updated": 30,
           "calls": 20,
           "tris": 20
@@ -210,7 +210,7 @@
           "walked": 1970,
           "updated": 20,
           "calls": 100,
-          "tris": 107040
+          "tris": 68750
         },
         "buildings": {
           "walked": 140,
@@ -221,14 +221,14 @@
         "walls": {
           "walked": 3930,
           "updated": 20,
-          "calls": 170,
+          "calls": 90,
           "tris": 45180
         },
         "ground": {
           "walked": 710,
           "updated": 30,
           "calls": 90,
-          "tris": 2077110
+          "tris": 648250
         },
         "water": {
           "walked": 90,
@@ -237,10 +237,10 @@
           "tris": 9750
         },
         "props": {
-          "walked": 40,
+          "walked": 80,
           "updated": 30,
           "calls": 30,
-          "tris": 48000
+          "tris": 11760
         },
         "lamps": {
           "walked": 40,
@@ -282,7 +282,7 @@
       "walked": 7220,
       "updated": 1540,
       "calls": 400,
-      "tris": 2168620
+      "tris": 801440
     },
     "cliff": {
       "work": {
@@ -332,7 +332,7 @@
           "tris": 5570
         },
         "props": {
-          "walked": 40,
+          "walked": 70,
           "updated": 30,
           "calls": 20,
           "tris": 20
@@ -418,7 +418,7 @@
           "walked": 700,
           "updated": 30,
           "calls": 100,
-          "tris": 2547860
+          "tris": 836160
         },
         "water": {
           "walked": 90,
@@ -472,7 +472,7 @@
       "walked": 7020,
       "updated": 1540,
       "calls": 380,
-      "tris": 2539890
+      "tris": 1403160
     },
     "harbor stair": {
       "work": {
@@ -521,7 +521,7 @@
           "tris": 4820
         },
         "props": {
-          "walked": 40,
+          "walked": 70,
           "updated": 30,
           "calls": 20,
           "tris": 20
@@ -902,7 +902,7 @@
         "props": {
           "walked": 600,
           "updated": 70,
-          "calls": 90,
+          "calls": 120,
           "tris": 453510
         },
         "lamps": {
@@ -1478,18 +1478,38 @@
         "opening/gorge bridge work.ray tris fader: 96 -> 115 (count 104)",
         "opening/gorge bridge byCategory.effects.tris: 20 -> 6130 (count 5104)"
       ]
+    },
+    {
+      "date": "2026-12-23",
+      "why": "The ravine west of the battery (#588, #589): 14 weathered rocks on its two lawns, in a rock material of their own, are about 10 more merged props over the whole map (3 calls in view of the battery)",
+      "raised": [
+        "district/start court byCategory.props.walked: 40 -> 70 (count 50)",
+        "district/court byCategory.props.walked: 40 -> 70 (count 50)",
+        "district/gorge byCategory.props.walked: 40 -> 80 (count 59)",
+        "district/cliff byCategory.props.walked: 40 -> 70 (count 47)",
+        "district/harbor stair byCategory.props.walked: 40 -> 70 (count 47)",
+        "opening/battery byCategory.props.calls: 90 -> 120 (count 93)"
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "why": "The ravine (#588, #589): its winding banks give the whole-map lawn meshes a longer edge, 1.3k to 2.9k triangles more (0.2% of the start court frame); the rock itself is in tiles and never drawn there",
+      "raised": [
+        "crop/district tris: 17810 -> 18750 (gap 18744)",
+        "crop/opening tris: 119900 -> 121530 (gap 121522)"
+      ]
     }
   ],
   "crop": {
     "district": {
       "walked": 1850,
-      "tris": 17810,
+      "tris": 18750,
       "work.ray tris aim": 4230,
       "work.ray tris aim /tick": 430
     },
     "opening": {
       "walked": 2470,
-      "tris": 119900,
+      "tris": 121530,
       "work.ray tris aim": 3440,
       "work.ray tris aim /tick": 350
     }

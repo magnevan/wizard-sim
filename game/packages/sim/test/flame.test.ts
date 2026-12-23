@@ -1,6 +1,6 @@
 // The flame room (flame.ts): the well, the crossing under volleys and the burning cart, played with real inputs.
 import { describe, expect, it } from 'vitest';
-import { BTN, EL, EV, FLAME, FLAME_PHASE, FS, FTAG, FW, KIND, MAX_SEATS, MAX_WALLS, N_EL, T, TERRAIN, WALL, glassEnd, glassStopped, hashWorld, joinSeat, paneInWay, restore, snapshot, stamping, step, warnTicks, type World } from '../src';
+import { AI, BTN, CART, EL, EV, FLAME, FLAME_PHASE, FS, FTAG, FW, KIND, MAX_SEATS, MAX_WALLS, N_EL, T, TERRAIN, WALL, glassEnd, glassStopped, hashWorld, joinSeat, paneInWay, restore, snapshot, stamping, step, warnTicks, type World } from '../src';
 import { aimAt, botInput, burned, flame, inputs, lit, phase, play, put, type Hands, type Plan } from './flame-play';
 
 const party = (n: number): Hands[] => Array.from({ length: n }, () => ({ t: 0 }));
@@ -39,20 +39,59 @@ describe('the well', () => {
     expect(w.walls.x1[1]).toBe(FLAME.pylons[1]);
   });
 
-  it('gives Shield as a pane only', () => {
+  it('opens every Shield cast: a ward, a buckler, a pane', () => {
     const w = atStretch();
     put(w, 0, 12, 6);
     cast(w, EL.shield, BTN.self, 0, 0);
-    expect(w.seats.ward[0]).toBe(0);
+    expect(w.seats.ward[0]).toBeGreaterThan(0);
     cast(w, EL.shield, BTN.weapon, 0, -5);
-    expect(w.seats.guard[0]).toBe(0);
-    step(w, inputs({ 0: { buttons: BTN.clear } }));
+    expect(w.seats.guard[0]).toBeGreaterThan(0);
     cast(w, EL.shield, BTN.area, 0, -5);
     expect(panes(w).length).toBeGreaterThan(0);
   });
 });
 
+/** Seat 0 presses Shield at (x1, y1) and drags its pane to (x2, y2). */
+const drag = (w: World, x1: number, y1: number, x2: number, y2: number): void => {
+  for (let t = 0; t < 40; t++) step(w, inputs({ 0: { ...aimAt(w, 0, ...((t < 6 ? [x1, y1] : [x2, y2]) as [number, number])), ...(t === 0 ? { press0: EL.shield } : {}), ...(t > 1 && t < 14 ? { buttons: BTN.area } : {}) } }));
+};
+
 describe('the volleys', () => {
+  it('one pane dragged along the whole stretch lasts a steady walk across', () => {
+    const w = atStretch();
+    put(w, 0, 7, 3.4);
+    const hp = w.bodies.hp[0];
+    drag(w, 5, 2, FLAME.stretch[0], 2);
+    for (let t = 0; t < T(12) && w.bodies.x[0] > FLAME.stretch[0]; t++) step(w, inputs({ 0: { moveX: -127 } }));
+    expect(w.bodies.x[0]).toBeLessThanOrEqual(FLAME.stretch[0]);
+    expect(w.bodies.hp[0]).toBe(hp);
+    expect(w.flame!.state[FS.volleys]).toBeGreaterThan(1);
+  });
+
+  it('Blink over the ditch: the volleys miss you there, the archers turn on you, and with them dead no more come', () => {
+    const w = atStretch();
+    put(w, 0, 0, 3);
+    cast(w, EL.shield, BTN.force, -2, -11);
+    expect(w.bodies.y[0]).toBeLessThan(FLAME.lineY - 6);
+    const volleys = w.flame!.state[FS.volleys], archers = bodies(w, FTAG.archer);
+    let windup = false;
+    until(w, 6, (x) => (windup = archers.some((i) => x.bodies.ai[i] === AI.windup)), []);
+    expect(windup).toBe(true);
+    expect(w.flame!.state[FS.volleys]).toBe(volleys); // out of the stretch: nobody to loose at
+    for (const i of archers) w.bodies.kind[i] = KIND.none;
+    put(w, 0, -8, 5);
+    for (let t = 0; t < T(6); t++) step(w, inputs({}));
+    expect(w.flame!.state[FS.volleys]).toBe(volleys);
+    expect(w.bodies.downed[0]).toBe(0);
+  });
+
+  it('on the far bank the cart does not throw you back over the ditch', () => {
+    const w = atStretch();
+    put(w, 0, (CART[0] + CART[1]) / 2, -9);
+    step(w, inputs({}));
+    expect(w.bodies.y[0]).toBeCloseTo(-9, 0);
+  });
+
   it('a wizard who walks straight across goes down, and one who plants a pane at each shout is not touched', () => {
     const run = (cross: 'walk' | 'pane') => {
       const w = atStretch(), hands = party(1), hp = w.bodies.hp[0];
@@ -184,6 +223,7 @@ describe('the cart', () => {
     w.seats.conc[0] = 100;
     let held = false, broke = false;
     for (let t = 0; t < T(60) && !broke; t++) {
+      w.flame!.wedge[FW.burned] = 0.2; // the cart lasts as long as it takes
       step(w, inputs({}));
       held ||= bodies(w, FTAG.stamper).some((i) => paneInWay(w, i) >= 0 && !stamping(w, i));
       broke = w.events.some((e) => 'ev' in e && e.ev === EV.wallBreak);
@@ -210,14 +250,13 @@ describe('the cart', () => {
 });
 
 describe('the room', () => {
-  it('a new pane drops the one before', () => {
+  it('a new pane leaves the one before standing', () => {
     const w = atStretch();
-    put(w, 0, 12, 6);
-    const standing = () => new Set(panes(w).map((k) => w.walls.born[k])).size;
+    put(w, 0, -2, 6);
     cast(w, EL.shield, BTN.area, -3, -5);
-    expect(standing()).toBe(1);
+    const n = panes(w).length;
     cast(w, EL.shield, BTN.area, 3, -5);
-    expect(standing()).toBe(1);
+    expect(panes(w).length).toBe(2 * n);
   });
 
   it('everyone down starts again at the last closed glass, keeping what burned; a late joiner starts with the party', () => {

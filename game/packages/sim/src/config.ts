@@ -488,9 +488,9 @@ export const STRUCT = {
   rockHp: 120, rockHpPerRune: 40, energyHp: 80, energyHpPerRune: 20,
   wallsPerOwner: 40, // a technical ceiling: rock times out (rockLife) and energy drains your pool, so play rarely meets it
   /** The quick Shield arc (Place, no drag) stands where the cursor is, centred on you: arcLen u long at any distance (so far
-   * off it's nearly straight), never nearer than arcMin. A Shield Place pressed within arcZone of you is the arc (or the
-   * ring) to the end; pressed further out, a first move within arcRadial (the sine of its angle off straight toward or
-   * away from you: 0.5 is 30°) is the arc, any other a line (cast.ts tickSeat). arcMin and ringRadius are 3 u so a wall round you stands clear of you; ringSegs 16
+   * off it's nearly straight), never nearer than arcMin. A drag makes it a straight line, except one pressed within
+   * arcZone of you and moved within arcRadial (the sine of its angle off straight toward or away from you: 0.5 is 30°),
+   * which sizes the arc (cast.ts tickSeat). arcMin and ringRadius are 3 u so a wall round you stands clear of you; ringSegs 16
    * keeps a segment about 1.2 u long, so the ring has no gaps. why: code/2026-12-21-self-ring-and-burst-reach */
   arcLen: 3.9, arcMin: 3, arcZone: 3, arcRadial: 0.5, arcSegs: 5, ringRadius: 3, ringSegs: 16, drawnSeg: 1.2,
   /** Rock walls stand this long (s), plus rockLifePerEarth per extra Earth, crumbling over the last rockCrumble s. */

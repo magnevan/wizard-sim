@@ -153,11 +153,11 @@ describe('Shield', () => {
     expect(Math.hypot(w.walls.x1[k] - 5, w.walls.y1[k])).toBeLessThan(0.1); // a line from the press point
   });
 
-  it('a Shield Place pressed away and moved straight toward or away from you is the arc, and on you the ring (#16)', () => {
-    for (const [to, want] of [[3, STRUCT.arcSegs], [7.5, STRUCT.arcSegs], [0, STRUCT.ringSegs]] as const) {
+  it('a Shield Place pressed beside you and pulled straight out or in is the arc, and on you the ring', () => {
+    for (const [to, want] of [[STRUCT.arcMin + 2, STRUCT.arcSegs], [0, STRUCT.ringSegs]] as const) {
       const { w, d } = arena();
-      d.aimAt(5, 0).queue('shield', 'earth').tick({ buttons: BTN.area }, 3);
-      d.aimAt(to, 0.3).tick({ buttons: BTN.area }, 3); // nearly radial
+      d.aimAt(2.5, 0).queue('shield', 'earth').tick({ buttons: BTN.area }, 3);
+      d.aimAt(to, 0.2).tick({ buttons: BTN.area }, 3); // nearly radial
       expect(w.seats.dragged[0]).toBe(2);
       d.aimAt(to, 0).tick({ buttons: BTN.area }, 3).tick({}, 40);
       expect(walls(w, WALL.rock)).toBe(want);
@@ -165,29 +165,21 @@ describe('Shield', () => {
     }
   });
 
-  it('a Shield Place pressed near you is the arc to the end: dragged out, it never becomes a line', () => {
-    const { w, d } = arena();
-    d.aimAt(2, 0).queue('shield', 'earth').tick({ buttons: BTN.area }, 3);
-    for (const [x, y] of [[4, 1], [6, 4], [3, 6]]) { d.aimAt(x, y).tick({ buttons: BTN.area }, 3); expect(w.seats.dragged[0]).not.toBe(1); }
-    d.tick({}, 40);
-    expect(walls(w, WALL.rock)).toBe(STRUCT.arcSegs);
-  });
-
-  it('near you a held Shield Place never draws a line: the cursor swings and resizes the arc', () => {
-    const { w, d } = arena();
-    d.aimAt(2.5, 0).queue('shield', 'earth').tick({ buttons: BTN.area }, 3);
-    for (const [x, y] of [[1.5, 1.5], [0, 2.5], [-1.2, 1.6]]) { d.aimAt(x, y).tick({ buttons: BTN.area }, 3); expect(w.seats.dragged[0]).not.toBe(1); }
-    d.tick({}, 40);
-    const wl = w.walls, rocks = Array.from(wl.type).flatMap((t, k) => (t === WALL.rock ? [k] : []));
-    expect(rocks.length).toBe(STRUCT.arcSegs);
-    // the arc's middle faces where the cursor was let go (-1.2, 1.6); it stands arcMin out (the cursor is nearer)
-    const mx = rocks.reduce((a, k) => a + wl.x1[k] + wl.x2[k], 0) / (2 * rocks.length), my = rocks.reduce((a, k) => a + wl.y1[k] + wl.y2[k], 0) / (2 * rocks.length);
-    expect(Math.atan2(my, mx)).toBeCloseTo(Math.atan2(1.6, -1.2), 1);
-    for (const k of rocks) expect(Math.hypot(wl.x1[k], wl.y1[k])).toBeCloseTo(STRUCT.arcMin, 1);
+  it('any other drag is a straight line, however near you or far from you it starts, and lands where it was drawn', () => {
+    for (const [from, to] of [[[-2, -2], [5, -2]], [[5, 0], [8, 0]], [[14, 0], [22, 0]], [[-16, -12], [-6, -12]]]) {
+      const { w, d } = arena();
+      d.aimAt(from[0], from[1]).queue('shield', 'earth').tick({ buttons: BTN.area }, 3);
+      d.aimAt(to[0], to[1]).tick({ buttons: BTN.area }, 3);
+      expect(w.seats.dragged[0], `${from}`).toBe(1);
+      d.tick({}, 40);
+      const rocks = Array.from(w.walls.type).flatMap((t, k) => (t === WALL.rock ? [k] : [])), last = rocks[rocks.length - 1];
+      expect(w.walls.x1[rocks[0]]).toBeCloseTo(from[0], 1); expect(w.walls.y1[rocks[0]]).toBeCloseTo(from[1], 1);
+      expect(w.walls.x2[last]).toBeCloseTo(to[0], 1); expect(w.walls.y2[last]).toBeCloseTo(to[1], 1);
+    }
   });
 
   it('the quick arc stands at the cursor, centred on you, the same length near or far', () => {
-    for (const r of [STRUCT.arcMin, 4, 7]) {
+    for (const r of [STRUCT.arcMin, 4, 7, 20]) {
       const { w, d } = arena();
       d.aimAt(r, 0).queue('shield', 'earth').cast(BTN.area, 20, 20);
       const wl = w.walls, rocks = Array.from(wl.type).flatMap((t, k) => (t === WALL.rock ? [k] : []));

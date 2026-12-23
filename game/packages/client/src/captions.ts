@@ -35,7 +35,8 @@ const TAIL = '<svg viewBox="-12 -12 24 24"><g class="tail"><path d="M-2.4 -8 L10
 const TAIL_EM = 0.8, ARROW_EM = 2.8;
 /** How high (u) over where they stand a speaker's head ends. */
 export const HEAD = 2.8;
-const HEADS: Partial<Record<SpeakerKey, number>> = { sergeant: 3.3, gateSergeant: 3.3 };
+/** Those taller; and the Water well's keeper, up to the top of their ward's arc (view3d/fx/ward-arc.ts). */
+const HEADS: Partial<Record<SpeakerKey, number>> = { sergeant: 3.3, gateSergeant: 3.3, wellKeeper: 3.8 };
 /** A wizard's hat's tip (u). */
 const HAT = 3.1;
 /** u: how much of the battery's crystal and its stone the words keep off, once it has burst; and how high its arms stand, where a box at the view's edge would read as the crystal's own words. */

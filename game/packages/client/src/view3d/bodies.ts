@@ -68,6 +68,8 @@ export class Bodies3D {
   private falls: Fall[] = [];
   /** The pose each frozen body froze in: ice is still, so it holds that pose until it thaws. */
   private frozenPose = new Map<number, LivePose>();
+  /** What another effect held each body to as it was last drawn: a torchbearer falls out of that. */
+  private lastFx: (BodyFx | null)[] = [];
   private standGeo = new THREE.CapsuleGeometry(0.5, 1, 4, 12);
   private standMats = new Set<THREE.MeshStandardMaterial>();
   private scale: number;
@@ -125,6 +127,7 @@ export class Bodies3D {
     fxTime.value = liveNow();
     this.dropGuests();
     for (let i = 0; i < MAX_BODIES; i++) {
+      this.lastFx[i] = null;
       // the infirmary's vine knots have no body: the vines over the well and its lines are what you see (and cut).
       // The practice drum and its straw are drawn by view3d/drum.ts, a heap by view3d/flame.ts, the battery's crystal by its well, the road's thorns by view3d/road.ts, straw bales by view3d/yard-fire.ts.
       if (!b.kind[i] || (b.kind[i] === KIND.enemy && (b.arch[i] === ARCH.vine || b.arch[i] === ARCH.drum || b.arch[i] === ARCH.hung || b.arch[i] === ARCH.heap || b.arch[i] === ARCH.crystal || b.arch[i] === ARCH.thorns || b.arch[i] === ARCH.bale))) { this.release(i); continue; }
@@ -137,7 +140,7 @@ export class Bodies3D {
       const y = home ? home[1] : this.track.prevY[i] + (b.y[i] - this.track.prevY[i]) * alpha + (nudge ? nudge.y[i] : 0);
       sh.holder.position.copy(toScene(x, y));
       // another effect's hold on the body this frame (the infusion: a lift, a lean back, its own clip, a flash)
-      const fx = this.fx?.(i, x, y) ?? null;
+      const fx = this.lastFx[i] = this.fx?.(i, x, y) ?? null;
       if (fx?.off) sh.holder.position.copy(toScene(x + fx.off[0], y + fx.off[1]));
       if (fx) sh.holder.position.y += fx.lift;
       // a maul's or a spear's Heavy held: the wizard sinks into it, stage by stage (the spear crouches lower: live-pose.ts TIMED)
@@ -180,17 +183,20 @@ export class Bodies3D {
     const m = model(slug);
     let g = this.guests.get(who);
     if (!g && m) {
-      g = { holder: new THREE.Group(), slug, inst: this.copyOf(slug), stand: null, asked: true };
+      const taken = new Set([...this.guests.values()].map((q) => q.slot));
+      let slot = 0;
+      while (taken.has(slot)) slot++;
+      g = { holder: new THREE.Group(), slug, inst: this.copyOf(slug), stand: null, asked: true, slot };
       g.holder.add(g.inst!.root); this.group.add(g.holder);
       this.guests.set(who, g);
     }
     if (!g || !m) return null;
     g.asked = true;
     g.holder.position.copy(at);
-    this.poseInst(g, m, p, scopedKey('3d|guest|' + who), 0xffffff, 0xffffff, 0, wet, 0, size);
+    this.poseInst(g, m, p, scopedKey('3d|guest|' + g.slot), 0xffffff, 0xffffff, 0, wet, 0, size);
     return g.inst;
   }
-  private guests = new Map<number, Shown & { asked: boolean }>();
+  private guests = new Map<number, Shown & { asked: boolean; slot: number }>();
   private dropGuests(): void {
     for (const [who, g] of this.guests) { if (g.asked) g.asked = false; else { this.free(g); this.guests.delete(who); } }
   }
@@ -405,7 +411,8 @@ export class Bodies3D {
     const holder = new THREE.Group(); holder.add(inst.root); this.group.add(holder);
     // killed in a knockdown: it stays down, or sinks back from the get-up
     const k = deathFrom(slug, f.s, f.who);
-    const last = this.frozenPose.get(f.who) ?? livePose(slug, f.s, f.who);   // (a frozen body dies in the pose it froze in)
+    const fx = f.arch === ARCH.torchbearer ? this.lastFx[f.who] : null, held = fx ? { stoop: fx.stoop, reach: fx.reach && [...fx.reach] as [number, number, number], props: fx.props } : {};
+    const last = this.frozenPose.get(f.who) ?? { ...livePose(slug, f.s, f.who), ...held };   // (a frozen body dies in the pose it froze in)
     this.falls.push({ ...f, ...(k ?? { from: 0 }), slug, t0: NaN, last, shown: { holder, slug, inst, stand: null } });
   }
 
@@ -443,6 +450,8 @@ export class Bodies3D {
         p.left = { x: q.x - pos.x, y: q.y - down - pos.y, z: q.z - pos.z, face: facing(FALL_EASE), up: (high * then.up) / this.scale };
       }
       Object.assign(p, w2 > 0 ? { move2: d.last.move, t2: d.last.t, w2 } : {});
+      if (w2 > 0 && d.last.stoop) p.stoop = d.last.stoop * w2;
+      if (w2 > 0 && d.last.reach) p.reach = [d.last.reach[0] * w2, d.last.reach[1] * w2, d.last.reach[2]];
     }
     this.poseInst(d.shown, model(d.slug)!, p, scopedKey('3d|fall|' + d.who), statusTint(d.s), 0xffffff, 0, d.s.frozen > 0 ? 0 : d.s.wet, d.s.frozen > 0 ? 1 : 0, d.s.size);
   }

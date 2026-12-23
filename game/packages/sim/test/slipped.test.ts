@@ -24,7 +24,7 @@ const where = (w: World): [number, number][] => tagged(w, FTAG.slipped).map((i) 
 
 describe('what gets past the wall', () => {
   it.each([[-28, 4], [-28, 2.6], [-34, 5]])('three leave the burning cart as it gives way, past a wizard at %d, %d, ahead of the wall', (x, y) => {
-    const w = giving(x, y), o = site(w);
+    const w = giving(x, y), o = site(w), hp = w.bodies.hp[0];
     expect(tagged(w, FTAG.slipped)).toEqual([]); // nobody has run in before
     expect(tagged(w, FTAG.late).filter((i) => Math.hypot(w.bodies.x[i] - o.x - w.flame!.spotX[i], w.bodies.y[i] - o.y - w.flame!.spotY[i]) < SLIPPED.reach).length).toBe(SLIPPED.seats.length);
     step(w, inputs({}));
@@ -33,7 +33,7 @@ describe('what gets past the wall', () => {
     expect(where(w).length).toBe(3);
     expect(where(w).every(([, v]) => v > 1)).toBe(true);
     expect(where(w).some(([u, v]) => Math.hypot(u - x, v - y) < 14)).toBe(true); // still in the wizard's picture
-    expect(w.bodies.hp[0]).toBe(100);
+    expect(w.bodies.hp[0]).toBe(hp);
   }, 60000);
 
   it('drop fires down the ramp and wait at the bend until somebody can see them, then lead on to the well', () => {
@@ -51,6 +51,23 @@ describe('what gets past the wall', () => {
     put(w, 0, o.x + 20, o.y + 91); wait(w, 16);
     expect(tagged(w, FTAG.slipped)).toEqual([]);
     expect(burns(w, 0)).toBe(false); // let go once everybody is past
+  }, 60000);
+
+  it('what a party throws at the cart does those at it no harm, wet or burning', () => {
+    const w = giving(-28, 4), b = w.bodies;
+    while (tagged(w, FTAG.late).length || !tagged(w, FTAG.slipped).length) {
+      for (const i of tagged(w, FTAG.late)) { b.hp[i] = 1; b.burn[i] = T(3); b.burnPool[i] = 20; b.wet[i] = T(3); b.soak[i] = 0.9; }
+      step(w, inputs({}));
+    }
+    const three = tagged(w, FTAG.slipped);
+    expect(three.length).toBe(3);
+    expect(three.map((i) => [b.hp[i], b.burn[i], b.wet[i]])).toEqual(three.map((i) => [b.maxHp[i], 0, 0]));
+  }, 60000);
+
+  it('one kept from the fire makes off once the wall has passed', () => {
+    const w = giving(-28, 4), o = site(w);
+    for (let t = 0; t < T(SLIPPED.barred + 0.2); t++) { for (const i of tagged(w, FTAG.late)) put(w, i, o.x - 28, o.y - 9); step(w, inputs({})); }
+    expect([tagged(w, FTAG.late), tagged(w, FTAG.slipped)]).toEqual([[], []]);
   }, 60000);
 
   it('killed on the way, the fires they dropped stay and one burns at the bend', () => {
@@ -89,18 +106,21 @@ describe('what gets past the wall', () => {
     const spots = (): [number, number][] => [...SLIPPED.fires.map(([x, y]): [number, number] => [o.x + x, o.y + y]), ...BASIN.fires.map((p) => byWell(w, p))];
     for (let t = 0; t < T(25) && !newsTold(w); t++) step(w, inputs({}));
     expect(newsTold(w)).toBe(true);
-    // to beside the nearest fire in the picture it hasn't been at, else on the way it was going
-    let mx = 0, my = 1, t = 0;
+    // to beside the nearest fire in the picture it hasn't been at; with none, it looks round for the next to light, then goes on the way it was going
+    let mx = 0, my = 1, t = 0, looked = 0, walked = 0;
     for (; t < T(60) && basinPhase(w) === BASIN_PHASE.dormant; t++) {
       const near = spots().filter(([x, y]) => !seen.has(`${x},${y}`) && surfAt(w, x, y) === SURF.fire && Math.abs(x - b.x[0]) < 17 && y - b.y[0] < 9 && b.y[0] - y < 10)
         .map(([x, y]) => ({ x, y, tx: x + (x < o.x + SLIPPED.ramp ? 2 : -2) }))
         .map((f) => ({ ...f, d: Math.hypot(f.tx - b.x[0], f.y - b.y[0]) })).sort((p, q) => p.d - q.d)[0];
       if (near && near.d < 1) seen.add(`${near.x},${near.y}`);
       else if (near) { mx = (near.tx - b.x[0]) / near.d; my = (near.y - b.y[0]) / near.d; }
-      step(w, inputs({ 0: { moveX: Math.round(mx * 127), moveY: Math.round(my * 127) } }));
+      looked = near ? 0 : looked + 1;
+      const looks = seen.size > 0 && looked > 0 && looked < T(2.5);
+      if (!looks) walked++;
+      step(w, inputs(looks ? {} : { 0: { moveX: Math.round(mx * 127), moveY: Math.round(my * 127) } }));
     }
     expect(basinPhase(w)).not.toBe(BASIN_PHASE.dormant);
-    expect(t / 60).toBeLessThan(32);
+    expect(walked / 60).toBeLessThan(32);
   }, 60000);
 
   it.each([[-28, 5], [15, 5]])('the young guard comes up the ramp to whoever stands at %i, %i, and says what got past', (x, y) => {

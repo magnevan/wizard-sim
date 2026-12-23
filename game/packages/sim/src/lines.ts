@@ -54,8 +54,10 @@ const LIST = [
   { key: 'haveThis', by: 'comingNurse', text: 'I have this one. See to the others.', seconds: 3 },
   { key: 'pairCall', by: 'pairSoldier', text: "Over here! He can't walk any further.", seconds: 3.5 },
   { key: 'benchCall', by: 'benchSoldier', text: "Go on up. I'm only sitting till my leg holds.", seconds: 3.5 },
-  { key: 'benchThanks', by: 'benchSoldier', text: "That's better than any view. Thank you.", seconds: 3 },
-  { key: 'pairThanks', by: 'pairSoldier', text: 'Oh, thank you. We can walk from here.', seconds: 3 },
+  { key: 'benchThanks', by: 'benchSoldier', text: "Oh! It doesn't even hurt! Thank you!", seconds: 2.6 },
+  { key: 'benchOff', by: 'benchSoldier', text: "Then I'm no use on a bench. They're short of hands at the camp!", seconds: 3.5 },
+  { key: 'pairThanks', by: 'pairSoldier', text: "Look at you, you're standing! Thank you!", seconds: 2.6 },
+  { key: 'pairOff', by: 'pairSoldier', text: "Come on, the others down there can't walk. Let's go and help!", seconds: 3.5 },
   // the battery's end
   { key: 'keepAt', by: 'gateSergeant', text: "Keep at them! I've got the gate!", seconds: 3 },
   { key: 'getItLit', by: 'gateSergeant', text: 'That crystal runs the battery and the wall. Get it lit.', seconds: 4 },
@@ -89,8 +91,10 @@ const LIST = [
   { key: 'comeAlong', by: 'leadOrderly', text: "Please. They can't wait.", seconds: 2.5 },
   { key: 'cutThrough', by: 'leadOrderly', text: "I can't get through that. Cut it!", seconds: 3 },
   { key: 'hereWeAre', by: 'leadOrderlyThere', text: 'Here. Come and see the well.', seconds: 3 },
-  // the soldier on the lawn, once the goblins round him are down (ambush.ts)
-  { key: 'thanks', by: 'ambushSoldier', text: 'Thank you!', seconds: 3 },
+  // the soldier on the lawn (ambush.ts): as a wizard first heals him, once the goblins round him are down, and as he goes
+  { key: 'startled', by: 'ambushSoldier', text: 'Whoa! Was that you? That feels good!', seconds: 2.6 },
+  { key: 'thanks', by: 'ambushSoldier', text: 'Thank you!', seconds: 2 },
+  { key: 'toCamp', by: 'ambushSoldier', text: "They'll need a sword down at the camp. I'll go!", seconds: 3 },
 ] as const satisfies readonly Line[];
 
 export type LineKey = (typeof LIST)[number]['key'];

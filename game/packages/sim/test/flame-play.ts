@@ -64,9 +64,10 @@ export function botInput(w: World, i: number, h: Hands, o: Plan = {}): Partial<P
   const lowFriend = [0, 1, 2, 3].some((j) => j !== i && b.kind[j] === KIND.wizard && !b.downed[j] && b.hp[j] < 45 && Math.hypot(b.x[j] - b.x[i], b.y[j] - b.y[i]) < 4);
   if (near && !lowFriend && near[2] < 2.6 && rune(EL.fire) >= 1 && at === FLAME_PHASE.cart) return start('nova');
   if (at === FLAME_PHASE.well) {
-    if (!wellClear(w)) return near ? { ...go(X(near[0]), Y(near[1]), 1.2), ...aimAt(w, i, near[0], near[1]), ...(near[2] < 1.9 && w.clock[0] % 30 < 6 ? { buttons: BTN.force } : {}) } : go(site.well[0], site.well[1]);
+    const round = Math.atan2(by - site.well[1], bx - site.well[0]) + 0.6; // on round the well, to whoever is left behind it
+    if (!wellClear(w)) return near ? { ...go(X(near[0]), Y(near[1]), 1.2), ...aimAt(w, i, near[0], near[1]), ...(near[2] < 1.9 && w.clock[0] % 30 < 6 ? { buttons: BTN.force } : {}) } : go(site.well[0] + Math.cos(round) * 3.8, site.well[1] + Math.sin(round) * 3.8);
     const d = Math.hypot(bx - site.well[0], by - site.well[1]);
-    return { ...go(site.well[0], site.well[1] + 1.5), ...(d < 2.4 && (!site.grey || w.clock[0] % 20 < 3) ? { buttons: BTN.use } : {}) };
+    return { ...go(site.well[0], site.well[1] + 3), ...(d < 3.6 && (!site.grey || w.clock[0] % 20 < 3) ? { buttons: BTN.use } : {}) };
   }
   if (!glassStopped(w)) return go(FLAME.pylons[1] + 2, 4 + i * 0.7);
   if (o.cross === 'ward' && !s.ward[i] && !st[FS.held] && s.conc[i] > 40) return start('ward');

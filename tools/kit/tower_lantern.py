@@ -2,7 +2,7 @@
 
   <python with bpy> tools/kit/tower_lantern.py <tower with its lantern.glb> <tower out.glb> <lantern out.glb>
 
-Run once on 2026-12-23. The tower in meshy/kit/ is what it wrote, so to run it again take the tower from before:
+Run once on 2026-12-23. The tower is built in code since (world/battery-tower.ts), its hook with it; only the lantern this wrote is used. To run it again take the tower from before:
   git show 1390d54:game/content/generated/meshy/kit/battery-tower.glb > /tmp/tower.glb
 
 The lantern and its bands are loose parts of the tower's one mesh, so it comes away whole. In its place the tower gets a bracket with a

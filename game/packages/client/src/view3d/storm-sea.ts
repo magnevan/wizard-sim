@@ -211,10 +211,11 @@ export class StormSea {
   private chart(w: World): Uint8Array<ArrayBuffer> {
     const { nx, ny } = this, px = new Uint8Array(nx * ny * 4), { bay } = iceSite(w), { gw, gh, w: W, h: H } = w.dims, [ox, oy] = byStore(w, [0, 0]);
     // u to the nearest cell that freezes, by two sweeps over the texels
-    const far = new Float32Array(nx * ny).fill(999);
+    const far = new Float32Array(nx * ny).fill(999), land = new Uint8Array(nx * ny);
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
       const cx = Math.floor((this.x0 + i + W / 2) / CELL), cy = Math.floor((this.y0 + j + H / 2) / CELL);
-      if (cx >= 0 && cy >= 0 && cx < gw && cy < gh && bay[cy * gw + cx] === 1) far[j * nx + i] = 0;
+      if (cx < 0 || cy < 0 || cx >= gw || cy >= gh) continue;
+      if (bay[cy * gw + cx] === 1) far[j * nx + i] = 0; else if (!bay[cy * gw + cx]) land[j * nx + i] = 1;
     }
     const pass = (i: number, j: number, di: number, dj: number): void => {
       const x = i + di, y = j + dj;
@@ -224,7 +225,7 @@ export class StormSea {
     for (let j = ny - 1; j >= 0; j--) for (let i = nx - 1; i >= 0; i--) { pass(i, j, 1, 0); pass(i, j, 1, 1); pass(i, j, 0, 1); pass(i, j, -1, 1); }
     const [cx0, cy0, , cy1] = BAY.land[1];   // the causeway's end, the landing out in the open water
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-      const x = this.x0 + i - ox, y = this.y0 + j - oy, k = (j * nx + i) * 4, ice = far[j * nx + i];
+      const x = this.x0 + i - ox, y = this.y0 + j - oy, k = (j * nx + i) * 4, ice = Math.max(0, far[j * nx + i] - (land[j * nx + i] ? 4 : 0));   // (the water runs in under a landing's steps, and is as still there as beside them)
       const stone = 1 - smooth(TO_STONE[0], TO_STONE[1], Math.hypot(x - Math.max(STONE[0], Math.min(STONE[2], x)), y - Math.max(STONE[1], Math.min(STONE[3], y))));
       px[k] = Math.round(255 * smooth(0, FROM_ICE, ice * (1 + 2 * stone)));
       px[k + 3] = Math.round(255 * (1 - smooth(0, 1.5, ice)));

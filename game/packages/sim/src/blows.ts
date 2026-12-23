@@ -71,14 +71,14 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
       continue;
     }
     // stone armour meets the elements and the physical damage as one blow, so it wears one slab (STRUCT.slabs)
-    const blow: { dmg: number; met: boolean; stopped?: boolean } = { dmg: strikes ? physical(i) : 0, met: false };
+    const blow: { dmg: number; met: boolean; stopped?: boolean; past?: number } = { dmg: strikes ? physical(i) : 0, met: false };
     let dealt = o.p ? hit(w, i, o.p, { ...hitOpts(o.p, src, o.scale * ARMS.blowPayload, ux, uy), blow }, false) : 0;
     // A weapon with Arcane in it disrupts a little with every blow, on top of its payload's own (DISRUPT.blow). why: code/2026-12-21-arcane-gear
     // spell shaping spares allies here as it does in hit()
     const spared = src < MAX_SEATS && shapes(w, src) && b.team[i] === b.team[src];
     const arcane = o.p && strikes && i < MAX_SEATS && !spared ? disruptShare(o.p.counts, o.p.at) : 0;
     if (arcane > 0) disruptSeat(w, i, blow.dmg * arcane * DISRUPT.blow);
-    let past = 1; // the share a general ward lets through, of the shove too
+    let past = blow.past ?? 1; // the share a general ward lets through, of the shove too
     if (strikes && !blow.met) {
       const whole = slabBlock(w, i, physical(i)), d = softenBlow(w, i, whole); // after the elements
       if (whole > 0) past = d / whole;

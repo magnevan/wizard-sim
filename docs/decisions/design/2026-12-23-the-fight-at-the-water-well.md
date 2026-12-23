@@ -5,6 +5,8 @@ topic: The opening and the battery
 ---
 # The fight at the Water well: clear it any way you like, then Water does it best
 
+**Changed 2026-12-23:** the small burning creatures (cinders) are now [goblins with torches](2026-12-23-goblins-with-torches.md), with new times there. The rest holds.
+
 **Context.** [The dry basin](2026-12-23-the-dry-basin.md) was agreed as a place, with its well blocked by [small burning creatures](2026-12-23-fire-draws-the-cinders.md). The user on how the fight should lean (2026-12-23): "I think before we get water, using fire to lure creatures, or just hitting them will be a good way to free it. After we get water, that will be the best way of defeating the enemies for this fight."
 
 **Decision.**

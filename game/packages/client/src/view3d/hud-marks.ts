@@ -33,7 +33,7 @@ export function bodyHeight(w: World, i: number): number {
   if (patientOf(w, i) === OLD) return 3.6; // clear of his face as he lies on the stretcher
   if (sleeperOf(w, i) >= 0) return 2.4;
   const a = w.bodies.arch[i];
-  return a === ARCH.brute ? 3.4 : a === ARCH.bramble ? 1.6 : a === ARCH.cinder ? 1.3 : 1.8;
+  return a === ARCH.brute ? 3.4 : a === ARCH.bramble ? 1.6 : a === ARCH.torchbearer ? 1.5 : 1.8;
 }
 
 /** One rising number: who it's on, where it was hit, its amount (or text), whether it's a heal, when it started. */

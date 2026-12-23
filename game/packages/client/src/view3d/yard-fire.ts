@@ -1,11 +1,11 @@
 /**
  * The guards' yard on fire, drawn (sim yard-fire.ts): the straw bales, dry, burning, and black and wet once they are out, with
- * flames as high as what is left of their fire; the burning straw a cinder carries over its head to the next one; and the old
+ * flames as high as what is left of their fire; the burning straw a torchbearer carries over its head to the next one; and the old
  * soldier, a body with a model of his own, who beats at his bale with his coat (coat.ts), sits when he can't go on, and gets up again. Read from
- * w.yardFire, so a rollback needs nothing undone. The cinders are drawn by cinders.ts, which asks yardLeap for the way in.
+ * w.yardFire, so a rollback needs nothing undone. The goblins are drawn with the other bodies; yardLeap has their way in.
  */
 import * as THREE from 'three';
-import { YF_PHASE, yardFirePhase, BEAT, bramAtGate, bramBeat, BALES, KIND, MAX_BODIES, MAX_SEATS, YARD_FIRE, YF, baleAt, baleFire, bramBeats, bringsTo, drumAt, fireBram, yardFireLaid, T, type World } from '@wizard-sim/sim';
+import { ARCH, YF_PHASE, yardFirePhase, BEAT, bramAtGate, bramBeat, BALES, KIND, MAX_BODIES, MAX_SEATS, YARD_FIRE, YF, baleAt, baleFire, bramBeats, bringsTo, drumAt, fireBram, yardFireLaid, T, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { kitModel } from '../world/kit-render';
 import { smokeMesh, tintSmoke } from '../world/kit-smoke';
@@ -21,7 +21,7 @@ const SIZE = 0.82, TURNED = [0.12, -0.3, 0.5, -0.15, 0.35, -0.5, 0.2];
 /** Its tongues of flame: u along, u up, u toward the camera, height, radius. */
 const TONGUES = [[-0.6, 0.85, -0.1, 1.5, 0.5], [0.55, 0.8, -0.15, 1.6, 0.5], [0, 1.25, -0.1, 1.9, 0.55]] as const;
 /** Bundles carried at once, and how high over the ground one is held. */
-const CARRIED = 8, HELD = 1.35;
+const CARRIED = 8, HELD = 1.95;
 /** Burnt out, it has sunk. */
 const SLUMPED = new THREE.Vector3(1.04, 0.7, 1.06);
 const DRY = new THREE.Color(1, 1, 1), BURNT = new THREE.Color(0.2, 0.17, 0.15);
@@ -37,13 +37,17 @@ const SOOT = [new THREE.Color('#8d8078'), new THREE.Color('#3a3336')] as const, 
 const STEAMS = { comes: 1.2, thins: 40, left: 0.3 };
 /** The straw his coat comes down on: its radius and top (u). */
 const STACK = [1, 1.2] as const;
-/** u from the middle of his straw that he can still beat at it: a cinder that shoves him doesn't stop him. */
+/** u from the middle of his straw that he can still beat at it: a torchbearer that shoves him doesn't stop him. */
 const REACH = 2.9;
 /** Is he beating at his bale, his coat in both hands? */
 const beating = (w: World, i: number): boolean => { const [x, y] = baleAt(w, 0); return bramBeats(w) && w.yardFire!.state[YF.rising] === 0 && Math.hypot(w.bodies.x[i] - x, w.bodies.y[i] - y) < REACH; };
 /** The old soldier's pose while he beats at the fire, sits hurt or gets up, and points on from the main gate; elsewhere he stands and walks as any body. */
 export function yardFireBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
-  if (!yardFireLaid(w) || fireBram(w) !== i) return null;
+  if (!yardFireLaid(w)) return null;
+  if (fireBram(w) !== i) {
+    const over = w.bodies.arch[i] === ARCH.torchbearer ? null : yardLeap(w, i, alpha); // (torchbearers.ts asks for its own)
+    return over && { lift: over.up, off: [over.x, over.y], lean: 0, away: [1, 0], flash: 0 };
+  }
   const st = w.yardFire!.state, now = (w.clock[0] + alpha) / 60;
   const play = (move: string, t: number): BodyFx => ({ lift: 0, lean: 0, away: [1, 0], flash: 0, props: [], move, t });
   if (st[YF.rising] > 0) return play('standup', UP.sit + (UP.feet - UP.sit) * smooth(1 - (st[YF.rising] - alpha) / T(YARD_FIRE.rises)));
@@ -59,7 +63,7 @@ export function yardFireBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   return { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [] };
 }
 
-/** How far cinder i has still to come over the wall: sim u further out, and u up; null once it has landed. */
+/** How far attacker i has still to come over the wall: sim u further out, and u up; null once it has landed. */
 export function yardLeap(w: World, i: number, alpha: number): { x: number; y: number; up: number } | null {
   const f = w.yardFire, came = f && yardFireLaid(w) ? f.came[i] : 0;
   if (!came) return null;

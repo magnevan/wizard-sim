@@ -36,6 +36,21 @@ describe('rail-end', () => {
   });
 });
 
+describe('rail-stub', () => {
+  test('no scene leaves a short piece of rail standing by itself', () => {
+    const bad = scenes.flatMap(({ f, d }) => sceneFindings(d).filter((x) => x.code === 'rail-stub').map((x) => `${f}: ${x.msg}`));
+    expect(bad).toEqual([]);
+  });
+  test('fires for a short piece that meets no other rail, not for one at a corner between two', () => {
+    const wall = (x: number, y: number, x2: number, y2: number) => ({ p: 'edge.parapet.chamfer', x, y, x2, y2, h: 0, low: -3, rot: 0, src: 'w' });
+    const stubs = (...w: ReturnType<typeof wall>[]) => sceneFindings({ G: 1, instances: w } as unknown as KitData).filter((x) => x.code === 'rail-stub').map((x) => x.at);
+    expect(stubs(wall(0, 0, 1, 1))).toEqual([[0.5, 0.5]]);
+    expect(stubs(wall(-8, 0, 0, 0), wall(0, 0, 1, 1), wall(1, 1, 1, 9))).toEqual([]);
+    const rock = { p: 'cliff.face', x: 1, y: -9, x2: 1, y2: 9, pts: [[1, -9], [1, 9]] } as unknown as ReturnType<typeof wall>;
+    expect(stubs(wall(0, 0, 1, 1), rock)).toEqual([]);   // closes the gap up to a cliff
+  });
+});
+
 describe('coping-end', () => {
   test("no scene leaves a wall's end standing on a ramp's paving", () => {
     const bad = scenes.flatMap(({ f, d }) => sceneFindings(d).filter((x) => x.code === 'coping-end').map((x) => `${f}: ${x.msg}`));

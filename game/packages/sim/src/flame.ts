@@ -35,7 +35,7 @@ import { markerOf, type RoomDef } from './room';
 import { allDown, forgetFalls, risesAlone, tickSink } from './sink';
 import { ROUTE, grantRoute } from './route';
 import { spawnAlly, spawnEnemy } from './spawn';
-import { isCinder, newsBody, newsPost, tickSlipped } from './slipped';
+import { isTorchbearer, newsBody, waitsForFire, newsPost, tickSlipped } from './slipped';
 import { damageWall, drainShield, isField, rayHitsSeg, segLen } from './walls';
 import { atan2Turns } from './trig';
 import { AI, EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, PHASE, SURF, TERRAIN, WARD, concMax, newSinks, runeMax, sinkOf, type Flame, type World } from './world';
@@ -43,8 +43,8 @@ import { AI, EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, PHASE, SURF, TERRAIN, W
 export const FLAME = {
   /** The line's y, and the pylons' x from the east end: the well is by the first, the glass stops at the second, the cart lies between the last two. */
   lineY: 0, pylons: [24, 6, -24, -32],
-  /** The first pylon's well, u from it that X reaches, u round it that has to be clear of goblins, and the goblins at it (one more a wizard past the first). */
-  well: [21, 3], wellReach: 3.5, wellClear: 7, haulers: 3,
+  /** The first pylon's well, u from it that X reaches, u round it that nobody walks into while its shields lie open and once they have closed, u round it that has to be clear of goblins, and the goblins at it (one more a wizard past the first). */
+  well: [21, 4.4], wellReach: 4.3, wellBody: [2.85, 2.05], wellClear: 7, haulers: 3,
   /** In the opening: s of hands on the well that steady it (each wizard's count), s of quiet at most behind this pylon's own glass before the wall runs on (sooner once somebody has put up a shield, but not before Shield has landed), and how near a goblin on a rope lets a wizard come, u. */
   hands: 2.5, calm: 10, landed: 3, nerve: 5,
   /** u/s the glass runs west once the well is steady. */
@@ -128,7 +128,7 @@ export function flameSite(def: RoomDef): FlameSite | undefined {
   if (def.id === 'flame') return (site = GREY);
   if (!halt || !dark || !end) return (site = undefined);
   const x = halt.x - FLAME.pylons[1];
-  return (site = { x, y: halt.y, pylon: dark.x - x, well: [dark.x - x - 1.5, 3.2], from: end.x - x, grey: false });
+  return (site = { x, y: halt.y, pylon: dark.x - x, well: [dark.x - x - 2, 4.4], from: end.x - x, grey: false });
 }
 const at = (w: World): FlameSite => flameSite(w.def)!;
 /** A world place, counted from the site's origin. */
@@ -192,7 +192,7 @@ export const FS = {
   sat: 22, rising: 23,
   /** Ticks since the wall stopped at the cart, and of them those with a wizard near who isn't casting: the cart is in their picture. */
   stopped: 24, sight: 25,
-  /** What gets in (slipped.ts): the fires they have dropped and those everybody is past, a bit each, 1 once they have been drawn to the cart, and ticks since the young guard set off with the news. */
+  /** What gets in (slipped.ts): the fires they have dropped and those everybody is past, a bit each, 1 once they have come to the cart, and ticks since the young guard set off with the news. */
   dropped: 26, passed: 29, drawn: 27, news: 28,
 } as const;
 const FS_LEN = 30;
@@ -286,7 +286,7 @@ function haulers(w: World): void {
     body(w, enemyAt(w, ARCH.swarmer, x, y, { face: k & 1 ? 0 : 0.5 }), FTAG.roped, x, y);
   }
   for (let k = 0; k < all - ropes; k++) {
-    const x = wx - 2.4 + (k % 3) * 2, y = wy - 1.6 + (k >> 1);
+    const x = wx + (k & 1 ? 1 : -1) * (3.2 + (k >> 1) * 0.3), y = wy - 0.8 + (k >> 1) * 1.2;
     body(w, enemyAt(w, ARCH.swarmer, x, y, { face: 0.25 }), FTAG.hauler, x, y);
   }
 }
@@ -384,7 +384,7 @@ const across = (w: World, i: number): boolean => { const x = X(w, w.bodies.x[i])
 /** An archer keeps its place on the far bank, where what it looses is the volley's, until a wizard comes across: then it fights. */
 export function archerRest(w: World, i: number): [number, number] | undefined {
   const f = w.flame!, b = w.bodies;
-  if (f.tag[i] === FTAG.pusher || isCinder(w, i)) return spot(w, i);
+  if (f.tag[i] === FTAG.pusher || isTorchbearer(w, i)) return spot(w, i);
   if (f.tag[i] !== FTAG.archer) return undefined;
   for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && !b.downed[s] && across(w, s)) return undefined;
   return spot(w, i);
@@ -483,7 +483,7 @@ function burned(w: World): void {
   if (o.grey) w.enc.state[0] = 0; // nobody stays down
   for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && b.downed[s]) getUp(w, s, FLAME.closedHp);
   // the cart is gone, and what was caught inside the line with it; what is outside can't reach anyone
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && f.tag[i] !== FTAG.none && !isCinder(w, i) && (f.tag[i] === FTAG.heap || Y(w, b.y[i]) >= FLAME.lineY)) { b.kind[i] = KIND.none; f.tag[i] = FTAG.none; }
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && f.tag[i] !== FTAG.none && !isTorchbearer(w, i) && (f.tag[i] === FTAG.heap || Y(w, b.y[i]) >= FLAME.lineY)) { b.kind[i] = KIND.none; f.tag[i] = FTAG.none; }
   note(w, 'The wall is shut', FLAME.pylons[2], FLAME.lineY);
 }
 
@@ -689,7 +689,7 @@ export function lineGuardPost(w: World, i: number): [number, number] | undefined
 export function lineGuardMinds(w: World, i: number, t: number): boolean {
   const x = X(w, w.bodies.x[t]), y = Y(w, w.bodies.y[t]), by = FLAME.scorch;
   if (w.flame!.tag[i] !== FTAG.guard) return true;
-  if (isCinder(w, t)) return false;
+  if (isTorchbearer(w, t)) return false;
   if (w.flame!.wedge[FW.lit] && x > CART[0] - by && x < CART[1] + by && y < FLAME.lineY + by) return false;
   return y > FLAME.lineY - FLAME.guardReach;
 }
@@ -780,6 +780,23 @@ function keepIn(w: World): void {
   for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && X(w, b.x[s]) > CART[0] - 3 && X(w, b.x[s]) < CART[1] + 3 && Math.abs(Y(w, b.y[s]) - FLAME.lineY) < FLAME.cartEdge && cartComing(w) === 0) b.y[s] = o.y + FLAME.lineY + (Y(w, b.y[s]) < FLAME.lineY ? -1 : 1) * FLAME.cartEdge;
 }
 
+/** Nobody walks through the well. A goblin or a guard who walks into it is carried on round it, or they would stand pushing at it with their goal behind it. */
+function keepOffWell(w: World): void {
+  const b = w.bodies, o = at(w), x = o.x + o.well[0], y = o.y + o.well[1];
+  for (let i = 0; i < MAX_BODIES; i++) {
+    if (b.kind[i] !== KIND.wizard && b.kind[i] !== KIND.ally && b.kind[i] !== KIND.enemy) continue;
+    const dx = b.x[i] - x, dy = b.y[i] - y, d = len(dx, dy), r = FLAME.wellBody[w.flame!.state[FS.phase] === FLAME_PHASE.well ? 0 : 1] + b.r[i];
+    if (d >= r) continue;
+    let nx = d < 1e-6 ? 0 : dx / d, ny = d < 1e-6 ? 1 : dy / d;
+    const into = -(b.vx[i] * nx + b.vy[i] * ny);
+    if (b.kind[i] !== KIND.wizard && into > 0) {
+      const k = (b.vy[i] * nx - b.vx[i] * ny < 0 ? -into : into) / (T(1) * r), tx = nx - ny * k, ty = ny + nx * k, l = len(tx, ty);
+      nx = tx / l; ny = ty / l;
+    }
+    b.x[i] = x + nx * r; b.y[i] = y + ny * r;
+  }
+}
+
 /** The opening's quiet moment: the glass has closed as far as this pylon, and waits there for somebody to try their Shield. */
 export function resting(w: World): boolean {
   const o = at(w), st = w.flame!.state, end = glassEnd(w);
@@ -805,7 +822,7 @@ function scatter(w: World): void {
   f.state[FS.shut]++; // (it counts on: wallShut)
   if (running) closeGlass(w, 1, glassEnd(w), at(w).from);
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
-    if (b.kind[i] !== KIND.enemy || f.tag[i] === FTAG.none || isCinder(w, i)) continue;
+    if (b.kind[i] !== KIND.enemy || f.tag[i] === FTAG.none || isTorchbearer(w, i)) continue;
     flee(w, i);
   }
 }
@@ -831,6 +848,7 @@ export function tickFlame(w: World): void {
   const st = w.flame!.state, o = at(w);
   if (!st[FS.on]) { if (wakes(w)) layFlame(w); return; }
   if (o.grey) placeJoiners(w);
+  keepOffWell(w);
   tickGuard(w);
   if (st[FS.phase] === FLAME_PHASE.done) { if (o.grey) st[FS.shut]++; else { scatter(w); tickSlipped(w); } return; }
   keepIn(w);
@@ -880,7 +898,7 @@ export function withFlame(m: Mode): Mode {
     state: (w, opts) => { m.state?.(w, opts); if (flameSite(w.def) && w.battery) w.flame = newFlame(); },
     press: (w, inputs) => { m.press?.(w, inputs); if (mine(w)) flamePress(w, inputs); },
     director: (w) => { m.director(w); if (w.flame) tickFlame(w); },
-    spares: (w, i) => (mine(w) && (isLineGuard(w, i) || i === newsBody(w))) || (m.spares?.(w, i) ?? false),
+    spares: (w, i) => (mine(w) && (isLineGuard(w, i) || i === newsBody(w) || waitsForFire(w, i))) || (m.spares?.(w, i) ?? false),
     unhurt: (w, i) => (mine(w) && (guardSits(w, i) || i === newsBody(w))) || (m.unhurt?.(w, i) ?? false),
     struck: (w, src, t, o) => (mine(w) && w.bodies.kind[t] === KIND.enemy && w.bodies.arch[t] === ARCH.heap ? 'skip' : m.struck?.(w, src, t, o)),
     enemies: {

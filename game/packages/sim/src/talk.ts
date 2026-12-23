@@ -7,7 +7,7 @@
  * While the sergeant's maul is moving the yard's line is put away and its clock stands.
  * why: code/2026-12-22-captions-in-state, code/2026-12-22-lines-come-from-speakers
  */
-import { ambushThanks } from './ambush';
+import { ambushThanks, soldierGoing, soldierStartled } from './ambush';
 import { ROWS, rowCalls, rowLit, rowWaits } from './camp';
 import { byCrystal, sergeantArrives, sergeantAtGate, sergeantCame } from './battery-guard';
 import { BSTEP, askLight } from './battery-waves';
@@ -29,7 +29,7 @@ import { OLD, PATIENTS } from './patients-roster';
 import { markerOf } from './room';
 import { PLACES, SPEAKERS, nearestSeat, speakerAt, type Place, type SpeakerKey } from './speakers';
 import { roadOpen, roadOpenFor } from './way-on';
-import { justWell } from './wayside';
+import { justWell, settingOff } from './wayside';
 import { EV, KIND, MAX_SEATS, type Talk, type World } from './world';
 import { hopsOf, outsideRing, someDid, yardLaid, yetTo } from './yard-lesson';
 
@@ -362,7 +362,11 @@ function tellRoad(w: World): void {
   callFor(w, 0, 'benchCall'); callFor(w, 2, 'pairCall');
   if (justWell(w, 0)) say(w, 'benchThanks', 3);
   if (justWell(w, 1)) say(w, 'pairThanks', 3);
+  if (settingOff(w, 0)) say(w, 'benchOff', 3);
+  if (settingOff(w, 1)) say(w, 'pairOff', 3);
+  if (soldierStartled(w)) say(w, 'startled', 1.5, { first: true });
   if (ambushThanks(w, TALK.thanks)) say(w, 'thanks', TALK.thanks, { first: true });
+  if (soldierGoing(w)) say(w, 'toCamp', 4);
   tellGuard(w);
 }
 

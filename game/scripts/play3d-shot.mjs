@@ -57,6 +57,8 @@ const SHOTS = [
   { name: 'practice-26', q: 'shot=practice&cam=26' },
   { name: 'practice-34', q: 'shot=practice&cam=34' },
   { name: 'practice-fire', q: 'shot=practice-fire&cam=26&local=0' },
+  // two casters' wards on one wizard (--only two-wards)
+  { name: 'two-wards', q: 'shot=two-wards&cam=12' },
   // the infirmary's lawn (--only infirmary-20,infirmary-12,infirmary-feet): the natural ground in the game, not only in kit3d.html
   { name: 'infirmary-20', q: 'shot=infirmary&cam=20' },
   { name: 'infirmary-12', q: 'shot=infirmary&cam=12' },

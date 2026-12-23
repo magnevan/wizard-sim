@@ -36,7 +36,7 @@
     "setpiece.armillary": {"class": "setpiece", "paving": "edge", "shape": "round", "footprint": [15.0, 15.0], "height": 12.0, "note": "the courtyard's landmark: the armillary on its own round dais (two 0.5 m rings); one model"},
     "setpiece.bell-tower": {"class": "setpiece", "paving": "edge", "shape": "round", "footprint": [10.0, 10.0], "height": 15.0, "note": "the marker at the balcony road's west turn"},
     "setpiece.beacon": {"class": "setpiece", "paving": "edge", "shape": "round", "footprint": [6.0, 6.0], "height": 13.0, "note": "the marker at the balcony road's east turn"},
-    "setpiece.battery-tower": {"class": "setpiece", "paving": "edge", "shape": "round", "footprint": [12.0, 12.0], "height": 14.0, "note": "beside the battery road"},
+    "setpiece.battery-tower": {"class": "setpiece", "paving": "edge", "shape": "round", "footprint": [12.0, 12.0], "base": 12.0, "height": 14.0, "note": "beside the battery road; built in code (battery-tower.ts), its foot 'base' u across"},
     "setpiece.pier-round": {"class": "setpiece", "shape": "round", "footprint": [3.0, 3.0], "height": 5.0, "note": "a free-standing round pier, set in matched pairs: gateways, gates, thresholds"},
     "setpiece.gate-tower": {"class": "setpiece", "paving": "edge", "shape": "box", "footprint": [3.0, 3.0], "height": 8.0, "note": "a square tower either side of a road's gate"},
     "setpiece.gate-pier": {"class": "setpiece", "shape": "box", "footprint": [2.0, 2.0], "height": 4.0, "note": "a square gate pier"},

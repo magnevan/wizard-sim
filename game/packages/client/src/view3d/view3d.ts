@@ -38,8 +38,8 @@ import { HarborView } from './harbor';
 import { StormSea } from './storm-sea';
 import { harborBodyFx, loadHarborFolk } from './harbor-folk';
 import { SnowView } from './snow';
-import { YardFireView, yardFireBodyFx, yardLeap } from './yard-fire';
-import { CindersView, anyCinder } from './cinders';
+import { YardFireView, yardFireBodyFx } from './yard-fire';
+import { TorchbearersView, anyTorchbearer, torchbearerBodyFx } from './torchbearers';
 import { BoutView, GateShield, boutBodyFx, gateBodyFx, loadGate } from './bout';
 import { OldSoldierView } from './old-soldier';
 import { loadYard } from './yard-models';
@@ -49,6 +49,7 @@ import { BatteryView } from './battery';
 import { campBodyFx } from './camp';
 import { PatientsView, oldSoldierHere, patientBodyFx } from './patients';
 import { wayfarerBodyFx, wayfarerSeat } from './wayside';
+import { lawnSoldierFx } from './lawn-soldier';
 import { HEAD } from '../captions';
 import { Townsfolk } from './townsfolk';
 import { GuideView, guideBodyFx } from './guide';
@@ -143,7 +144,7 @@ export class View3D implements GameView {
   private ice: IceView | null = null;
   /** The dry basin's well, cart and water (view3d/basin.ts), made with a world that has it. */
   private basin: BasinView | null = null;
-  private cinders: CindersView | null = null;
+  private torchbearers: TorchbearersView | null = null;
   private bout: BoutView | null = null;
   private gateShield: GateShield | null = null;
   /** The yard's old soldier (view3d/old-soldier.ts). */
@@ -545,19 +546,19 @@ export class View3D implements GameView {
     const b = w.bodies;
     for (const e of w.events) if (e.kind === 'blink' && e.who >= 0) { this.prevX[e.who] = b.x[e.who]; this.prevY[e.who] = b.y[e.who]; }
     for (let i = 0; i < MAX_BODIES; i++) if (b.kind[i] && this.prevKind[i] !== b.kind[i]) { this.prevX[i] = b.x[i]; this.prevY[i] = b.y[i]; }
-    prof.begin('bodies'); this.bodies.afterStep(w); this.cinders?.afterStep(w); prof.end();
+    prof.begin('bodies'); this.bodies.afterStep(w); this.torchbearers?.afterStep(w); prof.end();
     prof.begin('spells'); this.spells.afterStep(w); prof.end();
     prof.begin('hud'); this.hud.afterStep(w); prof.end();
     prof.begin('sound'); this.sound?.afterStep(w, this.isLocal); prof.end();
   }
 
-  replayStep(w: World): void { this.smooth.replayed(w, this.prevX, this.prevY); this.spells.replayStep(w); this.cinders?.afterStep(w); this.sound?.replayStep(w, this.localSeat); }
+  replayStep(w: World): void { this.smooth.replayed(w, this.prevX, this.prevY); this.spells.replayStep(w); this.torchbearers?.afterStep(w); this.sound?.replayStep(w, this.localSeat); }
 
   notePreRewind(w: World): void { this.smooth.before(w); }
   notePostRewind(w: World): void {
     this.smooth.after(w, performance.now());
     this.spells.rewind(w);
-    this.cinders?.rewind(w.clock[0]);
+    this.torchbearers?.rewind(w.clock[0]);
     this.sound?.postRewind(w);
   }
 
@@ -635,7 +636,7 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     this.bodies.standAt = (i) => this.batteryView.standAt(w, i);
     this.hud.rune = this.localSeat >= 0 ? this.spells.infusion.rune(this.localSeat, infT, (i) => this.drawnAt(w, i, alpha)) : null;
     // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)
@@ -755,10 +756,10 @@ export class View3D implements GameView {
       prof.begin('basin');
       if (w.basin && this.kit.name === sceneOf(w.def.id)) (this.basin ??= new BasinView(this.scene, this.spells.stage.scene)).sync(w, now, ground); else this.basin?.hide();
       prof.end();
-      // the burning creatures, made with the room where they come so that their shaders are ready
-      prof.begin('cinders');
-      if (!this.cinders && (w.flame || anyCinder(w))) this.cinders = new CindersView(this.scene, this.spells.stage.scene);
-      this.cinders?.sync(w, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, (i) => yardLeap(w, i, alpha));
+      // what the goblins with torches carry, made with the room where they come so that its shaders are ready
+      prof.begin('torchbearers');
+      if (!this.torchbearers && (w.flame || anyTorchbearer(w))) this.torchbearers = new TorchbearersView(this.scene, this.spells.stage.scene);
+      this.torchbearers?.sync(w, (w.clock[0] + alpha) / 60, this.bodies, ground);
       prof.end();
       prof.begin('snow');
       if (w.mainGate) (this.snow ??= new SnowView(this.scene, w)).sync(w, (w.clock[0] + alpha) / 60, this.camera.target); else this.snow?.hide();

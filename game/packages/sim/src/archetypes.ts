@@ -34,12 +34,14 @@ export interface Archetype {
   turn?: number;
   /** Imp: fire does nothing and it can't burn; cold hurts more; getting wet hurts; its bite burns for so much more, over so many s. */
   fireMult?: number; coldMult?: number; burnImmune?: boolean; soakDamage?: number; hitBurn?: readonly [damage: number, seconds: number];
-  /** Cinder: soaked this far (0..1, soakOf) it goes out and dies, whatever its health. */
+  /** Torchbearer: soaked this far (0..1, soakOf) its torch is out and it is beaten, whatever its health (the view has it run off: view3d/torchbearers.ts). */
   putOut?: number;
   /** A Water spray with no Fire in it soaks it whole, however many stand in front of it (others get COMBAT.sprayFalloff). */
   soaksThrough?: boolean;
-  /** Cinder: the newest flame within `sight` u draws it, at `rush` times its pace, and it sits in it; it still bites whoever comes within `snap` u. */
-  lured?: { sight: number; rush: number; snap: number };
+  /** Floor that burns doesn't hurt it; any other fire does. */
+  wadesFire?: boolean;
+  /** Torchbearer: the newest flame within `sight` u draws it, at `rush` times its pace, and it stands round it, `ring` u off its edge; it still strikes whoever comes within `snap` u. */
+  lured?: { sight: number; rush: number; snap: number; ring: number };
   /** Never attacks or walks (straw targets, brambles, vine knots). */
   passive?: boolean;
   /** Clear of bodies (the drum's straw, the ward line's heap): blows and spells reach it, bodies pass it. */
@@ -93,12 +95,12 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'actor', name: 'Actor', question: 'What did that?', radius: 0.45, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, apart: true, sight: 0.01 },
   // The battery's dead crystal while it waits for Fire (battery-waves.ts): it stands in its well's stone, a little wider than it.
   { id: 'crystal', name: 'Crystal', question: 'Can you light it?', radius: 2.8, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, hung: true, inStone: true, onlyFire: true },
-  // A small burning creature: any flame draws it, Water puts it out. Six of them take over 15 s to kill a wizard who stands still.
-  { id: 'cinder', name: 'Cinder', question: 'What does it want?', radius: 0.5, hp: 18, speed: 4, attack: ATTACK.melee, reach: 0.1, windup: 0.5, cooldown: 2.6, damage: 2, knockback: 1, fireMult: 0, coldMult: 1.5, burnImmune: true, hitBurn: [1, 0.8], putOut: 0.8, soaksThrough: true, lured: { sight: 16, rush: 1.5, snap: 1.3 } },
+  // A small goblin with a torch and a bundle of straw: any flame draws it, Water puts its torch out. Six of them take over 15 s to kill a wizard who stands still.
+  { id: 'torchbearer', name: 'Torchbearer', question: 'What does it want?', radius: 0.5, hp: 18, speed: 4, attack: ATTACK.melee, reach: 0.1, windup: 0.5, cooldown: 2.6, damage: 2, knockback: 1, wadesFire: true, hitBurn: [1, 0.8], putOut: 0.65, soaksThrough: true, lured: { sight: 16, rush: 1.5, snap: 1.3, ring: 0.9 } },
   // The burning yard's straw (yard-fire.ts): bodies pass over it, nothing hurts it, and Water, blows or Fire do to it what that file says.
   { id: 'bale', name: 'Straw bale', question: 'Can you put it out?', radius: 1, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, hung: true, soaksThrough: true },
 ];
 
-export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18, crystal: 19, cinder: 20, bale: 21 } as const;
+export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18, crystal: 19, torchbearer: 20, bale: 21 } as const;
 /** The practice drum's brass, its straw, the sergeant, the road's thorns, the battery's crystal and the burning yard's straw (drum.ts, bout.ts, road.ts, battery-waves.ts, yard-fire.ts): no part of any fight. */
 export const drillBody = (arch: number): boolean => arch === ARCH.drum || arch === ARCH.hung || arch === ARCH.sergeant || arch === ARCH.thorns || arch === ARCH.crystal || arch === ARCH.bale;

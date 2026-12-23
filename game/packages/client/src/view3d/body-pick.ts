@@ -24,7 +24,6 @@ const SHAPES: Partial<Record<number, readonly [from: number, to: number, r: numb
   [ARCH.heap]: [0.5, 0.8, 1],
   [ARCH.bale]: [0.3, 1, 1],
   [ARCH.crystal]: [0.5, 5, 1.1],
-  [ARCH.cinder]: [0.3, 0.8, 0.55],
 };
 /** The upright shape of body i if it has one of those, else null. */
 export const uprightOf = (w: World, i: number): readonly [number, number, number] | null => (w.bodies.kind[i] === KIND.enemy && SHAPES[w.bodies.arch[i]]) || null;

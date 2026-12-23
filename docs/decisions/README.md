@@ -100,6 +100,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [At the main gate you see the sergeant fling a goblin off a hurt guard](design/2026-12-22-fight-at-the-gate.md)
 - 2026-12-22 · [The sergeant's lesson is four plain steps, and the first sword is made in the yard](design/2026-12-22-four-plain-steps.md)
 - 2026-12-22 · [The battery ends with its glass running back west, until it jams](design/2026-12-22-glass-runs-west.md) · *superseded by [The battery's crystal bursts with the field clear, one Fire cast lights it, and somebody you know leads you west](design/2026-12-22-crystal-bursts.md)*
+- 2026-12-22 · [At the infirmary you mend the whole camp, and who lies where teaches the cast](design/2026-12-22-heal-the-whole-camp.md)
 - 2026-12-22 · [The academy's horn is a bugle, two blasts](design/2026-12-22-horn-bugle.md)
 - 2026-12-22 · [After the yard you mend at the infirmary, lose the battery, and follow the glass west](design/2026-12-22-mend-hold-advance.md)
 - 2026-12-22 · [A cast already taught gets no second prompt](design/2026-12-22-no-prompt-for-a-taught-cast.md)
@@ -209,6 +210,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [The sergeant is a body the bout moves itself, with its own state beside the drum's](code/2026-12-22-sergeant-bout.md) · *superseded by [The opening's yard runs the exercise at the line, and the old bout is gone](code/2026-12-22-line-in-the-opening.md)*
 - 2026-12-22 · [Survive's altars move between holds on a big map](code/2026-12-22-survive-holds.md)
 - 2026-12-22 · [The teaching court's beat is sim state, and its lamps go out by being covered](code/2026-12-22-teaching-court.md)
+- 2026-12-22 · [The camp's sleepers are bodies at the foot of their cots, in a list of their own](code/2026-12-22-the-camp-in-the-sim.md)
 - 2026-12-22 · [The road up opens in the sim, as one of the hurt says where next](code/2026-12-22-the-road-opens-with-a-word.md)
 - 2026-12-21 · [Arcane's casts: one charge rule, the dispel, the Opening](code/2026-12-21-arcane-casts.md)
 - 2026-12-21 · [Arcane in devices and gear: the dormant glyph, Siphon, the Prism, Arcane weapons and guards](code/2026-12-21-arcane-gear.md)

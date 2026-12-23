@@ -159,6 +159,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sound
 
+- 2026-12-23 · [Vines are chopped, not killed](design/2026-12-23-vines-sound-like-vines.md)
 - 2026-12-22 · [An archer's arrow lands with a thunk, not a pew](design/2026-12-22-arrows-sound-like-arrows.md)
 - 2026-12-22 · [A full charge sounds like a catch snapping shut](design/2026-12-22-full-charge-latch.md)
 - 2026-12-22 · [Graduation's lanterns catch with a puff of flame, not a chime](design/2026-12-22-lanterns-catch.md)
@@ -251,6 +252,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [A low bank is sloping earth with boulders, not a small cliff](code/2026-12-23-low-banks.md)
 - 2026-12-23 · [The mill's wheel is made in code](code/2026-12-23-mill-wheel.md)
 - 2026-12-23 · [A ravine's rock is built from the bank's line, out over the water](code/2026-12-23-ravine-banks.md)
+- 2026-12-23 · [A shield's and a ward's looks compile in the background, and simpler glass stands in until they are ready](code/2026-12-23-shields-ready-soon-after-load.md)
 - 2026-12-23 · [Survive's altars stay low, and their light isn't additive](code/2026-12-23-survive-altars-low.md)
 - 2026-12-22 · [Pink flowers mark what a blade can cut, and a knot loses a loop at every blow](code/2026-12-22-a-knot-answers-every-blow.md)
 - 2026-12-22 · [The battery's crystal is built in code and drawn from one state function](code/2026-12-22-battery-crystal.md)

@@ -1,0 +1,18 @@
+{
+  "kind": "wizard-sim-bench",
+  "v": 1,
+  "name": "shield-mixes",
+  "note": "The court's plaza: two wizards put up a shield wall of each element and two a ward of each on themselves, then a few with two elements: which shield looks are still built after the loading screen (scripts/new-programs.mjs, #462).",
+  "room": "court",
+  "players": 4,
+  "runes": true,
+  "ticks": 1900,
+  "setup": ["place 0 87 97", "place 1 93 98.5", "place 2 99 98.5", "place 3 105 97", "hold"],
+  "each": ["god"],
+  "casts": [
+    "shield/drag@87,92;shield+fire/drag@87,92;shield+cold/drag@87,92;shield+water/drag@87,92;shield+fire+cold/drag@87,92",
+    "shield+lightning/drag@95,92;shield+life/drag@95,92;shield+arcane/drag@95,92;shield+steam/drag@95,92;shield+water+life/drag@95,92",
+    "shield/self;shield+fire/self;shield+cold/self;shield+water/self;shield+fire+life/self",
+    "shield+lightning/self;shield+life/self;shield+arcane/self;shield+steam/self;shield+cold+arcane/self"
+  ]
+}

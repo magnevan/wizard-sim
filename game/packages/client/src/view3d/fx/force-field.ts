@@ -30,6 +30,7 @@ import { COAT_LIGHTNING } from './coat-lightning';
 import { COAT_STEAM } from './coat-steam';
 import { COAT_WATER } from './coat-water';
 import { premulMaterial } from './particles';
+import { FirstUse } from './first-use';
 import { FX_U } from './stage';
 import { TickList } from './tick-list';
 
@@ -641,12 +642,28 @@ export class ForceFields {
   };
   private readonly pane = new Dyn();
   private paneMesh: THREE.Mesh | null = null;
-  /** The pane's material for each set of coats on screen (key: their ids, sorted), built the first time that set is worn. */
-  private paneMats = new Map<string, THREE.ShaderMaterial>();
-  private paneMat(ids: number[]): THREE.ShaderMaterial {
+  /**
+   * The pane's material for each set of coats one segment wears (key: their ids, sorted), each on a mesh that is never
+   * drawn. The loading screen compiles the bare glass, each coat alone follows in play, and a pair once it is worn.
+   * why: code/2026-12-23-shields-ready-soon-after-load
+   */
+  private paneMats = new Map<string, THREE.Mesh>();
+  private readonly kept = new THREE.Group();
+  /** Compiles the coats without holding up a frame (Spells3D sets it going). */
+  readonly firstUse = new FirstUse();
+  /** The material for a segment's coats, the lead's first: the lead's alone, or the bare glass, while its program is on its way. */
+  private paneFor(ids: number[]): THREE.ShaderMaterial {
+    const mesh = this.paneMat(ids);
+    return !ids.length || this.firstUse.ready(mesh) ? (mesh.material as THREE.ShaderMaterial) : this.paneFor(ids.slice(0, ids.length - 1));
+  }
+  private paneMat(ids: number[]): THREE.Mesh {
     const on = [...ids].sort((a, b) => a - b), key = on.map((id) => id + (this.looks.find((l) => l.id === id)?.variant?.() ?? '')).join(',');
     let m = this.paneMats.get(key);
-    if (!m) { m = premulMaterial(new THREE.ShaderMaterial({ uniforms: this.U as Record<string, THREE.IUniform>, vertexShader: PANE_VERT, fragmentShader: paneFrag(this.looks, on), side: THREE.DoubleSide })); this.paneMats.set(key, m); }
+    if (!m) {
+      m = new THREE.Mesh(this.pane.geometry, premulMaterial(new THREE.ShaderMaterial({ uniforms: this.U as Record<string, THREE.IUniform>, vertexShader: PANE_VERT, fragmentShader: paneFrag(this.looks, on), side: THREE.DoubleSide })));
+      m.visible = false; this.kept.add(m); this.paneMats.set(key, m);
+      if (on.length) this.firstUse.later(m);
+    }
     return m;
   }
   private readonly seam = new Dyn();
@@ -666,10 +683,13 @@ export class ForceFields {
     seamM.polygonOffset = true; seamM.polygonOffsetFactor = -2; seamM.polygonOffsetUnits = -2;
     const meshes: [Dyn, THREE.ShaderMaterial, string, number][] = [
       [this.seam, seamM, 'field.seam', 1],
-      [this.pane, this.paneMat([]), 'field.pane', 3],
+      [this.pane, this.paneFor([]), 'field.pane', 3],
       [this.shards, mk(SHARD_VERT, SHARD_FRAG, {}), 'field.shards', 4],
     ];
+    for (const l of this.looks) this.paneMat([l.id]);
+    this.kept.name = 'field.pane.kept'; this.group.add(this.kept);
     for (const [d, m, name, order] of meshes) {
+      d.set('position', [], 3); d.draw(0);   // (three's program depends on whether there are positions)
       const mesh = new THREE.Mesh(d.geometry, m);
       mesh.name = name; mesh.frustumCulled = false; mesh.renderOrder = order;   // ?fxoff= (view3d/fx-off.ts)
       if (d === this.pane) this.paneMesh = mesh;
@@ -883,7 +903,8 @@ export class ForceFields {
     if (!segs.length && !this.ends.length) { this.hide(); return; }
     if (this.spent.length) this.runOff(segs, t);
     this.coatHaze.visible = true;
-    const indices: number[] = [];
+    // the pane's triangles, by the coats on them: each set draws with its own material
+    const byCoats = new Map<string, { ids: number[]; indices: number[] }>();
     const P: number[] = [], N: number[] = [], W: number[] = [], UV: number[] = [], C: number[] = [], ST: number[] = [], LF: number[] = [];
     const SP: number[] = [], SW: number[] = [], SUV: number[] = [];
     const groups = new Map<string, number>(), lays = layout([...segs, ...this.ends.map((e) => e.seg)], groups);
@@ -895,6 +916,10 @@ export class ForceFields {
       const cols = Math.max(2, Math.ceil(L1 / 0.25)), rows = 20;   // fine enough that a spell's tent through it has a shape
       const torn = s.owner < 0 && front !== undefined;
       if (live > 0 && rise > 0) {
+        const ids = [[s.coat[0], s.coat[1]], [s.coat[2], s.coat[3]]].filter(([id, k]) => id && k > 0).map(([id]) => id), key = ids.join();
+        let into = byCoats.get(key);
+        if (!into) byCoats.set(key, (into = { ids, indices: [] }));
+        const { indices } = into;
         // The place's glass keeps a level top on each storey: it runs into the face of a wall, and starts again on top of it.
         const at: { f: number; g: number }[] = [], cuts = new Map<number, number>();   // the columns; the ones with no glass after them, and where
         for (let i = 0; i <= cols; i++) {
@@ -1020,12 +1045,15 @@ export class ForceFields {
     this.U.uNHits.value = nh; this.U.uNScars.value = ns; this.U.uTime.value = t;
     this.haze.visible = nh > 0 && P.length > 0;   // the distortion pass runs only while something flexes the glass
     this.pane.set('position', P, 3); this.pane.set('aNormal', N, 3); this.pane.set('aWall', W, 4); this.pane.set('aUV', UV, 4); this.pane.set('aCoat', C, 4); this.pane.set('aStrain', ST, 1); this.pane.set('aLeft', LF, 1);
+    const indices: number[] = [], mats: THREE.ShaderMaterial[] = [];
+    this.pane.geometry.clearGroups();
+    for (const g of byCoats.values()) { this.pane.geometry.addGroup(indices.length, g.indices.length, mats.length); mats.push(this.paneFor(g.ids)); for (const i of g.indices) indices.push(i); }
     this.pane.set('index', indices, 1); this.pane.draw(indices.length);
+    if (this.paneMesh) this.paneMesh.material = mats;
     this.seam.set('position', SP, 3); this.seam.set('aWall', SW, 4); this.seam.set('aUV', SUV, 4); this.seam.draw(SP.length / 3);
     this.shards.set('position', SH, 3); this.shards.set('aBary', SB, 3); this.shards.set('aAlpha', SA, 1); this.shards.draw(SH.length / 3);
     // the coats' layers off the glass: every hit and pass on the fields they're worn on
     const coatHits: CoatHit[] = shown.map((h) => ({ key: groupKey(h.owner, h.born), x: h.x, y: h.y, h: h.h, age: t - h.tick * SEC, held: t - h.last * SEC, mode: h.mode, sign: h.sign, amp: h.amp }));
-    if (this.paneMesh) this.paneMesh.material = this.paneMat([...worn.keys()]);
     for (const l of this.looks) l.update?.(worn.get(l.id) ?? [], coatHits, t, heightAt, lights);
     this.group.visible = P.length + SP.length + SH.length > 0 || worn.size > 0;
     if (lights) for (const s of segs) {
@@ -1114,9 +1142,9 @@ export class ForceFields {
   }
 
   dispose(): void {
-    for (const c of this.group.children) if (c instanceof THREE.Mesh) { c.geometry.dispose(); (c.material as THREE.Material).dispose(); }
+    for (const c of this.group.children) if (c instanceof THREE.Mesh) { c.geometry.dispose(); if (c !== this.paneMesh) (c.material as THREE.Material).dispose(); }
     for (const l of this.looks) l.dispose?.();
-    for (const m of this.paneMats.values()) m.dispose();
+    for (const m of this.paneMats.values()) (m.material as THREE.Material).dispose();
     for (const c of this.haze.children) ((c as THREE.Mesh).material as THREE.Material).dispose();   // its geometry is the pane's
   }
 }

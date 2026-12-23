@@ -287,6 +287,9 @@ export class FxStage {
     if (this.hold) this.compileInto(renderer, camera, world, meshes);
   }
 
+  /** Hand over the program of one effect's mesh in play (first-use.ts). */
+  compileSoon(renderer: THREE.WebGLRenderer, camera: THREE.Camera, mesh: THREE.Object3D): void { this.compileInto(renderer, camera, this.scene, [mesh], undefined, true); }
+
   /** The effects, each effect's group on its own. */
   private effectGroups(camera: THREE.Camera): Group[] {
     return [this.scene, this.distort].flatMap((scene) => scene.children.map((o) => ({ scene, camera, objects: [o], textures: true })));
@@ -334,10 +337,10 @@ export class FxStage {
 
   /**
    * Start compiling what `objects` wear (with `alone`, not their children) as drawn into a target in `scene`, whose
-   * lights and haze count. three compiles a scene; this stands in for one with only these in it.
+   * lights and haze count, passing over what is to be compiled in play (first-use.ts). three compiles a scene; this stands in for one with only these in it.
    */
   private compileInto(renderer: THREE.WebGLRenderer, camera: THREE.Camera, scene: THREE.Scene, objects: readonly THREE.Object3D[], names?: Map<unknown, string>, alone = false): void {
-    const some = { traverse: (f: (o: THREE.Object3D) => void) => { for (const o of objects) if (alone) f(o); else o.traverse(f); }, traverseVisible: () => {} } as unknown as THREE.Object3D;
+    const some = { traverse: (f: (o: THREE.Object3D) => void) => { for (const o of objects) if (alone) f(o); else o.traverse((c) => { if (!c.userData.later) f(c); }); }, traverseVisible: () => {} } as unknown as THREE.Object3D;
     const keep = renderer.getRenderTarget();
     renderer.setRenderTarget(this.anyTarget);   // (a program for a target differs from one for the canvas)
     try {

@@ -4,6 +4,7 @@
 // piece cut away in front of a wizard, is among them. Counts hold on any GPU; times only on a real one.
 // why: code/2026-12-22-ground-programs, code/2026-12-22-shader-wait
 // With --bench it plays a fight (game/bench/) in the bench's room instead of walking, and exits 1 on any program at all.
+// (one handed over in the background, on a mesh called kept, is listed but no failure: fx/first-use.ts)
 // why: code/2026-12-22-fight-programs
 // Usage (after npm run build): node scripts/new-programs.mjs --bench court-horde [--ticks 1800] [--gpu] [--query ...]
 //        node scripts/new-programs.mjs [--gpu] [--room opening] [--at "140,-124 157,-124 ..."] [--query "norehearse=1"]
@@ -50,7 +51,7 @@ try {
         const t0 = performance.now(); draw(...a);
         for (const q of r.info.programs) if (!known.has(q.id)) {
           known.add(q.id);
-          out.push({ tick: g.world.clock[0], ms: performance.now() - t0, kind: 'IN THE FIGHT', what: wearer(q), kb: Math.round((gl.getShaderSource(q.fragmentShader) ?? '').length / 1024) });
+          out.push({ tick: g.world.clock[0], ms: performance.now() - t0, ...((what) => ({ what, kind: /\bkept\b/.test(what) ? '' : 'IN THE FIGHT' }))(wearer(q)), kb: Math.round((gl.getShaderSource(q.fragmentShader) ?? '').length / 1024) });
         }
       };
       await window.__bench.run(fight, { ticks });

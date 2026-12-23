@@ -7,6 +7,7 @@
 import { ambushSoldier } from './ambush';
 import { ARCH } from './archetypes';
 import { sergeantAtGate } from './battery-guard';
+import { bucketHand } from './basin';
 import { BS } from './bout';
 import { drumLoose, drumStopped } from './drum';
 import { FTAG, flameOn } from './flame';
@@ -23,7 +24,7 @@ import { KIND, MAX_SEATS, type World } from './world';
 import { yardLaid } from './yard-lesson';
 
 /** Where lines are said: each has its own queue, so one place's lines never wait for another's. */
-export const PLACES = ['court', 'yard', 'road', 'infirmary', 'battery'] as const;
+export const PLACES = ['court', 'yard', 'road', 'infirmary', 'battery', 'basin'] as const;
 export type Place = (typeof PLACES)[number];
 
 /** What the guards' yard's soldiers go by. */
@@ -64,6 +65,8 @@ const SPEAKER_LIST = {
   // whoever leads the party west from there (guide.ts)
   // the soldier who holds the ward line with you (flame.ts)
   lineGuard: { who: 'Guard', place: 'battery', reach: 60, body: lineGuard },
+  // the nearer of the two bucket people at the dry basin (basin.ts)
+  bucketHand: { who: 'Groundskeeper', place: 'basin', reach: 40, body: (w) => bucketHand(w, 0) },
   westGuide: { who: 'Guard', name: (w) => PATIENTS[leadWho(w)]?.name, place: 'battery', reach: 45, body: (w) => leadBody(w, WEST_LEAD) },
   orderly: { who: 'Orderly', place: 'yard', reach: 40, spot: (w) => { if (!w.drum) return undefined; const { x, y } = orderlyPlace(w); return [x, y]; } },
   // the two who lead the way (guide.ts)

@@ -387,7 +387,7 @@ const TILE: Record<string, number> = { paving: 4, plaza: 6, road: 9, lawn: 4, ro
 const FLOW: Record<string, [number, number]> = { water: [0.012, 0.007] };
 /** Switches for trying things out (kit3d's URL): `kerb` draws kerbs as blocks (kit-road.ts), kerbW u wide, their corners kerbRound round. */
 export const KIT_OPTS = { kerb: true, kerbW: KERB_W, kerbRound: KERB_ROUND };
-const TP_TIME = { value: 0 };   // shared by every flowing texture; spinKit advances it each frame
+export const TP_TIME = { value: 0 };   // shared by every flowing texture; spinKit advances it each frame
 /**
  * Floors that vary over a long distance, so a tile's repeat doesn't show as a grid: the tile's own colour, read again
  * blurred at about a seventh of its scale and turned, lightens and darkens the ground in broad soft patches that never

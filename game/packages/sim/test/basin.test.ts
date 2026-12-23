@@ -1,0 +1,149 @@
+// The dry basin and its dead well (basin.ts), in the opening's own map.
+import { describe, expect, it } from 'vitest';
+import {
+  ARCH, BA, BASIN, BASIN_PHASE, BP, BTAG, BTN, EL, KIND, NO_INPUT, T, basinRunner, basinSite, basinWellClear, bucketHand, byWell, createWorld, floorDisc, hashWorld, inPond, kindle, lineId,
+  restore, runeMax, snapshot, spawnEnemy, step, SURF, type World,
+} from '../src';
+import { surfAt } from '../src/surfaces';
+import { atBasin, cinders, phase, play } from './basin-play';
+import { inputs, put } from './flame-play';
+
+const at = (w: World, p: readonly [number, number]): void => put(w, 0, ...byWell(w, p));
+const idle = (w: World, s: number): void => { for (let t = 0; t < T(s); t++) step(w, inputs({})); };
+const clear = (w: World): void => { for (const i of cinders(w)) w.bodies.kind[i] = KIND.none; };
+/** The basin with its well just steadied. */
+function mended(): World {
+  const w = atBasin();
+  step(w, inputs({}));
+  clear(w);
+  at(w, [-1, -3]);
+  for (let t = 0; t < T(BASIN.hands) + 2; t++) step(w, inputs({ 0: { buttons: BTN.use } }));
+  return w;
+}
+
+describe('the dry basin', () => {
+  it('lies dormant until the shield fight is won and somebody comes down the ramp', () => {
+    const w = createWorld(3, 1, { room: 'opening', checkpoint: 'shield' });
+    at(w, [-10, -8]);
+    idle(w, 0.5);
+    expect(phase(w)).toBe(BASIN_PHASE.dormant);
+    expect(cinders(w)).toEqual([]);
+    const past = atBasin();
+    step(past, inputs({}));
+    expect(phase(past)).toBe(BASIN_PHASE.well);
+    expect(cinders(past)).toHaveLength(BASIN.pack);
+    expect([bucketHand(past, 0), bucketHand(past, 1)].every((i) => i >= 0)).toBe(true);
+  });
+
+  it.each([[1, 'blade'], [1, 'lure'], [2, 'blade'], [4, 'lure']] as const)('a scripted party of %i finishes it by %s, with nobody down', (n, how) => {
+    const w = atBasin(n);
+    let fell = false;
+    expect(play(w, T(120), (x) => { for (let i = 0; i < n; i++) fell ||= !!x.bodies.downed[i]; return phase(x) === BASIN_PHASE.done; }, { clear: how })).toBeGreaterThan(0);
+    expect(fell).toBe(false);
+    for (let i = 0; i < n; i++) expect(runeMax(w, i, EL.water)).toBe(1);
+    for (const key of ['wellDead', 'itsComing', 'gotAway'] as const) expect(w.talk!.told[lineId(key)]).toBeGreaterThan(0);
+  }, 60000);
+
+  it('a newer flame draws the pack off the well; with that one out they come back', () => {
+    const w = atBasin(), [x, y] = byWell(w, [-13, 5]);
+    at(w, [-2, -8]);
+    idle(w, 1);
+    expect(basinWellClear(w)).toBe(false);
+    kindle(w, x, y, 1.5, 5);
+    idle(w, 4);
+    expect(basinWellClear(w)).toBe(true);
+    idle(w, 5);
+    expect(basinWellClear(w)).toBe(false);
+  });
+
+  it('hands steady the well only once no cinder is by it', () => {
+    const w = atBasin();
+    step(w, inputs({}));
+    at(w, [-1, -3]);
+    for (let t = 0; t < T(BASIN.hands) + 5; t++) { step(w, inputs({ 0: { buttons: BTN.use } })); at(w, [-1, -3]); }
+    expect(phase(w)).toBe(BASIN_PHASE.well);
+    expect(phase(mended())).toBe(BASIN_PHASE.calm);
+  });
+
+  it('steadied, nothing burns by it, and what was left of the pack is gone before the water comes', () => {
+    const w = atBasin();
+    step(w, inputs({}));
+    clear(w);
+    for (let k = 0; k < 3; k++) w.basin!.tag[spawnEnemy(w, ARCH.cinder, ...byWell(w, [-24 - k, 18]))] = BTAG.pack;
+    const fire = byWell(w, [-4, 2]);
+    floorDisc(w, ...fire, 1, EL.fire);
+    at(w, [-1, -3]);
+    for (let t = 0; t < T(BASIN.hands) + 2; t++) { step(w, inputs({ 0: { buttons: BTN.use } })); at(w, [-1, -3]); }
+    expect(phase(w)).toBe(BASIN_PHASE.calm);
+    expect(surfAt(w, ...fire)).not.toBe(SURF.fire);
+    idle(w, BASIN.calm + 0.1);
+    expect(phase(w)).toBe(BASIN_PHASE.lesson);
+    expect(cinders(w)).toHaveLength(BASIN.last.length);
+  });
+
+  it('the water waits for one to be put out by Water, or for half a minute', () => {
+    const w = mended();
+    at(w, [-2, -8]);
+    idle(w, BASIN.calm + BASIN.channel + BASIN.holds / BASIN.creep + 4);
+    expect(phase(w)).toBe(BASIN_PHASE.lesson);
+    expect(w.basin!.at[BP.front]).toBeCloseTo(BASIN.holds, 5);
+    expect(cinders(w)).toHaveLength(2);
+    const i = cinders(w)[0];
+    w.bodies.wet[i] = w.bodies.soak[i] = 1;
+    idle(w, 0.1);
+    expect(w.basin!.state[BA.learned]).toBe(1);
+    expect(phase(w)).toBe(BASIN_PHASE.fill);
+    const late = mended();
+    at(late, [-2, -8]);
+    idle(late, BASIN.calm + BASIN.waits + 0.2);
+    expect(phase(late)).toBe(BASIN_PHASE.fill);
+  });
+
+  it('full, it puts out cinders and fires in it, and does a wizard no harm', () => {
+    const w = mended();
+    at(w, [-22, 12]);
+    w.basin!.state[BA.phase] = BASIN_PHASE.fill;
+    idle(w, BASIN.fill + 0.1);
+    const o = basinSite(w.def)!, hp = w.bodies.hp[0];
+    expect(inPond(w, ...o.mid)).toBe(true);
+    expect(inPond(w, ...o.well)).toBe(false);
+    const i = spawnEnemy(w, ARCH.cinder, o.mid[0] + 5, o.mid[1]);
+    floorDisc(w, o.mid[0] - 6, o.mid[1], 1, EL.fire);
+    idle(w, 0.2);
+    expect(w.bodies.kind[i]).toBe(KIND.none);
+    expect(surfAt(w, o.mid[0] - 6, o.mid[1])).not.toBe(SURF.fire);
+    expect(w.bodies.hp[0]).toBe(hp);
+  });
+
+  it('the last one keeps in sight of whoever follows, waits for them, and drops fires', () => {
+    const w = mended();
+    at(w, [1, 10]);
+    w.basin!.state[BA.phase] = BASIN_PHASE.fill;
+    idle(w, BASIN.fill);
+    expect(w.surf.kind.some((k) => k === SURF.fire)).toBe(true);
+    idle(w, 12);
+    const r = basinRunner(w), b = w.bodies;
+    expect(r).toBeGreaterThan(0);
+    const [x, y] = [b.x[r], b.y[r]], far = Math.hypot(x - b.x[0], y - b.y[0]);
+    expect(far).toBeGreaterThan(BASIN.far);
+    idle(w, 5);
+    expect(Math.hypot(b.x[r] - x, b.y[r] - y)).toBeLessThan(1); // it stands and waits
+    for (let t = 0; t < T(60) && phase(w) !== BASIN_PHASE.done; t++) {
+      const j = basinRunner(w), dx = b.x[j] - b.x[0], dy = b.y[j] - b.y[0], d = Math.hypot(dx, dy);
+      step(w, inputs({ 0: { ...NO_INPUT, moveX: Math.round((dx / d) * 127), moveY: Math.round((dy / d) * 127) } }));
+    }
+    expect(phase(w)).toBe(BASIN_PHASE.done);
+    expect(b.kind[r]).toBe(KIND.none);
+  });
+
+  it('a rollback replays it the same', () => {
+    const w = atBasin(2);
+    play(w, T(8), () => false);
+    const snap = snapshot(w);
+    play(w, T(5), () => false);
+    const h = hashWorld(w);
+    restore(w, snap);
+    play(w, T(5), () => false);
+    expect(hashWorld(w)).toBe(h);
+  });
+});

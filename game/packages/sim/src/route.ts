@@ -1,7 +1,7 @@
 /**
  * What the campaign's route gives the party, in order: Sigil from the start, but only its weapon casts (cast.ts,
- * world.ts sigilWeaponsOnly), then Life at the infirmary's well, Fire at the battery's infusion and Shield at the
- * dark pylon's well past the bridge (flame.ts). Each grant raises the party's pool
+ * world.ts sigilWeaponsOnly), then Life at the infirmary's well, Fire at the battery's infusion, Shield at the
+ * dark pylon's well past the bridge (flame.ts) and Water at the dry basin's (basin.ts). Each grant raises the party's pool
  * (world.ts unlock) and fills it in everyone here. why: code/2026-12-21-route-progression
  */
 import { CAMPAIGN, CASTING, RUNES, WELL } from './config';
@@ -14,6 +14,7 @@ export const ROUTE = {
   get sigil(): number { return CAMPAIGN.sigil; },
   life: CAMPAIGN.life, fire: WELL.own,
   get shield(): number { return CASTING.concMax / CASTING.concPerRune; },
+  water: WELL.own,
 };
 
 export function grantRoute(w: World, id: number, max: number): void {

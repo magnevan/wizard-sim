@@ -811,6 +811,15 @@ function pushCart(w: World): void {
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (f.tag[i] === FTAG.pusher && b.kind[i] === KIND.enemy) { if (far > 0) f.spotY[i] = FLAME.lineY - far - 1.7; else flee(w, i); }
 }
 
+/** The fight already won, for a start past it: the wall stands shut, the guard holds it, and Shield is the party's. */
+export function flameAtEnd(w: World): void {
+  const st = w.flame!.state, o = at(w);
+  st[FS.on] = 1; st[FS.phase] = FLAME_PHASE.done; st[FS.shut] = T((FLAME.pylons[1] - shutAt(w)) / FLAME.shutPace) + T(30);
+  closeGlass(w, 1, shutAt(w), o.from);
+  guard(w, FLAME.after[0], FLAME.after[1]);
+  grantRoute(w, EL.shield, ROUTE.shield);
+}
+
 /** The room each tick, after the seats and before the enemies. */
 export function tickFlame(w: World): void {
   const st = w.flame!.state, o = at(w);
@@ -841,7 +850,7 @@ export function tickFlame(w: World): void {
 }
 
 /** The route's checkpoints with one more: free play stays the last. */
-const beforeFreePlay = (all: readonly Checkpoint[], one: Checkpoint): Checkpoint[] => [...all.filter((c) => c.id !== 'freeplay'), one, ...all.filter((c) => c.id === 'freeplay')];
+export const beforeFreePlay = (all: readonly Checkpoint[], one: Checkpoint): Checkpoint[] => [...all.filter((c) => c.id !== 'freeplay'), one, ...all.filter((c) => c.id === 'freeplay')];
 
 /** The fight at the opening's dark pylon, over that world's own rules. why: code/2026-12-23-flame-in-the-opening */
 export function withFlame(m: Mode): Mode {

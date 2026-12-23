@@ -1,6 +1,6 @@
 // What the shield fight tells a player (flame-text.ts), and that its view holds still under a cast (view3d/flame-lead.ts).
 import { describe, expect, it } from 'vitest';
-import { ARCH, FLAME, FLAME_PHASE, FS, FTAG, FW, KIND, NO_INPUT, T, createWorld, flameSite, spawnEnemy, step, wallShut, type World } from '@wizard-sim/sim';
+import { ARCH, FLAME, FLAME_PHASE, FS, FTAG, FW, KIND, NO_INPUT, T, createWorld, flameSite, spawnEnemy, step, type World } from '@wizard-sim/sim';
 import { flamePrompt } from '../src/flame-text';
 import { FlameLead } from '../src/view3d/flame-lead';
 import { VIEW_H } from '../src/view3d/camera3d';
@@ -27,17 +27,6 @@ describe('the shield fight\'s prompts', () => {
     w.flame!.wedge[FW.burned] = 0.3;
     expect(head(w)).toBe('It\'s out: light it again');
     w.flame!.tag[spawnEnemy(w, ARCH.swarmer, o.x - 28, o.y - 0.3)] = FTAG.stamper;
-    expect(head(w)).toBeUndefined();
-  });
-
-  it('the opening ends here: a while after the wall stands shut, along the strip and down the ramp', () => {
-    const w = atCart(), st = w.flame!.state;
-    st[FS.phase] = FLAME_PHASE.done; st[FS.shut] = 1;
-    st[FS.shut] -= wallShut(w); // shut this tick
-    expect(head(w)).toBeUndefined();
-    st[FS.shut] += T(4);
-    for (const [x, y] of [[-28, 5], [20, 6], [-75, 5], [-31.5, 13], [-31.5, 40], [-31.5, 72]]) { stand(w, x, y); expect(head(w)).toBe('The opening ends here for now'); }
-    stand(w, 100, 5);
     expect(head(w)).toBeUndefined();
   });
 });

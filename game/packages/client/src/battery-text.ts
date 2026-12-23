@@ -60,7 +60,7 @@ export const OWN_FIRE: Partial<Record<number, BatteryPrompt>> = {
 
 const LOTUS_STEP_UP: BatteryPrompt = { ...STEP_UP, head: 'Turrets failing! Take manual control' };
 const LOTUS_RING: BatteryPrompt = { ...DRIVING[BSTEP.ring]!, head: 'Shield down! Fire nova' };
-/** Where the opening ends for now: past the shield fight (flame-text.ts). */
+/** Where the opening ends for now: past the dry basin (basin-text.ts). */
 export const THE_END: BatteryPrompt = { head: 'The opening ends here for now', keys: [] };
 
 /** u from a wizard within which a free lotus's circle is near enough to ask them onto it, once it is on their screen; and from the crystal within which they are shown the way to one. */

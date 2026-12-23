@@ -1,9 +1,9 @@
 /**
  * Where next, once the infirmary's well is free: the road up to the battery opens. One of the hurt by the
  * well says why (lines.ts moreUp), its lamps come on
- * one after another away from the well (client view3d/road-out.ts), the first two in view of it, and if nobody has set off up it
+ * one after another away from the well (client view3d/road-out.ts), the first in view of it, and if nobody has set off up it
  * a while after things are quiet, each wizard is shown the way on the ground.
- * It opens as the first of the hurt who came is mended, or WAY_ON.wait s after the well is free; never over one who is going
+ * It opens as the first of the hurt who came is mended, or WAY_ON.wait s after they set out; never over one who is going
  * before a wizard's eyes, for WAY_ON.latest s at most; and at once for whoever is already on the road.
  * why: code/2026-12-22-the-road-opens-with-a-word
  */
@@ -17,7 +17,7 @@ import { workAdd } from './work';
 import { MAX_SEATS, alive, type World } from './world';
 
 export const WAY_ON = {
-  /** s after the well is free that the road opens if nobody has been mended yet, and at the latest, whoever is sinking. */
+  /** s after the hurt from the road set out that it opens if none of them has been mended yet, and at the latest, whoever is sinking. */
   wait: 45, latest: 75,
   /** s whoever says it looks up the road. */
   look: 8,
@@ -56,10 +56,11 @@ function onTheirWay(w: World): boolean {
 /** Has anyone been mended since the well came free, or is there nobody left to mend? (Whoever a save brings back mended has stood there longer.) */
 function eased(w: World): boolean {
   const inf = w.inf!;
-  let left = !inf.care[CARE.came];
+  if (!inf.care[CARE.came]) return false;
+  let left = false;
   for (let k = OLD + 1; k < PATIENTS.length; k++) {
     const ph = inf.phase[k];
-    if (ph === PT.safe && inf.phaseT[k] < inf.state[IS.free]) return true;
+    if (ph === PT.safe && inf.phaseT[k] < inf.care[CARE.since]) return true;
     left ||= ph !== PT.away && ph !== PT.safe && ph !== PT.cot;
   }
   return !left;
@@ -67,7 +68,7 @@ function eased(w: World): boolean {
 /** Who says it: one of the bunch where they sat down, on the road's side of the well; else someone mended there; else the old soldier. */
 function pickGuide(w: World): number {
   const inf = w.inf!;
-  for (const k of GUIDES) if (inf.slot[k] >= 0 && !inf.tent[k] && (inf.phase[k] === PT.safe || (inf.phase[k] === PT.down && !PATIENTS[k].sinking))) return k;
+  for (const k of GUIDES) if (inf.slot[k] >= 0 && (inf.phase[k] === PT.safe || (inf.phase[k] === PT.down && !PATIENTS[k].sinking))) return k;
   return OLD;
 }
 /** The body of whoever says where next, or -1. */
@@ -90,8 +91,8 @@ export function tickWayOn(w: World): void {
     if (st[IS.stay] >= 0 && onTheirWay(w)) st[IS.stay] = -1;
     return;
   }
-  const going = PATIENTS.some((_, k) => goingNow(w, k));
-  if (((eased(w) || st[IS.free] >= T(WAY_ON.wait)) && !going) || st[IS.free] >= T(WAY_ON.latest) || onTheirWay(w)) { st[IS.road] = 1; st[IS.guide] = pickGuide(w) + 1; }
+  const since = w.inf!.care[CARE.since], going = PATIENTS.some((_, k) => goingNow(w, k));
+  if (((eased(w) || since >= T(WAY_ON.wait)) && !going) || since >= T(WAY_ON.latest) || onTheirWay(w)) { st[IS.road] = 1; st[IS.guide] = pickGuide(w) + 1; }
 }
 
 /** Where wizard i is pointed to set off up the road, or undefined: it is shut, somebody has gone, or it isn't time yet. */

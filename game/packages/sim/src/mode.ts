@@ -67,6 +67,9 @@ export interface Possession {
   readonly refill?: boolean;
 }
 
+/** A spot to stand, and the seat whose wizard it is beside. */
+export type Post = [x: number, y: number, seat?: number];
+
 /** A mode's say in what enemies do (enemies.ts); each is asked first, and undefined leaves it to the core. */
 export interface EnemyRules {
   /** Enemy i holds a spot instead of fighting, battering what's there (the battery's lanes). */
@@ -75,8 +78,8 @@ export interface EnemyRules {
   holdFace?(w: World, i: number): number | undefined;
   /** Enemy i walks to a spot and stands there, doing nothing (the yard's sparring soldiers, waiting their turn). */
   restAt?(w: World, i: number): [number, number] | undefined;
-  /** Where ally i stands while no enemy is in its sight (a guard's post); undefined: it stands where it is. */
-  allyPost?(w: World, i: number): [number, number] | undefined;
+  /** Where ally i stands while no enemy is in its sight (a guard's post); undefined: it stands where it is. A third number is the seat it is by, and then it walks round what is in the way (nav.ts). */
+  allyPost?(w: World, i: number): Post | undefined;
   /** May ally i go for enemy t (a guard keeps near its post)? Without the hook, for any in its sight. */
   allyMinds?(w: World, i: number, t: number): boolean;
   /** Who enemy i goes for, before the nearest wizard or ally (-1: nobody in particular). */
@@ -104,6 +107,10 @@ export interface Mode {
   spares?(w: World, i: number): boolean;
   /** Nobody walking into body i moves it, though blows do (a patient sitting on the ground). */
   planted?(w: World, i: number): boolean;
+  /** Does body i never hold a wizard up? One who walks into it shoves it aside, and passes through it where it can't move. */
+  givesWay?(w: World, i: number): boolean;
+  /** Does the lingering zone in slot z reach body i past its own circle (a healing spring in a tent whose beds are joined)? */
+  zoneReaches?(w: World, z: number, i: number): boolean;
   /** Enemies find their way over the whole room, not just the window round each wizard (config NAV): they come from its edges. */
   readonly navRoom?: boolean;
   /** The mode's rules for enemies. */
@@ -115,8 +122,6 @@ export interface Mode {
    * Locked by default; the practice rooms and Survive offer it, and a campaign grants it later. why: code/2026-12-21-spell-pass-d
    */
   readonly shaping?: boolean;
-  /** Shield only plants panes here: its other casts (Blink, wards, guards, rings) stay closed (cast.ts). */
-  readonly panesOnly?: boolean;
   /** Makes the mode's state pools on a new world, before any seat joins (a joining seat reads runeMax). */
   state?(w: World, opts: WorldOpts): void;
   /** Lays the room out once the seats are in: the encounter's first phase, dummies, fixtures. */

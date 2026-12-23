@@ -42,8 +42,8 @@ export const FLAME = {
   ranks: 4, rankSpan: 1, arrow: 40, warn: 2, firstWarn: 2.6, volleyEvery: 4,
   /** The open stretch the arrows land on, x from and to: past it the cart is cover. */
   stretch: [-22, 5],
-  /** u south of a pane it shelters from falling arrows, u past its ends, u between two arrows of a rank, and Concentration each takes from the pane's owner. */
-  shade: 4, shadeEnd: 0.35, arrowGap: 1.4, arrowDrain: 1.5,
+  /** u south of a pane it shelters from falling arrows, u past its ends, and Concentration each rank takes from the owner of a pane it lands on. */
+  shade: 4, shadeEnd: 0.35, rankDrain: 3,
   /** s of burning the cart takes, and s of stamping that puts it out. */
   burn: 14, stampOut: 1.5,
   /** s after it is stamped out that it can't catch again. */
@@ -200,8 +200,16 @@ export function stamperSpot(w: World, i: number): [number, number] | undefined {
   return paneInWay(w, i) >= 0 ? [b.x[i], b.y[i]] : [f.spotX[i], f.spotY[i]];
 }
 
-/** An archer keeps its place on the far bank: what it looses is the volley's. */
-export const archerRest = (w: World, i: number): [number, number] | undefined => (w.flame!.tag[i] === FTAG.archer ? [w.flame!.spotX[i], w.flame!.spotY[i]] : undefined);
+/** Has wizard i crossed to the archers' side (a Blink over the ditch does it)? */
+const across = (w: World, i: number): boolean => w.bodies.y[i] < FLAME.lineY - FLAME.cartEdge;
+
+/** An archer keeps its place on the far bank, where what it looses is the volley's, until a wizard comes across: then it fights. */
+export function archerRest(w: World, i: number): [number, number] | undefined {
+  const f = w.flame!, b = w.bodies;
+  if (f.tag[i] !== FTAG.archer) return undefined;
+  for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && !b.downed[s] && across(w, s)) return undefined;
+  return [f.spotX[i], f.spotY[i]];
+}
 
 /** Which way a stamper faces where it stands: at the pane it is beating, else as it came. */
 export function stamperFace(w: World, i: number): number {
@@ -292,7 +300,7 @@ function archers(w: World): void {
 /** Is a wizard who is up out on the open stretch? */
 export function inTheOpen(w: World, i: number): boolean {
   const b = w.bodies;
-  return b.kind[i] === KIND.wizard && !b.downed[i] && b.x[i] > FLAME.stretch[0] && b.x[i] < FLAME.stretch[1];
+  return b.kind[i] === KIND.wizard && !b.downed[i] && b.x[i] > FLAME.stretch[0] && b.x[i] < FLAME.stretch[1] && !across(w, i);
 }
 
 /** The pane that shelters a spot on the stretch from falling arrows (they come over it from the north), or -1. */
@@ -325,10 +333,13 @@ function rank(w: World): void {
     if (!inTheOpen(w, s) || shelter(w, b.x[s], b.y[s]) >= 0) continue;
     hitEvent(w, s, applyHit(w, s, ARROW, 0, { scale: FLAME.arrow / DAMAGE.arcane, heal: false, scald: false, freeze: false, source: src, dirX: 0, dirY: 1, push: 0 }), EL.arcane);
   }
+  // once a pane, however wide it is drawn: its own upkeep already grows with its width. why: design/2026-12-23-shield-walls-anywhere
+  const struck = (k: number): boolean => { const mid = (wl.x1[k] + wl.x2[k]) / 2; return myPane(w, k) && mid > FLAME.stretch[0] && mid < FLAME.stretch[1]; };
   for (let k = 0; k < MAX_WALLS; k++) {
-    if (!myPane(w, k)) continue;
-    const mid = (wl.x1[k] + wl.x2[k]) / 2;
-    if (mid > FLAME.stretch[0] && mid < FLAME.stretch[1]) drainShield(w, wl.owner[k], (FLAME.arrowDrain * Math.abs(wl.x2[k] - wl.x1[k])) / FLAME.arrowGap);
+    if (!struck(k)) continue;
+    let first = true;
+    for (let j = 0; j < k && first; j++) if (struck(j) && wl.owner[j] === wl.owner[k] && wl.born[j] === wl.born[k]) first = false;
+    if (first) drainShield(w, wl.owner[k], FLAME.rankDrain);
   }
 }
 
@@ -336,6 +347,7 @@ function rank(w: World): void {
 function volleys(w: World): void {
   const st = w.flame!.state;
   if (!glassStopped(w)) return;
+  if (!w.flame!.tag.some((t, i) => t === FTAG.archer && w.bodies.kind[i] === KIND.enemy)) { st[FS.volley] = 0; return; } // nobody left to loose
   if (!st[FS.volley]) {
     if (st[FS.held]) return;
     let out = false;
@@ -370,21 +382,6 @@ function stampers(w: World): void {
   if (t >= Math.max(gap, T(FLAME.stagger) + 1)) st[FS.wave] = -1;
 }
 
-/** One pane each: raising a new one drops the one before. */
-function onePane(w: World): void {
-  const wl = w.walls;
-  for (let s = 0; s < MAX_SEATS; s++) {
-    let newest = -1;
-    for (let k = 0; k < MAX_WALLS; k++) if (wl.owner[k] === s && isField(w, k) && wl.born[k] > newest) newest = wl.born[k];
-    if (newest < 0) continue;
-    for (let k = 0; k < MAX_WALLS; k++) {
-      if (wl.owner[k] !== s || !isField(w, k) || wl.born[k] === newest) continue;
-      wl.type[k] = WALL.none;
-      w.events.push({ tick: w.clock[0], kind: 'burst', who: s, x: (wl.x1[k] + wl.x2[k]) / 2, y: (wl.y1[k] + wl.y2[k]) / 2, amount: 0.5, look: EL.shield, ev: EV.wallExpired });
-    }
-  }
-}
-
 /** Where the guard goes: the cart's east end once it burns, else close behind the wizard furthest west. */
 export function lineGuardPost(w: World, i: number): [number, number] | undefined {
   const f = w.flame!, b = w.bodies;
@@ -402,7 +399,7 @@ export function lineGuardPost(w: World, i: number): [number, number] | undefined
 function noRiseInTheOpen(w: World): void {
   const f = w.flame!, b = w.bodies;
   if (!glassStopped(w) || f.state[FS.held]) return;
-  for (let s = 0; s < MAX_SEATS; s++) if (b.x[s] > FLAME.stretch[0] && b.x[s] < FLAME.stretch[1] && risesAlone(w, s)) f.falls[s] = 2;
+  for (let s = 0; s < MAX_SEATS; s++) if (b.x[s] > FLAME.stretch[0] && b.x[s] < FLAME.stretch[1] && !across(w, s) && risesAlone(w, s)) f.falls[s] = 2;
 }
 
 /** Everyone down: up again at the last closed glass. What has burned stays burned. */
@@ -474,14 +471,13 @@ export const volleyLeft = (w: World): number => (w.flame!.state[FS.volley] ? war
 function keepIn(w: World): void {
   const b = w.bodies;
   if (!glassStopped(w)) for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && b.x[s] < FLAME.pylons[1]) b.x[s] = FLAME.pylons[1];
-  for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && b.x[s] > CART[0] - 3 && b.x[s] < CART[1] + 3 && b.y[s] < FLAME.lineY + FLAME.cartEdge) b.y[s] = FLAME.lineY + FLAME.cartEdge;
+  for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && b.x[s] > CART[0] - 3 && b.x[s] < CART[1] + 3 && Math.abs(b.y[s] - FLAME.lineY) < FLAME.cartEdge) b.y[s] = FLAME.lineY + (b.y[s] < FLAME.lineY ? -1 : 1) * FLAME.cartEdge;
 }
 
 /** The room each tick, after the seats and before the enemies. */
 export function tickFlame(w: World): void {
   const st = w.flame!.state;
   placeJoiners(w);
-  onePane(w);
   if (st[FS.phase] === FLAME_PHASE.done) return;
   keepIn(w);
   tickSink(w);

@@ -11,7 +11,7 @@ topic: The opening and the battery
 - **What follows.** Small burning creatures that Fire doesn't hurt slip in through the gap, and the academy's water has stopped, so you run on to the waterworks for Water. Closing the wall is a win and not an ending.
 - **Later stops** stay a loose sketch.
 
-**Why.** The user on the story: "sounds pretty reasonable except maybe the first part where you get shield from burning some blocks"; they wanted a well "connected to" the pylon that you repair, "cause that's how we do it in other stages". On the archers: "the intuition might just be that you just go in and kill them", so using the shield should be "the simpler approach". The ditch is Claude's answer to that, built in the grey room; the user hasn't seen it yet and can veto it.
+**Why.** The user on the story: "sounds pretty reasonable except maybe the first part where you get shield from burning some blocks"; they wanted a well "connected to" the pylon that you repair, "cause that's how we do it in other stages". On the archers: "the intuition might just be that you just go in and kill them", so using the shield should be "the simpler approach". The ditch is Claude's answer to that, built in the grey room; the user played it on 2026-12-22 ("It mostly works") and asked that no cast be closed, so [Blink crosses the ditch](2026-12-23-shield-walls-anywhere.md).
 
 **Rejected.** Getting Shield for burning the first logs. Archers on open ground. The silence that used to end this stop. The rest is in the exploration.
 

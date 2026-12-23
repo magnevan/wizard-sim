@@ -1,15 +1,21 @@
 // Where next (way-on.ts): the road up opens with the nurse's line once the well is free, and shows itself to whoever stays.
 import { describe, expect, it } from 'vitest';
-import { NO_INPUT, PATIENTS, PT, WAY_ON, captionNow, createWorld, infirmaryWell, speakerAt, roadOpen, roadOpenFor, step, wayOnHint, type World } from '../src';
+import { NO_INPUT, PATIENT, PATIENTS, PT, WAY_ON, captionNow, createWorld, infirmaryWell, speakerAt, roadOpen, roadOpenFor, step, wayOnHint, type World } from '../src';
 import { IS } from '../src/infirmary';
-import { ROAD_LEN, nearestOnRoad, roadAt } from '../src/patients';
+import { CARE, ROAD_LEN, nearestOnRoad, roadAt } from '../src/patients';
 import { guideBody } from '../src/way-on';
 import { T } from '../src/config';
 import { restore, snapshot } from '../src/state';
 
 const still = [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT];
-/** The opening with its well just freed, seat 0 standing `x`, `y` u from it for `s` s. */
-function freed(): World { return createWorld(7, 1, { room: 'opening', checkpoint: 'infirmary-free' }); }
+/** The opening with its well free and the hurt from the road setting out, seat 0 standing `x`, `y` u from it for `s` s. */
+function freed(saved: number[] = []): World {
+  const w = createWorld(7, 1, { room: 'opening', checkpoint: 'infirmary-free' });
+  for (const k of saved) w.party!.saved[k] = 1;
+  step(w, still);
+  w.inf!.state[IS.free] = T(PATIENT.setOut);
+  return w;
+}
 function stay(w: World, s: number, x = 4, y = 5, each: () => void = () => {}): void {
   const at = infirmaryWell(w.def)!;
   for (let t = 0; t < T(s); t++) { w.bodies.x[0] = at.x + x; w.bodies.y[0] = at.y + y; step(w, still); each(); }
@@ -44,7 +50,7 @@ describe('where next, once the well is free', () => {
     PATIENTS.forEach((p, k) => { if (p.sinking && w.inf!.slot[k] >= 0) w.bodies.hp[w.inf!.slot[k]] = w.bodies.maxHp[w.inf!.slot[k]]; });
     stay(w, 0.2);
     expect(roadOpen(w)).toBe(true);
-    expect(w.inf!.state[IS.free]).toBeLessThan(T(WAY_ON.wait));
+    expect(w.inf!.care[CARE.since]).toBeLessThan(T(WAY_ON.wait));
   });
 
   it('is not kept shut by one sinking whom nobody is near', () => {
@@ -57,12 +63,11 @@ describe('where next, once the well is free', () => {
   });
 
   it("does not count whoever an old save brings back mended, unless that is everyone", () => {
-    const old = (ks: number[]): World => { const w = freed(); for (const k of ks) w.party!.saved[k] = 1; return w; };
-    const one = old([4]);
+    const one = freed([4]);
     stay(one, 5);
     expect(one.inf!.phase[4]).toBe(PT.safe);
     expect(roadOpen(one)).toBe(false);
-    const all = old(PATIENTS.map((_, k) => k));
+    const all = freed(PATIENTS.map((_, k) => k));
     stay(all, 1);
     expect(roadOpen(all)).toBe(true);
   });

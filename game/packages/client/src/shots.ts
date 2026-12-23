@@ -4,7 +4,7 @@
  * (scripts/arcane3d-clips.mjs's clips), and with ?clip=1 a shot's spell is filmed (window.__seek,
  * scripts/cold3d-clips.mjs).
  */
-import { PU, PICK_LOG, AIM_UNIT, BSTEP, WELL, DRUM_PHASE, ARCH, ARCHETYPES, BOUT_PHASE, BS, BTN, DA, DID, EL, KIND, MAX_BODIES, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, DS, ORDERLY, T, YARD_LESSON, benchAt, breakLoose, LESSON, LESSON_PHASE, TS, lampSpent, lineBegun, orderlyAt, orderlyPlace, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, strawPos, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, LINES, lineId, linePlace, say, spokenIn, type LineKey, type PlayerInput, type World, PHASE_ENC, newBotMemory, botInput, devHeal } from '@wizard-sim/sim';
+import { PU, PICK_LOG, AIM_UNIT, BSTEP, WELL, DRUM_PHASE, ARCH, BOUT_PHASE, BS, BTN, DA, DID, EL, KIND, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, DS, ORDERLY, T, YARD_LESSON, benchAt, breakLoose, LESSON, LESSON_PHASE, TS, lampSpent, lineBegun, orderlyAt, orderlyPlace, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, strawPos, CAMP, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, LINES, lineId, linePlace, say, spokenIn, type LineKey, type PlayerInput, type World, PHASE_ENC, newBotMemory, botInput, devHeal } from '@wizard-sim/sim';
 import { demoInput, parseDemo } from './demo';
 import { optNum, optOn } from './dev-options';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
@@ -24,7 +24,7 @@ import type { View3D } from './view3d/view3d';
  * `run`: Survive as bots play it (nobody dies): `lull`, at a portal of the first wave; `fight`, `ticks` into the first wave; `altars`, at them, `ticks` into its pick.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
-export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; /** Nobody does anything: it runs on `ticks`, and __advance steps it. */ stand?: boolean; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; drill?: [number, number]; lesson?: LessonMoment; orderly?: 'lit' | 'dark'; court?: CourtMoment; lead?: 'guard' | 'nurse'; then?: [number, number][]; say?: LineKey; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out'; run?: 'lull' | 'fight' | 'altars' | 'apart' | 'over' }
+export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; /** Nobody does anything: it runs on `ticks`, and __advance steps it. */ stand?: boolean; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; drill?: [number, number]; lesson?: LessonMoment; orderly?: 'lit' | 'dark'; court?: CourtMoment; lead?: 'guard' | 'nurse'; then?: [number, number][]; say?: LineKey; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'way' | 'down'; camp?: 'free' | 'beam' | 'aim' | 'spring' | 'crowd' | 'ringed' | 'far' | 'mended'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out'; run?: 'lull' | 'fight' | 'altars' | 'apart' | 'over' }
 /**
  * The yard's lesson, in order: told to make a blade, told to hit a goblin, shown the Sweep, about to Sweep, that Sweep breaking
  * the drum loose, wild, cracked, stopped, her maul up, falling, the orderly by the old soldier, her lamp out, and all of it over.
@@ -150,7 +150,7 @@ const SHOTS: Record<string, Shot> = {
   // (&at=infirmary-free but for the last), and the teacher from across the court
   'say-sergeant': { room: 'opening', wiz: [[424, 240], [421, 242]], gob: [], say: 'dangerous' },
   'say-guard-off': { room: 'opening', wiz: [[418, 253], [416, 254]], gob: [], lesson: 'over', say: 'wellLight' },
-  'say-nurse': { room: 'opening', wiz: [[561, 316], [564, 318]], gob: [], face: 0.5, say: 'feeds' },
+  'say-nurse': { room: 'opening', wiz: [[561, 316], [564, 318]], gob: [], face: 0.5, say: 'wholeRow' },
   'say-nurse-off': { room: 'opening', wiz: [[570, 285], [572, 286]], gob: [], face: 0.25, say: 'thorns' },
   'say-teacher-off': { room: 'opening', wiz: [[356, 180], [354, 183]], gob: [], court: 'dead' },
   // the straw bales at the guardhouse's end
@@ -202,8 +202,19 @@ const SHOTS: Record<string, Shot> = {
   'hurt-nurse': { room: 'infirmary', wiz: [[63, 44], [68, 45]], gob: [], face: 0.45, hurt: 'nurse' },
   'hurt-led': { room: 'infirmary', wiz: [[60, 44], [65, 45]], gob: [], face: 0.45, hurt: 'led' },
   'hurt-cot': { room: 'infirmary', wiz: [[56, 32], [60, 33]], gob: [], face: 0.6, hurt: 'cot' },
-  'hurt-tents': { room: 'infirmary', wiz: [[75, 32], [66, 31]], gob: [], face: 0.8, hurt: 'tents' },
-  'hurt-ward': { room: 'infirmary', wiz: [[59, 28], [62, 31]], gob: [], face: 0.8, hurt: 'ward' },
+  // the camp (sim camp.ts), each from where its people are: the well just free, Bram and his beam, the row beside him with a
+  // spring being placed and at work, the walking hurt round you for a ring and after it, the far row, and the camp as you leave
+  'camp-free': { room: 'infirmary', wiz: [[56, 45], [66, 44]], gob: [], face: 0.5, camp: 'free' },
+  'camp-beam': { room: 'infirmary', wiz: [[56.5, 41.5], [66, 44]], gob: [], face: 0.55, camp: 'beam' },
+  'camp-aim': { room: 'infirmary', wiz: [[46, 43], [56, 46]], gob: [], face: 0.7, camp: 'aim' },
+  'camp-spring': { room: 'infirmary', wiz: [[46, 43], [56, 46]], gob: [], face: 0.7, camp: 'spring' },
+  'camp-ring': { room: 'infirmary', wiz: [[54, 49], [64, 44]], gob: [], face: 0.25, camp: 'crowd' },
+  'camp-ringed': { room: 'infirmary', wiz: [[54, 49], [64, 44]], gob: [], face: 0.25, camp: 'ringed' },
+  'camp-far': { room: 'infirmary', wiz: [[92, 57], [66, 44]], gob: [], face: 0.9, camp: 'far' },
+  'camp-west': { room: 'infirmary', wiz: [[46, 43], [50, 44]], gob: [], face: 0.6, camp: 'mended' },
+  // where two pins on it stood: by the well, and on the way out to the south-east
+  'camp-well': { room: 'infirmary', wiz: [[64, 38.3], [66.5, 41]], gob: [], face: 0.5, camp: 'free' },
+  'camp-out': { room: 'infirmary', wiz: [[85.9, 54.4], [83, 52]], gob: [], face: 0.1, camp: 'mended' },
   'hurt-mended': { room: 'infirmary', wiz: [[66, 42], [71, 43]], gob: [], face: 0.4, hurt: 'mended' },
   // a Fire spray by the infirmary's lantern post, for the night's light (&mood=night&runes=1)
   'infirmary-fire': { room: 'infirmary', wiz: [[150, 70], [156, 72]], gob: [[146, 63.5], [150, 62.8], [154, 63.5]], face: 0.75, spell: 'fire+fire+fire/force', at: [150, 63], ticks: 70, hold: true },
@@ -322,14 +333,6 @@ function stageHurt(world: World, view: View3D, moment: NonNullable<Shot['hurt']>
   if (moment === 'lying') return;
   if (moment === 'way' || moment === 'down') { inf.waySlot.forEach((i, k) => { if (i >= 0) { b.hp[i] = b.maxHp[i]; inf.wayBy[k] = 0; } }); run(T(moment === 'way' ? 3 : 9)); return; }
   mend(OLD);
-  if (moment === 'tents' || moment === 'ward') {   // both tents' lines cut: the bunch at the lit one, or the last up in the ward
-    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && inf.tag[i]) b.hp[i] = 0;
-    const wick = PATIENTS.findIndex((p) => p.id === 'wick');
-    // for 'tents', the sinking ones are mended as they sit down
-    const mendSinking = (): void => { PATIENTS.forEach((p, k) => { if (p.sinking && inf.phase[k] === PT.down) b.hp[inf.slot[k]] = b.maxHp[inf.slot[k]]; }); };
-    until(moment === 'tents' ? () => { mendSinking(); return !!inf.tent[wick] && inf.phase[wick] === PT.down && inf.phaseT[wick] > T(1); } : () => inf.phase[SHIELD] === PT.cot && inf.health[SHIELD] > 0.8 * ARCHETYPES[ARCH.patient].hp);
-    return;
-  }
   if (moment === 'coming') { until(() => inf.phase[SHIELD] === PT.coming && inf.phaseT[SHIELD] > T(8)); return; }
   if (moment === 'sinking') { until(down(0.55)); return; }
   if (moment === 'healing') {   // seat 0's beam on her, its first second and a half
@@ -347,6 +350,36 @@ function stageHurt(world: World, view: View3D, moment: NonNullable<Shot['hurt']>
   until(() => inf.phase[SHIELD] === PT.out && inf.phaseT[SHIELD] > T(3));
   if (moment === 'led') until(() => inf.phase[SHIELD] === PT.led && inf.phaseT[SHIELD] > T(2));
   if (moment === 'cot') { until(() => inf.phase[SHIELD] === PT.cot); run(30); }
+}
+
+/** The camp once the well is free (sim camp.ts), run on to the moment. */
+function stageCamp(world: World, view: View3D, moment: NonNullable<Shot['camp']>): void {
+  const inf = world.inf!, b = world.bodies, s = world.seats, idle = Array.from({ length: MAX_SEATS }, () => NO_INPUT), home = [b.x[0], b.y[0]];
+  const one = (input = NO_INPUT) => { view.beforeStep(world); step(world, [input, ...idle.slice(1)]); view.afterStep(world); };
+  const run = (n: number) => { for (let k = 0; k < n; k++) one(); };
+  const mend = (group: (k: number) => boolean) => { CAMP.forEach((_, k) => { const i = inf.campSlot[k]; if (group(k) && i >= 0) { b.hp[i] = b.maxHp[i]; inf.campBy[k] = 0; } }); };
+  // seat 0 casts Life by `button` at (dx, dy) from itself, over `n` ticks, held for the first `held` of them
+  const cast = (button: number, dx: number, dy: number, n: number, held: number) => {
+    const aim = { aimX: Math.round(dx / AIM_UNIT), aimY: Math.round(dy / AIM_UNIT) };
+    for (let k = 0; k < 60 && !s.queueLen[0]; k++) one(quantize({ ...NO_INPUT, ...aim, press0: k % 8 ? 0 : EL.life }));
+    for (let k = 0; k < n; k++) one(quantize({ ...NO_INPUT, ...aim, buttons: k > 2 && k < held ? button : 0 }));
+  };
+  run(T(2.2));
+  if (moment === 'free') return;
+  const bram = () => [b.x[inf.slot[OLD]] - b.x[0], b.y[inf.slot[OLD]] - b.y[0]] as const, row = (r: number) => { const i = inf.campSlot[CAMP.findIndex((p) => p.row === r) + 1]; return [b.x[i] - b.x[0], b.y[i] - b.y[0] + 0.6] as const; };
+  if (moment === 'beam') { cast(BTN.force, ...bram(), 70, 999); return; }
+  b.hp[inf.slot[OLD]] = b.maxHp[inf.slot[OLD]]; inf.by[OLD] = 0;
+  run(T(1.5));
+  if (moment === 'aim') { cast(BTN.area, ...row(0), 30, 999); return; }
+  if (moment === 'spring') { cast(BTN.area, ...row(0), 170, 12); return; }
+  mend((k) => CAMP[k].row === 0); run(1);
+  if (moment === 'far') { run(T(1)); cast(BTN.area, ...row(2), 30, 999); return; }
+  if (moment === 'crowd' || moment === 'ringed') {
+    for (let k = 0; k < T(7); k++) { one(); b.x[0] = home[0]; b.y[0] = home[1]; }
+    if (moment === 'ringed') { cast(BTN.weapon, 0, 0, 20, 12); run(T(1)); }
+    return;
+  }
+  mend(() => true); run(T(9));
 }
 
 /** Survive played by bots that can't die, to a moment of its first wave. */
@@ -485,6 +518,7 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
     if (!shot.lead) for (let k = 0, n = optNum('shotTicks', shot.ticks ?? 0); k < n; k++) shotStep();
   }
   if (shot.hurt) stageHurt(world, view, shot.hurt);
+  if (shot.camp) stageCamp(world, view, shot.camp);
   if (shot.well) stageWell(world, view);
   if (shot.down) shotStep = stageDown(world, view, shot.down);
   shot.then?.forEach(([x, y], s) => { world.bodies.x[s] = simX(x); world.bodies.y[s] = simY(y); });

@@ -61,5 +61,7 @@ it('the people who speak stand where the scene has the piece they stand or sit b
     return Math.hypot(p.x + c * along - s * side - def.w / 2 - x, p.y + s * along + c * side - def.h / 2 - y);
   };
   expect(off('slingSoldier', 'calm', 'guards-bench-3', 0.36, 0)).toBeLessThan(0.05);   // on the bench's seat
-  expect(off('nurse', 'calm', 'infirmary.triage-stool-n1', 0, 1.4)).toBeLessThan(0.05);
+  for (const [who, cot] of [['nurse', 'infirmary.cot-w1-4'], ['farNurse', 'infirmary.cot-e2-1']] as const) { // by their row, clear of the cot
+    expect(off(who, 'calm', cot, 0, 0)).toBeLessThan(7); expect(off(who, 'calm', cot, 0, 0)).toBeGreaterThan(2.5);
+  }
 });

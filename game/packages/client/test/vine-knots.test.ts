@@ -1,6 +1,6 @@
 // A knot answers every blow (view3d/vine-knots.ts, world/overgrowth.ts knotVines).
 import { describe, expect, it } from 'vitest';
-import { createWorld, lineKnots, NO_INPUT, roadGroups, roadKnots, step, wellKnots } from '@wizard-sim/sim';
+import { createWorld, NO_INPUT, roadGroups, roadKnots, step, wellKnots } from '@wizard-sim/sim';
 import { Bitten } from '../src/view3d/vine-knots';
 import { OVER_MAX } from '../src/world/foliage';
 import { knotVines, thicketVines } from '../src/world/overgrowth';
@@ -34,6 +34,6 @@ describe('a vine knot', () => {
     step(w, [NO_INPUT]);
     const thorns = roadGroups(w.def).map((g, k) => (g.id === 'straw' ? 0 : roadKnots(w, k).length + 1)).reduce((a, n) => a + n, 0);
     // the well and its five lines, the road's loose runners
-    expect(thorns + wellKnots(w).length + lineKnots(w).length + 6 + 1).toBeLessThanOrEqual(OVER_MAX);
+    expect(thorns + wellKnots(w).length + 6 + 1).toBeLessThanOrEqual(OVER_MAX);
   });
 });

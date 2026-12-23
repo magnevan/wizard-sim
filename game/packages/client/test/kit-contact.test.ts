@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as THREE from 'three';
 import { buildingTufts, clearFeet, contactFilm, feetOf, hull } from '../src/world/kit-contact';
 import { setKitPieces, standsOnFloor, type KitData } from '../src/world/kit-render';
-import { groundSolids } from '../src/world/building/contact';
+import { groundDoors, groundSolids } from '../src/world/building/contact';
 import type { Building } from '../src/world/building/model';
 
 const M = 1 / 0.6;
@@ -86,6 +86,11 @@ describe('contact at the foot', () => {
     expect(tufts.length).toBeGreaterThan(80);
     const inL = (x: number, y: number) => (x > 10 && x < 14 && y > 0 && y < 2) || (x > 10 && x < 12 && y >= 2 && y < 4);
     expect(tufts.filter((t) => inL(t.x / M + t.nx * 0.12, t.y / M + t.ny * 0.12)).length).toBe(0);
+    // and none across a door
+    const front = () => buildingTufts(g, 0).filter((t) => t.ny < 0 && Math.abs(t.y / M) < 0.3 && t.x / M > 11 && t.x / M < 12.5).length;
+    expect(front()).toBeGreaterThan(0);
+    shade.userData.doors = [[[1, 0], [2.5, 0]]];
+    expect(front()).toBe(0);
   });
 
   test('a small round base under wide arms keeps its own round foot, with no more points than it needs', () => {
@@ -112,6 +117,13 @@ describe('contact by rule on the shipped scenes', () => {
     for (const p of ['setpiece.infirmary-well', 'setpiece.infirmary-tent-shell', 'dress.cot', 'dress.planter-trough', 'setpiece.topiary', 'dress.garth-sundial', 'vignette.lamp']) if (opening.instances.some((it) => it.p === p)) expect(standing, p).toContain(p);
     for (const p of standing) expect(p).not.toMatch(/\.tree-|^(edge|sweep|cliff|joint|connector|glyph|building|vine)\./);
     expect(standing.size).toBeGreaterThan(20);
+  });
+  test('a door is found where it stands: in the middle of the mill\'s porch', () => {
+    const doc = JSON.parse(fs.readFileSync(new URL('../../../../tools/kit/buildings/river-mill.building.json', import.meta.url), 'utf8')) as Building;
+    const porch = doc.volumes[1].poly.map((p) => [p[0] * doc.cell, p[1] * doc.cell]), xs = porch.map((p) => p[0]), front = Math.max(...porch.map((p) => p[1])), doors = groundDoors(doc);
+    expect(doors).toHaveLength(1);
+    for (const p of doors[0]) expect(p[1]).toBeCloseTo(front);
+    expect((doors[0][0][0] + doors[0][1][0]) / 2).toBeCloseTo((Math.min(...xs) + Math.max(...xs)) / 2);
   });
   test("an arcade's seam rings its piers, not its open arches: the court wing's walls stand on less than its footprint", () => {
     const doc = JSON.parse(fs.readFileSync(new URL('../../../../tools/kit/buildings/court-wing.building.json', import.meta.url), 'utf8')) as Building;

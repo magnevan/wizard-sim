@@ -7,7 +7,9 @@
 import * as THREE from 'three';
 import { M } from './mesh';
 import { walkSolids } from './arcade';
-import type { Building, Pt } from './model';
+import { placedOpenings } from './openings';
+import { roofLift } from './trim';
+import { shell, wound, type Building, type Pt } from './model';
 
 /**
  * How far out the shade reaches and its dark core, in metres; how dark it is at most (0..1, against the wall); how
@@ -35,10 +37,21 @@ export function groundSolids(doc: Building): Pt[][] {
   return doc.volumes.filter((v) => v.poly.length >= 3 && v.base <= 0.05).flatMap((v) => walkSolids(v, doc) ?? [v.poly.map((p): Pt => [p[0] * doc.cell, p[1] * doc.cell])]);
 }
 
+/** Each door at the ground, as the stretch of wall it stands in (m, plan): nothing grows across it. */
+export function groundDoors(doc: Building): [Pt, Pt][] {
+  return doc.volumes.filter((v) => v.poly.length >= 3 && v.base <= 0.05 && v.openings?.some((o) => o.kind === 'door' && !o.hidden)).flatMap((v) => {
+    const poly = wound(v.poly).map((p): Pt => [p[0] * doc.cell, p[1] * doc.cell]);
+    return placedOpenings(v, doc, shell(v, doc.cell, doc.volumes, roofLift(v, doc)).walls).flatMap((list, i) => list.filter((q) => q.o.kind === 'door' && q.o.sill < 0.1).map((q): [Pt, Pt] => {
+      const a = poly[i], b = poly[(i + 1) % poly.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, at = (t: number): Pt => [a[0] + ((b[0] - a[0]) * t) / l, a[1] + ((b[1] - a[1]) * t) / l];
+      return [at(q.shape[0][0]), at(q.shape[1][0])];
+    }));
+  });
+}
+
 /**
  * The shade as a mesh lying on y 0, or null when no volume stands on the ground. Dispose its geometry, material and
  * map with it. Its userData.solids are the plan pieces whose feet its seam rings (groundSolids), in metres in the
- * same space.
+ * same space, and its userData.doors the doors among them (groundDoors).
  */
 export function contactShade(doc: Building): THREE.Mesh | null {
   // (the soft shade under and round the whole footprint, roofed walks and passages too: the seam only at the walls)
@@ -110,6 +123,6 @@ export function contactShade(doc: Building): THREE.Mesh | null {
   // never picked: a click through it lands on the ground or the building, as without it
   m.raycast = () => {};
   m.userData.contact = true;
-  m.userData.solids = walls;
+  m.userData.solids = walls; m.userData.doors = groundDoors(doc);
   return m;
 }

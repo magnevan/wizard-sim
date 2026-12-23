@@ -12,6 +12,7 @@ import json, math, os, re
 import bpy
 from mathutils import Vector
 import looks
+import strides
 from looks import LOOKS
 from roles import ROLES, beats, window
 
@@ -132,28 +133,6 @@ def run(g):
         for r in rel_args:
             if r[0] in key: meta['release'][name] = int(r[1]) / 12
 
-
-    # each cycle's stride: how far the ground passes under the feet in one loop (model units), so the client plays walk
-    # and run by distance walked and the feet stay planted. An in-place clip moves its planted foot back (+Y, the model
-    # faces -Y); a clip that travels moves its hips forward instead.
-    for name in ('walk', 'run'):
-        act = moves[name]
-        f0, f1 = act.frame_range
-        n = max(4, round((f1 - f0) / scene.render.fps * FPS))
-        _bind(ad, act)
-        feet, hips = [], []
-        for i in range(n + 1):
-            f = f0 + (f1 - f0) * i / n
-            scene.frame_set(int(f), subframe=f - int(f))
-            bpy.context.view_layer.update()
-            feet.append([arm.matrix_world @ arm.pose.bones[b].head for b in ('LeftFoot', 'RightFoot')])
-            hips.append(arm.matrix_world @ arm.pose.bones['Hips'].head)
-        travel = abs(hips[-1].y - hips[0].y)
-        slide = 0.0
-        for i in range(n):
-            lo = min((0, 1), key=lambda k: feet[i][k].z)   # the planted foot: the lower one
-            slide += max(0.0, feet[i + 1][lo].y - feet[i][lo].y)
-        meta['clips'][name]['stride'] = round(travel if travel > 0.25 * slide else slide, 4)
     ad.action = None
 
     # the clips as NLA tracks named for their moves: the exporter writes one animation per track
@@ -222,7 +201,7 @@ def run(g):
     if slug in LOOKS: meta['looks'] = looks.run(meshes[0], arm, slug, out)
     bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_animation_mode='NLA_TRACKS', export_image_format='JPEG', export_jpeg_quality=90,
                               export_yup=True, export_apply=False, export_force_sampling=True, export_cameras=False, export_lights=False)
-    hips = arm.pose.bones.get('Hips')
+    strides.write(out, meta)
     meta['tris'] = after
     meta['bones'] = [b.name for b in arm.data.bones]
     json.dump(meta, open(os.path.splitext(out)[0] + '.json', 'w'), indent=1)

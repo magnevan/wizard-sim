@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Stormy sea at the harbor</title>
-<meta name="claude:search" content="A moving stormy sea seen from above, with two small wizards on a stone landing. Waves roll in, one rises and breaks over the quay, and the water drains back. Sliders change how wild the sea is and how often a wave hits; a switch calms it.">
+<meta name="claude:search" content="A moving stormy sea seen from above, with two small wizards on a stone landing. Waves roll in, one rises and breaks over the quay, and the water drains back. Sliders change how tall the waves are, how far the water runs inland and how often a wave hits; a switch calms it.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%}
@@ -18,23 +18,22 @@ button[aria-pressed=true]{background:#ff9a3c;color:#2a1405}:focus-visible{outlin
 </style></head><body>
 <div class="stage"><canvas id="sea" aria-label="A stormy sea breaking over a harbor landing"></canvas><div id="wait">Loading the sea…</div></div>
 <form>
-<label><b>How wild <i id="wildv"></i></b><input id="wild" type="range" min="0" max="100" value="75"></label>
+<label><b>Wave height <i id="highv"></i></b><input id="high" type="range" min="60" max="180" step="5" value="100"></label>
+<label><b>Water runs inland <i id="reachv"></i></b><input id="reach" type="range" min="3" max="12" step="0.5" value="5"></label>
 <label><b>A wave hits every <i id="everyv"></i></b><input id="every" type="range" min="3" max="12" step="0.5" value="6"></label>
-<div class="row"><button type="button" id="a">A Rolling</button><button type="button" id="ac">Between</button><button type="button" id="c">C Wild</button></div>
 <div class="row"><button type="button" id="calm">Calm</button><button type="button" id="slow">Slow</button><button type="button" id="pause">Pause</button></div>
 </form>
 <script type="module">
 import { state, advance, draw, size, ready } from './sea.js';
 const $ = (i) => document.getElementById(i), stage = document.querySelector('.stage'), film = location.search.includes('film');
 function show() {
-  $('wild').value = state.wild * 100; $('wildv').textContent = state.wild < .02 ? 'A' : state.wild > .98 ? 'C' : `${Math.round(state.wild * 100)}% toward C`;
+  $('high').value = state.high * 100; $('highv').textContent = `${Math.round(state.high * 100)}%`; $('reach').value = state.reach; $('reachv').textContent = `${state.reach} m`;
   $('every').value = state.every; $('everyv').textContent = `${state.every} s`;
-  for (const [i, on] of [['a', state.wild < .02], ['ac', Math.abs(state.wild - .5) < .01], ['c', state.wild > .98], ['calm', !state.stormTo], ['slow', state.slow < 1], ['pause', state.paused]]) $(i).setAttribute('aria-pressed', on);
-  window.claude?.hot?.snapshot(() => ({ wild: state.wild, every: state.every, stormTo: state.stormTo, slow: state.slow, paused: state.paused }));
+  for (const [i, on] of [['calm', !state.stormTo], ['slow', state.slow < 1], ['pause', state.paused]]) $(i).setAttribute('aria-pressed', on);
+  window.claude?.hot?.snapshot(() => ({ high: state.high, reach: state.reach, every: state.every, stormTo: state.stormTo, slow: state.slow, paused: state.paused }));
 }
-$('wild').oninput = (e) => { state.wild = e.target.value / 100; show(); }; $('every').oninput = (e) => { state.every = +e.target.value; show(); };
+$('high').oninput = (e) => { state.high = e.target.value / 100; show(); }; $('reach').oninput = (e) => { state.reach = +e.target.value; show(); }; $('every').oninput = (e) => { state.every = +e.target.value; show(); };
 const press = (i, f) => { $(i).onclick = () => { f(); show(); }; };
-press('a', () => { state.wild = 0; }); press('ac', () => { state.wild = .5; }); press('c', () => { state.wild = 1; });
 press('calm', () => { state.stormTo = state.stormTo ? 0 : 1; if (state.paused) state.storm = state.stormTo; }); press('slow', () => { state.slow = state.slow < 1 ? 1 : .3; }); press('pause', () => { state.paused = !state.paused; });
 let sharp = Math.min(devicePixelRatio || 1, 2);
 function fit() { const W = stage.clientWidth, H = stage.clientHeight, w = Math.min(W, H * 16 / 9); $('sea').style.width = w + 'px'; $('sea').style.height = H + 'px'; const h = Math.min(H, w / .62); $('sea').style.height = h + 'px'; size(w, h, sharp); }

@@ -29,7 +29,7 @@
     {"id": "t-battery", "glyph": "T", "name": "the battery", "h": 6, "mat": "sandsetts", "edge": "parapet"},
     {"id": "t-brink-e", "glyph": "3", "name": "the battery's lawn out to the ravine", "h": 6, "mat": "meadow", "edge": "open"},
     {"id": "t-brink-w", "glyph": "4", "name": "the ward field out to the ravine", "h": 4, "mat": "meadow", "edge": "open"},
-    {"id": "t-brink-road", "glyph": "5", "name": "the road from the battery to the head of the bridge steps", "h": 6, "mat": "weathered", "edge": "open"},
+    {"id": "t-brink-road", "glyph": "5", "name": "the road from the battery to the head of the bridge steps", "h": 6, "mat": "weathered", "edge": "parapet"},
     {"id": "t-battery-wall", "glyph": "t", "name": "the battery's wall", "h": 9, "mat": "roof", "edge": "wall", "walk": false},
     {"id": "t-wheel", "glyph": "L", "name": "the wheel house's ledge in the gorge", "h": -10, "mat": "rock", "edge": "open"},
     {"id": "t-wheel-house", "glyph": "w", "name": "the wheel house", "h": -5, "mat": "roof", "edge": "wall", "walk": false},

@@ -36,7 +36,7 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('T', 't-battery', 'the battery', 6, 'sandsetts', 'parapet', True),
     ('3', 't-brink-e', "the battery's lawn out to the ravine", 6, 'meadow', 'open', True),
     ('4', 't-brink-w', "the ward field out to the ravine", 4, 'meadow', 'open', True),
-    ('5', 't-brink-road', "the road from the battery to the head of the bridge steps", 6, 'weathered', 'open', True),
+    ('5', 't-brink-road', "the road from the battery to the head of the bridge steps", 6, 'weathered', 'parapet', True),
     ('t', 't-battery-wall', "the battery's wall", 9, 'roof', 'wall', False),
     ('L', 't-wheel', "the wheel house's ledge in the gorge", -10, 'rock', 'open', True),
     ('w', 't-wheel-house', 'the wheel house', -5, 'roof', 'wall', False),

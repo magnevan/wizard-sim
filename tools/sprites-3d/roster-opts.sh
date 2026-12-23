@@ -5,6 +5,7 @@ P=tools/sprites-3d/props.py
 declare -A OPTS=(
   [raider-hooded]="--add=tools/sprites-3d/raider_codex.py:blade"
   [raider-goggles]="--prop=$P:knife@RightHand"
+  [torchbearer]=""   # his straw and torch are drawn by the game (view3d/torchbearers.ts; torch_gear.py; export.sh only)
   [archer]="--prop=$P:bow@LeftHand --release=archery_shot:39 --yaw=archery_shot:-90:14:30:48:58"   # the clip shoots out of its left side
   [shieldbearer]="--prop=$P:spear@RightHand --prop=$P:shield@LeftForeArm"
   [hooker]="--prop=$P:hook@RightHand --prop=$P:lantern@Spine02 --prop=$P:lantern-cap@Spine02 --show=hook"   # (one makes off with the tower's lantern: view3d/garden.ts)

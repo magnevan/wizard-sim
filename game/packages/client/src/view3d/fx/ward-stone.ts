@@ -1,5 +1,5 @@
 /** Orbiting stone tablets track incoming blows and share the sim's slab count. */
-import { AI, ARCHETYPES, ATTACK, EL, EV, KIND, PF, PHASE, SHAPES, sprayShape, MAX_SEATS, N_EL, STRUCT, WARD, selfTarget, specOf, type World } from '@wizard-sim/sim';
+import { AI, ARCHETYPES, ATTACK, EL, EV, KIND, PF, PHASE, SHAPES, sprayShape, MAX_SEATS, N_EL, STRUCT, WARD, selfTarget, specOf, wardsOn, type World } from '@wizard-sim/sim';
 import { glassCoats } from './force-field';
 import type { Batch, RGB } from './standins-batch';
 import { hash, type V3 } from './math';
@@ -182,14 +182,14 @@ export class StoneArmour {
       const log = this.history[i];
       while (log.length > 1 && log[1].tick < tick - 1800) log.shift();
       const prev = log[log.length - 1];
-      const ended = s.ward[i] !== WARD.stone || !s.active[i] || !b.kind[i];
+      const own = wardsOn(w, i, WARD.stone)[0] ?? -1, ended = own < 0 || !s.active[i] || !b.kind[i]; // the armour being worn down
       if (ended && (!prev || prev.ended)) continue;
-      const x = b.x[i], z = b.y[i], face = b.face[i] * tau, hp = ended ? 0 : s.wardHp[i];
+      const x = b.x[i], z = b.y[i], face = b.face[i] * tau, hp = ended ? 0 : s.wardHp[own];
       const cast = !prev || prev.ended || hp > prev.hp || (!ended && w.events.some(e =>
-        e.kind === 'cast' && e.who === s.wardBy[i] && e.look === EL.shield && selfTarget(w, e.who) === i && specOf(w, e.who).shape === 'ward'));
-      const unit = cast ? (s.wardMax[i] || hp || STRUCT.wardHp) / STRUCT.slabs : prev.unit;
+        e.kind === 'cast' && e.who === s.wardBy[own] && e.look === EL.shield && selfTarget(w, e.who) === i && specOf(w, e.who).shape === 'ward'));
+      const unit = cast ? (s.wardMax[own] || hp || STRUCT.wardHp) / STRUCT.slabs : prev.unit;
       const count = Math.ceil(hp / unit - 1e-9), wear = sat(count - hp / unit);
-      const coat = cast ? glassCoats(s.wardEls, i * N_EL) : prev.coat;
+      const coat = cast ? glassCoats(s.wardEls, own * N_EL) : prev.coat;
       const incoming = ended ? [] : threats(w, i);
       const plates: Plate[] = cast ? Array.from({ length: count }, (_, k) =>
         ({ angle: k * tau / count, hit: -Infinity, impact: 0 })) : prev.plates.map(p => ({ ...p }));
@@ -234,7 +234,7 @@ export class StoneArmour {
       const log = this.history[i], state = log[log.length - 1];
       if (!state) continue;
       for (const hit of state.debris) scatter(B, hit, t - hit.hit / 60, state.coat);
-      if (state.ended || w.seats.ward[i] !== WARD.stone) continue;
+      if (state.ended || !wardsOn(w, i, WARD.stone).length) continue;
       const [x, z] = at(i), ground = B.ground(x, z), face = w.bodies.face[i] * tau;
       const down = w.bodies.down[i] || w.bodies.downed[i];
       const age = t - state.born / 60;

@@ -55,6 +55,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [Playtest notes: stronger wards, faster walking, no range limits](design/2026-12-23-playtest-numbers.md)
 - 2026-12-23 · [A steam cloud hurts nobody](design/2026-12-23-steam-cloud-harmless.md)
 - 2026-12-23 · [Every rune of a ward adds as much as the first](design/2026-12-23-wards-count-every-rune.md)
+- 2026-12-23 · [Wards from several casters stand together, and never multiply](design/2026-12-23-wards-from-several-casters.md)
 - 2026-12-23 · [A ward stops an element's effect by the same share as its damage](design/2026-12-23-wards-stop-effects-too.md)
 - 2026-12-22 · [Pointing at somebody aims at them](design/2026-12-22-aim-at-the-body-under-the-cursor.md) · *proposed*
 - 2026-12-22 · [Dispelling an ally, a boiling puddle and a full charge get their looks](design/2026-12-22-dispel-boil-full-looks.md)

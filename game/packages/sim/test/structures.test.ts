@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import {
-  BTN, CASTING, DEVICE, EL, EV, KIND, NO_INPUT, PHASE, T, concMax, freeBindings, hasted, heldPlace, RUNES, STRUCT, WALL, WARD, ZONE, compile, createWorld, elementId, orbitAngle, quantize, specOf, step,
+  BTN, CASTING, DAMAGE, DEVICE, EL, EV, KIND, NO_INPUT, PHASE, T, concMax, freeBindings, hasted, heldPlace, RUNES, STRUCT, WALL, WARD, ZONE, compile, createWorld, elementId, orbitAngle, quantize, specOf, step,
   type PlayerInput, type World,
 } from '../src';
 import { damageWall } from '../src/walls';
@@ -107,6 +107,18 @@ describe('Shield', () => {
     expect(w.bodies.hp[1]).toBeLessThan(hp0);
     d.tick({}, 60 * (STRUCT.iceLife + 1));
     expect(walls(w, WALL.ice)).toBe(0);
+  });
+
+  it("an ice wall's touch is touchPower of an Ice hit twice a second, and leaves the frozen frozen", () => {
+    const { w, d } = arena(2);
+    w.bodies.x[1] = ARC + 0.55; w.bodies.y[1] = 0;
+    d.aimAt(ARC, 0).queue('shield', 'water', 'cold').cast(BTN.area, 20, 20);
+    w.bodies.frozen[1] = 600;
+    const drops: number[] = [];
+    for (let k = 0, hp = w.bodies.hp[1]; k < 65; k++) { d.tick(); if (w.bodies.hp[1] < hp) drops.push(hp - w.bodies.hp[1]); hp = w.bodies.hp[1]; }
+    expect(drops.length).toBeGreaterThanOrEqual(2);
+    for (const x of drops) expect(x).toBeCloseTo(DAMAGE.ice * STRUCT.touchPower, 3);
+    expect(w.bodies.frozen[1]).toBeGreaterThan(0);
   });
 
   it('a wall broken and a wall run out of life each tell the view so (EV.wallBreak, EV.wallExpired)', () => {

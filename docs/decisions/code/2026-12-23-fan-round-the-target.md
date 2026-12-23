@@ -13,7 +13,7 @@ topic: Sim and determinism
 
 - **No new state.** Places follow from positions, targets and slots, so a rollback replays them and arrivals and deaths need no case of their own.
 - **Pace is by slot** (`paceOf`), not `speedMult`: the battery's rules set that back to 1.
-- **Once per target, not once per goblin:** the cost is wizards and allies times bodies, plus one small sort each.
+- **Once per target, not once per goblin:** the cost is the goblins that are after somebody, times wizards and allies, plus one small sort each (`fan bodies` in the work counts; none with fewer than two such goblins).
 - **The side step between blows closes a gap when nobody new comes.** Goblins in contact don't walk. Three of nine struck down on one side, wizard standing still: ten seconds on, the widest open side averages 83° with the step and 127° without (158° before the fan). While newcomers keep coming the fan alone does it: 85° with the step, 87° without, 152° before.
 - **The side step asks for more room than the approach** (`elbow`): goblins stand about 90° apart when they touch you, not 40°, or `spread` pushes them off again. With 40° three goblins on a wizard walked round and round, 484° each in 20 s; now 9° in 10 s, as with no fan.
 - **Walls, orders and posts as before.** No clear way to the target, or to where the bend leads: the nav field. A body under an order to hold or flee, or on a mode's post, never gets here.

@@ -25,7 +25,7 @@ export const paceOf = (w: World, i: number): number => (ARCHETYPES[w.bodies.arch
 // Scratch, worked out afresh by each tick's planFan (not state): how far round its target each body has yet to go, turns, on its
 // way in (toGo) and once it is there (toEdge: no nearer its neighbours than they are wide, or `spread` would push it off again).
 const toGo = new Float64Array(MAX_BODIES), toEdge = new Float64Array(MAX_BODIES), bearing = new Float64Array(MAX_BODIES);
-const pack: number[] = [];
+const comers: number[] = [], pack: number[] = [];
 const byBearing = (i: number, j: number): number => bearing[i] - bearing[j] || i - j;
 
 /** The angle at which body i and one like it stand clear of each other, both at body t: turns. */
@@ -39,19 +39,22 @@ export function planFan(w: World): void {
   const b = w.bodies, n = b.kind.length;
   toGo.fill(0); toEdge.fill(0);
   if (!FAN.gap) return;
-  let sum = 0;
+  comers.length = 0;
+  for (let i = MAX_SEATS; i < n; i++) if (b.kind[i] === KIND.enemy && b.target[i] >= 0 && ARCHETYPES[b.arch[i]].fans) comers.push(i);
+  if (comers.length < 2) return;
+  let asked = 0;
   for (let t = 0; t < n; t++) {
     if (b.kind[t] !== KIND.wizard && b.kind[t] !== KIND.ally) continue;
     pack.length = 0;
-    for (let i = MAX_SEATS; i < n; i++) {
-      if (b.kind[i] !== KIND.enemy || b.target[i] !== t || !ARCHETYPES[b.arch[i]].fans) continue;
+    asked += comers.length;
+    for (const i of comers) {
+      if (b.target[i] !== t) continue;
       const dx = b.x[i] - b.x[t], dy = b.y[i] - b.y[t];
       if (len(dx, dy) > FAN.from) continue;
       bearing[i] = atan2Turns(dy, dx);
       pack.push(i);
     }
     const m = pack.length;
-    sum += n;
     if (m < 2) continue;
     pack.sort(byBearing);
     // in order round the target from the far side of the widest gap, so nobody has to cross anybody
@@ -70,7 +73,7 @@ export function planFan(w: World): void {
       toEdge[i] = mid + place * edge - now;
     }
   }
-  workAdd('fan bodies', sum);
+  workAdd('fan bodies', asked);
 }
 
 /** Where body i walks now on its way to its target at (tx, ty), `gap` u short of its reach; null: straight there. */

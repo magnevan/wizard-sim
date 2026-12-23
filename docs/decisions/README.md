@@ -23,6 +23,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [A swing that meets nobody is only air, and costs the plain blade nothing](design/2026-12-22-a-miss-shows.md) · *proposed*
 - 2026-12-22 · [Pointing at somebody aims at them](design/2026-12-22-aim-at-the-body-under-the-cursor.md) · *proposed*
 - 2026-12-22 · [A weapon grows with depth, not width](design/2026-12-22-deep-weapons-beat-wide.md) · *proposed*
+- 2026-12-22 · [A low wall runs round the shut drill yard, and the lawns outside it can be walked](design/2026-12-22-shut-yard-walled.md) · *proposed*
 - 2026-12-22 · [Conjuring a weapon while you hold one takes over its Binding at once](design/2026-12-22-weapon-swap-takes-its-binding.md) · *proposed*
 
 ## Design
@@ -110,6 +111,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Maps and content
 
+- 2026-12-22 · [A low wall runs round the shut drill yard, and the lawns outside it can be walked](design/2026-12-22-shut-yard-walled.md) · *proposed*
 - 2026-12-10 · [Buildings from the map editor stand in the game as solid walls, and their porch steps are walked up](design/2026-12-10-buildings-solid-walk-up-steps.md)
 - 2026-12-10 · [The camera may pull out at some lookouts](design/2026-12-10-camera-pulls-out-at-lookouts.md)
 - 2026-12-06 · [Buildings are built procedurally in the map editor, from volumes](design/2026-12-06-procedural-buildings.md)
@@ -414,6 +416,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [The road's straw and thorns are the sim's own bodies, laid from the room's markers](code/2026-12-22-road-dressing.md)
 - 2026-12-22 · [Road glyphs are laid as paving stones, from shapes in code](code/2026-12-22-roundels.md)
 - 2026-12-22 · [A scatter never stands a tree where it hides a road](code/2026-12-22-scatter-clear-of-roads.md)
+- 2026-12-22 · [The shut yard's wall, lawn and edges are made by one function over the traced scene](code/2026-12-22-shut-yard-wall-rule.md)
 - 2026-12-22 · [A carved band is one more thing a retaining wall can wear, a panel to each bay](code/2026-12-22-spell-frieze.md)
 - 2026-12-22 · [Carved portals are built by the wall code to fit their bay, with all their carving in one picture](code/2026-12-22-sun-portal.md)
 - 2026-12-21 · [A bridge floored in grass is a compile warning](code/2026-12-21-no-grass-bridges.md)

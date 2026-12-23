@@ -16,6 +16,7 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('W', 't-wilds', 'the wilds', 4, 'woods', 'open', False),
     ('A', 't-plateau', 'the academy plateau', 0, 'meadow', 'open', True),
     ('R', 't-road', 'the roads', 0, 'weathered', 'parapet', True),
+    ('d', 't-guard-way', "the young guard's way to the main gate, the road's own paving", 0, 'weathered', 'parapet', True),
     ('C', 't-court', 'the courtyard (a stand-in for the built one)', 0, 'plaza', 'parapet', True),
     ('D', 't-dais', "the armillary's dais", 0.6, 'plaza', 'steps', True),
     ('H', 't-start', 'the start: the graduation court', 0, 'flags', 'parapet', True),
@@ -177,9 +178,9 @@ rect('b', -280, 6, -244, 12); rect('b', -204, 6, -180, 14); rect('b', -174, 6, -
 lane, cW, cE1, cEdge, west_end = (0, -116), (-47, -47), (40, -47), (109, -47), (-128, -47)
 ROADS = [
     [(34, -132), (30, -114), (25, -98), (10, -98), (0, -102), lane, (-62, -116)],                               # S: the start to the yard
-    [(0, -150), (0, -80)],                                                                                    # the north road
+    [(0, -150), (0, -90)],                                                                                    # the north road
     [cEdge, (160, -62), (225, -58), (260, -58), (260, -50)],                                                  # A: the main gate to the bridge
-    [(390, -50), (392, -70), (362, -120), (318, -152), (298, -156)],                                          # B: the plateau east of the gorge
+    [(390, -50), (390, -92), (326, -156), (298, -156)],                                                       # B: the plateau east of the gorge
     [(57, -80), (74, -110), (118, -128), (170, -128), (208, -128)],                                           # D: the gorge path
     [(165, -104), (146, -80), (131, -57), cEdge],                                                             # E: the cistern to the main gate, round the guards' yard
     [(-95, -47), west_end, (-152, -36)], [west_end, (-150, -58), (-156, -66)],                                # the harbor road, the west road
@@ -188,6 +189,16 @@ ROADS = [
 # runs level a few cells, then climbs at exactly 45 degrees (a 20 u run for a 20 u rise) and straight north to the cliff foot
 SHORE_ROADS = [[(260, -48), (260, -20)], [(360, 56), (372, 56), (392, 36), (392, -48)]]
 for r in ROADS: line('R', r, 4, only='A')
+# the young guard's way from the north road to the main gate (#604): the road's own stone and width, swinging east off
+# the north road, so the main road visibly goes where he goes. The court's passage is left a narrower side way off it.
+# Painted over the court's stand-in too, as its own terrace so that the court can `keep` it and nothing else of the
+# district's roads (opening.world.json)
+GUARD_WAY = [(0, -94), (0, -88), (12, -76), (66, -76), (76, -66), (76, -62), (88, -50)]   # (south of the graduation court's railing)
+# it stops at the kerb of the court's road (y -52), which runs on whole under its mouth; the mouth flares to meet it
+paint('d', lambda p: p[1] <= -51 and any(seg_d(p, a, b) <= 4 for a, b in zip(GUARD_WAY, GUARD_WAY[1:])), only='AC')
+rect('d', 78, -53, 93, -51, only='AC')
+line('d', [(0, -90), (0, -84)], 4, only='A')     # full width through the turn
+line('d', [(0, -90), (0, -80)], 2.5, only='A')   # the passage's own approach, narrower than the road, and unlit
 # the log road: out of the trees, over the gully's neck, a step aside to its ramp and on to the gorge road. Two ruts in
 # the grass (log_ruts), so on the sheet it is only the gap it takes through the trees
 line('4', [(LOG_X, -258), (LOG_X, -236)], 2, only='W')
@@ -208,8 +219,6 @@ trim_points('r', 'E')
 rect('r', 300, 52, 366, 60, only='IEr')
 # flights' heads and feet need one terrace each: a road pad above, the lower ground cut in below
 rect('R', -6, -150, 6, -134); rect('r', 254, -48, 266, -10)
-# the north road runs on into the court's own road piece: the court stand-in (painted above) took the row between them
-rect('R', -2, -82, 4, -79)
 # walk A's way down the cliff to the infirmary: a hairpin of two ramps (1 in 5), east from the road's pad down to a ledge
 # at half height, and back west under it to the shore road (the objects r-infirmary-1 and -2)
 rect('R', 254, -62, 266, -54); rect('l', 268, -58, 306, -54); rect('l', 306, -58, 314, -48); rect('r', 254, -52, 304, -48)
@@ -520,6 +529,8 @@ def lamps(name, pts, last=None):
 # its own at its foot; the ramps between them are too narrow for posts
 objects += lamps('shore', [(350, 56)] + SHORE_ROADS[1][1:-1] + [(392, -34)], last=(350, 50.4))
 objects += lamps('battery', ROADS[3][:-1])
+# one of the same lamps where the guard turns for the main gate (#604)
+objects.append({'kind': 'vignette', 'id': 'lamp-guard-turn', 'piece': 'dress.lamp', 'at': [cx(12), cy(-82)], 'front': 'S', 'parts': ROAD_LAMP})
 for lid, where, (x, y), (ax, ay), what in LOOKOUTS:
     objects.append({'kind': 'marker', 'id': lid, 'at': [cx(x), cy(y)], 'tag': 'lookout', 'name': f'a lookout: {where}'})
     objects.append({'kind': 'marker', 'id': lid + '-at', 'at': [cx(ax), cy(ay)], 'name': f'what {where} shows: {what}'})
@@ -555,7 +566,7 @@ objects += planting.plant(grid, OX, OY, G, cx, cy, objects, {t[0]: (t[3], t[5]) 
 used = {g for row in grid for g in row}
 scene = {'schema': 1, 'name': 'district', 'G': G,
          'notes': "The opening's grey walk: the whole district on one sheet, generated by tools/opening-paper-map/greybox.py from docs/campaign/01-opening/district.md. Don't edit by hand: change the generator.",
-         'terraces': [dict({'id': i, 'glyph': g, 'name': n, 'h': h, 'mat': m, 'edge': e}, **({} if wk else {'walk': False}), **({'tread': GY_TREAD} if i == 't-guards-steps' else {}), **({'over': True} if i == 't-shore-road' else {}), **({'banks': 'ravine'} if i == 't-river' else {'banks': 'gully'} if i == 't-gully' else {})) for g, i, n, h, m, e, wk in TERRACES if g in used],
+         'terraces': [dict({'id': i, 'glyph': g, 'name': n, 'h': h, 'mat': m, 'edge': e}, **({} if wk else {'walk': False}), **({'tread': GY_TREAD} if i == 't-guards-steps' else {}), **({'over': True} if i == 't-shore-road' else {}), **({'banks': 'ravine'} if i == 't-river' else {'banks': 'gully'} if i == 't-gully' else {}), **({'unlit': True, 'flush': True} if i == 't-guard-way' else {})) for g, i, n, h, m, e, wk in TERRACES if g in used],
          'corners': [''.join(r) for r in grid], 'objects': objects}
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit', 'scenes', 'district.scene.json')
 # the scene files' one layout (tools/kit/scene.py dump, the same as the map editor's), so the editor's test holds

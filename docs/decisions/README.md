@@ -279,7 +279,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [The loading screen waits for shaders without stopping the page, compiles the see-through walls too, and the effects' noise is cheap to compile](code/2026-12-22-shader-wait.md)
 - 2026-12-22 · [The shield's channel and pylons are built from the ground they cross, and moved on the CPU](code/2026-12-22-shield-line.md)
 - 2026-12-22 · [The soft shadow filter samples at fixed angles and blends a tight and a wide shadow](code/2026-12-22-smooth-soft-shadow.md)
-- 2026-12-22 · [The walk behind the young guard: buildings fade for him, his route is worn into the lawn, and he says who the sergeant is](code/2026-12-22-walk-to-the-yard.md)
+- 2026-12-22 · [The walk behind the young guard: buildings fade for him, his route is marked on the ground, and he says who the sergeant is](code/2026-12-22-walk-to-the-yard.md)
 - 2026-12-22 · [Water is drawn a tile at a time, and falls only in view](code/2026-12-22-water-in-tiles.md)
 - 2026-12-21 · [Cues for a Binding back and Concentration running out](code/2026-12-21-cast-cues.md)
 - 2026-12-21 · [A cliff's side is shaded close to the rock by a depth map of the rock run](code/2026-12-21-cliff-contact-shade.md)
@@ -441,6 +441,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Content pipeline
 
+- 2026-12-23 · [The young guard's way is paved, as its own unlit terrace](code/2026-12-23-guard-way-paved.md)
 - 2026-12-23 · [Nothing stands inside a building](code/2026-12-23-nothing-in-a-house.md)
 - 2026-12-22 · [The way out of the graduation court is drawn in its paving, and its lawns are railed behind](code/2026-12-22-graduation-court-ground.md)
 - 2026-12-22 · [The guards' yard on the map: a wall that holds its own bank, a closed lawn](code/2026-12-22-guards-yard-on-the-map.md)

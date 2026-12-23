@@ -30,7 +30,7 @@ topic: The opening and the battery
 
 Every run took 24 to 27 s and nobody went down. A wizard froze about once on the way. A Water that misses can cost one run twice that. Friends who walk shoulder to shoulder soak each other with their own Water, and with three or four of them freezing then costs about 60 % of running.
 
-The fight after the ice breaks, health lost by the whole party: Cold rings 27, 67, 118 and 175 for one to four wizards, in 21 to 25 s; Fire 67, 77, 321 and 494; the plain blade 500 to 600, in 30 to 52 s.
+The fight after the ice breaks, health lost by the whole party: Cold rings 33, 152, 130 and 230 for one to four wizards, in 23 s; Fire 153, 245, 306 and 1025; the plain blade 450 to 610, in 32 to 50 s.
 
 **Trade-offs.** The last fight is shorter than the 40 s it was drawn for. Test wizards aim well and never hesitate, so it stays until people have played it.
 

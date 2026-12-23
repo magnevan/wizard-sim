@@ -109,6 +109,8 @@ export interface Mode {
   planted?(w: World, i: number): boolean;
   /** Does the lingering zone in slot z reach body i past its own circle (a healing spring in a tent whose beds are joined)? */
   zoneReaches?(w: World, z: number, i: number): boolean;
+  /** Enemies find their way over the whole room, not just the window round each wizard (config NAV): they come from its edges. */
+  readonly navRoom?: boolean;
   /** The mode's rules for enemies. */
   readonly enemies?: EnemyRules;
   /** A campaign area: its world has a party (world.ts Party), carried in from the last area and out to the next. */

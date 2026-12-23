@@ -21,7 +21,7 @@ import { CAMP_IS, campDone, sleeperOf, tickCamp } from './camp';
 import { T } from './config';
 import { len } from './geom';
 import { IS, infirmaryWell, wellFree } from './infirmary';
-import { lineLaid } from './line-bout';
+import { yardLaid } from './yard-lesson';
 import { OLD, PATIENTS, type Patient } from './patients-roster';
 import { spawnAlly } from './spawn';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
@@ -208,13 +208,13 @@ function onScreen(w: World, x: number, y: number): boolean {
 /**
  * Is the old soldier to be on his stretcher from now on? He is still in the guards' yard while its drill holds the well
  * shut, and changes places where nobody sees it: at the infirmary's `first` tick, or once neither place is on a screen.
- * The well coming free brings him whoever is looking: he is the first to heal. why: code/2026-12-22-line-in-the-opening
+ * The well coming free brings him whoever is looking: he is the first to heal. why: code/2026-12-22-four-steps-in-the-yard
  */
 function carriedDown(w: World, first: boolean): boolean {
   if (wellHeld(w)) return false;
   if (wellFree(w)) return true;
   const well = infirmaryWell(w.def)!, [x, y] = PATIENTS[OLD].spot;
-  return !(lineLaid(w) && onScreen(w, w.bout!.at[0], w.bout!.at[1])) && (first || !onScreen(w, well.x + x, well.y + y));
+  return !(yardLaid(w) && onScreen(w, w.bout!.at[0], w.bout!.at[1])) && (first || !onScreen(w, well.x + x, well.y + y));
 }
 
 /** The hurt set out: from the nearest point of the road that is off everybody's screen, one behind the other. */

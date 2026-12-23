@@ -19,7 +19,6 @@ const BURIED = 1.5;
 const SHAPES: Partial<Record<number, readonly [from: number, to: number, r: number]>> = {
   [ARCH.vine]: [0.3, 1.5, 0.65],
   [ARCH.thorns]: [0.2, 1.1, 0.55],
-  [ARCH.loose]: [0.3, 2.3, 0.4],
   [ARCH.hung]: [0.3, 1.5, 0.35],
   [ARCH.drum]: [0.8, 1.9, 0.95],
   [ARCH.heap]: [0.5, 0.8, 1],

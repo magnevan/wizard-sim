@@ -1,7 +1,7 @@
 /**
  * Where next, once the infirmary's well is free: the road up to the battery opens. One of the hurt by the
  * well says why (lines.ts moreUp), its lamps come on
- * one after another away from the well (client view3d/road-out.ts), the first two in view of it, and if nobody has set off up it
+ * one after another away from the well (client view3d/road-out.ts), the first in view of it, and if nobody has set off up it
  * a while after things are quiet, each wizard is shown the way on the ground.
  * It opens as the first of the hurt who came is mended, or WAY_ON.wait s after they set out; never over one who is going
  * before a wizard's eyes, for WAY_ON.latest s at most; and at once for whoever is already on the road.

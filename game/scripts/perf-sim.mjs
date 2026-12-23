@@ -46,7 +46,7 @@ export async function simPerf({ ticks = 6000 } = {}) {
     out.length = 0;
     await run('waves autoplay', { ...open, before: sim.devWavesFromStart });
     await run('waves wave 8, god', { ...open, before: (w) => sim.devStartWave(w, 8, 1), each: god });
-    await run('survive wave 12, god', { room: 'survive', before: (w) => sim.devStartWave(w, 12, 1), each: (w) => { god(w); sim.devSkipLull(w); } });
+    await run('survive wave 12, god', { room: 'crossing', before: (w) => sim.devStartWave(w, 12, 1), each: (w) => { god(w); sim.devSkipLull(w); } });
     // the golden replay, timed whole (what check:browser runs)
     const g0 = performance.now();
     const r = sim.runReplay(sim.scriptedReplay(1800));

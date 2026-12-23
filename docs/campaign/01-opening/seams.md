@@ -28,7 +28,7 @@ These are not hand-overs between places, but a place built beside them has to me
 | Crossing | At (u) | Height | Note |
 |---|---|---|---|
 | The infirmary road's bridge over the gorge | (221, −59) | 0 m | New in the fourth drawing; walk A. The road stays level over the bridge and drops to the shore after it |
-| The gorge bridge between the ward line and the battery | (201, −192) to (244, −192) | +4 m to +6 m | Walk C; the wheel house is about 15 m below |
+| The gorge bridge between the ward line and the battery | (201, −192) to (244, −192) | +4 m to +6 m | Walk C; the wheel house is about 15 m below. The deck is level at +4 m; stairs at its east end climb to the battery's lawn, and [the banks are a rocky ravine](../../decisions/design/2026-12-23-ravine.md) |
 | The wheel house | (213, −169) | −10 m | Where walk D ends and walk E begins |
 | The quay at the stair foot | (−132, 22) | −12 m | Walk E ends |
 

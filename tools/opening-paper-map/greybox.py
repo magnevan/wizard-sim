@@ -34,6 +34,9 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('e', 't-gorge-bridge', "the gorge bridge's deck, at the ward field's height", 4, 'weathered', 'parapet', True),
     ('P', 't-pylon', 'the pylons', 10, 'roof', 'wall', False),
     ('T', 't-battery', 'the battery', 6, 'sandsetts', 'parapet', True),
+    ('3', 't-brink-e', "the battery's lawn out to the ravine", 6, 'meadow', 'open', True),
+    ('4', 't-brink-w', "the ward field out to the ravine", 4, 'meadow', 'open', True),
+    ('5', 't-brink-road', "the road from the battery to the head of the bridge steps", 6, 'weathered', 'parapet', True),
     ('t', 't-battery-wall', "the battery's wall", 9, 'roof', 'wall', False),
     ('L', 't-wheel', "the wheel house's ledge in the gorge", -10, 'rock', 'open', True),
     ('w', 't-wheel-house', 'the wheel house', -5, 'roof', 'wall', False),
@@ -138,6 +141,14 @@ disc('D', (0, 0), 6)
 # the battery on its bluff, its wall carrying the ward line east
 rect('T', 256, -250, 340, -178); rect('t', 256, -216, 292, -214); rect('t', 304, -216, 340, -214)
 rect('I', 190, -20, 366, 82)
+# the ravine between them: both lawns run out to its brink, and the river winds between uneven banks (kit-ravine.ts leans
+# rock out over the water from each; the shield's line, y -220, crosses with nothing standing in the gap)
+rect('4', 195, -259, 222, -197, only='A')
+poly('4', [(210, -259), (215, -259), (217, -252), (221, -245), (221, -236), (218, -229), (216, -222), (214, -213), (216, -206), (219, -201), (217, -197), (210, -197)], only='V')
+poly('V', [(232, -259), (237, -251), (240, -241), (243, -230), (243, -216), (239, -208), (240, -202), (243, -197), (232, -197)], only='A')
+poly('V', [(230, -187), (243, -187), (242, -181), (237, -174), (232, -168), (228, -168)], only='A')   # past the bridge too, so its steps climb over the drop
+rect('3', 232, -259, 256, -178, only='A')
+rect('5', 242, -196, 256, -188)
 # the harbor
 rect('Q', -288, 6, -142, 40); rect('Q', -156, -32, -148, 6); rect('Q', -202, 40, -196, 66); rect('Q', -178, 40, -172, 66)
 poly('Q', [(-238, 40), (-228, 40), (-218, 86), (-230, 86)]); disc('Q', (-224, 104), 22)
@@ -359,7 +370,7 @@ objects = [
        'name': f"an academy {'hall' if i == 1 else 'lodge'} on the north road ({'north' if i == 1 else 'south'} of the road to the yard), its front to the {'north road' if i == 1 else 'road to the yard'}"}
       for i, (x, y, w_, h_) in enumerate(HALLS, 1)],
     flight_s('f-back-gate', 'the back gate: up to the ward field', -4, 4, -152),
-    flight_w('f-battery-bridge', 'the gorge bridge up into the battery', 256, -196, -188),
+    flight_w('f-battery-bridge', 'the gorge bridge up into the battery', 242, -196, -188),
     flight_s('f-battery-south', "the battery's south gate", 294, 302, -178),
     dict(flight_e('r-infirmary-1', 'the road down to the infirmary: the upper ramp', 268, -58, -54), style='ramp', gradient=RAMP),
     dict(flight_w('r-infirmary-2', 'the road down to the infirmary: the lower ramp', 306, -52, -48), style='ramp', gradient=RAMP),
@@ -368,6 +379,12 @@ objects = [
     {'kind': 'marker', 'id': 'ambush-b', 'at': [cx(373), cy(-94)], 'name': "walk B's ambush (planned, not built): a few enemies on the lawn run up to the battery (pin p17)"},
     # the last pylon the battery's returning glass reaches (game sim battery-glass.ts), over the gorge; the next one west is dark
     {'kind': 'marker', 'id': 'glass-end', 'at': [cx(193.3), cy(-220)], 'name': "where the battery's glass stops: the last lit pylon"},
+    # the brink on each side of the water: the glass's last pylon before it and its first after (battery-glass.ts: nothing
+    # stands between them), each with an outcrop out to the very edge, so nobody walks round behind
+    {'kind': 'marker', 'id': 'glass-brink-e', 'at': [cx(248), cy(-220)], 'name': "the glass's last pylon on the battery's side of the ravine"},
+    {'kind': 'marker', 'id': 'glass-brink-w', 'at': [cx(211.6), cy(-220)], 'name': "the glass's first pylon on the ward's side of the ravine"},
+    {'kind': 'vignette', 'id': 'brink-rock-e', 'piece': 'dress.outcrop', 'at': [cx(245.2), cy(-220)], 'front': 'S', 'name': 'an outcrop at the brink, between the last pylon and the drop'},
+    {'kind': 'vignette', 'id': 'brink-rock-w', 'piece': 'dress.outcrop', 'at': [cx(214), cy(-220)], 'front': 'S', 'name': 'an outcrop at the brink, between the pylon and the drop'},
     flight_n('f-gorge', 'down into the gorge to the wheel house', 204, 212, -128),
     flight_s('f-harbor-stair', 'the stair down to the quay', -156, -148, -34),
     flight_w('f-cliff-top', 'the cliff road: the top flight', -156, -70, -62),
@@ -466,6 +483,12 @@ for sid, name, g, (x0, y0, x1, y1) in STOPS:   # a stop's marker stands just sou
 for k, (dx, dy) in enumerate(((0, 0), (2, 0), (-1, 1.6), (3, 1.6))):
     objects.append({'kind': 'marker', 'id': f'start-{k}', 'at': [cx(32 + dx), cy(-132 + dy)], 'name': f"seat {k}'s start, in the teaching court"})
 
+# the lawns by the ravine: rock through the turf, singly and uneven, most of it low, none in the way of the road
+for k, (x, y, big, turn) in enumerate(((250.5, -207.5, 1, 20), (247.2, -231.5, 1, -35), (253, -241, 0, 60), (247.5, -212.8, 0, 10), (252.2, -214, 0, -20), (246, -201.5, 0, 75),
+                                       (209, -206.5, 1, 40), (205.5, -230, 1, -15), (211.5, -238.5, 0, 25), (212.5, -211.8, 0, -50), (201, -214.5, 0, 15), (207, -200.8, 0, 80))):
+    objects.append({'kind': 'vignette', 'id': f'brink-stone-{k}', 'piece': 'dress.outcrop' if big else 'dress.lawn-stone', 'at': [cx(x), cy(y)], 'front': 'S', 'turn': turn,
+                    'name': 'an outcrop in the lawn by the ravine' if big else 'a low stone in the lawn by the ravine'})
+
 # plants and trees along the walks, by recipe, on the settled ground (planting.py)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import planting
@@ -474,7 +497,7 @@ objects += planting.plant(grid, OX, OY, G, cx, cy, objects, {t[0]: (t[3], t[5]) 
 used = {g for row in grid for g in row}
 scene = {'schema': 1, 'name': 'district', 'G': G,
          'notes': "The opening's grey walk: the whole district on one sheet, generated by tools/opening-paper-map/greybox.py from docs/campaign/01-opening/district.md. Don't edit by hand: change the generator.",
-         'terraces': [dict({'id': i, 'glyph': g, 'name': n, 'h': h, 'mat': m, 'edge': e}, **({} if wk else {'walk': False}), **({'tread': GY_TREAD} if i == 't-guards-steps' else {}), **({'over': True} if i == 't-shore-road' else {})) for g, i, n, h, m, e, wk in TERRACES if g in used],
+         'terraces': [dict({'id': i, 'glyph': g, 'name': n, 'h': h, 'mat': m, 'edge': e}, **({} if wk else {'walk': False}), **({'tread': GY_TREAD} if i == 't-guards-steps' else {}), **({'over': True} if i == 't-shore-road' else {}), **({'banks': 'ravine'} if i == 't-river' else {})) for g, i, n, h, m, e, wk in TERRACES if g in used],
          'corners': [''.join(r) for r in grid], 'objects': objects}
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit', 'scenes', 'district.scene.json')
 # the scene files' one layout (tools/kit/scene.py dump, the same as the map editor's), so the editor's test holds

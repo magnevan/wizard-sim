@@ -76,6 +76,22 @@ export function shoreField(rings: Ring[], box: { x0: number; y0: number; x1: num
   return { data, W, H };
 }
 
+/**
+ * Brings the shore in to rock standing in the water (a ravine's foot and boulders, kit-ravine.ts): lines [ax, ay, bx, by]
+ * and round stones [x, y, r]. Only the cells within MAX_D of each are touched, and only made nearer a shore.
+ */
+export function shoreAtRocks(f: { data: Uint8Array; W: number; H: number }, box: { x0: number; y0: number }, cell: number, rocks: readonly number[][]): void {
+  for (const q of rocks) {
+    const [ax, ay] = q, r = q.length === 3 ? q[2] : 0, bx = r ? ax : q[2], by = r ? ay : q[3], pad = MAX_D + r, dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+    const i1 = Math.min(f.W - 1, Math.ceil((Math.max(ax, bx) + pad - box.x0) / cell)), j1 = Math.min(f.H - 1, Math.ceil((Math.max(ay, by) + pad - box.y0) / cell));
+    for (let j = Math.max(0, Math.floor((Math.min(ay, by) - pad - box.y0) / cell)); j <= j1; j++) for (let i = Math.max(0, Math.floor((Math.min(ax, bx) - pad - box.x0) / cell)); i <= i1; i++) {
+      const px = box.x0 + i * cell - ax, py = box.y0 + j * cell - ay, t = L ? Math.max(0, Math.min(1, (px * dx + py * dy) / L)) : 0;
+      const d = Math.abs(Math.hypot(px - t * dx, py - t * dy) - r), v = Math.round((0.5 + 0.5 * Math.min(1, d / MAX_D)) * 255), o = (j * f.W + i) * 2;
+      if (f.data[o] > v) f.data[o] = v;
+    }
+  }
+}
+
 /** Which way a body of water flows, and how fast (tiles of 8 u a second): a long narrow one (a stream) along its length, faster. */
 export function flowOf(outer: Ring): [number, number] {
   let mx = 0, my = 0;
@@ -211,13 +227,14 @@ export function shoreAt(f: { data: Uint8Array; W: number; H: number }, u: number
 }
 
 /** A body of water: a grid over its box (for the swell), in tiles (waterTiles), cut to its outline in the shader. `toward`: the way it must flow (water above a fall runs to the lip), whatever its shape. */
-export function waterMesh(rings: Ring[], y: number, size: [number, number], time: { value: number }, tile = 8, open?: (ax: number, ay: number, bx: number, by: number) => boolean, toward?: [number, number], lip?: (ax: number, ay: number, bx: number, by: number) => boolean, baked?: { data: Uint8Array; W: number; H: number }): THREE.Group {
+export function waterMesh(rings: Ring[], y: number, size: [number, number], time: { value: number }, tile = 8, open?: (ax: number, ay: number, bx: number, by: number) => boolean, toward?: [number, number], lip?: (ax: number, ay: number, bx: number, by: number) => boolean, baked?: { data: Uint8Array; W: number; H: number }, rocks?: readonly number[][]): THREE.Group {
   const xs = rings.flat().map((p) => p[0]), ys = rings.flat().map((p) => p[1]);
   const box = { x0: Math.min(...xs) - 0.5, y0: Math.min(...ys) - 0.5, x1: Math.max(...xs) + 0.5, y1: Math.max(...ys) + 0.5 };
   const bw = box.x1 - box.x0, bh = box.y1 - box.y0;
   // the scene's bake (kit-bake.ts) when its grid is this one's, else computed here (the map editor's live compiles)
   const W = Math.max(2, Math.ceil(bw / 0.5) + 1), H = Math.max(2, Math.ceil(bh / 0.5) + 1);
   const f = baked && baked.W === W && baked.H === H ? baked : shoreField(rings, box, 0.5, size, open, lip);
+  if (rocks) shoreAtRocks(f, box, 0.5, rocks);
   const sdf = new THREE.DataTexture(f.data, f.W, f.H, THREE.RGFormat, THREE.UnsignedByteType);
   sdf.magFilter = sdf.minFilter = THREE.LinearFilter; sdf.needsUpdate = true;
   const geo = new THREE.PlaneGeometry(bw, bh, Math.min(256, Math.ceil(bw)), Math.min(256, Math.ceil(bh))).rotateX(-Math.PI / 2);

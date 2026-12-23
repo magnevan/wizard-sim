@@ -23,6 +23,7 @@ const SWELL = [1.62, 1.36, 1.14, 0.92], GLARE = [1, 0.68, 0.4, 0.12];
 const HANGS = 2.4, FRONT = 2.75, LEAF = 2.35, TALL = 3.4;
 
 const SHEET = /* glsl */`
+const vec3 OWN_LIGHT = vec3(.55), SUNLIT = vec3(.28, .42, .62);
 uniform sampler2D uCells; uniform vec4 uBox; uniform float uOpen, uCrack, uApart; varying vec2 vSim;
 ${CRACKS}
 vec3 cellsAt(vec2 p) { return texture2D(uCells, (p - uBox.xy) / uBox.zw).rgb; }
@@ -40,10 +41,10 @@ vec3 sheetColour(vec2 p, out float rough) {
   // its south edge has a thickness
   if (ice.y < .5) { if (iceAt(q - vec2(0., .3)).y < .5) discard; return vec3(.05, .20, .30); }
   float drift = vnoise(p * .13) * .6 + vnoise(p * .7) * .4;
-  vec3 old = mix(vec3(.10, .27, .42), vec3(.34, .55, .72), smoothstep(.3, .75, drift));
-  old = mix(old, vec3(.62, .82, .95), (1. - smoothstep(.0, .03, cracks(p * .14))) * .6);
-  old = mix(old, vec3(.55, .76, .90), (1. - smoothstep(.0, .035, cracks(p * .43 + 7.))) * .25);
-  vec3 col = mix(old, mix(vec3(.36, .64, .82), vec3(.60, .84, 1.), vnoise(p * 1.7)), ice.x);
+  vec3 old = mix(vec3(.05, .20, .42), vec3(.22, .46, .74), smoothstep(.3, .75, drift));
+  old = mix(old, vec3(.50, .78, 1.), (1. - smoothstep(.0, .03, cracks(p * .14))) * .7);
+  old = mix(old, vec3(.40, .68, .95), (1. - smoothstep(.0, .035, cracks(p * .43 + 7.))) * .3);
+  vec3 col = mix(old, mix(vec3(.26, .55, .84), vec3(.48, .78, 1.), vnoise(p * 1.7)), ice.x);
   float going = max(uCrack * (1. - ice.x), ice.x * (1. - smoothstep(.45, .98, cellsAt(q).r)));
   return mix(col, vec3(.03, .20, .27), (1. - smoothstep(going * .05, going * .13 + .001, cracks(p * mix(.42, 1.1, ice.x)))) * step(.02, going));
 }`;
@@ -77,7 +78,9 @@ export class HarborView {
   private sheet: THREE.Mesh; private wind: THREE.Mesh; private wall: THREE.Mesh; private trail: THREE.Mesh;
   private crystal = new THREE.Group();
   private glass = new THREE.MeshStandardMaterial({ color: 0x2f8fc0, roughness: 0.25, flatShading: true, emissive: 0x49b6e6 });
-  private light = new THREE.PointLight(0x9fe6ff, 0, 20, 1.4);
+  /** Its glow on the floor and over the doorstep: no light, which every lit surface of the map would pay for. */
+  private glow = { uC: { value: new THREE.Color() }, uK: { value: 0 } };
+  private pool: THREE.Mesh;
   private doors: THREE.Group[] = [];
   /** The kit it was placed on (when that was loaded). */
   private placed = -1;
@@ -99,6 +102,8 @@ export class HarborView {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSim;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvSim = position.xz + ${shift};`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${SHEET}`)
         .replace('#include <color_fragment>', '#include <color_fragment>\nfloat bayRough; diffuseColor.rgb = sheetColour(vSim, bayRough);')
+        // the golden sun would turn it to sand: it takes little of that, and has some light of its own
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * OWN_LIGHT; diffuseColor.rgb *= SUNLIT;')
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = bayRough;');
     };
     // (in 4 u squares: over one great quad, depth and place drift enough to let the water through)
@@ -123,8 +128,13 @@ export class HarborView {
       uniforms: this.breath, transparent: true, depthWrite: false, fragmentShader: TRAIL_FRAG,
       vertexShader: 'varying vec2 vR; void main() { vec4 p = modelMatrix * vec4(position, 1.); vR = p.xz - modelMatrix[3].xz; gl_Position = projectionMatrix * viewMatrix * p; }',
     }));
+    this.pool = new THREE.Mesh(new THREE.PlaneGeometry(13, 17).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+      uniforms: this.glow, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: PASS,
+      fragmentShader: 'varying vec2 vUv; uniform vec3 uC; uniform float uK; void main() { float d = length((vUv - vec2(.5)) * 2.); gl_FragColor = vec4(uC, uK * pow(max(0., 1. - d), 1.6)); }',
+    }));
+    this.pool.renderOrder = 3;
     for (const m of [this.wall, this.trail]) { m.frustumCulled = false; m.renderOrder = 5; }
-    this.group.add(this.sheet, this.crystal, this.light, this.wind, this.wall, this.trail);
+    this.group.add(this.sheet, this.crystal, this.pool, this.wind, this.wall, this.trail);
     parent.add(this.group);
   }
 
@@ -140,7 +150,7 @@ export class HarborView {
       m.renderOrder = -4; mat.depthWrite = false;
     });
     this.crystal.position.copy(well);
-    this.light.position.set(well.x, floor.y + 3, well.z + 3.5);
+    this.pool.position.set(well.x, floor.y + 0.12, well.z + 3);
     this.wind.position.y = quay.y + 0.5;
     for (const m of [this.wall, this.trail]) { m.position.copy(at(0, 2)); m.position.y = quay.y + 0.08; }
     for (const d of this.doors) d.position.set(well.x + d.userData.side * HANGS, floor.y, well.z + FRONT);
@@ -170,7 +180,7 @@ export class HarborView {
     this.crystal.position.x = sceneX(ox) + Math.sin(t * 61) * 0.09 * left; this.crystal.rotation.y = Math.sin(t * 47) * 0.05 * left;
     this.glass.emissive.copy(COLD).lerp(EMBER, Math.min(1, 1.25 * left));
     this.glass.emissiveIntensity = level(GLARE) * (0.7 + 0.8 * tell) + 0.7 * left * left;
-    this.light.color.copy(this.glass.emissive); this.light.intensity = 34 * level(GLARE) + 70 * tell + 40 * left;
+    this.glow.uC.value.copy(this.glass.emissive); this.glow.uK.value = 0.3 * level(GLARE) + 0.45 * tell + 0.35 * left;
     for (const d of this.doors) d.rotation.y = d.userData.side * Math.PI * (1 - ease(shut));
 
     // for a second before a gust the wind runs back into the store: seen from anywhere on the quay

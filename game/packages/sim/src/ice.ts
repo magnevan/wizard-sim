@@ -128,12 +128,13 @@ function greySite(def: RoomDef): IceSite {
   for (let c = 0; c < bay.length; c++) bay[c] = onLand(((c % gw) + 0.5) * CELL - def.w / 2, (Math.floor(c / gw) + 0.5) * CELL - def.h / 2) ? 0 : 1;
   return { land: LAND, near: [-1e6, -1e6, 1e6, 1e6], breath: ICE.breath, runs: 75, chill: ICE.gustChill, crystal: ICE.crystal, gem: 0, by: ICE.by, bay };
 }
-const sites = new WeakMap<RoomDef, IceSite>();
+const sites: [RoomDef, IceSite][] = [];
 /** This world's bay. Only for a world that has w.ice. */
 export function iceSite(w: World): IceSite {
-  let s = sites.get(w.def);
-  if (!s) { s = w.mode.iceSite?.(w.def) ?? greySite(w.def); sites.set(w.def, s); }
-  return s;
+  for (const [def, site] of sites) if (def === w.def) return site;
+  const site = w.mode.iceSite?.(w.def) ?? greySite(w.def);
+  sites.push([w.def, site]);
+  return site;
 }
 
 const middle = (w: World, c: number): [number, number] => [((c % w.dims.gw) + 0.5) * CELL - w.dims.w / 2, (Math.floor(c / w.dims.gw) + 0.5) * CELL - w.dims.h / 2];
@@ -384,11 +385,13 @@ function blow(w: World): void {
   for (let i = 0; i < MAX_SEATS; i++) if (alive(w, i) && b.vy[i] < 0 && b.x[i] > LAND[0][0]) b.y[i] -= b.vy[i] * (1 - ICE.wind) * DT;
 }
 
+/** How long each wizard can't be frozen again. */
+export function thawing(w: World): void {
+  for (let i = 0; i < MAX_SEATS; i++) w.ice!.thaw[i] = w.bodies.frozen[i] ? T(ICE.thawed) : Math.max(0, w.ice!.thaw[i] - 1);
+}
+
 /** Last in a step: the water and the ice take everyone where they ended up. */
 export function lateIce(w: World): void {
-  const b = w.bodies, ice = w.ice!;
-  for (let i = 0; i < MAX_SEATS; i++) ice.thaw[i] = b.frozen[i] ? T(ICE.thawed) : Math.max(0, ice.thaw[i] - 1);
-  if (w.mode.id === 'ice') blow(w);
   keepIce(w);
   tickWater(w);
 }
@@ -486,7 +489,7 @@ export const ICE_MODE: Mode = {
   setup: (w) => layIce(w),
   press: icePress,
   director: tickIce,
-  late: lateIce,
+  late: (w) => { thawing(w); blow(w); lateIce(w); },
   noFreeze: justThawed,
   feeds: (w, _i, id) => (id === EL.cold ? ICE.feed : 0),
   pools: (w) => [w.ice!],

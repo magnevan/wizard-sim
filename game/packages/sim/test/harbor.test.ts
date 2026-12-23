@@ -1,18 +1,21 @@
 // The opening's harbor (harbor.ts): the bay on the map, the walk into the wind, calming the crystal, and the ice going, with real inputs.
 import { describe, expect, it } from 'vitest';
-import { ARCH, BTN, EL, HARBOR, ICE, ICE_PHASE, IS, KIND, MAX_SEATS, SURF, T, afloat, alive, byStore, createWorld, harborFought, harborPhase, hashWorld, inBox, isHarbor, nearestEdge, openWater, restore, snapshot, spawnEnemy, step, yardFireWon, type World } from '../src';
+import { ARCH, BTN, CELL, EL, HARBOR, ICE, ICE_PHASE, IS, KIND, MAX_SEATS, SURF, T, afloat, byStore, createWorld, gustFront, harborFought, harborPhase, hashWorld, iceSite, idles, inBox, isHarbor, nearestEdge, openWater, restore, snapshot, spawnEnemy, step, yardFireWon, type World } from '../src';
+import { cellAt } from '../src/surfaces';
 import { aimAt, inputs, put, rune } from './ice-play';
 import { calmed, from, harbor, holdQuay, walkUp } from './harbor-play';
 
 const idle = (w: World, s: number): void => { for (let t = 0; t < T(s); t++) step(w, inputs({})); };
 const at = (w: World, i: number, x: number, y: number): void => put(w, i, ...byStore(w, [x, y]));
 const goblins = (w: World): number[] => { const out: number[] = []; for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.ice!.ours[i] && w.bodies.kind[i] === KIND.enemy && w.bodies.hp[i] > 0) out.push(i); return out; };
+/** One of the harbor's own, at its place. */
+const goblinAt = (w: World, x: number, y: number): number => { const i = spawnEnemy(w, ARCH.swarmer, ...byStore(w, [x, y])); w.ice!.ours[i] = 1; return i; };
 const clear = (w: World): void => { for (const i of goblins(w)) w.bodies.kind[i] = KIND.none; };
 /** Awake with nobody to fight, seat 0 at (x, y). */
 const quiet = (x: number, y: number, n = 1): World => { const w = harbor(n); step(w, inputs({})); clear(w); w.ice!.state[IS.woke] = 1; w.ice!.state[IS.gust] = T(99); at(w, 0, x, y); return w; };
 
 describe('the bay on the map', () => {
-  it('is open water until the guards\' yard is out, then frozen, and thin past the quay\'s end', () => {
+  it('is open water until the guards\' yard is out, then frozen in front of the store only', () => {
     const w = createWorld(5, 1, { room: 'opening', checkpoint: 'yard-fire' });
     expect(isHarbor(w)).toBe(true);
     step(w, inputs({}));
@@ -23,6 +26,19 @@ describe('the bay on the map', () => {
     expect(harborPhase(w)).toBe(ICE_PHASE.quay);
     expect(openWater(w, ...byStore(w, [-30, 30]))).toBe(false);
     expect(openWater(w, ...byStore(w, [0, 75]))).toBe(true);
+    // (all round the islet, and between it and the causeway)
+    for (const [x, y] of [[-25, 48], [-25, 60], [-32, 54], [-42, 43], [-58, 43], [-74, 45], [-75, 60], [-58, 76]]) expect(openWater(w, ...byStore(w, [x, y])), `${x},${y}`).toBe(true);
+  });
+
+  it('lets nobody walk over the ice to the islet or the causeway', () => {
+    const w = harbor(1), bay = iceSite(w).bay, { gw } = w.dims, [ox, oy] = byStore(w, [0, 0]);
+    const at = (x: number, y: number): number => Math.floor((y + oy + w.dims.h / 2) / CELL) * gw + Math.floor((x + ox + w.dims.w / 2) / CELL);
+    const seen = new Set([at(-30, 30)]), todo = [...seen];
+    for (let c = todo.pop(); c !== undefined; c = todo.pop()) for (const d of [1, -1, gw, -gw]) if (bay[c + d] === 1 && !seen.has(c + d)) { seen.add(c + d); todo.push(c + d); }
+    const south = Math.max(...[...seen].map((c) => (Math.floor(c / gw) + 0.5) * CELL - w.dims.h / 2 - oy));
+    expect(seen.size).toBeGreaterThan(4000);
+    expect(south).toBeLessThan(49);
+    for (const c of seen) { const x = ((c % gw) + 0.5) * CELL - w.dims.w / 2 - ox, y = (Math.floor(c / gw) + 0.5) * CELL - w.dims.h / 2 - oy; if (x < -40 && x > -78 && y > 42) throw new Error(`ice at ${x},${y}`); }
   });
 
   it('puts whoever falls in anywhere back on ground they can stand and walk on', () => {
@@ -37,6 +53,8 @@ describe('the bay on the map', () => {
       if (openWater(w, ...end)) stuck.push(`${x},${y} -> water`);
       for (let t = 0; t < T(5) && (t < 2 || w.ice!.wetT[0]); t++) step(w, inputs({}));
       if (afloat(w, 0) || Math.hypot(w.bodies.x[0] - end[0], w.bodies.y[0] - end[1]) > 0.8) stuck.push(`${x},${y} -> ${from(w, 0)}`);
+      // (the causeway's far end is land with a way back; the islet has none)
+      if (from(w, 0)[0] < -15) stuck.push(`${x},${y} -> the islet`);
     }
     expect(stuck).toEqual([]);
   });
@@ -66,6 +84,20 @@ describe('the walk into the wind', () => {
     expect((y0 - w.bodies.y[0]) / 6 / 5.5).toBeLessThan(0.52);
   });
 
+  it('more of them come over the ice from wherever the wizards are, and none from anywhere they can\'t get out of', () => {
+    const off: string[] = [];
+    for (let x = -60; x <= 8; x += 8) for (let y = 12; y < 56; y += 6) {
+      const w = quiet(0, 40), [px, py] = byStore(w, [x, y]);
+      if (openWater(w, px, py) && y < 40) continue;
+      for (let k = 0; k < 4; k++) {
+        at(w, 0, x, y); clear(w); w.ice!.wetT[0] = 0; w.ice!.state[IS.since] = T(ICE.every); step(w, inputs({}));
+        for (const i of goblins(w)) if (openWater(w, w.bodies.x[i], w.bodies.y[i]) || !iceSite(w).bay[cellAt(w, w.bodies.x[i], w.bodies.y[i])]) off.push(`${x},${y} -> ${from(w, i)}`);
+        if (!goblins(w).length) off.push(`${x},${y} -> nobody`);
+      }
+    }
+    expect(off).toEqual([]);
+  });
+
   it('a gust closes a hole Fire melted in the ice', () => {
     const w = quiet(-9, 24), hole = byStore(w, [-13, 28]);
     for (let t = 0; t < 40; t++) step(w, inputs({ 0: { ...aimAt(w, 0, ...hole), ...(t === 0 ? { press0: EL.fire } : t > 1 && t < 12 ? { buttons: BTN.area } : {}) } }));
@@ -88,6 +120,24 @@ describe('the walk into the wind', () => {
     expect(goblins(w).filter((i) => w.bodies.frozen[i]).length).toBeGreaterThanOrEqual(still);
     expect(goblins(w)).toHaveLength(ICE.walkers[0] + ICE.walkers[1]);
     expect(w.ice!.state[IS.heat]).toBe(1);
+  });
+
+  it('a gust under way is gone when they start again', () => {
+    const w = harbor(1);
+    walkUp(w, 1, 'run', 5);
+    for (let k = 0; k < T(30) && w.ice!.state[IS.woke]; k++) { if (!w.bodies.downed[0]) w.bodies.hp[0] = 0; w.ice!.state[IS.gust] = 2 + (k & 1); step(w, inputs({})); }
+    expect(w.ice!.state[IS.woke]).toBe(0);
+    expect(gustFront(w)).toBeUndefined();
+  });
+
+  it('left alone it waits: statues stay, and whoever chases goes on chasing', () => {
+    const w = quiet(5, 30), still = goblinAt(w, 0, 30), runs = goblinAt(w, 14, 10);
+    w.bodies.frozen[still] = 60; w.ice!.ours[runs] = 3;
+    at(w, 0, 14, -7); // up the stair, out of its box
+    const y0 = w.bodies.y[runs];
+    idle(w, 4);
+    expect(w.bodies.frozen[still]).toBeGreaterThan(0);
+    expect(Math.abs(w.bodies.y[runs] - y0) + Math.abs(from(w, runs)[0] - 14)).toBeGreaterThan(3);
   });
 });
 
@@ -155,9 +205,22 @@ it('a snapshot half-way plays on the same', () => {
 });
 
 it('an enemy that is not the harbor\'s own neither counts towards the cap nor is held', () => {
-  const w = quiet(0, 40), i = spawnEnemy(w, ARCH.swarmer, ...byStore(w, [0, 30]));
+  const w = quiet(0, 40), i = spawnEnemy(w, ARCH.swarmer, ...byStore(w, [0, 30])), [, y0] = from(w, i);
   expect(w.ice!.ours[i]).toBe(0);
-  idle(w, ICE.every * 2.2);
-  expect(goblins(w).length).toBeGreaterThan(0);
-  expect(alive(w, i)).toBe(true);
+  for (let k = 0; k < ICE.walkers[0] - 1; k++) goblinAt(w, -8 + 2 * k, 14);
+  w.ice!.state[IS.since] = T(ICE.every); step(w, inputs({}));
+  expect(goblins(w)).toHaveLength(ICE.walkers[0]);
+  idle(w, 1.5);
+  expect(from(w, i)[1]).toBeGreaterThan(y0 + 2);
+});
+
+it('only a goblin that is coming for somebody counts as coming', () => {
+  const w = harbor(1);
+  step(w, inputs({}));
+  expect(goblins(w).every((i) => idles(w, i))).toBe(true);
+  const i = goblins(w)[4];
+  w.ice!.ours[i] = 3;
+  expect(idles(w, i)).toBe(false);
+  w.bodies.frozen[i] = 60;
+  expect(idles(w, i)).toBe(true);
 });

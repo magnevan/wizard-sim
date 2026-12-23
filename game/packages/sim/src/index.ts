@@ -73,6 +73,7 @@ export * from './main-gate';
 export { DOCK, HARBOR, HARBOR_FOLK, HARBOR_WAY, dockStops, harborBody, harborFrost, harborPerson, type HarborPerson } from './harbor-folk';
 export { SLIPPED, alongWay, isCinder, newsBody, trailFires } from './slipped';
 export * from './basin';
+export * from './old-stone';
 export { surfAt } from './surfaces';
 export * from './orderly';
 export { GARDEN, GARDEN_PHASE, gardenAt, gardenBody, gardenBrass, gardenDived, gardenHere, gardenPhase, gardenSince, gardenTicks } from './garden';

@@ -3,10 +3,11 @@
  * HUD's own pictures). Lit, the signs glow; dark, they are only cut stone. Whoever stands on it is warded.
  */
 import * as THREE from 'three';
+import { OLD_STONE } from '@wizard-sim/sim';
 import { hudUrl } from '../hud-style';
 
 /** The slab: u wide, deep and up out of the ground, u its corners are rounded, and u of its top to a point of the mesh. */
-export const SLAB = { w: 4, d: 3.2, h: 0.2, round: 0.45, step: 0.06 } as const;
+export const SLAB = { ...OLD_STONE, h: 0.2, round: 0.45, step: 0.06 } as const;
 /** The signs: u wide, u from the slab's middle to each side, u toward the camera, and u over the stone. */
 const SIGN = { size: 1.62, side: 0.92, front: 0.55, up: 0.012 } as const;
 const STONE = new THREE.Color(0x6b6860), DARK = new THREE.Color(0x26231e), MOSS = [new THREE.Color(0x2f4a10), new THREE.Color(0x56701c)] as const;

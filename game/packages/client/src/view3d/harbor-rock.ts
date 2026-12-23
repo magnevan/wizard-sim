@@ -23,7 +23,8 @@ const EVERY = 1.7, FADE = 0.85;
 export const STRUCK: readonly (readonly [number, number])[] = [[-25, 38], [-50, 49], [-34, 42], [-28, 66], [-56, 50], [-44, 35], [-24, 43], [-60, 30], [-38, 63], [-47, 50], [-30, 36], [-86, 72]];
 /** Puffs of steam at once over the ice, and drops that fall from it. */
 const PUFFS = 14, DROPS = 26;
-const VIOLET = new THREE.Color(0x8a5cff);
+/** The crystal's glass and its glow, far bluer than they are to look: the golden light warms both to violet. */
+const GLASS = new THREE.Color(0x4a3cff), VIOLET = new THREE.Color(0x3d1cff);
 
 const ease = (k: number): number => { const e = Math.max(0, Math.min(1, k)); return e * e * (3 - 2 * e); };
 
@@ -53,8 +54,8 @@ export class HarborRockView {
   private crystal: THREE.Object3D | null = null;
   private glass: THREE.MeshStandardMaterial[] = [];
   private ice: THREE.Object3D | null = null;
-  private steam = motes(PUFFS, [9, 5, 8], 'float t = fract(uTime * (.35 + .2 * aSeed.y) + aSeed.x); p = vec3((aSeed.y - .5) * uSize.x, 1. + aSeed.z * 2.5 + t * uSize.y, (aSeed.z - .3) * uSize.z); s = vec2(2.2 + 3.6 * t); vA = uK * (1. - t) * min(1., t * 6.);',
-    'gl_FragColor = vec4(.93, .96, 1., .75 * vA * smoothstep(1., .1, d));');
+  private steam = motes(PUFFS, [9, 5, 8], 'float t = fract(uTime * (.35 + .2 * aSeed.y) + aSeed.x); p = vec3((aSeed.y - .5) * uSize.x, aSeed.z * 1.2 + t * uSize.y, (.25 + .5 * aSeed.z) * uSize.z); s = vec2(2.2 + 3.6 * t); vA = uK * (1. - t) * min(1., t * 6.);',
+    'gl_FragColor = vec4(.93, .96, 1., .85 * vA * smoothstep(1., .1, d));');
   private drops = motes(DROPS, [8.4, 3, 7], 'float t = fract(uTime * (.8 + .5 * aSeed.y) + aSeed.x); p = vec3((aSeed.y - .5) * uSize.x, max(.1, (.35 + .65 * aSeed.x) * uSize.y * (1. - t * t)), (.5 - .35 * aSeed.z * aSeed.z) * uSize.z); s = vec2(.16, .2 + .6 * t); vA = uK * min(1., t * 5.);',
     'gl_FragColor = vec4(.7, .88, 1., .85 * vA * smoothstep(1., .3, d));');
   /** The map it was placed on, and where its lantern and its crystal are there: the effects' scene counts in sim u, so these do. */
@@ -87,7 +88,7 @@ export class HarborRockView {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
       const own = (m.material as THREE.MeshStandardMaterial).clone();
-      own.emissive.copy(VIOLET); m.material = own; this.glass.push(own);
+      own.color.copy(GLASS); own.emissive.copy(VIOLET); m.material = own; this.glass.push(own);
     });
     const c = this.crystal.position, i = this.ice.position;
     this.well = [simX(c.x), c.y + 1.4, simY(c.z)]; this.iceY = i.y;

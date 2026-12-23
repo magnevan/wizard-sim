@@ -35,6 +35,7 @@ import { cliffLips, lipPlan } from './kit-lip';
 import { hangLevels, hangPlan, rasterMax, rootPlan, rootZs } from './vine-hang';
 import { cageOvergrowth, clearOvergrowth, coreGlow, overgrowthSlot, pathOvergrowth, stepOvergrowth, type OvergrowthSpec } from './overgrowth';
 import { smokeMesh, type SmokeSpec } from './kit-smoke';
+import { rockSteps } from './kit-rock-steps';
 import { kerbRows, KERB_ROUND, KERB_W, type KerbSeg } from './kit-road';
 import { LAWN_VARY, STONE_MATS, STONE_PAINT, STONE_U, WORN, stoneDecl, stoneFrag, stoneKey } from './kit-stones';
 import { STONE_STYLES } from './stone-styles';
@@ -1149,6 +1150,11 @@ function piece(it: Inst): THREE.Group | null {
       rampSides(g, it, W, L);
       return g;
     }
+    if (it.style === 'rock') {
+      const cut = rockSteps(W, L, yOf(it.h), yOf(it.low!));
+      for (const [geo, mat] of [[cut.wet, floorMat('skerry')], [cut.dry, floorMat('skerry-dry')]] as const) { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; g.add(m); }
+      return g;
+    }
     // the head sill: the terrace's edge stone across the flight (a row of made treads level with the terrace, if made)
     // treads: made tread modules, unless there is a tread texture: then plain steps wearing it, one texture across all
     const madeTreads = !!ART.tread && !TEX.tread, treadMat = TEX.tread ?? MAT.stone;
@@ -1189,7 +1195,6 @@ function piece(it: Inst): THREE.Group | null {
         cop.position.set((x0 + x1) / 2, (yOf(it.h + cap) + yOf(it.low! + cap) - sl * 0.1) / 2 + 0.02, (L + 0.1) / 2);
         cop.rotation.x = Math.atan2(yOf(it.h - it.low!), L + 0.1); cop.castShadow = true; g.add(cop);
       }
-      if (it.style === 'plain') continue;
       // the balustrade down the cheek's coping, a post at each joint about RAIL_EVERY apart, a newel on the ground at the foot
       // (in the flight's own frame: x across, z down it, y up; as plan metres (x, z) and height (y))
       const at = (z: number): RailPt => [cx / M, z / M, (topAt(z) + yOf(0.02)) / M];

@@ -127,6 +127,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [The fights on the frozen bay](design/2026-12-23-the-frozen-bay.md)
 - 2026-12-23 · [Bram opens the main gate, and it is winter inside](design/2026-12-23-the-gate-onto-the-snow.md)
 - 2026-12-23 · [The harbor lies along the courtyard's west wall, with the bay beside you](design/2026-12-23-the-harbor-under-the-west-wall.md)
+- 2026-12-23 · [The lighthouse's rock, the broken causeway and the way over](design/2026-12-23-the-lighthouse-rock.md)
 - 2026-12-23 · [The stopped wall keeps trying to reach the cart, so you see what blocks it](design/2026-12-23-the-wall-keeps-trying.md)
 - 2026-12-23 · [Once you have Water, the guards' yard is on fire, and Water is the best way to save it](design/2026-12-23-the-yard-on-fire.md)
 - 2026-12-23 · [The shield fight ends with something having got past the wall](design/2026-12-23-what-got-past-the-wall.md)
@@ -500,6 +501,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Content pipeline
 
 - 2026-12-23 · [The young guard's way is paved, as its own unlit terrace](code/2026-12-23-guard-way-paved.md)
+- 2026-12-23 · [Pieces that stand where no floor is: `loose`](code/2026-12-23-loose-pieces.md)
 - 2026-12-23 · [Nothing stands inside a building](code/2026-12-23-nothing-in-a-house.md)
 - 2026-12-22 · [The way out of the graduation court is drawn in its paving, and its lawns are railed behind](code/2026-12-22-graduation-court-ground.md)
 - 2026-12-22 · [The guards' yard on the map: a wall that holds its own bank, a closed lawn](code/2026-12-22-guards-yard-on-the-map.md)

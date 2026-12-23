@@ -86,14 +86,14 @@ function layWest(w: World, i: number, h: Hands, way: Lay): Partial<PlayerInput> 
 export interface Over { seconds: number; falls: number; longest: number; casts: number; arrived: number[] }
 /** The party over the gap: the first lays the way, the others follow `behind[k]` u after. */
 export function crossGap(n: number, way: Lay, behind: readonly number[] = [], limit = 40, spent = false): Over {
-  const w = gap(n), h = hands(), out: Over = { seconds: -1, falls: 0, longest: 0, casts: 0, arrived: [] }, [x0, y0] = byStore(w, [GAP_X[0] + 1.4, LANE_Y]), b = w.bodies, wet = [0, 0, 0, 0];
+  const w = gap(n), h = hands(), out: Over = { seconds: -1, falls: 0, longest: 0, casts: 0, arrived: [] }, [x0, y0] = byStore(w, [GAP_X[0] + 1.4, LANE_Y]), b = w.bodies, wet = [0, 0, 0, 0], road = byStore(w, [0, ROAD_Y])[1];
   if (spent) for (const el of [EL.life, EL.fire, EL.water]) w.seats.runes[el - 1] = 0;
-  for (let i = 0; i < n; i++) { b.x[i] = x0 + (i ? behind[i - 1] : 0); b.y[i] = y0; }
+  for (let i = 0; i < n; i++) { b.x[i] = x0 + (i ? behind[i - 1] : 0); b.y[i] = i ? road : y0; }
   let still = 0;
   for (let t = 0; t < limit * 60; t++) {
     const x = b.x[0], rest = byStore(w, [-50, LANE_Y]);
     if (h.t === 0) out.casts++;
-    step(w, inputs(Object.fromEntries(Array.from({ length: n }, (_, i) => [i, onRock(w, i) ? goTo(w, i, rest[0] - i * 2, rest[1]) : !i ? layWest(w, 0, h, way) : goTo(w, i, onRock(w, 0) ? rest[0] : x + behind[i - 1], y0, 0.3)]))));
+    step(w, inputs(Object.fromEntries(Array.from({ length: n }, (_, i) => [i, onRock(w, i) ? goTo(w, i, rest[0] - i * 2, rest[1]) : !i ? layWest(w, 0, h, way) : goTo(w, i, onRock(w, 0) ? rest[0] : x + behind[i - 1], from(w, i)[0] > GAP_X[0] + 2.4 ? road : y0, 0.3)]))));
     for (let i = 0; i < n; i++) { const d = w.ice!.wetT[i]; if (d && !wet[i]) out.falls++; wet[i] = d; if (onRock(w, i)) out.arrived[i] ??= t / 60; }
     still = Math.abs(b.x[0] - x) < 0.01 && !onRock(w, 0) ? still + 1 : 0; out.longest = Math.max(out.longest, still / 60);
     if (out.arrived.filter((v) => v !== undefined).length === n) { out.seconds = t / 60; break; }

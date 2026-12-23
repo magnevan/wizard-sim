@@ -441,7 +441,7 @@ def harbor():
     return [
         {'kind': 'building', 'id': 'icehouse', 'building': 'icehouse', 'at': c(ICEHOUSE), 'front': 'S', 'name': "the icehouse: a stand-in, open to the camera"},
         {'kind': 'round', 'id': 'crystal-round', 'name': "the foot of the icehouse's crystal, a true circle", 'centre': c(CRYSTAL), 'r': 2.5 / G, 'terrace': 't-m-cold'},
-        flight_e('f-rock-steps', "the steps up the lighthouse's rock, out of the waves", -226, 44, 50) | {'style': 'plain'},
+        flight_e('f-rock-steps', "the steps up the lighthouse's rock, out of the waves", -226, 44, 50) | {'style': 'rock'},
         {'kind': 'marker', 'id': 'cold-well', 'at': c(CRYSTAL), 'tag': 'landmark', 'name': "the Cold crystal's middle, in the icehouse"},
         {'kind': 'marker', 'id': 'icehouse-door', 'at': c((ICEHOUSE[0], 1)), 'name': "just outside the icehouse's doorway"},
         {'kind': 'marker', 'id': 'quay-stair-foot', 'at': c((-148, 39)), 'name': 'the foot of the stair, on the quay'},
@@ -484,6 +484,13 @@ def lighthouse_rock():
             out.append(loose(f'foot-{side}{k}', 'dress.' + piece, foot + d * dx, CAUSEWAY_Y + dy, h, (bearing + turn) % 360, "rubble at the causeway's broken end"))
     for k, (x, bearing) in enumerate(((e + 2.8, 270), (w - 2.7, 90))): out.append(loose(f'rail-{k}', 'dress.causeway-rail', x, CAUSEWAY_Y - 3.3, -11.8, bearing, "the causeway's railing"))
     for k, (x, bearing) in enumerate(((e + 0.8, 270), (w - 0.7, 90))): out.append(loose(f'torn-{k}', 'dress.causeway-rail-bent', x, CAUSEWAY_Y - 3.3, -11.8, bearing, "the causeway's railing, torn"))
+    # the old road's stones go on over the saddle, sunk in the rock and scattered wider the further they are from the causeway: the way to the steps
+    for k, (piece, x, y, h, bearing, scale) in enumerate((
+            ('skerry-slab', -212.7, 43, -12.32, 150, 0.7), ('skerry-slab', -212.9, 49.2, -12.35, 30, 0.75),
+            ('road-block-slab', -212.4, 45.6, -12.25, 4, 1), ('road-block-slab', -212.9, 47.4, -12.27, 96, 0.9), ('road-block-slab', -214.4, 46.3, -12.26, 12, 1.05), ('road-block-slab', -214.2, 44.4, -12.29, 80, 0.85),
+            ('road-block-slab', -215.2, 48.3, -12.28, 340, 0.95), ('road-block-slab', -216.4, 46.9, -12.26, 100, 1), ('road-block-slab', -216.7, 44.9, -12.30, 25, 0.8), ('road-block-slab', -218.2, 47.8, -12.28, 60, 0.95),
+            ('road-block-slab', -218.4, 45.9, -12.27, 350, 1), ('road-block-slab', -215.9, 50.3, -12.31, 50, 0.7), ('road-block-slab', -218, 43.6, -12.31, 115, 0.7))):
+        out.append(loose(f'old-road-{k}', 'dress.' + piece, x, y, h, bearing, "the old road's paving, sunk in the rock", scale=scale))
     for k, (piece, x, y, h, bearing) in enumerate((
             ('skerry-ledge', -213, 37.6, -12.35, 80), ('skerry-ledge', -220, 57, -12.3, 275), ('skerry-slab', -207, 53.6, -12.35, 20),
             ('skerry-boulder', -205, 38.6, -12.5, 0), ('skerry-tooth', -222, 37, -12.3, 200), ('skerry-tooth', -204.5, 53.5, -12.7, 90),
@@ -493,7 +500,11 @@ def lighthouse_rock():
             # and along the saddle's edges, half in the water, so that it ends as rock does and not in a line
             ('skerry-slab', -216.6, 36.6, -12.9, 70), ('skerry-boulder', -209.6, 37.2, -12.9, 200), ('skerry-ledge', -225.8, 33.8, -12.8, 95), ('skerry-ledge', -206, 41, -12.7, 40),
             ('skerry-ledge', -211, 56, -12.8, 300), ('skerry-slab', -216.5, 59.3, -12.9, 200), ('skerry-tooth', -222, 59.6, -12.8, 10), ('skerry-ledge', -228, 61.2, -12.9, 265),
-            ('skerry-boulder', -233.5, 60.6, -12.7, 70), ('skerry-slab', -239.5, 59.4, -12.9, 330), ('skerry-tooth', -243.6, 56, -12.6, 150))):
+            ('skerry-boulder', -233.5, 60.6, -12.7, 70), ('skerry-slab', -239.5, 59.4, -12.9, 330), ('skerry-tooth', -243.6, 56, -12.6, 150),
+            # closing the steps in on both sides, wet at their foot and dry above
+            ('dry-boulder', -225, 42.2, -11.3, 75), ('skerry-boulder', -222.2, 42.3, -12.5, 160), ('dry-boulder', -224.6, 51.9, -11.5, 200), ('skerry-boulder', -221.4, 51.8, -12.6, 20),
+            # the sea's edge of the cliff road's foot, its open side left to whoever comes in over the ice
+            ('dry-ledge', -187.4, -2.6, -12.9, 215), ('dry-boulder', -183.4, 0.3, -13, 60), ('dry-cluster', -188.2, -9.5, -12.8, 150), ('dry-cluster', -173.4, 0.4, -12.9, 20))):
         out.append(loose(f'stone-{k}', 'dress.' + piece, x, y, h, bearing, 'a rock of the skerry' if piece[0] == 's' else 'a rock above the waves', solid=True))
     return out
 

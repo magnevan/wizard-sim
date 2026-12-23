@@ -1,9 +1,9 @@
 // The opening's harbor (harbor.ts): the bay on the map, the walk into the wind, calming the crystal, and the ice going, with real inputs.
 import { describe, expect, it } from 'vitest';
-import { ARCH, BTN, CELL, EL, BAY, ICE, ICE_PHASE, IS, KIND, MAX_SEATS, SURF, T, afloat, byStore, createWorld, gustFront, harborFought, harborPhase, hashWorld, iceSite, idles, inBox, isHarbor, nearestEdge, openWater, restore, snapshot, spawnEnemy, step, yardSaved, type World } from '../src';
+import { ARCH, BTN, CELL, EL, BAY, ICE, ICE_PHASE, IS, KIND, MAX_SEATS, SURF, T, afloat, byStore, createWorld, gustFront, harborFought, harborPhase, hashWorld, iceSite, idles, inBox, isHarbor, nearestEdge, openWater, restore, snapshot, spawnEnemy, step, yardSaved, meltRoad, roadIced, type World } from '../src';
 import { cellAt } from '../src/surfaces';
 import { aimAt, inputs, put, rune } from './ice-play';
-import { calmed, from, harbor, holdQuay, walkUp } from './harbor-play';
+import { GAP_X, calmed, crossGap, from, gap, harbor, holdQuay, onRock, walkUp, type Lay } from './harbor-play';
 
 const idle = (w: World, s: number): void => { for (let t = 0; t < T(s); t++) step(w, inputs({})); };
 const at = (w: World, i: number, x: number, y: number): void => put(w, i, ...byStore(w, [x, y]));
@@ -229,4 +229,73 @@ it('only a goblin that is coming for somebody counts as coming', () => {
   expect(idles(w, i)).toBe(false);
   w.bodies.frozen[i] = 60;
   expect(idles(w, i)).toBe(true);
+});
+
+describe('the way to the lighthouse', () => {
+  /** Shield teleports seat 0 to (x, y), u from the crystal; then `s` go by. */
+  const blink = (w: World, x: number, y: number, s = 1.5): void => {
+    for (let t = 0; t < 6; t++) step(w, inputs({ 0: { ...aimAt(w, 0, ...byStore(w, [x, y])), ...(t === 0 ? { press0: EL.shield } : t > 1 ? { buttons: BTN.force } : {}) } }));
+    idle(w, s);
+  };
+
+  it('is 20 u of open water between the causeway\'s broken ends', () => {
+    const w = gap(), row: number[] = [];
+    for (let x = -60; x < -5; x += CELL) if (openWater(w, ...byStore(w, [x + CELL / 2, 55]))) row.push(x);
+    expect([row[0], row[row.length - 1] + CELL]).toEqual([GAP_X[1], GAP_X[0]]);
+  });
+
+  it.each(['place', 'ring', 'spray'] as Lay[])('your own ice (%s) carries one over, and four with the last 13 u behind', (way) => {
+    for (const c of [crossGap(1, way), crossGap(4, way, [3, 6, 13])]) {
+      expect(c.falls).toBe(0);
+      expect(c.seconds).toBeGreaterThan(0);
+      expect(c.seconds).toBeLessThan(way === 'place' ? 22 : 13);
+    }
+  });
+
+  it('a teleport that falls short puts you back where you went in, past the middle too; one with Cold in hand may reach', () => {
+    const w = gap();
+    at(w, 0, -18, 55); idle(w, 0.1);
+    blink(w, -35, 55);
+    expect(from(w, 0)[0]).toBeGreaterThan(-20);
+    const o = gap();
+    at(o, 0, -18, 55); idle(o, 0.1);
+    blink(o, -44, 53);
+    expect(onRock(o, 0)).toBe(true);
+  });
+
+  it('whoever got onto the rock before Cold gets off it on foot, and comes out at the quay', () => {
+    const w = quiet(-46, 52);
+    for (let t = 0; t < T(12) && from(w, 0)[0] < GAP_X[1] + 1; t++) step(w, inputs({ 0: { moveX: 127 } }));
+    idle(w, 1.5);
+    expect(from(w, 0)[0]).toBeGreaterThan(GAP_X[0] - 1);
+    expect(afloat(w, 0)).toBe(false);
+  });
+
+  it('the look round comes once, as the first is most of the way down the stair, and nothing wakes meanwhile', () => {
+    const w = harbor(2, 5, true), st = w.ice!.state;
+    at(w, 0, 14, 10); at(w, 1, 14, 6);
+    idle(w, 0.5);
+    expect(st[IS.look]).toBe(0);
+    at(w, 0, 5, 40);   // among them already
+    const ticks = T(BAY.look) - 1, [x0, y0] = from(w, 0);
+    for (let t = 0; t < ticks; t++) { step(w, inputs({ 0: { moveX: 40 } })); expect(st[IS.woke]).toBe(0); }
+    expect(Math.hypot(from(w, 0)[0] - x0, from(w, 0)[1] - y0)).toBeGreaterThan(1);   // nobody is held
+    idle(w, 0.2);
+    expect(st[IS.woke]).toBeGreaterThan(0);
+    at(w, 0, 14, 10); idle(w, 0.2); at(w, 1, 14, 40); idle(w, 0.2);
+    expect(st[IS.look]).toBe(T(BAY.look));
+  });
+
+  it('the cliff road\'s ice holds whoever walks into it, steams under Fire, and is gone after meltRoad', () => {
+    const [x0, y0, x1, y1] = BAY.road, x = (x0 + x1) / 2, w = gap(), up = (s: number): number => { for (let t = 0; t < T(s); t++) step(w, inputs({ 0: { moveY: -127 } })); return from(w, 0)[1]; };
+    at(w, 0, x, y1 + 3);
+    expect(up(3)).toBeGreaterThanOrEqual(y1);
+    for (let t = 0; t < 30; t++) step(w, inputs({ 0: { ...aimAt(w, 0, ...byStore(w, [x, y1 - 2])), ...(t === 0 ? { press0: EL.fire } : t > 1 && t < 12 ? { buttons: BTN.area } : {}) } }));
+    expect(w.ice!.state[IS.steam]).toBeGreaterThan(0);
+    idle(w, 3);
+    expect(roadIced(w)).toBe(true);
+    meltRoad(w); idle(w, BAY.melts + 0.2);
+    expect(roadIced(w)).toBe(false);
+    expect(up(5)).toBeLessThan(y0);
+  });
 });

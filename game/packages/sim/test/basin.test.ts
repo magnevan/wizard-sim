@@ -5,13 +5,13 @@ import {
   restore, runeMax, snapshot, spawnEnemy, step, SURF, YF_PHASE, yardFireCalled, yardFirePhase, type World,
 } from '../src';
 import { surfAt } from '../src/surfaces';
-import { atBasin, cinders, phase, play } from './basin-play';
+import { atBasin, torchbearers, phase, play } from './basin-play';
 import { inputs, put } from './flame-play';
 import { playYard, yard } from './yard-fire-play';
 
 const at = (w: World, p: readonly [number, number]): void => put(w, 0, ...byWell(w, p));
 const idle = (w: World, s: number): void => { for (let t = 0; t < T(s); t++) step(w, inputs({})); };
-const clear = (w: World): void => { for (const i of cinders(w)) w.bodies.kind[i] = KIND.none; };
+const clear = (w: World): void => { for (const i of torchbearers(w)) w.bodies.kind[i] = KIND.none; };
 /** The basin with its well just steadied. */
 function mended(): World {
   const w = atBasin();
@@ -28,11 +28,11 @@ describe('the dry basin', () => {
     at(w, [-10, -8]);
     idle(w, 0.5);
     expect(phase(w)).toBe(BASIN_PHASE.dormant);
-    expect(cinders(w)).toEqual([]);
+    expect(torchbearers(w)).toEqual([]);
     const past = atBasin();
     step(past, inputs({}));
     expect(phase(past)).toBe(BASIN_PHASE.well);
-    expect(cinders(past)).toHaveLength(BASIN.pack);
+    expect(torchbearers(past)).toHaveLength(BASIN.pack);
     expect([bucketHand(past, 0), bucketHand(past, 1)].every((i) => i >= 0)).toBe(true);
   });
 
@@ -59,24 +59,24 @@ describe('the dry basin', () => {
 
   it('the last two leave the burning cart for the nearest wizard, and a newer flame still draws them', () => {
     const w = atBasin(), [cx, cy] = byWell(w, BASIN.cart), b = w.bodies;
-    const inCart = (): number => cinders(w).filter((i) => Math.hypot(b.x[i] - cx, b.y[i] - cy) < BASIN.flame).length;
+    const atCart = (): number => torchbearers(w).filter((i) => Math.hypot(b.x[i] - cx, b.y[i] - cy) < BASIN.flame + 1.6).length;
     at(w, [2, 12]);
     idle(w, 1);
-    expect(inCart()).toBe(BASIN.pack);
-    cinders(w).slice(BASIN.few + 1).forEach((i) => { b.kind[i] = KIND.none; });
+    expect(atCart()).toBe(BASIN.pack);
+    torchbearers(w).slice(BASIN.few + 1).forEach((i) => { b.kind[i] = KIND.none; });
     idle(w, 2);
-    expect(inCart()).toBe(BASIN.few + 1);
-    b.kind[cinders(w)[0]] = KIND.none;
+    expect(atCart()).toBe(BASIN.few + 1);
+    b.kind[torchbearers(w)[0]] = KIND.none;
     idle(w, 2);
-    expect(inCart()).toBe(0);
-    for (const i of cinders(w)) expect(Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0])).toBeLessThan(3);
+    expect(atCart()).toBe(0);
+    for (const i of torchbearers(w)) expect(Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0])).toBeLessThan(3);
     const [x, y] = byWell(w, [12, 12]);
     kindle(w, x, y, 1.5, 5);
     idle(w, 3);
-    for (const i of cinders(w)) expect(Math.hypot(b.x[i] - x, b.y[i] - y)).toBeLessThan(2.2);
+    for (const i of torchbearers(w)) expect(Math.hypot(b.x[i] - x, b.y[i] - y)).toBeLessThan(3.2);
   });
 
-  it('hands steady the well only once no cinder is by it', () => {
+  it('hands steady the well only once no torchbearer is by it', () => {
     const w = atBasin();
     step(w, inputs({}));
     at(w, [-1, -3]);
@@ -89,7 +89,7 @@ describe('the dry basin', () => {
     const w = atBasin();
     step(w, inputs({}));
     clear(w);
-    for (let k = 0; k < 3; k++) w.basin!.tag[spawnEnemy(w, ARCH.cinder, ...byWell(w, [-24 - k, 18]))] = BTAG.pack;
+    for (let k = 0; k < 3; k++) w.basin!.tag[spawnEnemy(w, ARCH.torchbearer, ...byWell(w, [-24 - k, 18]))] = BTAG.pack;
     const fire = byWell(w, [-4, 2]);
     floorDisc(w, ...fire, 1, EL.fire);
     at(w, [-1, -3]);
@@ -98,7 +98,7 @@ describe('the dry basin', () => {
     expect(surfAt(w, ...fire)).not.toBe(SURF.fire);
     idle(w, BASIN.calm + 0.1);
     expect(phase(w)).toBe(BASIN_PHASE.lesson);
-    expect(cinders(w)).toHaveLength(BASIN.last.length);
+    expect(torchbearers(w)).toHaveLength(BASIN.last.length);
   });
 
   it('the water waits for one to be put out by Water, or for half a minute', () => {
@@ -107,8 +107,8 @@ describe('the dry basin', () => {
     idle(w, BASIN.calm + BASIN.channel + BASIN.holds / BASIN.creep + 4);
     expect(phase(w)).toBe(BASIN_PHASE.lesson);
     expect(w.basin!.at[BP.front]).toBeCloseTo(BASIN.holds, 5);
-    expect(cinders(w)).toHaveLength(2);
-    const i = cinders(w)[0];
+    expect(torchbearers(w)).toHaveLength(2);
+    const i = torchbearers(w)[0];
     w.bodies.wet[i] = w.bodies.soak[i] = 1;
     idle(w, 0.1);
     expect(w.basin!.state[BA.learned]).toBe(1);
@@ -121,7 +121,7 @@ describe('the dry basin', () => {
     expect(phase(late)).toBe(BASIN_PHASE.fill);
   });
 
-  it('full, it puts out cinders and fires in it, and does a wizard no harm', () => {
+  it('full, it puts out torchbearers and fires in it, and does a wizard no harm', () => {
     const w = mended();
     at(w, [-22, 12]);
     w.basin!.state[BA.phase] = BASIN_PHASE.fill;
@@ -129,7 +129,7 @@ describe('the dry basin', () => {
     const o = basinSite(w.def)!, hp = w.bodies.hp[0];
     expect(inPond(w, ...o.mid)).toBe(true);
     expect(inPond(w, ...o.well)).toBe(false);
-    const i = spawnEnemy(w, ARCH.cinder, o.mid[0] + 5, o.mid[1]);
+    const i = spawnEnemy(w, ARCH.torchbearer, o.mid[0] + 5, o.mid[1]);
     floorDisc(w, o.mid[0] - 6, o.mid[1], 1, EL.fire);
     idle(w, 0.2);
     expect(w.bodies.kind[i]).toBe(KIND.none);
@@ -178,20 +178,20 @@ describe('the dry basin', () => {
   it('a party that all goes down gets up to the same fight', () => {
     const w = atBasin(2);
     idle(w, 0.5);
-    const n = cinders(w).length;
+    const n = torchbearers(w).length;
     for (const s of [0, 1]) { put(w, s, ...byWell(w, [-20, -10 - s])); w.bodies.hp[s] = -5; w.bodies.downed[s] = 1; }
     idle(w, 5);
     expect([w.bodies.downed[0], w.bodies.downed[1]]).toEqual([0, 0]);
-    expect(cinders(w)).toHaveLength(n);
+    expect(torchbearers(w)).toHaveLength(n);
     expect(phase(w)).toBe(BASIN_PHASE.well);
   });
 
-  it('one cinder left anywhere in the cart keeps the well shut, and the cart draws them however many flames there have been', () => {
+  it('one torchbearer left anywhere in the cart keeps the well shut, and the cart draws them however many flames there have been', () => {
     const w = atBasin();
     idle(w, 0.1);
     clear(w);
     const [cx, cy] = byWell(w, BASIN.cart), [ox, oy] = basinSite(w.def)!.well, l = Math.hypot(cx - ox, cy - oy);
-    w.basin!.tag[spawnEnemy(w, ARCH.cinder, cx + ((cx - ox) / l) * 1.8, cy + ((cy - oy) / l) * 1.8)] = BTAG.pack;
+    w.basin!.tag[spawnEnemy(w, ARCH.torchbearer, cx + ((cx - ox) / l) * 1.8, cy + ((cy - oy) / l) * 1.8)] = BTAG.pack;
     expect(basinWellClear(w)).toBe(false);
     for (let k = 0; k < 14; k++) kindle(w, ...byWell(w, [-60 - k, -30]), 1, 5);
     idle(w, 0.1);

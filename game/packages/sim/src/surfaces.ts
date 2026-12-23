@@ -81,7 +81,7 @@ export function tickSurfaces(w: World): void {
     // ice bites at the feet: it chills, and a wet body standing on it freezes
     if (k === SURF.ice && !(i < MAX_SEATS && warm(w, i))) { b.burn[i] = 0; addChill(w, i, SURFACE.iceChill / 60); if (b.wet[i]) tryFreeze(w, i); }
     // a fire floor: a touch lights you, and standing in it keeps feeding the burn, both by the Fire that made it
-    if (k === SURF.fire && !(b.kind[i] === KIND.enemy && ARCHETYPES[b.arch[i]].burnImmune)) {
+    if (k === SURF.fire && !(b.kind[i] === KIND.enemy && (ARCHETYPES[b.arch[i]].burnImmune || ARCHETYPES[b.arch[i]].wadesFire))) {
       const heat = formCurve(EL.fire, Math.max(1, w.surf.heat[cellAt(w, b.x[i], b.y[i])]), COMBAT.formScaling);
       ignite(w, i, heat * (b.burn[i] ? STATUS.burnFloorRate / 60 : STATUS.burnFloorTouch), b.burn[i] ? b.burnSrc[i] : -1);
     }

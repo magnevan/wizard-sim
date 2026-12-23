@@ -55,6 +55,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [Playtest notes: stronger wards, faster walking, no range limits](design/2026-12-23-playtest-numbers.md)
 - 2026-12-23 · [A steam cloud hurts nobody](design/2026-12-23-steam-cloud-harmless.md)
 - 2026-12-23 · [Every rune of a ward adds as much as the first](design/2026-12-23-wards-count-every-rune.md)
+- 2026-12-23 · [Wards from several casters stand together, and never multiply](design/2026-12-23-wards-from-several-casters.md)
 - 2026-12-23 · [A ward stops an element's effect by the same share as its damage](design/2026-12-23-wards-stop-effects-too.md)
 - 2026-12-22 · [Pointing at somebody aims at them](design/2026-12-22-aim-at-the-body-under-the-cursor.md) · *proposed*
 - 2026-12-22 · [Dispelling an ally, a boiling puddle and a full charge get their looks](design/2026-12-22-dispel-boil-full-looks.md)
@@ -105,8 +106,9 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Enemies
 
-- 2026-12-23 · [The cinders: small burning creatures that run to the newest flame](design/2026-12-23-fire-draws-the-cinders.md)
+- 2026-12-23 · [The cinders: small burning creatures that run to the newest flame](design/2026-12-23-fire-draws-the-cinders.md) · *superseded by [Goblins with torches bring the fire, not small burning creatures](design/2026-12-23-goblins-with-torches.md)*
 - 2026-12-23 · [Goblins fan out round you, a few hang back; brutes shove through](design/2026-12-23-goblins-fan-out.md)
+- 2026-12-23 · [Goblins with torches bring the fire, not small burning creatures](design/2026-12-23-goblins-with-torches.md)
 
 ### Rooms, Survive, death
 
@@ -225,6 +227,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Sim and determinism
 
 - 2026-12-23 · [A bay that freezes and melts is one flag and the floor's live cells](code/2026-12-23-bay-surface.md)
+- 2026-12-23 · [A soaked torch goblin is dead to the sim and runs off only in the view](code/2026-12-23-beaten-goblins-run-off-in-the-view.md)
 - 2026-12-23 · [A burning body stores its burn rate, and its time left follows from it](code/2026-12-23-burn-keeps-its-rate.md)
 - 2026-12-23 · [Enemies keep apart at the width they are drawn, softly, beside their hit radius](code/2026-12-23-elbow-room.md)
 - 2026-12-23 · [The fan is worked out afresh each tick, from where the bodies stand](code/2026-12-23-fan-round-the-target.md)

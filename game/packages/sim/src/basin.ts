@@ -2,11 +2,11 @@
  * The dry basin and its dead well (docs/campaign/canon.md): the stop after the shield fight. The academy's water is lifted
  * out of the gorge by a chain of buckets that the Water well turns, and the well has gone dark like the others.
  *
- *   WELL    a handcart burns against the well with cinders sitting in it. Hit them, shut them out with glass, or draw them off
- *           with a newer flame. The last couple come out by themselves. Then hands on the well steady it.
- *   CALM    the cart falls to ash, whatever cinders are left bolt under the stranded boat, and Water reaches everybody.
- *   LESSON  the chain turns and the channel runs. The first water creeps in from under the spout; two cinders come out from under the
- *           boat and shrink back from it. It waits until one has been put out by Water, or both are gone, or a while has passed.
+ *   WELL    a handcart burns against the well with goblins with torches round it. Hit them, shut them out with glass, or draw them off
+ *           with a newer flame. The last couple come for you by themselves. Then hands on the well steady it.
+ *   CALM    the cart falls to ash, whatever torchbearers are left bolt under the stranded boat, and Water reaches everybody.
+ *   LESSON  the chain turns and the channel runs. The first water creeps in from under the spout; two torchbearers come out from under the
+ *           boat, which they lift to look out, and shrink back from it. It waits until one has been put out by Water, or both are gone, or a while has passed.
  *   FILL    the basin fills, and takes whatever burns in it. From here on the guards' yard burns (yard-fire.ts).
  *   RUN     one that was hiding in the chain house shoots out past the well and off down the road south, dropping fires. It keeps in sight of
  *           whoever follows and can be caught. Each fire burns until the last wizard is past it.
@@ -42,12 +42,12 @@ export const BASIN = {
   mid: [-22, 12], rim: 17, pond: 15.6,
   /** The burning handcart, counted from the well: u of flame round its middle, and u round it that nobody walks into. */
   cart: [-2.7, 3.7], flame: 2, cartBody: 0.9,
-  /** Cinders in it: for one wizard, and more for each past the first. */
+  /** Torchbearers round it: for one wizard, and more for each past the first. */
   pack: 6, packPer: 2,
-  /** With this many left, the cart no longer holds them: they come out at the nearest wizard, so none is overlooked in its fire. */
+  /** With this many left, the cart no longer holds them: they go for the nearest wizard, so none is overlooked behind its fire. */
   few: 2,
-  /** u from the well that X reaches, u round it that has to be clear of cinders, and s of hands that steady it (each wizard's count). */
-  reach: 4.2, clear: 5.6, hands: 2.5,
+  /** u from the well that X reaches, u round it that has to be clear of torchbearers, and s of hands that steady it (each wizard's count). */
+  reach: 4.2, clear: 4.6, hands: 2.5,
   /** The ramp's foot, counted from the well, and how near it (or the well) a wizard wakes the place, u. */
   foot: [-35, -12], wake: 30,
   /** Small fires on the way there, counted from the well, laid again every so many s until the well is steady. */
@@ -58,10 +58,10 @@ export const BASIN = {
   lands: 4.3,
   /** s of quiet before the chain turns, s until its water is at the spout, and then u/s the first of it creeps and how far it comes before it waits. */
   calm: 4.5, channel: 2.5, creep: 0.9, holds: 3.6,
-  /** s it waits for a cinder to be put out by Water; s the basin takes to fill, and into that the last one runs. */
+  /** s it waits for a torchbearer to be put out by Water; s the basin takes to fill, and into that the last one runs. */
   waits: 30, fill: 8, bolts: 5,
-  /** The stranded boat, counted from the well; the two that come out from under it; and how near a wizard makes them fight, u. */
-  boat: [-16, 8.5], last: [[-15, 6.2], [-17.6, 6.8]], nerve: 5,
+  /** The stranded boat, counted from the well; s they look out from under it first, the two that come out; and how near a wizard makes them fight, u. */
+  boat: [-16, 8.5], peeks: 1.4, last: [[-15, 6.2], [-17.6, 6.8]], nerve: 5,
   /** The last one's way, counted from the well: out of the chain house's south door, between the well and the gorge, round the basin and down the road to the guards' yard. */
   way: [[9, 0.6], [7.5, 7], [1, 20], [-9, 30], [-22, 33], [-36, 29], [-73, 63], [-81, 65]] as readonly Pt[],
   /** The first legs, which it runs whatever happens; u to the nearest wizard under which it bolts, and over which it dawdles, and stops; u/s at each; and u between the fires it drops. */
@@ -83,7 +83,7 @@ export const BA = {
   t: 1,
   /** Ticks of hands on the well. */
   hands: 2,
-  /** 1 once a cinder has been put out by Water since the well was steadied. */
+  /** 1 once a torchbearer has been put out by Water since the well was steadied. */
   learned: 3,
   /** The runner's body + 1 (0: not come yet), and the point of its way it makes for. */
   runner: 4, leg: 5,
@@ -98,7 +98,7 @@ export const BA = {
 const DROPS = 24;
 /** w.basin.at slots: how far the water has come from where the spout's stream lands, u, and where the runner dropped its fires (x, y each). */
 export const BP = { front: 0, drops: 1 } as const;
-/** w.basin.tag: what a cinder is here. */
+/** w.basin.tag: what a torchbearer is here. */
 export const BTAG = { none: 0, pack: 1, last: 2, runner: 3 } as const;
 
 export const newBasin = (): Basin => ({ state: new Int32Array(11), at: new Float64Array(BP.drops + 2 * DROPS), tag: new Uint8Array(MAX_BODIES) });
@@ -137,12 +137,12 @@ function nearestWizard(w: World, x: number, y: number): number {
   for (let s = 0; s < MAX_SEATS; s++) if (up(w, s)) d = Math.min(d, len(w.bodies.x[s] - x, w.bodies.y[s] - y));
   return d;
 }
-const isCinder = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.cinder && w.bodies.hp[i] > 0;
+const isTorchbearer = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.torchbearer && w.bodies.hp[i] > 0;
 
-/** Is the well free to steady: no cinder near it, or in the cart, which reaches a little further? */
+/** Is the well free to steady: no torchbearer near it, or round the cart, which reaches a little further? */
 export function basinWellClear(w: World): boolean {
-  const [x, y] = basinSite(w.def)!.well, [cx, cy] = byWell(w, BASIN.cart), b = w.bodies;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (isCinder(w, i) && (len(b.x[i] - x, b.y[i] - y) < BASIN.clear || len(b.x[i] - cx, b.y[i] - cy) < BASIN.flame)) return false;
+  const [x, y] = basinSite(w.def)!.well, [cx, cy] = byWell(w, BASIN.cart), b = w.bodies, round = BASIN.flame + ARCHETYPES[ARCH.torchbearer].lured!.ring + 0.7;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (isTorchbearer(w, i) && (len(b.x[i] - x, b.y[i] - y) < BASIN.clear || len(b.x[i] - cx, b.y[i] - cy) < round)) return false;
   return true;
 }
 /** Is wizard i near enough to the well for X? */
@@ -153,7 +153,7 @@ export function atBasinWell(w: World, i: number): boolean {
 /** The runner's body, or -1. */
 export function basinRunner(w: World): number {
   const i = (w.basin?.state[BA.runner] ?? 0) - 1;
-  return i >= 0 && isCinder(w, i) && w.basin!.tag[i] === BTAG.runner ? i : -1;
+  return i >= 0 && isTorchbearer(w, i) && w.basin!.tag[i] === BTAG.runner ? i : -1;
 }
 /** Bucket person n's body, or -1. */
 export function bucketHand(w: World, n: number): number {
@@ -168,12 +168,14 @@ export function bucketHandOf(w: World, i: number): number {
 
 function go(w: World, phase: number): void { w.basin!.state[BA.phase] = phase; w.basin!.state[BA.t] = 0; }
 
-function cinder(w: World, tag: number, x: number, y: number): number {
-  const i = spawnEnemy(w, ARCH.cinder, x, y);
+function torchbearer(w: World, tag: number, x: number, y: number): number {
+  const i = spawnEnemy(w, ARCH.torchbearer, x, y);
   if (i >= 0) w.basin!.tag[i] = tag;
   return i;
 }
 
+/** The way from the well to the cart and on, turns. */
+const AWAY = atan2Turns(BASIN.cart[1], BASIN.cart[0]);
 /** Whose flame the cart's is in the blazes: nobody's. */
 const CART_FIRE = MAX_BODIES;
 /** Other flames can push the cart's out of the short list while it still burns: back it goes. */
@@ -182,24 +184,24 @@ function keepLit(w: World): void {
   kindle(w, ...byWell(w, BASIN.cart), BASIN.flame, 3600, { src: CART_FIRE });
 }
 
-/** Does the flame in slot k draw cinder i? The cart's lets go of the last few of its pack. */
+/** Does the flame in slot k draw torchbearer i? The cart's lets go of the last few of its pack. */
 function draws(w: World, i: number, k: number): boolean {
   if (w.blazes.src[k] !== CART_FIRE || w.basin!.tag[i] !== BTAG.pack) return true;
   let n = 0;
-  for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (w.basin!.tag[j] === BTAG.pack && isCinder(w, j)) n++;
+  for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (w.basin!.tag[j] === BTAG.pack && isTorchbearer(w, j)) n++;
   return n > BASIN.few;
 }
 
-/** The cart alight and the pack in it, and the bucket people on their way there. */
+/** The cart alight and the pack round it, and the bucket people on their way there. */
 function lay(w: World): void {
   const st = w.basin!.state, [cx, cy] = byWell(w, BASIN.cart);
   let n = BASIN.pack - BASIN.packPer;
   for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) n += BASIN.packPer;
   kindle(w, cx, cy, BASIN.flame, 3600, { src: CART_FIRE });
   for (let k = 0; k < n; k++) {
-    // a sunflower's spacing, so they start apart
-    const r = 1.6 * Math.sqrt((k + 0.5) / n), a = k * 0.381966;
-    cinder(w, BTAG.pack, cx + r * cosTurns(a), cy + r * sinTurns(a));
+    // on the side away from the well, which is in the way
+    const r = BASIN.flame + ARCHETYPES[ARCH.torchbearer].lured!.ring + (k & 1) * 0.5, a = AWAY + ((k + 0.5) / n - 0.5) * 0.56;
+    torchbearer(w, BTAG.pack, cx + r * cosTurns(a), cy + r * sinTurns(a));
   }
   BASIN.hands2.forEach((h, k) => { st[BA.folk + k] = spawnAlly(w, ARCH.actor, ...byWell(w, h.from), { face: 0 }) + 1; });
   go(w, BASIN_PHASE.well);
@@ -232,13 +234,13 @@ function press(w: World, inputs: readonly PlayerInput[]): void {
   }
 }
 
-/** The pond puts out what burns in it: cinders, floors, whatever draws them; a wizard's own burning too. */
+/** The pond puts out what burns in it: torchbearers, floors, whatever draws them; a wizard's own burning too. */
 function soak(w: World): void {
   const b = w.bodies, d = w.dims, l = w.live;
   if (w.basin!.at[BP.front] <= 0 || nearestWizard(w, ...basinSite(w.def)!.mid) > BASIN.soakNear) return;
   for (let i = 0; i < MAX_BODIES; i++) {
     if (b.kind[i] === KIND.none || !inPond(w, b.x[i], b.y[i])) continue;
-    if (isCinder(w, i)) drench(w, i);
+    if (isTorchbearer(w, i)) drench(w, i);
     b.burn[i] = b.burnPool[i] = 0;
   }
   for (let n = 0; n < l.n; n++) {
@@ -252,7 +254,7 @@ function soak(w: World): void {
 function runOn(w: World): void {
   const g = w.basin!, st = g.state, b = w.bodies, i = basinRunner(w);
   if (i < 0) { go(w, BASIN_PHASE.done); return; }
-  const [x, y] = byWell(w, BASIN.way[st[BA.leg]]), a = ARCHETYPES[ARCH.cinder].speed;
+  const [x, y] = byWell(w, BASIN.way[st[BA.leg]]), a = ARCHETYPES[ARCH.torchbearer].speed;
   if (len(x - b.x[i], y - b.y[i]) < 0.9 && ++st[BA.leg] >= BASIN.way.length) {
     b.kind[i] = KIND.none; g.tag[i] = BTAG.none;
     go(w, BASIN_PHASE.done);
@@ -344,15 +346,16 @@ export function tickBasin(w: World): void {
       if (t < T(BASIN.calm)) return;
       // (one still on its way there is one of the last)
       let left = 0;
-      for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (g.tag[i] === BTAG.pack && isCinder(w, i)) { if (left < BASIN.last.length) { g.tag[i] = BTAG.last; left++; } else { b.kind[i] = KIND.none; g.tag[i] = BTAG.none; } }
-      for (; left < BASIN.last.length; left++) cinder(w, BTAG.last, x + left - 0.5, y);
+      for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (g.tag[i] === BTAG.pack && isTorchbearer(w, i)) { if (left < BASIN.last.length) { g.tag[i] = BTAG.last; left++; } else { b.kind[i] = KIND.none; g.tag[i] = BTAG.none; } }
+      for (; left < BASIN.last.length; left++) torchbearer(w, BTAG.last, x + left - 0.5, y);
       go(w, BASIN_PHASE.lesson);
       return;
     }
     case BASIN_PHASE.lesson: {
       if (t > T(BASIN.channel)) at[BP.front] = Math.min(BASIN.holds, at[BP.front] + BASIN.creep / 60);
+      if (t < T(BASIN.peeks)) for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (g.tag[i] === BTAG.last && isTorchbearer(w, i)) lookOut(w, i);
       let left = false;
-      for (let i = MAX_SEATS; i < MAX_BODIES; i++) left ||= g.tag[i] === BTAG.last && isCinder(w, i);
+      for (let i = MAX_SEATS; i < MAX_BODIES; i++) left ||= g.tag[i] === BTAG.last && isTorchbearer(w, i);
       if (at[BP.front] >= BASIN.holds && (st[BA.learned] || !left || t > T(BASIN.waits))) { go(w, BASIN_PHASE.fill); callYardFire(w); }
       return;
     }
@@ -360,7 +363,7 @@ export function tickBasin(w: World): void {
       at[BP.front] += (2 * BASIN.pond - BASIN.holds) / T(BASIN.fill);
       if (t === T(BASIN.bolts)) {
         const [x, y] = byWell(w, BASIN.way[0]);
-        st[BA.runner] = cinder(w, BTAG.runner, x, y) + 1;
+        st[BA.runner] = torchbearer(w, BTAG.runner, x, y) + 1;
         st[BA.leg] = 1;
       }
       if (t > T(BASIN.bolts) && basinRunner(w) >= 0) runOn(w);
@@ -370,14 +373,26 @@ export function tickBasin(w: World): void {
   }
 }
 
-/** Where a cinder of the basin's goes, when it isn't its own master: under the boat, back from the water, down the road. */
+/** One under the boat looks at the nearest wizard. */
+function lookOut(w: World, i: number): void {
+  const b = w.bodies;
+  let d = Infinity;
+  for (let s = 0; s < MAX_SEATS; s++) {
+    const l = up(w, s) ? len(b.x[s] - b.x[i], b.y[s] - b.y[i]) : Infinity;
+    if (l < d) { d = l; b.face[i] = atan2Turns(b.y[s] - b.y[i], b.x[s] - b.x[i]); }
+  }
+}
+
+/** Where a torchbearer of the basin's goes, when it isn't its own master: under the boat, back from the water, down the road. */
 function basinRest(w: World, i: number): [number, number] | undefined {
   const g = w.basin!, b = w.bodies, p = g.state[BA.phase];
   if (g.tag[i] === BTAG.pack) return p === BASIN_PHASE.calm ? byWell(w, BASIN.boat) : undefined;
   if (g.tag[i] === BTAG.runner) return byWell(w, BASIN.way[g.state[BA.leg]]);
-  if (g.tag[i] !== BTAG.last || p !== BASIN_PHASE.lesson || b.lastHit[i] > 0 || nearestWizard(w, b.x[i], b.y[i]) < BASIN.nerve) return undefined;
+  if (g.tag[i] !== BTAG.last || p !== BASIN_PHASE.lesson || b.lastHit[i] > 0) return undefined;
   let n = 0;
   for (let j = MAX_SEATS; j < i; j++) if (g.tag[j] === BTAG.last) n++;
+  if (g.state[BA.t] < T(BASIN.peeks)) return byWell(w, [BASIN.boat[0] + (n ? 1.1 : -1.1), BASIN.boat[1]]);
+  if (nearestWizard(w, b.x[i], b.y[i]) < BASIN.nerve) return undefined;
   return byWell(w, BASIN.last[n % BASIN.last.length]);
 }
 
@@ -386,7 +401,7 @@ function learn(w: World): void {
   const st = w.basin!.state;
   if (st[BA.phase] < BASIN_PHASE.calm) return;
   for (const e of w.events) {
-    if (e.ev === EV.death && e.look === ARCH.cinder && (e.el === EL.water || ((e.status ?? 0) & STATUS_BIT.wet))) st[BA.learned] = 1;
+    if (e.ev === EV.death && e.look === ARCH.torchbearer && (e.el === EL.water || ((e.status ?? 0) & STATUS_BIT.wet))) st[BA.learned] = 1;
     if (e.kind === 'cast' && e.look === EL.water && e.who >= 0 && e.who < MAX_SEATS) st[BA.cast] |= 1 << e.who;
   }
 }

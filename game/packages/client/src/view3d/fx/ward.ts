@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ARMS, DISPELLED, EV, MAX_SEATS, N_EL, WARD, opened, type World } from '@wizard-sim/sim';
+import { ARMS, DISPELLED, EV, MAX_SEATS, WARD, opened, wornGlass, type World } from '@wizard-sim/sim';
 import { bodyHeight } from '../hud-marks';
 import { glassCoats, holdOf } from './force-field';
 import type { StandinFrame } from './standins';
@@ -17,6 +17,8 @@ interface Skin extends Contact {
   born: number;
   kind: number;
   shots: number;
+  /** How many casters' wards it stands for. */
+  count: number;
   dye: number;
   hit: number;
   simultaneous?: Contact[];
@@ -74,10 +76,9 @@ export class WardFx {
       s = w.seats,
       tick = w.clock[0];
     for (let i = 0; i < b.kind.length; i++) {
-      const kind = i < MAX_SEATS && b.kind[i] && s.active[i] ? s.ward[i] : 0;
-      if (kind === WARD.ward || this.log.has(2 * i)) {
-        this.record(w, i, false, kind === WARD.stone ? 0 : kind, kind === WARD.ward ? glassCoats(s.wardEls, i * N_EL)[0] : 0);
-      }
+      // the glass wards from every caster are drawn as one
+      const worn = i < MAX_SEATS && b.kind[i] && s.active[i] && s.ward[i] ? wornGlass(w, i) : undefined, glass = !!worn?.ks.length;
+      if (glass || this.log.has(2 * i)) this.record(w, i, false, glass ? WARD.ward : 0, glass ? glassCoats(worn!.els, 0)[0] : 0, worn?.hp ?? 0, worn?.ks.length ?? 0);
       if (b.kind[i] && b.blessT[i]) {
         let best = 0;
         for (let c = 1; c < 5; c++) if (b.bless[i * 5 + c] > b.bless[i * 5 + best]) best = c;
@@ -87,7 +88,7 @@ export class WardFx {
     this.ends = this.ends.filter((e) => tick - e.tick < 1800);
   }
 
-  private record(w: World, i: number, faint: boolean, kind: number, dye: number): void {
+  private record(w: World, i: number, faint: boolean, kind: number, dye: number, shots = 0, count = 0): void {
     const key = 2 * i + Number(faint),
       history = this.log.get(key) ?? [],
       prev = history.at(-1);
@@ -98,10 +99,10 @@ export class WardFx {
       if (prev && tick - prev.tick > 1800) this.log.delete(key);
       return;
     }
-    const shots = faint ? 0 : w.seats.wardHp[i];
-    const raise = kind && (kind !== prev?.kind || (!faint && (prev.dye !== dye || shots > prev.shots)));
+    const raise = kind && (kind !== prev?.kind || (!faint && (prev.dye !== dye || count > prev.count || (count === prev.count && shots > prev.shots))));
+    const fell = !faint && !!kind && !!prev?.kind && count < prev.count; // one caster's went, the others' stand
     const hit = (b.lastHit[i] > 0 && b.lastHit[i] === tick - 1 && prev?.hit !== tick);
-    if (!raise && !hit && prev?.kind === kind && prev.dye === dye) return;
+    if (!raise && !hit && !fell && prev?.kind === kind && prev.dye === dye) return;
     let dx = prev?.dx ?? 1,
       dz = prev?.dz ?? 0;
     let simultaneous: Contact[] | undefined;
@@ -114,8 +115,8 @@ export class WardFx {
       }
     }
     // a ward broken by a dispel goes in the dispel's own panes, when its spark arrives (dispel.ts)
-    const dispelled = !faint && !kind && w.events.some((e) => e.ev === EV.dispel && e.who === i && e.amount === DISPELLED.wardBroken);
-    if (prev?.kind && (!kind || raise) && !dispelled) {
+    const dispelled = !faint && (!kind || fell) && w.events.some((e) => e.ev === EV.dispel && e.who === i && e.amount === DISPELLED.wardBroken);
+    if (prev?.kind && (!kind || raise || fell) && !dispelled) {
       this.ends.push({ tick, x: b.x[i], z: b.y[i], height: bodyHeight(w, i), dye: prev.dye, faint, peel: !faint && !kind && opened(w, i), dx, dz, simultaneous });
     }
     history.push({
@@ -124,6 +125,7 @@ export class WardFx {
       kind,
       dye,
       shots,
+      count,
       dx,
       dz,
       simultaneous,
@@ -184,6 +186,7 @@ export class WardFx {
         [x, z] = at(i),
         grow = growthOf(w, i),
         h = bodyHeight(w, i) * grow;
+      const glass = wornGlass(w, i);
       // the imbue takes its element's look (bare until its program is ready), a ward the gold of the plain one
       const dyed = faint && a.dye < 8 && this.firstUse.ready(this.keep(a.dye)) ? a.dye : 0;
       const name = 'ward.' + (dyed || (faint ? 'physical' : 'mirror'));
@@ -215,7 +218,7 @@ export class WardFx {
       mesh.visible = true;
       const strength = faint
         ? Math.sqrt(Math.min(1, b.bless[i * 5 + resistance.indexOf(a.dye)] / ARMS.blessRate))
-        : holdOf(w, s.wardBy[i]);
+        : Math.max(0, ...glass.ks.map((k) => holdOf(w, s.wardBy[k])));
       const r = 0.66, halfHeight = h * 0.5;
       const y = B.ground(x, z) + halfHeight;
       const U = material.uniforms, dt = Math.max(0, f.t - a.hit / 60);

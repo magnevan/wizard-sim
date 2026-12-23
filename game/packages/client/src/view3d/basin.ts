@@ -41,7 +41,7 @@ const LION = { scale: 1.15, back: 0.25, sunk: 0.12, stone: 0xd2ad78 } as const;
 const CART = 0.72;
 /** The smoke off what is left of it (m, s): two thin threads. */
 const SMOKE = { z: 0, r: 0.12, puffs: 7, life: 5, rise: 1.9, drift: 0.7, grow: 0.75, lit: '#c9c4bd', shade: '#77747a' } as const;
-/** The cart's fire: u along it, u up, u tall, u in radius. Low, and BEHIND u to the far side of it, so the cinders in it stand dark before it. */
+/** The cart's fire: u along it, u up, u tall, u in radius. Low, and BEHIND u to the far side of it, so the torchbearers in it stand dark before it. */
 const FIRES = [[0.8, 0.7, 0.75, 0.45], [-0.8, 0.7, 0.65, 0.45], [0, 0.85, 0.9, 0.5]] as const, BEHIND = 0.4;
 /** The channel from the chain house to the spout, counted from the well. */
 const CHANNEL = [[8, -4], [-4, -4], [-8, 0]] as const;
@@ -61,6 +61,13 @@ type Ground = (x: number, y: number) => THREE.Vector3;
 /** How high the boat's rim is over its keel; which way it lies in the mud (open to the camera) and how deep it floats, u. */
 const BOAT_RIM = 0.95;
 const LIES = 0.3, DRAFT = 0.42;
+/** It lies keel up over whoever hides under it. The two who come out lift it to look, u up and radians over, and throw it off them: s each takes, and u it goes up. It lands the right way up. */
+const LIFT = { up: 1.25, over: 0.95, rises: 0.35, falls: 0.6, high: 1.3 };
+/** How far they have lifted it, and how far it has come round since they threw it off, 0 to 1 each. */
+export function lifted(w: World): [number, number] {
+  const p = basinPhase(w), s = p > BASIN_PHASE.lesson ? Infinity : p < BASIN_PHASE.lesson ? -1 : w.basin!.state[BA.t] / 60;
+  return [ease(s / LIFT.rises), Math.max(0, Math.min(1, (s - BASIN.peeks) / LIFT.falls))];
+}
 
 /** Whether any wizard is within `d` u of (x, y). */
 function within(w: World, x: number, y: number, d: number): boolean {
@@ -112,10 +119,10 @@ export class BasinView {
     if (!near) return;
     for (const slug of BUCKET_MODEL) model(slug);   // (asked for before they are in the picture)
     // the water rights the boat and lifts it
-    const hull = this.boat.children[0], full = ease(basinLevel(w)), floats = ease(full * 1.6 - 0.6);
+    const hull = this.boat.children[0], full = ease(basinLevel(w)), floats = ease(full * 1.6 - 0.6), [up, over] = lifted(w);
     this.boat.position.copy(ground(...byWell(w, BASIN.boat)));
-    hull.rotation.x = LIES * (1 - floats) + 0.04 * floats * Math.sin(t * 1.1);
-    hull.position.y = 0.62 + (FULL + 0.95 - DRAFT - 0.62) * floats + 0.03 * floats * Math.sin(t * 1.5);
+    hull.rotation.x = (over < 1 ? Math.PI + LIFT.over * up + (Math.PI + LIES - LIFT.over) * over : LIES * (1 - floats)) + 0.04 * floats * Math.sin(t * 1.1);
+    hull.position.y = (over < 1 ? (0.05 + LIFT.up * up) * (1 - over) + 0.62 * over + LIFT.high * 4 * over * (1 - over) : 0.62) + (FULL + 0.95 - DRAFT - 0.62) * floats + 0.03 * floats * Math.sin(t * 1.5);
     this.well.group.position.copy(ground(...o.well)).y -= RING.floor;   // (what stands there is the top of its steps)
     const steady = p > BASIN_PHASE.well, hands = Math.min(1, st[BA.hands] / T(BASIN.hands));
     this.well.sync(steady ? RING.vessels : hands * RING.vessels, steady);
@@ -147,7 +154,7 @@ export class BasinView {
     const { uP, uS, uS2, uClock } = this.gas, st = w.basin!.state;
     uClock.value = t;
     let count = 0;
-    // the small fires that lead there, and the ones the last cinder dropped
+    // the small fires that lead there, and the ones the last torchbearer dropped
     const small = (x: number, y: number, seed: number) => {
       if (!seen(x, y)) return;
       const up = ground(x, y).y;

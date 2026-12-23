@@ -29,6 +29,7 @@ export { STREAM_TIER_AT, arcPath, arcRadius, arcTurn, streamAimD, streamLane, st
 export { carriedRunes, splashRadius, splashRings, splashes } from './missiles';
 export { chargeReach, closePower, placeRadius, ringRadius } from './effects';
 export { opened, siphonTarget } from './held';
+export { wardsOn, wornGlass } from './wards';
 export { HIT_KIND, deepest, hitKindNow, setHitKind, soakOf, weaponRunes } from './hit';
 export { GUARD_EL, guardCoatLook, guardSize, twoHanded } from './guards';
 export { BIND, arcShape, bindingSlots, freeBindings, fullMask, poolCap, glyphFull, glyphRadiusOf, hasted, hasteOf, orbitAngle } from './structures';
@@ -71,7 +72,7 @@ export * from './yard-fire';
 export * from './harbor';
 export * from './main-gate';
 export { DOCK, HARBOR, HARBOR_FOLK, HARBOR_WAY, dockStops, harborBody, harborFrost, harborPerson, type HarborPerson } from './harbor-folk';
-export { SLIPPED, alongWay, isCinder, newsBody, trailFires } from './slipped';
+export { SLIPPED, alongWay, catchesIn, isTorchbearer, newsBody, trailFires } from './slipped';
 export * from './basin';
 export { surfAt } from './surfaces';
 export * from './orderly';

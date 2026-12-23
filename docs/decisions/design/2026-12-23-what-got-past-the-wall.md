@@ -5,6 +5,8 @@ topic: The opening and the battery
 ---
 # The shield fight ends with something having got past the wall
 
+**Changed 2026-12-23:** the small burning creatures (cinders) are now [goblins with torches](2026-12-23-goblins-with-torches.md), with new times there. The rest holds.
+
 **Context.** The wall shut, the soldier said it would hold, and the opening stopped there. The user wants no calm ending here ("we're still in a hurry"), so the next problem has to be calling already. It is the Water stop, built round [the cinders](2026-12-23-fire-draws-the-cinders.md).
 
 **Decision.** The user approved the plan with its pictures on 2026-12-23.

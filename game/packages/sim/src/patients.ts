@@ -201,7 +201,7 @@ export function nearestOnRoad(x: number, y: number): readonly [number, number] {
 export const ROAD_LEN = WAY_IN.reduce((sum, [x, y], q) => (q ? sum + len(x - WAY_IN[q - 1][0], y - WAY_IN[q - 1][1]) : 0), 0);
 
 /** Is (x, y) on anybody's screen? */
-function onScreen(w: World, x: number, y: number): boolean {
+export function onScreen(w: World, x: number, y: number): boolean {
   for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && Math.abs(w.bodies.x[s] - x) < PATIENT.offX && Math.abs(w.bodies.y[s] - y) < PATIENT.offY) return true;
   return false;
 }

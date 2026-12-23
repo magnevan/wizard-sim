@@ -13,6 +13,7 @@ import { drumLoose, drumStopped } from './drum';
 import { FTAG, flameOn } from './flame';
 import { len } from './geom';
 import { leadBody, leadWho, LEAD_GUARD, ORDERLY_LEAD, WEST_LEAD } from './guide';
+import { DOCK, harborBody } from './harbor-folk';
 import { infirmaryWell } from './infirmary';
 import { orderlyPlace } from './orderly';
 import { PT, comingNurse } from './patients';
@@ -22,10 +23,11 @@ import { guideBody } from './way-on';
 import { WAYSIDE } from './wayside';
 import { KIND, MAX_SEATS, type World } from './world';
 import { newsBody } from './slipped';
+import { fireBram } from './yard-fire';
 import { yardLaid } from './yard-lesson';
 
 /** Where lines are said: each has its own queue, so one place's lines never wait for another's. */
-export const PLACES = ['court', 'yard', 'road', 'infirmary', 'battery', 'basin'] as const;
+export const PLACES = ['court', 'yard', 'road', 'infirmary', 'battery', 'basin', 'harbor'] as const;
 export type Place = (typeof PLACES)[number];
 
 /** What the guards' yard's soldiers go by. */
@@ -81,6 +83,9 @@ const SPEAKER_LIST = {
   leadOrderlyThere: { who: 'Orderly', place: 'infirmary', reach: 40, body: (w) => leadBody(w, ORDERLY_LEAD) },
   // (he sits where the drum's goblin knocked him down: yard-lesson.ts)
   oldSoldier: { who: 'Bram', place: 'yard', reach: 40, spot: (w) => (yardLaid(w) ? [w.bout!.at[0], w.bout!.at[1]] : undefined) },
+  // (and as he fights the fire there, and after: yard-fire.ts)
+  fireBram: { who: 'Bram', place: 'yard', reach: 40, body: fireBram },
+  dockWorker: { who: 'Dock worker', place: 'harbor', reach: 30, body: (w) => harborBody(w, DOCK) },
   // the one with his arm in a sling: from the yard he is heard by whoever goes out by the main gate beside it
   slingSoldier: { who: 'Wounded guard', place: 'yard', reach: 45, stand: { from: marker('drum'), at: { calm: [11.86, -5.53], loose: [9.2, -9.2], over: [10, -7.31] } } },
   roadGuard: { who: 'Guard', place: 'road', reach: 30, stand: { from: well, at: [90, 36] } },

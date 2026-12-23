@@ -245,8 +245,8 @@ export function tickGust(w: World): void {
   if (!front) return;
   const [ox, oy] = o.breath, from = (x: number, y: number): number => len(x - ox, y - oy), blown = w.ice!.blown;
   for (let i = 0; i < b.kind.length; i++) {
-    // once each, however they run with it or against it
-    if (!alive(w, i) || blown[i] || from(b.x[i], b.y[i]) >= front[1] || !inBox(o.near, b.x[i], b.y[i])) continue;
+    // once each, however they run with it or against it; the harbor's people are used to it
+    if (!alive(w, i) || b.kind[i] === KIND.ally || blown[i] || from(b.x[i], b.y[i]) >= front[1] || !inBox(o.near, b.x[i], b.y[i])) continue;
     blown[i] = 1;
     if (o.lee && inBox(o.lee, b.x[i], b.y[i])) continue;
     if (i < MAX_SEATS && warm(w, i)) continue;

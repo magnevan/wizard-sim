@@ -23,6 +23,8 @@ import { len } from './geom';
 import { drench } from './hit';
 import { ICE, ICE_PHASE, IS, breakUp, calmDown, iceSpawn, inBox, justThawed, keepStatues, lateIce, newIce, tickGust, thawing, iceSite, type Box, type IceSite } from './ice';
 import { BTN, type PlayerInput } from './input';
+import { harborFolkGone } from './harbor-folk';
+import { gateWide } from './main-gate';
 import type { Mode } from './mode';
 import { getUp } from './rally';
 import { markerOf, type RoomDef } from './room';
@@ -30,11 +32,11 @@ import { ROUTE, grantRoute } from './route';
 import { allDown, forgetFalls, tickSink } from './sink';
 import { spawnEnemy } from './spawn';
 import { DT, EV, KIND, MAX_BODIES, MAX_SEATS, alive, type World } from './world';
-import { YF_PHASE, yardFirePhase, yardFireWon } from './yard-fire';
+import { YF_PHASE, yardFirePhase } from './yard-fire';
 
 type At = readonly [number, number];
 
-export const HARBOR = {
+export const BAY = {
   /** The quay, and the causeway up to its gap: the land the water puts a wizard out on. Not the islet: there is no way off it yet. */
   land: [[-9, 8, 18, 59], [-14, 51, -8, 57]] as readonly Box[],
   /** What all of this reaches; how far a gust runs; and the stair with the ground beside its top, out of the wind. */
@@ -68,9 +70,9 @@ export const HARBOR = {
   retry: 2.5,
 } as const;
 
-/** The ice's south edge at x, both from the crystal: HARBOR.thin, with teeth in it. */
+/** The ice's south edge at x, both from the crystal: BAY.thin, with teeth in it. */
 export function thinFrom(x: number): number {
-  const at = HARBOR.thin, tooth = (n: number): number => Math.abs(x / n - Math.floor(x / n) - 0.5) * 2;
+  const at = BAY.thin, tooth = (n: number): number => Math.abs(x / n - Math.floor(x / n) - 0.5) * 2;
   let k = 1;
   while (k < at.length - 1 && at[k][0] < x) k++;
   const [ax, ay] = at[k - 1], [bx, by] = at[k];
@@ -89,7 +91,7 @@ function siteOf(def: RoomDef): IceSite {
     const px = (cx + 0.5) * CELL - def.w / 2 - x, py = (cy + 0.5) * CELL - def.h / 2 - y;
     bay[cy * gw + cx] = py > thinFrom(px) ? 2 : 1;
   }
-  return { land: HARBOR.land.map(box), near: box(HARBOR.near), lee: box(HARBOR.lee), breath: [x, y + 2], runs: HARBOR.runs, chill: HARBOR.chill, crystal: [x, y], gem: HARBOR.gem, by: HARBOR.by, bay };
+  return { land: BAY.land.map(box), near: box(BAY.near), lee: box(BAY.lee), breath: [x, y + 2], runs: BAY.runs, chill: BAY.chill, crystal: [x, y], gem: BAY.gem, by: BAY.by, bay };
 }
 
 /** Is this world's ice the harbor's, not the grey room's? */
@@ -104,7 +106,7 @@ const party = (w: World): number => { let n = 0; for (let s = 0; s < MAX_SEATS; 
 /** Is a wizard anywhere at the harbor? */
 function someone(w: World): boolean {
   const [ox, oy] = byStore(w, [0, 0]);
-  for (let s = 0; s < MAX_SEATS; s++) if (isWizard(w, s) && inBox(HARBOR.near, w.bodies.x[s] - ox, w.bodies.y[s] - oy)) return true;
+  for (let s = 0; s < MAX_SEATS; s++) if (isWizard(w, s) && inBox(BAY.near, w.bodies.x[s] - ox, w.bodies.y[s] - oy)) return true;
   return false;
 }
 /** Is it being fought: the downed and starting over are its business then, not the battery's? */
@@ -129,27 +131,27 @@ const most = (w: World): number => ICE.walkers[0] + ICE.walkers[1] * (party(w) -
 function lay(w: World): void {
   const st = w.ice!.state;
   st[IS.laid] = 1; st[IS.woke] = 0; st[IS.came] = 0; st[IS.since] = 0; st[IS.front] = 0;
-  for (let n = left(w), k = 0; n < most(w); n++, k++) if (goblin(w, HARBOR.spots[k], 1) >= 0) st[IS.came]++;
+  for (let n = left(w), k = 0; n < most(w); n++, k++) if (goblin(w, BAY.spots[k], 1) >= 0) st[IS.came]++;
 }
 
 /** They stand till somebody has come down to them, or touched one. */
 function wake(w: World): void {
-  const st = w.ice!.state, b = w.bodies, [, y0] = byStore(w, [0, HARBOR.land[0][1]]), [x1] = byStore(w, [HARBOR.lee[0], 0]);
+  const st = w.ice!.state, b = w.bodies, [, y0] = byStore(w, [0, BAY.land[0][1]]), [x1] = byStore(w, [BAY.lee[0], 0]);
   let first = 0, seen = false;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (!ours(w, i) || b.frozen[i]) continue;
-    if (first++ < HARBOR.slushed) drench(w, i);
+    if (first++ < BAY.slushed) drench(w, i);
     if (b.lastHit[i] > 0) seen = true;
-    for (let s = 0; s < MAX_SEATS; s++) if (isWizard(w, s) && (b.x[s] < x1 || b.y[s] > byStore(w, [0, HARBOR.lee[3]])[1]) && b.y[s] > y0 && len(b.x[s] - b.x[i], b.y[s] - b.y[i]) < HARBOR.wakes) seen = true;
+    for (let s = 0; s < MAX_SEATS; s++) if (isWizard(w, s) && (b.x[s] < x1 || b.y[s] > byStore(w, [0, BAY.lee[3]])[1]) && b.y[s] > y0 && len(b.x[s] - b.x[i], b.y[s] - b.y[i]) < BAY.wakes) seen = true;
   }
   if (!seen && !st[IS.heat] && !st[IS.haul]) return;
-  st[IS.woke] = 1; st[IS.since] = 0; st[IS.gust] = T(HARBOR.firstGust);
+  st[IS.woke] = 1; st[IS.since] = 0; st[IS.gust] = T(BAY.firstGust);
 }
 
 /** One leaves its place for a wizard who comes near it, or who hurt it. */
 function rouse(w: World): void {
   const b = w.bodies, ice = w.ice!;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ice.ours[i] === 1 && ours(w, i) && (b.lastHit[i] > 0 || nearest(w, b.x[i], b.y[i], true) < HARBOR.rouses)) ice.ours[i] = 3;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ice.ours[i] === 1 && ours(w, i) && (b.lastHit[i] > 0 || nearest(w, b.x[i], b.y[i], true) < BAY.rouses)) ice.ours[i] = 3;
 }
 
 /** More walk in over the ice, from out of sight and a little ahead of whoever is furthest up the quay. */
@@ -160,23 +162,23 @@ function walkIn(w: World): void {
   for (let s = 0; s < MAX_SEATS; s++) if (isWizard(w, s) && (lead < 0 || b.y[s] < b.y[lead])) lead = s;
   st[IS.since] = 0;
   if (lead < 0) return;
-  const y = Math.max(HARBOR.comesY[0], Math.min(HARBOR.comesY[1], b.y[lead] - oy - 3)) + (st[IS.came] % 4) * 2;
-  if (goblin(w, [Math.min(HARBOR.out, b.x[lead] - ox - HARBOR.comes), y], 3) >= 0) st[IS.came]++;
+  const y = Math.max(BAY.comesY[0], Math.min(BAY.comesY[1], b.y[lead] - oy - 3)) + (st[IS.came] % 4) * 2;
+  if (goblin(w, [Math.min(BAY.out, b.x[lead] - ox - BAY.comes), y], 3) >= 0) st[IS.came]++;
 }
 
 const abreast = (w: World): number => ICE.row[0] + ICE.row[1] * (party(w) - 1);
 /** Where the crowd's nth goblin stands as the ice goes. */
-const rowSpot = (w: World, n: number): At => { const a = abreast(w), r = Math.floor(n / a); return [HARBOR.rowX - r * ICE.rowGap, HARBOR.rowY + ((n % a) - (a - 1) / 2) * ICE.abreast]; };
+const rowSpot = (w: World, n: number): At => { const a = abreast(w), r = Math.floor(n / a); return [BAY.rowX - r * ICE.rowGap, BAY.rowY + ((n % a) - (a - 1) / 2) * ICE.abreast]; };
 /** The crowd sets out: three rows, fewer by whoever is left of those before, but always one. */
 function setOut(w: World): void {
   const a = abreast(w), count = Math.max(a, a * ICE.rows - left(w));
-  for (let n = 0; n < count; n++) { const [x, y] = rowSpot(w, n); goblin(w, [x - HARBOR.rowFrom, y], 2); }
+  for (let n = 0; n < count; n++) { const [x, y] = rowSpot(w, n); goblin(w, [x - BAY.rowFrom, y], 2); }
 }
 /** Which of the crowd body i is, counted among those still there. */
 function nth(w: World, i: number): number { let n = 0; for (let j = MAX_SEATS; j < i; j++) if (ours(w, j) && w.ice!.ours[j] === 2) n++; return n; }
 /** Is the crowd where the ice will go under them, and somebody out of the store to see it? */
 function set(w: World): boolean {
-  const b = w.bodies, [, y] = byStore(w, [0, HARBOR.door[1] + 2]);
+  const b = w.bodies, [, y] = byStore(w, [0, BAY.door[1] + 2]);
   let out = false;
   for (let s = 0; s < MAX_SEATS; s++) if (isWizard(w, s) && b.y[s] > y) out = true;
   if (!out) return false;
@@ -204,11 +206,11 @@ function again(w: World): void {
   const b = w.bodies;
   if (harborPhase(w) !== ICE_PHASE.quay) {
     const far = (at: At): number => { const [x, y] = byStore(w, at); let d = Infinity; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ours(w, i)) d = Math.min(d, len(b.x[i] - x, b.y[i] - y)); return d; };
-    putParty(w, far(HARBOR.door) > far(HARBOR.foot) ? HARBOR.door : HARBOR.foot);
+    putParty(w, far(BAY.door) > far(BAY.foot) ? BAY.door : BAY.foot);
     return;
   }
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ours(w, i) && !b.frozen[i]) b.kind[i] = KIND.none;
-  putParty(w, HARBOR.foot);
+  putParty(w, BAY.foot);
   lay(w);
 }
 
@@ -233,25 +235,25 @@ function tickHarbor(w: World): void {
   if (st[IS.phase] === ICE_PHASE.still) { if (yardFirePhase(w) === YF_PHASE.out) callHarbor(w); return; }
   if (st[IS.phase] <= ICE_PHASE.crack && st[IS.laid]) keepStatues(w);
   if (st[IS.phase] === ICE_PHASE.over || !someone(w)) return; // (left alone it waits as it is)
-  if (!st[IS.laid]) { if (nearest(w, ...byStore(w, [0, 0])) > HARBOR.lays) return; lay(w); }
+  if (!st[IS.laid]) { if (nearest(w, ...byStore(w, [0, 0])) > BAY.lays) return; lay(w); }
   if (!st[IS.woke]) { wake(w); return; }
   st[IS.woke]++;
   tickGust(w);
   tickSink(w);
   st[IS.down] = allDown(w) ? st[IS.down] + 1 : 0;
-  if (st[IS.down] >= T(HARBOR.retry)) { st[IS.down] = 0; again(w); return; }
+  if (st[IS.down] >= T(BAY.retry)) { st[IS.down] = 0; again(w); return; }
   switch (st[IS.phase]) {
     case ICE_PHASE.quay: rouse(w); walkIn(w); if (calmDown(w)) { raise(w); for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.ice!.ours[i] === 1) w.ice!.ours[i] = 3; } break;
     case ICE_PHASE.store: {
       const t = ++st[IS.since];
-      if (t === T(HARBOR.cold)) takeCold(w);
-      if (t === T(HARBOR.crowd)) setOut(w);
-      if (t > T(HARBOR.crowd) && (st[IS.cast] || t >= T(ICE.waits))) go(w, ICE_PHASE.crack);
+      if (t === T(BAY.cold)) takeCold(w);
+      if (t === T(BAY.crowd)) setOut(w);
+      if (t > T(BAY.crowd) && (st[IS.cast] || t >= T(ICE.waits))) go(w, ICE_PHASE.crack);
       break;
     }
     case ICE_PHASE.crack: {
       const t = ++st[IS.since];
-      if (t >= T(ICE.cracks) && (t >= T(HARBOR.cracks) || set(w))) { breakUp(w); go(w, ICE_PHASE.swim); }
+      if (t >= T(ICE.cracks) && (t >= T(BAY.cracks) || set(w))) { breakUp(w); go(w, ICE_PHASE.swim); }
       break;
     }
     default: st[IS.since]++; if (!left(w)) { raise(w); go(w, ICE_PHASE.over); }
@@ -269,15 +271,15 @@ function blow(w: World): void {
   if (harborPhase(w) !== ICE_PHASE.quay || !w.ice!.state[IS.woke]) return;
   for (let i = 0; i < MAX_SEATS; i++) {
     const x = b.x[i] - ox, y = b.y[i] - oy;
-    if (alive(w, i) && -b.vy[i] > most && inBox(HARBOR.land[0], x, y) && !inBox(HARBOR.lee, x, y)) b.y[i] += (-b.vy[i] - most) * DT;
+    if (alive(w, i) && -b.vy[i] > most && inBox(BAY.land[0], x, y) && !inBox(BAY.lee, x, y)) b.y[i] += (-b.vy[i] - most) * DT;
   }
 }
 
 /** Does one of the crowd still keep to its place out on the ice? */
-const waits = (w: World, i: number): boolean => w.ice!.ours[i] === 2 && harborPhase(w) <= ICE_PHASE.crack && !(w.bodies.lastHit[i] > 0) && nearest(w, w.bodies.x[i], w.bodies.y[i], true) > HARBOR.nerve;
+const waits = (w: World, i: number): boolean => w.ice!.ours[i] === 2 && harborPhase(w) <= ICE_PHASE.crack && !(w.bodies.lastHit[i] > 0) && nearest(w, w.bodies.x[i], w.bodies.y[i], true) > BAY.nerve;
 function rest(w: World, i: number): [number, number] | undefined {
   if (!ours(w, i)) return undefined;
-  if (w.ice!.ours[i] === 1 || (!someone(w) && nearest(w, w.bodies.x[i], w.bodies.y[i], true) > HARBOR.chases)) return [w.bodies.x[i], w.bodies.y[i]];
+  if (w.ice!.ours[i] === 1 || (!someone(w) && nearest(w, w.bodies.x[i], w.bodies.y[i], true) > BAY.chases)) return [w.bodies.x[i], w.bodies.y[i]];
   return waits(w, i) ? byStore(w, rowSpot(w, nth(w, i))) : undefined;
 }
 
@@ -286,7 +288,7 @@ export const idles = (w: World, i: number): boolean => isHarbor(w) && ours(w, i)
 
 const canHaul = (w: World, i: number): boolean => alive(w, i) && !w.bodies.downed[i] && !w.bodies.frozen[i] && !w.bodies.stun[i] && !w.bodies.down[i];
 /** Is wizard i near enough to the crystal to haul its shutters to? */
-export const atShutters = (w: World, i: number): boolean => { const [x, y] = byStore(w, [0, 0]); return len(w.bodies.x[i] - x, w.bodies.y[i] - y) <= HARBOR.haul; };
+export const atShutters = (w: World, i: number): boolean => { const [x, y] = byStore(w, [0, 0]); return len(w.bodies.x[i] - x, w.bodies.y[i] - y) <= BAY.haul; };
 function press(w: World, inputs: readonly PlayerInput[]): void {
   if (harborPhase(w) !== ICE_PHASE.quay) return;
   for (let i = 0; i < MAX_SEATS; i++) if (inputs[i] && isWizard(w, i) && inputs[i].buttons & BTN.use && atShutters(w, i) && canHaul(w, i)) w.ice!.state[IS.haul]++;
@@ -319,11 +321,12 @@ export function withHarbor(m: Mode): Mode {
     pools: (w) => [...(m.pools?.(w) ?? []), ...(isHarbor(w) ? [w.ice!] : [])],
     onSpawn: (w, i) => { m.onSpawn?.(w, i); if (isHarbor(w)) iceSpawn(w, i); },
     checkpoints: beforeFreePlay(m.checkpoints ?? [], { id: 'harbor', name: 'The harbor: the frozen bay', apply: (w) => {
-      m.checkpoints?.find((c) => c.id === 'yard-fire')?.apply(w);
+      m.checkpoints?.find((c) => c.id === 'gate')?.apply(w);
       if (!isHarbor(w)) return;
-      yardFireWon(w);
+      gateWide(w);
+      harborFolkGone(w);
       callHarbor(w);
-      putParty(w, HARBOR.foot);
+      putParty(w, BAY.foot);
     } }),
   };
 }

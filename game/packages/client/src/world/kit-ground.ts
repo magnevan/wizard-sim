@@ -12,6 +12,7 @@
  *  - wind sheen: long grass brightens in combed bands as the foliage's gusts cross it (the same wind field);
  *  - cloud shadows over the whole level, on every lit material (cloudify), so ground, plants and roofs darken together.
  */
+import { SNOW_ALBEDO, SNOW_CARD, SNOW_GLSL, SNOW_LIGHT, SNOW_U } from './snow';
 import * as THREE from 'three';
 import { CARD_LIGHT_PARS, CARD_LIGHT_SHADE, inVertex, lightCards } from './card-light';
 import { FOLIAGE_TIME, PALETTES } from './foliage';
@@ -1749,7 +1750,7 @@ float contactShade(vec3 wp, vec3 n) {
   if (up < 0.7) { float h = wp.y - min(clHtAt(p), clHtAt(wp.xz + n.xz * 2.2)); foot = h > -0.25 ? 1.0 - smoothstep(0.0, 1.5, h) : 0.0; }
   return mix(foot, o, smoothstep(0.3, 0.7, up)) * clShadeK.y;
 }
-`;
+${SNOW_GLSL}`;
 /** The wide disc: a spiral of 24, closer together toward the middle, so the edge fades out at its rim. In widths of
  * clSoft.x. The first 8 are the ones found by a random search to miss little of a straight edge or a thin bar crossing the disc (at most
  * 5 of the 24). why: code/2026-12-22-smooth-soft-shadow */
@@ -1808,6 +1809,7 @@ const CLOUD_LIGHT = `{ // a cloud takes most of the sun and some of the sky, and
   vec3 clW = (inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz; float clS = cloudShade(clW);
   reflectedLight.directDiffuse *= mix(vec3(1.0), pow(vec3(0.34, 0.41, 0.36), vec3(clDark)), clS); reflectedLight.directSpecular *= 1.0 - min(1.0, 0.8 * clDark) * clS;
   reflectedLight.indirectDiffuse *= mix(vec3(1.0), pow(vec3(0.8, 0.86, 0.76), vec3(clDark)), clS);
+  ${SNOW_LIGHT}
   #ifndef CL_CLEAR
   float clLf = 0.0;   // how far into leaf shade: a cast shadow inside it takes no extra sky (below), so it is never lighter than the leaf shade round it
   if (clShadeK.x > 0.0) {
@@ -1864,12 +1866,13 @@ export function cloudify(root: THREE.Object3D) {
       const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
       m.onBeforeCompile = (sh, r) => {
         prev.call(m, sh, r);
-        Object.assign(sh.uniforms, CLOUD_U);
+        Object.assign(sh.uniforms, CLOUD_U, SNOW_U);
         // cards lit in their vertex stage (card-light.ts) take all of it there (leaves and edge grass: rounded or upward normals, so never upright shade)
         if (sh.vertexShader.includes(CARD_LIGHT_SHADE)) {
-          sh.vertexShader = `#define CL_NO_UPRIGHT\n${sh.vertexShader}`.replace('#include <common>', `#include <common>\n${CLOUD_GLSL}`)
+          sh.vertexShader = `#define CL_NO_UPRIGHT\n${sh.vertexShader}`.replace('#include <common>', `#include <common>\n${CLOUD_GLSL}\n${SNOW_CARD.pars}`)
             .replace(CARD_LIGHT_PARS, inVertex(CL_SHADOW_GLSL)).replace('getShadow( directionalShadowMap[ i ]', 'CL_SHADOW( directionalShadowMap[ i ]')
-            .replace(CARD_LIGHT_SHADE, CLOUD_LIGHT);
+            .replace(CARD_LIGHT_SHADE, `${CLOUD_LIGHT}\n${SNOW_CARD.vertex}`);
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${SNOW_CARD.pars}`).replace('#include <opaque_fragment>', SNOW_CARD.fragment);
           return;
         }
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${CLOUD_GLSL}`)
@@ -1878,6 +1881,7 @@ export function cloudify(root: THREE.Object3D) {
         // see-through surfaces (the water) take the clouds but not the leaf or contact shade
         if (m.transparent) sh.fragmentShader = `#define CL_CLEAR\n${sh.fragmentShader}`;
         else if (sh.fragmentShader.includes('GR_SHADOW')) sh.fragmentShader = `#define CL_LAWN\n${sh.fragmentShader}`;
+        if (!m.transparent) sh.fragmentShader = sh.fragmentShader.replace(/#include <lights_(physical|lambert|phong)_fragment>/, `${SNOW_ALBEDO}\n$&`);
         // the sun's shadow softens with its caster's height (clShadow); a lawn has its own (softLawnShadow) and keeps it
         const dir = 'getShadow( directionalShadowMap[ i ]';
         if (!m.transparent && sh.fragmentShader.includes('#include <lights_fragment_begin>') && THREE.ShaderChunk.lights_fragment_begin.includes(dir))

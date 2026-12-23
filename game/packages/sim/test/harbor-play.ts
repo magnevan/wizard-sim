@@ -1,5 +1,5 @@
 // Scripted play of the opening's harbor (harbor.ts) for its tests and its measuring: real inputs from the checkpoint on.
-import { BTN, EL, HARBOR, ICE_PHASE, IS, MAX_SEATS, PHASE, byStore, createWorld, harborPhase, step, type PlayerInput, type World } from '../src';
+import { BTN, EL, BAY, ICE_PHASE, IS, MAX_SEATS, PHASE, byStore, createWorld, harborPhase, step, type PlayerInput, type World } from '../src';
 import { aimAt, begin, casting, fightInput, foe, goTo, hands, inputs, rune, type Fight, type Hands, type Walk } from './ice-play';
 
 export const harbor = (players = 1, seed = 5): World => createWorld(seed, players, { room: 'opening', checkpoint: 'harbor' });

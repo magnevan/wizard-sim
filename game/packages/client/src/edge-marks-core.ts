@@ -5,7 +5,7 @@
  * one mark, so a wave coming in reads as a few marks, not a fringe of them. `edgeMarks` says what is marked and where;
  * `paintMarks` draws them on a canvas of their own (view3d/hud3d.ts), smooth, in the painted HUD's dress.
  */
-import { ARCH, KIND, MAX_PORTALS, N_ALTARS, MAX_SEATS, PHASE_ENC, YTAG, drillBody, idles, type World } from '@wizard-sim/sim';
+import { ARCH, KIND, MAX_PORTALS, N_ALTARS, MAX_SEATS, PHASE_ENC, YTAG, drillBody, idles, type World, isCinder } from '@wizard-sim/sim';
 import { TEAMS } from './art/px';
 
 /** px at a view 1080 high: how far in from the edge a mark stands, and how near along the edge enemies' marks merge. */
@@ -96,7 +96,7 @@ export function edgeMarks(w: World, cam: EdgeCamera, k: number, at: (i: number) 
   // enemies, merged along the edge
   const packs = new Map<string, Spot & { n: number }>();
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
-    if (b.kind[i] !== KIND.enemy || (w.yard && w.yard.tag[i] !== YTAG.none && w.yard.tag[i] !== YTAG.goblin) || w.inf?.tag[i] || w.battery?.raid[i] || drillBody(b.arch[i]) || b.arch[i] === ARCH.heap || idles(w, i)) continue; // the old yard's straw, sack and sparring soldiers, the infirmary's vine knots, the drum's bodies, the battery's raiders, the harbor's goblins at their places and its statues: no threat
+    if (b.kind[i] !== KIND.enemy || (w.yard && w.yard.tag[i] !== YTAG.none && w.yard.tag[i] !== YTAG.goblin) || w.inf?.tag[i] || w.battery?.raid[i] || (w.flame && isCinder(w, i)) || drillBody(b.arch[i]) || b.arch[i] === ARCH.heap || idles(w, i)) continue; // the old yard's straw, sack and sparring soldiers, the infirmary's vine knots, the drum's bodies, the battery's raiders, the shield fight's runners (their fires show the way), the harbor's goblins at their places and its statues: no threat
     const q = place(...at(i));
     if (!q) continue;
     const key = `${q.side}${Math.round(q.s / (BUCKET * k))}`, p = packs.get(key);

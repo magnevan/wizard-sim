@@ -1,6 +1,6 @@
 // The opening's harbor (harbor.ts): the bay on the map, the walk into the wind, calming the crystal, and the ice going, with real inputs.
 import { describe, expect, it } from 'vitest';
-import { ARCH, BTN, CELL, EL, HARBOR, ICE, ICE_PHASE, IS, KIND, MAX_SEATS, SURF, T, afloat, byStore, createWorld, gustFront, harborFought, harborPhase, hashWorld, iceSite, idles, inBox, isHarbor, nearestEdge, openWater, restore, snapshot, spawnEnemy, step, yardFireWon, type World } from '../src';
+import { ARCH, BTN, CELL, EL, BAY, ICE, ICE_PHASE, IS, KIND, MAX_SEATS, SURF, T, afloat, byStore, createWorld, gustFront, harborFought, harborPhase, hashWorld, iceSite, idles, inBox, isHarbor, nearestEdge, openWater, restore, snapshot, spawnEnemy, step, yardSaved, type World } from '../src';
 import { cellAt } from '../src/surfaces';
 import { aimAt, inputs, put, rune } from './ice-play';
 import { calmed, from, harbor, holdQuay, walkUp } from './harbor-play';
@@ -21,7 +21,7 @@ describe('the bay on the map', () => {
     step(w, inputs({}));
     expect(harborPhase(w)).toBe(ICE_PHASE.still);
     expect(openWater(w, ...byStore(w, [-30, 30]))).toBe(true);
-    yardFireWon(w); at(w, 0, 0, 40);
+    yardSaved(w); at(w, 0, 0, 40);
     step(w, inputs({}));
     expect(harborPhase(w)).toBe(ICE_PHASE.quay);
     expect(openWater(w, ...byStore(w, [-30, 30]))).toBe(false);
@@ -166,7 +166,7 @@ describe('the crystal', () => {
 describe('the ice goes', () => {
   it('Cold comes to everybody, and nothing cracks before somebody casts it or ICE.waits s go by', () => {
     const w = calmed(2);
-    idle(w, HARBOR.cold + 0.2);
+    idle(w, BAY.cold + 0.2);
     expect([rune(w, 0, EL.cold), rune(w, 1, EL.cold)]).toEqual([1, 1]);
     idle(w, ICE.waits - 4);
     expect(harborPhase(w)).toBe(ICE_PHASE.store);

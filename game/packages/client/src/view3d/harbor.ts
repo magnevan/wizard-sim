@@ -6,7 +6,7 @@
  * why: code/2026-12-23-the-bay-on-the-map
  */
 import * as THREE from 'three';
-import { CELL, HARBOR, ICE, ICE_PHASE, IS, MAX_SEATS, SURF, T, byStore, gustFront, gustTell, harborPhase, iceSite, workAdd, type World } from '@wizard-sim/sim';
+import { CELL, BAY, ICE, ICE_PHASE, IS, MAX_SEATS, SURF, T, byStore, gustFront, gustTell, harborPhase, iceSite, workAdd, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { CRACKS, TRAIL_FRAG, WALL_FRAG, WIND_FRAG } from './ice';
 import { sceneX, sceneZ } from './scene-map';
@@ -120,7 +120,7 @@ export class HarborView {
       d.userData.side = side;
       this.doors.push(d); this.group.add(d);
     }
-    const [qx0, qy0, , qy1] = HARBOR.land[0], qx1 = HARBOR.lee[0];
+    const [qx0, qy0, , qy1] = BAY.land[0], qx1 = BAY.lee[0];
     this.wind = new THREE.Mesh(new THREE.PlaneGeometry(qx1 - qx0, qy1 - qy0).rotateX(-Math.PI / 2).translate(sceneX(ox + (qx0 + qx1) / 2), 0, sceneZ(oy + (qy0 + qy1) / 2)), new THREE.ShaderMaterial({ uniforms: this.windU, transparent: true, depthWrite: false, fragmentShader: WIND_FRAG.replace('smoothstep(0., .08, vUv.x)', 'smoothstep(1., .93, vUv.y) * smoothstep(0., .08, vUv.x)'), vertexShader: PASS }));
     this.wind.renderOrder = 4;
     this.wall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, WALL_H, 96, 1, true).translate(0, WALL_H / 2, 0), new THREE.ShaderMaterial({ uniforms: this.breath, transparent: true, depthWrite: false, side: THREE.DoubleSide, fragmentShader: WALL_FRAG, vertexShader: PASS }));
@@ -187,7 +187,7 @@ export class HarborView {
     this.wind.visible = wild; this.windU.uK.value = 0.55 - (0.25 * n) / ICE.casts + 0.4 * tell; this.windU.uTime.value = t - 3.2 * tell * ICE.tell;
     this.wall.visible = this.trail.visible = !!front || tell > 0;
     // before it comes, the doorway fills with white; then it goes out over the quay and the bay
-    const far = front ? front[1] : 0, r = front ? Math.max(3, far) : 1.5 + 4 * tell, k = front ? Math.max(0, 1 - far / HARBOR.runs) : tell;
+    const far = front ? front[1] : 0, r = front ? Math.max(3, far) : 1.5 + 4 * tell, k = front ? Math.max(0, 1 - far / BAY.runs) : tell;
     this.wall.scale.set(r, front ? 1 : 0.5 + 0.5 * tell, r); this.trail.scale.set(r, 1, r);
     this.breath.uR.value = r; this.breath.uK.value = front ? 0.35 + 0.65 * k : 0.8 * tell;
   }

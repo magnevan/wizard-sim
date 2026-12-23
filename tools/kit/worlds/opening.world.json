@@ -52,6 +52,9 @@
       },
       "keep": [
         "t-shore-road"
+      ],
+      "spare": [
+        "lamp-shore-0"
       ]
     },
     {

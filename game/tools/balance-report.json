@@ -1833,6 +1833,97 @@
      "sustained": null
     }
    ]
+  },
+  {
+   "archetype": "Cinder",
+   "hp": 18,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 1.3,
+     "sustained": null
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 0.7,
+     "sustained": null
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 1.3,
+     "sustained": null
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 0.7,
+     "sustained": null
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 0.6,
+     "sustained": null
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 1.3,
+     "sustained": null
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 0.7,
+     "sustained": null
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 4,
+     "sustained": null
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 2.4,
+     "sustained": null
+    },
+    {
+     "spell": "Water spray",
+     "burst": 7.5,
+     "sustained": null
+    },
+    {
+     "spell": "Rock",
+     "burst": 0.9,
+     "sustained": null
+    },
+    {
+     "spell": "Rock",
+     "burst": 0.4,
+     "sustained": null
+    },
+    {
+     "spell": "Fireball",
+     "burst": 0.5,
+     "sustained": null
+    },
+    {
+     "spell": "Rock",
+     "burst": 0.2,
+     "sustained": null
+    },
+    {
+     "spell": "Water spray",
+     "burst": 0.8,
+     "sustained": null
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 0.6,
+     "sustained": null
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 0.8,
+     "sustained": null
+    }
+   ]
   }
  ],
  "threat": [
@@ -1963,6 +2054,14 @@
    "dps": 0,
    "secondsToKillWizard": null,
    "speed": 0
+  },
+  {
+   "archetype": "Cinder",
+   "damage": 2,
+   "cycle": 3.1,
+   "dps": 0.6,
+   "secondsToKillWizard": 155,
+   "speed": 4
   }
  ],
  "waves": [

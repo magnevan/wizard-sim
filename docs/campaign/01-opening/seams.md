@@ -10,8 +10,8 @@ Positions are in game units, x east and y south, with the armillary at (0, 0), r
 | 2 | The yard's gate | (−62, −116) | 0 m | The drill yard | The lane to the north road |
 | 3 | The courtyard's north gate | (0, −80) | 0 m | The courtyard | The north road |
 | 4 | The back gate | (0, −150) | 0 m, rising to +4 m on the field | The north road | The ward line |
-| 5 | The courtyard's main gate | (109, −47) | 0 m | The courtyard | The road to the infirmary, and the cistern |
-| 6 | The gorge path's gate | (57, −80) | 0 m | The courtyard | The path to the wheel house |
+| 5 | The courtyard's main gate | (109, −47) | 0 m | The courtyard | The road to the infirmary, and the dry basin |
+| 6 | The gorge path's gate | (57, −80) | 0 m | The courtyard | The path to the dry basin |
 | 7 | The courtyard's west gate | (−95, −47) | 0 m | The courtyard | The harbor road |
 | 8 | The infirmary's north gate | (260, −20) | −8.5 m | The road down from the main gate | The infirmary |
 | 9 | The infirmary's east gate | (363, 55) | −8.5 m | The infirmary | The road up to the battery |
@@ -28,8 +28,8 @@ These are not hand-overs between places, but a place built beside them has to me
 | Crossing | At (u) | Height | Note |
 |---|---|---|---|
 | The infirmary road's bridge over the gorge | (221, −59) | 0 m | New in the fourth drawing; walk A. The road stays level over the bridge and drops to the shore after it |
-| The gorge bridge between the ward line and the battery | (201, −192) to (244, −192) | +4 m to +6 m | Walk C; the wheel house is about 15 m below. The deck is level at +4 m; stairs at its east end climb to the battery's lawn, and [the banks are a rocky ravine](../../decisions/design/2026-12-23-ravine.md) |
-| The wheel house | (213, −169) | −10 m | Where walk D ends and walk E begins |
+| The gorge bridge between the ward line and the battery | (201, −192) to (244, −192) | +4 m to +6 m | Walk C; the river is about 15 m below. The deck is level at +4 m; stairs at its east end climb to the battery's lawn, and [the banks are a rocky ravine](../../decisions/design/2026-12-23-ravine.md) |
+| The Water well by [the dry basin](../../decisions/design/2026-12-23-the-dry-basin.md) | (206, −118) | 0 m | Where walk D ends and walk E begins |
 | The quay at the stair foot | (−132, 22) | −12 m | Walk E ends |
 
 A seam's position and height change only on this page, and the places on both sides are checked in the same change.

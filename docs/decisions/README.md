@@ -89,6 +89,10 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-15 · [The Ice bow's Special is Hail](design/2026-12-15-ice-bow-hail.md)
 - 2026-12-15 · [A weapon blow lands when the weapon connects](design/2026-12-15-weapon-blow-timeline.md)
 
+### Enemies
+
+- 2026-12-23 · [The cinders: small burning creatures that run to the newest flame](design/2026-12-23-fire-draws-the-cinders.md)
+
 ### Rooms, Survive, death
 
 - 2026-12-22 · [Out of health you sink below zero, and healing brings you back](design/2026-12-22-healed-back-from-below-zero.md)
@@ -101,6 +105,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [The shield fight after its first cold playtest: a warning volley, a soldier who sits down, an ending on purpose](design/2026-12-23-shield-fight-after-a-cold-playtest.md)
 - 2026-12-23 · [The shield fight in the opening: Shield comes in the quiet, and glass is the easy way across](design/2026-12-23-shield-fight-in-the-opening.md)
 - 2026-12-23 · [The shield fight stands just past the bridge, between a dry gully and a raised strip](design/2026-12-23-shield-fight-on-the-map.md)
+- 2026-12-23 · [The Water stop is the academy's basin, run dry, with its well beside it at the gorge's edge](design/2026-12-23-the-dry-basin.md)
 - 2026-12-22 · [The battery's crystal comes apart, and can be put back together](design/2026-12-22-battery-crystal.md)
 - 2026-12-22 · [The battery's crystal bursts with the field clear, one Fire cast lights it, and somebody you know leads you west](design/2026-12-22-crystal-bursts.md)
 - 2026-12-22 · [Placeholder: downed in the battery's fight, you can get up again](design/2026-12-22-downed-in-the-battery.md) · *superseded by [Out of health you sink below zero, and healing brings you back](design/2026-12-22-healed-back-from-below-zero.md)*
@@ -190,6 +195,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Sim and determinism
 
 - 2026-12-23 · [Enemies keep apart at the width they are drawn, softly, beside their hit radius](code/2026-12-23-elbow-room.md)
+- 2026-12-23 · [Flames are remembered in a short list, so whoever fire draws needs no search](code/2026-12-23-fire-draws-the-cinders.md)
 - 2026-12-23 · [The shield fight runs from one file, in its grey room and in the opening](code/2026-12-23-flame-in-the-opening.md)
 - 2026-12-23 · [Your own force field never hides a target; a walled-off brute slams the wall](code/2026-12-23-own-fields-and-walled-brutes.md)
 - 2026-12-23 · [The sim remembers which casts each wizard has used](code/2026-12-23-prompts-gone-once-used.md)
@@ -259,6 +265,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### 3D view
 
 - 2026-12-23 · [The battery's gulps are one function of time and distance, read by the lines, the lotuses and the flames](code/2026-12-23-battery-gulps.md)
+- 2026-12-23 · [A crowd's falls are planned together, from the tick's deaths alone](code/2026-12-23-crowd-deaths.md)
 - 2026-12-23 · [A faint glow keeps the grade's lift under it](code/2026-12-23-faint-glow-keeps-the-lift.md)
 - 2026-12-23 · [A narrow gully's rock goes dark with depth](code/2026-12-23-gully-goes-dark.md)
 - 2026-12-23 · [Low cliff faces are laid from a lighter copy of the rock](code/2026-12-23-light-rock-for-low-faces.md)

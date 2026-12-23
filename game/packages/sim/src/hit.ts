@@ -351,6 +351,11 @@ export function tickStatuses(w: World): void {
   const b = w.bodies;
   for (let i = 0; i < b.kind.length; i++) {
     if (b.kind[i] === KIND.none) continue;
+    const out = b.kind[i] === KIND.enemy ? ARCHETYPES[b.arch[i]].putOut : undefined;
+    if (out !== undefined && b.hp[i] > 0 && soakOf(w, i) >= out) { // a cinder soaked through goes out
+      b.hp[i] = 0; b.lastEl[i] = EL.water; b.lastMix[i] = 0;
+      w.events.push({ tick: w.clock[0], kind: 'hit', who: i, x: b.x[i], y: b.y[i], amount: 0, ev: EV.doused, text: 'Out' });
+    }
     if (b.burn[i] > 0) {
       const burnt = b.burnPool[i] / b.burn[i]; // spent evenly over what's left, so a bigger pool burns hotter
       b.burnPool[i] -= burnt;

@@ -5,7 +5,7 @@
  * facing, walk and run by the distance walked, turn steps, blows on their move sets, casts,
  * blocking, attacks with their contact frame on the game's hit, a downed wizard lying in the knock-down. The seat's
  * colours, the status tint and the white hit flash are material settings (model-pose.ts litLook). A warband body that
- * dies plays the knock-down where it fell, its weapon dropped beside it, lies still, then sinks into the ground.
+ * dies plays a fall where it died (art/death-falls.ts picks it), its weapon dropped beside it, lies still, then sinks into the ground.
  *
  * Bodies with no model (the imp, the straw goblin, dummies, brambles, sacks, the yard's soldiers and students) and
  * bodies whose model is still loading stand as a neutral grey capsule of about their size.
@@ -19,6 +19,7 @@ import { ARCH, EL, KIND, MAX_BODIES, type World } from '@wizard-sim/sim';
 import type { RigKind, RigState } from '../art/rig-state';
 import { castPoint, fxTime, instance, litLook, liveMeta, liveNow, model, pose, scopedKey, stringOf, type Inst, type LivePose, type Model, modelReady } from '../art/model-pose';
 import { DEATH_EASE, deathFrom, livePose, statusTint } from '../art/live-pose';
+import { FALLS, FALL_EASE, FALL_TURN, fallAt, type FallPlan } from '../art/death-falls';
 import { BodyTrack, modelOf, type Fallen } from './bodies-track';
 import type { BodyFx } from './fx/infusion';
 import type { Limb } from './body-pick';
@@ -41,7 +42,7 @@ const WARDROBE = ['wizard', 'raider-hooded'];
 
 /** One body as drawn: its holder (placed on the ground at the body's spot), and either a posed model or a stand-in. */
 interface Shown { holder: THREE.Group; slug: string | null; inst: Inst | null; stand: THREE.Mesh | null }
-interface Fall extends Fallen { slug: string; t0: number; from: number; rise?: number; shown: Shown }
+interface Fall extends Fallen { slug: string; t0: number; from: number; rise?: number; last: LivePose; shown: Shown }
 
 /**
  * How white a hit flashes a body (bodies-track.ts sets the level): a fresh hit 16 then 9 over its first 0.1 s, a hit
@@ -124,8 +125,8 @@ export class Bodies3D {
     fxTime.value = liveNow();
     for (let i = 0; i < MAX_BODIES; i++) {
       // the infirmary's vine knots have no body: the vines over the well and its lines are what you see (and cut).
-      // The practice drum and its straw are drawn by view3d/drum.ts, a heap by view3d/flame.ts, the battery's crystal by its well, the road's thorns by view3d/road.ts.
-      if (!b.kind[i] || (b.kind[i] === KIND.enemy && (b.arch[i] === ARCH.vine || b.arch[i] === ARCH.drum || b.arch[i] === ARCH.hung || b.arch[i] === ARCH.heap || b.arch[i] === ARCH.crystal || b.arch[i] === ARCH.thorns))) { this.release(i); continue; }
+      // The practice drum and its straw are drawn by view3d/drum.ts, a heap by view3d/flame.ts, the battery's crystal by its well, the road's thorns by view3d/road.ts, the cinders by view3d/cinders.ts.
+      if (!b.kind[i] || (b.kind[i] === KIND.enemy && (b.arch[i] === ARCH.vine || b.arch[i] === ARCH.drum || b.arch[i] === ARCH.hung || b.arch[i] === ARCH.heap || b.arch[i] === ARCH.crystal || b.arch[i] === ARCH.thorns || b.arch[i] === ARCH.cinder))) { this.release(i); continue; }
       const s = this.track.rigState(real, i, t, ct);
       const slug = modelOf(s), m = slug ? model(slug) : null;
       const sh = this.take(i, m ? slug : null, s.kind, b.r[i]);
@@ -347,7 +348,7 @@ export class Bodies3D {
     sh.stand!.position.y = s.dead ? sh.stand!.scale.x / 2 : sh.stand!.scale.y;
   }
 
-  /** A warband body died: it plays the knock-down where it fell, if it has a model (a stand-in just goes). */
+  /** A warband body died: it plays its fall where it died, if it has a model (a stand-in just goes). */
   private onFall(f: Fallen): void {
     const slug = modelOf(f.s);
     if (!slug || !model(slug)) return;
@@ -358,12 +359,14 @@ export class Bodies3D {
     const holder = new THREE.Group(); holder.add(inst.root); this.group.add(holder);
     // killed in a knockdown: it stays down, or sinks back from the get-up
     const k = deathFrom(slug, f.s, f.who);
-    this.falls.push({ ...f, ...(k ?? { from: 0 }), slug, t0: NaN, shown: { holder, slug, inst, stand: null } });
+    const last = this.frozenPose.get(f.who) ?? livePose(slug, f.s, f.who);   // (a frozen body dies in the pose it froze in)
+    this.falls.push({ ...f, ...(k ?? { from: 0 }), slug, t0: NaN, last, shown: { holder, slug, inst, stand: null } });
   }
 
   private drawFalls(ct: number, toScene: (x: number, y: number) => THREE.Vector3): void {
     for (const d of this.falls.slice()) {
       if (Number.isNaN(d.t0)) d.t0 = ct - d.from;
+      if (d.plan) { this.drawPlanned(d, d.plan, ct - d.t0, toScene); continue; }
       const td = ct - d.t0, m = model(d.slug)!, play = liveMeta(d.slug)?.clips.death?.duration ?? 2;
       if (td > play + DEATH_HOLD + DEATH_SINK || td < 0) { this.free(d.shown); this.falls.splice(this.falls.indexOf(d), 1); continue; }
       const sink = Math.max(0, td - play - DEATH_HOLD) / DEATH_SINK;
@@ -373,5 +376,27 @@ export class Bodies3D {
       d.shown.holder.updateMatrixWorld(true);
       this.poseInst(d.shown, m, { move: 'death', t: Math.min(td, play), face: d.face, flash: false, ...ease }, scopedKey('3d|fall|' + d.who), statusTint(d.s), 0xffffff, 0, d.s.frozen > 0 ? 0 : d.s.wet, d.s.frozen > 0 ? 1 : 0);
     }
+  }
+
+  /** A planned fall (art/death-falls.ts) `s` seconds after the death: still in the pose it died in, then thrown and falling, then lying, then sinking. */
+  private drawPlanned(d: Fall, plan: FallPlan, s: number, toScene: (x: number, y: number) => THREE.Vector3): void {
+    const at = fallAt(plan, s), sink = at ? Math.max(0, at.over - DEATH_HOLD - plan.linger) / DEATH_SINK : 0;
+    if (s < 0 || sink > 1) { this.free(d.shown); this.falls.splice(this.falls.indexOf(d), 1); return; }
+    const high = 0.22 * Math.hypot(plan.dx, plan.dy), down = sink * sink * 1.2 * this.scale, pos = d.shown.holder.position;
+    const spot = (gone: number) => toScene(d.x + plan.dx * gone, d.y + plan.dy * gone);
+    pos.copy(spot(at?.gone ?? 0));
+    pos.y += high * (at?.up ?? 0) - down;
+    let p: LivePose = { ...d.last, flash: false };
+    if (at) {
+      const run = s - plan.delay, w2 = Math.max(0, 1 - run / FALL_EASE), turn = plan.face - d.last.face;
+      const facing = (r: number) => { const k = Math.min(1, r / FALL_TURN); return d.last.face + Math.atan2(Math.sin(turn), Math.cos(turn)) * k * (2 - k); };
+      p = { move: plan.clip, t: at.t, face: facing(run), flash: false, drop: FALLS[plan.clip].from + FALL_EASE * plan.rate };
+      if (run >= FALL_EASE) {   // what it held stays where it let go
+        const then = fallAt(plan, plan.delay + FALL_EASE)!, q = spot(then.gone);
+        p.left = { x: q.x - pos.x, y: q.y - down - pos.y, z: q.z - pos.z, face: facing(FALL_EASE), up: (high * then.up) / this.scale };
+      }
+      Object.assign(p, w2 > 0 ? { move2: d.last.move, t2: d.last.t, w2 } : {});
+    }
+    this.poseInst(d.shown, model(d.slug)!, p, scopedKey('3d|fall|' + d.who), statusTint(d.s), 0xffffff, 0, d.s.frozen > 0 ? 0 : d.s.wet, d.s.frozen > 0 ? 1 : 0);
   }
 }

@@ -8,6 +8,7 @@
  *     from its fists and hits whoever is in the circle as it reaches them.
  *   bolt (archer): keeps its distance or hides behind a brute or shieldbearer, aims (tracking, then
  *     locked: the dodge window), then looses an arrow.
+ *   A cinder bites too, but the newest flame it can see draws it first (blazes.ts): it runs there and sits in it.
  *   grab (grabber): dashes, holds a wizard and drags them toward the edge, then throws them.
  *     A hard shove on the held wizard, enough damage, a stun or a freeze breaks the hold.
  *
@@ -20,7 +21,8 @@
 import { ARCHETYPES, ATTACK, ARCH } from './archetypes';
 import { DIRECTOR, STATUS, STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
-import { burstEvent, disc } from './effects';
+import { burstEvent, clearLine, disc } from './effects';
+import { newestBlaze } from './blazes';
 import { spawnMissile } from './missiles';
 import { stored, type Payload } from './payload';
 import { angleDiff, len } from './geom';
@@ -110,7 +112,7 @@ function orderSpot(w: World, i: number, g: number): [number, number] {
 function setAi(w: World, i: number, state: number): void { w.bodies.ai[i] = state; w.bodies.aiT[i] = 0; }
 
 /** Plain damage from an enemy to a body, plus knockback. Stone armour's coat bites back. */
-function strike(w: World, src: number, t: number, dmg: number, knock: number, dx: number, dy: number, burn: boolean): void {
+function strike(w: World, src: number, t: number, dmg: number, knock: number, dx: number, dy: number, burn?: readonly [number, number]): void {
   const b = w.bodies, s = w.seats;
   if (possessed(w, t) || hopSafe(w, t) || w.mode.unhurt?.(w, t)) return; // a blow at a fixture (possess.ts), or at a wizard mid-hop: nothing lands
   let d = dmg;
@@ -136,7 +138,7 @@ function strike(w: World, src: number, t: number, dmg: number, knock: number, dx
   // an ally's blow is what an enemy dies of: plain, physical, along the blow (the view picks the death from these)
   if (b.kind[src] === KIND.ally) { b.lastEl[t] = EL.earth; b.lastMix[t] = 0; b.lastKind[t] = HIT_KIND.melee; b.lastDX[t] = dx; b.lastDY[t] = dy; }
   addKnock(w, t, dx, dy, knock);
-  if (burn && !(t < MAX_SEATS && unburnable(w, t))) ignite(w, t, 18, src, T(3));
+  if (burn && !(t < MAX_SEATS && unburnable(w, t))) ignite(w, t, burn[0], src, T(burn[1]));
   w.events.push({ tick: w.clock[0], kind: 'hit', who: t, x: b.x[t], y: b.y[t], amount: d, look: 0 });
 }
 
@@ -186,6 +188,7 @@ export function tickEnemies(w: World): void {
     if (hold) { holdWall(w, i, a, hold, rules?.holdFace?.(w, i) ?? 0.25); continue; }
     const rest = rules?.restAt?.(w, i);
     if (rest) { standAt(w, i, a, rest); continue; }
+    if (a.lured && toBlaze(w, i, a)) continue;
     let t = b.ai[i] === AI.windup ? b.target[i] : -1;
     if (t < 0 || !isPrey(w, i, t)) {
       if (b.ai[i] === AI.windup) setAi(w, i, AI.approach);
@@ -251,13 +254,49 @@ function holdWall(w: World, i: number, a: (typeof ARCHETYPES)[number], [sx, sy]:
 }
 
 /** The mode has it wait at a spot (mode.ts restAt): it walks back there and stands, out of any attack. */
-function standAt(w: World, i: number, a: (typeof ARCHETYPES)[number], [sx, sy, seat = -1]: Post): void {
+function standAt(w: World, i: number, a: (typeof ARCHETYPES)[number], [sx, sy, seat = -1]: Post, pace = 1): void {
   const b = w.bodies;
   if (b.ai[i] !== AI.approach) setAi(w, i, AI.approach);
   b.target[i] = -1;
   if (len(sx - b.x[i], sy - b.y[i]) <= 0.4) return;
   turnToward(w, i, atan2Turns(sy - b.y[i], sx - b.x[i]));
-  move(w, i, [sx, sy], seat, a.speed * b.speedMult[i] * chillPace(b.chill[i]));
+  move(w, i, [sx, sy], seat, a.speed * b.speedMult[i] * chillPace(b.chill[i]) * pace);
+}
+
+/** Where in the flame of slot k body i sits: each at its own place in it, so a pack fills it. */
+function seatIn(w: World, i: number, k: number): [number, number] {
+  const z = w.blazes, a = i * 0.618034, r = z.r[k] * (0.25 + 0.6 * ((i * 0.377) % 1));
+  return [z.x[k] + cosTurns(a) * r, z.y[k] + sinTurns(a) * r];
+}
+
+/** The newest flame body i can see, or -1: walls and shields hide one. (Only as far as its edge: a burning cart is itself in the way.) */
+function flameFor(w: World, i: number, sight: number): number {
+  const b = w.bodies, z = w.blazes, x = b.x[i], y = b.y[i];
+  return newestBlaze(w, x, y, sight, (k) => {
+    const dx = z.x[k] - x, dy = z.y[k] - y, d = len(dx, dy), s = d > z.r[k] ? (d - z.r[k]) / d : 0;
+    return clearLine(w, x, y, x + dx * s, y + dy * s, b.team[i]);
+  });
+}
+
+/** The slot of the flame body i sits in, or -1: for the view. */
+export function baskingIn(w: World, i: number): number {
+  const b = w.bodies, a = ARCHETYPES[b.arch[i]];
+  if (b.kind[i] !== KIND.enemy || !a.lured || b.ai[i] !== AI.approach || b.target[i] >= 0) return -1;
+  const k = flameFor(w, i, a.lured.sight);
+  return k >= 0 && len(w.blazes.x[k] - b.x[i], w.blazes.y[k] - b.y[i]) <= w.blazes.r[k] + 0.6 ? k : -1;
+}
+
+/** The newest flame draws it: it runs there and sits in it. False: nothing burns that it can see, or it is there and somebody stands close enough to bite. */
+function toBlaze(w: World, i: number, a: (typeof ARCHETYPES)[number]): boolean {
+  const b = w.bodies, l = a.lured!, k = flameFor(w, i, l.sight);
+  if (k < 0) return false;
+  if (len(w.blazes.x[k] - b.x[i], w.blazes.y[k] - b.y[i]) <= w.blazes.r[k] + l.snap) {
+    if (b.ai[i] !== AI.approach) return false; // a bite it has begun, or is getting over
+    const t = nearestPrey(w, i);
+    if (t >= 0 && len(b.x[t] - b.x[i], b.y[t] - b.y[i]) - b.r[t] - b.r[i] <= l.snap) return false;
+  }
+  standAt(w, i, a, seatIn(w, i, k), l.rush);
+  return true;
 }
 
 /** Shieldbearers turn slowly (flank them), and whoever has a `turn` at that rate; everything else faces its target at once. */
@@ -333,7 +372,7 @@ function attack(w: World, i: number, t: number): void {
   if (a.attack === ATTACK.melee) {
     const dx = b.x[t] - b.x[i], dy = b.y[t] - b.y[i], d = len(dx, dy) || 1;
     const inFront = Math.abs(angleDiff(atan2Turns(dy, dx), b.face[i])) < 0.19;
-    if (len(dx, dy) - b.r[i] - keepOut(w, t) <= a.reach + 0.45 && inFront) strike(w, i, t, dmg, a.knockback, dx / d, dy / d, !!a.hitBurn);
+    if (len(dx, dy) - b.r[i] - keepOut(w, t) <= a.reach + 0.45 && inFront) strike(w, i, t, dmg, a.knockback, dx / d, dy / d, a.hitBurn);
     else if (cutOff(w, i, t) || atBarrier(w, i, t)) { const k = wallInReach(w, i, a.reach + 0.45); if (k >= 0) batterWall(w, k, dmg, 0, b.x[i], b.y[i], 0, i, 0); }
   } else if (a.attack === ATTACK.slam) {
     // the fists hit the ground just ahead; the shockwave rolls out from there (slamWave, during the cooldown)
@@ -373,7 +412,7 @@ function slamWave(w: World, i: number): void {
     const ox2 = b.x[s] - lx, oy2 = b.y[s] - ly, od = len(ox2, oy2);
     if (od - b.r[s] > r || len(b.x[s] - ox, b.y[s] - oy) - b.r[s] > front) continue;
     b.slamBy[s] = i; b.slamAt[s] = at;
-    strike(w, i, s, dmg, a.knockback, od > 0.05 ? ox2 / od : cosTurns(b.face[i]), od > 0.05 ? oy2 / od : sinTurns(b.face[i]), false);
+    strike(w, i, s, dmg, a.knockback, od > 0.05 ? ox2 / od : cosTurns(b.face[i]), od > 0.05 ? oy2 / od : sinTurns(b.face[i]));
   }
   if (prev < dc && front >= dc) {
     // it breaks the rock it rolls into, too (the room's own rock doesn't break, so it isn't asked about)
@@ -420,7 +459,7 @@ function grab(w: World, i: number): void {
   b.x[t] = b.x[i] - dx * (b.r[i] + b.r[t] + 0.05); b.y[t] = b.y[i] - dy * (b.r[i] + b.r[t] + 0.05);
   b.vx[t] = b.vy[t] = 0;
   if (b.aiT[i] >= T(g.hold)) {
-    strike(w, i, t, a.damage * b.dmgMult[i], a.knockback, dx || dy ? dx : 1, dy, false); // thrown toward the edge (east if exactly on it)
+    strike(w, i, t, a.damage * b.dmgMult[i], a.knockback, dx || dy ? dx : 1, dy); // thrown toward the edge (east if exactly on it)
     release(w, i);
   }
 }

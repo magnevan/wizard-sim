@@ -175,6 +175,20 @@ function owing(w: World, i: number): boolean {
 /** The Concentration a Shield cast spends up front: Blink's lump, or a barrier or force field's (a wall of stuff is paid in a Binding instead). */
 const lumpOf = (spec: SpellSpec): number => (spec.shape === 'blink' ? CASTING.blinkCost : (spec.shape === 'ring' || spec.shape === 'arcwall' || spec.shape === 'drawnwall') && (spec.wall === WALL.barrier || spec.wall === WALL.curtain) ? CASTING.barrierLump : 0);
 
+/** The Concentration a Shield cast must be above: Blink's lump, else the reserve plus the wall's lump. */
+export const concNeed = (spec: SpellSpec): number => (spec.shape === 'blink' ? CASTING.blinkCost : STRUCT.reserve + lumpOf(spec));
+
+/**
+ * The Place seat i is holding, as releasing it now would cast it, for the view's preview; `short` when it would be refused for
+ * Concentration (the preview says so). Null when no Place is held, or nothing can start.
+ */
+export function heldPlace(w: World, i: number): { spec: SpellSpec; short: boolean } | null {
+  const s = w.seats;
+  if (!s.active[i] || !s.queueLen[i] || s.phase[i] !== PHASE.idle || !(s.prevButtons[i] & BTN.area)) return null;
+  const spec = compile(queueOf(w, i), CASTS[onYou(w, i, CAST_ID.place)], { drag: s.dragged[i] === DRAG.line });
+  return { spec, short: spec.form === EL.shield && s.conc[i] <= concNeed(spec) };
+}
+
 /**
  * Can seat i pay for `spec`'s style? A Shield cast needs Concentration above the reserve plus its lump (lumpOf), and a free Binding if it makes a wall of stuff,
  * stone armour or a guard; a Sigil cast that makes something new needs a free Binding. Anything else is paid in runes, already.
@@ -183,7 +197,7 @@ function stylePays(w: World, i: number, spec: SpellSpec): boolean {
   if (spec.form === EL.shield) {
     const on = spec.shape === 'ward' ? selfTarget(w, i) : i;
     if (spec.shape === 'ward' && opened(w, on)) return false; // no ward holds on an opened wizard
-    return w.seats.conc[i] > (spec.shape === 'blink' ? CASTING.blinkCost : STRUCT.reserve + lumpOf(spec)) && (!needsBinding(w, i, spec, on) || freeBindings(w, i) >= 1);
+    return w.seats.conc[i] > concNeed(spec) && (!needsBinding(w, i, spec, on) || freeBindings(w, i) >= 1);
   }
   // with every Binding used, a queued Sigil is only good for swapping the weapon you hold
   if (spec.form === EL.sigil && spec.shape !== 'weapon' && w.seats.weapon[i] && freeBindings(w, i) < 1) return false;
@@ -566,7 +580,10 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       s.bufCast[i] = 0; s.bufTicks[i] = 0;
       // weapons only: any other cast with Sigil in it stays closed, and the queue stays
       if (queued.counts[EL.sigil - 1] && queued.shape !== 'weapon' && sigilWeaponsOnly(w, i)) { w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: EL.sigil, text: 'locked' }); break; }
-      if (!stylePays(w, i, queued)) { w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form }); break; } // dry: the queue stays, as with no spell
+      if (!stylePays(w, i, queued)) { // dry: the queue stays, as with no spell. Short of Concentration, the event says how much it needed.
+        const need = queued.form === EL.shield && s.conc[i] <= concNeed(queued) ? concNeed(queued) : undefined;
+        w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, amount: need }); break;
+      }
       startCast(w, i, c);
       // Instant spells (Blink) go off this very tick.
       if ((s.phase[i] as number) === PHASE.windup && s.timer[i] === 0) windupTick(w, i, held, act);

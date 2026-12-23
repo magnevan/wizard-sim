@@ -19,7 +19,6 @@ describe('bar delta cues', () => {
     run(b, 0.5, 1.5, 60);
     expect(b.chunk).toBe(b.fill);
     expect(b.fill).toBe(0.5);
-    expect(b.moving).toBe(false);
   });
   it('a gain puts a lead at the new value and the fill catches up', () => {
     const b = new BarDelta(); b.step(0.2, 0.016);

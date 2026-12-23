@@ -51,7 +51,7 @@ function rig() {
     { screenToWorld: () => ({ x: at.x, y: at.y }), bodyUnder: () => at.body } as never);
   const buttons = (b: number, shiftKey = false) => { if (b) tgt.pointerdown({ buttons: b, shiftKey, clientX: 0, clientY: 0 }); else win.pointerup({ buttons: 0, shiftKey }); };
   const aim = () => { const i = km.sample(w, 0); return [i.aimX * AIM_UNIT, i.aimY * AIM_UNIT, i.moveX, i.moveY].map((v) => Math.round(v * 10) / 10); };
-  const queue = (n: number) => { w.seats.queue[0] = elementId('fire'); w.seats.queueLen[0] = n; };
+  const queue = (n: number, rune: 'fire' | 'life' | 'shield' | 'sigil' = 'fire') => { w.seats.queue[0] = elementId(rune); w.seats.queueLen[0] = n; };
   return { w, at, buttons, aim, queue };
 }
 
@@ -105,6 +105,39 @@ it('keeps the ring round you when a body is drawn in front of your feet', () => 
   const r = rig();
   r.at.x = 0.3; r.at.y = 0.3; r.at.body = 9;
   expect(r.aim().slice(0, 2)).toEqual([5, 0]);   // a Strike at them still is one
-  r.queue(1); r.w.seats.weaponArm[0] = 1;
+  r.queue(1); r.buttons(2, true);
   expect(Math.hypot(...(r.aim().slice(0, 2) as [number, number]))).toBeLessThan(1);
+});
+
+it("keeps a held burst's arc on the floor as the cursor crosses a body, until it is cast", () => {
+  const r = rig(), s = r.w.seats;
+  r.queue(1, 'life'); r.at.body = 9;
+  expect(r.aim().slice(0, 2)).toEqual([5, 0]);    // only queued: a beam would go to them
+  r.buttons(2, true);
+  expect(r.aim().slice(0, 2)).toEqual([5, -2]);
+  r.buttons(0); s.prevButtons[0] = BTN.weapon;    // let go; the sim has yet to see it
+  expect(r.aim().slice(0, 2)).toEqual([5, -2]);
+  s.prevButtons[0] = 0; r.queue(0); s.bufCast[0] = CAST_ID.conjure;
+  expect(r.aim().slice(0, 2)).toEqual([5, -2]);
+  s.bufCast[0] = 0; s.phase[0] = PHASE.windup; s.castId[0] = CAST_ID.conjure;
+  expect(r.aim().slice(0, 2)).toEqual([5, -2]);
+  s.phase[0] = PHASE.idle;
+  expect(r.aim().slice(0, 2)).toEqual([5, 0]);
+});
+
+it('puts a wall and a turret on the floor, though pressed on a body', () => {
+  const wall = rig();
+  wall.queue(1, 'shield'); wall.at.body = 9; wall.buttons(1, true);
+  expect(wall.aim().slice(0, 2)).toEqual([5, -2]);
+  const turret = rig();
+  turret.queue(2, 'sigil'); turret.w.seats.queue[1] = elementId('fire'); turret.at.body = 9;
+  expect(turret.aim().slice(0, 2)).toEqual([5, 0]);
+  turret.buttons(2);
+  expect(turret.aim().slice(0, 2)).toEqual([5, -2]);
+});
+
+it('still aims a held beam at the body', () => {
+  const r = rig();
+  r.queue(1); r.at.body = 9; r.buttons(2);
+  expect(r.aim().slice(0, 2)).toEqual([5, 0]);
 });

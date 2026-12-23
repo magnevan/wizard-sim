@@ -316,10 +316,11 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
   }
 }
 
-/** Can body `self` stand at (x, y): not inside rock or on water, not overlapping another body? */
+/** Can body `self` stand at (x, y): on the room's floor (not over water or a drop), not inside rock, not overlapping another body? */
 function freeSpot(w: World, self: number, x: number, y: number): boolean {
   const b = w.bodies;
-  if (w.terrain.water[cellAt(w, x, y)] || isRockHit(w, wallAt(w, x, y, b.r[self], -1, true))) return false;
+  if (w.def.terrain[Math.floor((y + w.def.h / 2) / CELL)]?.[Math.floor((x + w.def.w / 2) / CELL)] !== '.') return false;
+  if (isRockHit(w, wallAt(w, x, y, b.r[self], -1, true))) return false;
   for (let i = 0; i < b.kind.length; i++) {
     if (i === self || !alive(w, i)) continue;
     if (len(b.x[i] - x, b.y[i] - y) < b.r[i] + b.r[self]) return false;

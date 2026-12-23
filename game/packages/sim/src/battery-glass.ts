@@ -1,8 +1,9 @@
 /**
  * The glass coming back along the opening's battery, once Fire has lit the crystal and the lotuses are lit again: from
  * the shield line's east end it runs west, pane by pane, over the gorge, and stops at the `glass-end` marker, the last
- * pylon its crystal feeds. The next one west belongs to a well that has gone dark. It is one growing segment in the wall pool, the
- * academy's (TERRAIN), so it stops enemies and their shots and lets the party's side through, as before the breach.
+ * pylon its crystal feeds. The next one west belongs to a well that has gone dark. It is one growing segment in the wall pool on each
+ * side of the ravine, from the line's east end to the pylon on the near brink and from the one on the far brink on (its
+ * front crosses the water at the same pace with nothing standing there). They are the academy's (TERRAIN), so the glass stops enemies and their shots and lets the party's side through, as before the breach.
  *
  * Raiders who slipped in with the last fight and were looting the stores by the west gate see it closing and bolt along
  * it for the bridge. They harm nobody, and are no part of the fight; one that is hit turns and fights like any other goblin.
@@ -81,12 +82,12 @@ export const glassBack = (w: World): boolean => !!w.battery && w.battery.wellT[2
 
 const isGlass = (w: World, k: number): boolean => w.walls.type[k] === WALL.barrier && w.walls.owner[k] === TERRAIN;
 
-/** Raises the glass at its east end, in the first free wall slot (a party that already has Shield may hold some). */
-function raise(w: World): void {
-  const wl = w.walls, { gate, wallY } = siteOf(w.def);
+/** Raises a stretch of the glass at `x`, its east end, in the first free wall slot (a party that already has Shield may hold some). */
+function raise(w: World, x: number): void {
+  const wl = w.walls, { wallY } = siteOf(w.def);
   const free = wl.type.indexOf(WALL.none), k = free < 0 ? MAX_WALLS - 1 : free;
   wl.type[k] = WALL.barrier; wl.owner[k] = TERRAIN; wl.born[k] = w.clock[0];
-  wl.x1[k] = wl.x2[k] = gate[1]; wl.y1[k] = wl.y2[k] = wallY;
+  wl.x1[k] = wl.x2[k] = x; wl.y1[k] = wl.y2[k] = wallY;
   wl.hp[k] = wl.maxHp[k] = 100; wl.charge[k] = 0;
   wl.els.fill(0, k * N_EL, (k + 1) * N_EL);
   wl.els[k * N_EL + EL.shield - 1] = 1;
@@ -96,11 +97,14 @@ function raise(w: World): void {
 export function tickGlass(w: World): void {
   const end = endOf(w.def), t = w.battery!.wellT[2], wl = w.walls;
   if (!end) return;
-  if (t === T(GLASS.from)) raise(w);
+  if (t === T(GLASS.from)) raise(w, siteOf(w.def).gate[1]);
   const was = runAt(w.def, t - 1), now = runAt(w.def, t);
   if (now > was) {
-    const { gate, wallY } = siteOf(w.def), n = panesOf(w.def), pane = (gate[1] - gate[0]) / n;
-    for (let k = 0; k < MAX_WALLS; k++) if (isGlass(w, k)) wl.x2[k] = gate[1] - now;
+    const { gate, wallY, brink } = siteOf(w.def), n = panesOf(w.def), pane = (gate[1] - gate[0]) / n;
+    const x = gate[1] - now;
+    if (brink && x < brink[0] && gate[1] - was >= brink[0]) raise(w, brink[0]);
+    // each stretch runs with the front, the first no further than its brink
+    for (let k = 0; k < MAX_WALLS; k++) if (isGlass(w, k)) wl.x2[k] = brink && wl.x1[k] > brink[1] ? Math.max(x, brink[1]) : x;
     const p = Math.floor(now / pane + 1e-9);
     if (p > Math.floor(was / pane + 1e-9) && p <= n) w.events.push({ tick: w.clock[0], kind: 'note', who: -1, x: gate[1] - p * pane, y: wallY, ev: EV.glassPane });
     if (now >= gate[1] - end[0]) w.events.push({ tick: w.clock[0], kind: 'note', who: -1, x: end[0], y: wallY, ev: EV.glassEnd });

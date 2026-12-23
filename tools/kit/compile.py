@@ -1602,7 +1602,8 @@ def compile_scene(sc):
                 # under the upper floor, overlapping the walkable foot by about a u (CLIFF.inset); over the sea and its rocks it stands out in front
                 inset = T[lg].get('mat') not in CLIFF_FOOT
                 out.append(dict(p='cliff.face', x=pts[0][0] * G, y=pts[0][1] * G, pts=[[round(x * G, 4), round(y * G, 4)] for x, y in pts],
-                                closed=closed, h=T[ter]['h'], low=T[lg]['h'], rot=0, src=gid[ter], **({'inset': 1} if inset else {})))
+                                closed=closed, h=T[ter]['h'], low=T[lg]['h'], rot=0, src=gid[ter], **({'inset': 1} if inset else {}),
+                                **({'ravine': 1} if T[lg].get('banks') == 'ravine' else {})))   # rock leaning out over the water (kit-ravine.ts)
         return out
     inst += cliffs(allsegs)
     inst += list(joints.values())

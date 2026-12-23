@@ -6,8 +6,8 @@
  *   WELL  the academy's glass stands closed from the east edge to the first pylon. Under that pylon is the small well
  *         that feeds the next stretch, with goblins at it. Clear them, X steadies it, and Shield is the party's.
  *   CART  the glass runs west and stops short: a log cart fills the only causeway over the ditch outside the line.
- *         Archers on the ditch's far bank loose together over the whole open stretch, again and again, until the cart is
- *         alight. Then goblins come over the causeway to stamp the fire out.
+ *         Archers on the ditch's far bank loose together over the whole open stretch, again and again, until a wizard is
+ *         at the cart. Once it burns, goblins come over the causeway to stamp the fire out.
  *   DONE  the cart is ash and the glass is closed. X starts over.
  *
  * The cart is a few passive bodies that only Fire touches (ARCH.heap), so every spell that carries Fire lights or feeds
@@ -39,17 +39,21 @@ export const FLAME = {
   /** u/s the glass runs west once the well is steady. */
   glassPace: 7,
   /** Volleys: ranks of arrows in one, s over which they land, damage each, s from the shout to the first rank (longer for the first volley), and s from one volley's shout to the next. */
-  ranks: 4, rankSpan: 1, arrow: 40, warn: 2, firstWarn: 2.6, volleyEvery: 4,
+  ranks: 4, rankSpan: 1, arrow: 20, warn: 2, firstWarn: 2.6, volleyEvery: 4,
   /** The open stretch the arrows land on, x from and to: past it the cart is cover. */
   stretch: [-22, 5],
   /** u south of a pane it shelters from falling arrows, u past its ends, and Concentration each rank takes from the owner of a pane it lands on. */
   shade: 4, shadeEnd: 0.35, rankDrain: 3,
+  /** u in front of an archer within which a pane stops what they loose; one volley from there breaks it. */
+  muzzle: 4.5,
   /** s of burning the cart takes, and s of stamping that puts it out. */
   burn: 14, stampOut: 1.5,
   /** s after it is stamped out that it can't catch again. */
   smother: 1,
   /** Share of the cart a further hit of Fire burns at once, and s before the next can. */
   feed: 0.025, feedEvery: 0.4,
+  /** The most of the cart that burns before a wizard has been at it: lit from far off it only gets a start. */
+  unattended: 0.3,
   /** s from lighting to the first stamper, between the two of a pair, and between pairs for one wizard (shorter by `morePer` a wizard past the first). */
   first: 0.5, stagger: 1.2, every: 3, morePer: 0.35,
   /** How far north of the line stampers come from, and the most on their way to the fire or on it: `capBase` + `capPer` a wizard. */
@@ -88,12 +92,14 @@ export const FS = {
   volley: 4,
   /** Volleys called since the party last started. */
   volleys: 5,
-  /** 1 once the cart has been alight since the party last started: the archers hold. */
+  /** 1 once a wizard has been at the cart since the party last started: the archers hold. */
   held: 6,
   /** Seats that have been placed, a bit each. */
   seen: 7,
+  /** What of the volley under way burst on a pane right in front of its archer, a bit each: rank * archers + archer. */
+  burst: 8,
 } as const;
-const FS_LEN = 8;
+const FS_LEN = 9;
 /** w.flame.wedge: the cart. */
 export const FW = { burned: 0, lit: 1, stamp: 2, feedT: 3 } as const;
 /** w.flame.tag: what a body is here. */
@@ -250,7 +256,7 @@ function send(w: World): void {
 
 /** The cart: what touched it this tick, the burning, the stamping. */
 function burnCart(w: World): void {
-  const f = w.flame!, b = w.bodies, st = f.state, v = f.wedge;
+  const f = w.flame!, b = w.bodies, v = f.wedge, was = v[FW.burned];
   let touched = false, hit = false, stamp = false;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (b.kind[i] !== KIND.enemy) continue;
@@ -266,7 +272,7 @@ function burnCart(w: World): void {
   if (!v[FW.lit]) {
     v[FW.stamp] = 0;
     if (!touched || v[FW.feedT] > 0) return;
-    v[FW.lit] = 1; v[FW.feedT] = T(FLAME.feedEvery); st[FS.held] = 1;
+    v[FW.lit] = 1; v[FW.feedT] = T(FLAME.feedEvery);
     note(w, 'It catches', CART_MID, FLAME.lineY);
   } else if (hit && !v[FW.feedT] && !stamp) {
     v[FW.burned] += FLAME.feed; v[FW.feedT] = T(FLAME.feedEvery);
@@ -277,6 +283,7 @@ function burnCart(w: World): void {
     if (v[FW.stamp] > 0) v[FW.stamp]--;
     v[FW.burned] += 1 / T(FLAME.burn);
   }
+  if (!f.state[FS.held]) v[FW.burned] = Math.min(v[FW.burned], Math.max(FLAME.unattended, was));
   if (v[FW.burned] >= 1) { v[FW.burned] = 1; v[FW.lit] = 0; burned(w); }
 }
 
@@ -303,6 +310,12 @@ export function inTheOpen(w: World, i: number): boolean {
   return b.kind[i] === KIND.wizard && !b.downed[i] && b.x[i] > FLAME.stretch[0] && b.x[i] < FLAME.stretch[1] && !across(w, i);
 }
 
+/** Is a wizard who is up at the cart: past the open stretch, on this side of the ditch? */
+export function atCart(w: World, i: number): boolean {
+  const b = w.bodies;
+  return b.kind[i] === KIND.wizard && !b.downed[i] && b.x[i] <= FLAME.stretch[0] && !across(w, i);
+}
+
 /** The pane that shelters a spot on the stretch from falling arrows (they come over it from the north), or -1. */
 export function shelter(w: World, x: number, y: number): number {
   const wl = w.walls;
@@ -319,45 +332,79 @@ export function shelter(w: World, x: number, y: number): number {
 /** Ticks from the shout to the first rank, of the volley under way. */
 export const warnTicks = (w: World): number => T(w.flame!.state[FS.volleys] <= 1 ? FLAME.firstWarn : FLAME.warn);
 
+/** Archer n, if they still stand: their body, or -1. */
+function archerBody(w: World, n: number): number {
+  const b = w.bodies, f = w.flame!;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (f.tag[i] === FTAG.archer && b.kind[i] === KIND.enemy && f.spotX[i] === FLAME.archers[n][0]) return i;
+  return -1;
+}
+/** The part of the stretch archer n's arrows land on, x from and to: an even share each, west to east. */
+export function archerShare(n: number): [number, number] {
+  const [a, b] = FLAME.stretch, each = (b - a) / FLAME.archers.length;
+  return [a + each * n, a + each * (n + 1)];
+}
+/** The pane right in front of archer n, which their arrows burst on, or -1. */
+export function muzzled(w: World, n: number): number {
+  const wl = w.walls, [x, y] = FLAME.archers[n];
+  let best: number = FLAME.muzzle, hit = -1;
+  for (let k = 0; k < MAX_WALLS; k++) {
+    if (!myPane(w, k)) continue;
+    const t = rayHitsSeg(x, y, 0, 1, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
+    if (t >= 0 && t < best) { best = t; hit = k; }
+  }
+  return hit;
+}
+/** The archer whose arrows land at x, or -1. */
+export const archerOver = (x: number): number => FLAME.archers.findIndex((_, n) => { const [a, b] = archerShare(n); return x >= a && x < b; });
+/** What becomes of archer n's arrows in rank r of the volley under way: none are loosed, they burst on a pane right in front, or they land. */
+export function arrowsOf(w: World, n: number, r: number): 'none' | 'burst' | 'land' {
+  const st = w.flame!.state, landed = st[FS.volley] - warnTicks(w) >= Math.round((T(FLAME.rankSpan) * r) / (FLAME.ranks - 1));
+  if (landed ? st[FS.burst] & (1 << (r * FLAME.archers.length + n)) : muzzled(w, n) >= 0) return archerBody(w, n) < 0 ? 'none' : 'burst';
+  return archerBody(w, n) < 0 ? 'none' : 'land';
+}
+
 const ARROW = new Uint8Array(N_EL);
 ARROW[EL.arcane - 1] = 1;
 
-/** One rank comes down on the whole stretch: whoever stands in the open is hit, and every pane out there takes its share. */
-function rank(w: World): void {
-  const b = w.bodies, wl = w.walls, tag = w.flame!.tag;
-  let src = -1;
-  for (let i = MAX_SEATS; i < MAX_BODIES && src < 0; i++) if (tag[i] === FTAG.archer && b.kind[i] === KIND.enemy) src = i;
-  if (src < 0) return;
+/** One rank: it bursts on any pane right in front of the archers, and elsewhere comes down on whoever stands in the open and on the panes out there. */
+function rank(w: World, r: number): void {
+  const b = w.bodies, wl = w.walls, src = FLAME.archers.map((_, n) => archerBody(w, n)), at = FLAME.archers.map((_, n) => muzzled(w, n));
+  const lands = (x: number): number => { const n = archerOver(x); return n >= 0 && at[n] < 0 ? src[n] : -1; };
+  at.forEach((k, n) => { if (k >= 0 && src[n] >= 0) w.flame!.state[FS.burst] |= 1 << (r * at.length + n); });
   setHitKind(HIT_KIND.other);
   for (let s = 0; s < MAX_SEATS; s++) {
-    if (!inTheOpen(w, s) || shelter(w, b.x[s], b.y[s]) >= 0) continue;
-    hitEvent(w, s, applyHit(w, s, ARROW, 0, { scale: FLAME.arrow / DAMAGE.arcane, heal: false, scald: false, freeze: false, source: src, dirX: 0, dirY: 1, push: 0 }), EL.arcane);
+    const by = lands(b.x[s]);
+    if (by < 0 || !inTheOpen(w, s) || shelter(w, b.x[s], b.y[s]) >= 0) continue;
+    hitEvent(w, s, applyHit(w, s, ARROW, 0, { scale: FLAME.arrow / DAMAGE.arcane, heal: false, scald: false, freeze: false, source: by, dirX: 0, dirY: 1, push: 0 }), EL.arcane);
   }
   // once a pane, however wide it is drawn: its own upkeep already grows with its width. why: design/2026-12-23-shield-walls-anywhere
-  const struck = (k: number): boolean => { const mid = (wl.x1[k] + wl.x2[k]) / 2; return myPane(w, k) && mid > FLAME.stretch[0] && mid < FLAME.stretch[1]; };
-  for (let k = 0; k < MAX_WALLS; k++) {
-    if (!struck(k)) continue;
-    let first = true;
-    for (let j = 0; j < k && first; j++) if (struck(j) && wl.owner[j] === wl.owner[k] && wl.born[j] === wl.born[k]) first = false;
-    if (first) drainShield(w, wl.owner[k], FLAME.rankDrain);
-  }
+  const close = (k: number): boolean => at.some((p, n) => p === k && src[n] >= 0);
+  const cast = (test: (k: number) => boolean, then: (k: number) => void): void => {
+    const hit = Array.from({ length: MAX_WALLS }, (_, k) => k).filter((k) => myPane(w, k) && test(k));
+    for (const k of hit) if (hit.find((j) => wl.owner[j] === wl.owner[k] && wl.born[j] === wl.born[k]) === k) then(k);
+  };
+  cast((k) => close(k) || lands((wl.x1[k] + wl.x2[k]) / 2) >= 0, (k) => drainShield(w, wl.owner[k], FLAME.rankDrain));
+  // the arrows of a pane's nearest archers all strike it at full force
+  for (let n = 0; n < at.length; n++) if (at[n] >= 0 && src[n] >= 0) damageWall(w, at[n], 0, 0, FLAME.archers[n][0], FLAME.archers[n][1]);
+  cast(close, (k) => crack(w, k, 1 / FLAME.ranks));
 }
 
-/** The archers: a shout, a wait, the ranks, and the next shout, for as long as somebody is out in the open and the cart has not been lit. */
+/** The archers: a shout, a wait, the ranks, and the next shout, for as long as somebody is out in the open and nobody has been at the cart. */
 function volleys(w: World): void {
   const st = w.flame!.state;
   if (!glassStopped(w)) return;
-  if (!w.flame!.tag.some((t, i) => t === FTAG.archer && w.bodies.kind[i] === KIND.enemy)) { st[FS.volley] = 0; return; } // nobody left to loose
+  for (let s = 0; s < MAX_SEATS; s++) if (atCart(w, s)) st[FS.held] = 1;
+  if (!FLAME.archers.some((_, n) => archerBody(w, n) >= 0)) { st[FS.volley] = 0; return; } // nobody left to loose
   if (!st[FS.volley]) {
     if (st[FS.held]) return;
     let out = false;
     for (let s = 0; s < MAX_SEATS; s++) if (inTheOpen(w, s)) out = true;
     if (!out) return;
-    st[FS.volleys]++;
+    st[FS.volleys]++; st[FS.burst] = 0;
     note(w, 'Loose!', FLAME.archers[2][0], FLAME.archers[2][1]);
   }
   const t = ++st[FS.volley], at = t - warnTicks(w);
-  for (let r = 0; r < FLAME.ranks; r++) if (at === Math.round((T(FLAME.rankSpan) * r) / (FLAME.ranks - 1))) rank(w);
+  for (let r = 0; r < FLAME.ranks; r++) if (at === Math.round((T(FLAME.rankSpan) * r) / (FLAME.ranks - 1))) rank(w, r);
   if (t >= T(FLAME.volleyEvery) && at >= T(FLAME.rankSpan)) st[FS.volley] = 0;
 }
 

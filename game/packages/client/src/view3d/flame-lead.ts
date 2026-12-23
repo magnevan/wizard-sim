@@ -14,7 +14,7 @@ const SHARE = 0.4;
 /** 1/s: slower than the battery's lead, so that the turn west follows the running glass. */
 const EASE = 1.6;
 /** While the cart comes to rest and for `s` after, the party and the whole cart are in one picture: how far the view pulls out, how much further west it goes, u, and how much more ground it may leave behind it. */
-const SLAM = { s: 2, pull: 1.32, west: 10.5, room: 6.5 };
+const SLAM = { s: 4.8, pull: 1.4, west: 11.5, room: 7.5 };
 
 export class FlameLead {
   private x = 0;

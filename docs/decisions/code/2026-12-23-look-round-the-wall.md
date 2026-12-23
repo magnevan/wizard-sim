@@ -9,7 +9,9 @@ topic: Sim and determinism
 
 **Decision.**
 
-- **While `steer` takes a body round something, it faces the way it walks** (`enemies.ts`, the approach), turning at `CORNER_TURN`, so that a corner isn't a snap. With a clear way again it faces its target, as before. One with a turn rate of its own (the shieldbearer) keeps it.
+- **While `steer` takes a body round something, it faces the way it walks** (`enemies.ts`, the approach); with a clear way again it faces its target, as before.
+- **On its way to a target a body turns at `WALK_TURN`,** so that neither a corner nor coming out from behind it is a snap. A wind-up still faces its target at once: blows are judged by the face.
+- **A shieldbearer keeps its shield towards its target** all the way round, as before: it turns too slowly to look away and be back in time.
 - **A detour bends along rock it touches** (`nav.ts` `slide`) instead of pressing into it. Players' barriers don't count: enemies break those.
 
 Behind a wall, six goblins and a brute now look off their path 9% of the time, from 96% (`fan.test.ts`).

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ARCH, ARCHETYPES, MAX_SEATS, NO_INPUT, WALL, createWorld, devHeal, devSpawnEnemy, step, type World } from '../src';
 import { FAN } from '../src/config';
 import { clearWay } from '../src/nav';
+import { AI } from '../src/world';
 
 const idle = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
 const field = (seats = 1) => { const w = createWorld(7, seats, { room: 'sanctum', dummies: false }); w.bodies.x[0] = 0; w.bodies.y[0] = 0; return w; };
@@ -149,9 +150,13 @@ describe('a brute shoves lighter ones aside', () => {
   it('going round a wall they look where they walk, not at their target through the rock', () => {
     const w = field(), b = w.bodies, wl = w.walls, ids = [...pack(w, 6, 8, -1), devSpawnEnemy(w, ARCH.brute, 9, 0)], at = new Map<number, [number, number]>();
     wl.type[0] = WALL.rock; wl.x1[0] = wl.x2[0] = 5; wl.y1[0] = -4; wl.y2[0] = 4; wl.hp[0] = wl.maxHp[0] = 99999; wl.owner[0] = 0;
-    let round = 0, off = 0;
-    run(w, 300, (t) => {
+    let round = 0, off = 0, most = 0;
+    const faced = new Map<number, number>();
+    run(w, 420, (t) => {
       for (const i of ids) {
+        const turned = Math.abs(((b.face[i] - (faced.get(i) ?? b.face[i]) + 1.5) % 1) - 0.5);
+        faced.set(i, b.face[i]);
+        if (b.ai[i] === AI.approach) most = Math.max(most, turned);
         const was = at.get(i); at.set(i, [b.x[i], b.y[i]]);
         if (!was || t < 30 || clearWay(w, was[0], was[1], b.x[0], b.y[0])) continue;
         const dx = b.x[i] - was[0], dy = b.y[i] - was[1], a = b.face[i] * 2 * Math.PI, d = Math.hypot(dx, dy);
@@ -162,5 +167,15 @@ describe('a brute shoves lighter ones aside', () => {
     });
     expect(round).toBeGreaterThan(200);
     expect(off / round).toBeLessThan(0.15);
+    expect(most).toBeLessThan(0.05); // and never snaps round
+  });
+
+  it('a shieldbearer going round a wall keeps its shield towards you', () => {
+    const w = field(), b = w.bodies, wl = w.walls, i = devSpawnEnemy(w, ARCH.shieldbearer, 8, 0);
+    b.face[i] = 0.5;
+    wl.type[0] = WALL.rock; wl.x1[0] = wl.x2[0] = 5; wl.y1[0] = -4; wl.y2[0] = 4; wl.hp[0] = wl.maxHp[0] = 99999; wl.owner[0] = 0;
+    let off = 0;
+    run(w, 300, () => { off = Math.max(off, Math.abs(((b.face[i] - Math.atan2(-b.y[i], -b.x[i]) / (2 * Math.PI) + 2.5) % 1) - 0.5)); });
+    expect(off).toBeLessThan(0.05);
   });
 });

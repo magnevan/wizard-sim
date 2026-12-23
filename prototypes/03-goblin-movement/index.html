@@ -28,10 +28,10 @@ canvas{display:block;width:100%;border-radius:8px;touch-action:none}#big{height:
 <section><h2>What each one does to the fight</h2><p class="say"><span>Ten goblins, sent in from eight directions and played by a script.</span></p><div class="bars" id="bars"></div></section>
 <script type="module">
 import { ARCH, CAST, STYLES, WALK, KIND, NO_INPUT, quantize, make, group, fell, tick } from './lab.js';
-const NUM = {"first": {"still": 40, "blast": 95, "walk": 40, "brute": 11.2, "open": 152}, "spread": {"still": 48, "blast": 59, "walk": 33, "brute": 6.2, "open": 85}, "now": {"still": 53, "blast": 47, "walk": 24, "brute": 6.5, "open": 93}};
-const NAME = { first: 'As it was', spread: 'Spread', now: 'Spread + crowding' };
-const SAY = { first: 'Everyone walks straight at you, at one speed.', spread: 'Everyone takes a place round you and goes in, however many there are.', now: 'Six go in. The rest prowl a few steps off until a place comes free, or go for a friend with room.' };
-const PAIR = ['spread', 'now'];
+const NUM = {"first": {"still": 40, "blast": 95, "walk": 40, "brute": 11.2, "open": 152}, "spread": {"still": 48, "blast": 59, "walk": 33, "brute": 6.2, "open": 85}, "crowd": {"still": 53, "blast": 48, "walk": 24, "brute": 6.5, "open": 91}, "now": {"still": 46, "blast": 49, "walk": 21, "brute": 5.9, "open": 133}};
+const NAME = { first: 'As it was', spread: 'Spread', crowd: 'Spread + crowding', now: '+ skulkers' };
+const SAY = { first: 'Everyone walks straight at you, at one speed.', spread: 'Everyone takes a place round you and goes in, however many there are.', crowd: 'Six go in. The rest prowl a few steps off until a place comes free, or go for a friend with room.', now: 'In a group of three or more, up to a third at a time hang back. They circle you a few seconds, stand a moment, then rush in.' };
+const PAIR = ['crowd', 'now'];
 const $ = (id) => document.getElementById(id);
 const picks = (box, list, now, on) => { const bs = list.map(([k, label]) => { const b = document.createElement('button'); b.textContent = label; b.setAttribute('aria-pressed', k === now); b.onclick = () => { bs.forEach((q) => q.setAttribute('aria-pressed', q === b)); on(k); }; box.append(b); return b; }); return bs; };
 const trailsOf = new WeakMap();

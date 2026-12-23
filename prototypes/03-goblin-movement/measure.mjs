@@ -1,4 +1,4 @@
-// Plays the same scenes in all three styles and prints the numbers, a line each: node prototypes/03-goblin-movement/measure.mjs [still|fro|ring]
+// Plays the same scenes in every style and prints the numbers, a line each: node prototypes/03-goblin-movement/measure.mjs [still|fro|ring]
 import { STYLES, WALK, KIND, ARCH, make, group, fell, tick, quantize, NO_INPUT } from './dist/lab.js';
 const walk = (x, y) => quantize({ ...NO_INPUT, moveX: x * 127, moveY: y * 127, aimX: 64 });
 const scenes = {

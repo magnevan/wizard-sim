@@ -1,6 +1,7 @@
 // The old ward stone by the Water well (old-stone.ts).
 import { describe, expect, it } from 'vitest';
-import { BASIN, EL, MAX_SEATS, N_EL, WARD, byWell, dismissShieldAt, step, wardPlace, wardsOn, type World } from '../src';
+import { BASIN, EL, MAX_SEATS, N_EL, WARD, byWell, dismissShieldAt, step, wardsOn, type World } from '../src';
+import { wardPlace } from '../src/wards';
 import { atBasin } from './basin-play';
 import { inputs, put } from './flame-play';
 

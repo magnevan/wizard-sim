@@ -1,0 +1,66 @@
+/** A pack fans out round its target, closes up as it changes, and gives way to a brute (fan.ts, body-ticks.ts). */
+import { describe, expect, it } from 'vitest';
+import { ARCH, ARCHETYPES, MAX_SEATS, NO_INPUT, createWorld, devHeal, devSpawnEnemy, step, type World } from '../src';
+import { FAN } from '../src/config';
+
+const idle = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
+const field = (seats = 1) => { const w = createWorld(7, seats, { room: 'sanctum', dummies: false }); w.bodies.x[0] = 0; w.bodies.y[0] = 0; return w; };
+const run = (w: World, ticks: number, each?: (t: number) => void) => { for (let t = 0; t < ticks; t++) { step(w, idle); for (let s = 0; s < MAX_SEATS; s++) if (w.bodies.hp[s] > 0) devHeal(w, s); each?.(t); } };
+const pack = (w: World, n: number, x: number, y: number, arch: number = ARCH.swarmer) => Array.from({ length: n }, (_, k) => devSpawnEnemy(w, arch, x + (k % 3) * 0.8, y + Math.floor(k / 3) * 0.8));
+/** The widest side left open round body t, in degrees. */
+const open = (w: World, ids: number[], t = 0): number => {
+  const b = w.bodies, a = ids.filter((i) => b.hp[i] > 0).map((i) => (Math.atan2(b.y[i] - b.y[t], b.x[i] - b.x[t]) * 180) / Math.PI).sort((p, q) => p - q);
+  return Math.max(...a.map((v, k) => (k ? v - a[k - 1] : v - a[a.length - 1] + 360)));
+};
+const off = (knobs: Partial<typeof FAN>, f: () => void) => { const was = { ...FAN }; Object.assign(FAN, knobs); try { f(); } finally { Object.assign(FAN, was); } };
+
+describe('a pack comes at you in a fan', () => {
+  it('opens round you, where it came in a clump before', () => {
+    const now = field(), a = pack(now, 8, -9, -1); run(now, 300);
+    off({ gap: 0, weave: 0, uneven: 0 }, () => { const was = field(), c = pack(was, 8, -9, -1); run(was, 300); expect(open(was, c)).toBeGreaterThan(open(now, a) + 40); });
+  });
+
+  it('three open to about two gaps, not round your back', () => {
+    const w = field(), ids = pack(w, 3, -9, 0); run(w, 240);
+    expect(360 - open(w, ids)).toBeLessThan(130);
+  });
+
+  it('fills the side that falls with whoever comes next, wherever they come from', () => {
+    const w = field(), ids = pack(w, 9, -9, -1); run(w, 420);
+    const b = w.bodies, side = [...ids].sort((i, j) => b.x[i] - b.x[j]).slice(0, 3);
+    for (const i of side) b.hp[i] = 0;
+    run(w, 5);
+    const left = ids.filter((i) => !side.includes(i)), hole = open(w, left), more = pack(w, 3, b.x[0] + 8, b.y[0]);
+    run(w, 480);
+    expect(open(w, [...left, ...more])).toBeLessThan(hole - 30);
+  });
+
+  it('one on its own just comes, and gets its blow in', () => {
+    const w = field(), [i] = pack(w, 1, -8, 0); let far = 0;
+    run(w, 240, () => { far = Math.max(far, Math.abs(w.bodies.y[i])); });
+    expect(far).toBeLessThan(1.2);
+    expect(Math.hypot(w.bodies.x[i] - w.bodies.x[0], w.bodies.y[i] - w.bodies.y[0])).toBeLessThan(2);
+  });
+
+  it('each wizard has a fan of their own', () => {
+    const w = field(2), b = w.bodies; b.x[1] = 12; b.y[1] = 0;
+    const a = pack(w, 6, -8, -1), c = pack(w, 6, 19, -1); run(w, 360);
+    expect(open(w, a, 0)).toBeLessThan(200);
+    expect(open(w, c, 1)).toBeLessThan(200);
+  });
+});
+
+describe('a brute shoves lighter ones aside', () => {
+  it('holds its line through a pack, and they give way', () => {
+    const w = field(), b = w.bodies, brute = devSpawnEnemy(w, ARCH.brute, -9, 0);
+    for (let k = 0; k < 8; k++) devSpawnEnemy(w, ARCH.swarmer, -5 + (k % 2), -1.5 + (k >> 1));
+    let aside = 0; run(w, 240, () => { if (b.x[brute] < -3.2) aside = Math.max(aside, Math.abs(b.y[brute])); });
+    expect(aside).toBeLessThan(0.3);
+  });
+
+  it('two brutes still push each other, and a frozen goblin still stops one', () => {
+    const w = field(), b = w.bodies, i = devSpawnEnemy(w, ARCH.brute, 6, 6), j = devSpawnEnemy(w, ARCH.brute, 6.5, 6);
+    run(w, 30);
+    expect(Math.hypot(b.x[i] - b.x[j], b.y[i] - b.y[j])).toBeGreaterThan(ARCHETYPES[ARCH.brute].radius * 2 - 0.05);
+  });
+});

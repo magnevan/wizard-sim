@@ -92,6 +92,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Enemies
 
 - 2026-12-23 · [The cinders: small burning creatures that run to the newest flame](design/2026-12-23-fire-draws-the-cinders.md)
+- 2026-12-23 · [Goblins fan out round you, then a few hang back; brutes shove through](design/2026-12-23-goblins-fan-out.md)
 
 ### Rooms, Survive, death
 
@@ -196,6 +197,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Sim and determinism
 
 - 2026-12-23 · [Enemies keep apart at the width they are drawn, softly, beside their hit radius](code/2026-12-23-elbow-room.md)
+- 2026-12-23 · [The fan is worked out afresh each tick, from where the bodies stand](code/2026-12-23-fan-round-the-target.md)
 - 2026-12-23 · [Flames are remembered in a short list, so whoever fire draws needs no search](code/2026-12-23-fire-draws-the-cinders.md)
 - 2026-12-23 · [The shield fight runs from one file, in its grey room and in the opening](code/2026-12-23-flame-in-the-opening.md)
 - 2026-12-23 · [The goblin with the lantern runs by the clock, along a line, round whoever stands in it](code/2026-12-23-goblins-in-the-garden.md)

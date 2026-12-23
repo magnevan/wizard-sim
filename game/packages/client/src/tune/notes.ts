@@ -584,6 +584,21 @@ add('body', {
   spreadPlanted: { text: 'Share of that speed for an enemy winding up a blow. Higher keeps a crowd looser, but attackers slide.', reach: 'enemy', works: 'body.spread body.spreadSpeed' },
 });
 
+// ---- How goblins come at you ----
+add('fan', {
+  gap: { text: 'Angle goblins keep between each other round you (degrees). More goblins than fit share the circle. 0 = off, they walk straight at you.', reach: 'enemy:swarmer', works: 'fan.turn fan.eager fan.from' },
+  from: { text: 'How near (u) goblins start to fan out.', reach: 'enemy:swarmer', works: 'fan.gap' },
+  turn: { text: 'Sharpest bend in their path (degrees off straight at you). Higher = wider arcs and later arrival.', reach: 'enemy:swarmer', works: 'fan.gap fan.eager' },
+  eager: { text: 'Bend per degree still to go to their place. Higher = they swing wide sooner.', reach: 'enemy:swarmer', works: 'fan.gap fan.turn' },
+  straight: { text: 'Over how much of the last approach (u) the bend and weave straighten out.', reach: 'enemy:swarmer', works: 'fan.turn fan.weave' },
+  look: { text: 'How far ahead (u) the way must be clear to bend. With no clear way they walk round walls as usual.', reach: 'enemy:swarmer', works: 'fan.turn' },
+  eyes: { text: 'Within this (u) they face you. Further out they face where they walk.', reach: 'enemy:swarmer' },
+  uneven: { text: 'How much their walk speeds differ (0.12 = up to 12% faster or slower).', reach: 'enemy:swarmer', works: 'enemy.swarmer.speed' },
+  weave: { text: 'How far they sway off their path (degrees).', reach: 'enemy:swarmer', works: 'fan.straight' },
+  settle: { text: 'Between blows, they edge round to their place once it is more than this many degrees off.', reach: 'enemy:swarmer', works: 'fan.edge' },
+  edge: { text: 'Share of their walk speed for that edging round.', reach: 'enemy:swarmer', works: 'fan.settle' },
+});
+
 // ---- Going down ----
 add('sink', {
   start: { text: 'How far below zero the first fall takes you (share of max HP).', reach: 'in:sink you', works: 'sink.deeper sink.floor body.wizardHp' },

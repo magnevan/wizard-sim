@@ -1,0 +1,28 @@
+---
+status: accepted
+date: 2026-12-23
+topic: Enemies
+---
+# Goblins fan out round you, then a few hang back; brutes shove through
+
+**Context.** The user: "the straight line path finding can look a bit too artificial". After playing a trial of six ways to walk ([exploration](../../explorations/2026-12-23-enemy-movement.md)) they picked "Spread, then a few skulkers", and asked how it copes with goblins arriving and dying, with more goblins than fit round one wizard, and said of a brute: "you'd expect them to just shove goblins aside and not skulk around".
+
+**Decision, built.**
+
+- **Each goblin takes a place in a fan round its target,** 40° from its neighbours: three come from one side, nine from all round. It only bends the path; close up they come straight in. Each walks at its own pace (up to 12% either way) with a slight weave.
+- **Nobody has a fixed place.** Places follow from who is there now. When one falls or one more comes, the others move over, on the way in and by a side step between two blows.
+- **A brute walks straight at you and shoves goblins aside.** They give way, it doesn't. Two brutes still push each other.
+
+**Decision, still to build,** in this order, each after the user has felt the last:
+
+1. **Crowding.** The user: when too many are on one wizard to fit, "they don't just stand in line, but rather keep some distance or go to another target".
+2. **Skulkers.** About one goblin in three stops short, sidles, then rushes in. Chosen on the spot, not at birth.
+
+**Trade-offs.**
+
+- One blast catches fewer: 57% of ten goblins stand within 2 u of the most crowded one, from 95%.
+- Running in circles no longer shakes them off: all ten reach a wizard on a wide ring within 20 s, where 75% never did.
+- Brutes arrive sooner: behind ten goblins the first swing comes after 6 s, from 11 s.
+- Survive is harder alone: a scripted wizard clears 1.9 waves, from 2.6 ([the code record](../code/2026-12-23-fan-round-the-target.md)).
+
+**Rejected.** The other styles of the trial, for goblins: cutting you off (does less than the fan; it waits for a fast enemy), and uneven pace alone (barely shows).

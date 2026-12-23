@@ -1,6 +1,6 @@
 /**
  * Enemy behaviour, ported from the skeleton (world/ai.ts) to typed arrays. Each enemy chases the
- * nearest wizard or ally (steering around rock), winds up a telegraphed attack (the view draws it from
+ * nearest wizard or ally (steering around rock; goblins fan out round it, fan.ts), winds up a telegraphed attack (the view draws it from
  * ai, aiT and lockX/Y), strikes, and cools down. Stuns and freezes interrupt a wind-up.
  *
  *   melee (goblin, shieldbearer, imp): a bite in front of it.
@@ -19,7 +19,7 @@
  * A body in a director's group with an order (director.ts) follows the order instead of the mode's rules.
  */
 import { ARCHETYPES, ATTACK, ARCH } from './archetypes';
-import { DIRECTOR, STATUS, STRUCT, T } from './config';
+import { DIRECTOR, FAN, STATUS, STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
 import { burstEvent, clearLine, disc } from './effects';
 import { newestBlaze } from './blazes';
@@ -28,6 +28,7 @@ import { stored, type Payload } from './payload';
 import { angleDiff, len } from './geom';
 import type { Post } from './mode';
 import { HIT_KIND, addKnock, applyHit, ignite, setHitKind, slabBlock, softenBlow } from './hit';
+import { fanEdge, fanFace, fanSpot, paceOf, planFan } from './fan';
 import { atBarrier, cutOff, enemyWall, steer } from './nav';
 import { guardMelee, unburnable } from './guards';
 import { keepOut } from './body-ticks';
@@ -164,6 +165,7 @@ export function lostInSteam(w: World, i: number): boolean {
 export function tickEnemies(w: World): void {
   const b = w.bodies, modeRules = w.mode.enemies; // the mode's say in what they do (mode.ts EnemyRules)
   veilWork(w);
+  planFan(w);
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
     if (b.kind[i] !== KIND.enemy && b.kind[i] !== KIND.ally) continue;
     const a = ARCHETYPES[b.arch[i]], ally = b.kind[i] === KIND.ally, g = b.grp[i], order = g >= 0 ? w.dir.order[g] : ORDER.none;
@@ -209,10 +211,12 @@ export function tickEnemies(w: World): void {
     const [sx, sy, live] = spot!;
     const dx = sx - b.x[i], dy = sy - b.y[i], d = len(dx, dy), gap = d - b.r[i] - keepOut(w, t); // to the slabs, under stone armour
     turnToward(w, i, atan2Turns(dy, dx));
-    const speed = a.speed * b.speedMult[i] * chillPace(b.chill[i]);
+    const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]);
 
     if (b.ai[i] === AI.approach) {
-      move(w, i, approachSpot(w, i, t, sx, sy), live ? t : -1, speed); // blind, it walks straight at the spot: no path field to the wizard
+      const fan = live ? fanSpot(w, i, sx, sy, gap - a.reach) : null, look = fan && fanFace(w, i, fan, d);
+      if (look !== null) b.face[i] = look;
+      move(w, i, fan ?? approachSpot(w, i, t, sx, sy), live ? t : -1, speed); // blind, it walks straight at the spot: no path field to the wizard
       const ranged = a.attack === ATTACK.bolt || a.attack === ATTACK.grab;
       // Walled off with no way round: a wall it's pressed against is what it attacks.
       const ready = ranged ? d <= (a.attack === ATTACK.bolt ? rules?.shotRange?.(w, i) ?? a.reach : a.reach) && b.aiT[i] > T(0.4) : gap <= a.reach || ((cutOff(w, i, t) || atBarrier(w, i, t)) && wallInReach(w, i, a.reach + 0.45) >= 0); // walled off, or its way is through a barrier
@@ -226,7 +230,10 @@ export function tickEnemies(w: World): void {
       if (b.aiT[i] >= T(a.windup)) attack(w, i, t);
     } else if (b.ai[i] === AI.cooldown) {
       if (a.attack === ATTACK.bolt) move(w, i, approachSpot(w, i, t, sx, sy), live ? t : -1, speed);
-      else move(w, i, [sx, sy], live ? t : -1, speed * 0.3);
+      else {
+        const edge = live ? fanEdge(w, i, sx, sy) : null;
+        move(w, i, edge ?? [sx, sy], live ? t : -1, speed * (edge ? FAN.edge : 0.3));
+      }
       if (b.aiT[i] >= T(a.cooldown)) setAi(w, i, AI.approach);
     }
   }

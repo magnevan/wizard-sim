@@ -1,0 +1,24 @@
+---
+status: accepted
+date: 2026-12-23
+topic: Sim and determinism
+---
+# The fan is worked out afresh each tick, from where the bodies stand
+
+**Context.** [Goblins fan out round you](../design/2026-12-23-goblins-fan-out.md). The trial had it per goblin, with a memory of its own per body.
+
+**Decision.** `planFan` (`game/packages/sim/src/fan.ts`) runs once a tick before anyone walks. For each wizard and ally it orders the goblins on it by bearing, cuts the circle at the widest gap, and notes how far round each has yet to go. `fanSpot` bends the approach by that, `fanEdge` steps a goblin round during its cooldown. An archetype opts in with `fans`; `heavy` is the brute's shove (`shoves` in `body-ticks.ts`). Knobs: `FAN`, F2 Tune, Enemy nav.
+
+**Why.**
+
+- **No new state.** Places follow from positions, targets and slots, so a rollback replays them and arrivals and deaths need no case of their own.
+- **Pace is by slot** (`paceOf`), not `speedMult`: the battery's rules set that back to 1.
+- **Once per target, not once per goblin:** the cost is wizards and allies times bodies, plus one small sort each.
+- **The side step between blows is what closes gaps.** Goblins in contact don't walk, so without it a side that fell stayed open. One falls and one comes every 1.5 s, eight on a wizard: the widest open side averages 152° before, 125° with the fan alone, 85° with the step.
+- **Walls, orders and posts as before.** No clear way to the target, or to where the bend leads: the nav field. A body under an order to hold or flee, or on a mode's post, never gets here.
+
+**Measured** (`prototypes/03-goblin-movement/measure.mjs`, scripted): in the design record. The balance report's Survive, one scripted wizard, eight seeds: 1.9 waves cleared on average from 2.6, and nobody is left standing at the end, from two of eight. The plain waves with a scripted party: 4.8 cleared from 5.5. The scripts don't move to avoid being surrounded, so expect less of a drop for a person; judge it by play.
+
+**Rejected.** A slot kept per goblin (state in `buffers()`, and cases for every death and arrival). A general push by weight between all enemies: only the brute was asked for, and it would change every mixed crowd.
+
+**Consequences.** The hash trails of the battery's lesson and Survive changed on purpose. Everyone in a fan still presses in when there is no room; crowding is next and can hang on the same order.

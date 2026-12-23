@@ -87,8 +87,8 @@ export function foe(w: World, i: number, want: (t: number) => boolean = () => tr
   return best;
 }
 /** One tick of a wizard who holds the quay with the blade, and one element beside it. */
-export function fightInput(w: World, i: number, h: Hands, how: Fight): Partial<PlayerInput> {
-  const b = w.bodies, near = foe(w, i), home = [17, (i - 1.5) * 3 + 1.5 + (icePhase(w) >= ICE_PHASE.crack ? 7 : 0)];
+export function fightInput(w: World, i: number, h: Hands, how: Fight, post?: readonly [number, number]): Partial<PlayerInput> {
+  const b = w.bodies, near = foe(w, i), home = post ?? [17, (i - 1.5) * 3 + 1.5 + (icePhase(w) >= ICE_PHASE.crack ? 7 : 0)];
   const el = how === 'fire' ? EL.fire : how === 'blade' ? 0 : EL.cold;
   const mark = near && (el ? foe(w, i, (t) => !b.frozen[t]) : undefined);
   const aim = h.t >= 0 && h.button === BTN.weapon ? aimAt(w, i, b.x[i], b.y[i]) : mark && h.t >= 0 ? aimAt(w, i, b.x[mark[0]], b.y[mark[0]]) : near ? aimAt(w, i, b.x[near[0]], b.y[near[0]]) : {};

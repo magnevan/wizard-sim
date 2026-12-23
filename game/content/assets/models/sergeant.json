@@ -5,12 +5,12 @@
   "walk": {
    "source": "sgt_walk",
    "duration": 1.0,
-   "stride": 1.6913
+   "stride": 1.8042
   },
   "run": {
    "source": "sgt_run",
    "duration": 0.625,
-   "stride": 2.0644
+   "stride": 3.9635
   },
   "idle": {
    "source": "sgt_idle",

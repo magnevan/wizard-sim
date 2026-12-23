@@ -1,6 +1,7 @@
 /**
- * The harbor's ice, tried in grey (`#ice`): is laying your own ice over open water good to do, and does freezing what is
- * wet feel like the answer? A test room; the opening has none of it.
+ * The harbor's ice: the bay that freezes and melts, the cold store's gusts, and who falls in. The opening plays it at the
+ * harbor by its own script (harbor.ts). The one here is the grey room it was tried in (`#ice`): is laying your own ice over
+ * open water good to do, and does freezing what is wet feel like the answer?
  *
  *   QUAY   the bay is frozen, and goblins walk in over it in three small groups. The cold store breathes out every few
  *          seconds: a white front that chills everybody it passes, so Water freezes them.
@@ -9,7 +10,7 @@
  *   SWIM   they swim for the quay and climb out in rows, soaked.
  *   OVER   open water with a gap in the causeway. A wizard on the islet has crossed; X there starts over.
  *
- * The bay is floor like any other, marked by LAND. What a point of it holds comes from two things: the whole bay's state
+ * The bay is floor like any other, marked cell by cell (iceSite). What a point of it holds comes from two things: the whole bay's state
  * (frozen or open) and the live floor cells that differ from it, SURF.floe (your own ice on open water) and SURF.hole
  * (melted through the frozen sheet). They live in the floor's sparse list (surf-state.ts), so rollback saves them and a
  * tick ages only the lit ones. Unlike SURF.ice they chill nobody. why: code/2026-12-23-bay-surface
@@ -64,8 +65,8 @@ export const ICE = {
   spared: 2.5,
   /** u a body's middle may be past an edge before it goes in. */
   slack: 0.35,
-  /** s a wizard is in the water, the damage falling in does, and u/s a goblin swims. */
-  dunk: 0.9, hurt: 5, swim: 1.6,
+  /** s a wizard is in the water, u/s it carries them at most (so longer from far out), the damage falling in does, and u/s a goblin swims. */
+  dunk: 0.9, carry: 22, hurt: 5, swim: 1.6,
   /** u round a body frozen in open water that freezes with it. */
   block: 1,
   /** Runes a second into Cold by the bay, on top of its share of the usual refill, once you have it. */
@@ -77,7 +78,8 @@ export const LAND = [[13, -24, 48, 24], [1, -2, 13, 2], [-27, -7, -15, 7]] as co
 /** The gap a wizard crosses: x from and to. */
 export const GAP = [1, -15] as const;
 
-export const ICE_PHASE = { quay: 0, store: 1, crack: 2, swim: 3, over: 4 } as const;
+/** `still`: before the store runs wild (the opening's harbor only). */
+export const ICE_PHASE = { quay: 0, store: 1, crack: 2, swim: 3, over: 4, still: 5 } as const;
 /** w.ice.state slots. */
 export const IS = {
   phase: 0,
@@ -91,23 +93,48 @@ export const IS = {
   crossed: 6,
   /** Fire casts the crystal has had, ticks before the next can count, and ticks of hauling. */
   heat: 7, warmT: 8, haul: 9,
+  /** The opening's harbor only (harbor.ts): the first goblins stand there; ticks since they woke (0: not yet); ticks with everybody down. */
+  laid: 10, woke: 11, down: 12,
+  /** 1 once somebody has cast Cold since it came. */
+  cast: 13,
 } as const;
 
 export const newIce = (): Ice => ({
-  state: new Int32Array(10), wetT: new Int32Array(MAX_BODIES), outX: new Float64Array(MAX_BODIES), outY: new Float64Array(MAX_BODIES), thaw: new Int32Array(MAX_SEATS), blown: new Uint8Array(MAX_BODIES),
+  state: new Int32Array(14), wetT: new Int32Array(MAX_BODIES), outT: new Int32Array(MAX_BODIES), outX: new Float64Array(MAX_BODIES), outY: new Float64Array(MAX_BODIES), thaw: new Int32Array(MAX_SEATS), blown: new Uint8Array(MAX_BODIES), ours: new Uint8Array(MAX_BODIES),
 });
 
-export const onLand = (x: number, y: number): boolean => LAND.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
+export type Box = readonly [number, number, number, number];
+export const inBox = ([x0, y0, x1, y1]: Box, x: number, y: number): boolean => x >= x0 && x <= x1 && y >= y0 && y <= y1;
+export const onLand = (x: number, y: number): boolean => LAND.some((r) => inBox(r, x, y));
 
-let maskDef: RoomDef | undefined, mask = new Uint8Array(0);
-/** Per floor cell of this room, 1 where it is bay (it follows from the map alone, so it isn't state). */
-function bay(w: World): Uint8Array {
-  if (maskDef === w.def) return mask;
-  const { gw, gh, w: ww, h: wh } = w.dims;
-  mask = new Uint8Array(gw * gh);
-  for (let c = 0; c < mask.length; c++) mask[c] = onLand(((c % gw) + 0.5) * CELL - ww / 2, (Math.floor(c / gw) + 0.5) * CELL - wh / 2) ? 0 : 1;
-  maskDef = w.def;
-  return mask;
+/** A room's bay and what stands by it. It follows from the map alone, so it isn't state. */
+export interface IceSite {
+  /** The land the water puts a wizard out on. */
+  readonly land: readonly Box[];
+  /** What the bay, the gusts and the store reach: nothing outside is looked at. */
+  readonly near: Box;
+  /** Where no gust blows, if anywhere. */
+  readonly lee?: Box;
+  /** Where the gusts come from, how far they run, and the one-rune Cold hits one is worth to an enemy (a wizard: ICE.gustChill). */
+  readonly breath: readonly [number, number]; readonly runs: number; readonly chill: number;
+  /** The crystal's middle, u round it that a cast of Fire has to touch, and how near the wizard has to be. */
+  readonly crystal: readonly [number, number]; readonly gem: number; readonly by: number;
+  /** Per floor cell: 0 no bay, 1 bay, 2 bay the ice never reaches (open water even while the rest is frozen). */
+  readonly bay: Uint8Array;
+}
+
+function greySite(def: RoomDef): IceSite {
+  const gw = Math.round(def.w / CELL), bay = new Uint8Array(gw * Math.round(def.h / CELL));
+  for (let c = 0; c < bay.length; c++) bay[c] = onLand(((c % gw) + 0.5) * CELL - def.w / 2, (Math.floor(c / gw) + 0.5) * CELL - def.h / 2) ? 0 : 1;
+  return { land: LAND, near: [-1e6, -1e6, 1e6, 1e6], breath: ICE.breath, runs: 75, chill: ICE.gustChill, crystal: ICE.crystal, gem: 0, by: ICE.by, bay };
+}
+const sites: [RoomDef, IceSite][] = [];
+/** This world's bay. Only for a world that has w.ice. */
+export function iceSite(w: World): IceSite {
+  for (const [def, site] of sites) if (def === w.def) return site;
+  const site = w.mode.iceSite?.(w.def) ?? greySite(w.def);
+  sites.push([w.def, site]);
+  return site;
 }
 
 const middle = (w: World, c: number): [number, number] => [((c % w.dims.gw) + 0.5) * CELL - w.dims.w / 2, (Math.floor(c / w.dims.gw) + 0.5) * CELL - w.dims.h / 2];
@@ -115,8 +142,9 @@ const middle = (w: World, c: number): [number, number] => [((c % w.dims.gw) + 0.
 /** Is there open water at (x, y)? */
 export function openWater(w: World, x: number, y: number): boolean {
   const c = cellAt(w, x, y);
-  if (!w.ice || c < 0 || !bay(w)[c]) return false;
-  return w.ice.state[IS.open] ? w.surf.kind[c] !== SURF.floe : w.surf.kind[c] === SURF.hole;
+  const m = w.ice && c >= 0 ? iceSite(w).bay[c] : 0;
+  if (!m) return false;
+  return m === 2 || w.ice!.state[IS.open] ? w.surf.kind[c] !== SURF.floe : w.surf.kind[c] === SURF.hole;
 }
 
 /** Is body i in the water: over it, with nothing solid within ICE.slack to stand on? */
@@ -130,9 +158,10 @@ export function afloat(w: World, i: number): boolean {
  * False where the cell is no bay (surfaces.ts touchFloor carries on).
  */
 export function touchBay(w: World, c: number, el: number): boolean {
-  if (el === EL.fire && c === cellAt(w, ICE.crystal[0], ICE.crystal[1])) warmCrystal(w);
-  if (!bay(w)[c]) return false;
-  const s = w.surf, open = w.ice!.state[IS.open];
+  const o = iceSite(w);
+  if (el === EL.fire && (c === cellAt(w, ...o.crystal) || (o.gem && nearGem(w, o, c)))) warmCrystal(w);
+  if (!o.bay[c]) return false;
+  const s = w.surf, open = o.bay[c] === 2 || w.ice!.state[IS.open];
   const next = el === EL.cold ? (open ? SURF.floe : SURF.none) : el === EL.fire ? (open ? SURF.none : SURF.hole) : s.kind[c];
   if (next && !s.kind[c]) liveAdd(w, c);
   if (next !== s.kind[c] || el === EL.cold) s.life[c] = next === SURF.floe ? T(ICE.lasts) : next === SURF.hole ? T(ICE.hole) : 0;
@@ -140,24 +169,29 @@ export function touchBay(w: World, c: number, el: number): boolean {
   return true;
 }
 
+const nearGem = (w: World, o: IceSite, c: number): boolean => { const [x, y] = middle(w, c); return len(x - o.crystal[0], y - o.crystal[1]) <= o.gem; };
+
 /** A cast that touches the bay without laying a floor (a ring, a spray, a burst): what it carries reaches the cells round (x, y) that `inside` holds. */
 export function castOnBay(w: World, counts: Uint8Array, at: number, x: number, y: number, r: number, inside: (px: number, py: number) => boolean): void {
   if (!w.ice) return;
+  const o = iceSite(w), [x0, y0, x1, y1] = o.near;
+  if (x + r < x0 || x - r > x1 || y + r < y0 || y - r > y1) return;
   const has = (e: number): boolean => counts[at * N_EL + e - 1] > 0, el = has(EL.fire) ? (has(EL.water) ? 0 : EL.fire) : has(EL.cold) || has(EL.ice) ? EL.cold : 0;
   // healing fire warms your friends, not the ice they stand on
   if (!el || (el === EL.fire && has(EL.life))) return;
-  if (el === EL.fire && inside(ICE.crystal[0], ICE.crystal[1])) warmCrystal(w);
+  const [gx0, gy0] = o.crystal;
+  if (el === EL.fire && (inside(gx0, gy0) || (o.gem && RIM.some(([rx, ry]) => inside(gx0 + rx * o.gem, gy0 + ry * o.gem))))) warmCrystal(w);
   workAdd('bay cast cells', Math.ceil((2 * r) / CELL) * Math.ceil((2 * r) / CELL));
   for (let gy = -r; gy <= r; gy += CELL) for (let gx = -r; gx <= r; gx += CELL) {
     const c = cellAt(w, x + gx, y + gy);
-    if (c < 0 || !bay(w)[c]) continue;
+    if (c < 0 || !o.bay[c]) continue;
     const [px, py] = middle(w, c);
     if (inside(px, py)) touchFloor(w, c, el);
   }
 }
 
 /** Ice round (x, y), whoever made it. */
-function freezeRound(w: World, x: number, y: number, r: number): void {
+export function freezeRound(w: World, x: number, y: number, r: number): void {
   for (let gy = -r; gy <= r; gy += CELL) for (let gx = -r; gx <= r; gx += CELL) {
     const c = gx * gx + gy * gy <= r * r ? cellAt(w, x + gx, y + gy) : -1;
     if (c >= 0) touchBay(w, c, EL.cold);
@@ -168,8 +202,8 @@ function freezeRound(w: World, x: number, y: number, r: number): void {
 export function nearestEdge(w: World, x: number, y: number): [number, number] {
   let best = Infinity, bx = x, by = y;
   const offer = (px: number, py: number): void => { const d = len(px - x, py - y); if (d < best - 1e-9) { best = d; bx = px; by = py; } };
-  for (const [x0, y0, x1, y1] of LAND) offer(Math.max(x0 + 0.5, Math.min(x1 - 0.5, x)), Math.max(y0 + 0.5, Math.min(y1 - 0.5, y)));
-  if (w.ice!.state[IS.open]) {
+  for (const [x0, y0, x1, y1] of iceSite(w).land) offer(Math.max(x0 + 0.5, Math.min(x1 - 0.5, x)), Math.max(y0 + 0.5, Math.min(y1 - 0.5, y)));
+  if (w.ice!.state[IS.open] || iceSite(w).bay[cellAt(w, x, y)] === 2) {
     // (the list's order isn't state: cells equally near go by their number)
     let c0 = -1;
     for (let k = 0; k < w.live.n; k++) {
@@ -178,8 +212,9 @@ export function nearestEdge(w: World, x: number, y: number): [number, number] {
       const [px, py] = middle(w, c), d = len(px - x, py - y);
       if (d < best - 1e-9 || (c0 >= 0 && d <= best + 1e-9 && c < c0)) { best = Math.min(best, d); bx = px; by = py; c0 = c; }
     }
-  } else {
-    // a hole in the sheet: the nearest whole cell round about
+  }
+  if (!w.ice!.state[IS.open]) {
+    // a hole in the sheet, or its edge: the nearest whole cell round about
     for (let r = CELL; r < 12 && best > r; r += CELL) for (let k = 0; k < 16; k++) {
       const px = x + RIM[k][0] * r, py = y + RIM[k][1] * r;
       if (cellAt(w, px, py) >= 0 && !openWater(w, px, py)) offer(px, py);
@@ -197,25 +232,26 @@ const note = (w: World, x: number, y: number, amount?: number): void => { w.even
 /** The front of the gust under way, u from where it comes from: [behind, ahead] this tick, or undefined. */
 export function gustFront(w: World): [number, number] | undefined {
   const t = w.ice!.state[IS.front];
-  return t && t * DT * ICE.gustPace < 75 ? [(t - 1) * DT * ICE.gustPace, t * DT * ICE.gustPace] : undefined;
+  return t && t * DT * ICE.gustPace < iceSite(w).runs ? [(t - 1) * DT * ICE.gustPace, t * DT * ICE.gustPace] : undefined;
 }
 /** How far along the warning before a gust is, 0..1. */
 export const gustTell = (w: World): number => (w.ice!.state[IS.phase] <= ICE_PHASE.store ? Math.max(0, 1 - w.ice!.state[IS.gust] / T(ICE.tell)) : 0);
 
-function tickGust(w: World): void {
-  const st = w.ice!.state, b = w.bodies;
+export function tickGust(w: World): void {
+  const o = iceSite(w), st = w.ice!.state, b = w.bodies;
   if (st[IS.front]) st[IS.front]++;
   if (st[IS.phase] <= ICE_PHASE.store && --st[IS.gust] <= 0) { st[IS.gust] = T(ICE.gustEvery); st[IS.front] = 1; w.ice!.blown.fill(0); }
   const front = gustFront(w);
   if (!front) return;
-  const [ox, oy] = ICE.breath, from = (x: number, y: number): number => len(x - ox, y - oy), blown = w.ice!.blown;
+  const [ox, oy] = o.breath, from = (x: number, y: number): number => len(x - ox, y - oy), blown = w.ice!.blown;
   for (let i = 0; i < b.kind.length; i++) {
-    // once each, however they run with it or against it
-    if (!alive(w, i) || blown[i] || from(b.x[i], b.y[i]) >= front[1]) continue;
+    // once each, however they run with it or against it; the harbor's people are used to it
+    if (!alive(w, i) || b.kind[i] === KIND.ally || blown[i] || from(b.x[i], b.y[i]) >= front[1] || !inBox(o.near, b.x[i], b.y[i])) continue;
     blown[i] = 1;
+    if (o.lee && inBox(o.lee, b.x[i], b.y[i])) continue;
     if (i < MAX_SEATS && warm(w, i)) continue;
     b.burn[i] = 0;
-    addChill(w, i, ICE.gustChill * STATUS.chillPerRune * (ARCHETYPES[b.arch[i]]?.coldMult ?? 1));
+    addChill(w, i, (i < MAX_SEATS ? ICE.gustChill : o.chill) * STATUS.chillPerRune * (ARCHETYPES[b.arch[i]]?.coldMult ?? 1));
     tryFreeze(w, i);
   }
   for (let k = 0; k < w.live.n; k++) {
@@ -240,21 +276,29 @@ function walkIn(w: World): void {
     if (spawnEnemy(w, ARCH.swarmer, ICE.store[0] - ICE.off, Math.max(-w.dims.h / 2 + 1, front - 3 - (st[IS.came] % 4) * 2)) >= 0) st[IS.came]++;
     st[IS.since] = 0;
   }
+  calmDown(w);
+}
+
+/** The crystal settles between casts, and once it has had enough of them, or of hauling, the store is calm: no more gusts. */
+export function calmDown(w: World): boolean {
+  const st = w.ice!.state;
   if (st[IS.warmT]) st[IS.warmT]--;
-  if (st[IS.heat] >= ICE.casts || st[IS.haul] >= T(ICE.haul)) { st[IS.phase] = ICE_PHASE.store; st[IS.gust] = T(9999); st[IS.since] = 0; }
+  if (st[IS.heat] < ICE.casts && st[IS.haul] < T(ICE.haul)) return false;
+  st[IS.phase] = ICE_PHASE.store; st[IS.gust] = T(9999); st[IS.since] = 0;
+  return true;
 }
 
 /** Who is frozen stays so until the ice breaks. */
-function keepStatues(w: World): void {
+export function keepStatues(w: World): void {
   const b = w.bodies;
   for (let i = MAX_SEATS; i < b.kind.length; i++) if (alive(w, i) && b.frozen[i]) b.frozen[i] = Math.max(b.frozen[i], T(ICE.stays));
 }
 
 /** Fire has reached the crystal. */
 function warmCrystal(w: World): void {
-  const st = w.ice!.state, b = w.bodies, [x, y] = ICE.crystal;
+  const st = w.ice!.state, b = w.bodies, { crystal: [x, y], by } = iceSite(w);
   if (st[IS.phase] !== ICE_PHASE.quay || st[IS.warmT]) return;
-  for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i] && !b.downed[i] && len(b.x[i] - x, b.y[i] - y) <= ICE.by) {
+  for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i] && !b.downed[i] && len(b.x[i] - x, b.y[i] - y) <= by) {
     st[IS.heat]++; st[IS.warmT] = T(ICE.between);
     note(w, x, y, 1);
     return;
@@ -271,7 +315,7 @@ function setOut(w: World): void {
 }
 
 /** The whole sheet goes, but for a piece under each wizard out on it. */
-function breakUp(w: World): void {
+export function breakUp(w: World): void {
   const b = w.bodies, s = w.surf;
   for (let k = 0; k < w.live.n; k++) { const c = w.live.cells[k]; if (s.kind[c] === SURF.hole) { s.kind[c] = SURF.none; s.life[c] = 0; } }
   w.ice!.state[IS.open] = 1;
@@ -293,6 +337,9 @@ function keepIce(w: World): void {
   }
 }
 
+/** Ticks before the water puts wizard i out. */
+export const dunkLeft = (w: World, i: number): number => w.ice!.outT[i] - w.ice!.wetT[i];
+
 /** Who is in the water: a goblin swims on, slowly; a wizard is back at the nearest edge within ICE.dunk s. */
 function tickWater(w: World): void {
   const b = w.bodies, ice = w.ice!;
@@ -304,7 +351,8 @@ function tickWater(w: World): void {
       continue;
     }
     if (i < MAX_SEATS && ice.wetT[i]) {
-      const left = T(ICE.dunk) - ice.wetT[i]++;
+      const left = dunkLeft(w, i);
+      ice.wetT[i]++;
       b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0;
       if (left <= 0) { b.x[i] = ice.outX[i]; b.y[i] = ice.outY[i]; ice.wetT[i] = 0; continue; }
       b.x[i] += (ice.outX[i] - b.x[i]) / left; b.y[i] += (ice.outY[i] - b.y[i]) / left;
@@ -316,6 +364,7 @@ function tickWater(w: World): void {
       note(w, b.x[i], b.y[i], 1.2);
       if (i < MAX_SEATS) {
         [ice.outX[i], ice.outY[i]] = nearestEdge(w, b.x[i], b.y[i]);
+        ice.outT[i] = Math.max(T(ICE.dunk), Math.ceil(len(ice.outX[i] - b.x[i], ice.outY[i] - b.y[i]) / (ICE.carry * DT)));
         // funny, not a punishment: it never puts anybody down
         b.hp[i] = Math.max(Math.min(1, b.hp[i]), b.hp[i] - ICE.hurt);
       }
@@ -336,11 +385,13 @@ function blow(w: World): void {
   for (let i = 0; i < MAX_SEATS; i++) if (alive(w, i) && b.vy[i] < 0 && b.x[i] > LAND[0][0]) b.y[i] -= b.vy[i] * (1 - ICE.wind) * DT;
 }
 
+/** How long each wizard can't be frozen again. */
+export function thawing(w: World): void {
+  for (let i = 0; i < MAX_SEATS; i++) w.ice!.thaw[i] = w.bodies.frozen[i] ? T(ICE.thawed) : Math.max(0, w.ice!.thaw[i] - 1);
+}
+
 /** Last in a step: the water and the ice take everyone where they ended up. */
 export function lateIce(w: World): void {
-  const b = w.bodies, ice = w.ice!;
-  for (let i = 0; i < MAX_SEATS; i++) ice.thaw[i] = b.frozen[i] ? T(ICE.thawed) : Math.max(0, ice.thaw[i] - 1);
-  blow(w);
   keepIce(w);
   tickWater(w);
 }
@@ -423,6 +474,14 @@ function skipTo(w: World, over: boolean): void {
   for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) { b.x[i] = (over ? 10 : ICE.store[0] + 4) + (i >> 1) * 1.4; b.y[i] = (over ? -0.7 : ICE.store[1] + 5) + (i & 1) * 1.4; }
 }
 
+export const justThawed = (w: World, i: number): boolean => i < MAX_SEATS && w.ice!.thaw[i] > 0;
+/** A body come in is dry, and a gust already past it isn't for it. */
+export function iceSpawn(w: World, i: number): void {
+  const f = gustFront(w), b = w.bodies, ice = w.ice!, [x, y] = iceSite(w).breath;
+  ice.wetT[i] = ice.ours[i] = 0;
+  ice.blown[i] = f && len(b.x[i] - x, b.y[i] - y) < f[1] ? 1 : 0;
+}
+
 export const ICE_MODE: Mode = {
   id: 'ice',
   campaign: true,
@@ -430,11 +489,11 @@ export const ICE_MODE: Mode = {
   setup: (w) => layIce(w),
   press: icePress,
   director: tickIce,
-  late: lateIce,
-  noFreeze: (w, i) => i < MAX_SEATS && w.ice!.thaw[i] > 0,
+  late: (w) => { thawing(w); blow(w); lateIce(w); },
+  noFreeze: justThawed,
   feeds: (w, _i, id) => (id === EL.cold ? ICE.feed : 0),
   pools: (w) => [w.ice!],
-  onSpawn: (w, i) => { const f = gustFront(w), b = w.bodies; w.ice!.wetT[i] = 0; w.ice!.blown[i] = f && len(b.x[i] - ICE.breath[0], b.y[i] - ICE.breath[1]) < f[1] ? 1 : 0; },
+  onSpawn: iceSpawn,
   checkpoints: [
     { id: 'start', name: 'The quay', apply: () => {} },
     { id: 'cold', name: 'Take Cold', apply: (w) => skipTo(w, false) },

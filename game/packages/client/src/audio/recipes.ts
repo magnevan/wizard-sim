@@ -313,11 +313,12 @@ export function composeHeal(rand: Rand = Math.random): Plan {
   return kitPlan('kit:tick', k?.length ? k : LIFE_KIT.tick, rand);
 }
 
+/** A body dying: its voice, the fall, and the element that killed it (never Sigil's bell). */
 export function composeDeath(kind: typeof DEATH_KINDS[number], el: ElementName | null, rand: Rand = Math.random): Plan {
   const growl = pick(kind === 'big' ? ['growl-big-1', 'growl-big-2'] : ['growl-1', 'growl-2', 'growl-3', 'growl-4'], rand);
   const layers: Layer[] = [{ clip: growl, gain: 0.7, rate: kind === 'big' ? 0.8 : 1.35, rateTo: kind === 'big' ? 0.55 : 0.9, at: 0, attack: 0.004, hold: 0, release: 0.1 }];
   layers.push({ clip: kind === 'big' ? 'boom-2' : 'punch-heavy-2', gain: kind === 'big' ? 0.5 : 0.5, rate: 1, at: 0.02, attack: 0.002, hold: 0, release: 0.08 });
-  if (el) layers.push({ clip: pick(ELEMENTS[el].impact, rand), gain: 0.5, rate: ELEMENTS[el].rate, at: 0, attack: 0.002, hold: 0, release: 0.06 });
+  if (el && el !== 'sigil') layers.push({ clip: pick(ELEMENTS[el].impact, rand), gain: 0.5, rate: ELEMENTS[el].rate, at: 0, attack: 0.002, hold: 0, release: 0.06 });
   return { name: `death:${kind}`, layers, wet: 0.04 };
 }
 
@@ -406,10 +407,15 @@ export function composeOrbStrike(rand: Rand = Math.random): Plan | null {
   return l?.length ? kitPlan('kit:orbstrike', l, rand) : null;
 }
 
-/** A device taken back, if its element's kit has a sound for that. */
-export function composeDismiss(el: ElementName, rand: Rand = Math.random): Plan | null {
-  const d = kitOf(el)?.dismiss;
-  return d ? kitPlan('kit:dismiss', d, rand) : null; // an empty one means silence
+/** The ring of Shield's and Sigil's things being taken back: heard often, so it's brief, dull and quiet. */
+const DISMISS: Partial<Record<ElementName, readonly [clip: string, gain: number, lowpass: number]>> = { shield: ['shield-hit-1', 0.5, 2400], sigil: ['y-sigil', 0.3, 1800] };
+/** Something of yours taken back: its element's kit's sound for that (an empty one means silence), else a soft touch of it. why: design/2026-12-23-playtest-sounds */
+export function composeDismiss(el: ElementName, rand: Rand = Math.random): Plan {
+  const d = kitOf(el)?.dismiss, soft = DISMISS[el];
+  if (d) return kitPlan('kit:dismiss', d, rand);
+  if (soft) return { name: `dismiss:${el}`, wet: 0, layers: [{ clip: soft[0], gain: soft[1], rate: 1, at: 0, attack: 0.012, hold: 0.06, release: 0.24, lowpass: soft[2] }] };
+  const p = composeImpact(el, 0.4, rand);
+  return { ...p, name: `dismiss:${el}`, layers: p.layers.map((l) => ({ ...l, gain: l.gain * 0.45 })) };
 }
 /** A Blink: Shield's kit's `force`, where it has one. */
 export function composeBlink(rand: Rand = Math.random): Plan {
@@ -559,9 +565,9 @@ export const lastInfusionTakes = (): string => lastInfusion;
 /** The well bursting as it gives out: a deep boom, a thunder crack and arcs snapping off. */
 export const composeWellBurst = (): Plan => many('well:burst', 0.25, ['boom-2', 1, 0.8], ['y-sub', 0.9], ['thunder-crack', 0.7, 1, 0.02], ['y-zap-1', 0.6, 0.8, 0.05], ['y-zap-3', 0.5, 0.7, 0.14]);
 export const composeBurning = (): Plan => { const k = kitOf('fire')?.status; return k ? kitPlan('kit:burn', k, Math.random) : burningPlan(); };
-const burningPlan = (): Plan => ({ name: 'burn', wet: 0, layers: [{ clip: 'fire-crackle', gain: 0.5, rate: 1.1, at: 0, attack: 0.15, hold: 0, release: 0.25, loop: true }] });
+const burningPlan = (): Plan => ({ name: 'burn', wet: 0, layers: [{ clip: 'fire-crackle', gain: 0.5, rate: 1.1, at: 0, attack: 0.15, hold: 0, release: 0.25, loop: true, offset: Math.random() }] });
 export const composeFloorFire = (): Plan => { const k = kitOf('fire')?.ground; return k ? kitPlan('kit:ground', k, Math.random) : floorFirePlan(); };
-const floorFirePlan = (): Plan => ({ name: 'floorfire', wet: 0, layers: [{ clip: 'fire-crackle', gain: 0.42, rate: 0.9, at: 0, attack: 0.2, hold: 0, release: 0.3, loop: true }, { clip: 'fire-roar', gain: 0.2, rate: 0.7, at: 0, attack: 0.2, hold: 0, release: 0.3, loop: true }] });
+const floorFirePlan = (): Plan => ({ name: 'floorfire', wet: 0, layers: [{ clip: 'fire-crackle', gain: 0.42, rate: 0.9, at: 0, attack: 0.2, hold: 0, release: 0.3, loop: true, offset: Math.random() }, { clip: 'fire-roar', gain: 0.2, rate: 0.7, at: 0, attack: 0.2, hold: 0, release: 0.3, loop: true, offset: Math.random() }] });
 export function composeFlight(el: ElementName): Plan {
   const kit = kitOf(el);
   if (kit?.flight) return kitPlan('kit:flight', kit.flight, Math.random);

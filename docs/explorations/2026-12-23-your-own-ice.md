@@ -59,7 +59,7 @@ From the quay's foot to a calm crystal, everybody playing the same way (seconds,
 | 2 | 23 s, 21, 11 | 24 s, 69, 11 | 63 s, 322, 26 | not done in 90 s |
 | 4 | 25 s, 32, 17 | 23 s, 46, 17 | 50 s, 261, 29 | 44 s, 232, 27 |
 
-- **Freezing is the best way through**, as quick as running for a fifth to two thirds of the health. One splash before a breath stops the whole crowd behind you, and it stays stopped.
+- **Freezing is the best way through** ([not for four since the stronger chill](#with-the-stronger-chill)), as quick as running for a fifth to two thirds of the health. One splash before a breath stops the whole crowd behind you, and it stays stopped.
 - **Running works and hurts.** One wizard gets there with under a third of their health left.
 - **Killing is clearly slow**, because more come.
 - **Each wizard froze once at most.**
@@ -71,10 +71,26 @@ Three things had to change to make it so. They would be needed in the harbor too
 
 A frozen goblin stays frozen until the ice breaks. With the ordinary 4 s freeze the numbers for one wizard come out nearly the same, but each goblin freezes three or four times over; staying is there so that you can see what you've done.
 
+## With the stronger chill
+
+The same evening chill became much stronger in the whole game, on wizards and goblins alike ([record](../decisions/design/2026-12-23-chill-is-worth-the-damage.md)), and a gust here was halved to one Cold hit. The tables above are from before. The walk again, played the same way:
+
+| Wizards | Freeze them with Water, walk on | Just run | Fire on all of them | Blade on all of them |
+|---|---|---|---|---|
+| 1 | 24 s, 15, 8 | 24 s, 58, 8 | not done in 90 s | not done in 90 s |
+| 2 | 27 s, 26, 13 | 24 s, 42, 11 | 74 s, 359, 29 | not done in 90 s |
+| 4 | 24 s, 31, 18 | 23 s, 32, 17 | 36 s, 145, 26 | 43 s, 234, 27 |
+
+- **Running got safer, freezing didn't.** The likely reason is that a gust slows the goblins too, so fewer catch a runner. Freezing still saves most of the health for one wizard and over a third for two. **For four it saves nothing.**
+- **A harder gust makes it worse.** At two Cold hits everybody takes about 30 s, and running costs 14 to 20 health: about what freezing costs, and half as much with four.
+- **Killing is still slow.**
+- **Crossing on placed circles** takes about 12 s straight from a fight, up from 8, because you walk through your own cold fog. Rings and spray stay under 9 s.
+
+For the harbor: the wind should slow the wizards more than it chills the goblins, or running past them is the answer.
+
 ## Still open
 
 - Whether any of it is fun. A person has to walk it.
 - Placing a circle at your feet chills and scratches you: a crossing costs about 10 health. That can stay as a price for haste or go.
-- These numbers are from before the change to chill that is on its way (a much stronger slow, on wizards too). The walk has to be measured again with it: `walk` in `game/packages/sim/test/ice-play.ts` plays all four ways.
-- With four wizards the gap between freezing and running is small: the crowd is shared, so each loses less by running.
+- What gives four wizards a reason to freeze the goblins, now that a chilled crowd hardly catches them. Not tuned until people have played it.
 - The breath crosses white ice as a cold blue band. It is easy to see on stone and fainter on the ice.
